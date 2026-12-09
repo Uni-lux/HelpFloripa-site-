@@ -3282,8 +3282,24 @@ chat da equipe).
   (`chamadoSos` pela função). Regras: `suporte_abertos`, `prioridadeOk`, `abertosOk` e o create/update da pessoa saíram;
   mensagens do suporte só a equipe grava. Testes `t-suporte-servidor.mjs` (32), `t-suporte-limite` refeito; t-suporte2,
   t-suporte-anexo, t-suporte-nacional e t-sos-etapas ok (`t-sos-pets` "quem está ajudando" é instável, falha também no
-  main às vezes; `t-help-pets` para na rosinha, antigo). Próximos da lista (um de cada vez): 6 Help/presentes/localização,
-  7 verificação, 8 perfil público.
+  main às vezes; `t-help-pets` para na rosinha, antigo).
+- **Presentes, Help e localização ao vivo pelo servidor (09/12/2026, item 6, mesmo PR #269, MUDA REGRAS — não publicadas;
+  9 partes, 1209 testes; texto 115.140 → 109.308):** função `presentes` (functions/presentes.js; `presentes-base.js` copiado
+  no predeploy/emulador.sh): `enviar` {para, tipo, mimo?, mensagem?, valor?, negocioId?, itens: [{i, qtd}], corridaId?}
+  (e-mail confirmado, sem sanção, bloqueio, `presentePermitido`, gorjeta = corrida concluída sua com quem levou, negócio no ar
+  e não guardado, produto só delivery/lojinha com NOME e PREÇO do cardápio pelo índice `i` — disponível, ≤10 itens, qtd 1–99,
+  total ≤ R$ 2000 —, nomes das contas, 30 por dia em `servidor_limites.pres`; devolve {id, resumo, emoji}), `responder`
+  {id, aceitar}, `cancelar`, `usar` (produto/vale aceito), `concluir`. Função `help` (functions/help.js): `enviar` {id do
+  aparelho (repetido não duplica), tipo, texto, lat/lng/precisao, avisados, perto, equipe} (avisados = só vínculos aceitos,
+  20 por dia `servidor_limites.sos`, chamado urgente pelo `acaoSuporte` quando é público ou "não avisar"; devolve os avisados
+  aceitos, o site manda os cartões), `aceitar` (transação), `desistir`, `encerrar` {status resolvido|cancelado; quem ajuda só
+  resolve}, `escalar` {id, manual} (público + chamado), `local` {conv, minutos 15|60|480, lat, lng, precisao, rumo} (conversa
+  existe, pedido aceito, bloqueio). Site: presentes.js (`mudar(acao, dados, ok)`), mensagens-app.js (aceitar/recusar no
+  cartão), alertas.js (`enviarHelp` cai no jeito antigo `enviarHelpDireto` só se o servidor não responder; `chamadoSos` só ali),
+  local-vivo.js (idem). Regras: presentes só leitura; sos só leitura + a posição do dono (lat/lng/precisao/geo4, aberto ou
+  atendido); locais_vivos sem create, update só posição/parar (parado não volta). Testes `t-help-servidor.mjs` (54),
+  t-presentes-vivo, t-sos-etapas, t-sos-pets (com `seed.mjs` antes: sobras de outra rodada dão falso alarme),
+  t-help-presentes2 (precisa de `dados-perfil.mjs`), t-veiculos-presentes ok. Próximos: 7 verificação, 8 perfil público.
 **AO COMEÇAR O PRÓXIMO CHAT (pedido dele em 13/11/2026): trazer logo de cara a listinha do que falta corrigir nas
 regras — `_regras/REGRAS-PENDENTES.md` (revisão completa das regras em 5 etapas, 12–13/11; prioridade: Flash "Amigos
 próximos"/"Ocultar de" só escondidos pelo app). Correções da revisão no PR #205 (partes 2, 3, 4, 6, 9, 10, 19, 20; 1053 testes).**

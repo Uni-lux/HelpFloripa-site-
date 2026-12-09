@@ -3257,82 +3257,18 @@ service cloud.firestore {
       allow write: if false;
     }
 
-      // =====================================================
-    // PRESENTES (presentes.html): alguém manda um presente (mimo, dinheiro por Pix, produto ou lanche de um negócio,
-    // corrida ou entrega) e quem recebe aceita ou recusa. Quem pode mandar: pref_publicas/{uid}.presentes
-    // (todos | seguindo = quem eu sigo e meus vínculos do Social | vinculos | ninguem; padrão "seguindo").
-    // Gorjeta (Pix) para quem levou uma entrega/corrida concluída vale sempre. O site não cobra nem recebe nada.
-    function presentePermitido(de, para) {
-      let p = /databases/$(database)/documents/pref_publicas/$(para);
-      let q = exists(p) ? get(p).data.get('presentes', 'seguindo') : 'seguindo';
-      let v = /databases/$(database)/documents/vinculos/$(par(de, para));
-      return q == 'todos'
-          || (q in ['seguindo', 'vinculos'] && exists(v) && get(v).data.status == 'aceito')
-          || (q == 'seguindo' && exists(/databases/$(database)/documents/relacoes/$(para + '_' + de)));
-    }
-    // Gorjeta (Pix) para quem levou uma entrega/corrida concluída: vale sempre, mesmo sem o "quem pode me mandar".
-    function gorjetaOk(d) {
-      let c = get(/databases/$(database)/documents/corridas/$(d.corridaId)).data;
-      return d.tipo == 'pix' && c.clienteId == request.auth.uid && c.entregadorId == d.para && c.status == 'concluida';
-    }
+    // =====================================================
+    // PRESENTES (09/12/2026, item 6): quem grava é o servidor (functions/presentes.js, função "presentes"), que confere
+    // quem pode mandar (pref_publicas.presentes), bloqueio, gorjeta, o negócio no ar e o preço dos itens pelo cardápio, e
+    // cada mudança (responder, cancelar, usar, concluir). Aqui só a leitura: quem mandou e quem recebeu.
     match /presentes/{id} {
-      function d() { return request.resource.data; }
-      function r() { return resource.data; }
-      allow get, list: if logado() && (r().de == request.auth.uid || r().para == request.auth.uid);
-      allow create: if logado() && emailOk()
-                    && d().keys().hasOnly(['de', 'deNome', 'para', 'paraNome', 'tipo', 'mimo', 'mensagem', 'valor', 'itens', 'negocioId', 'negocioNome', 'donoId', 'corridaId', 'status', 'criadoEm', 'atualizadoEm'])
-                    && d().de == request.auth.uid && d().para is string && d().para != request.auth.uid
-                    && !bloqueioEntre(request.auth.uid, d().para)
-                    && d().tipo in ['mimo', 'pix', 'produto', 'corrida', 'entrega', 'vale']
-                    && d().status == 'pendente'
-                    && valorTextoAte(d().get('mensagem', ''), 300) && valorTextoAte(d().get('deNome', ''), 80) && valorTextoAte(d().get('paraNome', ''), 80)
-                    && (d().tipo != 'mimo' || d().get('mimo', '').matches('^[a-z]{2,20}$'))
-                    && (d().tipo == 'mimo' || (d().valor is number && d().valor >= 0 && d().valor <= 2000))
-                    && (d().tipo in ['mimo', 'produto'] || d().valor >= 1)
-                    && (d().tipo != 'produto'
-                        ? !('itens' in d())
-                        : (d().itens is list && d().itens.size() >= 1 && d().itens.size() <= 10 && d().negocioId is string
-                           && itensPresenteOk(d().itens)
-                           && valorTextoAte(d().get('negocioNome', ''), 80)
-                           && d().donoId == get(/databases/$(database)/documents/negocios/$(d().negocioId)).data.donoId
-                           && abertoAgora(get(/databases/$(database)/documents/negocios/$(d().negocioId)).data)))
-                    // Vale-presente (12/11/2026): um valor para usar num negócio do Help Floripa (qualquer tipo).
-                    && (d().tipo != 'vale' || (d().negocioId is string && valorTextoAte(d().get('negocioNome', ''), 80)
-                           && d().donoId == get(/databases/$(database)/documents/negocios/$(d().negocioId)).data.donoId
-                           && abertoAgora(get(/databases/$(database)/documents/negocios/$(d().negocioId)).data)))
-                    && (('corridaId' in d()) ? gorjetaOk(d()) : presentePermitido(request.auth.uid, d().para))
-                    && d().criadoEm == request.time && d().atualizadoEm == request.time;
-      // Cada item do presente: {nome ≤60, preco 0–100 mil, qtd 1–99} (o que o site grava).
-      function itemPresenteOk(l, i) {
-        return i >= l.size() || (l[i] is map && l[i].keys().hasOnly(['nome', 'preco', 'qtd'])
-            && valorTextoAte(l[i].get('nome', ''), 60)
-            && (l[i].preco is int || l[i].preco is float) && l[i].preco >= 0 && l[i].preco <= 100000
-            && l[i].qtd is int && l[i].qtd >= 1 && l[i].qtd <= 99);
-      }
-      function itensPresenteOk(l) {
-        return itemPresenteOk(l, 0) && itemPresenteOk(l, 1) && itemPresenteOk(l, 2) && itemPresenteOk(l, 3) && itemPresenteOk(l, 4)
-            && itemPresenteOk(l, 5) && itemPresenteOk(l, 6) && itemPresenteOk(l, 7) && itemPresenteOk(l, 8) && itemPresenteOk(l, 9);
-      }
-      allow update: if logado() && presenteMuda(mudou(), r().status, request.resource.data.get('status', ''));
-      function presenteMuda(k, st, ns) {
-        return d().atualizadoEm == request.time && (
-             // quem recebe aceita ou recusa
-             (request.auth.uid == r().para && st == 'pendente' && ns in ['aceito', 'recusado']
-              && k.hasOnly(['status', 'respondidoEm', 'atualizadoEm']) && d().respondidoEm == request.time)
-             // quem mandou desiste antes da resposta
-          || (request.auth.uid == r().de && st == 'pendente' && ns == 'cancelado' && k.hasOnly(['status', 'atualizadoEm']))
-             // quem recebe usa o pedido na loja ou o vale (corrida/entrega: o servidor marca "usado" ao criar o pedido)
-          || (request.auth.uid == r().para && st == 'aceito' && ns == 'usado' && r().tipo in ['produto', 'vale']
-              && k.hasOnly(['status', 'usadoEm', 'atualizadoEm']) && d().usadoEm == request.time)
-             // pago/recebido: qualquer um dos dois fecha
-          || (request.auth.uid in [r().de, r().para] && st in ['aceito', 'usado'] && ns == 'concluido'
-              && k.hasOnly(['status', 'concluidoEm', 'atualizadoEm']) && d().concluidoEm == request.time));
-      }
-      allow delete: if false;
+      allow get, list: if logado() && (resource.data.de == request.auth.uid || resource.data.para == request.auth.uid);
+      allow write: if false;
     }
 
-    // Localização em tempo real no chat (como no WhatsApp): só os dois da conversa leem; quem compartilha atualiza a
-    // posição enquanto o site está aberto, até a hora escolhida (no máximo 8 h), e pode parar antes.
+    // Localização em tempo real no chat (como no WhatsApp): só os dois da conversa leem. Começar é pelo servidor
+    // (função "help", ação local: conversa, bloqueio e até 8 h). Quem compartilha atualiza a posição direto (a cada
+    // poucos segundos, pelo servidor ficaria lento e caro) até a hora escolhida, e pode parar antes.
     match /locais_vivos/{id} {
       function d() { return request.resource.data; }
       function coordOk() {
@@ -3342,20 +3278,10 @@ service cloud.firestore {
       // Bloqueou depois de começar: a outra pessoa deixa de ver na hora (quem compartilha continua vendo o próprio).
       allow get, list: if logado() && request.auth.uid in resource.data.participantes
                     && (resource.data.uid == request.auth.uid || !bloqueioEntre(resource.data.participantes[0], resource.data.participantes[1]));
-      allow create: if logado() && emailOk()
-                    && d().keys().hasOnly(['uid', 'conv', 'participantes', 'lat', 'lng', 'precisao', 'rumo', 'ate', 'parado', 'criadoEm', 'atualizadoEm'])
-                    && d().uid == request.auth.uid
-                    && d().participantes is list && d().participantes.size() == 2 && request.auth.uid in d().participantes
-                    && d().participantes[0] < d().participantes[1]
-                    && d().conv == d().participantes[0] + '_' + d().participantes[1]
-                    && exists(/databases/$(database)/documents/conversas/$(d().conv))
-                    && !bloqueioEntre(d().participantes[0], d().participantes[1])
-                    && coordOk()
-                    && d().ate is timestamp && d().ate > request.time && d().ate <= request.time + duration.value(485, 'm')
-                    && d().parado == false && d().criadoEm == request.time && d().atualizadoEm == request.time;
+      allow create: if false;
       allow update: if logado() && resource.data.uid == request.auth.uid
-                    && mudou().hasOnly(['lat', 'lng', 'precisao', 'rumo', 'parado', 'ate', 'atualizadoEm'])
-                    && coordOk() && d().ate <= resource.data.ate && d().parado is bool
+                    && mudou().hasOnly(['lat', 'lng', 'precisao', 'rumo', 'parado', 'atualizadoEm'])
+                    && coordOk() && d().parado is bool && (resource.data.parado == false || d().parado == true)
                     && (resource.data.ate > request.time || d().parado == true)
                     // com bloqueio entre os dois só dá para PARAR (posição nova não é mais aceita)
                     && (d().parado == true || !bloqueioEntre(resource.data.participantes[0], resource.data.participantes[1]))
@@ -3373,45 +3299,18 @@ service cloud.firestore {
       return d.lat is number && d.lat >= -90 && d.lat <= 90 && d.lng is number && d.lng >= -180 && d.lng <= 180
           && d.geo4 is string && d.geo4.matches('^[0-9a-z]{4}$');
     }
+    // Pedir ajuda, "vou ajudar", desistir, encerrar e avisar quem está perto: pelo servidor (functions/help.js, função
+    // "help", 09/12/2026), que confere os avisados (só do Social), o bloqueio e abre o chamado urgente da equipe.
+    // Aqui só a leitura e a posição de quem pediu (atualizada a cada 20 s enquanto a tela do pedido está aberta).
     match /sos/{id} {
       function d() { return request.resource.data; }
-      function r() { return resource.data; }
       // Quem está perto só lê enquanto o pedido está aberto (depois de resolvido, o lugar e o nome não ficam expostos).
       allow get, list: if logado() && ((resource.data.publico == true && resource.data.status in ['aberto', 'atendido']) || resource.data.uid == request.auth.uid
                     || resource.data.ajudanteId == request.auth.uid || request.auth.uid in resource.data.avisados || podeModerar());
-      allow create: if logado() && emailOk()
-                    && d().keys().hasOnly(['uid', 'nome', 'tipo', 'texto', 'lat', 'lng', 'precisao', 'geo4', 'publico', 'avisados', 'status', 'ajudanteId', 'criadoEm', 'atualizadoEm', 'equipe', 'escalarMin'])
-                    && d().get('equipe', false) is bool && d().get('escalarMin', 0) is int && d().get('escalarMin', 0) >= 0 && d().get('escalarMin', 0) <= 15
-                    && d().uid == request.auth.uid && valorTextoAte(d().get('nome', ''), 80)
-                    && d().tipo in ['saude', 'acidente', 'seguranca', 'violencia', 'perdido', 'carro', 'outro']
-                    && valorTextoAte(d().get('texto', ''), 300)
-                    && pontoAlertaOk(d()) && d().precisao is number
-                    && d().publico is bool && d().avisados is list && d().avisados.size() <= 30
-                    && d().avisados.join(',').matches('^([A-Za-z0-9]{1,40}(,[A-Za-z0-9]{1,40}){0,29})?$')
-                    && !(request.auth.uid in d().avisados)
-                    && d().status == 'aberto' && d().ajudanteId == ''
-                    && d().criadoEm == request.time && d().atualizadoEm == request.time;
-      allow update: if logado() && d().atualizadoEm == request.time && sosMuda(mudou(), r().status, d().get('status', ''));
-      function sosMuda(k, st, ns) {
-        let dono = r().uid == request.auth.uid;
-        let ajudante = r().ajudanteId == request.auth.uid;
-        return (dono && st in ['aberto', 'atendido'] && k.hasOnly(['lat', 'lng', 'precisao', 'geo4', 'atualizadoEm']) && pontoAlertaOk(d()))
-            // Escalonar (12/11/2026): ninguém do Social aceitou → avisa quem está perto (publico) e guarda o chamado urgente da equipe.
-            || (dono && st in ['aberto', 'atendido'] && k.hasOnly(['publico', 'escaladoEm', 'suporteId', 'atualizadoEm']) && (!k.hasAny(['publico']) || d().publico == true)
-                && (!k.hasAny(['escaladoEm']) || d().escaladoEm == request.time)
-                && (!k.hasAny(['suporteId']) || (d().suporteId is string && d().suporteId.matches('^[A-Za-z0-9_-]{1,40}$')
-                    && get(/databases/$(database)/documents/suporte/$(d().suporteId)).data.uid == request.auth.uid)))
-            || ((dono || ajudante) && st in ['aberto', 'atendido'] && ns in ['resolvido', 'cancelado'] && (dono || ns == 'resolvido')
-                && k.hasOnly(['status', 'fimEm', 'atualizadoEm']) && d().fimEm == request.time)
-            || (!dono && st == 'aberto' && ns == 'atendido' && (r().publico == true || request.auth.uid in r().avisados)
-                && !bloqueioEntre(request.auth.uid, r().uid)
-                && k.hasOnly(['status', 'ajudanteId', 'ajudanteNome', 'aceitoEm', 'atualizadoEm'])
-                && d().ajudanteId == request.auth.uid && valorTextoAte(d().get('ajudanteNome', ''), 80) && d().aceitoEm == request.time)
-            || (ajudante && st == 'atendido' && ns == 'aberto'
-                && k.hasOnly(['status', 'ajudanteId', 'ajudanteNome', 'aceitoEm', 'atualizadoEm']) && d().ajudanteId == ''
-                && d().get('ajudanteNome', '') == '' && d().get('aceitoEm', null) == null);
-      }
-      allow delete: if false;
+      allow update: if logado() && resource.data.uid == request.auth.uid && resource.data.status in ['aberto', 'atendido']
+                    && mudou().hasOnly(['lat', 'lng', 'precisao', 'geo4', 'atualizadoEm']) && pontoAlertaOk(d())
+                    && d().precisao is number && d().atualizadoEm == request.time;
+      allow create, delete: if false;
     }
 
 

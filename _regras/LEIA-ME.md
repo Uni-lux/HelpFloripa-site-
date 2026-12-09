@@ -1,6 +1,6 @@
 # Regras do Firestore — publicação
 
-> **Versão de 09/12/2026 — Social "Ninguém" + planos, moderação, contadores e avaliações pelo servidor (10 partes).** Pedidos de
+> **Versão de 09/12/2026 — Social "Ninguém" + planos, moderação, contadores, avaliações, suporte, presentes e Help pelo servidor (9 partes).** Pedidos de
 > plano, condição especial/parceria e tudo o que o painel faz nos planos passam pela função **`planos`**; sanções, selo,
 > esconder/mostrar, banir de programa, má-fé, denúncias, reportes e "Recalcular estrelas" passam pela função
 > **`moderacao`**. O servidor confere o papel (dono/moderação), o preço (planos-base.js) e grava o registro de ações.
@@ -18,12 +18,18 @@
 > **Suporte (lado da pessoa):** abrir chamado, escrever, encerrar e reabrir passam pela função **`suporte`**, que conta
 > os chamados em andamento (máx. 3) e os do dia (máx. 5) no servidor, calcula a prioridade e grava o e-mail do login;
 > o Help (SOS) fica fora dos limites e sempre urgente. A lista `suporte_abertos` deixou de existir; a pessoa não grava
-> mais em `suporte` (a equipe continua pelo painel). Texto: 115.140 (antes 138.265). 1240 testes.
+> mais em `suporte` (a equipe continua pelo painel).
+> **Presentes, Help e localização ao vivo:** mandar presente (quem pode mandar, bloqueio, gorjeta, negócio no ar e o preço
+> dos itens pelo cardápio), aceitar/recusar, desistir, usar e concluir passam pela função **`presentes`**; pedir ajuda
+> (avisados só do Social, chamado urgente da equipe), "vou ajudar", desistir, encerrar, avisar quem está perto e começar a
+> compartilhar a localização no chat passam pela função **`help`**. Presentes e o pedido de Help ficaram só de leitura;
+> continuam direto só a posição de quem pediu ajuda e a de quem compartilha a localização (mudam a cada poucos segundos).
+> Texto: 109.308 (antes 138.265). 1209 testes.
 >
 > **Ordem para publicar (Cloud Shell, pasta `hf`) — as funções ANTES de mesclar o PR (o site novo já chama elas):**
 > 1. `cd ~/hf && git fetch origin ccr-e0ebd545-ea3jab && git reset --hard FETCH_HEAD` (a branch do PR)
 > 2. `cd functions && npm ci && cd ..`
-> 3. `npx firebase-tools@latest deploy --only functions:planos,functions:moderacao,functions:avaliacoes,functions:suporte,functions:contarEstrelas,functions:contarVotoEnquete,functions:contarVotoAnonimo,functions:contarVisitaNegocio --project helpfloripa-61e0d`
+> 3. `npx firebase-tools@latest deploy --only functions:planos,functions:moderacao,functions:avaliacoes,functions:suporte,functions:presentes,functions:help,functions:contarEstrelas,functions:contarVotoEnquete,functions:contarVotoAnonimo,functions:contarVisitaNegocio --project helpfloripa-61e0d`
 >    (✔ no fim; na 1ª vez os gatilhos podem dar "Permission denied" do Eventarc: espere uns minutos e rode de novo)
 > 4. Mesclar o PR no GitHub.
 > 5. `cd ~/hf && git fetch origin && git reset --hard origin/main`
@@ -34,7 +40,7 @@
 >    `gcloud firestore fields ttls update expiraEm --collection-group=servidor_eventos --enable-ttl --project helpfloripa-61e0d`
 >
 > Entre o passo 4 e o 7 (poucos minutos) as estrelas, votos e visitas continuam no jeito antigo (o site novo tenta o novo e,
-> recusado, usa o antigo); avaliações e reclamações já vão pelo servidor desde o passo 4. Depois do passo 7, quem estiver
+> recusado, usa o antigo); avaliações, reclamações, suporte, presentes e Help já vão pelo servidor desde o passo 4 (o Help e a localização ao vivo, se o servidor não responder, ainda gravam direto até o passo 7). Depois do passo 7, quem estiver
 > com o site antigo aberto precisa recarregar a página para dar estrelas, votar, avaliar ou reclamar.
 
 > **Versão de 25/11/2026 (5) — desaparecidos de volta, pelo servidor (12 partes).** Registrar o aviso, publicar (só a

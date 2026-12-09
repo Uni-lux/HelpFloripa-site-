@@ -514,3 +514,24 @@ export const suporte = onCall({ region: REGIAO, maxInstances: 20, concurrency: 4
   try { return await acaoSuporte(db, req.auth, req.data); }
   catch (e) { if (e instanceof HttpsError) throw e; logger.error("suporte", req.data?.acao, e?.message || e); throw new HttpsError("internal", "Não foi possível agora. Tente de novo."); }
 });
+
+// =====================================================
+// Presentes pelo servidor (09/12/2026, item 6): enviar (quem pode mandar, preço dos itens pelo cardápio, negócio no ar,
+// gorjeta), responder, cancelar, usar e concluir (functions/presentes.js).
+// =====================================================
+import { acaoPresentes } from "./presentes.js";
+export const presentes = onCall({ region: REGIAO, maxInstances: 20, concurrency: 40 }, async (req) => {
+  try { return await acaoPresentes(db, req.auth, req.data); }
+  catch (e) { if (e instanceof HttpsError) throw e; logger.error("presentes", req.data?.acao, e?.message || e); throw new HttpsError("internal", "Não foi possível agora. Tente de novo."); }
+});
+
+// =====================================================
+// Help e localização ao vivo pelo servidor (09/12/2026, item 6): pedir ajuda (avisados só do Social, chamado urgente da
+// equipe), vou ajudar, desistir, encerrar, avisar quem está perto e começar a compartilhar a localização no chat
+// (functions/help.js). A posição que muda a cada poucos segundos continua pelas regras.
+// =====================================================
+import { acaoHelp } from "./help.js";
+export const help = onCall({ region: REGIAO, maxInstances: 20, concurrency: 40, memory: "512MiB" }, async (req) => {
+  try { return await acaoHelp(db, req.auth, req.data); }
+  catch (e) { if (e instanceof HttpsError) throw e; logger.error("help", req.data?.acao, e?.message || e); throw new HttpsError("internal", "Não foi possível agora. Tente de novo."); }
+});

@@ -1,6 +1,6 @@
 // Código da página (saiu de dentro do HTML para ficar guardado no aparelho pelo service worker: a página abre mais rápido).
 import { TIPOS_SOS, STATUS_SOS, sosVivo, ESPECIES as ESPECIES_PET, textoSemelhanca } from "./alertas-base.js?v=2";
-import { DURACOES as DURACOES_VIVO, compartilharAoVivo, pararCompartilhar, ouvirLocalVivo, encerrado as vivoEncerrado, textoRestante as vivoRestante } from "./local-vivo.js?v=1";
+import { DURACOES as DURACOES_VIVO, compartilharAoVivo, pararCompartilhar, ouvirLocalVivo, encerrado as vivoEncerrado, textoRestante as vivoRestante } from "./local-vivo.js?v=2";
 import { resumoPresente, emojiPresente, STATUS_PRESENTE, TIPOS_PRESENTE, proximoPasso } from "./presentes-base.js?v=2";
 import { textoStatus as statusEntrega, passo as passoEntrega, NOMES_ETAPA as ETAPAS_ENTREGA, expirada as entregaExpirada, reais as reaisEnt } from "./corridas-base.js?v=1";
 import "./sem-menu-imagem.js?v=6";
@@ -3762,7 +3762,7 @@ async function abrirEnviarLocalizacao() {
         f2(); fechar(); toast("Compartilhando a sua localização ao vivo");
       } catch (e) {
         ok.disabled = false;
-        toast(e?.message === "gps" ? "Não deu para pegar a localização. Confira a permissão do navegador." : e?.code === "permission-denied" ? "A localização em tempo real ainda está sendo liberada." : "Não foi possível compartilhar agora.");
+        toast(e?.message === "gps" ? "Não deu para pegar a localização. Confira a permissão do navegador." : /permissions/i.test(e?.message || "") ? "A localização em tempo real ainda está sendo liberada." : e?.message && e.message !== "conversa" ? e.message : "Não foi possível compartilhar agora.");
       }
     });
     corpo.append(ops, ok);
@@ -3934,8 +3934,9 @@ function cartaoPresente(c, minha) {
       const nao = elm("button", "pr-c-nao", "Recusar"); nao.type = "button";
       const responder = async (status) => {
         sim.disabled = nao.disabled = true;
-        try { await fb.updateDoc(fb.doc(fb.db, "presentes", id), { status, respondidoEm: fb.serverTimestamp(), atualizadoEm: fb.serverTimestamp() }); st.textContent = STATUS_PRESENTE[status][0]; st.dataset.cor = STATUS_PRESENTE[status][1]; sim.remove(); nao.remove(); toast(status === "aceito" ? `Presente aceito! ${proximoPasso({ ...p, status }, true)}` : "Presente recusado"); }
-        catch { sim.disabled = nao.disabled = false; toast("Não foi possível responder agora."); }
+        // Pelo servidor (função "presentes"), como na página de presentes.
+        try { const { chamarFuncao } = await import("./funcoes.js?v=1"); await chamarFuncao("presentes", "responder", { id, aceitar: status === "aceito" }); st.textContent = STATUS_PRESENTE[status][0]; st.dataset.cor = STATUS_PRESENTE[status][1]; sim.remove(); nao.remove(); toast(status === "aceito" ? `Presente aceito! ${proximoPasso({ ...p, status }, true)}` : "Presente recusado"); }
+        catch (e) { sim.disabled = nao.disabled = false; toast(e?.message || "Não foi possível responder agora."); }
       };
       sim.addEventListener("click", (e) => { e.stopPropagation(); responder("aceito"); });
       nao.addEventListener("click", (e) => { e.stopPropagation(); responder("recusado"); });

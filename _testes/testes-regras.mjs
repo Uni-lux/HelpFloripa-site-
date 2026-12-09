@@ -1587,39 +1587,24 @@ if (!SEM_CORRIDAS) {
     await setDoc(doc(db, "conversas", "gi_go"), { participantes: ["gi", "go"], ultimaMensagem: "" });
   });
   const pres = (extra) => { const o = { de: "gi", deNome: "Gi", para: "go", paraNome: "Go", tipo: "mimo", mimo: "rosa", mensagem: "Pra você", status: "pendente", criadoEm: serverTimestamp(), atualizadoEm: serverTimestamp(), ...extra }; for (const k of Object.keys(o)) if (o[k] === undefined) delete o[k]; return o; };
-  await t("presente: quem a pessoa segue pode mandar (padrão)", () => assertSucceeds(setDoc(doc(ctx("gi"), "presentes", "pr1"), pres())));
-  await t("presente: quem ela não segue não manda", () => assertFails(setDoc(doc(ctx("gu"), "presentes", "pr2"), pres({ de: "gu" }))));
-  await t("presente: não manda em nome de outra pessoa", () => assertFails(setDoc(doc(ctx("gu"), "presentes", "pr3"), pres())));
-  await t("presente: pessoa com 'todos' recebe de qualquer um", async () => { await setDoc(doc(ctx("go"), "pref_publicas", "go"), { presentes: "todos", atualizadoEm: serverTimestamp() }); await assertSucceeds(setDoc(doc(ctx("gu"), "presentes", "pr4"), pres({ de: "gu" }))); });
-  await t("presente: pessoa com 'ninguem' não recebe", async () => { await setDoc(doc(ctx("go"), "pref_publicas", "go"), { presentes: "ninguem" }, { merge: true }); await assertFails(setDoc(doc(ctx("gi"), "presentes", "pr5"), pres())); });
+  // Presentes (09/12/2026, item 6): quem grava é o servidor (functions/presentes.js). Aqui: o aparelho não grava nada e a leitura.
+  const presSrv = (id, extra) => semRegras((db) => setDoc(doc(db, "presentes", id), { ...pres(extra), criadoEm: Timestamp.now(), atualizadoEm: Timestamp.now() }));
+  await t("presente: o aparelho NÃO manda direto (só pelo servidor)", () => assertFails(setDoc(doc(ctx("gi"), "presentes", "pr1"), pres())));
+  await t("presente: nem produto com o dono certo da loja", () => assertFails(setDoc(doc(ctx("gi"), "presentes", "pr9"), pres({ tipo: "produto", mimo: undefined, valor: 30, itens: [{ nome: "X-burguer", qtd: 1, preco: 30 }], negocioId: "loja2_delivery", negocioNome: "Lanches", donoId: "loja2" }))));
   await t("pref: recusa valor desconhecido", () => assertFails(setDoc(doc(ctx("go"), "pref_publicas", "go"), { presentes: "amigos" }, { merge: true })));
-  await setDoc(doc(ctx("go"), "pref_publicas", "go"), { presentes: "seguindo" }, { merge: true });
-  await t("presente: dinheiro precisa de valor", () => assertFails(setDoc(doc(ctx("gi"), "presentes", "pr6"), pres({ tipo: "pix", mimo: undefined }))));
-  await t("presente: dinheiro com valor", () => assertSucceeds(setDoc(doc(ctx("gi"), "presentes", "pr7"), pres({ tipo: "pix", mimo: undefined, valor: 50 }))));
-  await t("presente: dinheiro acima do limite", () => assertFails(setDoc(doc(ctx("gi"), "presentes", "pr8"), pres({ tipo: "pix", mimo: undefined, valor: 5000 }))));
-  await t("presente: produto com o dono certo da loja", () => assertSucceeds(setDoc(doc(ctx("gi"), "presentes", "pr9"), pres({ tipo: "produto", mimo: undefined, valor: 30, itens: [{ nome: "X-burguer", qtd: 1, preco: 30 }], negocioId: "loja2_delivery", negocioNome: "Lanches", donoId: "loja2" }))));
-  await t("presente: item fora do formato (preço em texto) é recusado", () => assertFails(setDoc(doc(ctx("gi"), "presentes", "prIt1"), pres({ tipo: "produto", mimo: undefined, valor: 30, itens: [{ nome: "X", qtd: 1, preco: "30" }], negocioId: "loja2_delivery", negocioNome: "Lanches", donoId: "loja2" }))));
-  await t("presente: item com campo a mais é recusado", () => assertFails(setDoc(doc(ctx("gi"), "presentes", "prIt2"), pres({ tipo: "produto", mimo: undefined, valor: 30, itens: [{ nome: "X", qtd: 1, preco: 30, desconto: 100 }], negocioId: "loja2_delivery", negocioNome: "Lanches", donoId: "loja2" }))));
-  await t("presente: quantidade zero é recusada", () => assertFails(setDoc(doc(ctx("gi"), "presentes", "prIt3"), pres({ tipo: "produto", mimo: undefined, valor: 30, itens: [{ nome: "X", qtd: 0, preco: 30 }], negocioId: "loja2_delivery", negocioNome: "Lanches", donoId: "loja2" }))));
-  await t("presente: produto com dono errado", () => assertFails(setDoc(doc(ctx("gi"), "presentes", "pr10"), pres({ tipo: "produto", mimo: undefined, valor: 30, itens: [{ nome: "X", qtd: 1, preco: 30 }], negocioId: "loja2_delivery", donoId: "gu" }))));
-  // Vale-presente (12/11/2026): valor para usar num negócio de qualquer tipo
-  await t("presente: vale num negócio com o dono certo", () => assertSucceeds(setDoc(doc(ctx("gi"), "presentes", "prV"), pres({ tipo: "vale", mimo: undefined, valor: 80, negocioId: "loja2_delivery", negocioNome: "Loja", donoId: "loja2" }))));
-  await t("presente: vale com dono errado", () => assertFails(setDoc(doc(ctx("gi"), "presentes", "prV2"), pres({ tipo: "vale", mimo: undefined, valor: 80, negocioId: "loja2_delivery", donoId: "gu" }))));
-  await t("presente: vale sem negócio", () => assertFails(setDoc(doc(ctx("gi"), "presentes", "prV3"), pres({ tipo: "vale", mimo: undefined, valor: 80 }))));
-  await t("presente: vale sem valor", () => assertFails(setDoc(doc(ctx("gi"), "presentes", "prV4"), pres({ tipo: "vale", mimo: undefined, valor: 0, negocioId: "loja2_delivery", donoId: "loja2" }))));
-  await t("presente: quem recebe aceita e usa o vale", async () => { await assertSucceeds(updateDoc(doc(ctx("go"), "presentes", "prV"), { status: "aceito", respondidoEm: serverTimestamp(), atualizadoEm: serverTimestamp() })); await assertSucceeds(updateDoc(doc(ctx("go"), "presentes", "prV"), { status: "usado", usadoEm: serverTimestamp(), atualizadoEm: serverTimestamp() })); });
+  await t("pref: quem pode mandar presentes", () => assertSucceeds(setDoc(doc(ctx("go"), "pref_publicas", "go"), { presentes: "seguindo", atualizadoEm: serverTimestamp() }, { merge: true })));
+  await presSrv("pr1"); await presSrv("prV", { tipo: "vale", mimo: undefined, valor: 80, negocioId: "loja2_delivery", negocioNome: "Loja", donoId: "loja2" });
   await t("presente: quem mandou e quem recebe leem", async () => { await assertSucceeds(getDoc(doc(ctx("gi"), "presentes", "pr1"))); await assertSucceeds(getDoc(doc(ctx("go"), "presentes", "pr1"))); });
   await t("presente: outra pessoa não lê", () => assertFails(getDoc(doc(ctx("gu"), "presentes", "pr1"))));
-  await t("presente: quem mandou não aceita por quem recebe", () => assertFails(updateDoc(doc(ctx("gi"), "presentes", "pr1"), { status: "aceito", respondidoEm: serverTimestamp(), atualizadoEm: serverTimestamp() })));
-  await t("presente: quem recebe aceita", () => assertSucceeds(updateDoc(doc(ctx("go"), "presentes", "pr1"), { status: "aceito", respondidoEm: serverTimestamp(), atualizadoEm: serverTimestamp() })));
-  await t("presente: quem recebe recusa outro", () => assertSucceeds(updateDoc(doc(ctx("go"), "presentes", "pr7"), { status: "recusado", respondidoEm: serverTimestamp(), atualizadoEm: serverTimestamp() })));
-  await t("presente: recusado não volta a aceito", () => assertFails(updateDoc(doc(ctx("go"), "presentes", "pr7"), { status: "aceito", respondidoEm: serverTimestamp(), atualizadoEm: serverTimestamp() })));
-  await t("presente: quem mandou desiste antes da resposta", () => assertSucceeds(updateDoc(doc(ctx("gi"), "presentes", "pr9"), { status: "cancelado", atualizadoEm: serverTimestamp() })));
+  await t("presente: quem recebe NÃO aceita direto (só pelo servidor)", () => assertFails(updateDoc(doc(ctx("go"), "presentes", "pr1"), { status: "aceito", respondidoEm: serverTimestamp(), atualizadoEm: serverTimestamp() })));
+  await t("presente: quem mandou NÃO cancela direto", () => assertFails(updateDoc(doc(ctx("gi"), "presentes", "pr1"), { status: "cancelado", atualizadoEm: serverTimestamp() })));
+  await t("presente: o vale não é usado direto", () => assertFails(updateDoc(doc(ctx("go"), "presentes", "prV"), { status: "usado", usadoEm: serverTimestamp(), atualizadoEm: serverTimestamp() })));
   await t("presente: ninguém apaga", () => assertFails(deleteDoc(doc(ctx("gi"), "presentes", "pr1"))));
   await t("presente: lista os recebidos", () => assertSucceeds(getDocs(query(collection(ctx("go"), "presentes"), where("para", "==", "go")))));
+  await t("presente: lista os enviados", () => assertSucceeds(getDocs(query(collection(ctx("gi"), "presentes"), where("de", "==", "gi")))));
+  await t("presente: não lista os dos outros", () => assertFails(getDocs(query(collection(ctx("gu"), "presentes"), where("para", "==", "go")))));
   if (!SEM_CORRIDAS) { // Corrida de presente e gorjeta
-  await t("presente: corrida", () => assertSucceeds(setDoc(doc(ctx("gi"), "presentes", "prC"), pres({ tipo: "corrida", mimo: undefined, valor: 40 }))));
-  await updateDoc(doc(ctx("go"), "presentes", "prC"), { status: "aceito", respondidoEm: serverTimestamp(), atualizadoEm: serverTimestamp() });
+  await presSrv("prC", { tipo: "corrida", mimo: undefined, valor: 40, status: "aceito" });
   const ponto = (lat, lng) => ({ lat, lng, nome: "Rua", sub: "" });
   const corridaP = (extra) => ({ servico: "corrida", modalidade: "corrida_carro", veiculo: "carro", clienteId: "go", clienteNome: "Go", origem: ponto(-27.59, -48.54), destino: ponto(-27.6, -48.52), km: 4, min: 10, valor: 30, valorSugerido: 20, pagamento: "presente", pacote: null, status: "procurando", paraId: "", destinatarioId: "", geo4: "6gkz", geo5: "6gkzm", raioKm: 5, pinEm: "embarque", presenteId: "prC", pagadorId: "gi", criadoEm: serverTimestamp(), atualizadoEm: serverTimestamp(), ...extra });
   // Usar o presente agora é pelo servidor (ele cria o pedido e marca "usado" juntos): o aparelho não faz nenhum dos dois.
@@ -1630,17 +1615,14 @@ if (!SEM_CORRIDAS) {
   await t("corrida de presente: quem pagou acompanha", () => assertSucceeds(getDoc(doc(ctx("gi"), "corridas", "corridaPres04"))));
   await t("corrida de presente: quem pagou lê o endereço (rota)", () => semRegras((db) => setDoc(doc(db, "corridas", "corridaPres04", "privado", "rota"), { origem: ponto(-27.59, -48.54), destino: ponto(-27.6, -48.52) })).then(() => assertSucceeds(getDoc(doc(ctx("gi"), "corridas", "corridaPres04", "privado", "rota")))));
   await t("corrida de presente: quem pagou NÃO lê o PIN", () => assertFails(getDoc(doc(ctx("gi"), "corridas", "corridaPres04", "privado", "pin"))));
-  // Gorjeta (Pix) para quem levou: só quem pediu, para quem levou, depois de concluída.
   await semRegras((db) => setDoc(doc(db, "corridas", "corridaGorj1"), corridaP({ status: "concluida", entregadorId: "gu", presenteId: null, pagadorId: null, pagamento: "pix" })));
-  const gorjeta = (extra) => pres({ tipo: "pix", mimo: undefined, valor: 5, para: "gu", corridaId: "corridaGorj1", ...extra });
-  await t("gorjeta: quem pediu dá para quem levou", () => assertSucceeds(setDoc(doc(ctx("go"), "presentes", "gorj1"), gorjeta({ de: "go" }))));
-  await t("gorjeta: outra pessoa não dá gorjeta por essa corrida", () => assertFails(setDoc(doc(ctx("gi"), "presentes", "gorj2"), gorjeta({ de: "gi" }))));
+  await t("gorjeta: nem quem pediu grava direto (só pelo servidor)", () => assertFails(setDoc(doc(ctx("go"), "presentes", "gorj1"), pres({ tipo: "pix", mimo: undefined, valor: 5, para: "gu", de: "go", corridaId: "corridaGorj1" }))));
   }
   // Localização em tempo real
   const vivo = (extra) => ({ uid: "gi", conv: "gi_go", participantes: ["gi", "go"], lat: -27.59, lng: -48.54, precisao: 12, rumo: 0, ate: Timestamp.fromMillis(Date.now() + 3600e3), parado: false, criadoEm: serverTimestamp(), atualizadoEm: serverTimestamp(), ...extra });
-  await t("local ao vivo: cria na conversa", () => assertSucceeds(setDoc(doc(ctx("gi"), "locais_vivos", "lv1"), vivo())));
-  await t("local ao vivo: mais de 8 horas é recusado", () => assertFails(setDoc(doc(ctx("gi"), "locais_vivos", "lv2"), vivo({ ate: Timestamp.fromMillis(Date.now() + 10 * 3600e3) }))));
-  await t("local ao vivo: sem conversa é recusado", () => assertFails(setDoc(doc(ctx("gu"), "locais_vivos", "lv3"), vivo({ uid: "gu", conv: "go_gu", participantes: ["go", "gu"] }))));
+  // Começar a compartilhar é pelo servidor (função "help", ação local); a posição continua direto.
+  await t("local ao vivo: o aparelho NÃO cria direto (só pelo servidor)", () => assertFails(setDoc(doc(ctx("gi"), "locais_vivos", "lv0"), vivo())));
+  await semRegras((db) => setDoc(doc(db, "locais_vivos", "lv1"), { ...vivo(), criadoEm: Timestamp.now(), atualizadoEm: Timestamp.now() }));
   await t("local ao vivo: a outra pessoa da conversa lê", () => assertSucceeds(getDoc(doc(ctx("go"), "locais_vivos", "lv1"))));
   await t("local ao vivo: depois de um bloqueio a outra pessoa não lê mais e a posição não muda", async () => {
     await semRegras((db) => setDoc(doc(db, "bloqueios", "go_gi"), { de: "go", para: "gi", criadoEm: Timestamp.now() }));
@@ -1654,6 +1636,8 @@ if (!SEM_CORRIDAS) {
   await t("local ao vivo: a outra pessoa não mexe", () => assertFails(updateDoc(doc(ctx("go"), "locais_vivos", "lv1"), { lat: 0, atualizadoEm: serverTimestamp() })));
   await t("local ao vivo: não aumenta o prazo", () => assertFails(updateDoc(doc(ctx("gi"), "locais_vivos", "lv1"), { ate: Timestamp.fromMillis(Date.now() + 7 * 3600e3), atualizadoEm: serverTimestamp() })));
   await t("local ao vivo: parar", () => assertSucceeds(updateDoc(doc(ctx("gi"), "locais_vivos", "lv1"), { parado: true, atualizadoEm: serverTimestamp() })));
+  await t("local ao vivo: parado não volta a compartilhar", () => assertFails(updateDoc(doc(ctx("gi"), "locais_vivos", "lv1"), { parado: false, atualizadoEm: serverTimestamp() })));
+  await t("local ao vivo: quem compartilha apaga", () => assertSucceeds(deleteDoc(doc(ctx("gi"), "locais_vivos", "lv1"))));
 }
 
 // ===================== SOS, ocorrências e RG do pet =====================
@@ -1662,50 +1646,31 @@ if (!SEM_CORRIDAS) {
     for (const u of ["sa", "sb", "sc"]) await setDoc(doc(db, "usuarios", u), { uid: u, nome: u, criadoEm: antigo, aceiteTermos: true });
   });
   const sos = (extra) => ({ uid: "sa", nome: "Sa", tipo: "saude", texto: "Passando mal", lat: -27.59, lng: -48.54, precisao: 10, geo4: "6gj7", publico: true, avisados: ["sb"], status: "aberto", ajudanteId: "", criadoEm: serverTimestamp(), atualizadoEm: serverTimestamp(), ...extra });
-  await t("sos: pede ajuda", () => assertSucceeds(setDoc(doc(ctx("sa"), "sos", "s1"), sos())));
-  await t("sos: lista de avisados com coisa que não é conta é recusada", () => assertFails(setDoc(doc(ctx("sa"), "sos", "sX1"), sos({ avisados: ["sb", "texto com espaço"] }))));
-  await t("sos: a própria pessoa nos avisados é recusada", () => assertFails(setDoc(doc(ctx("sa"), "sos", "sX2"), sos({ avisados: ["sa"] }))));
-  await t("sos: não pede em nome de outra pessoa", () => assertFails(setDoc(doc(ctx("sb"), "sos", "s2"), sos())));
-  await t("sos: tipo desconhecido", () => assertFails(setDoc(doc(ctx("sa"), "sos", "s3"), sos({ tipo: "xyz" }))));
-  await t("sos: só do Social (privado)", () => assertSucceeds(setDoc(doc(ctx("sa"), "sos", "s4"), sos({ publico: false }))));
+  // Help (09/12/2026, item 6): pedir, aceitar, desistir, encerrar e escalar são pelo servidor (functions/help.js).
+  // Aqui: o aparelho não faz nada disso, a leitura, e a posição de quem pediu (direto).
+  const sosSrv = (id, extra) => semRegras((db) => setDoc(doc(db, "sos", id), { ...sos(extra), criadoEm: Timestamp.now(), atualizadoEm: Timestamp.now() }));
+  await t("sos: o aparelho NÃO pede direto (só pelo servidor)", () => assertFails(setDoc(doc(ctx("sa"), "sos", "s0"), sos())));
+  await sosSrv("s1"); await sosSrv("s4", { publico: false });
   await t("sos privado: o Social lê", () => assertSucceeds(getDoc(doc(ctx("sb"), "sos", "s4"))));
   await t("sos privado: quem não é do Social não lê", () => assertFails(getDoc(doc(ctx("sc"), "sos", "s4"))));
+  await t("sos público: quem está perto lê", () => assertSucceeds(getDoc(doc(ctx("sc"), "sos", "s1"))));
   await t("sos público: quem está perto lista (só os abertos)", () => assertSucceeds(getDocs(query(collection(ctx("sc"), "sos"), where("publico", "==", true), where("status", "in", ["aberto", "atendido"]), where("geo4", "in", ["6gj7"])))));
   await t("sos público: lista sem filtrar os abertos é recusada", () => assertFails(getDocs(query(collection(ctx("sc"), "sos"), where("publico", "==", true), where("geo4", "in", ["6gj7"])))));
   await t("sos: o Social lista os avisados", () => assertSucceeds(getDocs(query(collection(ctx("sb"), "sos"), where("avisados", "array-contains", "sb")))));
-  const aceitar = (u, id) => updateDoc(doc(ctx(u), "sos", id), { status: "atendido", ajudanteId: u, ajudanteNome: u, aceitoEm: serverTimestamp(), atualizadoEm: serverTimestamp() });
-  await t("sos: quem pediu não aceita o próprio", () => assertFails(aceitar("sa", "s1")));
-  await t("sos: alguém perto aceita ajudar", () => assertSucceeds(aceitar("sc", "s1")));
-  await t("sos: o segundo não aceita depois", () => assertFails(aceitar("sb", "s1")));
-  await t("sos privado: quem não é do Social não aceita", () => assertFails(aceitar("sc", "s4")));
+  await t("sos: ninguém aceita direto (só pelo servidor)", () => assertFails(updateDoc(doc(ctx("sc"), "sos", "s1"), { status: "atendido", ajudanteId: "sc", ajudanteNome: "sc", aceitoEm: serverTimestamp(), atualizadoEm: serverTimestamp() })));
   await t("sos: quem pediu atualiza a posição", () => assertSucceeds(updateDoc(doc(ctx("sa"), "sos", "s1"), { lat: -27.6, lng: -48.55, precisao: 8, geo4: "6gj7", atualizadoEm: serverTimestamp() })));
+  await t("sos: posição com geohash inválido é recusada", () => assertFails(updateDoc(doc(ctx("sa"), "sos", "s1"), { lat: -27.6, lng: -48.55, precisao: 8, geo4: "XX!", atualizadoEm: serverTimestamp() })));
   await t("sos: quem ajuda não muda a posição", () => assertFails(updateDoc(doc(ctx("sc"), "sos", "s1"), { lat: 0, lng: 0, precisao: 1, geo4: "6gj7", atualizadoEm: serverTimestamp() })));
-  await t("sos: quem ajuda desiste (volta a aberto)", () => assertSucceeds(updateDoc(doc(ctx("sc"), "sos", "s1"), { status: "aberto", ajudanteId: "", ajudanteNome: "", aceitoEm: null, atualizadoEm: serverTimestamp() })));
-  await t("sos: desistir deixando o nome de quem ia ajudar é recusado", async () => {
-    await semRegras((db) => setDoc(doc(db, "sos", "sDes"), { uid: "sa", status: "atendido", ajudanteId: "sc", ajudanteNome: "Sc", aceitoEm: Timestamp.now(), publico: true, avisados: [] }));
-    await assertFails(updateDoc(doc(ctx("sc"), "sos", "sDes"), { status: "aberto", ajudanteId: "", atualizadoEm: serverTimestamp() }));
-  });
-  await t("sos: o Social aceita", () => assertSucceeds(aceitar("sb", "s1")));
-  await t("sos: quem ajuda marca resolvido", () => assertSucceeds(updateDoc(doc(ctx("sb"), "sos", "s1"), { status: "resolvido", fimEm: serverTimestamp(), atualizadoEm: serverTimestamp() })));
-  // SOS em etapas (12/11/2026): Social primeiro; depois quem está perto + chamado urgente da equipe
-  await t("sos em etapas: só o Social, escala em 3 min, com equipe", () => assertSucceeds(setDoc(doc(ctx("sa"), "sos", "s5"), sos({ publico: false, equipe: true, escalarMin: 3 }))));
-  await t("sos em etapas: escalar mais de 15 min é recusado", () => assertFails(setDoc(doc(ctx("sa"), "sos", "s6"), sos({ publico: false, equipe: true, escalarMin: 60 }))));
+  await t("sos: quem pediu NÃO encerra direto", () => assertFails(updateDoc(doc(ctx("sa"), "sos", "s1"), { status: "resolvido", fimEm: serverTimestamp(), atualizadoEm: serverTimestamp() })));
+  await t("sos: quem pediu NÃO escala direto", () => assertFails(updateDoc(doc(ctx("sa"), "sos", "s4"), { publico: true, escaladoEm: serverTimestamp(), atualizadoEm: serverTimestamp() })));
+  await t("sos: posição junto com outro campo é recusada", () => assertFails(updateDoc(doc(ctx("sa"), "sos", "s1"), { lat: -27.6, lng: -48.55, precisao: 8, geo4: "6gj7", status: "resolvido", atualizadoEm: serverTimestamp() })));
   await t("sos: chamado urgente (aberto pelo servidor) na fila de Segurança", async () => { await chamadoSrv("sa", { prioridade: "urgente", nome: "Sa", email: "", assunto: "SOS: Mal-estar", categoria: "sos" }, "sup-sos"); await assertSucceeds(getDoc(doc(ctx("sa"), "suporte", "sup-sos"))); });
-  await t("sos em etapas: quem pediu escala (perto + número do chamado)", () => assertSucceeds(updateDoc(doc(ctx("sa"), "sos", "s5"), { publico: true, escaladoEm: serverTimestamp(), suporteId: "sup-sos", atualizadoEm: serverTimestamp() })));
-  await t("sos: número de chamado de outra pessoa é recusado", async () => {
-    await semRegras((db) => Promise.all([setDoc(doc(db, "suporte", "supOutro"), { uid: "sb", categoria: "sos", status: "aberto" }), setDoc(doc(db, "sos", "sEsc"), { uid: "sa", status: "aberto", ajudanteId: "", publico: false, avisados: [] })]));
-    await assertFails(updateDoc(doc(ctx("sa"), "sos", "sEsc"), { suporteId: "supOutro", atualizadoEm: serverTimestamp() }));
-  });
-  await t("sos em etapas: não volta a ser só do Social", () => assertFails(updateDoc(doc(ctx("sa"), "sos", "s5"), { publico: false, atualizadoEm: serverTimestamp() })));
-  await t("sos em etapas: outra pessoa não escala", () => assertFails(updateDoc(doc(ctx("sb"), "sos", "s4"), { publico: true, escaladoEm: serverTimestamp(), atualizadoEm: serverTimestamp() })));
-  await t("sos: só o número do chamado, sem abrir para a área", () => assertSucceeds(updateDoc(doc(ctx("sa"), "sos", "s4"), { suporteId: "sup-sos", atualizadoEm: serverTimestamp() })));
-  await t("sos: quem pediu cancela", () => assertSucceeds(updateDoc(doc(ctx("sa"), "sos", "s4"), { status: "cancelado", fimEm: serverTimestamp(), atualizadoEm: serverTimestamp() })));
   await t("sos resolvido: quem estava perto (sem ser do Social nem ajudante) não lê mais", async () => {
-    await setDoc(doc(ctx("sa"), "sos", "s7"), sos({ avisados: [] }));
-    await updateDoc(doc(ctx("sa"), "sos", "s7"), { status: "cancelado", fimEm: serverTimestamp(), atualizadoEm: serverTimestamp() });
+    await sosSrv("s7", { avisados: [], status: "cancelado" });
     await assertFails(getDoc(doc(ctx("sc"), "sos", "s7")));
     await assertSucceeds(getDoc(doc(ctx("sa"), "sos", "s7")));
   });
+  await t("sos resolvido: quem pediu não muda mais a posição", () => assertFails(updateDoc(doc(ctx("sa"), "sos", "s7"), { lat: -27.6, lng: -48.55, precisao: 8, geo4: "6gj7", atualizadoEm: serverTimestamp() })));
   await t("sos: ninguém apaga", () => assertFails(deleteDoc(doc(ctx("sa"), "sos", "s1"))));
   // Ocorrências (25/11/2026): quem grava é o servidor (functions/roubos.js); aqui só a leitura e "o aparelho não grava".
   const oc = (extra) => ({ anonimo: false, autorId: "sa", autorNome: "Sa", tipo: "furto", objeto: "celular", identificador: "356789012345678", descricao: "Levaram meu celular no ônibus", quando: Timestamp.fromMillis(Date.now() - 3600e3), lat: -27.59, lng: -48.54, geo4: "6gj7", bairro: "Centro", cidade: "Florianópolis", uf: "SC", status: "ativo", criadoEm: serverTimestamp(), atualizadoEm: serverTimestamp(), ...extra });

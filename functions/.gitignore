@@ -6,6 +6,7 @@ corridas-base.js
 alertas-base.js
 veiculos-base.js
 suporte-fila.js
+presentes-base.js
 # Segredos e variáveis só do emulador (os de verdade ficam no Secret Manager do Firebase).
 .secret.local
 .env.local
