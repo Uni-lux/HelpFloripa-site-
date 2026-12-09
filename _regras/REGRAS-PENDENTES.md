@@ -31,6 +31,7 @@ servidor (Blaze), ou são decisão sua. Ordem = prioridade.
       mostrar) e as buscas passam a usá-lo. PR próprio, médio.
 
 ## C. Dependem do servidor (Blaze / Cloud Functions)
+- [x] **FEITO em 25/11/2026 (função `corrida`):** PIN conferido no servidor, 5 erros = 10 min bloqueado. Texto antigo:
 - [ ] **PIN da entrega/corrida** tem 4 números: um entregador mal-intencionado pode tentar todos. Conferir o PIN numa
       Cloud Function com limite de tentativas.
 - [ ] **"Responde rápido"** (`perfis_publicos.atendimento.resposta`) é gravado pelo próprio dono (dá para forjar).
