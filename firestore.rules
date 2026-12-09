@@ -360,19 +360,7 @@ service cloud.firestore {
       return a < b ? a + '_' + b : b + '_' + a;
     }
 
-    // Conta com pelo menos 3 dias (usuarios.criadoEm é gravado no cadastro e não muda).
-    function contaAntiga(uid) {
-      let u = /databases/$(database)/documents/usuarios/$(uid);
-      return exists(u)
-          && get(u).data.get('criadoEm', null) is timestamp
-          && get(u).data.criadoEm < request.time - duration.value(3, 'd');
-    }
 
-    // Quem já escreveu na conversa entre a e b (conversas.falaram, cada um marca só o seu).
-    function falou(a, b, quem) {
-      let c = /databases/$(database)/documents/conversas/$(par(a, b));
-      return exists(c) && get(c).data.get('falaram', {}).get(quem, false) == true;
-    }
 
     // Conta desativada (ou com exclusão pedida): perfis_publicos.desativadaAte no futuro.
     function desativada(uid) {
@@ -404,9 +392,6 @@ service cloud.firestore {
       return r.ultimaEm == request.time && r.ultimoTipo == tipo;
     }
 
-    function donoDoNegocio(negocioId) {
-      return get(/databases/$(database)/documents/negocios/$(negocioId)).data.donoId;
-    }
 
 
     // =====================================================
@@ -1620,356 +1605,53 @@ service cloud.firestore {
 
 
     // =====================================================
-    // AVALIAÇÕES
-    //   n_{negocio}_{cliente}: cliente avalia o negócio — UMA por cliente em cada negócio
-    //   c_{negocio}_{cliente}: negócio avalia o cliente — UMA por cliente em cada negócio
-    //   d_{post}_{uid}       : alguém avalia uma publicação (1 vez por publicação)
-    //   p_{pedido}_c / _v    : modelo antigo (1 por pedido). Continuam valendo, mas não
-    //                          podem mais ser criados: pedir avaliação várias vezes para a
-    //                          mesma pessoa não gera notas extras.
-    // Para avaliar um negócio: e-mail confirmado, conta com 3 dias, os dois já escreveram
-    // na conversa, não é o dono e sem bloqueio. Quem tem vínculo aceito no Social (amigos,
-    // família...) também avalia: continua valendo uma avaliação por pessoa em cada negócio.
-    // n_ e c_ podem ser EDITADAS pelo autor (troca a nota no resumo, sem contar de novo).
+    // AVALIAÇÕES (só leitura: desde 09/12/2026 quem grava é o servidor, função "avaliacoes", functions/avaliacoes.js)
+    //   n_{negocio}_{cliente}: cliente avalia o negócio — UMA por cliente em cada negócio (pode editar)
+    //   c_{negocio}_{cliente}: negócio avalia o cliente — UMA por cliente em cada negócio (pode editar)
+    //   d_{post}_{uid} e p_{pedido}_c / _v: modelos antigos, só leitura.
+    // O servidor confere: e-mail confirmado, sem suspensão, conta com 3 dias, os dois escreveram na conversa, não é o
+    // dono, sem bloqueio e o pedido (atendimento confirmado) entre os dois; grava a avaliação e o resumo (notas/) juntos.
     // =====================================================
     match /avaliacoes/{id} {
-
-      function base() {
-        let d = request.resource.data;
-        return d.keys().hasOnly(['tipo', 'autorId', 'autorNome', 'autorFoto', 'alvoId', 'negocioId', 'pedidoId', 'postId', 'nota', 'comentario', 'chaves', 'criadoEm'])
-            && d.autorId == request.auth.uid
-            && d.nota is int && d.nota >= 1 && d.nota <= 5
-            && valorTextoAte(d.get('comentario', ''), 500)
-            && valorTextoAte(d.get('autorNome', ''), 80)
-            && fotoOk(d.get('autorFoto', ''))
-            // nome e foto de quem avalia = os do perfil público dele (antes vinham do celular e dava para mostrar outro nome)
-            && autorConfere(d, /databases/$(database)/documents/perfis_publicos/$(request.auth.uid))
-            && d.criadoEm == request.time;
-      }
-      function autorConfere(d, pp) {
-        return (d.get('autorNome', '') == '' && d.get('autorFoto', '') == '')
-            || (exists(pp) && d.get('autorNome', '') in ['', get(pp).data.get('nome', '')]
-                && d.get('autorFoto', '') in ['', get(pp).data.get('fotoPerfil', '')]);
-      }
-
-      function resumoAtualizado(chave) {
-        return getAfter(/databases/$(database)/documents/notas/$(chave)).data.ultima == id;
-      }
-
-      // "Atendimento confirmado": pedido real entre os dois, do mesmo negócio.
-      function pedidoOk(d, cliente, negocioId) {
-        return !('pedidoId' in d)
-            || (get(/databases/$(database)/documents/pedidos/$(d.pedidoId)).data.clienteId == cliente
-                && get(/databases/$(database)/documents/pedidos/$(d.pedidoId)).data.negocioId == negocioId);
-      }
-
-      function doCliente() {
-        let d = request.resource.data;
-        let dono = donoDoNegocio(d.negocioId);
-        let eu = request.auth.uid;
-        return id == 'n_' + d.negocioId + '_' + eu
-            && d.alvoId == dono
-            && dono != eu
-            && d.chaves == ['neg_' + d.negocioId]
-            && contaAntiga(eu)
-            && falou(eu, dono, eu)
-            && falou(eu, dono, dono)
-            && !bloqueioEntre(eu, dono)
-            && pedidoOk(d, eu, d.negocioId)
-            && resumoAtualizado('neg_' + d.negocioId);
-      }
-
-      function doVendedor() {
-        let d = request.resource.data;
-        let eu = request.auth.uid;
-        return id == 'c_' + d.negocioId + '_' + d.alvoId
-            && donoDoNegocio(d.negocioId) == eu
-            && d.alvoId != eu
-            && d.chaves == ['cli_' + d.alvoId]
-            && falou(eu, d.alvoId, eu)
-            && falou(eu, d.alvoId, d.alvoId)
-            && !bloqueioEntre(eu, d.alvoId)
-            && pedidoOk(d, d.alvoId, d.negocioId)
-            && resumoAtualizado('cli_' + d.alvoId);
-      }
-
-      function daPublicacao() {
-        let d = request.resource.data;
-        let post = get(/databases/$(database)/documents/diario/$(d.postId)).data;
-        return id == 'd_' + d.postId + '_' + request.auth.uid
-            && post.autorId != request.auth.uid
-            && d.alvoId == post.autorId
-            && d.chaves == ['post_' + d.postId, 'pub_' + post.autorId]
-            && resumoAtualizado('post_' + d.postId)
-            && resumoAtualizado('pub_' + post.autorId);
-      }
-
       allow read: if logado();
-
-      allow create: if logado()
-                    && emailOk()
-                    && base()
-                    && ((request.resource.data.tipo == 'negocio' && doCliente())
-                        || (request.resource.data.tipo == 'cliente' && doVendedor())
-                        || (request.resource.data.tipo == 'publicacao' && daPublicacao()));
-
-      // Edição de n_ / c_ pelo próprio autor: só nota, comentário e (uma vez) o pedido confirmado.
-      allow update: if logado()
-                    && emailOk()
-                    && resource.data.autorId == request.auth.uid
-                    && (id.matches('^n_.*') || id.matches('^c_.*'))
-                    && mudou().hasOnly(['nota', 'comentario', 'atualizadoEm', 'pedidoId'])
-                    && request.resource.data.nota is int && request.resource.data.nota >= 1 && request.resource.data.nota <= 5
-                    && valorTextoAte(request.resource.data.get('comentario', ''), 500)
-                    && request.resource.data.atualizadoEm == request.time
-                    && (!mudou().hasAny(['pedidoId'])
-                        || (!('pedidoId' in resource.data)
-                            && pedidoOk(request.resource.data, id.matches('^n_.*') ? request.auth.uid : resource.data.alvoId, resource.data.negocioId)))
-                    && !bloqueioEntre(request.auth.uid, resource.data.alvoId)
-                    // nota mudou: o resumo precisa trocar a nota antiga pela nova NESTA mesma gravação
-                    && (request.resource.data.nota == resource.data.nota
-                        || (getAfter(/databases/$(database)/documents/notas/$(resource.data.chaves[0])).data.ultima == id
-                            && getAfter(/databases/$(database)/documents/notas/$(resource.data.chaves[0])).data.soma
-                               == get(/databases/$(database)/documents/notas/$(resource.data.chaves[0])).data.soma
-                                  - resource.data.nota + request.resource.data.nota));
-
-      allow delete: if false;
+      allow write: if false;
     }
 
 
     // =====================================================
-    // RESUMO DAS NOTAS (média e quantas de cada estrela)
-    //   neg_{negocioId} · cli_{uid} · pub_{uid} · post_{postId}
-    // Só aceita somar exatamente a avaliação nova gravada junto.
+    // RESUMO DAS NOTAS (média e quantas de cada estrela): neg_{negocioId} · cli_{uid} · pub_{uid} · post_{postId}
+    // Só o servidor grava, junto com cada avaliação.
     // =====================================================
     match /notas/{chave} {
-
-      function caminhoNova() {
-        return /databases/$(database)/documents/avaliacoes/$(request.resource.data.ultima);
-      }
-
-      function avaliacaoNova() {
-        return request.resource.data.ultima is string
-            && !exists(caminhoNova())
-            && existsAfter(caminhoNova())
-            && getAfter(caminhoNova()).data.autorId == request.auth.uid
-            && chave in getAfter(caminhoNova()).data.chaves;
-      }
-
-      function estrela() {
-        return 'n' + string(getAfter(caminhoNova()).data.nota);
-      }
-
       allow read: if logado();
-
-      allow create: if logado()
-                    && avaliacaoNova()
-                    && request.resource.data.keys().hasOnly(['total', 'soma', 'n1', 'n2', 'n3', 'n4', 'n5', 'ultima', 'atualizadoEm'])
-                    && request.resource.data.keys().hasAll(['total', 'soma', 'n1', 'n2', 'n3', 'n4', 'n5', 'ultima'])
-                    && request.resource.data.total == 1
-                    && request.resource.data.soma == getAfter(caminhoNova()).data.nota
-                    && request.resource.data[estrela()] == 1
-                    && request.resource.data.n1 + request.resource.data.n2 + request.resource.data.n3
-                       + request.resource.data.n4 + request.resource.data.n5 == 1;
-
-      allow update: if logado()
-                    && avaliacaoNova()
-                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['total', 'soma', 'ultima', 'atualizadoEm', estrela()])
-                    && request.resource.data.total == resource.data.total + 1
-                    && request.resource.data.soma == resource.data.soma + getAfter(caminhoNova()).data.nota
-                    && request.resource.data[estrela()] == resource.data.get(estrela(), 0) + 1;
-
-      // Edição de uma avaliação n_/c_: troca a nota antiga pela nova (o total não muda).
-      function edicao() {
-        let antes = get(caminhoNova()).data;
-        let depois = getAfter(caminhoNova()).data;
-        return request.resource.data.ultima is string
-            && exists(caminhoNova())
-            && depois.autorId == request.auth.uid
-            && chave in depois.chaves
-            && antes.nota != depois.nota
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['soma', 'ultima', 'atualizadoEm', 'n' + string(antes.nota), 'n' + string(depois.nota)])
-            && request.resource.data.total == resource.data.total
-            && request.resource.data.soma == resource.data.soma - antes.nota + depois.nota
-            && resource.data.get('n' + string(antes.nota), 0) >= 1
-            && request.resource.data['n' + string(antes.nota)] == resource.data.get('n' + string(antes.nota), 0) - 1
-            && request.resource.data['n' + string(depois.nota)] == resource.data.get('n' + string(depois.nota), 0) + 1;
-      }
-
-      allow update: if logado() && edicao();
-
-      allow delete: if false;
+      allow write: if false;
     }
 
 
     // =====================================================
-    // RECLAMAÇÕES: resposta pública do negócio
-    // Reclamação = avaliação de negócio com nota 1 ou 2 (avaliacoes/{id}).
-    // reclamacoes/{id da avaliação}: o negócio avaliado responde uma vez
-    // (pode editar o texto) e o cliente que reclamou marca como resolvida.
+    // RECLAMAÇÕES: resposta pública do negócio às avaliações de 1–2 estrelas (reclamacoes/{id da avaliação}).
+    // O negócio responde (e corrige) e o cliente marca como resolvida pelo servidor (função "avaliacoes").
     // =====================================================
     match /reclamacoes/{avalId} {
-
       allow read: if logado();
-
-      function aval() {
-        return get(/databases/$(database)/documents/avaliacoes/$(avalId)).data;
-      }
-
-      function respostaOk(d) {
-        return d.texto is string && d.texto.size() >= 2 && d.texto.size() <= 1000;
-      }
-
-      allow create: if logado()
-                    && emailOk()
-                    && exists(/databases/$(database)/documents/avaliacoes/$(avalId))
-                    && aval().tipo == 'negocio'
-                    && aval().nota <= 2
-                    && aval().alvoId == request.auth.uid
-                    && request.resource.data.keys().hasOnly(['texto', 'autorId', 'criadoEm'])
-                    && request.resource.data.autorId == request.auth.uid
-                    && respostaOk(request.resource.data)
-                    && request.resource.data.criadoEm == request.time;
-
-      allow update: if logado()
-                    && emailOk()
-                    && request.resource.data.autorId == resource.data.autorId
-                    && (
-                      // o negócio corrige a resposta
-                      (resource.data.autorId == request.auth.uid
-                        && mudou().hasOnly(['texto', 'editadoEm'])
-                        && respostaOk(request.resource.data)
-                        && request.resource.data.editadoEm == request.time)
-                      ||
-                      // o cliente que reclamou marca como resolvida (ou não)
-                      (aval().autorId == request.auth.uid
-                        && mudou().hasOnly(['resolvido', 'resolvidoEm'])
-                        && request.resource.data.resolvido is bool
-                        && request.resource.data.resolvidoEm == request.time)
-                    );
-
-      allow delete: if false;
+      allow write: if false;
     }
 
 
     // =====================================================
-    // RECLAMAÇÕES ABERTAS PELO CLIENTE (separadas da nota)
-    // queixas/{negocioId}_{cliente}: uma por cliente em cada negócio.
-    //   - abrir: e-mail confirmado, conta com 3 dias, já mandou mensagem ao negócio
-    //     (o negócio não precisa ter respondido) e dentro da cota (cotas/{uid}).
-    //   - o dono do negócio responde (pode corrigir a resposta);
-    //   - só o cliente marca como resolvida; resolvida, pode reabrir (conta na cota).
-    //   - ninguém apaga.
-    // cotas/{uid}: no máximo 3 reclamações a cada 30 dias (janela que começa na primeira).
+    // RECLAMAÇÕES ABERTAS PELO CLIENTE (separadas da nota): queixas/{negocioId}_{cliente}, uma por cliente em cada
+    // negócio. Abrir/reabrir (com a cota de 3 a cada 30 dias em cotas/{uid}), responder e resolver passam pelo servidor
+    // (função "avaliacoes"), que confere e-mail, conta com 3 dias, mensagem ao negócio, bloqueio e cota. Ninguém apaga.
     // =====================================================
     match /queixas/{id} {
-
-      function motivoOk(m) {
-        return m in ['atraso', 'qualidade', 'cobranca', 'ausencia', 'atendimento', 'golpe', 'outro'];
-      }
-
-      function relatoOk(d) {
-        return motivoOk(d.motivo)
-            && d.texto is string && d.texto.size() >= 20 && d.texto.size() <= 1000
-            && fotoOk(d.get('foto', ''));
-      }
-
-      // A cota foi atualizada nesta mesma gravação.
-      function contou() {
-        return getAfter(/databases/$(database)/documents/cotas/$(request.auth.uid)).data.ultimaEm == request.time;
-      }
-
       allow read: if logado();
-
-      allow create: if logado()
-                    && emailOk()
-                    && request.resource.data.keys().hasOnly(['negocioId', 'alvoId', 'autorId', 'autorNome', 'negocioNome', 'tipo', 'motivo', 'texto', 'foto',
-                                                              'status', 'abertaEm', 'criadoEm', 'aberturas', 'resposta', 'respondidaEm', 'resolvidaEm'])
-                    && request.resource.data.autorId == request.auth.uid
-                    && id == request.resource.data.negocioId + '_' + request.auth.uid
-                    && request.resource.data.alvoId == donoDoNegocio(request.resource.data.negocioId)
-                    && request.resource.data.alvoId != request.auth.uid
-                    && request.resource.data.tipo in ['servicos', 'delivery', 'lojinha', 'imoveis', 'saude', 'automotivo']
-                    && relatoOk(request.resource.data)
-                    && valorTextoAte(request.resource.data.get('autorNome', ''), 80)
-                    && valorTextoAte(request.resource.data.get('negocioNome', ''), 80)
-                    && request.resource.data.status == 'aberta'
-                    && request.resource.data.aberturas == 1
-                    && request.resource.data.get('resposta', null) == null
-                    && request.resource.data.get('respondidaEm', null) == null
-                    && request.resource.data.get('resolvidaEm', null) == null
-                    && request.resource.data.criadoEm == request.time
-                    && request.resource.data.abertaEm == request.time
-                    && contaAntiga(request.auth.uid)
-                    && falou(request.auth.uid, request.resource.data.alvoId, request.auth.uid)
-                    && contou();
-
-      allow update: if logado()
-                    && emailOk()
-                    && request.resource.data.autorId == resource.data.autorId
-                    && request.resource.data.alvoId == resource.data.alvoId
-                    && request.resource.data.negocioId == resource.data.negocioId
-                    && (
-                      // o negócio responde ou corrige a resposta (enquanto está aberta)
-                      (resource.data.alvoId == request.auth.uid
-                        && resource.data.status == 'aberta'
-                        && mudou().hasOnly(['resposta', 'respondidaEm'])
-                        && request.resource.data.resposta is string
-                        && request.resource.data.resposta.size() >= 2 && request.resource.data.resposta.size() <= 1000
-                        && request.resource.data.respondidaEm == request.time)
-                      ||
-                      // o cliente marca como resolvida
-                      (resource.data.autorId == request.auth.uid
-                        && resource.data.status == 'aberta'
-                        && mudou().hasOnly(['status', 'resolvidaEm'])
-                        && request.resource.data.status == 'resolvida'
-                        && request.resource.data.resolvidaEm == request.time)
-                      ||
-                      // o cliente reabre (com relato novo), contando na cota
-                      (resource.data.autorId == request.auth.uid
-                        && resource.data.status == 'resolvida'
-                        && mudou().hasOnly(['motivo', 'texto', 'foto', 'status', 'abertaEm', 'aberturas', 'resposta', 'respondidaEm', 'resolvidaEm'])
-                        && relatoOk(request.resource.data)
-                        && request.resource.data.status == 'aberta'
-                        && request.resource.data.abertaEm == request.time
-                        && request.resource.data.aberturas == resource.data.get('aberturas', 1) + 1
-                        && request.resource.data.get('resposta', null) == null
-                        && request.resource.data.get('respondidaEm', null) == null
-                        && request.resource.data.get('resolvidaEm', null) == null
-                        && contou())
-                    );
-
-      allow delete: if false;
+      allow write: if false;
     }
 
     match /cotas/{uid} {
-
       allow read: if logado() && request.auth.uid == uid;
       allow read: if admin();
-
-      // Janela nova (primeira vez ou a anterior já passou de 30 dias): começa agora com 1.
-      // Dentro da janela: soma 1, até 3.
-      allow create: if logado()
-                    && request.auth.uid == uid
-                    && request.resource.data.keys().hasOnly(['inicio', 'n', 'ultimaEm'])
-                    && request.resource.data.inicio == request.time
-                    && request.resource.data.n == 1
-                    && request.resource.data.ultimaEm == request.time;
-
-      allow update: if logado()
-                    && request.auth.uid == uid
-                    && request.resource.data.keys().hasOnly(['inicio', 'n', 'ultimaEm'])
-                    && request.resource.data.ultimaEm == request.time
-                    && ((resource.data.inicio < request.time - duration.value(30, 'd')
-                         && request.resource.data.inicio == request.time
-                         && request.resource.data.n == 1)
-                        ||
-                        (resource.data.inicio >= request.time - duration.value(30, 'd')
-                         && request.resource.data.inicio == resource.data.inicio
-                         && request.resource.data.n == resource.data.n + 1
-                         && request.resource.data.n <= 3));
-
-      allow delete: if false;
+      allow write: if false;
     }
 
 

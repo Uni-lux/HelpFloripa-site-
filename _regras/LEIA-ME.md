@@ -1,6 +1,6 @@
 # Regras do Firestore — publicação
 
-> **Versão de 09/12/2026 — Social "Ninguém" + planos, moderação e contadores pelo servidor (11 partes).** Pedidos de
+> **Versão de 09/12/2026 — Social "Ninguém" + planos, moderação, contadores e avaliações pelo servidor (10 partes).** Pedidos de
 > plano, condição especial/parceria e tudo o que o painel faz nos planos passam pela função **`planos`**; sanções, selo,
 > esconder/mostrar, banir de programa, má-fé, denúncias, reportes e "Recalcular estrelas" passam pela função
 > **`moderacao`**. O servidor confere o papel (dono/moderação), o preço (planos-base.js) e grava o registro de ações.
@@ -10,12 +10,16 @@
 > visita (com `srv: true`). O que vier sem `srv` (site antigo, que ainda conta sozinho) o servidor não conta de novo.
 > As regras de planos_pedidos, planos, planos_negociacoes, sancoes, programa_banidos, diario_notas, enquete_contas e
 > neg_stats ficaram só de leitura; denúncias/reportes/selo e o lado da equipe em guardados também. Também vai junto o
-> Social "Ninguém" (`vinculos.publico`). Texto: 125.828 (antes 138.265). 1258 testes.
+> Social "Ninguém" (`vinculos.publico`).
+> **Avaliações e reclamações:** avaliar negócio/cliente (e editar), responder e resolver as notas de 1–2 estrelas e
+> abrir/reabrir/responder/resolver reclamações (com a cota de 3 a cada 30 dias) passam pela função **`avaliacoes`**,
+> que confere conta com 3 dias, conversa, bloqueio, dono e pedido; avaliacoes, notas, reclamacoes, queixas e cotas
+> ficaram só de leitura. Texto: 117.739 (antes 138.265). 1260 testes.
 >
 > **Ordem para publicar (Cloud Shell, pasta `hf`) — as funções ANTES de mesclar o PR (o site novo já chama elas):**
 > 1. `cd ~/hf && git fetch origin ccr-e0ebd545-ea3jab && git reset --hard FETCH_HEAD` (a branch do PR)
 > 2. `cd functions && npm ci && cd ..`
-> 3. `npx firebase-tools@latest deploy --only functions:planos,functions:moderacao,functions:contarEstrelas,functions:contarVotoEnquete,functions:contarVotoAnonimo,functions:contarVisitaNegocio --project helpfloripa-61e0d`
+> 3. `npx firebase-tools@latest deploy --only functions:planos,functions:moderacao,functions:avaliacoes,functions:contarEstrelas,functions:contarVotoEnquete,functions:contarVotoAnonimo,functions:contarVisitaNegocio --project helpfloripa-61e0d`
 >    (✔ no fim; na 1ª vez os gatilhos podem dar "Permission denied" do Eventarc: espere uns minutos e rode de novo)
 > 4. Mesclar o PR no GitHub.
 > 5. `cd ~/hf && git fetch origin && git reset --hard origin/main`
@@ -26,8 +30,8 @@
 >    `gcloud firestore fields ttls update expiraEm --collection-group=servidor_eventos --enable-ttl --project helpfloripa-61e0d`
 >
 > Entre o passo 4 e o 7 (poucos minutos) as estrelas, votos e visitas continuam no jeito antigo (o site novo tenta o novo e,
-> recusado, usa o antigo). Depois do passo 7, quem estiver com o site antigo aberto precisa recarregar a página para dar
-> estrelas ou votar.
+> recusado, usa o antigo); avaliações e reclamações já vão pelo servidor desde o passo 4. Depois do passo 7, quem estiver
+> com o site antigo aberto precisa recarregar a página para dar estrelas, votar, avaliar ou reclamar.
 
 > **Versão de 25/11/2026 (5) — desaparecidos de volta, pelo servidor (12 partes).** Registrar o aviso, publicar (só a
 > equipe, o boletim sai do aviso), marcar encontrado e mandar pistas passam pela função **`roubos`** (ações desaparecido,

@@ -494,3 +494,13 @@ export const contarEstrelas = onDocumentWritten({ ...OPC_CONTA, document: "curti
 export const contarVotoEnquete = onDocumentWritten({ ...OPC_CONTA, document: "enquete_votos/{id}" }, contador("contarVotoEnquete", contarVoto));
 export const contarVotoAnonimo = onDocumentWritten({ ...OPC_CONTA, document: "enquete_anon/{id}" }, contador("contarVotoAnonimo", contarVoto));
 export const contarVisitaNegocio = onDocumentWritten({ ...OPC_CONTA, document: "neg_visitas/{id}" }, contador("contarVisitaNegocio", contarVisita));
+
+// =====================================================
+// Avaliações e reclamações pelo servidor (09/12/2026): avaliar negócio/cliente, responder e resolver reclamações e
+// abrir/reabrir queixas (functions/avaliacoes.js). O servidor confere conta com 3 dias, conversa, bloqueio e cota.
+// =====================================================
+import { acaoAvaliacoes } from "./avaliacoes.js";
+export const avaliacoes = onCall({ region: REGIAO, maxInstances: 20, concurrency: 40 }, async (req) => {
+  try { return await acaoAvaliacoes(db, req.auth, req.data); }
+  catch (e) { if (e instanceof HttpsError) throw e; logger.error("avaliacoes", req.data?.acao, e?.message || e); throw new HttpsError("internal", "Não foi possível agora. Tente de novo."); }
+});

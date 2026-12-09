@@ -3259,6 +3259,19 @@ chat da equipe).
   `write: false`; curtidas/votos/visitas exigem `srv == true` (resumoJunto, contaCerta, fatiaSobe e as contas do neg_stats
   saíram). Teste `t-contadores-servidor.mjs` (28). `t-diario` (2, perfil abre a lista) e `t-principais` (5) falham por
   telas que mudaram antes.
+- **Avaliações e reclamações pelo servidor (09/12/2026, mesmo PR #269, MUDA REGRAS — não publicadas; 10 partes, 1260
+  testes; texto 125.828 → 117.739):** função `avaliacoes` (functions/avaliacoes.js; pedido dele: "um de cada vez, bem
+  feito"): `avaliar` {tipo negocio|cliente, negocioId, alvoId, nota, comentario, pedidoId?} (confere e-mail, sanção, conta
+  com 3 dias — cadastro sem data começa a contar —, conversas.falaram dos dois, bloqueio, dono, avaliação antiga p_, pedido
+  real entre os dois; nome/foto do perfil público; avaliação + notas/{chave} numa transação; já existe = edição sem contar de
+  novo), `responderReclamacao`/`resolverReclamacao` (reclamacoes/{id da avaliação}, nota ≤ 2), `queixa` (abre ou reabre, cota
+  3 em 30 dias em cotas/{uid}), `responderQueixa`, `resolverQueixa`. Erros vêm com o motivo em português (a janela mostra).
+  Site: `avaliar` (avaliacoes.js; `gravarComMotivo` saiu), queixas.js `gravar`/`responderQueixa`/`resolverQueixa`,
+  reclamacoes.js respostas. Regras: avaliacoes, notas, reclamacoes, queixas e cotas `write: false` (contaAntiga, falou e
+  donoDoNegocio saíram das regras). Avaliação entre pessoas ligadas no Social agora funciona (antes a regra recusava).
+  Testes `t-avaliacoes-servidor.mjs` (35), `t-queixa-tela.mjs` (7: vitrine → reclamar, responder e resolver pela página
+  Reclamações; um navegador por pessoa, a página guarda a lista no aparelho), `t-aval` ok. Próximos da lista (um de cada
+  vez): 5 suporte, 6 Help/presentes/localização, 7 verificação, 8 perfil público.
 **AO COMEÇAR O PRÓXIMO CHAT (pedido dele em 13/11/2026): trazer logo de cara a listinha do que falta corrigir nas
 regras — `_regras/REGRAS-PENDENTES.md` (revisão completa das regras em 5 etapas, 12–13/11; prioridade: Flash "Amigos
 próximos"/"Ocultar de" só escondidos pelo app). Correções da revisão no PR #205 (partes 2, 3, 4, 6, 9, 10, 19, 20; 1053 testes).**

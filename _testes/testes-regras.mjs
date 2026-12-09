@@ -96,32 +96,25 @@ await semRegras(async (db) => {
   await setDoc(doc(db, "conversas", par("ana", "bia"), "mensagens", "m1"), { remetenteId: "bia", texto: "oi", criadoEm: antigo });
   await setDoc(doc(db, "conversas", par("ana", "bia")), { participantes: ["ana", "bia"], falaram: { ana: true, bia: true } });
 });
-// Avaliação do cliente + resumo do negócio, gravados juntos (como o site faz).
-async function avaliarNeg(quem, idAval, nota = 5, extra = {}) {
+// Avaliações, resumo das notas, respostas e reclamações: desde 09/12/2026 quem grava é o servidor (função
+// "avaliacoes"; teste t-avaliacoes-servidor.mjs). Aqui: ninguém grava direto e todos leem.
+async function avaliarNeg(quem, idAval, nota = 5) {
   const db = ctx(quem), b = writeBatch(db);
-  b.set(doc(db, "avaliacoes", idAval), { tipo: "negocio", autorId: quem, alvoId: "dono", negocioId: "dono_servicos", nota, comentario: "", chaves: ["neg_dono_servicos"], criadoEm: serverTimestamp(), ...extra });
-  const r = await getDoc(doc(db, "notas", "neg_dono_servicos"));
-  if (!r.exists()) b.set(doc(db, "notas", "neg_dono_servicos"), { total: 1, soma: nota, n1: 0, n2: 0, n3: 0, n4: 0, n5: 0, [`n${nota}`]: 1, ultima: idAval });
-  else b.set(doc(db, "notas", "neg_dono_servicos"), { total: r.data().total + 1, soma: r.data().soma + nota, [`n${nota}`]: (r.data()[`n${nota}`] || 0) + 1, ultima: idAval }, { merge: true });
+  b.set(doc(db, "avaliacoes", idAval), { tipo: "negocio", autorId: quem, alvoId: "dono", negocioId: "dono_servicos", nota, comentario: "", chaves: ["neg_dono_servicos"], criadoEm: serverTimestamp() });
+  b.set(doc(db, "notas", "neg_dono_servicos"), { total: 1, soma: nota, n1: 0, n2: 0, n3: 0, n4: 0, n5: 0, [`n${nota}`]: 1, ultima: idAval });
   return b.commit();
 }
-await t("avaliação: amiga (vínculo aceito) avalia o negócio", () => assertSucceeds(avaliarNeg("ana", "n_dono_servicos_ana")));
-await t("avaliação: a mesma pessoa não cria outra (id de outra pessoa)", () => assertFails(avaliarNeg("ana", "n_dono_servicos_bia")));
-await t("avaliação: conta com menos de 3 dias não avalia", () => assertFails(avaliarNeg("nova", "n_dono_servicos_nova")));
-await t("avaliação: sem o negócio ter respondido não avalia", () => assertFails(avaliarNeg("edu", "n_dono_servicos_edu")));
-await t("avaliação: e-mail não confirmado não avalia", async () => { const db = env.authenticatedContext("bia", { email: "bia@t.com", email_verified: false }).firestore(); await assertFails(setDoc(doc(db, "avaliacoes", "n_dono_servicos_bia"), { tipo: "negocio", autorId: "bia", alvoId: "dono", negocioId: "dono_servicos", nota: 4, chaves: ["neg_dono_servicos"], criadoEm: serverTimestamp() })); });
-await t("avaliação: cliente sem vínculo continua avaliando", () => assertSucceeds(avaliarNeg("bia", "n_dono_servicos_bia", 4)));
-async function avaliarCli(quem, cliente, extra = {}) {
-  const db = ctx(quem), b = writeBatch(db), id = `c_dono_servicos_${cliente}`;
-  b.set(doc(db, "avaliacoes", id), { tipo: "cliente", autorId: quem, alvoId: cliente, negocioId: "dono_servicos", nota: 5, chaves: [`cli_${cliente}`], criadoEm: serverTimestamp(), ...extra });
-  b.set(doc(db, "notas", `cli_${cliente}`), { total: 1, soma: 5, n1: 0, n2: 0, n3: 0, n4: 0, n5: 1, ultima: id });
-  return b.commit();
-}
-await semRegras((db) => setDoc(doc(db, "perfis_publicos", "dono"), { uid: "dono", nome: "Dono Reparos", fotoPerfil: "" }, { merge: true }));
-await t("avaliação: nome do autor diferente do perfil público é recusado", () => assertFails(avaliarCli("dono", "ana", { autorNome: "Loja Famosa" })));
-await t("avaliação: negócio avalia o cliente que conversou (nome do perfil)", () => assertSucceeds(avaliarCli("dono", "ana", { autorNome: "Dono Reparos" })));
-await t("avaliação: negócio não avalia quem não respondeu (falaram)", () => assertFails(avaliarCli("dono", "edu2")));
-await t("avaliação: outra pessoa não avalia em nome do negócio", () => assertFails(avaliarCli("bia", "nova")));
+await t("avaliação: nem quem pode avaliar grava direto (só o servidor)", () => assertFails(avaliarNeg("ana", "n_dono_servicos_ana")));
+await t("avaliação: resumo das notas não se grava direto", () => assertFails(setDoc(doc(ctx("ana"), "notas", "neg_dono_servicos"), { total: 1, soma: 5, n5: 1 })));
+await semRegras(async (db) => {
+  await setDoc(doc(db, "avaliacoes", "n_dono_servicos_bia"), { tipo: "negocio", autorId: "bia", alvoId: "dono", negocioId: "dono_servicos", nota: 1, comentario: "Ruim", chaves: ["neg_dono_servicos"], criadoEm: Timestamp.now() });
+  await setDoc(doc(db, "notas", "neg_dono_servicos"), { total: 1, soma: 1, n1: 1, n2: 0, n3: 0, n4: 0, n5: 0, ultima: "n_dono_servicos_bia" });
+});
+await t("avaliação: todos leem a avaliação e o resumo", async () => { await assertSucceeds(getDoc(doc(ctx("ana"), "avaliacoes", "n_dono_servicos_bia"))); await assertSucceeds(getDoc(doc(ctx("ana"), "notas", "neg_dono_servicos"))); });
+await t("avaliação: o autor não edita direto", () => assertFails(updateDoc(doc(ctx("bia"), "avaliacoes", "n_dono_servicos_bia"), { nota: 5, atualizadoEm: serverTimestamp() })));
+await t("reclamação: o negócio não responde direto", () => assertFails(setDoc(doc(ctx("dono"), "reclamacoes", "n_dono_servicos_bia"), { texto: "Vamos resolver", autorId: "dono", criadoEm: serverTimestamp() })));
+await t("reclamação: todos leem a resposta", async () => { await semRegras((db) => setDoc(doc(db, "reclamacoes", "n_dono_servicos_bia"), { texto: "Vamos resolver", autorId: "dono", criadoEm: Timestamp.now() })); await assertSucceeds(getDoc(doc(ctx("edu"), "reclamacoes", "n_dono_servicos_bia"))); });
+await t("reclamação: o cliente não marca resolvida direto", () => assertFails(updateDoc(doc(ctx("bia"), "reclamacoes", "n_dono_servicos_bia"), { resolvido: true, resolvidoEm: serverTimestamp() })));
 
 const den = (extra) => ({ tipo: "mensagem", alvoId: "bia", itemId: "m1", conversaId: par("ana", "bia"), autorId: "ana", motivo: "spam", detalhe: "", trecho: "oi", status: "nova", criadoEm: serverTimestamp(), ...extra });
 await t("denúncia: mensagem com contexto (ids antes e depois)", () => assertSucceeds(setDoc(doc(ctx("ana"), "denuncias", "mensagem_m1_ana"), den({ contexto: ["m0", "m1", "m2"] }))));
@@ -1120,17 +1113,21 @@ await t("notas do cliente: etiqueta enorme ou que não é texto é recusada", as
   await assertFails(setDoc(doc(ctx("ana"), "notas_clientes", "ana_bia"), { donoId: "ana", clienteId: "bia", etiquetas: ["x".repeat(30)], atualizadoEm: serverTimestamp() }));
   await assertFails(setDoc(doc(ctx("ana"), "notas_clientes", "ana_bia"), { donoId: "ana", clienteId: "bia", etiquetas: [{ a: 1 }], atualizadoEm: serverTimestamp() }));
 });
-await t("reclamação: aberta já com data de resposta/resolução é recusada", async () => {
-  const antigo = Timestamp.fromMillis(Date.now() - 10 * 864e5);
-  await semRegras((db) => Promise.all([setDoc(doc(db, "usuarios", "qxc"), { uid: "qxc", criadoEm: antigo }), setDoc(doc(db, "negocios", "qxn_servicos"), { donoId: "qxn", tipo: "servicos", nome: "Obra" }),
-    setDoc(doc(db, "conversas", "qxc_qxn"), { participantes: ["qxc", "qxn"], falaram: { qxc: true, qxn: true } })]));
-  const qx = (extra) => { const db = ctx("qxc"), b = writeBatch(db);
-    b.set(doc(db, "cotas", "qxc"), { inicio: serverTimestamp(), n: 1, ultimaEm: serverTimestamp() });
-    b.set(doc(db, "queixas", "qxn_servicos_qxc"), { negocioId: "qxn_servicos", alvoId: "qxn", autorId: "qxc", tipo: "servicos", motivo: "atraso", texto: "O serviço atrasou duas semanas sem aviso.", status: "aberta", aberturas: 1, resposta: null, criadoEm: serverTimestamp(), abertaEm: serverTimestamp(), ...extra });
-    return b.commit(); };
-  await assertFails(qx({ respondidaEm: Timestamp.now() })); await assertFails(qx({ resolvidaEm: Timestamp.now() }));
-  await assertSucceeds(qx({ respondidaEm: null, resolvidaEm: null }));
+await t("queixa: abrir direto é recusado (só o servidor, que confere a cota)", async () => {
+  const db = ctx("ana"), b = writeBatch(db);
+  b.set(doc(db, "cotas", "ana"), { inicio: serverTimestamp(), n: 1, ultimaEm: serverTimestamp() });
+  b.set(doc(db, "queixas", "dono_servicos_ana"), { negocioId: "dono_servicos", alvoId: "dono", autorId: "ana", tipo: "servicos", motivo: "atraso", texto: "O serviço atrasou duas semanas sem aviso.", status: "aberta", aberturas: 1, resposta: null, criadoEm: serverTimestamp(), abertaEm: serverTimestamp() });
+  await assertFails(b.commit());
 });
+await t("queixa: cota não se mexe direto", () => assertFails(setDoc(doc(ctx("ana"), "cotas", "ana"), { inicio: serverTimestamp(), n: 0, ultimaEm: serverTimestamp() })));
+await semRegras(async (db) => {
+  await setDoc(doc(db, "queixas", "dono_servicos_edu"), { negocioId: "dono_servicos", alvoId: "dono", autorId: "edu", tipo: "servicos", motivo: "atraso", texto: "Atrasou duas semanas e ninguém avisou.", status: "aberta", aberturas: 1, resposta: null, criadoEm: Timestamp.now(), abertaEm: Timestamp.now() });
+  await setDoc(doc(db, "cotas", "edu"), { inicio: Timestamp.now(), n: 1, ultimaEm: Timestamp.now() });
+});
+await t("queixa: todos leem (página Reclamações)", () => assertSucceeds(getDoc(doc(ctx("bia"), "queixas", "dono_servicos_edu"))));
+await t("queixa: o negócio não responde direto", () => assertFails(updateDoc(doc(ctx("dono"), "queixas", "dono_servicos_edu"), { resposta: "Desculpe", respondidaEm: serverTimestamp() })));
+await t("queixa: o cliente não resolve direto", () => assertFails(updateDoc(doc(ctx("edu"), "queixas", "dono_servicos_edu"), { status: "resolvida", resolvidaEm: serverTimestamp() })));
+await t("cota: só a própria pessoa lê a sua", async () => { await assertSucceeds(getDoc(doc(ctx("edu"), "cotas", "edu"))); await assertFails(getDoc(doc(ctx("ana"), "cotas", "edu"))); });
 await t("verificação: moderação não aprova o próprio pedido", async () => {
   await semRegras((db) => setDoc(doc(db, "verificacoes", "mod"), { uid: "mod", status: "pendente" }));
   await assertFails(updateDoc(doc(ctx("mod"), "verificacoes", "mod"), { status: "em_analise", analisadaPor: "mod", analisadaEm: serverTimestamp() }));
