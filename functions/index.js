@@ -467,3 +467,13 @@ export const planos = onCall({ region: REGIAO, maxInstances: 10, concurrency: 40
   try { return await acaoPlanos(db, req.auth, req.data); }
   catch (e) { if (e instanceof HttpsError) throw e; logger.error("planos", req.data?.acao, e?.message || e); throw new HttpsError("internal", "Não foi possível agora. Tente de novo."); }
 });
+
+// =====================================================
+// Moderação pelo servidor (09/12/2026): sanções, selo, esconder/mostrar, banir de programa, má-fé, denúncias e
+// reportes (functions/moderacao.js). O servidor confere o papel e grava o registro de ações.
+// =====================================================
+import { acaoModeracao } from "./moderacao.js";
+export const moderacao = onCall({ region: REGIAO, maxInstances: 10, concurrency: 20, memory: "512MiB", timeoutSeconds: 300 }, async (req) => {
+  try { return await acaoModeracao(db, req.auth, req.data); }
+  catch (e) { if (e instanceof HttpsError) throw e; logger.error("moderacao", req.data?.acao, e?.message || e); throw new HttpsError("internal", "Não foi possível agora. Tente de novo."); }
+});

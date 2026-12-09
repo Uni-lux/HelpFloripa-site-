@@ -1081,7 +1081,7 @@ await t("reporte: o suporte (quem atendeu) não lê", () => assertFails(getDoc(d
 await t("reporte: o suporte não lista os reportes", () => assertFails(getDocs(query(collection(ctx("mod2"), "reportes")))));
 await t("reporte: a moderação lê", () => assertSucceeds(getDoc(doc(ctx("mod"), "reportes", "atendimento_cb1_bia"))));
 await t("reporte: o dono lista", () => assertSucceeds(getDocs(query(collection(ctx("adm"), "reportes")))));
-await t("reporte: a moderação resolve com nota", () => assertSucceeds(updateDoc(doc(ctx("mod"), "reportes", "atendimento_cb1_bia"), { status: "resolvido", nota: "Conversamos com a equipe", analisadaPor: "mod", analisadaEm: serverTimestamp() })));
+await t("reporte: a moderação NÃO resolve direto (só pelo servidor)", () => assertFails(updateDoc(doc(ctx("mod"), "reportes", "atendimento_cb1_bia"), { status: "resolvido", nota: "Conversamos com a equipe", analisadaPor: "mod", analisadaEm: serverTimestamp() })));
 await t("reporte: quem reportou não muda a situação", () => assertFails(updateDoc(doc(ctx("bia"), "reportes", "atendimento_cb1_bia"), { status: "descartado" })));
 await t("reporte: a equipe reporta a pessoa do chamado", () => assertSucceeds(setDoc(doc(ctx("mod2"), "reportes", "usuario_cb1_mod2"), { tipo: "usuario", chamadoId: "cb1", assunto: "Ajuda", autorId: "mod2", alvoId: "bia", alvoNome: "Bia", motivo: "ofensa", status: "novo", criadoEm: serverTimestamp() })));
 await t("reporte: a equipe não reporta outra pessoa que não é do chamado", () => assertFails(setDoc(doc(ctx("mod2"), "reportes", "usuario_cb1_mod2"), { tipo: "usuario", chamadoId: "cb1", autorId: "mod2", alvoId: "ana", motivo: "ofensa", status: "novo", criadoEm: serverTimestamp() })));
@@ -1097,10 +1097,10 @@ await t("reporte: resolvido não volta para novo", async () => {
   await semRegras((db) => setDoc(doc(db, "reportes", "repFim"), { tipo: "atendimento", chamadoId: "cb1", autorId: "bia", alvoId: "mod2", motivo: "grosseria", status: "resolvido", criadoEm: Timestamp.now() }));
   await assertFails(updateDoc(doc(ctx("mod"), "reportes", "repFim"), { status: "novo", analisadaPor: "mod", analisadaEm: serverTimestamp() }));
 });
-await t("reporte: novo → em análise com a hora do servidor", async () => {
+await t("reporte: nem com a hora do servidor (só pela função moderacao)", async () => {
   await semRegras((db) => setDoc(doc(db, "reportes", "repNovo"), { tipo: "atendimento", chamadoId: "cb1", autorId: "bia", alvoId: "mod2", motivo: "grosseria", status: "novo", criadoEm: Timestamp.now() }));
   await assertFails(updateDoc(doc(ctx("mod"), "reportes", "repNovo"), { status: "em_analise", analisadaPor: "mod", analisadaEm: Timestamp.fromMillis(Date.now() - 864e5) }));
-  await assertSucceeds(updateDoc(doc(ctx("mod"), "reportes", "repNovo"), { status: "em_analise", analisadaPor: "mod", analisadaEm: serverTimestamp() }));
+  await assertFails(updateDoc(doc(ctx("mod"), "reportes", "repNovo"), { status: "em_analise", analisadaPor: "mod", analisadaEm: serverTimestamp() })); // só pelo servidor
 });
 await t("nota do atendimento: nota 6 é recusada", async () => { await semRegras((db) => setDoc(doc(db, "suporte", "cb9"), { uid: "bia", assunto: "x", categoria: "conta", status: "fechado" })); await assertFails(setDoc(doc(ctx("bia"), "suporte_notas", "cb9"), { uid: "bia", nota: 6, criadoEm: serverTimestamp() })); });
 await t("nota do atendimento: a equipe lê", () => assertSucceeds(getDoc(doc(ctx("mod2"), "suporte_notas", "cb1"))));
@@ -1119,9 +1119,9 @@ await t("verificação: tipo de perfil estranho é recusado", () => assertFails(
 await t("verificação: outra pessoa não lê o pedido", () => assertFails(getDoc(doc(ctx("ana"), "verificacoes", "bia"))));
 await t("verificação: o suporte não lê (só a moderação)", () => assertFails(getDoc(doc(ctx("mod2"), "verificacoes", "bia"))));
 await t("sanção: moderação não suspende quem é dono da equipe", () => assertFails(setDoc(doc(ctx("mod"), "sancoes", "adm"), { tipo: "suspensao", motivo: "x", ate: Timestamp.fromMillis(Date.now() + 864e5), por: "mod", em: serverTimestamp() })));
-await t("sanção: histórico ganha uma entrada no fim", async () => {
+await t("sanção: a moderação NÃO grava direto (só pelo servidor)", async () => {
   await semRegras((db) => setDoc(doc(db, "sancoes", "hx"), { tipo: "suspensao", motivo: "a", ate: Timestamp.fromMillis(Date.now() + 864e5), por: "mod", em: Timestamp.now(), historico: [{ tipo: "suspensao", motivo: "a" }] }));
-  await assertSucceeds(setDoc(doc(ctx("mod"), "sancoes", "hx"), { tipo: "banimento", motivo: "b", ate: null, por: "mod", em: serverTimestamp(), historico: [{ tipo: "suspensao", motivo: "a" }, { tipo: "banimento", motivo: "b" }] }));
+  await assertFails(setDoc(doc(ctx("mod"), "sancoes", "hx"), { tipo: "banimento", motivo: "b", ate: null, por: "mod", em: serverTimestamp(), historico: [{ tipo: "suspensao", motivo: "a" }, { tipo: "banimento", motivo: "b" }] }));
 });
 await t("sanção: ninguém reescreve o histórico", () => assertFails(setDoc(doc(ctx("mod"), "sancoes", "hx"), { tipo: "banimento", motivo: "c", ate: null, por: "mod", em: serverTimestamp(), historico: [{ tipo: "banimento", motivo: "c" }] })));
 await t("sanção: moderação não apaga a sanção (só os donos)", () => assertFails(deleteDoc(doc(ctx("mod"), "sancoes", "hx"))));
@@ -1178,14 +1178,15 @@ await t("verificação: documento grande demais (> 700 KB) é recusado", () => a
 await t("verificação: documento (470 KB) + selfie (360 KB) de tamanho real passam", () => assertSucceeds(setDoc(doc(ctx("gui"), "verificacoes", "gui"), pedidoV({ uid: "gui", documento: "data:image/jpeg;base64," + "Q".repeat(469000), selfie: "data:image/jpeg;base64," + "Q".repeat(359000) }))));
 // selo: a moderação só dá com o pedido aprovado; o dono dá direto; tirar é livre
 await semRegras(async (db) => { for (const u of ["bia", "edu", "hele"]) { await setDoc(doc(db, "usuarios", u), { uid: u, nome: u }, { merge: true }); await setDoc(doc(db, "perfis_publicos", u), { uid: u, nome: u }, { merge: true }); } });
-await t("selo: a moderação dá o selo com o pedido aprovado", () => assertSucceeds(updateDoc(doc(ctx("mod"), "usuarios", "bia"), { verificado: true, solicitacaoVerificacao: false, verificacaoRespondidaEm: serverTimestamp() })));
-await t("selo: e no perfil público também", () => assertSucceeds(updateDoc(doc(ctx("mod"), "perfis_publicos", "bia"), { verificado: true })));
+await t("selo: a moderação NÃO dá o selo direto, nem com o pedido aprovado (só pelo servidor)", () => assertFails(updateDoc(doc(ctx("mod"), "usuarios", "bia"), { verificado: true, solicitacaoVerificacao: false, verificacaoRespondidaEm: serverTimestamp() })));
+await semRegras((db) => updateDoc(doc(db, "usuarios", "bia"), { verificado: true })); // o servidor deu o selo
+await t("selo: com a conta verificada (pelo servidor), o perfil público mostra o selo", () => assertSucceeds(updateDoc(doc(ctx("mod"), "perfis_publicos", "bia"), { verificado: true })));
 await t("selo: a moderação NÃO dá o selo com o pedido ainda em análise", () => assertFails(updateDoc(doc(ctx("mod"), "usuarios", "edu"), { verificado: true })));
 await t("selo: nem no perfil público", () => assertFails(updateDoc(doc(ctx("mod"), "perfis_publicos", "edu"), { verificado: true })));
 await t("selo: a moderação NÃO dá o selo para quem não pediu", () => assertFails(updateDoc(doc(ctx("mod"), "usuarios", "hele"), { verificado: true })));
-await t("selo: o dono do site dá o selo direto", () => assertSucceeds(updateDoc(doc(ctx("adm"), "usuarios", "hele"), { verificado: true })));
-await t("selo: o dono dá no perfil público também", () => assertSucceeds(updateDoc(doc(ctx("adm"), "perfis_publicos", "hele"), { verificado: true })));
-await t("selo: a moderação tira o selo", () => assertSucceeds(updateDoc(doc(ctx("mod"), "usuarios", "hele"), { verificado: false })));
+await t("selo: nem o dono do site dá direto (só pelo servidor)", () => assertFails(updateDoc(doc(ctx("adm"), "usuarios", "hele"), { verificado: true })));
+await t("selo: sem a conta verificada, nem o dono põe no perfil público", () => assertFails(updateDoc(doc(ctx("adm"), "perfis_publicos", "hele"), { verificado: true })));
+await t("selo: a moderação NÃO tira direto (só pelo servidor)", () => assertFails(updateDoc(doc(ctx("mod"), "usuarios", "hele"), { verificado: false })));
 await t("selo: a moderação tira do perfil público", () => assertSucceeds(updateDoc(doc(ctx("mod"), "perfis_publicos", "hele"), { verificado: false })));
 await t("selo: o suporte não dá nem tira", () => assertFails(updateDoc(doc(ctx("mod2"), "usuarios", "bia"), { verificado: false })));
 await t("selo: a pessoa não se dá o selo", () => assertFails(updateDoc(doc(ctx("hele"), "usuarios", "hele"), { verificado: true })));
@@ -1371,27 +1372,30 @@ await t("automotivo: pode ser o perfil principal", () => assertSucceeds(updateDo
 await t("automotivo: perfil com TUDO junto (máximo, com busca) cabe nas regras", () => assertSucceeds(setDoc(doc(ctx("dono"), "negocios", "dono_automotivo"), auto("dono", { busca: Array.from({ length: 100 }, (_, i) => "palavra" + i), instagram: "oficina.ze", site: "https://ze.com.br", cnpj: "", principal: "automotivo",
   semana: ["", "08:00-12:00", "08:00-18:00", "08:00-18:00", "08:00-18:00", "08:00-18:00", ""], promocao: { titulo: "Revisão completa", texto: "10% na revisão", codigo: "REVISA10", ate: Timestamp.fromMillis(Date.now() + 10 * 864e5) }, geo: { lat: -27.6, lng: -48.5 }, capa: "data:image/jpeg;base64,AAA",
   itens: Array.from({ length: 12 }, (_, i) => ({ nome: "Serviço " + i, preco: 100 + i, foto: "", unidade: "fixo", duracao: "1 hora", descricao: "x".repeat(160) })) }))));
-await t("automotivo: banimento do programa Automotivo", () => assertSucceeds(setDoc(doc(ctx("mod"), "programa_banidos", "bia_automotivo"), { uid: "bia", tipo: "automotivo", motivo: "Golpe", por: "mod", em: serverTimestamp() })));
+await t("automotivo: a moderação NÃO bane direto (só pelo servidor)", () => assertFails(setDoc(doc(ctx("mod"), "programa_banidos", "bia_automotivo"), { uid: "bia", tipo: "automotivo", motivo: "Golpe", por: "mod", em: serverTimestamp() })));
+await semRegras((db) => setDoc(doc(db, "programa_banidos", "bia_automotivo"), { uid: "bia", tipo: "automotivo", motivo: "Golpe", por: "mod", em: Timestamp.now() }));
 await t("imóveis: banido do programa Imóveis não cria anúncio", async () => {
-  await assertSucceeds(setDoc(doc(ctx("mod"), "programa_banidos", "dono_imoveis"), { uid: "dono", tipo: "imoveis", motivo: "Golpe", por: "mod", em: serverTimestamp() }));
+  await semRegras((db) => setDoc(doc(db, "programa_banidos", "dono_imoveis"), { uid: "dono", tipo: "imoveis", motivo: "Golpe", por: "mod", em: Timestamp.now() }));
   await assertFails(setDoc(doc(ctx("dono"), "anuncios", "a-ban"), anuncio()));
-  await assertSucceeds(deleteDoc(doc(ctx("mod"), "programa_banidos", "dono_imoveis")));
+  await assertFails(deleteDoc(doc(ctx("mod"), "programa_banidos", "dono_imoveis"))); // só pelo servidor
+  await semRegras((db) => deleteDoc(doc(db, "programa_banidos", "dono_imoveis")));
 });
 await t("automotivo: banido não cria o perfil", () => assertFails(setDoc(doc(ctx("bia"), "negocios", "bia_automotivo"), auto("bia"))));
 
 // ---------- banimento de um programa ----------
-await t("banimento: moderação bane da Comunidade", () => assertSucceeds(setDoc(doc(ctx("mod"), "programa_banidos", "bia_comunidade"), { uid: "bia", tipo: "comunidade", motivo: "Vendendo celular", por: "mod", em: serverTimestamp() })));
+await t("banimento: a moderação NÃO bane direto (só pelo servidor)", () => assertFails(setDoc(doc(ctx("mod"), "programa_banidos", "bia_comunidade"), { uid: "bia", tipo: "comunidade", motivo: "Vendendo celular", por: "mod", em: serverTimestamp() })));
+await semRegras((db) => setDoc(doc(db, "programa_banidos", "bia_comunidade"), { uid: "bia", tipo: "comunidade", motivo: "Vendendo celular", por: "mod", em: Timestamp.now() }));
 await t("banimento: a pessoa lê o próprio", () => assertSucceeds(getDoc(doc(ctx("bia"), "programa_banidos", "bia_comunidade"))));
 await t("banimento: outra pessoa não lê", () => assertFails(getDoc(doc(ctx("ana"), "programa_banidos", "bia_comunidade"))));
 await t("banimento: usuário comum não bane", () => assertFails(setDoc(doc(ctx("ana"), "programa_banidos", "bia_saude"), { uid: "bia", tipo: "saude", motivo: "teste", por: "ana", em: serverTimestamp() })));
 await t("banimento: id que não bate é recusado", () => assertFails(setDoc(doc(ctx("mod"), "programa_banidos", "bia_x"), { uid: "bia", tipo: "saude", motivo: "teste", por: "mod", em: serverTimestamp() })));
 await t("banimento: banido do programa Saúde não cria o perfil de novo", async () => {
-  await assertSucceeds(setDoc(doc(ctx("mod"), "programa_banidos", "bia_saude"), { uid: "bia", tipo: "saude", motivo: "Registro falso", por: "mod", em: serverTimestamp() }));
+  await semRegras((db) => setDoc(doc(db, "programa_banidos", "bia_saude"), { uid: "bia", tipo: "saude", motivo: "Registro falso", por: "mod", em: Timestamp.now() }));
   await assertSucceeds(deleteDoc(doc(ctx("bia"), "negocios", "bia_saude")));
   await assertFails(setDoc(doc(ctx("bia"), "negocios", "bia_saude"), sau("bia", { categoria: "veterinario" }, { profissao: "veterinario", publico: ["caes"], registro: "1234" })));
 });
 await t("banimento: com prazo vencido, volta a poder", async () => {
-  await assertSucceeds(setDoc(doc(ctx("mod"), "programa_banidos", "bia_saude"), { uid: "bia", tipo: "saude", motivo: "Registro falso", ate: Timestamp.fromMillis(Date.now() - 1000), por: "mod", em: serverTimestamp() }));
+  await semRegras((db) => setDoc(doc(db, "programa_banidos", "bia_saude"), { uid: "bia", tipo: "saude", motivo: "Registro falso", ate: Timestamp.fromMillis(Date.now() - 1000), por: "mod", em: Timestamp.now() }));
   await assertSucceeds(setDoc(doc(ctx("bia"), "negocios", "bia_saude"), sau("bia", { categoria: "veterinario" }, { profissao: "veterinario", publico: ["caes"], registro: "1234" })));
 });
 await t("banimento: escondido pela equipe, o dono não mostra o perfil de novo", async () => {
@@ -1671,7 +1675,8 @@ if (!SEM_CORRIDAS) {
   await t("pedido: ninguém apaga", () => assertFails(deleteDoc(doc(ctx("cli"), "corridas", "pedidoPara00002"))));
   await t("pedido: quem pede lista o histórico", () => assertSucceeds(getDocs(query(collection(ctx("cli"), "corridas"), where("clienteId", "==", "cli"), orderBy("criadoEm", "desc"), limit(30)))));
   await t("pedido: entregador lista o trabalho ativo", () => assertSucceeds(getDocs(query(collection(ctx("moto1"), "corridas"), where("entregadorId", "==", "moto1"), where("status", "in", ["aceita", "chegou", "em_rota"])))));
-  await t("programa: moderação bane das entregas", () => assertSucceeds(setDoc(doc(ctx("adm"), "programa_banidos", "moto2_entregas"), { uid: "moto2", tipo: "entregas", motivo: "Golpe", ate: null, por: "adm", em: serverTimestamp() })));
+  await t("programa: nem o dono bane direto (só pelo servidor)", () => assertFails(setDoc(doc(ctx("adm"), "programa_banidos", "moto2_entregas"), { uid: "moto2", tipo: "entregas", motivo: "Golpe", ate: null, por: "adm", em: serverTimestamp() })));
+  await semRegras((db) => setDoc(doc(db, "programa_banidos", "moto2_entregas"), { uid: "moto2", tipo: "entregas", motivo: "Golpe", ate: null, por: "adm", em: Timestamp.now() }));
   await t("programa: banido das entregas não muda o cadastro", () => assertFails(updateDoc(doc(ctx("moto2"), "entregadores", "moto2"), { modelo: "Outra", atualizadoEm: serverTimestamp() })));
 }
 
@@ -1957,12 +1962,18 @@ if (!SEM_DESAP) {
     b.set(doc(db, col, id), { [campo]: dados[campo], ...(dados.tipo ? { tipo: dados.tipo } : {}), ocultoAte: SEM, ocultoPelaEquipe: porEquipe, guardado: true });
     return b.commit();
   };
+  // O que a equipe faz agora passa pelo servidor (função moderacao, Admin SDK): aqui, gravado sem regras.
+  const esconderSrv = (col, id, campo, dados, motivo, extra = {}) => semRegras(async (db) => {
+    await setDoc(doc(db, "guardados", `${col}_${id}`), { colecao: col, docId: id, dono: dados[campo], dados, motivo, porEquipe: motivo !== "conta", ate: null, por: "gd_mod", em: Timestamp.now(), ...extra });
+    await setDoc(doc(db, col, id), { [campo]: dados[campo], ...(dados.tipo ? { tipo: dados.tipo } : {}), ocultoAte: SEM, ocultoPelaEquipe: motivo !== "conta", guardado: true });
+  });
   const devolver = (quem, col, id, dados) => { const db = ctx(quem), b = writeBatch(db); b.set(doc(db, col, id), dados); b.delete(doc(db, "guardados", `${col}_${id}`)); return b.commit(); };
   await t("guardar: a pessoa não esconde com motivo da equipe", () => assertFails(esconder("gd_dono", "negocios", "gd_dono_servicos", "donoId", negG, "moderacao")));
   await t("guardar: outra pessoa não esconde o negócio de alguém", () => assertFails(esconder("gd_outro", "negocios", "gd_dono_servicos", "donoId", negG, "conta")));
   await t("guardar: guardado diferente do documento é recusado", () => assertFails(esconder("gd_mod", "negocios", "gd_dono_servicos", "donoId", { ...negG, nome: "Outro nome" }, "moderacao")));
   await t("guardar: esqueleto sem o guardado é recusado", () => assertFails(updateDoc(doc(ctx("gd_mod"), "negocios", "gd_dono_servicos"), { nome: deleteField(), descricao: deleteField(), cidade: deleteField(), criadoEm: deleteField(), atualizadoEm: deleteField(), ocultoAte: SEM, ocultoPelaEquipe: true, guardado: true })));
-  await t("guardar: a moderação esconde de verdade (guardado + esqueleto)", () => assertSucceeds(esconder("gd_mod", "negocios", "gd_dono_servicos", "donoId", negG, "moderacao")));
+  await t("guardar: a moderação NÃO esconde direto (só pelo servidor)", () => assertFails(esconder("gd_mod", "negocios", "gd_dono_servicos", "donoId", negG, "moderacao")));
+  await esconderSrv("negocios", "gd_dono_servicos", "donoId", negG, "moderacao");
   await t("guardar: na lista só aparece o esqueleto (sem nome nem descrição)", async () => {
     const s = await assertSucceeds(getDocs(query(collection(ctx("gd_outro"), "negocios"), where("donoId", "==", "gd_dono"))));
     const d = s.docs.find((x) => x.id === "gd_dono_servicos")?.data() || {};
@@ -1975,7 +1986,8 @@ if (!SEM_DESAP) {
   await t("guardar: o dono não edita o esqueleto (não volta pela porta dos fundos)", () => assertFails(updateDoc(doc(ctx("gd_dono"), "negocios", "gd_dono_servicos"), { nome: "Voltei", atualizadoEm: serverTimestamp() })));
   await t("guardar: o dono não devolve o que a equipe escondeu", () => assertFails(devolver("gd_dono", "negocios", "gd_dono_servicos", negG)));
   await t("guardar: devolver diferente do guardado é recusado", () => assertFails(devolver("gd_mod", "negocios", "gd_dono_servicos", { ...negG, nome: "Trocado" })));
-  await t("guardar: a moderação devolve igual", () => assertSucceeds(devolver("gd_mod", "negocios", "gd_dono_servicos", negG)));
+  await t("guardar: a moderação NÃO devolve direto (só pelo servidor)", () => assertFails(devolver("gd_mod", "negocios", "gd_dono_servicos", negG)));
+  await semRegras(async (db) => { await setDoc(doc(db, "negocios", "gd_dono_servicos"), negG); await deleteDoc(doc(db, "guardados", "negocios_gd_dono_servicos")); });
   await t("guardar: depois de devolver o negócio abre de novo para todos", () => assertSucceeds(getDoc(doc(ctx("gd_outro"), "negocios", "gd_dono_servicos"))));
   // Conta desativada (a própria pessoa).
   const negD = { ...negG, tipo: "delivery", nome: "Lanche" };
@@ -1985,17 +1997,20 @@ if (!SEM_DESAP) {
   await t("conta: a pessoa devolve ao reativar", () => assertSucceeds(devolver("gd_dono", "negocios", "gd_dono_delivery", negD)));
   // Suspensão: a pessoa só devolve depois que acabou.
   const postG = { autorId: "gd_dono", nome: "Dono", texto: "post", criadoEm: antigo };
-  await t("sanção: a moderação guarda a publicação até o fim da suspensão", () => assertSucceeds(esconder("gd_mod", "diario", "gdPost1", "autorId", postG, "sancao", { ate: futuro })));
+  await t("sanção: a moderação NÃO guarda direto (só pelo servidor)", () => assertFails(esconder("gd_mod", "diario", "gdPost1", "autorId", postG, "sancao", { ate: futuro })));
+  await esconderSrv("diario", "gdPost1", "autorId", postG, "sancao", { ate: futuro });
   await t("sanção: a publicação escondida não aparece na lista ordenada (esqueleto sem data)", async () => {
     const s = await assertSucceeds(getDocs(query(collection(ctx("gd_outro"), "diario"), where("autorId", "==", "gd_dono"), orderBy("criadoEm", "desc"))));
     if (s.docs.some((x) => x.id === "gdPost1")) throw new Error("apareceu");
   });
   await t("sanção: a pessoa não devolve antes do fim", () => assertFails(devolver("gd_dono", "diario", "gdPost1", postG)));
-  await t("sanção: a moderação encurta o prazo", () => assertSucceeds(updateDoc(doc(ctx("gd_mod"), "guardados", "diario_gdPost1"), { ate: Timestamp.fromMillis(Date.now() - 1000), em: serverTimestamp(), motivo: "sancao", porEquipe: true, por: "gd_mod" })));
+  await t("sanção: a moderação NÃO muda o prazo direto (só pelo servidor)", () => assertFails(updateDoc(doc(ctx("gd_mod"), "guardados", "diario_gdPost1"), { ate: Timestamp.fromMillis(Date.now() - 1000), em: serverTimestamp(), motivo: "sancao", porEquipe: true, por: "gd_mod" })));
+  await semRegras((db) => updateDoc(doc(db, "guardados", "diario_gdPost1"), { ate: Timestamp.fromMillis(Date.now() - 1000) }));
   await t("sanção: acabou, a pessoa devolve", () => assertSucceeds(devolver("gd_dono", "diario", "gdPost1", postG)));
   // Comunidade + apagar o item escondido.
   const cmG = { donoId: "gd_dono", categoria: "doacao", titulo: "Sofá", status: "disponivel", criadoEm: antigo, atualizadoEm: antigo };
-  await t("comunidade: a moderação guarda o anúncio", () => assertSucceeds(esconder("gd_mod", "comunidade", "gdCm1", "donoId", cmG, "moderacao")));
+  await t("comunidade: a moderação NÃO guarda direto (só pelo servidor)", () => assertFails(esconder("gd_mod", "comunidade", "gdCm1", "donoId", cmG, "moderacao")));
+  await esconderSrv("comunidade", "gdCm1", "donoId", cmG, "moderacao");
   await t("comunidade: o guardado não sai com o item ainda lá", () => assertFails(deleteDoc(doc(ctx("gd_dono"), "guardados", "comunidade_gdCm1"))));
   await t("comunidade: o dono apaga o item escondido (esqueleto + guardado)", async () => { const db = ctx("gd_dono"), b = writeBatch(db); b.delete(doc(db, "comunidade", "gdCm1")); b.delete(doc(db, "guardados", "comunidade_gdCm1")); await assertSucceeds(b.commit()); });
 

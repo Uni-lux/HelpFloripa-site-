@@ -6,9 +6,9 @@ import { cartaoComunicado } from "./comunicados.js?v=1";
 import { linha, linhaComparada, barras, cartao, destaque, num, baixarCSV } from "./graficos.js?v=7";
 import { baixarPlanilhaMulti } from "./planilha.js?v=5";
 import { buscarPessoas } from "./pessoas.js?v=6";
-import { montarChat, postarNaConversa, idPar } from "./admin-chat.js?v=49";
+import { montarChat, postarNaConversa, idPar } from "./admin-chat.js?v=50";
 import { CANAIS, canalDaFila, STATUS } from "./equipe-canais.js?v=2";
-import { verConteudoDenuncia } from "./admin-denuncia.js?v=30";
+import { verConteudoDenuncia } from "./admin-denuncia.js?v=31";
 import { prepararAnexo, blocoAnexo, previaAnexo, aceitos } from "./anexos-suporte.js?v=2";
 import { FILAS, filaDe, PRIORIDADES as PRIO_SUP, prioridadeChamado, situacaoPrazo, ordemFila } from "./suporte-fila.js?v=2";
 import { resolverCidade, textoCidade, NOME_UF } from "./endereco.js?v=1";
@@ -18,9 +18,9 @@ import {
   TIPOS_NEG, MOTIVOS_DEN, MOTIVOS_QX, registrar, enviarAviso, fluxoAviso, fluxoSancao, tirarSancao, definirSelo, abrirFicha,
   PAPEIS, DESC_PAPEIS, pode, semPermissao, nomeEquipe, vendoAgora, marcarItem, seloResp, confirmarItem, controlesResp, espera,
   PRIORIDADES, editarTarefa, moverTarefa, garantirNegocios, garantirTodasPessoas, carregarPessoas, guardarPessoas, abrirConversaSuporte, banirPrograma, seloEmail,
-  esconderItem, mostrarItem
-} from "./admin-base.js?v=32";
-import { completarGuardados, guardarItem } from "./guardar.js?v=1";
+  esconderItem, mostrarItem, fnMod
+} from "./admin-base.js?v=33";
+import { completarGuardados } from "./guardar.js?v=1";
 import { chamarFuncao } from "./funcoes.js?v=1";
 
 const cab = (titulo, sub, extra) => { const c = h("div", "ad-cab"); const t = h("div"); t.append(h("h1", null, titulo)); if (sub) t.append(h("p", null, sub)); c.appendChild(t); if (extra) c.appendChild(extra); return c; };
@@ -413,17 +413,15 @@ export function denuncias(el) {
       ac.append(btn("Resolver com ação", "pri", async () => { if (!(await confirmarItem(d, item))) return; marcarItem(item, nomeItem); return resolver(d); }));
     }
     c.appendChild(ac);
-    if (d.status === "nova" || d.status === "em_analise") c.appendChild(controlesResp("denuncias", d, { permitido: mod, aoMudar: pintar }));
+    if (d.status === "nova" || d.status === "em_analise") c.appendChild(controlesResp("denuncias", d, { permitido: mod, aoMudar: pintar, gravar: async (uid) => (await fnMod("responsavelDenuncia", { id: d.id, responsavel: uid })).responsavelNome }));
     return c;
   }
+  // Pelo servidor (função moderacao): confere o papel e grava o registro de ações.
   async function atualizar(d, campos) {
-    const { fb } = C;
-    const dados = { ...campos, analisadaEm: fb.serverTimestamp(), analisadaPor: C.eu.uid };
-    if (campos.responsavel) Object.assign(dados, { responsavelNome: nomeEquipe(campos.responsavel), assumidoEm: fb.serverTimestamp() });
-    await fb.updateDoc(fb.doc(fb.db, "denuncias", d.id), dados);
-    Object.assign(d, campos, campos.responsavel ? { responsavelNome: nomeEquipe(campos.responsavel) } : {}, { analisadaEm: { toMillis: () => agora() } });
+    const { acao, ...resto } = campos; // "acao" é o nome da ação da função: vai como acaoTomada
+    const r = await fnMod("denuncia", { id: d.id, ...resto, ...(acao ? { acaoTomada: acao } : {}) });
+    Object.assign(d, campos, campos.responsavel ? { responsavelNome: r.responsavelNome } : {}, { analisadaEm: { toMillis: () => agora() } });
     marcarItem(null);
-    await registrar("denuncia_" + campos.status, d.alvoId, `${d.id}${campos.acao ? " · " + campos.acao : ""}`, `denuncias:${d.id}`);
     toast("Denúncia atualizada"); pintar();
   }
   async function resolver(d) {
@@ -709,11 +707,8 @@ function reportesSuporte(el) {
     return c;
   }
   async function atualizarRep(r, mud) {
-    const { fb } = C;
-    const dadosMud = { ...mud, ...(mud.nota != null ? { nota: String(mud.nota || "").slice(0, 1000) } : {}), analisadaPor: C.eu.uid, analisadaEm: fb.serverTimestamp() };
-    await fb.updateDoc(fb.doc(fb.db, "reportes", r.id), dadosMud);
-    Object.assign(r, dadosMud, { analisadaEm: { toMillis: () => Date.now() } });
-    await registrar("reporte_" + mud.status, r.tipo === "usuario" ? r.alvoId : r.autorId, `${protocolo(r.chamadoId)} ${MOTIVOS_REP[r.motivo] || r.motivo}`);
+    await fnMod("reporte", { id: r.id, ...mud });
+    Object.assign(r, mud, { analisadaPor: C.eu.uid, analisadaEm: { toMillis: () => Date.now() } });
     toast("Reporte atualizado"); pintar();
   }
   pintar();
@@ -2241,7 +2236,7 @@ async function guardarEscondidosAntigos(b) {
       const fimMarca = ms(x.ocultoAte);
       const motivo = x.ocultoPelaEquipe === true ? (fimMarca === SEMV ? "sem_verif" : "moderacao") : sancAtiva ? "sancao" : "conta";
       const ate = motivo === "sancao" ? (sanc.tipo === "banimento" ? null : new Date(ms(sanc.ate))) : motivo === "conta" && fimMarca < new Date("2999-01-01").getTime() ? new Date(fimMarca) : null;
-      try { await guardarItem(fb, col, d.id, { motivo, ate, por: C.eu.uid }); feitos++; } catch (e) { erros++; console.warn("[Guardar]", col, d.id, e?.code || e); }
+      try { await fnMod("esconder", { col, id: d.id, motivo, ate: ate ? ate.getTime() : null }); feitos++; } catch (e) { erros++; console.warn("[Guardar]", col, d.id, e?.code || e); }
       b.textContent = `Guardando… ${feitos}/${achados.length}`;
     }
     await registrar("guardar_escondidos", "", `${feitos} item(ns)${erros ? `, ${erros} erro(s)` : ""}`);

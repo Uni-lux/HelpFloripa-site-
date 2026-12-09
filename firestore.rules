@@ -16,7 +16,7 @@ service cloud.firestore {
     }
 
     // Para anunciar (criar perfil de negócio ou anúncio de imóvel), a conta precisa ser verificada:
-    // usuarios/{uid}.verificado só vira true pela moderação com o pedido aprovado (seloLiberado) ou pelo dono do site.
+    // usuarios/{uid}.verificado só muda pelo servidor (função moderacao: com o pedido aprovado ou pelo dono do site).
     function contaVerificada() {
       return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.get('verificado', false) == true;
     }
@@ -36,15 +36,6 @@ service cloud.firestore {
     // Moderação: selo, esconder/remover conteúdo, suspender/banir, denúncias, comunicados.
     function podeModerar() {
       return admin() && papel() in ['dono', 'moderacao'];
-    }
-    // Selo de verificado: tirar é livre para a moderação; dar, só com o pedido aprovado
-    // (verificacoes/{uid}) ou pelo dono do site (casos especiais, com motivo no registro).
-    function seloLiberado(uid) {
-      return request.resource.data.get('verificado', false) != true
-          || resource.data.get('verificado', false) == true
-          || papel() == 'dono'
-          || (exists(/databases/$(database)/documents/verificacoes/$(uid))
-              && get(/databases/$(database)/documents/verificacoes/$(uid)).data.status == 'aprovada');
     }
     // Comercial: propostas de sócios e parcerias.
     function podeComercial() {
@@ -428,10 +419,8 @@ service cloud.firestore {
                   && request.auth.uid == userId;
       // Dados pessoais (e-mail, telefone, nascimento): na equipe, só dono e moderação (LGPD: o mínimo necessário).
       allow read: if podeModerar();
-      // A equipe aprova ou recusa o selo de verificado.
-      allow update: if podeModerar() && (userId != request.auth.uid || papel() == 'dono')
-                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['verificado', 'solicitacaoVerificacao', 'verificacaoRespondidaEm'])
-                    && seloLiberado(userId);
+      // O selo de verificado (verificado, solicitacaoVerificacao, verificacaoRespondidaEm) só muda pelo servidor
+      // (função moderacao: moderação só com o pedido aprovado; dono também direto).
 
       // criadoEm é a data real do cadastro (conta antiga = pode avaliar/reclamar).
       allow create: if logado()
@@ -1132,10 +1121,9 @@ service cloud.firestore {
             && d.dados.diff(antes).affectedKeys().hasOnly(['ocultoAte', 'ocultoPelaEquipe', 'guardado'])
             && getAfter(itemRef(d)).data.get('guardado', false) == true;
       }
-      // Quem pode: a própria pessoa (conta desativada) ou a moderação (qualquer motivo).
+      // A equipe esconde pelo servidor (função moderacao); aqui só a própria pessoa (conta desativada).
       function quemGuardaOk(d) {
-        return (d.motivo == 'conta' && d.porEquipe == false && (d.dono == request.auth.uid || podeModerar()))
-            || (d.motivo in ['sancao', 'moderacao', 'sem_verif'] && d.porEquipe == true && podeModerar());
+        return d.motivo == 'conta' && d.porEquipe == false && d.dono == request.auth.uid;
       }
       allow get, list: if logado() && (resource.data.dono == request.auth.uid || admin());
       allow create: if logado()
@@ -1147,23 +1135,19 @@ service cloud.firestore {
                     && request.resource.data.por is string && request.resource.data.em == request.time
                     && quemGuardaOk(request.resource.data)
                     && guardaOk(request.resource.data);
-      // Trocar o motivo/prazo: a moderação (qualquer um); a pessoa só o prazo do que ela mesma escondeu.
+      // Trocar o prazo: só a pessoa, do que ela mesma escondeu (a equipe muda pelo servidor).
       allow update: if logado()
-                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['motivo', 'porEquipe', 'ate', 'por', 'em'])
                     && (request.resource.data.ate == null || request.resource.data.ate is timestamp)
                     && request.resource.data.em == request.time
-                    && ((podeModerar() && request.resource.data.porEquipe == (request.resource.data.motivo != 'conta')
-                         && request.resource.data.motivo in ['conta', 'sancao', 'moderacao', 'sem_verif'])
-                        || (resource.data.dono == request.auth.uid && resource.data.motivo == 'conta'
-                            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ate', 'em'])));
-      // Sai quando o item volta igual (equipe; a pessoa: o da conta, ou o da suspensão que já acabou) ou foi apagado.
+                    && resource.data.dono == request.auth.uid && resource.data.motivo == 'conta'
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ate', 'em']);
+      // Sai quando o item volta igual (a pessoa: o da conta, ou o da suspensão que já acabou; a equipe pelo servidor) ou foi apagado.
       allow delete: if logado()
                     && ((!existsAfter(itemRef(resource.data)) && (resource.data.dono == request.auth.uid || admin()))
                         || (getAfter(itemRef(resource.data)).data == resource.data.dados
-                            && (podeModerar()
-                                || (resource.data.dono == request.auth.uid
-                                    && (resource.data.motivo == 'conta'
-                                        || (resource.data.motivo == 'sancao' && resource.data.ate != null && resource.data.ate < request.time))))));
+                            && resource.data.dono == request.auth.uid
+                            && (resource.data.motivo == 'conta'
+                                || (resource.data.motivo == 'sancao' && resource.data.ate != null && resource.data.ate < request.time))));
     }
 
     // =====================================================
@@ -1195,15 +1179,8 @@ service cloud.firestore {
     match /programa_banidos/{id} {
       allow get: if logado() && (id.split('_')[0] == request.auth.uid || admin());
       allow list: if admin();
-      allow create, update: if podeModerar()
-                    && request.resource.data.keys().hasOnly(['uid', 'tipo', 'motivo', 'ate', 'por', 'em'])
-                    && request.resource.data.tipo in ['servicos', 'delivery', 'lojinha', 'imoveis', 'saude', 'automotivo', 'comunidade', 'entregas']
-                    && id == request.resource.data.uid + '_' + request.resource.data.tipo
-                    && request.resource.data.motivo is string && request.resource.data.motivo.size() >= 3 && request.resource.data.motivo.size() <= 300
-                    && (request.resource.data.get('ate', null) == null || request.resource.data.ate is timestamp)
-                    && request.resource.data.por == request.auth.uid
-                    && request.resource.data.em == request.time;
-      allow delete: if podeModerar();
+      // Banir de um programa só pelo servidor (função moderacao).
+      allow write: if false;
     }
 
     // =====================================================
@@ -2018,13 +1995,7 @@ service cloud.firestore {
 
       allow get: if logado() && resource.data.autorId == request.auth.uid;
       allow read: if admin();
-      // A equipe registra a análise e quem assumiu o caso (para ninguém fazer o mesmo trabalho).
-      allow update: if podeModerar()
-                    && mudou().hasOnly(['status', 'acao', 'nota', 'analisadaEm', 'analisadaPor', 'responsavel', 'responsavelNome', 'assumidoEm'])
-                    && request.resource.data.status in ['nova', 'em_analise', 'resolvida', 'descartada']
-                    && (!mudou().hasAny(['status', 'acao', 'nota', 'analisadaEm', 'analisadaPor']) || request.resource.data.analisadaPor == request.auth.uid)
-                    && responsavelOk()
-                    && valorTextoAte(request.resource.data.get('nota', ''), 1000);
+      // A análise e quem assumiu o caso: só pelo servidor (função moderacao, que confere o papel e registra).
 
       allow create: if logado()
                     && emailOk()
@@ -2070,29 +2041,10 @@ service cloud.firestore {
     }
 
     match /sancoes/{uid} {
-      // O histórico só ganha uma entrada no fim (com 50, a mais antiga sai): ninguém reescreve o que já aconteceu.
-      function historicoSoCresce() {
-        let a = resource == null ? [] : resource.data.get('historico', []);
-        let n = request.resource.data.get('historico', []);
-        return a.size() == 0 ? n.size() <= 1
-             : (n.size() == a.size() + 1 && n[0:a.size()] == a)
-               || (a.size() == 50 && n.size() == 50 && n[0:49] == a[1:50]);
-      }
       allow get: if logado() && request.auth.uid == uid;
       allow read: if admin();
-      // Quem é da equipe só recebe (ou perde) sanção pelas mãos de um dono: um moderador não suspende o dono nem
-      // apaga a própria sanção.
-      allow create, update: if podeModerar() && (papel() == 'dono' || !exists(/databases/$(database)/documents/admins/$(uid)))
-                    && request.resource.data.keys().hasOnly(['tipo', 'motivo', 'ate', 'por', 'em', 'historico'])
-                    && request.resource.data.tipo in ['suspensao', 'banimento']
-                    && valorTextoAte(request.resource.data.get('motivo', ''), 500)
-                    && (request.resource.data.tipo == 'banimento' || request.resource.data.ate is timestamp)
-                    && request.resource.data.por == request.auth.uid
-                    && request.resource.data.em == request.time
-                    && listaAte('historico', 50)
-                    && historicoSoCresce();
-      // Apagar a sanção (e o histórico junto): só os donos. O painel tira a sanção gravando "removida" no histórico.
-      allow delete: if podeModerar() && papel() == 'dono';
+      // Sanções só pelo servidor (função moderacao: confere o papel, guarda o histórico, esconde o conteúdo e registra).
+      allow write: if false;
     }
 
     match /avisos/{id} {
@@ -2370,17 +2322,7 @@ service cloud.firestore {
                         || (request.resource.data.tipo == 'usuario'
                          && admin()
                          && request.resource.data.alvoId == chamadoDe(request.resource.data.chamadoId).uid));
-      allow update: if podeModerar()
-                    && mudou().hasOnly(['status', 'nota', 'analisadaEm', 'analisadaPor', 'responsavel', 'responsavelNome', 'assumidoEm'])
-                    && request.resource.data.status in ['novo', 'em_analise', 'resolvido', 'descartado']
-                    // novo → em análise → resolvido/descartado (o que foi decidido não volta)
-                    && (request.resource.data.status == resource.data.status
-                        || (resource.data.status == 'novo' && request.resource.data.status != 'novo')
-                        || (resource.data.status == 'em_analise' && request.resource.data.status in ['resolvido', 'descartado']))
-                    && (!mudou().hasAny(['status', 'nota', 'analisadaEm', 'analisadaPor'])
-                        || (request.resource.data.analisadaPor == request.auth.uid && request.resource.data.analisadaEm == request.time))
-                    && responsavelOk()
-                    && valorTextoAte(request.resource.data.get('nota', ''), 1000);
+      // novo → em análise → resolvido/descartado: só pelo servidor (função moderacao).
       allow delete: if false;
     }
 

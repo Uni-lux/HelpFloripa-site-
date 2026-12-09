@@ -28,10 +28,12 @@ const naPagina = (p, fn, args) => p.evaluate(async ({ fn, args }) => {
   return g[fn](fb, ...args);
 }, { fn, args });
 
+// A equipe esconde e devolve pelo servidor (função moderacao, a mesma que o painel usa).
+const peloServidor = (p, acao, dados) => p.evaluate(async ({ acao, dados }) => (await import("./funcoes.js?v=1")).chamarFuncao("moderacao", acao, dados), { acao, dados });
 // 1) A equipe esconde o negócio do Bruno.
 const A = await navegador({ mobile: true });
 const pa = await entrar(A.ctx, "admin", "index.html"); pa.on("pageerror", (e) => erros.push("admin: " + e.message));
-await naPagina(pa, "guardarItem", ["negocios", negId, { motivo: "moderacao", por: U.admin }]);
+await peloServidor(pa, "esconder", { col: "negocios", id: negId, motivo: "moderacao" });
 const esq = (await db.doc(`negocios/${negId}`).get()).data();
 const g = await db.doc(`guardados/negocios_${negId}`).get();
 ok(esq.guardado === true && !esq.nome && !esq.descricao && Object.keys(esq).length <= 5, "o negócio vira esqueleto vazio: " + Object.keys(esq).join(","));
@@ -51,7 +53,7 @@ ok(await texto(pb, /Fora do ar/), "Meus negócios: \"Fora do ar\"");
 await pb.screenshot({ path: "saida/guardados-meus-negocios.png" });
 
 // 4) Mostrar de novo devolve igual.
-await naPagina(pa, "devolverItem", ["negocios", negId]);
+await peloServidor(pa, "mostrar", { col: "negocios", id: negId });
 const volta = (await db.doc(`negocios/${negId}`).get()).data();
 ok(volta.nome === nomeNeg && !volta.guardado && !(await db.doc(`guardados/negocios_${negId}`).get()).exists, "mostrar devolve o negócio igual e o guardado sai");
 ok(JSON.stringify(Object.keys(volta).sort()) === JSON.stringify(Object.keys(neg.data()).filter((k) => !["ocultoAte", "ocultoPelaEquipe", "guardado"].includes(k)).sort()), "mesmos campos de antes");

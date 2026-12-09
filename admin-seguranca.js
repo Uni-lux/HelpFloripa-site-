@@ -9,7 +9,7 @@
 // Ações: ver o anúncio, ficha do vendedor, esconder o negócio, avisar a vítima (pista da equipe), ver quem registrou
 // (autoria) e tirar ocorrência falsa do ar.
 // =====================================================
-import { C, h, ms, data, dataHora, relativo, selo, toast, registrar, abrirFicha, pode, semPermissao, esconderItem, enviarAviso } from "./admin-base.js?v=32";
+import { C, h, ms, data, dataHora, relativo, selo, toast, registrar, abrirFicha, pode, semPermissao, esconderItem, enviarAviso } from "./admin-base.js?v=33";
 import { destaque, num } from "./graficos.js?v=7";
 import { confirmarHF } from "./confirmar.js?v=6";
 import { TIPOS_OCORRENCIA, OBJETOS, TIPOS_SOS, STATUS_SOS, sosVivo, semelhanca, textoSemelhanca, AVISO_AUTOMATICO, ESPECIES } from "./alertas-base.js?v=2";
@@ -24,7 +24,7 @@ const linkVenda = (a) => `${PAGINA_VENDA[a.tipoNegocio] || "shopping.html"}?nego
 const ehVeiculo = (o) => o === "carro" || o === "moto";
 let aba = "cruzamentos", cache = null;
 
-const btn = (t, cls, fn) => { const b = h("button", "ad-bt " + (cls || ""), t); b.type = "button"; b.addEventListener("click", async (e) => { e.stopPropagation(); b.disabled = true; try { await fn(b); } catch (err) { console.error(err); toast("Não foi possível: " + (err.code || err.message)); } finally { b.disabled = false; } }); return b; };
+const btn = (t, cls, fn) => { const b = h("button", "ad-bt " + (cls || ""), t); b.type = "button"; b.addEventListener("click", async (e) => { e.stopPropagation(); b.disabled = true; try { await fn(b); } catch (err) { console.error(err); toast(err?.hf ? err.message : "Não foi possível: " + (err.code || err.message)); } finally { b.disabled = false; } }); return b; };
 function chips(opcoes, atual, aoMudar) {
   const w = h("div", "ad-filtros");
   opcoes.forEach(([v, t]) => { const b = h("button", "ad-chip", t); b.type = "button"; b.dataset.aba = v; b.setAttribute("aria-pressed", String(v === atual)); b.addEventListener("click", () => { w.querySelectorAll(".ad-chip").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); aoMudar(v); }); w.appendChild(b); });

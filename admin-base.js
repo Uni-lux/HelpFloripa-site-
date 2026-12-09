@@ -4,7 +4,11 @@
 // em admin_log) e a ficha completa do usuário.
 // =====================================================
 import { confirmarHF, avisoHF } from "./confirmar.js?v=6";
-import { guardarItem, devolverItem, devolverDe, completarGuardados } from "./guardar.js?v=1";
+import { completarGuardados } from "./guardar.js?v=1";
+import { chamarFuncao } from "./funcoes.js?v=1";
+// Moderação pelo servidor (função "moderacao"): confere o papel, faz a mudança e grava o registro de ações.
+// Erro com texto do servidor (e.hf): os botões mostram a mensagem.
+export const fnMod = async (acao, dados) => { try { const r = await chamarFuncao("moderacao", acao, dados, 120000); try { C.contadores(); } catch {} return r; } catch (e) { e.hf = true; throw e; } };
 export const C = { fb: null, A: null, eu: null, nome: "", irPara: () => {}, recarregar: async () => {}, contadores: () => {}, presenca: new Map(), chat: [], online: () => false, marcarChatVisto: () => {}, aoMudarEquipe: null, papel: "dono", tarefas: [], marcarItem: null, pintarVendo: null, aoMudarTarefas: null };
 export const D = {
   pessoas: new Map(), negocios: [], anuncios: [], posts: [], denuncias: [], queixas: [], suporte: [], parcerias: [], planosPedidos: [], planosNeg: [], planos: new Map(), reportes: [], notasSuporte: [], verificacoes: [],
@@ -221,70 +225,36 @@ export async function enviarAviso(uid, { titulo, texto, tipo = "info" }) {
   await fb.addDoc(fb.collection(fb.db, "avisos"), { uid, titulo: titulo.slice(0, 120), texto: texto.slice(0, 2000), tipo, por: C.eu.uid, em: fb.serverTimestamp(), lidoEm: null });
   await registrar("aviso", uid, `${tipo}: ${titulo}`);
 }
-// Esconde (ate = data) ou mostra (null) o conteúdo público de alguém por causa de uma sanção.
-// Esconder de verdade (guardar.js): o conteúdo vai para guardados/ (motivo "sancao", até o fim da suspensão) e no lugar
-// fica um esqueleto vazio. Quando a suspensão acaba, volta assim que a pessoa entrar (ou na hora, se a equipe tirar).
-async function marcarConteudo(uid, ate) {
-  const { fb } = C;
-  const valor = ate ? fb.Timestamp.fromDate(ate) : null;
-  if (!ate) await devolverDe(fb, uid, ["sancao"]).catch((e) => console.warn("[Sanção] devolver:", e));
-  else {
-    const buscar = (col, campo) => fb.getDocs(fb.query(fb.collection(fb.db, col), fb.where(campo, "==", uid))).catch(() => ({ docs: [] }));
-    const [neg, an, posts] = await Promise.all([buscar("negocios", "donoId"), buscar("anuncios", "donoId"), buscar("diario", "autorId")]);
-    const fim = ate.getTime() >= new Date("2999-01-01").getTime() ? null : ate;
-    const itens = [["negocios", neg], ["anuncios", an], ["diario", posts]].flatMap(([col, x]) => x.docs.map((d) => [col, d.id]));
-    for (const [col, id] of itens) await guardarItem(fb, col, id, { motivo: "sancao", ate: fim, por: C.eu.uid }).catch((e) => console.warn("[Sanção] guardar:", col, id, e?.code || e));
-  }
-  await fb.updateDoc(fb.doc(fb.db, "perfis_publicos", uid), { desativadaAte: valor }).catch(() => {});
-  const marca = ate ? { toMillis: () => ate.getTime() } : null;
+// Sanção: o servidor grava a sanção, esconde o conteúdo (guardados, até o fim da suspensão), avisa e registra.
+// Aqui só atualiza o que o painel já tem carregado.
+function marcarLocal(uid, ate) {
+  const marca = ate ? { toMillis: () => ate } : null;
   [...D.negocios, ...D.anuncios].filter((x) => x.donoId === uid).forEach((x) => { x.ocultoAte = marca; });
   D.posts.filter((x) => x.autorId === uid).forEach((x) => { x.ocultoAte = marca; });
   const p = D.pessoas.get(uid); if (p) p.desativadaAte = marca;
 }
-// Esconde de verdade um item pela equipe (moderação) ou devolve (guardar.js).
-export const esconderItem = (col, id, motivo = "moderacao") => guardarItem(C.fb, col, id, { motivo, ate: null, por: C.eu.uid });
-// Itens escondidos do jeito antigo (só ocultoAte, sem guardado): mostrar = tirar a marca.
-export async function mostrarItem(col, id) {
-  const { fb } = C;
-  if (await devolverItem(fb, col, id)) return true;
-  await fb.updateDoc(fb.doc(fb.db, col, id), { ocultoAte: null, ocultoPelaEquipe: false });
-  return true;
-}
+// Esconde de verdade um item pela equipe (moderação) ou devolve (servidor, mesma lógica do guardar.js).
+export const esconderItem = async (col, id, motivo = "moderacao") => (await fnMod("esconder", { col, id, motivo })).ok;
+export async function mostrarItem(col, id) { await fnMod("mostrar", { col, id }); return true; }
 const SEM_DATA = new Date("2999-12-31T00:00:00Z");
 export async function sancionar(uid, { tipo, dias = 0, motivo }) {
-  const { fb } = C;
-  const ate = tipo === "banimento" ? null : new Date(agora() + dias * DIA);
+  const r = await fnMod("sancao", { uid, tipo, dias, motivo: motivo.slice(0, 500) });
+  const ate = r.ate || null;
+  marcarLocal(uid, ate || SEM_DATA.getTime());
   const atual = D.sancoes.get(uid);
-  const historico = [...(atual?.historico || []), { tipo, motivo: motivo.slice(0, 300), ate: ate ? ate.toISOString() : null, em: new Date().toISOString(), por: C.nome || C.eu.uid }].slice(-50);
-  await fb.setDoc(fb.doc(fb.db, "sancoes", uid), { tipo, motivo: motivo.slice(0, 500), ate: ate ? fb.Timestamp.fromDate(ate) : null, por: C.eu.uid, em: fb.serverTimestamp(), historico });
-  await marcarConteudo(uid, ate || SEM_DATA);
-  await enviarAviso(uid, {
-    titulo: tipo === "banimento" ? "Sua conta foi banida" : `Sua conta foi suspensa por ${dias} ${dias === 1 ? "dia" : "dias"}`,
-    texto: `${tipo === "banimento" ? "Sua conta foi banida do Help Floripa" : `Sua conta fica suspensa até ${ate.toLocaleDateString("pt-BR")}`} por descumprir os Termos de Uso.\n\nMotivo: ${motivo}\n\nSe achar que foi um engano, abra um chamado no suporte.`,
-    tipo: "grave"
-  });
-  await registrar(tipo === "banimento" ? "banir" : "suspender", uid, `${tipo === "banimento" ? "sem prazo" : dias + " dias"} · ${motivo}`);
-  D.sancoes.set(uid, { tipo, motivo, ate: ate ? { toMillis: () => ate.getTime() } : null, historico });
+  D.sancoes.set(uid, { tipo, motivo, ate: ate ? { toMillis: () => ate } : null, historico: [...(atual?.historico || []), { tipo, motivo, em: new Date().toISOString(), por: C.nome }] });
 }
 export async function tirarSancao(uid, motivo = "Sanção removida pela equipe") {
-  const { fb } = C;
-  const atual = D.sancoes.get(uid) || {};
-  const historico = [...(atual.historico || []), { tipo: "removida", motivo, em: new Date().toISOString(), por: C.nome || C.eu.uid }].slice(-50);
-  // Mantém o histórico: vira uma "suspensão" que já terminou.
-  await fb.setDoc(fb.doc(fb.db, "sancoes", uid), { tipo: "suspensao", motivo, ate: fb.serverTimestamp(), por: C.eu.uid, em: fb.serverTimestamp(), historico });
+  await fnMod("tirarSancao", { uid, motivo });
   const p = D.pessoas.get(uid) || {};
-  if (!p.desativacao && !p.exclusao) await marcarConteudo(uid, null); // se a própria pessoa desativou, continua escondido
-  await enviarAviso(uid, { titulo: "Sua conta foi liberada", texto: "A restrição da sua conta foi removida. Obrigado por seguir os Termos de Uso.", tipo: "info" });
-  await registrar("remover_sancao", uid, motivo);
-  D.sancoes.set(uid, { tipo: "suspensao", ate: { toMillis: () => agora() - 1 }, historico });
+  if (!p.desativacao && !p.exclusao) marcarLocal(uid, null);
+  const atual = D.sancoes.get(uid) || {};
+  D.sancoes.set(uid, { tipo: "suspensao", ate: { toMillis: () => agora() - 1 }, historico: [...(atual.historico || []), { tipo: "removida", motivo, em: new Date().toISOString(), por: C.nome }] });
 }
-export async function definirSelo(uid, sim, detalhe = "") {
-  const { fb } = C;
-  await fb.updateDoc(fb.doc(fb.db, "usuarios", uid), { verificado: sim, solicitacaoVerificacao: false, verificacaoRespondidaEm: fb.serverTimestamp() });
-  await fb.updateDoc(fb.doc(fb.db, "perfis_publicos", uid), { verificado: sim }).catch(() => {});
+export async function definirSelo(uid, sim, detalhe = "", direto = false) {
+  await fnMod("selo", { uid, sim, detalhe: String(detalhe).slice(0, 600), direto });
   const p = D.pessoas.get(uid); if (p) { p.verificado = sim; p.solicitacaoVerificacao = false; }
   D.pendVerif = D.pendVerif.filter((x) => x !== uid);
-  await registrar(sim ? "verificar" : "tirar_selo", uid, detalhe);
 }
 // Selo direto, sem pedido: só o dono do site (parceiros, órgãos públicos, pessoas conhecidas). Motivo obrigatório
 // (fica no Registro de ações) e nunca para menor de 18. A moderação dá o selo só pelo pedido aprovado.
@@ -300,8 +270,8 @@ export async function darSeloDireto(uid) {
   ], botao: "Dar o selo" });
   if (!r) return false;
   if (r.texto.length < 10) { toast("Conte em poucas palavras como a identidade foi confirmada."); return false; }
-  await definirSelo(uid, true, `Selo direto (dono) · ${MOTIVOS_SELO[r.tipo] || r.tipo}: ${r.texto}`);
-  await enviarAviso(uid, { titulo: "Seu perfil foi verificado", texto: "Parabéns! O seu perfil agora tem o selo azul de verificado, ao lado do seu nome em todo o Help Floripa.\n\nPara manter o selo, mantenha o mesmo nome e siga os Termos de Uso.", tipo: "info" });
+  // O servidor confere (só dono, maior de 18), grava, registra e avisa a pessoa.
+  await definirSelo(uid, true, `Selo direto (dono) · ${MOTIVOS_SELO[r.tipo] || r.tipo}: ${r.texto}`, true);
   return true;
 }
 
@@ -412,7 +382,7 @@ export async function abrirFicha(uid) {
 
   // ações
   const ac = h("div", "ad-acoes");
-  const bt = (t, cls, fn) => { const b = h("button", "ad-bt " + cls, t); b.type = "button"; b.addEventListener("click", async () => { b.disabled = true; try { if (await fn()) { await C.recarregar(false); abrirFicha(uid); } } catch (e) { console.error(e); toast("Não foi possível: " + (e.code || e.message)); } finally { b.disabled = false; } }); ac.appendChild(b); };
+  const bt = (t, cls, fn) => { const b = h("button", "ad-bt " + cls, t); b.type = "button"; b.addEventListener("click", async () => { b.disabled = true; try { if (await fn()) { await C.recarregar(false); abrirFicha(uid); } } catch (e) { console.error(e); toast(e?.hf ? e.message : "Não foi possível: " + (e.code || e.message)); } finally { b.disabled = false; } }); ac.appendChild(b); };
   bt("Abrir conversa de suporte", "pri", () => abrirConversaSuporte(uid));
   bt("Enviar aviso", "", () => fluxoAviso(uid));
   const sancionado = st.k === "suspenso" || st.k === "banido";
@@ -568,20 +538,10 @@ export async function punirMaFe(uid, ligadas = new Map()) {
   const v = await modal({ titulo: "Punir má-fé ao anunciar", texto: `${p.nome || "A pessoa"} recebe um aviso grave com o motivo e pode contestar pelo Suporte. Use só com prova (contas ligadas, documento, denúncias).`, campos, botao: "Aplicar punição", perigo: true });
   if (!v) return false;
   if (v.motivo.trim().length < 5) { toast("Escreva o que aconteceu."); return false; }
-  const nivel = Number(v.nivel) || 1, motivo = `${MARCA_MA_FE}: ${v.motivo.trim()}`.slice(0, 300);
+  const nivel = Number(v.nivel) || 1;
   const alvos = [uid, ...(v.ligadas === "sim" ? [...ligadas.keys()] : [])];
-  for (const alvo of alvos) {
-    if (nivel === 3) { await sancionar(alvo, { tipo: "banimento", motivo }); continue; }
-    const ate = nivel === 1 ? fb.Timestamp.fromMillis(agora() + 30 * DIA) : null;
-    for (const t of TIPOS_ANUNCIO) await fb.setDoc(fb.doc(fb.db, "programa_banidos", `${alvo}_${t}`), { uid: alvo, tipo: t, motivo, ...(ate ? { ate } : {}), por: C.eu.uid, em: fb.serverTimestamp() });
-    const { negocios, anuncios } = await negociosDe(alvo);
-    for (const n of negocios) await esconderItem("negocios", n.id).catch(() => {});
-    for (const a of anuncios) await esconderItem("anuncios", a.id).catch(() => {});
-    if ((D.pessoas.get(alvo) || {}).verificado || alvo === uid) await definirSelo(alvo, false, motivo).catch(() => {});
-    if (nivel === 2) await sancionar(alvo, { tipo: "suspensao", dias: 30, motivo });
-    else await enviarAviso(alvo, { titulo: "Seus perfis de negócio saíram do ar", texto: `Por 30 dias você não pode anunciar no Help Floripa e o selo de verificado foi retirado.\n\nMotivo: ${v.motivo.trim()}\n\nSe repetir, a conta é suspensa. Se achar que foi um engano, fale com a gente pelo Suporte.`, tipo: "grave" }).catch(() => {});
-  }
-  await registrar("punir_ma_fe", uid, `${NIVEIS_MA_FE[nivel]} · ${alvos.length} conta(s) · ${v.motivo.trim()}`);
+  // O servidor aplica tudo (programas, esconder, selo, suspensão/banimento), avisa e registra.
+  await fnMod("maFe", { uid, nivel, motivo: v.motivo.trim(), ligadas: alvos.slice(1) });
   toast(`Punição aplicada a ${alvos.length} conta(s)`);
   return true;
 }
@@ -600,19 +560,8 @@ export async function banirPrograma(uid, tipoInicial = "comunidade", motivoInici
   ], botao: "Banir do programa", perigo: true });
   if (!v) return false;
   if (v.motivo.length < 3) { toast("Escreva o motivo."); return false; }
-  const dias = Number(v.dias) || 0;
-  const ate = dias ? fb.Timestamp.fromMillis(agora() + dias * DIA) : null;
-  await fb.setDoc(fb.doc(fb.db, "programa_banidos", `${uid}_${v.tipo}`), { uid, tipo: v.tipo, motivo: v.motivo.slice(0, 300), ...(ate ? { ate } : {}), por: C.eu.uid, em: fb.serverTimestamp() });
-  // Esconde o que a pessoa tem no programa (perfil do tipo ou os anúncios da Comunidade).
-  let escondidos = 0;
-  if (v.tipo === "comunidade") {
-    const s = await fb.getDocs(fb.query(fb.collection(fb.db, "comunidade"), fb.where("donoId", "==", uid), fb.limit(100))).catch(() => ({ docs: [] }));
-    for (const d of s.docs) { try { if (await esconderItem("comunidade", d.id)) escondidos++; } catch {} }
-  } else {
-    try { if (await esconderItem("negocios", `${uid}_${v.tipo}`)) escondidos++; } catch {}
-  }
-  await registrar("banir_programa", uid, `${PROGRAMAS[v.tipo]} · ${dias ? dias + " dias" : "sem prazo"} · ${v.motivo}${escondidos ? ` · ${escondidos} item(ns) escondido(s)` : ""}`);
-  await enviarAviso(uid, { titulo: `Você foi banido(a) de ${PROGRAMAS[v.tipo]}`, texto: `${dias ? `Por ${dias} dias.` : "Sem prazo para acabar."} Motivo: ${v.motivo}\n\nSe achar que foi um engano, fale com a gente pelo Suporte.`, tipo: "grave" }).catch(() => {});
+  // O servidor grava o banimento, esconde o que a pessoa tem no programa, avisa e registra.
+  await fnMod("banirPrograma", { uid, tipo: v.tipo, dias: Number(v.dias) || 0, motivo: v.motivo.slice(0, 300) });
   toast(`Banido(a) de ${PROGRAMAS[v.tipo]}`);
   return true;
 }
@@ -665,7 +614,7 @@ export function controlesResp(colecao, o, { permitido = true, aoMudar, membros =
     toast(uid ? (uid === C.eu.uid ? "Agora está com você" : `Passado para ${nome}`) : "Liberado para a equipe");
     aoMudar?.();
   };
-  const bt = (t, cls, fn) => { const b = h("button", "ad-bt mini " + cls, t); b.type = "button"; b.addEventListener("click", async (e) => { e.stopPropagation(); b.disabled = true; try { await fn(); } catch (err) { console.error(err); toast("Não foi possível: " + (err.code || err.message)); } finally { b.disabled = false; } }); return b; };
+  const bt = (t, cls, fn) => { const b = h("button", "ad-bt mini " + cls, t); b.type = "button"; b.addEventListener("click", async (e) => { e.stopPropagation(); b.disabled = true; try { await fn(); } catch (err) { console.error(err); toast(err?.hf ? err.message : "Não foi possível: " + (err.code || err.message)); } finally { b.disabled = false; } }); return b; };
   if (!o.responsavel) w.appendChild(bt("Assumir", "pri", () => salvar(C.eu.uid)));
   else if (o.responsavel === C.eu.uid) w.appendChild(bt("Liberar", "", () => salvar(null)));
   else w.appendChild(bt("Assumir no lugar", "", async () => { if (await confirmarHF({ titulo: "Assumir no lugar?", texto: `${o.responsavelNome || nomeEquipe(o.responsavel)} está com este item. Se você assumir, ele passa para você.`, ok: "Assumir", icone: "pessoa", cor: "normal" })) await salvar(C.eu.uid); }));

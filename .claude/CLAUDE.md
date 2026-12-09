@@ -3223,6 +3223,27 @@ chat da equipe).
   `acertarVinculo` (depois de aceitar, 4 lugares), `sincronizarNaSessao` (rede.js, 1× por sessão); chamado também ao mudar a
   privacidade (configuracoes.js, social.html) e a rosinha (`salvarModoDuo`). Vínculos antigos sem o campo ficam escondidos
   de quem é de fora até um dos dois abrir o site. "Seguidores"/"Amigos" continuam só no app. Teste `t-social-regra.mjs` (8).
+- **Planos e moderação pelo servidor (09/12/2026, mesmo PR #269, MUDA REGRAS — não publicadas; 11 partes, 1263 testes;
+  texto 138.265 → 129.686):** pedido dele ("tirar das regras e pôr em funções", começar por planos e moderação). Função
+  **`planos`** (functions/planos.js): pessoa `pedido` (plano+meses com preço da tabela, ou `{negociacao:true}` com o valor
+  combinado; pedido igual pendente é reaproveitado, máx. 5 pendentes), `cancelarPedido`, `negociacao` (baixa renda: preço
+  `precoBaixaRenda` do servidor, comprovante data: ou Storage na pasta `negociacoes/<uid>/`), `cancelarNegociacao`; donos:
+  `ativar` (usa `ligarPlanoTx` de pagamentos.js, a MESMA conta do Mercado Pago: bônus da 1ª assinatura, crédito da troca,
+  negociação), `recusarPedido`, `encerrar`, `ajustar`, `negConversa`, `aprovarNeg` (dias ou ate; valor > 0 = espera o
+  pagamento), `recusarNeg` (também cancela a cobrança), `responsavel`. `BAIXA_RENDA`/`precoBaixaRenda` foram para
+  planos-base.js (planos.js reexporta). Função **`moderacao`** (functions/moderacao.js; dono ou moderação; ninguém age em si
+  mesmo; moderação não age em alguém da equipe): `sancao` (histórico, guarda negócios/anúncios/Diário com motivo sancao,
+  `perfis_publicos.desativadaAte`, aviso grave), `tirarSancao`, `selo` (moderação só com `verificacoes.status ==
+  aprovada`; dono também `direto` com detalhe ≥ 10; < 18 anos recusado), `esconder`/`mostrar` (mesma lógica do guardar.js:
+  guardado + esqueleto), `banirPrograma`, `maFe`, `denuncia` (o campo vai como **`acaoTomada`**: `acao` é o nome da ação da
+  função e sobrescrevia), `responsavelDenuncia`, `reporte`. O servidor grava admin_log (porNome = admins.nome) e o aviso.
+  Site: `chamarFuncao` (funcoes.js); painel `fnPlanos`/`fnMod` marcam `e.hf` e os botões mostram a mensagem do servidor;
+  `controlesResp(..., { gravar })` grava o responsável pelo servidor. Regras: planos_pedidos/planos/planos_negociacoes/
+  sancoes/programa_banidos `write: false`; denúncias e reportes sem update; usuarios sem o update do selo (`seloLiberado`
+  saiu); guardados só a própria pessoa (motivo conta e devolver sanção vencida). Testes `t-planos-servidor.mjs` (43),
+  `t-moderacao-servidor.mjs` (31), t-guardados chama a função; `nav.mjs` sempre põe `__hfFuncoesEmulador = 5001`.
+  Publicar: funções ANTES de mesclar (passo a passo em `_regras/LEIA-ME.md`). Se o emulador disser "Function not found"
+  nas regras: `node trocar-regras.mjs main`. `t-guardados` "Publicar agora" falha (agendadas no perfil, sem relação).
 **AO COMEÇAR O PRÓXIMO CHAT (pedido dele em 13/11/2026): trazer logo de cara a listinha do que falta corrigir nas
 regras — `_regras/REGRAS-PENDENTES.md` (revisão completa das regras em 5 etapas, 12–13/11; prioridade: Flash "Amigos
 próximos"/"Ocultar de" só escondidos pelo app). Correções da revisão no PR #205 (partes 2, 3, 4, 6, 9, 10, 19, 20; 1053 testes).**
