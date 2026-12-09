@@ -3211,7 +3211,8 @@ chat da equipe).
   sem merge (sobrava contagem de outro tipo). Regras só de leitura; `EM_BREVE.desaparecidos = false`. Testes
   `t-roubos-servidor` (+16), `t-perdidos`, `t-em-breve` (tudo visível). Publicar: `functions:roubos` + regras.
   **Regras publicadas por ele em 09/12/2026** (print do console: 6 funções no ar — montarRankingDiario, conferirMensagem,
-  migrarFotos, apagarConta, roubos, corrida; as de pagamento/push/TURN ainda não, esperam os segredos de verdade).
+  migrarFotos, apagarConta, roubos, corrida; as de pagamento/push/TURN ainda não, esperam os segredos de verdade). `functions:roubos` publicada de novo no
+  mesmo dia com os desaparecidos (Deploy complete). Avisos EBADENGINE do npm no Cloud Shell (Node 26) são inofensivos.
 **AO COMEÇAR O PRÓXIMO CHAT (pedido dele em 13/11/2026): trazer logo de cara a listinha do que falta corrigir nas
 regras — `_regras/REGRAS-PENDENTES.md` (revisão completa das regras em 5 etapas, 12–13/11; prioridade: Flash "Amigos
 próximos"/"Ocultar de" só escondidos pelo app). Correções da revisão no PR #205 (partes 2, 3, 4, 6, 9, 10, 19, 20; 1053 testes).**
