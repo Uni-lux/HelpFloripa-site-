@@ -17,6 +17,8 @@ function firebasePatch() {
   s = s.replace('projectId: "helpfloripa-61e0d"', 'projectId: "demo-hf"').replace(/apiKey: "[^"]+"/, 'apiKey: "fake-api-key"');
   s = s.replace("import { getAuth, onAuthStateChanged }", "import { getAuth, onAuthStateChanged, connectAuthEmulator, signInWithEmailAndPassword }");
   s = s.replace("import { getFirestore,", "import { connectFirestoreEmulator, getFirestore,");
+  // App Check (reCAPTCHA) fica fora dos testes: o Google não é alcançável daqui e o emulador não confere a prova.
+  s = s.replace(/const RECAPTCHA_V3_SITE_KEY = "[^"]*";/, 'const RECAPTCHA_V3_SITE_KEY = "";');
   s = s.replace("const auth = getAuth(app);", 'const auth = getAuth(app); connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true }); window.__login = (e, p) => signInWithEmailAndPassword(auth, e, p);');
   s = s.replace("window.firebaseApp = app;", `connectFirestoreEmulator(db, "127.0.0.1", ${FS});\nwindow.firebaseApp = app;`);
   if (!s.includes("connectFirestoreEmulator(db")) throw new Error("patch do firebase.js falhou");

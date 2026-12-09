@@ -36,6 +36,8 @@
 > **Help sempre pronto:** a função `help` fica com 1 cópia sempre ligada (`minInstances: 1`), para um pedido de ajuda nunca
 > esperar a função "acordar". Custo estimado de US$ 5 a 10 por mês (instância parada em São Paulo); conferir na fatura
 > depois da 1ª semana. Para desligar: tirar `minInstances: 1` em functions/index.js e publicar `functions:help` de novo.
+> **App Check nas funções:** todas as funções chamadas pelo site passam pela conferência `APP_CHECK` (`functions/.env`,
+> hoje `nao` = nada muda). Ligar em etapas: `_regras/APPCHECK-LEIA-ME.md`.
 >
 > **Ordem para publicar (Cloud Shell, pasta `hf`) — as funções ANTES de mesclar o PR (o site novo já chama elas):**
 > 1. `cd ~/hf && git fetch origin ccr-e0ebd545-ea3jab && git reset --hard FETCH_HEAD` (a branch do PR)

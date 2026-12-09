@@ -1,0 +1,59 @@
+# App Check — só o site de verdade conversa com o Firebase
+
+**O que é:** o celular ou computador de quem usa o site ganha uma "prova" (do reCAPTCHA v3, invisível, sem caixinha de
+"não sou um robô") de que o pedido veio do helpfloripa.com.br. Com o App Check ligado, robôs e programas que copiam a
+chave pública do site não conseguem ler nem gravar no banco, nas fotos ou chamar as funções.
+
+**O que já está pronto no código:**
+- `firebase.js`: liga o App Check sozinho quando a chave do site for colada em `RECAPTCHA_V3_SITE_KEY`.
+- As páginas já liberam o reCAPTCHA (CSP).
+- Funções: `APP_CHECK` em `functions/.env` → `nao` (hoje) | `anotar` (registra no log quem chega sem a prova) |
+  `exigir` (recusa). O **Help nunca é recusado** (emergência), só anotado.
+
+**Nada muda para ninguém até o passo 5.** Ligar em etapas evita trancar gente de verdade do lado de fora.
+
+---
+
+## 1. Criar a chave do reCAPTCHA v3 (5 min)
+
+1. Abra https://www.google.com/recaptcha/admin/create (entre com a mesma conta Google do Firebase).
+2. **Rótulo:** `Help Floripa`
+3. **Tipo:** *Baseada em pontuação (v3)*
+4. **Domínios:** `helpfloripa.com.br` (vale também para o www)
+5. Se pedir o projeto do Google Cloud, escolha **helpfloripa-61e0d**.
+6. Enviar. Aparecem 2 chaves:
+   - **Chave do site** (pública) → **mande para o Claude no chat** (ela vai no código do site, não é segredo).
+   - **Chave secreta** → **NÃO mande para ninguém**. Ela vai só no console do Firebase (passo 2).
+
+## 2. Registrar no Firebase (3 min)
+
+1. Console do Firebase → **App Check** (menu "Build/Criação") → aba **Apps**.
+2. No app da Web "Help Floripa" → **reCAPTCHA** → cole a **chave secreta** → **Salvar**.
+3. **Validade do token:** 3 dias (menos avaliações do reCAPTCHA = menos custo; a cota grátis é de 10 mil por mês).
+
+## 3. O Claude cola a chave do site e você mescla o PR
+
+O site passa a pedir a prova. **Ainda não recusa ninguém.**
+
+## 4. Uma semana olhando (sem recusar nada)
+
+- Console → **App Check → APIs**: em **Cloud Firestore**, **Cloud Storage** e **Authentication** aparece quanto chega
+  com a prova ("Solicitações verificadas") e quanto chega sem.
+- Funções: em `functions/.env` troque para `APP_CHECK=anotar` e publique as funções (comando do `LEIA-ME.md`).
+  No Cloud Shell, para ver quem chegou sem a prova:
+  `gcloud logging read 'jsonPayload.message="app-check: chamada sem a prova do site"' --project helpfloripa-61e0d --limit 50 --freshness 7d`
+
+Quem pode chegar sem a prova: página aberta antes da troca (some sozinho), bloqueador de anúncios que bloqueia o
+reCAPTCHA, navegador muito antigo e **robôs** (esses é que queremos barrar).
+
+## 5. Ligar de verdade (quando passar de ~98% verificadas)
+
+1. Console → **App Check → APIs** → **Cloud Firestore** → **Exigir** (Enforce). Depois **Cloud Storage** → **Exigir**.
+   (Authentication: só exigir depois de olhar mais uma semana; quem não passa não consegue nem entrar.)
+2. Funções: `APP_CHECK=exigir` em `functions/.env` e publique as funções.
+
+## Desfazer (se algo der errado)
+
+- Console → App Check → APIs → **Não exigir** (vale em minutos).
+- `APP_CHECK=nao` em `functions/.env` e publicar as funções.
+- Tirar a chave do `firebase.js` (o Claude faz) desliga tudo no site.
