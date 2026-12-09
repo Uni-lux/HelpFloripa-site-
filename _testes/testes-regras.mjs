@@ -1008,10 +1008,10 @@ await t("perfil: rosinha com valor estranho é recusada", () => assertFails(upda
 // ---------- verificação do perfil ----------
 const docJ = "data:image/jpeg;base64," + "A".repeat(4000);
 const pedidoV = (extra) => ({ uid: "bia", categoria: "profissional", nomeLegal: "Beatriz Souza", conhecidoComo: "Bia", documentoTipo: "rg", selfie: "data:image/jpeg;base64,/9j/U0VMRklF", documento: docJ, links: ["https://instagram.com/bia"], motivo: "Tenho perfis falsos com meu nome.", status: "pendente", criadoEm: serverTimestamp(), atualizadoEm: serverTimestamp(), ...extra });
-await t("verificação: a pessoa envia o pedido com a foto do documento", () => assertSucceeds(setDoc(doc(ctx("bia"), "verificacoes", "bia"), pedidoV())));
-await t("verificação: não envia em nome de outra pessoa", () => assertFails(setDoc(doc(ctx("ana"), "verificacoes", "bia2"), pedidoV({ uid: "bia2" }))));
-await t("verificação: documento que não é foto JPEG é recusado", () => assertFails(setDoc(doc(ctx("edu"), "verificacoes", "edu"), pedidoV({ uid: "edu", documento: "data:text/html;base64,PHNjcmlwdD4=" }))));
-await t("verificação: tipo de perfil estranho é recusado", () => assertFails(setDoc(doc(ctx("edu"), "verificacoes", "edu"), pedidoV({ uid: "edu", categoria: "rei" }))));
+await semRegras((db) => setDoc(doc(db, "verificacoes", "bia"), { ...pedidoV(), criadoEm: Timestamp.now(), atualizadoEm: Timestamp.now() })); // o servidor gravou
+await t("verificação: a pessoa NÃO envia o pedido direto (só pelo servidor, que confere tudo)", () => assertFails(setDoc(doc(ctx("edu"), "verificacoes", "edu"), pedidoV({ uid: "edu" }))));
+await t("verificação: nem em nome de outra pessoa", () => assertFails(setDoc(doc(ctx("ana"), "verificacoes", "bia2"), pedidoV({ uid: "bia2" }))));
+await t("verificação: a pessoa lê o próprio pedido", () => assertSucceeds(getDoc(doc(ctx("bia"), "verificacoes", "bia"))));
 await t("verificação: outra pessoa não lê o pedido", () => assertFails(getDoc(doc(ctx("ana"), "verificacoes", "bia"))));
 await t("verificação: o suporte não lê (só a moderação)", () => assertFails(getDoc(doc(ctx("mod2"), "verificacoes", "bia"))));
 await t("sanção: moderação não suspende quem é dono da equipe", () => assertFails(setDoc(doc(ctx("mod"), "sancoes", "adm"), { tipo: "suspensao", motivo: "x", ate: Timestamp.fromMillis(Date.now() + 864e5), por: "mod", em: serverTimestamp() })));
@@ -1046,36 +1046,12 @@ await t("queixa: todos leem (página Reclamações)", () => assertSucceeds(getDo
 await t("queixa: o negócio não responde direto", () => assertFails(updateDoc(doc(ctx("dono"), "queixas", "dono_servicos_edu"), { resposta: "Desculpe", respondidaEm: serverTimestamp() })));
 await t("queixa: o cliente não resolve direto", () => assertFails(updateDoc(doc(ctx("edu"), "queixas", "dono_servicos_edu"), { status: "resolvida", resolvidaEm: serverTimestamp() })));
 await t("cota: só a própria pessoa lê a sua", async () => { await assertSucceeds(getDoc(doc(ctx("edu"), "cotas", "edu"))); await assertFails(getDoc(doc(ctx("ana"), "cotas", "edu"))); });
-await t("verificação: moderação não aprova o próprio pedido", async () => {
-  await semRegras((db) => setDoc(doc(db, "verificacoes", "mod"), { uid: "mod", status: "pendente" }));
-  await assertFails(updateDoc(doc(ctx("mod"), "verificacoes", "mod"), { status: "em_analise", analisadaPor: "mod", analisadaEm: serverTimestamp() }));
-});
 await t("verificação: a moderação lê", () => assertSucceeds(getDoc(doc(ctx("mod"), "verificacoes", "bia"))));
-await t("verificação: aprovar sem apagar a foto do documento é recusado", () => assertFails(updateDoc(doc(ctx("mod"), "verificacoes", "bia"), { status: "aprovada", analisadaPor: "mod", analisadaEm: serverTimestamp() })));
-await t("verificação: a pessoa não muda o pedido em análise (só cancela)", () => assertFails(updateDoc(doc(ctx("bia"), "verificacoes", "bia"), { nomeLegal: "Outro Nome" })));
-await t("verificação: a moderação recusa com motivo e apaga a foto", () => assertSucceeds(updateDoc(doc(ctx("mod"), "verificacoes", "bia"), { status: "recusada", motivoRecusa: "Documento ilegível.", analisadaPor: "mod", analisadaEm: serverTimestamp(), atualizadoEm: serverTimestamp(), documento: deleteField(), selfie: deleteField() })));
-await t("verificação: recusada, não pede de novo antes de 30 dias", () => assertFails(setDoc(doc(ctx("bia"), "verificacoes", "bia"), pedidoV())));
-await t("verificação: 30 dias depois da recusa, pede de novo", async () => {
-  await semRegras((db) => updateDoc(doc(db, "verificacoes", "bia"), { analisadaEm: Timestamp.fromMillis(Date.now() - 31 * 864e5) }));
-  await assertSucceeds(setDoc(doc(ctx("bia"), "verificacoes", "bia"), pedidoV()));
-});
-await t("verificação: cancelar sem apagar a selfie é recusado", () => assertFails(updateDoc(doc(ctx("bia"), "verificacoes", "bia"), { status: "cancelada", atualizadoEm: serverTimestamp(), documento: deleteField() })));
-await t("verificação: a pessoa cancela (as fotos saem junto)", () => assertSucceeds(updateDoc(doc(ctx("bia"), "verificacoes", "bia"), { status: "cancelada", atualizadoEm: serverTimestamp(), documento: deleteField(), selfie: deleteField() })));
-await t("verificação: a moderação não aprova em nome de outro", async () => { await setDoc(doc(ctx("bia"), "verificacoes", "bia"), pedidoV()); await assertFails(updateDoc(doc(ctx("mod"), "verificacoes", "bia"), { status: "aprovada", analisadaPor: "adm", analisadaEm: serverTimestamp(), documento: deleteField() })); });
-await t("verificação: aprovar apagando o documento mas não a selfie é recusado", () => assertFails(updateDoc(doc(ctx("mod"), "verificacoes", "bia"), { status: "aprovada", analisadaPor: "mod", analisadaEm: serverTimestamp(), atualizadoEm: serverTimestamp(), documento: deleteField() })));
-await t("verificação: a moderação aprova e apaga as fotos", () => assertSucceeds(updateDoc(doc(ctx("mod"), "verificacoes", "bia"), { status: "aprovada", analisadaPor: "mod", analisadaEm: serverTimestamp(), atualizadoEm: serverTimestamp(), documento: deleteField(), selfie: deleteField() })));
-await t("verificação: decisão com data inventada é recusada", async () => {
-  await semRegras((db) => setDoc(doc(db, "verificacoes", "vfData"), { uid: "vfData", status: "pendente", documento: "x" }));
-  await assertFails(updateDoc(doc(ctx("mod"), "verificacoes", "vfData"), { status: "recusada", analisadaPor: "mod", analisadaEm: Timestamp.fromMillis(Date.now() - 864e5), atualizadoEm: serverTimestamp(), documento: deleteField() }));
-});
-await t("verificação: link que não é https/http é recusado", () => assertFails(setDoc(doc(ctx("edu"), "verificacoes", "edu"), pedidoV({ uid: "edu", links: ["javascript:alert(1)"] }))));
-
-await t("verificação: documento de tamanho real (~600 KB) passa", () => assertSucceeds(setDoc(doc(ctx("edu"), "verificacoes", "edu"), pedidoV({ uid: "edu", documento: "data:image/jpeg;base64," + "Q".repeat(598000) }))));
-await t("verificação: sem a selfie com o documento é recusado", () => assertFails(setDoc(doc(ctx("gui"), "verificacoes", "gui"), (() => { const o = pedidoV({ uid: "gui" }); delete o.selfie; return o; })())));
-await t("verificação: selfie que não é JPEG é recusada", () => assertFails(setDoc(doc(ctx("gui"), "verificacoes", "gui"), pedidoV({ uid: "gui", selfie: "data:image/png;base64,iVBORw0K" }))));
-await t("verificação: selfie grande demais (> 450 KB) é recusada", () => assertFails(setDoc(doc(ctx("gui"), "verificacoes", "gui"), pedidoV({ uid: "gui", selfie: "data:image/jpeg;base64," + "Q".repeat(460000) }))));
-await t("verificação: documento grande demais (> 700 KB) é recusado", () => assertFails(setDoc(doc(ctx("gui"), "verificacoes", "gui"), pedidoV({ uid: "gui", documento: "data:image/jpeg;base64," + "Q".repeat(710000) }))));
-await t("verificação: documento (470 KB) + selfie (360 KB) de tamanho real passam", () => assertSucceeds(setDoc(doc(ctx("gui"), "verificacoes", "gui"), pedidoV({ uid: "gui", documento: "data:image/jpeg;base64," + "Q".repeat(469000), selfie: "data:image/jpeg;base64," + "Q".repeat(359000) }))));
+await t("verificação: a moderação NÃO decide direto (só pelo servidor, que apaga as fotos)", () => assertFails(updateDoc(doc(ctx("mod"), "verificacoes", "bia"), { status: "aprovada", analisadaPor: "mod", analisadaEm: serverTimestamp(), atualizadoEm: serverTimestamp(), documento: deleteField(), selfie: deleteField() })));
+await t("verificação: nem o dono do site decide direto", () => assertFails(updateDoc(doc(ctx("adm"), "verificacoes", "bia"), { status: "recusada", motivoRecusa: "x", analisadaPor: "adm", analisadaEm: serverTimestamp(), atualizadoEm: serverTimestamp(), documento: deleteField(), selfie: deleteField() })));
+await t("verificação: a pessoa NÃO cancela direto (só pelo servidor)", () => assertFails(updateDoc(doc(ctx("bia"), "verificacoes", "bia"), { status: "cancelada", atualizadoEm: serverTimestamp(), documento: deleteField(), selfie: deleteField() })));
+await t("verificação: a pessoa não muda o pedido", () => assertFails(updateDoc(doc(ctx("bia"), "verificacoes", "bia"), { nomeLegal: "Outro Nome" })));
+await t("verificação: ninguém apaga o pedido direto", async () => { await assertFails(deleteDoc(doc(ctx("bia"), "verificacoes", "bia"))); await assertFails(deleteDoc(doc(ctx("mod"), "verificacoes", "bia"))); });
 // selo: a moderação só dá com o pedido aprovado; o dono dá direto; tirar é livre
 await semRegras(async (db) => { for (const u of ["bia", "edu", "hele"]) { await setDoc(doc(db, "usuarios", u), { uid: u, nome: u }, { merge: true }); await setDoc(doc(db, "perfis_publicos", u), { uid: u, nome: u }, { merge: true }); } });
 await t("selo: a moderação NÃO dá o selo direto, nem com o pedido aprovado (só pelo servidor)", () => assertFails(updateDoc(doc(ctx("mod"), "usuarios", "bia"), { verificado: true, solicitacaoVerificacao: false, verificacaoRespondidaEm: serverTimestamp() })));
@@ -1090,8 +1066,6 @@ await t("selo: a moderação NÃO tira direto (só pelo servidor)", () => assert
 await t("selo: a moderação tira do perfil público", () => assertSucceeds(updateDoc(doc(ctx("mod"), "perfis_publicos", "hele"), { verificado: false })));
 await t("selo: o suporte não dá nem tira", () => assertFails(updateDoc(doc(ctx("mod2"), "usuarios", "bia"), { verificado: false })));
 await t("selo: a pessoa não se dá o selo", () => assertFails(updateDoc(doc(ctx("hele"), "usuarios", "hele"), { verificado: true })));
-await t("verificação: a moderação não muda um pedido já decidido", () => assertFails(updateDoc(doc(ctx("mod"), "verificacoes", "bia"), { status: "recusada", motivoRecusa: "x", analisadaPor: "mod", analisadaEm: serverTimestamp() })));
-await t("verificação: a moderação não aprova um pedido cancelado", async () => { await semRegras((db) => setDoc(doc(db, "verificacoes", "hele"), { uid: "hele", status: "cancelada" })); await assertFails(updateDoc(doc(ctx("mod"), "verificacoes", "hele"), { status: "aprovada", analisadaPor: "mod", analisadaEm: serverTimestamp() })); });
 
 // ===================== NEGÓCIOS: campos novos e estatísticas (neg_visitas + neg_stats) =====================
 await semRegras(async (db) => {

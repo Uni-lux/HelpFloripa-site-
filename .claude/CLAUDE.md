@@ -3299,7 +3299,21 @@ chat da equipe).
   local-vivo.js (idem). Regras: presentes só leitura; sos só leitura + a posição do dono (lat/lng/precisao/geo4, aberto ou
   atendido); locais_vivos sem create, update só posição/parar (parado não volta). Testes `t-help-servidor.mjs` (54),
   t-presentes-vivo, t-sos-etapas, t-sos-pets (com `seed.mjs` antes: sobras de outra rodada dão falso alarme),
-  t-help-presentes2 (precisa de `dados-perfil.mjs`), t-veiculos-presentes ok. Próximos: 7 verificação, 8 perfil público.
+  t-help-presentes2 (precisa de `dados-perfil.mjs`), t-veiculos-presentes ok.
+- **Verificação do perfil pelo servidor (09/12/2026, item 7, mesmo PR #269, MUDA REGRAS — não publicadas; 9 partes, 1192
+  testes; texto 109.308 → 107.100):** função `verificacao` (functions/verificacao.js; usa `equipe/registrar/avisar/devolver/
+  idade/MARCA_SEM_VERIF` exportados do moderacao.js): pessoa `pedir` {categoria, nomeLegal ≥5, conhecidoComo, documentoTipo,
+  documento JPEG ≤700 mil (começa com "/9j/"), selfie JPEG ≤450 mil, links ≤3 só de sites (sem esquemas estranhos; põe
+  https), motivo} (e-mail confirmado, sem suspensão, ≥18 anos se tem data, conta ≥7 dias se tem criadoEm, já verificado não
+  pede, pendente/em análise não pede de novo, recusada só 30 dias depois de `analisadaEm`, 5 por dia em
+  `servidor_limites.verif`; grava o pedido inteiro de novo e marca `usuarios.solicitacaoVerificacao`) e `cancelar` (apaga as
+  fotos); moderação `analisar` {uid} (pendente → em_analise) e `decidir` {uid, aprovar, motivo, idade?} (ninguém decide o
+  próprio pedido, só dono; menor de 18 não aprova; fotos saem na mesma transação; selo na conta e no perfil público,
+  registro "verificar"/"tirar_selo", aviso; aprovar devolve os guardados `sem_verif` e os escondidos só com a marca de
+  2999-11-30; pedido antigo `usuarios.verificacaoPedido` sem documento só dono aprova). Site: verificacao.js e admin-secoes.js
+  (`decidir` pela função; `voltarNegociosVerificados` saiu); "Tirar o selo" e "Dar selo direto" continuam na `moderacao`.
+  Regra de `verificacoes`: só leitura. Testes `t-verif-servidor.mjs` (38), `t-verif` (34) e `t-moderacao-servidor` ok.
+  Próximo: 8 perfil público.
 **AO COMEÇAR O PRÓXIMO CHAT (pedido dele em 13/11/2026): trazer logo de cara a listinha do que falta corrigir nas
 regras — `_regras/REGRAS-PENDENTES.md` (revisão completa das regras em 5 etapas, 12–13/11; prioridade: Flash "Amigos
 próximos"/"Ocultar de" só escondidos pelo app). Correções da revisão no PR #205 (partes 2, 3, 4, 6, 9, 10, 19, 20; 1053 testes).**

@@ -1406,16 +1406,8 @@ const MOTIVOS_RECUSA = [
 let filtroVerif = "pendente";
 const semAcentoV = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 // Para anunciar a conta precisa ser verificada. Quem já anunciava sem verificar tem até PRAZO_VERIF_NEG; depois a equipe
-// tira esses perfis do ar com a data-marca OCULTO_SEM_VERIF (ocultoAte), e eles voltam sozinhos quando o pedido é aprovado.
+// tira esses perfis do ar (guardados com o motivo sem_verif), e eles voltam sozinhos quando o pedido é aprovado (servidor).
 const PRAZO_VERIF_NEG = new Date("2026-11-30T23:59:00-03:00");
-const OCULTO_SEM_VERIF = new Date("2999-11-30T00:00:00Z").getTime();
-async function voltarNegociosVerificados(uid) {
-  const { fb } = C;
-  for (const col of ["negocios", "anuncios"]) {
-    const s = await fb.getDocs(fb.query(fb.collection(fb.db, col), fb.where("donoId", "==", uid), fb.limit(50))).catch(() => ({ docs: [] }));
-    for (const d of s.docs) if (ms(d.data().ocultoAte) === OCULTO_SEM_VERIF) await mostrarItem(col, d.id).catch(() => {});
-  }
-}
 function blocoSemVerificacao(el) {
   const b = h("div", "ad-bloco"); b.append(h("h3", null, "Anunciantes sem verificação"), h("p", null, "Carregando..."));
   el.appendChild(b);
@@ -1535,22 +1527,20 @@ export function verificacoes(el) {
     c.appendChild(ac);
     return c;
   }
-  // Grava a decisão no pedido. Vem ANTES do selo: as regras só deixam a moderação dar o selo com o pedido aprovado.
-  async function decidir(p, v, status, motivo = "") {
-    const { fb } = C;
-    if (!(v && D.verificacoes.includes(v))) return true;
-    const mud = { status, analisadaPor: C.eu.uid, analisadaEm: fb.serverTimestamp(), atualizadoEm: fb.serverTimestamp(), documento: fb.deleteField(), selfie: fb.deleteField(), ...(motivo ? { motivoRecusa: motivo.slice(0, 500) } : {}) };
-    try { await fb.updateDoc(fb.doc(fb.db, "verificacoes", p.uid), mud); }
-    catch (e) { console.warn("Verificação:", e.code || e); toast("Não foi possível gravar a decisão: " + (e.code || e.message)); return false; }
-    Object.assign(v, { status, analisadaPor: C.eu.uid, analisadaEm: { toMillis: () => Date.now() }, motivoRecusa: motivo || v.motivoRecusa }); delete v.documento; delete v.selfie;
+  // A decisão vai pelo servidor (função verificacao): grava o pedido apagando a foto do documento e a selfie, dá ou tira
+  // o selo, devolve os negócios que saíram do ar por falta de verificação, registra e avisa a pessoa numa vez só.
+  async function decidir(p, v, aprovar, motivo = "", idade = false) {
+    try { await chamarFuncao("verificacao", "decidir", { uid: p.uid, aprovar, motivo: motivo.slice(0, 500), idade }, 120000); }
+    catch (e) { console.warn("Verificação:", e.code || e); toast(e.message || "Não foi possível gravar a decisão."); return false; }
+    if (v) { Object.assign(v, { status: aprovar ? "aprovada" : "recusada", analisadaPor: C.eu.uid, analisadaEm: { toMillis: () => Date.now() }, motivoRecusa: aprovar ? "" : motivo }); delete v.documento; delete v.selfie; }
+    const ps = D.pessoas.get(p.uid); if (ps) { ps.verificado = aprovar; ps.solicitacaoVerificacao = false; delete ps.verificacaoPedido; }
+    D.pendVerif = D.pendVerif.filter((x) => x !== p.uid);
+    try { C.contadores(); } catch {}
     return true;
   }
   async function aprovar(p, v) {
     if (!(await confirmItemV(p))) return;
-    if (!(await decidir(p, v, "aprovada"))) return;
-    await definirSelo(p.uid, true, `Pedido aprovado${v?.nomeLegal ? " · documento: " + v.nomeLegal : ""}`);
-    await voltarNegociosVerificados(p.uid);
-    await enviarAviso(p.uid, { titulo: "Seu perfil foi verificado", texto: "Parabéns! O seu perfil agora tem o selo azul de verificado, ao lado do seu nome em todo o Help Floripa.\n\nPara manter o selo, mantenha o mesmo nome e siga os Termos de Uso.", tipo: "info" });
+    if (!(await decidir(p, v, true))) return;
     toast("Perfil verificado"); C.irPara("verificacoes");
   }
   async function confirmItemV(p) { return confirmarItem(null, `verificacao:${p.uid}`); }
@@ -1561,9 +1551,7 @@ export function verificacoes(el) {
     if (!r) return;
     const base = (MOTIVOS_RECUSA.find((m) => m[0] === r.pronto) || [])[1] || "";
     const motivo = [base, String(r.texto || "").trim()].filter(Boolean).join(" ") || "O perfil não atende aos critérios de verificação no momento.";
-    if (!(await decidir(p, v, "recusada", motivo))) return;
-    await definirSelo(p.uid, false, "Pedido não aprovado");
-    await enviarAviso(p.uid, { titulo: "Pedido de verificação não aprovado", texto: r.pronto === "idade" ? `${motivo}\n\nO seu perfil continua normal: só o selo que fica para depois.` : `${motivo}\n\nVocê pode pedir de novo em 30 dias, em Configurações → Verificação do perfil.`, tipo: "info" });
+    if (!(await decidir(p, v, false, motivo, r.pronto === "idade"))) return;
     toast("Pedido não aprovado"); C.irPara("verificacoes");
   }
   pintar();

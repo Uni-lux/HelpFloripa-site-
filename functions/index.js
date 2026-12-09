@@ -535,3 +535,13 @@ export const help = onCall({ region: REGIAO, maxInstances: 20, concurrency: 40, 
   try { return await acaoHelp(db, req.auth, req.data); }
   catch (e) { if (e instanceof HttpsError) throw e; logger.error("help", req.data?.acao, e?.message || e); throw new HttpsError("internal", "Não foi possível agora. Tente de novo."); }
 });
+
+// =====================================================
+// Verificação do perfil pelo servidor (09/12/2026): pedido com o documento e a selfie, cancelar e a decisão da
+// moderação (functions/verificacao.js). As regras de verificacoes ficam só de leitura.
+// =====================================================
+import { acaoVerificacao } from "./verificacao.js";
+export const verificacao = onCall({ region: REGIAO, maxInstances: 10, concurrency: 20, memory: "512MiB" }, async (req) => {
+  try { return await acaoVerificacao(db, req.auth, req.data); }
+  catch (e) { if (e instanceof HttpsError) throw e; logger.error("verificacao", req.data?.acao, e?.message || e); throw new HttpsError("internal", "Não foi possível agora. Tente de novo."); }
+});

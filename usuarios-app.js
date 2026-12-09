@@ -18,7 +18,7 @@ import { abrirDetalhe as abrirPerfilNegocio, prepararConversa } from "./vitrine.
 import { anelNegocio, esquecerFlashesNegocio } from "./flash-negocio.js?v=24";
 import { semPausados } from "./planos-base.js?v=17";
 import { anelNoPerfil, novoFlash, voltarAoFlash, novoDestaque, abrirArquivo, editarDestaquePorId } from "./stories.js?v=154";
-import { abrirVerificacao, explicarSelo } from "./verificacao.js?v=139";
+import { abrirVerificacao, explicarSelo } from "./verificacao.js?v=140";
 import { completarGuardados, apagarComGuardado, motivoTexto } from "./guardar.js?v=1";
 import { partesDoTexto, rodapeHashtags } from "./texto-pub.js?v=3";
 import { lerModoDuo } from "./duo-modo.js?v=4";

@@ -13,7 +13,7 @@ return p('nome', 80)
 && F('busca', 100)
 && M('ocultoAte')
 && ((resource != null && !k().hasAny(['foto'])) || au('foto'))
-&& ci();
+&& ch();
 }
 allow get: if b() && aw('donoId');
 allow list: if b();
@@ -70,10 +70,10 @@ return p('titulo', 100)
 && F('caracteristicas', 20)
 && F('condicoes', 12)
 && M('ocultoAte')
-&& cj(nL);
+&& ci(nL);
 }
 function K(r, C) { return r == null || ((r is int || r is float) && r >= 0 && r <= C); }
-function cj(a) {
+function ci(a) {
 return K(a.get('preco', null), 1000000000)
 && K(a.get('condominio', null), 10000000) && K(a.get('iptu', null), 10000000)
 && K(a.get('quartos', null), 100) && K(a.get('suites', null), 100)
@@ -128,7 +128,7 @@ return ['donoId', 'categoria', 'tipoItem', 'titulo', 'descricao', 'fotos', 'esta
 'bairro', 'cidade', 'uf', 'cidadeIbge', 'geo', 'quarto', 'achado', 'aceiteRegras', 'busca',
 'criadoEm', 'atualizadoEm', 'ocultoAte', 'ocultoPelaEquipe'];
 }
-function ck(u) {
+function cj(u) {
 return u is map
 && u.keys().hasOnly(['vaga', 'rateio', 'contasInclusas', 'mobiliado', 'vagas', 'para', 'disponivelEm', 'regras'])
 && u.get('vaga', 'quarto').matches('^(individual|compartilhado|republica)$')
@@ -138,7 +138,7 @@ return u is map
 && [u.get('para', 'todos'), u.get('disponivelEm', ''), u.get('regras', '')].join('\n')
 .matches('^(todos|mulheres|homens|lgbt)\n([0-9]{4}-[0-9]{2}-[0-9]{2})?\n[^\n]{0,300}$');
 }
-function cl(e) {
+function ck(e) {
 return e is map && e.keys().hasOnly(['tipo', 'data', 'local'])
 && [e.get('tipo', ''), e.get('data', ''), e.get('local', '')].join('\n')
 .matches('^(perdido|encontrado)\n([0-9]{4}-[0-9]{2}-[0-9]{2})?\n[^\n]{0,80}$');
@@ -161,8 +161,8 @@ return a.categoria in ['doacao', 'troca', 'pedido', 'quarto', 'achados']
 && a.get('entrega', 'combinar') in ['combinar', 'retirar', 'entrego']
 && a.status in ['disponivel', 'reservado', 'concluido']
 && a.aceiteRegras == true
-&& (a.categoria == 'quarto' ? ck(a.get('quarto', null)) : !('quarto' in a))
-&& (a.categoria == 'achados' ? cl(a.get('achado', null)) : !('achado' in a))
+&& (a.categoria == 'quarto' ? cj(a.get('quarto', null)) : !('quarto' in a))
+&& (a.categoria == 'achados' ? ck(a.get('achado', null)) : !('achado' in a))
 && !bw.matches('(?i)(?s).*\\b(vendo|venda|vende|vender|vendem|vendas|vendido|vendida|neg[oó]cio por|aceito proposta)\\b.*')
 && (a.categoria == 'quarto' || !bw.matches('(?i)(?s).*([Rr] *[$]|\\b[0-9]+ ?(reais|real|conto|contos|pila|pilas)\\b).*'))
 && M('ocultoAte');
@@ -203,14 +203,14 @@ return b() && (Rq().donoId == Uq() || i());
 allow delete: if A30();
 allow update: if i() && aA();
 }
-match /guardados/{cm} {
+match /guardados/{cl} {
 function aD(a) {
 return /databases/$(database)/documents/$(a.colecao)/$(a.docId);
 }
 function aM(J) {
 return J == 'diario' ? 'autorId' : 'donoId';
 }
-function cn(a) {
+function cm(a) {
 let ah = get(aD(a)).data;
 return ah.get('guardado', false) != true
 && a.dono == ah.get(aM(a.colecao), '')
@@ -219,7 +219,7 @@ return ah.get('guardado', false) != true
 && a.dados.diff(ah).affectedKeys().hasOnly(['ocultoAte', 'ocultoPelaEquipe', 'guardado'])
 && getAfter(aD(a)).data.get('guardado', false) == true;
 }
-function co(a) {
+function cn(a) {
 return a.motivo == 'conta' && a.porEquipe == false && a.dono == Uq();
 }
 function A31() {
@@ -232,11 +232,11 @@ return b()
 && nL.keys().hasOnly(['colecao', 'docId', 'dono', 'dados', 'motivo', 'porEquipe', 'ate', 'por', 'em'])
 && nL.colecao in ['negocios', 'anuncios', 'diario', 'comunidade']
 && nL.docId is string
-&& cm == nL.colecao + '_' + nL.docId
+&& cl == nL.colecao + '_' + nL.docId
 && (nL.ate == null || nL.ate is timestamp)
 && nL.por is string && nL.em == Tq()
-&& co(nL)
-&& cn(nL);
+&& cn(nL)
+&& cm(nL);
 }
 allow create: if A32();
 function A33() {
@@ -402,7 +402,7 @@ return j == null
 && j.tipo in ['servicos', 'delivery', 'lojinha', 'imoveis', 'saude', 'automotivo', 'comunidade']
 && g(j.get('titulo', ''), 120));
 }
-function cp(aE, d) {
+function co(aE, d) {
 return [aE.clienteId, aE.get('entregadorId', ''), aE.get('destinatarioId', ''), aE.get('pagadorId', '')].hasAll(d);
 }
 // ===== FIM DA PARTE 3 DE 9 =====

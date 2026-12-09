@@ -24,12 +24,16 @@
 > (avisados só do Social, chamado urgente da equipe), "vou ajudar", desistir, encerrar, avisar quem está perto e começar a
 > compartilhar a localização no chat passam pela função **`help`**. Presentes e o pedido de Help ficaram só de leitura;
 > continuam direto só a posição de quem pediu ajuda e a de quem compartilha a localização (mudam a cada poucos segundos).
-> Texto: 109.308 (antes 138.265). 1209 testes.
+> **Verificação do perfil:** pedir o selo (e-mail, 18 anos, conta com 7 dias, sem suspensão, foto do documento e selfie em
+> JPEG, links só de sites, 30 dias depois de não aprovado, 5 por dia), cancelar e a decisão da moderação (as fotos saem na
+> mesma gravação; aprovar dá o selo e devolve os negócios que saíram do ar por falta de verificação) passam pela função
+> **`verificacao`**. O pedido ficou só de leitura.
+> Texto: 107.100 (antes 138.265). 1192 testes.
 >
 > **Ordem para publicar (Cloud Shell, pasta `hf`) — as funções ANTES de mesclar o PR (o site novo já chama elas):**
 > 1. `cd ~/hf && git fetch origin ccr-e0ebd545-ea3jab && git reset --hard FETCH_HEAD` (a branch do PR)
 > 2. `cd functions && npm ci && cd ..`
-> 3. `npx firebase-tools@latest deploy --only functions:planos,functions:moderacao,functions:avaliacoes,functions:suporte,functions:presentes,functions:help,functions:contarEstrelas,functions:contarVotoEnquete,functions:contarVotoAnonimo,functions:contarVisitaNegocio --project helpfloripa-61e0d`
+> 3. `npx firebase-tools@latest deploy --only functions:planos,functions:moderacao,functions:avaliacoes,functions:suporte,functions:presentes,functions:help,functions:verificacao,functions:contarEstrelas,functions:contarVotoEnquete,functions:contarVotoAnonimo,functions:contarVisitaNegocio --project helpfloripa-61e0d`
 >    (✔ no fim; na 1ª vez os gatilhos podem dar "Permission denied" do Eventarc: espere uns minutos e rode de novo)
 > 4. Mesclar o PR no GitHub.
 > 5. `cd ~/hf && git fetch origin && git reset --hard origin/main`

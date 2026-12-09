@@ -26,7 +26,7 @@ const agora = () => Date.now();
 const dataBR = (t) => new Date(t).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
 
 export const CAMPO_DONO = { negocios: "donoId", anuncios: "donoId", diario: "autorId", comunidade: "donoId" };
-const SEM_DATA = Date.parse("2999-12-31T00:00:00Z"), MARCA_SEM_VERIF = Date.parse("2999-11-30T00:00:00Z");
+export const SEM_DATA = Date.parse("2999-12-31T00:00:00Z"), MARCA_SEM_VERIF = Date.parse("2999-11-30T00:00:00Z");
 const FORCA = { conta: 1, sancao: 2, sem_verif: 3, moderacao: 4 };
 const TIRAR = ["ocultoAte", "ocultoPelaEquipe", "guardado"];
 export const DIAS_SUSPENSAO = [1, 3, 7, 15, 30, 90];
@@ -36,7 +36,7 @@ const MARCA_MA_FE = "Má-fé ao anunciar";
 const NIVEIS_MA_FE = { 1: "1ª vez: 30 dias sem anunciar", 2: "Reincidência: sem anunciar + suspensão de 30 dias", 3: "Grave: banimento da conta" };
 
 // ---------- quem pode ----------
-async function equipe(db, auth) {
+export async function equipe(db, auth) {
   if (!auth) throw erro("unauthenticated", "Entre na sua conta.");
   const a = await db.doc(`admins/${auth.uid}`).get();
   const papel = a.exists ? a.get("papel") : null;
@@ -50,10 +50,10 @@ async function podeAgirEm(db, eu, uid) {
   if (uid === eu.uid) throw erro("failed-precondition", "Você não pode fazer isso na sua própria conta.");
   if (eu.papel !== "dono" && (await db.doc(`admins/${uid}`).get()).exists) throw erro("permission-denied", "Só um dono do site age sobre alguém da equipe.");
 }
-function registrar(g, db, eu, acao, alvo, detalhe, ref = "") {
+export function registrar(g, db, eu, acao, alvo, detalhe, ref = "") {
   g.create(db.collection("admin_log").doc(), { acao, alvo, detalhe: txt(detalhe, 1000), ...(ref ? { ref } : {}), por: eu.uid, porNome: eu.nome, em: FieldValue.serverTimestamp() });
 }
-function avisar(g, db, eu, uid, titulo, texto, tipo = "info") {
+export function avisar(g, db, eu, uid, titulo, texto, tipo = "info") {
   g.create(db.collection("avisos").doc(), { uid, titulo: txt(titulo, 120), texto: String(texto || "").slice(0, 2000), tipo, por: eu.uid, em: FieldValue.serverTimestamp(), lidoEm: null });
 }
 
@@ -157,7 +157,7 @@ async function tirarSancao(db, eu, d) {
 }
 
 // ---------- selo ----------
-const idade = (v) => {
+export const idade = (v) => {
   const t = ms(v) || (typeof v === "string" ? Date.parse(v) : 0);
   if (!t) return null;
   const n = new Date(t), h = new Date(); let a = h.getFullYear() - n.getFullYear();
