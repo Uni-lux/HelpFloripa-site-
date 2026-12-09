@@ -8,7 +8,7 @@ import {
   $, el, icone, pintarAvatar, urlSegura, tempoRelativo, toast, erroAmigavel,
   fb, eu, dados, refUsuario, ganchos, iniciarRede, carregarMeusSeguindo, botaoSeguir, montarBarraRede, pintarBarraRede,
   ouvirAvisos, aoMudarAvisos, atualizarAvisos, avisosVistosEm, marcarAvisosVistos, rotuloVinculo, abrirComentarios, abrirResultadoEnquete, verRespostasCaixa
-} from "./rede.js?v=179";
+} from "./rede.js?v=180";
 import { TEXTO_RECLAMACAO, linkReclamacao } from "./avisos-reclamacoes.js?v=18";
 import { TEXTO_EQUIPE, linkEquipe, seloOficial, fotoSuporte } from "./avisos-equipe.js?v=1";
 import { textoEnqueteFim, resumoResultado } from "./enquetes.js?v=7";
@@ -37,7 +37,7 @@ async function responderVinculo(v, aceitar) {
       const ja = s.docs.map((d) => ({ id: d.id, ...d.data() })).find((x) => x.id !== v.id && x.status === "aceito" && TIPOS_DUO.includes(x.de === eu.uid ? x.tipoDe : x.tipoPara));
       if (ja) { toast("Você já tem um duo no seu social. Desfaça antes de aceitar."); return; }
     }
-    if (aceitar) await fb.updateDoc(fb.doc(fb.db, "vinculos", v.id), { status: "aceito", aceitoEm: fb.serverTimestamp() });
+    if (aceitar) { await fb.updateDoc(fb.doc(fb.db, "vinculos", v.id), { status: "aceito", aceitoEm: fb.serverTimestamp() }); import("./social-vis.js?v=1").then((m) => m.acertarVinculo(fb.db, v.id)).catch(() => {}); }
     else await fb.deleteDoc(fb.doc(fb.db, "vinculos", v.id));
     toast(aceitar ? "Vínculo aceito" : "Pedido recusado");
   } catch (e) { toast("Não foi possível responder: " + erroAmigavel(e)); }

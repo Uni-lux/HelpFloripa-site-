@@ -707,10 +707,22 @@ service cloud.firestore {
         };
       }
 
-      // Pedidos pendentes só são visíveis para os dois envolvidos.
+      // Social privado de verdade (09/12/2026): quem é de fora só lê o vínculo aceito com publico == true.
+      // publico só vira true se nenhum dos dois escolheu "Ninguém" (socialVisibilidade 'ocultar'); no duo, quem
+      // oculta o social mas deixa a rosinha no perfil continua mostrando o duo. Pedidos pendentes: só os dois.
+      function escondeSocial(u, duo) {
+        let p = /databases/$(database)/documents/perfis_publicos/$(u);
+        return exists(p) && get(p).data.get('socialVisibilidade', 'todos') == 'ocultar'
+          && (!duo || get(p).data.get('duoCapa', 'gaveta') == 'ocultar');
+      }
+      function publicoOk(d) {
+        return d.get('publico', false) is bool
+          && (d.get('publico', false) == false
+              || (!escondeSocial(d.participantes[0], d.tipoDe == 'duo') && !escondeSocial(d.participantes[1], d.tipoDe == 'duo')));
+      }
       allow read: if logado()
-                  && (resource.data.status == 'aceito'
-                      || request.auth.uid in resource.data.participantes);
+                  && (request.auth.uid in resource.data.participantes
+                      || (resource.data.status == 'aceito' && resource.data.get('publico', false) == true));
       allow read: if admin();
 
       allow create: if logado()
@@ -735,7 +747,16 @@ service cloud.firestore {
                     && resource.data.status == 'pendente'
                     && request.auth.uid == resource.data.para
                     && request.resource.data.status == 'aceito'
-                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'aceitoEm']);
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'aceitoEm', 'publico'])
+                    && publicoOk(request.resource.data);
+
+      // Qualquer um dos dois acerta o "publico" quando a privacidade de um deles muda (social-vis.js).
+      allow update: if logado()
+                    && resource.data.status == 'aceito'
+                    && request.auth.uid in resource.data.participantes
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['publico'])
+                    && request.resource.data.publico is bool
+                    && publicoOk(request.resource.data);
 
       // Memória do vínculo (Social, 16/11/2026): qualquer um dos dois põe a data em que se conheceram,
       // uma frase curta e marca que há um retrato dos dois (a foto fica em vinculos_retrato/{id}).
@@ -794,7 +815,7 @@ service cloud.firestore {
     match /vinculos_retrato/{id} {
       function vin() { return get(/databases/$(database)/documents/vinculos/$(id)).data; }
       function existe() { return exists(/databases/$(database)/documents/vinculos/$(id)); }
-      allow get: if logado() && existe() && (vin().status == 'aceito' || request.auth.uid in vin().participantes);
+      allow get: if logado() && existe() && (request.auth.uid in vin().participantes || (vin().status == 'aceito' && vin().get('publico', false) == true));
       allow list: if false;
       allow create, update: if logado() && emailOk() && existe()
                     && vin().status == 'aceito' && request.auth.uid in vin().participantes

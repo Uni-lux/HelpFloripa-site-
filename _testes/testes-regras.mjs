@@ -2215,11 +2215,48 @@ if (!SEM_DESAP) {
   await t("retrato: PNG/link de fora é recusado", () => assertFails(ret("mva", "mva_mvb", { foto: "https://exemplo.com/x.jpg" })));
   await t("retrato: maior que 240 mil letras é recusado", () => assertFails(ret("mva", "mva_mvb", { foto: "data:image/jpeg;base64," + "A".repeat(240001) })));
   await t("retrato: pedido pendente não grava", () => assertFails(ret("mva", "mva_mvc")));
-  await t("retrato: qualquer pessoa com conta vê (vínculo aceito)", () => assertSucceeds(getDoc(doc(ctx("mvc"), "vinculos_retrato", "mva_mvb"))));
+  await t("retrato: de fora não vê vínculo sem \"publico\"", () => assertFails(getDoc(doc(ctx("mvc"), "vinculos_retrato", "mva_mvb"))));
+  await t("retrato: um dos dois vê mesmo sem \"publico\"", () => assertSucceeds(getDoc(doc(ctx("mvb"), "vinculos_retrato", "mva_mvb"))));
+  await semRegras((db) => updateDoc(doc(db, "vinculos", "mva_mvb"), { publico: true }));
+  await t("retrato: qualquer pessoa com conta vê (vínculo aceito e público)", () => assertSucceeds(getDoc(doc(ctx("mvc"), "vinculos_retrato", "mva_mvb"))));
   await t("retrato: ninguém lista a coleção", () => assertFails(getDocs(collection(ctx("mva"), "vinculos_retrato"))));
   await t("retrato: outra pessoa não apaga", () => assertFails(deleteDoc(doc(ctx("mvc"), "vinculos_retrato", "mva_mvb"))));
   await t("retrato: um dos dois apaga", () => assertSucceeds(deleteDoc(doc(ctx("mvb"), "vinculos_retrato", "mva_mvb"))));
   await t("vínculo: aceitar continua igual", async () => { await semRegras((db) => setDoc(doc(db, "vinculos", "mvb_mvc"), { participantes: ["mvb", "mvc"], de: "mvb", para: "mvc", tipoDe: "amigo", tipoPara: "amigo", status: "pendente" })); await assertSucceeds(updateDoc(doc(ctx("mvc"), "vinculos", "mvb_mvc"), { status: "aceito", aceitoEm: serverTimestamp() })); });
+}
+
+// ===================== Social privado: "publico" do vínculo (09/12/2026) =====================
+{
+  await semRegras(async (db) => {
+    for (const u of ["spa", "spb", "spc", "spd", "spx"]) await setDoc(doc(db, "usuarios", u), { uid: u, nome: u, criadoEm: antigo, aceiteTermos: true });
+    await setDoc(doc(db, "perfis_publicos", "spc"), { uid: "spc", socialVisibilidade: "ocultar" });
+    await setDoc(doc(db, "perfis_publicos", "spd"), { uid: "spd", socialVisibilidade: "ocultar", duoCapa: "gaveta" });
+    await setDoc(doc(db, "vinculos", "spa_spb"), { participantes: ["spa", "spb"], de: "spa", para: "spb", tipoDe: "amigo", tipoPara: "amigo", status: "aceito" });
+    await setDoc(doc(db, "vinculos", "spa_spc"), { participantes: ["spa", "spc"], de: "spa", para: "spc", tipoDe: "amigo", tipoPara: "amigo", status: "aceito" });
+    await setDoc(doc(db, "vinculos", "spa_spd"), { participantes: ["spa", "spd"], de: "spa", para: "spd", tipoDe: "duo", tipoPara: "duo", status: "aceito" });
+    await setDoc(doc(db, "vinculos", "spb_spc"), { participantes: ["spb", "spc"], de: "spb", para: "spc", tipoDe: "amigo", tipoPara: "amigo", status: "pendente" });
+  });
+  const lista = (uid, dono, pub = true) => getDocs(query(collection(ctx(uid), "vinculos"), where("participantes", "array-contains", dono), where("status", "==", "aceito"), ...(pub ? [where("publico", "==", true)] : [])));
+  const pub = (uid, id, v) => updateDoc(doc(ctx(uid), "vinculos", id), { publico: v });
+  await t("social: de fora não lê vínculo sem \"publico\"", () => assertFails(getDoc(doc(ctx("spx"), "vinculos", "spa_spb"))));
+  await t("social: de fora não lista sem filtrar por publico", () => assertFails(lista("spx", "spa", false)));
+  await t("social: um dos dois lê o próprio vínculo", () => assertSucceeds(getDoc(doc(ctx("spb"), "vinculos", "spa_spb"))));
+  await t("social: um dos dois marca publico (ninguém oculta)", () => assertSucceeds(pub("spb", "spa_spb", true)));
+  await t("social: de fora lê o vínculo público", () => assertSucceeds(getDoc(doc(ctx("spx"), "vinculos", "spa_spb"))));
+  await t("social: de fora lista filtrando por publico", async () => { const s = await assertSucceeds(lista("spx", "spa")); if (s.size !== 1) throw new Error("esperava 1, veio " + s.size); });
+  await t("social: quem ocultou (Ninguém) recusa publico true", () => assertFails(pub("spa", "spa_spc", true)));
+  await t("social: publico false sempre vale", () => assertSucceeds(pub("spa", "spa_spc", false)));
+  await t("social: de fora não lê o vínculo de quem ocultou", () => assertFails(getDoc(doc(ctx("spx"), "vinculos", "spa_spc"))));
+  await t("social: duo com a rosinha no perfil fica público mesmo com o social oculto", () => assertSucceeds(pub("spa", "spa_spd", true)));
+  await semRegras((db) => setDoc(doc(db, "perfis_publicos", "spd"), { duoCapa: "ocultar" }, { merge: true }));
+  await t("social: duo com a rosinha oculta não fica público", async () => { await semRegras((db) => updateDoc(doc(db, "vinculos", "spa_spd"), { publico: false })); await assertFails(pub("spa", "spa_spd", true)); });
+  await t("social: quem não é do vínculo não muda publico", () => assertFails(pub("spx", "spa_spb", false)));
+  await t("social: publico não muda junto com o tipo", () => assertFails(updateDoc(doc(ctx("spa"), "vinculos", "spa_spb"), { publico: true, tipoDe: "duo" })));
+  await t("social: publico precisa ser sim/não", () => assertFails(pub("spa", "spa_spb", "sim")));
+  await t("social: pedido pendente não fica público pela atualização", () => assertFails(pub("spb", "spb_spc", true)));
+  await t("social: aceitar já com publico (ninguém oculta)", async () => { await semRegras((db) => setDoc(doc(db, "vinculos", "spa_spx"), { participantes: ["spa", "spx"], de: "spa", para: "spx", tipoDe: "amigo", tipoPara: "amigo", status: "pendente" })); await assertSucceeds(updateDoc(doc(ctx("spx"), "vinculos", "spa_spx"), { status: "aceito", aceitoEm: serverTimestamp(), publico: true })); });
+  await t("social: aceitar com publico true quando um oculta é recusado", () => assertFails(updateDoc(doc(ctx("spc"), "vinculos", "spb_spc"), { status: "aceito", aceitoEm: serverTimestamp(), publico: true })));
+  await t("social: pedido pendente continua só dos dois", () => assertFails(getDoc(doc(ctx("spx"), "vinculos", "spb_spc"))));
 }
 
 // ===================== Salão: momentos e lembranças =====================

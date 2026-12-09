@@ -3213,6 +3213,16 @@ chat da equipe).
   **Regras publicadas por ele em 09/12/2026** (print do console: 6 funções no ar — montarRankingDiario, conferirMensagem,
   migrarFotos, apagarConta, roubos, corrida; as de pagamento/push/TURN ainda não, esperam os segredos de verdade). `functions:roubos` publicada de novo no
   mesmo dia com os desaparecidos (Deploy complete). Avisos EBADENGINE do npm no Cloud Shell (Node 26) são inofensivos.
+- **Social "Ninguém" nas regras (09/12/2026, PR depois do #269, MUDA REGRAS — não publicadas; 12 partes, 1340 testes):**
+  `vinculos.publico` (bool): quem é de fora só lê vínculo aceito com `publico == true` (get e lista; as buscas de terceiros
+  filtram `where("publico", "==", true)`: social.html, usuarios-app.js `buscarVinculos`, duo-cartao.js, feed.js `temDuo` —
+  no próprio uid sem o filtro). Regra `publicoOk`: true só se nenhum dos dois tem `perfis_publicos.socialVisibilidade ==
+  'ocultar'`; no duo, quem oculta o social mas deixa a rosinha (`duoCapa != 'ocultar'`) continua mostrando o duo. Update só
+  de `publico` por um dos dois; aceitar pode levar `publico`. `vinculos_retrato` segue o mesmo. `social-vis.js`:
+  `sincronizarSocial(db, uid, meuPerfil)` (lê os aceitos + perfis em lote e acerta; para no permission-denied),
+  `acertarVinculo` (depois de aceitar, 4 lugares), `sincronizarNaSessao` (rede.js, 1× por sessão); chamado também ao mudar a
+  privacidade (configuracoes.js, social.html) e a rosinha (`salvarModoDuo`). Vínculos antigos sem o campo ficam escondidos
+  de quem é de fora até um dos dois abrir o site. "Seguidores"/"Amigos" continuam só no app. Teste `t-social-regra.mjs` (8).
 **AO COMEÇAR O PRÓXIMO CHAT (pedido dele em 13/11/2026): trazer logo de cara a listinha do que falta corrigir nas
 regras — `_regras/REGRAS-PENDENTES.md` (revisão completa das regras em 5 etapas, 12–13/11; prioridade: Flash "Amigos
 próximos"/"Ocultar de" só escondidos pelo app). Correções da revisão no PR #205 (partes 2, 3, 4, 6, 9, 10, 19, 20; 1053 testes).**

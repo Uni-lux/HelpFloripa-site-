@@ -49,7 +49,12 @@ export function textoModoDuo(v) {
 export async function salvarModoDuo(fb, uid, valor) {
   await fb.setDoc(fb.doc(fb.db, "usuarios", uid), { duoCapa: valor }, { merge: true }).catch(() => {});
   const pub = fb.doc(fb.db, "perfis_publicos", uid);
-  try { await fb.setDoc(pub, { uid, duoCapa: valor }, { merge: true }); return valor; }
+  try {
+    await fb.setDoc(pub, { uid, duoCapa: valor }, { merge: true });
+    // A rosinha decide se o duo continua à vista para quem é de fora quando o social está oculto (social-vis.js).
+    import("./social-vis.js?v=1").then((m) => m.sincronizarSocial(fb.db, uid, { duoCapa: valor })).catch(() => {});
+    return valor;
+  }
   catch (err) {
     if (err?.code !== "permission-denied" || !RESERVA[valor]) throw err;
     await fb.setDoc(pub, { uid, duoCapa: RESERVA[valor] }, { merge: true });

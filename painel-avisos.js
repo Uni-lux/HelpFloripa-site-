@@ -221,7 +221,7 @@ async function responderVinculo(i, aceitar) {
       const ja = s.docs.map((d) => ({ id: d.id, ...d.data() })).find((x) => x.id !== i.vinculoId && x.status === "aceito" && TIPOS_DUO.includes(x.de === eu.uid ? x.tipoDe : x.tipoPara));
       if (ja) { toastNt("Você já tem um duo no seu social. Desfaça antes de aceitar."); lista.redesenhar(); return; }
     }
-    if (aceitar) await fs.updateDoc(fs.doc(db, "vinculos", i.vinculoId), { status: "aceito", aceitoEm: fs.serverTimestamp() });
+    if (aceitar) { await fs.updateDoc(fs.doc(db, "vinculos", i.vinculoId), { status: "aceito", aceitoEm: fs.serverTimestamp() }); import("./social-vis.js?v=1").then((m) => m.acertarVinculo(db, i.vinculoId)).catch(() => {}); }
     else await fs.deleteDoc(fs.doc(db, "vinculos", i.vinculoId));
     estado.itens = estado.itens.filter((x) => x !== i);
     if (aceitar) { const n = { ...i, pendente: false, aceitoPorMim: true, quando: Date.now() }; n.texto = texto(n); estado.itens.unshift(n); }
