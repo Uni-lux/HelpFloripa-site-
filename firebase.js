@@ -7,7 +7,7 @@ import { initializeAppCheck, ReCaptchaV3Provider } from "https://www.gstatic.com
 // Usa o reCAPTCHA v3, que é grátis e funciona no plano Spark.
 // Cole aqui a CHAVE DO SITE do reCAPTCHA v3 (passo a passo no guia de segurança).
 // Enquanto estiver vazia, o site funciona normalmente, só que sem App Check.
-const RECAPTCHA_V3_SITE_KEY = "";
+const RECAPTCHA_V3_SITE_KEY = "6LcXmEMuAAAAAL3-xYCtJh9U62b1MNlj4ifK3B5J";
 
 // Firebase Storage: fotos, vídeos e arquivos guardados fora dos documentos (sem o limite de 1 MB por documento,
 // com vídeos no Diário, no Flash, no chat e no suporte). LIGADO em 23/11/2026 (Blaze, bucket em US-EAST1, regras publicadas).

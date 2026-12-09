@@ -31,7 +31,7 @@ chave pública do site não conseguem ler nem gravar no banco, nas fotos ou cham
 2. No app da Web "Help Floripa" → **reCAPTCHA** → cole a **chave secreta** → **Salvar**.
 3. **Validade do token:** 3 dias (menos avaliações do reCAPTCHA = menos custo; a cota grátis é de 10 mil por mês).
 
-## 3. O Claude cola a chave do site e você mescla o PR
+## 3. O Claude cola a chave do site e você mescla o PR — FEITO (09/12/2026, chave do site no `firebase.js`)
 
 O site passa a pedir a prova. **Ainda não recusa ninguém.**
 
