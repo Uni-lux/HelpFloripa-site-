@@ -504,3 +504,13 @@ export const avaliacoes = onCall({ region: REGIAO, maxInstances: 20, concurrency
   try { return await acaoAvaliacoes(db, req.auth, req.data); }
   catch (e) { if (e instanceof HttpsError) throw e; logger.error("avaliacoes", req.data?.acao, e?.message || e); throw new HttpsError("internal", "Não foi possível agora. Tente de novo."); }
 });
+
+// =====================================================
+// Suporte pelo servidor, lado da pessoa (09/12/2026): abrir chamado (com anexos), escrever e encerrar/reabrir
+// (functions/suporte.js). O servidor confere o limite de 3 em andamento e 5 por dia e calcula a prioridade.
+// =====================================================
+import { acaoSuporte } from "./suporte.js";
+export const suporte = onCall({ region: REGIAO, maxInstances: 20, concurrency: 40, memory: "512MiB" }, async (req) => {
+  try { return await acaoSuporte(db, req.auth, req.data); }
+  catch (e) { if (e instanceof HttpsError) throw e; logger.error("suporte", req.data?.acao, e?.message || e); throw new HttpsError("internal", "Não foi possível agora. Tente de novo."); }
+});

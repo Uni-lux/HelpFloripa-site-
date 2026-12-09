@@ -134,18 +134,17 @@ let idSup = "";
 await t("suporte: a equipe abre conversa com um usuário", async () => { idSup = await abrirConversaSuporte("adm", "ana"); });
 await t("suporte: o usuário vê a conversa aberta pela equipe", () => assertSucceeds(getDoc(doc(ctx("ana"), "suporte", idSup))));
 await t("suporte: o usuário lê a mensagem da equipe", () => assertSucceeds(getDoc(doc(ctx("ana"), "suporte", idSup, "mensagens", "inicio"))));
-await t("suporte: o usuário responde", async () => { const db = ctx("ana"), b = writeBatch(db); b.set(doc(db, "suporte", idSup, "mensagens", "r1"), { autorId: "ana", equipe: false, texto: "Obrigada!", em: serverTimestamp() }); b.update(doc(db, "suporte", idSup), { status: "aberto", atualizadoEm: serverTimestamp(), ultimaDe: "usuario" }); await assertSucceeds(b.commit()); });
+// Desde 09/12/2026 a pessoa escreve, encerra e reabre pelo servidor (função "suporte", t-suporte-servidor.mjs).
+await t("suporte: o usuário NÃO responde direto (só pelo servidor)", async () => { const db = ctx("ana"), b = writeBatch(db); b.set(doc(db, "suporte", idSup, "mensagens", "r1"), { autorId: "ana", equipe: false, texto: "Obrigada!", em: serverTimestamp() }); b.update(doc(db, "suporte", idSup), { status: "aberto", atualizadoEm: serverTimestamp(), ultimaDe: "usuario" }); await assertFails(b.commit()); });
 const msgSup = (quem, extra) => setDoc(doc(ctx(quem), "suporte", idSup, "mensagens", "ax" + Math.random().toString(36).slice(2, 8)), { autorId: quem, equipe: quem === "adm", texto: "", em: serverTimestamp(), ...extra });
-await t("suporte: usuário manda foto sem texto", () => assertSucceeds(msgSup("ana", { anexo: { tipo: "imagem", url: "data:image/jpeg;base64,AAAA", nome: "print.jpg" } })));
-await t("suporte: usuário manda PDF", () => assertSucceeds(msgSup("ana", { texto: "Segue o comprovante", anexo: { tipo: "arquivo", url: "data:application/pdf;base64,JVBE", nome: "comprovante.pdf" } })));
-await t("suporte: vídeo pelo Storage", () => assertSucceeds(msgSup("ana", { anexo: { tipo: "video", url: "https://firebasestorage.googleapis.com/v0/b/x/o/suporte%2Fana%2Fv.mp4?alt=media", nome: "tela.mp4" } })));
-await t("suporte: anexo de outra pasta do Storage é recusado", () => assertFails(msgSup("ana", { anexo: { tipo: "imagem", url: "https://firebasestorage.googleapis.com/v0/b/x/o/negocios%2Fbia_servicos.jpg?alt=media", nome: "x.jpg" } })));
-await t("suporte: anexo na pasta de suporte de outra pessoa é recusado", () => assertFails(msgSup("ana", { anexo: { tipo: "imagem", url: "https://firebasestorage.googleapis.com/v0/b/x/o/suporte%2Fbia%2Fx.jpg?alt=media", nome: "x.jpg" } })));
+await t("suporte: o usuário NÃO manda anexo direto", () => assertFails(msgSup("ana", { anexo: { tipo: "imagem", url: "data:image/jpeg;base64,AAAA", nome: "print.jpg" } })));
+await t("suporte: equipe manda vídeo pelo Storage (pasta da equipe)", () => assertSucceeds(msgSup("adm", { anexo: { tipo: "video", url: "https://firebasestorage.googleapis.com/v0/b/x/o/suporte%2Fequipe_adm%2Fv.mp4?alt=media", nome: "tela.mp4" } })));
+await t("suporte: equipe: anexo de outra pasta do Storage é recusado", () => assertFails(msgSup("adm", { anexo: { tipo: "imagem", url: "https://firebasestorage.googleapis.com/v0/b/x/o/negocios%2Fbia_servicos.jpg?alt=media", nome: "x.jpg" } })));
 await t("suporte: equipe responde com foto", () => assertSucceeds(msgSup("adm", { texto: "Veja como fazer", anexo: { tipo: "imagem", url: "data:image/jpeg;base64,AAAA", nome: "passo.jpg" } })));
-await t("suporte: recusa anexo de outro site", () => assertFails(msgSup("ana", { anexo: { tipo: "imagem", url: "https://exemplo.com/x.jpg" } })));
-await t("suporte: recusa PNG/HTML em data:", () => assertFails(msgSup("ana", { anexo: { tipo: "arquivo", url: "data:text/html;base64,PGgxPg==" } })));
-await t("suporte: recusa mensagem vazia sem anexo", () => assertFails(msgSup("ana", {})));
-await t("suporte: recusa anexo grande demais", () => assertFails(msgSup("ana", { anexo: { tipo: "imagem", url: "data:image/jpeg;base64," + "A".repeat(760000) } })));
+await t("suporte: recusa anexo de outro site", () => assertFails(msgSup("adm", { anexo: { tipo: "imagem", url: "https://exemplo.com/x.jpg" } })));
+await t("suporte: recusa PNG/HTML em data:", () => assertFails(msgSup("adm", { anexo: { tipo: "arquivo", url: "data:text/html;base64,PGgxPg==" } })));
+await t("suporte: recusa mensagem vazia sem anexo", () => assertFails(msgSup("adm", {})));
+await t("suporte: recusa anexo grande demais", () => assertFails(msgSup("adm", { anexo: { tipo: "imagem", url: "data:image/jpeg;base64," + "A".repeat(760000) } })));
 await t("suporte: outra pessoa não lê", () => assertFails(getDoc(doc(ctx("bia"), "suporte", idSup))));
 await t("suporte: usuário comum não abre conversa em nome de outro", () => assertFails(abrirConversaSuporte("bia", "ana")));
 await t("suporte: equipe não abre sem a primeira mensagem", () => assertFails(abrirConversaSuporte("adm", "ana", {}, false)));
@@ -155,103 +154,25 @@ await t("suporte: não põe outra pessoa como responsável ao abrir", () => asse
 await t("suporte: abertoPor precisa ser quem abre", () => assertFails(abrirConversaSuporte("adm", "ana", { abertoPor: "mod" })));
 
 // ---------- suporte nacional: prioridade, fila, notas internas e respostas prontas ----------
-// Chamado novo soma 1 no ritmo/{uid} ("sup", até 5 por dia; SOS não conta).
-// Sem mexer no ritmo dos outros testes: se a pessoa não tinha ritmo, abre a janela e depois apaga (como estava antes).
-await semRegras((db) => setDoc(doc(db, "ritmo", "sup_lim"), { inicio: Timestamp.now(), msg: 0, pub: 0, com: 0, parc: 0 }));
-// Chamado novo também entra na lista suporte_abertos/{uid} (no máximo 3 em andamento), na mesma gravação.
-async function idsAbertos(uid) { let ids = []; await semRegras(async (db) => { const a = await getDoc(doc(db, "suporte_abertos", uid)); ids = a.exists() ? a.data().ids : []; }); return ids; }
-function marcarAberto(b, db, uid, ids, id) { b.set(doc(db, "suporte_abertos", uid), { ids: [...ids, id], ultimo: id, acao: "entrou", atualizadoEm: serverTimestamp() }); }
-async function fecharChamado(uid, id) {
-  const ids = await idsAbertos(uid), db = ctx(uid), b = writeBatch(db);
-  b.update(doc(db, "suporte", id), { status: "fechado", atualizadoEm: serverTimestamp(), ultimaDe: "usuario" });
-  b.set(doc(db, "suporte_abertos", uid), { ids: ids.filter((x) => x !== id), ultimo: id, acao: "saiu", atualizadoEm: serverTimestamp() });
-  await b.commit();
-}
-async function comRitmoSup(uid, montar, idChamado = null, semLista = false) {
-  let tinha = false;
-  await semRegras(async (db) => { tinha = (await getDoc(doc(db, "ritmo", uid))).exists(); });
-  const ids = idChamado && !semLista ? await idsAbertos(uid) : null;
-  const db = ctx(uid), b = writeBatch(db);
-  montar(b, db);
-  if (ids) marcarAberto(b, db, uid, ids, idChamado);
-  if (tinha) b.set(doc(db, "ritmo", uid), { sup: increment(1), ultimaEm: serverTimestamp(), ultimoTipo: "sup" }, { merge: true });
-  else b.set(doc(db, "ritmo", uid), { inicio: serverTimestamp(), msg: 0, pub: 0, com: 0, parc: 0, sup: 1, ultimaEm: serverTimestamp(), ultimoTipo: "sup" });
-  try { await b.commit(); } finally { if (!tinha) await semRegras((x) => deleteDoc(doc(x, "ritmo", uid))); }
-}
-const abrirChamadoUsuario = async (uid, extra, id = "sn_" + Math.random().toString(36).slice(2, 8), semRitmo = false, semLista = false) => {
-  const montar = (b, db) => {
-    b.set(doc(db, "suporte", id), { uid, nome: uid, email: uid + "@t.com", assunto: "Preciso de ajuda", categoria: "conta", status: "aberto", criadoEm: serverTimestamp(), atualizadoEm: serverTimestamp(), ultimaDe: "usuario", ...extra });
-    b.set(doc(db, "suporte", id, "mensagens", "inicio"), { autorId: uid, equipe: false, texto: "Detalhes do problema", em: serverTimestamp() });
-  };
-  if (semRitmo) { const db = ctx(uid), b = writeBatch(db); montar(b, db); await b.commit(); }
-  else await comRitmoSup(uid, montar, id, semLista);
+// Desde 09/12/2026 a pessoa abre o chamado pelo servidor (função "suporte": limite de 3 em andamento, 5 por dia e a
+// prioridade; testes em t-suporte-servidor.mjs). Aqui: ninguém abre direto, e os chamados de teste nascem "pelo servidor".
+async function chamadoSrv(uid, extra = {}, id = "sn_" + Math.random().toString(36).slice(2, 8)) {
+  await semRegras(async (db) => {
+    await setDoc(doc(db, "suporte", id), { uid, nome: uid, email: uid + "@t.com", assunto: "Preciso de ajuda", categoria: "conta", prioridade: "normal", status: "aberto", criadoEm: Timestamp.now(), atualizadoEm: Timestamp.now(), ultimaDe: "usuario", ...extra });
+    await setDoc(doc(db, "suporte", id, "mensagens", "inicio"), { autorId: uid, equipe: false, texto: "Detalhes do problema", em: Timestamp.now() });
+  });
   return id;
-};
-async function semRegrasLer(uid) { let r = []; await semRegras(async (db) => { r = (await getDocs(query(collection(db, "suporte"), where("uid", "==", uid), where("status", "==", "fechado")))).docs.filter((d) => d.data().categoria !== "sos").map((d) => d.id); }); return r; }
-let idFila = null;
-await t("fila: chamado de golpe nasce urgente", async () => { idFila = await abrirChamadoUsuario("ana", { categoria: "golpe", prioridade: "urgente" }); });
-await t("fila: chamado de pagamento nasce com prioridade alta", () => abrirChamadoUsuario("ana", { categoria: "pagamento", prioridade: "alta" }));
-await t("fila: quem abre não se dá urgente num assunto comum", () => assertFails(abrirChamadoUsuario("ana", { categoria: "conta", prioridade: "urgente" })));
-await t("fila: golpe não entra na fila normal", () => assertFails(abrirChamadoUsuario("ana", { categoria: "golpe", prioridade: "normal" })));
-await t("suporte: chamado sem somar no ritmo é recusado", () => assertFails(abrirChamadoUsuario("ana", {}, undefined, true)));
-await t("suporte: e-mail do chamado diferente do login é recusado", () => assertFails(abrirChamadoUsuario("ana", { email: "outra@pessoa.com" })));
-await t("suporte: e-mail do login com maiúsculas é aceito", () => assertSucceeds(abrirChamadoUsuario("sup_lim", { email: "SUP_LIM@t.com" })));
-await t("suporte: SOS não conta no limite (vai sem o ritmo)", () => assertSucceeds(abrirChamadoUsuario("sup_lim", { categoria: "sos", prioridade: "urgente" }, undefined, true)));
-await t("suporte: até 3 chamados em andamento; o 4º é recusado", async () => {
-  const a = [];
-  for (let i = 0; i < 2; i++) a.push(await assertSucceeds(abrirChamadoUsuario("sup_lim", {})));
-  await assertFails(abrirChamadoUsuario("sup_lim", {}));
-});
-await t("suporte: chamado sem entrar na lista de abertos é recusado", async () => {
-  await fecharChamado("sup_lim", (await idsAbertos("sup_lim"))[0]);
-  await assertFails(abrirChamadoUsuario("sup_lim", {}, undefined, false, true));
-});
-await t("suporte: não tira da lista um chamado ainda aberto", async () => {
-  const ids = await idsAbertos("sup_lim");
-  await assertFails(setDoc(doc(ctx("sup_lim"), "suporte_abertos", "sup_lim"), { ids: ids.slice(1), ultimo: ids[0], acao: "saiu", atualizadoEm: serverTimestamp() }));
-});
-await t("suporte: não põe na lista chamado de outra pessoa", async () => {
-  const ids = await idsAbertos("sup_lim");
-  await assertFails(setDoc(doc(ctx("sup_lim"), "suporte_abertos", "sup_lim"), { ids: [...ids, idFila], ultimo: idFila, acao: "entrou", atualizadoEm: serverTimestamp() }));
-});
-await t("suporte: tira da lista um chamado que não existe mais", async () => {
-  await semRegras(async (db) => { const a = (await getDoc(doc(db, "suporte_abertos", "sup_lim"))).data(); await setDoc(doc(db, "suporte_abertos", "sup_lim"), { ...a, ids: [...a.ids, "sumiu1"] }); });
-  const ids = await idsAbertos("sup_lim");
-  await assertSucceeds(setDoc(doc(ctx("sup_lim"), "suporte_abertos", "sup_lim"), { ids: ids.filter((x) => x !== "sumiu1"), ultimo: "sumiu1", acao: "saiu", atualizadoEm: serverTimestamp() }));
-});
-await t("suporte: não apaga a própria lista", () => assertFails(deleteDoc(doc(ctx("sup_lim"), "suporte_abertos", "sup_lim"))));
-await t("suporte: outra pessoa não lê a lista", () => assertFails(getDoc(doc(ctx("ana"), "suporte_abertos", "sup_lim"))));
-let idReabrir = null;
-await t("suporte: encerrar tira da lista; abre outro no lugar", async () => {
-  idReabrir = (await idsAbertos("sup_lim"))[0];
-  await assertSucceeds(fecharChamado("sup_lim", idReabrir));
-  await assertSucceeds(abrirChamadoUsuario("sup_lim", {}));
-});
-await t("suporte: até 5 chamados novos por dia; o 6º é recusado", async () => {
-  await fecharChamado("sup_lim", (await idsAbertos("sup_lim"))[0]);
-  await assertSucceeds(abrirChamadoUsuario("sup_lim", {}));
-  await fecharChamado("sup_lim", (await idsAbertos("sup_lim"))[0]);
-  await assertFails(abrirChamadoUsuario("sup_lim", {}));
-});
-await t("suporte: reabrir sem voltar para a lista é recusado", () => assertFails(updateDoc(doc(ctx("sup_lim"), "suporte", idReabrir), { status: "aberto", atualizadoEm: serverTimestamp(), ultimaDe: "usuario" })));
-await t("suporte: reabrir voltando para a lista é aceito", async () => {
-  const ids = await idsAbertos("sup_lim"), db = ctx("sup_lim"), b = writeBatch(db);
-  b.update(doc(db, "suporte", idReabrir), { status: "aberto", atualizadoEm: serverTimestamp(), ultimaDe: "usuario" });
-  marcarAberto(b, db, "sup_lim", ids, idReabrir);
-  await assertSucceeds(b.commit());
-});
-await t("suporte: com 3 em andamento não reabre o 4º", async () => {
-  // abre um 3º pela equipe (sem lista) e encerra pela pessoa; com 3 na lista, reabrir é recusado
-  await semRegras(async (db) => { const a = (await getDoc(doc(db, "suporte_abertos", "sup_lim"))).data(); await setDoc(doc(db, "suporte_abertos", "sup_lim"), { ...a, ids: [...a.ids, "x1", "x2"].slice(0, 3) }); });
-  const ids = await idsAbertos("sup_lim"), fechado = (await semRegrasLer("sup_lim")).find((x) => !ids.includes(x));
-  const db = ctx("sup_lim"), b = writeBatch(db);
-  b.update(doc(db, "suporte", fechado), { status: "aberto", atualizadoEm: serverTimestamp(), ultimaDe: "usuario" });
-  marcarAberto(b, db, "sup_lim", ids, fechado);
-  await assertFails(b.commit());
-});
-await t("fila: alta sem plano Pro e sem assunto de alta é recusada", () => assertFails(abrirChamadoUsuario("ana", { categoria: "conta", prioridade: "alta" })));
-await t("fila: plano Pro ativo dá prioridade alta em qualquer assunto", async () => { await semRegras((db) => setDoc(doc(db, "planos", "bia"), { plano: "pro", ate: Timestamp.fromMillis(Date.now() + 30 * 864e5) })); await abrirChamadoUsuario("bia", { categoria: "conta", prioridade: "alta" }); });
-await t("fila: quem abre não se põe como escalonado", () => assertFails(abrirChamadoUsuario("ana", { escalonadoPara: "donos" })));
+}
+const abrirDireto = (uid, extra = {}) => { const db = ctx(uid), b = writeBatch(db), id = "dx_" + Math.random().toString(36).slice(2, 8);
+  b.set(doc(db, "suporte", id), { uid, nome: uid, email: uid + "@t.com", assunto: "Preciso de ajuda", categoria: "conta", status: "aberto", criadoEm: serverTimestamp(), atualizadoEm: serverTimestamp(), ultimaDe: "usuario", ...extra });
+  b.set(doc(db, "suporte", id, "mensagens", "inicio"), { autorId: uid, equipe: false, texto: "Detalhes do problema", em: serverTimestamp() });
+  return b.commit(); };
+await t("suporte: abrir chamado direto é recusado (só pelo servidor)", () => assertFails(abrirDireto("ana")));
+await t("suporte: abrir SOS direto também é recusado", () => assertFails(abrirDireto("ana", { categoria: "sos", prioridade: "urgente" })));
+const idFila = await chamadoSrv("ana", { categoria: "golpe", prioridade: "urgente" });
+await t("suporte: a pessoa lê o próprio chamado", () => assertSucceeds(getDoc(doc(ctx("ana"), "suporte", idFila))));
+await t("suporte: a pessoa não encerra direto", () => assertFails(updateDoc(doc(ctx("ana"), "suporte", idFila), { status: "fechado", atualizadoEm: serverTimestamp(), ultimaDe: "usuario" })));
+await t("suporte: a lista suporte_abertos não existe mais (ninguém grava)", () => assertFails(setDoc(doc(ctx("ana"), "suporte_abertos", "ana"), { ids: [idFila], ultimo: idFila, acao: "entrou", atualizadoEm: serverTimestamp() })));
 await t("fila: a equipe pega o chamado (assume)", () => assertSucceeds(updateDoc(doc(ctx("adm"), "suporte", idFila), { responsavel: "adm", responsavelNome: "Adm", assumidoEm: serverTimestamp() })));
 await t("fila: a equipe transfere de setor e escala para os donos", () => assertSucceeds(updateDoc(doc(ctx("adm"), "suporte", idFila), { categoria: "denuncia", escalonadoPara: "donos", prioridade: "alta" })));
 await t("fila: escalar para um lugar que não existe é recusado", () => assertFails(updateDoc(doc(ctx("adm"), "suporte", idFila), { escalonadoPara: "estagiario" })));
@@ -491,10 +412,7 @@ await t("presença: situação inventada é recusada", () => assertFails(setDoc(
 await t("presença: sem situação continua valendo (versão antiga)", () => assertSucceeds(setDoc(doc(ctx("mod"), "equipe_presenca", "mod"), pres("mod"))));
 
 // Suporte do usuário e avisos.
-await t("suporte: usuário abre chamado com a primeira mensagem", () => assertSucceeds(comRitmoSup("bia", (b, db) => {
-  b.set(doc(db, "suporte", "cb1"), { uid: "bia", nome: "Bia", email: "bia@t.com", assunto: "Ajuda com a conta", categoria: "conta", status: "aberto", criadoEm: serverTimestamp(), atualizadoEm: serverTimestamp(), ultimaDe: "usuario" });
-  b.set(doc(db, "suporte", "cb1", "mensagens", "inicio"), { autorId: "bia", equipe: false, texto: "Não consigo entrar.", em: serverTimestamp() });
-}, "cb1")));
+await t("suporte: chamado da Bia (aberto pelo servidor) com a primeira mensagem", async () => { await chamadoSrv("bia", { nome: "Bia", email: "bia@t.com", assunto: "Ajuda com a conta" }, "cb1"); await assertSucceeds(getDoc(doc(ctx("bia"), "suporte", "cb1", "mensagens", "inicio"))); });
 await t("suporte: usuário não escreve como equipe", () => assertFails(setDoc(doc(ctx("bia"), "suporte", "cb1", "mensagens", "x"), { autorId: "bia", equipe: true, texto: "oficial", em: serverTimestamp() })));
 await t("suporte: equipe responde", async () => {
   const db = ctx("mod2"), b = writeBatch(db);
@@ -1772,7 +1690,7 @@ if (!SEM_CORRIDAS) {
   // SOS em etapas (12/11/2026): Social primeiro; depois quem está perto + chamado urgente da equipe
   await t("sos em etapas: só o Social, escala em 3 min, com equipe", () => assertSucceeds(setDoc(doc(ctx("sa"), "sos", "s5"), sos({ publico: false, equipe: true, escalarMin: 3 }))));
   await t("sos em etapas: escalar mais de 15 min é recusado", () => assertFails(setDoc(doc(ctx("sa"), "sos", "s6"), sos({ publico: false, equipe: true, escalarMin: 60 }))));
-  await t("sos: chamado urgente na fila de Segurança", async () => { const db = ctx("sa"), b = writeBatch(db); b.set(doc(db, "suporte", "sup-sos"), { prioridade: "urgente", uid: "sa", nome: "Sa", email: "", assunto: "SOS: Mal-estar", categoria: "sos", status: "aberto", criadoEm: serverTimestamp(), atualizadoEm: serverTimestamp(), ultimaDe: "usuario" }); b.set(doc(db, "suporte", "sup-sos", "mensagens", "inicio"), { autorId: "sa", equipe: false, texto: "PEDIDO DE AJUDA (SOS)", em: serverTimestamp() }); await assertSucceeds(b.commit()); });
+  await t("sos: chamado urgente (aberto pelo servidor) na fila de Segurança", async () => { await chamadoSrv("sa", { prioridade: "urgente", nome: "Sa", email: "", assunto: "SOS: Mal-estar", categoria: "sos" }, "sup-sos"); await assertSucceeds(getDoc(doc(ctx("sa"), "suporte", "sup-sos"))); });
   await t("sos em etapas: quem pediu escala (perto + número do chamado)", () => assertSucceeds(updateDoc(doc(ctx("sa"), "sos", "s5"), { publico: true, escaladoEm: serverTimestamp(), suporteId: "sup-sos", atualizadoEm: serverTimestamp() })));
   await t("sos: número de chamado de outra pessoa é recusado", async () => {
     await semRegras((db) => Promise.all([setDoc(doc(db, "suporte", "supOutro"), { uid: "sb", categoria: "sos", status: "aberto" }), setDoc(doc(db, "sos", "sEsc"), { uid: "sa", status: "aberto", ajudanteId: "", publico: false, avisados: [] })]));

@@ -22,7 +22,7 @@ import { abrirCadastroPet } from "./pet-cadastro.js?v=5";
 import { TIPOS_VEICULO, STATUS_VEICULO, MARCAS, CORES_VEICULO, normalizarPlaca, placaOk, placaMercosul, placaAntiga, formasPlaca, formatarPlaca, hashPlaca, imeiOk, semelhancaVeiculo, textoSemelhancaVeiculo, PARECIDO_A_PARTIR, nomeVeiculo } from "./veiculos-base.js?v=1";
 import { lerHelp, avisadosDe, textoHelp, textoTudoBem, blocoAvisarFora, numeroLigar, TIPOS_RAPIDO, abrirConfigHelp } from "./help-rede.js?v=2";
 import { EM_BREVE } from "./em-breve.js?v=4";
-import { acaoRoubos } from "./funcoes.js?v=1";
+import { acaoRoubos, chamarFuncao } from "./funcoes.js?v=1";
 
 // SOS em etapas (12/11/2026): 1) o Social na hora; 2) se ninguém do Social aceitar em ESCALAR_MIN minutos (ou na hora,
 // se a pessoa não tem Social), quem está perto E a equipe de segurança do Help Floripa (chamado URGENTE no suporte).
@@ -417,8 +417,6 @@ async function escalarSos(s, como) {
 // Chamado URGENTE no suporte (fila Segurança, prazo de 10 min). gravarNoSos: guarda o número no pedido.
 async function chamadoSos(s, motivo = "", gravarNoSos = true) {
   const t = TIPOS_SOS[s.tipo]?.[0] || "Pedido de ajuda";
-  const ref = fb.doc(fb.collection(fb.db, "suporte"));
-  const lote = fb.writeBatch(fb.db);
   const texto = [
     "PEDIDO DE AJUDA (HELP) · URGENTE",
     `O que está acontecendo: ${t}`,
@@ -428,9 +426,9 @@ async function chamadoSos(s, motivo = "", gravarNoSos = true) {
     motivo,
     `Acompanhar ao vivo: https://helpfloripa.com.br/alertas.html?sos=${s.id}`
   ].filter(Boolean).join("\n");
-  lote.set(ref, { prioridade: "urgente", uid: eu.uid, nome: String(dados.nome || "").slice(0, 80), email: String(eu.email || "").slice(0, 120), assunto: `Help: ${t}`.slice(0, 120), categoria: "sos", status: "aberto", criadoEm: fb.serverTimestamp(), atualizadoEm: fb.serverTimestamp(), ultimaDe: "usuario" });
-  lote.set(fb.doc(fb.db, "suporte", ref.id, "mensagens", "inicio"), { autorId: eu.uid, equipe: false, texto: texto.slice(0, 2000), em: fb.serverTimestamp() });
-  await lote.commit();
+  // Pelo servidor (função "suporte"): o Help entra sempre urgente e não conta no limite de chamados.
+  const { id } = await chamarFuncao("suporte", "abrir", { categoria: "sos", assunto: `Help: ${t}`.slice(0, 120), texto: texto.slice(0, 2000) }, 30000);
+  const ref = { id };
   if (gravarNoSos) await fb.updateDoc(fb.doc(fb.db, "sos", s.id), { suporteId: ref.id, atualizadoEm: fb.serverTimestamp() }).catch(() => {});
   return ref.id;
 }

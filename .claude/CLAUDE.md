@@ -3270,8 +3270,20 @@ chat da equipe).
   reclamacoes.js respostas. Regras: avaliacoes, notas, reclamacoes, queixas e cotas `write: false` (contaAntiga, falou e
   donoDoNegocio saíram das regras). Avaliação entre pessoas ligadas no Social agora funciona (antes a regra recusava).
   Testes `t-avaliacoes-servidor.mjs` (35), `t-queixa-tela.mjs` (7: vitrine → reclamar, responder e resolver pela página
-  Reclamações; um navegador por pessoa, a página guarda a lista no aparelho), `t-aval` ok. Próximos da lista (um de cada
-  vez): 5 suporte, 6 Help/presentes/localização, 7 verificação, 8 perfil público.
+  Reclamações; um navegador por pessoa, a página guarda a lista no aparelho), `t-aval` ok.
+- **Suporte pelo servidor (09/12/2026, mesmo PR #269, MUDA REGRAS — não publicadas; 10 partes, 1240 testes; texto
+  117.739 → 115.140):** função `suporte` (functions/suporte.js; `suporte-fila.js` copiado no predeploy/emulador.sh):
+  `abrir` {assunto ≥3, categoria, texto ≥10 (SOS ≥1), anexos ≤3} numa transação conta os em andamento direto na coleção
+  (sem fechado/SOS/abertoPor; máx. 3) e os do dia (`servidor_limites.sup`, máx. 5), prioridade por `prioridadeDe` (plano
+  pelo `nivelPlano`), e-mail do token, nome da conta, mensagens `inicio` + `inicio_1..3`; `mensagem` {id, texto, anexo}
+  (encerrado reabre e conta no limite); `status` {id, aberto|fechado}. Anexo: JPEG/PDF em data: ou Storage só da pasta
+  `suporte/<uid>/`. Não exige e-mail confirmado nem conta sem sanção (quem foi suspenso precisa contestar). Site:
+  suporte.js (`acaoSuporte`; `arrumarAbertos`/`suporte_abertos` saíram, o limite na tela conta a lista local) e alertas.js
+  (`chamadoSos` pela função). Regras: `suporte_abertos`, `prioridadeOk`, `abertosOk` e o create/update da pessoa saíram;
+  mensagens do suporte só a equipe grava. Testes `t-suporte-servidor.mjs` (32), `t-suporte-limite` refeito; t-suporte2,
+  t-suporte-anexo, t-suporte-nacional e t-sos-etapas ok (`t-sos-pets` "quem está ajudando" é instável, falha também no
+  main às vezes; `t-help-pets` para na rosinha, antigo). Próximos da lista (um de cada vez): 6 Help/presentes/localização,
+  7 verificação, 8 perfil público.
 **AO COMEÇAR O PRÓXIMO CHAT (pedido dele em 13/11/2026): trazer logo de cara a listinha do que falta corrigir nas
 regras — `_regras/REGRAS-PENDENTES.md` (revisão completa das regras em 5 etapas, 12–13/11; prioridade: Flash "Amigos
 próximos"/"Ocultar de" só escondidos pelo app). Correções da revisão no PR #205 (partes 2, 3, 4, 6, 9, 10, 19, 20; 1053 testes).**

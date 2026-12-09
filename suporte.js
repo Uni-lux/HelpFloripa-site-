@@ -26,7 +26,7 @@ import { prepararAnexo, blocoAnexo, previaAnexo, aceitos } from "./anexos-suport
 import { PRIORIDADES, prioridadeDe, prioridadeChamado, textoPrevisao, MAX_ABERTOS } from "./suporte-fila.js?v=2";
 import { palavrasDe } from "./busca.js?v=1";
 import { lerPlano, nivelPlano } from "./planos-base.js?v=17";
-import { comRitmo } from "./ritmo.js?v=4";
+import { chamarFuncao } from "./funcoes.js?v=1";
 // O voltar fecha as janelas desta página (também dentro das Mensagens), sem depender da cópia do firebase.js no aparelho.
 ligarVoltar();
 
@@ -78,33 +78,14 @@ async function carregar() {
   chamados = s.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) })).sort((a, b) => ms(b.atualizadoEm) - ms(a.atualizadoEm));
   avisos = sa.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) })).sort((a, b) => ms(b.em) - ms(a.em));
   pintarLista();
-  await arrumarAbertos();
 }
-// ---------- chamados em andamento (no máximo 3; as regras conferem pela lista suporte_abertos/{uid}) ----------
-// null = lista não disponível (regras de antes): vale só a conferência da tela.
-let abertosIds = null;
-const refAbertos = () => fb.doc(fb.db, "suporte_abertos", eu.uid);
+// ---------- chamados em andamento (no máximo 3; quem confere de verdade é o servidor, função "suporte") ----------
 const contaNoLimite = (c) => c.categoria !== "sos" && !c.abertoPor;
-async function arrumarAbertos() {
-  try { const a = await fb.getDoc(refAbertos()); abertosIds = a.exists() && Array.isArray(a.data().ids) ? a.data().ids : []; }
-  catch { abertosIds = null; return; }
-  // Tira os encerrados (a equipe encerra sem mexer na lista) e põe os que estão em andamento e faltam (chamados de antes).
-  const porId = new Map(chamados.map((c) => [c.id, c]));
-  // (um id que não está entre os chamados lidos pode ter sido apagado; se ainda estiver aberto, as regras recusam e fica)
-  const sair = abertosIds.filter((id) => !porId.has(id) || porId.get(id).status === "fechado");
-  const entrar = chamados.filter((c) => c.status !== "fechado" && contaNoLimite(c) && !abertosIds.includes(c.id)).map((c) => c.id);
-  for (const id of sair) await mexerAbertos(id, "saiu").catch(() => {});
-  for (const id of entrar) await mexerAbertos(id, "entrou").catch(() => {});
-}
-function gravarAbertos(lote, id, acao) {
-  const ids = acao === "entrou" ? [...abertosIds.filter((x) => x !== id), id] : abertosIds.filter((x) => x !== id);
-  lote.set(refAbertos(), { ids, ultimo: id, acao, atualizadoEm: fb.serverTimestamp() });
-  return ids;
-}
-async function mexerAbertos(id, acao) {
-  const lote = fb.writeBatch(fb.db); const ids = gravarAbertos(lote, id, acao); await lote.commit(); abertosIds = ids;
-}
-const emAndamento = () => abertosIds ? abertosIds.length : chamados.filter((c) => c.status !== "fechado" && contaNoLimite(c)).length;
+// Abrir, escrever e encerrar/reabrir passam pela função "suporte" (functions/suporte.js), que confere o limite, o número
+// de chamados novos do dia e calcula a prioridade. Recusa = erro com o motivo em português.
+// (o erro vai sem código: assim o erroAmigavel mostra o texto do servidor, e não "Algo deu errado")
+const acaoSuporte = (acao, dados, timeout = 45000) => chamarFuncao("suporte", acao, dados, timeout).catch((e) => { throw new Error(e?.message || "Não foi possível agora."); });
+const emAndamento = () => chamados.filter((c) => c.status !== "fechado" && contaNoLimite(c)).length;
 function pintarLista() {
   const lista = $("supLista");
   $("supCarregando").hidden = true; lista.hidden = false;
@@ -244,15 +225,9 @@ $("supEnviar").addEventListener("click", async () => {
   if (catEscolhida !== "sos" && emAndamento() >= MAX_ABERTOS) { toast(`Você já tem ${MAX_ABERTOS} chamados em andamento. Continue por um deles ou espere a equipe responder.`); return; }
   const b = $("supEnviar"); b.disabled = true;
   try {
-    const id = await criarChamado({ assunto, categoria, texto });
-    // Anexos vão logo depois, como mensagens do chamado (regras novas; sem elas, o chamado vai sem eles).
-    let semAnexo = false;
-    for (const a of anexosNovo) {
-      try { await fb.addDoc(fb.collection(fb.db, "suporte", id, "mensagens"), { autorId: eu.uid, equipe: false, texto: "", anexo: a, em: fb.serverTimestamp() }); }
-      catch (e) { if (e?.code === "permission-denied") { semAnexo = true; break; } throw e; }
-    }
+    // Chamado, primeira mensagem e anexos vão juntos (o servidor grava tudo ou nada).
+    const id = await criarChamado({ assunto, categoria, texto, anexos: anexosNovo });
     anexosNovo = []; pintarAnexosNovo();
-    if (semAnexo) setTimeout(() => toast("Os anexos ainda não podem ser enviados (atualização do sistema pendente). Descreva no texto, por enquanto."), 3500);
     fecharFolha("folhaNovo");
     $("supAssunto").value = ""; $("supTexto").value = ""; $("supCont").textContent = "0/2000";
     toast(`Chamado ${protocolo(id)} enviado. A equipe responde por aqui e você recebe um aviso.`);
@@ -282,32 +257,9 @@ function pintarAnexosNovo() {
 $("supAnexar").addEventListener("click", () => escolherArquivos($("supArquivo"), 3 - anexosNovo.length, (a) => { if (anexosNovo.length < 3) anexosNovo.push(a); pintarAnexosNovo(); }));
 function pintarAnexoResp() { $("chAnexoPrevia").replaceChildren(...(anexoResp ? [previaAnexo(anexoResp, () => { anexoResp = null; pintarAnexoResp(); })] : [])); }
 $("chAnexar").addEventListener("click", () => escolherArquivos($("chArquivo"), 1, (a) => { anexoResp = a; pintarAnexoResp(); $("chTexto").focus(); }));
-// Chamado e primeira mensagem vão juntos: se algo falhar, nada fica pela metade.
-async function criarChamado({ assunto, categoria, texto }) {
-  const prioridade = prioridadeDe(categoria, nivelEu);
-  try { return await gravarChamado({ assunto, categoria, texto, prioridade }); }
-  catch (e) { if (e?.code !== "permission-denied") throw e; return gravarChamado({ assunto, categoria, texto }); } // regras antigas: sem a prioridade
-}
-// Até 5 chamados novos por dia (ritmo.js "sup", as regras conferem); com as regras de antes, vai sem o contador.
-async function gravarChamado(c) {
-  let novos = null;
-  try {
-    const id = await comRitmo(fb, eu.uid, "sup", (lote) => {
-      const ref = fb.doc(fb.collection(fb.db, "suporte"));
-      if (abertosIds && c.categoria !== "sos") novos = gravarAbertos(lote, ref.id, "entrou");
-      return montarChamado(lote, c, ref);
-    });
-    if (novos) abertosIds = novos;
-    return id;
-  } catch (e) {
-    if (e?.code !== "permission-denied") throw e;
-    const lote = fb.writeBatch(fb.db); const id = montarChamado(lote, c); await lote.commit(); return id;
-  }
-}
-function montarChamado(lote, { assunto, categoria, texto, prioridade }, ref = fb.doc(fb.collection(fb.db, "suporte"))) {
-  lote.set(ref, { ...(prioridade ? { prioridade } : {}), uid: eu.uid, nome: String(dados.nome || "").slice(0, 80), email: String(eu.email || "").slice(0, 120), assunto: assunto.slice(0, 120), categoria, status: "aberto", criadoEm: fb.serverTimestamp(), atualizadoEm: fb.serverTimestamp(), ultimaDe: "usuario" });
-  lote.set(fb.doc(fb.db, "suporte", ref.id, "mensagens", "inicio"), { autorId: eu.uid, equipe: false, texto: texto.slice(0, 2000), em: fb.serverTimestamp() });
-  return ref.id;
+// Chamado, primeira mensagem e anexos vão juntos pelo servidor: se algo falhar, nada fica pela metade.
+async function criarChamado({ assunto, categoria, texto, anexos = [] }) {
+  return (await acaoSuporte("abrir", { assunto, categoria, texto, anexos }, 60000)).id;
 }
 
 // ---------- conversa ----------
@@ -400,17 +352,9 @@ $("chEnviar").addEventListener("click", async () => {
   if ((!texto && !anexoResp) || !atual) return;
   const b = $("chEnviar"); b.disabled = true;
   try {
-    const col = fb.collection(fb.db, "suporte", atual.id, "mensagens");
-    try { await fb.addDoc(col, { autorId: eu.uid, equipe: false, texto, ...(anexoResp ? { anexo: anexoResp } : {}), em: fb.serverTimestamp() }); }
-    catch (e) {
-      // Regras do ar ainda sem anexos: manda só o texto (se tiver) e avisa.
-      if (e?.code !== "permission-denied" || !anexoResp) throw e;
-      if (texto) await fb.addDoc(col, { autorId: eu.uid, equipe: false, texto, em: fb.serverTimestamp() });
-      toast("O anexo ainda não pode ser enviado (atualização do sistema pendente)." + (texto ? " A mensagem foi enviada." : ""));
-      if (!texto) return;
-    }
+    // Mensagem e "aberto" juntos, pelo servidor (num chamado encerrado, reabre se couber no limite).
+    await acaoSuporte("mensagem", { id: atual.id, texto, ...(anexoResp ? { anexo: anexoResp } : {}) });
     anexoResp = null; pintarAnexoResp();
-    await fb.updateDoc(fb.doc(fb.db, "suporte", atual.id), { status: "aberto", atualizadoEm: fb.serverTimestamp(), ultimaDe: "usuario" });
     $("chTexto").value = ""; $("chTexto").style.height = ""; Object.assign(atual, { status: "aberto", ultimaDe: "usuario" });
     await abrir(atual);
   } catch (e) { toast("Não foi possível enviar: " + erroAmigavel(e)); }
@@ -422,20 +366,7 @@ async function mudarStatus(novo) {
   const reabrindo = novo !== "fechado" && atual.status === "fechado" && atual.categoria !== "sos";
   if (reabrindo && emAndamento() >= MAX_ABERTOS) { toast(`Você já tem ${MAX_ABERTOS} chamados em andamento. Encerre um deles para reabrir este.`); return; }
   try {
-    const mudanca = { status: novo, atualizadoEm: fb.serverTimestamp(), ultimaDe: "usuario" };
-    const lista = abertosIds && (reabrindo ? "entrou" : novo === "fechado" && abertosIds.includes(atual.id) ? "saiu" : null);
-    let novos = null;
-    try {
-      const lote = fb.writeBatch(fb.db);
-      lote.update(fb.doc(fb.db, "suporte", atual.id), mudanca);
-      if (lista) novos = gravarAbertos(lote, atual.id, lista);
-      await lote.commit();
-      if (novos) abertosIds = novos;
-    } catch (e) {
-      // Regras de antes (sem a lista): muda só o chamado.
-      if (e?.code !== "permission-denied" || !lista) throw e;
-      await fb.updateDoc(fb.doc(fb.db, "suporte", atual.id), mudanca);
-    }
+    await acaoSuporte("status", { id: atual.id, status: novo });
     atual.status = novo; toast(novo === "fechado" ? "Chamado encerrado" : "Chamado reaberto");
     await abrir(atual);
   } catch (e) { toast("Não foi possível: " + erroAmigavel(e)); }

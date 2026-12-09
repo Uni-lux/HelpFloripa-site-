@@ -14,12 +14,16 @@
 > **Avaliações e reclamações:** avaliar negócio/cliente (e editar), responder e resolver as notas de 1–2 estrelas e
 > abrir/reabrir/responder/resolver reclamações (com a cota de 3 a cada 30 dias) passam pela função **`avaliacoes`**,
 > que confere conta com 3 dias, conversa, bloqueio, dono e pedido; avaliacoes, notas, reclamacoes, queixas e cotas
-> ficaram só de leitura. Texto: 117.739 (antes 138.265). 1260 testes.
+> ficaram só de leitura.
+> **Suporte (lado da pessoa):** abrir chamado, escrever, encerrar e reabrir passam pela função **`suporte`**, que conta
+> os chamados em andamento (máx. 3) e os do dia (máx. 5) no servidor, calcula a prioridade e grava o e-mail do login;
+> o Help (SOS) fica fora dos limites e sempre urgente. A lista `suporte_abertos` deixou de existir; a pessoa não grava
+> mais em `suporte` (a equipe continua pelo painel). Texto: 115.140 (antes 138.265). 1240 testes.
 >
 > **Ordem para publicar (Cloud Shell, pasta `hf`) — as funções ANTES de mesclar o PR (o site novo já chama elas):**
 > 1. `cd ~/hf && git fetch origin ccr-e0ebd545-ea3jab && git reset --hard FETCH_HEAD` (a branch do PR)
 > 2. `cd functions && npm ci && cd ..`
-> 3. `npx firebase-tools@latest deploy --only functions:planos,functions:moderacao,functions:avaliacoes,functions:contarEstrelas,functions:contarVotoEnquete,functions:contarVotoAnonimo,functions:contarVisitaNegocio --project helpfloripa-61e0d`
+> 3. `npx firebase-tools@latest deploy --only functions:planos,functions:moderacao,functions:avaliacoes,functions:suporte,functions:contarEstrelas,functions:contarVotoEnquete,functions:contarVotoAnonimo,functions:contarVisitaNegocio --project helpfloripa-61e0d`
 >    (✔ no fim; na 1ª vez os gatilhos podem dar "Permission denied" do Eventarc: espere uns minutos e rode de novo)
 > 4. Mesclar o PR no GitHub.
 > 5. `cd ~/hf && git fetch origin && git reset --hard origin/main`
