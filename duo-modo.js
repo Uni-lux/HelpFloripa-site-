@@ -45,19 +45,11 @@ export function textoModoDuo(v) {
   if (estilo === "bolinha") return clique ? "Tocando na rosinha aparecem a foto e o nome do seu duo, que abrem o perfil." : "Tocando na rosinha aparece só a fotinho do seu duo. Ninguém abre o perfil por ela.";
   return ESTILOS_DUO.find((e) => e.id === estilo).texto;
 }
-// Grava na conta e no perfil público (com a reserva se as regras de agora recusarem). Devolve o valor público gravado.
+// Grava na conta e no perfil público (pelo servidor, functions/perfil.js). Devolve o valor público gravado.
 export async function salvarModoDuo(fb, uid, valor) {
   await fb.setDoc(fb.doc(fb.db, "usuarios", uid), { duoCapa: valor }, { merge: true }).catch(() => {});
-  const pub = fb.doc(fb.db, "perfis_publicos", uid);
-  try {
-    await fb.setDoc(pub, { uid, duoCapa: valor }, { merge: true });
-    // A rosinha decide se o duo continua à vista para quem é de fora quando o social está oculto (social-vis.js).
-    import("./social-vis.js?v=1").then((m) => m.sincronizarSocial(fb.db, uid, { duoCapa: valor })).catch(() => {});
-    return valor;
-  }
-  catch (err) {
-    if (err?.code !== "permission-denied" || !RESERVA[valor]) throw err;
-    await fb.setDoc(pub, { uid, duoCapa: RESERVA[valor] }, { merge: true });
-    return RESERVA[valor];
-  }
+  await import("./funcoes.js?v=2").then((m) => m.salvarPerfil({ duoCapa: valor }));
+  // A rosinha decide se o duo continua à vista para quem é de fora quando o social está oculto (social-vis.js).
+  import("./social-vis.js?v=1").then((m) => m.sincronizarSocial(fb.db, uid, { duoCapa: valor })).catch(() => {});
+  return valor;
 }

@@ -39,9 +39,13 @@ await semRegras(async (db) => {
 
 // ===================== ETAPA 3: endereço para o Brasil todo =====================
 const perfil = (extra) => ({ uid: "ana", nome: "Ana", cidade: "Florianópolis", ...extra });
-await t("perfil: cria com uf + cidadeIbge certos (SC/Florianópolis)", () => assertSucceeds(setDoc(doc(ctx("ana"), "perfis_publicos", "ana"), perfil({ uf: "SC", cidadeIbge: 4205407 }))));
-await t("perfil: atualiza para SP/São Paulo", () => assertSucceeds(updateDoc(doc(ctx("ana"), "perfis_publicos", "ana"), { cidade: "São Paulo", uf: "SP", cidadeIbge: 3550308 })));
-await t("perfil: DF/Brasília (código 5300108)", () => assertSucceeds(updateDoc(doc(ctx("ana"), "perfis_publicos", "ana"), { cidade: "Brasília", uf: "DF", cidadeIbge: 5300108 })));
+await semRegras((db) => setDoc(doc(db, "perfis_publicos", "ana"), perfil({ uf: "SC", cidadeIbge: 4205407, nickname: "ana" }))); // o servidor criou (função perfil)
+await t("perfil: a pessoa NÃO cria o perfil público direto (só pelo servidor)", () => assertFails(setDoc(doc(ctx("edu"), "perfis_publicos", "edu"), { uid: "edu", nome: "Edu", cidade: "Florianópolis" })));
+await t("perfil: a pessoa NÃO muda a cidade direto (só pelo servidor)", () => assertFails(updateDoc(doc(ctx("ana"), "perfis_publicos", "ana"), { cidade: "São Paulo", uf: "SP", cidadeIbge: 3550308 })));
+await t("perfil: nem o nome, a bio ou a foto", async () => { await assertFails(updateDoc(doc(ctx("ana"), "perfis_publicos", "ana"), { nome: "Outra" })); await assertFails(updateDoc(doc(ctx("ana"), "perfis_publicos", "ana"), { bio: "x" })); await assertFails(updateDoc(doc(ctx("ana"), "perfis_publicos", "ana"), { fotoPerfil: "data:image/jpeg;base64,AAAA" })); });
+await t("perfil: o online não vai junto com outro campo", () => assertFails(updateDoc(doc(ctx("ana"), "perfis_publicos", "ana"), { ultimoAcesso: serverTimestamp(), nome: "Outra" })));
+await t("perfil: ninguém mexe no online de outra pessoa", () => assertFails(updateDoc(doc(ctx("bia"), "perfis_publicos", "ana"), { ultimoAcesso: serverTimestamp() })));
+await t("perfil: a pessoa não desativa a conta direto (só pelo servidor)", () => assertFails(updateDoc(doc(ctx("ana"), "perfis_publicos", "ana"), { desativadaAte: Timestamp.fromMillis(Date.now() + 864e5) })));
 await t("perfil: online agora com a hora de agora", () => assertSucceeds(updateDoc(doc(ctx("ana"), "perfis_publicos", "ana"), { ultimoAcesso: serverTimestamp() })));
 await t("perfil: online no futuro (sempre online) é recusado", () => assertFails(updateDoc(doc(ctx("ana"), "perfis_publicos", "ana"), { ultimoAcesso: Timestamp.fromMillis(Date.now() + 365 * 864e5) })));
 await t("perfil: esconder o online (null)", () => assertSucceeds(updateDoc(doc(ctx("ana"), "perfis_publicos", "ana"), { ultimoAcesso: null })));
@@ -52,8 +56,8 @@ await t("perfil: recusa código de outro estado (SC + código de SP)", () => ass
 await t("perfil: recusa código em texto", () => assertFails(updateDoc(doc(ctx("ana"), "perfis_publicos", "ana"), { uf: "SC", cidadeIbge: "4205407" })));
 await t("perfil: recusa código sem estado", () => assertFails(setDoc(doc(ctx("bia"), "perfis_publicos", "bia"), { uid: "bia", nome: "Bia", cidadeIbge: 4205407 })));
 await t("perfil: recusa código fora da faixa", () => assertFails(updateDoc(doc(ctx("ana"), "perfis_publicos", "ana"), { uf: "SC", cidadeIbge: 42054070 })));
-await t("perfil: aceita limpar (uf vazio e código nulo)", () => assertSucceeds(updateDoc(doc(ctx("ana"), "perfis_publicos", "ana"), { cidade: "", uf: "", cidadeIbge: null })));
-await t("perfil antigo sem uf continua editável (só nome)", () => assertSucceeds(updateDoc(doc(ctx("bia"), "perfis_publicos", "bia"), { nome: "Bia S." })));
+await t("perfil: nem limpar o local direto", () => assertFails(updateDoc(doc(ctx("ana"), "perfis_publicos", "ana"), { cidade: "", uf: "", cidadeIbge: null })));
+await t("perfil antigo: o nome também só pelo servidor", () => assertFails(updateDoc(doc(ctx("bia"), "perfis_publicos", "bia"), { nome: "Bia S." })));
 await t("perfil: recusa campo desconhecido", () => assertFails(updateDoc(doc(ctx("ana"), "perfis_publicos", "ana"), { estado: "SC" })));
 
 const neg = (extra) => ({ donoId: "dono", tipo: "servicos", nome: "Reparos", cidade: "Florianópolis", uf: "SC", cidadeIbge: 4205407, bairro: "Centro", criadoEm: serverTimestamp(), atualizadoEm: serverTimestamp(), ...extra });
@@ -194,9 +198,9 @@ await t("respostas prontas: usuário comum não cria nem lê", async () => { awa
 await t("respostas prontas: a equipe apaga", () => assertSucceeds(deleteDoc(doc(ctx("adm"), "suporte_respostas", "rp1"))));
 
 const atend = (a) => updateDoc(doc(ctx("bia"), "perfis_publicos", "bia"), { atendimento: a });
-await t("atendimento: horário por dia, almoço e volta", () => assertSucceeds(atend({ horario: { dias: [1, 2, 3, 4, 5, 6], inicio: "08:00", fim: "18:00" }, semana: ["", "08:00-18:00", "08:00-18:00", "08:00-18:00", "08:00-18:00", "08:00-17:00", "09:00-12:00"], almoco: "12:00-13:00", ausente: true, mensagem: "Férias", volta: Timestamp.fromMillis(Date.now() + 5 * 864e5) })));
-await t("atendimento: os 7 dias", () => assertSucceeds(atend({ semana: ["10:00-14:00", "08:00-18:00", "08:00-18:00", "08:00-18:00", "08:00-18:00", "08:00-18:00", "08:00-12:00"], almoco: null, volta: null, ausente: false })));
-await t("perfil público: gravação com TUDO junto (atendimento, local, busca, opções) fica dentro do limite", () => assertSucceeds(updateDoc(doc(ctx("bia"), "perfis_publicos", "bia"), { nome: "Bia Souza", bio: "Bio completa da Bia", cidade: "Florianópolis", uf: "SC", cidadeIbge: 4205407, busca: ["bia", "souza", "bia", "s", "so", "sou", "souz", "b", "bi", "x", "y", "z"], socialVisibilidade: "amigos", duoCapa: "rosa", fotoPerfil: "data:image/jpeg;base64,AAAA", fotoCapa: "data:image/jpeg;base64,AAAA", atualizadoEm: serverTimestamp(), atendimento: { horario: { dias: [1, 2, 3, 4, 5, 6], inicio: "08:00", fim: "18:00" }, semana: ["", "08:00-18:00", "08:00-18:00", "08:00-18:00", "08:00-18:00", "08:00-17:00", "09:00-12:00"], almoco: "12:00-13:00", ausente: true, mensagem: "Férias", volta: Timestamp.fromMillis(Date.now() + 5 * 864e5) } })));
+await t("atendimento: a pessoa NÃO grava direto (só pelo servidor)", () => assertFails(atend({ horario: { dias: [1, 2, 3, 4, 5, 6], inicio: "08:00", fim: "18:00" }, semana: ["", "08:00-18:00", "08:00-18:00", "08:00-18:00", "08:00-18:00", "08:00-17:00", "09:00-12:00"], almoco: "12:00-13:00", ausente: true, mensagem: "Férias", volta: Timestamp.fromMillis(Date.now() + 5 * 864e5) })));
+await t("atendimento: nem os 7 dias", () => assertFails(atend({ semana: ["10:00-14:00", "08:00-18:00", "08:00-18:00", "08:00-18:00", "08:00-18:00", "08:00-18:00", "08:00-12:00"], almoco: null, volta: null, ausente: false })));
+await t("perfil público: a gravação com TUDO junto também só pelo servidor", () => assertFails(updateDoc(doc(ctx("bia"), "perfis_publicos", "bia"), { nome: "Bia Souza", bio: "Bio completa da Bia", cidade: "Florianópolis", uf: "SC", cidadeIbge: 4205407, busca: ["bia", "souza", "bia", "s", "so", "sou", "souz", "b", "bi", "x", "y", "z"], socialVisibilidade: "amigos", duoCapa: "rosa", fotoPerfil: "data:image/jpeg;base64,AAAA", fotoCapa: "data:image/jpeg;base64,AAAA", atualizadoEm: serverTimestamp(), atendimento: { horario: { dias: [1, 2, 3, 4, 5, 6], inicio: "08:00", fim: "18:00" }, semana: ["", "08:00-18:00", "08:00-18:00", "08:00-18:00", "08:00-18:00", "08:00-17:00", "09:00-12:00"], almoco: "12:00-13:00", ausente: true, mensagem: "Férias", volta: Timestamp.fromMillis(Date.now() + 5 * 864e5) } })));
 await t("atendimento: recusa hora inválida", () => assertFails(atend({ semana: ["", "25:00-26:00", "", "", "", "", ""] })));
 await t("atendimento: recusa texto solto num dia", () => assertFails(atend({ semana: ["", "8h às 18h", "", "", "", "", ""] })));
 await t("atendimento: recusa número no lugar do texto", () => assertFails(atend({ semana: ["", 8, "", "", "", "", ""] })));
@@ -205,7 +209,7 @@ await t("atendimento: recusa semana em mapa", () => assertFails(atend({ semana: 
 await t("atendimento: recusa almoço em formato errado", () => assertFails(atend({ almoco: "12h-13h" })));
 await t("atendimento: recusa volta em texto", () => assertFails(atend({ volta: "20/10" })));
 await t("atendimento: recusa campo desconhecido", () => assertFails(atend({ feriados: [] })));
-await t("atendimento: formato antigo continua valendo", () => assertSucceeds(atend({ horario: { dias: [1, 3], inicio: "10:00", fim: "16:00" }, ausente: false, mensagem: "" })));
+await t("atendimento: nem o formato antigo direto (só pelo servidor)", () => assertFails(atend({ horario: { dias: [1, 3], inicio: "10:00", fim: "16:00" }, ausente: false, mensagem: "" })));
 
 
 // ===================== ETAPA 5: conferência geral (o que já existia antes) =====================
@@ -1001,8 +1005,8 @@ await t("reporte: nem com a hora do servidor (só pela função moderacao)", asy
 await t("nota do atendimento: nota 6 é recusada", async () => { await semRegras((db) => setDoc(doc(db, "suporte", "cb9"), { uid: "bia", assunto: "x", categoria: "conta", status: "fechado" })); await assertFails(setDoc(doc(ctx("bia"), "suporte_notas", "cb9"), { uid: "bia", nota: 6, criadoEm: serverTimestamp() })); });
 await t("nota do atendimento: a equipe lê", () => assertSucceeds(getDoc(doc(ctx("mod2"), "suporte_notas", "cb1"))));
 
-await t("perfil: rosinha do duo \"Só a rosinha\" (rosa)", () => assertSucceeds(updateDoc(doc(ctx("ana"), "perfis_publicos", "ana"), { duoCapa: "rosa" })));
-await t("perfil: duo em gaveta (abre o perfil) e gaveta só para ver", async () => { await assertSucceeds(updateDoc(doc(ctx("ana"), "perfis_publicos", "ana"), { duoCapa: "gaveta" })); await assertSucceeds(updateDoc(doc(ctx("ana"), "perfis_publicos", "ana"), { duoCapa: "gaveta-fixa" })); });
+await t("perfil: a rosinha do duo só pelo servidor", () => assertFails(updateDoc(doc(ctx("ana"), "perfis_publicos", "ana"), { duoCapa: "rosa" })));
+await t("perfil: nem a gaveta do duo", async () => { await assertFails(updateDoc(doc(ctx("ana"), "perfis_publicos", "ana"), { duoCapa: "gaveta" })); await assertFails(updateDoc(doc(ctx("ana"), "perfis_publicos", "ana"), { duoCapa: "gaveta-fixa" })); });
 await t("perfil: rosinha com valor estranho é recusada", () => assertFails(updateDoc(doc(ctx("ana"), "perfis_publicos", "ana"), { duoCapa: "piscando" })));
 
 // ---------- verificação do perfil ----------
@@ -1056,14 +1060,14 @@ await t("verificação: ninguém apaga o pedido direto", async () => { await ass
 await semRegras(async (db) => { for (const u of ["bia", "edu", "hele"]) { await setDoc(doc(db, "usuarios", u), { uid: u, nome: u }, { merge: true }); await setDoc(doc(db, "perfis_publicos", u), { uid: u, nome: u }, { merge: true }); } });
 await t("selo: a moderação NÃO dá o selo direto, nem com o pedido aprovado (só pelo servidor)", () => assertFails(updateDoc(doc(ctx("mod"), "usuarios", "bia"), { verificado: true, solicitacaoVerificacao: false, verificacaoRespondidaEm: serverTimestamp() })));
 await semRegras((db) => updateDoc(doc(db, "usuarios", "bia"), { verificado: true })); // o servidor deu o selo
-await t("selo: com a conta verificada (pelo servidor), o perfil público mostra o selo", () => assertSucceeds(updateDoc(doc(ctx("mod"), "perfis_publicos", "bia"), { verificado: true })));
+await t("selo: nem a moderação põe o selo no perfil público direto (o servidor põe junto com a conta)", () => assertFails(updateDoc(doc(ctx("mod"), "perfis_publicos", "bia"), { verificado: true })));
 await t("selo: a moderação NÃO dá o selo com o pedido ainda em análise", () => assertFails(updateDoc(doc(ctx("mod"), "usuarios", "edu"), { verificado: true })));
 await t("selo: nem no perfil público", () => assertFails(updateDoc(doc(ctx("mod"), "perfis_publicos", "edu"), { verificado: true })));
 await t("selo: a moderação NÃO dá o selo para quem não pediu", () => assertFails(updateDoc(doc(ctx("mod"), "usuarios", "hele"), { verificado: true })));
 await t("selo: nem o dono do site dá direto (só pelo servidor)", () => assertFails(updateDoc(doc(ctx("adm"), "usuarios", "hele"), { verificado: true })));
 await t("selo: sem a conta verificada, nem o dono põe no perfil público", () => assertFails(updateDoc(doc(ctx("adm"), "perfis_publicos", "hele"), { verificado: true })));
 await t("selo: a moderação NÃO tira direto (só pelo servidor)", () => assertFails(updateDoc(doc(ctx("mod"), "usuarios", "hele"), { verificado: false })));
-await t("selo: a moderação tira do perfil público", () => assertSucceeds(updateDoc(doc(ctx("mod"), "perfis_publicos", "hele"), { verificado: false })));
+await t("selo: nem tira do perfil público direto (só pelo servidor)", () => assertFails(updateDoc(doc(ctx("mod"), "perfis_publicos", "hele"), { verificado: false })));
 await t("selo: o suporte não dá nem tira", () => assertFails(updateDoc(doc(ctx("mod2"), "usuarios", "bia"), { verificado: false })));
 await t("selo: a pessoa não se dá o selo", () => assertFails(updateDoc(doc(ctx("hele"), "usuarios", "hele"), { verificado: true })));
 
@@ -1445,6 +1449,7 @@ await t("ranking: quem está logado lê", () => assertSucceeds(getDoc(doc(ctx("b
 await t("nicknames: sem login confere um @ (cadastro e link curto)", () => assertSucceeds(getDoc(doc(env.unauthenticatedContext().firestore(), "nicknames", "ana"))));
 await t("nicknames: sem login não lista todos os @", () => assertFails(getDocs(query(collection(env.unauthenticatedContext().firestore(), "nicknames"), limit(5)))));
 await t("nicknames: com a conta lista (busca de @)", () => assertSucceeds(getDocs(query(collection(env.authenticatedContext("ana").firestore(), "nicknames"), limit(5)))));
+await t("nicknames: a pessoa NÃO reserva um @ direto (só pelo servidor, junto com o perfil)", () => assertFails(setDoc(doc(ctx("ana"), "nicknames", "ana_nova"), { uid: "ana", criadoEm: serverTimestamp() })));
 await t("ranking: sem login não lê", () => assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), "ranking_diario", "br"))));
 await t("ranking: ninguém grava pelo site", () => assertFails(setDoc(doc(ctx("ana"), "ranking_diario", "br"), { itens: [] })));
 await t("ranking: ninguém grava um estado", () => assertFails(setDoc(doc(ctx("ana"), "ranking_diario", "uf_SC"), { itens: [] })));

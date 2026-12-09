@@ -1,6 +1,6 @@
 # Regras do Firestore — publicação
 
-> **Versão de 09/12/2026 — Social "Ninguém" + planos, moderação, contadores, avaliações, suporte, presentes e Help pelo servidor (9 partes).** Pedidos de
+> **Versão de 09/12/2026 — Social "Ninguém" + planos, moderação, contadores, avaliações, suporte, presentes, Help, verificação e perfil público pelo servidor (9 partes).** Pedidos de
 > plano, condição especial/parceria e tudo o que o painel faz nos planos passam pela função **`planos`**; sanções, selo,
 > esconder/mostrar, banir de programa, má-fé, denúncias, reportes e "Recalcular estrelas" passam pela função
 > **`moderacao`**. O servidor confere o papel (dono/moderação), o preço (planos-base.js) e grava o registro de ações.
@@ -28,12 +28,16 @@
 > JPEG, links só de sites, 30 dias depois de não aprovado, 5 por dia), cancelar e a decisão da moderação (as fotos saem na
 > mesma gravação; aprovar dá o selo e devolve os negócios que saíram do ar por falta de verificação) passam pela função
 > **`verificacao`**. O pedido ficou só de leitura.
-> Texto: 107.100 (antes 138.265). 1192 testes.
+> **Perfil público e @:** criar o perfil no cadastro, salvar nome, bio, cidade, fotos, @ (reserva o novo e libera o antigo
+> na mesma gravação), privacidade do social, duo, atendimento e desativar/reativar a conta passam pela função **`perfil`**
+> (fotos só do site, busca calculada no servidor, tempo de resposta não vem do aparelho, quem está suspenso não reativa).
+> No perfil público a pessoa só grava o "online agora" e apaga o próprio perfil (excluir a conta); nicknames só pelo servidor.
+> Texto: 103.714 (antes 138.265). 1196 testes.
 >
 > **Ordem para publicar (Cloud Shell, pasta `hf`) — as funções ANTES de mesclar o PR (o site novo já chama elas):**
 > 1. `cd ~/hf && git fetch origin ccr-e0ebd545-ea3jab && git reset --hard FETCH_HEAD` (a branch do PR)
 > 2. `cd functions && npm ci && cd ..`
-> 3. `npx firebase-tools@latest deploy --only functions:planos,functions:moderacao,functions:avaliacoes,functions:suporte,functions:presentes,functions:help,functions:verificacao,functions:contarEstrelas,functions:contarVotoEnquete,functions:contarVotoAnonimo,functions:contarVisitaNegocio --project helpfloripa-61e0d`
+> 3. `npx firebase-tools@latest deploy --only functions:planos,functions:moderacao,functions:avaliacoes,functions:suporte,functions:presentes,functions:help,functions:verificacao,functions:perfil,functions:contarEstrelas,functions:contarVotoEnquete,functions:contarVotoAnonimo,functions:contarVisitaNegocio --project helpfloripa-61e0d`
 >    (✔ no fim; na 1ª vez os gatilhos podem dar "Permission denied" do Eventarc: espere uns minutos e rode de novo)
 > 4. Mesclar o PR no GitHub.
 > 5. `cd ~/hf && git fetch origin && git reset --hard origin/main`

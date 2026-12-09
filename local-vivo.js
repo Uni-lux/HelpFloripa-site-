@@ -41,7 +41,7 @@ export async function compartilharAoVivo(fb, uid, conv, minutos, inicial = null)
   // grava direto como antes (só funciona enquanto as regras antigas estão no ar).
   let id = "", ateMs = 0;
   try {
-    const { chamarFuncao } = await import("./funcoes.js?v=1");
+    const { chamarFuncao } = await import("./funcoes.js?v=2");
     const r = await chamarFuncao("help", "local", { conv, minutos: Math.min(480, minutos), lat: c.latitude, lng: c.longitude, precisao: c.accuracy || 0, rumo: Number.isFinite(c.heading) ? c.heading : 0 }, 20000);
     id = r.id; ateMs = r.ate;
   } catch (e) {

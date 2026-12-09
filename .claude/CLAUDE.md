@@ -3313,7 +3313,24 @@ chat da equipe).
   2999-11-30; pedido antigo `usuarios.verificacaoPedido` sem documento só dono aprova). Site: verificacao.js e admin-secoes.js
   (`decidir` pela função; `voltarNegociosVerificados` saiu); "Tirar o selo" e "Dar selo direto" continuam na `moderacao`.
   Regra de `verificacoes`: só leitura. Testes `t-verif-servidor.mjs` (38), `t-verif` (34) e `t-moderacao-servidor` ok.
-  Próximo: 8 perfil público.
+- **Perfil público pelo servidor (09/12/2026, item 8, mesmo PR #269, MUDA REGRAS — não publicadas; 9 partes, 1196
+  testes; texto 107.100 → 103.714):** função `perfil` (functions/perfil.js): `salvar` {nome?, bio?, cidade?, uf?, cidadeIbge?,
+  fotoPerfil?, fotoCapa?, nickname?, socialVisibilidade?, duoCapa?, atendimento?} (só o que vem muda; cria o perfil se não
+  existe — nome ≥2 e @ obrigatórios —; @ `^[a-z0-9._]{3,20}$` reservado e o antigo liberado na mesma transação, ocupado =
+  `already-exists`; `busca` calculada no servidor (igual ao `palavrasBusca`); bio com até 2 quebras de linha, ≤400; UF +
+  código do IBGE do mesmo estado; foto nova só data:image ≤900 mil, a própria pasta do Storage (`fotosPerfil|fotosCapa%2F<uid>`)
+  ou lh3 — foto que não mudou não é conferida; atendimento validado, `volta` em ms vira data, `resposta` antigo fica e o do
+  site é ignorado) e `desativar` {ate ms|null} (suspenso/banido não mexe; `ultimoAcesso: null`). Site: `salvarPerfil` em
+  funcoes.js (v=2; erro do servidor tem `.servidor` e o `erroAmigavel` mostra o texto) no cadastro (cria a conta, grava
+  `usuarios` e chama a função; falhou = apaga a conta e o login), Editar perfil e fotos (usuarios-app.js), sincronizar do
+  rede.js (só os campos diferentes da conta; busca velha = manda o nome), Configurações (privacidade, endereço), Social,
+  duo (`salvarModoDuo` sem a reserva), cidade (local-conta.js), conta.js (desativar), Mensagens (foto e atendimento;
+  `registrarTempoResposta` vazio) e foto do chat da equipe. Regras: perfis_publicos create false, update do dono só
+  `ultimoAcesso` (agora ou null), delete com o @ liberado; moderação não grava mais (selo/suspensão pelo servidor);
+  nicknames create/update false (get livre, delete do dono). Testes `t-perfil-servidor.mjs` (41), `t-perfil-tela.mjs`
+  (13: cadastro pela página, @ ocupado desfaz o login, troca do @/nome/bio/cidade/foto); t-forms (cadastro com senha
+  antiga, desatualizado), t-atend, t-duo-gaveta, t-perfil-organizado, t-social-regra (seed + dados-perfil antes), t-avisos ok.
+  `vitrine.js?tipo=X&v=79` à mão.
 **AO COMEÇAR O PRÓXIMO CHAT (pedido dele em 13/11/2026): trazer logo de cara a listinha do que falta corrigir nas
 regras — `_regras/REGRAS-PENDENTES.md` (revisão completa das regras em 5 etapas, 12–13/11; prioridade: Flash "Amigos
 próximos"/"Ocultar de" só escondidos pelo app). Correções da revisão no PR #205 (partes 2, 3, 4, 6, 9, 10, 19, 20; 1053 testes).**

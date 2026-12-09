@@ -9,7 +9,6 @@
 // - Barra inferior, avisos (notificações) e presença online.
 // =====================================================
 import { montarBarra, marcarBarra } from "./barra-rede.js?v=19";
-import { gravarComLocal, NOVOS } from "./endereco.js?v=1";
 import { pedirLocalizacao, posicaoDe, rotuloPosicao } from "./perto.js?v=3";
 import { comRitmo } from "./ritmo.js?v=4";
 import { garantirConversa, idConversa, decidirSolicitacao } from "./conversa-acesso.js?v=1";
@@ -228,7 +227,7 @@ export function toast(texto, aoClicar) {
   setTimeout(() => t.remove(), 4500);
 }
 export function erroAmigavel(e) {
-  if (e?.code === "limite-diario") return e.message;
+  if (e?.code === "limite-diario" || (e?.servidor && e.message)) return e.message;
   if (e?.code === "permission-denied") return emailPendente(eu) ? MSG_EMAIL : "Sem permissão para fazer isso.";
   if (e?.code === "unavailable") return "Sem conexão com o servidor. Verifique sua internet.";
   return e?.message && !e.code ? e.message : "Algo deu errado. Tente novamente.";
@@ -472,23 +471,19 @@ export async function iniciarRede({ sincronizar = false } = {}) {
     // E-mail trocado pelo link de confirmação: atualiza a cópia guardada na conta.
     const salvo = snap?.exists() ? snap.data().email : "";
     if (eu.email && snap?.exists() && salvo && salvo !== eu.email) fb.setDoc(refUsuario, { email: eu.email }, { merge: true }).catch(() => {});
+    // Perfil público em dia com a conta (pelo servidor, functions/perfil.js): só manda o que está diferente.
     if (sincronizar) {
-      const publico = {
-        uid: eu.uid, nome: dados.nome, nickname: pub.nickname || dados.nickname || "", cidade: dados.cidade,
-        fotoPerfil: dados.fotoPerfil || "", fotoCapa: dados.fotoCapa || "", bio: dados.bio || ""
-      };
-      // Estado e cidade do IBGE (padrão novo do endereço) vão junto quando a conta já tem.
-      if (dados.uf && dados.cidadeIbge) Object.assign(publico, { uf: dados.uf, cidadeIbge: dados.cidadeIbge });
-      gravarComLocal((d) => fb.setDoc(refPub, d, { merge: true }), publico, NOVOS.perfil)
-        .catch((e) => console.warn("Perfil público não sincronizado:", e));
+      const conta = { nome: dados.nome, cidade: dados.cidade || "", fotoPerfil: dados.fotoPerfil || "", fotoCapa: dados.fotoCapa || "", bio: dados.bio || "" };
+      if (dados.uf && dados.cidadeIbge) Object.assign(conta, { uf: dados.uf, cidadeIbge: dados.cidadeIbge });
+      if (!pub.nickname && dados.nickname) conta.nickname = dados.nickname;
+      const dif = Object.fromEntries(Object.entries(conta).filter(([k, v]) => (pub[k] ?? "") !== v));
+      // Palavras da busca antigas ou faltando: mandar o nome faz o servidor calcular de novo.
+      if (pubSnap?.exists() && JSON.stringify(pub.busca || []) !== JSON.stringify(palavrasBusca(pub.nome || dados.nome, pub.nickname || dados.nickname))) dif.nome = dados.nome;
+      if (Object.keys(dif).length) import("./funcoes.js?v=2").then((m) => m.salvarPerfil(dif))
+        .catch((e) => console.warn("Perfil público não sincronizado:", e?.message || e));
     }
     // Social privado nas regras: acerta o "publico" dos vínculos 1× por sessão (social-vis.js).
     import("./social-vis.js?v=1").then((m) => m.sincronizarNaSessao(fb.db, eu.uid)).catch(() => {});
-    // Palavras do nome e do @ para a busca de pessoas (gravação separada: se falhar, nada mais quebra).
-    const busca = palavrasBusca(pub.nome || dados.nome, pub.nickname || dados.nickname);
-    if (pubSnap?.exists() && JSON.stringify(pub.busca || []) !== JSON.stringify(busca)) {
-      fb.setDoc(refPub, { uid: eu.uid, busca }, { merge: true }).catch(() => {});
-    }
   };
   // undefined = a versão do servidor ainda não chegou; null = o perfil público não pôde ser lido.
   let fU, fP, feito = false, inicial = true;
@@ -1656,7 +1651,7 @@ export async function verRespostasCaixa(item, alvo, aoMudar) {
       acao("chat", "Responder", () => responderNoChat(r.uid, cartaoRespostaCaixa(item.caixa, r, alvo)));
     }
     // Pôr a resposta no seu flash (como no Instagram): pergunta + resposta, sem o nome de quem respondeu.
-    acao("raio", "No flash", () => import("./stories.js?v=154").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
+    acao("raio", "No flash", () => import("./stories.js?v=155").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
     acao("lixo", "Apagar", async () => {
       if (!(await confirmarHF({ titulo: "Apagar esta resposta?", texto: "Ela some da sua caixa de perguntas.", ok: "Apagar", icone: "lixo" }))) return;
       try { await fb.deleteDoc(fb.doc(fb.db, "caixa_respostas", r.id)); todas = todas.filter((x) => x.id !== r.id); pintarNums(); pintarLista(); aoMudar?.(); } catch (e) { toast("Não foi possível apagar: " + erroAmigavel(e)); }
@@ -2474,7 +2469,7 @@ export const linkPublicacao = (post) => `${location.origin}${location.pathname.r
 // Compartilhar: no seu flash (como no Instagram), pelo Mensagens ou o link (outros apps).
 export async function compartilharPublicacao(post) {
   abrirOpcoes("Compartilhar", [
-    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", sub: "Com o crédito e o link para a publicação", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=154").then((m) => m.compartilharNoFlash(post)); } },
+    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", sub: "Com o crédito e o link para a publicação", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=155").then((m) => m.compartilharNoFlash(post)); } },
     { rotulo: "Enviar pelo Mensagens", sub: "Para quem você conversa ou segue", icone: "enviar", fn: () => enviarParaAmigos(post) },
     { rotulo: "Compartilhar link", sub: "WhatsApp, Instagram e outros apps", icone: "compartilhar", fn: () => compartilharLink(post) }
   ]);

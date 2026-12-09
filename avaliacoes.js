@@ -19,7 +19,7 @@
 // O servidor grava a avaliação e soma no resumo na mesma transação.
 // =====================================================
 import { docComValidade, docsPorIds, esquecer } from "./leituras.js?v=4";
-import { chamarFuncao } from "./funcoes.js?v=1";
+import { chamarFuncao } from "./funcoes.js?v=2";
 
 const TIPOS_NEGOCIO = { servicos: "Freelances", delivery: "Delivery", lojinha: "Loja", imoveis: "Imóveis", saude: "Saúde", automotivo: "Automotivo" };
 export const CHAVES_NEGOCIO = (uid) => Object.keys(TIPOS_NEGOCIO).map((t) => `neg_${uid}_${t}`);

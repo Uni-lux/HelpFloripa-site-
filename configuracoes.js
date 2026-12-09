@@ -9,11 +9,12 @@ import {
   $, pintarAvatar, toast, erroAmigavel, abrirFolha, fecharFolha, abrirLista, config, salvarConfig, aplicarTema,
   fb, authFns, eu, refUsuario, dados, perfis, meusBloqueios, restritos, obterPerfil, linhaPessoa,
   desbloquear, alternarRestricao, marcarPresenca, iniciarRede, montarBarraRede, pintarBarraRede, ouvirAvisos, salvarPrivacidadeConta, confirmarHF, abrirOpcoes
-} from "./rede.js?v=182";
-import { MOTIVOS_DESATIVAR, desativarConta, pedirExclusao, reautenticar, provedor } from "./conta.js?v=15";
-import { camposEndereco, gravarComLocal, NOVOS, textoCidade } from "./endereco.js?v=1";
+} from "./rede.js?v=183";
+import { MOTIVOS_DESATIVAR, desativarConta, pedirExclusao, reautenticar, provedor } from "./conta.js?v=16";
+import { camposEndereco, textoCidade } from "./endereco.js?v=1";
+import { salvarPerfil } from "./funcoes.js?v=2";
 import { senhaForte, primeiroProblema, ligarSenhaForte } from "./senha-forte.js?v=1";
-import { lerModoDuo, montarModoDuo, valorDuo, textoModoDuo, salvarModoDuo } from "./duo-modo.js?v=4";
+import { lerModoDuo, montarModoDuo, valorDuo, textoModoDuo, salvarModoDuo } from "./duo-modo.js?v=5";
 
 function pintarConfig() {
   pintarAvatar($("cfgAvatar"), dados.fotoPerfil, dados.nome);
@@ -81,11 +82,11 @@ document.querySelectorAll("#cfgComenta [data-valor]").forEach((b) => b.addEventL
   try { await fb.setDoc(refUsuario, { diarioConfig: { quemComenta: v } }, { merge: true }); toast("Salvo: vale para as próximas publicações"); }
   catch (e) { toast("Não foi possível salvar: " + erroAmigavel(e)); }
 }));
-$("cfgFlash").addEventListener("click", () => import("./stories.js?v=154").then((m) => {
+$("cfgFlash").addEventListener("click", () => import("./stories.js?v=155").then((m) => {
   m.abrirConfigFlash();
   const f = $("folhaLista"); const volta = () => { f?.removeEventListener("fechada", volta); setTimeout(pintarConfig, 60); }; f?.addEventListener("fechada", volta);
 }));
-$("cfgInsights").addEventListener("click", () => import("./insights.js?v=146").then((m) => m.abrirInsights()));
+$("cfgInsights").addEventListener("click", () => import("./insights.js?v=147").then((m) => m.abrirInsights()));
 $("cfgGosto").addEventListener("click", async () => {
   if (!await confirmarHF({ titulo: "Recomeçar o seu Principais?", texto: "O Diário esquece o que aprendeu sobre o seu gosto neste aparelho e volta a mostrar o que está em alta.", ok: "Recomeçar", icone: "alerta", cor: "normal" })) return;
   try { localStorage.removeItem("hf-gosto"); } catch {}
@@ -93,7 +94,7 @@ $("cfgGosto").addEventListener("click", async () => {
 });
 
 // Verificação: tela completa (verificacao.js) com situação, requisitos e o pedido em passos.
-function solicitarVerificacao() { import("./verificacao.js?v=140").then((m) => m.abrirVerificacao({ aoMudar: pintarConfig })); }
+function solicitarVerificacao() { import("./verificacao.js?v=141").then((m) => m.abrirVerificacao({ aoMudar: pintarConfig })); }
 
 async function abrirContas(tipo) {
   const bloqueados = tipo === "bloqueados";
@@ -142,7 +143,7 @@ $("cfgSocialVis").addEventListener("click", async (e) => {
   dados.socialVisibilidade = b.dataset.valor;
   pintarConfig();
   try {
-    await fb.setDoc(fb.doc(fb.db, "perfis_publicos", eu.uid), { uid: eu.uid, socialVisibilidade: b.dataset.valor }, { merge: true });
+    await salvarPerfil({ socialVisibilidade: b.dataset.valor });
     perfis.delete(eu.uid);
     // Esconde (ou mostra de novo) os vínculos para quem é de fora, nas regras (social-vis.js).
     import("./social-vis.js?v=1").then((m) => m.sincronizarSocial(fb.db, eu.uid, { socialVisibilidade: b.dataset.valor })).catch(() => {});
@@ -203,7 +204,7 @@ $("endSalvar").addEventListener("click", async () => {
     const usarNoPerfil = $("endUsarPerfil").checked;
     await fb.setDoc(refUsuario, { endereco: { ...e, atualizadoEm: fb.serverTimestamp() }, ...(usarNoPerfil ? local : {}) }, { merge: true });
     if (usarNoPerfil) {
-      await gravarComLocal((d) => fb.setDoc(fb.doc(fb.db, "perfis_publicos", eu.uid), d, { merge: true }), { uid: eu.uid, ...local }, NOVOS.perfil);
+      await salvarPerfil(local);
       Object.assign(dados, local);
       perfis.delete(eu.uid);
     }

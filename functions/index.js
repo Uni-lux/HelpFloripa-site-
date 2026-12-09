@@ -545,3 +545,13 @@ export const verificacao = onCall({ region: REGIAO, maxInstances: 10, concurrenc
   try { return await acaoVerificacao(db, req.auth, req.data); }
   catch (e) { if (e instanceof HttpsError) throw e; logger.error("verificacao", req.data?.acao, e?.message || e); throw new HttpsError("internal", "Não foi possível agora. Tente de novo."); }
 });
+
+// ---------------------------------------------------------------
+// PERFIL PÚBLICO (09/12/2026): salvar o perfil público e o @ (reserva e libera na mesma gravação) e desativar/reativar
+// a conta (functions/perfil.js). As regras deixam a pessoa gravar só o "online agora" e apagar o próprio perfil.
+// ---------------------------------------------------------------
+import { acaoPerfil } from "./perfil.js";
+export const perfil = onCall({ region: REGIAO, maxInstances: 20, concurrency: 40, memory: "512MiB" }, async (req) => {
+  try { return await acaoPerfil(db, req.auth, req.data); }
+  catch (e) { if (e instanceof HttpsError) throw e; logger.error("perfil", req.data?.acao, e?.message || e); throw new HttpsError("internal", "Não foi possível agora. Tente de novo."); }
+});
