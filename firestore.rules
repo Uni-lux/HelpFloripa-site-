@@ -2741,16 +2741,13 @@ service cloud.firestore {
       function notaOk(d) {
         return d.nota is int && d.nota >= 1 && d.nota <= 5;
       }
-      // Cada nota muda junto o resumo da publicação (diario_notas/{postId}); as regras do resumo conferem a conta.
-      function resumoJunto(postId) {
-        let r = /databases/$(database)/documents/diario_notas/$(postId);
-        return existsAfter(r)
-            && getAfter(r).data.get('soma', 0) != (exists(r) ? get(r).data.get('soma', 0) : 0);
-      }
+      // O resumo da publicação (diario_notas/{postId}) é o servidor que sobe (functions/contadores.js), a partir das
+      // notas com srv: true.
 
       allow create: if logado()
                     && emailOk()
-                    && request.resource.data.keys().hasOnly(['postId', 'uid', 'postAutorId', 'nota', 'criadoEm', 'origem'])
+                    && request.resource.data.keys().hasOnly(['postId', 'uid', 'postAutorId', 'nota', 'criadoEm', 'origem', 'srv'])
+                    && request.resource.data.srv == true
                     && (!('origem' in request.resource.data) || request.resource.data.origem in ['principais', 'seguindo', 'amigos', 'perfil', 'link', 'tag', 'salvos'])
                     && request.resource.data.uid == request.auth.uid
                     && id == request.resource.data.postId + '_' + request.auth.uid
@@ -2759,21 +2756,18 @@ service cloud.firestore {
                     // pode dar estrelas na própria publicação ("se curtir")
                     && notaOk(request.resource.data)
                     && !bloqueioEntre(request.auth.uid, request.resource.data.postAutorId)
-                    && request.resource.data.criadoEm == request.time
-                    && resumoJunto(request.resource.data.postId);
+                    && request.resource.data.criadoEm == request.time;
 
       allow update: if logado()
                     && emailOk()
                     && resource.data.uid == request.auth.uid
-                    && mudou().hasOnly(['nota', 'atualizadoEm'])
+                    && mudou().hasOnly(['nota', 'atualizadoEm', 'srv'])
+                    && request.resource.data.get('srv', false) == true
                     && notaOk(request.resource.data)
-                    && request.resource.data.atualizadoEm == request.time
-                    && resumoJunto(resource.data.postId);
+                    && request.resource.data.atualizadoEm == request.time;
 
-      // Tirar a nota: tira junto do resumo. Publicação que já não existe: apaga sem resumo (limpeza de conta).
-      allow delete: if logado() && resource.data.uid == request.auth.uid
-                    && (resumoJunto(resource.data.postId)
-                        || !exists(/databases/$(database)/documents/diario/$(resource.data.postId)));
+      // Tirar a nota: o servidor desconta do resumo (nota de antes, sem srv, ganha a marca antes num update).
+      allow delete: if logado() && resource.data.uid == request.auth.uid;
     }
 
     // ===================================================
@@ -2946,14 +2940,12 @@ service cloud.firestore {
     // VOTOS DAS ENQUETES: enquete_votos/{alvo}_{uid} — alvo = tipo + "_" + itemId (tipo d = publicação, f = flash).
     // fimEm (opcional) = o mesmo fim da enquete; votar só até o fim.
     // Um voto por pessoa, sem trocar. A contagem fica dividida em 10 pedaços (enquete_contas/{alvo}_{fatia},
-    // ver abaixo): o voto leva a fatia (0–9) e o pedaço dela sobe +1 na MESMA gravação.
+    // ver abaixo): o voto leva a fatia (0–9) e srv: true, e o servidor sobe o pedaço (functions/contadores.js).
     // ===================================================
-    // A contagem da opção do voto sobe exatamente 1 no pedaço escolhido (votos públicos e anônimos).
-    function fatiaSobe(d) {
-      let pedaco = /databases/$(database)/documents/enquete_contas/$(d.alvo + '_' + string(d.fatia));
-      let k = 'n' + string(d.opcao);
-      return d.fatia is int && d.fatia >= 0 && d.fatia < 10
-          && getAfter(pedaco).data.get(k, 0) == (exists(pedaco) ? get(pedaco).data.get(k, 0) : 0) + 1;
+    // A contagem (enquete_contas/{alvo}_{fatia}) é o servidor que sobe (functions/contadores.js), a partir do voto
+    // com srv: true. fatia (0–9, opcional) = o pedaço escolhido pelo aparelho.
+    function votoSrvOk(d) {
+      return d.srv == true && (!('fatia' in d) || (d.fatia is int && d.fatia >= 0 && d.fatia < 10));
     }
     match /enquete_votos/{id} {
       // Em quem cada um votou: só a pessoa e o autor da enquete (autorId no voto, conferido na criação) e a moderação.
@@ -2965,7 +2957,7 @@ service cloud.firestore {
           ? /databases/$(database)/documents/diario/$(d.itemId)
           : /databases/$(database)/documents/stories/$(d.itemId);
         let e = get(doc).data.enquete;
-        return d.keys().hasOnly(['alvo', 'tipo', 'itemId', 'uid', 'opcao', 'fatia', 'fimEm', 'criadoEm', 'autorId'])
+        return d.keys().hasOnly(['alvo', 'tipo', 'itemId', 'uid', 'opcao', 'fatia', 'fimEm', 'criadoEm', 'autorId', 'srv'])
             && d.uid == request.auth.uid
             && d.get('autorId', get(doc).data.autorId) == get(doc).data.autorId
             && d.tipo in ['d', 'f']
@@ -2978,7 +2970,7 @@ service cloud.firestore {
             // depois do fim não dá mais para votar; o voto leva o fim junto (as notificações do resultado usam)
             && (!('fimEm' in e) || request.time < e.fimEm)
             && (!('fimEm' in d) || ('fimEm' in e && d.fimEm == e.fimEm))
-            && fatiaSobe(d);
+            && votoSrvOk(d);
       }
       // Voto único: depois de votar não dá para trocar nem tirar (a limpeza de contas apaga pelo servidor).
       allow create: if logado() && votoOk() && request.resource.data.criadoEm == request.time && !sancionado(request.auth.uid);
@@ -2987,7 +2979,7 @@ service cloud.firestore {
 
     // ===================================================
     // ENQUETE ANÔNIMA: o voto fica em enquete_anon/{alvo}_{uid} (ninguém lista; só a própria pessoa lê o dela)
-    // e a contagem nos mesmos pedaços enquete_contas/{alvo}_{fatia}, que sobem +1 na MESMA gravação do voto.
+    // e a contagem nos mesmos pedaços enquete_contas/{alvo}_{fatia}, que o servidor sobe a partir do voto.
     // Assim nem o autor da enquete sabe quem votou em quê.
     // ===================================================
     match /enquete_anon/{id} {
@@ -2997,7 +2989,7 @@ service cloud.firestore {
           ? /databases/$(database)/documents/diario/$(d.itemId)
           : /databases/$(database)/documents/stories/$(d.itemId);
         let e = get(doc).data.enquete;
-        return d.keys().hasOnly(['alvo', 'tipo', 'itemId', 'uid', 'opcao', 'fatia', 'fimEm', 'criadoEm'])
+        return d.keys().hasOnly(['alvo', 'tipo', 'itemId', 'uid', 'opcao', 'fatia', 'fimEm', 'criadoEm', 'srv'])
             && d.uid == request.auth.uid && d.criadoEm == request.time
             && d.tipo in ['d', 'f']
             && d.itemId is string && d.itemId.matches('^[A-Za-z0-9]{1,64}$')
@@ -3007,8 +2999,7 @@ service cloud.firestore {
             && e.get('anonima', false) == true
             && (!('fimEm' in e) || request.time < e.fimEm)
             && (!('fimEm' in d) || ('fimEm' in e && d.fimEm == e.fimEm))
-            // a contagem da opção sobe exatamente 1 junto com o voto
-            && fatiaSobe(d);
+            && votoSrvOk(d);
       }
       allow get: if logado() && id.matches('.*_' + request.auth.uid);
       // listar só os próprios votos (o resultado chega nas notificações de quem votou)
@@ -3016,30 +3007,12 @@ service cloud.firestore {
       allow create: if logado() && !sancionado(request.auth.uid) && votoAnonOk();
       allow update, delete: if false;
     }
-    // CONTAGEM DAS ENQUETES em 10 pedaços: enquete_contas/{alvo}_{fatia} = { n0..n3 } (fatia 0–9). Cada voto sobe
-    // 1 pedaço sorteado: um documento só aguentava ~1 voto por segundo; assim a enquete aguenta ~10× mais, e ler o
-    // resultado custa no máximo 10 leituras, com quantos votos for. Só sobe junto com o voto de quem grava
-    // (público em enquete_votos ou anônimo em enquete_anon), na fatia do voto, +1 na opção dele.
+    // CONTAGEM DAS ENQUETES em 10 pedaços: enquete_contas/{alvo}_{fatia} = { n0..n3 } (fatia 0–9). Ler o resultado
+    // custa no máximo 10 leituras, com quantos votos for. Quem sobe é o servidor (functions/contadores.js).
     match /enquete_contas/{cid} {
       allow read: if logado();
-      function partes() { return cid.split('_'); }
-      function votoEm(colecao) { return /databases/$(database)/documents/$(colecao)/$(partes()[0] + '_' + partes()[1] + '_' + request.auth.uid); }
-      function votoDeAgora() {
-        return !exists(votoEm('enquete_anon')) && existsAfter(votoEm('enquete_anon')) ? votoEm('enquete_anon') : votoEm('enquete_votos');
-      }
-      function chaveDoVoto() { return 'n' + string(getAfter(votoDeAgora()).data.opcao); }
-      function pedacoDoVoto() {
-        return cid.matches('^[df]_[A-Za-z0-9]{1,64}_[0-9]$')
-            && !exists(votoDeAgora()) && existsAfter(votoDeAgora())
-            && string(getAfter(votoDeAgora()).data.fatia) == partes()[2];
-      }
-      allow create: if logado() && pedacoDoVoto()
-                    && request.resource.data.keys().hasOnly([chaveDoVoto()])
-                    && request.resource.data[chaveDoVoto()] == 1;
-      allow update: if logado() && pedacoDoVoto()
-                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly([chaveDoVoto()])
-                    && request.resource.data[chaveDoVoto()] == resource.data.get(chaveDoVoto(), 0) + 1;
-      allow delete: if false;
+      // Só o servidor grava (functions/contadores.js).
+      allow write: if false;
     }
 
     // ===================================================
@@ -3185,30 +3158,8 @@ service cloud.firestore {
     match /diario_notas/{postId} {
       allow read: if logado();
 
-      function minhaNota() { return /databases/$(database)/documents/curtidas/$(postId + '_' + request.auth.uid); }
-      function contaCerta() {
-        let a = exists(minhaNota()) ? get(minhaNota()).data.nota : 0;
-        let d = existsAfter(minhaNota()) ? getAfter(minhaNota()).data.nota : 0;
-        let r = resource == null ? {} : resource.data;
-        let n = request.resource.data;
-        return a != d
-            && n.keys().hasOnly(['total', 'soma', 'n1', 'n2', 'n3', 'n4', 'n5'])
-            && n.get('total', 0) == r.get('total', 0) + (d > 0 ? 1 : 0) - (a > 0 ? 1 : 0)
-            && n.get('soma', 0) == r.get('soma', 0) + d - a
-            && n.get('n1', 0) == r.get('n1', 0) + (d == 1 ? 1 : 0) - (a == 1 ? 1 : 0)
-            && n.get('n2', 0) == r.get('n2', 0) + (d == 2 ? 1 : 0) - (a == 2 ? 1 : 0)
-            && n.get('n3', 0) == r.get('n3', 0) + (d == 3 ? 1 : 0) - (a == 3 ? 1 : 0)
-            && n.get('n4', 0) == r.get('n4', 0) + (d == 4 ? 1 : 0) - (a == 4 ? 1 : 0)
-            && n.get('n5', 0) == r.get('n5', 0) + (d == 5 ? 1 : 0) - (a == 5 ? 1 : 0);
-      }
-      allow create, update: if logado() && contaCerta();
-      // Recalcular (moderação): números inteiros, sem campo estranho.
-      allow create, update: if podeModerar()
-                    && request.resource.data.keys().hasOnly(['total', 'soma', 'n1', 'n2', 'n3', 'n4', 'n5'])
-                    && request.resource.data.total is int && request.resource.data.soma is int
-                    && request.resource.data.n1 is int && request.resource.data.n2 is int && request.resource.data.n3 is int
-                    && request.resource.data.n4 is int && request.resource.data.n5 is int;
-      allow delete: if podeModerar();
+      // Só o servidor grava (functions/contadores.js; recalcular = função moderacao).
+      allow write: if false;
     }
 
     // =====================================================
@@ -3561,8 +3512,8 @@ service cloud.firestore {
     // neg_visitas/{negocio}_{uid}_{dia}: uma por pessoa, por negócio, por dia (horário de Brasília).
     //   Só a própria pessoa lê. Guarda a origem, a hora e o que ela fez (WhatsApp, rota, site...).
     // neg_stats/{negocio}_{dia}: os números do dia, que só o dono do negócio lê.
-    //   Cada número só sobe +1 na MESMA gravação em que a visita nasce ou ganha uma ação nova:
-    //   ninguém infla as contas, e o dono não vê QUEM visitou (só quantos).
+    //   Desde 09/12/2026 quem sobe os números é o servidor (functions/contadores.js), a partir da visita (srv: true):
+    //   ninguém infla as contas (uma visita por pessoa por dia) e o dono não vê QUEM visitou (só quantos).
     // =====================================================
     function diaBR() {
       let t = request.time - duration.value(3, 'h');
@@ -3571,39 +3522,30 @@ service cloud.firestore {
     function horaBR() {
       return (request.time.hours() + 21) % 24;
     }
-    function caminhoStats(negocioId, dia) {
-      return /databases/$(database)/documents/neg_stats/$(negocioId + '_' + dia);
-    }
-    function caminhoVisita(negocioId, dia) {
-      return /databases/$(database)/documents/neg_visitas/$(negocioId + '_' + request.auth.uid + '_' + dia);
-    }
-
     match /neg_visitas/{id} {
       function visitaNova() {
         let d = request.resource.data;
-        let st = caminhoStats(d.negocioId, d.dia);
-        return d.keys().hasOnly(['negocioId', 'uid', 'dia', 'hora', 'origem', 'acoes', 'itens'])
+        return d.keys().hasOnly(['negocioId', 'uid', 'dia', 'hora', 'origem', 'acoes', 'itens', 'srv'])
+            && d.srv == true
             && d.uid == request.auth.uid
             && d.negocioId is string && d.negocioId.size() <= 60
             && d.dia == diaBR() && d.hora == horaBR()
             && id == d.negocioId + '_' + request.auth.uid + '_' + d.dia
             && d.origem in ['vitrine', 'busca', 'explorar', 'inicio', 'perfil', 'link', 'flash', 'mensagens', 'outro']
             && d.acoes == [] && d.itens == []
-            && get(/databases/$(database)/documents/negocios/$(d.negocioId)).data.donoId != request.auth.uid
-            && getAfter(st).data.v == (exists(st) ? get(st).data.v : 0) + 1;
+            && get(/databases/$(database)/documents/negocios/$(d.negocioId)).data.donoId != request.auth.uid;
       }
       // Uma ação nova (cada uma conta uma vez por pessoa no dia) ou um item visto (prato, produto, imóvel).
+      // srv: true pode entrar junto (visita de antes, do mesmo dia, passa a ser contada pelo servidor).
       function novoNaLista(campo, max) {
         let d = request.resource.data;
         let x = d[campo][d[campo].size() - 1];
-        let st = caminhoStats(resource.data.negocioId, resource.data.dia);
-        let mapa = campo == 'acoes' ? 'a' : 'it';
-        return d.diff(resource.data).affectedKeys().hasOnly([campo])
+        return d.diff(resource.data).affectedKeys().hasOnly([campo, 'srv'])
+            && d.get('srv', false) == true
             && d[campo].size() <= max
             && d[campo] == resource.data[campo].concat([x])
             && !(x in resource.data[campo])
-            && (campo == 'acoes' ? acaoValida(x) : itemValido(x))
-            && getAfter(st).data[mapa].get(x, 0) == get(st).data[mapa].get(x, 0) + 1;
+            && (campo == 'acoes' ? acaoValida(x) : itemValido(x));
       }
       function acaoValida(x) {
         return x in ['whats', 'mensagem', 'orcamento', 'pedido', 'rota', 'site', 'instagram', 'compartilhar', 'cupom', 'avaliar'];
@@ -3620,43 +3562,9 @@ service cloud.firestore {
     }
 
     match /neg_stats/{id} {
-      function statsNovo() {
-        let d = request.resource.data;
-        let vis = caminhoVisita(d.negocioId, d.dia);
-        let va = getAfter(vis).data;
-        return d.keys().hasOnly(['negocioId', 'donoId', 'dia', 'v', 'o', 'h', 'a', 'it'])
-            && id == d.negocioId + '_' + d.dia
-            && d.donoId == get(/databases/$(database)/documents/negocios/$(d.negocioId)).data.donoId
-            && !exists(vis) && va.dia == d.dia
-            && d.v == 1
-            && d.o.keys().hasOnly([va.origem]) && d.o[va.origem] == 1
-            && d.h.keys().hasOnly([string(va.hora)]) && d.h[string(va.hora)] == 1
-            && d.a == {} && d.it == {};
-      }
-      function maisUmNoMapa(d, r, mapa, x) {
-        return d[mapa].diff(r[mapa]).affectedKeys().hasOnly([x]) && d[mapa][x] == r[mapa].get(x, 0) + 1;
-      }
-      function statsMais() {
-        let d = request.resource.data;
-        let r = resource.data;
-        let k = d.diff(r).affectedKeys();
-        let vis = caminhoVisita(r.negocioId, r.dia);
-        return (k.hasOnly(['v', 'o', 'h'])
-                && !exists(vis) && getAfter(vis).data.dia == r.dia
-                && d.v == r.v + 1
-                && maisUmNoMapa(d, r, 'o', getAfter(vis).data.origem)
-                && maisUmNoMapa(d, r, 'h', string(getAfter(vis).data.hora)))
-            || (k.hasOnly(['a'])
-                && getAfter(vis).data.acoes.size() == get(vis).data.acoes.size() + 1
-                && maisUmNoMapa(d, r, 'a', getAfter(vis).data.acoes[getAfter(vis).data.acoes.size() - 1]))
-            || (k.hasOnly(['it'])
-                && getAfter(vis).data.itens.size() == get(vis).data.itens.size() + 1
-                && maisUmNoMapa(d, r, 'it', getAfter(vis).data.itens[getAfter(vis).data.itens.size() - 1]));
-      }
       allow read: if logado() && (resource.data.donoId == request.auth.uid || podeModerar());
-      allow create: if logado() && statsNovo();
-      allow update: if logado() && statsMais();
-      allow delete: if false;
+      // Só o servidor grava (functions/contadores.js).
+      allow write: if false;
     }
 
 

@@ -6,9 +6,9 @@
 // Dados: neg_stats (estat-negocio.js), avaliacoes, reclamacoes e anuncios.
 // Abrir: abrirInsightsNegocio(negocio, { aoEditar }) · negocios.html?insights=ID
 // =====================================================
-import { $, el, icone, fb, eu, dados, toast, numero, criarFolha, abrirFolha, urlSegura, pintarAvatar } from "./rede.js?v=181";
+import { $, el, icone, fb, eu, dados, toast, numero, criarFolha, abrirFolha, urlSegura, pintarAvatar } from "./rede.js?v=182";
 import { lerPlano, ehPago, abrirPlanos } from "./planos.js?v=36";
-import { lerStats, listaDias, somarPeriodo, dataDoDia, chaveItem, chaveAnuncio, ORIGENS, ACOES, CONTATOS } from "./estat-negocio.js?v=1";
+import { lerStats, listaDias, somarPeriodo, dataDoDia, chaveItem, chaveAnuncio, ORIGENS, ACOES, CONTATOS } from "./estat-negocio.js?v=2";
 import { baixarPlanilhaMulti } from "./planilha.js?v=5";
 
 const PERIODOS = [[7, "7 dias"], [30, "30 dias"], [90, "90 dias"]];

@@ -546,31 +546,29 @@ await t("diário: recusa foto de outro site no meio", () => assertFails(publicar
 await t("diário: a primeira tem que ser a mesma da capa (mediaUrl)", () => assertFails(publicar("dono", { mediaUrl: fP(4), mediaTipo: "image", midias: [fP(9), fP(5)] })));
 await t("diário: uma foto só continua igual (sem midias)", () => assertSucceeds(publicar("dono", { mediaUrl: fP(4), mediaTipo: "image" })));
 await semRegras((db) => setDoc(doc(db, "diario", "pEdu"), { autorId: "edu", nome: "Edu", texto: "oi", criadoEm: antigo }));
-// Estrelas: a nota e o resumo da publicação (diario_notas) mudam juntos, na conta exata.
-async function estrela(quem, postId, autor, nota, antes = 0, resumo = null) {
-  const db = ctx(quem), b = writeBatch(db), ref = doc(db, "curtidas", `${postId}_${quem}`);
-  if (!nota) b.delete(ref);
-  else if (antes) b.update(ref, { nota, atualizadoEm: serverTimestamp() });
-  else b.set(ref, { postId, uid: quem, postAutorId: autor, nota, criadoEm: serverTimestamp() });
-  const conta = resumo || { total: increment((nota ? 1 : 0) - (antes ? 1 : 0)), soma: increment(nota - antes), ...(antes ? { ["n" + antes]: increment(-1) } : {}), ...(nota ? { ["n" + nota]: increment(1) } : {}) };
-  if (resumo !== false) b.set(doc(db, "diario_notas", postId), conta, { merge: true });
-  return b.commit();
+// Estrelas: o aparelho grava só a nota (srv: true); o resumo (diario_notas) é o servidor que sobe (contadores.js).
+async function estrela(quem, postId, autor, nota, antes = 0, extra = {}) {
+  const ref = doc(ctx(quem), "curtidas", `${postId}_${quem}`);
+  if (!nota) return deleteDoc(ref);
+  if (antes) return updateDoc(ref, { nota, srv: true, atualizadoEm: serverTimestamp(), ...extra });
+  return setDoc(ref, { postId, uid: quem, postAutorId: autor, nota, srv: true, criadoEm: serverTimestamp(), ...extra });
 }
-const resumoEdu = async () => (await getDoc(doc(ctx("bia"), "diario_notas", "pEdu"))).data();
-await t("estrelas: dá estrelas na própria publicação (com o resumo)", () => assertSucceeds(estrela("edu", "pEdu", "edu", 5)));
+await t("estrelas: dá estrelas na própria publicação", () => assertSucceeds(estrela("edu", "pEdu", "edu", 5)));
 await t("estrelas: não finge que é de outra pessoa (autor errado)", () => assertFails(estrela("bia", "pEdu", "bia", 5)));
 await t("estrelas: outra pessoa dá 4", () => assertSucceeds(estrela("bia", "pEdu", "edu", 4)));
-await t("estrelas: resumo certo (2 notas, soma 9, um 5 e um 4)", async () => { const r = await resumoEdu(); if (!(r.total === 2 && r.soma === 9 && r.n5 === 1 && r.n4 === 1)) throw new Error(JSON.stringify(r)); });
-await t("estrelas: sem mexer no resumo é recusado", () => assertFails(estrela("ana", "pEdu", "edu", 3, 0, false)));
-await t("estrelas: resumo inflado é recusado (+10 notas)", () => assertFails(estrela("ana", "pEdu", "edu", 3, 0, { total: increment(10), soma: increment(30), n3: increment(10) })));
-await t("estrelas: resumo na estrela errada é recusado", () => assertFails(estrela("ana", "pEdu", "edu", 3, 0, { total: increment(1), soma: increment(3), n5: increment(1) })));
-await t("estrelas: troca de 4 para 2 (sai do 4, entra no 2)", async () => { await assertSucceeds(estrela("bia", "pEdu", "edu", 2, 4)); const r = await resumoEdu(); if (!(r.total === 2 && r.soma === 7 && r.n4 === 0 && r.n2 === 1)) throw new Error(JSON.stringify(r)); });
-await t("estrelas: tirar a nota tira do resumo", async () => { await assertSucceeds(estrela("bia", "pEdu", "edu", 0, 2)); const r = await resumoEdu(); if (!(r.total === 1 && r.soma === 5 && r.n2 === 0)) throw new Error(JSON.stringify(r)); });
-await t("estrelas: mexer no resumo sem dar nota é recusado", () => assertFails(setDoc(doc(ctx("ana"), "diario_notas", "pEdu"), { total: increment(1), soma: increment(5), n5: increment(1) }, { merge: true })));
-await t("estrelas: a moderação recalcula o resumo", () => assertSucceeds(setDoc(doc(ctx("mod"), "diario_notas", "pEdu"), { total: 1, soma: 5, n1: 0, n2: 0, n3: 0, n4: 0, n5: 1 })));
-await t("estrelas: usuário comum não recalcula", () => assertFails(setDoc(doc(ctx("ana"), "diario_notas", "pEdu"), { total: 9, soma: 45, n1: 0, n2: 0, n3: 0, n4: 0, n5: 9 })));
+await t("estrelas: nota nova sem srv é recusada (o servidor não contaria)", () => assertFails(setDoc(doc(ctx("ana"), "curtidas", "pEdu_ana"), { postId: "pEdu", uid: "ana", postAutorId: "edu", nota: 3, criadoEm: serverTimestamp() })));
+await t("estrelas: nota 6 é recusada", () => assertFails(estrela("ana", "pEdu", "edu", 6)));
+await t("estrelas: troca de 4 para 2", () => assertSucceeds(estrela("bia", "pEdu", "edu", 2, 4)));
+await t("estrelas: trocar sem srv é recusado", () => assertFails(updateDoc(doc(ctx("bia"), "curtidas", "pEdu_bia"), { nota: 3, srv: false, atualizadoEm: serverTimestamp() })));
+await t("estrelas: tira a nota", () => assertSucceeds(estrela("bia", "pEdu", "edu", 0, 2)));
+await t("estrelas: ninguém mexe no resumo (só o servidor)", () => assertFails(setDoc(doc(ctx("ana"), "diario_notas", "pEdu"), { total: increment(1), soma: increment(5), n5: increment(1) }, { merge: true })));
+await t("estrelas: nem a moderação grava o resumo direto (recalcular = função)", () => assertFails(setDoc(doc(ctx("mod"), "diario_notas", "pEdu"), { total: 1, soma: 5, n1: 0, n2: 0, n3: 0, n4: 0, n5: 1 })));
+await t("estrelas: todos leem o resumo", () => assertSucceeds(getDoc(doc(ctx("bia"), "diario_notas", "pEdu"))));
+await semRegras(async (db) => { await setDoc(doc(db, "curtidas", "pAnt_ana"), { postId: "pEdu", uid: "ana", postAutorId: "edu", nota: 4 }); });
+await t("estrelas: nota de antes (sem srv) ganha a marca antes de sair", async () => { await assertSucceeds(updateDoc(doc(ctx("ana"), "curtidas", "pAnt_ana"), { srv: true, atualizadoEm: serverTimestamp() })); await assertSucceeds(deleteDoc(doc(ctx("ana"), "curtidas", "pAnt_ana"))); });
 await semRegras(async (db) => { await setDoc(doc(db, "curtidas", "pSumiu_ana"), { postId: "pSumiu", uid: "ana", postAutorId: "edu", nota: 4 }); });
-await t("estrelas: nota de publicação que já não existe sai sem resumo (limpeza de conta)", () => assertSucceeds(deleteDoc(doc(ctx("ana"), "curtidas", "pSumiu_ana"))));
+await t("estrelas: nota de publicação que já não existe sai (limpeza de conta)", () => assertSucceeds(deleteDoc(doc(ctx("ana"), "curtidas", "pSumiu_ana"))));
+await t("estrelas: outra pessoa não apaga a nota", () => assertFails(deleteDoc(doc(ctx("bia"), "curtidas", "pEdu_edu"))));
 await t("diário: salvar publicação fica na própria conta", () => assertSucceeds(setDoc(doc(ctx("bia"), "usuarios", "bia"), { salvos: ["p1"] }, { merge: true })));
 
 // Comentários: quem pode comentar, comentário fixado e reações.
@@ -857,12 +855,10 @@ await t("enquete: publicação com enquete (3 opções)", () => assertSucceeds(p
 await t("enquete: com 1 opção é recusada", () => assertFails(publicar2("edu", { enquete: { pergunta: "?", opcoes: ["Só uma"] } })));
 await t("enquete: com 5 opções é recusada", () => assertFails(publicar2("edu", { enquete: { pergunta: "?", opcoes: ["a", "b", "c", "d", "e"] } })));
 await t("enquete: opção com mais de 40 letras é recusada", () => assertFails(publicar2("edu", { enquete: { pergunta: "?", opcoes: ["a", "x".repeat(41)] } })));
-// Voto + o pedaço da contagem (enquete_contas/{alvo}_{fatia}) subindo na mesma gravação.
-const votoLote = (col, quem, opcao, item, tipo, { fatia = 3, pedaco = fatia, mexer = 1, chave = opcao, fimEm = null, contar = true, autorId = null } = {}) => {
-  const db = ctx(quem), b = writeBatch(db), alvo = `${tipo}_${item}`;
-  b.set(doc(db, col, `${alvo}_${quem}`), { alvo, tipo, itemId: item, uid: quem, opcao, fatia, ...(fimEm ? { fimEm } : {}), ...(autorId ? { autorId } : {}), criadoEm: serverTimestamp() });
-  if (contar) b.set(doc(db, "enquete_contas", `${alvo}_${pedaco}`), { ["n" + chave]: increment(mexer) }, { merge: true });
-  return b.commit();
+// Voto: o aparelho grava só o voto (srv: true, fatia 0–9); o pedaço da contagem é o servidor que sobe (contadores.js).
+const votoLote = (col, quem, opcao, item, tipo, { fatia = 3, fimEm = null, autorId = null, srv = true } = {}) => {
+  const alvo = `${tipo}_${item}`;
+  return setDoc(doc(ctx(quem), col, `${alvo}_${quem}`), { alvo, tipo, itemId: item, uid: quem, opcao, ...(fatia !== null ? { fatia } : {}), ...(fimEm ? { fimEm } : {}), ...(autorId ? { autorId } : {}), ...(srv !== null ? { srv } : {}), criadoEm: serverTimestamp() });
 };
 const voto = (quem, opcao, item = "pEnq", tipo = "d", op = {}) => votoLote("enquete_votos", quem, opcao, item, tipo, op);
 await t("voto: vota na opção 2 (com o autor da enquete)", () => assertSucceeds(voto("bia", 2, "pEnq", "d", { autorId: "dono" })));
@@ -870,21 +866,12 @@ await t("voto: autor errado no voto é recusado", () => assertFails(voto("ana", 
 await t("votos: o autor da enquete lista os votos", () => assertSucceeds(getDocs(query(collection(ctx("dono"), "enquete_votos"), where("alvo", "==", "d_pEnq"), where("autorId", "==", "dono")))));
 await t("votos: outra pessoa NÃO vê em quem cada um votou", async () => { await assertFails(getDocs(query(collection(ctx("edu"), "enquete_votos"), where("alvo", "==", "d_pEnq")))); await assertFails(getDoc(doc(ctx("edu"), "enquete_votos", "d_pEnq_bia"))); });
 await t("votos: a pessoa vê o próprio voto", async () => { await assertSucceeds(getDoc(doc(ctx("bia"), "enquete_votos", "d_pEnq_bia"))); await assertSucceeds(getDocs(query(collection(ctx("bia"), "enquete_votos"), where("uid", "==", "bia")))); });
-await t("contagem em pedaços: votar sem subir o pedaço é recusado", () => assertFails(voto("ana", 0, "pEnq", "d", { contar: false })));
-await t("contagem em pedaços: subir outro pedaço (não o da fatia do voto) é recusado", () => assertFails(voto("ana", 0, "pEnq", "d", { fatia: 2, pedaco: 5 })));
-await t("contagem em pedaços: fatia 10 (fora de 0–9) é recusada", () => assertFails(voto("ana", 0, "pEnq", "d", { fatia: 10 })));
-await t("contagem em pedaços: subir 2 é recusado", () => assertFails(voto("ana", 0, "pEnq", "d", { mexer: 2 })));
-await t("contagem em pedaços: subir outra opção é recusado", () => assertFails(voto("ana", 0, "pEnq", "d", { chave: 1 })));
-await t("contagem em pedaços: subir sem votar é recusado", () => assertFails(setDoc(doc(ctx("ana"), "enquete_contas", "d_pEnq_3"), { n0: increment(1) }, { merge: true })));
-await t("contagem em pedaços: contagem num documento só (sem fatia) é recusada", () => assertFails(setDoc(doc(ctx("ana"), "enquete_contas", "d_pEnq"), { n0: increment(1) }, { merge: true })));
-await t("contagem em pedaços: voto sem fatia é recusado", () => assertFails(setDoc(doc(ctx("ana"), "enquete_votos", "d_pEnq_ana"), { alvo: "d_pEnq", tipo: "d", itemId: "pEnq", uid: "ana", opcao: 0, criadoEm: serverTimestamp() })));
-await t("contagem em pedaços: votos em fatias diferentes somam certo", async () => {
-  await assertSucceeds(voto("edu", 2, "pEnq", "d", { fatia: 7 }));
-  let soma = 0;
-  await semRegras(async (db) => { for (let f = 0; f < 10; f++) { const x = await getDoc(doc(db, "enquete_contas", `d_pEnq_${f}`)); soma += x.exists() ? x.data().n2 || 0 : 0; } });
-  if (soma !== 2) throw new Error("n2 somado = " + soma);
-});
-await t("contagem em pedaços: todos leem os pedaços (consulta por id)", () => assertSucceeds(getDocs(query(collection(ctx("ana"), "enquete_contas"), where(documentId(), "in", ["d_pEnq_3", "d_pEnq_7", "d_pEnq_0"])))));
+await t("contagem: voto sem srv é recusado (o servidor não contaria)", () => assertFails(voto("ana", 0, "pEnq", "d", { srv: null })));
+await t("contagem: fatia 10 (fora de 0–9) é recusada", () => assertFails(voto("ana", 0, "pEnq", "d", { fatia: 10 })));
+await t("contagem: voto sem fatia vale (o servidor escolhe o pedaço)", () => assertSucceeds(voto("edu", 2, "pEnq", "d", { fatia: null })));
+await t("contagem: ninguém sobe o pedaço direto (só o servidor)", () => assertFails(setDoc(doc(ctx("ana"), "enquete_contas", "d_pEnq_3"), { n0: increment(1) }, { merge: true })));
+await semRegras((db) => setDoc(doc(db, "enquete_contas", "d_pEnq_3"), { n2: 1 }));
+await t("contagem: todos leem os pedaços (consulta por id)", () => assertSucceeds(getDocs(query(collection(ctx("ana"), "enquete_contas"), where(documentId(), "in", ["d_pEnq_3", "d_pEnq_7", "d_pEnq_0"])))));
 await t("voto: opção que não existe é recusada", () => assertFails(voto("ana", 3)));
 await t("voto: em nome de outra pessoa é recusado", () => assertFails(setDoc(doc(ctx("ana"), "enquete_votos", "d_pEnq_bia"), { alvo: "d_pEnq", tipo: "d", itemId: "pEnq", uid: "bia", opcao: 0, criadoEm: serverTimestamp() })));
 await t("voto único: não troca o voto", () => assertFails(updateDoc(doc(ctx("bia"), "enquete_votos", "d_pEnq_bia"), { opcao: 0 })));
@@ -924,13 +911,11 @@ await semRegras(async (db) => {
   await setDoc(doc(db, "diario", "pCaixa"), { autorId: "dono", nome: "Dono", texto: "Perguntem!", caixa: { pergunta: "Me pergunte algo", anonima: false }, criadoEm: antigo });
   await setDoc(doc(db, "diario", "pCaixaA"), { autorId: "dono", nome: "Dono", texto: "Perguntem!", caixa: { pergunta: "Anônimo", anonima: true }, criadoEm: antigo });
 });
-const votoAnon = (quem, opcao, mexer = 1, item = "pAnon", op = {}) => votoLote("enquete_anon", quem, opcao, item, "d", { mexer, ...op });
-await t("anônima: vota com a contagem subindo 1", () => assertSucceeds(votoAnon("bia", 1)));
-await t("anônima: segundo voto também conta (outra pessoa)", () => assertSucceeds(votoAnon("edu", 1)));
-await t("anônima: subir a contagem em 2 é recusado", () => assertFails(votoAnon("ana", 0, 2)));
-await t("anônima: votar sem mexer na contagem é recusado", () => assertFails(votoAnon("ana", 0, 1, "pAnon", { contar: false })));
-await t("anônima: subir o pedaço de outra fatia é recusado", () => assertFails(votoAnon("ana", 0, 1, "pAnon", { fatia: 1, pedaco: 2 })));
-await t("anônima: mexer na contagem sem votar é recusado", () => assertFails(setDoc(doc(ctx("ana"), "enquete_contas", "d_pAnon_3"), { n0: increment(1) }, { merge: true })));
+const votoAnon = (quem, opcao, item = "pAnon", op = {}) => votoLote("enquete_anon", quem, opcao, item, "d", op);
+await t("anônima: vota (só o voto, com srv)", () => assertSucceeds(votoAnon("bia", 1)));
+await t("anônima: segundo voto também vale (outra pessoa)", () => assertSucceeds(votoAnon("edu", 1)));
+await t("anônima: voto sem srv é recusado", () => assertFails(votoAnon("ana", 0, "pAnon", { srv: null })));
+await t("anônima: mexer na contagem é recusado (só o servidor)", () => assertFails(setDoc(doc(ctx("ana"), "enquete_contas", "d_pAnon_3"), { n0: increment(1) }, { merge: true })));
 await t("anônima: não vota duas vezes", () => assertFails(votoAnon("bia", 0)));
 await t("anônima: voto público (enquete_votos) é recusado", () => assertFails(voto("ana", 0, "pAnon")));
 await t("anônima: o autor não lista quem votou", () => assertFails(getDocs(query(collection(ctx("dono"), "enquete_anon"), where("alvo", "==", "d_pAnon")))));
@@ -938,7 +923,7 @@ await t("anônima: o autor não lê o voto de alguém", () => assertFails(getDoc
 await t("anônima: a pessoa lista os próprios votos", () => assertSucceeds(getDocs(query(collection(ctx("bia"), "enquete_anon"), where("uid", "==", "bia")))));
 await t("anônima: listar votos de outra pessoa é recusado", () => assertFails(getDocs(query(collection(ctx("ana"), "enquete_anon"), where("uid", "==", "bia")))));
 await t("anônima: a pessoa lê o próprio voto (e o que não existe)", async () => { await assertSucceeds(getDoc(doc(ctx("bia"), "enquete_anon", "d_pAnon_bia"))); await assertSucceeds(getDoc(doc(ctx("ana"), "enquete_anon", "d_pAnon_ana"))); });
-await t("anônima: todos leem a contagem", async () => { const s = await assertSucceeds(getDoc(doc(ctx("ana"), "enquete_contas", "d_pAnon_3"))); if (s.data().n1 !== 2) throw new Error("n1=" + s.data().n1); });
+await t("anônima: todos leem a contagem", () => assertSucceeds(getDoc(doc(ctx("ana"), "enquete_contas", "d_pAnon_3"))));
 await t("caixa: publicação com caixa de perguntas", () => assertSucceeds(publicar2("bia", { caixa: { pergunta: "Me pergunte", anonima: true } })));
 await t("caixa: sem dizer se é anônima é recusada", () => assertFails(publicar2("bia", { caixa: { pergunta: "Me pergunte" } })));
 await t("caixa: no flash", () => assertSucceeds(criarFlash(doc(ctx("ana"), "stories", "sCaixa"), { autorId: "ana", nome: "Ana", tipo: "imagem", midia: fotoS, caixa: { pergunta: "Pergunte", anonima: false, x: 0.5, y: 0.5 }, criadoEm: serverTimestamp() })));
@@ -1240,47 +1225,45 @@ await t("negócio: promoção e campos novos vazios valem", () => assertSucceeds
 
 const agoraBR = () => { const d = new Date(Date.now() - 3 * 3600e3); return { dia: `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, "0")}${String(d.getUTCDate()).padStart(2, "0")}`, hora: d.getUTCHours() }; };
 const NEG = "loja_delivery";
+// Desde 09/12/2026: o aparelho grava só a visita (srv: true) e as ações; os números do dia são do servidor (contadores.js).
 async function visitar(quem, origem = "vitrine", mexer = {}) {
   const { dia, hora } = agoraBR();
-  const db = ctx(quem), b = writeBatch(db);
-  const visita = { negocioId: NEG, uid: quem, dia, hora, origem, acoes: [], itens: [], ...(mexer.visita || {}) };
-  b.set(doc(db, "neg_visitas", mexer.idVisita || `${NEG}_${quem}_${dia}`), visita);
-  let existe = false; await semRegras(async (d0) => { existe = (await getDoc(doc(d0, "neg_stats", `${NEG}_${dia}`))).exists(); });
-  const st = doc(db, "neg_stats", `${NEG}_${dia}`);
-  if (mexer.semStats) {} else if (existe) b.update(st, { v: increment(mexer.mais || 1), [`o.${origem}`]: increment(1), [`h.${hora}`]: increment(1) });
-  else b.set(st, { negocioId: NEG, donoId: "loja", dia, v: mexer.mais || 1, o: { [origem]: 1 }, h: { [String(hora)]: 1 }, a: {}, it: {} });
-  return b.commit();
+  const visita = { negocioId: NEG, uid: quem, dia, hora, origem, acoes: [], itens: [], srv: true, ...(mexer.visita || {}) };
+  if (mexer.semSrv) delete visita.srv;
+  return setDoc(doc(ctx(quem), "neg_visitas", mexer.idVisita || `${NEG}_${quem}_${dia}`), visita);
 }
 async function agir(quem, campo, x, mexer = {}) {
   const { dia } = agoraBR();
-  const db = ctx(quem), b = writeBatch(db);
-  const ref = doc(db, "neg_visitas", `${NEG}_${quem}_${dia}`);
   let antes = []; await semRegras(async (d0) => { antes = (await getDoc(doc(d0, "neg_visitas", `${NEG}_${quem}_${dia}`))).data()?.[campo] || []; });
-  if (!mexer.semVisita) b.update(ref, { [campo]: [...antes, x] });
-  if (!mexer.semStats) b.update(doc(db, "neg_stats", `${NEG}_${dia}`), { [`${campo === "acoes" ? "a" : "it"}.${x}`]: increment(1) });
-  return b.commit();
+  return updateDoc(doc(ctx(quem), "neg_visitas", `${NEG}_${quem}_${dia}`), { [campo]: [...antes, x], ...(mexer.semSrv ? {} : { srv: true }), ...(mexer.extra || {}) });
 }
 await t("estatística: a pessoa confere a visita do dia que ainda não existe", () => assertSucceeds(getDoc(doc(ctx("ana"), "neg_visitas", `${NEG}_ana_${agoraBR().dia}`))));
-await t("estatística: cliente visita o negócio (visita + número do dia juntos)", () => assertSucceeds(visitar("ana", "busca")));
+await t("estatística: cliente visita o negócio (só a visita, com srv)", () => assertSucceeds(visitar("ana", "busca")));
 await t("estatística: a mesma pessoa no mesmo dia não conta de novo", () => assertFails(visitar("ana", "busca")));
-await t("estatística: outra pessoa visita (sobe para 2)", () => assertSucceeds(visitar("bia", "link")));
+await t("estatística: outra pessoa visita", () => assertSucceeds(visitar("bia", "link")));
 await t("estatística: o dono visitando o próprio negócio não conta", () => assertFails(visitar("loja")));
-await t("estatística: visita sem subir o número é recusada", () => assertFails(visitar("edu", "vitrine", { semStats: true })));
-await t("estatística: subir +2 numa visita é recusado", () => assertFails(visitar("edu", "vitrine", { mais: 2 })));
+await t("estatística: visita sem srv é recusada (o servidor não contaria)", () => assertFails(visitar("edu", "vitrine", { semSrv: true })));
 await t("estatística: dia errado é recusado", () => assertFails(visitar("edu", "vitrine", { visita: { dia: "20200101" } })));
 await t("estatística: hora errada é recusada", () => assertFails(visitar("edu", "vitrine", { visita: { hora: (agoraBR().hora + 5) % 24 } })));
 await t("estatística: origem desconhecida é recusada", () => assertFails(visitar("edu", "hacker")));
 await t("estatística: visita em nome de outra pessoa é recusada", () => assertFails(visitar("edu", "vitrine", { visita: { uid: "ana" } })));
-await t("estatística: inflar o número sozinho é recusado", () => assertFails(updateDoc(doc(ctx("edu"), "neg_stats", `${NEG}_${agoraBR().dia}`), { v: increment(1) })));
-await t("estatística: tocar no WhatsApp conta (ação + número juntos)", () => assertSucceeds(agir("ana", "acoes", "whats")));
-await t("estatística: a mesma ação no mesmo dia não conta de novo", () => assertFails(agir("ana", "acoes", "whats")));
-await t("estatística: outra ação (rota) conta", () => assertSucceeds(agir("ana", "acoes", "rota")));
-await t("estatística: ação sem subir o número é recusada", () => assertFails(agir("ana", "acoes", "site", { semStats: true })));
-await t("estatística: subir o número da ação sem a visita é recusado", () => assertFails(agir("ana", "acoes", "site", { semVisita: true })));
+await t("estatística: visita já com ações é recusada", () => assertFails(visitar("edu", "vitrine", { visita: { acoes: ["whats"] } })));
+await t("estatística: ninguém mexe nos números (só o servidor)", async () => {
+  await assertFails(setDoc(doc(ctx("edu"), "neg_stats", `${NEG}_${agoraBR().dia}`), { negocioId: NEG, donoId: "loja", dia: agoraBR().dia, v: 50, o: {}, h: {}, a: {}, it: {} }));
+  await semRegras((db) => setDoc(doc(db, "neg_stats", `${NEG}_${agoraBR().dia}`), { negocioId: NEG, donoId: "loja", dia: agoraBR().dia, v: 2, o: { busca: 1, link: 1 }, h: {}, a: {}, it: {} }));
+  await assertFails(updateDoc(doc(ctx("edu"), "neg_stats", `${NEG}_${agoraBR().dia}`), { v: increment(1) }));
+});
+await t("estatística: tocar no WhatsApp entra na visita", () => assertSucceeds(agir("ana", "acoes", "whats")));
+await t("estatística: a mesma ação no mesmo dia não entra de novo", () => assertFails(agir("ana", "acoes", "whats")));
+await t("estatística: outra ação (rota) entra", () => assertSucceeds(agir("ana", "acoes", "rota")));
+await t("estatística: ação mudando outro campo junto é recusada", () => assertFails(agir("ana", "acoes", "site", { extra: { origem: "link" } })));
 await t("estatística: ação desconhecida é recusada", () => assertFails(agir("ana", "acoes", "hackear")));
-await t("estatística: item visto (prato) conta", () => assertSucceeds(agir("bia", "itens", "p_x_bacon")));
+await t("estatística: item visto (prato) entra", () => assertSucceeds(agir("bia", "itens", "p_x_bacon")));
 await t("estatística: item com nome estranho é recusado", () => assertFails(agir("bia", "itens", "p_X Bacon!")));
-await t("estatística: o dono lê os números do negócio", async () => { const r = await assertSucceeds(getDocs(query(collection(ctx("loja"), "neg_stats"), where("donoId", "==", "loja")))); const d = r.docs[0].data(); if (d.v !== 2 || d.a.whats !== 1 || d.a.rota !== 1 || d.it.p_x_bacon !== 1 || d.o.busca !== 1 || d.o.link !== 1) throw new Error("números errados: " + JSON.stringify(d)); });
+await semRegras((db) => setDoc(doc(db, "neg_visitas", `${NEG}_edu_${agoraBR().dia}`), { negocioId: NEG, uid: "edu", dia: agoraBR().dia, hora: agoraBR().hora, origem: "vitrine", acoes: [], itens: [] }));
+await t("estatística: visita de antes (sem srv): ação sem srv é recusada", () => assertFails(agir("edu", "acoes", "site", { semSrv: true })));
+await t("estatística: visita de antes (sem srv) ganha srv junto com a ação", () => assertSucceeds(agir("edu", "acoes", "site")));
+await t("estatística: o dono lê os números do negócio", () => assertSucceeds(getDocs(query(collection(ctx("loja"), "neg_stats"), where("donoId", "==", "loja")))));
 await t("estatística: outra pessoa não lê os números", () => assertFails(getDocs(query(collection(ctx("bia"), "neg_stats"), where("donoId", "==", "loja")))));
 await t("estatística: o dono NÃO lê quem visitou", () => assertFails(getDoc(doc(ctx("loja"), "neg_visitas", `${NEG}_ana_${agoraBR().dia}`))));
 await t("estatística: a pessoa lê a própria visita", () => assertSucceeds(getDoc(doc(ctx("ana"), "neg_visitas", `${NEG}_ana_${agoraBR().dia}`))));

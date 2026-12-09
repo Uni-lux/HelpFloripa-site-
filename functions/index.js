@@ -477,3 +477,20 @@ export const moderacao = onCall({ region: REGIAO, maxInstances: 10, concurrency:
   try { return await acaoModeracao(db, req.auth, req.data); }
   catch (e) { if (e instanceof HttpsError) throw e; logger.error("moderacao", req.data?.acao, e?.message || e); throw new HttpsError("internal", "Não foi possível agora. Tente de novo."); }
 });
+
+// =====================================================
+// Contadores pelo servidor (09/12/2026): resumo das estrelas, contagem das enquetes e números dos negócios
+// (functions/contadores.js). O aparelho grava só a nota, o voto ou a visita; estes gatilhos sobem os números.
+// =====================================================
+import { onDocumentWritten } from "firebase-functions/v2/firestore";
+import { contarNota, contarVoto, contarVisita } from "./contadores.js";
+const OPC_CONTA = { region: REGIAO, maxInstances: 30, concurrency: 40 };
+const antesDepois = (ev) => [ev.data?.before?.exists ? ev.data.before.data() : null, ev.data?.after?.exists ? ev.data.after.data() : null];
+const contador = (nome, f) => async (ev) => {
+  try { const [a, d] = antesDepois(ev); await f(db, ev.id, a, d); }
+  catch (e) { logger.error(nome, ev.id, e?.message || e); }
+};
+export const contarEstrelas = onDocumentWritten({ ...OPC_CONTA, document: "curtidas/{id}" }, contador("contarEstrelas", contarNota));
+export const contarVotoEnquete = onDocumentWritten({ ...OPC_CONTA, document: "enquete_votos/{id}" }, contador("contarVotoEnquete", contarVoto));
+export const contarVotoAnonimo = onDocumentWritten({ ...OPC_CONTA, document: "enquete_anon/{id}" }, contador("contarVotoAnonimo", contarVoto));
+export const contarVisitaNegocio = onDocumentWritten({ ...OPC_CONTA, document: "neg_visitas/{id}" }, contador("contarVisitaNegocio", contarVisita));

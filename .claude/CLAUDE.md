@@ -3244,6 +3244,21 @@ chat da equipe).
   `t-moderacao-servidor.mjs` (31), t-guardados chama a função; `nav.mjs` sempre põe `__hfFuncoesEmulador = 5001`.
   Publicar: funções ANTES de mesclar (passo a passo em `_regras/LEIA-ME.md`). Se o emulador disser "Function not found"
   nas regras: `node trocar-regras.mjs main`. `t-guardados` "Publicar agora" falha (agendadas no perfil, sem relação).
+- **Contadores pelo servidor (09/12/2026, mesmo PR #269, MUDA REGRAS — não publicadas; 11 partes, 1258 testes; texto
+  129.686 → 125.828):** gatilhos `onDocumentWritten` em functions/index.js + `functions/contadores.js`: `contarEstrelas`
+  (curtidas → diario_notas), `contarVotoEnquete`/`contarVotoAnonimo` (enquete_votos/enquete_anon → enquete_contas/{alvo}_{fatia},
+  fatia do voto ou `fatiaDo` fixa pelo uid) e `contarVisitaNegocio` (neg_visitas → neg_stats; cria o dia com o donoId do
+  negócio; dono não conta). Só conta o que tem `srv: true` (antes ou depois): o site antigo conta sozinho e não conta de novo.
+  Cada evento uma vez: `servidor_eventos/{ev.id}` na mesma transação (TTL `expiraEm`, 7 dias; política de TTL opcional).
+  Nota apagada de publicação que não existe não recria o resumo (a limpeza de contas agora apaga a publicação ANTES das notas).
+  Site: `darEstrelas` (rede.js) grava só a nota com srv (nota de antes sem srv: update com srv e depois delete; recusado =
+  jeito antigo com o resumo), `comEsperado`/`ajustarResumoLocal` mostram a nota nova por 20 s até o servidor contar; voto
+  (`setDoc` com srv, reserva no lote antigo) e a tela soma o próprio voto se a contagem ainda não subiu (relê em 3 s);
+  estat-negocio.js visita/ação com srv (reserva no lote antigo). conta.js e limpeza-conta não descontam o que tem srv.
+  "Recalcular estrelas" = `moderacao` ação `recalcularEstrelas`. Regras: diario_notas, enquete_contas e neg_stats
+  `write: false`; curtidas/votos/visitas exigem `srv == true` (resumoJunto, contaCerta, fatiaSobe e as contas do neg_stats
+  saíram). Teste `t-contadores-servidor.mjs` (28). `t-diario` (2, perfil abre a lista) e `t-principais` (5) falham por
+  telas que mudaram antes.
 **AO COMEÇAR O PRÓXIMO CHAT (pedido dele em 13/11/2026): trazer logo de cara a listinha do que falta corrigir nas
 regras — `_regras/REGRAS-PENDENTES.md` (revisão completa das regras em 5 etapas, 12–13/11; prioridade: Flash "Amigos
 próximos"/"Ocultar de" só escondidos pelo app). Correções da revisão no PR #205 (partes 2, 3, 4, 6, 9, 10, 19, 20; 1053 testes).**

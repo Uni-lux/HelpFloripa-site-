@@ -2118,21 +2118,14 @@ export function publicacoes(el) {
   const fil = chips([["recentes", "Recentes"], ["denunciadas", `Denunciadas (${denPorPost.size})`], ["escondidas", "Escondidas"]], filtroPub, (v) => { filtroPub = v; pintar(); });
   const linhaF = h("div", "ad-acoes"); linhaF.style.marginBottom = "12px"; linhaF.append(fil, busca);
   // Recalcular o resumo das estrelas (diario_notas) a partir das notas: corrige publicações de antes do
-  // resumo e qualquer diferença. Lê só as notas (documentos pequenos), 1.000 por vez.
+  // resumo e qualquer diferença. Feito pelo servidor (moderacao → recalcularEstrelas), que grava o registro.
   if (pode("moderar")) linhaF.append(btn("Recalcular estrelas", "mini", async (b) => {
     if (!(await confirmarHF({ titulo: "Recalcular as estrelas?", texto: "Refaz o resumo das estrelas de todas as publicações. Lê todas as notas dadas.", ok: "Recalcular", icone: "recarregar", cor: "normal" }))) return;
-    const { fb } = C; const por = new Map(); let ultimo = null, lidas = 0;
-    for (;;) {
-      const s = await fb.getDocs(fb.query(fb.collection(fb.db, "curtidas"), fb.orderBy(fb.documentId()), ...(ultimo ? [fb.startAfter(ultimo)] : []), fb.limit(1000)));
-      s.docs.forEach((d) => { const x = d.data(), n = Number(x.nota) || 0; if (!x.postId || n < 1 || n > 5) return; const r = por.get(x.postId) || { total: 0, soma: 0, n1: 0, n2: 0, n3: 0, n4: 0, n5: 0 }; r.total++; r.soma += n; r["n" + n]++; por.set(x.postId, r); });
-      lidas += s.size; b.textContent = `Lendo notas… ${lidas}`;
-      if (s.size < 1000) break; ultimo = s.docs.at(-1);
-    }
-    const ids = [...por.keys()];
-    for (let i = 0; i < ids.length; i += 400) { const lote = fb.writeBatch(fb.db); ids.slice(i, i + 400).forEach((id) => lote.set(fb.doc(fb.db, "diario_notas", id), por.get(id))); await lote.commit(); }
-    b.textContent = "Recalcular estrelas";
-    await registrar("recalcular_estrelas", "", `${ids.length} publicações, ${lidas} notas`);
-    toast(`Estrelas recalculadas: ${ids.length} publicação(ões), ${lidas} nota(s).`);
+    b.textContent = "Recalculando…";
+    try {
+      const r = await fnMod("recalcularEstrelas", {});
+      toast(`Estrelas recalculadas: ${r.publicacoes} publicação(ões), ${r.notas} nota(s).`);
+    } finally { b.textContent = "Recalcular estrelas"; }
   }));
   // Etapa D: fotos antigas (data:image dentro dos documentos) → Storage, pela função migrarFotos (só os donos).
   if (pode("dono")) linhaF.append(btn("Passar fotos para o Storage", "mini", (b) => migrarFotosStorage(b)));

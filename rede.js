@@ -781,9 +781,31 @@ async function contarNotas(postId) {
   const c = await Promise.all([1, 2, 3, 4, 5].map((n) => fb.getCountFromServer(fb.query(col, fb.where("postId", "==", postId), fb.where("nota", "==", n))).then((x) => x.data().count)));
   return resumoDe({ n1: c[0], n2: c[1], n3: c[2], n4: c[3], n5: c[4] });
 }
+// Nota que acabou de mudar: o servidor sobe o resumo um instante depois. Por 20 s, se o servidor ainda mostrar o
+// resumo de antes, a tela usa o resumo já com a nota nova (esperados).
+const esperados = new Map(); // postId -> { velho: {total, soma}, novo, ate }
+function comEsperado(postId, r) {
+  const e = esperados.get(postId);
+  if (!e) return r;
+  if (Date.now() > e.ate) { esperados.delete(postId); return r; }
+  if (r.total === e.velho.total && r.soma === e.velho.soma) return { ...e.novo, comResumo: r.comResumo };
+  esperados.delete(postId); // o servidor já contou
+  return r;
+}
+function ajustarResumoLocal(postId, antes, nota) {
+  const base = cacheEstrelas.get(postId) || contador("r:" + postId);
+  if (!base?.dist) return;
+  const dist = [...base.dist];
+  if (antes) dist[antes - 1] = Math.max(0, dist[antes - 1] - 1);
+  if (nota) dist[nota - 1]++;
+  const novo = resumoDe({ n1: dist[0], n2: dist[1], n3: dist[2], n4: dist[3], n5: dist[4] });
+  const velho = resumoDe({ n1: base.dist[0], n2: base.dist[1], n3: base.dist[2], n4: base.dist[3], n5: base.dist[4] });
+  esperados.set(postId, { velho: { total: velho.total, soma: velho.soma }, novo, ate: Date.now() + 20000 });
+  guardarContador("r:" + postId, { ...novo, comResumo: base.comResumo !== false });
+}
 export async function lerResumoEstrelas(postId) {
   const s = await fb.getDoc(refResumo(postId)).catch(() => null);
-  return s?.exists() ? { ...resumoDe(s.data()), comResumo: true } : { ...(await contarNotas(postId).catch(() => resumoDe({}))), comResumo: false };
+  return comEsperado(postId, s?.exists() ? { ...resumoDe(s.data()), comResumo: true } : { ...(await contarNotas(postId).catch(() => resumoDe({}))), comResumo: false });
 }
 // Vários resumos de uma vez (Principais): 30 por consulta. Sem resumo (publicação antiga) = sem notas.
 // Os que estão guardados no aparelho há menos de 5 min (os mesmos de infoEstrelas, "r:") não vão ao servidor:
@@ -794,7 +816,7 @@ export async function lerResumosEstrelas(ids) {
   await Promise.all(Array.from({ length: Math.ceil(falta.length / 30) }, (_, k) => falta.slice(k * 30, k * 30 + 30)).map(async (lote) => {
     try {
       const s = await fb.getDocs(fb.query(fb.collection(fb.db, "diario_notas"), fb.where(fb.documentId(), "in", lote)));
-      s.docs.forEach((d) => { const x = { ...resumoDe(d.data()), comResumo: true }; r.set(d.id, x); guardarContador("r:" + d.id, x); });
+      s.docs.forEach((d) => { const x = comEsperado(d.id, { ...resumoDe(d.data()), comResumo: true }); r.set(d.id, x); guardarContador("r:" + d.id, x); });
     } catch {}
   }));
   return r;
@@ -895,33 +917,39 @@ addEventListener("pagehide", () => { enviarVistas(); gravarVistosNaConta(); });
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") { enviarVistas(); gravarVistosNaConta(); } });
 // Na rede (rede.html) a aba escondida não fica "hidden": manda ao trocar de aba também (a conta, com 10+ novas).
 addEventListener("hf:gaveta", () => { if (window.__hfGavetaAberta === false) { enviarVistas(); if (vistosNovos >= 10) gravarVistosNaConta(); } });
-// Dá, troca ou tira (nota 0) as estrelas: a nota e o resumo da publicação mudam na mesma gravação.
+// Dá, troca ou tira (nota 0) as estrelas. Desde 09/12/2026 o servidor sobe o resumo (diario_notas) sozinho
+// (functions/contadores.js): o aparelho grava só a nota, com srv: true. Com as regras de antes (srv recusado),
+// grava a nota e o resumo juntos, como era.
 export async function darEstrelas(post, nota) {
   const ref = fb.doc(fb.db, "curtidas", `${post.id}_${eu.uid}`);
   if (nota && await precisaEmail()) return infoEstrelas(post.id);
   const velha = await fb.getDoc(ref).catch(() => null);
   const antes = velha?.exists() ? Number(velha.data().nota) || 0 : 0;
+  const jaSrv = velha?.exists() && velha.data().srv === true;
   if (antes === nota) return infoEstrelas(post.id, { recarregar: true });
-  const gravarNota = (lote, comOrigem = true) => {
+  const novo = async () => {
+    if (!nota) {
+      // Nota antiga (sem srv): marca antes de tirar, para o servidor descontar do resumo.
+      if (!jaSrv) await fb.updateDoc(ref, { srv: true, atualizadoEm: fb.serverTimestamp() });
+      await fb.deleteDoc(ref);
+    } else if (antes) await fb.updateDoc(ref, { nota, srv: true, atualizadoEm: fb.serverTimestamp() });
+    else await fb.setDoc(ref, { postId: post.id, uid: eu.uid, postAutorId: post.autorId, nota, srv: true, criadoEm: fb.serverTimestamp(), origem: origemAtual });
+  };
+  const antigo = async () => {
+    const lote = fb.writeBatch(fb.db);
     if (!nota) lote.delete(ref);
     else if (antes) lote.update(ref, { nota, atualizadoEm: fb.serverTimestamp() });
-    else lote.set(ref, { postId: post.id, uid: eu.uid, postAutorId: post.autorId, nota, criadoEm: fb.serverTimestamp(), ...(comOrigem ? { origem: origemAtual } : {}) });
-  };
-  const conta = { total: fb.increment((nota ? 1 : 0) - (antes ? 1 : 0)), soma: fb.increment(nota - antes) };
-  if (antes) conta["n" + antes] = fb.increment(-1);
-  if (nota) conta["n" + nota] = fb.increment(1);
-  try {
-    const lote = fb.writeBatch(fb.db);
-    gravarNota(lote);
+    else lote.set(ref, { postId: post.id, uid: eu.uid, postAutorId: post.autorId, nota, criadoEm: fb.serverTimestamp(), origem: origemAtual });
+    const conta = { total: fb.increment((nota ? 1 : 0) - (antes ? 1 : 0)), soma: fb.increment(nota - antes) };
+    if (antes) conta["n" + antes] = fb.increment(-1);
+    if (nota) conta["n" + nota] = fb.increment(1);
     lote.set(refResumo(post.id), conta, { merge: true });
     await lote.commit();
-  } catch (e) {
-    // Regras de antes no servidor (sem o resumo): grava só a nota, como era.
-    if (e?.code !== "permission-denied") throw e;
-    const lote = fb.writeBatch(fb.db);
-    gravarNota(lote, false);
-    await lote.commit();
-  }
+  };
+  try { await novo(); }
+  catch (e) { if (e?.code !== "permission-denied" || jaSrv) throw e; await antigo(); }
+  // O resumo vem do servidor um instante depois: guarda a conta já com a nota nova para a tela não voltar atrás.
+  ajustarResumoLocal(post.id, antes, nota);
   if (nota > antes) registrarGosto(post, PESO.estrela(nota), eu.uid);
   return infoEstrelas(post.id, { recarregar: true });
 }
@@ -1463,15 +1491,29 @@ export function blocoEnquete(item, { tipo = "d", escura = false } = {}) {
     meu = i;
     pintar();
     try {
-      // Voto e contagem juntos, num pedaço sorteado (as regras conferem que a opção sobe exatamente 1 nele).
+      // Desde 09/12/2026 o servidor sobe a contagem (functions/contadores.js): o voto vai sozinho, com srv: true,
+      // e o pedaço sorteado. Com as regras de antes (srv recusado): voto e contagem juntos, como era.
       const fatia = sortearFatia();
       const voto = { alvo, tipo, itemId: item.id, uid: eu.uid, opcao: i, fatia, ...(e.fimEm && !implicito ? { fimEm: e.fimEm } : {}), criadoEm: fb.serverTimestamp() };
       // autorId (13/11/2026): com ele só o autor da enquete (e quem votou) vê em quem cada um votou. As regras de antes
       // não conhecem o campo: recusado, vai sem ele.
+      const comAutor = !anon && item.autorId ? { autorId: item.autorId } : {};
       const gravarVoto = (v) => { const lote = fb.writeBatch(fb.db); lote.set(ref, v); lote.set(fb.doc(fb.db, "enquete_contas", pedacoDaEnquete(alvo, fatia)), { ["n" + i]: fb.increment(1) }, { merge: true }); return lote.commit(); };
-      if (!anon && item.autorId) await gravarVoto({ ...voto, autorId: item.autorId }).catch((er) => { if (er?.code !== "permission-denied") throw er; return gravarVoto(voto); });
-      else await gravarVoto(voto);
-      if (precisaContas()) lerContas(true);
+      const recusado = (er) => { if (er?.code !== "permission-denied") throw er; };
+      await fb.setDoc(ref, { ...voto, ...comAutor, srv: true }).catch(async (er) => {
+        recusado(er);
+        if (comAutor.autorId) await gravarVoto({ ...voto, ...comAutor }).catch((er2) => { recusado(er2); return gravarVoto(voto); });
+        else await gravarVoto(voto);
+      });
+      // A contagem sobe no servidor um instante depois: se ainda vier igual, soma o seu voto na tela e confere de novo.
+      if (precisaContas()) {
+        const soma = () => contas.reduce((a, n) => a + n, 0);
+        const t0 = temContas ? soma() : null;
+        lerContas(true).then(() => {
+          if (t0 !== null && soma() === t0) { contas = contas.map((n, k) => (k === i ? n + 1 : n)); pintar(); }
+          setTimeout(() => { if (box.isConnected) lerContas(true); }, 3000);
+        });
+      }
       if (teste) {
         const acertou = i === e.certa;
         box.classList.remove("acertou", "errou"); void box.offsetWidth; box.classList.add(acertou ? "acertou" : "errou");
@@ -1614,7 +1656,7 @@ export async function verRespostasCaixa(item, alvo, aoMudar) {
       acao("chat", "Responder", () => responderNoChat(r.uid, cartaoRespostaCaixa(item.caixa, r, alvo)));
     }
     // Pôr a resposta no seu flash (como no Instagram): pergunta + resposta, sem o nome de quem respondeu.
-    acao("raio", "No flash", () => import("./stories.js?v=153").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
+    acao("raio", "No flash", () => import("./stories.js?v=154").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
     acao("lixo", "Apagar", async () => {
       if (!(await confirmarHF({ titulo: "Apagar esta resposta?", texto: "Ela some da sua caixa de perguntas.", ok: "Apagar", icone: "lixo" }))) return;
       try { await fb.deleteDoc(fb.doc(fb.db, "caixa_respostas", r.id)); todas = todas.filter((x) => x.id !== r.id); pintarNums(); pintarLista(); aoMudar?.(); } catch (e) { toast("Não foi possível apagar: " + erroAmigavel(e)); }
@@ -2432,7 +2474,7 @@ export const linkPublicacao = (post) => `${location.origin}${location.pathname.r
 // Compartilhar: no seu flash (como no Instagram), pelo Mensagens ou o link (outros apps).
 export async function compartilharPublicacao(post) {
   abrirOpcoes("Compartilhar", [
-    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", sub: "Com o crédito e o link para a publicação", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=153").then((m) => m.compartilharNoFlash(post)); } },
+    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", sub: "Com o crédito e o link para a publicação", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=154").then((m) => m.compartilharNoFlash(post)); } },
     { rotulo: "Enviar pelo Mensagens", sub: "Para quem você conversa ou segue", icone: "enviar", fn: () => enviarParaAmigos(post) },
     { rotulo: "Compartilhar link", sub: "WhatsApp, Instagram e outros apps", icone: "compartilhar", fn: () => compartilharLink(post) }
   ]);

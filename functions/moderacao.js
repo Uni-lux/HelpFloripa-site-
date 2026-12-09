@@ -9,11 +9,13 @@
 //   esconder      { col, id, motivo: moderacao|sancao|sem_verif, ate? }   mostrar { col, id }
 //   banirPrograma { uid, tipo, dias, motivo }
 //   maFe          { uid, nivel 1|2|3, motivo, ligadas: [uid] }
+//   recalcularEstrelas {}  refaz diario_notas a partir das notas (curtidas)
 //   denuncia      { id, status, acaoTomada?, nota?, responsavel? }  (acaoTomada: "acao" é o nome da ação da função)   responsavelDenuncia { id, responsavel|null }
 //   reporte       { id, status, nota? }
 // =====================================================
 import { HttpsError } from "firebase-functions/v2/https";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
+import { recalcularEstrelas as recalcularEstrelasTudo } from "./contadores.js";
 
 const DIA = 864e5;
 const erro = (codigo, texto) => new HttpsError(codigo, texto);
@@ -315,8 +317,17 @@ async function reporte(db, eu, d) {
   return { ok: true };
 }
 
+// Recalcular o resumo das estrelas (diario_notas) a partir de todas as notas (functions/contadores.js).
+async function recalcularEstrelas(db, eu) {
+  const r = await recalcularEstrelasTudo(db);
+  const g = db.batch();
+  registrar(g, db, eu, "recalcular_estrelas", "", `${r.publicacoes} publicações, ${r.notas} notas`);
+  await g.commit();
+  return { ok: true, ...r };
+}
+
 // ---------- entrada ----------
-const ACOES = { sancao, tirarSancao, selo, esconder, mostrar, banirPrograma, maFe, denuncia, responsavelDenuncia, reporte };
+const ACOES = { sancao, tirarSancao, selo, esconder, mostrar, banirPrograma, maFe, denuncia, responsavelDenuncia, reporte, recalcularEstrelas };
 export async function acaoModeracao(db, auth, d = {}) {
   const fn = ACOES[d?.acao];
   if (!fn) throw erro("invalid-argument", "Ação desconhecida.");
