@@ -3331,6 +3331,9 @@ chat da equipe).
   (13: cadastro pela página, @ ocupado desfaz o login, troca do @/nome/bio/cidade/foto); t-forms (cadastro com senha
   antiga, desatualizado), t-atend, t-duo-gaveta, t-perfil-organizado, t-social-regra (seed + dados-perfil antes), t-avisos ok.
   `vitrine.js?tipo=X&v=79` à mão.
+- **Região conferida (09/12/2026, print dele do Cloud Shell):** Firestore `(default)` em **southamerica-east1**, a mesma
+  região das funções (`REGIAO`): nada a mudar. Storage continua em US-EAST1. **Help sempre pronto (mesmo PR #269):** função
+  `help` com `minInstances: 1` (só ela; custo estimado US$ 5–10/mês, conferir na fatura).
 **AO COMEÇAR O PRÓXIMO CHAT (pedido dele em 13/11/2026): trazer logo de cara a listinha do que falta corrigir nas
 regras — `_regras/REGRAS-PENDENTES.md` (revisão completa das regras em 5 etapas, 12–13/11; prioridade: Flash "Amigos
 próximos"/"Ocultar de" só escondidos pelo app). Correções da revisão no PR #205 (partes 2, 3, 4, 6, 9, 10, 19, 20; 1053 testes).**

@@ -33,6 +33,9 @@
 > (fotos só do site, busca calculada no servidor, tempo de resposta não vem do aparelho, quem está suspenso não reativa).
 > No perfil público a pessoa só grava o "online agora" e apaga o próprio perfil (excluir a conta); nicknames só pelo servidor.
 > Texto: 103.714 (antes 138.265). 1196 testes.
+> **Help sempre pronto:** a função `help` fica com 1 cópia sempre ligada (`minInstances: 1`), para um pedido de ajuda nunca
+> esperar a função "acordar". Custo estimado de US$ 5 a 10 por mês (instância parada em São Paulo); conferir na fatura
+> depois da 1ª semana. Para desligar: tirar `minInstances: 1` em functions/index.js e publicar `functions:help` de novo.
 >
 > **Ordem para publicar (Cloud Shell, pasta `hf`) — as funções ANTES de mesclar o PR (o site novo já chama elas):**
 > 1. `cd ~/hf && git fetch origin ccr-e0ebd545-ea3jab && git reset --hard FETCH_HEAD` (a branch do PR)

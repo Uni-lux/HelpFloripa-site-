@@ -531,7 +531,9 @@ export const presentes = onCall({ region: REGIAO, maxInstances: 20, concurrency:
 // (functions/help.js). A posição que muda a cada poucos segundos continua pelas regras.
 // =====================================================
 import { acaoHelp } from "./help.js";
-export const help = onCall({ region: REGIAO, maxInstances: 20, concurrency: 40, memory: "512MiB" }, async (req) => {
+// minInstances 1: uma cópia sempre ligada, para o pedido de ajuda nunca esperar a função "acordar" (1 a 3 s na 1ª chamada).
+// É a única função assim (custo de uma instância parada; as outras acordam quando alguém usa).
+export const help = onCall({ region: REGIAO, minInstances: 1, maxInstances: 20, concurrency: 40, memory: "512MiB" }, async (req) => {
   try { return await acaoHelp(db, req.auth, req.data); }
   catch (e) { if (e instanceof HttpsError) throw e; logger.error("help", req.data?.acao, e?.message || e); throw new HttpsError("internal", "Não foi possível agora. Tente de novo."); }
 });
