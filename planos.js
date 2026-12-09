@@ -13,9 +13,12 @@
 // =====================================================
 
 // Preços, nível, selo e leitura do plano ficam no planos-base.js (as páginas que só mostram o selo não baixam este arquivo).
-import { PIX, PAGAMENTO, PLANOS, ORDEM_PLANOS, PRECO_MIN, PERIODOS, descontoDe, valorPeriodo, DIAS_TESTE, DIAS_BONUS, BENEFICIOS, DESTAQUES_PLANO, nivelPlano, ehPago, ehPro, nomePlano, emTeste, diasRestantes, textoFalta, reais, creditoDias, lerPlano, esquecerPlano, seloPlano, seloPro, emTolerancia, fimComTolerancia, NOMES_PERFIL, TIPOS_PERFIL, LIMITES_GRATIS } from "./planos-base.js?v=16";
-export { PIX, PAGAMENTO, PLANOS, ORDEM_PLANOS, PRECO_MIN, PERIODOS, descontoDe, valorPeriodo, DIAS_TESTE, DIAS_BONUS, BENEFICIOS, nivelPlano, ehPago, ehPro, nomePlano, emTeste, diasRestantes, textoFalta, reais, creditoDias, lerPlano, esquecerPlano, seloPlano, seloPro, emTolerancia, fimComTolerancia, negocioPausado, NOMES_PERFIL, TIPOS_PERFIL, perfisDoPlano, mostraSelo } from "./planos-base.js?v=16";
+import { PIX, PAGAMENTO, PLANOS, ORDEM_PLANOS, PRECO_MIN, PERIODOS, descontoDe, valorPeriodo, DIAS_TESTE, DIAS_BONUS, BENEFICIOS, DESTAQUES_PLANO, nivelPlano, ehPago, ehPro, nomePlano, emTeste, diasRestantes, textoFalta, reais, creditoDias, lerPlano, esquecerPlano, seloPlano, seloPro, emTolerancia, fimComTolerancia, NOMES_PERFIL, TIPOS_PERFIL, LIMITES_GRATIS, BAIXA_RENDA, precoBaixaRenda } from "./planos-base.js?v=17";
+export { PIX, PAGAMENTO, PLANOS, ORDEM_PLANOS, PRECO_MIN, PERIODOS, descontoDe, valorPeriodo, DIAS_TESTE, DIAS_BONUS, BENEFICIOS, nivelPlano, ehPago, ehPro, nomePlano, emTeste, diasRestantes, textoFalta, reais, creditoDias, lerPlano, esquecerPlano, seloPlano, seloPro, emTolerancia, fimComTolerancia, negocioPausado, NOMES_PERFIL, TIPOS_PERFIL, perfisDoPlano, mostraSelo } from "./planos-base.js?v=17";
 import { codigoPix as codigoPixBase } from "./pix.js?v=1";
+import { chamarFuncao } from "./funcoes.js?v=1";
+// Pedidos e negociações passam pelo servidor (função "planos"): o preço e as datas são conferidos lá.
+const acaoPlanos = (acao, dados) => chamarFuncao("planos", acao, dados);
 const ms = (t) => t?.toMillis?.() ?? (t?.seconds ? t.seconds * 1000 : typeof t === "number" ? t : 0);
 const DIA = 864e5;
 const MAX_DESC = Math.round(Math.max(...PERIODOS.map((x) => x[2])) * 100);
@@ -287,8 +290,7 @@ export const DOCS_RENDA = [
 // Pedidos antigos podiam escolher "mando depois"; agora o comprovante vai junto, sempre.
 export const nomeDocRenda = (k) => DOCS_RENDA.find((d) => d[0] === k)?.[1] || (k === "depois" ? "Ia mandar depois (pedido antigo)" : "");
 // Condição especial (baixa renda comprovada): 50% de desconto em qualquer plano, com tudo o que o plano oferece.
-export const BAIXA_RENDA = { desconto: 0.5 };
-export const precoBaixaRenda = (k) => Math.round((PLANOS[k]?.preco || 0) * (1 - BAIXA_RENDA.desconto) * 100) / 100;
+export { BAIXA_RENDA, precoBaixaRenda };
 export const STATUS_NEG = { novo: "Recebido · em análise", em_conversa: "Em conversa com a equipe", aguardando_pagamento: "Aprovado · falta pagar", aprovado: "Aprovado", recusado: "Não aprovado", cancelado: "Cancelado" };
 export async function lerNegociacao(fb, uid) {
   try { const s = await fb.getDoc(fb.doc(fb.db, "planos_negociacoes", uid)); return s.exists() ? { id: s.id, ...s.data() } : null; } catch { return null; }
@@ -302,8 +304,6 @@ export function formatarTelefone(v) {
 const negAberta = (n) => n && (n.status === "novo" || n.status === "em_conversa");
 // Negociação aprovada com valor: o plano só liga depois que a pessoa paga o valor combinado.
 export const negPagar = (n) => !!n && n.status === "aguardando_pagamento" && Number(n.valorAcordado) > 0;
-// Código que vai no Pix (txid) para achar o pagamento no extrato.
-const novoTxid = (uid) => ("HF" + uid.slice(0, 6) + Date.now().toString(36)).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 25);
 // Primeira assinatura: quem nunca pagou um plano paga o período e ganha mais 30 dias grátis (o dono do site soma os
 // dias ao confirmar o Pix). Sem leitura possível (regras ainda não publicadas), mostra a oferta: quem decide é o painel.
 // Mesma conta do painel e do pagamento automático: já teve pedido pago ou negociação aprovada = não é a primeira (antes,
@@ -490,14 +490,12 @@ export async function abrirPlanos(op) {
     btn.addEventListener("click", async () => {
       btn.disabled = true;
       try {
-        const txid = novoTxid(eu.uid);
-        const dados = { uid: eu.uid, nome: String(op.dados?.nome || "").slice(0, 80), email: String(eu.email || "").slice(0, 120), plano: escolhido, meses, valor: valorPeriodo(escolhido, meses), txid, status: "pendente", criadoEm: fb.serverTimestamp() };
-        const ref = await fb.addDoc(fb.collection(fb.db, "planos_pedidos"), dados);
+        const r = await acaoPlanos("pedido", { plano: escolhido, meses });
         op.aoMudar?.();
-        mostrarPix({ id: ref.id, ...dados, criadoEm: null });
+        mostrarPix({ id: r.id, ...r.pedido, criadoEm: null });
       } catch (e) {
         btn.disabled = false;
-        toast(e?.code === "permission-denied" ? "A assinatura começa a funcionar quando a atualização do sistema for publicada." : "Não foi possível criar o pedido agora.");
+        toast(e?.message || "Não foi possível criar o pedido agora.");
       }
     });
     corpo.append(btn, el("p", "pl-nota", "Sem fidelidade: o plano vale pelo período pago e não renova sozinho. Quando acaba, o selo e o destaque saem até você renovar."));
@@ -554,13 +552,12 @@ export async function abrirPlanos(op) {
         pagar.addEventListener("click", async () => {
           pagar.disabled = true;
           try {
-            const dados = { uid: eu.uid, nome: String(op.dados?.nome || "").slice(0, 80), email: String(eu.email || "").slice(0, 120), plano: neg.planoConcedido, meses: neg.meses, valor: neg.valorAcordado, txid: novoTxid(eu.uid), status: "pendente", criadoEm: fb.serverTimestamp(), negociacaoId: eu.uid };
-            const ref = await fb.addDoc(fb.collection(fb.db, "planos_pedidos"), dados);
+            const r = await acaoPlanos("pedido", { negociacao: true });
             op.aoMudar?.();
-            mostrarPix({ id: ref.id, ...dados, criadoEm: null });
+            mostrarPix({ id: r.id, ...r.pedido, criadoEm: null });
           } catch (e) {
             pagar.disabled = false;
-            toast(e?.code === "permission-denied" ? "Não foi possível criar a cobrança. Fale com a equipe pelo Suporte." : "Não foi possível criar a cobrança agora.");
+            toast(e?.message || "Não foi possível criar a cobrança agora.");
           }
         });
         corpo.appendChild(pagar);
@@ -570,8 +567,8 @@ export async function abrirPlanos(op) {
         const can = el("button", "pl-btn sec"); can.type = "button"; can.textContent = negPagar(neg) ? "Não quero mais esta condição" : "Cancelar o pedido";
         can.addEventListener("click", async () => {
           can.disabled = true;
-          try { await fb.updateDoc(fb.doc(fb.db, "planos_negociacoes", eu.uid), { status: "cancelado", comprovante: fb.deleteField() }); neg = { ...neg, status: "cancelado", comprovante: null }; toast("Pedido cancelado"); pintarEscolha(); }
-          catch { can.disabled = false; toast("Não foi possível cancelar agora."); }
+          try { await acaoPlanos("cancelarNegociacao"); neg = { ...neg, status: "cancelado", comprovante: null }; toast("Pedido cancelado"); pintarEscolha(); }
+          catch (e) { can.disabled = false; toast(e?.message || "Não foi possível cancelar agora."); }
         });
         corpo.appendChild(can);
       } else {
@@ -725,17 +722,17 @@ export async function abrirPlanos(op) {
       const v = Number(String(valor.value).replace(/[^\d,.]/g, "").replace(/\.(?=\d{3}\b)/g, "").replace(",", ".")) || 0;
       if (v < 0 || v > 1000) { toast("Confira o valor."); valor.focus(); return; }
       enviar.disabled = true;
-      const dados = { uid: eu.uid, nome: String(op.dados?.nome || "").slice(0, 80), email: String(eu.email || "").slice(0, 120), tipo, plano: planoQ, valorProposto: tipo === "apoio" ? precoBaixaRenda(planoQ) : Math.round(v * 100) / 100, contato: contato.value.trim().slice(0, 40), mensagem: texto.slice(0, 1500), status: "novo", criadoEm: fb.serverTimestamp(),
+      const dados = { tipo, plano: planoQ, valorProposto: Math.round(v * 100) / 100, contato: contato.value.trim().slice(0, 40), mensagem: texto.slice(0, 1500),
         ...(tipo === "apoio" ? { mesesPedidos: mesesQ, comprovanteTipo: docEscolhido, declaracao: true, ...(anexo ? { comprovante: { tipo: anexo.tipo, url: anexo.url, nome: String(anexo.nome || "").slice(0, 120) } } : {}) } : {}) };
       try {
-        await fb.setDoc(fb.doc(fb.db, "planos_negociacoes", eu.uid), dados);
-        neg = { id: eu.uid, ...dados, criadoEm: { toMillis: () => Date.now() } }; op._novoPedido = false;
+        const r = await acaoPlanos("negociacao", dados);
+        neg = { id: eu.uid, ...r.negociacao, criadoEm: { toMillis: () => Date.now() } }; op._novoPedido = false;
         toast("Pedido enviado. A equipe vai responder pelas notificações e pelo Suporte.");
         op.aoMudar?.();
         mostrarNegociacao(tipo);
       } catch (err) {
         enviar.disabled = false;
-        toast(err?.code === "permission-denied" ? "Esse pedido começa a funcionar quando a atualização do sistema for publicada. Enquanto isso, fale com a gente pelo Suporte." : "Não foi possível enviar agora.");
+        toast(err?.message || "Não foi possível enviar agora.");
       }
     });
   }
@@ -765,8 +762,8 @@ export async function abrirPlanos(op) {
     const cancelar = el("button", "pl-btn sec"); cancelar.type = "button"; cancelar.textContent = "Cancelar este pedido";
     cancelar.addEventListener("click", async () => {
       cancelar.disabled = true;
-      try { limparPagamento(); await fb.updateDoc(fb.doc(fb.db, "planos_pedidos", p.id), { status: "cancelado" }); op.aoMudar?.(); plano = await lerPlano(fb, eu.uid); pintarEscolha(); toast("Pedido cancelado"); }
-      catch { cancelar.disabled = false; toast("Não foi possível cancelar agora."); }
+      try { limparPagamento(); await acaoPlanos("cancelarPedido", { id: p.id }); op.aoMudar?.(); plano = await lerPlano(fb, eu.uid); pintarEscolha(); toast("Pedido cancelado"); }
+      catch (e) { cancelar.disabled = false; toast(e?.message || "Não foi possível cancelar agora."); }
     });
     corpo.append(seguro, cancelar);
     let ativo = "", acabou = false;
@@ -868,8 +865,8 @@ export async function abrirPlanos(op) {
     const cancelar = el("button", "pl-btn sec"); cancelar.type = "button"; cancelar.textContent = "Cancelar este pedido";
     cancelar.addEventListener("click", async () => {
       cancelar.disabled = true;
-      try { await fb.updateDoc(fb.doc(fb.db, "planos_pedidos", p.id), { status: "cancelado" }); op.aoMudar?.(); plano = await lerPlano(fb, eu.uid); pintarEscolha(); toast("Pedido cancelado"); }
-      catch { cancelar.disabled = false; toast("Não foi possível cancelar agora."); }
+      try { await acaoPlanos("cancelarPedido", { id: p.id }); op.aoMudar?.(); plano = await lerPlano(fb, eu.uid); pintarEscolha(); toast("Pedido cancelado"); }
+      catch (e) { cancelar.disabled = false; toast(e?.message || "Não foi possível cancelar agora."); }
     });
     corpo.append(sup, cancelar);
   }

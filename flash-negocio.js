@@ -5,7 +5,7 @@
 // Funciona nas vitrines (servicos/delivery/shopping/imoveis) e no perfil, sem depender do rede.js.
 // Quem vê: as mesmas escolhas do autor (Amigos próximos e "Ocultar de") e 24 h.
 // =====================================================
-import { lerPlano, nivelPlano } from "./planos-base.js?v=16";
+import { lerPlano, nivelPlano } from "./planos-base.js?v=17";
 import { lerFlashesVisiveis } from "./flash-privado.js?v=1";
 const DIA = 864e5, TEMPO_FOTO = 6000;
 const COR_TIPO = { servicos: "#00adee", delivery: "#ff7a1a", lojinha: "#b066ff", imoveis: "#2fbf71", saude: "#0fb5a6", automotivo: "#f5b301" };

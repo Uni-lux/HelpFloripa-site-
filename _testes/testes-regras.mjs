@@ -1285,142 +1285,38 @@ await t("estatística: o dono NÃO lê quem visitou", () => assertFails(getDoc(d
 await t("estatística: a pessoa lê a própria visita", () => assertSucceeds(getDoc(doc(ctx("ana"), "neg_visitas", `${NEG}_ana_${agoraBR().dia}`))));
 await t("estatística: ninguém apaga visitas nem números", () => assertFails(deleteDoc(doc(ctx("loja"), "neg_stats", `${NEG}_${agoraBR().dia}`))));
 
-// ---------- planos dos negócios (Pro, Pix manual) ----------
+// ---------- planos dos negócios: desde 09/12/2026 só o servidor (função "planos") grava; aqui só a leitura ----------
 await semRegras((db) => setDoc(doc(db, "admins", "com"), { nome: "Comercial", papel: "comercial" }));
 const pedidoPlano = (uid, x = {}) => ({ uid, nome: "Loja X", email: uid + "@t.com", plano: "pro", meses: 3, valor: 119.7, txid: "HFLOJA123ABC", status: "pendente", criadoEm: serverTimestamp(), ...x });
-await t("plano: a pessoa faz o pedido do Pro", () => assertSucceeds(setDoc(doc(ctx("loja"), "planos_pedidos", "pp1"), pedidoPlano("loja"))));
-await t("plano: pedido em nome de outra pessoa é recusado", () => assertFails(setDoc(doc(ctx("bia"), "planos_pedidos", "pp2"), pedidoPlano("loja"))));
-await t("plano: período fora da lista é recusado", () => assertFails(setDoc(doc(ctx("loja"), "planos_pedidos", "pp3"), pedidoPlano("loja", { meses: 2 }))));
-await t("plano: pedido já pago é recusado", () => assertFails(setDoc(doc(ctx("loja"), "planos_pedidos", "pp3"), pedidoPlano("loja", { status: "pago" }))));
-await t("plano: sem e-mail confirmado é recusado", () => assertFails(setDoc(doc(ctx("loja", false), "planos_pedidos", "pp3"), pedidoPlano("loja"))));
+const negPlano = (uid, x = {}) => ({ uid, nome: "Loja X", email: uid + "@t.com", tipo: "apoio", plano: "pro", valorProposto: 19.95, contato: "48 99999-0000", mensagem: "Sou autônoma e a renda caiu este mês, preciso de ajuda.", status: "novo", criadoEm: serverTimestamp(), comprovanteTipo: "bolsa", declaracao: true, comprovante: { tipo: "imagem", url: "data:image/jpeg;base64,/9j/", nome: "bolsa.jpg" }, ...x });
+await semRegras(async (db) => {
+  await setDoc(doc(db, "planos_pedidos", "pp1"), { ...pedidoPlano("loja"), criadoEm: Timestamp.now() });
+  await setDoc(doc(db, "planos", "loja"), { plano: "pro", ate: Timestamp.fromMillis(Date.now() + 90 * 864e5), meses: 3, pedidoId: "pp1", ativadoEm: Timestamp.now(), ativadoPor: "adm" });
+  await setDoc(doc(db, "planos_negociacoes", "loja"), { ...negPlano("loja"), criadoEm: Timestamp.now() });
+});
+await t("plano: a pessoa NÃO cria pedido direto (só pelo servidor)", () => assertFails(setDoc(doc(ctx("loja"), "planos_pedidos", "pp2"), pedidoPlano("loja"))));
+await t("plano: a pessoa NÃO cancela direto (só pelo servidor)", () => assertFails(updateDoc(doc(ctx("loja"), "planos_pedidos", "pp1"), { status: "cancelado" })));
+await t("plano: a pessoa não marca o próprio pedido como pago", () => assertFails(updateDoc(doc(ctx("loja"), "planos_pedidos", "pp1"), { status: "pago" })));
 await t("plano: a pessoa lê os próprios pedidos", () => assertSucceeds(getDocs(query(collection(ctx("loja"), "planos_pedidos"), where("uid", "==", "loja")))));
 await t("plano: outra pessoa não lê o pedido", () => assertFails(getDoc(doc(ctx("bia"), "planos_pedidos", "pp1"))));
-await t("plano: a pessoa não marca o próprio pedido como pago", () => assertFails(updateDoc(doc(ctx("loja"), "planos_pedidos", "pp1"), { status: "pago" })));
-await t("plano: a pessoa não se dá o Pro", () => assertFails(setDoc(doc(ctx("loja"), "planos", "loja"), { plano: "pro", ate: Timestamp.fromMillis(Date.now() + 9e9), ativadoEm: serverTimestamp(), ativadoPor: "loja" })));
-await t("plano: moderação não confirma pagamento", () => assertFails(updateDoc(doc(ctx("mod"), "planos_pedidos", "pp1"), { status: "pago", decididoPor: "mod", decididoEm: serverTimestamp() })));
 await t("plano: comercial NÃO lê os pedidos (só donos)", () => assertFails(getDocs(query(collection(ctx("com"), "planos_pedidos"), where("status", "==", "pendente")))));
-await t("plano: comercial NÃO confirma o pagamento", () => assertFails(updateDoc(doc(ctx("com"), "planos_pedidos", "pp1"), { status: "pago", decididoPor: "com", decididoEm: serverTimestamp() })));
-await t("plano: comercial NÃO ativa plano", () => assertFails(setDoc(doc(ctx("com"), "planos", "loja"), { plano: "pro", ate: Timestamp.fromMillis(Date.now() + 90 * 864e5), meses: 3, pedidoId: "pp1", ativadoEm: serverTimestamp(), ativadoPor: "com" })));
+await t("plano: moderação NÃO lê os pedidos", () => assertFails(getDoc(doc(ctx("mod"), "planos_pedidos", "pp1"))));
 await t("plano: dono lê os pedidos", () => assertSucceeds(getDocs(query(collection(ctx("adm"), "planos_pedidos"), where("status", "==", "pendente")))));
-await t("plano: dono confirma o pagamento", () => assertSucceeds(updateDoc(doc(ctx("adm"), "planos_pedidos", "pp1"), { status: "pago", decididoPor: "adm", decididoEm: serverTimestamp() })));
-await t("plano: dono ativa o Pro", () => assertSucceeds(setDoc(doc(ctx("adm"), "planos", "loja"), { plano: "pro", ate: Timestamp.fromMillis(Date.now() + 90 * 864e5), meses: 3, pedidoId: "pp1", ativadoEm: serverTimestamp(), ativadoPor: "adm" })));
-await t("plano: ativar com campo a mais é recusado", () => assertFails(setDoc(doc(ctx("adm"), "planos", "loja"), { plano: "pro", ate: Timestamp.fromMillis(Date.now()), ativadoEm: serverTimestamp(), ativadoPor: "adm", desconto: 100 })));
-await t("plano: plano que não existe é recusado", () => assertFails(setDoc(doc(ctx("adm"), "planos", "loja"), { plano: "ouro", ate: Timestamp.fromMillis(Date.now() + 9e8), ativadoEm: serverTimestamp(), ativadoPor: "adm" })));
+await t("plano: nem o dono confirma o pagamento direto (só pelo servidor)", () => assertFails(updateDoc(doc(ctx("adm"), "planos_pedidos", "pp1"), { status: "pago", decididoPor: "adm", decididoEm: serverTimestamp() })));
+await t("plano: nem o dono ativa o plano direto", () => assertFails(setDoc(doc(ctx("adm"), "planos", "bia"), { plano: "pro", ate: Timestamp.fromMillis(Date.now() + 90 * 864e5), meses: 3, ativadoEm: serverTimestamp(), ativadoPor: "adm" })));
+await t("plano: a pessoa não se dá o Pro", () => assertFails(setDoc(doc(ctx("bia"), "planos", "bia"), { plano: "pro", ate: Timestamp.fromMillis(Date.now() + 9e9), ativadoEm: serverTimestamp(), ativadoPor: "bia" })));
+await t("plano: a pessoa não estica o próprio plano", () => assertFails(updateDoc(doc(ctx("loja"), "planos", "loja"), { ate: Timestamp.fromMillis(Date.now() + 300 * 864e5) })));
 await t("plano: qualquer logado lê o plano (selo)", () => assertSucceeds(getDoc(doc(ctx("bia"), "planos", "loja"))));
-await t("plano: pedido já decidido não muda mais", () => assertFails(updateDoc(doc(ctx("adm"), "planos_pedidos", "pp1"), { status: "recusado", decididoPor: "adm", decididoEm: serverTimestamp() })));
-await t("plano: a pessoa cancela um pedido pendente", async () => { await setDoc(doc(ctx("loja"), "planos_pedidos", "pp4"), pedidoPlano("loja")); await assertSucceeds(updateDoc(doc(ctx("loja"), "planos_pedidos", "pp4"), { status: "cancelado" })); });
-await t("plano: pedido do Plus e do Premium", async () => { await assertSucceeds(setDoc(doc(ctx("loja"), "planos_pedidos", "pp5"), pedidoPlano("loja", { plano: "plus", meses: 1, valor: 29.9 }))); await assertSucceeds(setDoc(doc(ctx("loja"), "planos_pedidos", "pp6"), pedidoPlano("loja", { plano: "premium", meses: 12, valor: 718.8 }))); });
-await t("plano: pedido de plano inexistente é recusado", () => assertFails(setDoc(doc(ctx("loja"), "planos_pedidos", "pp7"), pedidoPlano("loja", { plano: "ouro" }))));
-await t("plano: dono ativa o Premium", () => assertSucceeds(setDoc(doc(ctx("adm"), "planos", "bia"), { plano: "premium", ate: Timestamp.fromMillis(Date.now() + 30 * 864e5), ativadoEm: serverTimestamp(), ativadoPor: "adm" })));
-await t("plano: ninguém apaga pedido", () => assertFails(deleteDoc(doc(ctx("adm"), "planos_pedidos", "pp4"))));
-
-// ---------- 30 dias grátis: só junto com a primeira assinatura paga (a pessoa não grava o próprio plano) ----------
-const teste = (uid, x = {}) => ({ plano: "pro", teste: true, meses: 1, ate: Timestamp.fromMillis(Date.now() + 30 * 864e5), ativadoEm: serverTimestamp(), ativadoPor: uid, ...x });
-await t("30 dias grátis: a pessoa NÃO se dá o plano sozinha (só junto com a primeira assinatura paga)", () => assertFails(setDoc(doc(ctx("ana"), "planos", "ana"), teste("ana"))));
-await semRegras((db) => setDoc(doc(db, "planos", "ana"), teste("ana", { ativadoEm: Timestamp.now() })));
-await t("teste grátis: não começa de novo (a conta já teve plano)", () => assertFails(setDoc(doc(ctx("ana"), "planos", "ana"), teste("ana", { plano: "premium" }))));
-await t("teste grátis: quem já pagou não ganha teste", () => assertFails(setDoc(doc(ctx("loja"), "planos", "loja"), teste("loja"))));
-await t("teste grátis: mais de 30 dias é recusado", () => assertFails(setDoc(doc(ctx("dono"), "planos", "dono"), teste("dono", { ate: Timestamp.fromMillis(Date.now() + 60 * 864e5) }))));
-await t("teste grátis: sem a marca de teste é recusado", () => assertFails(setDoc(doc(ctx("dono"), "planos", "dono"), teste("dono", { teste: false }))));
-await t("teste grátis: para outra conta é recusado", () => assertFails(setDoc(doc(ctx("bia"), "planos", "dono"), teste("bia"))));
-await t("teste grátis: sem e-mail confirmado é recusado", () => assertFails(setDoc(doc(ctx("dono", false), "planos", "dono"), teste("dono"))));
-await t("teste grátis: a pessoa não estica o próprio teste", () => assertFails(updateDoc(doc(ctx("ana"), "planos", "ana"), { ate: Timestamp.fromMillis(Date.now() + 300 * 864e5) })));
-await t("teste grátis: dono do site ativa o plano pago por cima do teste", () => assertSucceeds(setDoc(doc(ctx("adm"), "planos", "ana"), { plano: "pro", ate: Timestamp.fromMillis(Date.now() + 120 * 864e5), meses: 3, pedidoId: "pp9", ativadoEm: serverTimestamp(), ativadoPor: "adm" })));
-
-// ---------- condição especial / parceria pelos planos (só donos negociam) ----------
-const semCampos = (o, ...k) => { k.forEach((c) => delete o[c]); return o; };
-const negPlano = (uid, x = {}) => ({ uid, nome: "Loja X", email: uid + "@t.com", tipo: "apoio", plano: "pro", valorProposto: 15, contato: "48 99999-0000", mensagem: "Sou autônoma e a renda caiu este mês, consigo pagar menos.", status: "novo", criadoEm: serverTimestamp(), comprovanteTipo: "cadunico", declaracao: true, comprovante: { tipo: "imagem", url: "data:image/jpeg;base64,/9j/4AAQ", nome: "cadunico.jpg" }, ...x });
-await t("negociação: condição especial sem a declaração é recusada", () => assertFails(setDoc(doc(ctx("bia"), "planos_negociacoes", "bia"), negPlano("bia", { declaracao: false }))));
-await t("negociação: condição especial sem dizer o documento é recusada", () => assertFails(setDoc(doc(ctx("bia"), "planos_negociacoes", "bia"), negPlano("bia", { comprovanteTipo: "" }))));
-await t("negociação: documento fora da lista é recusado", () => assertFails(setDoc(doc(ctx("bia"), "planos_negociacoes", "bia"), negPlano("bia", { comprovanteTipo: "selfie" }))));
-await t("negociação: anexo de outro tipo (html) é recusado", () => assertFails(setDoc(doc(ctx("bia"), "planos_negociacoes", "bia"), negPlano("bia", { comprovante: { tipo: "arquivo", url: "data:text/html;base64,PGgxPg==", nome: "x.html" } }))));
-await t("negociação: parceria não leva comprovante de renda", () => assertFails(setDoc(doc(ctx("bia"), "planos_negociacoes", "bia"), negPlano("bia", { tipo: "parceria" }))));
-await t("negociação: a pessoa pede condição especial", () => assertSucceeds(setDoc(doc(ctx("loja"), "planos_negociacoes", "loja"), negPlano("loja"))));
-await t("negociação: em nome de outra pessoa é recusado", () => assertFails(setDoc(doc(ctx("bia"), "planos_negociacoes", "loja"), negPlano("bia"))));
-await t("negociação: no documento de outra pessoa é recusado", () => assertFails(setDoc(doc(ctx("bia"), "planos_negociacoes", "loja2"), negPlano("bia"))));
-await t("negociação: mensagem curta é recusada", () => assertFails(setDoc(doc(ctx("bia"), "planos_negociacoes", "bia"), negPlano("bia", { mensagem: "quero" }))));
-await t("negociação: tipo estranho é recusado", () => assertFails(setDoc(doc(ctx("bia"), "planos_negociacoes", "bia"), negPlano("bia", { tipo: "golpe" }))));
-await t("negociação: sem e-mail confirmado é recusado", () => assertFails(setDoc(doc(ctx("bia", false), "planos_negociacoes", "bia"), negPlano("bia"))));
-await t("negociação: a pessoa já aprovada não se aprova", () => assertFails(updateDoc(doc(ctx("loja"), "planos_negociacoes", "loja"), { status: "aprovado" })));
-await t("negociação: pedir de novo com um aberto é recusado", () => assertFails(setDoc(doc(ctx("loja"), "planos_negociacoes", "loja"), negPlano("loja", { tipo: "parceria" }))));
+await t("plano: ninguém apaga pedido nem plano", async () => { await assertFails(deleteDoc(doc(ctx("adm"), "planos_pedidos", "pp1"))); await assertFails(deleteDoc(doc(ctx("adm"), "planos", "loja"))); });
+await t("negociação: a pessoa NÃO pede direto (só pelo servidor)", () => assertFails(setDoc(doc(ctx("bia"), "planos_negociacoes", "bia"), negPlano("bia"))));
+await t("negociação: a pessoa não se aprova", () => assertFails(updateDoc(doc(ctx("loja"), "planos_negociacoes", "loja"), { status: "aprovado" })));
 await t("negociação: a pessoa lê o próprio pedido", () => assertSucceeds(getDoc(doc(ctx("loja"), "planos_negociacoes", "loja"))));
 await t("negociação: outra pessoa não lê", () => assertFails(getDoc(doc(ctx("bia"), "planos_negociacoes", "loja"))));
 await t("negociação: comercial não lê", () => assertFails(getDocs(collection(ctx("com"), "planos_negociacoes"))));
 await t("negociação: moderação não lê", () => assertFails(getDoc(doc(ctx("mod"), "planos_negociacoes", "loja"))));
-await t("negociação: comercial não aprova", () => assertFails(updateDoc(doc(ctx("com"), "planos_negociacoes", "loja"), { status: "aprovado", planoConcedido: "pro", meses: 3, valorAcordado: 0, decididoPor: "com", decididoEm: serverTimestamp() })));
 await t("negociação: dono lista os pedidos", () => assertSucceeds(getDocs(collection(ctx("adm"), "planos_negociacoes"))));
-await t("negociação: dono põe em conversa", () => assertSucceeds(updateDoc(doc(ctx("adm"), "planos_negociacoes", "loja"), { status: "em_conversa", decididoPor: "adm", decididoEm: serverTimestamp() })));
-await t("negociação: aprovar sem plano é recusado", () => assertFails(updateDoc(doc(ctx("adm"), "planos_negociacoes", "loja"), { status: "aprovado", decididoPor: "adm", decididoEm: serverTimestamp() })));
-await t("negociação: dono não aprova deixando o documento guardado", () => assertFails(updateDoc(doc(ctx("adm"), "planos_negociacoes", "loja"), { status: "recusado", resposta: "Não", decididoPor: "adm", decididoEm: serverTimestamp() })));
-await t("negociação: dono aprova (plano + negociação juntos)", async () => {
-  const db = ctx("adm"); const b = writeBatch(db);
-  b.update(doc(db, "planos_negociacoes", "loja"), { status: "aprovado", planoConcedido: "pro", meses: 3, valorAcordado: 45, resposta: "Liberado!", comprovante: deleteField(), decididoPor: "adm", decididoEm: serverTimestamp() });
-  b.set(doc(db, "planos", "loja"), { plano: "pro", ate: Timestamp.fromMillis(Date.now() + 90 * 864e5), meses: 3, negociacaoId: "loja", ativadoEm: serverTimestamp(), ativadoPor: "adm" });
-  await assertSucceeds(b.commit());
-});
-await t("negociação: decidida não muda mais pela equipe", () => assertFails(updateDoc(doc(ctx("adm"), "planos_negociacoes", "loja"), { status: "recusado", decididoPor: "adm", decididoEm: serverTimestamp() })));
-await t("negociação: depois de decidida, a pessoa pede de novo", () => assertSucceeds(setDoc(doc(ctx("loja"), "planos_negociacoes", "loja"), semCampos(negPlano("loja", { tipo: "parceria", valorProposto: 0 }), "comprovanteTipo", "declaracao", "comprovante"))));
-await t("negociação: pedido novo não leva a decisão antiga", () => assertFails(setDoc(doc(ctx("bia"), "planos_negociacoes", "bia"), negPlano("bia", { valorAcordado: 0 }))));
-await t("negociação: a pessoa cancela o pedido aberto", () => assertSucceeds(updateDoc(doc(ctx("loja"), "planos_negociacoes", "loja"), { status: "cancelado" })));
-await t("negociação: baixa renda com 'mando depois' é recusada (tem que comprovar)", () => assertFails(setDoc(doc(ctx("loja"), "planos_negociacoes", "loja"), semCampos(negPlano("loja", { comprovanteTipo: "depois" }), "comprovante"))));
-await t("negociação: baixa renda sem o documento anexado é recusada", () => assertFails(setDoc(doc(ctx("loja"), "planos_negociacoes", "loja"), semCampos(negPlano("loja"), "comprovante"))));
-await t("negociação: baixa renda com o documento anexado", () => assertSucceeds(setDoc(doc(ctx("loja"), "planos_negociacoes", "loja"), negPlano("loja", { comprovanteTipo: "bolsa", valorProposto: 15, plano: "plus" }))));
-await t("negociação: cancelar apaga o documento junto", async () => { await semRegras((db) => updateDoc(doc(db, "planos_negociacoes", "loja"), { comprovante: { tipo: "arquivo", url: "data:application/pdf;base64,JVBERi0=", nome: "x.pdf" } })); await assertSucceeds(updateDoc(doc(ctx("loja"), "planos_negociacoes", "loja"), { status: "cancelado", comprovante: deleteField() })); });
+await t("negociação: nem o dono aprova direto (só pelo servidor)", () => assertFails(updateDoc(doc(ctx("adm"), "planos_negociacoes", "loja"), { status: "em_conversa", decididoPor: "adm", decididoEm: serverTimestamp() })));
 await t("negociação: ninguém apaga", () => assertFails(deleteDoc(doc(ctx("adm"), "planos_negociacoes", "loja"))));
-
-// ---------- negociação: perfis/tempo pedidos, responsável, perfis liberados, tempo em dias e selo escondido ----------
-await semRegras((db) => deleteDoc(doc(db, "planos_negociacoes", "bia")));
-await t("negociação: pede 2 perfis por 3 meses", () => assertSucceeds(setDoc(doc(ctx("bia"), "planos_negociacoes", "bia"), negPlano("bia", { perfisPedidos: 2, mesesPedidos: 3 }))));
-await t("negociação: 9 perfis pedidos é recusado", () => assertFails(setDoc(doc(ctx("dono"), "planos_negociacoes", "dono"), negPlano("dono", { perfisPedidos: 9 }))));
-await t("negociação: 24 meses pedidos é recusado", () => assertFails(setDoc(doc(ctx("dono"), "planos_negociacoes", "dono"), negPlano("dono", { mesesPedidos: 24 }))));
-await t("negociação: dono assume o pedido", () => assertSucceeds(updateDoc(doc(ctx("adm"), "planos_negociacoes", "bia"), { responsavel: "adm", responsavelNome: "Admin", assumidoEm: serverTimestamp() })));
-await t("negociação: dono libera o pedido", () => assertSucceeds(updateDoc(doc(ctx("adm"), "planos_negociacoes", "bia"), { responsavel: null, responsavelNome: null, assumidoEm: serverTimestamp() })));
-await t("negociação: comercial não assume", () => assertFails(updateDoc(doc(ctx("com"), "planos_negociacoes", "bia"), { responsavel: "com", responsavelNome: "Com", assumidoEm: serverTimestamp() })));
-await t("negociação: a pessoa não escolhe o responsável", () => assertFails(updateDoc(doc(ctx("bia"), "planos_negociacoes", "bia"), { responsavel: "bia", responsavelNome: "Bia", assumidoEm: serverTimestamp() })));
-await t("negociação: assumir não muda a decisão junto", () => assertFails(updateDoc(doc(ctx("adm"), "planos_negociacoes", "bia"), { responsavel: "adm", responsavelNome: "Admin", assumidoEm: serverTimestamp(), status: "aprovado" })));
-await t("negociação: perfil que não existe na aprovação é recusado", () => assertFails(updateDoc(doc(ctx("adm"), "planos_negociacoes", "bia"), { status: "aprovado", planoConcedido: "plus", meses: 1, dias: 15, tipos: ["servicos", "cassino"], valorAcordado: 0, comprovante: deleteField(), decididoPor: "adm", decididoEm: serverTimestamp() })));
-await t("negociação: dono aprova com 15 dias, 2 perfis, sem selo e responsável", async () => {
-  const db = ctx("adm"); const b = writeBatch(db);
-  b.update(doc(db, "planos_negociacoes", "bia"), { status: "aprovado", planoConcedido: "plus", meses: 1, dias: 15, tipos: ["servicos", "delivery"], semSelo: true, responsavel: "adm", responsavelNome: "Admin", valorAcordado: 0, resposta: "Liberado", comprovante: deleteField(), decididoPor: "adm", decididoEm: serverTimestamp() });
-  b.set(doc(db, "planos", "bia"), { plano: "plus", ate: Timestamp.fromMillis(Date.now() + 15 * 864e5), meses: 1, dias: 15, tipos: ["servicos", "delivery"], semSelo: true, negociacaoId: "bia", ativadoEm: serverTimestamp(), ativadoPor: "adm" });
-  await assertSucceeds(b.commit());
-});
-await t("plano: lista de perfis vazia é recusada", () => assertFails(setDoc(doc(ctx("adm"), "planos", "bia"), { plano: "plus", ate: Timestamp.fromMillis(Date.now() + 9e8), tipos: [], ativadoEm: serverTimestamp(), ativadoPor: "adm" })));
-await t("plano: lista com mais de 6 perfis é recusada", () => assertFails(setDoc(doc(ctx("adm"), "planos", "bia"), { plano: "plus", ate: Timestamp.fromMillis(Date.now() + 9e8), tipos: ["servicos", "servicos", "servicos", "servicos", "servicos", "servicos", "servicos"], ativadoEm: serverTimestamp(), ativadoPor: "adm" })));
-await t("plano: os 6 tipos de perfil (com Automotivo) são aceitos", () => assertSucceeds(setDoc(doc(ctx("adm"), "planos", "bia"), { plano: "plus", ate: Timestamp.fromMillis(Date.now() + 9e8), tipos: ["servicos", "delivery", "lojinha", "imoveis", "saude", "automotivo"], ativadoEm: serverTimestamp(), ativadoPor: "adm" })));
-await t("plano: semSelo que não é sim/não é recusado", () => assertFails(setDoc(doc(ctx("adm"), "planos", "bia"), { plano: "plus", ate: Timestamp.fromMillis(Date.now() + 9e8), semSelo: "sim", ativadoEm: serverTimestamp(), ativadoPor: "adm" })));
-await t("plano: 1000 dias é recusado", () => assertFails(setDoc(doc(ctx("adm"), "planos", "bia"), { plano: "plus", ate: Timestamp.fromMillis(Date.now() + 9e8), dias: 1000, ativadoEm: serverTimestamp(), ativadoPor: "adm" })));
-await t("plano: dono ajusta o plano (mais tempo, 3 perfis, selo de volta)", () => assertSucceeds(setDoc(doc(ctx("adm"), "planos", "bia"), { plano: "plus", ate: Timestamp.fromMillis(Date.now() + 45 * 864e5), meses: 1, dias: 15, tipos: ["servicos", "delivery", "saude"], negociacaoId: "bia", ativadoEm: serverTimestamp(), ativadoPor: "adm" })));
-await t("plano: a pessoa não muda os próprios perfis liberados", () => assertFails(updateDoc(doc(ctx("bia"), "planos", "bia"), { tipos: ["servicos", "delivery", "lojinha", "imoveis", "saude"] })));
-
-// ---------- negociação aprovada com valor: espera o pagamento, a pessoa paga o valor combinado e só então o plano liga ----------
-await semRegras((db) => setDoc(doc(db, "planos_negociacoes", "dono"), { ...negPlano("dono", { plano: "plus", mesesPedidos: 3 }), criadoEm: Timestamp.now() }));
-const pedNeg = (x = {}) => ({ ...pedidoPlano("dono", { plano: "plus", meses: 3, valor: 44.85 }), negociacaoId: "dono", ...x });
-await t("cobrança: sem a negociação aprovada, pedido com negociacaoId é recusado", () => assertFails(setDoc(doc(ctx("dono"), "planos_pedidos", "pn0"), pedNeg())));
-await t("cobrança: esperando pagamento com valor 0 é recusado", () => assertFails(updateDoc(doc(ctx("adm"), "planos_negociacoes", "dono"), { status: "aguardando_pagamento", planoConcedido: "plus", meses: 3, dias: 90, valorAcordado: 0, comprovante: deleteField(), decididoPor: "adm", decididoEm: serverTimestamp() })));
-await t("cobrança: esperando pagamento com o documento guardado é recusado", () => assertFails(updateDoc(doc(ctx("adm"), "planos_negociacoes", "dono"), { status: "aguardando_pagamento", planoConcedido: "plus", meses: 3, dias: 90, valorAcordado: 44.85, decididoPor: "adm", decididoEm: serverTimestamp() })));
-await t("cobrança: dono aprova com valor (fica esperando o pagamento, sem plano)", () => assertSucceeds(updateDoc(doc(ctx("adm"), "planos_negociacoes", "dono"), { status: "aguardando_pagamento", planoConcedido: "plus", meses: 3, dias: 90, valorAcordado: 44.85, resposta: "Aprovado", comprovante: deleteField(), decididoPor: "adm", decididoEm: serverTimestamp() })));
-await t("cobrança: a pessoa não se marca como aprovada", () => assertFails(updateDoc(doc(ctx("dono"), "planos_negociacoes", "dono"), { status: "aprovado" })));
-await t("cobrança: pedido com valor menor que o combinado é recusado", () => assertFails(setDoc(doc(ctx("dono"), "planos_pedidos", "pn1"), pedNeg({ valor: 1 }))));
-await t("cobrança: pedido com outro plano é recusado", () => assertFails(setDoc(doc(ctx("dono"), "planos_pedidos", "pn1"), pedNeg({ plano: "premium" }))));
-await t("cobrança: pedido com outra duração é recusado", () => assertFails(setDoc(doc(ctx("dono"), "planos_pedidos", "pn1"), pedNeg({ meses: 12 }))));
-await t("cobrança: pedido apontando a negociação de outra pessoa é recusado", () => assertFails(setDoc(doc(ctx("bia"), "planos_pedidos", "pn1"), { ...pedidoPlano("bia", { plano: "plus", meses: 3, valor: 44.85 }), negociacaoId: "dono" })));
-await t("cobrança: a pessoa gera o pedido com o valor combinado", () => assertSucceeds(setDoc(doc(ctx("dono"), "planos_pedidos", "pn1"), pedNeg())));
-await t("cobrança: pedido normal continua só com os períodos da tabela", () => assertFails(setDoc(doc(ctx("dono"), "planos_pedidos", "pn2"), pedidoPlano("dono", { meses: 3, valor: 2000 }))));
-await t("cobrança: comercial não confirma o pagamento da negociação", () => assertFails(updateDoc(doc(ctx("com"), "planos_negociacoes", "dono"), { status: "aprovado", pedidoId: "pn1", pagoEm: serverTimestamp(), decididoPor: "com", decididoEm: serverTimestamp() })));
-await t("cobrança: confirmar mudando o valor junto é recusado", () => assertFails(updateDoc(doc(ctx("adm"), "planos_negociacoes", "dono"), { status: "aprovado", valorAcordado: 1, pedidoId: "pn1", pagoEm: serverTimestamp(), decididoPor: "adm", decididoEm: serverTimestamp() })));
-await t("cobrança: dono confirma o pagamento (pedido pago + plano + negociação juntos)", async () => {
-  const db = ctx("adm"); const b = writeBatch(db);
-  b.update(doc(db, "planos_pedidos", "pn1"), { status: "pago", decididoPor: "adm", decididoEm: serverTimestamp() });
-  b.set(doc(db, "planos", "dono"), { plano: "plus", ate: Timestamp.fromMillis(Date.now() + 90 * 864e5), meses: 3, dias: 90, pedidoId: "pn1", negociacaoId: "dono", ativadoEm: serverTimestamp(), ativadoPor: "adm" });
-  b.update(doc(db, "planos_negociacoes", "dono"), { status: "aprovado", pedidoId: "pn1", pagoEm: serverTimestamp(), decididoPor: "adm", decididoEm: serverTimestamp() });
-  await assertSucceeds(b.commit());
-});
-await t("cobrança: negociação já paga não gera outro pedido", () => assertFails(setDoc(doc(ctx("dono"), "planos_pedidos", "pn3"), pedNeg())));
-await semRegras((db) => updateDoc(doc(db, "planos_negociacoes", "dono"), { status: "aguardando_pagamento" }));
-await t("cobrança: a pessoa desiste da condição aprovada", () => assertSucceeds(updateDoc(doc(ctx("dono"), "planos_negociacoes", "dono"), { status: "cancelado" })));
-await semRegras((db) => updateDoc(doc(db, "planos_negociacoes", "dono"), { status: "aguardando_pagamento" }));
-await t("cobrança: dono cancela a cobrança", () => assertSucceeds(updateDoc(doc(ctx("adm"), "planos_negociacoes", "dono"), { status: "recusado", resposta: "O pagamento não chegou.", decididoPor: "adm", decididoEm: serverTimestamp() })));
 
 // ---------- registro de ações: só os donos leem (o resto vê só as cobranças) ----------
 await semRegras((db) => Promise.all([setDoc(doc(db, "admin_log", "l1"), { acao: "aviso", alvo: "bia", por: "mod", em: Timestamp.now() }), setDoc(doc(db, "admin_log", "l2"), { acao: "cobrar_reclamacao", alvo: "loja", detalhe: "queixa:q1", por: "mod", em: Timestamp.now() })]));

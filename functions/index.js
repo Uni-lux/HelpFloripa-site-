@@ -457,3 +457,13 @@ export const roubos = onCall({ region: REGIAO, maxInstances: 20, concurrency: 40
   try { return await acaoRoubos(db, req.auth, req.data); }
   catch (e) { if (e instanceof HttpsError) throw e; logger.error("roubos", req.data?.acao, e?.message || e); throw new HttpsError("internal", "Não foi possível agora. Tente de novo."); }
 });
+
+// =====================================================
+// Planos pelo servidor (09/12/2026): pedidos, condição especial/parceria e as ações do painel (functions/planos.js).
+// As regras de planos_pedidos, planos_negociacoes e planos ficam só de leitura.
+// =====================================================
+import { acaoPlanos } from "./planos.js";
+export const planos = onCall({ region: REGIAO, maxInstances: 10, concurrency: 40, memory: "512MiB" }, async (req) => {
+  try { return await acaoPlanos(db, req.auth, req.data); }
+  catch (e) { if (e instanceof HttpsError) throw e; logger.error("planos", req.data?.acao, e?.message || e); throw new HttpsError("internal", "Não foi possível agora. Tente de novo."); }
+});

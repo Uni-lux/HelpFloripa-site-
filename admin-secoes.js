@@ -6,21 +6,22 @@ import { cartaoComunicado } from "./comunicados.js?v=1";
 import { linha, linhaComparada, barras, cartao, destaque, num, baixarCSV } from "./graficos.js?v=7";
 import { baixarPlanilhaMulti } from "./planilha.js?v=5";
 import { buscarPessoas } from "./pessoas.js?v=6";
-import { montarChat, postarNaConversa, idPar } from "./admin-chat.js?v=48";
+import { montarChat, postarNaConversa, idPar } from "./admin-chat.js?v=49";
 import { CANAIS, canalDaFila, STATUS } from "./equipe-canais.js?v=2";
-import { verConteudoDenuncia } from "./admin-denuncia.js?v=29";
+import { verConteudoDenuncia } from "./admin-denuncia.js?v=30";
 import { prepararAnexo, blocoAnexo, previaAnexo, aceitos } from "./anexos-suporte.js?v=2";
 import { FILAS, filaDe, PRIORIDADES as PRIO_SUP, prioridadeChamado, situacaoPrazo, ordemFila } from "./suporte-fila.js?v=2";
 import { resolverCidade, textoCidade, NOME_UF } from "./endereco.js?v=1";
-import { PLANOS, ORDEM_PLANOS, DIAS_BONUS, nivelPlano, nomePlano, diasRestantes, creditoDias, descontoDe, valorPeriodo, nomeDocRenda, TIPOS_NEG as TIPOS_NEG_PL, NOMES_PERFIL, TIPOS_PERFIL, perfisDoPlano, mostraSelo, BAIXA_RENDA, precoBaixaRenda } from "./planos.js?v=35";
+import { PLANOS, ORDEM_PLANOS, DIAS_BONUS, nivelPlano, nomePlano, diasRestantes, creditoDias, descontoDe, valorPeriodo, nomeDocRenda, TIPOS_NEG as TIPOS_NEG_PL, NOMES_PERFIL, TIPOS_PERFIL, perfisDoPlano, mostraSelo, BAIXA_RENDA, precoBaixaRenda } from "./planos.js?v=36";
 import {
   C, D, h, ms, DIA, agora, data, dataHora, relativo, idade, nomeCidade, avatar, pessoaCel, selo, toast, modal, estado, ativoHa,
   TIPOS_NEG, MOTIVOS_DEN, MOTIVOS_QX, registrar, enviarAviso, fluxoAviso, fluxoSancao, tirarSancao, definirSelo, abrirFicha,
   PAPEIS, DESC_PAPEIS, pode, semPermissao, nomeEquipe, vendoAgora, marcarItem, seloResp, confirmarItem, controlesResp, espera,
   PRIORIDADES, editarTarefa, moverTarefa, garantirNegocios, garantirTodasPessoas, carregarPessoas, guardarPessoas, abrirConversaSuporte, banirPrograma, seloEmail,
   esconderItem, mostrarItem
-} from "./admin-base.js?v=31";
+} from "./admin-base.js?v=32";
 import { completarGuardados, guardarItem } from "./guardar.js?v=1";
+import { chamarFuncao } from "./funcoes.js?v=1";
 
 const cab = (titulo, sub, extra) => { const c = h("div", "ad-cab"); const t = h("div"); t.append(h("h1", null, titulo)); if (sub) t.append(h("p", null, sub)); c.appendChild(t); if (extra) c.appendChild(extra); return c; };
 const bloco = (titulo, sub) => { const b = h("section", "ad-bloco"); const t = h("div", "ad-bloco-topo"); const tt = h("div"); tt.append(h("h3", null, titulo)); if (sub) tt.append(h("p", null, sub)); t.appendChild(tt); b.appendChild(t); b.topo = t; return b; };
@@ -29,7 +30,9 @@ function chips(opcoes, atual, aoMudar) {
   opcoes.forEach(([v, t]) => { const b = h("button", "ad-chip", t); b.type = "button"; b.setAttribute("aria-pressed", String(v === atual)); b.addEventListener("click", () => { w.querySelectorAll(".ad-chip").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); aoMudar(v); }); w.appendChild(b); });
   return w;
 }
-const btn = (t, cls, fn) => { const b = h("button", "ad-bt " + (cls || ""), t); b.type = "button"; b.addEventListener("click", async (e) => { e.stopPropagation(); b.disabled = true; try { await fn(b); } catch (err) { console.error(err); toast("Não foi possível: " + (err.code || err.message)); } finally { b.disabled = false; } }); return b; };
+const btn = (t, cls, fn) => { const b = h("button", "ad-bt " + (cls || ""), t); b.type = "button"; b.addEventListener("click", async (e) => { e.stopPropagation(); b.disabled = true; try { await fn(b); } catch (err) { console.error(err); toast(err?.hf ? err.message : "Não foi possível: " + (err.code || err.message)); } finally { b.disabled = false; } }); return b; };
+// Planos: tudo passa pela função "planos" do servidor (confere o papel, grava o registro e o aviso). Erro com texto do servidor.
+const fnPlanos = async (acao, dados) => { try { const r = await chamarFuncao("planos", acao, dados); try { C.contadores(); } catch {} return r; } catch (e) { e.hf = true; throw e; } };
 const pessoa = (uid) => D.pessoas.get(uid) || { uid, nome: "" }; // ainda não lida: quem chama usa o nome guardado no item ou o ID
 // Contas que existem (as já apagadas só aparecem pelo nome em denúncias e chamados antigos).
 const pessoas = () => [...D.pessoas.values()].filter((p) => !p.removido);
@@ -1070,16 +1073,6 @@ export function planos(el) {
     c.appendChild(ac);
     return c;
   }
-  // Data final do plano novo: mesmo plano soma a partir do fim do atual; troca começa hoje com os dias de crédito.
-  // De onde o tempo novo começa a contar: do fim do plano atual (mesmo plano) ou de hoje + o crédito da troca.
-  function inicioDoPlano(uid, plano) {
-    const atual = D.planos.get(uid);
-    const mesmo = nivelPlano(atual) && atual.plano === plano;
-    return mesmo ? Math.max(agora(), ms(atual.ate)) : agora() + creditoDias(atual, plano) * DIA;
-  }
-  function fimDoPlano(uid, plano, meses, bonus = 0) {
-    return C.fb.Timestamp.fromMillis(inicioDoPlano(uid, plano) + (meses * 30 + bonus) * DIA);
-  }
   // Primeira assinatura paga: +30 dias grátis (DIAS_BONUS). Vale para quem nunca teve um pedido pago nem uma negociação aprovada.
   const primeiraPaga = (uid, idPedido) => !D.planosPedidos.some((x) => x.uid === uid && x.status === "pago" && x.id !== idPedido)
     && !D.planosNeg.some((x) => x.uid === uid && x.status === "aprovado") && !D.planos.get(uid)?.pedidoId && !D.planos.get(uid)?.negociacaoId;
@@ -1102,61 +1095,38 @@ export function planos(el) {
     const k = p.plano || "pro", bonus = primeiraPaga(p.uid, p.id) ? DIAS_BONUS : 0;
     const erroValor = valorErrado(p);
     if (!(await confirmarHF({ titulo: "Confirmar o pagamento?", texto: `${erroValor ? erroValor + "\n\n" : ""}Ative só depois de ver ${reaisPl(p.valor)} no extrato (código ${p.txid}). O ${nomePlano(k)} fica ativo por ${nMeses(p.meses)}${bonus ? ` + ${bonus} dias grátis (primeira assinatura)` : ""}.`, ok: `Ativar o ${nomePlano(k)}`, cor: erroValor ? undefined : "normal", icone: erroValor ? "alerta" : "check" }))) return;
-    const { fb } = C;
-    const ate = fimDoPlano(p.uid, k, p.meses, bonus);
-    const lote = fb.writeBatch(fb.db);
-    lote.update(fb.doc(fb.db, "planos_pedidos", p.id), { status: "pago", decididoPor: C.eu.uid, decididoEm: fb.serverTimestamp() });
-    lote.set(fb.doc(fb.db, "planos", p.uid), { plano: k, ate, meses: p.meses, pedidoId: p.id, ativadoEm: fb.serverTimestamp(), ativadoPor: C.eu.uid });
-    await lote.commit();
+    // O servidor calcula a data final (bônus da primeira assinatura, crédito da troca), grava o registro e avisa a pessoa.
+    const r = await fnPlanos("ativar", { id: p.id });
     Object.assign(p, { status: "pago", decididoPor: C.eu.uid, decididoEm: { toMillis: () => agora() } });
-    D.planos.set(p.uid, { plano: k, ate, meses: p.meses, pedidoId: p.id, ativadoEm: { toMillis: () => agora() }, ativadoPor: C.eu.uid });
-    await registrar("plano_ativar", p.uid, `${nomePlano(k)} · ${nMeses(p.meses)}${bonus ? ` + ${bonus} dias grátis` : ""} · ${reaisPl(p.valor)} · até ${new Date(ate.toMillis()).toLocaleDateString("pt-BR")}`, "planos_pedidos:" + p.id);
-    await enviarAviso(p.uid, { titulo: `Seu plano ${nomePlano(k)} está ativo`, texto: `Recebemos o seu Pix de ${reaisPl(p.valor)}.${bonus ? ` Como é a sua primeira assinatura, você ganhou mais ${bonus} dias grátis.` : ""} O plano ${nomePlano(k)} vale até ${new Date(ate.toMillis()).toLocaleDateString("pt-BR")} para todos os seus negócios. Obrigado!`, tipo: "info" }).catch(() => {});
-    toast(`${nomePlano(k)} ativado`); C.irPara("planos");
+    D.planos.set(p.uid, { plano: k, ate: { toMillis: () => r.ate }, meses: p.meses, pedidoId: p.id, ativadoEm: { toMillis: () => agora() }, ativadoPor: C.eu.uid });
+    toast(`${nomePlano(k)} ativado${r.bonus ? ` (+${r.bonus} dias grátis)` : ""}`); C.irPara("planos");
   }
   // Pagamento da negociação: liga o plano com o que foi combinado (plano, dias, perfis, selo); o tempo conta de agora.
   async function ativarNegociada(p) {
     const n = negDoPedido(p), erro = valorErrado(p);
     if (erro) { await confirmarHF({ titulo: "Não dá para ativar este pedido", texto: `${erro} Recuse o pedido ou confira a negociação.`, soOk: true, icone: "alerta" }); return; }
-    const k = p.plano, dias = Number(n.dias) || (Number(n.meses) || 1) * 30;
+    const k = p.plano;
     if (!(await confirmarHF({ titulo: "Confirmar o pagamento?", texto: `Ative só depois de ver ${reaisPl(p.valor)} no extrato (código ${p.txid}). O ${nomePlano(k)} fica ativo por ${duracaoNeg(n)}, como combinado.`, ok: `Ativar o ${nomePlano(k)}`, cor: "normal", icone: "check" }))) return;
-    const { fb } = C;
-    const ate = fb.Timestamp.fromMillis(inicioDoPlano(p.uid, k) + dias * DIA);
-    const tipos = Array.isArray(n.tipos) && n.tipos.length ? n.tipos : null;
-    const novo = { plano: k, ate, meses: Number(n.meses) || p.meses, pedidoId: p.id, negociacaoId: n.id, dias, ...(tipos ? { tipos } : {}), ...(n.semSelo ? { semSelo: true } : {}), ativadoEm: fb.serverTimestamp(), ativadoPor: C.eu.uid };
-    const lote = fb.writeBatch(fb.db);
-    lote.update(fb.doc(fb.db, "planos_pedidos", p.id), { status: "pago", decididoPor: C.eu.uid, decididoEm: fb.serverTimestamp() });
-    lote.set(fb.doc(fb.db, "planos", p.uid), novo);
-    lote.update(fb.doc(fb.db, "planos_negociacoes", n.id), { status: "aprovado", pedidoId: p.id, pagoEm: fb.serverTimestamp(), decididoPor: C.eu.uid, decididoEm: fb.serverTimestamp() });
-    await lote.commit();
+    const r = await fnPlanos("ativar", { id: p.id });
     Object.assign(p, { status: "pago", decididoPor: C.eu.uid, decididoEm: { toMillis: () => agora() } });
     Object.assign(n, { status: "aprovado", pedidoId: p.id, decididoPor: C.eu.uid, decididoEm: { toMillis: () => agora() } });
-    D.planos.set(p.uid, { ...novo, ativadoEm: { toMillis: () => agora() } });
-    const fim = new Date(ate.toMillis()).toLocaleDateString("pt-BR");
-    const txtPerfis = tipos ? tipos.map((t) => NOMES_PERFIL[t] || t).join(", ") : "todos os seus negócios";
-    await registrar("plano_ativar", p.uid, `${nomePlano(k)} · ${duracaoNeg(n)} · ${reaisPl(p.valor)} · negociação paga · até ${fim}`, "planos_pedidos:" + p.id);
-    await enviarAviso(p.uid, { titulo: `Seu plano ${nomePlano(k)} está ativo`, texto: `Recebemos o seu Pix de ${reaisPl(p.valor)}. O plano ${nomePlano(k)} vale até ${fim} para ${txtPerfis}. Obrigado!`, tipo: "info" }).catch(() => {});
+    const tipos = Array.isArray(n.tipos) && n.tipos.length ? n.tipos : null;
+    D.planos.set(p.uid, { plano: k, ate: { toMillis: () => r.ate }, meses: Number(n.meses) || p.meses, pedidoId: p.id, negociacaoId: n.id, ...(tipos ? { tipos } : {}), ...(n.semSelo ? { semSelo: true } : {}), ativadoEm: { toMillis: () => agora() } });
     toast(`${nomePlano(k)} ativado`); C.irPara("planos");
   }
   async function recusar(p) {
     const v = await modal({ titulo: "Recusar o pedido?", texto: "A pessoa recebe um aviso com o motivo.", campos: [{ nome: "motivo", rotulo: "Motivo", valor: "Pagamento não encontrado", max: 300, obrigatorio: true }], botao: "Recusar pedido", perigo: true });
     if (!v) return;
-    const motivo = v.motivo;
-    const { fb } = C;
-    await fb.updateDoc(fb.doc(fb.db, "planos_pedidos", p.id), { status: "recusado", motivo: motivo.slice(0, 300), decididoPor: C.eu.uid, decididoEm: fb.serverTimestamp() });
+    const motivo = v.motivo.slice(0, 300);
+    await fnPlanos("recusarPedido", { id: p.id, motivo });
     Object.assign(p, { status: "recusado", motivo, decididoPor: C.eu.uid, decididoEm: { toMillis: () => agora() } });
-    await registrar("plano_recusar", p.uid, motivo, "planos_pedidos:" + p.id);
-    await enviarAviso(p.uid, { titulo: `Pedido do plano ${nomePlano(p.plano)} não confirmado`, texto: `Não conseguimos confirmar o pagamento do pedido #${String(p.id).slice(-6).toUpperCase()}. Motivo: ${motivo}. Se você já pagou, envie o comprovante pelo Suporte.`, tipo: "alerta" }).catch(() => {});
     toast("Pedido recusado"); C.irPara("planos");
   }
   async function encerrar(p) {
     if (!(await confirmarHF({ titulo: `Encerrar o ${nomePlano(p.plano)} agora?`, texto: "O selo e o destaque saem na hora. Use em caso de estorno ou erro.", ok: "Encerrar", icone: "alerta" }))) return;
-    const { fb } = C;
-    // Guarda de onde o plano veio (pedido/negociação): sem isso o site oferecia de novo o bônus da primeira assinatura.
+    await fnPlanos("encerrar", { uid: p.uid });
     const origem = {}; ["pedidoId", "negociacaoId"].forEach((k) => { if (p[k]) origem[k] = p[k]; });
-    await fb.setDoc(fb.doc(fb.db, "planos", p.uid), { plano: "gratis", ate: fb.Timestamp.fromMillis(agora()), ...origem, ativadoEm: fb.serverTimestamp(), ativadoPor: C.eu.uid });
     D.planos.set(p.uid, { plano: "gratis", ate: { toMillis: () => agora() }, ...origem });
-    await registrar("plano_encerrar", p.uid, `${nomePlano(p.plano)} encerrado pela equipe`);
     toast("Plano encerrado"); C.irPara("planos");
   }
 
@@ -1198,7 +1168,7 @@ export function planos(el) {
     if (n.status === "aprovado" || n.status === "aguardando_pagamento") c.appendChild(h("div", "meta", `${n.status === "aprovado" ? `Aprovado${n.pedidoId ? " e pago" : ""}` : "Aprovado, esperando o pagamento"}: ${nomePlano(n.planoConcedido)} por ${duracaoNeg(n)} · ${n.valorAcordado ? reaisPl(n.valorAcordado) + " combinado" : "sem custo"}${Array.isArray(n.tipos) && n.tipos.length ? ` · no ar: ${n.tipos.map((t) => NOMES_PERFIL[t] || t).join(", ")}` : " · todos os perfis"}${n.semSelo ? " · selo escondido" : ""}${n.decididoPor ? " · " + nomeEquipe(n.decididoPor) : ""} · ${dataHora(n.decididoEm)}`));
     if (!negAbertaAd(n) && n.responsavel) c.appendChild(h("div", "meta", `Responsável: ${n.responsavelNome || nomeEquipe(n.responsavel)}`));
     if (n.resposta) c.appendChild(h("div", "meta", `Resposta: ${n.resposta}`));
-    if (negAbertaAd(n)) c.appendChild(controlesResp("planos_negociacoes", n, { permitido: pode("dono"), membros: donosSite(), aoMudar: () => C.irPara("planos") }));
+    if (negAbertaAd(n)) c.appendChild(controlesResp("planos_negociacoes", n, { permitido: pode("dono"), membros: donosSite(), aoMudar: () => C.irPara("planos"), gravar: async (uid) => (await fnPlanos("responsavel", { uid: n.uid || n.id, responsavel: uid || null })).responsavelNome }));
     const ac = h("div", "ad-acoes");
     if (negAbertaAd(n)) {
       ac.append(btn("Aprovar e dar o plano", "pri", () => aprovarNeg(n)));
@@ -1215,13 +1185,10 @@ export function planos(el) {
     c.appendChild(ac);
     return c;
   }
+  // Só "em conversa" passa por aqui (aprovar e recusar têm ações próprias no servidor).
   async function mudarNeg(n, campos, acao, detalhe) {
-    const { fb } = C;
-    // Ao decidir, o documento da pessoa sai do pedido (só fica guardado enquanto está em análise).
-    const apagar = campos.status === "aprovado" || campos.status === "recusado" ? { comprovante: fb.deleteField() } : {};
-    await fb.updateDoc(fb.doc(fb.db, "planos_negociacoes", n.id), { ...campos, ...apagar, decididoPor: C.eu.uid, decididoEm: fb.serverTimestamp() });
-    Object.assign(n, campos, { decididoPor: C.eu.uid, decididoEm: { toMillis: () => agora() } }); if (apagar.comprovante) delete n.comprovante;
-    await registrar(acao, n.uid || n.id, detalhe, "planos_negociacoes:" + n.id);
+    await fnPlanos("negConversa", { uid: n.uid || n.id, detalhe });
+    Object.assign(n, { status: "em_conversa", decididoPor: C.eu.uid, decididoEm: { toMillis: () => agora() } });
     toast("Pedido atualizado"); C.irPara("planos");
   }
   // Tempo do plano: dias prontos ou uma data escolhida (fim do dia, horário de Brasília).
@@ -1257,51 +1224,20 @@ export function planos(el) {
     const valor = Math.round((Number(String(v.valor).replace(/[^\d,.]/g, "").replace(",", ".")) || 0) * 100) / 100;
     if (!PLANOS[v.plano] || valor < 0 || valor > 5000) { toast("Confira o plano e o valor."); return; }
     if (!v.tipos.length) { toast("Marque pelo menos um perfil."); return; }
-    let ateMs;
+    let quando;
     if (v.duracao === "data") {
-      ateMs = fimDaData(v.data);
+      const ateMs = fimDaData(v.data);
       if (!(ateMs > agora() + 3600e3) || ateMs > agora() + 730 * DIA) { toast("Escolha uma data entre amanhã e daqui a 2 anos."); return; }
-    } else ateMs = inicioDoPlano(uid, v.plano) + Number(v.duracao) * DIA;
-    const dias = Math.max(1, Math.ceil((ateMs - agora()) / DIA));
-    const meses = Math.max(1, Math.min(24, Math.round(dias / 30) || 1));
+      quando = { ate: ateMs };
+    } else quando = { dias: Number(v.duracao) };
     const tipos = tiposEscolhidos(v.tipos), semSelo = v.selo === "esconder";
-    const { fb } = C;
-    const ate = fb.Timestamp.fromMillis(ateMs);
     const resp = doms.find((a) => a.id === v.responsavel) ? v.responsavel : C.eu.uid;
-    // Com valor, o plano espera o pagamento; sem custo, liga agora.
-    let cobrar = valor > 0;
-    const base = { status: cobrar ? "aguardando_pagamento" : "aprovado", planoConcedido: v.plano, meses, valorAcordado: valor, resposta: v.resposta.slice(0, 600) };
-    const extrasNeg = { dias, ...(tipos ? { tipos } : {}), semSelo, responsavel: resp, responsavelNome: nomeEquipe(resp) };
-    const planoBase = { plano: v.plano, ate, meses, negociacaoId: n.id, ativadoEm: fb.serverTimestamp(), ativadoPor: C.eu.uid };
-    const planoExtras = { dias, ...(tipos ? { tipos } : {}), ...(semSelo ? { semSelo: true } : {}) };
-    const gravar = async (comExtras) => {
-      const lote = fb.writeBatch(fb.db);
-      lote.update(fb.doc(fb.db, "planos_negociacoes", n.id), { ...base, ...(comExtras ? extrasNeg : {}), comprovante: fb.deleteField(), decididoPor: C.eu.uid, decididoEm: fb.serverTimestamp() });
-      if (!cobrar) lote.set(fb.doc(fb.db, "planos", uid), { ...planoBase, ...(comExtras ? planoExtras : {}) });
-      await lote.commit();
-    };
-    // Tempo em dias, perfis, selo e responsável são campos novos: com as regras antigas grava o plano sem eles e avisa.
-    let semExtras = false;
-    try { await gravar(true); }
-    catch (e) {
-      if (e?.code !== "permission-denied") throw e;
-      // Regras sem a cobrança (publicadas antes): não dá para deixar esperando o pagamento. Pergunta se libera já.
-      if (cobrar) {
-        const ja = await confirmarHF({ titulo: "Cobrar antes de ativar ainda não funciona", texto: `As regras do ar ainda não têm a etapa "esperando o pagamento" (falta publicar as novas). Quer liberar o plano agora e combinar o pagamento de ${reaisPl(valor)} pelo Suporte?`, ok: "Liberar agora", icone: "alerta" });
-        if (!ja) return;
-        cobrar = false; base.status = "aprovado";
-      }
-      try { await gravar(true); } catch (e2) { if (e2?.code !== "permission-denied") throw e2; await gravar(false); semExtras = true; }
-    }
-    Object.assign(n, base, semExtras ? {} : extrasNeg, { decididoPor: C.eu.uid, decididoEm: { toMillis: () => agora() } }); delete n.comprovante;
-    if (!cobrar) D.planos.set(uid, { ...planoBase, ...(semExtras ? {} : planoExtras), ativadoEm: { toMillis: () => agora() } });
-    const fim = new Date(ateMs).toLocaleDateString("pt-BR");
-    const txtPerfis = tipos ? tipos.map((t) => NOMES_PERFIL[t]).join(", ") : "todos os perfis";
-    const duracao = dias % 30 ? `${dias} dias` : nMeses(dias / 30);
-    await registrar("negociacao_aprovar", uid, `${TIPOS_NEG_PL[n.tipo] || "Pedido"} · ${nomePlano(v.plano)} · ${dias} dias · ${valor ? reaisPl(valor) : "sem custo"} · ${cobrar ? "esperando o pagamento" : "até " + fim} · ${txtPerfis}${semSelo ? " · sem selo" : ""} · responsável ${nomeEquipe(resp)}`, "planos_negociacoes:" + n.id);
-    if (cobrar) await enviarAviso(uid, { titulo: `Pedido aprovado: pague ${reaisPl(valor)} para ativar o ${nomePlano(v.plano)}`, texto: `${v.resposta ? v.resposta + "\n\n" : ""}Condição aprovada: plano ${nomePlano(v.plano)} por ${duracao}, ${reaisPl(valor)} no total, para ${tipos ? `estes perfis: ${txtPerfis}` : "todos os seus negócios"}.\n\nPara pagar: abra Meus negócios e toque em "Condição aprovada" (ou Planos). O Pix sai com o valor certo. O plano liga quando o pagamento for confirmado, e o tempo começa a contar a partir daí.`, tipo: "info" }).catch(() => {});
-    else await enviarAviso(uid, { titulo: `Seu pedido foi aprovado: plano ${nomePlano(v.plano)}`, texto: `${v.resposta ? v.resposta + "\n\n" : ""}O plano ${nomePlano(v.plano)} vale até ${fim} para ${tipos ? `estes perfis: ${txtPerfis}` : "todos os seus negócios"}${valor ? ` (valor combinado: ${reaisPl(valor)})` : ""}.`, tipo: "info" }).catch(() => {});
-    toast(cobrar ? "Aprovado. O plano liga quando você confirmar o pagamento." : semExtras ? "Plano liberado. Perfis, selo e responsável valem depois que as regras novas forem publicadas." : "Plano liberado"); C.irPara("planos");
+    // O servidor calcula a data final (somando ao plano atual), decide se cobra (valor > 0) ou liga na hora, grava o
+    // registro e manda o aviso.
+    const r = await fnPlanos("aprovarNeg", { uid, plano: v.plano, ...quando, tipos, semSelo, valor, responsavel: resp, resposta: v.resposta.slice(0, 600) });
+    Object.assign(n, { status: r.cobrar ? "aguardando_pagamento" : "aprovado", planoConcedido: v.plano, meses: r.meses, valorAcordado: valor, resposta: v.resposta.slice(0, 600), dias: r.dias, ...(tipos ? { tipos } : {}), semSelo, responsavel: resp, responsavelNome: r.responsavelNome, decididoPor: C.eu.uid, decididoEm: { toMillis: () => agora() } }); delete n.comprovante;
+    if (!r.cobrar) D.planos.set(uid, { plano: v.plano, ate: { toMillis: () => r.ate }, meses: r.meses, negociacaoId: n.id, dias: r.dias, ...(tipos ? { tipos } : {}), ...(semSelo ? { semSelo: true } : {}), ativadoEm: { toMillis: () => agora() } });
+    toast(r.cobrar ? "Aprovado. O plano liga quando você confirmar o pagamento." : "Plano liberado"); C.irPara("planos");
   }
   // Plano ativo: mudar o prazo, os perfis no ar e o selo (sem apagar de onde ele veio).
   async function ajustarPlano(p) {
@@ -1317,31 +1253,28 @@ export function planos(el) {
     if (v.prazo === "data") { ateMs = fimDaData(v.data); if (!(ateMs > agora() + 3600e3) || ateMs > agora() + 730 * DIA) { toast("Escolha uma data entre amanhã e daqui a 2 anos."); return; } }
     else if (v.prazo !== "manter") ateMs = Math.max(fimAtual, agora()) + Number(v.prazo) * DIA;
     const tipos = tiposEscolhidos(v.tipos), semSelo = v.selo === "esconder";
-    const { fb } = C;
-    const novo = { plano: p.plano, ate: fb.Timestamp.fromMillis(ateMs), ativadoEm: fb.serverTimestamp(), ativadoPor: C.eu.uid };
+    await fnPlanos("ajustar", { uid: p.uid, ate: ateMs, tipos, semSelo });
+    const novo = { plano: p.plano, ate: { toMillis: () => ateMs }, ativadoEm: { toMillis: () => agora() }, ativadoPor: C.eu.uid };
     ["pedidoId", "negociacaoId", "meses", "teste", "dias"].forEach((k) => { if (p[k] != null) novo[k] = p[k]; });
     if (tipos) novo.tipos = tipos;
     if (semSelo) novo.semSelo = true;
-    try { await fb.setDoc(fb.doc(fb.db, "planos", p.uid), novo); }
-    catch (e) { toast(e?.code === "permission-denied" ? "Perfis e selo valem depois que as regras novas forem publicadas." : "Não foi possível salvar: " + (e.code || e.message)); return; }
-    D.planos.set(p.uid, { ...novo, ativadoEm: { toMillis: () => agora() } });
-    const mudouPrazo = ateMs !== fimAtual, mudouPerfis = String(tipos) !== String(perfisDoPlano(p));
-    const txtPerfis = tipos ? tipos.map((t) => NOMES_PERFIL[t]).join(", ") : "todos os perfis";
-    await registrar("plano_ajustar", p.uid, `${nomePlano(p.plano)} · até ${new Date(ateMs).toLocaleDateString("pt-BR")} · ${txtPerfis}${semSelo ? " · sem selo" : ""}`);
-    if (mudouPrazo || mudouPerfis) await enviarAviso(p.uid, { titulo: `Seu plano ${nomePlano(p.plano)} foi ajustado`, texto: `O plano ${nomePlano(p.plano)} agora vale até ${new Date(ateMs).toLocaleDateString("pt-BR")} para ${tipos ? `estes perfis: ${txtPerfis}` : "todos os seus negócios"}.`, tipo: "info" }).catch(() => {});
+    D.planos.set(p.uid, novo);
     toast("Plano ajustado"); C.irPara("planos");
   }
   async function cancelarCobranca(n) {
     const v = await modal({ titulo: "Cancelar a cobrança?", texto: "A condição aprovada deixa de valer e a pessoa recebe um aviso. Se ela já gerou o Pix, recuse também o pedido em Esperando.", campos: [{ nome: "resposta", rotulo: "Mensagem para a pessoa", tipo: "textarea", max: 600, obrigatorio: true, valor: "Como o pagamento não chegou, a condição especial foi cancelada. Você pode pedir de novo quando quiser." }], botao: "Cancelar a cobrança", perigo: true });
     if (!v) return;
-    await mudarNeg(n, { status: "recusado", resposta: v.resposta.slice(0, 600) }, "negociacao_recusar", `Cobrança cancelada: ${v.resposta}`);
-    await enviarAviso(n.uid || n.id, { titulo: "Sua condição especial foi cancelada", texto: v.resposta, tipo: "info" }).catch(() => {});
+    await recusarNoServidor(n, v.resposta);
   }
   async function recusarNeg(n) {
     const v = await modal({ titulo: "Não aprovar o pedido?", texto: "A pessoa recebe um aviso com a sua resposta e pode pedir de novo depois.", campos: [{ nome: "resposta", rotulo: "Resposta", tipo: "textarea", max: 600, obrigatorio: true, valor: "Agora não conseguimos oferecer essa condição, mas você pode assinar um dos planos quando puder e pedir de novo mais para frente." }], botao: "Não aprovar", perigo: true });
     if (!v) return;
-    await mudarNeg(n, { status: "recusado", resposta: v.resposta.slice(0, 600) }, "negociacao_recusar", v.resposta);
-    await enviarAviso(n.uid || n.id, { titulo: n.tipo === "parceria" ? "Sobre a sua proposta de negociação" : "Sobre o seu pedido de condição especial", texto: v.resposta, tipo: "info" }).catch(() => {});
+    await recusarNoServidor(n, v.resposta);
+  }
+  async function recusarNoServidor(n, resposta) {
+    await fnPlanos("recusarNeg", { uid: n.uid || n.id, resposta: resposta.slice(0, 600) });
+    Object.assign(n, { status: "recusado", resposta: resposta.slice(0, 600), decididoPor: C.eu.uid, decididoEm: { toMillis: () => agora() } }); delete n.comprovante;
+    toast("Pedido atualizado"); C.irPara("planos");
   }
 
   // ---------- receita (só donos) ----------

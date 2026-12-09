@@ -34,6 +34,9 @@ export const PERIODOS = [[1, "1 mês", 0], [3, "3 meses", 0.1], [6, "6 meses", 0
 export const descontoDe = (meses) => PERIODOS.find(([m]) => m === Number(meses))?.[2] || 0;
 // Valor total do período com o desconto (centavos arredondados).
 export const valorPeriodo = (k, meses) => Math.round((PLANOS[k]?.preco || 0) * meses * (1 - descontoDe(meses)) * 100) / 100;
+// Condição especial de baixa renda: metade do preço em qualquer plano (o servidor usa o mesmo valor).
+export const BAIXA_RENDA = { desconto: 0.5 };
+export const precoBaixaRenda = (k) => Math.round((PLANOS[k]?.preco || 0) * (1 - BAIXA_RENDA.desconto) * 100) / 100;
 export const DIAS_TESTE = 30; // dias grátis a mais na primeira assinatura paga (bônus)
 export const DIAS_BONUS = DIAS_TESTE;
 // O que cada plano tem: [benefício, Grátis, Plus, Pro, Premium] (true/false ou um texto curto).

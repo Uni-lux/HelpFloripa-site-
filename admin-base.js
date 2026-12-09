@@ -651,15 +651,17 @@ export async function confirmarItem(o, item) {
 }
 // Botões Assumir / Liberar / Passar para...
 // membros (opcional): só essas pessoas da equipe podem receber o item (ex.: só os donos nos planos).
-export function controlesResp(colecao, o, { permitido = true, aoMudar, membros = null } = {}) {
+// gravar (opcional): grava pelo servidor (ex.: planos) e devolve o nome; o servidor também faz o registro.
+export function controlesResp(colecao, o, { permitido = true, aoMudar, membros = null, gravar = null } = {}) {
   const w = h("div", "ad-resp");
   if (!permitido) return w; // quem não pode agir vê só o selo "Com fulano"
   const salvar = async (uid) => {
     if (!permitido) { semPermissao(); return; }
-    const { fb } = C; const nome = uid ? nomeEquipe(uid) : null;
-    await fb.updateDoc(fb.doc(fb.db, colecao, o.id), { responsavel: uid || null, responsavelNome: nome, assumidoEm: fb.serverTimestamp() });
+    const { fb } = C; let nome = uid ? nomeEquipe(uid) : null;
+    if (gravar) nome = (await gravar(uid || null)) ?? nome;
+    else await fb.updateDoc(fb.doc(fb.db, colecao, o.id), { responsavel: uid || null, responsavelNome: nome, assumidoEm: fb.serverTimestamp() });
     Object.assign(o, { responsavel: uid || null, responsavelNome: nome, assumidoEm: { toMillis: () => agora() } });
-    await registrar(uid ? (uid === C.eu.uid ? "assumiu" : "passou") : "liberou", `${colecao}:${o.id}`, nome || "");
+    if (!gravar) await registrar(uid ? (uid === C.eu.uid ? "assumiu" : "passou") : "liberou", `${colecao}:${o.id}`, nome || "");
     toast(uid ? (uid === C.eu.uid ? "Agora está com você" : `Passado para ${nome}`) : "Liberado para a equipe");
     aoMudar?.();
   };

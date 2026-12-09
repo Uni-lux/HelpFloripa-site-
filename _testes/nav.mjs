@@ -43,6 +43,8 @@ export async function navegador({ mobile = false, headless = true, csp = process
   // Os testes antigos abrem as páginas sozinhas; a rede numa página só (rede.html) só com { rede: true }.
   if (!rede) await ctx.addInitScript(() => { try { localStorage.setItem("hf-sem-rede", "1"); } catch {} });
   else await ctx.addInitScript(() => { try { localStorage.removeItem("hf-sem-rede"); } catch {} });
+  // Funções do servidor (planos, corrida, roubos...): sempre no emulador (porta 5001), nunca no projeto de verdade.
+  await ctx.addInitScript(() => { window.__hfFuncoesEmulador ||= 5001; });
   if (camera) await ctx.grantPermissions(["camera", "microphone"], { origin: BASE.replace(/\/$/, "") });
   await ctx.route("https://www.gstatic.com/firebasejs/**", (r) => {
     const nome = new URL(r.request().url()).pathname.split("/").pop();

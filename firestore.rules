@@ -2399,151 +2399,22 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
-    // Planos dos negócios (Grátis + Plus, Pro e Premium, Pix manual). A pessoa cria o pedido (pendente) e pode
-    // cancelar; só os donos do site conferem o pagamento, marcam pago/recusado e ativam planos/{uid}.
+    // Planos dos negócios (Plus, Pro e Premium). Desde 09/12/2026 tudo passa pela Cloud Function "planos"
+    // (functions/planos.js): pedido com o preço da tabela, cancelar, condição especial/parceria e as ações do painel
+    // (só os donos do site), com registro e aviso gravados pelo servidor. Aqui só a leitura.
     match /planos_pedidos/{id} {
       allow read: if (logado() && resource.data.uid == request.auth.uid) || donoDoSite();
-      // Pagamento de uma negociação aprovada (negociacaoId = uid): plano, meses e valor iguais aos que o dono do site
-      // combinou, e só enquanto ela está esperando o pagamento.
-      function negociacaoPagavel(d) {
-        let n = get(/databases/$(database)/documents/planos_negociacoes/$(request.auth.uid)).data;
-        return d.negociacaoId == request.auth.uid
-            && n.status == 'aguardando_pagamento'
-            && d.plano == n.planoConcedido
-            && d.meses == n.meses
-            && d.valor == n.valorAcordado;
-      }
-      allow create: if logado() && emailOk()
-                    && request.resource.data.keys().hasOnly(['uid', 'nome', 'email', 'plano', 'meses', 'valor', 'txid', 'status', 'criadoEm', 'negociacaoId'])
-                    && request.resource.data.uid == request.auth.uid
-                    && request.resource.data.plano in ['plus', 'pro', 'premium']
-                    && request.resource.data.valor is number && request.resource.data.valor > 0
-                    && ('negociacaoId' in request.resource.data
-                        ? negociacaoPagavel(request.resource.data)
-                        : (request.resource.data.meses in [1, 3, 6, 12] && request.resource.data.valor <= 1000))
-                    && request.resource.data.txid is string && request.resource.data.txid.matches('^[A-Z0-9]{4,25}$')
-                    && valorTextoAte(request.resource.data.get('nome', ''), 80)
-                    && valorTextoAte(request.resource.data.get('email', ''), 120)
-                    && request.resource.data.status == 'pendente'
-                    && request.resource.data.criadoEm == request.time;
-      allow update: if logado() && resource.data.uid == request.auth.uid
-                    && resource.data.status == 'pendente'
-                    && mudou().hasOnly(['status'])
-                    && request.resource.data.status == 'cancelado';
-      allow update: if donoDoSite()
-                    && resource.data.status == 'pendente'
-                    && mudou().hasOnly(['status', 'decididoPor', 'decididoEm', 'motivo'])
-                    && request.resource.data.status in ['pago', 'recusado']
-                    && request.resource.data.decididoPor == request.auth.uid
-                    && request.resource.data.decididoEm == request.time
-                    && valorTextoAte(request.resource.data.get('motivo', ''), 300);
-      allow delete: if false;
+      allow write: if false;
     }
-    // Plano ativo da conta: público (selo e destaque); só os donos do site mudam.
-    // Primeiro acesso: a própria pessoa começa 30 dias grátis no plano que escolher (só se a conta nunca teve plano).
+    // Plano ativo da conta: público (selo e destaque).
     match /planos/{uid} {
-      function tiposPerfisOk(l) {
-        return l is list && l.size() >= 1 && l.size() <= 6
-            && l.join(',').matches('^(servicos|delivery|lojinha|imoveis|saude|automotivo)(,(servicos|delivery|lojinha|imoveis|saude|automotivo)){0,5}$');
-      }
       allow read: if logado();
-      // Os 30 dias grátis agora vêm junto com a primeira assinatura paga (o dono do site soma ao confirmar o Pix):
-      // ninguém grava o próprio plano.
-      allow create, update: if donoDoSite()
-                    && request.resource.data.keys().hasOnly(['plano', 'ate', 'ativadoEm', 'ativadoPor', 'pedidoId', 'negociacaoId', 'meses', 'teste', 'dias', 'tipos', 'semSelo'])
-                    && request.resource.data.plano in ['plus', 'pro', 'premium', 'gratis']
-                    // Plano combinado pode liberar só alguns perfis (tipos) e esconder o selo (semSelo).
-                    && (!('tipos' in request.resource.data) || tiposPerfisOk(request.resource.data.tipos))
-                    && request.resource.data.get('semSelo', false) is bool
-                    && (!('dias' in request.resource.data) || (request.resource.data.dias is int && request.resource.data.dias >= 1 && request.resource.data.dias <= 800))
-                    && request.resource.data.ate is timestamp
-                    && request.resource.data.ativadoPor == request.auth.uid
-                    && request.resource.data.ativadoEm == request.time;
-      allow delete: if donoDoSite();
+      allow write: if false;
     }
-    // Condição especial (baixa renda) ou parceria pelos planos: um pedido por pessoa (id = uid). A pessoa envia,
-    // cancela enquanto está aberto e pede de novo depois de decidido; só os donos do site leem e negociam.
-    // Condição especial: a pessoa diz qual documento prova a baixa renda (ou que manda depois), declara que é verdade e
-    // pode anexar a foto/PDF; o anexo sai do documento quando os donos decidem (ou quando ela cancela).
+    // Condição especial (baixa renda) ou parceria: um pedido por pessoa (id = uid); só ela e os donos do site leem.
     match /planos_negociacoes/{uid} {
-      function comprovanteOk(x) {
-        return x is map
-            && x.keys().hasOnly(['tipo', 'url', 'nome'])
-            && x.tipo in ['imagem', 'arquivo']
-            && valorTextoAte(x.get('nome', ''), 120)
-            && x.url is string && x.url.size() <= 750000
-            && x.url.matches('^(data:(image/jpeg|application/pdf);base64,|https://firebasestorage[.]googleapis[.]com/).*');
-      }
-      function respNegOk(d) {
-        return (d.get('responsavel', null) == null || d.responsavel is string)
-            && valorTextoAte(d.get('responsavelNome', ''), 80)
-            && (!('assumidoEm' in d) || d.assumidoEm == request.time || d.assumidoEm == resource.data.get('assumidoEm', null));
-      }
-      function pedidoNegOk() {
-        let d = request.resource.data;
-        return d.keys().hasOnly(['uid', 'nome', 'email', 'tipo', 'plano', 'valorProposto', 'contato', 'mensagem', 'status', 'criadoEm', 'comprovanteTipo', 'comprovante', 'declaracao', 'perfisPedidos', 'mesesPedidos'])
-          && (!('perfisPedidos' in d) || (d.perfisPedidos is int && d.perfisPedidos >= 1 && d.perfisPedidos <= 5))
-          && (!('mesesPedidos' in d) || (d.mesesPedidos is int && d.mesesPedidos >= 1 && d.mesesPedidos <= 12))
-          // Baixa renda: declaração + qual documento + o documento anexado (não dá mais para "mandar depois").
-          && (d.tipo != 'apoio' || (d.get('declaracao', false) == true
-              && d.get('comprovanteTipo', '') is string
-              && d.get('comprovanteTipo', '').matches('^(cadunico|bolsa|bpc|cnis|renda|desemprego|tarifa|mei|isento)$')
-              && 'comprovante' in d))
-          && (!('comprovante' in d) || (d.tipo == 'apoio' && comprovanteOk(d.comprovante)))
-          && d.uid == request.auth.uid && uid == request.auth.uid
-          && d.tipo in ['apoio', 'parceria']
-          && d.plano in ['plus', 'pro', 'premium']
-          && d.valorProposto is number && d.valorProposto >= 0 && d.valorProposto <= 1000
-          && d.mensagem is string && d.mensagem.size() >= 20 && d.mensagem.size() <= 1500
-          && valorTextoAte(d.get('contato', ''), 40)
-          && valorTextoAte(d.get('nome', ''), 80)
-          && valorTextoAte(d.get('email', ''), 120)
-          && d.status == 'novo'
-          && d.criadoEm == request.time;
-      }
       allow read: if (logado() && uid == request.auth.uid) || donoDoSite();
-      allow create: if logado() && emailOk() && pedidoNegOk();
-      // Pedir de novo: só depois que o anterior foi decidido ou cancelado (substitui o documento inteiro).
-      allow update: if logado() && emailOk() && uid == request.auth.uid
-                    && resource.data.status in ['aprovado', 'recusado', 'cancelado']
-                    && pedidoNegOk();
-      allow update: if logado() && uid == request.auth.uid
-                    && resource.data.status in ['novo', 'em_conversa', 'aguardando_pagamento']
-                    && mudou().hasOnly(['status', 'comprovante'])
-                    && !('comprovante' in request.resource.data)
-                    && request.resource.data.status == 'cancelado';
-      // Responsável pelo pedido (só os donos do site): assumir, passar ou liberar.
-      allow update: if donoDoSite()
-                    && mudou().hasOnly(['responsavel', 'responsavelNome', 'assumidoEm'])
-                    && respNegOk(request.resource.data);
-      allow update: if donoDoSite()
-                    && resource.data.status in ['novo', 'em_conversa']
-                    && mudou().hasOnly(['status', 'resposta', 'decididoPor', 'decididoEm', 'planoConcedido', 'meses', 'valorAcordado', 'comprovante', 'dias', 'tipos', 'semSelo', 'responsavel', 'responsavelNome'])
-                    && respNegOk(request.resource.data)
-                    && (!('tipos' in request.resource.data) || (request.resource.data.tipos is list && request.resource.data.tipos.size() <= 6 && request.resource.data.tipos.join(',').matches('^(servicos|delivery|lojinha|imoveis|saude|automotivo)(,(servicos|delivery|lojinha|imoveis|saude|automotivo)){0,5}$')))
-                    && request.resource.data.get('semSelo', false) is bool
-                    && (!('dias' in request.resource.data) || (request.resource.data.dias is int && request.resource.data.dias >= 1 && request.resource.data.dias <= 800))
-                    && request.resource.data.status in ['em_conversa', 'aprovado', 'aguardando_pagamento', 'recusado']
-                    && (request.resource.data.status == 'em_conversa' ? !mudou().hasAny(['comprovante']) : !('comprovante' in request.resource.data))
-                    && request.resource.data.decididoPor == request.auth.uid
-                    && request.resource.data.decididoEm == request.time
-                    && valorTextoAte(request.resource.data.get('resposta', ''), 600)
-                    // Aprovado com valor: fica esperando o pagamento (o plano só liga quando o Pix/cartão é confirmado).
-                    && (!(request.resource.data.status in ['aprovado', 'aguardando_pagamento'])
-                        || (request.resource.data.planoConcedido in ['plus', 'pro', 'premium']
-                            && request.resource.data.meses is int && request.resource.data.meses >= 1 && request.resource.data.meses <= 24
-                            && request.resource.data.valorAcordado is number && request.resource.data.valorAcordado >= 0 && request.resource.data.valorAcordado <= 5000
-                            && (request.resource.data.status == 'aprovado' || request.resource.data.valorAcordado > 0)));
-      // Esperando o pagamento: o dono do site confirma (pago, com o pedido) ou cancela a cobrança.
-      allow update: if donoDoSite()
-                    && resource.data.status == 'aguardando_pagamento'
-                    && mudou().hasOnly(['status', 'pedidoId', 'pagoEm', 'resposta', 'decididoPor', 'decididoEm'])
-                    && request.resource.data.status in ['aprovado', 'recusado']
-                    && (!('pedidoId' in request.resource.data) || request.resource.data.pedidoId is string)
-                    && request.resource.data.decididoPor == request.auth.uid
-                    && request.resource.data.decididoEm == request.time
-                    && valorTextoAte(request.resource.data.get('resposta', ''), 600);
-      allow delete: if false;
+      allow write: if false;
     }
 
     match /parcerias/{id} {
