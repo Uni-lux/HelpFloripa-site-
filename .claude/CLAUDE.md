@@ -3360,6 +3360,10 @@ chat da equipe).
   t-gratis-plus, t-saude-comunidade, t-automotivo, t-outra-cat, t-areas-cupom, t-veiculos-presentes, t-insights-neg);
   `t-pausado` (conta 6 cartões, são 7 com o Automotivo) e `t-perto` (Explorar sem Perto) já falhavam antes.
   `vitrine.js?tipo=X&v=80` à mão.
+- **Para depois (pedido dele em 10/12/2026: "anotar pra depois"):** sugestão 6 = medir o desempenho depois de publicar
+  (tempo das funções no console, leituras/gravações por dia, custo da 1ª semana, % "Verificado" do App Check); sugestão 7 =
+  ligar pagamento automático (Mercado Pago), notificações com o app fechado (push) e TURN das ligações quando ele tiver os
+  segredos de verdade (hoje os 4 segredos estão como "pendente"). Lembrar quando ele voltar ao assunto.
 **AO COMEÇAR O PRÓXIMO CHAT (pedido dele em 13/11/2026): trazer logo de cara a listinha do que falta corrigir nas
 regras — `_regras/REGRAS-PENDENTES.md` (revisão completa das regras em 5 etapas, 12–13/11; prioridade: Flash "Amigos
 próximos"/"Ocultar de" só escondidos pelo app). Correções da revisão no PR #205 (partes 2, 3, 4, 6, 9, 10, 19, 20; 1053 testes).**
