@@ -1,4 +1,5 @@
-# Mede o "tamanho compilado" de cada arquivo em _regras/medir/ SEM mexer nas regras do ar.
+# Mede o "tamanho compilado" de _regras/firestore-publicar.rules (o que o deploy publica) e de cada arquivo em
+# _regras/medir/ (testes à parte), SEM mexer nas regras do ar.
 # Uso (Cloud Shell, pasta hf):  python3 _regras/medir-regras.py
 # Para cada arquivo: envia como regras novas, tenta criar uma "release" de teste com outro nome
 # (hf-medida-N, que não é usada pelo Firestore), lê o tamanho na resposta e apaga tudo depois.
@@ -20,9 +21,12 @@ def chamar(metodo, url, corpo=None):
     except urllib.error.HTTPError as e:
         return e.code, e.read().decode(errors="replace")
 
-pasta = os.path.join(os.path.dirname(os.path.abspath(__file__)), "medir")
+aqui = os.path.dirname(os.path.abspath(__file__))
+pasta = os.path.join(aqui, "medir")
+# Antes media só a pasta medir/, que tinha uma cópia velha (10/12/2026 mediu 137.550 em vez dos 97.152 publicados).
+arquivos = [os.path.join(aqui, "firestore-publicar.rules")] + sorted(glob.glob(os.path.join(pasta, "*.rules")))
 print(f"{'arquivo':32} {'texto':>8}  compilado")
-for n, arq in enumerate(sorted(glob.glob(os.path.join(pasta, "*.rules")))):
+for n, arq in enumerate(arquivos):
     nome = os.path.basename(arq)
     texto = open(arq, encoding="utf-8").read()
     st, rs = chamar("POST", API + "/rulesets", {"source": {"files": [{"name": nome, "content": texto}]}})

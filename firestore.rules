@@ -338,11 +338,6 @@ service cloud.firestore {
       return bloqueou(a, b) || bloqueou(b, a);
     }
 
-    // ---------- avaliações e reclamações justas ----------
-    // Id da conversa / do vínculo entre duas pessoas (ids em ordem).
-    function par(a, b) {
-      return a < b ? a + '_' + b : b + '_' + a;
-    }
 
 
 
