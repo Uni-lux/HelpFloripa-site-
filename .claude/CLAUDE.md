@@ -3342,6 +3342,24 @@ chat da equipe).
   helpfloripa.com.br, sem chave secreta; no Firebase: App Check → Registrar → Fraud Defense com o mesmo ID — REGISTRADO por ele em 09/12/2026; nada
   exigido ainda: falta mesclar o PR, olhar 1 semana em App Check → APIs e só então Exigir). nav.mjs zera a chave nos testes. Passo a passo em etapas (olhar 1 semana,
   depois exigir Firestore/Storage e funções): `_regras/APPCHECK-LEIA-ME.md`. Teste `t-appcheck.mjs` (7).
+- **TTL conferido (10/12/2026):** política de TTL em `servidor_eventos.expiraEm` criada por ele pelo Cloud Shell (state ACTIVE).
+- **Negócios e anúncios pelo servidor (10/12/2026, sugestão 5, mesmo PR #269, MUDA REGRAS — não publicadas; 8 partes, 1196
+  testes; texto 103.714 → 97.152):** função `negocios` (functions/negocios.js): `salvar` {tipo, dados} (id = uid_tipo; criar
+  exige `usuarios.verificado` e sem `programa_banidos/{uid}_{tipo}` vigente; todos os campos com conferência própria em
+  `CAMPOS_NEG`: tamanhos, números, fotos só do site (a que já estava passa; nova = data:image ou `negocios%2F<uid>_` do
+  Storage), local UF+IBGE, CEP, horário 7 dias, promoção ≤60 dias com `ate` em ms (cupom vira maiúsculas, nunca em Saúde),
+  Instagram/site/CNPJ com dígitos, `saude` (14 profissões), itens ≤12 com os campos de cada tipo — campo de outro tipo fica de
+  fora —, veículo à venda só com `ref` de 16 hex, busca `^[a-z0-9]{1,15}$` ≤100, principal; dono, tipo, datas, ocultoAte,
+  ocultoPelaEquipe e guardado NÃO vêm do site; perfil guardado não se edita; documento ≤ ~980 KB), `parcial` {tipo, campos}
+  (itens da vitrine "Vendi 1", busca, extras guardados em `usuarios.negociosExtras`), `principal` {tipo} (todos os perfis),
+  `anuncio` {id?, dados} e `anuncioParcial` {id, campos} (números do imóvel, finalidade/categoria das listas, Outro exige o tipo
+  escrito, fotos `anuncios%2F<uid>_`). Site: `acaoNegocios` em funcoes.js; negocios.js e vitrine.js sem gravação direta (os
+  jeitos antigos "sem as regras" saíram: `gravarComLocal`/NOVOS e o `pendente`). Regras de negocios/anuncios: get/list, delete do
+  dono, esconder/devolver (guardar.js) e moderação; `contaVerificada`/`enderecoOk` e os validadores saíram. Teste
+  `t-negocios-servidor.mjs` (70); `t-negocio-sem-regras.mjs` apagado (testava o jeito antigo). Testes de tela ok (t-negocios,
+  t-gratis-plus, t-saude-comunidade, t-automotivo, t-outra-cat, t-areas-cupom, t-veiculos-presentes, t-insights-neg);
+  `t-pausado` (conta 6 cartões, são 7 com o Automotivo) e `t-perto` (Explorar sem Perto) já falhavam antes.
+  `vitrine.js?tipo=X&v=80` à mão.
 **AO COMEÇAR O PRÓXIMO CHAT (pedido dele em 13/11/2026): trazer logo de cara a listinha do que falta corrigir nas
 regras — `_regras/REGRAS-PENDENTES.md` (revisão completa das regras em 5 etapas, 12–13/11; prioridade: Flash "Amigos
 próximos"/"Ocultar de" só escondidos pelo app). Correções da revisão no PR #205 (partes 2, 3, 4, 6, 9, 10, 19, 20; 1053 testes).**

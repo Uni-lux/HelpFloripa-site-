@@ -48,7 +48,7 @@ export function textoModoDuo(v) {
 // Grava na conta e no perfil público (pelo servidor, functions/perfil.js). Devolve o valor público gravado.
 export async function salvarModoDuo(fb, uid, valor) {
   await fb.setDoc(fb.doc(fb.db, "usuarios", uid), { duoCapa: valor }, { merge: true }).catch(() => {});
-  await import("./funcoes.js?v=2").then((m) => m.salvarPerfil({ duoCapa: valor }));
+  await import("./funcoes.js?v=3").then((m) => m.salvarPerfil({ duoCapa: valor }));
   // A rosinha decide se o duo continua à vista para quem é de fora quando o social está oculto (social-vis.js).
   import("./social-vis.js?v=1").then((m) => m.sincronizarSocial(fb.db, uid, { duoCapa: valor })).catch(() => {});
   return valor;

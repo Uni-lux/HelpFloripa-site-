@@ -6,7 +6,7 @@
 import { $, destinoSeguro, mensagemErro, aviso, firebasePronto } from "./acesso.js?v=6";
 import { senhaForte, primeiroProblema, ligarSenhaForte } from "./senha-forte.js?v=1";
 import { camposEndereco } from "./endereco.js?v=1";
-import { salvarPerfil } from "./funcoes.js?v=2";
+import { salvarPerfil } from "./funcoes.js?v=3";
 
 const IDADE_MIN = 16;
 // Estado e cidade (lista do IBGE): obrigatórios no cadastro.

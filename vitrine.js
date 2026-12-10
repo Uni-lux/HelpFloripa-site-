@@ -13,8 +13,8 @@ import { relogioDe } from "./fuso.js?v=1";
 import { garantirConversa } from "./conversa-acesso.js?v=1";
 import { buscarNoServidor } from "./busca.js?v=1";
 import { fotoSegura, conferirEmail, emailPendente, mostrarAvisoEmail, MSG_EMAIL } from "./seguranca.js?v=1";
-import { estrelas, pintarEstrelas, lerResumo, lerResumos, abrirDetalhamento, media, avaliarNegocio } from "./avaliacoes.js?v=22";
-import { abrirQueixa } from "./queixas.js?v=22";
+import { estrelas, pintarEstrelas, lerResumo, lerResumos, abrirDetalhamento, media, avaliarNegocio } from "./avaliacoes.js?v=23";
+import { abrirQueixa } from "./queixas.js?v=23";
 import { docComValidade, docsComValidade, docsPorIds, esquecer } from "./leituras.js?v=4";
 import { anelNegocio, esquecerFlashesNegocio } from "./flash-negocio.js?v=24";
 import { ligarPuxar } from "./puxar-atualizar.js?v=7";
@@ -1483,7 +1483,9 @@ export function abrirDetalhe(n, opcoes = {}) {
         novos.splice(idx, 1);
       } else novos[idx] = { ...item, estoque: est - 1 };
       try {
-        await fbx.setDoc(fbx.doc(fbx.db, "negocios", n.id || `${n.donoId}_${n.tipo}`), { itens: novos, atualizadoEm: fbx.serverTimestamp() }, { merge: true });
+        // Pelo servidor (functions/negocios.js), que confere os itens de novo.
+        const { acaoNegocios } = await import("./funcoes.js?v=3");
+        await acaoNegocios("parcial", { tipo: n.tipo, campos: { itens: novos } });
         n.itens = novos;
         toast(est !== null && est > 1 ? `Venda registrada. Restam ${est - 1}.` : "Produto removido da loja.");
         sair();

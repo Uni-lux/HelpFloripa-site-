@@ -1,12 +1,12 @@
 // Código da página (saiu de dentro do HTML para ficar guardado no aparelho pelo service worker: a página abre mais rápido).
 import { TIPOS_SOS, STATUS_SOS, sosVivo, ESPECIES as ESPECIES_PET, textoSemelhanca } from "./alertas-base.js?v=2";
-import { DURACOES as DURACOES_VIVO, compartilharAoVivo, pararCompartilhar, ouvirLocalVivo, encerrado as vivoEncerrado, textoRestante as vivoRestante } from "./local-vivo.js?v=3";
+import { DURACOES as DURACOES_VIVO, compartilharAoVivo, pararCompartilhar, ouvirLocalVivo, encerrado as vivoEncerrado, textoRestante as vivoRestante } from "./local-vivo.js?v=4";
 import { resumoPresente, emojiPresente, STATUS_PRESENTE, TIPOS_PRESENTE, proximoPasso } from "./presentes-base.js?v=2";
 import { textoStatus as statusEntrega, passo as passoEntrega, NOMES_ETAPA as ETAPAS_ENTREGA, expirada as entregaExpirada, reais as reaisEnt } from "./corridas-base.js?v=1";
 import "./sem-menu-imagem.js?v=6";
 import "./fotos-suaves.js?v=1";
 import { respostaDoPerfil } from "./servidor.js?v=4";
-import { salvarPerfil } from "./funcoes.js?v=2";
+import { salvarPerfil } from "./funcoes.js?v=3";
 import { docRapido, docsRapido } from "./rapido.js?v=1";
 import { ligarDeslizarFlash, camadaAberta } from "./deslizar-flash.js?v=13";
 import { ligarPuxar } from "./puxar-atualizar.js?v=7";
@@ -18,7 +18,7 @@ import { conferirEmail, emailPendente, MSG_EMAIL, midiaSegura, mostrarAvisoEmail
 import { confirmarHF } from "./confirmar.js?v=6";
 import { relogioDe, ufDe } from "./fuso.js?v=1";
 import { textoChamada, descreverChamada, duracaoTexto } from "./chamadas.js?v=11";
-import { avaliarNegocio, avaliarCliente, estrelas, whatsAvaliacao, TIPOS_NEGOCIO, lerResumos, media, notaTexto } from "./avaliacoes.js?v=22";
+import { avaliarNegocio, avaliarCliente, estrelas, whatsAvaliacao, TIPOS_NEGOCIO, lerResumos, media, notaTexto } from "./avaliacoes.js?v=23";
 import { buscarPessoas } from "./pessoas.js?v=6";
 import { docComValidade, docsComValidade, docsPorIds } from "./leituras.js?v=4";
 import { codigoPix, tipoChavePix } from "./pix.js?v=1";
@@ -29,7 +29,7 @@ import { lerConversa, guardarConversa, juntar, maisRecente, FOLGA_MS, CHEIO_MS }
 import { EMOJI_CATS, buscarEmojis, listaDa, emojisRecentes, usarEmoji, soEmojis } from "./emojis.js?v=1";
 import { NOME_FIG, ehFigurinha, minhasFigurinhas, guardarFigurinha, atualizarFigurinha, apagarFigurinha, usarFigurinha, jaGuardada, pacoteHelp, paraDataUrl, prepararArquivo, criarFigurinha } from "./figurinhas.js?v=2";
 import { editarImagem, dataUrlParaBlob } from "./editor-imagem.js?v=7";
-import { abrirQueixa } from "./queixas.js?v=22";
+import { abrirQueixa } from "./queixas.js?v=23";
 import { corrigirTexto, carregarLexico } from "./corretor.js?v=15";
 import { iconeEl, iconeSos, iconePresente, iconeMimo } from "./icones-hf.js?v=4";
 import { MIMOS } from "./presentes-base.js?v=2";
@@ -3022,7 +3022,7 @@ const maiusc = (t) => String(t).charAt(0).toUpperCase() + String(t).slice(1);
 let vitrineMod = null;
 function carregarVitrine() {
   if (!document.querySelector("link[data-vitrine]")) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "vitrine.css?v=45"; l.dataset.vitrine = ""; document.head.appendChild(l); }
-  return (vitrineMod ||= import("./vitrine.js?v=107"));
+  return (vitrineMod ||= import("./vitrine.js?v=108"));
 }
 function usarCartaoNaConversa(uid, cartao) {
   document.querySelectorAll(".vt-modal").forEach((m) => m.remove());
@@ -3936,7 +3936,7 @@ function cartaoPresente(c, minha) {
       const responder = async (status) => {
         sim.disabled = nao.disabled = true;
         // Pelo servidor (função "presentes"), como na página de presentes.
-        try { const { chamarFuncao } = await import("./funcoes.js?v=2"); await chamarFuncao("presentes", "responder", { id, aceitar: status === "aceito" }); st.textContent = STATUS_PRESENTE[status][0]; st.dataset.cor = STATUS_PRESENTE[status][1]; sim.remove(); nao.remove(); toast(status === "aceito" ? `Presente aceito! ${proximoPasso({ ...p, status }, true)}` : "Presente recusado"); }
+        try { const { chamarFuncao } = await import("./funcoes.js?v=3"); await chamarFuncao("presentes", "responder", { id, aceitar: status === "aceito" }); st.textContent = STATUS_PRESENTE[status][0]; st.dataset.cor = STATUS_PRESENTE[status][1]; sim.remove(); nao.remove(); toast(status === "aceito" ? `Presente aceito! ${proximoPasso({ ...p, status }, true)}` : "Presente recusado"); }
         catch (e) { sim.disabled = nao.disabled = false; toast(e?.message || "Não foi possível responder agora."); }
       };
       sim.addEventListener("click", (e) => { e.stopPropagation(); responder("aceito"); });

@@ -60,7 +60,7 @@ async function marcarConteudo(fb, uid, ate) {
     for (const [col, id] of itens) await g.guardarItem(fb, col, id, { motivo: "conta", ate: quando, por: uid }).catch((e) => console.warn("[Conta] guardar:", col, id, e?.code || e));
   }
   // Perfil público pelo servidor (functions/perfil.js): quem está suspenso pela equipe não mexe.
-  await import("./funcoes.js?v=2").then((m) => m.chamarFuncao("perfil", "desativar", { ate: ate ? ate.getTime() : null }));
+  await import("./funcoes.js?v=3").then((m) => m.chamarFuncao("perfil", "desativar", { ate: ate ? ate.getTime() : null }));
 }
 
 function esquecerSessao(uid) {

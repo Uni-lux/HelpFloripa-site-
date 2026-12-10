@@ -19,3 +19,5 @@ export async function chamarFuncao(nome, acao, dados = {}, timeout = 30000) {
 export const acaoRoubos = (acao, dados) => chamarFuncao("roubos", acao, dados);
 // Perfil público e @ (functions/perfil.js): só os campos enviados mudam.
 export const salvarPerfil = (dados) => chamarFuncao("perfil", "salvar", dados);
+// Perfis de negócio e anúncios de imóveis (functions/negocios.js): salvar, parcial, principal, anuncio, anuncioParcial.
+export const acaoNegocios = (acao, dados) => chamarFuncao("negocios", acao, dados, 60000);

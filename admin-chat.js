@@ -10,7 +10,7 @@
 // Grupo: equipe_chat/{id} · individual: equipe_dm/{uidA_uidB}/mensagens/{id}
 // Canais por setor (nível nacional): equipe_canais/{canal}/mensagens/{id} (conversa "canal-<id>"; equipe-canais.js)
 // =====================================================
-import { C, D, h, ms, toast, avatar, relativo, editarTarefa, nomeEquipe, PAPEIS, modal, registrar } from "./admin-base.js?v=34";
+import { C, D, h, ms, toast, avatar, relativo, editarTarefa, nomeEquipe, PAPEIS, modal, registrar } from "./admin-base.js?v=35";
 import { CANAIS, GERAL, canalPorId, convCanal, ehCanal, idCanal, podeEscrever, silenciado, STATUS, protocolosDoTexto } from "./equipe-canais.js?v=2";
 import { PRIORIDADES as PRIO_SUP, prioridadeChamado, situacaoPrazo } from "./suporte-fila.js?v=2";
 import { criarPlayerAudio } from "./audio-ondas.js?v=6";
@@ -336,7 +336,7 @@ async function trocarMinhaFoto(aoMudar) {
     toast("Salvando foto...");
     await Promise.all([
       fb.setDoc(fb.doc(fb.db, "usuarios", C.eu.uid), { fotoPerfil: url }, { merge: true }),
-      import("./funcoes.js?v=2").then((m) => m.salvarPerfil({ fotoPerfil: url }))
+      import("./funcoes.js?v=3").then((m) => m.salvarPerfil({ fotoPerfil: url }))
     ]);
     const p = D.pessoas.get(C.eu.uid); if (p) p.fotoPerfil = url; else D.pessoas.set(C.eu.uid, { uid: C.eu.uid, nome: C.nome, fotoPerfil: url });
     toast("Foto de perfil atualizada"); aoMudar?.();

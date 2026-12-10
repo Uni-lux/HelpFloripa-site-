@@ -10,8 +10,8 @@
 // receber reclamação). O servidor confere tudo isso (função "avaliacoes", functions/avaliacoes.js).
 // =====================================================
 import { avisoHF } from "./confirmar.js?v=6";
-import { chamarFuncao } from "./funcoes.js?v=2";
-import { podeAvaliarNegocio, avisar, DIAS_CONTA } from "./avaliacoes.js?v=22";
+import { chamarFuncao } from "./funcoes.js?v=3";
+import { podeAvaliarNegocio, avisar, DIAS_CONTA } from "./avaliacoes.js?v=23";
 
 export const MOTIVOS = {
   atraso: "Atraso ou prazo não cumprido",

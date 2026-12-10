@@ -467,7 +467,7 @@
   <script type="module" src="auth-guard.js"></script>
   <script type="module">
     // Barra inferior, menu lateral e contadores (os mesmos das outras páginas da rede).
-    import { iniciarRede, montarBarraRede, pintarBarraRede, ouvirAvisos } from "./rede.js?v=183";
+    import { iniciarRede, montarBarraRede, pintarBarraRede, ouvirAvisos } from "./rede.js?v=184";
     iniciarRede().then(() => { montarBarraRede(""); pintarBarraRede(); ouvirAvisos({ notificarNovos: false }); }).catch(() => {});
   </script>
 </head>
@@ -564,7 +564,7 @@
   <script type="module">
     import { fotoSegura } from "./seguranca.js?v=1";
     import { confirmarHF } from "./confirmar.js?v=6";
-    import { ESTILOS_DUO, lerModoDuo, montarModoDuo, valorDuo, textoModoDuo, salvarModoDuo, duoDaConta } from "./duo-modo.js?v=5";
+    import { ESTILOS_DUO, lerModoDuo, montarModoDuo, valorDuo, textoModoDuo, salvarModoDuo, duoDaConta } from "./duo-modo.js?v=6";
     import { iconeEl, iconeEspecie } from "./icones-hf.js?v=4";
     import { QUEM_PODE } from "./presentes-base.js?v=2";
     import { CATEGORIAS, catDe, VER_MOMENTO, MAX_MOMENTOS, LIMITES_SALAO, contarSalao, MODELOS_GALERIA, modeloGaleria, DESENHO_MODELO, quando, ordenar, relacaoCom, lerMomentos, lerDestaquesFlash, fotoOk, reduzirFotoSalao } from "./salao-base.js?v=3";
@@ -1377,7 +1377,7 @@
         const lp = grupo("Privacidade");
         const vVis = linha(lp, "cfgPrivacidade", "cadeado", "Quem abre os perfis", VIS[dono.socialVisibilidade || "todos"]?.[0], () =>
           escolherOpcao("Quem abre os perfis do seu social", VIS, dono.socialVisibilidade || "todos", async (v) => {
-            try { await import("./funcoes.js?v=2").then((m) => m.salvarPerfil({ socialVisibilidade: v })); dono.socialVisibilidade = v; vVis.textContent = VIS[v][0]; import("./social-vis.js?v=1").then((m) => m.sincronizarSocial(fb.db, eu.uid, { socialVisibilidade: v })).catch(() => {}); toast("Salvo"); return true; }
+            try { await import("./funcoes.js?v=3").then((m) => m.salvarPerfil({ socialVisibilidade: v })); dono.socialVisibilidade = v; vVis.textContent = VIS[v][0]; import("./social-vis.js?v=1").then((m) => m.sincronizarSocial(fb.db, eu.uid, { socialVisibilidade: v })).catch(() => {}); toast("Salvo"); return true; }
             catch { toast("Não foi possível salvar."); return false; }
           }, "Quem não está liberado vê fotos e nomes, mas não abre os perfis."));
         // Duo

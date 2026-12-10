@@ -574,3 +574,13 @@ export const perfil = chamavel("perfil", { region: REGIAO, maxInstances: 20, con
   try { return await acaoPerfil(db, req.auth, req.data); }
   catch (e) { if (e instanceof HttpsError) throw e; logger.error("perfil", req.data?.acao, e?.message || e); throw new HttpsError("internal", "Não foi possível agora. Tente de novo."); }
 });
+
+// ---------------------------------------------------------------
+// NEGÓCIOS E ANÚNCIOS (10/12/2026): criar e editar perfis de negócio e anúncios de imóveis (functions/negocios.js).
+// As regras deixam o dono só ler e apagar o que é dele (e esconder/devolver pela conta).
+// ---------------------------------------------------------------
+import { acaoNegocios } from "./negocios.js";
+export const negocios = chamavel("negocios", { region: REGIAO, maxInstances: 20, concurrency: 40, memory: "512MiB" }, async (req) => {
+  try { return await acaoNegocios(db, req.auth, req.data); }
+  catch (e) { if (e instanceof HttpsError) throw e; logger.error("negocios", req.data?.acao, e?.message || e); throw new HttpsError("internal", "Não foi possível agora. Tente de novo."); }
+});

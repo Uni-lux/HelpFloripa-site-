@@ -5,7 +5,7 @@
 // =====================================================
 import { confirmarHF, avisoHF } from "./confirmar.js?v=6";
 import { completarGuardados } from "./guardar.js?v=1";
-import { chamarFuncao } from "./funcoes.js?v=2";
+import { chamarFuncao } from "./funcoes.js?v=3";
 // Moderação pelo servidor (função "moderacao"): confere o papel, faz a mudança e grava o registro de ações.
 // Erro com texto do servidor (e.hf): os botões mostram a mensagem.
 export const fnMod = async (acao, dados) => { try { const r = await chamarFuncao("moderacao", acao, dados, 120000); try { C.contadores(); } catch {} return r; } catch (e) { e.hf = true; throw e; } };

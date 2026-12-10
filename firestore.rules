@@ -15,12 +15,6 @@ service cloud.firestore {
       return request.auth.token.email_verified == true && !sancionado(request.auth.uid);
     }
 
-    // Para anunciar (criar perfil de negócio ou anúncio de imóvel), a conta precisa ser verificada:
-    // usuarios/{uid}.verificado só muda pelo servidor (função moderacao: com o pedido aprovado ou pelo dono do site).
-    function contaVerificada() {
-      return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.get('verificado', false) == true;
-    }
-
     // Administrador: documento admins/{uid} criado à mão no console do Firebase.
     function admin() {
       return request.auth != null
@@ -242,16 +236,6 @@ service cloud.firestore {
               || (ibge is int && uf is string
                   && (uf + string(ibge)).matches('^(RO11|AC12|AM13|RR14|PA15|AP16|TO17|MA21|PI22|CE23|RN24|PB25|PE26|AL27|SE28|BA29|MG31|ES32|RJ33|SP35|PR41|SC42|RS43|MS50|MT51|GO52|DF53)[0-9]{5}$')));
     }
-    // Endereço detalhado opcional (negócios e anúncios): CEP com 8 números e textos curtos.
-    function enderecoOk() {
-      let cep = request.resource.data.get('cep', null);
-      return (cep == null || cep == '' || (cep is string && cep.matches('^[0-9]{8}$')))
-          && textoAte('bairro', 60)
-          && textoAte('rua', 100)
-          && textoAte('numero', 10)
-          && textoAte('complemento', 60);
-    }
-
     // Lista opcional com no máximo N itens.
     function listaAte(campo, max) {
       return listaValorAte(request.resource.data.get(campo, null), max);
@@ -694,105 +678,11 @@ service cloud.firestore {
     // Documento: negocios/{donoId}_{tipo}
     // =====================================================
     match /negocios/{id} {
-
-      // Campos que o site grava. Qualquer outro campo é recusado.
-      function camposNegocio() {
-        return ['donoId', 'tipo', 'nome', 'descricao', 'cidade', 'uf', 'cidadeIbge', 'bairro', 'rua', 'numero', 'complemento', 'cep',
-                'whatsapp', 'foto', 'fotos', 'itens',
-                'categoria', 'categorias', 'categoriaPersonalizada', 'criadoEm', 'atualizadoEm',
-                'precoDesde', 'horario', 'atendimento', 'dias', 'regiao', 'experiencia', 'diferenciais', 'pagamentos', 'cnh', 'veiculo',
-                'horaAbre', 'horaFecha', 'tempoMin', 'tempoMax', 'taxaEntrega', 'pedidoMinimo', 'opcoesEntrega',
-                'entrega', 'tipoAnunciante', 'creci',
-                'instagram', 'site', 'capa', 'cnpj', 'promocao', 'semana', 'geo',
-                'saude',       // perfil de Saúde: profissão, registro no conselho, especialidades, convênios...
-                'busca',       // palavras e começos de palavras para a busca nacional (busca.js), até 100
-                'principal',   // sem plano, só o perfil deste tipo fica no ar (o dono escolhe; o site esconde os outros)
-                'ocultoAte'];  // escondido enquanto a conta do dono estiver desativada
-      }
-
-      // Saúde: um mapa só, sempre com os 15 campos (o site grava todos), conferido com dois regex
-      // (gasta pouco do limite de 1.000 expressões: a gravação de um negócio completo já chega perto).
-      function saudeOk(s) {
-        return s.keys().hasOnly(['profissao', 'profissaoOutra', 'especialidades', 'registro', 'registroUf', 'rqe', 'modalidades',
-                                 'convenios', 'particular', 'valorConsulta', 'duracao', 'publico', 'idiomas', 'acessivel', 'formacao'])
-            && [s.profissao, s.profissaoOutra, s.registro, s.registroUf, s.rqe, s.formacao, s.modalidades.join(','), s.publico.join(','),
-                string(s.particular), string(s.acessivel), string(s.valorConsulta), string(s.duracao)].join('\n')
-                 .matches('^(medico|enfermeiro|tecEnfermagem|psicologo|veterinario|dentista|fisioterapeuta|nutricionista|fonoaudiologo|terapeutaOcupacional|farmaceutico|educadorFisico|cuidador|outros)\n[^\n]{0,40}\n[0-9A-Za-z./ -]{0,20}\n([A-Z]{2})?\n[0-9A-Za-z./-]{0,12}\n[^\n]{0,200}\n((consultorio|online|domicilio)(,(consultorio|online|domicilio)){0,2})?\n([a-z]{3,14}(,[a-z]{3,14}){0,5})?\n(true|false)\n(true|false)\n(null|[0-9]{1,5}([.][0-9]{1,2})?)\n(null|[1-9][0-9]{0,2})$')
-            && [s.especialidades.join('\n'), s.convenios.join('\n'), s.idiomas.join('\n')].join('\n').matches('^[^\n]{0,40}(\n[^\n]{0,40}){0,29}$');
-      }
-
-      // Promoção/cupom com prazo (até 62 dias): título, texto, código opcional (A-Z e 0-9).
-      function promocaoOk(p) {
-        return p is map
-            && p.keys().hasOnly(['titulo', 'texto', 'codigo', 'ate'])
-            && p.titulo is string && p.titulo.size() >= 3 && p.titulo.size() <= 60
-            && valorTextoAte(p.get('texto', ''), 200)
-            && (p.get('codigo', '') == '' || (p.codigo is string && p.codigo.matches('^[A-Z0-9]{3,20}$')))
-            && p.ate is timestamp && p.ate > request.time && p.ate < request.time + duration.value(62, 'd');
-      }
-
-      // Instagram (só o @, sem link), site (http/https, até 120) e CNPJ (14 números) num regex só;
-      // capa (foto do site); horário de cada dia (7 textos "HH:MM-HH:MM" ou "", domingo a sábado) e promoção.
-      // Só confere o que mudou: a gravação completa ficava perto do limite de 1.000 expressões.
-      function extrasNegocioOk() {
-        let d = request.resource.data;
-        let m = resource == null ? d.keys().toSet() : mudou();
-        return (!m.hasAny(['instagram', 'site', 'cnpj'])
-                || [d.get('instagram', ''), d.get('site', ''), d.get('cnpj', '')].join('\n')
-                     .matches('^[A-Za-z0-9._]{0,30}\n(https?://[^ \n]{3,112})?\n([0-9]{14})?$'))
-            && (!m.hasAny(['capa']) || fotoOk(d.get('capa', null)))
-            && (!m.hasAny(['semana']) || d.get('semana', null) == null
-                || (d.semana is list && d.semana.size() == 7
-                    && d.semana.join(';').matches('^(([01][0-9]|2[0-3]):[0-5][0-9]-([01][0-9]|2[0-3]):[0-5][0-9])?(;(([01][0-9]|2[0-3]):[0-5][0-9]-([01][0-9]|2[0-3]):[0-5][0-9])?){6}$')))
-            && (!m.hasAny(['promocao']) || d.get('promocao', null) == null || promocaoOk(d.promocao))
-            && (!m.hasAny(['geo']) || geoOk(d.get('geo', null)))
-            && (!m.hasAny(['saude']) || saudeOk(d.get('saude', null)))
-            && (!m.hasAny(['principal']) || d.get('principal', null) == null
-                || d.principal in ['servicos', 'delivery', 'lojinha', 'imoveis', 'saude', 'automotivo']);
-      }
-
-      function negocioOk() {
-        return textoAte('nome', 80)
-            && textoAte('descricao', 600)
-            && textoAte('cidade', 60)
-            && localOk()
-            && enderecoOk()
-            && textoAte('whatsapp', 20)
-            && textoAte('regiao', 100)
-            && textoAte('horario', 60)
-            && textoAte('categoriaPersonalizada', 30)
-            && listaAte('itens', 12)
-            && listaAte('fotos', 5)
-            && listaAte('busca', 100)
-            && dataOuNulo('ocultoAte')
-            && ((resource != null && !mudou().hasAny(['foto'])) || campoFotoOk('foto'))
-            && extrasNegocioOk();
-      }
-
+      // Criar e editar passam pela Cloud Function "negocios" (functions/negocios.js, 10/12/2026), que confere todos os
+      // campos (tamanhos, números, fotos do site, endereço, horário, promoção, Saúde e itens), a conta verificada e o
+      // banimento do programa. Aqui: ler, apagar o que é seu e esconder/devolver (guardar.js).
       allow get: if logado() && podeAbrir('donoId');
       allow list: if logado();
-
-      allow create: if logado()
-                    && emailOk()
-                    && request.resource.data.donoId == request.auth.uid
-                    && request.resource.data.tipo in ['servicos', 'delivery', 'lojinha', 'imoveis', 'saude', 'automotivo']
-                    && id == request.auth.uid + '_' + request.resource.data.tipo
-                    && request.resource.data.keys().hasOnly(camposNegocio())
-                    && naoTocaCamposProtegidosNoCreate()
-                    && !banidoDoPrograma(request.auth.uid, request.resource.data.tipo)
-                    && contaVerificada()
-                    && (request.resource.data.tipo != 'saude' || request.resource.data.get('saude', null) is map)
-                    && negocioOk();
-
-      allow update: if logado() && !ehEsqueleto()
-                    && emailOk()
-                    && resource.data.donoId == request.auth.uid
-                    && request.resource.data.donoId == resource.data.donoId
-                    && request.resource.data.tipo == resource.data.tipo
-                    && gravou().hasOnly(camposNegocio())
-                    && naoTocaCamposProtegidosNoUpdate()
-                    && travaModeracao()
-                    && negocioOk();
 
       // Esconder de verdade / devolver (guardar.js): quem pode é conferido em guardados.
       allow update: if logado() && (viraEsqueleto('negocios', id, 'donoId') || voltaDoGuardado('negocios', id));
@@ -811,70 +701,9 @@ service cloud.firestore {
     // Documento: anuncios/{id}
     // =====================================================
     match /anuncios/{id} {
-
-      function camposAnuncio() {
-        return ['donoId', 'tipo', 'ativo', 'titulo', 'finalidade', 'categoria', 'preco', 'condominio', 'iptu',
-                'quartos', 'suites', 'banheiros', 'vagas', 'area', 'andar', 'bairro', 'cidade', 'mobiliado',
-                'uf', 'cidadeIbge', 'rua', 'numero', 'complemento', 'cep',
-                'disponivel', 'hospedes', 'caracteristicas', 'condicoes', 'descricao', 'fotos', 'criadoEm', 'atualizadoEm',
-                'categoriaPersonalizada',  // tipo escrito pela pessoa quando escolhe "Outro" (Chácara, Galpão...)
-                'geo',                     // ponto do endereço (Perto de você)
-                'busca',                   // palavras para a busca nacional (busca.js), até 100
-                'ocultoAte'];
-      }
-
-      function anuncioOk() {
-        return textoAte('titulo', 100)
-            && textoAte('descricao', 1000)
-            && textoAte('cidade', 60)
-            && localOk()
-            && enderecoOk()
-            && textoAte('andar', 12)
-            && textoAte('disponivel', 20)
-            && textoAte('categoriaPersonalizada', 30)
-            && geoOk(request.resource.data.get('geo', null))
-            && listaAte('fotos', 5)
-            && listaAte('busca', 100)
-            && listaAte('caracteristicas', 20)
-            && listaAte('condicoes', 12)
-            && dataOuNulo('ocultoAte')
-            && numerosImovelOk(request.resource.data);
-      }
-      // Números do imóvel: número (ou vazio), nunca negativo e dentro do possível; escolhas só das listas do site.
-      function numAte(v, max) { return v == null || ((v is int || v is float) && v >= 0 && v <= max); }
-      function numerosImovelOk(d) {
-        return numAte(d.get('preco', null), 1000000000)
-            && numAte(d.get('condominio', null), 10000000) && numAte(d.get('iptu', null), 10000000)
-            && numAte(d.get('quartos', null), 100) && numAte(d.get('suites', null), 100)
-            && numAte(d.get('banheiros', null), 100) && numAte(d.get('vagas', null), 100)
-            && numAte(d.get('area', null), 10000000) && numAte(d.get('hospedes', null), 999)
-            && d.get('ativo', true) is bool && d.get('mobiliado', false) is bool
-            && d.get('finalidade', 'aluguel') in ['aluguel', 'venda', 'temporada']
-            && d.get('categoria', 'outros') in ['apartamento', 'casa', 'kitnet', 'terreno', 'comercial', 'outros'];
-      }
-
+      // Criar e editar passam pela Cloud Function "negocios" (ações anuncio e anuncioParcial).
       allow get: if logado() && podeAbrir('donoId');
       allow list: if logado();
-
-      allow create: if logado()
-                    && emailOk()
-                    && request.resource.data.donoId == request.auth.uid
-                    && request.resource.data.tipo in ['imovel']
-                    && !banidoDoPrograma(request.auth.uid, 'imoveis')
-                    && request.resource.data.keys().hasOnly(camposAnuncio())
-                    && naoTocaCamposProtegidosNoCreate()
-                    && contaVerificada()
-                    && anuncioOk();
-
-      allow update: if logado() && !ehEsqueleto()
-                    && emailOk()
-                    && resource.data.donoId == request.auth.uid
-                    && request.resource.data.donoId == resource.data.donoId
-                    && request.resource.data.tipo == resource.data.tipo
-                    && gravou().hasOnly(camposAnuncio())
-                    && naoTocaCamposProtegidosNoUpdate()
-                    && travaModeracao()
-                    && anuncioOk();
 
       // Esconder de verdade / devolver (guardar.js): quem pode é conferido em guardados.
       allow update: if logado() && (viraEsqueleto('anuncios', id, 'donoId') || voltaDoGuardado('anuncios', id));

@@ -19,7 +19,7 @@ async function gravarLocal(db, uid, local) {
   const { cidade, uf, cidadeIbge } = local;
   await setDoc(doc(db, "usuarios", uid), { cidade, uf, cidadeIbge }, { merge: true });
   // Perfil público pelo servidor (functions/perfil.js).
-  const completo = await import("./funcoes.js?v=2").then((m) => m.salvarPerfil({ cidade, uf, cidadeIbge })).then(() => true);
+  const completo = await import("./funcoes.js?v=3").then((m) => m.salvarPerfil({ cidade, uf, cidadeIbge })).then(() => true);
   // Com as regras antigas no servidor: tenta de novo só no dia seguinte (sem gravar a cada visita).
   try { localStorage.setItem(chavePublico(uid), completo ? String(cidadeIbge) : "antigas:" + Date.now()); } catch {}
   return completo;

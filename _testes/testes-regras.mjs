@@ -61,25 +61,25 @@ await t("perfil antigo: o nome também só pelo servidor", () => assertFails(upd
 await t("perfil: recusa campo desconhecido", () => assertFails(updateDoc(doc(ctx("ana"), "perfis_publicos", "ana"), { estado: "SC" })));
 
 const neg = (extra) => ({ donoId: "dono", tipo: "servicos", nome: "Reparos", cidade: "Florianópolis", uf: "SC", cidadeIbge: 4205407, bairro: "Centro", criadoEm: serverTimestamp(), atualizadoEm: serverTimestamp(), ...extra });
-await t("negócio: cria com estado, cidade, bairro e endereço", () => assertSucceeds(setDoc(doc(ctx("dono"), "negocios", "dono_servicos"), neg({ rua: "Rua Felipe Schmidt", numero: "120", complemento: "Sala 3", cep: "88010001" }))));
+await t("negócio: cria com estado, cidade, bairro e endereço — agora só pelo servidor", () => assertFails(setDoc(doc(ctx("dono"), "negocios", "dono_servicos"), neg({ rua: "Rua Felipe Schmidt", numero: "120", complemento: "Sala 3", cep: "88010001" }))));
 await t("negócio: recusa CEP com traço", () => assertFails(setDoc(doc(ctx("dono"), "negocios", "dono_delivery"), neg({ tipo: "delivery", cep: "88010-001" }))));
 await t("negócio: recusa rua com mais de 100 letras", () => assertFails(setDoc(doc(ctx("dono"), "negocios", "dono_delivery"), neg({ tipo: "delivery", rua: "x".repeat(101) }))));
 await t("negócio: recusa cidade de outro estado", () => assertFails(setDoc(doc(ctx("dono"), "negocios", "dono_delivery"), neg({ tipo: "delivery", uf: "RS", cidadeIbge: 4205407 }))));
-await t("negócio: sem endereço detalhado continua valendo", () => assertSucceeds(setDoc(doc(ctx("dono"), "negocios", "dono_lojinha"), { donoId: "dono", tipo: "lojinha", nome: "Loja", cidade: "Palhoça" })));
+await t("negócio: sem endereço detalhado continua valendo — agora só pelo servidor", () => assertFails(setDoc(doc(ctx("dono"), "negocios", "dono_lojinha"), { donoId: "dono", tipo: "lojinha", nome: "Loja", cidade: "Palhoça" })));
 
 const anuncio = (extra) => ({ donoId: "dono", tipo: "imovel", titulo: "Apto 2 quartos", finalidade: "aluguel", categoria: "apartamento", bairro: "Trindade", cidade: "Florianópolis", uf: "SC", cidadeIbge: 4205407, ...extra });
-await t("anúncio: cria com estado, cidade, bairro, rua e CEP", () => assertSucceeds(setDoc(doc(ctx("dono"), "anuncios", "a1"), anuncio({ rua: "Rua Lauro Linhares", cep: "88036001" }))));
-await t("busca: anúncio de imóvel com as palavras da busca", () => assertSucceeds(setDoc(doc(ctx("dono"), "anuncios", "a1"), anuncio({ busca: ["apartamento", "apa", "trindade"] }))));
+await t("anúncio: cria com estado, cidade, bairro, rua e CEP — agora só pelo servidor", () => assertFails(setDoc(doc(ctx("dono"), "anuncios", "a1"), anuncio({ rua: "Rua Lauro Linhares", cep: "88036001" }))));
+await t("busca: anúncio de imóvel com as palavras da busca — agora só pelo servidor", () => assertFails(setDoc(doc(ctx("dono"), "anuncios", "a1"), anuncio({ busca: ["apartamento", "apa", "trindade"] }))));
 await t("anúncio: recusa UF errada", () => assertFails(setDoc(doc(ctx("dono"), "anuncios", "a2"), anuncio({ uf: "sc" }))));
-await t("anúncio: tipo escrito pela pessoa (Outro) até 30 letras", () => assertSucceeds(setDoc(doc(ctx("dono"), "anuncios", "a4"), anuncio({ categoria: "outros", categoriaPersonalizada: "Chácara" }))));
+await t("anúncio: tipo escrito pela pessoa (Outro) até 30 letras — agora só pelo servidor", () => assertFails(setDoc(doc(ctx("dono"), "anuncios", "a4"), anuncio({ categoria: "outros", categoriaPersonalizada: "Chácara" }))));
 await t("anúncio: recusa tipo escrito com mais de 30 letras", () => assertFails(setDoc(doc(ctx("dono"), "anuncios", "a5"), anuncio({ categoria: "outros", categoriaPersonalizada: "x".repeat(31) }))));
-await t("negócio: ponto do endereço (geo) no Brasil", () => assertSucceeds(setDoc(doc(ctx("dono"), "negocios", "dono_lojinha"), neg({ tipo: "lojinha", geo: { lat: -27.595, lng: -48.548 } }))));
+await t("negócio: ponto do endereço (geo) no Brasil — agora só pelo servidor", () => assertFails(setDoc(doc(ctx("dono"), "negocios", "dono_lojinha"), neg({ tipo: "lojinha", geo: { lat: -27.595, lng: -48.548 } }))));
 await t("negócio: recusa geo fora do Brasil", () => assertFails(setDoc(doc(ctx("dono"), "negocios", "dono_lojinha"), neg({ tipo: "lojinha", geo: { lat: 48.85, lng: 2.35 } }))));
 await t("negócio: recusa geo com campo a mais", () => assertFails(setDoc(doc(ctx("dono"), "negocios", "dono_lojinha"), neg({ tipo: "lojinha", geo: { lat: -27.5, lng: -48.5, precisao: 5 } }))));
-await t("anúncio: ponto do endereço (geo)", () => assertSucceeds(setDoc(doc(ctx("dono"), "anuncios", "a6"), anuncio({ geo: { lat: -27.6, lng: -48.52 } }))));
+await t("anúncio: ponto do endereço (geo) — agora só pelo servidor", () => assertFails(setDoc(doc(ctx("dono"), "anuncios", "a6"), anuncio({ geo: { lat: -27.6, lng: -48.52 } }))));
 await t("anúncio: recusa geo como texto", () => assertFails(setDoc(doc(ctx("dono"), "anuncios", "a7"), anuncio({ geo: { lat: "-27.6", lng: -48.52 } }))));
 await t("anúncio: recusa campo desconhecido", () => assertFails(setDoc(doc(ctx("dono"), "anuncios", "a3"), anuncio({ estado: "SC" }))));
-await t("anúncio: preço e números de verdade passam", () => assertSucceeds(setDoc(doc(ctx("dono"), "anuncios", "aNum1"), anuncio({ preco: 2500, condominio: 450.5, iptu: 90, quartos: 2, suites: 1, banheiros: 2, vagas: 1, area: 68.5, hospedes: 4, ativo: true, mobiliado: false }))));
+await t("anúncio: preço e números de verdade passam — agora só pelo servidor", () => assertFails(setDoc(doc(ctx("dono"), "anuncios", "aNum1"), anuncio({ preco: 2500, condominio: 450.5, iptu: 90, quartos: 2, suites: 1, banheiros: 2, vagas: 1, area: 68.5, hospedes: 4, ativo: true, mobiliado: false }))));
 await t("anúncio: preço negativo é recusado", () => assertFails(setDoc(doc(ctx("dono"), "anuncios", "aNum2"), anuncio({ preco: -100 }))));
 await t("anúncio: quartos como texto é recusado", () => assertFails(setDoc(doc(ctx("dono"), "anuncios", "aNum3"), anuncio({ quartos: "dois" }))));
 await t("anúncio: área absurda é recusada", () => assertFails(setDoc(doc(ctx("dono"), "anuncios", "aNum4"), anuncio({ area: 99999999999 }))));
@@ -1078,11 +1078,11 @@ await semRegras(async (db) => {
 });
 const negX = (extra) => ({ donoId: "loja", tipo: "delivery", nome: "Burger", cidade: "Florianópolis", atualizadoEm: serverTimestamp(), ...extra });
 const grava = (extra) => setDoc(doc(ctx("loja"), "negocios", "loja_delivery"), negX(extra));
-await t("negócio: Instagram, site, CNPJ, capa, horário por dia e promoção", () => assertSucceeds(grava({
+await t("negócio: Instagram, site, CNPJ, capa, horário por dia e promoção — agora só pelo servidor", () => assertFails(grava({
   instagram: "burger.da_ilha", site: "https://burgerdailha.com.br", cnpj: "11222333000181", capa: "data:image/jpeg;base64,AAAA",
   semana: ["", "11:00-23:00", "11:00-23:00", "11:00-23:00", "11:00-23:00", "11:00-23:59", "18:00-23:59"],
   promocao: { titulo: "10% no primeiro pedido", texto: "Use o cupom no chat.", codigo: "BEMVINDO10", ate: Timestamp.fromMillis(Date.now() + 10 * 864e5) } })));
-await t("negócio com TUDO junto (de vazio para completo: 12 itens, 5 fotos, todos os campos, busca com 100 palavras) cabe no limite", async () => { await grava({}); await assertSucceeds(grava({
+await t("negócio com TUDO junto (de vazio para completo: 12 itens, 5 fotos, todos os campos, busca com 100 palavras) cabe no limite — agora só pelo servidor", async () => { await assertFails(grava({
   busca: Array.from({ length: 100 }, (_, i) => "palavra" + i), descricao: "x".repeat(600), whatsapp: "48999998888", foto: "data:image/jpeg;base64,AAAA", fotos: Array(5).fill("data:image/jpeg;base64,AAAA"),
   itens: Array.from({ length: 12 }, (_, i) => ({ nome: "Item " + i, preco: 10, foto: "data:image/jpeg;base64,AAAA", secao: "Lanches", descricao: "abc", precoAntigo: 12 })),
   categoria: "hamburguer", horaAbre: "11:00", horaFecha: "23:00", tempoMin: 30, tempoMax: 50, taxaEntrega: 5, pedidoMinimo: 20, dias: ["seg", "ter"], opcoesEntrega: ["entrega"], pagamentos: ["pix"],
@@ -1090,8 +1090,8 @@ await t("negócio com TUDO junto (de vazio para completo: 12 itens, 5 fotos, tod
   instagram: "burger", site: "https://burger.com", cnpj: "11222333000181", capa: "data:image/jpeg;base64,AAAA",
   semana: ["", "11:00-23:00", "11:00-23:00", "11:00-23:00", "11:00-23:00", "11:00-23:59", "18:00-23:59"],
   promocao: { titulo: "Promo", texto: "x".repeat(200), codigo: "CUPOM10", ate: Timestamp.fromMillis(Date.now() + 864e5) }, principal: "delivery" })); });
-await t("negócio: principal (perfil que fica no ar sem plano) aceita um tipo de perfil", () => assertSucceeds(grava({ principal: "servicos" })));
-await t("negócio: principal vazio (null) vale", () => assertSucceeds(grava({ principal: null })));
+await t("negócio: principal (perfil que fica no ar sem plano) aceita um tipo de perfil — agora só pelo servidor", () => assertFails(grava({ principal: "servicos" })));
+await t("negócio: principal vazio (null) vale — agora só pelo servidor", () => assertFails(grava({ principal: null })));
 await t("negócio: principal que não é tipo de perfil é recusado", () => assertFails(grava({ principal: "comunidade" })));
 await t("negócio: principal que não é texto é recusado", () => assertFails(grava({ principal: true })));
 // Para anunciar, a conta precisa ser verificada (usuarios.verificado).
@@ -1101,9 +1101,9 @@ await t("negócio: conta NÃO verificada não cria perfil de negócio", () => as
 await t("anúncio: conta NÃO verificada não cria anúncio de imóvel", () => assertFails(setDoc(doc(ctx("semselo"), "anuncios", "aSemSelo"), { donoId: "semselo", tipo: "imovel", ativo: true, titulo: "Casa", cidade: "Florianópolis", atualizadoEm: serverTimestamp() })));
 await t("negócio: a pessoa não se dá o \"verificado\" para poder anunciar", () => assertFails(setDoc(doc(ctx("semselo"), "usuarios", "semselo"), { verificado: true }, { merge: true })));
 await semRegras(async (db) => { await setDoc(doc(db, "negocios", "semselo_servicos"), { ...negSemSelo, atualizadoEm: Timestamp.now() }); });
-await t("negócio: quem já tinha perfil (de antes da regra) ainda edita enquanto verifica", () => assertSucceeds(updateDoc(doc(ctx("semselo"), "negocios", "semselo_servicos"), { descricao: "Atualizado", atualizadoEm: serverTimestamp() })));
+await t("negócio: quem já tinha perfil (de antes da regra) ainda edita enquanto verifica — agora só pelo servidor", () => assertFails(updateDoc(doc(ctx("semselo"), "negocios", "semselo_servicos"), { descricao: "Atualizado", atualizadoEm: serverTimestamp() })));
 await semRegras(async (db) => { await setDoc(doc(db, "usuarios", "semselo"), { verificado: true }, { merge: true }); });
-await t("negócio: depois de verificada, a conta cria o perfil", () => assertSucceeds(setDoc(doc(ctx("semselo"), "negocios", "semselo_delivery"), { ...negSemSelo, tipo: "delivery" })));
+await t("negócio: depois de verificada, a conta cria o perfil — agora só pelo servidor", () => assertFails(setDoc(doc(ctx("semselo"), "negocios", "semselo_delivery"), { ...negSemSelo, tipo: "delivery" })));
 await t("negócio: site com mais de 120 letras é recusado", () => assertFails(grava({ site: "https://" + "a".repeat(120) })));
 await t("negócio: Instagram com espaço/@ é recusado", () => assertFails(grava({ instagram: "@burger da ilha" })));
 await t("negócio: site que não é http(s) é recusado", () => assertFails(grava({ site: "javascript:alert(1)" })));
@@ -1114,7 +1114,7 @@ await t("negócio: horário inválido (25:00) é recusado", () => assertFails(gr
 await t("negócio: promoção de 90 dias é recusada (máx. 62)", () => assertFails(grava({ promocao: { titulo: "Promo longa", ate: Timestamp.fromMillis(Date.now() + 90 * 864e5) } })));
 await t("negócio: cupom com minúsculas é recusado", () => assertFails(grava({ promocao: { titulo: "Promo", codigo: "abc10", ate: Timestamp.fromMillis(Date.now() + 864e5) } })));
 await t("negócio: promoção que já acabou é recusada", () => assertFails(grava({ promocao: { titulo: "Promo velha", ate: Timestamp.fromMillis(Date.now() - 864e5) } })));
-await t("negócio: promoção e campos novos vazios valem", () => assertSucceeds(grava({ instagram: "", site: "", cnpj: "", promocao: null, semana: null })));
+await t("negócio: promoção e campos novos vazios valem — agora só pelo servidor", () => assertFails(grava({ instagram: "", site: "", cnpj: "", promocao: null, semana: null })));
 
 const agoraBR = () => { const d = new Date(Date.now() - 3 * 3600e3); return { dia: `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, "0")}${String(d.getUTCDate()).padStart(2, "0")}`, hora: d.getUTCHours() }; };
 const NEG = "loja_delivery";
@@ -1218,8 +1218,8 @@ await t("registro: fora da equipe não registra", () => assertFails(addDoc(colle
 // ---------- Saúde (perfil de negócio) ----------
 const sau = (uid, x = {}, s = {}) => ({ donoId: uid, tipo: "saude", nome: "Dra. Ana · Psicóloga", cidade: "Florianópolis", uf: "SC", cidadeIbge: 4205407, categoria: "psicologo", criadoEm: serverTimestamp(), atualizadoEm: serverTimestamp(),
   saude: { profissao: "psicologo", profissaoOutra: "", especialidades: ["Ansiedade e depressão", "TCC"], registro: "12/34567", registroUf: "SC", rqe: "", modalidades: ["consultorio", "online"], convenios: ["Unimed"], particular: true, valorConsulta: 180, duracao: 50, publico: ["adultos", "adolescentes"], idiomas: ["Português"], acessivel: true, formacao: "Psicologia UFSC", ...s }, ...x });
-await t("saúde: cria o perfil completo", () => assertSucceeds(setDoc(doc(ctx("ana"), "negocios", "ana_saude"), sau("ana"))));
-await t("saúde: atualiza a especialidade", () => assertSucceeds(updateDoc(doc(ctx("ana"), "negocios", "ana_saude"), { "saude.especialidades": ["Luto"], atualizadoEm: serverTimestamp() })));
+await t("saúde: cria o perfil completo — agora só pelo servidor", () => assertFails(setDoc(doc(ctx("ana"), "negocios", "ana_saude"), sau("ana"))));
+await t("saúde: atualiza a especialidade — agora só pelo servidor", () => assertFails(updateDoc(doc(ctx("ana"), "negocios", "ana_saude"), { "saude.especialidades": ["Luto"], atualizadoEm: serverTimestamp() })));
 await t("saúde: profissão que não existe é recusada", () => assertFails(setDoc(doc(ctx("bia"), "negocios", "bia_saude"), sau("bia", {}, { profissao: "mago" }))));
 await t("saúde: perfil sem o mapa saúde é recusado", async () => { const d = sau("bia"); delete d.saude; await assertFails(setDoc(doc(ctx("bia"), "negocios", "bia_saude"), d)); });
 await t("saúde: campo estranho no mapa é recusado", () => assertFails(setDoc(doc(ctx("bia"), "negocios", "bia_saude"), sau("bia", {}, { nota: 5 }))));
@@ -1231,21 +1231,21 @@ await t("saúde: faltando campo no mapa é recusado", async () => { const d = sa
 await t("saúde: particular que não é sim/não é recusado", () => assertFails(setDoc(doc(ctx("bia"), "negocios", "bia_saude"), sau("bia", {}, { particular: "sim" }))));
 await t("saúde: duração absurda é recusada", () => assertFails(setDoc(doc(ctx("bia"), "negocios", "bia_saude"), sau("bia", {}, { duracao: 5000 }))));
 await t("saúde: valor da consulta absurdo é recusado", () => assertFails(setDoc(doc(ctx("bia"), "negocios", "bia_saude"), sau("bia", {}, { valorConsulta: 999999 }))));
-await t("saúde: veterinário com público de pets e sem registro de RQE", () => assertSucceeds(setDoc(doc(ctx("bia"), "negocios", "bia_saude"), sau("bia", { categoria: "veterinario" }, { profissao: "veterinario", publico: ["caes", "gatos"], registro: "1234", rqe: "" }))));
-await t("saúde: perfil de saúde com TUDO junto (máximo, com busca) cabe nas regras", () => assertSucceeds(setDoc(doc(ctx("dono"), "negocios", "dono_saude"), sau("dono", { busca: Array.from({ length: 100 }, (_, i) => "palavra" + i), instagram: "dra.ana", site: "https://ana.com.br", cnpj: "", semana: ["", "08:00-12:00", "08:00-18:00", "08:00-18:00", "08:00-18:00", "08:00-18:00", ""], promocao: { titulo: "Primeira consulta", texto: "10% na primeira", codigo: "BEMVINDO", ate: Timestamp.fromMillis(Date.now() + 10 * 864e5) }, geo: { lat: -27.6, lng: -48.5 }, capa: "data:image/jpeg;base64,AAA" },
+await t("saúde: veterinário com público de pets e sem registro de RQE — agora só pelo servidor", () => assertFails(setDoc(doc(ctx("bia"), "negocios", "bia_saude"), sau("bia", { categoria: "veterinario" }, { profissao: "veterinario", publico: ["caes", "gatos"], registro: "1234", rqe: "" }))));
+await t("saúde: perfil de saúde com TUDO junto (máximo, com busca) cabe nas regras — agora só pelo servidor", () => assertFails(setDoc(doc(ctx("dono"), "negocios", "dono_saude"), sau("dono", { busca: Array.from({ length: 100 }, (_, i) => "palavra" + i), instagram: "dra.ana", site: "https://ana.com.br", cnpj: "", semana: ["", "08:00-12:00", "08:00-18:00", "08:00-18:00", "08:00-18:00", "08:00-18:00", ""], promocao: { titulo: "Primeira consulta", texto: "10% na primeira", codigo: "BEMVINDO", ate: Timestamp.fromMillis(Date.now() + 10 * 864e5) }, geo: { lat: -27.6, lng: -48.5 }, capa: "data:image/jpeg;base64,AAA" },
   { profissao: "medico", especialidades: ["Clínica geral", "Pediatria", "Geriatria", "Cardiologia", "Neurologia", "Dermatologia"], registro: "123456", rqe: "9876", modalidades: ["consultorio", "online", "domicilio"], convenios: ["Unimed", "Bradesco Saúde", "SulAmérica", "Amil", "Hapvida NotreDame", "Porto Saúde", "Cassi", "Geap", "Saúde Caixa", "Postal Saúde", "SC Saúde", "Petlove Saúde", "Outro 1", "Outro 2", "Outro 3"], publico: ["bebes", "criancas", "adolescentes", "adultos", "idosos", "gestantes"], idiomas: ["Português", "Inglês", "Espanhol", "Libras", "Italiano", "Francês", "Alemão"], formacao: "y".repeat(200) }))));
 
 // ---------- Automotivo (tipo novo, 10/11/2026) ----------
 const auto = (uid, x = {}) => ({ donoId: uid, tipo: "automotivo", nome: "Oficina do Zé", cidade: "Florianópolis", uf: "SC", cidadeIbge: 4205407, categoria: "mecanica", categoriaPersonalizada: "",
   precoDesde: 80, atendimento: ["local", "leva"], diferenciais: ["garantia", "cartao"], pagamentos: ["pix", "credito"], regiao: "Grande Florianópolis", experiencia: 12, dias: ["seg", "ter"], horario: "08:00 às 18:00",
   itens: [{ nome: "Troca de óleo", preco: 120, foto: "", unidade: "fixo", duracao: "1 hora", descricao: "Óleo e filtro" }], fotos: [], criadoEm: serverTimestamp(), atualizadoEm: serverTimestamp(), ...x });
-await t("automotivo: cria o perfil", () => assertSucceeds(setDoc(doc(ctx("ana"), "negocios", "ana_automotivo"), auto("ana"))));
-await t("automotivo: atualiza o preço", () => assertSucceeds(updateDoc(doc(ctx("ana"), "negocios", "ana_automotivo"), { precoDesde: 90, atualizadoEm: serverTimestamp() })));
+await t("automotivo: cria o perfil — agora só pelo servidor", () => assertFails(setDoc(doc(ctx("ana"), "negocios", "ana_automotivo"), auto("ana"))));
+await t("automotivo: atualiza o preço — agora só pelo servidor", () => assertFails(updateDoc(doc(ctx("ana"), "negocios", "ana_automotivo"), { precoDesde: 90, atualizadoEm: serverTimestamp() })));
 await t("automotivo: id que não bate com o tipo é recusado", () => assertFails(setDoc(doc(ctx("bia"), "negocios", "bia_servicos"), auto("bia"))));
 await t("automotivo: perfil de outra pessoa é recusado", () => assertFails(setDoc(doc(ctx("bia"), "negocios", "ana2_automotivo"), auto("ana2"))));
 await t("automotivo: tipo que não existe continua recusado", () => assertFails(setDoc(doc(ctx("bia"), "negocios", "bia_aviao"), auto("bia", { tipo: "aviao" }))));
-await t("automotivo: pode ser o perfil principal", () => assertSucceeds(updateDoc(doc(ctx("ana"), "negocios", "ana_automotivo"), { principal: "automotivo", atualizadoEm: serverTimestamp() })));
-await t("automotivo: perfil com TUDO junto (máximo, com busca) cabe nas regras", () => assertSucceeds(setDoc(doc(ctx("dono"), "negocios", "dono_automotivo"), auto("dono", { busca: Array.from({ length: 100 }, (_, i) => "palavra" + i), instagram: "oficina.ze", site: "https://ze.com.br", cnpj: "", principal: "automotivo",
+await t("automotivo: pode ser o perfil principal — agora só pelo servidor", () => assertFails(updateDoc(doc(ctx("ana"), "negocios", "ana_automotivo"), { principal: "automotivo", atualizadoEm: serverTimestamp() })));
+await t("automotivo: perfil com TUDO junto (máximo, com busca) cabe nas regras — agora só pelo servidor", () => assertFails(setDoc(doc(ctx("dono"), "negocios", "dono_automotivo"), auto("dono", { busca: Array.from({ length: 100 }, (_, i) => "palavra" + i), instagram: "oficina.ze", site: "https://ze.com.br", cnpj: "", principal: "automotivo",
   semana: ["", "08:00-12:00", "08:00-18:00", "08:00-18:00", "08:00-18:00", "08:00-18:00", ""], promocao: { titulo: "Revisão completa", texto: "10% na revisão", codigo: "REVISA10", ate: Timestamp.fromMillis(Date.now() + 10 * 864e5) }, geo: { lat: -27.6, lng: -48.5 }, capa: "data:image/jpeg;base64,AAA",
   itens: Array.from({ length: 12 }, (_, i) => ({ nome: "Serviço " + i, preco: 100 + i, foto: "", unidade: "fixo", duracao: "1 hora", descricao: "x".repeat(160) })) }))));
 await t("automotivo: a moderação NÃO bane direto (só pelo servidor)", () => assertFails(setDoc(doc(ctx("mod"), "programa_banidos", "bia_automotivo"), { uid: "bia", tipo: "automotivo", motivo: "Golpe", por: "mod", em: serverTimestamp() })));
@@ -1265,16 +1265,16 @@ await t("banimento: a pessoa lê o próprio", () => assertSucceeds(getDoc(doc(ct
 await t("banimento: outra pessoa não lê", () => assertFails(getDoc(doc(ctx("ana"), "programa_banidos", "bia_comunidade"))));
 await t("banimento: usuário comum não bane", () => assertFails(setDoc(doc(ctx("ana"), "programa_banidos", "bia_saude"), { uid: "bia", tipo: "saude", motivo: "teste", por: "ana", em: serverTimestamp() })));
 await t("banimento: id que não bate é recusado", () => assertFails(setDoc(doc(ctx("mod"), "programa_banidos", "bia_x"), { uid: "bia", tipo: "saude", motivo: "teste", por: "mod", em: serverTimestamp() })));
-await t("banimento: banido do programa Saúde não cria o perfil de novo", async () => {
+await t("banimento: banido do programa Saúde não cria o perfil de novo — agora só pelo servidor", async () => {
   await semRegras((db) => setDoc(doc(db, "programa_banidos", "bia_saude"), { uid: "bia", tipo: "saude", motivo: "Registro falso", por: "mod", em: Timestamp.now() }));
-  await assertSucceeds(deleteDoc(doc(ctx("bia"), "negocios", "bia_saude")));
   await assertFails(setDoc(doc(ctx("bia"), "negocios", "bia_saude"), sau("bia", { categoria: "veterinario" }, { profissao: "veterinario", publico: ["caes"], registro: "1234" })));
 });
-await t("banimento: com prazo vencido, volta a poder", async () => {
+await t("banimento: com prazo vencido, volta a poder — agora só pelo servidor", async () => {
   await semRegras((db) => setDoc(doc(db, "programa_banidos", "bia_saude"), { uid: "bia", tipo: "saude", motivo: "Registro falso", ate: Timestamp.fromMillis(Date.now() - 1000), por: "mod", em: Timestamp.now() }));
-  await assertSucceeds(setDoc(doc(ctx("bia"), "negocios", "bia_saude"), sau("bia", { categoria: "veterinario" }, { profissao: "veterinario", publico: ["caes"], registro: "1234" })));
+  await assertFails(setDoc(doc(ctx("bia"), "negocios", "bia_saude"), sau("bia", { categoria: "veterinario" }, { profissao: "veterinario", publico: ["caes"], registro: "1234" })));
 });
 await t("banimento: escondido pela equipe, o dono não mostra o perfil de novo", async () => {
+  await semRegras((db) => setDoc(doc(db, "negocios", "bia_saude"), sau("bia", { categoria: "veterinario" }, { profissao: "veterinario", publico: ["caes"], registro: "1234" })));
   await assertSucceeds(updateDoc(doc(ctx("mod"), "negocios", "bia_saude"), { ocultoAte: Timestamp.fromMillis(Date.now() + 9e9), ocultoPelaEquipe: true }));
   await assertFails(updateDoc(doc(ctx("bia"), "negocios", "bia_saude"), { ocultoAte: null, atualizadoEm: serverTimestamp() }));
 });
@@ -1284,7 +1284,7 @@ const com = (uid, x = {}) => ({ donoId: uid, categoria: "doacao", tipoItem: "mov
 await t("comunidade: doação", () => assertSucceeds(setDoc(doc(ctx("ana"), "comunidade", "c1"), com("ana"))));
 await t("busca: anúncio da Comunidade com as palavras da busca", () => assertSucceeds(setDoc(doc(ctx("ana"), "comunidade", "cb1"), com("ana", { busca: ["berco", "ber", "berc", "madeira"] }))));
 await t("busca: mais de 100 palavras é recusado", () => assertFails(setDoc(doc(ctx("ana"), "comunidade", "cb2"), com("ana", { busca: Array.from({ length: 101 }, (_, i) => "p" + i) }))));
-await t("busca: o dono preenche só a busca num negócio antigo", () => assertSucceeds(updateDoc(doc(ctx("loja"), "negocios", "loja_delivery"), { busca: ["burger", "bur", "burg", "lanche"] })));
+await t("busca: o dono preenche só a busca num negócio antigo — agora só pelo servidor", () => assertFails(updateDoc(doc(ctx("loja"), "negocios", "loja_delivery"), { busca: ["burger", "bur", "burg", "lanche"] })));
 await t("busca: outra pessoa não mexe na busca de um negócio", () => assertFails(updateDoc(doc(ctx("ana"), "negocios", "loja_delivery"), { busca: ["golpe"] })));
 await t("busca: negócio com mais de 100 palavras é recusado", () => assertFails(updateDoc(doc(ctx("loja"), "negocios", "loja_delivery"), { busca: Array.from({ length: 101 }, (_, i) => "p" + i) })));
 await t("comunidade: sem aceitar as regras é recusado", () => assertFails(setDoc(doc(ctx("ana"), "comunidade", "c2"), com("ana", { aceiteRegras: false }))));
