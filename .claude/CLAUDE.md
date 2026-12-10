@@ -3337,8 +3337,9 @@ chat da equipe).
 - **App Check preparado (09/12/2026, item 3, mesmo PR #269, sem regra nova):** functions/index.js `chamavel(nome, opcoes, fn)`
   no lugar de `onCall` em todas as 15 funções chamadas pelo site + `conferirApp` (exportada): `APP_CHECK` (`defineString`,
   `functions/.env` commitado = `nao`) nao | anotar (log "app-check: chamada sem a prova do site") | exigir (failed-precondition
-  "Recarregue a página"); `help` nunca é recusado. Site: firebase.js liga com `RECAPTCHA_V3_SITE_KEY` (chave do site colada em
-  09/12/2026, reCAPTCHA v3 "Help Floripa", domínio helpfloripa.com.br; a secreta fica só no console). nav.mjs zera a chave nos testes. Passo a passo em etapas (olhar 1 semana,
+  "Recarregue a página"); `help` nunca é recusado. Site: firebase.js liga com `CHAVE_APP_CHECK` + `ReCaptchaEnterpriseProvider` (Fraud Defense, o
+  reCAPTCHA clássico v3 foi descontinuado; chave Web "Help Floripa" `6Lf45kMuAAAAANkd9brN8OmQUIO49vJjvTMqj7Dk`, domínio
+  helpfloripa.com.br, sem chave secreta; no Firebase: App Check → Registrar → Fraud Defense com o mesmo ID). nav.mjs zera a chave nos testes. Passo a passo em etapas (olhar 1 semana,
   depois exigir Firestore/Storage e funções): `_regras/APPCHECK-LEIA-ME.md`. Teste `t-appcheck.mjs` (7).
 **AO COMEÇAR O PRÓXIMO CHAT (pedido dele em 13/11/2026): trazer logo de cara a listinha do que falta corrigir nas
 regras — `_regras/REGRAS-PENDENTES.md` (revisão completa das regras em 5 etapas, 12–13/11; prioridade: Flash "Amigos

@@ -18,6 +18,6 @@ ok(!recusa(() => conferirApp("help", sem, "exigir")), "Help nunca é recusado (e
 const env = readFileSync(new URL("../functions/.env", import.meta.url), "utf8");
 ok(/^APP_CHECK=nao$/m.test(env), "functions/.env começa em nao (nada muda até você ligar)");
 const fb = readFileSync(new URL("../firebase.js", import.meta.url), "utf8");
-ok(/const RECAPTCHA_V3_SITE_KEY = "[^"]*";/.test(fb) && /initializeAppCheck/.test(fb), "firebase.js liga o App Check quando a chave for colada");
+ok(/const CHAVE_APP_CHECK = "6L[^"]+";/.test(fb) && /ReCaptchaEnterpriseProvider\(CHAVE_APP_CHECK\)/.test(fb), "firebase.js liga o App Check com o Fraud Defense (chave do site colada)");
 console.log(falhas ? `\n${falhas} falha(s)` : "\nTudo certo");
 process.exit(falhas ? 1 : 0);

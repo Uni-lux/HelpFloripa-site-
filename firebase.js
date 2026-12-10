@@ -1,13 +1,12 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, getDoc, doc, getDocs, collection, query, where, limit, updateDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { initializeAppCheck, ReCaptchaV3Provider } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check.js";
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check.js";
 
 // App Check: prova para o Firebase que o acesso vem do seu site (e não de um robô).
-// Usa o reCAPTCHA v3, que é grátis e funciona no plano Spark.
-// Cole aqui a CHAVE DO SITE do reCAPTCHA v3 (passo a passo no guia de segurança).
-// Enquanto estiver vazia, o site funciona normalmente, só que sem App Check.
-const RECAPTCHA_V3_SITE_KEY = "6LcXmEMuAAAAAL3-xYCtJh9U62b1MNlj4ifK3B5J";
+// Usa o Fraud Defense (antes "reCAPTCHA Enterprise", chave "Help Floripa" do tipo Web, domínio helpfloripa.com.br).
+// A chave do site é pública. Passo a passo: _regras/APPCHECK-LEIA-ME.md. Vazia = o site funciona sem App Check.
+const CHAVE_APP_CHECK = "6Lf45kMuAAAAANkd9brN8OmQUIO49vJjvTMqj7Dk";
 
 // Firebase Storage: fotos, vídeos e arquivos guardados fora dos documentos (sem o limite de 1 MB por documento,
 // com vídeos no Diário, no Flash, no chat e no suporte). LIGADO em 23/11/2026 (Blaze, bucket em US-EAST1, regras publicadas).
@@ -33,9 +32,9 @@ const firebaseConfig = {
 };
 
 const app = initializeApp(firebaseConfig);
-if (RECAPTCHA_V3_SITE_KEY) {
+if (CHAVE_APP_CHECK) {
   try {
-    initializeAppCheck(app, { provider: new ReCaptchaV3Provider(RECAPTCHA_V3_SITE_KEY), isTokenAutoRefreshEnabled: true });
+    initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(CHAVE_APP_CHECK), isTokenAutoRefreshEnabled: true });
   } catch (e) { console.warn("[Firebase] App Check não iniciou:", e); }
 }
 const auth = getAuth(app);

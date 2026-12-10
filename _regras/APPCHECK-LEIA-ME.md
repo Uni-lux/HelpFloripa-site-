@@ -1,6 +1,6 @@
 # App Check — só o site de verdade conversa com o Firebase
 
-**O que é:** o celular ou computador de quem usa o site ganha uma "prova" (do reCAPTCHA v3, invisível, sem caixinha de
+**O que é:** o celular ou computador de quem usa o site ganha uma "prova" (do Fraud Defense do Google, invisível, sem caixinha de
 "não sou um robô") de que o pedido veio do helpfloripa.com.br. Com o App Check ligado, robôs e programas que copiam a
 chave pública do site não conseguem ler nem gravar no banco, nas fotos ou chamar as funções.
 
@@ -14,22 +14,19 @@ chave pública do site não conseguem ler nem gravar no banco, nas fotos ou cham
 
 ---
 
-## 1. Criar a chave do reCAPTCHA v3 (5 min)
+## 1. Criar a chave do Fraud Defense — FEITO (09/12/2026)
 
-1. Abra https://www.google.com/recaptcha/admin/create (entre com a mesma conta Google do Firebase).
-2. **Rótulo:** `Help Floripa`
-3. **Tipo:** *Baseada em pontuação (v3)*
-4. **Domínios:** `helpfloripa.com.br` (vale também para o www)
-5. Se pedir o projeto do Google Cloud, escolha **helpfloripa-61e0d**.
-6. Enviar. Aparecem 2 chaves:
-   - **Chave do site** (pública) → **mande para o Claude no chat** (ela vai no código do site, não é segredo).
-   - **Chave secreta** → **NÃO mande para ninguém**. Ela vai só no console do Firebase (passo 2).
+O reCAPTCHA "clássico" (v3) foi descontinuado pelo Google; usamos o **Fraud Defense** (antes "reCAPTCHA Enterprise").
+Google Cloud → Segurança → Fraud Defense → Criar chave: nome `Help Floripa`, tipo **Web**, domínio `helpfloripa.com.br`
+(o www vale junto), sem desafio de caixa de seleção. **ID da chave (público):** `6Lf45kMuAAAAANkd9brN8OmQUIO49vJjvTMqj7Dk`.
+Não tem chave secreta. A chave clássica criada antes (`6LcXmEMu...`) não é usada: pode ser apagada no reCAPTCHA admin.
 
 ## 2. Registrar no Firebase (3 min)
 
-1. Console do Firebase → **App Check** (menu "Build/Criação") → aba **Apps**.
-2. No app da Web "Help Floripa" → **reCAPTCHA** → cole a **chave secreta** → **Salvar**.
-3. **Validade do token:** 3 dias (menos avaliações do reCAPTCHA = menos custo; a cota grátis é de 10 mil por mês).
+1. Console do Firebase → **App Check** → aba **Apps**.
+2. No app da Web "Help Floripa" → **Registrar** → **Fraud Defense** → cole o **ID da chave** acima.
+3. **Vida útil do token:** 3 dias (menos avaliações = menos custo; a cota grátis é de 10 mil por mês).
+   **Risco do app:** pode ficar no padrão (0,5). **Salvar.**
 
 ## 3. O Claude cola a chave do site e você mescla o PR — FEITO (09/12/2026, chave do site no `firebase.js`)
 
