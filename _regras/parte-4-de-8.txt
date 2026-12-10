@@ -109,7 +109,7 @@ allow read: if b();
 function A58() {
 let nL = Nq();
 let tL = Tq();
-return i()
+return h()
 && nL.keys().hasOnly(['titulo', 'texto', 'tipo', 'ativo', 'link', 'por', 'em', 'ate'])
 && f(nL.get('titulo', ''), 120)
 && f(nL.get('texto', ''), 600)
@@ -122,7 +122,7 @@ return i()
 && ao('ate');
 }
 allow create, update: if A58();
-allow delete: if i();
+allow delete: if h();
 }
 match /suporte/{c} {
 function cc() {
@@ -234,7 +234,7 @@ allow create, update: if A64();
 allow delete: if e();
 }
 match /verificacoes/{g} {
-allow read: if (b() && Uq() == g) || i();
+allow read: if (b() && Uq() == g) || h();
 allow write: if false;
 }
 match /reportes/{c} {
@@ -243,7 +243,7 @@ function A65() {
 return b() && Rq().autorId == Uq();
 }
 allow get: if A65();
-allow read: if i();
+allow read: if h();
 function A66() {
 let nL = Nq();
 let uL = Uq();
@@ -385,11 +385,11 @@ return a.keys().hasOnly(['autorId', 'nome', 'texto', 'em', 'mencoes', 'tipoArqui
 }
 function aK() {
 let a = Nq();
-let h = Rq();
+let i = Rq();
 let aL = Uq();
-return a.diff(h).affectedKeys().hasOnly(['reacoes'])
+return a.diff(i).affectedKeys().hasOnly(['reacoes'])
 && a.get('reacoes', {}) is map
-&& a.get('reacoes', {}).diff(h.get('reacoes', {})).affectedKeys().hasOnly([aL])
+&& a.get('reacoes', {}).diff(i.get('reacoes', {})).affectedKeys().hasOnly([aL])
 && (!(aL in a.get('reacoes', {})) || a.reacoes[aL] in ['👍', '❤️', '😂', '😮', '😢', '🙏']);
 }
 // ===== FIM DA PARTE 4 DE 8 =====

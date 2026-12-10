@@ -31,17 +31,17 @@ return B.autorId == request.auth.uid
 || (B.criadoEm > request.time - duration.value(26, 'h') || B.get('destacado', false) == true)
 && (B.get('publico', 'todos') == 'amigos' ? request.auth.uid in B.lista : !(request.auth.uid in B.get('ocultoPara', [])));
 }
-allow get: if b() && (resource.data.autorId == request.auth.uid || i()
+allow get: if b() && (resource.data.autorId == request.auth.uid || h()
 || ((resource.data.criadoEm > request.time - duration.value(26, 'h')
 || resource.data.get('destacado', false) == true)
 && (resource.data.get('publico', 'todos') == 'amigos'
 ? request.auth.uid in resource.data.lista
 : !(request.auth.uid in resource.data.get('ocultoPara', [])))));
-allow list: if b() && (resource.data.autorId == request.auth.uid || i()
+allow list: if b() && (resource.data.autorId == request.auth.uid || h()
 || (resource.data.criadoEm > request.time - duration.value(26, 'h')
 && (resource.data.restrito == false || request.auth.uid in resource.data.lista)));
 allow create: if b() && o() && bN(request.resource.data) && !P(request.auth.uid) && Y('flash');
-allow delete: if b() && (resource.data.autorId == request.auth.uid || i());
+allow delete: if b() && (resource.data.autorId == request.auth.uid || h());
 allow update: if b() && resource.data.autorId == request.auth.uid
 && ((request.resource.data.diff(resource.data).affectedKeys().hasOnly(['destacado'])
 && request.resource.data.destacado is bool)
@@ -89,7 +89,7 @@ return b()
 allow create: if A101();
 allow update: if false;
 function A102() {
-return b() && (Rq().autorId == Uq() || i());
+return b() && (Rq().autorId == Uq() || h());
 }
 allow delete: if A102();
 }
@@ -126,7 +126,7 @@ return b() && rL.uid == uL && nL.uid == uL
 }
 allow update: if A104();
 function A105() {
-return b() && (Rq().uid == Uq() || i());
+return b() && (Rq().uid == Uq() || h());
 }
 allow delete: if A105();
 }
@@ -137,7 +137,7 @@ match /enquete_votos/{c} {
 function A106() {
 let rL = Rq();
 let uL = Uq();
-return b() && (rL.uid == uL || rL.autorId == uL || i());
+return b() && (rL.uid == uL || rL.autorId == uL || h());
 }
 allow read: if A106();
 function ck() {
@@ -229,13 +229,13 @@ let rL = Rq();
 let uL = Uq();
 return b() && (rL.autorId == uL
 || rL.get('uid', '') == uL
-|| i());
+|| h());
 }
 allow read, delete: if A109();
 allow update: if false;
 }
 match /caixa_autoria/{c} {
-allow read, delete: if i();
+allow read, delete: if h();
 function A110() {
 let nL = Nq();
 return b()
@@ -278,7 +278,7 @@ let rL = Rq();
 let uL = Uq();
 return b() && resource != null
 && (rL.uid == uL || e()
-|| (!w(uL, rL.uid)
+|| (!v(uL, rL.uid)
 && (rL.ver == 'todos'
 || (rL.ver in ['seguidores', 'amigos']
 && exists(Dq('relacoes', uL + '_' + rL.uid))

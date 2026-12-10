@@ -1,33 +1,33 @@
 function aM() {
 let tL = Tq();
 let a = Nq();
-let h = Rq();
-return h.autorId == Uq()
-&& tL < h.em + duration.value(10, 'm')
-&& !('apagada' in h)
-&& a.diff(h).affectedKeys().hasOnly(['texto', 'editadaEm', 'edicoes'])
+let i = Rq();
+return i.autorId == Uq()
+&& tL < i.em + duration.value(10, 'm')
+&& !('apagada' in i)
+&& a.diff(i).affectedKeys().hasOnly(['texto', 'editadaEm', 'edicoes'])
 && a.texto is string && a.texto.size() <= 2000
-&& (a.texto.size() > 0 || 'anexo' in h)
+&& (a.texto.size() > 0 || 'anexo' in i)
 && a.editadaEm == tL
 && a.edicoes is list
-&& a.edicoes.size() == h.get('edicoes', []).size() + 1
+&& a.edicoes.size() == i.get('edicoes', []).size() + 1
 && a.edicoes.size() <= 20
-&& a.edicoes == h.get('edicoes', []).concat([a.edicoes[h.get('edicoes', []).size()]])
-&& a.edicoes[h.get('edicoes', []).size()] is map
-&& a.edicoes[h.get('edicoes', []).size()].keys().hasOnly(['texto', 'em'])
-&& a.edicoes[h.get('edicoes', []).size()].texto == h.get('texto', '')
-&& a.edicoes[h.get('edicoes', []).size()].em == h.get('editadaEm', h.em);
+&& a.edicoes == i.get('edicoes', []).concat([a.edicoes[i.get('edicoes', []).size()]])
+&& a.edicoes[i.get('edicoes', []).size()] is map
+&& a.edicoes[i.get('edicoes', []).size()].keys().hasOnly(['texto', 'em'])
+&& a.edicoes[i.get('edicoes', []).size()].texto == i.get('texto', '')
+&& a.edicoes[i.get('edicoes', []).size()].em == i.get('editadaEm', i.em);
 }
 function aN(c) {
 let uL = Uq();
 let tL = Tq();
 let a = Nq();
-let h = Rq();
-return h.autorId == uL
-&& tL < h.em + duration.value(10, 'm')
-&& !('apagada' in h)
+let i = Rq();
+return i.autorId == uL
+&& tL < i.em + duration.value(10, 'm')
+&& !('apagada' in i)
 && a.keys().hasOnly(['autorId', 'nome', 'em', 'apagada'])
-&& a.autorId == h.autorId && a.em == h.em && a.get('nome', '') == h.get('nome', '')
+&& a.autorId == i.autorId && a.em == i.em && a.get('nome', '') == i.get('nome', '')
 && a.apagada is map && a.apagada.keys().hasOnly(['por', 'em'])
 && a.apagada.por == uL && a.apagada.em == tL
 && existsAfter(Dq('equipe_apagadas', c));
@@ -275,12 +275,12 @@ return p == 'msg' ? 500 : (p == 'pub' ? 20 : (p == 'parc' ? 3 : (p == 'flash' ? 
 function aP() {
 return resource == null || Rq().inicio < Tq() - duration.value(1, 'd');
 }
-function V(v, p) {
+function V(u, p) {
 let rL = Rq();
-let r = Nq().get(v, 0);
+let r = Nq().get(u, 0);
 return r is int
-&& r == (v == p ? (aP() ? 1 : rL.get(v, 0) + 1)
-: (aP() ? 0 : rL.get(v, 0)));
+&& r == (u == p ? (aP() ? 1 : rL.get(u, 0) + 1)
+: (aP() ? 0 : rL.get(u, 0)));
 }
 allow get: if b() && Uq() == g;
 allow read: if e();
@@ -337,7 +337,7 @@ return b()
 && exists(Dq('diario', nL.postId))
 && get(Dq('diario', nL.postId)).data.autorId == nL.postAutorId
 && bm(nL)
-&& !w(uL, nL.postAutorId)
+&& !v(uL, nL.postAutorId)
 && nL.criadoEm == Tq();
 }
 allow create: if A90();
@@ -394,12 +394,12 @@ return b() && o()
 && nL.postAutorId != uL
 && (!('nome' in nL) || (nL.nome is string && nL.nome.size() <= 80))
 && get(Dq('diario', nL.postId)).data.autorId == nL.postAutorId
-&& !w(uL, nL.postAutorId)
+&& !v(uL, nL.postAutorId)
 && nL.criadoEm == Tq();
 }
 allow create: if A96();
 function A97() {
-return b() && (Rq().uid == Uq() || i());
+return b() && (Rq().uid == Uq() || h());
 }
 allow delete: if A97();
 allow update: if false;

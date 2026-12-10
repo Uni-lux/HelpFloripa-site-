@@ -16,7 +16,7 @@ return !('enquete' in a)
 && a.enquete.opcoes is list && a.enquete.opcoes.size() >= 2 && a.enquete.opcoes.size() <= 4
 && a.enquete.opcoes.join('\n').matches('^[^\n]{1,60}(\n[^\n]{1,60}){1,3}$'));
 }
-function N(h, u) { return exists(Dq('relacoes', h + '_' + u)); }
+function N(i, z) { return exists(Dq('relacoes', i + '_' + z)); }
 function cp(d) {
 let uL = Uq();
 let s = d.get('quemComenta', 'todos');
@@ -48,7 +48,7 @@ return b()
 && get(Dq('diario', nL.postId)).data.get('comentariosOcultos', false) != true
 && cp(get(Dq('diario', nL.postId)).data)
 && ac(nL)
-&& !w(uL, nL.postAutorId)
+&& !v(uL, nL.postAutorId)
 && Y('com')
 && nL.criadoEm == Tq();
 }
@@ -96,14 +96,14 @@ return b()
 && (rL.autorId == uL || rL.postAutorId == uL);
 }
 allow delete: if A119();
-allow delete: if i();
+allow delete: if h();
 }
 match /comentarios_ocultos/{c} {
 function M() { return Dq('comentarios', c); }
 function A120() {
 let rL = Rq();
 let uL = Uq();
-return b() && (rL.autorId == uL || rL.postAutorId == uL || i());
+return b() && (rL.autorId == uL || rL.postAutorId == uL || h());
 }
 allow get, list: if A120();
 function A121() {
@@ -127,7 +127,7 @@ function A122() {
 let rL = Rq();
 let uL = Uq();
 return b() && (
-i()
+h()
 || ((rL.postAutorId == uL || rL.autorId == uL)
 && (!existsAfter(M()) || getAfter(M()).data.get('oculto', false) == false)));
 }
@@ -146,11 +146,11 @@ return b()
 && nL.opcao is int && nL.opcao >= 0
 && nL.opcao < get(Dq('comentarios', nL.comentarioId)).data.enquete.opcoes.size()
 && get(Dq('comentarios', nL.comentarioId)).data.get('oculto', false) == false
-&& !w(uL, get(Dq('comentarios', nL.comentarioId)).data.autorId)
+&& !v(uL, get(Dq('comentarios', nL.comentarioId)).data.autorId)
 && nL.criadoEm == Tq();
 }
 allow create: if A123();
-allow delete: if i();
+allow delete: if h();
 }
 match /curtidas_comentarios/{c} {
 allow read: if b();
@@ -316,9 +316,9 @@ allow create: if A130();
 allow read: if b() && get(Dq('diario', au)).data.autorId == Uq();
 allow update, delete: if false;
 }
-allow update: if i()
+allow update: if h()
 && an();
-allow delete: if i();
+allow delete: if h();
 }
 function cu() {
 let p = Tq() - duration.value(3, 'h');

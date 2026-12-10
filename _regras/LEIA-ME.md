@@ -36,7 +36,7 @@
 > promoção, Saúde, CNPJ, fotos, endereço, busca) e o anúncio de imóvel passam pela função **`negocios`** (criar exige a conta
 > verificada e não estar banido do programa; o site não escolhe dono, datas nem o "escondido"; perfil escondido não se edita).
 > As regras de `negocios` e `anuncios` ficaram só para ler, apagar o que é seu e esconder/devolver.
-> Texto: 97.152 (antes 138.265). 1196 testes.
+> Texto: 97.089 (antes 138.265; 10/12 saiu a função `par`, sem uso). 1196 testes.
 > **Help sem cópia sempre ligada:** decidido por ele em 10/12/2026 (o Firebase cobraria US$ 8,39/mês). O 1º pedido depois de
 > um tempo parado pode levar alguns segundos a mais. Para ligar: pôr `minInstances: 1` na função `help` (functions/index.js) e publicar `functions:help`.
 > **App Check nas funções:** todas as funções chamadas pelo site passam pela conferência `APP_CHECK` (`functions/.env`,

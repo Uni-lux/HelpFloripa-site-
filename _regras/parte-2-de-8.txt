@@ -72,7 +72,7 @@ return b()
 && nL.status == 'pendente'
 && nL.tipoDe in a6()
 && nL.tipoPara == a6()[nL.tipoDe]
-&& !w(uL, nL.para);
+&& !v(uL, nL.para);
 }
 allow create: if A13();
 function A14() {
@@ -120,11 +120,11 @@ return b()
 allow delete: if A17();
 }
 match /momentos/{c} {
-function N(h, u) { return exists(Dq('relacoes', h + '_' + u)); }
+function N(i, z) { return exists(Dq('relacoes', i + '_' + z)); }
 function bV(a) {
 let uL = Uq();
-return a.uid == uL || i()
-|| (!w(uL, a.uid)
+return a.uid == uL || h()
+|| (!v(uL, a.uid)
 && (a.ver == 'todos'
 || (a.ver == 'seguidores' && N(uL, a.uid))
 || (a.ver == 'amigos' && N(uL, a.uid) && N(a.uid, uL))));
@@ -159,7 +159,7 @@ return b() && rL.uid == Uq() && a8(nL)
 }
 allow update: if A19();
 function A20() {
-return b() && (Rq().uid == Uq() || i());
+return b() && (Rq().uid == Uq() || h());
 }
 allow delete: if A20();
 }
@@ -180,7 +180,7 @@ return b() && o() && a9()
 && nL.em == Tq();
 }
 allow create, update: if A21();
-allow delete: if b() && (Uq() in c.split('_') || i());
+allow delete: if b() && (Uq() in c.split('_') || h());
 }
 match /negocios/{c} {
 allow get: if b() && ai('donoId');
@@ -188,7 +188,7 @@ allow list: if b();
 allow update: if b() && (al('negocios', c, 'donoId') || am('negocios', c));
 allow delete: if b()
 && resource.data.donoId == request.auth.uid;
-allow update: if i()
+allow update: if h()
 && an();
 }
 match /anuncios/{c} {
@@ -200,7 +200,7 @@ return b()
 && Rq().donoId == Uq();
 }
 allow delete: if A22();
-allow update: if i()
+allow update: if h()
 && an();
 }
 match /comunidade/{c} {
@@ -219,9 +219,9 @@ return s is map
 && [s.get('para', 'todos'), s.get('disponivelEm', ''), s.get('regras', '')].join('\n')
 .matches('^(todos|mulheres|homens|lgbt)\n([0-9]{4}-[0-9]{2}-[0-9]{2})?\n[^\n]{0,300}$');
 }
-function bX(h) {
-return h is map && h.keys().hasOnly(['tipo', 'data', 'local'])
-&& [h.get('tipo', ''), h.get('data', ''), h.get('local', '')].join('\n')
+function bX(i) {
+return i is map && i.keys().hasOnly(['tipo', 'data', 'local'])
+&& [i.get('tipo', ''), i.get('data', ''), i.get('local', '')].join('\n')
 .matches('^(perdido|encontrado)\n([0-9]{4}-[0-9]{2}-[0-9]{2})?\n[^\n]{0,80}$');
 }
 function ba() {
@@ -279,10 +279,10 @@ return b() && !ak() && o()
 allow update: if A24();
 allow update: if b() && (al('comunidade', c, 'donoId') || am('comunidade', c));
 function A25() {
-return b() && (Rq().donoId == Uq() || i());
+return b() && (Rq().donoId == Uq() || h());
 }
 allow delete: if A25();
-allow update: if i() && an();
+allow update: if h() && an();
 }
 match /guardados/{bY} {
 function aq(a) {
