@@ -31,9 +31,11 @@ servidor (Blaze), ou são decisão sua. Ordem = prioridade.
       mostrar) e as buscas passam a usá-lo. PR próprio, médio.
 
 ## C. Dependem do servidor (Blaze / Cloud Functions)
-- [ ] **PIN da entrega/corrida** tem 4 números: um entregador mal-intencionado pode tentar todos. Conferir o PIN numa
+- [x] **FEITO em 25/11/2026** (função `corrida` no servidor: o PIN é gerado e conferido lá, 5 erros = espera de 10 min).
+      Texto antigo: **PIN da entrega/corrida** tem 4 números: um entregador mal-intencionado pode tentar todos. Conferir o PIN numa
       Cloud Function com limite de tentativas.
-- [ ] **"Responde rápido"** (`perfis_publicos.atendimento.resposta`) é gravado pelo próprio dono (dá para forjar).
+- [x] **FEITO em 25/11/2026** (`conferirMensagem` no ar e `FUNCOES_LIGADAS = true`: o selo só usa `respostaServ`).
+      Texto antigo: **"Responde rápido"** (`perfis_publicos.atendimento.resposta`) é gravado pelo próprio dono (dá para forjar).
       Já pronto no servidor (`respostaServ`), falta o deploy + `FUNCOES_LIGADAS = true`.
 - [ ] **Pedido do chat** montado no celular de quem pede (o cartão é livre). Montar no servidor a partir do cardápio.
 - [ ] **Agendadas e escondidos na hora certa** (anotado em 13/11/2026, PR #207): sem servidor, a publicação agendada só
