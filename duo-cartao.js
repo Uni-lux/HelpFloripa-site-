@@ -248,7 +248,7 @@ export async function abrirCartaoDuo(op) {
   const rel = await relacaoCom(fb, eu, v.outro).catch(() => ({ euSigo: false, meSegue: false }));
   const db = fb.db;
   contarMomentos(fb, eu, v.outro, rel).then((n) => { nMom.textContent = String(n); verSalao.hidden = !n; }).catch(() => {});
-  contar(fb, fb.query(fb.collection(db, "vinculos"), fb.where("participantes", "array-contains", v.outro), fb.where("status", "==", "aceito"))).then((n) => { nCon.textContent = n == null ? "–" : String(n); });
+  contar(fb, fb.query(fb.collection(db, "vinculos"), fb.where("participantes", "array-contains", v.outro), fb.where("status", "==", "aceito"), fb.where("publico", "==", true))).then((n) => { nCon.textContent = n == null ? "–" : String(n); });
   contar(fb, fb.query(fb.collection(db, "relacoes"), fb.where("tipo", "==", "seguir"), fb.where("alvoId", "==", v.outro))).then((n) => { nSeg.textContent = n == null ? "–" : String(n); });
   const lista = await lerFotos(fb, eu, v.outro, rel, op.fotosDoPost);
   if (!fundo.isConnected) return;

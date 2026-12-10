@@ -8,7 +8,7 @@
 // Segredos (Secret Manager, nunca no código): MP_ACCESS_TOKEN e MP_WEBHOOK_SECRET. Passo a passo: _regras/PAGAMENTO-LEIA-ME.md
 // =====================================================
 import { onCall, onRequest, HttpsError } from "firebase-functions/v2/https";
-import { defineSecret } from "firebase-functions/params";
+import { defineSecret, defineString } from "firebase-functions/params";
 import { logger } from "firebase-functions";
 import { initializeApp } from "firebase-admin/app";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
@@ -20,11 +20,28 @@ const REGIAO = "southamerica-east1";
 const MP_ACCESS_TOKEN = defineSecret("MP_ACCESS_TOKEN");
 const MP_WEBHOOK_SECRET = defineSecret("MP_WEBHOOK_SECRET");
 const EMULADOR = process.env.FUNCTIONS_EMULATOR === "true";
+
+// ---------- App Check nas funções chamadas pelo site ----------
+// APP_CHECK (functions/.env): "nao" = não confere | "anotar" = deixa passar e registra no log quem chegou SEM a prova de
+// que veio do site (para ver se alguém de verdade ficaria de fora) | "exigir" = recusa quem chegar sem a prova.
+// O Help nunca é recusado (emergência: só anota), e o site cai no jeito antigo se o servidor não responder.
+// Passo a passo: _regras/APPCHECK-LEIA-ME.md
+const APP_CHECK = defineString("APP_CHECK", { default: "nao" });
+const NUNCA_RECUSAR = new Set(["help"]);
+export function conferirApp(nome, req, modo) {
+  if (req.app || modo === "nao") return;
+  if (modo === "exigir" && !NUNCA_RECUSAR.has(nome))
+    throw new HttpsError("failed-precondition", "Não conseguimos confirmar que o pedido veio do Help Floripa. Recarregue a página e tente de novo.");
+  logger.warn("app-check: chamada sem a prova do site", { funcao: nome, acao: req.data?.acao || "", uid: req.auth?.uid || "" });
+}
+function chamavel(nome, opcoes, fn) {
+  return onCall(opcoes, async (req) => { conferirApp(nome, req, String(APP_CHECK.value() || "nao")); return fn(req); });
+}
 // No emulador os testes apontam para um Mercado Pago de mentira (MP_API no .env.local).
 const api = () => criarApi({ token: MP_ACCESS_TOKEN.value(), base: (EMULADOR && process.env.MP_API) || "https://api.mercadopago.com" });
 const enderecoAviso = () => (EMULADOR ? "" : `https://${REGIAO}-${process.env.GCLOUD_PROJECT}.cloudfunctions.net/webhookMercadoPago`);
 
-export const pagarPlano = onCall({ region: REGIAO, secrets: [MP_ACCESS_TOKEN], maxInstances: 10 }, async (req) => {
+export const pagarPlano = chamavel("pagarPlano", { region: REGIAO, secrets: [MP_ACCESS_TOKEN], maxInstances: 10 }, async (req) => {
   if (!req.auth) throw new HttpsError("unauthenticated", "Entre na sua conta para pagar.");
   const { pedidoId, metodo, cartao, tentativa } = req.data || {};
   if (typeof pedidoId !== "string" || !/^[A-Za-z0-9]{1,40}$/.test(pedidoId)) throw new HttpsError("invalid-argument", "Pedido inválido.");
@@ -317,7 +334,7 @@ export const pushSuporte = onDocumentCreated({ ...OPC, document: "suporte/{id}/m
 }));
 
 // "Enviar um teste" das Configurações: manda para os aparelhos da própria pessoa.
-export const pushTeste = onCall({ region: REGIAO, maxInstances: 5 }, async (req) => {
+export const pushTeste = chamavel("pushTeste", { region: REGIAO, maxInstances: 5 }, async (req) => {
   if (!req.auth) throw new HttpsError("unauthenticated", "Entre na sua conta.");
   const r = await avisarPush(req.auth.uid, "teste", {});
   if (!r) throw new HttpsError("failed-precondition", "Nenhum aparelho com as notificações ligadas.");
@@ -331,7 +348,7 @@ import { TTL, urlCloudflare, lerServidores, limiteDia } from "./turn.js";
 const CF_TURN_KEY_ID = defineSecret("CF_TURN_KEY_ID");
 const CF_TURN_TOKEN = defineSecret("CF_TURN_TOKEN");
 
-export const credenciaisTurn = onCall({ region: REGIAO, secrets: [CF_TURN_KEY_ID, CF_TURN_TOKEN], maxInstances: 10 }, async (req) => {
+export const credenciaisTurn = chamavel("credenciaisTurn", { region: REGIAO, secrets: [CF_TURN_KEY_ID, CF_TURN_TOKEN], maxInstances: 10 }, async (req) => {
   if (!req.auth) throw new HttpsError("unauthenticated", "Entre na sua conta para ligar.");
   // Limite por pessoa e por dia (o site guarda a credencial por 4 h: uma ligação atrás da outra não pede de novo).
   const hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
@@ -377,7 +394,7 @@ async function subir(bucket, pasta, valor) {
   return { link: linkDoStorage(base, bucket.name, caminho, token), bytes: x.bytes.length };
 }
 
-export const migrarFotos = onCall({ region: REGIAO, memory: "1GiB", timeoutSeconds: 300, maxInstances: 2 }, async (req) => {
+export const migrarFotos = chamavel("migrarFotos", { region: REGIAO, memory: "1GiB", timeoutSeconds: 300, maxInstances: 2 }, async (req) => {
   if (!req.auth || !(await ehDono(req.auth.uid))) throw new HttpsError("permission-denied", "Só os donos do site.");
   const { colecao, depois = null, simular = true } = req.data || {};
   const lote = Math.min(Math.max(Number(req.data?.lote) || 25, 1), 60);
@@ -423,7 +440,7 @@ export const migrarFotos = onCall({ region: REGIAO, memory: "1GiB", timeoutSecon
 import { getAuth } from "firebase-admin/auth";
 import { criarLimpeza } from "./limpeza-conta.mjs";
 
-export const apagarConta = onCall({ region: REGIAO, memory: "512MiB", timeoutSeconds: 300, maxInstances: 2 }, async (req) => {
+export const apagarConta = chamavel("apagarConta", { region: REGIAO, memory: "512MiB", timeoutSeconds: 300, maxInstances: 2 }, async (req) => {
   if (!req.auth || !(await ehDono(req.auth.uid))) throw new HttpsError("permission-denied", "Só os donos do site apagam contas.");
   const { uid, motivo = "" } = req.data || {};
   if (typeof uid !== "string" || !/^[A-Za-z0-9]{20,40}$/.test(uid)) throw new HttpsError("invalid-argument", "Conta inválida.");
@@ -443,7 +460,7 @@ export const apagarConta = onCall({ region: REGIAO, memory: "512MiB", timeoutSec
 // O aparelho só grava direto a posição ao vivo de quem leva. corridas-base.js é copiado no predeploy.
 // =====================================================
 import { acaoCorrida } from "./corridas.js";
-export const corrida = onCall({ region: REGIAO, maxInstances: 20, concurrency: 40 }, async (req) => {
+export const corrida = chamavel("corrida", { region: REGIAO, maxInstances: 20, concurrency: 40 }, async (req) => {
   try { return await acaoCorrida(db, req.auth, req.data); }
   catch (e) { if (e instanceof HttpsError) throw e; logger.error("corrida", req.data?.acao, e?.message || e); throw new HttpsError("internal", "Não foi possível agora. Tente de novo."); }
 });
@@ -453,7 +470,117 @@ export const corrida = onCall({ region: REGIAO, maxInstances: 20, concurrency: 4
 // alertas-base.js e veiculos-base.js são copiados no predeploy.
 // =====================================================
 import { acaoRoubos } from "./roubos.js";
-export const roubos = onCall({ region: REGIAO, maxInstances: 20, concurrency: 40 }, async (req) => {
+export const roubos = chamavel("roubos", { region: REGIAO, maxInstances: 20, concurrency: 40 }, async (req) => {
   try { return await acaoRoubos(db, req.auth, req.data); }
   catch (e) { if (e instanceof HttpsError) throw e; logger.error("roubos", req.data?.acao, e?.message || e); throw new HttpsError("internal", "Não foi possível agora. Tente de novo."); }
+});
+
+// =====================================================
+// Planos pelo servidor (09/12/2026): pedidos, condição especial/parceria e as ações do painel (functions/planos.js).
+// As regras de planos_pedidos, planos_negociacoes e planos ficam só de leitura.
+// =====================================================
+import { acaoPlanos } from "./planos.js";
+export const planos = chamavel("planos", { region: REGIAO, maxInstances: 10, concurrency: 40, memory: "512MiB" }, async (req) => {
+  try { return await acaoPlanos(db, req.auth, req.data); }
+  catch (e) { if (e instanceof HttpsError) throw e; logger.error("planos", req.data?.acao, e?.message || e); throw new HttpsError("internal", "Não foi possível agora. Tente de novo."); }
+});
+
+// =====================================================
+// Moderação pelo servidor (09/12/2026): sanções, selo, esconder/mostrar, banir de programa, má-fé, denúncias e
+// reportes (functions/moderacao.js). O servidor confere o papel e grava o registro de ações.
+// =====================================================
+import { acaoModeracao } from "./moderacao.js";
+export const moderacao = chamavel("moderacao", { region: REGIAO, maxInstances: 10, concurrency: 20, memory: "512MiB", timeoutSeconds: 300 }, async (req) => {
+  try { return await acaoModeracao(db, req.auth, req.data); }
+  catch (e) { if (e instanceof HttpsError) throw e; logger.error("moderacao", req.data?.acao, e?.message || e); throw new HttpsError("internal", "Não foi possível agora. Tente de novo."); }
+});
+
+// =====================================================
+// Contadores pelo servidor (09/12/2026): resumo das estrelas, contagem das enquetes e números dos negócios
+// (functions/contadores.js). O aparelho grava só a nota, o voto ou a visita; estes gatilhos sobem os números.
+// =====================================================
+import { onDocumentWritten } from "firebase-functions/v2/firestore";
+import { contarNota, contarVoto, contarVisita } from "./contadores.js";
+const OPC_CONTA = { region: REGIAO, maxInstances: 30, concurrency: 40 };
+const antesDepois = (ev) => [ev.data?.before?.exists ? ev.data.before.data() : null, ev.data?.after?.exists ? ev.data.after.data() : null];
+const contador = (nome, f) => async (ev) => {
+  try { const [a, d] = antesDepois(ev); await f(db, ev.id, a, d); }
+  catch (e) { logger.error(nome, ev.id, e?.message || e); }
+};
+export const contarEstrelas = onDocumentWritten({ ...OPC_CONTA, document: "curtidas/{id}" }, contador("contarEstrelas", contarNota));
+export const contarVotoEnquete = onDocumentWritten({ ...OPC_CONTA, document: "enquete_votos/{id}" }, contador("contarVotoEnquete", contarVoto));
+export const contarVotoAnonimo = onDocumentWritten({ ...OPC_CONTA, document: "enquete_anon/{id}" }, contador("contarVotoAnonimo", contarVoto));
+export const contarVisitaNegocio = onDocumentWritten({ ...OPC_CONTA, document: "neg_visitas/{id}" }, contador("contarVisitaNegocio", contarVisita));
+
+// =====================================================
+// Avaliações e reclamações pelo servidor (09/12/2026): avaliar negócio/cliente, responder e resolver reclamações e
+// abrir/reabrir queixas (functions/avaliacoes.js). O servidor confere conta com 3 dias, conversa, bloqueio e cota.
+// =====================================================
+import { acaoAvaliacoes } from "./avaliacoes.js";
+export const avaliacoes = chamavel("avaliacoes", { region: REGIAO, maxInstances: 20, concurrency: 40 }, async (req) => {
+  try { return await acaoAvaliacoes(db, req.auth, req.data); }
+  catch (e) { if (e instanceof HttpsError) throw e; logger.error("avaliacoes", req.data?.acao, e?.message || e); throw new HttpsError("internal", "Não foi possível agora. Tente de novo."); }
+});
+
+// =====================================================
+// Suporte pelo servidor, lado da pessoa (09/12/2026): abrir chamado (com anexos), escrever e encerrar/reabrir
+// (functions/suporte.js). O servidor confere o limite de 3 em andamento e 5 por dia e calcula a prioridade.
+// =====================================================
+import { acaoSuporte } from "./suporte.js";
+export const suporte = chamavel("suporte", { region: REGIAO, maxInstances: 20, concurrency: 40, memory: "512MiB" }, async (req) => {
+  try { return await acaoSuporte(db, req.auth, req.data); }
+  catch (e) { if (e instanceof HttpsError) throw e; logger.error("suporte", req.data?.acao, e?.message || e); throw new HttpsError("internal", "Não foi possível agora. Tente de novo."); }
+});
+
+// =====================================================
+// Presentes pelo servidor (09/12/2026, item 6): enviar (quem pode mandar, preço dos itens pelo cardápio, negócio no ar,
+// gorjeta), responder, cancelar, usar e concluir (functions/presentes.js).
+// =====================================================
+import { acaoPresentes } from "./presentes.js";
+export const presentes = chamavel("presentes", { region: REGIAO, maxInstances: 20, concurrency: 40 }, async (req) => {
+  try { return await acaoPresentes(db, req.auth, req.data); }
+  catch (e) { if (e instanceof HttpsError) throw e; logger.error("presentes", req.data?.acao, e?.message || e); throw new HttpsError("internal", "Não foi possível agora. Tente de novo."); }
+});
+
+// =====================================================
+// Help e localização ao vivo pelo servidor (09/12/2026, item 6): pedir ajuda (avisados só do Social, chamado urgente da
+// equipe), vou ajudar, desistir, encerrar, avisar quem está perto e começar a compartilhar a localização no chat
+// (functions/help.js). A posição que muda a cada poucos segundos continua pelas regras.
+// =====================================================
+import { acaoHelp } from "./help.js";
+// Sem cópia sempre ligada (decidido em 10/12/2026: US$ 8,39/mês). Para ligar: minInstances: 1.
+// É a única função assim (custo de uma instância parada; as outras acordam quando alguém usa).
+export const help = chamavel("help", { region: REGIAO, maxInstances: 20, concurrency: 40, memory: "512MiB" }, async (req) => {
+  try { return await acaoHelp(db, req.auth, req.data); }
+  catch (e) { if (e instanceof HttpsError) throw e; logger.error("help", req.data?.acao, e?.message || e); throw new HttpsError("internal", "Não foi possível agora. Tente de novo."); }
+});
+
+// =====================================================
+// Verificação do perfil pelo servidor (09/12/2026): pedido com o documento e a selfie, cancelar e a decisão da
+// moderação (functions/verificacao.js). As regras de verificacoes ficam só de leitura.
+// =====================================================
+import { acaoVerificacao } from "./verificacao.js";
+export const verificacao = chamavel("verificacao", { region: REGIAO, maxInstances: 10, concurrency: 20, memory: "512MiB" }, async (req) => {
+  try { return await acaoVerificacao(db, req.auth, req.data); }
+  catch (e) { if (e instanceof HttpsError) throw e; logger.error("verificacao", req.data?.acao, e?.message || e); throw new HttpsError("internal", "Não foi possível agora. Tente de novo."); }
+});
+
+// ---------------------------------------------------------------
+// PERFIL PÚBLICO (09/12/2026): salvar o perfil público e o @ (reserva e libera na mesma gravação) e desativar/reativar
+// a conta (functions/perfil.js). As regras deixam a pessoa gravar só o "online agora" e apagar o próprio perfil.
+// ---------------------------------------------------------------
+import { acaoPerfil } from "./perfil.js";
+export const perfil = chamavel("perfil", { region: REGIAO, maxInstances: 20, concurrency: 40, memory: "512MiB" }, async (req) => {
+  try { return await acaoPerfil(db, req.auth, req.data); }
+  catch (e) { if (e instanceof HttpsError) throw e; logger.error("perfil", req.data?.acao, e?.message || e); throw new HttpsError("internal", "Não foi possível agora. Tente de novo."); }
+});
+
+// ---------------------------------------------------------------
+// NEGÓCIOS E ANÚNCIOS (10/12/2026): criar e editar perfis de negócio e anúncios de imóveis (functions/negocios.js).
+// As regras deixam o dono só ler e apagar o que é dele (e esconder/devolver pela conta).
+// ---------------------------------------------------------------
+import { acaoNegocios } from "./negocios.js";
+export const negocios = chamavel("negocios", { region: REGIAO, maxInstances: 20, concurrency: 40, memory: "512MiB" }, async (req) => {
+  try { return await acaoNegocios(db, req.auth, req.data); }
+  catch (e) { if (e instanceof HttpsError) throw e; logger.error("negocios", req.data?.acao, e?.message || e); throw new HttpsError("internal", "Não foi possível agora. Tente de novo."); }
 });

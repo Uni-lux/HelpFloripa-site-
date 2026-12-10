@@ -1,5 +1,64 @@
 # Regras do Firestore — publicação
 
+> **Versão de 09/12/2026 — Social "Ninguém" + planos, moderação, contadores, avaliações, suporte, presentes, Help, verificação, perfil público e negócios/anúncios pelo servidor (8 partes).** Pedidos de
+> plano, condição especial/parceria e tudo o que o painel faz nos planos passam pela função **`planos`**; sanções, selo,
+> esconder/mostrar, banir de programa, má-fé, denúncias, reportes e "Recalcular estrelas" passam pela função
+> **`moderacao`**. O servidor confere o papel (dono/moderação), o preço (planos-base.js) e grava o registro de ações.
+> **Contadores:** o resumo das estrelas (diario_notas), a contagem das enquetes (enquete_contas) e os números dos negócios
+> (neg_stats) agora são subidos pelo servidor (gatilhos **`contarEstrelas`**, **`contarVotoEnquete`**,
+> **`contarVotoAnonimo`**, **`contarVisitaNegocio`**, em functions/contadores.js); o aparelho grava só a nota, o voto ou a
+> visita (com `srv: true`). O que vier sem `srv` (site antigo, que ainda conta sozinho) o servidor não conta de novo.
+> As regras de planos_pedidos, planos, planos_negociacoes, sancoes, programa_banidos, diario_notas, enquete_contas e
+> neg_stats ficaram só de leitura; denúncias/reportes/selo e o lado da equipe em guardados também. Também vai junto o
+> Social "Ninguém" (`vinculos.publico`).
+> **Avaliações e reclamações:** avaliar negócio/cliente (e editar), responder e resolver as notas de 1–2 estrelas e
+> abrir/reabrir/responder/resolver reclamações (com a cota de 3 a cada 30 dias) passam pela função **`avaliacoes`**,
+> que confere conta com 3 dias, conversa, bloqueio, dono e pedido; avaliacoes, notas, reclamacoes, queixas e cotas
+> ficaram só de leitura.
+> **Suporte (lado da pessoa):** abrir chamado, escrever, encerrar e reabrir passam pela função **`suporte`**, que conta
+> os chamados em andamento (máx. 3) e os do dia (máx. 5) no servidor, calcula a prioridade e grava o e-mail do login;
+> o Help (SOS) fica fora dos limites e sempre urgente. A lista `suporte_abertos` deixou de existir; a pessoa não grava
+> mais em `suporte` (a equipe continua pelo painel).
+> **Presentes, Help e localização ao vivo:** mandar presente (quem pode mandar, bloqueio, gorjeta, negócio no ar e o preço
+> dos itens pelo cardápio), aceitar/recusar, desistir, usar e concluir passam pela função **`presentes`**; pedir ajuda
+> (avisados só do Social, chamado urgente da equipe), "vou ajudar", desistir, encerrar, avisar quem está perto e começar a
+> compartilhar a localização no chat passam pela função **`help`**. Presentes e o pedido de Help ficaram só de leitura;
+> continuam direto só a posição de quem pediu ajuda e a de quem compartilha a localização (mudam a cada poucos segundos).
+> **Verificação do perfil:** pedir o selo (e-mail, 18 anos, conta com 7 dias, sem suspensão, foto do documento e selfie em
+> JPEG, links só de sites, 30 dias depois de não aprovado, 5 por dia), cancelar e a decisão da moderação (as fotos saem na
+> mesma gravação; aprovar dá o selo e devolve os negócios que saíram do ar por falta de verificação) passam pela função
+> **`verificacao`**. O pedido ficou só de leitura.
+> **Perfil público e @:** criar o perfil no cadastro, salvar nome, bio, cidade, fotos, @ (reserva o novo e libera o antigo
+> na mesma gravação), privacidade do social, duo, atendimento e desativar/reativar a conta passam pela função **`perfil`**
+> (fotos só do site, busca calculada no servidor, tempo de resposta não vem do aparelho, quem está suspenso não reativa).
+> No perfil público a pessoa só grava o "online agora" e apaga o próprio perfil (excluir a conta); nicknames só pelo servidor.
+> **Negócios e anúncios de imóveis (10/12/2026):** criar e editar o perfil de negócio (todos os tipos, itens, horário,
+> promoção, Saúde, CNPJ, fotos, endereço, busca) e o anúncio de imóvel passam pela função **`negocios`** (criar exige a conta
+> verificada e não estar banido do programa; o site não escolhe dono, datas nem o "escondido"; perfil escondido não se edita).
+> As regras de `negocios` e `anuncios` ficaram só para ler, apagar o que é seu e esconder/devolver.
+> Texto: 97.152 (antes 138.265). 1196 testes.
+> **Help sem cópia sempre ligada:** decidido por ele em 10/12/2026 (o Firebase cobraria US$ 8,39/mês). O 1º pedido depois de
+> um tempo parado pode levar alguns segundos a mais. Para ligar: pôr `minInstances: 1` na função `help` (functions/index.js) e publicar `functions:help`.
+> **App Check nas funções:** todas as funções chamadas pelo site passam pela conferência `APP_CHECK` (`functions/.env`,
+> vai com `anotar` = só registra no log quem chega sem a prova, ninguém é recusado). Ligar em etapas: `_regras/APPCHECK-LEIA-ME.md`.
+>
+> **Ordem para publicar (Cloud Shell, pasta `hf`) — as funções ANTES de mesclar o PR (o site novo já chama elas):**
+> 1. `cd ~/hf && git fetch origin ccr-e0ebd545-ea3jab && git reset --hard FETCH_HEAD` (a branch do PR)
+> 2. `cd functions && npm ci && cd ..`
+> 3. `npx firebase-tools@latest deploy --only functions:planos,functions:moderacao,functions:avaliacoes,functions:suporte,functions:presentes,functions:help,functions:verificacao,functions:perfil,functions:negocios,functions:contarEstrelas,functions:contarVotoEnquete,functions:contarVotoAnonimo,functions:contarVisitaNegocio --project helpfloripa-61e0d`
+>    (✔ no fim; na 1ª vez os gatilhos podem dar "Permission denied" do Eventarc: espere uns minutos e rode de novo)
+> 4. Mesclar o PR no GitHub.
+> 5. `cd ~/hf && git fetch origin && git reset --hard origin/main`
+> 6. `python3 _regras/medir-regras.py` — tem que aparecer **CABE** (com erro 503 do Google, pode ir direto ao passo 7).
+> 7. `npx firebase-tools@latest deploy --only firestore:rules --project helpfloripa-61e0d`
+>    (erro "409 ... already exists": `python3 _regras/ligar-regras.py`, deve dizer **PRONTO**).
+> 8. (Uma vez, opcional) apagar sozinho o controle dos eventos depois de 7 dias:
+>    `gcloud firestore fields ttls update expiraEm --collection-group=servidor_eventos --enable-ttl --project helpfloripa-61e0d`
+>
+> Entre o passo 4 e o 7 (poucos minutos) as estrelas, votos e visitas continuam no jeito antigo (o site novo tenta o novo e,
+> recusado, usa o antigo); avaliações, reclamações, suporte, presentes e Help já vão pelo servidor desde o passo 4 (o Help e a localização ao vivo, se o servidor não responder, ainda gravam direto até o passo 7). Depois do passo 7, quem estiver
+> com o site antigo aberto precisa recarregar a página para dar estrelas, votar, avaliar ou reclamar.
+
 > **Versão de 25/11/2026 (5) — desaparecidos de volta, pelo servidor (12 partes).** Registrar o aviso, publicar (só a
 > equipe, o boletim sai do aviso), marcar encontrado e mandar pistas passam pela função **`roubos`** (ações desaparecido,
 > statusDesap, pistaDesap); as regras ficaram só de leitura. Nada mais fica em "Em breve". Texto: 137.550 (a versão (4),

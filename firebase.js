@@ -1,13 +1,12 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, getDoc, doc, getDocs, collection, query, where, limit, updateDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { initializeAppCheck, ReCaptchaV3Provider } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check.js";
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check.js";
 
 // App Check: prova para o Firebase que o acesso vem do seu site (e não de um robô).
-// Usa o reCAPTCHA v3, que é grátis e funciona no plano Spark.
-// Cole aqui a CHAVE DO SITE do reCAPTCHA v3 (passo a passo no guia de segurança).
-// Enquanto estiver vazia, o site funciona normalmente, só que sem App Check.
-const RECAPTCHA_V3_SITE_KEY = "";
+// Usa o Fraud Defense (antes "reCAPTCHA Enterprise", chave "Help Floripa" do tipo Web, domínio helpfloripa.com.br).
+// A chave do site é pública. Passo a passo: _regras/APPCHECK-LEIA-ME.md. Vazia = o site funciona sem App Check.
+const CHAVE_APP_CHECK = "6Lf45kMuAAAAANkd9brN8OmQUIO49vJjvTMqj7Dk";
 
 // Firebase Storage: fotos, vídeos e arquivos guardados fora dos documentos (sem o limite de 1 MB por documento,
 // com vídeos no Diário, no Flash, no chat e no suporte). LIGADO em 23/11/2026 (Blaze, bucket em US-EAST1, regras publicadas).
@@ -33,9 +32,9 @@ const firebaseConfig = {
 };
 
 const app = initializeApp(firebaseConfig);
-if (RECAPTCHA_V3_SITE_KEY) {
+if (CHAVE_APP_CHECK) {
   try {
-    initializeAppCheck(app, { provider: new ReCaptchaV3Provider(RECAPTCHA_V3_SITE_KEY), isTokenAutoRefreshEnabled: true });
+    initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(CHAVE_APP_CHECK), isTokenAutoRefreshEnabled: true });
   } catch (e) { console.warn("[Firebase] App Check não iniciou:", e); }
 }
 const auth = getAuth(app);
@@ -136,7 +135,7 @@ onAuthStateChanged(auth, async (u) => {
   // se este aparelho está compartilhando algo agora).
   try {
     if ((JSON.parse(localStorage.getItem("hf-local-vivo-" + u.uid) || "[]") || []).some((x) => x && x.ate > Date.now()))
-      import("./local-vivo.js?v=1").then(async (m) => m.continuarCompartilhando({ ...(await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js")), db }, u.uid)).catch(() => {});
+      import("./local-vivo.js?v=4").then(async (m) => m.continuarCompartilhando({ ...(await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js")), db }, u.uid)).catch(() => {});
   } catch {}
   const chave = "hf-conta-ok-" + u.uid;
   try { if (sessionStorage.getItem(chave) === "1") return; } catch {}
@@ -177,7 +176,7 @@ onAuthStateChanged(auth, async (u) => {
     import("./push.js?v=3").then(async (m) => m.renovarPush({ ...(await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js")), db }, u.uid, d)).catch(() => {});
     // Cidade no padrão novo (estado + cidade do IBGE): converte a antiga ou pede para completar.
     // Cidade no padrão novo (estado + cidade do IBGE): converte a antiga ou pede para completar (só com a conta inteira).
-    if (!s.metadata.fromCache && d.uid) import("./local-conta.js?v=2").then((m) => m.conferirLocal(db, u, d)).catch((e) => console.warn("[Local]", e?.message || e));
+    if (!s.metadata.fromCache && d.uid) import("./local-conta.js?v=4").then((m) => m.conferirLocal(db, u, d)).catch((e) => console.warn("[Local]", e?.message || e));
   } catch (e) { console.warn("[Conta] Não foi possível conferir o estado da conta:", e); }
 });
 

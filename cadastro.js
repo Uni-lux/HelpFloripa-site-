@@ -5,7 +5,8 @@
 // =====================================================
 import { $, destinoSeguro, mensagemErro, aviso, firebasePronto } from "./acesso.js?v=6";
 import { senhaForte, primeiroProblema, ligarSenhaForte } from "./senha-forte.js?v=1";
-import { camposEndereco, gravarComLocal, NOVOS } from "./endereco.js?v=1";
+import { camposEndereco } from "./endereco.js?v=1";
+import { salvarPerfil } from "./funcoes.js?v=3";
 
 const IDADE_MIN = 16;
 // Estado e cidade (lista do IBGE): obrigatórios no cadastro.
@@ -107,18 +108,17 @@ window.addEventListener("beforeunload", (e) => { if (comecou() && !podeSair) { e
       const cred = await A.createUserWithEmailAndPassword(auth, email, senha);
       user = cred.user;
       await A.updateProfile(user, { displayName: nome });
-      // O local completo vai na parte privada; no perfil público, cidade + estado + código IBGE
-      // (com as regras antigas no servidor, o perfil público vai só com o nome da cidade).
-      const criar = (perfil) => F.runTransaction(db, async (tx) => {
-        if ((await tx.get(refNick)).exists()) throw new Error("nickname-em-uso");
-        tx.set(F.doc(db, "usuarios", user.uid), {
-          uid: user.uid, nome, nickname: nick, dataNascimento: nasc, ...(["f", "m", "o"].includes(document.getElementById("genero")?.value) ? { genero: document.getElementById("genero").value } : {}), telefone, email, cidade, uf, cidadeIbge,
-          fotoPerfil: "", fotoCapa: "", tipoUsuario: "usuario", aceiteTermos: true, criadoEm: F.serverTimestamp()
-        });
-        tx.set(refNick, { uid: user.uid, criadoEm: F.serverTimestamp() });
-        tx.set(F.doc(db, "perfis_publicos", user.uid), perfil);
+      // A conta (parte privada) é gravada aqui; o perfil público e a reserva do @ são feitos pelo servidor
+      // (functions/perfil.js), que recusa se o @ acabou de ser escolhido por outra pessoa.
+      await F.setDoc(F.doc(db, "usuarios", user.uid), {
+        uid: user.uid, nome, nickname: nick, dataNascimento: nasc, ...(["f", "m", "o"].includes(document.getElementById("genero")?.value) ? { genero: document.getElementById("genero").value } : {}), telefone, email, cidade, uf, cidadeIbge,
+        fotoPerfil: "", fotoCapa: "", tipoUsuario: "usuario", aceiteTermos: true, criadoEm: F.serverTimestamp()
       });
-      await gravarComLocal(criar, { uid: user.uid, nome, nickname: nick, fotoPerfil: "", cidade, uf, cidadeIbge, criadoEm: F.serverTimestamp() }, NOVOS.perfil);
+      try { await salvarPerfil({ nome, nickname: nick, cidade, uf, cidadeIbge, fotoPerfil: "" }); }
+      catch (e2) {
+        await F.deleteDoc(F.doc(db, "usuarios", user.uid)).catch(() => {});
+        throw e2?.code === "already-exists" ? new Error("nickname-em-uso") : e2;
+      }
       podeSair = true;
       // Sem e-mail confirmado não dá para mandar mensagens, seguir, publicar nem anunciar.
       try { await A.sendEmailVerification(user); } catch (err) { console.warn("E-mail de confirmação não enviado:", err); }
@@ -127,7 +127,7 @@ window.addEventListener("beforeunload", (e) => { if (comecou() && !podeSair) { e
       setTimeout(() => { location.href = `verificar-email.html?continuar=${encodeURIComponent(depois)}`; }, 1200);
     } catch (err) {
       console.error("[Cadastro]", err);
-      let msg = err?.message === "nickname-em-uso" ? `@${nick} acabou de ser escolhido por outra pessoa. Escolha outro.` : mensagemErro(err?.code);
+      let msg = err?.message === "nickname-em-uso" ? `@${nick} acabou de ser escolhido por outra pessoa. Escolha outro.` : (err?.code && !String(err.code).startsWith("auth/") && err.message ? err.message : mensagemErro(err?.code));
       if (user) {
         try { await A.deleteUser(user); }
         catch { msg = "Sua conta foi criada, mas houve um problema ao salvar seus dados. Fale com o suporte pela página de Contato."; }

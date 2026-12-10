@@ -84,7 +84,7 @@ await a.locator(".ad-modal").screenshot({ path: "saida/neg-aprovar.png" });
 await a.locator(".ad-modal .ad-bt.pri", { hasText: "Aprovar" }).click(); await a.waitForTimeout(2500);
 const pl = (await db.doc(`planos/${U.bruno}`).get()).data(); ng = (await db.doc(`planos_negociacoes/${U.bruno}`).get()).data();
 const diasPl = Math.round((pl.ate.toMillis() - Date.now()) / 864e5);
-ok(pl.plano === "plus" && pl.dias === 15 && diasPl === 15 && pl.semSelo === true && JSON.stringify(pl.tipos) === JSON.stringify(["servicos", "lojinha", "imoveis", "saude"]), "plano: Plus por 15 dias, sem selo, Delivery fora: " + JSON.stringify({ dias: pl.dias, tipos: pl.tipos, semSelo: pl.semSelo }));
+ok(pl.plano === "plus" && pl.dias === 15 && diasPl === 15 && pl.semSelo === true && JSON.stringify(pl.tipos) === JSON.stringify(["servicos", "lojinha", "imoveis", "saude", "automotivo"]), "plano: Plus por 15 dias, sem selo, Delivery fora: " + JSON.stringify({ dias: pl.dias, tipos: pl.tipos, semSelo: pl.semSelo }));
 ok(ng.status === "aprovado" && ng.dias === 15 && ng.semSelo === true && ng.responsavel === U.admin, "negociação aprovada com os mesmos dados e o responsável");
 
 // ---------- 3) vitrine ----------

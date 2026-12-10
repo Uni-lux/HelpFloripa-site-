@@ -15,7 +15,9 @@
         "cp scripts/limpeza/limpeza-conta.mjs functions/limpeza-conta.mjs",
         "cp corridas-base.js functions/corridas-base.js",
         "cp alertas-base.js functions/alertas-base.js",
-        "cp veiculos-base.js functions/veiculos-base.js"
+        "cp veiculos-base.js functions/veiculos-base.js",
+        "cp suporte-fila.js functions/suporte-fila.js",
+        "cp presentes-base.js functions/presentes-base.js"
       ]
     }
   ],

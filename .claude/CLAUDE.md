@@ -3210,6 +3210,163 @@ chat da equipe).
   removido/encontrado) e `pistaDesap` (só ativo, anônima com `pistas_desap_autoria`, ponto 3 casas). `contar` no dia novo grava
   sem merge (sobrava contagem de outro tipo). Regras só de leitura; `EM_BREVE.desaparecidos = false`. Testes
   `t-roubos-servidor` (+16), `t-perdidos`, `t-em-breve` (tudo visível). Publicar: `functions:roubos` + regras.
+  **Regras publicadas por ele em 09/12/2026** (print do console: 6 funções no ar — montarRankingDiario, conferirMensagem,
+  migrarFotos, apagarConta, roubos, corrida; as de pagamento/push/TURN ainda não, esperam os segredos de verdade). `functions:roubos` publicada de novo no
+  mesmo dia com os desaparecidos (Deploy complete). Avisos EBADENGINE do npm no Cloud Shell (Node 26) são inofensivos.
+- **Social "Ninguém" nas regras (09/12/2026, PR depois do #269, MUDA REGRAS — não publicadas; 12 partes, 1340 testes):**
+  `vinculos.publico` (bool): quem é de fora só lê vínculo aceito com `publico == true` (get e lista; as buscas de terceiros
+  filtram `where("publico", "==", true)`: social.html, usuarios-app.js `buscarVinculos`, duo-cartao.js, feed.js `temDuo` —
+  no próprio uid sem o filtro). Regra `publicoOk`: true só se nenhum dos dois tem `perfis_publicos.socialVisibilidade ==
+  'ocultar'`; no duo, quem oculta o social mas deixa a rosinha (`duoCapa != 'ocultar'`) continua mostrando o duo. Update só
+  de `publico` por um dos dois; aceitar pode levar `publico`. `vinculos_retrato` segue o mesmo. `social-vis.js`:
+  `sincronizarSocial(db, uid, meuPerfil)` (lê os aceitos + perfis em lote e acerta; para no permission-denied),
+  `acertarVinculo` (depois de aceitar, 4 lugares), `sincronizarNaSessao` (rede.js, 1× por sessão); chamado também ao mudar a
+  privacidade (configuracoes.js, social.html) e a rosinha (`salvarModoDuo`). Vínculos antigos sem o campo ficam escondidos
+  de quem é de fora até um dos dois abrir o site. "Seguidores"/"Amigos" continuam só no app. Teste `t-social-regra.mjs` (8).
+- **Planos e moderação pelo servidor (09/12/2026, mesmo PR #269, MUDA REGRAS — não publicadas; 11 partes, 1263 testes;
+  texto 138.265 → 129.686):** pedido dele ("tirar das regras e pôr em funções", começar por planos e moderação). Função
+  **`planos`** (functions/planos.js): pessoa `pedido` (plano+meses com preço da tabela, ou `{negociacao:true}` com o valor
+  combinado; pedido igual pendente é reaproveitado, máx. 5 pendentes), `cancelarPedido`, `negociacao` (baixa renda: preço
+  `precoBaixaRenda` do servidor, comprovante data: ou Storage na pasta `negociacoes/<uid>/`), `cancelarNegociacao`; donos:
+  `ativar` (usa `ligarPlanoTx` de pagamentos.js, a MESMA conta do Mercado Pago: bônus da 1ª assinatura, crédito da troca,
+  negociação), `recusarPedido`, `encerrar`, `ajustar`, `negConversa`, `aprovarNeg` (dias ou ate; valor > 0 = espera o
+  pagamento), `recusarNeg` (também cancela a cobrança), `responsavel`. `BAIXA_RENDA`/`precoBaixaRenda` foram para
+  planos-base.js (planos.js reexporta). Função **`moderacao`** (functions/moderacao.js; dono ou moderação; ninguém age em si
+  mesmo; moderação não age em alguém da equipe): `sancao` (histórico, guarda negócios/anúncios/Diário com motivo sancao,
+  `perfis_publicos.desativadaAte`, aviso grave), `tirarSancao`, `selo` (moderação só com `verificacoes.status ==
+  aprovada`; dono também `direto` com detalhe ≥ 10; < 18 anos recusado), `esconder`/`mostrar` (mesma lógica do guardar.js:
+  guardado + esqueleto), `banirPrograma`, `maFe`, `denuncia` (o campo vai como **`acaoTomada`**: `acao` é o nome da ação da
+  função e sobrescrevia), `responsavelDenuncia`, `reporte`. O servidor grava admin_log (porNome = admins.nome) e o aviso.
+  Site: `chamarFuncao` (funcoes.js); painel `fnPlanos`/`fnMod` marcam `e.hf` e os botões mostram a mensagem do servidor;
+  `controlesResp(..., { gravar })` grava o responsável pelo servidor. Regras: planos_pedidos/planos/planos_negociacoes/
+  sancoes/programa_banidos `write: false`; denúncias e reportes sem update; usuarios sem o update do selo (`seloLiberado`
+  saiu); guardados só a própria pessoa (motivo conta e devolver sanção vencida). Testes `t-planos-servidor.mjs` (43),
+  `t-moderacao-servidor.mjs` (31), t-guardados chama a função; `nav.mjs` sempre põe `__hfFuncoesEmulador = 5001`.
+  Publicar: funções ANTES de mesclar (passo a passo em `_regras/LEIA-ME.md`). Se o emulador disser "Function not found"
+  nas regras: `node trocar-regras.mjs main`. `t-guardados` "Publicar agora" falha (agendadas no perfil, sem relação).
+- **Contadores pelo servidor (09/12/2026, mesmo PR #269, MUDA REGRAS — não publicadas; 11 partes, 1258 testes; texto
+  129.686 → 125.828):** gatilhos `onDocumentWritten` em functions/index.js + `functions/contadores.js`: `contarEstrelas`
+  (curtidas → diario_notas), `contarVotoEnquete`/`contarVotoAnonimo` (enquete_votos/enquete_anon → enquete_contas/{alvo}_{fatia},
+  fatia do voto ou `fatiaDo` fixa pelo uid) e `contarVisitaNegocio` (neg_visitas → neg_stats; cria o dia com o donoId do
+  negócio; dono não conta). Só conta o que tem `srv: true` (antes ou depois): o site antigo conta sozinho e não conta de novo.
+  Cada evento uma vez: `servidor_eventos/{ev.id}` na mesma transação (TTL `expiraEm`, 7 dias; política de TTL opcional).
+  Nota apagada de publicação que não existe não recria o resumo (a limpeza de contas agora apaga a publicação ANTES das notas).
+  Site: `darEstrelas` (rede.js) grava só a nota com srv (nota de antes sem srv: update com srv e depois delete; recusado =
+  jeito antigo com o resumo), `comEsperado`/`ajustarResumoLocal` mostram a nota nova por 20 s até o servidor contar; voto
+  (`setDoc` com srv, reserva no lote antigo) e a tela soma o próprio voto se a contagem ainda não subiu (relê em 3 s);
+  estat-negocio.js visita/ação com srv (reserva no lote antigo). conta.js e limpeza-conta não descontam o que tem srv.
+  "Recalcular estrelas" = `moderacao` ação `recalcularEstrelas`. Regras: diario_notas, enquete_contas e neg_stats
+  `write: false`; curtidas/votos/visitas exigem `srv == true` (resumoJunto, contaCerta, fatiaSobe e as contas do neg_stats
+  saíram). Teste `t-contadores-servidor.mjs` (28). `t-diario` (2, perfil abre a lista) e `t-principais` (5) falham por
+  telas que mudaram antes.
+- **Avaliações e reclamações pelo servidor (09/12/2026, mesmo PR #269, MUDA REGRAS — não publicadas; 10 partes, 1260
+  testes; texto 125.828 → 117.739):** função `avaliacoes` (functions/avaliacoes.js; pedido dele: "um de cada vez, bem
+  feito"): `avaliar` {tipo negocio|cliente, negocioId, alvoId, nota, comentario, pedidoId?} (confere e-mail, sanção, conta
+  com 3 dias — cadastro sem data começa a contar —, conversas.falaram dos dois, bloqueio, dono, avaliação antiga p_, pedido
+  real entre os dois; nome/foto do perfil público; avaliação + notas/{chave} numa transação; já existe = edição sem contar de
+  novo), `responderReclamacao`/`resolverReclamacao` (reclamacoes/{id da avaliação}, nota ≤ 2), `queixa` (abre ou reabre, cota
+  3 em 30 dias em cotas/{uid}), `responderQueixa`, `resolverQueixa`. Erros vêm com o motivo em português (a janela mostra).
+  Site: `avaliar` (avaliacoes.js; `gravarComMotivo` saiu), queixas.js `gravar`/`responderQueixa`/`resolverQueixa`,
+  reclamacoes.js respostas. Regras: avaliacoes, notas, reclamacoes, queixas e cotas `write: false` (contaAntiga, falou e
+  donoDoNegocio saíram das regras). Avaliação entre pessoas ligadas no Social agora funciona (antes a regra recusava).
+  Testes `t-avaliacoes-servidor.mjs` (35), `t-queixa-tela.mjs` (7: vitrine → reclamar, responder e resolver pela página
+  Reclamações; um navegador por pessoa, a página guarda a lista no aparelho), `t-aval` ok.
+- **Suporte pelo servidor (09/12/2026, mesmo PR #269, MUDA REGRAS — não publicadas; 10 partes, 1240 testes; texto
+  117.739 → 115.140):** função `suporte` (functions/suporte.js; `suporte-fila.js` copiado no predeploy/emulador.sh):
+  `abrir` {assunto ≥3, categoria, texto ≥10 (SOS ≥1), anexos ≤3} numa transação conta os em andamento direto na coleção
+  (sem fechado/SOS/abertoPor; máx. 3) e os do dia (`servidor_limites.sup`, máx. 5), prioridade por `prioridadeDe` (plano
+  pelo `nivelPlano`), e-mail do token, nome da conta, mensagens `inicio` + `inicio_1..3`; `mensagem` {id, texto, anexo}
+  (encerrado reabre e conta no limite); `status` {id, aberto|fechado}. Anexo: JPEG/PDF em data: ou Storage só da pasta
+  `suporte/<uid>/`. Não exige e-mail confirmado nem conta sem sanção (quem foi suspenso precisa contestar). Site:
+  suporte.js (`acaoSuporte`; `arrumarAbertos`/`suporte_abertos` saíram, o limite na tela conta a lista local) e alertas.js
+  (`chamadoSos` pela função). Regras: `suporte_abertos`, `prioridadeOk`, `abertosOk` e o create/update da pessoa saíram;
+  mensagens do suporte só a equipe grava. Testes `t-suporte-servidor.mjs` (32), `t-suporte-limite` refeito; t-suporte2,
+  t-suporte-anexo, t-suporte-nacional e t-sos-etapas ok (`t-sos-pets` "quem está ajudando" é instável, falha também no
+  main às vezes; `t-help-pets` para na rosinha, antigo).
+- **Presentes, Help e localização ao vivo pelo servidor (09/12/2026, item 6, mesmo PR #269, MUDA REGRAS — não publicadas;
+  9 partes, 1209 testes; texto 115.140 → 109.308):** função `presentes` (functions/presentes.js; `presentes-base.js` copiado
+  no predeploy/emulador.sh): `enviar` {para, tipo, mimo?, mensagem?, valor?, negocioId?, itens: [{i, qtd}], corridaId?}
+  (e-mail confirmado, sem sanção, bloqueio, `presentePermitido`, gorjeta = corrida concluída sua com quem levou, negócio no ar
+  e não guardado, produto só delivery/lojinha com NOME e PREÇO do cardápio pelo índice `i` — disponível, ≤10 itens, qtd 1–99,
+  total ≤ R$ 2000 —, nomes das contas, 30 por dia em `servidor_limites.pres`; devolve {id, resumo, emoji}), `responder`
+  {id, aceitar}, `cancelar`, `usar` (produto/vale aceito), `concluir`. Função `help` (functions/help.js): `enviar` {id do
+  aparelho (repetido não duplica), tipo, texto, lat/lng/precisao, avisados, perto, equipe} (avisados = só vínculos aceitos,
+  20 por dia `servidor_limites.sos`, chamado urgente pelo `acaoSuporte` quando é público ou "não avisar"; devolve os avisados
+  aceitos, o site manda os cartões), `aceitar` (transação), `desistir`, `encerrar` {status resolvido|cancelado; quem ajuda só
+  resolve}, `escalar` {id, manual} (público + chamado), `local` {conv, minutos 15|60|480, lat, lng, precisao, rumo} (conversa
+  existe, pedido aceito, bloqueio). Site: presentes.js (`mudar(acao, dados, ok)`), mensagens-app.js (aceitar/recusar no
+  cartão), alertas.js (`enviarHelp` cai no jeito antigo `enviarHelpDireto` só se o servidor não responder; `chamadoSos` só ali),
+  local-vivo.js (idem). Regras: presentes só leitura; sos só leitura + a posição do dono (lat/lng/precisao/geo4, aberto ou
+  atendido); locais_vivos sem create, update só posição/parar (parado não volta). Testes `t-help-servidor.mjs` (54),
+  t-presentes-vivo, t-sos-etapas, t-sos-pets (com `seed.mjs` antes: sobras de outra rodada dão falso alarme),
+  t-help-presentes2 (precisa de `dados-perfil.mjs`), t-veiculos-presentes ok.
+- **Verificação do perfil pelo servidor (09/12/2026, item 7, mesmo PR #269, MUDA REGRAS — não publicadas; 9 partes, 1192
+  testes; texto 109.308 → 107.100):** função `verificacao` (functions/verificacao.js; usa `equipe/registrar/avisar/devolver/
+  idade/MARCA_SEM_VERIF` exportados do moderacao.js): pessoa `pedir` {categoria, nomeLegal ≥5, conhecidoComo, documentoTipo,
+  documento JPEG ≤700 mil (começa com "/9j/"), selfie JPEG ≤450 mil, links ≤3 só de sites (sem esquemas estranhos; põe
+  https), motivo} (e-mail confirmado, sem suspensão, ≥18 anos se tem data, conta ≥7 dias se tem criadoEm, já verificado não
+  pede, pendente/em análise não pede de novo, recusada só 30 dias depois de `analisadaEm`, 5 por dia em
+  `servidor_limites.verif`; grava o pedido inteiro de novo e marca `usuarios.solicitacaoVerificacao`) e `cancelar` (apaga as
+  fotos); moderação `analisar` {uid} (pendente → em_analise) e `decidir` {uid, aprovar, motivo, idade?} (ninguém decide o
+  próprio pedido, só dono; menor de 18 não aprova; fotos saem na mesma transação; selo na conta e no perfil público,
+  registro "verificar"/"tirar_selo", aviso; aprovar devolve os guardados `sem_verif` e os escondidos só com a marca de
+  2999-11-30; pedido antigo `usuarios.verificacaoPedido` sem documento só dono aprova). Site: verificacao.js e admin-secoes.js
+  (`decidir` pela função; `voltarNegociosVerificados` saiu); "Tirar o selo" e "Dar selo direto" continuam na `moderacao`.
+  Regra de `verificacoes`: só leitura. Testes `t-verif-servidor.mjs` (38), `t-verif` (34) e `t-moderacao-servidor` ok.
+- **Perfil público pelo servidor (09/12/2026, item 8, mesmo PR #269, MUDA REGRAS — não publicadas; 9 partes, 1196
+  testes; texto 107.100 → 103.714):** função `perfil` (functions/perfil.js): `salvar` {nome?, bio?, cidade?, uf?, cidadeIbge?,
+  fotoPerfil?, fotoCapa?, nickname?, socialVisibilidade?, duoCapa?, atendimento?} (só o que vem muda; cria o perfil se não
+  existe — nome ≥2 e @ obrigatórios —; @ `^[a-z0-9._]{3,20}$` reservado e o antigo liberado na mesma transação, ocupado =
+  `already-exists`; `busca` calculada no servidor (igual ao `palavrasBusca`); bio com até 2 quebras de linha, ≤400; UF +
+  código do IBGE do mesmo estado; foto nova só data:image ≤900 mil, a própria pasta do Storage (`fotosPerfil|fotosCapa%2F<uid>`)
+  ou lh3 — foto que não mudou não é conferida; atendimento validado, `volta` em ms vira data, `resposta` antigo fica e o do
+  site é ignorado) e `desativar` {ate ms|null} (suspenso/banido não mexe; `ultimoAcesso: null`). Site: `salvarPerfil` em
+  funcoes.js (v=2; erro do servidor tem `.servidor` e o `erroAmigavel` mostra o texto) no cadastro (cria a conta, grava
+  `usuarios` e chama a função; falhou = apaga a conta e o login), Editar perfil e fotos (usuarios-app.js), sincronizar do
+  rede.js (só os campos diferentes da conta; busca velha = manda o nome), Configurações (privacidade, endereço), Social,
+  duo (`salvarModoDuo` sem a reserva), cidade (local-conta.js), conta.js (desativar), Mensagens (foto e atendimento;
+  `registrarTempoResposta` vazio) e foto do chat da equipe. Regras: perfis_publicos create false, update do dono só
+  `ultimoAcesso` (agora ou null), delete com o @ liberado; moderação não grava mais (selo/suspensão pelo servidor);
+  nicknames create/update false (get livre, delete do dono). Testes `t-perfil-servidor.mjs` (41), `t-perfil-tela.mjs`
+  (13: cadastro pela página, @ ocupado desfaz o login, troca do @/nome/bio/cidade/foto); t-forms (cadastro com senha
+  antiga, desatualizado), t-atend, t-duo-gaveta, t-perfil-organizado, t-social-regra (seed + dados-perfil antes), t-avisos ok.
+  `vitrine.js?tipo=X&v=79` à mão.
+- **Região conferida (09/12/2026, print dele do Cloud Shell):** Firestore `(default)` em **southamerica-east1**, a mesma
+  região das funções (`REGIAO`): nada a mudar. Storage continua em US-EAST1. **Help sempre pronto: RECUSADO por ele no deploy
+  (10/12/2026, US$ 8,39/mês)** — `minInstances` saiu da função `help`; não religar sem ele pedir.
+- **App Check preparado (09/12/2026, item 3, mesmo PR #269, sem regra nova):** functions/index.js `chamavel(nome, opcoes, fn)`
+  no lugar de `onCall` em todas as 15 funções chamadas pelo site + `conferirApp` (exportada): `APP_CHECK` (`defineString`,
+  `functions/.env` commitado = `anotar` desde 10/12/2026, a pedido dele: a 1ª publicação já anota) nao | anotar (log "app-check: chamada sem a prova do site") | exigir (failed-precondition
+  "Recarregue a página"); `help` nunca é recusado. Site: firebase.js liga com `CHAVE_APP_CHECK` + `ReCaptchaEnterpriseProvider` (Fraud Defense, o
+  reCAPTCHA clássico v3 foi descontinuado; chave Web "Help Floripa" `6Lf45kMuAAAAANkd9brN8OmQUIO49vJjvTMqj7Dk`, domínio
+  helpfloripa.com.br, sem chave secreta; no Firebase: App Check → Registrar → Fraud Defense com o mesmo ID — REGISTRADO por ele em 09/12/2026; nada
+  exigido ainda: falta mesclar o PR, olhar 1 semana em App Check → APIs e só então Exigir). nav.mjs zera a chave nos testes. Passo a passo em etapas (olhar 1 semana,
+  depois exigir Firestore/Storage e funções): `_regras/APPCHECK-LEIA-ME.md`. Teste `t-appcheck.mjs` (7).
+- **TTL conferido (10/12/2026):** política de TTL em `servidor_eventos.expiraEm` criada por ele pelo Cloud Shell (state ACTIVE).
+- **Negócios e anúncios pelo servidor (10/12/2026, sugestão 5, mesmo PR #269, MUDA REGRAS — não publicadas; 8 partes, 1196
+  testes; texto 103.714 → 97.152):** função `negocios` (functions/negocios.js): `salvar` {tipo, dados} (id = uid_tipo; criar
+  exige `usuarios.verificado` e sem `programa_banidos/{uid}_{tipo}` vigente; todos os campos com conferência própria em
+  `CAMPOS_NEG`: tamanhos, números, fotos só do site (a que já estava passa; nova = data:image ou `negocios%2F<uid>_` do
+  Storage), local UF+IBGE, CEP, horário 7 dias, promoção ≤60 dias com `ate` em ms (cupom vira maiúsculas, nunca em Saúde),
+  Instagram/site/CNPJ com dígitos, `saude` (14 profissões), itens ≤12 com os campos de cada tipo — campo de outro tipo fica de
+  fora —, veículo à venda só com `ref` de 16 hex, busca `^[a-z0-9]{1,15}$` ≤100, principal; dono, tipo, datas, ocultoAte,
+  ocultoPelaEquipe e guardado NÃO vêm do site; perfil guardado não se edita; documento ≤ ~980 KB), `parcial` {tipo, campos}
+  (itens da vitrine "Vendi 1", busca, extras guardados em `usuarios.negociosExtras`), `principal` {tipo} (todos os perfis),
+  `anuncio` {id?, dados} e `anuncioParcial` {id, campos} (números do imóvel, finalidade/categoria das listas, Outro exige o tipo
+  escrito, fotos `anuncios%2F<uid>_`). Site: `acaoNegocios` em funcoes.js; negocios.js e vitrine.js sem gravação direta (os
+  jeitos antigos "sem as regras" saíram: `gravarComLocal`/NOVOS e o `pendente`). Regras de negocios/anuncios: get/list, delete do
+  dono, esconder/devolver (guardar.js) e moderação; `contaVerificada`/`enderecoOk` e os validadores saíram. Teste
+  `t-negocios-servidor.mjs` (70); `t-negocio-sem-regras.mjs` apagado (testava o jeito antigo). Testes de tela ok (t-negocios,
+  t-gratis-plus, t-saude-comunidade, t-automotivo, t-outra-cat, t-areas-cupom, t-veiculos-presentes, t-insights-neg);
+  `t-pausado` (conta 6 cartões, são 7 com o Automotivo) e `t-perto` (Explorar sem Perto) já falhavam antes.
+  `vitrine.js?tipo=X&v=80` à mão.
+- **Para depois (pedido dele em 10/12/2026: "anotar pra depois"):** sugestão 6 = medir o desempenho depois de publicar
+  (tempo das funções no console, leituras/gravações por dia, custo da 1ª semana, % "Verificado" do App Check); sugestão 7 =
+  ligar pagamento automático (Mercado Pago), notificações com o app fechado (push) e TURN das ligações quando ele tiver os
+  segredos de verdade (hoje os 4 segredos estão como "pendente"). Lembrar quando ele voltar ao assunto.
+  **Na hora de parar (10/12/2026) ele ia publicar as funções do PR #269** (ordem: funções → mesclar → medir-regras →
+  regras; comando em `_regras/LEIA-ME.md`). No próximo chat, perguntar se publicou e conferir: se deu "Permission denied"
+  do Eventarc nos contadores, esperar uns minutos e publicar de novo.
 **AO COMEÇAR O PRÓXIMO CHAT (pedido dele em 13/11/2026): trazer logo de cara a listinha do que falta corrigir nas
 regras — `_regras/REGRAS-PENDENTES.md` (revisão completa das regras em 5 etapas, 12–13/11; prioridade: Flash "Amigos
 próximos"/"Ocultar de" só escondidos pelo app). Correções da revisão no PR #205 (partes 2, 3, 4, 6, 9, 10, 19, 20; 1053 testes).**

@@ -1,11 +1,12 @@
 // Código da página (saiu de dentro do HTML para ficar guardado no aparelho pelo service worker: a página abre mais rápido).
 import { TIPOS_SOS, STATUS_SOS, sosVivo, ESPECIES as ESPECIES_PET, textoSemelhanca } from "./alertas-base.js?v=2";
-import { DURACOES as DURACOES_VIVO, compartilharAoVivo, pararCompartilhar, ouvirLocalVivo, encerrado as vivoEncerrado, textoRestante as vivoRestante } from "./local-vivo.js?v=1";
+import { DURACOES as DURACOES_VIVO, compartilharAoVivo, pararCompartilhar, ouvirLocalVivo, encerrado as vivoEncerrado, textoRestante as vivoRestante } from "./local-vivo.js?v=4";
 import { resumoPresente, emojiPresente, STATUS_PRESENTE, TIPOS_PRESENTE, proximoPasso } from "./presentes-base.js?v=2";
 import { textoStatus as statusEntrega, passo as passoEntrega, NOMES_ETAPA as ETAPAS_ENTREGA, expirada as entregaExpirada, reais as reaisEnt } from "./corridas-base.js?v=1";
 import "./sem-menu-imagem.js?v=6";
 import "./fotos-suaves.js?v=1";
-import { FUNCOES_LIGADAS, respostaDoPerfil } from "./servidor.js?v=4";
+import { respostaDoPerfil } from "./servidor.js?v=4";
+import { salvarPerfil } from "./funcoes.js?v=3";
 import { docRapido, docsRapido } from "./rapido.js?v=1";
 import { ligarDeslizarFlash, camadaAberta } from "./deslizar-flash.js?v=13";
 import { ligarPuxar } from "./puxar-atualizar.js?v=7";
@@ -17,18 +18,18 @@ import { conferirEmail, emailPendente, MSG_EMAIL, midiaSegura, mostrarAvisoEmail
 import { confirmarHF } from "./confirmar.js?v=6";
 import { relogioDe, ufDe } from "./fuso.js?v=1";
 import { textoChamada, descreverChamada, duracaoTexto } from "./chamadas.js?v=11";
-import { avaliarNegocio, avaliarCliente, estrelas, whatsAvaliacao, TIPOS_NEGOCIO, lerResumos, media, notaTexto } from "./avaliacoes.js?v=20";
+import { avaliarNegocio, avaliarCliente, estrelas, whatsAvaliacao, TIPOS_NEGOCIO, lerResumos, media, notaTexto } from "./avaliacoes.js?v=23";
 import { buscarPessoas } from "./pessoas.js?v=6";
 import { docComValidade, docsComValidade, docsPorIds } from "./leituras.js?v=4";
 import { codigoPix, tipoChavePix } from "./pix.js?v=1";
-import { semPausados, lerPlano, nivelPlano } from "./planos-base.js?v=16";
+import { semPausados, lerPlano, nivelPlano } from "./planos-base.js?v=17";
 import { comRitmo } from "./ritmo.js?v=4";
 import { criarPlayerAudio } from "./audio-ondas.js?v=6";
 import { lerConversa, guardarConversa, juntar, maisRecente, FOLGA_MS, CHEIO_MS } from "./cache-msgs.js?v=1";
 import { EMOJI_CATS, buscarEmojis, listaDa, emojisRecentes, usarEmoji, soEmojis } from "./emojis.js?v=1";
 import { NOME_FIG, ehFigurinha, minhasFigurinhas, guardarFigurinha, atualizarFigurinha, apagarFigurinha, usarFigurinha, jaGuardada, pacoteHelp, paraDataUrl, prepararArquivo, criarFigurinha } from "./figurinhas.js?v=2";
 import { editarImagem, dataUrlParaBlob } from "./editor-imagem.js?v=7";
-import { abrirQueixa } from "./queixas.js?v=20";
+import { abrirQueixa } from "./queixas.js?v=23";
 import { corrigirTexto, carregarLexico } from "./corretor.js?v=15";
 import { iconeEl, iconeSos, iconePresente, iconeMimo } from "./icones-hf.js?v=4";
 import { MIMOS } from "./presentes-base.js?v=2";
@@ -3021,7 +3022,7 @@ const maiusc = (t) => String(t).charAt(0).toUpperCase() + String(t).slice(1);
 let vitrineMod = null;
 function carregarVitrine() {
   if (!document.querySelector("link[data-vitrine]")) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "vitrine.css?v=45"; l.dataset.vitrine = ""; document.head.appendChild(l); }
-  return (vitrineMod ||= import("./vitrine.js?v=103"));
+  return (vitrineMod ||= import("./vitrine.js?v=108"));
 }
 function usarCartaoNaConversa(uid, cartao) {
   document.querySelectorAll(".vt-modal").forEach((m) => m.remove());
@@ -3762,7 +3763,7 @@ async function abrirEnviarLocalizacao() {
         f2(); fechar(); toast("Compartilhando a sua localização ao vivo");
       } catch (e) {
         ok.disabled = false;
-        toast(e?.message === "gps" ? "Não deu para pegar a localização. Confira a permissão do navegador." : e?.code === "permission-denied" ? "A localização em tempo real ainda está sendo liberada." : "Não foi possível compartilhar agora.");
+        toast(e?.message === "gps" ? "Não deu para pegar a localização. Confira a permissão do navegador." : /permissions/i.test(e?.message || "") ? "A localização em tempo real ainda está sendo liberada." : e?.message && e.message !== "conversa" ? e.message : "Não foi possível compartilhar agora.");
       }
     });
     corpo.append(ops, ok);
@@ -3934,8 +3935,9 @@ function cartaoPresente(c, minha) {
       const nao = elm("button", "pr-c-nao", "Recusar"); nao.type = "button";
       const responder = async (status) => {
         sim.disabled = nao.disabled = true;
-        try { await fb.updateDoc(fb.doc(fb.db, "presentes", id), { status, respondidoEm: fb.serverTimestamp(), atualizadoEm: fb.serverTimestamp() }); st.textContent = STATUS_PRESENTE[status][0]; st.dataset.cor = STATUS_PRESENTE[status][1]; sim.remove(); nao.remove(); toast(status === "aceito" ? `Presente aceito! ${proximoPasso({ ...p, status }, true)}` : "Presente recusado"); }
-        catch { sim.disabled = nao.disabled = false; toast("Não foi possível responder agora."); }
+        // Pelo servidor (função "presentes"), como na página de presentes.
+        try { const { chamarFuncao } = await import("./funcoes.js?v=3"); await chamarFuncao("presentes", "responder", { id, aceitar: status === "aceito" }); st.textContent = STATUS_PRESENTE[status][0]; st.dataset.cor = STATUS_PRESENTE[status][1]; sim.remove(); nao.remove(); toast(status === "aceito" ? `Presente aceito! ${proximoPasso({ ...p, status }, true)}` : "Presente recusado"); }
+        catch (e) { sim.disabled = nao.disabled = false; toast(e?.message || "Não foi possível responder agora."); }
       };
       sim.addEventListener("click", (e) => { e.stopPropagation(); responder("aceito"); });
       nao.addEventListener("click", (e) => { e.stopPropagation(); responder("recusado"); });
@@ -4159,19 +4161,8 @@ async function enviar() {
   }
 }
 
-async function registrarTempoResposta(desde) {
-  if (FUNCOES_LIGADAS) return; // o servidor calcula (functions/seguranca-chat.js)
-  try {
-    if (!(await negociosDoUsuario()).length) return;
-    const min = Math.min(1440, Math.max(0, (Date.now() - desde) / 60000));
-    const r = meuPerfil.atendimento?.resposta || { media: 0, n: 0 };
-    const peso = Math.min(r.n, 49); // média das últimas ~50 respostas
-    const media = Math.round(((r.media * peso + min) / (peso + 1)) * 10) / 10;
-    const resposta = { media, n: Math.min(r.n + 1, 1000) };
-    await fb.setDoc(fb.doc(fb.db, "perfis_publicos", eu.uid), { uid: eu.uid, atendimento: { resposta } }, { merge: true });
-    meuPerfil.atendimento = { ...(meuPerfil.atendimento || {}), resposta };
-  } catch (e) { console.warn("Tempo de resposta não salvo:", e?.code || e); }
-}
+// O tempo médio de resposta é calculado pelo servidor (functions/seguranca-chat.js → perfis_publicos.respostaServ).
+async function registrarTempoResposta() {}
 
 async function publicarMensagem(conversaId, dados) {
   const ref = refConversa(conversaId);
@@ -5129,13 +5120,10 @@ function atendimentoCompativel(a) {
 // Grava no perfil público: completo; se o servidor recusar (regras antigas), a versão compatível.
 // Devolve true quando o completo foi aceito.
 async function gravarAtendimentoPublico(a) {
-  try { await comPrazo(fb.setDoc(refMeuPerfil(), { uid: eu.uid, atendimento: a }, { merge: true }), 15000); return true; }
-  catch (e) {
-    if (e?.code !== "permission-denied") throw e;
-    await comPrazo(fb.setDoc(refMeuPerfil(), { uid: eu.uid, atendimento: atendimentoCompativel(a) }, { merge: true }), 15000);
-    try { localStorage.setItem("hf-atend-antigas-" + eu.uid, String(Date.now())); } catch {}
-    return false;
-  }
+  // Pelo servidor (functions/perfil.js): a data de volta vai em milissegundos; o tempo de resposta é do servidor.
+  const { resposta, ...sem } = a || {};
+  await comPrazo(salvarPerfil({ atendimento: { ...sem, volta: ms(sem.volta) || null } }), 15000);
+  return true;
 }
 function definirStatusAtend(cls, texto) { const st = $("atendStatus"); st.className = "atend-status" + (cls ? " " + cls : ""); st.textContent = texto; }
 // Salva logo depois da última mudança (um salvamento por vez; o que mudar durante entra no próximo).
@@ -5397,7 +5385,7 @@ async function trocarFotoPerfil(arquivo) {
     }
     await Promise.all([
       fb.setDoc(fb.doc(fb.db, "usuarios", eu.uid), { fotoPerfil: url }, { merge: true }),
-      fb.setDoc(fb.doc(fb.db, "perfis_publicos", eu.uid), { uid: eu.uid, fotoPerfil: url }, { merge: true })
+      salvarPerfil({ fotoPerfil: url })
     ]);
     meuPerfil.fotoPerfil = url;
     perfis.delete(eu.uid);

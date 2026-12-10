@@ -2,8 +2,8 @@
 // Estatísticas dos negócios: conta visitas e ações dos clientes (sem dependência do rede.js).
 // - neg_visitas/{negocio}_{uid}_{dia}: a visita da pessoa no dia (só ela lê), com origem, hora,
 //   ações (WhatsApp, rota, site...) e itens vistos.
-// - neg_stats/{negocio}_{dia}: os números do dia (só o dono lê). Cada número sobe +1 na MESMA
-//   gravação da visita/ação (as regras conferem), então o dono vê quantos, nunca quem.
+// - neg_stats/{negocio}_{dia}: os números do dia (só o dono lê). Desde 09/12/2026 quem sobe os números é o
+//   servidor (functions/contadores.js), a partir da visita (srv: true); o dono vê quantos, nunca quem.
 // Dia e hora no horário de Brasília (UTC-3), iguais aos que as regras calculam.
 // Sem as regras publicadas, tudo falha em silêncio (o site segue normal).
 // =====================================================
@@ -48,9 +48,13 @@ function garantirVisita(n, origem) {
     const st = fb.doc(fb.db, "neg_stats", `${negId}_${dia}`);
     let snap;
     try { snap = await fb.getDoc(ref); } catch { return null; } // regras ainda não publicadas
-    if (snap.exists()) { const d = snap.data(); return { ref, st, acoes: [...(d.acoes || [])], itens: [...(d.itens || [])], fila: Promise.resolve() }; }
+    if (snap.exists()) { const d = snap.data(); return { ref, st, acoes: [...(d.acoes || [])], itens: [...(d.itens || [])], fila: Promise.resolve(), srv: d.srv === true }; }
     const o = ORIGENS[origem] ? origem : "outro";
     const visita = { negocioId: negId, uid: eu.uid, dia, hora, origem: o, acoes: [], itens: [] };
+    // Desde 09/12/2026 o servidor sobe os números do dia (functions/contadores.js): a visita vai sozinha, com
+    // srv: true. Com as regras de antes (srv recusado), visita e números juntos, como era.
+    try { await fb.setDoc(ref, { ...visita, srv: true }); return { ref, st, acoes: [], itens: [], fila: Promise.resolve(), srv: true }; }
+    catch (e) { if (e?.code !== "permission-denied") { console.info("[Estatística] visita não contada:", e?.code || e?.message); visitas.delete(k); return null; } }
     // O dia normalmente já existe (outra pessoa visitou antes): sobe os números.
     try {
       const b = fb.writeBatch(fb.db);
@@ -84,10 +88,16 @@ async function somar(n, campo, x, origem) {
     if (lista.includes(x) || lista.length >= (campo === "acoes" ? 12 : 40)) return;
     const { fb } = ctx;
     try {
-      const b = fb.writeBatch(fb.db);
-      b.update(v.ref, { [campo]: [...lista, x] });
-      b.update(v.st, { [`${campo === "acoes" ? "a" : "it"}.${x}`]: fb.increment(1) });
-      await b.commit();
+      // O servidor sobe o número: só a lista muda (com srv: true, também numa visita de antes, do mesmo dia).
+      // Com as regras de antes (srv recusado): lista e número juntos, como era.
+      try { await fb.updateDoc(v.ref, { [campo]: [...lista, x], srv: true }); v.srv = true; }
+      catch (e) {
+        if (e?.code !== "permission-denied" || v.srv) throw e;
+        const b = fb.writeBatch(fb.db);
+        b.update(v.ref, { [campo]: [...lista, x] });
+        b.update(v.st, { [`${campo === "acoes" ? "a" : "it"}.${x}`]: fb.increment(1) });
+        await b.commit();
+      }
       lista.push(x);
     } catch (e) { console.info("[Estatística] não contou:", x, e?.code || e?.message); }
   });

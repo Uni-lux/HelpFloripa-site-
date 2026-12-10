@@ -7,10 +7,11 @@
 // cotas/{cliente}: no máximo 3 reclamações (abertas ou reabertas) a cada 30 dias.
 // Para reclamar: e-mail confirmado, conta com 3 dias e ter mandado mensagem para o
 // negócio pelo chat (o negócio não precisa ter respondido — quem some também pode
-// receber reclamação). As regras do Firestore conferem tudo isso.
+// receber reclamação). O servidor confere tudo isso (função "avaliacoes", functions/avaliacoes.js).
 // =====================================================
 import { avisoHF } from "./confirmar.js?v=6";
-import { podeAvaliarNegocio, avisar, DIAS_CONTA } from "./avaliacoes.js?v=20";
+import { chamarFuncao } from "./funcoes.js?v=3";
+import { podeAvaliarNegocio, avisar, DIAS_CONTA } from "./avaliacoes.js?v=23";
 
 export const MOTIVOS = {
   atraso: "Atraso ou prazo não cumprido",
@@ -40,27 +41,12 @@ async function reduzirFoto(arquivo) {
   } finally { URL.revokeObjectURL(url); }
 }
 
-// Grava (ou reabre) a reclamação e a cota na mesma transação.
-async function gravar(fbx, euX, n, { motivo, texto, foto }, autor) {
+// Grava (ou reabre) a reclamação pelo servidor (função "avaliacoes", ação queixa): ele confere conta, conversa,
+// bloqueio e a cota, e grava a reclamação e a cota juntas. Recusa = erro com o motivo em português.
+async function gravar(fbx, euX, n, { motivo, texto, foto }) {
   const negocioId = n.id || `${n.donoId}_${n.tipo}`;
-  const ref = fbx.doc(fbx.db, "queixas", `${negocioId}_${euX.uid}`);
-  const refCota = fbx.doc(fbx.db, "cotas", euX.uid);
-  await fbx.runTransaction(fbx.db, async (tx) => {
-    const [q, cota] = await Promise.all([tx.get(ref), tx.get(refCota)]);
-    const atual = q.exists() ? q.data() : null;
-    if (atual && atual.status === "aberta") throw Object.assign(new Error("Você já tem uma reclamação aberta para este negócio."), { code: "aberta" });
-    const c = cota.exists() ? cota.data() : null;
-    const novaJanela = !c || Date.now() - ms(c.inicio) > JANELA_DIAS * 864e5;
-    if (!novaJanela && (c.n || 0) >= LIMITE_COTA) throw Object.assign(new Error(`Você já abriu ${LIMITE_COTA} reclamações nos últimos ${JANELA_DIAS} dias.`), { code: "cota" });
-    tx.set(refCota, novaJanela ? { inicio: fbx.serverTimestamp(), n: 1, ultimaEm: fbx.serverTimestamp() } : { inicio: c.inicio, n: (c.n || 0) + 1, ultimaEm: fbx.serverTimestamp() });
-    const base = { motivo, texto, foto: foto || "", status: "aberta", abertaEm: fbx.serverTimestamp(), resposta: null, respondidaEm: null, resolvidaEm: null };
-    if (atual) tx.update(ref, { ...base, aberturas: (atual.aberturas || 1) + 1 });
-    else tx.set(ref, {
-      ...base, negocioId, alvoId: n.donoId, autorId: euX.uid,
-      autorNome: String(autor.nome || "").slice(0, 80), negocioNome: String(n.nome || "").slice(0, 80),
-      tipo: n.tipo, aberturas: 1, criadoEm: fbx.serverTimestamp()
-    });
-  });
+  try { await chamarFuncao("avaliacoes", "queixa", { negocioId, motivo, texto, foto: foto || "" }, 45000); }
+  catch (e) { throw Object.assign(new Error(e?.message || "Não foi possível enviar agora."), { code: "recusada" }); }
   return negocioId;
 }
 
@@ -138,7 +124,7 @@ export async function abrirQueixa(fbx, euX, n, { autor = {}, aoAbrir } = {}) {
       fechar(); aoAbrir?.(id);
     } catch (e) {
       env.disabled = false; env.textContent = atual ? "Reabrir reclamação" : "Enviar reclamação";
-      avisoHF({ titulo: "Não foi possível enviar", icone: "alerta", texto: e?.code === "cota" || e?.code === "aberta" ? e.message : e?.code === "permission-denied" ? `Não foi possível enviar. Confira: e-mail confirmado, conta com ${DIAS_CONTA} dias e mensagem enviada para o negócio pelo chat.` : "Não foi possível enviar agora. Tente de novo." });
+      avisoHF({ titulo: "Não foi possível enviar", icone: "alerta", texto: e?.message || "Não foi possível enviar agora. Tente de novo." });
     }
   });
   acoes.append(canc, env);
@@ -148,9 +134,10 @@ export async function abrirQueixa(fbx, euX, n, { autor = {}, aoAbrir } = {}) {
 }
 
 // O negócio responde (ou corrige a resposta) · o cliente marca como resolvida.
+// Pelo servidor (função "avaliacoes").
 export async function responderQueixa(fbx, id, texto) {
-  await fbx.updateDoc(fbx.doc(fbx.db, "queixas", id), { resposta: String(texto).trim().slice(0, 1000), respondidaEm: fbx.serverTimestamp() });
+  await chamarFuncao("avaliacoes", "responderQueixa", { id, texto: String(texto).trim().slice(0, 1000) });
 }
 export async function resolverQueixa(fbx, id) {
-  await fbx.updateDoc(fbx.doc(fbx.db, "queixas", id), { status: "resolvida", resolvidaEm: fbx.serverTimestamp() });
+  await chamarFuncao("avaliacoes", "resolverQueixa", { id });
 }

@@ -139,41 +139,56 @@ export async function confirmarPagamento(db, pg) {
       tx.update(refPed, { mp: { ...situacao, alerta: `Valor pago ${pg.transaction_amount} ${pg.currency_id}, esperado ${esperado}` } });
       return "valor-diferente";
     }
-    const uid = p.uid, k = p.plano;
-    const refPlano = db.collection("planos").doc(uid);
-    const [spl, pagos, neg] = await Promise.all([
-      tx.get(refPlano),
-      tx.get(db.collection("planos_pedidos").where("uid", "==", uid).where("status", "==", "pago").limit(1)),
-      tx.get(db.collection("planos_negociacoes").doc(uid))
-    ]);
-    const atual = spl.exists ? spl.data() : null;
     const pix = pg.payment_method_id === "pix";
-    // Negociação: confere que ela ainda espera este pagamento e liga o plano com o que foi combinado (sem bônus).
-    let n = null;
-    if (p.negociacaoId) {
-      n = neg.exists ? neg.data() : null;
-      if (p.negociacaoId !== uid || n?.status !== "aguardando_pagamento" || n.planoConcedido !== k || Math.abs(Number(n.valorAcordado) - esperado) > 0.009) {
-        tx.update(refPed, { mp: { ...situacao, alerta: "Pago, mas a negociação não espera mais este pagamento: confira no painel." } });
-        return "negociacao-mudou";
-      }
+    const r = await ligarPlanoTx(db, tx, refPed, pedidoId, p, {
+      quem: QUEM, porNome: NOME_QUEM, pedidoExtra: { mp: situacao, metodo: pix ? "pix" : "cartao" },
+      comoPagou: `seu pagamento de ${reais(esperado)} (${pix ? "Pix" : "cartão"})`,
+      detalheLog: `${pix ? "Pix" : "cartão"} automático (Mercado Pago ${pg.id})`
+    });
+    if (r.erro === "negociacao-mudou") {
+      tx.update(refPed, { mp: { ...situacao, alerta: "Pago, mas a negociação não espera mais este pagamento: confira no painel." } });
+      return "negociacao-mudou";
     }
-    const primeira = !n && pagos.empty && neg.data()?.status !== "aprovado" && !atual?.pedidoId && !atual?.negociacaoId;
-    const bonus = primeira ? DIAS_BONUS : 0;
-    const diasNeg = n ? Number(n.dias) || (Number(n.meses) || 1) * 30 : 0;
-    const ate = n ? fimDoPlano(atual, k, 0, diasNeg) : fimDoPlano(atual, k, p.meses, bonus);
-    tx.update(refPed, { status: "pago", decididoPor: QUEM, decididoEm: FieldValue.serverTimestamp(), mp: situacao, metodo: pix ? "pix" : "cartao" });
-    tx.set(refPlano, { plano: k, ate: Timestamp.fromMillis(ate), meses: n ? Number(n.meses) || p.meses : p.meses, pedidoId, ativadoEm: FieldValue.serverTimestamp(), ativadoPor: QUEM,
-      ...(n ? { negociacaoId: uid, dias: diasNeg, ...(Array.isArray(n.tipos) && n.tipos.length ? { tipos: n.tipos } : {}), ...(n.semSelo ? { semSelo: true } : {}) } : {}) });
-    if (n) tx.update(neg.ref, { status: "aprovado", pedidoId, pagoEm: FieldValue.serverTimestamp(), decididoPor: QUEM, decididoEm: FieldValue.serverTimestamp() });
-    tx.create(db.collection("avisos").doc(), {
-      uid, tipo: "info", por: QUEM, em: FieldValue.serverTimestamp(), lidoEm: null,
-      titulo: `Seu plano ${nomePlano(k)} está ativo`,
-      texto: `Recebemos o seu pagamento de ${reais(esperado)} (${pix ? "Pix" : "cartão"}).${bonus ? ` Como é a sua primeira assinatura, você ganhou mais ${bonus} dias grátis.` : ""} O plano ${nomePlano(k)} vale até ${dataBR(ate)} para ${n && Array.isArray(n.tipos) && n.tipos.length ? "os perfis combinados" : "todos os seus negócios"}. Obrigado!`
-    });
-    tx.create(db.collection("admin_log").doc(), {
-      acao: "plano_ativar", alvo: uid, ref: "planos_pedidos:" + pedidoId, por: QUEM, porNome: NOME_QUEM, em: FieldValue.serverTimestamp(),
-      detalhe: `${nomePlano(k)} · ${n ? `${diasNeg} dias (negociação paga)` : nMeses(p.meses)}${bonus ? ` + ${bonus} dias grátis` : ""} · ${reais(esperado)} · ${pix ? "Pix" : "cartão"} automático (Mercado Pago ${pg.id}) · até ${dataBR(ate)}`
-    });
     return "ativado";
   });
+}
+
+// ---------- ligar o plano de um pedido pago (dentro de uma transação) ----------
+// Usado pelo Mercado Pago (automático) e pelo painel ("Confirmar pagamento e ativar", função planos). Lê tudo antes de
+// gravar (regra das transações). Pedido normal: +30 dias na primeira assinatura. Pedido de negociação: confere que ela
+// ainda espera este pagamento e liga o plano com o que foi combinado (dias, perfis, selo), sem bônus.
+// Devolve { erro: "negociacao-mudou" } ou { ate, bonus, neg }.
+export async function ligarPlanoTx(db, tx, refPed, pedidoId, p, { quem, porNome, pedidoExtra = {}, comoPagou, detalheLog }) {
+  const uid = p.uid, k = p.plano, esperado = valorDoPedido(p);
+  const refPlano = db.collection("planos").doc(uid);
+  const [spl, pagos, neg] = await Promise.all([
+    tx.get(refPlano),
+    tx.get(db.collection("planos_pedidos").where("uid", "==", uid).where("status", "==", "pago").limit(1)),
+    tx.get(db.collection("planos_negociacoes").doc(uid))
+  ]);
+  const atual = spl.exists ? spl.data() : null;
+  let n = null;
+  if (p.negociacaoId) {
+    n = neg.exists ? neg.data() : null;
+    if (p.negociacaoId !== uid || n?.status !== "aguardando_pagamento" || n.planoConcedido !== k || Math.abs(Number(n.valorAcordado) - esperado) > 0.009) return { erro: "negociacao-mudou" };
+  }
+  const primeira = !n && pagos.empty && neg.data()?.status !== "aprovado" && !atual?.pedidoId && !atual?.negociacaoId;
+  const bonus = primeira ? DIAS_BONUS : 0;
+  const diasNeg = n ? Number(n.dias) || (Number(n.meses) || 1) * 30 : 0;
+  const ate = n ? fimDoPlano(atual, k, 0, diasNeg) : fimDoPlano(atual, k, p.meses, bonus);
+  const tipos = n && Array.isArray(n.tipos) && n.tipos.length ? n.tipos : null;
+  tx.update(refPed, { status: "pago", decididoPor: quem, decididoEm: FieldValue.serverTimestamp(), ...pedidoExtra });
+  tx.set(refPlano, { plano: k, ate: Timestamp.fromMillis(ate), meses: n ? Number(n.meses) || p.meses : p.meses, pedidoId, ativadoEm: FieldValue.serverTimestamp(), ativadoPor: quem,
+    ...(n ? { negociacaoId: uid, dias: diasNeg, ...(tipos ? { tipos } : {}), ...(n.semSelo ? { semSelo: true } : {}) } : {}) });
+  if (n) tx.update(neg.ref, { status: "aprovado", pedidoId, pagoEm: FieldValue.serverTimestamp(), decididoPor: quem, decididoEm: FieldValue.serverTimestamp() });
+  tx.create(db.collection("avisos").doc(), {
+    uid, tipo: "info", por: quem, em: FieldValue.serverTimestamp(), lidoEm: null,
+    titulo: `Seu plano ${nomePlano(k)} está ativo`,
+    texto: `Recebemos ${comoPagou}.${bonus ? ` Como é a sua primeira assinatura, você ganhou mais ${bonus} dias grátis.` : ""} O plano ${nomePlano(k)} vale até ${dataBR(ate)} para ${tipos ? "os perfis combinados" : "todos os seus negócios"}. Obrigado!`
+  });
+  tx.create(db.collection("admin_log").doc(), {
+    acao: "plano_ativar", alvo: uid, ref: "planos_pedidos:" + pedidoId, por: quem, porNome, em: FieldValue.serverTimestamp(),
+    detalhe: `${nomePlano(k)} · ${n ? `${diasNeg} dias (negociação paga)` : nMeses(p.meses)}${bonus ? ` + ${bonus} dias grátis` : ""} · ${reais(esperado)} · ${detalheLog} · até ${dataBR(ate)}`
+  });
+  return { ate, bonus, neg: n };
 }

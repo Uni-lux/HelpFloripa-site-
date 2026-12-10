@@ -37,13 +37,24 @@ export async function compartilharAoVivo(fb, uid, conv, minutos, inicial = null)
   if (ids.length !== 2 || !ids.includes(uid)) throw new Error("conversa");
   const c = inicial || await lerGps();
   if (!c) throw new Error("gps");
-  const ate = fb.Timestamp.fromMillis(Date.now() + Math.min(480, minutos) * 60000 - 5000);
-  const ref = await fb.addDoc(fb.collection(fb.db, "locais_vivos"), {
-    uid, conv, participantes: [...ids].sort(), ...pos(c), ate, parado: false, criadoEm: fb.serverTimestamp(), atualizadoEm: fb.serverTimestamp()
-  });
-  guardar(uid, [...ativosDoAparelho(uid).filter((x) => x.id !== ref.id), { id: ref.id, ate: ate.toMillis() }]);
+  // Pelo servidor (função "help", ação local, 09/12/2026): confere a conversa, o bloqueio e o tempo. Sem resposta dele,
+  // grava direto como antes (só funciona enquanto as regras antigas estão no ar).
+  let id = "", ateMs = 0;
+  try {
+    const { chamarFuncao } = await import("./funcoes.js?v=3");
+    const r = await chamarFuncao("help", "local", { conv, minutos: Math.min(480, minutos), lat: c.latitude, lng: c.longitude, precisao: c.accuracy || 0, rumo: Number.isFinite(c.heading) ? c.heading : 0 }, 20000);
+    id = r.id; ateMs = r.ate;
+  } catch (e) {
+    if (!["internal", "unavailable", "deadline-exceeded", "not-found", "unknown", ""].includes(e?.code || "")) throw e;
+    const ate = fb.Timestamp.fromMillis(Date.now() + Math.min(480, minutos) * 60000 - 5000);
+    const ref = await fb.addDoc(fb.collection(fb.db, "locais_vivos"), {
+      uid, conv, participantes: [...ids].sort(), ...pos(c), ate, parado: false, criadoEm: fb.serverTimestamp(), atualizadoEm: fb.serverTimestamp()
+    });
+    id = ref.id; ateMs = ate.toMillis();
+  }
+  guardar(uid, [...ativosDoAparelho(uid).filter((x) => x.id !== id), { id, ate: ateMs }]);
   continuarCompartilhando(fb, uid);
-  return ref.id;
+  return id;
 }
 export async function pararCompartilhar(fb, uid, id) {
   guardar(uid, ativosDoAparelho(uid).filter((x) => x.id !== id));

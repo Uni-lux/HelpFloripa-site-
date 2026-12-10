@@ -5,19 +5,21 @@
 //     c_{negocio}_{cliente}  negócio avalia o cliente  (UMA por cliente em cada negócio; pode editar)
 //     d_{post}_{uid}         alguém avalia uma publicação (1 vez por publicação)
 //     p_{pedido}_c / p_{pedido}_v: modelo antigo (1 por pedido), só leitura — continuam contando.
-// Quem pode avaliar um negócio (conferido aqui e nas regras do Firestore):
+// Quem pode avaliar um negócio (conferido aqui antes de abrir a janela e, na hora de gravar, pelo servidor:
+// função "avaliacoes", functions/avaliacoes.js — desde 09/12/2026 as regras de avaliacoes/notas são só de leitura):
 //   - conversou com o dono pelo chat e o dono respondeu (conversas.falaram);
 //   - e-mail confirmado e conta com pelo menos 3 dias;
 //   - não é o dono e não há bloqueio. Quem tem vínculo aceito no Social também avalia
 //     (continua valendo uma avaliação por pessoa em cada negócio).
 // O negócio avalia o cliente quando os dois já escreveram na conversa e não há bloqueio.
-// Se o servidor recusar, a janela mostra o motivo real (motivoRecusa), não um aviso genérico.
+// Se o servidor recusar, a janela mostra o motivo que ele mandou, não um aviso genérico.
 // Pedido de avaliação enviado pelo negócio só marca "Atendimento confirmado": não libera notas extras.
 // - notas/{chave}: resumo (total, soma, n1..n5) de cada negócio (neg_),
 //   de cada cliente (cli_), das publicações de alguém (pub_) e de cada publicação (post_).
-// As regras do Firestore conferem que o resumo soma exatamente a avaliação nova.
+// O servidor grava a avaliação e soma no resumo na mesma transação.
 // =====================================================
 import { docComValidade, docsPorIds, esquecer } from "./leituras.js?v=4";
+import { chamarFuncao } from "./funcoes.js?v=3";
 
 const TIPOS_NEGOCIO = { servicos: "Freelances", delivery: "Delivery", lojinha: "Loja", imoveis: "Imóveis", saude: "Saúde", automotivo: "Automotivo" };
 export const CHAVES_NEGOCIO = (uid) => Object.keys(TIPOS_NEGOCIO).map((t) => `neg_${uid}_${t}`);
@@ -94,48 +96,18 @@ export async function notaDoPerfil(fbx, uid) {
   return { geral, origem: negocios.total ? "negocios" : pub.total ? "publicacoes" : "", resumos: r, negocios, pub, cliente: somar([r[`cli_${uid}`]]) };
 }
 
-// ---------- gravação (transação: avaliação + resumos) ----------
-// Avaliação nova: soma no resumo. Avaliação "n_"/"c_" que já existe (do mesmo autor):
-// é uma EDIÇÃO — troca a nota antiga pela nova no resumo, sem contar de novo.
-export async function avaliar(fbx, euX, id, dados, chaves, autor = {}) {
+// ---------- gravação: pelo servidor (função "avaliacoes", ação avaliar) ----------
+// Desde 09/12/2026 o servidor confere tudo (conta com 3 dias, conversa, bloqueio, pedido) e grava a avaliação e o
+// resumo (notas/) juntos. Avaliação "n_"/"c_" que já existe (do mesmo autor) é uma EDIÇÃO: troca a nota no resumo.
+// Recusa: o erro vem com o motivo em português (motivo: true), que a janela mostra.
+export async function avaliar(fbx, euX, id, dados, chaves) {
   const nota = Math.max(1, Math.min(5, Math.round(Number(dados.nota) || 0)));
-  // Nome e foto de quem avalia vêm do perfil público (as regras conferem: antes vinham do aparelho).
-  let perfil = null;
-  try { const p = await fbx.getDoc(fbx.doc(fbx.db, "perfis_publicos", euX.uid)); if (p.exists()) perfil = p.data(); } catch {}
-  const foto = String(perfil ? perfil.fotoPerfil || "" : autor.foto || "");
-  const nomeAutor = String(perfil ? perfil.nome || "" : autor.nome || "");
-  const fotoOk = /^(data:image\/(jpeg|png|webp);base64,|https:\/\/firebasestorage\.googleapis\.com\/|https:\/\/lh3\.googleusercontent\.com\/)/i.test(foto) && foto.length < 200000;
-  const editavel = /^[nc]_/.test(id);
-  await fbx.runTransaction(fbx.db, async (tx) => {
-    const refAval = fbx.doc(fbx.db, "avaliacoes", id);
-    const ja = await tx.get(refAval);
-    const antes = ja.exists() ? ja.data() : null;
-    if (antes && (!editavel || antes.autorId !== euX.uid)) throw Object.assign(new Error("Você já avaliou."), { code: "ja-avaliado" });
-    const refs = chaves.map((k) => fbx.doc(fbx.db, "notas", k));
-    const atuais = await Promise.all(refs.map((r) => tx.get(r)));
-    const comentario = String(dados.comentario || "").trim().slice(0, 500);
-    if (antes) {
-      const mud = { nota, comentario, atualizadoEm: fbx.serverTimestamp() };
-      if (dados.pedidoId && !antes.pedidoId) mud.pedidoId = dados.pedidoId;
-      tx.update(refAval, mud);
-      if (antes.nota !== nota) refs.forEach((r, i) => {
-        const a = atuais[i].exists() ? atuais[i].data() : null;
-        if (!a) return;
-        tx.set(r, { soma: (a.soma || 0) - antes.nota + nota, [`n${antes.nota}`]: Math.max(0, (a[`n${antes.nota}`] || 0) - 1), [`n${nota}`]: (a[`n${nota}`] || 0) + 1, ultima: id, atualizadoEm: fbx.serverTimestamp() }, { merge: true });
-      });
-      return;
-    }
-    tx.set(refAval, {
-      ...dados, nota, comentario,
-      autorId: euX.uid, autorNome: nomeAutor.length <= 80 ? nomeAutor : "", autorFoto: fotoOk ? foto : "",
-      chaves, criadoEm: fbx.serverTimestamp()
+  try {
+    await chamarFuncao("avaliacoes", "avaliar", {
+      tipo: dados.tipo, negocioId: dados.negocioId, alvoId: dados.alvoId, nota,
+      comentario: String(dados.comentario || "").trim().slice(0, 500), ...(dados.pedidoId ? { pedidoId: dados.pedidoId } : {})
     });
-    refs.forEach((r, i) => {
-      const a = atuais[i].exists() ? atuais[i].data() : null;
-      if (!a) tx.set(r, { total: 1, soma: nota, n1: 0, n2: 0, n3: 0, n4: 0, n5: 0, [`n${nota}`]: 1, ultima: id, atualizadoEm: fbx.serverTimestamp() });
-      else tx.set(r, { total: (a.total || 0) + 1, soma: (a.soma || 0) + nota, [`n${nota}`]: (a[`n${nota}`] || 0) + 1, ultima: id, atualizadoEm: fbx.serverTimestamp() }, { merge: true });
-    });
-  });
+  } catch (e) { throw Object.assign(new Error(e?.message || "Não foi possível avaliar agora."), { code: "recusada", motivo: true }); }
   chaves.forEach(esquecerResumo);
   return nota;
 }
@@ -203,22 +175,6 @@ export async function podeAvaliarCliente(fbx, euX, negocioId, clienteId, nomeCli
 }
 const sancaoAtiva = (s) => !!(s?.exists?.() && (s.data().tipo === "banimento" || (s.data().ate?.toMillis?.() ?? 0) > Date.now()));
 
-// O servidor recusou (permission-denied): descobre o motivo real para mostrar na janela.
-// 1) o "e-mail confirmado" pode estar desatualizado no aparelho: renova a credencial e tenta de novo;
-// 2) confere de novo cada condição; 3) sem motivo encontrado, avisa sem culpar o e-mail.
-async function gravarComMotivo(fbx, euX, gravar, conferir) {
-  try { return await gravar(); }
-  catch (e) {
-    if (e?.code !== "permission-denied") throw e;
-    try { await euX.getIdToken?.(true); return await gravar(); }
-    catch (e2) { if (e2?.code !== "permission-denied") throw e2; }
-    let motivo = "";
-    try { const r = await conferir(); motivo = r?.motivo || ""; } catch {}
-    try { if (!motivo && sancaoAtiva(await fbx.getDoc(fbx.doc(fbx.db, "sancoes", euX.uid)))) motivo = "Sua conta está suspensa no momento, por isso não é possível avaliar."; } catch {}
-    throw Object.assign(new Error(motivo || "O servidor não aceitou a avaliação agora. Tente de novo em alguns minutos; se continuar, fale com o suporte."), { code: "recusada", motivo: true });
-  }
-}
-
 // Fluxo completo de "Avaliar" um negócio (perfil, chat ou link). pedidoId marca "Atendimento confirmado".
 export async function avaliarNegocio(fbx, euX, n, { pedidoId = "", autor = {}, aoAvaliar } = {}) {
   const r = await podeAvaliarNegocio(fbx, euX, n);
@@ -232,13 +188,7 @@ export async function avaliarNegocio(fbx, euX, n, { pedidoId = "", autor = {}, a
     aoEnviar: async ({ nota, comentario }) => {
       const dados = { tipo: "negocio", alvoId: r.donoId, negocioId: r.negocioId, nota, comentario };
       if (pedidoId) dados.pedidoId = pedidoId;
-      await gravarComMotivo(fbx, euX, () => avaliar(fbx, euX, `n_${r.negocioId}_${euX.uid}`, dados, [`neg_${r.negocioId}`], autor), async () => {
-        const de = await podeAvaliarNegocio(fbx, euX, n);
-        if (!de.ok) return de;
-        // Tudo certo por aqui: com vínculo no Social, o servidor ainda está com as regras antigas.
-        if (de.vinculados) return { motivo: "Vocês estão ligados no Social. A avaliação entre conhecidos será liberada na próxima atualização do Help Floripa. Tente de novo em breve." };
-        return null;
-      });
+      await avaliar(fbx, euX, `n_${r.negocioId}_${euX.uid}`, dados, [`neg_${r.negocioId}`]);
       aoAvaliar?.(nota, !!ex);
     }
   });
@@ -257,8 +207,7 @@ export async function avaliarCliente(fbx, euX, negocioId, clienteId, { nomeClien
     aoEnviar: async ({ nota, comentario }) => {
       const dados = { tipo: "cliente", alvoId: clienteId, negocioId, nota, comentario };
       if (pedidoId) dados.pedidoId = pedidoId;
-      await gravarComMotivo(fbx, euX, () => avaliar(fbx, euX, `c_${negocioId}_${clienteId}`, dados, [`cli_${clienteId}`], autor),
-        () => podeAvaliarCliente(fbx, euX, negocioId, clienteId, nomeCliente));
+      await avaliar(fbx, euX, `c_${negocioId}_${clienteId}`, dados, [`cli_${clienteId}`]);
       aoAvaliar?.(nota, !!ex);
     }
   });

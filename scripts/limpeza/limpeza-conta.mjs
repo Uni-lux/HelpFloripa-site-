@@ -45,8 +45,10 @@ export function criarLimpeza({ db, auth, FieldValue, pegarBucket = async () => n
     const posts = await col("diario").where("autorId", "==", uid).get();
     for (const p of posts.docs) {
       await apagar("comentarios", col("comentarios").where("postId", "==", p.id));
-      await apagar("curtidas", col("curtidas").where("postId", "==", p.id));
       await apagar("republicacoes", col("republicacoes").where("postId", "==", p.id));
+      // A publicação sai antes das notas: assim o servidor (contadores.js) não recria o resumo ao apagar cada nota.
+      if (!simular) await p.ref.delete();
+      await apagar("curtidas", col("curtidas").where("postId", "==", p.id));
       if (!simular) await col("diario_notas").doc(p.id).delete();
     }
     await apagar("diario", col("diario").where("autorId", "==", uid));
@@ -54,10 +56,11 @@ export function criarLimpeza({ db, auth, FieldValue, pegarBucket = async () => n
     await apagar("comentarios_ocultos", col("comentarios_ocultos").where("autorId", "==", uid));
     await apagar("comentarios_ocultos", col("comentarios_ocultos").where("postAutorId", "==", uid));
     // Estrelas que a pessoa deu em publicações de outros: tira do resumo da publicação (diario_notas) também.
+    // As com srv: true o servidor desconta sozinho ao apagar (functions/contadores.js); as de antes, aqui.
     const dadas = await col("curtidas").where("uid", "==", uid).get();
     for (const c of dadas.docs) {
-      const { postId, nota } = c.data(); const n = Number(nota) || 0;
-      if (!postId || n < 1 || n > 5 || simular) continue;
+      const { postId, nota, srv } = c.data(); const n = Number(nota) || 0;
+      if (!postId || n < 1 || n > 5 || simular || srv === true) continue;
       const resumo = col("diario_notas").doc(postId);
       if ((await resumo.get()).exists) await resumo.update({ total: FieldValue.increment(-1), soma: FieldValue.increment(-n), ["n" + n]: FieldValue.increment(-1) });
     }
@@ -87,8 +90,9 @@ export function criarLimpeza({ db, auth, FieldValue, pegarBucket = async () => n
     for (const nomeCol of ["enquete_votos", "enquete_anon"]) {
       const votos = await col(nomeCol).where("uid", "==", uid).get();
       for (const v of votos.docs) {
-        const { alvo, opcao, fatia } = v.data();
-        if (simular || !alvo || !Number.isInteger(opcao)) continue;
+        const { alvo, opcao, fatia, srv } = v.data();
+        // Voto com srv: true: o servidor desconta sozinho ao apagar (functions/contadores.js).
+        if (simular || srv === true || !alvo || !Number.isInteger(opcao)) continue;
         const c = col("enquete_contas").doc(Number.isInteger(fatia) ? `${alvo}_${fatia}` : alvo);
         if ((await c.get()).exists) await c.update({ ["n" + opcao]: FieldValue.increment(-1) });
       }

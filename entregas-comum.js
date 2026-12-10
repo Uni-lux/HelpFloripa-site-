@@ -4,7 +4,7 @@
 import { svgIcone } from "./mapa-vivo.js?v=2";
 import { VEICULOS, formatarPlaca } from "./corridas-base.js?v=1";
 import { garantirConversa as criarConversa } from "./conversa-acesso.js?v=1";
-import { chamarFuncao } from "./funcoes.js?v=1";
+import { chamarFuncao } from "./funcoes.js?v=3";
 
 export function h(tag, cls, texto) { const e = document.createElement(tag); if (cls) e.className = cls; if (texto != null) e.textContent = texto; return e; }
 export function ic(nome, cls = "i") {

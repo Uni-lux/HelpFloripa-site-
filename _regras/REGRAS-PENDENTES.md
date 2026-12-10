@@ -29,8 +29,11 @@ servidor (Blaze), ou são decisão sua. Ordem = prioridade.
       A regra não consegue conferir a escolha numa lista (as buscas usam `participantes array-contains`). Correção: cada
       pessoa guarda a própria visibilidade no vínculo (ou um índice `social_publico/{uid}` só com os aceitos que ela deixou
       mostrar) e as buscas passam a usá-lo. PR próprio, médio.
+      **"Ninguém" FEITO em 09/12/2026** (`vinculos.publico`, regra `publicoOk`, `social-vis.js`; aguarda publicação).
+      "Seguidores"/"Amigos" continuam só no app (dependem de quem está vendo; numa lista a regra não confere).
 
 ## C. Dependem do servidor (Blaze / Cloud Functions)
+- [x] **FEITO em 25/11/2026 (função `corrida`):** PIN conferido no servidor, 5 erros = 10 min bloqueado. Texto antigo:
 - [ ] **PIN da entrega/corrida** tem 4 números: um entregador mal-intencionado pode tentar todos. Conferir o PIN numa
       Cloud Function com limite de tentativas.
 - [ ] **"Responde rápido"** (`perfis_publicos.atendimento.resposta`) é gravado pelo próprio dono (dá para forjar).

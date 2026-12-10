@@ -13,11 +13,11 @@ import { fotoSegura } from "./seguranca.js?v=1";
 import { contarNovas, textoMensagens } from "./mensagens-novas.js?v=2";
 import { buscarItensEquipe, TEXTO_EQUIPE, linkEquipe } from "./avisos-equipe.js?v=1";
 import { enquetesEncerradas, textoEnqueteFim } from "./enquetes.js?v=7";
-import { avisoPlano, textoPlano } from "./planos-base.js?v=16";
+import { avisoPlano, textoPlano } from "./planos-base.js?v=17";
 import { docsComValidade, docsPorIds, esquecer } from "./leituras.js?v=4";
 import { lerReacoesFlash, textoFlash } from "./flash-avisos.js?v=3";
 import { fontesDoSino, lerFonte } from "./sino-fontes.js?v=2";
-import { criarLista, svg, toastNt, categoriaLigada, categoriaDe } from "./avisos-lista.js?v=19";
+import { criarLista, svg, toastNt, categoriaLigada, categoriaDe } from "./avisos-lista.js?v=20";
 import { ligarPuxar } from "./puxar-atualizar.js?v=7";
 import { haNovidade } from "./novidades.js?v=1";
 
@@ -221,7 +221,7 @@ async function responderVinculo(i, aceitar) {
       const ja = s.docs.map((d) => ({ id: d.id, ...d.data() })).find((x) => x.id !== i.vinculoId && x.status === "aceito" && TIPOS_DUO.includes(x.de === eu.uid ? x.tipoDe : x.tipoPara));
       if (ja) { toastNt("Você já tem um duo no seu social. Desfaça antes de aceitar."); lista.redesenhar(); return; }
     }
-    if (aceitar) await fs.updateDoc(fs.doc(db, "vinculos", i.vinculoId), { status: "aceito", aceitoEm: fs.serverTimestamp() });
+    if (aceitar) { await fs.updateDoc(fs.doc(db, "vinculos", i.vinculoId), { status: "aceito", aceitoEm: fs.serverTimestamp() }); import("./social-vis.js?v=1").then((m) => m.acertarVinculo(db, i.vinculoId)).catch(() => {}); }
     else await fs.deleteDoc(fs.doc(db, "vinculos", i.vinculoId));
     estado.itens = estado.itens.filter((x) => x !== i);
     if (aceitar) { const n = { ...i, pendente: false, aceitoPorMim: true, quando: Date.now() }; n.texto = texto(n); estado.itens.unshift(n); }

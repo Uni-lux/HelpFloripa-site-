@@ -15,12 +15,6 @@ service cloud.firestore {
       return request.auth.token.email_verified == true && !sancionado(request.auth.uid);
     }
 
-    // Para anunciar (criar perfil de negócio ou anúncio de imóvel), a conta precisa ser verificada:
-    // usuarios/{uid}.verificado só vira true pela moderação com o pedido aprovado (seloLiberado) ou pelo dono do site.
-    function contaVerificada() {
-      return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.get('verificado', false) == true;
-    }
-
     // Administrador: documento admins/{uid} criado à mão no console do Firebase.
     function admin() {
       return request.auth != null
@@ -36,15 +30,6 @@ service cloud.firestore {
     // Moderação: selo, esconder/remover conteúdo, suspender/banir, denúncias, comunicados.
     function podeModerar() {
       return admin() && papel() in ['dono', 'moderacao'];
-    }
-    // Selo de verificado: tirar é livre para a moderação; dar, só com o pedido aprovado
-    // (verificacoes/{uid}) ou pelo dono do site (casos especiais, com motivo no registro).
-    function seloLiberado(uid) {
-      return request.resource.data.get('verificado', false) != true
-          || resource.data.get('verificado', false) == true
-          || papel() == 'dono'
-          || (exists(/databases/$(database)/documents/verificacoes/$(uid))
-              && get(/databases/$(database)/documents/verificacoes/$(uid)).data.status == 'aprovada');
     }
     // Comercial: propostas de sócios e parcerias.
     function podeComercial() {
@@ -251,16 +236,6 @@ service cloud.firestore {
               || (ibge is int && uf is string
                   && (uf + string(ibge)).matches('^(RO11|AC12|AM13|RR14|PA15|AP16|TO17|MA21|PI22|CE23|RN24|PB25|PE26|AL27|SE28|BA29|MG31|ES32|RJ33|SP35|PR41|SC42|RS43|MS50|MT51|GO52|DF53)[0-9]{5}$')));
     }
-    // Endereço detalhado opcional (negócios e anúncios): CEP com 8 números e textos curtos.
-    function enderecoOk() {
-      let cep = request.resource.data.get('cep', null);
-      return (cep == null || cep == '' || (cep is string && cep.matches('^[0-9]{8}$')))
-          && textoAte('bairro', 60)
-          && textoAte('rua', 100)
-          && textoAte('numero', 10)
-          && textoAte('complemento', 60);
-    }
-
     // Lista opcional com no máximo N itens.
     function listaAte(campo, max) {
       return listaValorAte(request.resource.data.get(campo, null), max);
@@ -369,19 +344,7 @@ service cloud.firestore {
       return a < b ? a + '_' + b : b + '_' + a;
     }
 
-    // Conta com pelo menos 3 dias (usuarios.criadoEm é gravado no cadastro e não muda).
-    function contaAntiga(uid) {
-      let u = /databases/$(database)/documents/usuarios/$(uid);
-      return exists(u)
-          && get(u).data.get('criadoEm', null) is timestamp
-          && get(u).data.criadoEm < request.time - duration.value(3, 'd');
-    }
 
-    // Quem já escreveu na conversa entre a e b (conversas.falaram, cada um marca só o seu).
-    function falou(a, b, quem) {
-      let c = /databases/$(database)/documents/conversas/$(par(a, b));
-      return exists(c) && get(c).data.get('falaram', {}).get(quem, false) == true;
-    }
 
     // Conta desativada (ou com exclusão pedida): perfis_publicos.desativadaAte no futuro.
     function desativada(uid) {
@@ -413,9 +376,6 @@ service cloud.firestore {
       return r.ultimaEm == request.time && r.ultimoTipo == tipo;
     }
 
-    function donoDoNegocio(negocioId) {
-      return get(/databases/$(database)/documents/negocios/$(negocioId)).data.donoId;
-    }
 
 
     // =====================================================
@@ -428,10 +388,8 @@ service cloud.firestore {
                   && request.auth.uid == userId;
       // Dados pessoais (e-mail, telefone, nascimento): na equipe, só dono e moderação (LGPD: o mínimo necessário).
       allow read: if podeModerar();
-      // A equipe aprova ou recusa o selo de verificado.
-      allow update: if podeModerar() && (userId != request.auth.uid || papel() == 'dono')
-                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['verificado', 'solicitacaoVerificacao', 'verificacaoRespondidaEm'])
-                    && seloLiberado(userId);
+      // O selo de verificado (verificado, solicitacaoVerificacao, verificacaoRespondidaEm) só muda pelo servidor
+      // (função moderacao: moderação só com o pedido aprovado; dono também direto).
 
       // criadoEm é a data real do cadastro (conta antiga = pode avaliar/reclamar).
       allow create: if logado()
@@ -478,132 +436,24 @@ service cloud.firestore {
     // =====================================================
     match /perfis_publicos/{userId} {
 
-      // O @ exibido no perfil precisa estar reservado em nicknames/ pelo
-      // próprio usuário. getAfter enxerga a reserva feita na mesma transação
-      // (cadastro) ou numa escrita anterior (edição do perfil).
-      function nickDoDono() {
-        let d = request.resource.data;
-        return !('nickname' in d)
-            || d.nickname == null
-            || d.nickname == ''
-            || getAfter(/databases/$(database)/documents/nicknames/$(d.nickname)).data.uid == request.auth.uid;
-      }
-
-      // Trocou de @: o antigo tem que ser liberado na mesma gravação (ninguém guarda vários @).
-      function liberouNickAntigo() {
-        let antigo = resource.data.get('nickname', '');
-        return antigo == null || antigo == '' || antigo == request.resource.data.get('nickname', '')
-            || !existsAfter(/databases/$(database)/documents/nicknames/$(antigo));
-      }
-
-      function tamanhosOk() {
-        return textoAte('nome', 80)
-            && textoAte('bio', 400)
-            && textoAte('cidade', 80)
-            && localOk()
-            && listaAte('busca', 12)
-            && dataOuNulo('desativadaAte')
-            // "online agora": só a hora de agora (ou nada); antes dava para gravar uma data no futuro e ficar sempre online
-            && (request.resource.data.get('ultimoAcesso', null) == null
-                || request.resource.data.ultimoAcesso == request.time
-                || (resource != null && request.resource.data.ultimoAcesso == resource.data.get('ultimoAcesso', null)));
-      }
-
-      // Campos que o site grava no perfil público. Qualquer outro é recusado.
-      function camposPerfil() {
-        return ['uid', 'nome', 'nickname', 'cidade', 'uf', 'cidadeIbge', 'bio', 'fotoPerfil', 'fotoCapa',
-                'socialVisibilidade', 'duoCapa', 'ultimoAcesso', 'criadoEm', 'atualizadoEm',
-                'busca',   // palavras do nome e do @ (minúsculas, sem acento) para a busca de pessoas
-                'desativadaAte',   // conta desativada até esta data (ou exclusão pedida)
-                'atendimento'];    // negócios: horário, modo ausente e tempo médio de resposta
-      }
-
-      function opcoesOk() {
-        let d = request.resource.data;
-        return (!('socialVisibilidade' in d) || d.socialVisibilidade in ['todos', 'seguidores', 'amigos', 'ocultar'])
-            && (!('duoCapa' in d) || d.duoCapa in ['gaveta', 'gaveta-fixa', 'clicavel', 'foto', 'rosa', 'ocultar'])
-            && (!('nickname' in d) || valorTextoAte(d.nickname, 20))
-            && atendimentoOk();
-      }
-
-      // Faixa de horário "HH:MM-HH:MM" (00:00 a 23:59).
-      function faixaOk(v) {
-        return v is string && v.matches('^([01][0-9]|2[0-3]):[0-5][0-9]-([01][0-9]|2[0-3]):[0-5][0-9]$');
-      }
-      // Horário de cada dia da semana: lista com 7 textos, de domingo (0) a sábado (6),
-      // "HH:MM-HH:MM" ou "" (fechado). Uma expressão regular só confere a lista toda
-      // (uma por dia estourava o limite de 1.000 expressões por gravação).
-      function semanaOk(s) {
-        return s == null
-            || (s is list && s.size() == 7
-                && s.join(';').matches('^(([01][0-9]|2[0-3]):[0-5][0-9]-([01][0-9]|2[0-3]):[0-5][0-9])?(;(([01][0-9]|2[0-3]):[0-5][0-9]-([01][0-9]|2[0-3]):[0-5][0-9])?){6}$'));
-      }
-
-      // Atendimento (negócios): horário (resumo e por dia), pausa de almoço, aviso de
-      // ausência com data de volta e tempo médio de resposta.
-      function atendimentoOk() {
-        let a = request.resource.data.get('atendimento', null);
-        return a == null
-            || (a is map
-                && a.keys().hasOnly(['horario', 'semana', 'almoco', 'ausente', 'mensagem', 'volta', 'resposta'])
-                && (!('semana' in a) || semanaOk(a.semana))
-                && (!('almoco' in a) || a.almoco == null || faixaOk(a.almoco))
-                && (!('volta' in a) || a.volta == null || a.volta is timestamp)
-                && (!('ausente' in a) || a.ausente is bool)
-                && (!('mensagem' in a) || (a.mensagem is string && a.mensagem.size() <= 200))
-                && (!('horario' in a) || a.horario == null
-                    || (a.horario is map && a.horario.keys().hasOnly(['dias', 'inicio', 'fim'])
-                        && a.horario.dias is list && a.horario.dias.size() <= 7
-                        && a.horario.inicio is string && a.horario.inicio.size() == 5
-                        && a.horario.fim is string && a.horario.fim.size() == 5))
-                && (!('resposta' in a)
-                    || (a.resposta is map && a.resposta.keys().hasOnly(['media', 'n'])
-                        && a.resposta.media is number && a.resposta.media >= 0 && a.resposta.media <= 1440
-                        && a.resposta.n is int && a.resposta.n >= 0 && a.resposta.n <= 1000)));
-      }
-
-      // Foto nova precisa vir do próprio site (fotos antigas não travam a edição).
-      function fotosOk() {
-        return ((resource != null && !mudou().hasAny(['fotoPerfil'])) || campoFotoOk('fotoPerfil'))
-            && ((resource != null && !mudou().hasAny(['fotoCapa'])) || campoFotoOk('fotoCapa'));
-      }
+      // Nome, @, bio, cidade, fotos, privacidade do social, duo, atendimento e desativar a conta: só pelo servidor
+      // (função perfil, functions/perfil.js: confere cada campo, reserva o @ e calcula a busca). O selo e a
+      // suspensão também são do servidor (funções verificacao e moderacao).
 
       // Quem foi bloqueado não abre o perfil de quem bloqueou (a busca em lista continua
       // aberta a quem está logado, mas o perfil em si não carrega).
       allow get: if logado()
                  && (request.auth.uid == userId || !bloqueou(userId, request.auth.uid) || admin());
       allow list: if logado();
-      // A equipe marca o selo e esconde contas suspensas/banidas.
-      allow update: if podeModerar()
-                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['verificado', 'desativadaAte'])
-                    && dataOuNulo('desativadaAte')
-                    // o selo público só acende se a conta já tem o selo (dado pelas regras de usuarios)
-                    && (request.resource.data.get('verificado', false) != true
-                        || get(/databases/$(database)/documents/usuarios/$(userId)).data.get('verificado', false) == true);
 
-      allow create: if logado()
-                    && request.auth.uid == userId
-                    && request.resource.data.uid == userId
-                    && naoTocaCamposProtegidosNoCreate()
-                    && request.resource.data.keys().hasOnly(camposPerfil())
-                    && nickDoDono()
-                    && tamanhosOk()
-                    && opcoesOk()
-                    && fotosOk();
-
+      // A pessoa só grava o "online agora": a hora de agora ou nada (escondeu o online).
       allow update: if logado()
                     && request.auth.uid == userId
-                    && request.resource.data.uid == resource.data.uid
-                    && naoTocaCamposProtegidosNoUpdate()
-                    && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['nickname'])
-                        || (nickDoDono() && liberouNickAntigo()))
-                    && gravou().hasOnly(camposPerfil())
-                    && (!mudou().hasAny(['desativadaAte']) || !sancionado(request.auth.uid))
-                    && tamanhosOk()
-                    && opcoesOk()
-                    && fotosOk();
+                    && mudou().hasOnly(['ultimoAcesso'])
+                    && (request.resource.data.ultimoAcesso == request.time || request.resource.data.ultimoAcesso == null);
+      allow create: if false;
 
-      // Apagar o perfil público libera o @ na mesma gravação (antes o @ ficava preso para sempre).
+      // Apagar o perfil público libera o @ na mesma gravação (excluir a conta).
       allow delete: if logado()
                     && request.auth.uid == userId
                     && (resource.data.get('nickname', '') == ''
@@ -621,13 +471,8 @@ service cloud.firestore {
       allow get: if true;
       allow list: if logado();
 
-      // Só reserva o @ que o próprio perfil passa a usar na mesma gravação (sem guardar @ sobrando).
-      allow create: if logado()
-                    && request.auth.uid == request.resource.data.uid
-                    && nickname.matches('^[a-z0-9._]{3,20}$')
-                    && getAfter(/databases/$(database)/documents/perfis_publicos/$(request.auth.uid)).data.get('nickname', '') == nickname;
-
-      allow update: if false;
+      // Reservar e trocar o @ só pelo servidor (função perfil), junto com o perfil público.
+      allow create, update: if false;
 
       allow delete: if logado()
                     && request.auth.uid == resource.data.uid;
@@ -707,10 +552,22 @@ service cloud.firestore {
         };
       }
 
-      // Pedidos pendentes só são visíveis para os dois envolvidos.
+      // Social privado de verdade (09/12/2026): quem é de fora só lê o vínculo aceito com publico == true.
+      // publico só vira true se nenhum dos dois escolheu "Ninguém" (socialVisibilidade 'ocultar'); no duo, quem
+      // oculta o social mas deixa a rosinha no perfil continua mostrando o duo. Pedidos pendentes: só os dois.
+      function escondeSocial(u, duo) {
+        let p = /databases/$(database)/documents/perfis_publicos/$(u);
+        return exists(p) && get(p).data.get('socialVisibilidade', 'todos') == 'ocultar'
+          && (!duo || get(p).data.get('duoCapa', 'gaveta') == 'ocultar');
+      }
+      function publicoOk(d) {
+        return d.get('publico', false) is bool
+          && (d.get('publico', false) == false
+              || (!escondeSocial(d.participantes[0], d.tipoDe == 'duo') && !escondeSocial(d.participantes[1], d.tipoDe == 'duo')));
+      }
       allow read: if logado()
-                  && (resource.data.status == 'aceito'
-                      || request.auth.uid in resource.data.participantes);
+                  && (request.auth.uid in resource.data.participantes
+                      || (resource.data.status == 'aceito' && resource.data.get('publico', false) == true));
       allow read: if admin();
 
       allow create: if logado()
@@ -735,7 +592,16 @@ service cloud.firestore {
                     && resource.data.status == 'pendente'
                     && request.auth.uid == resource.data.para
                     && request.resource.data.status == 'aceito'
-                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'aceitoEm']);
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'aceitoEm', 'publico'])
+                    && publicoOk(request.resource.data);
+
+      // Qualquer um dos dois acerta o "publico" quando a privacidade de um deles muda (social-vis.js).
+      allow update: if logado()
+                    && resource.data.status == 'aceito'
+                    && request.auth.uid in resource.data.participantes
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['publico'])
+                    && request.resource.data.publico is bool
+                    && publicoOk(request.resource.data);
 
       // Memória do vínculo (Social, 16/11/2026): qualquer um dos dois põe a data em que se conheceram,
       // uma frase curta e marca que há um retrato dos dois (a foto fica em vinculos_retrato/{id}).
@@ -794,7 +660,7 @@ service cloud.firestore {
     match /vinculos_retrato/{id} {
       function vin() { return get(/databases/$(database)/documents/vinculos/$(id)).data; }
       function existe() { return exists(/databases/$(database)/documents/vinculos/$(id)); }
-      allow get: if logado() && existe() && (vin().status == 'aceito' || request.auth.uid in vin().participantes);
+      allow get: if logado() && existe() && (request.auth.uid in vin().participantes || (vin().status == 'aceito' && vin().get('publico', false) == true));
       allow list: if false;
       allow create, update: if logado() && emailOk() && existe()
                     && vin().status == 'aceito' && request.auth.uid in vin().participantes
@@ -812,105 +678,11 @@ service cloud.firestore {
     // Documento: negocios/{donoId}_{tipo}
     // =====================================================
     match /negocios/{id} {
-
-      // Campos que o site grava. Qualquer outro campo é recusado.
-      function camposNegocio() {
-        return ['donoId', 'tipo', 'nome', 'descricao', 'cidade', 'uf', 'cidadeIbge', 'bairro', 'rua', 'numero', 'complemento', 'cep',
-                'whatsapp', 'foto', 'fotos', 'itens',
-                'categoria', 'categorias', 'categoriaPersonalizada', 'criadoEm', 'atualizadoEm',
-                'precoDesde', 'horario', 'atendimento', 'dias', 'regiao', 'experiencia', 'diferenciais', 'pagamentos', 'cnh', 'veiculo',
-                'horaAbre', 'horaFecha', 'tempoMin', 'tempoMax', 'taxaEntrega', 'pedidoMinimo', 'opcoesEntrega',
-                'entrega', 'tipoAnunciante', 'creci',
-                'instagram', 'site', 'capa', 'cnpj', 'promocao', 'semana', 'geo',
-                'saude',       // perfil de Saúde: profissão, registro no conselho, especialidades, convênios...
-                'busca',       // palavras e começos de palavras para a busca nacional (busca.js), até 100
-                'principal',   // sem plano, só o perfil deste tipo fica no ar (o dono escolhe; o site esconde os outros)
-                'ocultoAte'];  // escondido enquanto a conta do dono estiver desativada
-      }
-
-      // Saúde: um mapa só, sempre com os 15 campos (o site grava todos), conferido com dois regex
-      // (gasta pouco do limite de 1.000 expressões: a gravação de um negócio completo já chega perto).
-      function saudeOk(s) {
-        return s.keys().hasOnly(['profissao', 'profissaoOutra', 'especialidades', 'registro', 'registroUf', 'rqe', 'modalidades',
-                                 'convenios', 'particular', 'valorConsulta', 'duracao', 'publico', 'idiomas', 'acessivel', 'formacao'])
-            && [s.profissao, s.profissaoOutra, s.registro, s.registroUf, s.rqe, s.formacao, s.modalidades.join(','), s.publico.join(','),
-                string(s.particular), string(s.acessivel), string(s.valorConsulta), string(s.duracao)].join('\n')
-                 .matches('^(medico|enfermeiro|tecEnfermagem|psicologo|veterinario|dentista|fisioterapeuta|nutricionista|fonoaudiologo|terapeutaOcupacional|farmaceutico|educadorFisico|cuidador|outros)\n[^\n]{0,40}\n[0-9A-Za-z./ -]{0,20}\n([A-Z]{2})?\n[0-9A-Za-z./-]{0,12}\n[^\n]{0,200}\n((consultorio|online|domicilio)(,(consultorio|online|domicilio)){0,2})?\n([a-z]{3,14}(,[a-z]{3,14}){0,5})?\n(true|false)\n(true|false)\n(null|[0-9]{1,5}([.][0-9]{1,2})?)\n(null|[1-9][0-9]{0,2})$')
-            && [s.especialidades.join('\n'), s.convenios.join('\n'), s.idiomas.join('\n')].join('\n').matches('^[^\n]{0,40}(\n[^\n]{0,40}){0,29}$');
-      }
-
-      // Promoção/cupom com prazo (até 62 dias): título, texto, código opcional (A-Z e 0-9).
-      function promocaoOk(p) {
-        return p is map
-            && p.keys().hasOnly(['titulo', 'texto', 'codigo', 'ate'])
-            && p.titulo is string && p.titulo.size() >= 3 && p.titulo.size() <= 60
-            && valorTextoAte(p.get('texto', ''), 200)
-            && (p.get('codigo', '') == '' || (p.codigo is string && p.codigo.matches('^[A-Z0-9]{3,20}$')))
-            && p.ate is timestamp && p.ate > request.time && p.ate < request.time + duration.value(62, 'd');
-      }
-
-      // Instagram (só o @, sem link), site (http/https, até 120) e CNPJ (14 números) num regex só;
-      // capa (foto do site); horário de cada dia (7 textos "HH:MM-HH:MM" ou "", domingo a sábado) e promoção.
-      // Só confere o que mudou: a gravação completa ficava perto do limite de 1.000 expressões.
-      function extrasNegocioOk() {
-        let d = request.resource.data;
-        let m = resource == null ? d.keys().toSet() : mudou();
-        return (!m.hasAny(['instagram', 'site', 'cnpj'])
-                || [d.get('instagram', ''), d.get('site', ''), d.get('cnpj', '')].join('\n')
-                     .matches('^[A-Za-z0-9._]{0,30}\n(https?://[^ \n]{3,112})?\n([0-9]{14})?$'))
-            && (!m.hasAny(['capa']) || fotoOk(d.get('capa', null)))
-            && (!m.hasAny(['semana']) || d.get('semana', null) == null
-                || (d.semana is list && d.semana.size() == 7
-                    && d.semana.join(';').matches('^(([01][0-9]|2[0-3]):[0-5][0-9]-([01][0-9]|2[0-3]):[0-5][0-9])?(;(([01][0-9]|2[0-3]):[0-5][0-9]-([01][0-9]|2[0-3]):[0-5][0-9])?){6}$')))
-            && (!m.hasAny(['promocao']) || d.get('promocao', null) == null || promocaoOk(d.promocao))
-            && (!m.hasAny(['geo']) || geoOk(d.get('geo', null)))
-            && (!m.hasAny(['saude']) || saudeOk(d.get('saude', null)))
-            && (!m.hasAny(['principal']) || d.get('principal', null) == null
-                || d.principal in ['servicos', 'delivery', 'lojinha', 'imoveis', 'saude', 'automotivo']);
-      }
-
-      function negocioOk() {
-        return textoAte('nome', 80)
-            && textoAte('descricao', 600)
-            && textoAte('cidade', 60)
-            && localOk()
-            && enderecoOk()
-            && textoAte('whatsapp', 20)
-            && textoAte('regiao', 100)
-            && textoAte('horario', 60)
-            && textoAte('categoriaPersonalizada', 30)
-            && listaAte('itens', 12)
-            && listaAte('fotos', 5)
-            && listaAte('busca', 100)
-            && dataOuNulo('ocultoAte')
-            && ((resource != null && !mudou().hasAny(['foto'])) || campoFotoOk('foto'))
-            && extrasNegocioOk();
-      }
-
+      // Criar e editar passam pela Cloud Function "negocios" (functions/negocios.js, 10/12/2026), que confere todos os
+      // campos (tamanhos, números, fotos do site, endereço, horário, promoção, Saúde e itens), a conta verificada e o
+      // banimento do programa. Aqui: ler, apagar o que é seu e esconder/devolver (guardar.js).
       allow get: if logado() && podeAbrir('donoId');
       allow list: if logado();
-
-      allow create: if logado()
-                    && emailOk()
-                    && request.resource.data.donoId == request.auth.uid
-                    && request.resource.data.tipo in ['servicos', 'delivery', 'lojinha', 'imoveis', 'saude', 'automotivo']
-                    && id == request.auth.uid + '_' + request.resource.data.tipo
-                    && request.resource.data.keys().hasOnly(camposNegocio())
-                    && naoTocaCamposProtegidosNoCreate()
-                    && !banidoDoPrograma(request.auth.uid, request.resource.data.tipo)
-                    && contaVerificada()
-                    && (request.resource.data.tipo != 'saude' || request.resource.data.get('saude', null) is map)
-                    && negocioOk();
-
-      allow update: if logado() && !ehEsqueleto()
-                    && emailOk()
-                    && resource.data.donoId == request.auth.uid
-                    && request.resource.data.donoId == resource.data.donoId
-                    && request.resource.data.tipo == resource.data.tipo
-                    && gravou().hasOnly(camposNegocio())
-                    && naoTocaCamposProtegidosNoUpdate()
-                    && travaModeracao()
-                    && negocioOk();
 
       // Esconder de verdade / devolver (guardar.js): quem pode é conferido em guardados.
       allow update: if logado() && (viraEsqueleto('negocios', id, 'donoId') || voltaDoGuardado('negocios', id));
@@ -929,70 +701,9 @@ service cloud.firestore {
     // Documento: anuncios/{id}
     // =====================================================
     match /anuncios/{id} {
-
-      function camposAnuncio() {
-        return ['donoId', 'tipo', 'ativo', 'titulo', 'finalidade', 'categoria', 'preco', 'condominio', 'iptu',
-                'quartos', 'suites', 'banheiros', 'vagas', 'area', 'andar', 'bairro', 'cidade', 'mobiliado',
-                'uf', 'cidadeIbge', 'rua', 'numero', 'complemento', 'cep',
-                'disponivel', 'hospedes', 'caracteristicas', 'condicoes', 'descricao', 'fotos', 'criadoEm', 'atualizadoEm',
-                'categoriaPersonalizada',  // tipo escrito pela pessoa quando escolhe "Outro" (Chácara, Galpão...)
-                'geo',                     // ponto do endereço (Perto de você)
-                'busca',                   // palavras para a busca nacional (busca.js), até 100
-                'ocultoAte'];
-      }
-
-      function anuncioOk() {
-        return textoAte('titulo', 100)
-            && textoAte('descricao', 1000)
-            && textoAte('cidade', 60)
-            && localOk()
-            && enderecoOk()
-            && textoAte('andar', 12)
-            && textoAte('disponivel', 20)
-            && textoAte('categoriaPersonalizada', 30)
-            && geoOk(request.resource.data.get('geo', null))
-            && listaAte('fotos', 5)
-            && listaAte('busca', 100)
-            && listaAte('caracteristicas', 20)
-            && listaAte('condicoes', 12)
-            && dataOuNulo('ocultoAte')
-            && numerosImovelOk(request.resource.data);
-      }
-      // Números do imóvel: número (ou vazio), nunca negativo e dentro do possível; escolhas só das listas do site.
-      function numAte(v, max) { return v == null || ((v is int || v is float) && v >= 0 && v <= max); }
-      function numerosImovelOk(d) {
-        return numAte(d.get('preco', null), 1000000000)
-            && numAte(d.get('condominio', null), 10000000) && numAte(d.get('iptu', null), 10000000)
-            && numAte(d.get('quartos', null), 100) && numAte(d.get('suites', null), 100)
-            && numAte(d.get('banheiros', null), 100) && numAte(d.get('vagas', null), 100)
-            && numAte(d.get('area', null), 10000000) && numAte(d.get('hospedes', null), 999)
-            && d.get('ativo', true) is bool && d.get('mobiliado', false) is bool
-            && d.get('finalidade', 'aluguel') in ['aluguel', 'venda', 'temporada']
-            && d.get('categoria', 'outros') in ['apartamento', 'casa', 'kitnet', 'terreno', 'comercial', 'outros'];
-      }
-
+      // Criar e editar passam pela Cloud Function "negocios" (ações anuncio e anuncioParcial).
       allow get: if logado() && podeAbrir('donoId');
       allow list: if logado();
-
-      allow create: if logado()
-                    && emailOk()
-                    && request.resource.data.donoId == request.auth.uid
-                    && request.resource.data.tipo in ['imovel']
-                    && !banidoDoPrograma(request.auth.uid, 'imoveis')
-                    && request.resource.data.keys().hasOnly(camposAnuncio())
-                    && naoTocaCamposProtegidosNoCreate()
-                    && contaVerificada()
-                    && anuncioOk();
-
-      allow update: if logado() && !ehEsqueleto()
-                    && emailOk()
-                    && resource.data.donoId == request.auth.uid
-                    && request.resource.data.donoId == resource.data.donoId
-                    && request.resource.data.tipo == resource.data.tipo
-                    && gravou().hasOnly(camposAnuncio())
-                    && naoTocaCamposProtegidosNoUpdate()
-                    && travaModeracao()
-                    && anuncioOk();
 
       // Esconder de verdade / devolver (guardar.js): quem pode é conferido em guardados.
       allow update: if logado() && (viraEsqueleto('anuncios', id, 'donoId') || voltaDoGuardado('anuncios', id));
@@ -1111,10 +822,9 @@ service cloud.firestore {
             && d.dados.diff(antes).affectedKeys().hasOnly(['ocultoAte', 'ocultoPelaEquipe', 'guardado'])
             && getAfter(itemRef(d)).data.get('guardado', false) == true;
       }
-      // Quem pode: a própria pessoa (conta desativada) ou a moderação (qualquer motivo).
+      // A equipe esconde pelo servidor (função moderacao); aqui só a própria pessoa (conta desativada).
       function quemGuardaOk(d) {
-        return (d.motivo == 'conta' && d.porEquipe == false && (d.dono == request.auth.uid || podeModerar()))
-            || (d.motivo in ['sancao', 'moderacao', 'sem_verif'] && d.porEquipe == true && podeModerar());
+        return d.motivo == 'conta' && d.porEquipe == false && d.dono == request.auth.uid;
       }
       allow get, list: if logado() && (resource.data.dono == request.auth.uid || admin());
       allow create: if logado()
@@ -1126,23 +836,19 @@ service cloud.firestore {
                     && request.resource.data.por is string && request.resource.data.em == request.time
                     && quemGuardaOk(request.resource.data)
                     && guardaOk(request.resource.data);
-      // Trocar o motivo/prazo: a moderação (qualquer um); a pessoa só o prazo do que ela mesma escondeu.
+      // Trocar o prazo: só a pessoa, do que ela mesma escondeu (a equipe muda pelo servidor).
       allow update: if logado()
-                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['motivo', 'porEquipe', 'ate', 'por', 'em'])
                     && (request.resource.data.ate == null || request.resource.data.ate is timestamp)
                     && request.resource.data.em == request.time
-                    && ((podeModerar() && request.resource.data.porEquipe == (request.resource.data.motivo != 'conta')
-                         && request.resource.data.motivo in ['conta', 'sancao', 'moderacao', 'sem_verif'])
-                        || (resource.data.dono == request.auth.uid && resource.data.motivo == 'conta'
-                            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ate', 'em'])));
-      // Sai quando o item volta igual (equipe; a pessoa: o da conta, ou o da suspensão que já acabou) ou foi apagado.
+                    && resource.data.dono == request.auth.uid && resource.data.motivo == 'conta'
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ate', 'em']);
+      // Sai quando o item volta igual (a pessoa: o da conta, ou o da suspensão que já acabou; a equipe pelo servidor) ou foi apagado.
       allow delete: if logado()
                     && ((!existsAfter(itemRef(resource.data)) && (resource.data.dono == request.auth.uid || admin()))
                         || (getAfter(itemRef(resource.data)).data == resource.data.dados
-                            && (podeModerar()
-                                || (resource.data.dono == request.auth.uid
-                                    && (resource.data.motivo == 'conta'
-                                        || (resource.data.motivo == 'sancao' && resource.data.ate != null && resource.data.ate < request.time))))));
+                            && resource.data.dono == request.auth.uid
+                            && (resource.data.motivo == 'conta'
+                                || (resource.data.motivo == 'sancao' && resource.data.ate != null && resource.data.ate < request.time))));
     }
 
     // =====================================================
@@ -1174,15 +880,8 @@ service cloud.firestore {
     match /programa_banidos/{id} {
       allow get: if logado() && (id.split('_')[0] == request.auth.uid || admin());
       allow list: if admin();
-      allow create, update: if podeModerar()
-                    && request.resource.data.keys().hasOnly(['uid', 'tipo', 'motivo', 'ate', 'por', 'em'])
-                    && request.resource.data.tipo in ['servicos', 'delivery', 'lojinha', 'imoveis', 'saude', 'automotivo', 'comunidade', 'entregas']
-                    && id == request.resource.data.uid + '_' + request.resource.data.tipo
-                    && request.resource.data.motivo is string && request.resource.data.motivo.size() >= 3 && request.resource.data.motivo.size() <= 300
-                    && (request.resource.data.get('ate', null) == null || request.resource.data.ate is timestamp)
-                    && request.resource.data.por == request.auth.uid
-                    && request.resource.data.em == request.time;
-      allow delete: if podeModerar();
+      // Banir de um programa só pelo servidor (função moderacao).
+      allow write: if false;
     }
 
     // =====================================================
@@ -1622,356 +1321,53 @@ service cloud.firestore {
 
 
     // =====================================================
-    // AVALIAÇÕES
-    //   n_{negocio}_{cliente}: cliente avalia o negócio — UMA por cliente em cada negócio
-    //   c_{negocio}_{cliente}: negócio avalia o cliente — UMA por cliente em cada negócio
-    //   d_{post}_{uid}       : alguém avalia uma publicação (1 vez por publicação)
-    //   p_{pedido}_c / _v    : modelo antigo (1 por pedido). Continuam valendo, mas não
-    //                          podem mais ser criados: pedir avaliação várias vezes para a
-    //                          mesma pessoa não gera notas extras.
-    // Para avaliar um negócio: e-mail confirmado, conta com 3 dias, os dois já escreveram
-    // na conversa, não é o dono e sem bloqueio. Quem tem vínculo aceito no Social (amigos,
-    // família...) também avalia: continua valendo uma avaliação por pessoa em cada negócio.
-    // n_ e c_ podem ser EDITADAS pelo autor (troca a nota no resumo, sem contar de novo).
+    // AVALIAÇÕES (só leitura: desde 09/12/2026 quem grava é o servidor, função "avaliacoes", functions/avaliacoes.js)
+    //   n_{negocio}_{cliente}: cliente avalia o negócio — UMA por cliente em cada negócio (pode editar)
+    //   c_{negocio}_{cliente}: negócio avalia o cliente — UMA por cliente em cada negócio (pode editar)
+    //   d_{post}_{uid} e p_{pedido}_c / _v: modelos antigos, só leitura.
+    // O servidor confere: e-mail confirmado, sem suspensão, conta com 3 dias, os dois escreveram na conversa, não é o
+    // dono, sem bloqueio e o pedido (atendimento confirmado) entre os dois; grava a avaliação e o resumo (notas/) juntos.
     // =====================================================
     match /avaliacoes/{id} {
-
-      function base() {
-        let d = request.resource.data;
-        return d.keys().hasOnly(['tipo', 'autorId', 'autorNome', 'autorFoto', 'alvoId', 'negocioId', 'pedidoId', 'postId', 'nota', 'comentario', 'chaves', 'criadoEm'])
-            && d.autorId == request.auth.uid
-            && d.nota is int && d.nota >= 1 && d.nota <= 5
-            && valorTextoAte(d.get('comentario', ''), 500)
-            && valorTextoAte(d.get('autorNome', ''), 80)
-            && fotoOk(d.get('autorFoto', ''))
-            // nome e foto de quem avalia = os do perfil público dele (antes vinham do celular e dava para mostrar outro nome)
-            && autorConfere(d, /databases/$(database)/documents/perfis_publicos/$(request.auth.uid))
-            && d.criadoEm == request.time;
-      }
-      function autorConfere(d, pp) {
-        return (d.get('autorNome', '') == '' && d.get('autorFoto', '') == '')
-            || (exists(pp) && d.get('autorNome', '') in ['', get(pp).data.get('nome', '')]
-                && d.get('autorFoto', '') in ['', get(pp).data.get('fotoPerfil', '')]);
-      }
-
-      function resumoAtualizado(chave) {
-        return getAfter(/databases/$(database)/documents/notas/$(chave)).data.ultima == id;
-      }
-
-      // "Atendimento confirmado": pedido real entre os dois, do mesmo negócio.
-      function pedidoOk(d, cliente, negocioId) {
-        return !('pedidoId' in d)
-            || (get(/databases/$(database)/documents/pedidos/$(d.pedidoId)).data.clienteId == cliente
-                && get(/databases/$(database)/documents/pedidos/$(d.pedidoId)).data.negocioId == negocioId);
-      }
-
-      function doCliente() {
-        let d = request.resource.data;
-        let dono = donoDoNegocio(d.negocioId);
-        let eu = request.auth.uid;
-        return id == 'n_' + d.negocioId + '_' + eu
-            && d.alvoId == dono
-            && dono != eu
-            && d.chaves == ['neg_' + d.negocioId]
-            && contaAntiga(eu)
-            && falou(eu, dono, eu)
-            && falou(eu, dono, dono)
-            && !bloqueioEntre(eu, dono)
-            && pedidoOk(d, eu, d.negocioId)
-            && resumoAtualizado('neg_' + d.negocioId);
-      }
-
-      function doVendedor() {
-        let d = request.resource.data;
-        let eu = request.auth.uid;
-        return id == 'c_' + d.negocioId + '_' + d.alvoId
-            && donoDoNegocio(d.negocioId) == eu
-            && d.alvoId != eu
-            && d.chaves == ['cli_' + d.alvoId]
-            && falou(eu, d.alvoId, eu)
-            && falou(eu, d.alvoId, d.alvoId)
-            && !bloqueioEntre(eu, d.alvoId)
-            && pedidoOk(d, d.alvoId, d.negocioId)
-            && resumoAtualizado('cli_' + d.alvoId);
-      }
-
-      function daPublicacao() {
-        let d = request.resource.data;
-        let post = get(/databases/$(database)/documents/diario/$(d.postId)).data;
-        return id == 'd_' + d.postId + '_' + request.auth.uid
-            && post.autorId != request.auth.uid
-            && d.alvoId == post.autorId
-            && d.chaves == ['post_' + d.postId, 'pub_' + post.autorId]
-            && resumoAtualizado('post_' + d.postId)
-            && resumoAtualizado('pub_' + post.autorId);
-      }
-
       allow read: if logado();
-
-      allow create: if logado()
-                    && emailOk()
-                    && base()
-                    && ((request.resource.data.tipo == 'negocio' && doCliente())
-                        || (request.resource.data.tipo == 'cliente' && doVendedor())
-                        || (request.resource.data.tipo == 'publicacao' && daPublicacao()));
-
-      // Edição de n_ / c_ pelo próprio autor: só nota, comentário e (uma vez) o pedido confirmado.
-      allow update: if logado()
-                    && emailOk()
-                    && resource.data.autorId == request.auth.uid
-                    && (id.matches('^n_.*') || id.matches('^c_.*'))
-                    && mudou().hasOnly(['nota', 'comentario', 'atualizadoEm', 'pedidoId'])
-                    && request.resource.data.nota is int && request.resource.data.nota >= 1 && request.resource.data.nota <= 5
-                    && valorTextoAte(request.resource.data.get('comentario', ''), 500)
-                    && request.resource.data.atualizadoEm == request.time
-                    && (!mudou().hasAny(['pedidoId'])
-                        || (!('pedidoId' in resource.data)
-                            && pedidoOk(request.resource.data, id.matches('^n_.*') ? request.auth.uid : resource.data.alvoId, resource.data.negocioId)))
-                    && !bloqueioEntre(request.auth.uid, resource.data.alvoId)
-                    // nota mudou: o resumo precisa trocar a nota antiga pela nova NESTA mesma gravação
-                    && (request.resource.data.nota == resource.data.nota
-                        || (getAfter(/databases/$(database)/documents/notas/$(resource.data.chaves[0])).data.ultima == id
-                            && getAfter(/databases/$(database)/documents/notas/$(resource.data.chaves[0])).data.soma
-                               == get(/databases/$(database)/documents/notas/$(resource.data.chaves[0])).data.soma
-                                  - resource.data.nota + request.resource.data.nota));
-
-      allow delete: if false;
+      allow write: if false;
     }
 
 
     // =====================================================
-    // RESUMO DAS NOTAS (média e quantas de cada estrela)
-    //   neg_{negocioId} · cli_{uid} · pub_{uid} · post_{postId}
-    // Só aceita somar exatamente a avaliação nova gravada junto.
+    // RESUMO DAS NOTAS (média e quantas de cada estrela): neg_{negocioId} · cli_{uid} · pub_{uid} · post_{postId}
+    // Só o servidor grava, junto com cada avaliação.
     // =====================================================
     match /notas/{chave} {
-
-      function caminhoNova() {
-        return /databases/$(database)/documents/avaliacoes/$(request.resource.data.ultima);
-      }
-
-      function avaliacaoNova() {
-        return request.resource.data.ultima is string
-            && !exists(caminhoNova())
-            && existsAfter(caminhoNova())
-            && getAfter(caminhoNova()).data.autorId == request.auth.uid
-            && chave in getAfter(caminhoNova()).data.chaves;
-      }
-
-      function estrela() {
-        return 'n' + string(getAfter(caminhoNova()).data.nota);
-      }
-
       allow read: if logado();
-
-      allow create: if logado()
-                    && avaliacaoNova()
-                    && request.resource.data.keys().hasOnly(['total', 'soma', 'n1', 'n2', 'n3', 'n4', 'n5', 'ultima', 'atualizadoEm'])
-                    && request.resource.data.keys().hasAll(['total', 'soma', 'n1', 'n2', 'n3', 'n4', 'n5', 'ultima'])
-                    && request.resource.data.total == 1
-                    && request.resource.data.soma == getAfter(caminhoNova()).data.nota
-                    && request.resource.data[estrela()] == 1
-                    && request.resource.data.n1 + request.resource.data.n2 + request.resource.data.n3
-                       + request.resource.data.n4 + request.resource.data.n5 == 1;
-
-      allow update: if logado()
-                    && avaliacaoNova()
-                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['total', 'soma', 'ultima', 'atualizadoEm', estrela()])
-                    && request.resource.data.total == resource.data.total + 1
-                    && request.resource.data.soma == resource.data.soma + getAfter(caminhoNova()).data.nota
-                    && request.resource.data[estrela()] == resource.data.get(estrela(), 0) + 1;
-
-      // Edição de uma avaliação n_/c_: troca a nota antiga pela nova (o total não muda).
-      function edicao() {
-        let antes = get(caminhoNova()).data;
-        let depois = getAfter(caminhoNova()).data;
-        return request.resource.data.ultima is string
-            && exists(caminhoNova())
-            && depois.autorId == request.auth.uid
-            && chave in depois.chaves
-            && antes.nota != depois.nota
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['soma', 'ultima', 'atualizadoEm', 'n' + string(antes.nota), 'n' + string(depois.nota)])
-            && request.resource.data.total == resource.data.total
-            && request.resource.data.soma == resource.data.soma - antes.nota + depois.nota
-            && resource.data.get('n' + string(antes.nota), 0) >= 1
-            && request.resource.data['n' + string(antes.nota)] == resource.data.get('n' + string(antes.nota), 0) - 1
-            && request.resource.data['n' + string(depois.nota)] == resource.data.get('n' + string(depois.nota), 0) + 1;
-      }
-
-      allow update: if logado() && edicao();
-
-      allow delete: if false;
+      allow write: if false;
     }
 
 
     // =====================================================
-    // RECLAMAÇÕES: resposta pública do negócio
-    // Reclamação = avaliação de negócio com nota 1 ou 2 (avaliacoes/{id}).
-    // reclamacoes/{id da avaliação}: o negócio avaliado responde uma vez
-    // (pode editar o texto) e o cliente que reclamou marca como resolvida.
+    // RECLAMAÇÕES: resposta pública do negócio às avaliações de 1–2 estrelas (reclamacoes/{id da avaliação}).
+    // O negócio responde (e corrige) e o cliente marca como resolvida pelo servidor (função "avaliacoes").
     // =====================================================
     match /reclamacoes/{avalId} {
-
       allow read: if logado();
-
-      function aval() {
-        return get(/databases/$(database)/documents/avaliacoes/$(avalId)).data;
-      }
-
-      function respostaOk(d) {
-        return d.texto is string && d.texto.size() >= 2 && d.texto.size() <= 1000;
-      }
-
-      allow create: if logado()
-                    && emailOk()
-                    && exists(/databases/$(database)/documents/avaliacoes/$(avalId))
-                    && aval().tipo == 'negocio'
-                    && aval().nota <= 2
-                    && aval().alvoId == request.auth.uid
-                    && request.resource.data.keys().hasOnly(['texto', 'autorId', 'criadoEm'])
-                    && request.resource.data.autorId == request.auth.uid
-                    && respostaOk(request.resource.data)
-                    && request.resource.data.criadoEm == request.time;
-
-      allow update: if logado()
-                    && emailOk()
-                    && request.resource.data.autorId == resource.data.autorId
-                    && (
-                      // o negócio corrige a resposta
-                      (resource.data.autorId == request.auth.uid
-                        && mudou().hasOnly(['texto', 'editadoEm'])
-                        && respostaOk(request.resource.data)
-                        && request.resource.data.editadoEm == request.time)
-                      ||
-                      // o cliente que reclamou marca como resolvida (ou não)
-                      (aval().autorId == request.auth.uid
-                        && mudou().hasOnly(['resolvido', 'resolvidoEm'])
-                        && request.resource.data.resolvido is bool
-                        && request.resource.data.resolvidoEm == request.time)
-                    );
-
-      allow delete: if false;
+      allow write: if false;
     }
 
 
     // =====================================================
-    // RECLAMAÇÕES ABERTAS PELO CLIENTE (separadas da nota)
-    // queixas/{negocioId}_{cliente}: uma por cliente em cada negócio.
-    //   - abrir: e-mail confirmado, conta com 3 dias, já mandou mensagem ao negócio
-    //     (o negócio não precisa ter respondido) e dentro da cota (cotas/{uid}).
-    //   - o dono do negócio responde (pode corrigir a resposta);
-    //   - só o cliente marca como resolvida; resolvida, pode reabrir (conta na cota).
-    //   - ninguém apaga.
-    // cotas/{uid}: no máximo 3 reclamações a cada 30 dias (janela que começa na primeira).
+    // RECLAMAÇÕES ABERTAS PELO CLIENTE (separadas da nota): queixas/{negocioId}_{cliente}, uma por cliente em cada
+    // negócio. Abrir/reabrir (com a cota de 3 a cada 30 dias em cotas/{uid}), responder e resolver passam pelo servidor
+    // (função "avaliacoes"), que confere e-mail, conta com 3 dias, mensagem ao negócio, bloqueio e cota. Ninguém apaga.
     // =====================================================
     match /queixas/{id} {
-
-      function motivoOk(m) {
-        return m in ['atraso', 'qualidade', 'cobranca', 'ausencia', 'atendimento', 'golpe', 'outro'];
-      }
-
-      function relatoOk(d) {
-        return motivoOk(d.motivo)
-            && d.texto is string && d.texto.size() >= 20 && d.texto.size() <= 1000
-            && fotoOk(d.get('foto', ''));
-      }
-
-      // A cota foi atualizada nesta mesma gravação.
-      function contou() {
-        return getAfter(/databases/$(database)/documents/cotas/$(request.auth.uid)).data.ultimaEm == request.time;
-      }
-
       allow read: if logado();
-
-      allow create: if logado()
-                    && emailOk()
-                    && request.resource.data.keys().hasOnly(['negocioId', 'alvoId', 'autorId', 'autorNome', 'negocioNome', 'tipo', 'motivo', 'texto', 'foto',
-                                                              'status', 'abertaEm', 'criadoEm', 'aberturas', 'resposta', 'respondidaEm', 'resolvidaEm'])
-                    && request.resource.data.autorId == request.auth.uid
-                    && id == request.resource.data.negocioId + '_' + request.auth.uid
-                    && request.resource.data.alvoId == donoDoNegocio(request.resource.data.negocioId)
-                    && request.resource.data.alvoId != request.auth.uid
-                    && request.resource.data.tipo in ['servicos', 'delivery', 'lojinha', 'imoveis', 'saude', 'automotivo']
-                    && relatoOk(request.resource.data)
-                    && valorTextoAte(request.resource.data.get('autorNome', ''), 80)
-                    && valorTextoAte(request.resource.data.get('negocioNome', ''), 80)
-                    && request.resource.data.status == 'aberta'
-                    && request.resource.data.aberturas == 1
-                    && request.resource.data.get('resposta', null) == null
-                    && request.resource.data.get('respondidaEm', null) == null
-                    && request.resource.data.get('resolvidaEm', null) == null
-                    && request.resource.data.criadoEm == request.time
-                    && request.resource.data.abertaEm == request.time
-                    && contaAntiga(request.auth.uid)
-                    && falou(request.auth.uid, request.resource.data.alvoId, request.auth.uid)
-                    && contou();
-
-      allow update: if logado()
-                    && emailOk()
-                    && request.resource.data.autorId == resource.data.autorId
-                    && request.resource.data.alvoId == resource.data.alvoId
-                    && request.resource.data.negocioId == resource.data.negocioId
-                    && (
-                      // o negócio responde ou corrige a resposta (enquanto está aberta)
-                      (resource.data.alvoId == request.auth.uid
-                        && resource.data.status == 'aberta'
-                        && mudou().hasOnly(['resposta', 'respondidaEm'])
-                        && request.resource.data.resposta is string
-                        && request.resource.data.resposta.size() >= 2 && request.resource.data.resposta.size() <= 1000
-                        && request.resource.data.respondidaEm == request.time)
-                      ||
-                      // o cliente marca como resolvida
-                      (resource.data.autorId == request.auth.uid
-                        && resource.data.status == 'aberta'
-                        && mudou().hasOnly(['status', 'resolvidaEm'])
-                        && request.resource.data.status == 'resolvida'
-                        && request.resource.data.resolvidaEm == request.time)
-                      ||
-                      // o cliente reabre (com relato novo), contando na cota
-                      (resource.data.autorId == request.auth.uid
-                        && resource.data.status == 'resolvida'
-                        && mudou().hasOnly(['motivo', 'texto', 'foto', 'status', 'abertaEm', 'aberturas', 'resposta', 'respondidaEm', 'resolvidaEm'])
-                        && relatoOk(request.resource.data)
-                        && request.resource.data.status == 'aberta'
-                        && request.resource.data.abertaEm == request.time
-                        && request.resource.data.aberturas == resource.data.get('aberturas', 1) + 1
-                        && request.resource.data.get('resposta', null) == null
-                        && request.resource.data.get('respondidaEm', null) == null
-                        && request.resource.data.get('resolvidaEm', null) == null
-                        && contou())
-                    );
-
-      allow delete: if false;
+      allow write: if false;
     }
 
     match /cotas/{uid} {
-
       allow read: if logado() && request.auth.uid == uid;
       allow read: if admin();
-
-      // Janela nova (primeira vez ou a anterior já passou de 30 dias): começa agora com 1.
-      // Dentro da janela: soma 1, até 3.
-      allow create: if logado()
-                    && request.auth.uid == uid
-                    && request.resource.data.keys().hasOnly(['inicio', 'n', 'ultimaEm'])
-                    && request.resource.data.inicio == request.time
-                    && request.resource.data.n == 1
-                    && request.resource.data.ultimaEm == request.time;
-
-      allow update: if logado()
-                    && request.auth.uid == uid
-                    && request.resource.data.keys().hasOnly(['inicio', 'n', 'ultimaEm'])
-                    && request.resource.data.ultimaEm == request.time
-                    && ((resource.data.inicio < request.time - duration.value(30, 'd')
-                         && request.resource.data.inicio == request.time
-                         && request.resource.data.n == 1)
-                        ||
-                        (resource.data.inicio >= request.time - duration.value(30, 'd')
-                         && request.resource.data.inicio == resource.data.inicio
-                         && request.resource.data.n == resource.data.n + 1
-                         && request.resource.data.n <= 3));
-
-      allow delete: if false;
+      allow write: if false;
     }
 
 
@@ -1997,13 +1393,7 @@ service cloud.firestore {
 
       allow get: if logado() && resource.data.autorId == request.auth.uid;
       allow read: if admin();
-      // A equipe registra a análise e quem assumiu o caso (para ninguém fazer o mesmo trabalho).
-      allow update: if podeModerar()
-                    && mudou().hasOnly(['status', 'acao', 'nota', 'analisadaEm', 'analisadaPor', 'responsavel', 'responsavelNome', 'assumidoEm'])
-                    && request.resource.data.status in ['nova', 'em_analise', 'resolvida', 'descartada']
-                    && (!mudou().hasAny(['status', 'acao', 'nota', 'analisadaEm', 'analisadaPor']) || request.resource.data.analisadaPor == request.auth.uid)
-                    && responsavelOk()
-                    && valorTextoAte(request.resource.data.get('nota', ''), 1000);
+      // A análise e quem assumiu o caso: só pelo servidor (função moderacao, que confere o papel e registra).
 
       allow create: if logado()
                     && emailOk()
@@ -2049,29 +1439,10 @@ service cloud.firestore {
     }
 
     match /sancoes/{uid} {
-      // O histórico só ganha uma entrada no fim (com 50, a mais antiga sai): ninguém reescreve o que já aconteceu.
-      function historicoSoCresce() {
-        let a = resource == null ? [] : resource.data.get('historico', []);
-        let n = request.resource.data.get('historico', []);
-        return a.size() == 0 ? n.size() <= 1
-             : (n.size() == a.size() + 1 && n[0:a.size()] == a)
-               || (a.size() == 50 && n.size() == 50 && n[0:49] == a[1:50]);
-      }
       allow get: if logado() && request.auth.uid == uid;
       allow read: if admin();
-      // Quem é da equipe só recebe (ou perde) sanção pelas mãos de um dono: um moderador não suspende o dono nem
-      // apaga a própria sanção.
-      allow create, update: if podeModerar() && (papel() == 'dono' || !exists(/databases/$(database)/documents/admins/$(uid)))
-                    && request.resource.data.keys().hasOnly(['tipo', 'motivo', 'ate', 'por', 'em', 'historico'])
-                    && request.resource.data.tipo in ['suspensao', 'banimento']
-                    && valorTextoAte(request.resource.data.get('motivo', ''), 500)
-                    && (request.resource.data.tipo == 'banimento' || request.resource.data.ate is timestamp)
-                    && request.resource.data.por == request.auth.uid
-                    && request.resource.data.em == request.time
-                    && listaAte('historico', 50)
-                    && historicoSoCresce();
-      // Apagar a sanção (e o histórico junto): só os donos. O painel tira a sanção gravando "removida" no histórico.
-      allow delete: if podeModerar() && papel() == 'dono';
+      // Sanções só pelo servidor (função moderacao: confere o papel, guarda o histórico, esconde o conteúdo e registra).
+      allow write: if false;
     }
 
     match /avisos/{id} {
@@ -2111,45 +1482,10 @@ service cloud.firestore {
       allow delete: if podeModerar();
     }
 
-    // Chamados em andamento de cada pessoa (limite de 3). Entra um chamado dela que não está encerrado; sai só um encerrado
-    // (ou que não existe mais). A equipe mexe à vontade.
-    match /suporte_abertos/{uid} {
-      function ab() { return request.resource.data; }
-      function antes() { return resource == null ? [] : resource.data.ids; }
-      function chRef() { return /databases/$(database)/documents/suporte/$(ab().ultimo); }
-      allow read: if logado() && (uid == request.auth.uid || admin());
-      allow create, update: if logado() && uid == request.auth.uid
-                    && ab().keys().hasOnly(['ids', 'ultimo', 'acao', 'atualizadoEm'])
-                    && ab().ids is list && ab().ids.size() <= 20
-                    && ab().ultimo is string && ab().ultimo.size() >= 1 && ab().ultimo.size() <= 40
-                    && ab().atualizadoEm == request.time
-                    && ((ab().acao == 'entrou'
-                         && ab().ids.size() == antes().size() + 1 && ab().ids.hasAll(antes())
-                         && ab().ultimo in ab().ids && !(ab().ultimo in antes())
-                         && existsAfter(chRef()) && getAfter(chRef()).data.uid == request.auth.uid && getAfter(chRef()).data.status != 'fechado')
-                     || (ab().acao == 'saiu'
-                         && ab().ids.size() == antes().size() - 1 && antes().hasAll(ab().ids)
-                         && ab().ultimo in antes() && !(ab().ultimo in ab().ids)
-                         && (!existsAfter(chRef()) || getAfter(chRef()).data.status == 'fechado')));
-      allow write: if admin();
-    }
-
     match /suporte/{id} {
       function camposChamado() {
         return ['uid', 'nome', 'email', 'assunto', 'categoria', 'status', 'criadoEm', 'atualizadoEm', 'ultimaDe', 'atendidoPor', 'responsavel', 'responsavelNome', 'assumidoEm',
                 'prioridade', 'escalonadoPara', 'primeiraRespostaEm'];
-      }
-      // Suporte nacional (suporte-fila.js): golpe = urgente; pagamento, contestação ou plano Pro/Premium = alta; o resto = normal.
-      // Quem abre não escolhe ser urgente: a prioridade tem que bater com o assunto (ou com o plano da conta).
-      function prioridadeOk(d) {
-        let p = d.get('prioridade', 'normal');
-        // golpe e Help (sos) entram SEMPRE como urgentes (o site grava assim; ninguém joga um golpe para a fila normal)
-        return d.categoria in ['golpe', 'sos'] ? p == 'urgente'
-            : p == 'normal'
-            || (p == 'alta' && (d.categoria in ['pagamento', 'contestacao']
-                || (exists(/databases/$(database)/documents/planos/$(request.auth.uid))
-                    && get(/databases/$(database)/documents/planos/$(request.auth.uid)).data.plano in ['pro', 'premium']
-                    && get(/databases/$(database)/documents/planos/$(request.auth.uid)).data.ate > request.time)));
       }
       // A equipe: prioridade, transferir de setor (categoria), escalar (moderação ou donos) e a hora da 1ª resposta.
       function filaEquipeOk(d) {
@@ -2158,32 +1494,10 @@ service cloud.firestore {
             && d.get('escalonadoPara', '') in ['', 'moderacao', 'donos']
             && (!mudou().hasAny(['primeiraRespostaEm']) || d.primeiraRespostaEm == request.time);
       }
-      // No máximo 3 chamados em andamento por pessoa (SOS fora): a lista suporte_abertos/{uid} muda na MESMA gravação
-      // e as regras dela só deixam tirar um chamado que já foi encerrado.
-      function abertosOk() {
-        let a = getAfter(/databases/$(database)/documents/suporte_abertos/$(request.auth.uid)).data;
-        return a.acao == 'entrou' && a.ultimo == id && a.ids.size() <= 3;
-      }
       allow read: if logado() && resource.data.uid == request.auth.uid;
       allow read: if admin();
-      // Abrir chamado: não exige e-mail confirmado nem conta livre (quem foi suspenso pode contestar).
-      allow create: if logado()
-                    && request.resource.data.keys().hasOnly(camposChamado())
-                    && request.resource.data.uid == request.auth.uid
-                    && request.resource.data.assunto is string && request.resource.data.assunto.size() >= 3 && request.resource.data.assunto.size() <= 120
-                    && request.resource.data.categoria in ['conta', 'pagamento', 'golpe', 'denuncia', 'contestacao', 'negocio', 'sugestao', 'outro', 'sos']
-                    && valorTextoAte(request.resource.data.get('nome', ''), 80)
-                    && valorTextoAte(request.resource.data.get('email', ''), 120)
-                    // o e-mail do chamado é o do login (a equipe responde para ele)
-                    && (request.resource.data.get('email', '') == '' || request.resource.data.email.lower() == request.auth.token.email.lower())
-                    // até 5 chamados novos por dia (ritmo/{uid}, na mesma gravação); SOS não tem limite
-                    && (request.resource.data.categoria == 'sos' || (ritmoOk('sup') && abertosOk()))
-                    && request.resource.data.status == 'aberto'
-                    && request.resource.data.criadoEm == request.time
-                    && request.resource.data.atualizadoEm == request.time
-                    && request.resource.data.ultimaDe == 'usuario'
-                    && prioridadeOk(request.resource.data)
-                    && !request.resource.data.keys().hasAny(['atendidoPor', 'responsavel', 'responsavelNome', 'assumidoEm', 'escalonadoPara', 'primeiraRespostaEm']);
+      // A pessoa abre, escreve, encerra e reabre o próprio chamado pelo servidor (função "suporte", functions/suporte.js:
+      // limite de 3 em andamento, 5 novos por dia, prioridade pelo assunto e pelo plano, e-mail do login).
       // A equipe abre uma conversa de suporte com qualquer pessoa ("Suporte Help Floripa"):
       // o chamado já nasce respondido, com a primeira mensagem da equipe gravada junto.
       allow create: if admin()
@@ -2205,18 +1519,10 @@ service cloud.firestore {
                             && request.resource.data.get('assumidoEm', null) == request.time
                             && valorTextoAte(request.resource.data.get('responsavelNome', ''), 80)))
                     && existsAfter(/databases/$(database)/documents/suporte/$(id)/mensagens/inicio);
-      allow update: if logado()
-                    && ((resource.data.uid == request.auth.uid
-                         && mudou().hasOnly(['status', 'atualizadoEm', 'ultimaDe'])
-                         && request.resource.data.status in ['aberto', 'fechado']
-                         && request.resource.data.ultimaDe == 'usuario'
-                         // reabrir um encerrado conta de novo no limite de 3
-                         && (resource.data.status != 'fechado' || request.resource.data.status == 'fechado'
-                             || resource.data.categoria == 'sos' || abertosOk()))
-                        || (admin()
-                         && mudou().hasOnly(['status', 'atualizadoEm', 'ultimaDe', 'atendidoPor', 'responsavel', 'responsavelNome', 'assumidoEm', 'primeiraRespostaEm'])
-                         && request.resource.data.status in ['aberto', 'respondido', 'fechado']
-                         && responsavelOk() && filaEquipeOk(request.resource.data)))
+      allow update: if admin()
+                    && mudou().hasOnly(['status', 'atualizadoEm', 'ultimaDe', 'atendidoPor', 'responsavel', 'responsavelNome', 'assumidoEm', 'primeiraRespostaEm'])
+                    && request.resource.data.status in ['aberto', 'respondido', 'fechado']
+                    && responsavelOk() && filaEquipeOk(request.resource.data)
                     && request.resource.data.atualizadoEm == request.time;
       // A equipe assume ou passa o chamado, troca a prioridade, transfere de setor ou escala (sem mexer na data da conversa).
       allow update: if admin()
@@ -2226,8 +1532,6 @@ service cloud.firestore {
 
       match /mensagens/{msgId} {
         function chamado() { return get(/databases/$(database)/documents/suporte/$(id)).data; }
-        // getAfter: o chamado e a primeira mensagem são gravados juntos (tudo ou nada).
-        function chamadoDepois() { return getAfter(/databases/$(database)/documents/suporte/$(id)).data; }
         // Anexo: foto (JPEG) ou PDF dentro da mensagem, ou um arquivo do Storage do Firebase (foto, vídeo ou PDF).
         function anexoOk(x) {
           return x is map
@@ -2239,12 +1543,11 @@ service cloud.firestore {
               && x.url.matches('^(data:(image/jpeg|application/pdf);base64,|https://firebasestorage[.]googleapis[.]com/v0/b/[^/]+/o/suporte%2F(' + request.auth.uid + '|equipe_[A-Za-z0-9]+)%2F).*');
         }
         allow read: if logado() && (chamado().uid == request.auth.uid || admin());
-        allow create: if logado()
-                      && (chamadoDepois().uid == request.auth.uid || admin())
+        // A pessoa escreve pelo servidor (função "suporte"); aqui só a equipe responde.
+        allow create: if admin()
                       && request.resource.data.keys().hasOnly(['autorId', 'equipe', 'texto', 'em', 'anexo'])
                       && request.resource.data.autorId == request.auth.uid
-                      // "equipe" (resposta oficial) só quem é da equipe; no próprio chamado, todos escrevem como usuário
-                      && (request.resource.data.equipe == false || (request.resource.data.equipe == true && admin()))
+                      && request.resource.data.equipe is bool
                       && request.resource.data.texto is string && request.resource.data.texto.size() <= 2000
                       // texto vazio só com anexo
                       && (request.resource.data.texto.size() >= 1 || 'anexo' in request.resource.data)
@@ -2280,49 +1583,10 @@ service cloud.firestore {
       allow delete: if admin();
     }
     match /verificacoes/{uid} {
-      function pedidoOk(d) {
-        return d.keys().hasOnly(['uid', 'categoria', 'nomeLegal', 'conhecidoComo', 'documentoTipo', 'documento', 'selfie', 'links', 'motivo', 'status', 'criadoEm', 'atualizadoEm'])
-            && d.uid == uid
-            && d.categoria is string && d.categoria.matches('^(pessoa|profissional|negocio|publica|organizacao)$')
-            && d.nomeLegal is string && d.nomeLegal.size() >= 5 && d.nomeLegal.size() <= 120
-            && valorTextoAte(d.get('conhecidoComo', ''), 80)
-            && d.documentoTipo is string && d.documentoTipo.matches('^(rg|cnh|passaporte|rne|cnpj)$')
-            && d.documento is string && d.documento.size() <= 700000 && d.documento.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$')
-            // Selfie segurando o documento: prova que quem pede é a pessoa do documento.
-            && d.selfie is string && d.selfie.size() <= 450000 && d.selfie.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$')
-            && (!('links' in d) || (d.links is list && d.links.size() <= 3
-                && d.links.join('\n').matches('^(https?://[^\\s]{3,192}(\nhttps?://[^\\s]{3,192}){0,2})?$')))
-            && valorTextoAte(d.get('motivo', ''), 500)
-            && d.status == 'pendente'
-            && d.criadoEm == request.time && d.atualizadoEm == request.time;
-      }
+      // Pedido do selo: só a pessoa e a moderação leem. Pedir, cancelar, analisar e decidir são pelo servidor
+      // (função verificacao), que confere tudo e apaga a foto do documento e a selfie na decisão.
       allow read: if (logado() && request.auth.uid == uid) || podeModerar();
-      // Pedir (ou pedir de novo depois de não aprovado ou cancelado).
-      allow create: if logado() && request.auth.uid == uid && pedidoOk(request.resource.data);
-      allow update: if logado() && request.auth.uid == uid
-                    && resource.data.status in ['recusada', 'cancelada']
-                    // recusado: pedir de novo só 30 dias depois da decisão (cancelado pela pessoa: na hora)
-                    && (resource.data.status == 'cancelada'
-                        || request.time > resource.data.get('analisadaEm', resource.data.atualizadoEm) + duration.value(30, 'd'))
-                    && pedidoOk(request.resource.data);
-      // Cancelar o próprio pedido (a foto do documento sai junto).
-      allow update: if logado() && request.auth.uid == uid
-                    && resource.data.status in ['pendente', 'em_analise']
-                    && request.resource.data.status == 'cancelada'
-                    && mudou().hasOnly(['status', 'atualizadoEm', 'documento', 'selfie'])
-                    && !('documento' in request.resource.data) && !('selfie' in request.resource.data)
-                    && request.resource.data.atualizadoEm == request.time;
-      // A moderação analisa e decide um pedido em aberto; ao aprovar ou recusar, a foto do documento é apagada.
-      // Ninguém da moderação decide o próprio pedido (só um dono).
-      allow update: if podeModerar() && (uid != request.auth.uid || papel() == 'dono')
-                    && resource.data.status in ['pendente', 'em_analise']
-                    && mudou().hasOnly(['status', 'motivoRecusa', 'analisadaPor', 'analisadaEm', 'documento', 'selfie', 'atualizadoEm'])
-                    && request.resource.data.status in ['em_analise', 'aprovada', 'recusada']
-                    && request.resource.data.analisadaPor == request.auth.uid
-                    && request.resource.data.analisadaEm == request.time && request.resource.data.atualizadoEm == request.time
-                    && (request.resource.data.status == 'em_analise' || (!('documento' in request.resource.data) && !('selfie' in request.resource.data)))
-                    && valorTextoAte(request.resource.data.get('motivoRecusa', ''), 500);
-      allow delete: if (logado() && request.auth.uid == uid) || podeModerar();
+      allow write: if false;
     }
 
     // Reporte de atendimento do suporte (só a moderação e os donos leem; o suporte não).
@@ -2349,17 +1613,7 @@ service cloud.firestore {
                         || (request.resource.data.tipo == 'usuario'
                          && admin()
                          && request.resource.data.alvoId == chamadoDe(request.resource.data.chamadoId).uid));
-      allow update: if podeModerar()
-                    && mudou().hasOnly(['status', 'nota', 'analisadaEm', 'analisadaPor', 'responsavel', 'responsavelNome', 'assumidoEm'])
-                    && request.resource.data.status in ['novo', 'em_analise', 'resolvido', 'descartado']
-                    // novo → em análise → resolvido/descartado (o que foi decidido não volta)
-                    && (request.resource.data.status == resource.data.status
-                        || (resource.data.status == 'novo' && request.resource.data.status != 'novo')
-                        || (resource.data.status == 'em_analise' && request.resource.data.status in ['resolvido', 'descartado']))
-                    && (!mudou().hasAny(['status', 'nota', 'analisadaEm', 'analisadaPor'])
-                        || (request.resource.data.analisadaPor == request.auth.uid && request.resource.data.analisadaEm == request.time))
-                    && responsavelOk()
-                    && valorTextoAte(request.resource.data.get('nota', ''), 1000);
+      // novo → em análise → resolvido/descartado: só pelo servidor (função moderacao).
       allow delete: if false;
     }
 
@@ -2378,151 +1632,22 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
-    // Planos dos negócios (Grátis + Plus, Pro e Premium, Pix manual). A pessoa cria o pedido (pendente) e pode
-    // cancelar; só os donos do site conferem o pagamento, marcam pago/recusado e ativam planos/{uid}.
+    // Planos dos negócios (Plus, Pro e Premium). Desde 09/12/2026 tudo passa pela Cloud Function "planos"
+    // (functions/planos.js): pedido com o preço da tabela, cancelar, condição especial/parceria e as ações do painel
+    // (só os donos do site), com registro e aviso gravados pelo servidor. Aqui só a leitura.
     match /planos_pedidos/{id} {
       allow read: if (logado() && resource.data.uid == request.auth.uid) || donoDoSite();
-      // Pagamento de uma negociação aprovada (negociacaoId = uid): plano, meses e valor iguais aos que o dono do site
-      // combinou, e só enquanto ela está esperando o pagamento.
-      function negociacaoPagavel(d) {
-        let n = get(/databases/$(database)/documents/planos_negociacoes/$(request.auth.uid)).data;
-        return d.negociacaoId == request.auth.uid
-            && n.status == 'aguardando_pagamento'
-            && d.plano == n.planoConcedido
-            && d.meses == n.meses
-            && d.valor == n.valorAcordado;
-      }
-      allow create: if logado() && emailOk()
-                    && request.resource.data.keys().hasOnly(['uid', 'nome', 'email', 'plano', 'meses', 'valor', 'txid', 'status', 'criadoEm', 'negociacaoId'])
-                    && request.resource.data.uid == request.auth.uid
-                    && request.resource.data.plano in ['plus', 'pro', 'premium']
-                    && request.resource.data.valor is number && request.resource.data.valor > 0
-                    && ('negociacaoId' in request.resource.data
-                        ? negociacaoPagavel(request.resource.data)
-                        : (request.resource.data.meses in [1, 3, 6, 12] && request.resource.data.valor <= 1000))
-                    && request.resource.data.txid is string && request.resource.data.txid.matches('^[A-Z0-9]{4,25}$')
-                    && valorTextoAte(request.resource.data.get('nome', ''), 80)
-                    && valorTextoAte(request.resource.data.get('email', ''), 120)
-                    && request.resource.data.status == 'pendente'
-                    && request.resource.data.criadoEm == request.time;
-      allow update: if logado() && resource.data.uid == request.auth.uid
-                    && resource.data.status == 'pendente'
-                    && mudou().hasOnly(['status'])
-                    && request.resource.data.status == 'cancelado';
-      allow update: if donoDoSite()
-                    && resource.data.status == 'pendente'
-                    && mudou().hasOnly(['status', 'decididoPor', 'decididoEm', 'motivo'])
-                    && request.resource.data.status in ['pago', 'recusado']
-                    && request.resource.data.decididoPor == request.auth.uid
-                    && request.resource.data.decididoEm == request.time
-                    && valorTextoAte(request.resource.data.get('motivo', ''), 300);
-      allow delete: if false;
+      allow write: if false;
     }
-    // Plano ativo da conta: público (selo e destaque); só os donos do site mudam.
-    // Primeiro acesso: a própria pessoa começa 30 dias grátis no plano que escolher (só se a conta nunca teve plano).
+    // Plano ativo da conta: público (selo e destaque).
     match /planos/{uid} {
-      function tiposPerfisOk(l) {
-        return l is list && l.size() >= 1 && l.size() <= 6
-            && l.join(',').matches('^(servicos|delivery|lojinha|imoveis|saude|automotivo)(,(servicos|delivery|lojinha|imoveis|saude|automotivo)){0,5}$');
-      }
       allow read: if logado();
-      // Os 30 dias grátis agora vêm junto com a primeira assinatura paga (o dono do site soma ao confirmar o Pix):
-      // ninguém grava o próprio plano.
-      allow create, update: if donoDoSite()
-                    && request.resource.data.keys().hasOnly(['plano', 'ate', 'ativadoEm', 'ativadoPor', 'pedidoId', 'negociacaoId', 'meses', 'teste', 'dias', 'tipos', 'semSelo'])
-                    && request.resource.data.plano in ['plus', 'pro', 'premium', 'gratis']
-                    // Plano combinado pode liberar só alguns perfis (tipos) e esconder o selo (semSelo).
-                    && (!('tipos' in request.resource.data) || tiposPerfisOk(request.resource.data.tipos))
-                    && request.resource.data.get('semSelo', false) is bool
-                    && (!('dias' in request.resource.data) || (request.resource.data.dias is int && request.resource.data.dias >= 1 && request.resource.data.dias <= 800))
-                    && request.resource.data.ate is timestamp
-                    && request.resource.data.ativadoPor == request.auth.uid
-                    && request.resource.data.ativadoEm == request.time;
-      allow delete: if donoDoSite();
+      allow write: if false;
     }
-    // Condição especial (baixa renda) ou parceria pelos planos: um pedido por pessoa (id = uid). A pessoa envia,
-    // cancela enquanto está aberto e pede de novo depois de decidido; só os donos do site leem e negociam.
-    // Condição especial: a pessoa diz qual documento prova a baixa renda (ou que manda depois), declara que é verdade e
-    // pode anexar a foto/PDF; o anexo sai do documento quando os donos decidem (ou quando ela cancela).
+    // Condição especial (baixa renda) ou parceria: um pedido por pessoa (id = uid); só ela e os donos do site leem.
     match /planos_negociacoes/{uid} {
-      function comprovanteOk(x) {
-        return x is map
-            && x.keys().hasOnly(['tipo', 'url', 'nome'])
-            && x.tipo in ['imagem', 'arquivo']
-            && valorTextoAte(x.get('nome', ''), 120)
-            && x.url is string && x.url.size() <= 750000
-            && x.url.matches('^(data:(image/jpeg|application/pdf);base64,|https://firebasestorage[.]googleapis[.]com/).*');
-      }
-      function respNegOk(d) {
-        return (d.get('responsavel', null) == null || d.responsavel is string)
-            && valorTextoAte(d.get('responsavelNome', ''), 80)
-            && (!('assumidoEm' in d) || d.assumidoEm == request.time || d.assumidoEm == resource.data.get('assumidoEm', null));
-      }
-      function pedidoNegOk() {
-        let d = request.resource.data;
-        return d.keys().hasOnly(['uid', 'nome', 'email', 'tipo', 'plano', 'valorProposto', 'contato', 'mensagem', 'status', 'criadoEm', 'comprovanteTipo', 'comprovante', 'declaracao', 'perfisPedidos', 'mesesPedidos'])
-          && (!('perfisPedidos' in d) || (d.perfisPedidos is int && d.perfisPedidos >= 1 && d.perfisPedidos <= 5))
-          && (!('mesesPedidos' in d) || (d.mesesPedidos is int && d.mesesPedidos >= 1 && d.mesesPedidos <= 12))
-          // Baixa renda: declaração + qual documento + o documento anexado (não dá mais para "mandar depois").
-          && (d.tipo != 'apoio' || (d.get('declaracao', false) == true
-              && d.get('comprovanteTipo', '') is string
-              && d.get('comprovanteTipo', '').matches('^(cadunico|bolsa|bpc|cnis|renda|desemprego|tarifa|mei|isento)$')
-              && 'comprovante' in d))
-          && (!('comprovante' in d) || (d.tipo == 'apoio' && comprovanteOk(d.comprovante)))
-          && d.uid == request.auth.uid && uid == request.auth.uid
-          && d.tipo in ['apoio', 'parceria']
-          && d.plano in ['plus', 'pro', 'premium']
-          && d.valorProposto is number && d.valorProposto >= 0 && d.valorProposto <= 1000
-          && d.mensagem is string && d.mensagem.size() >= 20 && d.mensagem.size() <= 1500
-          && valorTextoAte(d.get('contato', ''), 40)
-          && valorTextoAte(d.get('nome', ''), 80)
-          && valorTextoAte(d.get('email', ''), 120)
-          && d.status == 'novo'
-          && d.criadoEm == request.time;
-      }
       allow read: if (logado() && uid == request.auth.uid) || donoDoSite();
-      allow create: if logado() && emailOk() && pedidoNegOk();
-      // Pedir de novo: só depois que o anterior foi decidido ou cancelado (substitui o documento inteiro).
-      allow update: if logado() && emailOk() && uid == request.auth.uid
-                    && resource.data.status in ['aprovado', 'recusado', 'cancelado']
-                    && pedidoNegOk();
-      allow update: if logado() && uid == request.auth.uid
-                    && resource.data.status in ['novo', 'em_conversa', 'aguardando_pagamento']
-                    && mudou().hasOnly(['status', 'comprovante'])
-                    && !('comprovante' in request.resource.data)
-                    && request.resource.data.status == 'cancelado';
-      // Responsável pelo pedido (só os donos do site): assumir, passar ou liberar.
-      allow update: if donoDoSite()
-                    && mudou().hasOnly(['responsavel', 'responsavelNome', 'assumidoEm'])
-                    && respNegOk(request.resource.data);
-      allow update: if donoDoSite()
-                    && resource.data.status in ['novo', 'em_conversa']
-                    && mudou().hasOnly(['status', 'resposta', 'decididoPor', 'decididoEm', 'planoConcedido', 'meses', 'valorAcordado', 'comprovante', 'dias', 'tipos', 'semSelo', 'responsavel', 'responsavelNome'])
-                    && respNegOk(request.resource.data)
-                    && (!('tipos' in request.resource.data) || (request.resource.data.tipos is list && request.resource.data.tipos.size() <= 6 && request.resource.data.tipos.join(',').matches('^(servicos|delivery|lojinha|imoveis|saude|automotivo)(,(servicos|delivery|lojinha|imoveis|saude|automotivo)){0,5}$')))
-                    && request.resource.data.get('semSelo', false) is bool
-                    && (!('dias' in request.resource.data) || (request.resource.data.dias is int && request.resource.data.dias >= 1 && request.resource.data.dias <= 800))
-                    && request.resource.data.status in ['em_conversa', 'aprovado', 'aguardando_pagamento', 'recusado']
-                    && (request.resource.data.status == 'em_conversa' ? !mudou().hasAny(['comprovante']) : !('comprovante' in request.resource.data))
-                    && request.resource.data.decididoPor == request.auth.uid
-                    && request.resource.data.decididoEm == request.time
-                    && valorTextoAte(request.resource.data.get('resposta', ''), 600)
-                    // Aprovado com valor: fica esperando o pagamento (o plano só liga quando o Pix/cartão é confirmado).
-                    && (!(request.resource.data.status in ['aprovado', 'aguardando_pagamento'])
-                        || (request.resource.data.planoConcedido in ['plus', 'pro', 'premium']
-                            && request.resource.data.meses is int && request.resource.data.meses >= 1 && request.resource.data.meses <= 24
-                            && request.resource.data.valorAcordado is number && request.resource.data.valorAcordado >= 0 && request.resource.data.valorAcordado <= 5000
-                            && (request.resource.data.status == 'aprovado' || request.resource.data.valorAcordado > 0)));
-      // Esperando o pagamento: o dono do site confirma (pago, com o pedido) ou cancela a cobrança.
-      allow update: if donoDoSite()
-                    && resource.data.status == 'aguardando_pagamento'
-                    && mudou().hasOnly(['status', 'pedidoId', 'pagoEm', 'resposta', 'decididoPor', 'decididoEm'])
-                    && request.resource.data.status in ['aprovado', 'recusado']
-                    && (!('pedidoId' in request.resource.data) || request.resource.data.pedidoId is string)
-                    && request.resource.data.decididoPor == request.auth.uid
-                    && request.resource.data.decididoEm == request.time
-                    && valorTextoAte(request.resource.data.get('resposta', ''), 600);
-      allow delete: if false;
+      allow write: if false;
     }
 
     match /parcerias/{id} {
@@ -2907,16 +2032,13 @@ service cloud.firestore {
       function notaOk(d) {
         return d.nota is int && d.nota >= 1 && d.nota <= 5;
       }
-      // Cada nota muda junto o resumo da publicação (diario_notas/{postId}); as regras do resumo conferem a conta.
-      function resumoJunto(postId) {
-        let r = /databases/$(database)/documents/diario_notas/$(postId);
-        return existsAfter(r)
-            && getAfter(r).data.get('soma', 0) != (exists(r) ? get(r).data.get('soma', 0) : 0);
-      }
+      // O resumo da publicação (diario_notas/{postId}) é o servidor que sobe (functions/contadores.js), a partir das
+      // notas com srv: true.
 
       allow create: if logado()
                     && emailOk()
-                    && request.resource.data.keys().hasOnly(['postId', 'uid', 'postAutorId', 'nota', 'criadoEm', 'origem'])
+                    && request.resource.data.keys().hasOnly(['postId', 'uid', 'postAutorId', 'nota', 'criadoEm', 'origem', 'srv'])
+                    && request.resource.data.srv == true
                     && (!('origem' in request.resource.data) || request.resource.data.origem in ['principais', 'seguindo', 'amigos', 'perfil', 'link', 'tag', 'salvos'])
                     && request.resource.data.uid == request.auth.uid
                     && id == request.resource.data.postId + '_' + request.auth.uid
@@ -2925,21 +2047,18 @@ service cloud.firestore {
                     // pode dar estrelas na própria publicação ("se curtir")
                     && notaOk(request.resource.data)
                     && !bloqueioEntre(request.auth.uid, request.resource.data.postAutorId)
-                    && request.resource.data.criadoEm == request.time
-                    && resumoJunto(request.resource.data.postId);
+                    && request.resource.data.criadoEm == request.time;
 
       allow update: if logado()
                     && emailOk()
                     && resource.data.uid == request.auth.uid
-                    && mudou().hasOnly(['nota', 'atualizadoEm'])
+                    && mudou().hasOnly(['nota', 'atualizadoEm', 'srv'])
+                    && request.resource.data.get('srv', false) == true
                     && notaOk(request.resource.data)
-                    && request.resource.data.atualizadoEm == request.time
-                    && resumoJunto(resource.data.postId);
+                    && request.resource.data.atualizadoEm == request.time;
 
-      // Tirar a nota: tira junto do resumo. Publicação que já não existe: apaga sem resumo (limpeza de conta).
-      allow delete: if logado() && resource.data.uid == request.auth.uid
-                    && (resumoJunto(resource.data.postId)
-                        || !exists(/databases/$(database)/documents/diario/$(resource.data.postId)));
+      // Tirar a nota: o servidor desconta do resumo (nota de antes, sem srv, ganha a marca antes num update).
+      allow delete: if logado() && resource.data.uid == request.auth.uid;
     }
 
     // ===================================================
@@ -3112,14 +2231,12 @@ service cloud.firestore {
     // VOTOS DAS ENQUETES: enquete_votos/{alvo}_{uid} — alvo = tipo + "_" + itemId (tipo d = publicação, f = flash).
     // fimEm (opcional) = o mesmo fim da enquete; votar só até o fim.
     // Um voto por pessoa, sem trocar. A contagem fica dividida em 10 pedaços (enquete_contas/{alvo}_{fatia},
-    // ver abaixo): o voto leva a fatia (0–9) e o pedaço dela sobe +1 na MESMA gravação.
+    // ver abaixo): o voto leva a fatia (0–9) e srv: true, e o servidor sobe o pedaço (functions/contadores.js).
     // ===================================================
-    // A contagem da opção do voto sobe exatamente 1 no pedaço escolhido (votos públicos e anônimos).
-    function fatiaSobe(d) {
-      let pedaco = /databases/$(database)/documents/enquete_contas/$(d.alvo + '_' + string(d.fatia));
-      let k = 'n' + string(d.opcao);
-      return d.fatia is int && d.fatia >= 0 && d.fatia < 10
-          && getAfter(pedaco).data.get(k, 0) == (exists(pedaco) ? get(pedaco).data.get(k, 0) : 0) + 1;
+    // A contagem (enquete_contas/{alvo}_{fatia}) é o servidor que sobe (functions/contadores.js), a partir do voto
+    // com srv: true. fatia (0–9, opcional) = o pedaço escolhido pelo aparelho.
+    function votoSrvOk(d) {
+      return d.srv == true && (!('fatia' in d) || (d.fatia is int && d.fatia >= 0 && d.fatia < 10));
     }
     match /enquete_votos/{id} {
       // Em quem cada um votou: só a pessoa e o autor da enquete (autorId no voto, conferido na criação) e a moderação.
@@ -3131,7 +2248,7 @@ service cloud.firestore {
           ? /databases/$(database)/documents/diario/$(d.itemId)
           : /databases/$(database)/documents/stories/$(d.itemId);
         let e = get(doc).data.enquete;
-        return d.keys().hasOnly(['alvo', 'tipo', 'itemId', 'uid', 'opcao', 'fatia', 'fimEm', 'criadoEm', 'autorId'])
+        return d.keys().hasOnly(['alvo', 'tipo', 'itemId', 'uid', 'opcao', 'fatia', 'fimEm', 'criadoEm', 'autorId', 'srv'])
             && d.uid == request.auth.uid
             && d.get('autorId', get(doc).data.autorId) == get(doc).data.autorId
             && d.tipo in ['d', 'f']
@@ -3144,7 +2261,7 @@ service cloud.firestore {
             // depois do fim não dá mais para votar; o voto leva o fim junto (as notificações do resultado usam)
             && (!('fimEm' in e) || request.time < e.fimEm)
             && (!('fimEm' in d) || ('fimEm' in e && d.fimEm == e.fimEm))
-            && fatiaSobe(d);
+            && votoSrvOk(d);
       }
       // Voto único: depois de votar não dá para trocar nem tirar (a limpeza de contas apaga pelo servidor).
       allow create: if logado() && votoOk() && request.resource.data.criadoEm == request.time && !sancionado(request.auth.uid);
@@ -3153,7 +2270,7 @@ service cloud.firestore {
 
     // ===================================================
     // ENQUETE ANÔNIMA: o voto fica em enquete_anon/{alvo}_{uid} (ninguém lista; só a própria pessoa lê o dela)
-    // e a contagem nos mesmos pedaços enquete_contas/{alvo}_{fatia}, que sobem +1 na MESMA gravação do voto.
+    // e a contagem nos mesmos pedaços enquete_contas/{alvo}_{fatia}, que o servidor sobe a partir do voto.
     // Assim nem o autor da enquete sabe quem votou em quê.
     // ===================================================
     match /enquete_anon/{id} {
@@ -3163,7 +2280,7 @@ service cloud.firestore {
           ? /databases/$(database)/documents/diario/$(d.itemId)
           : /databases/$(database)/documents/stories/$(d.itemId);
         let e = get(doc).data.enquete;
-        return d.keys().hasOnly(['alvo', 'tipo', 'itemId', 'uid', 'opcao', 'fatia', 'fimEm', 'criadoEm'])
+        return d.keys().hasOnly(['alvo', 'tipo', 'itemId', 'uid', 'opcao', 'fatia', 'fimEm', 'criadoEm', 'srv'])
             && d.uid == request.auth.uid && d.criadoEm == request.time
             && d.tipo in ['d', 'f']
             && d.itemId is string && d.itemId.matches('^[A-Za-z0-9]{1,64}$')
@@ -3173,8 +2290,7 @@ service cloud.firestore {
             && e.get('anonima', false) == true
             && (!('fimEm' in e) || request.time < e.fimEm)
             && (!('fimEm' in d) || ('fimEm' in e && d.fimEm == e.fimEm))
-            // a contagem da opção sobe exatamente 1 junto com o voto
-            && fatiaSobe(d);
+            && votoSrvOk(d);
       }
       allow get: if logado() && id.matches('.*_' + request.auth.uid);
       // listar só os próprios votos (o resultado chega nas notificações de quem votou)
@@ -3182,30 +2298,12 @@ service cloud.firestore {
       allow create: if logado() && !sancionado(request.auth.uid) && votoAnonOk();
       allow update, delete: if false;
     }
-    // CONTAGEM DAS ENQUETES em 10 pedaços: enquete_contas/{alvo}_{fatia} = { n0..n3 } (fatia 0–9). Cada voto sobe
-    // 1 pedaço sorteado: um documento só aguentava ~1 voto por segundo; assim a enquete aguenta ~10× mais, e ler o
-    // resultado custa no máximo 10 leituras, com quantos votos for. Só sobe junto com o voto de quem grava
-    // (público em enquete_votos ou anônimo em enquete_anon), na fatia do voto, +1 na opção dele.
+    // CONTAGEM DAS ENQUETES em 10 pedaços: enquete_contas/{alvo}_{fatia} = { n0..n3 } (fatia 0–9). Ler o resultado
+    // custa no máximo 10 leituras, com quantos votos for. Quem sobe é o servidor (functions/contadores.js).
     match /enquete_contas/{cid} {
       allow read: if logado();
-      function partes() { return cid.split('_'); }
-      function votoEm(colecao) { return /databases/$(database)/documents/$(colecao)/$(partes()[0] + '_' + partes()[1] + '_' + request.auth.uid); }
-      function votoDeAgora() {
-        return !exists(votoEm('enquete_anon')) && existsAfter(votoEm('enquete_anon')) ? votoEm('enquete_anon') : votoEm('enquete_votos');
-      }
-      function chaveDoVoto() { return 'n' + string(getAfter(votoDeAgora()).data.opcao); }
-      function pedacoDoVoto() {
-        return cid.matches('^[df]_[A-Za-z0-9]{1,64}_[0-9]$')
-            && !exists(votoDeAgora()) && existsAfter(votoDeAgora())
-            && string(getAfter(votoDeAgora()).data.fatia) == partes()[2];
-      }
-      allow create: if logado() && pedacoDoVoto()
-                    && request.resource.data.keys().hasOnly([chaveDoVoto()])
-                    && request.resource.data[chaveDoVoto()] == 1;
-      allow update: if logado() && pedacoDoVoto()
-                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly([chaveDoVoto()])
-                    && request.resource.data[chaveDoVoto()] == resource.data.get(chaveDoVoto(), 0) + 1;
-      allow delete: if false;
+      // Só o servidor grava (functions/contadores.js).
+      allow write: if false;
     }
 
     // ===================================================
@@ -3351,30 +2449,8 @@ service cloud.firestore {
     match /diario_notas/{postId} {
       allow read: if logado();
 
-      function minhaNota() { return /databases/$(database)/documents/curtidas/$(postId + '_' + request.auth.uid); }
-      function contaCerta() {
-        let a = exists(minhaNota()) ? get(minhaNota()).data.nota : 0;
-        let d = existsAfter(minhaNota()) ? getAfter(minhaNota()).data.nota : 0;
-        let r = resource == null ? {} : resource.data;
-        let n = request.resource.data;
-        return a != d
-            && n.keys().hasOnly(['total', 'soma', 'n1', 'n2', 'n3', 'n4', 'n5'])
-            && n.get('total', 0) == r.get('total', 0) + (d > 0 ? 1 : 0) - (a > 0 ? 1 : 0)
-            && n.get('soma', 0) == r.get('soma', 0) + d - a
-            && n.get('n1', 0) == r.get('n1', 0) + (d == 1 ? 1 : 0) - (a == 1 ? 1 : 0)
-            && n.get('n2', 0) == r.get('n2', 0) + (d == 2 ? 1 : 0) - (a == 2 ? 1 : 0)
-            && n.get('n3', 0) == r.get('n3', 0) + (d == 3 ? 1 : 0) - (a == 3 ? 1 : 0)
-            && n.get('n4', 0) == r.get('n4', 0) + (d == 4 ? 1 : 0) - (a == 4 ? 1 : 0)
-            && n.get('n5', 0) == r.get('n5', 0) + (d == 5 ? 1 : 0) - (a == 5 ? 1 : 0);
-      }
-      allow create, update: if logado() && contaCerta();
-      // Recalcular (moderação): números inteiros, sem campo estranho.
-      allow create, update: if podeModerar()
-                    && request.resource.data.keys().hasOnly(['total', 'soma', 'n1', 'n2', 'n3', 'n4', 'n5'])
-                    && request.resource.data.total is int && request.resource.data.soma is int
-                    && request.resource.data.n1 is int && request.resource.data.n2 is int && request.resource.data.n3 is int
-                    && request.resource.data.n4 is int && request.resource.data.n5 is int;
-      allow delete: if podeModerar();
+      // Só o servidor grava (functions/contadores.js; recalcular = função moderacao).
+      allow write: if false;
     }
 
     // =====================================================
@@ -3727,8 +2803,8 @@ service cloud.firestore {
     // neg_visitas/{negocio}_{uid}_{dia}: uma por pessoa, por negócio, por dia (horário de Brasília).
     //   Só a própria pessoa lê. Guarda a origem, a hora e o que ela fez (WhatsApp, rota, site...).
     // neg_stats/{negocio}_{dia}: os números do dia, que só o dono do negócio lê.
-    //   Cada número só sobe +1 na MESMA gravação em que a visita nasce ou ganha uma ação nova:
-    //   ninguém infla as contas, e o dono não vê QUEM visitou (só quantos).
+    //   Desde 09/12/2026 quem sobe os números é o servidor (functions/contadores.js), a partir da visita (srv: true):
+    //   ninguém infla as contas (uma visita por pessoa por dia) e o dono não vê QUEM visitou (só quantos).
     // =====================================================
     function diaBR() {
       let t = request.time - duration.value(3, 'h');
@@ -3737,39 +2813,30 @@ service cloud.firestore {
     function horaBR() {
       return (request.time.hours() + 21) % 24;
     }
-    function caminhoStats(negocioId, dia) {
-      return /databases/$(database)/documents/neg_stats/$(negocioId + '_' + dia);
-    }
-    function caminhoVisita(negocioId, dia) {
-      return /databases/$(database)/documents/neg_visitas/$(negocioId + '_' + request.auth.uid + '_' + dia);
-    }
-
     match /neg_visitas/{id} {
       function visitaNova() {
         let d = request.resource.data;
-        let st = caminhoStats(d.negocioId, d.dia);
-        return d.keys().hasOnly(['negocioId', 'uid', 'dia', 'hora', 'origem', 'acoes', 'itens'])
+        return d.keys().hasOnly(['negocioId', 'uid', 'dia', 'hora', 'origem', 'acoes', 'itens', 'srv'])
+            && d.srv == true
             && d.uid == request.auth.uid
             && d.negocioId is string && d.negocioId.size() <= 60
             && d.dia == diaBR() && d.hora == horaBR()
             && id == d.negocioId + '_' + request.auth.uid + '_' + d.dia
             && d.origem in ['vitrine', 'busca', 'explorar', 'inicio', 'perfil', 'link', 'flash', 'mensagens', 'outro']
             && d.acoes == [] && d.itens == []
-            && get(/databases/$(database)/documents/negocios/$(d.negocioId)).data.donoId != request.auth.uid
-            && getAfter(st).data.v == (exists(st) ? get(st).data.v : 0) + 1;
+            && get(/databases/$(database)/documents/negocios/$(d.negocioId)).data.donoId != request.auth.uid;
       }
       // Uma ação nova (cada uma conta uma vez por pessoa no dia) ou um item visto (prato, produto, imóvel).
+      // srv: true pode entrar junto (visita de antes, do mesmo dia, passa a ser contada pelo servidor).
       function novoNaLista(campo, max) {
         let d = request.resource.data;
         let x = d[campo][d[campo].size() - 1];
-        let st = caminhoStats(resource.data.negocioId, resource.data.dia);
-        let mapa = campo == 'acoes' ? 'a' : 'it';
-        return d.diff(resource.data).affectedKeys().hasOnly([campo])
+        return d.diff(resource.data).affectedKeys().hasOnly([campo, 'srv'])
+            && d.get('srv', false) == true
             && d[campo].size() <= max
             && d[campo] == resource.data[campo].concat([x])
             && !(x in resource.data[campo])
-            && (campo == 'acoes' ? acaoValida(x) : itemValido(x))
-            && getAfter(st).data[mapa].get(x, 0) == get(st).data[mapa].get(x, 0) + 1;
+            && (campo == 'acoes' ? acaoValida(x) : itemValido(x));
       }
       function acaoValida(x) {
         return x in ['whats', 'mensagem', 'orcamento', 'pedido', 'rota', 'site', 'instagram', 'compartilhar', 'cupom', 'avaliar'];
@@ -3786,43 +2853,9 @@ service cloud.firestore {
     }
 
     match /neg_stats/{id} {
-      function statsNovo() {
-        let d = request.resource.data;
-        let vis = caminhoVisita(d.negocioId, d.dia);
-        let va = getAfter(vis).data;
-        return d.keys().hasOnly(['negocioId', 'donoId', 'dia', 'v', 'o', 'h', 'a', 'it'])
-            && id == d.negocioId + '_' + d.dia
-            && d.donoId == get(/databases/$(database)/documents/negocios/$(d.negocioId)).data.donoId
-            && !exists(vis) && va.dia == d.dia
-            && d.v == 1
-            && d.o.keys().hasOnly([va.origem]) && d.o[va.origem] == 1
-            && d.h.keys().hasOnly([string(va.hora)]) && d.h[string(va.hora)] == 1
-            && d.a == {} && d.it == {};
-      }
-      function maisUmNoMapa(d, r, mapa, x) {
-        return d[mapa].diff(r[mapa]).affectedKeys().hasOnly([x]) && d[mapa][x] == r[mapa].get(x, 0) + 1;
-      }
-      function statsMais() {
-        let d = request.resource.data;
-        let r = resource.data;
-        let k = d.diff(r).affectedKeys();
-        let vis = caminhoVisita(r.negocioId, r.dia);
-        return (k.hasOnly(['v', 'o', 'h'])
-                && !exists(vis) && getAfter(vis).data.dia == r.dia
-                && d.v == r.v + 1
-                && maisUmNoMapa(d, r, 'o', getAfter(vis).data.origem)
-                && maisUmNoMapa(d, r, 'h', string(getAfter(vis).data.hora)))
-            || (k.hasOnly(['a'])
-                && getAfter(vis).data.acoes.size() == get(vis).data.acoes.size() + 1
-                && maisUmNoMapa(d, r, 'a', getAfter(vis).data.acoes[getAfter(vis).data.acoes.size() - 1]))
-            || (k.hasOnly(['it'])
-                && getAfter(vis).data.itens.size() == get(vis).data.itens.size() + 1
-                && maisUmNoMapa(d, r, 'it', getAfter(vis).data.itens[getAfter(vis).data.itens.size() - 1]));
-      }
       allow read: if logado() && (resource.data.donoId == request.auth.uid || podeModerar());
-      allow create: if logado() && statsNovo();
-      allow update: if logado() && statsMais();
-      allow delete: if false;
+      // Só o servidor grava (functions/contadores.js).
+      allow write: if false;
     }
 
 
@@ -3901,82 +2934,18 @@ service cloud.firestore {
       allow write: if false;
     }
 
-      // =====================================================
-    // PRESENTES (presentes.html): alguém manda um presente (mimo, dinheiro por Pix, produto ou lanche de um negócio,
-    // corrida ou entrega) e quem recebe aceita ou recusa. Quem pode mandar: pref_publicas/{uid}.presentes
-    // (todos | seguindo = quem eu sigo e meus vínculos do Social | vinculos | ninguem; padrão "seguindo").
-    // Gorjeta (Pix) para quem levou uma entrega/corrida concluída vale sempre. O site não cobra nem recebe nada.
-    function presentePermitido(de, para) {
-      let p = /databases/$(database)/documents/pref_publicas/$(para);
-      let q = exists(p) ? get(p).data.get('presentes', 'seguindo') : 'seguindo';
-      let v = /databases/$(database)/documents/vinculos/$(par(de, para));
-      return q == 'todos'
-          || (q in ['seguindo', 'vinculos'] && exists(v) && get(v).data.status == 'aceito')
-          || (q == 'seguindo' && exists(/databases/$(database)/documents/relacoes/$(para + '_' + de)));
-    }
-    // Gorjeta (Pix) para quem levou uma entrega/corrida concluída: vale sempre, mesmo sem o "quem pode me mandar".
-    function gorjetaOk(d) {
-      let c = get(/databases/$(database)/documents/corridas/$(d.corridaId)).data;
-      return d.tipo == 'pix' && c.clienteId == request.auth.uid && c.entregadorId == d.para && c.status == 'concluida';
-    }
+    // =====================================================
+    // PRESENTES (09/12/2026, item 6): quem grava é o servidor (functions/presentes.js, função "presentes"), que confere
+    // quem pode mandar (pref_publicas.presentes), bloqueio, gorjeta, o negócio no ar e o preço dos itens pelo cardápio, e
+    // cada mudança (responder, cancelar, usar, concluir). Aqui só a leitura: quem mandou e quem recebeu.
     match /presentes/{id} {
-      function d() { return request.resource.data; }
-      function r() { return resource.data; }
-      allow get, list: if logado() && (r().de == request.auth.uid || r().para == request.auth.uid);
-      allow create: if logado() && emailOk()
-                    && d().keys().hasOnly(['de', 'deNome', 'para', 'paraNome', 'tipo', 'mimo', 'mensagem', 'valor', 'itens', 'negocioId', 'negocioNome', 'donoId', 'corridaId', 'status', 'criadoEm', 'atualizadoEm'])
-                    && d().de == request.auth.uid && d().para is string && d().para != request.auth.uid
-                    && !bloqueioEntre(request.auth.uid, d().para)
-                    && d().tipo in ['mimo', 'pix', 'produto', 'corrida', 'entrega', 'vale']
-                    && d().status == 'pendente'
-                    && valorTextoAte(d().get('mensagem', ''), 300) && valorTextoAte(d().get('deNome', ''), 80) && valorTextoAte(d().get('paraNome', ''), 80)
-                    && (d().tipo != 'mimo' || d().get('mimo', '').matches('^[a-z]{2,20}$'))
-                    && (d().tipo == 'mimo' || (d().valor is number && d().valor >= 0 && d().valor <= 2000))
-                    && (d().tipo in ['mimo', 'produto'] || d().valor >= 1)
-                    && (d().tipo != 'produto'
-                        ? !('itens' in d())
-                        : (d().itens is list && d().itens.size() >= 1 && d().itens.size() <= 10 && d().negocioId is string
-                           && itensPresenteOk(d().itens)
-                           && valorTextoAte(d().get('negocioNome', ''), 80)
-                           && d().donoId == get(/databases/$(database)/documents/negocios/$(d().negocioId)).data.donoId
-                           && abertoAgora(get(/databases/$(database)/documents/negocios/$(d().negocioId)).data)))
-                    // Vale-presente (12/11/2026): um valor para usar num negócio do Help Floripa (qualquer tipo).
-                    && (d().tipo != 'vale' || (d().negocioId is string && valorTextoAte(d().get('negocioNome', ''), 80)
-                           && d().donoId == get(/databases/$(database)/documents/negocios/$(d().negocioId)).data.donoId
-                           && abertoAgora(get(/databases/$(database)/documents/negocios/$(d().negocioId)).data)))
-                    && (('corridaId' in d()) ? gorjetaOk(d()) : presentePermitido(request.auth.uid, d().para))
-                    && d().criadoEm == request.time && d().atualizadoEm == request.time;
-      // Cada item do presente: {nome ≤60, preco 0–100 mil, qtd 1–99} (o que o site grava).
-      function itemPresenteOk(l, i) {
-        return i >= l.size() || (l[i] is map && l[i].keys().hasOnly(['nome', 'preco', 'qtd'])
-            && valorTextoAte(l[i].get('nome', ''), 60)
-            && (l[i].preco is int || l[i].preco is float) && l[i].preco >= 0 && l[i].preco <= 100000
-            && l[i].qtd is int && l[i].qtd >= 1 && l[i].qtd <= 99);
-      }
-      function itensPresenteOk(l) {
-        return itemPresenteOk(l, 0) && itemPresenteOk(l, 1) && itemPresenteOk(l, 2) && itemPresenteOk(l, 3) && itemPresenteOk(l, 4)
-            && itemPresenteOk(l, 5) && itemPresenteOk(l, 6) && itemPresenteOk(l, 7) && itemPresenteOk(l, 8) && itemPresenteOk(l, 9);
-      }
-      allow update: if logado() && presenteMuda(mudou(), r().status, request.resource.data.get('status', ''));
-      function presenteMuda(k, st, ns) {
-        return d().atualizadoEm == request.time && (
-             // quem recebe aceita ou recusa
-             (request.auth.uid == r().para && st == 'pendente' && ns in ['aceito', 'recusado']
-              && k.hasOnly(['status', 'respondidoEm', 'atualizadoEm']) && d().respondidoEm == request.time)
-             // quem mandou desiste antes da resposta
-          || (request.auth.uid == r().de && st == 'pendente' && ns == 'cancelado' && k.hasOnly(['status', 'atualizadoEm']))
-             // quem recebe usa o pedido na loja ou o vale (corrida/entrega: o servidor marca "usado" ao criar o pedido)
-          || (request.auth.uid == r().para && st == 'aceito' && ns == 'usado' && r().tipo in ['produto', 'vale']
-              && k.hasOnly(['status', 'usadoEm', 'atualizadoEm']) && d().usadoEm == request.time)
-             // pago/recebido: qualquer um dos dois fecha
-          || (request.auth.uid in [r().de, r().para] && st in ['aceito', 'usado'] && ns == 'concluido'
-              && k.hasOnly(['status', 'concluidoEm', 'atualizadoEm']) && d().concluidoEm == request.time));
-      }
-      allow delete: if false;
+      allow get, list: if logado() && (resource.data.de == request.auth.uid || resource.data.para == request.auth.uid);
+      allow write: if false;
     }
 
-    // Localização em tempo real no chat (como no WhatsApp): só os dois da conversa leem; quem compartilha atualiza a
-    // posição enquanto o site está aberto, até a hora escolhida (no máximo 8 h), e pode parar antes.
+    // Localização em tempo real no chat (como no WhatsApp): só os dois da conversa leem. Começar é pelo servidor
+    // (função "help", ação local: conversa, bloqueio e até 8 h). Quem compartilha atualiza a posição direto (a cada
+    // poucos segundos, pelo servidor ficaria lento e caro) até a hora escolhida, e pode parar antes.
     match /locais_vivos/{id} {
       function d() { return request.resource.data; }
       function coordOk() {
@@ -3986,20 +2955,10 @@ service cloud.firestore {
       // Bloqueou depois de começar: a outra pessoa deixa de ver na hora (quem compartilha continua vendo o próprio).
       allow get, list: if logado() && request.auth.uid in resource.data.participantes
                     && (resource.data.uid == request.auth.uid || !bloqueioEntre(resource.data.participantes[0], resource.data.participantes[1]));
-      allow create: if logado() && emailOk()
-                    && d().keys().hasOnly(['uid', 'conv', 'participantes', 'lat', 'lng', 'precisao', 'rumo', 'ate', 'parado', 'criadoEm', 'atualizadoEm'])
-                    && d().uid == request.auth.uid
-                    && d().participantes is list && d().participantes.size() == 2 && request.auth.uid in d().participantes
-                    && d().participantes[0] < d().participantes[1]
-                    && d().conv == d().participantes[0] + '_' + d().participantes[1]
-                    && exists(/databases/$(database)/documents/conversas/$(d().conv))
-                    && !bloqueioEntre(d().participantes[0], d().participantes[1])
-                    && coordOk()
-                    && d().ate is timestamp && d().ate > request.time && d().ate <= request.time + duration.value(485, 'm')
-                    && d().parado == false && d().criadoEm == request.time && d().atualizadoEm == request.time;
+      allow create: if false;
       allow update: if logado() && resource.data.uid == request.auth.uid
-                    && mudou().hasOnly(['lat', 'lng', 'precisao', 'rumo', 'parado', 'ate', 'atualizadoEm'])
-                    && coordOk() && d().ate <= resource.data.ate && d().parado is bool
+                    && mudou().hasOnly(['lat', 'lng', 'precisao', 'rumo', 'parado', 'atualizadoEm'])
+                    && coordOk() && d().parado is bool && (resource.data.parado == false || d().parado == true)
                     && (resource.data.ate > request.time || d().parado == true)
                     // com bloqueio entre os dois só dá para PARAR (posição nova não é mais aceita)
                     && (d().parado == true || !bloqueioEntre(resource.data.participantes[0], resource.data.participantes[1]))
@@ -4017,45 +2976,18 @@ service cloud.firestore {
       return d.lat is number && d.lat >= -90 && d.lat <= 90 && d.lng is number && d.lng >= -180 && d.lng <= 180
           && d.geo4 is string && d.geo4.matches('^[0-9a-z]{4}$');
     }
+    // Pedir ajuda, "vou ajudar", desistir, encerrar e avisar quem está perto: pelo servidor (functions/help.js, função
+    // "help", 09/12/2026), que confere os avisados (só do Social), o bloqueio e abre o chamado urgente da equipe.
+    // Aqui só a leitura e a posição de quem pediu (atualizada a cada 20 s enquanto a tela do pedido está aberta).
     match /sos/{id} {
       function d() { return request.resource.data; }
-      function r() { return resource.data; }
       // Quem está perto só lê enquanto o pedido está aberto (depois de resolvido, o lugar e o nome não ficam expostos).
       allow get, list: if logado() && ((resource.data.publico == true && resource.data.status in ['aberto', 'atendido']) || resource.data.uid == request.auth.uid
                     || resource.data.ajudanteId == request.auth.uid || request.auth.uid in resource.data.avisados || podeModerar());
-      allow create: if logado() && emailOk()
-                    && d().keys().hasOnly(['uid', 'nome', 'tipo', 'texto', 'lat', 'lng', 'precisao', 'geo4', 'publico', 'avisados', 'status', 'ajudanteId', 'criadoEm', 'atualizadoEm', 'equipe', 'escalarMin'])
-                    && d().get('equipe', false) is bool && d().get('escalarMin', 0) is int && d().get('escalarMin', 0) >= 0 && d().get('escalarMin', 0) <= 15
-                    && d().uid == request.auth.uid && valorTextoAte(d().get('nome', ''), 80)
-                    && d().tipo in ['saude', 'acidente', 'seguranca', 'violencia', 'perdido', 'carro', 'outro']
-                    && valorTextoAte(d().get('texto', ''), 300)
-                    && pontoAlertaOk(d()) && d().precisao is number
-                    && d().publico is bool && d().avisados is list && d().avisados.size() <= 30
-                    && d().avisados.join(',').matches('^([A-Za-z0-9]{1,40}(,[A-Za-z0-9]{1,40}){0,29})?$')
-                    && !(request.auth.uid in d().avisados)
-                    && d().status == 'aberto' && d().ajudanteId == ''
-                    && d().criadoEm == request.time && d().atualizadoEm == request.time;
-      allow update: if logado() && d().atualizadoEm == request.time && sosMuda(mudou(), r().status, d().get('status', ''));
-      function sosMuda(k, st, ns) {
-        let dono = r().uid == request.auth.uid;
-        let ajudante = r().ajudanteId == request.auth.uid;
-        return (dono && st in ['aberto', 'atendido'] && k.hasOnly(['lat', 'lng', 'precisao', 'geo4', 'atualizadoEm']) && pontoAlertaOk(d()))
-            // Escalonar (12/11/2026): ninguém do Social aceitou → avisa quem está perto (publico) e guarda o chamado urgente da equipe.
-            || (dono && st in ['aberto', 'atendido'] && k.hasOnly(['publico', 'escaladoEm', 'suporteId', 'atualizadoEm']) && (!k.hasAny(['publico']) || d().publico == true)
-                && (!k.hasAny(['escaladoEm']) || d().escaladoEm == request.time)
-                && (!k.hasAny(['suporteId']) || (d().suporteId is string && d().suporteId.matches('^[A-Za-z0-9_-]{1,40}$')
-                    && get(/databases/$(database)/documents/suporte/$(d().suporteId)).data.uid == request.auth.uid)))
-            || ((dono || ajudante) && st in ['aberto', 'atendido'] && ns in ['resolvido', 'cancelado'] && (dono || ns == 'resolvido')
-                && k.hasOnly(['status', 'fimEm', 'atualizadoEm']) && d().fimEm == request.time)
-            || (!dono && st == 'aberto' && ns == 'atendido' && (r().publico == true || request.auth.uid in r().avisados)
-                && !bloqueioEntre(request.auth.uid, r().uid)
-                && k.hasOnly(['status', 'ajudanteId', 'ajudanteNome', 'aceitoEm', 'atualizadoEm'])
-                && d().ajudanteId == request.auth.uid && valorTextoAte(d().get('ajudanteNome', ''), 80) && d().aceitoEm == request.time)
-            || (ajudante && st == 'atendido' && ns == 'aberto'
-                && k.hasOnly(['status', 'ajudanteId', 'ajudanteNome', 'aceitoEm', 'atualizadoEm']) && d().ajudanteId == ''
-                && d().get('ajudanteNome', '') == '' && d().get('aceitoEm', null) == null);
-      }
-      allow delete: if false;
+      allow update: if logado() && resource.data.uid == request.auth.uid && resource.data.status in ['aberto', 'atendido']
+                    && mudou().hasOnly(['lat', 'lng', 'precisao', 'geo4', 'atualizadoEm']) && pontoAlertaOk(d())
+                    && d().precisao is number && d().atualizadoEm == request.time;
+      allow create, delete: if false;
     }
 
 

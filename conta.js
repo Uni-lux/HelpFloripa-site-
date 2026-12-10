@@ -59,7 +59,8 @@ async function marcarConteudo(fb, uid, ate) {
     const quando = ate.getTime() >= SEM_DATA.getTime() ? null : ate;
     for (const [col, id] of itens) await g.guardarItem(fb, col, id, { motivo: "conta", ate: quando, por: uid }).catch((e) => console.warn("[Conta] guardar:", col, id, e?.code || e));
   }
-  await fb.setDoc(fb.doc(fb.db, "perfis_publicos", uid), { uid, desativadaAte: ate ? fb.Timestamp.fromDate(ate) : null, ultimoAcesso: null }, { merge: true });
+  // Perfil público pelo servidor (functions/perfil.js): quem está suspenso pela equipe não mexe.
+  await import("./funcoes.js?v=3").then((m) => m.chamarFuncao("perfil", "desativar", { ate: ate ? ate.getTime() : null }));
 }
 
 function esquecerSessao(uid) {
@@ -126,7 +127,13 @@ export async function apagarTudo(fb, authFns, usuario, aoProgresso = () => {}) {
   // Links do perfil (Instagram/WhatsApp).
   await Promise.all(["instagram", "whatsapp"].map((t) => fb.deleteDoc(fb.doc(fb.db, "contatos_perfil", `${uid}_${t}`)).catch(() => {})));
   await Promise.all(docs.filter(ehNota).map(async (d) => {
-    const { postId, nota } = d.data(); const n = Number(nota) || 0;
+    const { postId, nota, srv } = d.data(); const n = Number(nota) || 0;
+    // Desde 09/12/2026 o servidor desconta do resumo ao apagar a nota (só as com srv: true; as de antes ganham a marca).
+    try {
+      if (!srv) await fb.updateDoc(d.ref, { srv: true, atualizadoEm: fb.serverTimestamp() });
+      await fb.deleteDoc(d.ref);
+      return;
+    } catch (e) { if (e?.code !== "permission-denied" || srv) { await fb.deleteDoc(d.ref).catch(() => {}); return; } }
     try {
       if (!postId || n < 1 || n > 5) throw new Error("sem resumo");
       const lote = fb.writeBatch(fb.db);

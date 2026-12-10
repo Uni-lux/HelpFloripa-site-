@@ -17,6 +17,8 @@ function firebasePatch() {
   s = s.replace('projectId: "helpfloripa-61e0d"', 'projectId: "demo-hf"').replace(/apiKey: "[^"]+"/, 'apiKey: "fake-api-key"');
   s = s.replace("import { getAuth, onAuthStateChanged }", "import { getAuth, onAuthStateChanged, connectAuthEmulator, signInWithEmailAndPassword }");
   s = s.replace("import { getFirestore,", "import { connectFirestoreEmulator, getFirestore,");
+  // App Check (reCAPTCHA) fica fora dos testes: o Google não é alcançável daqui e o emulador não confere a prova.
+  s = s.replace(/const CHAVE_APP_CHECK = "[^"]*";/, 'const CHAVE_APP_CHECK = "";');
   s = s.replace("const auth = getAuth(app);", 'const auth = getAuth(app); connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true }); window.__login = (e, p) => signInWithEmailAndPassword(auth, e, p);');
   s = s.replace("window.firebaseApp = app;", `connectFirestoreEmulator(db, "127.0.0.1", ${FS});\nwindow.firebaseApp = app;`);
   if (!s.includes("connectFirestoreEmulator(db")) throw new Error("patch do firebase.js falhou");
@@ -43,6 +45,8 @@ export async function navegador({ mobile = false, headless = true, csp = process
   // Os testes antigos abrem as páginas sozinhas; a rede numa página só (rede.html) só com { rede: true }.
   if (!rede) await ctx.addInitScript(() => { try { localStorage.setItem("hf-sem-rede", "1"); } catch {} });
   else await ctx.addInitScript(() => { try { localStorage.removeItem("hf-sem-rede"); } catch {} });
+  // Funções do servidor (planos, corrida, roubos...): sempre no emulador (porta 5001), nunca no projeto de verdade.
+  await ctx.addInitScript(() => { window.__hfFuncoesEmulador ||= 5001; });
   if (camera) await ctx.grantPermissions(["camera", "microphone"], { origin: BASE.replace(/\/$/, "") });
   await ctx.route("https://www.gstatic.com/firebasejs/**", (r) => {
     const nome = new URL(r.request().url()).pathname.split("/").pop();

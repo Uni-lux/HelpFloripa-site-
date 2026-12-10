@@ -467,7 +467,7 @@
   <script type="module" src="auth-guard.js"></script>
   <script type="module">
     // Barra inferior, menu lateral e contadores (os mesmos das outras páginas da rede).
-    import { iniciarRede, montarBarraRede, pintarBarraRede, ouvirAvisos } from "./rede.js?v=179";
+    import { iniciarRede, montarBarraRede, pintarBarraRede, ouvirAvisos } from "./rede.js?v=184";
     iniciarRede().then(() => { montarBarraRede(""); pintarBarraRede(); ouvirAvisos({ notificarNovos: false }); }).catch(() => {});
   </script>
 </head>
@@ -564,7 +564,7 @@
   <script type="module">
     import { fotoSegura } from "./seguranca.js?v=1";
     import { confirmarHF } from "./confirmar.js?v=6";
-    import { ESTILOS_DUO, lerModoDuo, montarModoDuo, valorDuo, textoModoDuo, salvarModoDuo, duoDaConta } from "./duo-modo.js?v=3";
+    import { ESTILOS_DUO, lerModoDuo, montarModoDuo, valorDuo, textoModoDuo, salvarModoDuo, duoDaConta } from "./duo-modo.js?v=6";
     import { iconeEl, iconeEspecie } from "./icones-hf.js?v=4";
     import { QUEM_PODE } from "./presentes-base.js?v=2";
     import { CATEGORIAS, catDe, VER_MOMENTO, MAX_MOMENTOS, LIMITES_SALAO, contarSalao, MODELOS_GALERIA, modeloGaleria, DESENHO_MODELO, quando, ordenar, relacaoCom, lerMomentos, lerDestaquesFlash, fotoOk, reduzirFotoSalao } from "./salao-base.js?v=3";
@@ -775,7 +775,7 @@
       if (aceitar && TIPOS_DUO.includes(c.tipo) && temDuo(c.id)) { toast("Você já tem um duo no seu social. Desfaça o atual para aceitar."); return; }
       if (b) b.disabled = true;
       try {
-        if (aceitar) { await fb.updateDoc(fb.doc(fb.db, "vinculos", c.id), { status: "aceito", aceitoEm: fb.serverTimestamp() }); c.pendente = false; c.aceitoEm = fb.Timestamp.now(); toast(`${primeiroNome(c.perfil.nome)} entrou no seu social`); }
+        if (aceitar) { await fb.updateDoc(fb.doc(fb.db, "vinculos", c.id), { status: "aceito", aceitoEm: fb.serverTimestamp() }); import("./social-vis.js?v=1").then((m) => m.acertarVinculo(fb.db, c.id)).catch(() => {}); c.pendente = false; c.aceitoEm = fb.Timestamp.now(); toast(`${primeiroNome(c.perfil.nome)} entrou no seu social`); }
         else { await fb.deleteDoc(fb.doc(fb.db, "vinculos", c.id)); conexoes = conexoes.filter((x) => x.id !== c.id); toast("Pedido recusado"); }
         desenharTudo();
       } catch { toast("Não foi possível responder."); if (b) b.disabled = false; }
@@ -1111,7 +1111,7 @@
 
     // ---------- Akai Ito (16/11/2026: uma linha compacta que abre o cartão do duo, duo-cartao.js) ----------
     function abrirDuo(c) {
-      import("./duo-cartao.js?v=4").then(({ abrirCartaoDuo }) => abrirCartaoDuo({
+      import("./duo-cartao.js?v=5").then(({ abrirCartaoDuo }) => abrirCartaoDuo({
         fb, eu: eu.uid, dono: { uid: donoId, nome: dono.nome, fotoPerfil: dono.fotoPerfil },
         vinculo: { ...c, papel: TIPOS[c.tipo]?.[0] || "Duo" }, perfil: c.perfil, podeAbrir: proprio || clicavel, toast,
         retrato: c.retrato ? lerRetrato(c) : null,
@@ -1377,7 +1377,7 @@
         const lp = grupo("Privacidade");
         const vVis = linha(lp, "cfgPrivacidade", "cadeado", "Quem abre os perfis", VIS[dono.socialVisibilidade || "todos"]?.[0], () =>
           escolherOpcao("Quem abre os perfis do seu social", VIS, dono.socialVisibilidade || "todos", async (v) => {
-            try { await fb.setDoc(fb.doc(fb.db, "perfis_publicos", eu.uid), { uid: eu.uid, socialVisibilidade: v }, { merge: true }); dono.socialVisibilidade = v; vVis.textContent = VIS[v][0]; toast("Salvo"); return true; }
+            try { await import("./funcoes.js?v=3").then((m) => m.salvarPerfil({ socialVisibilidade: v })); dono.socialVisibilidade = v; vVis.textContent = VIS[v][0]; import("./social-vis.js?v=1").then((m) => m.sincronizarSocial(fb.db, eu.uid, { socialVisibilidade: v })).catch(() => {}); toast("Salvo"); return true; }
             catch { toast("Não foi possível salvar."); return false; }
           }, "Quem não está liberado vê fotos e nomes, mas não abre os perfis."));
         // Duo
@@ -1827,7 +1827,7 @@
           const salaoP = Promise.all([lerMomentos(fb, eu.uid, donoId, rel, { limite: MAX_MOMENTOS }), lerDestaquesFlash(fb, donoId)]);
           // Social de outra pessoa: só vínculos aceitos (pedidos pendentes são privados pelas regras).
           const filtros = [fb.where("participantes", "array-contains", donoId)];
-          if (!proprio) filtros.push(fb.where("status", "==", "aceito"));
+          if (!proprio) filtros.push(fb.where("status", "==", "aceito"), fb.where("publico", "==", true));
           const snap = socialOculto ? { docs: [] } : await fb.getDocs(fb.query(fb.collection(fb.db, "vinculos"), ...filtros, fb.limit(60)));
           [momentos, dqs] = await salaoP;
           const brutos = snap.docs.map((d) => ({ id: d.id, ...d.data() }));

@@ -8,7 +8,8 @@
 // quando a moderação decide. Com as regras antigas, o pedido vai sem a foto em usuarios/{uid}.verificacaoPedido.
 // usuarios.solicitacaoVerificacao continua marcando o pedido (o painel lista por ele).
 // =====================================================
-import { $, el, icone, toast, erroAmigavel, criarFolha, abrirFolha, fecharFolha, fb, eu, dados, refUsuario, confirmarHF } from "./rede.js?v=179";
+import { $, el, icone, toast, erroAmigavel, criarFolha, abrirFolha, fecharFolha, fb, eu, dados, confirmarHF } from "./rede.js?v=184";
+import { chamarFuncao } from "./funcoes.js?v=3";
 
 export const TIPOS_VERIF = [
   ["pessoa", "Pessoa", "Seu perfil pessoal", "pessoa-mais"],
@@ -201,11 +202,11 @@ export async function abrirVerificacao({ aoMudar } = {}) {
     cancelar.addEventListener("click", async () => {
       if (!(await confirmarHF({ titulo: "Cancelar o pedido?", texto: "A equipe para de analisar. Você pode pedir de novo quando quiser.", ok: "Cancelar pedido", cancelar: "Voltar", icone: "alerta" }))) return;
       try {
-        await fb.updateDoc(fb.doc(fb.db, "verificacoes", eu.uid), { status: "cancelada", atualizadoEm: fb.serverTimestamp(), documento: fb.deleteField(), selfie: fb.deleteField() }).catch(() => {});
-        await fb.setDoc(refUsuario, { solicitacaoVerificacao: false }, { merge: true });
+        // O servidor cancela e apaga a foto do documento e a selfie na mesma gravação.
+        await chamarFuncao("verificacao", "cancelar", {});
         dados.solicitacaoVerificacao = false;
         toast("Pedido cancelado"); aoMudar?.(); abrirVerificacao({ aoMudar });
-      } catch (e) { toast("Não foi possível cancelar: " + erroAmigavel(e)); }
+      } catch (e) { toast(e.message || ("Não foi possível cancelar: " + erroAmigavel(e))); }
     });
     s.appendChild(cancelar);
     box.appendChild(s);
@@ -354,23 +355,18 @@ function formulario(aoMudar) {
   enviar.addEventListener("click", async () => {
     enviar.disabled = true; enviar.textContent = "Enviando...";
     const pedido = {
-      uid: eu.uid, categoria: est.categoria, nomeLegal: nomeLegal.value.trim().slice(0, 120), conhecidoComo: conhecido.value.trim().slice(0, 80),
-      documentoTipo: est.documentoTipo, links: ls.map((x) => x.value.trim()).filter((x) => /^https?:\/\/\S+$/i.test(x) || /^[\w.-]+\.[a-z]{2,}\S*$/i.test(x)).map((x) => (/^https?:/i.test(x) ? x : "https://" + x).slice(0, 200)).slice(0, 3),
-      motivo: motivo.value.trim().slice(0, 500), status: "pendente", criadoEm: fb.serverTimestamp(), atualizadoEm: fb.serverTimestamp()
+      categoria: est.categoria, nomeLegal: nomeLegal.value.trim().slice(0, 120), conhecidoComo: conhecido.value.trim().slice(0, 80),
+      documentoTipo: est.documentoTipo, documento: est.documento, selfie: est.selfie,
+      links: ls.map((x) => x.value.trim()).filter((x) => /^https?:\/\/\S+$/i.test(x) || /^[\w.-]+\.[a-z]{2,}\S*$/i.test(x)).map((x) => (/^https?:/i.test(x) ? x : "https://" + x).slice(0, 200)).slice(0, 3),
+      motivo: motivo.value.trim().slice(0, 500)
     };
     try {
-      try {
-        await fb.setDoc(fb.doc(fb.db, "verificacoes", eu.uid), { ...pedido, documento: est.documento, selfie: est.selfie });
-      } catch (e) {
-        if (e?.code !== "permission-denied") throw e;
-        // Regras antigas: o pedido vai sem as fotos (a equipe pede depois, se precisar).
-        await fb.setDoc(refUsuario, { verificacaoPedido: { ...pedido, criadoEm: new Date(), atualizadoEm: new Date(), semDocumento: true } }, { merge: true });
-      }
-      await fb.setDoc(refUsuario, { solicitacaoVerificacao: true, solicitacaoVerificacaoEm: fb.serverTimestamp() }, { merge: true });
+      // O servidor confere tudo (e-mail, idade, sanção, prazo depois de não aprovado, as duas fotos) e grava o pedido.
+      await chamarFuncao("verificacao", "pedir", pedido, 60000);
       dados.solicitacaoVerificacao = true; dados.solicitacaoVerificacaoEm = { toMillis: () => Date.now() };
       toast("Pedido enviado. Você recebe um aviso quando a equipe decidir.");
       aoMudar?.(); abrirVerificacao({ aoMudar });
-    } catch (e) { toast("Não foi possível enviar: " + erroAmigavel(e)); enviar.disabled = false; enviar.textContent = "Enviar pedido de verificação"; }
+    } catch (e) { toast(e.message || ("Não foi possível enviar: " + erroAmigavel(e))); enviar.disabled = false; enviar.textContent = "Enviar pedido de verificação"; }
   });
   f.append(s1, s2, s3, s4, decl, enviar);
   return f;

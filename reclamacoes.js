@@ -11,10 +11,11 @@
 // - Sempre com o nome da pessoa, nunca "o negócio".
 // =====================================================
 import { fotoSegura, conferirEmail, emailPendente, MSG_EMAIL } from "./seguranca.js?v=1";
-import { estrelas } from "./avaliacoes.js?v=20";
-import { abrirQueixa, responderQueixa, resolverQueixa, semResposta, MOTIVOS, PRAZO_DIAS } from "./queixas.js?v=20";
-import { NOMES_TIPO, PAGINA_TIPO } from "./vitrine.js?v=103";
+import { estrelas } from "./avaliacoes.js?v=23";
+import { abrirQueixa, responderQueixa, resolverQueixa, semResposta, MOTIVOS, PRAZO_DIAS } from "./queixas.js?v=23";
+import { NOMES_TIPO, PAGINA_TIPO } from "./vitrine.js?v=108";
 import { docsComValidade, docsPorIds } from "./leituras.js?v=4";
+import { chamarFuncao } from "./funcoes.js?v=3";
 import { lerLocal, noLocal, aoMudarLocal } from "./local-escolhido.js?v=3";
 
 const $ = (id) => document.getElementById(id);
@@ -448,14 +449,13 @@ function abrirResposta(corpo, r, s, acoes) {
         pintar(); pintarDetalhe(r);
         return;
       }
-      const ref = fb.doc(fb.db, "reclamacoes", r.id);
-      if (s) await fb.updateDoc(ref, { texto, editadoEm: fb.serverTimestamp() });
-      else await fb.setDoc(ref, { texto, autorId: eu.uid, criadoEm: fb.serverTimestamp() });
-      respostas.set(r.id, (await fb.getDoc(ref)).data());
+      // Pelo servidor (função "avaliacoes"): confere que é o negócio avaliado e grava (ou corrige) a resposta.
+      await chamarFuncao("avaliacoes", "responderReclamacao", { avalId: r.id, texto });
+      respostas.set(r.id, (await fb.getDoc(fb.doc(fb.db, "reclamacoes", r.id))).data());
       toast(s ? "Resposta atualizada" : "Resposta publicada");
       pintar();
       pintarDetalhe(r);
-    } catch (e) { console.error(e); env.disabled = false; toast("Não foi possível salvar a resposta. Tente de novo."); }
+    } catch (e) { console.error(e); env.disabled = false; toast(e?.message && !/^\w+\/|^Missing/.test(e.message) ? e.message : "Não foi possível salvar a resposta. Tente de novo."); }
   });
   lin.append(env, can);
   f.append(lb, tx, aj, lin);
@@ -475,13 +475,12 @@ async function marcarResolvida(r, sim, bt) {
       pintar(); pintarDetalhe(r);
       return;
     }
-    const ref = fb.doc(fb.db, "reclamacoes", r.id);
-    await fb.updateDoc(ref, { resolvido: sim, resolvidoEm: fb.serverTimestamp() });
-    respostas.set(r.id, (await fb.getDoc(ref)).data());
+    await chamarFuncao("avaliacoes", "resolverReclamacao", { avalId: r.id, resolvido: sim });
+    respostas.set(r.id, (await fb.getDoc(fb.doc(fb.db, "reclamacoes", r.id))).data());
     toast(sim ? "Obrigado! Reclamação marcada como resolvida." : "Reclamação reaberta");
     pintar();
     pintarDetalhe(r);
-  } catch (e) { console.error(e); bt.disabled = false; toast("Não foi possível atualizar agora."); }
+  } catch (e) { console.error(e); bt.disabled = false; toast(e?.message && !/^\w+\/|^Missing/.test(e.message) ? e.message : "Não foi possível atualizar agora."); }
 }
 
 // ---------- abrir reclamação ----------

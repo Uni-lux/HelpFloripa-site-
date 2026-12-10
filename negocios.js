@@ -10,20 +10,20 @@ import { confirmarHF } from "./confirmar.js?v=6";
 import {
   $, el, icone, pintarAvatar, urlSegura, nomeCidade, toast, erroAmigavel, abrirFolha, fecharFolha,
   fb, eu, dados, salvarImagem, editarImagem, iniciarRede, montarBarraRede, pintarBarraRede, ouvirAvisos, criarFolha
-} from "./rede.js?v=179";
-import { lerResumos, estrelas, media, notaTexto } from "./avaliacoes.js?v=20";
-import { camposEndereco, gravarComLocal, NOVOS, textoCidade, semAcento } from "./endereco.js?v=1";
-import { lerStats, listaDias, somarPeriodo } from "./estat-negocio.js?v=1";
+} from "./rede.js?v=184";
+import { lerResumos, estrelas, media, notaTexto } from "./avaliacoes.js?v=23";
+import { camposEndereco, textoCidade, semAcento } from "./endereco.js?v=1";
+import { lerStats, listaDias, somarPeriodo } from "./estat-negocio.js?v=2";
 import { geocodificar, geoOk } from "./perto.js?v=3";
-import { LIMITES_GRATIS, perfisDoPlano } from "./planos-base.js?v=16";
+import { LIMITES_GRATIS, perfisDoPlano } from "./planos-base.js?v=17";
 import { compartilharPerfil, baixarArte, desenharQr } from "./qr.js?v=1";
-import { abrirPlanos, lerPlano, esquecerPlano, nivelPlano, emTolerancia, pedidoAberto, lerNegociacao, testeDisponivel, seloPlano, nomePlano, diasRestantes, textoFalta, PRECO_MIN, DIAS_TESTE, reais } from "./planos.js?v=35";
+import { abrirPlanos, lerPlano, esquecerPlano, nivelPlano, emTolerancia, pedidoAberto, lerNegociacao, testeDisponivel, seloPlano, nomePlano, diasRestantes, textoFalta, PRECO_MIN, DIAS_TESTE, reais } from "./planos.js?v=38";
 import { termosBusca } from "./busca.js?v=1";
-import { acaoRoubos } from "./funcoes.js?v=1";
+import { acaoRoubos, acaoNegocios } from "./funcoes.js?v=3";
 import { MARCAS, CORES_VEICULO, placaOk, placaMercosul, formasPlaca, formatarPlaca, hashPlaca, idVenda, pareceVeiculo } from "./veiculos-base.js?v=1";
 import { PROFISSOES_SAUDE, CATEGORIAS_SAUDE, MODALIDADES_SAUDE, PUBLICO_SAUDE, PUBLICO_VET, CONVENIOS, IDIOMAS, UFS, conselhoDe, ehVet, textoRegistro } from "./saude-dados.js?v=1";
 import { completarGuardados, motivoTexto } from "./guardar.js?v=1";
-import { buscarAnuncios, PAGAMENTOS, UNIDADES_SERV, DIFERENCIAIS_SERV, CONDICAO, SECOES_CARDAPIO, CARACT_IMOVEL, CONDICOES_IMOVEL, PAGINA_TIPO, CATEGORIAS, GRUPOS_SERV, PALAVRAS_SERV, CATEGORIAS_AUTO, PALAVRAS_AUTO, MODOS_AUTO, DIFERENCIAIS_AUTO, prazoPromo } from "./vitrine.js?v=103";
+import { buscarAnuncios, PAGAMENTOS, UNIDADES_SERV, DIFERENCIAIS_SERV, CONDICAO, SECOES_CARDAPIO, CARACT_IMOVEL, CONDICOES_IMOVEL, PAGINA_TIPO, CATEGORIAS, GRUPOS_SERV, PALAVRAS_SERV, CATEGORIAS_AUTO, PALAVRAS_AUTO, MODOS_AUTO, DIFERENCIAIS_AUTO, prazoPromo } from "./vitrine.js?v=108";
 
 // Cada tipo com a cor da sua classe na página inicial (inicio.css: --c-servicos etc.) e uma chamada própria.
 const NEGOCIOS = {
@@ -149,12 +149,14 @@ const semPlano = () => planoEu !== undefined && !nivelPlano(planoEu);
 // Plano combinado com a equipe pode liberar só alguns perfis (planos.tipos): os outros ficam pausados como sem plano.
 const foraDoPlano = (n) => { const t = perfisDoPlano(planoEu); return !!t && !t.includes(n.tipo); };
 const pausadoAqui = (n) => meusNegocios.length > 1 && n.tipo !== principalEscolhido() && (semPlano() || foraDoPlano(n));
-// Leva a escolha para todos os perfis (sem as regras novas, a gravação é recusada e tenta de novo na próxima visita).
+// Leva a escolha para todos os perfis (pelo servidor; se falhar, tenta de novo na próxima visita).
 function sincronizarPrincipal() {
   const p = principalEscolhido();
-  if (!p) return;
-  for (const n of meusNegocios) if (n.principal !== p && !n.guardado) fb.updateDoc(fb.doc(fb.db, "negocios", n.id), { principal: p }).then(() => { n.principal = p; }).catch(() => {});
+  if (!p || !meusNegocios.some((n) => n.principal !== p && !n.guardado)) return;
+  acaoNegocios("principal", { tipo: p }).then(() => { meusNegocios.forEach((n) => { if (!n.guardado) n.principal = p; }); }).catch(() => {});
 }
+// Datas vão ao servidor em milissegundos (o Timestamp do navegador não atravessa a chamada como data).
+const paraServidor = (d) => (d?.promocao?.ate?.toMillis ? { ...d, promocao: { ...d.promocao, ate: d.promocao.ate.toMillis() } } : d);
 async function deixarNoAr(n) {
   const atual = meusNegocios.find((x) => x.tipo === principalEscolhido());
   const ok = await confirmarHF({
@@ -188,18 +190,21 @@ async function exigirVerificacao() {
     texto: "Para criar perfis de negócio e anúncios, a conta precisa ser verificada: a equipe confere seu documento e você ganha o selo azul. Isso protege os clientes contra golpes e perfis falsos.",
     ok: "Verificar agora", icone: "selo", cor: "normal"
   });
-  if (ok) import("./verificacao.js?v=136").then((m) => m.abrirVerificacao({ aoMudar: () => { pintarPainel(); } })).catch((e) => toast(erroAmigavel(e)));
+  if (ok) import("./verificacao.js?v=142").then((m) => m.abrirVerificacao({ aoMudar: () => { pintarPainel(); } })).catch((e) => toast(erroAmigavel(e)));
   return false;
 }
 
-// Campos novos guardados na conta enquanto as regras não estavam publicadas: tenta levar para o perfil.
+// Campos guardados na conta enquanto as regras antigas recusavam (instagram, site, capa...): leva para o perfil.
 async function sincronizarExtras() {
   for (const n of meusNegocios) {
     const p = extrasPendentes(n.id);
     if (!p || n.guardado) continue;
     try {
-      await fb.setDoc(fb.doc(fb.db, "negocios", n.id), { ...p, atualizadoEm: fb.serverTimestamp() }, { merge: true });
-      Object.assign(n, p);
+      const campos = Object.fromEntries(Object.entries(p).filter(([k]) => NOVOS_NEG.includes(k)));
+      // Promoção que já venceu enquanto esperava não vai.
+      if (campos.promocao && !((campos.promocao.ate?.toMillis?.() || 0) > Date.now())) delete campos.promocao;
+      await acaoNegocios("parcial", { tipo: n.tipo, campos: paraServidor(campos) });
+      Object.assign(n, campos);
       await fb.setDoc(fb.doc(fb.db, "usuarios", eu.uid), { negociosExtras: { [n.id]: fb.deleteField() } }, { merge: true });
       delete dados.negociosExtras[n.id];
     } catch { return; } // ainda sem as regras novas
@@ -315,7 +320,7 @@ function avisoVerificacao() {
   if (dados.verificado || !meusNegocios.length) return;
   const d = el("div", "ng-verif"); d.id = "ngVerif";
   const b = btnIc("btn pri mini", "selo", "Verificar minha conta");
-  b.addEventListener("click", () => import("./verificacao.js?v=136").then((m) => m.abrirVerificacao({ aoMudar: () => pintarPainel() })));
+  b.addEventListener("click", () => import("./verificacao.js?v=142").then((m) => m.abrirVerificacao({ aoMudar: () => pintarPainel() })));
   d.append(el("strong", null, "Verifique sua conta para continuar anunciando"),
     el("span", null, `Agora todo anunciante do Help Floripa tem a conta verificada (selo azul). Verifique até ${PRAZO_VERIFICACAO.toLocaleDateString("pt-BR")}: depois disso, perfis de contas não verificadas saem do ar. Nada é apagado.`), b);
   $("painelNegocios").before(d);
@@ -535,7 +540,7 @@ async function abrirEstatisticas(n) {
   await garantirPlano();
   if (semPlano()) { verPlanos("plus"); return; } // estatísticas fazem parte dos planos
   try {
-    const { abrirInsightsNegocio } = await import("./insights-negocio.js?v=149");
+    const { abrirInsightsNegocio } = await import("./insights-negocio.js?v=154");
     abrirInsightsNegocio(n, { aoEditar: (neg) => abrirFormNegocio(meusNegocios.find((x) => x.id === neg.id) || neg) });
   } catch (e) { toast("Não foi possível abrir as estatísticas: " + erroAmigavel(e)); }
 }
@@ -595,9 +600,9 @@ const buscaDoAnuncio = (a) => termosBusca([a.titulo, a.categoriaPersonalizada ||
 // Perfis e anúncios criados antes da busca nacional ganham as palavras sozinhos quando o dono abre Meus negócios.
 // Sem as regras novas publicadas a gravação é recusada em silêncio e tenta de novo na próxima visita.
 async function completarBusca() {
-  for (const n of meusNegocios) if (!Array.isArray(n.busca) && n.nome && !n.guardado) fb.updateDoc(fb.doc(fb.db, "negocios", n.id), { busca: buscaDoNegocio(n) }).then(() => { n.busca = true; }).catch(() => {});
+  for (const n of meusNegocios) if (!Array.isArray(n.busca) && n.nome && !n.guardado) acaoNegocios("parcial", { tipo: n.tipo, campos: { busca: buscaDoNegocio(n) } }).then(() => { n.busca = true; }).catch(() => {});
   if (!meusNegocios.some((n) => n.tipo === "imoveis")) return;
-  for (const a of await buscarAnuncios(fb, eu.uid).catch(() => [])) if (!Array.isArray(a.busca) && !a.guardado) fb.updateDoc(fb.doc(fb.db, "anuncios", a.id), { busca: buscaDoAnuncio(a) }).catch(() => {});
+  for (const a of await buscarAnuncios(fb, eu.uid).catch(() => [])) if (!Array.isArray(a.busca) && !a.guardado) acaoNegocios("anuncioParcial", { id: a.id, campos: { busca: buscaDoAnuncio(a) } }).catch(() => {});
 }
 // Ponto do endereço para o "Perto de você": reaproveita o anterior se o endereço não mudou; senão procura
 // (OpenStreetMap). Sem rua nem CEP, fica sem ponto e vale o centro da cidade.
@@ -1466,30 +1471,19 @@ $("anSalvar").addEventListener("click", async () => {
     const fotos = [];
     for (const [i, f] of (a.fotos || []).entries()) fotos.push(f.startsWith("data:") ? await salvarImagem(f, `anuncios/${eu.uid}_${ref.id}_f${i}.jpg`) : f);
     const dadosAn = {
-      donoId: eu.uid, tipo: "imovel", ativo: true, titulo: a.titulo || "", finalidade: a.finalidade, categoria: a.categoria,
+      ativo: true, titulo: a.titulo || "", finalidade: a.finalidade, categoria: a.categoria,
       preco: a.preco ?? null, condominio: a.condominio ?? null, quartos: a.quartos ?? null, banheiros: a.banheiros ?? null,
       vagas: a.vagas ?? null, area: a.area ?? null, ...localAn,
       mobiliado: (a.mobiliadoLista || []).includes("sim"), descricao: a.descricao || "", fotos,
       suites: a.suites ?? null, andar: String(a.andar || "").slice(0, 12), iptu: a.iptu ?? null, disponivel: String(a.disponivel || "").slice(0, 20),
       hospedes: a.hospedes ?? null, caracteristicas: (a.caracteristicas || []).filter((k) => CARACT_IMOVEL[k]), condicoes: (a.condicoes || []).filter((k) => CONDICOES_IMOVEL[k]),
-      criadoEm: a.criadoEm || fb.serverTimestamp(), atualizadoEm: fb.serverTimestamp()
     };
-    if (tipoProprioTx) dadosAn.categoriaPersonalizada = tipoProprioTx;
+    dadosAn.categoriaPersonalizada = tipoProprioTx || "";
     dadosAn.geo = await pontoDoEndereco(localAn, anEditandoId ? a : null);
-    if (!anEditandoId) dadosAn.criadoEm = fb.serverTimestamp();
-    else delete dadosAn.criadoEm;
     if (JSON.stringify(dadosAn).length > 950000) throw new Error("Fotos pesadas demais. Remova uma foto e tente de novo.");
-    // Regras do ar ainda sem "categoriaPersonalizada" nos anúncios: grava sem ela e usa o tipo escrito no título.
-    const gravarAn = async (d) => {
-      try { await fb.setDoc(ref, d, { merge: true }); }
-      catch (e) {
-        if (e?.code !== "permission-denied" || !("categoriaPersonalizada" in d)) throw e;
-        const { categoriaPersonalizada: cp, ...resto } = d;
-        await fb.setDoc(ref, { ...resto, titulo: resto.titulo || (cp ? `${cp} para ${(FINALIDADES[resto.finalidade] || "negociar").toLowerCase()}` : "") }, { merge: true });
-      }
-    };
     dadosAn.busca = buscaDoAnuncio(dadosAn);
-    await gravarComLocal(gravarAn, dadosAn, [...NOVOS.anuncio, "geo", "busca"]);
+    // O servidor confere tudo, põe o dono e as datas (functions/negocios.js).
+    await acaoNegocios("anuncio", { ...(anEditandoId ? { id: anEditandoId } : {}), dados: dadosAn });
     fecharFolha("folhaAnuncio");
     toast(anEditandoId ? "Imóvel atualizado" : "Imóvel anunciado");
     const lista = document.querySelector("#negExtras .neg-anuncios");
@@ -1808,7 +1802,7 @@ $("negSalvar").addEventListener("click", async () => {
     const fim = new Date((negPromo.ate || dataInput(null)) + "T23:59:00");
     if (isNaN(fim) || fim.getTime() < Date.now()) { toast("A data final da promoção já passou."); return; }
     if (fim.getTime() > Date.now() + 61 * 864e5) { toast("A promoção pode durar no máximo 60 dias."); return; }
-    promocao = { titulo: tt.slice(0, 60), texto: String(negPromo.texto || "").trim().slice(0, 200), codigo, ate: fb.Timestamp.fromDate(fim) };
+    promocao = { titulo: tt.slice(0, 60), texto: String(negPromo.texto || "").trim().slice(0, 200), codigo, ate: fim.getTime() };
   }
   if (negTipo === "saude") promocao = null; // Saúde não tem promoção nem cupom
   const btn = $("negSalvar");
@@ -1862,12 +1856,12 @@ $("negSalvar").addEventListener("click", async () => {
     // Cadastro antigo de imóveis (um imóvel dentro do perfil): vira um anúncio antes de regravar o perfil.
     if (negTipo === "imoveis" && negEditando && (negEditando.preco || negEditando.quartos)) {
       const n0 = negEditando;
-      await fb.addDoc(fb.collection(fb.db, "anuncios"), {
-        donoId: eu.uid, tipo: "imovel", ativo: true, titulo: "", finalidade: n0.finalidade || "aluguel", categoria: n0.categoria || "outros",
+      await acaoNegocios("anuncio", { dados: {
+        ativo: true, titulo: "", finalidade: n0.finalidade || "aluguel", categoria: n0.categoria || "outros",
         preco: n0.preco ?? null, condominio: n0.condominio ?? null, quartos: n0.quartos ?? null, banheiros: n0.banheiros ?? null,
         vagas: n0.vagas ?? null, area: n0.area ?? null, bairro: n0.bairro || "", cidade: n0.cidade || "", mobiliado: !!n0.mobiliado,
-        descricao: n0.descricao || "", fotos: n0.fotos || [], criadoEm: fb.serverTimestamp(), atualizadoEm: fb.serverTimestamp()
-      });
+        descricao: String(n0.descricao || "").slice(0, 1000), fotos: (n0.fotos || []).slice(0, 5), categoriaPersonalizada: n0.categoria === "outros" ? "Imóvel" : ""
+      } });
     }
     // Carros e motos à venda: placa obrigatória e conferida (Shopping e Automotivo).
     const veiculosItens = (negTipo === "lojinha" || negTipo === "automotivo") ? await conferirVeiculosDoNegocio(x.itens, nome) : [];
@@ -1897,39 +1891,21 @@ $("negSalvar").addEventListener("click", async () => {
     const dadosNeg = {
       donoId: eu.uid, tipo: negTipo, nome, descricao: $("negDesc").value.trim(),
       cidade: loc.cidade, uf: loc.uf, cidadeIbge: loc.cidadeIbge, bairro: loc.bairro, rua: loc.rua, numero: loc.numero, complemento: loc.complemento, cep: loc.cep,
-      whatsapp: $("negWhats").value.trim(), foto, ...extras, atualizadoEm: fb.serverTimestamp(),
+      whatsapp: $("negWhats").value.trim(), foto, ...extras,
       instagram: insta, site, cnpj, capa, semana, promocao, geo
     };
     dadosNeg.busca = buscaDoNegocio(dadosNeg);
     if (JSON.stringify(dadosNeg).length > 950000) throw new Error("Fotos demais para um perfil. Remova algumas fotos e tente de novo.");
-    dadosNeg.criadoEm = negEditando?.criadoEm || fb.serverTimestamp();
     dadosNeg.principal = principalEscolhido() || negTipo;
-    const gravar = (d) => gravarComLocal((dd) => fb.setDoc(fb.doc(fb.db, "negocios", id), dd), d, NOVOS.negocio);
-    let pendente = false;
-    // "principal" é o campo mais novo: se só ele for recusado (regras de antes), grava sem ele e tenta depois.
-    const gravarTudo = (d) => gravar(d).catch((e) => { if (e?.code !== "permission-denied") throw e; const sp = { ...d }; delete sp.principal; return gravar(sp); });
-    try { await gravarTudo(dadosNeg); }
-    catch (e) {
-      // Saúde só existe nas regras novas: sem elas, não há como guardar o perfil ainda.
-      if (e?.code === "permission-denied" && negTipo === "saude") throw new Error("o perfil de Saúde começa a funcionar quando a atualização do sistema for publicada.");
-      if (e?.code === "permission-denied" && negTipo === "automotivo" && !negEditando) throw new Error("o perfil Automotivo começa a funcionar quando a atualização do sistema for publicada.");
-      // Regras novas ainda não publicadas: grava sem os campos novos e guarda eles na conta.
-      if (e?.code !== "permission-denied") throw e;
-      const novos = Object.fromEntries(NOVOS_NEG.map((k) => [k, dadosNeg[k]]));
-      const sem = { ...dadosNeg }; NOVOS_NEG.forEach((k) => delete sem[k]);
-      await gravar(sem);
-      await fb.setDoc(fb.doc(fb.db, "usuarios", eu.uid), { negociosExtras: { [id]: novos } }, { merge: true });
-      dados.negociosExtras = { ...(dados.negociosExtras || {}), [id]: novos };
-      pendente = true;
-    }
-    if (!pendente && extrasPendentes(id)) {
+    // O servidor confere tudo, põe o dono e as datas (functions/negocios.js). Criar exige a conta verificada.
+    await acaoNegocios("salvar", { tipo: negTipo, dados: dadosNeg });
+    if (extrasPendentes(id)) {
       fb.setDoc(fb.doc(fb.db, "usuarios", eu.uid), { negociosExtras: { [id]: fb.deleteField() } }, { merge: true }).catch(() => {});
       if (dados.negociosExtras) delete dados.negociosExtras[id];
     }
     if (negTipo === "lojinha" || negTipo === "automotivo") sincronizarVendas(id, negTipo, veiculosItens).catch(() => {});
     fecharFolha("folhaNegocio");
-    toast(pendente ? "Salvo. Instagram, site, CNPJ, capa, horário e promoção aparecem para os clientes assim que a atualização do sistema for publicada."
-      : negEditando ? "Perfil de negócio atualizado" : "Perfil de negócio criado");
+    toast(negEditando ? "Perfil de negócio atualizado" : "Perfil de negócio criado");
     carregarMeusNegocios().then(carregarNumeros);
   } catch (e) { toast("Não foi possível salvar: " + erroAmigavel(e)); }
   finally { btn.disabled = false; btn.textContent = "Salvar"; }

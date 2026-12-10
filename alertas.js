@@ -7,7 +7,7 @@
 // Perdidos (18/11/2026): a aba "pets" tem Pets | Pessoas (?quem=pessoas); desaparecidos/{id} com boletim e conferência.
 // Parâmetros: ?aba=sos|pets|roubos|veiculos, ?sos=novo|ID, ?pet=ID, ?achado=ID, ?ocorrencia=ID, ?consultar=X, #config.
 // =====================================================
-import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem, montarBarraRede } from "./rede.js?v=179";
+import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem, montarBarraRede } from "./rede.js?v=184";
 import { confirmarHF } from "./confirmar.js?v=6";
 import { minhaPosicao } from "./perto.js?v=3";
 import {
@@ -15,14 +15,14 @@ import {
   ESPECIES, CORES_PET, PORTES, PORTES_ESPECIE, nomePorte, STATUS_PET, rgPet, semelhanca, textoSemelhanca, AVISO_AUTOMATICO, MOSTRAR_A_PARTIR,
   distKm, geohash, vizinhos, RAIOS_ALERTA
 } from "./alertas-base.js?v=2";
-import { h, ic, botao, ms, dataCurta, avatar, lerGps, garantirConversa, irPara, abrirTela, avisarSom } from "./entregas-comum.js?v=8";
+import { h, ic, botao, ms, dataCurta, avatar, lerGps, garantirConversa, irPara, abrirTela, avisarSom } from "./entregas-comum.js?v=10";
 import { iconeEl, iconeSos, iconeEspecie } from "./icones-hf.js?v=4";
 import { cartaoOp, grupoOps } from "./cartoes-op.js?v=2";
 import { abrirCadastroPet } from "./pet-cadastro.js?v=5";
 import { TIPOS_VEICULO, STATUS_VEICULO, MARCAS, CORES_VEICULO, normalizarPlaca, placaOk, placaMercosul, placaAntiga, formasPlaca, formatarPlaca, hashPlaca, imeiOk, semelhancaVeiculo, textoSemelhancaVeiculo, PARECIDO_A_PARTIR, nomeVeiculo } from "./veiculos-base.js?v=1";
 import { lerHelp, avisadosDe, textoHelp, textoTudoBem, blocoAvisarFora, numeroLigar, TIPOS_RAPIDO, abrirConfigHelp } from "./help-rede.js?v=2";
 import { EM_BREVE } from "./em-breve.js?v=4";
-import { acaoRoubos } from "./funcoes.js?v=1";
+import { acaoRoubos, chamarFuncao } from "./funcoes.js?v=3";
 
 // SOS em etapas (12/11/2026): 1) o Social na hora; 2) se ninguém do Social aceitar em ESCALAR_MIN minutos (ou na hora,
 // se a pessoa não tem Social), quem está perto E a equipe de segurança do Help Floripa (chamado URGENTE no suporte).
@@ -225,8 +225,29 @@ async function pedirSos() {
   atualizar();
   c.appendChild(enviar);
 }
-// Grava o Help (coleção `sos`, as mesmas regras de antes), avisa o Social no Mensagens e a equipe quando for a hora.
+// Envia o Help pelo servidor (função "help", 09/12/2026): ele grava o pedido, confere que os avisados são do Social e
+// abre o chamado urgente da equipe quando for a hora. Depois o site avisa o Social no Mensagens.
+// Servidor sem resposta (sem conexão com ele): grava direto, como antes (num Help, não enviar é pior que enviar duas vezes).
+const SEM_SERVIDOR = ["internal", "unavailable", "deadline-exceeded", "not-found", "unknown", ""];
 async function enviarHelp({ tipo, texto = "", avisados, perto, equipe, p }) {
+  // O id sai antes: se a conexão cair e o envio for repetido, o servidor não duplica e conferimos se já chegou.
+  const ref = fb.doc(fb.collection(fb.db, "sos"));
+  const chegou = () => fb.getDoc(ref).then((d) => d.exists() && d.data().uid === eu.uid).catch(() => false);
+  let enviados = avisados;
+  try {
+    const r = await chamarFuncao("help", "enviar", { id: ref.id, tipo, texto: String(texto || "").slice(0, 300), lat: p.lat, lng: p.lng, precisao: p.precisao || 0, avisados, perto, equipe }, 25000);
+    enviados = r.avisados || [];
+  } catch (e) {
+    if (!SEM_SERVIDOR.includes(e?.code || "")) throw e;
+    if (!(await chegou())) { await enviarHelpDireto({ ref, chegou, tipo, texto, avisados, perto, equipe, p }); }
+  }
+  // Social: cartão no Mensagens de cada pessoa (chega também como notificação com o app fechado quando o push estiver ligado).
+  enviados.forEach((u) => mandarMensagem(u, { tipoArquivo: "cartao", cartao: { tipo: "sos", id: ref.id, sosTipo: tipo, nome: String(dados.nome || "").slice(0, 80) } }, `Help: ${TIPOS_SOS[tipo][0]}`).catch(() => {}));
+  enviadosAgora.add(ref.id);
+  return ref.id;
+}
+// Jeito antigo (só enquanto as regras novas não estão publicadas e o servidor não responde).
+async function enviarHelpDireto({ ref, chegou, tipo, texto, avisados, perto, equipe, p }) {
   const temSocial = avisados.length > 0;
   const publico = perto === "agora" || (perto === "depois" && !temSocial);
   const base = {
@@ -234,25 +255,16 @@ async function enviarHelp({ tipo, texto = "", avisados, perto, equipe, p }) {
     lat: Math.round(p.lat * 1e5) / 1e5, lng: Math.round(p.lng * 1e5) / 1e5, precisao: Math.round(p.precisao || 0), geo4: geohash(p.lat, p.lng, 4),
     publico, avisados, status: "aberto", ajudanteId: "", criadoEm: fb.serverTimestamp(), atualizadoEm: fb.serverTimestamp()
   };
-  const extra = { equipe, escalarMin: perto === "depois" && temSocial ? ESCALAR_MIN : 0 };
-  // O id sai antes: se a conexão cair e o envio for repetido (ALREADY_EXISTS) ou der qualquer erro, conferimos se o pedido
-  // já chegou ao servidor antes de dizer que falhou (num Help, "não enviado" quando foi enviado é perigoso).
-  const ref = fb.doc(fb.collection(fb.db, "sos"));
-  const chegou = () => fb.getDoc(ref).then((d) => d.exists() && d.data().uid === eu.uid).catch(() => false);
-  try { await fb.setDoc(ref, { ...base, ...extra }); }
+  let antigo = false;
+  try { await fb.setDoc(ref, { ...base, equipe, escalarMin: perto === "depois" && temSocial ? ESCALAR_MIN : 0 }); }
   catch (e) {
     if (!(await chegou())) {
       if (e?.code !== "permission-denied") throw e;
       try { await fb.setDoc(ref, { ...base, publico: perto !== "nao" }); } catch (e2) { if (!(await chegou())) throw e2; }
-      extra.antigo = true;
+      antigo = true;
     }
   }
-  // Social: cartão no Mensagens de cada pessoa (chega também como notificação com o app fechado quando o push estiver ligado).
-  avisados.forEach((u) => mandarMensagem(u, { tipoArquivo: "cartao", cartao: { tipo: "sos", id: ref.id, sosTipo: tipo, nome: String(dados.nome || "").slice(0, 80) } }, `Help: ${TIPOS_SOS[tipo][0]}`).catch(() => {}));
-  // Equipe: na hora quando quem está perto já foi avisado (ou não vai ser); senão, junto com a escalada.
-  if (equipe && (publico || perto === "nao" || extra.antigo)) chamadoSos({ id: ref.id, ...base, criadoEm: null }, temSocial ? "" : "Sem ninguém no Social: equipe avisada na hora.").catch(() => {});
-  enviadosAgora.add(ref.id);
-  return ref.id;
+  if (equipe && (publico || perto === "nao" || antigo)) chamadoSos({ id: ref.id, ...base, criadoEm: null }, temSocial ? "" : "Sem ninguém no Social: equipe avisada na hora.").catch(() => {});
 }
 const enviadosAgora = new Set();
 async function socialDaRede() {
@@ -331,8 +343,8 @@ async function abrirSos(id) {
     if (dono || podeVerEtapas(s)) frag.push(etapasSos(s, dono));
     const acoes = h("div", "al-acoes");
     if (dono && vivo) {
-      acoes.append(botao("Já estou bem (resolvido)", "ent-btn ok", () => mudar({ status: "resolvido", fimEm: fb.serverTimestamp() }, "Que bom! Pedido encerrado.")),
-        botao("Cancelar o pedido", "ent-btn sec", () => mudar({ status: "cancelado", fimEm: fb.serverTimestamp() }, "Pedido cancelado")));
+      acoes.append(botao("Já estou bem (resolvido)", "ent-btn ok", () => mudar("encerrar", { status: "resolvido" }, "Que bom! Pedido encerrado.")),
+        botao("Cancelar o pedido", "ent-btn sec", () => mudar("encerrar", { status: "cancelado" }, "Pedido cancelado")));
       if (s.ajudanteId) acoes.appendChild(botao(`Conversar com ${(s.ajudanteNome || "quem ajuda").split(" ")[0]}`, "ent-btn sec", () => conversar(s.ajudanteId, { tipo: "sos", id: s.id })));
       // Rede de Help: contatos de fora do app (1 toque cada), feito uma vez para não perder o "enviado" a cada atualização.
       if (!foraBox) foraBox = blocoAvisarFora(lerHelp(dados), textoHelp({ nome: dados.nome, tipo: t[0], msg: s.texto, lat: s.lat, lng: s.lng, precisao: s.precisao, id: s.id, ficha: lerHelp(dados).ficha }), { titulo: enviadosAgora.has(s.id) ? "Agora avise quem está fora do app" : "Avisar quem está fora do app" }) || h("span");
@@ -348,17 +360,18 @@ async function abrirSos(id) {
     } else if (!dono && vivo) {
       if (s.status === "aberto") { const b = botao("Vou ajudar", "ent-btn ok", () => aceitar(s)); b.id = "alVouAjudar"; acoes.appendChild(b); }
       else if (!ajudo) acoes.appendChild(h("p", "ent-sub", "Já tem alguém indo. Se ainda assim puder ajudar, mande uma mensagem antes de ir."));
-      if (ajudo) acoes.append(botao("Resolvido", "ent-btn ok", () => mudar({ status: "resolvido", fimEm: fb.serverTimestamp() }, "Obrigado por ajudar!")),
-        botao("Não vou conseguir ir", "ent-btn sec", () => mudar({ status: "aberto", ajudanteId: "", ajudanteNome: "", aceitoEm: null }, "Pedido liberado para outra pessoa")));
+      if (ajudo) acoes.append(botao("Resolvido", "ent-btn ok", () => mudar("encerrar", { status: "resolvido" }, "Obrigado por ajudar!")),
+        botao("Não vou conseguir ir", "ent-btn sec", () => mudar("desistir", {}, "Pedido liberado para outra pessoa")));
       const rota = h("a", "ent-btn sec"); rota.href = `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}`; rota.target = "_blank"; rota.rel = "noopener"; rota.textContent = "Como chegar"; rota.style.textDecoration = "none";
       acoes.append(rota, botao(`Conversar com ${(s.nome || "a pessoa").split(" ")[0]}`, "ent-btn sec", () => conversar(s.uid, { tipo: "sos", id: s.id })));
     }
     const tels = h("div", "al-tels"); pintarEmergencias(tels);
     frag.push(acoes, h("h3", null, "Emergência"), tels);
     info.replaceChildren(...frag);
-    async function mudar(campos, ok) {
-      try { await fb.updateDoc(fb.doc(fb.db, "sos", id), { ...campos, atualizadoEm: fb.serverTimestamp() }); toast(ok); }
-      catch (e) { toast("Não foi possível: " + erroAmigavel(e)); }
+    // Pelo servidor (função "help"): encerrar (resolvido/cancelado) e "não vou conseguir ir".
+    async function mudar(acao, dadosA, ok) {
+      try { await chamarFuncao("help", acao, { id, ...dadosA }); toast(ok); }
+      catch (e) { toast("Não foi possível: " + (e?.message || erroAmigavel(e))); }
     }
   }, () => info.replaceChildren(vazio("Você não tem acesso a este pedido.")));
   folha.addEventListener("fechada", () => { parar(); clearInterval(relogio); if (vigia != null) navigator.geolocation.clearWatch(vigia); try { mapa?.destruir(); } catch {} });
@@ -403,22 +416,18 @@ function etapasSos(s, dono) {
   return ol;
 }
 const escalando = new Set();
-// Avisa quem está perto (publico) e abre o chamado urgente da equipe. Só quem pediu grava (regra sosMuda).
+// Avisa quem está perto (publico) e abre o chamado urgente da equipe, pelo servidor (função "help", ação escalar).
 async function escalarSos(s, como) {
   if (escalando.has(s.id) || s.publico || !sosVivo(s)) return;
   escalando.add(s.id);
   try {
-    let suporteId = s.suporteId || "";
-    if (s.equipe !== false && !suporteId) suporteId = await chamadoSos(s, `Ninguém do Social (${(s.avisados || []).length}) aceitou em ${s.escalarMin || ESCALAR_MIN} min${como === "manual" ? " (a pessoa pediu para avisar todos)" : ""}.`, false).catch(() => "");
-    await fb.updateDoc(fb.doc(fb.db, "sos", s.id), { publico: true, escaladoEm: fb.serverTimestamp(), ...(suporteId ? { suporteId } : {}), atualizadoEm: fb.serverTimestamp() });
+    await chamarFuncao("help", "escalar", { id: s.id, manual: como === "manual" }, 25000);
     toast(como === "manual" ? "Pessoas perto avisadas." : "Ninguém do Social respondeu: avisamos quem está perto e a equipe.");
-  } catch (e) { escalando.delete(s.id); if (como === "manual") toast("Não foi possível: " + erroAmigavel(e)); }
+  } catch (e) { escalando.delete(s.id); if (como === "manual") toast("Não foi possível: " + (e?.message || erroAmigavel(e))); }
 }
 // Chamado URGENTE no suporte (fila Segurança, prazo de 10 min). gravarNoSos: guarda o número no pedido.
 async function chamadoSos(s, motivo = "", gravarNoSos = true) {
   const t = TIPOS_SOS[s.tipo]?.[0] || "Pedido de ajuda";
-  const ref = fb.doc(fb.collection(fb.db, "suporte"));
-  const lote = fb.writeBatch(fb.db);
   const texto = [
     "PEDIDO DE AJUDA (HELP) · URGENTE",
     `O que está acontecendo: ${t}`,
@@ -428,25 +437,20 @@ async function chamadoSos(s, motivo = "", gravarNoSos = true) {
     motivo,
     `Acompanhar ao vivo: https://helpfloripa.com.br/alertas.html?sos=${s.id}`
   ].filter(Boolean).join("\n");
-  lote.set(ref, { prioridade: "urgente", uid: eu.uid, nome: String(dados.nome || "").slice(0, 80), email: String(eu.email || "").slice(0, 120), assunto: `Help: ${t}`.slice(0, 120), categoria: "sos", status: "aberto", criadoEm: fb.serverTimestamp(), atualizadoEm: fb.serverTimestamp(), ultimaDe: "usuario" });
-  lote.set(fb.doc(fb.db, "suporte", ref.id, "mensagens", "inicio"), { autorId: eu.uid, equipe: false, texto: texto.slice(0, 2000), em: fb.serverTimestamp() });
-  await lote.commit();
+  // Pelo servidor (função "suporte"): o Help entra sempre urgente e não conta no limite de chamados.
+  const { id } = await chamarFuncao("suporte", "abrir", { categoria: "sos", assunto: `Help: ${t}`.slice(0, 120), texto: texto.slice(0, 2000) }, 30000);
+  const ref = { id };
   if (gravarNoSos) await fb.updateDoc(fb.doc(fb.db, "sos", s.id), { suporteId: ref.id, atualizadoEm: fb.serverTimestamp() }).catch(() => {});
   return ref.id;
 }
 
-// Só uma pessoa aceita: transação confere que ainda ninguém pegou.
+// Só uma pessoa aceita: o servidor (função "help") confere numa transação que ainda ninguém pegou.
 async function aceitar(s) {
-  const ref = fb.doc(fb.db, "sos", s.id);
   try {
-    await fb.runTransaction(fb.db, async (tx) => {
-      const d = await tx.get(ref);
-      if (!d.exists() || d.data().status !== "aberto") throw new Error("pego");
-      tx.update(ref, { status: "atendido", ajudanteId: eu.uid, ajudanteNome: String(dados.nome || "").slice(0, 80), aceitoEm: fb.serverTimestamp(), atualizadoEm: fb.serverTimestamp() });
-    });
+    await chamarFuncao("help", "aceitar", { id: s.id });
     mandarMensagem(s.uid, { tipoArquivo: "cartao", cartao: { tipo: "sos", id: s.id, sosTipo: s.tipo, nome: s.nome || "", acao: "ajudando" } }, "Help: estou indo ajudar", { servico: { tipo: "sos", id: s.id } }).catch(() => {});
     toast("Obrigado! A pessoa e os outros veem que você está indo.");
-  } catch (e) { toast(e?.message === "pego" ? "Outra pessoa já aceitou ajudar." : "Não foi possível: " + erroAmigavel(e)); }
+  } catch (e) { toast(e?.message || "Não foi possível: " + erroAmigavel(e)); }
 }
 async function conversar(uid, servico = null) {
   try { const id = await garantirConversa(fb, eu.uid, uid, servico); const m = await import("./chat-gaveta.js?v=4"); m.abrirChat(`mensagens.html?conversa=${encodeURIComponent(id)}`); }

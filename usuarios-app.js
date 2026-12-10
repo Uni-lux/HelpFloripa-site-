@@ -8,20 +8,21 @@ import {
   removerSeguidor, bloquear, desbloquear, alternarRestricao, compartilharPerfil,
   barraInteracao, montarComentarios, abrirCompositor, montarBarraRede, pintarBarraRede, ouvirAvisos, editarImagem, conferirEmail,
   fotosDoPost, carrosselFotos, idsSalvos, listaColecoes, gravarColecoes, novaColecao, escolherColecao, alternarSalvo, contadorEstrelas, silenciado, alternarSilenciar, marcarVista, definirOrigem, lerResumosEstrelas, contarComentarios, blocoEnquete, blocoCaixa, atualizarMinhasPublicacoes, apagarFlashesDaPublicacao
-} from "./rede.js?v=179";
-import { buscarPessoas, palavrasBusca } from "./pessoas.js?v=6";
+} from "./rede.js?v=184";
+import { buscarPessoas } from "./pessoas.js?v=6";
 import { abrirDenuncia } from "./denuncias.js?v=7";
-import { camposEndereco, gravarComLocal, NOVOS, textoCidade } from "./endereco.js?v=1";
-import { avaliarNegocio, avaliarCliente, lerResumo, estrelas, pintarEstrelas } from "./avaliacoes.js?v=20";
+import { camposEndereco, textoCidade } from "./endereco.js?v=1";
+import { salvarPerfil } from "./funcoes.js?v=3";
+import { avaliarNegocio, avaliarCliente, lerResumo, estrelas, pintarEstrelas } from "./avaliacoes.js?v=23";
 import { lerLinks, pintarLinks, pintarProfissao, gravarLinks, esquecerLinks, montarEditorLinks, TIPOS_LINK } from "./links-perfil.js?v=4";
-import { abrirDetalhe as abrirPerfilNegocio, prepararConversa } from "./vitrine.js?v=103";
-import { anelNegocio, esquecerFlashesNegocio } from "./flash-negocio.js?v=23";
-import { semPausados } from "./planos-base.js?v=16";
-import { anelNoPerfil, novoFlash, voltarAoFlash, novoDestaque, abrirArquivo, editarDestaquePorId } from "./stories.js?v=151";
-import { abrirVerificacao, explicarSelo } from "./verificacao.js?v=136";
+import { abrirDetalhe as abrirPerfilNegocio, prepararConversa } from "./vitrine.js?v=108";
+import { anelNegocio, esquecerFlashesNegocio } from "./flash-negocio.js?v=24";
+import { semPausados } from "./planos-base.js?v=17";
+import { anelNoPerfil, novoFlash, voltarAoFlash, novoDestaque, abrirArquivo, editarDestaquePorId } from "./stories.js?v=156";
+import { abrirVerificacao, explicarSelo } from "./verificacao.js?v=142";
 import { completarGuardados, apagarComGuardado, motivoTexto } from "./guardar.js?v=1";
 import { partesDoTexto, rodapeHashtags } from "./texto-pub.js?v=3";
-import { lerModoDuo } from "./duo-modo.js?v=3";
+import { lerModoDuo } from "./duo-modo.js?v=6";
 import { salaoNoPerfil } from "./salao-base.js?v=3";
 
 // ======================================================
@@ -238,7 +239,7 @@ async function personalizarPerfil() {
 }
 
 function abrirInsightsPerfil() {
-  import("./insights.js?v=143").then((m) => m.abrirInsights()).catch((e) => toast("Não foi possível abrir as estatísticas: " + erroAmigavel(e)));
+  import("./insights.js?v=148").then((m) => m.abrirInsights()).catch((e) => toast("Não foi possível abrir as estatísticas: " + erroAmigavel(e)));
 }
 
 // ======================================================
@@ -698,7 +699,7 @@ function opcoesPublicacao(post, art, i) {
           if (post.guardado) { toast(`${motivoTexto(post)}: enquanto isso não dá para editar.`); return; }
           editarPublicacao(post, () => { const novo = itemFeed(post, i); art.replaceWith(novo); feedPerfil.obs?.observe(novo); renderizarGrade($("gradePosts"), meusPosts, { proprio: true, autor: dados, uid: eu.uid, barra: $("abasMeuPerfil") }); });
         } },
-        { rotulo: "Estatísticas", icone: "estrela", fn: () => import("./estatisticas-post.js?v=146").then((m) => m.abrirEstatisticas(post)) },
+        { rotulo: "Estatísticas", icone: "estrela", fn: () => import("./estatisticas-post.js?v=151").then((m) => m.abrirEstatisticas(post)) },
         { rotulo: "Comentários", icone: "chat", fn: () => abrirPost(lista, i, opcoes) },
         { rotulo: "Copiar link", icone: "link", fn: async () => { try { await navigator.clipboard.writeText(linkPub(post.id)); toast("Link da publicação copiado"); } catch { toast("Não foi possível copiar."); } } },
         { rotulo: "Apagar", icone: "lixo", perigo: true, fn: async () => { if (await apagarPublicacao(post)) { art.remove(); lista.splice(lista.indexOf(post), 1); if (!lista.length) fecharFolha("folhaFeed"); } } }
@@ -807,7 +808,7 @@ function mostrarPost() {
     ja.addEventListener("click", async () => { try { if (post._agendada) { ja.disabled = true; const m = await import("./agendadas.js?v=2"); await m.publicarAgendada(fb, eu.uid, post.id, { perfil: dados }); delete post._agendada; post.agendadoPara = null; post.criadoEm = { toMillis: () => Date.now() }; toast("Publicada agora"); fecharFolha("folhaPost"); carregarMeusPosts(); return; } await fb.updateDoc(fb.doc(fb.db, "diario", post.id), { agendadoPara: fb.serverTimestamp() }); post.agendadoPara = { toMillis: () => Date.now() }; toast("Publicada agora"); mostrarPost(); carregarMeusPosts(); } catch (e) { toast("Não foi possível: " + erroAmigavel(e)); } });
     a.appendChild(ja); extra.appendChild(a);
   }
-  if (proprio) { const st = el("button", "btn sec mini"); st.type = "button"; st.append(icone("estrela", "i xs"), document.createTextNode("Estatísticas")); st.addEventListener("click", () => import("./estatisticas-post.js?v=146").then((m) => m.abrirEstatisticas(post))); extra.appendChild(st); }
+  if (proprio) { const st = el("button", "btn sec mini"); st.type = "button"; st.append(icone("estrela", "i xs"), document.createTextNode("Estatísticas")); st.addEventListener("click", () => import("./estatisticas-post.js?v=151").then((m) => m.abrirEstatisticas(post))); extra.appendChild(st); }
   extra.hidden = !extra.children.length;
   if (!proprio) marcarVista({ ...post, autorId: post.autorId || autor?.uid });
   $("postAnterior").disabled = indice <= 0;
@@ -1039,7 +1040,7 @@ async function aoEscolherImagem(tipo, input) {
       const campo = tipo === "foto" ? "fotoPerfil" : "fotoCapa";
       await Promise.all([
         fb.setDoc(refUsuario, { [campo]: url }, { merge: true }),
-        fb.setDoc(fb.doc(fb.db, "perfis_publicos", eu.uid), { uid: eu.uid, [campo]: url }, { merge: true })
+        salvarPerfil({ [campo]: url })
       ]);
       dados[campo] = url;
       perfis.delete(eu.uid);
@@ -1162,25 +1163,13 @@ $("edSalvar").addEventListener("click", async () => {
       const url = novo.startsWith("data:") ? await salvarImagem(novo, `${pasta}/${eu.uid}.jpg`) : novo;
       publico[campo] = url; privado[campo] = url;
     }
-    // Nome de usuário: reserva o novo e libera o antigo numa transação
+    // Perfil público e @ pelo servidor (functions/perfil.js): reserva o @ novo e libera o antigo na mesma gravação.
     const nickAntigo = dados.nickname || "";
-    if (nick && nick !== nickAntigo) {
-      await fb.runTransaction(fb.db, async (tx) => {
-        const refNovo = fb.doc(fb.db, "nicknames", nick);
-        const novo = await tx.get(refNovo);
-        if (novo.exists() && novo.data().uid !== eu.uid) throw new Error("Esse nome de usuário acabou de ser escolhido por outra pessoa.");
-        let antigo = null;
-        if (nickAntigo) antigo = await tx.get(fb.doc(fb.db, "nicknames", nickAntigo));
-        if (!novo.exists()) tx.set(refNovo, { uid: eu.uid, criadoEm: fb.serverTimestamp() });
-        if (antigo?.exists() && antigo.data().uid === eu.uid) tx.delete(antigo.ref);
-        // O perfil público passa a usar o novo @ na mesma transação (as regras conferem).
-        tx.set(fb.doc(fb.db, "perfis_publicos", eu.uid), { uid: eu.uid, nickname: nick }, { merge: true });
-      });
-      publico.nickname = nick; privado.nickname = nick;
-    }
+    if (nick && nick !== nickAntigo) publico.nickname = nick;
+    const { uid: _u, ...paraServidor } = publico;
+    const r = await salvarPerfil(paraServidor);
+    if (publico.nickname) privado.nickname = r?.nickname || nick;
     await fb.setDoc(refUsuario, privado, { merge: true });
-    await gravarComLocal((d) => fb.setDoc(fb.doc(fb.db, "perfis_publicos", eu.uid), d, { merge: true }), publico, NOVOS.perfil);
-    fb.setDoc(fb.doc(fb.db, "perfis_publicos", eu.uid), { uid: eu.uid, busca: palavrasBusca(publico.nome || dados.nome, publico.nickname || dados.nickname) }, { merge: true }).catch(() => {});
     try { if (authFns.updateProfile && nome !== eu.displayName) await authFns.updateProfile(eu, { displayName: nome }); } catch {}
     let avisoLinks = "";
     if (linksMudaram) {
@@ -1485,7 +1474,8 @@ function lerVinculo(v, uid) {
 async function buscarVinculos(uid) {
   // Perfil de outra pessoa: só vínculos aceitos (pedidos pendentes são privados pelas regras).
   const filtros = [fb.where("participantes", "array-contains", uid)];
-  if (uid !== eu.uid) filtros.push(fb.where("status", "==", "aceito"));
+  // De fora só os públicos (regra: nenhum dos dois escolheu "Ninguém"; social-vis.js).
+  if (uid !== eu.uid) filtros.push(fb.where("status", "==", "aceito"), fb.where("publico", "==", true));
   const snap = await fb.getDocs(fb.query(fb.collection(fb.db, "vinculos"), ...filtros, fb.limit(60)));
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 }
@@ -1574,7 +1564,7 @@ function desenharDuoCapa(cab, uid, dono, vinculos = []) {
       abrindo = true;
       btn.classList.add("ativa"); btn.setAttribute("aria-expanded", "true"); navigator.vibrate?.(6);
       try {
-        const [{ abrirPreviaDuo }, perfil] = await Promise.all([import("./duo-cartao.js?v=4"), obterPerfil(duo.outro).catch(() => null)]);
+        const [{ abrirPreviaDuo }, perfil] = await Promise.all([import("./duo-cartao.js?v=5"), obterPerfil(duo.outro).catch(() => null)]);
         const fimCartao = () => { btn.classList.remove("ativa"); btn.setAttribute("aria-expanded", "false"); };
         abrirPreviaDuo({
           fb, eu: eu.uid, dono: { uid, nome: dono.nome, fotoPerfil: dono.fotoPerfil },
@@ -1738,7 +1728,7 @@ async function responderVinculo(id, aceitar) {
       const conflito = conflitoExclusivo(lerVinculo(v, eu.uid).tipo, id);
       if (conflito) { toast(`Você já tem ${rotuloTipo(conflito.tipo).toLowerCase()} no seu social. Desfaça antes de aceitar.`); return; }
     }
-    if (aceitar) await fb.updateDoc(fb.doc(fb.db, "vinculos", id), { status: "aceito", aceitoEm: fb.serverTimestamp() });
+    if (aceitar) { await fb.updateDoc(fb.doc(fb.db, "vinculos", id), { status: "aceito", aceitoEm: fb.serverTimestamp() }); import("./social-vis.js?v=1").then((m) => m.acertarVinculo(fb.db, id)).catch(() => {}); }
     else await fb.deleteDoc(fb.doc(fb.db, "vinculos", id));
     toast(aceitar ? "Vínculo aceito" : "Pedido recusado");
   } catch (e) { toast("Não foi possível responder: " + erroAmigavel(e)); }

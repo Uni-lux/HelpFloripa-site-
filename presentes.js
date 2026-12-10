@@ -5,14 +5,15 @@
 // Parâmetros: ?para=UID (enviar para alguém), ?id=PRESENTE (abrir), ?gorjeta=CORRIDA (gorjeta para quem levou),
 // ?negocio=ID (enviar um produto desse negócio), ?aba=enviados.
 // =====================================================
-import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem, montarBarraRede } from "./rede.js?v=179";
+import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem, montarBarraRede } from "./rede.js?v=184";
 import { confirmarHF } from "./confirmar.js?v=6";
 import { tipoChavePix } from "./pix.js?v=1";
 import { TIPOS_PRESENTE, MIMOS, QUEM_PODE, STATUS_PRESENTE, reaisP, VALOR_MAX_PRESENTE, resumoPresente, emojiPresente, proximoPasso } from "./presentes-base.js?v=2";
-import { h, ic, botao, ms, dataCurta, avatar, garantirConversa, irPara, abrirTela } from "./entregas-comum.js?v=8";
+import { h, ic, botao, ms, dataCurta, avatar, garantirConversa, irPara, abrirTela } from "./entregas-comum.js?v=10";
 import { iconeEl, iconePresente, iconeMimo, ICONE_MIMO } from "./icones-hf.js?v=4";
 import { cartaoOp, grupoOps, secaoOp } from "./cartoes-op.js?v=2";
 import { EM_BREVE } from "./em-breve.js?v=4";
+import { chamarFuncao } from "./funcoes.js?v=3";
 const OCASIOES = {
   aniversario: ["Aniversário", "Feliz aniversário! Que esse ano seja incrível.", "bolo", "Mais um ano de vida"],
   namoro: ["Nosso dia", "Mais um dia do nosso fio. Obrigado por estar comigo.", "coracao", "Para o seu duo"],
@@ -391,31 +392,25 @@ async function abrirEnviar({ para = "", negocio = "", tipo = "", corridaId = "",
   const oc = params.get("ocasiao");
   if (OCASIOES[oc] && !corridaId) { area.value = OCASIOES[oc][1]; S.mensagem = area.value; marcarOc(oc); if (!S.tipo) S.tipo = "mimo"; }
 
+  // Pelo servidor (função "presentes", 09/12/2026): ele confere quem pode mandar, o negócio e o preço de cada item
+  // pelo cardápio (aqui vai só qual item e quantos).
   async function mandar() {
     if (enviar.disabled) return;
     enviar.disabled = true; enviar.textContent = "Enviando...";
-    const doc = {
-      de: eu.uid, deNome: String(dados.nome || "").slice(0, 80), para: S.para.uid, paraNome: String(S.para.nome || "").slice(0, 80),
-      tipo: S.tipo, mensagem: S.mensagem.trim().slice(0, 300), status: "pendente",
-      criadoEm: fb.serverTimestamp(), atualizadoEm: fb.serverTimestamp()
-    };
-    if (S.tipo === "mimo") doc.mimo = S.mimo;
-    else doc.valor = Math.min(VALOR_MAX_PRESENTE, S.valor);
-    if (S.tipo === "vale") { doc.negocioId = S.negocio.id; doc.negocioNome = String(S.negocio.nome || "").slice(0, 80); doc.donoId = S.negocio.donoId; }
-    if (S.tipo === "produto") {
-      const n = S.negocio;
-      doc.itens = n.itens.map((it, k) => ({ nome: String(it.nome || "Item").slice(0, 60), preco: Number(it.preco) || 0, qtd: S.qtd[k] || 0 })).filter((i) => i.qtd > 0).slice(0, 10);
-      doc.negocioId = n.id; doc.negocioNome = String(n.nome || "").slice(0, 80); doc.donoId = n.donoId;
-    }
-    if (S.corridaId) doc.corridaId = S.corridaId;
+    const dadosP = { para: S.para.uid, tipo: S.tipo, mensagem: S.mensagem.trim().slice(0, 300) };
+    if (S.tipo === "mimo") dadosP.mimo = S.mimo;
+    else if (S.tipo !== "produto") dadosP.valor = Math.min(VALOR_MAX_PRESENTE, S.valor);
+    if (S.tipo === "vale" || S.tipo === "produto") dadosP.negocioId = S.negocio.id;
+    if (S.tipo === "produto") dadosP.itens = Object.entries(S.qtd).filter(([, q]) => q > 0).map(([i, qtd]) => ({ i: Number(i), qtd })).slice(0, 10);
+    if (S.corridaId) dadosP.corridaId = S.corridaId;
     try {
-      const ref = await fb.addDoc(fb.collection(fb.db, "presentes"), doc);
-      await mandarMensagem(S.para.uid, { tipoArquivo: "cartao", cartao: { tipo: "presente", id: ref.id, ptipo: S.tipo, resumo: resumoPresente(doc).slice(0, 80), emoji: emojiPresente(doc) } }, `${corridaId ? "Gorjeta" : "Presente"}: ${resumoPresente(doc)}`).catch(() => {});
+      const r = await chamarFuncao("presentes", "enviar", dadosP);
+      await mandarMensagem(S.para.uid, { tipoArquivo: "cartao", cartao: { tipo: "presente", id: r.id, ptipo: S.tipo, resumo: r.resumo, emoji: r.emoji } }, `${corridaId ? "Gorjeta" : "Presente"}: ${r.resumo}`).catch(() => {});
       toast(corridaId ? "Gorjeta enviada!" : "Presente enviado! Agora é só esperar a resposta.");
       fechar(); aba = "enviados"; pintar();
     } catch (e) {
       enviar.disabled = false; atualizar();
-      toast(e?.code === "permission-denied" ? "Não foi possível enviar: a pessoa não recebe presentes de você (ou esta função ainda está sendo liberada)." : "Não foi possível enviar: " + erroAmigavel(e));
+      toast("Não foi possível enviar: " + (e?.message || erroAmigavel(e)));
     }
   }
 
@@ -454,27 +449,28 @@ async function abrirPresente(id) {
     c.appendChild(h("p", "ent-sub", proximoPasso(p, recebi)));
     const acoes = h("div");
     c.appendChild(acoes);
-    const mudar = async (campos, ok) => {
-      try { await fb.updateDoc(fb.doc(fb.db, "presentes", p.id), { ...campos, atualizadoEm: fb.serverTimestamp() }); if (ok) toast(ok); }
-      catch (e) { toast("Não foi possível: " + erroAmigavel(e)); }
+    // Cada mudança passa pelo servidor (função "presentes"): responder, cancelar, usar e concluir.
+    const mudar = async (acao, dadosA, ok) => {
+      try { await chamarFuncao("presentes", acao, { id: p.id, ...dadosA }); if (ok) toast(ok); return true; }
+      catch (e) { toast("Não foi possível: " + (e?.message || erroAmigavel(e))); return false; }
     };
     if (recebi && p.status === "pendente") {
-      acoes.append(botao("Aceitar presente", "ent-btn ok", () => mudar({ status: "aceito", respondidoEm: fb.serverTimestamp() }, "Presente aceito!")),
-        botao("Recusar", "ent-btn sec", () => confirmarHF({ titulo: "Recusar o presente?", texto: "A pessoa vê que você recusou.", ok: "Recusar", icone: "alerta", aoConfirmar: () => mudar({ status: "recusado", respondidoEm: fb.serverTimestamp() }, "Presente recusado") })));
+      acoes.append(botao("Aceitar presente", "ent-btn ok", () => mudar("responder", { aceitar: true }, "Presente aceito!")),
+        botao("Recusar", "ent-btn sec", () => confirmarHF({ titulo: "Recusar o presente?", texto: "A pessoa vê que você recusou.", ok: "Recusar", icone: "alerta", aoConfirmar: () => mudar("responder", { aceitar: false }, "Presente recusado") })));
     }
-    if (!recebi && p.status === "pendente") acoes.appendChild(botao("Desistir do presente", "ent-btn perigo", () => mudar({ status: "cancelado" }, "Presente cancelado")));
+    if (!recebi && p.status === "pendente") acoes.appendChild(botao("Desistir do presente", "ent-btn perigo", () => mudar("cancelar", {}, "Presente cancelado")));
     if (p.status === "aceito") {
       if (recebi && p.tipo === "pix") acoes.appendChild(botao("Mandar minha chave Pix", "ent-btn", () => mandarChavePix(p)));
       if (recebi && p.tipo === "produto") acoes.appendChild(botao("Escolher onde receber", "ent-btn", () => pedirNaLoja(p, fechar)));
       if (recebi && p.tipo === "vale") acoes.appendChild(botao("Usar o vale", "ent-btn", () => usarVale(p, mudar)));
       if (recebi && (p.tipo === "corrida" || p.tipo === "entrega")) acoes.appendChild(botao(p.tipo === "corrida" ? "Pedir a corrida agora" : "Pedir a entrega agora", "ent-btn", () => irPara(`entregas.html?presente=${encodeURIComponent(p.id)}`)));
-      if (p.tipo === "pix") acoes.appendChild(botao(recebi ? "Já recebi" : "Já paguei", "ent-btn sec", () => mudar({ status: "concluido", concluidoEm: fb.serverTimestamp() }, "Pronto!")));
+      if (p.tipo === "pix") acoes.appendChild(botao(recebi ? "Já recebi" : "Já paguei", "ent-btn sec", () => mudar("concluir", {}, "Pronto!")));
     }
     if (p.status === "usado") {
       if ((p.tipo === "corrida" || p.tipo === "entrega") && p.corridaId) acoes.appendChild(botao("Acompanhar no mapa", "ent-btn", () => irPara(`entregas.html?id=${encodeURIComponent(p.corridaId)}`)));
       if ((p.tipo === "produto" || p.tipo === "vale") && !recebi) acoes.appendChild(botao(p.tipo === "vale" ? "Falar com o negócio" : "Falar com a loja", "ent-btn", () => abrirConversaCom(p.donoId)));
       if (p.tipo === "vale" && recebi) acoes.appendChild(botao(`Conversar com ${p.negocioNome || "o negócio"}`, "ent-btn", () => abrirConversaCom(p.donoId)));
-      acoes.appendChild(botao("Marcar como concluído", "ent-btn sec", () => mudar({ status: "concluido", concluidoEm: fb.serverTimestamp() }, "Pronto!")));
+      acoes.appendChild(botao("Marcar como concluído", "ent-btn sec", () => mudar("concluir", {}, "Pronto!")));
     }
     acoes.appendChild(botao(recebi ? `Conversar com ${(p.deNome || "a pessoa").split(" ")[0]}` : `Conversar com ${(p.paraNome || "a pessoa").split(" ")[0]}`, "ent-btn sec", () => abrirConversaCom(recebi ? p.de : p.para)));
   };
@@ -484,11 +480,12 @@ async function abrirPresente(id) {
 // Usar o vale: manda o cartão do presente para o negócio no Mensagens (ele vê quem deu e o valor) e marca como usado.
 async function usarVale(p, mudar) {
   if (!(await confirmarHF({ titulo: "Usar o vale agora?", texto: `${p.negocioNome || "O negócio"} recebe o vale de ${reaisP(p.valor)} no Mensagens para combinar com você.`, ok: "Usar o vale", icone: "check", cor: "normal" }))) return;
+  // Marca como usado ANTES (o servidor recusa usar duas vezes) e depois manda o cartão para o negócio.
+  if (!(await mudar("usar", {}, "Vale enviado ao negócio. Combine por lá!"))) return;
   try {
     let tipoNeg = ""; try { tipoNeg = (await fb.getDoc(fb.doc(fb.db, "negocios", p.negocioId))).data()?.tipo || ""; } catch {}
     await mandarMensagem(p.donoId, { tipoArquivo: "cartao", cartao: { tipo: "presente", id: p.id, ptipo: "vale", resumo: resumoPresente(p).slice(0, 80), emoji: "🎟️", acao: "usar", deNome: String(p.deNome || "").slice(0, 80) } },
       `Vale-presente de ${reaisP(p.valor)} (de ${(p.deNome || "alguém").split(" ")[0]})`, tipoNeg ? { contexto: { tipo: tipoNeg, titulo: `Vale-presente · ${p.negocioNome || "Negócio"}`.slice(0, 80) } } : undefined).catch(() => {});
-    await mudar({ status: "usado", usadoEm: fb.serverTimestamp() }, "Vale enviado ao negócio. Combine por lá!");
     abrirConversaCom(p.donoId);
   } catch (e) { toast("Não foi possível: " + erroAmigavel(e)); }
 }
@@ -542,7 +539,7 @@ async function pedirNaLoja(p) {
     };
     try {
       await mandarMensagem(p.donoId, { tipoArquivo: "cartao", cartao }, `Pedido: ${itens.length} ${itens.length === 1 ? "item" : "itens"} (presente)`);
-      await fb.updateDoc(fb.doc(fb.db, "presentes", p.id), { status: "usado", usadoEm: fb.serverTimestamp(), atualizadoEm: fb.serverTimestamp() });
+      await chamarFuncao("presentes", "usar", { id: p.id });
       toast("Pedido enviado para a loja!"); fechar();
     } catch (e) { bt.disabled = false; toast("Não foi possível enviar: " + erroAmigavel(e)); }
   });

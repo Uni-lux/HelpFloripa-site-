@@ -13,21 +13,21 @@ import { relogioDe } from "./fuso.js?v=1";
 import { garantirConversa } from "./conversa-acesso.js?v=1";
 import { buscarNoServidor } from "./busca.js?v=1";
 import { fotoSegura, conferirEmail, emailPendente, mostrarAvisoEmail, MSG_EMAIL } from "./seguranca.js?v=1";
-import { estrelas, pintarEstrelas, lerResumo, lerResumos, abrirDetalhamento, media, avaliarNegocio } from "./avaliacoes.js?v=20";
-import { abrirQueixa } from "./queixas.js?v=20";
+import { estrelas, pintarEstrelas, lerResumo, lerResumos, abrirDetalhamento, media, avaliarNegocio } from "./avaliacoes.js?v=23";
+import { abrirQueixa } from "./queixas.js?v=23";
 import { docComValidade, docsComValidade, docsPorIds, esquecer } from "./leituras.js?v=4";
-import { anelNegocio, esquecerFlashesNegocio } from "./flash-negocio.js?v=23";
+import { anelNegocio, esquecerFlashesNegocio } from "./flash-negocio.js?v=24";
 import { ligarPuxar } from "./puxar-atualizar.js?v=7";
 import { prepararAoTocar, escolherVitrine } from "./deslizar-flash.js?v=13";
 import { fundoSuave } from "./fotos-suaves.js?v=1"; // fotos dos cartões entram suaves (o brilho fica até a foto chegar)
 import { camposEndereco, textoCidade, cidadesDe, NOME_UF, semAcento, cidadePorCodigo } from "./endereco.js?v=1";
 import { minhaPosicao, comDistancia, textoDistancia, pedirLocalizacao, rotuloPosicao, esquecerPosicao, posicaoGuardada } from "./perto.js?v=3";
 import { lerLocal, salvarLocal, marcarManual, escolherLocal, atualizarPeloGps, aoMudarLocal, escolhaManual } from "./local-escolhido.js?v=3";
-import { lerPlano, nivelPlano, seloPlano, nomePlano, negocioPausado, mostraSelo, classePlano, LIMITES_GRATIS, guardarPlano } from "./planos-base.js?v=16";
+import { lerPlano, nivelPlano, seloPlano, nomePlano, negocioPausado, mostraSelo, classePlano, LIMITES_GRATIS, guardarPlano } from "./planos-base.js?v=17";
 import { estaOnline } from "./presenca.js?v=1";
 import { ordenarJusto, relevancia } from "./relevancia.js?v=4";
 import { PROFISSOES_SAUDE, CATEGORIAS_SAUDE, SITE_CONSELHO, MODALIDADES_SAUDE, PUBLICO_SAUDE, PUBLICO_VET, nomeProfissao, conselhoDe, ehVet, textoRegistro, textoValor, AVISO_EMERGENCIA, AVISO_REGISTRO } from "./saude-dados.js?v=1";
-import { usarEstat, registrarVisita, registrarAcao, registrarItem, chaveItem as chaveEstat, chaveAnuncio } from "./estat-negocio.js?v=1";
+import { usarEstat, registrarVisita, registrarAcao, registrarItem, chaveItem as chaveEstat, chaveAnuncio } from "./estat-negocio.js?v=2";
 // Plano de quem anuncia: todo plano pago tem o selo e os espaços de destaque (1 a cada 5: Premium, depois Pro e Plus).
 const planosDonos = new Map();
 const nivelDe = (n) => nivelPlano(planosDonos.get(n?.donoId));
@@ -1483,7 +1483,9 @@ export function abrirDetalhe(n, opcoes = {}) {
         novos.splice(idx, 1);
       } else novos[idx] = { ...item, estoque: est - 1 };
       try {
-        await fbx.setDoc(fbx.doc(fbx.db, "negocios", n.id || `${n.donoId}_${n.tipo}`), { itens: novos, atualizadoEm: fbx.serverTimestamp() }, { merge: true });
+        // Pelo servidor (functions/negocios.js), que confere os itens de novo.
+        const { acaoNegocios } = await import("./funcoes.js?v=3");
+        await acaoNegocios("parcial", { tipo: n.tipo, campos: { itens: novos } });
         n.itens = novos;
         toast(est !== null && est > 1 ? `Venda registrada. Restam ${est - 1}.` : "Produto removido da loja.");
         sair();
