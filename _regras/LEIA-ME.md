@@ -83,7 +83,7 @@
 > 1. `cd ~/hf && git fetch origin && git reset --hard origin/main`
 > 2. `cd functions && npm ci && cd ..`
 > 3. `npx firebase-tools@latest deploy --only functions:roubos,functions:corrida --project helpfloripa-61e0d` (✔ no fim)
-> 4. `python3 _regras/medir-regras.py` — tem que aparecer **CABE** na linha `final.rules` (com erro 503 do Google, pode ir
+> 4. `python3 _regras/medir-regras.py` — tem que aparecer **CABE** na linha `firestore-publicar.rules` (com erro 503 do Google, pode ir
 >    direto ao passo 5: o deploy recusa se não couber).
 > 5. `npx firebase-tools@latest deploy --only firestore:rules --project helpfloripa-61e0d`
 >    (erro "409 ... already exists": `python3 _regras/ligar-regras.py`, deve dizer **PRONTO**).
@@ -98,7 +98,7 @@
 > 1. `cd ~/hf && git fetch origin && git reset --hard origin/main`
 > 2. `cd functions && npm ci && cd ..`
 > 3. `npx firebase-tools@latest deploy --only functions:corrida --project helpfloripa-61e0d` (✔ no fim)
-> 4. `python3 _regras/medir-regras.py` — tem que aparecer **CABE** na linha `final.rules`. Se der NÃO CABE, pare e avise o Claude.
+> 4. `python3 _regras/medir-regras.py` — tem que aparecer **CABE** na linha `firestore-publicar.rules`. Se der NÃO CABE, pare e avise o Claude.
 > 5. `npx firebase-tools@latest deploy --only firestore:rules --project helpfloripa-61e0d`
 >    (erro "409 ... already exists": `python3 _regras/ligar-regras.py`, deve dizer **PRONTO**).
 > Até o passo 5, as corridas abrem no site mas não leem os pedidos (as regras do ar ainda não têm `corridas`).
@@ -114,7 +114,7 @@
 > **Jeito recomendado de publicar — Cloud Shell, na pasta `hf`:**
 > 1. Antes: os 3 donos com `papel: "dono"` em `admins/{uid}` (Firestore › Dados).
 > 2. `git pull`
-> 3. `python3 _regras/medir-regras.py` — tem que aparecer **CABE** na linha `final.rules`.
+> 3. `python3 _regras/medir-regras.py` — tem que aparecer **CABE** na linha `firestore-publicar.rules`.
 > 4. `npx firebase-tools@latest deploy --only firestore:rules --project helpfloripa-61e0d`
 > 5. Se o deploy der o erro "409 ... already exists": `python3 _regras/ligar-regras.py` (deve dizer **PRONTO**).
 > 6. No painel: Publicações › "Recalcular estrelas" e "Guardar o que já está escondido".
