@@ -3364,6 +3364,9 @@ chat da equipe).
   (tempo das funções no console, leituras/gravações por dia, custo da 1ª semana, % "Verificado" do App Check); sugestão 7 =
   ligar pagamento automático (Mercado Pago), notificações com o app fechado (push) e TURN das ligações quando ele tiver os
   segredos de verdade (hoje os 4 segredos estão como "pendente"). Lembrar quando ele voltar ao assunto.
+  **Na hora de parar (10/12/2026) ele ia publicar as funções do PR #269** (ordem: funções → mesclar → medir-regras →
+  regras; comando em `_regras/LEIA-ME.md`). No próximo chat, perguntar se publicou e conferir: se deu "Permission denied"
+  do Eventarc nos contadores, esperar uns minutos e publicar de novo.
 **AO COMEÇAR O PRÓXIMO CHAT (pedido dele em 13/11/2026): trazer logo de cara a listinha do que falta corrigir nas
 regras — `_regras/REGRAS-PENDENTES.md` (revisão completa das regras em 5 etapas, 12–13/11; prioridade: Flash "Amigos
 próximos"/"Ocultar de" só escondidos pelo app). Correções da revisão no PR #205 (partes 2, 3, 4, 6, 9, 10, 19, 20; 1053 testes).**
