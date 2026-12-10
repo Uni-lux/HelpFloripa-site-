@@ -3336,7 +3336,7 @@ chat da equipe).
   `help` com `minInstances: 1` (só ela; custo estimado US$ 5–10/mês, conferir na fatura).
 - **App Check preparado (09/12/2026, item 3, mesmo PR #269, sem regra nova):** functions/index.js `chamavel(nome, opcoes, fn)`
   no lugar de `onCall` em todas as 15 funções chamadas pelo site + `conferirApp` (exportada): `APP_CHECK` (`defineString`,
-  `functions/.env` commitado = `nao`) nao | anotar (log "app-check: chamada sem a prova do site") | exigir (failed-precondition
+  `functions/.env` commitado = `anotar` desde 10/12/2026, a pedido dele: a 1ª publicação já anota) nao | anotar (log "app-check: chamada sem a prova do site") | exigir (failed-precondition
   "Recarregue a página"); `help` nunca é recusado. Site: firebase.js liga com `CHAVE_APP_CHECK` + `ReCaptchaEnterpriseProvider` (Fraud Defense, o
   reCAPTCHA clássico v3 foi descontinuado; chave Web "Help Floripa" `6Lf45kMuAAAAANkd9brN8OmQUIO49vJjvTMqj7Dk`, domínio
   helpfloripa.com.br, sem chave secreta; no Firebase: App Check → Registrar → Fraud Defense com o mesmo ID — REGISTRADO por ele em 09/12/2026; nada

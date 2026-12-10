@@ -16,7 +16,7 @@ ok(e?.code === "failed-precondition" && /Recarregue/.test(e.message), "modo exig
 ok(!recusa(() => conferirApp("perfil", com, "exigir")), "modo exigir: com a prova passa");
 ok(!recusa(() => conferirApp("help", sem, "exigir")), "Help nunca é recusado (emergência)");
 const env = readFileSync(new URL("../functions/.env", import.meta.url), "utf8");
-ok(/^APP_CHECK=nao$/m.test(env), "functions/.env começa em nao (nada muda até você ligar)");
+ok(/^APP_CHECK=anotar$/m.test(env), "functions/.env começa em anotar (só registra no log, ninguém é recusado)");
 const fb = readFileSync(new URL("../firebase.js", import.meta.url), "utf8");
 ok(/const CHAVE_APP_CHECK = "6L[^"]+";/.test(fb) && /ReCaptchaEnterpriseProvider\(CHAVE_APP_CHECK\)/.test(fb), "firebase.js liga o App Check com o Fraud Defense (chave do site colada)");
 console.log(falhas ? `\n${falhas} falha(s)` : "\nTudo certo");

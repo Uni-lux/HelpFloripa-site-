@@ -7,7 +7,7 @@ chave pública do site não conseguem ler nem gravar no banco, nas fotos ou cham
 **O que já está pronto no código:**
 - `firebase.js`: liga o App Check sozinho quando a chave do site for colada em `RECAPTCHA_V3_SITE_KEY`.
 - As páginas já liberam o reCAPTCHA (CSP).
-- Funções: `APP_CHECK` em `functions/.env` → `nao` (hoje) | `anotar` (registra no log quem chega sem a prova) |
+- Funções: `APP_CHECK` em `functions/.env` → `nao` | `anotar` (o que vai na publicação) (registra no log quem chega sem a prova) |
   `exigir` (recusa). O **Help nunca é recusado** (emergência), só anotado.
 
 **Nada muda para ninguém até o passo 5.** Ligar em etapas evita trancar gente de verdade do lado de fora.
@@ -36,7 +36,7 @@ O site passa a pedir a prova. **Ainda não recusa ninguém.**
 
 - Console → **App Check → APIs**: em **Cloud Firestore**, **Cloud Storage** e **Authentication** aparece quanto chega
   com a prova ("Solicitações verificadas") e quanto chega sem.
-- Funções: em `functions/.env` troque para `APP_CHECK=anotar` e publique as funções (comando do `LEIA-ME.md`).
+- Funções: `functions/.env` já vai com `APP_CHECK=anotar` (desde 10/12/2026): a 1ª publicação já anota, sem 2º deploy.
   No Cloud Shell, para ver quem chegou sem a prova:
   `gcloud logging read 'jsonPayload.message="app-check: chamada sem a prova do site"' --project helpfloripa-61e0d --limit 50 --freshness 7d`
 

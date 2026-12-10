@@ -37,7 +37,7 @@
 > esperar a função "acordar". Custo estimado de US$ 5 a 10 por mês (instância parada em São Paulo); conferir na fatura
 > depois da 1ª semana. Para desligar: tirar `minInstances: 1` em functions/index.js e publicar `functions:help` de novo.
 > **App Check nas funções:** todas as funções chamadas pelo site passam pela conferência `APP_CHECK` (`functions/.env`,
-> hoje `nao` = nada muda). Ligar em etapas: `_regras/APPCHECK-LEIA-ME.md`.
+> vai com `anotar` = só registra no log quem chega sem a prova, ninguém é recusado). Ligar em etapas: `_regras/APPCHECK-LEIA-ME.md`.
 >
 > **Ordem para publicar (Cloud Shell, pasta `hf`) — as funções ANTES de mesclar o PR (o site novo já chama elas):**
 > 1. `cd ~/hf && git fetch origin ccr-e0ebd545-ea3jab && git reset --hard FETCH_HEAD` (a branch do PR)
