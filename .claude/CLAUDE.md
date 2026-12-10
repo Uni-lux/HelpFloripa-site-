@@ -3339,7 +3339,8 @@ chat da equipe).
   `functions/.env` commitado = `nao`) nao | anotar (log "app-check: chamada sem a prova do site") | exigir (failed-precondition
   "Recarregue a página"); `help` nunca é recusado. Site: firebase.js liga com `CHAVE_APP_CHECK` + `ReCaptchaEnterpriseProvider` (Fraud Defense, o
   reCAPTCHA clássico v3 foi descontinuado; chave Web "Help Floripa" `6Lf45kMuAAAAANkd9brN8OmQUIO49vJjvTMqj7Dk`, domínio
-  helpfloripa.com.br, sem chave secreta; no Firebase: App Check → Registrar → Fraud Defense com o mesmo ID). nav.mjs zera a chave nos testes. Passo a passo em etapas (olhar 1 semana,
+  helpfloripa.com.br, sem chave secreta; no Firebase: App Check → Registrar → Fraud Defense com o mesmo ID — REGISTRADO por ele em 09/12/2026; nada
+  exigido ainda: falta mesclar o PR, olhar 1 semana em App Check → APIs e só então Exigir). nav.mjs zera a chave nos testes. Passo a passo em etapas (olhar 1 semana,
   depois exigir Firestore/Storage e funções): `_regras/APPCHECK-LEIA-ME.md`. Teste `t-appcheck.mjs` (7).
 **AO COMEÇAR O PRÓXIMO CHAT (pedido dele em 13/11/2026): trazer logo de cara a listinha do que falta corrigir nas
 regras — `_regras/REGRAS-PENDENTES.md` (revisão completa das regras em 5 etapas, 12–13/11; prioridade: Flash "Amigos

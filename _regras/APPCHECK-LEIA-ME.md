@@ -21,7 +21,7 @@ Google Cloud → Segurança → Fraud Defense → Criar chave: nome `Help Florip
 (o www vale junto), sem desafio de caixa de seleção. **ID da chave (público):** `6Lf45kMuAAAAANkd9brN8OmQUIO49vJjvTMqj7Dk`.
 Não tem chave secreta. A chave clássica criada antes (`6LcXmEMu...`) não é usada: pode ser apagada no reCAPTCHA admin.
 
-## 2. Registrar no Firebase (3 min)
+## 2. Registrar no Firebase (3 min) — FEITO (09/12/2026, "Helpfloripa web" registrado com Fraud Defense)
 
 1. Console do Firebase → **App Check** → aba **Apps**.
 2. No app da Web "Help Floripa" → **Registrar** → **Fraud Defense** → cole o **ID da chave** acima.
