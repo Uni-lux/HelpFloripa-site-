@@ -548,9 +548,9 @@ export const presentes = chamavel("presentes", { region: REGIAO, maxInstances: 2
 // (functions/help.js). A posição que muda a cada poucos segundos continua pelas regras.
 // =====================================================
 import { acaoHelp } from "./help.js";
-// minInstances 1: uma cópia sempre ligada, para o pedido de ajuda nunca esperar a função "acordar" (1 a 3 s na 1ª chamada).
+// Sem cópia sempre ligada (decidido em 10/12/2026: US$ 8,39/mês). Para ligar: minInstances: 1.
 // É a única função assim (custo de uma instância parada; as outras acordam quando alguém usa).
-export const help = chamavel("help", { region: REGIAO, minInstances: 1, maxInstances: 20, concurrency: 40, memory: "512MiB" }, async (req) => {
+export const help = chamavel("help", { region: REGIAO, maxInstances: 20, concurrency: 40, memory: "512MiB" }, async (req) => {
   try { return await acaoHelp(db, req.auth, req.data); }
   catch (e) { if (e instanceof HttpsError) throw e; logger.error("help", req.data?.acao, e?.message || e); throw new HttpsError("internal", "Não foi possível agora. Tente de novo."); }
 });

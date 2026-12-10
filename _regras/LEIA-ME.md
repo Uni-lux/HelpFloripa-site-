@@ -37,9 +37,8 @@
 > verificada e não estar banido do programa; o site não escolhe dono, datas nem o "escondido"; perfil escondido não se edita).
 > As regras de `negocios` e `anuncios` ficaram só para ler, apagar o que é seu e esconder/devolver.
 > Texto: 97.152 (antes 138.265). 1196 testes.
-> **Help sempre pronto:** a função `help` fica com 1 cópia sempre ligada (`minInstances: 1`), para um pedido de ajuda nunca
-> esperar a função "acordar". Custo estimado de US$ 5 a 10 por mês (instância parada em São Paulo); conferir na fatura
-> depois da 1ª semana. Para desligar: tirar `minInstances: 1` em functions/index.js e publicar `functions:help` de novo.
+> **Help sem cópia sempre ligada:** decidido por ele em 10/12/2026 (o Firebase cobraria US$ 8,39/mês). O 1º pedido depois de
+> um tempo parado pode levar alguns segundos a mais. Para ligar: pôr `minInstances: 1` na função `help` (functions/index.js) e publicar `functions:help`.
 > **App Check nas funções:** todas as funções chamadas pelo site passam pela conferência `APP_CHECK` (`functions/.env`,
 > vai com `anotar` = só registra no log quem chega sem a prova, ninguém é recusado). Ligar em etapas: `_regras/APPCHECK-LEIA-ME.md`.
 >

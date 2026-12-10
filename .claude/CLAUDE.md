@@ -3332,8 +3332,8 @@ chat da equipe).
   antiga, desatualizado), t-atend, t-duo-gaveta, t-perfil-organizado, t-social-regra (seed + dados-perfil antes), t-avisos ok.
   `vitrine.js?tipo=X&v=79` à mão.
 - **Região conferida (09/12/2026, print dele do Cloud Shell):** Firestore `(default)` em **southamerica-east1**, a mesma
-  região das funções (`REGIAO`): nada a mudar. Storage continua em US-EAST1. **Help sempre pronto (mesmo PR #269):** função
-  `help` com `minInstances: 1` (só ela; custo estimado US$ 5–10/mês, conferir na fatura).
+  região das funções (`REGIAO`): nada a mudar. Storage continua em US-EAST1. **Help sempre pronto: RECUSADO por ele no deploy
+  (10/12/2026, US$ 8,39/mês)** — `minInstances` saiu da função `help`; não religar sem ele pedir.
 - **App Check preparado (09/12/2026, item 3, mesmo PR #269, sem regra nova):** functions/index.js `chamavel(nome, opcoes, fn)`
   no lugar de `onCall` em todas as 15 funções chamadas pelo site + `conferirApp` (exportada): `APP_CHECK` (`defineString`,
   `functions/.env` commitado = `anotar` desde 10/12/2026, a pedido dele: a 1ª publicação já anota) nao | anotar (log "app-check: chamada sem a prova do site") | exigir (failed-precondition
