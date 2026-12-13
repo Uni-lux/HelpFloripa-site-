@@ -315,28 +315,41 @@ j()
 allow delete: if A122();
 }
 match /comentario_votos/{c} {
-allow read: if b();
 function A123() {
+let rL = Rq();
+let uL = Uq();
+return b()
+&& (resource == null || rL.uid == uL
+|| rL.get('autorId', '') == uL || j());
+}
+allow read: if A123();
+function A124() {
 let nL = Nq();
 let uL = Uq();
 return b()
 && q()
-&& nL.keys().hasOnly(['comentarioId', 'uid', 'opcao', 'criadoEm'])
+&& nL.keys().hasOnly(['comentarioId', 'uid', 'opcao', 'autorId', 'srv', 'criadoEm'])
 && nL.uid == uL
+&& nL.srv == true
 && c == nL.comentarioId + '_' + uL
 && nL.opcao is int && nL.opcao >= 0
 && nL.opcao < get(Dq('comentarios', nL.comentarioId)).data.enquete.opcoes.size()
+&& nL.autorId == get(Dq('comentarios', nL.comentarioId)).data.autorId
 && get(Dq('comentarios', nL.comentarioId)).data.get('oculto', false) == false
 && !y(uL, get(Dq('comentarios', nL.comentarioId)).data.autorId)
 && nL.criadoEm == Tq();
 }
-allow create: if A123();
+allow create: if A124();
 allow delete: if j();
+}
+match /comentario_contas/{c} {
+allow read: if b();
+allow write: if false;
 }
 match /curtidas_comentarios/{c} {
 allow read: if b();
 function bB(a) { return !('reacao' in a) || a.reacao in ['❤️', '👍', '😂', '😮', '😢', '👏']; }
-function A124() {
+function A125() {
 let nL = Nq();
 let uL = Uq();
 return b()
@@ -350,36 +363,17 @@ return b()
 && bB(nL)
 && nL.criadoEm == Tq();
 }
-allow create: if A124();
-function A125() {
+allow create: if A125();
+function A126() {
 return b()
 && Rq().uid == Uq()
 && m().hasOnly(['reacao'])
 && bB(Nq());
 }
-allow update: if A125();
-function A126() {
+allow update: if A126();
+function A127() {
 return b() && Rq().uid == Uq();
 }
-allow delete: if A126();
-}
-match /diario/{ay} {
-allow get: if b() && an('autorId');
-allow list: if b();
-function bC() {
-let a = Nq();
-return D('texto', 1000)
-&& (!('titulo' in a) || (a.titulo is string && a.titulo.size() >= 1 && a.titulo.size() <= 90))
-&& (!('layout' in a) || (a.layout is string && a.layout.matches('^(topo|lado|fundo|citacao|simples|destaque|carrossel|grade|mosaico|baralho|pizza|polaroid|lista|cartoes|duelo|normal|cinema|vertical)$')))
-&& D('nome', 80)
-&& bZ('fotoPerfil')
-&& (!('mediaTipo' in a) || a.mediaTipo in ['', 'image', 'video'])
-&& (!('mediaUrl' in a) || a.mediaUrl == ''
-|| (a.mediaUrl is string
-&& cI(a.mediaUrl, a.autorId)))
-&& (!('midias' in a)
-|| (a.midias is list && a.midias.size() >= 2 && a.midias.size() <= 4
-&& a.get('mediaTipo', '') == 'image' && a.midias[0] == a.get('mediaUrl', '')
-&& a.midias.join(' ').matches('^(' + aW(a.autorId) + ')( (' + aW(a.autorId) + ')){1,3}$')));
+allow delete: if A127();
 }
 // ===== FIM DA PARTE 7 DE 9 =====

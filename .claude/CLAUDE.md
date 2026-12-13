@@ -3430,6 +3430,20 @@ chat da equipe).
   `antes.ocultoPelaEquipe != true`; (2) um presente de produto virava vários pedidos (a função só confere `aceito`) → `pedidos`
   grava `presentes.pedidoChat` na mesma transação e pedir de novo devolve o mesmo cartão. TTL de `servidor_eventos.expiraEm` no
   `firestore.indexes.json` (o deploy não pergunta mais se apaga).
+  **PR #275 mesclado e PUBLICADO por ele em 13/12/2026 ~14:50:** `functions:pedidos` + regras (9 partes, 103.681 de texto,
+  "Deploy complete!"). Tudo do item 1 ao 4 da `REGRAS-PENDENTES.md` está no ar (Social Seguidores/Amigos, pedido do chat, horaCerta
+  com a permissão do token, cartões do chat).
+- **Votos dos comentários e arquivos do Storage conferidos (13/12/2026, PR depois do #276, MUDA REGRAS — não publicadas;
+  9 partes, 104.004 de texto, 1252 testes):** pedido dele (os 2 itens que sobravam na `REGRAS-PENDENTES.md`).
+  `comentario_votos` ganhou `autorId` (autor do comentário, conferido) e `srv: true`; leitura só de quem votou, do autor e
+  da moderação (consulta do autor: `where autorId == eu`). Contagem em `comentario_contas/{comentarioId}` {n0..n3}
+  (qualquer conta lê, ninguém grava) pelo gatilho `contarVotoComentarioEnq` (contadores.js `contarVotoComentario`); rede.js
+  `enqueteComentario` lê o próprio voto (get) + a contagem. "Recalcular estrelas" também reconta (`recalcularVotosComentarios`)
+  e completa votos antigos com autorId/srv. **Storage:** `functions/conferir-arquivo.js` + `conferirArquivoEnviado`
+  (onObjectFinalized, bucket `helpfloripa-61e0d.firebasestorage.app` fixo, região us-east1): lê 1024 bytes, image/* = JPEG/
+  PNG/WebP, video/* = MP4/MOV/WebM/Ogg/AVI/MPEG, audio/* = MP4/WebM/Ogg/WAV/MP3/AAC/FLAC/AMR, PDF = "%PDF-"; senão apaga e
+  grava admin_log `arquivo_recusado` (por "servidor"). Teste `t-coment-votos-arquivos.mjs` (31); t-storage, t-video,
+  t-coment-ricos e testes-storage passam (fotos/vídeos/áudios do site não são apagados).
 **AO COMEÇAR O PRÓXIMO CHAT (pedido dele em 13/11/2026): trazer logo de cara a listinha do que falta corrigir nas
 regras — `_regras/REGRAS-PENDENTES.md` (revisão completa das regras em 5 etapas, 12–13/11; prioridade: Flash "Amigos
 próximos"/"Ocultar de" só escondidos pelo app). Correções da revisão no PR #205 (partes 2, 3, 4, 6, 9, 10, 19, 20; 1053 testes).**

@@ -2727,19 +2727,32 @@ service cloud.firestore {
     // Um voto por pessoa (não muda); a opção tem que existir na enquete do comentário. Todos contam.
     // =====================================================
     match /comentario_votos/{id} {
-      allow read: if logado();
+      // Quem votou em quê: só a própria pessoa, o autor do comentário (autorId) e a moderação (13/12/2026; antes
+      // qualquer conta lia). As porcentagens saem de comentario_contas, que o servidor soma (contadores.js).
+      // Na consulta do autor o filtro tem que ser autorId == eu (e o de quem votou, uid == eu).
+      allow read: if logado()
+                  && (resource == null || resource.data.uid == request.auth.uid
+                      || resource.data.get('autorId', '') == request.auth.uid || podeModerar());
       allow create: if logado()
                     && emailOk()
-                    && request.resource.data.keys().hasOnly(['comentarioId', 'uid', 'opcao', 'criadoEm'])
+                    && request.resource.data.keys().hasOnly(['comentarioId', 'uid', 'opcao', 'autorId', 'srv', 'criadoEm'])
                     && request.resource.data.uid == request.auth.uid
+                    && request.resource.data.srv == true
                     && id == request.resource.data.comentarioId + '_' + request.auth.uid
                     && request.resource.data.opcao is int && request.resource.data.opcao >= 0
                     && request.resource.data.opcao < get(/databases/$(database)/documents/comentarios/$(request.resource.data.comentarioId)).data.enquete.opcoes.size()
+                    && request.resource.data.autorId == get(/databases/$(database)/documents/comentarios/$(request.resource.data.comentarioId)).data.autorId
                     // comentário escondido não recebe voto; bloqueado com o autor não vota (suspenso já cai no emailOk)
                     && get(/databases/$(database)/documents/comentarios/$(request.resource.data.comentarioId)).data.get('oculto', false) == false
                     && !bloqueioEntre(request.auth.uid, get(/databases/$(database)/documents/comentarios/$(request.resource.data.comentarioId)).data.autorId)
                     && request.resource.data.criadoEm == request.time;
       allow delete: if podeModerar();
+    }
+
+    // Contagem das enquetes dos comentários (só números, sem quem votou): o servidor grava.
+    match /comentario_contas/{id} {
+      allow read: if logado();
+      allow write: if false;
     }
 
     // =====================================================

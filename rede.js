@@ -1651,7 +1651,7 @@ export async function verRespostasCaixa(item, alvo, aoMudar) {
       acao("chat", "Responder", () => responderNoChat(r.uid, cartaoRespostaCaixa(item.caixa, r, alvo)));
     }
     // Pôr a resposta no seu flash (como no Instagram): pergunta + resposta, sem o nome de quem respondeu.
-    acao("raio", "No flash", () => import("./stories.js?v=157").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
+    acao("raio", "No flash", () => import("./stories.js?v=158").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
     acao("lixo", "Apagar", async () => {
       if (!(await confirmarHF({ titulo: "Apagar esta resposta?", texto: "Ela some da sua caixa de perguntas.", ok: "Apagar", icone: "lixo" }))) return;
       try { await fb.deleteDoc(fb.doc(fb.db, "caixa_respostas", r.id)); todas = todas.filter((x) => x.id !== r.id); pintarNums(); pintarLista(); aoMudar?.(); } catch (e) { toast("Não foi possível apagar: " + erroAmigavel(e)); }
@@ -2410,12 +2410,22 @@ export function montarComentarios(alvo, post, { aoMudar } = {}) {
       if (meu !== null) return;
       if (await precisaEmail()) return;
       meu = i; contas[i]++; pintar();
-      try { await fb.setDoc(fb.doc(fb.db, "comentario_votos", `${c.id}_${eu.uid}`), { comentarioId: c.id, uid: eu.uid, opcao: i, criadoEm: fb.serverTimestamp() }); }
-      catch (err) { meu = null; contas[i]--; pintar(); toast(err?.code === "permission-denied" ? "Votar começa a funcionar quando as regras novas forem publicadas." : "Não foi possível votar: " + erroAmigavel(err)); }
+      try { await fb.setDoc(fb.doc(fb.db, "comentario_votos", `${c.id}_${eu.uid}`), { comentarioId: c.id, uid: eu.uid, opcao: i, autorId: c.autorId, srv: true, criadoEm: fb.serverTimestamp() }); }
+      catch (err) { meu = null; contas[i]--; pintar(); toast(err?.code === "permission-denied" ? "Não foi possível votar nesta enquete." : "Não foi possível votar: " + erroAmigavel(err)); }
     }
-    fb.getDocs(fb.query(fb.collection(fb.db, "comentario_votos"), fb.where("comentarioId", "==", c.id), fb.limit(500))).then((s) => {
-      contas = e.opcoes.map(() => 0);
-      s.docs.forEach((d) => { const v = d.data(); if (Number.isInteger(v.opcao) && v.opcao < contas.length) contas[v.opcao]++; if (v.uid === eu.uid) meu = v.opcao; });
+    // Quem votou em quê só a própria pessoa e o autor leem; os números vêm de comentario_contas (o servidor soma).
+    Promise.all([
+      fb.getDoc(fb.doc(fb.db, "comentario_votos", `${c.id}_${eu.uid}`)).catch(() => null),
+      fb.getDoc(fb.doc(fb.db, "comentario_contas", c.id)).catch(() => null),
+    ]).then(([v, k]) => {
+      const n = k?.exists() ? k.data() : {};
+      contas = e.opcoes.map((_, j) => Math.max(0, Number(n["n" + j]) || 0));
+      const op = v?.exists() ? v.data().opcao : null;
+      if (Number.isInteger(op) && op < contas.length) {
+        meu = op;
+        // Voto acabou de entrar e o servidor ainda não somou: conta o seu.
+        if (!contas[op]) contas[op] = 1;
+      }
       pintar();
     }).catch(() => pintar());
     pintar(); rod.textContent = "Carregando...";
@@ -2469,7 +2479,7 @@ export const linkPublicacao = (post) => `${location.origin}${location.pathname.r
 // Compartilhar: no seu flash (como no Instagram), pelo Mensagens ou o link (outros apps).
 export async function compartilharPublicacao(post) {
   abrirOpcoes("Compartilhar", [
-    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", sub: "Com o crédito e o link para a publicação", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=157").then((m) => m.compartilharNoFlash(post)); } },
+    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", sub: "Com o crédito e o link para a publicação", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=158").then((m) => m.compartilharNoFlash(post)); } },
     { rotulo: "Enviar pelo Mensagens", sub: "Para quem você conversa ou segue", icone: "enviar", fn: () => enviarParaAmigos(post) },
     { rotulo: "Compartilhar link", sub: "WhatsApp, Instagram e outros apps", icone: "compartilhar", fn: () => compartilharLink(post) }
   ]);

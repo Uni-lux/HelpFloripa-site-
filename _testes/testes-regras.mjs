@@ -645,14 +645,23 @@ await t("comentário: o autor da publicação faz uma enquete", () => assertSucc
 await t("comentário: quem não é o autor não faz enquete", () => assertFails(comentar("ana", "cEnq2", { texto: "", enquete: enqC })));
 await t("comentário: enquete com 5 opções é recusada", () => assertFails(comentar("dono", "cEnq3", { texto: "", enquete: { pergunta: "?", opcoes: ["a", "b", "c", "d", "e"] } })));
 await t("comentário: opção vazia é recusada", () => assertFails(comentar("dono", "cEnq4", { texto: "", enquete: { pergunta: "?", opcoes: ["a", ""] } })));
-const votoC = (q, opcao, id = "cEnq") => setDoc(doc(ctx(q), "comentario_votos", `${id}_${q}`), { comentarioId: id, uid: q, opcao, criadoEm: serverTimestamp() });
+const votoC = (q, opcao, id = "cEnq", extra = {}) => setDoc(doc(ctx(q), "comentario_votos", `${id}_${q}`), { comentarioId: id, uid: q, opcao, autorId: "dono", srv: true, criadoEm: serverTimestamp(), ...extra });
 await t("comentário: vota na enquete", () => assertSucceeds(votoC("ana", 1)));
 await t("comentário: não vota duas vezes (não muda)", () => assertFails(votoC("ana", 2)));
 await t("comentário: opção que não existe é recusada", () => assertFails(votoC("bia", 3)));
 await t("comentário: voto em comentário sem enquete é recusado", () => assertFails(votoC("bia", 0, "cFoto")));
 await t("comentário: bloqueado com quem fez a enquete não vota", async () => { await semRegras((db) => setDoc(doc(db, "bloqueios", "dono_edu"), { bloqueadorId: "dono", bloqueadoId: "edu" })); await assertFails(votoC("edu", 0)); await semRegras((db) => deleteDoc(doc(db, "bloqueios", "dono_edu"))); });
 await t("comentário: enquete escondida não recebe voto", async () => { await semRegras(async (db) => { const x = (await getDoc(doc(db, "comentarios", "cEnq"))).data(); await setDoc(doc(db, "comentarios", "cEnqO"), { ...x, oculto: true }); }); await assertFails(votoC("bia", 0, "cEnqO")); });
-await t("comentário: voto em nome de outra pessoa é recusado", () => assertFails(setDoc(doc(ctx("bia"), "comentario_votos", "cEnq_edu"), { comentarioId: "cEnq", uid: "edu", opcao: 0, criadoEm: serverTimestamp() })));
+await t("comentário: voto em nome de outra pessoa é recusado", () => assertFails(setDoc(doc(ctx("bia"), "comentario_votos", "cEnq_edu"), { comentarioId: "cEnq", uid: "edu", opcao: 0, autorId: "dono", srv: true, criadoEm: serverTimestamp() })));
+await t("comentário: voto sem o autor do comentário é recusado", () => assertFails(votoC("bia", 0, "cEnq", { autorId: "bia" })));
+await t("comentário: voto sem srv (o servidor não contaria) é recusado", () => assertFails(votoC("bia", 0, "cEnq", { srv: false })));
+await t("comentário: quem votou lê o próprio voto", () => assertSucceeds(getDoc(doc(ctx("ana"), "comentario_votos", "cEnq_ana"))));
+await t("comentário: o autor do comentário lê os votos", () => assertSucceeds(getDocs(query(collection(ctx("dono"), "comentario_votos"), where("autorId", "==", "dono")))));
+await t("comentário: outra conta NÃO lê o voto de alguém", () => assertFails(getDoc(doc(ctx("bia"), "comentario_votos", "cEnq_ana"))));
+await t("comentário: outra conta NÃO lista os votos da enquete", () => assertFails(getDocs(query(collection(ctx("bia"), "comentario_votos"), where("comentarioId", "==", "cEnq")))));
+await t("comentário: voto que não existe dá para conferir (não votou)", () => assertSucceeds(getDoc(doc(ctx("bia"), "comentario_votos", "cEnq_bia"))));
+await t("comentário: qualquer conta lê a contagem (só números)", () => assertSucceeds(getDoc(doc(ctx("bia"), "comentario_contas", "cEnq"))));
+await t("comentário: ninguém grava a contagem", () => assertFails(setDoc(doc(ctx("dono"), "comentario_contas", "cEnq"), { n0: 50 })));
 await t("comentário: quem comentou corrige o texto da foto", () => assertSucceeds(updateDoc(doc(ctx("ana"), "comentarios", "cFoto"), { texto: "olha isso", editadoEm: serverTimestamp() })));
 // Comentário oculto pelo dono da publicação: vira esqueleto e o conteúdo vai para comentarios_ocultos (só quem escreveu, o dono e a moderação leem).
 const ESQ = ["postId", "postAutorId", "autorId", "respostaA", "respostaAutorId", "criadoEm"];
