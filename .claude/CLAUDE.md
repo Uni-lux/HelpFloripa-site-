@@ -3430,6 +3430,9 @@ chat da equipe).
   `antes.ocultoPelaEquipe != true`; (2) um presente de produto virava vários pedidos (a função só confere `aceito`) → `pedidos`
   grava `presentes.pedidoChat` na mesma transação e pedir de novo devolve o mesmo cartão. TTL de `servidor_eventos.expiraEm` no
   `firestore.indexes.json` (o deploy não pergunta mais se apaga).
+  **PR #275 mesclado e PUBLICADO por ele em 13/12/2026 ~14:50:** `functions:pedidos` + regras (9 partes, 103.681 de texto,
+  "Deploy complete!"). Tudo do item 1 ao 4 da `REGRAS-PENDENTES.md` está no ar (Social Seguidores/Amigos, pedido do chat, horaCerta
+  com a permissão do token, cartões do chat).
 **AO COMEÇAR O PRÓXIMO CHAT (pedido dele em 13/11/2026): trazer logo de cara a listinha do que falta corrigir nas
 regras — `_regras/REGRAS-PENDENTES.md` (revisão completa das regras em 5 etapas, 12–13/11; prioridade: Flash "Amigos
 próximos"/"Ocultar de" só escondidos pelo app). Correções da revisão no PR #205 (partes 2, 3, 4, 6, 9, 10, 19, 20; 1053 testes).**
