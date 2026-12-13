@@ -227,6 +227,29 @@ await t("mensagem: segunda mensagem soma 1 no limite", () => assertSucceeds(mand
 await t("mensagem: sem contar no limite diário é recusada", () => assertFails(setDoc(doc(collection(ctx("ana"), "conversas", convAB, "mensagens")), { remetenteId: "ana", texto: "x", criadoEm: serverTimestamp() })));
 await t("mensagem: quem não participa não manda", () => assertFails(mandarMsg("edu", convAB, "intruso", true)));
 await t("mensagem: quem não participa não lê", () => assertFails(getDocs(collection(ctx("edu"), "conversas", convAB, "mensagens"))));
+// Pedido do chat: só o cartão montado pelo servidor (pedidos_chat), da própria pessoa, para esta conversa, sem mudar nada.
+const cartaoPed = { tipo: "delivery", titulo: "Pedido · Lanche", sub: "2 itens", preco: "R$ 30,00", link: "delivery.html?negocio=bia_delivery&de=mensagens", pedidoChat: "pc1",
+  pedido: { itens: [{ nome: "X-Burger", qtd: 2, preco: 15 }], subtotal: 30, taxa: 0, total: 30, obs: "", modo: "retirada", endereco: "", pagamento: "pix", troco: null, cupom: null, prazo: "" } };
+await semRegras(async (db) => {
+  await setDoc(doc(db, "pedidos_chat", "pc1"), { clienteId: "ana", donoId: "bia", negocioId: "bia_delivery", conversaId: convAB, cartao: cartaoPed, presenteId: null, criadoEm: Timestamp.now() });
+  await setDoc(doc(db, "pedidos_chat", "pc2"), { clienteId: "edu", donoId: "bia", negocioId: "bia_delivery", conversaId: par("bia", "edu"), cartao: { ...cartaoPed, pedidoChat: "pc2" }, presenteId: null, criadoEm: Timestamp.now() });
+});
+async function mandarCartao(quem, conv, cartao) {
+  const db = ctx(quem), b = writeBatch(db);
+  b.set(doc(collection(db, "conversas", conv, "mensagens")), { remetenteId: quem, texto: "", tipoArquivo: "cartao", cartao, criadoEm: serverTimestamp() });
+  b.set(doc(db, "ritmo", quem), { msg: increment(1), ultimaEm: serverTimestamp(), ultimoTipo: "msg" }, { merge: true });
+  return b.commit();
+}
+await t("pedido do chat: o cartão montado pelo servidor vai", () => assertSucceeds(mandarCartao("ana", convAB, cartaoPed)));
+await t("pedido do chat: cartão com preço mudado é recusado", () => assertFails(mandarCartao("ana", convAB, { ...cartaoPed, pedido: { ...cartaoPed.pedido, total: 1, itens: [{ nome: "X-Burger", qtd: 2, preco: 0.5 }] } })));
+await t("pedido do chat: cartão de pedido sem passar pelo servidor é recusado", () => { const { pedidoChat, ...sem } = cartaoPed; return assertFails(mandarCartao("ana", convAB, sem)); });
+await t("pedido do chat: o pedido de outra pessoa não vai", () => assertFails(mandarCartao("ana", convAB, { ...cartaoPed, pedidoChat: "pc2" })));
+await t("pedido do chat: nem em outra conversa", () => assertFails(mandarCartao("bia", convAB, cartaoPed)));
+await t("pedido do chat: cartão sem pedido (negócio, Pix) continua livre", () => assertSucceeds(mandarCartao("ana", convAB, { tipo: "delivery", titulo: "Lanche", link: "delivery.html?negocio=x" })));
+await t("pedido do chat: status do pedido (sem itens) continua", () => assertSucceeds(mandarCartao("ana", convAB, { tipo: "delivery", status: "cancelado", refMsg: "abc", titulo: "Pedido · Lanche" })));
+await t("pedido do chat: quem pediu e o negócio leem", async () => { await assertSucceeds(getDoc(doc(ctx("ana"), "pedidos_chat", "pc1"))); await assertSucceeds(getDoc(doc(ctx("bia"), "pedidos_chat", "pc1"))); });
+await t("pedido do chat: outra pessoa não lê", () => assertFails(getDoc(doc(ctx("edu"), "pedidos_chat", "pc1"))));
+await t("pedido do chat: ninguém grava pelo site", () => assertFails(setDoc(doc(ctx("ana"), "pedidos_chat", "pc3"), { clienteId: "ana", donoId: "bia", conversaId: convAB, cartao: cartaoPed })));
 // Reações nas mensagens (cada um só a própria).
 await semRegras((db) => setDoc(doc(db, "conversas", convAB, "mensagens", "mReac"), { remetenteId: "bia", texto: "oi", criadoEm: antigo }));
 const mReac = (q) => doc(ctx(q), "conversas", convAB, "mensagens", "mReac");

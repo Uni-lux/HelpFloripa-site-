@@ -1,5 +1,16 @@
 # Regras do Firestore — publicação
 
+> **Versão de 13/12/2026 — Social "Seguidores/Amigos" de verdade (PR #273) + pedido do chat pelo servidor (8 partes,
+> 97.955 de texto, 1223 testes).** O cartão de pedido (delivery/lojinha) agora é montado pela função **`pedidos`** com os
+> preços do cardápio e guardado em `pedidos_chat/{id}`; as regras do chat só aceitam um cartão de pedido IGUAL ao guardado,
+> da própria pessoa e para a mesma conversa. **Ordem (Cloud Shell, pasta `hf`):**
+> 1. `git fetch origin && git reset --hard origin/main` (depois de mesclar o PR) — ou antes, na branch do PR, para publicar
+>    a função primeiro: `git fetch origin claude/wizardly-mayer-tdeszg && git reset --hard FETCH_HEAD`.
+> 2. `npx firebase-tools@latest deploy --only functions:pedidos --project helpfloripa-61e0d`
+>    (a função precisa estar no ar ANTES de o site novo ir ao ar, senão "Enviar pedido" avisa que não deu).
+> 3. Mesclar o PR.
+> 4. `npx firebase-tools@latest deploy --only firestore:rules --project helpfloripa-61e0d` (usa `_regras/firestore-publicar.rules`).
+>
 > **Versão de 09/12/2026 — Social "Ninguém" + planos, moderação, contadores, avaliações, suporte, presentes, Help, verificação, perfil público e negócios/anúncios pelo servidor (8 partes).** Pedidos de
 > plano, condição especial/parceria e tudo o que o painel faz nos planos passam pela função **`planos`**; sanções, selo,
 > esconder/mostrar, banir de programa, má-fé, denúncias, reportes e "Recalcular estrelas" passam pela função

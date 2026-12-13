@@ -3380,6 +3380,18 @@ chat da equipe).
   "Só quem segue X vê as conexões", número "–"), usuarios-app `buscarVinculos`, feed.js `temDuo`, duo-cartao.js. Textos:
   "Quem vê as conexões". Testes `t-social-seguidores.mjs` (12; precisa de `FUNCOES=1 ./emulador.sh`), `t-social-regra`.
   `t-duo-salao` "de fio" está desatualizado (o texto virou "dias juntos").
+- **Pedido do chat pelo servidor (13/12/2026, PR depois do #273, MUDA REGRAS — não publicadas; 8 partes, 1223 testes):**
+  item 2 da `REGRAS-PENDENTES.md`. Função **`pedidos`** (functions/pedidos.js, ação `criar`): o aparelho manda
+  `{negocioId, linhas: [{i, qtd, tam?, cor?}] ≤30, modo, endereco, pagamento, troco, obs, cupom}` (só delivery/lojinha no ar,
+  item no cardápio e à venda, estoque somando as variações, tamanho/cor da lista, endereço na entrega, pedido mínimo, cupom só
+  com plano e o código certo, sem bloqueio, não o próprio negócio, 60 por dia em `servidor_limites.ped`) ou `{presenteId,
+  endereco}` (presente de produto ACEITO, só quem recebeu; itens do presente). Monta o cartão igual ao antigo
+  `cartaoDePedido` (apagado do vitrine.js) com `pedidoChat` = id e grava `pedidos_chat/{id}` {clienteId, donoId, negocioId,
+  conversaId, cartao, presenteId, criadoEm} (coleção NOVA: `pedidos` já é dos atendimentos das avaliações). Regras:
+  `pedidoChatOk` no `mensagemOk` = cartão com `pedido` só se igual ao de `pedidos_chat/{cartao.pedidoChat}`, da própria
+  pessoa e da conversa; `pedidos_chat` get de quem pediu/do negócio, write false. Site: vitrine.js "Enviar pedido" e
+  presentes.js `pedirNaLoja` chamam a função. Limpeza de conta apaga `pedidos_chat`. Testes `t-pedidos-servidor.mjs` (24),
+  `t-pedido`, `t-presentes-vivo`, `t-areas-cupom`, `t-previa`. Publicar `functions:pedidos` ANTES de mesclar.
 **AO COMEÇAR O PRÓXIMO CHAT (pedido dele em 13/11/2026): trazer logo de cara a listinha do que falta corrigir nas
 regras — `_regras/REGRAS-PENDENTES.md` (revisão completa das regras em 5 etapas, 12–13/11; prioridade: Flash "Amigos
 próximos"/"Ocultar de" só escondidos pelo app). Correções da revisão no PR #205 (partes 2, 3, 4, 6, 9, 10, 19, 20; 1053 testes).**

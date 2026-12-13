@@ -1171,7 +1171,15 @@ service cloud.firestore {
                       && d.arquivoUrl.matches('^(data:(image|video|audio)/[^,]{1,80},|https://firebasestorage[.]googleapis[.]com/).*')))
               && (!('nomeArquivo' in d) || valorTextoAte(d.nomeArquivo, 120))
               && (!('cartao' in d) || (d.cartao is map && d.get('tipoArquivo', '') == 'cartao'))
+              // cartão de pedido (delivery/lojinha): só o montado pelo servidor (função "pedidos"), da própria pessoa,
+              // para esta conversa e sem nada mudado
+              && (!('cartao' in d) || !('pedido' in d.cartao) || pedidoChatOk(d.cartao))
               && (!('resposta' in d) || respostaOk(d.resposta));
+        }
+
+        function pedidoChatOk(ct) {
+          let p = get(/databases/$(database)/documents/pedidos_chat/$(ct.get('pedidoChat', '-'))).data;
+          return p.clienteId == request.auth.uid && p.conversaId == conversaId && ct == p.cartao;
         }
 
         // Versão anterior guardada ao editar: o texto e a hora que ele tinha (envio ou última edição).
@@ -2952,6 +2960,13 @@ service cloud.firestore {
     // PRESENTES (09/12/2026, item 6): quem grava é o servidor (functions/presentes.js, função "presentes"), que confere
     // quem pode mandar (pref_publicas.presentes), bloqueio, gorjeta, o negócio no ar e o preço dos itens pelo cardápio, e
     // cada mudança (responder, cancelar, usar, concluir). Aqui só a leitura: quem mandou e quem recebeu.
+    // Pedido do chat (delivery/lojinha) montado pelo servidor (função "pedidos"): o cartão com os preços do cardápio.
+    // Só quem pediu e o negócio leem; ninguém grava pelo site.
+    match /pedidos_chat/{id} {
+      allow get: if logado() && (resource.data.clienteId == request.auth.uid || resource.data.donoId == request.auth.uid);
+      allow write: if false;
+    }
+
     match /presentes/{id} {
       allow get, list: if logado() && (resource.data.de == request.auth.uid || resource.data.para == request.auth.uid);
       allow write: if false;

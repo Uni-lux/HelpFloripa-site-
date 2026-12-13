@@ -584,3 +584,14 @@ export const negocios = chamavel("negocios", { region: REGIAO, maxInstances: 20,
   try { return await acaoNegocios(db, req.auth, req.data); }
   catch (e) { if (e instanceof HttpsError) throw e; logger.error("negocios", req.data?.acao, e?.message || e); throw new HttpsError("internal", "Não foi possível agora. Tente de novo."); }
 });
+
+// =====================================================
+// Pedido do chat montado pelo servidor (13/12/2026): o aparelho manda só qual item e quantos; o cartão sai com os preços
+// do cardápio e fica guardado em pedidos_chat/{id}. As regras só aceitam no chat um cartão de pedido igual ao guardado
+// (functions/pedidos.js).
+// =====================================================
+import { acaoPedidos } from "./pedidos.js";
+export const pedidos = chamavel("pedidos", { region: REGIAO, maxInstances: 20, concurrency: 40 }, async (req) => {
+  try { return await acaoPedidos(db, req.auth, req.data); }
+  catch (e) { if (e instanceof HttpsError) throw e; logger.error("pedidos", req.data?.acao, e?.message || e); throw new HttpsError("internal", "Não foi possível agora. Tente de novo."); }
+});

@@ -384,23 +384,6 @@ function textoPedidoWhats(n, r, extra) {
   if (extra.obs) l.push("", `Obs.: ${extra.obs}`);
   return l.join("\n");
 }
-function cartaoDePedido(n, r, extra) {
-  return {
-    ...cartaoDeNegocio(n),
-    titulo: `Pedido · ${n.nome || NOMES_TIPO[n.tipo]}`,
-    sub: `${r.unidades} ${r.unidades === 1 ? "item" : "itens"}`,
-    preco: reais(r.total) + (r.aCombinar ? " + a combinar" : ""),
-    pedido: {
-      itens: r.linhas.slice(0, 30).map(({ nome, qtd, preco }) => ({ nome, qtd, preco })),
-      subtotal: r.subtotal, taxa: r.taxa, total: r.total, obs: String(extra.obs || "").slice(0, 300),
-      modo: extra.modo || "", endereco: String(extra.endereco || "").slice(0, 200),
-      pagamento: extra.pagamento || "", troco: Number(extra.troco) > 0 ? Number(extra.troco) : null,
-      cupom: cupomDoEstado(extra.cupom),
-      // Previsão de entrega mostrada no cartão do pedido ("30–50 min").
-      prazo: n.tipo === "delivery" && extra.modo !== "retirada" && (n.tempoMin || n.tempoMax) ? `${n.tempoMin || n.tempoMax}–${n.tempoMax || n.tempoMin} min` : ""
-    }
-  };
-}
 function controleQtd(qtd, max, aoMudar, rotuloAdd = "Adicionar") {
   const box = el("div", "vd-qtd" + (qtd ? " ativo" : ""));
   if (!qtd) {
@@ -610,9 +593,24 @@ function abrirPedido(n, opcoes, aoMudar) {
     const env = el("button", "vt-btn pri");
     env.type = "button";
     env.append(icone("chat"), document.createTextNode("Enviar pedido"));
-    env.addEventListener("click", () => {
-      if (!validar()) return;
-      const cartao = cartaoDePedido(n, resumoPedido(n, lerCarrinho(n), estado.modo), extra());
+    env.addEventListener("click", async () => {
+      if (!validar() || env.disabled) return;
+      if (!euX) { location.href = "login.html"; return; }
+      // O cartão do pedido é montado pelo servidor com os preços do cardápio (função "pedidos"); o aparelho manda só
+      // qual item, quantos e as escolhas. As regras do chat só aceitam o cartão que o servidor montou.
+      const ex = extra();
+      const linhas = Object.entries(lerCarrinho(n)).map(([chave, q]) => { const x = lerChave(n, chave); return x && q > 0 ? { i: x.idx, qtd: q, tam: x.tam, cor: x.cor } : null; }).filter(Boolean);
+      env.disabled = true;
+      let cartao;
+      try {
+        const { chamarFuncao } = await import("./funcoes.js?v=3");
+        cartao = (await chamarFuncao("pedidos", "criar", { negocioId: n.id || `${n.donoId}_${n.tipo}`, linhas, modo: ex.modo, endereco: ex.endereco, pagamento: ex.pagamento, troco: ex.troco, obs: ex.obs, cupom: ex.cupom?.codigo || (ex.cupom ? "-" : "") }))?.cartao;
+        if (!cartao) throw new Error("sem cartão");
+      } catch (e) {
+        env.disabled = false;
+        toast(e?.servidor ? e.message : "Não foi possível montar o pedido agora. Tente de novo.");
+        return;
+      }
       contarAcao(n, "pedido", opcoes.origem);
       gravarCarrinho(n, {});
       document.querySelectorAll(".vt-modal").forEach((m) => m.remove());

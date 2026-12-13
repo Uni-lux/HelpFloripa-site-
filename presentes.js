@@ -526,17 +526,11 @@ async function pedirNaLoja(p) {
     if (iRua.value.trim().length < 4) { toast("Escreva a rua e o número."); iRua.focus(); return; }
     bt.disabled = true;
     const endereco = [iRua.value.trim(), iBairro.value.trim(), iCid.value.trim(), iRef.value.trim()].filter(Boolean).join(" · ").slice(0, 200);
-    const itens = (p.itens || []).map((i) => ({ nome: i.nome, qtd: i.qtd, preco: i.preco }));
-    const total = itens.reduce((s, i) => s + i.qtd * i.preco, 0);
-    let tipoNeg = "delivery";
-    try { tipoNeg = (await fb.getDoc(fb.doc(fb.db, "negocios", p.negocioId))).data()?.tipo || "delivery"; } catch {}
-    const cartao = {
-      tipo: tipoNeg, titulo: `Pedido · ${p.negocioNome || "Loja"}`, sub: `Presente de ${p.deNome || "alguém"}`, preco: reaisP(total),
-      link: `${tipoNeg === "lojinha" ? "shopping" : "delivery"}.html?negocio=${encodeURIComponent(p.negocioId)}&de=mensagens`,
-      presente: { id: p.id, deNome: String(p.deNome || "").slice(0, 80), deId: p.de },
-      pedido: { itens, subtotal: total, taxa: 0, total, modo: "entrega", endereco, pagamento: "", troco: null, cupom: null, prazo: "",
-        obs: `Presente de ${p.deNome || "alguém"}. O pagamento é combinado com quem enviou o presente.` }
-    };
+    // O cartão do pedido é montado pelo servidor (função "pedidos") com os itens do presente; o chat só aceita esse.
+    let cartao;
+    try { cartao = (await chamarFuncao("pedidos", "criar", { presenteId: p.id, endereco }))?.cartao; }
+    catch (e) { bt.disabled = false; toast("Não foi possível montar o pedido: " + erroAmigavel(e)); return; }
+    const itens = cartao?.pedido?.itens || [];
     try {
       await mandarMensagem(p.donoId, { tipoArquivo: "cartao", cartao }, `Pedido: ${itens.length} ${itens.length === 1 ? "item" : "itens"} (presente)`);
       await chamarFuncao("presentes", "usar", { id: p.id });

@@ -40,7 +40,7 @@ servidor (Blaze), ou são decisão sua. Ordem = prioridade.
       Cloud Function com limite de tentativas.
 - [x] **FEITO em 25/11/2026:** "Responde rápido" só pelo servidor (`respostaServ`, `conferirMensagem` no ar e
       `FUNCOES_LIGADAS = true`).
-- [ ] **Pedido do chat** montado no celular de quem pede (o cartão é livre). Montar no servidor a partir do cardápio.
+- [x] **Pedido do chat** montado no celular de quem pede (o cartão é livre). FEITO em 13/12/2026: função `pedidos` (ação criar) monta o cartão com os preços do cardápio e guarda em `pedidos_chat/{id}`; as regras só aceitam no chat um cartão de pedido igual ao guardado (`pedidoChatOk`).
 - [ ] **Agendadas e escondidos na hora certa** (anotado em 13/11/2026, PR #207): sem servidor, a publicação agendada só
       entra no Diário quando o autor abre o site depois da hora, e o que uma suspensão ou desativação com data escondeu só
       volta quando a pessoa entra depois da data. Com o Blaze: Cloud Function agendada (a cada 5 min) que publica as

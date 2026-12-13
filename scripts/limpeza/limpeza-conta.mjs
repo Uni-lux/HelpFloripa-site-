@@ -82,6 +82,9 @@ export function criarLimpeza({ db, auth, FieldValue, pegarBucket = async () => n
     // Publicações agendadas (ainda não publicadas) e o conteúdo escondido guardado (guardados/).
     await apagar("agendadas", col("agendadas").where("autorId", "==", uid));
     await apagar("guardados", col("guardados").where("dono", "==", uid));
+    // Pedidos do chat montados pelo servidor (os que a pessoa fez e os que o negócio dela recebeu).
+    await apagar("pedidos_chat", col("pedidos_chat").where("clienteId", "==", uid));
+    await apagar("pedidos_chat", col("pedidos_chat").where("donoId", "==", uid));
     // Lembretes de contagem regressiva (os que a pessoa pediu e os pedidos nos flashes dela).
     await apagar("contagem_lembretes", col("contagem_lembretes").where("uid", "==", uid));
     await apagar("contagem_lembretes", col("contagem_lembretes").where("autorId", "==", uid));
