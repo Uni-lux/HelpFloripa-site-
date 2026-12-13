@@ -5,15 +5,63 @@
 // No duo, quem oculta o social mas deixa a rosinha no perfil (duoCapa != "ocultar") continua mostrando o duo.
 // Qualquer um dos dois acerta o campo: este arquivo roda 1× por sessão e sempre que a privacidade muda.
 import {
-  collection, query, where, limit, getDocs, getDoc, doc, updateDoc, documentId
+  collection, query, where, limit, getDocs, getDoc, doc, updateDoc, documentId, getCountFromServer
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+// Seguidores/Amigos de verdade (13/12/2026): socialVisibilidade vale para a lista da própria pessoa, conferido nas
+// regras. Quem é de fora busca por de == uid e para == uid (a regra precisa saber de quem é a lista; com
+// array-contains ela recusa). Lista fechada para quem está vendo = as duas buscas recusadas = { fechado: true }.
+export const TIPOS_DUO = ["duo", "namoro", "casamento"];
+
+function buscasDe(db, uid, extra) {
+  return ["de", "para"].map((campo) => query(collection(db, "vinculos"), where(campo, "==", uid), where("status", "==", "aceito"), where("publico", "==", true), ...extra));
+}
+
+// Vínculos aceitos e públicos de uid que quem está vendo pode ler. extra = filtros a mais (ex.: tipoDe do duo).
+export async function vinculosVisiveis(db, uid, { extra = [], max = 60 } = {}) {
+  const r = await Promise.allSettled(buscasDe(db, uid, extra).map((q) => getDocs(query(q, limit(max)))));
+  const ok = r.filter((x) => x.status === "fulfilled");
+  if (!ok.length) {
+    const e = r[0].reason;
+    if (e?.code === "permission-denied") return { fechado: true, lista: [] };
+    throw e;
+  }
+  const mapa = new Map();
+  ok.forEach((x) => x.value.docs.forEach((d) => mapa.set(d.id, { id: d.id, ...d.data() })));
+  return { fechado: false, lista: [...mapa.values()] };
+}
+
+// Duo/namoro/casamento de uid (segue a rosinha, não a privacidade do social). Uma busca por lado e por tipo
+// (a regra só abre o duo com tipoDe igual na busca).
+export async function duoVisivel(db, uid) {
+  const r = await Promise.allSettled(TIPOS_DUO.map((t) => vinculosVisiveis(db, uid, { extra: [where("tipoDe", "==", t)], max: 2 })));
+  for (const x of r) if (x.status === "fulfilled" && x.value.lista.length) return x.value.lista[0];
+  return null;
+}
+
+// Quantas conexões públicas uid tem (null se a lista é fechada para quem está vendo).
+export async function contarVisiveis(db, uid) {
+  try {
+    const [a, b] = await Promise.all(buscasDe(db, uid, []).map((q) => getCountFromServer(q)));
+    return a.data().count + b.data().count;
+  } catch { return null; }
+}
+
+// Quem está vendo (eu) passa pela escolha de "dono" (perfis_publicos)? rel = { euSigo, meSegue }.
+export function podeVerConexoes(dono, rel) {
+  const vis = dono?.socialVisibilidade || "todos";
+  if (vis === "todos") return true;
+  if (vis === "seguidores") return !!rel?.euSigo;
+  if (vis === "amigos") return !!(rel?.euSigo && rel?.meSegue);
+  return false;
+}
 
 export function escondeSocial(perfil, duo) {
   return (perfil?.socialVisibilidade || "todos") === "ocultar" && (!duo || (perfil?.duoCapa || "gaveta") === "ocultar");
 }
 
 export function vinculoPublico(v, perfis) {
-  const duo = v.tipoDe === "duo";
+  const duo = TIPOS_DUO.includes(v.tipoDe);
   return !(v.participantes || []).some((u) => escondeSocial(perfis.get(u), duo));
 }
 

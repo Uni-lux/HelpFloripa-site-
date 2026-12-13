@@ -338,6 +338,25 @@ service cloud.firestore {
       return bloqueou(a, b) || bloqueou(b, a);
     }
 
+    // Social com quem vê de verdade (13/12/2026): socialVisibilidade todos | seguidores | amigos | ocultar vale para a
+    // lista de conexões da própria pessoa. Um vínculo aceito e publico aparece para quem passa pela escolha de UM dos
+    // dois (é a lista dele que está sendo vista). Quem é de fora busca por de == X ou para == X (social-vis.js), assim a
+    // regra sabe de quem é a lista. Duo/namoro/casamento seguem a rosinha (duoCapa != 'ocultar').
+    function socialAberto(u, d) {
+      let p = /databases/$(database)/documents/perfis_publicos/$(u);
+      let pd = exists(p) ? get(p).data : {};
+      let vis = pd.get('socialVisibilidade', 'todos');
+      return vis == 'todos'
+        || (d.tipoDe in ['duo', 'namoro', 'casamento'] && pd.get('duoCapa', 'gaveta') != 'ocultar')
+        || (vis in ['seguidores', 'amigos']
+            && exists(/databases/$(database)/documents/relacoes/$(request.auth.uid + '_' + u))
+            && (vis == 'seguidores' || exists(/databases/$(database)/documents/relacoes/$(u + '_' + request.auth.uid))));
+    }
+    function vinculoVisivel(d) {
+      return d.status == 'aceito' && d.get('publico', false) == true
+        && (socialAberto(d.de, d) || socialAberto(d.para, d));
+    }
+
 
 
 
@@ -558,11 +577,11 @@ service cloud.firestore {
       function publicoOk(d) {
         return d.get('publico', false) is bool
           && (d.get('publico', false) == false
-              || (!escondeSocial(d.participantes[0], d.tipoDe == 'duo') && !escondeSocial(d.participantes[1], d.tipoDe == 'duo')));
+              || (!escondeSocial(d.participantes[0], d.tipoDe in ['duo', 'namoro', 'casamento'])
+                  && !escondeSocial(d.participantes[1], d.tipoDe in ['duo', 'namoro', 'casamento'])));
       }
       allow read: if logado()
-                  && (request.auth.uid in resource.data.participantes
-                      || (resource.data.status == 'aceito' && resource.data.get('publico', false) == true));
+                  && (request.auth.uid in resource.data.participantes || vinculoVisivel(resource.data));
       allow read: if admin();
 
       allow create: if logado()
@@ -655,7 +674,7 @@ service cloud.firestore {
     match /vinculos_retrato/{id} {
       function vin() { return get(/databases/$(database)/documents/vinculos/$(id)).data; }
       function existe() { return exists(/databases/$(database)/documents/vinculos/$(id)); }
-      allow get: if logado() && existe() && (request.auth.uid in vin().participantes || (vin().status == 'aceito' && vin().get('publico', false) == true));
+      allow get: if logado() && existe() && (request.auth.uid in vin().participantes || vinculoVisivel(vin()));
       allow list: if false;
       allow create, update: if logado() && emailOk() && existe()
                     && vin().status == 'aceito' && request.auth.uid in vin().participantes

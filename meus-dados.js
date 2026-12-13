@@ -35,7 +35,7 @@ const VALORES = {
   mediaTipo: { image: "Foto", video: "Vídeo" },
   tema: { sistema: "Igual ao aparelho", escuro: "Escuro", claro: "Claro" },
   quemComenta: { todos: "Todos", seguidores: "Só seguidores", mutuos: "Seguidores que você segue", ninguem: "Ninguém" },
-  socialVisibilidade: { todos: "Todos", seguidores: "Seguidores", ninguem: "Só você" }
+  socialVisibilidade: { todos: "Todos", seguidores: "Seguidores", amigos: "Amigos", ocultar: "Ninguém", ninguem: "Só você" }
 };
 const humano = (k) => ROTULOS[k] || String(k).replace(/_/g, " ").replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^./, (c) => c.toUpperCase()).replace(/\bEm$/, "em");
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));

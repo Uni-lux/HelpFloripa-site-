@@ -3368,6 +3368,18 @@ chat da equipe).
   conferirMensagem, montarRankingDiario, por causa do App Check "anotar"), PR #269 mesclado, regras publicadas (97.152 de texto; o medidor
   mostrou 137.550 porque media uma cópia velha em `_regras/medir/` — corrigido, agora mede o firestore-publicar.rules) ("Deploy complete!"; aviso "Unused function: A" = `par()`, já tirada do firestore.rules: 97.089, publicar na próxima vez).
   Help SEM cópia sempre ligada (ele recusou os US$ 8,39/mês no deploy).
+- **Social "Seguidores"/"Amigos" de verdade (13/12/2026, PR depois do #271, MUDA REGRAS — não publicadas; 8 partes, 1213
+  testes):** decidido por ele: Seguidores/Amigos passam a esconder a LISTA de conexões de quem não passa (antes só travavam o
+  toque para abrir os perfis) e a escolha vale só na lista da própria pessoa ("Ninguém" continua escondendo dos dois lados
+  pelo `publico`). Regras: `socialAberto(u, d)` (perfis_publicos.socialVisibilidade todos | seguidores = relacoes/{eu}_{u} |
+  amigos = as duas | duo/namoro/casamento com `duoCapa != 'ocultar'`) e `vinculoVisivel(d)` = aceito + publico + aberto por
+  UM dos dois lados (`de` ou `para`); vale para vinculos (get e lista) e vinculos_retrato. **Quem é de fora NÃO pode buscar
+  vínculos por `participantes array-contains`** (a regra não sabe de quem é a lista e recusa): usar `social-vis.js`
+  `vinculosVisiveis(db, uid)` (de == uid e para == uid; lista fechada = `{fechado: true}`), `duoVisivel` (uma busca por tipo e
+  lado: a regra só abre o duo pela rosinha com `tipoDe ==` na busca) e `contarVisiveis`. Usados em social.html (aviso
+  "Só quem segue X vê as conexões", número "–"), usuarios-app `buscarVinculos`, feed.js `temDuo`, duo-cartao.js. Textos:
+  "Quem vê as conexões". Testes `t-social-seguidores.mjs` (12; precisa de `FUNCOES=1 ./emulador.sh`), `t-social-regra`.
+  `t-duo-salao` "de fio" está desatualizado (o texto virou "dias juntos").
 **AO COMEÇAR O PRÓXIMO CHAT (pedido dele em 13/11/2026): trazer logo de cara a listinha do que falta corrigir nas
 regras — `_regras/REGRAS-PENDENTES.md` (revisão completa das regras em 5 etapas, 12–13/11; prioridade: Flash "Amigos
 próximos"/"Ocultar de" só escondidos pelo app). Correções da revisão no PR #205 (partes 2, 3, 4, 6, 9, 10, 19, 20; 1053 testes).**

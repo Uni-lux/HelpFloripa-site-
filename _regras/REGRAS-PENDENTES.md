@@ -24,20 +24,22 @@ servidor (Blaze), ou são decisão sua. Ordem = prioridade.
       depois do fim (ou na hora, se a equipe tirar a sanção). O que já estava escondido do jeito antigo: botão
       "Guardar o que já está escondido" no painel (Publicações), só para os donos — apertar depois de publicar as regras.
 
-- [ ] **Social "Ocultar"/"Seguidores"/"Amigos" (achado em 14/11/2026)** — a escolha de quem abre o social só vale no
+- [x] **Social "Ocultar"/"Seguidores"/"Amigos" (achado em 14/11/2026)** — a escolha de quem abre o social só vale no
       app: pela regra, qualquer pessoa logada lê os vínculos aceitos de qualquer um (`vinculos` com `status == aceito`).
       A regra não consegue conferir a escolha numa lista (as buscas usam `participantes array-contains`). Correção: cada
       pessoa guarda a própria visibilidade no vínculo (ou um índice `social_publico/{uid}` só com os aceitos que ela deixou
       mostrar) e as buscas passam a usá-lo. PR próprio, médio.
       **"Ninguém" FEITO em 09/12/2026** (`vinculos.publico`, regra `publicoOk`, `social-vis.js`; aguarda publicação).
-      "Seguidores"/"Amigos" continuam só no app (dependem de quem está vendo; numa lista a regra não confere).
+      **"Seguidores"/"Amigos" FEITO em 13/12/2026** (decidido por ele): passam a esconder a LISTA de conexões de quem não
+      passa (antes só travavam o toque para abrir os perfis, que são públicos). A escolha vale na lista da própria pessoa;
+      quem é de fora busca por `de == X`/`para == X` (regra `vinculoVisivel`/`socialAberto`); o duo segue a rosinha.
 
 ## C. Dependem do servidor (Blaze / Cloud Functions)
 - [x] **FEITO em 25/11/2026 (função `corrida`):** PIN conferido no servidor, 5 erros = 10 min bloqueado. Texto antigo:
 - [ ] **PIN da entrega/corrida** tem 4 números: um entregador mal-intencionado pode tentar todos. Conferir o PIN numa
       Cloud Function com limite de tentativas.
-- [ ] **"Responde rápido"** (`perfis_publicos.atendimento.resposta`) é gravado pelo próprio dono (dá para forjar).
-      Já pronto no servidor (`respostaServ`), falta o deploy + `FUNCOES_LIGADAS = true`.
+- [x] **FEITO em 25/11/2026:** "Responde rápido" só pelo servidor (`respostaServ`, `conferirMensagem` no ar e
+      `FUNCOES_LIGADAS = true`).
 - [ ] **Pedido do chat** montado no celular de quem pede (o cartão é livre). Montar no servidor a partir do cardápio.
 - [ ] **Agendadas e escondidos na hora certa** (anotado em 13/11/2026, PR #207): sem servidor, a publicação agendada só
       entra no Diário quando o autor abre o site depois da hora, e o que uma suspensão ou desativação com data escondeu só
