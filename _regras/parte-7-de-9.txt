@@ -230,7 +230,7 @@ return b()
 && cF(get(Dq('diario', nL.postId)).data)
 && ag(nL)
 && !y(uL, nL.postAutorId)
-&& ac('com')
+&& ad('com')
 && nL.criadoEm == Tq();
 }
 allow create: if A117();

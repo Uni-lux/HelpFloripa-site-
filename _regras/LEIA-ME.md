@@ -1,5 +1,10 @@
 # Regras do Firestore — publicação
 
+> **Medir desempenho e custo (13/12/2026):** no Cloud Shell, `cd ~/hf && git fetch origin && git reset --hard origin/main`
+> e depois `python3 _regras/medir-desempenho.py` (7 dias) ou `python3 _regras/medir-desempenho.py 30`. Só LÊ: Firestore por
+> dia (e quanto da cota grátis foi usado), chamadas/erros/tempo de cada função, download do Storage, chamadas sem App Check e
+> uma estimativa de custo. `--demo` mostra o formato com dados de mentira. Mande o resultado (print ou texto) ao Claude.
+>
 > **Função `horaCerta` (13/12/2026, sem regra nova):** a cada 5 min publica as publicações agendadas na hora marcada e
 > devolve o que uma suspensão ou desativação com data escondeu, sem esperar a pessoa abrir o site. Para publicar as
 > agendadas ela entra como o autor (passa pelas regras do Diário de sempre), e para isso precisa, UMA vez, da permissão de
@@ -12,7 +17,7 @@
 > Sem a permissão, nada quebra: as agendadas continuam saindo quando o autor abre o site, como antes.
 >
 > **Versão de 13/12/2026 — Social "Seguidores/Amigos" de verdade (PR #273) + pedido do chat pelo servidor + cartões do chat
-> conferidos (9 partes, 103.636 de texto, 1242 testes).** Os outros cartões do chat (Pix, Help, pet, presente, corrida,
+> conferidos (9 partes, 103.681 de texto, 1243 testes).** Os outros cartões do chat (Pix, Help, pet, presente, corrida,
 > localização ao vivo, flash, andamento do pedido) só passam com os campos certos e ligados a algo que existe. O cartão de pedido (delivery/lojinha) agora é montado pela função **`pedidos`** com os
 > preços do cardápio e guardado em `pedidos_chat/{id}`; as regras do chat só aceitam um cartão de pedido IGUAL ao guardado,
 > da própria pessoa e para a mesma conversa. **Ordem (Cloud Shell, pasta `hf`):**

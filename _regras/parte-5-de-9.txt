@@ -1,3 +1,33 @@
+allow read: if b() && (ct().uid == Uq() || g());
+function A62() {
+let nL = Nq();
+return g()
+&& nL.keys().hasOnly(['autorId', 'equipe', 'texto', 'em', 'anexo'])
+&& nL.autorId == Uq()
+&& nL.equipe is bool
+&& nL.texto is string && nL.texto.size() <= 2000
+&& (nL.texto.size() >= 1 || 'anexo' in nL)
+&& (!('anexo' in nL) || cu(nL.anexo))
+&& nL.em == Tq();
+}
+allow create: if A62();
+allow update, delete: if false;
+}
+match /notas/{cX} {
+allow read: if g();
+function A63() {
+let nL = Nq();
+return g()
+&& nL.keys().hasOnly(['autorId', 'nome', 'texto', 'em'])
+&& nL.autorId == Uq()
+&& nL.texto is string && nL.texto.size() >= 1 && nL.texto.size() <= 1000
+&& f(nL.get('nome', ''), 80)
+&& nL.em == Tq();
+}
+allow create: if A63();
+allow update, delete: if false;
+}
+}
 match /suporte_respostas/{c} {
 allow read: if g();
 function A64() {
@@ -91,7 +121,7 @@ let nL = Nq();
 return b()
 && q()
 && nL.uid == Uq()
-&& ac('parc')
+&& ad('parc')
 && nL.keys().hasOnly(['nome', 'empresa', 'email', 'telefone', 'tipo', 'mensagem', 'site', 'cidade', 'uid', 'status', 'criadoEm'])
 && nL.nome is string && nL.nome.size() >= 2 && nL.nome.size() <= 80
 && nL.email is string && nL.email.matches('^[^@\\s]+@[^@\\s]+[.][^@\\s]+$') && nL.email.size() <= 120
@@ -214,15 +244,15 @@ allow update: if g() && aQ();
 allow update: if g() && (aS() || aT(c));
 allow delete: if false;
 }
-function bs(Y) {
-return Y.matches('^(avisos|seguranca|moderacao|pagamentos|negocios|conta|comercial)$')
-&& (Y != 'avisos' || F() == 'dono');
+function bs(Z) {
+return Z.matches('^(avisos|seguranca|moderacao|pagamentos|negocios|conta|comercial)$')
+&& (Z != 'avisos' || F() == 'dono');
 }
-match /equipe_canais/{Y} {
+match /equipe_canais/{Z} {
 allow read: if g();
 function A73() {
 let nL = Nq();
-return g() && bs(Y)
+return g() && bs(Z)
 && nL.keys().hasOnly(['ultimaEm', 'ultimaTexto', 'ultimoAutor', 'ultimoNome', 'mencoes'])
 && nL.ultimoAutor == Uq()
 && nL.ultimaEm == Tq()
@@ -234,7 +264,7 @@ allow create, update: if A73();
 allow delete: if false;
 match /mensagens/{c} {
 allow read: if g();
-allow create: if g() && bs(Y) && aP('canal-' + Y);
+allow create: if g() && bs(Z) && aP('canal-' + Z);
 allow update: if g() && aQ();
 allow update: if g() && (aS() || aT(c));
 allow delete: if false;
@@ -342,20 +372,5 @@ return g()
 }
 allow create: if A80();
 allow update, delete: if false;
-}
-match /equipe_info/{c} {
-allow read: if g();
-function A81() {
-let nL = Nq();
-return g()
-&& c == 'grupo'
-&& nL.keys().hasOnly(['foto', 'por', 'em'])
-&& (nL.foto == null
-|| (nL.foto is string && nL.foto.size() <= 250000 && am(nL.foto)))
-&& nL.por == Uq()
-&& nL.em == Tq();
-}
-allow create, update: if A81();
-allow delete: if false;
 }
 // ===== FIM DA PARTE 5 DE 9 =====

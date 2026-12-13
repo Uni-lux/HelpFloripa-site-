@@ -1,3 +1,18 @@
+match /equipe_info/{c} {
+allow read: if g();
+function A81() {
+let nL = Nq();
+return g()
+&& c == 'grupo'
+&& nL.keys().hasOnly(['foto', 'por', 'em'])
+&& (nL.foto == null
+|| (nL.foto is string && nL.foto.size() <= 250000 && am(nL.foto)))
+&& nL.por == Uq()
+&& nL.em == Tq();
+}
+allow create, update: if A81();
+allow delete: if false;
+}
 match /equipe_tarefas/{c} {
 function bt() {
 let rL = Rq();
@@ -90,7 +105,7 @@ return n == 'msg' ? 500 : (n == 'pub' ? 20 : (n == 'parc' ? 3 : (n == 'flash' ? 
 function aV() {
 return resource == null || Rq().inicio < Tq() - duration.value(1, 'd');
 }
-function Z(x, n) {
+function aa(x, n) {
 let rL = Rq();
 let r = Nq().get(x, 0);
 return r is int
@@ -108,12 +123,12 @@ return b()
 && nL.ultimoTipo in ['msg', 'pub', 'com', 'parc', 'flash', 'sup']
 && nL.ultimaEm == tL
 && nL.inicio == (aV() ? tL : Rq().inicio)
-&& Z('msg', nL.ultimoTipo)
-&& Z('pub', nL.ultimoTipo)
-&& Z('com', nL.ultimoTipo)
-&& Z('parc', nL.ultimoTipo)
-&& Z('flash', nL.ultimoTipo)
-&& Z('sup', nL.ultimoTipo)
+&& aa('msg', nL.ultimoTipo)
+&& aa('pub', nL.ultimoTipo)
+&& aa('com', nL.ultimoTipo)
+&& aa('parc', nL.ultimoTipo)
+&& aa('flash', nL.ultimoTipo)
+&& aa('sup', nL.ultimoTipo)
 && nL.get(nL.ultimoTipo, 0) <= cy(nL.ultimoTipo);
 }
 allow create, update: if A88();
@@ -261,7 +276,7 @@ allow get: if b() && (resource.data.autorId == request.auth.uid || j()
 allow list: if b() && (resource.data.autorId == request.auth.uid || j()
 || (resource.data.criadoEm > request.time - duration.value(26, 'h')
 && (resource.data.restrito == false || request.auth.uid in resource.data.lista)));
-allow create: if b() && q() && bV(request.resource.data) && !U(request.auth.uid) && ac('flash');
+allow create: if b() && q() && bV(request.resource.data) && !U(request.auth.uid) && ad('flash');
 allow delete: if b() && (resource.data.autorId == request.auth.uid || j());
 allow update: if b() && resource.data.autorId == request.auth.uid
 && ((request.resource.data.diff(resource.data).affectedKeys().hasOnly(['destacado'])
@@ -325,8 +340,8 @@ return a.keys().hasOnly(['uid', 'nome', 'ids', 'capa', 'capaMini', 'criadoEm', '
 && (!('capa' in a) || (a.capa is string && a.capa.size() <= 64 && a.capa in a.ids))
 && (!('capaMini' in a) || (a.capaMini is string && a.capaMini.size() <= 30000 && a.capaMini.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$')));
 }
-function bx(a, ae) {
-return !('capa' in a) || a.capa == ae
+function bx(a, Y) {
+return !('capa' in a) || a.capa == Y
 || get(Dq('stories', a.capa)).data.autorId == Uq();
 }
 allow read: if b();

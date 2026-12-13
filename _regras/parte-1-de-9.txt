@@ -111,8 +111,8 @@ return o is map && o.keys().hasOnly(['postId', 'autorId', 'nome'])
 }
 function bR(n) {
 let bS = 'l[|][^|\n]{2,60}[|](-(3[0-3]|[12]?[0-9])|[0-5])([.][0-9]{1,6})?[|]-(7[0-4]|[3-6][0-9]|2[89])([.][0-9]{1,6})?';
-let ab = 'n[|][A-Za-z0-9]{1,64}_(servicos|delivery|lojinha|imoveis|saude|automotivo)[|][tlo][|][^|\n]{1,60}';
-let W = '(h[|][^|\n]{1,28}|m[|][A-Za-z0-9]{1,64}|' + bS + '|' + ab + ')([|][01]([.][0-9]{1,3})?){4}';
+let ac = 'n[|][A-Za-z0-9]{1,64}_(servicos|delivery|lojinha|imoveis|saude|automotivo)[|][tlo][|][^|\n]{1,60}';
+let W = '(h[|][^|\n]{1,28}|m[|][A-Za-z0-9]{1,64}|' + bS + '|' + ac + ')([|][01]([.][0-9]{1,3})?){4}';
 return n.join('\n').matches('^' + W + '(\n' + W + '){0,17}$');
 }
 function bT(a) {
@@ -270,7 +270,7 @@ return (o == null || (o is string && exists(Dq('admins', o))))
 && f(nL.get('responsavelNome', null), 80)
 && (!m().hasAny(['responsavel']) || nL.get('assumidoEm', null) == Tq());
 }
-function ac(aB) {
+function ad(aB) {
 let o = getAfter(/databases/$(database)/documents/ritmo/$(request.auth.uid)).data;
 return o.ultimaEm == request.time && o.ultimoTipo == aB;
 }

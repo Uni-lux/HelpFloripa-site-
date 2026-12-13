@@ -830,6 +830,8 @@ service cloud.firestore {
       function guardaOk(d) {
         let antes = get(itemRef(d)).data;
         return antes.get('guardado', false) != true
+            // O que a equipe escondeu (jeito antigo, só ocultoAte) não pode ser "guardado pela conta": voltaria sem a equipe.
+            && antes.get('ocultoPelaEquipe', false) != true
             && d.dono == antes.get(campoDono(d.colecao), '')
             && d.dados is map
             && !d.dados.keys().hasAny(['ocultoAte', 'ocultoPelaEquipe', 'guardado'])

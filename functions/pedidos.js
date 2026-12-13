@@ -135,6 +135,11 @@ async function criar(db, auth, d) {
     const ps = await db.doc(`presentes/${d.presenteId}`).get();
     const p = ps.exists ? ps.data() : null;
     if (!p || p.para !== eu || p.tipo !== "produto" || p.status !== "aceito") throw erro("failed-precondition", "Este presente não pode virar pedido agora.");
+    // Um presente vira UM pedido só: pedir de novo devolve o mesmo cartão (não dá para mandar o mesmo presente várias vezes).
+    if (p.pedidoChat && idOk(p.pedidoChat)) {
+      const ja = await db.doc(`pedidos_chat/${p.pedidoChat}`).get();
+      if (ja.exists && ja.get("clienteId") === eu) return { id: ja.id, cartao: ja.get("cartao") };
+    }
     presente = { id: ps.id, deNome: p.deNome, de: p.de };
     const ns = await db.doc(`negocios/${p.negocioId}`).get();
     n = ns.exists ? { id: ns.id, ...ns.data() } : null;
@@ -176,13 +181,25 @@ async function criar(db, auth, d) {
   const ref = db.collection("pedidos_chat").doc();
   cartao.pedidoChat = ref.id;
   const refLim = db.doc(`servidor_limites/${eu}`), dia = diaBR();
-  await db.runTransaction(async (tx) => {
-    const lim = await tx.get(refLim);
+  const refPres = presente ? db.doc(`presentes/${presente.id}`) : null;
+  const jaFeito = await db.runTransaction(async (tx) => {
+    const [lim, pres] = await Promise.all([tx.get(refLim), refPres ? tx.get(refPres) : null]);
+    if (pres) {
+      // Outro pedido do mesmo presente ao mesmo tempo: fica o primeiro.
+      if (pres.get("status") !== "aceito" || pres.get("para") !== eu) throw erro("failed-precondition", "Este presente não pode virar pedido agora.");
+      if (pres.get("pedidoChat")) return pres.get("pedidoChat");
+    }
     const ped = lim.exists && lim.get("dia") === dia ? lim.get("ped") || 0 : 0;
     if (ped >= POR_DIA) throw erro("resource-exhausted", "Você chegou ao limite de pedidos de hoje. Tente amanhã.");
     tx.set(refLim, lim.exists && lim.get("dia") === dia ? { ped: ped + 1 } : { dia, ped: 1 }, { merge: lim.exists && lim.get("dia") === dia });
     tx.set(ref, { clienteId: eu, donoId: dono, negocioId: n.id, conversaId: par(eu, dono), cartao, presenteId: presente ? presente.id : null, criadoEm: FieldValue.serverTimestamp() });
+    if (pres) tx.update(refPres, { pedidoChat: ref.id });
+    return null;
   });
+  if (jaFeito) {
+    const ja = await db.doc(`pedidos_chat/${jaFeito}`).get();
+    return { id: ja.id, cartao: ja.get("cartao") };
+  }
   return { id: ref.id, cartao };
 }
 

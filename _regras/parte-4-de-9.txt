@@ -1,3 +1,15 @@
+function cl(d) {
+let uL = Uq();
+let ax = get(Dq('pets', d.get('petId', '-'))).data;
+return d.keys().hasOnly(['tipo', 'acao', 'petId', 'achadoId', 'nota', 'nome'])
+&& d.get('nome', '') == ax.get('nome', '')
+&& (d.get('nota', 0) is number && d.get('nota', 0) >= 0 && d.get('nota', 0) <= 100)
+&& (d.get('acao', '') == 'vi' ? ax.donoId == I() && !('achadoId' in d)
+: d.get('acao', '') == 'achado' ? ax.donoId == I()
+&& get(Dq('pets_achados', d.get('achadoId', '-'))).data.autorId == uL
+: d.get('acao', '') == 'dono' && ax.donoId == uL
+&& get(Dq('pets_achados', d.get('achadoId', '-'))).data.autorId == I());
+}
 function cm(d) {
 let uL = Uq();
 let e = get(Dq('presentes', d.get('id', '-'))).data;
@@ -38,7 +50,7 @@ return b()
 && cc()
 && cd()
 && ce()
-&& ac('msg')
+&& ad('msg')
 && nL.remetenteId == Uq()
 && nL.criadoEm == Tq()
 && D('texto', 4000)
@@ -369,35 +381,5 @@ return s is map
 && f(s.get('nome', ''), 120)
 && s.url is string && s.url.size() <= 750000
 && s.url.matches('^(data:(image/jpeg|application/pdf);base64,|https://firebasestorage[.]googleapis[.]com/v0/b/[^/]+/o/suporte%2F(' + Uq() + '|equipe_[A-Za-z0-9]+)%2F).*');
-}
-allow read: if b() && (ct().uid == Uq() || g());
-function A62() {
-let nL = Nq();
-return g()
-&& nL.keys().hasOnly(['autorId', 'equipe', 'texto', 'em', 'anexo'])
-&& nL.autorId == Uq()
-&& nL.equipe is bool
-&& nL.texto is string && nL.texto.size() <= 2000
-&& (nL.texto.size() >= 1 || 'anexo' in nL)
-&& (!('anexo' in nL) || cu(nL.anexo))
-&& nL.em == Tq();
-}
-allow create: if A62();
-allow update, delete: if false;
-}
-match /notas/{cX} {
-allow read: if g();
-function A63() {
-let nL = Nq();
-return g()
-&& nL.keys().hasOnly(['autorId', 'nome', 'texto', 'em'])
-&& nL.autorId == Uq()
-&& nL.texto is string && nL.texto.size() >= 1 && nL.texto.size() <= 1000
-&& f(nL.get('nome', ''), 80)
-&& nL.em == Tq();
-}
-allow create: if A63();
-allow update, delete: if false;
-}
 }
 // ===== FIM DA PARTE 4 DE 9 =====
