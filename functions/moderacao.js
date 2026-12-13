@@ -9,13 +9,13 @@
 //   esconder      { col, id, motivo: moderacao|sancao|sem_verif, ate? }   mostrar { col, id }
 //   banirPrograma { uid, tipo, dias, motivo }
 //   maFe          { uid, nivel 1|2|3, motivo, ligadas: [uid] }
-//   recalcularEstrelas {}  refaz diario_notas a partir das notas (curtidas)
+//   recalcularEstrelas {}  refaz diario_notas a partir das notas (curtidas) e comentario_contas a partir dos votos
 //   denuncia      { id, status, acaoTomada?, nota?, responsavel? }  (acaoTomada: "acao" é o nome da ação da função)   responsavelDenuncia { id, responsavel|null }
 //   reporte       { id, status, nota? }
 // =====================================================
 import { HttpsError } from "firebase-functions/v2/https";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
-import { recalcularEstrelas as recalcularEstrelasTudo } from "./contadores.js";
+import { recalcularEstrelas as recalcularEstrelasTudo, recalcularVotosComentarios } from "./contadores.js";
 
 const DIA = 864e5;
 const erro = (codigo, texto) => new HttpsError(codigo, texto);
@@ -320,10 +320,11 @@ async function reporte(db, eu, d) {
 // Recalcular o resumo das estrelas (diario_notas) a partir de todas as notas (functions/contadores.js).
 async function recalcularEstrelas(db, eu) {
   const r = await recalcularEstrelasTudo(db);
+  const v = await recalcularVotosComentarios(db);
   const g = db.batch();
-  registrar(g, db, eu, "recalcular_estrelas", "", `${r.publicacoes} publicações, ${r.notas} notas`);
+  registrar(g, db, eu, "recalcular_estrelas", "", `${r.publicacoes} publicações, ${r.notas} notas, ${v.enquetes} enquetes de comentários`);
   await g.commit();
-  return { ok: true, ...r };
+  return { ok: true, ...r, enquetesComentarios: v.enquetes, votosComentarios: v.votos };
 }
 
 // ---------- entrada ----------

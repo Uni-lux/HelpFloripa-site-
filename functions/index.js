@@ -500,7 +500,7 @@ export const moderacao = chamavel("moderacao", { region: REGIAO, maxInstances: 1
 // (functions/contadores.js). O aparelho grava só a nota, o voto ou a visita; estes gatilhos sobem os números.
 // =====================================================
 import { onDocumentWritten } from "firebase-functions/v2/firestore";
-import { contarNota, contarVoto, contarVisita } from "./contadores.js";
+import { contarNota, contarVoto, contarVisita, contarVotoComentario } from "./contadores.js";
 const OPC_CONTA = { region: REGIAO, maxInstances: 30, concurrency: 40 };
 const antesDepois = (ev) => [ev.data?.before?.exists ? ev.data.before.data() : null, ev.data?.after?.exists ? ev.data.after.data() : null];
 const contador = (nome, f) => async (ev) => {
@@ -510,6 +510,7 @@ const contador = (nome, f) => async (ev) => {
 export const contarEstrelas = onDocumentWritten({ ...OPC_CONTA, document: "curtidas/{id}" }, contador("contarEstrelas", contarNota));
 export const contarVotoEnquete = onDocumentWritten({ ...OPC_CONTA, document: "enquete_votos/{id}" }, contador("contarVotoEnquete", contarVoto));
 export const contarVotoAnonimo = onDocumentWritten({ ...OPC_CONTA, document: "enquete_anon/{id}" }, contador("contarVotoAnonimo", contarVoto));
+export const contarVotoComentarioEnq = onDocumentWritten({ ...OPC_CONTA, document: "comentario_votos/{id}" }, contador("contarVotoComentarioEnq", contarVotoComentario));
 export const contarVisitaNegocio = onDocumentWritten({ ...OPC_CONTA, document: "neg_visitas/{id}" }, contador("contarVisitaNegocio", contarVisita));
 
 // =====================================================
@@ -609,4 +610,18 @@ export const horaCerta = onSchedule({ region: REGIAO, schedule: "every 5 minutes
 export const horaCertaAgora = onRequest({ region: REGIAO }, async (req, res) => {
   if (!EMULADOR) { res.status(404).send(""); return; }
   res.json(await rodadaHoraCerta(db, Number(req.query.agora) || Date.now()));
+});
+
+// =====================================================
+// Conferência do conteúdo dos arquivos do Storage (13/12/2026, functions/conferir-arquivo.js): depois de cada envio,
+// lê os primeiros bytes e apaga o arquivo se ele não for do tipo que disse ser (ex.: página HTML chamada de foto).
+// Roda na região do bucket (US-EAST1): o gatilho do Storage precisa estar na mesma região que ele.
+// =====================================================
+import { onObjectFinalized } from "firebase-functions/v2/storage";
+import { conferirArquivo } from "./conferir-arquivo.js";
+export const conferirArquivoEnviado = onObjectFinalized({ bucket: "helpfloripa-61e0d.firebasestorage.app", region: "us-east1", memory: "256MiB", maxInstances: 20, concurrency: 40 }, async (ev) => {
+  try {
+    const r = await conferirArquivo({ db, bucket: getStorage().bucket(ev.data.bucket), objeto: ev.data, FieldValue, logger });
+    if (EMULADOR) logger.info("conferirArquivoEnviado", ev.data.name, r);
+  } catch (e) { logger.error("conferirArquivoEnviado", ev.data?.name, e?.message || e); }
 });

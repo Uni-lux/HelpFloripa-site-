@@ -1,5 +1,20 @@
 # Regras do Firestore — publicação
 
+> **Versão de 13/12/2026 (tarde) — votos das enquetes dos comentários e arquivos do Storage (9 partes, 104.004 de texto,
+> 1252 testes).** Quem votou em quê numa enquete de comentário passa a ser lido só por quem votou, pelo autor do comentário
+> e pela moderação; as porcentagens vêm de `comentario_contas/{comentario}`, somada pelo gatilho
+> **`contarVotoComentarioEnq`**. E a função **`conferirArquivoEnviado`** (região us-east1, a do bucket) lê os primeiros
+> bytes de cada arquivo enviado ao Storage e apaga o que não for do tipo que disse ser (ex.: página HTML chamada de foto),
+> com registro no painel ("Apagou arquivo falso"). **Ordem (Cloud Shell, pasta `hf`):**
+> 1. Na branch do PR: `git fetch origin claude/wizardly-mayer-tdeszg && git reset --hard FETCH_HEAD`
+> 2. `cd functions && npm install && cd ..`
+> 3. `npx firebase-tools@latest deploy --only functions:contarVotoComentarioEnq,functions:conferirArquivoEnviado,functions:moderacao --project helpfloripa-61e0d`
+>    (a 1ª vez de um gatilho do Storage pode dar erro de permissão do Eventarc/Pub/Sub: espere uns minutos e rode de novo).
+> 4. Mesclar o PR.
+> 5. `npx firebase-tools@latest deploy --only firestore:rules --project helpfloripa-61e0d`
+> 6. Painel → Publicações → **Recalcular estrelas** (uma vez): reconta as enquetes dos comentários que já existiam e
+>    completa os votos antigos com o autor (sem isso, as porcentagens dessas enquetes antigas aparecem zeradas).
+>
 > **Medir desempenho e custo (13/12/2026):** no Cloud Shell, `cd ~/hf && git fetch origin && git reset --hard origin/main`
 > e depois `python3 _regras/medir-desempenho.py` (7 dias) ou `python3 _regras/medir-desempenho.py 30`. Só LÊ: Firestore por
 > dia (e quanto da cota grátis foi usado), chamadas/erros/tempo de cada função, download do Storage, chamadas sem App Check e

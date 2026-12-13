@@ -8,11 +8,9 @@ funções são `perfil`, `negocios`, `pedidos`, `planos`, `moderacao`, `avaliaco
 `verificacao`, `corrida`, `roubos` e `horaCerta`. Assim o arquivo cabe com folga no limite de 256.000 bytes compilados.
 
 ## Ainda aberto
-- [ ] **Votos das enquetes dentro dos comentários** (`comentario_votos`): qualquer conta logada lê em quem cada pessoa
-      votou. O risco é baixo, porque é uma enquete curta no comentário. Para fechar, a leitura passa a ser só de quem
-      votou e do autor do comentário, e a contagem vai para o servidor (como nas enquetes do Diário).
-- [ ] **Conferir o conteúdo real dos arquivos do Storage** (se o arquivo é mesmo uma imagem): precisaria de uma Cloud
-      Function no upload. Hoje a conferência é pelo tipo e pelo tamanho.
+- [ ] **Publicar** (feito no código em 13/12/2026, falta você): votos das enquetes dos comentários só para quem votou e o
+      autor (regras + função `contarVotoComentarioEnq`) e a conferência do conteúdo dos arquivos do Storage (função
+      `conferirArquivoEnviado`). Passo a passo em `_regras/LEIA-ME.md`.
 
 ## Por desenho (explicado, não é brecha)
 - Vitrines, perfis públicos, Diário, estrelas, comentários, republicações e `planos` podem ser lidos por qualquer conta
@@ -34,3 +32,6 @@ funções são `perfil`, `negocios`, `pedidos`, `planos`, `moderacao`, `avaliaco
 - **13/12/2026:** Social "Seguidores/Amigos" de verdade, pedido do chat montado no servidor (`pedidos_chat`), agendadas e
   escondidos na hora certa (`horaCerta`), cartões do chat conferidos (`cartaoOk`), guardado da conta que não devolve o que
   a equipe escondeu e um presente que vira só um pedido.
+- **13/12/2026 (depois):** votos das enquetes dos comentários só de quem votou, do autor e da moderação (contagem em
+  `comentario_contas`, somada pelo servidor) e conteúdo real dos arquivos do Storage conferido depois do envio (arquivo
+  que não é do tipo que disse ser é apagado e fica no registro do painel).

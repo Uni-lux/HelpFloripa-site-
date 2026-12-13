@@ -70,7 +70,7 @@ Para cada área: você manda os prints do que incomoda **de uma vez**, eu corrij
       `t-busca-regiao`, `t-deslizar-responder`, `t-pausado`, `t-flash3`, `t-guardados` ("Publicar agora"),
       `t-duo-salao`, `t-forms`.
 - [ ] Conta apagada: tirar também as vistas e reações que a pessoa deixou nos flashes dos outros.
-- [ ] Votos das enquetes dos comentários só para quem votou e o autor (`REGRAS-PENDENTES.md`).
+- [x] Votos das enquetes dos comentários só para quem votou e o autor, e conteúdo dos arquivos do Storage conferido (13/12, falta publicar: `_regras/LEIA-ME.md`).
 - [ ] Pedir data de nascimento e gênero a quem não tem (público das publicações).
 
 ## 6. Guardado para depois (não mexer agora)

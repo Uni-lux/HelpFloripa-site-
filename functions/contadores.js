@@ -4,6 +4,8 @@
 //   diario_notas/{postId} {total, soma, n1..n5}     ← curtidas/{postId}_{uid}
 //   enquete_contas/{alvo}_{fatia} {n0..n3}          ← enquete_votos/{alvo}_{uid} e enquete_anon/{alvo}_{uid}
 //   neg_stats/{negocio}_{dia} {v, o, h, a, it}      ← neg_visitas/{negocio}_{uid}_{dia}
+//   comentario_contas/{comentarioId} {n0..n3}      ← comentario_votos/{comentarioId}_{uid} (13/12/2026: os votos
+//                                                    passaram a ser lidos só por quem votou e pelo autor do comentário)
 // Só conta o que tem srv: true (antes ou depois): o que o aparelho antigo gravou já foi contado por ele (versão com as
 // regras de antes). Cada evento conta UMA vez: servidor_eventos/{id do evento} é criado na mesma transação (o Firebase
 // pode entregar o mesmo evento duas vezes). Esses registros têm expiraEm (a política de TTL do console apaga).
@@ -40,6 +42,14 @@ export function deltaVoto(antes, depois) {
   if (!v || v.srv !== true || !v.alvo || !Number.isInteger(v.opcao) || v.opcao < 0 || v.opcao > 3) return null;
   if (antes && depois) return null;
   return { id: `${v.alvo}_${fatiaDo(v)}`, chave: "n" + v.opcao, mais: depois ? 1 : -1 };
+}
+
+// Voto na enquete de um comentário: nasce (+1) ou sai (−1; limpeza de contas/moderação).
+export function deltaVotoComentario(antes, depois) {
+  const v = depois || antes;
+  if (!v || v.srv !== true || typeof v.comentarioId !== "string" || !/^[A-Za-z0-9]{1,40}$/.test(v.comentarioId)) return null;
+  if (!Number.isInteger(v.opcao) || v.opcao < 0 || v.opcao > 3 || (antes && depois)) return null;
+  return { id: v.comentarioId, chave: "n" + v.opcao, mais: depois ? 1 : -1 };
 }
 
 const ORIGENS = ["vitrine", "busca", "explorar", "inicio", "perfil", "link", "flash", "mensagens", "outro"];
@@ -91,6 +101,12 @@ export async function contarVoto(db, eventoId, antes, depois) {
   return umaVez(db, eventoId, async (tx) => { tx.set(db.doc(`enquete_contas/${d.id}`), { [d.chave]: FieldValue.increment(d.mais) }, { merge: true }); });
 }
 
+export async function contarVotoComentario(db, eventoId, antes, depois) {
+  const d = deltaVotoComentario(antes, depois);
+  if (!d) return false;
+  return umaVez(db, eventoId, async (tx) => { tx.set(db.doc(`comentario_contas/${d.id}`), { [d.chave]: FieldValue.increment(d.mais) }, { merge: true }); });
+}
+
 export async function contarVisita(db, eventoId, antes, depois) {
   const d = deltaVisita(antes, depois);
   if (!d) return false;
@@ -135,4 +151,42 @@ export async function recalcularEstrelas(db) {
     await lote.commit();
   }
   return { publicacoes: ids.length, notas: lidas };
+}
+
+// Recontar as enquetes dos comentários a partir dos votos (painel, junto com "Recalcular estrelas"). Também completa
+// os votos antigos: põe autorId (para o autor do comentário conseguir ler) e srv (para a limpeza descontar depois).
+export async function recalcularVotosComentarios(db) {
+  const por = new Map(), autores = new Map(), completar = [];
+  let ultimo = null, lidos = 0;
+  for (;;) {
+    let q = db.collection("comentario_votos").orderBy("__name__").limit(1000);
+    if (ultimo) q = q.startAfter(ultimo);
+    const s = await q.get();
+    for (const c of s.docs) {
+      const x = c.data();
+      if (typeof x.comentarioId !== "string" || !Number.isInteger(x.opcao) || x.opcao < 0 || x.opcao > 3) continue;
+      const r = por.get(x.comentarioId) || { n0: 0, n1: 0, n2: 0, n3: 0 };
+      r["n" + x.opcao]++;
+      por.set(x.comentarioId, r);
+      if (!x.autorId || x.srv !== true) completar.push(c);
+    }
+    lidos += s.size;
+    if (s.size < 1000) break;
+    ultimo = s.docs[s.docs.length - 1];
+  }
+  for (const c of completar) {
+    const id = c.get("comentarioId");
+    if (!autores.has(id)) autores.set(id, (await db.doc(`comentarios/${id}`).get()).get("autorId") || "");
+  }
+  const gravar = [
+    ...[...por.keys()].map((id) => [db.doc(`comentario_contas/${id}`), por.get(id)]),
+    ...completar.filter((c) => autores.get(c.get("comentarioId"))).map((c) => [c.ref, { autorId: autores.get(c.get("comentarioId")), srv: true }, true]),
+  ];
+  for (let i = 0; i < gravar.length; i += 400) {
+    const lote = db.batch();
+    // Completar o voto (merge) não dispara contagem: o gatilho só conta voto que nasce ou sai.
+    gravar.slice(i, i + 400).forEach(([ref, dados, junta]) => lote.set(ref, dados, junta ? { merge: true } : {}));
+    await lote.commit();
+  }
+  return { enquetes: por.size, votos: lidos };
 }

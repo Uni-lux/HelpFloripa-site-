@@ -1,3 +1,22 @@
+match /diario/{ay} {
+allow get: if b() && an('autorId');
+allow list: if b();
+function bC() {
+let a = Nq();
+return D('texto', 1000)
+&& (!('titulo' in a) || (a.titulo is string && a.titulo.size() >= 1 && a.titulo.size() <= 90))
+&& (!('layout' in a) || (a.layout is string && a.layout.matches('^(topo|lado|fundo|citacao|simples|destaque|carrossel|grade|mosaico|baralho|pizza|polaroid|lista|cartoes|duelo|normal|cinema|vertical)$')))
+&& D('nome', 80)
+&& bZ('fotoPerfil')
+&& (!('mediaTipo' in a) || a.mediaTipo in ['', 'image', 'video'])
+&& (!('mediaUrl' in a) || a.mediaUrl == ''
+|| (a.mediaUrl is string
+&& cI(a.mediaUrl, a.autorId)))
+&& (!('midias' in a)
+|| (a.midias is list && a.midias.size() >= 2 && a.midias.size() <= 4
+&& a.get('mediaTipo', '') == 'image' && a.midias[0] == a.get('mediaUrl', '')
+&& a.midias.join(' ').matches('^(' + aW(a.autorId) + ')( (' + aW(a.autorId) + ')){1,3}$')));
+}
 function bD(a) {
 return !('tags' in a) || (a.tags is list && a.tags.size() <= 10
 && (a.tags.size() == 0 || a.tags.join(' ').matches('^[\\p{Ll}\\p{N}_]{1,30}( [\\p{Ll}\\p{N}_]{1,30}){0,9}$')));
@@ -49,7 +68,7 @@ return (n == '' && !('estilo' in a))
 || (n in ['enquete', 'caixa'] && (n == 'enquete') == ('enquete' in a) && (n == 'caixa') == ('caixa' in a)
 && !az && !('midias' in a) && !('estilo' in a));
 }
-function A127() {
+function A128() {
 let nL = Nq();
 return b()
 && q()
@@ -69,8 +88,8 @@ return b()
 && bD(nL) && bE(nL)
 && !('agendadoPara' in nL);
 }
-allow create: if A127();
-function A128() {
+allow create: if A128();
+function A129() {
 let nL = Nq();
 let rL = Rq();
 let tL = Tq();
@@ -94,22 +113,22 @@ return b() && !ap()
 && (!('comentariosOcultos' in nL) || nL.comentariosOcultos is bool)
 && bC();
 }
-allow update: if A128();
+allow update: if A129();
 allow update: if b() && (aq('diario', ay, 'autorId') || ar('diario', ay));
-function A129() {
+function A130() {
 return b()
 && Rq().autorId == Uq();
 }
-allow delete: if A129();
+allow delete: if A130();
 match /vistas/{h} {
-function A130() {
+function A131() {
 let nL = Nq();
 return b() && h == Uq()
 && nL.keys().hasOnly(['criadoEm', 'origem'])
 && nL.criadoEm == Tq()
 && (!('origem' in nL) || nL.origem in ['principais', 'seguindo', 'amigos', 'perfil', 'link', 'tag', 'salvos']);
 }
-allow create: if A130();
+allow create: if A131();
 allow read: if b() && get(Dq('diario', ay)).data.autorId == Uq();
 allow update, delete: if false;
 }
@@ -155,23 +174,23 @@ return s in ['whats', 'mensagem', 'orcamento', 'pedido', 'rota', 'site', 'instag
 function cO(s) {
 return s is string && s.matches('^(p_[a-z0-9_]{1,30}|an_[A-Za-z0-9]{1,30})$');
 }
-function A131() {
+function A132() {
 return b() && (resource == null || Rq().uid == Uq());
 }
-allow read: if A131();
+allow read: if A132();
 allow create: if b() && cM();
-function A132() {
+function A133() {
 return b() && Rq().uid == Uq()
 && (bG('acoes', 12) || bG('itens', 40));
 }
-allow update: if A132();
+allow update: if A133();
 allow delete: if false;
 }
 match /neg_stats/{c} {
-function A133() {
+function A134() {
 return b() && (Rq().donoId == Uq() || j());
 }
-allow read: if A133();
+allow read: if A134();
 allow write: if false;
 }
 function bH(h) {
@@ -188,26 +207,26 @@ return e is map && e.keys().hasOnly(['lat', 'lng', 'rumo', 'vel', 'em'])
 match /corridas/{c} {
 function i() { return Rq(); }
 function ak(p) { return i().get(p, '') == Uq(); }
-function A134() {
+function A135() {
 let uL = Uq();
 return b() && (ak('clienteId') || ak('entregadorId') || ak('destinatarioId') || ak('pagadorId')
 || (i().status == 'procurando' && (i().paraId == '' ? bH(uL) : i().paraId == uL))
 || j());
 }
-allow get, list: if A134();
+allow get, list: if A135();
 allow update: if b() && m().hasOnly(['pos']) && ak('entregadorId')
 && i().status in ['aceita', 'chegou', 'em_rota'] && cP(Nq().pos);
 allow create, delete: if false;
 match /privado/{J} {
 function ab() { return get(Dq('corridas', c)).data; }
-function A135() {
+function A136() {
 let uL = Uq();
 return b() && J in ['rota', 'contato', 'pin']
 && (ab().clienteId == uL || ab().get('destinatarioId', '') == uL || j()
 || (J == 'contato' && ab().get('entregadorId', '') == uL && ab().status in ['aceita', 'chegou', 'em_rota'])
 || (J == 'rota' && (ab().get('entregadorId', '') == uL || ab().get('pagadorId', '') == uL)));
 }
-allow get: if A135();
+allow get: if A136();
 allow write: if false;
 }
 }
@@ -218,7 +237,7 @@ allow delete: if b() && Uq() == h;
 }
 match /entregadores_online/{h} {
 allow read: if b();
-function A136() {
+function A137() {
 let nL = Nq();
 return b() && Uq() == h && bH(h)
 && nL.keys().hasOnly(['uid', 'lat', 'lng', 'geo4', 'geo5', 'veiculo', 'servicos', 'ocupado', 'em'])
@@ -234,7 +253,7 @@ return b() && Uq() == h && bH(h)
 && nL.ocupado is bool
 && nL.em == Tq();
 }
-allow create, update: if A136();
+allow create, update: if A137();
 allow delete: if b() && Uq() == h;
 }
 match /entregadores_notas/{h} {
@@ -242,21 +261,21 @@ allow read: if b();
 allow write: if false;
 }
 match /pedidos_chat/{c} {
-function A137() {
+function A138() {
 let rL = Rq();
 let uL = Uq();
 return b() && (rL.clienteId == uL || rL.donoId == uL);
 }
-allow get: if A137();
+allow get: if A138();
 allow write: if false;
 }
 match /presentes/{c} {
-function A138() {
+function A139() {
 let rL = Rq();
 let uL = Uq();
 return b() && (rL.de == uL || rL.para == uL);
 }
-allow get, list: if A138();
+allow get, list: if A139();
 allow write: if false;
 }
 match /locais_vivos/{c} {
@@ -265,15 +284,15 @@ function cQ() {
 return a().lat is number && a().lat >= -90 && a().lat <= 90 && a().lng is number && a().lng >= -180 && a().lng <= 180
 && a().precisao is number && a().precisao >= 0 && a().rumo is number;
 }
-function A139() {
+function A140() {
 let rL = Rq();
 let uL = Uq();
 return b() && uL in rL.participantes
 && (rL.uid == uL || !y(rL.participantes[0], rL.participantes[1]));
 }
-allow get, list: if A139();
+allow get, list: if A140();
 allow create: if false;
-function A140() {
+function A141() {
 let rL = Rq();
 let tL = Tq();
 return b() && rL.uid == Uq()
@@ -283,11 +302,11 @@ return b() && rL.uid == Uq()
 && (a().parado == true || !y(rL.participantes[0], rL.participantes[1]))
 && a().atualizadoEm == tL;
 }
-allow update: if A140();
-function A141() {
+allow update: if A141();
+function A142() {
 return b() && Rq().uid == Uq();
 }
-allow delete: if A141();
+allow delete: if A142();
 }
 function cR(a) {
 return a.lat is number && a.lat >= -90 && a.lat <= 90 && a.lng is number && a.lng >= -180 && a.lng <= 180
@@ -295,20 +314,20 @@ return a.lat is number && a.lat >= -90 && a.lat <= 90 && a.lng is number && a.ln
 }
 match /sos/{c} {
 function a() { return Nq(); }
-function A142() {
+function A143() {
 let rL = Rq();
 let uL = Uq();
 return b() && ((rL.publico == true && rL.status in ['aberto', 'atendido']) || rL.uid == uL
 || rL.ajudanteId == uL || uL in rL.avisados || j());
 }
-allow get, list: if A142();
-function A143() {
+allow get, list: if A143();
+function A144() {
 let rL = Rq();
 return b() && rL.uid == Uq() && rL.status in ['aberto', 'atendido']
 && m().hasOnly(['lat', 'lng', 'precisao', 'geo4', 'atualizadoEm']) && cR(a())
 && a().precisao is number && a().atualizadoEm == Tq();
 }
-allow update: if A143();
+allow update: if A144();
 allow create, delete: if false;
 }
 function bI(cS) {
@@ -316,48 +335,8 @@ let k = Dq('ocorrencias_autoria', cS);
 return exists(k) && get(k).data.uid == Uq();
 }
 match /ocorrencias/{c} {
-function A144() {
+function A145() {
 let rL = Rq();
 return b() && (rL.status == 'ativo' || rL.autorId == Uq() || j() || bI(c));
-}
-allow get, list: if A144();
-match /pistas/{e} {
-allow read: if b() && (get(Dq('ocorrencias', c)).data.autorId == Uq() || bI(c) || j());
-}
-}
-match /ocorrencias_autoria/{c} {
-function A145() {
-return b() && (Rq().uid == Uq() || j());
-}
-allow get: if A145();
-allow list: if j();
-}
-match /pistas_autoria/{c} { allow read: if j(); }
-match /veiculos/{c} {
-function A146() {
-return b() && (Rq().donoId == Uq() || j());
-}
-allow get, list: if A146();
-function A147() {
-return b() && Rq().donoId == Uq();
-}
-allow delete: if A147();
-}
-match /veiculos_venda/{c} {
-allow get, list: if b();
-function A148() {
-return b() && (Rq().donoId == Uq() || j());
-}
-allow delete: if A148();
-}
-match /desaparecidos/{c} {
-function A149() {
-let rL = Rq();
-return b() && (rL.status == 'ativo' || rL.autorId == Uq() || j());
-}
-allow get, list: if A149();
-match /pistas/{e} {
-allow read: if b() && (get(Dq('desaparecidos', c)).data.autorId == Uq() || j());
-}
 }
 // ===== FIM DA PARTE 8 DE 9 =====
