@@ -483,6 +483,20 @@
           "order": "DESCENDING"
         }
       ]
+    },
+    {
+      "collectionGroup": "guardados",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "motivo",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "ate",
+          "order": "ASCENDING"
+        }
+      ]
     }
   ],
   "fieldOverrides": []

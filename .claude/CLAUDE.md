@@ -3392,6 +3392,18 @@ chat da equipe).
   pessoa e da conversa; `pedidos_chat` get de quem pediu/do negócio, write false. Site: vitrine.js "Enviar pedido" e
   presentes.js `pedirNaLoja` chamam a função. Limpeza de conta apaga `pedidos_chat`. Testes `t-pedidos-servidor.mjs` (24),
   `t-pedido`, `t-presentes-vivo`, `t-areas-cupom`, `t-previa`. Publicar `functions:pedidos` ANTES de mesclar.
+- **Agendadas e escondidos na hora certa (13/12/2026, mesmo PR #274, sem regra nova; 1 índice novo, agora 33):** item 3 da
+  `REGRAS-PENDENTES.md`. Função agendada **`horaCerta`** (a cada 5 min; `horaCertaAgora` só no emulador) em
+  functions/hora-certa.js: (1) `agendadas` com `quando` vencido → entra COMO O AUTOR (`createCustomToken` + SDK do navegador
+  `firebase@10.12.2` em functions, `signInWithCustomToken`, fetch com Referer do site) e chama o MESMO `publicarAgendada`
+  (agendadas.js e ritmo.js copiados no predeploy/emulador.sh) → passa pelas regras do Diário e pelo limite diário; autor
+  suspenso/banido/desativado/exclusão = espera; recusa = `servidor_agendadas/{id}.n` (máx. 5, depois fica para o aparelho);
+  limite diário = próxima rodada. Motivo: o `dados` das agendadas NÃO é conferido pelas regras ao guardar, então publicar
+  como administrador deixaria passar agendada adulterada. (2) `guardados` motivo sancao|conta com `ate` vencido (índice
+  motivo + ate) → `devolver` do moderacao.js; sanção renovada = atualiza o `ate`; conta desativada = vira motivo conta;
+  exclusão pedida = ate null; conta livre = tira `usuarios.desativacao` e `perfis_publicos.desativadaAte`. Precisa, uma vez,
+  da permissão Service Account Token Creator na conta de serviço das funções (passos em `_regras/LEIA-ME.md`).
+  Teste `t-hora-certa.mjs` (13). `t-guardados` "Publicar agora" falha também antes.
 **AO COMEÇAR O PRÓXIMO CHAT (pedido dele em 13/11/2026): trazer logo de cara a listinha do que falta corrigir nas
 regras — `_regras/REGRAS-PENDENTES.md` (revisão completa das regras em 5 etapas, 12–13/11; prioridade: Flash "Amigos
 próximos"/"Ocultar de" só escondidos pelo app). Correções da revisão no PR #205 (partes 2, 3, 4, 6, 9, 10, 19, 20; 1053 testes).**

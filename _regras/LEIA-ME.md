@@ -1,5 +1,16 @@
 # Regras do Firestore — publicação
 
+> **Função `horaCerta` (13/12/2026, sem regra nova):** a cada 5 min publica as publicações agendadas na hora marcada e
+> devolve o que uma suspensão ou desativação com data escondeu, sem esperar a pessoa abrir o site. Para publicar as
+> agendadas ela entra como o autor (passa pelas regras do Diário de sempre), e para isso precisa, UMA vez, da permissão de
+> criar o token de entrada. No Cloud Shell:
+> 1. `gcloud services enable iamcredentials.googleapis.com --project helpfloripa-61e0d`
+> 2. `gcloud iam service-accounts add-iam-policy-binding 1011152435942-compute@developer.gserviceaccount.com --member="serviceAccount:1011152435942-compute@developer.gserviceaccount.com" --role="roles/iam.serviceAccountTokenCreator" --project helpfloripa-61e0d`
+> 3. `npx firebase-tools@latest deploy --only functions:horaCerta,firestore:indexes --project helpfloripa-61e0d`
+>    (o índice novo é `guardados` motivo + ate; se perguntar se apaga índices que não estão no arquivo, responda N).
+> Conferir depois de uns 10 min: Console → Functions → horaCerta → Registros. "não entrou como o autor" = faltou o passo 2.
+> Sem a permissão, nada quebra: as agendadas continuam saindo quando o autor abre o site, como antes.
+>
 > **Versão de 13/12/2026 — Social "Seguidores/Amigos" de verdade (PR #273) + pedido do chat pelo servidor (8 partes,
 > 97.955 de texto, 1223 testes).** O cartão de pedido (delivery/lojinha) agora é montado pela função **`pedidos`** com os
 > preços do cardápio e guardado em `pedidos_chat/{id}`; as regras do chat só aceitam um cartão de pedido IGUAL ao guardado,
