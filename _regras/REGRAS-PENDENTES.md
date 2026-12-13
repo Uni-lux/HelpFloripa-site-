@@ -40,13 +40,13 @@ servidor (Blaze), ou são decisão sua. Ordem = prioridade.
       Cloud Function com limite de tentativas.
 - [x] **FEITO em 25/11/2026:** "Responde rápido" só pelo servidor (`respostaServ`, `conferirMensagem` no ar e
       `FUNCOES_LIGADAS = true`).
-- [ ] **Pedido do chat** montado no celular de quem pede (o cartão é livre). Montar no servidor a partir do cardápio.
-- [ ] **Agendadas e escondidos na hora certa** (anotado em 13/11/2026, PR #207): sem servidor, a publicação agendada só
+- [x] **Pedido do chat** montado no celular de quem pede (o cartão é livre). FEITO em 13/12/2026: função `pedidos` (ação criar) monta o cartão com os preços do cardápio e guarda em `pedidos_chat/{id}`; as regras só aceitam no chat um cartão de pedido igual ao guardado (`pedidoChatOk`).
+- [x] **FEITO em 13/12/2026:** função agendada `horaCerta` (a cada 5 min, functions/hora-certa.js) publica as agendadas vencidas ENTRANDO COMO O AUTOR (pelas regras do Diário, com o limite diário) e devolve os guardados de sanção/desativação vencidos. **Agendadas e escondidos na hora certa** (anotado em 13/11/2026, PR #207): sem servidor, a publicação agendada só
       entra no Diário quando o autor abre o site depois da hora, e o que uma suspensão ou desativação com data escondeu só
       volta quando a pessoa entra depois da data. Com o Blaze: Cloud Function agendada (a cada 5 min) que publica as
       `agendadas` vencidas (mesma lógica do `publicarAgendada`) e devolve os `guardados` de motivo `sancao`/`conta` com
       `ate` vencido (mesma lógica do `devolverItem`).
-- [ ] **Cartões do chat** (Pix, pedido, chamada, SOS...) são mapas livres: alguém com app modificado monta um cartão
+- [x] **FEITO em 13/12/2026 (nas regras, `cartaoOk`):** cada tipo de cartão só com os seus campos; Help, pet, presente, corrida, localização ao vivo, flash e andamento do pedido têm que existir e ser de quem envia/recebe; Pix não pode usar o nome/CNPJ do Help Floripa; links só do site. **Cartões do chat** (Pix, pedido, chamada, SOS...) eram mapas livres: alguém com app modificado monta um cartão
       falso. O site já avisa nos casos de golpe; a correção de verdade é validar no servidor.
 
 ## D. Risco baixo (anotado; corrigir se sobrar tempo)

@@ -3380,6 +3380,41 @@ chat da equipe).
   "Só quem segue X vê as conexões", número "–"), usuarios-app `buscarVinculos`, feed.js `temDuo`, duo-cartao.js. Textos:
   "Quem vê as conexões". Testes `t-social-seguidores.mjs` (12; precisa de `FUNCOES=1 ./emulador.sh`), `t-social-regra`.
   `t-duo-salao` "de fio" está desatualizado (o texto virou "dias juntos").
+- **Pedido do chat pelo servidor (13/12/2026, PR depois do #273, MUDA REGRAS — não publicadas; 8 partes, 1223 testes):**
+  item 2 da `REGRAS-PENDENTES.md`. Função **`pedidos`** (functions/pedidos.js, ação `criar`): o aparelho manda
+  `{negocioId, linhas: [{i, qtd, tam?, cor?}] ≤30, modo, endereco, pagamento, troco, obs, cupom}` (só delivery/lojinha no ar,
+  item no cardápio e à venda, estoque somando as variações, tamanho/cor da lista, endereço na entrega, pedido mínimo, cupom só
+  com plano e o código certo, sem bloqueio, não o próprio negócio, 60 por dia em `servidor_limites.ped`) ou `{presenteId,
+  endereco}` (presente de produto ACEITO, só quem recebeu; itens do presente). Monta o cartão igual ao antigo
+  `cartaoDePedido` (apagado do vitrine.js) com `pedidoChat` = id e grava `pedidos_chat/{id}` {clienteId, donoId, negocioId,
+  conversaId, cartao, presenteId, criadoEm} (coleção NOVA: `pedidos` já é dos atendimentos das avaliações). Regras:
+  `pedidoChatOk` no `mensagemOk` = cartão com `pedido` só se igual ao de `pedidos_chat/{cartao.pedidoChat}`, da própria
+  pessoa e da conversa; `pedidos_chat` get de quem pediu/do negócio, write false. Site: vitrine.js "Enviar pedido" e
+  presentes.js `pedirNaLoja` chamam a função. Limpeza de conta apaga `pedidos_chat`. Testes `t-pedidos-servidor.mjs` (24),
+  `t-pedido`, `t-presentes-vivo`, `t-areas-cupom`, `t-previa`. Publicar `functions:pedidos` ANTES de mesclar.
+- **Agendadas e escondidos na hora certa (13/12/2026, mesmo PR #274, sem regra nova; 1 índice novo, agora 33):** item 3 da
+  `REGRAS-PENDENTES.md`. Função agendada **`horaCerta`** (a cada 5 min; `horaCertaAgora` só no emulador) em
+  functions/hora-certa.js: (1) `agendadas` com `quando` vencido → entra COMO O AUTOR (`createCustomToken` + SDK do navegador
+  `firebase@10.12.2` em functions, `signInWithCustomToken`, fetch com Referer do site) e chama o MESMO `publicarAgendada`
+  (agendadas.js e ritmo.js copiados no predeploy/emulador.sh) → passa pelas regras do Diário e pelo limite diário; autor
+  suspenso/banido/desativado/exclusão = espera; recusa = `servidor_agendadas/{id}.n` (máx. 5, depois fica para o aparelho);
+  limite diário = próxima rodada. Motivo: o `dados` das agendadas NÃO é conferido pelas regras ao guardar, então publicar
+  como administrador deixaria passar agendada adulterada. (2) `guardados` motivo sancao|conta com `ate` vencido (índice
+  motivo + ate) → `devolver` do moderacao.js; sanção renovada = atualiza o `ate`; conta desativada = vira motivo conta;
+  exclusão pedida = ate null; conta livre = tira `usuarios.desativacao` e `perfis_publicos.desativadaAte`. Precisa, uma vez,
+  da permissão Service Account Token Creator na conta de serviço das funções (passos em `_regras/LEIA-ME.md`).
+  Teste `t-hora-certa.mjs` (13). `t-guardados` "Publicar agora" falha também antes.
+- **Cartões do chat conferidos (13/12/2026, mesmo PR #274, MUDA REGRAS — não publicadas; 9 partes, 1242 testes; texto
+  97.955 → 103.636):** item 4 da `REGRAS-PENDENTES.md`. `cartaoOk(ct)` no `mensagemOk` (cartão sem `pedido`): andamento do
+  pedido (`statusPedidoOk`: refMsg é um pedido desta conversa, mesmo tipo, status da lista; quem fez o pedido só cancela),
+  `pixOk` (campos fixos, chave ≤80, valor 0–1 mi, nada de "help floripa" no nome/descrição nem o CNPJ 61935934000100 na
+  chave), chamada (modo/resultado/duração), local/endereço (números e textos curtos), `local_vivo` (locais_vivos meu e desta
+  conversa), `sosCartaoOk` (quem pediu → quem está em `avisados`; "ajudando" só de `ajudanteId` → quem pediu; sosTipo igual),
+  `petCartaoOk` (vi/achado → tutor; dono → quem achou; nome igual ao do pet; nota 0–100), `presenteCartaoOk` (de → para;
+  vale "usar" de quem recebeu → `donoId`; ptipo igual), `entregaCartaoOk` (cliente → destinatário/pagador/paraId conforme o
+  papel), flash (stories/{flashId}.autorId == autorId), caixa (autorId = eu), publicação (link `feed.html?post=`, foto só do
+  Storage) e cartões de negócio (tipo conhecido, link só das páginas do site). Tipo desconhecido é recusado. Tela: o nome do
+  Help e o resumo do presente vêm do documento (o do cartão só enquanto carrega). Testes no bloco "cartões:" do testes-regras.
 **AO COMEÇAR O PRÓXIMO CHAT (pedido dele em 13/11/2026): trazer logo de cara a listinha do que falta corrigir nas
 regras — `_regras/REGRAS-PENDENTES.md` (revisão completa das regras em 5 etapas, 12–13/11; prioridade: Flash "Amigos
 próximos"/"Ocultar de" só escondidos pelo app). Correções da revisão no PR #205 (partes 2, 3, 4, 6, 9, 10, 19, 20; 1053 testes).**

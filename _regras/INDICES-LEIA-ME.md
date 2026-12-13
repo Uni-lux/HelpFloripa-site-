@@ -67,7 +67,7 @@ Mais 3 que vêm de antes (confira se já existem; se não, crie também):
 | `anuncios` | `tipo` Crescente | `atualizadoEm` Decrescente |
 
 **Jeito rápido (todos de uma vez):** no Cloud Shell, dentro da pasta do repositório, rode
-`firebase deploy --only firestore:indexes --project helpfloripa-61e0d`. Ele lê o `firestore.indexes.json` e cria os 32.
+`firebase deploy --only firestore:indexes --project helpfloripa-61e0d`. Ele lê o `firestore.indexes.json` e cria os 33 (o 33º, de 13/12/2026, é `guardados` motivo + ate: a função `horaCerta` acha o que uma suspensão ou desativação com data escondeu e já pode voltar; sem ele a função avisa no log e o conteúdo volta quando a pessoa entra, como antes).
 Se perguntar se quer apagar índices que existem no console e não estão no arquivo, responda **N** (não).
 
 O 5º índice faz o Diário e o Explorar trazerem também as publicações recentes do seu estado. Os 2 da Comunidade fazem o

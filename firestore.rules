@@ -1171,7 +1171,122 @@ service cloud.firestore {
                       && d.arquivoUrl.matches('^(data:(image|video|audio)/[^,]{1,80},|https://firebasestorage[.]googleapis[.]com/).*')))
               && (!('nomeArquivo' in d) || valorTextoAte(d.nomeArquivo, 120))
               && (!('cartao' in d) || (d.cartao is map && d.get('tipoArquivo', '') == 'cartao'))
+              // cartão de pedido (delivery/lojinha): só o montado pelo servidor (função "pedidos"), da própria pessoa,
+              // para esta conversa e sem nada mudado
+              && (!('cartao' in d) || !('pedido' in d.cartao) || pedidoChatOk(d.cartao))
+              // os outros cartões: só os campos de cada tipo e, quando apontam para algo, ele existe e é de quem
+              // envia/recebe (13/12/2026)
+              && (!('cartao' in d) || 'pedido' in d.cartao || cartaoOk(d.cartao))
               && (!('resposta' in d) || respostaOk(d.resposta));
+        }
+
+        // Cartões do chat conferidos (13/12/2026): antes eram mapas livres e um app modificado montava um Help, um
+        // presente, um aviso de pet ou um andamento de pedido que não existiam.
+        function outroDaConversa() {
+          let p = get(/databases/$(database)/documents/conversas/$(conversaId)).data.participantes;
+          return p[0] == request.auth.uid ? p[1] : p[0];
+        }
+        function idCartao(v) { return v is string && v.matches('^[A-Za-z0-9]{10,40}$'); }
+        function cartaoOk(ct) {
+          let t = ct.get('tipo', '');
+          return 'status' in ct ? statusPedidoOk(ct)
+            : t == 'pix' ? pixOk(ct)
+            : t == 'chamada' ? ct.keys().hasOnly(['tipo', 'modo', 'resultado', 'duracao'])
+                && ct.get('modo', '') in ['audio', 'video'] && ct.get('resultado', '') is string && ct.resultado.matches('^[a-z]{1,12}$')
+                && ct.get('duracao', 0) is number && ct.get('duracao', 0) >= 0 && ct.get('duracao', 0) <= 86400
+            : t in ['local', 'endereco'] ? ct.keys().hasOnly(['tipo', 'lat', 'lng', 'precisao', 'endereco', 'linha2'])
+                && ct.get('lat', 0) is number && ct.get('lng', 0) is number && ct.get('precisao', 0) is number
+                && valorTextoAte(ct.get('endereco', ''), 200) && valorTextoAte(ct.get('linha2', ''), 200)
+            : t == 'local_vivo' ? ct.keys().hasOnly(['tipo', 'id', 'minutos']) && idCartao(ct.get('id', ''))
+                && get(/databases/$(database)/documents/locais_vivos/$(ct.id)).data.uid == request.auth.uid
+                && get(/databases/$(database)/documents/locais_vivos/$(ct.id)).data.conv == conversaId
+            : t == 'sos' ? sosCartaoOk(ct)
+            : t == 'pet' ? petCartaoOk(ct)
+            : t == 'presente' ? presenteCartaoOk(ct)
+            : t == 'entrega' ? entregaCartaoOk(ct)
+            : t == 'flash' ? ct.keys().hasOnly(['tipo', 'acao', 'flashId', 'autorId', 'nome', 'emoji', 'texto', 'original', 'negocioId', 'negocioNome'])
+                && ct.get('acao', '') is string && ct.acao.matches('^[a-z]{1,12}$') && idCartao(ct.get('flashId', ''))
+                && valorTextoAte(ct.get('nome', ''), 80) && valorTextoAte(ct.get('texto', ''), 500) && valorTextoAte(ct.get('negocioNome', ''), 80)
+                && get(/databases/$(database)/documents/stories/$(ct.flashId)).data.autorId == ct.get('autorId', '-')
+            : t == 'caixa' ? ct.keys().hasOnly(['tipo', 'pergunta', 'resposta', 'cor', 'itemTipo', 'itemId', 'autorId'])
+                && valorTextoAte(ct.get('pergunta', ''), 120) && valorTextoAte(ct.get('resposta', ''), 300)
+                && ct.get('autorId', '') == request.auth.uid
+            : t == 'publicacao' ? ct.keys().hasOnly(['tipo', 'titulo', 'sub', 'link', 'foto'])
+                && ct.get('link', '') is string && ct.link.matches('^feed[.]html[?]post=[A-Za-z0-9]{1,64}$')
+                && valorTextoAte(ct.get('titulo', ''), 120) && valorTextoAte(ct.get('sub', ''), 80)
+                && (!('foto' in ct) || (ct.foto is string && ct.foto.matches('^https://firebasestorage[.]googleapis[.]com/.*')))
+            : t in ['servicos', 'delivery', 'lojinha', 'imoveis', 'saude', 'automotivo', 'comunidade']
+                && ct.keys().hasOnly(['tipo', 'titulo', 'sub', 'preco', 'foto', 'link', 'solicitacao'])
+                && valorTextoAte(ct.get('titulo', ''), 120) && valorTextoAte(ct.get('sub', ''), 300) && valorTextoAte(ct.get('preco', ''), 80)
+                && ct.get('link', '') is string
+                && ct.link.matches('^(servicos|delivery|shopping|imoveis|saude|automotivo|comunidade|usuarios)[.]html[?][A-Za-z0-9=&%._-]{1,200}$');
+        }
+        // Andamento do pedido: o negócio (quem recebeu o pedido) muda; o cliente só cancela.
+        function statusPedidoOk(ct) {
+          let ref = get(/databases/$(database)/documents/conversas/$(conversaId)/mensagens/$(ct.get('refMsg', '-'))).data;
+          return ct.keys().hasOnly(['tipo', 'status', 'refMsg', 'titulo'])
+              && ct.status in ['recebido', 'preparando', 'saiu', 'separando', 'enviado', 'entregue', 'cancelado']
+              && 'pedido' in ref.get('cartao', {})
+              && ct.get('tipo', '') == ref.cartao.get('tipo', '')
+              && (ref.remetenteId != request.auth.uid || ct.status == 'cancelado')
+              && valorTextoAte(ct.get('titulo', ''), 80);
+        }
+        // Pix: a chave é de quem envia; não pode se passar pelo Help Floripa (nome, descrição ou o CNPJ do site).
+        function pixOk(ct) {
+          return ct.keys().hasOnly(['tipo', 'chave', 'tipoChave', 'nome', 'cidade', 'valor', 'descricao'])
+              && ct.get('chave', '') is string && ct.chave.size() >= 1 && ct.chave.size() <= 80
+              && !ct.chave.matches('^[^0-9]*61[^0-9]*935[^0-9]*934[^0-9]*0001[^0-9]*00[^0-9]*$')
+              && valorTextoAte(ct.get('tipoChave', ''), 20) && valorTextoAte(ct.get('nome', ''), 60)
+              && valorTextoAte(ct.get('cidade', ''), 40) && valorTextoAte(ct.get('descricao', ''), 80)
+              && !(ct.get('nome', '') + ' ' + ct.get('descricao', '')).lower().matches('.*help[ \t]*floripa.*')
+              && (ct.get('valor', null) == null || (ct.valor is number && ct.valor > 0 && ct.valor < 1000000));
+        }
+        // Help: quem pediu avisa as pessoas da lista dele; quem está ajudando avisa quem pediu.
+        function sosCartaoOk(ct) {
+          let s = get(/databases/$(database)/documents/sos/$(ct.get('id', '-'))).data;
+          return ct.keys().hasOnly(['tipo', 'id', 'sosTipo', 'nome', 'acao']) && idCartao(ct.id)
+              && ct.get('sosTipo', '') == s.tipo && valorTextoAte(ct.get('nome', ''), 80)
+              && (ct.get('acao', '') == 'ajudando'
+                    ? s.get('ajudanteId', '') == request.auth.uid && s.uid == outroDaConversa()
+                    : !('acao' in ct) && s.uid == request.auth.uid && outroDaConversa() in s.get('avisados', []));
+        }
+        // Pet: "vi o seu pet" e "achei um parecido" vão para o tutor; "pode ser o meu" vai para quem achou.
+        function petCartaoOk(ct) {
+          let pet = get(/databases/$(database)/documents/pets/$(ct.get('petId', '-'))).data;
+          return ct.keys().hasOnly(['tipo', 'acao', 'petId', 'achadoId', 'nota', 'nome'])
+              && ct.get('nome', '') == pet.get('nome', '')
+              && (ct.get('nota', 0) is number && ct.get('nota', 0) >= 0 && ct.get('nota', 0) <= 100)
+              && (ct.get('acao', '') == 'vi' ? pet.donoId == outroDaConversa() && !('achadoId' in ct)
+                  : ct.get('acao', '') == 'achado' ? pet.donoId == outroDaConversa()
+                      && get(/databases/$(database)/documents/pets_achados/$(ct.get('achadoId', '-'))).data.autorId == request.auth.uid
+                  : ct.get('acao', '') == 'dono' && pet.donoId == request.auth.uid
+                      && get(/databases/$(database)/documents/pets_achados/$(ct.get('achadoId', '-'))).data.autorId == outroDaConversa());
+        }
+        // Presente: quem deu manda para quem recebe; o vale vai de quem recebeu para o dono do negócio.
+        function presenteCartaoOk(ct) {
+          let p = get(/databases/$(database)/documents/presentes/$(ct.get('id', '-'))).data;
+          return ct.keys().hasOnly(['tipo', 'id', 'ptipo', 'resumo', 'emoji', 'acao', 'deNome']) && idCartao(ct.id)
+              && ct.get('ptipo', '') == p.tipo && valorTextoAte(ct.get('resumo', ''), 80) && valorTextoAte(ct.get('emoji', ''), 16)
+              && (ct.get('acao', '') == 'usar'
+                    ? p.para == request.auth.uid && p.get('donoId', '') == outroDaConversa() && ct.get('deNome', '') == p.get('deNome', '')
+                    : !('acao' in ct) && !('deNome' in ct) && p.de == request.auth.uid && p.para == outroDaConversa());
+        }
+        // Corrida/entrega: quem pediu avisa quem recebe, quem pagou com o presente e quem foi chamado para levar.
+        function entregaCartaoOk(ct) {
+          let c = get(/databases/$(database)/documents/corridas/$(ct.get('id', '-'))).data;
+          let papel = ct.get('papel', 'destinatario');
+          return ct.keys().hasOnly(['tipo', 'id', 'servico', 'titulo', 'de', 'para', 'papel', 'valor']) && idCartao(ct.id)
+              && c.clienteId == request.auth.uid && ct.get('servico', '') == c.get('servico', '')
+              && valorTextoAte(ct.get('titulo', ''), 80) && valorTextoAte(ct.get('de', ''), 80) && valorTextoAte(ct.get('para', ''), 80)
+              && (ct.get('valor', 0) is number && ct.get('valor', 0) >= 0 && ct.get('valor', 0) <= 100000)
+              && (papel == 'pagador' ? c.get('pagadorId', '') == outroDaConversa()
+                  : papel == 'entregador' ? c.get('paraId', '') == outroDaConversa()
+                  : papel == 'destinatario' && c.get('destinatarioId', '') == outroDaConversa());
+        }
+
+        function pedidoChatOk(ct) {
+          let p = get(/databases/$(database)/documents/pedidos_chat/$(ct.get('pedidoChat', '-'))).data;
+          return p.clienteId == request.auth.uid && p.conversaId == conversaId && ct == p.cartao;
         }
 
         // Versão anterior guardada ao editar: o texto e a hora que ele tinha (envio ou última edição).
@@ -2952,6 +3067,13 @@ service cloud.firestore {
     // PRESENTES (09/12/2026, item 6): quem grava é o servidor (functions/presentes.js, função "presentes"), que confere
     // quem pode mandar (pref_publicas.presentes), bloqueio, gorjeta, o negócio no ar e o preço dos itens pelo cardápio, e
     // cada mudança (responder, cancelar, usar, concluir). Aqui só a leitura: quem mandou e quem recebeu.
+    // Pedido do chat (delivery/lojinha) montado pelo servidor (função "pedidos"): o cartão com os preços do cardápio.
+    // Só quem pediu e o negócio leem; ninguém grava pelo site.
+    match /pedidos_chat/{id} {
+      allow get: if logado() && (resource.data.clienteId == request.auth.uid || resource.data.donoId == request.auth.uid);
+      allow write: if false;
+    }
+
     match /presentes/{id} {
       allow get, list: if logado() && (resource.data.de == request.auth.uid || resource.data.para == request.auth.uid);
       allow write: if false;

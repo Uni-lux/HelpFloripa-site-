@@ -584,3 +584,29 @@ export const negocios = chamavel("negocios", { region: REGIAO, maxInstances: 20,
   try { return await acaoNegocios(db, req.auth, req.data); }
   catch (e) { if (e instanceof HttpsError) throw e; logger.error("negocios", req.data?.acao, e?.message || e); throw new HttpsError("internal", "Não foi possível agora. Tente de novo."); }
 });
+
+// =====================================================
+// Pedido do chat montado pelo servidor (13/12/2026): o aparelho manda só qual item e quantos; o cartão sai com os preços
+// do cardápio e fica guardado em pedidos_chat/{id}. As regras só aceitam no chat um cartão de pedido igual ao guardado
+// (functions/pedidos.js).
+// =====================================================
+import { acaoPedidos } from "./pedidos.js";
+export const pedidos = chamavel("pedidos", { region: REGIAO, maxInstances: 20, concurrency: 40 }, async (req) => {
+  try { return await acaoPedidos(db, req.auth, req.data); }
+  catch (e) { if (e instanceof HttpsError) throw e; logger.error("pedidos", req.data?.acao, e?.message || e); throw new HttpsError("internal", "Não foi possível agora. Tente de novo."); }
+});
+
+// =====================================================
+// Agendadas e escondidos na hora certa (13/12/2026): a cada 5 min publica as agendadas vencidas (entrando como o autor,
+// pelas regras de sempre) e devolve o que uma suspensão ou desativação com data escondeu (functions/hora-certa.js).
+// =====================================================
+import { rodadaHoraCerta } from "./hora-certa.js";
+export const horaCerta = onSchedule({ region: REGIAO, schedule: "every 5 minutes", timeZone: "America/Sao_Paulo", memory: "512MiB", timeoutSeconds: 300, maxInstances: 1 }, async () => {
+  const r = await rodadaHoraCerta(db);
+  if (r.publicadas || r.devolvidos || r.acertados || r.erros || r.falha_agendadas || r.falha_guardados) logger.info("Hora certa", r);
+});
+// Só no emulador: roda na hora (os testes chamam por HTTP).
+export const horaCertaAgora = onRequest({ region: REGIAO }, async (req, res) => {
+  if (!EMULADOR) { res.status(404).send(""); return; }
+  res.json(await rodadaHoraCerta(db, Number(req.query.agora) || Date.now()));
+});

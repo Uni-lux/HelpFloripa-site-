@@ -227,6 +227,119 @@ await t("mensagem: segunda mensagem soma 1 no limite", () => assertSucceeds(mand
 await t("mensagem: sem contar no limite diário é recusada", () => assertFails(setDoc(doc(collection(ctx("ana"), "conversas", convAB, "mensagens")), { remetenteId: "ana", texto: "x", criadoEm: serverTimestamp() })));
 await t("mensagem: quem não participa não manda", () => assertFails(mandarMsg("edu", convAB, "intruso", true)));
 await t("mensagem: quem não participa não lê", () => assertFails(getDocs(collection(ctx("edu"), "conversas", convAB, "mensagens"))));
+// Pedido do chat: só o cartão montado pelo servidor (pedidos_chat), da própria pessoa, para esta conversa, sem mudar nada.
+const cartaoPed = { tipo: "delivery", titulo: "Pedido · Lanche", sub: "2 itens", preco: "R$ 30,00", link: "delivery.html?negocio=bia_delivery&de=mensagens", pedidoChat: "pc1",
+  pedido: { itens: [{ nome: "X-Burger", qtd: 2, preco: 15 }], subtotal: 30, taxa: 0, total: 30, obs: "", modo: "retirada", endereco: "", pagamento: "pix", troco: null, cupom: null, prazo: "" } };
+await semRegras(async (db) => {
+  await setDoc(doc(db, "pedidos_chat", "pc1"), { clienteId: "ana", donoId: "bia", negocioId: "bia_delivery", conversaId: convAB, cartao: cartaoPed, presenteId: null, criadoEm: Timestamp.now() });
+  await setDoc(doc(db, "pedidos_chat", "pc2"), { clienteId: "edu", donoId: "bia", negocioId: "bia_delivery", conversaId: par("bia", "edu"), cartao: { ...cartaoPed, pedidoChat: "pc2" }, presenteId: null, criadoEm: Timestamp.now() });
+});
+async function mandarCartao(quem, conv, cartao) {
+  const db = ctx(quem), b = writeBatch(db);
+  b.set(doc(collection(db, "conversas", conv, "mensagens")), { remetenteId: quem, texto: "", tipoArquivo: "cartao", cartao, criadoEm: serverTimestamp() });
+  b.set(doc(db, "ritmo", quem), { msg: increment(1), ultimaEm: serverTimestamp(), ultimoTipo: "msg" }, { merge: true });
+  return b.commit();
+}
+await t("pedido do chat: o cartão montado pelo servidor vai", () => assertSucceeds(mandarCartao("ana", convAB, cartaoPed)));
+await t("pedido do chat: cartão com preço mudado é recusado", () => assertFails(mandarCartao("ana", convAB, { ...cartaoPed, pedido: { ...cartaoPed.pedido, total: 1, itens: [{ nome: "X-Burger", qtd: 2, preco: 0.5 }] } })));
+await t("pedido do chat: cartão de pedido sem passar pelo servidor é recusado", () => { const { pedidoChat, ...sem } = cartaoPed; return assertFails(mandarCartao("ana", convAB, sem)); });
+await t("pedido do chat: o pedido de outra pessoa não vai", () => assertFails(mandarCartao("ana", convAB, { ...cartaoPed, pedidoChat: "pc2" })));
+await t("pedido do chat: nem em outra conversa", () => assertFails(mandarCartao("bia", convAB, cartaoPed)));
+await t("pedido do chat: cartão sem pedido (negócio) vai", () => assertSucceeds(mandarCartao("ana", convAB, { tipo: "delivery", titulo: "Lanche", link: "delivery.html?negocio=x" })));
+await semRegras((db) => setDoc(doc(db, "conversas", convAB, "mensagens", "mPed"), { remetenteId: "ana", texto: "", tipoArquivo: "cartao", cartao: cartaoPed, criadoEm: antigo }));
+const stCard = (status, refMsg = "mPed", tipo = "delivery") => ({ tipo, status, refMsg, titulo: "Pedido · Lanche" });
+await t("cartões: o negócio muda o andamento do pedido", async () => { await assertSucceeds(mandarMsg("bia", convAB, "Recebi", true)); await assertSucceeds(mandarCartao("bia", convAB, stCard("preparando"))); await semRegras((db) => deleteDoc(doc(db, "ritmo", "bia"))); });
+await t("cartões: o cliente só cancela", async () => { await assertSucceeds(mandarCartao("ana", convAB, stCard("cancelado"))); await assertFails(mandarCartao("ana", convAB, stCard("entregue"))); });
+await t("cartões: andamento de pedido que não existe é recusado", () => assertFails(mandarCartao("bia", convAB, stCard("entregue", "naoExiste"))));
+await t("cartões: andamento com outro tipo ou status inventado é recusado", async () => { await assertFails(mandarCartao("bia", convAB, stCard("entregue", "mPed", "lojinha"))); await assertFails(mandarCartao("bia", convAB, stCard("pago"))); });
+// Cartões do chat (13/12/2026): cada tipo só com os seus campos e ligado a algo que existe.
+await semRegras(async (db) => {
+  await setDoc(doc(db, "sos", "sosAna000001"), { uid: "ana", nome: "Ana Silva", tipo: "saude", status: "aberto", avisados: ["bia"], ajudanteId: "", criadoEm: Timestamp.now() });
+  await setDoc(doc(db, "sos", "sosBia000001"), { uid: "bia", nome: "Bia", tipo: "saude", status: "atendido", avisados: ["ana"], ajudanteId: "ana", criadoEm: Timestamp.now() });
+  await setDoc(doc(db, "pets", "petBia000001"), { donoId: "bia", nome: "Rex", especie: "cao", status: "perdido", visivel: true });
+  await setDoc(doc(db, "pets", "petAna000001"), { donoId: "ana", nome: "Mimi", especie: "gato", status: "perdido", visivel: true });
+  await setDoc(doc(db, "pets_achados", "achAna00001"), { autorId: "ana", especie: "cao", status: "ativo" });
+  await setDoc(doc(db, "pets_achados", "achBia00001"), { autorId: "bia", especie: "gato", status: "ativo" });
+  await setDoc(doc(db, "presentes", "preAna00001"), { de: "ana", para: "bia", tipo: "mimo", mimo: "coracao", status: "pendente" });
+  await setDoc(doc(db, "presentes", "preVale0001"), { de: "edu", deNome: "Edu", para: "ana", tipo: "vale", negocioId: "bia_servicos", donoId: "bia", status: "aceito" });
+  await setDoc(doc(db, "corridas", "corAna00001"), { clienteId: "ana", servico: "entrega", destinatarioId: "bia", paraId: "", status: "procurando" });
+  await setDoc(doc(db, "locais_vivos", "vivoAna0001"), { uid: "ana", conv: convAB, participantes: ["ana", "bia"], lat: -27.6, lng: -48.5, ate: Timestamp.now(), parado: false });
+  await setDoc(doc(db, "stories", "flashBia001"), { autorId: "bia", criadoEm: Timestamp.now() });
+});
+const pix = { tipo: "pix", chave: "ana@exemplo.com", tipoChave: "E-mail", nome: "Ana Silva", cidade: "Florianópolis", valor: 30, descricao: "Bolo" };
+await t("cartões: Pix com a própria chave vai", () => assertSucceeds(mandarCartao("ana", convAB, pix)));
+await t("cartões: Pix se passando pelo Help Floripa é recusado", async () => {
+  await assertFails(mandarCartao("ana", convAB, { ...pix, nome: "HELP FLORIPA" }));
+  await assertFails(mandarCartao("ana", convAB, { ...pix, descricao: "Plano Help  Floripa" }));
+  await assertFails(mandarCartao("ana", convAB, { ...pix, chave: "61.935.934/0001-00" }));
+});
+await t("cartões: Pix com campo a mais ou valor negativo é recusado", async () => { await assertFails(mandarCartao("ana", convAB, { ...pix, link: "https://golpe" })); await assertFails(mandarCartao("ana", convAB, { ...pix, valor: -5 })); });
+await t("cartões: chamada só com modo, resultado e duração", async () => {
+  await assertSucceeds(mandarCartao("ana", convAB, { tipo: "chamada", modo: "audio", resultado: "encerrada", duracao: 65 }));
+  await assertFails(mandarCartao("ana", convAB, { tipo: "chamada", modo: "audio", resultado: "encerrada", duracao: 65, titulo: "Pagar R$ 50" }));
+});
+await t("cartões: localização com números e endereço curto", async () => {
+  await assertSucceeds(mandarCartao("ana", convAB, { tipo: "local", lat: -27.6, lng: -48.5, precisao: 10, endereco: "Rua A" }));
+  await assertFails(mandarCartao("ana", convAB, { tipo: "local", lat: "x", lng: -48.5 }));
+});
+await t("cartões: localização ao vivo só a minha e desta conversa", async () => {
+  await assertSucceeds(mandarCartao("ana", convAB, { tipo: "local_vivo", id: "vivoAna0001", minutos: 60 }));
+  await assertFails(mandarCartao("bia", convAB, { tipo: "local_vivo", id: "vivoAna0001", minutos: 60 }));
+});
+await t("cartões: Help de quem pediu para quem está na lista", async () => {
+  await assertSucceeds(mandarCartao("ana", convAB, { tipo: "sos", id: "sosAna000001", sosTipo: "saude", nome: "Ana Silva" }));
+  await assertFails(mandarCartao("bia", convAB, { tipo: "sos", id: "sosAna000001", sosTipo: "saude", nome: "Ana Silva" }));
+  await assertFails(mandarCartao("ana", convAB, { tipo: "sos", id: "sosAna000001", sosTipo: "violencia", nome: "Ana Silva" }));
+  await assertFails(mandarCartao("ana", convAB, { tipo: "sos", id: "naoExiste0001", sosTipo: "saude", nome: "Ana" }));
+});
+await t("cartões: 'estou indo ajudar' só de quem está ajudando", async () => {
+  await assertSucceeds(mandarCartao("ana", convAB, { tipo: "sos", id: "sosBia000001", sosTipo: "saude", nome: "Bia", acao: "ajudando" }));
+  await assertFails(mandarCartao("ana", convAB, { tipo: "sos", id: "sosAna000001", sosTipo: "saude", nome: "Ana Silva", acao: "ajudando" }));
+});
+await t("cartões: pet — vi, achei e pode ser o meu", async () => {
+  await assertSucceeds(mandarCartao("ana", convAB, { tipo: "pet", acao: "vi", petId: "petBia000001", nome: "Rex" }));
+  await assertSucceeds(mandarCartao("ana", convAB, { tipo: "pet", acao: "achado", petId: "petBia000001", achadoId: "achAna00001", nota: 80, nome: "Rex" }));
+  await assertSucceeds(mandarCartao("ana", convAB, { tipo: "pet", acao: "dono", petId: "petAna000001", achadoId: "achBia00001", nota: 75, nome: "Mimi" }));
+});
+await t("cartões: pet de mentira é recusado", async () => {
+  await assertFails(mandarCartao("ana", convAB, { tipo: "pet", acao: "vi", petId: "petAna000001", nome: "Mimi" }));
+  await assertFails(mandarCartao("ana", convAB, { tipo: "pet", acao: "vi", petId: "petBia000001", nome: "Outro nome" }));
+  await assertFails(mandarCartao("ana", convAB, { tipo: "pet", acao: "achado", petId: "petBia000001", achadoId: "achBia00001", nota: 80, nome: "Rex" }));
+  await assertFails(mandarCartao("ana", convAB, { tipo: "pet", acao: "vi", petId: "petBia000001", nome: "Rex", nota: 500 }));
+});
+await t("cartões: presente só de quem deu, para quem recebe", async () => {
+  await assertSucceeds(mandarCartao("ana", convAB, { tipo: "presente", id: "preAna00001", ptipo: "mimo", resumo: "Um coração", emoji: "❤️" }));
+  await assertFails(mandarCartao("bia", convAB, { tipo: "presente", id: "preAna00001", ptipo: "mimo", resumo: "Um coração", emoji: "❤️" }));
+  await assertFails(mandarCartao("ana", convAB, { tipo: "presente", id: "preAna00001", ptipo: "pix", resumo: "R$ 500 em dinheiro", emoji: "💸" }));
+  await assertFails(mandarCartao("ana", convAB, { tipo: "presente", id: "naoExiste0001", ptipo: "mimo", resumo: "x" }));
+});
+await t("cartões: vale-presente vai de quem recebeu para o negócio", async () => {
+  await assertSucceeds(mandarCartao("ana", convAB, { tipo: "presente", id: "preVale0001", ptipo: "vale", resumo: "Vale", emoji: "🎟️", acao: "usar", deNome: "Edu" }));
+  await assertFails(mandarCartao("ana", convAB, { tipo: "presente", id: "preVale0001", ptipo: "vale", resumo: "Vale", emoji: "🎟️", acao: "usar", deNome: "Outro" }));
+});
+await t("cartões: entrega só de quem pediu, para quem recebe", async () => {
+  const en = { tipo: "entrega", id: "corAna00001", servico: "entrega", titulo: "Entrega: bolo", de: "Centro", para: "Trindade", papel: "destinatario" };
+  await assertSucceeds(mandarCartao("ana", convAB, en));
+  await assertFails(mandarCartao("bia", convAB, en));
+  await assertFails(mandarCartao("ana", convAB, { ...en, papel: "entregador", valor: 20 }));
+  await assertFails(mandarCartao("ana", convAB, { ...en, servico: "corrida" }));
+});
+await t("cartões: flash ligado ao flash de verdade", async () => {
+  await assertSucceeds(mandarCartao("ana", convAB, { tipo: "flash", acao: "reacao", flashId: "flashBia001", autorId: "bia", nome: "Bia", emoji: "🔥" }));
+  await assertFails(mandarCartao("ana", convAB, { tipo: "flash", acao: "reacao", flashId: "flashBia001", autorId: "edu", nome: "Edu" }));
+});
+await t("cartões: publicação só com o link do Diário", async () => {
+  await assertSucceeds(mandarCartao("ana", convAB, { tipo: "publicacao", titulo: "Oi", sub: "Publicação de Bia", link: "feed.html?post=abc123" }));
+  await assertFails(mandarCartao("ana", convAB, { tipo: "publicacao", titulo: "Oi", link: "https://golpe.com" }));
+});
+await t("cartões: negócio com link do site e tipo conhecido", async () => {
+  await assertSucceeds(mandarCartao("ana", convAB, { tipo: "servicos", titulo: "Orçamento · Bia", sub: "Pintura", preco: "Urgente", link: "servicos.html?negocio=bia_servicos&de=mensagens", solicitacao: { servicos: ["Pintura"] } }));
+  await assertFails(mandarCartao("ana", convAB, { tipo: "servicos", titulo: "Bia", link: "https://golpe.com/servicos.html?x=1" }));
+  await assertFails(mandarCartao("ana", convAB, { tipo: "banco", titulo: "Seu banco", link: "servicos.html?x=1" }));
+});
+await t("pedido do chat: quem pediu e o negócio leem", async () => { await assertSucceeds(getDoc(doc(ctx("ana"), "pedidos_chat", "pc1"))); await assertSucceeds(getDoc(doc(ctx("bia"), "pedidos_chat", "pc1"))); });
+await t("pedido do chat: outra pessoa não lê", () => assertFails(getDoc(doc(ctx("edu"), "pedidos_chat", "pc1"))));
+await t("pedido do chat: ninguém grava pelo site", () => assertFails(setDoc(doc(ctx("ana"), "pedidos_chat", "pc3"), { clienteId: "ana", donoId: "bia", conversaId: convAB, cartao: cartaoPed })));
 // Reações nas mensagens (cada um só a própria).
 await semRegras((db) => setDoc(doc(db, "conversas", convAB, "mensagens", "mReac"), { remetenteId: "bia", texto: "oi", criadoEm: antigo }));
 const mReac = (q) => doc(ctx(q), "conversas", convAB, "mensagens", "mReac");
