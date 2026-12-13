@@ -3444,6 +3444,10 @@ chat da equipe).
   PNG/WebP, video/* = MP4/MOV/WebM/Ogg/AVI/MPEG, audio/* = MP4/WebM/Ogg/WAV/MP3/AAC/FLAC/AMR, PDF = "%PDF-"; senão apaga e
   grava admin_log `arquivo_recusado` (por "servidor"). Teste `t-coment-votos-arquivos.mjs` (31); t-storage, t-video,
   t-coment-ricos e testes-storage passam (fotos/vídeos/áudios do site não são apagados).
+  **PUBLICADO por ele em 13/12/2026 ~18:40:** funções contarVotoComentarioEnq, conferirArquivoEnviado e moderacao, PR #276
+  mesclado, regras publicadas e "Recalcular estrelas" apertado. A função do Storage precisou, uma vez, de
+  `gcloud projects add-iam-policy-binding helpfloripa-61e0d --member=serviceAccount:service-1011152435942@gs-project-accounts.iam.gserviceaccount.com --role=roles/pubsub.publisher`
+  (o Firebase não conseguiu dar sozinho); limpeza das imagens em us-east1: 1 dia. Nada mais aberto na REGRAS-PENDENTES.md.
 **AO COMEÇAR O PRÓXIMO CHAT (pedido dele em 13/11/2026): trazer logo de cara a listinha do que falta corrigir nas
 regras — `_regras/REGRAS-PENDENTES.md` (revisão completa das regras em 5 etapas, 12–13/11; prioridade: Flash "Amigos
 próximos"/"Ocultar de" só escondidos pelo app). Correções da revisão no PR #205 (partes 2, 3, 4, 6, 9, 10, 19, 20; 1053 testes).**

@@ -8,9 +8,8 @@ funções são `perfil`, `negocios`, `pedidos`, `planos`, `moderacao`, `avaliaco
 `verificacao`, `corrida`, `roubos` e `horaCerta`. Assim o arquivo cabe com folga no limite de 256.000 bytes compilados.
 
 ## Ainda aberto
-- [ ] **Publicar** (feito no código em 13/12/2026, falta você): votos das enquetes dos comentários só para quem votou e o
-      autor (regras + função `contarVotoComentarioEnq`) e a conferência do conteúdo dos arquivos do Storage (função
-      `conferirArquivoEnviado`). Passo a passo em `_regras/LEIA-ME.md`.
+Nada. Tudo publicado em 13/12/2026 (votos das enquetes dos comentários e conferência dos arquivos do Storage
+incluídos).
 
 ## Por desenho (explicado, não é brecha)
 - Vitrines, perfis públicos, Diário, estrelas, comentários, republicações e `planos` podem ser lidos por qualquer conta
