@@ -3881,6 +3881,9 @@ function cartaoSos(c, minha) {
   if (id) fb.getDoc(fb.doc(fb.db, "sos", id)).then((d) => {
     if (!d.exists()) return;
     const s = d.data();
+    // O nome vem do pedido de Help (o do cartão é só para mostrar enquanto carrega).
+    if (!minha && c.acao !== "ajudando" && s.nome) cab.lastChild.querySelector("small").textContent = `${String(s.nome).split(" ")[0]} pediu ajuda`;
+    if (!minha && c.acao === "ajudando" && s.ajudanteNome) cab.lastChild.querySelector("small").textContent = `${String(s.ajudanteNome).split(" ")[0]}: estou indo ajudar`;
     st.textContent = s.status === "atendido" && s.ajudanteNome ? `${s.ajudanteNome.split(" ")[0]} já está ajudando` : !sosVivo(s) && ["aberto", "atendido"].includes(s.status) ? "Pedido expirado" : (STATUS_SOS[s.status] || [""])[0];
     st.dataset.st = s.status;
     if (!sosVivo(s)) { box.classList.add("acabou"); abrir.textContent = "Ver"; }
@@ -3927,6 +3930,8 @@ function cartaoPresente(c, minha) {
   if (id) fb.getDoc(fb.doc(fb.db, "presentes", id)).then((d) => {
     if (!d.exists()) return;
     const p = { id, ...d.data() };
+    // O que o presente é vem do próprio presente (o resumo do cartão só aparece enquanto carrega).
+    try { const r = resumoPresente(p); if (r) tit.textContent = String(r).slice(0, 80); } catch {}
     const s = STATUS_PRESENTE[p.status] || ["", ""];
     st.textContent = s[0]; st.dataset.cor = s[1];
     if (p.mensagem) t.appendChild(elm("i", "pr-c-msg", `“${String(p.mensagem).slice(0, 120)}”`));

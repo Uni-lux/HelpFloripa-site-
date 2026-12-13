@@ -46,7 +46,7 @@ servidor (Blaze), ou são decisão sua. Ordem = prioridade.
       volta quando a pessoa entra depois da data. Com o Blaze: Cloud Function agendada (a cada 5 min) que publica as
       `agendadas` vencidas (mesma lógica do `publicarAgendada`) e devolve os `guardados` de motivo `sancao`/`conta` com
       `ate` vencido (mesma lógica do `devolverItem`).
-- [ ] **Cartões do chat** (Pix, pedido, chamada, SOS...) são mapas livres: alguém com app modificado monta um cartão
+- [x] **FEITO em 13/12/2026 (nas regras, `cartaoOk`):** cada tipo de cartão só com os seus campos; Help, pet, presente, corrida, localização ao vivo, flash e andamento do pedido têm que existir e ser de quem envia/recebe; Pix não pode usar o nome/CNPJ do Help Floripa; links só do site. **Cartões do chat** (Pix, pedido, chamada, SOS...) eram mapas livres: alguém com app modificado monta um cartão
       falso. O site já avisa nos casos de golpe; a correção de verdade é validar no servidor.
 
 ## D. Risco baixo (anotado; corrigir se sobrar tempo)

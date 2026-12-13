@@ -3404,6 +3404,17 @@ chat da equipe).
   exclusão pedida = ate null; conta livre = tira `usuarios.desativacao` e `perfis_publicos.desativadaAte`. Precisa, uma vez,
   da permissão Service Account Token Creator na conta de serviço das funções (passos em `_regras/LEIA-ME.md`).
   Teste `t-hora-certa.mjs` (13). `t-guardados` "Publicar agora" falha também antes.
+- **Cartões do chat conferidos (13/12/2026, mesmo PR #274, MUDA REGRAS — não publicadas; 9 partes, 1242 testes; texto
+  97.955 → 103.636):** item 4 da `REGRAS-PENDENTES.md`. `cartaoOk(ct)` no `mensagemOk` (cartão sem `pedido`): andamento do
+  pedido (`statusPedidoOk`: refMsg é um pedido desta conversa, mesmo tipo, status da lista; quem fez o pedido só cancela),
+  `pixOk` (campos fixos, chave ≤80, valor 0–1 mi, nada de "help floripa" no nome/descrição nem o CNPJ 61935934000100 na
+  chave), chamada (modo/resultado/duração), local/endereço (números e textos curtos), `local_vivo` (locais_vivos meu e desta
+  conversa), `sosCartaoOk` (quem pediu → quem está em `avisados`; "ajudando" só de `ajudanteId` → quem pediu; sosTipo igual),
+  `petCartaoOk` (vi/achado → tutor; dono → quem achou; nome igual ao do pet; nota 0–100), `presenteCartaoOk` (de → para;
+  vale "usar" de quem recebeu → `donoId`; ptipo igual), `entregaCartaoOk` (cliente → destinatário/pagador/paraId conforme o
+  papel), flash (stories/{flashId}.autorId == autorId), caixa (autorId = eu), publicação (link `feed.html?post=`, foto só do
+  Storage) e cartões de negócio (tipo conhecido, link só das páginas do site). Tipo desconhecido é recusado. Tela: o nome do
+  Help e o resumo do presente vêm do documento (o do cartão só enquanto carrega). Testes no bloco "cartões:" do testes-regras.
 **AO COMEÇAR O PRÓXIMO CHAT (pedido dele em 13/11/2026): trazer logo de cara a listinha do que falta corrigir nas
 regras — `_regras/REGRAS-PENDENTES.md` (revisão completa das regras em 5 etapas, 12–13/11; prioridade: Flash "Amigos
 próximos"/"Ocultar de" só escondidos pelo app). Correções da revisão no PR #205 (partes 2, 3, 4, 6, 9, 10, 19, 20; 1053 testes).**

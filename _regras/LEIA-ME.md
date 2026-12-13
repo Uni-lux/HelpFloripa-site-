@@ -11,8 +11,9 @@
 > Conferir depois de uns 10 min: Console → Functions → horaCerta → Registros. "não entrou como o autor" = faltou o passo 2.
 > Sem a permissão, nada quebra: as agendadas continuam saindo quando o autor abre o site, como antes.
 >
-> **Versão de 13/12/2026 — Social "Seguidores/Amigos" de verdade (PR #273) + pedido do chat pelo servidor (8 partes,
-> 97.955 de texto, 1223 testes).** O cartão de pedido (delivery/lojinha) agora é montado pela função **`pedidos`** com os
+> **Versão de 13/12/2026 — Social "Seguidores/Amigos" de verdade (PR #273) + pedido do chat pelo servidor + cartões do chat
+> conferidos (9 partes, 103.636 de texto, 1242 testes).** Os outros cartões do chat (Pix, Help, pet, presente, corrida,
+> localização ao vivo, flash, andamento do pedido) só passam com os campos certos e ligados a algo que existe. O cartão de pedido (delivery/lojinha) agora é montado pela função **`pedidos`** com os
 > preços do cardápio e guardado em `pedidos_chat/{id}`; as regras do chat só aceitam um cartão de pedido IGUAL ao guardado,
 > da própria pessoa e para a mesma conversa. **Ordem (Cloud Shell, pasta `hf`):**
 > 1. `git fetch origin && git reset --hard origin/main` (depois de mesclar o PR) — ou antes, na branch do PR, para publicar
