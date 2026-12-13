@@ -3423,6 +3423,13 @@ chat da equipe).
   request_latencies p50/p95, billable_instance_time, Storage sent_bytes_count, registros "app-check: chamada sem a prova" e
   custo aproximado (preços nas constantes do topo). `--demo` = dados de mentira. NÃO testado contra o projeto de verdade
   (daqui não há acesso): se alguma parte disser "Não deu para ler", ajustar o nome da métrica.
+- **Revisão depois do deploy de 13/12/2026 (PR #275, MUDA 1 REGRA — não publicada; 9 partes, 1243 testes):** funções `pedidos` e
+  `horaCerta` + índices publicadas por ele em 13/12 (precisou `cd functions && npm install` no Cloud Shell: o pacote `firebase` é
+  novo) e a permissão do token dada. Achados: (1) `guardaOk` não conferia `ocultoPelaEquipe`: o dono "guardava pela conta" um item
+  que a equipe escondeu no jeito antigo (só ocultoAte) e devolvia sem a marca (e a horaCerta devolveria sozinha) → regra exige
+  `antes.ocultoPelaEquipe != true`; (2) um presente de produto virava vários pedidos (a função só confere `aceito`) → `pedidos`
+  grava `presentes.pedidoChat` na mesma transação e pedir de novo devolve o mesmo cartão. TTL de `servidor_eventos.expiraEm` no
+  `firestore.indexes.json` (o deploy não pergunta mais se apaga).
 **AO COMEÇAR O PRÓXIMO CHAT (pedido dele em 13/11/2026): trazer logo de cara a listinha do que falta corrigir nas
 regras — `_regras/REGRAS-PENDENTES.md` (revisão completa das regras em 5 etapas, 12–13/11; prioridade: Flash "Amigos
 próximos"/"Ocultar de" só escondidos pelo app). Correções da revisão no PR #205 (partes 2, 3, 4, 6, 9, 10, 19, 20; 1053 testes).**

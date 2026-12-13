@@ -1923,6 +1923,13 @@ if (!SEM_DESAP) {
     await setDoc(doc(db, col, id), { [campo]: dados[campo], ...(dados.tipo ? { tipo: dados.tipo } : {}), ocultoAte: SEM, ocultoPelaEquipe: motivo !== "conta", guardado: true });
   });
   const devolver = (quem, col, id, dados) => { const db = ctx(quem), b = writeBatch(db); b.set(doc(db, col, id), dados); b.delete(doc(db, "guardados", `${col}_${id}`)); return b.commit(); };
+  await t("guardar: o que a equipe escondeu (jeito antigo) não vira guardado da conta", async () => {
+    const negV = { ...negG, nome: "Velho", ocultoAte: SEM, ocultoPelaEquipe: true };
+    await semRegras((db) => setDoc(doc(db, "negocios", "gd_dono_delivery"), { ...negV, tipo: "delivery" }));
+    const { ocultoAte, ocultoPelaEquipe, ...semMarca } = negV;
+    try { await assertFails(esconder("gd_dono", "negocios", "gd_dono_delivery", "donoId", { ...semMarca, tipo: "delivery" }, "conta")); }
+    finally { await semRegras((db) => setDoc(doc(db, "negocios", "gd_dono_delivery"), { ...negG, tipo: "delivery", nome: "Lanche" })); }
+  });
   await t("guardar: a pessoa não esconde com motivo da equipe", () => assertFails(esconder("gd_dono", "negocios", "gd_dono_servicos", "donoId", negG, "moderacao")));
   await t("guardar: outra pessoa não esconde o negócio de alguém", () => assertFails(esconder("gd_outro", "negocios", "gd_dono_servicos", "donoId", negG, "conta")));
   await t("guardar: guardado diferente do documento é recusado", () => assertFails(esconder("gd_mod", "negocios", "gd_dono_servicos", "donoId", { ...negG, nome: "Outro nome" }, "moderacao")));

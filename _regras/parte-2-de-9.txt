@@ -75,7 +75,7 @@ let e = Dq('perfis_publicos', N);
 return exists(e) && get(e).data.get('socialVisibilidade', 'todos') == 'ocultar'
 && (!b2 || get(e).data.get('duoCapa', 'gaveta') == 'ocultar');
 }
-function ad(a) {
+function ae(a) {
 return a.get('publico', false) is bool
 && (a.get('publico', false) == false
 || (!be(a.participantes[0], a.tipoDe in ['duo', 'namoro', 'casamento'])
@@ -117,7 +117,7 @@ return b()
 && Uq() == rL.para
 && nL.status == 'aceito'
 && nL.diff(rL).affectedKeys().hasOnly(['status', 'aceitoEm', 'publico'])
-&& ad(nL);
+&& ae(nL);
 }
 allow update: if A14();
 function A15() {
@@ -128,7 +128,7 @@ return b()
 && Uq() in rL.participantes
 && nL.diff(rL).affectedKeys().hasOnly(['publico'])
 && nL.publico is bool
-&& ad(nL);
+&& ae(nL);
 }
 allow update: if A15();
 function A16() {
@@ -326,12 +326,13 @@ function aD(L) {
 return L == 'diario' ? 'autorId' : 'donoId';
 }
 function b7(a) {
-let ae = get(av(a)).data;
-return ae.get('guardado', false) != true
-&& a.dono == ae.get(aD(a.colecao), '')
+let Y = get(av(a)).data;
+return Y.get('guardado', false) != true
+&& Y.get('ocultoPelaEquipe', false) != true
+&& a.dono == Y.get(aD(a.colecao), '')
 && a.dados is map
 && !a.dados.keys().hasAny(['ocultoAte', 'ocultoPelaEquipe', 'guardado'])
-&& a.dados.diff(ae).affectedKeys().hasOnly(['ocultoAte', 'ocultoPelaEquipe', 'guardado'])
+&& a.dados.diff(Y).affectedKeys().hasOnly(['ocultoAte', 'ocultoPelaEquipe', 'guardado'])
 && getAfter(av(a)).data.get('guardado', false) == true;
 }
 function b8(a) {
@@ -415,19 +416,5 @@ match /notas_clientes/{c} {
 allow get: if b() && c.split('_')[0] == Uq();
 function A33() {
 return b() && Rq().donoId == Uq();
-}
-allow list: if A33();
-function A34() {
-let nL = Nq();
-let uL = Uq();
-return b()
-&& nL.keys().hasOnly(['donoId', 'clienteId', 'etiquetas', 'nota', 'atualizadoEm'])
-&& nL.donoId == uL
-&& nL.clienteId is string
-&& c == uL + '_' + nL.clienteId
-&& nL.etiquetas is list && nL.etiquetas.size() <= 8
-&& nL.etiquetas.join('\n').matches('^([^\n]{1,24}(\n[^\n]{1,24}){0,7})?$')
-&& f(nL.get('nota', ''), 1000)
-&& nL.atualizadoEm == Tq();
 }
 // ===== FIM DA PARTE 2 DE 9 =====

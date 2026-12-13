@@ -13,7 +13,7 @@ return !('local' in a) || a.local == null
 && a.local.lat is number && a.local.lat >= -34 && a.local.lat <= 6
 && a.local.lng is number && a.local.lng >= -75 && a.local.lng <= -28);
 }
-function ad(a) {
+function ae(a) {
 let e = a.get('publico', null);
 return e == null
 || (e is map && e.keys().hasOnly(['idadeMin', 'idadeMax', 'genero', 'local', 'ufs', 'cidades', 'perto', 'seguidores'])
@@ -61,10 +61,10 @@ return b()
 && (!('ocultarNotas' in nL) || nL.ocultarNotas is bool)
 && (!('autorUf' in nL) || (nL.autorUf is string && nL.autorUf.matches('^[A-Z]{2}$')))
 && (!('autorIbge' in nL) || (nL.autorIbge is int && nL.autorIbge > 1000000 && nL.autorIbge < 6000000))
-&& bF(nL) && ad(nL)
+&& bF(nL) && ae(nL)
 && (!('caixa' in nL) || a5(nL.caixa))
 && (!('enquete' in nL) || a2(nL.enquete, Tq(), 10090))
-&& ac('pub')
+&& ad('pub')
 && bC()
 && bD(nL) && bE(nL)
 && !('agendadoPara' in nL);
@@ -81,7 +81,7 @@ return b() && !ap()
 && a9().hasOnly(['texto', 'nome', 'fotoPerfil', 'comentariosOcultos', 'ocultoAte', 'editadoEm', 'quemComenta', 'comentarioFixo', 'tags', 'marcados', 'agendadoPara', 'local', 'publico', 'ocultarNotas', 'titulo', 'layout'])
 && (!('ocultarNotas' in nL) || nL.ocultarNotas is bool)
 && (nL.get('estilo', '') != 'casada' || nL.texto.size() <= 500)
-&& bF(nL) && ad(nL)
+&& bF(nL) && ae(nL)
 && bD(nL) && bE(nL)
 && (!m().hasAny(['agendadoPara']) || nL.agendadoPara == tL)
 && (!('quemComenta' in nL) || nL.quemComenta in ['todos', 'seguidores', 'mutuos', 'ninguem'])
@@ -199,13 +199,13 @@ allow update: if b() && m().hasOnly(['pos']) && ak('entregadorId')
 && i().status in ['aceita', 'chegou', 'em_rota'] && cP(Nq().pos);
 allow create, delete: if false;
 match /privado/{J} {
-function aa() { return get(Dq('corridas', c)).data; }
+function ab() { return get(Dq('corridas', c)).data; }
 function A135() {
 let uL = Uq();
 return b() && J in ['rota', 'contato', 'pin']
-&& (aa().clienteId == uL || aa().get('destinatarioId', '') == uL || j()
-|| (J == 'contato' && aa().get('entregadorId', '') == uL && aa().status in ['aceita', 'chegou', 'em_rota'])
-|| (J == 'rota' && (aa().get('entregadorId', '') == uL || aa().get('pagadorId', '') == uL)));
+&& (ab().clienteId == uL || ab().get('destinatarioId', '') == uL || j()
+|| (J == 'contato' && ab().get('entregadorId', '') == uL && ab().status in ['aceita', 'chegou', 'em_rota'])
+|| (J == 'rota' && (ab().get('entregadorId', '') == uL || ab().get('pagadorId', '') == uL)));
 }
 allow get: if A135();
 allow write: if false;

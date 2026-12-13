@@ -17,7 +17,7 @@
 > Sem a permissão, nada quebra: as agendadas continuam saindo quando o autor abre o site, como antes.
 >
 > **Versão de 13/12/2026 — Social "Seguidores/Amigos" de verdade (PR #273) + pedido do chat pelo servidor + cartões do chat
-> conferidos (9 partes, 103.636 de texto, 1242 testes).** Os outros cartões do chat (Pix, Help, pet, presente, corrida,
+> conferidos (9 partes, 103.681 de texto, 1243 testes).** Os outros cartões do chat (Pix, Help, pet, presente, corrida,
 > localização ao vivo, flash, andamento do pedido) só passam com os campos certos e ligados a algo que existe. O cartão de pedido (delivery/lojinha) agora é montado pela função **`pedidos`** com os
 > preços do cardápio e guardado em `pedidos_chat/{id}`; as regras do chat só aceitam um cartão de pedido IGUAL ao guardado,
 > da própria pessoa e para a mesma conversa. **Ordem (Cloud Shell, pasta `hf`):**
