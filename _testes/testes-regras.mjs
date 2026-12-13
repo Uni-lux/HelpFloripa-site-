@@ -3,7 +3,7 @@
 import { initializeTestEnvironment, assertSucceeds, assertFails } from "@firebase/rules-unit-testing";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { doc, setDoc, updateDoc, getDoc, getDocs, collection, query, where, writeBatch, Timestamp, serverTimestamp, increment, deleteField, deleteDoc, orderBy, limit, addDoc, documentId } from "firebase/firestore";
+import { doc, setDoc, updateDoc, getDoc, getDocs, collection, query, where, writeBatch, Timestamp, serverTimestamp, increment, deleteField, deleteDoc, orderBy, limit, addDoc, documentId, getCountFromServer } from "firebase/firestore";
 
 const arquivo = process.argv[2] || new URL("../firestore.rules", import.meta.url).pathname;
 const env = await initializeTestEnvironment({ projectId: "demo-regras", firestore: { rules: readFileSync(arquivo, "utf8"), host: "127.0.0.1", port: 8085 } });
@@ -1989,7 +1989,8 @@ if (!SEM_DESAP) {
     await setDoc(doc(db, "vinculos", "spa_spd"), { participantes: ["spa", "spd"], de: "spa", para: "spd", tipoDe: "duo", tipoPara: "duo", status: "aceito" });
     await setDoc(doc(db, "vinculos", "spb_spc"), { participantes: ["spb", "spc"], de: "spb", para: "spc", tipoDe: "amigo", tipoPara: "amigo", status: "pendente" });
   });
-  const lista = (uid, dono, pub = true) => getDocs(query(collection(ctx(uid), "vinculos"), where("participantes", "array-contains", dono), where("status", "==", "aceito"), ...(pub ? [where("publico", "==", true)] : [])));
+  // De fora: busca por de == X ou para == X (social-vis.js), para a regra saber de quem é a lista.
+  const lista = (uid, dono, pub = true, campo = "de") => getDocs(query(collection(ctx(uid), "vinculos"), where(campo, "==", dono), where("status", "==", "aceito"), ...(pub ? [where("publico", "==", true)] : [])));
   const pub = (uid, id, v) => updateDoc(doc(ctx(uid), "vinculos", id), { publico: v });
   await t("social: de fora não lê vínculo sem \"publico\"", () => assertFails(getDoc(doc(ctx("spx"), "vinculos", "spa_spb"))));
   await t("social: de fora não lista sem filtrar por publico", () => assertFails(lista("spx", "spa", false)));
@@ -2010,6 +2011,46 @@ if (!SEM_DESAP) {
   await t("social: aceitar já com publico (ninguém oculta)", async () => { await semRegras((db) => setDoc(doc(db, "vinculos", "spa_spx"), { participantes: ["spa", "spx"], de: "spa", para: "spx", tipoDe: "amigo", tipoPara: "amigo", status: "pendente" })); await assertSucceeds(updateDoc(doc(ctx("spx"), "vinculos", "spa_spx"), { status: "aceito", aceitoEm: serverTimestamp(), publico: true })); });
   await t("social: aceitar com publico true quando um oculta é recusado", () => assertFails(updateDoc(doc(ctx("spc"), "vinculos", "spb_spc"), { status: "aceito", aceitoEm: serverTimestamp(), publico: true })));
   await t("social: pedido pendente continua só dos dois", () => assertFails(getDoc(doc(ctx("spx"), "vinculos", "spb_spc"))));
+  await t("social: um dos dois continua listando os próprios (array-contains)", () => assertSucceeds(getDocs(query(collection(ctx("spa"), "vinculos"), where("participantes", "array-contains", "spa")))));
+  await t("social: de fora não lista por array-contains (a regra não sabe de quem é a lista)", () => assertFails(lista("spx", "spa", true, "participantes")));
+}
+
+// ===================== Social: Seguidores e Amigos de verdade (13/12/2026) =====================
+// socialVisibilidade vale para a lista da própria pessoa: quem não passa não lê os vínculos dela.
+{
+  await semRegras(async (db) => {
+    for (const u of ["sva", "svb", "svc", "svs", "svm", "svx"]) await setDoc(doc(db, "usuarios", u), { uid: u, nome: u, criadoEm: antigo, aceiteTermos: true });
+    await setDoc(doc(db, "perfis_publicos", "sva"), { uid: "sva", socialVisibilidade: "seguidores" });
+    await setDoc(doc(db, "perfis_publicos", "svb"), { uid: "svb", socialVisibilidade: "amigos", duoCapa: "ocultar" });
+    await setDoc(doc(db, "perfis_publicos", "svc"), { uid: "svc", socialVisibilidade: "todos" });
+    await setDoc(doc(db, "perfis_publicos", "svx"), { uid: "svx", socialVisibilidade: "amigos" });
+    // svs segue sva e svb (sem volta); svm segue svb e svb segue svm (amigos).
+    await setDoc(doc(db, "relacoes", "svs_sva"), { tipo: "seguir", seguidorId: "svs", alvoId: "sva" });
+    await setDoc(doc(db, "relacoes", "svs_svb"), { tipo: "seguir", seguidorId: "svs", alvoId: "svb" });
+    await setDoc(doc(db, "relacoes", "svm_svb"), { tipo: "seguir", seguidorId: "svm", alvoId: "svb" });
+    await setDoc(doc(db, "relacoes", "svb_svm"), { tipo: "seguir", seguidorId: "svb", alvoId: "svm" });
+    await setDoc(doc(db, "vinculos", "sva_svx"), { participantes: ["sva", "svx"], de: "sva", para: "svx", tipoDe: "amigo", tipoPara: "amigo", status: "aceito", publico: true });
+    await setDoc(doc(db, "vinculos", "svb_svx"), { participantes: ["svb", "svx"], de: "svx", para: "svb", tipoDe: "amigo", tipoPara: "amigo", status: "aceito", publico: true });
+    await setDoc(doc(db, "vinculos", "sva_svb"), { participantes: ["sva", "svb"], de: "sva", para: "svb", tipoDe: "duo", tipoPara: "duo", status: "aceito", publico: true });
+    await setDoc(doc(db, "vinculos", "svb_svc"), { participantes: ["svb", "svc"], de: "svb", para: "svc", tipoDe: "amigo", tipoPara: "amigo", status: "aceito", publico: true });
+    await setDoc(doc(db, "vinculos_retrato", "sva_svx"), { foto: "data:image/jpeg;base64,AAAA", por: "sva", em: new Date() });
+  });
+  const lista = (uid, campo, dono, extra = []) => getDocs(query(collection(ctx(uid), "vinculos"), where(campo, "==", dono), where("status", "==", "aceito"), where("publico", "==", true), ...extra));
+  await t("social seguidores: quem não segue não lista", () => assertFails(lista("svm", "de", "sva")));
+  await t("social seguidores: quem não segue não lê pelo id", () => assertFails(getDoc(doc(ctx("svm"), "vinculos", "sva_svx"))));
+  await t("social seguidores: quem segue lista", () => assertSucceeds(lista("svs", "de", "sva")));
+  await t("social seguidores: quem segue lê pelo id", () => assertSucceeds(getDoc(doc(ctx("svs"), "vinculos", "sva_svx"))));
+  await t("social seguidores: retrato só para quem segue", async () => { await assertFails(getDoc(doc(ctx("svm"), "vinculos_retrato", "sva_svx"))); await assertSucceeds(getDoc(doc(ctx("svs"), "vinculos_retrato", "sva_svx"))); });
+  await t("social amigos: só seguir não basta", () => assertFails(lista("svs", "para", "svb")));
+  await t("social amigos: quem segue e é seguido lista", () => assertSucceeds(lista("svm", "para", "svb")));
+  await t("social amigos: lista do outro lado também", () => assertSucceeds(lista("svm", "de", "svb")));
+  await t("social: a escolha vale só na própria lista (svc, Todos, mostra o vínculo com svb)", async () => { const s = await assertSucceeds(lista("svx", "para", "svc")); if (s.size !== 1) throw new Error("esperava 1, veio " + s.size); });
+  await t("social: e o mesmo vínculo pelo id (aberto pelo lado de svc)", () => assertSucceeds(getDoc(doc(ctx("svx"), "vinculos", "svb_svc"))));
+  await t("social duo: rosinha no perfil mostra o duo mesmo com Seguidores", () => assertSucceeds(lista("svm", "de", "sva", [where("tipoDe", "==", "duo")])));
+  await t("social duo: sem filtrar pelo tipo, a lista restrita continua fechada", () => assertFails(lista("svm", "de", "sva")));
+  await t("social duo: rosinha oculta + Amigos fecha o duo pelo lado dela", () => assertFails(lista("svx", "para", "svb", [where("tipoDe", "==", "duo")])));
+  await t("social: um dos dois sempre lê", () => assertSucceeds(getDoc(doc(ctx("svx"), "vinculos", "sva_svx"))));
+  await t("social: contar também segue a regra", async () => { await assertFails(getCountFromServer(query(collection(ctx("svm"), "vinculos"), where("de", "==", "sva"), where("status", "==", "aceito"), where("publico", "==", true)))); await assertSucceeds(getCountFromServer(query(collection(ctx("svs"), "vinculos"), where("de", "==", "sva"), where("status", "==", "aceito"), where("publico", "==", true)))); });
 }
 
 // ===================== Salão: momentos e lembranças =====================

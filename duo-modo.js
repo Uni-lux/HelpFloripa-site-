@@ -50,6 +50,6 @@ export async function salvarModoDuo(fb, uid, valor) {
   await fb.setDoc(fb.doc(fb.db, "usuarios", uid), { duoCapa: valor }, { merge: true }).catch(() => {});
   await import("./funcoes.js?v=3").then((m) => m.salvarPerfil({ duoCapa: valor }));
   // A rosinha decide se o duo continua à vista para quem é de fora quando o social está oculto (social-vis.js).
-  import("./social-vis.js?v=1").then((m) => m.sincronizarSocial(fb.db, uid, { duoCapa: valor })).catch(() => {});
+  import("./social-vis.js?v=2").then((m) => m.sincronizarSocial(fb.db, uid, { duoCapa: valor })).catch(() => {});
   return valor;
 }
