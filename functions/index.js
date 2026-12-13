@@ -625,3 +625,16 @@ export const conferirArquivoEnviado = onObjectFinalized({ bucket: "helpfloripa-6
     if (EMULADOR) logger.info("conferirArquivoEnviado", ev.data.name, r);
   } catch (e) { logger.error("conferirArquivoEnviado", ev.data?.name, e?.message || e); }
 });
+
+// =====================================================
+// Falhas do App Check (13/12/2026): o aparelho que não conseguiu a prova do site avisa (uma vez por sessão) e o painel
+// mostra quantos foram, por motivo e página. Sem conferir a prova (quem falhou precisa conseguir avisar).
+// functions/appcheck-falhas.js
+// =====================================================
+import { anotarFalha, verFalhas } from "./appcheck-falhas.js";
+export const appCheckFalha = onCall({ region: REGIAO, maxInstances: 2, concurrency: 40 }, async (req) => {
+  try {
+    if (req.data?.acao === "ver") return await verFalhas(db, req.auth);
+    return await anotarFalha(db, FieldValue, req.auth, req.data);
+  } catch (e) { if (e instanceof HttpsError) throw e; logger.error("appCheckFalha", e?.message || e); throw new HttpsError("internal", "Não foi possível agora."); }
+});

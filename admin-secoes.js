@@ -163,7 +163,39 @@ export function visao(el) {
     destaque({ rotulo: "Contas suspensas/banidas", valor: [...D.sancoes.values()].filter((s) => s.tipo === "banimento" || ms(s.ate) > agora()).length })
   );
   conf.appendChild(mk); g.appendChild(conf);
+  if (pode("moderar")) g.appendChild(blocoAppCheck());
   el.appendChild(g);
+}
+
+// App Check: quantos aparelhos de verdade NÃO conseguiram a prova do site (cada um avisa 1 vez por sessão; função
+// appCheckFalha). Serve para decidir quando ligar o "Exigir" sem trancar ninguém do lado de fora.
+const NOMES_FALHA_AC = { "recaptcha-error": "reCAPTCHA bloqueado ou não carregou", "fetch-network-error": "Rede caiu ao pedir a prova", "fetch-status-error": "Google recusou a prova", throttled: "Muitas tentativas seguidas", tempo: "Demorou mais de 20 s", "sem-token": "Prova vazia", "initial-throttle": "Muitas tentativas seguidas", "use-before-activation": "Site antigo no aparelho" };
+function blocoAppCheck() {
+  const b = bloco("App Check: aparelhos sem a prova do site", "Pessoas de verdade que ficariam de fora com o \u201cExigir\u201d ligado. Cada aparelho conta 1 vez por sessão (números aproximados).");
+  const corpo = h("div", "ad-ac"); corpo.append(h("div", "ad-vazio mini", "Carregando..."));
+  b.appendChild(corpo);
+  chamarFuncao("appCheckFalha", "ver").then(({ dias = [] }) => {
+    corpo.replaceChildren();
+    const s7 = dias.slice(0, 7), soma = (l, k) => l.reduce((a, d) => a + (d[k] || 0), 0);
+    const t7 = soma(s7, "total"), ant = soma(dias.slice(7), "total");
+    const kp = h("div", "ad-kpis"); kp.style.marginBottom = "12px";
+    kp.append(
+      destaque({ rotulo: "Falhas (7 dias)", valor: t7, antes: ant, alerta: t7 > 0, dica: `hoje: ${num(dias[0]?.total || 0)}` }),
+      destaque({ rotulo: "Com conta entrada", valor: soma(s7, "comConta"), dica: `${num(soma(s7, "semConta"))} sem conta` }),
+      destaque({ rotulo: "No app instalado", valor: soma(s7, "app") })
+    );
+    corpo.appendChild(kp);
+    const junta = (k) => { const m = new Map(); s7.forEach((d) => Object.entries(d[k] || {}).forEach(([x, n]) => m.set(x, (m.get(x) || 0) + n))); return [...m].sort((a, z) => z[1] - a[1]); };
+    const motivos = junta("motivos"), paginas = junta("paginas");
+    if (!t7) corpo.appendChild(h("p", "meta", "Nenhum aparelho falhou nos últimos 7 dias. Bom sinal para ligar o Exigir (veja _regras/APPCHECK-LEIA-ME.md)."));
+    else {
+      const lista = (titulo, itens, nome) => { const w = h("div"); w.append(h("strong", null, titulo)); const ul = h("ul", "ad-ac-lista"); itens.slice(0, 6).forEach(([k, n]) => ul.append(h("li", null, `${nome(k)} · ${num(n)}`))); w.appendChild(ul); return w; };
+      const duas = h("div", "ad-grade"); duas.append(lista("Por motivo", motivos, (k) => NOMES_FALHA_AC[k] || k), lista("Por página", paginas, (k) => k)); corpo.appendChild(duas);
+    }
+    const serie = [...dias].reverse().map((d) => ({ rotulo: d.dia.slice(8, 10) + "/" + d.dia.slice(5, 7), valor: d.total }));
+    corpo.appendChild(cartao({ titulo: "Falhas por dia", sub: "Últimos 14 dias", cabecalho: ["Dia", "Falhas"], linhas: serie.map((p) => [p.rotulo, p.valor]), desenhar: (a) => linha(a, { pontos: serie }), nomeArquivo: "app-check-falhas" }));
+  }).catch((e) => { corpo.replaceChildren(h("div", "ad-vazio mini", /not-found|internal|conexão/i.test((e?.code || "") + (e?.message || "")) ? "Falta publicar a função appCheckFalha no servidor." : "Não deu para carregar: " + (e?.message || ""))); });
+  return b;
 }
 
 // Minha fila: o que está com você (tarefas, denúncias, chamados, propostas) e o que ninguém pegou.

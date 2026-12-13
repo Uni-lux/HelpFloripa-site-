@@ -43,6 +43,17 @@ O site passa a pedir a prova. **Ainda não recusa ninguém.**
 Quem pode chegar sem a prova: página aberta antes da troca (some sozinho), bloqueador de anúncios que bloqueia o
 reCAPTCHA, navegador muito antigo e **robôs** (esses é que queremos barrar).
 
+## 4b. Proteções para ninguém ficar travado (13/12/2026)
+
+- **Painel → Visão geral → "App Check: aparelhos sem a prova do site"**: quantos aparelhos de verdade NÃO conseguiram a prova
+  (cada um avisa 1 vez por sessão), por dia, por motivo (reCAPTCHA bloqueado, rede, tempo...) e por página. Só donos e
+  moderação veem. Precisa da função `appCheckFalha` publicada:
+  `npx firebase-tools@latest deploy --only functions:appCheckFalha --project helpfloripa-61e0d` (no Cloud Shell, pasta do repositório).
+- **Com o Exigir ligado**, quem falhar: a página recarrega sozinha UMA vez e, se ainda falhar, aparece "Atualize o app para
+  continuar" (com "Atualizar"), em vez de uma tela vazia. O site descobre sozinho que o **banco** está no Exigir. Se for ligar o
+  Exigir **só no Storage** primeiro, me avise: eu troco `APP_CHECK_EXIGIDO` para `true` no `firebase.js` no mesmo dia.
+- Com o Exigir desligado a pessoa não percebe nada.
+
 ## 5. Ligar de verdade (quando passar de ~98% verificadas)
 
 1. Console → **App Check → APIs** → **Cloud Firestore** → **Exigir** (Enforce). Depois **Cloud Storage** → **Exigir**.

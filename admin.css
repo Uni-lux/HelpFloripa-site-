@@ -839,3 +839,8 @@ input.ad-sel { flex: 1 1 220px; padding: 0 12px; }
 /* E-mail da pessoa + se confirmou (lista de usuários) */
 .ad-email-cel { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .ad-email-cel .ad-selo { font-size: 10.5px; padding: 2px 7px; }
+
+/* App Check: falhas dos aparelhos (Visão geral) */
+.ad-ac .ad-grade { margin-bottom: 12px; }
+.ad-ac-lista { margin: 6px 0 0; padding-left: 18px; color: var(--muted); }
+.ad-ac-lista li { margin: 2px 0; overflow-wrap: anywhere; }
