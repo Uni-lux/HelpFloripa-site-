@@ -703,9 +703,41 @@ function itemFeed(post, i) {
     social.appendChild(barra);
     if (!proprio) marcarVista(p2);
   };
-  if (post._agendada || (post.agendadoPara?.toMillis?.() ?? 0) > Date.now()) social.appendChild(el("p", "pfd-aviso", "Agendada: só você vê até a hora marcada."));
+  const quando = post.agendadoPara?.toMillis?.() ?? 0;
+  if (post._agendada || quando > Date.now()) {
+    // Agendada: só a pessoa vê. Mostra quando sai e o "Publicar agora" (antes só existia na tela antiga da publicação).
+    const av = el("div", "pfd-aviso");
+    av.append(icone("relogio", "i xs"), document.createTextNode(quando ? `Agendada para ${new Date(quando).toLocaleString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}. Só você vê até lá.` : "Agendada: só você vê até a hora marcada."));
+    if (proprio) {
+      const ja = el("button", "btn pri mini", "Publicar agora"); ja.type = "button";
+      ja.addEventListener("click", () => publicarAgoraPost(post, ja, () => fecharFolha("folhaFeed")));
+      av.appendChild(ja);
+    }
+    social.appendChild(av);
+  }
   mais.addEventListener("click", () => opcoesPublicacao(post, art, i));
   return art;
+}
+// "Publicar agora" de uma publicação agendada (agendadas/{id} → diario/{id}; as antigas com agendadoPara no Diário só
+// trocam a data). Usado na lista de publicações do perfil e na tela antiga da publicação.
+async function publicarAgoraPost(post, botao, depois) {
+  if (botao) botao.disabled = true;
+  try {
+    if (post._agendada) {
+      const m = await import("./agendadas.js?v=2");
+      await m.publicarAgendada(fb, eu.uid, post.id, { perfil: dados });
+      delete post._agendada;
+    } else {
+      await fb.updateDoc(fb.doc(fb.db, "diario", post.id), { agendadoPara: fb.serverTimestamp() });
+    }
+    post.agendadoPara = null; post.criadoEm = { toMillis: () => Date.now() };
+    toast("Publicada agora");
+    depois?.();
+    carregarMeusPosts();
+  } catch (e) {
+    if (botao) botao.disabled = false;
+    toast("Não foi possível: " + erroAmigavel(e));
+  }
 }
 function opcoesPublicacao(post, art, i) {
   const { lista, opcoes } = feedPerfil;
@@ -824,7 +856,7 @@ function mostrarPost() {
   if (proprio && agenda > Date.now()) {
     const a = el("div", "aviso-agendada"); a.append(icone("relogio", "i xs"), document.createTextNode(`Agendada para ${new Date(agenda).toLocaleString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}. Só você vê até lá.`));
     const ja = el("button", "btn pri mini", "Publicar agora"); ja.type = "button";
-    ja.addEventListener("click", async () => { try { if (post._agendada) { ja.disabled = true; const m = await import("./agendadas.js?v=2"); await m.publicarAgendada(fb, eu.uid, post.id, { perfil: dados }); delete post._agendada; post.agendadoPara = null; post.criadoEm = { toMillis: () => Date.now() }; toast("Publicada agora"); fecharFolha("folhaPost"); carregarMeusPosts(); return; } await fb.updateDoc(fb.doc(fb.db, "diario", post.id), { agendadoPara: fb.serverTimestamp() }); post.agendadoPara = { toMillis: () => Date.now() }; toast("Publicada agora"); mostrarPost(); carregarMeusPosts(); } catch (e) { toast("Não foi possível: " + erroAmigavel(e)); } });
+    ja.addEventListener("click", () => publicarAgoraPost(post, ja, () => { fecharFolha("folhaPost"); }));
     a.appendChild(ja); extra.appendChild(a);
   }
   if (proprio) { const st = el("button", "btn sec mini"); st.type = "button"; st.append(icone("estrela", "i xs"), document.createTextNode("Estatísticas")); st.addEventListener("click", () => import("./estatisticas-post.js?v=158").then((m) => m.abrirEstatisticas(post))); extra.appendChild(st); }

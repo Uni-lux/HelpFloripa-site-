@@ -4324,7 +4324,8 @@ html:has(> body.com-barra), body.com-barra { overflow-x: clip; }
   border: 1px solid color-mix(in srgb, var(--accent) 16%, var(--line)); }
 .pfd-extras { margin: 10px 14px 0; display: grid; gap: 10px; }
 .pfd-social { margin: 8px 6px 0; }
-.pfd-aviso { margin: 8px 14px 0; color: var(--muted); font-size: 13px; }
+.pfd-aviso { margin: 8px 14px 0; color: var(--muted); font-size: 13px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.pfd-aviso .btn { margin-left: auto; }
 /* prévia ao segurar uma publicação */
 .tile.segurando { transform: scale(.97); transition: transform .35s ease; }
 .pp-previa { position: fixed; inset: 0; z-index: 6200; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 20px 16px calc(20px + env(safe-area-inset-bottom));
