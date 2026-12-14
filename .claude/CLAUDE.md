@@ -3380,6 +3380,15 @@ chat da equipe).
   prévia ao segurar; lista de publicações; foto grande), Flash (visor: `quadro` + marca no `palco`), Vídeos (reels) e Mensagens
   (`protecaoConversa`: `#msgs` fora da impressão, fotos/vídeos da outra pessoa com marca, visualizador sem "Baixar" e com marca;
   vídeos com `controlslist=nodownload`). Print da tela não dá para bloquear no navegador (dito na tela). Teste `t-protecao.mjs` (19).
+  **App do Android (mesmo PR #279, pedido dele: "vou colocar na Play"):** `app-android/` (Capacitor 9.2, fora do Jekyll):
+  WebView que abre `https://helpfloripa.com.br/index.html?origem=app` (`capacitor.config.json`, id `br.com.helpfloripa.app`),
+  `MainActivity.java` com a ponte `HFNativo.telaSegura(bool)` = FLAG_SECURE (print e gravação saem pretos), permissões de
+  câmera/microfone/localização, ícones e tela de abertura com a ponte em neon. protecao.js: cada bloco `.hf-prot` é observado
+  (IntersectionObserver); conteúdo protegido À VISTA = pede o bloqueio à janela de cima (`top.__hfTelaSegura`, junta os
+  quadros da rede.html; quadro escondido `hf:gaveta` não conta), sai da tela = desliga em 350 ms; também aceita o plugin
+  `Capacitor.Plugins.PrivacyScreen`; `ehAppNativo()`. NÃO usar PWABuilder/TWA (não bloqueia print). Não compilado aqui
+  (dl.google.com bloqueado): ele compila no Android Studio (`_regras/APP-ANDROID-LEIA-ME.md`). Push no app = etapa à parte
+  (`@capacitor/push-notifications` + google-services.json). Teste `t-protecao-app.mjs` (12, ponte de mentira).
 - **Para depois (pedido dele em 10/12/2026: "anotar pra depois"):** sugestão 6 = medir o desempenho depois de publicar
   (tempo das funções no console, leituras/gravações por dia, custo da 1ª semana, % "Verificado" do App Check); sugestão 7 =
   ligar pagamento automático (Mercado Pago), notificações com o app fechado (push) e TURN das ligações quando ele tiver os

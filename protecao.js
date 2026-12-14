@@ -4,11 +4,95 @@
 //   1) imprimir / "Salvar como PDF" sai sem o conteúdo protegido (CSS de impressão) e Ctrl+P / Ctrl+S avisam;
 //   2) marca d'água com o @ de quem está vendo por cima das fotos, vídeos e flashes dessa pessoa.
 // Vale no site e no app instalado (é o mesmo código). Não existe jeito de impedir print da tela no navegador: a marca
-// d'água mostra de quem veio a cópia. No app nativo (se um dia existir) dá para bloquear o print no Android.
+// d'água mostra de quem veio a cópia. No APP DO ANDROID (Play Store, feito com Capacitor) o print e a gravação da
+// tela ficam BLOQUEADOS enquanto um conteúdo protegido está à vista (FLAG_SECURE pela ponte `HFNativo.telaSegura`
+// ou o plugin PrivacyScreen; ver _regras/APP-ANDROID-LEIA-ME.md). No site e no iPhone continua só a marca.
 // Sem dependências. Quem vê o PRÓPRIO conteúdo não recebe proteção (as páginas só chamam `proteger` para os outros).
 // =====================================================
 let leitor = "";
 let instalado = false;
+
+// ---------- Bloqueio de print no app do Android ----------
+// Cada página (e cada quadro da rede.html) olha se tem conteúdo protegido À VISTA e avisa a janela de cima, que
+// junta os pedidos e liga/desliga o bloqueio. Desligar espera um pouco (rolar entre duas fotos protegidas não pisca).
+const visiveis = new Set();
+let observador = null;
+let quadroAparece = true;
+let tDesliga = null;
+const ID_JANELA = Math.random().toString(36).slice(2);
+
+function topo() { try { return window.top && window.top.document ? window.top : window; } catch { return window; } }
+
+// Fala com o Android. Devolve true se existe um jeito de bloquear (app nativo).
+function nativo(sim) {
+  const w = topo();
+  try { if (w.HFNativo && typeof w.HFNativo.telaSegura === "function") { w.HFNativo.telaSegura(!!sim); return true; } } catch {}
+  try { if (window.HFNativo && typeof window.HFNativo.telaSegura === "function") { window.HFNativo.telaSegura(!!sim); return true; } } catch {}
+  try {
+    const ps = w.Capacitor?.Plugins?.PrivacyScreen;
+    if (ps) { (sim ? ps.enable() : ps.disable())?.catch?.(() => {}); return true; }
+  } catch {}
+  return false;
+}
+
+export function ehAppNativo() {
+  const w = topo();
+  try { return !!(w.HFNativo?.telaSegura || window.HFNativo?.telaSegura || w.Capacitor?.Plugins?.PrivacyScreen); } catch { return false; }
+}
+
+// Na janela de cima: junta o pedido de cada janela/quadro.
+function pedirNoTopo(id, sim) {
+  const w = topo();
+  try {
+    if (!w.__hfTelaSegura) {
+      const pedidos = new Set();
+      let ligado = false;
+      w.__hfTelaSegura = (qual, quer) => {
+        if (quer) pedidos.add(qual); else pedidos.delete(qual);
+        const deve = pedidos.size > 0;
+        if (deve === ligado) return;
+        ligado = deve;
+        nativo(deve);
+        w.__hfTelaSeguraLigada = deve;
+      };
+      w.addEventListener?.("pagehide", () => { pedidos.clear(); if (ligado) { ligado = false; nativo(false); } });
+    }
+    w.__hfTelaSegura(id, sim);
+  } catch { nativo(sim); }
+}
+
+function conferirTela() {
+  const aVista = quadroAparece && document.visibilityState !== "hidden" &&
+    [...visiveis].some((el) => el.isConnected && el.classList.contains("hf-prot"));
+  clearTimeout(tDesliga);
+  if (aVista) pedirNoTopo(ID_JANELA, true);
+  else tDesliga = setTimeout(() => pedirNoTopo(ID_JANELA, false), 350);
+}
+
+function observar(el, ativo) {
+  if (!("IntersectionObserver" in window)) return;
+  if (!observador) {
+    observador = new IntersectionObserver((itens) => {
+      for (const it of itens) {
+        // Um pedacinho na tela já conta (o print pegaria esse pedaço).
+        if (it.isIntersecting && it.intersectionRatio > 0) visiveis.add(it.target); else visiveis.delete(it.target);
+      }
+      conferirTela();
+    }, { threshold: [0, 0.01] });
+    document.addEventListener("visibilitychange", conferirTela);
+    // Quadro escondido da rede.html (outra aba à vista) não conta.
+    window.addEventListener("hf:gaveta", () => { quadroAparece = window.__hfGavetaAberta !== false; conferirTela(); });
+    window.addEventListener("pagehide", () => { visiveis.clear(); clearTimeout(tDesliga); pedirNoTopo(ID_JANELA, false); });
+    // Elementos tirados da página (folha fechada, cartão apagado) somem da conta.
+    new MutationObserver(() => {
+      let mudou = false;
+      for (const el of visiveis) if (!el.isConnected) { visiveis.delete(el); mudou = true; }
+      if (mudou) conferirTela();
+    }).observe(document.documentElement, { childList: true, subtree: true });
+  }
+  if (ativo) observador.observe(el);
+  else { observador.unobserve(el); visiveis.delete(el); conferirTela(); }
+}
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -97,6 +181,7 @@ export function proteger(bloco, { midias, ativo = true } = {}) {
   instalar();
   if (!document.documentElement.style.getPropertyValue("--hf-marca")) pintarMarca();
   bloco.classList.toggle("hf-prot", ativo);
+  observar(bloco, ativo);
   const lista = midias === undefined ? [] : (Array.isArray(midias) ? midias : [midias]);
   for (const m of lista) marcar(m, ativo);
   temProtegido();

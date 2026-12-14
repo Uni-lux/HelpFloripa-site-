@@ -1,0 +1,16 @@
+{
+  "appId": "br.com.helpfloripa.app",
+  "appName": "Help Floripa",
+  "webDir": "www",
+  "server": {
+    "url": "https://helpfloripa.com.br/index.html?origem=app",
+    "allowNavigation": ["helpfloripa.com.br", "www.helpfloripa.com.br"],
+    "androidScheme": "https"
+  },
+  "android": {
+    "backgroundColor": "#000000",
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  }
+}
