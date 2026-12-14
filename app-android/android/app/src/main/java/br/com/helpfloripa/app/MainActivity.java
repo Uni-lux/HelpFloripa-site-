@@ -107,12 +107,16 @@ public class MainActivity extends BridgeActivity {
      * - letra: o WebView aumenta o texto junto com "Tamanho da fonte" do Android (chegava a 130%+) e as telas do site,
      *   feitas em px, quebravam ("desconfiguradas"); agora acompanha só até 110%.
      * - sem o brilho/esticada do Android ao chegar no fim da rolagem (o site tem o próprio "puxar para atualizar").
+     * - som sem toque antes (campainha de ligação).
      */
     private void ajustarWebView() {
         WebView w = getBridge().getWebView();
         float escala = getResources().getConfiguration().fontScale;
         w.getSettings().setTextZoom(Math.round(Math.max(0.85f, Math.min(escala, 1.10f)) * 100));
         w.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        // Ligação recebida: a campainha e o som da outra pessoa tocam sem precisar de um toque antes (o WebView, por
+        // padrão, só toca som depois de um toque na tela).
+        w.getSettings().setMediaPlaybackRequiresUserGesture(false);
     }
 
     /**

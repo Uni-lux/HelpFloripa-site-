@@ -52,13 +52,17 @@ async function lerArquivo(href, nome) {
   return { mime: blob.type || mimeDoNome(nome), dados: await paraBase64(blob) };
 }
 
-export async function baixarNoApp(href, nome) {
+export async function baixarNoApp(href, nome, reserva) {
   try {
     const { mime, dados } = await lerArquivo(href, nome);
     const r = await app.baixar({ nome: nome || "arquivo", mime, dados });
     if (r?.onde === "galeria") aviso("Salvo na Galeria (pasta Help Floripa)");
     else if (r?.onde === "downloads") aviso(`“${nome}” salvo em Downloads`);
-  } catch { aviso("Não deu para salvar o arquivo."); }
+  } catch {
+    // Arquivo de outro endereço que a página não consegue ler: abre no navegador do celular, que baixa.
+    if (reserva && /^https?:/i.test(href)) { reserva(); return; }
+    aviso("Não deu para salvar o arquivo.");
+  }
 }
 
 if (app && !window.__hfAppNativo) {
@@ -74,14 +78,14 @@ if (app && !window.__hfAppNativo) {
   // Links criados no código e clicados com a.click() (a maioria): nem sempre estão na página.
   const clicar = HTMLAnchorElement.prototype.click;
   HTMLAnchorElement.prototype.click = function () {
-    if (ehDownload(this)) { baixarNoApp(this.href, nomeDe(this)); return; }
+    if (ehDownload(this)) { const a = this; baixarNoApp(a.href, nomeDe(a), () => { a.removeAttribute("download"); a.target = "_blank"; clicar.call(a); }); return; }
     return clicar.call(this);
   };
   document.addEventListener("click", (e) => {
     const a = e.target?.closest?.("a[download]");
     if (!ehDownload(a) || e.defaultPrevented) return;
     e.preventDefault();
-    baixarNoApp(a.href, nomeDe(a));
+    baixarNoApp(a.href, nomeDe(a), () => { a.removeAttribute("download"); a.target = "_blank"; clicar.call(a); });
   }, true);
 
   // navigator.share / canShare pelo "Compartilhar" do Android.
