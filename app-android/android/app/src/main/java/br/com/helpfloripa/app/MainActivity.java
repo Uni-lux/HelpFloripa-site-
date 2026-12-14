@@ -1,9 +1,17 @@
 package br.com.helpfloripa.app;
 
+import android.os.Build;
 import android.os.Bundle;
+import android.view.View;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.WebView;
 import androidx.activity.EdgeToEdge;
+import androidx.activity.OnBackPressedCallback;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
 import com.getcapacitor.BridgeActivity;
 
 /**
@@ -20,12 +28,82 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         // Plugin próprio do bloqueio de print: registrado antes do super.onCreate (que já começa a abrir o site).
         registerPlugin(TelaSeguraPlugin.class);
+        registerPlugin(BarrasPlugin.class);
+        registerPlugin(HFAppPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
+        recuarDasBarras();
+        ligarVoltar();
+        ajustarWebView();
         // Reserva: window.HFNativo (o Android só entrega numa página carregada depois; o plugin acima vale desde a 1ª).
         getBridge().getWebView().addJavascriptInterface(new PonteHelpFloripa(), "HFNativo");
     }
 
+
+    /**
+     * A página NÃO passa por baixo da barra de status nem da barra de navegação (14/12/2026, prints do dono: o topo do
+     * Início ficava embaixo do relógio e os ícones sumiam no tema claro). Antes o Capacitor (SystemBars, desligado no
+     * capacitor.config.json) deixava a página por baixo e dependia de env(safe-area-inset-*), que às vezes vinha 0.
+     * Agora o conteúdo é recuado pela altura das barras (e do teclado, quando aberto) e o fundo da janela atrás delas é
+     * pintado na cor do site pelo plugin Barras. Para a página, as barras ficam com 0 (env() = 0: nada de recuo dobrado).
+     */
+    private void recuarDasBarras() {
+        final View decor = getWindow().getDecorView();
+        BarrasPlugin.DuasCores fundo = BarrasPlugin.fundo(getWindow());
+        WindowCompat.getInsetsController(getWindow(), decor).setAppearanceLightStatusBars(false);
+        WindowCompat.getInsetsController(getWindow(), decor).setAppearanceLightNavigationBars(false);
+        if (Build.VERSION.SDK_INT >= 29) {
+            // Sem o véu cinza que o Android põe atrás dos 3 botões: a barra fica na cor do site.
+            getWindow().setNavigationBarContrastEnforced(false);
+            getWindow().setStatusBarContrastEnforced(false);
+        }
+        final int barras = WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout();
+        ViewCompat.setOnApplyWindowInsetsListener(decor, (v, insets) -> {
+            Insets b = insets.getInsets(barras);
+            Insets teclado = insets.getInsets(WindowInsetsCompat.Type.ime());
+            boolean tecladoAberto = insets.isVisible(WindowInsetsCompat.Type.ime());
+            v.setPadding(b.left, b.top, b.right, tecladoAberto ? Math.max(teclado.bottom, b.bottom) : b.bottom);
+            fundo.invalidateSelf();
+            // Zerados (e não "consumidos"): assim o WebView continua recebendo as mudanças, sem recuar de novo.
+            return new WindowInsetsCompat.Builder(insets)
+                .setInsets(barras, Insets.NONE)
+                .setInsets(WindowInsetsCompat.Type.ime(), Insets.NONE)
+                .build();
+        });
+        decor.setBackground(fundo);
+        ViewCompat.requestApplyInsets(decor);
+    }
+
+    /**
+     * Botão/gesto "voltar" do Android (14/12/2026, relato do dono: "os botões de voltar não funcionam"). O Capacitor não
+     * trata o voltar sozinho (sem o plugin App o Android FECHAVA o app no 1º voltar). Agora o voltar vai para o
+     * histórico do site (history.back): ele fecha a janela de cima (voltar.js), volta de aba na rede, volta de página e,
+     * na 1ª página, pergunta "Sair do Help Floripa?" (confirmar.js). Sem nada para voltar, o app vai para o fundo
+     * (como os outros apps), sem fechar: ao abrir de novo continua onde estava.
+     */
+    private void ligarVoltar() {
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                WebView w = getBridge() != null ? getBridge().getWebView() : null;
+                if (w != null && w.canGoBack()) w.goBack();
+                else moveTaskToBack(true);
+            }
+        });
+    }
+
+    /**
+     * Ajustes do WebView para o app parecer app (14/12/2026):
+     * - letra: o WebView aumenta o texto junto com "Tamanho da fonte" do Android (chegava a 130%+) e as telas do site,
+     *   feitas em px, quebravam ("desconfiguradas"); agora acompanha só até 110%.
+     * - sem o brilho/esticada do Android ao chegar no fim da rolagem (o site tem o próprio "puxar para atualizar").
+     */
+    private void ajustarWebView() {
+        WebView w = getBridge().getWebView();
+        float escala = getResources().getConfiguration().fontScale;
+        w.getSettings().setTextZoom(Math.round(Math.max(0.85f, Math.min(escala, 1.10f)) * 100));
+        w.setOverScrollMode(View.OVER_SCROLL_NEVER);
+    }
 
     /** Ponte que o site enxerga como window.HFNativo. Só métodos simples, sem dados da pessoa. */
     private class PonteHelpFloripa {

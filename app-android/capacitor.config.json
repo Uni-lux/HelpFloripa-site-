@@ -4,7 +4,10 @@
   "webDir": "www",
   "server": {
     "url": "https://helpfloripa.com.br/index.html?origem=app",
-    "allowNavigation": ["helpfloripa.com.br", "www.helpfloripa.com.br"],
+    "allowNavigation": [
+      "helpfloripa.com.br",
+      "www.helpfloripa.com.br"
+    ],
     "androidScheme": "https"
   },
   "android": {
@@ -12,5 +15,10 @@
     "allowMixedContent": false,
     "captureInput": true,
     "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "SystemBars": {
+      "disabled": true
+    }
   }
 }

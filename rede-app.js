@@ -9,8 +9,9 @@
 //   link para outra aba troca de aba. Login e saída mexem na página inteira.
 // API para os quadros: window.__hfShell (quadro-rede.js e deslizar-flash.js usam).
 // =====================================================
-import { guardarSaida } from "./confirmar.js?v=6";
+import { guardarSaida } from "./confirmar.js?v=7";
 import { criarMini } from "./chamada-mini.js?v=3";
+import "./app-barras.js?v=1"; // app do Android: barras do celular no tema do site (14/12/2026)
 // App do Android (Play Store): tocar numa notificação abre a página dela. A casca é a janela de cima, então ouve aqui.
 try { if (window.Capacitor?.isNativePlatform?.()) import("./push.js?v=6").then((m) => m.ligarToqueApp()).catch(() => {}); } catch {}
 // Bloqueio de print que ficou da página anterior do app: desliga (os quadros pedem de novo se tiver conteúdo protegido).
