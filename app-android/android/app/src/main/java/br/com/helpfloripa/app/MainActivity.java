@@ -5,7 +5,13 @@ import android.os.Bundle;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
+import android.graphics.Color;
 import android.util.Base64;
+import android.view.ViewGroup;
+import android.webkit.WebChromeClient;
+import android.widget.FrameLayout;
+import androidx.core.view.WindowInsetsControllerCompat;
+import com.getcapacitor.BridgeWebChromeClient;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -45,6 +51,7 @@ public class MainActivity extends BridgeActivity {
         ligarVoltar();
         ajustarWebView();
         ligarErros();
+        ligarTelaCheia();
         // Reserva: window.HFNativo (o Android só entrega numa página carregada depois; o plugin acima vale desde a 1ª).
         getBridge().getWebView().addJavascriptInterface(new PonteHelpFloripa(), "HFNativo");
     }
@@ -72,7 +79,8 @@ public class MainActivity extends BridgeActivity {
             Insets b = insets.getInsets(barras);
             Insets teclado = insets.getInsets(WindowInsetsCompat.Type.ime());
             boolean tecladoAberto = insets.isVisible(WindowInsetsCompat.Type.ime());
-            v.setPadding(b.left, b.top, b.right, tecladoAberto ? Math.max(teclado.bottom, b.bottom) : b.bottom);
+            if (telaCheia != null) v.setPadding(0, 0, 0, 0);
+            else v.setPadding(b.left, b.top, b.right, tecladoAberto ? Math.max(teclado.bottom, b.bottom) : b.bottom);
             fundo.invalidateSelf();
             // Zerados (e não "consumidos"): assim o WebView continua recebendo as mudanças, sem recuar de novo.
             return new WindowInsetsCompat.Builder(insets)
@@ -95,6 +103,7 @@ public class MainActivity extends BridgeActivity {
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
+                if (sairTelaCheia()) return;
                 WebView w = getBridge() != null ? getBridge().getWebView() : null;
                 if (w != null && w.canGoBack()) w.goBack();
                 else moveTaskToBack(true);
@@ -169,6 +178,49 @@ public class MainActivity extends BridgeActivity {
         } catch (Exception e) {
             // sem a tela do app: fica a do Chrome
         }
+    }
+
+    // ---------- Vídeo em tela cheia (14/12/2026) ----------
+    // O Capacitor cancela na hora o pedido de tela cheia do WebView (onShowCustomView → onCustomViewHidden): no app, o
+    // botão de tela cheia dos vídeos (Diário, Reels, Mensagens, suporte) não fazia nada. Aqui o vídeo ocupa a tela toda,
+    // sem as barras do Android (deslizar da borda mostra por um instante); o voltar ou o botão do vídeo saem.
+    private View telaCheia;
+    private WebChromeClient.CustomViewCallback fimTelaCheia;
+
+    private void ligarTelaCheia() {
+        getBridge().getWebView().setWebChromeClient(new BridgeWebChromeClient(getBridge()) {
+            @Override
+            public void onShowCustomView(View view, CustomViewCallback callback) {
+                if (telaCheia != null) { callback.onCustomViewHidden(); return; }
+                telaCheia = view;
+                fimTelaCheia = callback;
+                FrameLayout decor = (FrameLayout) getWindow().getDecorView();
+                view.setBackgroundColor(Color.BLACK);
+                decor.addView(view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                WindowInsetsControllerCompat ic = WindowCompat.getInsetsController(getWindow(), decor);
+                ic.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                ic.hide(WindowInsetsCompat.Type.systemBars());
+                ViewCompat.requestApplyInsets(decor);
+            }
+
+            @Override
+            public void onHideCustomView() {
+                sairTelaCheia();
+            }
+        });
+    }
+
+    private boolean sairTelaCheia() {
+        if (telaCheia == null) return false;
+        FrameLayout decor = (FrameLayout) getWindow().getDecorView();
+        decor.removeView(telaCheia);
+        telaCheia = null;
+        WindowCompat.getInsetsController(getWindow(), decor).show(WindowInsetsCompat.Type.systemBars());
+        ViewCompat.requestApplyInsets(decor);
+        WebChromeClient.CustomViewCallback cb = fimTelaCheia;
+        fimTelaCheia = null;
+        if (cb != null) cb.onCustomViewHidden();
+        return true;
     }
 
     /** Ponte que o site enxerga como window.HFNativo. Só métodos simples, sem dados da pessoa. */
