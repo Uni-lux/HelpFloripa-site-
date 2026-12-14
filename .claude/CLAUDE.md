@@ -3368,7 +3368,7 @@ chat da equipe).
   (`APP_CHECK_EXIGIDO` no firebase.js ou o banco recusa um `getDocFromServer` de `nicknames/__teste_app_check`), recarrega 1 vez
   (`hf-ac-recarregou` no sessionStorage, a página de cima na rede) e depois mostra `#hfAcAviso` "Atualize o app". Painel →
   Visão geral → bloco "App Check" (`blocoAppCheck`). Testes: `window.__hfTesteAppCheck = {falhar, exigido}`; `t-appcheck-vigia.mjs`
-  (16, FUNCOES=1). Publicar `functions:appCheckFalha`.
+  (16, FUNCOES=1). `functions:appCheckFalha` publicada por ele em 14/12/2026 ("Deploy complete!").
 - **Para depois (pedido dele em 10/12/2026: "anotar pra depois"):** sugestão 6 = medir o desempenho depois de publicar
   (tempo das funções no console, leituras/gravações por dia, custo da 1ª semana, % "Verificado" do App Check); sugestão 7 =
   ligar pagamento automático (Mercado Pago), notificações com o app fechado (push) e TURN das ligações quando ele tiver os
