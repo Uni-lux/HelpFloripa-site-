@@ -3412,6 +3412,10 @@ chat da equipe).
   decide a posição com o elemento já na página (`ajustarPosicao`); fechar a foto no chat tira a proteção dela; trocar
   rápido de perfil não deixa a proteção de um no outro (`h._protUid`); `TelaSegura.pushPronto` (app sem
   google-services.json fecharia ao pedir notificação: o site avisa "Atualize o app").
+  **PUBLICADO por ele em 14/12/2026 ~13:49:** PRs #279 e #280 mesclados, `functions:perfil` e as 11 funções de
+  notificação (conferirMensagem + push*) no ar ("Deploy complete!"). No Cloud Shell o deploy deu "User code failed to
+  load ... Timeout after 10000": resolvido com `npm install` em functions/ e `FUNCTIONS_DISCOVERY_TIMEOUT=120` na frente
+  do deploy (usar sempre). Falta ele: registrar o app Android no Firebase (google-services.json) e compilar.
 - **Para depois (pedido dele em 10/12/2026: "anotar pra depois"):** sugestão 6 = medir o desempenho depois de publicar
   (tempo das funções no console, leituras/gravações por dia, custo da 1ª semana, % "Verificado" do App Check); sugestão 7 =
   ligar pagamento automático (Mercado Pago), notificações com o app fechado (push) e TURN das ligações quando ele tiver os
