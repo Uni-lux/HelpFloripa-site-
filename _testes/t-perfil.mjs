@@ -43,9 +43,10 @@ await pa.screenshot({ path: "saida/perfil-textos-enquete.png" });
 await pa.locator("#meuPerfil .pf-rosa").tap(); await pa.waitForSelector(".dp.aberta", { timeout: 8000 }).catch(() => {}); await pa.waitForTimeout(600);
 ok(await pa.locator(".dp-fundo .dp").count() === 1 && (await pa.locator(".dp-nome").textContent()).includes("Bruno"), "tocar na rosinha: abre a prévia do duo");
 await pa.screenshot({ path: "saida/rosinha-bolha.png" });
-await pa.locator(".dc-acoes .pri").tap();
+// A prévia não tem botões (17/11/2026): tocar no nome (ou na foto) abre o perfil.
+await pa.locator(".dp-nome").tap();
 await pa.waitForSelector("#folhaPerfil.aberta", { timeout: 10000 }).catch(() => {});
-ok((await pa.locator("#ppCabecalho .pf-nome").textContent()).includes("Bruno"), "Ver perfil do cartão abre o perfil dele");
+ok((await pa.locator("#ppCabecalho .pf-nome").textContent()).includes("Bruno"), "tocar no nome da prévia abre o perfil dele");
 // Perfil do Bruno visto pela Ana: Seguir · Mensagem · ⋯ e a rosinha dele
 await pa.waitForSelector("#ppCabecalho .pf-acoes .btn", { timeout: 15000 }); await pa.waitForTimeout(2000);
 const botoes = await pa.locator("#ppCabecalho .pf-acoes > *").count();
