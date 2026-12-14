@@ -1,9 +1,32 @@
 package br.com.helpfloripa.app;
 
+import android.os.Build;
 import android.os.Bundle;
+import android.view.View;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
+import android.graphics.Color;
+import android.util.Base64;
+import android.view.ViewGroup;
+import android.webkit.WebChromeClient;
+import android.widget.FrameLayout;
+import androidx.core.view.WindowInsetsControllerCompat;
+import com.getcapacitor.BridgeWebChromeClient;
+import android.webkit.RenderProcessGoneDetail;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import com.getcapacitor.BridgeWebViewClient;
+import com.getcapacitor.WebViewListener;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
 import androidx.activity.EdgeToEdge;
+import androidx.activity.OnBackPressedCallback;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
 import com.getcapacitor.BridgeActivity;
 
 /**
@@ -20,12 +43,185 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         // Plugin próprio do bloqueio de print: registrado antes do super.onCreate (que já começa a abrir o site).
         registerPlugin(TelaSeguraPlugin.class);
+        registerPlugin(BarrasPlugin.class);
+        registerPlugin(HFAppPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
+        recuarDasBarras();
+        ligarVoltar();
+        ajustarWebView();
+        ligarErros();
+        ligarTelaCheia();
         // Reserva: window.HFNativo (o Android só entrega numa página carregada depois; o plugin acima vale desde a 1ª).
         getBridge().getWebView().addJavascriptInterface(new PonteHelpFloripa(), "HFNativo");
     }
 
+
+    /**
+     * A página NÃO passa por baixo da barra de status nem da barra de navegação (14/12/2026, prints do dono: o topo do
+     * Início ficava embaixo do relógio e os ícones sumiam no tema claro). Antes o Capacitor (SystemBars, desligado no
+     * capacitor.config.json) deixava a página por baixo e dependia de env(safe-area-inset-*), que às vezes vinha 0.
+     * Agora o conteúdo é recuado pela altura das barras (e do teclado, quando aberto) e o fundo da janela atrás delas é
+     * pintado na cor do site pelo plugin Barras. Para a página, as barras ficam com 0 (env() = 0: nada de recuo dobrado).
+     */
+    private void recuarDasBarras() {
+        final View decor = getWindow().getDecorView();
+        BarrasPlugin.DuasCores fundo = BarrasPlugin.fundo(getWindow());
+        WindowCompat.getInsetsController(getWindow(), decor).setAppearanceLightStatusBars(false);
+        WindowCompat.getInsetsController(getWindow(), decor).setAppearanceLightNavigationBars(false);
+        if (Build.VERSION.SDK_INT >= 29) {
+            // Sem o véu cinza que o Android põe atrás dos 3 botões: a barra fica na cor do site.
+            getWindow().setNavigationBarContrastEnforced(false);
+            getWindow().setStatusBarContrastEnforced(false);
+        }
+        final int barras = WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout();
+        ViewCompat.setOnApplyWindowInsetsListener(decor, (v, insets) -> {
+            Insets b = insets.getInsets(barras);
+            Insets teclado = insets.getInsets(WindowInsetsCompat.Type.ime());
+            boolean tecladoAberto = insets.isVisible(WindowInsetsCompat.Type.ime());
+            if (telaCheia != null) v.setPadding(0, 0, 0, 0);
+            else v.setPadding(b.left, b.top, b.right, tecladoAberto ? Math.max(teclado.bottom, b.bottom) : b.bottom);
+            fundo.invalidateSelf();
+            // Zerados (e não "consumidos"): assim o WebView continua recebendo as mudanças, sem recuar de novo.
+            return new WindowInsetsCompat.Builder(insets)
+                .setInsets(barras, Insets.NONE)
+                .setInsets(WindowInsetsCompat.Type.ime(), Insets.NONE)
+                .build();
+        });
+        decor.setBackground(fundo);
+        ViewCompat.requestApplyInsets(decor);
+    }
+
+    /**
+     * Botão/gesto "voltar" do Android (14/12/2026, relato do dono: "os botões de voltar não funcionam"). O Capacitor não
+     * trata o voltar sozinho (sem o plugin App o Android FECHAVA o app no 1º voltar). Agora o voltar vai para o
+     * histórico do site (history.back): ele fecha a janela de cima (voltar.js), volta de aba na rede, volta de página e,
+     * na 1ª página, pergunta "Sair do Help Floripa?" (confirmar.js). Sem nada para voltar, o app vai para o fundo
+     * (como os outros apps), sem fechar: ao abrir de novo continua onde estava.
+     */
+    private void ligarVoltar() {
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                if (sairTelaCheia()) return;
+                WebView w = getBridge() != null ? getBridge().getWebView() : null;
+                if (w != null && w.canGoBack()) w.goBack();
+                else moveTaskToBack(true);
+            }
+        });
+    }
+
+    /**
+     * Ajustes do WebView para o app parecer app (14/12/2026):
+     * - letra: o WebView aumenta o texto junto com "Tamanho da fonte" do Android (chegava a 130%+) e as telas do site,
+     *   feitas em px, quebravam ("desconfiguradas"); agora acompanha só até 110%.
+     * - sem o brilho/esticada do Android ao chegar no fim da rolagem (o site tem o próprio "puxar para atualizar").
+     * - som sem toque antes (campainha de ligação).
+     */
+    private void ajustarWebView() {
+        WebView w = getBridge().getWebView();
+        float escala = getResources().getConfiguration().fontScale;
+        w.getSettings().setTextZoom(Math.round(Math.max(0.85f, Math.min(escala, 1.10f)) * 100));
+        w.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        // Ligação recebida: a campainha e o som da outra pessoa tocam sem precisar de um toque antes (o WebView, por
+        // padrão, só toca som depois de um toque na tela).
+        w.getSettings().setMediaPlaybackRequiresUserGesture(false);
+    }
+
+    /**
+     * Erros (14/12/2026):
+     * - Sem internet ao abrir uma página (a 1ª vez, antes do site guardar a tela "sem internet"): em vez da página de erro
+     *   do Chrome, mostra a tela do app (www/index.html, com o botão "Tentar de novo" voltando à página que falhou).
+     * - O Android mata o processo da página quando falta memória (Diário, Flash, vídeos em celular mais simples). Sem
+     *   tratar, o app inteiro FECHAVA; agora o app reabre a tela no mesmo lugar.
+     */
+    private void ligarErros() {
+        getBridge().addWebViewListener(new WebViewListener() {
+            @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                runOnUiThread(MainActivity.this::recreate);
+                return true;
+            }
+        });
+        getBridge().setWebViewClient(new BridgeWebViewClient(getBridge()) {
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest req, WebResourceError err) {
+                super.onReceivedError(view, req, err);
+                if (!req.isForMainFrame()) return;
+                int c = err.getErrorCode();
+                if (c == WebViewClient.ERROR_HOST_LOOKUP || c == WebViewClient.ERROR_CONNECT || c == WebViewClient.ERROR_TIMEOUT
+                    || c == WebViewClient.ERROR_IO || c == WebViewClient.ERROR_PROXY_AUTHENTICATION) {
+                    semInternet(view, req.getUrl().toString());
+                }
+            }
+        });
+    }
+
+    private static byte[] lerAsset(InputStream in) throws Exception {
+        try (InputStream i = in; ByteArrayOutputStream o = new ByteArrayOutputStream()) {
+            byte[] b = new byte[8192];
+            int n;
+            while ((n = i.read(b)) > 0) o.write(b, 0, n);
+            return o.toByteArray();
+        }
+    }
+
+    private void semInternet(WebView view, String urlQueFalhou) {
+        try {
+            String html = new String(lerAsset(getAssets().open("public/index.html")), "UTF-8");
+            String logo = Base64.encodeToString(lerAsset(getAssets().open("public/logo-horizontal.png")), Base64.NO_WRAP);
+            String volta = urlQueFalhou.startsWith("https://helpfloripa.com.br/") || urlQueFalhou.startsWith("https://www.helpfloripa.com.br/")
+                ? urlQueFalhou.replace("'", "%27").replace("\"", "%22") : "https://helpfloripa.com.br/index.html?origem=app";
+            html = html.replace("src=\"logo-horizontal.png\"", "src=\"data:image/png;base64," + logo + "\"")
+                .replace("onclick=\"location.reload()\"", "onclick=\"location.replace('" + volta + "')\"");
+            view.loadDataWithBaseURL("https://helpfloripa.com.br/", html, "text/html", "UTF-8", null);
+        } catch (Exception e) {
+            // sem a tela do app: fica a do Chrome
+        }
+    }
+
+    // ---------- Vídeo em tela cheia (14/12/2026) ----------
+    // O Capacitor cancela na hora o pedido de tela cheia do WebView (onShowCustomView → onCustomViewHidden): no app, o
+    // botão de tela cheia dos vídeos (Diário, Reels, Mensagens, suporte) não fazia nada. Aqui o vídeo ocupa a tela toda,
+    // sem as barras do Android (deslizar da borda mostra por um instante); o voltar ou o botão do vídeo saem.
+    private View telaCheia;
+    private WebChromeClient.CustomViewCallback fimTelaCheia;
+
+    private void ligarTelaCheia() {
+        getBridge().getWebView().setWebChromeClient(new BridgeWebChromeClient(getBridge()) {
+            @Override
+            public void onShowCustomView(View view, CustomViewCallback callback) {
+                if (telaCheia != null) { callback.onCustomViewHidden(); return; }
+                telaCheia = view;
+                fimTelaCheia = callback;
+                FrameLayout decor = (FrameLayout) getWindow().getDecorView();
+                view.setBackgroundColor(Color.BLACK);
+                decor.addView(view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                WindowInsetsControllerCompat ic = WindowCompat.getInsetsController(getWindow(), decor);
+                ic.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                ic.hide(WindowInsetsCompat.Type.systemBars());
+                ViewCompat.requestApplyInsets(decor);
+            }
+
+            @Override
+            public void onHideCustomView() {
+                sairTelaCheia();
+            }
+        });
+    }
+
+    private boolean sairTelaCheia() {
+        if (telaCheia == null) return false;
+        FrameLayout decor = (FrameLayout) getWindow().getDecorView();
+        decor.removeView(telaCheia);
+        telaCheia = null;
+        WindowCompat.getInsetsController(getWindow(), decor).show(WindowInsetsCompat.Type.systemBars());
+        ViewCompat.requestApplyInsets(decor);
+        WebChromeClient.CustomViewCallback cb = fimTelaCheia;
+        fimTelaCheia = null;
+        if (cb != null) cb.onCustomViewHidden();
+        return true;
+    }
 
     /** Ponte que o site enxerga como window.HFNativo. Só métodos simples, sem dados da pessoa. */
     private class PonteHelpFloripa {

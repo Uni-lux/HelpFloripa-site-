@@ -24,7 +24,7 @@ await p.locator('[data-via="chamado"]').scrollIntoViewIfNeeded();
 await p.tap('[data-via="chamado"]');
 await p.waitForURL(/suporte\.html/, { timeout: 15000 });
 await p.waitForFunction(() => document.getElementById("folhaNovo")?.classList.contains("aberta"), null, { timeout: 20000 }).catch(() => {});
-console.log("suporte:", await p.evaluate(() => ({ aberta: document.getElementById("folhaNovo")?.classList.contains("aberta"), assunto: document.getElementById("supAssunto").value, texto: document.getElementById("supTexto").value, cont: document.getElementById("supCont")?.textContent, cat: document.querySelector("[aria-pressed='true'], .cat.sel, .escolhida")?.textContent?.trim().slice(0, 40) })));
+console.log("suporte:", await p.evaluate(() => ({ aberta: document.getElementById("folhaNovo")?.classList.contains("aberta"), assunto: document.getElementById("supAssunto").value, texto: document.getElementById("supTexto").value, cont: document.getElementById("supCont")?.textContent, cat: document.querySelector("[aria-checked='true'], [aria-pressed='true']")?.textContent?.trim().slice(0, 40) })));
 await p.screenshot({ path: "saida/contato-chamado.png" });
 // Perto de você pelo menu
 await p.goto(BASE + "ajuda.html"); await p.waitForTimeout(1500);

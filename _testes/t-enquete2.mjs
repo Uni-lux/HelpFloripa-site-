@@ -2,7 +2,7 @@
 // resultado final com a vencedora, "Ver votos" do autor e o resultado nas notificações (dono e quem votou).
 process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8085";
 import { initializeApp } from "firebase-admin/app"; import { getFirestore, Timestamp } from "firebase-admin/firestore";
-import { navegador, entrar, USUARIOS as U } from "./nav.mjs";
+import { navegador, entrar, USUARIOS as U, BASE } from "./nav.mjs";
 const ok = (c, t) => { console.log(c ? "  ✔" : "  ✘", t); if (!c) process.exitCode = 1; };
 initializeApp({ projectId: "demo-hf" }); const db = getFirestore();
 await db.doc(`relacoes/${U.bruno}_${U.ana}`).set({ tipo: "seguir", seguidorId: U.bruno, alvoId: U.ana, criadoEm: Timestamp.now() });
@@ -96,8 +96,8 @@ await pp.screenshot({ path: "saida/enq2-painel.png" });
 // Flash: enquete com duração (até 24 h)
 const C = await navegador({ mobile: true, camera: true });
 const pf = await entrar(C.ctx, "ana", "usuarios.html");
-await pf.waitForSelector("#meuPerfil .pf-mais-flash", { timeout: 30000 });
-await pf.locator("#meuPerfil .pf-mais-flash").tap();
+// O "+" saiu da foto do perfil (novo flash fica no Diário): abre o criador pelo Diário.
+await pf.goto(BASE + "feed.html?novoFlash=1");
 await pf.waitForSelector(".flash-criar .flash-cam-ui .flash-disparo", { timeout: 10000 });
 await pf.waitForFunction(() => document.querySelector(".flash-cam")?.videoWidth > 0, null, { timeout: 8000 });
 await pf.locator(".flash-disparo").tap();

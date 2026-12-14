@@ -429,7 +429,7 @@ export async function abrirPlanos(op) {
       tab.appendChild(l);
     });
     corpo.appendChild(tab);
-    const notaOrdem = el("p", "pl-nota", "Como funciona a ordem das vitrines: 1 a cada 5 cartões é um espaço de destaque de quem tem plano (o Premium fica com o 1º lugar, depois vêm Pro e Plus). Os outros seguem a relevância, igual para todos (avaliações, atendimento, perfil completo, novidade e distância), com o bônus do plano. A ordem gira ao longo do dia, para que todos apareçam. ");
+    const notaOrdem = el("p", "pl-nota", "Como funciona a ordem das vitrines: 1 a cada 5 cartões é um espaço de destaque de quem tem plano (o Premium fica com o 1º lugar, depois vêm Pro e Plus). Os outros seguem a relevância, igual para todos (avaliações, atendimento, perfil completo, novidade e distância), com o bônus do plano (no máximo 1 perfil com plano nos 4 cartões depois de cada destaque). A ordem gira ao longo do dia, para que todos apareçam. ");
     const lkOrdem = el("a", null, "Como ordenamos os resultados"); lkOrdem.href = "como-ordenamos.html"; lkOrdem.target = "_blank"; lkOrdem.rel = "noopener";
     lkOrdem.style.cssText = "color:var(--accent,#00adee);font-weight:700"; notaOrdem.appendChild(lkOrdem);
     corpo.appendChild(notaOrdem);
@@ -654,7 +654,7 @@ export async function abrirPlanos(op) {
         // O arquivo anexado é do documento escolhido antes: trocar o tipo tira o arquivo (senão o painel mostraria
         // um nome de documento e um arquivo de outro).
         if (anexo) {
-          const { confirmarHF } = await import("./confirmar.js?v=6");
+          const { confirmarHF } = await import("./confirmar.js?v=7");
           const atual = nomeDocRenda(anexo.doc || docEscolhido);
           const ok = await confirmarHF({ titulo: "Trocar o documento?", texto: "O arquivo que você anexou sai. Depois é só anexar o novo.", troca: { de: atual, para: rot, rotDe: "Atual", rotPara: "Novo" }, ok: "Trocar documento", cancelar: `Manter ${atual}`, cor: "normal", icone: "alerta" });
           if (!ok) return;

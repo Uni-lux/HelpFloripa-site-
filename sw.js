@@ -74,6 +74,12 @@ self.addEventListener("fetch", (e) => {
     })());
     return;
   }
+  // Código do site SEM versão no endereço (firebase.js): sempre confere com o servidor (304 rápido se não mudou).
+  // Antes o aparelho podia ficar com uma cópia velha por um tempo e misturar código novo com velho (14/12/2026).
+  if (u.origin === self.location.origin && /\.(m?js|css)$/.test(u.pathname) && !/(^\?|&)v=\d+/.test(u.search)) {
+    e.respondWith(fetch(r, { cache: "no-cache" }).catch(() => fetch(r)));
+    return;
+  }
   if (u.origin === self.location.origin && GUARDAR.some((g) => u.pathname.endsWith("/" + g))) e.respondWith(caches.match(r).then((c) => c || fetch(r)));
 });
 

@@ -27,7 +27,8 @@ const txt = await p.$$eval(".post-card", (cs) => cs.map((c) => c.textContent).jo
 ok(txt.includes("Obra entregue hoje") && txt.includes("Dica rápida") && txt.includes("Melhor dia?"), "Diário mostra foto, texto e enquete juntos");
 await p.locator('#tiposFeed [data-tipo="textos"]').click(); await p.waitForTimeout(400);
 const so = await p.$$eval(".post-card", (cs) => cs.map((c) => c.textContent).join("|"));
-ok(so.includes("Dica rápida") && !so.includes("Obra entregue") && !so.includes("Melhor dia?"), "filtro Textos: só os textos");
+// "Textos e enquetes" (17/11/2026): textos, enquetes e perguntas juntos; fotos e vídeos ficam de fora.
+ok(so.includes("Dica rápida") && so.includes("Melhor dia?") && !so.includes("Obra entregue"), "filtro Textos e enquetes: sem as fotos");
 await p.locator('#tiposFeed [data-tipo="tudo"]').click(); await p.waitForTimeout(400);
 const card = p.locator(".post-card", { hasText: "Obra entregue hoje" }).first();
 const acoes = await card.locator(".acoes-post .acao").evaluateAll((bs) => bs.map((b) => b.className.replace("acao ", "").trim()));

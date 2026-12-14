@@ -3416,6 +3416,37 @@ chat da equipe).
   notificação (conferirMensagem + push*) no ar ("Deploy complete!"). No Cloud Shell o deploy deu "User code failed to
   load ... Timeout after 10000": resolvido com `npm install` em functions/ e `FUNCTIONS_DISCOVERY_TIMEOUT=120` na frente
   do deploy (usar sempre). Falta ele: registrar o app Android no Firebase (google-services.json) e compilar.
+- **App do Android "todo bugado" (14/12/2026, prints dele; PR depois do #281, sem regra nova):** causas achadas: (1) a
+  página ficava POR BAIXO das barras do Android (edge-to-edge; o SystemBars do Capacitor passa os recuos ao WebView e o
+  `env(safe-area-inset-*)` às vezes vinha 0: topo do Início embaixo do relógio) e os ícones da barra de status seguiam o
+  tema do CELULAR (brancos no site claro = invisíveis); (2) o Capacitor NÃO trata o voltar sem o plugin App: o 1º voltar
+  FECHAVA o app; (3) quadro laranja de foco (`-webkit-focus-ring-color` do Android) no item tocado; (4) WebView não baixa
+  arquivos nem tem `navigator.share`; (5) letra crescia com o "Tamanho da fonte" do Android. Feito: `MainActivity`
+  `recuarDasBarras` (decor recuado pelas barras e pelo teclado, recuos zerados para a página, SystemBars desligado no
+  capacitor.config.json `plugins.SystemBars.disabled`), `ligarVoltar` (canGoBack → goBack, senão `moveTaskToBack`; a
+  pergunta "Sair do Help Floripa?" do confirmar.js não arma no app), `ajustarWebView` (textZoom até 110%, sem overscroll);
+  `BarrasPlugin` (`Barras.cor({cima, baixo, claroCima, claroBaixo})`, fundo de duas cores atrás das barras) + `app-barras.js`
+  (só janela de cima; cor do `meta theme-color`, embaixo o fundo da página sem barra da rede; app antigo: `SystemBars.setStyle`);
+  `HFAppPlugin` (`baixar` → Downloads/Galeria pasta "Help Floripa" pelo MediaStore, Android 8–9 abre "Salvar em";
+  `compartilhar` com arquivos pelo FileProvider) + `app-nativo.js` (em todas as janelas: guarda os blobs do
+  `URL.createObjectURL`, intercepta `a[download]` e `a.click()`, `navigator.share/canShare`); CSS sem contorno de foco no
+  toque (sem-menu-imagem.js, que importa os dois). sw.js: `.js/.css` do site SEM `?v` (firebase.js) com `cache: "no-cache"`.
+  "Configurações não abre": no navegador abre normal (era o voltar fechando o app). Teste `t-app-barras.mjs` (12).
+  O APK é compilado pelo GitHub Actions em cada push em `claude/**` que mexe em app-android/ (confere o Java).
+  **Mesmo PR #282, auditoria completa (pedido dele):** app: vídeo em tela cheia (`ligarTelaCheia`; o Capacitor cancelava),
+  renderizador morto = `recreate()` (antes fechava o app), sem internet = tela própria (`semInternet`, assets/public/index.html),
+  `allowBackup=false` (+ `res/xml/sem_backup.xml`), toque da ligação sem gesto (`setMediaPlaybackRequiresUserGesture(false)`).
+  Perfil: "Publicar agora" da publicação agendada na lista nova (`publicarAgoraPost` em usuarios-app.js; só existia na folha
+  antiga). Diário: toque duplo no texto de enquete/caixa sem foto dá as 5 estrelas (antes só no texto puro). **Ordem das
+  vitrines (decidido por ele, 14/12): no máximo 1 pagante nos 4 cartões depois de cada espaço pago** (`ordenarJusto` em
+  relevancia.js e `revezar` do inicio.js; sem perfis sem plano suficientes os pagantes completam); textos em Como ordenamos,
+  Termos e gaveta dos planos. Toques maiores: "Voltar ao início" das páginas de acesso, `.link-btn`, números do Meu diário.
+  Varredura `_testes/t-varredura.mjs` (40 páginas × celular claro/escuro e computador: erros de JS, links, imagens, largura,
+  toques < 24 px): 0 erros de JS e 0 páginas vazando; mapas do OSM aparecem quebrados só aqui (rede bloqueada). ~110 testes
+  rodados; os que falhavam eram desatualizados (atualizados: t-mensagens-cache, t-flash3, t-caixa, t-enquete2, t-flash-neg,
+  t-flash-cfg, t-republicar, t-diario-compacto, t-duo-salao, t-perfil, t-pausado, t-relevancia, t-menu-nacional). Rodar os
+  testes UM POR VEZ (seed no meio atrapalha os outros); t-reclamacoes-nacional precisa de `carga-seed.mjs`, os de perfil de
+  `dados-perfil.mjs`, t-comunidade-inicio de `saida/fotos-previa.json` (fotos lisas servem).
 - **Para depois (pedido dele em 10/12/2026: "anotar pra depois"):** sugestão 6 = medir o desempenho depois de publicar
   (tempo das funções no console, leituras/gravações por dia, custo da 1ª semana, % "Verificado" do App Check); sugestão 7 =
   ligar pagamento automático (Mercado Pago), notificações com o app fechado (push) e TURN das ligações quando ele tiver os

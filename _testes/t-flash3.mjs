@@ -13,8 +13,8 @@ const cartoes = async (a, b) => (await db.collection(`conversas/${par(a, b)}/men
 const A = await navegador({ mobile: true, camera: true }), B = await navegador({ mobile: true, camera: true }), D = await navegador({ mobile: true });
 // 1) Ana: flash com menção ao Bruno e link para o negócio dele
 const pa = await entrar(A.ctx, "ana", "usuarios.html");
-await pa.waitForSelector("#meuPerfil .pf-mais-flash", { timeout: 30000 });
-await pa.locator("#meuPerfil .pf-mais-flash").tap();
+// O "+" saiu da foto do perfil (novo flash fica no Diário): abre o criador pelo Diário.
+await pa.goto(BASE + "feed.html?novoFlash=1");
 await pa.waitForSelector(".flash-criar .flash-cam-ui .flash-disparo", { timeout: 10000 });
 await pa.waitForFunction(() => document.querySelector(".flash-cam")?.videoWidth > 0, null, { timeout: 8000 });
 await pa.locator(".flash-disparo").tap();

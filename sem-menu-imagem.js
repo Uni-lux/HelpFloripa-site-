@@ -9,6 +9,8 @@
 // No celular, as barrinhas de rolagem também ficam escondidas em todas as páginas (pedido do dono, 10/11/2026).
 // Ligado pelo firebase.js, rede.js e categoria.js (uma vez só por página).
 // =====================================================
+import "./app-barras.js?v=1"; // app do Android: cor das barras do celular no tema do site (14/12/2026)
+import "./app-nativo.js?v=1"; // app do Android: baixar arquivos e o "Compartilhar" do Android (14/12/2026)
 const ALVOS = "img, picture, video, canvas, svg, [style*='background-image'], .avatar, .foto, .midia";
 if (!window.__hfSemMenuImagem) {
   window.__hfSemMenuImagem = true;
@@ -21,6 +23,9 @@ if (!window.__hfSemMenuImagem) {
       input, textarea, select, [contenteditable='true'], [contenteditable='true'] *, [data-selecionavel], [data-selecionavel] * { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
       /* sem a barrinha de rolagem do lado (que acompanha subindo/descendo), como nos apps (10/11/2026) */
       html, body, body * { scrollbar-width: none; }
+      /* sem o quadro laranja de foco do Android em cima do que foi tocado (print do dono, 14/12/2026: item da barra de baixo) */
+      :focus:not(:focus-visible) { outline: none; }
+      :is(a, button, summary, label, [role='button'], [role='tab'], [tabindex]):focus-visible { outline: none; }
       html::-webkit-scrollbar, body::-webkit-scrollbar, body *::-webkit-scrollbar { display: none; width: 0; height: 0; }
     }`;
   (document.head || document.documentElement).appendChild(css);

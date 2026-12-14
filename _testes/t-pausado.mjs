@@ -83,7 +83,7 @@ await b.locator(".hf-confirma .sim").click();
 await b.waitForSelector("#folhaNegocio.aberta", { timeout: 5000 });
 const com = b.locator("#negTipo a.ng-tipo.comunidade");
 ok(await com.count() === 1 && (await com.getAttribute("href")) === "comunidade.html?novo=doacao", "Comunidade no seletor de tipo, levando a anunciar na Comunidade");
-ok(await b.locator("#negTipo .ng-tipo").count() === 6, "6 cartões no seletor (5 tipos + Comunidade)");
+ok(await b.locator("#negTipo .ng-tipo").count() === 7, "7 cartões no seletor (6 tipos, com o Automotivo, + Comunidade)");
 await b.screenshot({ path: "saida/pausado-tipos.png" });
 
 await db.doc(`usuarios/${U.bruno}`).set({ negocioPrincipal: null }, { merge: true });

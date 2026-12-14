@@ -46,7 +46,7 @@ svg.i.s { width: 16px; height: 16px; }
 .acesso-topo .logo-mini { color: var(--text); text-decoration: none; line-height: 1; display: none; }
 .acesso-topo .logo-mini strong { font-size: 18px; font-weight: 850; }
 .acesso-topo .logo-mini strong span { color: var(--accent); }
-.acesso-topo .voltar { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-weight: 700; font-size: 14px; }
+.acesso-topo .voltar { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 4px; margin-left: -4px; color: var(--muted); font-weight: 700; font-size: 14px; }
 .acesso-topo .voltar:hover { color: var(--text); text-decoration: none; }
 .acesso-conteudo { flex: 1; display: grid; place-items: center; padding: 10px 20px 40px; }
 .cartao-acesso { width: min(460px, 100%); }

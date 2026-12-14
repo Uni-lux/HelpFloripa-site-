@@ -81,7 +81,7 @@ ok(await p.locator(".visor-exp").count() === 0 && await p.locator(".hf-confirma-
 // vinda de outra página do site (Mensagens): um "voltar" volta para lá
 await p.goto(BASE + "mensagens.html"); await p.waitForTimeout(2500);
 await p.evaluate(() => { const a = document.createElement("a"); a.href = "feed.html?post=dcTexto"; a.id = "lk"; a.textContent = "x"; document.body.appendChild(a); });
-await p.locator("#lk").click(); await p.waitForSelector(".visor-exp .post-card", { timeout: 15000 }); await p.waitForTimeout(800);
+await p.evaluate(() => document.getElementById("lk").click()); await p.waitForSelector(".visor-exp .post-card", { timeout: 15000 }); await p.waitForTimeout(800);
 await p.goBack(); await p.waitForTimeout(1500);
 ok(/mensagens\.html/.test(p.url()), "vinda do Mensagens: um voltar volta para lá (" + p.url().replace(BASE, "") + ")");
 await p.goto(BASE + "feed.html?post=naoExiste"); await p.waitForTimeout(4000);

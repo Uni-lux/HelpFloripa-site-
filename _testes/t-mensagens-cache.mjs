@@ -16,10 +16,11 @@ await db.doc(`conversas/${CONV}`).set({ atualizadoEm: FieldValue.serverTimestamp
 const A = await navegador({ mobile: true });
 const p = await entrar(A.ctx, "ana", "mensagens.html");
 const erros = []; p.on("pageerror", (e) => erros.push(e.message));
-await p.waitForSelector('.modos [data-modo="negocios"]'); await p.waitForTimeout(1200);
-await p.locator('.modos [data-modo="negocios"]').tap();
+// Quem não tem negócio vê a conversa com o negócio em Pessoal (a aba Negócios só aparece para quem tem negócio).
+await p.waitForSelector(".modos", { timeout: 20000 }); await p.waitForTimeout(1200);
+if (await p.locator('.modos [data-modo="negocios"]').isVisible()) await p.locator('.modos [data-modo="negocios"]').tap();
 await p.waitForSelector(".conv-item", { timeout: 20000 }); await p.waitForTimeout(600);
-const item = p.locator(".conv-item").first();
+const item = p.locator(".conv-item", { hasText: "Bruno" }).first();
 ok(await item.locator(".conv-nick").count() === 0 && !/@/.test(await item.locator(".conv-nome").textContent()), "sem o @ na lista");
 ok(await item.locator(".conv-nome .selo-v").count() === 1, "selo de verificado ao lado do nome");
 ok(await item.locator(".conv-tipo-ic").count() === 1 && await item.locator(".conv-nome .conv-tipo-nm").count() === 1, "negócio: selinho do tipo na foto + tipo ao lado do nome");
@@ -47,13 +48,14 @@ await db.collection(`conversas/${CONV}/mensagens`).add({ remetenteId: U.bruno, t
 await p.close();
 const p2 = await A.ctx.newPage(); 
 await p2.goto("http://127.0.0.1:5057/mensagens.html");
-await p2.waitForSelector('.modos [data-modo="negocios"]'); await p2.waitForTimeout(1500);
-await p2.locator('.modos [data-modo="negocios"]').tap();
+// Quem não tem negócio vê a conversa com o negócio em Pessoal (a aba Negócios só aparece para quem tem negócio).
+await p2.waitForSelector(".modos", { timeout: 20000 }); await p2.waitForTimeout(1500);
+if (await p2.locator('.modos [data-modo="negocios"]').isVisible()) await p2.locator('.modos [data-modo="negocios"]').tap();
 await p2.waitForSelector(".conv-item", { timeout: 20000 }); await p2.waitForTimeout(800);
 // abrir a conversa com o servidor lento (como na rede 4G ruim)
 await A.ctx.route(/127\.0\.0\.1:8085\/.*Listen\/channel/, async (r) => { await new Promise((ok) => setTimeout(ok, 3500)); r.continue().catch(() => {}); });
 await p2.waitForTimeout(300);
-await p2.locator(".conv-item").first().tap();
+await p2.locator(".conv-item", { hasText: "Bruno" }).first().tap();
 const t0 = Date.now();
 const rapido = await esperar(async () => (await p2.locator(".linha-msg", { hasText: /^antiga 5/ }).count()) === 1, 15000);
 const tempo = Date.now() - t0;

@@ -143,6 +143,9 @@ export async function sairDaConta({ destino = "login.html", antes = null } = {})
 let guardaLigada = false;
 export function guardarSaida() {
   if (guardaLigada || window.top !== window.self) return;
+  // No app do Android o "voltar" da 1ª página manda o app para o fundo, como nos outros apps (MainActivity.ligarVoltar):
+  // sem a pergunta "Sair do Help Floripa?" (lá o site não tem para onde sair e o "Sair" não fazia nada).
+  try { if (window.Capacitor?.isNativePlatform?.()) return; } catch {}
   let deFora = true;
   try { deFora = !document.referrer || new URL(document.referrer).origin !== location.origin; } catch {}
   const jaProtegida = !!history.state?.hfGuarda;

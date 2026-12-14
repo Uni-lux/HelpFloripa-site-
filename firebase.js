@@ -85,14 +85,14 @@ import("./campos.js?v=3").then((m) => m.ligarCampos()).catch((e) => console.warn
 // "Voltar" fecha a janela que está aberta por cima, em vez de sair da página (voltar.js).
 import("./voltar.js?v=20").then((m) => m.ligarVoltar()).catch((e) => console.warn("[Voltar]", e?.message || e));
 // "Voltar" que tiraria a pessoa do site pergunta antes ("Sair do Help Floripa?").
-import("./confirmar.js?v=6").then((m) => m.guardarSaida()).catch((e) => console.warn("[Saída]", e?.message || e));
+import("./confirmar.js?v=7").then((m) => m.guardarSaida()).catch((e) => console.warn("[Saída]", e?.message || e));
 
 // Aviso temporário de manutenção (liga e desliga no próprio manutencao.js).
 // App instalado (PWA): service worker simples (sw.js) — páginas sempre da rede, offline.html sem internet.
 // Service worker (sw.js): guarda no aparelho os arquivos com ?v= (não mudam) e deixa as páginas mais rápidas.
 if ("serviceWorker" in navigator && (location.protocol === "https:" || /^(127\.0\.0\.1|localhost)$/.test(location.hostname)))
   navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch((e) => console.warn("[App]", e?.message || e));
-import("./sem-menu-imagem.js?v=6").catch(() => {});
+import("./sem-menu-imagem.js?v=7").catch(() => {});
 import("./fotos-suaves.js?v=1").catch(() => {}); // fotos entram suaves (brilho até chegar, depois desfocada → nítida)
 import("./manutencao.js?v=1").then((m) => m.avisoManutencao()).catch((e) => console.warn("[Manutenção]", e?.message || e));
 
