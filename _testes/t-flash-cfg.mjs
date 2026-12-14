@@ -32,7 +32,9 @@ ok(await pf.locator("#meuPerfil .pf-mais-flash").count() === 0, "sem o + na foto
 const anel = await pf.locator("#meuPerfil .pf-anel").evaluate((e) => getComputedStyle(e).backgroundImage);
 ok(anel === "none", "sem flash, a foto do perfil não tem anel colorido → " + anel.slice(0, 40));
 const bolinha = await pf.locator("#meuPerfil [data-el=negocios] .vinculo .avatar").first().evaluate((e) => getComputedStyle(e).boxShadow + " | " + getComputedStyle(e).outlineColor);
-ok(!/0, 173, 238|255, 122, 26|47, 191, 113|176, 102, 255/.test(bolinha), "bolinhas de negócio sem flash: borda neutra → " + bolinha.slice(0, 60));
+// Bolinha do negócio: anel fino na cor da classe (pedido do dono, 14/11/2026), nunca o anel em degradê do Flash.
+const fundoAnel = await pf.locator("#meuPerfil [data-el=negocios] .vinculo .avatar").first().evaluate((e) => getComputedStyle(e).backgroundImage + "|" + getComputedStyle(e.parentElement).backgroundImage);
+ok(!/gradient/.test(fundoAnel) && !/(\d+px) 0px 0px (\d{2,})px/.test(bolinha), "bolinhas de negócio sem flash: só o anel fino da classe, sem o degradê do Flash → " + bolinha.slice(0, 60));
 await pf.screenshot({ path: "saida/cfg-perfil-sem-flash.png" });
 await pf.goto(BASE + "feed.html?novoFlash=1"); await pf.waitForTimeout(2500);
 ok(await pf.locator(".flash-criar .flash-cam-ui").count() === 0 && await pf.locator(".flash-criar .flash-escolher").count() === 1, "câmera direto desligada: o criador mostra Câmera/Galeria");
