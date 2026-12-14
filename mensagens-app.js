@@ -5,7 +5,7 @@ import { resumoPresente, emojiPresente, STATUS_PRESENTE, TIPOS_PRESENTE, proximo
 import { textoStatus as statusEntrega, passo as passoEntrega, NOMES_ETAPA as ETAPAS_ENTREGA, expirada as entregaExpirada, reais as reaisEnt } from "./corridas-base.js?v=1";
 import "./sem-menu-imagem.js?v=6";
 import "./fotos-suaves.js?v=1";
-import { definirLeitor, proteger, marcar } from "./protecao.js?v=2";
+import { definirLeitor, proteger, marcar } from "./protecao.js?v=3";
 import { respostaDoPerfil } from "./servidor.js?v=4";
 import { salvarPerfil } from "./funcoes.js?v=3";
 import { docRapido, docsRapido } from "./rapido.js?v=1";
@@ -1931,6 +1931,7 @@ function fecharConversa({ historico = true } = {}) {
   fecharPainelEmoji();
   pararOuvintes();
   ativa = null;
+  protecaoConversa(); // conversa fechada: sem proteção (e sem bloqueio de print no app)
   document.body.classList.remove("chat-aberto");
   $("chatPane").hidden = true;
   $("chatVazio").hidden = false;

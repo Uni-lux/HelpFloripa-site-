@@ -3400,6 +3400,12 @@ chat da equipe).
   **Ícone novo (14/12, pedido dele: "tira as bordas"):** sem a moldura azul de dentro: fundo preto, brilho ciano suave e a
   ponte maior (any 84%, maskable 70%), em icone-*, apple-touch, android-chrome-*, favicon-* e no app; links com `?v=2`
   nas 45 páginas e no manifest (o app instalado troca o ícone sozinho em alguns dias).
+  **Revisão (mesmo PR):** quadro da rede carregando ESCONDIDO ligava o bloqueio (`estaAMostra()` agora lê
+  `__hfGavetaAberta` e a visibilidade dos iframes na hora, confere de 1,5 em 1,5 s enquanto ligado); Explorar (`tilePost`)
+  e Meu diário (social.html: galeria, exposição e visor; `proteger` importado no 2º módulo da página) ganharam a proteção;
+  fechar a conversa desliga; o toque na notificação só é ouvido na janela de cima (rede-app.js na rede); o bloqueio no app
+  vai pelo plugin `TelaSegura` (`TelaSeguraPlugin.java`, `registerPlugin` antes do super.onCreate: o
+  `addJavascriptInterface` só vale na próxima página). `t-salao` "aba Conexões" já falhava antes.
 - **Para depois (pedido dele em 10/12/2026: "anotar pra depois"):** sugestão 6 = medir o desempenho depois de publicar
   (tempo das funções no console, leituras/gravações por dia, custo da 1ª semana, % "Verificado" do App Check); sugestão 7 =
   ligar pagamento automático (Mercado Pago), notificações com o app fechado (push) e TURN das ligações quando ele tiver os

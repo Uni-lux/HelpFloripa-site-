@@ -68,10 +68,12 @@ async function tokenDoApp() {
 }
 
 // Tocar numa notificação do app: abre a página certa (só páginas do próprio site). Uma vez por página, na janela de cima.
+// Só a janela de cima ouve: um quadro (rede.html) pode sumir e a escuta morreria com ele. Na rede.html quem liga é o
+// rede-app.js; nas outras páginas, o firebase.js da própria página.
 export function ligarToqueApp() {
   const P = pluginApp();
   const w = topo();
-  if (!P || w.__hfToqueApp) return;
+  if (!P || w !== window || w.__hfToqueApp) return;
   w.__hfToqueApp = true;
   P.addListener("pushNotificationActionPerformed", (a) => {
     const url = String(a?.notification?.data?.url || "");

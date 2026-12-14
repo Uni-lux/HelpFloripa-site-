@@ -21,6 +21,8 @@ const ponte = () => {
   if (window.top !== window) return; // como no app: só a janela de cima tem a ponte
   window.__chamadas = [];
   window.HFNativo = { telaSegura: (s) => window.__chamadas.push(!!s) };
+  // Como no app: o plugin TelaSegura (vem primeiro); a ponte HFNativo fica de reserva.
+  window.Capacitor = { isNativePlatform: () => true, Plugins: { TelaSegura: { ligar: async ({ ligar }) => { window.__chamadas.push(!!ligar); window.__pelo = "plugin"; } } } };
 };
 const estado = (p) => p.evaluate(() => (window.__chamadas || []).at(-1) === true);
 const esperar = async (p, quer, t = 6000) => { for (let i = 0; i < t / 200; i++) { if ((await estado(p)) === quer) return true; await p.waitForTimeout(200); } return false; };
@@ -32,7 +34,7 @@ const pb = await entrar(B.ctx, "bruno", "feed.html");
 await pb.waitForFunction(() => [...document.querySelectorAll(".post-card")].some((x) => x._post?.id === "papp_ana" && x.classList.contains("hf-prot")), null, { timeout: 20000 }).catch(() => {});
 await pb.evaluate(() => [...document.querySelectorAll(".post-card")].find((x) => x._post?.id === "papp_ana")?.scrollIntoView({ block: "center" }));
 ok(await esperar(pb, true), "Diário: com a foto protegida da Ana na tela, o bloqueio de print liga");
-ok(await pb.evaluate(() => (window.__chamadas || []).filter(Boolean).length) >= 1, "a ponte do Android foi chamada");
+ok(await pb.evaluate(() => (window.__chamadas || []).filter(Boolean).length) >= 1 && await pb.evaluate(() => window.__pelo) === "plugin", "o plugin TelaSegura do app foi chamado");
 // Rola para longe: desliga.
 await pb.evaluate(() => { const c = [...document.querySelectorAll(".post-card")].find((x) => x._post?.id === "papp_ana"); c.style.marginBottom = "4000px"; window.scrollTo(0, c.getBoundingClientRect().bottom + scrollY + 1500); });
 ok(await esperar(pb, false), "Diário: a foto saiu da tela, o bloqueio desliga");
@@ -73,6 +75,27 @@ await pr.evaluate(() => window.__hfShell?.ir("perfil"));
 ok(await esperar(pr, false), "rede: trocou para o Perfil (Diário escondido), desliga");
 await pr.evaluate(() => window.__hfShell?.ir("diario"));
 ok(await esperar(pr, true), "rede: voltou ao Diário, liga de novo");
+
+// 3b) A rede abre no Perfil: o Diário carrega escondido por trás (com a foto protegida) e NÃO pode ligar o bloqueio.
+const R2 = await navegador({ mobile: true, rede: true });
+await R2.ctx.addInitScript(ponte);
+const pr2 = await entrar(R2.ctx, "bruno", "rede.html?aba=perfil");
+let fd2 = null; for (let i = 0; i < 80 && !fd2; i++) { fd2 = pr2.frames().find((f) => /feed\.html/.test(f.url())); if (!fd2) await pr2.waitForTimeout(300); }
+await fd2?.waitForFunction(() => [...document.querySelectorAll(".post-card")].some((x) => x._post?.id === "papp_ana" && x.classList.contains("hf-prot")), null, { timeout: 25000 }).catch(() => {});
+const carregouAtras = await fd2?.evaluate(() => [...document.querySelectorAll(".post-card")].some((x) => x._post?.id === "papp_ana" && x.classList.contains("hf-prot"))).catch(() => false);
+await pr2.waitForTimeout(2500);
+ok(carregouAtras && !(await estado(pr2)), "rede: Diário carregou escondido atrás do Perfil, sem bloqueio");
+await R2.browser.close();
+
+// 3c) Explorar e Meu diário (Salão) também protegem.
+await pb.goto(BASE + "feed.html?aba=explorar");
+await pb.waitForFunction(() => !!document.querySelector(".exp-tile.hf-prot .hf-marca"), null, { timeout: 25000 }).catch(() => {});
+ok(await pb.evaluate(() => !!document.querySelector(".exp-tile.hf-prot .hf-marca")), "Explorar: a foto da Ana na grade tem a marca d'água");
+await db.doc("momentos/papp_m").set({ uid: U.ana, tipo: "foto", foto: "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAAoACgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDFooor7E+RCiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooA//9k=", titulo: "Praia", categoria: "outro", ver: "todos", fixado: true, criadoEm: ts(3), data: "" });
+await pb.goto(BASE + `social.html?uid=${U.ana}`);
+await pb.waitForFunction(() => !!document.querySelector("#galeria .g-tile.hf-prot .hf-marca, #expo .hf-prot .hf-marca"), null, { timeout: 20000 }).catch(() => {});
+ok(await pb.evaluate(() => !!document.querySelector("#galeria .g-tile.hf-prot .hf-marca, #expo .hf-prot .hf-marca")), "Meu diário da Ana: foto com a marca d'água");
+await db.doc("momentos/papp_m").delete();
 
 // 4) Sem a ponte (navegador comum) nada quebra.
 const N = await navegador({ mobile: true });

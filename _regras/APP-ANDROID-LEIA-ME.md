@@ -6,7 +6,7 @@ nova quando muda algo do próprio app, como o ícone, as permissões ou a ponte 
 
 ## Por que Capacitor e não PWABuilder/TWA
 Com o PWABuilder (TWA), o app é só uma janela do Chrome, e o app não consegue ligar o **bloqueio de print**. Com o
-Capacitor, o app tem a ponte `HFNativo.telaSegura`, que o site chama:
+Capacitor, o app tem o plugin próprio `TelaSegura` (com a ponte `HFNativo.telaSegura` de reserva), que o site chama:
 
 - quando aparece na tela uma foto, um vídeo, um flash ou uma conversa de alguém que ligou "Proteger minhas fotos e
   publicações", o app liga o `FLAG_SECURE`. O print e a gravação da tela saem **pretos**, e na lista de apps abertos a
@@ -78,6 +78,7 @@ As do app não precisam dela.
 
 ## Atenção
 - O Claude não conseguiu compilar o app no ambiente dele, porque o kit do Android fica bloqueado lá. O código do
-  Android é pequeno: `MainActivity.java` com a ponte e o `AndroidManifest.xml` com as permissões. Se o Android Studio
+  Android é pequeno: `MainActivity.java`, `TelaSeguraPlugin.java` (bloqueio de print) e o `AndroidManifest.xml` com
+  as permissões. Se o Android Studio
   acusar algum erro, mande o print.
 - A proteção do site (`protecao.js`) já chama a ponte. No navegador comum a ponte não existe, e nada acontece.
