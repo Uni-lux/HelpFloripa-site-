@@ -3360,6 +3360,15 @@ chat da equipe).
   t-gratis-plus, t-saude-comunidade, t-automotivo, t-outra-cat, t-areas-cupom, t-veiculos-presentes, t-insights-neg);
   `t-pausado` (conta 6 cartões, são 7 com o Automotivo) e `t-perto` (Explorar sem Perto) já falhavam antes.
   `vitrine.js?tipo=X&v=80` à mão.
+- **Vigia do App Check (13/12/2026, PR depois do #277, sem regra nova):** App Check em "Monitorando" (13/12: Firestore 38%,
+  Auth 49% verificados, subindo conforme as pessoas abrem a versão nova; NÃO exigir ainda). `app-check-vigia.js` (ligado pelo
+  firebase.js, `appCheck = initializeAppCheck(...)`): pede a prova (`getToken`, 20 s); falhou = avisa a função **`appCheckFalha`**
+  (onCall SEM conferir a prova; functions/appcheck-falhas.js: `servidor_appcheck/{dia de Brasília}` {total, comConta, semConta,
+  app, motivos, paginas ≤40 chaves}, 1 vez por sessão e motivo; ação `ver` só dono/moderação, 14 dias) e, só com o Exigir ligado
+  (`APP_CHECK_EXIGIDO` no firebase.js ou o banco recusa um `getDocFromServer` de `nicknames/__teste_app_check`), recarrega 1 vez
+  (`hf-ac-recarregou` no sessionStorage, a página de cima na rede) e depois mostra `#hfAcAviso` "Atualize o app". Painel →
+  Visão geral → bloco "App Check" (`blocoAppCheck`). Testes: `window.__hfTesteAppCheck = {falhar, exigido}`; `t-appcheck-vigia.mjs`
+  (16, FUNCOES=1). Publicar `functions:appCheckFalha`.
 - **Para depois (pedido dele em 10/12/2026: "anotar pra depois"):** sugestão 6 = medir o desempenho depois de publicar
   (tempo das funções no console, leituras/gravações por dia, custo da 1ª semana, % "Verificado" do App Check); sugestão 7 =
   ligar pagamento automático (Mercado Pago), notificações com o app fechado (push) e TURN das ligações quando ele tiver os

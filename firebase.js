@@ -14,6 +14,10 @@ const CHAVE_APP_CHECK = "6Lf45kMuAAAAANkd9brN8OmQUIO49vJjvTMqj7Dk";
 // Desligado, o site guarda as fotos dentro dos documentos, como hoje. Ligado, tudo o que é novo vai para o Storage.
 const USAR_STORAGE = true;
 
+// "Exigir" do App Check ligado SÓ no Storage (o banco ainda deixa passar)? Troque para true no mesmo dia, para o vigia
+// (app-check-vigia.js) recarregar e mostrar "Atualize o app" a quem falhar. Com o banco no Exigir ele descobre sozinho.
+const APP_CHECK_EXIGIDO = false;
+
 const statusElement = document.getElementById("firebase-status");
 
 function setStatus(message, type = "info") {
@@ -32,9 +36,10 @@ const firebaseConfig = {
 };
 
 const app = initializeApp(firebaseConfig);
+let appCheck = null;
 if (CHAVE_APP_CHECK) {
   try {
-    initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(CHAVE_APP_CHECK), isTokenAutoRefreshEnabled: true });
+    appCheck = initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(CHAVE_APP_CHECK), isTokenAutoRefreshEnabled: true });
   } catch (e) { console.warn("[Firebase] App Check não iniciou:", e); }
 }
 const auth = getAuth(app);
@@ -69,6 +74,11 @@ window.firebaseAuth = auth;
 window.firebaseDb = db;
 console.info("[Firebase] Inicializado com sucesso:", app.name, firebaseConfig.projectId);
 setStatus(`Firebase conectado (${firebaseConfig.projectId})`, "ok");
+
+// Vigia do App Check: sem a prova do site, avisa a equipe e, com o Exigir ligado, recarrega 1 vez e depois mostra
+// "Atualize o app" (app-check-vigia.js).
+if (appCheck || window.__hfTesteAppCheck)
+  import("./app-check-vigia.js?v=1").then((m) => m.vigiarAppCheck(appCheck, { db, exigido: APP_CHECK_EXIGIDO })).catch((e) => console.warn("[App Check]", e?.message || e));
 
 // Listas (<select>) e horários no visual do site, no lugar das janelas do celular (campos.js).
 import("./campos.js?v=3").then((m) => m.ligarCampos()).catch((e) => console.warn("[Campos]", e?.message || e));
