@@ -25,6 +25,15 @@ android {
     }
     // Chave de assinatura da Play Store: só existe na nuvem (segredos do GitHub, decifrada na hora). Nunca no repositório.
     signingConfigs {
+        // Chave FIXA só dos APKs de teste (não é a da Play Store e não é segredo): assim uma versão de teste
+        // instala por cima da outra. Sem ela, cada compilação na nuvem tinha uma assinatura diferente e o
+        // Android recusava ("O app não foi instalado").
+        teste {
+            storeFile file("../../teste.keystore")
+            storePassword "android"
+            keyAlias "teste"
+            keyPassword "android"
+        }
         release {
             if (System.getenv("HF_CHAVE")) {
                 storeFile file(System.getenv("HF_CHAVE"))
@@ -35,6 +44,9 @@ android {
         }
     }
     buildTypes {
+        debug {
+            signingConfig signingConfigs.teste
+        }
         release {
             if (System.getenv("HF_CHAVE")) signingConfig signingConfigs.release
             minifyEnabled true
