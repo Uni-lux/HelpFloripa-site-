@@ -65,7 +65,7 @@ await p.evaluate(() => localStorage.setItem("hf-vt-modo-servicos", "linhas"));
 await p.reload();
 await p.waitForSelector("#vtGrade .linha-cat article", { timeout: 20000 }); await p.waitForTimeout(1200);
 const fila = await p.evaluate(() => [...document.querySelectorAll("#vtGrade .linha-cat")].map((f) => ({ t: f.querySelector(".vt-car-tit")?.textContent || "", l: [...f.querySelectorAll("article")].map((c) => ({ pago: /\bpl-(plus|pro|premium)\b/.test(c.className) })) })).find((f) => /Limpeza/i.test(f.t)));
-ok(fila && fila.l[0].pago && aCada5(fila.l) && fila.l.slice(0, 5).some((x) => !x.pago), `fileira "${fila?.t}": começa por um pagante, 1 a cada 5, sem plano no meio`);
+ok(fila && fila.l[0].pago && aCada5(fila.l) && fila.l.slice(0, 5).some((x) => !x.pago), `fileira "${fila?.t}": começa por um pagante, 1 a cada 5, sem plano no meio → ${(fila?.l || []).slice(0, 15).map((x) => x.pago ? "P" : ".").join("")}`);
 const dest = await p.$$eval(".top-cat .vt-cv", (cs) => cs.length);
 ok(dest > 0, `destaques de cada categoria aparecem (${dest})`);
 await p.screenshot({ path: "saida/relevancia.png" });
