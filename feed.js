@@ -867,7 +867,8 @@ function cartaoPost(post) {
     const t = descricaoPost(corpo, "post-texto" + (soTexto ? " so-texto" : "") + (estilo && estilo !== "simples" ? " " + estilo : "") + (estilo === "simples" ? " simples" : ""), estilo === "citacao" ? 7 : estilo === "destaque" ? 8 : 4);
     if (estilo === "destaque") { const [a, b] = tomDestaque(post.id); t.style.setProperty("--d1", a); t.style.setProperty("--d2", b); t.classList.toggle("menor", corpo.length > 140); }
     c.appendChild(t);
-    if (soTexto) c._texto = t;
+    // Sem foto/vídeo (texto, enquete ou caixa), o texto também aceita o toque duplo (as estrelas da barra acendem).
+    if (!url) c._texto = t;
   }
   if (tags.length) c.appendChild(etiquetasTags(tags));
   // Publicação só de texto: toque duplo no texto dá as 5 estrelas (como na foto).

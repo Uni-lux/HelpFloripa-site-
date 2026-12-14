@@ -60,7 +60,7 @@ await pa.waitForSelector(".foto-grande", { timeout: 3000 }).catch(() => {});
 ok((await pa.locator(".foto-grande .fg-rot").allTextContents())[0] === "Mensagem" && await pa.locator(".foto-grande .fg-lapis").count() === 0, "foto de outra pessoa: Mensagem primeiro, sem lápis");
 await pa.locator(".foto-grande .fg-fechar").click(); await pa.waitForTimeout(400);
 await pa.locator("#ppCabecalho .pf-acoes > .btn.icone").tap(); await pa.waitForTimeout(500);
-ok((await pa.locator("#opcoesCorpo").textContent()).includes("Ver o social"), "⋯: tem \"Ver o social\"");
+ok((await pa.locator("#opcoesCorpo").textContent()).includes("Ver o diário"), "⋯: tem \"Ver o diário\"");
 // Toque duplo no texto: só as estrelas da barra (sem estrelas por cima do texto)
 const pb = await entrar(B.ctx, "bruno", "feed.html?aba=registros");
 await pb.waitForSelector(".post-card", { timeout: 30000 });

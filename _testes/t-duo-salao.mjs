@@ -104,7 +104,7 @@ ok(linhas >= 3 && alt < 80, `conexões em lista compacta (${linhas} linhas, ${Ma
 const primeiro = await p.locator("#rede .pessoa").first().locator(".pe-visto").textContent();
 ok(primeiro === "online", "quem está online vem primeiro (" + primeiro + ")");
 ok(await p.locator("#rede .pe-visto", { hasText: /visto há/ }).count() >= 1, "os outros com \"visto há\"");
-ok(await p.locator("#cuidado .cd").count() === 3 && (await p.locator("#cuidado .cd").first().boundingBox()).height < 64, "Cuidado e proteção em 3 atalhos baixos");
+ok(await p.locator("#cuidado #cdSos").count() === 1 && await p.locator("#cuidado .cd2").count() === 2 && (await p.locator("#cuidado .cd2").first().boundingBox()).height < 90, "Cuidado e proteção: cartão Help + Pets e Presentes");
 await p.screenshot({ path: "saida/social-conexoes.png", fullPage: true });
 ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "Social sem rolagem para o lado");
 
