@@ -10,8 +10,8 @@
 import {
   $, el, icone, fb, eu, dados, numero, toast, erroAmigavel, criarFolha, abrirFolha, fotosDoPost, ms, paraData,
   tempoRelativo, obterPerfil, nomeCidade, ganchos
-} from "./rede.js?v=186";
-import { secaoGrafico, secaoHoras } from "./estatisticas-post.js?v=153";
+} from "./rede.js?v=187";
+import { secaoGrafico, secaoHoras } from "./estatisticas-post.js?v=154";
 import { lerStats, listaDias, somarPeriodo } from "./estat-negocio.js?v=2";
 import { lerPlano, nivelPlano } from "./planos-base.js?v=17";
 

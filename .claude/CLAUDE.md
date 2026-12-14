@@ -3369,6 +3369,17 @@ chat da equipe).
   (`hf-ac-recarregou` no sessionStorage, a página de cima na rede) e depois mostra `#hfAcAviso` "Atualize o app". Painel →
   Visão geral → bloco "App Check" (`blocoAppCheck`). Testes: `window.__hfTesteAppCheck = {falhar, exigido}`; `t-appcheck-vigia.mjs`
   (16, FUNCOES=1). `functions:appCheckFalha` publicada por ele em 14/12/2026 ("Deploy complete!").
+- **Proteção de conteúdo "anti-print" (14/12/2026, PR depois do #278, sem regra nova; função `perfil` precisa de deploy):**
+  pedido dele: opções 1 e 4, só para quem ativar, no site e no app. Configurações → Privacidade → "Proteger minhas fotos e
+  publicações" (`#cfgProtegido`) → `perfis_publicos.protegido` (bool) pela função `perfil` (`salvar {protegido}`) + `dados.protegido`
+  no rede.js. `protecao.js` (sem deps): `definirLeitor({nick, nome})` (o @ de quem VÊ, rede.js no `montar` e mensagens-app),
+  `proteger(bloco, {midias, ativo})` (classe `.hf-prot` = some na impressão `@media print`, aviso no `body::before`; Ctrl/Cmd+P e
+  Ctrl/Cmd+S avisam `.hf-prot-aviso`) e `marcar(el)` (span `.hf-marca` com SVG repetido "@nick · dd/mm" + "Help Floripa ·
+  protegido", `pointer-events: none`). rede.js `protegerSe(uid, bloco, midias)` (lê o perfil, nunca no próprio). Ligado em: Diário/
+  Explorar (`cartaoPost`: foto, vídeo, texto com imagem), perfil de outra pessoa (capa com marca, foto fora da impressão; grade;
+  prévia ao segurar; lista de publicações; foto grande), Flash (visor: `quadro` + marca no `palco`), Vídeos (reels) e Mensagens
+  (`protecaoConversa`: `#msgs` fora da impressão, fotos/vídeos da outra pessoa com marca, visualizador sem "Baixar" e com marca;
+  vídeos com `controlslist=nodownload`). Print da tela não dá para bloquear no navegador (dito na tela). Teste `t-protecao.mjs` (19).
 - **Para depois (pedido dele em 10/12/2026: "anotar pra depois"):** sugestão 6 = medir o desempenho depois de publicar
   (tempo das funções no console, leituras/gravações por dia, custo da 1ª semana, % "Verificado" do App Check); sugestão 7 =
   ligar pagamento automático (Mercado Pago), notificações com o app fechado (push) e TURN das ligações quando ele tiver os

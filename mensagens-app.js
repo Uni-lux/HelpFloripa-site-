@@ -5,6 +5,7 @@ import { resumoPresente, emojiPresente, STATUS_PRESENTE, TIPOS_PRESENTE, proximo
 import { textoStatus as statusEntrega, passo as passoEntrega, NOMES_ETAPA as ETAPAS_ENTREGA, expirada as entregaExpirada, reais as reaisEnt } from "./corridas-base.js?v=1";
 import "./sem-menu-imagem.js?v=6";
 import "./fotos-suaves.js?v=1";
+import { definirLeitor, proteger, marcar } from "./protecao.js?v=1";
 import { respostaDoPerfil } from "./servidor.js?v=4";
 import { salvarPerfil } from "./funcoes.js?v=3";
 import { docRapido, docsRapido } from "./rapido.js?v=1";
@@ -1891,6 +1892,7 @@ async function abrirConversa(id, { historico = true } = {}) {
   limparNosConversa();
   limiteMsgs = MSGS_INICIAIS; temMaisMsgs = false; voltarAoPonto = null;
   perfilOutroAtual = {}; // não herda o status da conversa anterior
+  protecaoConversa();
   $("faixaAtend").classList.remove("aberta");
   primeiraRender = true;
   novasAbaixo = 0;
@@ -2115,6 +2117,7 @@ function ouvirPresenca() {
   pararPresenca = fb.onSnapshot(fb.doc(fb.db, "perfis_publicos", ativa.outroId), (s) => {
     if (!ativa || ativa.id !== id) return;
     perfilOutroAtual = s.exists() ? s.data() : {};
+    protecaoConversa();
     if (perfilOutroAtual.nome) {
       ativa.nome = perfilOutroAtual.nome;
       $("topNome").textContent = nomeCurto(perfilOutroAtual.nome); $("topNome").title = perfilOutroAtual.nome;
@@ -2547,6 +2550,7 @@ function criarLinhaMensagem(m, data, primeira) {
       const v = document.createElement("video");
       v.src = url; v.controls = true; v.playsInline = true; v.preload = "metadata";
       bolha.appendChild(v);
+      if (!minha) protegerBolha(bolha);
     } else if (m.tipoArquivo === "audio") {
       bolha.appendChild(criarAudioMsg(m, url));
       bolha.classList.remove("so-midia");
@@ -2566,8 +2570,9 @@ function criarLinhaMensagem(m, data, primeira) {
       img.src = url;
       img.alt = "Foto enviada";
       img.loading = "lazy";
-      img.addEventListener("click", (e) => { e.stopPropagation(); abrirVisualizador(url); });
+      img.addEventListener("click", (e) => { e.stopPropagation(); abrirVisualizador(url, !minha); });
       bolha.appendChild(img);
+      if (!minha) protegerBolha(bolha);
     }
   }
 
@@ -2803,7 +2808,7 @@ function abrirMenuMensagem(m, x, y) {
     !m.pendente && { rotulo: fixadaAqui ? "Desafixar" : "Fixar no topo", icone: "pin", acao: () => fixarMensagem(fixadaAqui ? null : m) },
   ].filter(Boolean);
   if (m.texto) opcoes.push({ rotulo: "Copiar texto", icone: "copiar", acao: () => copiar(m.texto) });
-  if (m.tipoArquivo === "imagem" && urlSegura(m.arquivoUrl)) opcoes.push({ rotulo: "Ver foto", icone: "imagem", acao: () => abrirVisualizador(m.arquivoUrl) });
+  if (m.tipoArquivo === "imagem" && urlSegura(m.arquivoUrl)) opcoes.push({ rotulo: "Ver foto", icone: "imagem", acao: () => abrirVisualizador(m.arquivoUrl, !minha) });
   if (minha && !m.pendente && podeEditar(m) && podeMexer(m.criadoEm)) opcoes.push({ rotulo: "Editar", icone: "lapis", acao: () => editarMensagem(m) });
   if (m.editadaEm && Array.isArray(m.edicoes) && m.edicoes.length) opcoes.push({ rotulo: "Ver original", icone: "relogio", acao: () => verEdicoesHF({ atual: m.texto || "", editadaEm: m.editadaEm, edicoes: m.edicoes }) });
   if (!m.pendente) opcoes.push({ rotulo: "Apagar", icone: "lixo", perigo: true, acao: () => perguntarApagar(m) });
@@ -4732,13 +4737,35 @@ function cartaoChamada(c, minha) {
 }
 
 // ======================================================
+// Proteção de conteúdo (protecao.js): a outra pessoa ligou "Proteger minhas fotos e publicações" → a conversa some ao
+// imprimir e as fotos/vídeos dela ganham a marca d'água com o seu @.
+// ======================================================
+function outroProtege() { return perfilOutroAtual?.protegido === true; }
+function protegerBolha(bolha) {
+  if (!outroProtege()) return;
+  definirLeitor({ nick: meuPerfil.nickname, nome: meuPerfil.nome || eu?.displayName });
+  marcar(bolha);
+  bolha.querySelector("video")?.setAttribute("controlslist", "nodownload");
+}
+function protecaoConversa() {
+  const sim = !!ativa && outroProtege();
+  if (sim) definirLeitor({ nick: meuPerfil.nickname, nome: meuPerfil.nome || eu?.displayName });
+  proteger($("msgs"), { ativo: sim });
+  document.querySelectorAll("#msgs .bolha.midia").forEach((b) => { if (!b.closest(".minha") && b.querySelector("img.foto, video")) marcar(b, sim); });
+}
+
+// ======================================================
 // Visualizador de fotos
 // ======================================================
-function abrirVisualizador(url) {
+function abrirVisualizador(url, doOutro = false) {
   const segura = urlSegura(url);
   if (!segura) return;
   $("visualizadorImg").src = segura;
   $("visualizadorBaixar").href = segura;
+  // Foto de quem protege o conteúdo: marca d'água com o seu @ e sem o botão de baixar.
+  const prot = doOutro && outroProtege();
+  $("visualizadorBaixar").hidden = prot;
+  proteger($("visualizador"), { midias: [$("visualizador")], ativo: prot });
   $("visualizador").hidden = false;
   $("visualizadorFechar").focus();
 }

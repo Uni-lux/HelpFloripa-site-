@@ -30,6 +30,7 @@ import { palavrasBusca } from "./pessoas.js?v=6"; // o sino abre o painel de not
 import { registrarGosto, PESO } from "./gosto.js?v=2";
 import { confirmarHF } from "./confirmar.js?v=6";
 import { seletorDuracao, fimEscolhido, fimDaEnquete, encerrada, faltaTexto, dataCurta, resumoResultado, guardarInfoEnquete, enquetesEncerradas, textoEnqueteFim, linhaChave, MAX_PUB_MIN, lerContasEnquete, resultadoFinal, sortearFatia, pedacoDaEnquete } from "./enquetes.js?v=7";
+import { definirLeitor, proteger, ehProtegido } from "./protecao.js?v=1";
 import "./sem-menu-imagem.js?v=6"; // segurar a foto não abre o menu de baixar/compartilhar
 import "./fotos-suaves.js?v=1"; // fotos entram suaves
 import { formatarTexto, organizarHashtags, hashtagsDe, limparTitulo, partesDoTexto, MAX_TITULO, MAX_TAGS, MAX_TAG_LEN } from "./texto-pub.js?v=3";
@@ -396,6 +397,17 @@ export function obterPerfil(uid) {
   if (!perfis.has(uid)) perfis.set(uid, (uid === eu?.uid ? fb.getDoc(fb.doc(fb.db, "perfis_publicos", uid)) : docComValidade(fb, ["perfis_publicos", uid], 30 * 60000)).then((s) => (s.exists() ? s.data() : {})).catch(() => ({})));
   return perfis.get(uid);
 }
+// Conteúdo de outra pessoa que ligou "Proteger minhas fotos e publicações": some ao imprimir e ganha a marca d'água
+// com o @ de quem vê (protecao.js). `midias` = onde vai a marca d'água (elemento, lista ou função que devolve).
+export function protegerSe(uid, bloco, midias) {
+  if (!uid || !bloco || uid === eu?.uid) return Promise.resolve(false);
+  return obterPerfil(uid).then((p) => {
+    if (!ehProtegido(p)) return false;
+    proteger(bloco, { midias: typeof midias === "function" ? midias() : midias });
+    return true;
+  }).catch(() => false);
+}
+export { proteger, ehProtegido };
 // Roda fn uma vez, quando o elemento chega perto da tela (contadores de cada publicação
 // só são lidos para o que a pessoa realmente vê).
 const vigiaTela = "IntersectionObserver" in window ? new IntersectionObserver((itens) => itens.forEach((i) => {
@@ -465,6 +477,9 @@ export async function iniciarRede({ sincronizar = false } = {}) {
     const RESERVA_DUO = { gaveta: "clicavel", "gaveta-fixa": "foto", rosa: "foto" };
     if (pub.duoCapa && RESERVA_DUO[dados.duoCapa] !== pub.duoCapa) dados.duoCapa = pub.duoCapa;
     if (!dados.nickname && pub.nickname) dados.nickname = pub.nickname;
+    // Proteção de conteúdo (protecao.js): a opção da pessoa e o @ dela para a marca d'água no que ela vê dos outros.
+    dados.protegido = pub.protegido === true;
+    definirLeitor({ nick: dados.nickname, nome: dados.nome });
     return pub;
   };
   const gravacoes = (snap, pubSnap, pub) => {
@@ -1651,7 +1666,7 @@ export async function verRespostasCaixa(item, alvo, aoMudar) {
       acao("chat", "Responder", () => responderNoChat(r.uid, cartaoRespostaCaixa(item.caixa, r, alvo)));
     }
     // Pôr a resposta no seu flash (como no Instagram): pergunta + resposta, sem o nome de quem respondeu.
-    acao("raio", "No flash", () => import("./stories.js?v=158").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
+    acao("raio", "No flash", () => import("./stories.js?v=159").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
     acao("lixo", "Apagar", async () => {
       if (!(await confirmarHF({ titulo: "Apagar esta resposta?", texto: "Ela some da sua caixa de perguntas.", ok: "Apagar", icone: "lixo" }))) return;
       try { await fb.deleteDoc(fb.doc(fb.db, "caixa_respostas", r.id)); todas = todas.filter((x) => x.id !== r.id); pintarNums(); pintarLista(); aoMudar?.(); } catch (e) { toast("Não foi possível apagar: " + erroAmigavel(e)); }
@@ -2479,7 +2494,7 @@ export const linkPublicacao = (post) => `${location.origin}${location.pathname.r
 // Compartilhar: no seu flash (como no Instagram), pelo Mensagens ou o link (outros apps).
 export async function compartilharPublicacao(post) {
   abrirOpcoes("Compartilhar", [
-    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", sub: "Com o crédito e o link para a publicação", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=158").then((m) => m.compartilharNoFlash(post)); } },
+    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", sub: "Com o crédito e o link para a publicação", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=159").then((m) => m.compartilharNoFlash(post)); } },
     { rotulo: "Enviar pelo Mensagens", sub: "Para quem você conversa ou segue", icone: "enviar", fn: () => enviarParaAmigos(post) },
     { rotulo: "Compartilhar link", sub: "WhatsApp, Instagram e outros apps", icone: "compartilhar", fn: () => compartilharLink(post) }
   ]);

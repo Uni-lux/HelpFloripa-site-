@@ -9,7 +9,7 @@ import {
   $, pintarAvatar, toast, erroAmigavel, abrirFolha, fecharFolha, abrirLista, config, salvarConfig, aplicarTema,
   fb, authFns, eu, refUsuario, dados, perfis, meusBloqueios, restritos, obterPerfil, linhaPessoa,
   desbloquear, alternarRestricao, marcarPresenca, iniciarRede, montarBarraRede, pintarBarraRede, ouvirAvisos, salvarPrivacidadeConta, confirmarHF, abrirOpcoes
-} from "./rede.js?v=186";
+} from "./rede.js?v=187";
 import { MOTIVOS_DESATIVAR, desativarConta, pedirExclusao, reautenticar, provedor } from "./conta.js?v=17";
 import { camposEndereco, textoCidade } from "./endereco.js?v=1";
 import { salvarPerfil } from "./funcoes.js?v=3";
@@ -35,6 +35,7 @@ function pintarConfig() {
   $("cfgOnline").checked = config.mostrarOnline !== false;
   $("cfgSons").checked = config.sons !== false;
   $("cfgLeitura").checked = config.confirmacaoLeitura !== false;
+  $("cfgProtegido").checked = dados.protegido === true;
   // Gênero (privado: ninguém vê; só decide se a pessoa está no público de uma publicação com filtro de gênero)
   const gen = ["f", "m", "o"].includes(dados.genero) ? dados.genero : "";
   document.querySelectorAll("#cfgGenero [data-valor]").forEach((b) => b.classList.toggle("on", b.dataset.valor === gen));
@@ -82,11 +83,11 @@ document.querySelectorAll("#cfgComenta [data-valor]").forEach((b) => b.addEventL
   try { await fb.setDoc(refUsuario, { diarioConfig: { quemComenta: v } }, { merge: true }); toast("Salvo: vale para as próximas publicações"); }
   catch (e) { toast("Não foi possível salvar: " + erroAmigavel(e)); }
 }));
-$("cfgFlash").addEventListener("click", () => import("./stories.js?v=158").then((m) => {
+$("cfgFlash").addEventListener("click", () => import("./stories.js?v=159").then((m) => {
   m.abrirConfigFlash();
   const f = $("folhaLista"); const volta = () => { f?.removeEventListener("fechada", volta); setTimeout(pintarConfig, 60); }; f?.addEventListener("fechada", volta);
 }));
-$("cfgInsights").addEventListener("click", () => import("./insights.js?v=150").then((m) => m.abrirInsights()));
+$("cfgInsights").addEventListener("click", () => import("./insights.js?v=151").then((m) => m.abrirInsights()));
 $("cfgGosto").addEventListener("click", async () => {
   if (!await confirmarHF({ titulo: "Recomeçar o seu Principais?", texto: "O Diário esquece o que aprendeu sobre o seu gosto neste aparelho e volta a mostrar o que está em alta.", ok: "Recomeçar", icone: "alerta", cor: "normal" })) return;
   try { localStorage.removeItem("hf-gosto"); } catch {}
@@ -94,7 +95,7 @@ $("cfgGosto").addEventListener("click", async () => {
 });
 
 // Verificação: tela completa (verificacao.js) com situação, requisitos e o pedido em passos.
-function solicitarVerificacao() { import("./verificacao.js?v=144").then((m) => m.abrirVerificacao({ aoMudar: pintarConfig })); }
+function solicitarVerificacao() { import("./verificacao.js?v=145").then((m) => m.abrirVerificacao({ aoMudar: pintarConfig })); }
 
 async function abrirContas(tipo) {
   const bloqueados = tipo === "bloqueados";
@@ -134,6 +135,16 @@ async function salvarPrivacidade() {
 $("cfgOnline").addEventListener("change", () => { config.mostrarOnline = $("cfgOnline").checked; marcarPresenca(); salvarPrivacidade(); });
 $("cfgSons").addEventListener("change", () => { config.sons = $("cfgSons").checked; salvarConfig(); });
 $("cfgLeitura").addEventListener("change", () => { config.confirmacaoLeitura = $("cfgLeitura").checked; salvarPrivacidade(); });
+// Proteger minhas fotos e publicações (protecao.js): fica no perfil público, gravado pelo servidor (functions/perfil.js).
+$("cfgProtegido").addEventListener("change", async () => {
+  const valor = $("cfgProtegido").checked, antes = dados.protegido === true;
+  dados.protegido = valor;
+  try {
+    await salvarPerfil({ protegido: valor });
+    perfis.delete(eu.uid);
+    toast(valor ? "Proteção ligada: suas fotos aparecem com o @ de quem vê" : "Proteção desligada");
+  } catch (err) { dados.protegido = antes; pintarConfig(); toast("Não foi possível salvar: " + erroAmigavel(err)); }
+});
 $("cfgBloqueados").addEventListener("click", () => abrirContas("bloqueados"));
 $("cfgRestritos").addEventListener("click", () => abrirContas("restritos"));
 $("cfgSocialVis").addEventListener("click", async (e) => {

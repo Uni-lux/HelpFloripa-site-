@@ -14,7 +14,8 @@ import {
   salvarImagem, mandarMensagem, ganchos, confirmarHF, nomeCidade, blocoEnquete, refUsuario, podeMarcar, registrarEnquete, blocoCaixa,
   fotosDoPost, urlSegura, lerResumosEstrelas, escolherLocal as escolherLugar, CORES_FIG, temaFig, comMencoes, uidsMencionados,
   responderNoChat, cartaoRespostaCaixa, fecharFolha, ajudaPublico, votosDaEnquete
-} from "./rede.js?v=186";
+, proteger, ehProtegido
+} from "./rede.js?v=187";
 import { FILTROS, semFiltro, aplicarFiltro, imagemFiltrada, FiltroGL } from "./filtros-foto.js?v=3";
 import { lerPlano, nivelPlano } from "./planos-base.js?v=17";
 import { combinaPublico, leitorDe, temPublico, resumoPublico, publicoParaGravar } from "./publico-alvo.js?v=1";
@@ -4522,6 +4523,9 @@ function abrirVisor(uidInicial, { so = false, aoFechar = null, comecarEm = null,
       animarBarra(dur);
       timer = setTimeout(proximo, dur);
     }
+    // Quem protege o conteúdo (protecao.js): marca d'água com o seu @ por cima do flash e fora da impressão.
+    proteger(quadro, { midias: [palco], ativo: false });
+    if (!meu && s.autorId) obterPerfil(s.autorId).then((pp) => { if (atual() === s && ehProtegido(pp)) proteger(quadro, { midias: [palco] }); }).catch(() => {});
     // Já carrega o próximo (troca sem piscar).
     const prox = lista[si + 1] || mapa.get(ordem[ai + 1])?.[0];
     if (prox && prox.tipo !== "video") { const pre = new Image(); pre.src = prox.midia; }
