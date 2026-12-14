@@ -101,10 +101,21 @@ As do app não precisam dela.
 ## O que muda no app em relação ao site
 - Login, Mensagens, ligações, Flash, câmera, localização, pagamentos com Pix e todo o resto funcionam como no site.
 - Notificações: pelo Android (veja acima), não pelo navegador.
+- **Correções de 14/12/2026 (precisam do app NOVO instalado; algumas já valem no app antigo):**
+  - Barras do celular na cor do site: a página não passa mais por baixo do relógio nem dos botões do Android
+    (`MainActivity.recuarDasBarras` + plugin `Barras`, o site manda a cor pelo `app-barras.js`). No app antigo o site já
+    acerta a cor dos ícones (escuros no tema claro).
+  - Voltar do Android: volta no site (janela aberta, aba, página); na 1ª página o app vai para o fundo, sem fechar
+    (`ligarVoltar`). Antes o 1º voltar FECHAVA o app.
+  - Baixar arquivos (planilhas, "Baixar meus dados", QR, "Salvar foto", notas): vão para Downloads/Galeria, pasta
+    "Help Floripa". Compartilhar abre o "Compartilhar" do Android (plugin `HFApp` + `app-nativo.js`).
+  - Letra: acompanha o "Tamanho da fonte" do Android só até 110% (acima disso as telas quebravam).
+  - Sem o quadro laranja de foco ao tocar (já vale no app antigo).
 
 ## Atenção
 - O Claude não conseguiu compilar o app no ambiente dele, porque o kit do Android fica bloqueado lá. O código do
-  Android é pequeno: `MainActivity.java`, `TelaSeguraPlugin.java` (bloqueio de print) e o `AndroidManifest.xml` com
-  as permissões. Se o Android Studio
+  Android é pequeno: `MainActivity.java`, `TelaSeguraPlugin.java` (bloqueio de print), `BarrasPlugin.java` (cor das
+  barras), `HFAppPlugin.java` (baixar e compartilhar) e o `AndroidManifest.xml` com as permissões. A compilação é
+  conferida pelo GitHub Actions a cada envio. Se o Android Studio
   acusar algum erro, mande o print.
 - A proteção do site (`protecao.js`) já chama a ponte. No navegador comum a ponte não existe, e nada acontece.
