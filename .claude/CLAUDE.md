@@ -3368,7 +3368,44 @@ chat da equipe).
   (`APP_CHECK_EXIGIDO` no firebase.js ou o banco recusa um `getDocFromServer` de `nicknames/__teste_app_check`), recarrega 1 vez
   (`hf-ac-recarregou` no sessionStorage, a página de cima na rede) e depois mostra `#hfAcAviso` "Atualize o app". Painel →
   Visão geral → bloco "App Check" (`blocoAppCheck`). Testes: `window.__hfTesteAppCheck = {falhar, exigido}`; `t-appcheck-vigia.mjs`
-  (16, FUNCOES=1). Publicar `functions:appCheckFalha`.
+  (16, FUNCOES=1). `functions:appCheckFalha` publicada por ele em 14/12/2026 ("Deploy complete!").
+- **Proteção de conteúdo "anti-print" (14/12/2026, PR depois do #278, sem regra nova; função `perfil` precisa de deploy):**
+  pedido dele: opções 1 e 4, só para quem ativar, no site e no app. Configurações → Privacidade → "Proteger minhas fotos e
+  publicações" (`#cfgProtegido`) → `perfis_publicos.protegido` (bool) pela função `perfil` (`salvar {protegido}`) + `dados.protegido`
+  no rede.js. `protecao.js` (sem deps): `definirLeitor({nick, nome})` (o @ de quem VÊ, rede.js no `montar` e mensagens-app),
+  `proteger(bloco, {midias, ativo})` (classe `.hf-prot` = some na impressão `@media print`, aviso no `body::before`; Ctrl/Cmd+P e
+  Ctrl/Cmd+S avisam `.hf-prot-aviso`) e `marcar(el)` (span `.hf-marca` com SVG repetido "@nick · dd/mm" + "Help Floripa ·
+  protegido", `pointer-events: none`). rede.js `protegerSe(uid, bloco, midias)` (lê o perfil, nunca no próprio). Ligado em: Diário/
+  Explorar (`cartaoPost`: foto, vídeo, texto com imagem), perfil de outra pessoa (capa com marca, foto fora da impressão; grade;
+  prévia ao segurar; lista de publicações; foto grande), Flash (visor: `quadro` + marca no `palco`), Vídeos (reels) e Mensagens
+  (`protecaoConversa`: `#msgs` fora da impressão, fotos/vídeos da outra pessoa com marca, visualizador sem "Baixar" e com marca;
+  vídeos com `controlslist=nodownload`). Print da tela não dá para bloquear no navegador (dito na tela). Teste `t-protecao.mjs` (19).
+  **App do Android (mesmo PR #279, pedido dele: "vou colocar na Play"):** `app-android/` (Capacitor 9.2, fora do Jekyll):
+  WebView que abre `https://helpfloripa.com.br/index.html?origem=app` (`capacitor.config.json`, id `br.com.helpfloripa.app`),
+  `MainActivity.java` com a ponte `HFNativo.telaSegura(bool)` = FLAG_SECURE (print e gravação saem pretos), permissões de
+  câmera/microfone/localização, ícones e tela de abertura com a ponte em neon. protecao.js: cada bloco `.hf-prot` é observado
+  (IntersectionObserver); conteúdo protegido À VISTA = pede o bloqueio à janela de cima (`top.__hfTelaSegura`, junta os
+  quadros da rede.html; quadro escondido `hf:gaveta` não conta), sai da tela = desliga em 350 ms; também aceita o plugin
+  `Capacitor.Plugins.PrivacyScreen`; `ehAppNativo()`. NÃO usar PWABuilder/TWA (não bloqueia print). Não compilado aqui
+  (dl.google.com bloqueado): ele compila no Android Studio (`_regras/APP-ANDROID-LEIA-ME.md`). Push no app = etapa à parte
+  (`@capacitor/push-notifications` + google-services.json). Teste `t-protecao-app.mjs` (12, ponte de mentira).
+  **Notificações no app (mesmo PR #279):** push.js: dentro do app (`top.Capacitor.isNativePlatform()` + plugin
+  `PushNotifications`) não precisa da `PUSH_VAPID`: pede a permissão do Android, cria os canais mensagens/chamadas/geral,
+  token com `tipo: "android"` (`ehApp`, `tokenDoApp`, `ligarToqueApp` = tocar abre a página, só `algo.html?...` do site;
+  ligado pelo firebase.js em toda página do app). functions/push.js: `separarTokens` + `corpoAndroid` (notification +
+  android.channelId/priority/ttl, ícone `ic_stat_hf`); avisarPush manda os 2 envios separados (emulador grava `alvo`).
+  App: `@capacitor/push-notifications` 9.0.2, POST_NOTIFICATIONS, meta-data do ícone/cor/canal. Falta ele:
+  `google-services.json` (Adicionar app Android no Firebase) e deploy das funções push (`_regras/APP-ANDROID-LEIA-ME.md`).
+  Teste `t-push-app.mjs` (15; zera `push_estado` da Ana, senão o limite de 5 min de seguidor falha o `t-push`).
+  **Ícone novo (14/12, pedido dele: "tira as bordas"):** sem a moldura azul de dentro: fundo preto, brilho ciano suave e a
+  ponte maior (any 84%, maskable 70%), em icone-*, apple-touch, android-chrome-*, favicon-* e no app; links com `?v=2`
+  nas 45 páginas e no manifest (o app instalado troca o ícone sozinho em alguns dias).
+  **Revisão (mesmo PR):** quadro da rede carregando ESCONDIDO ligava o bloqueio (`estaAMostra()` agora lê
+  `__hfGavetaAberta` e a visibilidade dos iframes na hora, confere de 1,5 em 1,5 s enquanto ligado); Explorar (`tilePost`)
+  e Meu diário (social.html: galeria, exposição e visor; `proteger` importado no 2º módulo da página) ganharam a proteção;
+  fechar a conversa desliga; o toque na notificação só é ouvido na janela de cima (rede-app.js na rede); o bloqueio no app
+  vai pelo plugin `TelaSegura` (`TelaSeguraPlugin.java`, `registerPlugin` antes do super.onCreate: o
+  `addJavascriptInterface` só vale na próxima página). `t-salao` "aba Conexões" já falhava antes.
 - **Para depois (pedido dele em 10/12/2026: "anotar pra depois"):** sugestão 6 = medir o desempenho depois de publicar
   (tempo das funções no console, leituras/gravações por dia, custo da 1ª semana, % "Verificado" do App Check); sugestão 7 =
   ligar pagamento automático (Mercado Pago), notificações com o app fechado (push) e TURN das ligações quando ele tiver os

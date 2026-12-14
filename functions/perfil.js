@@ -2,7 +2,7 @@
 // "online agora" (ultimoAcesso) e apagar o próprio perfil junto com o @ (excluir a conta); o resto passa por aqui.
 //
 //   salvar     { nome?, bio?, cidade?, uf?, cidadeIbge?, fotoPerfil?, fotoCapa?, nickname?, socialVisibilidade?,
-//                duoCapa?, atendimento? }
+//                duoCapa?, atendimento?, protegido? }
 //              Só os campos enviados mudam. Cria o perfil se ainda não existe (cadastro: nome e @ obrigatórios).
 //              Trocar o @ reserva o novo e libera o antigo NA MESMA gravação. As palavras da busca (busca) são
 //              calculadas aqui, do nome e do @. O tempo de resposta do atendimento é do servidor (não vem do site).
@@ -119,6 +119,11 @@ async function salvar(db, auth, d) {
     if (d.duoCapa !== undefined) {
       if (!DUO.includes(d.duoCapa)) throw erro("invalid-argument", "Opção do duo inválida.");
       novo.duoCapa = d.duoCapa;
+    }
+    // Proteger minhas fotos e publicações (protecao.js): marca d'água com o @ de quem vê e fora da impressão.
+    if (d.protegido !== undefined) {
+      if (typeof d.protegido !== "boolean") throw erro("invalid-argument", "Opção de proteção inválida.");
+      novo.protegido = d.protegido;
     }
     if (d.atendimento !== undefined) novo.atendimento = atendimentoOk(d.atendimento, atual.atendimento);
 

@@ -1,0 +1,18 @@
+{
+  "name": "help-floripa-app",
+  "private": true,
+  "version": "1.0.0",
+  "description": "App do Help Floripa para Android (Play Store): abre o site https://helpfloripa.com.br numa WebView e bloqueia o print quando há conteúdo protegido na tela.",
+  "scripts": {
+    "sync": "cap sync android",
+    "abrir": "cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.2.0",
+    "@capacitor/core": "9.2.0",
+    "@capacitor/push-notifications": "^9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.0"
+  }
+}

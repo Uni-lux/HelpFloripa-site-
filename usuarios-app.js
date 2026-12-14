@@ -8,7 +8,8 @@ import {
   removerSeguidor, bloquear, desbloquear, alternarRestricao, compartilharPerfil,
   barraInteracao, montarComentarios, abrirCompositor, montarBarraRede, pintarBarraRede, ouvirAvisos, editarImagem, conferirEmail,
   fotosDoPost, carrosselFotos, idsSalvos, listaColecoes, gravarColecoes, novaColecao, escolherColecao, alternarSalvo, contadorEstrelas, silenciado, alternarSilenciar, marcarVista, definirOrigem, lerResumosEstrelas, contarComentarios, blocoEnquete, blocoCaixa, atualizarMinhasPublicacoes, apagarFlashesDaPublicacao
-} from "./rede.js?v=186";
+, protegerSe, proteger
+} from "./rede.js?v=189";
 import { buscarPessoas } from "./pessoas.js?v=6";
 import { abrirDenuncia } from "./denuncias.js?v=7";
 import { camposEndereco, textoCidade } from "./endereco.js?v=1";
@@ -18,8 +19,8 @@ import { lerLinks, pintarLinks, pintarProfissao, gravarLinks, esquecerLinks, mon
 import { abrirDetalhe as abrirPerfilNegocio, prepararConversa } from "./vitrine.js?v=109";
 import { anelNegocio, esquecerFlashesNegocio } from "./flash-negocio.js?v=24";
 import { semPausados } from "./planos-base.js?v=17";
-import { anelNoPerfil, novoFlash, voltarAoFlash, novoDestaque, abrirArquivo, editarDestaquePorId } from "./stories.js?v=158";
-import { abrirVerificacao, explicarSelo } from "./verificacao.js?v=144";
+import { anelNoPerfil, novoFlash, voltarAoFlash, novoDestaque, abrirArquivo, editarDestaquePorId } from "./stories.js?v=161";
+import { abrirVerificacao, explicarSelo } from "./verificacao.js?v=147";
 import { completarGuardados, apagarComGuardado, motivoTexto } from "./guardar.js?v=1";
 import { partesDoTexto, rodapeHashtags } from "./texto-pub.js?v=3";
 import { lerModoDuo } from "./duo-modo.js?v=7";
@@ -117,6 +118,14 @@ function preencherCabecalho(h, p, { posts = 0, seguidores = 0, seguindo = 0 } = 
   bio.textContent = p.bio || "";
   bio.classList.remove("vazia");
   bio.hidden = !p.bio;
+  // Perfil de quem protege o conteúdo: capa com a marca d'água e capa/foto fora da impressão (e tira de quem não protege).
+  if (h !== meuCab) {
+    const capa = h.el("capa"), avt = h.el("avatar");
+    protegerSe(p.uid, capa, [capa]).then((sim) => {
+      if (sim) proteger(avt);
+      else { proteger(capa, { midias: [capa], ativo: false }); proteger(avt, { ativo: false }); }
+    });
+  }
   h.stat("posts").querySelector(".num").textContent = numero(posts);
   h.stat("seguidores").querySelector(".num").textContent = numero(seguidores);
   h.stat("seguindo").querySelector(".num").textContent = numero(seguindo);
@@ -239,7 +248,7 @@ async function personalizarPerfil() {
 }
 
 function abrirInsightsPerfil() {
-  import("./insights.js?v=150").then((m) => m.abrirInsights()).catch((e) => toast("Não foi possível abrir as estatísticas: " + erroAmigavel(e)));
+  import("./insights.js?v=153").then((m) => m.abrirInsights()).catch((e) => toast("Não foi possível abrir as estatísticas: " + erroAmigavel(e)));
 }
 
 // ======================================================
@@ -297,6 +306,7 @@ function abrirFotoGrande({ uid, p, proprio }) {
     b.addEventListener("click", fn);
     barra.appendChild(b);
   });
+  if (!proprio) protegerSe(uid, foto, foto);
   tela.append(bX, centro, barra);
   tela.addEventListener("click", (e) => { if (e.target === tela || e.target === centro) fechar(); });
   document.addEventListener("keydown", tecla);
@@ -500,6 +510,8 @@ function desenharGrade(container, posts, { proprio, autor, vazio, salvo }) {
       tile.appendChild(s);
       obterPerfil(post.autorId).then((pp) => { if (pp.fotoPerfil || pp.nome) pintarAvatar(av, pp.fotoPerfil, pp.nome); }).catch(() => {});
     }
+    // Autor que protege o conteúdo (protecao.js): marca d'água com o seu @ na foto/vídeo e some ao imprimir.
+    if (url) protegerSe(post._marcacao || !autor ? post.autorId : (autor.uid || post.autorId), tile, tile);
     if (salvo) {
       // Salvos: quem publicou embaixo e o marcador no canto (coleções, remover).
       tile.classList.add("salvo-tile");
@@ -591,6 +603,7 @@ function abrirPreviaPub(post, { autor, abrir }) {
   const bX = el("button", "ppv-x"); bX.type = "button"; bX.dataset.fechar = ""; bX.setAttribute("aria-label", "Fechar"); bX.appendChild(icone("fechar", "i s"));
   cab.append(av, tx, bX);
   const midia = el("div", "ppv-midia"); midia.appendChild(miolo(post));
+  if (urlSegura(post.mediaUrl)) protegerSe(q.uid, cartao, midia);
   const n = fotosDoPost(post).length; if (urlSegura(post.mediaUrl) && n > 1) midia.appendChild(el("span", "ppv-n", `1/${n}`));
   cartao.append(cab, midia);
   if (urlSegura(post.mediaUrl) && post.texto) {
@@ -659,9 +672,11 @@ function itemFeed(post, i) {
   if (post.titulo) art.appendChild(el("h3", "pfd-titulo", post.titulo));
   // As #hashtags saem do texto e ficam pequenas no rodapé da publicação (como no Diário).
   const { corpo, tags } = partesDoTexto(post.texto || "");
-  if (casada) { const m = el("div", "pfd-casada"); m.appendChild(blocoCasado(corpo, url, { verMais: true })); art.appendChild(m); }
-  else if (url && post.mediaTipo === "video") { const m = el("div", "post-midia pfd-midia"); const v = document.createElement("video"); v.src = url; v.controls = true; v.playsInline = true; v.preload = "metadata"; m.appendChild(v); art.appendChild(m); }
-  else if (url) { const m = el("div", "post-midia pfd-midia"); m.appendChild(carrosselFotos(fotosDoPost(post), { alt: "Imagem da publicação", aoToqueDuplo: () => darCinco(m) })); art.appendChild(m); }
+  let mProt = null;
+  if (casada) { const m = el("div", "pfd-casada"); m.appendChild(blocoCasado(corpo, url, { verMais: true })); art.appendChild(m); mProt = m.querySelector("img")?.parentElement; }
+  else if (url && post.mediaTipo === "video") { const m = el("div", "post-midia pfd-midia"); const v = document.createElement("video"); v.src = url; v.controls = true; v.playsInline = true; v.preload = "metadata"; v.setAttribute("controlslist", "nodownload"); m.appendChild(v); art.appendChild(m); mProt = m; }
+  else if (url) { const m = el("div", "post-midia pfd-midia"); m.appendChild(carrosselFotos(fotosDoPost(post), { alt: "Imagem da publicação", aoToqueDuplo: () => darCinco(m) })); art.appendChild(m); mProt = m; }
+  protegerSe(q.uid, art, mProt ? [mProt] : []);
   const repete = post.texto && [post.enquete?.pergunta, post.caixa?.pergunta].includes(post.texto.trim());
   if (corpo && !casada && !repete) {
     const t = el("p", "pfd-texto" + (url ? "" : " so-texto"));
@@ -699,7 +714,7 @@ function opcoesPublicacao(post, art, i) {
           if (post.guardado) { toast(`${motivoTexto(post)}: enquanto isso não dá para editar.`); return; }
           editarPublicacao(post, () => { const novo = itemFeed(post, i); art.replaceWith(novo); feedPerfil.obs?.observe(novo); renderizarGrade($("gradePosts"), meusPosts, { proprio: true, autor: dados, uid: eu.uid, barra: $("abasMeuPerfil") }); });
         } },
-        { rotulo: "Estatísticas", icone: "estrela", fn: () => import("./estatisticas-post.js?v=153").then((m) => m.abrirEstatisticas(post)) },
+        { rotulo: "Estatísticas", icone: "estrela", fn: () => import("./estatisticas-post.js?v=156").then((m) => m.abrirEstatisticas(post)) },
         { rotulo: "Comentários", icone: "chat", fn: () => abrirPost(lista, i, opcoes) },
         { rotulo: "Copiar link", icone: "link", fn: async () => { try { await navigator.clipboard.writeText(linkPub(post.id)); toast("Link da publicação copiado"); } catch { toast("Não foi possível copiar."); } } },
         { rotulo: "Apagar", icone: "lixo", perigo: true, fn: async () => { if (await apagarPublicacao(post)) { art.remove(); lista.splice(lista.indexOf(post), 1); if (!lista.length) fecharFolha("folhaFeed"); } } }
@@ -808,7 +823,7 @@ function mostrarPost() {
     ja.addEventListener("click", async () => { try { if (post._agendada) { ja.disabled = true; const m = await import("./agendadas.js?v=2"); await m.publicarAgendada(fb, eu.uid, post.id, { perfil: dados }); delete post._agendada; post.agendadoPara = null; post.criadoEm = { toMillis: () => Date.now() }; toast("Publicada agora"); fecharFolha("folhaPost"); carregarMeusPosts(); return; } await fb.updateDoc(fb.doc(fb.db, "diario", post.id), { agendadoPara: fb.serverTimestamp() }); post.agendadoPara = { toMillis: () => Date.now() }; toast("Publicada agora"); mostrarPost(); carregarMeusPosts(); } catch (e) { toast("Não foi possível: " + erroAmigavel(e)); } });
     a.appendChild(ja); extra.appendChild(a);
   }
-  if (proprio) { const st = el("button", "btn sec mini"); st.type = "button"; st.append(icone("estrela", "i xs"), document.createTextNode("Estatísticas")); st.addEventListener("click", () => import("./estatisticas-post.js?v=153").then((m) => m.abrirEstatisticas(post))); extra.appendChild(st); }
+  if (proprio) { const st = el("button", "btn sec mini"); st.type = "button"; st.append(icone("estrela", "i xs"), document.createTextNode("Estatísticas")); st.addEventListener("click", () => import("./estatisticas-post.js?v=156").then((m) => m.abrirEstatisticas(post))); extra.appendChild(st); }
   extra.hidden = !extra.children.length;
   if (!proprio) marcarVista({ ...post, autorId: post.autorId || autor?.uid });
   $("postAnterior").disabled = indice <= 0;
@@ -1331,6 +1346,7 @@ async function abrirPerfilPublico(uid) {
   $("ppGrade").replaceChildren();
   perfis.delete(uid);
   const p = await obterPerfil(uid);
+  if (!p.uid) p.uid = uid; // a proteção de conteúdo do cabeçalho precisa de quem é
   preencherCabecalho(ppCab, p);
   prefPublicas(uid).then((pref) => { if (ppCab) aplicarPref(ppCab, pref); });
   pintarLinksPerfil(ppCab, uid);

@@ -11,6 +11,8 @@
 // =====================================================
 import { guardarSaida } from "./confirmar.js?v=6";
 import { criarMini } from "./chamada-mini.js?v=3";
+// App do Android (Play Store): tocar numa notificação abre a página dela. A casca é a janela de cima, então ouve aqui.
+try { if (window.Capacitor?.isNativePlatform?.()) import("./push.js?v=5").then((m) => m.ligarToqueApp()).catch(() => {}); } catch {}
 
 const ABAS = ["diario", "explorar", "comunidade", "mensagens", "perfil"];
 const NOMES = { diario: "Diário", explorar: "Explorar", comunidade: "Comunidade", mensagens: "Mensagens", perfil: "Perfil" };

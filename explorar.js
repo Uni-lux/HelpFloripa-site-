@@ -11,9 +11,9 @@
 import {
   $, el, icone, ms, toast, pintarAvatar, urlSegura, nomeCidade, fb, eu, dados, meusSeguindo, escondido, silenciado, ganchos,
   obterPerfil, linhaPessoa, botaoSeguir, fotosDoPost, lerResumosEstrelas, minhaRede, jaVisto, definirOrigem, origemAtual, pilha,
-  abrirCompositor
-} from "./rede.js?v=186";
-import { flashesCarregados, mapaDoLugar, abrirFlashPorId } from "./stories.js?v=158";
+  abrirCompositor, protegerSe
+} from "./rede.js?v=189";
+import { flashesCarregados, mapaDoLugar, abrirFlashPorId } from "./stories.js?v=161";
 import { afinidade } from "./gosto.js?v=2";
 import { buscarNoServidor } from "./busca.js?v=1";
 import { postsDoEstado, pesoRegiao, RECENTES_PAIS } from "./regiao.js?v=5";
@@ -971,7 +971,7 @@ function tilePost(p, r, grande) {
   a.addEventListener("click", (e) => {
     if (!cartaoPost || e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault();
     // Vídeo abre nos Reels (tela cheia, deslizando para os próximos), como no Instagram.
-    if (tipo === "videos") { import("./reels.js?v=105").then((m) => m.abrirReels({ lista: postsDestaque, oculto: postOculto, comecarEm: p.id })).catch(() => abrirVisor(p)); return; }
+    if (tipo === "videos") { import("./reels.js?v=108").then((m) => m.abrirReels({ lista: postsDestaque, oculto: postOculto, comecarEm: p.id })).catch(() => abrirVisor(p)); return; }
     abrirVisor(p);
   });
   a.setAttribute("aria-label", `Publicação de ${p.nome || "alguém"}`);
@@ -989,6 +989,8 @@ function tilePost(p, r, grande) {
     if (p.enquete?.pergunta) a.appendChild(icone("enquete", "i xs marca"));
     a.append(el("p", null, String(p.enquete?.pergunta || p.texto || "").slice(0, 160)), el("span", "exp-autor", p.nome || ""));
   }
+  // Quem protege o conteúdo (protecao.js): marca d'água com o @ de quem vê e fora da impressão.
+  if (tipo !== "textos" || a.classList.contains("casada-tile")) protegerSe(p.autorId, a, [a]);
   if (r?.total) { const nt = el("span", "exp-nota"); nt.append(icone("estrela", "i"), document.createTextNode((r.soma / r.total).toFixed(1).replace(".", ","))); a.appendChild(nt); }
   if (grande && tipo !== "textos") a.appendChild(el("span", "exp-quem", p.nome || ""));
   return a;

@@ -9,8 +9,8 @@
 import { ligarPuxar } from "./puxar-atualizar.js?v=7";
 import {
   el, icone, ms, pintarAvatar, obterPerfil, barraInteracao, botaoSeguir, comMencoes, marcarVista, definirOrigem, origemAtual, pessoasEmPilha,
-  contadorEstrelas, ganchos, eu, fb, toast, urlSegura, escondido, tempoRelativo, paraData, meusSeguindo, storageFns
-} from "./rede.js?v=186";
+  contadorEstrelas, ganchos, eu, fb, toast, urlSegura, escondido, tempoRelativo, paraData, meusSeguindo, storageFns, protegerSe
+} from "./rede.js?v=189";
 
 let aberto = null;
 let somLigado = false;
@@ -109,6 +109,8 @@ function reel(post) {
   const pausa = el("span", "reel-pausa"); pausa.appendChild(icone("play", "i"));
   const sombra = el("div", "reel-sombra");
   r.append(v, sombra, pausa);
+  v.setAttribute("controlslist", "nodownload");
+  protegerSe(post.autorId, r, [r]); // quem protege o conteúdo: marca d'água com o seu @ (protecao.js)
   const barra = barraInteracao(post);
   // Toque = pausa/continua; toque duplo = 5 estrelas (como no Diário).
   let ult = 0, tSimples = null;

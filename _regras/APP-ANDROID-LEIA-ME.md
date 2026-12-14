@@ -1,0 +1,84 @@
+# App do Help Floripa para Android (Play Store)
+
+O projeto está em `app-android/`. Ele foi feito com **Capacitor**: o app abre o site `https://helpfloripa.com.br` dentro
+dele mesmo. Uma mudança no site chega ao app na hora, sem mandar versão nova para a loja. Só é preciso mandar versão
+nova quando muda algo do próprio app, como o ícone, as permissões ou a ponte de proteção.
+
+## Por que Capacitor e não PWABuilder/TWA
+Com o PWABuilder (TWA), o app é só uma janela do Chrome, e o app não consegue ligar o **bloqueio de print**. Com o
+Capacitor, o app tem o plugin próprio `TelaSegura` (com a ponte `HFNativo.telaSegura` de reserva), que o site chama:
+
+- quando aparece na tela uma foto, um vídeo, um flash ou uma conversa de alguém que ligou "Proteger minhas fotos e
+  publicações", o app liga o `FLAG_SECURE`. O print e a gravação da tela saem **pretos**, e na lista de apps abertos a
+  tela fica escura;
+- quando esse conteúdo sai da tela, o bloqueio desliga sozinho, e o resto do app permite print normalmente.
+
+No navegador e no iPhone continua só a marca d'água com o @ de quem vê, porque nesses casos não existe como bloquear.
+
+## O que precisa (no seu computador)
+1. **Android Studio** (grátis): https://developer.android.com/studio
+2. **Node.js 24 ou mais novo**: https://nodejs.org
+3. Uma conta de desenvolvedor na **Google Play Console** (taxa única de US$ 25).
+
+## Passo a passo
+1. Baixe o repositório: no GitHub, botão verde "Code" → "Download ZIP". Depois descompacte.
+2. Abra o terminal na pasta `app-android` e rode:
+   ```
+   npm install
+   npx cap sync android
+   npx cap open android
+   ```
+3. O Android Studio abre o projeto. Espere terminar o "Gradle sync": na 1ª vez demora alguns minutos.
+4. Para testar no celular:
+   1. Ligue o "modo desenvolvedor" no celular e conecte o cabo USB.
+   2. Aperte o ▶ (Run).
+   3. Abra uma publicação de alguém com a proteção ligada e tente tirar print. A tela tem que sair preta.
+5. Para a loja: menu **Build → Generate Signed App Bundle / APK → Android App Bundle**.
+   - Crie a chave de assinatura (keystore) e **guarde o arquivo e a senha em lugar seguro**. Sem eles você não consegue
+     atualizar o app depois.
+   - **Nunca** mande a keystore no chat nem para o GitHub.
+6. Na Play Console:
+   1. Crie o app "Help Floripa" e envie o arquivo `.aab`.
+   2. Preencha a ficha da loja (ícone 512, capturas de tela, descrição).
+   3. Em "Política de privacidade", use https://helpfloripa.com.br/privacidade.html.
+   4. Preencha a "Segurança dos dados": câmera, microfone, localização, fotos, mensagens e conta.
+
+## Dados do app
+- Nome: Help Floripa · id: `br.com.helpfloripa.app` (não dá para mudar depois de publicar).
+- Abre em `index.html?origem=app`. A navegação fica só em `helpfloripa.com.br`; os outros links abrem fora do app.
+- Permissões: internet, câmera, microfone, localização e vibração. O Android pergunta à pessoa na hora em que o site
+  pedir.
+- Ícone e tela de abertura: a ponte com as ondas, em fundo preto, sem moldura (o celular põe o formato dele). É o
+  mesmo ícone do site, refeito em 14/12/2026.
+
+## Notificações no app (com o app fechado)
+O app já está preparado. Ele usa o plugin `@capacitor/push-notifications`, tem 3 canais (Mensagens, Ligações e Avisos) e
+o ícone branco da ponte na barra do celular. Tocar na notificação abre a página certa. Para funcionar, faça uma vez:
+1. **Ligue o app no Firebase:** Console do Firebase → ⚙ Configurações do projeto → Seus apps → **Adicionar app → Android**.
+   - Pacote: `br.com.helpfloripa.app`. Apelido: Help Floripa.
+   - Baixe o **`google-services.json`** e ponha em `app-android/android/app/`.
+   - Esse arquivo não é a chave secreta da conta de serviço (aquela NUNCA vai para o GitHub). Ele é a configuração
+     pública do app.
+2. **Publique as funções de notificação** pelo Cloud Shell, com um comando por vez:
+   ```
+   cd ~/hf
+   git fetch origin && git reset --hard origin/main
+   cd functions && npm install && cd ..
+   npx firebase-tools@latest deploy --only functions:conferirMensagem,functions:pushChamada,functions:pushChamadaPerdida,functions:pushSeguidor,functions:pushEstrelas,functions:pushComentario,functions:pushMarcacao,functions:pushSocial,functions:pushAvisoEquipe,functions:pushSuporte,functions:pushTeste --project helpfloripa-61e0d
+   ```
+3. Compile o app de novo: `npx cap sync android` e depois ▶ no Android Studio.
+4. No app: Configurações → **Notificações no celular** → ligar → **Enviar um teste**.
+
+As notificações do navegador (site no computador ou no Chrome) continuam esperando a chave Web Push (`PUSH_VAPID`).
+As do app não precisam dela.
+
+## O que muda no app em relação ao site
+- Login, Mensagens, ligações, Flash, câmera, localização, pagamentos com Pix e todo o resto funcionam como no site.
+- Notificações: pelo Android (veja acima), não pelo navegador.
+
+## Atenção
+- O Claude não conseguiu compilar o app no ambiente dele, porque o kit do Android fica bloqueado lá. O código do
+  Android é pequeno: `MainActivity.java`, `TelaSeguraPlugin.java` (bloqueio de print) e o `AndroidManifest.xml` com
+  as permissões. Se o Android Studio
+  acusar algum erro, mande o print.
+- A proteção do site (`protecao.js`) já chama a ponte. No navegador comum a ponte não existe, e nada acontece.
