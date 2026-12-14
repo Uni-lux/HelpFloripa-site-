@@ -15,6 +15,29 @@ Capacitor, o app tem o plugin próprio `TelaSegura` (com a ponte `HFNativo.telaS
 
 No navegador e no iPhone continua só a marca d'água com o @ de quem vê, porque nesses casos não existe como bloquear.
 
+## Compilar PELO CELULAR (sem computador) — GitHub Actions
+O GitHub compila o app na nuvem. Tudo pelo navegador do celular, em github.com (use "Versão para computador" se algum
+botão não aparecer).
+
+**1. Segredos (uma vez):** repositório → Settings → Secrets and variables → Actions → **New repository secret**:
+- `GOOGLE_SERVICES_JSON`: abra o `google-services.json` baixado (Arquivos → Downloads → abrir com um editor de texto),
+  copie TUDO e cole como valor. Sem ele o app sai sem notificações.
+- `KEYSTORE_SENHA`: invente uma senha longa (16 letras ou mais, ex. 4 palavras soltas com números) e **guarde num lugar
+  seguro** (gerenciador de senhas ou papel). Sem ela não dá para atualizar o app na Play Store.
+
+**2. Testar no celular (APK):** Actions → **App Android** → Run workflow → tipo `teste` → Run. Em ~10 min aparece o
+artefato `help-floripa-teste-N` no fim da página da execução: baixe, abra o .zip e instale o .apk (o Android pede para
+permitir "instalar apps desconhecidos" do navegador/Arquivos). Esse APK é só para testar, não vai para a Play Store.
+
+**3. Criar a chave da Play Store (UMA VEZ SÓ):** Actions → **App Android: criar chave** → Run workflow → escreva
+`CRIAR`. Baixe o artefato `chave-cifrada`, abra o `chave-cifrada.txt`, copie o texto todo e crie o segredo
+`ANDROID_CHAVE_CIFRADA` com ele. Guarde também o arquivo (Google Drive, por exemplo) junto da senha. O texto é inútil sem a
+senha; a senha é inútil sem o texto. **Nunca rode esse passo de novo** (a Play Store só aceita a mesma chave).
+
+**4. Versão para a Play Store (AAB):** Actions → **App Android** → Run workflow → tipo `play`. Baixe o artefato
+`help-floripa-play-N` e envie o `.aab` no Play Console. Cada execução ganha um número de versão novo sozinha.
+Na Play Console, deixe ligado o **"Assinatura de apps do Google Play"** (padrão): se um dia perder a chave, o Google troca.
+
 ## O que precisa (no seu computador)
 1. **Android Studio** (grátis): https://developer.android.com/studio
 2. **Node.js 24 ou mais novo**: https://nodejs.org
