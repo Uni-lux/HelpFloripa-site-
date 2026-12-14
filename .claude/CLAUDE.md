@@ -3406,6 +3406,12 @@ chat da equipe).
   fechar a conversa desliga; o toque na notificação só é ouvido na janela de cima (rede-app.js na rede); o bloqueio no app
   vai pelo plugin `TelaSegura` (`TelaSeguraPlugin.java`, `registerPlugin` antes do super.onCreate: o
   `addJavascriptInterface` só vale na próxima página). `t-salao` "aba Conexões" já falhava antes.
+  **2ª revisão (depois do #279 mesclado):** o estado do bloqueio fica num objeto simples na janela de cima (`__hfTela
+  {pedidos, ligado}`) e quem fala com o Android é o código da janela que pede (antes o "juntador" morava no código de
+  quem pediu primeiro); firebase.js/rede-app.js desligam um bloqueio que ficou da página anterior; a marca d'água só
+  decide a posição com o elemento já na página (`ajustarPosicao`); fechar a foto no chat tira a proteção dela; trocar
+  rápido de perfil não deixa a proteção de um no outro (`h._protUid`); `TelaSegura.pushPronto` (app sem
+  google-services.json fecharia ao pedir notificação: o site avisa "Atualize o app").
 - **Para depois (pedido dele em 10/12/2026: "anotar pra depois"):** sugestão 6 = medir o desempenho depois de publicar
   (tempo das funções no console, leituras/gravações por dia, custo da 1ª semana, % "Verificado" do App Check); sugestão 7 =
   ligar pagamento automático (Mercado Pago), notificações com o app fechado (push) e TURN das ligações quando ele tiver os

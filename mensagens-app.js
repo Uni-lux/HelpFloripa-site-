@@ -5,7 +5,7 @@ import { resumoPresente, emojiPresente, STATUS_PRESENTE, TIPOS_PRESENTE, proximo
 import { textoStatus as statusEntrega, passo as passoEntrega, NOMES_ETAPA as ETAPAS_ENTREGA, expirada as entregaExpirada, reais as reaisEnt } from "./corridas-base.js?v=1";
 import "./sem-menu-imagem.js?v=6";
 import "./fotos-suaves.js?v=1";
-import { definirLeitor, proteger, marcar } from "./protecao.js?v=3";
+import { definirLeitor, proteger, marcar } from "./protecao.js?v=4";
 import { respostaDoPerfil } from "./servidor.js?v=4";
 import { salvarPerfil } from "./funcoes.js?v=3";
 import { docRapido, docsRapido } from "./rapido.js?v=1";
@@ -4773,6 +4773,8 @@ function abrirVisualizador(url, doOutro = false) {
 function fecharVisualizador() {
   $("visualizador").hidden = true;
   $("visualizadorImg").removeAttribute("src");
+  // Foto fechada: a proteção dela sai (senão Ctrl+P ficaria bloqueado na conversa de quem não protege).
+  proteger($("visualizador"), { midias: [$("visualizador")], ativo: false });
 }
 $("visualizadorFechar").addEventListener("click", fecharVisualizador);
 // Voltar do celular (voltar.js manda Esc) e a tecla Esc fecham só a foto, a conversa continua aberta.

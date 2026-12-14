@@ -57,6 +57,9 @@ o ícone branco da ponte na barra do celular. Tocar na notificação abre a pág
 1. **Ligue o app no Firebase:** Console do Firebase → ⚙ Configurações do projeto → Seus apps → **Adicionar app → Android**.
    - Pacote: `br.com.helpfloripa.app`. Apelido: Help Floripa.
    - Baixe o **`google-services.json`** e ponha em `app-android/android/app/`.
+   - **Ponha o arquivo ANTES de publicar o app na Play Store.** Sem ele, o Android fecha o app quando a pessoa liga as
+     notificações. O site já confere isso (plugin `TelaSegura.pushPronto`) e mostra "Atualize o app" em vez de pedir, mas
+     só a partir desta versão do app.
    - Esse arquivo não é a chave secreta da conta de serviço (aquela NUNCA vai para o GitHub). Ele é a configuração
      pública do app.
 2. **Publique as funções de notificação** pelo Cloud Shell, com um comando por vez:

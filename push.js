@@ -50,6 +50,13 @@ async function criarCanais(P) {
 // Pede a permissão do Android e devolve o token do aparelho (ou o estado, se a pessoa não deixou).
 async function tokenDoApp() {
   const P = pluginApp();
+  // Versão do app sem o google-services.json: pedir as notificações fecharia o app. Pergunta antes (versões antigas
+  // do app não têm a pergunta: seguem).
+  const ts = topo().Capacitor?.Plugins?.TelaSegura;
+  if (ts?.pushPronto) {
+    const r = await ts.pushPronto().catch(() => null);
+    if (r && r.pronto === false) throw new Error("As notificações ainda não foram ligadas nesta versão do app. Atualize o app pela Play Store.");
+  }
   let perm = await P.checkPermissions();
   if (perm.receive !== "granted" && perm.receive !== "denied") perm = await P.requestPermissions();
   guardarPermApp(perm.receive);

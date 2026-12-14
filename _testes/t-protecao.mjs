@@ -72,6 +72,10 @@ await pb.goto(BASE + `usuarios.html?perfil=${U.ana}`);
 await pb.waitForFunction(() => !!document.querySelector("#ppCabecalho .pf-capa .hf-marca, .pf-capa.hf-prot"), null, { timeout: 15000 }).catch(() => {});
 const capa = await pb.evaluate(() => { const c = document.querySelector("#ppCabecalho .pf-capa"); return c ? { prot: c.classList.contains("hf-prot"), marca: !!c.querySelector(".hf-marca") } : null; });
 ok(capa?.prot && capa?.marca, "perfil da Ana: capa com marca d'água e fora da impressão");
+// Perfil de quem não protege (Hele): nada.
+await pb.goto(BASE + `usuarios.html?perfil=${U.hele}`);
+await pb.waitForTimeout(3000);
+ok(await pb.evaluate(() => { const c = document.querySelector("#ppCabecalho .pf-capa"); return !!c && !c.classList.contains("hf-prot") && !c.querySelector(".hf-marca"); }), "perfil de quem não protege: capa sem marca d'água");
 
 // 4) Conversa com a Ana: fora da impressão e a foto dela com marca d'água; sem o botão de baixar.
 await pb.goto(BASE + `mensagens.html?conversa=${U.conv}`);
@@ -87,6 +91,8 @@ await pb.locator("#msgs img.foto").last().click();
 await pb.waitForTimeout(500);
 const vis = await pb.evaluate(() => ({ baixar: !document.querySelector("#visualizadorBaixar").hidden, marca: !!document.querySelector("#visualizador > .hf-marca") }));
 ok(!vis.baixar && vis.marca, "foto aberta: sem o botão de baixar e com a marca d'água");
+await pb.click("#visualizadorFechar"); await pb.waitForTimeout(300);
+ok(await pb.evaluate(() => !document.querySelector("#visualizador").classList.contains("hf-prot") && !document.querySelector("#visualizador > .hf-marca")), "foto fechada: a proteção dela sai junto");
 
 // 5) A Ana desliga: a foto volta ao normal para o Bruno.
 await pa.goto(BASE + "configuracoes.html");

@@ -75,6 +75,15 @@ await pr.evaluate(() => window.__hfShell?.ir("perfil"));
 ok(await esperar(pr, false), "rede: trocou para o Perfil (Diário escondido), desliga");
 await pr.evaluate(() => window.__hfShell?.ir("diario"));
 ok(await esperar(pr, true), "rede: voltou ao Diário, liga de novo");
+// O quadro do Diário troca de página (abre a publicação): o bloqueio continua obedecendo (antes o "juntador" ficava no
+// código da página antiga do quadro).
+await fd.evaluate(() => { location.href = "feed.html?post=papp_ana"; });
+await pr.waitForTimeout(1500);
+let fdp = null; for (let i = 0; i < 50 && !fdp; i++) { fdp = pr.frames().find((f) => /feed\.html\?post=/.test(f.url())); if (!fdp) await pr.waitForTimeout(300); }
+await fdp?.waitForFunction(() => !!document.querySelector(".hf-prot .hf-marca"), null, { timeout: 20000 }).catch(() => {});
+ok(await esperar(pr, true), "rede: o quadro trocou de página (publicação aberta), o bloqueio liga");
+await pr.evaluate(() => window.__hfShell?.ir("perfil"));
+ok(await esperar(pr, false), "rede: depois de trocar de página no quadro, sair da aba ainda desliga");
 
 // 3b) A rede abre no Perfil: o Diário carrega escondido por trás (com a foto protegida) e NÃO pode ligar o bloqueio.
 const R2 = await navegador({ mobile: true, rede: true });
@@ -95,6 +104,7 @@ await db.doc("momentos/papp_m").set({ uid: U.ana, tipo: "foto", foto: "data:imag
 await pb.goto(BASE + `social.html?uid=${U.ana}`);
 await pb.waitForFunction(() => !!document.querySelector("#galeria .g-tile.hf-prot .hf-marca, #expo .hf-prot .hf-marca"), null, { timeout: 20000 }).catch(() => {});
 ok(await pb.evaluate(() => !!document.querySelector("#galeria .g-tile.hf-prot .hf-marca, #expo .hf-prot .hf-marca")), "Meu diário da Ana: foto com a marca d'água");
+ok(await pb.evaluate(() => [...document.querySelectorAll("#galeria .hf-marca, #expo .hf-marca")].every((m) => getComputedStyle(m.parentElement).position !== "static")), "Meu diário: a marca fica dentro da foto (o quadro da foto é posicionado)");
 await db.doc("momentos/papp_m").delete();
 
 // 4) Sem a ponte (navegador comum) nada quebra.

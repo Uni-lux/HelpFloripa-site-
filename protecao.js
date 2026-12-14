@@ -42,24 +42,20 @@ export function ehAppNativo() {
   try { return !!(w.Capacitor?.Plugins?.TelaSegura || w.HFNativo?.telaSegura || window.HFNativo?.telaSegura || w.Capacitor?.Plugins?.PrivacyScreen); } catch { return false; }
 }
 
-// Na janela de cima: junta o pedido de cada janela/quadro.
+// Na janela de cima: junta o pedido de cada janela/quadro. O estado fica num objeto simples na janela de cima e quem
+// fala com o Android é sempre o código da janela que está pedindo agora (um quadro da rede.html que trocou de página
+// deixa o código antigo sem acesso ao app: se o "juntador" morasse nele, o bloqueio nunca mais ligaria/desligaria).
 function pedirNoTopo(id, sim) {
   const w = topo();
   try {
-    if (!w.__hfTelaSegura) {
-      const pedidos = new Set();
-      let ligado = false;
-      w.__hfTelaSegura = (qual, quer) => {
-        if (quer) pedidos.add(qual); else pedidos.delete(qual);
-        const deve = pedidos.size > 0;
-        if (deve === ligado) return;
-        ligado = deve;
-        nativo(deve);
-        w.__hfTelaSeguraLigada = deve;
-      };
-      w.addEventListener?.("pagehide", () => { pedidos.clear(); if (ligado) { ligado = false; nativo(false); } });
-    }
-    w.__hfTelaSegura(id, sim);
+    let st = w.__hfTela;
+    if (!st || typeof st !== "object") st = w.__hfTela = { pedidos: {}, ligado: false };
+    if (sim) st.pedidos[id] = 1; else delete st.pedidos[id];
+    const deve = Object.keys(st.pedidos).length > 0;
+    if (deve === st.ligado) return;
+    st.ligado = deve;
+    w.__hfTelaSeguraLigada = deve;
+    nativo(deve);
   } catch { nativo(sim); }
 }
 
@@ -206,6 +202,14 @@ export function proteger(bloco, { midias, ativo = true } = {}) {
   temProtegido();
 }
 
+// A marca d'água fica "inset: 0" dentro do elemento: ele precisa ser posicionado. Fora da página o navegador não
+// calcula o estilo (o cartão ainda vai ser posto na lista): espera entrar (até ~15 s).
+function ajustarPosicao(m, n = 0) {
+  if (!m.isConnected) { if (n < 60) setTimeout(() => ajustarPosicao(m, n + 1), n < 20 ? 50 : 500); return; }
+  if (!m.querySelector(":scope > .hf-marca")) return;
+  if (getComputedStyle(m).position === "static") m.classList.add("hf-prot-midia");
+}
+
 // Só a marca d'água num elemento de foto/vídeo (o elemento precisa conter a foto).
 export function marcar(m, ativo = true) {
   if (!m) return;
@@ -214,8 +218,8 @@ export function marcar(m, ativo = true) {
   const tem = m.querySelector(":scope > .hf-marca");
   if (!ativo) { tem?.remove(); m.classList.remove("hf-prot-midia"); return; }
   if (tem) return;
-  if (getComputedStyle(m).position === "static") m.classList.add("hf-prot-midia");
   const s = document.createElement("span");
   s.className = "hf-marca"; s.setAttribute("aria-hidden", "true");
   m.appendChild(s);
+  ajustarPosicao(m);
 }
