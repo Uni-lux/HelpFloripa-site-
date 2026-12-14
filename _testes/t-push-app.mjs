@@ -23,11 +23,11 @@ const plugin = () => {
   if (window.top !== window) return;
   const L = {}; window.__L = L; window.__canais = [];
   window.__perm = sessionStorage.getItem("perm") || "prompt";
-  window.Capacitor = { isNativePlatform: () => true, Plugins: { PushNotifications: {
+  window.Capacitor = { isNativePlatform: () => true, Plugins: { TelaSegura: { ligar: async () => {}, pushPronto: async () => ({ pronto: !window.__semFirebase }) }, PushNotifications: {
     checkPermissions: async () => ({ receive: window.__perm }),
     requestPermissions: async () => { window.__perm = window.__negar ? "denied" : "granted"; sessionStorage.setItem("perm", window.__perm); return { receive: window.__perm }; },
     createChannel: async (x) => { window.__canais.push(x.id); },
-    register: async () => { setTimeout(() => (L.registration || []).forEach((f) => f({ value: "tok-android-" + "x".repeat(40) })), 50); },
+    register: async () => { window.__registrou = true; setTimeout(() => (L.registration || []).forEach((f) => f({ value: "tok-android-" + "x".repeat(40) })), 50); },
     unregister: async () => { window.__desregistrou = true; },
     addListener: async (ev, f) => { (L[ev] ||= []).push(f); return { remove() { L[ev] = L[ev].filter((y) => y !== f); } }; }
   } } };
@@ -86,6 +86,18 @@ await pb.waitForSelector("#cfgNotifNavegador"); await pb.waitForTimeout(1500);
 await pb.tap("#cfgNotifNavegador"); await pb.waitForTimeout(500);
 await pb.tap("label.push-este .switch"); await pb.waitForTimeout(1500);
 ok(/Android/.test(await pb.textContent("#pushAvisoTxt")) && /configurações do Android/.test(await pb.textContent("#pushEsteTxt")), "negou: explica como liberar nas configurações do Android");
+// App compilado sem o google-services.json: pedir as notificações fecharia o app; o site não chega a pedir.
+const C = await navegador({ mobile: true });
+await C.ctx.addInitScript(plugin); await C.ctx.addInitScript(() => { window.__semFirebase = true; sessionStorage.setItem("perm", "granted"); });
+await db.doc(`usuarios/${U.bruno}`).update({ pushTokens: FieldValue.delete() });
+const pc = await entrar(C.ctx, "bruno", "configuracoes.html");
+await pc.waitForSelector("#cfgNotifNavegador"); await pc.waitForTimeout(1500);
+await pc.tap("#cfgNotifNavegador"); await pc.waitForTimeout(500);
+await pc.tap("label.push-este .switch"); await pc.waitForTimeout(2000);
+const ub = (await db.doc(`usuarios/${U.bruno}`).get()).data();
+ok(!(await pc.evaluate(() => window.__registrou)) && !(ub.pushTokens || []).length, "app sem o Firebase ligado: não pede o registro (o app fecharia) e não guarda token");
+ok(/Atualize o app/.test(await pc.evaluate(() => document.body.innerText)), "e avisa para atualizar o app");
+await C.browser.close();
 ok(erros.length === 0, "sem erros na página" + (erros[0] ? " · " + erros[0] : ""));
 
 await Promise.all([browser.close(), B.browser.close()]);

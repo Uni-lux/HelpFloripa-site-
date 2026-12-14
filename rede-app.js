@@ -12,7 +12,9 @@
 import { guardarSaida } from "./confirmar.js?v=6";
 import { criarMini } from "./chamada-mini.js?v=3";
 // App do Android (Play Store): tocar numa notificação abre a página dela. A casca é a janela de cima, então ouve aqui.
-try { if (window.Capacitor?.isNativePlatform?.()) import("./push.js?v=5").then((m) => m.ligarToqueApp()).catch(() => {}); } catch {}
+try { if (window.Capacitor?.isNativePlatform?.()) import("./push.js?v=6").then((m) => m.ligarToqueApp()).catch(() => {}); } catch {}
+// Bloqueio de print que ficou da página anterior do app: desliga (os quadros pedem de novo se tiver conteúdo protegido).
+try { if (window.Capacitor?.isNativePlatform?.() && !window.__hfTela) { window.__hfTela = { pedidos: {}, ligado: false }; window.Capacitor.Plugins?.TelaSegura?.ligar({ ligar: false })?.catch?.(() => {}); } } catch {}
 
 const ABAS = ["diario", "explorar", "comunidade", "mensagens", "perfil"];
 const NOMES = { diario: "Diário", explorar: "Explorar", comunidade: "Comunidade", mensagens: "Mensagens", perfil: "Perfil" };

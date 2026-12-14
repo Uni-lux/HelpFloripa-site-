@@ -1,6 +1,7 @@
 package br.com.helpfloripa.app;
 
 import android.view.WindowManager;
+import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
@@ -22,5 +23,17 @@ public class TelaSeguraPlugin extends Plugin {
             else getActivity().getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
             call.resolve();
         });
+    }
+
+    /**
+     * O app tem o google-services.json (Firebase ligado)? Sem ele, pedir as notificações FECHA o app
+     * ("Default FirebaseApp is not initialized"). O site (push.js) pergunta antes de ligar.
+     */
+    @PluginMethod
+    public void pushPronto(PluginCall call) {
+        int id = getContext().getResources().getIdentifier("google_app_id", "string", getContext().getPackageName());
+        JSObject r = new JSObject();
+        r.put("pronto", id != 0);
+        call.resolve(r);
     }
 }
