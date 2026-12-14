@@ -26,16 +26,15 @@ await p.locator("#listaCorpo .cfg2-card").nth(3).scrollIntoViewIfNeeded(); await
 // Criador: não abre a câmera sozinho e já vem com Bruno Reparos marcado
 await p.close(); // uma aba por navegador (o Firestore do teste trava com duas)
 const pf = await entrar(B.ctx, "bruno", "usuarios.html");
-await pf.waitForSelector("#meuPerfil .pf-mais-flash", { timeout: 30000 }); await pf.waitForTimeout(800);
-const corMais = await pf.locator("#meuPerfil .pf-mais-flash").evaluate((e) => getComputedStyle(e).backgroundImage);
-const corMaisFeed = await pf.evaluate(() => { const d = document.createElement("div"); d.className = "story-circ"; const m = document.createElement("span"); m.className = "mais"; d.appendChild(m); document.body.appendChild(d); const c = getComputedStyle(m).backgroundImage; d.remove(); return c; });
-ok(/gradient/.test(corMais) && /0, 173, 238/.test(corMais) && corMais === corMaisFeed, "o + do perfil e o do Diário: o mesmo degradê azul");
+// O "+" saiu da foto do perfil (13/11/2026): o novo flash fica no Diário e na foto grande.
+await pf.waitForSelector("#meuPerfil .pf-anel", { timeout: 30000 }); await pf.waitForTimeout(800);
+ok(await pf.locator("#meuPerfil .pf-mais-flash").count() === 0, "sem o + na foto do perfil (novo flash pelo Diário)");
 const anel = await pf.locator("#meuPerfil .pf-anel").evaluate((e) => getComputedStyle(e).backgroundImage);
 ok(anel === "none", "sem flash, a foto do perfil não tem anel colorido → " + anel.slice(0, 40));
 const bolinha = await pf.locator("#meuPerfil [data-el=negocios] .vinculo .avatar").first().evaluate((e) => getComputedStyle(e).boxShadow + " | " + getComputedStyle(e).outlineColor);
 ok(!/0, 173, 238|255, 122, 26|47, 191, 113|176, 102, 255/.test(bolinha), "bolinhas de negócio sem flash: borda neutra → " + bolinha.slice(0, 60));
 await pf.screenshot({ path: "saida/cfg-perfil-sem-flash.png" });
-await pf.locator("#meuPerfil .pf-mais-flash").tap(); await pf.waitForTimeout(1500);
+await pf.goto(BASE + "feed.html?novoFlash=1"); await pf.waitForTimeout(2500);
 ok(await pf.locator(".flash-criar .flash-cam-ui").count() === 0 && await pf.locator(".flash-criar .flash-escolher").count() === 1, "câmera direto desligada: o criador mostra Câmera/Galeria");
 await pf.waitForFunction(() => /Bruno Reparos/.test(document.querySelector(".flash-dica")?.textContent || ""), null, { timeout: 8000 }).catch(() => {});
 ok((await pf.locator(".flash-dica").textContent()).includes("Bruno Reparos"), "já vem marcado o Bruno Reparos (padrão) → " + await pf.locator(".flash-dica").textContent());

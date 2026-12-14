@@ -11,8 +11,8 @@ await db.doc(`relacoes/${U.ana}_${U.bruno}`).set({ tipo: "seguir", seguidorId: U
 const B = await navegador({ mobile: true, camera: true }), A = await navegador({ mobile: true });
 const pb = await entrar(B.ctx, "bruno", "usuarios.html");
 async function novoFlash(escolher) {
-  await pb.waitForSelector("#meuPerfil .pf-mais-flash", { timeout: 30000 });
-  await pb.locator("#meuPerfil .pf-mais-flash").tap();
+  // O "+" saiu da foto do perfil (novo flash fica no Diário): abre o criador pelo Diário.
+  await pb.goto(BASE + "feed.html?novoFlash=1");
   await pb.waitForSelector(".flash-criar .flash-cam-ui .flash-disparo", { timeout: 10000 });
   await pb.waitForFunction(() => document.querySelector(".flash-cam")?.videoWidth > 0, null, { timeout: 8000 });
   await pb.locator(".flash-disparo").tap();

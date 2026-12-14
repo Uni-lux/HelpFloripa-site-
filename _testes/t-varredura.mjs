@@ -27,7 +27,8 @@ for (const [modo, mobile, tema] of [["cel-claro", true, "claro"], ["cel-escuro",
       atual = pg;
       try { await p.goto(BASE + pg, { waitUntil: "load", timeout: 30000 }); } catch (e) { anotar(pg, modo, "não abriu", e.message.slice(0, 80)); continue; }
       await p.waitForTimeout(3500);
-      if (!p.url().includes(pg.replace(".html", ""))) { anotar(pg, modo, "foi para", p.url().replace(BASE, "")); }
+      const onde = new URL(p.url()).pathname.replace(/^\//, "");
+      if (onde !== pg) { anotar(pg, modo, "foi para", p.url().replace(BASE, "")); if (/login\.html/.test(onde)) continue; }
       const r = await p.evaluate(() => {
         const w = innerWidth, out = {};
         const sw = Math.max(document.documentElement.scrollWidth, document.body?.scrollWidth || 0);

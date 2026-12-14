@@ -96,8 +96,8 @@ await pa.screenshot({ path: "saida/cx-notif.png" });
 // 5) Flash com caixa anônima: Bruno responde por cima do flash
 await pa.close();
 const pf = await entrar(A.ctx, "ana", "usuarios.html");
-await pf.waitForSelector("#meuPerfil .pf-mais-flash", { timeout: 30000 });
-await pf.locator("#meuPerfil .pf-mais-flash").tap();
+// O "+" saiu da foto do perfil (novo flash fica no Diário): abre o criador pelo Diário.
+await pf.goto(BASE + "feed.html?novoFlash=1");
 await pf.waitForSelector(".flash-criar .flash-cam-ui .flash-disparo", { timeout: 10000 });
 await pf.waitForFunction(() => document.querySelector(".flash-cam")?.videoWidth > 0, null, { timeout: 8000 });
 await pf.locator(".flash-disparo").tap();
