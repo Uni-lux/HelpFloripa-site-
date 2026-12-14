@@ -141,6 +141,8 @@ onAuthStateChanged(auth, async (u) => {
   import("./chamadas.js?v=11").then((m) => m.ouvirChamadas(u.uid)).catch((e) => console.warn("[Chamadas]", e?.message || e));
   // Presença ("online agora"): a cada 4 min com a página à vista (presenca.js; respeita quem escondeu).
   import("./presenca.js?v=1").then((m) => m.ligarPresenca(db, u.uid)).catch((e) => console.warn("[Presença]", e?.message || e));
+  // App do Android (Play Store): tocar numa notificação abre a página dela (push.js; só existe dentro do app).
+  try { if ((window.top || window).Capacitor?.isNativePlatform?.()) import("./push.js?v=4").then((m) => m.ligarToqueApp()).catch(() => {}); } catch {}
   // Localização em tempo real do chat: continua enviando a posição em qualquer página aberta (local-vivo.js; só carrega
   // se este aparelho está compartilhando algo agora).
   try {
@@ -183,7 +185,7 @@ onAuthStateChanged(auth, async (u) => {
       await gu.devolverVencidos(fbx, u.uid).catch(() => {});
     }).catch(() => {});
     // Notificações com o app fechado (push.js): o endereço do aparelho pode mudar; renova 1×/dia se estiver ligado.
-    import("./push.js?v=3").then(async (m) => m.renovarPush({ ...(await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js")), db }, u.uid, d)).catch(() => {});
+    import("./push.js?v=4").then(async (m) => m.renovarPush({ ...(await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js")), db }, u.uid, d)).catch(() => {});
     // Cidade no padrão novo (estado + cidade do IBGE): converte a antiga ou pede para completar.
     // Cidade no padrão novo (estado + cidade do IBGE): converte a antiga ou pede para completar (só com a conta inteira).
     if (!s.metadata.fromCache && d.uid) import("./local-conta.js?v=4").then((m) => m.conferirLocal(db, u, d)).catch((e) => console.warn("[Local]", e?.message || e));

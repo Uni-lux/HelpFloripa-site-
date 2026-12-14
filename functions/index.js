@@ -230,7 +230,7 @@ export const conferirMensagem = onDocumentCreated({ region: REGIAO, document: "c
 // =====================================================
 import { onDocumentUpdated } from "firebase-functions/v2/firestore";
 import { getMessaging } from "firebase-admin/messaging";
-import { quer, limite, montarAviso, JANELA, corpoFcm, TOKEN_MORTO } from "./push.js";
+import { quer, limite, montarAviso, JANELA, corpoFcm, corpoAndroid, separarTokens, TOKEN_MORTO } from "./push.js";
 
 const nomes = new Map();
 async function nomeDe(uid) {
@@ -256,8 +256,8 @@ async function avisarPush(uid, tipo, dados) {
     const [b1, b2] = await db.getAll(db.doc(`bloqueios/${uid}_${dados.uid}`), db.doc(`bloqueios/${dados.uid}_${uid}`));
     if (b1.exists || b2.exists) return null;
   }
-  const tokens = (u.get("pushTokens") || []).map((x) => x?.t).filter((t) => typeof t === "string" && t.length > 20).slice(0, 5);
-  if (!tokens.length) return null;
+  const { web, android } = separarTokens(u.get("pushTokens"));
+  if (!web.length && !android.length) return null;
   if (JANELA[tipo]) {
     const refE = db.doc(`push_estado/${uid}`);
     const ok = await db.runTransaction(async (t) => {
@@ -268,13 +268,23 @@ async function avisarPush(uid, tipo, dados) {
     });
     if (!ok) return null;
   }
-  const corpo = corpoFcm(tokens, aviso);
-  if (EMULADOR) { await db.collection("push_teste").add({ uid, tipo, ...corpo, em: Date.now() }); return { enviados: tokens.length }; }
-  const res = await getMessaging().sendEachForMulticast(corpo);
-  // Tira os aparelhos que não recebem mais (desinstalou, tirou a permissão).
-  const mortos = res.responses.map((x, i) => (!x.success && TOKEN_MORTO.test(String(x.error?.code || "")) ? tokens[i] : null)).filter(Boolean);
+  // Navegador (sw.js desenha) e app do Android (o Android mostra) vão em envios separados.
+  const corpos = [];
+  if (web.length) corpos.push(corpoFcm(web, aviso));
+  if (android.length) corpos.push(corpoAndroid(android, aviso));
+  if (EMULADOR) {
+    for (const corpo of corpos) await db.collection("push_teste").add(JSON.parse(JSON.stringify({ uid, tipo, alvo: corpo.notification ? "android" : "web", ...corpo, em: Date.now() })));
+    return { enviados: web.length + android.length };
+  }
+  let enviados = 0, falhas = 0; const mortos = [];
+  for (const corpo of corpos) {
+    const res = await getMessaging().sendEachForMulticast(corpo);
+    enviados += res.successCount; falhas += res.failureCount;
+    // Tira os aparelhos que não recebem mais (desinstalou, tirou a permissão).
+    res.responses.forEach((x, i) => { if (!x.success && TOKEN_MORTO.test(String(x.error?.code || ""))) mortos.push(corpo.tokens[i]); });
+  }
   if (mortos.length) await ref.update({ pushTokens: (u.get("pushTokens") || []).filter((x) => !mortos.includes(x?.t)) }).catch(() => {});
-  return { enviados: res.successCount, falhas: res.failureCount };
+  return { enviados, falhas };
 }
 
 const OPC = { region: REGIAO, maxInstances: 20 };

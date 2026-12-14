@@ -4,7 +4,7 @@
 // contas bloqueadas e restritas, sair e excluir a conta.
 // =====================================================
 import { avisoHF } from "./confirmar.js?v=6";
-import { CATEGORIAS_PUSH, pushDisponivel, precisaInstalar, estadoPush, ativarPush, desativarPush, salvarPrefPush, enviarTeste } from "./push.js?v=3";
+import { CATEGORIAS_PUSH, pushDisponivel, precisaInstalar, estadoPush, ativarPush, desativarPush, salvarPrefPush, enviarTeste, ehApp } from "./push.js?v=4";
 import {
   $, pintarAvatar, toast, erroAmigavel, abrirFolha, fecharFolha, abrirLista, config, salvarConfig, aplicarTema,
   fb, authFns, eu, refUsuario, dados, perfis, meusBloqueios, restritos, obterPerfil, linhaPessoa,
@@ -242,7 +242,7 @@ $("cfgEndereco").addEventListener("click", abrirEndereco);
 const TEXTO_PUSH = {
   ligado: "Ligadas neste aparelho",
   desligado: "Toque para ligar",
-  bloqueado: "Bloqueadas nas configurações do navegador",
+  bloqueado: ehApp() ? "Bloqueadas nas configurações do Android" : "Bloqueadas nas configurações do navegador",
   instalar: "No iPhone: instale o app na tela de início",
   indisponivel: "Ainda não disponíveis"
 };
@@ -253,7 +253,9 @@ function pintarPush() {
   $("pushEste").disabled = !["ligado", "desligado"].includes(est);
   $("pushEsteTxt").textContent = TEXTO_PUSH[est];
   const aviso = {
-    bloqueado: "O navegador está bloqueando as notificações do Help Floripa. Abra as configurações do site no navegador (o cadeado ao lado do endereço) e permita as notificações.",
+    bloqueado: ehApp()
+      ? "O Android está bloqueando as notificações do Help Floripa. Abra Configurações do celular › Apps › Help Floripa › Notificações e permita."
+      : "O navegador está bloqueando as notificações do Help Floripa. Abra as configurações do site no navegador (o cadeado ao lado do endereço) e permita as notificações.",
     instalar: "No iPhone e no iPad as notificações só funcionam com o Help Floripa instalado: toque em Compartilhar › Adicionar à Tela de Início e abra pelo ícone.",
     indisponivel: pushDisponivel() ? "" : "As notificações com o app fechado ainda estão sendo ligadas no servidor do Help Floripa. Enquanto isso, os avisos aparecem no sino com o site aberto."
   }[est] || "";
@@ -287,7 +289,7 @@ $("pushEste").addEventListener("change", async () => {
   try {
     const est = quer ? await ativarPush(fb, eu.uid, dados) : await desativarPush(fb, eu.uid, dados);
     if (quer && est === "ligado") toast("Notificações ligadas neste aparelho");
-    else if (quer && est === "bloqueado") toast("O navegador bloqueou as notificações.");
+    else if (quer && est === "bloqueado") toast(ehApp() ? "O Android bloqueou as notificações do Help Floripa." : "O navegador bloqueou as notificações.");
     else if (!quer) toast("Notificações desligadas neste aparelho");
   } catch (e) { toast("Não foi possível ligar: " + erroAmigavel(e)); }
   pintarPush();

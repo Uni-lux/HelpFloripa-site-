@@ -3389,6 +3389,17 @@ chat da equipe).
   `Capacitor.Plugins.PrivacyScreen`; `ehAppNativo()`. NÃO usar PWABuilder/TWA (não bloqueia print). Não compilado aqui
   (dl.google.com bloqueado): ele compila no Android Studio (`_regras/APP-ANDROID-LEIA-ME.md`). Push no app = etapa à parte
   (`@capacitor/push-notifications` + google-services.json). Teste `t-protecao-app.mjs` (12, ponte de mentira).
+  **Notificações no app (mesmo PR #279):** push.js: dentro do app (`top.Capacitor.isNativePlatform()` + plugin
+  `PushNotifications`) não precisa da `PUSH_VAPID`: pede a permissão do Android, cria os canais mensagens/chamadas/geral,
+  token com `tipo: "android"` (`ehApp`, `tokenDoApp`, `ligarToqueApp` = tocar abre a página, só `algo.html?...` do site;
+  ligado pelo firebase.js em toda página do app). functions/push.js: `separarTokens` + `corpoAndroid` (notification +
+  android.channelId/priority/ttl, ícone `ic_stat_hf`); avisarPush manda os 2 envios separados (emulador grava `alvo`).
+  App: `@capacitor/push-notifications` 9.0.2, POST_NOTIFICATIONS, meta-data do ícone/cor/canal. Falta ele:
+  `google-services.json` (Adicionar app Android no Firebase) e deploy das funções push (`_regras/APP-ANDROID-LEIA-ME.md`).
+  Teste `t-push-app.mjs` (15; zera `push_estado` da Ana, senão o limite de 5 min de seguidor falha o `t-push`).
+  **Ícone novo (14/12, pedido dele: "tira as bordas"):** sem a moldura azul de dentro: fundo preto, brilho ciano suave e a
+  ponte maior (any 84%, maskable 70%), em icone-*, apple-touch, android-chrome-*, favicon-* e no app; links com `?v=2`
+  nas 45 páginas e no manifest (o app instalado troca o ícone sozinho em alguns dias).
 - **Para depois (pedido dele em 10/12/2026: "anotar pra depois"):** sugestão 6 = medir o desempenho depois de publicar
   (tempo das funções no console, leituras/gravações por dia, custo da 1ª semana, % "Verificado" do App Check); sugestão 7 =
   ligar pagamento automático (Mercado Pago), notificações com o app fechado (push) e TURN das ligações quando ele tiver os

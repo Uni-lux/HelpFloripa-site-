@@ -92,5 +92,39 @@ export function corpoFcm(tokens, aviso) {
   };
 }
 
+// Corpo para o APP DO ANDROID (Capacitor, tokens com tipo "android"): com "notification", o próprio Android mostra a
+// notificação com o app fechado (o app não tem sw.js). Canal por categoria (o app cria os canais: mensagens, chamadas,
+// geral); a url vai em "data" e o app abre a página ao tocar (firebase.js ouve pushNotificationActionPerformed).
+export const CANAL_ANDROID = { mensagens: "mensagens", chamadas: "chamadas" };
+export function corpoAndroid(tokens, aviso) {
+  const data = { titulo: aviso.titulo, texto: aviso.texto, url: aviso.url, tag: aviso.tag || "", categoria: aviso.categoria, urgente: aviso.urgente ? "1" : "" };
+  return {
+    tokens,
+    data,
+    notification: { title: aviso.titulo, body: aviso.texto },
+    android: {
+      priority: aviso.urgente || aviso.categoria === "mensagens" || aviso.categoria === "chamadas" ? "high" : "normal",
+      ttl: (aviso.ttl || 86400) * 1000,
+      notification: {
+        channelId: CANAL_ANDROID[aviso.categoria] || "geral",
+        ...(aviso.tag ? { tag: aviso.tag } : {}),
+        icon: "ic_stat_hf",
+        color: "#00ADEE",
+        defaultSound: true
+      }
+    }
+  };
+}
+
+// Separa os aparelhos: app do Android × navegador. Entradas antigas sem tipo = navegador.
+export function separarTokens(lista) {
+  const web = [], android = [];
+  for (const x of (lista || []).slice(0, 5)) {
+    if (!x || typeof x.t !== "string" || x.t.length <= 20) continue;
+    (x.tipo === "android" ? android : web).push(x.t);
+  }
+  return { web, android };
+}
+
 // Tokens que o FCM disse que não valem mais (o aparelho desinstalou, tirou a permissão...).
 export const TOKEN_MORTO = /registration-token-not-registered|invalid-registration-token|invalid-argument/;

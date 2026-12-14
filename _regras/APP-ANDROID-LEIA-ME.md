@@ -48,13 +48,33 @@ No navegador e no iPhone continua só a marca d'água com o @ de quem vê, porqu
 - Abre em `index.html?origem=app`. A navegação fica só em `helpfloripa.com.br`; os outros links abrem fora do app.
 - Permissões: internet, câmera, microfone, localização e vibração. O Android pergunta à pessoa na hora em que o site
   pedir.
-- Ícone e tela de abertura: a ponte com neon, em fundo preto, tirados de `icone-maskable-512.png` e `icone-512.png`.
+- Ícone e tela de abertura: a ponte com as ondas, em fundo preto, sem moldura (o celular põe o formato dele). É o
+  mesmo ícone do site, refeito em 14/12/2026.
+
+## Notificações no app (com o app fechado)
+O app já está preparado. Ele usa o plugin `@capacitor/push-notifications`, tem 3 canais (Mensagens, Ligações e Avisos) e
+o ícone branco da ponte na barra do celular. Tocar na notificação abre a página certa. Para funcionar, faça uma vez:
+1. **Ligue o app no Firebase:** Console do Firebase → ⚙ Configurações do projeto → Seus apps → **Adicionar app → Android**.
+   - Pacote: `br.com.helpfloripa.app`. Apelido: Help Floripa.
+   - Baixe o **`google-services.json`** e ponha em `app-android/android/app/`.
+   - Esse arquivo não é a chave secreta da conta de serviço (aquela NUNCA vai para o GitHub). Ele é a configuração
+     pública do app.
+2. **Publique as funções de notificação** pelo Cloud Shell, com um comando por vez:
+   ```
+   cd ~/hf
+   git fetch origin && git reset --hard origin/main
+   cd functions && npm install && cd ..
+   npx firebase-tools@latest deploy --only functions:conferirMensagem,functions:pushChamada,functions:pushChamadaPerdida,functions:pushSeguidor,functions:pushEstrelas,functions:pushComentario,functions:pushMarcacao,functions:pushSocial,functions:pushAvisoEquipe,functions:pushSuporte,functions:pushTeste --project helpfloripa-61e0d
+   ```
+3. Compile o app de novo: `npx cap sync android` e depois ▶ no Android Studio.
+4. No app: Configurações → **Notificações no celular** → ligar → **Enviar um teste**.
+
+As notificações do navegador (site no computador ou no Chrome) continuam esperando a chave Web Push (`PUSH_VAPID`).
+As do app não precisam dela.
 
 ## O que muda no app em relação ao site
-- **Notificações com o app fechado**: dentro do app, as notificações do navegador não funcionam. Para elas funcionarem
-  no app, é preciso o plugin `@capacitor/push-notifications` e o `google-services.json` do Firebase. Essa é uma etapa
-  própria: avisar o Claude quando quiser.
 - Login, Mensagens, ligações, Flash, câmera, localização, pagamentos com Pix e todo o resto funcionam como no site.
+- Notificações: pelo Android (veja acima), não pelo navegador.
 
 ## Atenção
 - O Claude não conseguiu compilar o app no ambiente dele, porque o kit do Android fica bloqueado lá. O código do
