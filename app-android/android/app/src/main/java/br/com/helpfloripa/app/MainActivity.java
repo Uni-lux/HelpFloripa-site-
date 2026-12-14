@@ -5,7 +5,16 @@ import android.os.Bundle;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
+import android.util.Base64;
+import android.webkit.RenderProcessGoneDetail;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import com.getcapacitor.BridgeWebViewClient;
+import com.getcapacitor.WebViewListener;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
 import androidx.activity.EdgeToEdge;
 import androidx.activity.OnBackPressedCallback;
 import androidx.core.graphics.Insets;
@@ -35,6 +44,7 @@ public class MainActivity extends BridgeActivity {
         recuarDasBarras();
         ligarVoltar();
         ajustarWebView();
+        ligarErros();
         // Reserva: window.HFNativo (o Android só entrega numa página carregada depois; o plugin acima vale desde a 1ª).
         getBridge().getWebView().addJavascriptInterface(new PonteHelpFloripa(), "HFNativo");
     }
@@ -103,6 +113,58 @@ public class MainActivity extends BridgeActivity {
         float escala = getResources().getConfiguration().fontScale;
         w.getSettings().setTextZoom(Math.round(Math.max(0.85f, Math.min(escala, 1.10f)) * 100));
         w.setOverScrollMode(View.OVER_SCROLL_NEVER);
+    }
+
+    /**
+     * Erros (14/12/2026):
+     * - Sem internet ao abrir uma página (a 1ª vez, antes do site guardar a tela "sem internet"): em vez da página de erro
+     *   do Chrome, mostra a tela do app (www/index.html, com o botão "Tentar de novo" voltando à página que falhou).
+     * - O Android mata o processo da página quando falta memória (Diário, Flash, vídeos em celular mais simples). Sem
+     *   tratar, o app inteiro FECHAVA; agora o app reabre a tela no mesmo lugar.
+     */
+    private void ligarErros() {
+        getBridge().addWebViewListener(new WebViewListener() {
+            @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                runOnUiThread(MainActivity.this::recreate);
+                return true;
+            }
+        });
+        getBridge().setWebViewClient(new BridgeWebViewClient(getBridge()) {
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest req, WebResourceError err) {
+                super.onReceivedError(view, req, err);
+                if (!req.isForMainFrame()) return;
+                int c = err.getErrorCode();
+                if (c == WebViewClient.ERROR_HOST_LOOKUP || c == WebViewClient.ERROR_CONNECT || c == WebViewClient.ERROR_TIMEOUT
+                    || c == WebViewClient.ERROR_IO || c == WebViewClient.ERROR_PROXY_AUTHENTICATION) {
+                    semInternet(view, req.getUrl().toString());
+                }
+            }
+        });
+    }
+
+    private static byte[] lerAsset(InputStream in) throws Exception {
+        try (InputStream i = in; ByteArrayOutputStream o = new ByteArrayOutputStream()) {
+            byte[] b = new byte[8192];
+            int n;
+            while ((n = i.read(b)) > 0) o.write(b, 0, n);
+            return o.toByteArray();
+        }
+    }
+
+    private void semInternet(WebView view, String urlQueFalhou) {
+        try {
+            String html = new String(lerAsset(getAssets().open("public/index.html")), "UTF-8");
+            String logo = Base64.encodeToString(lerAsset(getAssets().open("public/logo-horizontal.png")), Base64.NO_WRAP);
+            String volta = urlQueFalhou.startsWith("https://helpfloripa.com.br/") || urlQueFalhou.startsWith("https://www.helpfloripa.com.br/")
+                ? urlQueFalhou.replace("'", "%27").replace("\"", "%22") : "https://helpfloripa.com.br/index.html?origem=app";
+            html = html.replace("src=\"logo-horizontal.png\"", "src=\"data:image/png;base64," + logo + "\"")
+                .replace("onclick=\"location.reload()\"", "onclick=\"location.replace('" + volta + "')\"");
+            view.loadDataWithBaseURL("https://helpfloripa.com.br/", html, "text/html", "UTF-8", null);
+        } catch (Exception e) {
+            // sem a tela do app: fica a do Chrome
+        }
     }
 
     /** Ponte que o site enxerga como window.HFNativo. Só métodos simples, sem dados da pessoa. */
