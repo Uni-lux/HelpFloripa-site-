@@ -130,8 +130,17 @@ export function ordenarJusto(itens, dados, { dono = () => "", semente = "", agor
     return k < 0 ? null : fila[k];
   };
   while (saida.length < info.length) {
-    const pago = saida.length % aCada === 0 ? proximo(pagos) : null;
-    const i = pago || proximo(organico);
+    const pos = saida.length, ehEspaco = pos % aCada === 0;
+    const pago = ehEspaco ? proximo(pagos) : null;
+    // Nos 4 cartões depois de cada espaço pago entra no máximo 1 pagante (pela relevância, com o bônus do plano);
+    // os outros 3 ficam para quem não tem plano, enquanto houver.
+    let i = pago;
+    if (!i && !ehEspaco) {
+      const inicio = pos - (pos % aCada) + 1;
+      const jaTem = saida.slice(inicio).some((y) => y.d.nivel > 0);
+      if (jaTem) i = proximo(organico.filter((y) => !(y.d.nivel > 0)));
+    }
+    if (!i) i = proximo(organico);
     if (!i) break;
     usados.add(i); saida.push(i);
     ultimoDono = i.dono;

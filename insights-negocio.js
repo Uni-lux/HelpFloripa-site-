@@ -7,7 +7,7 @@
 // Abrir: abrirInsightsNegocio(negocio, { aoEditar }) · negocios.html?insights=ID
 // =====================================================
 import { $, el, icone, fb, eu, dados, toast, numero, criarFolha, abrirFolha, urlSegura, pintarAvatar } from "./rede.js?v=191";
-import { lerPlano, ehPago, abrirPlanos } from "./planos.js?v=39";
+import { lerPlano, ehPago, abrirPlanos } from "./planos.js?v=40";
 import { lerStats, listaDias, somarPeriodo, dataDoDia, chaveItem, chaveAnuncio, ORIGENS, ACOES, CONTATOS } from "./estat-negocio.js?v=2";
 import { baixarPlanilhaMulti } from "./planilha.js?v=5";
 
