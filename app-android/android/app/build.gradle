@@ -13,8 +13,9 @@ android {
     defaultConfig {
         applicationId "br.com.helpfloripa.app"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
-        versionName "1.0"
+        // Na nuvem (GitHub Actions) cada compilação ganha um número novo: a Play Store exige que ele sempre suba.
+        versionCode((System.getenv("HF_VERSAO") ?: "1") as Integer)
+        versionName("1.0." + (System.getenv("HF_VERSAO") ?: "0"))
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -22,8 +23,20 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // Chave de assinatura da Play Store: só existe na nuvem (segredos do GitHub, decifrada na hora). Nunca no repositório.
+    signingConfigs {
+        release {
+            if (System.getenv("HF_CHAVE")) {
+                storeFile file(System.getenv("HF_CHAVE"))
+                storePassword System.getenv("HF_CHAVE_SENHA")
+                keyAlias "helpfloripa"
+                keyPassword System.getenv("HF_CHAVE_SENHA")
+            }
+        }
+    }
     buildTypes {
         release {
+            if (System.getenv("HF_CHAVE")) signingConfig signingConfigs.release
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }

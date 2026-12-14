@@ -1,0 +1,37 @@
+# Cria UMA VEZ a chave que assina o app na Play Store (chave de envio). Sai CIFRADA com a senha do segredo
+# KEYSTORE_SENHA: sem a senha o arquivo não serve para nada (o repositório é público). Depois de rodar:
+# baixe o artefato, copie o texto de chave-cifrada.txt para o segredo ANDROID_CHAVE_CIFRADA e guarde uma cópia do
+# arquivo e da senha num lugar seguro. Ver _regras/APP-ANDROID-LEIA-ME.md.
+name: "App Android: criar chave"
+on:
+  workflow_dispatch:
+    inputs:
+      confirmar:
+        description: "Escreva CRIAR (não rode de novo se já tem a chave: a Play Store só aceita a mesma)"
+        required: true
+permissions:
+  contents: read
+jobs:
+  chave:
+    runs-on: ubuntu-latest
+    env:
+      SENHA: ${{ secrets.KEYSTORE_SENHA }}
+      JA: ${{ secrets.ANDROID_CHAVE_CIFRADA }}
+    steps:
+      - name: Conferir
+        run: |
+          [ "${{ inputs.confirmar }}" = "CRIAR" ] || { echo "::error::Escreva CRIAR para confirmar"; exit 1; }
+          [ -z "$JA" ] || { echo "::error::Já existe ANDROID_CHAVE_CIFRADA. Não crie outra chave."; exit 1; }
+          [ ${#SENHA} -ge 16 ] || { echo "::error::O segredo KEYSTORE_SENHA precisa ter 16 letras ou mais"; exit 1; }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - name: Criar e cifrar
+        run: |
+          keytool -genkeypair -v -keystore "$RUNNER_TEMP/hf.jks" -storetype PKCS12 -alias helpfloripa -keyalg RSA -keysize 4096 -validity 10000 \
+            -storepass:env SENHA -keypass:env SENHA -dname "CN=Help Floripa, O=Help Floripa, L=Florianopolis, ST=SC, C=BR"
+          mkdir saida
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -a -A -pass env:SENHA -in "$RUNNER_TEMP/hf.jks" -out saida/chave-cifrada.txt
+          rm "$RUNNER_TEMP/hf.jks"
+          echo "Tamanho do texto: $(wc -c < saida/chave-cifrada.txt) letras"
+      - uses: actions/upload-artifact@v4
+        with: { name: chave-cifrada, path: saida/chave-cifrada.txt, retention-days: 7 }
