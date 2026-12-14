@@ -43,7 +43,9 @@ const cb = pb.locator(".post-card", { hasText: "Opinem sem medo" }).first();
 await cb.waitFor({ timeout: 30000 }); await cb.scrollIntoViewIfNeeded(); await pb.waitForTimeout(1500);
 ok(await cb.locator(".enquete .enq-anon").count() === 1 && /voto anônimo/.test(await cb.locator(".enq-rodape").textContent()), "Bruno vê a enquete marcada como Anônima");
 await cb.locator(".enquete .enq-op", { hasText: "Sim" }).tap(); await pb.waitForTimeout(1500);
-const va = await db.doc(`enquete_anon/d_${post.id}_${U.bruno}`).get(), ct = va.exists ? await db.doc(`enquete_contas/d_${post.id}_${va.data().fatia}`).get() : null;
+// A contagem é feita pelo servidor (contarVotoAnonimo) logo depois do voto: espera ela chegar.
+let va = null, ct = null;
+for (let i = 0; i < 60; i++) { va = await db.doc(`enquete_anon/d_${post.id}_${U.bruno}`).get(); ct = va.exists ? await db.doc(`enquete_contas/d_${post.id}_${va.data().fatia}`).get() : null; if (ct?.data()?.n0 === 1) break; await new Promise((r) => setTimeout(r, 250)); }
 ok(va.exists && Number.isInteger(va.data().fatia) && ct?.data()?.n0 === 1 && !(await db.doc(`enquete_votos/d_${post.id}_${U.bruno}`).get()).exists, "voto anônimo: em enquete_anon, pedaço da contagem n0 = 1, nada em enquete_votos");
 ok((await cb.locator(".enquete .enq-op.minha").textContent()).includes("Sim") && (await cb.locator(".enquete .enq-pct").count()) === 0 && /Voto registrado \(anônimo\)/.test(await cb.locator(".enquete .enq-rodape").textContent()), "Bruno vê o voto marcado; o resultado só sai no fim");
 await cb.locator(".caixa-perg textarea").fill("Coloca mais azul!");
