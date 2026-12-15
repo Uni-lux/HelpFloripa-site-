@@ -17,11 +17,11 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Help Floripa" />
   <title>Confirmar e-mail | Help Floripa</title>
-  <link rel="icon" type="image/png" sizes="96x96" href="favicon-96x96.png?v=2" />
-  <link rel="icon" type="image/png" sizes="48x48" href="favicon-48x48.png?v=2" />
-  <link rel="icon" href="favicon.ico?v=2" />
-  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png?v=2" />
-  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=2" />
+  <link rel="icon" type="image/png" sizes="96x96" href="favicon-96x96.png?v=3" />
+  <link rel="icon" type="image/png" sizes="48x48" href="favicon-48x48.png?v=3" />
+  <link rel="icon" href="favicon.ico?v=3" />
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png?v=3" />
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=3" />
   <script>
     // Tema claro/escuro: o mesmo escolhido no resto do site.
     (function () {
@@ -32,7 +32,7 @@
       document.documentElement.dataset.theme = escuro ? "dark" : "light";
     })();
   </script>
-  <link rel="stylesheet" href="acesso.css?v=9" />
+  <link rel="stylesheet" href="acesso.css?v=10" />
   <script type="module" src="firebase.js"></script>
   <script type="module" src="auth-guard.js"></script>
   <script type="module" src="verificar.js?v=8"></script>
@@ -40,7 +40,7 @@
 <body>
   <div class="acesso">
     <aside class="acesso-marca" aria-label="Help Floripa">
-      <a class="logo logo-img" href="index.html" aria-label="Help Floripa - Início"><img src="logo-login-360.webp" srcset="logo-login-360.webp 330w, logo-login.webp 661w" sizes="260px" width="661" height="285" alt="Help Floripa — Tudo que você precisa em um só lugar" decoding="async" /></a>
+      <a class="marca-hf na-coluna" href="index.html" aria-label="Help Floripa - Início"><span class="mh-ponte" aria-hidden="true"><i class="est"></i><i class="ond"></i></span><span class="mh-txt"><span class="mh-nome">HELP <b>FLORIPA</b></span><small>Tudo que você precisa em um só lugar</small></span></a>
       <div>
         <h2>Falta <span>só um passo</span></h2>
         <p>Confirmar o e-mail protege você e a comunidade contra contas falsas.</p>
@@ -55,12 +55,11 @@
     </aside>
     <div class="acesso-lado">
       <header class="acesso-topo">
-        <span class="logo-mini" aria-hidden="true"></span>
-        <a class="voltar" href="index.html"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Voltar ao início</a>
+        <a class="voltar" href="index.html" aria-label="Voltar ao início"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
       </header>
       <main class="acesso-conteudo">
         <div class="cartao-acesso">
-          <a class="logo-acesso" href="index.html" aria-label="Help Floripa - Início"><img class="logo-escura" src="logo-login-360.webp" srcset="logo-login-360.webp 330w, logo-login.webp 661w" sizes="(max-width: 480px) 78vw, 340px" width="661" height="285" alt="Help Floripa — Tudo que você precisa em um só lugar" decoding="async" loading="lazy" /><img class="logo-clara" src="logo-login-claro-preto-360.webp" srcset="logo-login-claro-preto-360.webp 330w, logo-login-claro-preto.webp 661w" sizes="(max-width: 480px) 78vw, 340px" width="661" height="285" alt="Help Floripa — Tudo que você precisa em um só lugar" decoding="async" loading="lazy" /></a>
+          <a class="marca-hf no-cartao" href="index.html" aria-label="Help Floripa - Início"><span class="mh-ponte" aria-hidden="true"><i class="est"></i><i class="ond"></i></span><span class="mh-txt"><span class="mh-nome">HELP <b>FLORIPA</b></span><small>Tudo que você precisa em um só lugar</small></span></a>
           <h1 id="titulo">Confirme seu e-mail</h1>
           <div id="modoEspera">
             <p class="sub" style="margin-bottom:6px">Enviamos um link de confirmação para:</p>

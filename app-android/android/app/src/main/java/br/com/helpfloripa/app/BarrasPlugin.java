@@ -66,6 +66,34 @@ public class BarrasPlugin extends Plugin {
         try { return Color.parseColor(txt); } catch (Exception e) { return reserva; }
     }
 
+    /** Ícones claros/escuros das duas barras. */
+    static void icones(Window w, boolean claroCima, boolean claroBaixo) {
+        WindowInsetsControllerCompat ic = WindowCompat.getInsetsController(w, w.getDecorView());
+        ic.setAppearanceLightStatusBars(claroCima);
+        ic.setAppearanceLightNavigationBars(claroBaixo);
+    }
+
+    // Cor pedida pelo site enquanto a abertura (Abertura.java) está na tela: aplicada quando ela termina.
+    private static String gCima, gBaixo;
+    private static boolean gClaroCima, gClaroBaixo;
+
+    static void aplicar(Window w, String cima, String baixo, boolean claroCima, boolean claroBaixo) {
+        DuasCores f = fundo(w);
+        f.cima = lerCor(cima, Color.BLACK);
+        f.baixo = lerCor(baixo, f.cima);
+        f.invalidateSelf();
+        w.getDecorView().invalidate();
+        icones(w, claroCima, claroBaixo);
+    }
+
+    /** Chamado pela abertura ao sair: põe as barras na cor que o site pediu (ou na do tema do celular). */
+    static void aplicarGuardado(android.app.Activity act) {
+        if (gCima != null) { aplicar(act.getWindow(), gCima, gBaixo, gClaroCima, gClaroBaixo); return; }
+        boolean escuro = Abertura.temaEscuro(act);
+        String cor = escuro ? "#000000" : "#ffffff";
+        aplicar(act.getWindow(), cor, cor, !escuro, !escuro);
+    }
+
     @PluginMethod
     public void cor(PluginCall call) {
         final String cima = call.getString("cima", "#000000");
@@ -73,15 +101,8 @@ public class BarrasPlugin extends Plugin {
         final boolean claroCima = Boolean.TRUE.equals(call.getBoolean("claroCima", false));
         final boolean claroBaixo = Boolean.TRUE.equals(call.getBoolean("claroBaixo", claroCima));
         getActivity().runOnUiThread(() -> {
-            Window w = getActivity().getWindow();
-            DuasCores f = fundo(w);
-            f.cima = lerCor(cima, Color.BLACK);
-            f.baixo = lerCor(baixo, f.cima);
-            f.invalidateSelf();
-            w.getDecorView().invalidate();
-            WindowInsetsControllerCompat ic = WindowCompat.getInsetsController(w, w.getDecorView());
-            ic.setAppearanceLightStatusBars(claroCima);
-            ic.setAppearanceLightNavigationBars(claroBaixo);
+            gCima = cima; gBaixo = baixo; gClaroCima = claroCima; gClaroBaixo = claroBaixo;
+            if (!Abertura.ativa) aplicar(getActivity().getWindow(), cima, baixo, claroCima, claroBaixo);
             call.resolve();
         });
     }

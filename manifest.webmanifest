@@ -12,15 +12,15 @@
   "orientation": "portrait",
   "categories": ["business", "social", "lifestyle", "shopping"],
   "icons": [
-    { "src": "icone-192.png?v=2", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icone-512.png?v=2", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icone-maskable-192.png?v=2", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
-    { "src": "icone-maskable-512.png?v=2", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "icone-192.png?v=3", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icone-512.png?v=3", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icone-maskable-192.png?v=3", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icone-maskable-512.png?v=3", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
-    { "name": "Mensagens", "url": "./mensagens.html?origem=app", "icons": [{ "src": "icone-192.png?v=2", "sizes": "192x192" }] },
-    { "name": "Diário", "url": "./feed.html?origem=app", "icons": [{ "src": "icone-192.png?v=2", "sizes": "192x192" }] },
-    { "name": "Meus negócios", "url": "./negocios.html?origem=app", "icons": [{ "src": "icone-192.png?v=2", "sizes": "192x192" }] },
-    { "name": "Notificações", "url": "./notificacoes.html?origem=app", "icons": [{ "src": "icone-192.png?v=2", "sizes": "192x192" }] }
+    { "name": "Mensagens", "url": "./mensagens.html?origem=app", "icons": [{ "src": "icone-192.png?v=3", "sizes": "192x192" }] },
+    { "name": "Diário", "url": "./feed.html?origem=app", "icons": [{ "src": "icone-192.png?v=3", "sizes": "192x192" }] },
+    { "name": "Meus negócios", "url": "./negocios.html?origem=app", "icons": [{ "src": "icone-192.png?v=3", "sizes": "192x192" }] },
+    { "name": "Notificações", "url": "./notificacoes.html?origem=app", "icons": [{ "src": "icone-192.png?v=3", "sizes": "192x192" }] }
   ]
 }

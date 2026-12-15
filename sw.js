@@ -16,7 +16,7 @@ const VERSAO = "hf-app-5";
 const ARQ = "hf-arq-1";
 const PAG = "hf-pag-1";
 const FOTOS = "hf-fotos-1";
-const GUARDAR = ["offline.html", "icone-192.png", "icone-512.png", "logo-horizontal.png"];
+const GUARDAR = ["offline.html", "icone-192.png?v=3", "icone-512.png?v=3", "logo-horizontal.png?v=3"];
 const MAX_ARQ = 500, MAX_PAG = 80, MAX_FOTOS = 600;
 const ESPERA_PAGINA = 2500;
 
@@ -213,8 +213,8 @@ self.addEventListener("push", (e) => {
     const aqui = abertas.some((c) => c.visibilityState === "visible" && c.focused && new URL(c.url).pathname.endsWith("/" + a.url.split("?")[0]));
     await self.registration.showNotification(a.titulo, {
       body: a.texto,
-      icon: "icone-192.png",
-      badge: "favicon-96x96.png",
+      icon: "icone-192.png?v=3",
+      badge: "favicon-96x96.png?v=3",
       tag: a.tag || undefined,
       renotify: !!a.tag && !aqui,
       silent: aqui,

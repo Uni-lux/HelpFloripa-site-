@@ -188,3 +188,79 @@ html { -webkit-tap-highlight-color: transparent; }
 .rodape-form.mini { margin-top: 10px; font-size: 13.5px; }
 @media (prefers-reduced-motion: reduce) { .acao-roda { animation-duration: 2.4s; } }
 .cartao-acesso .sub strong { color: var(--text); overflow-wrap: anywhere; }
+
+/* =====================================================
+   Visual novo das páginas de acesso (15/12/2026, pedido do dono):
+   logo sem o quadrado (só a ponte, como no Mensagens), sem "Voltar ao início"
+   escrito, campos com ícone, criar conta como botão e fundo com brilho.
+   ===================================================== */
+@font-face { font-family: "HF Marca"; src: url("fonte-marca-sora-700.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "HF Marca"; src: url("fonte-marca-sora-600.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+
+/* Logo: ponte (máscaras) + HELP FLORIPA + frase. */
+.marca-hf { display: flex; flex-direction: column; align-items: center; gap: 10px; color: var(--text); text-decoration: none !important; }
+.marca-hf .mh-ponte { position: relative; display: block; width: 130px; height: 68px; }
+.marca-hf .mh-ponte::before { content: ""; position: absolute; inset: -26px -40px; border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 30%, transparent), transparent); filter: blur(6px); z-index: 0; }
+.marca-hf .mh-ponte i { position: absolute; inset: 0; z-index: 1; }
+.marca-hf .mh-ponte .est { background: currentColor; -webkit-mask: url("logo-ponte-estrutura.webp?v=3") center / contain no-repeat; mask: url("logo-ponte-estrutura.webp?v=3") center / contain no-repeat; }
+.marca-hf .mh-ponte .ond { background: linear-gradient(90deg, #00adee, #0087c2); -webkit-mask: url("logo-ponte-ondas.webp?v=3") center / contain no-repeat; mask: url("logo-ponte-ondas.webp?v=3") center / contain no-repeat; }
+.marca-hf .mh-txt { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.marca-hf .mh-nome { font-family: "HF Marca", var(--font); font-weight: 700; font-size: 25px; letter-spacing: 3px; line-height: 1; white-space: nowrap; }
+.marca-hf .mh-nome b { color: var(--accent); font-weight: 700; }
+.marca-hf small { display: flex; align-items: center; gap: 8px; font-family: "HF Marca", var(--font); font-weight: 600; font-size: 9.5px;
+  letter-spacing: 1.6px; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+.marca-hf small::before, .marca-hf small::after { content: ""; width: 16px; height: 1px; background: color-mix(in srgb, var(--accent) 70%, transparent); }
+:root[data-theme="light"] .marca-hf .mh-ponte::before { background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 18%, transparent), transparent); }
+.marca-hf.no-cartao { margin: 0 auto 30px; }
+@media (min-width: 901px) { .marca-hf.no-cartao { display: none; } }
+/* Na coluna da marca (computador): alinhada à esquerda e branca. */
+.marca-hf.na-coluna { align-items: flex-start; color: #fff; --muted: rgba(255, 255, 255, .7); }
+.marca-hf.na-coluna .mh-txt { align-items: flex-start; }
+.marca-hf.na-coluna .mh-ponte { width: 110px; height: 58px; }
+
+/* Coluna da marca sem a foto: fundo escuro com brilho e a ponte grande, apagada. */
+.acesso-marca { background: #03080c; }
+.acesso-marca::before { background: radial-gradient(90% 70% at 10% 100%, rgba(0, 173, 238, .32), transparent 60%), radial-gradient(60% 50% at 100% 0%, rgba(0, 135, 194, .22), transparent 65%); }
+.acesso-marca::after { content: ""; position: absolute; right: -8%; bottom: 8%; width: 70%; aspect-ratio: 1150 / 603; z-index: -1; opacity: .07; background: #fff;
+  -webkit-mask: url("logo-ponte-estrutura.webp?v=3") center / contain no-repeat; mask: url("logo-ponte-estrutura.webp?v=3") center / contain no-repeat; }
+
+/* Lado do formulário: brilho suave no alto (celular). */
+.acesso-lado { position: relative; isolation: isolate; }
+@media (max-width: 900px) {
+  .acesso-lado::before { content: ""; position: absolute; inset: 0 0 auto; height: 360px; z-index: -1; pointer-events: none;
+    background: radial-gradient(70% 100% at 50% 0%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 70%); }
+  .acesso-topo { justify-content: flex-start; padding: 12px 14px 0; padding-top: max(12px, env(safe-area-inset-top)); }
+}
+/* "Voltar" virou só a seta, num botão redondo e discreto. */
+.acesso-topo .voltar { width: 42px; height: 42px; min-height: 0; padding: 0; margin: 0; justify-content: center; border-radius: 50%; color: var(--text);
+  background: color-mix(in srgb, var(--text) 6%, transparent); }
+.acesso-topo .voltar:hover { background: color-mix(in srgb, var(--text) 12%, transparent); }
+
+/* Login: tudo centralizado, campos com ícone, criar conta como botão. */
+.pg-login { padding-top: 6vh; }
+@media (min-width: 901px) { .pg-login { padding-top: 0; } }
+.pg-login h1, .pg-login .sub { text-align: center; }
+.pg-login h1 { font-size: 26px; letter-spacing: -.6px; }
+.pg-login .sub { margin-bottom: 26px; }
+.pg-login .aviso { margin-bottom: 14px; }
+.campo.com-ic label { font-size: 13px; color: var(--muted); font-weight: 650; padding-left: 2px; }
+.caixa-ic { position: relative; }
+.caixa-ic > svg.i { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; transition: color .15s; z-index: 1; }
+.caixa-ic input { height: 54px; padding-left: 48px !important; border-radius: 16px; }
+.caixa-ic:focus-within > svg.i { color: var(--accent); }
+:root[data-theme="dark"] .caixa-ic input { background: #0b1116; border-color: #1c2830; }
+.link-esqueci { justify-self: end; margin-top: -4px; padding: 6px 2px; font-size: 13.5px; font-weight: 650; color: var(--accent); }
+.botao.principal { height: 54px; border-radius: 16px; font-size: 16px; color: #fff; letter-spacing: .2px;
+  background: linear-gradient(135deg, #10b8f2, #0087c2); box-shadow: 0 10px 28px -10px color-mix(in srgb, var(--accent) 80%, transparent); }
+.botao.principal:hover { background: linear-gradient(135deg, #22c2f7, #0079b0); }
+.pg-login .divisor { margin: 26px 0 14px; font-size: 13px; }
+.botao.contorno { height: 52px; border-radius: 16px; background: transparent; color: var(--text); border: 1px solid color-mix(in srgb, var(--text) 22%, transparent); font-weight: 750; }
+.botao.contorno:hover { background: color-mix(in srgb, var(--text) 6%, transparent); border-color: color-mix(in srgb, var(--text) 35%, transparent); }
+.links-acesso { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; margin-top: 30px; padding-bottom: env(safe-area-inset-bottom); }
+.links-acesso a { color: var(--muted); font-weight: 600; font-size: 12.5px; padding: 6px 0; }
+.links-acesso a:hover { color: var(--text); text-decoration: none; }
+/* Tema claro: fundo branco de verdade (no escuro já é preto puro) e campos num cinza bem claro. */
+:root[data-theme="light"] { --bg: #ffffff; --input: #f4f6f8; }
+:root[data-theme="light"] .caixa-ic input { border-color: #e3e8ec; }
+.marca-hf.no-cartao .mh-ponte { width: 170px; height: 89px; }

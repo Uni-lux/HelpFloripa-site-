@@ -16,7 +16,13 @@
     </style>
 
 
+    <!-- Abertura (15/12/2026, pedido do dono): tela toda preta ou branca (segue o tema do celular), sem o ícone no
+         quadrado nem o cinza padrão do Android. A ponte animada vem da Abertura.java. -->
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
-        <item name="android:background">@drawable/splash</item>
+        <item name="windowSplashScreenBackground">@color/abertura_fundo</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/abertura_vazia</item>
+        <item name="windowSplashScreenAnimationDuration">0</item>
+        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
+        <item name="android:windowBackground">@color/abertura_fundo</item>
     </style>
 </resources>

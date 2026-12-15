@@ -3522,6 +3522,20 @@ chat da equipe).
   Android; no navegador cartão `#hfPushConvite` (Agora não = 3 dias, no máximo 3 vezes; permissão já dada = liga sozinho;
   bloqueado/desligado nas Configurações = não insiste). No navegador só funciona com a `PUSH_VAPID` (ainda vazia) e no app com o
   google-services.json. **Capa padrão sem a foto da ponte** (pedido dele, sem autorização da imagem): `--capa-padrao` (degradê do tema com brilho ciano) no `.pf-capa` e `.ed-capa`; a ponte-help.webp ainda está no Início, no login e na 404 (perguntar). Mensagens: logo da tela vazia = a ponte SEM quadrado (`.cv-ponte`, máscaras logo-ponte-estrutura/ondas: cor do texto + ondas azuis). Testes `t-push-convite.mjs` (5), `t-camera-presa.mjs` (4), `t-sw-rapido` (offline: atalhos e entrada sem cópia).
+- **Logo nova, login e abertura do app (15/12/2026, PR depois do #285, sem regra nova):** prints dele. **Ponte oficial =
+  a versão que ele mandou em 15/12** (pontas completas e em bico, sem o quadrado): `scripts/arte/fonte/ponte-estrutura.png`/
+  `ponte-ondas.png` (1150×603) e `scripts/arte/gerar-ponte.py` gera tudo dela: máscaras `logo-ponte-estrutura/ondas/marca.webp`,
+  ícones/favicons/apple-touch/android-chrome (`?v=3` em todas as páginas), `logo-app.png`/`-96.webp` (painel), `logo-horizontal.png`
+  (offline e app), `compartilhar.png` e os ícones/abertura do app. **Páginas de acesso** (login, cadastre-se, recuperar-senha,
+  verificar-email, conta, conta-acao): logo `.marca-hf` (ponte por máscara + HELP FLORIPA em Sora + frase; `.no-cartao` no celular,
+  `.na-coluna` no computador; a `logo-login*.webp` com o quadrado não é mais usada), coluna do computador sem a foto da ponte
+  (sem autorização), "Voltar" só a seta redonda (no login saiu), fundo preto puro/branco puro. Login: título "Entrar na sua conta",
+  campos com ícone, Entrar em degradê, "Criar conta grátis" como botão de contorno, links embaixo, sem o aviso "Entre na sua conta
+  para continuar" (redirect). **Abertura do app** (`Abertura.java`): a do sistema só com o fundo (`styles.xml`: ícone vazio,
+  `abertura_fundo` branco/preto por `values-night`, `installSplashScreen`); depois a ponte desenhada quadro a quadro pelo
+  Choreographer com o relógio (funciona com animações desligadas): ponte sobe, ondas entram da esquerda, "HELP FLORIPA" embaixo e um
+  brilho passando; sai quando o site carrega (`onPageFinished`, mínimo 1,1 s, máximo 8 s). Enquanto aparece, o plugin Barras guarda
+  a cor pedida pelo site (`Abertura.ativa`, `aplicarGuardado`). `t-email-confirmado` confere a logo nova e os temas.
 - **Para depois (pedido dele em 10/12/2026: "anotar pra depois"):** sugestão 6 = medir o desempenho depois de publicar
   (tempo das funções no console, leituras/gravações por dia, custo da 1ª semana, % "Verificado" do App Check); sugestão 7 =
   ligar pagamento automático (Mercado Pago), notificações com o app fechado (push) e TURN das ligações quando ele tiver os

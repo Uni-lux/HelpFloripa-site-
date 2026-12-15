@@ -30,10 +30,11 @@ const erros = [];
 const p = await A.ctx.newPage();
 p.on("pageerror", (x) => erros.push(x.message));
 await p.goto(BASE + "login.html");
-await p.waitForSelector(".logo-acesso", { timeout: 15000 });
+await p.waitForSelector(".marca-hf.no-cartao", { timeout: 15000 });
 await p.waitForTimeout(800);
-const logo = await p.evaluate(() => { const i = [...document.querySelectorAll(".logo-acesso img")].find((x) => x.offsetWidth > 0); return i ? { w: i.getBoundingClientRect().width, ok: i.complete && i.naturalWidth > 0 } : { w: 0, ok: false }; });
-ok(logo.ok && logo.w > 200, `logo nova no login (${Math.round(logo.w)} px)`);
+const logo = await p.evaluate(() => { const a = document.querySelector(".marca-hf.no-cartao"); const est = getComputedStyle(a.querySelector(".mh-ponte .est")); return { w: a.querySelector(".mh-ponte").getBoundingClientRect().width, nome: a.querySelector(".mh-nome").textContent.trim(), mascara: (est.maskImage || est.webkitMaskImage || "").includes("logo-ponte-estrutura") }; });
+ok(logo.w > 100 && logo.nome === "HELP FLORIPA" && logo.mascara, `logo nova no login, só a ponte sem o quadrado (${JSON.stringify(logo)})`);
+ok(await p.evaluate(() => !document.querySelector(".acesso-topo .voltar") && !/Voltar ao início/.test(document.body.innerText)), "login sem o \"Voltar ao início\"");
 await p.screenshot({ path: "saida/email-login-escuro.png" });
 await p.fill("#email", "semconfirmar@teste.com"); await p.fill("#senha", "teste123");
 await p.locator("button", { hasText: /^Entrar$/ }).click();
@@ -68,13 +69,14 @@ ok(!!anotado2, "a conta passa a anotar emailConfirmado: true");
 // tema claro: logo num cartão escuro
 const L = await A.ctx.newPage();
 await L.addInitScript(() => { try { localStorage.setItem("hf-chat-config", JSON.stringify({ tema: "claro" })); } catch {} });
-await L.goto(BASE + "login.html"); await L.waitForSelector(".logo-acesso .logo-clara"); await L.waitForTimeout(1200);
-const claro = await L.evaluate(() => { const c = document.querySelector(".logo-acesso .logo-clara"), e = document.querySelector(".logo-acesso .logo-escura"); return { visivel: c.offsetWidth > 200, carregou: c.complete && c.naturalWidth > 0, escondida: e.offsetWidth === 0, fundo: getComputedStyle(document.querySelector(".logo-acesso")).backgroundColor }; });
-ok(claro.visivel && claro.carregou && claro.escondida && /rgba\(0, 0, 0, 0\)|transparent/.test(claro.fundo), "tema claro: versão clara da logo, sem cartão (" + JSON.stringify(claro) + ")");
-// tema escuro: a original
+await L.goto(BASE + "login.html"); await L.waitForSelector(".marca-hf.no-cartao"); await L.waitForTimeout(1200);
+const claro = await L.evaluate(() => ({ fundo: getComputedStyle(document.body).backgroundColor, ponte: getComputedStyle(document.querySelector(".no-cartao .mh-ponte .est")).backgroundColor }));
+ok(claro.fundo === "rgb(255, 255, 255)" && claro.ponte !== "rgb(255, 255, 255)", "tema claro: tela branca e ponte escura (" + JSON.stringify(claro) + ")");
+// tema escuro: tela preta e ponte branca
 const E = await A.ctx.newPage(); await E.addInitScript(() => { try { localStorage.setItem("hf-chat-config", JSON.stringify({ tema: "escuro" })); } catch {} });
-await E.goto(BASE + "login.html"); await E.waitForTimeout(1200);
-ok(await E.evaluate(() => document.querySelector(".logo-acesso .logo-escura").offsetWidth > 200 && document.querySelector(".logo-acesso .logo-clara").offsetWidth === 0), "tema escuro: logo original");
+await E.goto(BASE + "login.html?redirect=feed.html"); await E.waitForTimeout(1200);
+const escuro = await E.evaluate(() => ({ fundo: getComputedStyle(document.body).backgroundColor, ponte: getComputedStyle(document.querySelector(".no-cartao .mh-ponte .est")).backgroundColor, aviso: document.getElementById("avisoLogin").hidden, criar: document.getElementById("linkCadastro").classList.contains("botao") }));
+ok(escuro.fundo === "rgb(0, 0, 0)" && escuro.aviso && escuro.criar, "tema escuro: tela preta, sem o aviso \"Entre na sua conta para continuar\" e Criar conta como botão (" + JSON.stringify(escuro) + ")");
 await E.screenshot({ path: "saida/email-login-escuro.png" });
 await L.screenshot({ path: "saida/email-login-claro.png" });
 await A.browser.close();

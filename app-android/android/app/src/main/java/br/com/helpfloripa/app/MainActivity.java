@@ -28,6 +28,7 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import com.getcapacitor.BridgeActivity;
+import androidx.core.splashscreen.SplashScreen;
 
 /**
  * App do Help Floripa (Play Store). Abre o site numa WebView (capacitor.config.json → server.url).
@@ -45,6 +46,8 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(TelaSeguraPlugin.class);
         registerPlugin(BarrasPlugin.class);
         registerPlugin(HFAppPlugin.class);
+        // Abertura do sistema só com o fundo preto/branco (styles.xml); depois entra a nossa (Abertura.java).
+        SplashScreen.installSplashScreen(this);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         recuarDasBarras();
@@ -52,6 +55,8 @@ public class MainActivity extends BridgeActivity {
         ajustarWebView();
         ligarErros();
         ligarTelaCheia();
+        // Abertura animada: só na 1ª vez (não ao girar a tela nem quando o app volta do fundo).
+        if (savedInstanceState == null) abertura = Abertura.mostrar(this, BarrasPlugin.fundo(getWindow()));
         // Reserva: window.HFNativo (o Android só entrega numa página carregada depois; o plugin acima vale desde a 1ª).
         getBridge().getWebView().addJavascriptInterface(new PonteHelpFloripa(), "HFNativo");
     }
@@ -135,6 +140,17 @@ public class MainActivity extends BridgeActivity {
      * - O Android mata o processo da página quando falta memória (Diário, Flash, vídeos em celular mais simples). Sem
      *   tratar, o app inteiro FECHAVA; agora o app reabre a tela no mesmo lugar.
      */
+    private Abertura abertura;
+
+    /** Site carregado (ou a tela sem internet): a abertura pode sair. */
+    private void siteCarregou() {
+        if (abertura == null) return;
+        Abertura a = abertura;
+        abertura = null;
+        // Um instante para a página pintar o 1º quadro antes de a abertura sumir.
+        getWindow().getDecorView().postDelayed(a::pronto, 150);
+    }
+
     private void ligarErros() {
         getBridge().addWebViewListener(new WebViewListener() {
             @Override
@@ -144,6 +160,12 @@ public class MainActivity extends BridgeActivity {
             }
         });
         getBridge().setWebViewClient(new BridgeWebViewClient(getBridge()) {
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                siteCarregou();
+            }
+
             @Override
             public void onReceivedError(WebView view, WebResourceRequest req, WebResourceError err) {
                 super.onReceivedError(view, req, err);
