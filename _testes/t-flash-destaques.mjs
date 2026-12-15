@@ -132,7 +132,7 @@ ok(await pn.locator(".flash-ferr-btn.destaque.vidro").count() === 1, "fundo do t
 await pn.locator(".flash-edtxt .fe-pronto").tap(); await pn.waitForTimeout(200);
 await pn.screenshot({ path: "saida/fd-criador.png" });
 await pn.locator(".flash-publicar").tap();
-await pn.waitForSelector(".flash-criar", { state: "detached", timeout: 15000 }).catch(() => {});
+await pn.waitForSelector(".flash-criar", { state: "detached", timeout: 15000 }).catch(() => {}); await pn.waitForSelector(".hf-envio.ok, .hf-envio.erro", { timeout: 60000 }).catch(() => {});
 const novo = (await db.collection("stories").where("autorId", "==", U.ana).get()).docs.map((d) => d.data()).sort((a, b) => b.criadoEm.toMillis() - a.criadoEm.toMillis())[0];
 ok(novo && /^data:image\/jpeg/.test(novo.midia) && Date.now() - novo.criadoEm.toMillis() < 60000, "publicou o flash com o desenho e as figurinhas");
 

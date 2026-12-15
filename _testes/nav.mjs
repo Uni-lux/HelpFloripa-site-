@@ -47,6 +47,8 @@ export async function navegador({ mobile = false, headless = true, csp = process
   else await ctx.addInitScript(() => { try { localStorage.removeItem("hf-sem-rede"); } catch {} });
   // Funções do servidor (planos, corrida, roubos...): sempre no emulador (porta 5001), nunca no projeto de verdade.
   await ctx.addInitScript(() => { window.__hfFuncoesEmulador ||= 5001; });
+  // Capa dos vídeos (video-arquivo.js): no teste o Storage é o emulador (http://127.0.0.1:9199).
+  await ctx.addInitScript(() => { window.__hfCapaTeste = /^http:\/\/127\.0\.0\.1:9199\/v0\/b\/[^/]+\/o\/[^#\s"'<>]+$/; });
   if (camera) await ctx.grantPermissions(["camera", "microphone"], { origin: BASE.replace(/\/$/, "") });
   await ctx.route("https://www.gstatic.com/firebasejs/**", (r) => {
     const nome = new URL(r.request().url()).pathname.split("/").pop();

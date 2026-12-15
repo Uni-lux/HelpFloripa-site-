@@ -8,21 +8,21 @@
 // Abas do topo: Diário (publicações com foto ou vídeo) | Registros (textos, enquetes e caixas de perguntas). O Explorar e a
 // Comunidade ficam na barra de baixo (barra-rede.js); o Explorar abre aqui mesmo, sem recarregar.
 // =====================================================
-import { ligarPuxar } from "./puxar-atualizar.js?v=8";
+import { ligarPuxar } from "./puxar-atualizar.js?v=9";
 import { textoCidade } from "./endereco.js?v=1";
 import {
   $, el, icone, ms, paraData, pintarAvatar, urlSegura, nomeCidade, tempoRelativo, toast, erroAmigavel,
   fb, eu, dados, meusSeguindo, escondido, ganchos, obterPerfil, nomeCurto, iniciarRede, carregarMeusSeguindo, linhaPessoa, pessoasEmPilha, blocoCasado,
   barraInteracao, abrirCompositor, avisarPublicacaoGuardada, abrirOpcoes, compartilharPerfil, botaoSeguir, montarBarraRede, marcarBarra, pintarBarraRede, ouvirAvisos, lerOrdenado,
   editarPublicacao, bloquear, comMencoes, fotosDoPost, carrosselFotos, contadorEstrelas, estaSalvo, alternarSalvo, escolherColecao, lerResumosEstrelas, contarComentarios,
-  silenciado, alternarSilenciar, marcarVista, definirOrigem, jaVisto, confirmarHF, blocoEnquete, blocoCaixa, editarPublicoDoPost, apagarFlashesDaPublicacao, protegerSe
-} from "./rede.js?v=194";
+  silenciado, alternarSilenciar, marcarVista, definirOrigem, jaVisto, confirmarHF, blocoEnquete, blocoCaixa, editarPublicoDoPost, apagarFlashesDaPublicacao, protegerSe, minhasRecentes
+} from "./rede.js?v=195";
 import { limparTexto } from "./anti-trava.js?v=1";
 import { afinidade, sincronizarGosto, registrarGosto, PESO } from "./gosto.js?v=2";
-import { montarStories, atualizarBarraFlash, abrirFlashPorId, abrirDestaquePorId, abrirFlashesDoNegocio, repostarFlash, voltarAoFlash, novoFlash, novoFlashComVideo } from "./stories.js?v=166";
+import { montarStories, atualizarBarraFlash, abrirFlashPorId, abrirDestaquePorId, abrirFlashesDoNegocio, repostarFlash, voltarAoFlash, novoFlash, novoFlashComVideo } from "./stories.js?v=167";
 import { abrirDenuncia } from "./denuncias.js?v=8";
 import { pessoasRecentes } from "./pessoas.js?v=7";
-import { recarregarExplorar, abrirExplorar, definirCartao, abrirPublicacao, abrirTopico, montarSugestoes } from "./explorar.js?v=190";
+import { recarregarExplorar, abrirExplorar, definirCartao, abrirPublicacao, abrirTopico, montarSugestoes } from "./explorar.js?v=191";
 import { docsComValidade, docsPorIds, buscarDeNovo } from "./leituras.js?v=5";
 import { lerLocal } from "./local-escolhido.js?v=3";
 import { distanciaKm, minhaPosicao } from "./perto.js?v=3";
@@ -105,7 +105,7 @@ const tipoDe = (p) => p.tipo || (p.enquete?.pergunta ? "enquete" : p.caixa?.perg
 const doTipo = (p) => tipoFeed === "tudo" || (tipoFeed === "fotos" ? ["foto", "video"].includes(tipoDe(p)) : ["texto", "enquete", "caixa"].includes(tipoDe(p)));
 const daAba = (p) => p._emDia ? tipoFeed === "tudo" && !tagAtual && !localAtual : !!(tagAtual || localAtual) || doTipo(p);
 // Reels: os vídeos já lidos + os mais novos do servidor, com as mesmas regras do Diário (silenciados, público...).
-const verReels = (comecarEm = null) => import("./reels.js?v=113").then((m) => m.abrirReels({ lista: todosPosts, oculto: postOculto, comecarEm, aoNovo: () => compor("video") }));
+const verReels = (comecarEm = null) => import("./reels.js?v=114").then((m) => m.abrirReels({ lista: todosPosts, oculto: postOculto, comecarEm, aoNovo: () => compor("video") }));
 const compor = (inicio = "") => abrirCompositor({ aoPublicar: ganchos.aoPublicar, inicio });
 function pintarTipos() {
   const w = $("tiposFeed"); if (!w) return;
@@ -585,6 +585,11 @@ async function carregarFeed({ forcar = true } = {}) {
     if (g !== geracaoFeed) return;
     todosPosts = bruto.filter((p) => p._emDia || (!escondido(p.autorId) && !postOculto(p)));
     if (localAtual || tagAtual || filtro !== "principais") todosPosts.sort((a, b) => ms(b.agendadoPara || b.criadoEm) - ms(a.agendadoPara || a.criadoEm)); // principais: pela pontuação
+    // O que você acabou de publicar fica no topo em qualquer filtro (até no "Seguindo"), como no Instagram.
+    if (!localAtual && !tagAtual) {
+      const novos = minhasRecentes().filter((p) => !p._agendada);
+      if (novos.length) { const ids = new Set(novos.map((p) => p.id)); todosPosts = [...novos.map((p) => todosPosts.find((x) => x.id === p.id) || p), ...todosPosts.filter((p) => !ids.has(p.id))]; }
+    }
     if (localAtual || tagAtual) pintarCabLugar(todosPosts.filter((p) => !postOculto?.(p)).length);
   } catch (e) {
     console.warn(e);
@@ -722,7 +727,7 @@ function temDuo(uid) {
 }
 function cartaoPost(post) {
   const c = el("article", "post-card");
-  c.dataset.autor = post.autorId; c._post = post;
+  c.dataset.autor = post.autorId; c.dataset.id = post.id || ""; c._post = post;
   if (!post._previa) vigiaVista?.observe(c);
   // Veio por uma republicação de quem você segue: "Fulano republicou" em cima (tocar abre o perfil de quem republicou).
   if (post._repost) {
@@ -768,7 +773,7 @@ function cartaoPost(post) {
       : { rotulo: "Salvar publicação", sub: "Para ver depois no seu Perfil → Salvos", icone: "salvo", fn: () => alternarSalvo(post) },
     { rotulo: "Salvar em uma coleção", sub: "Organize seus salvos em pastas", icone: "fotos", fn: () => escolherColecao(post) },
     { rotulo: "Compartilhar perfil", icone: "compartilhar", fn: () => compartilharPerfil(post.autorId, post.nome) },
-    post.autorId === eu.uid && { rotulo: "Estatísticas", sub: "Alcance, estrelas, salvos e de onde vieram", icone: "estrela", fn: () => import("./estatisticas-post.js?v=161").then((m) => m.abrirEstatisticas(post)) },
+    post.autorId === eu.uid && { rotulo: "Estatísticas", sub: "Alcance, estrelas, salvos e de onde vieram", icone: "estrela", fn: () => import("./estatisticas-post.js?v=162").then((m) => m.abrirEstatisticas(post)) },
     post.autorId === eu.uid && { rotulo: "Editar publicação", icone: "lapis", fn: () => editarPublicacao(post, () => c.replaceWith(cartaoPost(post))) },
     post.autorId === eu.uid && { rotulo: "Público da publicação", sub: temPublico(post) ? resumoPublico(post.publico) : "Para todos · escolha idade, gênero, lugar e seguidores", icone: "pessoa-mais", fn: () => editarPublicoDoPost(post, () => c.replaceWith(cartaoPost(post))) },
     post.autorId !== eu.uid && { rotulo: silenciado(post.autorId) ? `Mostrar ${nome.textContent} de novo` : `Silenciar ${nome.textContent}`, sub: "Continua seguindo, mas as publicações e flashes somem do seu Diário", icone: "restringir",
@@ -1005,7 +1010,18 @@ async function pintarLateral() {
   }
   // Depois de publicar: vai para a aba onde a publicação aparece (com foto = Diário; texto/enquete/pergunta = Registros).
   // Depois de publicar: volta para o Diário (no filtro em que a publicação aparece).
-  ganchos.aoPublicar = (post) => { feedCarregado = null; if (post && !doTipo(post)) { tipoFeed = "tudo"; pintarTipos(); } if (aba !== "diario") trocarAba("diario"); else carregarFeed(); };
+  ganchos.aoPublicar = (post) => {
+    feedCarregado = null;
+    // Terminou de enviar em segundo plano e a pessoa está rolando o Diário: a publicação entra no topo da lista, sem
+    // recarregar e sem tirar a pessoa de onde ela está (antes a lista era trocada inteira).
+    const lista = $("listaFeed");
+    if (post?._meuNovo && aba === "diario" && !localAtual && !tagAtual && lista?.querySelector(".post-card") && doTipo(post)) {
+      if (!lista.querySelector(`.post-card[data-id="${post.id}"]`)) { posts.unshift(post); todosPosts.unshift(post); mostrados++; lista.prepend(cartaoPost(post)); }
+      return;
+    }
+    if (post && !doTipo(post)) { tipoFeed = "tudo"; pintarTipos(); }
+    if (aba !== "diario") trocarAba("diario"); else carregarFeed();
+  };
   montarBarraRede(abaDaUrl() === "explorar" ? "explorar" : "diario");
   pintarBarraRede();
   // O sino (e as marcações em publicações com foto) espera as primeiras publicações aparecerem.

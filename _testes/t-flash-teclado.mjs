@@ -109,7 +109,7 @@ await p.screenshot({ path: "saida/ft-config.png" });
 await p.locator("#folhaLista.aberta [data-fechar]").first().click(); await p.waitForTimeout(300);
 // publica e confere o desenho alinhado à esquerda
 await p.locator(".flash-publicar").tap();
-await p.waitForSelector(".flash-criar", { state: "detached", timeout: 15000 }).catch(() => {});
+await p.waitForSelector(".flash-criar", { state: "detached", timeout: 15000 }).catch(() => {}); await p.waitForSelector(".hf-envio.ok, .hf-envio.erro", { timeout: 60000 }).catch(() => {});
 const meu = (await db.collection("stories").where("autorId", "==", U.ana).get()).docs.map((d) => d.data()).find((s) => s.caixa);
 ok(!!meu?.midia && meu.caixa?.pergunta, "flash publicado com a caixa de perguntas");
 

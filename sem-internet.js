@@ -1,6 +1,6 @@
 // =====================================================
 // Sem internet (14/12/2026). Sem dependências. Ligado pelo firebase.js em todas as páginas.
-// - Pílula discreta no alto: "Sem internet · mostrando o que já foi baixado" (como o Instagram). Quando a conexão
+// - Pílula discreta embaixo, acima da barra (no alto ela cobria o topo das páginas): "Sem internet · mostrando o que já foi baixado" (como o Instagram). Quando a conexão
 //   volta: "Conectado de novo" por 2 s e o evento "hf:online" (as páginas podem atualizar o que estiver na tela).
 // - Erros do Firebase em inglês por falta de conexão ("Failed to get document because the client is offline") viram
 //   texto em português onde a página mostra a mensagem do erro (`textoOffline`).
@@ -23,12 +23,12 @@ function estilo() {
   if (document.getElementById(ID + "Css")) return;
   const s = document.createElement("style"); s.id = ID + "Css";
   s.textContent = `
-#${ID} { position: fixed; left: 50%; top: calc(8px + var(--sat, env(safe-area-inset-top, 0px))); z-index: 99990; transform: translate(-50%, -140%);
+#${ID} { position: fixed; left: 50%; bottom: calc(76px + var(--sab, env(safe-area-inset-bottom, 0px))); z-index: 99990; transform: translate(-50%, 180%); opacity: 0;
   display: inline-flex; align-items: center; gap: 8px; max-width: calc(100vw - 24px); padding: 8px 14px; border-radius: 999px;
   background: rgba(20, 24, 28, .94); color: #fff; font: 600 13px/1.25 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   box-shadow: 0 8px 28px -10px rgba(0,0,0,.6); border: 1px solid rgba(255,255,255,.12); pointer-events: none;
-  transition: transform .28s ease, background .2s; }
-#${ID}.on { transform: translate(-50%, 0); }
+  transition: transform .28s ease, opacity .2s, background .2s; }
+#${ID}.on { transform: translate(-50%, 0); opacity: 1; }
 #${ID}.volta { background: rgba(18, 140, 82, .95); }
 #${ID} i { width: 8px; height: 8px; border-radius: 50%; background: #ff9f0a; flex: none; }
 #${ID}.volta i { background: #fff; }

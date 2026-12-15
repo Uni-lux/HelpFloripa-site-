@@ -1767,3 +1767,21 @@ html:has(> body.com-barra), body.com-barra { overflow-x: clip; }
 .visualizador .icon-btn { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 10px); z-index: 1; width: 44px; height: 44px; border-radius: 50%; background: rgba(255, 255, 255, .14); color: #fff; }
 .visualizador #visualizadorFechar { right: 12px; }
 .visualizador #visualizadorBaixar { right: 64px; }
+
+/* ---------- Tablet deitado e computador (15/12/2026): ocupa a tela toda ----------
+   A barra de baixo vai de ponta a ponta (antes ficava só embaixo da lista de conversas e o resto da tela sem ela),
+   a página usa a largura inteira (antes parava em 1600 px) e a lista fica mais larga nas telas grandes. */
+@media (min-width: 821px) {
+  html:not(.embutido) .app { max-width: none; box-shadow: none; height: calc(var(--vv, 100dvh) - 55px - var(--sab, env(safe-area-inset-bottom, 0px))); }
+  html:not(.embutido) .sidebar > .barra-rede { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; }
+  html:not(.embutido) .sidebar > .conv-list { padding-bottom: 96px; }
+  html:not(.embutido) .fab-nova { bottom: 18px; }
+}
+@media (min-width: 1200px) { .app { grid-template-columns: minmax(340px, 420px) 1fr; } }
+@media (min-width: 1600px) { .app { grid-template-columns: 460px 1fr; } }
+/* Logo da ponte sem quadro na tela vazia da conversa (16/12/2026): só o desenho, na cor do texto da página (branco no
+   escuro, escuro no claro) com as ondas em azul — mistura com a página, sem o quadrado. */
+.chat-vazio .cv-ponte { position: relative; display: block; width: 168px; height: 108px; margin: 0 auto 14px; }
+.chat-vazio .cv-ponte i { position: absolute; inset: 0; }
+.chat-vazio .cv-ponte .est { background: var(--text); -webkit-mask: url("logo-ponte-estrutura.webp") center / contain no-repeat; mask: url("logo-ponte-estrutura.webp") center / contain no-repeat; }
+.chat-vazio .cv-ponte .ond { background: linear-gradient(90deg, #00adee, #0087c2); -webkit-mask: url("logo-ponte-ondas.webp") center / contain no-repeat; mask: url("logo-ponte-ondas.webp") center / contain no-repeat; }

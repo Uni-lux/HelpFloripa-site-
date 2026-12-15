@@ -16,7 +16,7 @@ import { casca } from "./quadro-rede.js?v=3";
 const CAMADAS = [
   ".folha.aberta", ".story-visor", ".flash-criar", ".visor-exp", ".reels", "div.hfc", ".hf-confirma-fundo",
   ".pa-pagina", ".foto-grande", ".hfe-fundo", ".esc-lista", ".pv-fundo", ".pl-fundo", ".vt-local-fundo",
-  ".vt-modal", ".hf-den", ".hf-aval", ".hfl", ".cr-fundo", ".nt-ed", ".nt-folha-fundo", ".gaveta.aberta", ".chat-gaveta.aberta", ".painel.aberto", "dialog[open]", ".dc-fundo", ".hp-fundo", ".pc-fundo",
+  ".vt-modal", ".hf-den", ".hf-aval", ".hfl", ".cr-fundo", ".nt-ed", ".nt-folha-fundo", ".gaveta.aberta", ".chat-gaveta.aberta", ".painel.aberto", "dialog[open]", ".dc-fundo", ".hp-fundo", ".pc-fundo", ".vc-fundo",
 ].join(",");
 // Janela aberta de verdade? As folhas do perfil (usuarios.html) ficam no HTML com aria-modal="true" mesmo FECHADAS:
 // antes qualquer [aria-modal] contava como janela aberta e, por isso, o Perfil não deslizava (04/11/2026).
@@ -48,8 +48,11 @@ const CSS = `
 .df-painel .df-dica { font: 600 12px/1.3 system-ui, sans-serif; opacity: .6; }
 .df-painel .df-dica:empty { display: none; }
 .df-painel.pronto .df-ic { background: #00adee; border-color: #00adee; color: #fff; }
-.df-painel.flash { background: radial-gradient(circle at 50% 45%, #10324a, #05090c 70%); color: #fff; }
-.df-painel.flash .df-ic { background: linear-gradient(135deg, #5ad8ff, #00adee 45%, #0062d6); border: 3px solid rgba(255,255,255,.9); box-shadow: 0 8px 26px rgba(0,140,238,.5); }
+/* Novo flash (16/12/2026): no estilo do site (preto e branco, como a barra e o topo), sem o degradê azul */
+.df-painel.flash { background: #000; color: #fff; }
+.df-painel.flash .df-ic { background: transparent; border: 1.5px solid rgba(255,255,255,.85); color: #fff; }
+.df-painel.flash.pronto .df-ic { background: #fff; border-color: #fff; color: #000; }
+.df-painel.flash .df-dica { opacity: .55; }
 .df-movendo { will-change: transform; }
 .df-anima { transition: transform .22s cubic-bezier(.2,.8,.2,1), opacity .22s ease !important; }
 .df-painel.df-anima { transition: width .22s cubic-bezier(.2,.8,.2,1) !important; }
@@ -66,7 +69,7 @@ const ICONES = {
   "Comunidade": '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
   "Mensagens": '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
   "Perfil": '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
-  flash: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+  flash: '<path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.6l1.4-2h5l1.4 2h1.6A2.5 2.5 0 0 1 20 8.5v8A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5z"/><circle cx="12" cy="12.5" r="3.4"/>',
 };
 
 let ligado = false;
@@ -144,7 +147,7 @@ function destino(lado) {
   const S = casca();
   if (S) {
     const k = S.atual;
-    if (lado === "dir" && k === "diario") return typeof window.__hfAbrirFlash === "function" ? { flash: true, nome: "Novo flash", dica: "Solte para criar", ir: () => window.__hfAbrirFlash() } : null;
+    if (lado === "dir" && k === "diario") return typeof window.__hfAbrirFlash === "function" ? { flash: true, nome: "Novo flash", dica: "Solte para abrir a câmera", ir: () => window.__hfAbrirFlash() } : null;
     const viz = S.vizinho(k, lado);
     if (!viz) return null;
     // Diário ↔ Explorar ficam no mesmo quadro (o feed troca por dentro).
@@ -152,7 +155,7 @@ function destino(lado) {
     return { cruzado: true, k: viz, nome: S.nomeDe(viz) };
   }
   if (lado === "dir") {
-    if (i === 0) return typeof window.__hfAbrirFlash === "function" ? { flash: true, nome: "Novo flash", dica: "Solte para criar", ir: () => window.__hfAbrirFlash() } : null;
+    if (i === 0) return typeof window.__hfAbrirFlash === "function" ? { flash: true, nome: "Novo flash", dica: "Solte para abrir a câmera", ir: () => window.__hfAbrirFlash() } : null;
     const a = links[i - 1];
     return { nome: nomeDe(a), a, aqui: mesmaPagina(a), ir: () => a.click() };
   }

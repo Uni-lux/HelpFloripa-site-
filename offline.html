@@ -15,14 +15,49 @@
     h1 { margin: 6px 0 0; font-size: 24px; } p { margin: 0; color: #9fb1bd; }
     button { margin-top: 8px; min-height: 48px; padding: 0 26px; border: 0; border-radius: 999px; background: #00adee; color: #001a24; font: inherit; font-weight: 800; cursor: pointer; }
     button:active { background: #0087c2; }
+    .acoes { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+    .sec { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.22); }
+    #guardadas { display: grid; gap: 8px; width: 100%; margin-top: 10px; }
+    #guardadas[hidden] { display: none; }
+    #guardadas h2 { margin: 0 0 2px; font-size: 13px; font-weight: 700; color: #9fb1bd; text-transform: uppercase; letter-spacing: .06em; }
+    #guardadas a { display: flex; align-items: center; justify-content: space-between; min-height: 48px; padding: 0 16px; border-radius: 14px;
+      background: #111; border: 1px solid rgba(255,255,255,.1); color: #fff; text-decoration: none; font-weight: 600; }
+    #guardadas a::after { content: "›"; color: #6b7c87; font-size: 20px; }
   </style>
 </head>
 <body>
   <main>
     <img src="logo-horizontal.png" alt="Help Floripa · Tudo que você precisa em um só lugar" />
     <h1>Você está sem internet</h1>
-    <p>Confira o Wi-Fi ou os dados móveis. Assim que a conexão voltar, é só tentar de novo.</p>
-    <button type="button" onclick="location.reload()">Tentar de novo</button>
+    <p id="txt">Confira o Wi-Fi ou os dados móveis. Assim que a conexão voltar, é só tentar de novo.</p>
+    <div class="acoes">
+      <button type="button" class="sec" id="voltar" hidden onclick="history.back()">Voltar</button>
+      <button type="button" onclick="location.reload()">Tentar de novo</button>
+    </div>
+    <nav id="guardadas" hidden aria-label="Páginas guardadas no aparelho"><h2>Abrir sem internet</h2></nav>
   </main>
+  <script>
+    // Esta página aparece só quando a página pedida ainda não foi baixada: mostra as que já estão guardadas no
+    // aparelho (abrem sem internet) e o "Voltar". A conexão voltou: abre a página pedida sozinha.
+    (function () {
+      if (history.length > 1) document.getElementById("voltar").hidden = false;
+      var NOMES = { "index.html": "Início", "rede.html": "Diário", "mensagens.html": "Mensagens", "usuarios.html": "Perfil",
+        "mural.html": "Comunidade", "notificacoes.html": "Notificações", "configuracoes.html": "Configurações", "negocios.html": "Meus negócios",
+        "alertas.html": "Help e alertas", "servicos.html": "Freelances", "delivery.html": "Delivery", "shopping.html": "Shopping",
+        "imoveis.html": "Imóveis", "saude.html": "Saúde", "automotivo.html": "Automotivo", "ajuda.html": "Ajuda" };
+      var ORDEM = Object.keys(NOMES);
+      if ("caches" in window) caches.open("hf-pag-1").then(function (c) { return c.keys(); }).then(function (ks) {
+        var achou = {};
+        ks.forEach(function (k) { var n = new URL(k.url).pathname.split("/").pop() || "index.html"; if (NOMES[n]) achou[n] = 1; });
+        var lista = ORDEM.filter(function (n) { return achou[n]; });
+        if (!lista.length) return;
+        var nav = document.getElementById("guardadas");
+        lista.slice(0, 8).forEach(function (n) { var a = document.createElement("a"); a.href = n; a.textContent = NOMES[n]; nav.appendChild(a); });
+        nav.hidden = false;
+        document.getElementById("txt").textContent = "Esta página ainda não foi baixada neste aparelho. As de baixo já estão guardadas e abrem sem internet.";
+      }).catch(function () {});
+      addEventListener("online", function () { location.reload(); });
+    })();
+  </script>
 </body>
 </html>

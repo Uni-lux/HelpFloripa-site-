@@ -15,7 +15,7 @@ import {
   fotosDoPost, urlSegura, lerResumosEstrelas, escolherLocal as escolherLugar, CORES_FIG, temaFig, comMencoes, uidsMencionados,
   responderNoChat, cartaoRespostaCaixa, fecharFolha, ajudaPublico, votosDaEnquete
 , proteger, ehProtegido
-} from "./rede.js?v=194";
+} from "./rede.js?v=195";
 import { FILTROS, semFiltro, aplicarFiltro, imagemFiltrada, FiltroGL } from "./filtros-foto.js?v=3";
 import { lerPlano, nivelPlano } from "./planos-base.js?v=17";
 import { combinaPublico, leitorDe, temPublico, resumoPublico, publicoParaGravar } from "./publico-alvo.js?v=1";
@@ -23,10 +23,12 @@ import { escolherPublico } from "./publico-tela.js?v=7";
 import { lerLocal } from "./local-escolhido.js?v=3";
 import { comRitmo } from "./ritmo.js?v=4";
 import { lerFlashesVisiveis, privacidadeDoFlash } from "./flash-privado.js?v=1";
-import { flashesDoNegocio, avisarFlashNegocio } from "./flash-negocio.js?v=26";
+import { flashesDoNegocio, avisarFlashNegocio } from "./flash-negocio.js?v=27";
 import { minhaPosicao } from "./perto.js?v=3";
 import { lerFlashTexto, pegarGuardado } from "./flash-direto.js?v=1";
-import { ehVideo, naMemoria, duracaoVideo, subirVideo, erroVideo, partesDoVideo, comTrecho, ligarTrecho, trechoDe, MAX_PARTES, PARTE_S } from "./video-arquivo.js?v=3";
+import { ehVideo, naMemoria, duracaoVideo, subirVideo, erroVideo, partesDoVideo, comTrecho, ligarTrecho, trechoDe, MAX_PARTES, PARTE_S, comCapa, quadroDoVideo, capaValida } from "./video-arquivo.js?v=4";
+import { enviarEmSegundoPlano } from "./envio-fundo.js?v=1";
+import { arquivoPerigoso, AVISO_ARQUIVO } from "./anti-trava.js?v=1";
 import { fimEscolhido, MAX_FLASH_MIN, fimDaEnquete, encerrada, faltaTexto, resultadoFinal, lerContasEnquete } from "./enquetes.js?v=7";
 
 const DIA = 24 * 3600e3;
@@ -1296,7 +1298,11 @@ function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTex
   // Campos do lugar escolhido (vão em todo flash publicado por este criador).
   // _publico: a escolha deste flash (todos ou Amigos próximos); o gravar() tira o "_" antes de salvar.
   const camposDestino = () => ({ _publico: paraAmigos ? "amigos" : "todos", ...(alvo ? { alvo } : {}), ...(dest.negocios.size ? { negocios: [...dest.negocios].slice(0, 4), ...(dest.perfil ? {} : { perfil: false }) } : {}) });
-  baixo.append(linhaBaixo, dica);
+  // Vários flashes de uma vez (16/12/2026): fotos marcadas juntas na galeria. Cada uma guarda a sua edição (posição,
+  // filtro, textos, figurinhas, pincel e legenda) e a fileira de baixo troca entre elas. Vídeo longo usa video.partes.
+  let lote = [], iLote = 0, trocandoItem = false;
+  const tira = el("div", "flash-lote"); tira.hidden = true; tira.setAttribute("aria-label", "Flashes que vão ser publicados");
+  baixo.append(tira, linhaBaixo, dica);
   pintarAmigos();
   // Moldura com o degradê do Flash em volta do cartão (que ocupa quase a tela toda).
   const moldura = el("div", "flash-moldura"); moldura.appendChild(palco);
@@ -1423,13 +1429,7 @@ function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTex
         if (filtrosAbertos) { pintarTira(); palco.appendChild(tiraFiltros); }
       } else {
         midiaBox.appendChild(video.el); ferramentas.append(bArroba, bTrocar); if (meusNeg.length) ferramentas.prepend(bOnde);
-        // Vídeo de mais de 1 minuto: avisa em quantos flashes ele vai (como no Instagram).
-        if (video.partes.length > 1) {
-          const n = video.partes.length;
-          const p = el("div", "flash-partes"); p.append(icone("reels", "i xs"), el("span", null, `Vai em ${n} flashes de até 1 min`));
-          p.title = video.partes.map(([a, b], i) => `Parte ${i + 1}: ${tempoMinSeg(a)}–${tempoMinSeg(b)}`).join("\n");
-          midiaBox.appendChild(p);
-        }
+        // As partes (vídeo longo) ficam na fileira de baixo, fora do cartão (antes um aviso cobria a legenda).
       }
       palco.appendChild(legenda);
     } else {
@@ -1438,6 +1438,7 @@ function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTex
     palco.classList.toggle("com-camera", !!cam && modo === "foto");
     palco.classList.toggle("com-filtros", filtrosAbertos && !!foto && !cam);
     publicar.disabled = !prontoParaPublicar();
+    pintarTira();
   }
   area.addEventListener("input", () => { ajustarLetra(); publicar.disabled = !area.value.trim(); });
   // Trocar letra/fundo NÃO tira o foco do texto (antes o teclado piscava e o cartão era medido de novo, espremido).
@@ -2973,12 +2974,18 @@ function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTex
 
   // ---------- câmera do app ----------
   // auto = aberta sozinha ao abrir o criador: se falhar, fica a escolha Câmera/Galeria (sem abrir nada sozinho).
+  let vezCamera = 0;
   async function abrirCamera(auto) {
     if (!navigator.mediaDevices?.getUserMedia) { if (!auto) escolherArquivo(true); return; }
     pararCamera();
+    const vez = ++vezCamera;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: virada ? "user" : "environment", width: { ideal: 1920 }, height: { ideal: 1080 } } });
-      if (!fundo.isConnected) { stream.getTracks().forEach((t) => t.stop()); return; }
+      // Alguns celulares (e o app) deixam o pedido da câmera parado para sempre: depois de 7 s desiste e mostra a
+      // escolha Câmera/Galeria; se a câmera responder depois, é desligada (não fica "Abrindo a câmera" para sempre).
+      const pedido = navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: virada ? "user" : "environment", width: { ideal: 1920 }, height: { ideal: 1080 } } });
+      const stream = await Promise.race([pedido, new Promise((_, nao) => setTimeout(() => nao(Object.assign(new Error("demorou"), { name: "Demorou" })), 7000))])
+        .catch((e) => { if (e?.name === "Demorou") pedido.then((s) => s.getTracks().forEach((t) => t.stop())).catch(() => {}); throw e; });
+      if (!fundo.isConnected || vez !== vezCamera || foto || video) { stream.getTracks().forEach((t) => t.stop()); return; }
       cam = { stream };
       camVideo.srcObject = stream;
       camBox.classList.toggle("espelho", virada);
@@ -2986,12 +2993,20 @@ function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTex
       try { localStorage.setItem("hf-cam-ok", "1"); } catch {}
       camVideo.addEventListener("playing", () => palco.classList.remove("abrindo-cam"), { once: true });
       setTimeout(() => palco.classList.remove("abrindo-cam"), 2500);
+      // A imagem não chegou (câmera presa por outro app): tenta tocar de novo e, sem quadro, volta à escolha.
+      setTimeout(() => {
+        if (!cam || cam.stream !== stream || vez !== vezCamera) return;
+        if (!camVideo.videoWidth) { camVideo.play().catch(() => {}); setTimeout(() => {
+          if (cam?.stream === stream && !camVideo.videoWidth) { pararCamera(); modo = "foto"; pintar(); toast("A câmera não respondeu. Escolha Câmera ou Galeria."); }
+        }, 3000); }
+      }, 4000);
       modo = "foto"; pintar();
       // Quando o primeiro quadro chega: amostras reais nas bolinhas dos filtros.
       camVideo.addEventListener("loadeddata", () => { if (cam) pintarTira(); }, { once: true });
     } catch (e) {
       cam = null; palco.classList.remove("abrindo-cam");
       if (e?.name === "NotAllowedError") { try { localStorage.removeItem("hf-cam-ok"); } catch {} }
+      if (e?.name === "Demorou") { try { localStorage.removeItem("hf-cam-ok"); } catch {} if (auto) return; toast("A câmera não respondeu. Abrindo a câmera do celular."); escolherArquivo(true); return; }
       if (auto) return;
       toast(e?.name === "NotAllowedError" ? "Sem permissão para a câmera. Abrindo a câmera do celular." : "Não foi possível abrir a câmera aqui. Abrindo a câmera do celular.");
       escolherArquivo(true);
@@ -3028,17 +3043,231 @@ function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTex
   async function usarFoto(url) {
     const im = new Image(); im.className = "flash-foto"; im.alt = "Foto do flash"; im.draggable = false;
     await new Promise((ok, erro) => { im.onload = ok; im.onerror = () => erro(new Error("Não foi possível abrir esta foto. Tente JPG ou PNG.")); im.src = url; });
-    if (foto?.startsWith("blob:")) URL.revokeObjectURL(foto);
+    if (foto?.startsWith("blob:") && !lote.some((it) => it.src === foto)) URL.revokeObjectURL(foto);
     try { video?.el.pause(); } catch {} foto = url; img = im; video = null; z = 1; ox = 0; oy = 0;
+    if (lote.length && lote[iLote] && !trocandoItem) { lote[iLote].src = url; lote[iLote].mini = url; }
     fotoFiltrada.clear(); amostraBase = null; fotoBox.replaceChildren();
     modo = "foto"; pintar();
   }
 
-  function escolherArquivo(camera) {
-    const inp = document.createElement("input"); inp.type = "file"; inp.accept = comStorage() ? "image/*,video/*" : "image/*";
-    if (camera) inp.setAttribute("capture", "environment");
-    inp.addEventListener("change", () => usarArquivo(inp.files?.[0]));
+  // Da galeria dá para marcar várias fotos de uma vez: cada uma vira um flash (até MAX_LOTE), como no Instagram.
+  // `mais` = adicionar ao que já está no criador (o "+" da fileira de baixo).
+  function escolherArquivo(camera, mais = false) {
+    const inp = document.createElement("input"); inp.type = "file"; inp.accept = mais ? "image/*" : comStorage() ? "image/*,video/*" : "image/*";
+    if (camera) inp.setAttribute("capture", "environment"); else if (!repost && !post && !imagem) inp.multiple = true;
+    inp.addEventListener("change", () => {
+      const arqs = [...(inp.files || [])];
+      if (arqs.length > 1 || mais) usarVarias(arqs, mais); else usarArquivo(arqs[0]);
+    });
     inp.click();
+  }
+  // ---------- vários flashes: trocar de foto, fileira de baixo e partes do vídeo ----------
+  function estadoAtual() {
+    const { W } = medidas();
+    return { z, ox: ox / (W || 1), oy: oy / (W || 1), filtro: filtro.id, legenda: legenda.value,
+      textos: textos.map(({ el: _e, _area, _arrobas, ...t }) => ({ ...t })), tracos: tracos.map((t) => ({ ...t, pts: t.pts.slice() })) };
+  }
+  function limparFigurinhas() {
+    restaurando = true;
+    textos.splice(0).forEach((t) => t.el?.remove());
+    tracos.splice(0); pintarDesenho();
+    restaurando = false;
+    historico.length = 0; refeitos.length = 0; pintarHist();
+  }
+  async function irPara(i) {
+    if (!lote[i]) return;
+    if (lote[iLote] && i !== iLote) lote[iLote].est = estadoAtual();
+    iLote = i;
+    const it = lote[i];
+    limparFigurinhas();
+    trocandoItem = true;
+    try { await usarFoto(it.src); } finally { trocandoItem = false; }
+    const e = it.est;
+    if (e) {
+      const { W } = medidas();
+      z = e.z || 1; ox = (e.ox || 0) * W; oy = (e.oy || 0) * W;
+      filtro = FILTROS.find((f) => f.id === e.filtro) || FILTROS[0];
+      restaurando = true;
+      e.textos.forEach((t) => criarTexto({ ...t }));
+      tracos.push(...e.tracos.map((t) => ({ ...t, pts: t.pts.slice() })));
+      restaurando = false;
+      pintarDesenho(); posicionar(); pintarFiltroNaTela();
+    } else filtro = FILTROS[0];
+    legenda.value = e?.legenda || "";
+    pintarArroba();
+    pintar();
+  }
+  // Quadro de cada parte do vídeo (para a fileira de baixo), tirado do arquivo do aparelho.
+  async function fazerMinisVideo() {
+    const v = video; if (!v) return;
+    const chave = v.partes.map((p) => p.join("-")).join(";"); v._chaveMinis = chave;
+    for (let i = 0; i < v.partes.length; i++) {
+      if (video !== v || v._chaveMinis !== chave) return;
+      if (!v.minis[i]) { v.minis[i] = await quadroDoVideo(v.arq, v.partes[i][0] + 0.3, { max: 200, qualidade: 0.7 }); pintarTira(); }
+    }
+  }
+  function refazerPartes(parteS, corte) {
+    if (!video) return false;
+    const novo = partesDoVideo(video.dur, parteS, MAX_PARTES_FLASH, corte);
+    const fimReal = corte ? Math.min(video.dur, corte[1]) : video.dur;
+    if (novo[novo.length - 1][1] < fimReal - 0.5) {
+      const cabe = tempoMinSeg(MAX_PARTES_FLASH * parteS);
+      toast(`Com partes de ${parteS} s cabem ${MAX_PARTES_FLASH} flashes (${cabe}). Escolha partes maiores ou corte o vídeo.`);
+      return false;
+    }
+    video.legendas[video.iParte] = legenda.value;
+    video.parteS = parteS; video.corte = corte; video.partes = novo; video.minis = [];
+    video.iParte = Math.min(video.iParte, novo.length - 1);
+    legenda.value = video.legendas[video.iParte] || "";
+    try { video.el.currentTime = novo[video.iParte][0]; } catch {}
+    fazerMinisVideo(); pintarTira();
+    return true;
+  }
+  function irParte(i) {
+    if (!video || !video.partes[i]) return;
+    video.legendas[video.iParte] = legenda.value;
+    video.iParte = i;
+    legenda.value = video.legendas[i] || "";
+    try { video.el.currentTime = video.partes[i][0]; video.el.play().catch(() => {}); } catch {}
+    pintarTira();
+  }
+  // Cortar o vídeo e escolher o tamanho de cada parte (personalizado), por cima do cartão.
+  function abrirCorte() {
+    if (!video) return;
+    palco.querySelector(".flash-figs")?.remove();
+    const pn = el("div", "flash-figs flash-corte");
+    const cab = el("div", "fe-cab");
+    const x = el("button", "flash-ferr-btn"); x.type = "button"; x.setAttribute("aria-label", "Cancelar"); x.appendChild(icone("fechar", "i s"));
+    const ok = el("button", "fe-pronto", "Aplicar"); ok.type = "button";
+    cab.append(x, el("strong", "fe-esc-tit", "Cortar e dividir"), ok);
+    const d = video.dur;
+    let a = video.corte?.[0] ?? 0, b = video.corte?.[1] ?? d, tam = video.parteS;
+    const faixa = (rot, min, max, passo, val, fmt) => {
+      const l = el("label", "fc-linha"); const t = el("span", "fc-rot"); const vv = el("b", "fc-val");
+      t.append(document.createTextNode(rot), vv);
+      const r = document.createElement("input"); r.type = "range"; r.min = String(min); r.max = String(max); r.step = String(passo); r.value = String(val);
+      const pin = () => { vv.textContent = fmt(Number(r.value)); };
+      pin(); l.append(t, r); l._r = r; l._pin = pin; return l;
+    };
+    const fIni = faixa("Começa em ", 0, Math.max(0, d - 1), 0.5, a, tempoMinSeg);
+    const fFim = faixa("Termina em ", 1, d, 0.5, b, tempoMinSeg);
+    const fTam = faixa("Cada parte ", 5, 60, 1, tam, (n) => `${n} s`);
+    const resumo = el("p", "fc-resumo");
+    const pintarResumo = () => {
+      const p = partesDoVideo(d, tam, 99, [a, b]);
+      resumo.textContent = `${tempoMinSeg(b - a)} de vídeo · ${p.length} ${p.length === 1 ? "flash" : "flashes"}${p.length > MAX_PARTES_FLASH ? ` (máximo ${MAX_PARTES_FLASH}: aumente as partes ou corte mais)` : ""}`;
+      resumo.classList.toggle("erro", p.length > MAX_PARTES_FLASH);
+    };
+    fIni._r.addEventListener("input", () => { a = Math.min(Number(fIni._r.value), b - 1); fIni._r.value = String(a); fIni._pin(); try { video.el.currentTime = a; } catch {} pintarResumo(); });
+    fFim._r.addEventListener("input", () => { b = Math.max(Number(fFim._r.value), a + 1); fFim._r.value = String(b); fFim._pin(); try { video.el.currentTime = Math.max(a, b - 0.5); } catch {} pintarResumo(); });
+    fTam._r.addEventListener("input", () => { tam = Number(fTam._r.value); fTam._pin(); pintarResumo(); });
+    pintarResumo();
+    pn.append(cab, fIni, fFim, fTam, resumo);
+    palco.appendChild(pn);
+    x.addEventListener("click", () => { pn.remove(); try { video.el.currentTime = video.partes[video.iParte][0]; } catch {} });
+    ok.addEventListener("click", () => {
+      const corte = a > 0.25 || b < d - 0.25 ? [a, b] : null;
+      if (refazerPartes(tam, corte)) { pn.remove(); toast(`Vai em ${video.partes.length} ${video.partes.length === 1 ? "flash" : "flashes"}.`); }
+    });
+  }
+  // Fileira de baixo: uma miniatura por flash (toque para editar aquele), "+" para mais fotos e, no vídeo, o tamanho
+  // das partes (15 s, 30 s, 1 min ou personalizado, com corte).
+  function pintarTira() {
+    const comVideo = !!video && modo === "foto" && !cam;
+    const comFotos = lote.length > 1 && !!foto && modo === "foto" && !cam;
+    const mostrar = comVideo && (video.partes.length > 1 || video.dur > 18) || comFotos;
+    const antes = !tira.hidden;
+    tira.hidden = !mostrar;
+    // O cartão encolhe o tanto da fileira (senão o Compartilhar saía da tela).
+    const acertarAltura = () => requestAnimationFrame(() => { fundo.style.setProperty("--fl-lote", (tira.hidden ? 0 : tira.offsetHeight + 6) + "px"); aoRedimensionar(); });
+    if (!mostrar) { tira.replaceChildren(); if (antes) acertarAltura(); return; }
+    const fila = el("div", "fl-fila"); fila.setAttribute("role", "tablist");
+    const mini = (src, i, ativo, rotulo, tempo) => {
+      const b = el("button", "fl-mini" + (ativo ? " on" : "")); b.type = "button"; b.setAttribute("role", "tab");
+      b.setAttribute("aria-selected", String(ativo)); b.setAttribute("aria-label", rotulo);
+      if (src) b.style.backgroundImage = `url("${src}")`;
+      b.appendChild(el("b", "fl-n", String(i + 1)));
+      if (tempo) b.appendChild(el("small", "fl-t", tempo));
+      return b;
+    };
+    if (comVideo) {
+      video.partes.forEach(([a1, b1], i) => {
+        const b = mini(video.minis[i], i, i === video.iParte, `Parte ${i + 1}: ${tempoMinSeg(a1)} a ${tempoMinSeg(b1)}`, `${Math.round(b1 - a1)}s`);
+        b.addEventListener("click", () => irParte(i));
+        fila.appendChild(b);
+      });
+    } else {
+      lote.forEach((it, i) => {
+        const b = mini(it.mini, i, i === iLote, `Foto ${i + 1} de ${lote.length}`);
+        b.addEventListener("click", () => { if (i !== iLote) irPara(i).then(pintarTira).catch((e) => toast(erroAmigavel(e))); });
+        if (i === iLote) {
+          const x = el("span", "fl-x"); x.setAttribute("role", "button"); x.setAttribute("aria-label", `Tirar a foto ${i + 1}`); x.textContent = "×";
+          x.addEventListener("click", async (ev) => {
+            ev.stopPropagation();
+            const tirada = lote.splice(i, 1)[0];
+            if (lote.length === 1) { const so = lote[0]; lote = []; iLote = 0; trocandoItem = true; try { await usarFoto(so.src); } finally { trocandoItem = false; } limparFigurinhas(); if (so.est) { lote = [so]; await irPara(0); lote = []; } }
+            else await irPara(Math.min(i, lote.length - 1)).catch(() => {});
+            if (tirada?.src?.startsWith("blob:") && tirada.src !== foto) URL.revokeObjectURL(tirada.src);
+            pintarTira();
+          });
+          b.appendChild(x);
+        }
+        fila.appendChild(b);
+      });
+      if (lote.length < MAX_LOTE) {
+        const mais = el("button", "fl-mini fl-mais"); mais.type = "button"; mais.setAttribute("aria-label", "Adicionar mais fotos"); mais.appendChild(icone("mais", "i s"));
+        mais.addEventListener("click", () => escolherArquivo(false, true));
+        fila.appendChild(mais);
+      }
+    }
+    const linha = el("div", "fl-linha");
+    if (comVideo) {
+      const chips = el("div", "fl-chips");
+      const personal = ![15, 30, 60].includes(video.parteS) || !!video.corte;
+      [[15, "15 s"], [30, "30 s"], [60, "1 min"]].forEach(([n, r]) => {
+        const c = el("button", "fl-chip" + (!personal && video.parteS === n ? " on" : ""), r); c.type = "button";
+        c.addEventListener("click", () => refazerPartes(n, null));
+        chips.appendChild(c);
+      });
+      const cp = el("button", "fl-chip" + (personal ? " on" : "")); cp.type = "button"; cp.append(icone("tesoura", "i xs"), document.createTextNode(personal ? `${video.parteS} s${video.corte ? " · cortado" : ""}` : "Personalizar"));
+      cp.addEventListener("click", abrirCorte);
+      chips.appendChild(cp);
+      linha.append(el("span", "fl-rot", "Partes de"), chips);
+    } else {
+      linha.append(el("span", "fl-rot", `${lote.length} fotos · cada uma vira um flash · toque para editar`));
+    }
+    tira.replaceChildren(fila, linha);
+    const on = fila.querySelector(".on"); if (on) fila.scrollLeft = on.offsetLeft - fila.clientWidth / 2 + on.offsetWidth / 2;
+    if (!antes) acertarAltura();
+  }
+  async function usarVarias(arqs, mais) {
+    const fotos = arqs.filter((a) => !ehVideo(a) && (String(a.type).startsWith("image/") || /\.(jpe?g|png|webp|gif|heic)$/i.test(a.name || "")));
+    if (fotos.length < arqs.length) toast(arqs.length - fotos.length === 1 ? "O vídeo ficou de fora: vídeo vai sozinho (em partes, se for longo)." : "Os vídeos ficaram de fora: vídeo vai sozinho.");
+    if (!fotos.length) return;
+    let seguros = [];
+    for (const f of fotos) { if (await arquivoPerigoso(f)) toast(AVISO_ARQUIVO); else seguros.push(f); }
+    const ja = mais && foto ? Math.max(1, lote.length) : 0;
+    const cabe = MAX_LOTE - ja;
+    if (cabe <= 0) { toast(`Até ${MAX_LOTE} fotos de uma vez.`); return; }
+    if (seguros.length > cabe) seguros = (await escolherDentre(seguros, cabe)) || [];
+    if (!seguros.length) return;
+    if (!ja && seguros.length === 1) { usarArquivo(seguros[0]); return; }
+    pararCamera();
+    // Cópia na memória na hora (no Android a permissão de ler as fotos da galeria acaba antes de publicar).
+    const copias = await Promise.all(seguros.map((f) => f.arrayBuffer().then((b) => new Blob([b], { type: f.type || "image/jpeg" })).catch(() => f)));
+    const novos = copias.map((f) => { const u = URL.createObjectURL(f); return { tipo: "foto", src: u, mini: u, est: null }; });
+    if (ja) {
+      if (!lote.length) lote = [{ tipo: "foto", src: foto, mini: foto, est: null }];
+      lote.push(...novos);
+      await irPara(lote.length - novos.length);
+    } else {
+      lote = novos; iLote = 0;
+      trocandoItem = true;
+      try { await usarFoto(lote[0].src); } finally { trocandoItem = false; }
+      limparFigurinhas();
+    }
+    pintarTira();
+    toast(`${lote.length} fotos: cada uma vira um flash. Toque embaixo para editar cada uma.`);
   }
   async function usarArquivo(arq) {
     if (!arq) return;
@@ -3052,10 +3281,19 @@ function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTex
           // Mais de 1 minuto: vira vários flashes de até 1 min cada (até 10 partes = 10 min), como no Instagram.
           if (dur > MAX_PARTES * PARTE_S + 3) { toast(`O vídeo tem ${tempoMinSeg(dur)}. No flash, até ${MAX_PARTES} minutos (ele vai em partes de 1 min).`); return; }
           const partes = partesDoVideo(dur);
-          if (partes.length > 1) toast(`Vídeo de ${tempoMinSeg(dur)}: vai em ${partes.length} flashes de até 1 minuto.`);
+          if (partes.length > 1) toast(`Vídeo de ${tempoMinSeg(dur)}: vai em ${partes.length} flashes de até 1 minuto. Embaixo dá para escolher partes de 15 s ou 30 s e cortar.`);
           const v = document.createElement("video"); v.loop = true; v.playsInline = true; v.autoplay = true; v.src = URL.createObjectURL(arq);
-          video = { arq, dur, partes, el: v }; foto = null; img = null;
+          // Cada parte é um flash: a prévia toca só a parte escolhida (na fileira de baixo) e a legenda é de cada uma.
+          video = { arq, dur, partes, el: v, parteS: PARTE_S, corte: null, iParte: 0, legendas: [], minis: [] }; foto = null; img = null;
+          lote = []; iLote = 0;
+          v.addEventListener("timeupdate", () => {
+            if (!video || video.el !== v) return;
+            const [a1, b1] = video.partes[video.iParte] || [0, dur];
+            if (v.currentTime >= b1 - 0.06 || v.currentTime < a1 - 0.3) { try { v.currentTime = a1; } catch {} }
+          });
           textos.splice(0).forEach((t) => t.el.remove());
+          legenda.value = "";
+          fazerMinisVideo();
           // Prévia COM som (como no Instagram); se o navegador não deixar tocar com som, toca sem.
           v.muted = false; v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
         } else {
@@ -3366,104 +3604,129 @@ function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTex
       mandarMensagem(dono, msgFlash({ id: flashId, autorId: eu.uid, nome: dados.nome }, "negocio", { negocioId: n.id, negocioNome: limparNome(n.nome) }), `Marcou ${limparNome(n.nome)} no flash`).catch(() => {});
     }
   }
-  publicar.addEventListener("click", async () => {
-    if (enviando || !prontoParaPublicar()) return;
-    // Anti-spam: textos sem letras repetidas sem fim, até 10 menções e até 5 hashtags (somando tudo).
+  // Confere o flash que está no cartão (anti-spam: letras repetidas, até 10 menções e 5 hashtags). false = parou.
+  function conferirAtual() {
     const antes = [area.value, legenda.value];
     area.value = limparSpam(area.value, 10); legenda.value = limparSpam(legenda.value, 1).replace(/\n/g, " ");
     if (antes[0] !== area.value || antes[1] !== legenda.value) pintarArroba();
-    if (totalMencoes() > 10) { toast("Dá para mencionar até 10 pessoas em cada flash: tire alguns @."); return; }
-    if (hashtagsFora(null) > MAX_HASHTAGS) { toast(`Até ${MAX_HASHTAGS} hashtags por flash (somando figurinhas, textos e legenda): tire algumas.`); return; }
-    enviando = true; publicar.disabled = true; publicar.classList.add("enviando"); publicar.firstChild.textContent = "Publicando...";
-    try {
-      if (video && modo !== "texto") {
-        let link;
-        try {
-          link = await subirVideo(storageFns, `stories/${eu.uid}/${Date.now()}`, video.arq, (f) => { publicar.firstChild.textContent = `Enviando ${Math.round(f * 100)}%`; });
-        } catch (e) {
-          // Até a regra nova do Storage (200 MB na pasta do Flash) ser publicada, vídeo acima de 50 MB é recusado.
-          const grande = video.arq.size > 50 * 1024 * 1024 && String(e?.code || "").includes("unauthorized");
-          const err = new Error(grande ? "Vídeo acima de 50 MB ainda não passa no flash (V2). Grave um trecho menor ou com qualidade menor." : erroVideo(e)); err.amigavel = true; throw err;
-        }
-        publicar.firstChild.textContent = "Publicando...";
-        const texto = legenda.value.trim().slice(0, 150);
-        const mencoes = await mencoesParaGravar();
-        const partes = video.partes || [[0, video.dur]];
-        if (partes.length < 2) {
-          await gravar({ tipo: "video", midia: link, duracao: Math.max(1, Math.min(60, Math.round(video.dur) || 15)), ...(texto ? { texto } : {}), ...camposDestino(), ...mencoes });
-        } else {
-          // O vídeo subiu UMA vez; cada flash aponta para o seu trecho (video-arquivo.js), na ordem. Legenda e lugar
-          // valem em todas; as menções vão na 1ª (a pessoa recebe um aviso só).
-          for (let i = 0; i < partes.length; i++) {
-            const [a, b] = partes[i];
-            publicar.firstChild.textContent = `Publicando ${i + 1} de ${partes.length}...`;
-            await gravar({ tipo: "video", midia: comTrecho(link, a, b, i, partes.length), duracao: Math.max(1, Math.min(60, Math.round(b - a))),
-              ...(texto ? { texto } : {}), ...camposDestino(), ...(i === 0 ? mencoes : {}) },
-            { aviso: i === partes.length - 1 ? `⚡ Vídeo publicado em ${partes.length} flashes! Ficam 24 horas.` : false });
-          }
-        }
-      } else {
-        // Texto ou foto: as figurinhas (enquete, perguntas, local, @, fotos por cima, pincel) valem nos dois.
-        const arrobasTexto = [];
-        const imagem = modo === "texto" ? desenharTexto(area.value.trim(), FUNDOS[fundoI], LETRAS[letraI], corTexto(fundoI), (g, W, H) => desenharCamada(g, W, H), arrobasTexto) : desenharFoto();
-        const url = await salvarImagem(imagem, `stories/${eu.uid}/${Date.now()}.jpg`);
-        const texto = modo === "texto" ? "" : legenda.value.trim().slice(0, 150);
-        const enq = textos.find((t) => t.enq);
-        const mencoes = await mencoesParaGravar();
-        const comCor = (t) => (t.tema && t.tema !== "branco" && CORES_FIG.some(([k]) => k === t.tema) ? { cor: t.tema } : {});
-        const ehTeste = enq && Number.isInteger(enq.certa);
-        // tamanho escolhido com dois dedos (só quando mudou): o visor desenha igual
-        const kDe = (t) => (t && Math.abs((t.k || 1) - 1) > 0.02 ? { k: Math.round(t.k * 100) / 100 } : {});
-        const enquete = enq ? { pergunta: enq.pergunta, opcoes: enq.opcoes, x: Math.round(enq.x * 1000) / 1000, y: Math.round(enq.y * 1000) / 1000, ...kDe(enq),
-          ...(ehTeste ? { certa: enq.certa } : { fimEm: fb.Timestamp.fromMillis(fimEscolhido(enq.duracao || { dur: 1440 }, { maxMin: MAX_FLASH_MIN })) }),
-          ...(enq.anonima && !ehTeste ? { anonima: true } : {}), ...comCor(enq) } : null;
-        const ctt = textos.find((t) => t.ct);
-        if (ctt && ctt.fim < Date.now() + 4 * 6e4) throw Object.assign(new Error("A contagem regressiva já está quase no fim: escolha outro horário."), { amigavel: true });
-        const contagem = ctt ? { titulo: String(ctt.titulo).slice(0, 40), fim: fb.Timestamp.fromMillis(ctt.fim), x: Math.round(ctt.x * 1000) / 1000, y: Math.round(ctt.y * 1000) / 1000, ...kDe(ctt), ...comCor(ctt) } : null;
-        const cx = textos.find((t) => t.cx);
-        const caixa = cx ? { pergunta: cx.pergunta, anonima: !!cx.anonima, x: Math.round(cx.x * 1000) / 1000, y: Math.round(cx.y * 1000) / 1000, ...kDe(cx), ...comCor(cx) } : null;
-        // Figurinhas que quem vê pode tocar: localização (vai para as publicações de lá), hashtags e menções à vista.
-        const r3 = (n) => Math.round(Math.min(1, Math.max(0, n)) * 1000) / 1000;
-        const pos = (a) => [r3(a.x), r3(a.y), r3(a.w), r3(a.h)];
-        const lg = textos.find((t) => t.fig === "local" && t.lugar && t._area && Number.isFinite(t.lugar.lat) && Number.isFinite(t.lugar.lng));
-        const nomeLg = lg ? String(lg.lugar.nome).replace(/[|\n]+/g, " ").trim().slice(0, 60) : "";
-        const local = lg && lg.lugar.lat > -34 && lg.lugar.lat < 6 && lg.lugar.lng > -75 && lg.lugar.lng < -28 && nomeLg.length >= 2
-          ? ["l", nomeLg, Number(lg.lugar.lat.toFixed(5)), Number(lg.lugar.lng.toFixed(5)), ...pos(lg._area)].join("|") : null;
-        const toques = textos.filter((t) => t._area && ((t.fig === "hashtag" && /^#[\p{L}\p{N}_]{1,28}$/u.test(t.texto)) || (t.fig === "mencao" && t.uid && !t.oculta && !t.soLista && (mencoes.mencoes || []).includes(t.uid))))
-          .slice(0, local ? 7 : 8).map((t) => [t.fig === "hashtag" ? "h" : "m", t.fig === "hashtag" ? t.texto.slice(1) : t.uid, ...pos(t._area)].join("|"));
-        if (local) toques.unshift(local);
-        // @ escrito nos textos: vira área tocável também (só quem está mesmo nas menções)
-        const visiveis = new Set((mencoes.mencoes || []).filter((u) => !(mencoes.mencoesOcultas || []).includes(u)));
-        for (const t of [{ _arrobas: arrobasTexto }, ...textos]) {
-          for (const a of t._arrobas || []) {
-            if (toques.length >= 8) break;
-            const uid = nickUid.get(a.nick) || (await fb.getDoc(fb.doc(fb.db, "nicknames", a.nick)).then((d) => (d.exists() ? d.data().uid : null)).catch(() => null));
-            if (uid && visiveis.has(uid) && !toques.some((z) => z.startsWith(`m|${uid}|`))) toques.push(["m", uid, ...pos(a)].join("|"));
-          }
-        }
-        // Negócios marcados: o 1º na tela vai também em "link" (como sempre: versões antigas do site e regras do ar);
-        // com mais de um, ou na lista/oculto, todos vão nas figurinhas tocáveis ("toques"): "n|id|t|nome|x|y|k|0" (na tela),
-        // "n|id|l|nome|0|0|0|0" (na lista) e "n|id|o|nome|0|0|0|0" (oculto). Mesmo campo, mesma regra (sem custo novo).
-        const lks = figLinks().slice(0, MAX_LINKS), lk = lks[0];
-        const link = lk ? { negocioId: lk.negocio.id, nome: String(lk.negocio.nome || "").slice(0, 80), tipo: lk.negocio.tipo, x: Math.round(lk.x * 1000) / 1000, y: Math.round(lk.y * 1000) / 1000, ...kDe(lk) } : null;
-        const extrasNeg = [...negLista.values()].filter((x) => !lks.some((t) => t.negocio.id === x.negocio.id));
-        const links = lks.length > 1 || extrasNeg.length ? [
-          ...lks.map((t) => ["n", t.negocio.id, "t", limparNome(t.negocio.nome), r3(t.x), r3(t.y), Math.min(1.3, Math.max(0.6, kDe(t).k || 1)), 0].join("|")),
-          ...extrasNeg.map((x) => ["n", x.negocio.id, x.oculto ? "o" : "l", limparNome(x.negocio.nome), 0, 0, 0, 0].join("|"))
-        ].slice(0, MAX_LINKS) : [];
-        const repostDe = repost ? { storyId: repost.id, autorId: repost.autorId, nome: String(repost.nome || "").slice(0, 80) } : null;
-        const postDe = post ? { postId: post.id, autorId: post.autorId, nome: String(post.nome || "").slice(0, 80) } : null;
-        const ref = await gravar({ tipo: "imagem", midia: url, ...(texto ? { texto } : {}), ...camposDestino(), ...(enquete ? { enquete } : {}), ...(caixa ? { caixa } : {}), ...(contagem ? { contagem } : {}), ...(link ? { link } : {}), ...(repostDe ? { repostDe } : {}), ...(postDe ? { postDe } : {}),
-          ...mencoes, ...(toques.length + links.length ? { toques: [...toques.slice(0, 8), ...links] } : {}) }, { imagem });
+    if (totalMencoes() > 10) { toast("Dá para mencionar até 10 pessoas em cada flash: tire alguns @."); return false; }
+    if (hashtagsFora(null) > MAX_HASHTAGS) { toast(`Até ${MAX_HASHTAGS} hashtags por flash (somando figurinhas, textos e legenda): tire algumas.`); return false; }
+    return true;
+  }
+  // Prepara o flash que está no cartão (foto ou texto): desenha a imagem e junta as figurinhas. Não envia nada: o envio
+  // é feito depois, em segundo plano (enviarFlashes).
+  async function prepararAtual() {
+    const arrobasTexto = [];
+    const imagem = modo === "texto" ? desenharTexto(area.value.trim(), FUNDOS[fundoI], LETRAS[letraI], corTexto(fundoI), (g, W, H) => desenharCamada(g, W, H), arrobasTexto) : desenharFoto();
+    const texto = modo === "texto" ? "" : legenda.value.trim().slice(0, 150);
+    const enq = textos.find((t) => t.enq);
+    const mencoes = await mencoesParaGravar();
+    const comCor = (t) => (t.tema && t.tema !== "branco" && CORES_FIG.some(([k]) => k === t.tema) ? { cor: t.tema } : {});
+    const ehTeste = enq && Number.isInteger(enq.certa);
+    // tamanho escolhido com dois dedos (só quando mudou): o visor desenha igual
+    const kDe = (t) => (t && Math.abs((t.k || 1) - 1) > 0.02 ? { k: Math.round(t.k * 100) / 100 } : {});
+    const enquete = enq ? { pergunta: enq.pergunta, opcoes: enq.opcoes, x: Math.round(enq.x * 1000) / 1000, y: Math.round(enq.y * 1000) / 1000, ...kDe(enq),
+      ...(ehTeste ? { certa: enq.certa } : { fimEm: fb.Timestamp.fromMillis(fimEscolhido(enq.duracao || { dur: 1440 }, { maxMin: MAX_FLASH_MIN })) }),
+      ...(enq.anonima && !ehTeste ? { anonima: true } : {}), ...comCor(enq) } : null;
+    const ctt = textos.find((t) => t.ct);
+    if (ctt && ctt.fim < Date.now() + 4 * 6e4) throw Object.assign(new Error("A contagem regressiva já está quase no fim: escolha outro horário."), { amigavel: true });
+    const contagem = ctt ? { titulo: String(ctt.titulo).slice(0, 40), fim: fb.Timestamp.fromMillis(ctt.fim), x: Math.round(ctt.x * 1000) / 1000, y: Math.round(ctt.y * 1000) / 1000, ...kDe(ctt), ...comCor(ctt) } : null;
+    const cx = textos.find((t) => t.cx);
+    const caixa = cx ? { pergunta: cx.pergunta, anonima: !!cx.anonima, x: Math.round(cx.x * 1000) / 1000, y: Math.round(cx.y * 1000) / 1000, ...kDe(cx), ...comCor(cx) } : null;
+    // Figurinhas que quem vê pode tocar: localização (vai para as publicações de lá), hashtags e menções à vista.
+    const r3 = (n) => Math.round(Math.min(1, Math.max(0, n)) * 1000) / 1000;
+    const pos = (a) => [r3(a.x), r3(a.y), r3(a.w), r3(a.h)];
+    const lg = textos.find((t) => t.fig === "local" && t.lugar && t._area && Number.isFinite(t.lugar.lat) && Number.isFinite(t.lugar.lng));
+    const nomeLg = lg ? String(lg.lugar.nome).replace(/[|\n]+/g, " ").trim().slice(0, 60) : "";
+    const local = lg && lg.lugar.lat > -34 && lg.lugar.lat < 6 && lg.lugar.lng > -75 && lg.lugar.lng < -28 && nomeLg.length >= 2
+      ? ["l", nomeLg, Number(lg.lugar.lat.toFixed(5)), Number(lg.lugar.lng.toFixed(5)), ...pos(lg._area)].join("|") : null;
+    const toques = textos.filter((t) => t._area && ((t.fig === "hashtag" && /^#[\p{L}\p{N}_]{1,28}$/u.test(t.texto)) || (t.fig === "mencao" && t.uid && !t.oculta && !t.soLista && (mencoes.mencoes || []).includes(t.uid))))
+      .slice(0, local ? 7 : 8).map((t) => [t.fig === "hashtag" ? "h" : "m", t.fig === "hashtag" ? t.texto.slice(1) : t.uid, ...pos(t._area)].join("|"));
+    if (local) toques.unshift(local);
+    // @ escrito nos textos: vira área tocável também (só quem está mesmo nas menções)
+    const visiveis = new Set((mencoes.mencoes || []).filter((u) => !(mencoes.mencoesOcultas || []).includes(u)));
+    for (const t of [{ _arrobas: arrobasTexto }, ...textos]) {
+      for (const a of t._arrobas || []) {
+        if (toques.length >= 8) break;
+        const uid = nickUid.get(a.nick) || (await fb.getDoc(fb.doc(fb.db, "nicknames", a.nick)).then((d) => (d.exists() ? d.data().uid : null)).catch(() => null));
+        if (uid && visiveis.has(uid) && !toques.some((z) => z.startsWith(`m|${uid}|`))) toques.push(["m", uid, ...pos(a)].join("|"));
+      }
+    }
+    // Negócios marcados: o 1º na tela vai também em "link" (como sempre: versões antigas do site e regras do ar);
+    // com mais de um, ou na lista/oculto, todos vão nas figurinhas tocáveis ("toques"): "n|id|t|nome|x|y|k|0" (na tela),
+    // "n|id|l|nome|0|0|0|0" (na lista) e "n|id|o|nome|0|0|0|0" (oculto). Mesmo campo, mesma regra (sem custo novo).
+    const lks = figLinks().slice(0, MAX_LINKS), lk = lks[0];
+    const link = lk ? { negocioId: lk.negocio.id, nome: String(lk.negocio.nome || "").slice(0, 80), tipo: lk.negocio.tipo, x: Math.round(lk.x * 1000) / 1000, y: Math.round(lk.y * 1000) / 1000, ...kDe(lk) } : null;
+    const extrasNeg = [...negLista.values()].filter((x) => !lks.some((t) => t.negocio.id === x.negocio.id));
+    const links = lks.length > 1 || extrasNeg.length ? [
+      ...lks.map((t) => ["n", t.negocio.id, "t", limparNome(t.negocio.nome), r3(t.x), r3(t.y), Math.min(1.3, Math.max(0.6, kDe(t).k || 1)), 0].join("|")),
+      ...extrasNeg.map((x) => ["n", x.negocio.id, x.oculto ? "o" : "l", limparNome(x.negocio.nome), 0, 0, 0, 0].join("|"))
+    ].slice(0, MAX_LINKS) : [];
+    const repostDe = repost ? { storyId: repost.id, autorId: repost.autorId, nome: String(repost.nome || "").slice(0, 80) } : null;
+    const postDe = post ? { postId: post.id, autorId: post.autorId, nome: String(post.nome || "").slice(0, 80) } : null;
+    const negsAvisar = [...lks.map((t) => t.negocio), ...extrasNeg.map((x) => x.negocio)];
+    return {
+      tipo: "imagem", imagem,
+      campos: { tipo: "imagem", ...(texto ? { texto } : {}), ...camposDestino(), ...(enquete ? { enquete } : {}), ...(caixa ? { caixa } : {}), ...(contagem ? { contagem } : {}), ...(link ? { link } : {}), ...(repostDe ? { repostDe } : {}), ...(postDe ? { postDe } : {}),
+        ...mencoes, ...(toques.length + links.length ? { toques: [...toques.slice(0, 8), ...links] } : {}) },
+      depois: (ref) => {
         if (enquete && !Number.isInteger(enquete.certa)) registrarEnquete("f_" + ref.id, enquete);
-        avisarDonosNegocios(ref.id, [...lks.map((t) => t.negocio), ...extrasNeg.map((x) => x.negocio)]);
+        avisarDonosNegocios(ref.id, negsAvisar);
         if (repost && repost.autorId !== eu.uid) mandarMensagem(repost.autorId, msgFlash({ id: ref.id, autorId: eu.uid, nome: dados.nome }, "repost", { original: repost.id }), "Repostou seu flash").catch(() => {});
       }
+    };
+  }
+  publicar.addEventListener("click", async () => {
+    if (enviando || !prontoParaPublicar()) return;
+    enviando = true; publicar.disabled = true; publicar.classList.add("enviando"); publicar.firstChild.textContent = "Preparando...";
+    try {
+      const tarefas = [];
+      let mini = "";
+      if (video && modo !== "texto") {
+        // Vídeo (inteiro ou em partes): cada parte é um flash com a sua legenda e a sua capa (o quadro do começo dela).
+        // O arquivo sobe UMA vez; as menções vão na 1ª parte (a pessoa recebe um aviso só).
+        if (!conferirAtual()) throw Object.assign(new Error(""), { parou: true });
+        video.legendas[video.iParte] = legenda.value;
+        const mencoes = await mencoesParaGravar();
+        const partes = video.partes || [[0, video.dur]];
+        for (let i = 0; i < partes.length; i++) {
+          const [a, b] = partes[i];
+          publicar.firstChild.textContent = partes.length > 1 ? `Preparando ${i + 1} de ${partes.length}...` : "Preparando...";
+          const capa = await quadroDoVideo(video.arq, a + Math.min(0.5, (b - a) / 3), { max: 1080, qualidade: 0.82 });
+          const texto = limparSpam(String(video.legendas[i] || ""), 1).replace(/\n/g, " ").trim().slice(0, 150);
+          tarefas.push({ tipo: "video", arq: video.arq, ini: a, fim: b, i, n: partes.length, inteiro: partes.length === 1 && !video.corte, capa,
+            campos: { tipo: "video", duracao: Math.max(1, Math.min(60, Math.round(b - a) || 15)), ...(texto ? { texto } : {}), ...camposDestino(), ...(i === 0 ? mencoes : {}) } });
+          if (i === 0) mini = capa;
+        }
+      } else if (lote.length > 1) {
+        // Várias fotos: cada uma é preparada com a edição dela (passa uma por uma no cartão).
+        lote[iLote].est = estadoAtual();
+        const volta = iLote;
+        for (let i = 0; i < lote.length; i++) {
+          publicar.firstChild.textContent = `Preparando ${i + 1} de ${lote.length}...`;
+          await irPara(i);
+          if (!conferirAtual()) throw Object.assign(new Error(""), { parou: true, item: i });
+          tarefas.push(await prepararAtual());
+        }
+        if (iLote !== volta) await irPara(volta).catch(() => {});
+        mini = lote[0].mini;
+      } else {
+        if (!conferirAtual()) throw Object.assign(new Error(""), { parou: true });
+        tarefas.push(await prepararAtual());
+        mini = tarefas[0].imagem;
+      }
       if (rascId) apagarRascunho(rascId).catch(() => {});
+      // Fecha na hora e o envio continua em segundo plano, com a barrinha de andamento (como no TikTok).
       fechar();
+      const n = tarefas.length, ehVid = tarefas[0].tipo === "video";
+      enviarEmSegundoPlano((andar) => enviarFlashes(tarefas, andar).catch((e) => { throw new Error(erroPublicar(e)); }), {
+        titulo: n > 1 ? `Publicando ${n} flashes` : ehVid ? "Publicando o vídeo no flash" : "Publicando o flash",
+        miniatura: mini, numero: n > 1 ? n : 0,
+        sucesso: n > 1 ? `⚡ ${n} flashes publicados!` : "⚡ Flash publicado!"
+      });
     } catch (e) {
-      toast(erroPublicar(e));
-      enviando = false; publicar.disabled = false; publicar.classList.remove("enviando"); pintarAmigos();
+      if (!e?.parou) toast(erroPublicar(e));
+      enviando = false; publicar.disabled = false; publicar.classList.remove("enviando"); publicar.firstChild.textContent = "Compartilhar"; pintarAmigos();
     }
   });
   pintar();
@@ -3636,7 +3899,44 @@ function apagarFlashDoc(id) {
 }
 // "1:05", "3:00" (minutos:segundos)
 const tempoMinSeg = (seg) => { const t = Math.round(Number(seg) || 0); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; };
-const MAX_MB_FLASH = 200; // vídeo longo (até 10 min) sobe uma vez só; a regra do Storage da pasta stories aceita até 200 MB
+const MAX_MB_FLASH = 200;
+const MAX_LOTE = 10;          // fotos marcadas juntas: cada uma vira um flash
+const MAX_PARTES_FLASH = 20;  // vídeo em partes (15 s, 30 s, 1 min ou personalizado): no máximo 20 flashes // vídeo longo (até 10 min) sobe uma vez só; a regra do Storage da pasta stories aceita até 200 MB
+
+// Envia os flashes preparados pelo criador (em segundo plano, com a barrinha do envio-fundo.js). Vídeo: o arquivo sobe
+// uma vez e cada parte aponta para o seu trecho, com a capa dela. "Tentar de novo" continua de onde parou.
+async function enviarFlashes(tarefas, andar) {
+  const n = tarefas.length;
+  const vid = tarefas.find((t) => t.tipo === "video");
+  // Peso de cada passo na barra: o vídeo é quase todo o envio; foto vale igual.
+  const total = vid ? 0.85 : 0;
+  for (const t of tarefas) if (t.feito === undefined) t.feito = false;
+  if (vid && !vid._link) {
+    try {
+      vid._link = await subirVideo(storageFns, `stories/${eu.uid}/${Date.now()}`, vid.arq, (f) => andar(f * total, `Enviando o vídeo · ${Math.round(f * 100)}%`));
+    } catch (e) {
+      // Até a regra nova do Storage (200 MB na pasta do Flash) ser publicada, vídeo acima de 50 MB é recusado.
+      const grande = vid.arq.size > 50 * 1024 * 1024 && String(e?.code || "").includes("unauthorized");
+      throw Object.assign(new Error(grande ? "Vídeo acima de 50 MB ainda não passa no flash (V2). Grave um trecho menor ou com qualidade menor." : erroVideo(e)), { amigavel: true });
+    }
+  }
+  for (let k = 0; k < n; k++) {
+    const t = tarefas[k];
+    if (t.feito) continue;
+    andar(total + (k / n) * (1 - total), n > 1 ? `Publicando ${k + 1} de ${n}` : "Publicando");
+    if (t.tipo === "video") {
+      if (t._capa === undefined) t._capa = t.capa ? await salvarImagem(t.capa, `stories/${eu.uid}/${Date.now()}_capa${k}.jpg`).catch(() => "") : "";
+      const base = t.inteiro ? vid._link : comTrecho(vid._link, t.ini, t.fim, t.i, t.n);
+      const ref = await gravar({ ...t.campos, midia: comCapa(base, capaValida(t._capa) ? t._capa : "") }, { aviso: false });
+      t.feito = true; t.depois?.(ref);
+    } else {
+      if (!t._url) t._url = await salvarImagem(t.imagem, `stories/${eu.uid}/${Date.now()}_${k}.jpg`);
+      const ref = await gravar({ ...t.campos, midia: t._url }, { imagem: t.imagem, aviso: false });
+      t.feito = true; t.depois?.(ref);
+    }
+  }
+  return n;
+}
 
 async function gravar(extraCom, { imagem = null, aviso = null } = {}) {
   const cfg = configFlash();
@@ -3946,7 +4246,7 @@ function abrirVisor(uidInicial, { so = false, aoFechar = null, comecarEm = null,
   const barras = el("div", "story-barras");
   const topo = el("div", "story-topo");
   const av = el("span", "avatar"); const nome = el("strong"); const quando = el("small");
-  const bSom = el("button", "story-btn"); bSom.type = "button"; bSom.setAttribute("aria-label", "Ligar o som"); bSom.textContent = "🔇"; bSom.hidden = true;
+  const bSom = el("button", "story-btn story-som"); bSom.type = "button"; bSom.setAttribute("aria-label", "Ligar o som"); bSom.hidden = true;
   const bMais = el("button", "story-btn"); bMais.type = "button"; bMais.setAttribute("aria-label", "Opções"); bMais.appendChild(icone("pontos", "i s"));
   const bX = el("button", "story-btn"); bX.type = "button"; bX.setAttribute("aria-label", "Fechar"); bX.appendChild(icone("fechar", "i s"));
   const quem = el("div", "story-quem"); const txtQuem = el("div");
@@ -3966,8 +4266,10 @@ function abrirVisor(uidInicial, { so = false, aoFechar = null, comecarEm = null,
     x.addEventListener("keydown", (e) => { if (e.key === "Enter") x.click(); });
   });
   // Enviar o flash para alguém (vai como cartão no Mensagens)
-  const bEnv = el("button", "story-btn"); bEnv.type = "button"; bEnv.setAttribute("aria-label", "Enviar este flash"); bEnv.title = "Enviar"; bEnv.appendChild(icone("enviar", "i s"));
-  topo.append(quem, bSom, bEnv, bMais, bX);
+  // Fica embaixo (como no Instagram), não no topo: ao lado da resposta e da estrela, ou no rodapé do seu flash.
+  const bEnv = el("button", "story-btn story-env-flash"); bEnv.type = "button"; bEnv.setAttribute("aria-label", "Enviar este flash"); bEnv.title = "Enviar"; bEnv.appendChild(icone("enviar", "i s"));
+  ["pointerdown", "pointerup"].forEach((ev) => bEnv.addEventListener(ev, (e) => e.stopPropagation()));
+  topo.append(quem, bSom, bMais, bX);
   const palco = el("div", "story-palco");
   const legenda = el("div", "story-legenda");
   const rodape = el("div", "story-rodape");
@@ -4269,7 +4571,7 @@ function abrirVisor(uidInicial, { so = false, aoFechar = null, comecarEm = null,
     // Destaque e arquivo: a data do flash ("12 out"); no ar: há quanto tempo ("3 h").
     quando.textContent = destaque || !ativo(s) ? dataCurta(ms(s.criadoEm)) : tempoRelativo(new Date(ms(s.criadoEm) || Date.now()));
     // Vídeo longo dividido: "· parte 2 de 3" junto do horário.
-    { const tr = s.tipo === "video" ? trechoDe(s.midia) : null; if (tr?.total > 1) quando.textContent += ` · parte ${tr.parte} de ${tr.total}`; }
+    { const tr = s.tipo === "video" ? trechoDe(s.midia) : null; if (tr?.total > 1) { quando.textContent += ` · ${tr.parte}/${tr.total}`; quando.title = `Parte ${tr.parte} de ${tr.total}`; } }
     palco.replaceChildren();
     // Legenda com @ e # tocáveis (abrem o perfil e a hashtag).
     comMencoes(legenda, s.texto || "", irParaPerfil); legenda.hidden = !s.texto;
@@ -4277,7 +4579,8 @@ function abrirVisor(uidInicial, { so = false, aoFechar = null, comecarEm = null,
     rodape.replaceChildren();
     form.appendChild(bEstrela); pintarEstrela();
     // Sem o campo de responder (respostas desligadas), a estrela fica sozinha no rodapé.
-    const estrelaSozinha = () => { const w = el("div", "story-so-estrela"); w.appendChild(bEstrela); rodape.appendChild(w); };
+    const estrelaSozinha = () => { const w = el("div", "story-so-estrela"); w.append(bEstrela, bEnv); rodape.appendChild(w); };
+    if (!form.contains(bEnv)) form.appendChild(bEnv);
     // Enquete por cima do flash, no lugar escolhido (quem vê vota; o autor vê o resultado).
     caixa.querySelector(".story-enq")?.remove();
     const fig = figurinhasDe(s);
@@ -4535,7 +4838,11 @@ function abrirVisor(uidInicial, { so = false, aoFechar = null, comecarEm = null,
       const bd = el("button", "story-destacar"); bd.type = "button"; bd.setAttribute("aria-label", "Destacar no Salão");
       bd.append(icone("destaque", "i s"), el("span", null, "Destacar"));
       bd.addEventListener("click", (e) => { e.stopPropagation(); pausar(true); adicionarAoDestaque(s, () => { if (document.querySelector(".story-visor")) document.body.classList.add("travado"); pausar(false); }); });
-      const linhaMeu = el("div", "story-meu-rodape"); linhaMeu.append(v, bd);
+      const be = el("button", "story-destacar"); be.type = "button"; be.setAttribute("aria-label", "Enviar este flash para alguém");
+      be.append(icone("enviar", "i s"), el("span", null, "Enviar"));
+      be.addEventListener("click", (e) => { e.stopPropagation(); bEnv.click(); });
+      const acoesMeu = el("div", "story-meu-acoes"); acoesMeu.append(bd, be);
+      const linhaMeu = el("div", "story-meu-rodape"); linhaMeu.append(v, acoesMeu);
       rodape.appendChild(linhaMeu);
       // Quantas pessoas viram e as 3 últimas fotos.
       // Estrelas que o flash recebeu (só o autor lê).
@@ -4586,7 +4893,7 @@ function abrirVisor(uidInicial, { so = false, aoFechar = null, comecarEm = null,
     if (!meu && ativo(s)) fb.setDoc(fb.doc(fb.db, "stories", s.id, "vistos", eu.uid), { criadoEm: fb.serverTimestamp() }).catch(() => {});
   }
   let somDesligado = !configFlash().somVideo;
-  const pintarSom = () => { bSom.textContent = somDesligado ? "🔇" : "🔊"; bSom.setAttribute("aria-label", somDesligado ? "Ligar o som" : "Desligar o som"); };
+  const pintarSom = () => { bSom.replaceChildren(icone(somDesligado ? "mudo" : "som", "i s")); bSom.setAttribute("aria-label", somDesligado ? "Ligar o som" : "Desligar o som"); bSom.title = somDesligado ? "Ligar o som" : "Desligar o som"; };
   bSom.addEventListener("click", (e) => { e.stopPropagation(); somDesligado = !somDesligado; if (video) video.muted = somDesligado; pintarSom(); });
   // A barra do tempo anda quadro a quadro (requestAnimationFrame), e não por animação do CSS: assim ela aparece mesmo
   // com "remover animações" ligado no celular (o site desliga as transições nesse caso).

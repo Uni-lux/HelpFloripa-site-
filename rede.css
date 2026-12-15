@@ -113,7 +113,7 @@ svg.i.xs { width: 14px; height: 14px; }
 /* ---------- cabeçalho do perfil (próprio e público) ---------- */
 .pf { background: var(--panel); border: 1px solid var(--line); border-radius: 26px; overflow: hidden; }
 .pf-capa {
-  position: relative; aspect-ratio: 3 / 1; background: #06202c url("ponte-help.webp") center / cover no-repeat;
+  position: relative; aspect-ratio: 3 / 1; background: var(--capa-padrao);
 }
 .pf-capa::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 45%, rgba(0, 0, 0, .35)); pointer-events: none; }
 .pf-capa.sem-foto::before { content: ""; position: absolute; inset: 0; background: rgba(4, 12, 18, .35); }
@@ -442,7 +442,7 @@ svg.i.xs { width: 14px; height: 14px; }
 .switch input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* editar perfil */
-.ed-capa { position: relative; aspect-ratio: 3 / 1; border-radius: 18px; overflow: hidden; background: #06202c url("ponte-help.webp") center / cover; }
+.ed-capa { position: relative; aspect-ratio: 3 / 1; border-radius: 18px; overflow: hidden; background: var(--capa-padrao); }
 .ed-capa img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .ed-capa .pf-editar-capa { top: auto; bottom: 10px; right: 10px; }
 .ed-foto { display: flex; align-items: center; gap: 14px; margin: -34px 0 0 14px; position: relative; z-index: 2; }
@@ -1112,8 +1112,8 @@ html, body { overflow-x: clip; }
 .flash-caixa { height: 100dvh; display: flex; flex-direction: column; align-items: center; padding: calc(4px + var(--sat, env(safe-area-inset-top, 0px))) 4px 0; box-sizing: border-box; }
 /* moldura: anel fino com o degradê do Flash e um brilho leve, em volta do cartão quase do tamanho da tela */
 .flash-moldura { flex: none; padding: 2px; border-radius: 24px; background: linear-gradient(140deg, #ffd60a, #ff8a00 35%, #ff3d7f 65%, #00adee); box-shadow: 0 0 28px -6px rgba(255,138,0,.45), 0 0 40px -10px rgba(0,173,238,.35); }
-.flash-palco { position: relative; box-sizing: border-box; flex: none; height: min(calc((100vw - 12px) * 16 / 9), calc(100dvh - 82px - var(--sat, env(safe-area-inset-top, 0px)) - var(--sab, env(safe-area-inset-bottom, 0px)))); aspect-ratio: 9 / 16; border-radius: 22px; overflow: hidden; overflow: clip; /* clip: não rola para o lado quando um texto passa da borda (cortava os painéis) */ background: #14191e; transition: background .35s; display: grid; place-items: center; isolation: isolate; box-shadow: 0 0 0 1px rgba(255,255,255,.06); }
-@media (min-width: 700px) { .flash-palco { height: min(calc(100dvh - 120px), 860px); } }
+.flash-palco { position: relative; box-sizing: border-box; flex: none; height: min(calc((100vw - 12px) * 16 / 9), calc(100dvh - 82px - var(--fl-lote, 0px) - var(--sat, env(safe-area-inset-top, 0px)) - var(--sab, env(safe-area-inset-bottom, 0px)))); aspect-ratio: 9 / 16; border-radius: 22px; overflow: hidden; overflow: clip; /* clip: não rola para o lado quando um texto passa da borda (cortava os painéis) */ background: #14191e; transition: background .35s; display: grid; place-items: center; isolation: isolate; box-shadow: 0 0 0 1px rgba(255,255,255,.06); }
+@media (min-width: 700px) { .flash-palco { height: min(calc(100dvh - 120px - var(--fl-lote, 0px)), 860px); } }
 .flash-midia { position: absolute; inset: 0; overflow: hidden; touch-action: none; }
 .flash-fotobox { position: absolute; pointer-events: none; }
 .flash-midia .flash-foto { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; user-select: none; -webkit-user-drag: none; pointer-events: none; }
@@ -2799,7 +2799,7 @@ div.cfg2-linha { cursor: default; }
 @media (max-width: 699px) {
   .flash-caixa { padding: 0; }
   .flash-moldura { padding: 0; border-radius: 0 0 20px 20px; background: none; box-shadow: none; }
-  .flash-palco { height: min(calc(100vw * 16 / 9), calc(100dvh - 76px - var(--sab, env(safe-area-inset-bottom, 0px)))); border-radius: 0 0 20px 20px; box-shadow: none; }
+  .flash-palco { height: min(calc(100vw * 16 / 9), calc(100dvh - 76px - var(--fl-lote, 0px) - var(--sab, env(safe-area-inset-bottom, 0px)))); border-radius: 0 0 20px 20px; box-shadow: none; }
 }
 /* painel aberto (figurinhas, menções, fotos, enquete...): a coluna de botões e o selo saem de cima */
 .flash-palco:has(> .flash-figs, > .flash-edtxt) > :is(.flash-topo, .flash-repost-selo, .flash-legenda) { visibility: hidden; }
@@ -4590,3 +4590,57 @@ html:has(> body.com-barra), body.com-barra { overflow-x: clip; }
 .flash-partes { position: absolute; left: 50%; bottom: 70px; transform: translateX(-50%); z-index: 4; display: inline-flex; align-items: center; gap: 6px; max-width: calc(100% - 28px); padding: 6px 12px; border-radius: 999px; background: rgba(0,0,0,.55); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); color: #fff; font-size: 12.5px; font-weight: 700; white-space: nowrap; pointer-events: none; }
 .flash-partes .i { width: 14px; height: 14px; flex: none; }
 .flash-partes span { overflow: hidden; text-overflow: ellipsis; }
+
+/* ===== Vários flashes de uma vez (16/12/2026): fileira de baixo, partes do vídeo e corte ===== */
+.flash-lote { width: 100%; max-width: 520px; display: grid; gap: 6px; padding: 0 4px; box-sizing: border-box; }
+.flash-lote[hidden] { display: none; }
+.fl-fila { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 2px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.fl-fila::-webkit-scrollbar { display: none; }
+.fl-mini { position: relative; flex: none; width: 40px; height: 62px; border-radius: 9px; border: 2px solid rgba(255,255,255,.22); background: #22282d center / cover no-repeat; padding: 0; cursor: pointer; color: #fff; transition: transform .15s, border-color .15s; }
+.fl-mini.on { border-color: #fff; transform: scale(1.06); box-shadow: 0 0 0 2px rgba(0,173,238,.55); }
+.fl-mini .fl-n { position: absolute; left: 3px; top: 3px; min-width: 15px; height: 15px; border-radius: 8px; background: rgba(0,0,0,.6); font-size: 10px; font-weight: 800; display: grid; place-items: center; padding: 0 3px; }
+.fl-mini .fl-t { position: absolute; left: 0; right: 0; bottom: 2px; text-align: center; font-size: 9.5px; font-weight: 800; text-shadow: 0 1px 2px rgba(0,0,0,.8); }
+.fl-mini .fl-x { position: absolute; right: -7px; top: -7px; width: 20px; height: 20px; border-radius: 50%; background: #fff; color: #000; font-size: 15px; font-weight: 800; line-height: 20px; text-align: center; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
+.fl-mais { display: grid; place-items: center; border-style: dashed; background: rgba(255,255,255,.06); }
+.fl-linha { display: flex; align-items: center; gap: 8px; justify-content: center; color: rgba(255,255,255,.78); font-size: 12px; font-weight: 650; min-width: 0; }
+.fl-rot { flex: none; white-space: nowrap; }
+.fl-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; min-width: 0; }
+.fl-chips::-webkit-scrollbar { display: none; }
+.fl-chip { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 11px; border-radius: 999px; border: 1px solid rgba(255,255,255,.25); background: rgba(255,255,255,.06); color: #fff; font: inherit; font-size: 12px; font-weight: 750; cursor: pointer; }
+.fl-chip.on { background: #fff; color: #000; border-color: #fff; }
+.fl-chip .i { width: 14px; height: 14px; }
+.flash-corte { align-content: start; }
+.flash-corte .fc-linha { display: grid; gap: 6px; padding: 14px 18px 0; color: #fff; }
+.flash-corte .fc-rot { display: flex; justify-content: space-between; font-size: 14px; font-weight: 650; }
+.flash-corte .fc-val { font-variant-numeric: tabular-nums; color: #4fd2ff; }
+.flash-corte input[type=range] { width: 100%; accent-color: #00adee; height: 28px; }
+.flash-corte .fc-resumo { margin: 16px 18px 0; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.08); color: #fff; font-size: 13.5px; font-weight: 650; }
+.flash-corte .fc-resumo.erro { background: rgba(229,72,77,.22); }
+/* Capa do vídeo na nova publicação */
+.pub-capa { position: absolute; left: 10px; top: 10px; z-index: 2; display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px 5px 5px; border-radius: 999px; border: 0; background: rgba(0,0,0,.62); color: #fff; font: inherit; font-size: 13px; font-weight: 750; cursor: pointer; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.pub-capa-mini { width: 30px; height: 38px; border-radius: 7px; background: #2a3036 center / cover no-repeat; border: 1.5px solid rgba(255,255,255,.7); }
+.pub-capa small { font-size: 11.5px; font-weight: 650; opacity: .75; }
+/* Vídeo antigo sem capa: fundo escuro no lugar da capa cinza com ▶ do celular */
+.tile.video video, .exp-tile video { background: #15191c; }
+/* Visor do Flash (16/12/2026): som com ícone, Enviar embaixo (não no topo) */
+.story-som .i { width: 22px; height: 22px; }
+.story-meu-acoes { display: flex; align-items: center; gap: 18px; }
+.story-so-estrela { gap: 6px; }
+.story-env-flash { flex: none; }
+.story-visor video { background: #000; }
+
+/* ---------- Perfil no tablet e no computador (15/12/2026): usa a largura da tela ----------
+   Antes ficava numa coluna de 780 px no meio, com faixas vazias dos lados. */
+@media (min-width: 900px) {
+  .pagina.pg-perfil { width: min(1080px, calc(100% - 48px)); }
+  .pg-perfil .pf2 .pf-capa { height: clamp(200px, 24vw, 300px); }
+}
+@media (min-width: 1100px) { .pg-perfil .grade { grid-template-columns: repeat(4, 1fr); gap: 6px; } }
+
+/* ---------- Capa padrão sem foto (16/12/2026, pedido dele) ----------
+   A foto da ponte saiu de capa padrão (perfil e editor do perfil): sem capa escolhida, um degradê discreto nas cores do
+   tema, com um brilho ciano suave. */
+:root { --capa-padrao: radial-gradient(120% 140% at 85% 0%, color-mix(in srgb, var(--accent, #00adee) 26%, transparent), transparent 60%),
+  linear-gradient(135deg, color-mix(in srgb, var(--accent, #00adee) 10%, var(--panel-2, #eef2f5)), var(--panel-2, #eef2f5)); }
+:root[data-theme="dark"] { --capa-padrao: radial-gradient(120% 140% at 85% 0%, rgba(0, 173, 238, .24), transparent 60%), linear-gradient(135deg, #0c1a22, #06090c); }
+.pf-capa.sem-foto::before { display: none; }

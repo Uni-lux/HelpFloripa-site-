@@ -16,9 +16,9 @@ import { fotoSegura, conferirEmail, emailPendente, mostrarAvisoEmail, MSG_EMAIL 
 import { estrelas, pintarEstrelas, lerResumo, lerResumos, abrirDetalhamento, media, avaliarNegocio } from "./avaliacoes.js?v=24";
 import { abrirQueixa } from "./queixas.js?v=25";
 import { docComValidade, docsComValidade, docsPorIds, esquecer } from "./leituras.js?v=5";
-import { anelNegocio, esquecerFlashesNegocio } from "./flash-negocio.js?v=26";
-import { ligarPuxar } from "./puxar-atualizar.js?v=8";
-import { prepararAoTocar, escolherVitrine } from "./deslizar-flash.js?v=13";
+import { anelNegocio, esquecerFlashesNegocio } from "./flash-negocio.js?v=27";
+import { ligarPuxar } from "./puxar-atualizar.js?v=9";
+import { prepararAoTocar, escolherVitrine } from "./deslizar-flash.js?v=14";
 import { fundoSuave } from "./fotos-suaves.js?v=1"; // fotos dos cartões entram suaves (o brilho fica até a foto chegar)
 import { camposEndereco, textoCidade, cidadesDe, NOME_UF, semAcento, cidadePorCodigo } from "./endereco.js?v=1";
 import { minhaPosicao, comDistancia, textoDistancia, pedirLocalizacao, rotuloPosicao, esquecerPosicao, posicaoGuardada } from "./perto.js?v=3";

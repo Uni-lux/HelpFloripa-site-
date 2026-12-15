@@ -113,7 +113,7 @@ const borda = await p.evaluate(() => getComputedStyle(document.querySelector(".f
 ok(parseFloat(borda) >= 1, `opções da enquete com borda (${borda})`);
 await p.screenshot({ path: "saida/fm-cartao.png" });
 await p.locator(".flash-publicar").tap();
-await p.waitForSelector(".flash-criar", { state: "detached", timeout: 15000 }).catch(() => {});
+await p.waitForSelector(".flash-criar", { state: "detached", timeout: 15000 }).catch(() => {}); await p.waitForSelector(".hf-envio.ok, .hf-envio.erro", { timeout: 60000 }).catch(() => {});
 await p.waitForTimeout(1500);
 const meus = (await db.collection("stories").where("autorId", "==", U.ana).get()).docs.map((d) => ({ id: d.id, ...d.data() })).filter((d) => d.id !== fAna);
 const novo = meus.sort((a, b) => b.criadoEm.toMillis() - a.criadoEm.toMillis())[0] || {};

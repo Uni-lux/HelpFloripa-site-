@@ -100,7 +100,9 @@ if (appCheck || window.__hfTesteAppCheck)
 // Listas (<select>) e horários no visual do site, no lugar das janelas do celular (campos.js).
 import("./campos.js?v=3").then((m) => m.ligarCampos()).catch((e) => console.warn("[Campos]", e?.message || e));
 // "Voltar" fecha a janela que está aberta por cima, em vez de sair da página (voltar.js).
-import("./voltar.js?v=20").then((m) => m.ligarVoltar()).catch((e) => console.warn("[Voltar]", e?.message || e));
+import("./voltar.js?v=21").then((m) => m.ligarVoltar()).catch((e) => console.warn("[Voltar]", e?.message || e));
+// Capa dos vídeos (no lugar da capa cinza com ▶ do celular): capas-videos.js.
+import("./capas-videos.js?v=1").catch((e) => console.warn("[Capas]", e?.message || e));
 // "Voltar" que tiraria a pessoa do site pergunta antes ("Sair do Help Floripa?").
 import("./confirmar.js?v=7").then((m) => m.guardarSaida()).catch((e) => console.warn("[Saída]", e?.message || e));
 
@@ -111,7 +113,7 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || /^(127\.0
   navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch((e) => console.warn("[App]", e?.message || e));
 import("./sem-menu-imagem.js?v=7").catch(() => {});
 // Sem internet: pílula "mostrando o que já foi baixado" e as páginas principais guardadas no aparelho (sem-internet.js).
-import("./sem-internet.js?v=1").then((m) => m.ligarSemInternet()).catch(() => {});
+import("./sem-internet.js?v=2").then((m) => m.ligarSemInternet()).catch(() => {});
 import("./fotos-suaves.js?v=1").catch(() => {}); // fotos entram suaves (brilho até chegar, depois desfocada → nítida)
 import("./manutencao.js?v=1").then((m) => m.avisoManutencao()).catch((e) => console.warn("[Manutenção]", e?.message || e));
 
@@ -161,7 +163,7 @@ onAuthStateChanged(auth, async (u) => {
   // Presença ("online agora"): a cada 4 min com a página à vista (presenca.js; respeita quem escondeu).
   import("./presenca.js?v=1").then((m) => m.ligarPresenca(db, u.uid)).catch((e) => console.warn("[Presença]", e?.message || e));
   // App do Android (Play Store): tocar numa notificação abre a página dela (push.js; só existe dentro do app).
-  try { if ((window.top || window).Capacitor?.isNativePlatform?.()) import("./push.js?v=6").then((m) => m.ligarToqueApp()).catch(() => {}); } catch {}
+  try { if ((window.top || window).Capacitor?.isNativePlatform?.()) import("./push.js?v=7").then((m) => m.ligarToqueApp()).catch(() => {}); } catch {}
   // Bloqueio de print (protecao.js) que ficou ligado da página anterior: desliga ao abrir uma página nova no app.
   try {
     const st = window.__hfTela;
@@ -212,7 +214,12 @@ onAuthStateChanged(auth, async (u) => {
       await gu.devolverVencidos(fbx, u.uid).catch(() => {});
     }).catch(() => {});
     // Notificações com o app fechado (push.js): o endereço do aparelho pode mudar; renova 1×/dia se estiver ligado.
-    import("./push.js?v=6").then(async (m) => m.renovarPush({ ...(await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js")), db }, u.uid, d)).catch(() => {});
+    import("./push.js?v=7").then(async (m) => {
+      const fbp = { ...(await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js")), db };
+      await m.renovarPush(fbp, u.uid, d);
+      // Primeira vez (ou ainda sem as notificações): pede logo no começo (no app, o pedido do próprio Android).
+      setTimeout(() => m.convidarPush(fbp, u.uid, d), 4000);
+    }).catch(() => {});
     // Cidade no padrão novo (estado + cidade do IBGE): converte a antiga ou pede para completar.
     // Cidade no padrão novo (estado + cidade do IBGE): converte a antiga ou pede para completar (só com a conta inteira).
     if (!s.metadata.fromCache && d.uid) import("./local-conta.js?v=4").then((m) => m.conferirLocal(db, u, d)).catch((e) => console.warn("[Local]", e?.message || e));

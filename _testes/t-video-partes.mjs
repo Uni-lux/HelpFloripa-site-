@@ -38,17 +38,19 @@ try {
   await p.waitForSelector(".flash-criar", { timeout: 10000 }); await p.waitForTimeout(500);
   const [fc] = await Promise.all([p.waitForEvent("filechooser"), p.locator(".flash-esc-btn", { hasText: "Galeria" }).click()]);
   await fc.setFiles(V130);
-  await p.waitForSelector(".flash-partes", { timeout: 10000 });
-  ok(/3 flashes/.test(await p.locator(".flash-partes").textContent()), "criador: avisa que vai em 3 flashes");
+  await p.waitForSelector(".flash-lote:not([hidden]) .fl-mini", { timeout: 10000 });
+  ok(await p.locator(".flash-lote .fl-mini").count() === 3, "criador: fileira com os 3 flashes");
   await p.locator(".flash-publicar").click();
   await p.waitForFunction(() => !document.querySelector(".flash-criar"), null, { timeout: 60000 }).catch(() => {});
+  ok(await p.locator(".hf-envio").count() > 0, "fecha na hora e mostra a barrinha do envio");
+  await p.waitForSelector(".hf-envio.ok", { timeout: 90000 }).catch(() => {});
   await p.waitForTimeout(1500);
   const fls = (await db.collection("stories").where("autorId", "==", U.ana).get()).docs.map((d) => ({ id: d.id, ...d.data() }))
     .filter((x) => x.tipo === "video").sort((a, b) => a.criadoEm.toMillis() - b.criadoEm.toMillis());
   ok(fls.length === 3, `3 flashes gravados (${fls.length})`);
   const base = (fls[0]?.midia || "").split("#")[0];
   ok(fls.every((f) => f.midia.split("#")[0] === base), "o vídeo subiu uma vez só (mesmo arquivo nas 3 partes)");
-  ok(/#t=0,60&parte=1-3$/.test(fls[0]?.midia) && /#t=60,120&parte=2-3$/.test(fls[1]?.midia) && /#t=120,130&parte=3-3$/.test(fls[2]?.midia), "trechos certos e na ordem");
+  ok(/#t=0,60&parte=1-3&capa=/.test(fls[0]?.midia) && /#t=60,120&parte=2-3&capa=/.test(fls[1]?.midia) && /#t=120,130&parte=3-3&capa=/.test(fls[2]?.midia), "trechos certos, na ordem e com a capa de cada parte");
   ok(fls.map((f) => f.duracao).join(",") === "60,60,10", "duração de cada parte: " + fls.map((f) => f.duracao).join(","));
   await A.browser.close();
 
@@ -56,11 +58,11 @@ try {
   const pb = await entrar(B.ctx, "bruno", `feed.html?flash=${fls[0].id}`);
   await pb.waitForSelector(".story-visor video", { timeout: 20000 }); await pb.waitForTimeout(1500);
   const q = await pb.locator(".story-nome small").first().textContent();
-  ok(/parte 1 de 3/.test(q), "visor: \"parte 1 de 3\" (" + q + ")");
+  ok(/1\/3/.test(q), "visor: \"1/3\" (" + q + ")");
   // pula para o fim da parte 1: tem que passar sozinho para a parte 2, que começa no minuto 1
   await pb.evaluate(() => { const v = document.querySelector(".story-visor video"); v.muted = true; v.currentTime = 58.5; v.play(); });
-  await pb.waitForFunction(() => /parte 2 de 3/.test(document.querySelector(".story-nome small")?.textContent || ""), null, { timeout: 15000 }).catch(() => {});
-  ok(/parte 2 de 3/.test(await pb.locator(".story-nome small").first().textContent()), "no fim da parte 1 passa sozinho para a parte 2");
+  await pb.waitForFunction(() => /2\/3/.test(document.querySelector(".story-nome small")?.textContent || ""), null, { timeout: 15000 }).catch(() => {});
+  ok(/2\/3/.test(await pb.locator(".story-nome small").first().textContent()), "no fim da parte 1 passa sozinho para a parte 2");
   await pb.waitForTimeout(1500);
   const t2 = await pb.evaluate(() => document.querySelector(".story-visor video")?.currentTime || 0);
   ok(t2 >= 59.5 && t2 < 75, "a parte 2 começa no minuto 1 (" + t2.toFixed(1) + " s)");
@@ -82,8 +84,8 @@ try {
   await pc.waitForSelector(".hf-confirma-fundo", { timeout: 10000 });
   ok(/6 partes/.test(await pc.locator(".hf-confirma-fundo").textContent()), "Diário: vídeo de 6 min oferece o Flash em 6 partes");
   await pc.locator(".hf-confirma-fundo button", { hasText: "Publicar no Flash" }).click();
-  await pc.waitForSelector(".flash-partes", { timeout: 15000 }).catch(() => {});
-  ok(/6 flashes/.test(await pc.locator(".flash-partes").textContent().catch(() => "")), "abre o criador do Flash com o vídeo em 6 partes");
+  await pc.waitForSelector(".flash-lote:not([hidden]) .fl-mini", { timeout: 15000 }).catch(() => {});
+  ok(await pc.locator(".flash-lote .fl-mini").count() === 6, "abre o criador do Flash com o vídeo em 6 partes");
   await C.browser.close();
 
   // ---------- 3) Anti-trava no chat ----------

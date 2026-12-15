@@ -57,7 +57,7 @@ ok(e1.x >= pal.x - 1 && e1.x + e1.width <= pal.x + pal.width + 1, `a enquete mai
 ok(kTela > 1.2 && e1.width > e0.width * 1.2, `pinça aumenta a enquete (${Math.round(e0.width)} → ${Math.round(e1.width)} px, k ${kTela})`);
 await p.screenshot({ path: "saida/fg2-criador.png" });
 await p.locator(".flash-publicar").tap();
-await p.waitForSelector(".flash-criar", { state: "detached", timeout: 15000 }).catch(() => {});
+await p.waitForSelector(".flash-criar", { state: "detached", timeout: 15000 }).catch(() => {}); await p.waitForSelector(".hf-envio.ok, .hf-envio.erro", { timeout: 60000 }).catch(() => {});
 await p.waitForTimeout(1500);
 const meus = (await db.collection("stories").where("autorId", "==", U.ana).get()).docs.map((d) => ({ id: d.id, ...d.data() }));
 const f = meus[0] || {};

@@ -3487,6 +3487,41 @@ chat da equipe).
   Teste `t-video-partes.mjs` (19; precisa de `FUNCOES=1 ./emulador.sh` e ffmpeg; bucket `helpfloripa-61e0d.firebasestorage.app`).
   **PUBLICADO por ele em 15/12/2026:** PR #284 mesclado, `storage.rules` (`deploy --only storage`) e as funções
   conferirArquivoEnviado, conferirMensagem e perfil no ar.
+- **Envio em segundo plano, capa dos vídeos e vários flashes (16/12/2026, PR depois do #285, sem regra nova):** prints dele.
+  `envio-fundo.js` (sem deps, `enviarEmSegundoPlano(trabalho, {titulo, miniatura, numero, sucesso, aoTerminar})`): Publicar
+  com foto/vídeo no Diário e Compartilhar no Flash FECHAM na hora e a barrinha `.hf-envio` (fixa no alto, z 3990) mostra o %;
+  erro = "Tentar de novo" (continua de onde parou: `feito` no Diário, `t.feito/_url/_link` no Flash) e "Descartar";
+  `beforeunload` pergunta. rede.js: `publicarDiario(ctx, feito, andar)` (o corpo do antigo Publicar; texto puro continua na
+  hora), mesmo doc no tentar de novo (`feito.id`); `minhasRecentes()` (30 min) entra no topo do Diário em QUALQUER filtro
+  (antes, no "Seguindo", a própria publicação não aparecia); terminou rolando = a publicação entra no topo sem recarregar
+  (`ganchos.aoPublicar`, `.post-card[data-id]`). **Capa dos vídeos sem regra nova:** vai no fim do link, como as partes:
+  `#capa=<link do JPEG>` (`comCapa`/`capaDe`/`capaValida` em video-arquivo.js; só Storage do site, `window.__hfCapaTeste`
+  nos testes); Diário: botão "Capa" na prévia (`capa-video.js` `escolherCapa`: faixa de quadros, `.vc-fundo` no voltar.js);
+  Flash: capa de cada parte = quadro do começo dela. `capas-videos.js` (firebase.js, todas as páginas) põe a capa em todo
+  `<video>` (poster); vídeos antigos sem capa: quadro tirado no aparelho perto da tela (`miniaturaVideo`, CORS do bucket,
+  sessionStorage), nunca o ▶ cinza do celular; vídeo autoplay sem capa não tira quadro. **Flash vários de uma vez:** galeria
+  com `multiple` → até `MAX_LOTE` 10 fotos, cada uma um flash com a própria edição (`lote`, `estadoAtual`/`irPara`, fileira
+  `.flash-lote` embaixo do cartão, "+" e "×"); vídeo: partes de 15 s · 30 s · 1 min ou Personalizar (`abrirCorte`: começa/
+  termina/cada parte 5–60 s; `partesDoVideo(dur, parte, max, corte)`, até `MAX_PARTES_FLASH` 20), legenda por parte, prévia
+  toca só a parte; o cartão encolhe com a fileira (`--fl-lote`). Publicar: `prepararAtual()` (antigo corpo da foto) monta cada
+  flash e `enviarFlashes` sobe (vídeo 1 vez) e grava. Diário: escolher várias fotos de uma vez (entram até 4, avisa).
+  Própria publicação: botão "Republicações" (não dá para republicar a própria). Testes `t-envio-fundo.mjs` (29),
+  `t-video-partes` atualizado; testes do Flash esperam `.hf-envio.ok` depois de fechar o criador.
+- **Visor do Flash, câmera, offline, telas largas e notificações no começo (16/12/2026, mesmo PR do envio em segundo plano,
+  sem regra nova):** prints dele. Visor: som com ícone (`story-som`, `mudo`/`som`, sem emoji), Enviar saiu do topo (vai no
+  rodapé ao lado do campo/estrela; no seu flash, `story-meu-acoes` Destacar + Enviar), parte do vídeo " · 1/3"; vídeo sem capa
+  com autoplay ganha poster transparente (sem o ▶ cinza). Deslizar para o Flash: painel preto/branco com câmera ("Solte para
+  abrir a câmera"). **Câmera presa em "Abrindo a câmera…":** `abrirCamera` com prazo de 7 s (`vezCamera`; respondeu depois =
+  desliga) e, sem quadro em 7 s, volta para Câmera/Galeria. **Offline:** sw.js `hf-app-5` `semCopia`: mesma página com outro
+  endereço (ignoreSearch); endereço de entrada (`/`, index, rede, `?origem=app`) sem cópia = redireciona para a guardada
+  (index → rede); página nunca aberta = offline.html com "Voltar" e atalhos para as guardadas (`#guardadas`, lê `hf-pag-1`) e
+  recarrega sozinha quando a internet volta. Pílula "Sem internet" foi para BAIXO (acima da barra). **Tablet/computador:**
+  Mensagens (>820 px) com a barra de ponta a ponta, sem o limite de 1600 px, lista 420/460 px, logo novo (`icone-192.png?v=2`)
+  na tela vazia; Perfil `.pagina.pg-perfil` até 1080 px (≥900 px), capa maior, grade de 4 (≥1100 px). **Notificações no
+  começo** (`convidarPush` em push.js, chamado pelo firebase.js 4 s depois de entrar): no app pede direto a permissão do
+  Android; no navegador cartão `#hfPushConvite` (Agora não = 3 dias, no máximo 3 vezes; permissão já dada = liga sozinho;
+  bloqueado/desligado nas Configurações = não insiste). No navegador só funciona com a `PUSH_VAPID` (ainda vazia) e no app com o
+  google-services.json. **Capa padrão sem a foto da ponte** (pedido dele, sem autorização da imagem): `--capa-padrao` (degradê do tema com brilho ciano) no `.pf-capa` e `.ed-capa`; a ponte-help.webp ainda está no Início, no login e na 404 (perguntar). Mensagens: logo da tela vazia = a ponte SEM quadrado (`.cv-ponte`, máscaras logo-ponte-estrutura/ondas: cor do texto + ondas azuis). Testes `t-push-convite.mjs` (5), `t-camera-presa.mjs` (4), `t-sw-rapido` (offline: atalhos e entrada sem cópia).
 - **Para depois (pedido dele em 10/12/2026: "anotar pra depois"):** sugestão 6 = medir o desempenho depois de publicar
   (tempo das funções no console, leituras/gravações por dia, custo da 1ª semana, % "Verificado" do App Check); sugestão 7 =
   ligar pagamento automático (Mercado Pago), notificações com o app fechado (push) e TURN das ligações quando ele tiver os

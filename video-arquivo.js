@@ -80,11 +80,14 @@ export const PARTE_S = 60;
 export const MAX_PARTES = 10;
 
 // Trechos [início, fim] em segundos. Sobra pequena no fim (< 3 s) entra na parte anterior (até 63 s não divide).
-export function partesDoVideo(dur) {
-  const d = Number(dur) || 0;
-  if (d <= PARTE_S + 3) return [[0, d]];
+// `parte` = tamanho de cada parte (15, 30 ou 60 s, ou o escolhido), `max` = quantas no máximo, `ini`/`fim` = recorte.
+export function partesDoVideo(dur, parte = PARTE_S, max = MAX_PARTES, corte = null) {
+  const tam = Math.min(PARTE_S, Math.max(3, Number(parte) || PARTE_S));
+  const a = corte ? Math.max(0, Number(corte[0]) || 0) : 0;
+  const d = corte ? Math.min(Number(dur) || 0, Number(corte[1]) || 0) : Number(dur) || 0;
+  if (d - a <= tam + 3) return [[a, d]];
   const p = [];
-  for (let ini = 0; ini < d && p.length < MAX_PARTES; ini += PARTE_S) p.push([ini, Math.min(d, ini + PARTE_S)]);
+  for (let ini = a; ini < d && p.length < max; ini += tam) p.push([ini, Math.min(d, ini + tam)]);
   const ult = p[p.length - 1];
   if (p.length > 1 && ult[1] - ult[0] < 3 && ult[1] >= d) { p.pop(); p[p.length - 1][1] = d; }
   // no limite de partes, a sobra pequena (até 3 s) entra na última (antes ficava de fora)
@@ -125,4 +128,96 @@ export function ligarTrecho(v, url, aoFim) {
     fracao: () => Math.min(1, Math.max(0, (v.currentTime - tr.ini) / Math.max(0.1, fimReal() - tr.ini))),
     duracao: () => Math.max(0.1, fimReal() - tr.ini)
   };
+}
+
+
+// =====================================================
+// Capa dos vídeos (16/12/2026). O celular não desenha o primeiro quadro de um <video> com preload "metadata" e
+// mostrava a capa cinza com ▶ do navegador. Agora, ao publicar, um quadro do vídeo vira uma foto (JPEG) que sobe junto
+// e vai no fim do link, como as partes: "#capa=<link da foto>". O fragmento não vai para o servidor, então as regras
+// (link do Storage) ficam iguais. Vídeos antigos (sem capa): o quadro é tirado na hora, no aparelho (`miniaturaVideo`).
+// =====================================================
+const CAPA_OK = /^https:\/\/firebasestorage\.googleapis\.com\/v0\/b\/[^/]+\/o\/[^#\s"'<>]+$/;
+const CAPA_TESTE = () => typeof window !== "undefined" && window.__hfCapaTeste instanceof RegExp ? window.__hfCapaTeste : null;
+export function comCapa(url, capa) {
+  if (!capa) return url;
+  const [base, frag] = String(url).split("#");
+  const resto = (frag || "").split("&").filter((x) => x && !x.startsWith("capa="));
+  return `${base}#${[...resto, "capa=" + encodeURIComponent(capa)].join("&")}`;
+}
+export const capaValida = (c) => CAPA_OK.test(String(c || "")) || !!CAPA_TESTE()?.test(String(c || ""));
+// Link da capa (só do Storage do site), ou "".
+export function capaDe(url) {
+  const h = String(url || "").split("#")[1]; if (!h) return "";
+  const m = /(?:^|&)capa=([^&]+)/.exec(h); if (!m) return "";
+  let c = ""; try { c = decodeURIComponent(m[1]); } catch { return ""; }
+  return capaValida(c) ? c : "";
+}
+
+// Um quadro do vídeo (arquivo do aparelho ou link) como JPEG (data:). `seg` = em que segundo. "" se não deu.
+export function quadroDoVideo(fonte, seg = 0.5, { max = 720, qualidade = 0.82, limite = 8000 } = {}) {
+  return new Promise((ok) => {
+    const v = document.createElement("video");
+    v.muted = true; v.playsInline = true; v.preload = "auto";
+    const blob = typeof fonte !== "string";
+    const url = blob ? URL.createObjectURL(fonte) : String(fonte).split("#")[0];
+    if (!blob) v.crossOrigin = "anonymous";
+    let feito = false;
+    const fim = (r) => { if (feito) return; feito = true; clearTimeout(t); if (blob) URL.revokeObjectURL(url); v.removeAttribute("src"); try { v.load(); } catch {} ok(r); };
+    const t = setTimeout(() => fim(""), limite);
+    v.onerror = () => fim("");
+    v.onloadedmetadata = () => {
+      const d = Number.isFinite(v.duration) ? v.duration : 0;
+      try { v.currentTime = Math.max(0, Math.min(seg, d ? d - 0.05 : seg)); } catch { fim(""); }
+    };
+    v.onseeked = () => {
+      try {
+        const w = v.videoWidth, h = v.videoHeight; if (!w || !h) return fim("");
+        const k = Math.min(1, max / Math.max(w, h)), c = document.createElement("canvas");
+        c.width = Math.round(w * k); c.height = Math.round(h * k);
+        c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
+        fim(c.toDataURL("image/jpeg", qualidade));
+      } catch { fim(""); } // vídeo de outro site sem permissão (CORS): sem capa
+    };
+    v.src = url;
+  });
+}
+
+// Capa para mostrar: a do link ou, nos vídeos antigos, um quadro tirado no aparelho (guardado; 2 por vez).
+const capasFeitas = new Map();
+let fila = Promise.resolve(), naFila = 0;
+export function miniaturaVideo(url) {
+  const c = capaDe(url); if (c) return Promise.resolve(c);
+  const chave = String(url || "").split("#")[0]; if (!chave) return Promise.resolve("");
+  if (capasFeitas.has(chave)) return capasFeitas.get(chave);
+  let salvo = "";
+  try { salvo = sessionStorage.getItem("hf-capa:" + chave.slice(-80)) || ""; } catch {}
+  if (salvo) { const p = Promise.resolve(salvo); capasFeitas.set(chave, p); return p; }
+  const tr = trechoDe(url);
+  const p = new Promise((ok) => {
+    const vez = () => quadroDoVideo(chave, tr ? tr.ini + 0.4 : 0.5, { max: 480, qualidade: 0.75 }).then((r) => {
+      naFila--;
+      if (r) try { sessionStorage.setItem("hf-capa:" + chave.slice(-80), r); } catch {}
+      ok(r);
+    });
+    naFila++;
+    if (naFila <= 2) vez(); else fila = fila.then(() => new Promise((f) => vez().then(f)));
+  });
+  capasFeitas.set(chave, p);
+  return p;
+}
+
+// Põe a capa num <video> (poster) ou num elemento (imagem de fundo). Sem capa ainda, um fundo escuro (nunca o ▶ cinza).
+const VAZIO = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+export function pintarCapa(alvo, url) {
+  if (!alvo) return;
+  const ehVid = alvo.tagName === "VIDEO";
+  const pronta = capaDe(url);
+  const por = (c) => { if (!c) return; if (ehVid) alvo.poster = c; else { alvo.style.backgroundImage = `url("${c}")`; alvo.classList.add("com-capa"); } };
+  if (ehVid && !pronta) alvo.poster = VAZIO;
+  if (pronta) { por(pronta); return; }
+  const ir = () => miniaturaVideo(url).then(por).catch(() => {});
+  if (typeof IntersectionObserver === "undefined") { ir(); return; }
+  const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); ir(); } }, { rootMargin: "300px" });
+  io.observe(alvo);
 }

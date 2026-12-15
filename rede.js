@@ -8,7 +8,7 @@
 // - Nova publicação (foto ou texto).
 // - Barra inferior, avisos (notificações) e presença online.
 // =====================================================
-import { montarBarra, marcarBarra } from "./barra-rede.js?v=19";
+import { montarBarra, marcarBarra } from "./barra-rede.js?v=20";
 import { pedirLocalizacao, posicaoDe, rotuloPosicao } from "./perto.js?v=3";
 import { comRitmo } from "./ritmo.js?v=4";
 import { garantirConversa, idConversa, decidirSolicitacao } from "./conversa-acesso.js?v=1";
@@ -16,7 +16,7 @@ import { editarImagem, dataUrlParaBlob } from "./editor-imagem.js?v=7";
 import { conferirEmail, emailPendente, MSG_EMAIL, midiaSegura } from "./seguranca.js?v=1";
 import { ouvirReclamacoes, TEXTO_RECLAMACAO, linkReclamacao } from "./avisos-reclamacoes.js?v=18";
 import { ouvirItensEquipe, TEXTO_EQUIPE, linkEquipe } from "./avisos-equipe.js?v=1";
-import "./painel-avisos.js?v=57";
+import "./painel-avisos.js?v=58";
 import { docComValidade, docsComValidade, esquecer } from "./leituras.js?v=5";
 import { docRapido } from "./rapido.js?v=1";
 import { resumoPublico, temPublico } from "./publico-alvo.js?v=1";
@@ -36,8 +36,10 @@ import "./fotos-suaves.js?v=1"; // fotos entram suaves
 import { formatarTexto, organizarHashtags, hashtagsDe, limparTitulo, partesDoTexto, MAX_TITULO, MAX_TAGS, MAX_TAG_LEN } from "./texto-pub.js?v=3";
 import { modelosDe, layoutDe, desenhoModelo, abrirVisorFotos } from "./pub-modelos.js?v=1";
 import { criarPlayerAudio } from "./audio-ondas.js?v=6";
-import { naMemoria, duracaoVideo, subirVideo, erroVideo, partesDoVideo, MAX_PARTES, PARTE_S } from "./video-arquivo.js?v=3";
-import { limparTexto, ehTrava, AVISO_TRAVA } from "./anti-trava.js?v=1";
+import { naMemoria, duracaoVideo, subirVideo, erroVideo, partesDoVideo, MAX_PARTES, PARTE_S, comCapa, quadroDoVideo, capaValida } from "./video-arquivo.js?v=4";
+import { enviarEmSegundoPlano } from "./envio-fundo.js?v=1";
+import { escolherCapa } from "./capa-video.js?v=1";
+import { limparTexto, ehTrava, AVISO_TRAVA, arquivoPerigoso, AVISO_ARQUIVO } from "./anti-trava.js?v=1";
 
 // ---------- ícones ----------
 const SIMBOLOS = `<symbol id="i-casa" viewBox="0 0 24 24"><path d="M4 10.5L12 4l8 6.5V19a1.5 1.5 0 01-1.5 1.5H15v-6h-6v6H5.5A1.5 1.5 0 014 19z"/></symbol>
@@ -90,7 +92,7 @@ const SIMBOLOS = `<symbol id="i-casa" viewBox="0 0 24 24"><path d="M4 10.5L12 4l
 <symbol id="i-enquete" viewBox="0 0 24 24"><rect x="2.8" y="3.3" width="18.4" height="17.4" rx="3.6"/><circle cx="7.9" cy="8.9" r="2.1"/><path d="M6.9 8.95l.75.75 1.35-1.45" stroke-width="1.5"/><path d="M12.2 8.9h5.3"/><circle cx="7.9" cy="15.1" r="2.1"/><path d="M12.2 15.1h3.5"/></symbol>
 <symbol id="i-graf" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></symbol>
 <symbol id="i-raio" viewBox="0 0 24 24"><path d="M13.4 2.6L5.2 13.3a.6.6 0 00.5 1h5.1l-1.2 6.9c-.1.6.7.9 1 .4l8.2-10.7a.6.6 0 00-.5-1h-5.1l1.2-6.9c.1-.6-.7-.9-1-.4z" fill="currentColor" stroke="none"/></symbol>
-<symbol id="i-raio-off" viewBox="0 0 24 24"><path d="M13.4 2.6L5.2 13.3a.6.6 0 00.5 1h5.1l-1.2 6.9c-.1.6.7.9 1 .4l8.2-10.7a.6.6 0 00-.5-1h-5.1l1.2-6.9c.1-.6-.7-.9-1-.4z"/><path d="M3.5 3.5l17 17"/></symbol>
+<symbol id="i-tesoura" viewBox="0 0 24 24"><circle cx="6.5" cy="6.5" r="2.8"/><circle cx="6.5" cy="17.5" r="2.8"/><path d="M8.8 8.2L20 17M8.8 15.8L20 7"/></symbol><symbol id="i-raio-off" viewBox="0 0 24 24"><path d="M13.4 2.6L5.2 13.3a.6.6 0 00.5 1h5.1l-1.2 6.9c-.1.6.7.9 1 .4l8.2-10.7a.6.6 0 00-.5-1h-5.1l1.2-6.9c.1-.6-.7-.9-1-.4z"/><path d="M3.5 3.5l17 17"/></symbol>
 <symbol id="i-figurinha" viewBox="0 0 24 24"><path d="M20 12.5V7a3 3 0 00-3-3H7a3 3 0 00-3 3v10a3 3 0 003 3h5.5z"/><path d="M12.5 20c0-4.1 3.4-7.5 7.5-7.5"/><path d="M9 9.5v.1M15 9.5v.1M8.8 14c1.6 1.4 3.4 1.6 4.7.9"/></symbol>
 <symbol id="i-local" viewBox="0 0 24 24"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0113 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></symbol>
 <symbol id="i-estrela" viewBox="0 0 24 24"><path d="M12 3.8l2.5 5.2 5.7.8-4.1 4 1 5.6L12 16.7l-5.1 2.7 1-5.6-4.1-4 5.7-.8z" fill="currentColor" stroke="none"/></symbol>
@@ -1668,7 +1670,7 @@ export async function verRespostasCaixa(item, alvo, aoMudar) {
       acao("chat", "Responder", () => responderNoChat(r.uid, cartaoRespostaCaixa(item.caixa, r, alvo)));
     }
     // Pôr a resposta no seu flash (como no Instagram): pergunta + resposta, sem o nome de quem respondeu.
-    acao("raio", "No flash", () => import("./stories.js?v=166").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
+    acao("raio", "No flash", () => import("./stories.js?v=167").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
     acao("lixo", "Apagar", async () => {
       if (!(await confirmarHF({ titulo: "Apagar esta resposta?", texto: "Ela some da sua caixa de perguntas.", ok: "Apagar", icone: "lixo" }))) return;
       try { await fb.deleteDoc(fb.doc(fb.db, "caixa_respostas", r.id)); todas = todas.filter((x) => x.id !== r.id); pintarNums(); pintarLista(); aoMudar?.(); } catch (e) { toast("Não foi possível apagar: " + erroAmigavel(e)); }
@@ -1823,7 +1825,7 @@ export async function verQuemRepublicou(post) {
     const s = await fb.getDocs(fb.query(fb.collection(fb.db, "republicacoes"), fb.where("postId", "==", post.id), fb.limit(100)));
     const quem = s.docs.map((d) => d.data()).filter((r) => !escondido(r.uid)).sort((a, b) => ms(b.criadoEm) - ms(a.criadoEm));
     corpo.replaceChildren();
-    if (!quem.length) { corpo.appendChild(el("div", "lista-vazia", "Ninguém republicou ainda.")); return; }
+    if (!quem.length) { corpo.appendChild(el("div", "lista-vazia", "Ninguém republicou ainda. A sua própria publicação não dá para republicar (como no Instagram): aqui aparece quem republicou para os seguidores.")); return; }
     for (const r of quem) {
       const p = await obterPerfil(r.uid);
       corpo.appendChild(linhaPessoa({ uid: r.uid, nome: p.nome || r.nome || "Usuário", foto: p.fotoPerfil, sub: tempoRelativo(paraData(r.criadoEm)) }));
@@ -1853,7 +1855,7 @@ export function barraInteracao(post, { aoComentar } = {}) {
     bR._n = n;
     const on = !meu && republicou(post.id);
     bR.classList.toggle("on", on); bR.setAttribute("aria-pressed", String(on));
-    bR.lastChild.textContent = on ? "Republicado" : "Republicar";
+    bR.lastChild.textContent = meu ? "Republicações" : on ? "Republicado" : "Republicar";
     bR.contar(n);
     bR.setAttribute("aria-label", meu ? "Quem republicou" : on ? "Desfazer republicação" : "Republicar para os seus seguidores");
   };
@@ -2498,7 +2500,7 @@ export const linkPublicacao = (post) => `${location.origin}${location.pathname.r
 // Compartilhar: no seu flash (como no Instagram), pelo Mensagens ou o link (outros apps).
 export async function compartilharPublicacao(post) {
   abrirOpcoes("Compartilhar", [
-    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", sub: "Com o crédito e o link para a publicação", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=166").then((m) => m.compartilharNoFlash(post)); } },
+    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", sub: "Com o crédito e o link para a publicação", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=167").then((m) => m.compartilharNoFlash(post)); } },
     { rotulo: "Enviar pelo Mensagens", sub: "Para quem você conversa ou segue", icone: "enviar", fn: () => enviarParaAmigos(post) },
     { rotulo: "Compartilhar link", sub: "WhatsApp, Instagram e outros apps", icone: "compartilhar", fn: () => compartilharLink(post) }
   ]);
@@ -2648,7 +2650,7 @@ export function abrirCompositor({ aoPublicar, inicio = "", texto = "", local = n
         </div>
       </div>
       <p class="pub-dica"><svg class="i"><use href="#i-ajuda"/></svg><span>Use <b>#hashtags</b> para aparecer nas buscas e <b>@nome</b> para mencionar.</span></p>
-      <input type="file" id="pubArquivoFoto" accept="image/*" hidden />
+      <input type="file" id="pubArquivoFoto" accept="image/*" multiple hidden />
       <input type="file" id="pubArquivoVideo" accept="video/*" hidden />`;
     $("r_folhaPublicar").innerHTML = `
       <button type="button" class="btn sec" id="pubSalvarRascunho">Salvar rascunho</button>
@@ -3464,11 +3466,31 @@ function mostrarPreviaPublicacao() {
   }
   const m = document.createElement(pubMidia.tipo === "video" ? "video" : "img");
   m.src = pubMidia.previa;
-  if (pubMidia.tipo === "video") { m.controls = true; m.playsInline = true; } else m.alt = "Prévia";
+  if (pubMidia.tipo === "video") { m.controls = true; m.playsInline = true; m.preload = "metadata"; } else m.alt = "Prévia";
   const x = el("button", "icone-btn"); x.type = "button"; x.setAttribute("aria-label", "Remover mídia");
   x.appendChild(icone("fechar", "i s"));
   x.addEventListener("click", () => { pubMidia = null; mostrarPreviaPublicacao(); });
   box.append(m, x);
+  if (pubMidia.tipo === "video") {
+    // Capa do vídeo (a foto que aparece no perfil, no Explorar e enquanto ele carrega): um quadro do começo, ou o que a
+    // pessoa escolher deslizando pelo vídeo.
+    const midiaAtual = pubMidia;
+    const capa = el("button", "pub-capa"); capa.type = "button"; capa.setAttribute("aria-label", "Escolher a capa do vídeo");
+    const mini = el("span", "pub-capa-mini");
+    capa.append(mini, el("span", "pub-capa-txt", "Capa"), el("small", null, "Trocar"));
+    const pintarCapaPrevia = () => { if (midiaAtual.capaData) { mini.style.backgroundImage = `url("${midiaAtual.capaData}")`; m.poster = midiaAtual.capaData; } };
+    pintarCapaPrevia();
+    if (!midiaAtual.capaData && !midiaAtual._fazendoCapa) {
+      midiaAtual._fazendoCapa = true;
+      quadroDoVideo(midiaAtual.arquivo, Math.min(1, (midiaAtual.duracao || 3) / 3)).then((c) => { if (c && !midiaAtual.capaData) { midiaAtual.capaData = c; midiaAtual.capaT = Math.min(1, (midiaAtual.duracao || 3) / 3); pintarCapaPrevia(); } });
+    }
+    capa.addEventListener("click", async () => {
+      m.pause?.();
+      const r = await escolherCapa(midiaAtual.arquivo, { t: midiaAtual.capaT ?? 0.5 });
+      if (r?.data) { midiaAtual.capaData = r.data; midiaAtual.capaT = r.t; pintarCapaPrevia(); toast("Capa escolhida"); }
+    });
+    box.appendChild(capa);
+  }
   box.hidden = false;
 }
 function ligarCompositor() {
@@ -3535,16 +3557,22 @@ function ligarCompositor() {
   $("pubSalvarRascunho").addEventListener("click", salvarRascunho);
   let preparandoFoto = 0, preparandoDesde = 0; // com prazo: se o editor sumir sem responder, Publicar não fica travado
   $("pubArquivoFoto").addEventListener("change", async () => {
-    const arquivo = $("pubArquivoFoto").files?.[0];
+    let arquivos = [...($("pubArquivoFoto").files || [])];
     $("pubArquivoFoto").value = "";
-    if (!arquivo) return;
+    if (!arquivos.length) return;
+    // Várias de uma vez (como no Instagram): cada uma passa pelo enquadramento; o que passa do limite fica de fora.
+    const tem = pubMidia?.tipo === "image" && !trocandoImagem ? pubMidia.fotos.length : 0;
+    const cabe = Math.max(1, (pubTipo === "texto" && !tem ? 1 : maxFotosPub()) - tem);
+    if (arquivos.length > cabe && pubTipo !== "texto") { toast(`Você escolheu ${arquivos.length}: ${cabe === 1 ? "entra 1" : `entram ${cabe}`} (até ${maxFotosPub()} fotos por publicação).`); }
+    arquivos = arquivos.slice(0, pubTipo === "texto" && !tem ? 1 : cabe);
     // Enquanto a foto é enquadrada e comprimida, Publicar espera (antes saía o texto sem a foto).
     preparandoFoto++; preparandoDesde = Date.now();
-    try { await prepararFotoPub(arquivo); } finally { preparandoFoto = Math.max(0, preparandoFoto - 1); }
+    try { for (const a of arquivos) await prepararFotoPub(a); } finally { preparandoFoto = Math.max(0, preparandoFoto - 1); }
   });
   async function prepararFotoPub(arquivo) {
     // Num tipo com uma imagem só, escolher outra troca a que estava.
     if (pubMidia?.tipo === "image" && pubTipo !== "texto" && maxFotosPub() > 1 && pubMidia.fotos.length >= maxFotosPub()) { toast(`No máximo ${maxFotosPub()} fotos por publicação.`); return; }
+    if (await arquivoPerigoso(arquivo)) { toast(AVISO_ARQUIVO); return; }
     try {
       const dataUrl = await editarImagem(arquivo, {
         titulo: "Enquadrar publicação",
@@ -3605,101 +3633,149 @@ function ligarCompositor() {
     try { enquete = enqueteDoCompositor(); caixa = caixaDoCompositor(); } catch (e) { toast(e.message); return; }
     if (await precisaEmail()) return;
     const btn = $("pubEnviar");
+    // Tudo o que foi escolhido fica guardado aqui: com foto ou vídeo, o formulário fecha na hora e o envio continua em
+    // segundo plano (envio-fundo.js), com a barrinha de andamento no alto (como no TikTok).
+    const ctx = {
+      texto, titulo, tipo, casada, enquete, caixa,
+      midia: pubMidia ? { ...pubMidia, fotos: pubMidia.fotos ? pubMidia.fotos.slice(0, MAX_FOTOS) : undefined } : null,
+      marcados: pubMarcados.map((p) => p.uid), local: pubLocal ? { ...pubLocal } : null, publico: pubPublico ? { ...pubPublico } : null,
+      layout: pubLayout, ajustes: pubAjustes || AJUSTES_PADRAO(), agenda: pubAgenda && pubAgenda > new Date() ? fb.Timestamp.fromDate(pubAgenda) : null,
+      rascunhoId: pubRascunhoId, aoPublicar: $("folhaPublicar").aoPublicar
+    };
+    const feito = {}; // o que já foi enviado (no "Tentar de novo" não manda de novo)
+    if (ctx.midia) {
+      // Capa do vídeo: a escolhida ou um quadro do começo (feita aqui, antes de fechar, com o arquivo à mão).
+      if (ctx.midia.tipo === "video" && !ctx.midia.capaData) ctx.midia.capaData = await quadroDoVideo(ctx.midia.arquivo, Math.min(1, (ctx.midia.duracao || 3) / 3)).catch(() => "");
+      const mini = ctx.midia.tipo === "video" ? ctx.midia.capaData : ctx.midia.fotos?.[0];
+      esquecerAutomatico();
+      limparPublicacao();
+      fecharFolha("folhaPublicar");
+      enviarEmSegundoPlano((andar) => publicarDiario(ctx, feito, andar).catch((e) => { if (!e?.amigavel && e?.code !== "limite-diario") console.error(e); throw new Error(e?.amigavel || e?.code === "limite-diario" ? e.message : erroAmigavel(e)); }), {
+        titulo: ctx.agenda ? "Agendando" : ctx.midia.tipo === "video" ? "Publicando o vídeo" : ctx.midia.fotos?.length > 1 ? `Publicando ${ctx.midia.fotos.length} fotos` : "Publicando a foto",
+        miniatura: mini || "", numero: ctx.midia.fotos?.length || 0,
+        sucesso: ctx.agenda ? "Agendada!" : "Publicado!",
+        aoTerminar: (r) => { if (r?.aviso) toast(r.aviso); if (r?.post) ctx.aoPublicar?.(r.post); }
+      });
+      return;
+    }
     btn.disabled = true; btn.textContent = "Publicando...";
     try {
-      let mediaUrl = "", mediaTipo = "", midias = null;
-      if (pubMidia?.tipo === "image") {
-        // Sem Storage, as fotos vão dentro do documento (limite de ~1 MB): várias fotos encolhem para caber.
-        let fotos = pubMidia.fotos.slice(0, MAX_FOTOS);
-        if (fotos.length > 1 && !(storageFns && window.firebaseStorage)) fotos = await caberNoDocumento(fotos);
-        const agora = Date.now();
-        const urls = [];
-        for (let i = 0; i < fotos.length; i++) urls.push(await salvarImagem(fotos[i], `diario/${eu.uid}/${agora}-${i}.jpg`));
-        mediaUrl = urls[0]; mediaTipo = "image";
-        if (urls.length > 1) midias = urls;
-      } else if (pubMidia?.tipo === "video") {
-        const bt = $("pubEnviar"), rot = bt.textContent;
-        try {
-          mediaUrl = await subirVideo(storageFns, `diario/${eu.uid}/${Date.now()}`, pubMidia.arquivo, (f) => { bt.textContent = `Enviando ${Math.round(f * 100)}%`; });
-        } catch (e) { const err = new Error(erroVideo(e)); err.amigavel = true; throw err; } finally { bt.textContent = rot; }
-        mediaTipo = "video";
-      }
-      const foto = urlSegura(dados.fotoPerfil).startsWith("https://") ? dados.fotoPerfil : "";
-      // Quem foi mencionado com @ também fica marcado (a publicação aparece no perfil da pessoa e ela é avisada).
-      const mencionados = await uidsMencionados(texto);
-      const tags = tagsDoTexto(texto), marcados = [...new Set([...pubMarcados.map((p) => p.uid), ...mencionados])].filter((u) => u && u !== eu.uid).slice(0, 10);
-      const agenda = pubAgenda && pubAgenda > new Date() ? fb.Timestamp.fromDate(pubAgenda) : null;
-      const ajustes = pubAjustes || AJUSTES_PADRAO();
-      const extras = { ...(tags.length ? { tags } : {}), ...(marcados.length ? { marcados } : {}), ...(agenda ? { agendadoPara: agenda } : {}), ...(enquete ? { enquete } : {}), ...(caixa ? { caixa } : {}), ...(pubLocal ? { local: { ...pubLocal } } : {}), ...(pubPublico ? { publico: { ...pubPublico } } : {}),
-        tipo, ...(casada ? { estilo: "casada" } : {}), ...(ajustes.quemComenta !== "todos" ? { quemComenta: ajustes.quemComenta } : {}), ...(ajustes.ocultarNotas ? { ocultarNotas: true } : {}),
-        ...(titulo ? { titulo } : {}) };
-      const modelo = layoutDe({ texto, titulo, mediaUrl, mediaTipo, midias, enquete, caixa, estilo: casada ? "casada" : "", layout: pubLayout });
-      if (pubLayout && modelo) extras.layout = modelo;
-      // Campos que as regras do ar ainda não conhecem (tipo, modelo, título...): se recusar, publica sem eles e com o
-      // título junto no texto; se ainda recusar, publica só o básico (como sempre).
-      const NOVOS_PUB = ["tipo", "estilo", "titulo", "layout", "publico", "quemComenta", "ocultarNotas"];
-      const extrasMeio = Object.fromEntries(Object.entries(extras).filter(([k]) => !NOVOS_PUB.includes(k)));
-      const textoMeio = titulo ? `${titulo}\n\n${texto}`.slice(0, 1000) : texto;
-      // Região de quem publica (Diário e Explorar priorizam a sua cidade e o seu estado).
-      const regiao = /^[A-Z]{2}$/.test(dados.uf || "") ? { autorUf: dados.uf, ...(Number.isInteger(dados.cidadeIbge) ? { autorIbge: dados.cidadeIbge } : {}) } : {};
-      // Agendada: fica guardada em agendadas/{id} (só você lê) e entra no Diário na hora marcada (agendadas.js).
-      if (agenda) {
-        const guardada = { autorId: eu.uid, nome: dados.nome || "Usuário", fotoPerfil: foto, texto, mediaUrl, mediaTipo, ...(midias ? { midias } : {}), ...extras, ...regiao };
-        delete guardada.agendadoPara;
-        const { agendar } = await import("./agendadas.js?v=2");
-        let aRef;
-        try { aRef = await agendar(fb, eu.uid, guardada, agenda); }
-        catch (e) {
-          if (e?.code === "permission-denied") { toast("Agendar começa a funcionar quando as regras novas forem publicadas. Publique agora ou salve como rascunho."); return; }
-          throw e;
-        }
-        if (pubRascunhoId) fb.deleteDoc(fb.doc(fb.db, "rascunhos", eu.uid, "itens", pubRascunhoId)).catch(() => {});
-        esquecerAutomatico();
-        btn.disabled = false;
-        limparPublicacao();
-        fecharFolha("folhaPublicar");
-        toast(`Agendada para ${agenda.toDate().toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}. Até lá, só você vê (no seu perfil).`);
-        $("folhaPublicar").aoPublicar?.({ ...guardada, id: aRef.id, agendadoPara: agenda, _agendada: true });
-        return;
-      }
-      const gravar = (novos) => comRitmo(fb, eu.uid, "pub", (lote) => {
-        const r = fb.doc(fb.collection(fb.db, "diario"));
-        lote.set(r, { autorId: eu.uid, nome: dados.nome || "Usuário", fotoPerfil: foto, texto: novos === "meio" ? textoMeio : texto, mediaUrl, mediaTipo, ...(novos && midias ? { midias } : {}), ...(novos === true ? { ...extras, ...regiao } : novos === "meio" ? { ...extrasMeio, ...regiao } : {}), criadoEm: fb.serverTimestamp() });
-        return r;
-      });
-      let ref, semNovos = false, meio = false;
-      try { ref = await gravar(true); }
-      catch (e0) {
-        if (e0?.code !== "permission-denied") throw e0;
-        if (!pubPublico) try { ref = await gravar("meio"); meio = true; } catch (e) { if (e?.code !== "permission-denied") throw e; }
-      }
-      if (!ref) try { throw Object.assign(new Error("sem permissão"), { code: "permission-denied" }); }
-      catch (e) {
-        // Regras antigas no servidor: publica sem os campos novos. Agendada não vai na hora: avisa e para.
-        if (e?.code !== "permission-denied" || (!midias && !Object.keys(extras).length && !Object.keys(regiao).length)) throw e;
-        if (enquete) { toast("Enquetes começam a funcionar quando as regras novas forem publicadas. Tire a enquete para publicar agora."); return; }
-        if (caixa) { toast("A caixa de perguntas começa a funcionar quando as regras novas forem publicadas. Tire a caixa para publicar agora."); return; }
-        // Sem a regra o público iria para todos: não publica (a pessoa escolheu quem vê).
-        if (pubPublico) { toast("O público da publicação começa a funcionar quando as regras novas forem publicadas. Volte para \"Todos\" para publicar agora."); return; }
-        ref = await gravar(false); semNovos = true;
-      }
-      if (enquete && !semNovos) registrarEnquete("d_" + ref.id, enquete);
-      if (pubRascunhoId) fb.deleteDoc(fb.doc(fb.db, "rascunhos", eu.uid, "itens", pubRascunhoId)).catch(() => {});
-      // Quem pode comentar vai junto na publicação; com as regras antigas, vai depois (como antes).
-      if (semNovos && ajustes.quemComenta !== "todos") fb.updateDoc(ref, { quemComenta: ajustes.quemComenta }).catch(() => {});
-      const post = { id: ref.id, autorId: eu.uid, nome: dados.nome, fotoPerfil: foto, texto: meio ? textoMeio : texto, mediaUrl, mediaTipo, ...(!semNovos && midias ? { midias } : {}), ...(semNovos ? {} : meio ? extrasMeio : extras), criadoEm: null };
+      const r = await publicarDiario(ctx, feito, () => {});
       esquecerAutomatico();
       btn.disabled = false;
       limparPublicacao();
       fecharFolha("folhaPublicar");
-      toast(agenda ? `Agendada para ${agenda.toDate().toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}. Até lá, só você vê.` : semNovos && (midias || Object.keys(extras).length) ? "Publicado. Várias fotos, hashtags, marcações e o local começam a funcionar quando as regras novas forem publicadas." : "Publicado!");
-      $("folhaPublicar").aoPublicar?.(post);
+      toast(r.aviso || "Publicado!");
+      if (r.post) ctx.aoPublicar?.(r.post);
     } catch (e) {
-      if (e?.code !== "limite-diario") console.error(e);
-      toast("Não foi possível publicar: " + erroAmigavel(e));
+      if (e?.code !== "limite-diario" && !e?.amigavel) console.error(e);
+      toast(e?.amigavel ? e.message : "Não foi possível publicar: " + erroAmigavel(e));
     } finally { btn.disabled = false; btn.textContent = pubAgenda ? "Agendar" : "Publicar"; }
   });
 }
+
+// Publica (ou agenda) o que estava no formulário. `feito` guarda o que já subiu: tentar de novo não envia outra vez.
+// Devolve { post, aviso }. Erros que a pessoa precisa resolver vêm com `amigavel`.
+async function publicarDiario(ctx, feito, andar) {
+  const amigavel = (m) => Object.assign(new Error(m), { amigavel: true });
+  const { texto, titulo, tipo, casada, enquete, caixa, agenda } = ctx;
+  let mediaUrl = feito.mediaUrl || "", mediaTipo = feito.mediaTipo || "", midias = feito.midias || null;
+  if (ctx.midia && !feito.mediaUrl) {
+    if (ctx.midia.tipo === "image") {
+      // Sem Storage, as fotos vão dentro do documento (limite de ~1 MB): várias fotos encolhem para caber.
+      let fotos = ctx.midia.fotos.slice(0, MAX_FOTOS);
+      if (fotos.length > 1 && !(storageFns && window.firebaseStorage)) fotos = await caberNoDocumento(fotos);
+      const agora = Date.now();
+      feito.urls = feito.urls || [];
+      for (let i = feito.urls.length; i < fotos.length; i++) {
+        andar(i / fotos.length * 0.9, fotos.length > 1 ? `Enviando a foto ${i + 1} de ${fotos.length}` : "Enviando a foto");
+        feito.urls.push(await salvarImagem(fotos[i], `diario/${eu.uid}/${agora}-${i}.jpg`));
+      }
+      mediaUrl = feito.urls[0]; mediaTipo = "image";
+      if (feito.urls.length > 1) midias = feito.urls.slice();
+    } else if (ctx.midia.tipo === "video") {
+      // A capa (um quadro do vídeo, em JPEG) sobe antes e vai no fim do link do vídeo (video-arquivo.js `comCapa`).
+      if (feito.capa === undefined) {
+        feito.capa = "";
+        if (ctx.midia.capaData && storageFns && window.firebaseStorage) feito.capa = await salvarImagem(ctx.midia.capaData, `diario/${eu.uid}/${Date.now()}_capa.jpg`).catch(() => "");
+        if (!capaValida(feito.capa)) feito.capa = "";
+      }
+      if (!feito.video) {
+        try {
+          feito.video = await subirVideo(storageFns, `diario/${eu.uid}/${Date.now()}`, ctx.midia.arquivo, (f) => andar(0.03 + f * 0.92, `Enviando o vídeo · ${Math.round(f * 100)}%`));
+        } catch (e) { throw amigavel(erroVideo(e)); }
+      }
+      mediaUrl = comCapa(feito.video, feito.capa); mediaTipo = "video";
+    }
+    feito.mediaUrl = mediaUrl; feito.mediaTipo = mediaTipo; feito.midias = midias;
+  }
+  andar(0.96, "Publicando no Diário");
+  const foto = urlSegura(dados.fotoPerfil).startsWith("https://") ? dados.fotoPerfil : "";
+  // Quem foi mencionado com @ também fica marcado (a publicação aparece no perfil da pessoa e ela é avisada).
+  const mencionados = await uidsMencionados(texto);
+  const tags = tagsDoTexto(texto), marcados = [...new Set([...ctx.marcados, ...mencionados])].filter((u) => u && u !== eu.uid).slice(0, 10);
+  const ajustes = ctx.ajustes;
+  const extras = { ...(tags.length ? { tags } : {}), ...(marcados.length ? { marcados } : {}), ...(agenda ? { agendadoPara: agenda } : {}), ...(enquete ? { enquete } : {}), ...(caixa ? { caixa } : {}), ...(ctx.local ? { local: { ...ctx.local } } : {}), ...(ctx.publico ? { publico: { ...ctx.publico } } : {}),
+    tipo, ...(casada ? { estilo: "casada" } : {}), ...(ajustes.quemComenta !== "todos" ? { quemComenta: ajustes.quemComenta } : {}), ...(ajustes.ocultarNotas ? { ocultarNotas: true } : {}),
+    ...(titulo ? { titulo } : {}) };
+  const modelo = layoutDe({ texto, titulo, mediaUrl, mediaTipo, midias, enquete, caixa, estilo: casada ? "casada" : "", layout: ctx.layout });
+  if (ctx.layout && modelo) extras.layout = modelo;
+  // Campos que as regras do ar ainda não conhecem (tipo, modelo, título...): se recusar, publica sem eles e com o
+  // título junto no texto; se ainda recusar, publica só o básico (como sempre).
+  const NOVOS_PUB = ["tipo", "estilo", "titulo", "layout", "publico", "quemComenta", "ocultarNotas"];
+  const extrasMeio = Object.fromEntries(Object.entries(extras).filter(([k]) => !NOVOS_PUB.includes(k)));
+  const textoMeio = titulo ? `${titulo}\n\n${texto}`.slice(0, 1000) : texto;
+  // Região de quem publica (Diário e Explorar priorizam a sua cidade e o seu estado).
+  const regiao = /^[A-Z]{2}$/.test(dados.uf || "") ? { autorUf: dados.uf, ...(Number.isInteger(dados.cidadeIbge) ? { autorIbge: dados.cidadeIbge } : {}) } : {};
+  const quando = (a) => a.toDate().toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  // Agendada: fica guardada em agendadas/{id} (só você lê) e entra no Diário na hora marcada (agendadas.js).
+  if (agenda) {
+    const guardada = { autorId: eu.uid, nome: dados.nome || "Usuário", fotoPerfil: foto, texto, mediaUrl, mediaTipo, ...(midias ? { midias } : {}), ...extras, ...regiao };
+    delete guardada.agendadoPara;
+    const { agendar } = await import("./agendadas.js?v=2");
+    let aRef;
+    try { aRef = await agendar(fb, eu.uid, guardada, agenda); }
+    catch (e) {
+      if (e?.code === "permission-denied") throw amigavel("Agendar começa a funcionar quando as regras novas forem publicadas. Publique agora ou salve como rascunho.");
+      throw e;
+    }
+    if (ctx.rascunhoId) fb.deleteDoc(fb.doc(fb.db, "rascunhos", eu.uid, "itens", ctx.rascunhoId)).catch(() => {});
+    return { post: { ...guardada, id: aRef.id, agendadoPara: agenda, _agendada: true }, aviso: `Agendada para ${quando(agenda)}. Até lá, só você vê (no seu perfil).` };
+  }
+  const gravar = (novos) => comRitmo(fb, eu.uid, "pub", (lote) => {
+    const r = feito.id ? fb.doc(fb.db, "diario", feito.id) : fb.doc(fb.collection(fb.db, "diario"));
+    feito.id = r.id; // tentar de novo usa o mesmo documento (nunca duas publicações iguais)
+    lote.set(r, { autorId: eu.uid, nome: dados.nome || "Usuário", fotoPerfil: foto, texto: novos === "meio" ? textoMeio : texto, mediaUrl, mediaTipo, ...(novos && midias ? { midias } : {}), ...(novos === true ? { ...extras, ...regiao } : novos === "meio" ? { ...extrasMeio, ...regiao } : {}), criadoEm: fb.serverTimestamp() });
+    return r;
+  });
+  let ref, semNovos = false, meio = false;
+  try { ref = await gravar(true); }
+  catch (e0) {
+    if (e0?.code !== "permission-denied") throw e0;
+    if (!ctx.publico) try { ref = await gravar("meio"); meio = true; } catch (e) { if (e?.code !== "permission-denied") throw e; }
+  }
+  if (!ref) {
+    // Regras antigas no servidor: publica sem os campos novos.
+    if (!midias && !Object.keys(extras).length && !Object.keys(regiao).length) throw Object.assign(new Error("sem permissão"), { code: "permission-denied" });
+    if (enquete) throw amigavel("Enquetes começam a funcionar quando as regras novas forem publicadas. Tire a enquete para publicar agora.");
+    if (caixa) throw amigavel("A caixa de perguntas começa a funcionar quando as regras novas forem publicadas. Tire a caixa para publicar agora.");
+    // Sem a regra o público iria para todos: não publica (a pessoa escolheu quem vê).
+    if (ctx.publico) throw amigavel("O público da publicação começa a funcionar quando as regras novas forem publicadas. Volte para \"Todos\" para publicar agora.");
+    ref = await gravar(false); semNovos = true;
+  }
+  if (enquete && !semNovos) registrarEnquete("d_" + ref.id, enquete);
+  if (ctx.rascunhoId) fb.deleteDoc(fb.doc(fb.db, "rascunhos", eu.uid, "itens", ctx.rascunhoId)).catch(() => {});
+  // Quem pode comentar vai junto na publicação; com as regras antigas, vai depois (como antes).
+  if (semNovos && ajustes.quemComenta !== "todos") fb.updateDoc(ref, { quemComenta: ajustes.quemComenta }).catch(() => {});
+  const post = { id: ref.id, autorId: eu.uid, nome: dados.nome, fotoPerfil: foto, texto: meio ? textoMeio : texto, mediaUrl, mediaTipo, ...(!semNovos && midias ? { midias } : {}), ...(semNovos ? {} : meio ? extrasMeio : extras), criadoEm: fb.Timestamp.now(), _meuNovo: true };
+  lembrarMeuNovo(post);
+  return { post, aviso: semNovos && (midias || Object.keys(extras).length) ? "Publicado. Várias fotos, hashtags, marcações e o local começam a funcionar quando as regras novas forem publicadas." : "" };
+}
+// Publicações que você acabou de fazer (nesta aba, por 30 min): o Diário mostra no topo em qualquer filtro (como no
+// Instagram, que mostra a sua publicação em cima logo depois de publicar), até no "Seguindo".
+const meusNovos = [];
+function lembrarMeuNovo(p) { meusNovos.unshift(p); meusNovos.splice(3); }
+export const minhasRecentes = () => meusNovos.filter((p) => Date.now() - (p.criadoEm?.toMillis?.() || 0) < 30 * 60e3);
 
 // =====================================================
 // Barra inferior da rede

@@ -97,7 +97,7 @@ const loc = await p.evaluate(() => { const pal = document.querySelector(".flash-
 ok(loc, "Hashtag: 'Colocar' e 'Fechar' inteiros dentro do cartão");
 await p.locator(".fe-linha-local .fe-pronto").tap(); await p.waitForTimeout(300);
 await p.locator(".flash-publicar").tap();
-await p.waitForSelector(".flash-criar", { state: "detached", timeout: 15000 }).catch(() => {});
+await p.waitForSelector(".flash-criar", { state: "detached", timeout: 15000 }).catch(() => {}); await p.waitForSelector(".hf-envio.ok, .hf-envio.erro", { timeout: 60000 }).catch(() => {});
 const novo = (await db.collection("stories").where("autorId", "==", U.ana).get()).docs.map((d) => d.data()).sort((a, b) => b.criadoEm?.toMillis() - a.criadoEm?.toMillis())[0];
 ok(novo?.publico === "amigos" && novo.lista?.includes(U.bruno), "publicou só para os Amigos próximos (escolhido no próprio flash)");
 
