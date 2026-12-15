@@ -43,14 +43,14 @@
       document.documentElement.dataset.theme = escuro ? "dark" : "light";
     })();
   </script>
-  <link rel="stylesheet" href="acesso.css?v=11" />
+  <link rel="stylesheet" href="acesso.css?v=12" />
   <script type="module" src="firebase.js"></script>
-  <script type="module" src="cadastro.js?v=12"></script>
+  <script type="module" src="cadastro.js?v=13"></script>
 </head>
 <body>
   <div class="acesso">
     <aside class="acesso-marca" aria-label="Help Floripa">
-      <a class="marca-hf na-coluna" href="index.html" aria-label="Help Floripa - Início"><span class="mh-ponte" aria-hidden="true"><i class="est"></i><i class="ond"></i></span><span class="mh-txt"><span class="mh-nome">HELP <b>FLORIPA</b></span><small>Tudo que você precisa em um só lugar</small></span></a>
+      <a class="marca-hf na-coluna" href="index.html" aria-label="Help Floripa - Início"><span class="mh-ponte" aria-hidden="true"><i class="est"></i><i class="ond"></i></span><span class="mh-txt"><span class="mh-nome">HELP <b>FLORIPA</b></span></span></a>
       <div>
         <h2>Uma conta para <span>tudo</span></h2>
         <p>Contrate profissionais, peça delivery, compre em lojas locais, encontre imóveis e anuncie o seu trabalho. Tudo grátis.</p>
@@ -69,7 +69,7 @@
       </header>
       <main class="acesso-conteudo">
         <div class="cartao-acesso pg-login pg-cadastro">
-          <a class="marca-hf no-cartao" href="index.html" aria-label="Help Floripa - Início"><span class="mh-ponte" aria-hidden="true"><i class="est"></i><i class="ond"></i></span><span class="mh-txt"><span class="mh-nome">HELP <b>FLORIPA</b></span><small>Tudo que você precisa em um só lugar</small></span></a>
+          <a class="marca-hf no-cartao" href="index.html" aria-label="Help Floripa - Início"><span class="mh-ponte" aria-hidden="true"><i class="est"></i><i class="ond"></i></span><span class="mh-txt"><span class="mh-nome">HELP <b>FLORIPA</b></span></span></a>
           <h1>Criar sua conta</h1>
           <p class="sub">Grátis, em 3 passos rápidos.</p>
           <div class="cad-progresso" aria-hidden="true"><span class="on"></span><span></span><span></span></div>
@@ -99,7 +99,7 @@
             <fieldset class="cad-passo" data-passo="2" hidden>
               <legend class="sr">Contato e cidade</legend>
               <div class="campo com-ic"><label for="email">E-mail</label><div class="caixa-ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M4 7l8 6 8-6"/></svg><input type="email" id="email" autocomplete="email" inputmode="email" placeholder="seunome@email.com" required /></div><span class="ajuda">Você vai receber um link para confirmar.</span></div>
-              <div class="campo com-ic"><label for="telefone">Telefone / WhatsApp</label><div class="caixa-ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="2.8" width="11" height="18.4" rx="2.8"/><path d="M10.5 18h3"/></svg><input type="tel" id="telefone" maxlength="15" autocomplete="tel" inputmode="tel" placeholder="(48) 90000-0000" required /></div><span class="ajuda">Privado. Só a equipe usa, se precisar falar com você.</span></div>
+              <div class="campo com-ic"><label for="telefone">Telefone / WhatsApp</label><div class="caixa-ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="2.8" width="11" height="18.4" rx="2.8"/><path d="M10.5 18h3"/></svg><input type="tel" id="telefone" maxlength="20" autocomplete="tel" inputmode="tel" placeholder="(48) 90000-0000" required /></div><span class="ajuda">Privado. Só a equipe usa, se precisar falar com você.</span></div>
               <div id="cadLocal" class="cad-local"></div>
               <span class="ajuda cad-local-nota">Sua cidade aparece no perfil e ajuda a achar quem atende perto de você. O endereço completo é opcional e fica privado, nas Configurações.</span>
             </fieldset>
@@ -108,8 +108,12 @@
               <div class="campo com-ic"><label for="senha">Senha</label><div class="caixa-ic senha"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 018 0v3"/></svg><input type="password" id="senha" minlength="8" autocomplete="new-password" placeholder="Crie uma senha forte" required /></div></div>
               <div class="campo com-ic"><label for="confirmar">Confirmar senha</label><div class="caixa-ic senha"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 018 0v3"/></svg><input type="password" id="confirmar" minlength="8" autocomplete="new-password" placeholder="Digite de novo" required /></div><span class="ajuda" id="confirmarStatus"></span></div>
               <div class="campo cad-regras" id="senhaRegras"></div>
-              <label class="aceite cad-aceite"><input type="checkbox" id="aceite" required /><span>Li e aceito os <a href="termos.html" target="_blank" rel="noopener">Termos de Uso</a> e a <a href="privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a>.</span></label>
-              <p class="cad-seguro"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7.5 3v5.5c0 4.5-3.2 8-7.5 9.5-4.3-1.5-7.5-5-7.5-9.5V6z"/><path d="M8.8 12l2.2 2.2 4.2-4.4"/></svg><span>Seus dados ficam protegidos (LGPD). Não vendemos nem mostramos seu e-mail e telefone.</span></p>
+              <label class="cad-termos" for="aceite">
+                <input type="checkbox" id="aceite" required />
+                <span class="ct-caixa" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+                <span class="ct-tx">Li e aceito os <a href="termos.html">Termos de Uso</a> e a <a href="privacidade.html">Política de Privacidade</a>.
+                  <small>Seus dados são protegidos pela LGPD. Não vendemos nem mostramos seu e-mail e telefone.</small></span>
+              </label>
             </fieldset>
             <div class="aviso" id="avisoCadastro" role="status" aria-live="polite" hidden></div>
             <div class="cad-botoes">

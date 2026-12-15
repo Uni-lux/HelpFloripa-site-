@@ -65,3 +65,61 @@ export async function firebasePronto() {
 
 // Ano do rodapé sempre o de agora.
 document.querySelectorAll("[data-ano]").forEach((e) => { e.textContent = String(new Date().getFullYear()); });
+
+// ===== Termos e Privacidade numa janela só com o documento (15/12/2026) =====
+// Nas páginas de entrar/criar conta, tocar em "Termos" ou "Privacidade" abre o documento por cima,
+// em tela cheia e sem o menu do site (modo leitura). O que a pessoa preencheu continua lá.
+// O "voltar" do celular fecha a janela.
+(function ligarDocumentos() {
+  if (window.__hfDocsLigado) return; window.__hfDocsLigado = true;
+  const st = document.createElement("style");
+  st.textContent = `
+.doc-folha { position: fixed; inset: 0; z-index: 9800; display: grid; background: var(--bg, #000); animation: docSobe .28s cubic-bezier(.2,.8,.2,1); }
+.doc-folha iframe { width: 100%; height: 100%; border: 0; background: var(--bg, #000); }
+.doc-folha.saindo { animation: docDesce .22s ease-in forwards; }
+@keyframes docSobe { from { transform: translateY(24px); opacity: 0; } }
+@keyframes docDesce { to { transform: translateY(24px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .doc-folha, .doc-folha.saindo { animation: none; } }`;
+  document.head.append(st);
+  let folha = null;
+  const fechar = (porHistorico) => {
+    if (!folha) return;
+    const f = folha; folha = null;
+    f.classList.add("saindo"); setTimeout(() => f.remove(), 230);
+    document.documentElement.style.overflow = "";
+    if (!porHistorico && history.state?.hfDoc) history.back();
+  };
+  const abrir = (pagina) => {
+    if (folha) return;
+    folha = document.createElement("div");
+    folha.className = "doc-folha"; folha.setAttribute("role", "dialog"); folha.setAttribute("aria-modal", "true");
+    const fr = document.createElement("iframe");
+    fr.src = pagina + "?leitura=1"; fr.title = pagina.startsWith("termos") ? "Termos de Uso" : "Política de Privacidade";
+    folha.append(fr); document.body.append(folha);
+    document.documentElement.style.overflow = "hidden";
+    history.pushState({ ...(history.state || {}), hfDoc: 1 }, "");
+  };
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest?.("a[href]");
+    if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const m = /^(termos|privacidade)\.html(#.*)?$/.exec(a.getAttribute("href") || "");
+    if (!m) return;
+    e.preventDefault();
+    abrir(m[1] + ".html");
+  });
+  addEventListener("popstate", () => { if (folha && !history.state?.hfDoc) fechar(true); });
+  addEventListener("message", (e) => { if (e.origin === location.origin && e.data?.hfDoc === "fechar") fechar(false); });
+  addEventListener("keydown", (e) => { if (e.key === "Escape" && folha) fechar(false); });
+})();
+
+// Botão "Abrir o Gmail/Outlook..." pelo domínio do e-mail (como nas grandes plataformas).
+export function provedorEmail(email) {
+  const d = String(email || "").split("@")[1]?.toLowerCase() || "";
+  if (/^(gmail|googlemail)\.com$/.test(d)) return { nome: "Gmail", url: "https://mail.google.com/mail/u/0/#inbox" };
+  if (/^(hotmail|outlook|live|msn)\.(com|com\.br)$/.test(d)) return { nome: "Outlook", url: "https://outlook.live.com/mail/" };
+  if (/^yahoo\.(com|com\.br)$/.test(d)) return { nome: "Yahoo Mail", url: "https://mail.yahoo.com/" };
+  if (/^(icloud|me|mac)\.com$/.test(d)) return { nome: "iCloud Mail", url: "https://www.icloud.com/mail" };
+  if (/^(uol|bol)\.com\.br$/.test(d)) return { nome: d.startsWith("uol") ? "UOL Mail" : "BOL Mail", url: d.startsWith("uol") ? "https://email.uol.com.br/" : "https://email.bol.uol.com.br/" };
+  if (/^terra\.com\.br$/.test(d)) return { nome: "Terra Mail", url: "https://mail.terra.com.br/" };
+  return null;
+}
