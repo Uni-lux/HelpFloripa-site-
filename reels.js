@@ -10,7 +10,7 @@ import { ligarPuxar } from "./puxar-atualizar.js?v=8";
 import {
   el, icone, ms, pintarAvatar, obterPerfil, barraInteracao, botaoSeguir, comMencoes, marcarVista, definirOrigem, origemAtual, pessoasEmPilha,
   contadorEstrelas, ganchos, eu, fb, toast, urlSegura, escondido, tempoRelativo, paraData, meusSeguindo, storageFns, protegerSe
-} from "./rede.js?v=192";
+} from "./rede.js?v=193";
 
 let aberto = null;
 let somLigado = false;
@@ -76,7 +76,7 @@ export async function abrirReels({ lista = [], oculto = () => false, comecarEm =
     trilho.scrollTop = 0;
     if (!videos.length) {
       const v = el("div", "reels-vazio");
-      v.append(icone("reels", "i"), el("strong", null, "Nenhum vídeo por aqui ainda"), el("span", null, "Os vídeos curtos publicados no Diário aparecem aqui, em tela cheia."));
+      v.append(icone("reels", "i"), el("strong", null, "Nenhum vídeo por aqui ainda"), el("span", null, "Os vídeos publicados no Diário aparecem aqui, em tela cheia."));
       if (storageFns && aoNovo) { const b = el("button", "btn pri", "Publicar um vídeo"); b.type = "button"; b.addEventListener("click", () => { fechar(); aoNovo(); }); v.appendChild(b); }
       trilho.appendChild(v);
       return;

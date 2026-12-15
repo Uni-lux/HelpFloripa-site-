@@ -7,6 +7,7 @@
 // =====================================================
 import { lerPlano, nivelPlano } from "./planos-base.js?v=17";
 import { lerFlashesVisiveis } from "./flash-privado.js?v=1";
+import { ligarTrecho } from "./video-arquivo.js?v=2";
 const DIA = 864e5, TEMPO_FOTO = 6000;
 const COR_TIPO = { servicos: "#00adee", delivery: "#ff7a1a", lojinha: "#b066ff", imoveis: "#2fbf71", saude: "#0fb5a6", automotivo: "#f5b301" };
 const ms = (t) => (t?.toMillis ? t.toMillis() : t?.seconds ? t.seconds * 1000 : typeof t === "number" ? t : 0);
@@ -205,9 +206,9 @@ export function abrirVisorNegocio(fbx, euX, n, lista, { aoMensagem = null, aoPer
       caixa.appendChild(a);
     }
     if (s.tipo === "video" && seguro(s.midia)) {
-      video = document.createElement("video"); video.src = s.midia; video.playsInline = true; video.autoplay = true; video.muted = true;
-      video.addEventListener("ended", proximo);
-      video.addEventListener("loadedmetadata", () => animar((video.duration || 15) * 1000));
+      const v = video = document.createElement("video"); video.src = s.midia; video.playsInline = true; video.autoplay = true; video.muted = true;
+      const tr = v._tr = ligarTrecho(v, s.midia, () => { if (video === v) proximo(); });
+      video.addEventListener("loadedmetadata", () => { if (video === v) animar(tr.duracao() * 1000 || 15000); });
       video.play().catch(() => {});
       palco.appendChild(video);
     } else {
@@ -226,7 +227,7 @@ export function abrirVisorNegocio(fbx, euX, n, lista, { aoMensagem = null, aoPer
     pausado = sim; caixa.classList.toggle("pausado", sim);
     const b = barras.children[i]?.firstChild;
     if (sim) { clearTimeout(timer); video?.pause(); if (b) { const w = getComputedStyle(b).width; b.style.transition = "none"; b.style.width = w; } if (!video) restante = Math.max(300, restante - (Date.now() - inicio)); }
-    else if (video) { video.play().catch(() => {}); if (b) { b.style.transition = `width ${Math.max(200, ((video.duration || 15) - video.currentTime) * 1000)}ms linear`; b.style.width = "100%"; } }
+    else if (video) { video.play().catch(() => {}); if (b) { b.style.transition = `width ${Math.max(200, (video._tr ? video._tr.duracao() * (1 - video._tr.fracao()) : (video.duration || 15) - video.currentTime) * 1000)}ms linear`; b.style.width = "100%"; } }
     else { inicio = Date.now(); timer = setTimeout(proximo, restante); if (b) { b.style.transition = `width ${restante}ms linear`; b.style.width = "100%"; } }
   }
   // Rodapé: mensagem para o negócio e o perfil de quem postou (quando a página oferece).

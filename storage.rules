@@ -72,18 +72,18 @@ service firebase.storage {
       allow create, update: if meuArquivo(arq) && envia() && foto(5);
       allow delete: if meuArquivo(arq) || modera();
     }
-    // Diário: fotos (até 4) e vídeo curto (até 50 MB).
+    // Diário: fotos (até 4) e vídeo de até 5 minutos (até 200 MB).
     match /diario/{uid}/{arq} {
       allow get: if dono(uid) || leEquipe();
       allow list: if logado() && uid == eu();
-      allow create, update: if dono(uid) && envia() && (foto(8) || video(50));
+      allow create, update: if dono(uid) && envia() && (foto(8) || video(200));
       allow delete: if (logado() && uid == eu()) || modera();
     }
-    // Flash (24 h): foto desenhada pelo site ou vídeo (até 40 MB no site).
+    // Flash (24 h): foto desenhada pelo site ou vídeo (até 200 MB: vídeo de até 10 min, publicado em partes de 1 min).
     match /stories/{uid}/{arq} {
       allow get: if dono(uid) || leEquipe();
       allow list: if logado() && uid == eu();
-      allow create, update: if dono(uid) && envia() && (foto(8) || video(50));
+      allow create, update: if dono(uid) && envia() && (foto(8) || video(200));
       allow delete: if (logado() && uid == eu()) || modera();
     }
     // Comunidade: fotos dos anúncios (doação, troca, quarto, achados).

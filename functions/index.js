@@ -7,6 +7,7 @@
 // - montarRankingDiario (a cada 15 min) e conferirMensagem (cada mensagem nova): Etapa A, _regras/SERVIDOR-LEIA-ME.md
 // Segredos (Secret Manager, nunca no código): MP_ACCESS_TOKEN e MP_WEBHOOK_SECRET. Passo a passo: _regras/PAGAMENTO-LEIA-ME.md
 // =====================================================
+import { limparTexto } from "./anti-trava.js";
 import { onCall, onRequest, HttpsError } from "firebase-functions/v2/https";
 import { defineSecret, defineString } from "firebase-functions/params";
 import { logger } from "firebase-functions";
@@ -181,6 +182,11 @@ export const conferirMensagem = onDocumentCreated({ region: REGIAO, document: "c
   const conv = ev.params.conv;
   const quando = msDe(m.criadoEm) || Date.now();
   const tarefas = [];
+  // 0) Anti-trava (anti-trava.js): mensagem feita para travar o aparelho de quem recebe (app modificado, que pula a
+  // conferência do site) fica com o texto limpo. O site de quem recebe também limpa ao mostrar.
+  if (typeof m.texto === "string" && m.texto && limparTexto(m.texto) !== m.texto) {
+    tarefas.push(ev.data.ref.update({ texto: limparTexto(m.texto), limpaServ: true }).catch((e) => logger.warn("anti-trava", e?.message || e)));
+  }
   // 1) Pedido do chat: confere com o negócio de agora e grava o resultado na própria mensagem.
   const p = m.cartao?.pedido;
   if (p && typeof p === "object") {
