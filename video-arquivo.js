@@ -63,7 +63,7 @@ export async function subirVideo(st, caminhoSemExt, arq, aoAndar) {
 export function erroVideo(e) {
   if (e?.amigavel) return e.message;
   const c = String(e?.code || "");
-  if (c.includes("unauthorized")) return "O envio do vídeo foi recusado (V2). Confirme o seu e-mail e confira se o vídeo tem até 50 MB.";
+  if (c.includes("unauthorized")) return "O envio do vídeo foi recusado (V2). Confirme o seu e-mail e confira o tamanho do vídeo (nas Mensagens até 50 MB; no Diário e no Flash até 200 MB).";
   if (c.includes("retry-limit") || c.includes("network") || c.includes("canceled")) return "A internet caiu durante o envio do vídeo (V3). Tente de novo com uma conexão melhor.";
   if (c.includes("quota")) return "O envio de vídeos está indisponível agora (V4). Tente mais tarde.";
   return "Não foi possível enviar o vídeo (V5" + (c ? ": " + c.replace("storage/", "") : "") + ").";
@@ -87,6 +87,8 @@ export function partesDoVideo(dur) {
   for (let ini = 0; ini < d && p.length < MAX_PARTES; ini += PARTE_S) p.push([ini, Math.min(d, ini + PARTE_S)]);
   const ult = p[p.length - 1];
   if (p.length > 1 && ult[1] - ult[0] < 3 && ult[1] >= d) { p.pop(); p[p.length - 1][1] = d; }
+  // no limite de partes, a sobra pequena (até 3 s) entra na última (antes ficava de fora)
+  else if (ult[1] < d && d - ult[1] <= 3) ult[1] = d;
   return p;
 }
 

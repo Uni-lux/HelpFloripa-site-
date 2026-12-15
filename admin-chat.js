@@ -629,6 +629,7 @@ export function montarChat(el) {
   carregarOcultasEq().then(() => { if (el.isConnected) { nos.clear(); pintarChat(); } });
   const nos = new Map(); // chave -> { ass, el }
   function criarBalao(m, junto, t) {
+    const orig = m; // o menu (editar, apagar) recebe a mensagem original: o servidor compara o texto guardado
     if (m.texto) m = { ...m, texto: limparTexto(m.texto) }; // anti-trava: texto sempre limpo ao mostrar
     const meu = m.autorId === C.eu.uid;
     const p = pessoa(m.autorId);
@@ -702,12 +703,12 @@ export function montarChat(el) {
     }
     // Botão do menu (aparece ao passar o mouse; no celular: toque longo na mensagem).
     const bMenu = h("button", "eq-balao-menu"); bMenu.type = "button"; bMenu.setAttribute("aria-label", "Opções da mensagem"); bMenu.appendChild(ic("seta", 18));
-    bMenu.addEventListener("click", (e) => { e.stopPropagation(); const r = bMenu.getBoundingClientRect(); abrirMenu(m, r.left, r.bottom + 4, meu); });
+    bMenu.addEventListener("click", (e) => { e.stopPropagation(); const r = bMenu.getBoundingClientRect(); abrirMenu(orig, r.left, r.bottom + 4, meu); });
     bm.appendChild(bMenu);
-    bm.addEventListener("contextmenu", (e) => { e.preventDefault(); abrirMenu(m, e.clientX, e.clientY, meu); });
-    bm.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === "ContextMenu") { e.preventDefault(); const r = bm.getBoundingClientRect(); abrirMenu(m, r.left + 12, r.bottom, meu); } });
+    bm.addEventListener("contextmenu", (e) => { e.preventDefault(); abrirMenu(orig, e.clientX, e.clientY, meu); });
+    bm.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === "ContextMenu") { e.preventDefault(); const r = bm.getBoundingClientRect(); abrirMenu(orig, r.left + 12, r.bottom, meu); } });
     let timerToque = null;
-    bm.addEventListener("touchstart", (e) => { const tq = e.touches[0]; timerToque = setTimeout(() => { navigator.vibrate?.(12); abrirMenu(m, tq.clientX, tq.clientY, meu); }, 480); }, { passive: true });
+    bm.addEventListener("touchstart", (e) => { const tq = e.touches[0]; timerToque = setTimeout(() => { navigator.vibrate?.(12); abrirMenu(orig, tq.clientX, tq.clientY, meu); }, 480); }, { passive: true });
     ["touchend", "touchmove", "touchcancel"].forEach((ev) => bm.addEventListener(ev, () => clearTimeout(timerToque), { passive: true }));
     linha.appendChild(bm);
     return linha;

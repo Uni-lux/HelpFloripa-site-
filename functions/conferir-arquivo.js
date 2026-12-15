@@ -107,8 +107,10 @@ export async function conferirArquivo({ db, bucket, objeto, FieldValue, logger }
     if (imagemPerigosa(d)) r = { ok: false, real: `${r.real} de ${d.w} × ${d.h} pixels (feita para travar)` };
   }
   const dono = donoDoCaminho(nome);
-  // Limite do dia (só arquivos que passaram na conferência do conteúdo; a equipe fica de fora)
-  if (r.ok && dono && !/^suporte\/equipe_/.test(nome)) {
+  // Limite do dia (só arquivos que passaram na conferência do conteúdo; a equipe e o que o próprio servidor grava,
+  // como a passagem das fotos antigas para o Storage, ficam de fora)
+  const doServidor = !!objeto?.metadata?.migradoDe;
+  if (r.ok && dono && !doServidor && !/^suporte\/equipe_/.test(nome)) {
     const lim = await contarNoDia(db, dono, tamanho).catch(() => ({ ok: true }));
     if (!lim.ok) {
       await arq.delete({ ignoreNotFound: true });

@@ -36,7 +36,7 @@ import "./fotos-suaves.js?v=1"; // fotos entram suaves
 import { formatarTexto, organizarHashtags, hashtagsDe, limparTitulo, partesDoTexto, MAX_TITULO, MAX_TAGS, MAX_TAG_LEN } from "./texto-pub.js?v=3";
 import { modelosDe, layoutDe, desenhoModelo, abrirVisorFotos } from "./pub-modelos.js?v=1";
 import { criarPlayerAudio } from "./audio-ondas.js?v=6";
-import { naMemoria, duracaoVideo, subirVideo, erroVideo } from "./video-arquivo.js?v=2";
+import { naMemoria, duracaoVideo, subirVideo, erroVideo, partesDoVideo, MAX_PARTES, PARTE_S } from "./video-arquivo.js?v=3";
 import { limparTexto, ehTrava, AVISO_TRAVA } from "./anti-trava.js?v=1";
 
 // ---------- ícones ----------
@@ -1668,7 +1668,7 @@ export async function verRespostasCaixa(item, alvo, aoMudar) {
       acao("chat", "Responder", () => responderNoChat(r.uid, cartaoRespostaCaixa(item.caixa, r, alvo)));
     }
     // Pôr a resposta no seu flash (como no Instagram): pergunta + resposta, sem o nome de quem respondeu.
-    acao("raio", "No flash", () => import("./stories.js?v=165").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
+    acao("raio", "No flash", () => import("./stories.js?v=166").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
     acao("lixo", "Apagar", async () => {
       if (!(await confirmarHF({ titulo: "Apagar esta resposta?", texto: "Ela some da sua caixa de perguntas.", ok: "Apagar", icone: "lixo" }))) return;
       try { await fb.deleteDoc(fb.doc(fb.db, "caixa_respostas", r.id)); todas = todas.filter((x) => x.id !== r.id); pintarNums(); pintarLista(); aoMudar?.(); } catch (e) { toast("Não foi possível apagar: " + erroAmigavel(e)); }
@@ -2498,7 +2498,7 @@ export const linkPublicacao = (post) => `${location.origin}${location.pathname.r
 // Compartilhar: no seu flash (como no Instagram), pelo Mensagens ou o link (outros apps).
 export async function compartilharPublicacao(post) {
   abrirOpcoes("Compartilhar", [
-    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", sub: "Com o crédito e o link para a publicação", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=165").then((m) => m.compartilharNoFlash(post)); } },
+    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", sub: "Com o crédito e o link para a publicação", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=166").then((m) => m.compartilharNoFlash(post)); } },
     { rotulo: "Enviar pelo Mensagens", sub: "Para quem você conversa ou segue", icone: "enviar", fn: () => enviarParaAmigos(post) },
     { rotulo: "Compartilhar link", sub: "WhatsApp, Instagram e outros apps", icone: "compartilhar", fn: () => compartilharLink(post) }
   ]);
@@ -3576,8 +3576,8 @@ function ligarCompositor() {
     const dur = await duracaoVideo(arquivo);
     if (dur > MAX_VIDEO_DIARIO + 1) {
       // Mais de 5 minutos: no Diário não cabe, mas o Flash publica em partes de 1 min (como os stories do Instagram).
-      const n = Math.ceil(dur / 60 - 0.05), mmss = `${Math.floor(dur / 60)}:${String(Math.round(dur % 60)).padStart(2, "0")}`;
-      if (typeof window.__hfFlashComVideo !== "function" || dur > 603) { toast(`O vídeo tem ${mmss} min. No Diário, vídeos de até 5 minutos.`); return; }
+      const n = partesDoVideo(dur).length, mmss = `${Math.floor(dur / 60)}:${String(Math.round(dur % 60)).padStart(2, "0")}`;
+      if (typeof window.__hfFlashComVideo !== "function" || dur > MAX_PARTES * PARTE_S + 3) { toast(`O vídeo tem ${mmss} min. No Diário, vídeos de até 5 minutos.`); return; }
       const ok = await confirmarHF({ titulo: "Vídeo de mais de 5 minutos", texto: `O vídeo tem ${mmss} min. No Diário vão vídeos de até 5 minutos, mas no Flash ele vai inteiro, em ${n} partes de até 1 minuto (uma depois da outra).`, ok: `Publicar no Flash em ${n} partes`, cancelar: "Escolher outro", icone: "info", cor: "normal" });
       if (!ok) return;
       const f = $("folhaPublicar"); if (f) { f._liberada = true; try { fecharFolha("folhaPublicar"); } finally { f._liberada = false; } }

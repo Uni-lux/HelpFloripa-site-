@@ -1,5 +1,5 @@
 // Código da página (saiu de dentro do HTML para ficar guardado no aparelho pelo service worker: a página abre mais rápido).
-import { ehVideo as ehVideoArq, tipoVideo } from "./video-arquivo.js?v=2";
+import { ehVideo as ehVideoArq, tipoVideo } from "./video-arquivo.js?v=3";
 import { TIPOS_SOS, STATUS_SOS, sosVivo, ESPECIES as ESPECIES_PET, textoSemelhanca } from "./alertas-base.js?v=2";
 import { DURACOES as DURACOES_VIVO, compartilharAoVivo, pararCompartilhar, ouvirLocalVivo, encerrado as vivoEncerrado, textoRestante as vivoRestante } from "./local-vivo.js?v=4";
 import { resumoPresente, emojiPresente, STATUS_PRESENTE, TIPOS_PRESENTE, proximoPasso } from "./presentes-base.js?v=2";
@@ -2400,6 +2400,8 @@ function renderizarMensagens(chegouDoOutro) {
 
 function criarLinhaMensagem(m, data, primeira) {
   // Anti-trava (anti-trava.js): o texto que chega é sempre limpo antes de aparecer (mesmo vindo de um app modificado).
+  // O menu (editar, apagar, copiar) recebe a mensagem ORIGINAL: o servidor compara o texto guardado com o de verdade.
+  const orig = m;
   if (m.texto || m.resposta?.texto) m = { ...m, texto: limparTexto(m.texto), ...(m.resposta?.texto ? { resposta: { ...m.resposta, texto: limparTexto(m.resposta.texto) } } : {}) };
   const minha = m.remetenteId === eu.uid;
   const linha = document.createElement("div");
@@ -2412,7 +2414,7 @@ function criarLinhaMensagem(m, data, primeira) {
 
   if (m.apagada) {
     montarApagada(bolha, m, data);
-    ligarMenuBolha(bolha, m);
+    ligarMenuBolha(bolha, orig);
     linha.appendChild(bolha);
     return linha;
   }
@@ -2616,7 +2618,7 @@ function criarLinhaMensagem(m, data, primeira) {
   if (m.texto && bolha.querySelector(".texto")) bolha.querySelector(".texto").appendChild(meta);
   else bolha.appendChild(meta);
 
-  ligarMenuBolha(bolha, m);
+  ligarMenuBolha(bolha, orig);
   linha.appendChild(bolha);
   const pr = pilulaReacoes(m);
   if (pr) { linha.classList.add("com-reacao"); linha.appendChild(pr); }
@@ -3032,7 +3034,7 @@ const maiusc = (t) => String(t).charAt(0).toUpperCase() + String(t).slice(1);
 let vitrineMod = null;
 function carregarVitrine() {
   if (!document.querySelector("link[data-vitrine]")) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "vitrine.css?v=45"; l.dataset.vitrine = ""; document.head.appendChild(l); }
-  return (vitrineMod ||= import("./vitrine.js?v=113"));
+  return (vitrineMod ||= import("./vitrine.js?v=114"));
 }
 function usarCartaoNaConversa(uid, cartao) {
   document.querySelectorAll(".vt-modal").forEach((m) => m.remove());
