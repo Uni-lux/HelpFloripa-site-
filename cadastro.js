@@ -40,10 +40,93 @@ function idade(s) {
   return i;
 }
 
+// ---------- gênero em botões (sem a lista do celular) ----------
+document.querySelectorAll("[data-genero]").forEach((b) => b.addEventListener("click", () => {
+  $("genero").value = b.dataset.genero;
+  document.querySelectorAll("[data-genero]").forEach((x) => x.setAttribute("aria-checked", String(x === b)));
+}));
+
+// O aviso vermelho some assim que a pessoa mexe para corrigir.
+["input", "change"].forEach((ev) => $("formCadastro").addEventListener(ev, () => {
+  const a = $("avisoCadastro");
+  if (!a.hidden && a.classList.contains("erro")) aviso("avisoCadastro", "");
+}));
+
+// ---------- confirmar senha: avisa na hora se são iguais ----------
+$("confirmar").addEventListener("input", () => {
+  const c = $("confirmar").value, el = $("confirmarStatus");
+  if (!c) { el.textContent = ""; el.className = "ajuda"; return; }
+  const igual = c === $("senha").value;
+  el.textContent = igual ? "As senhas são iguais." : (c.length >= $("senha").value.length ? "As senhas não são iguais." : "");
+  el.className = "ajuda " + (igual ? "ok" : "erro");
+});
+
+// ---------- passos (15/12/2026, pedido do dono: cadastro no estilo do login, em 3 passos) ----------
+let nickLivre = false, nickVerificando = false;
+const NOMES_PASSO = ["Sobre você", "Contato e cidade", "Sua senha"];
+let passo = 1;
+function irPasso(n, { historico = true } = {}) {
+  n = Math.max(1, Math.min(3, n));
+  const subiu = n > passo;
+  passo = n;
+  document.querySelectorAll(".cad-passo").forEach((f) => {
+    const ativo = Number(f.dataset.passo) === n;
+    f.hidden = !ativo;
+    f.classList.toggle("entra-dir", ativo && subiu);
+    f.classList.toggle("entra-esq", ativo && !subiu);
+  });
+  document.querySelectorAll(".cad-progresso span").forEach((s, i) => s.classList.toggle("on", i < n));
+  $("passoNome").textContent = `Passo ${n} de 3 · ${NOMES_PASSO[n - 1]}`;
+  $("voltarPasso").hidden = n === 1;
+  $("continuar").hidden = n === 3;
+  $("criar").hidden = n !== 3;
+  aviso("avisoCadastro", "");
+  // Cada passo vira um passo do histórico: o voltar do celular volta um passo (não sai do cadastro).
+  if (historico) history.pushState({ ...(history.state || {}), hfCadPasso: n }, "");
+  window.scrollTo({ top: 0 });
+  const primeiro = document.querySelector(`.cad-passo[data-passo="${n}"] input:not([type=hidden]), .cad-passo[data-passo="${n}"] select`);
+  if (primeiro && subiu && matchMedia("(pointer: fine)").matches) primeiro.focus({ preventScroll: true });
+}
+window.addEventListener("popstate", (e) => {
+  const n = e.state?.hfCadPasso || 1;
+  if (n !== passo) irPasso(n, { historico: false });
+});
+history.replaceState({ ...(history.state || {}), hfCadPasso: 1 }, "");
+
+// Confere o passo; devolve [texto, campo] do 1º problema ou null.
+function problemaNoPasso(n) {
+  const nome = $("nome").value.trim(), nick = $("nick").value.trim().toLowerCase();
+  if (n === 1) {
+    if (!nomeCompletoOk(nome)) return ["Escreva o seu nome completo (nome e sobrenome).", $("nome")];
+    if (nickVerificando) return ["Espere um instante: estamos conferindo o @usuário.", $("nick")];
+    if (nick.length < 3 || !nickLivre) return ["Escolha um @usuário válido e disponível.", $("nick")];
+    const i = idade($("nascimento").value);
+    if (i === null || i < 0) return ["Informe uma data de nascimento válida.", $("nascimento")];
+    if (i < IDADE_MIN) return [`É preciso ter ${IDADE_MIN} anos ou mais para criar uma conta.`, $("nascimento")];
+  }
+  if (n === 2) {
+    const email = $("email").value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return ["Informe um e-mail válido.", $("email")];
+    if ($("telefone").value.replace(/\D/g, "").length < 10) return ["Informe um telefone com DDD.", $("telefone")];
+    const erroLocal = local.validar();
+    if (erroLocal) return [erroLocal, null];
+  }
+  return null;
+}
+const passoDe = (el) => Number(el?.closest?.(".cad-passo")?.dataset.passo || passo);
+$("continuar").addEventListener("click", () => {
+  const p = problemaNoPasso(passo);
+  if (p) { aviso("avisoCadastro", p[0], "erro"); p[1]?.focus(); return; }
+  irPasso(passo + 1);
+});
+$("voltarPasso").addEventListener("click", () => { if (history.state?.hfCadPasso > 1) history.back(); else irPasso(passo - 1); });
+
 // ---------- sair sem terminar ----------
 let podeSair = false;
 const comecou = () => ["nome", "nick", "email", "telefone", "senha", "confirmar", "nascimento"].some((id) => $(id).value.trim());
-$("cancelar").addEventListener("click", (e) => { if (comecou() && !podeSair) { e.preventDefault(); $("modalSair").hidden = false; $("ficar").focus(); } });
+$("cancelar").addEventListener("click", (e) => {
+  if (passo > 1) { e.preventDefault(); $("voltarPasso").click(); return; }
+  if (comecou() && !podeSair) { e.preventDefault(); $("modalSair").hidden = false; $("ficar").focus(); } });
 $("ficar").addEventListener("click", () => { $("modalSair").hidden = true; });
 $("sair").addEventListener("click", () => { podeSair = true; location.href = "index.html"; });
 window.addEventListener("beforeunload", (e) => { if (comecou() && !podeSair) { e.preventDefault(); e.returnValue = ""; } });
@@ -58,29 +141,34 @@ window.addEventListener("beforeunload", (e) => { if (comecou() && !podeSair) { e
 
   // ---------- @usuário ----------
   const normalizar = (v) => String(v || "").trim().toLowerCase().replace(/\s+/g, "");
-  let nickLivre = false, tempo = null;
+  let tempo = null;
   const status = (t, c = "") => { $("nickStatus").textContent = t; $("nickStatus").className = "ajuda " + c; };
   $("nick").addEventListener("input", () => {
     $("nick").value = $("nick").value.replace(/\s+/g, "").replace(/^@/, "");
     const n = normalizar($("nick").value);
-    nickLivre = false; clearTimeout(tempo);
+    nickLivre = false; nickVerificando = false; clearTimeout(tempo);
     if (n.length < 3) return status("Mínimo de 3 caracteres, sem espaços.");
     if (!/^[a-z0-9._]+$/.test(n)) return status("Use só letras, números, ponto ou underline.", "erro");
     status("Verificando...");
+    nickVerificando = true;
     tempo = setTimeout(async () => {
       try {
         const s = await F.getDoc(F.doc(db, "nicknames", n));
         if (normalizar($("nick").value) !== n) return;
+        nickVerificando = false;
         if (s.exists()) status(`@${n} já está em uso.`, "erro");
         else { nickLivre = true; status(`@${n} está disponível.`, "ok"); }
-      } catch { status("Não foi possível verificar agora. Tente de novo.", "erro"); }
+      } catch { nickVerificando = false; status("Não foi possível verificar agora. Tente de novo.", "erro"); }
     }, 450);
   });
 
   // ---------- enviar ----------
   $("formCadastro").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const erro = (t, foco) => { aviso("avisoCadastro", t, "erro"); foco?.focus(); };
+    // Enter num campo dos passos 1 e 2 = Continuar.
+    if (passo < 3) { $("continuar").click(); return; }
+    const erro = (t, foco) => { if (foco && passoDe(foco) !== passo) irPasso(passoDe(foco)); aviso("avisoCadastro", t, "erro"); foco?.focus(); };
+    for (const n of [1, 2]) { const p = problemaNoPasso(n); if (p) { irPasso(n); aviso("avisoCadastro", p[0], "erro"); p[1]?.focus(); return; } }
     const nome = $("nome").value.trim(), nick = normalizar($("nick").value), email = $("email").value.trim().toLowerCase();
     const telefone = $("telefone").value.trim(), senha = $("senha").value, nasc = $("nascimento").value;
     // Nome completo (17/11/2026, pedido dele): pelo menos nome e sobrenome; para os outros aparecem só os dois.
@@ -94,7 +182,7 @@ window.addEventListener("beforeunload", (e) => { if (comecou() && !podeSair) { e
     if (!senhaForte(senha, dadosSenha())) { regrasSenha.mostrarFaltas(); return erro(primeiroProblema(senha, dadosSenha()), $("senha")); }
     if (senha !== $("confirmar").value) return erro("As senhas não são iguais.", $("confirmar"));
     const erroLocal = local.validar();
-    if (erroLocal) return erro(erroLocal);
+    if (erroLocal) { irPasso(2); return erro(erroLocal); }
     const { uf, cidade, cidadeIbge } = local.ler();
     if (!$("aceite").checked) return erro("Para continuar, aceite os Termos de Uso e a Política de Privacidade.", $("aceite"));
 
@@ -133,7 +221,7 @@ window.addEventListener("beforeunload", (e) => { if (comecou() && !podeSair) { e
         catch { msg = "Sua conta foi criada, mas houve um problema ao salvar seus dados. Fale com o suporte pela página de Contato."; }
       }
       aviso("avisoCadastro", msg, "erro");
-      b.disabled = false; b.textContent = "Criar minha conta grátis";
+      b.disabled = false; b.textContent = "Criar minha conta";
     }
   });
 })();
