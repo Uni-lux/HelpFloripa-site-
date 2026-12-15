@@ -312,3 +312,69 @@ html { -webkit-tap-highlight-color: transparent; }
 .caixa-ic input[type="date"]::-webkit-calendar-picker-indicator { opacity: 0; cursor: pointer; }
 .pg-cadastro .marca-hf.no-cartao .mh-ponte { width: 132px; height: 69px; }
 .pg-cadastro .marca-hf.no-cartao { margin-bottom: 18px; }
+
+/* ---------- Ajustes de 15/12/2026 (pedido do dono) ---------- */
+/* Termos e LGPD num bloco só, com caixinha própria. */
+.cad-termos { position: relative; display: grid; grid-template-columns: 24px 1fr; gap: 12px; align-items: start; padding: 14px; border-radius: 16px; cursor: pointer;
+  background: color-mix(in srgb, var(--text) 4%, transparent); border: 1px solid color-mix(in srgb, var(--text) 9%, transparent); transition: border-color .15s, background .15s; }
+.cad-termos input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.ct-caixa { width: 22px; height: 22px; margin-top: 1px; border-radius: 7px; border: 2px solid color-mix(in srgb, var(--text) 35%, transparent); display: grid; place-items: center;
+  transition: background .15s, border-color .15s; }
+.ct-caixa svg { width: 15px; height: 15px; fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 24; stroke-dashoffset: 24; transition: stroke-dashoffset .25s ease; }
+.cad-termos:has(input:checked) { border-color: color-mix(in srgb, var(--accent) 45%, transparent); background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.cad-termos input:checked + .ct-caixa { background: linear-gradient(135deg, #10b8f2, #0087c2); border-color: transparent; }
+.cad-termos input:checked + .ct-caixa svg { stroke-dashoffset: 0; }
+.cad-termos input:focus-visible + .ct-caixa { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ct-tx { font-size: 14px; line-height: 1.45; color: var(--text); }
+.ct-tx a { color: var(--accent); font-weight: 700; text-decoration: none; }
+.ct-tx small { display: block; margin-top: 6px; font-size: 12.5px; color: var(--muted); line-height: 1.45; }
+/* Botão carregando: rodinha no próprio botão (sem repetir o texto num aviso). */
+.botao.carregando { position: relative; color: transparent !important; pointer-events: none; }
+.botao.carregando::after { content: ""; position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%;
+  border: 2.5px solid rgba(255,255,255,.35); border-top-color: #fff; animation: hfGira .8s linear infinite; }
+.botao.contorno.carregando::after { border-color: color-mix(in srgb, var(--text) 25%, transparent); border-top-color: var(--text); }
+@keyframes hfGira { to { transform: rotate(360deg); } }
+/* Preenchimento automático do celular sem o fundo azul-claro do navegador. */
+.caixa-ic input:-webkit-autofill, .campo input:-webkit-autofill { -webkit-text-fill-color: var(--text); caret-color: var(--text);
+  -webkit-box-shadow: 0 0 0 1000px var(--input) inset; box-shadow: 0 0 0 1000px var(--input) inset; transition: background-color 9999s; }
+:root[data-theme="dark"] .caixa-ic input:-webkit-autofill, :root[data-theme="dark"] .campo input:-webkit-autofill { -webkit-box-shadow: 0 0 0 1000px #0b1116 inset; box-shadow: 0 0 0 1000px #0b1116 inset; }
+/* Esqueceu a senha e Confirmar e-mail no padrão do login (15/12/2026). */
+.acesso-icone { display: grid; place-items: center; width: 64px; height: 64px; margin: 0 auto 14px; border-radius: 20px; color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent); }
+.acesso-icone svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.acesso-icone.envelope svg { animation: hfEnvelope 2.6s ease-in-out infinite; }
+@keyframes hfEnvelope { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+.acesso-icone.feito { color: var(--ok, #2fbf71); background: color-mix(in srgb, var(--ok, #2fbf71) 12%, transparent); border-color: color-mix(in srgb, var(--ok, #2fbf71) 28%, transparent); }
+.acesso-icone.feito svg { animation: none; }
+.acesso-icone.feito svg * { display: none; }
+.acesso-icone.feito svg { background: no-repeat center / 30px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232fbf71' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E"); }
+.pg-senha h1, .pg-verif h1 { text-align: center; }
+.pg-senha .sub, .pg-verif .sub { text-align: center; margin-bottom: 14px; }
+.pg-senha .form, .pg-verif .form { display: grid; gap: 14px; }
+.email-chip { display: block; width: fit-content; max-width: 100%; margin: -4px auto 18px; padding: 8px 16px; border-radius: 999px; font-weight: 750; font-size: 14.5px;
+  background: color-mix(in srgb, var(--text) 6%, transparent); border: 1px solid color-mix(in srgb, var(--text) 10%, transparent); overflow-wrap: anywhere; text-align: center; }
+.pg-senha #abrirEmail, .pg-verif #abrirEmail { margin-bottom: 16px; }
+.esperando { display: flex; align-items: center; justify-content: center; gap: 9px; margin: 0 0 16px; font-size: 13px; color: var(--muted); text-align: center; }
+.esperando i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: hfPulso 1.4s ease-in-out infinite; }
+@keyframes hfPulso { 50% { opacity: .25; transform: scale(.7); } }
+.passos-acesso { list-style: none; margin: 0 0 16px; padding: 14px; display: grid; gap: 12px; border-radius: 16px;
+  background: color-mix(in srgb, var(--text) 4%, transparent); border: 1px solid color-mix(in srgb, var(--text) 8%, transparent); }
+.passos-acesso li { display: grid; grid-template-columns: 24px 1fr; gap: 12px; align-items: start; font-size: 13.5px; line-height: 1.45; color: var(--muted); }
+.passos-acesso b { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.passos-acesso strong { color: var(--text); }
+.dica-acesso { margin: 0 0 16px; font-size: 12.5px; line-height: 1.5; color: var(--muted); text-align: center; }
+.dica-acesso strong { color: var(--text); }
+.dica-acesso.com-ic { display: grid; grid-template-columns: 18px 1fr; gap: 10px; text-align: left; margin: 16px 0 6px; }
+.dica-acesso.com-ic svg { width: 18px; height: 18px; fill: none; stroke: var(--ok, #2fbf71); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.acoes-acesso { display: grid; gap: 6px; justify-items: center; }
+.acoes-acesso .botao { width: 100%; }
+.link-acesso { border: 0; background: none; color: var(--accent); font: inherit; font-weight: 700; font-size: 14.5px; padding: 10px 12px; min-height: 44px; cursor: pointer; border-radius: 12px; }
+.link-acesso:disabled { color: var(--muted); cursor: default; }
+.link-acesso .tempo { font-variant-numeric: tabular-nums; }
+.pg-senha .divisor, .pg-verif .divisor { margin-top: 18px; }
+@media (prefers-reduced-motion: reduce) { .acesso-icone.envelope svg, .esperando i { animation: none; } }
+/* Nessas duas páginas o ícone é o destaque: a marca fica menor em cima. */
+.pg-senha .marca-hf.no-cartao, .pg-verif .marca-hf.no-cartao { margin-bottom: 18px; gap: 8px; }
+.pg-senha .marca-hf.no-cartao .mh-ponte, .pg-verif .marca-hf.no-cartao .mh-ponte { width: 92px; height: 48px; }
+.pg-senha .marca-hf.no-cartao .mh-nome, .pg-verif .marca-hf.no-cartao .mh-nome { font-size: 17px; letter-spacing: 2.4px; }

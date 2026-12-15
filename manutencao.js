@@ -7,41 +7,40 @@
 // numa nova visita (sessão do navegador).
 // =====================================================
 const ATIVO = true;
-const TITULO = "Estamos em manutenção";
-const TEXTO = "Estamos fazendo melhorias na plataforma. Algumas funções podem ficar lentas ou fora do ar por alguns instantes. Obrigado pela paciência!";
-const PREVISAO = ""; // ex.: "Previsão de volta: hoje, às 18h" (vazio = não mostra)
+const TITULO = "Melhorias em andamento";
+const TEXTO = "Algumas funções podem ficar lentas por alguns instantes.";
+const PREVISAO = ""; // ex.: "Previsão: hoje, às 18h" (vazio = não mostra)
 
+// Faixa discreta no padrão das grandes plataformas: uma linha, cor neutra, só a bolinha de status
+// em âmbar. Tocar em "Detalhes" mostra a previsão (quando houver) e o link da Central de Ajuda.
 const CSS = `
-.hfman { --c: #ec835a; position: fixed; z-index: 9700; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
-  width: min(520px, calc(100% - 32px)); display: flex; gap: 12px; align-items: flex-start; padding: 14px 12px 14px 14px; border-radius: 20px;
-  background: radial-gradient(120% 160% at 0% 0%, color-mix(in srgb, var(--c) 22%, transparent), transparent 62%), var(--panel, #0f161b);
-  border: 1px solid color-mix(in srgb, var(--c) 40%, var(--line, #213038)); color: var(--text, #eaf0f3); box-shadow: 0 18px 50px rgba(0,0,0,.4);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; animation: hfmanEntra .4s cubic-bezier(.2,.8,.2,1); box-sizing: border-box; }
-:root[data-theme="light"] .hfman { background: radial-gradient(120% 160% at 0% 0%, color-mix(in srgb, var(--c) 15%, transparent), transparent 62%), var(--panel, #fff);
-  color: var(--text, #0f1b22); border-color: color-mix(in srgb, var(--c) 35%, var(--line, #e2e8ec)); box-shadow: 0 18px 50px rgba(15,27,34,.18); }
-.hfman.saindo { animation: hfmanSai .25s ease-in forwards; }
-@keyframes hfmanEntra { from { opacity: 0; transform: translate(-50%, 16px); } }
-@keyframes hfmanSai { to { opacity: 0; transform: translate(-50%, 16px); } }
-.hfman-ic { flex: none; width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; color: #fff;
-  background: linear-gradient(135deg, color-mix(in srgb, var(--c) 72%, #fff 28%), var(--c)); box-shadow: 0 6px 16px color-mix(in srgb, var(--c) 42%, transparent); }
-.hfman-ic svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.hfman-tx { flex: 1; min-width: 0; display: grid; gap: 3px; }
-.hfman-tag { justify-self: start; display: inline-flex; align-items: center; gap: 6px; padding: 1px 9px; border-radius: 999px; font-size: 11px; font-weight: 800;
-  letter-spacing: .04em; text-transform: uppercase; color: var(--c); background: color-mix(in srgb, var(--c) 16%, transparent); }
-.hfman-tag i { width: 6px; height: 6px; border-radius: 50%; background: var(--c); animation: hfmanPisca 1.6s ease-in-out infinite; }
-@keyframes hfmanPisca { 50% { opacity: .25; } }
-.hfman strong { font-size: 15px; line-height: 1.3; }
-.hfman p { margin: 0; font-size: 13.5px; line-height: 1.45; color: color-mix(in srgb, currentColor 80%, transparent); overflow-wrap: anywhere; }
-.hfman-prev { display: flex; align-items: center; gap: 6px; margin-top: 3px; font-size: 12.5px; font-weight: 750; color: var(--c); }
-.hfman-prev svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-.hfman-x { flex: none; width: 32px; height: 32px; margin: -4px -2px 0 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: none;
-  color: var(--muted, #8c9ca7); cursor: pointer; }
-.hfman-x:hover { background: color-mix(in srgb, var(--muted, #8c9ca7) 15%, transparent); color: inherit; }
-.hfman-x svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
-@media (prefers-reduced-motion: reduce) { .hfman, .hfman.saindo, .hfman-tag i { animation: none; } }`;
+.hfman { position: fixed; z-index: 9700; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
+  width: min(460px, calc(100% - 24px)); box-sizing: border-box; padding: 10px 6px 10px 14px; border-radius: 14px;
+  background: rgba(22, 26, 30, .94); color: #eef2f5; border: 1px solid rgba(255,255,255,.10);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: 0 10px 30px rgba(0,0,0,.35);
+  font: 13.5px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; animation: hfmanEntra .35s cubic-bezier(.2,.8,.2,1); }
+:root[data-theme="light"] .hfman { background: rgba(255,255,255,.96); color: #14202a; border-color: rgba(15,27,34,.10); box-shadow: 0 10px 30px rgba(15,27,34,.14); }
+.hfman.saindo { animation: hfmanSai .22s ease-in forwards; }
+@keyframes hfmanEntra { from { opacity: 0; transform: translate(-50%, 12px); } }
+@keyframes hfmanSai { to { opacity: 0; transform: translate(-50%, 12px); } }
+.hfman-l { display: flex; align-items: center; gap: 10px; }
+.hfman-dot { flex: none; position: relative; width: 8px; height: 8px; border-radius: 50%; background: #f5a524; }
+.hfman-dot::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid #f5a524; opacity: 0; animation: hfmanOnda 2s ease-out infinite; }
+@keyframes hfmanOnda { 0% { transform: scale(.4); opacity: .7; } 100% { transform: scale(1.3); opacity: 0; } }
+.hfman-tx { flex: 1; min-width: 0; }
+.hfman-tx strong { font-weight: 700; }
+.hfman-tx span { color: color-mix(in srgb, currentColor 72%, transparent); }
+.hfman-mais { flex: none; border: 0; background: none; color: #36bdf2; font: inherit; font-weight: 700; padding: 6px 6px; cursor: pointer; border-radius: 8px; }
+:root[data-theme="light"] .hfman-mais { color: #0077b6; }
+.hfman-x { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: inherit; opacity: .6; cursor: pointer; }
+.hfman-x:hover { opacity: 1; background: rgba(127,127,127,.15); }
+.hfman-x svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+.hfman-det { display: none; margin: 8px 8px 2px 18px; padding-top: 8px; border-top: 1px solid rgba(127,127,127,.2); font-size: 12.5px;
+  color: color-mix(in srgb, currentColor 75%, transparent); }
+.hfman.aberto .hfman-det { display: block; }
+.hfman-det a { color: inherit; font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { .hfman, .hfman.saindo { animation: none; } }`;
 
-const ICONE_CHAVE = '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.2L4 16.8V20h3.2l5.3-5.3a4 4 0 0 0 5.2-5.4l-2.5 2.5-2.6-.6-.6-2.6z"/>';
-const ICONE_RELOGIO = '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>';
 const X = '<path d="M6 6l12 12M18 6L6 18"/>';
 const svg = (p) => `<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
 
@@ -57,13 +56,20 @@ export function avisoManutencao() {
     const st = document.createElement("style"); st.textContent = CSS; document.head.append(st);
     const el = document.createElement("div");
     el.className = "hfman"; el.setAttribute("role", "status");
-    el.innerHTML = `<div class="hfman-ic">${svg(ICONE_CHAVE)}</div>
-      <div class="hfman-tx"><span class="hfman-tag"><i></i>Manutenção</span><strong></strong><p></p>
-      ${PREVISAO ? `<span class="hfman-prev">${svg(ICONE_RELOGIO)}<span></span></span>` : ""}</div>
-      <button type="button" class="hfman-x" aria-label="Fechar aviso">${svg(X)}</button>`;
-    el.querySelector("strong").textContent = TITULO;
-    el.querySelector("p").textContent = TEXTO;
-    if (PREVISAO) el.querySelector(".hfman-prev span").textContent = PREVISAO;
+    el.innerHTML = `<div class="hfman-l"><i class="hfman-dot"></i>
+      <div class="hfman-tx"><strong></strong> <span></span></div>
+      <button type="button" class="hfman-mais" aria-expanded="false">Detalhes</button>
+      <button type="button" class="hfman-x" aria-label="Fechar aviso">${svg(X)}</button></div>
+      <div class="hfman-det"><span class="hfman-prev"></span>Seus dados estão seguros e nada é perdido. Se algo não funcionar,
+      tente de novo em alguns minutos ou veja a <a href="ajuda.html">Central de Ajuda</a>.</div>`;
+    el.querySelector("strong").textContent = TITULO + ".";
+    el.querySelector(".hfman-tx span").textContent = TEXTO;
+    if (PREVISAO) el.querySelector(".hfman-prev").textContent = PREVISAO + ". ";
+    const mais = el.querySelector(".hfman-mais");
+    mais.addEventListener("click", () => {
+      const ab = el.classList.toggle("aberto");
+      mais.setAttribute("aria-expanded", ab); mais.textContent = ab ? "Ocultar" : "Detalhes";
+    });
     el.querySelector(".hfman-x").addEventListener("click", () => {
       try { sessionStorage.setItem(chave, "fechado"); } catch {}
       el.classList.add("saindo");

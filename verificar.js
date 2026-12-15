@@ -5,7 +5,7 @@
 //    "Confirmar meu e-mail" (evita que leitores de e-mail usem o link sozinhos).
 // 2) Depois do cadastro: a página confere sozinha a cada 4 segundos.
 // =====================================================
-import { $, destinoSeguro, aviso, firebasePronto } from "./acesso.js?v=6";
+import { $, destinoSeguro, aviso, firebasePronto, provedorEmail } from "./acesso.js?v=7";
 
 const destino = destinoSeguro("index.html");
 const p = new URLSearchParams(location.search);
@@ -38,6 +38,7 @@ const CH_ESPERA = "hf-reenvio-ate";
         await auth.currentUser?.reload().catch(() => {});
         await auth.currentUser?.getIdToken(true).catch(() => {});
         $("titulo").textContent = "E-mail confirmado!";
+        $("iconeVerif").classList.add("feito");
         $("textoLink").textContent = "Tudo certo. Agora você pode conversar, publicar, avaliar e anunciar.";
         b.hidden = true;
         aviso("avisoVerif", "Redirecionando...", "ok");
@@ -56,6 +57,9 @@ const CH_ESPERA = "hf-reenvio-ate";
     if (!u) { if (window.__hfIrLogin) window.__hfIrLogin(); else location.href = "login.html"; return; }
     usuario = u;
     $("emailUsuario").textContent = u.email || "";
+    const prov = provedorEmail(u.email), ab = $("abrirEmail");
+    ab.hidden = !prov;
+    if (prov) { ab.href = prov.url; ab.textContent = `Abrir o ${prov.nome}`; }
     if (u.emailVerified) return concluido();
     clearInterval(intervalo);
     intervalo = setInterval(conferir, 4000);
@@ -70,14 +74,15 @@ const CH_ESPERA = "hf-reenvio-ate";
     // Atualiza o login para as regras do banco já enxergarem o e-mail confirmado.
     usuario?.getIdToken(true).catch(() => {});
     $("titulo").textContent = "E-mail confirmado!";
+    $("iconeVerif").classList.add("feito"); $("esperando").hidden = true;
     aviso("avisoVerif", "Tudo certo. Redirecionando...", "ok");
     setTimeout(() => { location.href = destino; }, 1400);
   }
   $("jaConfirmei").addEventListener("click", async () => {
     const b = $("jaConfirmei");
-    b.disabled = true; b.textContent = "Verificando...";
+    b.disabled = true; b.classList.add("carregando");
     if (!(await conferir())) aviso("avisoVerif", "Ainda não encontramos a confirmação. Abra o link do e-mail (veja também o spam) e tente de novo.", "erro");
-    b.disabled = false; b.textContent = "Já confirmei";
+    b.disabled = false; b.classList.remove("carregando");
   });
   // Contagem no botão ("Reenviar em 0:42") até poder pedir de novo.
   let tEspera = null;

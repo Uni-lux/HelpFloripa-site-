@@ -26,13 +26,13 @@ import android.widget.FrameLayout;
  * com as animações desligadas").
  *
  * O Android mostra primeiro a abertura do sistema, que agora é só o fundo (styles.xml: ícone vazio). Logo em seguida
- * esta tela, na mesma cor, desenha a ponte do logo sem o quadrado:
- *   0–1300 ms     a ponte aparece subindo de leve (acelera e desacelera suave);
- *   600–2000 ms   as ondas entram da esquerda para a direita, com a borda esfumaçada;
- *   1400–2300 ms  "HELP FLORIPA" aparece com as letras se aproximando; a frase vem logo depois;
- *   depois        um brilho suave passa pela ponte a cada 3,2 s enquanto o site carrega.
- * Quando o site termina de carregar (e passou pelo menos 2,7 s), a tela some em 600 ms
- * (15/12/2026: o dono achou a 1ª versão rápida demais; pediu mais profissional e elegante).
+ * esta tela, na mesma cor, desenha a marca (2ª versão, 15/12/2026, pedido do dono: "surgindo como um movimento de onda
+ * da esquerda para a direita" e o nome em destaque, perto da ponte e animado):
+ *   0–1500 ms     "HELP FLORIPA" em cima da ponte: as letras sobem uma a uma, da esquerda para a direita;
+ *   300–2100 ms   a ponte surge da esquerda para a direita com uma borda ondulada e esfumaçada (como uma onda passando);
+ *   900–2500 ms   as ondas azuis entram do mesmo jeito, logo atrás;
+ *   depois        um brilho suave passa pelo nome e pela ponte a cada 3,4 s enquanto o site carrega.
+ * Quando o site termina de carregar (e passou pelo menos 3 s), tudo some junto em 650 ms.
  *
  * Tudo é desenhado quadro a quadro pelo Choreographer, com o tempo lido do relógio (SystemClock). As animações do
  * Android (ValueAnimator, ViewPropertyAnimator) ficam paradas quando a pessoa desliga as animações nas opções do celular;
@@ -43,9 +43,9 @@ final class Abertura extends View implements Choreographer.FrameCallback {
     /** Enquanto true, o plugin Barras guarda a cor pedida pelo site e só aplica quando a abertura termina. */
     static volatile boolean ativa = false;
 
-    private static final long MINIMO = 2700;   // tempo mínimo na tela (a animação de entrada inteira)
+    private static final long MINIMO = 3000;   // tempo mínimo na tela (a animação de entrada inteira)
     private static final long MAXIMO = 9000;   // site demorando: sai assim mesmo
-    private static final long SAIDA = 600;
+    private static final long SAIDA = 650;
 
     private final Activity act;
     private final boolean escuro;
@@ -55,7 +55,6 @@ final class Abertura extends View implements Choreographer.FrameCallback {
     private final Paint pOndas = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Paint base = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final Paint pRevela = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint pFrase = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint pBrilho = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint pHelp = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint pFloripa = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -78,18 +77,17 @@ final class Abertura extends View implements Choreographer.FrameCallback {
         ponte = BitmapFactory.decodeResource(act.getResources(), R.drawable.abertura_ponte, o);
         ondas = BitmapFactory.decodeResource(act.getResources(), R.drawable.abertura_ondas, o);
         pinta.setColorFilter(new PorterDuffColorFilter(corPonte, PorterDuff.Mode.SRC_IN));
-        Typeface letra = Typeface.create("sans-serif-medium", Typeface.BOLD);
+        // Sora 700, a mesma letra do nome no site (res/font/marca_sora.ttf, licença SIL OFL).
+        Typeface letra;
+        try { letra = act.getResources().getFont(R.font.marca_sora); }
+        catch (Exception e) { letra = Typeface.create("sans-serif-medium", Typeface.BOLD); }
         for (Paint p : new Paint[] { pHelp, pFloripa }) {
             p.setTypeface(letra);
-            p.setTextSize(15 * dp);
-            p.setLetterSpacing(0.28f);
+            p.setTextSize(24 * dp);
+            p.setLetterSpacing(0f);
         }
         pHelp.setColor(corTexto);
         pRevela.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
-        pFrase.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
-        pFrase.setTextSize(9.5f * dp);
-        pFrase.setLetterSpacing(0.22f);
-        pFrase.setColor(escuro ? Color.parseColor("#8C9CA7") : Color.parseColor("#607380"));
         pFloripa.setColor(Color.parseColor("#00ADEE"));
         setBackgroundColor(Color.TRANSPARENT);
         setClickable(true);   // não deixa o toque passar para o site enquanto aparece
@@ -138,88 +136,122 @@ final class Abertura extends View implements Choreographer.FrameCallback {
     }
 
     private static float limite(float v) { return v < 0 ? 0 : (v > 1 ? 1 : v); }
-    private static float suave(float v) { v = limite(v); return 1 - (1 - v) * (1 - v) * (1 - v); }   // desacelera no fim
     /** Acelera e desacelera (entrada e saída macias). */
     private static float macio(float v) { v = limite(v); return v < .5f ? 4 * v * v * v : 1 - (float) Math.pow(-2 * v + 2, 3) / 2; }
+
+    private static final String NOME = "HELP FLORIPA";
+    private static final float ESPACO = 0.16f;   // espaço entre as letras (fração do tamanho da letra)
+
+    /**
+     * Revela o que já foi desenhado na camada da esquerda para a direita: a borda é ondulada (seno pela altura, que
+     * anda com o tempo) e esfumaçada. Desenhada em faixas finas, cada uma com o seu degradê (DST_IN).
+     */
+    private void revelarEmOnda(Canvas c, RectF area, float prog, long t) {
+        if (prog >= 1) return;
+        float borda = area.width() * 0.26f, amp = area.width() * 0.06f;
+        float base = area.left - borda - amp + (area.width() + borda + 2 * amp) * prog;
+        int faixas = 28;
+        float fh = (area.height() + 4) / faixas;
+        for (int i = 0; i < faixas; i++) {
+            float y0 = area.top - 2 + i * fh;
+            float yf = (i + .5f) / faixas;
+            float x = base + amp * (float) Math.sin(yf * Math.PI * 2.2 + t / 260.0);
+            pRevela.setShader(new LinearGradient(x, 0, x + borda, 0, Color.BLACK, Color.TRANSPARENT, Shader.TileMode.CLAMP));
+            c.drawRect(area.left - 2, y0, area.right + 2, y0 + fh + 1, pRevela);
+        }
+    }
+
+    private void brilho(Canvas c, RectF area, float fase, float sai) {
+        float x = area.left - area.width() * 0.4f + fase * area.width() * 1.8f;
+        int claro = escuro ? Color.argb(Math.round(115 * (1 - sai)), 140, 225, 255) : Color.argb(Math.round(105 * (1 - sai)), 0, 173, 238);
+        pBrilho.setShader(new LinearGradient(x - area.width() * 0.16f, 0, x + area.width() * 0.16f, 0,
+            new int[] { Color.TRANSPARENT, claro, Color.TRANSPARENT }, null, Shader.TileMode.CLAMP));
+        pBrilho.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP));
+        c.drawRect(area, pBrilho);
+    }
 
     @Override
     protected void onDraw(Canvas c) {
         long agora = SystemClock.uptimeMillis();
         long t = inicio == 0 ? 0 : agora - inicio;
         float sai = saiu == 0 ? 0 : macio((agora - saiu) / (float) SAIDA);
-        // A tela inteira (cobre também atrás das barras, pela margem negativa do recuo).
         int w = getWidth(), h = getHeight();
-        int alfaTela = Math.round(255 * (1 - sai));
-        c.drawColor(Color.argb(alfaTela, Color.red(fundo), Color.green(fundo), Color.blue(fundo)));
+        c.drawColor(Color.argb(Math.round(255 * (1 - sai)), Color.red(fundo), Color.green(fundo), Color.blue(fundo)));
         if (ponte == null || ondas == null) return;
 
-        // Tamanho da ponte: 44% da largura, no máximo 190 dp.
-        float pw = Math.min(w * 0.5f, 210 * dp);   // metade da largura, no máximo 210 dp
+        // Medidas: nome em cima, ponte embaixo, o conjunto no meio da tela.
+        float pw = Math.min(w * 0.56f, 230 * dp);
         float ph = pw * ponte.getHeight() / ponte.getWidth();
-        float cx = w / 2f, cy = h / 2f - 18 * dp;
-
-        float ent = macio(t / 1300f);
-        float escala = (0.94f + 0.06f * ent) * (1 + 0.05f * sai);
-        float sobe = (1 - ent) * 10 * dp - sai * 6 * dp;
-        int alfa = Math.round(255 * ent * (1 - sai));
-        float l = cx - pw * escala / 2, tp = cy - ph * escala / 2 + sobe;
-        r.set(l, tp, l + pw * escala, tp + ph * escala);
-
-        // Ponte + brilho que passa (camada própria: o brilho só pinta onde há ponte).
-        int camada = c.saveLayer(r.left - 2, r.top - 2, r.right + 2, r.bottom + 2, null);
-        pinta.setAlpha(alfa);
-        c.drawBitmap(ponte, null, r, pinta);
-        if (t > 2300) {
-            float fase = ((t - 2300) % 3200) / 3200f;           // 0..1 a cada 3,2 s
-            fase = macio(fase);
-            float x = r.left - r.width() * 0.4f + fase * r.width() * 1.8f;
-            int claro = escuro ? Color.argb(Math.round(120 * (1 - sai)), 120, 220, 255) : Color.argb(Math.round(110 * (1 - sai)), 0, 173, 238);
-            pBrilho.setShader(new LinearGradient(x - r.width() * 0.18f, 0, x + r.width() * 0.18f, 0,
-                new int[] { Color.TRANSPARENT, claro, Color.TRANSPARENT }, null, Shader.TileMode.CLAMP));
-            pBrilho.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP));
-            c.drawRect(r, pBrilho);
+        float tam = Math.min(26 * dp, w * 0.068f);
+        pHelp.setTextSize(tam); pFloripa.setTextSize(tam);
+        float esp = tam * ESPACO;
+        float[] larg = new float[NOME.length()];
+        float total = 0;
+        for (int i = 0; i < NOME.length(); i++) {
+            Paint p = i < 5 ? pHelp : pFloripa;
+            larg[i] = NOME.charAt(i) == ' ' ? tam * 0.45f : p.measureText(NOME, i, i + 1);
+            total += larg[i] + (i < NOME.length() - 1 ? esp : 0);
         }
-        c.restoreToCount(camada);
+        float vao = 20 * dp;
+        float alturaTudo = tam + vao + ph;
+        float topo = (h - alturaTudo) / 2f - 10 * dp;
+        float yTexto = topo + tam * 0.86f;
+        float cx = w / 2f;
 
-        // Ondas: entram da esquerda para a direita, em degradê ciano.
-        float onda = macio((t - 600) / 1400f);
-        if (onda > 0) {
-            pOndas.setShader(new LinearGradient(r.left, 0, r.right, 0, Color.parseColor("#00ADEE"), Color.parseColor("#0087C2"), Shader.TileMode.CLAMP));
-            int cam2 = c.saveLayer(r.left - 2, r.top - 2, r.right + 2, r.bottom + 2, null);
+        // Saída: tudo sobe um pouco e some junto.
+        float subSai = -sai * 8 * dp;
+        float escala = 1 + 0.03f * sai;
+        c.save();
+        c.scale(escala, escala, cx, h / 2f);
+        c.translate(0, subSai);
+
+        // 1) Nome: cada letra sobe e aparece, uma depois da outra.
+        RectF rTexto = new RectF(cx - total / 2f - 4 * dp, topo - 6 * dp, cx + total / 2f + 4 * dp, topo + tam + 8 * dp);
+        int camT = c.saveLayer(rTexto, null);
+        float x = cx - total / 2f;
+        for (int i = 0; i < NOME.length(); i++) {
+            char ch = NOME.charAt(i);
+            if (ch != ' ') {
+                float v = macio((t - 80 - i * 85) / 650f);
+                if (v > 0) {
+                    Paint p = i < 5 ? pHelp : pFloripa;
+                    p.setAlpha(Math.round(255 * v * (1 - sai)));
+                    c.drawText(String.valueOf(ch), x, yTexto + (1 - v) * 12 * dp, p);
+                }
+            }
+            x += larg[i] + esp;
+        }
+        if (t > 2600) brilho(c, rTexto, macio(((t - 2600) % 3400) / 3400f), sai);
+        c.restoreToCount(camT);
+
+        // 2) Ponte: surge em onda, da esquerda para a direita, flutuando de leve no lugar.
+        float flutua = (float) Math.sin(t / 900.0) * 1.5f * dp;
+        float tp = topo + tam + vao + flutua;
+        r.set(cx - pw / 2f, tp, cx + pw / 2f, tp + ph);
+        float pProg = macio((t - 300) / 1800f);
+        if (pProg > 0) {
+            int camP = c.saveLayer(r.left - 2, r.top - 2, r.right + 2, r.bottom + 2, null);
+            pinta.setAlpha(Math.round(255 * (1 - sai)));
+            c.drawBitmap(ponte, null, r, pinta);
+            if (t > 2800) brilho(c, r, macio(((t - 2800) % 3400) / 3400f), sai);
+            revelarEmOnda(c, r, pProg, t);
+            c.restoreToCount(camP);
+        }
+
+        // 3) Ondas azuis: entram do mesmo jeito, logo atrás da ponte.
+        float oProg = macio((t - 900) / 1600f);
+        if (oProg > 0) {
+            int camO = c.saveLayer(r.left - 2, r.top - 2, r.right + 2, r.bottom + 2, null);
             base.setAlpha(Math.round(255 * (1 - sai)));
             c.drawBitmap(ondas, null, r, base);
+            pOndas.setShader(new LinearGradient(r.left, 0, r.right, 0, Color.parseColor("#00ADEE"), Color.parseColor("#0087C2"), Shader.TileMode.CLAMP));
             pOndas.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_IN));
             pOndas.setAlpha(Math.round(255 * (1 - sai)));
             c.drawRect(r, pOndas);
-            // Revela da esquerda para a direita com uma borda esfumaçada de 22% da largura (sem corte seco).
-            float borda = r.width() * 0.22f;
-            float x = r.left - borda + (r.width() + borda) * onda;
-            pRevela.setShader(new LinearGradient(x, 0, x + borda, 0, Color.BLACK, Color.TRANSPARENT, Shader.TileMode.CLAMP));
-            c.drawRect(r.left - 2, r.top - 2, r.right + 2, r.bottom + 2, pRevela);
-            c.restoreToCount(cam2);
+            revelarEmOnda(c, r, oProg, t + 400);
+            c.restoreToCount(camO);
         }
-
-        // Nome embaixo: HELP em branco/azul-marinho e FLORIPA em ciano; as letras chegam mais espaçadas e se aproximam.
-        float nome = macio((t - 1400) / 900f) * (1 - sai);
-        if (nome > 0) {
-            float esp = 0.28f + 0.22f * (1 - nome);
-            pHelp.setLetterSpacing(esp);
-            pFloripa.setLetterSpacing(esp);
-            String a = "HELP ", b = "FLORIPA";
-            float la = pHelp.measureText(a), lb = pFloripa.measureText(b);
-            float x0 = (w - (la + lb)) / 2f;
-            float y = h - 66 * dp;
-            pHelp.setAlpha(Math.round(255 * nome));
-            pFloripa.setAlpha(Math.round(255 * nome));
-            c.drawText(a, x0, y, pHelp);
-            c.drawText(b, x0 + la, y, pFloripa);
-            float frase = macio((t - 1800) / 800f) * (1 - sai);
-            if (frase > 0) {
-                String f = "TUDO QUE VOCÊ PRECISA EM UM SÓ LUGAR";
-                pFrase.setAlpha(Math.round(255 * frase));
-                c.drawText(f, (w - pFrase.measureText(f)) / 2f, y + 20 * dp + (1 - frase) * 4 * dp, pFrase);
-            }
-        }
+        c.restore();
     }
 
     @Override

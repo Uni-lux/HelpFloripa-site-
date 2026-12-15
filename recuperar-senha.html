@@ -43,14 +43,14 @@
       document.documentElement.dataset.theme = escuro ? "dark" : "light";
     })();
   </script>
-  <link rel="stylesheet" href="acesso.css?v=11" />
+  <link rel="stylesheet" href="acesso.css?v=12" />
   <script type="module" src="firebase.js"></script>
-  <script type="module" src="recuperar-senha.js?v=4"></script>
+  <script type="module" src="recuperar-senha.js?v=5"></script>
 </head>
 <body>
   <div class="acesso">
     <aside class="acesso-marca" aria-label="Help Floripa">
-      <a class="marca-hf na-coluna" href="index.html" aria-label="Help Floripa - Início"><span class="mh-ponte" aria-hidden="true"><i class="est"></i><i class="ond"></i></span><span class="mh-txt"><span class="mh-nome">HELP <b>FLORIPA</b></span><small>Tudo que você precisa em um só lugar</small></span></a>
+      <a class="marca-hf na-coluna" href="index.html" aria-label="Help Floripa - Início"><span class="mh-ponte" aria-hidden="true"><i class="est"></i><i class="ond"></i></span><span class="mh-txt"><span class="mh-nome">HELP <b>FLORIPA</b></span></span></a>
       <div>
         <h2>Vamos recuperar <span>seu acesso</span></h2>
         <p>Em poucos minutos você cria uma senha nova e volta para o Help Floripa.</p>
@@ -65,25 +65,41 @@
     </aside>
     <div class="acesso-lado">
       <header class="acesso-topo">
-        <a class="voltar" href="index.html" aria-label="Voltar ao início"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+        <a class="voltar" href="index.html" aria-label="Voltar"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
       </header>
       <main class="acesso-conteudo">
-        <div class="cartao-acesso">
-          <a class="marca-hf no-cartao" href="index.html" aria-label="Help Floripa - Início"><span class="mh-ponte" aria-hidden="true"><i class="est"></i><i class="ond"></i></span><span class="mh-txt"><span class="mh-nome">HELP <b>FLORIPA</b></span><small>Tudo que você precisa em um só lugar</small></span></a>
-          <h1>Esqueceu a senha?</h1>
-          <p class="sub">Digite o e-mail da sua conta. Vamos mandar um link para você criar uma senha nova.</p>
-          <div class="aviso info" id="avisoSenha" role="status" aria-live="polite" hidden></div>
-          <form class="form" id="formSenha" novalidate style="margin-top:14px">
-            <div class="campo"><label for="email">E-mail da conta</label><input type="email" id="email" autocomplete="email" placeholder="seunome@email.com" required /></div>
-            <button type="submit" class="botao" id="enviar">Enviar link</button>
-          </form>
-          <ol class="passos-senha" aria-label="Como funciona">
-            <li><strong>Abra o e-mail</strong> que chega em alguns minutos (veja também o spam e as promoções).</li>
-            <li><strong>Toque no link</strong> e crie uma senha nova (pelo menos 8 caracteres, com maiúscula, minúscula, número e símbolo).</li>
-            <li><strong>Entre de novo</strong> com o seu e-mail e a senha nova.</li>
-          </ol>
-          <p class="rodape-form">Lembrou a senha? <a id="linkEntrar" href="login.html">Entrar</a></p>
-          <p class="rodape-form centro mini"><a href="contato.html#acesso">Não tenho mais acesso a esse e-mail</a></p>
+        <div class="cartao-acesso pg-login pg-senha">
+          <a class="marca-hf no-cartao" href="index.html" aria-label="Help Floripa - Início"><span class="mh-ponte" aria-hidden="true"><i class="est"></i><i class="ond"></i></span><span class="mh-txt"><span class="mh-nome">HELP <b>FLORIPA</b></span></span></a>
+          <section id="etapaPedir">
+            <span class="acesso-icone" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 017.6-1.7"/><circle cx="12" cy="15.5" r="1.3"/></svg></span>
+            <h1>Esqueceu a senha?</h1>
+            <p class="sub">Sem problema. Digite o e-mail da sua conta e enviamos um link para você criar uma senha nova.</p>
+            <div class="aviso" id="avisoSenha" role="status" aria-live="polite" hidden></div>
+            <form class="form" id="formSenha" novalidate>
+              <div class="campo com-ic"><label for="email">E-mail da conta</label><div class="caixa-ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M4 7l8 6 8-6"/></svg><input type="email" id="email" autocomplete="email" inputmode="email" placeholder="seunome@email.com" required /></div></div>
+              <button type="submit" class="botao principal" id="enviar">Enviar link</button>
+            </form>
+          </section>
+          <section id="etapaEnviado" hidden>
+            <span class="acesso-icone ok envelope" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M4 7l8 6 8-6"/></svg></span>
+            <h1>Verifique seu e-mail</h1>
+            <p class="sub">Se houver uma conta com este e-mail, você vai receber um link para criar uma senha nova.</p>
+            <p class="email-chip" id="emailEnviado"></p>
+            <a class="botao principal" id="abrirEmail" href="#" target="_blank" rel="noopener" hidden>Abrir o Gmail</a>
+            <ol class="passos-acesso">
+              <li><b>1</b><span>Abra o e-mail do <strong>Help Floripa</strong>. Pode levar alguns minutos.</span></li>
+              <li><b>2</b><span>Toque no link e escolha a senha nova.</span></li>
+              <li><b>3</b><span>Volte aqui e entre com a senha nova.</span></li>
+            </ol>
+            <p class="dica-acesso">Não chegou? Confira o <strong>spam</strong> e a aba <strong>Promoções</strong>. O link vale por 1 hora e só o último enviado funciona.</p>
+            <div class="acoes-acesso">
+              <button type="button" class="botao contorno" id="reenviar">Reenviar e-mail</button>
+              <button type="button" class="link-acesso" id="outroEmail">Usar outro e-mail</button>
+            </div>
+          </section>
+          <div class="divisor">Lembrou a senha?</div>
+          <a class="botao contorno" id="linkEntrar" href="login.html">Voltar para entrar</a>
+          <nav class="links-acesso" aria-label="Links"><a href="contato.html#acesso">Não tenho mais acesso a esse e-mail</a><a href="ajuda.html">Ajuda</a></nav>
         </div>
       </main>
     </div>

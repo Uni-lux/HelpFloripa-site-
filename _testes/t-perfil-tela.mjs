@@ -32,7 +32,7 @@ async function cadastrar(nick, email) {
   await escolherCidade(p, "#cadLocal", "SC", "florian");
   await p.click("#continuar"); await p.waitForSelector("#senha", { state: "visible" });
   await p.fill("#senha", SENHA); await p.fill("#confirmar", SENHA);
-  await p.check("#aceite"); await p.waitForTimeout(600);
+  await p.click(".cad-termos .ct-caixa"); await p.waitForTimeout(600);
   return { browser, p };
 }
 

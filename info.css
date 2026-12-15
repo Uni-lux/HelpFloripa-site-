@@ -421,3 +421,22 @@ html.embutido .nav-inst { display: none; }
 
 /* Sem o retângulo azul que o celular pinta por cima do que é tocado (pedido do dono, 04/11/2026). */
 html { -webkit-tap-highlight-color: transparent; }
+
+/* ===== Modo leitura (Termos e Privacidade abertos pelo cadastro/login, 15/12/2026) =====
+   Só o documento, como nas grandes plataformas: barra fina com X, sem menu, abas nem rodapé. */
+.leitura-topo { display: none; }
+html.leitura .topo, html.leitura .nav-inst, html.leitura .nav-inst-trilho, html.leitura .rodape-home,
+html.leitura .gaveta, html.leitura .gaveta-fundo, html.leitura #barraRede, html.leitura .hero .selo-classe { display: none !important; }
+html.leitura .leitura-topo { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 6px; position: sticky; top: 0; z-index: 50;
+  height: calc(56px + env(safe-area-inset-top, 0px)); padding: env(safe-area-inset-top, 0px) 8px 0; box-sizing: border-box;
+  background: color-mix(in srgb, var(--bg) 92%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
+html.leitura .leitura-topo strong { text-align: center; font-size: 16px; font-weight: 750; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.leitura-x { width: 42px; height: 42px; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--text); cursor: pointer; }
+.leitura-x:hover { background: var(--hover); }
+.leitura-x svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+.leitura-marca { justify-self: end; width: 34px; height: 18px; background: var(--muted);
+  -webkit-mask: url(logo-ponte-estrutura.webp) center / contain no-repeat; mask: url(logo-ponte-estrutura.webp) center / contain no-repeat; opacity: .7; }
+html.leitura { --topo: 56px; }
+html.leitura .pagina { padding-top: 8px; }
+html.leitura .hero.hero-info { padding-top: 18px; padding-bottom: 18px; min-height: 0; }
+html.leitura .hero .lead { font-size: 15px; }

@@ -3,7 +3,7 @@
 // - Uma conta para tudo: contratar, comprar, publicar e anunciar.
 // - @usuário reservado na mesma transação que cria o perfil.
 // =====================================================
-import { $, destinoSeguro, mensagemErro, aviso, firebasePronto } from "./acesso.js?v=6";
+import { $, destinoSeguro, mensagemErro, aviso, firebasePronto } from "./acesso.js?v=7";
 import { senhaForte, primeiroProblema, ligarSenhaForte } from "./senha-forte.js?v=1";
 import { camposEndereco } from "./endereco.js?v=1";
 import { salvarPerfil } from "./funcoes.js?v=3";
@@ -15,7 +15,12 @@ if (destinoSeguro("") ) $("linkLogin").href = `login.html?redirect=${encodeURICo
 
 // ---------- telefone ----------
 $("telefone").addEventListener("input", () => {
-  const d = $("telefone").value.replace(/\D/g, "").slice(0, 11);
+  // Preenchimento automático do celular manda "+55 87 98135-2848": o 55 do país (e o 0 da operadora)
+  // saem antes de formatar, senão o 55 tomava o lugar do DDD.
+  let d = $("telefone").value.replace(/\D/g, "");
+  if (d.length >= 12 && d.startsWith("55")) d = d.slice(2);
+  if (d.length >= 11 && d.startsWith("0")) d = d.slice(1);
+  d = d.slice(0, 11);
   $("telefone").value = d.length > 10 ? d.replace(/(\d{2})(\d{5})(\d{0,4})/, "($1) $2-$3")
     : d.length > 6 ? d.replace(/(\d{2})(\d{4})(\d{0,4})/, "($1) $2-$3")
     : d.length > 2 ? d.replace(/(\d{2})(\d{0,5})/, "($1) $2") : d ? `(${d}` : "";
@@ -187,8 +192,8 @@ window.addEventListener("beforeunload", (e) => { if (comecou() && !podeSair) { e
     if (!$("aceite").checked) return erro("Para continuar, aceite os Termos de Uso e a Política de Privacidade.", $("aceite"));
 
     const b = $("criar");
-    b.disabled = true; b.textContent = "Criando sua conta...";
-    aviso("avisoCadastro", "Criando sua conta...", "info");
+    b.disabled = true; b.classList.add("carregando"); b.textContent = "Criando sua conta…";
+    aviso("avisoCadastro", "");
     const refNick = F.doc(db, "nicknames", nick);
     let user = null;
     try {
@@ -221,7 +226,7 @@ window.addEventListener("beforeunload", (e) => { if (comecou() && !podeSair) { e
         catch { msg = "Sua conta foi criada, mas houve um problema ao salvar seus dados. Fale com o suporte pela página de Contato."; }
       }
       aviso("avisoCadastro", msg, "erro");
-      b.disabled = false; b.textContent = "Criar minha conta";
+      b.disabled = false; b.classList.remove("carregando"); b.textContent = "Criar minha conta";
     }
   });
 })();

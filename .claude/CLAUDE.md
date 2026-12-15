@@ -3545,6 +3545,23 @@ chat da equipe).
   "Já tem uma conta? Entrar" em botão de contorno. Testes que preenchem o cadastro precisam andar pelos passos (`t-perfil-tela`;
   `t-senha-forte` mostra os 3 de uma vez). Abertura do app: ponte em 1,3 s, ondas 0,6–2 s com borda esfumaçada, nome com as letras se
   aproximando + a frase, brilho a cada 3,2 s, mínimo 2,7 s e saída em 0,6 s (ele achou a 1ª rápida demais). Teste `t-cadastro-passos.mjs` (29).
+- **Entrada profissional, parte 2 (15/12/2026, PR depois do #288, sem regra nova):** prints dele. Slogan saiu da marca
+  das páginas de acesso (só ponte + HELP FLORIPA). Cadastro: termos + LGPD num bloco só (`.cad-termos`, caixinha própria
+  `.ct-caixa`), telefone com "+55" do preenchimento automático tira o 55 (o 55 virava DDD), "Criando sua conta…" só no botão
+  (`.botao.carregando` = rodinha; sem o aviso repetido), autofill sem o fundo azul-claro. **Termos/Privacidade isolados:**
+  em qualquer página de acesso (acesso.js `ligarDocumentos`) o link abre `termos.html?leitura=1` numa janela por cima
+  (`.doc-folha` com iframe; voltar/X/Esc fecham, o formulário fica como estava); `html.leitura` (info.css) esconde topo,
+  abas, menu e rodapé e mostra `.leitura-topo` (X manda `postMessage({hfDoc:"fechar"})`); a proteção anti-embutir dos
+  dois aceita `leitura=1` vindo do próprio site. **Esqueceu a senha** em 2 telas (pedir → "Verifique seu e-mail" com o
+  e-mail, "Abrir o Gmail/Outlook…" `provedorEmail` em acesso.js, passos, Reenviar com espera, Usar outro e-mail),
+  continueUrl = login com o e-mail. **Confirmar e-mail** no mesmo modelo (ícone, chip do e-mail, Abrir o Gmail, "Esperando a
+  confirmação…", Já confirmei, Reenviar, "Sair e usar outra conta"). E-mails do Firebase feios/página branca: só o console
+  resolve — `_regras/EMAILS-LEIA-ME.md` ganhou Nome público "Help Floripa", textos prontos (assunto + HTML) e o porquê do
+  "expirou" (cada pedido novo cancela o anterior). **Aviso de manutenção** (manutencao.js v=2) virou faixa discreta de uma
+  linha (bolinha âmbar, "Melhorias em andamento.", Detalhes/X). **Abertura do app** 2ª versão: "HELP FLORIPA" em Sora
+  (`res/font/marca_sora.ttf`) EM CIMA da ponte com as letras subindo uma a uma, ponte e ondas surgindo da esquerda para a
+  direita com borda ondulada e esfumaçada (`revelarEmOnda`), brilho no nome e na ponte, mínimo 3 s. Login com Google/Facebook:
+  NÃO feito (documento dele diz só e-mail e senha) — perguntado.
 - **Para depois (pedido dele em 10/12/2026: "anotar pra depois"):** sugestão 6 = medir o desempenho depois de publicar
   (tempo das funções no console, leituras/gravações por dia, custo da 1ª semana, % "Verificado" do App Check); sugestão 7 =
   ligar pagamento automático (Mercado Pago), notificações com o app fechado (push) e TURN das ligações quando ele tiver os

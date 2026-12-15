@@ -50,6 +50,10 @@ await p.fill("#email", "lia" + marca); await p.press("#email", "Enter"); await p
 ok(/e-mail válido/.test(await aviso(p)) && await passoAtual(p) === 2, "Enter confere o passo: e-mail inválido avisa");
 await p.fill("#email", `lia${marca}@teste.com`); await p.fill("#telefone", "48991112222");
 ok(await p.inputValue("#telefone") === "(48) 99111-2222", "telefone formatado");
+// preenchimento automático do celular manda com o +55: o DDD não pode virar 55
+await p.fill("#telefone", "+55 87 98135-2848");
+ok(await p.inputValue("#telefone") === "(87) 98135-2848", "telefone com +55 do preenchimento automático: " + await p.inputValue("#telefone"));
+await p.fill("#telefone", "48991112222");
 await p.click("#continuar"); await p.waitForTimeout(200);
 ok(await passoAtual(p) === 2 && (await aviso(p)).length > 0, "sem cidade não passa");
 await p.selectOption("#cadLocal select", "SC"); await p.waitForTimeout(400);
@@ -75,11 +79,26 @@ await p.fill("#confirmar", "Vento!Mar_8264");
 ok(/são iguais/.test(await p.textContent("#confirmarStatus")) && !/não/.test(await p.textContent("#confirmarStatus")), "avisa quando são iguais");
 await p.click("#criar"); await p.waitForTimeout(300);
 ok(/Termos/.test(await aviso(p)), "sem aceitar os Termos não cria");
-await p.check("#aceite");
+// Termos: abre só o documento por cima, sem marcar a caixinha nem perder o que foi preenchido
+await p.click(".cad-termos a[href='termos.html']"); await p.waitForTimeout(1500);
+const fr = p.frameLocator(".doc-folha iframe");
+ok(await p.locator(".doc-folha").count() === 1, "Termos abre numa janela por cima");
+ok(await fr.locator(".leitura-topo").isVisible() && !(await fr.locator("header.topo").isVisible()) && !(await fr.locator(".nav-inst").isVisible()), "só o documento (sem menu nem abas)");
+ok(!(await p.isChecked("#aceite")), "tocar no link não marca a caixinha");
+await p.screenshot({ path: "saida/cad-termos.png" });
+await fr.locator("#leituraFechar").click(); await p.waitForTimeout(500);
+ok(await p.locator(".doc-folha").count() === 0 && await passoAtual(p) === 3 && await p.inputValue("#senha") === "Vento!Mar_8264", "X fecha e volta ao passo 3 com tudo preenchido");
+await p.click(".cad-termos a[href='privacidade.html']"); await p.waitForTimeout(1200);
+await p.goBack(); await p.waitForTimeout(500);
+ok(await p.locator(".doc-folha").count() === 0 && await passoAtual(p) === 3, "voltar do celular fecha a Privacidade e fica no passo 3");
+await p.click(".cad-termos .ct-caixa");
+ok(await p.isChecked("#aceite"), "tocar na caixinha marca o aceite");
 const larg = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 ok(larg <= 0, "sem rolagem para o lado no celular");
 await p.screenshot({ path: "saida/cad-passo3.png", fullPage: true });
 await p.click("#criar");
+await p.waitForTimeout(150);
+ok(await p.locator("#avisoCadastro").isHidden(), "criando: só o botão mostra (sem repetir num aviso)");
 await p.waitForURL(/verificar-email/, { timeout: 25000 }).catch(() => {});
 const u = await getAuth().getUserByEmail(`lia${marca}@teste.com`).catch(() => null);
 ok(!!u && /verificar-email/.test(p.url()), "conta criada e vai para confirmar o e-mail");
