@@ -7,7 +7,7 @@ import { textoStatus as statusEntrega, passo as passoEntrega, NOMES_ETAPA as ETA
 import "./sem-menu-imagem.js?v=7";
 import "./fotos-suaves.js?v=1";
 import { definirLeitor, proteger, marcar } from "./protecao.js?v=4";
-import { respostaDoPerfil } from "./servidor.js?v=4";
+import { respostaDoPerfil } from "./servidor.js?v=5";
 import { salvarPerfil } from "./funcoes.js?v=3";
 import { docRapido, docsRapido } from "./rapido.js?v=1";
 import { ligarDeslizarFlash, camadaAberta } from "./deslizar-flash.js?v=14";
@@ -19,7 +19,7 @@ ligarDeslizarFlash(); // deslizar para o lado na lista de conversas troca de aba
 import { conferirEmail, emailPendente, MSG_EMAIL, midiaSegura, mostrarAvisoEmail } from "./seguranca.js?v=1";
 import { confirmarHF } from "./confirmar.js?v=7";
 import { relogioDe, ufDe } from "./fuso.js?v=1";
-import { textoChamada, descreverChamada, duracaoTexto } from "./chamadas.js?v=11";
+import { textoChamada, descreverChamada, duracaoTexto } from "./chamadas.js?v=12";
 import { avaliarNegocio, avaliarCliente, estrelas, whatsAvaliacao, TIPOS_NEGOCIO, lerResumos, media, notaTexto } from "./avaliacoes.js?v=24";
 import { buscarPessoas } from "./pessoas.js?v=7";
 import { docComValidade, docsComValidade, docsPorIds } from "./leituras.js?v=5";
@@ -3034,7 +3034,7 @@ const maiusc = (t) => String(t).charAt(0).toUpperCase() + String(t).slice(1);
 let vitrineMod = null;
 function carregarVitrine() {
   if (!document.querySelector("link[data-vitrine]")) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "vitrine.css?v=45"; l.dataset.vitrine = ""; document.head.appendChild(l); }
-  return (vitrineMod ||= import("./vitrine.js?v=115"));
+  return (vitrineMod ||= import("./vitrine.js?v=116"));
 }
 function usarCartaoNaConversa(uid, cartao) {
   document.querySelectorAll(".vt-modal").forEach((m) => m.remove());
@@ -4454,7 +4454,7 @@ async function fazerLigacao(modo) {
   if (!ativa?.outroId) return;
   if (bloqueios.meus.has(ativa.outroId) || bloqueios.deles?.has?.(ativa.outroId)) { toast("Não é possível ligar para esta pessoa."); return; }
   const conv = ativa.id;
-  const { ligar } = await import("./chamadas.js?v=11");
+  const { ligar } = await import("./chamadas.js?v=12");
   const r = await ligar({ para: ativa.outroId, nome: ativa.nome, foto: ativa.foto, conv, tipo: modo });
   if (r.status === "erro") { toast(r.erro); return; }
   try { await publicarMensagem(conv, { remetenteId: eu.uid, texto: "", criadoEm: fb.serverTimestamp(), tipoArquivo: "cartao", cartao: { tipo: "chamada", modo, resultado: r.status, duracao: r.duracaoSeg || 0 } }); }

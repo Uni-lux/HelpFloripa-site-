@@ -3522,6 +3522,7 @@ chat da equipe).
   Android; no navegador cartão `#hfPushConvite` (Agora não = 3 dias, no máximo 3 vezes; permissão já dada = liga sozinho;
   bloqueado/desligado nas Configurações = não insiste). No navegador só funciona com a `PUSH_VAPID` (ainda vazia) e no app com o
   google-services.json. **Capa padrão sem a foto da ponte** (pedido dele, sem autorização da imagem): `--capa-padrao` (degradê do tema com brilho ciano) no `.pf-capa` e `.ed-capa`; a ponte-help.webp ainda está no Início, no login e na 404 (perguntar). Mensagens: logo da tela vazia = a ponte SEM quadrado (`.cv-ponte`, máscaras logo-ponte-estrutura/ondas: cor do texto + ondas azuis). Testes `t-push-convite.mjs` (5), `t-camera-presa.mjs` (4), `t-sw-rapido` (offline: atalhos e entrada sem cópia).
+- **Chave Web Push ligada (16/12/2026, PR depois do #285, sem regra nova):** chave gerada por ele no Firebase (Cloud Messaging › Certificados push da Web) e posta em `PUSH_VAPID` (servidor.js). Com ela o site oferece as notificações com o site fechado (Configurações › Notificações no celular e o convite do começo). App Android já registrado no Firebase (br.com.helpfloripa.app); falta baixar o `google-services.json` e compilar.
 - **Para depois (pedido dele em 10/12/2026: "anotar pra depois"):** sugestão 6 = medir o desempenho depois de publicar
   (tempo das funções no console, leituras/gravações por dia, custo da 1ª semana, % "Verificado" do App Check); sugestão 7 =
   ligar pagamento automático (Mercado Pago), notificações com o app fechado (push) e TURN das ligações quando ele tiver os
