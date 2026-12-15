@@ -3447,6 +3447,26 @@ chat da equipe).
   t-flash-cfg, t-republicar, t-diario-compacto, t-duo-salao, t-perfil, t-pausado, t-relevancia, t-menu-nacional). Rodar os
   testes UM POR VEZ (seed no meio atrapalha os outros); t-reclamacoes-nacional precisa de `carga-seed.mjs`, os de perfil de
   `dados-perfil.mjs`, t-comunidade-inicio de `saida/fotos-previa.json` (fotos lisas servem).
+- **Vídeo no celular, câmera do app, topo/Flash cortados, menu e OFFLINE (15/12/2026, PR depois do #282, sem regra nova):**
+  prints dele. **Vídeo** (`video-arquivo.js`, sem deps: `ehVideo`, `tipoVideo` pelo nome quando o celular manda sem tipo,
+  `naMemoria` = cópia na hora da escolha (no Android a permissão de ler acaba antes de publicar), `duracaoVideo` com limite
+  de 6 s, `subirVideo` = `uploadBytesResumable` com "Enviando N%", `erroVideo` com códigos V1–V5) no Flash, Diário (antes ficava
+  calado se não lesse a duração) e Mensagens. Flash: vídeos começam COM som (`somVideo` padrão ligado; sem permissão do
+  navegador toca mudo), prévia do criador com som e pausada ao fechar. **Câmera direto no app:** o `permissions.query` do
+  WebView diz "prompt" mesmo liberado → no app (Capacitor) ou com `hf-cam-ok` abre direto (`abrirCamera(true)`: falhou =
+  fica a escolha, sem abrir nada sozinho). Barra do criador encolhe (`.flash-linha` no fim do rede.css). Topo do Início: botões
+  não encolhem, a marca sim (fim do categoria.css). App: `setTextZoom(100)` (com 110% cortava). **Menu lateral** reorganizado:
+  Explorar (6 vitrines), Rede social (Diário, Explorar, Comunidade, Mensagens, Meu diário), Segurança e mobilidade (Help, Pessoas
+  desaparecidas, Roubos e consulta, Meus veículos, Entregas e corridas), Minha conta, Para quem anuncia, Ajuda, Help Floripa.
+  **Offline como o Instagram:** sw.js `hf-app-4`: páginas = rede até 2,5 s senão a cópia (`hf-pag-1`, 80 páginas, sem internet
+  na hora), firebase.js e outros .js sem ?v com cópia, versões antigas: fica a ANTERIOR (página guardada ainda a pede), fotos
+  do Storage cache-first em `hf-fotos-1` (600, busca CORS), offline.html com o logo (antes quebrava), mensagem
+  `hf-guardar-paginas` guarda as principais (`sem-internet.js`: pílula "Sem internet · mostrando o que já foi baixado",
+  `hf:online`, `textoOffline`). firebase.js: `disableNetwork` com o aparelho offline (o Firebase esperava ~10 s antes de usar a
+  cópia) e `enableNetwork` ao voltar; **os quadros da rede voltaram ao cache do aparelho** (medido com fotos no Storage: Diário
+  0,35 s igual, nenhum "primary lease"; offline Diário e Perfil abrem). `docsPorIds` não anota "não existe" com resposta da
+  cópia; contagem de seguidores guardada no aparelho. Testes: `nav.mjs` liga `--disable-features=LocalNetworkAccessChecks`
+  (página vinda do service worker bloqueava o emulador em 127.0.0.1), `t-sw-rapido.mjs` (offline), `_testes/_medir-rede2.mjs`.
 - **Para depois (pedido dele em 10/12/2026: "anotar pra depois"):** sugestão 6 = medir o desempenho depois de publicar
   (tempo das funções no console, leituras/gravações por dia, custo da 1ª semana, % "Verificado" do App Check); sugestão 7 =
   ligar pagamento automático (Mercado Pago), notificações com o app fechado (push) e TURN das ligações quando ele tiver os

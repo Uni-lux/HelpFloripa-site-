@@ -335,3 +335,18 @@ html { -webkit-tap-highlight-color: transparent; }
 :root[data-theme="dark"], :root[data-theme="dark"] body { background-color: #000; }
 /* o slogan da marca nunca quebra em 2 linhas (print de 14/11: "TUDO EM UM SÓ / LUGAR") */
 .marca small { white-space: nowrap; }
+
+/* Topo que nunca passa da tela (14/12/2026, print do app: a foto do perfil saía cortada à direita no Início).
+   Os botões não encolhem; quem encolhe é a marca (letra um pouco menor nos celulares estreitos). */
+.topo > .icone-btn, .topo > a.icone-btn, .topo > button { flex-shrink: 0; }
+.topo > .marca { min-width: 0; flex: 1 1 auto; overflow: hidden; }
+@media (max-width: 400px) {
+  .topo:has(> .topo-espaco) > .topo-espaco { width: 30px; }
+  .marca strong { font-size: 18px; letter-spacing: .05em; margin-right: -.05em; }
+  .marca small { letter-spacing: .24em; margin-right: -.24em; gap: 5px; }
+  .marca small::before, .marca small::after { width: 10px; }
+}
+@media (max-width: 340px) {
+  .marca strong { font-size: 16px; }
+  .marca small { font-size: 7px; letter-spacing: .18em; }
+}

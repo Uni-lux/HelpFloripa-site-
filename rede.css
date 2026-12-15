@@ -4568,3 +4568,20 @@ html:has(> body.com-barra), body.com-barra { overflow-x: clip; }
 .marca-ponte .mp-arte { align-items: center; gap: 6px; }
 .marca-ponte .mp-ic { width: 46px; height: 30px; margin-bottom: 0; }
 .marca-ponte .mp-arte::after { left: 58px; bottom: 2px; height: 1.5px; }
+
+/* Barra de baixo do criador do Flash em celular estreito (14/12/2026): "Compartilhar" saía cortado à direita.
+   As duas partes encolhem juntas e nunca passam da largura da tela. */
+.flash-linha { min-width: 0; }
+.flash-linha > .flash-modos { flex: 0 1 auto; min-width: 0; }
+.flash-linha > .flash-publicar { flex: 0 1 auto; min-width: 0; overflow: hidden; }
+@media (max-width: 420px) {
+  .flash-baixo { padding-left: 8px; padding-right: 8px; }
+  .flash-linha { gap: 8px; }
+  .flash-modos button { padding: 9px 10px; font-size: 13px; gap: 4px; }
+  .flash-publicar { padding: 0 14px; font-size: 14px; gap: 6px; height: 44px; }
+}
+@media (max-width: 350px) {
+  .flash-modos button { padding: 8px 8px; font-size: 12.5px; }
+  .flash-publicar { padding: 0 11px; font-size: 13px; }
+  .flash-publicar b { display: none; }
+}

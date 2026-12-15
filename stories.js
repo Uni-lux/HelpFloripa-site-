@@ -15,7 +15,7 @@ import {
   fotosDoPost, urlSegura, lerResumosEstrelas, escolherLocal as escolherLugar, CORES_FIG, temaFig, comMencoes, uidsMencionados,
   responderNoChat, cartaoRespostaCaixa, fecharFolha, ajudaPublico, votosDaEnquete
 , proteger, ehProtegido
-} from "./rede.js?v=191";
+} from "./rede.js?v=192";
 import { FILTROS, semFiltro, aplicarFiltro, imagemFiltrada, FiltroGL } from "./filtros-foto.js?v=3";
 import { lerPlano, nivelPlano } from "./planos-base.js?v=17";
 import { combinaPublico, leitorDe, temPublico, resumoPublico, publicoParaGravar } from "./publico-alvo.js?v=1";
@@ -26,6 +26,7 @@ import { lerFlashesVisiveis, privacidadeDoFlash } from "./flash-privado.js?v=1";
 import { flashesDoNegocio, avisarFlashNegocio } from "./flash-negocio.js?v=24";
 import { minhaPosicao } from "./perto.js?v=3";
 import { lerFlashTexto, pegarGuardado } from "./flash-direto.js?v=1";
+import { ehVideo, naMemoria, duracaoVideo, subirVideo, erroVideo } from "./video-arquivo.js?v=1";
 import { fimEscolhido, MAX_FLASH_MIN, fimDaEnquete, encerrada, faltaTexto, resultadoFinal, lerContasEnquete } from "./enquetes.js?v=7";
 
 const DIA = 24 * 3600e3;
@@ -2960,8 +2961,9 @@ function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTex
   }, { passive: true });
 
   // ---------- câmera do app ----------
-  async function abrirCamera() {
-    if (!navigator.mediaDevices?.getUserMedia) { escolherArquivo(true); return; }
+  // auto = aberta sozinha ao abrir o criador: se falhar, fica a escolha Câmera/Galeria (sem abrir nada sozinho).
+  async function abrirCamera(auto) {
+    if (!navigator.mediaDevices?.getUserMedia) { if (!auto) escolherArquivo(true); return; }
     pararCamera();
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: virada ? "user" : "environment", width: { ideal: 1920 }, height: { ideal: 1080 } } });
@@ -2979,6 +2981,7 @@ function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTex
     } catch (e) {
       cam = null; palco.classList.remove("abrindo-cam");
       if (e?.name === "NotAllowedError") { try { localStorage.removeItem("hf-cam-ok"); } catch {} }
+      if (auto) return;
       toast(e?.name === "NotAllowedError" ? "Sem permissão para a câmera. Abrindo a câmera do celular." : "Não foi possível abrir a câmera aqui. Abrindo a câmera do celular.");
       escolherArquivo(true);
     }
@@ -3015,7 +3018,7 @@ function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTex
     const im = new Image(); im.className = "flash-foto"; im.alt = "Foto do flash"; im.draggable = false;
     await new Promise((ok, erro) => { im.onload = ok; im.onerror = () => erro(new Error("Não foi possível abrir esta foto. Tente JPG ou PNG.")); im.src = url; });
     if (foto?.startsWith("blob:")) URL.revokeObjectURL(foto);
-    foto = url; img = im; video = null; z = 1; ox = 0; oy = 0;
+    try { video?.el.pause(); } catch {} foto = url; img = im; video = null; z = 1; ox = 0; oy = 0;
     fotoFiltrada.clear(); amostraBase = null; fotoBox.replaceChildren();
     modo = "foto"; pintar();
   }
@@ -3024,18 +3027,20 @@ function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTex
     const inp = document.createElement("input"); inp.type = "file"; inp.accept = comStorage() ? "image/*,video/*" : "image/*";
     if (camera) inp.setAttribute("capture", "environment");
     inp.addEventListener("change", async () => {
-      const arq = inp.files?.[0]; if (!arq) return;
+      let arq = inp.files?.[0]; if (!arq) return;
       try {
-        if (arq.type.startsWith("video/")) {
+        if (ehVideo(arq)) {
           if (!comStorage()) { toast("Vídeo no flash precisa do armazenamento de arquivos ligado."); return; }
-          if (arq.size > 40 * 1024 * 1024) { toast("O vídeo deve ter até 40 MB."); return; }
-          const v = document.createElement("video"); v.preload = "metadata"; v.muted = true; v.loop = true; v.playsInline = true; v.autoplay = true;
-          const url = URL.createObjectURL(arq);
-          const dur = await new Promise((ok) => { v.onloadedmetadata = () => ok(v.duration); v.onerror = () => ok(0); v.src = url; });
+          if (arq.size > 50 * 1024 * 1024) { toast(`O vídeo tem ${(arq.size / 1048576).toFixed(0)} MB. No flash, até 50 MB: grave um trecho menor.`); return; }
+          // Cópia na memória na hora (no Android a permissão de ler o arquivo acaba antes de publicar) e com o tipo certo.
+          arq = await naMemoria(arq);
+          const dur = await duracaoVideo(arq);
           if (dur > 61) { toast(`O vídeo tem ${Math.round(dur)} s. Flash: até 60 segundos.`); return; }
+          const v = document.createElement("video"); v.loop = true; v.playsInline = true; v.autoplay = true; v.src = URL.createObjectURL(arq);
           video = { arq, dur, el: v }; foto = null; img = null;
           textos.splice(0).forEach((t) => t.el.remove());
-          v.play().catch(() => {});
+          // Prévia COM som (como no Instagram); se o navegador não deixar tocar com som, toca sem.
+          v.muted = false; v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
         } else {
           if (!arq.type.startsWith("image/")) { toast("Escolha uma foto."); return; }
           pararCamera();
@@ -3053,6 +3058,7 @@ function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTex
     soltarZoom();
     pararCamera();
     window.removeEventListener("pointermove", moverGesto, true); window.removeEventListener("pointerup", soltarGesto, true); window.removeEventListener("pointercancel", soltarGesto, true);
+    try { video?.el.pause(); } catch {}
     fundo.remove(); document.body.classList.remove("travado"); document.removeEventListener("keydown", tecla); window.removeEventListener("resize", aoRedimensionar); window.visualViewport?.removeEventListener("resize", aoRedimensionar); clearTimeout(tMedir);
     if (foto) URL.revokeObjectURL(foto);
   };
@@ -3356,12 +3362,13 @@ function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTex
     enviando = true; publicar.disabled = true; publicar.classList.add("enviando"); publicar.firstChild.textContent = "Publicando...";
     try {
       if (video && modo !== "texto") {
-        toast("Enviando o vídeo...");
-        const ext = (video.arq.name.split(".").pop() || "mp4").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 5) || "mp4";
-        const r = storageFns.ref(window.firebaseStorage, `stories/${eu.uid}/${Date.now()}.${ext}`);
-        await storageFns.uploadBytes(r, video.arq, { contentType: video.arq.type, cacheControl: "public, max-age=31536000, immutable" });
+        let link;
+        try {
+          link = await subirVideo(storageFns, `stories/${eu.uid}/${Date.now()}`, video.arq, (f) => { publicar.firstChild.textContent = `Enviando ${Math.round(f * 100)}%`; });
+        } catch (e) { const err = new Error(erroVideo(e)); err.amigavel = true; throw err; }
+        publicar.firstChild.textContent = "Publicando...";
         const texto = legenda.value.trim().slice(0, 150);
-        await gravar({ tipo: "video", midia: await storageFns.getDownloadURL(r), duracao: Math.min(60, Math.round(video.dur)), ...(texto ? { texto } : {}), ...camposDestino(), ...(await mencoesParaGravar()) });
+        await gravar({ tipo: "video", midia: link, duracao: Math.max(1, Math.min(60, Math.round(video.dur) || 15)), ...(texto ? { texto } : {}), ...camposDestino(), ...(await mencoesParaGravar()) });
       } else {
         // Texto ou foto: as figurinhas (enquete, perguntas, local, @, fotos por cima, pincel) valem nos dois.
         const arrobasTexto = [];
@@ -3508,8 +3515,12 @@ function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTex
     let jaDeu = false; try { jaDeu = localStorage.getItem("hf-cam-ok") === "1"; } catch {}
     if (jaDeu) palco.classList.add("abrindo-cam");
     setTimeout(semCamera, 5000);
+    // No app do Android (e em navegadores que não respondem à pergunta da permissão) a pergunta volta "prompt" mesmo
+    // com a câmera liberada: se a câmera já abriu antes neste aparelho, abre direto (o sistema não pergunta de novo).
+    const noApp = !!(window.top?.Capacitor?.isNativePlatform?.() || window.Capacitor?.isNativePlatform?.());
+    if (jaDeu || noApp) { palco.classList.add("abrindo-cam"); abrirCamera(true); return; }
     navigator.permissions?.query?.({ name: "camera" }).then((p) => {
-      if (p.state === "granted" && modo === "foto" && !foto && !video) { palco.classList.add("abrindo-cam"); abrirCamera(); }
+      if (p.state === "granted" && modo === "foto" && !foto && !video) { palco.classList.add("abrindo-cam"); abrirCamera(true); }
       else semCamera();
     }).catch(semCamera);
   }
@@ -3666,7 +3677,7 @@ export function configFlash() {
     salvarAparelho: !!c.salvarAparelho,
     arquivo: c.arquivo !== false,                     // guardar os flashes no arquivo depois das 24 h (só você vê)
     cameraDireto: c.cameraDireto !== false,           // abre a câmera do app direto (quando já tem permissão)
-    somVideo: c.somVideo === true,                    // vídeos dos flashes começam com som
+    somVideo: c.somVideo !== false,                    // vídeos dos flashes começam com som (padrão ligado, como no Instagram)
     modoInicial: c.modoInicial === "texto" ? "texto" : "foto", // o criador abre em Foto ou em Texto
     perguntarRascunho: c.perguntarRascunho !== false, // ao sair com algo feito, pergunta se guarda como rascunho
     ondePerfil: c.ondePerfil !== false,               // onde publicar por padrão: seu perfil...

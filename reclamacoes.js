@@ -11,10 +11,10 @@
 // - Sempre com o nome da pessoa, nunca "o negócio".
 // =====================================================
 import { fotoSegura, conferirEmail, emailPendente, MSG_EMAIL } from "./seguranca.js?v=1";
-import { estrelas } from "./avaliacoes.js?v=23";
-import { abrirQueixa, responderQueixa, resolverQueixa, semResposta, MOTIVOS, PRAZO_DIAS } from "./queixas.js?v=24";
-import { NOMES_TIPO, PAGINA_TIPO } from "./vitrine.js?v=111";
-import { docsComValidade, docsPorIds } from "./leituras.js?v=4";
+import { estrelas } from "./avaliacoes.js?v=24";
+import { abrirQueixa, responderQueixa, resolverQueixa, semResposta, MOTIVOS, PRAZO_DIAS } from "./queixas.js?v=25";
+import { NOMES_TIPO, PAGINA_TIPO } from "./vitrine.js?v=112";
+import { docsComValidade, docsPorIds } from "./leituras.js?v=5";
 import { chamarFuncao } from "./funcoes.js?v=3";
 import { lerLocal, noLocal, aoMudarLocal } from "./local-escolhido.js?v=3";
 
