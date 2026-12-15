@@ -886,7 +886,7 @@ function notificar(titulo, corpo, aoClicar) {
   if (config.previaNotificacao === false) corpo = "Nova mensagem";
   if (document.hidden && "Notification" in window && Notification.permission === "granted") {
     try {
-      const n = new Notification(titulo, { body: corpo, icon: "android-chrome-192x192.png", tag: titulo });
+      const n = new Notification(titulo, { body: corpo, icon: "android-chrome-192x192.png?v=3", tag: titulo });
       n.onclick = () => { window.focus(); n.close(); aoClicar?.(); };
       return;
     } catch {}

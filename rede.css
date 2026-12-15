@@ -3901,8 +3901,8 @@ body.modo-lugar .fab-criar { display: none; }
    a ponte na cor dos ícones do topo (--text) e as ondas no azul da marca. Funciona igual no escuro e no claro. */
 .marca-ponte .mp { position: relative; display: block; width: 72px; height: 46px; transition: transform .18s ease; }
 .marca-ponte .mp i { position: absolute; inset: 0; -webkit-mask: var(--m) center / contain no-repeat; mask: var(--m) center / contain no-repeat; }
-.marca-ponte .mp-est { --m: url("logo-ponte-estrutura.webp"); background: var(--text); }
-.marca-ponte .mp-ondas { --m: url("logo-ponte-ondas.webp"); background: linear-gradient(90deg, #4fd2ff, var(--accent, #00adee) 55%, #0087c2); }
+.marca-ponte .mp-est { --m: url("logo-ponte-estrutura.webp?v=3"); background: var(--text); }
+.marca-ponte .mp-ondas { --m: url("logo-ponte-ondas.webp?v=3"); background: linear-gradient(90deg, #4fd2ff, var(--accent, #00adee) 55%, #0087c2); }
 .marca-ponte:active .mp { transform: scale(.92); }
 .marca-ponte:focus-visible { outline: none; }
 .marca-ponte:focus-visible .mp { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 8px; }
@@ -4542,7 +4542,7 @@ html:has(> body.com-barra), body.com-barra { overflow-x: clip; }
    A ponte fica na cor do texto, encostada no "P", e um fio fino continua o tabuleiro dela por baixo da palavra. */
 .marca-ponte .mp-arte { position: relative; display: inline-flex; align-items: flex-end; gap: 3px; padding: 2px 6px 4px; transition: transform .18s ease; }
 .marca-ponte .mp-ic { display: block; flex: none; width: 52px; height: 34px; margin-bottom: 3px; background: var(--text);
-  -webkit-mask: url("logo-ponte-marca.webp") center / contain no-repeat; mask: url("logo-ponte-marca.webp") center / contain no-repeat; }
+  -webkit-mask: url("logo-ponte-marca.webp?v=3") center / contain no-repeat; mask: url("logo-ponte-marca.webp?v=3") center / contain no-repeat; }
 .marca-ponte .mp-arte .marca-diare { padding: 0; font-size: 34px; transition: none; }
 .marca-ponte .mp-arte::after { content: ""; position: absolute; left: 60px; right: 8px; bottom: 5px; height: 1.5px; border-radius: 2px;
   background: linear-gradient(90deg, var(--text), color-mix(in srgb, var(--text) 0%, transparent)); opacity: .55; }

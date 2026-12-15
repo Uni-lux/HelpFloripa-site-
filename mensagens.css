@@ -1783,5 +1783,5 @@ html:has(> body.com-barra), body.com-barra { overflow-x: clip; }
    escuro, escuro no claro) com as ondas em azul — mistura com a página, sem o quadrado. */
 .chat-vazio .cv-ponte { position: relative; display: block; width: 168px; height: 108px; margin: 0 auto 14px; }
 .chat-vazio .cv-ponte i { position: absolute; inset: 0; }
-.chat-vazio .cv-ponte .est { background: var(--text); -webkit-mask: url("logo-ponte-estrutura.webp") center / contain no-repeat; mask: url("logo-ponte-estrutura.webp") center / contain no-repeat; }
-.chat-vazio .cv-ponte .ond { background: linear-gradient(90deg, #00adee, #0087c2); -webkit-mask: url("logo-ponte-ondas.webp") center / contain no-repeat; mask: url("logo-ponte-ondas.webp") center / contain no-repeat; }
+.chat-vazio .cv-ponte .est { background: var(--text); -webkit-mask: url("logo-ponte-estrutura.webp?v=3") center / contain no-repeat; mask: url("logo-ponte-estrutura.webp?v=3") center / contain no-repeat; }
+.chat-vazio .cv-ponte .ond { background: linear-gradient(90deg, #00adee, #0087c2); -webkit-mask: url("logo-ponte-ondas.webp?v=3") center / contain no-repeat; mask: url("logo-ponte-ondas.webp?v=3") center / contain no-repeat; }
