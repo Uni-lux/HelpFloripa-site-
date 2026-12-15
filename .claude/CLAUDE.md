@@ -3539,7 +3539,16 @@ chat da equipe).
   navegador vira "Saída" (`setSinkId`) só com 2+ saídas de som. 5 botões cabem em 360 px. **APK de teste assinado com a
   chave da Play** (workflow decifra a chave também no `teste`; build.gradle `debug` usa `signingConfigs.release` com
   `HF_CHAVE`): instala por cima (só uma desinstalação, a do APK antigo). Testes `t-ligacao-arrastar` (16),
-  `t-ligacao-som.mjs` (17, Capacitor de mentira). **Ligação em grupo: NÃO feita** (proposta como etapa à parte).
+  `t-ligacao-som.mjs` (17, Capacitor de mentira). **Ligação em grupo: NÃO feita** (proposta como etapa à parte; falta ele
+  responder: quantas pessoas (4–6 sem servidor pago), quem pode adicionar, começa de uma conversa ou de uma lista).
+- **Chave fixa do app criada (15/12/2026):** ele rodou o workflow "App Android: criar chave" (run 49615420772) e criou o
+  segredo `ANDROID_CHAVE_CIFRADA` (agora são 3: GOOGLE_SERVICES_JSON, KEYSTORE_SENHA e ANDROID_CHAVE_CIFRADA). Build
+  App Android nº 10 (run 49618224561, branch do PR #286, `HF_CHAVE` lido, sem o aviso "Sem a chave") = APK
+  `help-floripa-teste-10` assinado com a chave da Play: ele desinstala o app antigo UMA última vez e daí em diante tudo
+  instala por cima. Pedido a ele: guardar o `chave-cifrada.txt` e a senha do KEYSTORE_SENHA (sem eles não atualiza na
+  Play). O `gh api` daqui não lê `actions/secrets`, mas dispara workflow (`actions/workflows/app-android.yml/dispatches`
+  com `ref` e `inputs[tipo]`) e lê os registros dos builds. Falta ele testar no celular: arrastar para atender/recusar
+  (também com animações desligadas), botão Alto-falante/Telefone e o volume da 2ª ligação. PR #286 aberto para mesclar.
 - **Para depois (pedido dele em 10/12/2026: "anotar pra depois"):** sugestão 6 = medir o desempenho depois de publicar
   (tempo das funções no console, leituras/gravações por dia, custo da 1ª semana, % "Verificado" do App Check); sugestão 7 =
   ligar pagamento automático (Mercado Pago), notificações com o app fechado (push) e TURN das ligações quando ele tiver os
