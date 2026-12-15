@@ -3485,6 +3485,8 @@ chat da equipe).
   `conferirArquivoEnviado` apaga imagem-bomba (lê 256 KB das imagens) e **limite do dia por conta: 300 arquivos e 2 GB**
   (`servidor_arquivos/{uid}` {dia, n, mb}; equipe fora; registro no painel só no 1º recusado do dia; limpeza de conta apaga).
   Teste `t-video-partes.mjs` (19; precisa de `FUNCOES=1 ./emulador.sh` e ffmpeg; bucket `helpfloripa-61e0d.firebasestorage.app`).
+  **PUBLICADO por ele em 15/12/2026:** PR #284 mesclado, `storage.rules` (`deploy --only storage`) e as funções
+  conferirArquivoEnviado, conferirMensagem e perfil no ar.
 - **Para depois (pedido dele em 10/12/2026: "anotar pra depois"):** sugestão 6 = medir o desempenho depois de publicar
   (tempo das funções no console, leituras/gravações por dia, custo da 1ª semana, % "Verificado" do App Check); sugestão 7 =
   ligar pagamento automático (Mercado Pago), notificações com o app fechado (push) e TURN das ligações quando ele tiver os
