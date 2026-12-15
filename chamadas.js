@@ -10,7 +10,7 @@
 // Cloudflare Realtime TURN, com credenciais de 4 h pedidas à Cloud Function credenciaisTurn (servidoresIce, Etapa C).
 // =====================================================
 import { collection, doc, setDoc, updateDoc, getDoc, onSnapshot, addDoc, query, where, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { TURN_LIGADO, REGIAO_FUNCOES } from "./servidor.js?v=4";
+import { TURN_LIGADO, REGIAO_FUNCOES } from "./servidor.js?v=5";
 import { criarMini } from "./chamada-mini.js?v=3";
 
 // Servidores que ajudam os aparelhos a se acharem (grátis). O TURN vem do servidor (servidoresIce).
@@ -126,6 +126,7 @@ const CSS = `
 .hfl-bt.on i { background: #00adee; color: #fff; }
 .hfl-bt.fim i { background: #e5484d; } .hfl-bt.atender i { background: #22c55e; }
 .hfl-bt[hidden] { display: none; }
+@media (max-width: 400px) { .hfl-bts { gap: 6px; padding-left: 8px; padding-right: 8px; } .hfl-bts .hfl-bt { min-width: 54px; } .hfl-bts .hfl-bt i { width: 52px; height: 52px; } }
 .hfl-bt svg { width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .hfl-bt.fim svg { transform: rotate(135deg); }
 /* Topo sempre em 3 colunas fixas: antes, com o Minimizar escondido (páginas com [hidden]{display:none!important}),
@@ -189,6 +190,8 @@ const SVG = {
   cam: '<rect x="3" y="6" width="13" height="12" rx="2.5"/><path d="M16 10.5l5-3v9l-5-3"/>',
   camOff: '<path d="M3 3l18 18M8 6h5.5A2.5 2.5 0 0116 8.5V11l5-3v9l-3.5-2M16 16v-.5a2.5 2.5 0 01-2.5 2.5h-8A2.5 2.5 0 013 15.5v-7A2.5 2.5 0 015 6.1"/>',
   virar: '<path d="M4 9a8 8 0 0114-3l2 2M20 15a8 8 0 01-14 3l-2-2M20 4v4h-4M4 20v-4h4"/>',
+  alto: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 010 6M18 6.5a7.5 7.5 0 010 11"/>',
+  fone: '<path d="M7 4h4l1.5 4-2 1.3a9 9 0 004.2 4.2L16 11.5l4 1.5v4a2 2 0 01-2 2A14 14 0 015 6a2 2 0 012-2"/>',
   minimizar: '<path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/>',
   cadeado: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/>',
   msg: '<path d="M4 5.5h16v10H9l-5 4z"/>',
@@ -246,7 +249,7 @@ function montarTela({ nome, foto, tipo, recebendo }) {
 }
 
 // Tela de quem RECEBE: Mensagem · Silenciar o toque em cima e, embaixo, a bola para arrastar: direita atende,
-// esquerda recusa (passou de 62% do caminho = vale; menos que isso a bola volta). As pontas também são botões
+// esquerda recusa (passou de 45% do caminho ou jogou o dedo para o lado = vale; menos que isso a bola volta). As pontas também são botões
 // (tocar nelas atende/recusa), para quem usa leitor de tela ou mouse.
 function montarEntrada(tela, { video, aoAtender, aoRecusar, aoMensagem, aoSilenciar }) {
   const caixa = el("div", "hfl-entrada");
@@ -269,14 +272,24 @@ function montarEntrada(tela, { video, aoAtender, aoRecusar, aoMensagem, aoSilenc
   // movimento é ouvido na janela inteira (não se perde se o dedo sair do trilho nem se o navegador recusar a captura) e
   // tem reserva com toque (navegadores antigos). Volta, conclusão e as setas são animadas quadro a quadro
   // (requestAnimationFrame): funcionam mesmo com "remover animações" ligado no celular, que zera transições do CSS.
-  let arr = null, feito = false, xAtual = 0, animando = 0, limpar = () => {};
+  // 15/12/2026 (relato dele: "não funciona como deveria"): a decisão NÃO espera a animação (atende/recusa na hora e a
+  // bola corre depois), vale também o deslize rápido (dedo jogado para o lado), o limite caiu para 45%, o dedo pode
+  // começar em cima das pontas (tocar sem arrastar continua sendo o botão) e "pointercancel" (o celular tomou o gesto)
+  // NUNCA recusa: usa a última posição vista e, se não passou do ponto, a bola só volta. Quadros por
+  // requestAnimationFrame com reserva em setTimeout (rAF parado não trava nada).
+  let arr = null, feito = false, xAtual = 0, animando = 0, limpar = () => {}, passou = 0, semClick = 0;
   trilho.dataset.semDeslizar = ""; tela.t.dataset.semDeslizar = ""; tela.t.dataset.semPuxar = ""; // nem a troca de abas nem o "puxar" pegam esse gesto
+  const LIMITE = .45;
   const max = () => Math.max(40, trilho.clientWidth / 2 - 38);
+  const quadro = (fn) => { let ok = false; const vai = (t) => { if (ok) return; ok = true; fn(t ?? performance.now()); }; requestAnimationFrame(vai); setTimeout(() => vai(performance.now()), 60); };
   const pos = (x) => {
     xAtual = x; bola.style.transform = `translateX(${x}px)`;
     const p = Math.max(-1, Math.min(1, x / max())); trilho.style.setProperty("--p", p.toFixed(3));
     bola.classList.toggle("p-ok", p > .25); bola.classList.toggle("p-fim", p < -.25);
     dE.style.opacity = dD.style.opacity = String(1 - Math.min(1, Math.abs(p) * 2));
+    const lado = p >= LIMITE ? 1 : p <= -LIMITE ? -1 : 0;
+    if (arr && lado && lado !== passou) { try { navigator.vibrate?.(12); } catch {} }
+    if (arr) passou = lado;
   };
   const animar = (de, para, ms, mola, fim) => {
     const id = ++animando, t0 = performance.now();
@@ -286,45 +299,67 @@ function montarEntrada(tela, { video, aoAtender, aoRecusar, aoMensagem, aoSilenc
       // mola: passa um pouco do ponto e volta (como os celulares); senão, suave no fim
       const e = mola ? 1 - Math.cos(k * Math.PI * 2.2) * Math.exp(-5 * k) : 1 - Math.pow(1 - k, 3);
       pos(de + (para - de) * e);
-      if (k < 1) requestAnimationFrame(passo); else { pos(para); fim?.(); }
+      if (k < 1) quadro(passo); else { pos(para); fim?.(); }
     };
-    requestAnimationFrame(passo);
+    quadro(passo);
   };
-  const comecar = (x, id) => {
+  const comecar = (x, id, naPonta) => {
     if (feito) return;
-    animando++; arr = { x0: x - xAtual, id };
+    animando++; passou = 0;
+    arr = { x0: x - xAtual, xi: x, id, naPonta, hist: [[performance.now(), x]] };
     bola.classList.add("mexendo"); trilho.classList.add("segurando");
     try { navigator.vibrate?.(8); } catch {}
   };
-  const mover = (x) => { if (arr) pos(Math.max(-max(), Math.min(max(), x - arr.x0))); };
-  const soltar = (x) => {
+  const mover = (x) => {
     if (!arr) return;
-    const xs = Math.max(-max(), Math.min(max(), x - arr.x0)); arr = null;
-    bola.classList.remove("mexendo"); trilho.classList.remove("segurando");
-    const p = xs / max();
-    if (Math.abs(p) >= .55) {
-      feito = true; try { navigator.vibrate?.(25); } catch {}
-      animar(xs, p > 0 ? max() : -max(), 140, false, () => (p > 0 ? aoAtender : aoRecusar)());
-      return;
-    }
-    animar(xs, 0, 420, true);
+    arr.ultimo = x; const agora = performance.now();
+    arr.hist.push([agora, x]); while (arr.hist.length > 2 && agora - arr.hist[0][0] > 120) arr.hist.shift();
+    if (Math.abs(x - arr.xi) > 6) arr.moveu = true;
+    pos(Math.max(-max(), Math.min(max(), x - arr.x0)));
   };
+  const decidir = (lado) => {
+    feito = true; try { navigator.vibrate?.(25); } catch {}
+    const fn = lado > 0 ? aoAtender : aoRecusar;
+    setTimeout(() => fn(), 0); // na hora, sem esperar a bola chegar
+    animar(xAtual, lado > 0 ? max() : -max(), 140, false);
+  };
+  // cancelado = o sistema tomou o gesto: só vale se já tinha passado do ponto; nunca usa a coordenada do evento.
+  const soltar = (x, cancelado) => {
+    if (!arr) return;
+    const a = arr; arr = null;
+    if (a.moveu || cancelado) semClick = performance.now(); // arrastou a partir da ponta: o click que vem depois não é toque no botão
+    bola.classList.remove("mexendo"); trilho.classList.remove("segurando");
+    if (a.naPonta && !a.moveu && !cancelado) { animar(xAtual, 0, 200, false); return; } // foi só um toque no botão: o click cuida
+    const xf = cancelado || typeof x !== "number" || !isFinite(x) ? xAtual : Math.max(-max(), Math.min(max(), x - a.x0));
+    const p = xf / max();
+    // velocidade nos últimos ~120 ms (px/ms): dedo jogado para o lado também vale
+    const h = a.hist, [t1, x1] = h[0], [t2, x2] = h[h.length - 1];
+    const v = t2 > t1 && performance.now() - t2 < 90 ? (x2 - x1) / (t2 - t1) : 0; // parou antes de soltar = sem impulso
+    if (Math.abs(p) >= LIMITE) return decidir(p > 0 ? 1 : -1);
+    if (!cancelado && Math.abs(v) > .4 && Math.abs(xf) > 28 && Math.sign(v) === Math.sign(xf)) return decidir(v > 0 ? 1 : -1);
+    animar(xf, 0, 420, true);
+  };
+  trilho.addEventListener("click", (e) => { if (feito || performance.now() - semClick < 500) { e.preventDefault(); e.stopPropagation(); } }, true);
   if (window.PointerEvent) {
     trilho.addEventListener("pointerdown", (e) => {
-      if (e.button > 0 || e.target.closest(".hfl-bt")) return; // os botões das pontas continuam sendo toques
-      e.preventDefault(); comecar(e.clientX, e.pointerId);
-      try { trilho.setPointerCapture(e.pointerId); } catch {}
+      if (e.button > 0 || arr) return;
+      const naPonta = !!e.target.closest(".hfl-bt");
+      if (!naPonta) e.preventDefault(); // nas pontas deixa o toque virar click do botão
+      comecar(e.clientX, e.pointerId, naPonta);
+      // nas pontas sem captura: com ela o click iria para o trilho e o botão não funcionaria (o movimento é ouvido na janela)
+      if (!naPonta) try { trilho.setPointerCapture(e.pointerId); } catch {}
     });
     const moveP = (e) => { if (arr && e.pointerId === arr.id) { e.preventDefault(); mover(e.clientX); } };
-    const fimP = (e) => { if (arr && e.pointerId === arr.id) soltar(e.clientX); };
+    const fimP = (e) => { if (arr && e.pointerId === arr.id) soltar(arr.ultimo ?? e.clientX, false); };
+    const cancP = (e) => { if (arr && e.pointerId === arr.id) soltar(null, true); };
     addEventListener("pointermove", moveP, { capture: true, passive: false });
-    addEventListener("pointerup", fimP, true); addEventListener("pointercancel", fimP, true);
-    limpar = () => { removeEventListener("pointermove", moveP, { capture: true }); removeEventListener("pointerup", fimP, true); removeEventListener("pointercancel", fimP, true); };
+    addEventListener("pointerup", fimP, true); addEventListener("pointercancel", cancP, true);
+    limpar = () => { removeEventListener("pointermove", moveP, { capture: true }); removeEventListener("pointerup", fimP, true); removeEventListener("pointercancel", cancP, true); };
   } else {
-    trilho.addEventListener("touchstart", (e) => { if (e.target.closest(".hfl-bt")) return; comecar(e.touches[0].clientX, "t"); }, { passive: true });
+    trilho.addEventListener("touchstart", (e) => { if (arr) return; comecar(e.touches[0].clientX, "t", !!e.target.closest(".hfl-bt")); }, { passive: true });
     trilho.addEventListener("touchmove", (e) => { if (arr) { e.preventDefault(); mover(e.touches[0].clientX); } }, { passive: false });
-    trilho.addEventListener("touchend", (e) => soltar(e.changedTouches[0].clientX));
-    trilho.addEventListener("touchcancel", (e) => soltar(e.changedTouches[0].clientX));
+    trilho.addEventListener("touchend", (e) => soltar(arr?.ultimo ?? e.changedTouches[0].clientX, false));
+    trilho.addEventListener("touchcancel", () => soltar(null, true));
   }
   // Setas que "andam" mostrando para onde arrastar (por quadro: não dependem das animações do sistema).
   let fase = 0;
@@ -520,6 +555,27 @@ function pintarOutro(ctx) {
   ctx.mini?.video(mostra ? ctx.remota : null);
 }
 
+// App do Android: plugin do som das ligações (AudioChamadaPlugin.java). Na rede o Capacitor é o da janela de cima.
+function audioNativo() {
+  try { const c = window.top.Capacitor; if (c?.isNativePlatform?.() && c.Plugins?.AudioChamada) return c.Plugins.AudioChamada; } catch {}
+  try { const c = window.Capacitor; if (c?.isNativePlatform?.() && c.Plugins?.AudioChamada) return c.Plugins.AudioChamada; } catch {}
+  return null;
+}
+async function saidasDeSom() {
+  try { return (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "audiooutput" && d.deviceId !== "communications"); } catch { return []; }
+}
+// Começo da conversa: o app põe o aparelho no modo de chamada (vídeo no alto-falante, voz no fone do celular) e as teclas
+// de volume passam a mexer no volume da ligação. Fim: devolve o modo normal. Sem isso o volume caía na 2ª ligação.
+function iniciarSom(ctx) {
+  const n = audioNativo(); if (!n || ctx.somIniciado) return;
+  ctx.somIniciado = true; ctx.altoLigado = ctx.tipo === "video";
+  n.iniciar({ altoFalante: ctx.altoLigado }).then((r) => { if (r && typeof r.ligado === "boolean") ctx.altoLigado = r.ligado; ctx.pintarAlto?.(); }).catch(() => {});
+}
+function terminarSom(ctx) {
+  if (!ctx.somIniciado) return; ctx.somIniciado = false;
+  try { audioNativo()?.terminar()?.catch?.(() => {}); } catch {}
+}
+
 // Controles durante a chamada: Câmera · Silenciar · Virar (com a câmera ligada) · Encerrar, e Minimizar no topo.
 // O estado (microfone e câmera) vai para o outro lado pelo canal direto.
 function controles(ctx, encerrar) {
@@ -585,7 +641,30 @@ function controles(ctx, encerrar) {
     catch { try { await trocar(frente); } catch {} tela.situacao.dataset.aviso = "Não foi possível trocar de câmera"; setTimeout(() => delete tela.situacao.dataset.aviso, 2500); }
     finally { virando = false; pintar(); }
   });
-  tela.bts.append(cam, mic, virar, botao("fim", "tel", "Encerrar", () => encerrar("encerrada")));
+  // Alto-falante (15/12/2026). No app do Android: plugin AudioChamada (modo de chamada + alto-falante/fone). No navegador:
+  // só aparece quando o aparelho mostra mais de uma saída de som (computador com fone e caixa) e troca entre elas;
+  // o navegador do celular não deixa escolher o alto-falante, então lá o botão não aparece.
+  const nativo = audioNativo();
+  const alto = botao("", "alto", "Alto-falante", async () => {
+    if (nativo) {
+      try { const r = await nativo.altoFalante({ ligado: !ctx.altoLigado }); ctx.altoLigado = !!r?.ligado; }
+      catch { tela.situacao.dataset.aviso = "Não deu para trocar a saída do som"; setTimeout(() => delete tela.situacao.dataset.aviso, 2400); }
+      pintarAlto(); return;
+    }
+    const saidas = await saidasDeSom();
+    if (saidas.length < 2 || !tela.somRemoto.setSinkId) return;
+    const i = (saidas.findIndex((d) => d.deviceId === (tela.somRemoto.sinkId || "default")) + 1) % saidas.length;
+    try { await tela.somRemoto.setSinkId(saidas[i].deviceId); ctx.saidaNome = saidas[i].label || `Saída ${i + 1}`; tela.situacao.dataset.aviso = `Som: ${ctx.saidaNome}`; setTimeout(() => delete tela.situacao.dataset.aviso, 2200); } catch {}
+    pintarAlto();
+  });
+  const pintarAlto = () => {
+    if (nativo) { alto.classList.toggle("on", !!ctx.altoLigado); alto.setAttribute("aria-pressed", ctx.altoLigado ? "true" : "false"); trocarBotao(alto, ctx.altoLigado ? "alto" : "fone", ctx.altoLigado ? "Alto-falante" : "Telefone"); alto.setAttribute("aria-label", ctx.altoLigado ? "Desligar o alto-falante" : "Ligar o alto-falante"); }
+    else trocarBotao(alto, "alto", "Saída");
+  };
+  alto.hidden = !nativo; ctx.pintarAlto = pintarAlto;
+  if (!nativo && tela.somRemoto.setSinkId) saidasDeSom().then((l) => { alto.hidden = l.length < 2; });
+  pintarAlto();
+  tela.bts.append(cam, mic, alto, virar, botao("fim", "tel", "Encerrar", () => encerrar("encerrada")));
   tela.bMin.hidden = false;
   tela.bMin.onclick = () => minimizar(ctx);
   pintar();
@@ -629,6 +708,7 @@ function finalizarLocal(ctx) {
   ctx.pararDoc?.(); ctx.conexao?.pararCand?.();
   try { ctx.conexao?.pc.close(); } catch {}
   ctx.midia?.m?.getTracks().forEach((t) => t.stop());
+  terminarSom(ctx);
   ctx.tela?.t.remove();
   if (atual === ctx) { atual = null; marcarOcupado(false); }
   if (ctx.subiu) { ctx.subiu = false; porCima(false); }
@@ -638,6 +718,7 @@ function finalizarLocal(ctx) {
 function conectou(ctx, inicio) {
   if (ctx.conectado) return; ctx.conectado = true; ctx.inicio = inicio || Date.now();
   ctx.pararCampainha?.(); ctx.tela.t.classList.remove("tocando");
+  iniciarSom(ctx);
   ctx.tela.aviso.textContent = ctx.tipo === "video" ? "" : "Ligação pelo Help Floripa: nada é gravado.";
   const pintar = () => { const s = ctx.tela.situacao; s.textContent = s.dataset.aviso || (ctx.caiu ? "Reconectando…" : relogio(Date.now() - ctx.inicio)); };
   pintar(); ctx.cronometro = setInterval(pintar, 1000);

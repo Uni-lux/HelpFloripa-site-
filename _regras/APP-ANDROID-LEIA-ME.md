@@ -28,6 +28,10 @@ botão não aparecer).
 **2. Testar no celular (APK):** Actions → **App Android** → Run workflow → tipo `teste` → Run. Em ~10 min aparece o
 artefato `help-floripa-teste-N` no fim da página da execução: baixe, abra o .zip e instale o .apk (o Android pede para
 permitir "instalar apps desconhecidos" do navegador/Arquivos). Esse APK é só para testar, não vai para a Play Store.
+Desde 15/12/2026, com os segredos da chave (passo 3) o APK de teste sai assinado com a MESMA chave: o próximo instala
+por cima do anterior, sem desinstalar. Só UMA vez é preciso desinstalar o que foi instalado antes disso (era assinado
+com uma chave diferente a cada vez). Quando o app da Play Store for instalado, desinstale o de teste uma vez (a Play
+assina com a chave dela).
 
 **3. Criar a chave da Play Store (UMA VEZ SÓ):** Actions → **App Android: criar chave** → Run workflow → escreva
 `CRIAR`. Baixe o artefato `chave-cifrada`, abra o `chave-cifrada.txt`, copie o texto todo e crie o segredo

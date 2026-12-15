@@ -13,7 +13,8 @@
 import { C, D, h, ms, toast, avatar, relativo, editarTarefa, nomeEquipe, PAPEIS, modal, registrar } from "./admin-base.js?v=36";
 import { CANAIS, GERAL, canalPorId, convCanal, ehCanal, idCanal, podeEscrever, silenciado, STATUS, protocolosDoTexto } from "./equipe-canais.js?v=2";
 import { PRIORIDADES as PRIO_SUP, prioridadeChamado, situacaoPrazo } from "./suporte-fila.js?v=2";
-import { criarPlayerAudio } from "./audio-ondas.js?v=6";
+import { criarPlayerAudio } from "./audio-ondas.js?v=7";
+import { bip } from "./bip.js?v=1";
 import { escolherApagar, editarTextoHF, verEdicoesHF, janelaHF, horaCurta, noPrazo, tempoRestante, podeMexer } from "./msg-acoes.js?v=2";
 import { limparTexto, ehTrava, AVISO_TRAVA } from "./anti-trava.js?v=1";
 
@@ -237,16 +238,10 @@ function limparApagadasEq(lista) {
 }
 
 // ---------- som de aviso ----------
-let audioCtx = null;
 export function somAtivo() { try { return localStorage.getItem("hf-equipe-som") !== "0"; } catch { return true; } }
 export function tocarSom() {
   if (!somAtivo()) return;
-  if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
-  try {
-    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-    const t = audioCtx.currentTime;
-    [[740, 0], [988, 0.1]].forEach(([f, a]) => { const o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.frequency.value = f; g.gain.setValueAtTime(0.0001, t + a); g.gain.exponentialRampToValueAtTime(0.1, t + a + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + a + 0.18); o.connect(g).connect(audioCtx.destination); o.start(t + a); o.stop(t + a + 0.2); });
-  } catch {}
+  bip([[740, 0], [988, 0.1]], { volume: 0.1 }); // bip.js: fecha o canal depois e fica calado durante ligação
 }
 
 // ---------- texto com @menções destacadas ----------
@@ -463,7 +458,7 @@ export function montarChat(el) {
     if (!ehDm(conv)) return;
     const para = conv.split("_").find((u) => u !== C.eu.uid); if (!para) return;
     const daConv = conv;
-    const { ligar, textoChamada } = await import("./chamadas.js?v=11");
+    const { ligar, textoChamada } = await import("./chamadas.js?v=13");
     const r = await ligar({ para, nome: nomeEquipe(para), foto: D.admins.find((a) => a.id === para)?.foto || "", conv: daConv, tipo: modo });
     if (r.status === "erro") { toast(r.erro); return; }
     postarNaConversa(daConv, `${modo === "video" ? "🎥" : "📞"} ${textoChamada({ modo, resultado: r.status, duracao: r.duracaoSeg })}`);

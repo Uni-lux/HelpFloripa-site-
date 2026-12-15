@@ -21,7 +21,6 @@ const CHAVE_ONDAS = "hf-ondas";
 const CHAVE_VEL = "hf-audio-vel";
 
 let tocando = null; // { audio, parar }
-let ctxAudio = null;
 const ondasMem = new Map();
 
 function lerOndasGuardadas() {
@@ -57,7 +56,6 @@ function ondaProvisoria(chave) {
 
 // Lê o áudio e calcula o volume de cada trecho (RMS), normalizado de 0 a 1.
 async function calcularOnda(url) {
-  ctxAudio = ctxAudio || new (window.AudioContext || window.webkitAudioContext)();
   // data: não passa pelo fetch (a CSP do site não permite): decodifica o base64 aqui mesmo.
   let buf;
   if (String(url).startsWith("data:")) {
@@ -65,7 +63,13 @@ async function calcularOnda(url) {
     const u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
     buf = u8.buffer;
   } else buf = await (await fetch(url)).arrayBuffer();
-  const audio = await new Promise((ok, falha) => { const p = ctxAudio.decodeAudioData(buf, ok, falha); if (p?.then) p.then(ok, falha); });
+  // Só para decodificar: OfflineAudioContext não abre a saída de som do aparelho. Um AudioContext
+  // aberto durante uma ligação faz o Android baixar o volume da chamada (som de mídia × de chamada).
+  const Off = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  const ctx = Off ? new Off(1, 1, 44100) : new (window.AudioContext || window.webkitAudioContext)();
+  let audio;
+  try { audio = await new Promise((ok, falha) => { const p = ctx.decodeAudioData(buf, ok, falha); if (p?.then) p.then(ok, falha); }); }
+  finally { if (!Off) try { ctx.close(); } catch {} }
   const dados = audio.getChannelData(0);
   const passo = Math.max(1, Math.floor(dados.length / BARRAS));
   const picos = [];

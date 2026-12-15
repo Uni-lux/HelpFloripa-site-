@@ -45,6 +45,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(TelaSeguraPlugin.class);
         registerPlugin(BarrasPlugin.class);
         registerPlugin(HFAppPlugin.class);
+        registerPlugin(AudioChamadaPlugin.class); // som das ligações: modo de chamada, alto-falante e volume
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         recuarDasBarras();

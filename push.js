@@ -9,7 +9,7 @@
 // (não precisa da chave PUSH_VAPID). O token vai com tipo "android" e o servidor manda no formato do Android
 // (functions/push.js corpoAndroid); tocar na notificação abre a página (ligarToqueApp, chamado pelo firebase.js).
 // =====================================================
-import { PUSH_VAPID, REGIAO_FUNCOES } from "./servidor.js?v=4";
+import { PUSH_VAPID, REGIAO_FUNCOES } from "./servidor.js?v=5";
 
 export const CATEGORIAS_PUSH = [
   ["mensagens", "Mensagens", "Conversas e pedidos no chat"],
