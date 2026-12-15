@@ -85,7 +85,7 @@ await p.screenshot({ path: "saida/fl-cartao.png" });
 
 // ---------- 5) publicar ----------
 await p.locator(".flash-publicar").tap();
-await p.waitForSelector(".flash-criar", { state: "detached", timeout: 15000 }).catch(() => {});
+await p.waitForSelector(".flash-criar", { state: "detached", timeout: 15000 }).catch(() => {}); await p.waitForSelector(".hf-envio.ok, .hf-envio.erro", { timeout: 60000 }).catch(() => {});
 await p.waitForTimeout(2000);
 const novo = (await db.collection("stories").where("autorId", "==", U.ana).get()).docs.map((d) => ({ id: d.id, ...d.data() }))[0] || {};
 const neg = (novo.toques || []).filter((t) => t.startsWith("n|"));

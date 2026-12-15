@@ -12,7 +12,7 @@
 //   guardadas (até 600, as mais antigas saem primeiro) e aparecem na hora, também sem internet;
 // - o resto (Firestore, vídeos, mapas, fotos de outros sites) não passa por aqui. Os DADOS (publicações, conversas,
 //   perfis) ficam no cache do próprio Firebase no aparelho (IndexedDB).
-const VERSAO = "hf-app-4";
+const VERSAO = "hf-app-5";
 const ARQ = "hf-arq-1";
 const PAG = "hf-pag-1";
 const FOTOS = "hf-fotos-1";
@@ -71,6 +71,23 @@ async function guardarPagina(u, res) {
   await c.put(k, res);
   await aparar(c, MAX_PAG);
 }
+// Sem internet e sem a cópia desta página: (1) a mesma página guardada com outro endereço ("/" = index.html, ou guardada
+// por outro caminho); (2) abrindo o app ou o site (endereço de entrada), vai direto para a casca/início guardados — antes
+// caía em "Você está sem internet" e só o "voltar" mostrava a versão guardada; (3) página nunca aberta: offline.html com
+// atalhos para as páginas já baixadas.
+const ENTRADAS = /^\/(?:index\.html|rede\.html)?$/;
+async function semCopia(u) {
+  const pc = await caches.open(PAG);
+  const alt = await pc.match(u.href, { ignoreSearch: true });
+  if (alt) return alt;
+  if (ENTRADAS.test(u.pathname) || u.searchParams.get("origem") === "app") {
+    for (const p of ["index.html", "rede.html"]) {
+      const alvo = new URL(p, self.location.href);
+      if (alvo.pathname !== u.pathname && await pc.match(chavePagina(alvo))) return Response.redirect(alvo.href + (p === "rede.html" ? "" : u.search), 302);
+    }
+  }
+  return (await caches.match("offline.html", { cacheName: VERSAO })) || Response.error();
+}
 const esperar = (ms) => new Promise((ok) => setTimeout(() => ok(null), ms));
 
 self.addEventListener("fetch", (e) => {
@@ -90,7 +107,7 @@ self.addEventListener("fetch", (e) => {
         return res && (res.ok || res.status === 404) ? res : copia;
       }
       try { return await rede; }
-      catch { return (await caches.match("offline.html", { cacheName: VERSAO })) || Response.error(); }
+      catch { return semCopia(u); }
     })());
     return;
   }

@@ -1,5 +1,5 @@
 // Código da página (saiu de dentro do HTML para ficar guardado no aparelho pelo service worker: a página abre mais rápido).
-import { ehVideo as ehVideoArq, tipoVideo } from "./video-arquivo.js?v=3";
+import { ehVideo as ehVideoArq, tipoVideo } from "./video-arquivo.js?v=4";
 import { TIPOS_SOS, STATUS_SOS, sosVivo, ESPECIES as ESPECIES_PET, textoSemelhanca } from "./alertas-base.js?v=2";
 import { DURACOES as DURACOES_VIVO, compartilharAoVivo, pararCompartilhar, ouvirLocalVivo, encerrado as vivoEncerrado, textoRestante as vivoRestante } from "./local-vivo.js?v=4";
 import { resumoPresente, emojiPresente, STATUS_PRESENTE, TIPOS_PRESENTE, proximoPasso } from "./presentes-base.js?v=2";
@@ -10,8 +10,8 @@ import { definirLeitor, proteger, marcar } from "./protecao.js?v=4";
 import { respostaDoPerfil } from "./servidor.js?v=4";
 import { salvarPerfil } from "./funcoes.js?v=3";
 import { docRapido, docsRapido } from "./rapido.js?v=1";
-import { ligarDeslizarFlash, camadaAberta } from "./deslizar-flash.js?v=13";
-import { ligarPuxar } from "./puxar-atualizar.js?v=8";
+import { ligarDeslizarFlash, camadaAberta } from "./deslizar-flash.js?v=14";
+import { ligarPuxar } from "./puxar-atualizar.js?v=9";
 import { ligarQuadro, casca } from "./quadro-rede.js?v=3";
 import { textoDoFlash, guardarParaAbrir } from "./flash-direto.js?v=1";
 ligarQuadro(); // dentro da rede (rede.html): os itens da barra trocam de aba sem recarregar
@@ -3034,7 +3034,7 @@ const maiusc = (t) => String(t).charAt(0).toUpperCase() + String(t).slice(1);
 let vitrineMod = null;
 function carregarVitrine() {
   if (!document.querySelector("link[data-vitrine]")) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "vitrine.css?v=45"; l.dataset.vitrine = ""; document.head.appendChild(l); }
-  return (vitrineMod ||= import("./vitrine.js?v=114"));
+  return (vitrineMod ||= import("./vitrine.js?v=115"));
 }
 function usarCartaoNaConversa(uid, cartao) {
   document.querySelectorAll(".vt-modal").forEach((m) => m.remove());

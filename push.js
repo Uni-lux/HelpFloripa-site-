@@ -215,3 +215,59 @@ export async function enviarTeste() {
   const fn = f.httpsCallable(fns, "pushTeste");
   return (await fn({})).data;
 }
+
+// ---------- Pedir as notificações logo no começo (15/12/2026) ----------
+// Assim que a pessoa entra (conta aberta), uma vez: no app do Android pede direto a permissão do sistema (como os outros
+// apps); no navegador mostra um cartão "Ative as notificações" com o botão (o navegador só deixa pedir com um toque).
+// Permissão já dada sem o token guardado = liga sozinho. "Agora não" = pergunta de novo em 3 dias, no máximo 3 vezes;
+// bloqueado nas configurações = não insiste. Só uma janela pergunta (na rede.html os quadros dividem a vez).
+const CH_CONVITE = (uid) => "hf-push-convite-" + uid;
+const lerConvite = (uid) => { try { return JSON.parse(localStorage.getItem(CH_CONVITE(uid)) || "{}") || {}; } catch { return {}; } };
+const gravarConvite = (uid, v) => { try { localStorage.setItem(CH_CONVITE(uid), JSON.stringify(v)); } catch {} };
+export async function convidarPush(fb, uid, dados = {}) {
+  try {
+    const t = topo();
+    if (t.__hfPushConvite) return; t.__hfPushConvite = true;
+    // nos testes com o token de mentira, só quando o teste pede (hf-push-convite-teste)
+    if (teste()) { try { if (localStorage.getItem("hf-push-convite-teste") !== "1") return; } catch { return; } }
+    if (/\/(login|cadastre-se|verificar-email|conta|conta-acao|recuperar-senha|admin|offline)\.html/.test(location.pathname)) return;
+    if (dados.pushPref?.ligado === false) return; // desligou de propósito nas Configurações
+    const estado = estadoPush(uid, dados);
+    if (estado === "ligado" || estado === "bloqueado" || estado === "indisponivel" || estado === "instalar") return;
+    const permitido = ehApp() ? permApp() === "granted" : Notification.permission === "granted";
+    if (permitido) { await ativarPush(fb, uid, dados); return; }
+    const c = lerConvite(uid);
+    if ((c.n || 0) >= 3 || Date.now() - (c.em || 0) < 3 * 864e5) return;
+    gravarConvite(uid, { n: (c.n || 0) + 1, em: Date.now() });
+    if (ehApp()) { await ativarPush(fb, uid, dados).catch(() => {}); return; }
+    await new Promise((ok) => setTimeout(ok, 2500));
+    cartaoConvite(async () => ativarPush(fb, uid, dados));
+  } catch (e) { console.warn("[Notificações]", e?.message || e); }
+}
+function cartaoConvite(ativar) {
+  if (document.getElementById("hfPushConvite")) return;
+  const css = document.createElement("style");
+  css.textContent = `#hfPushConvite { position: fixed; left: 50%; bottom: calc(76px + var(--sab, env(safe-area-inset-bottom, 0px))); z-index: 99980; width: min(420px, calc(100vw - 24px));
+  transform: translate(-50%, 24px); opacity: 0; transition: transform .3s ease, opacity .25s; display: grid; grid-template-columns: 44px 1fr; gap: 4px 12px; align-items: center;
+  padding: 14px 14px 12px; border-radius: 20px; background: #111; color: #fff; border: 1px solid rgba(255,255,255,.12); box-shadow: 0 18px 50px -14px rgba(0,0,0,.7);
+  font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+#hfPushConvite.on { transform: translate(-50%, 0); opacity: 1; }
+#hfPushConvite .ic { grid-row: span 2; width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; background: rgba(0,173,238,.14); color: #00adee; }
+#hfPushConvite strong { font-size: 15px; } #hfPushConvite p { margin: 0; color: #a9b6bf; font-size: 13px; }
+#hfPushConvite .bt { grid-column: 1 / -1; display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
+#hfPushConvite button { min-height: 40px; padding: 0 16px; border-radius: 999px; border: 0; font: inherit; font-weight: 700; cursor: pointer; }
+#hfPushConvite .nao { background: transparent; color: #cfd8de; } #hfPushConvite .sim { background: #00adee; color: #001a24; }`;
+  const el = document.createElement("div"); el.id = "hfPushConvite"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "Ativar notificações");
+  el.innerHTML = `<span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span>
+<strong>Ative as notificações</strong><p>Saiba na hora das mensagens, ligações, pedidos e respostas do suporte, mesmo com o site fechado.</p>
+<div class="bt"><button type="button" class="nao">Agora não</button><button type="button" class="sim">Ativar</button></div>`;
+  document.head.appendChild(css); document.body.appendChild(el);
+  requestAnimationFrame(() => el.classList.add("on"));
+  const sair = () => { el.classList.remove("on"); setTimeout(() => { el.remove(); css.remove(); }, 320); };
+  el.querySelector(".nao").addEventListener("click", sair);
+  el.querySelector(".sim").addEventListener("click", async () => {
+    const b = el.querySelector(".sim"); b.disabled = true; b.textContent = "Ativando…";
+    try { await ativar(); } catch (e) { console.warn("[Notificações]", e?.message || e); }
+    sair();
+  });
+}

@@ -99,7 +99,7 @@ await p.locator(".flash-ferr-btn[aria-label='Escrever na foto']").tap(); await p
 await p.keyboard.type("Oi @brunoreparos tudo bem");
 await p.locator(".flash-edtxt .fe-pronto").tap(); await p.waitForTimeout(400);
 await p.locator(".flash-publicar").tap();
-await p.waitForSelector(".flash-criar", { state: "detached", timeout: 15000 }).catch(() => {});
+await p.waitForSelector(".flash-criar", { state: "detached", timeout: 15000 }).catch(() => {}); await p.waitForSelector(".hf-envio.ok, .hf-envio.erro", { timeout: 60000 }).catch(() => {});
 await p.waitForTimeout(1500);
 const meus = (await db.collection("stories").where("autorId", "==", U.ana).get()).docs.map((d) => d.data()).sort((a, b2) => b2.criadoEm.toMillis() - a.criadoEm.toMillis());
 ok((meus[0]?.toques || []).some((x) => x.startsWith(`m|${U.bruno}|`)), "@ escrito no texto vira área tocável (abre o perfil)");
