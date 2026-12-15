@@ -35,6 +35,10 @@ android {
         }
     }
     buildTypes {
+        // APK de teste assinado com a mesma chave (quando o workflow a tem): instala por cima do anterior.
+        debug {
+            if (System.getenv("HF_CHAVE")) signingConfig signingConfigs.release
+        }
         release {
             if (System.getenv("HF_CHAVE")) signingConfig signingConfigs.release
             minifyEnabled true

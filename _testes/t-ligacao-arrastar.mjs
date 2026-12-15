@@ -27,9 +27,9 @@ await bru.click("#btnLigar");
 ok(await esperar(async () => await ana.locator(".hfl .hfl-desliza").isVisible()), "Ana recebe a ligação");
 const tr = await ana.locator(".hfl-desliza").boundingBox(); const cy = tr.y + tr.height / 2, cx = tr.x + tr.width / 2;
 // dedo começa 45 px à direita da bola (antes não pegava) e segue o dedo enquanto arrasta
-await arrastar(cx + 45, cy, 60, 8, false);
+await arrastar(cx + 45, cy, 45, 8, false);
 const meio = await xBola();
-ok(meio > 40, `a bola acompanha o dedo começando fora dela (${Math.round(meio)} px), com animações desligadas`);
+ok(meio > 30, `a bola acompanha o dedo começando fora dela (${Math.round(meio)} px), com animações desligadas`);
 await ana.screenshot({ path: "saida/lig-arrastando.png" });
 await toque("touchEnd");
 await ana.waitForTimeout(700);
@@ -46,5 +46,27 @@ await arrastar(cx - 10, cy, -(tr.width / 2 + 40), 14);
 ok(await esperar(async () => (await ana.locator(".hfl").count()) === 0, 6000), "arrastou para a esquerda (até fora do trilho): recusou");
 const ch = (await db.collection("chamadas").orderBy("criadoEm", "desc").limit(1).get()).docs[0]?.data();
 ok(ch?.status === "recusada", "chamada gravada como recusada");
+
+// 15/12/2026: gesto cancelado pelo celular nunca recusa; deslize rápido vale; começar em cima da ponta também arrasta
+const nova = async (rot) => { await ana.waitForTimeout(2500); await bru.click("#btnLigar"); ok(await esperar(async () => await ana.locator(".hfl .hfl-desliza").isVisible()), rot); await ana.waitForTimeout(400); };
+const ultima = async () => (await db.collection("chamadas").orderBy("criadoEm", "desc").limit(1).get()).docs[0]?.data();
+await nova("3ª ligação");
+await toque("touchStart", cx, cy); for (let i = 1; i <= 6; i++) { await toque("touchMove", cx - i * 6, cy); await ana.waitForTimeout(16); }
+await cdp.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] });
+await ana.waitForTimeout(900);
+ok(await ana.locator(".hfl-desliza").isVisible() && Math.abs(await xBola()) < 2, "gesto cancelado pelo sistema (36 px para a esquerda): NÃO recusa e a bola volta");
+// deslize rápido: 40 px em 3 quadros (abaixo dos 45%, mas com impulso)
+const t0f = Date.now(); await toque("touchStart", cx, cy); for (let i = 1; i <= 3; i++) await toque("touchMove", cx + i * 14, cy); await toque("touchEnd"); console.log("    (deslize levou", Date.now() - t0f, "ms)");
+ok(await esperar(async () => /^\d\d:\d\d$/.test(((await bru.textContent(".hfl-sit").catch(() => "")) || "").trim())), "deslize rápido para a direita (42 px): atendeu");
+await ana.locator(".hfl-bt.fim").click();
+await nova("4ª ligação");
+// começa em cima do botão verde (ponta direita) e arrasta para a esquerda até recusar
+const bOk = await ana.locator(".hfl-desliza .hfl-bt.atender").boundingBox();
+await arrastar(bOk.x + bOk.width / 2, cy, -(tr.width * .8), 16);
+ok(await esperar(async () => (await ana.locator(".hfl").count()) === 0, 6000) && (await ultima())?.status === "recusada", "começou em cima do Atender e arrastou para a esquerda: recusou (sem atender pelo toque)");
+await nova("5ª ligação");
+await ana.locator(".hfl-desliza .hfl-bt.atender").click();
+ok(await esperar(async () => /^\d\d:\d\d$/.test(((await bru.textContent(".hfl-sit").catch(() => "")) || "").trim())), "tocar no botão Atender (sem arrastar) continua atendendo");
+await ana.locator(".hfl-bt.fim").click(); await ana.waitForTimeout(1500);
 ok(!erros.length, "sem erros na página" + (erros.length ? ": " + erros.join(" | ") : ""));
 await Promise.all([A.browser.close(), B.browser.close()]);

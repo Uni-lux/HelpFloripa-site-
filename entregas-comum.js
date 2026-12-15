@@ -1,6 +1,7 @@
 // =====================================================
 // Entregas e corridas: partes usadas pelas duas telas (quem pede e quem leva).
 // =====================================================
+import { bip } from "./bip.js?v=1";
 import { svgIcone } from "./mapa-vivo.js?v=2";
 import { VEICULOS, formatarPlaca } from "./corridas-base.js?v=1";
 import { garantirConversa as criarConversa } from "./conversa-acesso.js?v=1";
@@ -50,20 +51,10 @@ export function iniciais(nome) {
   return ((p[0]?.[0] || "?") + (p.length > 1 ? p[p.length - 1][0] : "")).toUpperCase();
 }
 // Beep curto e vibração (pedido novo, motorista chegou...). Só depois de um toque na página.
-let ctxSom = null;
 export function avisarSom(tipo = "novo") {
   if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return; // vibrar e tocar só depois de um toque
   try { navigator.vibrate?.(tipo === "novo" ? [120, 60, 120] : [200]); } catch {}
-  try {
-    ctxSom = ctxSom || new (window.AudioContext || window.webkitAudioContext)();
-    const t = ctxSom.currentTime;
-    (tipo === "novo" ? [[784, 0], [1046, .12], [1318, .24]] : [[880, 0], [660, .16]]).forEach(([f, a]) => {
-      const o = ctxSom.createOscillator(), g = ctxSom.createGain();
-      o.frequency.value = f; o.type = "sine";
-      g.gain.setValueAtTime(0, t + a); g.gain.linearRampToValueAtTime(.18, t + a + .02); g.gain.exponentialRampToValueAtTime(.001, t + a + .22);
-      o.connect(g).connect(ctxSom.destination); o.start(t + a); o.stop(t + a + .25);
-    });
-  } catch {}
+  bip(tipo === "novo" ? [[784, 0], [1046, .12], [1318, .24]] : [[880, 0], [660, .16]], { volume: .18, dur: .25, linear: true });
 }
 // GPS uma vez (com limite de tempo).
 export function lerGps(ms = 9000) {

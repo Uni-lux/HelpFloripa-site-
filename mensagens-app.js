@@ -19,14 +19,15 @@ ligarDeslizarFlash(); // deslizar para o lado na lista de conversas troca de aba
 import { conferirEmail, emailPendente, MSG_EMAIL, midiaSegura, mostrarAvisoEmail } from "./seguranca.js?v=1";
 import { confirmarHF } from "./confirmar.js?v=7";
 import { relogioDe, ufDe } from "./fuso.js?v=1";
-import { textoChamada, descreverChamada, duracaoTexto } from "./chamadas.js?v=12";
+import { textoChamada, descreverChamada, duracaoTexto } from "./chamadas.js?v=13";
 import { avaliarNegocio, avaliarCliente, estrelas, whatsAvaliacao, TIPOS_NEGOCIO, lerResumos, media, notaTexto } from "./avaliacoes.js?v=24";
 import { buscarPessoas } from "./pessoas.js?v=7";
 import { docComValidade, docsComValidade, docsPorIds } from "./leituras.js?v=5";
 import { codigoPix, tipoChavePix } from "./pix.js?v=1";
 import { semPausados, lerPlano, nivelPlano } from "./planos-base.js?v=17";
 import { comRitmo } from "./ritmo.js?v=4";
-import { criarPlayerAudio } from "./audio-ondas.js?v=6";
+import { criarPlayerAudio } from "./audio-ondas.js?v=7";
+import { bip } from "./bip.js?v=1";
 import { lerConversa, guardarConversa, juntar, maisRecente, FOLGA_MS, CHEIO_MS } from "./cache-msgs.js?v=1";
 import { EMOJI_CATS, buscarEmojis, listaDa, emojisRecentes, usarEmoji, soEmojis } from "./emojis.js?v=1";
 import { NOME_FIG, ehFigurinha, minhasFigurinhas, guardarFigurinha, atualizarFigurinha, apagarFigurinha, usarFigurinha, jaGuardada, pacoteHelp, paraDataUrl, prepararArquivo, criarFigurinha } from "./figurinhas.js?v=2";
@@ -856,26 +857,9 @@ function toast(texto, aoClicar) {
   setTimeout(() => t.remove(), 4500);
 }
 
-let audioCtx = null;
 function tocarSom() {
   if (!config.sons) return;
-  if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return; // o navegador só deixa tocar depois de um toque na página
-  try {
-    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-    const t = audioCtx.currentTime;
-    [[880, 0], [1320, 0.09]].forEach(([freq, atraso]) => {
-      const osc = audioCtx.createOscillator();
-      const ganho = audioCtx.createGain();
-      osc.type = "sine";
-      osc.frequency.value = freq;
-      ganho.gain.setValueAtTime(0.0001, t + atraso);
-      ganho.gain.exponentialRampToValueAtTime(0.12, t + atraso + 0.02);
-      ganho.gain.exponentialRampToValueAtTime(0.0001, t + atraso + 0.18);
-      osc.connect(ganho).connect(audioCtx.destination);
-      osc.start(t + atraso);
-      osc.stop(t + atraso + 0.2);
-    });
-  } catch {}
+  bip([[880, 0], [1320, 0.09]]); // abre, toca e fecha o canal de som (bip.js); calado durante ligação
 }
 
 function notificar(titulo, corpo, aoClicar) {
@@ -4454,7 +4438,7 @@ async function fazerLigacao(modo) {
   if (!ativa?.outroId) return;
   if (bloqueios.meus.has(ativa.outroId) || bloqueios.deles?.has?.(ativa.outroId)) { toast("Não é possível ligar para esta pessoa."); return; }
   const conv = ativa.id;
-  const { ligar } = await import("./chamadas.js?v=12");
+  const { ligar } = await import("./chamadas.js?v=13");
   const r = await ligar({ para: ativa.outroId, nome: ativa.nome, foto: ativa.foto, conv, tipo: modo });
   if (r.status === "erro") { toast(r.erro); return; }
   try { await publicarMensagem(conv, { remetenteId: eu.uid, texto: "", criadoEm: fb.serverTimestamp(), tipoArquivo: "cartao", cartao: { tipo: "chamada", modo, resultado: r.status, duracao: r.duracaoSeg || 0 } }); }

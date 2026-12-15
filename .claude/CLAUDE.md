@@ -3523,6 +3523,23 @@ chat da equipe).
   bloqueado/desligado nas Configurações = não insiste). No navegador só funciona com a `PUSH_VAPID` (ainda vazia) e no app com o
   google-services.json. **Capa padrão sem a foto da ponte** (pedido dele, sem autorização da imagem): `--capa-padrao` (degradê do tema com brilho ciano) no `.pf-capa` e `.ed-capa`; a ponte-help.webp ainda está no Início, no login e na 404 (perguntar). Mensagens: logo da tela vazia = a ponte SEM quadrado (`.cv-ponte`, máscaras logo-ponte-estrutura/ondas: cor do texto + ondas azuis). Testes `t-push-convite.mjs` (5), `t-camera-presa.mjs` (4), `t-sw-rapido` (offline: atalhos e entrada sem cópia).
 - **Chave Web Push ligada (16/12/2026, PR depois do #285, sem regra nova):** chave gerada por ele no Firebase (Cloud Messaging › Certificados push da Web) e posta em `PUSH_VAPID` (servidor.js). Com ela o site oferece as notificações com o site fechado (Configurações › Notificações no celular e o convite do começo). App Android já registrado no Firebase (br.com.helpfloripa.app); falta baixar o `google-services.json` e compilar.
+- **Ligação: arrastar, alto-falante e volume (16/12/2026, PR depois do #286, sem regra nova; app precisa ser compilado de
+  novo):** relato dele. Arrastar para atender/recusar (`montarEntrada` em chamadas.js): decide ao SOLTAR sem esperar a
+  animação (`decidir` chama na hora), limite 45%, deslize rápido vale (> 0,4 px/ms e > 28 px; parou antes de soltar = sem
+  impulso), o dedo pode começar em cima das pontas (sem captura: tocar sem arrastar continua sendo o botão; arrastou = o click
+  depois é ignorado), `pointercancel`/`touchcancel` NUNCA recusa (usa a última posição vista; só vale se já tinha passado do
+  ponto) e os quadros têm reserva em setTimeout (`quadro`). **Volume que caía na 2ª ligação:** canais de som
+  (AudioContext) ficavam abertos para sempre (sons de aviso do chat/rede/painel/entregas e a onda dos áudios) e o Android
+  mistura som de mídia com o da chamada → `bip.js` (abre, toca e FECHA; calado durante ligação, `emLigacao`) usado por
+  mensagens-app/rede/admin-chat/entregas-comum; audio-ondas.js decodifica com OfflineAudioContext. **App:**
+  `AudioChamadaPlugin.java` ("AudioChamada": `iniciar({altoFalante})` = foco do som + MODE_IN_COMMUNICATION + saída +
+  teclas de volume no volume da LIGAÇÃO; `altoFalante({ligado})` → {ligado, fone}; `terminar()` = modo normal) chamado por
+  chamadas.js `iniciarSom` (ao conectar; vídeo começa no alto-falante, voz no fone do celular) e `terminarSom`
+  (`finalizarLocal`). Botão Alto-falante/Telefone nos controles (`audioNativo()` pelo Capacitor da janela de cima); no
+  navegador vira "Saída" (`setSinkId`) só com 2+ saídas de som. 5 botões cabem em 360 px. **APK de teste assinado com a
+  chave da Play** (workflow decifra a chave também no `teste`; build.gradle `debug` usa `signingConfigs.release` com
+  `HF_CHAVE`): instala por cima (só uma desinstalação, a do APK antigo). Testes `t-ligacao-arrastar` (16),
+  `t-ligacao-som.mjs` (17, Capacitor de mentira). **Ligação em grupo: NÃO feita** (proposta como etapa à parte).
 - **Para depois (pedido dele em 10/12/2026: "anotar pra depois"):** sugestão 6 = medir o desempenho depois de publicar
   (tempo das funções no console, leituras/gravações por dia, custo da 1ª semana, % "Verificado" do App Check); sugestão 7 =
   ligar pagamento automático (Mercado Pago), notificações com o app fechado (push) e TURN das ligações quando ele tiver os
