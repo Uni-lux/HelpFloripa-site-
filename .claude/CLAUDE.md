@@ -3536,6 +3536,15 @@ chat da equipe).
   Choreographer com o relógio (funciona com animações desligadas): ponte sobe, ondas entram da esquerda, "HELP FLORIPA" embaixo e um
   brilho passando; sai quando o site carrega (`onPageFinished`, mínimo 1,1 s, máximo 8 s). Enquanto aparece, o plugin Barras guarda
   a cor pedida pelo site (`Abertura.ativa`, `aplicarGuardado`). `t-email-confirmado` confere a logo nova e os temas.
+- **Cadastro em 3 passos e abertura mais calma (15/12/2026, PR depois do #287, sem regra nova):** prints dele. cadastre-se.html
+  no estilo do login: "Criar sua conta", barra de progresso `.cad-progresso` + "Passo N de 3 · …" (`#passoNome`), fieldsets
+  `.cad-passo[data-passo]` 1 Sobre você (nome, @, nascimento, gênero em botões `[data-genero]` com `#genero` hidden) · 2 Contato e
+  cidade (e-mail, telefone, `#cadLocal`) · 3 Senha (senha, confirmar com `#confirmarStatus`, regras num cartão, aceite, nota LGPD);
+  `#continuar`/`#voltarPasso`/`#criar`; cada passo é um passo do histórico (`hfCadPasso`: voltar do celular volta um passo; a seta
+  do topo `#cancelar` também), Enter = Continuar, `problemaNoPasso(n)` confere antes de avançar, o aviso vermelho some ao corrigir,
+  "Já tem uma conta? Entrar" em botão de contorno. Testes que preenchem o cadastro precisam andar pelos passos (`t-perfil-tela`;
+  `t-senha-forte` mostra os 3 de uma vez). Abertura do app: ponte em 1,3 s, ondas 0,6–2 s com borda esfumaçada, nome com as letras se
+  aproximando + a frase, brilho a cada 3,2 s, mínimo 2,7 s e saída em 0,6 s (ele achou a 1ª rápida demais). Teste `t-cadastro-passos.mjs` (29).
 - **Para depois (pedido dele em 10/12/2026: "anotar pra depois"):** sugestão 6 = medir o desempenho depois de publicar
   (tempo das funções no console, leituras/gravações por dia, custo da 1ª semana, % "Verificado" do App Check); sugestão 7 =
   ligar pagamento automático (Mercado Pago), notificações com o app fechado (push) e TURN das ligações quando ele tiver os

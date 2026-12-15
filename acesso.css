@@ -264,3 +264,51 @@ html { -webkit-tap-highlight-color: transparent; }
 :root[data-theme="light"] { --bg: #ffffff; --input: #f4f6f8; }
 :root[data-theme="light"] .caixa-ic input { border-color: #e3e8ec; }
 .marca-hf.no-cartao .mh-ponte { width: 170px; height: 89px; }
+
+/* "Esqueceu a senha?" sem o sublinhado que ficava depois do toque (print do dono, 15/12/2026). */
+.link-esqueci, .link-esqueci:hover { text-decoration: none; }
+
+/* ---------- Cadastro em 3 passos (15/12/2026): mesmo estilo do login ---------- */
+.pg-cadastro .sub { margin-bottom: 18px; }
+.cad-progresso { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0 0 10px; }
+.cad-progresso span { height: 4px; border-radius: 99px; background: color-mix(in srgb, var(--text) 12%, transparent); overflow: hidden; position: relative; }
+.cad-progresso span::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(90deg, #10b8f2, #0087c2);
+  transform: scaleX(0); transform-origin: left; transition: transform .45s cubic-bezier(.2, .8, .2, 1); }
+.cad-progresso span.on::after { transform: scaleX(1); }
+.cad-passo-nome { margin: 0 0 18px; text-align: center; font-size: 12.5px; font-weight: 750; letter-spacing: .6px; text-transform: uppercase; color: var(--accent); }
+.cad-passo { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 16px; }
+.cad-passo.entra-dir { animation: cad-dir .38s cubic-bezier(.2, .8, .2, 1); }
+.cad-passo.entra-esq { animation: cad-esq .38s cubic-bezier(.2, .8, .2, 1); }
+@keyframes cad-dir { from { opacity: 0; transform: translateX(18px); } }
+@keyframes cad-esq { from { opacity: 0; transform: translateX(-18px); } }
+.campo .rotulo { font-size: 13px; color: var(--muted); font-weight: 650; padding-left: 2px; }
+.campo .rotulo em, .campo label em { font-style: normal; font-weight: 500; opacity: .8; }
+.pg-cadastro .campo .ajuda { font-size: 12.5px; padding-left: 2px; line-height: 1.4; }
+/* Gênero em botões (sem a lista do celular). */
+.cad-pilulas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.cad-pilulas button { min-height: 46px; padding: 8px 10px; border-radius: 14px; border: 1px solid var(--line); background: var(--input); color: var(--text);
+  font-weight: 650; font-size: 14px; cursor: pointer; transition: border-color .15s, background .15s, color .15s; }
+:root[data-theme="dark"] .cad-pilulas button { background: #0b1116; border-color: #1c2830; }
+.cad-pilulas button[aria-checked="true"] { border-color: var(--accent) !important; color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent) !important; }
+/* Estado e cidade (endereco.js) no mesmo tamanho dos outros campos. */
+.cad-local { display: grid; gap: 16px; }
+.cad-local label { font-size: 13px; color: var(--muted); font-weight: 650; padding-left: 2px; }
+.cad-local input, .cad-local select { height: 54px; border-radius: 16px; }
+:root[data-theme="dark"] .cad-local input, :root[data-theme="dark"] .cad-local select { background: #0b1116; border-color: #1c2830; }
+.cad-local-nota { margin-top: -6px; font-size: 12.5px; color: var(--muted); line-height: 1.45; padding-left: 2px; }
+/* Senha: regras num cartão discreto. */
+.cad-regras { padding: 14px; border-radius: 16px; background: color-mix(in srgb, var(--text) 4%, transparent); border: 1px solid color-mix(in srgb, var(--text) 8%, transparent); }
+.cad-regras .sf-lista li { font-size: 12.5px; }
+.cad-aceite { padding: 2px 2px 0; font-size: 13.5px; line-height: 1.45; }
+.cad-aceite input { width: 20px; height: 20px; margin-top: 0; }
+.cad-seguro { display: flex; gap: 10px; align-items: flex-start; margin: 0; font-size: 12.5px; color: var(--muted); line-height: 1.45; }
+.cad-seguro svg { color: var(--ok); flex-shrink: 0; margin-top: 1px; }
+.cad-botoes { display: flex; gap: 10px; margin-top: 4px; }
+.cad-botoes .botao { flex: 1; }
+.cad-botoes .botao.contorno { flex: 0 0 34%; }
+.pg-cadastro .marca-hf.no-cartao { margin-bottom: 22px; }
+@media (prefers-reduced-motion: reduce) { .cad-passo.entra-dir, .cad-passo.entra-esq { animation: none; } }
+/* Data: só o ícone do campo (o do navegador fica invisível, mas o toque continua abrindo o calendário). */
+.caixa-ic input[type="date"]::-webkit-calendar-picker-indicator { opacity: 0; cursor: pointer; }
+.pg-cadastro .marca-hf.no-cartao .mh-ponte { width: 132px; height: 69px; }
+.pg-cadastro .marca-hf.no-cartao { margin-bottom: 18px; }

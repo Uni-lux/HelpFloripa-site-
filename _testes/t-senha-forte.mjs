@@ -23,6 +23,8 @@ const erros = [];
 // 2) cadastro
 const p = await A.ctx.newPage(); p.on("pageerror", (e) => erros.push(e.message));
 await p.goto(BASE + "cadastre-se.html"); await p.waitForTimeout(1200);
+// O cadastro é em 3 passos: aqui só importa a lista de regras ao vivo, então os passos ficam todos à mostra.
+await p.evaluate(() => document.querySelectorAll(".cad-passo").forEach((f) => { f.hidden = false; }));
 ok((await p.$$("#senhaRegras li")).length === 7, "cadastro: lista com os 7 requisitos");
 ok((await p.$$("#senhaRegras li.ok, #senhaRegras li.falta")).length === 0, "antes de digitar: nada marcado");
 await p.fill("#nome", "Carla Mendes"); await p.fill("#email", "carla@teste.com");

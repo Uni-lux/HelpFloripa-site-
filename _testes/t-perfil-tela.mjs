@@ -22,12 +22,17 @@ async function cadastrar(nick, email) {
   const { browser, ctx } = await navegador({ mobile: true });
   const p = await ctx.newPage(); p.on("pageerror", (e) => erros.push(e.message));
   await p.goto(BASE + "cadastre-se.html");
-  await p.waitForSelector("#cadLocal select");
+  await p.waitForSelector("#cadLocal select", { state: "attached" });
+  // Cadastro em 3 passos (15/12/2026): Sobre você → Contato e cidade → Senha.
   await p.fill("#nome", "Teresa Lopes"); await p.fill("#nick", nick); await p.dispatchEvent("#nick", "input");
-  await p.fill("#email", email); await p.fill("#telefone", "48999990000"); await p.fill("#nascimento", "1990-05-01");
-  await p.fill("#senha", SENHA); await p.fill("#confirmar", SENHA);
+  await p.evaluate(() => { const i = document.getElementById("nascimento"); i.value = "1990-05-01"; i.dispatchEvent(new Event("input", { bubbles: true })); });
+  await p.waitForFunction(() => /disponível|em uso/.test(document.getElementById("nickStatus").textContent), null, { timeout: 10000 }).catch(() => {});
+  await p.click("#continuar"); await p.waitForSelector("#email", { state: "visible" });
+  await p.fill("#email", email); await p.fill("#telefone", "48999990000");
   await escolherCidade(p, "#cadLocal", "SC", "florian");
-  await p.check("#aceite"); await p.waitForTimeout(1200);
+  await p.click("#continuar"); await p.waitForSelector("#senha", { state: "visible" });
+  await p.fill("#senha", SENHA); await p.fill("#confirmar", SENHA);
+  await p.check("#aceite"); await p.waitForTimeout(600);
   return { browser, p };
 }
 
