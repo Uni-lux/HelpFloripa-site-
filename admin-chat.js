@@ -15,6 +15,7 @@ import { CANAIS, GERAL, canalPorId, convCanal, ehCanal, idCanal, podeEscrever, s
 import { PRIORIDADES as PRIO_SUP, prioridadeChamado, situacaoPrazo } from "./suporte-fila.js?v=2";
 import { criarPlayerAudio } from "./audio-ondas.js?v=6";
 import { escolherApagar, editarTextoHF, verEdicoesHF, janelaHF, horaCurta, noPrazo, tempoRestante, podeMexer } from "./msg-acoes.js?v=2";
+import { limparTexto, ehTrava, AVISO_TRAVA } from "./anti-trava.js?v=1";
 
 const pessoa = (uid) => D.pessoas.get(uid) || { uid, nome: "" };
 const ehDm = (conv) => String(conv || "").includes("_");
@@ -106,6 +107,7 @@ function verFoto(m) {
 // ---------- envio ----------
 async function enviarMensagem(conv, { texto = "", anexo = null, mencoes = [], resposta = null }) {
   const { fb } = C;
+  if (texto && ehTrava(texto)) { const e = new Error(AVISO_TRAVA); e.amigavel = true; throw e; }
   const lote = fb.writeBatch(fb.db);
   const dados = { autorId: C.eu.uid, nome: String(C.nome || "").slice(0, 80), texto: String(texto).slice(0, 2000), em: fb.serverTimestamp() };
   if (mencoes.length) dados.mencoes = [...new Set(mencoes)].slice(0, 10);
@@ -627,6 +629,8 @@ export function montarChat(el) {
   carregarOcultasEq().then(() => { if (el.isConnected) { nos.clear(); pintarChat(); } });
   const nos = new Map(); // chave -> { ass, el }
   function criarBalao(m, junto, t) {
+    const orig = m; // o menu (editar, apagar) recebe a mensagem original: o servidor compara o texto guardado
+    if (m.texto) m = { ...m, texto: limparTexto(m.texto) }; // anti-trava: texto sempre limpo ao mostrar
     const meu = m.autorId === C.eu.uid;
     const p = pessoa(m.autorId);
     const linha = h("div", "eq-linha" + (meu ? " meu" : "") + (junto ? " junto" : "")); if (m.id) linha.dataset.id = m.id;
@@ -699,12 +703,12 @@ export function montarChat(el) {
     }
     // Botão do menu (aparece ao passar o mouse; no celular: toque longo na mensagem).
     const bMenu = h("button", "eq-balao-menu"); bMenu.type = "button"; bMenu.setAttribute("aria-label", "Opções da mensagem"); bMenu.appendChild(ic("seta", 18));
-    bMenu.addEventListener("click", (e) => { e.stopPropagation(); const r = bMenu.getBoundingClientRect(); abrirMenu(m, r.left, r.bottom + 4, meu); });
+    bMenu.addEventListener("click", (e) => { e.stopPropagation(); const r = bMenu.getBoundingClientRect(); abrirMenu(orig, r.left, r.bottom + 4, meu); });
     bm.appendChild(bMenu);
-    bm.addEventListener("contextmenu", (e) => { e.preventDefault(); abrirMenu(m, e.clientX, e.clientY, meu); });
-    bm.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === "ContextMenu") { e.preventDefault(); const r = bm.getBoundingClientRect(); abrirMenu(m, r.left + 12, r.bottom, meu); } });
+    bm.addEventListener("contextmenu", (e) => { e.preventDefault(); abrirMenu(orig, e.clientX, e.clientY, meu); });
+    bm.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === "ContextMenu") { e.preventDefault(); const r = bm.getBoundingClientRect(); abrirMenu(orig, r.left + 12, r.bottom, meu); } });
     let timerToque = null;
-    bm.addEventListener("touchstart", (e) => { const tq = e.touches[0]; timerToque = setTimeout(() => { navigator.vibrate?.(12); abrirMenu(m, tq.clientX, tq.clientY, meu); }, 480); }, { passive: true });
+    bm.addEventListener("touchstart", (e) => { const tq = e.touches[0]; timerToque = setTimeout(() => { navigator.vibrate?.(12); abrirMenu(orig, tq.clientX, tq.clientY, meu); }, 480); }, { passive: true });
     ["touchend", "touchmove", "touchcancel"].forEach((ev) => bm.addEventListener(ev, () => clearTimeout(timerToque), { passive: true }));
     linha.appendChild(bm);
     return linha;

@@ -9,6 +9,7 @@ suporte-fila.js
 presentes-base.js
 agendadas.js
 ritmo.js
+anti-trava.js
 # Segredos e variáveis só do emulador (os de verdade ficam no Secret Manager do Firebase).
 .secret.local
 .env.local

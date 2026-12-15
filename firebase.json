@@ -19,7 +19,8 @@
         "cp suporte-fila.js functions/suporte-fila.js",
         "cp presentes-base.js functions/presentes-base.js",
         "cp agendadas.js functions/agendadas.js",
-        "cp ritmo.js functions/ritmo.js"
+        "cp ritmo.js functions/ritmo.js",
+        "cp anti-trava.js functions/anti-trava.js"
       ]
     }
   ],

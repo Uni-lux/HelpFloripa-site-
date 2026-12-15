@@ -15,7 +15,7 @@ import {
   fotosDoPost, urlSegura, lerResumosEstrelas, escolherLocal as escolherLugar, CORES_FIG, temaFig, comMencoes, uidsMencionados,
   responderNoChat, cartaoRespostaCaixa, fecharFolha, ajudaPublico, votosDaEnquete
 , proteger, ehProtegido
-} from "./rede.js?v=192";
+} from "./rede.js?v=194";
 import { FILTROS, semFiltro, aplicarFiltro, imagemFiltrada, FiltroGL } from "./filtros-foto.js?v=3";
 import { lerPlano, nivelPlano } from "./planos-base.js?v=17";
 import { combinaPublico, leitorDe, temPublico, resumoPublico, publicoParaGravar } from "./publico-alvo.js?v=1";
@@ -23,10 +23,10 @@ import { escolherPublico } from "./publico-tela.js?v=7";
 import { lerLocal } from "./local-escolhido.js?v=3";
 import { comRitmo } from "./ritmo.js?v=4";
 import { lerFlashesVisiveis, privacidadeDoFlash } from "./flash-privado.js?v=1";
-import { flashesDoNegocio, avisarFlashNegocio } from "./flash-negocio.js?v=24";
+import { flashesDoNegocio, avisarFlashNegocio } from "./flash-negocio.js?v=26";
 import { minhaPosicao } from "./perto.js?v=3";
 import { lerFlashTexto, pegarGuardado } from "./flash-direto.js?v=1";
-import { ehVideo, naMemoria, duracaoVideo, subirVideo, erroVideo } from "./video-arquivo.js?v=1";
+import { ehVideo, naMemoria, duracaoVideo, subirVideo, erroVideo, partesDoVideo, comTrecho, ligarTrecho, trechoDe, MAX_PARTES, PARTE_S } from "./video-arquivo.js?v=3";
 import { fimEscolhido, MAX_FLASH_MIN, fimDaEnquete, encerrada, faltaTexto, resultadoFinal, lerContasEnquete } from "./enquetes.js?v=7";
 
 const DIA = 24 * 3600e3;
@@ -764,6 +764,8 @@ export async function compartilharNoFlash(post) {
 // Criar um flash de fora do Diário (o "+" na foto do seu perfil). aoPublicar roda depois de publicar.
 let depoisDePublicar = null;
 export function novoFlash(aoPublicar) { depoisDePublicar = aoPublicar || null; abrirCriador(); }
+// Vídeo escolhido em outro lugar (ex.: vídeo de mais de 1 minuto no Diário): abre o criador já com ele, em partes.
+export function novoFlashComVideo(arq) { depoisDePublicar = null; abrirCriador({ videoArq: arq }); }
 
 // Perfil: anel em volta da foto quando a pessoa tem flash ativo (tocar abre).
 export async function anelNoPerfil(avatar, uid) {
@@ -1152,7 +1154,7 @@ async function abrirRascunhos(aoAbrir, aoMudar = null) {
   pintarL();
 }
 
-function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTexto = "", figuras = [], rascunho = null } = {}) {
+function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTexto = "", figuras = [], rascunho = null, videoArq = null } = {}) {
   const soltarZoom = travarZoom();
   setTimeout(tirarCapa, 120); // a tela preta do feed.html (?repostar= / ?novoFlash=) sai quando o criador já está por cima
   const fundo = el("div", "flash-criar"); fundo.addEventListener("contextmenu", (e) => { if (!e.target.closest("input, textarea")) e.preventDefault(); }); fundo.setAttribute("role", "dialog"); fundo.setAttribute("aria-modal", "true"); fundo.setAttribute("aria-label", "Novo flash");
@@ -1419,7 +1421,16 @@ function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTex
         if (meusNeg.length) ferramentas.prepend(bOnde);
         bFiltros.classList.toggle("on", filtrosAbertos);
         if (filtrosAbertos) { pintarTira(); palco.appendChild(tiraFiltros); }
-      } else { midiaBox.appendChild(video.el); ferramentas.append(bArroba, bTrocar); if (meusNeg.length) ferramentas.prepend(bOnde); }
+      } else {
+        midiaBox.appendChild(video.el); ferramentas.append(bArroba, bTrocar); if (meusNeg.length) ferramentas.prepend(bOnde);
+        // Vídeo de mais de 1 minuto: avisa em quantos flashes ele vai (como no Instagram).
+        if (video.partes.length > 1) {
+          const n = video.partes.length;
+          const p = el("div", "flash-partes"); p.append(icone("reels", "i xs"), el("span", null, `Vai em ${n} flashes de até 1 min`));
+          p.title = video.partes.map(([a, b], i) => `Parte ${i + 1}: ${tempoMinSeg(a)}–${tempoMinSeg(b)}`).join("\n");
+          midiaBox.appendChild(p);
+        }
+      }
       palco.appendChild(legenda);
     } else {
       palco.appendChild(escolher);
@@ -3026,18 +3037,24 @@ function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTex
   function escolherArquivo(camera) {
     const inp = document.createElement("input"); inp.type = "file"; inp.accept = comStorage() ? "image/*,video/*" : "image/*";
     if (camera) inp.setAttribute("capture", "environment");
-    inp.addEventListener("change", async () => {
-      let arq = inp.files?.[0]; if (!arq) return;
+    inp.addEventListener("change", () => usarArquivo(inp.files?.[0]));
+    inp.click();
+  }
+  async function usarArquivo(arq) {
+    if (!arq) return;
       try {
         if (ehVideo(arq)) {
           if (!comStorage()) { toast("Vídeo no flash precisa do armazenamento de arquivos ligado."); return; }
-          if (arq.size > 50 * 1024 * 1024) { toast(`O vídeo tem ${(arq.size / 1048576).toFixed(0)} MB. No flash, até 50 MB: grave um trecho menor.`); return; }
+          if (arq.size > MAX_MB_FLASH * 1024 * 1024) { toast(`O vídeo tem ${(arq.size / 1048576).toFixed(0)} MB. No flash, até ${MAX_MB_FLASH} MB: grave um trecho menor.`); return; }
           // Cópia na memória na hora (no Android a permissão de ler o arquivo acaba antes de publicar) e com o tipo certo.
           arq = await naMemoria(arq);
           const dur = await duracaoVideo(arq);
-          if (dur > 61) { toast(`O vídeo tem ${Math.round(dur)} s. Flash: até 60 segundos.`); return; }
+          // Mais de 1 minuto: vira vários flashes de até 1 min cada (até 10 partes = 10 min), como no Instagram.
+          if (dur > MAX_PARTES * PARTE_S + 3) { toast(`O vídeo tem ${tempoMinSeg(dur)}. No flash, até ${MAX_PARTES} minutos (ele vai em partes de 1 min).`); return; }
+          const partes = partesDoVideo(dur);
+          if (partes.length > 1) toast(`Vídeo de ${tempoMinSeg(dur)}: vai em ${partes.length} flashes de até 1 minuto.`);
           const v = document.createElement("video"); v.loop = true; v.playsInline = true; v.autoplay = true; v.src = URL.createObjectURL(arq);
-          video = { arq, dur, el: v }; foto = null; img = null;
+          video = { arq, dur, partes, el: v }; foto = null; img = null;
           textos.splice(0).forEach((t) => t.el.remove());
           // Prévia COM som (como no Instagram); se o navegador não deixar tocar com som, toca sem.
           v.muted = false; v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
@@ -3050,8 +3067,6 @@ function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTex
         modo = "foto"; pintar();
         if (foto && !sessionStorage.getItem("hf-flash-dica")) { toast("Arraste e use dois dedos para ajustar a foto"); try { sessionStorage.setItem("hf-flash-dica", "1"); } catch {} }
       } catch (e) { toast("Não foi possível abrir: " + erroAmigavel(e)); }
-    });
-    inp.click();
   }
 
   const fechar = () => {
@@ -3365,10 +3380,28 @@ function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTex
         let link;
         try {
           link = await subirVideo(storageFns, `stories/${eu.uid}/${Date.now()}`, video.arq, (f) => { publicar.firstChild.textContent = `Enviando ${Math.round(f * 100)}%`; });
-        } catch (e) { const err = new Error(erroVideo(e)); err.amigavel = true; throw err; }
+        } catch (e) {
+          // Até a regra nova do Storage (200 MB na pasta do Flash) ser publicada, vídeo acima de 50 MB é recusado.
+          const grande = video.arq.size > 50 * 1024 * 1024 && String(e?.code || "").includes("unauthorized");
+          const err = new Error(grande ? "Vídeo acima de 50 MB ainda não passa no flash (V2). Grave um trecho menor ou com qualidade menor." : erroVideo(e)); err.amigavel = true; throw err;
+        }
         publicar.firstChild.textContent = "Publicando...";
         const texto = legenda.value.trim().slice(0, 150);
-        await gravar({ tipo: "video", midia: link, duracao: Math.max(1, Math.min(60, Math.round(video.dur) || 15)), ...(texto ? { texto } : {}), ...camposDestino(), ...(await mencoesParaGravar()) });
+        const mencoes = await mencoesParaGravar();
+        const partes = video.partes || [[0, video.dur]];
+        if (partes.length < 2) {
+          await gravar({ tipo: "video", midia: link, duracao: Math.max(1, Math.min(60, Math.round(video.dur) || 15)), ...(texto ? { texto } : {}), ...camposDestino(), ...mencoes });
+        } else {
+          // O vídeo subiu UMA vez; cada flash aponta para o seu trecho (video-arquivo.js), na ordem. Legenda e lugar
+          // valem em todas; as menções vão na 1ª (a pessoa recebe um aviso só).
+          for (let i = 0; i < partes.length; i++) {
+            const [a, b] = partes[i];
+            publicar.firstChild.textContent = `Publicando ${i + 1} de ${partes.length}...`;
+            await gravar({ tipo: "video", midia: comTrecho(link, a, b, i, partes.length), duracao: Math.max(1, Math.min(60, Math.round(b - a))),
+              ...(texto ? { texto } : {}), ...camposDestino(), ...(i === 0 ? mencoes : {}) },
+            { aviso: i === partes.length - 1 ? `⚡ Vídeo publicado em ${partes.length} flashes! Ficam 24 horas.` : false });
+          }
+        }
       } else {
         // Texto ou foto: as figurinhas (enquete, perguntas, local, @, fotos por cima, pincel) valem nos dois.
         const arrobasTexto = [];
@@ -3510,6 +3543,7 @@ function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTex
   // Câmera já liberada antes: abre direto nela (como Instagram e TikTok). Sem permissão: fica a escolha Câmera/Galeria.
   // Câmera direto: enquanto ela liga, o cartão fica escuro com "Abrindo a câmera" (antes aparecia por 1 s a tela de
   // escolher Câmera/Galeria e só depois a câmera).
+  if (videoArq) { usarArquivo(videoArq); return; } // veio com o vídeo pronto (Diário: vídeo de mais de 1 minuto)
   const semCamera = () => { palco.classList.remove("abrindo-cam"); };
   if (configFlash().cameraDireto && modo === "foto" && !foto && !video && navigator.mediaDevices?.getUserMedia) {
     let jaDeu = false; try { jaDeu = localStorage.getItem("hf-cam-ok") === "1"; } catch {}
@@ -3600,7 +3634,11 @@ function apagarFlashDoc(id) {
   fb.deleteDoc(fb.doc(fb.db, "stories_restritos", id)).catch(() => {});
   return fb.deleteDoc(fb.doc(fb.db, "stories", id));
 }
-async function gravar(extraCom, { imagem = null } = {}) {
+// "1:05", "3:00" (minutos:segundos)
+const tempoMinSeg = (seg) => { const t = Math.round(Number(seg) || 0); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; };
+const MAX_MB_FLASH = 200; // vídeo longo (até 10 min) sobe uma vez só; a regra do Storage da pasta stories aceita até 200 MB
+
+async function gravar(extraCom, { imagem = null, aviso = null } = {}) {
   const cfg = configFlash();
   const { _publico, ...extra } = extraCom;
   const amigos = _publico === "amigos" && cfg.amigos.length > 0;
@@ -3633,7 +3671,7 @@ async function gravar(extraCom, { imagem = null } = {}) {
       : eraTeste ? "O teste foi como enquete: ele passa a funcionar depois da publicação das regras novas." : "Algumas figurinhas ficam tocáveis depois da publicação das regras novas."), 2600);
   }
   avisarFlashNegocio(extra.negocios);
-  toast(amigos ? "⚡ Flash publicado para os Amigos próximos." : extra.negocios?.length ? `⚡ Flash publicado${extra.perfil === false ? " só" : ""} ${extra.negocios.length === 1 ? "no perfil do negócio" : `em ${extra.negocios.length} perfis de negócio`}${extra.perfil === false ? "" : " e no seu perfil"}! Fica 24 horas.` : "⚡ Flash publicado! Fica 24 horas.");
+  if (aviso) toast(aviso); else if (aviso === false) {} else toast(amigos ? "⚡ Flash publicado para os Amigos próximos." : extra.negocios?.length ? `⚡ Flash publicado${extra.perfil === false ? " só" : ""} ${extra.negocios.length === 1 ? "no perfil do negócio" : `em ${extra.negocios.length} perfis de negócio`}${extra.perfil === false ? "" : " e no seu perfil"}! Fica 24 horas.` : "⚡ Flash publicado! Fica 24 horas.");
   // Quem foi mencionado recebe uma mensagem (como no Instagram).
   (extra.mencoes || []).forEach((u) => mandarMensagem(u, msgFlash({ id: ref.id, autorId: eu.uid, nome: dados.nome }, "mencao"), "Mencionou você no flash").catch(() => {}));
   // Salvar no aparelho (Configurações do Flash).
@@ -4230,6 +4268,8 @@ function abrirVisor(uidInicial, { so = false, aoFechar = null, comecarEm = null,
     }).catch(() => { nome.textContent = negocio?.nome || s.nome || "Usuário"; });
     // Destaque e arquivo: a data do flash ("12 out"); no ar: há quanto tempo ("3 h").
     quando.textContent = destaque || !ativo(s) ? dataCurta(ms(s.criadoEm)) : tempoRelativo(new Date(ms(s.criadoEm) || Date.now()));
+    // Vídeo longo dividido: "· parte 2 de 3" junto do horário.
+    { const tr = s.tipo === "video" ? trechoDe(s.midia) : null; if (tr?.total > 1) quando.textContent += ` · parte ${tr.parte} de ${tr.total}`; }
     palco.replaceChildren();
     // Legenda com @ e # tocáveis (abrem o perfil e a hashtag).
     comMencoes(legenda, s.texto || "", irParaPerfil); legenda.hidden = !s.texto;
@@ -4520,9 +4560,10 @@ function abrirVisor(uidInicial, { so = false, aoFechar = null, comecarEm = null,
     }
     bSom.hidden = s.tipo !== "video";
     if (s.tipo === "video") {
-      video = document.createElement("video"); video.src = s.midia; video.playsInline = true; video.autoplay = true; video.muted = somDesligado;
-      video.addEventListener("ended", proximo);
-      video.addEventListener("loadedmetadata", () => animarBarra((video.duration || 15) * 1000));
+      const v = video = document.createElement("video"); video.src = s.midia; video.playsInline = true; video.autoplay = true; video.muted = somDesligado;
+      // Vídeo longo dividido em partes (video-arquivo.js): toca só o trecho desta parte e a barra conta só ele.
+      trechoAtual = ligarTrecho(v, s.midia, () => { if (video === v) proximo(); });
+      video.addEventListener("loadedmetadata", () => { if (video === v) animarBarra(trechoAtual.duracao() * 1000 || 15000); });
       video.play().catch(() => { video.muted = somDesligado = true; pintarSom(); video.play().catch(() => {}); });
       pintarSom();
       palco.appendChild(video);
@@ -4549,7 +4590,7 @@ function abrirVisor(uidInicial, { so = false, aoFechar = null, comecarEm = null,
   bSom.addEventListener("click", (e) => { e.stopPropagation(); somDesligado = !somDesligado; if (video) video.muted = somDesligado; pintarSom(); });
   // A barra do tempo anda quadro a quadro (requestAnimationFrame), e não por animação do CSS: assim ela aparece mesmo
   // com "remover animações" ligado no celular (o site desliga as transições nesse caso).
-  let rafBarra = 0, durAtual = 1;
+  let rafBarra = 0, durAtual = 1, trechoAtual = null;
   function animarBarra(dur) {
     cancelAnimationFrame(rafBarra);
     durAtual = Math.max(1, dur);
@@ -4557,7 +4598,7 @@ function abrirVisor(uidInicial, { so = false, aoFechar = null, comecarEm = null,
     i.style.transition = "none";
     const passo = () => {
       if (fechado || !i.isConnected) return;
-      const f = video ? (video.duration ? video.currentTime / video.duration : 0)
+      const f = video ? (trechoAtual ? trechoAtual.fracao() : video.duration ? video.currentTime / video.duration : 0)
         : 1 - Math.max(0, pausado ? restante : restante - (Date.now() - inicio)) / durAtual;
       i.style.width = Math.min(100, Math.max(0, f * 100)) + "%";
       rafBarra = requestAnimationFrame(passo);

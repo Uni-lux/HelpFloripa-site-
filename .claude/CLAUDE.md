@@ -3467,6 +3467,24 @@ chat da equipe).
   0,35 s igual, nenhum "primary lease"; offline Diário e Perfil abrem). `docsPorIds` não anota "não existe" com resposta da
   cópia; contagem de seguidores guardada no aparelho. Testes: `nav.mjs` liga `--disable-features=LocalNetworkAccessChecks`
   (página vinda do service worker bloqueava o emulador em 127.0.0.1), `t-sw-rapido.mjs` (offline), `_testes/_medir-rede2.mjs`.
+- **Vídeo em partes, Diário até 5 min, anti-trava e limite de arquivos (15/12/2026, PR depois do #283, sem regra do
+  Firestore nova; MUDA storage.rules — publicar no console; funções conferirArquivoEnviado, conferirMensagem e perfil
+  precisam de deploy):** pedido dele. **Flash:** vídeo de mais de 1 min vira vários flashes de até 1 min (até 10 = 10 min,
+  200 MB): o arquivo sobe UMA vez e cada flash grava `midia` = link + `#t=início,fim&parte=N-T` (fragmento de mídia do W3C;
+  não vai ao servidor, a regra do `midia` e `duracao ≤ 60` não mudam). `video-arquivo.js`: `partesDoVideo`, `comTrecho`,
+  `trechoDe`, `ligarTrecho(v, url, aoFim)` (começa no início, para no fim e chama `aoFim`, fração da barra) usado no visor
+  (stories.js) e no flash-negocio.js; "· parte 2 de 3" junto do horário; criador mostra `.flash-partes` "Vai em N flashes";
+  menções só na 1ª parte; `gravar(..., { aviso })`. **Diário:** vídeo até **5 min** e 200 MB (`MAX_VIDEO_DIARIO`); mais
+  que isso pergunta e abre o criador do Flash com o vídeo (`window.__hfFlashComVideo` → `novoFlashComVideo`). storage.rules:
+  `diario` e `stories` com `video(200)`. **Anti-trava** (`anti-trava.js`, sem deps, copiado para functions/ no predeploy e
+  no emulador.sh): `limparTexto` (tira controles de direção e invisíveis, no máx. 3 sinais por letra, ZWJ repetido, tags
+  longas, quebras de linha > 200), `ehTrava` (quem envia: mensagem recusada com `AVISO_TRAVA`), `dimensoesImagem`/
+  `imagemPerigosa` (> 20000 px de lado ou > 210 MP) e `arquivoPerigoso`. Ligado: Mensagens (enviar, editar não, mostrar
+  `criarLinhaMensagem`, `nomeCurto`, `previaLista`, anexo de imagem), chat da equipe, Diário (publicar/editar, comentários,
+  `comMencoes`, `nomeCurto`, título). Servidor: `conferirMensagem` limpa o texto (`limpaServ: true`), `perfil` limpa nome/bio,
+  `conferirArquivoEnviado` apaga imagem-bomba (lê 256 KB das imagens) e **limite do dia por conta: 300 arquivos e 2 GB**
+  (`servidor_arquivos/{uid}` {dia, n, mb}; equipe fora; registro no painel só no 1º recusado do dia; limpeza de conta apaga).
+  Teste `t-video-partes.mjs` (19; precisa de `FUNCOES=1 ./emulador.sh` e ffmpeg; bucket `helpfloripa-61e0d.firebasestorage.app`).
 - **Para depois (pedido dele em 10/12/2026: "anotar pra depois"):** sugestão 6 = medir o desempenho depois de publicar
   (tempo das funções no console, leituras/gravações por dia, custo da 1ª semana, % "Verificado" do App Check); sugestão 7 =
   ligar pagamento automático (Mercado Pago), notificações com o app fechado (push) e TURN das ligações quando ele tiver os

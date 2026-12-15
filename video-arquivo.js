@@ -63,8 +63,66 @@ export async function subirVideo(st, caminhoSemExt, arq, aoAndar) {
 export function erroVideo(e) {
   if (e?.amigavel) return e.message;
   const c = String(e?.code || "");
-  if (c.includes("unauthorized")) return "O envio do vídeo foi recusado (V2). Confirme o seu e-mail e confira se o vídeo tem até 50 MB.";
+  if (c.includes("unauthorized")) return "O envio do vídeo foi recusado (V2). Confirme o seu e-mail e confira o tamanho do vídeo (nas Mensagens até 50 MB; no Diário e no Flash até 200 MB).";
   if (c.includes("retry-limit") || c.includes("network") || c.includes("canceled")) return "A internet caiu durante o envio do vídeo (V3). Tente de novo com uma conexão melhor.";
   if (c.includes("quota")) return "O envio de vídeos está indisponível agora (V4). Tente mais tarde.";
   return "Não foi possível enviar o vídeo (V5" + (c ? ": " + c.replace("storage/", "") : "") + ").";
+}
+
+// =====================================================
+// Vídeo longo em partes de até 1 minuto (como os stories do Instagram), 15/12/2026.
+// Sem cortar o arquivo de verdade (no celular isso levaria o tempo do vídeo inteiro): o vídeo sobe UMA vez e cada
+// flash aponta para o seu trecho com o fragmento padrão de mídia "#t=início,fim" (W3C Media Fragments), mais a
+// marca "&parte=2-3". O fragmento não vai para o servidor, então as regras (link do Storage, duração até 60 s) ficam
+// iguais. O visor também segue o trecho por conta própria (`ligarTrecho`), para não depender do navegador.
+// =====================================================
+export const PARTE_S = 60;
+export const MAX_PARTES = 10;
+
+// Trechos [início, fim] em segundos. Sobra pequena no fim (< 3 s) entra na parte anterior (até 63 s não divide).
+export function partesDoVideo(dur) {
+  const d = Number(dur) || 0;
+  if (d <= PARTE_S + 3) return [[0, d]];
+  const p = [];
+  for (let ini = 0; ini < d && p.length < MAX_PARTES; ini += PARTE_S) p.push([ini, Math.min(d, ini + PARTE_S)]);
+  const ult = p[p.length - 1];
+  if (p.length > 1 && ult[1] - ult[0] < 3 && ult[1] >= d) { p.pop(); p[p.length - 1][1] = d; }
+  // no limite de partes, a sobra pequena (até 3 s) entra na última (antes ficava de fora)
+  else if (ult[1] < d && d - ult[1] <= 3) ult[1] = d;
+  return p;
+}
+
+const num = (n) => String(Math.round(n * 100) / 100);
+export const comTrecho = (url, ini, fim, i, n) => `${String(url).split("#")[0]}#t=${num(ini)},${num(fim)}&parte=${i + 1}-${n}`;
+
+// { ini, fim, parte, total } do link com trecho (null = vídeo inteiro).
+export function trechoDe(url) {
+  const h = String(url || "").split("#")[1]; if (!h) return null;
+  const t = /(?:^|&)t=([\d.]+),([\d.]+)/.exec(h); if (!t) return null;
+  const ini = Number(t[1]), fim = Number(t[2]); if (!(fim > ini)) return null;
+  const p = /(?:^|&)parte=(\d+)-(\d+)/.exec(h);
+  return { ini, fim, parte: p ? Number(p[1]) : 0, total: p ? Number(p[2]) : 0 };
+}
+
+// Faz o <video> tocar só o trecho: começa no início, para no fim e chama `aoFim`. Devolve a fração andada (0–1).
+export function ligarTrecho(v, url, aoFim) {
+  const tr = trechoDe(url);
+  if (!tr) {
+    v.addEventListener("ended", () => aoFim?.());
+    return { trecho: null, fracao: () => (v.duration ? v.currentTime / v.duration : 0), duracao: () => v.duration || 0 };
+  }
+  let acabou = false;
+  const fimReal = () => Math.min(tr.fim, Number.isFinite(v.duration) && v.duration > 0 ? v.duration : tr.fim);
+  const acertar = () => { if (v.currentTime < tr.ini - 0.25 || v.currentTime > fimReal()) { try { v.currentTime = tr.ini; } catch {} } };
+  v.addEventListener("loadedmetadata", acertar);
+  const conferir = () => { if (!acabou && v.currentTime >= fimReal() - 0.08) { acabou = true; try { v.pause(); } catch {} aoFim?.(); } };
+  v.addEventListener("timeupdate", conferir);
+  v.addEventListener("ended", () => { if (!acabou) { acabou = true; aoFim?.(); } });
+  // o navegador pausa sozinho no fim do fragmento ("#t=a,b") sem disparar "ended"
+  v.addEventListener("pause", () => { if (v.currentTime >= fimReal() - 0.3) conferir(); });
+  return {
+    trecho: tr,
+    fracao: () => Math.min(1, Math.max(0, (v.currentTime - tr.ini) / Math.max(0.1, fimReal() - tr.ini))),
+    duracao: () => Math.max(0.1, fimReal() - tr.ini)
+  };
 }

@@ -13,10 +13,13 @@
 import { HttpsError } from "firebase-functions/v2/https";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
 
+import { limparTexto } from "./anti-trava.js";
+
 const erro = (codigo, texto) => new HttpsError(codigo, texto);
-const txt = (v, n) => String(v ?? "").replace(/[\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
+// anti-trava.js: nome e bio sem os caracteres feitos para travar (empilhados, invisíveis, direção do texto)
+const txt = (v, n) => String(limparTexto(String(v ?? ""))).replace(/[\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
 // Bio guarda as quebras de linha (no máximo 2 seguidas).
-const bioTxt = (v) => String(v ?? "").replace(/\r/g, "").replace(/[\u0000-\u0009\u000b-\u001f]/g, " ").replace(/[ \t]+/g, " ")
+const bioTxt = (v) => String(limparTexto(String(v ?? ""))).replace(/\r/g, "").replace(/[\u0000-\u0009\u000b-\u001f]/g, " ").replace(/[ \t]+/g, " ")
   .replace(/\n{3,}/g, "\n\n").trim().slice(0, 400);
 const ms = (t) => t?.toMillis?.() ?? (typeof t === "number" ? t : 0);
 const UFS = { RO: 11, AC: 12, AM: 13, RR: 14, PA: 15, AP: 16, TO: 17, MA: 21, PI: 22, CE: 23, RN: 24, PB: 25, PE: 26, AL: 27, SE: 28, BA: 29,

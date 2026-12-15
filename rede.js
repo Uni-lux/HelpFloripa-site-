@@ -36,7 +36,8 @@ import "./fotos-suaves.js?v=1"; // fotos entram suaves
 import { formatarTexto, organizarHashtags, hashtagsDe, limparTitulo, partesDoTexto, MAX_TITULO, MAX_TAGS, MAX_TAG_LEN } from "./texto-pub.js?v=3";
 import { modelosDe, layoutDe, desenhoModelo, abrirVisorFotos } from "./pub-modelos.js?v=1";
 import { criarPlayerAudio } from "./audio-ondas.js?v=6";
-import { naMemoria, duracaoVideo, subirVideo, erroVideo } from "./video-arquivo.js?v=1";
+import { naMemoria, duracaoVideo, subirVideo, erroVideo, partesDoVideo, MAX_PARTES, PARTE_S } from "./video-arquivo.js?v=3";
+import { limparTexto, ehTrava, AVISO_TRAVA } from "./anti-trava.js?v=1";
 
 // ---------- ícones ----------
 const SIMBOLOS = `<symbol id="i-casa" viewBox="0 0 24 24"><path d="M4 10.5L12 4l8 6.5V19a1.5 1.5 0 01-1.5 1.5H15v-6h-6v6H5.5A1.5 1.5 0 014 19z"/></symbol>
@@ -650,7 +651,7 @@ export function botaoSeguir(uid, { meSegue = false, mini = true } = {}) {
 }
 // Nome e sobrenome em listas e publicações (17/11/2026, pedido dele): "Bianca suelane da Silva Dantas" → "Bianca Dantas".
 // O nome inteiro continua no perfil e no title (passar o dedo/mouse mostra).
-export const nomeCurto = (n) => { const ps = String(n || "").trim().split(/\s+/).filter(Boolean); return ps.length <= 2 ? ps.join(" ") : `${ps[0]} ${ps[ps.length - 1]}`; };
+export const nomeCurto = (n) => { const ps = String(limparTexto(n) || "").trim().split(/\s+/).filter(Boolean); return ps.length <= 2 ? ps.join(" ") : `${ps[0]} ${ps[ps.length - 1]}`; };
 export function linhaPessoa({ uid, nome, foto, sub, quando, nova, meSegue, aoClicar, semSeguir, acoes }) {
   const l = document.createElement("div");
   l.className = "linha" + (nova ? " nova" : "");
@@ -1667,7 +1668,7 @@ export async function verRespostasCaixa(item, alvo, aoMudar) {
       acao("chat", "Responder", () => responderNoChat(r.uid, cartaoRespostaCaixa(item.caixa, r, alvo)));
     }
     // Pôr a resposta no seu flash (como no Instagram): pergunta + resposta, sem o nome de quem respondeu.
-    acao("raio", "No flash", () => import("./stories.js?v=164").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
+    acao("raio", "No flash", () => import("./stories.js?v=166").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
     acao("lixo", "Apagar", async () => {
       if (!(await confirmarHF({ titulo: "Apagar esta resposta?", texto: "Ela some da sua caixa de perguntas.", ok: "Apagar", icone: "lixo" }))) return;
       try { await fb.deleteDoc(fb.doc(fb.db, "caixa_respostas", r.id)); todas = todas.filter((x) => x.id !== r.id); pintarNums(); pintarLista(); aoMudar?.(); } catch (e) { toast("Não foi possível apagar: " + erroAmigavel(e)); }
@@ -2375,6 +2376,7 @@ export function montarComentarios(alvo, post, { aoMudar } = {}) {
       ok.addEventListener("click", async () => {
         const novo = ed.value.trim();
         if (!novo && !c.midia && !c.enquete) { ed.focus(); return; }
+        if (ehTrava(novo)) { toast(AVISO_TRAVA); return; }
         ok.disabled = true;
         try { await fb.updateDoc(fb.doc(fb.db, "comentarios", c.id), { texto: novo, editadoEm: fb.serverTimestamp() }); toast("Comentário editado"); pintar(); }
         catch (e) { toast("Não foi possível salvar: " + erroAmigavel(e)); ok.disabled = false; }
@@ -2452,6 +2454,7 @@ export function montarComentarios(alvo, post, { aoMudar } = {}) {
     e.preventDefault();
     const texto = tx.value.trim();
     if (!texto && !anexo) return;
+    if (ehTrava(texto)) { toast(AVISO_TRAVA); return; }
     if (await precisaEmail()) return;
     env.disabled = true;
     try {
@@ -2495,7 +2498,7 @@ export const linkPublicacao = (post) => `${location.origin}${location.pathname.r
 // Compartilhar: no seu flash (como no Instagram), pelo Mensagens ou o link (outros apps).
 export async function compartilharPublicacao(post) {
   abrirOpcoes("Compartilhar", [
-    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", sub: "Com o crédito e o link para a publicação", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=164").then((m) => m.compartilharNoFlash(post)); } },
+    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", sub: "Com o crédito e o link para a publicação", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=166").then((m) => m.compartilharNoFlash(post)); } },
     { rotulo: "Enviar pelo Mensagens", sub: "Para quem você conversa ou segue", icone: "enviar", fn: () => enviarParaAmigos(post) },
     { rotulo: "Compartilhar link", sub: "WhatsApp, Instagram e outros apps", icone: "compartilhar", fn: () => compartilharLink(post) }
   ]);
@@ -2634,7 +2637,7 @@ export function abrirCompositor({ aoPublicar, inicio = "", texto = "", local = n
         <span class="pub-add-tit">Adicionar à publicação</span>
         <div class="pub-ferr-grade">
           <button type="button" class="pub-ferr" id="pubFoto" aria-label="Adicionar foto (até 4)" title="Foto (até 4)"><span class="ic"><svg class="i"><use href="#i-imagem"/></svg></span><span>Foto</span></button>
-          <button type="button" class="pub-ferr" id="pubVideo" aria-label="Adicionar vídeo curto (até 60 s)" title="Vídeo curto (até 60 s)"><span class="ic"><svg class="i"><use href="#i-video"/></svg></span><span>Vídeo</span></button>
+          <button type="button" class="pub-ferr" id="pubVideo" aria-label="Adicionar vídeo (até 5 min)" title="Vídeo (até 5 min)"><span class="ic"><svg class="i"><use href="#i-video"/></svg></span><span>Vídeo</span></button>
           <button type="button" class="pub-ferr" id="pubMarcar" aria-label="Marcar pessoas" title="Marcar pessoas"><span class="ic"><svg class="i"><use href="#i-pessoa-mais"/></svg></span><span>Marcar</span></button>
           <button type="button" class="pub-ferr" id="pubHashtag" aria-label="Adicionar hashtag" title="Hashtag"><span class="ic"><svg class="i"><use href="#i-hashtag"/></svg></span><span>Hashtag</span></button>
           <button type="button" class="pub-ferr" id="pubLocal" aria-label="Adicionar local" title="Adicionar local"><span class="ic"><svg class="i"><use href="#i-local"/></svg></span><span>Local</span></button>
@@ -2706,7 +2709,7 @@ export function comMencoes(alvo, texto, abrirPerfil = null) {
   alvo.replaceChildren();
   const re = /(^|[^\w@#])(?:@([a-z0-9._]{3,20})|#([\p{L}\p{N}_]{1,30}))/giu;
   let ultimo = 0, m;
-  const t = String(texto || "");
+  const t = String(limparTexto(texto) || ""); // anti-trava: texto que chega sempre limpo
   while ((m = re.exec(t))) {
     const ini = m.index + m[1].length;
     if (ini > ultimo) alvo.appendChild(document.createTextNode(t.slice(ultimo, ini)));
@@ -2761,6 +2764,7 @@ export function editarPublicacao(post, aoSalvar) {
   salvar.addEventListener("click", async () => {
     // As #hashtags continuam indo para o fim (e as tags da busca acompanham).
     const texto = organizarHashtags($("edPostTexto").value.trim()), titulo = limparTitulo($("edPostTitulo").value);
+    if (ehTrava(texto + " " + ($("edPostTitulo").value || ""))) { toast(AVISO_TRAVA); return; }
     const mudouTitulo = titulo !== (post.titulo || "");
     if (texto === (post.texto || "") && !mudouTitulo) { fecharFolha("folhaEditarPost"); return; }
     if (!texto && !post.mediaUrl && !post.enquete && !post.caixa) { toast("A publicação não pode ficar vazia."); return; }
@@ -2823,14 +2827,14 @@ let pubMarcados = [], pubAgenda = null, pubRascunhoId = null, pubEnquete = null,
 // ---------- Tipos de publicação ----------
 // Cada tipo tem as suas regras (firestore.rules → tipoOk) e as suas ferramentas no formulário:
 //   texto: texto obrigatório (até 1.000); UMA imagem opcional, "casada" com o texto (estilo 'casada', até 500 letras)
-//   foto: de 1 a 4 fotos, legenda opcional · video: um vídeo de até 60 s (precisa do Storage), também nos Reels
+//   foto: de 1 a 4 fotos, legenda opcional · video: um vídeo de até 5 min (precisa do Storage), também nos Reels
 //   enquete / caixa: a enquete ou a caixa de perguntas, com uma imagem opcional
 // Ajustes de todos: quem pode comentar e ocultar o número de estrelas; enquete: prazo e votação anônima;
 // caixa: respostas anônimas. diario.tipo não muda depois de publicar.
 export const TIPOS_PUB = {
   texto: { nome: "Texto", fotos: 1, ph: "Escreva o seu texto. Use #hashtags e @nome...", dica: "Até 1.000 letras. Pode ter uma imagem, que fica casada com o texto (aí até 500 letras)." },
   foto: { nome: "Foto", fotos: 4, ph: "Escreva uma legenda...", dica: "De 1 a 4 fotos, com legenda. Arraste para ver todas." },
-  video: { nome: "Vídeo", fotos: 0, ph: "Escreva uma legenda...", dica: "Um vídeo de até 60 segundos. Aparece no Diário e em Vídeos." },
+  video: { nome: "Vídeo", fotos: 0, ph: "Escreva uma legenda...", dica: "Um vídeo de até 5 minutos. Aparece no Diário e em Vídeos." },
   enquete: { nome: "Enquete", fotos: 1, ph: "Conte mais sobre a enquete (opcional)...", dica: "De 2 a 4 opções, com prazo. Votação anônima se quiser. Pode ter uma imagem." },
   caixa: { nome: "Perguntas", fotos: 1, ph: "Conte mais (opcional)...", dica: "As pessoas escrevem a resposta e só você vê. Respostas anônimas se quiser." }
 };
@@ -3007,6 +3011,7 @@ function pintarTipo() {
   pintarModelos();
 }
 // Texto com imagem casada: até 500 letras (o cartão foi desenhado para isso).
+const MAX_VIDEO_DIARIO = 300; // segundos (15/12/2026: era 60; a pedido dele, até 5 minutos)
 const limiteTexto = () => (pubTipo === "texto" && pubMidia?.tipo === "image" ? 500 : 1000);
 function mudarTipo(t, { abrir = true } = {}) {
   if (!TIPOS_PUB[t] || (t === "video" && !storageFns)) return;
@@ -3064,7 +3069,7 @@ function abrirAjustesPub() {
   ({
     texto: ["Texto obrigatório, até 1.000 letras.", "Uma imagem casada com o texto (aí até 500 letras).", "Sem enquete, caixa de perguntas ou vídeo junto."],
     foto: ["De 1 a 4 fotos (retrato 4:5, quadrado ou paisagem).", "Legenda opcional, até 1.000 letras.", "Sem enquete, caixa de perguntas ou vídeo junto."],
-    video: ["Um vídeo de até 60 segundos e 50 MB.", "Legenda opcional. Aparece também em Vídeos."],
+    video: ["Um vídeo de até 5 minutos e 200 MB.", "Legenda opcional. Aparece também em Vídeos."],
     enquete: ["Pergunta e de 2 a 4 opções.", "Prazo de 1 hora a 7 dias.", "Uma imagem opcional; sem caixa de perguntas junto.", "Uma pessoa, um voto (não dá para mudar)."],
     caixa: ["Uma pergunta para as pessoas responderem.", "As respostas chegam só para você.", "Uma imagem opcional; sem enquete junto."]
   })[pubTipo].forEach((x) => ul.appendChild(el("li", null, x)));
@@ -3414,7 +3419,7 @@ function mostrarPreviaPublicacao() {
       const v = pubTipo === "video";
       const b = el("button", "pub-escolher"); b.type = "button"; b.id = "pubEscolher";
       const ic = el("span", "ic"); ic.append(icone(v ? "reels" : "imagem"));
-      b.append(ic, el("strong", null, v ? "Escolher o vídeo" : "Escolher as fotos"), el("small", null, v ? "Até 60 segundos" : "De 1 a 4 fotos · toque para abrir a galeria"));
+      b.append(ic, el("strong", null, v ? "Escolher o vídeo" : "Escolher as fotos"), el("small", null, v ? "Até 5 minutos" : "De 1 a 4 fotos · toque para abrir a galeria"));
       b.addEventListener("click", () => $(v ? "pubArquivoVideo" : "pubArquivoFoto").click());
       box.classList.add("vazia");
       box.append(b);
@@ -3564,12 +3569,21 @@ function ligarCompositor() {
     let arquivo = $("pubArquivoVideo").files?.[0];
     $("pubArquivoVideo").value = "";
     if (!arquivo) return;
-    if (arquivo.size > 50 * 1024 * 1024) { toast("O vídeo deve ter até 50 MB."); return; }
+    if (arquivo.size > 200 * 1024 * 1024) { toast("O vídeo deve ter até 200 MB."); return; }
     // Cópia na memória na hora (no Android a permissão de ler o arquivo acaba antes de publicar) e com o tipo certo.
     try { arquivo = await naMemoria(arquivo); } catch (e) { toast(erroVideo(e)); return; }
-    // Vídeo curto: até 60 segundos. Sem conseguir ler a duração (formato que o navegador não abre), segue assim mesmo.
+    // Vídeo: até 5 minutos. Sem conseguir ler a duração (formato que o navegador não abre), segue assim mesmo.
     const dur = await duracaoVideo(arquivo);
-    if (dur > 61) { toast(`O vídeo tem ${Math.round(dur)} s. No Diário, vídeos de até 60 segundos.`); return; }
+    if (dur > MAX_VIDEO_DIARIO + 1) {
+      // Mais de 5 minutos: no Diário não cabe, mas o Flash publica em partes de 1 min (como os stories do Instagram).
+      const n = partesDoVideo(dur).length, mmss = `${Math.floor(dur / 60)}:${String(Math.round(dur % 60)).padStart(2, "0")}`;
+      if (typeof window.__hfFlashComVideo !== "function" || dur > MAX_PARTES * PARTE_S + 3) { toast(`O vídeo tem ${mmss} min. No Diário, vídeos de até 5 minutos.`); return; }
+      const ok = await confirmarHF({ titulo: "Vídeo de mais de 5 minutos", texto: `O vídeo tem ${mmss} min. No Diário vão vídeos de até 5 minutos, mas no Flash ele vai inteiro, em ${n} partes de até 1 minuto (uma depois da outra).`, ok: `Publicar no Flash em ${n} partes`, cancelar: "Escolher outro", icone: "info", cor: "normal" });
+      if (!ok) return;
+      const f = $("folhaPublicar"); if (f) { f._liberada = true; try { fecharFolha("folhaPublicar"); } finally { f._liberada = false; } }
+      window.__hfFlashComVideo(arquivo);
+      return;
+    }
     pubMidia = { tipo: "video", arquivo, previa: URL.createObjectURL(arquivo), duracao: Math.round(dur) };
     mostrarPreviaPublicacao();
   });
@@ -3577,6 +3591,7 @@ function ligarCompositor() {
     if (preparandoFoto && Date.now() - preparandoDesde < 60000) { toast("Espere a foto terminar de carregar."); return; }
     // As #hashtags vão SEMPRE para o fim da descrição (organizadas numa linha só).
     const texto = organizarHashtags($("pubTexto").value.trim());
+    if (ehTrava(texto + " " + ($("pubTitulo").value || ""))) { toast(AVISO_TRAVA); return; }
     const titulo = limparTitulo($("pubTitulo").value);
     if (!texto && !titulo && !pubMidia && !pubEnquete && !pubCaixa) { toast("Escreva algo ou adicione uma foto."); return; }
     // As regras de cada tipo (as mesmas do firestore.rules).

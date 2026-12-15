@@ -4585,3 +4585,8 @@ html:has(> body.com-barra), body.com-barra { overflow-x: clip; }
   .flash-publicar { padding: 0 11px; font-size: 13px; }
   .flash-publicar b { display: none; }
 }
+
+/* Vídeo de mais de 1 minuto no criador do Flash: aviso de em quantas partes ele vai (15/12/2026) */
+.flash-partes { position: absolute; left: 50%; bottom: 70px; transform: translateX(-50%); z-index: 4; display: inline-flex; align-items: center; gap: 6px; max-width: calc(100% - 28px); padding: 6px 12px; border-radius: 999px; background: rgba(0,0,0,.55); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); color: #fff; font-size: 12.5px; font-weight: 700; white-space: nowrap; pointer-events: none; }
+.flash-partes .i { width: 14px; height: 14px; flex: none; }
+.flash-partes span { overflow: hidden; text-overflow: ellipsis; }

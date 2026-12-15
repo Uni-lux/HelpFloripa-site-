@@ -1,5 +1,5 @@
 // Código da página (saiu de dentro do HTML para ficar guardado no aparelho pelo service worker: a página abre mais rápido).
-import { ehVideo as ehVideoArq, tipoVideo } from "./video-arquivo.js?v=1";
+import { ehVideo as ehVideoArq, tipoVideo } from "./video-arquivo.js?v=3";
 import { TIPOS_SOS, STATUS_SOS, sosVivo, ESPECIES as ESPECIES_PET, textoSemelhanca } from "./alertas-base.js?v=2";
 import { DURACOES as DURACOES_VIVO, compartilharAoVivo, pararCompartilhar, ouvirLocalVivo, encerrado as vivoEncerrado, textoRestante as vivoRestante } from "./local-vivo.js?v=4";
 import { resumoPresente, emojiPresente, STATUS_PRESENTE, TIPOS_PRESENTE, proximoPasso } from "./presentes-base.js?v=2";
@@ -39,6 +39,7 @@ import { garantirConversa, solicitacaoParaMim, decidirSolicitacao, MSG_PESSOAL, 
 import { ouvirItensEquipe, linkEquipe, seloOficial, TEXTO_EQUIPE } from "./avisos-equipe.js?v=1";
 import { escolherApagar, editarTextoHF, verEdicoesHF, janelaHF, horaCurta, noPrazo, tempoRestante, podeMexer } from "./msg-acoes.js?v=2";
 import { EM_BREVE } from "./em-breve.js?v=4";
+import { limparTexto, ehTrava, arquivoPerigoso, AVISO_TRAVA, AVISO_ARQUIVO } from "./anti-trava.js?v=1";
 // ======================================================
 // Configurações (salvas no aparelho)
 // ======================================================
@@ -105,7 +106,7 @@ const $ = (id) => document.getElementById(id);
 // Usado na lista, nas Chamadas e no topo da conversa; o nome completo continua no perfil e na prévia.
 const PARTICULAS = /^(d[aeo]s?|e|del|van|von|di)$/i;
 function nomeCurto(nome) {
-  const p = String(nome || "").trim().split(/\s+/).filter(Boolean);
+  const p = String(limparTexto(nome) || "").trim().split(/\s+/).filter(Boolean);
   if (p.length <= 2) return p.join(" ") || "Usuário";
   const cap = (w) => (w === w.toLowerCase() ? w.charAt(0).toUpperCase() + w.slice(1) : w);
   let ult = p[p.length - 1];
@@ -834,7 +835,7 @@ const PREVIAS_TIPO = [
   [/^Publicação:/, "imagem"], [/^Interesse:/, "loja"], [/^Mensagem apagada$/, "bloquear"]
 ];
 function previaLista(texto) {
-  const t = String(texto || "").trim();
+  const t = String(limparTexto(texto) || "").trim();
   if (!t) return { ic: null, txt: "Nova conversa", cls: "pv-nova" };
   for (const [re, ic] of PREVIAS) if (re.test(t)) {
     const txt = t.replace(re, "");
@@ -2398,6 +2399,10 @@ function renderizarMensagens(chegouDoOutro) {
 }
 
 function criarLinhaMensagem(m, data, primeira) {
+  // Anti-trava (anti-trava.js): o texto que chega é sempre limpo antes de aparecer (mesmo vindo de um app modificado).
+  // O menu (editar, apagar, copiar) recebe a mensagem ORIGINAL: o servidor compara o texto guardado com o de verdade.
+  const orig = m;
+  if (m.texto || m.resposta?.texto) m = { ...m, texto: limparTexto(m.texto), ...(m.resposta?.texto ? { resposta: { ...m.resposta, texto: limparTexto(m.resposta.texto) } } : {}) };
   const minha = m.remetenteId === eu.uid;
   const linha = document.createElement("div");
   linha.className = `linha-msg ${minha ? "minha" : "outra"}${primeira ? " primeira" : ""}${m.pendente ? " pendente" : ""}`;
@@ -2409,7 +2414,7 @@ function criarLinhaMensagem(m, data, primeira) {
 
   if (m.apagada) {
     montarApagada(bolha, m, data);
-    ligarMenuBolha(bolha, m);
+    ligarMenuBolha(bolha, orig);
     linha.appendChild(bolha);
     return linha;
   }
@@ -2613,7 +2618,7 @@ function criarLinhaMensagem(m, data, primeira) {
   if (m.texto && bolha.querySelector(".texto")) bolha.querySelector(".texto").appendChild(meta);
   else bolha.appendChild(meta);
 
-  ligarMenuBolha(bolha, m);
+  ligarMenuBolha(bolha, orig);
   linha.appendChild(bolha);
   const pr = pilulaReacoes(m);
   if (pr) { linha.classList.add("com-reacao"); linha.appendChild(pr); }
@@ -3029,7 +3034,7 @@ const maiusc = (t) => String(t).charAt(0).toUpperCase() + String(t).slice(1);
 let vitrineMod = null;
 function carregarVitrine() {
   if (!document.querySelector("link[data-vitrine]")) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "vitrine.css?v=45"; l.dataset.vitrine = ""; document.head.appendChild(l); }
-  return (vitrineMod ||= import("./vitrine.js?v=112"));
+  return (vitrineMod ||= import("./vitrine.js?v=114"));
 }
 function usarCartaoNaConversa(uid, cartao) {
   document.querySelectorAll(".vt-modal").forEach((m) => m.remove());
@@ -4003,6 +4008,7 @@ $("inputArquivo").addEventListener("change", async () => {
   if (!ehImagem && !ehVideo) { toast("Escolha uma foto ou um vídeo."); $("inputArquivo").value = ""; return; }
   if (ehVideo && !storageFns) { toast("Envio de vídeos estará disponível em breve."); $("inputArquivo").value = ""; return; }
   if (arquivo.size > 50 * 1024 * 1024) { toast("O arquivo deve ter até 50 MB."); $("inputArquivo").value = ""; return; }
+  if (ehImagem && await arquivoPerigoso(arquivo)) { toast(AVISO_ARQUIVO); $("inputArquivo").value = ""; return; }
   removerAnexo();
   anexo = { arquivo, tipo: ehVideo ? "video" : "imagem", previa: URL.createObjectURL(arquivo) };
   const thumb = $("anexoThumb");
@@ -4120,6 +4126,7 @@ async function enviar() {
   const texto = campo.value.trim();
   if ((!texto && !anexo && !cartaoPendente) || !ativa || enviando) return;
   if (texto && !anexo && !cartaoPendente && acabouDeIr(ativa.id, texto)) { campo.value = ""; ajustarAltura(); return; }
+  if (texto && ehTrava(texto)) { toast(AVISO_TRAVA); return; }
   if (texto) ultimoEnviado = { conv: ativa.id, texto, ate: Date.now() + 2000 };
 
   const conversaId = ativa.id;

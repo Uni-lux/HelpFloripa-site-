@@ -9,7 +9,11 @@
 //   application/pdf  → PDF ("%PDF-" no começo)
 // Qualquer outro tipo declarado é recusado (as regras já não aceitam outros).
 
+import { dimensoesImagem, imagemPerigosa } from "./anti-trava.js";
+
 const BYTES = 1024;
+// Imagens: lê mais do começo (o tamanho do JPEG pode vir depois dos dados da câmera) para achar a "bomba" de pixels.
+const BYTES_IMAGEM = 256 * 1024;
 
 const tem = (b, i, ...v) => v.every((x, k) => b[i + k] === x);
 const asc = (b, i, s) => tem(b, i, ...[...s].map((c) => c.charCodeAt(0)));
@@ -59,6 +63,28 @@ export function donoDoCaminho(nome) {
   return String(p[1] || "").split(/[_.]/)[0];
 }
 
+// ---------- Limite por dia (15/12/2026: "pra não afogar os sistemas") ----------
+// Cada conta envia até LIMITE_DIA.arquivos arquivos e LIMITE_DIA.mb megabytes por dia (horário de Brasília), somando
+// todos os lugares (fotos, vídeos, áudios, PDFs). Passou: o arquivo é apagado na hora e fica um registro no painel
+// (só o primeiro do dia, para não encher o registro). Contagem em servidor_arquivos/{uid} {dia, n, mb}.
+// A equipe (pasta suporte/equipe_*) não entra no limite.
+export const LIMITE_DIA = { arquivos: 300, mb: 2048 };
+const diaBR = (agora = Date.now()) => new Date(agora - 3 * 3600e3).toISOString().slice(0, 10);
+
+export async function contarNoDia(db, uid, tamanho, agora = Date.now()) {
+  const ref = db.doc(`servidor_arquivos/${uid}`), dia = diaBR(agora), mb = tamanho / 1048576;
+  return db.runTransaction(async (t) => {
+    const d = await t.get(ref);
+    const atual = d.exists && d.get("dia") === dia ? { n: d.get("n") || 0, mb: d.get("mb") || 0, avisado: !!d.get("avisado") } : { n: 0, mb: 0, avisado: false };
+    if (atual.n + 1 > LIMITE_DIA.arquivos || atual.mb + mb > LIMITE_DIA.mb) {
+      t.set(ref, { dia, n: atual.n, mb: atual.mb, avisado: true, recusados: (d.exists && d.get("dia") === dia ? d.get("recusados") || 0 : 0) + 1 });
+      return { ok: false, primeiro: !atual.avisado, ...atual };
+    }
+    t.set(ref, { dia, n: atual.n + 1, mb: Math.round((atual.mb + mb) * 100) / 100, avisado: atual.avisado, recusados: d.exists && d.get("dia") === dia ? d.get("recusados") || 0 : 0 });
+    return { ok: true };
+  });
+}
+
 // Chamado pelo gatilho (index.js). Devolve o que fez (para os testes e o log).
 export async function conferirArquivo({ db, bucket, objeto, FieldValue, logger }) {
   const nome = objeto?.name || "";
@@ -67,17 +93,39 @@ export async function conferirArquivo({ db, bucket, objeto, FieldValue, logger }
   const tamanho = Number(objeto.size) || 0;
   let bytes = Buffer.alloc(0);
   if (tamanho > 0) {
-    try { [bytes] = await arq.download({ start: 0, end: Math.min(tamanho, BYTES) - 1 }); }
+    const ler = String(objeto.contentType || "").startsWith("image/") ? BYTES_IMAGEM : BYTES;
+    try { [bytes] = await arq.download({ start: 0, end: Math.min(tamanho, ler) - 1 }); }
     catch (e) {
       if (e?.code === 404) return { feito: "sumiu" }; // já apagado (ou trocado) antes de conferir
       throw e;
     }
   }
-  const r = conteudoConfere(objeto.contentType, bytes);
+  let r = conteudoConfere(objeto.contentType, bytes);
+  // Anti-trava: imagem com tamanho absurdo (feita para estourar a memória de quem abre) é apagada.
+  if (r.ok && ["jpeg", "png", "webp"].includes(r.real)) {
+    const d = dimensoesImagem(bytes);
+    if (imagemPerigosa(d)) r = { ok: false, real: `${r.real} de ${d.w} × ${d.h} pixels (feita para travar)` };
+  }
+  const dono = donoDoCaminho(nome);
+  // Limite do dia (só arquivos que passaram na conferência do conteúdo; a equipe e o que o próprio servidor grava,
+  // como a passagem das fotos antigas para o Storage, ficam de fora)
+  const doServidor = !!objeto?.metadata?.migradoDe;
+  if (r.ok && dono && !doServidor && !/^suporte\/equipe_/.test(nome)) {
+    const lim = await contarNoDia(db, dono, tamanho).catch(() => ({ ok: true }));
+    if (!lim.ok) {
+      await arq.delete({ ignoreNotFound: true });
+      logger?.warn?.("arquivo recusado: passou do limite do dia", { nome, dono });
+      if (lim.primeiro) await db.collection("admin_log").add({
+        acao: "arquivo_recusado", alvo: dono,
+        detalhe: `Passou do limite de envios do dia (${LIMITE_DIA.arquivos} arquivos ou ${LIMITE_DIA.mb / 1024} GB). Os próximos arquivos de hoje são apagados. Primeiro recusado: ${nome.slice(0, 200)}.`,
+        por: "servidor", porNome: "Servidor (conferência de arquivos)", em: FieldValue.serverTimestamp(),
+      });
+      return { feito: "apagou", real: "limite do dia" };
+    }
+  }
   if (r.ok) return { feito: "ok", real: r.real };
   await arq.delete({ ignoreNotFound: true });
-  const dono = donoDoCaminho(nome);
-  logger?.warn?.("arquivo recusado: o conteúdo não é do tipo declarado", { nome, declarado: objeto.contentType || "", real: r.real, dono });
+  logger?.warn?.("arquivo recusado: o conteúdo não é do tipo declarado ou é uma imagem feita para travar", { nome, declarado: objeto.contentType || "", real: r.real, dono });
   await db.collection("admin_log").add({
     acao: "arquivo_recusado",
     alvo: dono,
