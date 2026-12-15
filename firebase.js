@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, getDoc, doc, getDocs, collection, query, where, limit, updateDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, disableNetwork, enableNetwork, getDoc, doc, getDocs, collection, query, where, limit, updateDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check.js";
 
 // App Check: prova para o Firebase que o acesso vem do seu site (e não de um robô).
@@ -53,9 +53,23 @@ let db;
 // do aparelho, elas disputavam quem é a "principal" e, com as fotos dentro dos documentos, o Diário chegou a levar mais de
 // 2 minutos para aparecer (medido em 04/11/2026; o Firebase repetia "Failed to obtain primary lease"). Não ligar de novo.
 const embutidaNoSite = window.top !== window.self;
-try { db = embutidaNoSite ? getFirestore(app) : initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); }
+// 14/12/2026: os quadros da rede voltaram a usar o cache do aparelho. Com as fotos no Storage (documentos leves), medido
+// no teste: Diário igual (0,35 s), nenhum "primary lease" e, sem internet, o Diário e o Perfil abrem com o que já foi
+// baixado (antes ficavam vazios e mostravam "client is offline"). A gaveta do chat continua só com a memória.
+let naRede = false; try { naRede = embutidaNoSite && window.parent === window.top && !!window.top.__hfShell; } catch {}
+try { db = embutidaNoSite && !naRede ? getFirestore(app) : initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); }
 catch (e) { console.warn("[Firebase] Cache local indisponível, seguindo sem ele:", e?.message); db = getFirestore(app); }
 
+// Sem internet (14/12/2026): o Firebase passava ~10 s tentando conectar antes de usar a cópia do aparelho (a página
+// ficava em "Carregando..."). Com o aparelho offline, a rede do Firebase é desligada na hora: tudo vem da cópia na hora;
+// quando a conexão volta, liga de novo e o que ficou pendente (gravações) é enviado sozinho.
+let redeFirebase = true;
+const acertarRedeFirebase = () => {
+  const on = navigator.onLine !== false;
+  if (on === redeFirebase) return;
+  redeFirebase = on;
+  (on ? enableNetwork(db) : disableNetwork(db)).catch(() => {});
+};
 // O Storage fica pronto ANTES de o site começar (as páginas conferem window.firebaseStorage ao iniciar).
 // Desligado, nem o código do Storage é baixado.
 if (USAR_STORAGE) {
@@ -72,6 +86,9 @@ if (USAR_STORAGE) {
 window.firebaseApp = app;
 window.firebaseAuth = auth;
 window.firebaseDb = db;
+acertarRedeFirebase();
+addEventListener("online", acertarRedeFirebase);
+addEventListener("offline", acertarRedeFirebase);
 console.info("[Firebase] Inicializado com sucesso:", app.name, firebaseConfig.projectId);
 setStatus(`Firebase conectado (${firebaseConfig.projectId})`, "ok");
 
@@ -88,11 +105,13 @@ import("./voltar.js?v=20").then((m) => m.ligarVoltar()).catch((e) => console.war
 import("./confirmar.js?v=7").then((m) => m.guardarSaida()).catch((e) => console.warn("[Saída]", e?.message || e));
 
 // Aviso temporário de manutenção (liga e desliga no próprio manutencao.js).
-// App instalado (PWA): service worker simples (sw.js) — páginas sempre da rede, offline.html sem internet.
-// Service worker (sw.js): guarda no aparelho os arquivos com ?v= (não mudam) e deixa as páginas mais rápidas.
+// Service worker (sw.js): guarda no aparelho as páginas, os arquivos com ?v= (não mudam) e as fotos já vistas; sem
+// internet abre o que já foi baixado (14/12/2026).
 if ("serviceWorker" in navigator && (location.protocol === "https:" || /^(127\.0\.0\.1|localhost)$/.test(location.hostname)))
   navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch((e) => console.warn("[App]", e?.message || e));
 import("./sem-menu-imagem.js?v=7").catch(() => {});
+// Sem internet: pílula "mostrando o que já foi baixado" e as páginas principais guardadas no aparelho (sem-internet.js).
+import("./sem-internet.js?v=1").then((m) => m.ligarSemInternet()).catch(() => {});
 import("./fotos-suaves.js?v=1").catch(() => {}); // fotos entram suaves (brilho até chegar, depois desfocada → nítida)
 import("./manutencao.js?v=1").then((m) => m.avisoManutencao()).catch((e) => console.warn("[Manutenção]", e?.message || e));
 

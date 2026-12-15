@@ -18,7 +18,7 @@
 //   de cada cliente (cli_), das publicações de alguém (pub_) e de cada publicação (post_).
 // O servidor grava a avaliação e soma no resumo na mesma transação.
 // =====================================================
-import { docComValidade, docsPorIds, esquecer } from "./leituras.js?v=4";
+import { docComValidade, docsPorIds, esquecer } from "./leituras.js?v=5";
 import { chamarFuncao } from "./funcoes.js?v=3";
 
 const TIPOS_NEGOCIO = { servicos: "Freelances", delivery: "Delivery", lojinha: "Loja", imoveis: "Imóveis", saude: "Saúde", automotivo: "Automotivo" };

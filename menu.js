@@ -105,6 +105,7 @@ const ICONES_MENU = {
   presente: '<rect x="3.5" y="9" width="17" height="11.5" rx="1.5"/><path d="M2.5 9h19v-1a1 1 0 00-1-1h-17a1 1 0 00-1 1zM12 7v13.5M12 7c-1.5-3-5-3.5-5-1.2C7 7 9.5 7 12 7zM12 7c1.5-3 5-3.5 5-1.2C17 7 14.5 7 12 7z"/>',
   volante: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2"/><path d="M3.8 10.5l6.3 1M13.9 11.5l6.3-1M12 14v6.5"/>',
   alerta: '<path d="M12 4l9 16H3z"/><path d="M12 10v4.5M12 17.5h.01"/>',
+  busca: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
   feed: '<rect x="4" y="4" width="16" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/>',
   sino: '<path d="M18 9.5a6 6 0 00-12 0c0 6.5-2.5 8-2.5 8h17S18 16 18 9.5z"/><path d="M10.2 20.5a2 2 0 003.6 0"/>',
   config: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/>'
@@ -125,17 +126,26 @@ const SECOES_MENU = [
     ["shopping.html", "lojinha", "Shopping", "#b066ff"],
     ["imoveis.html", "imoveis", "Imóveis", "#2fbf71"],
     ["saude.html", "saude", "Saúde", "#0fb5a6"],
-    ["automotivo.html", "automotivo", "Automotivo", "#f5b301"],
-    ["comunidade.html", "comunidade", "Comunidade", "#e5487f"],
-    ["entregas.html", "entregas", "Entregas e corridas", "#f5b301", null, "Envie algo ou peça um carro e acompanhe no mapa"],
-    ["alertas.html", "alerta", "Help e alertas", "#e5484d", null, "Pedir ajuda, pets perdidos e roubos perto de você"]
+    ["automotivo.html", "automotivo", "Automotivo", "#f5b301"]
+  ]],
+  // A rede social (Ponte) e a Comunidade, que ficam na barra de baixo (14/12/2026: reorganizado com as mudanças).
+  ["Rede social", [
+    ["feed.html", "feed", "Diário", null, null, "Publicações, flashes e vídeos de quem você segue"],
+    ["feed.html?aba=explorar", "busca", "Explorar", null, null, "Em alta, hall da fama e pessoas"],
+    ["comunidade.html", "comunidade", "Comunidade", "#e5487f", null, "Doações, trocas e pedidos · sem vender"],
+    ["mensagens.html", "chat", "Mensagens", null, "menuBadge", "Conversas, chamadas e notas"],
+    ["social.html", "social", "Meu diário", null, null, "Suas conexões, duo, fotos e destaques"]
+  ]],
+  ["Segurança e mobilidade", [
+    ["alertas.html", "alerta", "Help e alertas", "#e5484d", null, "Pedir ajuda à sua rede e alertas perto de você"],
+    ["alertas.html?aba=pets&quem=pessoas", "perfil", "Pessoas desaparecidas", null, null, "Avisos conferidos pela equipe e pistas"],
+    ["alertas.html?aba=roubos", "escudo", "Roubos e consulta", null, null, "Registre ou confira IMEI e placa antes de comprar"],
+    ["alertas.html?aba=veiculos", "automotivo", "Meus veículos", null, null, "Aviso se a placa aparecer à venda"],
+    ["entregas.html", "entregas", "Entregas e corridas", "#f5b301", null, "Envie algo ou peça um carro e acompanhe no mapa"]
   ]],
   ["Minha conta", [
-    ["feed.html", "feed", "Diário"],
     ["usuarios.html", "perfil", "Meu perfil"],
     ["notificacoes.html", "sino", "Notificações"],
-    ["mensagens.html", "chat", "Mensagens", null, "menuBadge"],
-    ["social.html", "social", "Meu diário"],
     ["notas.html", "nota", "Notas", "#00adee", null, "Anotações, listas e estratégias · só você vê"],
     ["presentes.html", "presente", "Presentes", "#e5487f", null, "Mimos, lanches, Pix e corridas para quem você gosta"],
     ["alertas.html?aba=pets", "coracao", "Meus pets (RG)", null, null, "Cadastro para achar o seu pet se ele sumir"],

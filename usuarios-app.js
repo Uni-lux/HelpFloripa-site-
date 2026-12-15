@@ -1,5 +1,5 @@
 // Código da página (saiu de dentro do HTML para ficar guardado no aparelho pelo service worker: a página abre mais rápido).
-import { ligarPuxar } from "./puxar-atualizar.js?v=7";
+import { ligarPuxar } from "./puxar-atualizar.js?v=8";
 import {
   $, ms, paraData, LIMITE_DOC, el, icone, iniciais, urlSegura, pintarAvatar, pintarCapa, nomeCidade, numero, tempoRelativo, dataCompleta,
   toast, erroAmigavel, notificar, abrirFolha, fecharFolha, pilha, abrirOpcoes, abrirLista, confirmarHF,
@@ -9,22 +9,23 @@ import {
   barraInteracao, montarComentarios, abrirCompositor, montarBarraRede, pintarBarraRede, ouvirAvisos, editarImagem, conferirEmail,
   fotosDoPost, carrosselFotos, idsSalvos, listaColecoes, gravarColecoes, novaColecao, escolherColecao, alternarSalvo, contadorEstrelas, silenciado, alternarSilenciar, marcarVista, definirOrigem, lerResumosEstrelas, contarComentarios, blocoEnquete, blocoCaixa, atualizarMinhasPublicacoes, apagarFlashesDaPublicacao
 , protegerSe, proteger, ehProtegido
-} from "./rede.js?v=191";
-import { buscarPessoas } from "./pessoas.js?v=6";
+} from "./rede.js?v=192";
+import { buscarPessoas } from "./pessoas.js?v=7";
 import { abrirDenuncia } from "./denuncias.js?v=8";
 import { camposEndereco, textoCidade } from "./endereco.js?v=1";
 import { salvarPerfil } from "./funcoes.js?v=3";
-import { avaliarNegocio, avaliarCliente, lerResumo, estrelas, pintarEstrelas } from "./avaliacoes.js?v=23";
+import { avaliarNegocio, avaliarCliente, lerResumo, estrelas, pintarEstrelas } from "./avaliacoes.js?v=24";
 import { lerLinks, pintarLinks, pintarProfissao, gravarLinks, esquecerLinks, montarEditorLinks, TIPOS_LINK } from "./links-perfil.js?v=4";
-import { abrirDetalhe as abrirPerfilNegocio, prepararConversa } from "./vitrine.js?v=111";
+import { abrirDetalhe as abrirPerfilNegocio, prepararConversa } from "./vitrine.js?v=112";
 import { anelNegocio, esquecerFlashesNegocio } from "./flash-negocio.js?v=24";
 import { semPausados } from "./planos-base.js?v=17";
-import { anelNoPerfil, novoFlash, voltarAoFlash, novoDestaque, abrirArquivo, editarDestaquePorId } from "./stories.js?v=163";
-import { abrirVerificacao, explicarSelo } from "./verificacao.js?v=149";
+import { anelNoPerfil, novoFlash, voltarAoFlash, novoDestaque, abrirArquivo, editarDestaquePorId } from "./stories.js?v=164";
+import { abrirVerificacao, explicarSelo } from "./verificacao.js?v=150";
 import { completarGuardados, apagarComGuardado, motivoTexto } from "./guardar.js?v=1";
 import { partesDoTexto, rodapeHashtags } from "./texto-pub.js?v=3";
 import { lerModoDuo } from "./duo-modo.js?v=7";
 import { salaoNoPerfil } from "./salao-base.js?v=3";
+import { textoOffline, ehErroOffline } from "./sem-internet.js?v=1";
 
 // ======================================================
 // Estado desta página (o resto vem de rede.js)
@@ -252,7 +253,7 @@ async function personalizarPerfil() {
 }
 
 function abrirInsightsPerfil() {
-  import("./insights.js?v=155").then((m) => m.abrirInsights()).catch((e) => toast("Não foi possível abrir as estatísticas: " + erroAmigavel(e)));
+  import("./insights.js?v=156").then((m) => m.abrirInsights()).catch((e) => toast("Não foi possível abrir as estatísticas: " + erroAmigavel(e)));
 }
 
 // ======================================================
@@ -319,10 +320,17 @@ function abrirFotoGrande({ uid, p, proprio }) {
 
 const contagem = { seguidores: 0, seguindo: 0 };
 const ppContagem = { seguidores: 0, seguindo: 0 }; // do perfil aberto (abas da lista)
+// A última contagem fica no aparelho: sem internet o perfil mostra os números de antes (e não "0").
 async function contarRelacoes(campo, uid) {
   const q = fb.query(fb.collection(fb.db, "relacoes"), fb.where("tipo", "==", "seguir"), fb.where(campo, "==", uid));
-  try { return (await fb.getCountFromServer(q)).data().count; }
-  catch { return (await fb.getDocs(q)).size; }
+  const chave = `hf-conta-rel-${campo}-${uid}`;
+  const guardada = () => { const v = Number(localStorage.getItem(chave)); return Number.isFinite(v) ? v : 0; };
+  if (navigator.onLine === false) return guardada();
+  let n;
+  try { n = (await fb.getCountFromServer(q)).data().count; }
+  catch { try { n = (await fb.getDocs(q)).size; } catch { return guardada(); } }
+  try { localStorage.setItem(chave, String(n)); } catch {}
+  return n;
 }
 async function atualizarContagens() {
   try {
@@ -750,7 +758,7 @@ function opcoesPublicacao(post, art, i) {
           if (post.guardado) { toast(`${motivoTexto(post)}: enquanto isso não dá para editar.`); return; }
           editarPublicacao(post, () => { const novo = itemFeed(post, i); art.replaceWith(novo); feedPerfil.obs?.observe(novo); renderizarGrade($("gradePosts"), meusPosts, { proprio: true, autor: dados, uid: eu.uid, barra: $("abasMeuPerfil") }); });
         } },
-        { rotulo: "Estatísticas", icone: "estrela", fn: () => import("./estatisticas-post.js?v=158").then((m) => m.abrirEstatisticas(post)) },
+        { rotulo: "Estatísticas", icone: "estrela", fn: () => import("./estatisticas-post.js?v=159").then((m) => m.abrirEstatisticas(post)) },
         { rotulo: "Comentários", icone: "chat", fn: () => abrirPost(lista, i, opcoes) },
         { rotulo: "Copiar link", icone: "link", fn: async () => { try { await navigator.clipboard.writeText(linkPub(post.id)); toast("Link da publicação copiado"); } catch { toast("Não foi possível copiar."); } } },
         { rotulo: "Apagar", icone: "lixo", perigo: true, fn: async () => { if (await apagarPublicacao(post)) { art.remove(); lista.splice(lista.indexOf(post), 1); if (!lista.length) fecharFolha("folhaFeed"); } } }
@@ -859,7 +867,7 @@ function mostrarPost() {
     ja.addEventListener("click", () => publicarAgoraPost(post, ja, () => { fecharFolha("folhaPost"); }));
     a.appendChild(ja); extra.appendChild(a);
   }
-  if (proprio) { const st = el("button", "btn sec mini"); st.type = "button"; st.append(icone("estrela", "i xs"), document.createTextNode("Estatísticas")); st.addEventListener("click", () => import("./estatisticas-post.js?v=158").then((m) => m.abrirEstatisticas(post))); extra.appendChild(st); }
+  if (proprio) { const st = el("button", "btn sec mini"); st.type = "button"; st.append(icone("estrela", "i xs"), document.createTextNode("Estatísticas")); st.addEventListener("click", () => import("./estatisticas-post.js?v=159").then((m) => m.abrirEstatisticas(post))); extra.appendChild(st); }
   extra.hidden = !extra.children.length;
   if (!proprio) marcarVista({ ...post, autorId: post.autorId || autor?.uid });
   $("postAnterior").disabled = indice <= 0;
@@ -1900,7 +1908,7 @@ function mostrarErro(texto) {
 
 async function iniciar() {
   try { await iniciarRede({ sincronizar: true }); }
-  catch (e) { mostrarErro(e.message || "Não foi possível carregar seu perfil agora."); return; }
+  catch (e) { mostrarErro(textoOffline(e, e.message || "Não foi possível carregar seu perfil agora.")); if (ehErroOffline(e)) addEventListener("online", () => location.reload(), { once: true }); return; }
   ganchos.abrirPerfil = (uid) => abrirPerfilPublico(uid);
   ganchos.aposSeguir = () => atualizarContagens();
   ganchos.aoPublicar = () => carregarMeusPosts();

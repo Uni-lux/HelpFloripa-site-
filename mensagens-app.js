@@ -1,4 +1,5 @@
 // Código da página (saiu de dentro do HTML para ficar guardado no aparelho pelo service worker: a página abre mais rápido).
+import { ehVideo as ehVideoArq, tipoVideo } from "./video-arquivo.js?v=1";
 import { TIPOS_SOS, STATUS_SOS, sosVivo, ESPECIES as ESPECIES_PET, textoSemelhanca } from "./alertas-base.js?v=2";
 import { DURACOES as DURACOES_VIVO, compartilharAoVivo, pararCompartilhar, ouvirLocalVivo, encerrado as vivoEncerrado, textoRestante as vivoRestante } from "./local-vivo.js?v=4";
 import { resumoPresente, emojiPresente, STATUS_PRESENTE, TIPOS_PRESENTE, proximoPasso } from "./presentes-base.js?v=2";
@@ -10,7 +11,7 @@ import { respostaDoPerfil } from "./servidor.js?v=4";
 import { salvarPerfil } from "./funcoes.js?v=3";
 import { docRapido, docsRapido } from "./rapido.js?v=1";
 import { ligarDeslizarFlash, camadaAberta } from "./deslizar-flash.js?v=13";
-import { ligarPuxar } from "./puxar-atualizar.js?v=7";
+import { ligarPuxar } from "./puxar-atualizar.js?v=8";
 import { ligarQuadro, casca } from "./quadro-rede.js?v=3";
 import { textoDoFlash, guardarParaAbrir } from "./flash-direto.js?v=1";
 ligarQuadro(); // dentro da rede (rede.html): os itens da barra trocam de aba sem recarregar
@@ -19,9 +20,9 @@ import { conferirEmail, emailPendente, MSG_EMAIL, midiaSegura, mostrarAvisoEmail
 import { confirmarHF } from "./confirmar.js?v=7";
 import { relogioDe, ufDe } from "./fuso.js?v=1";
 import { textoChamada, descreverChamada, duracaoTexto } from "./chamadas.js?v=11";
-import { avaliarNegocio, avaliarCliente, estrelas, whatsAvaliacao, TIPOS_NEGOCIO, lerResumos, media, notaTexto } from "./avaliacoes.js?v=23";
-import { buscarPessoas } from "./pessoas.js?v=6";
-import { docComValidade, docsComValidade, docsPorIds } from "./leituras.js?v=4";
+import { avaliarNegocio, avaliarCliente, estrelas, whatsAvaliacao, TIPOS_NEGOCIO, lerResumos, media, notaTexto } from "./avaliacoes.js?v=24";
+import { buscarPessoas } from "./pessoas.js?v=7";
+import { docComValidade, docsComValidade, docsPorIds } from "./leituras.js?v=5";
 import { codigoPix, tipoChavePix } from "./pix.js?v=1";
 import { semPausados, lerPlano, nivelPlano } from "./planos-base.js?v=17";
 import { comRitmo } from "./ritmo.js?v=4";
@@ -30,7 +31,7 @@ import { lerConversa, guardarConversa, juntar, maisRecente, FOLGA_MS, CHEIO_MS }
 import { EMOJI_CATS, buscarEmojis, listaDa, emojisRecentes, usarEmoji, soEmojis } from "./emojis.js?v=1";
 import { NOME_FIG, ehFigurinha, minhasFigurinhas, guardarFigurinha, atualizarFigurinha, apagarFigurinha, usarFigurinha, jaGuardada, pacoteHelp, paraDataUrl, prepararArquivo, criarFigurinha } from "./figurinhas.js?v=2";
 import { editarImagem, dataUrlParaBlob } from "./editor-imagem.js?v=7";
-import { abrirQueixa } from "./queixas.js?v=24";
+import { abrirQueixa } from "./queixas.js?v=25";
 import { corrigirTexto, carregarLexico } from "./corretor.js?v=15";
 import { iconeEl, iconeSos, iconePresente, iconeMimo } from "./icones-hf.js?v=4";
 import { MIMOS } from "./presentes-base.js?v=2";
@@ -3028,7 +3029,7 @@ const maiusc = (t) => String(t).charAt(0).toUpperCase() + String(t).slice(1);
 let vitrineMod = null;
 function carregarVitrine() {
   if (!document.querySelector("link[data-vitrine]")) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "vitrine.css?v=45"; l.dataset.vitrine = ""; document.head.appendChild(l); }
-  return (vitrineMod ||= import("./vitrine.js?v=111"));
+  return (vitrineMod ||= import("./vitrine.js?v=112"));
 }
 function usarCartaoNaConversa(uid, cartao) {
   document.querySelectorAll(".vt-modal").forEach((m) => m.remove());
@@ -3995,6 +3996,8 @@ $("inputArquivo").addEventListener("change", async () => {
       return;
     }
   }
+  // Alguns celulares entregam o vídeo sem o tipo: descobre pelo nome (o Storage só aceita "video/...").
+  if (!arquivo.type && ehVideoArq(arquivo)) arquivo = new File([arquivo], arquivo.name || "video.mp4", { type: tipoVideo(arquivo), lastModified: arquivo.lastModified });
   const ehVideo = arquivo.type.startsWith("video/");
   const ehImagem = arquivo.type.startsWith("image/");
   if (!ehImagem && !ehVideo) { toast("Escolha uma foto ou um vídeo."); $("inputArquivo").value = ""; return; }
@@ -4023,7 +4026,7 @@ async function enviarParaStorage(arquivo, extensao) {
   const { ref, uploadBytes, getDownloadURL } = storageFns;
   const caminho = `mensagens/${ativa.id}/${eu.uid}/${Date.now()}.${extensao}`;
   const destino = ref(window.firebaseStorage, caminho);
-  await uploadBytes(destino, arquivo, { contentType: arquivo.type || "application/octet-stream", cacheControl: "public, max-age=31536000, immutable" });
+  await uploadBytes(destino, arquivo, { contentType: arquivo.type || (ehVideoArq(arquivo) ? tipoVideo(arquivo) : "application/octet-stream"), cacheControl: "public, max-age=31536000, immutable" });
   return getDownloadURL(destino);
 }
 

@@ -16,8 +16,8 @@ import { editarImagem, dataUrlParaBlob } from "./editor-imagem.js?v=7";
 import { conferirEmail, emailPendente, MSG_EMAIL, midiaSegura } from "./seguranca.js?v=1";
 import { ouvirReclamacoes, TEXTO_RECLAMACAO, linkReclamacao } from "./avisos-reclamacoes.js?v=18";
 import { ouvirItensEquipe, TEXTO_EQUIPE, linkEquipe } from "./avisos-equipe.js?v=1";
-import "./painel-avisos.js?v=56";
-import { docComValidade, docsComValidade, esquecer } from "./leituras.js?v=4";
+import "./painel-avisos.js?v=57";
+import { docComValidade, docsComValidade, esquecer } from "./leituras.js?v=5";
 import { docRapido } from "./rapido.js?v=1";
 import { resumoPublico, temPublico } from "./publico-alvo.js?v=1";
 import { contarNovas } from "./mensagens-novas.js?v=2";
@@ -26,7 +26,7 @@ import { avisoPlano } from "./planos-base.js?v=17";
 import { lerReacoesFlash } from "./flash-avisos.js?v=3";
 import { fontesDoSino, ouvirFonte } from "./sino-fontes.js?v=2";
 import { casca } from "./quadro-rede.js?v=3";
-import { palavrasBusca } from "./pessoas.js?v=6"; // o sino abre o painel de notificações na própria página
+import { palavrasBusca } from "./pessoas.js?v=7"; // o sino abre o painel de notificações na própria página
 import { registrarGosto, PESO } from "./gosto.js?v=2";
 import { confirmarHF } from "./confirmar.js?v=7";
 import { seletorDuracao, fimEscolhido, fimDaEnquete, encerrada, faltaTexto, dataCurta, resumoResultado, guardarInfoEnquete, enquetesEncerradas, textoEnqueteFim, linhaChave, MAX_PUB_MIN, lerContasEnquete, resultadoFinal, sortearFatia, pedacoDaEnquete } from "./enquetes.js?v=7";
@@ -36,6 +36,7 @@ import "./fotos-suaves.js?v=1"; // fotos entram suaves
 import { formatarTexto, organizarHashtags, hashtagsDe, limparTitulo, partesDoTexto, MAX_TITULO, MAX_TAGS, MAX_TAG_LEN } from "./texto-pub.js?v=3";
 import { modelosDe, layoutDe, desenhoModelo, abrirVisorFotos } from "./pub-modelos.js?v=1";
 import { criarPlayerAudio } from "./audio-ondas.js?v=6";
+import { naMemoria, duracaoVideo, subirVideo, erroVideo } from "./video-arquivo.js?v=1";
 
 // ---------- ícones ----------
 const SIMBOLOS = `<symbol id="i-casa" viewBox="0 0 24 24"><path d="M4 10.5L12 4l8 6.5V19a1.5 1.5 0 01-1.5 1.5H15v-6h-6v6H5.5A1.5 1.5 0 014 19z"/></symbol>
@@ -230,7 +231,7 @@ export function toast(texto, aoClicar) {
 export function erroAmigavel(e) {
   if (e?.code === "limite-diario" || (e?.servidor && e.message)) return e.message;
   if (e?.code === "permission-denied") return emailPendente(eu) ? MSG_EMAIL : "Sem permissão para fazer isso.";
-  if (e?.code === "unavailable") return "Sem conexão com o servidor. Verifique sua internet.";
+  if (e?.code === "unavailable" || /client is offline/i.test(String(e?.message || ""))) return "Sem internet. Isto aparece assim que a conexão voltar.";
   return e?.message && !e.code ? e.message : "Algo deu errado. Tente novamente.";
 }
 let audioCtx = null;
@@ -1666,7 +1667,7 @@ export async function verRespostasCaixa(item, alvo, aoMudar) {
       acao("chat", "Responder", () => responderNoChat(r.uid, cartaoRespostaCaixa(item.caixa, r, alvo)));
     }
     // Pôr a resposta no seu flash (como no Instagram): pergunta + resposta, sem o nome de quem respondeu.
-    acao("raio", "No flash", () => import("./stories.js?v=163").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
+    acao("raio", "No flash", () => import("./stories.js?v=164").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
     acao("lixo", "Apagar", async () => {
       if (!(await confirmarHF({ titulo: "Apagar esta resposta?", texto: "Ela some da sua caixa de perguntas.", ok: "Apagar", icone: "lixo" }))) return;
       try { await fb.deleteDoc(fb.doc(fb.db, "caixa_respostas", r.id)); todas = todas.filter((x) => x.id !== r.id); pintarNums(); pintarLista(); aoMudar?.(); } catch (e) { toast("Não foi possível apagar: " + erroAmigavel(e)); }
@@ -2494,7 +2495,7 @@ export const linkPublicacao = (post) => `${location.origin}${location.pathname.r
 // Compartilhar: no seu flash (como no Instagram), pelo Mensagens ou o link (outros apps).
 export async function compartilharPublicacao(post) {
   abrirOpcoes("Compartilhar", [
-    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", sub: "Com o crédito e o link para a publicação", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=163").then((m) => m.compartilharNoFlash(post)); } },
+    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", sub: "Com o crédito e o link para a publicação", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=164").then((m) => m.compartilharNoFlash(post)); } },
     { rotulo: "Enviar pelo Mensagens", sub: "Para quem você conversa ou segue", icone: "enviar", fn: () => enviarParaAmigos(post) },
     { rotulo: "Compartilhar link", sub: "WhatsApp, Instagram e outros apps", icone: "compartilhar", fn: () => compartilharLink(post) }
   ]);
@@ -3324,7 +3325,7 @@ async function escolherMarcados() {
     const t = busca.value.trim();
     if (!t) { pintar(seguindo); return; }
     tempo = setTimeout(async () => {
-      const { buscarPessoas } = await import("./pessoas.js?v=6");
+      const { buscarPessoas } = await import("./pessoas.js?v=7");
       const achados = await buscarPessoas(fb, t, { limite: 20 }).catch(() => []);
       pintar(achados.map((p) => ({ uid: p.uid, nome: p.nome, fotoPerfil: p.fotoPerfil, nickname: p.nickname })));
     }, 250);
@@ -3559,20 +3560,18 @@ function ligarCompositor() {
       mostrarPreviaPublicacao(); pintarTipo();
     } catch (e) { toast(erroAmigavel(e)); }
   }
-  $("pubArquivoVideo").addEventListener("change", () => {
-    const arquivo = $("pubArquivoVideo").files?.[0];
+  $("pubArquivoVideo").addEventListener("change", async () => {
+    let arquivo = $("pubArquivoVideo").files?.[0];
     $("pubArquivoVideo").value = "";
     if (!arquivo) return;
     if (arquivo.size > 50 * 1024 * 1024) { toast("O vídeo deve ter até 50 MB."); return; }
-    // Vídeo curto: até 60 segundos.
-    const previa = URL.createObjectURL(arquivo);
-    const v = document.createElement("video"); v.preload = "metadata"; v.src = previa;
-    v.onloadedmetadata = () => {
-      if (v.duration > 61) { URL.revokeObjectURL(previa); toast(`O vídeo tem ${Math.round(v.duration)} s. No Diário, vídeos de até 60 segundos.`); return; }
-      pubMidia = { tipo: "video", arquivo, previa, duracao: Math.round(v.duration) };
-      mostrarPreviaPublicacao();
-    };
-    v.onerror = () => { URL.revokeObjectURL(previa); toast("Não foi possível ler este vídeo."); };
+    // Cópia na memória na hora (no Android a permissão de ler o arquivo acaba antes de publicar) e com o tipo certo.
+    try { arquivo = await naMemoria(arquivo); } catch (e) { toast(erroVideo(e)); return; }
+    // Vídeo curto: até 60 segundos. Sem conseguir ler a duração (formato que o navegador não abre), segue assim mesmo.
+    const dur = await duracaoVideo(arquivo);
+    if (dur > 61) { toast(`O vídeo tem ${Math.round(dur)} s. No Diário, vídeos de até 60 segundos.`); return; }
+    pubMidia = { tipo: "video", arquivo, previa: URL.createObjectURL(arquivo), duracao: Math.round(dur) };
+    mostrarPreviaPublicacao();
   });
   $("pubEnviar").addEventListener("click", async () => {
     if (preparandoFoto && Date.now() - preparandoDesde < 60000) { toast("Espere a foto terminar de carregar."); return; }
@@ -3604,10 +3603,10 @@ function ligarCompositor() {
         mediaUrl = urls[0]; mediaTipo = "image";
         if (urls.length > 1) midias = urls;
       } else if (pubMidia?.tipo === "video") {
-        const ext = (pubMidia.arquivo.name.split(".").pop() || "mp4").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 5) || "mp4";
-        const r = storageFns.ref(window.firebaseStorage, `diario/${eu.uid}/${Date.now()}.${ext}`);
-        await storageFns.uploadBytes(r, pubMidia.arquivo, { contentType: pubMidia.arquivo.type, cacheControl: "public, max-age=31536000, immutable" });
-        mediaUrl = await storageFns.getDownloadURL(r);
+        const bt = $("pubEnviar"), rot = bt.textContent;
+        try {
+          mediaUrl = await subirVideo(storageFns, `diario/${eu.uid}/${Date.now()}`, pubMidia.arquivo, (f) => { bt.textContent = `Enviando ${Math.round(f * 100)}%`; });
+        } catch (e) { const err = new Error(erroVideo(e)); err.amigavel = true; throw err; } finally { bt.textContent = rot; }
         mediaTipo = "video";
       }
       const foto = urlSegura(dados.fotoPerfil).startsWith("https://") ? dados.fotoPerfil : "";

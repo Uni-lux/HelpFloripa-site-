@@ -64,8 +64,10 @@ export async function docsPorIds(fbx, colecao, ids, validade) {
       const s = await fbx.getDocs(fbx.query(fbx.collection(fbx.db, colecao), fbx.where(fbx.documentId(), "in", lote)));
       // lerMarcas() de novo: outra gravação pode ter trocado o objeto enquanto a consulta ia ao servidor.
       const achou = new Set(), mm = lerMarcas();
-      s.docs.forEach((d) => { achou.add(d.id); r.set(d.id, d.data()); mm["d:" + colecao + "/" + d.id] = Date.now(); });
-      lote.filter((id) => !achou.has(id)).forEach((id) => { r.set(id, null); mm["d:" + colecao + "/" + id] = { em: Date.now(), nada: 1 }; });
+      // Sem internet a resposta vem da cópia do aparelho: mostra o que tem, mas não anota nada (o que faltou pode existir).
+      const daCopia = !!s.metadata?.fromCache;
+      s.docs.forEach((d) => { achou.add(d.id); r.set(d.id, d.data()); if (!daCopia) mm["d:" + colecao + "/" + d.id] = Date.now(); });
+      lote.filter((id) => !achou.has(id)).forEach((id) => { r.set(id, null); if (!daCopia) mm["d:" + colecao + "/" + id] = { em: Date.now(), nada: 1 }; });
     } catch {
       await Promise.all(lote.map(async (id) => { try { const s = await docComValidade(fbx, [colecao, id], validade); r.set(id, s.exists() ? s.data() : null); } catch { r.set(id, null); } }));
     }

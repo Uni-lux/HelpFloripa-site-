@@ -11,7 +11,7 @@
 // =====================================================
 import { avisoHF } from "./confirmar.js?v=7";
 import { chamarFuncao } from "./funcoes.js?v=3";
-import { podeAvaliarNegocio, avisar, DIAS_CONTA } from "./avaliacoes.js?v=23";
+import { podeAvaliarNegocio, avisar, DIAS_CONTA } from "./avaliacoes.js?v=24";
 
 export const MOTIVOS = {
   atraso: "Atraso ou prazo não cumprido",
