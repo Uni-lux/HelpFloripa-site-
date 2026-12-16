@@ -36,6 +36,7 @@ console.log("Menu e topo sem conta");
 const p = await N.ctx.newPage();
 p.on("pageerror", (x) => erros.push("termos: " + x.message));
 await p.goto(BASE + "termos.html"); await p.waitForTimeout(2500);
+await p.evaluate(() => document.documentElement.classList.remove("limpo")); // topo limpo esconde o menu nas institucionais; aqui só confere o menu
 ok(await p.evaluate(() => getComputedStyle(document.getElementById("badgeAvisos").closest("a")).visibility === "hidden"), "sem sino no topo");
 await p.click("#btnMenu"); await p.waitForTimeout(700);
 const vis = await p.evaluate(() => [...document.querySelectorAll("#gaveta .gaveta-item")].filter((a) => a.offsetWidth).map((a) => a.getAttribute("href")));
@@ -63,6 +64,7 @@ await p.close();
 
 console.log("Com a conta");
 const pl = await entrar(N.ctx, "ana", "termos.html"); await pl.waitForTimeout(2500);
+await pl.evaluate(() => document.documentElement.classList.remove("limpo")); // topo limpo esconde o menu nas institucionais; aqui só confere o menu
 ok(await pl.evaluate(() => getComputedStyle(document.getElementById("badgeAvisos").closest("a")).visibility !== "hidden"), "sino volta");
 await pl.click("#btnMenu"); await pl.waitForTimeout(800);
 const vis2 = await pl.evaluate(() => [...document.querySelectorAll("#gaveta .gaveta-item")].filter((a) => a.offsetWidth).map((a) => a.getAttribute("href")));

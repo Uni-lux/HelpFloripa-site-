@@ -18,13 +18,16 @@ await p.tap('.populares a[href="#p-planos"]'); await p.waitForTimeout(400);
 console.log("pergunta aberta:", await p.evaluate(() => document.getElementById("p-planos").open));
 await p.fill("#buscaFaq", "enquete"); await p.waitForTimeout(200);
 console.log("busca:", await p.evaluate(() => ({ temas: document.getElementById("topicosAjuda").hidden, achadas: [...document.querySelectorAll(".faq details:not([hidden])")].map((d) => d.querySelector("summary").textContent) })));
-// Menu com os itens novos
+// Topo limpo: voltar + título, sem menu nem abas
+console.log("topo limpo:", await p.evaluate(() => ({ topo: getComputedStyle(document.querySelector(".leitura-topo")).display, menu: getComputedStyle(document.querySelector(".topo")).display, abas: getComputedStyle(document.querySelector(".nav-inst")).display, titulo: document.querySelector(".leitura-topo strong").textContent })));
+// Menu com os itens novos (o menu continua nas outras páginas)
+await p.evaluate(() => document.documentElement.classList.remove("limpo"));
 await p.tap("#btnMenu"); await p.waitForTimeout(500);
 console.log("menu:", await p.evaluate(() => [...document.querySelectorAll(".gaveta-item .rot")].map((r) => r.firstChild.textContent).join(" | ")));
-// WhatsApp só para recuperar o acesso
+// Sem WhatsApp nem e-mail: todo atendimento pelo Suporte
 await p.keyboard.press("Escape");
 const zaps = {};
-for (const pg of paginas) { await p.goto(BASE + pg); await p.waitForTimeout(600); zaps[pg] = await p.evaluate(() => [...document.querySelectorAll('a[href*="wa.me"]')].map((a) => a.id || a.textContent.trim().slice(0, 30))); }
+for (const pg of paginas) { await p.goto(BASE + pg); await p.waitForTimeout(600); zaps[pg] = await p.evaluate(() => [...document.querySelectorAll('a[href*="wa.me"], a[href^="mailto:"]')].map((a) => a.id || a.textContent.trim().slice(0, 30))); }
 console.log("whatsapp:", JSON.stringify(Object.fromEntries(Object.entries(zaps).filter(([, v]) => v.length))));
 console.log("instagram no rodapé:", await p.evaluate(() => !!document.querySelector('.rodape-home a[href*="instagram"]')));
 console.log("erros:", erros.length ? erros : "nenhum");
