@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" class="limpo">
 <head>
   <meta charset="UTF-8" />
   <!-- Segurança: só carrega recursos de origens conhecidas e não deixa outro site embutir esta página -->
@@ -46,7 +46,7 @@
     })();
   </script>
   <link rel="stylesheet" href="categoria.css?v=26" />
-  <link rel="stylesheet" href="info.css?v=12" />
+  <link rel="stylesheet" href="info.css?v=13" />
   <script type="module" src="firebase.js"></script>
   <script type="module" src="categoria.js?v=102"></script>
 </head>
@@ -61,18 +61,22 @@
     <symbol id="i-perfil" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.3-3.6 4.2-5.3 7.5-5.3s6.2 1.7 7.5 5.3"/></symbol>
   </svg>
 
+
   <header class="leitura-topo" aria-label="Termos de Uso">
-    <button type="button" class="leitura-x" id="leituraFechar" aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <button type="button" class="leitura-x" id="leituraFechar" aria-label="Voltar"><svg class="lx-voltar" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><svg class="lx-fechar" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     <strong>Termos de Uso</strong>
-    <span class="leitura-marca" aria-hidden="true"></span>
+    <span aria-hidden="true"></span>
   </header>
   <script>
-    // Modo leitura (aberto pelo cadastro/login): só o documento, com um X para voltar.
+    // Topo limpo das páginas institucionais: só voltar e o título (no modo leitura, aberto pelo cadastro/login, um X).
     (function () {
       var b = document.getElementById("leituraFechar"); if (!b) return;
+      var leitura = document.documentElement.classList.contains("leitura");
+      if (leitura) b.setAttribute("aria-label", "Fechar");
       b.addEventListener("click", function () {
-        if (window.parent !== window) { try { window.parent.postMessage({ hfDoc: "fechar" }, location.origin); } catch (e) {} return; }
-        if (history.length > 1 && document.referrer.indexOf(location.origin) === 0) history.back(); else location.href = "login.html";
+        if (leitura && window.parent !== window) { try { window.parent.postMessage({ hfDoc: "fechar" }, location.origin); } catch (e) {} return; }
+        if (history.length > 1 && document.referrer.indexOf(location.origin) === 0) history.back();
+        else location.href = leitura ? "login.html" : "index.html";
       });
     })();
   </script>
@@ -236,7 +240,7 @@
         <section class="clausula" id="c13" aria-labelledby="h13">
           <h2 id="h13"><span class="n">13.</span>Lei aplicável e contato</h2>
           <p>Estes Termos seguem as leis da República Federativa do Brasil.</p>
-          <p>Dúvidas? Abra um chamado em <a href="suporte.html">Suporte</a> ou veja os canais na página de <a href="contato.html">Contato</a>. Assuntos formais e jurídicos: <a href="mailto:helpfloripa7@gmail.com">helpfloripa7@gmail.com</a>.</p>
+          <p>Dúvidas? Abra um chamado em <a href="suporte.html">Suporte</a> ou veja a página de <a href="contato.html">Contato</a>. Assuntos formais e jurídicos também são recebidos pelo Suporte, no assunto "Autoridades e assuntos jurídicos".</p>
         </section>
       </div>
     </div>

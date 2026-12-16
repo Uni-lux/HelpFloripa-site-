@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" class="limpo">
 <head>
   <meta charset="UTF-8" />
   <!-- Segurança: só carrega recursos de origens conhecidas e não deixa outro site embutir esta página -->
@@ -45,7 +45,7 @@
     })();
   </script>
   <link rel="stylesheet" href="categoria.css?v=26" />
-  <link rel="stylesheet" href="info.css?v=12" />
+  <link rel="stylesheet" href="info.css?v=13" />
   <script type="module" src="firebase.js"></script>
   <script type="module" src="categoria.js?v=102"></script>
 </head>
@@ -76,6 +76,25 @@
     <symbol id="i-bandeira" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></symbol>
     <symbol id="i-email" viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="M4 7l8 6 8-6"/></symbol>
   </svg>
+
+  <header class="leitura-topo" aria-label="Central de Segurança">
+    <button type="button" class="leitura-x" id="leituraFechar" aria-label="Voltar"><svg class="lx-voltar" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><svg class="lx-fechar" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <strong>Central de Segurança</strong>
+    <span aria-hidden="true"></span>
+  </header>
+  <script>
+    // Topo limpo das páginas institucionais: só voltar e o título (no modo leitura, aberto pelo cadastro/login, um X).
+    (function () {
+      var b = document.getElementById("leituraFechar"); if (!b) return;
+      var leitura = document.documentElement.classList.contains("leitura");
+      if (leitura) b.setAttribute("aria-label", "Fechar");
+      b.addEventListener("click", function () {
+        if (leitura && window.parent !== window) { try { window.parent.postMessage({ hfDoc: "fechar" }, location.origin); } catch (e) {} return; }
+        if (history.length > 1 && document.referrer.indexOf(location.origin) === 0) history.back();
+        else location.href = leitura ? "login.html" : "index.html";
+      });
+    })();
+  </script>
 
   <header class="topo">
     <button type="button" class="icone-btn" id="btnMenu" aria-label="Abrir menu" aria-controls="gaveta" aria-expanded="false"><svg class="i" aria-hidden="true"><use href="#i-menu"/></svg></button>
@@ -117,7 +136,7 @@
         <div class="card-info" style="--c:#e5484d"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-estrela"/></svg></span><strong>Bom demais para ser verdade</strong><p>Preço muito abaixo do normal, imóvel incrível sem visita, emprego que paga muito por pouco.</p></div>
         <div class="card-info" style="--c:#e5484d"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-chave"/></svg></span><strong>Pede código ou senha</strong><p>Ninguém precisa do código que chegou por SMS, e-mail ou WhatsApp. Quem pede quer roubar a sua conta.</p></div>
         <div class="card-info" style="--c:#e5484d"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-link"/></svg></span><strong>Links e sites parecidos</strong><p>O endereço oficial é <strong>helpfloripa.com.br</strong>. Desconfie de links encurtados e páginas que pedem login fora do site.</p></div>
-        <div class="card-info" style="--c:#e5484d"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-perfil"/></svg></span><strong>Falso “suporte”</strong><p>O atendimento é pelo chamado do site. A equipe nunca pede senha ou código e nunca cobra taxa por WhatsApp, Instagram ou e-mail. Veja os <a href='contato.html'>canais oficiais</a>.</p></div>
+        <div class="card-info" style="--c:#e5484d"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-perfil"/></svg></span><strong>Falso “suporte”</strong><p>O atendimento é só pelo Suporte da plataforma. O Help Floripa não atende por WhatsApp, Instagram ou e-mail, nunca pede senha ou código e nunca cobra taxa fora do site. Veja como <a href='contato.html'>falar com a gente</a>.</p></div>
         <div class="card-info" style="--c:#e5484d"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-doc"/></svg></span><strong>Comprovante falso</strong><p>Para quem vende: confira o Pix no app do seu banco antes de entregar. Print de comprovante não é dinheiro na conta.</p></div>
       </div>
     </section>

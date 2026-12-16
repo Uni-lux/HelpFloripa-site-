@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" class="limpo">
 <head>
   <meta charset="UTF-8" />
   <!-- Segurança: só carrega recursos de origens conhecidas e não deixa outro site embutir esta página -->
@@ -63,7 +63,7 @@
     })();
   </script>
   <link rel="stylesheet" href="categoria.css?v=26" />
-  <link rel="stylesheet" href="info.css?v=12" />
+  <link rel="stylesheet" href="info.css?v=13" />
   <script type="module" src="firebase.js"></script>
   <script type="module" src="categoria.js?v=102"></script>
 </head>
@@ -86,6 +86,25 @@
     <symbol id="i-cartao" viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3 10h18M7 15h4"/></symbol>
     <symbol id="i-seta" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
   </svg>
+
+  <header class="leitura-topo" aria-label="Central de Ajuda">
+    <button type="button" class="leitura-x" id="leituraFechar" aria-label="Voltar"><svg class="lx-voltar" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><svg class="lx-fechar" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <strong>Central de Ajuda</strong>
+    <span aria-hidden="true"></span>
+  </header>
+  <script>
+    // Topo limpo das páginas institucionais: só voltar e o título (no modo leitura, aberto pelo cadastro/login, um X).
+    (function () {
+      var b = document.getElementById("leituraFechar"); if (!b) return;
+      var leitura = document.documentElement.classList.contains("leitura");
+      if (leitura) b.setAttribute("aria-label", "Fechar");
+      b.addEventListener("click", function () {
+        if (leitura && window.parent !== window) { try { window.parent.postMessage({ hfDoc: "fechar" }, location.origin); } catch (e) {} return; }
+        if (history.length > 1 && document.referrer.indexOf(location.origin) === 0) history.back();
+        else location.href = leitura ? "login.html" : "index.html";
+      });
+    })();
+  </script>
 
   <header class="topo">
     <button type="button" class="icone-btn" id="btnMenu" aria-label="Abrir menu" aria-controls="gaveta" aria-expanded="false"><svg class="i" aria-hidden="true"><use href="#i-menu"/></svg></button>
@@ -135,8 +154,9 @@
       <h2><span class="ic"><svg class="i s" aria-hidden="true"><use href="#i-perfil"/></svg></span>Conta e acesso</h2>
       <div class="faq">
         <details><summary>Como crio minha conta?</summary><div class="resp"><p>Toque em <a href="cadastre-se.html">Cadastre-se</a> e use seu e-mail. Depois, confirme pelo link que enviamos (veja também a caixa de spam).</p></div></details>
-        <details><summary>Por que preciso confirmar meu e-mail?</summary><div class="resp"><p>Para proteger todo mundo de contas falsas e robôs. Sem a confirmação você navega normalmente, mas não manda mensagens, não publica, não avalia e não anuncia. Se o link não chegou, use o botão <strong>Reenviar link</strong> no aviso amarelo do topo.</p></div></details>
-        <details id="p-senha"><summary>Esqueci minha senha. E agora?</summary><div class="resp"><p>Na tela de <a href="login.html">login</a>, digite seu e-mail e toque em "Esqueci minha senha" para receber um link de redefinição.</p><p>Perdeu o acesso ao e-mail ou não consegue entrar de jeito nenhum? Use <a href="contato.html#acesso">Recuperar o acesso</a> na página de Contato.</p></div></details>
+        <details id="p-confirmar"><summary>Por que preciso confirmar meu e-mail?</summary><div class="resp"><p>Para proteger todo mundo de contas falsas e robôs. Sem a confirmação você navega normalmente, mas não manda mensagens, não publica, não avalia e não anuncia. Se o link não chegou, use o botão <strong>Reenviar link</strong> no aviso amarelo do topo.</p></div></details>
+        <details id="p-senha"><summary>Esqueci minha senha. E agora?</summary><div class="resp"><p>Na tela de <a href="login.html">login</a>, digite seu e-mail e toque em "Esqueci minha senha" para receber um link de redefinição.</p><p>Ainda não conseguiu? Veja as opções em <a href="contato.html#acesso">Não consegue entrar?</a>.</p></div></details>
+        <details id="p-email-perdido"><summary>Perdi o acesso ao meu e-mail. Como recupero a conta?</summary><div class="resp"><p>Se ainda lembra a senha, entre normalmente e troque o e-mail em <a href="configuracoes.html">Configurações</a> › <strong>Alterar e-mail</strong>.</p><p>Sem a senha e sem o e-mail, não temos como confirmar com segurança que a conta é sua. Nesse caso, crie uma conta nova com outro e-mail e abra um chamado no <a href="suporte.html?categoria=conta&amp;assunto=Recuperar%20conta%20antiga">Suporte</a> contando o nome e o @ da conta antiga. A equipe analisa o caso e pode pedir comprovações. O Help Floripa não atende por WhatsApp, e-mail ou redes sociais.</p></div></details>
         <details><summary>Como troco minha senha?</summary><div class="resp"><p>Em <a href="configuracoes.html">Configurações</a> › <strong>Alterar senha</strong>, digite a senha atual e a nova (pelo menos 8 caracteres, com maiúscula, minúscula, número e símbolo, sem o seu nome, e-mail, celular ou data de nascimento). Se não lembra da atual, toque em <strong>Esqueci minha senha atual</strong> para receber um link por e-mail.</p></div></details>
         <details><summary>Como troco meu e-mail?</summary><div class="resp"><p>Em <a href="configuracoes.html">Configurações</a> › <strong>Alterar e-mail</strong>, digite o novo e-mail e sua senha. Enviamos um link de confirmação para o <strong>novo</strong> e-mail, e a troca só acontece quando você abrir esse link. Até lá, continue entrando com o e-mail atual.</p></div></details>
         <details><summary>Como mudo o tema claro ou escuro?</summary><div class="resp"><p>Abra o menu (☰) e escolha em <strong>Aparência</strong>: Claro, Escuro ou Automático. A escolha vale para todas as páginas.</p></div></details>

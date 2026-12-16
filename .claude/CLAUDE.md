@@ -3562,6 +3562,16 @@ chat da equipe).
   (`res/font/marca_sora.ttf`) EM CIMA da ponte com as letras subindo uma a uma, ponte e ondas surgindo da esquerda para a
   direita com borda ondulada e esfumaçada (`revelarEmOnda`), brilho no nome e na ponte, mínimo 3 s. Login com Google/Facebook:
   NÃO feito (documento dele diz só e-mail e senha) — perguntado.
+- **Topo limpo, Contato só pelo Suporte e rodapé do login (16/12/2026, PR depois do #289, sem regra nova):** prints dele.
+  As 11 páginas institucionais (ajuda, clientes, como-ordenamos, contato, diretrizes, profissionais, seguranca, sobre,
+  socios-parcerias, termos, privacidade) têm `<html class="limpo">`: topo (menu, casinha, marca, perfil) e abas `.nav-inst`
+  escondidos; só a barra fina `.leitura-topo` com voltar (seta; no modo leitura vira X) e o título, sem a ponte no canto
+  (info.css bloco "Topo limpo"). O rodapé `.rodape-home` continua (é a navegação entre as páginas). **Contato refeito:** só
+  Suporte (Abrir um chamado → `suporte.html?novo=1`, Meus chamados), "Escolha o assunto" em lista `.ct-lista` com
+  `?categoria=&assunto=`, "Não consegue entrar?" (`#acesso`: recuperar senha, confirmação, conta suspensa, perdi o e-mail →
+  `ajuda.html#p-email-perdido`), prazos e aviso "único canal". WhatsApp, e-mail e Instagram SAÍRAM do Contato; e-mail saiu
+  também da Privacidade, Termos e Parcerias (vai pelo Suporte). Instagram ficou só no rodapé/menu (divulgação) e no JSON-LD.
+  Login/cadastro/recuperar: "Não consegue entrar? Ver opções" + `.acesso-rodape` (Ajuda · Termos · Privacidade e ©).
 - **Para depois (pedido dele em 10/12/2026: "anotar pra depois"):** sugestão 6 = medir o desempenho depois de publicar
   (tempo das funções no console, leituras/gravações por dia, custo da 1ª semana, % "Verificado" do App Check); sugestão 7 =
   ligar pagamento automático (Mercado Pago), notificações com o app fechado (push) e TURN das ligações quando ele tiver os

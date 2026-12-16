@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" class="limpo">
 <head>
   <meta charset="UTF-8" />
   <!-- Segurança: só carrega recursos de origens conhecidas e não deixa outro site embutir esta página -->
@@ -46,7 +46,7 @@
     })();
   </script>
   <link rel="stylesheet" href="categoria.css?v=26" />
-  <link rel="stylesheet" href="info.css?v=12" />
+  <link rel="stylesheet" href="info.css?v=13" />
   <script type="module" src="firebase.js"></script>
   <script type="module" src="categoria.js?v=102"></script>
 </head>
@@ -61,18 +61,22 @@
     <symbol id="i-perfil" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.3-3.6 4.2-5.3 7.5-5.3s6.2 1.7 7.5 5.3"/></symbol>
   </svg>
 
+
   <header class="leitura-topo" aria-label="Política de Privacidade">
-    <button type="button" class="leitura-x" id="leituraFechar" aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <button type="button" class="leitura-x" id="leituraFechar" aria-label="Voltar"><svg class="lx-voltar" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><svg class="lx-fechar" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     <strong>Política de Privacidade</strong>
-    <span class="leitura-marca" aria-hidden="true"></span>
+    <span aria-hidden="true"></span>
   </header>
   <script>
-    // Modo leitura (aberto pelo cadastro/login): só o documento, com um X para voltar.
+    // Topo limpo das páginas institucionais: só voltar e o título (no modo leitura, aberto pelo cadastro/login, um X).
     (function () {
       var b = document.getElementById("leituraFechar"); if (!b) return;
+      var leitura = document.documentElement.classList.contains("leitura");
+      if (leitura) b.setAttribute("aria-label", "Fechar");
       b.addEventListener("click", function () {
-        if (window.parent !== window) { try { window.parent.postMessage({ hfDoc: "fechar" }, location.origin); } catch (e) {} return; }
-        if (history.length > 1 && document.referrer.indexOf(location.origin) === 0) history.back(); else location.href = "login.html";
+        if (leitura && window.parent !== window) { try { window.parent.postMessage({ hfDoc: "fechar" }, location.origin); } catch (e) {} return; }
+        if (history.length > 1 && document.referrer.indexOf(location.origin) === 0) history.back();
+        else location.href = leitura ? "login.html" : "index.html";
       });
     })();
   </script>
@@ -119,12 +123,12 @@
             <li>Não vendemos seus dados e não usamos cookies de publicidade.</li>
             <li>Mensagens só são vistas por quem está na conversa. Seu endereço só por você.</li>
             <li>Os dados ficam no Google Firebase, com regras de acesso por usuário.</li>
-            <li>Você corrige seus dados em <strong>Editar perfil</strong> e em <strong>Configurações</strong>, onde também pode <strong>baixar uma cópia dos seus dados</strong>, desativar ou excluir a conta. Para outros pedidos, escreva para helpfloripa7@gmail.com.</li>
+            <li>Você corrige seus dados em <strong>Editar perfil</strong> e em <strong>Configurações</strong>, onde também pode <strong>baixar uma cópia dos seus dados</strong>, desativar ou excluir a conta. Para outros pedidos, abra um chamado no Suporte.</li>
           </ul>
         </div>
         <section class="clausula" id="c1" aria-labelledby="h1">
           <h2 id="h1"><span class="n">1.</span>Quem somos</h2>
-          <p>O Help Floripa (CNPJ 61.935.934/0001-00) é o controlador dos dados tratados na plataforma. Para assuntos de privacidade, fale com a gente pelo e-mail <a href="mailto:helpfloripa7@gmail.com">helpfloripa7@gmail.com</a> ou pela página de <a href="contato.html">Contato</a>.</p>
+          <p>O Help Floripa (CNPJ 61.935.934/0001-00) é o controlador dos dados tratados na plataforma. Para assuntos de privacidade, abra um chamado no <a href="suporte.html?categoria=conta&amp;assunto=Privacidade%20e%20dados%20pessoais%20(LGPD)">Suporte</a> da plataforma (assunto "Privacidade e dados pessoais").</p>
         </section>
         <section class="clausula" id="c2" aria-labelledby="h2">
           <h2 id="h2"><span class="n">2.</span>Quais dados coletamos</h2>
@@ -229,7 +233,7 @@
             <li>informação sobre com quem compartilhamos;</li>
             <li>revogação do consentimento.</li>
           </ul>
-          <p>Para exercer seus direitos, escreva para <a href="mailto:helpfloripa7@gmail.com">helpfloripa7@gmail.com</a> com o assunto "Privacidade". Respondemos em até 15 dias. Você também pode reclamar à Autoridade Nacional de Proteção de Dados (ANPD).</p>
+          <p>Para exercer seus direitos, abra um chamado no <a href="suporte.html?categoria=conta&amp;assunto=Privacidade%20e%20dados%20pessoais%20(LGPD)">Suporte</a> com o assunto "Privacidade e dados pessoais". Respondemos em até 15 dias. Você também pode reclamar à Autoridade Nacional de Proteção de Dados (ANPD).</p>
         </section>
         <section class="clausula" id="c10" aria-labelledby="h10">
           <h2 id="h10"><span class="n">10.</span>Crianças e adolescentes</h2>

@@ -470,7 +470,7 @@ function abrirAviso(a) {
   const q = new URLSearchParams(location.search);
   const cat = q.get("categoria");
   const qAssunto = q.get("assunto") || "", qTexto = q.get("texto") || "";
-  if ((cat && CAT[cat]) || qAssunto || qTexto) novoChamado({ categoria: CAT[cat] ? cat : undefined, assunto: qAssunto || (cat === "contestacao" ? "Contestar suspensão ou banimento" : ""), texto: qTexto });
+  if ((cat && CAT[cat]) || qAssunto || qTexto || q.get("novo")) novoChamado({ categoria: CAT[cat] ? cat : undefined, assunto: qAssunto || (cat === "contestacao" ? "Contestar suspensão ou banimento" : ""), texto: qTexto });
   await carregar();
   // Veio de uma notificação: abre direto o chamado ou o aviso.
   const idCh = q.get("chamado"), idAv = q.get("aviso");

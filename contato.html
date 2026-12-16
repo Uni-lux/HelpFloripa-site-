@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" class="limpo">
 <head>
   <meta charset="UTF-8" />
   <!-- Segurança: só carrega recursos de origens conhecidas e não deixa outro site embutir esta página -->
@@ -7,7 +7,7 @@
   <meta name="referrer" content="strict-origin-when-cross-origin" />
   <script>if (window.top !== window.self) { var hfRede = false; try { hfRede = window.top.location.origin === window.location.origin && window.parent === window.top && !!window.top.__hfShell; } catch (e) {} if (!hfRede) { document.documentElement.style.display = "none"; try { window.top.location.replace(window.self.location.href); } catch (e) {} } }</script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
-  <meta name="description" content="Fale com o Help Floripa de qualquer lugar do Brasil: chamado de suporte pelo site, com protocolo e prioridade. Ajuda para recuperar o acesso, imprensa, privacidade e jurídico." />
+  <meta name="description" content="Fale com o Help Floripa de qualquer lugar do Brasil: chamado de suporte pelo site, com protocolo e prioridade. Todo o atendimento é feito pelo Suporte da plataforma." />
   <meta name="theme-color" content="#000000" />
   <link rel="manifest" href="manifest.webmanifest" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -20,7 +20,7 @@
   <meta property="og:locale" content="pt_BR" />
   <meta property="og:url" content="https://helpfloripa.com.br/contato.html" />
   <meta property="og:title" content="Contato e suporte | Help Floripa" />
-  <meta property="og:description" content="Fale com o Help Floripa de qualquer lugar do Brasil: chamado de suporte pelo site, com protocolo e prioridade. Ajuda para recuperar o acesso, imprensa, privacidade e jurídico." />
+  <meta property="og:description" content="Fale com o Help Floripa de qualquer lugar do Brasil: chamado de suporte pelo site, com protocolo e prioridade. Todo o atendimento é feito pelo Suporte da plataforma." />
   <meta property="og:image" content="https://helpfloripa.com.br/compartilhar.png?v=3" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
@@ -45,26 +45,51 @@
     })();
   </script>
   <link rel="stylesheet" href="categoria.css?v=26" />
-  <link rel="stylesheet" href="info.css?v=12" />
+  <link rel="stylesheet" href="info.css?v=13" />
   <style>
-    .canal.destaque { position: relative; border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 25%, transparent); }
-    .canal .selo-rec { position: absolute; top: 14px; right: 14px; padding: 4px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 800; letter-spacing: .3px; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
-    .ct-botoes { display: grid; gap: 10px; }
-    @media (min-width: 901px) { .canais { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-    .ct-botoes [hidden] { display: none; }
-    .ct-parceria { padding: 10px 12px; border-radius: 12px; background: var(--panel-2, rgba(127,127,127,.08)); font-size: 13.5px; }
-    .ct-parceria a { color: var(--classe, var(--accent)); font-weight: 700; }
-    .ct-prazos { list-style: none; margin: 8px 0 6px; padding: 0; display: grid; gap: 8px; }
+    /* Contato no modelo das centrais de atendimento: tudo pelo Suporte da plataforma. */
+    .ct-hero-acoes { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+    .ct-hero-acoes .botao { flex: 1 1 200px; justify-content: center; min-height: 48px; padding: 0 20px; }
+    .hero + .ct-sec { margin-top: 26px; }
+    .ct-sec { margin-bottom: 26px; }
+    .ct-sec > h2 { font-size: 18px; margin: 0 0 4px; }
+    .ct-sec > p.sub { margin: 0 0 12px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+    .ct-lista { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 18px; background: var(--panel); overflow: hidden; }
+    .ct-lista li + li { border-top: 1px solid var(--line); }
+    .ct-item { display: grid; grid-template-columns: 40px minmax(0, 1fr) 20px; align-items: center; gap: 12px; padding: 14px 14px 14px 16px; color: inherit; text-decoration: none; min-height: 64px; }
+    .ct-item:hover { background: var(--hover); text-decoration: none; }
+    .ct-item .ic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--panel-2, rgba(127,127,127,.1)); color: var(--text); }
+    .ct-item .ic .i { width: 20px; height: 20px; }
+    .ct-item b { display: block; font-size: 15px; font-weight: 750; }
+    .ct-item small { display: block; margin-top: 2px; color: var(--muted); font-size: 13px; line-height: 1.4; }
+    .ct-item > .i { width: 18px; height: 18px; color: var(--muted); }
+    .ct-item.urgente .ic { background: color-mix(in srgb, #e5484d 14%, transparent); color: #e5484d; }
+    .ct-info { display: grid; gap: 10px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .ct-info > div { padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); }
+    .ct-info .i { width: 20px; height: 20px; color: var(--accent); }
+    .ct-info b { display: block; margin-top: 8px; font-size: 14.5px; }
+    .ct-info p { margin: 4px 0 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
+    .ct-prazos { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
     .ct-prazos li { display: flex; align-items: center; gap: 10px; font-size: 14px; }
     .ct-prazos b { flex-shrink: 0; min-width: 72px; text-align: center; padding: 4px 8px; border-radius: 999px; font-size: 12px; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
     .ct-prazos b.urg { background: color-mix(in srgb, #e5484d 16%, transparent); color: #e5484d; }
     .ct-prazos b.alta { background: color-mix(in srgb, #f5a524 18%, transparent); color: #d48806; }
+    .ct-aviso { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 12px; padding: 16px; border-radius: 16px; border: 1px solid var(--line); background: var(--panel); font-size: 13.5px; line-height: 1.55; color: var(--muted); }
+    .ct-aviso .i { width: 22px; height: 22px; color: var(--accent); }
+    .ct-aviso strong { color: var(--text); }
+    .ct-aviso a { color: var(--accent); font-weight: 700; }
+    @media (max-width: 760px) { .ct-info { grid-template-columns: 1fr; } }
   </style>
   <script type="module" src="firebase.js"></script>
   <script type="module" src="categoria.js?v=102"></script>
 </head>
 <body data-classe="info">
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-dir" viewBox="0 0 24 24"><path d="M9.5 6l6 6-6 6"/></symbol>
+    <symbol id="i-relogio" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+    <symbol id="i-lista" viewBox="0 0 24 24"><path d="M9 6.5h11M9 12h11M9 17.5h11M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01"/></symbol>
+    <symbol id="i-ajuda" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.4a2.5 2.5 0 014.8.9c0 1.7-2.4 2.2-2.4 3.7M12 16.8h.01"/></symbol>
+    <symbol id="i-estrela" viewBox="0 0 24 24"><path d="M12 4l2.4 5 5.4.6-4 3.7 1.1 5.3L12 16l-4.9 2.6 1.1-5.3-4-3.7 5.4-.6z"/></symbol>
     <symbol id="i-casa" viewBox="0 0 24 24"><path d="M4 10.5L12 4l8 6.5V19a1.5 1.5 0 01-1.5 1.5H15v-6h-6v6H5.5A1.5 1.5 0 014 19z"/></symbol>
     <symbol id="i-sino" viewBox="0 0 24 24"><path d="M18 9.5a6 6 0 00-12 0c0 6.5-2.5 8-2.5 8h17S18 16 18 9.5z"/><path d="M10.2 20.5a2 2 0 003.6 0"/></symbol>
     <symbol id="i-chat" viewBox="0 0 24 24"><path d="M20.5 11.6c0 4.3-3.8 7.6-8.5 7.6-1.2 0-2.3-.2-3.3-.6L4 20l1.2-3.6c-1.1-1.3-1.7-3-1.7-4.8C3.5 7.4 7.3 4 12 4s8.5 3.4 8.5 7.6z"/></symbol>
@@ -85,6 +110,25 @@
     <symbol id="i-doc" viewBox="0 0 24 24"><path d="M7 3.5h7l4 4V20.5H7z"/><path d="M14 3.5V8h4M9.5 12h6M9.5 15.5h6"/></symbol>
   </svg>
 
+  <header class="leitura-topo" aria-label="Contato">
+    <button type="button" class="leitura-x" id="leituraFechar" aria-label="Voltar"><svg class="lx-voltar" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><svg class="lx-fechar" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <strong>Contato</strong>
+    <span aria-hidden="true"></span>
+  </header>
+  <script>
+    // Topo limpo das páginas institucionais: só voltar e o título (no modo leitura, aberto pelo cadastro/login, um X).
+    (function () {
+      var b = document.getElementById("leituraFechar"); if (!b) return;
+      var leitura = document.documentElement.classList.contains("leitura");
+      if (leitura) b.setAttribute("aria-label", "Fechar");
+      b.addEventListener("click", function () {
+        if (leitura && window.parent !== window) { try { window.parent.postMessage({ hfDoc: "fechar" }, location.origin); } catch (e) {} return; }
+        if (history.length > 1 && document.referrer.indexOf(location.origin) === 0) history.back();
+        else location.href = leitura ? "login.html" : "index.html";
+      });
+    })();
+  </script>
+
   <header class="topo">
     <button type="button" class="icone-btn" id="btnMenu" aria-label="Abrir menu" aria-controls="gaveta" aria-expanded="false"><svg class="i" aria-hidden="true"><use href="#i-menu"/></svg></button>
     <a href="index.html" class="icone-btn" aria-label="Página inicial" title="Início"><svg class="i" aria-hidden="true"><use href="#i-casa"/></svg></a>
@@ -99,103 +143,54 @@
       <div class="hero-corpo">
         <span class="selo-classe"><b><svg class="i xs" aria-hidden="true"><use href="#i-chat"/></svg></b>Atendimento</span>
         <h1 id="tituloPagina">Fale com o <span>Help Floripa</span></h1>
-        <p class="lead">Clientes, profissionais, empresas e parceiros de todo o Brasil: escolha o canal mais rápido para você.</p>
-
-      </div>
-    </section>
-    <section class="secao" aria-labelledby="sCasos">
-      <h2 class="secao-titulo" id="sCasos">Qual é o seu caso?</h2>
-      <p class="secao-sub">Escolha e vá direto para quem resolve.</p>
-      <div class="casos">
-        <a class="caso" href="ajuda.html" style="--c:#00adee"><span class="ic"><svg class="i s" aria-hidden="true"><use href="#i-perfil"/></svg></span><strong>Sou cliente</strong><small>Dúvidas sobre conta, pedidos, orçamentos e avaliações.</small><em>Ver respostas →</em></a>
-        <a class="caso" href="suporte.html?categoria=negocio" style="--c:#2fbf71"><span class="ic"><svg class="i s" aria-hidden="true"><use href="#i-maleta"/></svg></span><strong>Tenho um negócio</strong><small>Perfil, cardápio, vitrine, anúncios e estatísticas.</small><em>Abrir chamado →</em></a>
-        <a class="caso" href="suporte.html?categoria=pagamento" style="--c:#f5a524"><span class="ic"><svg class="i s" aria-hidden="true"><use href="#i-cartao"/></svg></span><strong>Planos e pagamentos</strong><small>Pix, reembolso em 7 dias, condição especial.</small><em>Abrir chamado →</em></a>
-        <a class="caso" href="seguranca.html" style="--c:#e5484d"><span class="ic"><svg class="i s" aria-hidden="true"><use href="#i-alerta"/></svg></span><strong>Golpe ou risco</strong><small>Prioridade máxima: resposta em até 2 h no horário de atendimento.</small><em>Central de Segurança →</em></a>
-        <a class="caso" href="suporte.html?categoria=contestacao" style="--c:#ec835a"><span class="ic"><svg class="i s" aria-hidden="true"><use href="#i-escudo"/></svg></span><strong>Contestar uma decisão</strong><small>Suspensão, banimento ou conteúdo removido.</small><em>Pedir revisão →</em></a>
-        <a class="caso" href="socios-parcerias.html#sproposta" style="--c:#7c3aed"><span class="ic"><svg class="i s" aria-hidden="true"><use href="#i-parceria"/></svg></span><strong>Parcerias e investidores</strong><small>Representação na sua cidade, patrocínio e investimento.</small><em>Enviar proposta →</em></a>
-        <a class="caso" href="mailto:helpfloripa7@gmail.com?subject=Imprensa" style="--c:#0fb5a6"><span class="ic"><svg class="i s" aria-hidden="true"><use href="#i-megafone"/></svg></span><strong>Imprensa</strong><small>Entrevistas, dados e informações sobre o Help Floripa.</small><em>Escrever para a imprensa →</em></a>
-        <a class="caso" href="mailto:helpfloripa7@gmail.com?subject=Privacidade%20e%20LGPD" style="--c:#00adee"><span class="ic"><svg class="i s" aria-hidden="true"><use href="#i-cadeado"/></svg></span><strong>Privacidade e LGPD</strong><small>Pedidos sobre seus dados pessoais. Também em Configurações › Baixar meus dados.</small><em>Falar sobre dados →</em></a>
-        <a class="caso" href="mailto:helpfloripa7@gmail.com?subject=Autoridades%20e%20assuntos%20jurídicos" style="--c:#7f8c96"><span class="ic"><svg class="i s" aria-hidden="true"><use href="#i-doc"/></svg></span><strong>Autoridades e jurídico</strong><small>Ofícios, ordens judiciais e pedidos de órgãos públicos.</small><em>Enviar pelo e-mail oficial →</em></a>
-      </div>
-    </section>
-    <section class="secao" aria-labelledby="scanaisoficia">
-      <h2 class="secao-titulo" id="scanaisoficia">Canais oficiais</h2>
-      <p class="secao-sub">O atendimento é feito pelo chamado do site: funciona 24 horas, de qualquer cidade, com fila, protocolo e prioridade por assunto. A equipe responde todos os dias, das 8h às 20h (horário de Brasília).</p>
-      <div class="canais">
-        <a class="canal email destaque" href="suporte.html"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg></span><span class="selo-rec">Atendimento oficial</span><strong>Chamado de suporte</strong><small>Para quem tem conta: protocolo, prioridade por assunto e resposta no próprio site, com aviso no sino.</small><span class="val">Abrir chamado</span></a>
-        <a class="canal whats" id="acesso" href="https://wa.me/5587981352848?text=Ol%C3%A1!%20N%C3%A3o%20consigo%20entrar%20na%20minha%20conta%20do%20Help%20Floripa.%20E-mail%20do%20cadastro%3A%20" target="_blank" rel="noopener noreferrer"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-chave"/></svg></span><strong>Não consegue entrar na conta?</strong><small>Só para quem perdeu o acesso (e-mail, senha ou conta bloqueada) e não consegue abrir um chamado. Pelo WhatsApp, das 8h às 20h (Brasília). Antes, tente "Esqueci minha senha" no login.</small><span class="val">Recuperar o acesso</span></a>
-        <a class="canal email" href="mailto:helpfloripa7@gmail.com"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-email"/></svg></span><strong>E-mail institucional</strong><small>Só para imprensa, privacidade (LGPD) e autoridades ou assuntos jurídicos. Suporte não é feito por e-mail.</small><span class="val">helpfloripa7@gmail.com</span></a>
-        <a class="canal insta" href="https://www.instagram.com/help_floripa" target="_blank" rel="noopener noreferrer"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-insta"/></svg></span><strong>Instagram</strong><small>Novidades e dicas. Não fazemos atendimento por mensagem direta.</small><span class="val">@help_floripa</span></a>
-      </div>
-    </section>
-    <section class="secao" aria-labelledby="senviesuamens">
-      <h2 class="secao-titulo" id="senviesuamens">Envie sua mensagem</h2>
-      
-      <div class="duas-colunas">
-        <form class="form-info" id="formContato" novalidate>
-          <h3>Monte sua mensagem</h3>
-          <p>Sua mensagem vira um chamado no Suporte, com protocolo e prioridade. Se você ainda não entrou na conta, pedimos o login antes. Não consegue entrar? <a href="#acesso" style="color:var(--classe);font-weight:700">Recupere o acesso</a>.</p>
-          <div class="campo"><label for="ctLocal">Cidade e estado (opcional)</label><input id="ctLocal" maxlength="60" autocomplete="address-level2" placeholder="Ex.: Recife, PE" /><span class="ajuda">Ajuda a equipe quando o assunto é de um negócio ou anúncio da sua região.</span></div>
-          <div class="campo"><label for="ctAssunto">Assunto</label>
-            <select id="ctAssunto">
-              <option data-cat="outro">Dúvida sobre a plataforma</option>
-              <option data-cat="conta">Problema com minha conta</option>
-              <option data-cat="negocio">Anunciar ou criar perfil de negócio</option>
-              <option data-cat="pagamento">Planos e pagamentos</option>
-              <option data-cat="golpe">Denúncia de golpe ou perfil falso</option>
-              <option data-cat="outro">Reclamação sem resposta</option>
-              <option data-cat="conta">Privacidade e dados pessoais</option>
-              <option data-cat="parceria">Parcerias, imprensa e anúncios</option>
-              <option data-cat="sugestao">Sugestão</option>
-            </select>
-          </div>
-          <div class="campo"><label for="ctMsg">Mensagem</label><textarea id="ctMsg" maxlength="1000" required placeholder="Conte o que aconteceu. Se for sobre um perfil, diga o nome ou o @."></textarea><span class="ajuda">Nunca envie senhas ou códigos.</span></div>
-          <p class="ct-parceria" id="ctParceria" hidden>Para parcerias, imprensa e anúncios, use o formulário de <a href="socios-parcerias.html#sproposta">Sócios e parcerias</a>: a proposta vai direto para a equipe comercial.</p>
-          <div class="ct-botoes">
-            <button type="submit" class="botao" data-via="chamado"><svg class="i s" aria-hidden="true"><use href="#i-chat"/></svg>Enviar como chamado</button>
-          </div>
-        </form>
-        <div class="bloco">
-          <h3>Como podemos ajudar</h3>
-          <ul class="lista-check">
-            <li><svg class="i xs" aria-hidden="true"><use href="#i-check"/></svg>Dúvidas sobre freelances, delivery, shopping, imóveis, saúde e Comunidade.</li>
-            <li><svg class="i xs" aria-hidden="true"><use href="#i-check"/></svg>Cadastro e ajustes no perfil de negócio.</li>
-            <li><svg class="i xs" aria-hidden="true"><use href="#i-check"/></svg>Denúncias de golpes, perfis falsos ou conteúdo impróprio.</li>
-            <li><svg class="i xs" aria-hidden="true"><use href="#i-check"/></svg>Reclamações que não foram respondidas pelo negócio.</li>
-            <li><svg class="i xs" aria-hidden="true"><use href="#i-check"/></svg>Planos, pagamentos por Pix e condição especial.</li>
-            <li><svg class="i xs" aria-hidden="true"><use href="#i-check"/></svg>Pedidos sobre seus dados (LGPD) e exclusão de conta.</li>
-          </ul>
-          <h3 style="margin-top:16px">Prazos da primeira resposta</h3>
-          <ul class="ct-prazos">
-            <li><b class="urg">Até 2 h</b><span>Golpe ou fraude</span></li>
-            <li><b class="alta">Até 8 h</b><span>Pagamentos, contestação de decisões e planos Pro e Premium</span></li>
-            <li><b>Até 24 h</b><span>Demais assuntos</span></li>
-          </ul>
-          <p style="font-size:12.5px">Prazos dos chamados pelo site, contados dentro do horário de atendimento.</p>
-          <p style="margin-top:14px">Antes, veja se sua dúvida já está na <a href="ajuda.html" style="color:var(--classe);font-weight:700">Central de Ajuda</a>.</p>
-          <h3 style="margin-top:16px">Canais oficiais</h3>
-          <p>Só atendemos pelos canais desta página. A equipe nunca pede senha ou código e nunca cobra taxa por WhatsApp, Instagram ou e-mail. Viu algo assim? Veja a <a href="seguranca.html" style="color:var(--classe);font-weight:700">Central de Segurança</a>.</p>
+        <p class="lead">Todo o atendimento é feito pelo Suporte, dentro da plataforma: com protocolo, prioridade por assunto e resposta no próprio site.</p>
+        <div class="ct-hero-acoes">
+          <a class="botao" href="suporte.html?novo=1"><svg class="i s" aria-hidden="true"><use href="#i-chat"/></svg>Abrir um chamado</a>
+          <a class="botao sec" href="suporte.html"><svg class="i s" aria-hidden="true"><use href="#i-lista"/></svg>Meus chamados</a>
         </div>
       </div>
-    <script>
-      (function () {
-        var $ = function (id) { return document.getElementById(id); };
-        var form = $("formContato");
-        var opcao = function () { return $("ctAssunto").selectedOptions[0]; };
-        // Parcerias têm formulário próprio (vai para a equipe comercial).
-        var ajustar = function () { var p = opcao().dataset.cat === "parceria"; $("ctParceria").hidden = !p; form.querySelector('[data-via="chamado"]').hidden = p; };
-        $("ctAssunto").addEventListener("change", ajustar); ajustar();
-        form.addEventListener("submit", function (e) {
-          e.preventDefault();
-          var msg = $("ctMsg"), local = $("ctLocal").value.trim(), assunto = $("ctAssunto").value;
-          if (opcao().dataset.cat === "parceria") { location.href = "socios-parcerias.html#sproposta"; return; }
-          if (msg.value.trim().length < 10) { msg.focus(); return; }
-          // Vai para o Suporte com o chamado já preenchido (quem não entrou passa pelo login antes).
-          var texto = msg.value.trim() + (local ? "\n\nCidade: " + local : "");
-          location.href = "suporte.html?categoria=" + encodeURIComponent(opcao().dataset.cat) + "&assunto=" + encodeURIComponent(assunto) + "&texto=" + encodeURIComponent(texto);
-        });
-      })();
-    </script>
+    </section>
+
+    <section class="ct-sec" aria-labelledby="sAssunto">
+      <h2 id="sAssunto">Escolha o assunto</h2>
+      <p class="sub">O chamado já abre no setor certo, com a prioridade do assunto.</p>
+      <ul class="ct-lista">
+        <li><a class="ct-item urgente" href="suporte.html?categoria=golpe&amp;assunto=Golpe%20ou%20fraude"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-alerta"/></svg></span><span><b>Golpe, fraude ou perfil falso</b><small>Prioridade máxima. Não pague nada adiantado.</small></span><svg class="i" aria-hidden="true"><use href="#i-dir"/></svg></a></li>
+        <li><a class="ct-item" href="suporte.html?categoria=conta&amp;assunto=Problema%20com%20minha%20conta"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-perfil"/></svg></span><span><b>Minha conta</b><small>Cadastro, perfil, e-mail, selo e exclusão.</small></span><svg class="i" aria-hidden="true"><use href="#i-dir"/></svg></a></li>
+        <li><a class="ct-item" href="suporte.html?categoria=negocio&amp;assunto=Neg%C3%B3cio%20ou%20an%C3%BAncio"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-maleta"/></svg></span><span><b>Negócio ou anúncio</b><small>Perfil de negócio, cardápio, vitrine e estatísticas.</small></span><svg class="i" aria-hidden="true"><use href="#i-dir"/></svg></a></li>
+        <li><a class="ct-item" href="suporte.html?categoria=pagamento&amp;assunto=Planos%20e%20pagamentos"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-cartao"/></svg></span><span><b>Planos e pagamentos</b><small>Pix, cobrança, reembolso e condição especial.</small></span><svg class="i" aria-hidden="true"><use href="#i-dir"/></svg></a></li>
+        <li><a class="ct-item" href="suporte.html?categoria=contestacao&amp;assunto=Contestar%20uma%20decis%C3%A3o"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-escudo"/></svg></span><span><b>Contestar uma decisão</b><small>Suspensão, banimento ou conteúdo removido.</small></span><svg class="i" aria-hidden="true"><use href="#i-dir"/></svg></a></li>
+        <li><a class="ct-item" href="suporte.html?categoria=conta&amp;assunto=Privacidade%20e%20dados%20pessoais%20(LGPD)"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-cadeado"/></svg></span><span><b>Privacidade e dados pessoais</b><small>Pedidos da LGPD. Seus dados também estão em Configurações › Baixar meus dados.</small></span><svg class="i" aria-hidden="true"><use href="#i-dir"/></svg></a></li>
+        <li><a class="ct-item" href="socios-parcerias.html#sproposta"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-parceria"/></svg></span><span><b>Parcerias, imprensa e anúncios</b><small>A proposta vai direto para a equipe comercial.</small></span><svg class="i" aria-hidden="true"><use href="#i-dir"/></svg></a></li>
+        <li><a class="ct-item" href="suporte.html?categoria=outro&amp;assunto=Autoridades%20e%20assuntos%20jur%C3%ADdicos"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-doc"/></svg></span><span><b>Autoridades e assuntos jurídicos</b><small>Ofícios, ordens judiciais e pedidos de órgãos públicos.</small></span><svg class="i" aria-hidden="true"><use href="#i-dir"/></svg></a></li>
+        <li><a class="ct-item" href="suporte.html?categoria=sugestao&amp;assunto=Sugest%C3%A3o"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-estrela"/></svg></span><span><b>Sugestão ou elogio</b><small>Ideias para melhorar o Help Floripa.</small></span><svg class="i" aria-hidden="true"><use href="#i-dir"/></svg></a></li>
+      </ul>
+    </section>
+
+    <section class="ct-sec" id="acesso" aria-labelledby="sAcesso">
+      <h2 id="sAcesso">Não consegue entrar?</h2>
+      <p class="sub">Resolva por aqui, sem precisar falar com ninguém.</p>
+      <ul class="ct-lista">
+        <li><a class="ct-item" href="recuperar-senha.html"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-chave"/></svg></span><span><b>Esqueci minha senha</b><small>Receba no e-mail um link para criar uma senha nova.</small></span><svg class="i" aria-hidden="true"><use href="#i-dir"/></svg></a></li>
+        <li><a class="ct-item" href="ajuda.html#p-confirmar"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-email"/></svg></span><span><b>Não recebi o e-mail de confirmação</b><small>Veja a caixa de spam ou peça outro e-mail depois de entrar.</small></span><svg class="i" aria-hidden="true"><use href="#i-dir"/></svg></a></li>
+        <li><a class="ct-item" href="login.html"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-escudo"/></svg></span><span><b>Minha conta foi suspensa ou desativada</b><small>Entre normalmente: o motivo aparece na tela e você pode pedir revisão pelo Suporte.</small></span><svg class="i" aria-hidden="true"><use href="#i-dir"/></svg></a></li>
+        <li><a class="ct-item" href="ajuda.html#p-email-perdido"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-ajuda"/></svg></span><span><b>Perdi o acesso ao meu e-mail</b><small>Veja como recuperar a conta com segurança pelo Suporte.</small></span><svg class="i" aria-hidden="true"><use href="#i-dir"/></svg></a></li>
+      </ul>
+    </section>
+
+    <section class="ct-sec" aria-labelledby="sComo">
+      <h2 id="sComo">Como funciona o atendimento</h2>
+      <p class="sub">Antes de abrir um chamado, veja se a resposta já está na <a href="ajuda.html" style="color:var(--accent);font-weight:700">Central de Ajuda</a>.</p>
+      <div class="ct-info">
+        <div><svg class="i" aria-hidden="true"><use href="#i-relogio"/></svg><b>Equipe todos os dias</b><p>Das 8h às 20h (horário de Brasília). O chamado pode ser aberto a qualquer hora.</p></div>
+        <div><svg class="i" aria-hidden="true"><use href="#i-lista"/></svg><b>Protocolo e histórico</b><p>Cada chamado tem um número e fica guardado em Meus chamados. A resposta chega no sino.</p></div>
+        <div><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><b>Prazos da primeira resposta</b>
+          <ul class="ct-prazos" style="margin-top:10px"><li><b class="urg">Até 2 h</b><span>Golpe ou fraude</span></li><li><b class="alta">Até 8 h</b><span>Pagamentos, contestações e planos Pro e Premium</span></li><li><b>Até 24 h</b><span>Demais assuntos</span></li></ul></div>
+      </div>
+    </section>
+
+    <section class="ct-sec" aria-label="Canal oficial">
+      <div class="ct-aviso"><svg class="i" aria-hidden="true"><use href="#i-escudo"/></svg><p><strong>O Suporte da plataforma é o único canal de atendimento.</strong> O Help Floripa não atende por WhatsApp, e-mail, telefone ou redes sociais, nunca pede senha ou código e nunca cobra taxas fora do site. Recebeu uma mensagem assim em nosso nome? Veja a <a href="seguranca.html">Central de Segurança</a>.</p></div>
     </section>
   </main>
 

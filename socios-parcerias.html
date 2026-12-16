@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" class="limpo">
 <head>
   <meta charset="UTF-8" />
   <!-- Segurança: só carrega recursos de origens conhecidas e não deixa outro site embutir esta página -->
@@ -45,7 +45,7 @@
     })();
   </script>
   <link rel="stylesheet" href="categoria.css?v=26" />
-  <link rel="stylesheet" href="info.css?v=12" />
+  <link rel="stylesheet" href="info.css?v=13" />
   <script type="module" src="firebase.js"></script>
   <script type="module" src="categoria.js?v=102"></script>
 </head>
@@ -71,6 +71,25 @@
     <symbol id="i-megafone" viewBox="0 0 24 24"><path d="M3.5 10v4h3l8 4.5V5.5l-8 4.5zM17.5 9a4 4 0 0 1 0 6M6.5 14l1.5 5.5h2.5L9.5 14"/></symbol>
     <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0113 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></symbol>
   </svg>
+
+  <header class="leitura-topo" aria-label="Sócios e parcerias">
+    <button type="button" class="leitura-x" id="leituraFechar" aria-label="Voltar"><svg class="lx-voltar" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><svg class="lx-fechar" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <strong>Sócios e parcerias</strong>
+    <span aria-hidden="true"></span>
+  </header>
+  <script>
+    // Topo limpo das páginas institucionais: só voltar e o título (no modo leitura, aberto pelo cadastro/login, um X).
+    (function () {
+      var b = document.getElementById("leituraFechar"); if (!b) return;
+      var leitura = document.documentElement.classList.contains("leitura");
+      if (leitura) b.setAttribute("aria-label", "Fechar");
+      b.addEventListener("click", function () {
+        if (leitura && window.parent !== window) { try { window.parent.postMessage({ hfDoc: "fechar" }, location.origin); } catch (e) {} return; }
+        if (history.length > 1 && document.referrer.indexOf(location.origin) === 0) history.back();
+        else location.href = leitura ? "login.html" : "index.html";
+      });
+    })();
+  </script>
 
   <header class="topo">
     <button type="button" class="icone-btn" id="btnMenu" aria-label="Abrir menu" aria-controls="gaveta" aria-expanded="false"><svg class="i" aria-hidden="true"><use href="#i-menu"/></svg></button>
@@ -108,7 +127,7 @@
         <div class="card-info "><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-maleta"/></svg></span><strong>Negócios de qualquer cidade</strong><p>Crie sua conta e anuncie pelo perfil de negócio. Na primeira assinatura de um plano você ganha 30 dias grátis a mais.</p><a class="link" href="negocios.html?planos=1">Ver os planos<svg class="i xs" aria-hidden="true"><use href="#i-seta"/></svg></a></div>
         <div class="card-info "><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-parceria"/></svg></span><strong>Sócios e investidores</strong><p>Converse com a equipe sobre participação no projeto e na expansão para novas cidades.</p><a class="link" href="#sproposta">Enviar proposta<svg class="i xs" aria-hidden="true"><use href="#i-seta"/></svg></a></div>
         <div class="card-info "><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-pin"/></svg></span><strong>Representante na sua cidade</strong><p>Conhece os negócios da sua região? Ajude a levar o Help Floripa para a sua cidade e cresça com a gente.</p><a class="link" href="#sproposta">Quero representar<svg class="i xs" aria-hidden="true"><use href="#i-seta"/></svg></a></div>
-        <div class="card-info "><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-megafone"/></svg></span><strong>Imprensa</strong><p>Entrevistas, dados e informações sobre o Help Floripa.</p><a class="link" href="mailto:helpfloripa7@gmail.com?subject=Imprensa">Falar com a gente<svg class="i xs" aria-hidden="true"><use href="#i-seta"/></svg></a></div>
+        <div class="card-info "><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-megafone"/></svg></span><strong>Imprensa</strong><p>Entrevistas, dados e informações sobre o Help Floripa.</p><a class="link" href="#sproposta">Falar com a gente<svg class="i xs" aria-hidden="true"><use href="#i-seta"/></svg></a></div>
         <div class="card-info "><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-lampada"/></svg></span><strong>Ideias e integrações</strong><p>Tem um serviço que combina com o Help Floripa? Vamos construir juntos.</p><a class="link" href="#sproposta">Enviar proposta<svg class="i xs" aria-hidden="true"><use href="#i-seta"/></svg></a></div>
       </div>
     </section>
@@ -125,7 +144,7 @@
     <section class="secao" aria-labelledby="sproposta">
       <h2 class="secao-titulo" id="sproposta">Envie sua proposta</h2>
       <p class="secao-sub">Conte quem você é e o que tem em mente. A equipe responde pelo e-mail ou telefone que você informar. Para enviar, entre na sua conta (evita spam).</p>
-      <div class="form-info" id="pcEntrar" hidden><p>Para enviar uma proposta, entre na sua conta ou crie uma (leva um minuto). Imprensa pode escrever direto para <a href="mailto:helpfloripa7@gmail.com?subject=Imprensa" style="color:var(--classe);font-weight:700">helpfloripa7@gmail.com</a>.</p><a class="botao" id="pcEntrarLink" href="login.html?redirect=socios-parcerias.html%23sproposta">Entrar para enviar</a></div>
+      <div class="form-info" id="pcEntrar" hidden><p>Para enviar uma proposta, entre na sua conta ou crie uma (leva um minuto).</p><a class="botao" id="pcEntrarLink" href="login.html?redirect=socios-parcerias.html%23sproposta">Entrar para enviar</a></div>
       <form class="form-info" id="formParceria" novalidate>
         <div class="duas-colunas">
           <div class="campo"><label for="pcNome">Seu nome</label><input id="pcNome" maxlength="80" autocomplete="name" required /></div>
