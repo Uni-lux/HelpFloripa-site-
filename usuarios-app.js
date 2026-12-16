@@ -26,7 +26,7 @@ import { completarGuardados, apagarComGuardado, motivoTexto } from "./guardar.js
 import { partesDoTexto, rodapeHashtags } from "./texto-pub.js?v=3";
 import { lerModoDuo } from "./duo-modo.js?v=7";
 import { salaoNoPerfil } from "./salao-base.js?v=3";
-import { textoOffline, ehErroOffline } from "./sem-internet.js?v=2";
+import { textoOffline, ehErroOffline } from "./sem-internet.js?v=3";
 
 // ======================================================
 // Estado desta página (o resto vem de rede.js)
