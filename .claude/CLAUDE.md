@@ -3572,6 +3572,19 @@ chat da equipe).
   `ajuda.html#p-email-perdido`), prazos e aviso "único canal". WhatsApp, e-mail e Instagram SAÍRAM do Contato; e-mail saiu
   também da Privacidade, Termos e Parcerias (vai pelo Suporte). Instagram ficou só no rodapé/menu (divulgação) e no JSON-LD.
   Login/cadastro/recuperar: "Não consegue entrar? Ver opções" + `.acesso-rodape` (Ajuda · Termos · Privacidade e ©).
+- **App guardado no aparelho e tela sem internet única (16/12/2026, PR depois do #290, sem regra nova):** prints dele.
+  sw.js `hf-app-6`: página guardada abre NA HORA (cópia com mais de 7 dias espera a rede até 2,5 s; data no cabeçalho
+  `x-hf-em`); a rede atualiza por trás e, se o HTML mudou, `baixarArquivos` desce só os arquivos com ?v= novo e manda
+  `hf-nova-versao` → sem-internet.js mostra "Nova versão do Help Floripa · Atualizar" (1× por sessão; sem tocar, a próxima
+  abertura já vem nova). "Guardar as páginas principais" (20 páginas) guarda o HTML e TODO o código (segue os imports
+  `?v=`, menos corretor/), até 450 arquivos; MAX_ARQ 900. Bug corrigido: os arquivos da instalação (`GUARDAR`) nunca
+  casavam (comparava só o caminho, sem o ?v=) e o logo do offline.html quebrava sem internet. **Tela sem internet** gerada
+  por `scripts/arte/gerar-offline.py` (NÃO editar offline.html/app-android/www/index.html à mão): a mesma no site e no app,
+  ponte/ondas/Sora em data: (nada da rede), animação da abertura por requestAnimationFrame (anda com as animações
+  desligadas), tema do celular, páginas guardadas em 2 colunas, volta sozinha quando a internet volta. Sem internet, o
+  aviso de manutenção some (`html.hf-sem-net`). rede-app.js liga o sem-internet.js (a casca da rede não mostrava nada).
+  Teste `t-app-guardado.mjs` (16). Relatório estratégico (custos, receitas, equilíbrio, 90 dias) entregue em PDF por fora
+  do repositório (repositório público).
 - **Para depois (pedido dele em 10/12/2026: "anotar pra depois"):** sugestão 6 = medir o desempenho depois de publicar
   (tempo das funções no console, leituras/gravações por dia, custo da 1ª semana, % "Verificado" do App Check); sugestão 7 =
   ligar pagamento automático (Mercado Pago), notificações com o app fechado (push) e TURN das ligações quando ele tiver os

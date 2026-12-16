@@ -1,8 +1,11 @@
 // Service worker do Help Floripa (app instalado / PWA e site). Refeito em 14/12/2026 para funcionar SEM INTERNET,
 // como o Instagram: o que já foi aberto e baixado fica guardado no aparelho e aparece sem conexão.
-// - páginas (.html): a rede tem até 2,5 s para responder (com "navigation preload"); passou disso, ou sem internet, abre
-//   na hora a CÓPIA guardada da última vez e a rede termina por trás e atualiza a cópia para a próxima vez. Página nunca
-//   aberta e sem internet: offline.html (com o logo guardado);
+// - páginas (.html), desde 16/12/2026: a CÓPIA guardada da última vez abre NA HORA (cópia com mais de 7 dias espera a rede
+//   até 2,5 s); a rede termina por trás e atualiza a cópia. Se a página mudou (site atualizado), baixa só os arquivos que
+//   mudaram de ?v= e avisa a tela ("Nova versão · Atualizar"); sem tocar, a próxima abertura já vem nova. Página nunca
+//   aberta e sem internet: offline.html (a mesma tela do app, com a marca animada dentro do arquivo);
+// - "guardar as páginas principais" (sem-internet.js): guarda o HTML e TODO o código de cada uma (seguindo os imports),
+//   para o app inteiro abrir do aparelho;
 // - arquivos com versão no endereço (".js?v=12", ".css?v=5", "corretor/lexico2.txt?v=1", "vitrine.js?tipo=x&v=54") e o SDK
 //   do Firebase (www.gstatic.com/firebasejs/10.12.2/...): NUNCA mudam (mudou o arquivo, muda o ?v=), então vêm do aparelho
 //   na hora. Guardar versão nova de um arquivo apaga as versões antigas dele;
@@ -12,13 +15,16 @@
 //   guardadas (até 600, as mais antigas saem primeiro) e aparecem na hora, também sem internet;
 // - o resto (Firestore, vídeos, mapas, fotos de outros sites) não passa por aqui. Os DADOS (publicações, conversas,
 //   perfis) ficam no cache do próprio Firebase no aparelho (IndexedDB).
-const VERSAO = "hf-app-5";
+const VERSAO = "hf-app-6";
 const ARQ = "hf-arq-1";
 const PAG = "hf-pag-1";
 const FOTOS = "hf-fotos-1";
-const GUARDAR = ["offline.html", "icone-192.png?v=3", "icone-512.png?v=3", "logo-horizontal.png?v=3"];
-const MAX_ARQ = 500, MAX_PAG = 80, MAX_FOTOS = 600;
+// offline.html tem a ponte, as ondas e a letra DENTRO do arquivo (gerar-offline.py): abre e anima sem internet nenhuma.
+const GUARDAR = ["offline.html", "icone-192.png?v=3", "icone-512.png?v=3"];
+const MAX_ARQ = 900, MAX_PAG = 80, MAX_FOTOS = 600;
 const ESPERA_PAGINA = 2500;
+// Cópia de página com mais de 7 dias: espera a rede (até 2,5 s) antes de mostrar a cópia. Mais nova: abre NA HORA.
+const VELHA_PAGINA = 7 * 24 * 3600 * 1000;
 
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(VERSAO).then((c) => c.addAll(GUARDAR)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => {
@@ -67,9 +73,14 @@ async function guardarPagina(u, res) {
   if (!res || !res.ok || res.redirected || res.type !== "basic") return;
   const c = await caches.open(PAG);
   const k = chavePagina(u);
+  const texto = await res.text();
+  const h = new Headers(res.headers); h.set("x-hf-em", String(Date.now()));
+  const antes = await c.match(k);
+  const mudou = !antes || (await antes.clone().text()) !== texto;
   await c.delete(k); // apagar antes de pôr de novo deixa a mais usada por último (as mais velhas saem primeiro)
-  await c.put(k, res);
+  await c.put(k, new Response(texto, { status: res.status, statusText: res.statusText, headers: h }));
   await aparar(c, MAX_PAG);
+  return { mudou, novo: !antes, texto };
 }
 // Sem internet e sem a cópia desta página: (1) a mesma página guardada com outro endereço ("/" = index.html, ou guardada
 // por outro caminho); (2) abrindo o app ou o site (endereço de entrada), vai direto para a casca/início guardados — antes
@@ -97,12 +108,22 @@ self.addEventListener("fetch", (e) => {
   if (r.mode === "navigate") {
     if (u.origin !== self.location.origin) return;
     e.respondWith((async () => {
-      const rede = (async () => (await e.preloadResponse) || fetch(r))();
-      const atualiza = rede.then((res) => guardarPagina(u, res.clone())).catch(() => {});
-      e.waitUntil(atualiza);
       const copia = await caches.match(chavePagina(u), { cacheName: PAG });
+      const rede = (async () => (await e.preloadResponse) || fetch(r))();
+      // A rede termina por trás e atualiza a cópia. Mudou (o site foi atualizado): baixa já os arquivos novos dessa
+      // página (só os que mudaram de ?v=) e avisa a tela, que oferece "Atualizar".
+      const atualiza = rede.then(async (res) => {
+        const g = await guardarPagina(u, res.clone());
+        if (g && g.mudou && !g.novo) {
+          await baixarArquivos(g.texto, u, new Set(), { n: 0 });
+          if (copia) avisarNovaVersao(e.resultingClientId || e.clientId);
+        }
+      }).catch(() => {});
+      e.waitUntil(atualiza);
       if (copia) {
-        if (self.navigator && self.navigator.onLine === false) return copia;
+        // Igual ao Instagram: o que já foi baixado aparece NA HORA. Só uma cópia antiga (mais de 7 dias) espera a rede.
+        const em = Number(copia.headers.get("x-hf-em") || 0);
+        if ((self.navigator && self.navigator.onLine === false) || (em && Date.now() - em < VELHA_PAGINA)) return copia;
         const res = await Promise.race([rede.catch(() => null), esperar(ESPERA_PAGINA)]);
         return res && (res.ok || res.status === 404) ? res : copia;
       }
@@ -141,7 +162,7 @@ self.addEventListener("fetch", (e) => {
     return;
   }
   // Os arquivos guardados na instalação (offline.html e o logo dela) vêm do aparelho.
-  if (u.origin === self.location.origin && GUARDAR.some((g) => u.pathname.endsWith("/" + g))) {
+  if (u.origin === self.location.origin && GUARDAR.some((g) => (u.pathname + u.search).endsWith("/" + g))) {
     e.respondWith(caches.match(r, { cacheName: VERSAO }).then((c) => c || fetch(r)));
     return;
   }
@@ -171,19 +192,56 @@ self.addEventListener("fetch", (e) => {
   }
 });
 
-// A página pede para guardar já as páginas principais (depois de carregar, com a internet livre).
+// ---------- o app inteiro guardado no aparelho (16/12/2026) ----------
+// Depois que a página carrega com internet, ela pede para guardar as páginas principais. Para cada uma, guarda o HTML e
+// TODO o código que ela usa (scripts, estilos e os módulos que eles importam, seguindo os "import ... ?v=N"), para a
+// próxima abertura vir inteira do aparelho, também sem internet. Arquivo com a mesma versão já guardado não é baixado de
+// novo: depois de uma atualização do site só descem os arquivos que mudaram de ?v= (o resto continua do aparelho).
+const REF = /["'(]\.?\/?([A-Za-z0-9_\-/]+\.(?:m?js|css|json))\?((?:[\w-]+=[\w.\-]*&)*v=\d+)["')]/g;
+const MAX_BAIXAR = 450;
+async function baixarArquivos(texto, base, vistos, conta) {
+  const achados = [];
+  for (const m of texto.matchAll(REF)) {
+    const caminho = m[1];
+    if (/^(corretor|_|scripts)\//.test(caminho)) continue;   // dicionários e arquivos de trabalho: só quando usados
+    let u; try { u = new URL(caminho + "?" + m[2], base); } catch { continue; }
+    if (u.origin !== self.location.origin || vistos.has(u.href)) continue;
+    vistos.add(u.href); achados.push(u);
+  }
+  const c = await caches.open(ARQ);
+  for (const u of achados) {
+    if (conta.n >= MAX_BAIXAR) return;
+    let res = await c.match(u.href);
+    if (!res) {
+      try {
+        const r = await fetch(u.href, { credentials: "same-origin" });
+        if (!bom(r)) continue;
+        await guardar(new Request(u.href), r.clone());
+        res = r; conta.n++;
+      } catch { continue; }
+    }
+    if (/\.m?js$/.test(u.pathname)) { try { await baixarArquivos(await res.clone().text(), u, vistos, conta); } catch {} }
+  }
+}
+async function avisarNovaVersao(id) {
+  const todas = await self.clients.matchAll({ type: "window" });
+  for (const w of todas) { if (!id || w.id === id || w.frameType === "top-level") w.postMessage({ tipo: "hf-nova-versao" }); }
+}
 self.addEventListener("message", (e) => {
   const d = e.data || {};
   if (d.tipo !== "hf-guardar-paginas" || !Array.isArray(d.paginas)) return;
   e.waitUntil((async () => {
     const c = await caches.open(PAG);
-    for (const p of d.paginas.slice(0, 12)) {
+    const vistos = new Set(), conta = { n: 0 };
+    for (const p of d.paginas.slice(0, 24)) {
       try {
         const u = new URL(p, self.location.href);
         if (u.origin !== self.location.origin || !/\.html$/.test(u.pathname)) continue;
-        if (await c.match(chavePagina(u))) continue;
-        const res = await fetch(u.href, { credentials: "same-origin" });
-        await guardarPagina(u, res);
+        let texto = null;
+        const ja = await c.match(chavePagina(u));
+        if (ja) texto = await ja.text();
+        else { const g = await guardarPagina(u, await fetch(u.href, { credentials: "same-origin" })); texto = g && g.texto; }
+        if (texto) await baixarArquivos(texto, u, vistos, conta);
       } catch {}
     }
   })());
