@@ -134,7 +134,7 @@ ${det}${blocos(antesDoBotao)}
 <a href="${esc(link)}" style="display:inline-block;padding:15px 34px;font-size:16px;font-weight:700;color:#00141d;text-decoration:none;border-radius:12px;${FONTE}">${esc(botao)} &rarr;</a></td></tr></table>
 ${nota ? `<p style="margin:0 0 24px;font-size:12px;line-height:1.5;color:${COR.apagado}">${esc(nota)}</p>` : `<div style="height:12px;line-height:12px;font-size:0">&nbsp;</div>`}
 ${lis}${alerta ? blocos([alerta]) : ""}
-<p style="margin:0;font-size:12px;line-height:1.55;color:${COR.apagado}">Se o botão não funcionar, copie e cole no navegador:<br><a href="${esc(link)}" style="color:${COR.ciano};word-break:break-all;text-decoration:underline">${esc(link)}</a></p>
+<p style="margin:0;font-size:12px;line-height:1.55;color:${COR.apagado}">O botão não abriu? <a href="${esc(link)}" style="color:${COR.ciano};text-decoration:underline">Toque aqui para abrir pelo link</a>.</p>
 </td></tr>
 <tr><td style="border-top:1px solid ${COR.borda};padding:18px 32px 22px" class="hf-pad">
 <p style="margin:0;font-size:13px;line-height:1.55;color:${COR.suave}"><b style="color:${COR.texto}">A equipe do Help Floripa nunca pede a sua senha</b> por mensagem, e-mail ou telefone. Na dúvida, entre pelo site digitando <b style="color:${COR.texto}">helpfloripa.com.br</b>.</p>
