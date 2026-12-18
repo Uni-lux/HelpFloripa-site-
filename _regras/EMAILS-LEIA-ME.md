@@ -19,7 +19,11 @@ padrão do Firebase (como hoje). Nada quebra.
 
 ### 2. Ligar o domínio
 1. No Resend: **Domains** → **Add Domain** → `helpfloripa.com.br`. Se pedir região, escolha **São Paulo (sa-east-1)**.
-2. Ele mostra 3 ou 4 registros de DNS (um **MX** e um **TXT** no nome `send`, um **TXT** no nome `resend._domainkey`).
+2. Ele mostra 4 registros de DNS. **Feito em 18/12/2026 na Locaweb** (o DNS do domínio é da Locaweb: ns1/ns2/ns3.locaweb.com.br;
+   Central do Cliente → Domínios → Administrar → Zona DNS → Adicionar Entrada; no Nome só o começo):
+   TXT `resend._domainkey` (`p=MIGf…IDAQAB`), CNAME `rsend` → `rsend-sae1.forge.rmta.net`, CNAME `send` → `send.forge.rmta.net`,
+   TXT `_dmarc` → `v=DMARC1; p=none;`. Domínio **Verified** no Resend no mesmo dia. Os registros A (GitHub Pages), `www`,
+   NS, SOA e o TXT do Google continuam como estavam. Daqui a algumas semanas: `_dmarc` com `p=quarantine`.
 3. Abra onde o DNS do domínio é administrado (Cloudflare, Registro.br ou onde você comprou) e crie cada registro
    **exatamente** como o Resend mostra (no Cloudflare: proxy **desligado**, nuvem cinza).
    Esses registros ficam no subdomínio `send`: não mexem no site nem em outros e-mails.
