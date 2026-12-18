@@ -3676,8 +3676,10 @@ chat da equipe).
 **AO COMEÇAR O PRÓXIMO CHAT (pedido dele em 13/11/2026): trazer logo de cara a listinha do que falta corrigir nas
 regras — `_regras/REGRAS-PENDENTES.md` (revisão completa das regras em 5 etapas, 12–13/11; prioridade: Flash "Amigos
 próximos"/"Ocultar de" só escondidos pelo app). Correções da revisão no PR #205 (partes 2, 3, 4, 6, 9, 10, 19, 20; 1053 testes).**
-**Lista organizada do que fazer (12/11/2026, pedida por ele): `_regras/LISTA-DO-QUE-FAZER.md`.** Seguir a regra dela:
-uma área por vez, um PR por área, coisa nova só depois da parte 1. Marcar [x] quando ele confirmar.
+**ROTEIRO EM ORDEM (18/12/2026, pedido dele): `_regras/LISTA-DO-QUE-FAZER.md`** — etapas 1 Arrumar a casa → 2 Conferir o
+que está no ar → 3 Decisões → 4 Revisão por área (11 áreas, ordem do público para o interno) → 5 Ligar o que depende de
+segredo → 6 App Android → 7 Abrir e divulgar, + manutenção e guardado para depois. Ao começar um chat, dizer em que
+etapa estamos e seguir a ordem: uma etapa por vez, um PR por área. Marcar [x] quando ele confirmar.
 
 ## Lista de prioridades a fazer (pedida por ele em 29/10/2026 — lembrar e propor quando der)
 Junta a lista do PR #119 (melhorias do Diário que ficaram de fora do PR #118) com o que faltou nos PRs #120 e seguinte.
