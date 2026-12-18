@@ -62,7 +62,7 @@ export function mostrarAvisoEmail(usuario) {
     reenviar.disabled = true;
     try {
       const { sendEmailVerification } = await import(AUTH_URL);
-      const { emailDaConta } = await import("./funcoes.js?v=4");
+      const { emailDaConta } = await import("./funcoes.js?v=5");
       await emailDaConta("confirmar", {}, () => sendEmailVerification(usuario));
       txt.textContent = "Link enviado! Abra seu e-mail (veja também o spam) e depois toque em \"Já confirmei\".";
     } catch (e) {

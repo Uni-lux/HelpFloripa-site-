@@ -3688,8 +3688,9 @@ chat da equipe).
   `emailDaConta(acao, dados, reserva)` em funcoes.js (chave `EMAILS_PROPRIOS = false` em servidor.js ou
   `window.__hfEmailsProprios` nos testes; erro de servidor cai no do Firebase; erros viram códigos `auth/...`) em
   recuperar-senha, verificar, cadastro, seguranca e configuracoes. Testes: `email-falso.mjs` (porta 5097; emulador.sh põe
-  RESEND_API/SITE_TESTE no .env.local) e `t-emails-conta.mjs` (19). Falta ele: Resend + DNS + segredo + deploy
-  (`EMAILS-LEIA-ME.md`), depois virar a chave.
+  RESEND_API/SITE_TESTE no .env.local) e `t-emails-conta.mjs` (19). **No ar desde 18/12/2026:** conta no Resend, domínio verificado (DNS na Locaweb:
+  TXT `resend._domainkey`, CNAME `rsend`/`send`, TXT `_dmarc` p=none), segredo, `emailConta` publicada e `EMAILS_PROPRIOS = true`
+  (funcoes.js: `window.__hfEmailsProprios ?? EMAILS_PROPRIOS`; nav.mjs desliga nos testes, t-emails-conta liga).
 **AO COMEÇAR O PRÓXIMO CHAT (pedido dele em 13/11/2026): trazer logo de cara a listinha do que falta corrigir nas
 regras — `_regras/REGRAS-PENDENTES.md` (revisão completa das regras em 5 etapas, 12–13/11; prioridade: Flash "Amigos
 próximos"/"Ocultar de" só escondidos pelo app). Correções da revisão no PR #205 (partes 2, 3, 4, 6, 9, 10, 19, 20; 1053 testes).**

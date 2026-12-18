@@ -30,4 +30,4 @@ export const TURN_LIGADO = false;
 // E-mails da conta pelo Help Floripa (18/12/2026, _regras/EMAILS-LEIA-ME.md): true depois que o dono criar a conta no
 // Resend, verificar o domínio, guardar o segredo RESEND_API_KEY e publicar a função emailConta. Desligado = os e-mails
 // padrão do Firebase (como hoje). Ligado e o servidor fora do ar = cai nos do Firebase também.
-export const EMAILS_PROPRIOS = false;
+export const EMAILS_PROPRIOS = true;

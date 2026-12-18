@@ -48,7 +48,7 @@ function mostrarEnviado(email) {
     try {
       // Depois de criar a senha nova, o link volta para o login já com o e-mail.
       // E-mail do Help Floripa pelo servidor (funcoes.js emailDaConta); desligado ou fora do ar = o do Firebase.
-      const { emailDaConta } = await import("./funcoes.js?v=4");
+      const { emailDaConta } = await import("./funcoes.js?v=5");
       await emailDaConta("senha", { email }, () => A.sendPasswordResetEmail(auth, email, { url: `${location.origin}/login.html?email=${encodeURIComponent(email)}` }).catch((err) => {
         // Domínio ainda não autorizado para o retorno: manda sem ele (o link funciona igual).
         if (err.code === "auth/unauthorized-continue-uri" || err.code === "auth/invalid-continue-uri") return A.sendPasswordResetEmail(auth, email);

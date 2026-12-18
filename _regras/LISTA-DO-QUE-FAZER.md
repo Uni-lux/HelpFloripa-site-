@@ -24,10 +24,10 @@ Legenda: **(você)** = só o dono faz · **(eu)** = o Claude faz · **(juntos)**
 - [x] **(você)** Segredo `FIREBASE_SERVICE_ACCOUNT` no GitHub (Settings → Secrets → Actions): liga a limpeza automática
       das contas apagadas. Obrigatório antes de abrir ao público. NUNCA mandar a chave no chat.
       Feito em 18/12/2026: execuções #76/#77 rodaram o relatório e a limpeza (0 contas vencidas).
-- [ ] **(você)** E-mails da conta com a cara do Help Floripa. O Firebase BLOQUEOU a edição dos modelos (18/12/2026);
-      decidido por você: **caminho 2, e-mails próprios** — código PRONTO (função `emailConta` + Resend, desligado por
-      `EMAILS_PROPRIOS` no servidor.js). Falta você: conta no Resend, registros de DNS do domínio, segredo
-      `RESEND_API_KEY` e deploy da função (`EMAILS-LEIA-ME.md`, passos 1 a 4); depois eu ligo a chave.
+- [x] **(você)** E-mails da conta com a cara do Help Floripa. O Firebase BLOQUEOU a edição dos modelos (18/12/2026);
+      decidido por você: **caminho 2, e-mails próprios**. Feito em 18/12/2026: conta no Resend, domínio verificado
+      (DNS na Locaweb), segredo `RESEND_API_KEY`, função `emailConta` publicada e `EMAILS_PROPRIOS = true`.
+      Conferir de verdade no lançamento (etapa 7), quando o login por e-mail/senha for ligado.
 - [x] **(eu)** Atualizar os testes que ainda estão velhos: `t-explorar`, `t-sugestoes-online`, `t-perto`,
       `t-principais`, `t-busca-regiao`, `t-deslizar-responder`, `t-forms` (18/12/2026, todos passando).
       Achado junto: o conversor de cidades antigas (`local-conta.js`) ainda gravava negócios/anúncios direto e as regras
