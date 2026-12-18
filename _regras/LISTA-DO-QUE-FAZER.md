@@ -26,6 +26,12 @@ Legenda: **(você)** = só o dono faz · **(eu)** = o Claude faz · **(juntos)**
       Feito em 18/12/2026: execuções #76/#77 rodaram o relatório e a limpeza (0 contas vencidas).
 - [ ] **(você)** Link dos e-mails em Authentication → Templates → Personalizar URL de ação
       (`https://helpfloripa.com.br/conta-acao.html`), nome público "Help Floripa" e textos (`EMAILS-LEIA-ME.md`).
+      **18/12/2026: BLOQUEADO pelo Firebase** — ao salvar o modelo aparece "As atualizações de modelos de e-mail não
+      estão disponíveis para este projeto" (restrição do Google contra spam). Idioma já está em Português (Brasil).
+      Caminhos: (a) pedir ao suporte do Firebase (link no aviso) para liberar; (b) e-mails próprios: Cloud Function
+      gera o link com o Admin SDK (`generatePasswordResetLink`/`generateEmailVerificationLink`), troca para
+      `conta-acao.html` com o mesmo `oobCode` e envia por um provedor (ex.: Resend) saindo de @helpfloripa.com.br —
+      fazer junto com os e-mails do domínio (Etapa 7). Até lá os e-mails padrão do Firebase continuam funcionando.
 - [x] **(eu)** Atualizar os testes que ainda estão velhos: `t-explorar`, `t-sugestoes-online`, `t-perto`,
       `t-principais`, `t-busca-regiao`, `t-deslizar-responder`, `t-forms` (18/12/2026, todos passando).
       Achado junto: o conversor de cidades antigas (`local-conta.js`) ainda gravava negócios/anúncios direto e as regras
