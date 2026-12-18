@@ -21,8 +21,9 @@ Legenda: **(você)** = só o dono faz · **(eu)** = o Claude faz · **(juntos)**
 
 ## Etapa 1 — Arrumar a casa (rápido, antes de tudo)
 - [x] **(você)** No painel, uma vez: Publicações → "Guardar o que já está escondido". (feito em 18/12/2026)
-- [ ] **(você)** Segredo `FIREBASE_SERVICE_ACCOUNT` no GitHub (Settings → Secrets → Actions): liga a limpeza automática
+- [x] **(você)** Segredo `FIREBASE_SERVICE_ACCOUNT` no GitHub (Settings → Secrets → Actions): liga a limpeza automática
       das contas apagadas. Obrigatório antes de abrir ao público. NUNCA mandar a chave no chat.
+      Feito em 18/12/2026: execuções #76/#77 rodaram o relatório e a limpeza (0 contas vencidas).
 - [ ] **(você)** Link dos e-mails em Authentication → Templates → Personalizar URL de ação
       (`https://helpfloripa.com.br/conta-acao.html`), nome público "Help Floripa" e textos (`EMAILS-LEIA-ME.md`).
 - [x] **(eu)** Atualizar os testes que ainda estão velhos: `t-explorar`, `t-sugestoes-online`, `t-perto`,
