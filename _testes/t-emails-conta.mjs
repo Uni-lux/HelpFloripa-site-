@@ -88,6 +88,9 @@ const ligar = (ctx) => ctx.addInitScript(() => { window.__hfEmailsProprios = tru
   ok(m?.subject === "Confirme o novo e-mail da sua conta Help Floripa" && /bruno\.novo@teste\.com/.test(m?.html || ""), "troca: e-mail vai para o endereço NOVO");
   const link = linkDe(m || { html: "" });
   ok(!!link && /mode=verifyAndChangeEmail/.test(link), "link da troca abre a página do site");
+  const av = await esperarEmail("bruno@teste.com");
+  ok(av?.subject === "Pediram para trocar o e-mail da sua conta Help Floripa" && /b\*\*\*o@teste\.com/.test(av?.html || "") && !/bruno\.novo@/.test(av?.html || ""), "aviso para o e-mail ANTIGO no pedido, com o novo escondido (b***o@)");
+  ok(/mode=resetPassword/.test(linkDe(av || { html: "" }) || ""), "aviso traz o botão para trocar a senha");
   const q = await ctx.newPage(); await q.goto(link); await q.waitForTimeout(3000);
   const r = await fetch(`${AUTH}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=x`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: "bruno.novo@teste.com", password: "teste123", returnSecureToken: true }) }).then((x) => x.json());
   ok(!!r.idToken, "abrir o link troca o e-mail (entra com o novo)");

@@ -3684,7 +3684,7 @@ chat da equipe).
   `generatePasswordResetLink`/`generateEmailVerificationLink`/`generateVerifyAndChangeEmailLink`, `linkDoSite` troca para
   `conta-acao.html` com o mesmo oobCode, texto/HTML do Help Floripa, envio pelo Resend (segredo `RESEND_API_KEY`,
   remetente `EMAIL_REMETENTE` em functions/.env — sem ele no .env o emulador/deploy PERGUNTA e trava), limites em
-  `email_limites` (60 s/6 por dia por e-mail, 30 por dia por IP), senha sem conta = mesma resposta sem enviar. Site:
+  `email_limites` (60 s/6 por dia por e-mail, 30 por dia por IP), senha sem conta = mesma resposta sem enviar; na troca, aviso `trocaPedida` também para o e-mail ATUAL (novo mascarado `mascararEmail`, botão de senha nova; o "desfazer" continua do Firebase). Site:
   `emailDaConta(acao, dados, reserva)` em funcoes.js (chave `EMAILS_PROPRIOS = false` em servidor.js ou
   `window.__hfEmailsProprios` nos testes; erro de servidor cai no do Firebase; erros viram códigos `auth/...`) em
   recuperar-senha, verificar, cadastro, seguranca e configuracoes. Testes: `email-falso.mjs` (porta 5097; emulador.sh põe

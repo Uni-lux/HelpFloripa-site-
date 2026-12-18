@@ -29,6 +29,13 @@ export function normalizarEmail(e) {
 const hash = (t) => createHash("sha256").update("hf-email:" + t).digest("hex").slice(0, 40);
 const hojeBR = (agora = Date.now()) => new Date(agora - 3 * 3600e3).toISOString().slice(0, 10);
 
+// "bruno.novo@gmail.com" → "b***o@gmail.com" (o aviso para o e-mail antigo não entrega o endereço novo inteiro).
+export function mascararEmail(e) {
+  const [u, d] = String(e || "").split("@");
+  if (!d) return "";
+  return (u.length <= 2 ? u[0] + "*" : u[0] + "***" + u.at(-1)) + "@" + d;
+}
+
 // Troca o endereço da página do Firebase (…firebaseapp.com/__/auth/action?…) pela página do site, com o mesmo código.
 export function linkDoSite(link, base = SITE) {
   const u = new URL(link);
@@ -101,6 +108,19 @@ export function textoEmail(tipo, { nome, email, novo, link }) {
         paragrafos: [`Você pediu para trocar o e-mail da sua conta para <b>${esc(novo)}</b>.`, "A troca só acontece quando você tocar no botão abaixo. Depois, entre com o e-mail novo e a mesma senha."],
         rodape: ["Se você não pediu, ignore este e-mail: nada muda na conta.", CUIDADO] }),
       texto: `${ola}\n\nVocê pediu para trocar o e-mail da sua conta para ${novo}.\nA troca só acontece ao abrir o link:\n${link}\n\nSe você não pediu, ignore este e-mail.\n\nHelp Floripa · helpfloripa.com.br`
+    };
+  }
+  if (tipo === "trocaPedida") {
+    const assunto = "Pediram para trocar o e-mail da sua conta Help Floripa";
+    const mascara = mascararEmail(novo);
+    return {
+      assunto,
+      html: moldura({ titulo: assunto, ola, link, botao: "Trocar minha senha",
+        paragrafos: [`Alguém conectado à sua conta pediu para trocar o e-mail de <b>${esc(email)}</b> para <b>${esc(mascara)}</b>.`,
+          "<b>Se foi você</b>, está tudo certo: a troca só acontece quando o link enviado ao e-mail novo for aberto.",
+          "<b>Se não foi você</b>, troque sua senha agora pelo botão abaixo e abra um chamado no Suporte. Se a troca acontecer mesmo assim, você ainda vai receber um e-mail para desfazer."],
+        rodape: [CUIDADO] }),
+      texto: `${ola}\n\nAlguém conectado à sua conta pediu para trocar o e-mail de ${email} para ${mascara}.\nSe foi você, está tudo certo.\nSe NÃO foi você, troque sua senha agora:\n${link}\ne abra um chamado no Suporte do Help Floripa.\n\nHelp Floripa · helpfloripa.com.br`
     };
   }
   throw new Error("tipo");
@@ -185,6 +205,12 @@ export async function acaoEmailConta(opc, quem, dados = {}) {
     if (!lim.ok) throw erro("resource-exhausted", lim.espera ? `Espere ${lim.espera} s para pedir de novo.` : "Muitos pedidos hoje. Tente amanhã.");
     link = linkDoSite(await auth.generateVerifyAndChangeEmailLink(email, novo, { url: continuarPara(base, `login.html?email=${encodeURIComponent(novo)}`) }), base);
     await enviar({ para: novo, ...textoEmail("trocar", { nome, novo, link }) });
+    // Aviso para o e-mail ATUAL, já no pedido (com o link de senha nova, caso não tenha sido a pessoa).
+    // Se falhar, a troca segue: o Firebase ainda manda o aviso com o link de desfazer quando a troca acontecer.
+    try {
+      const linkSenha = linkDoSite(await auth.generatePasswordResetLink(email, { url: continuarPara(base, `login.html?email=${encodeURIComponent(email)}`) }), base);
+      await enviar({ para: email, ...textoEmail("trocaPedida", { nome, email, novo, link: linkSenha }) });
+    } catch (e) { console.warn("emailConta: aviso para o e-mail antigo não saiu", e?.message || e); }
     return { ok: true };
   }
   throw erro("invalid-argument", "Ação desconhecida.");

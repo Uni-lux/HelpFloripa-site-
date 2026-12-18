@@ -50,8 +50,9 @@ os contadores velhos sozinha), igual à de `servidor_eventos`.
 `recuperar-senha.html` → seu e-mail → o e-mail chega de **Help Floripa**, com o botão "Criar senha nova", e abre a
 página do site. Teste automático: `_testes/t-emails-conta.mjs` (com `email-falso.mjs`).
 
-O e-mail de "desfazer troca de e-mail" (vai para o e-mail ANTIGO quando alguém troca) continua sendo o do Firebase:
-ele é enviado pelo próprio Firebase na hora da troca.
+Na troca de e-mail, o e-mail ATUAL recebe na hora do pedido um aviso do Help Floripa ("Pediram para trocar o e-mail",
+com o novo escondido, ex. b***o@gmail.com, e o botão para trocar a senha). O aviso de "desfazer a troca" (com o link de
+desfazer) continua sendo o do Firebase: ele é enviado pelo próprio Firebase quando a troca acontece.
 
 ---
 # Histórico: modelos pelo console do Firebase (bloqueado desde 18/12/2026)
