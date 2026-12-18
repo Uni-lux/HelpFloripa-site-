@@ -7,7 +7,7 @@
 // Perdidos (18/11/2026): a aba "pets" tem Pets | Pessoas (?quem=pessoas); desaparecidos/{id} com boletim e conferência.
 // Parâmetros: ?aba=sos|pets|roubos|veiculos, ?sos=novo|ID, ?pet=ID, ?achado=ID, ?ocorrencia=ID, ?consultar=X, #config.
 // =====================================================
-import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem, montarBarraRede } from "./rede.js?v=198";
+import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem, montarBarraRede } from "./rede.js?v=199";
 import { confirmarHF } from "./confirmar.js?v=7";
 import { minhaPosicao } from "./perto.js?v=3";
 import {
@@ -15,14 +15,14 @@ import {
   ESPECIES, CORES_PET, PORTES, PORTES_ESPECIE, nomePorte, STATUS_PET, rgPet, semelhanca, textoSemelhanca, AVISO_AUTOMATICO, MOSTRAR_A_PARTIR,
   distKm, geohash, vizinhos, RAIOS_ALERTA
 } from "./alertas-base.js?v=2";
-import { h, ic, botao, ms, dataCurta, avatar, lerGps, garantirConversa, irPara, abrirTela, avisarSom } from "./entregas-comum.js?v=13";
+import { h, ic, botao, ms, dataCurta, avatar, lerGps, garantirConversa, irPara, abrirTela, avisarSom } from "./entregas-comum.js?v=14";
 import { iconeEl, iconeSos, iconeEspecie } from "./icones-hf.js?v=4";
 import { cartaoOp, grupoOps } from "./cartoes-op.js?v=2";
 import { abrirCadastroPet } from "./pet-cadastro.js?v=6";
 import { TIPOS_VEICULO, STATUS_VEICULO, MARCAS, CORES_VEICULO, normalizarPlaca, placaOk, placaMercosul, placaAntiga, formasPlaca, formatarPlaca, hashPlaca, imeiOk, semelhancaVeiculo, textoSemelhancaVeiculo, PARECIDO_A_PARTIR, nomeVeiculo } from "./veiculos-base.js?v=1";
 import { lerHelp, avisadosDe, textoHelp, textoTudoBem, blocoAvisarFora, numeroLigar, TIPOS_RAPIDO, abrirConfigHelp } from "./help-rede.js?v=3";
 import { EM_BREVE } from "./em-breve.js?v=4";
-import { acaoRoubos, chamarFuncao } from "./funcoes.js?v=5";
+import { acaoRoubos, chamarFuncao } from "./funcoes.js?v=6";
 
 // SOS em etapas (12/11/2026): 1) o Social na hora; 2) se ninguém do Social aceitar em ESCALAR_MIN minutos (ou na hora,
 // se a pessoa não tem Social), quem está perto E a equipe de segurança do Help Floripa (chamado URGENTE no suporte).

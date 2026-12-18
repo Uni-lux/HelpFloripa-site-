@@ -13,7 +13,7 @@ export async function chamarFuncao(nome, acao, dados = {}, timeout = 30000) {
   catch (e) {
     const codigo = String(e?.code || "").replace(/^functions\//, "");
     const x = new Error(["internal", "unavailable", "deadline-exceeded", "not-found"].includes(codigo) && !/[a-zà-ú]{3}/i.test(e?.message || "") ? "Sem conexão com o servidor. Tente de novo." : (e?.message || "Não foi possível agora."));
-    x.code = codigo; x.servidor = true; throw x;
+    x.code = codigo; x.servidor = true; x.details = e?.details; throw x;
   }
 }
 export const acaoRoubos = (acao, dados) => chamarFuncao("roubos", acao, dados);
@@ -32,7 +32,8 @@ export async function emailDaConta(acao, dados, reserva) {
   try { return await chamarFuncao("emailConta", acao, dados); }
   catch (e) {
     const mapa = { "resource-exhausted": "auth/too-many-requests", "invalid-argument": "auth/invalid-email", "already-exists": "auth/email-already-in-use", "failed-precondition": "auth/requires-recent-login", "unauthenticated": "auth/requires-recent-login" };
-    if (mapa[e.code]) { const x = new Error(e.message); x.code = mapa[e.code]; x.texto = e.message; throw x; }
+    // Só os avisos de propósito da função (details.hf); servidor cheio, App Check ou rede = e-mail do Firebase.
+    if (mapa[e.code] && e.details?.hf) { const x = new Error(e.message); x.code = mapa[e.code]; x.texto = e.message; throw x; }
     console.warn("[E-mail] servidor sem resposta, usando o do Firebase:", e.code || e.message);
     return reserva();
   }

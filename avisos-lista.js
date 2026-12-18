@@ -12,7 +12,7 @@
 // Quem usa (o "host") entrega os itens já montados e os ganchos (abrir, seguir, responder pedido, salvar preferências).
 // Sem dependência do rede.js.
 // =====================================================
-import { fotoSegura } from "./seguranca.js?v=3";
+import { fotoSegura } from "./seguranca.js?v=4";
 import { seloOficial, SUPORTE } from "./avisos-equipe.js?v=1";
 import { PLANOS } from "./planos-base.js?v=17";
 import { agrupar, secoes, nomesDoGrupo, textoDoGrupo } from "./avisos-agrupar.js?v=1";

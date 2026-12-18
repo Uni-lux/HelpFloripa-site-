@@ -25,13 +25,19 @@ export const ESPERA_MS = 60e3, ESPERA_LONGA_MS = 15 * 60e3, APOS_N = 3, POR_DIA_
 export const TETO_DIA_PADRAO = 90;
 // Resposta da "senha nova" com tempo mínimo: com ou sem conta demora igual (pelo tempo não dá para saber quem tem conta).
 export const TEMPO_MIN_SENHA = 1500;
-const erro = (codigo, texto) => new HttpsError(codigo, texto);
-const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
+// Erros "de propósito" levam details.hf: só esses viram aviso na tela; qualquer outro (servidor cheio, App Check,
+// erro de rede) faz o site usar o e-mail padrão do Firebase (funcoes.js emailDaConta).
+const erro = (codigo, texto) => new HttpsError(codigo, texto, { hf: 1 });
+// Só o formato comum (letras, números e . _ % + ' -): vírgula, aspas, < > e espaços ficam de fora (nada de
+// "a@b.com,outro@c.com" chegando ao envio). E-mail fora do comum = o site usa o e-mail do Firebase.
+const EMAIL = /^[a-z0-9._%+'-]{1,64}@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,24}$/;
 
 export function normalizarEmail(e) {
   const x = String(e || "").trim().toLowerCase();
-  return x.length <= 254 && EMAIL.test(x) ? x : "";
+  return x.length <= 254 && EMAIL.test(x) && !x.includes("..") ? x : "";
 }
+// Parece e-mail mas foge do formato comum (acento, símbolo raro): deixa o Firebase cuidar.
+const pareceEmail = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(e || "").trim()) && String(e).length <= 254;
 const hash = (t) => createHash("sha256").update("hf-email:" + t).digest("hex").slice(0, 40);
 const hojeBR = (agora = Date.now()) => new Date(agora - 3 * 3600e3).toISOString().slice(0, 10);
 
@@ -262,7 +268,8 @@ const dormir = (ms) => new Promise((r) => setTimeout(r, Math.max(0, ms)));
 
 // ---------- ação ----------
 // opc: { auth (Admin Auth), db, enviar(mensagem), base (site), ip, agora }
-export async function acaoEmailConta(opc, quem, dados = {}) {
+export async function acaoEmailConta(opc, quem, dados) {
+  if (!dados || typeof dados !== "object") dados = {};
   const { auth, db, enviar, base = SITE, ip = "" } = opc;
   const lim = { teto: opc.teto ?? TETO_DIA_PADRAO };
   const acao = dados.acao;
@@ -271,7 +278,10 @@ export async function acaoEmailConta(opc, quem, dados = {}) {
 
   if (acao === "senha") {
     email = normalizarEmail(dados.email);
-    if (!email) throw erro("invalid-argument", "Digite um e-mail válido.");
+    if (!email) {
+      if (pareceEmail(dados.email)) throw new HttpsError("unavailable", "E-mail fora do formato comum.");
+      throw erro("invalid-argument", "Digite um e-mail válido.");
+    }
     const inicio = Date.now(), minimo = opc.tempoMin ?? TEMPO_MIN_SENHA;
     const igualar = () => dormir(minimo + Math.random() * 400 - (Date.now() - inicio));
     const l = await conferirLimites(db, email, ip, opc.agora, lim);
@@ -296,7 +306,7 @@ export async function acaoEmailConta(opc, quem, dados = {}) {
   if (!quem) throw erro("unauthenticated", "Entre na sua conta.");
   const user = await auth.getUser(quem.uid);
   email = normalizarEmail(user.email);
-  if (!email) throw erro("failed-precondition", "Sua conta não tem e-mail.");
+  if (!email) throw new HttpsError("unavailable", "E-mail da conta fora do formato comum."); // o Firebase cuida
   nome = await nomeDa(user.uid, user);
 
   if (acao === "confirmar") {
@@ -310,7 +320,10 @@ export async function acaoEmailConta(opc, quem, dados = {}) {
 
   if (acao === "trocar") {
     novo = normalizarEmail(dados.novo);
-    if (!novo) throw erro("invalid-argument", "Digite um e-mail válido.");
+    if (!novo) {
+      if (pareceEmail(dados.novo)) throw new HttpsError("unavailable", "E-mail fora do formato comum.");
+      throw erro("invalid-argument", "Digite um e-mail válido.");
+    }
     if (novo === email) throw erro("invalid-argument", "Esse já é o seu e-mail.");
     // O site pede a senha antes (reautenticar): o login tem que ser de agora há pouco.
     const entrou = Number(quem.token?.auth_time || 0) * 1000;

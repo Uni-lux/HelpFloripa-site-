@@ -116,6 +116,13 @@ const ligar = (ctx) => ctx.addInitScript(() => { window.__hfEmailsProprios = tru
 {
   const M = await import("../functions/emails-conta.js");
   ok(M.primeiroNome("www.golpe.com") === "" && M.primeiroNome("Clique:http://x") === "" && M.primeiroNome("Ana Maria") === "Ana" && M.primeiroNome("João") === "João", "nome no “Olá” só com letras (sem link de golpe pelo nome)");
+  const N = M.normalizarEmail;
+  ok(N(" Ana.Silva+hf@Gmail.com ") === "ana.silva+hf@gmail.com" && !N("a@b.com,evil.com") && !N("a@b.com, c@d.com") && !N('"x"@b.com') && !N("a<b@c.com") && !N("a..b@c.com") && !N("a@b"),
+    "e-mail: só o formato comum (sem vírgula, aspas, < >, pontos seguidos)");
+  const estranho = await M.acaoEmailConta({ auth: {}, db: null, enviar: async () => {} }, null, { acao: "senha", email: "joão@exemplo.com" }).then(() => "ok", (e) => e.code);
+  const invalido = await M.acaoEmailConta({ auth: {}, db: null, enviar: async () => {} }, null, { acao: "senha", email: "nada" }).then(() => "ok", (e) => e.code + (e.details?.hf ? "+hf" : ""));
+  const nulo = await M.acaoEmailConta({ auth: {}, db: null, enviar: async () => {} }, null, null).then(() => "ok", (e) => e.code);
+  ok(estranho === "unavailable" && invalido === "invalid-argument+hf" && nulo === "unauthenticated", `e-mail fora do comum vai para o Firebase; aviso de propósito marcado (${estranho}, ${invalido}, ${nulo})`);
   const ip = (x) => M.ipDe({ headers: { "x-forwarded-for": x } });
   ok(ip("1.2.3.4, 200.1.1.1, 35.191.5.6") === "200.1.1.1" && ip("1.2.3.4, 200.1.1.1") === "200.1.1.1" && ip("200.1.1.1") === "200.1.1.1" && ip("9.9.9.9, 8.8.8.8, 200.1.1.1, 130.211.0.7") === "200.1.1.1",
     "IP: com e sem balanceador do Google, nunca usa o que o aparelho escreveu à esquerda");
