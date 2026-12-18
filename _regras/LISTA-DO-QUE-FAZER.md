@@ -90,6 +90,9 @@ Me avise depois de cada um. Os segredos vão só pelo Cloud Shell, nunca no chat
 
 ## Etapa 7 — Abrir e divulgar
 - [ ] **(você)** Liberar o site (tirar o bloqueio de login) — só quando você disser que está pronto.
+      Inclui ligar o provedor **E-mail/senha** em Authentication → Método de login (está DESATIVADO de propósito
+      desde antes de 18/12/2026: quem já estava conectado continua, ninguém novo entra nem se cadastra) e então fazer
+      o teste do link dos e-mails (recuperar senha → página "Criar senha nova" do site).
 - [ ] **(você)** Search Console: enviar o `sitemap.xml` e pedir nova indexação do `/` e do `login.html`.
 - [ ] **(você)** Perfil da Empresa no Google.
 - [ ] **(você)** E-mails do domínio (imprensa@, privacidade@, juridico@, contato@) → depois eu troco no site.
