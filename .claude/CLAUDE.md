@@ -3708,8 +3708,10 @@ chat da equipe).
   **conta-acao.html contra embutir (18/12/2026):** começa escondida (`<style id="hfSoSozinha">html{display:none}`) e só
   aparece com `top === self`; embutida com os scripts desligados (iframe sandbox) ficava visível no código antigo. Sem exceção
   para a rede (não é aberta lá). Teste `t-conta-acao-protecao.mjs` (13: iframe normal/sandbox, injeção por mode/oobCode/lang/
-  continueUrl, 7 "continuar" de golpe, referrer, noindex, CSP, campos sem `name`). As outras 41 páginas ainda têm o script
-  antigo (`window.top !== window.self`) — oferecido aplicar uma por vez. GitHub Pages não manda cabeçalho frame-ancestors.
+  continueUrl, 7 "continuar" de golpe, referrer, noindex, CSP, campos sem `name`). **login.html também** (mesma
+  proteção, mantendo a exceção da rede.html do próprio site; teste `t-login-protecao.mjs`, 14: quadro, 10 truques de
+  redirect/continuar, injeção no `?email=`, mesma mensagem para senha errada e e-mail sem conta, 3 cliques = 1 login).
+  As outras 40 páginas ainda têm o script antigo (`window.top !== window.self`) — uma por vez. GitHub Pages não manda cabeçalho frame-ancestors.
 **AO COMEÇAR O PRÓXIMO CHAT (pedido dele em 13/11/2026): trazer logo de cara a listinha do que falta corrigir nas
 regras — `_regras/REGRAS-PENDENTES.md` (revisão completa das regras em 5 etapas, 12–13/11; prioridade: Flash "Amigos
 próximos"/"Ocultar de" só escondidos pelo app). Correções da revisão no PR #205 (partes 2, 3, 4, 6, 9, 10, 19, 20; 1053 testes).**
