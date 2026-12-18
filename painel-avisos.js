@@ -9,7 +9,7 @@
 // menos na própria página de notificações.
 // =====================================================
 import { buscarReclamacoes, TEXTO_RECLAMACAO, linkReclamacao } from "./avisos-reclamacoes.js?v=18";
-import { fotoSegura } from "./seguranca.js?v=4";
+import { fotoSegura } from "./seguranca.js?v=5";
 import { contarNovas, textoMensagens } from "./mensagens-novas.js?v=2";
 import { buscarItensEquipe, TEXTO_EQUIPE, linkEquipe } from "./avisos-equipe.js?v=1";
 import { enquetesEncerradas, textoEnqueteFim } from "./enquetes.js?v=7";
@@ -17,7 +17,7 @@ import { avisoPlano, textoPlano } from "./planos-base.js?v=17";
 import { docsComValidade, docsPorIds, esquecer } from "./leituras.js?v=5";
 import { lerReacoesFlash, textoFlash } from "./flash-avisos.js?v=3";
 import { fontesDoSino, lerFonte } from "./sino-fontes.js?v=2";
-import { criarLista, svg, toastNt, categoriaLigada, categoriaDe } from "./avisos-lista.js?v=23";
+import { criarLista, svg, toastNt, categoriaLigada, categoriaDe } from "./avisos-lista.js?v=24";
 import { ligarPuxar } from "./puxar-atualizar.js?v=9";
 import { haNovidade } from "./novidades.js?v=1";
 

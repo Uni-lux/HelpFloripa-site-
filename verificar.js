@@ -110,7 +110,11 @@ const CH_ESPERA = "hf-reenvio-ate";
       aviso("avisoVerif", "E-mail reenviado! Veja sua caixa de entrada, o spam e a aba Promoções.", "ok");
       esperar(60);
     } catch (err) {
-      if (err?.code === "auth/too-many-requests") {
+      if (err?.code === "auth/too-many-requests" && err.texto) {
+        const seg = /Espere (\d+) (s|min)/.exec(err.texto);
+        aviso("avisoVerif", `${err.texto} O último link enviado continua valendo: procure na caixa de entrada e no spam.`, "erro");
+        esperar(seg ? +seg[1] * (seg[2] === "min" ? 60 : 1) : 5 * 60);
+      } else if (err?.code === "auth/too-many-requests") {
         aviso("avisoVerif", "Você pediu vários e-mails seguidos e o envio ficou travado por alguns minutos. O último link enviado continua valendo: procure na caixa de entrada e no spam.", "erro");
         esperar(5 * 60);
       } else {

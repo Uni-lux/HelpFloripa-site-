@@ -221,7 +221,16 @@ export function textoEmail(tipo, { nome, email, novo, link, quando = quandoBR(),
 }
 
 // ---------- envio (Resend) ----------
-export async function enviarPorResend({ chave, base = "https://api.resend.com", de, para, assunto, html, texto }) {
+// O Resend aceita poucos envios por segundo (plano grátis: 2/s). A troca manda 2 seguidos: com 429 ou erro do lado
+// deles (5xx), tenta de novo até 2 vezes, esperando um pouco mais a cada vez.
+export async function enviarPorResend(m, tentativa = 0) {
+  try { return await enviarUmaVez(m); }
+  catch (e) {
+    if (tentativa < 2 && (e.status === 429 || e.status >= 500)) { await new Promise((r) => setTimeout(r, 700 * (tentativa + 1))); return enviarPorResend(m, tentativa + 1); }
+    throw e;
+  }
+}
+async function enviarUmaVez({ chave, base = "https://api.resend.com", de, para, assunto, html, texto }) {
   const res = await fetch(`${base}/emails`, {
     method: "POST",
     headers: { Authorization: `Bearer ${chave}`, "Content-Type": "application/json" },

@@ -64,9 +64,11 @@ function mostrarEnviado(email) {
         mostrarEnviado(email);
       }
       else {
-        if (err.code === "auth/too-many-requests") try { localStorage.setItem(ESPERA, String(Date.now() + 300000)); } catch {}
+        // O servidor do Help Floripa diz quanto esperar ("Espere 45 s", "Espere 15 min"); o do Firebase, não (5 min).
+        const seg = /Espere (\d+) (s|min)/.exec(err.texto || "");
+        if (err.code === "auth/too-many-requests") try { localStorage.setItem(ESPERA, String(Date.now() + (seg ? +seg[1] * (seg[2] === "min" ? 60e3 : 1e3) : 300000))); } catch {}
         $("etapaPedir").hidden = false; $("etapaEnviado").hidden = true;
-        aviso("avisoSenha", mensagemErro(err.code), "erro");
+        aviso("avisoSenha", err.texto || mensagemErro(err.code), "erro");
       }
     } finally {
       botao.classList.remove("carregando"); botao.textContent = texto; travar();

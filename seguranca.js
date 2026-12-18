@@ -66,7 +66,7 @@ export function mostrarAvisoEmail(usuario) {
       await emailDaConta("confirmar", {}, () => sendEmailVerification(usuario));
       txt.textContent = "Link enviado! Abra seu e-mail (veja também o spam) e depois toque em \"Já confirmei\".";
     } catch (e) {
-      txt.textContent = e?.code === "auth/too-many-requests" ? "Muitos envios seguidos. Espere alguns minutos e tente de novo." : "Não foi possível enviar agora. Tente de novo.";
+      txt.textContent = e?.texto ? e.texto : e?.code === "auth/too-many-requests" ? "Muitos envios seguidos. Espere alguns minutos e tente de novo." : "Não foi possível enviar agora. Tente de novo.";
     }
     setTimeout(() => { reenviar.disabled = false; }, 30000);
   });

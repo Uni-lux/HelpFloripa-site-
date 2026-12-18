@@ -94,6 +94,12 @@ const ligar = (ctx) => ctx.addInitScript(() => { window.__hfEmailsProprios = tru
   const q = await ctx.newPage(); await q.goto(link); await q.waitForTimeout(3000);
   const r = await fetch(`${AUTH}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=x`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: "bruno.novo@teste.com", password: "teste123", returnSecureToken: true }) }).then((x) => x.json());
   ok(!!r.idToken, "abrir o link troca o e-mail (entra com o novo)");
+  const tq = await q.locator("#telaResultado").innerText().catch(() => "");
+  const ent = await q.locator("#resBotoes a").first().getAttribute("href").catch(() => "");
+  ok(/E-mail trocado/.test(tq) && /login\.html\?email=bruno\.novo%40teste\.com/.test(ent || ""), "depois da troca: 'Entrar com o e-mail novo' já preenchido");
+  const q2 = await ctx.newPage(); await q2.goto(link); await q2.waitForTimeout(2500);
+  const t2 = await q2.locator("#telaResultado").innerText().catch(() => "");
+  ok(/não vale mais/i.test(t2) && !/E-mail trocado/.test(t2), "link da troca aberto de novo: avisa que já foi usado (não diz 'trocado')");
   await browser.close();
 }
 
@@ -147,6 +153,12 @@ const ligar = (ctx) => ctx.addInitScript(() => { window.__hfEmailsProprios = tru
   ok(await p.isVisible("#etapaEnviado") && !(await emails()).length && cods.some((c) => c.email === "ana@teste.com" && c.requestType === "PASSWORD_RESET"), "teto do dia cheio: a pessoa recebe o e-mail do Firebase (ninguém fica sem o link)");
   await db.doc(`email_limites/_dia_${dia}`).delete();
   await browser.close();
+
+  // Resend ocupado (429): tenta de novo sozinho e o e-mail sai
+  for (const d of (await db.collection("email_limites").get()).docs) await d.ref.delete();
+  await limpar(); await fetch(RS + "/__falhar?status=429", { method: "POST" });
+  const r429 = await chamar({ acao: "senha", email: "ana@teste.com" });
+  ok(r429.r.result?.ok && (await emails()).some((x) => x.to?.[0] === "ana@teste.com"), "Resend ocupado (429): tenta de novo e o e-mail sai");
 
   // por endereço: a partir do 4º do dia, 1 a cada 15 min (ninguém esgota o dia de outra pessoa de uma vez)
   const t0 = Date.now(); const alvo = `escala${t0}@teste.com`; const res = [];
