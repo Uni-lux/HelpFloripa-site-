@@ -32,6 +32,20 @@ Site estático (HTML/JS puro, sem build) publicado em helpfloripa.com.br pelo Gi
 - Testar de verdade antes de cada push: emulador (firestore 8085, auth 9099, projeto demo-hf) + Playwright.
   Tudo pronto em `_testes/` (leia `_testes/README.md`). `clearFirestore()` no demo-hf apaga os dados do navegador:
   os testes de regras usam o projeto `demo-regras`.
+- **Padrão de qualidade e segurança (pedido dele em 18/12/2026, depois de 4 revisões seguidas dos e-mails da conta):**
+  vale para TODO código novo ou mudado, sobretudo o que mexe com conta, senha, dinheiro, dados pessoais, limites ou
+  serviços de fora.
+  1. **Antes de escrever:** listar os jeitos de abusar e de quebrar: robô repetindo, falsificar cabeçalho/IP/nome,
+     descobrir se uma conta existe (pela mensagem OU pelo tempo de resposta), gastar a cota de outra pessoa ou do site,
+     link/código reaberto ou vencido, duas abas ou dois aparelhos ao mesmo tempo, sem internet no meio, serviço de fora
+     recusando (429/5xx), texto ou arquivo com conteúdo estranho, app/versão antiga em cache. Só depois programar.
+  2. **Testar os erros tanto quanto os acertos:** cada caso da lista vira verificação no teste (serviço falso que
+     recusa, link usado de novo, limite estourado, conta sem permissão), não só o caminho feliz.
+  3. **Revisão completa ANTES de entregar, sem esperar ele pedir:** reler o que mudou E o código que conversa com ele
+     (página que chama a função, tela que mostra o erro, código antigo do mesmo fluxo), procurando bug e brecha.
+     Corrigir o que achar e dizer no fim o que ficou de fora de propósito e por quê.
+  4. Erro de propósito do servidor é marcado (`details.hf`) e mostrado com o texto certo; erro inesperado nunca
+     trava a pessoa (cai na reserva ou num aviso claro).
 - Excel precisa abrir no **Microsoft Excel**: validar com o Open XML SDK (`_testes/checar-todos.py`).
 
 ## História e visão do projeto (documento do dono, 22/10/2026 — base de contexto)
