@@ -26,3 +26,8 @@ export const REGIAO_FUNCOES = "southamerica-east1";
 // Ligações pelo servidor TURN (Etapa C, _regras/TURN-LEIA-ME.md): true depois do deploy da função credenciaisTurn e dos
 // segredos do Cloudflare. Desligado = as ligações usam só a conexão direta (como hoje).
 export const TURN_LIGADO = false;
+
+// E-mails da conta pelo Help Floripa (18/12/2026, _regras/EMAILS-LEIA-ME.md): true depois que o dono criar a conta no
+// Resend, verificar o domínio, guardar o segredo RESEND_API_KEY e publicar a função emailConta. Desligado = os e-mails
+// padrão do Firebase (como hoje). Ligado e o servidor fora do ar = cai nos do Firebase também.
+export const EMAILS_PROPRIOS = false;

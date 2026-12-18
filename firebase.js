@@ -95,7 +95,7 @@ setStatus(`Firebase conectado (${firebaseConfig.projectId})`, "ok");
 // Vigia do App Check: sem a prova do site, avisa a equipe e, com o Exigir ligado, recarrega 1 vez e depois mostra
 // "Atualize o app" (app-check-vigia.js).
 if (appCheck || window.__hfTesteAppCheck)
-  import("./app-check-vigia.js?v=1").then((m) => m.vigiarAppCheck(appCheck, { db, exigido: APP_CHECK_EXIGIDO })).catch((e) => console.warn("[App Check]", e?.message || e));
+  import("./app-check-vigia.js?v=2").then((m) => m.vigiarAppCheck(appCheck, { db, exigido: APP_CHECK_EXIGIDO })).catch((e) => console.warn("[App Check]", e?.message || e));
 
 // Listas (<select>) e horários no visual do site, no lugar das janelas do celular (campos.js).
 import("./campos.js?v=3").then((m) => m.ligarCampos()).catch((e) => console.warn("[Campos]", e?.message || e));
@@ -159,11 +159,11 @@ onAuthStateChanged(auth, async (u) => {
   if (PAGINAS_LIVRES.includes(pagina)) return;
   avisosDaEquipe(u);
   // Ligações de voz e vídeo: a tela de chamada aparece em qualquer página quando alguém liga (chamadas.js).
-  import("./chamadas.js?v=11").then((m) => m.ouvirChamadas(u.uid)).catch((e) => console.warn("[Chamadas]", e?.message || e));
+  import("./chamadas.js?v=12").then((m) => m.ouvirChamadas(u.uid)).catch((e) => console.warn("[Chamadas]", e?.message || e));
   // Presença ("online agora"): a cada 4 min com a página à vista (presenca.js; respeita quem escondeu).
   import("./presenca.js?v=1").then((m) => m.ligarPresenca(db, u.uid)).catch((e) => console.warn("[Presença]", e?.message || e));
   // App do Android (Play Store): tocar numa notificação abre a página dela (push.js; só existe dentro do app).
-  try { if ((window.top || window).Capacitor?.isNativePlatform?.()) import("./push.js?v=7").then((m) => m.ligarToqueApp()).catch(() => {}); } catch {}
+  try { if ((window.top || window).Capacitor?.isNativePlatform?.()) import("./push.js?v=8").then((m) => m.ligarToqueApp()).catch(() => {}); } catch {}
   // Bloqueio de print (protecao.js) que ficou ligado da página anterior: desliga ao abrir uma página nova no app.
   try {
     const st = window.__hfTela;
@@ -176,7 +176,7 @@ onAuthStateChanged(auth, async (u) => {
   // se este aparelho está compartilhando algo agora).
   try {
     if ((JSON.parse(localStorage.getItem("hf-local-vivo-" + u.uid) || "[]") || []).some((x) => x && x.ate > Date.now()))
-      import("./local-vivo.js?v=4").then(async (m) => m.continuarCompartilhando({ ...(await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js")), db }, u.uid)).catch(() => {});
+      import("./local-vivo.js?v=5").then(async (m) => m.continuarCompartilhando({ ...(await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js")), db }, u.uid)).catch(() => {});
   } catch {}
   const chave = "hf-conta-ok-" + u.uid;
   try { if (sessionStorage.getItem(chave) === "1") return; } catch {}
@@ -214,7 +214,7 @@ onAuthStateChanged(auth, async (u) => {
       await gu.devolverVencidos(fbx, u.uid).catch(() => {});
     }).catch(() => {});
     // Notificações com o app fechado (push.js): o endereço do aparelho pode mudar; renova 1×/dia se estiver ligado.
-    import("./push.js?v=7").then(async (m) => {
+    import("./push.js?v=8").then(async (m) => {
       const fbp = { ...(await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js")), db };
       await m.renovarPush(fbp, u.uid, d);
       // Primeira vez (ou ainda sem as notificações): pede logo no começo (no app, o pedido do próprio Android).
@@ -222,7 +222,7 @@ onAuthStateChanged(auth, async (u) => {
     }).catch(() => {});
     // Cidade no padrão novo (estado + cidade do IBGE): converte a antiga ou pede para completar.
     // Cidade no padrão novo (estado + cidade do IBGE): converte a antiga ou pede para completar (só com a conta inteira).
-    if (!s.metadata.fromCache && d.uid) import("./local-conta.js?v=4").then((m) => m.conferirLocal(db, u, d)).catch((e) => console.warn("[Local]", e?.message || e));
+    if (!s.metadata.fromCache && d.uid) import("./local-conta.js?v=6").then((m) => m.conferirLocal(db, u, d)).catch((e) => console.warn("[Local]", e?.message || e));
   } catch (e) { console.warn("[Conta] Não foi possível conferir o estado da conta:", e); }
 });
 

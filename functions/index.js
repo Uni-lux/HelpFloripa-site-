@@ -654,3 +654,23 @@ export const appCheckFalha = onCall({ region: REGIAO, maxInstances: 2, concurren
     return await anotarFalha(db, FieldValue, req.auth, req.data);
   } catch (e) { if (e instanceof HttpsError) throw e; logger.error("appCheckFalha", e?.message || e); throw new HttpsError("internal", "Não foi possível agora."); }
 });
+
+// =====================================================
+// E-mails da conta (18/12/2026): senha nova, confirmação e troca de e-mail com a página do site (conta-acao.html) e o
+// texto do Help Floripa, enviados pelo Resend (functions/emails-conta.js). O Firebase não deixa editar os modelos.
+// Segredo RESEND_API_KEY. Passo a passo: _regras/EMAILS-LEIA-ME.md
+// =====================================================
+import { acaoEmailConta, enviarPorResend, ipDe, SITE } from "./emails-conta.js";
+const RESEND_API_KEY = defineSecret("RESEND_API_KEY");
+const EMAIL_REMETENTE = defineString("EMAIL_REMETENTE", { default: "Help Floripa <noreply@helpfloripa.com.br>" });
+const EMAIL_TETO_DIA = defineString("EMAIL_TETO_DIA", { default: "90" });
+export const emailConta = chamavel("emailConta", { region: REGIAO, secrets: [RESEND_API_KEY], maxInstances: 10, concurrency: 40 }, async (req) => {
+  const base = (EMULADOR && process.env.SITE_TESTE) || SITE;
+  const enviar = (m) => enviarPorResend({ chave: RESEND_API_KEY.value(), base: (EMULADOR && process.env.RESEND_API) || "https://api.resend.com", de: EMAIL_REMETENTE.value(), ...m });
+  try { return await acaoEmailConta({ auth: getAuth(), db, enviar, base, ip: ipDe(req.rawRequest), teto: Number(EMAIL_TETO_DIA.value()) || 90 }, req.auth, req.data); }
+  catch (e) {
+    if (e instanceof HttpsError) throw e;
+    logger.error("emailConta", req.data?.acao, e?.message || e);
+    throw new HttpsError("unavailable", "Não foi possível enviar o e-mail agora.");
+  }
+});

@@ -1,5 +1,66 @@
 # E-mails da conta com a cara do Help Floripa
 
+> **18/12/2026: o Firebase BLOQUEOU a edição dos modelos neste projeto** ("As atualizações de modelos de e-mail não
+> estão disponíveis para este projeto"). Por isso os e-mails agora saem pelo **próprio Help Floripa** (caminho abaixo).
+> As seções antigas (modelos do console) ficaram no fim só como histórico. O idioma já está em Português (Brasil).
+
+## Como funciona agora
+A função **`emailConta`** (functions/emails-conta.js) gera o link pelo Firebase, troca a página branca do Firebase pela
+página do site (`conta-acao.html`, com o mesmo código) e manda o e-mail pelo **Resend**, saindo de
+`Help Floripa <noreply@helpfloripa.com.br>`, com a marca e o texto do site. Vale para: senha nova, confirmação do
+e-mail e troca de e-mail. Limites: por endereço 1 a cada 60 s (a partir do 4º do dia, 1 a cada 15 min, no máximo 10), 30 por dia por internet, 3 trocas de e-mail por conta por dia.
+Enquanto a chave `EMAILS_PROPRIOS` (servidor.js) estiver `false`, ou se o servidor não responder, o site usa os e-mails
+padrão do Firebase (como hoje). Nada quebra.
+
+## Passo a passo (você) — uns 20 minutos, melhor no computador
+### 1. Conta no Resend
+1. Entre em **resend.com** → **Get started** e crie a conta (pode ser com o Google do Help Floripa).
+   Plano grátis: 3.000 e-mails por mês, 100 por dia (sobra para começar).
+
+### 2. Ligar o domínio
+1. No Resend: **Domains** → **Add Domain** → `helpfloripa.com.br`. Se pedir região, escolha **São Paulo (sa-east-1)**.
+2. Ele mostra 4 registros de DNS. **Feito em 18/12/2026 na Locaweb** (o DNS do domínio é da Locaweb: ns1/ns2/ns3.locaweb.com.br;
+   Central do Cliente → Domínios → Administrar → Zona DNS → Adicionar Entrada; no Nome só o começo):
+   TXT `resend._domainkey` (`p=MIGf…IDAQAB`), CNAME `rsend` → `rsend-sae1.forge.rmta.net`, CNAME `send` → `send.forge.rmta.net`,
+   TXT `_dmarc` → `v=DMARC1; p=none;`. Domínio **Verified** no Resend no mesmo dia. Os registros A (GitHub Pages), `www`,
+   NS, SOA e o TXT do Google continuam como estavam. Daqui a algumas semanas: `_dmarc` com `p=quarantine`.
+3. Abra onde o DNS do domínio é administrado (Cloudflare, Registro.br ou onde você comprou) e crie cada registro
+   **exatamente** como o Resend mostra (no Cloudflare: proxy **desligado**, nuvem cinza).
+   Esses registros ficam no subdomínio `send`: não mexem no site nem em outros e-mails.
+4. Recomendado: um TXT no nome `_dmarc` com o valor `v=DMARC1; p=none;` (ajuda a não cair no spam).
+5. Volte ao Resend e toque em **Verify DNS Records**. Pode levar de minutos a algumas horas até ficar **Verified**.
+
+### 3. Chave da API (segredo: NUNCA mandar no chat)
+1. No Resend: **API Keys** → **Create API Key** → nome `help-floripa`, permissão **Sending access**, domínio
+   `helpfloripa.com.br` → **Add**. Copie a chave (começa com `re_`; só aparece uma vez).
+
+### 4. Guardar o segredo e publicar a função (Cloud Shell)
+```
+cd ~/hf && git fetch origin && git reset --hard origin/main
+npx firebase-tools@latest functions:secrets:set RESEND_API_KEY
+```
+(cole a chave `re_...` quando ele pedir; não aparece na tela)
+```
+cd functions && npm install && cd ..
+FUNCTIONS_DISCOVERY_TIMEOUT=120 npx firebase-tools@latest deploy --only functions:emailConta
+```
+O remetente fica em `functions/.env` (`EMAIL_REMETENTE`); não precisa mexer.
+
+### 5. Avisar o Claude
+Ele muda `EMAILS_PROPRIOS = true` no `servidor.js`. Opcional: política de TTL em `email_limites.expiraEm` (apaga
+os contadores velhos sozinha), igual à de `servidor_eventos`.
+
+### 6. Testar (quando o login estiver aberto)
+`recuperar-senha.html` → seu e-mail → o e-mail chega de **Help Floripa**, com o botão "Criar senha nova", e abre a
+página do site. Teste automático: `_testes/t-emails-conta.mjs` (com `email-falso.mjs`).
+
+Na troca de e-mail, o e-mail ATUAL recebe na hora do pedido um aviso do Help Floripa ("Pediram para trocar o e-mail",
+com o novo escondido, ex. b***o@gmail.com, e o botão para trocar a senha). O aviso de "desfazer a troca" (com o link de
+desfazer) continua sendo o do Firebase: ele é enviado pelo próprio Firebase quando a troca acontece.
+
+---
+# Histórico: modelos pelo console do Firebase (bloqueado desde 18/12/2026)
+
 Hoje, quando alguém pede uma senha nova ou confirma o e-mail, o link do e-mail abre a página padrão do Firebase
 (branca, sem a marca). O site já tem a página própria pronta: **`conta-acao.html`** (criar senha nova com força e
 confirmação, confirmar e-mail e desfazer uma troca de e-mail que a pessoa não pediu). Ela só passa a ser usada depois

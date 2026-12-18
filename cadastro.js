@@ -6,7 +6,7 @@
 import { $, destinoSeguro, mensagemErro, aviso, firebasePronto } from "./acesso.js?v=7";
 import { senhaForte, primeiroProblema, ligarSenhaForte } from "./senha-forte.js?v=1";
 import { camposEndereco } from "./endereco.js?v=1";
-import { salvarPerfil } from "./funcoes.js?v=3";
+import { salvarPerfil, emailDaConta } from "./funcoes.js?v=4";
 
 const IDADE_MIN = 16;
 // Estado e cidade (lista do IBGE): obrigatórios no cadastro.
@@ -214,7 +214,7 @@ window.addEventListener("beforeunload", (e) => { if (comecou() && !podeSair) { e
       }
       podeSair = true;
       // Sem e-mail confirmado não dá para mandar mensagens, seguir, publicar nem anunciar.
-      try { await A.sendEmailVerification(user); } catch (err) { console.warn("E-mail de confirmação não enviado:", err); }
+      try { await emailDaConta("confirmar", { continuar: destinoSeguro("index.html") }, () => A.sendEmailVerification(user)); } catch (err) { console.warn("E-mail de confirmação não enviado:", err); }
       aviso("avisoCadastro", "Conta criada! Enviamos um link de confirmação para o seu e-mail.", "ok");
       const depois = destinoSeguro("index.html");
       setTimeout(() => { location.href = `verificar-email.html?continuar=${encodeURIComponent(depois)}`; }, 1200);

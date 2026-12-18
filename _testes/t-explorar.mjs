@@ -1,5 +1,5 @@
 // Explorar (Social etapa 4): busca com abas (Pessoas, Negócios, Hashtags, Publicações) e buscas recentes,
-// hashtags subindo, enquetes abertas, negócios da cidade, sugestões com motivo (e dispensar) e filtros dos destaques.
+// hashtags subindo, enquetes abertas, negócios da cidade (sem sugestões: ficam no Diário) e filtros dos destaques.
 process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8085";
 import { initializeApp } from "firebase-admin/app"; import { getFirestore, Timestamp } from "firebase-admin/firestore";
 import { navegador, entrar, USUARIOS as U } from "./nav.mjs";
@@ -26,24 +26,18 @@ await p.reload(); await p.waitForTimeout(4500);
 
 // Em alta: #confeitaria subindo (2 publicações hoje)
 await p.locator("#exploraTags .alta-mais").click().catch(() => {});
-ok(await p.locator("#exploraTags .alta-item", { hasText: "#confeitaria" }).locator(".alta-tend.sobe, .alta-tend.novo").count() === 1, "Em alta: #confeitaria marcada como nova/subindo");
+ok(await p.locator("#exploraTags .alta-item", { hasText: "#confeitaria" }).locator(".alta-mov.novo, .alta-mov.sobe").count() === 1, "Em alta: #confeitaria marcada como nova/subindo");
 // Enquetes abertas: só a que ainda não terminou
 const enqs = await p.locator("#exploraEnquetes .exp-enq").allTextContents();
 ok(enqs.length === 1 && enqs[0].includes("Qual o melhor doce?") && /Termina em 5 h/.test(enqs[0]) && enqs[0].includes("Brigadeiro"), "Enquetes abertas: só a que está aberta, com prazo e opções → " + enqs.join(" | ").slice(0, 90));
 ok((await p.locator("#exploraEnquetes .exp-enq").getAttribute("href")) === "feed.html?post=xEnq1", "enquete leva à publicação");
 // Negócios da cidade
-ok((await p.locator("#titNegocios").textContent()) === "Perto de você" && (await p.locator("#subNegocios").textContent()).includes("Florianópolis"), "negócios: Perto de você pela cidade dela → " + await p.locator("#subNegocios").textContent());
+const titNeg = await p.locator("#titNegocios").textContent();
+ok(titNeg === "Negócios em Florianópolis" && /Florianópolis|perto de você/.test(titNeg + await p.locator("#subNegocios").textContent()), "negócios: pela cidade dela → " + titNeg);
 const negs = await p.locator("#exploraNegocios .exp-neg strong").allTextContents();
 ok(negs.length >= 3 && !negs.includes("Edu Pinturas"), "negócios: só os de Florianópolis (sem o de São Paulo) → " + negs.join(", "));
-// Sugestões com motivo
-const motivo = async (nome) => (await p.locator("#exploraSugestoes :is(.sug-cartao, .sug-linha)", { hasText: nome }).locator(".sug-motivo > span:last-child").textContent().catch(() => "")) || "";
-ok((await motivo("Eduardo")) === "Segue você", "sugestão: Edu → \"Segue você\"");
-ok((await motivo("Fabiana")) === "Seguido por Bruno", "sugestão: Fabi → \"Seguido por Bruno\"");
-ok(await p.locator("#exploraSugestoes :is(.sug-cartao, .sug-linha)", { hasText: "Eduardo" }).locator("button", { hasText: "Seguir de volta" }).count() === 1, "quem segue você: botão \"Seguir de volta\"");
-const ordemSug = await p.locator("#exploraSugestoes .sug-nome").allTextContents();
-ok(ordemSug[0].startsWith("Eduardo") && ordemSug[1].startsWith("Fabiana"), "sugestões: os da rede vêm primeiro → " + ordemSug.join(", "));
-await p.locator("#exploraSugestoes :is(.sug-cartao, .sug-linha)", { hasText: "Helena" }).locator(".sug-tirar").tap(); await p.waitForTimeout(400);
-ok(await p.locator("#exploraSugestoes :is(.sug-cartao, .sug-linha)", { hasText: "Helena" }).count() === 0, "dispensar sugestão tira o cartão");
+// Sugestões saíram do Explorar (12/11/2026): ficam só no meio do Diário (t-sugestoes-online).
+ok(await p.locator("#exploraSugestoes, .sug-cartao, .sug-linha").count() === 0, "Explorar sem \"Sugestões para você\" (ficam no Diário)");
 // Destaques: filtros
 const filtros = await p.locator("#filtrosDestaque button").allTextContents();
 ok(filtros.join(",") === "Tudo,Fotos,Textos", "destaques: filtros só dos tipos que existem → " + filtros.join(","));

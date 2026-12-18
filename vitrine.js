@@ -8,13 +8,13 @@
 // =====================================================
 
 import { confirmarHF } from "./confirmar.js?v=7";
-import { respostaDoPerfil } from "./servidor.js?v=4";
+import { respostaDoPerfil } from "./servidor.js?v=5";
 import { relogioDe } from "./fuso.js?v=1";
 import { garantirConversa } from "./conversa-acesso.js?v=1";
 import { buscarNoServidor } from "./busca.js?v=1";
-import { fotoSegura, conferirEmail, emailPendente, mostrarAvisoEmail, MSG_EMAIL } from "./seguranca.js?v=1";
-import { estrelas, pintarEstrelas, lerResumo, lerResumos, abrirDetalhamento, media, avaliarNegocio } from "./avaliacoes.js?v=24";
-import { abrirQueixa } from "./queixas.js?v=25";
+import { fotoSegura, conferirEmail, emailPendente, mostrarAvisoEmail, MSG_EMAIL } from "./seguranca.js?v=2";
+import { estrelas, pintarEstrelas, lerResumo, lerResumos, abrirDetalhamento, media, avaliarNegocio } from "./avaliacoes.js?v=25";
+import { abrirQueixa } from "./queixas.js?v=26";
 import { docComValidade, docsComValidade, docsPorIds, esquecer } from "./leituras.js?v=5";
 import { anelNegocio, esquecerFlashesNegocio } from "./flash-negocio.js?v=27";
 import { ligarPuxar } from "./puxar-atualizar.js?v=9";
@@ -603,7 +603,7 @@ function abrirPedido(n, opcoes, aoMudar) {
       env.disabled = true;
       let cartao;
       try {
-        const { chamarFuncao } = await import("./funcoes.js?v=3");
+        const { chamarFuncao } = await import("./funcoes.js?v=4");
         cartao = (await chamarFuncao("pedidos", "criar", { negocioId: n.id || `${n.donoId}_${n.tipo}`, linhas, modo: ex.modo, endereco: ex.endereco, pagamento: ex.pagamento, troco: ex.troco, obs: ex.obs, cupom: ex.cupom?.codigo || (ex.cupom ? "-" : "") }))?.cartao;
         if (!cartao) throw new Error("sem cartão");
       } catch (e) {
@@ -1482,7 +1482,7 @@ export function abrirDetalhe(n, opcoes = {}) {
       } else novos[idx] = { ...item, estoque: est - 1 };
       try {
         // Pelo servidor (functions/negocios.js), que confere os itens de novo.
-        const { acaoNegocios } = await import("./funcoes.js?v=3");
+        const { acaoNegocios } = await import("./funcoes.js?v=4");
         await acaoNegocios("parcial", { tipo: n.tipo, campos: { itens: novos } });
         n.itens = novos;
         toast(est !== null && est > 1 ? `Venda registrada. Restam ${est - 1}.` : "Produto removido da loja.");

@@ -3673,11 +3673,30 @@ chat da equipe).
   mesclado, regras publicadas e "Recalcular estrelas" apertado. A função do Storage precisou, uma vez, de
   `gcloud projects add-iam-policy-binding helpfloripa-61e0d --member=serviceAccount:service-1011152435942@gs-project-accounts.iam.gserviceaccount.com --role=roles/pubsub.publisher`
   (o Firebase não conseguiu dar sozinho); limpeza das imagens em us-east1: 1 dia. Nada mais aberto na REGRAS-PENDENTES.md.
+- **Etapa 1 do roteiro + e-mails próprios (18/12/2026, PR #292, sem regra nova; função `emailConta` precisa de deploy):**
+  painel "Guardar o que já está escondido" feito por ele; segredo `FIREBASE_SERVICE_ACCOUNT` configurado (execuções #76/#77
+  do "Tarefas diárias" rodaram relatório e limpeza); provedor **E-mail/senha DESATIVADO de propósito** (site fechado; ligar
+  no lançamento, Etapa 7). Testes velhos atualizados (t-explorar, t-sugestoes-online, t-perto, t-principais,
+  t-busca-regiao, t-deslizar-responder, t-forms) e `local-conta.js` corrigido: convertia a cidade de negócios/anúncios
+  gravando direto (recusado) → agora `acaoNegocios` parcial/anuncioParcial (`t-local-conversor.mjs`). **Modelos de e-mail
+  bloqueados pelo Firebase** ("As atualizações de modelos de e-mail não estão disponíveis para este projeto"): ele escolheu
+  e-mails próprios. `functions/emails-conta.js` + função `emailConta` (senha | confirmar | trocar): Admin SDK
+  `generatePasswordResetLink`/`generateEmailVerificationLink`/`generateVerifyAndChangeEmailLink`, `linkDoSite` troca para
+  `conta-acao.html` com o mesmo oobCode, texto/HTML do Help Floripa, envio pelo Resend (segredo `RESEND_API_KEY`,
+  remetente `EMAIL_REMETENTE` em functions/.env — sem ele no .env o emulador/deploy PERGUNTA e trava), limites em
+  `email_limites` (60 s/6 por dia por e-mail, 30 por dia por IP), senha sem conta = mesma resposta sem enviar; na troca, aviso `trocaPedida` também para o e-mail ATUAL (novo mascarado `mascararEmail`, botão de senha nova; o "desfazer" continua do Firebase). Revisão de brechas: `TEMPO_MIN_SENHA` (com/sem conta no mesmo tempo, também quando o envio falha), `ipDe` (lê o X-Forwarded-For da direita pulando endereços internos e do balanceador do Google 35.191/16 e 130.211/22), por endereço 3 a cada minuto e depois 1 a cada 15 min (máx. 10/dia), troca confere o limite ANTES de dizer "já é de outra conta", teto do dia `EMAIL_TETO_DIA` 90 em functions/.env (passou = "unavailable" e o site usa o do Firebase), 3 trocas por conta/dia, `primeiroNome` só letras. Site:
+  `emailDaConta(acao, dados, reserva)` em funcoes.js (chave `EMAILS_PROPRIOS = false` em servidor.js ou
+  `window.__hfEmailsProprios` nos testes; erro de servidor cai no do Firebase; erros viram códigos `auth/...`) em
+  recuperar-senha, verificar, cadastro, seguranca e configuracoes. Testes: `email-falso.mjs` (porta 5097; emulador.sh põe
+  RESEND_API/SITE_TESTE no .env.local) e `t-emails-conta.mjs` (19). Falta ele: Resend + DNS + segredo + deploy
+  (`EMAILS-LEIA-ME.md`), depois virar a chave.
 **AO COMEÇAR O PRÓXIMO CHAT (pedido dele em 13/11/2026): trazer logo de cara a listinha do que falta corrigir nas
 regras — `_regras/REGRAS-PENDENTES.md` (revisão completa das regras em 5 etapas, 12–13/11; prioridade: Flash "Amigos
 próximos"/"Ocultar de" só escondidos pelo app). Correções da revisão no PR #205 (partes 2, 3, 4, 6, 9, 10, 19, 20; 1053 testes).**
-**Lista organizada do que fazer (12/11/2026, pedida por ele): `_regras/LISTA-DO-QUE-FAZER.md`.** Seguir a regra dela:
-uma área por vez, um PR por área, coisa nova só depois da parte 1. Marcar [x] quando ele confirmar.
+**ROTEIRO EM ORDEM (18/12/2026, pedido dele): `_regras/LISTA-DO-QUE-FAZER.md`** — etapas 1 Arrumar a casa → 2 Conferir o
+que está no ar → 3 Decisões → 4 Revisão por área (11 áreas, ordem do público para o interno) → 5 Ligar o que depende de
+segredo → 6 App Android → 7 Abrir e divulgar, + manutenção e guardado para depois. Ao começar um chat, dizer em que
+etapa estamos e seguir a ordem: uma etapa por vez, um PR por área. Marcar [x] quando ele confirmar.
 
 ## Lista de prioridades a fazer (pedida por ele em 29/10/2026 — lembrar e propor quando der)
 Junta a lista do PR #119 (melhorias do Diário que ficaram de fora do PR #118) com o que faltou nos PRs #120 e seguinte.

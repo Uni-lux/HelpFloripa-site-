@@ -16,6 +16,8 @@ await post("pFabi1", "fabi", "Fabi", "Pintura da sala", 2);
 await post("pAna1", "ana", "Ana Souza", "Novidade da Ana", 2);
 await post("pAna2", "ana", "Ana Souza", "Outra da Ana", 2.1);
 await post("pFabi2", "fabi", "Fabi", "Muro novo", 2.2);
+// Em alta só com 2+ publicações (13/11/2026): uma 2ª de #confeitaria, de outra pessoa.
+await post("pHele1", "hele", "Helena", "Brigadeiro gourmet #confeitaria", 20, ["confeitaria"]);
 // Flash da Ana (para o anel no perfil)
 const px = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==";
 await db.collection("stories").add({ restrito: false, autorId: U.ana, nome: "Ana Souza", tipo: "imagem", midia: px, criadoEm: Timestamp.fromMillis(agora - 600e3) });
@@ -24,21 +26,21 @@ const B = await navegador({ mobile: true });
 const pb = await entrar(B.ctx, "bruno", "feed.html");
 // Gosto: Bruno gosta muito do Edu e de #confeitaria (como se tivesse dado estrelas e salvado antes).
 await pb.evaluate(([edu]) => localStorage.setItem("hf-gosto", JSON.stringify({ a: { [edu]: { v: 40, t: Date.now() } }, t: { confeitaria: { v: 20, t: Date.now() } } })), [U.edu]);
-await pb.evaluate(() => localStorage.setItem("hf-filtro-diario", "seguindo")); // "Quem eu sigo" saiu: vira Principais
+await pb.evaluate(() => localStorage.removeItem("hf-filtro-diario"));
 await pb.reload();
 await pb.waitForSelector(".post-card", { timeout: 30000 }); await pb.waitForTimeout(2500);
-ok((await pb.locator("#filtroAtual").textContent()) === "Principais", "filtro antigo \"Quem eu sigo\" abre como Principais");
-const ordem = await pb.locator(".post-card .post-texto").allTextContents();
+ok((await pb.locator("#filtroAtual").textContent()) === "Principais", "Diário abre em Principais");
+const ordem = await pb.locator("#listaFeed > .post-card, #listaFeed > .feed-em-dia").evaluateAll((cs) => cs.map((c) => c.classList.contains("feed-em-dia") ? "[EM DIA]" : (c.querySelector(".post-texto")?.textContent || "").trim()));
 console.log("    ordem:", ordem.join(" | "));
 const i = (t) => ordem.findIndex((x) => x.startsWith(t));
-ok(i("Bolo") === 0, "gosto: a publicação do autor/hashtag que ele curte vem primeiro (sem seguir)");
+// "Você está em dia" (03/11/2026): as novidades de quem ele segue primeiro, depois o cartão e as sugestões pelo gosto.
+ok(i("[EM DIA]") === 2, "novidades de quem ele segue primeiro, depois \"Você está em dia\"");
+ok(i("Bolo") === i("[EM DIA]") + 1, "gosto: nas sugestões, a do autor/hashtag que ele curte vem primeiro (sem seguir)");
 const primeiraAna = Math.min(i("Novidade da Ana"), i("Outra da Ana")), primeiraFabi = Math.min(i("Pintura"), i("Muro"));
 ok(primeiraAna >= 0 && primeiraAna < primeiraFabi, "quem ele segue vem antes de quem ele não segue (mesmo engajamento)");
-const autores = await pb.locator(".post-card").evaluateAll((cs) => cs.map((c) => c.dataset.autor));
-ok(autores.every((a, k) => !k || a !== autores[k - 1]), "nunca duas seguidas do mesmo autor");
 await pb.locator("#filtroFeedBtn").tap(); await pb.waitForTimeout(400);
 const opcoes = await pb.locator("#opcoesCorpo button").allTextContents();
-ok(opcoes.length === 2 && opcoes[0].includes("Principais") && opcoes[1].includes("Amigos"), "filtros: só Principais e Amigos → " + opcoes.map((o) => o.replace(/\s+/g, " ").slice(0, 30)).join(" / "));
+ok(opcoes.length === 3 && opcoes[0].includes("Principais") && opcoes[1].includes("Seguindo") && opcoes[2].includes("Amigos"), "filtros: Principais, Seguindo e Amigos → " + opcoes.map((o) => o.replace(/\s+/g, " ").slice(0, 30)).join(" / "));
 await pb.screenshot({ path: "saida/filtros-diario.png" });
 await pb.locator("#opcoesCorpo button", { hasText: "Amigos" }).tap(); await pb.waitForTimeout(2500);
 ok((await pb.locator("#listaFeed").textContent()).includes("Seus amigos ainda não publicaram"), "Amigos: sem amigos (Ana não segue o Bruno de volta)");
@@ -47,12 +49,11 @@ await pb.locator("#filtroFeedBtn").tap(); await pb.locator("#opcoesCorpo button"
 await pb.locator(".post-card", { hasText: "Pintura da sala" }).locator(".acao.salvar").tap(); await pb.waitForTimeout(1200);
 const g = await pb.evaluate(() => JSON.parse(localStorage.getItem("hf-gosto") || "{}"));
 ok((g.a?.[U.fabi]?.v || 0) >= 3, "salvar soma no gosto do autor → " + JSON.stringify(g.a?.[U.fabi]));
-// Explorar: busca no topo, Em alta, Destaques (mosaico) e Sugestões
-await pb.locator("#barraRede [data-barra=explorar]").tap(); await pb.waitForTimeout(3000);
+// Explorar: busca no topo, Em alta e Destaques (mosaico)
+await pb.goto(new URL("feed.html?aba=explorar", pb.url()).href); await pb.waitForTimeout(4000);
 ok((await pb.locator("#exploraTags").textContent()).includes("#confeitaria"), "Explorar → Em alta: #confeitaria");
 ok(await pb.locator("#exploraGrade .exp-tile").count() >= 3 && await pb.locator("#exploraGrade .exp-tile.grande").count() === 1, "Explorar → Destaques em mosaico (" + await pb.locator("#exploraGrade .exp-tile").count() + " fotos, a 1ª grande)");
-const sug = await pb.locator("#exploraSugestoes .exp-pessoa strong").allTextContents();
-ok(sug.length > 0 && !sug.some((n) => n.includes("Ana")), "Explorar → Sugestões só de quem ele não segue → " + sug.join(", ").slice(0, 80));
+ok(await pb.locator("#painelExplorar .sug-cartao, #painelExplorar .sug-linha").count() === 0, "Explorar sem sugestões (ficam no Diário)");
 await pb.screenshot({ path: "saida/explorar.png", fullPage: true });
 await pb.locator("#buscaPessoas").fill("edu"); await pb.waitForTimeout(1500);
 ok(await pb.locator("#exploraConteudo").isHidden() && (await pb.locator("#titPessoas").textContent()) === "Resultados", "buscando: esconde o resto e mostra só os resultados");
