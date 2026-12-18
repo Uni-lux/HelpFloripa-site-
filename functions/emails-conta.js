@@ -11,14 +11,15 @@
 //   confirmar {}               link de confirmação do e-mail da própria conta (precisa estar conectado).
 //   trocar    { novo }         link para trocar o e-mail da conta: vai para o e-mail NOVO e a troca só acontece ao abrir.
 //                              Precisa ter entrado com a senha há pouco (o site pede a senha antes).
-// Limites: 1 e-mail por endereço a cada 60 s e 6 por dia; 30 por dia por internet (IP). Passo a passo:
+// Limites: por endereço 1 a cada 60 s, a partir do 4º do dia 1 a cada 15 min, no máximo 10 por dia; 30 por dia por
+// internet (IP); 3 pedidos de troca por conta por dia. Passo a passo:
 // _regras/EMAILS-LEIA-ME.md
 // =====================================================
 import { HttpsError } from "firebase-functions/v2/https";
 import { createHash } from "node:crypto";
 
 export const SITE = "https://helpfloripa.com.br";
-export const ESPERA_MS = 60e3, POR_DIA_EMAIL = 6, POR_DIA_IP = 30, TROCAS_POR_DIA = 3;
+export const ESPERA_MS = 60e3, ESPERA_LONGA_MS = 15 * 60e3, APOS_N = 3, POR_DIA_EMAIL = 10, POR_DIA_IP = 30, TROCAS_POR_DIA = 3;
 // Teto do dia para TODOS os e-mails (o plano grátis do Resend manda 100 por dia). Passou = o site usa o e-mail do
 // Firebase (ninguém fica sem o link, e um ataque não esgota o envio de quem precisa de verdade).
 export const TETO_DIA_PADRAO = 90;
@@ -66,12 +67,25 @@ export function primeiroNome(nome) {
   return /^[\p{L}][\p{L}'’-]{0,24}$/u.test(n) ? n : "";
 }
 
-// IP de quem pediu: o último endereço posto pelo Google na frente da função (o começo do X-Forwarded-For quem manda
-// é o próprio aparelho e dá para inventar).
+// IP de quem pediu. O X-Forwarded-For chega como "o que o aparelho inventou, ..., IP real[, IP do balanceador do
+// Google]": quem acrescenta à direita é o Google, então lê da direita para a esquerda pulando os endereços internos e
+// os do balanceador (35.191.0.0/16, 130.211.0.0/22). Assim funciona com e sem balanceador e o que o aparelho
+// escreve à esquerda nunca é usado.
+function ipInterno(ip) {
+  const v4 = ip.replace(/^::ffff:/i, "");
+  const m = v4.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
+  if (m) {
+    const [a, b, c] = [+m[1], +m[2], +m[3]];
+    return a === 10 || a === 127 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 169 && b === 254) ||
+      (a === 100 && b >= 64 && b <= 127) || (a === 35 && b === 191) || (a === 130 && b === 211 && c <= 3);
+  }
+  const x = ip.toLowerCase();
+  return x === "::1" || x.startsWith("fc") || x.startsWith("fd") || x.startsWith("fe80");
+}
 export function ipDe(req) {
   const xff = String(req?.headers?.["x-forwarded-for"] || "").split(",").map((x) => x.trim()).filter(Boolean);
-  if (xff.length >= 2) return xff[xff.length - 2];
-  return xff[0] || req?.ip || "";
+  for (let i = xff.length - 1; i >= 0; i--) if (!ipInterno(xff[i])) return xff[i];
+  return xff[xff.length - 1] || req?.ip || "";
 }
 
 function moldura({ titulo, ola, paragrafos, botao, link, rodape }) {
@@ -168,7 +182,10 @@ export async function conferirLimites(db, email, ip, agora = Date.now(), { teto 
     const i = sI?.exists && sI.get("dia") === dia ? sI.data() : { dia, n: 0 };
     const g = sG.exists ? Number(sG.get("n") || 0) : 0;
     const u = sU?.exists && sU.get("dia") === dia ? sU.data() : { dia, trocas: 0 };
-    if (agora - Number(e.ultimo || 0) < ESPERA_MS) return { ok: false, espera: Math.ceil((ESPERA_MS - (agora - e.ultimo)) / 1000) };
+    // Até o 3º do dia, 1 por minuto; depois, 1 a cada 15 min (quem quer atrapalhar não consegue esgotar o dia de outra
+    // pessoa de uma vez, e quem precisa de verdade ainda recebe).
+    const espera = e.n >= APOS_N ? ESPERA_LONGA_MS : ESPERA_MS;
+    if (agora - Number(e.ultimo || 0) < espera) return { ok: false, espera: Math.ceil((espera - (agora - e.ultimo)) / 1000) };
     if (e.n >= POR_DIA_EMAIL || i.n >= POR_DIA_IP || (rU && u.trocas >= TROCAS_POR_DIA)) return { ok: false, dia: true };
     if (g + extras > teto) return { ok: false, teto: true };
     const expiraEm = new Date(agora + 2 * 864e5);
@@ -182,7 +199,8 @@ export async function conferirLimites(db, email, ip, agora = Date.now(), { teto 
 function barrar(lim) {
   // Teto do dia: "unavailable" faz o site mandar o e-mail do Firebase (funcoes.js emailDaConta).
   if (lim.teto) throw erro("unavailable", "Envio próprio no limite do dia.");
-  throw erro("resource-exhausted", lim.espera ? `Espere ${lim.espera} s para pedir de novo.` : "Muitos pedidos hoje. Tente amanhã.");
+  const t = lim.espera > 90 ? `${Math.ceil(lim.espera / 60)} min` : `${lim.espera} s`;
+  throw erro("resource-exhausted", lim.espera ? `Espere ${t} para pedir de novo.` : "Muitos pedidos hoje. Tente amanhã.");
 }
 const dormir = (ms) => new Promise((r) => setTimeout(r, Math.max(0, ms)));
 
@@ -202,12 +220,18 @@ export async function acaoEmailConta(opc, quem, dados = {}) {
     const igualar = () => dormir(minimo + Math.random() * 400 - (Date.now() - inicio));
     const l = await conferirLimites(db, email, ip, opc.agora, lim);
     if (!l.ok) { await igualar(); barrar(l); }
-    let user = null;
-    try { user = await auth.getUserByEmail(email); } catch (e) { if (e?.code !== "auth/user-not-found") throw e; }
-    if (user && !user.disabled) {
-      nome = await nomeDa(user.uid, user);
-      link = linkDoSite(await auth.generatePasswordResetLink(email, { url: continuarPara(base, `login.html?email=${encodeURIComponent(email)}`) }), base);
-      await enviar({ para: email, ...textoEmail("senha", { nome, email, link }) });
+    try {
+      let user = null;
+      try { user = await auth.getUserByEmail(email); } catch (e) { if (e?.code !== "auth/user-not-found") throw e; }
+      if (user && !user.disabled) {
+        nome = await nomeDa(user.uid, user);
+        link = linkDoSite(await auth.generatePasswordResetLink(email, { url: continuarPara(base, `login.html?email=${encodeURIComponent(email)}`) }), base);
+        await enviar({ para: email, ...textoEmail("senha", { nome, email, link }) });
+      }
+    } catch (e) {
+      // Falha no envio também espera o mesmo tempo (o erro rápido entregaria que a conta existe); o site usa o do Firebase.
+      await igualar();
+      throw e;
     }
     await igualar();
     return { ok: true };
@@ -235,11 +259,12 @@ export async function acaoEmailConta(opc, quem, dados = {}) {
     // O site pede a senha antes (reautenticar): o login tem que ser de agora há pouco.
     const entrou = Number(quem.token?.auth_time || 0) * 1000;
     if (Date.now() - entrou > 10 * 60e3) throw erro("failed-precondition", "Por segurança, digite sua senha de novo.");
-    try { await auth.getUserByEmail(novo); throw erro("already-exists", "Esse e-mail já é de outra conta."); }
-    catch (e) { if (e instanceof HttpsError) throw e; if (e?.code !== "auth/user-not-found") throw e; }
-    // 2 e-mails (o novo e o aviso para o atual) e no máximo 3 pedidos de troca por conta por dia.
+    // 2 e-mails (o novo e o aviso para o atual) e no máximo 3 pedidos de troca por conta por dia. O limite vem ANTES
+    // de olhar se o e-mail já tem conta: senão dava para testar quantos e-mails quisesse ("já é de outra conta").
     const l = await conferirLimites(db, novo, ip, opc.agora, { ...lim, extras: 2, uid: user.uid });
     if (!l.ok) barrar(l);
+    try { await auth.getUserByEmail(novo); throw erro("already-exists", "Esse e-mail já é de outra conta."); }
+    catch (e) { if (e instanceof HttpsError) throw e; if (e?.code !== "auth/user-not-found") throw e; }
     link = linkDoSite(await auth.generateVerifyAndChangeEmailLink(email, novo, { url: continuarPara(base, `login.html?email=${encodeURIComponent(novo)}`) }), base);
     await enviar({ para: novo, ...textoEmail("trocar", { nome, novo, link }) });
     // Aviso para o e-mail ATUAL, já no pedido (com o link de senha nova, caso não tenha sido a pessoa).

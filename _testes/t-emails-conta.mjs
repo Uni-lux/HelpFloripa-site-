@@ -116,7 +116,9 @@ const ligar = (ctx) => ctx.addInitScript(() => { window.__hfEmailsProprios = tru
 {
   const M = await import("../functions/emails-conta.js");
   ok(M.primeiroNome("www.golpe.com") === "" && M.primeiroNome("Clique:http://x") === "" && M.primeiroNome("Ana Maria") === "Ana" && M.primeiroNome("João") === "João", "nome no “Olá” só com letras (sem link de golpe pelo nome)");
-  ok(M.ipDe({ headers: { "x-forwarded-for": "1.2.3.4, 200.1.1.1, 35.0.0.1" } }) === "200.1.1.1", "IP: não usa o endereço inventado pelo aparelho no começo do cabeçalho");
+  const ip = (x) => M.ipDe({ headers: { "x-forwarded-for": x } });
+  ok(ip("1.2.3.4, 200.1.1.1, 35.191.5.6") === "200.1.1.1" && ip("1.2.3.4, 200.1.1.1") === "200.1.1.1" && ip("200.1.1.1") === "200.1.1.1" && ip("9.9.9.9, 8.8.8.8, 200.1.1.1, 130.211.0.7") === "200.1.1.1",
+    "IP: com e sem balanceador do Google, nunca usa o que o aparelho escreveu à esquerda");
   execSync("node seed.mjs", { stdio: "ignore" });
   await limpar();
   const chamar = async (dados) => { const t = Date.now(); const r = await fetch("http://127.0.0.1:5001/demo-hf/southamerica-east1/emailConta", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ data: dados }) }).then((x) => x.json()); return { r, ms: Date.now() - t }; };
@@ -138,6 +140,25 @@ const ligar = (ctx) => ctx.addInitScript(() => { window.__hfEmailsProprios = tru
   ok(await p.isVisible("#etapaEnviado") && !(await emails()).length && cods.some((c) => c.email === "ana@teste.com" && c.requestType === "PASSWORD_RESET"), "teto do dia cheio: a pessoa recebe o e-mail do Firebase (ninguém fica sem o link)");
   await db.doc(`email_limites/_dia_${dia}`).delete();
   await browser.close();
+
+  // por endereço: a partir do 4º do dia, 1 a cada 15 min (ninguém esgota o dia de outra pessoa de uma vez)
+  const t0 = Date.now(); const alvo = `escala${t0}@teste.com`; const res = [];
+  for (let k = 0; k < 4; k++) res.push(await M.conferirLimites(db, alvo, "", t0 + k * 61e3));
+  const depois = await M.conferirLimites(db, alvo, "", t0 + 3 * 61e3 + 15 * 60e3 + 1000);
+  ok(res.slice(0, 3).every((x) => x.ok) && !res[3].ok && res[3].espera > 60 && depois.ok, "por endereço: 3 no minuto a minuto, depois 1 a cada 15 min");
+
+  // troca: o limite vem antes de dizer "já é de outra conta" (não dá para testar e-mails à vontade)
+  const authFalso = { getUser: async (uid) => ({ uid, email: "dono@teste.com", displayName: "Dono" }), getUserByEmail: async (e) => ({ uid: "x", email: e }) };
+  const quem = { uid: `tt${t0}`, token: { auth_time: Math.floor(Date.now() / 1000) } };
+  const codigos = [];
+  for (let k = 0; k < 4; k++) codigos.push(await M.acaoEmailConta({ auth: authFalso, db, enviar: async () => {} }, quem, { acao: "trocar", novo: `outro${k}.${t0}@teste.com` }).then(() => "ok", (e) => e.code));
+  ok(codigos.slice(0, 3).every((c) => c === "already-exists") && codigos[3] === "resource-exhausted", `troca: depois de 3 tentativas para de responder se o e-mail tem conta (${codigos.join(", ")})`);
+
+  // envio que falha não responde mais rápido (o erro rápido entregaria que a conta existe)
+  const authCom = { getUserByEmail: async (e) => ({ uid: "y", email: e }), generatePasswordResetLink: async () => "https://x.firebaseapp.com/__/auth/action?mode=resetPassword&oobCode=abc" };
+  const ti = Date.now();
+  const cod = await M.acaoEmailConta({ auth: authCom, db, tempoMin: 600, enviar: async () => { throw new Error("Resend 500"); } }, null, { acao: "senha", email: `falha${t0}@teste.com` }).then(() => "ok", (e) => e.message);
+  ok(cod === "Resend 500" && Date.now() - ti >= 580, `envio que falha espera o mesmo tempo (${Date.now() - ti} ms)`);
 }
 
 execSync("node seed.mjs", { stdio: "ignore" });
