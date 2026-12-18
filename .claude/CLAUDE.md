@@ -3673,6 +3673,23 @@ chat da equipe).
   mesclado, regras publicadas e "Recalcular estrelas" apertado. A função do Storage precisou, uma vez, de
   `gcloud projects add-iam-policy-binding helpfloripa-61e0d --member=serviceAccount:service-1011152435942@gs-project-accounts.iam.gserviceaccount.com --role=roles/pubsub.publisher`
   (o Firebase não conseguiu dar sozinho); limpeza das imagens em us-east1: 1 dia. Nada mais aberto na REGRAS-PENDENTES.md.
+- **Etapa 1 do roteiro + e-mails próprios (18/12/2026, PR #292, sem regra nova; função `emailConta` precisa de deploy):**
+  painel "Guardar o que já está escondido" feito por ele; segredo `FIREBASE_SERVICE_ACCOUNT` configurado (execuções #76/#77
+  do "Tarefas diárias" rodaram relatório e limpeza); provedor **E-mail/senha DESATIVADO de propósito** (site fechado; ligar
+  no lançamento, Etapa 7). Testes velhos atualizados (t-explorar, t-sugestoes-online, t-perto, t-principais,
+  t-busca-regiao, t-deslizar-responder, t-forms) e `local-conta.js` corrigido: convertia a cidade de negócios/anúncios
+  gravando direto (recusado) → agora `acaoNegocios` parcial/anuncioParcial (`t-local-conversor.mjs`). **Modelos de e-mail
+  bloqueados pelo Firebase** ("As atualizações de modelos de e-mail não estão disponíveis para este projeto"): ele escolheu
+  e-mails próprios. `functions/emails-conta.js` + função `emailConta` (senha | confirmar | trocar): Admin SDK
+  `generatePasswordResetLink`/`generateEmailVerificationLink`/`generateVerifyAndChangeEmailLink`, `linkDoSite` troca para
+  `conta-acao.html` com o mesmo oobCode, texto/HTML do Help Floripa, envio pelo Resend (segredo `RESEND_API_KEY`,
+  remetente `EMAIL_REMETENTE` em functions/.env — sem ele no .env o emulador/deploy PERGUNTA e trava), limites em
+  `email_limites` (60 s/6 por dia por e-mail, 30 por dia por IP), senha sem conta = mesma resposta sem enviar. Site:
+  `emailDaConta(acao, dados, reserva)` em funcoes.js (chave `EMAILS_PROPRIOS = false` em servidor.js ou
+  `window.__hfEmailsProprios` nos testes; erro de servidor cai no do Firebase; erros viram códigos `auth/...`) em
+  recuperar-senha, verificar, cadastro, seguranca e configuracoes. Testes: `email-falso.mjs` (porta 5097; emulador.sh põe
+  RESEND_API/SITE_TESTE no .env.local) e `t-emails-conta.mjs` (19). Falta ele: Resend + DNS + segredo + deploy
+  (`EMAILS-LEIA-ME.md`), depois virar a chave.
 **AO COMEÇAR O PRÓXIMO CHAT (pedido dele em 13/11/2026): trazer logo de cara a listinha do que falta corrigir nas
 regras — `_regras/REGRAS-PENDENTES.md` (revisão completa das regras em 5 etapas, 12–13/11; prioridade: Flash "Amigos
 próximos"/"Ocultar de" só escondidos pelo app). Correções da revisão no PR #205 (partes 2, 3, 4, 6, 9, 10, 19, 20; 1053 testes).**

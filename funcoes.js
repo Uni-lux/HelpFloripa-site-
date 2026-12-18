@@ -21,3 +21,18 @@ export const acaoRoubos = (acao, dados) => chamarFuncao("roubos", acao, dados);
 export const salvarPerfil = (dados) => chamarFuncao("perfil", "salvar", dados);
 // Perfis de negócio e anúncios de imóveis (functions/negocios.js): salvar, parcial, principal, anuncio, anuncioParcial.
 export const acaoNegocios = (acao, dados) => chamarFuncao("negocios", acao, dados, 60000);
+
+// E-mails da conta (functions/emails-conta.js): senha | confirmar | trocar. `reserva` = o jeito do Firebase (usado com a
+// chave EMAILS_PROPRIOS desligada ou se o servidor não responder). Erros viram os códigos do Firebase Auth para as
+// páginas mostrarem os mesmos avisos de sempre.
+export async function emailDaConta(acao, dados, reserva) {
+  const { EMAILS_PROPRIOS } = await import("./servidor.js?v=5");
+  if (!(EMAILS_PROPRIOS || window.__hfEmailsProprios)) return reserva();
+  try { return await chamarFuncao("emailConta", acao, dados); }
+  catch (e) {
+    const mapa = { "resource-exhausted": "auth/too-many-requests", "invalid-argument": "auth/invalid-email", "already-exists": "auth/email-already-in-use", "failed-precondition": "auth/requires-recent-login", "unauthenticated": "auth/requires-recent-login" };
+    if (mapa[e.code]) { const x = new Error(e.message); x.code = mapa[e.code]; x.texto = e.message; throw x; }
+    console.warn("[E-mail] servidor sem resposta, usando o do Firebase:", e.code || e.message);
+    return reserva();
+  }
+}

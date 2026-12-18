@@ -17,8 +17,8 @@ if [ "$FUNCOES" = "1" ]; then
   cp ../agendadas.js ../functions/agendadas.js
   cp ../ritmo.js ../functions/ritmo.js
   cp ../anti-trava.js ../functions/anti-trava.js
-  printf 'MP_ACCESS_TOKEN=TEST-token-falso\nMP_WEBHOOK_SECRET=segredo-de-teste\nCF_TURN_KEY_ID=chave-teste\nCF_TURN_TOKEN=token-teste\n' > ../functions/.secret.local
-  printf 'MP_API=http://127.0.0.1:5099\nTURN_API=http://127.0.0.1:5098\n' > ../functions/.env.local
+  printf 'MP_ACCESS_TOKEN=TEST-token-falso\nMP_WEBHOOK_SECRET=segredo-de-teste\nCF_TURN_KEY_ID=chave-teste\nCF_TURN_TOKEN=token-teste\nRESEND_API_KEY=re_teste\n' > ../functions/.secret.local
+  printf 'MP_API=http://127.0.0.1:5099\nTURN_API=http://127.0.0.1:5098\nRESEND_API=http://127.0.0.1:5097\nSITE_TESTE=http://127.0.0.1:5057\n' > ../functions/.env.local
   exec npx firebase emulators:start --only firestore,auth,storage,functions --project demo-hf
 fi
 exec npx firebase emulators:start --only firestore,auth,storage --project demo-hf

@@ -62,7 +62,8 @@ export function mostrarAvisoEmail(usuario) {
     reenviar.disabled = true;
     try {
       const { sendEmailVerification } = await import(AUTH_URL);
-      await sendEmailVerification(usuario);
+      const { emailDaConta } = await import("./funcoes.js?v=4");
+      await emailDaConta("confirmar", {}, () => sendEmailVerification(usuario));
       txt.textContent = "Link enviado! Abra seu e-mail (veja também o spam) e depois toque em \"Já confirmei\".";
     } catch (e) {
       txt.textContent = e?.code === "auth/too-many-requests" ? "Muitos envios seguidos. Espere alguns minutos e tente de novo." : "Não foi possível enviar agora. Tente de novo.";

@@ -104,7 +104,9 @@ const CH_ESPERA = "hf-reenvio-ate";
     if (!usuario || b.disabled) return;
     b.disabled = true;
     try {
-      await A.sendEmailVerification(usuario);
+      const { emailDaConta } = await import("./funcoes.js?v=4");
+      const r = await emailDaConta("confirmar", { continuar: new URLSearchParams(location.search).get("continuar") || "index.html" }, () => A.sendEmailVerification(usuario));
+      if (r?.jaConfirmado) { location.reload(); return; }
       aviso("avisoVerif", "E-mail reenviado! Veja sua caixa de entrada, o spam e a aba Promoções.", "ok");
       esperar(60);
     } catch (err) {
