@@ -112,5 +112,33 @@ const ligar = (ctx) => ctx.addInitScript(() => { window.__hfEmailsProprios = tru
   await browser.close();
 }
 
+// 5) brechas fechadas
+{
+  const M = await import("../functions/emails-conta.js");
+  ok(M.primeiroNome("www.golpe.com") === "" && M.primeiroNome("Clique:http://x") === "" && M.primeiroNome("Ana Maria") === "Ana" && M.primeiroNome("João") === "João", "nome no “Olá” só com letras (sem link de golpe pelo nome)");
+  ok(M.ipDe({ headers: { "x-forwarded-for": "1.2.3.4, 200.1.1.1, 35.0.0.1" } }) === "200.1.1.1", "IP: não usa o endereço inventado pelo aparelho no começo do cabeçalho");
+  execSync("node seed.mjs", { stdio: "ignore" });
+  await limpar();
+  const chamar = async (dados) => { const t = Date.now(); const r = await fetch("http://127.0.0.1:5001/demo-hf/southamerica-east1/emailConta", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ data: dados }) }).then((x) => x.json()); return { r, ms: Date.now() - t }; };
+  const com = await chamar({ acao: "senha", email: "bruno@teste.com" }), sem = await chamar({ acao: "senha", email: "nao.existe@teste.com" });
+  ok(com.r.result?.ok && sem.r.result?.ok && com.ms >= 1450 && sem.ms >= 1450 && Math.abs(com.ms - sem.ms) < 900, `com e sem conta respondem igual e no mesmo tempo (${com.ms} × ${sem.ms} ms)`);
+  // teto do dia: o site cai no e-mail do Firebase
+  process.env.FIRESTORE_EMULATOR_HOST ||= "127.0.0.1:8085";
+  const { initializeApp } = await import("firebase-admin/app"); const { getFirestore } = await import("firebase-admin/firestore");
+  const db = getFirestore(initializeApp({ projectId: "demo-hf" }, "emails"));
+  const dia = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
+  await db.doc(`email_limites/_dia_${dia}`).set({ n: 90 });
+  await limpar();
+  const { browser, ctx } = await navegador({ mobile: true }); await ligar(ctx);
+  const p = await ctx.newPage();
+  await p.goto(BASE + "recuperar-senha.html?email=ana@teste.com"); await p.waitForTimeout(1000);
+  await p.click("#enviar");
+  await p.waitForSelector("#etapaEnviado:not([hidden])", { timeout: 20000 }).catch(() => {});
+  const cods = (await (await fetch(`${AUTH}/emulator/v1/projects/demo-hf/oobCodes`)).json()).oobCodes || [];
+  ok(await p.isVisible("#etapaEnviado") && !(await emails()).length && cods.some((c) => c.email === "ana@teste.com" && c.requestType === "PASSWORD_RESET"), "teto do dia cheio: a pessoa recebe o e-mail do Firebase (ninguém fica sem o link)");
+  await db.doc(`email_limites/_dia_${dia}`).delete();
+  await browser.close();
+}
+
 execSync("node seed.mjs", { stdio: "ignore" });
 console.log(falhas ? `${falhas} falha(s)` : "0 falhas"); process.exit(falhas ? 1 : 0);

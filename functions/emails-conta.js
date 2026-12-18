@@ -18,7 +18,12 @@ import { HttpsError } from "firebase-functions/v2/https";
 import { createHash } from "node:crypto";
 
 export const SITE = "https://helpfloripa.com.br";
-export const ESPERA_MS = 60e3, POR_DIA_EMAIL = 6, POR_DIA_IP = 30;
+export const ESPERA_MS = 60e3, POR_DIA_EMAIL = 6, POR_DIA_IP = 30, TROCAS_POR_DIA = 3;
+// Teto do dia para TODOS os e-mails (o plano grátis do Resend manda 100 por dia). Passou = o site usa o e-mail do
+// Firebase (ninguém fica sem o link, e um ataque não esgota o envio de quem precisa de verdade).
+export const TETO_DIA_PADRAO = 90;
+// Resposta da "senha nova" com tempo mínimo: com ou sem conta demora igual (pelo tempo não dá para saber quem tem conta).
+export const TEMPO_MIN_SENHA = 1500;
 const erro = (codigo, texto) => new HttpsError(codigo, texto);
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
 
@@ -54,7 +59,20 @@ export function continuarPara(base, pagina) {
 
 // ---------- textos ----------
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-function primeiroNome(nome) { const n = String(nome || "").trim().split(/\s+/)[0] || ""; return n.slice(0, 40); }
+// Só o primeiro nome e só letras: o nome é escrito pela pessoa e o e-mail vai sair do domínio do Help Floripa
+// (nada de "www.golpe.com", números ou símbolos no "Olá, ...").
+export function primeiroNome(nome) {
+  const n = String(nome || "").normalize("NFC").trim().split(/\s+/)[0] || "";
+  return /^[\p{L}][\p{L}'’-]{0,24}$/u.test(n) ? n : "";
+}
+
+// IP de quem pediu: o último endereço posto pelo Google na frente da função (o começo do X-Forwarded-For quem manda
+// é o próprio aparelho e dá para inventar).
+export function ipDe(req) {
+  const xff = String(req?.headers?.["x-forwarded-for"] || "").split(",").map((x) => x.trim()).filter(Boolean);
+  if (xff.length >= 2) return xff[xff.length - 2];
+  return xff[0] || req?.ip || "";
+}
 
 function moldura({ titulo, ola, paragrafos, botao, link, rodape }) {
   const ps = paragrafos.map((p) => `<p style="font-size:15px;line-height:1.55;margin:0 0 16px;color:#14202a">${p}</p>`).join("");
@@ -139,26 +157,40 @@ export async function enviarPorResend({ chave, base = "https://api.resend.com", 
 
 // ---------- limites ----------
 // email_limites/{hash do e-mail} {dia, n, ultimo} e email_limites/ip_{hash} {dia, n}: só o servidor lê e grava.
-export async function conferirLimites(db, email, ip, agora = Date.now()) {
+// email_limites/_dia_{AAAA-MM-DD} {n}: teto do dia (todos os e-mails). uid_{uid} {dia, trocas}: trocas de e-mail por conta.
+export async function conferirLimites(db, email, ip, agora = Date.now(), { teto = TETO_DIA_PADRAO, extras = 1, uid = "" } = {}) {
   const dia = hojeBR(agora);
   const rE = db.doc(`email_limites/${hash(email)}`), rI = ip ? db.doc(`email_limites/ip_${hash(ip)}`) : null;
+  const rG = db.doc(`email_limites/_dia_${dia}`), rU = uid ? db.doc(`email_limites/uid_${uid}`) : null;
   return db.runTransaction(async (t) => {
-    const [sE, sI] = await Promise.all([t.get(rE), rI ? t.get(rI) : null]);
+    const [sE, sI, sG, sU] = await Promise.all([t.get(rE), rI ? t.get(rI) : null, t.get(rG), rU ? t.get(rU) : null]);
     const e = sE.exists && sE.get("dia") === dia ? sE.data() : { dia, n: 0, ultimo: 0 };
     const i = sI?.exists && sI.get("dia") === dia ? sI.data() : { dia, n: 0 };
+    const g = sG.exists ? Number(sG.get("n") || 0) : 0;
+    const u = sU?.exists && sU.get("dia") === dia ? sU.data() : { dia, trocas: 0 };
     if (agora - Number(e.ultimo || 0) < ESPERA_MS) return { ok: false, espera: Math.ceil((ESPERA_MS - (agora - e.ultimo)) / 1000) };
-    if (e.n >= POR_DIA_EMAIL || i.n >= POR_DIA_IP) return { ok: false, dia: true };
+    if (e.n >= POR_DIA_EMAIL || i.n >= POR_DIA_IP || (rU && u.trocas >= TROCAS_POR_DIA)) return { ok: false, dia: true };
+    if (g + extras > teto) return { ok: false, teto: true };
     const expiraEm = new Date(agora + 2 * 864e5);
     t.set(rE, { dia, n: e.n + 1, ultimo: agora, expiraEm });
     if (rI) t.set(rI, { dia, n: i.n + 1, expiraEm });
+    if (rU) t.set(rU, { dia, trocas: u.trocas + 1, expiraEm });
+    t.set(rG, { n: g + extras, expiraEm });
     return { ok: true };
   });
 }
+function barrar(lim) {
+  // Teto do dia: "unavailable" faz o site mandar o e-mail do Firebase (funcoes.js emailDaConta).
+  if (lim.teto) throw erro("unavailable", "Envio próprio no limite do dia.");
+  throw erro("resource-exhausted", lim.espera ? `Espere ${lim.espera} s para pedir de novo.` : "Muitos pedidos hoje. Tente amanhã.");
+}
+const dormir = (ms) => new Promise((r) => setTimeout(r, Math.max(0, ms)));
 
 // ---------- ação ----------
 // opc: { auth (Admin Auth), db, enviar(mensagem), base (site), ip, agora }
 export async function acaoEmailConta(opc, quem, dados = {}) {
   const { auth, db, enviar, base = SITE, ip = "" } = opc;
+  const lim = { teto: opc.teto ?? TETO_DIA_PADRAO };
   const acao = dados.acao;
   let email, nome = "", novo = "", link;
   const nomeDa = async (uid, user) => user?.displayName || (await db.doc(`usuarios/${uid}`).get().then((s) => s.get("nome")).catch(() => "")) || "";
@@ -166,14 +198,18 @@ export async function acaoEmailConta(opc, quem, dados = {}) {
   if (acao === "senha") {
     email = normalizarEmail(dados.email);
     if (!email) throw erro("invalid-argument", "Digite um e-mail válido.");
-    const lim = await conferirLimites(db, email, ip, opc.agora);
-    if (!lim.ok) throw erro("resource-exhausted", lim.espera ? `Espere ${lim.espera} s para pedir de novo.` : "Muitos pedidos hoje. Tente amanhã.");
+    const inicio = Date.now(), minimo = opc.tempoMin ?? TEMPO_MIN_SENHA;
+    const igualar = () => dormir(minimo + Math.random() * 400 - (Date.now() - inicio));
+    const l = await conferirLimites(db, email, ip, opc.agora, lim);
+    if (!l.ok) { await igualar(); barrar(l); }
     let user = null;
-    try { user = await auth.getUserByEmail(email); } catch (e) { if (e?.code === "auth/user-not-found") return { ok: true }; throw e; }
-    if (user.disabled) return { ok: true };
-    nome = await nomeDa(user.uid, user);
-    link = linkDoSite(await auth.generatePasswordResetLink(email, { url: continuarPara(base, `login.html?email=${encodeURIComponent(email)}`) }), base);
-    await enviar({ para: email, ...textoEmail("senha", { nome, email, link }) });
+    try { user = await auth.getUserByEmail(email); } catch (e) { if (e?.code !== "auth/user-not-found") throw e; }
+    if (user && !user.disabled) {
+      nome = await nomeDa(user.uid, user);
+      link = linkDoSite(await auth.generatePasswordResetLink(email, { url: continuarPara(base, `login.html?email=${encodeURIComponent(email)}`) }), base);
+      await enviar({ para: email, ...textoEmail("senha", { nome, email, link }) });
+    }
+    await igualar();
     return { ok: true };
   }
 
@@ -185,8 +221,8 @@ export async function acaoEmailConta(opc, quem, dados = {}) {
 
   if (acao === "confirmar") {
     if (user.emailVerified) return { ok: true, jaConfirmado: true };
-    const lim = await conferirLimites(db, email, ip, opc.agora);
-    if (!lim.ok) throw erro("resource-exhausted", lim.espera ? `Espere ${lim.espera} s para pedir de novo.` : "Muitos pedidos hoje. Tente amanhã.");
+    const l = await conferirLimites(db, email, ip, opc.agora, lim);
+    if (!l.ok) barrar(l);
     link = linkDoSite(await auth.generateEmailVerificationLink(email, { url: continuarPara(base, String(dados.continuar || "index.html")) }), base);
     await enviar({ para: email, ...textoEmail("confirmar", { nome, email, link }) });
     return { ok: true };
@@ -201,8 +237,9 @@ export async function acaoEmailConta(opc, quem, dados = {}) {
     if (Date.now() - entrou > 10 * 60e3) throw erro("failed-precondition", "Por segurança, digite sua senha de novo.");
     try { await auth.getUserByEmail(novo); throw erro("already-exists", "Esse e-mail já é de outra conta."); }
     catch (e) { if (e instanceof HttpsError) throw e; if (e?.code !== "auth/user-not-found") throw e; }
-    const lim = await conferirLimites(db, novo, ip, opc.agora);
-    if (!lim.ok) throw erro("resource-exhausted", lim.espera ? `Espere ${lim.espera} s para pedir de novo.` : "Muitos pedidos hoje. Tente amanhã.");
+    // 2 e-mails (o novo e o aviso para o atual) e no máximo 3 pedidos de troca por conta por dia.
+    const l = await conferirLimites(db, novo, ip, opc.agora, { ...lim, extras: 2, uid: user.uid });
+    if (!l.ok) barrar(l);
     link = linkDoSite(await auth.generateVerifyAndChangeEmailLink(email, novo, { url: continuarPara(base, `login.html?email=${encodeURIComponent(novo)}`) }), base);
     await enviar({ para: novo, ...textoEmail("trocar", { nome, novo, link }) });
     // Aviso para o e-mail ATUAL, já no pedido (com o link de senha nova, caso não tenha sido a pessoa).
