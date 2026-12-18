@@ -75,12 +75,20 @@ console.log("Dados estranhos");
 
 console.log("Link e página de volta");
 {
-  for (const c of ["https://golpe.com/x.html", "//golpe.com/a.html", "javascript:alert(1)", "../../x.html", "feed.html?x=<y>"]) {
-    let link = ""; await chamar({ auth: authDe(), enviar: async (m) => { link = m.html; } }, agoraQuem("c" + Math.random()), { acao: "confirmar", continuar: c });
-    const cont = decodeURIComponent((link.match(/continueUrl=([^&"]+)/) || [])[1] || "");
-    if (cont && !/^https:\/\/helpfloripa\.com\.br\/[a-z0-9-]+\.html/.test(cont)) { ok(false, `continuar "${c}" virou ${cont}`); }
+  const ruins = ["https://golpe.com/x.html", "//golpe.com/a.html", "javascript:alert(1)", "../../x.html", "feed.html?x=<y>", "x.html#@golpe.com", "%2F%2Fgolpe.com"];
+  const resultado = ruins.map((c) => M.continuarPara("https://helpfloripa.com.br", c));
+  ok(resultado.every((u) => /^https:\/\/helpfloripa\.com\.br\/[a-z0-9-]+\.html(\?[\w=&%.@+-]*)?$/i.test(u) && !/golpe|javascript|\.\.|</.test(u)),
+    "continuar para fora do site (golpe.com, //, javascript:, ../, #): sempre uma página do site (" + resultado.map((u) => u.split("/").pop()).join(", ") + ")");
+  ok(M.continuarPara("https://helpfloripa.com.br", "feed.html?flash=abc") === "https://helpfloripa.com.br/feed.html?flash=abc", "página do site com parâmetros simples continua igual");
+  // de ponta a ponta: cada pedido num endereço diferente (o limite de 60 s não pode esconder a conferência)
+  let conferidos = 0;
+  for (const [k, c] of ruins.entries()) {
+    let html = "";
+    await chamar({ auth: authDe({ getUser: async (uid) => ({ uid, email: u("cont" + k), displayName: "Ana" }) }), enviar: async (m) => { html = m.html; } }, agoraQuem("c" + k), { acao: "confirmar", continuar: c });
+    const cont = decodeURIComponent((html.match(/continueUrl=([^&"]+)/) || [])[1] || "");
+    if (cont && /^https:\/\/helpfloripa\.com\.br\/[a-z0-9-]+\.html/.test(cont) && !/golpe|javascript/.test(cont)) conferidos++;
   }
-  ok(true, "continuar para fora do site (golpe.com, //, javascript:, ../): sempre volta para uma página do site");
+  ok(conferidos === ruins.length, `no e-mail de verdade, os ${ruins.length} links voltam para o site (${conferidos} conferidos)`);
 }
 
 console.log("Troca de e-mail");
