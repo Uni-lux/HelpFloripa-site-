@@ -222,7 +222,7 @@ onAuthStateChanged(auth, async (u) => {
     }).catch(() => {});
     // Cidade no padrão novo (estado + cidade do IBGE): converte a antiga ou pede para completar.
     // Cidade no padrão novo (estado + cidade do IBGE): converte a antiga ou pede para completar (só com a conta inteira).
-    if (!s.metadata.fromCache && d.uid) import("./local-conta.js?v=4").then((m) => m.conferirLocal(db, u, d)).catch((e) => console.warn("[Local]", e?.message || e));
+    if (!s.metadata.fromCache && d.uid) import("./local-conta.js?v=5").then((m) => m.conferirLocal(db, u, d)).catch((e) => console.warn("[Local]", e?.message || e));
   } catch (e) { console.warn("[Conta] Não foi possível conferir o estado da conta:", e); }
 });
 

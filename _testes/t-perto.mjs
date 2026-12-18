@@ -52,13 +52,11 @@ await p.locator(".vt-ativo").first().click(); await p.waitForTimeout(300);
 
 // ---------- Explorar ----------
 await p.goto(BASE + "feed.html?aba=explorar"); await p.waitForTimeout(5000);
-ok((await p.textContent("#titNegocios")) === "Perto de você", "Explorar: Perto de você (" + await p.textContent("#subNegocios") + ")");
+// "Perto de você" e "Publicações perto" saíram do Explorar (12/11/2026): negócios da cidade, com a distância.
+ok((await p.textContent("#titNegocios")) === "Negócios em Florianópolis", "Explorar: negócios da cidade (" + await p.textContent("#titNegocios") + ")");
 ok(await p.locator("#exploraNegocios .dist").count() > 0, "Explorar: distância nos negócios");
-ok(!(await p.locator("#secPostsPerto").isHidden()) && await p.locator("#gradePostsPerto .exp-tile").count() >= 3, "Publicações perto de você: " + await p.locator("#gradePostsPerto .exp-tile").count());
-const textos = (await p.locator("#gradePostsPerto").textContent()) || "";
-ok(!textos.includes("de edu"), "publicação de quem mora longe não entra");
+ok(await p.locator("#secPostsPerto:not([hidden]) #gradePostsPerto .exp-tile").count() === 0, "Explorar sem \"Publicações perto de você\"");
 await p.locator("#secNegocios").scrollIntoViewIfNeeded(); await p.screenshot({ path: "saida/perto-explorar.png" });
-await p.locator("#secPostsPerto").scrollIntoViewIfNeeded(); await p.screenshot({ path: "saida/perto-explorar-posts.png" });
 await p.close();
 
 // ---------- ponto do endereço ao salvar ----------

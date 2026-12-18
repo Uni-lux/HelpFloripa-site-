@@ -41,13 +41,12 @@ await p.screenshot({ path: "saida/so-01-diario-sugestoes.png" });
 const n0 = await p.locator(".feed-sug .sug-cartao, .feed-sug .sug-linha").count();
 await p.locator(".feed-sug .sug-tirar").first().click(); await p.waitForTimeout(400);
 ok(await p.locator(".feed-sug .sug-cartao, .feed-sug .sug-linha").count() === n0 - 1, "X tira a sugestão");
-// 2) Explorar: sem "Ativos recentemente", sugestões no modelo novo
-await p.locator("#barraRede [data-barra=explorar]").click();
-await p.waitForSelector("#secSugestoes:not([hidden]) .sug-cartao, #secSugestoes:not([hidden]) .sug-linha", { timeout: 20000 });
+// 2) Explorar: sem "Ativos recentemente" e sem sugestões (ficam só no Diário, 12/11/2026)
+await p.evaluate(() => window.__hfMostrarTopo?.()); await p.waitForTimeout(300);
+await p.goto("http://127.0.0.1:5057/feed.html?aba=explorar"); await p.waitForTimeout(4000);
 ok(await p.locator("#titPessoas").isHidden() && await p.locator("#listaPessoas").isHidden(), "Explorar sem 'Ativos recentemente'");
 ok(!(await p.locator("#painelExplorar").textContent()).includes("Ativos recentemente"), "texto 'Ativos recentemente' sumiu");
-await p.locator("#secSugestoes").scrollIntoViewIfNeeded(); await p.waitForTimeout(400);
-await p.screenshot({ path: "saida/so-02-explorar-sugestoes.png" });
+ok(await p.locator("#painelExplorar .sug-cartao, #painelExplorar .sug-linha").count() === 0, "Explorar sem sugestões (ficam no Diário)");
 await p.locator("#buscaPessoas").fill("ed"); await p.waitForTimeout(1500);
 ok(await p.locator("#titPessoas").isVisible() && await p.locator("#listaPessoas .linha").count() >= 1, "busca mostra os resultados");
 await p.locator("#buscaPessoas").fill(""); await p.waitForTimeout(500);
@@ -58,13 +57,18 @@ ok(await p.locator("#listaConversas .online-agora, .side > .online-agora:not([hi
 ok(await p.locator(".conv-item.on").count() >= 1, "bolinha verde na conversa de quem está online");
 await p.screenshot({ path: "saida/so-03-mensagens-lista.png" });
 await p.locator("#btnNovaConversa").click();
-await p.waitForSelector("#painelNova #onlineAgora:not([hidden]) .oa-pessoa", { timeout: 15000 }); await p.waitForTimeout(500);
-const online = await p.locator("#onlineAgora .oa-nome").allTextContents();
-ok(online[0] === "Eduardo" || online[0] === "Bruno", "Nova conversa: contatos online primeiro → " + online.join(", "));
-ok(online.some((x) => /Dani/.test(x)) && !online.some((x) => /Fabi|Gui|Hel/.test(x)), "online de todo o site; quem escondeu ou saiu há 2 dias fica de fora");
-ok((await p.locator("#listaPessoas .conv-secao").first().textContent()) === "Pessoas no Help Floripa", "lista embaixo com o resto");
+// A fileira "Online agora" saiu (16/11/2026): lista única, online primeiro com a bolinha verde e "N online".
+await p.waitForSelector("#painelNova #listaPessoas .pes-item.on", { timeout: 15000 }); await p.waitForTimeout(800);
+ok(await p.locator("#painelNova #onlineAgora:not([hidden])").count() === 0, "Nova conversa sem a fileira separada");
+const linhas = await p.locator("#listaPessoas .pes-item").evaluateAll((els) => els.map((e) => ({ on: e.classList.contains("on"), nome: e.querySelector(".conv-nome").textContent })));
+const nOn = linhas.filter((x) => x.on).length, primeiroOff = linhas.findIndex((x) => !x.on);
+ok(nOn >= 2 && (primeiroOff === -1 || primeiroOff === nOn), "online primeiro → " + linhas.map((x) => (x.on ? "●" : "") + x.nome).join(", "));
+ok(/^(Eduardo|Bruno)/.test(linhas[0].nome), "os seus contatos online vêm antes → " + linhas[0].nome);
+const onNomes = linhas.filter((x) => x.on).map((x) => x.nome);
+ok(onNomes.some((x) => /Dani/.test(x)) && !onNomes.some((x) => /Fabi|Gui|Hel/.test(x)), "online de todo o site; quem escondeu ou saiu há 2 dias não aparece como online");
+ok((await p.locator("#listaPessoas .pes-secao").textContent()).includes(`${nOn} online`), "título com o número de online");
 await p.screenshot({ path: "saida/so-04-nova-conversa.png" });
-await p.locator("#onlineAgora .oa-pessoa", { hasText: "Eduardo" }).click();
+await p.locator("#listaPessoas .pes-item", { hasText: "Eduardo" }).first().click();
 await p.waitForTimeout(1500);
 ok(/Edu/.test(await p.locator("#topNome").textContent()), "tocar abre a conversa");
 ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));

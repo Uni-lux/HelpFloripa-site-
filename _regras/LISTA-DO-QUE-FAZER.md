@@ -20,13 +20,15 @@ Legenda: **(você)** = só o dono faz · **(eu)** = o Claude faz · **(juntos)**
 ---
 
 ## Etapa 1 — Arrumar a casa (rápido, antes de tudo)
-- [ ] **(você)** No painel, uma vez: Publicações → "Guardar o que já está escondido".
+- [x] **(você)** No painel, uma vez: Publicações → "Guardar o que já está escondido". (feito em 18/12/2026)
 - [ ] **(você)** Segredo `FIREBASE_SERVICE_ACCOUNT` no GitHub (Settings → Secrets → Actions): liga a limpeza automática
       das contas apagadas. Obrigatório antes de abrir ao público. NUNCA mandar a chave no chat.
 - [ ] **(você)** Link dos e-mails em Authentication → Templates → Personalizar URL de ação
       (`https://helpfloripa.com.br/conta-acao.html`), nome público "Help Floripa" e textos (`EMAILS-LEIA-ME.md`).
-- [ ] **(eu)** Atualizar os testes que ainda estão velhos: `t-explorar`, `t-sugestoes-online`, `t-perto`,
-      `t-principais`, `t-busca-regiao`, `t-deslizar-responder`, `t-forms`.
+- [x] **(eu)** Atualizar os testes que ainda estão velhos: `t-explorar`, `t-sugestoes-online`, `t-perto`,
+      `t-principais`, `t-busca-regiao`, `t-deslizar-responder`, `t-forms` (18/12/2026, todos passando).
+      Achado junto: o conversor de cidades antigas (`local-conta.js`) ainda gravava negócios/anúncios direto e as regras
+      recusavam; agora vai pela função `negocios` (teste `t-local-conversor.mjs`).
 
 ## Etapa 2 — Conferir o que está no ar (juntos, com duas contas)
 Antes da publicação só dava erro ou "falta publicar". Agora dá para conferir de verdade. Mandar o que falhar.

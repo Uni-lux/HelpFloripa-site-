@@ -8,7 +8,7 @@
 //    para completar (com "Agora não", que volta a perguntar em 3 dias).
 // =====================================================
 import { doc, setDoc, getDocs, query, collection, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { resolverCidade, cidadesDe, camposEndereco, gravarComLocal, NOVOS, textoCidade, servidorComRegrasAntigas } from "./endereco.js?v=1";
+import { resolverCidade, cidadesDe, camposEndereco, textoCidade } from "./endereco.js?v=1";
 
 const ADIAR_DIAS = 3;
 const chaveAdiar = (uid) => "hf-local-adiado-" + uid;
@@ -26,19 +26,20 @@ async function gravarLocal(db, uid, local) {
 }
 
 // Negócios e anúncios da pessoa com a cidade antiga em texto.
+// Desde 10/12/2026 negócios e anúncios só se gravam pelo servidor (função negocios, ação parcial/anuncioParcial):
+// as regras recusam a gravação direta.
 async function converterConteudo(db, uid) {
-  for (const [col, campos] of [["negocios", NOVOS.negocio], ["anuncios", NOVOS.anuncio]]) {
+  const { acaoNegocios } = await import("./funcoes.js?v=3");
+  for (const col of ["negocios", "anuncios"]) {
     const s = await getDocs(query(collection(db, col), where("donoId", "==", uid))).catch(() => null);
     for (const d of s?.docs || []) {
       const x = d.data();
-      if ((x.cidadeIbge && x.uf) || !x.cidade) continue;
+      if ((x.cidadeIbge && x.uf) || !x.cidade || x.guardado === true) continue;
       const r = await resolverCidade(x.cidade, x.uf).catch(() => null);
       if (!r) continue;
-      // Com as regras antigas só daria para regravar o nome: se ele já está certo, não grava nada.
-      if (r.cidade === x.cidade && servidorComRegrasAntigas()) continue;
-      // Sem mexer em atualizadoEm (a vitrine ordena por ele: a conversão não "sobe" o anúncio).
-      await gravarComLocal((dados) => setDoc(d.ref, dados, { merge: true }), { cidade: r.cidade, uf: r.uf, cidadeIbge: r.cidadeIbge }, campos)
-        .catch((e) => console.warn("[Local] Não converteu", col, d.id, e?.code || e?.message));
+      const campos = { cidade: r.cidade, uf: r.uf, cidadeIbge: r.cidadeIbge };
+      const pedido = col === "negocios" ? acaoNegocios("parcial", { tipo: x.tipo, campos }) : acaoNegocios("anuncioParcial", { id: d.id, campos });
+      await pedido.catch((e) => console.warn("[Local] Não converteu", col, d.id, e?.code || e?.message));
     }
   }
 }

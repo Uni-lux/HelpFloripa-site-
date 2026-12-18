@@ -13,7 +13,8 @@ await db.doc(`conversas/${CONV}`).set({ ultimaMensagem: texto, ultimaMensagemRem
 const A = await navegador({ mobile: true });
 const p = await entrar(A.ctx, "ana", "mensagens.html");
 const erros = []; p.on("pageerror", (e) => erros.push(e.message));
-await p.waitForSelector('.modos [data-modo="negocios"]'); await p.waitForTimeout(1500); await p.locator('.modos [data-modo="negocios"]').tap();
+// A Ana não tem negócio: a aba Negócios não aparece e a conversa de serviço fica em Pessoal (12/11/2026).
+await p.waitForSelector('.modos [data-modo="pessoal"]'); await p.waitForTimeout(1500);
 await p.waitForSelector(".conv-item", { timeout: 25000 }).catch(async (e) => { await p.screenshot({ path: "saida/falha.png" }); console.log(p.url(), erros); throw e; }); await p.waitForTimeout(1200);
 const secoes = await p.locator(".conv-secao").allTextContents();
 ok(await p.locator('.pill[data-filtro="naoLidas"]').count() === 0, "sem as pílulas Todas/Não lidas");
