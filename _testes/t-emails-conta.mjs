@@ -160,11 +160,11 @@ const ligar = (ctx) => ctx.addInitScript(() => { window.__hfEmailsProprios = tru
   const r429 = await chamar({ acao: "senha", email: "ana@teste.com" });
   ok(r429.r.result?.ok && (await emails()).some((x) => x.to?.[0] === "ana@teste.com"), "Resend ocupado (429): tenta de novo e o e-mail sai");
 
-  // por endereço: a partir do 4º do dia, 1 a cada 15 min (ninguém esgota o dia de outra pessoa de uma vez)
+  // por endereço: a partir do 4º do dia, o site usa o e-mail do Firebase
   const t0 = Date.now(); const alvo = `escala${t0}@teste.com`; const res = [];
   for (let k = 0; k < 4; k++) res.push(await M.conferirLimites(db, alvo, "", t0 + k * 61e3));
   const depois = await M.conferirLimites(db, alvo, "", t0 + 3 * 61e3 + 15 * 60e3 + 1000);
-  ok(res.slice(0, 3).every((x) => x.ok) && !res[3].ok && res[3].espera > 60 && depois.ok, "por endereço: 3 no minuto a minuto, depois 1 a cada 15 min");
+  ok(res.slice(0, 3).every((x) => x.ok) && !res[3].ok && res[3].firebase && depois.ok, "por endereço: 3 no minuto a minuto, depois vai o do Firebase (ninguém trava o e-mail de outra pessoa)");
 
   // troca: o limite vem antes de dizer "já é de outra conta" (não dá para testar e-mails à vontade)
   const authFalso = { getUser: async (uid) => ({ uid, email: "dono@teste.com", displayName: "Dono" }), getUserByEmail: async (e) => ({ uid: "x", email: e }) };

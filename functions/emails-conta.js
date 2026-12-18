@@ -11,8 +11,8 @@
 //   confirmar {}               link de confirmação do e-mail da própria conta (precisa estar conectado).
 //   trocar    { novo }         link para trocar o e-mail da conta: vai para o e-mail NOVO e a troca só acontece ao abrir.
 //                              Precisa ter entrado com a senha há pouco (o site pede a senha antes).
-// Limites: por endereço 1 a cada 60 s, a partir do 4º do dia 1 a cada 15 min, no máximo 10 por dia; 30 por dia por
-// internet (IP); 3 pedidos de troca por conta por dia. Passo a passo:
+// Limites: por endereço 1 a cada 60 s até o 3º do dia; depois disso o site usa o e-mail do Firebase (o endereço pode ser
+// de outra pessoa, e ninguém trava o e-mail de ninguém); 30 por dia por internet (IP); 3 pedidos de troca por conta por dia. Passo a passo:
 // _regras/EMAILS-LEIA-ME.md
 // =====================================================
 import { HttpsError } from "firebase-functions/v2/https";
@@ -253,11 +253,13 @@ export async function conferirLimites(db, email, ip, agora = Date.now(), { teto 
     const i = sI?.exists && sI.get("dia") === dia ? sI.data() : { dia, n: 0 };
     const g = sG.exists ? Number(sG.get("n") || 0) : 0;
     const u = sU?.exists && sU.get("dia") === dia ? sU.data() : { dia, trocas: 0 };
-    // Até o 3º do dia, 1 por minuto; depois, 1 a cada 15 min (quem quer atrapalhar não consegue esgotar o dia de outra
-    // pessoa de uma vez, e quem precisa de verdade ainda recebe).
+    // Até o 3º do dia, 1 por minuto; depois, 1 a cada 15 min e no máximo 10 por dia NESTE envio. O endereço pode ser
+    // de outra pessoa (qualquer um digita o e-mail de alguém na "senha nova"): passou do 3º ou do 10º, em vez de
+    // travar o dono, o site manda o e-mail padrão do Firebase (firebase: true), que tem os limites dele.
     const espera = e.n >= APOS_N ? ESPERA_LONGA_MS : ESPERA_MS;
-    if (agora - Number(e.ultimo || 0) < espera) return { ok: false, espera: Math.ceil((espera - (agora - e.ultimo)) / 1000) };
-    if (e.n >= POR_DIA_EMAIL || i.n >= POR_DIA_IP || (rU && u.trocas >= TROCAS_POR_DIA)) return { ok: false, dia: true };
+    if (agora - Number(e.ultimo || 0) < espera) return { ok: false, espera: Math.ceil((espera - (agora - e.ultimo)) / 1000), firebase: e.n >= APOS_N };
+    if (e.n >= POR_DIA_EMAIL) return { ok: false, dia: true, firebase: true };
+    if (i.n >= POR_DIA_IP || (rU && u.trocas >= TROCAS_POR_DIA)) return { ok: false, dia: true };
     if (g + extras > teto) return { ok: false, teto: true };
     const expiraEm = new Date(agora + 2 * 864e5);
     t.set(rE, { dia, n: e.n + 1, ultimo: agora, expiraEm });
@@ -269,7 +271,9 @@ export async function conferirLimites(db, email, ip, agora = Date.now(), { teto 
 }
 function barrar(lim) {
   // Teto do dia: "unavailable" faz o site mandar o e-mail do Firebase (funcoes.js emailDaConta).
+  // Endereço com muitos pedidos (talvez de outra pessoa): idem, sem marca, para não travar o dono do e-mail.
   if (lim.teto) throw erro("unavailable", "Envio próprio no limite do dia.");
+  if (lim.firebase) throw new HttpsError("unavailable", "Muitos pedidos para este endereço: vai o e-mail do Firebase.");
   const t = lim.espera > 90 ? `${Math.ceil(lim.espera / 60)} min` : `${lim.espera} s`;
   throw erro("resource-exhausted", lim.espera ? `Espere ${t} para pedir de novo.` : "Muitos pedidos hoje. Tente amanhã.");
 }

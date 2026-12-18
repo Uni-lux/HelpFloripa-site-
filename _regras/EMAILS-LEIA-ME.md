@@ -8,7 +8,7 @@
 A função **`emailConta`** (functions/emails-conta.js) gera o link pelo Firebase, troca a página branca do Firebase pela
 página do site (`conta-acao.html`, com o mesmo código) e manda o e-mail pelo **Resend**, saindo de
 `Help Floripa <noreply@helpfloripa.com.br>`, com a marca e o texto do site. Vale para: senha nova, confirmação do
-e-mail e troca de e-mail. Limites: por endereço 1 a cada 60 s (a partir do 4º do dia, 1 a cada 15 min, no máximo 10), 30 por dia por internet, 3 trocas de e-mail por conta por dia.
+e-mail e troca de e-mail. Limites: por endereço 1 a cada 60 s até o 3º do dia (depois vai o e-mail padrão do Firebase, para ninguém travar o e-mail de outra pessoa), 30 por dia por internet, 3 trocas de e-mail por conta por dia.
 Enquanto a chave `EMAILS_PROPRIOS` (servidor.js) estiver `false`, ou se o servidor não responder, o site usa os e-mails
 padrão do Firebase (como hoje). Nada quebra.
 
