@@ -37,7 +37,7 @@ Legenda: **(você)** = só o dono faz · **(eu)** = o Claude faz · **(juntos)**
       20 verificações; ninguém trava o e-mail de outra pessoa), `conta-acao.html`, `login.html` e `cadastre-se.html`
       protegidos contra embutir/desvio/injeção, com teste de cada um (`t-conta-acao-protecao`, `t-login-protecao`,
       `t-cadastro-protecao`). As outras 39 páginas ficaram para o fim (etapa 7).
-- [ ] **(você)** Depois de mesclar o PR #293, no Cloud Shell:
+- [x] **(você)** Depois de mesclar o PR #293, no Cloud Shell (publicadas por ele em 19/12/2026, "Deploy complete!"):
       `cd ~/hf && git fetch origin && git reset --hard origin/main` e
       `FUNCTIONS_DISCOVERY_TIMEOUT=120 npx firebase-tools@latest deploy --only functions:emailConta,functions:perfil`
       (limites novos dos e-mails e nome com < > { } recusado).
