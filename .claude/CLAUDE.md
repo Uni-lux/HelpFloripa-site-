@@ -3878,6 +3878,18 @@ chat da equipe).
   link DENTRO do site para uma tela que não foi baixada = resposta 204 (a pessoa continua na tela) + mensagem
   `hf-sem-copia` → ícone com "Precisa de internet". A tela "Você está sem internet" só sobra quando não há saída (link de
   fora, 1ª abertura sem nada guardado). `t-sw-rapido` atualizado.
+- **Abas abrindo na hora, como o WhatsApp (19/12/2026, PR depois do #310, sem regra nova):** prints dele (esqueleto no
+  Diário "Seguindo", Comunidade, "Carregando o perfil...", Mensagens "Nenhuma conversa ainda"). Causa: depois de 10–15 min
+  as leituras com validade iam ao servidor ANTES de desenhar (bloqueios e quem você segue em fila no iniciarRede/feed,
+  perfis, níveis da Comunidade) e a cópia do Diário só existia no Principais. leituras.js: `docsComValidade(..., {velho,
+  aoAtualizar, aoFalhar})`, `docComValidade(..., {velho})`, `docsPorIds(..., {velho})` = passou da validade mas a cópia tem
+  menos que `velho` → devolve a cópia e busca o servidor por trás; `leitorRapido()` {ler, pronto, terminar} (a página relê
+  normal quando as buscas de trás terminam). Marcas agora duram 3 dias. Usado: bloqueios e quem você segue (rede.js, com
+  `mexeuRede` para a resposta atrasada não desfazer seguir/bloquear; evento `hf:seguindo`), perfis (rede.js e Mensagens),
+  Comunidade (mural.js; "Combina com você" não segura a lista). Diário: cópia por filtro (`hf-diario-ultimos-<uid>` no
+  Principais, `-seguindo`/`-amigos`), também ao trocar de filtro. Perfil: grade e negócios da cópia primeiro. Mensagens:
+  esqueleto até a 1ª lista (`conversasCarregadas`). Teste `t-abre-na-hora.mjs` (servidor atrasado 4 s: tudo < 1 s;
+  no código antigo o Seguindo e a Comunidade falham).
 **ONDE PARAMOS (19/12/2026, depois do PR #308):** PRs #305 (entrar com @usuário ou celular), #306 (páginas
 guardadas no aparelho pelo `app-versoes.json`), #307 (mensagens baixadas em segundo plano) e #308 (menu/Configurações sem
 internet + "Armazenamento e dados") mesclados. **Falta ele:** conferir no celular (Armazenamento e dados = "Tudo guardado

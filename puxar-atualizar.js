@@ -6,7 +6,7 @@
 // O "puxar" do próprio navegador (que recarrega a página inteira) fica desligado onde este está ligado.
 // =====================================================
 import { camadaAberta } from "./deslizar-flash.js?v=14";
-import { buscarDeNovo } from "./leituras.js?v=5";
+import { buscarDeNovo } from "./leituras.js?v=6";
 
 const PONTO = 72, MAX = 120, TAM = 36;
 const CSS = `

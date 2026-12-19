@@ -5,12 +5,12 @@
 // chamar no chat acontecem lá (comunidade.html?novo=TIPO&volta=mural · ?item=ID). Sem venda e sem cobrança.
 // Leituras: cidade → estado → Brasil (por-local.js, mesmo cache da comunidade.html) e os perfis dos autores em lote.
 // =====================================================
-import { ligarPuxar } from "./puxar-atualizar.js?v=9";
+import { ligarPuxar } from "./puxar-atualizar.js?v=10";
 import { maisNovo, marcoOu, haNovidade, pilulaNovidades, conferirDeTempos } from "./novidades.js?v=1";
-import { $, el, icone, pintarAvatar, toast, fb, eu, dados, escondido, iniciarRede, montarBarraRede, pintarBarraRede, ouvirAvisos, abrirFolha, fecharFolha } from "./rede.js?v=205";
+import { $, el, icone, pintarAvatar, toast, fb, eu, dados, escondido, iniciarRede, montarBarraRede, pintarBarraRede, ouvirAvisos, abrirFolha, fecharFolha } from "./rede.js?v=206";
 import { CAT_COM, comunidadeNoAr, iconeCom } from "./comunidade-cartao.js?v=4";
 import { lerPorLocal } from "./por-local.js?v=2";
-import { docsComValidade, docsPorIds, buscarDeNovo } from "./leituras.js?v=5";
+import { docsComValidade, docsPorIds, buscarDeNovo, leitorRapido } from "./leituras.js?v=6";
 import { lerLocal, rotuloLocal, escolherLocal, aoMudarLocal, atualizarPeloGps, salvarLocal, marcarManual } from "./local-escolhido.js?v=3";
 import { buscarNoServidor, semAcento } from "./busca.js?v=1";
 import { minhaPosicao, comDistancia, textoDistancia, pedirLocalizacao, esquecerPosicao, posicaoGuardada } from "./perto.js?v=3";
@@ -267,11 +267,11 @@ function pintarTudo() { pintarFiltros(); pintarCombina(); pintarPerto(); pintarL
 async function carregarPerfis(lista) {
   const ids = [...new Set(lista.map((a) => a.donoId))].filter((id) => id && !perfisAut.has(id));
   if (!ids.length) return;
-  const r = await docsPorIds(fb, "perfis_publicos", ids, 30 * 60000).catch(() => new Map());
+  const r = await docsPorIds(fb, "perfis_publicos", ids, 30 * 60000, { velho: 3 * 864e5 }).catch(() => new Map());
   ids.forEach((id) => perfisAut.set(id, r.get(id) || {}));
 }
-async function carregar() {
-  const { lista, erro, foraDoAr } = await lerPorLocal(fb, docsComValidade, { colecao: "comunidade", loc: lerLocal(), limite: 60, minimo: 30, noAr: comunidadeNoAr, chave: "cm" }).catch(() => ({ lista: [], erro: true, foraDoAr: 0 }));
+async function carregar(ler = docsComValidade) {
+  const { lista, erro, foraDoAr } = await lerPorLocal(fb, ler, { colecao: "comunidade", loc: lerLocal(), limite: 60, minimo: 30, noAr: comunidadeNoAr, chave: "cm" }).catch(() => ({ lista: [], erro: true, foraDoAr: 0 }));
   // Vazio de verdade × não deu para ler × só tem anúncio vencido/reservado: o vazio diz qual é (antes era sempre "ainda não tem").
   leitura = { erro: !!erro, foraDoAr: foraDoAr || 0 };
   todos = lista;
@@ -309,7 +309,7 @@ async function trocarLugar() {
 // em vez de trocar para a página comunidade.html. Os links antigos (comunidade.html?item=ID / ?novo=TIPO) continuam nos
 // cartões para "abrir em nova aba" e compartilhar, mas o toque é tratado aqui.
 let com = null;
-const carregarCom = () => (com ||= import("./comunidade.js?v=90").then(async (m) => {
+const carregarCom = () => (com ||= import("./comunidade.js?v=91").then(async (m) => {
   await m.prepararEmbutido({ fb, eu, perfil: dados, aoMudar: () => { buscarDeNovo(); carregar().then(pintarTudo).catch(() => {}); } });
   return m;
 }));
@@ -376,8 +376,14 @@ function ligarComunidadeAqui() {
     if (f !== null) trocarLugar();
   });
   posEu = await minhaPosicao(dados).catch(() => null);
-  await Promise.all([carregar(), carregarMeus()]);
+  // Abre com a cópia do aparelho (como os apps grandes) e a versão do servidor entra por trás; os seus anúncios
+  // ("Combina com você") chegam depois, sem segurar a lista.
+  const rapido = leitorRapido();
+  await carregar(rapido.ler);
+  rapido.terminar();
   pintarTudo();
+  carregarMeus().then(pintarTudo);
+  rapido.pronto.then(async (usou) => { if (!usou) return; const y = scrollY; await carregar(); pintarTudo(); if (y > 40) scrollTo(0, y); });
   if (new URLSearchParams(location.search).get("publicado")) { toast("Publicado! Quem tiver interesse chama você no chat."); history.replaceState(history.state, "", "mural.html"); }
   aoMudarLocal(() => trocarLugar());
   // Puxar para atualizar (como no Instagram): lê de novo as publicações da Comunidade.

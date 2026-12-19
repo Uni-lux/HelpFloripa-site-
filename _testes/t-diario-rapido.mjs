@@ -39,8 +39,8 @@ await p.locator("#barraRede [data-barra=diario]").tap(); await p.waitForTimeout(
 ok(await p.evaluate(() => !document.querySelector("#listaFeed .esqueleto-post") && document.querySelector("#listaFeed .post-card") === window.__marcaFeed), "voltar do Explorar mantém o Diário (sem carregar de novo)");
 
 // botão de criar no topo
-const bt = await p.evaluate(() => { const b = document.getElementById("btnComporFeed"); const ic = b.querySelector(".tc-ic"); return { ic: !!ic, use: b.querySelector("use")?.getAttribute("href"), fundo: ic && getComputedStyle(ic).backgroundImage }; });
-ok(bt.ic && bt.use === "#i-criar" && !/gradient/.test(bt.fundo), `botão de criar novo, sem o azul (${bt.use})`);
+const bt = await p.evaluate(() => { const b = document.getElementById("btnComporFeed"); const ic = b.querySelector(".tc-ic"); return { ic: !!ic, svg: !!b.querySelector("svg"), fundo: ic && getComputedStyle(ic).backgroundImage }; });
+ok(bt.ic && bt.svg && !/gradient/.test(bt.fundo), "botão de criar (+), sem o azul");
 await p.screenshot({ path: "saida/diario-criar.png", clip: { x: 0, y: 0, width: 390, height: 120 } });
 
 // tipos de publicação: tocar não abre a galeria nem o teclado

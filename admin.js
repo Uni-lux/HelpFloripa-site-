@@ -4,7 +4,7 @@
 // Firebase). As regras do Firestore conferem isso em cada leitura e ação.
 // =====================================================
 import { C, D, $, h, ms, toast, PAPEIS, vendoAgora, pode, registrar, garantirNegocios, garantirTodasPessoas, carregarPessoas } from "./admin-base.js?v=41";
-import * as S from "./admin-secoes.js?v=118";
+import * as S from "./admin-secoes.js?v=119";
 import { seguranca } from "./admin-seguranca.js?v=18";
 import { previa, tocarSom } from "./admin-chat.js?v=66";
 import { meusCanais, silenciado, canalPorId, convCanal } from "./equipe-canais.js?v=2";
