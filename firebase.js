@@ -113,7 +113,7 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || /^(127\.0
   navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch((e) => console.warn("[App]", e?.message || e));
 import("./sem-menu-imagem.js?v=7").catch(() => {});
 // Sem internet: pílula "mostrando o que já foi baixado" e as páginas principais guardadas no aparelho (sem-internet.js).
-import("./sem-internet.js?v=3").then((m) => m.ligarSemInternet()).catch(() => {});
+import("./sem-internet.js?v=5").then((m) => m.ligarSemInternet()).catch(() => {});
 import("./fotos-suaves.js?v=1").catch(() => {}); // fotos entram suaves (brilho até chegar, depois desfocada → nítida)
 import("./manutencao.js?v=2").then((m) => m.avisoManutencao()).catch((e) => console.warn("[Manutenção]", e?.message || e));
 
