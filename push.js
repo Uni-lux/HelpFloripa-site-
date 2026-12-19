@@ -90,6 +90,40 @@ export function ligarToqueApp() {
   })?.catch?.(() => {});
 }
 
+// ---------- número no ícone do app (19/12/2026, pedido do dono: "como no WhatsApp e no Instagram") ----------
+// O servidor soma +1 em usuarios/{uid}.pushBadge a cada notificação mandada (functions/push.js) e manda o número junto:
+// no app do Android ele vira o número da notificação (o Android mostra no ícone); no app instalado pelo navegador o
+// sw.js põe com navigator.setAppBadge. Abrir o Help Floripa zera: o número sai do ícone e o contador volta a 0.
+// No app, as notificações que já foram vistas saem da gaveta do Android (como no Instagram).
+let zerouEm = 0, escondidaEm = 0;
+async function zerarContador(fb, uid, forcar = false) {
+  if (document.visibilityState !== "visible") return;
+  const w = topo();
+  try { await w.navigator.clearAppBadge?.(); } catch {}
+  const P = pluginApp();
+  let tinha = forcar;
+  if (P) {
+    try { const r = await P.getDeliveredNotifications(); tinha = tinha || (r?.notifications || []).length > 0; } catch {}
+    try { await P.removeAllDeliveredNotifications(); } catch {}
+  }
+  // Só grava quando pode haver algo a zerar (1 gravação, no máximo a cada 30 s).
+  if (!tinha || Date.now() - zerouEm < 30000) return;
+  zerouEm = Date.now();
+  try { await fb.setDoc(fb.doc(fb.db, "usuarios", uid), { pushBadge: 0 }, { merge: true }); } catch {}
+}
+export function ligarContador(fb, uid, dados) {
+  const w = topo();
+  if (w !== window) return; // uma janela só (a de cima)
+  zerarContador(fb, uid, Number(dados?.pushBadge) > 0);
+  if (w.__hfContador === uid) return;
+  w.__hfContador = uid;
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") { escondidaEm = Date.now(); return; }
+    // Voltou depois de um tempo fora: pode ter chegado notificação nesse meio.
+    zerarContador(fb, uid, escondidaEm && Date.now() - escondidaEm > 20000);
+  });
+}
+
 // O aparelho consegue? (navegador com push + service worker + a chave do site)
 export function pushDisponivel() {
   if (ehApp()) return true;

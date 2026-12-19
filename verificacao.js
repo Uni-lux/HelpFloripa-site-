@@ -8,7 +8,7 @@
 // quando a moderação decide. Com as regras antigas, o pedido vai sem a foto em usuarios/{uid}.verificacaoPedido.
 // usuarios.solicitacaoVerificacao continua marcando o pedido (o painel lista por ele).
 // =====================================================
-import { $, el, icone, toast, erroAmigavel, criarFolha, abrirFolha, fecharFolha, fb, eu, dados, confirmarHF } from "./rede.js?v=203";
+import { $, el, icone, toast, erroAmigavel, criarFolha, abrirFolha, fecharFolha, fb, eu, dados, confirmarHF } from "./rede.js?v=204";
 import { chamarFuncao } from "./funcoes.js?v=8";
 
 export const TIPOS_VERIF = [

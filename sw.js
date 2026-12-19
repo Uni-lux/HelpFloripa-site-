@@ -261,7 +261,8 @@ function lerPush(e) {
     texto: String(d.texto || d.body || "").slice(0, 200),
     url: ENDERECO_OK.test(String(d.url || "")) ? d.url : "notificacoes.html",
     tag: String(d.tag || "").slice(0, 80),
-    urgente: d.urgente === "1"
+    urgente: d.urgente === "1",
+    badge: Math.max(0, Math.min(999, parseInt(d.badge, 10) || 0))
   };
 }
 self.addEventListener("push", (e) => {
@@ -280,6 +281,8 @@ self.addEventListener("push", (e) => {
       vibrate: a.urgente ? [300, 150, 300, 150, 300] : [120],
       data: { url: a.url }
     });
+    // Número no ícone do app instalado (onde o aparelho deixa), como no WhatsApp e no Instagram.
+    if (a.badge && !aqui) { try { await self.navigator.setAppBadge?.(a.badge); } catch {} }
   })());
 });
 self.addEventListener("notificationclick", (e) => {

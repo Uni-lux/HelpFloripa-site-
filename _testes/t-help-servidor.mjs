@@ -105,6 +105,8 @@ ok(!r.ok, "depois de aceito, quem mandou não desiste");
 r = await fabi.pres("usar", { id: pVale });
 ok(!r.ok && /Aceite/.test(r.msg), "vale só se usa depois de aceito");
 await fabi.pres("responder", { id: pVale, aceitar: true });
+r = await edu.pres("concluir", { id: pVale });
+ok(!r.ok && /ainda não foi usado/.test(r.msg) && (await presente(pVale)).status === "aceito", "quem mandou não \"conclui\" o vale antes de quem recebeu usar");
 r = await fabi.pres("usar", { id: pVale });
 ok(r.ok && (await presente(pVale)).status === "usado", "quem recebe usa o vale");
 r = await fabi.pres("usar", { id: pVale });

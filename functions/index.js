@@ -121,10 +121,10 @@ const msDe = (t) => (t?.toMillis ? t.toMillis() : typeof t === "number" ? t : 0)
 async function rodarRanking(agora = Date.now()) {
   const desde = new Date(agora - HORAS * 3600e3);
   const snap = await db.collection("diario").where("criadoEm", ">=", desde).orderBy("criadoEm", "desc").limit(MAX_POSTS)
-    .select("autorId", "autorUf", "autorIbge", "criadoEm", "agendadoPara", "oculto", "removido").get();
+    .select("autorId", "autorUf", "autorIbge", "criadoEm", "agendadoPara", "oculto", "removido", "ocultoAte", "guardado").get();
   const posts = snap.docs.map((d) => {
     const x = d.data();
-    return { id: d.id, autorId: x.autorId, uf: x.autorUf || "", ibge: Number(x.autorIbge) || 0, criadoEm: msDe(x.criadoEm), agendadoPara: msDe(x.agendadoPara), oculto: !!x.oculto, removido: !!x.removido, total: 0, soma: 0, comentarios: 0, vistas: 0 };
+    return { id: d.id, autorId: x.autorId, uf: x.autorUf || "", ibge: Number(x.autorIbge) || 0, criadoEm: msDe(x.criadoEm), agendadoPara: msDe(x.agendadoPara), oculto: !!x.oculto || !!x.guardado || msDe(x.ocultoAte) > agora, removido: !!x.removido, total: 0, soma: 0, comentarios: 0, vistas: 0 };
   }).filter((p) => entra(p, agora));
   // Estrelas: diario_notas/{id} {total, soma} (de 300 em 300).
   for (let i = 0; i < posts.length; i += 300) {
@@ -222,7 +222,13 @@ export const conferirMensagem = onDocumentCreated({ region: REGIAO, document: "c
     const c = await db.doc(`conversas/${conv}`).get();
     const para = (c.get("participantes") || []).find((u) => u !== m.remetenteId);
     if (!para) return;
-    await avisarPush(para, "mensagem", { nome: await nomeDe(m.remetenteId), mensagem: m, conversa: conv });
+    // Igual ao site: conversa silenciada por quem recebe não avisa; solicitação de mensagem ainda não aceita também não
+    // (fica na pasta Solicitações); bloqueio entre os dois (uid) é conferido no avisarPush.
+    if (c.get(`silenciadaPara.${para}`)) return;
+    const ped = c.get("pedido");
+    if (ped && ped.status !== "aceito") return;
+    if (m.apagada) return;
+    await avisarPush(para, "mensagem", { nome: await nomeDe(m.remetenteId), mensagem: m, conversa: conv, uid: m.remetenteId });
   })());
   const r = await Promise.allSettled(tarefas);
   r.filter((x) => x.status === "rejected").forEach((x) => logger.warn("conferirMensagem", x.reason?.message || x.reason));
@@ -236,7 +242,7 @@ export const conferirMensagem = onDocumentCreated({ region: REGIAO, document: "c
 // =====================================================
 import { onDocumentUpdated } from "firebase-functions/v2/firestore";
 import { getMessaging } from "firebase-admin/messaging";
-import { quer, limite, montarAviso, JANELA, corpoFcm, corpoAndroid, separarTokens, TOKEN_MORTO } from "./push.js";
+import { quer, limite, montarAviso, JANELA, corpoFcm, corpoAndroid, separarTokens, TOKEN_MORTO, NAO_CONTA } from "./push.js";
 
 const nomes = new Map();
 async function nomeDe(uid) {
@@ -273,6 +279,11 @@ async function avisarPush(uid, tipo, dados) {
       return r.pode;
     });
     if (!ok) return null;
+  }
+  // Número no ícone do app: +1 a cada aviso (o site zera quando a pessoa abre o Help Floripa).
+  if (!NAO_CONTA.has(tipo)) {
+    aviso.badge = Math.min(999, (Number(u.get("pushBadge")) || 0) + 1);
+    await ref.update({ pushBadge: FieldValue.increment(1) }).catch(() => {});
   }
   // Navegador (sw.js desenha) e app do Android (o Android mostra) vão em envios separados.
   const corpos = [];

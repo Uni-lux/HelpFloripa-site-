@@ -158,6 +158,9 @@ function usar(db, auth, d) {
 function concluir(db, auth, d) {
   return mudar(db, auth, d.id, (p) => {
     if (!["aceito", "usado"].includes(p.status)) throw erro("failed-precondition", "Este presente ainda não pode ser concluído.");
+    // Aceito só se conclui no Pix (pago fora do site). Produto, vale, corrida e entrega precisam ser usados antes: senão quem
+    // mandou podia "concluir" e tirar o presente de quem recebeu antes dela usar.
+    if (p.status === "aceito" && p.tipo !== "pix" && p.tipo !== "mimo") throw erro("failed-precondition", "Este presente ainda não foi usado por quem recebeu.");
     return { status: "concluido", concluidoEm: agora() };
   });
 }

@@ -19,7 +19,7 @@ ligarDeslizarFlash(); // deslizar para o lado na lista de conversas troca de aba
 import { conferirEmail, emailPendente, MSG_EMAIL, midiaSegura, mostrarAvisoEmail } from "./seguranca.js?v=7";
 import { confirmarHF } from "./confirmar.js?v=7";
 import { relogioDe, ufDe } from "./fuso.js?v=1";
-import { textoChamada, descreverChamada, duracaoTexto } from "./chamadas.js?v=18";
+import { textoChamada, descreverChamada, duracaoTexto } from "./chamadas.js?v=20";
 import { avaliarNegocio, avaliarCliente, estrelas, whatsAvaliacao, TIPOS_NEGOCIO, lerResumos, media, notaTexto } from "./avaliacoes.js?v=29";
 import { buscarPessoas } from "./pessoas.js?v=7";
 import { docComValidade, docsComValidade, docsPorIds } from "./leituras.js?v=5";
@@ -879,11 +879,22 @@ function tocarSom() {
   } catch {}
 }
 
+// Em ligação (19/12/2026): o aviso de mensagem cobria os botões da tela da chamada (dava para tocar nele em vez de
+// Encerrar) e o som tocava por cima da conversa. Com a tela da ligação aberta não aparece; minimizada, aparece sem som.
+function emLigacao() {
+  const aberta = () => !!document.querySelector(".hfl:not(.minimizada)");
+  try { const R = window.top.__hfLig; return { emChamada: !!R?.emChamada || aberta(), telaAberta: aberta() || !!R?.emChamada?.document?.querySelector(".hfl:not(.minimizada)") }; }
+  catch { return { emChamada: aberta(), telaAberta: aberta() }; }
+}
 function notificar(titulo, corpo, aoClicar, url) {
   // Gaveta fechada: quem avisa é a página de fora (sino e número das Mensagens).
   if (window.top !== window.self && window.__hfGavetaAberta === false) return;
-  tocarSom();
-  if (config.vibrar !== false) { try { navigator.vibrate?.([60, 40, 60]); } catch {} }
+  const lig = emLigacao();
+  if (lig.telaAberta) return;
+  if (!lig.emChamada) {
+    tocarSom();
+    if (config.vibrar !== false) { try { navigator.vibrate?.([60, 40, 60]); } catch {} }
+  }
   if (config.previaNotificacao === false) corpo = "Nova mensagem";
   if (document.hidden && "Notification" in window && Notification.permission === "granted") {
     avisoLocal(titulo, corpo, { url: url || "mensagens.html" }).then((saiu) => { if (!saiu) toast(`${titulo}: ${corpo}`, aoClicar); });
@@ -2202,7 +2213,7 @@ async function ouvirMensagens() {
     const chegouDoOutro = !primeiraRender && !primeiroDoServidor && mensagens.length > antes && mensagens[mensagens.length - 1]?.remetenteId !== eu.uid;
     if (!snap.metadata.fromCache) primeiroDoServidor = false;
     renderizarMensagens(chegouDoOutro);
-    if (chegouDoOutro && !escondida() && !restritos.has(ativa.outroId) && !ativa.dados?.silenciadaPara?.[eu.uid]) tocarSom();
+    if (chegouDoOutro && !escondida() && !restritos.has(ativa.outroId) && !ativa.dados?.silenciadaPara?.[eu.uid] && !emLigacao().emChamada) tocarSom();
     marcarComoLida();
     if (!snap.metadata.fromCache && limiteMsgs === MSGS_INICIAIS) guardarConversa(dono, id, todas, { cheio: !soNovas, temMais: temMaisMsgs });
   }, (erro) => {
@@ -4452,7 +4463,7 @@ async function fazerLigacao(modo) {
   if (!ativa?.outroId) return;
   if (bloqueios.meus.has(ativa.outroId) || bloqueios.deles?.has?.(ativa.outroId)) { toast("Não é possível ligar para esta pessoa."); return; }
   const conv = ativa.id;
-  const { ligar } = await import("./chamadas.js?v=18");
+  const { ligar } = await import("./chamadas.js?v=20");
   const r = await ligar({ para: ativa.outroId, nome: ativa.nome, foto: ativa.foto, conv, tipo: modo });
   if (r.status === "erro") { toast(r.erro); return; }
   try { await publicarMensagem(conv, { remetenteId: eu.uid, texto: "", criadoEm: fb.serverTimestamp(), tipoArquivo: "cartao", cartao: { tipo: "chamada", modo, resultado: r.status, duracao: r.duracaoSeg || 0 } }); }

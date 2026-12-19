@@ -84,7 +84,7 @@ export const JANELA = { curtida: 10 * 60000, seguidor: 5 * 60000, comentario: 60
 
 // Corpo para o FCM: só "data" (o sw.js do site desenha a notificação). Tudo em texto, como o FCM pede.
 export function corpoFcm(tokens, aviso) {
-  const data = { titulo: aviso.titulo, texto: aviso.texto, url: aviso.url, tag: aviso.tag || "", categoria: aviso.categoria, urgente: aviso.urgente ? "1" : "" };
+  const data = { titulo: aviso.titulo, texto: aviso.texto, url: aviso.url, tag: aviso.tag || "", categoria: aviso.categoria, urgente: aviso.urgente ? "1" : "", ...(aviso.badge ? { badge: String(aviso.badge) } : {}) };
   return {
     tokens,
     data,
@@ -97,7 +97,7 @@ export function corpoFcm(tokens, aviso) {
 // geral); a url vai em "data" e o app abre a página ao tocar (firebase.js ouve pushNotificationActionPerformed).
 export const CANAL_ANDROID = { mensagens: "mensagens", chamadas: "chamadas" };
 export function corpoAndroid(tokens, aviso) {
-  const data = { titulo: aviso.titulo, texto: aviso.texto, url: aviso.url, tag: aviso.tag || "", categoria: aviso.categoria, urgente: aviso.urgente ? "1" : "" };
+  const data = { titulo: aviso.titulo, texto: aviso.texto, url: aviso.url, tag: aviso.tag || "", categoria: aviso.categoria, urgente: aviso.urgente ? "1" : "", ...(aviso.badge ? { badge: String(aviso.badge) } : {}) };
   return {
     tokens,
     data,
@@ -110,7 +110,9 @@ export function corpoAndroid(tokens, aviso) {
         ...(aviso.tag ? { tag: aviso.tag } : {}),
         icon: "ic_stat_hf",
         color: "#00ADEE",
-        defaultSound: true
+        defaultSound: true,
+        // Número no ícone do app (o Android mostra onde o celular deixa), como no WhatsApp e no Instagram.
+        ...(aviso.badge ? { notificationCount: aviso.badge } : {})
       }
     }
   };
@@ -128,3 +130,6 @@ export function separarTokens(lista) {
 
 // Tokens que o FCM disse que não valem mais (o aparelho desinstalou, tirou a permissão...).
 export const TOKEN_MORTO = /registration-token-not-registered|invalid-registration-token|invalid-argument/;
+
+// Contam no número do ícone: tudo menos a ligação tocando (some sozinha) e o teste das Configurações.
+export const NAO_CONTA = new Set(["chamada", "teste"]);
