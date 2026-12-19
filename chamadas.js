@@ -741,7 +741,11 @@ export function ligar({ para, nome, foto, conv, tipo = "audio" }) {
       if (reAtivo || fim || !ctx.caiu) return; reAtivo = true;
       ctx.reTimer = setTimeout(async () => {
         try {
-          if (fim || !ctx.caiu || pc.signalingState !== "stable") return;
+          if (fim || !ctx.caiu) return;
+          // O pedido anterior ficou sem resposta (o outro aparelho ainda sem rede): desfaz e manda um novo. Antes as
+          // tentativas seguintes viam "have-local-offer" e não faziam nada até a ligação cair.
+          if (pc.signalingState === "have-local-offer") await pc.setLocalDescription({ type: "rollback" });
+          if (pc.signalingState !== "stable") return;
           const of = await pc.createOffer({ iceRestart: true }); await pc.setLocalDescription(of);
           await esperarCaminhos(pc, 1500);
           if (fim) return;
