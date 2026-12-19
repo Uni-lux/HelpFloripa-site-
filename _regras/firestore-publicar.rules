@@ -844,7 +844,7 @@ let nL = Nq();
 return aw()
 && Rq().status in ['chamando', 'aceita']
 && l().hasOnly(['status', 'fimEm', 'encerradaPor'])
-&& nL.status in ['recusada', 'cancelada', 'perdida', 'encerrada']
+&& nL.status in ['recusada', 'cancelada', 'perdida', 'encerrada', 'ocupada']
 && nL.encerradaPor == Uq()
 && nL.fimEm == Tq();
 }

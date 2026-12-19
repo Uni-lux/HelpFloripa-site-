@@ -35,6 +35,19 @@ await bru.evaluate(() => { const p = window.__pcs.at(-1); delete p.connectionSta
 ok(await esperar(() => bru.evaluate(() => window.__pcs.at(-1).connectionState === "connected"), 10000), "a conexão continua ligada depois da reconexão");
 ok(await esperar(() => relogio(bru), 5000), "o relógio da ligação voltou");
 ok((await chamada()).status === "aceita", "a ligação não foi encerrada");
+// cai de novo e a 1ª tentativa fica sem resposta (o celular da Ana ainda sem rede): a seguinte manda um pedido NOVO
+// (antes ficava parada em "have-local-offer" até a ligação cair em 25 s)
+await ana.evaluate(() => { const o = RTCPeerConnection.prototype.setRemoteDescription; window.__ignorar = 1;
+  RTCPeerConnection.prototype.setRemoteDescription = function (d) { if (d?.type === "offer" && window.__ignorar > 0) { window.__ignorar--; return Promise.reject(new Error("sem rede")); } return o.call(this, d); }; });
+const resp1 = (await chamada()).reresposta.sdp, of1 = (await chamada()).reoferta.sdp;
+await bru.evaluate(() => { const p = window.__pcs.at(-1); Object.defineProperty(p, "connectionState", { get: () => "disconnected", configurable: true }); p.onconnectionstatechange?.(); });
+let of2 = "";
+ok(await esperar(async () => { const r = (await chamada()).reoferta?.sdp; if (r && r !== of1) of2 = of2 || r; return !!of2; }, 10000), "2ª queda: mandou a reoferta (que ficou sem resposta)");
+ok(await esperar(async () => { const r = (await chamada()).reoferta?.sdp; return r && r !== of1 && r !== of2; }, 20000), "a tentativa seguinte mandou um pedido novo");
+ok(await esperar(async () => { const r = (await chamada()).reresposta?.sdp; return r && r !== resp1; }, 10000), "e a Ana respondeu esse");
+ok(await esperar(() => bru.evaluate(() => window.__pcs.at(-1).signalingState === "stable"), 8000), "negociação terminou de novo (stable)");
+await bru.evaluate(() => { const p = window.__pcs.at(-1); delete p.connectionState; p.onconnectionstatechange?.(); });
+ok(await esperar(() => relogio(bru), 5000), "o relógio voltou depois da 2ª queda");
 await bru.locator(".hfl-bt", { hasText: "Encerrar" }).click();
 ok(await esperar(async () => (await ana.locator(".hfl").count()) === 0, 8000), "encerrou dos dois lados");
 ok(!erros.length, "sem erros: " + erros.join(" | "));

@@ -959,11 +959,11 @@ service cloud.firestore {
       allow update: if daChamada() && resource.data.status == 'aceita'
                     && ((request.auth.uid == resource.data.de && mudou().hasOnly(['reoferta']) && sdpOk(request.resource.data.reoferta))
                         || (request.auth.uid == resource.data.para && mudou().hasOnly(['reresposta']) && sdpOk(request.resource.data.reresposta)));
-      // Qualquer um dos dois termina: recusar, cancelar, perder (não atendeu) ou encerrar.
+      // Qualquer um dos dois termina: recusar, cancelar, perder (não atendeu), ocupado (já estava em outra ligação, 19/12/2026) ou encerrar.
       allow update: if daChamada()
                     && resource.data.status in ['chamando', 'aceita']
                     && mudou().hasOnly(['status', 'fimEm', 'encerradaPor'])
-                    && request.resource.data.status in ['recusada', 'cancelada', 'perdida', 'encerrada']
+                    && request.resource.data.status in ['recusada', 'cancelada', 'perdida', 'encerrada', 'ocupada']
                     && request.resource.data.encerradaPor == request.auth.uid
                     && request.resource.data.fimEm == request.time;
       allow delete: if false;

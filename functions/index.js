@@ -304,7 +304,7 @@ export const pushChamada = onDocumentCreated({ ...OPC, document: "chamadas/{id}"
 }));
 export const pushChamadaPerdida = onDocumentUpdated({ ...OPC, document: "chamadas/{id}" }, tarefa("pushChamadaPerdida", async (ev) => {
   const a = ev.data?.before.data(), d = ev.data?.after.data();
-  if (!a || !d || a.status !== "chamando" || !["perdida", "cancelada"].includes(d.status)) return;
+  if (!a || !d || a.status !== "chamando" || !["perdida", "cancelada", "ocupada"].includes(d.status)) return;
   await avisarPush(d.para, "chamada_perdida", { nome: await nomeDe(d.de), modo: d.tipo, conversa: d.conv, id: ev.params.id, uid: d.de });
 }));
 export const pushSeguidor = onDocumentCreated({ ...OPC, document: "relacoes/{id}" }, tarefa("pushSeguidor", async (ev) => {
