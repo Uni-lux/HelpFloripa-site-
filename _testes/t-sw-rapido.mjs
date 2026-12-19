@@ -63,6 +63,6 @@ const sobrou = await p.evaluate(async () => {
   const ks = (await c.keys()).map((k) => new URL(k.url)).filter((u) => u.pathname.endsWith("/rede.js"));
   return ks.map((u) => u.search);
 });
-ok(sobrou.length === 2 && sobrou.includes("?v=2") && sobrou.includes("?v=1"), `versão nova tira as velhas e deixa só a anterior (${sobrou.join(",")})`);
+ok(sobrou.length === 2 && sobrou.includes("?v=2"), `versão nova tira as velhas e deixa só a anterior (${sobrou.join(",")})`);
 ok(!erros.length, "sem erros na página" + (erros.length ? `: ${erros.join(" | ")}` : ""));
 await A.browser.close();

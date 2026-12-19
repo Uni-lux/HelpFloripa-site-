@@ -12,7 +12,7 @@ const FB = fileURLToPath(new URL("node_modules/firebase/", import.meta.url));
 const TIPOS = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".webp": "image/webp", ".ico": "image/x-icon", ".svg": "image/svg+xml", ".json": "application/json" };
 export const USUARIOS = JSON.parse(readFileSync(new URL("saida/seed.json", import.meta.url), "utf8"));
 
-function firebasePatch() {
+export function firebasePatch() {
   let s = readFileSync(join(SITE, "firebase.js"), "utf8");
   s = s.replace('projectId: "helpfloripa-61e0d"', 'projectId: "demo-hf"').replace(/apiKey: "[^"]+"/, 'apiKey: "fake-api-key"');
   s = s.replace("import { getAuth, onAuthStateChanged }", "import { getAuth, onAuthStateChanged, connectAuthEmulator, signInWithEmailAndPassword }");
