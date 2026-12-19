@@ -2,6 +2,11 @@
 // Entrar (login.html)
 // =====================================================
 import { $, destinoSeguro, mensagemErro, aviso, firebasePronto } from "./acesso.js?v=8";
+import { chamarFuncao } from "./funcoes.js?v=8";
+
+// O campo aceita e-mail, @usuário ou celular. Com "@" no meio e ponto depois = e-mail (entra direto no Firebase);
+// o resto vai para o servidor (functions/entrar.js), que acha a conta e confere a senha sem mostrar o e-mail a ninguém.
+const ehEmail = (t) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(t);
 
 const destino = destinoSeguro("index.html");
 // Vindo de "Senha nova salva" (conta-acao.html) ou de outro link: o e-mail já vem preenchido.
@@ -35,12 +40,21 @@ if (destino !== "index.html") $("linkCadastro").href = `cadastre-se.html?continu
   $("formLogin").addEventListener("submit", async (e) => {
     e.preventDefault();
     const email = $("email").value.trim(), senha = $("senha").value;
-    if (!email || !senha) { aviso("avisoLogin", "Preencha e-mail e senha.", "erro"); return; }
+    if (!email || !senha) { aviso("avisoLogin", "Preencha o e-mail, @usuário ou celular e a senha.", "erro"); return; }
     const b = $("entrar");
     b.disabled = true; b.textContent = "Entrando...";
     aviso("avisoLogin", "");
     try {
-      const cred = await A.signInWithEmailAndPassword(auth, email, senha);
+      let cred;
+      if (ehEmail(email)) cred = await A.signInWithEmailAndPassword(auth, email, senha);
+      else {
+        let r;
+        try { r = await chamarFuncao("entrar", "entrar", { id: email, senha }, 20000); }
+        // chamarFuncao já troca o erro cru (rede, servidor fora) por "Sem conexão com o servidor"; o resto vem em português.
+        catch (e2) { const x = new Error(e2.message); x.texto = e2.message || "Não foi possível entrar agora. Tente de novo."; x.code = "hf"; throw x; }
+        if (!r?.token) throw Object.assign(new Error("sem token"), { code: "auth/internal-error" });
+        cred = await A.signInWithCustomToken(auth, r.token);
+      }
       // Confere de novo se a conta está desativada ou com exclusão pedida (portão em firebase.js).
       try { sessionStorage.removeItem("hf-conta-ok-" + cred.user.uid); } catch {}
       // E-mail ainda não confirmado: só entra depois de confirmar (firebase.js também barra nas outras páginas).
@@ -48,12 +62,13 @@ if (destino !== "index.html") $("linkCadastro").href = `cadastre-se.html?continu
       location.href = semConfirmar ? `verificar-email.html?continuar=${encodeURIComponent(destino)}` : destino;
     } catch (err) {
       console.error("[Login]", err);
-      aviso("avisoLogin", mensagemErro(err.code), "erro");
+      const texto = err.texto || mensagemErro(err.code);
+      aviso("avisoLogin", ehEmail(email) || err.texto ? texto : texto.replace("E-mail ou senha", "Usuário, celular ou senha"), "erro");
       b.disabled = false; b.textContent = "Entrar";
     }
   });
 
   // "Esqueceu a senha?" vai para a página própria, já com o e-mail digitado.
-  const linkSenha = () => { const e = $("email").value.trim(); $("esqueci").href = "recuperar-senha.html" + (e ? "?email=" + encodeURIComponent(e) : ""); };
+  const linkSenha = () => { const e = $("email").value.trim(); $("esqueci").href = "recuperar-senha.html" + (ehEmail(e) ? "?email=" + encodeURIComponent(e) : ""); };
   $("email").addEventListener("input", linkSenha); linkSenha();
 })();

@@ -3820,6 +3820,20 @@ chat da equipe).
   #303), funções conferirMensagem, montarRankingDiario, presentes e as push* no ar, regras publicadas (9 partes) e o APK
   com o alto-falante compilado no Actions (a 1ª tentativa falhou por queda do Maven Central; rodar de novo resolveu).
   Falta ele: conferir no celular o alto-falante, o fone Bluetooth, a gavetinha e o número no ícone.
+- **Entrar com @usuário ou celular (19/12/2026, PR depois do #304, sem regra nova; função `entrar` precisa de deploy):**
+  pedido dele. login.html: campo "E-mail, usuário ou celular" (`type=text`, `autocomplete=username`, ícone de pessoa).
+  login.js: com "@" no meio e ponto depois = e-mail (Firebase direto, como antes); o resto vai para a função `entrar`
+  (functions/entrar.js `acaoEntrar`): acha a conta pelo `nicknames/{nick}` ou por `usuarios.telefone in formasDoFone(d)`
+  (até 10 formas: "(48) 99999-9999", só números, +55...; até 3 contas com o mesmo celular), confere a senha no próprio
+  Firebase (REST `accounts:signInWithPassword` com a chave web pública e Referer do site; no emulador o Auth emulator) e
+  devolve `createCustomToken` → `signInWithCustomToken`. Nunca devolve o e-mail. Mesma mensagem e tempo mínimo de 1,2 s para
+  "não existe" e "senha errada" ("Usuário, celular ou senha incorretos."); limites em `email_limites` (TTL já ativo):
+  `lg_ip_*` 20 tentativas/10 min por endereço, `lg_id_*` 8 erros/15 min por @/celular; conta desativada, bloqueio do Firebase
+  e login fechado têm aviso próprio (`details.hf`). "Esqueceu a senha?" só leva o e-mail. Riscos anotados: todos os logins
+  por @/celular saem dos endereços das funções (se o Google limitar por endereço, aparece "Muitas tentativas"); se um dia o
+  App Check for EXIGIDO no Authentication, a conferência pelo servidor (e a horaCerta) param. Teste `t-entrar.mjs` (22).
+  Logo para foto de perfil do Instagram/WhatsApp: `_divulgacao/perfil-ponte-1080.png` e `perfil-ponte-nome-1080.png`
+  (1080×1080, da ponte oficial pelo gerar-ponte.py).
 **ONDE PARAMOS (19/12/2026, fim do chat):** PRs #295, #296 e #297 mesclados (domínio fora da lista, abrir o e-mail no
 aplicativo, e-mails reorganizados e páginas de senha/confirmação numa tela só com o ícone ao lado do título). Domínio do
 Resend **verificado** e e-mails próprios chegando. **Falta ele:** publicar `functions:emailConta` de novo (a versão do #297,
