@@ -33,3 +33,25 @@ export function contarNovas(fs, db, uid, c) {
   return p;
 }
 export const textoMensagens = (n) => (n > 1 ? `enviou ${n > 99 ? "99+" : n} mensagens` : "enviou uma mensagem");
+
+// ✓✓ entregue em qualquer página: a lista de conversas chegou a este aparelho com mensagem nova da outra pessoa →
+// conversas.entregueEm.{eu} (a regra só deixa gravar a própria chave). Antes só a página de Mensagens marcava, e quem
+// estava no Início, numa vitrine ou no Diário aparecia como "Enviada" (✓) para quem mandou. Uma gravação por mensagem
+// nova, guardada na aba (não grava de novo ao trocar de página). Solicitação recebida não avisa (como a leitura).
+const ENT = "hf-entregue";
+const entregues = new Map();
+export function marcarEntregue(fs, db, uid, c) {
+  try {
+    if (!c?.id || !c.ultimaMensagemRemetenteId || c.ultimaMensagemRemetenteId === uid) return;
+    if (c.pedido?.status === "pendente" && c.pedido.de !== uid) return;
+    const quando = ms(c.atualizadoEm);
+    if (!quando || ms(c.entregueEm?.[uid]) >= quando || ms(c.lidoEm?.[uid]) >= quando || ms(c.vistoEm?.[uid]) >= quando) return;
+    if ((entregues.get(c.id) || 0) >= quando) return;
+    let g = {}; try { g = JSON.parse(sessionStorage.getItem(ENT) || "{}"); } catch {}
+    if ((g[c.id] || 0) >= quando) { entregues.set(c.id, quando); return; }
+    entregues.set(c.id, quando);
+    g[c.id] = quando; const ks = Object.keys(g); if (ks.length > 80) delete g[ks[0]];
+    try { sessionStorage.setItem(ENT, JSON.stringify(g)); } catch {}
+    fs.setDoc(fs.doc(db, "conversas", c.id), { entregueEm: { [uid]: fs.serverTimestamp() } }, { merge: true }).catch(() => {});
+  } catch {}
+}

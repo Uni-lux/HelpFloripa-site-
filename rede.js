@@ -16,11 +16,12 @@ import { editarImagem, dataUrlParaBlob } from "./editor-imagem.js?v=7";
 import { conferirEmail, emailPendente, MSG_EMAIL, midiaSegura } from "./seguranca.js?v=6";
 import { ouvirReclamacoes, TEXTO_RECLAMACAO, linkReclamacao } from "./avisos-reclamacoes.js?v=18";
 import { ouvirItensEquipe, TEXTO_EQUIPE, linkEquipe } from "./avisos-equipe.js?v=1";
-import "./painel-avisos.js?v=63";
+import "./painel-avisos.js?v=64";
 import { docComValidade, docsComValidade, esquecer } from "./leituras.js?v=5";
 import { docRapido } from "./rapido.js?v=1";
 import { resumoPublico, temPublico } from "./publico-alvo.js?v=1";
-import { contarNovas } from "./mensagens-novas.js?v=2";
+import { avisoLocal } from "./aviso-local.js?v=1";
+import { contarNovas, marcarEntregue } from "./mensagens-novas.js?v=3";
 import { escolherPublico } from "./publico-tela.js?v=7";
 import { avisoPlano } from "./planos-base.js?v=17";
 import { lerReacoesFlash } from "./flash-avisos.js?v=3";
@@ -255,14 +256,12 @@ export function tocarSom() {
     });
   } catch {}
 }
-export function notificar(titulo, corpo, aoClicar) {
+// url = para onde a notificação do sistema leva (aba escondida); aoClicar = o que o aviso da página faz.
+export function notificar(titulo, corpo, aoClicar, url) {
   tocarSom();
   if (document.hidden && "Notification" in window && Notification.permission === "granted") {
-    try {
-      const n = new Notification(titulo, { body: corpo, icon: "android-chrome-192x192.png?v=3" });
-      n.onclick = () => { window.focus(); n.close(); aoClicar?.(); };
-      return;
-    } catch {}
+    avisoLocal(titulo, corpo, { url: url || "notificacoes.html" }).then((saiu) => { if (!saiu) toast(`${titulo}: ${corpo}`, aoClicar); });
+    return;
   }
   toast(`${titulo}: ${corpo}`, aoClicar);
 }
@@ -1670,7 +1669,7 @@ export async function verRespostasCaixa(item, alvo, aoMudar) {
       acao("chat", "Responder", () => responderNoChat(r.uid, cartaoRespostaCaixa(item.caixa, r, alvo)));
     }
     // Pôr a resposta no seu flash (como no Instagram): pergunta + resposta, sem o nome de quem respondeu.
-    acao("raio", "No flash", () => import("./stories.js?v=173").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
+    acao("raio", "No flash", () => import("./stories.js?v=174").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
     acao("lixo", "Apagar", async () => {
       if (!(await confirmarHF({ titulo: "Apagar esta resposta?", texto: "Ela some da sua caixa de perguntas.", ok: "Apagar", icone: "lixo" }))) return;
       try { await fb.deleteDoc(fb.doc(fb.db, "caixa_respostas", r.id)); todas = todas.filter((x) => x.id !== r.id); pintarNums(); pintarLista(); aoMudar?.(); } catch (e) { toast("Não foi possível apagar: " + erroAmigavel(e)); }
@@ -2500,7 +2499,7 @@ export const linkPublicacao = (post) => `${location.origin}${location.pathname.r
 // Compartilhar: no seu flash (como no Instagram), pelo Mensagens ou o link (outros apps).
 export async function compartilharPublicacao(post) {
   abrirOpcoes("Compartilhar", [
-    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", sub: "Com o crédito e o link para a publicação", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=173").then((m) => m.compartilharNoFlash(post)); } },
+    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", sub: "Com o crédito e o link para a publicação", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=174").then((m) => m.compartilharNoFlash(post)); } },
     { rotulo: "Enviar pelo Mensagens", sub: "Para quem você conversa ou segue", icone: "enviar", fn: () => enviarParaAmigos(post) },
     { rotulo: "Compartilhar link", sub: "WhatsApp, Instagram e outros apps", icone: "compartilhar", fn: () => compartilharLink(post) }
   ]);
@@ -3993,12 +3992,13 @@ function ligarAvisos({ notificarNovos = true } = {}) {
       const lido = Math.max(ms(c.lidoEm?.[eu.uid]), ms(c.vistoEm?.[eu.uid]), ms(c.ocultaPara?.[eu.uid]));
       const naoLida = ok(outro) && !!c.ultimaMensagemRemetenteId && c.ultimaMensagemRemetenteId !== eu.uid && ms(c.atualizadoEm) > lido && !(c.pedido?.status === "pendente" && c.pedido.de !== eu.uid);
       // Quantas mensagens novas (o número das Mensagens e "enviou 26 mensagens" no sino).
+      if (ok(outro)) marcarEntregue(fb, fb.db, eu.uid, { id: d.id, ...c });
       const n = naoLida ? await contarNovas(fb, fb.db, eu.uid, { id: d.id, ...c }) : 0;
       return { id: d.id, uid: outro, ultimaMensagem: c.ultimaMensagem || "", quando: ms(c.atualizadoEm), naoLida, n, silenciada: !!c.silenciadaPara?.[eu.uid], ...(naoLida ? await perfilDe(outro) : {}) };
     }));
     lista.forEach((c) => {
       const antes = vistas.get(c.id);
-      if (!primeiraConv && notificarNovos && c.naoLida && !c.silenciada && (antes === undefined || c.quando > antes)) notificar(`Mensagem de ${c.nome}`, c.ultimaMensagem, () => { location.href = `mensagens.html?conversa=${encodeURIComponent(c.id)}`; });
+      if (!primeiraConv && notificarNovos && c.naoLida && !c.silenciada && (antes === undefined || c.quando > antes)) notificar(`Mensagem de ${c.nome}`, c.ultimaMensagem, () => { location.href = `mensagens.html?conversa=${encodeURIComponent(c.id)}`; }, `mensagens.html?conversa=${encodeURIComponent(c.id)}`);
       vistas.set(c.id, c.quando);
     });
     primeiraConv = false;

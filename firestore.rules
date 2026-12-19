@@ -955,6 +955,10 @@ service cloud.firestore {
                     && request.resource.data.status == 'aceita'
                     && sdpOk(request.resource.data.resposta)
                     && request.resource.data.aceitaEm == request.time;
+      // Reconectar no meio da ligação (troca de rede, 19/12/2026): quem ligou manda uma oferta nova, quem recebeu responde.
+      allow update: if daChamada() && resource.data.status == 'aceita'
+                    && ((request.auth.uid == resource.data.de && mudou().hasOnly(['reoferta']) && sdpOk(request.resource.data.reoferta))
+                        || (request.auth.uid == resource.data.para && mudou().hasOnly(['reresposta']) && sdpOk(request.resource.data.reresposta)));
       // Qualquer um dos dois termina: recusar, cancelar, perder (não atendeu) ou encerrar.
       allow update: if daChamada()
                     && resource.data.status in ['chamando', 'aceita']

@@ -19,7 +19,7 @@ ligarDeslizarFlash(); // deslizar para o lado na lista de conversas troca de aba
 import { conferirEmail, emailPendente, MSG_EMAIL, midiaSegura, mostrarAvisoEmail } from "./seguranca.js?v=6";
 import { confirmarHF } from "./confirmar.js?v=7";
 import { relogioDe, ufDe } from "./fuso.js?v=1";
-import { textoChamada, descreverChamada, duracaoTexto } from "./chamadas.js?v=13";
+import { textoChamada, descreverChamada, duracaoTexto } from "./chamadas.js?v=14";
 import { avaliarNegocio, avaliarCliente, estrelas, whatsAvaliacao, TIPOS_NEGOCIO, lerResumos, media, notaTexto } from "./avaliacoes.js?v=28";
 import { buscarPessoas } from "./pessoas.js?v=7";
 import { docComValidade, docsComValidade, docsPorIds } from "./leituras.js?v=5";
@@ -27,6 +27,7 @@ import { codigoPix, tipoChavePix } from "./pix.js?v=1";
 import { semPausados, lerPlano, nivelPlano } from "./planos-base.js?v=17";
 import { comRitmo } from "./ritmo.js?v=4";
 import { criarPlayerAudio } from "./audio-ondas.js?v=6";
+import { avisoLocal } from "./aviso-local.js?v=1";
 import { lerConversa, guardarConversa, juntar, maisRecente, FOLGA_MS, CHEIO_MS } from "./cache-msgs.js?v=1";
 import { EMOJI_CATS, buscarEmojis, listaDa, emojisRecentes, usarEmoji, soEmojis } from "./emojis.js?v=1";
 import { NOME_FIG, ehFigurinha, minhasFigurinhas, guardarFigurinha, atualizarFigurinha, apagarFigurinha, usarFigurinha, jaGuardada, pacoteHelp, paraDataUrl, prepararArquivo, criarFigurinha } from "./figurinhas.js?v=2";
@@ -878,18 +879,15 @@ function tocarSom() {
   } catch {}
 }
 
-function notificar(titulo, corpo, aoClicar) {
+function notificar(titulo, corpo, aoClicar, url) {
   // Gaveta fechada: quem avisa é a página de fora (sino e número das Mensagens).
   if (window.top !== window.self && window.__hfGavetaAberta === false) return;
   tocarSom();
   if (config.vibrar !== false) { try { navigator.vibrate?.([60, 40, 60]); } catch {} }
   if (config.previaNotificacao === false) corpo = "Nova mensagem";
   if (document.hidden && "Notification" in window && Notification.permission === "granted") {
-    try {
-      const n = new Notification(titulo, { body: corpo, icon: "android-chrome-192x192.png?v=3", tag: titulo });
-      n.onclick = () => { window.focus(); n.close(); aoClicar?.(); };
-      return;
-    } catch {}
+    avisoLocal(titulo, corpo, { url: url || "mensagens.html" }).then((saiu) => { if (!saiu) toast(`${titulo}: ${corpo}`, aoClicar); });
+    return;
   }
   toast(`${titulo}: ${corpo}`, aoClicar);
 }
@@ -1799,7 +1797,7 @@ function ouvirConversas() {
       const antes = ultimaAtualizacaoVista.get(c.id);
       const nova = !primeiraCarga && !c.pedido && (antes === undefined || agora > antes) && calcularNaoLida(c.dados);
       if (nova && !restritos.has(c.outroId) && !bloqueado(c.outroId) && !c.dados.silenciadaPara?.[eu.uid] && (ativa?.id !== c.id || escondida())) {
-        notificar(c.nome, c.dados.ultimaMensagem || "Nova mensagem", () => abrirConversa(c.id));
+        notificar(c.nome, c.dados.ultimaMensagem || "Nova mensagem", () => abrirConversa(c.id), `mensagens.html?conversa=${encodeURIComponent(c.id)}`);
       }
       ultimaAtualizacaoVista.set(c.id, agora);
       if (c.naoLida) contarNaoLidas(c);
@@ -4454,7 +4452,7 @@ async function fazerLigacao(modo) {
   if (!ativa?.outroId) return;
   if (bloqueios.meus.has(ativa.outroId) || bloqueios.deles?.has?.(ativa.outroId)) { toast("Não é possível ligar para esta pessoa."); return; }
   const conv = ativa.id;
-  const { ligar } = await import("./chamadas.js?v=13");
+  const { ligar } = await import("./chamadas.js?v=14");
   const r = await ligar({ para: ativa.outroId, nome: ativa.nome, foto: ativa.foto, conv, tipo: modo });
   if (r.status === "erro") { toast(r.erro); return; }
   try { await publicarMensagem(conv, { remetenteId: eu.uid, texto: "", criadoEm: fb.serverTimestamp(), tipoArquivo: "cartao", cartao: { tipo: "chamada", modo, resultado: r.status, duracao: r.duracaoSeg || 0 } }); }

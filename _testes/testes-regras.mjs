@@ -1511,11 +1511,18 @@ await t("ligação: quem liga não atende a própria chamada", () => assertFails
 await t("ligação: candidato de quem liga", () => assertSucceeds(addDoc(collection(ctx("lg1"), "chamadas", "c1", "candidatos"), { de: "lg1", c: { candidate: "candidate:1 1 udp 1 127.0.0.1 5000 typ host", sdpMid: "0", sdpMLineIndex: 0 }, em: serverTimestamp() })));
 await t("ligação: candidato de outra pessoa é recusado", () => assertFails(addDoc(collection(ctx("lg3"), "chamadas", "c1", "candidatos"), { de: "lg3", c: { candidate: "x", sdpMid: "0", sdpMLineIndex: 0 }, em: serverTimestamp() })));
 await t("ligação: quem recebe atende com a resposta", () => assertSucceeds(updateDoc(doc(ctx("lg2"), "chamadas", "c1"), { status: "aceita", resposta: { type: "answer", sdp: "v=0" }, aceitaEm: serverTimestamp() })));
+await t("ligação: quem ligou pede reconexão (reoferta)", () => assertSucceeds(updateDoc(doc(ctx("lg1"), "chamadas", "c1"), { reoferta: { type: "offer", sdp: "v=0 re" } })));
+await t("ligação: quem recebe responde a reconexão", () => assertSucceeds(updateDoc(doc(ctx("lg2"), "chamadas", "c1"), { reresposta: { type: "answer", sdp: "v=0 re" } })));
+await t("ligação: quem recebe não manda reoferta", () => assertFails(updateDoc(doc(ctx("lg2"), "chamadas", "c1"), { reoferta: { type: "offer", sdp: "v=0 x" } })));
+await t("ligação: reoferta não troca o status junto", () => assertFails(updateDoc(doc(ctx("lg1"), "chamadas", "c1"), { reoferta: { type: "offer", sdp: "v=0 y" }, status: "chamando" })));
+await t("ligação: outra pessoa não reconecta", () => assertFails(updateDoc(doc(ctx("lg3"), "chamadas", "c1"), { reoferta: { type: "offer", sdp: "v=0 z" } })));
+await t("ligação: reoferta grande demais é recusada", () => assertFails(updateDoc(doc(ctx("lg1"), "chamadas", "c1"), { reoferta: { type: "offer", sdp: "x".repeat(31000) } })));
 await t("ligação: quem recebe lê os candidatos", () => assertSucceeds(getDocs(collection(ctx("lg2"), "chamadas", "c1", "candidatos"))));
 await t("ligação: não troca a oferta depois", () => assertFails(updateDoc(doc(ctx("lg2"), "chamadas", "c1"), { oferta: { type: "offer", sdp: "outra" }, status: "encerrada", fimEm: serverTimestamp(), encerradaPor: "lg2" })));
 await t("ligação: encerrar em nome do outro é recusado", () => assertFails(updateDoc(doc(ctx("lg2"), "chamadas", "c1"), { status: "encerrada", fimEm: serverTimestamp(), encerradaPor: "lg1" })));
 await t("ligação: qualquer um encerra", () => assertSucceeds(updateDoc(doc(ctx("lg2"), "chamadas", "c1"), { status: "encerrada", fimEm: serverTimestamp(), encerradaPor: "lg2" })));
 await t("ligação: encerrada não volta a tocar", () => assertFails(updateDoc(doc(ctx("lg1"), "chamadas", "c1"), { status: "perdida", fimEm: serverTimestamp(), encerradaPor: "lg1" })));
+await t("ligação: reconexão depois de encerrada é recusada", () => assertFails(updateDoc(doc(ctx("lg1"), "chamadas", "c1"), { reoferta: { type: "offer", sdp: "v=0 w" } })));
 await t("ligação: candidato depois de encerrada é recusado", () => assertFails(addDoc(collection(ctx("lg1"), "chamadas", "c1", "candidatos"), { de: "lg1", c: { candidate: "x", sdpMid: "0", sdpMLineIndex: 0 }, em: serverTimestamp() })));
 await semRegras((db) => setDoc(doc(db, "equipe_dm", "lg5_lg6"), { participantes: ["lg5", "lg6"] }));
 await t("ligação: conversa individual da equipe também liga", () => assertSucceeds(setDoc(doc(ctx("lg5"), "chamadas", "c8"), chamadaNova({ de: "lg5", para: "lg6", conv: "lg5_lg6", tipo: "audio" }))));

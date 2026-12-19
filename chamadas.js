@@ -46,7 +46,8 @@ export function servidoresIce() {
 }
 const TOCANDO_MS = 45000;   // sem atender em 45 s = chamada perdida
 const CONECTAR_MS = 30000;  // atendeu mas a rede não liga os dois em 30 s = "A rede não deixou conectar"
-const QUEDA_MS = 15000;     // caiu no meio (troca de rede, túnel): espera 15 s voltar antes de encerrar
+const QUEDA_MS = 25000;     // caiu no meio (troca de rede, túnel): tenta reconectar e espera 25 s antes de encerrar
+const RECONECTAR_MS = 2500; // caiu: depois de 2,5 s quem ligou pede um caminho novo (reconexão), e de novo a cada 7 s
 const db = () => window.firebaseDb, auth = () => window.firebaseAuth;
 let atual = null; // a chamada em andamento nesta janela (uma por vez)
 
@@ -668,14 +669,17 @@ function vigiar(ctx, pc, encerrar) {
   const prazo = setTimeout(() => { if (!ctx.conectado) desistir("Não foi possível conectar"); }, CONECTAR_MS);
   // Demorando: avisa (antes ficava só "Conectando…" sem explicação).
   const demora = setTimeout(() => { if (!ctx.conectado && !ctx.desistiu) ctx.tela.aviso.textContent = "Está demorando para conectar. Redes móveis (4G/5G) às vezes bloqueiam a ligação direta entre os aparelhos; no Wi-Fi costuma funcionar."; }, 9000);
-  ctx.pararVigia = () => { clearTimeout(prazo); clearTimeout(queda); clearTimeout(demora); };
+  ctx.pararVigia = () => { clearTimeout(prazo); clearTimeout(queda); clearTimeout(demora); clearTimeout(ctx.reTimer); };
   const mudou = () => {
     const st = pc.connectionState || ({ completed: "connected", checking: "connecting" }[pc.iceConnectionState] || pc.iceConnectionState);
     if (st === "connected") { clearTimeout(prazo); clearTimeout(queda); queda = null; ctx.caiu = false; conectou(ctx); }
-    else if (st === "disconnected" && ctx.conectado) {
-      ctx.caiu = true; ctx.tela.situacao.textContent = "Reconectando…";
-      clearTimeout(queda); queda = setTimeout(() => desistir("A ligação caiu"), QUEDA_MS);
-    } else if (st === "failed") desistir(ctx.conectado ? "A ligação caiu" : "Não foi possível conectar");
+    else if ((st === "disconnected" || st === "failed") && ctx.conectado) {
+      // Caiu no meio (trocou do Wi-Fi para o 4G, entrou num túnel). Antes só esperava a rede voltar sozinha, o que
+      // quase nunca acontece quando o endereço do celular muda: a ligação caía em 15 s. Agora quem ligou pede um
+      // caminho novo (reconexão ICE, combinado pelo banco: reoferta/reresposta) e tenta de novo enquanto não volta.
+      if (!ctx.caiu) { ctx.caiu = true; ctx.tela.situacao.textContent = "Reconectando…"; clearTimeout(queda); queda = setTimeout(() => desistir("A ligação caiu"), QUEDA_MS); }
+      ctx.reconectar?.();
+    } else if (st === "failed") desistir("Não foi possível conectar");
   };
   pc.onconnectionstatechange = mudou;
   pc.oniceconnectionstatechange = () => { if (!("connectionState" in pc)) mudou(); };
@@ -730,8 +734,28 @@ export function ligar({ para, nome, foto, conv, tipo = "audio" }) {
     ctx.conexao.ouvirCandidatos(); // só agora: a chamada já existe no banco (a regra lê ela)
     ctx.conexao.liberarFila();
     ctx.timeout = setTimeout(() => { if (!ctx.conectado && !ctx.respondida) encerrar("perdida"); }, TOCANDO_MS);
+    // Reconexão (só quem ligou começa, para os dois não mandarem oferta ao mesmo tempo). Sem a regra nova a gravação é
+    // recusada e fica como antes (espera a rede voltar sozinha).
+    let reAtivo = false, reUltima = "";
+    ctx.reconectar = () => {
+      if (reAtivo || fim || !ctx.caiu) return; reAtivo = true;
+      ctx.reTimer = setTimeout(async () => {
+        try {
+          if (fim || !ctx.caiu || pc.signalingState !== "stable") return;
+          const of = await pc.createOffer({ iceRestart: true }); await pc.setLocalDescription(of);
+          await esperarCaminhos(pc, 1500);
+          if (fim) return;
+          await updateDoc(ctx.ref, { reoferta: sdpDe(pc, of) });
+        } catch (e) { console.warn("[Chamada] reconectar", e?.code || e); }
+        finally { reAtivo = false; if (!fim && ctx.caiu) ctx.reTimer = setTimeout(() => ctx.reconectar?.(), 7000); }
+      }, RECONECTAR_MS);
+    };
     ctx.pararDoc = onSnapshot(ctx.ref, async (s) => {
       const d = s.data(); if (!d) return;
+      if (d.reresposta?.sdp && d.reresposta.sdp !== reUltima && pc.signalingState === "have-local-offer") {
+        reUltima = d.reresposta.sdp;
+        try { await pc.setRemoteDescription(d.reresposta); } catch (e) { console.warn("[Chamada] reresposta", e); }
+      }
       if (d.resposta && !ctx.respondida) {
         // Atendeu: o "tuu… tuu…" para NA HORA (antes só parava quando a conexão fechava; se a rede não deixava
         // conectar, quem ligou ficava ouvindo o telefone chamando com "Conectando…" na tela).
@@ -831,8 +855,21 @@ async function receber(id, d) {
     }
   });
   ctx.timeout = setTimeout(() => { if (!ctx.conectado && !ctx.conexao) encerrar("perdida", false); }, Math.max(3000, TOCANDO_MS - (Date.now() - (d.criadoEm?.toMillis?.() ?? Date.now()))));
-  ctx.pararDoc = onSnapshot(ref, (s) => {
+  let reUltima = d.reoferta?.sdp || "";
+  ctx.pararDoc = onSnapshot(ref, async (s) => {
     const x = s.data(); if (!x) return;
+    // Quem ligou pediu um caminho novo (a rede de um dos dois mudou): responde com a reconexão.
+    const pc = ctx.conexao?.pc;
+    if (pc && x.status === "aceita" && x.reoferta?.sdp && x.reoferta.sdp !== reUltima && !fim) {
+      reUltima = x.reoferta.sdp;
+      try {
+        if (pc.signalingState !== "stable") await pc.setLocalDescription({ type: "rollback" }).catch(() => {});
+        await pc.setRemoteDescription(x.reoferta);
+        const r = await pc.createAnswer(); await pc.setLocalDescription(r);
+        await esperarCaminhos(pc, 1500);
+        if (!fim) await updateDoc(ref, { reresposta: sdpDe(pc, r) });
+      } catch (e) { console.warn("[Chamada] reconectar (resposta)", e?.code || e); }
+    }
     if (["cancelada", "perdida"].includes(x.status) || (x.status === "encerrada" && x.encerradaPor !== eu)) encerrar(x.status, false);
     // Atendida ou recusada em OUTRO aparelho da mesma conta (celular e computador tocam juntos): este para de tocar.
     else if (!ctx.conexao && (x.status === "aceita" || (x.status === "recusada" && x.encerradaPor === eu))) {
