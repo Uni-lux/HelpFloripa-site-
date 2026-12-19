@@ -363,6 +363,8 @@ async function mandarResposta(conv, eu, texto) {
   const { comRitmo } = await import("./ritmo.js?v=4");
   const f = { ...fb, db: db() };
   const ref = doc(db(), "conversas", conv);
+  // Ligação do chat da equipe (equipe_dm) não tem conversa do site: antes a tela dizia "mensagem enviada" sem enviar nada.
+  if (!(await getDoc(ref)).exists()) throw new Error("sem-conversa");
   await comRitmo(f, eu, "msg", (lote) => lote.set(doc(collection(db(), "conversas", conv, "mensagens")), { remetenteId: eu, texto, criadoEm: serverTimestamp() }));
   setDoc(ref, { ultimaMensagem: texto.slice(0, 120), ultimaMensagemRemetenteId: eu, atualizadoEm: serverTimestamp(), vistoEm: { [eu]: serverTimestamp() }, falaram: { [eu]: true } }, { merge: true }).catch(() => {});
 }
@@ -427,8 +429,9 @@ async function ajustarCamera(track) {
     if (Object.keys(adv).length) await track.applyConstraints({ advanced: [adv] });
   } catch {}
 }
+const AUDIO = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
 const pedirMidia = async (tipo, frente = true) => {
-  const m = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: tipo === "video" ? VIDEO(frente) : false });
+  const m = await navigator.mediaDevices.getUserMedia({ audio: AUDIO, video: tipo === "video" ? VIDEO(frente) : false });
   m.getVideoTracks().forEach(ajustarCamera);
   return m;
 };
@@ -447,7 +450,7 @@ function iniciarConexao(ref, eu, ctx, midia, turn = [], quemLiga = false) {
   try {
     const canal = pc.createDataChannel("hf", { negotiated: true, id: 0 });
     canal.onopen = () => ctx.enviarEstado?.();
-    canal.onmessage = (ev) => { try { const d = JSON.parse(ev.data); if (d?.t === "estado") { ctx.outro = { mic: d.mic !== false, cam: !!d.cam }; pintarOutro(ctx); } } catch {} };
+    canal.onmessage = (ev) => { try { const d = JSON.parse(ev.data); if (d?.t === "estado") { ctx.outro = { mic: d.mic !== false, cam: !!d.cam }; pintarOutro(ctx); } else if (d?.t === "fim") ctx.aoFimRemoto?.(); } catch {} };
     ctx.canal = canal;
   } catch {}
   if (tipo === "video") { tela.local.srcObject = midia; tela.local.hidden = false; }
@@ -559,6 +562,8 @@ function controles(ctx, encerrar) {
         const sd = senderVideo();
         if (!sd) { nv.stop(); throw new Error("sem-video"); }
         await sd.replaceTrack(nv);
+        // Uma câmera que parou (virar falhou, outro app pegou a câmera) ficava em 1º lugar e a nova nunca "ligava".
+        midiaRef.m.getVideoTracks().forEach((t) => { if (t.readyState !== "live") midiaRef.m.removeTrack(t); });
         midiaRef.m.addTrack(nv);
         tela.local.srcObject = midiaRef.m; tela.local.style.transform = frente ? "scaleX(-1)" : "none";
       }
@@ -586,6 +591,23 @@ function controles(ctx, encerrar) {
     catch { try { await trocar(frente); } catch {} tela.situacao.dataset.aviso = "Não foi possível trocar de câmera"; setTimeout(() => delete tela.situacao.dataset.aviso, 2500); }
     finally { virando = false; pintar(); }
   });
+  // O microfone parou sozinho (fone Bluetooth desconectou, outro app pegou o microfone): antes a pessoa ficava muda
+  // sem saber. Agora pede o microfone de novo e troca na conexão (sem renegociar); se não der, avisa na tela.
+  const vigiarMic = (tr) => tr?.addEventListener("ended", async () => {
+    if (atual !== ctx) return;
+    const sender = pc.getSenders().find((s) => s.track === tr) || pc.getTransceivers().find((t) => t.receiver?.track?.kind === "audio")?.sender;
+    try {
+      const nm = (await navigator.mediaDevices.getUserMedia({ audio: AUDIO })).getAudioTracks()[0];
+      if (atual !== ctx) { nm.stop(); return; }
+      nm.enabled = tr.enabled;
+      await sender?.replaceTrack(nm);
+      midiaRef.m.removeTrack(tr); midiaRef.m.addTrack(nm); vigiarMic(nm);
+    } catch {
+      tela.situacao.dataset.aviso = "Microfone desconectado"; setTimeout(() => delete tela.situacao.dataset.aviso, 4000);
+    }
+    pintar(); ctx.enviarEstado();
+  });
+  vigiarMic(midiaRef.m.getAudioTracks()[0]);
   tela.bts.append(cam, mic, virar, botao("fim", "tel", "Encerrar", () => encerrar("encerrada")));
   tela.bMin.hidden = false;
   tela.bMin.onclick = () => minimizar(ctx);
@@ -621,6 +643,10 @@ function expandir(ctx) {
 // Saindo da página com a ligação em andamento, o navegador pergunta antes (sair encerra a ligação).
 function avisoSaida(e) { if (atual?.conectado) { e.preventDefault(); e.returnValue = ""; } }
 
+// Avisa o outro aparelho pelo canal direto que a ligação acabou: chega na hora (o banco leva um instante) e funciona
+// também quando a página está fechando e a gravação no banco não dá tempo de sair (antes o outro lado ficava
+// "falando sozinho" até a conexão cair, uns 25 s).
+function avisarFim(ctx) { try { if (ctx.canal?.readyState === "open") ctx.canal.send(JSON.stringify({ t: "fim" })); } catch {} }
 function finalizarLocal(ctx) {
   ctx.pararCampainha?.(); clearTimeout(ctx.timeout); clearInterval(ctx.cronometro); ctx.pararVigia?.();
   ctx.miniObs?.disconnect(); ctx.mini?.fechar(); ctx.mini = null; removeEventListener("beforeunload", avisoSaida);
@@ -703,18 +729,22 @@ export function ligar({ para, nome, foto, conv, tipo = "audio" }) {
     if (!eu || !db()) return resolver({ status: "erro", erro: "Entre na sua conta para ligar." });
     if (ocupado()) return resolver({ status: "erro", erro: "Você já está numa chamada." });
     if (!window.RTCPeerConnection || !navigator.mediaDevices?.getUserMedia) return resolver({ status: "erro", erro: "Este navegador não faz ligações. Atualize o navegador ou use outro." });
+    if (navigator.onLine === false) return resolver({ status: "erro", erro: "Sem internet. Conecte-se para ligar." });
     const ctx = { tipo, para }; atual = ctx; marcarOcupado(true);
     ctx.tela = montarTela({ nome, foto, tipo, recebendo: false });
     let fim = false;
     const encerrar = async (status, porMim = true) => {
       if (fim) return; fim = true;
+      if (porMim) avisarFim(ctx);
       const duracaoSeg = ctx.conectado ? Math.round((Date.now() - ctx.inicio) / 1000) : 0;
       // A chamada ainda está sendo criada (cancelou logo depois de tocar em Ligar): grava o fim quando ela existir.
-      if (porMim && ctx.ref) { if (ctx.criada) await updateDoc(ctx.ref, { status, fimEm: serverTimestamp(), encerradaPor: eu }).catch(() => {}); else ctx.fimPendente = status; }
+      // A tela fecha na hora (antes esperava o banco confirmar o fim; com internet lenta ficava aberta uns segundos).
+      if (porMim && ctx.ref) { if (ctx.criada) updateDoc(ctx.ref, { status, fimEm: serverTimestamp(), encerradaPor: eu }).catch(() => {}); else ctx.fimPendente = status; }
       finalizarLocal(ctx);
       resolver({ status, duracaoSeg });
     };
     ctx.encerrarJa = () => encerrar(ctx.conectado ? "encerrada" : "cancelada");
+    ctx.aoFimRemoto = () => encerrar("encerrada", false);
     ctx.tela.bts.appendChild(botao("fim", "tel", "Cancelar", () => encerrar(ctx.conectado ? "encerrada" : "cancelada")));
     const turnP = servidoresIce(); // junto com o pedido do microfone/câmera (não atrasa)
     try { ctx.midia = { m: await pedirMidia(tipo) }; }
@@ -731,13 +761,21 @@ export function ligar({ para, nome, foto, conv, tipo = "audio" }) {
       const oferta = await pc.createOffer(); await pc.setLocalDescription(oferta);
       await esperarCaminhos(pc, 1500);
       if (fim) return;
-      await setDoc(ctx.ref, { de: eu, para, conv, tipo, status: "chamando", oferta: sdpDe(pc, oferta), criadoEm: serverTimestamp() });
+      // Sem resposta do banco (internet caiu, sinal fraco): antes ficava "Chamando…" para sempre, porque a gravação
+      // espera a internet voltar. Em 15 s desiste; a gravação que ficou na fila é cancelada logo atrás dela (mesma
+      // ordem), para a outra pessoa não ver tocar uma ligação de quem já desistiu.
+      let semResposta = false;
+      await Promise.race([
+        setDoc(ctx.ref, { de: eu, para, conv, tipo, status: "chamando", oferta: sdpDe(pc, oferta), criadoEm: serverTimestamp() }),
+        new Promise((_, nao) => setTimeout(() => { semResposta = true; nao(Object.assign(new Error("sem-resposta"), { code: "sem-resposta" })); }, 15000))
+      ]);
       ctx.criada = true;
     } catch (e) {
       console.warn("[Chamada]", e?.code || e);
       if (fim) return;
       fim = true; finalizarLocal(ctx);
-      return resolver({ status: "erro", erro: e?.code === "permission-denied" ? "As ligações começam a funcionar quando a atualização do sistema for publicada." : "Não foi possível ligar agora." });
+      if (e?.code === "sem-resposta") updateDoc(ctx.ref, { status: "cancelada", fimEm: serverTimestamp(), encerradaPor: eu }).catch(() => {});
+      return resolver({ status: "erro", erro: e?.code === "permission-denied" ? "Não foi possível ligar para esta pessoa agora." : e?.code === "sem-resposta" ? "A internet está fraca demais para ligar. Tente de novo." : "Não foi possível ligar agora." });
     }
     // Cancelou enquanto a chamada era criada: antes ela ficava "chamando" e a outra pessoa via tocar por 45 s.
     if (fim) { if (ctx.fimPendente) updateDoc(ctx.ref, { status: ctx.fimPendente, fimEm: serverTimestamp(), encerradaPor: eu }).catch(() => {}); return; }
@@ -780,6 +818,7 @@ export function ligar({ para, nome, foto, conv, tipo = "audio" }) {
       }
       if (d.status === "recusada" && !ctx.conectado) { ctx.tela.situacao.textContent = "Não atendeu"; ctx.pararCampainha?.(); setTimeout(() => encerrar("recusada", false), 1200); }
       else if (d.status === "ocupada" && !ctx.conectado) { ctx.tela.situacao.textContent = "Ocupado · em outra ligação"; ctx.pararCampainha?.(); ctx.tela.t.classList.remove("tocando"); setTimeout(() => encerrar("ocupada", false), 1800); }
+      else if (d.status === "perdida" && d.encerradaPor !== eu && !ctx.conectado) { ctx.pararCampainha?.(); encerrar("perdida", false); }
       else if (d.status === "encerrada" && d.encerradaPor !== eu) encerrar("encerrada", false);
     }, () => {});
   });
@@ -793,7 +832,7 @@ async function nomeDe(uid) {
     .catch(() => ({ nome: "Alguém", foto: "" }));
   return Promise.race([ler, new Promise((ok) => setTimeout(() => ok(null), 2500))]).then((r) => r || { nome: "Alguém", foto: "", depois: ler });
 }
-async function receber(id, d) {
+async function receber(id, d, restante = TOCANDO_MS) {
   const eu = auth()?.currentUser?.uid;
   const ref = doc(db(), "chamadas", id);
   if (ocupado()) {
@@ -824,10 +863,12 @@ async function receber(id, d) {
   let fim = false;
   const encerrar = async (status, porMim = true) => {
     if (fim) return; fim = true;
-    if (porMim) await updateDoc(ref, { status, fimEm: serverTimestamp(), encerradaPor: eu }).catch(() => {});
+    if (porMim) avisarFim(ctx);
+    if (porMim) updateDoc(ref, { status, fimEm: serverTimestamp(), encerradaPor: eu }).catch(() => {}); // a tela fecha sem esperar o banco
     finalizarLocal(ctx);
   };
   ctx.encerrarJa = () => encerrar(ctx.conexao ? "encerrada" : "recusada");
+  ctx.aoFimRemoto = () => encerrar("encerrada", false);
   let atendendo = false, entrada = null;
   const atender = async () => {
     if (atendendo || fim) return; atendendo = true;
@@ -873,12 +914,18 @@ async function receber(id, d) {
       ctx.pararCampainha?.();
       const texto = await escolherResposta(ctx.tela);
       if (!texto || fim || atendendo) return;
-      entrada.travar(); ctx.tela.situacao.textContent = "Recusada · mensagem enviada";
-      mandarResposta(d.conv, eu, texto).catch((e) => console.warn("[Chamada] resposta rápida", e?.code || e));
-      setTimeout(() => encerrar("recusada"), 900);
+      entrada.travar(); ctx.tela.situacao.textContent = "Recusando…";
+      const enviada = await Promise.race([mandarResposta(d.conv, eu, texto).then(() => true), new Promise((ok) => setTimeout(() => ok(null), 4000))])
+        .catch((e) => { console.warn("[Chamada] resposta rápida", e?.code || e?.message || e); return false; });
+      if (fim) return;
+      ctx.tela.situacao.textContent = enviada === false ? "Recusada · não deu para mandar a mensagem" : "Recusada · mensagem enviada";
+      setTimeout(() => encerrar("recusada"), enviada === false ? 1800 : 900);
     }
   });
-  ctx.timeout = setTimeout(() => { if (!ctx.conectado && !ctx.conexao) encerrar("perdida", false); }, Math.max(3000, TOCANDO_MS - (Date.now() - (d.criadoEm?.toMillis?.() ?? Date.now()))));
+  // Não atendeu: grava "perdida" (antes só fechava aqui; se o aparelho de quem ligou tinha caído, a chamada ficava
+  // "chamando" no banco e voltava a tocar ao abrir outra página). Não corta quem já está atendendo (o celular pode
+  // estar perguntando se libera o microfone). O tempo vem de quem ouviu (restante), não do relógio do aparelho.
+  ctx.timeout = setTimeout(() => { if (!ctx.conectado && !ctx.conexao && !atendendo) encerrar("perdida"); }, restante);
   let reUltima = d.reoferta?.sdp || "";
   ctx.pararDoc = onSnapshot(ref, async (s) => {
     const x = s.data(); if (!x) return;
@@ -924,17 +971,25 @@ export function ouvirChamadas(uid) {
 }
 function ligarOuvinte(uid) {
   const vistas = new Set();
-  const parar = onSnapshot(query(collection(db(), "chamadas"), where("para", "==", uid), where("status", "==", "chamando")), (s) => {
+  let primeira = true;
+  const parar = onSnapshot(query(collection(db(), "chamadas"), where("para", "==", uid), where("status", "==", "chamando")), { includeMetadataChanges: true }, (s) => {
     // Outra janela assumiu (a página de cima abriu o site): esta para de ouvir e volta a esperar a vez.
     if (comum().dono !== window) { parar(); window.__hfChamadas = null; window.__hfChamadasParar = null; ouvirChamadas(uid); return; }
     s.docChanges().forEach((ch) => {
       if (ch.type !== "added" || vistas.has(ch.doc.id)) return;
       vistas.add(ch.doc.id);
       const d = ch.doc.data();
-      const quando = d.criadoEm?.toMillis?.() ?? Date.now();
-      if (Date.now() - quando > TOCANDO_MS) return; // chamada antiga que ficou "tocando"
-      receber(ch.doc.id, d);
+      // Relógio do aparelho adiantado (hora manual, computador com a pilha fraca): antes, com 45 s ou mais de diferença,
+      // a ligação NUNCA tocava; com menos, tocava só 3 s. Agora a ligação que chega com a página aberta toca os 45 s
+      // inteiros (quem ligou desiste nesse tempo e grava "perdida"); só as que já estavam no banco ao abrir a página
+      // usam a hora de criação, para não tocar uma antiga que ficou "chamando".
+      const idade = Date.now() - (d.criadoEm?.toMillis?.() ?? Date.now());
+      let restante = TOCANDO_MS;
+      if (primeira) { if (idade > TOCANDO_MS + 15000) return; restante = Math.min(TOCANDO_MS, Math.max(3000, TOCANDO_MS - Math.max(0, idade))); }
+      else if (idade > 30 * 60000) return; // a escuta voltou depois de horas sem internet: chamada velha
+      receber(ch.doc.id, d, restante);
     });
+    if (!s.metadata.fromCache) primeira = false; // a 1ª resposta do servidor ainda é "o que já estava lá"
   }, (e) => console.warn("[Chamadas]", e?.code || e));
   window.__hfChamadas = uid; window.__hfChamadasParar = parar;
 }

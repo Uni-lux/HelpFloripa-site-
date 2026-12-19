@@ -3776,6 +3776,15 @@ chat da equipe).
   "recusada"); quem liga vê "Ocupado · em outra ligação", cartão/registro "Ocupado", para quem estava ocupado vira perdida e
   `pushChamadaPerdida` avisa (deploy da função). Fica de fora: resposta de reconexão atrasada aplicada a um pedido mais novo
   (janela pequena; resolver exigiria um número no pedido = regra nova).
+- **2ª revisão das ligações (19/12/2026, mesmo PR #302, sem regra nova):** relógio do aparelho adiantado (≥45 s = a
+  ligação NUNCA tocava; menos = tocava 3 s): a escuta (`includeMetadataChanges`, `primeira` até a 1ª resposta do servidor)
+  só usa a hora de criação para as chamadas que já estavam no banco, a que chega ao vivo toca 45 s (`receber(id, d, restante)`);
+  quem recebe grava "perdida" ao fim do toque (chamada "fantasma" de quem caiu não fica "chamando") e não corta quem está
+  atendendo; quem liga trata "perdida" do outro lado; fim avisado pelo canal direto (`avisarFim`, `{t:"fim"}` →
+  `ctx.aoFimRemoto`) e a tela fecha sem esperar o banco; câmera parada depois de virar com falha saía na frente (removida);
+  microfone que para (`ended`) é pedido de novo e trocado (`vigiarMic`, `AUDIO`); resposta rápida confere a conversa e diz se
+  não deu; sem internet avisa na hora e banco sem resposta desiste em 15 s com a gravação da fila cancelada logo atrás.
+  Teste `t-ligacao-revisao2.mjs` (30; 9 itens falham no código antigo).
 **ONDE PARAMOS (19/12/2026, fim do chat):** PRs #295, #296 e #297 mesclados (domínio fora da lista, abrir o e-mail no
 aplicativo, e-mails reorganizados e páginas de senha/confirmação numa tela só com o ícone ao lado do título). Domínio do
 Resend **verificado** e e-mails próprios chegando. **Falta ele:** publicar `functions:emailConta` de novo (a versão do #297,
