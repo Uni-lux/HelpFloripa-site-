@@ -3716,9 +3716,16 @@ chat da equipe).
   conta pela metade sobra). Junto: erro inesperado do cadastro nunca mostra texto cru em inglês (sem internet mostrava
   "Failed to get document because the client is offline."); `funcoes.js` trata "internal"/"Failed to fetch" como
   "Sem conexão com o servidor" (antes passava o "internal"); nome com < > { } recusado na tela e em functions/perfil.js
-  (precisa de deploy de `functions:perfil`).
+  (`emailConta` e `perfil` publicadas por ele em 19/12/2026, e o TTL de `email_limites.expiraEm` ligado).
   As outras 39 páginas ainda têm o script antigo (`window.top !== window.self`): **decidido por ele em 19/12/2026,
   fazer NO FINAL DO PROJETO** (etapa 7 da `_regras/LISTA-DO-QUE-FAZER.md`, com a lista, o jeito e a ordem). Não começar antes. GitHub Pages não manda cabeçalho frame-ancestors.
+**PARA O PRÓXIMO CHAT (19/12/2026, pedido dele):** etapa 1 do roteiro (`_regras/LISTA-DO-QUE-FAZER.md`) FECHADA:
+PR #293 mesclado (proteção contra quadro/injeção/redirect de golpe no login e no cadastro, e-mails próprios revisados),
+funções `emailConta` e `perfil` publicadas em 19/12 ("Deploy complete!") e TTL de `email_limites.expiraEm` ATIVO.
+PR #294 (só anotações) aberto. **Próximo: etapa 2 "Conferir o que está no ar"**, juntos, com duas contas (seguir a lista
+da etapa 2, um ponto por vez). Lembrar: as outras 39 páginas recebem a proteção SÓ NO FINAL (etapa 7); DMARC
+p=none → p=quarantine daqui a algumas semanas (tarefa dele); no Cloud Shell, os avisos EBADENGINE e as "23
+vulnerabilities" do npm são de dependências das funções, não travam o deploy (revisar numa manutenção).
 **AO COMEÇAR O PRÓXIMO CHAT (pedido dele em 13/11/2026): trazer logo de cara a listinha do que falta corrigir nas
 regras — `_regras/REGRAS-PENDENTES.md` (revisão completa das regras em 5 etapas, 12–13/11; prioridade: Flash "Amigos
 próximos"/"Ocultar de" só escondidos pelo app). Correções da revisão no PR #205 (partes 2, 3, 4, 6, 9, 10, 19, 20; 1053 testes).**
