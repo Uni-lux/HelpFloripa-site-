@@ -31,7 +31,9 @@ await A.ctx.unroute(/alertas\.html/);
 await p.evaluate(async () => {
   const c = await caches.open("hf-pag-1"); const k = (await c.keys()).find((x) => /\/index\.html$/.test(x.url));
   const r = await c.match(k); const tx = (await r.text()).replace("</body>", "<!-- versão velha --></body>");
-  await c.put(k, new Response(tx, { headers: r.headers })); sessionStorage.removeItem("hf-versao-avisada");
+  // cópia velha de verdade: o resumo guardado com ela é o da versão velha (não bate com o índice conferido)
+  const h = new Headers(r.headers); h.set("x-hf-hash", "velha0000000");
+  await c.put(k, new Response(tx, { headers: h })); sessionStorage.removeItem("hf-versao-avisada");
 });
 await p.goto(B + "index.html");
 await p.waitForSelector("#hfSemInternetV.on", { timeout: 15000 }).catch(() => {});

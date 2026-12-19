@@ -3834,6 +3834,21 @@ chat da equipe).
   App Check for EXIGIDO no Authentication, a conferência pelo servidor (e a horaCerta) param. Teste `t-entrar.mjs` (22).
   Logo para foto de perfil do Instagram/WhatsApp: `_divulgacao/perfil-ponte-1080.png` e `perfil-ponte-nome-1080.png`
   (1080×1080, da ponte oficial pelo gerar-ponte.py).
+- **Índice de versões do app (19/12/2026, etapa 1 do pedido "app com cópia de tudo e baixa só o que mudou", sem regra
+  nova):** `scripts/gerar-versoes-app.py` (roda sozinho no fim do `_testes/versoes.py`: **commitar o `app-versoes.json`
+  junto**) gera o índice com o resumo SHA-256 (12 letras) de cada página (40; fora 404, offline, admin, link, conta-acao,
+  cadastrar_usuarios, google*), do código sem ?v= (firebase.js, auth-guard.js) e das imagens usadas (≤300 KB). sw.js
+  `hf-app-7`: META `hf-meta-1` guarda o índice JÁ CONFERIDO (item só entra se o arquivo guardado tem o mesmo resumo do
+  servidor); `sincronizar(agora, economia)` no máximo de 10 em 10 min (`CONFERIR_MS`): sem mudança só o índice (304) e
+  nada mais; com mudança desce só a página/arquivo/imagem de resumo novo e, da página, só os ?v= novos. Página conferida
+  abre do aparelho sem ir à rede (navigation preload desligado); firebase.js conferido vem do aparelho (até 24 h).
+  Economia de dados/2G = só as 13 principais, sem imagens. Mensagens ao SW: `hf-sincronizar`, `hf-guardar-fotos` (só
+  links do Storage), `hf-estado-guardado` e `hf-apagar-copias` (MessageChannel). sem-internet.js `guardarApp` (pede a
+  conferência 4 s depois de carregar + `navigator.storage.persist()`). **Bug antigo corrigido:** as 7 versões do
+  vitrine.js (`?tipo=X&v=N`) apagavam umas às outras (`semV` em `guardar`). servidor-csp.mjs refaz o índice com o HTML
+  que ele serve (CSP trocado) e responde 304 com ETag; `nav.mjs` exporta `firebasePatch`. Teste `t-indice-app.mjs` (28);
+  `t-app-guardado`/`t-sw-rapido` atualizados. Próximas etapas: 2) mensagens baixadas em segundo plano (rascunho do
+  cache-msgs.js guardado), 3) menu/sino/Configurações sem internet + "Armazenamento e dados".
 **ONDE PARAMOS (19/12/2026, fim do chat):** PRs #295, #296 e #297 mesclados (domínio fora da lista, abrir o e-mail no
 aplicativo, e-mails reorganizados e páginas de senha/confirmação numa tela só com o ícone ao lado do título). Domínio do
 Resend **verificado** e e-mails próprios chegando. **Falta ele:** publicar `functions:emailConta` de novo (a versão do #297,

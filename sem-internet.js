@@ -8,10 +8,8 @@
 //   abrirem também sem internet mesmo que ainda não tenham sido abertas (só no Wi-Fi ou 4G sem "economia de dados").
 // =====================================================
 const ID = "hfSemInternet";
-// (16/12/2026) O service worker guarda o HTML e TODO o código de cada uma (só o que ainda não tem ou mudou de versão).
-const PRINCIPAIS = ["index.html", "rede.html", "feed.html", "mensagens.html", "usuarios.html", "mural.html", "notificacoes.html",
-  "configuracoes.html", "negocios.html", "alertas.html", "servicos.html", "delivery.html", "shopping.html", "imoveis.html",
-  "saude.html", "automotivo.html", "presentes.html", "social.html", "suporte.html", "ajuda.html"];
+// (19/12/2026) O service worker confere o índice de versões do site (app-versoes.json) no máximo de 10 em 10 minutos e
+// guarda TODAS as páginas com o código delas; depois só baixa o que mudou (sem mudança, nada desce).
 
 export const ehErroOffline = (e) => {
   const m = String(e?.message || e || "");
@@ -118,14 +116,13 @@ export function novaVersao() {
   requestAnimationFrame(() => el.classList.add("on"));
 }
 
-function guardarPrincipais() {
-  try {
-    const c = navigator.connection;
-    if (c && (c.saveData || /2g/.test(c.effectiveType || ""))) return;
-    if (sessionStorage.getItem("hf-guardou-paginas")) return;
-    sessionStorage.setItem("hf-guardou-paginas", "1");
-  } catch {}
-  navigator.serviceWorker?.ready.then((r) => r.active?.postMessage({ tipo: "hf-guardar-paginas", paginas: PRINCIPAIS })).catch(() => {});
+function guardarApp() {
+  let economia = false;
+  try { const c = navigator.connection; economia = !!(c && (c.saveData || /2g/.test(c.effectiveType || ""))); } catch {}
+  navigator.serviceWorker?.ready.then((r) => r.active?.postMessage({ tipo: "hf-sincronizar", economia })).catch(() => {});
+  // Pede ao navegador para não apagar o que foi guardado quando o aparelho fica com pouco espaço (no app instalado e em
+  // sites muito usados o Chrome aceita sem perguntar nada).
+  try { if (!sessionStorage.getItem("hf-persistir")) { sessionStorage.setItem("hf-persistir", "1"); navigator.storage?.persist?.().catch(() => {}); } } catch {}
 }
 
 export function ligarSemInternet() {
@@ -145,7 +142,7 @@ export function ligarSemInternet() {
   });
   if (document.body) agir(); else addEventListener("DOMContentLoaded", agir, { once: true });
   if (navigator.onLine !== false) {
-    const depois = () => setTimeout(guardarPrincipais, 4000);
+    const depois = () => setTimeout(guardarApp, 4000);
     if (document.readyState === "complete") depois(); else addEventListener("load", depois, { once: true });
   }
 }
