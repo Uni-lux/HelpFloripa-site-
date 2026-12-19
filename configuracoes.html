@@ -35,7 +35,7 @@
   <link rel="stylesheet" href="rede.css?v=136" />
   <script type="module" src="firebase.js"></script>
   <script type="module" src="auth-guard.js"></script>
-  <script type="module" src="configuracoes.js?v=231"></script>
+  <script type="module" src="configuracoes.js?v=232"></script>
 </head>
 <body>
   <header class="topo topo-app">
@@ -101,6 +101,11 @@
           <button type="button" class="cfg-item" id="cfgRestritos"><svg class="i"><use href="#i-restringir"/></svg><span class="txt">Contas restritas<small id="cfgRestritosTxt">Ninguém restrito</small></span><svg class="i s"><use href="#i-avancar"/></svg></button>
           <label class="cfg-item"><svg class="i"><use href="#i-sino"/></svg><span class="txt">Sons de notificação</span><span class="switch"><input type="checkbox" id="cfgSons" /><span></span></span></label>
           <button type="button" class="cfg-item" id="cfgNotifNavegador"><svg class="i"><use href="#i-sino"/></svg><span class="txt">Notificações no celular<small id="cfgNotifTxt"></small></span><svg class="i s"><use href="#i-avancar"/></svg></button>
+        </div>
+
+        <div class="cfg-bloco" id="dadosCfg">
+          <h2>Aplicativo e dados</h2>
+          <button type="button" class="cfg-item" id="cfgArmazenamento"><svg class="i"><use href="#i-salvo"/></svg><span class="txt">Armazenamento e dados<small id="cfgArmTxt">Guarda o app no aparelho para usar sem internet</small></span><svg class="i s"><use href="#i-avancar"/></svg></button>
         </div>
 
         <div class="cfg-bloco" id="alertasCfg">
@@ -211,6 +216,14 @@
         <p class="push-nota" id="pushAparelhos"></p>
       </div>
       <div class="folha-rodape"><button type="button" class="btn sec" id="pushTeste">Enviar um teste</button><button type="button" class="btn pri" data-fechar>Pronto</button></div>
+    </div>
+  </div>
+
+  <!-- Armazenamento e dados (dados-aparelho.js) -->
+  <div class="folha cheia" id="folhaArmazenamento" role="dialog" aria-modal="true" aria-labelledby="tArm">
+    <div class="folha-caixa">
+      <div class="folha-topo"><h2 id="tArm">Armazenamento e dados</h2><button type="button" class="icone-btn" data-fechar aria-label="Fechar"><svg class="i"><use href="#i-fechar"/></svg></button></div>
+      <div class="folha-corpo pad" id="armCorpo"></div>
     </div>
   </div>
 

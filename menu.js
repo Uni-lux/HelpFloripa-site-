@@ -295,13 +295,17 @@ async function pintarEquipe() {
     const fs = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
     const db = window.firebaseDb;
     const chave = "hf-equipe-" + u.uid;
-    let eh = null;
-    try { const c = JSON.parse(sessionStorage.getItem(chave) || "null"); if (c && Date.now() - c.em < 600000) eh = c.eh; } catch {}
+    // (19/12/2026) guardado no aparelho (não só na aba): sem internet a seção da equipe continua no menu, com a última
+    // contagem. Só mostra o atalho: o painel em si é protegido pelas regras do servidor.
+    let eh = null, guardado = null;
+    try { guardado = JSON.parse(localStorage.getItem(chave) || "null"); if (guardado && Date.now() - (guardado.ehEm || 0) < 600000) eh = guardado.eh; } catch {}
     if (eh === null) {
-      eh = (await fs.getDoc(fs.doc(db, "admins", u.uid))).exists();
-      try { sessionStorage.setItem(chave, JSON.stringify({ eh, em: Date.now() })); } catch {}
+      try { eh = (await fs.getDoc(fs.doc(db, "admins", u.uid))).exists(); }
+      catch (e) { if (guardado && Date.now() - (guardado.ehEm || 0) < 7 * 864e5) eh = guardado.eh; else throw e; }
+      guardado = { ...(guardado || {}), eh, ehEm: eh === guardado?.eh && navigator.onLine === false ? guardado.ehEm : Date.now() };
+      try { localStorage.setItem(chave, JSON.stringify(guardado)); } catch {}
     }
-    if (!eh) { secaoEquipe?.remove(); secaoEquipe = null; return; }
+    if (!eh) { secaoEquipe?.remove(); secaoEquipe = null; try { localStorage.removeItem(chave); } catch {} return; }
     if (!secaoEquipe) {
       const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
       secaoEquipe = el("nav", "gaveta-secao"); secaoEquipe.setAttribute("aria-label", "Equipe");
@@ -310,14 +314,17 @@ async function pintarEquipe() {
       if ((location.pathname.split("/").pop() || "") === "admin.html") a.setAttribute("aria-current", "page");
       const i = el("span", "ic"); i.style.setProperty("--c", "#7c5cff"); i.appendChild(iconeMenu("escudo"));
       const rot = el("span", "rot", "Painel da equipe");
-      const sub = el("small", null, "Conferindo pendências..."); sub.id = "gavetaPainelSub"; rot.appendChild(sub);
+      const sub = el("small", null, guardado?.texto ? guardado.texto : "Conferindo pendências..."); sub.id = "gavetaPainelSub"; rot.appendChild(sub);
       const b = el("b", "gaveta-badge"); b.id = "gavetaPainelBadge"; b.hidden = true;
       a.append(i, rot, b);
       secaoEquipe.appendChild(a);
       gaveta.insertBefore(secaoEquipe, $("gavetaAparencia"));
     }
     const contar = (col, valor) => fs.getCountFromServer(fs.query(fs.collection(db, col), fs.where("status", "==", valor))).then((s) => s.data().count).catch(() => null);
-    const [den, sup] = await Promise.all([contar("denuncias", "nova"), contar("suporte", "aberto")]);
+    let [den, sup] = navigator.onLine === false ? [null, null] : await Promise.all([contar("denuncias", "nova"), contar("suporte", "aberto")]);
+    // Sem internet (ou o servidor não respondeu): a última contagem guardada, com a hora.
+    const semResposta = den === null && sup === null;
+    if (semResposta && guardado?.cont) [den, sup] = guardado.cont;
     const total = (den || 0) + (sup || 0);
     const b = $("gavetaPainelBadge"), sub = $("gavetaPainelSub");
     b.hidden = !total; b.textContent = total > 99 ? "99+" : String(total);
@@ -325,6 +332,8 @@ async function pintarEquipe() {
     if (den) partes.push(`${den} ${den === 1 ? "denúncia nova" : "denúncias novas"}`);
     if (sup) partes.push(`${sup} ${sup === 1 ? "chamado aberto" : "chamados abertos"}`);
     sub.textContent = partes.length ? partes.join(" · ") : den === null && sup === null ? "Abrir o painel" : "Nada pendente";
+    if (!semResposta) { try { localStorage.setItem(chave, JSON.stringify({ ...guardado, eh, cont: [den, sup], texto: sub.textContent, em: Date.now() })); } catch {} }
+    else if (guardado?.cont) sub.textContent += navigator.onLine === false ? " · sem internet" : "";
     sub.classList.toggle("pend", !!total);
     $("gavetaPainel").setAttribute("aria-label", `Painel da equipe${partes.length ? ": " + partes.join(", ") : ""}`);
   } catch (e) { equipeContadaEm = 0; console.warn("[Menu] Equipe:", e?.code || e?.message); }

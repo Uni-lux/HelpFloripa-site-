@@ -341,15 +341,21 @@ function sincronizar(agora = false, economia = false) {
 async function conferirIndice(agora, economia) {
   const meta = await lerMeta();
   if (!agora && Date.now() - (meta.em || 0) < CONFERIR_MS) return { mudou: false };
+  // Pedido de alguém (agora = true): a tela que pediu sempre recebe a resposta, também "nada mudou" e "não deu".
+  const falhou = async (motivo) => { if (agora) await avisarTelas({ tipo: "hf-guardado", completo: !!meta.completo, bytes: 0, erro: motivo }); return { mudou: false, erro: motivo }; };
   let res;
-  try { res = await fetch(new URL("app-versoes.json", self.location.href).href, { cache: "no-cache" }); } catch { return { mudou: false, semRede: true }; }
-  if (!res.ok) return { mudou: false };
-  let novo; try { novo = await res.json(); } catch { return { mudou: false }; }
-  if (!novo || typeof novo.paginas !== "object") return { mudou: false };
+  try { res = await fetch(new URL("app-versoes.json", self.location.href).href, { cache: "no-cache" }); } catch { return falhou("sem-rede"); }
+  if (!res.ok) return falhou("servidor");
+  let novo; try { novo = await res.json(); } catch { return falhou("indice"); }
+  if (!novo || typeof novo.paginas !== "object") return falhou("indice");
   const c = self.navigator?.connection;
   const pouco = economia || !!(c && (c.saveData || /2g/.test(c.effectiveType || "")));
   // Nada mudou desde a última conferência completa: só anota a hora (o servidor respondeu 304, nada desceu).
-  if (novo.v && novo.v === meta.v && meta.completo && !pouco) { await gravarMeta({ ...meta, em: Date.now() }); return { mudou: false }; }
+  if (novo.v && novo.v === meta.v && meta.completo && !pouco) {
+    await gravarMeta({ ...meta, em: Date.now() });
+    if (agora) await avisarTelas({ tipo: "hf-guardado", completo: true, bytes: 0 });
+    return { mudou: false };
+  }
   const conf = { paginas: {}, arquivos: {}, imagens: {} };
   let bytes = 0, mudaram = [], faltou = 0;
   const base = self.location.href;

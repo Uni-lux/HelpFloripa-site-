@@ -14,6 +14,7 @@ import { MOTIVOS_DESATIVAR, desativarConta, pedirExclusao, reautenticar, provedo
 import { camposEndereco, textoCidade } from "./endereco.js?v=1";
 import { salvarPerfil, emailDaConta } from "./funcoes.js?v=8";
 import { senhaForte, primeiroProblema, ligarSenhaForte } from "./senha-forte.js?v=1";
+import { montarArmazenamento, resumoLinha, CSS_ARMAZENAMENTO } from "./dados-aparelho.js?v=1";
 import { lerModoDuo, montarModoDuo, valorDuo, textoModoDuo, salvarModoDuo } from "./duo-modo.js?v=12";
 
 function pintarConfig() {
@@ -283,6 +284,16 @@ function pintarPush() {
   pintarConfig();
 }
 $("cfgNotifNavegador").addEventListener("click", () => { pintarPush(); abrirFolha("folhaPush"); });
+// Armazenamento e dados: o que está guardado no aparelho para funcionar sem internet (dados-aparelho.js).
+{
+  const st = document.createElement("style"); st.textContent = CSS_ARMAZENAMENTO; document.head.appendChild(st);
+  const linha = () => { if (eu?.uid) resumoLinha(eu.uid).then((t) => { $("cfgArmTxt").textContent = t; }).catch(() => {}); };
+  setTimeout(linha, 1500);
+  $("cfgArmazenamento").addEventListener("click", () => {
+    abrirFolha("folhaArmazenamento");
+    montarArmazenamento($("armCorpo"), eu?.uid, { confirmar: confirmarHF, aviso: toast }).finally(linha);
+  });
+}
 $("pushEste").addEventListener("change", async () => {
   const quer = $("pushEste").checked;
   $("pushEste").disabled = true;

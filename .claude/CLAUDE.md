@@ -3860,6 +3860,18 @@ chat da equipe).
   por conversa, 400 conversas, teto `MAX_BYTES` 20 MB por conversa (saem as mais antigas, `temMais`), índice no
   localStorage `hf-msgs-ultima-<uid>` (`ultimasGuardadas`), `guardarAgora`, `resumoGuardado`, `apagarTudo`.
   Teste `t-msgs-sinc.mjs` (12).
+- **Sem internet: menu, sino, Configurações + "Armazenamento e dados" (19/12/2026, etapa 3 do mesmo pedido, sem regra
+  nova):** medido offline com SW: menu lateral, Configurações, perfil, notificações, Mensagens (lista e conversa), Notas,
+  Meus negócios, Suporte e Help já abriam pelo cache do Firebase. Corrigido: "Painel da equipe" do menu (menu.js) guarda
+  em `localStorage hf-equipe-<uid>` {eh, ehEm, cont, texto} (equipe conferida a cada 10 min, vale 7 dias sem internet);
+  mostra a última contagem na hora (não fica em "Conferindo pendências...") e, sem internet, "· sem internet".
+  `dados-aparelho.js` (`montarArmazenamento`, `resumoLinha`, `estadoAparelho`, `tamanho`, `haQuanto`, `CSS_ARMAZENAMENTO`):
+  Configurações → Aplicativo e dados → "Armazenamento e dados" (`#folhaArmazenamento`): situação (tudo guardado /
+  guardando / desligado), páginas N de 40, mensagens e conversas baixadas, fotos e áudios, espaço usado
+  (`storage.estimate`), proteção contra limpeza (`storage.persisted`), "Conferir atualizações agora" (o SW agora sempre
+  responde `hf-guardado` a um pedido com agora=true, também "nada mudou"/"sem rede") e "Apagar as cópias deste aparelho"
+  (pergunta; SW `hf-apagar-copias` + `apagarTudo` das mensagens). Teste `t-armazenamento.mjs` (16). `t-menu-nacional` e
+  `t-sino` já falhavam no main (testes antigos: botão do menu e sino mudaram de lugar).
 **ONDE PARAMOS (19/12/2026, fim do chat):** PRs #295, #296 e #297 mesclados (domínio fora da lista, abrir o e-mail no
 aplicativo, e-mails reorganizados e páginas de senha/confirmação numa tela só com o ícone ao lado do título). Domínio do
 Resend **verificado** e e-mails próprios chegando. **Falta ele:** publicar `functions:emailConta` de novo (a versão do #297,
