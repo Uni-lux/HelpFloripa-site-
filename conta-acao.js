@@ -36,7 +36,7 @@ function mostrar(id) { ["telaCarregando", "telaSenha", "telaResultado"].forEach(
 function resultado({ tipo = "ok", titulo, texto, botoes = [] }) {
   const ic = $("resIcone"); ic.className = "acao-icone " + tipo; ic.innerHTML = ICONE[tipo] || ICONE.ok;
   $("resTitulo").textContent = titulo; $("resTexto").textContent = texto;
-  $("resBotoes").replaceChildren(...botoes.map(([rotulo, href, sec]) => { const a = document.createElement("a"); a.className = "botao" + (sec ? " sec" : ""); a.href = href; a.textContent = rotulo; return a; }));
+  $("resBotoes").replaceChildren(...botoes.map(([rotulo, href, sec]) => { const a = document.createElement("a"); a.className = "botao " + (sec ? "contorno" : "principal"); a.href = href; a.textContent = rotulo; return a; }));
   mostrar("telaResultado");
   document.title = titulo + " | Help Floripa";
   $("resTitulo").focus?.();
@@ -66,15 +66,25 @@ function aviso(texto, tipo = "erro") { const el = $("avisoAcao"); el.hidden = !t
       return;
     }
     $("emailConta").textContent = email;
+    $("contaInicial").textContent = (email.match(/[a-z0-9]/i)?.[0] || "?").toUpperCase();
     mostrar("telaSenha");
     $("senha").focus();
     const regras = ligarSenhaForte({ campo: $("senha"), lista: $("senhaRegras"), dados: { email } });
+    // As duas senhas: diz se combinam enquanto a pessoa digita a segunda.
+    const conferir = () => {
+      const s1 = $("senha").value, s2 = $("senha2").value, el = $("senha2Status");
+      if (!s2) { el.textContent = ""; el.className = "ajuda"; return; }
+      const igual = s1 === s2;
+      el.textContent = igual ? "As senhas são iguais." : (s2.length >= s1.length ? "As senhas não são iguais." : "");
+      el.className = "ajuda " + (igual ? "ok" : "erro");
+    };
+    $("senha").addEventListener("input", conferir); $("senha2").addEventListener("input", conferir);
     $("formNova").addEventListener("submit", async (e) => {
       e.preventDefault();
       const s1 = $("senha").value, s2 = $("senha2").value;
       if (!senhaForte(s1, { email })) { regras.mostrarFaltas(); aviso(primeiroProblema(s1, { email })); $("senha").focus(); return; }
       if (s1 !== s2) { aviso("As duas senhas não são iguais. Digite de novo."); $("senha2").focus(); return; }
-      const b = $("salvar"); b.disabled = true; b.textContent = "Salvando...";
+      const b = $("salvar"); b.disabled = true; b.classList.add("carregando"); b.setAttribute("aria-label", "Salvando");
       aviso("");
       try {
         await A.confirmPasswordReset(auth, codigo, s1);
@@ -82,7 +92,7 @@ function aviso(texto, tipo = "erro") { const el = $("avisoAcao"); el.hidden = !t
         resultado({ titulo: "Senha nova salva", texto: "Pronto! Agora é só entrar com o seu e-mail e a senha nova. Se você estava conectado em outro aparelho, entre de novo por lá também.",
           botoes: [["Entrar com a senha nova", `login.html?email=${encodeURIComponent(email)}${destino ? "&continuar=" + encodeURIComponent(destino) : ""}`]] });
       } catch (err) {
-        b.disabled = false; b.textContent = "Salvar senha nova";
+        b.disabled = false; b.classList.remove("carregando"); b.removeAttribute("aria-label");
         if (vencido(err.code)) linkRuim("O link venceu enquanto você criava a senha. Peça outro: chega em alguns minutos.", ["Pedir um link novo", `recuperar-senha.html?email=${encodeURIComponent(email)}`]);
         else aviso(err.code === "auth/weak-password" ? "Senha fraca. Siga os requisitos da lista embaixo da senha." : mensagemErro(err.code));
       }

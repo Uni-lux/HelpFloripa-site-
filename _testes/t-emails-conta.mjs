@@ -5,6 +5,8 @@
 // Uso: FUNCOES=1 ./emulador.sh + node servidor-csp.mjs + node email-falso.mjs; node t-emails-conta.mjs (roda o seed antes e depois).
 import { execSync } from "node:child_process";
 import { navegador, entrar } from "./nav.mjs";
+// O e-mail vai com espaços invisíveis (&#8203;) no endereço, para o Gmail não pintar de link azul.
+const limpo = (h) => String(h || "").replace(/&#8203;/g, "");
 let falhas = 0; const ok = (c, t) => { console.log(c ? "  ✔" : "  ✘", t); if (!c) falhas++; };
 const BASE = "http://127.0.0.1:5057/", AUTH = "http://127.0.0.1:9099", RS = "http://127.0.0.1:5097";
 const emails = async () => (await fetch(RS + "/__emails")).json();
@@ -85,11 +87,11 @@ const ligar = (ctx) => ctx.addInitScript(() => { window.__hfEmailsProprios = tru
   await p.fill("#emailNovo", "bruno.novo@teste.com"); await p.fill("#emailSenha", "teste123");
   await p.click("#emailSalvar");
   const m = await esperarEmail("bruno.novo@teste.com");
-  ok(m?.subject === "Confirme o novo e-mail da sua conta Help Floripa" && /bruno\.novo@teste\.com/.test(m?.html || ""), "troca: e-mail vai para o endereço NOVO");
+  ok(m?.subject === "Confirme o novo e-mail da sua conta Help Floripa" && /bruno\.novo@teste\.com/.test(limpo(m?.html)), "troca: e-mail vai para o endereço NOVO");
   const link = linkDe(m || { html: "" });
   ok(!!link && /mode=verifyAndChangeEmail/.test(link), "link da troca abre a página do site");
   const av = await esperarEmail("bruno@teste.com");
-  ok(av?.subject === "Pediram para trocar o e-mail da sua conta Help Floripa" && /b\*\*\*o@teste\.com/.test(av?.html || "") && !/bruno\.novo@/.test(av?.html || ""), "aviso para o e-mail ANTIGO no pedido, com o novo escondido (b***o@)");
+  ok(av?.subject === "Pediram para trocar o e-mail da sua conta Help Floripa" && /b\*\*\*o@teste\.com/.test(limpo(av?.html)) && !/bruno\.novo@/.test(limpo(av?.html)), "aviso para o e-mail ANTIGO no pedido, com o novo escondido (b***o@)");
   ok(/mode=resetPassword/.test(linkDe(av || { html: "" }) || ""), "aviso traz o botão para trocar a senha");
   const q = await ctx.newPage(); await q.goto(link); await q.waitForTimeout(3000);
   const r = await fetch(`${AUTH}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=x`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: "bruno.novo@teste.com", password: "teste123", returnSecureToken: true }) }).then((x) => x.json());

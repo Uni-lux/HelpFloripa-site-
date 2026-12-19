@@ -85,6 +85,8 @@ export function continuarPara(base, pagina) {
 
 // ---------- textos ----------
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+// E-mail escrito no texto sem virar link azul no Gmail (espaço invisível antes do "@" e de cada ponto).
+export const semLink = (v) => esc(v).replace(/@/g, "&#8203;@").replace(/\./g, "&#8203;.");
 // Só o primeiro nome e só letras: o nome é escrito pela pessoa e o e-mail vai sair do domínio do Help Floripa
 // (nada de "www.golpe.com", números ou símbolos no "Olá, ...").
 export function primeiroNome(nome) {
@@ -120,6 +122,10 @@ const COR = { fundo: "#000000", painel: "#111111", caixa: "#0a0f12", borda: "#1f
 const FONTE = "font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 
 // "18/12/2026 às 19:20 (horário de Brasília)"
+export function quandoCurto(agora = Date.now()) {
+  const f = (o) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", ...o }).format(new Date(agora));
+  return `${f({ day: "2-digit", month: "2-digit", year: "numeric" })} às ${f({ hour: "2-digit", minute: "2-digit", hour12: false })}`;
+}
 export function quandoBR(agora = Date.now()) {
   const f = (o) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", ...o }).format(new Date(agora));
   return `${f({ day: "2-digit", month: "2-digit", year: "numeric" })} às ${f({ hour: "2-digit", minute: "2-digit", hour12: false })} (horário de Brasília)`;
@@ -128,17 +134,19 @@ export function quandoBR(agora = Date.now()) {
 function moldura({ base = SITE, titulo, previa, etiqueta, chamada, ola, paragrafos, detalhes = [], antesDoBotao = [], botao, link, nota, lista, alerta, motivo }) {
   const P = (t) => `<p style="margin:0 0 16px;font-size:15px;line-height:1.65;color:${COR.suave}">${t}</p>`;
   const caixa = (dentro, extra = "") => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 22px"><tr><td bgcolor="${COR.caixa}" style="background:${COR.caixa};border:1px solid ${COR.borda};border-radius:14px;padding:16px 18px;${extra}">${dentro}</td></tr></table>`;
-  const det = detalhes.length ? caixa(detalhes.map(([r, v], i) =>
+  // Dados do pedido um embaixo do outro (rótulo pequeno em cima, valor embaixo): lado a lado, no celular, o rótulo e o valor
+  // quebravam em várias linhas. O e-mail vai com um espaço invisível antes do ponto para o Gmail não pintar de link azul.
+  const det = detalhes.length ? caixa(detalhes.map(([r, v, sub], i) =>
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"${i ? ` style="border-top:1px solid ${COR.borda}"` : ""}><tr>
-<td style="padding:${i ? "10px" : "0"} 0 ${i < detalhes.length - 1 ? "10px" : "0"};font-size:12px;letter-spacing:.5px;text-transform:uppercase;color:${COR.apagado};white-space:nowrap;vertical-align:top;width:38%">${esc(r)}</td>
-<td style="padding:${i ? "10px" : "0"} 0 ${i < detalhes.length - 1 ? "10px" : "0"};font-size:14px;line-height:1.45;color:${COR.texto};font-weight:600;text-align:right;word-break:break-word">${esc(v)}</td></tr></table>`).join("")) : "";
+<td style="padding:${i ? "12px" : "0"} 0 ${i < detalhes.length - 1 ? "12px" : "0"}"><p style="margin:0 0 4px;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:${COR.apagado}">${esc(r)}</p>
+<p style="margin:0;font-size:15px;line-height:1.45;color:${COR.texto};font-weight:600;word-break:break-word"><span style="color:${COR.texto};text-decoration:none">${/@/.test(v) ? semLink(v) : esc(v)}</span>${sub ? `<span style="font-weight:400;color:${COR.apagado};font-size:13px"> &middot; ${esc(sub)}</span>` : ""}</p></td></tr></table>`).join(""), "padding:14px 18px;") : "";
   const blocos = (lst) => lst.map((b) => caixa(`<p style="margin:0 0 6px;font-size:14px;font-weight:700;color:${b.cor || COR.texto}">${esc(b.titulo)}</p><p style="margin:0;font-size:14px;line-height:1.6;color:${COR.suave}">${b.texto}</p>`, b.destaque ? `border-left:3px solid ${b.destaque};` : "")).join("");
   const lis = lista ? `<p style="margin:4px 0 12px;font-size:14px;font-weight:700;color:${COR.texto}">${esc(lista.titulo)}</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 22px">${lista.itens.map((t, i) => `<tr>
 <td width="30" style="vertical-align:top;padding:0 0 10px"><div style="width:22px;height:22px;line-height:22px;border-radius:11px;border:1px solid ${COR.ciano};color:${COR.ciano};font-size:12px;font-weight:700;text-align:center">${lista.numeros ? i + 1 : "&#10003;"}</div></td>
 <td style="vertical-align:top;padding:2px 0 10px;font-size:14px;line-height:1.55;color:${COR.suave}">${t}</td></tr>`).join("")}</table>` : "";
   const ano = new Date().getFullYear();
-  const rodLink = (t, u) => `<a href="${base}/${u}" style="color:#9aa7b0;text-decoration:none">${t}</a>`;
+  const rodLink = (t, u) => `<a href="${base}/${u}" style="color:#9aa7b0;text-decoration:none;font-weight:600">${t}</a>`;
   return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark"><title>${esc(titulo)}</title>
 <style>:root{color-scheme:dark;supported-color-schemes:dark}body{margin:0;padding:0}a{color:${COR.ciano}}@media (max-width:520px){.hf-pad{padding:26px 20px!important}.hf-h1{font-size:22px!important}}</style></head>
@@ -155,9 +163,9 @@ function moldura({ base = SITE, titulo, previa, etiqueta, chamada, ola, paragraf
 <p style="margin:0 0 12px;font-size:16px;font-weight:600;color:${COR.texto}">${esc(ola)}</p>
 ${paragrafos.map(P).join("")}
 ${det}${blocos(antesDoBotao)}
-<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:4px 0 12px"><tr><td align="center" bgcolor="${COR.ciano}" style="border-radius:12px;background:${COR.ciano}">
-<a href="${esc(link)}" style="display:inline-block;padding:15px 34px;font-size:16px;font-weight:700;color:#00141d;text-decoration:none;border-radius:12px;${FONTE}">${esc(botao)} &rarr;</a></td></tr></table>
-${nota ? `<p style="margin:0 0 24px;font-size:12px;line-height:1.5;color:${COR.apagado}">${esc(nota)}</p>` : `<div style="height:12px;line-height:12px;font-size:0">&nbsp;</div>`}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:4px 0 12px"><tr><td align="center" bgcolor="${COR.ciano}" style="border-radius:12px;background:${COR.ciano}">
+<a href="${esc(link)}" style="display:block;padding:16px 20px;text-align:center;font-size:16px;font-weight:700;color:#00141d;text-decoration:none;border-radius:12px;${FONTE}">${esc(botao)} &rarr;</a></td></tr></table>
+${nota ? `<p style="margin:0 0 24px;font-size:12px;line-height:1.5;color:${COR.apagado};text-align:center">${esc(nota)}</p>` : `<div style="height:12px;line-height:12px;font-size:0">&nbsp;</div>`}
 ${lis}${alerta ? blocos([alerta]) : ""}
 <p style="margin:0;font-size:12px;line-height:1.55;color:${COR.apagado}">O botão não abriu? <a href="${esc(link)}" style="color:${COR.ciano};text-decoration:underline">Toque aqui para abrir pelo link</a>.</p>
 </td></tr>
@@ -165,16 +173,17 @@ ${lis}${alerta ? blocos([alerta]) : ""}
 <p style="margin:0;font-size:13px;line-height:1.55;color:${COR.suave}"><b style="color:${COR.texto}">A equipe do Help Floripa nunca pede a sua senha</b> por mensagem, e-mail ou telefone. Na dúvida, entre pelo site digitando <b style="color:${COR.texto}">helpfloripa.com.br</b>.</p>
 </td></tr></table></td></tr>
 <tr><td align="center" style="padding:24px 16px 0;font-size:12px;line-height:1.7;color:${COR.apagado}">
-<p style="margin:0 0 10px">${rodLink("Central de Ajuda", "ajuda.html")} &nbsp;·&nbsp; ${rodLink("Segurança", "seguranca.html")} &nbsp;·&nbsp; ${rodLink("Privacidade", "privacidade.html")} &nbsp;·&nbsp; ${rodLink("Termos", "termos.html")}</p>
-<p style="margin:0 0 10px">${motivo}</p>
-<p style="margin:0 0 10px">E-mail automático, não responda. Para falar com a equipe, use o ${rodLink("Suporte", "suporte.html")} no site.</p>
-<p style="margin:0;color:#56646d">&copy; ${ano} Help Floripa &middot; Tudo que você precisa em um só&nbsp;lugar</p>
+<p style="margin:0 0 16px;white-space:nowrap">${rodLink("Ajuda", "ajuda.html")}<span style="color:#3d4a52">&nbsp;&nbsp;·&nbsp;&nbsp;</span>${rodLink("Segurança", "seguranca.html")}<span style="color:#3d4a52">&nbsp;&nbsp;·&nbsp;&nbsp;</span>${rodLink("Privacidade", "privacidade.html")}<span style="color:#3d4a52">&nbsp;&nbsp;·&nbsp;&nbsp;</span>${rodLink("Termos", "termos.html")}</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:420px;margin:0 auto 14px"><tr><td style="border-top:1px solid ${COR.borda};font-size:0;line-height:0;height:1px">&nbsp;</td></tr></table>
+<p style="margin:0 0 8px">${motivo}</p>
+<p style="margin:0 0 14px">E-mail automático, não responda. Para falar com a equipe, use o ${rodLink("Suporte", "suporte.html")} no site.</p>
+<p style="margin:0;color:#56646d">&copy; ${ano} Help Floripa<br>Tudo que você precisa em um só&nbsp;lugar</p>
 </td></tr></table></td></tr></table></body></html>`;
 }
 
 const DICAS_SENHA = { titulo: "Dicas para uma senha forte", itens: ["Use 8 caracteres ou mais, com letras maiúsculas e minúsculas.", "Misture números e símbolos.", "Não repita a senha de outro site e não use seu nome ou data de nascimento."] };
 
-export function textoEmail(tipo, { nome, email, novo, link, quando = quandoBR(), base = SITE }) {
+export function textoEmail(tipo, { nome, email, novo, link, quando = quandoBR(), curto = quando.replace(/ \(horário de Brasília\)$/, ""), base = SITE }) {
   const n = primeiroNome(nome), ola = n ? `Olá, ${n}!` : "Olá!";
   const rodape = (t) => `${ola}\n\n${t}\n\nA equipe do Help Floripa nunca pede a sua senha por mensagem, e-mail ou telefone.\n\nHelp Floripa · helpfloripa.com.br\nE-mail automático, não responda. Para falar com a equipe, use o Suporte no site.`;
   if (tipo === "senha") {
@@ -184,10 +193,10 @@ export function textoEmail(tipo, { nome, email, novo, link, quando = quandoBR(),
       html: moldura({ base, titulo: assunto, previa: "Toque no botão para escolher uma senha nova. O link vale por 1 hora.", etiqueta: "Segurança da conta",
         chamada: "Crie uma senha nova", ola, link, botao: "Criar senha nova", nota: "O link vale por 1 hora e só pode ser usado uma vez.",
         paragrafos: ["Recebemos um pedido para criar uma senha nova para a sua conta. Toque no botão abaixo e escolha uma senha que você ainda não usou."],
-        detalhes: [["Conta", email], ["Pedido em", quando], ["Validade", "1 hora · uso único"]],
+        detalhes: [["Conta", email], ["Pedido em", curto, "horário de Brasília"], ["Validade", "1 hora", "uso único"]],
         lista: DICAS_SENHA,
         alerta: { titulo: "Não foi você?", texto: "Pode ignorar este e-mail: sua senha continua a mesma e ninguém entra na sua conta sem ela. Se receber vários destes sem ter pedido, abra um chamado no Suporte.", destaque: COR.ciano },
-        motivo: `Você recebeu este e-mail porque pediram uma senha nova para ${esc(email)} no Help Floripa.` }),
+        motivo: `Você recebeu este e-mail porque pediram uma senha nova para ${semLink(email)} no Help Floripa.` }),
       texto: rodape(`Recebemos um pedido para criar uma senha nova para a conta ${email} (${quando}).\n\nAbra o link para criar a senha nova (vale por 1 hora e só pode ser usado uma vez):\n${link}\n\nNão foi você? Ignore este e-mail: sua senha continua a mesma.`)
     };
   }
@@ -198,10 +207,10 @@ export function textoEmail(tipo, { nome, email, novo, link, quando = quandoBR(),
       html: moldura({ base, titulo: assunto, previa: "Falta só um passo para começar a usar o Help Floripa.", etiqueta: "Boas-vindas",
         chamada: "Confirme seu e-mail", ola, link, botao: "Confirmar meu e-mail", nota: "Se o link expirar, peça outro na tela de confirmação do site.",
         paragrafos: ["Que bom ter você no Help Floripa! Falta só um passo: confirmar que este e-mail é seu."],
-        detalhes: [["E-mail", email], ["Pedido em", quando]],
+        detalhes: [["E-mail", email], ["Pedido em", curto, "horário de Brasília"]],
         lista: { titulo: "Com o e-mail confirmado, você pode", itens: ["Conversar com profissionais e negócios pelo chat.", "Pedir orçamentos, fazer pedidos e avaliar atendimentos.", "Criar o perfil do seu negócio e anunciar."] },
         alerta: { titulo: "Não criou uma conta?", texto: "Ignore este e-mail. Sem a confirmação, ninguém usa uma conta com este endereço.", destaque: COR.ciano },
-        motivo: `Você recebeu este e-mail porque ${esc(email)} foi usado para criar uma conta no Help Floripa.` }),
+        motivo: `Você recebeu este e-mail porque ${semLink(email)} foi usado para criar uma conta no Help Floripa.` }),
       texto: rodape(`Falta só um passo: confirme que ${email} é o seu e-mail abrindo o link:\n${link}\n\nNão criou uma conta no Help Floripa? Ignore este e-mail.`)
     };
   }
@@ -212,10 +221,10 @@ export function textoEmail(tipo, { nome, email, novo, link, quando = quandoBR(),
       html: moldura({ base, titulo: assunto, previa: "A troca só acontece quando você confirmar.", etiqueta: "Alteração de e-mail",
         chamada: "Confirme seu novo e-mail", ola, link, botao: "Confirmar o novo e-mail",
         paragrafos: ["Você pediu para que a sua conta passe a usar este endereço. A troca só acontece quando você tocar no botão abaixo."],
-        detalhes: [["E-mail novo", novo], ["Pedido em", quando]],
+        detalhes: [["E-mail novo", novo], ["Pedido em", curto, "horário de Brasília"]],
         lista: { numeros: true, titulo: "Depois de confirmar", itens: ["Entre no Help Floripa com o e-mail novo.", "Sua senha continua a mesma.", "O e-mail antigo recebe um aviso da troca."] },
         alerta: { titulo: "Não foi você?", texto: "Ignore este e-mail: nada muda na conta.", destaque: COR.ciano },
-        motivo: `Você recebeu este e-mail porque pediram para trocar o e-mail de uma conta do Help Floripa para ${esc(novo)}.` }),
+        motivo: `Você recebeu este e-mail porque pediram para trocar o e-mail de uma conta do Help Floripa para ${semLink(novo)}.` }),
       texto: rodape(`Você pediu para trocar o e-mail da sua conta para ${novo} (${quando}).\nA troca só acontece ao abrir o link:\n${link}\n\nDepois, entre com o e-mail novo e a mesma senha.\nNão foi você? Ignore este e-mail.`)
     };
   }
@@ -227,12 +236,12 @@ export function textoEmail(tipo, { nome, email, novo, link, quando = quandoBR(),
       html: moldura({ base, titulo: assunto, previa: "Se não foi você, troque sua senha agora.", etiqueta: "Alerta de segurança",
         chamada: "Pediram para trocar o e-mail da sua conta", ola, link, botao: "Trocar minha senha", nota: "O link vale por 1 hora e só pode ser usado uma vez.",
         paragrafos: ["Alguém conectado à sua conta pediu para trocar o e-mail de acesso. Por segurança, avisamos o e-mail atual."],
-        detalhes: [["E-mail atual", email], ["E-mail novo", mascara], ["Pedido em", quando]],
+        detalhes: [["E-mail atual", email], ["E-mail novo", mascara], ["Pedido em", curto, "horário de Brasília"]],
         antesDoBotao: [
           { titulo: "Foi você?", texto: "Está tudo certo. A troca só acontece quando o link enviado ao e-mail novo for aberto.", destaque: "#2fbf71" },
           { titulo: "Não foi você?", texto: "Troque sua senha agora pelo botão abaixo e abra um chamado no Suporte. Se a troca acontecer mesmo assim, você ainda recebe um e-mail para desfazer.", destaque: "#f5b301", cor: "#ffd166" }
         ],
-        motivo: `Você recebeu este e-mail porque é o endereço atual de uma conta do Help Floripa (${esc(email)}).` }),
+        motivo: `Você recebeu este e-mail porque é o endereço atual de uma conta do Help Floripa (${semLink(email)}).` }),
       texto: rodape(`Alguém conectado à sua conta pediu para trocar o e-mail de ${email} para ${mascara} (${quando}).\n\nFoi você? Está tudo certo.\nNÃO foi você? Troque sua senha agora:\n${link}\ne abra um chamado no Suporte do Help Floripa.`)
     };
   }

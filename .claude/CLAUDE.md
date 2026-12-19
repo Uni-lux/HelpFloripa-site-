@@ -3733,6 +3733,19 @@ chat da equipe).
   `barrar` (emails-conta.js) agora registra quando o limite manda o e-mail do Firebase. Teste `t-abrir-email.mjs` (11).
   Foto do remetente no Gmail (a bolinha "H"): só com BIMI (DMARC quarantine/reject + logo SVG + certificado VMC/CMC pago)
   ou conta Google em noreply@ com foto (precisa receber e-mail nesse endereço) — explicado a ele, nada feito.
+- **E-mails e página da senha nova reorganizados (19/12/2026, PR depois do #296, sem regra nova; `emailConta` precisa de deploy):**
+  prints dele. Domínio do Resend estava "Não iniciado" (a nota de 18/12 dizia verificado, não estava): ele acertou o DNS e ficou
+  **Verificado em 19/12/2026 01:26**; o 1º e-mail próprio chegou. E-mail (`moldura` em functions/emails-conta.js, vale para os 4
+  modelos): dados do pedido empilhados (rótulo em cima, valor embaixo, `[rótulo, valor, complemento]`, "Pedido em" = `curto` +
+  "horário de Brasília"), e-mail sem virar link azul (`semLink`: &#8203; antes do @ e dos pontos — testes usam `limpo()`), botão
+  largo, nota centralizada, rodapé "Ajuda · Segurança · Privacidade · Termos" numa linha só + divisória + motivo + ©.
+  **conta-acao.html = UMA TELA SÓ** (pedido dele: "por que tela dupla?"; `.acesso.uma-tela`, sem a coluna da marca, no
+  computador cartão centralizado `.cartao-acesso` com borda), no padrão do "Esqueceu a senha?": ícone da chave, `.conta-chip`
+  (inicial + e-mail), campos `.caixa-ic` com cadeado, regras no `.cad-regras`, "As senhas são iguais" ao vivo (`#senha2Status`),
+  `.botao.principal` com rodinha, resultado com ícone centralizado, `.acesso-rodape`. Rodapé da coluna da marca das outras páginas
+  de acesso com pontos e © embaixo. Ele viu a página em 2 colunas no celular: provável "Site para computador" na aba do Gmail.
+  Foto do remetente no Gmail: só com BIMI ou conta Google no noreply@ (explicado, nada feito). As outras páginas de acesso (login,
+  cadastro, recuperar, verificar, conta) ainda têm as 2 colunas no computador — perguntar se ficam com uma tela só também.
 **PARA O PRÓXIMO CHAT (19/12/2026, pedido dele):** etapa 1 do roteiro (`_regras/LISTA-DO-QUE-FAZER.md`) FECHADA:
 PR #293 mesclado (proteção contra quadro/injeção/redirect de golpe no login e no cadastro, e-mails próprios revisados),
 funções `emailConta` e `perfil` publicadas em 19/12 ("Deploy complete!") e TTL de `email_limites.expiraEm` ATIVO.

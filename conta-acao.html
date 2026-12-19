@@ -33,64 +33,48 @@
       document.documentElement.dataset.theme = escuro ? "dark" : "light";
     })();
   </script>
-  <link rel="stylesheet" href="acesso.css?v=13" />
+  <link rel="stylesheet" href="acesso.css?v=14" />
   <script type="module" src="firebase.js"></script>
-  <script type="module" src="conta-acao.js?v=6"></script>
+  <script type="module" src="conta-acao.js?v=7"></script>
 </head>
 <body>
-  <div class="acesso">
-    <aside class="acesso-marca" aria-label="Help Floripa">
-      <a class="marca-hf na-coluna" href="index.html" aria-label="Help Floripa - Início"><span class="mh-ponte" aria-hidden="true"><i class="est"></i><i class="ond"></i></span><span class="mh-txt"><span class="mh-nome">HELP <b>FLORIPA</b></span></span></a>
-      <div>
-        <h2>Sua conta <span>em segurança</span></h2>
-        <p>Confirmação de e-mail, senha nova e proteção da conta do Help Floripa.</p>
-        <ul>
-          <li><span class="ic"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span>O link vale por pouco tempo e serve uma vez só</li>
-          <li><span class="ic"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 017 0v2.5"/></svg></span>Sua senha antiga para de funcionar na hora</li>
-          <li><span class="ic"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7.5 3v5.5c0 4.5-3.2 8-7.5 9.5-4.3-1.5-7.5-5-7.5-9.5V6z"/><path d="M8.8 12l2.2 2.2 4.2-4.4"/></svg></span>Ninguém da equipe pede a sua senha</li>
-          <li><span class="ic"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 11.6c0 4.3-3.8 7.6-8.5 7.6-1.2 0-2.3-.2-3.3-.6L4 20l1.2-3.6c-1.1-1.3-1.7-3-1.7-4.8C3.5 7.4 7.3 4 12 4s8.5 3.4 8.5 7.6z"/></svg></span>Sem acesso ao e-mail? O suporte ajuda</li>
-        </ul>
-      </div>
-      <nav class="rodape" aria-label="Links"><a href="sobre.html">Sobre</a><a href="ajuda.html">Ajuda</a><a href="contato.html#acesso">Não consigo entrar</a><a href="termos.html">Termos</a><a href="privacidade.html">Privacidade</a><span>© <span data-ano>2026</span> Help Floripa</span></nav>
-    </aside>
+  <div class="acesso uma-tela">
     <div class="acesso-lado">
       <header class="acesso-topo">
-        <a class="voltar" href="index.html" aria-label="Voltar ao início"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+        <a class="voltar" href="index.html" aria-label="Voltar"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
       </header>
       <main class="acesso-conteudo">
-        <div class="cartao-acesso">
+        <div class="cartao-acesso pg-login pg-senha pg-acao">
           <a class="marca-hf no-cartao" href="index.html" aria-label="Help Floripa - Início"><span class="mh-ponte" aria-hidden="true"><i class="est"></i><i class="ond"></i></span><span class="mh-txt"><span class="mh-nome">HELP <b>FLORIPA</b></span></span></a>
-          <div id="telaCarregando" class="acao-tela" role="status" aria-live="polite">
+          <section id="telaCarregando" class="acao-tela" role="status" aria-live="polite">
             <span class="acao-roda" aria-hidden="true"></span>
             <h1>Conferindo o link…</h1>
             <p class="sub">Só um instante.</p>
-          </div>
+          </section>
 
-          <div id="telaSenha" class="acao-tela" hidden>
+          <section id="telaSenha" class="acao-tela" hidden>
+            <span class="acesso-icone" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l8.5-8.5M16.5 6l2.5 2.5M14 8.5l2 2"/></svg></span>
             <h1>Criar senha nova</h1>
-            <p class="sub">Para a conta <strong id="emailConta"></strong>.</p>
+            <p class="sub">Escolha uma senha forte, que você ainda não usou em outro lugar.</p>
+            <p class="conta-chip"><span class="cc-av" id="contaInicial" aria-hidden="true"></span><span class="cc-tx"><small>Conta</small><strong id="emailConta"></strong></span></p>
             <div class="aviso info" id="avisoAcao" role="status" aria-live="polite" hidden></div>
-            <form class="form" id="formNova" novalidate style="margin-top:14px">
-              <div class="campo">
-                <label for="senha">Senha nova</label>
-                <div class="senha"><input type="password" id="senha" autocomplete="new-password" placeholder="Pelo menos 8 caracteres" required minlength="8" /></div>
-              </div>
-              <div class="campo" id="senhaRegras"></div>
-              <div class="campo">
-                <label for="senha2">Repita a senha nova</label>
-                <div class="senha"><input type="password" id="senha2" autocomplete="new-password" placeholder="Digite de novo" required /></div>
-              </div>
-              <button type="submit" class="botao" id="salvar">Salvar senha nova</button>
+            <form class="form" id="formNova" novalidate>
+              <div class="campo com-ic"><label for="senha">Senha nova</label><div class="caixa-ic senha"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 018 0v3"/></svg><input type="password" id="senha" autocomplete="new-password" placeholder="Crie uma senha forte" required minlength="8" /></div></div>
+              <div class="campo cad-regras" id="senhaRegras"></div>
+              <div class="campo com-ic"><label for="senha2">Repita a senha nova</label><div class="caixa-ic senha"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 018 0v3"/></svg><input type="password" id="senha2" autocomplete="new-password" placeholder="Digite de novo" required /></div><span class="ajuda" id="senha2Status" aria-live="polite"></span></div>
+              <button type="submit" class="botao principal" id="salvar">Salvar senha nova</button>
             </form>
-          </div>
+            <p class="dica-acesso com-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7.5 3v5.5c0 4.5-3.2 8-7.5 9.5-4.3-1.5-7.5-5-7.5-9.5V6z"/><path d="M8.8 12l2.2 2.2 4.2-4.4"/></svg><span>Depois de salvar, a senha antiga <strong>para de funcionar na hora</strong>. A equipe do Help Floripa nunca pede a sua senha.</span></p>
+          </section>
 
-          <div id="telaResultado" class="acao-tela" hidden>
+          <section id="telaResultado" class="acao-tela" hidden>
             <span class="acao-icone" id="resIcone" aria-hidden="true"></span>
-            <h1 id="resTitulo"></h1>
+            <h1 id="resTitulo" tabindex="-1"></h1>
             <p class="sub" id="resTexto"></p>
-            <div class="botoes acao-botoes" id="resBotoes"></div>
-          </div>
-          <p class="rodape-form centro mini">Precisa de ajuda? <a href="contato.html#acesso">Fale com o suporte</a></p>
+            <div class="acao-botoes" id="resBotoes"></div>
+          </section>
+          <p class="acesso-ajuda">Precisa de ajuda? <a href="contato.html#acesso">Fale com o suporte</a></p>
+          <footer class="acesso-rodape"><nav class="links-acesso" aria-label="Links"><a href="ajuda.html">Ajuda</a><a href="termos.html">Termos</a><a href="privacidade.html">Privacidade</a></nav><small>© <span data-ano>2026</span> Help Floripa</small></footer>
         </div>
       </main>
     </div>
