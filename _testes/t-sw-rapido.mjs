@@ -35,8 +35,17 @@ await p.waitForFunction(() => /Ana/.test(document.querySelector("#meuPerfil")?.i
 console.log("    perfil sem internet em", Date.now() - tOff, "ms", await p.evaluate(() => [location.href, document.documentElement.className, document.title, document.body.innerText.slice(0, 80)].join(" | ")));
 const off = await p.evaluate(() => ({ titulo: document.title, sem: /Sem internet ·/.test(document.title), pil: document.querySelector("#hfSemInternet")?.innerText || "", nome: document.querySelector("#meuPerfil")?.innerText.slice(0, 60) || "" }));
 ok(!off.sem && /Ana/.test(off.nome), `sem internet: o perfil abre com o que já foi baixado (${off.nome.replace(/\n/g, " ")})`);
-ok(/Mostrando o que já foi baixado/i.test(off.pil), "sem internet: aviso discreto");
-ok(await p.evaluate(() => { const r = document.querySelector("#hfSemInternet")?.getBoundingClientRect(); return !!r && r.top > innerHeight / 2; }), "aviso de sem internet embaixo (não cobre o topo)");
+const pil = await p.evaluate(() => { const el = document.querySelector("#hfSemInternet"); const r = el?.getBoundingClientRect(); return el && { lbl: el.getAttribute("aria-label"), top: r.top, w: r.width, h: r.height, on: el.classList.contains("on") }; });
+ok(pil && /Sem internet/.test(pil.lbl) && pil.on, "sem internet: ícone suspenso (" + JSON.stringify(pil) + ")");
+ok(pil && pil.top < 80 && pil.w <= 44 && pil.h <= 44, "ícone pequeno no alto (só o ícone, sem cartão)");
+await p.waitForTimeout(3200);
+ok(await p.evaluate(() => !document.querySelector("#hfSemInternet")?.classList.contains("on")), "o ícone some sozinho");
+// Tocar num link para uma tela nunca aberta: fica onde está e mostra "Precisa de internet" (sem a tela inteira)
+await p.evaluate(() => { const a = document.createElement("a"); a.href = "termos-que-nunca-abri.html"; a.id = "lkTeste"; a.textContent = "x"; document.body.appendChild(a); a.click(); });
+await p.waitForTimeout(1200);
+const fica = await p.evaluate(() => ({ url: location.href, sem: /Você está sem internet/.test(document.body.innerText), tx: document.querySelector("#hfSemInternet.on")?.innerText || "" }));
+ok(/usuarios\.html/.test(fica.url) && !fica.sem, "link sem cópia: continua na tela (" + fica.url.split("/").pop() + ")");
+ok(/Precisa de internet/.test(fica.tx), "link sem cópia: aviso curto no ícone (" + fica.tx + ")");
 await p.goto("http://127.0.0.1:5057/termos-que-nunca-abri.html").catch(() => {});
 await p.waitForTimeout(800);
 ok(await p.evaluate(() => /sem internet/i.test(document.body.innerText) && [...document.images].every((i) => i.complete && i.naturalWidth > 0)), "página nunca aberta: offline.html com o logo (sem imagem quebrada)");

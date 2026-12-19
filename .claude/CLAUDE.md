@@ -3872,6 +3872,12 @@ chat da equipe).
   responde `hf-guardado` a um pedido com agora=true, também "nada mudou"/"sem rede") e "Apagar as cópias deste aparelho"
   (pergunta; SW `hf-apagar-copias` + `apagarTudo` das mensagens). Teste `t-armazenamento.mjs` (16). `t-menu-nacional` e
   `t-sino` já falhavam no main (testes antigos: botão do menu e sino mudaram de lugar).
+- **Sem internet como os apps grandes (19/12/2026, PR depois do #309, sem regra nova):** prints dele. O aviso virou SÓ
+  um ícone suspenso no alto, no meio (`#hfSemInternet`, 40 px, wi-fi cortado laranja), que some sozinho em 2,6 s; volta a
+  internet = ícone verde por 1,6 s (só se a página ficou sem internet). Sem cartão e sem X. sw.js `hf-app-8` `semCopia(u, r)`:
+  link DENTRO do site para uma tela que não foi baixada = resposta 204 (a pessoa continua na tela) + mensagem
+  `hf-sem-copia` → ícone com "Precisa de internet". A tela "Você está sem internet" só sobra quando não há saída (link de
+  fora, 1ª abertura sem nada guardado). `t-sw-rapido` atualizado.
 **ONDE PARAMOS (19/12/2026, depois do PR #308):** PRs #305 (entrar com @usuário ou celular), #306 (páginas
 guardadas no aparelho pelo `app-versoes.json`), #307 (mensagens baixadas em segundo plano) e #308 (menu/Configurações sem
 internet + "Armazenamento e dados") mesclados. **Falta ele:** conferir no celular (Armazenamento e dados = "Tudo guardado
