@@ -3849,6 +3849,17 @@ chat da equipe).
   que ele serve (CSP trocado) e responde 304 com ETag; `nav.mjs` exporta `firebasePatch`. Teste `t-indice-app.mjs` (28);
   `t-app-guardado`/`t-sw-rapido` atualizados. Próximas etapas: 2) mensagens baixadas em segundo plano (rascunho do
   cache-msgs.js guardado), 3) menu/sino/Configurações sem internet + "Armazenamento e dados".
+- **Mensagens baixadas em segundo plano (19/12/2026, etapa 2 do mesmo pedido, sem regra nova):** `sincronia-msgs.js`
+  (`sincronizarMensagens(fs, db, uid, [{id, quando}], {exceto})`, chamado pelos ouvintes de conversas do rede.js,
+  categoria.js e mensagens-app.js `ouvirConversas`): 2,5 s depois do último aviso, com a tela à vista e internet, até 15
+  conversas (5 com economia de dados) com atividade depois da última mensagem guardada; incremental desde a última − 15
+  min (`FOLGA_MS`, até 300; mais que isso = as últimas 60), conversa nunca guardada = últimas 60 (só se teve atividade
+  nos últimos 6 meses, `RECENTE_MS`); `navigator.locks` (uma aba por vez); `sessionStorage hf-sinc-msgs-tentadas` não
+  relê conversa que mudou sem mensagem nova; permission-denied pula, sem conexão para. Fotos/áudios do Storage vão para o
+  SW (`hf-guardar-fotos`); sw.js serve o áudio do Storage guardado (`destination audio`). cache-msgs.js: 600 mensagens
+  por conversa, 400 conversas, teto `MAX_BYTES` 20 MB por conversa (saem as mais antigas, `temMais`), índice no
+  localStorage `hf-msgs-ultima-<uid>` (`ultimasGuardadas`), `guardarAgora`, `resumoGuardado`, `apagarTudo`.
+  Teste `t-msgs-sinc.mjs` (12).
 **ONDE PARAMOS (19/12/2026, fim do chat):** PRs #295, #296 e #297 mesclados (domínio fora da lista, abrir o e-mail no
 aplicativo, e-mails reorganizados e páginas de senha/confirmação numa tela só com o ícone ao lado do título). Domínio do
 Resend **verificado** e e-mails próprios chegando. **Falta ele:** publicar `functions:emailConta` de novo (a versão do #297,
