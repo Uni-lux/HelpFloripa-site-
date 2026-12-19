@@ -3816,6 +3816,10 @@ chat da equipe).
   página): ao abrir/voltar, `clearAppBadge`, no app `removeAllDeliveredNotifications` e `pushBadge: 0` (1 gravação, só se
   havia algo). Launcher sem número mostra só a bolinha (depende do celular). t-push-app (23) confere.
   Também: `seed.mjs` grava `saida/seed-ids.json` junto (testes que liam o antigo falhavam com permission-denied).
+  **PUBLICADO por ele em 19/12/2026:** PRs #302 e #303 mesclados (o #302 entrou sem os 2 últimos commits, que foram no
+  #303), funções conferirMensagem, montarRankingDiario, presentes e as push* no ar, regras publicadas (9 partes) e o APK
+  com o alto-falante compilado no Actions (a 1ª tentativa falhou por queda do Maven Central; rodar de novo resolveu).
+  Falta ele: conferir no celular o alto-falante, o fone Bluetooth, a gavetinha e o número no ícone.
 - **Entrar com @usuário ou celular (19/12/2026, PR depois do #304, sem regra nova; função `entrar` precisa de deploy):**
   pedido dele. login.html: campo "E-mail, usuário ou celular" (`type=text`, `autocomplete=username`, ícone de pessoa).
   login.js: com "@" no meio e ponto depois = e-mail (Firebase direto, como antes); o resto vai para a função `entrar`
