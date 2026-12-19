@@ -35,7 +35,7 @@ await p.waitForFunction(() => /Ana/.test(document.querySelector("#meuPerfil")?.i
 console.log("    perfil sem internet em", Date.now() - tOff, "ms", await p.evaluate(() => [location.href, document.documentElement.className, document.title, document.body.innerText.slice(0, 80)].join(" | ")));
 const off = await p.evaluate(() => ({ titulo: document.title, sem: /Sem internet ·/.test(document.title), pil: document.querySelector("#hfSemInternet")?.innerText || "", nome: document.querySelector("#meuPerfil")?.innerText.slice(0, 60) || "" }));
 ok(!off.sem && /Ana/.test(off.nome), `sem internet: o perfil abre com o que já foi baixado (${off.nome.replace(/\n/g, " ")})`);
-ok(/mostrando o que já foi baixado/.test(off.pil), "sem internet: aviso discreto");
+ok(/Mostrando o que já foi baixado/i.test(off.pil), "sem internet: aviso discreto");
 ok(await p.evaluate(() => { const r = document.querySelector("#hfSemInternet")?.getBoundingClientRect(); return !!r && r.top > innerHeight / 2; }), "aviso de sem internet embaixo (não cobre o topo)");
 await p.goto("http://127.0.0.1:5057/termos-que-nunca-abri.html").catch(() => {});
 await p.waitForTimeout(800);

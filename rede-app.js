@@ -11,7 +11,7 @@
 // =====================================================
 import { guardarSaida } from "./confirmar.js?v=7";
 import { criarMini } from "./chamada-mini.js?v=3";
-import { ligarSemInternet } from "./sem-internet.js?v=4";
+import { ligarSemInternet } from "./sem-internet.js?v=5";
 import "./app-barras.js?v=1"; // app do Android: barras do celular no tema do site (14/12/2026)
 // App do Android (Play Store): tocar numa notificação abre a página dela. A casca é a janela de cima, então ouve aqui.
 ligarSemInternet(); // a rede (casca de cima) mostra "Sem internet" e "Nova versão" (16/12/2026)

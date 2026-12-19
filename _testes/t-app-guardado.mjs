@@ -38,6 +38,13 @@ await p.waitForSelector("#hfSemInternetV.on", { timeout: 15000 }).catch(() => {}
 ok(await p.evaluate(() => /Nova versão/.test(document.querySelector("#hfSemInternetV")?.innerText || "")), "site atualizado: aviso Nova versão · Atualizar");
 const novo = await p.evaluate(async () => { const c = await caches.open("hf-pag-1"); const k = (await c.keys()).find((x) => /\/index\.html$/.test(x.url)); return !/versão velha/.test(await (await c.match(k)).text()); });
 ok(novo, "a cópia já foi trocada pela versão nova (a próxima abertura vem nova)");
+// tocar em "Atualizar" recarrega e a página que abre é a nova (sem a marca da velha)
+await p.evaluate(() => { window.__antes = 1; });
+await p.locator("#hfSemInternetV .nv-sim").click();
+await p.waitForFunction(() => !window.__antes && document.readyState !== "loading", null, { timeout: 15000 }).catch(() => {});
+await p.waitForTimeout(800);
+ok(await p.evaluate(() => !window.__antes && !document.documentElement.outerHTML.includes("versão velha") && !document.querySelector("#hfSemInternetV")),
+  "Atualizar: recarrega já com a versão nova e o aviso não volta");
 // sem internet: o aviso de manutenção sai e fica só a pílula
 await A.ctx.setOffline(true);
 await p.evaluate(() => dispatchEvent(new Event("offline")));
