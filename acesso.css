@@ -385,3 +385,55 @@ html { -webkit-tap-highlight-color: transparent; }
 .pg-senha .marca-hf.no-cartao, .pg-verif .marca-hf.no-cartao { margin-bottom: 18px; gap: 8px; }
 .pg-senha .marca-hf.no-cartao .mh-ponte, .pg-verif .marca-hf.no-cartao .mh-ponte { width: 92px; height: 48px; }
 .pg-senha .marca-hf.no-cartao .mh-nome, .pg-verif .marca-hf.no-cartao .mh-nome { font-size: 17px; letter-spacing: 2.4px; }
+
+/* ---------- Link dos e-mails (conta-acao.html) no padrão do "Esqueceu a senha?" (19/12/2026, pedido do dono) ---------- */
+.pg-acao .acao-tela { display: grid; }
+.pg-acao .acao-roda { margin: 18px auto 16px; }
+.pg-acao #telaCarregando h1, .pg-acao #telaCarregando .sub { text-align: center; }
+.pg-acao .acao-icone { width: 64px; height: 64px; margin: 0 auto 14px; border-radius: 20px; border: 1px solid color-mix(in srgb, var(--ok) 28%, transparent); }
+.pg-acao .acao-icone.erro { border-color: color-mix(in srgb, var(--danger) 30%, transparent); }
+.pg-acao .acao-icone.escudo { border-color: color-mix(in srgb, var(--accent) 24%, transparent); }
+.pg-acao .acao-botoes { margin-top: 8px; }
+.pg-acao .form { gap: 16px; }
+.pg-acao .dica-acesso.com-ic { margin: 18px 0 0; }
+/* De qual conta é: inicial num círculo + e-mail. */
+.conta-chip { display: flex; align-items: center; gap: 12px; margin: 0 0 20px; padding: 10px 14px; border-radius: 16px;
+  background: color-mix(in srgb, var(--text) 4%, transparent); border: 1px solid color-mix(in srgb, var(--text) 9%, transparent); }
+.cc-av { flex: none; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 15px; color: #fff;
+  background: linear-gradient(135deg, #10b8f2, #0087c2); }
+.cc-tx { display: grid; min-width: 0; gap: 1px; }
+.cc-tx small { font-size: 11.5px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--muted); }
+.cc-tx strong { font-size: 14.5px; font-weight: 750; color: var(--text); overflow-wrap: anywhere; }
+.pg-acao .campo .ajuda { padding-left: 2px; font-size: 12.5px; }
+.pg-acao .campo .ajuda:empty { display: none; }
+
+/* Rodapé da coluna da marca (computador): links separados por pontos e o © embaixo, como no celular. */
+.acesso-marca .rodape { gap: 4px 0; align-items: center; padding-top: 18px; border-top: 1px solid rgba(255, 255, 255, .1); }
+.acesso-marca .rodape a { font-size: 12.5px; font-weight: 600; color: rgba(255, 255, 255, .72); padding: 4px 0; }
+.acesso-marca .rodape a + a::before { content: "·"; margin: 0 10px; color: rgba(255, 255, 255, .35); font-weight: 400; }
+.acesso-marca .rodape a:hover { color: #fff; text-decoration: none; }
+.acesso-marca .rodape > span { flex-basis: 100%; margin-top: 2px; font-size: 11.5px; color: rgba(255, 255, 255, .45); }
+
+/* Uma tela só (conta-acao.html, 19/12/2026, pedido do dono): sem a coluna da marca, no computador e no celular.
+   Também evita a página aparecer em duas colunas no celular com "Site para computador" ligado. */
+.acesso.uma-tela { grid-template-columns: 1fr; }
+.uma-tela .acesso-lado::before { content: ""; position: absolute; inset: 0 0 auto; height: 420px; z-index: -1; pointer-events: none;
+  background: radial-gradient(60% 100% at 50% 0%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 70%); }
+.uma-tela .marca-hf.no-cartao { display: flex; }
+@media (min-width: 901px) {
+  .uma-tela .acesso-conteudo { place-items: start center; padding: 8px 24px 48px; }
+  .uma-tela .cartao-acesso { width: min(480px, 100%); padding: 34px 36px 26px; border-radius: 26px; background: var(--panel);
+    border: 1px solid color-mix(in srgb, var(--text) 9%, transparent); box-shadow: var(--shadow); }
+  :root[data-theme="dark"] .uma-tela .cartao-acesso { background: #070b0e; }
+  .uma-tela .marca-hf.no-cartao { margin-bottom: 22px; }
+}
+
+/* Ícone ao lado do título, na mesma linha (19/12/2026, pedido do dono): senha nova, Esqueceu a senha? e Confirme seu e-mail. */
+.titulo-ic { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 0 0 8px; }
+.titulo-ic h1 { margin: 0 !important; text-align: left !important; }
+.titulo-ic .acesso-icone, .titulo-ic .acao-icone { flex: none; width: 48px; height: 48px; margin: 0 !important; border-radius: 15px; }
+.titulo-ic .acesso-icone svg, .titulo-ic .acao-icone svg { width: 24px; height: 24px; }
+.titulo-ic .acesso-icone.feito svg { background-size: 24px; }
+.titulo-ic .acao-roda { flex: none; width: 30px; height: 30px; margin: 0 !important; }
+.titulo-ic + .sub { margin-top: 4px; }
+@media (max-width: 380px) { .titulo-ic { gap: 10px; } .titulo-ic .acesso-icone, .titulo-ic .acao-icone { width: 42px; height: 42px; border-radius: 13px; } }
