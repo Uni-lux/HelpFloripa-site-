@@ -291,6 +291,8 @@ export async function conferirLimites(db, email, ip, agora = Date.now(), { teto 
 function barrar(lim) {
   // Teto do dia: "unavailable" faz o site mandar o e-mail do Firebase (funcoes.js emailDaConta).
   // Endereço com muitos pedidos (talvez de outra pessoa): idem, sem marca, para não travar o dono do e-mail.
+  // Fica no registro (antes passava calado e parecia defeito: 20/12/2026).
+  if (lim.teto || lim.firebase) console.warn("emailConta: limite, vai o e-mail do Firebase:", lim.teto ? "teto do dia" : `mesmo endereço (${lim.espera ? "espera " + lim.espera + " s" : "10 no dia"})`);
   if (lim.teto) throw erro("unavailable", "Envio próprio no limite do dia.");
   if (lim.firebase) throw new HttpsError("unavailable", "Muitos pedidos para este endereço: vai o e-mail do Firebase.");
   const t = lim.espera > 90 ? `${Math.ceil(lim.espera / 60)} min` : `${lim.espera} s`;

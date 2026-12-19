@@ -3724,6 +3724,15 @@ chat da equipe).
   allowlisted by project" = `helpfloripa.com.br` fora de Authentication → Configurações → Domínios autorizados (o link
   leva `url` de volta para o site). `gerarLink` em functions/emails-conta.js: domínio recusado = gera sem o `url` e o
   `linkDoSite(link, base, continuar)` põe o continueUrl na página do site. Teste `t-emails-dominio.mjs` (sem emulador).
+- **Abrir o e-mail no aplicativo (20/12/2026, PR depois do #295, sem regra nova; `emailConta` precisa de deploy):** print
+  dele ("Abrir o Gmail" abria o site). acesso.js `ligarAbrirEmail(a, email)` (no lugar de pintar o `provedorEmail` em
+  recuperar-senha.js/verificar.js): Android = `intent:#Intent;...;package=<app>;S.browser_fallback_url=<página>;end`
+  (Gmail, Outlook, Yahoo), outro provedor = app de e-mail padrão (`category APP_EMAIL`, "Abrir meu e-mail"); iPhone =
+  googlegmail:// / ms-outlook:// / ymail:// com a página em 1,5 s, outro provedor = message:// ("Abrir o Mail");
+  computador = página, outro provedor escondido. Qualquer e-mail funciona no cadastro (nunca foi só Gmail).
+  `barrar` (emails-conta.js) agora registra quando o limite manda o e-mail do Firebase. Teste `t-abrir-email.mjs` (11).
+  Foto do remetente no Gmail (a bolinha "H"): só com BIMI (DMARC quarantine/reject + logo SVG + certificado VMC/CMC pago)
+  ou conta Google em noreply@ com foto (precisa receber e-mail nesse endereço) — explicado a ele, nada feito.
 **PARA O PRÓXIMO CHAT (19/12/2026, pedido dele):** etapa 1 do roteiro (`_regras/LISTA-DO-QUE-FAZER.md`) FECHADA:
 PR #293 mesclado (proteção contra quadro/injeção/redirect de golpe no login e no cadastro, e-mails próprios revisados),
 funções `emailConta` e `perfil` publicadas em 19/12 ("Deploy complete!") e TTL de `email_limites.expiraEm` ATIVO.

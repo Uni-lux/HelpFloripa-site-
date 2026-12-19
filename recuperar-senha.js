@@ -4,7 +4,7 @@
 // reenviar com espera, usar outro e-mail). Por segurança a resposta é sempre a mesma (não conta se o
 // e-mail tem conta ou não). Espera de 60 s entre envios (5 min se o Firebase disser "muitos envios").
 // =====================================================
-import { $, mensagemErro, aviso, firebasePronto, provedorEmail } from "./acesso.js?v=7";
+import { $, mensagemErro, aviso, firebasePronto, ligarAbrirEmail } from "./acesso.js?v=8";
 
 const ESPERA = "hf-senha-ate";
 const p = new URLSearchParams(location.search);
@@ -30,9 +30,7 @@ function mostrarEnviado(email) {
   ultimoEmail = email;
   $("etapaPedir").hidden = true; $("etapaEnviado").hidden = false;
   $("emailEnviado").textContent = email;
-  const prov = provedorEmail(email), a = $("abrirEmail");
-  a.hidden = !prov;
-  if (prov) { a.href = prov.url; a.textContent = `Abrir o ${prov.nome}`; }
+  ligarAbrirEmail($("abrirEmail"), email);
   $("etapaEnviado").querySelector("h1").focus?.();
 }
 

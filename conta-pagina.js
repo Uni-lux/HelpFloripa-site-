@@ -5,7 +5,7 @@
 //   - exclusão dentro de 30 dias: Recuperar minha conta / Sair
 //   - exclusão vencida: Concluir exclusão (confirma a senha) / Sair
 // =====================================================
-import { destinoSeguro, firebasePronto } from "./acesso.js?v=7";
+import { destinoSeguro, firebasePronto } from "./acesso.js?v=8";
 import { estadoConta, reativarConta, apagarTudo, reautenticar } from "./conta.js?v=21";
 
 const $ = (id) => document.getElementById(id);
