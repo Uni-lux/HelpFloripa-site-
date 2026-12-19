@@ -242,7 +242,7 @@ export const conferirMensagem = onDocumentCreated({ region: REGIAO, document: "c
 // =====================================================
 import { onDocumentUpdated } from "firebase-functions/v2/firestore";
 import { getMessaging } from "firebase-admin/messaging";
-import { quer, limite, montarAviso, JANELA, corpoFcm, corpoAndroid, separarTokens, TOKEN_MORTO } from "./push.js";
+import { quer, limite, montarAviso, JANELA, corpoFcm, corpoAndroid, separarTokens, TOKEN_MORTO, NAO_CONTA } from "./push.js";
 
 const nomes = new Map();
 async function nomeDe(uid) {
@@ -279,6 +279,11 @@ async function avisarPush(uid, tipo, dados) {
       return r.pode;
     });
     if (!ok) return null;
+  }
+  // Número no ícone do app: +1 a cada aviso (o site zera quando a pessoa abre o Help Floripa).
+  if (!NAO_CONTA.has(tipo)) {
+    aviso.badge = Math.min(999, (Number(u.get("pushBadge")) || 0) + 1);
+    await ref.update({ pushBadge: FieldValue.increment(1) }).catch(() => {});
   }
   // Navegador (sw.js desenha) e app do Android (o Android mostra) vão em envios separados.
   const corpos = [];

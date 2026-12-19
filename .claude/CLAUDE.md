@@ -3802,6 +3802,20 @@ chat da equipe).
   mensagem respeita conversa silenciada, solicitação não aceita, mensagem apagada e bloqueio (passava sem `uid`); ranking do
   Diário sem publicação escondida (`ocultoAte` no futuro/guardada); presente aceito que não é Pix/mimo só se conclui depois de
   usado. 21 testes do servidor + t-push + t-servidor passando; regras 1261 nas duas versões (104.281 bytes para publicar).
+- **Gavetinha da ligação + número no ícone do app (19/12/2026, mesmo PR #302, sem regra nova; deploy das funções de
+  notificação):** pedido dele (print do WhatsApp: "original, elegante, compacta, puxa e aparece a gavetinha").
+  `montarGaveta(ctx, botoes, pintarControles)` em chamadas.js: `.hfl-bts.gav` = alça `.hfl-alca` + `.hfl-linha` (ícones;
+  Encerrar em pílula vermelha) + `.hfl-gav-mais` (conexão medida por `getStats` a cada 3 s só aberta: "Conexão ótima ·
+  direta · 40 ms" com barrinhas `data-n`, e extras `.hfl-extra` "Usar o site" (minimiza) e "Minha imagem" (`ctx.semPrevia`,
+  só com câmera)). Fechada: nomes só para leitor de tela. Abre puxando a alça/espaço vazio para cima (>28 px ou rápido),
+  fecha para baixo, toque parado na alça alterna (com pointer capture o click não chega na alça: tratado no pointerup;
+  teclado = click com detail 0), Esc fecha; escolha em `hf-lig-gaveta` (sessionStorage). Teste `t-ligacao-gaveta.mjs` (31).
+  **Número no ícone** (pedido dele, print do Instagram): `avisarPush` soma +1 em `usuarios.pushBadge` (menos "chamada"
+  tocando e "teste", `NAO_CONTA`) e manda `android.notification.notificationCount` + `data.badge`; sw.js
+  `navigator.setAppBadge` (app instalado pelo navegador); `ligarContador` (push.js, janela de cima, firebase.js em toda
+  página): ao abrir/voltar, `clearAppBadge`, no app `removeAllDeliveredNotifications` e `pushBadge: 0` (1 gravação, só se
+  havia algo). Launcher sem número mostra só a bolinha (depende do celular). t-push-app (23) confere.
+  Também: `seed.mjs` grava `saida/seed-ids.json` junto (testes que liam o antigo falhavam com permission-denied).
 **ONDE PARAMOS (19/12/2026, fim do chat):** PRs #295, #296 e #297 mesclados (domínio fora da lista, abrir o e-mail no
 aplicativo, e-mails reorganizados e páginas de senha/confirmação numa tela só com o ícone ao lado do título). Domínio do
 Resend **verificado** e e-mails próprios chegando. **Falta ele:** publicar `functions:emailConta` de novo (a versão do #297,

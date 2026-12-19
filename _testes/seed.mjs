@@ -78,5 +78,5 @@ const par = [U.admin, U.dani].sort().join("_");
 await db.doc(`equipe_dm/${par}`).set({ participantes: par.split("_"), ultimaEm: T(0, 2), ultimaTexto: "Pode revisar o chamado da Ana?", ultimoAutor: U.dani, lidoEm: {} });
 await db.collection(`equipe_dm/${par}/mensagens`).add({ autorId: U.dani, nome: "Daniel Moderação", texto: "Pode revisar o chamado da Ana?", em: T(0, 2) });
 await db.collection(`equipe_dm/${par}/mensagens`).add({ autorId: U.admin, nome: "Carla Equipe", texto: "", tipoArquivo: "audio", anexo: await anexo(par, wav(4, 2.2), U.admin), nomeArquivo: "audio", tamanho: 64000, duracao: 4, em: T(0, 1.9) });
-import("node:fs").then((fs) => { fs.mkdirSync(new URL("saida/", import.meta.url), { recursive: true }); fs.writeFileSync(new URL("saida/seed.json", import.meta.url), JSON.stringify({ ...U, conv })); });
+import("node:fs").then((fs) => { fs.mkdirSync(new URL("saida/", import.meta.url), { recursive: true }); fs.writeFileSync(new URL("saida/seed.json", import.meta.url), JSON.stringify({ ...U, conv })); fs.writeFileSync(new URL("saida/seed-ids.json", import.meta.url), JSON.stringify({ ...U, conv })); });
 console.log(JSON.stringify({ ...U, conv }));

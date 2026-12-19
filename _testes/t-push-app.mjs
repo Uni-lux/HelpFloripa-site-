@@ -29,6 +29,8 @@ const plugin = () => {
     createChannel: async (x) => { window.__canais.push(x.id); },
     register: async () => { window.__registrou = true; setTimeout(() => (L.registration || []).forEach((f) => f({ value: "tok-android-" + "x".repeat(40) })), 50); },
     unregister: async () => { window.__desregistrou = true; },
+    getDeliveredNotifications: async () => ({ notifications: Array.from({ length: Number(sessionStorage.getItem("entregues") || 0) }, () => ({})) }),
+    removeAllDeliveredNotifications: async () => { sessionStorage.setItem("limpou", "1"); sessionStorage.setItem("entregues", "0"); },
     addListener: async (ev, f) => { (L[ev] ||= []).push(f); return { remove() { L[ev] = L[ev].filter((y) => y !== f); } }; }
   } } };
 };
@@ -51,18 +53,25 @@ ok(await p.locator("#pushEste").isChecked() && /Ligadas neste aparelho/.test(awa
 ok((await p.evaluate(() => window.__canais)).join() === "mensagens,chamadas,geral", "criou os canais Mensagens, Ligações e Avisos");
 
 console.log("Servidor");
+await db.doc(`usuarios/${U.ana}`).update({ pushBadge: 0 });
 let t0 = Date.now();
 await db.doc(`relacoes/${U.hele}_${U.ana}`).set({ tipo: "seguir", seguidorId: U.hele, alvoId: U.ana, criadoEm: Timestamp.now() });
 const seg = await esperar(async () => (await avisosPara(U.ana, t0)).find((x) => x.tipo === "seguidor"));
 ok(seg?.alvo === "android" && seg.notification?.title === "Novo seguidor" && seg.android?.notification?.channelId === "geral" && seg.data?.url === `usuarios.html?perfil=${U.hele}`, "novo seguidor: vai no formato do Android, com o link");
 ok(seg?.android?.notification?.icon === "ic_stat_hf", "com o ícone da ponte");
+ok(seg?.android?.notification?.notificationCount === 1 && seg.data?.badge === "1", "número no ícone do app: 1 (" + seg?.android?.notification?.notificationCount + ")");
 t0 = Date.now();
 const cid = "pushapp_" + Date.now();
 await db.doc(`chamadas/${cid}`).set({ de: U.bruno, para: U.ana, conv: [U.ana, U.bruno].sort().join("_"), tipo: "audio", status: "chamando", criadoEm: Timestamp.now() });
 const lig = await esperar(async () => (await avisosPara(U.ana, t0)).find((x) => x.tipo === "chamada"));
 ok(lig?.android?.notification?.channelId === "chamadas" && lig.android.priority === "high", "ligação tocando: canal Ligações, prioridade alta");
+ok(!lig?.android?.notification?.notificationCount, "ligação tocando não conta no número do ícone");
 // Desliga a ligação de teste (a tela de chamada cobriria o resto do teste).
 await db.doc(`chamadas/${cid}`).update({ status: "cancelada", fimEm: Timestamp.now() });
+const perd = await esperar(async () => (await avisosPara(U.ana, t0)).find((x) => x.tipo === "chamada_perdida"));
+ok(perd?.android?.notification?.notificationCount === 2, "ligação perdida conta: número 2 (" + perd?.android?.notification?.notificationCount + ")");
+ok((await db.doc(`usuarios/${U.ana}`).get()).get("pushBadge") === 2, "conta guarda o número (2)");
+await p.evaluate(() => sessionStorage.setItem("entregues", "2"));
 await p.waitForTimeout(1500);
 
 console.log("Tocar na notificação");
@@ -72,6 +81,8 @@ ok(/configuracoes\.html/.test(p.url()), "link de fora do site é ignorado");
 await Promise.all([p.waitForURL(/notificacoes\.html/, { timeout: 10000 }).catch(() => {}),
   p.evaluate(() => (window.__L.pushNotificationActionPerformed || []).forEach((f) => f({ notification: { data: { url: "notificacoes.html" } } })))]);
 ok(/notificacoes\.html/.test(p.url()), "tocar abre a página da notificação");
+ok(await esperar(async () => (await db.doc(`usuarios/${U.ana}`).get()).get("pushBadge") === 0, 8000), "abrir o app zera o número do ícone");
+ok(await p.evaluate(() => sessionStorage.getItem("limpou") === "1"), "e tira da gaveta do Android as notificações já vistas");
 
 console.log("Desligar e bloqueio");
 await p.goto(BASE + "configuracoes.html"); await p.waitForSelector("#cfgNotifNavegador"); await p.waitForTimeout(1500);
