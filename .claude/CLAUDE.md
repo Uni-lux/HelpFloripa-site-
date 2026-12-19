@@ -3719,6 +3719,11 @@ chat da equipe).
   (`emailConta` e `perfil` publicadas por ele em 19/12/2026, e o TTL de `email_limites.expiraEm` ligado).
   As outras 39 páginas ainda têm o script antigo (`window.top !== window.self`): **decidido por ele em 19/12/2026,
   fazer NO FINAL DO PROJETO** (etapa 7 da `_regras/LISTA-DO-QUE-FAZER.md`, com a lista, o jeito e a ordem). Não começar antes. GitHub Pages não manda cabeçalho frame-ancestors.
+- **Domínio fora da lista do Firebase (20/12/2026, PR depois do #294, sem regra nova; `emailConta` precisa de deploy):**
+  print dele: o "Esqueceu a senha?" mandou o e-mail PADRÃO do Firebase. Registro da função: "emailConta senha Domain not
+  allowlisted by project" = `helpfloripa.com.br` fora de Authentication → Configurações → Domínios autorizados (o link
+  leva `url` de volta para o site). `gerarLink` em functions/emails-conta.js: domínio recusado = gera sem o `url` e o
+  `linkDoSite(link, base, continuar)` põe o continueUrl na página do site. Teste `t-emails-dominio.mjs` (sem emulador).
 **PARA O PRÓXIMO CHAT (19/12/2026, pedido dele):** etapa 1 do roteiro (`_regras/LISTA-DO-QUE-FAZER.md`) FECHADA:
 PR #293 mesclado (proteção contra quadro/injeção/redirect de golpe no login e no cadastro, e-mails próprios revisados),
 funções `emailConta` e `perfil` publicadas em 19/12 ("Deploy complete!") e TTL de `email_limites.expiraEm` ATIVO.
