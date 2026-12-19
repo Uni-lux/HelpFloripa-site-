@@ -685,3 +685,18 @@ export const emailConta = chamavel("emailConta", { region: REGIAO, secrets: [RES
     throw new HttpsError("unavailable", "Não foi possível enviar o e-mail agora.");
   }
 });
+
+// ---------- Entrar com @usuário ou celular (pedido do dono, 19/12/2026) ----------
+// A chave web é pública (está no firebase.js do site); o servidor só a usa para conferir a senha no Firebase.
+import { acaoEntrar } from "./entrar.js";
+const CHAVE_WEB = "AIzaSyBbRxwW0RdSNxRtdC6vKt3Ql66Y1lyVvO8";
+export const entrar = chamavel("entrar", { region: REGIAO, maxInstances: 10, concurrency: 40 }, async (req) => {
+  try {
+    return await acaoEntrar({ db, auth: getAuth(), ip: ipDe(req.rawRequest), chave: CHAVE_WEB,
+      emulador: EMULADOR ? process.env.FIREBASE_AUTH_EMULATOR_HOST : "" }, req.data);
+  } catch (e) {
+    if (e instanceof HttpsError) throw e;
+    logger.error("entrar", e?.message || e);
+    throw new HttpsError("unavailable", "Não foi possível entrar agora. Tente de novo em instantes.", { hf: true });
+  }
+});
