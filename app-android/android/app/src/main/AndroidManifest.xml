@@ -53,6 +53,8 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Tela apaga encostada no rosto durante a ligação pelo telefone (sensor de proximidade). -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Notificações (Android 13+ pergunta à pessoa; o site pede ao ligar em Configurações › Notificações no celular). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />

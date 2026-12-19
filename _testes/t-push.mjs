@@ -75,6 +75,26 @@ const lig = await esperar(async () => (await avisosPara(U.ana, t0)).find((x) => 
 ok(lig && lig.data.urgente === "1" && lig.webpush.headers.TTL === "45", "ligação tocando: urgente, 45 s");
 await db.doc("chamadas/pushCh1").update({ status: "perdida" });
 ok(!!(await esperar(async () => (await avisosPara(U.ana, t0)).find((x) => x.tipo === "chamada_perdida"))), "ligação perdida avisa");
+// Conversa silenciada pela Ana: mensagem não avisa (igual ao site). Solicitação ainda não aceita: também não.
+await db.doc(`conversas/${conv}`).set({ silenciadaPara: { [U.ana]: true } }, { merge: true });
+t0 = Date.now();
+await pôr(`conversas/${conv}/mensagens`, "pushMsgSil", { remetenteId: U.bruno, texto: "silenciada", criadoEm: ts(agora) });
+await new Promise((x) => setTimeout(x, 4000));
+ok(!(await avisosPara(U.ana, t0)).some((x) => x.tipo === "mensagem"), "conversa silenciada: mensagem não avisa");
+await db.doc(`conversas/${conv}`).set({ silenciadaPara: { [U.ana]: false }, pedido: { de: U.bruno, status: "pendente" } }, { merge: true });
+t0 = Date.now();
+await pôr(`conversas/${conv}/mensagens`, "pushMsgPed", { remetenteId: U.bruno, texto: "pedido", criadoEm: ts(agora) });
+await new Promise((x) => setTimeout(x, 4000));
+ok(!(await avisosPara(U.ana, t0)).some((x) => x.tipo === "mensagem"), "solicitação de mensagem ainda não aceita: não avisa");
+const FV = FieldValue;
+await db.doc(`conversas/${conv}`).update({ pedido: FV.delete(), silenciadaPara: FV.delete() });
+// Bloqueio na mensagem: Ana bloqueou o Bruno → mensagem dele não avisa
+await pôr("bloqueios", `${U.ana}_${U.bruno}`, { bloqueadorId: U.ana, bloqueadoId: U.bruno, criadoEm: ts(agora) });
+t0 = Date.now();
+await pôr(`conversas/${conv}/mensagens`, "pushMsgBlq", { remetenteId: U.bruno, texto: "bloqueado", criadoEm: ts(agora) });
+await new Promise((x) => setTimeout(x, 4000));
+ok(!(await avisosPara(U.ana, t0)).some((x) => x.tipo === "mensagem"), "mensagem de quem foi bloqueado não avisa");
+await db.doc(`bloqueios/${U.ana}_${U.bruno}`).delete();
 // Bloqueio: Ana bloqueou o Gui → mensagem dele não avisa
 await pôr("bloqueios", `${U.ana}_${U.gui}`, { bloqueadorId: U.ana, bloqueadoId: U.gui, criadoEm: ts(agora) });
 t0 = Date.now();

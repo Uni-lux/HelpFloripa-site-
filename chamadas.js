@@ -74,6 +74,24 @@ const porCima = (sim) => { try { casca()?.porCima?.(window, sim); } catch {} };
 // Foto do perfil: só links do site/Storage ou data:image, e sem aspas (vai dentro de url("...") no estilo).
 const fotoSegura = (f) => (typeof f === "string" && f.length < 900000 && /^(https:\/\/|data:image\/)/.test(f) ? f.replace(/["\\\n\r]/g, "") : "");
 
+// ---------- saída do som (só no app do Android) ----------
+// O navegador não deixa o site escolher entre alto-falante e telefone; o app escolhe pelo plugin AudioLigacao
+// (AudioLigacaoPlugin.java). No navegador o botão não aparece. (19/12/2026, pedido do dono)
+function pluginAudio() {
+  try {
+    const c = window.top?.Capacitor || window.Capacitor;
+    return c?.isNativePlatform?.() && c.Plugins?.AudioLigacao ? c.Plugins.AudioLigacao : null;
+  } catch { return null; }
+}
+// Página que abriu depois de uma ligação que não terminou direito (recarregou no meio): o som volta ao normal.
+// Só sem ligação em andamento em nenhuma janela do site (na rede, outro quadro pode estar numa ligação).
+setTimeout(() => {
+  const au = pluginAudio(); if (!au || ocupado()) return;
+  Promise.resolve(au.estado?.()).then((e) => { if (e?.ativo && !ocupado()) au.parar(); }).catch(() => {});
+}, 1500);
+const NOME_SAIDA = { alto: "Alto-falante", fone: "Telefone", bluetooth: "Bluetooth", fio: "Fone de ouvido" };
+const ICONE_SAIDA = { alto: "alto", fone: "tel", bluetooth: "bluetooth", fio: "fone" };
+
 // ---------- visual ----------
 // Tela da ligação (09/11/2026, refeita no padrão dos apps grandes, com as cores da Help Floripa): topo com Minimizar,
 // nome, situação e o selo de criptografia; no meio a foto (ou o vídeo); um aviso quando a outra pessoa silencia ou
@@ -178,6 +196,23 @@ const CSS = `
 .hfl-msgs button { display: block; width: 100%; text-align: left; padding: 14px 14px; margin: 0 0 6px; border: 0; border-radius: 14px; background: rgba(255, 255, 255, .07); color: #fff; font: inherit; font-size: 14.5px; cursor: pointer; }
 .hfl-msgs button:active { background: rgba(255, 255, 255, .14); }
 .hfl-msgs .cancelar { text-align: center; background: none; color: #7fe0ff; font-weight: 700; }
+/* 5 botões (vídeo no app: Câmera, Silenciar, Alto-falante, Virar, Encerrar) numa linha só no celular estreito */
+@media (max-width: 440px) {
+  .hfl-bts { flex-wrap: nowrap; gap: 4px; padding-left: 8px; padding-right: 8px; }
+  .hfl-bts > .hfl-bt { flex: 1 1 0; min-width: 0; max-width: 84px; }
+  .hfl-bts > .hfl-bt i { width: 54px; height: 54px; }
+  .hfl-bts > .hfl-bt span { font-size: 11.5px; line-height: 1.15; text-align: center; overflow-wrap: anywhere; }
+}
+/* Com a tela da ligação aberta, os avisos da página (mensagem nova, "salvo"...) não ficam por cima dos botões dela. */
+html:has(.hfl:not(.minimizada)) :is(.toast, .vt-toast, .cm-toast, .ad-toast, .hf-novas) { display: none !important; }
+.hfl-saidas { z-index: 30; background: #0e161c; }
+.hfl-saidas button { display: flex; align-items: center; gap: 12px; }
+.hfl-saidas button.cancelar { justify-content: center; }
+.hfl-saidas button svg { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.hfl-saidas button .nm { flex: 1; } .hfl-saidas button .ok { color: #00adee; opacity: 0; } .hfl-saidas button[aria-checked="true"] .ok { opacity: 1; }
+.hfl-saidas button[aria-checked="true"] { background: rgba(0, 173, 238, .16); }
+.hfl-bt.saida.mais i::after { content: ""; position: absolute; right: 6px; bottom: 6px; width: 7px; height: 7px; border-radius: 50%; background: currentColor; opacity: .75; }
+.hfl-bt.saida i { position: relative; }
 .hfl.recebendo .hfl-aviso { display: none; }
 @media (prefers-reduced-motion: reduce) { .hfl.tocando .hfl-foto { animation: none; } .hfl-ds-dica svg, .hfl.tocando .hfl-ds-bola svg { animation: none !important; } }`;
 let cssOk = false;
@@ -195,6 +230,10 @@ const SVG = {
   msg: '<path d="M4 5.5h16v10H9l-5 4z"/>',
   sino: '<path d="M6 16.5V11a6 6 0 0112 0v5.5l1.5 1.5h-15zM10 20a2 2 0 004 0"/>',
   sinoOff: '<path d="M3 3l18 18M8.5 5.6A6 6 0 0118 11v4M6 11v5.5L4.5 18H17M10 20a2 2 0 004 0"/>',
+  alto: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 010 6M18 6.5a7.5 7.5 0 010 11"/>',
+  bluetooth: '<path d="M7 7.5l10 9-5 4.5V3l5 4.5-10 9"/>',
+  fone: '<path d="M4 15v-3a8 8 0 0116 0v3"/><rect x="3.5" y="14" width="4" height="6.5" rx="1.5"/><rect x="16.5" y="14" width="4" height="6.5" rx="1.5"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   seta: '<path d="M9 6l6 6-6 6"/>', setaE: '<path d="M15 6l-6 6 6 6"/>'
 };
 const svg = (nome) => `<svg viewBox="0 0 24 24" aria-hidden="true">${SVG[nome]}</svg>`;
@@ -524,6 +563,89 @@ function pintarOutro(ctx) {
   ctx.mini?.video(mostra ? ctx.remota : null);
 }
 
+// Botão da saída do som (app). Sem fone: toque troca entre Alto-falante e Telefone. Com fone Bluetooth/com fio: toque
+// abre a lista (Fone · Alto-falante · Telefone) com a escolha marcada, como no telefone do celular.
+// Vídeo começa no alto-falante, voz no telefone (fone conectado tem preferência, o Android avisa quando entra ou sai).
+// Pelo telefone e com a câmera desligada, a tela apaga encostada no rosto (sensor de proximidade).
+function saidaDoSom(ctx, camLigada) {
+  const au = pluginAudio(); if (!au) return null;
+  const tela = ctx.tela;
+  let est = { rota: ctx.tipo === "video" ? "alto" : "fone", disponiveis: [] }, proxLigada = null, ocupadoRota = false;
+  let iniciado = false; // só depois que o app aceitou começar (se falhou, o botão fica escondido e nada mais é pedido)
+  const tem = (id) => est.disponiveis.some((d) => d.id === id);
+  const externa = () => est.disponiveis.find((d) => d.id === "bluetooth" || d.id === "fio");
+  const b = botao("saida", "alto", "Alto-falante", () => abrir());
+  b.hidden = true;
+  const pintar = () => {
+    const ext = externa(), r = est.rota;
+    // Sem telefone (tablet) e sem fone: só existe uma saída, não há o que escolher.
+    b.hidden = !ext && !(tem("alto") && tem("fone"));
+    b.classList.toggle("mais", !!ext);
+    if (ext) {
+      const nome = r === "bluetooth" || r === "fio" ? (est.disponiveis.find((d) => d.id === r)?.nome || NOME_SAIDA[r]) : NOME_SAIDA[r] || "Som";
+      trocarBotao(b, ICONE_SAIDA[r] || "alto", r === "bluetooth" ? "Bluetooth" : r === "fio" ? "Fone" : r === "alto" ? "Alto-falante" : "Telefone");
+      b.setAttribute("aria-label", `Saída do som: ${nome}. Tocar para escolher`); b.removeAttribute("aria-pressed");
+      b.classList.toggle("on", r !== "fone");
+    } else {
+      trocarBotao(b, "alto", "Alto-falante");
+      b.setAttribute("aria-pressed", r === "alto" ? "true" : "false");
+      b.classList.toggle("on", r === "alto");
+    }
+    proximidade();
+  };
+  const proximidade = () => {
+    if (!iniciado) return;
+    const ligar = est.rota === "fone" && !camLigada() && !ctx.tela?.t.classList.contains("minimizada");
+    if (ligar === proxLigada) return; proxLigada = ligar;
+    Promise.resolve(au.proximidade?.({ ligar })).catch(() => {});
+  };
+  const receber = (e) => { if (!iniciado || atual !== ctx || !e || !Array.isArray(e.disponiveis)) return; est = { rota: e.rota, disponiveis: e.disponiveis }; pintar(); };
+  const ir = async (rota) => {
+    if (ocupadoRota || rota === est.rota) return; ocupadoRota = true;
+    try { receber(await au.rota({ rota })); }
+    catch { tela.situacao.dataset.aviso = "Não foi possível trocar a saída do som"; setTimeout(() => delete tela.situacao.dataset.aviso, 2500); }
+    finally { ocupadoRota = false; }
+  };
+  const abrir = () => {
+    if (!externa()) return ir(est.rota === "alto" ? "fone" : "alto");
+    if (tela.t.querySelector(".hfl-saidas")) return;
+    const folha = el("div", "hfl-msgs hfl-saidas"); folha.setAttribute("role", "dialog"); folha.setAttribute("aria-label", "Saída do som");
+    folha.appendChild(el("h3", null, "Saída do som"));
+    const fechar = () => { folha.remove(); document.removeEventListener("pointerdown", fora, true); document.removeEventListener("keydown", esc, true); };
+    const esc = (e) => { if (e.key === "Escape") { e.stopPropagation(); fechar(); } };
+    const fora = (e) => { if (!folha.contains(e.target) && !b.contains(e.target)) fechar(); };
+    const ordem = ["bluetooth", "fio", "alto", "fone"];
+    for (const d of [...est.disponiveis].sort((x, y) => ordem.indexOf(x.id) - ordem.indexOf(y.id))) {
+      const op = el("button"); op.type = "button"; op.setAttribute("role", "menuitemradio"); op.setAttribute("aria-checked", d.id === est.rota ? "true" : "false");
+      op.innerHTML = svg(ICONE_SAIDA[d.id] || "alto"); op.append(el("span", "nm", d.nome || NOME_SAIDA[d.id] || d.id));
+      const ok = el("span", "ok"); ok.innerHTML = svg("check"); op.appendChild(ok);
+      op.addEventListener("click", () => { fechar(); ir(d.id); });
+      folha.appendChild(op);
+    }
+    const canc = el("button", "cancelar", "Fechar"); canc.type = "button"; canc.addEventListener("click", fechar); folha.appendChild(canc);
+    tela.t.appendChild(folha);
+    document.addEventListener("pointerdown", fora, true); document.addEventListener("keydown", esc, true);
+    ctx.fecharSaidas = fechar;
+  };
+  Promise.resolve(au.iniciar({ alto: ctx.tipo === "video" }))
+    .then((e) => {
+      // A ligação já acabou enquanto o app começava: devolve o som (só se não há outra ligação em andamento).
+      if (atual !== ctx) { if (!atual) Promise.resolve(au.parar()).catch(() => {}); return; }
+      iniciado = true; receber(e);
+    })
+    .catch(() => { b.hidden = true; });
+  Promise.resolve(au.addListener?.("mudou", receber)).then((h) => { if (atual === ctx) ctx.audioOuvinte = h; else h?.remove?.(); }).catch(() => {});
+  ctx.audioParar = () => { ctx.fecharSaidas?.(); try { ctx.audioOuvinte?.remove?.(); } catch {} ctx.audioOuvinte = null; Promise.resolve(au.parar()).catch(() => {}); };
+  // O som da conversa começa quando conecta: aplica a saída de novo (o WebView pode ter mexido nela).
+  ctx.audioReaplicar = () => { if (iniciado) Promise.resolve(au.reaplicar?.()).then(receber).catch(() => {}); };
+  return {
+    botao: b,
+    // Ligou a câmera numa ligação pelo telefone: vai para o alto-falante (com o celular longe do rosto). Desligou: fica.
+    camera(antes, agora) { if (!antes && agora && est.rota === "fone") ir("alto"); else proximidade(); },
+    atualizar: proximidade
+  };
+}
+
 // Controles durante a chamada: Câmera · Silenciar · Virar (com a câmera ligada) · Encerrar, e Minimizar no topo.
 // O estado (microfone e câmera) vai para o outro lado pelo canal direto.
 function controles(ctx, encerrar) {
@@ -534,9 +656,11 @@ function controles(ctx, encerrar) {
   ctx.enviarEstado = () => { try { if (ctx.canal?.readyState === "open") ctx.canal.send(JSON.stringify({ t: "estado", mic: micLigado(), cam: camLigada() })); } catch {} };
   const senderVideo = () => pc.getTransceivers().find((t) => t.receiver?.track?.kind === "video" && t.sender && !t.stopped)?.sender
     || pc.getSenders().find((s) => s.track?.kind === "video");
-  let frente = true, ocupadoCam = false;
+  let frente = true, ocupadoCam = false, camAntes = null;
   const pintar = () => {
     const m = micLigado(), c = camLigada();
+    if (camAntes !== null && camAntes !== c) saida?.camera(camAntes, c);
+    camAntes = c;
     mic.classList.toggle("off", !m); trocarBotao(mic, m ? "mic" : "micOff", m ? "Silenciar" : "Mudo");
     cam.classList.toggle("on", c); trocarBotao(cam, c ? "cam" : "camOff", c ? "Câmera" : "Câmera");
     cam.setAttribute("aria-label", c ? "Desligar a câmera" : "Ligar a câmera"); cam.setAttribute("aria-pressed", c ? "true" : "false");
@@ -608,7 +732,10 @@ function controles(ctx, encerrar) {
     pintar(); ctx.enviarEstado();
   });
   vigiarMic(midiaRef.m.getAudioTracks()[0]);
-  tela.bts.append(cam, mic, virar, botao("fim", "tel", "Encerrar", () => encerrar("encerrada")));
+  // controles() pode rodar de novo na mesma chamada: a saída do som começa uma vez só.
+  if (!ctx.saida) ctx.saida = saidaDoSom(ctx, camLigada);
+  const saida = ctx.saida;
+  tela.bts.append(cam, mic, ...(saida ? [saida.botao] : []), virar, botao("fim", "tel", "Encerrar", () => encerrar("encerrada")));
   tela.bMin.hidden = false;
   tela.bMin.onclick = () => minimizar(ctx);
   pintar();
@@ -627,7 +754,7 @@ function minimizar(ctx) {
   let mini = null;
   try { mini = casca()?.chamadaMini?.(dados) || null; } catch {}
   ctx.mini = mini || criarMini(document, dados);
-  tela.t.classList.add("minimizada");
+  tela.t.classList.add("minimizada"); ctx.saida?.atualizar();
   if (ctx.subiu) { ctx.subiu = false; porCima(false); }
   const texto = () => ctx.mini?.atualizar(tela.situacao.dataset.aviso || tela.situacao.textContent);
   ctx.miniObs = new MutationObserver(texto); ctx.miniObs.observe(tela.situacao, { childList: true, characterData: true, subtree: true });
@@ -636,7 +763,7 @@ function minimizar(ctx) {
 function expandir(ctx) {
   ctx.miniObs?.disconnect(); ctx.miniObs = null;
   ctx.mini?.fechar(); ctx.mini = null;
-  ctx.tela?.t.classList.remove("minimizada");
+  ctx.tela?.t.classList.remove("minimizada"); ctx.saida?.atualizar();
   // Na rede o quadro da ligação pode estar atrás de outra aba: sobe por cima de novo.
   if (casca() && !ctx.subiu) { porCima(true); ctx.subiu = true; }
 }
@@ -653,6 +780,7 @@ function finalizarLocal(ctx) {
   try { ctx.canal?.close(); } catch {}
   try { ctx.tela && (ctx.tela.remoto.srcObject = null, ctx.tela.somRemoto.srcObject = null, ctx.tela.local.srcObject = null); } catch {}
   ctx.wake?.release?.().catch(() => {}); ctx.wake = null;
+  ctx.audioParar?.(); ctx.audioParar = null;
   ctx.pararDoc?.(); ctx.conexao?.pararCand?.();
   try { ctx.conexao?.pc.close(); } catch {}
   ctx.midia?.m?.getTracks().forEach((t) => t.stop());
@@ -669,7 +797,7 @@ function conectou(ctx, inicio) {
   const pintar = () => { const s = ctx.tela.situacao; s.textContent = s.dataset.aviso || (ctx.caiu ? "Reconectando…" : relogio(Date.now() - ctx.inicio)); };
   pintar(); ctx.cronometro = setInterval(pintar, 1000);
   addEventListener("beforeunload", avisoSaida);
-  ctx.enviarEstado?.(); pintarOutro(ctx);
+  ctx.enviarEstado?.(); pintarOutro(ctx); ctx.audioReaplicar?.();
   // Chamada de vídeo: a tela não apaga sozinha enquanto a conversa dura (onde o navegador deixa).
   if (ctx.tipo === "video") pedirTelaAcesa(ctx);
 }

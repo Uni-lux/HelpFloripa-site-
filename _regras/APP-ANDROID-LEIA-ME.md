@@ -111,6 +111,11 @@ As do app não precisam dela.
     "Help Floripa". Compartilhar abre o "Compartilhar" do Android (plugin `HFApp` + `app-nativo.js`).
   - Letra: acompanha o "Tamanho da fonte" do Android só até 110% (acima disso as telas quebravam).
   - Sem o quadro laranja de foco ao tocar (já vale no app antigo).
+- **Alto-falante nas ligações (19/12/2026, precisa do app NOVO instalado):** botão "Alto-falante" na tela da ligação
+  (plugin `AudioLigacao`, `AudioLigacaoPlugin.java`). Voz começa no telefone (no ouvido, a tela apaga encostada no rosto) e
+  vídeo no alto-falante; fone Bluetooth ou com fio conectado vira a saída e o botão abre a lista para escolher. Os botões de
+  volume mudam o volume da ligação. No app antigo e no navegador o botão não aparece. Conferir no celular: o som muda de
+  verdade entre o ouvido e o alto-falante e com um fone Bluetooth.
 
 ## Atenção
 - O Claude não conseguiu compilar o app no ambiente dele, porque o kit do Android fica bloqueado lá. O código do

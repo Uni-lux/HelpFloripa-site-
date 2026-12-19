@@ -46,6 +46,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(TelaSeguraPlugin.class);
         registerPlugin(BarrasPlugin.class);
         registerPlugin(HFAppPlugin.class);
+        registerPlugin(AudioLigacaoPlugin.class);
         // Abertura do sistema só com o fundo preto/branco (styles.xml); depois entra a nossa (Abertura.java).
         SplashScreen.installSplashScreen(this);
         super.onCreate(savedInstanceState);

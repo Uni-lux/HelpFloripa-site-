@@ -46,6 +46,7 @@ const H = 3600e3;
 await pôr("diario", "rkA", { autorId: U.bruno, nome: "Bruno", texto: "Pôr do sol na Beira-Mar (ranking)", autorUf: "SC", autorIbge: 4205407, criadoEm: ts(agora - 30 * H) });
 await pôr("diario", "rkB", { autorId: U.edu, nome: "Eduardo Lima", texto: "Muita gente viu, pouca gente curtiu (ranking)", autorUf: "SP", autorIbge: 3550308, criadoEm: ts(agora - 30 * H) });
 await pôr("diario", "rkVelha", { autorId: U.edu, nome: "Eduardo Lima", texto: "Velha demais (ranking)", autorUf: "SP", autorIbge: 3550308, criadoEm: ts(agora - 60 * H) });
+await pôr("diario", "rkEscondida", { autorId: U.edu, nome: "Eduardo Lima", texto: "Escondida pela equipe (ranking)", autorUf: "SP", criadoEm: ts(agora - 2 * H), ocultoAte: ts(agora + 30 * 24 * H), ocultoPelaEquipe: true });
 await pôr("diario", "rkAgendada", { autorId: U.edu, nome: "Eduardo Lima", texto: "Agendada (ranking)", autorUf: "SP", criadoEm: ts(agora - H), agendadoPara: ts(agora + 5 * H) });
 // 25 publicações novas de outras pessoas: a de 30 h fica fora das 20 recentes (só chega pelo ranking).
 for (let i = 0; i < 25; i++) await pôr("diario", "rkNova" + i, { autorId: [U.dani, U.fabi, U.gui, U.hele][i % 4], nome: "Teste", texto: "Nova " + i + " (ranking)", criadoEm: ts(agora - (i + 1) * 60e3) });
@@ -63,6 +64,7 @@ const br = (await db.doc("ranking_diario/br").get()).data();
 const ids = (br?.itens || []).map((x) => lerItem(x).id);
 ok(ids.includes("rkA") && ids.includes("rkB"), "Brasil tem as duas de 30 h");
 ok(!ids.includes("rkVelha") && !ids.includes("rkAgendada"), "fora: mais de 48 h e agendada");
+ok(!ids.includes("rkEscondida"), "fora: publicação escondida pela equipe");
 ok(ids.indexOf("rkA") < ids.indexOf("rkB"), "mesmas estrelas: a vista por 12 fica acima da vista por 400 (taxa)");
 const a = lerItem(br.itens.find((x) => lerItem(x).id === "rkA"));
 ok(a.vistas === 12 && a.comentarios === 1 && a.total === 6, `números do servidor: ${a.vistas} vistas, ${a.comentarios} comentário, ${a.total} estrelas`);
