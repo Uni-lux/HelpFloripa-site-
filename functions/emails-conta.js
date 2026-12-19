@@ -49,13 +49,32 @@ export function mascararEmail(e) {
 }
 
 // Troca o endereço da página do Firebase (…firebaseapp.com/__/auth/action?…) pela página do site, com o mesmo código.
-export function linkDoSite(link, base = SITE) {
+export function linkDoSite(link, base = SITE, continuar = "") {
   const u = new URL(link);
   const q = new URLSearchParams();
   for (const k of ["mode", "oobCode", "continueUrl", "lang"]) if (u.searchParams.get(k)) q.set(k, u.searchParams.get(k));
+  // Link gerado sem o "voltar para" (domínio fora da lista do Firebase): a página do site volta para cá mesmo assim
+  // (conta-acao.js só aceita páginas do próprio site).
+  if (!q.get("continueUrl") && continuar) q.set("continueUrl", continuar);
   if (!q.get("mode") || !q.get("oobCode")) throw new Error("Link sem código.");
   if (!q.get("lang")) q.set("lang", "pt-BR");
   return `${base}/conta-acao.html?${q}`;
+}
+
+// Gera o link do Firebase com o "voltar para" e, se o domínio não estiver na lista de domínios autorizados do
+// Firebase Authentication ("Domain not allowlisted by project"), gera sem ele: o continueUrl vai pelo linkDoSite.
+// (19/12/2026: com o domínio fora da lista, todos os e-mails próprios caíam no e-mail padrão do Firebase.)
+export function dominioRecusado(e) {
+  const t = `${e?.code || ""} ${e?.message || ""}`;
+  return /allowlist|unauthorized-continue-uri|invalid-continue-uri|UNAUTHORIZED_DOMAIN/i.test(t);
+}
+export async function gerarLink(gerar, url) {
+  try { return await gerar({ url }); }
+  catch (e) {
+    if (!dominioRecusado(e)) throw e;
+    console.warn("emailConta: domínio fora da lista do Firebase, link sem o voltar-para:", e?.message || e);
+    return gerar(undefined);
+  }
 }
 
 // Página para onde o site volta depois (só páginas do próprio site).
@@ -304,7 +323,8 @@ export async function acaoEmailConta(opc, quem, dados) {
       try { user = await auth.getUserByEmail(email); } catch (e) { if (e?.code !== "auth/user-not-found") throw e; }
       if (user && !user.disabled) {
         nome = await nomeDa(user.uid, user);
-        link = linkDoSite(await auth.generatePasswordResetLink(email, { url: continuarPara(base, `login.html?email=${encodeURIComponent(email)}`) }), base);
+        const volta = continuarPara(base, `login.html?email=${encodeURIComponent(email)}`);
+        link = linkDoSite(await gerarLink((o) => auth.generatePasswordResetLink(email, o), volta), base, volta);
         await enviar({ para: email, ...textoEmail("senha", { nome, email, link, base, quando: quandoBR(opc.agora) }) });
       }
     } catch (e) {
@@ -326,7 +346,8 @@ export async function acaoEmailConta(opc, quem, dados) {
     if (user.emailVerified) return { ok: true, jaConfirmado: true };
     const l = await conferirLimites(db, email, ip, opc.agora, lim);
     if (!l.ok) barrar(l);
-    link = linkDoSite(await auth.generateEmailVerificationLink(email, { url: continuarPara(base, String(dados.continuar || "index.html")) }), base);
+    const volta = continuarPara(base, String(dados.continuar || "index.html"));
+    link = linkDoSite(await gerarLink((o) => auth.generateEmailVerificationLink(email, o), volta), base, volta);
     await enviar({ para: email, ...textoEmail("confirmar", { nome, email, link, base, quando: quandoBR(opc.agora) }) });
     return { ok: true };
   }
@@ -347,12 +368,14 @@ export async function acaoEmailConta(opc, quem, dados) {
     if (!l.ok) barrar(l);
     try { await auth.getUserByEmail(novo); throw erro("already-exists", "Esse e-mail já é de outra conta."); }
     catch (e) { if (e instanceof HttpsError) throw e; if (e?.code !== "auth/user-not-found") throw e; }
-    link = linkDoSite(await auth.generateVerifyAndChangeEmailLink(email, novo, { url: continuarPara(base, `login.html?email=${encodeURIComponent(novo)}`) }), base);
+    const volta = continuarPara(base, `login.html?email=${encodeURIComponent(novo)}`);
+    link = linkDoSite(await gerarLink((o) => auth.generateVerifyAndChangeEmailLink(email, novo, o), volta), base, volta);
     await enviar({ para: novo, ...textoEmail("trocar", { nome, novo, link, base, quando: quandoBR(opc.agora) }) });
     // Aviso para o e-mail ATUAL, já no pedido (com o link de senha nova, caso não tenha sido a pessoa).
     // Se falhar, a troca segue: o Firebase ainda manda o aviso com o link de desfazer quando a troca acontecer.
     try {
-      const linkSenha = linkDoSite(await auth.generatePasswordResetLink(email, { url: continuarPara(base, `login.html?email=${encodeURIComponent(email)}`) }), base);
+      const voltaS = continuarPara(base, `login.html?email=${encodeURIComponent(email)}`);
+      const linkSenha = linkDoSite(await gerarLink((o) => auth.generatePasswordResetLink(email, o), voltaS), base, voltaS);
       await enviar({ para: email, ...textoEmail("trocaPedida", { nome, email, novo, link: linkSenha, base, quando: quandoBR(opc.agora) }) });
     } catch (e) { console.warn("emailConta: aviso para o e-mail antigo não saiu", e?.message || e); }
     return { ok: true };

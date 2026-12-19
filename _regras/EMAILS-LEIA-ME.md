@@ -128,14 +128,19 @@ e-mail (a mensagem da confirmação de e-mail ele não deixa mudar, só o assunt
 ## 4. Conferir o domínio autorizado
 1. Ainda em Authentication, abra **Configurações → Domínios autorizados**.
 2. Confira se **helpfloripa.com.br** está na lista. Se não estiver, toque em **Adicionar domínio** e coloque
-   `helpfloripa.com.br`.
+   `helpfloripa.com.br` (e também `www.helpfloripa.com.br`).
+3. Em 19/12/2026 ele estava fora da lista: a função `emailConta` dava "Domain not allowlisted by project" e TODOS
+   os e-mails caíam no e-mail padrão do Firebase (página branca). Desde então o servidor gera o link sem o "voltar
+   para" quando isso acontece (`gerarLink` em functions/emails-conta.js), mas deixe o domínio na lista mesmo assim.
+   Para ver o motivo de um e-mail que caiu no padrão, no Cloud Shell:
+   `gcloud logging read 'resource.labels.service_name="emailconta" AND severity>=WARNING' --project=helpfloripa-61e0d --limit=10 --freshness=1d`
 
 ## 5. Testar
 1. Abra `https://helpfloripa.com.br/recuperar-senha.html`, digite o seu e-mail e toque em **Enviar link**.
 2. No e-mail que chegar, toque no link. Deve abrir a página **"Criar senha nova"** do Help Floripa, com o seu e-mail.
 3. Crie a senha nova e entre com ela.
 
-Se o link abrir a página branca do Firebase, o passo 3 não foi salvo: repita.
+Se o link abrir a página branca do Firebase, o e-mail que chegou é o padrão do Firebase: veja o motivo com o comando do passo 4.
 
 ## Opcional: e-mail saindo de `@helpfloripa.com.br`
 Em Templates → lápis → **Personalizar domínio** dá para mandar de `noreply@helpfloripa.com.br`. O Firebase mostra
