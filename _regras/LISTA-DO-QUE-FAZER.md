@@ -50,6 +50,10 @@ Legenda: **(você)** = só o dono faz · **(eu)** = o Claude faz · **(juntos)**
       origin/main` e `FUNCTIONS_DISCOVERY_TIMEOUT=120 npx firebase-tools@latest deploy --only functions:emailConta`.
 - [x] **(você)** Páginas de acesso no computador: decidido manter as DUAS colunas (19/12/2026); as 3 do e-mail voltaram.
 - [ ] **(você responde)** Foto do remetente no Gmail (BIMI) fica para depois?
+- [ ] **(você)** Publicar as regras (9 partes em `_regras/`, 1259 testes): reconexão das ligações (`chamadas.reoferta/reresposta`).
+- [ ] **(você)** Notificações com o app/site fechado: gerar a chave Web Push (Firebase → Configurações do projeto → Cloud
+      Messaging → Configuração da Web → Gerar par de chaves) e mandar a chave PÚBLICA; registrar o app Android no
+      Firebase (google-services.json).
 - [ ] **(você, depois de umas semanas de e-mails sem problema)** DMARC na Locaweb de `p=none` para `p=quarantine`.
 
 ## Etapa 2 — Conferir o que está no ar (juntos, com duas contas)

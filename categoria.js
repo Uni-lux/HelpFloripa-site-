@@ -7,13 +7,13 @@
 // =====================================================
 import { fontesDoSino, lerFonte } from "./sino-fontes.js?v=2";
 import { fotoSegura } from "./seguranca.js?v=6";
-import { contarNovas } from "./mensagens-novas.js?v=2";
+import { contarNovas, marcarEntregue } from "./mensagens-novas.js?v=3";
 import { definirPerfilMenu, definirBadgeMensagens } from "./menu.js?v=40";
 import { buscarReclamacoes } from "./avisos-reclamacoes.js?v=18";
 import { avisoPlano } from "./planos-base.js?v=17";
 import { ouvirItensEquipe } from "./avisos-equipe.js?v=1";
 import { enquetesEncerradas } from "./enquetes.js?v=7";
-import "./painel-avisos.js?v=63"; // o sino abre o painel de notificações na própria página
+import "./painel-avisos.js?v=64"; // o sino abre o painel de notificações na própria página
 import "./chat-gaveta.js?v=4";
 import "./sem-menu-imagem.js?v=7"; // segurar a foto não abre o menu de baixar/compartilhar
 import "./fotos-suaves.js?v=1"; // fotos entram suaves
@@ -157,6 +157,7 @@ async function iniciarTopo() {
       const minha = ++vez;
       const lista = await Promise.all(snap.docs.map(async (d) => {
         const c = d.data({ serverTimestamps: "estimate" });
+        marcarEntregue(fs, db, u.uid, { id: d.id, ...c });
         const lido = Math.max(ms(c.lidoEm?.[u.uid]), ms(c.vistoEm?.[u.uid]), ms(c.ocultaPara?.[u.uid]));
         if (!(c.ultimaMensagemRemetenteId && c.ultimaMensagemRemetenteId !== u.uid && ms(c.atualizadoEm) > lido)) return null;
         if (c.pedido?.status === "pendente" && c.pedido.de !== u.uid) return null; // solicitação: fica em "Solicitações"
