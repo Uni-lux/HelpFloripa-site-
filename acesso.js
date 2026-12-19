@@ -113,13 +113,60 @@ document.querySelectorAll("[data-ano]").forEach((e) => { e.textContent = String(
 })();
 
 // Botão "Abrir o Gmail/Outlook..." pelo domínio do e-mail (como nas grandes plataformas).
+// Provedores de e-mail mais usados no Brasil: nome, página no navegador e o aplicativo no Android (pacote) e no
+// iPhone (endereço do app). Qualquer outro e-mail também funciona: o botão abre o aplicativo de e-mail do celular.
+const PROVEDORES = [
+  { re: /^(gmail|googlemail)\.com$/, nome: "Gmail", url: "https://mail.google.com/mail/u/0/#inbox", android: "com.google.android.gm", ios: "googlegmail://" },
+  { re: /^(hotmail|outlook|live|msn)\.(com|com\.br)$/, nome: "Outlook", url: "https://outlook.live.com/mail/", android: "com.microsoft.office.outlook", ios: "ms-outlook://" },
+  { re: /^(yahoo|ymail)\.(com|com\.br)$/, nome: "Yahoo Mail", url: "https://mail.yahoo.com/", android: "com.yahoo.mobile.client.android.mail", ios: "ymail://" },
+  { re: /^(icloud|me|mac)\.com$/, nome: "iCloud Mail", url: "https://www.icloud.com/mail", ios: "message://" },
+  { re: /^uol\.com\.br$/, nome: "UOL Mail", url: "https://email.uol.com.br/" },
+  { re: /^bol\.com\.br$/, nome: "BOL Mail", url: "https://email.bol.uol.com.br/" },
+  { re: /^terra\.com\.br$/, nome: "Terra Mail", url: "https://mail.terra.com.br/" },
+];
 export function provedorEmail(email) {
   const d = String(email || "").split("@")[1]?.toLowerCase() || "";
-  if (/^(gmail|googlemail)\.com$/.test(d)) return { nome: "Gmail", url: "https://mail.google.com/mail/u/0/#inbox" };
-  if (/^(hotmail|outlook|live|msn)\.(com|com\.br)$/.test(d)) return { nome: "Outlook", url: "https://outlook.live.com/mail/" };
-  if (/^yahoo\.(com|com\.br)$/.test(d)) return { nome: "Yahoo Mail", url: "https://mail.yahoo.com/" };
-  if (/^(icloud|me|mac)\.com$/.test(d)) return { nome: "iCloud Mail", url: "https://www.icloud.com/mail" };
-  if (/^(uol|bol)\.com\.br$/.test(d)) return { nome: d.startsWith("uol") ? "UOL Mail" : "BOL Mail", url: d.startsWith("uol") ? "https://email.uol.com.br/" : "https://email.bol.uol.com.br/" };
-  if (/^terra\.com\.br$/.test(d)) return { nome: "Terra Mail", url: "https://mail.terra.com.br/" };
-  return null;
+  const p = PROVEDORES.find((x) => x.re.test(d));
+  return p ? { nome: p.nome, url: p.url, android: p.android || "", ios: p.ios || "" } : null;
+}
+const ehAndroid = () => /Android/i.test(navigator.userAgent);
+const ehIOS = () => /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+// Abre o e-mail no APLICATIVO do celular (antes abria a página do Gmail no navegador, 20/12/2026).
+// Android: endereço "intent:" com o pacote do app; sem o app instalado, o Chrome abre a página (browser_fallback_url).
+// E-mail de outro provedor: abre o aplicativo de e-mail padrão do celular (categoria APP_EMAIL).
+// iPhone: endereço do app (googlegmail://...); se em 1,5 s a página continua à vista, abre a página no navegador.
+// Computador: a página do provedor numa aba nova; provedor desconhecido = botão escondido.
+export function ligarAbrirEmail(a, email) {
+  if (!a) return;
+  const p = provedorEmail(email);
+  a.onclick = null;
+  a.target = "_blank"; a.rel = "noopener";
+  if (ehAndroid()) {
+    const volta = p?.url ? `S.browser_fallback_url=${encodeURIComponent(p.url)};` : "";
+    a.href = p?.android
+      ? `intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=${p.android};${volta}end`
+      : `intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.APP_EMAIL;${volta}end`;
+    a.removeAttribute("target");
+    a.textContent = p?.android ? `Abrir o ${p.nome}` : "Abrir meu e-mail";
+    a.hidden = false;
+    return;
+  }
+  if (ehIOS()) {
+    const app = p?.ios || (p ? "" : "message://");
+    if (!app && !p) { a.hidden = true; return; }
+    a.href = p?.url || app;
+    a.textContent = p ? `Abrir o ${p.nome}` : "Abrir o Mail";
+    a.hidden = false;
+    if (app) a.onclick = (e) => {
+      e.preventDefault();
+      let saiu = false;
+      const marcar = () => { if (document.hidden) saiu = true; };
+      document.addEventListener("visibilitychange", marcar, { once: true });
+      location.href = app;
+      setTimeout(() => { if (!saiu && !document.hidden && p?.url) window.open(p.url, "_blank", "noopener"); }, 1500);
+    };
+    return;
+  }
+  a.hidden = !p;
+  if (p) { a.href = p.url; a.textContent = `Abrir o ${p.nome}`; }
 }

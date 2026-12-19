@@ -5,7 +5,7 @@
 //    "Confirmar meu e-mail" (evita que leitores de e-mail usem o link sozinhos).
 // 2) Depois do cadastro: a página confere sozinha a cada 4 segundos.
 // =====================================================
-import { $, destinoSeguro, aviso, firebasePronto, provedorEmail } from "./acesso.js?v=7";
+import { $, destinoSeguro, aviso, firebasePronto, ligarAbrirEmail } from "./acesso.js?v=8";
 
 const destino = destinoSeguro("index.html");
 const p = new URLSearchParams(location.search);
@@ -57,9 +57,7 @@ const CH_ESPERA = "hf-reenvio-ate";
     if (!u) { if (window.__hfIrLogin) window.__hfIrLogin(); else location.href = "login.html"; return; }
     usuario = u;
     $("emailUsuario").textContent = u.email || "";
-    const prov = provedorEmail(u.email), ab = $("abrirEmail");
-    ab.hidden = !prov;
-    if (prov) { ab.href = prov.url; ab.textContent = `Abrir o ${prov.nome}`; }
+    ligarAbrirEmail($("abrirEmail"), u.email);
     if (u.emailVerified) return concluido();
     clearInterval(intervalo);
     intervalo = setInterval(conferir, 4000);
