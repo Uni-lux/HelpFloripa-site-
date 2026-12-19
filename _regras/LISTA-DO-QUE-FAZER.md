@@ -1,4 +1,4 @@
-# Help Floripa — roteiro do que fazer (atualizado em 18/12/2026)
+# Help Floripa — roteiro do que fazer (atualizado em 19/12/2026)
 
 Regra para não ficar corrigindo para sempre: **uma etapa por vez, um PR por área, e só passa para a próxima quando a
 anterior estiver marcada como pronta.** Marcar [x] quando o dono confirmar.
@@ -24,14 +24,26 @@ Legenda: **(você)** = só o dono faz · **(eu)** = o Claude faz · **(juntos)**
 - [x] **(você)** Segredo `FIREBASE_SERVICE_ACCOUNT` no GitHub (Settings → Secrets → Actions): liga a limpeza automática
       das contas apagadas. Obrigatório antes de abrir ao público. NUNCA mandar a chave no chat.
       Feito em 18/12/2026: execuções #76/#77 rodaram o relatório e a limpeza (0 contas vencidas).
-- [ ] **(você)** E-mails da conta com a cara do Help Floripa. O Firebase BLOQUEOU a edição dos modelos (18/12/2026);
-      decidido por você: **caminho 2, e-mails próprios** — código PRONTO (função `emailConta` + Resend, desligado por
-      `EMAILS_PROPRIOS` no servidor.js). Falta você: conta no Resend, registros de DNS do domínio, segredo
-      `RESEND_API_KEY` e deploy da função (`EMAILS-LEIA-ME.md`, passos 1 a 4); depois eu ligo a chave.
+- [x] **(você)** E-mails da conta com a cara do Help Floripa. O Firebase BLOQUEOU a edição dos modelos (18/12/2026);
+      decidido por você: **caminho 2, e-mails próprios**. Feito em 18/12/2026: conta no Resend, domínio verificado
+      (DNS na Locaweb), segredo `RESEND_API_KEY`, função `emailConta` publicada e `EMAILS_PROPRIOS = true`.
+      Conferir de verdade no lançamento (etapa 7), quando o login por e-mail/senha for ligado.
 - [x] **(eu)** Atualizar os testes que ainda estão velhos: `t-explorar`, `t-sugestoes-online`, `t-perto`,
       `t-principais`, `t-busca-regiao`, `t-deslizar-responder`, `t-forms` (18/12/2026, todos passando).
       Achado junto: o conversor de cidades antigas (`local-conta.js`) ainda gravava negócios/anúncios direto e as regras
       recusavam; agora vai pela função `negocios` (teste `t-local-conversor.mjs`).
+
+- [x] **(eu)** Padrão de qualidade e segurança aplicado (18–19/12/2026, PR #293): e-mails da conta (`t-emails-abuso`,
+      20 verificações; ninguém trava o e-mail de outra pessoa), `conta-acao.html`, `login.html` e `cadastre-se.html`
+      protegidos contra embutir/desvio/injeção, com teste de cada um (`t-conta-acao-protecao`, `t-login-protecao`,
+      `t-cadastro-protecao`). As outras 39 páginas ficaram para o fim (etapa 7).
+- [ ] **(você)** Depois de mesclar o PR #293, no Cloud Shell:
+      `cd ~/hf && git fetch origin && git reset --hard origin/main` e
+      `FUNCTIONS_DISCOVERY_TIMEOUT=120 npx firebase-tools@latest deploy --only functions:emailConta,functions:perfil`
+      (limites novos dos e-mails e nome com < > { } recusado).
+- [ ] **(você, opcional)** Apagar sozinho os limites velhos dos e-mails:
+      `gcloud firestore fields ttls update expiraEm --collection-group=email_limites --enable-ttl --project=helpfloripa-61e0d`
+- [ ] **(você, depois de umas semanas de e-mails sem problema)** DMARC na Locaweb de `p=none` para `p=quarantine`.
 
 ## Etapa 2 — Conferir o que está no ar (juntos, com duas contas)
 Antes da publicação só dava erro ou "falta publicar". Agora dá para conferir de verdade. Mandar o que falhar.
@@ -95,6 +107,21 @@ Me avise depois de cada um. Os segredos vão só pelo Cloud Shell, nunca no chat
       Inclui ligar o provedor **E-mail/senha** em Authentication → Método de login (está DESATIVADO de propósito
       desde antes de 18/12/2026: quem já estava conectado continua, ninguém novo entra nem se cadastra) e então fazer
       o teste do link dos e-mails (recuperar senha → página "Criar senha nova" do site).
+- [ ] **(eu, decidido por você em 19/12/2026: "no final do projeto")** Proteção e correções nas **39 páginas** que
+      ainda têm a proteção antiga contra embutir (`window.top !== window.self`, que deixa a página À MOSTRA num quadro
+      com os scripts desligados): 404, admin, ajuda, alertas, automotivo, clientes, como-ordenamos, comunidade,
+      configuracoes, conta, contato, delivery, diretrizes, entregador, entregas, feed, imoveis, index, mensagens, mural,
+      negocios, notas, notificacoes, presentes, privacidade, profissionais, reclamacoes, recuperar-senha, saude, seguranca,
+      servicos, shopping, sobre, social, socios-parcerias, suporte, termos, usuarios, verificar-email.
+      Como fazer (igual ao login/cadastro): trocar o script por `<style id="hfSoSozinha">html{display:none!important}</style>`
+      + script que só tira o estilo quando `top === self` (ou a rede.html do próprio site, nas páginas que abrem dentro
+      dela; as páginas em modo leitura `?leitura=1` — termos/privacidade — e a ajuda/suporte embutidas no Mensagens
+      precisam continuar abrindo no próprio site). Para cada página, no padrão de qualidade: revisar o código que ela usa
+      (endereço com ?redirect=/?continuar=/ids, textos de quem usa, erros que aparecem em inglês, clique duplo, sem
+      internet, servidor recusando), corrigir, escrever o teste com os casos de erro e fazer a contraprova (o teste tem
+      que falhar com a página antiga). Modelo: `_testes/t-login-protecao.mjs` e `t-cadastro-protecao.mjs`.
+      Começar por recuperar-senha e verificar-email (acesso), depois as que mexem com conta e dinheiro
+      (configuracoes, conta, negocios, mensagens, admin), depois o resto. Um PR por grupo.
 - [ ] **(você)** Search Console: enviar o `sitemap.xml` e pedir nova indexação do `/` e do `login.html`.
 - [ ] **(você)** Perfil da Empresa no Google.
 - [ ] **(você)** E-mails do domínio (imprensa@, privacidade@, juridico@, contato@) → depois eu troco no site.

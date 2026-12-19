@@ -6,7 +6,7 @@
 import { $, destinoSeguro, mensagemErro, aviso, firebasePronto } from "./acesso.js?v=7";
 import { senhaForte, primeiroProblema, ligarSenhaForte } from "./senha-forte.js?v=1";
 import { camposEndereco } from "./endereco.js?v=1";
-import { salvarPerfil, emailDaConta } from "./funcoes.js?v=4";
+import { salvarPerfil, emailDaConta } from "./funcoes.js?v=7";
 
 const IDADE_MIN = 16;
 // Estado e cidade (lista do IBGE): obrigatórios no cadastro.
@@ -103,6 +103,7 @@ function problemaNoPasso(n) {
   const nome = $("nome").value.trim(), nick = $("nick").value.trim().toLowerCase();
   if (n === 1) {
     if (!nomeCompletoOk(nome)) return ["Escreva o seu nome completo (nome e sobrenome).", $("nome")];
+    if (/[<>{}\\]/.test(nome)) return ["O nome não pode ter sinais como < > { }.", $("nome")];
     if (nickVerificando) return ["Espere um instante: estamos conferindo o @usuário.", $("nick")];
     if (nick.length < 3 || !nickLivre) return ["Escolha um @usuário válido e disponível.", $("nick")];
     const i = idade($("nascimento").value);
@@ -220,7 +221,18 @@ window.addEventListener("beforeunload", (e) => { if (comecou() && !podeSair) { e
       setTimeout(() => { location.href = `verificar-email.html?continuar=${encodeURIComponent(depois)}`; }, 1200);
     } catch (err) {
       console.error("[Cadastro]", err);
-      let msg = err?.message === "nickname-em-uso" ? `@${nick} acabou de ser escolhido por outra pessoa. Escolha outro.` : (err?.code && !String(err.code).startsWith("auth/") && err.message ? err.message : mensagemErro(err?.code));
+      // Texto do servidor só quando é recusa de propósito (functions/perfil.js escreve em português); erro do banco
+      // ou inesperado nunca mostra a mensagem crua em inglês.
+      const DE_PROPOSITO = ["invalid-argument", "failed-precondition", "already-exists", "permission-denied", "resource-exhausted", "unauthenticated", "out-of-range"];
+      const codigo = String(err?.code || "").replace(/^functions\//, "");
+      let msg;
+      if (err?.message === "nickname-em-uso") msg = `@${nick} acabou de ser escolhido por outra pessoa. Escolha outro.`;
+      else if (codigo.startsWith("auth/")) msg = mensagemErro(codigo);
+      else if (err?.servidor && (DE_PROPOSITO.includes(codigo) || err?.details?.hf) && err.message) msg = err.message;
+      else if (!navigator.onLine) msg = "Sem conexão com a internet. Confira e tente de novo.";
+      // Queda da rede no meio e erro interno do servidor chegam iguais ("internal"): um texto que vale para os dois.
+      else if (["unavailable", "deadline-exceeded"].includes(codigo) || (err?.servidor && /^Sem conexão/.test(err.message || ""))) msg = "Não deu para falar com o servidor agora. Confira a internet e tente de novo.";
+      else msg = "Não foi possível criar a conta agora. Tente de novo em instantes.";
       if (user) {
         try { await A.deleteUser(user); }
         catch { msg = "Sua conta foi criada, mas houve um problema ao salvar seus dados. Fale com o suporte pela página de Contato."; }

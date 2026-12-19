@@ -23,6 +23,8 @@ const destino = (() => {
     return nosso && /^\/[a-z_-]+\.html$/i.test(u.pathname) ? u.pathname.slice(1) + u.search : "";
   } catch { return ""; }
 })();
+// Guardado só para o "Tentar de novo" (sem internet ao abrir): o endereço da página fica sem o código.
+const original = location.href;
 try { history.replaceState(history.state, "", location.pathname); } catch {}
 
 const ICONE = {
@@ -47,7 +49,7 @@ function aviso(texto, tipo = "erro") { const el = $("avisoAcao"); el.hidden = !t
 (async function iniciar() {
   let auth;
   try { ({ auth } = await firebasePronto()); }
-  catch (e) { resultado({ tipo: "erro", titulo: "Sem conexão", texto: e.message, botoes: [["Tentar de novo", location.href]] }); return; }
+  catch (e) { resultado({ tipo: "erro", titulo: "Sem conexão", texto: e.message, botoes: [["Tentar de novo", original]] }); return; }
   const A = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js");
   if (!codigo || !["resetPassword", "verifyEmail", "recoverEmail", "verifyAndChangeEmail"].includes(modo)) {
     linkRuim("O endereço está incompleto. Abra de novo o link do e-mail ou peça um novo.", ["Pedir um link novo", "recuperar-senha.html"]);
@@ -90,14 +92,27 @@ function aviso(texto, tipo = "erro") { const el = $("avisoAcao"); el.hidden = !t
 
   // ---------- confirmar o e-mail ----------
   if (modo === "verifyEmail" || modo === "verifyAndChangeEmail") {
+    const troca = modo === "verifyAndChangeEmail";
+    // Na troca, o e-mail novo (para o "Entrar" já vir preenchido): o Firebase encerra a sessão quando o e-mail muda.
+    let novoEmail = "";
+    if (troca) { try { novoEmail = (await A.checkActionCode(auth, codigo)).data?.email || ""; } catch {} }
     try { await A.applyActionCode(auth, codigo); }
     catch (e) {
       if (vencido(e.code)) {
-        // Já confirmado antes (o mesmo link aberto de novo): não é erro para a pessoa.
+        // Já confirmado antes (o mesmo link aberto de novo): não é erro para a pessoa. Só na confirmação: na troca, o
+        // e-mail confirmado da conta é o ANTIGO e diria "trocado" sem ter trocado.
         const u = auth.currentUser;
-        if (u) { await u.reload().catch(() => {}); if (u.emailVerified) { pronto(); return; } }
-        linkRuim("O link de confirmação já foi usado ou venceu. Entre na sua conta e peça outro.", ["Pedir outro link", "verificar-email.html"]);
+        if (u && !troca) { await u.reload().catch(() => {}); if (u.emailVerified) { pronto(); return; } }
+        if (troca) linkRuim("O link para trocar o e-mail já foi usado ou venceu. Entre na sua conta e peça a troca de novo em Configurações.", ["Entrar", "login.html"]);
+        else linkRuim("O link de confirmação já foi usado ou venceu. Entre na sua conta e peça outro.", ["Pedir outro link", "verificar-email.html"]);
       } else resultado({ tipo: "erro", titulo: "Não deu para confirmar", texto: mensagemErro(e.code), botoes: [["Tentar de novo", "verificar-email.html"]] });
+      return;
+    }
+    if (troca) {
+      // A sessão antiga deixa de valer com o e-mail novo: sai e manda entrar com ele.
+      await A.signOut(auth).catch(() => {});
+      resultado({ titulo: "E-mail trocado", texto: "Seu e-mail novo está confirmado. Entre de novo com ele e a mesma senha.",
+        botoes: [["Entrar com o e-mail novo", "login.html" + (novoEmail ? "?email=" + encodeURIComponent(novoEmail) : "")]] });
       return;
     }
     const u = auth.currentUser;

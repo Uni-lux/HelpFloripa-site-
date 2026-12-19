@@ -20,7 +20,7 @@ await p.goto(BASE + "recuperar-senha.html?email=ana@teste.com"); await p.waitFor
 ok(!/sem comiss/i.test(await p.content()), "Esqueceu a senha?: sem “sem comissão” no texto");
 ok((await p.textContent("[data-ano]")) === String(new Date().getFullYear()), "ano do rodapé atual");
 await p.click("#enviar");
-await p.waitForSelector("#avisoSenha:not([hidden])", { timeout: 10000 });
+await p.waitForSelector("#etapaEnviado:not([hidden])", { timeout: 10000 });
 const cod = await ultimo("ana@teste.com", "PASSWORD_RESET");
 ok(!!cod, "e-mail de senha nova gerado (emulador)");
 

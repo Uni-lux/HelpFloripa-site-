@@ -96,8 +96,11 @@ ok(await p.isChecked("#aceite"), "tocar na caixinha marca o aceite");
 const larg = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 ok(larg <= 0, "sem rolagem para o lado no celular");
 await p.screenshot({ path: "saida/cad-passo3.png", fullPage: true });
+// Atrasa a criação da conta para ver a tela DURANTE o "Criando" (o emulador responde rápido demais).
+await p.route(/accounts:signUp/, async (r) => { await new Promise((ok) => setTimeout(ok, 1500)); await r.continue(); });
 await p.click("#criar");
-await p.waitForTimeout(150);
+await p.waitForTimeout(300);
+ok(await p.locator("#criar.carregando").count() === 1 && await p.isDisabled("#criar"), "criando: botão com a rodinha e travado");
 ok(await p.locator("#avisoCadastro").isHidden(), "criando: só o botão mostra (sem repetir num aviso)");
 await p.waitForURL(/verificar-email/, { timeout: 25000 }).catch(() => {});
 const u = await getAuth().getUserByEmail(`lia${marca}@teste.com`).catch(() => null);

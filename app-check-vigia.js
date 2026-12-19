@@ -43,7 +43,7 @@ function relatar(motivo) {
   if (ja.includes(motivo)) return;
   sessao.set(K_RELATADO, [...ja.filter(Boolean), motivo].join(","));
   setTimeout(() => {
-    import("./funcoes.js?v=4")
+    import("./funcoes.js?v=7")
       .then((m) => m.chamarFuncao("appCheckFalha", "anotar", { motivo, pagina: pagina(), app: comoApp() }, 15000))
       .catch(() => {});
   }, 2500);

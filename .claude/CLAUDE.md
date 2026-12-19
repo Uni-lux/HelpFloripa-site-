@@ -32,6 +32,20 @@ Site estático (HTML/JS puro, sem build) publicado em helpfloripa.com.br pelo Gi
 - Testar de verdade antes de cada push: emulador (firestore 8085, auth 9099, projeto demo-hf) + Playwright.
   Tudo pronto em `_testes/` (leia `_testes/README.md`). `clearFirestore()` no demo-hf apaga os dados do navegador:
   os testes de regras usam o projeto `demo-regras`.
+- **Padrão de qualidade e segurança (pedido dele em 18/12/2026, depois de 4 revisões seguidas dos e-mails da conta):**
+  vale para TODO código novo ou mudado, sobretudo o que mexe com conta, senha, dinheiro, dados pessoais, limites ou
+  serviços de fora.
+  1. **Antes de escrever:** listar os jeitos de abusar e de quebrar: robô repetindo, falsificar cabeçalho/IP/nome,
+     descobrir se uma conta existe (pela mensagem OU pelo tempo de resposta), gastar a cota de outra pessoa ou do site,
+     link/código reaberto ou vencido, duas abas ou dois aparelhos ao mesmo tempo, sem internet no meio, serviço de fora
+     recusando (429/5xx), texto ou arquivo com conteúdo estranho, app/versão antiga em cache. Só depois programar.
+  2. **Testar os erros tanto quanto os acertos:** cada caso da lista vira verificação no teste (serviço falso que
+     recusa, link usado de novo, limite estourado, conta sem permissão), não só o caminho feliz.
+  3. **Revisão completa ANTES de entregar, sem esperar ele pedir:** reler o que mudou E o código que conversa com ele
+     (página que chama a função, tela que mostra o erro, código antigo do mesmo fluxo), procurando bug e brecha.
+     Corrigir o que achar e dizer no fim o que ficou de fora de propósito e por quê.
+  4. Erro de propósito do servidor é marcado (`details.hf`) e mostrado com o texto certo; erro inesperado nunca
+     trava a pessoa (cai na reserva ou num aviso claro).
 - Excel precisa abrir no **Microsoft Excel**: validar com o Open XML SDK (`_testes/checar-todos.py`).
 
 ## História e visão do projeto (documento do dono, 22/10/2026 — base de contexto)
@@ -3684,12 +3698,27 @@ chat da equipe).
   `generatePasswordResetLink`/`generateEmailVerificationLink`/`generateVerifyAndChangeEmailLink`, `linkDoSite` troca para
   `conta-acao.html` com o mesmo oobCode, texto/HTML do Help Floripa, envio pelo Resend (segredo `RESEND_API_KEY`,
   remetente `EMAIL_REMETENTE` em functions/.env — sem ele no .env o emulador/deploy PERGUNTA e trava), limites em
-  `email_limites` (60 s/6 por dia por e-mail, 30 por dia por IP), senha sem conta = mesma resposta sem enviar; na troca, aviso `trocaPedida` também para o e-mail ATUAL (novo mascarado `mascararEmail`, botão de senha nova; o "desfazer" continua do Firebase). Revisão de brechas: `TEMPO_MIN_SENHA` (com/sem conta no mesmo tempo, também quando o envio falha), `ipDe` (lê o X-Forwarded-For da direita pulando endereços internos e do balanceador do Google 35.191/16 e 130.211/22), por endereço 3 a cada minuto e depois 1 a cada 15 min (máx. 10/dia), troca confere o limite ANTES de dizer "já é de outra conta", teto do dia `EMAIL_TETO_DIA` 90 em functions/.env (passou = "unavailable" e o site usa o do Firebase), 3 trocas por conta/dia, `primeiroNome` só letras. Site:
+  `email_limites` (60 s/6 por dia por e-mail, 30 por dia por IP), senha sem conta = mesma resposta sem enviar; na troca, aviso `trocaPedida` também para o e-mail ATUAL (novo mascarado `mascararEmail`, botão de senha nova; o "desfazer" continua do Firebase). Revisão de brechas (4 rodadas; na 4ª: conta-acao "Tentar de novo" guarda o link, troca vencida não diz "trocado" e depois da troca sai e manda entrar com o e-mail novo, Resend 429/5xx tenta de novo 2×, telas mostram o "Espere N" do servidor): só e-mail no formato comum (o resto vai para o Firebase), avisos de propósito com `details.hf` (outro erro = e-mail do Firebase), `TEMPO_MIN_SENHA` (com/sem conta no mesmo tempo, também quando o envio falha), `ipDe` (lê o X-Forwarded-For da direita pulando endereços internos e do balanceador do Google 35.191/16 e 130.211/22), por endereço 3 a cada minuto e depois o site usa o e-mail do Firebase (`firebase: true`, sem `hf`: o endereço pode ser de outra pessoa, ninguém trava o e-mail de ninguém; achado pelo `t-emails-abuso.mjs`, o 1º teste no padrão de qualidade), troca confere o limite ANTES de dizer "já é de outra conta", teto do dia `EMAIL_TETO_DIA` 90 em functions/.env (passou = "unavailable" e o site usa o do Firebase), 3 trocas por conta/dia, `primeiroNome` só letras. Site:
   `emailDaConta(acao, dados, reserva)` em funcoes.js (chave `EMAILS_PROPRIOS = false` em servidor.js ou
   `window.__hfEmailsProprios` nos testes; erro de servidor cai no do Firebase; erros viram códigos `auth/...`) em
   recuperar-senha, verificar, cadastro, seguranca e configuracoes. Testes: `email-falso.mjs` (porta 5097; emulador.sh põe
-  RESEND_API/SITE_TESTE no .env.local) e `t-emails-conta.mjs` (19). Falta ele: Resend + DNS + segredo + deploy
-  (`EMAILS-LEIA-ME.md`), depois virar a chave.
+  RESEND_API/SITE_TESTE no .env.local) e `t-emails-conta.mjs` (19). **No ar desde 18/12/2026:** conta no Resend, domínio verificado (DNS na Locaweb:
+  TXT `resend._domainkey`, CNAME `rsend`/`send`, TXT `_dmarc` p=none), segredo, `emailConta` publicada e `EMAILS_PROPRIOS = true`
+  (funcoes.js: `window.__hfEmailsProprios ?? EMAILS_PROPRIOS`; nav.mjs desliga nos testes, t-emails-conta liga).
+  **conta-acao.html contra embutir (18/12/2026):** começa escondida (`<style id="hfSoSozinha">html{display:none}`) e só
+  aparece com `top === self`; embutida com os scripts desligados (iframe sandbox) ficava visível no código antigo. Sem exceção
+  para a rede (não é aberta lá). Teste `t-conta-acao-protecao.mjs` (13: iframe normal/sandbox, injeção por mode/oobCode/lang/
+  continueUrl, 7 "continuar" de golpe, referrer, noindex, CSP, campos sem `name`). **login.html também** (mesma
+  proteção, mantendo a exceção da rede.html do próprio site; teste `t-login-protecao.mjs`, 14: quadro, 10 truques de
+  redirect/continuar, injeção no `?email=`, mesma mensagem para senha errada e e-mail sem conta, 3 cliques = 1 login).
+  **cadastre-se.html também** (19/12/2026; teste `t-cadastro-protecao.mjs`, 22: quadro, 8 redirects de golpe, nome/@ com
+  código, 3 cliques = 1 conta, @ roubado no meio, servidor 500/sem resposta/recusando, sem internet, e-mail repetido; nenhuma
+  conta pela metade sobra). Junto: erro inesperado do cadastro nunca mostra texto cru em inglês (sem internet mostrava
+  "Failed to get document because the client is offline."); `funcoes.js` trata "internal"/"Failed to fetch" como
+  "Sem conexão com o servidor" (antes passava o "internal"); nome com < > { } recusado na tela e em functions/perfil.js
+  (precisa de deploy de `functions:perfil`).
+  As outras 39 páginas ainda têm o script antigo (`window.top !== window.self`): **decidido por ele em 19/12/2026,
+  fazer NO FINAL DO PROJETO** (etapa 7 da `_regras/LISTA-DO-QUE-FAZER.md`, com a lista, o jeito e a ordem). Não começar antes. GitHub Pages não manda cabeçalho frame-ancestors.
 **AO COMEÇAR O PRÓXIMO CHAT (pedido dele em 13/11/2026): trazer logo de cara a listinha do que falta corrigir nas
 regras — `_regras/REGRAS-PENDENTES.md` (revisão completa das regras em 5 etapas, 12–13/11; prioridade: Flash "Amigos
 próximos"/"Ocultar de" só escondidos pelo app). Correções da revisão no PR #205 (partes 2, 3, 4, 6, 9, 10, 19, 20; 1053 testes).**

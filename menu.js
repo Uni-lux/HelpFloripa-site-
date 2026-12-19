@@ -5,7 +5,7 @@
 // - O estilo vem junto (injetado uma vez), para servir em qualquer página.
 // - definirPerfilMenu({ logado, nome, nick, foto }) atualiza o cabeçalho.
 // =====================================================
-import { fotoSegura } from "./seguranca.js?v=2";
+import { fotoSegura } from "./seguranca.js?v=6";
 
 const $ = (id) => document.getElementById(id);
 const iniciais = (n) => { const p = String(n || "?").trim().split(/\s+/); return ((p[0]?.[0] || "?") + (p.length > 1 ? p[p.length - 1][0] : "")).toUpperCase(); };

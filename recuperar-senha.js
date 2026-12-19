@@ -48,7 +48,7 @@ function mostrarEnviado(email) {
     try {
       // Depois de criar a senha nova, o link volta para o login já com o e-mail.
       // E-mail do Help Floripa pelo servidor (funcoes.js emailDaConta); desligado ou fora do ar = o do Firebase.
-      const { emailDaConta } = await import("./funcoes.js?v=4");
+      const { emailDaConta } = await import("./funcoes.js?v=7");
       await emailDaConta("senha", { email }, () => A.sendPasswordResetEmail(auth, email, { url: `${location.origin}/login.html?email=${encodeURIComponent(email)}` }).catch((err) => {
         // Domínio ainda não autorizado para o retorno: manda sem ele (o link funciona igual).
         if (err.code === "auth/unauthorized-continue-uri" || err.code === "auth/invalid-continue-uri") return A.sendPasswordResetEmail(auth, email);
@@ -64,9 +64,11 @@ function mostrarEnviado(email) {
         mostrarEnviado(email);
       }
       else {
-        if (err.code === "auth/too-many-requests") try { localStorage.setItem(ESPERA, String(Date.now() + 300000)); } catch {}
+        // O servidor do Help Floripa diz quanto esperar ("Espere 45 s", "Espere 15 min"); o do Firebase, não (5 min).
+        const seg = /Espere (\d+) (s|min)/.exec(err.texto || "");
+        if (err.code === "auth/too-many-requests") try { localStorage.setItem(ESPERA, String(Date.now() + (seg ? +seg[1] * (seg[2] === "min" ? 60e3 : 1e3) : 300000))); } catch {}
         $("etapaPedir").hidden = false; $("etapaEnviado").hidden = true;
-        aviso("avisoSenha", mensagemErro(err.code), "erro");
+        aviso("avisoSenha", err.texto || mensagemErro(err.code), "erro");
       }
     } finally {
       botao.classList.remove("carregando"); botao.textContent = texto; travar();

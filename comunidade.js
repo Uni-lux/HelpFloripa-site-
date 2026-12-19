@@ -9,7 +9,7 @@
 import { confirmarHF } from "./confirmar.js?v=7";
 import { temStorage, subirFoto } from "./armazenamento.js?v=1";
 import { termosBusca, buscarNoServidor, combina } from "./busca.js?v=1";
-import { fotoSegura, conferirEmail, emailPendente, mostrarAvisoEmail, MSG_EMAIL } from "./seguranca.js?v=2";
+import { fotoSegura, conferirEmail, emailPendente, mostrarAvisoEmail, MSG_EMAIL } from "./seguranca.js?v=6";
 import { docComValidade, docsComValidade } from "./leituras.js?v=5";
 import { camposEndereco, textoCidade, semAcento } from "./endereco.js?v=1";
 import { minhaPosicao, comDistancia, textoDistancia, pedirLocalizacao, esquecerPosicao, posicaoGuardada } from "./perto.js?v=3";
@@ -17,7 +17,7 @@ import { lerLocal, rotuloLocal, escolherLocal, aoMudarLocal, atualizarPeloGps } 
 import { lerPorLocal } from "./por-local.js?v=2";
 import { completarGuardados, lerComGuardado, motivoTexto } from "./guardar.js?v=1";
 import { montarBarra, pintarAvatarBarra } from "./barra-rede.js?v=20";
-import { prepararConversa } from "./vitrine.js?v=116";
+import { prepararConversa } from "./vitrine.js?v=120";
 
 export const CATEGORIAS_COM = {
   doacao: { nome: "Doação", plural: "Doações", cor: "#e5487f", ic: "presente", acao: "Quero receber", dica: "Dê de graça o que você não usa mais" },

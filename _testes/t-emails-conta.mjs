@@ -94,6 +94,12 @@ const ligar = (ctx) => ctx.addInitScript(() => { window.__hfEmailsProprios = tru
   const q = await ctx.newPage(); await q.goto(link); await q.waitForTimeout(3000);
   const r = await fetch(`${AUTH}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=x`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: "bruno.novo@teste.com", password: "teste123", returnSecureToken: true }) }).then((x) => x.json());
   ok(!!r.idToken, "abrir o link troca o e-mail (entra com o novo)");
+  const tq = await q.locator("#telaResultado").innerText().catch(() => "");
+  const ent = await q.locator("#resBotoes a").first().getAttribute("href").catch(() => "");
+  ok(/E-mail trocado/.test(tq) && /login\.html\?email=bruno\.novo%40teste\.com/.test(ent || ""), "depois da troca: 'Entrar com o e-mail novo' já preenchido");
+  const q2 = await ctx.newPage(); await q2.goto(link); await q2.waitForTimeout(2500);
+  const t2 = await q2.locator("#telaResultado").innerText().catch(() => "");
+  ok(/não vale mais/i.test(t2) && !/E-mail trocado/.test(t2), "link da troca aberto de novo: avisa que já foi usado (não diz 'trocado')");
   await browser.close();
 }
 
@@ -116,6 +122,13 @@ const ligar = (ctx) => ctx.addInitScript(() => { window.__hfEmailsProprios = tru
 {
   const M = await import("../functions/emails-conta.js");
   ok(M.primeiroNome("www.golpe.com") === "" && M.primeiroNome("Clique:http://x") === "" && M.primeiroNome("Ana Maria") === "Ana" && M.primeiroNome("João") === "João", "nome no “Olá” só com letras (sem link de golpe pelo nome)");
+  const N = M.normalizarEmail;
+  ok(N(" Ana.Silva+hf@Gmail.com ") === "ana.silva+hf@gmail.com" && !N("a@b.com,evil.com") && !N("a@b.com, c@d.com") && !N('"x"@b.com') && !N("a<b@c.com") && !N("a..b@c.com") && !N("a@b"),
+    "e-mail: só o formato comum (sem vírgula, aspas, < >, pontos seguidos)");
+  const estranho = await M.acaoEmailConta({ auth: {}, db: null, enviar: async () => {} }, null, { acao: "senha", email: "joão@exemplo.com" }).then(() => "ok", (e) => e.code);
+  const invalido = await M.acaoEmailConta({ auth: {}, db: null, enviar: async () => {} }, null, { acao: "senha", email: "nada" }).then(() => "ok", (e) => e.code + (e.details?.hf ? "+hf" : ""));
+  const nulo = await M.acaoEmailConta({ auth: {}, db: null, enviar: async () => {} }, null, null).then(() => "ok", (e) => e.code);
+  ok(estranho === "unavailable" && invalido === "invalid-argument+hf" && nulo === "unauthenticated", `e-mail fora do comum vai para o Firebase; aviso de propósito marcado (${estranho}, ${invalido}, ${nulo})`);
   const ip = (x) => M.ipDe({ headers: { "x-forwarded-for": x } });
   ok(ip("1.2.3.4, 200.1.1.1, 35.191.5.6") === "200.1.1.1" && ip("1.2.3.4, 200.1.1.1") === "200.1.1.1" && ip("200.1.1.1") === "200.1.1.1" && ip("9.9.9.9, 8.8.8.8, 200.1.1.1, 130.211.0.7") === "200.1.1.1",
     "IP: com e sem balanceador do Google, nunca usa o que o aparelho escreveu à esquerda");
@@ -141,11 +154,17 @@ const ligar = (ctx) => ctx.addInitScript(() => { window.__hfEmailsProprios = tru
   await db.doc(`email_limites/_dia_${dia}`).delete();
   await browser.close();
 
-  // por endereço: a partir do 4º do dia, 1 a cada 15 min (ninguém esgota o dia de outra pessoa de uma vez)
+  // Resend ocupado (429): tenta de novo sozinho e o e-mail sai
+  for (const d of (await db.collection("email_limites").get()).docs) await d.ref.delete();
+  await limpar(); await fetch(RS + "/__falhar?status=429", { method: "POST" });
+  const r429 = await chamar({ acao: "senha", email: "ana@teste.com" });
+  ok(r429.r.result?.ok && (await emails()).some((x) => x.to?.[0] === "ana@teste.com"), "Resend ocupado (429): tenta de novo e o e-mail sai");
+
+  // por endereço: a partir do 4º do dia, o site usa o e-mail do Firebase
   const t0 = Date.now(); const alvo = `escala${t0}@teste.com`; const res = [];
   for (let k = 0; k < 4; k++) res.push(await M.conferirLimites(db, alvo, "", t0 + k * 61e3));
   const depois = await M.conferirLimites(db, alvo, "", t0 + 3 * 61e3 + 15 * 60e3 + 1000);
-  ok(res.slice(0, 3).every((x) => x.ok) && !res[3].ok && res[3].espera > 60 && depois.ok, "por endereço: 3 no minuto a minuto, depois 1 a cada 15 min");
+  ok(res.slice(0, 3).every((x) => x.ok) && !res[3].ok && res[3].firebase && depois.ok, "por endereço: 3 no minuto a minuto, depois vai o do Firebase (ninguém trava o e-mail de outra pessoa)");
 
   // troca: o limite vem antes de dizer "já é de outra conta" (não dá para testar e-mails à vontade)
   const authFalso = { getUser: async (uid) => ({ uid, email: "dono@teste.com", displayName: "Dono" }), getUserByEmail: async (e) => ({ uid: "x", email: e }) };
