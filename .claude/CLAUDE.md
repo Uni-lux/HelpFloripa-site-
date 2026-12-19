@@ -3764,7 +3764,9 @@ chat da equipe).
   do push — falta ele: a chave Web Push (Firebase → Configurações do projeto → Cloud Messaging → Configuração da Web →
   Gerar par de chaves; a chave PÚBLICA pode vir no chat e vai em `PUSH_VAPID` no servidor.js). O app Android JÁ tem o
   `google-services.json` (segredo GOOGLE_SERVICES_JSON no GitHub desde 14/12/2026; o workflow app-android.yml compila
-  "com notificações", conferido no log de 16/12): no app o push já funciona; falta só o navegador. Ligação no 4G/5G continua precisando do TURN (Cloudflare, segredos `CF_TURN_*`).
+  "com notificações", conferido no log de 16/12): no app o push já funciona. **Chave Web Push posta no site em 19/12/2026**
+  (`PUSH_VAPID` em servidor.js, mandada por ele; conferida como ponto válido da P-256): o navegador passa a oferecer as
+  notificações depois do merge. FCM de verdade não dá para testar daqui (rede bloqueada): conferir com ele no celular. Ligação no 4G/5G continua precisando do TURN (Cloudflare, segredos `CF_TURN_*`).
 **ONDE PARAMOS (19/12/2026, fim do chat):** PRs #295, #296 e #297 mesclados (domínio fora da lista, abrir o e-mail no
 aplicativo, e-mails reorganizados e páginas de senha/confirmação numa tela só com o ícone ao lado do título). Domínio do
 Resend **verificado** e e-mails próprios chegando. **Falta ele:** publicar `functions:emailConta` de novo (a versão do #297,

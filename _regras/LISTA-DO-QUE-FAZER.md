@@ -51,7 +51,7 @@ Legenda: **(você)** = só o dono faz · **(eu)** = o Claude faz · **(juntos)**
 - [x] **(você)** Páginas de acesso no computador: decidido manter as DUAS colunas (19/12/2026); as 3 do e-mail voltaram.
 - [ ] **(você responde)** Foto do remetente no Gmail (BIMI) fica para depois?
 - [ ] **(você)** Publicar as regras (9 partes em `_regras/`, 1259 testes): reconexão das ligações (`chamadas.reoferta/reresposta`).
-- [ ] **(você)** Notificações com o app/site fechado: gerar a chave Web Push (Firebase → Configurações do projeto → Cloud
+- [x] **(você)** Notificações com o app/site fechado (chave mandada e posta no site em 19/12/2026): gerar a chave Web Push (Firebase → Configurações do projeto → Cloud
       Messaging → Configuração da Web → Gerar par de chaves) e mandar a chave PÚBLICA. (O app Android já tem: segredo
       GOOGLE_SERVICES_JSON no GitHub desde 14/12, o APK compilado sai "com notificações".)
 - [ ] **(você, depois de umas semanas de e-mails sem problema)** DMARC na Locaweb de `p=none` para `p=quarantine`.

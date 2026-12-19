@@ -28,7 +28,7 @@ export const acaoNegocios = (acao, dados) => chamarFuncao("negocios", acao, dado
 // chave EMAILS_PROPRIOS desligada ou se o servidor não responder). Erros viram os códigos do Firebase Auth para as
 // páginas mostrarem os mesmos avisos de sempre.
 export async function emailDaConta(acao, dados, reserva) {
-  const { EMAILS_PROPRIOS } = await import("./servidor.js?v=6");
+  const { EMAILS_PROPRIOS } = await import("./servidor.js?v=7");
   // Nos testes, window.__hfEmailsProprios liga ou desliga (nav.mjs desliga; t-emails-conta liga).
   if (!(window.__hfEmailsProprios ?? EMAILS_PROPRIOS)) return reserva();
   try { return await chamarFuncao("emailConta", acao, dados); }
