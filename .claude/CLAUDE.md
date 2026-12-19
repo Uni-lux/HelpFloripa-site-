@@ -3872,6 +3872,13 @@ chat da equipe).
   responde `hf-guardado` a um pedido com agora=true, também "nada mudou"/"sem rede") e "Apagar as cópias deste aparelho"
   (pergunta; SW `hf-apagar-copias` + `apagarTudo` das mensagens). Teste `t-armazenamento.mjs` (16). `t-menu-nacional` e
   `t-sino` já falhavam no main (testes antigos: botão do menu e sino mudaram de lugar).
+**ONDE PARAMOS (19/12/2026, depois do PR #308):** PRs #305 (entrar com @usuário ou celular), #306 (páginas
+guardadas no aparelho pelo `app-versoes.json`), #307 (mensagens baixadas em segundo plano) e #308 (menu/Configurações sem
+internet + "Armazenamento e dados") mesclados. **Falta ele:** conferir no celular (Armazenamento e dados = "Tudo guardado
+neste aparelho" e modo avião) e confirmar o deploy de `functions:entrar`. PRs abertos de outros chats: #286 (Web Push +
+ligação, tem código: conferir se ainda vale antes de mesclar), #272, #270, #119 e #105 (só notas, podem ser fechados).
+**Próximo:** etapa 2 do roteiro, item 1 (Solicitações de mensagem, com duas contas: A não segue B), um ponto por vez.
+
 **ONDE PARAMOS (19/12/2026, fim do chat):** PRs #295, #296 e #297 mesclados (domínio fora da lista, abrir o e-mail no
 aplicativo, e-mails reorganizados e páginas de senha/confirmação numa tela só com o ícone ao lado do título). Domínio do
 Resend **verificado** e e-mails próprios chegando. **Falta ele:** publicar `functions:emailConta` de novo (a versão do #297,
