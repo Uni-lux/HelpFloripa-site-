@@ -50,7 +50,8 @@ if (destino !== "index.html") $("linkCadastro").href = `cadastre-se.html?continu
       else {
         let r;
         try { r = await chamarFuncao("entrar", "entrar", { id: email, senha }, 20000); }
-        catch (e2) { const x = new Error(e2.message); x.texto = e2.details?.hf || e2.code === "resource-exhausted" ? e2.message : ""; x.code = e2.code === "resource-exhausted" ? "auth/too-many-requests" : (x.texto ? "hf" : "auth/network-request-failed"); throw x; }
+        // chamarFuncao já troca o erro cru (rede, servidor fora) por "Sem conexão com o servidor"; o resto vem em português.
+        catch (e2) { const x = new Error(e2.message); x.texto = e2.message || "Não foi possível entrar agora. Tente de novo."; x.code = "hf"; throw x; }
         if (!r?.token) throw Object.assign(new Error("sem token"), { code: "auth/internal-error" });
         cred = await A.signInWithCustomToken(auth, r.token);
       }

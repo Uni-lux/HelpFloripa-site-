@@ -103,6 +103,29 @@ await browser.close();
   ok(await p3.evaluate(() => window.firebaseAuth?.currentUser?.uid).catch(() => null) === ana, "e entra pelo e-mail");
   await b3.close();
 }
+{
+  // E-mail ainda não confirmado: entrar pelo @ leva à tela de confirmar, como pelo e-mail.
+  await auth.updateUser(dani, { emailVerified: false }); await limpar();
+  const { browser: b4, ctx: c4 } = await navegador({ mobile: true });
+  const p4 = await c4.newPage();
+  await p4.goto("http://127.0.0.1:5057/login.html");
+  await p4.fill("#email", "@danimod"); await p4.fill("#senha", "teste123"); await p4.click("#entrar");
+  await p4.waitForURL(/verificar-email/, { timeout: 20000 }).catch(() => {});
+  ok(p4.url().includes("verificar-email.html"), "e-mail não confirmado: pelo @ cai na tela de confirmar o e-mail");
+  await b4.close(); await auth.updateUser(dani, { emailVerified: true });
+}
+{
+  // Servidor fora do ar: aviso claro, sem travar o botão.
+  const { browser: b5, ctx: c5 } = await navegador({ mobile: true });
+  await c5.route("**/southamerica-east1/entrar**", (r) => r.abort());
+  const p5 = await c5.newPage();
+  await p5.goto("http://127.0.0.1:5057/login.html");
+  await p5.fill("#email", "@anasouza"); await p5.fill("#senha", "teste123"); await p5.click("#entrar");
+  await p5.waitForSelector("#avisoLogin:not([hidden])", { timeout: 25000 }).catch(() => {});
+  const t5 = await p5.textContent("#avisoLogin").catch(() => "");
+  ok(/conexão|servidor|Não foi possível/i.test(t5) && !(await p5.isDisabled("#entrar")), `servidor fora: "${t5.trim()}" e o botão volta`);
+  await b5.close();
+}
 await auth.updateUser(bruno, { password: "teste123" });
 await db.doc(`usuarios/${bruno}`).update({ telefone: null }); await limpar();
 console.log(falhas ? `\n${falhas} falha(s)` : "\nTudo certo"); process.exit(falhas ? 1 : 0);
