@@ -3748,6 +3748,14 @@ chat da equipe).
   (`.titulo-ic`, pedido dele) e uma tela só também em recuperar-senha.html e verificar-email.html (mesmo modelo). Login,
   cadastro e conta.html ainda têm as 2 colunas no computador — perguntar se ficam com uma tela só também.
   `t-seo` já falhava 16 itens antes (igual com e sem a mudança).
+**ONDE PARAMOS (19/12/2026, fim do chat):** PRs #295, #296 e #297 mesclados (domínio fora da lista, abrir o e-mail no
+aplicativo, e-mails reorganizados e páginas de senha/confirmação numa tela só com o ícone ao lado do título). Domínio do
+Resend **verificado** e e-mails próprios chegando. **Falta ele:** publicar `functions:emailConta` de novo (a versão do #297,
+com o e-mail reorganizado). **Decidido por ele (19/12):** no COMPUTADOR fica o modelo de DUAS colunas
+(marca à esquerda, cartão à direita) em todas as páginas de acesso — login, cadastro, conta, e também conta-acao,
+recuperar-senha e verificar-email voltaram a ter a coluna (ele tinha confundido com o celular, que já é uma coluna só).
+O ícone ao lado do título continua. Não propor "uma tela só" de novo. **Pergunta aberta:** se anota a foto do remetente no Gmail (BIMI) para depois. **Depois:** voltar à etapa 2, item 1
+(Solicitações de mensagem, com duas contas: A não segue B), e seguir os outros itens da etapa 2 na ordem.
 **PARA O PRÓXIMO CHAT (19/12/2026, pedido dele):** etapa 1 do roteiro (`_regras/LISTA-DO-QUE-FAZER.md`) FECHADA:
 PR #293 mesclado (proteção contra quadro/injeção/redirect de golpe no login e no cadastro, e-mails próprios revisados),
 funções `emailConta` e `perfil` publicadas em 19/12 ("Deploy complete!") e TTL de `email_limites.expiraEm` ATIVO.

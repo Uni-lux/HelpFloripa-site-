@@ -43,6 +43,13 @@ Legenda: **(você)** = só o dono faz · **(eu)** = o Claude faz · **(juntos)**
       (limites novos dos e-mails e nome com < > { } recusado).
 - [x] **(você, opcional)** Apagar sozinho os limites velhos dos e-mails (TTL ligado por ele em 19/12/2026):
       `gcloud firestore fields ttls update expiraEm --collection-group=email_limites --enable-ttl --project=helpfloripa-61e0d`
+- [x] **(juntos)** E-mails próprios conferidos de verdade (19/12/2026): domínio do Resend só ficou **Verificado** em
+      19/12 01:26 (antes estava "Não iniciado"); domínio `helpfloripa.com.br` em Domínios autorizados do Firebase; PRs
+      #295, #296 e #297 mesclados (e-mail reorganizado, abrir o e-mail no aplicativo, páginas de senha numa tela só).
+- [ ] **(você)** Publicar de novo o e-mail reorganizado do PR #297: `cd ~/hf && git fetch origin && git reset --hard
+      origin/main` e `FUNCTIONS_DISCOVERY_TIMEOUT=120 npx firebase-tools@latest deploy --only functions:emailConta`.
+- [x] **(você)** Páginas de acesso no computador: decidido manter as DUAS colunas (19/12/2026); as 3 do e-mail voltaram.
+- [ ] **(você responde)** Foto do remetente no Gmail (BIMI) fica para depois?
 - [ ] **(você, depois de umas semanas de e-mails sem problema)** DMARC na Locaweb de `p=none` para `p=quarantine`.
 
 ## Etapa 2 — Conferir o que está no ar (juntos, com duas contas)
@@ -50,7 +57,7 @@ Antes da publicação só dava erro ou "falta publicar". Agora dá para conferir
 
 | Sistema | Como conferir |
 |---|---|
-| Solicitações de mensagem | Uma conta nova manda mensagem para você: deve cair em "Solicitações". Testar aceitar e recusar. |
+| Solicitações de mensagem **(PRÓXIMO)** | Uma conta nova manda mensagem para você: deve cair em "Solicitações". Testar aceitar e recusar. |
 | Notas | Criar uma nota no celular e abrir no computador. |
 | Help, pets (RG + achados), roubos e veículos | Help de teste com outra conta do Social. Pet perdido × achado parecido. |
 | Presentes e localização em tempo real | Mandar mimo, vale, produto e localização ao vivo para outra conta. |
