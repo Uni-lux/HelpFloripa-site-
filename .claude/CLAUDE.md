@@ -3717,7 +3717,8 @@ chat da equipe).
   "Failed to get document because the client is offline."); `funcoes.js` trata "internal"/"Failed to fetch" como
   "Sem conexão com o servidor" (antes passava o "internal"); nome com < > { } recusado na tela e em functions/perfil.js
   (precisa de deploy de `functions:perfil`).
-  As outras 39 páginas ainda têm o script antigo (`window.top !== window.self`) — uma por vez. GitHub Pages não manda cabeçalho frame-ancestors.
+  As outras 39 páginas ainda têm o script antigo (`window.top !== window.self`): **decidido por ele em 19/12/2026,
+  fazer NO FINAL DO PROJETO** (etapa 7 da `_regras/LISTA-DO-QUE-FAZER.md`, com a lista, o jeito e a ordem). Não começar antes. GitHub Pages não manda cabeçalho frame-ancestors.
 **AO COMEÇAR O PRÓXIMO CHAT (pedido dele em 13/11/2026): trazer logo de cara a listinha do que falta corrigir nas
 regras — `_regras/REGRAS-PENDENTES.md` (revisão completa das regras em 5 etapas, 12–13/11; prioridade: Flash "Amigos
 próximos"/"Ocultar de" só escondidos pelo app). Correções da revisão no PR #205 (partes 2, 3, 4, 6, 9, 10, 19, 20; 1053 testes).**
