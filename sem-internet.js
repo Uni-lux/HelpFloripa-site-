@@ -1,7 +1,7 @@
 // =====================================================
 // Sem internet (14/12/2026). Sem dependências. Ligado pelo firebase.js em todas as páginas.
-// - Pílula discreta embaixo, acima da barra (no alto ela cobria o topo das páginas): "Sem internet · mostrando o que já foi baixado" (como o Instagram). Quando a conexão
-//   volta: "Conectado de novo" por 2 s e o evento "hf:online" (as páginas podem atualizar o que estiver na tela).
+// - Só um ícone suspenso no alto, no meio, que some sozinho em 2,6 s (19/12/2026, pedido dele: o cartão embaixo, sem X,
+//   era chato). Quando a conexão volta: ícone verde por 1,6 s e o evento "hf:online".
 // - Erros do Firebase em inglês por falta de conexão ("Failed to get document because the client is offline") viram
 //   texto em português onde a página mostra a mensagem do erro (`textoOffline`).
 // - Depois que a página carrega com internet, pede ao service worker para guardar as páginas principais, para elas
@@ -23,26 +23,26 @@ function estilo() {
   if (document.getElementById(ID + "Css")) return;
   const s = document.createElement("style"); s.id = ID + "Css";
   s.textContent = `
-/* Sem internet (19/12/2026): cartão no mesmo estilo do aviso de versão nova, na cor do tema (escuro e claro). */
-#${ID} { --vb: #15191d; --vt: #f2f5f7; --vm: #9aa7b1; --vl: rgba(255,255,255,.10); --cor: #ff9f0a;
-  position: fixed; left: 50%; bottom: calc(76px + var(--sab, env(safe-area-inset-bottom, 0px))); z-index: 99990;
-  width: min(400px, calc(100vw - 24px)); box-sizing: border-box; display: flex; align-items: center; gap: 12px;
-  padding: 12px 14px; border-radius: 18px; background: var(--vb); color: var(--vt); border: 1px solid var(--vl);
-  box-shadow: 0 18px 48px -14px rgba(0,0,0,.7), 0 2px 8px rgba(0,0,0,.25); pointer-events: none;
-  font: 14px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  transform: translate(-50%, 24px); opacity: 0; transition: transform .32s cubic-bezier(.2,.8,.2,1), opacity .22s; }
-:root[data-theme="light"] #${ID} { --vb: #ffffff; --vt: #0f1720; --vm: #5b6873; --vl: rgba(15,23,32,.10); --cor: #e08600;
-  box-shadow: 0 18px 44px -16px rgba(15,23,32,.35), 0 2px 8px rgba(15,23,32,.08); }
-#${ID}.on { transform: translate(-50%, 0); opacity: 1; }
+/* Sem internet (19/12/2026, 2ª versão, pedido dele): como os apps grandes, só um ícone suspenso no alto, no meio,
+   que aparece e some sozinho (sem cartão nem X). Laranja = sem internet; verde = voltou. Com .tx mostra um texto curto
+   ao lado do ícone (tela que ainda não foi baixada). */
+#${ID} { --vb: #15191d; --vl: rgba(255,255,255,.12); --cor: #ff9f0a; --vt: #f2f5f7;
+  position: fixed; left: 50%; top: calc(10px + var(--sat, env(safe-area-inset-top, 0px))); z-index: 99990;
+  height: 40px; min-width: 40px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 0 10px; border-radius: 999px; background: var(--vb); color: var(--vt); border: 1px solid var(--vl);
+  box-shadow: 0 10px 28px -8px rgba(0,0,0,.6); pointer-events: none;
+  font: 600 13px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; white-space: nowrap;
+  transform: translate(-50%, -14px) scale(.6); opacity: 0;
+  transition: transform .3s cubic-bezier(.2,1.4,.4,1), opacity .2s; }
+:root[data-theme="light"] #${ID} { --vb: #ffffff; --vl: rgba(15,23,32,.12); --cor: #e08600; --vt: #0f1720;
+  box-shadow: 0 10px 26px -10px rgba(15,23,32,.4); }
+#${ID}.on { transform: translate(-50%, 0) scale(1); opacity: 1; }
 #${ID}.volta { --cor: #22c55e; }
 :root[data-theme="light"] #${ID}.volta { --cor: #16a34a; }
-#${ID} .si-ic { width: 38px; height: 38px; flex: none; border-radius: 12px; display: grid; place-items: center;
-  color: var(--cor); background: color-mix(in srgb, var(--cor) 15%, transparent); transition: color .2s, background .2s; }
+#${ID} .si-ic { width: 20px; height: 20px; flex: none; color: var(--cor); display: grid; place-items: center; }
 #${ID} .si-ic svg { width: 20px; height: 20px; }
-#${ID} .si-tx { min-width: 0; flex: 1; }
-#${ID} .si-tx b { display: block; font-size: 15px; font-weight: 700; letter-spacing: -.01em; }
-#${ID} .si-tx small { display: block; margin-top: 2px; font-size: 13px; color: var(--vm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (min-width: 821px) { #${ID} { left: auto; right: 24px; bottom: 24px; transform: translate(0, 24px); } #${ID}.on { transform: none; } }
+#${ID} .si-tx { display: none; }
+#${ID}.tx .si-tx { display: block; }
 @media (prefers-reduced-motion: reduce) { #${ID} { transition: opacity .2s; } }
 html.hf-sem-net .hfman { display: none !important; }
 /* Aviso de versão nova (19/12/2026): cartão no estilo das grandes plataformas, na cor do tema (escuro e claro). */
@@ -82,18 +82,22 @@ html.hf-sem-net .hfman { display: none !important; }
 let pilula = null, tVolta = 0;
 const IC_SEM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8.8a15 15 0 0 1 4.2-2.6"/><path d="M10.7 5.1A15 15 0 0 1 22 8.8"/><path d="M5 12.6a10 10 0 0 1 4.7-2.4"/><path d="M15.6 10.9A10 10 0 0 1 19 12.6"/><path d="M8.5 16.4a5 5 0 0 1 7 0"/><path d="M12 20h.01"/><path d="M3 3l18 18"/></svg>';
 const IC_VOLTA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8.8a15 15 0 0 1 20 0"/><path d="M5 12.6a10 10 0 0 1 14 0"/><path d="M8.5 16.4a5 5 0 0 1 7 0"/><path d="M12 20h.01"/></svg>';
-function mostrar(titulo, sub, volta) {
+// Ícone suspenso que some sozinho (`ms`). `texto` (opcional) aparece ao lado; sem texto, só o ícone (o nome vai para o
+// leitor de tela).
+function mostrar(nome, volta, ms = 2600, texto = "") {
   estilo();
   if (!pilula) {
     pilula = document.createElement("div"); pilula.id = ID; pilula.setAttribute("role", "status"); pilula.setAttribute("aria-live", "polite");
-    pilula.innerHTML = '<span class="si-ic"></span><div class="si-tx"><b></b><small></small></div>';
+    pilula.innerHTML = '<span class="si-ic"></span><span class="si-tx"></span>';
     document.body.appendChild(pilula);
   }
   pilula.querySelector(".si-ic").innerHTML = volta ? IC_VOLTA : IC_SEM;
-  pilula.querySelector("b").textContent = titulo;
-  pilula.querySelector("small").textContent = sub;
+  pilula.querySelector(".si-tx").textContent = texto;
+  pilula.setAttribute("aria-label", texto || nome);
+  pilula.classList.toggle("tx", !!texto);
   pilula.classList.toggle("volta", !!volta);
   requestAnimationFrame(() => pilula.classList.add("on"));
+  clearTimeout(tVolta); tVolta = setTimeout(esconder, ms);
 }
 const esconder = () => pilula?.classList.remove("on");
 
@@ -131,13 +135,20 @@ export function ligarSemInternet() {
   const agir = () => {
     if (!deCima) return;
     document.documentElement.classList.toggle("hf-sem-net", navigator.onLine === false);
-    if (navigator.onLine === false) { clearTimeout(tVolta); mostrar("Sem internet", "Mostrando o que já foi baixado."); }
+    if (navigator.onLine === false) document.documentElement.dataset.hfFicouSem = "1";
+    if (navigator.onLine === false) mostrar("Sem internet. Mostrando o que já foi baixado.");
   };
-  if (deCima) navigator.serviceWorker?.addEventListener("message", (e) => { if (e.data?.tipo === "hf-nova-versao") novaVersao(); });
+  if (deCima) navigator.serviceWorker?.addEventListener("message", (e) => {
+    if (e.data?.tipo === "hf-nova-versao") novaVersao();
+    // Tocou numa tela que ainda não foi baixada, sem internet: o service worker deixa a pessoa onde está (como os apps
+    // grandes) e a tela só lembra, por um instante, que aquilo precisa de internet.
+    if (e.data?.tipo === "hf-sem-copia") mostrar("", false, 2600, "Precisa de internet");
+  });
   addEventListener("offline", agir);
   addEventListener("online", () => {
     document.documentElement.classList.remove("hf-sem-net");
-    if (deCima && pilula?.classList.contains("on")) { mostrar("Conectado de novo", "Tudo voltou ao normal.", true); clearTimeout(tVolta); tVolta = setTimeout(esconder, 2200); }
+    if (deCima && document.documentElement.dataset.hfFicouSem) mostrar("Conectado de novo", true, 1600);
+    delete document.documentElement.dataset.hfFicouSem;
     try { window.dispatchEvent(new Event("hf:online")); } catch {}
   });
   if (document.body) agir(); else addEventListener("DOMContentLoaded", agir, { once: true });

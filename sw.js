@@ -15,7 +15,7 @@
 //   guardadas (até 600, as mais antigas saem primeiro) e aparecem na hora, também sem internet;
 // - o resto (Firestore, vídeos, mapas, fotos de outros sites) não passa por aqui. Os DADOS (publicações, conversas,
 //   perfis) ficam no cache do próprio Firebase no aparelho (IndexedDB).
-const VERSAO = "hf-app-7";
+const VERSAO = "hf-app-8";
 const ARQ = "hf-arq-1";
 const PAG = "hf-pag-1";
 const FOTOS = "hf-fotos-1";
@@ -111,11 +111,19 @@ async function resumo(buf) {
 // por outro caminho); (2) abrindo o app ou o site (endereço de entrada), vai direto para a casca/início guardados — antes
 // caía em "Você está sem internet" e só o "voltar" mostrava a versão guardada; (3) página nunca aberta: offline.html com
 // atalhos para as páginas já baixadas.
+// (19/12/2026, pedido dele) (4) Tocou num link DENTRO do site sem a cópia da tela: a pessoa fica onde está (resposta 204
+// = o navegador não troca de página, como os apps grandes) e a tela mostra o ícone "Precisa de internet". A tela
+// "Você está sem internet" só aparece quando não há outra saída (abrir pela 1ª vez, link de fora).
 const ENTRADAS = /^\/(?:index\.html|rede\.html)?$/;
-async function semCopia(u) {
+async function semCopia(u, r) {
   const pc = await caches.open(PAG);
   const alt = await pc.match(u.href, { ignoreSearch: true });
   if (alt) return alt;
+  let ref = null; try { ref = r?.referrer ? new URL(r.referrer) : null; } catch {}
+  if (ref && ref.origin === self.location.origin && ref.pathname !== u.pathname && !ENTRADAS.test(u.pathname)) {
+    self.clients.matchAll({ type: "window" }).then((cs) => cs.forEach((c) => c.postMessage({ tipo: "hf-sem-copia" }))).catch(() => {});
+    return new Response(null, { status: 204 });
+  }
   if (ENTRADAS.test(u.pathname) || u.searchParams.get("origem") === "app") {
     for (const p of ["index.html", "rede.html"]) {
       const alvo = new URL(p, self.location.href);
@@ -164,7 +172,7 @@ self.addEventListener("fetch", (e) => {
         return res && (res.ok || res.status === 404) ? res : copia;
       }
       try { return await rede; }
-      catch { return semCopia(u); }
+      catch { return semCopia(u, r); }
     })());
     return;
   }
