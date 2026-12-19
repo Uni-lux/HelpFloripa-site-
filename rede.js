@@ -16,8 +16,8 @@ import { editarImagem, dataUrlParaBlob } from "./editor-imagem.js?v=7";
 import { conferirEmail, emailPendente, MSG_EMAIL, midiaSegura } from "./seguranca.js?v=7";
 import { ouvirReclamacoes, TEXTO_RECLAMACAO, linkReclamacao } from "./avisos-reclamacoes.js?v=18";
 import { ouvirItensEquipe, TEXTO_EQUIPE, linkEquipe } from "./avisos-equipe.js?v=1";
-import "./painel-avisos.js?v=65";
-import { docComValidade, docsComValidade, esquecer } from "./leituras.js?v=5";
+import "./painel-avisos.js?v=66";
+import { docComValidade, docsComValidade, esquecer } from "./leituras.js?v=6";
 import { docRapido } from "./rapido.js?v=1";
 import { resumoPublico, temPublico } from "./publico-alvo.js?v=1";
 import { avisoLocal } from "./aviso-local.js?v=1";
@@ -28,7 +28,7 @@ import { avisoPlano } from "./planos-base.js?v=17";
 import { lerReacoesFlash } from "./flash-avisos.js?v=3";
 import { fontesDoSino, ouvirFonte } from "./sino-fontes.js?v=2";
 import { casca } from "./quadro-rede.js?v=3";
-import { palavrasBusca } from "./pessoas.js?v=7"; // o sino abre o painel de notificações na própria página
+import { palavrasBusca } from "./pessoas.js?v=8"; // o sino abre o painel de notificações na própria página
 import { registrarGosto, PESO } from "./gosto.js?v=2";
 import { confirmarHF } from "./confirmar.js?v=7";
 import { seletorDuracao, fimEscolhido, fimDaEnquete, encerrada, faltaTexto, dataCurta, resumoResultado, guardarInfoEnquete, enquetesEncerradas, textoEnqueteFim, linhaChave, MAX_PUB_MIN, lerContasEnquete, resultadoFinal, sortearFatia, pedacoDaEnquete } from "./enquetes.js?v=7";
@@ -407,7 +407,7 @@ export async function lerOrdenado(ordenada, simples) {
 export function obterPerfil(uid) {
   if (!uid) return Promise.resolve({});
   // Nome e foto de outras pessoas: a cópia do aparelho vale por 30 min (o próprio perfil sempre do servidor).
-  if (!perfis.has(uid)) perfis.set(uid, (uid === eu?.uid ? fb.getDoc(fb.doc(fb.db, "perfis_publicos", uid)) : docComValidade(fb, ["perfis_publicos", uid], 30 * 60000)).then((s) => (s.exists() ? s.data() : {})).catch(() => ({})));
+  if (!perfis.has(uid)) perfis.set(uid, (uid === eu?.uid ? fb.getDoc(fb.doc(fb.db, "perfis_publicos", uid)) : docComValidade(fb, ["perfis_publicos", uid], 30 * 60000, { velho: 3 * 864e5 })).then((s) => (s.exists() ? s.data() : {})).catch(() => ({})));
   return perfis.get(uid);
 }
 // Conteúdo de outra pessoa que ligou "Proteger minhas fotos e publicações": some ao imprimir e ganha a marca d'água
@@ -565,12 +565,19 @@ export async function atualizarMinhasPublicacoes({ forcar = false } = {}) {
 }
 
 // ---------- bloqueios e restrições ----------
+// Seguiu/bloqueou depois que uma leitura começou: a resposta atrasada do servidor não desfaz a mudança na tela.
+let mexeuRede = 0;
 export async function carregarPrivacidade() {
   const col = fb.collection(fb.db, "bloqueios");
+  // Válidos por 10 min no aparelho (quem você bloqueia muda na hora; as regras do Firestore valem sempre). Depois disso,
+  // até 3 dias, a página abre com a cópia e a versão do servidor entra por trás (antes cada abertura do app esperava a
+  // internet aqui antes de mostrar qualquer coisa).
+  const VELHO = 3 * 864e5, desde = Date.now();
   const [meus, deles] = await Promise.all([
-    // Válidos por 10 min no aparelho (quem você bloqueia muda na hora; as regras do Firestore valem sempre).
-    docsComValidade(fb, "bloq-meus-" + eu.uid, fb.query(col, fb.where("bloqueadorId", "==", eu.uid)), 10 * 60000).catch(() => null),
-    docsComValidade(fb, "bloq-deles-" + eu.uid, fb.query(col, fb.where("bloqueadoId", "==", eu.uid)), 10 * 60000).catch(() => null)
+    docsComValidade(fb, "bloq-meus-" + eu.uid, fb.query(col, fb.where("bloqueadorId", "==", eu.uid)), 10 * 60000,
+      { velho: VELHO, aoAtualizar: (s) => { if (mexeuRede < desde) meusBloqueios = new Set(s.docs.map((d) => d.data().bloqueadoId)); } }).catch(() => null),
+    docsComValidade(fb, "bloq-deles-" + eu.uid, fb.query(col, fb.where("bloqueadoId", "==", eu.uid)), 10 * 60000,
+      { velho: VELHO, aoAtualizar: (s) => { bloqueadoPor = new Set(s.docs.map((d) => d.data().bloqueadorId)); } }).catch(() => null)
   ]);
   meusBloqueios = new Set(meus ? meus.docs.map((d) => d.data().bloqueadoId) : []);
   bloqueadoPor = new Set(deles ? deles.docs.map((d) => d.data().bloqueadorId) : []);
@@ -596,7 +603,7 @@ export async function bloquear(uid, nome) {
       fb.deleteDoc(fb.doc(fb.db, "relacoes", `${uid}_${eu.uid}`)).catch(() => {}),
       fb.deleteDoc(fb.doc(fb.db, "vinculos", `${ids[0]}_${ids[1]}`)).catch(() => {})
     ]);
-    meusBloqueios.add(uid);
+    meusBloqueios.add(uid); mexeuRede = Date.now();
     meusSeguindo.delete(uid);
     ganchos.aposSeguir(); ganchos.aposBloqueio();
     toast(`${nome || "Conta"} bloqueada`);
@@ -606,7 +613,7 @@ export async function bloquear(uid, nome) {
 export async function desbloquear(uid) {
   try {
     await fb.deleteDoc(fb.doc(fb.db, "bloqueios", `${eu.uid}_${uid}`));
-    meusBloqueios.delete(uid);
+    meusBloqueios.delete(uid); mexeuRede = Date.now();
     ganchos.aposBloqueio();
     toast("Conta desbloqueada");
     return true;
@@ -629,13 +636,18 @@ export async function alternarRestricao(uid, nome) {
 export let meusSeguindoPronto = Promise.resolve();
 export function carregarMeusSeguindo() {
   // Quem você segue: cópia do aparelho por 15 min (seguir/deixar de seguir atualiza a cópia na hora).
-  meusSeguindoPronto = docsComValidade(fb, "seguindo-" + eu.uid, fb.query(fb.collection(fb.db, "relacoes"), fb.where("tipo", "==", "seguir"), fb.where("seguidorId", "==", eu.uid), fb.limit(500)), 15 * 60000)
-    .then((snap) => { meusSeguindo = new Set(snap.docs.map((d) => d.data().alvoId)); })
+  // Passou dos 15 min: abre com a cópia (até 3 dias) e a lista do servidor entra por trás.
+  const desde = Date.now();
+  const usar = (snap) => { meusSeguindo = new Set(snap.docs.map((d) => d.data().alvoId)); };
+  meusSeguindoPronto = docsComValidade(fb, "seguindo-" + eu.uid, fb.query(fb.collection(fb.db, "relacoes"), fb.where("tipo", "==", "seguir"), fb.where("seguidorId", "==", eu.uid), fb.limit(500)), 15 * 60000,
+    { velho: 3 * 864e5, aoAtualizar: (s) => { if (mexeuRede >= desde) return; usar(s); try { window.dispatchEvent(new CustomEvent("hf:seguindo")); } catch {} } })
+    .then(usar)
     .catch((e) => console.warn("Quem você segue:", e));
   return meusSeguindoPronto;
 }
 export async function alternarSeguir(uid) {
   const ref = fb.doc(fb.db, "relacoes", `${eu.uid}_${uid}`);
+  mexeuRede = Date.now();
   if (meusSeguindo.has(uid)) { await fb.deleteDoc(ref); meusSeguindo.delete(uid); }
   else { await fb.setDoc(ref, { tipo: "seguir", seguidorId: eu.uid, alvoId: uid, criadoEm: fb.serverTimestamp() }); meusSeguindo.add(uid); }
   ganchos.aposSeguir();
@@ -1679,7 +1691,7 @@ export async function verRespostasCaixa(item, alvo, aoMudar) {
       acao("chat", "Responder", () => responderNoChat(r.uid, cartaoRespostaCaixa(item.caixa, r, alvo)));
     }
     // Pôr a resposta no seu flash (como no Instagram): pergunta + resposta, sem o nome de quem respondeu.
-    acao("raio", "No flash", () => import("./stories.js?v=177").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
+    acao("raio", "No flash", () => import("./stories.js?v=178").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
     acao("lixo", "Apagar", async () => {
       if (!(await confirmarHF({ titulo: "Apagar esta resposta?", texto: "Ela some da sua caixa de perguntas.", ok: "Apagar", icone: "lixo" }))) return;
       try { await fb.deleteDoc(fb.doc(fb.db, "caixa_respostas", r.id)); todas = todas.filter((x) => x.id !== r.id); pintarNums(); pintarLista(); aoMudar?.(); } catch (e) { toast("Não foi possível apagar: " + erroAmigavel(e)); }
@@ -2509,7 +2521,7 @@ export const linkPublicacao = (post) => `${location.origin}${location.pathname.r
 // Compartilhar: no seu flash (como no Instagram), pelo Mensagens ou o link (outros apps).
 export async function compartilharPublicacao(post) {
   abrirOpcoes("Compartilhar", [
-    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", sub: "Com o crédito e o link para a publicação", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=177").then((m) => m.compartilharNoFlash(post)); } },
+    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", sub: "Com o crédito e o link para a publicação", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=178").then((m) => m.compartilharNoFlash(post)); } },
     { rotulo: "Enviar pelo Mensagens", sub: "Para quem você conversa ou segue", icone: "enviar", fn: () => enviarParaAmigos(post) },
     { rotulo: "Compartilhar link", sub: "WhatsApp, Instagram e outros apps", icone: "compartilhar", fn: () => compartilharLink(post) }
   ]);
@@ -3341,7 +3353,7 @@ async function escolherMarcados() {
     const t = busca.value.trim();
     if (!t) { pintar(seguindo); return; }
     tempo = setTimeout(async () => {
-      const { buscarPessoas } = await import("./pessoas.js?v=7");
+      const { buscarPessoas } = await import("./pessoas.js?v=8");
       const achados = await buscarPessoas(fb, t, { limite: 20 }).catch(() => []);
       pintar(achados.map((p) => ({ uid: p.uid, nome: p.nome, fotoPerfil: p.fotoPerfil, nickname: p.nickname })));
     }, 250);

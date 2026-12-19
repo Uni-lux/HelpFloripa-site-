@@ -1785,3 +1785,6 @@ html:has(> body.com-barra), body.com-barra { overflow-x: clip; }
 .chat-vazio .cv-ponte i { position: absolute; inset: 0; }
 .chat-vazio .cv-ponte .est { background: var(--text); -webkit-mask: url("logo-ponte-estrutura.webp?v=3") center / contain no-repeat; mask: url("logo-ponte-estrutura.webp?v=3") center / contain no-repeat; }
 .chat-vazio .cv-ponte .ond { background: linear-gradient(90deg, #00adee, #0087c2); -webkit-mask: url("logo-ponte-ondas.webp?v=3") center / contain no-repeat; mask: url("logo-ponte-ondas.webp?v=3") center / contain no-repeat; }
+
+/* Lista de conversas antes da 1ª leitura (19/12/2026): esqueleto no lugar de "Nenhuma conversa ainda". */
+.rc-esqueleto.conv-esq { padding: 6px 16px 0; }

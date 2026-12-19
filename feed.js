@@ -8,7 +8,7 @@
 // Abas do topo: Diário (publicações com foto ou vídeo) | Registros (textos, enquetes e caixas de perguntas). O Explorar e a
 // Comunidade ficam na barra de baixo (barra-rede.js); o Explorar abre aqui mesmo, sem recarregar.
 // =====================================================
-import { ligarPuxar } from "./puxar-atualizar.js?v=9";
+import { ligarPuxar } from "./puxar-atualizar.js?v=10";
 import { textoCidade } from "./endereco.js?v=1";
 import {
   $, el, icone, ms, paraData, pintarAvatar, urlSegura, nomeCidade, tempoRelativo, toast, erroAmigavel,
@@ -16,18 +16,18 @@ import {
   barraInteracao, abrirCompositor, avisarPublicacaoGuardada, abrirOpcoes, compartilharPerfil, botaoSeguir, montarBarraRede, marcarBarra, pintarBarraRede, ouvirAvisos, lerOrdenado,
   editarPublicacao, bloquear, comMencoes, fotosDoPost, carrosselFotos, contadorEstrelas, estaSalvo, alternarSalvo, escolherColecao, lerResumosEstrelas, contarComentarios,
   silenciado, alternarSilenciar, marcarVista, definirOrigem, jaVisto, confirmarHF, blocoEnquete, blocoCaixa, editarPublicoDoPost, apagarFlashesDaPublicacao, protegerSe, minhasRecentes
-} from "./rede.js?v=205";
+} from "./rede.js?v=206";
 import { limparTexto } from "./anti-trava.js?v=1";
 import { afinidade, sincronizarGosto, registrarGosto, PESO } from "./gosto.js?v=2";
-import { montarStories, atualizarBarraFlash, abrirFlashPorId, abrirDestaquePorId, abrirFlashesDoNegocio, repostarFlash, voltarAoFlash, novoFlash, novoFlashComVideo } from "./stories.js?v=177";
+import { montarStories, atualizarBarraFlash, abrirFlashPorId, abrirDestaquePorId, abrirFlashesDoNegocio, repostarFlash, voltarAoFlash, novoFlash, novoFlashComVideo } from "./stories.js?v=178";
 import { abrirDenuncia } from "./denuncias.js?v=8";
-import { pessoasRecentes } from "./pessoas.js?v=7";
-import { recarregarExplorar, abrirExplorar, definirCartao, abrirPublicacao, abrirTopico, montarSugestoes } from "./explorar.js?v=201";
-import { docsComValidade, docsPorIds, buscarDeNovo } from "./leituras.js?v=5";
+import { pessoasRecentes } from "./pessoas.js?v=8";
+import { recarregarExplorar, abrirExplorar, definirCartao, abrirPublicacao, abrirTopico, montarSugestoes } from "./explorar.js?v=202";
+import { docsComValidade, docsPorIds, buscarDeNovo } from "./leituras.js?v=6";
 import { lerLocal } from "./local-escolhido.js?v=3";
 import { distanciaKm, minhaPosicao } from "./perto.js?v=3";
 import { combinaPublico, leitorDe, temPublico, resumoPublico } from "./publico-alvo.js?v=1";
-import { postsDoEstado, pesoRegiao, RECENTES_PAIS } from "./regiao.js?v=6";
+import { postsDoEstado, pesoRegiao, RECENTES_PAIS } from "./regiao.js?v=7";
 import { lerRanking, juntarRanking, fatorTaxa } from "./ranking-diario.js?v=1";
 import { comDescoberta, sorteioFixo, janela } from "./relevancia.js?v=5";
 import { maisNovo, marcoOu, haNovidade, pilulaNovidades, conferirDeTempos } from "./novidades.js?v=1";
@@ -105,7 +105,7 @@ const tipoDe = (p) => p.tipo || (p.enquete?.pergunta ? "enquete" : p.caixa?.perg
 const doTipo = (p) => tipoFeed === "tudo" || (tipoFeed === "fotos" ? ["foto", "video"].includes(tipoDe(p)) : ["texto", "enquete", "caixa"].includes(tipoDe(p)));
 const daAba = (p) => p._emDia ? tipoFeed === "tudo" && !tagAtual && !localAtual : !!(tagAtual || localAtual) || doTipo(p);
 // Reels: os vídeos já lidos + os mais novos do servidor, com as mesmas regras do Diário (silenciados, público...).
-const verReels = (comecarEm = null) => import("./reels.js?v=124").then((m) => m.abrirReels({ lista: todosPosts, oculto: postOculto, comecarEm, aoNovo: () => compor("video") }));
+const verReels = (comecarEm = null) => import("./reels.js?v=125").then((m) => m.abrirReels({ lista: todosPosts, oculto: postOculto, comecarEm, aoNovo: () => compor("video") }));
 const compor = (inicio = "") => abrirCompositor({ aoPublicar: ganchos.aoPublicar, inicio });
 function pintarTipos() {
   const w = $("tiposFeed"); if (!w) return;
@@ -523,9 +523,10 @@ const feedAtual = () => !!feedCarregado && feedCarregado.chave === chaveFeed() &
 // Última lista do Principais guardada no aparelho (só os ids; as publicações vêm do cache do Firebase): o Diário abre com
 // ela NA HORA e a lista nova do servidor entra por trás (como os apps grandes). Se você já começou a rolar, o que está na
 // tela fica e o resto da lista nova continua embaixo.
-const chaveUltimos = () => "hf-diario-ultimos-" + eu.uid;
+// Uma cópia por filtro (Principais, Seguindo, Amigos): antes só o Principais abria na hora e os outros mostravam o esqueleto.
+const chaveUltimos = (f = filtro) => "hf-diario-ultimos-" + eu.uid + (f === "principais" ? "" : "-" + f);
 function guardarUltimos(lista) {
-  try { localStorage.setItem(chaveUltimos(), JSON.stringify({ em: Date.now(), ids: lista.filter((p) => !p._emDia).slice(0, 8).map((p) => p.id) })); } catch {}
+  try { localStorage.setItem(chaveUltimos(), JSON.stringify({ em: Date.now(), ids: lista.filter((p) => !p._emDia).slice(0, 10).map((p) => p.id) })); } catch {}
 }
 async function postsDoAparelho() {
   let g = null;
@@ -544,10 +545,11 @@ async function carregarFeed({ forcar = true } = {}) {
   const lista = $("listaFeed");
   const g = ++geracaoFeed;
   const principal = !localAtual && !tagAtual && filtro === "principais";
+  const temCopia = !localAtual && !tagAtual; // Principais, Seguindo e Amigos guardam a última lista no aparelho
   let copia = [];
-  if (principal && !lista.children.length) copia = (await postsDoAparelho().catch(() => [])).filter(doTipo);
+  if (temCopia && (!lista.children.length || lista.querySelector(".esqueleto-post") || feedCarregado?.chave !== chaveFeed())) copia = (await postsDoAparelho().catch(() => [])).filter(doTipo);
   if (g !== geracaoFeed) return;
-  const comCopia = copia.length >= 2;
+  const comCopia = copia.length >= (principal ? 2 : 1);
   if (comCopia) {
     posts = copia; todosPosts = copia.slice(); mostrados = 0; sugNaLista = true; // cópia rápida: sem sugestões (entram com a lista completa)
     lista.replaceChildren(); mostrarMais(); $("maisFeed").hidden = true;
@@ -602,7 +604,7 @@ async function carregarFeed({ forcar = true } = {}) {
   feedCarregado = { chave: chaveFeed(), em: Date.now() };
   marcoFeed = marcoOu(maisNovo(todosPosts.filter((p) => !p._emDia)), Date.now() - 60000);
   pilula?.esconder();
-  if (principal) guardarUltimos(todosPosts);
+  if (temCopia) guardarUltimos(todosPosts);
   // Com a cópia na tela e a pessoa já rolando (ou com algo aberto): mantém o que ela está vendo e põe o resto embaixo.
   if ((comCopia || mostrouRapida) && (Math.abs(scrollY - y0) > 60 || scrollY > 120)) {
     const vistos = new Set(copia.map((p) => p.id));
@@ -773,7 +775,7 @@ function cartaoPost(post) {
       : { rotulo: "Salvar publicação", sub: "Para ver depois no seu Perfil → Salvos", icone: "salvo", fn: () => alternarSalvo(post) },
     { rotulo: "Salvar em uma coleção", sub: "Organize seus salvos em pastas", icone: "fotos", fn: () => escolherColecao(post) },
     { rotulo: "Compartilhar perfil", icone: "compartilhar", fn: () => compartilharPerfil(post.autorId, post.nome) },
-    post.autorId === eu.uid && { rotulo: "Estatísticas", sub: "Alcance, estrelas, salvos e de onde vieram", icone: "estrela", fn: () => import("./estatisticas-post.js?v=172").then((m) => m.abrirEstatisticas(post)) },
+    post.autorId === eu.uid && { rotulo: "Estatísticas", sub: "Alcance, estrelas, salvos e de onde vieram", icone: "estrela", fn: () => import("./estatisticas-post.js?v=173").then((m) => m.abrirEstatisticas(post)) },
     post.autorId === eu.uid && { rotulo: "Editar publicação", icone: "lapis", fn: () => editarPublicacao(post, () => c.replaceWith(cartaoPost(post))) },
     post.autorId === eu.uid && { rotulo: "Público da publicação", sub: temPublico(post) ? resumoPublico(post.publico) : "Para todos · escolha idade, gênero, lugar e seguidores", icone: "pessoa-mais", fn: () => editarPublicoDoPost(post, () => c.replaceWith(cartaoPost(post))) },
     post.autorId !== eu.uid && { rotulo: silenciado(post.autorId) ? `Mostrar ${nome.textContent} de novo` : `Silenciar ${nome.textContent}`, sub: "Continua seguindo, mas as publicações e flashes somem do seu Diário", icone: "restringir",

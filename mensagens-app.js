@@ -11,7 +11,7 @@ import { respostaDoPerfil } from "./servidor.js?v=7";
 import { salvarPerfil } from "./funcoes.js?v=8";
 import { docRapido, docsRapido } from "./rapido.js?v=1";
 import { ligarDeslizarFlash, camadaAberta } from "./deslizar-flash.js?v=14";
-import { ligarPuxar } from "./puxar-atualizar.js?v=9";
+import { ligarPuxar } from "./puxar-atualizar.js?v=10";
 import { ligarQuadro, casca } from "./quadro-rede.js?v=3";
 import { textoDoFlash, guardarParaAbrir } from "./flash-direto.js?v=1";
 ligarQuadro(); // dentro da rede (rede.html): os itens da barra trocam de aba sem recarregar
@@ -20,9 +20,9 @@ import { conferirEmail, emailPendente, MSG_EMAIL, midiaSegura, mostrarAvisoEmail
 import { confirmarHF } from "./confirmar.js?v=7";
 import { relogioDe, ufDe } from "./fuso.js?v=1";
 import { textoChamada, descreverChamada, duracaoTexto } from "./chamadas.js?v=20";
-import { avaliarNegocio, avaliarCliente, estrelas, whatsAvaliacao, TIPOS_NEGOCIO, lerResumos, media, notaTexto } from "./avaliacoes.js?v=29";
-import { buscarPessoas } from "./pessoas.js?v=7";
-import { docComValidade, docsComValidade, docsPorIds } from "./leituras.js?v=5";
+import { avaliarNegocio, avaliarCliente, estrelas, whatsAvaliacao, TIPOS_NEGOCIO, lerResumos, media, notaTexto } from "./avaliacoes.js?v=30";
+import { buscarPessoas } from "./pessoas.js?v=8";
+import { docComValidade, docsComValidade, docsPorIds } from "./leituras.js?v=6";
 import { codigoPix, tipoChavePix } from "./pix.js?v=1";
 import { semPausados, lerPlano, nivelPlano } from "./planos-base.js?v=17";
 import { comRitmo } from "./ritmo.js?v=4";
@@ -33,7 +33,7 @@ import { sincronizarMensagens } from "./sincronia-msgs.js?v=1"; // mensagens bai
 import { EMOJI_CATS, buscarEmojis, listaDa, emojisRecentes, usarEmoji, soEmojis } from "./emojis.js?v=1";
 import { NOME_FIG, ehFigurinha, minhasFigurinhas, guardarFigurinha, atualizarFigurinha, apagarFigurinha, usarFigurinha, jaGuardada, pacoteHelp, paraDataUrl, prepararArquivo, criarFigurinha } from "./figurinhas.js?v=2";
 import { editarImagem, dataUrlParaBlob } from "./editor-imagem.js?v=7";
-import { abrirQueixa } from "./queixas.js?v=30";
+import { abrirQueixa } from "./queixas.js?v=31";
 import { corrigirTexto, carregarLexico } from "./corretor.js?v=15";
 import { iconeEl, iconeSos, iconePresente, iconeMimo } from "./icones-hf.js?v=4";
 import { MIMOS } from "./presentes-base.js?v=2";
@@ -946,6 +946,7 @@ let storageFns = null;       // funções do Storage (se ativo)
 let authMod = null;          // funções do Firebase Auth (para sair da conta)
 const perfis = new Map();
 let conversas = [];
+let conversasCarregadas = false; // antes da 1ª lista: esqueleto (não "Nenhuma conversa ainda")
 let filtro = "todas";
 // Pessoal ou Negócios (conversas ligadas a um perfil de negócio). Lembra a última escolha.
 let modo = "pessoal";
@@ -1008,7 +1009,7 @@ function obterPerfil(uid) {
   if (!uid) return Promise.resolve({});
   if (!perfis.has(uid)) {
     // Nome e foto de quem está na lista: cópia do aparelho por 10 min (a conversa aberta acompanha ao vivo).
-    perfis.set(uid, (uid === eu?.uid ? docRapido(fb, fb.doc(fb.db, "perfis_publicos", uid), (s) => { if (s.exists()) Object.assign(meuPerfil || {}, s.data()); }) : docComValidade(fb, ["perfis_publicos", uid], 10 * 60000))
+    perfis.set(uid, (uid === eu?.uid ? docRapido(fb, fb.doc(fb.db, "perfis_publicos", uid), (s) => { if (s.exists()) Object.assign(meuPerfil || {}, s.data()); }) : docComValidade(fb, ["perfis_publicos", uid], 10 * 60000, { velho: 3 * 864e5 }))
       .then((s) => (s.exists() ? s.data() : {}))
       .catch(() => ({})));
   }
@@ -1621,6 +1622,12 @@ function renderizarLista() {
   // Notas: conversa fixa só sua no alto da aba Pessoal (como as conversas fixadas)
   if (config.atalhoNotas !== false && modo === "pessoal" && filtro === "todas" && (!termo || "notas anotações anotacoes".includes(termo))) lista.appendChild(itemNotas());
 
+  if (!itens.length && !conversasCarregadas && !termo) {
+    const esq = document.createElement("div"); esq.className = "rc-esqueleto conv-esq";
+    for (let i = 0; i < 6; i++) { const l = document.createElement("div"); l.className = "rc-sk"; ["sk-av", "sk-l1", "sk-l2"].forEach((c) => { const x = document.createElement("i"); x.className = c; l.appendChild(x); }); esq.appendChild(l); }
+    lista.appendChild(esq);
+    return;
+  }
   if (!itens.length) {
     const vazio = document.createElement("div");
     vazio.className = "lista-vazia";
@@ -1817,6 +1824,7 @@ function ouvirConversas() {
     });
 
     primeiraCarga = false;
+    conversasCarregadas = true;
     sincronizarMensagens(fb, fb.db, eu.uid, lista.filter((c) => !bloqueado(c.outroId)).map((c) => ({ id: c.id, quando: ms(c.dados.atualizadoEm) })), { exceto: ativa?.id || "" });
     conversas = lista;
     renderizarLista();
@@ -3045,7 +3053,7 @@ const maiusc = (t) => String(t).charAt(0).toUpperCase() + String(t).slice(1);
 let vitrineMod = null;
 function carregarVitrine() {
   if (!document.querySelector("link[data-vitrine]")) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "vitrine.css?v=45"; l.dataset.vitrine = ""; document.head.appendChild(l); }
-  return (vitrineMod ||= import("./vitrine.js?v=121"));
+  return (vitrineMod ||= import("./vitrine.js?v=122"));
 }
 function usarCartaoNaConversa(uid, cartao) {
   document.querySelectorAll(".vt-modal").forEach((m) => m.remove());

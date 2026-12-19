@@ -19,8 +19,8 @@ function gravar() {
   clearTimeout(gravando);
   gravando = setTimeout(() => {
     const m = lerMarcas(), agora = Date.now();
-    // Joga fora o que passou de um dia e mantém a lista curta.
-    let lista = Object.entries(m).filter(([, v]) => agora - (v.em ?? v) < 86400000);
+    // Joga fora o que passou de 3 dias (a cópia "velha" de docsComValidade vale até lá) e mantém a lista curta.
+    let lista = Object.entries(m).filter(([, v]) => agora - (v.em ?? v) < 3 * 86400000);
     if (lista.length > MAX_ITENS) lista = lista.sort((a, b) => (b[1].em ?? b[1]) - (a[1].em ?? a[1])).slice(0, MAX_ITENS);
     marcas = Object.fromEntries(lista);
     try { localStorage.setItem(CHAVE, JSON.stringify(marcas)); } catch {}
@@ -34,30 +34,39 @@ const valido = (m, validade) => m && Date.now() > renovarAte && Date.now() - (m.
 export function esquecer(chave) { const m = lerMarcas(); if (chave in m) { delete m[chave]; gravar(); } }
 
 // Um documento. caminho: ["colecao", "id"].
-export async function docComValidade(fbx, caminho, validade) {
+// velho (ms): passou da validade mas a cópia é mais nova que isso → devolve a cópia e atualiza no servidor por trás.
+export async function docComValidade(fbx, caminho, validade, { velho = 0 } = {}) {
   const ref = fbx.doc(fbx.db, ...caminho);
-  const chave = "d:" + caminho.join("/");
-  if (valido(lerMarcas()[chave], validade) && fbx.getDocFromCache) {
+  const chave = "d:" + caminho.join("/"), m = lerMarcas()[chave];
+  const doServidor = async () => {
+    const s = await fbx.getDoc(ref);
+    if (!s.metadata?.fromCache) { lerMarcas()[chave] = Date.now(); gravar(); }
+    return s;
+  };
+  if (valido(m, validade) && fbx.getDocFromCache) {
     try { return await fbx.getDocFromCache(ref); } catch {} // não está no aparelho: vai ao servidor
+  } else if (velho && valido(m, velho) && fbx.getDocFromCache) {
+    try { const s = await fbx.getDocFromCache(ref); doServidor().catch(() => {}); return s; } catch {}
   }
-  const s = await fbx.getDoc(ref);
-  if (!s.metadata?.fromCache) { lerMarcas()[chave] = Date.now(); gravar(); }
-  return s;
+  return doServidor();
 }
 
 // Vários documentos da mesma coleção pelo id, de 30 em 30 numa consulta só (em vez de 1 leitura solta por id).
 // Dentro da validade usa a cópia do aparelho; o que não existe fica anotado (não busca de novo na validade).
 // Devolve Map id -> dados (ou null). Se a consulta falhar, cai na leitura de um por um.
-export async function docsPorIds(fbx, colecao, ids, validade) {
-  const r = new Map(), m = lerMarcas(), falta = [];
+// velho (ms): passou da validade mas a cópia é mais nova que isso → usa a cópia agora e atualiza no servidor por trás.
+export async function docsPorIds(fbx, colecao, ids, validade, { velho = 0 } = {}) {
+  const r = new Map(), m = lerMarcas(), falta = [], atrasados = [];
   await Promise.all([...new Set(ids)].filter(Boolean).map(async (id) => {
     const marca = m["d:" + colecao + "/" + id];
-    if (valido(marca, validade)) {
-      if (marca.nada) { r.set(id, null); return; }
-      if (fbx.getDocFromCache) { try { const s = await fbx.getDocFromCache(fbx.doc(fbx.db, colecao, id)); r.set(id, s.exists() ? s.data() : null); return; } catch {} }
+    const ok = valido(marca, validade), quase = !ok && velho && valido(marca, velho);
+    if (ok || quase) {
+      if (marca.nada) { r.set(id, null); if (quase) atrasados.push(id); return; }
+      if (fbx.getDocFromCache) { try { const s = await fbx.getDocFromCache(fbx.doc(fbx.db, colecao, id)); r.set(id, s.exists() ? s.data() : null); if (quase) atrasados.push(id); return; } catch {} }
     }
     falta.push(id);
   }));
+  if (atrasados.length) docsPorIds(fbx, colecao, atrasados, 0).catch(() => {});
   const lotes = Array.from({ length: Math.ceil(falta.length / 30) }, (_, k) => falta.slice(k * 30, k * 30 + 30));
   await Promise.all(lotes.map(async (lote) => {
     try {
@@ -77,15 +86,45 @@ export async function docsPorIds(fbx, colecao, ids, validade) {
 }
 
 // Uma consulta. chave: nome curto e único para ela.
-export async function docsComValidade(fbx, chave, q, validade) {
+// velho (ms): passou da validade mas a cópia tem menos que isso → devolve a cópia NA HORA e busca o servidor por trás
+// (como os apps grandes: abre com o que já tinha e atualiza depois); aoAtualizar(snap) recebe a versão do servidor.
+// "Puxar para atualizar" (buscarDeNovo) continua indo ao servidor antes.
+export async function docsComValidade(fbx, chave, q, validade, { velho = 0, aoAtualizar, aoFalhar } = {}) {
   const k = "q:" + chave, m = lerMarcas()[k];
+  const doServidor = async () => {
+    const s = await fbx.getDocs(q);
+    if (!s.metadata?.fromCache) { lerMarcas()[k] = { em: Date.now(), n: s.size }; gravar(); }
+    return s;
+  };
+  const daCopia = async () => {
+    const s = await fbx.getDocsFromCache(q);
+    return s.size >= (m.n || 0) ? s : null; // faltou algo no aparelho: melhor buscar de novo
+  };
   if (valido(m, validade) && fbx.getDocsFromCache) {
+    try { const s = await daCopia(); if (s) return s; } catch {}
+  } else if (velho && valido(m, velho) && fbx.getDocsFromCache) {
     try {
-      const s = await fbx.getDocsFromCache(q);
-      if (s.size >= (m.n || 0)) return s; // faltou algo no aparelho: melhor buscar de novo
+      const s = await daCopia();
+      if (s) { doServidor().then((n) => aoAtualizar?.(n), (e) => aoFalhar?.(e)); return s; }
     } catch {}
   }
-  const s = await fbx.getDocs(q);
-  if (!s.metadata?.fromCache) { lerMarcas()[k] = { em: Date.now(), n: s.size }; gravar(); }
-  return s;
+  return doServidor();
+}
+
+// Para páginas que abrem com a cópia (como os apps grandes): `ler` tem o mesmo jeito do docsComValidade, mas passou da
+// validade usa a cópia (até `velho`) e busca o servidor por trás. `pronto` resolve quando TODAS as buscas por trás
+// terminaram (true se alguma cópia velha foi usada): aí a página relê com o docsComValidade normal (agora da cópia nova,
+// sem gastar leitura) e redesenha.
+export function leitorRapido(velho = 3 * 864e5) {
+  let pend = 0, usou = false, fim;
+  const pronto = new Promise((ok) => { fim = ok; });
+  const acabou = () => { if (--pend <= 0) fim(true); };
+  const ler = (fbx, chave, q, validade, op = {}) => {
+    const k = "q:" + chave, m = lerMarcas()[k];
+    const vaiVelha = !valido(m, validade) && valido(m, velho);
+    if (vaiVelha) { pend++; usou = true; }
+    return docsComValidade(fbx, chave, q, validade, { ...op, velho, aoAtualizar: (s) => { op.aoAtualizar?.(s); if (vaiVelha) acabou(); }, aoFalhar: () => { if (vaiVelha) acabou(); } })
+      .then((s) => { if (vaiVelha && !s.metadata?.fromCache) acabou(); return s; }, (e) => { if (vaiVelha) acabou(); throw e; });
+  };
+  return { ler, pronto, terminar: () => { if (!usou) fim(false); } };
 }
