@@ -14,6 +14,17 @@ export function casca() {
 }
 const semRede = () => { try { return localStorage.getItem("hf-sem-rede") === "1"; } catch { return false; } };
 
+// Tocar de novo na aba em que a pessoa já está (19/12/2026, pedido dele: "toda vez que clica, atualiza; no WhatsApp não é
+// assim"): não recarrega nada, só sobe para o começo (como os apps grandes). Antes o link seguia e a página inteira era
+// baixada de novo.
+export function subirAoTopo() {
+  try { window.dispatchEvent(new CustomEvent("hf:aba-de-novo")); } catch {}
+  const suave = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+  if (scrollY > 0) scrollTo({ top: 0, behavior: suave });
+  document.querySelectorAll("#listaConversas").forEach((el) => { if (el.scrollTop > 0) el.scrollTo({ top: 0, behavior: suave }); });
+}
+const ehAAtual = (a) => a.getAttribute("aria-current") === "page" || a.classList.contains("ativo");
+
 let ligado = false;
 export function ligarQuadro() {
   if (ligado) return;
@@ -21,6 +32,12 @@ export function ligarQuadro() {
   const S = casca();
   if (S) S.insets?.(window); // faixa do sistema (Android/iPhone): dentro do quadro o env(safe-area-inset-*) é 0
   if (!S) {
+    // Aba em que a pessoa já está: só sobe para o começo (vale também com a rede desligada).
+    document.addEventListener("click", (e) => {
+      if (e.defaultPrevented) return;
+      const a = e.target.closest?.("#barraRede a");
+      if (a && ehAAtual(a)) { e.preventDefault(); subirAoTopo(); }
+    });
     // Página aberta sozinha: a barra leva para a rede (lá a troca de aba é instantânea).
     if (semRede() || window.top !== window) return;
     // Diário e Explorar continuam trocando aqui mesmo no feed (feed.js cuida); os outros vão para a rede.
@@ -45,6 +62,8 @@ export function ligarQuadro() {
     if (!a || a.hasAttribute("download")) return;
     if (a.target && !["_self", "_top", "_parent"].includes(a.target)) return; // nova aba/janela: segue normal
     const d = S.destinoDe(a.href, window);
+    // Item da barra da aba em que a pessoa já está: não segue o link (recarregaria a página), só sobe para o começo.
+    if (d === "aqui" && a.closest("#barraRede") && ehAAtual(a)) { e.preventDefault(); subirAoTopo(); return; }
     if (d === "aqui") { if (a.target === "_top" || a.target === "_parent") { e.preventDefault(); location.href = a.href; } return; }
     if (d) { e.preventDefault(); S.ir(d); return; }
     // Página que não é aba: abre neste quadro (o "_top" das gavetas tiraria a pessoa da rede).

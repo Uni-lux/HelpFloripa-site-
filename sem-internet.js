@@ -1,7 +1,8 @@
 // =====================================================
 // Sem internet (14/12/2026). Sem dependências. Ligado pelo firebase.js em todas as páginas.
-// - Só um ícone suspenso no alto, no meio, que some sozinho em 2,6 s (19/12/2026, pedido dele: o cartão embaixo, sem X,
-//   era chato). Quando a conexão volta: ícone verde por 1,6 s e o evento "hf:online".
+// - Só um ícone pequeno embaixo, no meio, acima da barra (19/12/2026, 3ª versão, pedido dele: no alto ficava em cima da
+//   marca). Fica enquanto não há internet, sem atrapalhar o toque; quando a conexão volta fica verde por 1,6 s e some
+//   (evento "hf:online").
 // - Erros do Firebase em inglês por falta de conexão ("Failed to get document because the client is offline") viram
 //   texto em português onde a página mostra a mensagem do erro (`textoOffline`).
 // - Depois que a página carrega com internet, pede ao service worker para guardar as páginas principais, para elas
@@ -27,20 +28,21 @@ function estilo() {
    que aparece e some sozinho (sem cartão nem X). Laranja = sem internet; verde = voltou. Com .tx mostra um texto curto
    ao lado do ícone (tela que ainda não foi baixada). */
 #${ID} { --vb: #15191d; --vl: rgba(255,255,255,.12); --cor: #ff9f0a; --vt: #f2f5f7;
-  position: fixed; left: 50%; top: calc(10px + var(--sat, env(safe-area-inset-top, 0px))); z-index: 99990;
-  height: 40px; min-width: 40px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 8px;
+  position: fixed; left: 50%; bottom: calc(var(--hf-si-baixo, 76px) + var(--sab, env(safe-area-inset-bottom, 0px))); z-index: 99990;
+  height: 34px; min-width: 34px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 8px;
   padding: 0 10px; border-radius: 999px; background: var(--vb); color: var(--vt); border: 1px solid var(--vl);
   box-shadow: 0 10px 28px -8px rgba(0,0,0,.6); pointer-events: none;
   font: 600 13px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; white-space: nowrap;
-  transform: translate(-50%, -14px) scale(.6); opacity: 0;
+  transform: translate(-50%, 14px) scale(.6); opacity: 0;
   transition: transform .3s cubic-bezier(.2,1.4,.4,1), opacity .2s; }
 :root[data-theme="light"] #${ID} { --vb: #ffffff; --vl: rgba(15,23,32,.12); --cor: #e08600; --vt: #0f1720;
   box-shadow: 0 10px 26px -10px rgba(15,23,32,.4); }
 #${ID}.on { transform: translate(-50%, 0) scale(1); opacity: 1; }
 #${ID}.volta { --cor: #22c55e; }
 :root[data-theme="light"] #${ID}.volta { --cor: #16a34a; }
-#${ID} .si-ic { width: 20px; height: 20px; flex: none; color: var(--cor); display: grid; place-items: center; }
-#${ID} .si-ic svg { width: 20px; height: 20px; }
+html:not(:has(.barra-rede, #barraRede, .hf-quadro)) #${ID} { --hf-si-baixo: 16px; }
+#${ID} .si-ic { width: 18px; height: 18px; flex: none; color: var(--cor); display: grid; place-items: center; }
+#${ID} .si-ic svg { width: 18px; height: 18px; }
 #${ID} .si-tx { display: none; }
 #${ID}.tx .si-tx { display: block; }
 @media (prefers-reduced-motion: reduce) { #${ID} { transition: opacity .2s; } }
@@ -97,7 +99,8 @@ function mostrar(nome, volta, ms = 2600, texto = "") {
   pilula.classList.toggle("tx", !!texto);
   pilula.classList.toggle("volta", !!volta);
   requestAnimationFrame(() => pilula.classList.add("on"));
-  clearTimeout(tVolta); tVolta = setTimeout(esconder, ms);
+  // ms = 0: fica até a internet voltar.
+  clearTimeout(tVolta); if (ms) tVolta = setTimeout(() => { if (volta || navigator.onLine !== false) esconder(); else mostrar("Sem internet. Mostrando o que já foi baixado.", false, 0); }, ms);
 }
 const esconder = () => pilula?.classList.remove("on");
 
@@ -136,7 +139,7 @@ export function ligarSemInternet() {
     if (!deCima) return;
     document.documentElement.classList.toggle("hf-sem-net", navigator.onLine === false);
     if (navigator.onLine === false) document.documentElement.dataset.hfFicouSem = "1";
-    if (navigator.onLine === false) mostrar("Sem internet. Mostrando o que já foi baixado.");
+    if (navigator.onLine === false) mostrar("Sem internet. Mostrando o que já foi baixado.", false, 0);
   };
   if (deCima) navigator.serviceWorker?.addEventListener("message", (e) => {
     if (e.data?.tipo === "hf-nova-versao") novaVersao();
@@ -147,7 +150,7 @@ export function ligarSemInternet() {
   addEventListener("offline", agir);
   addEventListener("online", () => {
     document.documentElement.classList.remove("hf-sem-net");
-    if (deCima && document.documentElement.dataset.hfFicouSem) mostrar("Conectado de novo", true, 1600);
+    if (deCima && document.documentElement.dataset.hfFicouSem) mostrar("Conectado de novo", true, 1600); else esconder();
     delete document.documentElement.dataset.hfFicouSem;
     try { window.dispatchEvent(new Event("hf:online")); } catch {}
   });

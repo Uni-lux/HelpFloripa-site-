@@ -21,6 +21,8 @@
     html.embutido .topo, html.embutido .barra-rede, html.embutido #barraRede, html.embutido .nt-tit h1 { display: none !important; }
     html.embutido body.com-barra { padding-bottom: 0; }
     html.embutido body.com-barra::after { display: none; }
+    .nt-tit h1 { display: flex; align-items: center; gap: 10px; }
+    .nt-av { width: 36px; height: 36px; border-radius: 50%; flex: none; }
   </style>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
   <!-- Só mostra a página depois de confirmar o login (auth-guard.js; sem conta vai para o login) -->
@@ -51,7 +53,7 @@
   <link rel="stylesheet" href="notas.css?v=2" />
   <script type="module" src="firebase.js"></script>
   <script type="module" src="auth-guard.js"></script>
-  <script type="module" src="notas.js?v=66"></script>
+  <script type="module" src="notas.js?v=67"></script>
 </head>
 <body class="com-barra">
   <header class="topo">
@@ -64,7 +66,7 @@
   <main class="pagina nt-pagina" id="ntPagina">
     <section class="nt-topo">
       <div class="nt-tit">
-        <h1>Notas</h1>
+        <h1><img class="nt-av" src="notas-avatar.webp?v=1" alt="" width="36" height="36">Notas</h1>
         <p id="ntResumo">Suas anotações, ideias e estratégias. Só você vê.</p>
       </div>
     </section>

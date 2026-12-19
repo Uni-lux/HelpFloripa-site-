@@ -8,7 +8,7 @@
 // - Nova publicação (foto ou texto).
 // - Barra inferior, avisos (notificações) e presença online.
 // =====================================================
-import { montarBarra, marcarBarra } from "./barra-rede.js?v=20";
+import { montarBarra, marcarBarra } from "./barra-rede.js?v=21";
 import { pedirLocalizacao, posicaoDe, rotuloPosicao } from "./perto.js?v=3";
 import { comRitmo } from "./ritmo.js?v=4";
 import { garantirConversa, idConversa, decidirSolicitacao } from "./conversa-acesso.js?v=1";
@@ -16,7 +16,7 @@ import { editarImagem, dataUrlParaBlob } from "./editor-imagem.js?v=7";
 import { conferirEmail, emailPendente, MSG_EMAIL, midiaSegura } from "./seguranca.js?v=7";
 import { ouvirReclamacoes, TEXTO_RECLAMACAO, linkReclamacao } from "./avisos-reclamacoes.js?v=18";
 import { ouvirItensEquipe, TEXTO_EQUIPE, linkEquipe } from "./avisos-equipe.js?v=1";
-import "./painel-avisos.js?v=66";
+import "./painel-avisos.js?v=67";
 import { docComValidade, docsComValidade, esquecer } from "./leituras.js?v=6";
 import { docRapido } from "./rapido.js?v=1";
 import { resumoPublico, temPublico } from "./publico-alvo.js?v=1";
@@ -27,7 +27,7 @@ import { escolherPublico } from "./publico-tela.js?v=7";
 import { avisoPlano } from "./planos-base.js?v=17";
 import { lerReacoesFlash } from "./flash-avisos.js?v=3";
 import { fontesDoSino, ouvirFonte } from "./sino-fontes.js?v=2";
-import { casca } from "./quadro-rede.js?v=3";
+import { casca } from "./quadro-rede.js?v=4";
 import { palavrasBusca } from "./pessoas.js?v=8"; // o sino abre o painel de notificações na própria página
 import { registrarGosto, PESO } from "./gosto.js?v=2";
 import { confirmarHF } from "./confirmar.js?v=7";
@@ -525,11 +525,20 @@ export async function iniciarRede({ sincronizar = false } = {}) {
     silenciados = new Set(Array.isArray(dados.silenciados) ? dados.silenciados : []);
     try { window.dispatchEvent(new CustomEvent("hf:dados-conta")); } catch {}
   };
+  // Sem internet e sem cópia no aparelho (ex.: Notas dentro do Mensagens, que guarda só na memória): a página abre com os
+  // dados do login e lê a conta quando a internet voltar (antes aparecia "Failed to get document because the client is
+  // offline" e a página parava).
+  const semRede = (e) => e?.code === "unavailable" || navigator.onLine === false || /offline/i.test(String(e?.message || ""));
+  let semConta = false;
   const [snap, pubSnap] = await Promise.all([
-    docRapido(fb, refUsuario, (s) => { fU = s; talvez(); }),
+    docRapido(fb, refUsuario, (s) => { fU = s; talvez(); }).catch((e) => { if (!semRede(e)) throw e; semConta = true; return null; }),
     docRapido(fb, refPub, (s) => { fP = s; talvez(); }).catch(() => null),
   ]);
-  if (!snap.metadata?.fromCache) fU = snap;
+  if (semConta) addEventListener("online", () => {
+    Promise.all([fb.getDoc(refUsuario), fb.getDoc(refPub).catch(() => null)])
+      .then(([u, p]) => { fU = u; fP = p; feito = false; talvez(); }).catch(() => {});
+  }, { once: true });
+  if (snap && !snap.metadata?.fromCache) fU = snap;
   if (!pubSnap?.metadata?.fromCache) fP = pubSnap;
   const pub = montar(snap, pubSnap);
   if (fU !== undefined && fP !== undefined) { feito = true; gravacoes(snap, pubSnap, pub); }
@@ -1691,7 +1700,7 @@ export async function verRespostasCaixa(item, alvo, aoMudar) {
       acao("chat", "Responder", () => responderNoChat(r.uid, cartaoRespostaCaixa(item.caixa, r, alvo)));
     }
     // Pôr a resposta no seu flash (como no Instagram): pergunta + resposta, sem o nome de quem respondeu.
-    acao("raio", "No flash", () => import("./stories.js?v=178").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
+    acao("raio", "No flash", () => import("./stories.js?v=179").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
     acao("lixo", "Apagar", async () => {
       if (!(await confirmarHF({ titulo: "Apagar esta resposta?", texto: "Ela some da sua caixa de perguntas.", ok: "Apagar", icone: "lixo" }))) return;
       try { await fb.deleteDoc(fb.doc(fb.db, "caixa_respostas", r.id)); todas = todas.filter((x) => x.id !== r.id); pintarNums(); pintarLista(); aoMudar?.(); } catch (e) { toast("Não foi possível apagar: " + erroAmigavel(e)); }
@@ -2521,7 +2530,7 @@ export const linkPublicacao = (post) => `${location.origin}${location.pathname.r
 // Compartilhar: no seu flash (como no Instagram), pelo Mensagens ou o link (outros apps).
 export async function compartilharPublicacao(post) {
   abrirOpcoes("Compartilhar", [
-    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", sub: "Com o crédito e o link para a publicação", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=178").then((m) => m.compartilharNoFlash(post)); } },
+    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", sub: "Com o crédito e o link para a publicação", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=179").then((m) => m.compartilharNoFlash(post)); } },
     { rotulo: "Enviar pelo Mensagens", sub: "Para quem você conversa ou segue", icone: "enviar", fn: () => enviarParaAmigos(post) },
     { rotulo: "Compartilhar link", sub: "WhatsApp, Instagram e outros apps", icone: "compartilhar", fn: () => compartilharLink(post) }
   ]);

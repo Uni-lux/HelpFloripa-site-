@@ -11,7 +11,7 @@ p.on("pageerror", (e) => erros.push(e.message));
 await p.waitForSelector("#convNotas", { timeout: 25000 }); await p.waitForTimeout(800);
 ok(await p.locator('.pill[data-filtro="naoLidas"]').count() === 0 && await p.locator('.pill[data-filtro="todas"]').isHidden(), "sem as pílulas Todas e Não lidas");
 const av = await p.evaluate(() => getComputedStyle(document.querySelector("#convNotas .notas-av")).backgroundImage);
-ok(/gradient/.test(av), "foto das Notas no mesmo jeito das conversas");
+ok(/notas-avatar\.webp/.test(av), "foto das Notas: a imagem própria (notas-avatar.webp)");
 await p.screenshot({ path: "saida/nr-lista.png" });
 // alfinete tira o atalho
 await p.locator("#convNotas .notas-pin").tap(); await p.waitForTimeout(400);

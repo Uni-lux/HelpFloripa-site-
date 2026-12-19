@@ -3890,6 +3890,16 @@ chat da equipe).
   Principais, `-seguindo`/`-amigos`), também ao trocar de filtro. Perfil: grade e negócios da cópia primeiro. Mensagens:
   esqueleto até a 1ª lista (`conversasCarregadas`). Teste `t-abre-na-hora.mjs` (servidor atrasado 4 s: tudo < 1 s;
   no código antigo o Seguindo e a Comunidade falham).
+- **Notas sem internet, aba atual sem recarregar e ícone de internet embaixo (19/12/2026, PR depois do #311, sem regra
+  nova):** prints dele. (1) Notas dentro do Mensagens (iframe aninhado = cache só na memória) mostrava "Failed to get document
+  because the client is offline": `iniciarRede` (rede.js) agora segue sem a conta quando a leitura falha por falta de rede
+  (lê de novo no evento `online`) e notas.js abre do aparelho (`hf-notas-<uid>`) se `eu` já é conhecido; `sincronizar` roda
+  ao voltar a internet (envia o que foi feito sem rede). (2) Foto própria das Notas `notas-avatar.webp` (bloquinho com tarefas
+  e lápis, `scripts/arte/gerar-notas-avatar.py`) em `.notas-av` (lista, topo da conversa) e no título da notas.html.
+  (3) Tocar na aba em que a pessoa já está (barra de baixo) não segue o link: `subirAoTopo()` em quadro-rede.js (evento
+  `hf:aba-de-novo`, sobe a página e `#listaConversas`), dentro e fora da rede. (4) sem-internet.js: ícone 34 px EMBAIXO,
+  acima da barra (`--hf-si-baixo` 76 px; 16 px sem barra), fica enquanto não há internet e some quando volta (verde 1,6 s).
+  Teste `t-notas-offline.mjs` (13); `t-sw-rapido` e `t-notas-rapida` atualizados.
 **ONDE PARAMOS (19/12/2026, depois do PR #308):** PRs #305 (entrar com @usuário ou celular), #306 (páginas
 guardadas no aparelho pelo `app-versoes.json`), #307 (mensagens baixadas em segundo plano) e #308 (menu/Configurações sem
 internet + "Armazenamento e dados") mesclados. **Falta ele:** conferir no celular (Armazenamento e dados = "Tudo guardado
