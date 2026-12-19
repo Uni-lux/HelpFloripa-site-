@@ -3744,8 +3744,10 @@ chat da equipe).
   (inicial + e-mail), campos `.caixa-ic` com cadeado, regras no `.cad-regras`, "As senhas são iguais" ao vivo (`#senha2Status`),
   `.botao.principal` com rodinha, resultado com ícone centralizado, `.acesso-rodape`. Rodapé da coluna da marca das outras páginas
   de acesso com pontos e © embaixo. Ele viu a página em 2 colunas no celular: provável "Site para computador" na aba do Gmail.
-  Foto do remetente no Gmail: só com BIMI ou conta Google no noreply@ (explicado, nada feito). As outras páginas de acesso (login,
-  cadastro, recuperar, verificar, conta) ainda têm as 2 colunas no computador — perguntar se ficam com uma tela só também.
+  Foto do remetente no Gmail: só com BIMI ou conta Google no noreply@ (explicado, nada feito). **Ícone AO LADO do título**
+  (`.titulo-ic`, pedido dele) e uma tela só também em recuperar-senha.html e verificar-email.html (mesmo modelo). Login,
+  cadastro e conta.html ainda têm as 2 colunas no computador — perguntar se ficam com uma tela só também.
+  `t-seo` já falhava 16 itens antes (igual com e sem a mudança).
 **PARA O PRÓXIMO CHAT (19/12/2026, pedido dele):** etapa 1 do roteiro (`_regras/LISTA-DO-QUE-FAZER.md`) FECHADA:
 PR #293 mesclado (proteção contra quadro/injeção/redirect de golpe no login e no cadastro, e-mails próprios revisados),
 funções `emailConta` e `perfil` publicadas em 19/12 ("Deploy complete!") e TTL de `email_limites.expiraEm` ATIVO.

@@ -33,7 +33,7 @@
       document.documentElement.dataset.theme = escuro ? "dark" : "light";
     })();
   </script>
-  <link rel="stylesheet" href="acesso.css?v=14" />
+  <link rel="stylesheet" href="acesso.css?v=15" />
   <script type="module" src="firebase.js"></script>
   <script type="module" src="conta-acao.js?v=7"></script>
 </head>
@@ -47,14 +47,12 @@
         <div class="cartao-acesso pg-login pg-senha pg-acao">
           <a class="marca-hf no-cartao" href="index.html" aria-label="Help Floripa - Início"><span class="mh-ponte" aria-hidden="true"><i class="est"></i><i class="ond"></i></span><span class="mh-txt"><span class="mh-nome">HELP <b>FLORIPA</b></span></span></a>
           <section id="telaCarregando" class="acao-tela" role="status" aria-live="polite">
-            <span class="acao-roda" aria-hidden="true"></span>
-            <h1>Conferindo o link…</h1>
+            <div class="titulo-ic"><span class="acao-roda" aria-hidden="true"></span><h1>Conferindo o link…</h1></div>
             <p class="sub">Só um instante.</p>
           </section>
 
           <section id="telaSenha" class="acao-tela" hidden>
-            <span class="acesso-icone" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l8.5-8.5M16.5 6l2.5 2.5M14 8.5l2 2"/></svg></span>
-            <h1>Criar senha nova</h1>
+            <div class="titulo-ic"><span class="acesso-icone" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l8.5-8.5M16.5 6l2.5 2.5M14 8.5l2 2"/></svg></span><h1>Criar senha nova</h1></div>
             <p class="sub">Escolha uma senha forte, que você ainda não usou em outro lugar.</p>
             <p class="conta-chip"><span class="cc-av" id="contaInicial" aria-hidden="true"></span><span class="cc-tx"><small>Conta</small><strong id="emailConta"></strong></span></p>
             <div class="aviso info" id="avisoAcao" role="status" aria-live="polite" hidden></div>
@@ -68,8 +66,7 @@
           </section>
 
           <section id="telaResultado" class="acao-tela" hidden>
-            <span class="acao-icone" id="resIcone" aria-hidden="true"></span>
-            <h1 id="resTitulo" tabindex="-1"></h1>
+            <div class="titulo-ic"><span class="acao-icone" id="resIcone" aria-hidden="true"></span><h1 id="resTitulo" tabindex="-1"></h1></div>
             <p class="sub" id="resTexto"></p>
             <div class="acao-botoes" id="resBotoes"></div>
           </section>

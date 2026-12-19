@@ -427,3 +427,13 @@ html { -webkit-tap-highlight-color: transparent; }
   :root[data-theme="dark"] .uma-tela .cartao-acesso { background: #070b0e; }
   .uma-tela .marca-hf.no-cartao { margin-bottom: 22px; }
 }
+
+/* Ícone ao lado do título, na mesma linha (19/12/2026, pedido do dono): senha nova, Esqueceu a senha? e Confirme seu e-mail. */
+.titulo-ic { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 0 0 8px; }
+.titulo-ic h1 { margin: 0 !important; text-align: left !important; }
+.titulo-ic .acesso-icone, .titulo-ic .acao-icone { flex: none; width: 48px; height: 48px; margin: 0 !important; border-radius: 15px; }
+.titulo-ic .acesso-icone svg, .titulo-ic .acao-icone svg { width: 24px; height: 24px; }
+.titulo-ic .acesso-icone.feito svg { background-size: 24px; }
+.titulo-ic .acao-roda { flex: none; width: 30px; height: 30px; margin: 0 !important; }
+.titulo-ic + .sub { margin-top: 4px; }
+@media (max-width: 380px) { .titulo-ic { gap: 10px; } .titulo-ic .acesso-icone, .titulo-ic .acao-icone { width: 42px; height: 42px; border-radius: 13px; } }
