@@ -28,7 +28,8 @@ import { semPausados, lerPlano, nivelPlano } from "./planos-base.js?v=17";
 import { comRitmo } from "./ritmo.js?v=4";
 import { criarPlayerAudio } from "./audio-ondas.js?v=6";
 import { avisoLocal } from "./aviso-local.js?v=1";
-import { lerConversa, guardarConversa, juntar, maisRecente, FOLGA_MS, CHEIO_MS } from "./cache-msgs.js?v=1";
+import { lerConversa, guardarConversa, juntar, maisRecente, FOLGA_MS, CHEIO_MS } from "./cache-msgs.js?v=2";
+import { sincronizarMensagens } from "./sincronia-msgs.js?v=1"; // mensagens baixadas em segundo plano (WhatsApp)
 import { EMOJI_CATS, buscarEmojis, listaDa, emojisRecentes, usarEmoji, soEmojis } from "./emojis.js?v=1";
 import { NOME_FIG, ehFigurinha, minhasFigurinhas, guardarFigurinha, atualizarFigurinha, apagarFigurinha, usarFigurinha, jaGuardada, pacoteHelp, paraDataUrl, prepararArquivo, criarFigurinha } from "./figurinhas.js?v=2";
 import { editarImagem, dataUrlParaBlob } from "./editor-imagem.js?v=7";
@@ -1816,6 +1817,7 @@ function ouvirConversas() {
     });
 
     primeiraCarga = false;
+    sincronizarMensagens(fb, fb.db, eu.uid, lista.filter((c) => !bloqueado(c.outroId)).map((c) => ({ id: c.id, quando: ms(c.dados.atualizadoEm) })), { exceto: ativa?.id || "" });
     conversas = lista;
     renderizarLista();
     if (!onlineEm) lerOnline().then(() => renderizarLista());

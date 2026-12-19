@@ -8,6 +8,7 @@
 import { fontesDoSino, lerFonte } from "./sino-fontes.js?v=2";
 import { fotoSegura } from "./seguranca.js?v=7";
 import { contarNovas, marcarEntregue } from "./mensagens-novas.js?v=3";
+import { sincronizarMensagens } from "./sincronia-msgs.js?v=1"; // mensagens baixadas em segundo plano (WhatsApp)
 import { definirPerfilMenu, definirBadgeMensagens } from "./menu.js?v=41";
 import { buscarReclamacoes } from "./avisos-reclamacoes.js?v=18";
 import { avisoPlano } from "./planos-base.js?v=17";
@@ -164,6 +165,7 @@ async function iniciarTopo() {
         return { quando: ms(c.atualizadoEm), n: await contarNovas(fs, db, u.uid, { id: d.id, ...c }) };
       }));
       if (minha !== vez) return;
+      sincronizarMensagens(fs, db, u.uid, snap.docs.map((d) => ({ id: d.id, quando: ms(d.data({ serverTimestamps: "estimate" }).atualizadoEm) })));
       naoLidas = lista.filter(Boolean);
       pintarSino();
     }, () => {});

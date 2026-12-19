@@ -179,6 +179,12 @@ self.addEventListener("fetch", (e) => {
     })());
     return;
   }
+  // Áudios das mensagens guardados pela sincronia (WhatsApp): tocam do aparelho, também sem internet. Os que não estão
+  // guardados vão à rede como o navegador pediu (com o pedaço do arquivo que ele quer).
+  if (r.destination === "audio" && linkDoStorage(u) && /\/o\//.test(u.pathname)) {
+    e.respondWith((async () => (await (await caches.open(FOTOS)).match(r.url)) || fetch(r))());
+    return;
+  }
   // Fotos do Storage: o mesmo link é sempre a mesma foto (nome único). Busca em modo CORS (o bucket libera o site) para
   // guardar a foto de verdade (a "opaca" ocupa muito mais espaço); se não der, busca como o navegador pediu.
   if (fotoDoStorage(u, r)) {
