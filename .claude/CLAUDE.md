@@ -3816,6 +3816,10 @@ chat da equipe).
   página): ao abrir/voltar, `clearAppBadge`, no app `removeAllDeliveredNotifications` e `pushBadge: 0` (1 gravação, só se
   havia algo). Launcher sem número mostra só a bolinha (depende do celular). t-push-app (23) confere.
   Também: `seed.mjs` grava `saida/seed-ids.json` junto (testes que liam o antigo falhavam com permission-denied).
+  **PUBLICADO por ele em 19/12/2026:** PRs #302 e #303 mesclados (o #302 entrou sem os 2 últimos commits, que foram no
+  #303), funções conferirMensagem, montarRankingDiario, presentes e as push* no ar, regras publicadas (9 partes) e o APK
+  com o alto-falante compilado no Actions (a 1ª tentativa falhou por queda do Maven Central; rodar de novo resolveu).
+  Falta ele: conferir no celular o alto-falante, o fone Bluetooth, a gavetinha e o número no ícone.
 **ONDE PARAMOS (19/12/2026, fim do chat):** PRs #295, #296 e #297 mesclados (domínio fora da lista, abrir o e-mail no
 aplicativo, e-mails reorganizados e páginas de senha/confirmação numa tela só com o ícone ao lado do título). Domínio do
 Resend **verificado** e e-mails próprios chegando. **Falta ele:** publicar `functions:emailConta` de novo (a versão do #297,
