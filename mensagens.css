@@ -1788,3 +1788,8 @@ html:has(> body.com-barra), body.com-barra { overflow-x: clip; }
 
 /* Lista de conversas antes da 1ª leitura (19/12/2026): esqueleto no lugar de "Nenhuma conversa ainda". */
 .rc-esqueleto.conv-esq { padding: 6px 16px 0; }
+
+/* Foto de perfil própria das Notas (19/12/2026, pedido dele): bloquinho com tarefas e lápis (notas-avatar.webp,
+   gerado por scripts/arte/gerar-notas-avatar.py). */
+.notas-av, :root[data-theme="light"] .notas-av { background: #0a4a63 url("notas-avatar.webp?v=1") center / cover no-repeat; box-shadow: none; }
+.notas-av .i { display: none; }

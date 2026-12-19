@@ -37,9 +37,9 @@ const off = await p.evaluate(() => ({ titulo: document.title, sem: /Sem internet
 ok(!off.sem && /Ana/.test(off.nome), `sem internet: o perfil abre com o que já foi baixado (${off.nome.replace(/\n/g, " ")})`);
 const pil = await p.evaluate(() => { const el = document.querySelector("#hfSemInternet"); const r = el?.getBoundingClientRect(); return el && { lbl: el.getAttribute("aria-label"), top: r.top, w: r.width, h: r.height, on: el.classList.contains("on") }; });
 ok(pil && /Sem internet/.test(pil.lbl) && pil.on, "sem internet: ícone suspenso (" + JSON.stringify(pil) + ")");
-ok(pil && pil.top < 80 && pil.w <= 44 && pil.h <= 44, "ícone pequeno no alto (só o ícone, sem cartão)");
+ok(pil && pil.top > (await p.evaluate(() => innerHeight)) - 160 && pil.w <= 40 && pil.h <= 40, "ícone pequeno embaixo, acima da barra (só o ícone, sem cartão)");
 await p.waitForTimeout(3200);
-ok(await p.evaluate(() => !document.querySelector("#hfSemInternet")?.classList.contains("on")), "o ícone some sozinho");
+ok(await p.evaluate(() => document.querySelector("#hfSemInternet")?.classList.contains("on")), "o ícone fica enquanto não há internet");
 // Tocar num link para uma tela nunca aberta: fica onde está e mostra "Precisa de internet" (sem a tela inteira)
 await p.evaluate(() => { const a = document.createElement("a"); a.href = "termos-que-nunca-abri.html"; a.id = "lkTeste"; a.textContent = "x"; document.body.appendChild(a); a.click(); });
 await p.waitForTimeout(1200);

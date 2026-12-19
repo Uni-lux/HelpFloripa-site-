@@ -9,7 +9,7 @@
 // Guardadas NO APARELHO na hora (localStorage hf-notas-<uid>, funciona sem internet) e copiadas para a conta em
 // notas/{uid}/itens/{id} (regra própria: só o dono). Sem a regra publicada, ficam só no aparelho e a página avisa.
 // =====================================================
-import { $, toast, fb, eu, iniciarRede, montarBarraRede } from "./rede.js?v=206";
+import { $, toast, fb, eu, iniciarRede, montarBarraRede } from "./rede.js?v=207";
 import { confirmarHF } from "./confirmar.js?v=7";
 
 const PASTAS_PADRAO = ["Pessoal", "Ideias", "Estratégias", "Trabalho"];
@@ -606,7 +606,10 @@ function avisoDesfazer(texto, desfazer) {
 // ---------- Início ----------
 (async () => {
   try { await iniciarRede(); }
-  catch (e) { $("ntGrade").innerHTML = `<p class="nt-vazio">${esc(e.message || "Entre na sua conta.")}</p>`; return; }
+  catch (e) {
+    // Sem internet a conta já é conhecida (login guardado no aparelho): as notas abrem do aparelho do mesmo jeito.
+    if (!eu?.uid) { $("ntGrade").innerHTML = `<p class="nt-vazio">${esc(navigator.onLine === false ? "Sem internet. Abra as Notas uma vez com internet neste aparelho." : (e.message || "Entre na sua conta."))}</p>`; return; }
+  }
   if (!document.documentElement.classList.contains("embutido")) try { montarBarraRede(""); } catch {}
   lerLocal(); limparLixeira(); pintar();
   $("ntNova").addEventListener("click", async () => {
@@ -625,8 +628,9 @@ function avisoDesfazer(texto, desfazer) {
   const p = new URLSearchParams(location.search);
   if (p.get("nova") !== null) abrirEditor(null, { modelo: p.get("modelo") || "" });
   else if (p.get("id")) { const n = notas.find((x) => x.id === p.get("id")); if (n) abrirEditor(n); }
-  await sincronizar();
-  addEventListener("online", () => enviarPendentes());
+  // Sem internet tudo funciona no aparelho; quando a conexão volta, junta com a cópia da conta e envia o que mudou.
+  addEventListener("online", () => sincronizar());
+  if (navigator.onLine !== false) await sincronizar();
   // Outra aba mudou as notas: lê de novo
   addEventListener("storage", (e) => { if (e.key === chave() && !document.querySelector(".nt-ed")) { lerLocal(); pintar(); } });
 })();

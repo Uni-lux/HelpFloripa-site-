@@ -10,9 +10,9 @@ import { definirLeitor, proteger, marcar } from "./protecao.js?v=4";
 import { respostaDoPerfil } from "./servidor.js?v=7";
 import { salvarPerfil } from "./funcoes.js?v=8";
 import { docRapido, docsRapido } from "./rapido.js?v=1";
-import { ligarDeslizarFlash, camadaAberta } from "./deslizar-flash.js?v=14";
-import { ligarPuxar } from "./puxar-atualizar.js?v=10";
-import { ligarQuadro, casca } from "./quadro-rede.js?v=3";
+import { ligarDeslizarFlash, camadaAberta } from "./deslizar-flash.js?v=15";
+import { ligarPuxar } from "./puxar-atualizar.js?v=11";
+import { ligarQuadro, casca } from "./quadro-rede.js?v=4";
 import { textoDoFlash, guardarParaAbrir } from "./flash-direto.js?v=1";
 ligarQuadro(); // dentro da rede (rede.html): os itens da barra trocam de aba sem recarregar
 ligarDeslizarFlash(); // deslizar para o lado na lista de conversas troca de aba da barra de baixo
@@ -3053,7 +3053,7 @@ const maiusc = (t) => String(t).charAt(0).toUpperCase() + String(t).slice(1);
 let vitrineMod = null;
 function carregarVitrine() {
   if (!document.querySelector("link[data-vitrine]")) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "vitrine.css?v=45"; l.dataset.vitrine = ""; document.head.appendChild(l); }
-  return (vitrineMod ||= import("./vitrine.js?v=122"));
+  return (vitrineMod ||= import("./vitrine.js?v=123"));
 }
 function usarCartaoNaConversa(uid, cartao) {
   document.querySelectorAll(".vt-modal").forEach((m) => m.remove());
@@ -5333,7 +5333,7 @@ function itemNotas() {
   const item = document.createElement("button");
   item.type = "button"; item.id = "convNotas";
   item.className = "conv-item conv-notas" + (minhasNotasAbertas() ? " ativa" : "");
-  const av = document.createElement("div"); av.className = "avatar notas-av"; av.setAttribute("aria-hidden", "true"); av.appendChild(icone("nota", "i"));
+  const av = document.createElement("div"); av.className = "avatar notas-av"; av.setAttribute("aria-hidden", "true");
   const main = document.createElement("div"); main.className = "conv-main";
   const l1 = document.createElement("div"); l1.className = "conv-linha";
   const nome = document.createElement("div"); nome.className = "conv-nome";
