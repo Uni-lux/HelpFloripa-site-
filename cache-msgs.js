@@ -6,8 +6,8 @@
 // em vez das 150 de sempre. Uma vez por dia a conversa é relida inteira (pega o que foi apagado de vez depois de 24 h).
 // =====================================================
 const BANCO = "hf-msgs", LOJA = "conversas";
-export const GUARDAR = 200;               // mensagens guardadas por conversa
-export const MAX_CONVERSAS = 80;          // as menos usadas saem
+export const GUARDAR = 600;               // mensagens guardadas por conversa (19/12/2026: eram 200)
+export const MAX_CONVERSAS = 400;         // as menos usadas saem (eram 80)
 export const FOLGA_MS = 15 * 60 * 1000;   // janela do "só o que é novo"
 export const CHEIO_MS = 24 * 60 * 60 * 1000;
 
@@ -67,6 +67,7 @@ async function gravar(uid, conv, { msgs, cheio, temMais }) {
   const k = uid + "|" + conv;
   const ja = await req(s.get(k));
   await req(s.put({ k, uid, conv, texto: paraTexto(lista), salvoEm: Date.now(), cheioEm: cheio ? Date.now() : (ja?.cheioEm || 0), temMais: !!temMais }));
+  anotarUltima(uid, conv, maisRecente(lista));
   podar(uid).catch(() => {});
 }
 let podadoEm = 0;
@@ -75,9 +76,35 @@ async function podar(uid) {
   const s = await loja("readwrite");
   const todas = await req(s.index("uid").getAll(uid));
   if (todas.length <= MAX_CONVERSAS) return;
-  todas.sort((a, b) => (b.salvoEm || 0) - (a.salvoEm || 0)).slice(MAX_CONVERSAS).forEach((x) => s.delete(x.k));
+  const sai = todas.sort((a, b) => (b.salvoEm || 0) - (a.salvoEm || 0)).slice(MAX_CONVERSAS);
+  sai.forEach((x) => { s.delete(x.k); anotarUltima(uid, x.conv, 0); });
 }
-export async function esquecerConversa(uid, conv) { try { const s = await loja("readwrite"); await req(s.delete(uid + "|" + conv)); } catch {} }
+export async function esquecerConversa(uid, conv) { try { const s = await loja("readwrite"); await req(s.delete(uid + "|" + conv)); anotarUltima(uid, conv, 0); } catch {} }
+
+// Índice pequeno (localStorage, por conta): conversa → hora da última mensagem guardada. A sincronia em segundo plano
+// (sincronia-msgs.js) compara com a hora da conversa no servidor sem abrir os textos guardados.
+const chaveIndice = (uid) => "hf-msgs-ultima-" + uid;
+export function ultimasGuardadas(uid) { try { return JSON.parse(localStorage.getItem(chaveIndice(uid)) || "{}") || {}; } catch { return {}; } }
+function anotarUltima(uid, conv, quando) {
+  try {
+    const m = ultimasGuardadas(uid);
+    if (quando) m[conv] = quando; else delete m[conv];
+    localStorage.setItem(chaveIndice(uid), JSON.stringify(m));
+  } catch {}
+}
+// Grava já (sem esperar), para a sincronia em segundo plano.
+export function guardarAgora(uid, conv, msgs, opc = {}) { return gravar(uid, conv, { msgs, cheio: !!opc.cheio, temMais: !!opc.temMais }); }
+// Quantas conversas e mensagens estão guardadas (tela "Armazenamento" das Configurações).
+export async function resumoGuardado(uid) {
+  const m = ultimasGuardadas(uid);
+  let msgs = 0;
+  try { const s = await loja("readonly"); const todas = await req(s.index("uid").getAll(uid)); todas.forEach((x) => { msgs += (x.texto.match(/"criadoEm"/g) || []).length; }); return { conversas: todas.length, mensagens: msgs }; }
+  catch { return { conversas: Object.keys(m).length, mensagens: 0 }; }
+}
+export async function apagarTudo(uid) {
+  try { const s = await loja("readwrite"); const todas = await req(s.index("uid").getAll(uid)); todas.forEach((x) => s.delete(x.k)); } catch {}
+  try { localStorage.removeItem(chaveIndice(uid)); } catch {}
+}
 
 // Junta o que está guardado com o que o servidor mandou da janela "só o novo": as antigas ficam, as da janela vêm
 // do servidor (assim uma editada/apagada na janela aparece certa e uma apagada de vez some).

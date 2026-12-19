@@ -38,3 +38,5 @@ erro = False
 for alvo, vs in sorted(usos.items()):
     if len(vs) > 1: erro = True; print("VERSÕES DIFERENTES:", alvo, {v: sorted(set(l)) for v, l in vs.items()})
 if erro: raise SystemExit(1)
+# Índice de versões do app (app-versoes.json): o aparelho baixa só o que mudou. Refeito a cada rodada, no fim.
+subprocess.run(["python3", "scripts/gerar-versoes-app.py"], check=True)

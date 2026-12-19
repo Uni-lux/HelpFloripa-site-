@@ -15,13 +15,19 @@
 //   guardadas (até 600, as mais antigas saem primeiro) e aparecem na hora, também sem internet;
 // - o resto (Firestore, vídeos, mapas, fotos de outros sites) não passa por aqui. Os DADOS (publicações, conversas,
 //   perfis) ficam no cache do próprio Firebase no aparelho (IndexedDB).
-const VERSAO = "hf-app-6";
+const VERSAO = "hf-app-7";
 const ARQ = "hf-arq-1";
 const PAG = "hf-pag-1";
 const FOTOS = "hf-fotos-1";
 // offline.html tem a ponte, as ondas e a letra DENTRO do arquivo (gerar-offline.py): abre e anima sem internet nenhuma.
 const GUARDAR = ["offline.html", "icone-192.png?v=3", "icone-512.png?v=3"];
-const MAX_ARQ = 900, MAX_PAG = 80, MAX_FOTOS = 600;
+const MAX_ARQ = 1500, MAX_PAG = 80, MAX_FOTOS = 1200;
+// Índice de versões (19/12/2026): app-versoes.json lista cada página, código sem ?v= e imagem com um resumo (SHA-256) do
+// conteúdo. O aparelho guarda o índice que já conferiu (META) e, de 10 em 10 minutos no máximo, pergunta ao servidor se
+// mudou: sem mudança o servidor responde 304 e NADA desce; com mudança, desce só o que mudou de resumo (e, das páginas
+// que mudaram, só os arquivos que mudaram de ?v=). Página conferida abre do aparelho sem ir à rede.
+const META = "hf-meta-1";
+const CONFERIR_MS = 10 * 60 * 1000;
 const ESPERA_PAGINA = 2500;
 // Cópia de página com mais de 7 dias: espera a rede (até 2,5 s) antes de mostrar a cópia. Mais nova: abre NA HORA.
 const VELHA_PAGINA = 7 * 24 * 3600 * 1000;
@@ -30,8 +36,9 @@ self.addEventListener("install", (e) => { e.waitUntil(caches.open(VERSAO).then((
 self.addEventListener("activate", (e) => {
   e.waitUntil((async () => {
     const ks = await caches.keys();
-    await Promise.all(ks.filter((k) => ![VERSAO, ARQ, PAG, FOTOS].includes(k)).map((k) => caches.delete(k)));
-    try { await self.registration.navigationPreload?.enable(); } catch {}
+    await Promise.all(ks.filter((k) => ![VERSAO, ARQ, PAG, FOTOS, META].includes(k)).map((k) => caches.delete(k)));
+    // Sem "navigation preload": a página conferida vem do aparelho e a rede nem é chamada (o preload pediria sempre).
+    try { await self.registration.navigationPreload?.disable(); } catch {}
     await self.clients.claim();
     // Depois de assumir: a casca do site e o firebase.js já ficam guardados (a 1ª vez sem internet já abre).
     const pc = await caches.open(PAG);
@@ -39,6 +46,7 @@ self.addEventListener("activate", (e) => {
       try { const u = new URL(p, self.location.href); if (await pc.match(chavePagina(u))) return; const res = await fetch(u.href, { cache: "no-cache" }); await guardarPagina(u, res); } catch {}
     }));
     try { const res = await fetch("firebase.js", { cache: "no-cache" }); if (res.ok) await (await caches.open(ARQ)).put(new URL("firebase.js", self.location.href).href, res); } catch {}
+    sincronizar(true).catch(() => {});
   })());
 });
 
@@ -73,14 +81,21 @@ async function guardarPagina(u, res) {
   if (!res || !res.ok || res.redirected || res.type !== "basic") return;
   const c = await caches.open(PAG);
   const k = chavePagina(u);
-  const texto = await res.text();
-  const h = new Headers(res.headers); h.set("x-hf-em", String(Date.now()));
+  const buf = await res.arrayBuffer();
+  const hash = await resumo(buf);
+  const texto = new TextDecoder().decode(buf);
+  const h = new Headers(res.headers); h.set("x-hf-em", String(Date.now())); h.set("x-hf-hash", hash);
   const antes = await c.match(k);
   const mudou = !antes || (await antes.clone().text()) !== texto;
   await c.delete(k); // apagar antes de pôr de novo deixa a mais usada por último (as mais velhas saem primeiro)
   await c.put(k, new Response(texto, { status: res.status, statusText: res.statusText, headers: h }));
   await aparar(c, MAX_PAG);
-  return { mudou, novo: !antes, texto };
+  return { mudou, novo: !antes, texto, hash };
+}
+// Resumo do conteúdo, igual ao do scripts/gerar-versoes-app.py (SHA-256, 12 primeiras letras).
+async function resumo(buf) {
+  const d = new Uint8Array(await crypto.subtle.digest("SHA-256", buf));
+  return [...d.slice(0, 6)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 // Sem internet e sem a cópia desta página: (1) a mesma página guardada com outro endereço ("/" = index.html, ou guardada
 // por outro caminho); (2) abrindo o app ou o site (endereço de entrada), vai direto para a casca/início guardados — antes
@@ -109,7 +124,18 @@ self.addEventListener("fetch", (e) => {
     if (u.origin !== self.location.origin) return;
     e.respondWith((async () => {
       const copia = await caches.match(chavePagina(u), { cacheName: PAG });
-      const rede = (async () => (await e.preloadResponse) || fetch(r))();
+      // Conferida pelo índice há menos de 10 min (o resumo da cópia é o do índice): abre do aparelho e a rede nem é
+      // chamada. Índice mais velho: abre igual e confere o índice por trás (o que mudou desce para a próxima abertura).
+      if (copia) {
+        const m = await lerMeta();
+        const nome = u.pathname.replace(/^.*\//, "") || "index.html";
+        const hash = copia.headers.get("x-hf-hash");
+        if (hash && m.paginas?.[nome] === hash) {
+          if (Date.now() - (m.em || 0) > CONFERIR_MS) e.waitUntil(sincronizar().catch(() => {}));
+          return copia;
+        }
+      }
+      const rede = fetch(r);
       // A rede termina por trás e atualiza a cópia. Mudou (o site foi atualizado): baixa já os arquivos novos dessa
       // página (só os que mudaram de ?v=) e avisa a tela, que oferece "Atualizar".
       const atualiza = rede.then(async (res) => {
@@ -170,6 +196,11 @@ self.addEventListener("fetch", (e) => {
     e.respondWith((async () => {
       const c = await caches.open(ARQ);
       const achou = await c.match(r);
+      // Imagem do índice já conferida (mesmo resumo): vem do aparelho e não desce de novo.
+      if (achou && achou.headers.get("x-hf-hash")) {
+        const m = await lerMeta(); const nome = u.pathname.slice(1) + u.search;
+        if (m.imagens?.[nome] === achou.headers.get("x-hf-hash")) return achou;
+      }
       const rede = fetch(r).then((res) => { if (bom(res)) e.waitUntil(guardar(r, res.clone())); return res; });
       if (achou) { e.waitUntil(rede.catch(() => {})); return achou; }
       return rede;
@@ -181,9 +212,22 @@ self.addEventListener("fetch", (e) => {
   if (u.origin === self.location.origin && /\.(m?js|css)$/.test(u.pathname) && !/(^\?|&)v=\d+/.test(u.search)) {
     e.respondWith((async () => {
       const k = u.origin + u.pathname;
+      // Conferido pelo índice (mesmo resumo): vem do aparelho NA HORA, sem esperar a resposta do servidor.
+      const guardado = await caches.match(k, { cacheName: ARQ });
+      if (guardado && guardado.headers.get("x-hf-hash")) {
+        const m = await lerMeta();
+        if (m.arquivos?.[u.pathname.slice(1)] === guardado.headers.get("x-hf-hash") && Date.now() - (m.em || 0) < 24 * 3600 * 1000) {
+          if (Date.now() - (m.em || 0) > CONFERIR_MS) e.waitUntil(sincronizar().catch(() => {}));
+          return guardado;
+        }
+      }
       try {
         const res = await fetch(r, { cache: "no-cache" });
-        if (bom(res)) { const copia = res.clone(); e.waitUntil(caches.open(ARQ).then((c) => c.put(k, copia))); }
+        if (bom(res)) {
+          const copia = res.clone();
+          e.waitUntil((async () => { const buf = await copia.arrayBuffer(); const h = new Headers(copia.headers); h.set("x-hf-hash", await resumo(buf));
+            await (await caches.open(ARQ)).put(k, new Response(buf, { status: 200, headers: h })); })().catch(() => {}));
+        }
         return res;
       } catch {
         return (await caches.match(k, { cacheName: ARQ })) || Response.error();
@@ -198,8 +242,8 @@ self.addEventListener("fetch", (e) => {
 // próxima abertura vir inteira do aparelho, também sem internet. Arquivo com a mesma versão já guardado não é baixado de
 // novo: depois de uma atualização do site só descem os arquivos que mudaram de ?v= (o resto continua do aparelho).
 const REF = /["'(]\.?\/?([A-Za-z0-9_\-/]+\.(?:m?js|css|json))\?((?:[\w-]+=[\w.\-]*&)*v=\d+)["')]/g;
-const MAX_BAIXAR = 450;
-async function baixarArquivos(texto, base, vistos, conta) {
+const MAX_BAIXAR = 900;
+async function baixarArquivos(texto, base, vistos, conta, somar) {
   const achados = [];
   for (const m of texto.matchAll(REF)) {
     const caminho = m[1];
@@ -218,9 +262,10 @@ async function baixarArquivos(texto, base, vistos, conta) {
         if (!bom(r)) continue;
         await guardar(new Request(u.href), r.clone());
         res = r; conta.n++;
+        if (somar) somar(Number(r.headers.get("content-length") || 0));
       } catch { continue; }
     }
-    if (/\.m?js$/.test(u.pathname)) { try { await baixarArquivos(await res.clone().text(), u, vistos, conta); } catch {} }
+    if (/\.m?js$/.test(u.pathname)) { try { await baixarArquivos(await res.clone().text(), u, vistos, conta, somar); } catch {} }
   }
 }
 async function avisarNovaVersao(id) {
@@ -229,6 +274,10 @@ async function avisarNovaVersao(id) {
 }
 self.addEventListener("message", (e) => {
   const d = e.data || {};
+  if (d.tipo === "hf-sincronizar") { e.waitUntil(sincronizar(!!d.agora, d.economia).catch(() => {})); return; }
+  if (d.tipo === "hf-guardar-fotos" && Array.isArray(d.urls)) { e.waitUntil(guardarFotos(d.urls).catch(() => {})); return; }
+  if (d.tipo === "hf-estado-guardado") { e.waitUntil(estadoGuardado().then((x) => e.ports?.[0]?.postMessage(x)).catch(() => e.ports?.[0]?.postMessage(null))); return; }
+  if (d.tipo === "hf-apagar-copias") { e.waitUntil(apagarCopias().then(() => e.ports?.[0]?.postMessage(true)).catch(() => e.ports?.[0]?.postMessage(false))); return; }
   if (d.tipo !== "hf-guardar-paginas" || !Array.isArray(d.paginas)) return;
   e.waitUntil((async () => {
     const c = await caches.open(PAG);
@@ -246,6 +295,135 @@ self.addEventListener("message", (e) => {
     }
   })());
 });
+
+// ---------- índice de versões: o app inteiro no aparelho, baixando só o que mudou (19/12/2026) ----------
+// META guarda o índice que este aparelho JÁ CONFERIU: {v, paginas, arquivos, imagens, em (última conferência), completo,
+// baixados (bytes da última vez), total}. Cada item só entra nele depois que o arquivo guardado tem o mesmo resumo do
+// índice do servidor (se o servidor ainda estiver trocando os arquivos, o item fica para a próxima conferência).
+// Economia de dados ligada ou rede 2G: só as páginas principais (o resto quando a rede deixar).
+const PRINCIPAIS = ["index.html", "rede.html", "feed.html", "mensagens.html", "usuarios.html", "mural.html", "notificacoes.html",
+  "configuracoes.html", "notas.html", "negocios.html", "alertas.html", "suporte.html", "login.html"];
+const CHAVE_META = new URL("/__hf/indice", self.location.origin).href;
+let metaMem = null;
+async function lerMeta() {
+  if (metaMem) return metaMem;
+  try { const r = await (await caches.open(META)).match(CHAVE_META); metaMem = r ? await r.json() : {}; } catch { metaMem = {}; }
+  return metaMem;
+}
+async function gravarMeta(m) {
+  metaMem = m;
+  await (await caches.open(META)).put(CHAVE_META, new Response(JSON.stringify(m), { headers: { "content-type": "application/json" } }));
+}
+async function avisarTelas(msg) {
+  for (const w of await self.clients.matchAll({ type: "window", includeUncontrolled: true })) { try { w.postMessage(msg); } catch {} }
+}
+let sincronizando = null;
+function sincronizar(agora = false, economia = false) {
+  if (!sincronizando) sincronizando = conferirIndice(agora, economia).finally(() => { sincronizando = null; });
+  return sincronizando;
+}
+async function conferirIndice(agora, economia) {
+  const meta = await lerMeta();
+  if (!agora && Date.now() - (meta.em || 0) < CONFERIR_MS) return { mudou: false };
+  let res;
+  try { res = await fetch(new URL("app-versoes.json", self.location.href).href, { cache: "no-cache" }); } catch { return { mudou: false, semRede: true }; }
+  if (!res.ok) return { mudou: false };
+  let novo; try { novo = await res.json(); } catch { return { mudou: false }; }
+  if (!novo || typeof novo.paginas !== "object") return { mudou: false };
+  const c = self.navigator?.connection;
+  const pouco = economia || !!(c && (c.saveData || /2g/.test(c.effectiveType || "")));
+  // Nada mudou desde a última conferência completa: só anota a hora (o servidor respondeu 304, nada desceu).
+  if (novo.v && novo.v === meta.v && meta.completo && !pouco) { await gravarMeta({ ...meta, em: Date.now() }); return { mudou: false }; }
+  const conf = { paginas: {}, arquivos: {}, imagens: {} };
+  let bytes = 0, mudaram = [], faltou = 0;
+  const base = self.location.href;
+  // 1) páginas: guardada com o mesmo resumo fica; a que mudou (ou falta) desce, e com ela só os arquivos de ?v= novos.
+  const pc = await caches.open(PAG);
+  const vistos = new Set(), conta = { n: 0 };
+  const paginas = Object.keys(novo.paginas).filter((p) => !pouco || PRINCIPAIS.includes(p));
+  for (const p of paginas) {
+    const u = new URL(p, base);
+    try {
+      const copia = await pc.match(chavePagina(u));
+      let texto;
+      if (copia && copia.headers.get("x-hf-hash") === novo.paginas[p]) { conf.paginas[p] = novo.paginas[p]; texto = await copia.text(); }
+      else {
+        const r = await fetch(u.href, { cache: "no-cache", credentials: "same-origin" });
+        const g = await guardarPagina(u, r);
+        if (!g) { faltou++; continue; }
+        bytes += g.texto.length;
+        if (g.hash === novo.paginas[p]) conf.paginas[p] = g.hash; else faltou++;
+        if (copia && g.mudou) mudaram.push(p);
+        texto = g.texto;
+      }
+      const antes = conta.n;
+      await baixarArquivos(texto, u, vistos, conta, (b) => { bytes += b; });
+      if (conta.n >= MAX_BAIXAR && antes === conta.n) faltou++;
+    } catch { faltou++; }
+  }
+  // 2) código sem ?v= (firebase.js, auth-guard.js) e 3) imagens: só o que mudou de resumo.
+  const ac = await caches.open(ARQ);
+  for (const [grupo, chaveDe] of [["arquivos", (a) => new URL(a, base).origin + "/" + a], ["imagens", (a) => new URL(a, base).href]]) {
+    if (pouco && grupo === "imagens") continue;
+    for (const [a, h] of Object.entries(novo[grupo] || {})) {
+      try {
+        const k = chaveDe(a);
+        const ja = await ac.match(k);
+        if (ja && ja.headers.get("x-hf-hash") === h) { conf[grupo][a] = h; continue; }
+        const r = await fetch(new URL(a, base).href, { cache: "no-cache", credentials: "same-origin" });
+        if (!bom(r)) { faltou++; continue; }
+        const buf = await r.arrayBuffer();
+        bytes += buf.byteLength;
+        const hash = await resumo(buf);
+        const hd = new Headers(r.headers); hd.set("x-hf-hash", hash);
+        await ac.put(k, new Response(buf, { status: 200, headers: hd }));
+        if (hash === h) conf[grupo][a] = h; else faltou++;
+      } catch { faltou++; }
+    }
+  }
+  await aparar(ac, MAX_ARQ);
+  const completo = !pouco && !faltou;
+  await gravarMeta({ v: completo ? novo.v : "", ...conf, em: Date.now(), completo, baixados: bytes, total: Object.keys(novo.paginas).length, conferidoV: novo.v });
+  // Páginas abertas que mudaram: a tela oferece "Nova versão · Atualizar" (a próxima abertura já vem nova).
+  if (mudaram.length) {
+    for (const w of await self.clients.matchAll({ type: "window" })) {
+      const nome = new URL(w.url).pathname.replace(/^.*\//, "") || "index.html";
+      if (mudaram.includes(nome) && w.frameType === "top-level") w.postMessage({ tipo: "hf-nova-versao" });
+    }
+  }
+  await avisarTelas({ tipo: "hf-guardado", completo, bytes });
+  return { mudou: mudaram.length > 0, bytes };
+}
+
+// Fotos e áudios das mensagens (WhatsApp): a página manda os links do Storage das conversas baixadas e eles ficam no
+// aparelho (o mesmo lugar das outras fotos do Storage). Só o que ainda não está guardado desce.
+const linkDoStorage = (u) => u.hostname === "firebasestorage.googleapis.com" || (self.location.hostname === "127.0.0.1" && u.host === "127.0.0.1:9199");
+async function guardarFotos(urls) {
+  const c = await caches.open(FOTOS);
+  let n = 0;
+  for (const s of urls.slice(0, 40)) {
+    let u; try { u = new URL(s); } catch { continue; }
+    if (!linkDoStorage(u) || !/\/o\//.test(u.pathname)) continue;
+    if (await c.match(u.href)) continue;
+    try {
+      const r = await fetch(new Request(u.href, { mode: "cors", credentials: "omit" }));
+      const tam = Number(r.headers.get("content-length") || 0);
+      if (r.ok && (!tam || tam <= 8 * 1024 * 1024)) { await c.put(u.href, r); n++; }
+    } catch {}
+  }
+  if (n) await aparar(c, MAX_FOTOS);
+  return n;
+}
+async function contar(nome) { try { return (await (await caches.open(nome)).keys()).length; } catch { return 0; } }
+async function estadoGuardado() {
+  const m = await lerMeta();
+  return { paginas: await contar(PAG), arquivos: await contar(ARQ), fotos: await contar(FOTOS), total: m.total || 0,
+    conferidas: Object.keys(m.paginas || {}).length, em: m.em || 0, completo: !!m.completo, baixados: m.baixados || 0, versao: m.conferidoV || "" };
+}
+async function apagarCopias() {
+  await Promise.all([PAG, ARQ, FOTOS, META].map((k) => caches.delete(k)));
+  metaMem = null;
+}
 
 // ---------- notificações com o app fechado (Etapa B, Firebase Cloud Messaging) ----------
 // As Cloud Functions mandam só "data" {titulo, texto, url, tag, categoria, urgente}; aqui vira a notificação.
