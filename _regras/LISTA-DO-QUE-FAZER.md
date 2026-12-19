@@ -51,9 +51,9 @@ Legenda: **(você)** = só o dono faz · **(eu)** = o Claude faz · **(juntos)**
 - [x] **(você)** Páginas de acesso no computador: decidido manter as DUAS colunas (19/12/2026); as 3 do e-mail voltaram.
 - [ ] **(você responde)** Foto do remetente no Gmail (BIMI) fica para depois?
 - [ ] **(você)** Publicar as regras (9 partes em `_regras/`, 1259 testes): reconexão das ligações (`chamadas.reoferta/reresposta`).
-- [ ] **(você)** Notificações com o app/site fechado: gerar a chave Web Push (Firebase → Configurações do projeto → Cloud
-      Messaging → Configuração da Web → Gerar par de chaves) e mandar a chave PÚBLICA; registrar o app Android no
-      Firebase (google-services.json).
+- [x] **(você)** Notificações com o app/site fechado (chave mandada e posta no site em 19/12/2026): gerar a chave Web Push (Firebase → Configurações do projeto → Cloud
+      Messaging → Configuração da Web → Gerar par de chaves) e mandar a chave PÚBLICA. (O app Android já tem: segredo
+      GOOGLE_SERVICES_JSON no GitHub desde 14/12, o APK compilado sai "com notificações".)
 - [ ] **(você, depois de umas semanas de e-mails sem problema)** DMARC na Locaweb de `p=none` para `p=quarantine`.
 
 ## Etapa 2 — Conferir o que está no ar (juntos, com duas contas)
@@ -109,7 +109,7 @@ Me avise depois de cada um. Os segredos vão só pelo Cloud Shell, nunca no chat
 - [ ] **Medir o desempenho** alguns dias depois: `python3 _regras/medir-desempenho.py` no Cloud Shell.
 
 ## Etapa 6 — App Android
-- [ ] **(você)** Adicionar o app Android no Firebase (`br.com.helpfloripa.app`) e baixar o `google-services.json`.
+- [x] **(você)** Adicionar o app Android no Firebase e pôr o `google-services.json` no segredo GOOGLE_SERVICES_JSON (feito em 14/12/2026; o GitHub Actions compila "com notificações").
 - [ ] **(você)** Compilar no Android Studio e testar no celular (`APP-ANDROID-LEIA-ME.md`).
 - [ ] **(juntos)** Corrigir o que aparecer no app e preparar a Play Store.
 

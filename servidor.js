@@ -19,8 +19,8 @@ export function respostaDoPerfil(pf) {
 
 // Notificações com o app fechado (Etapa B, _regras/PUSH-LEIA-ME.md): chave pública "Web Push" do Firebase
 // (Configurações do projeto › Cloud Messaging › Certificados push da Web › Gerar par de chaves). É pública (pode ficar
-// no site). Vazia = o site não oferece as notificações com o app fechado (o resto continua igual).
-export const PUSH_VAPID = "";
+// no site). Gerada pelo dono em 15/12/2026; posta no site em 19/12/2026. Vazia = o site não oferece as notificações com o app fechado.
+export const PUSH_VAPID = "BPXyzpLl7um0Nsax3x9r5Eu70mqF-h4cuoXNS6NCVG8aFTvlwqB2HuKlRSEefV4fktdb_UafiZRp6wu9y7_zzIU";
 export const REGIAO_FUNCOES = "southamerica-east1";
 
 // Ligações pelo servidor TURN (Etapa C, _regras/TURN-LEIA-ME.md): true depois do deploy da função credenciaisTurn e dos
