@@ -48,8 +48,8 @@ Legenda: **(você)** = só o dono faz · **(eu)** = o Claude faz · **(juntos)**
       #295, #296 e #297 mesclados (e-mail reorganizado, abrir o e-mail no aplicativo, páginas de senha numa tela só).
 - [ ] **(você)** Publicar de novo o e-mail reorganizado do PR #297: `cd ~/hf && git fetch origin && git reset --hard
       origin/main` e `FUNCTIONS_DISCOVERY_TIMEOUT=120 npx firebase-tools@latest deploy --only functions:emailConta`.
-- [ ] **(você responde)** Entrar, Criar conta e Sua conta também numa tela só? Foto do remetente no Gmail (BIMI) fica
-      para depois?
+- [x] **(você)** Páginas de acesso no computador: decidido manter as DUAS colunas (19/12/2026); as 3 do e-mail voltaram.
+- [ ] **(você responde)** Foto do remetente no Gmail (BIMI) fica para depois?
 - [ ] **(você, depois de umas semanas de e-mails sem problema)** DMARC na Locaweb de `p=none` para `p=quarantine`.
 
 ## Etapa 2 — Conferir o que está no ar (juntos, com duas contas)
