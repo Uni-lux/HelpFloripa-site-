@@ -41,7 +41,7 @@ Legenda: **(você)** = só o dono faz · **(eu)** = o Claude faz · **(juntos)**
       `cd ~/hf && git fetch origin && git reset --hard origin/main` e
       `FUNCTIONS_DISCOVERY_TIMEOUT=120 npx firebase-tools@latest deploy --only functions:emailConta,functions:perfil`
       (limites novos dos e-mails e nome com < > { } recusado).
-- [ ] **(você, opcional)** Apagar sozinho os limites velhos dos e-mails:
+- [x] **(você, opcional)** Apagar sozinho os limites velhos dos e-mails (TTL ligado por ele em 19/12/2026):
       `gcloud firestore fields ttls update expiraEm --collection-group=email_limites --enable-ttl --project=helpfloripa-61e0d`
 - [ ] **(você, depois de umas semanas de e-mails sem problema)** DMARC na Locaweb de `p=none` para `p=quarantine`.
 
