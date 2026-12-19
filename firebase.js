@@ -95,7 +95,7 @@ setStatus(`Firebase conectado (${firebaseConfig.projectId})`, "ok");
 // Vigia do App Check: sem a prova do site, avisa a equipe e, com o Exigir ligado, recarrega 1 vez e depois mostra
 // "Atualize o app" (app-check-vigia.js).
 if (appCheck || window.__hfTesteAppCheck)
-  import("./app-check-vigia.js?v=4").then((m) => m.vigiarAppCheck(appCheck, { db, exigido: APP_CHECK_EXIGIDO })).catch((e) => console.warn("[App Check]", e?.message || e));
+  import("./app-check-vigia.js?v=5").then((m) => m.vigiarAppCheck(appCheck, { db, exigido: APP_CHECK_EXIGIDO })).catch((e) => console.warn("[App Check]", e?.message || e));
 
 // Listas (<select>) e horários no visual do site, no lugar das janelas do celular (campos.js).
 import("./campos.js?v=3").then((m) => m.ligarCampos()).catch((e) => console.warn("[Campos]", e?.message || e));
@@ -176,7 +176,7 @@ onAuthStateChanged(auth, async (u) => {
   // se este aparelho está compartilhando algo agora).
   try {
     if ((JSON.parse(localStorage.getItem("hf-local-vivo-" + u.uid) || "[]") || []).some((x) => x && x.ate > Date.now()))
-      import("./local-vivo.js?v=7").then(async (m) => m.continuarCompartilhando({ ...(await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js")), db }, u.uid)).catch(() => {});
+      import("./local-vivo.js?v=8").then(async (m) => m.continuarCompartilhando({ ...(await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js")), db }, u.uid)).catch(() => {});
   } catch {}
   const chave = "hf-conta-ok-" + u.uid;
   try { if (sessionStorage.getItem(chave) === "1") return; } catch {}
@@ -222,7 +222,7 @@ onAuthStateChanged(auth, async (u) => {
     }).catch(() => {});
     // Cidade no padrão novo (estado + cidade do IBGE): converte a antiga ou pede para completar.
     // Cidade no padrão novo (estado + cidade do IBGE): converte a antiga ou pede para completar (só com a conta inteira).
-    if (!s.metadata.fromCache && d.uid) import("./local-conta.js?v=8").then((m) => m.conferirLocal(db, u, d)).catch((e) => console.warn("[Local]", e?.message || e));
+    if (!s.metadata.fromCache && d.uid) import("./local-conta.js?v=9").then((m) => m.conferirLocal(db, u, d)).catch((e) => console.warn("[Local]", e?.message || e));
   } catch (e) { console.warn("[Conta] Não foi possível conferir o estado da conta:", e); }
 });
 

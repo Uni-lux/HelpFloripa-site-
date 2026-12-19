@@ -3711,7 +3711,13 @@ chat da equipe).
   continueUrl, 7 "continuar" de golpe, referrer, noindex, CSP, campos sem `name`). **login.html também** (mesma
   proteção, mantendo a exceção da rede.html do próprio site; teste `t-login-protecao.mjs`, 14: quadro, 10 truques de
   redirect/continuar, injeção no `?email=`, mesma mensagem para senha errada e e-mail sem conta, 3 cliques = 1 login).
-  As outras 40 páginas ainda têm o script antigo (`window.top !== window.self`) — uma por vez. GitHub Pages não manda cabeçalho frame-ancestors.
+  **cadastre-se.html também** (19/12/2026; teste `t-cadastro-protecao.mjs`, 22: quadro, 8 redirects de golpe, nome/@ com
+  código, 3 cliques = 1 conta, @ roubado no meio, servidor 500/sem resposta/recusando, sem internet, e-mail repetido; nenhuma
+  conta pela metade sobra). Junto: erro inesperado do cadastro nunca mostra texto cru em inglês (sem internet mostrava
+  "Failed to get document because the client is offline."); `funcoes.js` trata "internal"/"Failed to fetch" como
+  "Sem conexão com o servidor" (antes passava o "internal"); nome com < > { } recusado na tela e em functions/perfil.js
+  (precisa de deploy de `functions:perfil`).
+  As outras 39 páginas ainda têm o script antigo (`window.top !== window.self`) — uma por vez. GitHub Pages não manda cabeçalho frame-ancestors.
 **AO COMEÇAR O PRÓXIMO CHAT (pedido dele em 13/11/2026): trazer logo de cara a listinha do que falta corrigir nas
 regras — `_regras/REGRAS-PENDENTES.md` (revisão completa das regras em 5 etapas, 12–13/11; prioridade: Flash "Amigos
 próximos"/"Ocultar de" só escondidos pelo app). Correções da revisão no PR #205 (partes 2, 3, 4, 6, 9, 10, 19, 20; 1053 testes).**

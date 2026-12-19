@@ -34,6 +34,7 @@ console.log("Criar (cadastro)");
 let r = await salvar(p1, { nome: "Paula Fernandes" });
 ok(!r.ok && /@usuário/.test(r.msg), "criar sem @ é recusado");
 r = await salvar(p1, { nome: "P", nickname: N1 }); ok(!r.ok && /nome/.test(r.msg), "nome curto demais é recusado");
+r = await salvar(p1, { nome: "Lia <img src=x onerror=alert(1)> Duarte", nickname: N1 }); ok(!r.ok && r.code === "functions/invalid-argument" && /sinais/.test(r.msg) && !(await nickDe(N1)).exists, "nome com código (< > { }) é recusado e o @ não fica reservado");
 r = await salvar(p1, { nome: "Paula Fernandes", nickname: "Com Espaço" }); ok(!r.ok && /@/.test(r.msg), "@ com espaço é recusado");
 r = await salvar(p1, { nome: "Paula Fernandes", nickname: N1, cidade: "Florianópolis", uf: "SC", cidadeIbge: 4205407, fotoPerfil: "" });
 let p = await pub(p1.uid);

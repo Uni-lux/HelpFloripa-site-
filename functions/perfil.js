@@ -106,6 +106,7 @@ async function salvar(db, auth, d) {
     if (d.nome !== undefined || criar) {
       const nome = txt(d.nome ?? atual.nome, 80);
       if (nome.length < 2) throw erro("invalid-argument", "Escreva o seu nome.");
+      if (/[<>{}\\]/.test(nome)) throw erro("invalid-argument", "O nome não pode ter sinais como < > { }.");
       novo.nome = nome;
     }
     if (d.bio !== undefined) novo.bio = bioTxt(d.bio);
