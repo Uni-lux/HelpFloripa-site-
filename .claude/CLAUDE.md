@@ -3767,6 +3767,15 @@ chat da equipe).
   "com notificações", conferido no log de 16/12): no app o push já funciona. **Chave Web Push posta no site em 19/12/2026**
   (`PUSH_VAPID` em servidor.js, mandada por ele; conferida como ponto válido da P-256): o navegador passa a oferecer as
   notificações depois do merge. FCM de verdade não dá para testar daqui (rede bloqueada): conferir com ele no celular. Ligação no 4G/5G continua precisando do TURN (Cloudflare, segredos `CF_TURN_*`).
+- **Revisão das ligações (19/12/2026, PR #302, MUDA 1 REGRA — não publicada; 9 partes, 1261 testes):** pedido dele
+  ("procure bugs"). (1) Reconexão: tentativa sem resposta deixava o `pc` em "have-local-offer" e as seguintes não mandavam
+  nada → `rollback` e pedido novo a cada tentativa (`t-ligacao-reconectar` +5). (2) A escuta passando para outra janela
+  enquanto tocava (rede: quadro → página de cima) recusava a PRÓPRIA ligação como "ocupado" → `comum().chamadaId` e
+  `receber` ignora a mesma id (`t-ligacao-escuta.mjs`). (3) Trava da tela da chamada de vídeo pedida de novo ao voltar para
+  o app (`pedirTelaAcesa` no visibilitychange). (4) **"Ocupado"**: status `ocupada` (regra nova no encerrar; sem ela cai em
+  "recusada"); quem liga vê "Ocupado · em outra ligação", cartão/registro "Ocupado", para quem estava ocupado vira perdida e
+  `pushChamadaPerdida` avisa (deploy da função). Fica de fora: resposta de reconexão atrasada aplicada a um pedido mais novo
+  (janela pequena; resolver exigiria um número no pedido = regra nova).
 **ONDE PARAMOS (19/12/2026, fim do chat):** PRs #295, #296 e #297 mesclados (domínio fora da lista, abrir o e-mail no
 aplicativo, e-mails reorganizados e páginas de senha/confirmação numa tela só com o ícone ao lado do título). Domínio do
 Resend **verificado** e e-mails próprios chegando. **Falta ele:** publicar `functions:emailConta` de novo (a versão do #297,

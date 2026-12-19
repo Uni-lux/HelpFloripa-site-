@@ -64,10 +64,10 @@ function comum() {
 }
 const vivo = (w, campo, valor) => { try { return !!w && !w.closed && w[campo] === valor; } catch { return false; } };
 const ocupado = () => !!atual || (comum().emChamada !== window && vivo(comum().emChamada, "__hfEmChamada", true));
-function marcarOcupado(sim) {
+function marcarOcupado(sim, id) {
   window.__hfEmChamada = sim;
   const R = comum();
-  if (sim) R.emChamada = window; else if (R.emChamada === window) R.emChamada = null;
+  if (sim) { R.emChamada = window; R.chamadaId = id || null; } else if (R.emChamada === window) { R.emChamada = null; R.chamadaId = null; }
 }
 const casca = () => { try { return window.parent !== window && window.parent === window.top ? window.top.__hfShell || null : null; } catch { return null; } };
 const porCima = (sim) => { try { casca()?.porCima?.(window, sim); } catch {} };
@@ -645,8 +645,18 @@ function conectou(ctx, inicio) {
   addEventListener("beforeunload", avisoSaida);
   ctx.enviarEstado?.(); pintarOutro(ctx);
   // Chamada de vídeo: a tela não apaga sozinha enquanto a conversa dura (onde o navegador deixa).
-  if (ctx.tipo === "video") navigator.wakeLock?.request?.("screen").then((w) => { if (atual === ctx) ctx.wake = w; else w.release().catch(() => {}); }).catch(() => {});
+  if (ctx.tipo === "video") pedirTelaAcesa(ctx);
 }
+// O celular solta a trava da tela quando a pessoa sai do app/aba; ao voltar, pede de novo (antes não pedia e a tela
+// podia apagar no meio da chamada de vídeo depois de dar uma olhada em outro app). (19/12/2026)
+function pedirTelaAcesa(ctx) {
+  if (!navigator.wakeLock?.request || document.visibilityState !== "visible") return;
+  navigator.wakeLock.request("screen").then((w) => { if (atual === ctx && !ctx.wake) ctx.wake = w; else w.release().catch(() => {}); }).catch(() => {});
+}
+document.addEventListener("visibilitychange", () => {
+  const c = atual;
+  if (document.visibilityState === "visible" && c?.conectado && c.tipo === "video" && (!c.wake || c.wake.released)) { c.wake = null; pedirTelaAcesa(c); }
+});
 // Explicação de uma ligação que não conectou, pelo que cada aparelho achou.
 function motivoFalha(d) {
   if (!d) return "Confira a internet e tente de novo.";
@@ -769,6 +779,7 @@ export function ligar({ para, nome, foto, conv, tipo = "audio" }) {
         try { await pc.setRemoteDescription(d.resposta); ctx.conexao.remotaPronta(); } catch (e) { console.warn("[Chamada] resposta", e); }
       }
       if (d.status === "recusada" && !ctx.conectado) { ctx.tela.situacao.textContent = "Não atendeu"; ctx.pararCampainha?.(); setTimeout(() => encerrar("recusada", false), 1200); }
+      else if (d.status === "ocupada" && !ctx.conectado) { ctx.tela.situacao.textContent = "Ocupado · em outra ligação"; ctx.pararCampainha?.(); ctx.tela.t.classList.remove("tocando"); setTimeout(() => encerrar("ocupada", false), 1800); }
       else if (d.status === "encerrada" && d.encerradaPor !== eu) encerrar("encerrada", false);
     }, () => {});
   });
@@ -785,8 +796,17 @@ async function nomeDe(uid) {
 async function receber(id, d) {
   const eu = auth()?.currentUser?.uid;
   const ref = doc(db(), "chamadas", id);
-  if (ocupado()) { updateDoc(ref, { status: "recusada", fimEm: serverTimestamp(), encerradaPor: eu }).catch(() => {}); return; } // ocupado
-  const ctx = { tipo: d.tipo === "video" ? "video" : "audio", ref }; atual = ctx; marcarOcupado(true);
+  if (ocupado()) {
+    // A MESMA ligação já está tocando em outra janela do site (na rede, a escuta passou de um quadro para a página de
+    // cima enquanto tocava): não recusa. Antes a página nova via a chamada como "nova", achava que a pessoa estava
+    // ocupada e recusava a própria ligação que estava tocando. (19/12/2026)
+    if (atual?.ref?.id === id || comum().chamadaId === id) return;
+    // "ocupada": quem ligou vê "Ocupado" (antes via "Não atendeu"). Com as regras de antes, que não conhecem o status, vai "recusada".
+    updateDoc(ref, { status: "ocupada", fimEm: serverTimestamp(), encerradaPor: eu })
+      .catch(() => updateDoc(ref, { status: "recusada", fimEm: serverTimestamp(), encerradaPor: eu }).catch(() => {}));
+    return;
+  }
+  const ctx = { tipo: d.tipo === "video" ? "video" : "audio", ref }; atual = ctx; marcarOcupado(true, id);
   const quem = await nomeDe(d.de);
   if (atual !== ctx) return;
   ctx.tela = montarTela({ nome: quem.nome, foto: quem.foto, tipo: ctx.tipo, recebendo: true });
@@ -876,8 +896,8 @@ async function receber(id, d) {
     }
     if (["cancelada", "perdida"].includes(x.status) || (x.status === "encerrada" && x.encerradaPor !== eu)) encerrar(x.status, false);
     // Atendida ou recusada em OUTRO aparelho da mesma conta (celular e computador tocam juntos): este para de tocar.
-    else if (!ctx.conexao && (x.status === "aceita" || (x.status === "recusada" && x.encerradaPor === eu))) {
-      ctx.pararCampainha?.(); ctx.tela.situacao.textContent = x.status === "aceita" ? "Atendida em outro aparelho" : "Recusada";
+    else if (!ctx.conexao && (x.status === "aceita" || (["recusada", "ocupada"].includes(x.status) && x.encerradaPor === eu))) {
+      ctx.pararCampainha?.(); ctx.tela.situacao.textContent = x.status === "aceita" ? "Atendida em outro aparelho" : x.status === "ocupada" ? "Você está em outra ligação" : "Recusada";
       entrada?.travar(); setTimeout(() => encerrar(x.status, false), 1500);
     }
   }, () => {});
@@ -947,7 +967,7 @@ export function descreverChamada({ modo, resultado, duracao = 0, saiu = true }) 
   }
   if (res === "encerrada") return { titulo: qual, estado: "Não conectou", tom: "neutro", perdida: false, falou: false, direcao };
   if (saiu) {
-    const estado = { cancelada: "Cancelada", perdida: "Sem resposta", recusada: "Não atendida" }[res] || "Não atendida";
+    const estado = { cancelada: "Cancelada", perdida: "Sem resposta", recusada: "Não atendida", ocupada: "Ocupado" }[res] || "Não atendida";
     return { titulo: qual, estado, tom: "neutro", perdida: false, falou: false, direcao };
   }
   if (res === "recusada") return { titulo: qual, estado: "Recusada por você", tom: "neutro", perdida: false, falou: false, direcao };
