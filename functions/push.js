@@ -73,6 +73,10 @@ export function montarAviso(tipo, x) {
       return { categoria: "avisos", titulo: "Help Floripa", texto: corta(x.titulo || x.texto, 140) || "Você tem um aviso da equipe", url: `suporte.html?aviso=${encodeURIComponent(x.id)}`, tag: "aviso-" + x.id, urgente: true };
     case "suporte":
       return { categoria: "avisos", titulo: "Suporte Help Floripa", texto: corta(x.texto, 140) || "A equipe respondeu seu chamado", url: `suporte.html?chamado=${encodeURIComponent(x.id)}`, tag: "suporte-" + x.id };
+    // A ligação parou de tocar (atendida em outro aparelho, recusada, cancelada): só para o app do Android tirar a
+    // notificação que está tocando. Não conta no número do ícone e não aparece nada.
+    case "chamada_fim":
+      return { categoria: "chamadas", titulo: "", texto: "", url: "", tag: "chamada-" + x.id, silencioso: true, forcar: true };
     case "teste":
       return { categoria: "avisos", titulo: "Help Floripa", texto: "As notificações estão funcionando neste aparelho. ✓", url: "configuracoes.html", tag: "teste", forcar: true };
     default: return null;
@@ -83,8 +87,16 @@ export function montarAviso(tipo, x) {
 export const JANELA = { curtida: 10 * 60000, seguidor: 5 * 60000, comentario: 60000, resposta: 60000, marcacao: 60000, social: 60000 };
 
 // Corpo para o FCM: só "data" (o sw.js do site desenha a notificação). Tudo em texto, como o FCM pede.
+// Campos extras das notificações com foto e ações (20/12/2026): tipo, foto (só https), quem mandou, a conversa, a
+// mensagem/ligação, a assinatura (tk, notif-acao.js) e o endereço da função das ações. Tudo em texto (FCM).
+export function extras(aviso) {
+  const x = {};
+  for (const k of ["tipo", "nome", "foto", "de", "conversa", "msg", "chamada", "modo", "tk", "acaoUrl", "u", "status"]) if (aviso[k] != null && aviso[k] !== "") x[k] = String(aviso[k]).slice(0, 600);
+  if (x.foto && !/^https:\/\//.test(x.foto)) delete x.foto;
+  return x;
+}
 export function corpoFcm(tokens, aviso) {
-  const data = { titulo: aviso.titulo, texto: aviso.texto, url: aviso.url, tag: aviso.tag || "", categoria: aviso.categoria, urgente: aviso.urgente ? "1" : "", ...(aviso.badge ? { badge: String(aviso.badge) } : {}) };
+  const data = { titulo: aviso.titulo, texto: aviso.texto, url: aviso.url, tag: aviso.tag || "", categoria: aviso.categoria, urgente: aviso.urgente ? "1" : "", ...(aviso.badge ? { badge: String(aviso.badge) } : {}), ...extras(aviso) };
   return {
     tokens,
     data,
@@ -118,18 +130,27 @@ export function corpoAndroid(tokens, aviso) {
   };
 }
 
-// Separa os aparelhos: app do Android × navegador. Entradas antigas sem tipo = navegador.
+// App do Android NOVO (nativo >= 2, Notificador.java): mensagem só com "data" e prioridade alta. O próprio app desenha a
+// notificação no modelo dos apps grandes (foto de quem mandou, conversa em bolhas, Responder/Curtir/Marcar como lida,
+// ligação tocando em tela cheia com Atender/Recusar) e avisa o servidor que chegou (✓✓ entregue).
+export function corpoAndroidNativo(tokens, aviso) {
+  const data = { hf: "2", titulo: aviso.titulo, texto: aviso.texto, url: aviso.url || "", tag: aviso.tag || "", categoria: aviso.categoria, ...(aviso.badge ? { badge: String(aviso.badge) } : {}), ...extras(aviso) };
+  return { tokens, data, android: { priority: "high", ttl: (aviso.ttl || 86400) * 1000 } };
+}
+
+// Separa os aparelhos: app do Android (antigo × novo) × navegador. Entradas antigas sem tipo = navegador.
 export function separarTokens(lista) {
-  const web = [], android = [];
+  const web = [], android = [], nativo = [];
   for (const x of (lista || []).slice(0, 5)) {
     if (!x || typeof x.t !== "string" || x.t.length <= 20) continue;
-    (x.tipo === "android" ? android : web).push(x.t);
+    if (x.tipo === "android") (Number(x.nativo) >= 2 ? nativo : android).push(x.t);
+    else web.push(x.t);
   }
-  return { web, android };
+  return { web, android, nativo };
 }
 
 // Tokens que o FCM disse que não valem mais (o aparelho desinstalou, tirou a permissão...).
 export const TOKEN_MORTO = /registration-token-not-registered|invalid-registration-token|invalid-argument/;
 
 // Contam no número do ícone: tudo menos a ligação tocando (some sozinha) e o teste das Configurações.
-export const NAO_CONTA = new Set(["chamada", "teste"]);
+export const NAO_CONTA = new Set(["chamada", "teste", "chamada_fim"]);

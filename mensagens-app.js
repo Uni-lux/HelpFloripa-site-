@@ -19,7 +19,7 @@ ligarDeslizarFlash(); // deslizar para o lado na lista de conversas troca de aba
 import { conferirEmail, emailPendente, MSG_EMAIL, midiaSegura, mostrarAvisoEmail } from "./seguranca.js?v=7";
 import { confirmarHF } from "./confirmar.js?v=7";
 import { relogioDe, ufDe } from "./fuso.js?v=1";
-import { textoChamada, descreverChamada, duracaoTexto } from "./chamadas.js?v=20";
+import { textoChamada, descreverChamada, duracaoTexto } from "./chamadas.js?v=21";
 import { avaliarNegocio, avaliarCliente, estrelas, whatsAvaliacao, TIPOS_NEGOCIO, lerResumos, media, notaTexto } from "./avaliacoes.js?v=30";
 import { buscarPessoas } from "./pessoas.js?v=8";
 import { docComValidade, docsComValidade, docsPorIds } from "./leituras.js?v=6";
@@ -29,7 +29,7 @@ import { comRitmo } from "./ritmo.js?v=4";
 import { criarPlayerAudio } from "./audio-ondas.js?v=6";
 import { avisoLocal } from "./aviso-local.js?v=1";
 import { lerConversa, guardarConversa, juntar, maisRecente, FOLGA_MS, CHEIO_MS } from "./cache-msgs.js?v=2";
-import { sincronizarMensagens } from "./sincronia-msgs.js?v=1"; // mensagens baixadas em segundo plano (WhatsApp)
+import { sincronizarMensagens } from "./sincronia-msgs.js?v=2"; // mensagens baixadas em segundo plano (WhatsApp)
 import { EMOJI_CATS, buscarEmojis, listaDa, emojisRecentes, usarEmoji, soEmojis } from "./emojis.js?v=1";
 import { NOME_FIG, ehFigurinha, minhasFigurinhas, guardarFigurinha, atualizarFigurinha, apagarFigurinha, usarFigurinha, jaGuardada, pacoteHelp, paraDataUrl, prepararArquivo, criarFigurinha } from "./figurinhas.js?v=2";
 import { editarImagem, dataUrlParaBlob } from "./editor-imagem.js?v=7";
@@ -1729,10 +1729,15 @@ function renderizarLista() {
       previa.appendChild(d);
     } else {
       if (c.dados.ultimaMensagemRemetenteId === eu.uid && c.dados.ultimaMensagem) {
-        const lida = verLeituraDosOutros() && ms(c.dados.lidoEm?.[c.outroId]) >= ms(c.dados.atualizadoEm);
+        const quandoUlt = ms(c.dados.atualizadoEm);
+        const lida = verLeituraDosOutros() && ms(c.dados.lidoEm?.[c.outroId]) >= quandoUlt;
+        // ✓✓ cinza também aqui fora (antes só dentro da conversa): o aparelho da outra pessoa recebeu (entregueEm, gravado
+        // pelo app/site dela ou pela notificação que chegou com o app fechado) ou ela abriu a conversa depois.
+        const entregue = lida || ms(c.dados.entregueEm?.[c.outroId]) >= quandoUlt || ms(c.dados.vistoEm?.[c.outroId]) >= quandoUlt;
         const chk = document.createElement("span");
         chk.className = "check" + (lida ? " lida" : "");
-        chk.appendChild(icone(lida ? "check2" : "check"));
+        chk.title = lida ? "Lida" : entregue ? "Entregue" : "Enviada";
+        chk.appendChild(icone(entregue ? "check2" : "check"));
         previa.appendChild(chk);
       }
       const pv = previaLista(c.dados.ultimaMensagem);
@@ -1879,6 +1884,8 @@ function pararOuvintes() {
 }
 
 async function abrirConversa(id, { historico = true } = {}) {
+  // Abriu a conversa: a notificação dela sai do celular (app do Android, Notificador.java).
+  try { top.Capacitor?.Plugins?.HFNotif?.limpar?.({ tag: "conv-" + id }); } catch {}
   if (!id) return;
   if (ativa?.id === id) { document.body.classList.add("chat-aberto"); return; }
   pararOuvintes();
@@ -4264,6 +4271,9 @@ if (window.visualViewport) {
   addEventListener("pageshow", acompanhar);
   window.__hfMedirTela = acompanhar;
   acompanhar();
+  // O campo cresce ao escrever várias linhas (ou a faixa de sugestões do teclado aparece depois): confere de novo se o
+  // rodapé ainda cabe acima do teclado (antes só conferia quando a tela mudava de tamanho; 20/12/2026).
+  try { const rod = document.getElementById("rodapeConversa"); if (rod && "ResizeObserver" in window) new ResizeObserver(() => acompanhar()).observe(rod); } catch {}
 }
 function ajustarAltura() {
   const t = $("texto");
@@ -4473,7 +4483,7 @@ async function fazerLigacao(modo) {
   if (!ativa?.outroId) return;
   if (bloqueios.meus.has(ativa.outroId) || bloqueios.deles?.has?.(ativa.outroId)) { toast("Não é possível ligar para esta pessoa."); return; }
   const conv = ativa.id;
-  const { ligar } = await import("./chamadas.js?v=20");
+  const { ligar } = await import("./chamadas.js?v=21");
   const r = await ligar({ para: ativa.outroId, nome: ativa.nome, foto: ativa.foto, conv, tipo: modo });
   if (r.status === "erro") { toast(r.erro); return; }
   try { await publicarMensagem(conv, { remetenteId: eu.uid, texto: "", criadoEm: fb.serverTimestamp(), tipoArquivo: "cartao", cartao: { tipo: "chamada", modo, resultado: r.status, duracao: r.duracaoSeg || 0 } }); }
@@ -5710,6 +5720,13 @@ async function iniciar() {
 
     // A lista fica no histórico, então "voltar" na conversa retorna para ela.
     const inicial = new URLSearchParams(location.search).get("conversa");
+    // "Retornar" da notificação de chamada perdida (app do Android): abre a conversa e já liga de volta.
+    const ligarQ = new URLSearchParams(location.search).get("ligar");
+    if (inicial && (ligarQ === "audio" || ligarQ === "video")) {
+      const t0 = Date.now();
+      const tentar = () => { if (ativa?.id === inicial && !$("btnLigar").hidden) fazerLigacao(ligarQ); else if (Date.now() - t0 < 8000) setTimeout(tentar, 250); };
+      setTimeout(tentar, 400);
+    }
     if (new URLSearchParams(location.search).has("notas")) { history.replaceState({}, "", "mensagens.html"); abrirMinhasNotas(); }
     else if (inicial) {
       // Na gaveta (por cima de outra página, ex.: "Responder" de dentro de um flash), a conversa abre sem passo

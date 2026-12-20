@@ -1,6 +1,7 @@
 package br.com.helpfloripa.app;
 
 import android.os.Build;
+import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
 import android.view.WindowManager;
@@ -39,6 +40,9 @@ import androidx.core.splashscreen.SplashScreen;
  * lista de apps abertos. O resto do app continua normal (dá para tirar print do que não é protegido).
  */
 public class MainActivity extends BridgeActivity {
+    /** O app está na frente (a notificação de mensagem/ligação fica com o site, que já mostra e toca). */
+    static volatile boolean naFrente = false;
+    static final String EXTRA_URL = "hf_url", EXTRA_CHAMADA = "hf_chamada";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -47,6 +51,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(BarrasPlugin.class);
         registerPlugin(HFAppPlugin.class);
         registerPlugin(AudioLigacaoPlugin.class);
+        registerPlugin(HFNotifPlugin.class);
         // Abertura do sistema só com o fundo preto/branco (styles.xml); depois entra a nossa (Abertura.java).
         SplashScreen.installSplashScreen(this);
         super.onCreate(savedInstanceState);
@@ -60,6 +65,41 @@ public class MainActivity extends BridgeActivity {
         if (savedInstanceState == null) abertura = Abertura.mostrar(this, BarrasPlugin.fundo(getWindow()));
         // Reserva: window.HFNativo (o Android só entrega numa página carregada depois; o plugin acima vale desde a 1ª).
         getBridge().getWebView().addJavascriptInterface(new PonteHelpFloripa(), "HFNativo");
+        Notificador.criarCanais(this);
+        abrirDaNotificacao(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        abrirDaNotificacao(intent);
+    }
+
+    @Override
+    public void onResume() { super.onResume(); naFrente = true; }
+
+    @Override
+    public void onPause() { super.onPause(); naFrente = false; }
+
+    /**
+     * Tocou numa notificação do app (Notificador.java): abre a página dela. Ligação (Atender ou a tela cheia com o
+     * celular bloqueado): o app aparece por cima da tela de bloqueio e a página atende sozinha (?atender=ID).
+     */
+    private void abrirDaNotificacao(Intent i) {
+        if (i == null) return;
+        String url = i.getStringExtra(EXTRA_URL);
+        String chamada = i.getStringExtra(EXTRA_CHAMADA);
+        if (chamada != null) {
+            if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true); }
+            else getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
+            if (url != null && url.contains("atender=")) Notificador.tirar(this, "chamada-" + chamada);
+        }
+        if (url == null || url.isEmpty() || !url.matches("^[a-z0-9-]+\\.html(\\?[A-Za-z0-9_=&%.-]*)?$")) return;
+        i.removeExtra(EXTRA_URL);
+        final String destino = Notificador.SITE + url + (url.contains("?") ? "&" : "?") + "origem=app";
+        WebView w = getBridge() != null ? getBridge().getWebView() : null;
+        if (w != null) w.post(() -> w.loadUrl(destino));
     }
 
 

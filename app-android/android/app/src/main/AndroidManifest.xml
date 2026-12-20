@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <application
         android:allowBackup="false"
@@ -31,6 +32,16 @@
 
         </activity>
 
+        <!-- Notificações desenhadas pelo app (20/12/2026): o serviço do plugin do Capacitor sai e entra o nosso, que
+             continua avisando o plugin (HFMensageiro extends MessagingService). Botões das notificações: AcaoNotif. -->
+        <service android:name="com.capacitorjs.plugins.pushnotifications.MessagingService" tools:node="remove" />
+        <service android:name=".HFMensageiro" android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+        <receiver android:name=".AcaoNotif" android:exported="false" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -57,6 +68,8 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Notificações (Android 13+ pergunta à pessoa; o site pede ao ligar em Configurações › Notificações no celular). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Ligação tocando em tela cheia com o celular bloqueado (como no WhatsApp). -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />

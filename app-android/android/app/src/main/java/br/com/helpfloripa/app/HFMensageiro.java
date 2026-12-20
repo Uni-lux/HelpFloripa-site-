@@ -1,0 +1,49 @@
+package br.com.helpfloripa.app;
+
+import androidx.annotation.NonNull;
+import com.capacitorjs.plugins.pushnotifications.MessagingService;
+import com.google.firebase.messaging.RemoteMessage;
+import java.util.Map;
+
+/**
+ * Recebe as notificações do Firebase com o app aberto, no fundo ou FECHADO (20/12/2026). Fica no lugar do serviço do
+ * plugin do Capacitor (o AndroidManifest tira o dele) e continua avisando o plugin (super), que repassa ao site quando
+ * o app está aberto.
+ * As do Help Floripa novas vêm com data.hf = "2" (functions/push.js corpoAndroidNativo) e são desenhadas aqui
+ * (Notificador.java). Mensagem que chega = avisa o servidor que foi entregue (✓✓ cinza para quem mandou).
+ */
+public class HFMensageiro extends MessagingService {
+
+    @Override
+    public void onMessageReceived(@NonNull RemoteMessage rm) {
+        super.onMessageReceived(rm);
+        Map<String, String> d = rm.getData();
+        if (d == null || !"2".equals(d.get("hf"))) return;
+        String tipo = d.get("tipo");
+        if (tipo == null) tipo = "";
+        try {
+            switch (tipo) {
+                case "mensagem":
+                    // Chegou ao aparelho: entregue (mesmo com o app fechado, como no WhatsApp).
+                    Notificador.enviar(d.get("acaoUrl"), "entregue", d.get("u"), d.get("conversa"), d.get("msg"), d.get("tk"), null);
+                    // Com o app na frente, o próprio site mostra e toca o som (a conversa pode estar aberta).
+                    if (!MainActivity.naFrente) Notificador.mensagem(this, d);
+                    break;
+                case "chamada":
+                    // Na frente, a tela de chamada do site já toca; fechado ou no fundo, toca aqui, em tela cheia.
+                    if (!MainActivity.naFrente) Notificador.chamada(this, d);
+                    break;
+                case "chamada_fim":
+                    Notificador.fimDaChamada(this, d);
+                    break;
+                case "chamada_perdida":
+                    Notificador.chamadaPerdida(this, d);
+                    break;
+                default:
+                    if (!MainActivity.naFrente && d.get("titulo") != null && !d.get("titulo").isEmpty()) Notificador.aviso(this, d);
+            }
+        } catch (Exception ignored) {
+            // Nunca derruba o app por causa de uma notificação.
+        }
+    }
+}
