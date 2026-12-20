@@ -3952,6 +3952,11 @@ chat da equipe).
   no botão (senão o navegador tomava o deslize). Teste `t-gravar-audio.mjs` (23). **Próximo (pedido dele, uma coisa de cada vez):**
   aba Chamadas: perdidas de semanas atrás contadas como novas e o "visto" virando ao tocar no filtro Perdidas (`renderizarChamadas`
   grava `visto: Date.now()` em cada desenho; visto só no aparelho `hf-chamadas-<uid>`).
+- **Google com atalhos embaixo (20/12/2026, PR depois do #315, sem regra nova):** prints dele (queria como o Facebook:
+  "Help Floripa" + atalhos). Os atalhos (sitelinks) e o bloco do app o Google escolhe sozinho; o que dá para fazer: título do
+  login só "Help Floripa" (era "· Entrar ou criar conta"), títulos curtos em Criar conta e Anuncie seu negócio, e links internos
+  no rodapé do login (Criar conta, Esqueceu a senha?, Anunciar, Ajuda, Contato, Segurança, Sobre, Termos, Privacidade). O bloco
+  "Instalar" aparece quando o app estiver na Google Play. Falta ele: Search Console → pedir nova indexação do login.html e do `/`.
 **ONDE PARAMOS (19/12/2026, depois do PR #308):** PRs #305 (entrar com @usuário ou celular), #306 (páginas
 guardadas no aparelho pelo `app-versoes.json`), #307 (mensagens baixadas em segundo plano) e #308 (menu/Configurações sem
 internet + "Armazenamento e dados") mesclados. **Falta ele:** conferir no celular (Armazenamento e dados = "Tudo guardado
