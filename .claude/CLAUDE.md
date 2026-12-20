@@ -3941,6 +3941,17 @@ chat da equipe).
   `ResizeObserver` na `#msgs` e em cada linha desenhada (teclado, campo crescendo, áudio/foto/cartão que cresce) leva ao fim
   e atualiza o botão. Etiqueta do dia mede pela caixa (getBoundingClientRect; offsetTop contava o cabeçalho). Teste
   `t-chat-fim.mjs` (9; o código antigo falha em 3).
+- **Teclado, "lida" verde e gravação de áudio (20/12/2026, mesmo PR #314, sem regra nova):** prints dele. `#texto` com
+  spellcheck/autocorrect/autocapitalize/lang explícitos (Gboard sem sugestões; simulação de composição pelo CDP não achou nada
+  que interrompa a palavra). `--read` = verde-menta (#3ee89e escuro / #0a9461 claro) para ✓✓ lida e microfone do áudio ouvido
+  (o azul sumia no balão azul). Gravação (mensagens-app.js `grav`, `iniciarGravacao(modo)`, `terminarGravacao`, `pausarOuContinuar`,
+  `ouvirPrevia`; variáveis no topo perto do `storageFns`): campo vazio = `#btnEnviar.mic` (ícone #i-mic; `#btnAudio` escondido),
+  segurar grava e soltar envia, ← 110 px cancela, ↑ 70 px trava (`#gravTrava`), toque < 280 ms começa travado (`grav.engolir`
+  segura o click seguinte), travado = lixeira/pausa/onda (`#gravOnda`, AnalyserNode)/enviar, pausado = prévia
+  (`requestData` + Blob), < 0,7 s não envia, áudio vai para `grav.conv`, abrir/fechar outra conversa descarta. `touch-action: none`
+  no botão (senão o navegador tomava o deslize). Teste `t-gravar-audio.mjs` (23). **Próximo (pedido dele, uma coisa de cada vez):**
+  aba Chamadas: perdidas de semanas atrás contadas como novas e o "visto" virando ao tocar no filtro Perdidas (`renderizarChamadas`
+  grava `visto: Date.now()` em cada desenho; visto só no aparelho `hf-chamadas-<uid>`).
 **ONDE PARAMOS (19/12/2026, depois do PR #308):** PRs #305 (entrar com @usuário ou celular), #306 (páginas
 guardadas no aparelho pelo `app-versoes.json`), #307 (mensagens baixadas em segundo plano) e #308 (menu/Configurações sem
 internet + "Armazenamento e dados") mesclados. **Falta ele:** conferir no celular (Armazenamento e dados = "Tudo guardado
