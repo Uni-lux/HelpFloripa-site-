@@ -261,7 +261,10 @@ public final class Notificador {
         int cod = id(tag);
         String base = "mensagens.html?conversa=" + (conv == null ? "" : conv);
         PendingIntent atender = abrir(ctx, base + "&atender=" + id, cod + 1, id);
-        PendingIntent tela = abrir(ctx, base, cod + 2, id);
+        // Tela cheia (celular bloqueado) e o toque na notificação: a tela de ligação do próprio app (ChamadaActivity), que
+        // aparece na hora, sem carregar o site nem a abertura animada.
+        PendingIntent tela = PendingIntent.getActivity(ctx, cod + 2, ChamadaActivity.intent(ctx, d),
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         PendingIntent recusar = acao(ctx, "recusar", d, cod + 3, false);
         NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CANAL_LIG)
             .setSmallIcon(R.drawable.ic_stat_hf)
@@ -288,6 +291,7 @@ public final class Notificador {
         String id = d.get("chamada");
         if (id == null) return;
         NotificationManagerCompat.from(ctx).cancel("chamada-" + id, id("chamada-" + id));
+        ChamadaActivity.fechar(id);
     }
 
     static void chamadaPerdida(Context ctx, Map<String, String> d) {

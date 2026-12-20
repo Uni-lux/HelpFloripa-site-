@@ -892,7 +892,9 @@ function notificar(titulo, corpo, aoClicar, url) {
   if (window.top !== window.self && window.__hfGavetaAberta === false) return;
   const lig = emLigacao();
   if (lig.telaAberta) return;
-  if (!lig.emChamada) {
+  // App do Android: a notificação do próprio app já toca o som do celular (HFMensageiro); aqui só o aviso na tela.
+  let appNativo = false; try { appNativo = !!top.Capacitor?.Plugins?.HFNotif; } catch {}
+  if (!lig.emChamada && !appNativo) {
     tocarSom();
     if (config.vibrar !== false) { try { navigator.vibrate?.([60, 40, 60]); } catch {} }
   }
@@ -2137,6 +2139,7 @@ function ouvirConversaAtiva() {
   const id = ativa.id;
   pararConversa = fb.onSnapshot(refConversa(id), (s) => {
     if (!ativa || ativa.id !== id || !s.exists()) return;
+    if (window.__hfTesteEscutaPresa) return; // testes (t-conexao-presa): finge a escuta pendurada
     ativa.dados = s.data({ serverTimestamps: "estimate" });
     pintarAssuntoTopo();
     aplicarBloqueio();
@@ -2145,6 +2148,43 @@ function ouvirConversaAtiva() {
     atualizarChecks();
   }, (e) => console.warn("Conversa indisponível:", e));
 }
+
+// Vigia da conversa aberta (20/12/2026, relato do dono: no Wi-Fi ruim a mensagem da outra pessoa e o "entregue/lida" não
+// chegavam, mesmo já gravados no servidor). De 30 em 30 s, com a conversa aberta e à vista, lê a conversa direto do servidor
+// (1 leitura) e compara com o que a escuta entregou. Se o servidor tem algo mais novo (mensagem, entregue, lida) e a escuta
+// continua atrás, ou se o servidor nem responde, a conexão está presa: o Firebase é religado (firebase.js __hfReconectar)
+// e tudo volta a chegar. Também confere logo ao voltar para o app e quando a internet volta.
+async function conferirConversa() {
+  if (!ativa || escondida() || navigator.onLine === false || typeof window.__hfReconectar !== "function") return;
+  const id = ativa.id, outro = ativa.outroId;
+  const marca = (d) => [ms(d?.atualizadoEm), ms(d?.entregueEm?.[outro]), ms(d?.lidoEm?.[outro]), ms(d?.vistoEm?.[outro])];
+  let s;
+  try { s = await comPrazo(fb.getDocFromServer(refConversa(id)), 8000); }
+  catch (e) { if (e?.code !== "permission-denied" && ativa?.id === id) window.__hfReconectar("conversa sem resposta"); return; }
+  if (!ativa || ativa.id !== id || !s.exists()) return;
+  const srv = marca(s.data());
+  const atras = () => { const l = marca(ativa?.dados); return srv.some((v, i) => v > l[i] + 1500); };
+  if (!atras()) return;
+  await new Promise((r) => setTimeout(r, 2500)); // a escuta pode estar só um instante atrás
+  if (ativa?.id === id && atras()) window.__hfReconectar("conversa atrasada");
+}
+setInterval(conferirConversa, 30000);
+// App do Android (20/12/2026, relato do dono: em outra aba do app a notificação de mensagem não aparecia). O app agora
+// mostra a notificação sempre, menos da conversa que está aberta e à vista aqui: avisamos qual é (HFNotif.conversa).
+let conversaAvisada = null;
+function avisarConversaAberta() {
+  const id = ativa && !escondida() ? ativa.id : "";
+  if (id === conversaAvisada) return;
+  conversaAvisada = id;
+  try { top.Capacitor?.Plugins?.HFNotif?.conversa?.({ id }); } catch {}
+}
+setInterval(avisarConversaAberta, 1500);
+document.addEventListener("visibilitychange", avisarConversaAberta);
+addEventListener("hf:gaveta", avisarConversaAberta);
+addEventListener("pagehide", () => { try { top.Capacitor?.Plugins?.HFNotif?.conversa?.({ id: "" }); } catch {} });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(conferirConversa, 1500); });
+addEventListener("online", () => setTimeout(conferirConversa, 2500));
+window.__hfConferirConversa = conferirConversa; // testes
 
 function ouvirPresenca() {
   const id = ativa.id;

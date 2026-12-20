@@ -26,8 +26,10 @@ public class HFMensageiro extends MessagingService {
                 case "mensagem":
                     // Chegou ao aparelho: entregue (mesmo com o app fechado, como no WhatsApp).
                     Notificador.enviar(d.get("acaoUrl"), "entregue", d.get("u"), d.get("conversa"), d.get("msg"), d.get("tk"), null);
-                    // Com o app na frente, o próprio site mostra e toca o som (a conversa pode estar aberta).
-                    if (!MainActivity.naFrente) Notificador.mensagem(this, d);
+                    // Mostra sempre, como no WhatsApp, menos quando a pessoa está com ESTA conversa aberta na tela (o chat já
+                    // mostra a mensagem). Antes, com o app aberto em outra aba (Diário, Perfil...), não aparecia nada.
+                    boolean nestaConversa = MainActivity.naFrente && d.get("conversa") != null && d.get("conversa").equals(MainActivity.conversaAberta);
+                    if (!nestaConversa) Notificador.mensagem(this, d);
                     break;
                 case "chamada":
                     // Na frente, a tela de chamada do site já toca; fechado ou no fundo, toca aqui, em tela cheia.
@@ -40,7 +42,7 @@ public class HFMensageiro extends MessagingService {
                     Notificador.chamadaPerdida(this, d);
                     break;
                 default:
-                    if (!MainActivity.naFrente && d.get("titulo") != null && !d.get("titulo").isEmpty()) Notificador.aviso(this, d);
+                    if (d.get("titulo") != null && !d.get("titulo").isEmpty()) Notificador.aviso(this, d);
             }
         } catch (Exception ignored) {
             // Nunca derruba o app por causa de uma notificação.

@@ -3957,6 +3957,17 @@ chat da equipe).
   login só "Help Floripa" (era "· Entrar ou criar conta"), títulos curtos em Criar conta e Anuncie seu negócio, e links internos
   no rodapé do login (Criar conta, Esqueceu a senha?, Anunciar, Ajuda, Contato, Segurança, Sobre, Termos, Privacidade). O bloco
   "Instalar" aparece quando o app estiver na Google Play. Falta ele: Search Console → pedir nova indexação do login.html e do `/`.
+- **Notificações e ligações no estilo WhatsApp (20/12/2026, PR #318, sem regra nova; `notifAcao` precisa de deploy; APK novo):**
+  prints dele. App: `ChamadaActivity` (ligação recebida nativa: deslizar para cima/dois toques atende, Recusar, Mensagem =
+  recusa e abre a conversa; fullScreenIntent e o toque na notificação abrem ela; `fechar(id)` no chamada_fim). Abertura
+  animada só sem login (`HFNotif.sessao({logado})` do firebase.js → prefs `hf_sessao`; com login ou vindo de notificação/
+  ligação, só o fundo do sistema até a página carregar). Notificação de mensagem em QUALQUER aba do app (antes só com o app
+  fechado), menos a conversa aberta e à vista (`HFNotif.conversa({id})` do mensagens-app.js `avisarConversaAberta`); no app
+  o site não toca o som (o app toca). `captureInput: false` (com true o Capacitor tirava as sugestões do teclado — era a
+  causa). Servidor: "lida" e "responder" pela notificação gravam `lidoEm` (`campoLeituraServ`: confirmação de leitura da
+  conta e restritos). Wi-Fi com escuta presa: `window.__hfReconectar` (firebase.js: troca de rede, volta ao app depois de
+  45 s) e vigia da conversa aberta (`conferirConversa`, 30 s, 1 leitura; servidor mais novo que a escuta ou sem resposta =
+  religa). Teste `t-conexao-presa.mjs`.
 **PARA O PRÓXIMO CHAT (20/12/2026, fim do chat):** PR #315 (teclado, "lida" verde, gravação de áudio) mesclado; PR #316
 (login "Help Floripa" + links para os atalhos do Google) aberto. **Próximo (uma coisa de cada vez, pedido dele): aba Chamadas**
 (mensagens-app.js). Causas: `renderizarChamadas` grava `gravarCfgCham({ visto: Date.now() })` a CADA desenho (tocar em

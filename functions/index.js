@@ -399,6 +399,17 @@ async function recusarPelaNotificacao(u, id) {
   });
 }
 
+// Mesmo critério do app (mensagens-app.js campoLeitura): confirmação de leitura da conta (usuarios.privacidade) e quem
+// a pessoa restringiu (usuarios.restritos) não recebem "Lida".
+async function campoLeituraServ(u, outro) {
+  try {
+    const s = await db.doc(`usuarios/${u}`).get();
+    const conf = s.get("privacidade.confirmacaoLeitura") !== false;
+    const restritos = Array.isArray(s.get("restritos")) ? s.get("restritos") : [];
+    return conf && !(outro && restritos.includes(outro)) ? "lidoEm" : "vistoEm";
+  } catch { return "vistoEm"; }
+}
+
 async function acaoNaMensagem(acao, u, conv, msgId, texto) {
   const refC = db.doc(`conversas/${conv}`);
   const c = await refC.get();
@@ -406,7 +417,13 @@ async function acaoNaMensagem(acao, u, conv, msgId, texto) {
   if (!part.includes(u)) return { ok: false, erro: "conversa" };
   const outro = part.find((x) => x !== u);
   if (acao === "entregue") { await refC.set({ entregueEm: { [u]: FieldValue.serverTimestamp() } }, { merge: true }); return { ok: true }; }
-  if (acao === "lida") { await refC.set({ vistoEm: { [u]: FieldValue.serverTimestamp() }, entregueEm: { [u]: FieldValue.serverTimestamp() } }, { merge: true }); return { ok: true }; }
+  if (acao === "lida") {
+    // Como no app: com a confirmação de leitura ligada (e a outra pessoa não restrita) quem mandou vê "Lida" (lidoEm);
+    // desligada, conta só para o número de não lidas (vistoEm). Antes era sempre vistoEm e nunca aparecia "Lida".
+    const campo = await campoLeituraServ(u, outro);
+    await refC.set({ [campo]: { [u]: FieldValue.serverTimestamp() }, entregueEm: { [u]: FieldValue.serverTimestamp() } }, { merge: true });
+    return { ok: true };
+  }
   // Curtir e responder: bloqueio entre os dois e solicitação ainda não aceita não passam (iguais às regras).
   if (outro) {
     const [b1, b2] = await db.getAll(db.doc(`bloqueios/${u}_${outro}`), db.doc(`bloqueios/${outro}_${u}`));
@@ -438,7 +455,10 @@ async function acaoNaMensagem(acao, u, conv, msgId, texto) {
   const agora = FieldValue.serverTimestamp();
   const lote = db.batch();
   lote.set(refC.collection("mensagens").doc(), { remetenteId: u, texto: limpo, criadoEm: agora, viaNotificacao: true });
-  lote.set(refC, { ultimaMensagem: limpo.slice(0, 120), ultimaMensagemRemetenteId: u, atualizadoEm: agora, vistoEm: { [u]: agora }, entregueEm: { [u]: agora }, falaram: { [u]: true } }, { merge: true });
+  // Responder = leu (como no WhatsApp): as mensagens da outra pessoa ficam "Lida" se a confirmação de leitura estiver ligada.
+  const campo = await campoLeituraServ(u, outro);
+  const leitura = campo === "lidoEm" ? { vistoEm: { [u]: agora }, lidoEm: { [u]: agora } } : { vistoEm: { [u]: agora } };
+  lote.set(refC, { ultimaMensagem: limpo.slice(0, 120), ultimaMensagemRemetenteId: u, atualizadoEm: agora, ...leitura, entregueEm: { [u]: agora }, falaram: { [u]: true } }, { merge: true });
   await lote.commit();
   return { ok: true };
 }

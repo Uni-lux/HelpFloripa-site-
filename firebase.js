@@ -89,6 +89,28 @@ window.firebaseDb = db;
 acertarRedeFirebase();
 addEventListener("online", acertarRedeFirebase);
 addEventListener("offline", acertarRedeFirebase);
+// Conexão presa (20/12/2026, relato do dono: no Wi-Fi ruim as mensagens novas e o "entregue/lida" não chegavam, no 4G sim).
+// Às vezes a ligação com o Firebase fica "pendurada": nada avisa que caiu, as escutas param de receber e só voltam quando
+// o Firebase percebe (pode levar minutos). window.__hfReconectar() desliga e liga a rede do Firebase: as escutas
+// recomeçam na hora e só o que mudou vem de novo. Usado ao trocar de rede (Wi-Fi ↔ 4G), ao voltar para o app depois de um
+// tempo escondido e pelo vigia do chat (mensagens-app.js), que confere com o servidor de tempos em tempos.
+let reconectando = null, ultimaReconexao = 0;
+window.__hfReconectar = (motivo = "") => {
+  if (reconectando || navigator.onLine === false || !redeFirebase) return reconectando || Promise.resolve(false);
+  if (Date.now() - ultimaReconexao < 8000) return Promise.resolve(false);
+  ultimaReconexao = Date.now();
+  console.info("[Firebase] Reconectando", motivo);
+  reconectando = disableNetwork(db).catch(() => {}).then(() => enableNetwork(db)).catch(() => {}).then(() => true)
+    .finally(() => { reconectando = null; });
+  return reconectando;
+};
+try { navigator.connection?.addEventListener?.("change", () => setTimeout(() => window.__hfReconectar("troca de rede"), 800)); } catch {}
+let escondidaDesde = 0;
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { escondidaDesde = Date.now(); return; }
+  if (escondidaDesde && Date.now() - escondidaDesde > 45000) window.__hfReconectar("voltou ao app");
+  escondidaDesde = 0;
+});
 console.info("[Firebase] Inicializado com sucesso:", app.name, firebaseConfig.projectId);
 setStatus(`Firebase conectado (${firebaseConfig.projectId})`, "ok");
 
@@ -152,6 +174,9 @@ async function anotarEmail(u) {
 }
 
 onAuthStateChanged(auth, async (u) => {
+  // App do Android: guarda se há alguém entrado. Entrado, o app abre direto (sem a abertura animada); a animação fica só
+  // para quem vai para o login ou o cadastro (pedido do dono, 20/12/2026).
+  try { if (window.top === window) window.Capacitor?.Plugins?.HFNotif?.sessao?.({ logado: !!u }); } catch {}
   if (!u) return;
   const pagina = location.pathname.split("/").pop() || "index.html";
   if (await barrarSemEmail(u, pagina)) { anotarEmail(u); return; }

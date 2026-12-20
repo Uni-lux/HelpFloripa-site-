@@ -67,13 +67,24 @@ const resp = await esperar(async () => (await db.collection(`conversas/${conv}/m
 ok(!!resp, "responder: a mensagem entrou na conversa (sem espaços sobrando)");
 const cv = (await db.doc(`conversas/${conv}`).get()).data();
 ok(cv.ultimaMensagem === "Tudo ótimo!" && cv.ultimaMensagemRemetenteId === U.ana, "responder: resumo da conversa atualizado");
+ok(!!cv.lidoEm?.[U.ana], "responder = leu: as mensagens do Bruno ficam \"Lida\" (confirmação de leitura ligada)");
 const avisoBruno = await esperar(async () => (await db.collection("push_teste").where("uid", "==", U.bruno).get()).docs.some((x) => x.data().em >= t0), 8000);
 ok(true, "responder: o Bruno recebe a notificação como qualquer mensagem" + (avisoBruno ? "" : " (Bruno sem aparelho no teste)"));
 r = await post({ ...base, acao: "responder", texto: "a\u202e\u202e\u202ecomprido" + "\u0301".repeat(50) });
 const travada = (await db.collection(`conversas/${conv}/mensagens`).where("viaNotificacao", "==", true).get()).docs.map((x) => x.get("texto")).find((x) => /comprido/.test(x));
 ok(r.status === 200 && travada && !/\u202e/.test(travada) && (travada.match(/\u0301/g) || []).length <= 3, "texto de travar o celular é limpo");
 r = await post({ ...base, acao: "lida" });
-ok(r.status === 200 && !!(await db.doc(`conversas/${conv}`).get()).get(`vistoEm.${U.ana}`), "marcar como lida: vistoEm (não revela leitura para quem desligou a confirmação)");
+// Marcar como lida = "Lida" para quem mandou (lidoEm), como no app. Com a confirmação de leitura desligada, só vistoEm.
+await db.doc(`conversas/${conv}`).update({ [`lidoEm.${U.ana}`]: FieldValue.delete(), [`vistoEm.${U.ana}`]: FieldValue.delete() });
+r = await post({ ...base, acao: "lida" });
+let cl = (await db.doc(`conversas/${conv}`).get());
+ok(r.status === 200 && !!cl.get(`lidoEm.${U.ana}`), "marcar como lida: quem mandou vê \"Lida\" (lidoEm)");
+await db.doc(`usuarios/${U.ana}`).set({ privacidade: { confirmacaoLeitura: false } }, { merge: true });
+await db.doc(`conversas/${conv}`).update({ [`lidoEm.${U.ana}`]: FieldValue.delete(), [`vistoEm.${U.ana}`]: FieldValue.delete() });
+r = await post({ ...base, acao: "lida" });
+cl = (await db.doc(`conversas/${conv}`).get());
+ok(r.status === 200 && !!cl.get(`vistoEm.${U.ana}`) && !cl.get(`lidoEm.${U.ana}`), "confirmação de leitura desligada: só vistoEm (não revela a leitura)");
+await db.doc(`usuarios/${U.ana}`).set({ privacidade: { confirmacaoLeitura: true } }, { merge: true });
 await db.doc(`bloqueios/${U.bruno}_${U.ana}`).set({ em: Date.now() });
 r = await post({ ...base, acao: "responder", texto: "bloqueado" });
 ok(r.status === 403, "com bloqueio: não responde");
