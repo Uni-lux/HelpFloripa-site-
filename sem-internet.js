@@ -106,8 +106,17 @@ const esconder = () => pilula?.classList.remove("on");
 
 // Versão nova do site (o service worker já baixou por trás os arquivos que mudaram): oferece "Atualizar".
 // Sem tocar, a próxima abertura já vem com a versão nova (como os apps grandes atualizam).
+// Alguém digitando (também dentro dos quadros da rede e da gaveta do chat)? Aí o aviso espera: aparecer por cima da
+// conversa enquanto a pessoa escreve atrapalhava (print do dono, 20/12/2026).
+function digitando(doc = document, n = 0) {
+  const a = doc.activeElement;
+  if (!a) return false;
+  if (a.tagName === "IFRAME" && n < 3) { try { return digitando(a.contentDocument, n + 1); } catch { return false; } }
+  return a.isContentEditable || (a.tagName === "TEXTAREA") || (a.tagName === "INPUT" && !/^(button|checkbox|radio|range|submit|file|color)$/.test(a.type));
+}
 export function novaVersao() {
   if (document.getElementById(ID + "V")) return;
+  if (digitando()) { clearTimeout(novaVersao._t); novaVersao._t = setTimeout(novaVersao, 8000); return; }
   try { if (sessionStorage.getItem("hf-versao-avisada")) return; sessionStorage.setItem("hf-versao-avisada", "1"); } catch {}
   estilo();
   const el = document.createElement("div"); el.id = ID + "V"; el.setAttribute("role", "dialog"); el.setAttribute("aria-live", "polite");
@@ -155,8 +164,10 @@ export function ligarSemInternet() {
     try { window.dispatchEvent(new Event("hf:online")); } catch {}
   });
   if (document.body) agir(); else addEventListener("DOMContentLoaded", agir, { once: true });
-  if (navigator.onLine !== false) {
-    const depois = () => setTimeout(guardarApp, 4000);
+  // Só a janela de cima pede a cópia (antes cada quadro da rede pedia junto) e bem depois de a página abrir: baixar as
+  // cópias junto com a página deixava o 4G lento (20/12/2026). O service worker ainda espera a pessoa ficar quieta.
+  if (deCima && navigator.onLine !== false) {
+    const depois = () => setTimeout(guardarApp, 15000);
     if (document.readyState === "complete") depois(); else addEventListener("load", depois, { once: true });
   }
 }

@@ -3900,6 +3900,34 @@ chat da equipe).
   `hf:aba-de-novo`, sobe a página e `#listaConversas`), dentro e fora da rede. (4) sem-internet.js: ícone 34 px EMBAIXO,
   acima da barra (`--hf-si-baixo` 76 px; 16 px sem barra), fica enquanto não há internet e some quando volta (verde 1,6 s).
   Teste `t-notas-offline.mjs` (13); `t-sw-rapido` e `t-notas-rapida` atualizados.
+- **Páginas lentas no 4G, notificações profissionais e entregue com o app fechado (20/12/2026, PR depois do #312, sem regra
+  nova; funções `notifAcao`, `conferirMensagem`, `pushChamada`, `pushChamadaPerdida` e as push* precisam de deploy; app
+  Android precisa de versão nova):** relatos dele. (1) **Lentidão desde os PRs #306–#309:** no emulador as abas abrem
+  rápido (Explorar 0,1–0,3 s, outras < 0,01 s, Início 0,4–1,5 s com 4G simulado); a causa provável no celular é o trabalho por
+  trás disputando a internet com a página: sw.js `hf-app-9` `sincronizarDepois` (só confere/baixa o índice depois de 20 s sem
+  trocar de página, no máximo 3 min; `QUIETA_MS` 1,5 s em 127.0.0.1), sem-internet.js pede a cópia só da janela de cima e
+  15 s depois de carregar (antes cada quadro da rede, 4 s), sincronia-msgs.js espera a página ter 12 s. (2) Chat: "Nova
+  versão disponível" espera enquanto alguém digita (`digitando()` desce nos quadros); o rodapé confere o tamanho também
+  quando o campo cresce (ResizeObserver no `#rodapeConversa`). (3) **✓✓ entregue na lista de conversas** (antes só dentro da
+  conversa): `entregueEm`/`vistoEm` da outra pessoa ≥ `atualizadoEm`, title Enviada/Entregue/Lida. (4) **Notificações com
+  ações** (`functions/notif-acao.js`): o aviso leva `tipo, nome, foto (só https do Storage), de, conversa, msg, chamada, modo,
+  u, tk, acaoUrl` (`completarAviso` em index.js; `tk` = validade base36 + HMAC-SHA256 com a chave de
+  `servidor_config/notif`, criada sozinha; mensagem 30 dias, ligação 3 min). Função `notifAcao` (onRequest, POST JSON
+  {acao, u, c, m, tk, texto}; CORS só do site): entregue (`conversas.entregueEm.{u}`), lida (`vistoEm`, nunca `lidoEm`: o
+  servidor não sabe se a pessoa desligou a confirmação), curtir (`reacoes.{u}` = ❤️), responder (mensagem `viaNotificacao:
+  true` + resumo da conversa; `limparTexto`; 200/dia em `servidor_limites.notifResp`; bloqueio e solicitação não aceita
+  recusam), recusar (ligação chamando → recusada). sw.js: foto como ícone, botões Responder (resposta escrita no computador)/
+  Curtir/Marcar como lida e Atender/Recusar, avisa "entregue" ao chegar; Atender abre `?atender=ID` ou manda `hf-atender`
+  (chamadas.js atende sozinha). **App Android:** `HFMensageiro` (no lugar do serviço do plugin, `tools:node="remove"`),
+  `Notificador` (canais `hf_mensagens` som de mensagem, `hf_ligacoes` toque de chamada com `FLAG_INSISTENT`, `hf_avisos`;
+  MessagingStyle com a foto redonda ou iniciais em degradê, histórico das últimas 7 em SharedPreferences, Responder com
+  RemoteInput, Curtir, Marcar como lida; ligação com CallStyle + tela cheia (`USE_FULL_SCREEN_INTENT`), some com
+  `chamada_fim`, vira "Chamada perdida" com Retornar `&ligar=` e Mensagem), `AcaoNotif` (botões), `HFNotifPlugin`
+  (limpar/estado/ajusteTelaCheia; o site grava o aparelho com `nativo: 2` e o servidor manda só data com prioridade alta
+  `corpoAndroidNativo`; app antigo continua com `corpoAndroid`), MainActivity `naFrente`/`EXTRA_URL`/`EXTRA_CHAMADA`
+  (aparece por cima da tela de bloqueio na ligação). Com o app na frente o site cuida (não duplica). Não compilado aqui:
+  conferir o GitHub Actions. Teste `t-notif-acao.mjs` (35, FUNCOES=1; `functions` precisa de `npm install` depois que o
+  contêiner reinicia).
 **ONDE PARAMOS (19/12/2026, depois do PR #308):** PRs #305 (entrar com @usuário ou celular), #306 (páginas
 guardadas no aparelho pelo `app-versoes.json`), #307 (mensagens baixadas em segundo plano) e #308 (menu/Configurações sem
 internet + "Armazenamento e dados") mesclados. **Falta ele:** conferir no celular (Armazenamento e dados = "Tudo guardado

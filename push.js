@@ -33,6 +33,9 @@ function pluginApp() {
   return null;
 }
 export const ehApp = () => !!pluginApp();
+// App novo (20/12/2026): desenha as notificações sozinho (Notificador.java: foto, Responder, Curtir, ligação em tela cheia).
+const nativoApp = () => { try { return !!(ehApp() && topo().Capacitor?.Plugins?.HFNotif); } catch { return false; } };
+const semNativo = (dados, t) => nativoApp() && !(dados.pushTokens || []).some((x) => x?.t === t && Number(x.nativo) >= 2);
 const CH_PERM_APP = "hf-push-perm-app";
 const permApp = () => { try { return localStorage.getItem(CH_PERM_APP) || "prompt"; } catch { return "prompt"; } };
 const guardarPermApp = (v) => { try { localStorage.setItem(CH_PERM_APP, v); } catch {} };
@@ -169,7 +172,7 @@ const nomeAparelho = () => {
 // Guarda o token deste aparelho na conta (tira repetidos e deixa os 5 mais novos).
 async function gravarToken(fb, uid, dados, token) {
   const lista = (dados.pushTokens || []).filter((x) => x?.t && x.t !== token && x.t !== tokenDoAparelho(uid));
-  lista.unshift({ t: token, em: Date.now(), app: nomeAparelho(), ...(ehApp() ? { tipo: "android" } : {}) });
+  lista.unshift({ t: token, em: Date.now(), app: nomeAparelho(), ...(ehApp() ? { tipo: "android" } : {}), ...(nativoApp() ? { nativo: 2 } : {}) });
   const pushTokens = lista.slice(0, MAX_APARELHOS);
   const pushPref = { ...(dados.pushPref || {}), ligado: true };
   await fb.setDoc(fb.doc(fb.db, "usuarios", uid), { pushTokens, pushPref }, { merge: true });
@@ -226,9 +229,9 @@ export async function renovarPush(fb, uid, dados) {
       if (perm?.receive) guardarPermApp(perm.receive);
       if (perm?.receive !== "granted" || !tokenDoAparelho(uid) || dados.pushPref?.ligado === false) return;
       const ultimo = Number(localStorage.getItem("hf-push-renovado-" + uid) || 0);
-      if (Date.now() - ultimo < 864e5) return;
+      if (Date.now() - ultimo < 864e5 && !semNativo(dados, tokenDoAparelho(uid))) return;
       const r = await tokenDoApp();
-      if (r.token && (r.token !== tokenDoAparelho(uid) || !(dados.pushTokens || []).some((x) => x?.t === r.token))) await gravarToken(fb, uid, dados, r.token);
+      if (r.token && (r.token !== tokenDoAparelho(uid) || !(dados.pushTokens || []).some((x) => x?.t === r.token) || semNativo(dados, r.token))) await gravarToken(fb, uid, dados, r.token);
       else localStorage.setItem("hf-push-renovado-" + uid, String(Date.now()));
       return;
     }

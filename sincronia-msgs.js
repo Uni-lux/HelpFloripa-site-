@@ -28,7 +28,9 @@ export function sincronizarMensagens(fs, db, uid, lista, { exceto = "" } = {}) {
   if (!uid || !Array.isArray(lista)) return;
   pedido = { fs, db, uid, lista, exceto };
   clearTimeout(tempo);
-  tempo = setTimeout(rodar, 2500);
+  // Logo que a página abre, a internet é dela: as mensagens descem depois (20/12/2026, 4G lento depois do PR #307).
+  const t = typeof performance !== "undefined" ? performance.now() : 1e9;
+  tempo = setTimeout(rodar, Math.max(2500, (self.__hfTesteSinc ? 0 : 12000) - t));
 }
 
 async function rodar() {

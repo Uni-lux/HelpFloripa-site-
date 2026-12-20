@@ -15,7 +15,7 @@
 //   guardadas (até 600, as mais antigas saem primeiro) e aparecem na hora, também sem internet;
 // - o resto (Firestore, vídeos, mapas, fotos de outros sites) não passa por aqui. Os DADOS (publicações, conversas,
 //   perfis) ficam no cache do próprio Firebase no aparelho (IndexedDB).
-const VERSAO = "hf-app-8";
+const VERSAO = "hf-app-9";
 const ARQ = "hf-arq-1";
 const PAG = "hf-pag-1";
 const FOTOS = "hf-fotos-1";
@@ -140,6 +140,7 @@ self.addEventListener("fetch", (e) => {
   const u = new URL(r.url);
   if (r.mode === "navigate") {
     if (u.origin !== self.location.origin) return;
+    ultimaNavegacao = Date.now();
     e.respondWith((async () => {
       const copia = await caches.match(chavePagina(u), { cacheName: PAG });
       // Conferida pelo índice há menos de 10 min (o resumo da cópia é o do índice): abre do aparelho e a rede nem é
@@ -149,7 +150,7 @@ self.addEventListener("fetch", (e) => {
         const nome = u.pathname.replace(/^.*\//, "") || "index.html";
         const hash = copia.headers.get("x-hf-hash");
         if (hash && m.paginas?.[nome] === hash) {
-          if (Date.now() - (m.em || 0) > CONFERIR_MS) e.waitUntil(sincronizar().catch(() => {}));
+          if (Date.now() - (m.em || 0) > CONFERIR_MS) e.waitUntil(sincronizarDepois().catch(() => {}));
           return copia;
         }
       }
@@ -241,7 +242,7 @@ self.addEventListener("fetch", (e) => {
       if (guardado && guardado.headers.get("x-hf-hash")) {
         const m = await lerMeta();
         if (m.arquivos?.[u.pathname.slice(1)] === guardado.headers.get("x-hf-hash") && Date.now() - (m.em || 0) < 24 * 3600 * 1000) {
-          if (Date.now() - (m.em || 0) > CONFERIR_MS) e.waitUntil(sincronizar().catch(() => {}));
+          if (Date.now() - (m.em || 0) > CONFERIR_MS) e.waitUntil(sincronizarDepois().catch(() => {}));
           return guardado;
         }
       }
@@ -298,7 +299,7 @@ async function avisarNovaVersao(id) {
 }
 self.addEventListener("message", (e) => {
   const d = e.data || {};
-  if (d.tipo === "hf-sincronizar") { e.waitUntil(sincronizar(!!d.agora, d.economia).catch(() => {})); return; }
+  if (d.tipo === "hf-sincronizar") { e.waitUntil((d.agora ? sincronizar(true, d.economia) : sincronizarDepois(d.economia)).catch(() => {})); return; }
   if (d.tipo === "hf-guardar-fotos" && Array.isArray(d.urls)) { e.waitUntil(guardarFotos(d.urls).catch(() => {})); return; }
   if (d.tipo === "hf-estado-guardado") { e.waitUntil(estadoGuardado().then((x) => e.ports?.[0]?.postMessage(x)).catch(() => e.ports?.[0]?.postMessage(null))); return; }
   if (d.tipo === "hf-apagar-copias") { e.waitUntil(apagarCopias().then(() => e.ports?.[0]?.postMessage(true)).catch(() => e.ports?.[0]?.postMessage(false))); return; }
@@ -342,6 +343,16 @@ async function avisarTelas(msg) {
   for (const w of await self.clients.matchAll({ type: "window", includeUncontrolled: true })) { try { w.postMessage(msg); } catch {} }
 }
 let sincronizando = null;
+// A conferência por trás NÃO disputa a internet com a página que está abrindo (20/12/2026: depois dos PRs #306–#309 as
+// páginas ficaram lentas no 4G porque, assim que uma abria, o aparelho começava a baixar as cópias das outras junto).
+// Espera a pessoa ficar QUIETA_MS sem trocar de página (no máximo 3 min) e só então confere o índice.
+let ultimaNavegacao = 0;
+const QUIETA_MS = self.location.hostname === "127.0.0.1" ? 1500 : 20000;
+async function sincronizarDepois(economia = false) {
+  const ate = Date.now() + 180000;
+  while (Date.now() - ultimaNavegacao < QUIETA_MS && Date.now() < ate) await esperar(Math.max(500, QUIETA_MS - (Date.now() - ultimaNavegacao)));
+  return sincronizar(false, economia);
+}
 function sincronizar(agora = false, economia = false) {
   if (!sincronizando) sincronizando = conferirIndice(agora, economia).finally(() => { sincronizando = null; });
   return sincronizando;
@@ -464,42 +475,82 @@ function lerPush(e) {
   let j = {};
   try { j = e.data ? e.data.json() : {}; } catch { try { j = { data: { texto: e.data.text() } }; } catch {} }
   const d = j.data || j.notification || j || {};
+  const id = (v) => (/^[A-Za-z0-9_-]{1,128}$/.test(String(v || "")) ? String(v) : "");
+  const acaoUrl = String(d.acaoUrl || "");
   return {
     titulo: String(d.titulo || d.title || "Help Floripa").slice(0, 80),
     texto: String(d.texto || d.body || "").slice(0, 200),
     url: ENDERECO_OK.test(String(d.url || "")) ? d.url : "notificacoes.html",
     tag: String(d.tag || "").slice(0, 80),
     urgente: d.urgente === "1",
-    badge: Math.max(0, Math.min(999, parseInt(d.badge, 10) || 0))
+    badge: Math.max(0, Math.min(999, parseInt(d.badge, 10) || 0)),
+    // Notificação com foto e ações (20/12/2026): quem mandou, ids e a assinatura das ações (functions/notif-acao.js).
+    tipo: String(d.tipo || ""), foto: /^https:\/\/firebasestorage\.googleapis\.com\//.test(String(d.foto || "")) ? String(d.foto) : "",
+    conversa: id(d.conversa), msg: id(d.msg), chamada: id(d.chamada), u: id(d.u), modo: d.modo === "video" ? "video" : "audio",
+    tk: String(d.tk || "").slice(0, 64),
+    acaoUrl: /^https:\/\/southamerica-east1-[a-z0-9-]+\.cloudfunctions\.net\/notifAcao$/.test(acaoUrl) || (self.location.hostname === "127.0.0.1" && /^http:\/\/127\.0\.0\.1:5001\//.test(acaoUrl)) ? acaoUrl : ""
   };
+}
+// Manda uma ação da notificação para o servidor (entregue, lida, curtir, responder, recusar).
+async function acaoNotif(a, acao, texto) {
+  if (!a?.acaoUrl || !a.tk || !a.u) return false;
+  const c = acao === "recusar" ? a.chamada : a.conversa;
+  if (!c) return false;
+  try {
+    const r = await fetch(a.acaoUrl, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ acao, u: a.u, c, m: acao === "recusar" ? "" : a.msg, tk: a.tk, ...(texto ? { texto } : {}) }) });
+    return r.ok;
+  } catch { return false; }
 }
 self.addEventListener("push", (e) => {
   const a = lerPush(e);
   e.waitUntil((async () => {
     const abertas = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     const aqui = abertas.some((c) => c.visibilityState === "visible" && c.focused && new URL(c.url).pathname.endsWith("/" + a.url.split("?")[0]));
+    const msg = a.tipo === "mensagem" && a.tk, lig = a.tipo === "chamada";
+    // Chegou ao aparelho: ✓✓ entregue para quem mandou, mesmo com o site fechado (como no WhatsApp).
+    if (msg) e.waitUntil(acaoNotif(a, "entregue"));
+    const acoes = msg ? [{ action: "responder", title: "Responder", type: "text", placeholder: "Escreva uma resposta…" }, { action: "curtir", title: "Curtir ❤️" }, { action: "lida", title: "Marcar como lida" }]
+      : lig ? [{ action: "atender", title: a.modo === "video" ? "Atender com vídeo" : "Atender" }, { action: "recusar", title: "Recusar" }] : [];
     await self.registration.showNotification(a.titulo, {
       body: a.texto,
-      icon: "icone-192.png?v=3",
+      // Foto de quem mandou (como nos outros apps); sem foto, o ícone do Help Floripa.
+      icon: a.foto || "icone-192.png?v=3",
       badge: "favicon-96x96.png?v=3",
       tag: a.tag || undefined,
       renotify: !!a.tag && !aqui,
       silent: aqui,
-      requireInteraction: a.urgente,
-      vibrate: a.urgente ? [300, 150, 300, 150, 300] : [120],
-      data: { url: a.url }
+      requireInteraction: a.urgente || lig,
+      vibrate: lig ? [800, 400, 800, 400, 800, 400, 800, 400, 800] : a.urgente ? [300, 150, 300, 150, 300] : [120],
+      timestamp: Date.now(),
+      actions: acoes.slice(0, Math.max(0, Notification.maxActions || 2)),
+      data: { url: a.url, a }
     });
     // Número no ícone do app instalado (onde o aparelho deixa), como no WhatsApp e no Instagram.
     if (a.badge && !aqui) { try { await self.navigator.setAppBadge?.(a.badge); } catch {} }
   })());
 });
 self.addEventListener("notificationclick", (e) => {
-  e.notification.close();
-  const url = new URL(e.notification.data?.url || "notificacoes.html", self.location.href).href;
+  const n = e.notification, a = n.data?.a || {};
+  // Ações sem abrir o site: curtir, marcar como lida, recusar a ligação e responder (no computador, a resposta vem
+  // escrita na própria notificação; no celular, Responder abre a conversa).
+  if (e.action === "curtir" || e.action === "lida" || e.action === "recusar" || (e.action === "responder" && e.reply)) {
+    n.close();
+    e.waitUntil(acaoNotif(a, e.action, e.action === "responder" ? String(e.reply).slice(0, 2000) : ""));
+    return;
+  }
+  n.close();
+  let destino = n.data?.url || "notificacoes.html";
+  if (e.action === "atender" && a.chamada) destino += (destino.includes("?") ? "&" : "?") + "atender=" + encodeURIComponent(a.chamada);
+  const url = new URL(destino, self.location.href).href;
   e.waitUntil((async () => {
     const abertas = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     const mesma = abertas.find((c) => c.url === url) || abertas.find((c) => new URL(c.url).origin === self.location.origin);
-    if (mesma) { await mesma.focus(); if (mesma.url !== url && "navigate" in mesma) await mesma.navigate(url).catch(() => {}); return; }
+    if (mesma) {
+      await mesma.focus();
+      if (e.action === "atender" && a.chamada) mesma.postMessage({ tipo: "hf-atender", id: a.chamada });
+      else if (mesma.url !== url && "navigate" in mesma) await mesma.navigate(url).catch(() => {});
+      return;
+    }
     await self.clients.openWindow(url);
   })());
 });

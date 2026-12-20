@@ -1,0 +1,373 @@
+package br.com.helpfloripa.app;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.BitmapShader;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.LinearGradient;
+import android.graphics.Paint;
+import android.graphics.Shader;
+import android.graphics.Typeface;
+import android.media.AudioAttributes;
+import android.media.RingtoneManager;
+import android.net.Uri;
+import android.os.Build;
+import androidx.core.app.NotificationCompat;
+import androidx.core.app.NotificationManagerCompat;
+import androidx.core.app.Person;
+import androidx.core.app.RemoteInput;
+import androidx.core.graphics.drawable.IconCompat;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.Map;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/**
+ * Notificações do app no modelo dos apps grandes, com o estilo do Help Floripa (20/12/2026, pedido do dono):
+ * - Mensagem: foto de quem mandou, conversa em bolhas (MessagingStyle, as últimas mensagens juntas), Responder (escreve
+ *   na própria notificação), Curtir (reage com ❤️) e Marcar como lida. Som de mensagem do celular, canal próprio.
+ * - Ligação: toca com o toque de chamada do celular, em tela cheia com a tela bloqueada (CallStyle), Atender e Recusar.
+ *   Some quando a ligação para (chamada_fim) e vira "Chamada perdida" com Retornar.
+ * - Outros avisos (seguidor, estrelas, suporte...): foto de quem fez e o texto; tocar abre a página.
+ * O servidor (functions/push.js corpoAndroidNativo) manda só "data" com prioridade alta; os botões mandam a ação para a
+ * função notifAcao com a assinatura que veio junto (AcaoNotif.java).
+ */
+public final class Notificador {
+    static final String SITE = "https://helpfloripa.com.br/";
+    static final String CANAL_MSG = "hf_mensagens", CANAL_LIG = "hf_ligacoes", CANAL_GERAL = "hf_avisos";
+    static final String GRUPO_MSG = "hf_conversas";
+    static final int CIANO = 0xFF00ADEE;
+    private static final String PREFS = "hf_notif";
+
+    private Notificador() {}
+
+    static void criarCanais(Context ctx) {
+        if (Build.VERSION.SDK_INT < 26) return;
+        NotificationManager nm = ctx.getSystemService(NotificationManager.class);
+        if (nm == null) return;
+        NotificationChannel msg = new NotificationChannel(CANAL_MSG, "Mensagens", NotificationManager.IMPORTANCE_HIGH);
+        msg.setDescription("Conversas no Mensagens do Help Floripa");
+        msg.enableVibration(true);
+        msg.setVibrationPattern(new long[]{0, 180, 120, 180});
+        msg.enableLights(true);
+        msg.setLightColor(CIANO);
+        msg.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION),
+            new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_COMMUNICATION_INSTANT)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
+        NotificationChannel lig = new NotificationChannel(CANAL_LIG, "Ligações", NotificationManager.IMPORTANCE_HIGH);
+        lig.setDescription("Ligação de voz e vídeo tocando");
+        lig.enableVibration(true);
+        lig.setVibrationPattern(new long[]{0, 900, 600, 900, 600, 900});
+        lig.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE),
+            new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
+        lig.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+        lig.setBypassDnd(false);
+        NotificationChannel geral = new NotificationChannel(CANAL_GERAL, "Avisos", NotificationManager.IMPORTANCE_DEFAULT);
+        geral.setDescription("Seguidores, publicações, social, suporte e avisos da equipe");
+        nm.createNotificationChannel(msg);
+        nm.createNotificationChannel(lig);
+        nm.createNotificationChannel(geral);
+    }
+
+    // ---------- foto ----------
+    /** Foto redonda de quem mandou (só do Storage do site); sem foto, as iniciais num círculo em degradê ciano. */
+    static Bitmap foto(String url, String nome) {
+        Bitmap b = null;
+        if (url != null && url.startsWith("https://firebasestorage.googleapis.com/")) {
+            HttpURLConnection c = null;
+            try {
+                c = (HttpURLConnection) new URL(url).openConnection();
+                c.setConnectTimeout(4000);
+                c.setReadTimeout(4000);
+                try (InputStream in = c.getInputStream()) {
+                    BitmapFactory.Options o = new BitmapFactory.Options();
+                    o.inSampleSize = 2;
+                    b = BitmapFactory.decodeStream(in, null, o);
+                }
+            } catch (Exception ignored) {
+            } finally { if (c != null) c.disconnect(); }
+        }
+        return b != null ? redonda(b) : iniciais(nome);
+    }
+
+    static Bitmap redonda(Bitmap src) {
+        int t = Math.min(src.getWidth(), src.getHeight());
+        int lado = Math.min(t, 256);
+        Bitmap out = Bitmap.createBitmap(lado, lado, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(out);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        Bitmap q = Bitmap.createBitmap(src, (src.getWidth() - t) / 2, (src.getHeight() - t) / 2, t, t);
+        q = Bitmap.createScaledBitmap(q, lado, lado, true);
+        p.setShader(new BitmapShader(q, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
+        c.drawCircle(lado / 2f, lado / 2f, lado / 2f, p);
+        return out;
+    }
+
+    static Bitmap iniciais(String nome) {
+        int lado = 192;
+        Bitmap out = Bitmap.createBitmap(lado, lado, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(out);
+        Paint fundo = new Paint(Paint.ANTI_ALIAS_FLAG);
+        fundo.setShader(new LinearGradient(0, 0, lado, lado, 0xFF00ADEE, 0xFF0B4F7A, Shader.TileMode.CLAMP));
+        c.drawCircle(lado / 2f, lado / 2f, lado / 2f, fundo);
+        Paint txt = new Paint(Paint.ANTI_ALIAS_FLAG);
+        txt.setColor(Color.WHITE);
+        txt.setTextSize(lado * 0.38f);
+        txt.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+        txt.setTextAlign(Paint.Align.CENTER);
+        String ini = siglas(nome);
+        Paint.FontMetrics fm = txt.getFontMetrics();
+        c.drawText(ini, lado / 2f, lado / 2f - (fm.ascent + fm.descent) / 2f, txt);
+        return out;
+    }
+
+    static String siglas(String nome) {
+        if (nome == null) return "HF";
+        String[] p = nome.trim().split("\\s+");
+        StringBuilder s = new StringBuilder();
+        for (String x : p) {
+            if (x.isEmpty() || x.length() <= 2 && p.length > 2) continue;
+            s.appendCodePoint(Character.toUpperCase(x.codePointAt(0)));
+            if (s.length() >= 2) break;
+        }
+        return s.length() == 0 ? "HF" : s.toString();
+    }
+
+    // ---------- abrir o app ----------
+    static PendingIntent abrir(Context ctx, String url, int codigo, String chamada) {
+        Intent i = new Intent(ctx, MainActivity.class);
+        i.setAction("hf.ABRIR." + codigo);
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        i.putExtra(MainActivity.EXTRA_URL, url == null ? "" : url);
+        if (chamada != null) i.putExtra(MainActivity.EXTRA_CHAMADA, chamada);
+        return PendingIntent.getActivity(ctx, codigo, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    static PendingIntent acao(Context ctx, String acao, Map<String, String> d, int codigo, boolean mutavel) {
+        Intent i = new Intent(ctx, AcaoNotif.class);
+        i.setAction("hf.acao." + acao + "." + codigo);
+        i.putExtra("acao", acao);
+        for (String k : new String[]{"u", "conversa", "msg", "chamada", "tk", "acaoUrl", "titulo", "tag", "foto", "url", "modo", "de", "nome"}) {
+            String v = d.get(k);
+            if (v != null) i.putExtra(k, v);
+        }
+        int f = PendingIntent.FLAG_UPDATE_CURRENT | (mutavel && Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : PendingIntent.FLAG_IMMUTABLE);
+        return PendingIntent.getBroadcast(ctx, codigo, i, f);
+    }
+
+    static int id(String tag) { return tag == null ? 1 : (tag.hashCode() & 0x7fffffff); }
+
+    // ---------- histórico curto de cada conversa (para as bolhas) ----------
+    static JSONArray historico(Context ctx, String conv) {
+        try { return new JSONArray(ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("c_" + conv, "[]")); }
+        catch (Exception e) { return new JSONArray(); }
+    }
+    static void guardarHistorico(Context ctx, String conv, JSONArray h) {
+        JSONArray cortado = new JSONArray();
+        for (int i = Math.max(0, h.length() - 7); i < h.length(); i++) cortado.put(h.opt(i));
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("c_" + conv, cortado.toString()).apply();
+    }
+    static void esquecer(Context ctx, String conv) {
+        if (conv == null) return;
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove("c_" + conv).apply();
+    }
+
+    // ---------- mensagem ----------
+    static void mensagem(Context ctx, Map<String, String> d) {
+        criarCanais(ctx);
+        String conv = d.get("conversa"), nome = valor(d.get("titulo"), "Help Floripa"), texto = valor(d.get("texto"), "Nova mensagem");
+        String tag = "conv-" + conv;
+        Bitmap bmp = foto(d.get("foto"), nome);
+        Person quem = new Person.Builder().setName(nome).setKey(valor(d.get("de"), conv)).setIcon(IconCompat.createWithBitmap(bmp)).build();
+        JSONArray h = historico(ctx, conv);
+        try { h.put(new JSONObject().put("t", texto).put("w", System.currentTimeMillis()).put("eu", false)); } catch (Exception ignored) {}
+        guardarHistorico(ctx, conv, h);
+        mostrarConversa(ctx, d, quem, bmp, historico(ctx, conv), false);
+    }
+
+    /** Desenha a conversa (também depois de responder: a resposta aparece como "Você", sem tocar de novo). */
+    static void mostrarConversa(Context ctx, Map<String, String> d, Person quem, Bitmap bmp, JSONArray h, boolean silenciosa) {
+        String conv = d.get("conversa"), tag = "conv-" + conv;
+        Person eu = new Person.Builder().setName("Você").setKey("eu").build();
+        NotificationCompat.MessagingStyle estilo = new NotificationCompat.MessagingStyle(eu);
+        for (int i = 0; i < h.length(); i++) {
+            JSONObject m = h.optJSONObject(i);
+            if (m == null) continue;
+            estilo.addMessage(m.optString("t"), m.optLong("w"), m.optBoolean("eu") ? null : quem);
+        }
+        int cod = id(tag);
+        String url = valor(d.get("url"), "mensagens.html?conversa=" + conv);
+        NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CANAL_MSG)
+            .setSmallIcon(R.drawable.ic_stat_hf)
+            .setColor(CIANO)
+            .setLargeIcon(bmp)
+            .setStyle(estilo)
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .addPerson(quem)
+            .setGroup(GRUPO_MSG)
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(silenciosa)
+            .setSilent(silenciosa)
+            .setContentIntent(abrir(ctx, url, cod, null));
+        if (d.get("tk") != null && d.get("acaoUrl") != null) {
+            RemoteInput entrada = new RemoteInput.Builder(AcaoNotif.RESPOSTA).setLabel("Responder a " + primeiro(quem.getName())).build();
+            NotificationCompat.Action responder = new NotificationCompat.Action.Builder(R.drawable.ic_stat_hf, "Responder", acao(ctx, "responder", d, cod + 1, true))
+                .addRemoteInput(entrada).setAllowGeneratedReplies(true)
+                .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY).setShowsUserInterface(false).build();
+            NotificationCompat.Action curtir = new NotificationCompat.Action.Builder(R.drawable.ic_stat_hf, "Curtir ❤️", acao(ctx, "curtir", d, cod + 2, false))
+                .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_THUMBS_UP).setShowsUserInterface(false).build();
+            NotificationCompat.Action lida = new NotificationCompat.Action.Builder(R.drawable.ic_stat_hf, "Marcar como lida", acao(ctx, "lida", d, cod + 3, false))
+                .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ).setShowsUserInterface(false).build();
+            b.addAction(responder).addAction(curtir).addAction(lida);
+        }
+        String badge = d.get("badge");
+        if (badge != null) try { b.setNumber(Integer.parseInt(badge)); } catch (Exception ignored) {}
+        mostrar(ctx, tag, b.build());
+        resumoDoGrupo(ctx);
+    }
+
+    /** Resumo das conversas (o Android junta as notificações de várias conversas embaixo do Help Floripa). */
+    static void resumoDoGrupo(Context ctx) {
+        NotificationCompat.Builder r = new NotificationCompat.Builder(ctx, CANAL_MSG)
+            .setSmallIcon(R.drawable.ic_stat_hf).setColor(CIANO)
+            .setContentTitle("Help Floripa").setContentText("Novas mensagens")
+            .setGroup(GRUPO_MSG).setGroupSummary(true).setSilent(true).setAutoCancel(true)
+            .setContentIntent(abrir(ctx, "mensagens.html", 7, null));
+        mostrar(ctx, "hf-resumo", r.build());
+    }
+
+    // ---------- ligação ----------
+    static void chamada(Context ctx, Map<String, String> d) {
+        criarCanais(ctx);
+        String id = d.get("chamada"), conv = d.get("conversa");
+        boolean video = "video".equals(d.get("modo"));
+        String nome = nomeDaLigacao(d);
+        Bitmap bmp = foto(d.get("foto"), nome);
+        Person quem = new Person.Builder().setName(nome).setKey(valor(d.get("de"), id)).setIcon(IconCompat.createWithBitmap(bmp)).setImportant(true).build();
+        String tag = "chamada-" + id;
+        int cod = id(tag);
+        String base = "mensagens.html?conversa=" + (conv == null ? "" : conv);
+        PendingIntent atender = abrir(ctx, base + "&atender=" + id, cod + 1, id);
+        PendingIntent tela = abrir(ctx, base, cod + 2, id);
+        PendingIntent recusar = acao(ctx, "recusar", d, cod + 3, false);
+        NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CANAL_LIG)
+            .setSmallIcon(R.drawable.ic_stat_hf)
+            .setColor(CIANO)
+            .setLargeIcon(bmp)
+            .setContentTitle(nome)
+            .setContentText(video ? "Chamada de vídeo do Help Floripa" : "Chamada de voz do Help Floripa")
+            .setCategory(NotificationCompat.CATEGORY_CALL)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setOngoing(true)
+            .setAutoCancel(false)
+            .setTimeoutAfter(45000)
+            .setFullScreenIntent(tela, true)
+            .setContentIntent(tela)
+            .addPerson(quem)
+            .setStyle(NotificationCompat.CallStyle.forIncomingCall(quem, recusar, atender).setIsVideo(video));
+        Notification n = b.build();
+        n.flags |= Notification.FLAG_INSISTENT; // o toque repete até atender, recusar ou a ligação parar
+        mostrar(ctx, tag, n);
+    }
+
+    static void fimDaChamada(Context ctx, Map<String, String> d) {
+        String id = d.get("chamada");
+        if (id == null) return;
+        NotificationManagerCompat.from(ctx).cancel("chamada-" + id, id("chamada-" + id));
+    }
+
+    static void chamadaPerdida(Context ctx, Map<String, String> d) {
+        criarCanais(ctx);
+        fimDaChamada(ctx, d);
+        String id = d.get("chamada"), conv = d.get("conversa");
+        String nome = nomeDaLigacao(d);
+        Bitmap bmp = foto(d.get("foto"), nome);
+        String tag = "perdida-" + id;
+        int cod = id(tag);
+        String url = "mensagens.html?conversa=" + (conv == null ? "" : conv);
+        NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CANAL_MSG)
+            .setSmallIcon(R.drawable.ic_stat_hf).setColor(CIANO).setLargeIcon(bmp)
+            .setContentTitle("Chamada perdida")
+            .setContentText(nome + ("video".equals(d.get("modo")) ? " · chamada de vídeo" : " · chamada de voz"))
+            .setCategory(NotificationCompat.CATEGORY_MISSED_CALL)
+            .setAutoCancel(true)
+            .setContentIntent(abrir(ctx, url, cod, null))
+            .addAction(R.drawable.ic_stat_hf, "Retornar", abrir(ctx, url + "&ligar=" + ("video".equals(d.get("modo")) ? "video" : "audio"), cod + 1, null))
+            .addAction(R.drawable.ic_stat_hf, "Mensagem", abrir(ctx, url, cod + 2, null));
+        mostrar(ctx, tag, b.build());
+    }
+
+    // ---------- outros avisos ----------
+    static void aviso(Context ctx, Map<String, String> d) {
+        criarCanais(ctx);
+        String tag = valor(d.get("tag"), "hf-" + System.currentTimeMillis());
+        String titulo = valor(d.get("titulo"), "Help Floripa");
+        NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CANAL_GERAL)
+            .setSmallIcon(R.drawable.ic_stat_hf).setColor(CIANO)
+            .setContentTitle(titulo)
+            .setContentText(d.get("texto"))
+            .setStyle(new NotificationCompat.BigTextStyle().bigText(d.get("texto")))
+            .setAutoCancel(true)
+            .setContentIntent(abrir(ctx, d.get("url"), id(tag), null));
+        if (d.get("de") != null) b.setLargeIcon(foto(d.get("foto"), titulo));
+        mostrar(ctx, tag, b.build());
+    }
+
+    static void mostrar(Context ctx, String tag, Notification n) {
+        try { NotificationManagerCompat.from(ctx).notify(tag, id(tag), n); } catch (SecurityException ignored) {}
+    }
+
+    static void tirar(Context ctx, String tag) {
+        if (tag == null) return;
+        NotificationManagerCompat.from(ctx).cancel(tag, id(tag));
+        if (tag.startsWith("conv-")) esquecer(ctx, tag.substring(5));
+    }
+
+    // ---------- ação para o servidor ----------
+    /** Manda a ação para a função notifAcao. Só endereços do próprio projeto. Devolve true se o servidor aceitou. */
+    static boolean enviar(String acaoUrl, String acao, String u, String c, String m, String tk, String texto) {
+        if (acaoUrl == null || tk == null || u == null || c == null) return false;
+        if (!acaoUrl.matches("^https://southamerica-east1-[a-z0-9-]+\\.cloudfunctions\\.net/notifAcao$")
+            && !acaoUrl.matches("^http://(127\\.0\\.0\\.1|10\\.0\\.2\\.2):5001/.*")) return false;
+        HttpURLConnection con = null;
+        try {
+            JSONObject j = new JSONObject().put("acao", acao).put("u", u).put("c", c).put("m", m == null ? "" : m).put("tk", tk);
+            if (texto != null) j.put("texto", texto);
+            con = (HttpURLConnection) new URL(acaoUrl).openConnection();
+            con.setConnectTimeout(8000);
+            con.setReadTimeout(8000);
+            con.setRequestMethod("POST");
+            con.setDoOutput(true);
+            con.setRequestProperty("content-type", "application/json");
+            try (OutputStream o = con.getOutputStream()) { o.write(j.toString().getBytes("UTF-8")); }
+            return con.getResponseCode() == 200;
+        } catch (Exception e) {
+            return false;
+        } finally { if (con != null) con.disconnect(); }
+    }
+
+    static String nomeDaLigacao(Map<String, String> d) {
+        if (d.get("nome") != null && !d.get("nome").isEmpty()) return d.get("nome");
+        String t = d.get("texto");
+        if (t != null && t.endsWith(" está ligando para você")) return t.substring(0, t.length() - " está ligando para você".length());
+        String n = d.get("titulo");
+        return n == null || n.startsWith("Chamada") || n.startsWith("Ligação") ? "Help Floripa" : n;
+    }
+
+    static String valor(String v, String padrao) { return v == null || v.isEmpty() ? padrao : v; }
+    static String primeiro(CharSequence n) { String s = n == null ? "" : n.toString().trim(); int i = s.indexOf(' '); return i > 0 ? s.substring(0, i) : s; }
+}

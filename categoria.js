@@ -8,7 +8,7 @@
 import { fontesDoSino, lerFonte } from "./sino-fontes.js?v=2";
 import { fotoSegura } from "./seguranca.js?v=7";
 import { contarNovas, marcarEntregue } from "./mensagens-novas.js?v=3";
-import { sincronizarMensagens } from "./sincronia-msgs.js?v=1"; // mensagens baixadas em segundo plano (WhatsApp)
+import { sincronizarMensagens } from "./sincronia-msgs.js?v=2"; // mensagens baixadas em segundo plano (WhatsApp)
 import { definirPerfilMenu, definirBadgeMensagens } from "./menu.js?v=42";
 import { buscarReclamacoes } from "./avisos-reclamacoes.js?v=18";
 import { avisoPlano } from "./planos-base.js?v=17";

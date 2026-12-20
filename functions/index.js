@@ -228,7 +228,7 @@ export const conferirMensagem = onDocumentCreated({ region: REGIAO, document: "c
     const ped = c.get("pedido");
     if (ped && ped.status !== "aceito") return;
     if (m.apagada) return;
-    await avisarPush(para, "mensagem", { nome: await nomeDe(m.remetenteId), mensagem: m, conversa: conv, uid: m.remetenteId });
+    await avisarPush(para, "mensagem", { nome: await nomeDe(m.remetenteId), mensagem: m, conversa: conv, uid: m.remetenteId, msgId: ev.params.msg });
   })());
   const r = await Promise.allSettled(tarefas);
   r.filter((x) => x.status === "rejected").forEach((x) => logger.warn("conferirMensagem", x.reason?.message || x.reason));
@@ -242,16 +242,48 @@ export const conferirMensagem = onDocumentCreated({ region: REGIAO, document: "c
 // =====================================================
 import { onDocumentUpdated } from "firebase-functions/v2/firestore";
 import { getMessaging } from "firebase-admin/messaging";
-import { quer, limite, montarAviso, JANELA, corpoFcm, corpoAndroid, separarTokens, TOKEN_MORTO, NAO_CONTA } from "./push.js";
+import { quer, limite, montarAviso, JANELA, corpoFcm, corpoAndroid, corpoAndroidNativo, separarTokens, TOKEN_MORTO, NAO_CONTA } from "./push.js";
+import { assinar, conferir as conferirTk, validarPedido, urlAcao, origemOk, novaChave, REACAO } from "./notif-acao.js";
 
 const nomes = new Map();
-async function nomeDe(uid) {
+async function perfilDe(uid) {
   const x = nomes.get(uid);
   if (x && Date.now() - x.em < 600000) return x.v;
   const s = await db.doc(`perfis_publicos/${uid}`).get().catch(() => null);
-  const v = (s?.exists && s.get("nome")) || "Alguém";
+  const foto = s?.exists ? String(s.get("fotoPerfil") || "") : "";
+  const v = { nome: (s?.exists && s.get("nome")) || "Alguém", foto: /^https:\/\//.test(foto) && foto.length < 600 ? foto : "" };
   nomes.set(uid, { v, em: Date.now() });
   return v;
+}
+async function nomeDe(uid) { return (await perfilDe(uid)).nome; }
+
+// Chave das assinaturas das ações na notificação (notif-acao.js): criada sozinha na 1ª vez, só o servidor lê.
+let chaveNotif = null;
+async function chaveDasNotif() {
+  if (chaveNotif) return chaveNotif;
+  const ref = db.doc("servidor_config/notif");
+  chaveNotif = await db.runTransaction(async (t) => {
+    const s = await t.get(ref);
+    if (s.exists && s.get("chave")) return s.get("chave");
+    const k = novaChave(); t.set(ref, { chave: k, criadaEm: Date.now() }); return k;
+  });
+  return chaveNotif;
+}
+const URL_ACAO = () => urlAcao(process.env.GCLOUD_PROJECT || "demo-hf", REGIAO, EMULADOR);
+
+// Foto, quem mandou, ids e a assinatura das ações (Responder, Curtir, Marcar como lida, Recusar).
+async function completarAviso(aviso, uid, tipo, dados) {
+  aviso.tipo = tipo;
+  if (dados.uid) { aviso.de = dados.uid; const p = await perfilDe(dados.uid); aviso.nome = p.nome; if (p.foto) aviso.foto = p.foto; }
+  if (dados.conversa) aviso.conversa = dados.conversa;
+  if (tipo === "mensagem" && dados.msgId && dados.conversa) {
+    aviso.msg = dados.msgId; aviso.u = uid; aviso.acaoUrl = URL_ACAO();
+    aviso.tk = assinar(await chaveDasNotif(), "m", uid, dados.conversa, dados.msgId);
+  }
+  if (/^chamada/.test(tipo) && dados.id) {
+    aviso.chamada = dados.id; aviso.modo = dados.modo || "audio"; if (dados.status) aviso.status = dados.status;
+    if (tipo === "chamada") { aviso.u = uid; aviso.acaoUrl = URL_ACAO(); aviso.tk = assinar(await chaveDasNotif(), "c", uid, dados.id, ""); }
+  }
 }
 
 // Manda o aviso para todos os aparelhos da pessoa (respeitando o que ela escolheu e o limite de repetição).
@@ -268,8 +300,9 @@ async function avisarPush(uid, tipo, dados) {
     const [b1, b2] = await db.getAll(db.doc(`bloqueios/${uid}_${dados.uid}`), db.doc(`bloqueios/${dados.uid}_${uid}`));
     if (b1.exists || b2.exists) return null;
   }
-  const { web, android } = separarTokens(u.get("pushTokens"));
-  if (!web.length && !android.length) return null;
+  const { web, android, nativo } = separarTokens(u.get("pushTokens"));
+  if (aviso.silencioso && !nativo.length) return null; // só o app novo usa (para tirar a ligação que toca)
+  if (!web.length && !android.length && !nativo.length) return null;
   if (JANELA[tipo]) {
     const refE = db.doc(`push_estado/${uid}`);
     const ok = await db.runTransaction(async (t) => {
@@ -285,13 +318,18 @@ async function avisarPush(uid, tipo, dados) {
     aviso.badge = Math.min(999, (Number(u.get("pushBadge")) || 0) + 1);
     await ref.update({ pushBadge: FieldValue.increment(1) }).catch(() => {});
   }
-  // Navegador (sw.js desenha) e app do Android (o Android mostra) vão em envios separados.
+  await completarAviso(aviso, uid, tipo, dados);
+  // Navegador (sw.js desenha), app do Android antigo (o Android mostra) e app novo (Notificador.java desenha) vão em
+  // envios separados.
   const corpos = [];
-  if (web.length) corpos.push(corpoFcm(web, aviso));
-  if (android.length) corpos.push(corpoAndroid(android, aviso));
+  if (!aviso.silencioso) {
+    if (web.length) corpos.push(corpoFcm(web, aviso));
+    if (android.length) corpos.push(corpoAndroid(android, aviso));
+  }
+  if (nativo.length) corpos.push(corpoAndroidNativo(nativo, aviso));
   if (EMULADOR) {
-    for (const corpo of corpos) await db.collection("push_teste").add(JSON.parse(JSON.stringify({ uid, tipo, alvo: corpo.notification ? "android" : "web", ...corpo, em: Date.now() })));
-    return { enviados: web.length + android.length };
+    for (const corpo of corpos) await db.collection("push_teste").add(JSON.parse(JSON.stringify({ uid, tipo, alvo: corpo.data?.hf ? "nativo" : corpo.notification ? "android" : "web", ...corpo, em: Date.now() })));
+    return { enviados: corpos.reduce((n, c) => n + c.tokens.length, 0) };
   }
   let enviados = 0, falhas = 0; const mortos = [];
   for (const corpo of corpos) {
@@ -315,9 +353,95 @@ export const pushChamada = onDocumentCreated({ ...OPC, document: "chamadas/{id}"
 }));
 export const pushChamadaPerdida = onDocumentUpdated({ ...OPC, document: "chamadas/{id}" }, tarefa("pushChamadaPerdida", async (ev) => {
   const a = ev.data?.before.data(), d = ev.data?.after.data();
-  if (!a || !d || a.status !== "chamando" || !["perdida", "cancelada", "ocupada"].includes(d.status)) return;
-  await avisarPush(d.para, "chamada_perdida", { nome: await nomeDe(d.de), modo: d.tipo, conversa: d.conv, id: ev.params.id, uid: d.de });
+  if (!a || !d || a.status !== "chamando" || d.status === "chamando") return;
+  if (["perdida", "cancelada", "ocupada"].includes(d.status)) {
+    await avisarPush(d.para, "chamada_perdida", { nome: await nomeDe(d.de), modo: d.tipo, conversa: d.conv, id: ev.params.id, uid: d.de, status: d.status });
+    return;
+  }
+  // Atendida (em qualquer aparelho) ou recusada: o app do Android para de tocar em todos os aparelhos da pessoa.
+  await avisarPush(d.para, "chamada_fim", { id: ev.params.id, status: d.status });
 }));
+
+// =====================================================
+// Ações tocadas na notificação, com o app/site fechado (notif-acao.js): entregue, lida, curtir, responder, recusar.
+// POST JSON {acao, u, c, m, tk, texto?}. Respostas: 200 {ok:true} · 400 pedido errado · 403 assinatura/permissão.
+// =====================================================
+export const notifAcao = onRequest({ region: REGIAO, maxInstances: 20, cors: false }, async (req, res) => {
+  const origem = req.get("origin") || "";
+  if (origem && origemOk(origem)) { res.set("Access-Control-Allow-Origin", origem); res.set("Vary", "Origin"); }
+  if (req.method === "OPTIONS") { res.set("Access-Control-Allow-Methods", "POST"); res.set("Access-Control-Allow-Headers", "content-type"); res.set("Access-Control-Max-Age", "86400"); res.status(204).send(""); return; }
+  if (req.method !== "POST" || (origem && !origemOk(origem))) { res.status(405).json({ ok: false }); return; }
+  let corpo = req.body;
+  if (typeof corpo === "string") { try { corpo = JSON.parse(corpo); } catch { corpo = null; } }
+  const v = validarPedido(corpo);
+  if (!v.ok) { res.status(400).json({ ok: false, erro: v.erro }); return; }
+  const { acao, u, c, m, tk, texto } = v.pedido;
+  const chave = await chaveDasNotif();
+  const ehChamada = acao === "recusar";
+  if (!conferirTk(chave, ehChamada ? "c" : "m", u, c, ehChamada ? "" : m, tk)) { res.status(403).json({ ok: false, erro: "assinatura" }); return; }
+  try {
+    const r = await (ehChamada ? recusarPelaNotificacao(u, c) : acaoNaMensagem(acao, u, c, m, texto));
+    res.status(r.ok ? 200 : 403).json(r);
+  } catch (e) {
+    logger.warn("notifAcao", acao, e?.message || e);
+    res.status(500).json({ ok: false, erro: "servidor" });
+  }
+});
+
+async function recusarPelaNotificacao(u, id) {
+  const ref = db.doc(`chamadas/${id}`);
+  return db.runTransaction(async (t) => {
+    const s = await t.get(ref);
+    if (!s.exists || s.get("para") !== u) return { ok: false, erro: "chamada" };
+    if (s.get("status") !== "chamando") return { ok: true, ja: s.get("status") };
+    t.update(ref, { status: "recusada", fimEm: FieldValue.serverTimestamp(), encerradaPor: u });
+    return { ok: true };
+  });
+}
+
+async function acaoNaMensagem(acao, u, conv, msgId, texto) {
+  const refC = db.doc(`conversas/${conv}`);
+  const c = await refC.get();
+  const part = c.exists ? c.get("participantes") || [] : [];
+  if (!part.includes(u)) return { ok: false, erro: "conversa" };
+  const outro = part.find((x) => x !== u);
+  if (acao === "entregue") { await refC.set({ entregueEm: { [u]: FieldValue.serverTimestamp() } }, { merge: true }); return { ok: true }; }
+  if (acao === "lida") { await refC.set({ vistoEm: { [u]: FieldValue.serverTimestamp() }, entregueEm: { [u]: FieldValue.serverTimestamp() } }, { merge: true }); return { ok: true }; }
+  // Curtir e responder: bloqueio entre os dois e solicitação ainda não aceita não passam (iguais às regras).
+  if (outro) {
+    const [b1, b2] = await db.getAll(db.doc(`bloqueios/${u}_${outro}`), db.doc(`bloqueios/${outro}_${u}`));
+    if (b1.exists || b2.exists) return { ok: false, erro: "bloqueio" };
+  }
+  const ped = c.get("pedido");
+  if (ped && ped.status !== "aceito") return { ok: false, erro: "solicitacao" };
+  if (acao === "curtir") {
+    const refM = refC.collection("mensagens").doc(msgId);
+    const msg = await refM.get();
+    if (!msg.exists || msg.get("apagada") || msg.get("remetenteId") === u) return { ok: false, erro: "mensagem" };
+    await refM.update({ [`reacoes.${u}`]: REACAO });
+    return { ok: true };
+  }
+  // responder: limite do dia (200 respostas pela notificação) e o mesmo texto limpo que o servidor usa no chat.
+  const limpo = limparTexto(texto).trim();
+  if (!limpo) return { ok: false, erro: "vazio" };
+  const dia = new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
+  const refL = db.doc(`servidor_limites/${u}`);
+  const pode = await db.runTransaction(async (t) => {
+    const l = await t.get(refL);
+    const x = l.exists ? l.get("notifResp") || {} : {};
+    const n = x.dia === dia ? Number(x.n) || 0 : 0;
+    if (n >= 200) return false;
+    t.set(refL, { notifResp: { dia, n: n + 1 } }, { merge: true });
+    return true;
+  });
+  if (!pode) return { ok: false, erro: "limite" };
+  const agora = FieldValue.serverTimestamp();
+  const lote = db.batch();
+  lote.set(refC.collection("mensagens").doc(), { remetenteId: u, texto: limpo, criadoEm: agora, viaNotificacao: true });
+  lote.set(refC, { ultimaMensagem: limpo.slice(0, 120), ultimaMensagemRemetenteId: u, atualizadoEm: agora, vistoEm: { [u]: agora }, entregueEm: { [u]: agora }, falaram: { [u]: true } }, { merge: true });
+  await lote.commit();
+  return { ok: true };
+}
 export const pushSeguidor = onDocumentCreated({ ...OPC, document: "relacoes/{id}" }, tarefa("pushSeguidor", async (ev) => {
   const r = ev.data?.data();
   if (r?.tipo !== "seguir" || !r.alvoId || r.alvoId === r.seguidorId) return;

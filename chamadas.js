@@ -1076,7 +1076,19 @@ async function nomeDe(uid) {
     .catch(() => ({ nome: "Alguém", foto: "" }));
   return Promise.race([ler, new Promise((ok) => setTimeout(() => ok(null), 2500))]).then((r) => r || { nome: "Alguém", foto: "", depois: ler });
 }
+// A notificação de ligação do app (Notificador.java) para de tocar quando a tela de chamada do site assume.
+// Atender pelo botão da notificação do navegador com o site aberto (sw.js manda hf-atender).
+const atendedores = new Map();
+try {
+  navigator.serviceWorker?.addEventListener("message", (e) => {
+    if (e.data?.tipo !== "hf-atender" || !/^[A-Za-z0-9_-]{1,128}$/.test(String(e.data.id || ""))) return;
+    const f = atendedores.get(e.data.id);
+    if (f) f(); else { try { sessionStorage.setItem("hf-atender", e.data.id); } catch {} }
+  });
+} catch {}
+function limparNotifNativa(tag) { try { top.Capacitor?.Plugins?.HFNotif?.limpar?.({ tag }); } catch {} }
 async function receber(id, d, restante = TOCANDO_MS) {
+  limparNotifNativa("chamada-" + id);
   const eu = auth()?.currentUser?.uid;
   const ref = doc(db(), "chamadas", id);
   if (ocupado()) {
@@ -1166,6 +1178,18 @@ async function receber(id, d, restante = TOCANDO_MS) {
       setTimeout(() => encerrar("recusada"), enviada === false ? 1800 : 900);
     }
   });
+  // Atendeu pela notificação do celular (app com a tela bloqueada ou em outro app): a página abre com ?atender=ID e a
+  // ligação é atendida sozinha, sem tocar de novo (como no WhatsApp). Também pelo service worker do navegador.
+  try {
+    const q = new URLSearchParams(location.search);
+    const pedido = q.get("atender") || sessionStorage.getItem("hf-atender");
+    atendedores.set(id, () => { if (!fim && !atendendo) atender(); });
+    if (pedido === id) {
+      sessionStorage.removeItem("hf-atender");
+      q.delete("atender"); history.replaceState(history.state, "", location.pathname + (q.toString() ? "?" + q : "") + location.hash);
+      setTimeout(() => { if (!fim && !atendendo) atender(); }, 60);
+    }
+  } catch {}
   // Não atendeu: grava "perdida" (antes só fechava aqui; se o aparelho de quem ligou tinha caído, a chamada ficava
   // "chamando" no banco e voltava a tocar ao abrir outra página). Não corta quem já está atendendo (o celular pode
   // estar perguntando se libera o microfone). O tempo vem de quem ouviu (restante), não do relógio do aparelho.
