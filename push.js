@@ -270,18 +270,48 @@ export async function convidarPush(fb, uid, dados = {}) {
     if (/\/(login|cadastre-se|verificar-email|conta|conta-acao|recuperar-senha|admin|offline)\.html/.test(location.pathname)) return;
     if (dados.pushPref?.ligado === false) return; // desligou de propósito nas Configurações
     const estado = estadoPush(uid, dados);
-    if (estado === "ligado" || estado === "bloqueado" || estado === "indisponivel" || estado === "instalar") return;
+    if (estado === "ligado") { await convidarTelaCheia(uid); return; }
+    if (estado === "bloqueado" || estado === "indisponivel" || estado === "instalar") return;
     const permitido = ehApp() ? permApp() === "granted" : Notification.permission === "granted";
-    if (permitido) { await ativarPush(fb, uid, dados); return; }
+    if (permitido) { if (await ativarPush(fb, uid, dados) === "ligado") await convidarTelaCheia(uid); return; }
     const c = lerConvite(uid);
     if ((c.n || 0) >= 3 || Date.now() - (c.em || 0) < 3 * 864e5) return;
     gravarConvite(uid, { n: (c.n || 0) + 1, em: Date.now() });
-    if (ehApp()) { await ativarPush(fb, uid, dados).catch(() => {}); return; }
+    if (ehApp()) { if (await ativarPush(fb, uid, dados).catch(() => "") === "ligado") await convidarTelaCheia(uid); return; }
     await new Promise((ok) => setTimeout(ok, 2500));
     cartaoConvite(async () => ativarPush(fb, uid, dados));
   } catch (e) { console.warn("[Notificações]", e?.message || e); }
 }
-function cartaoConvite(ativar) {
+// ---------- Android 14+: ligação em tela cheia (20/12/2026) ----------
+// Do Android 14 em diante o sistema só deixa a ligação tocar em tela cheia (com o celular bloqueado) se a pessoa permitir
+// "Notificações em tela cheia" no ajuste do app. Nenhum app consegue ligar isso sozinho: o máximo é abrir o ajuste certo.
+// Depois de ligar as notificações, se não estiver permitido, o cartão explica e "Permitir" abre o ajuste (HFNotif, só no
+// app novo). "Agora não" = de novo em 3 dias, no máximo 3 vezes; voltando do ajuste com a permissão dada, o cartão some.
+// Abaixo do Android 14 o app responde "liberado" e nada aparece. Também nas Configurações › Notificações no celular.
+const pluginNotif = () => { try { return topo().Capacitor?.Plugins?.HFNotif || null; } catch { return null; } };
+export async function telaCheiaLiberada() {
+  const P = pluginNotif(); if (!P?.estado) return null; // navegador ou app antigo: não se aplica
+  try { const r = await P.estado(); return r?.telaCheia !== false; } catch { return null; }
+}
+export async function abrirAjusteTelaCheia() { try { await pluginNotif()?.ajusteTelaCheia?.(); } catch {} }
+const CH_TELA = (uid) => "hf-telacheia-convite-" + uid;
+async function convidarTelaCheia(uid) {
+  try {
+    if (!ehApp() || await telaCheiaLiberada() !== false) return;
+    let c = {}; try { c = JSON.parse(localStorage.getItem(CH_TELA(uid)) || "{}") || {}; } catch {}
+    if ((c.n || 0) >= 3 || Date.now() - (c.em || 0) < 3 * 864e5) return;
+    try { localStorage.setItem(CH_TELA(uid), JSON.stringify({ n: (c.n || 0) + 1, em: Date.now() })); } catch {}
+    await new Promise((ok) => setTimeout(ok, 1500));
+    cartaoConvite(abrirAjusteTelaCheia, {
+      titulo: "Ligações em tela cheia",
+      texto: "Para a ligação tocar e aparecer na tela mesmo com o celular bloqueado, permita “Notificações em tela cheia” no ajuste que vai abrir.",
+      botao: "Permitir", rotulo: "Permitir ligações em tela cheia", fica: true,
+      icone: '<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/>',
+      conferir: async () => await telaCheiaLiberada() !== false
+    });
+  } catch (e) { console.warn("[Notificações]", e?.message || e); }
+}
+function cartaoConvite(ativar, op = {}) {
   if (document.getElementById("hfPushConvite")) return;
   const css = document.createElement("style");
   css.textContent = `#hfPushConvite { position: fixed; left: 50%; bottom: calc(76px + var(--sab, env(safe-area-inset-bottom, 0px))); z-index: 99980; width: min(420px, calc(100vw - 24px));
@@ -294,17 +324,31 @@ function cartaoConvite(ativar) {
 #hfPushConvite .bt { grid-column: 1 / -1; display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
 #hfPushConvite button { min-height: 40px; padding: 0 16px; border-radius: 999px; border: 0; font: inherit; font-weight: 700; cursor: pointer; }
 #hfPushConvite .nao { background: transparent; color: #cfd8de; } #hfPushConvite .sim { background: #00adee; color: #001a24; }`;
-  const el = document.createElement("div"); el.id = "hfPushConvite"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "Ativar notificações");
-  el.innerHTML = `<span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span>
-<strong>Ative as notificações</strong><p>Saiba na hora das mensagens, ligações, pedidos e respostas do suporte, mesmo com o site fechado.</p>
-<div class="bt"><button type="button" class="nao">Agora não</button><button type="button" class="sim">Ativar</button></div>`;
+  const el = document.createElement("div"); el.id = "hfPushConvite"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", op.rotulo || "Ativar notificações");
+  el.innerHTML = `<span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${op.icone || '<path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>'}</svg></span>
+<strong></strong><p></p>
+<div class="bt"><button type="button" class="nao">Agora não</button><button type="button" class="sim"></button></div>`;
+  el.querySelector("strong").textContent = op.titulo || "Ative as notificações";
+  el.querySelector("p").textContent = op.texto || "Saiba na hora das mensagens, ligações, pedidos e respostas do suporte, mesmo com o site fechado.";
+  el.querySelector(".sim").textContent = op.botao || "Ativar";
   document.head.appendChild(css); document.body.appendChild(el);
   requestAnimationFrame(() => el.classList.add("on"));
-  const sair = () => { el.classList.remove("on"); setTimeout(() => { el.remove(); css.remove(); }, 320); };
+  let aoVoltar = null;
+  const sair = () => {
+    if (aoVoltar) document.removeEventListener("visibilitychange", aoVoltar);
+    el.classList.remove("on"); setTimeout(() => { el.remove(); css.remove(); }, 320);
+  };
+  // "fica": o botão abre um ajuste do celular; o cartão espera a pessoa voltar e só some se a permissão foi dada
+  if (op.conferir) {
+    aoVoltar = async () => { if (document.visibilityState === "visible" && await op.conferir().catch(() => false)) sair(); };
+    document.addEventListener("visibilitychange", aoVoltar);
+  }
   el.querySelector(".nao").addEventListener("click", sair);
   el.querySelector(".sim").addEventListener("click", async () => {
-    const b = el.querySelector(".sim"); b.disabled = true; b.textContent = "Ativando…";
+    const b = el.querySelector(".sim"); b.disabled = true;
+    if (!op.fica) b.textContent = "Ativando…";
     try { await ativar(); } catch (e) { console.warn("[Notificações]", e?.message || e); }
+    if (op.fica) { b.disabled = false; return; }
     sair();
   });
 }

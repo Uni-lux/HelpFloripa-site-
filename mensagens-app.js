@@ -2249,8 +2249,32 @@ function pertoDoFim() {
   return el.scrollHeight - el.scrollTop - el.clientHeight < 160;
 }
 
+// "Grudado no fim" (como no WhatsApp): enquanto a pessoa está na última mensagem, a conversa continua no fim quando a
+// área muda de tamanho (teclado abrindo, faixa de sugestões, campo crescendo) e quando o conteúdo cresce depois de
+// desenhar (áudio medindo a onda, foto carregando, cartão de ligação/pedido lendo os dados). Antes a conferência era
+// "perto do fim" DEPOIS que o teclado já tinha encolhido a área (~300 px): falhava e a conversa ficava no meio, com o
+// botão de descer por cima das mensagens. Só deixa de grudar quando a PESSOA rola para cima (20/12/2026).
+let grudadoFim = true, topoAnteriorMsgs = 0;
+const distanciaFim = () => { const el = $("msgs"); return el.scrollHeight - el.scrollTop - el.clientHeight; };
+$("msgs").addEventListener("scroll", () => {
+  const el = $("msgs"), d = distanciaFim();
+  if (d < 40) grudadoFim = true;
+  else if (el.scrollTop < topoAnteriorMsgs - 2) grudadoFim = false; // subiu de propósito (o que cresce embaixo não dispara rolagem)
+  topoAnteriorMsgs = el.scrollTop;
+}, { passive: true });
+let tamanhoMsgs = null;
+try {
+  tamanhoMsgs = new ResizeObserver(() => {
+    if (!document.body.classList.contains("chat-aberto") && !ativa) return;
+    if (grudadoFim && distanciaFim() > 1) { const el = $("msgs"); el.scrollTop = el.scrollHeight; topoAnteriorMsgs = el.scrollTop; }
+    atualizarBotaoFim();
+  });
+  tamanhoMsgs.observe($("msgs"));
+} catch {}
+
 function irParaFim(suave = false) {
   const el = $("msgs");
+  grudadoFim = true;
   el.scrollTo({ top: el.scrollHeight, behavior: suave ? "smooth" : "auto" });
   novasAbaixo = 0;
   $("irFimQtd").textContent = "";
@@ -2338,7 +2362,7 @@ function pilulaReacoes(m) {
 
 function renderizarMensagens(chegouDoOutro) {
   const caixa = $("msgs");
-  const estavaPerto = pertoDoFim();
+  const estavaPerto = grudadoFim || pertoDoFim();
   const topoAntes = caixa.scrollTop;
   const desejados = [];
   const usados = new Set();
@@ -2405,15 +2429,18 @@ function renderizarMensagens(chegouDoOutro) {
   }
   while (atual) { const prox = atual.nextSibling; atual.remove(); atual = prox; }
   for (const chave of [...nosConversa.keys()]) if (!usados.has(chave)) nosConversa.delete(chave);
+  if (tamanhoMsgs) for (const no of desejados) tamanhoMsgs.observe(no); // o que crescer depois mantém o fim à vista
   atualizarChecks();
 
   if (voltarAoPonto != null) {
     caixa.scrollTop = caixa.scrollHeight - voltarAoPonto;
     voltarAoPonto = null;
+    grudadoFim = false;
   } else if (primeiraRender || estavaPerto || mensagens[mensagens.length - 1]?.remetenteId === eu.uid && mensagens[mensagens.length - 1]?.pendente) {
     irParaFim(false);
   } else {
     caixa.scrollTop = topoAntes;
+    grudadoFim = false;
     if (chegouDoOutro) {
       novasAbaixo++;
       $("irFimQtd").textContent = String(novasAbaixo);
@@ -2789,7 +2816,10 @@ $("msgs").addEventListener("scroll", () => {
   ultimoTopoMsgs = topo;
   if (!mexeu) return;
   let dia = null;
-  for (const d of caixa.querySelectorAll(".dia")) { if (d.offsetTop - 6 <= topo) dia = d; else break; }
+  // posição de cada dia medida a partir do topo da conversa (o offsetTop contava também o cabeçalho: o dia trocava
+  // ~80 px antes e mostrava "Hoje" em cima das mensagens de ontem)
+  const baseY = caixa.getBoundingClientRect().top;
+  for (const d of caixa.querySelectorAll(".dia")) { if (d.getBoundingClientRect().top - baseY - 6 <= 0) dia = d; else break; }
   clearTimeout(timerDiaFlutuante);
   if (!dia) { chip.classList.remove("on"); return; }
   chip.textContent = dia.textContent;
@@ -4256,7 +4286,7 @@ if (window.visualViewport) {
     const alt = Math.round(teclado ? vv.height : innerHeight);
     raiz.setProperty("--vv", alt + "px");
     if (teclado && (scrollY || vv.offsetTop)) scrollTo(0, 0);
-    if (teclado && document.activeElement?.id === "texto" && pertoDoFim()) irParaFim();
+    if (teclado && document.activeElement?.id === "texto" && (grudadoFim || pertoDoFim())) irParaFim();
     requestAnimationFrame(() => {
       const rod = $("rodapeConversa");
       if (!rod || rod.hidden || !document.body.classList.contains("chat-aberto")) return;
