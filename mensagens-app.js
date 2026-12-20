@@ -942,6 +942,9 @@ async function comprimirImagem(arquivo, maxLado, qualidade) {
 let fb = {};                 // funções do Firestore
 let eu = null;               // usuário logado
 let meuPerfil = {};
+let gravador = null, partes = [], descartar = false, timerGravacao = null;
+const grav = { modo: "", conv: null, stream: null, ctx: null, analisador: null, niveis: [], acumulado: 0, desde: 0,
+  previa: null, previaUrl: "", toque: null, raf: 0, amostra: 0 };
 let storageFns = null;       // funções do Storage (se ativo)
 let authMod = null;          // funções do Firebase Auth (para sair da conta)
 const perfis = new Map();
@@ -1884,6 +1887,7 @@ function pararOuvintes() {
 }
 
 async function abrirConversa(id, { historico = true } = {}) {
+  if (grav.modo && grav.conv !== id) pararGravacao(false);
   // Abriu a conversa: a notificação dela sai do celular (app do Android, Notificador.java).
   try { top.Capacitor?.Plugins?.HFNotif?.limpar?.({ tag: "conv-" + id }); } catch {}
   if (!id) return;
@@ -1955,6 +1959,7 @@ async function abrirConversa(id, { historico = true } = {}) {
 }
 
 function fecharConversa({ historico = true } = {}) {
+  if (grav.modo) pararGravacao(false);
   fecharMenu();
   fecharPainelEmoji();
   pararOuvintes();
@@ -4178,6 +4183,7 @@ async function enviar() {
   if ($("chipCorretor")) { $("chipCorretor").hidden = true; corretorDispensado = ""; clearTimeout(tCorretor); }
   if (emailPendente(eu)) { mostrarAvisoEmail(eu); toast(MSG_EMAIL); return; }
   if (gravador) { pararGravacao(true); return; }
+  if (ehMicVazio()) { iniciarGravacao("travado"); return; }
   const campo = $("texto");
   const texto = campo.value.trim();
   if ((!texto && !anexo && !cartaoPendente) || !ativa || enviando) return;
@@ -4312,11 +4318,16 @@ function ajustarAltura() {
   atualizarBotaoEnviar();
 }
 
+function ehMicVazio() { return $("btnEnviar").classList.contains("mic") && !gravador; }
 function atualizarBotaoEnviar() {
   const temConteudo = !!$("texto").value.trim() || !!anexo || !!cartaoPendente;
-  $("btnEnviar").setAttribute("aria-label", gravador ? "Enviar áudio" : "Enviar");
+  const mic = !temConteudo && !gravador && podeGravar();
+  $("btnEnviar").setAttribute("aria-label", gravador ? "Enviar áudio" : mic ? "Gravar mensagem de voz (segure para gravar)" : "Enviar");
   $("btnEnviar").classList.toggle("vazio", !temConteudo && !gravador);
-  $("btnAudio").hidden = !podeGravar();
+  $("btnEnviar").classList.toggle("mic", mic);
+  $("iconeEnviar")?.querySelector("use")?.setAttribute("href", mic || grav.modo === "segurando" ? "#i-mic" : "#i-enviar");
+  // o microfone agora fica no botão redondo (como no WhatsApp); o pequeno só aparece se o navegador não grava
+  $("btnAudio").hidden = true;
 }
 
 let ultimoDigitando = 0;
@@ -4380,76 +4391,223 @@ $("btnEnviar").addEventListener("click", () => enviar());
 ["pointerdown", "mousedown"].forEach((ev) => $("btnEnviar").addEventListener(ev, (e) => {
   if (document.activeElement === $("texto")) e.preventDefault();
 }));
-$("btnAudio").addEventListener("click", () => { if (!gravador) iniciarGravacao(); });
-
 // ======================================================
-// Áudio: com Storage vai como arquivo; sem Storage vai dentro da mensagem
+// Áudio (20/12/2026, pedido do dono: "como o WhatsApp, no estilo da Help Floripa"):
+// - com o campo vazio, o botão redondo vira microfone;
+// - SEGURAR grava e soltar envia; deslizar para a esquerda cancela; deslizar para cima trava (mãos livres);
+// - TOCAR (sem segurar) já começa travado, mais fácil para quem não consegue segurar;
+// - travado: lixeira, pausa, onda ao vivo e enviar; pausado: ouvir o que gravou antes de mandar e continuar.
+// Com Storage vai como arquivo; sem Storage vai dentro da mensagem (como antes). O áudio vai para a conversa em que
+// a gravação COMEÇOU (antes, trocar de conversa no meio mandava para a outra).
 // ======================================================
-let gravador = null, partes = [], inicioGravacao = 0, timerGravacao = null, descartar = false;
+const MIN_AUDIO_MS = 700, SEGURAR_MS = 280, CANCELAR_PX = 110, TRAVAR_PX = 70;
+const vibrar = (ms) => { try { navigator.userActivation?.hasBeenActive && navigator.vibrate?.(ms); } catch {} };
+const tempoGravado = () => grav.acumulado + (grav.modo && grav.modo !== "pausado" ? Date.now() - grav.desde : 0);
+const relogio = (ms) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 
-async function iniciarGravacao() {
+function pintarGravacao() {
+  const m = grav.modo, el = $("gravacao");
+  el.dataset.modo = m || "";
+  $("gravacao").hidden = !m; $("caixaTexto").hidden = !!m;
+  $("gravTrava").hidden = m !== "segurando";
+  $("gravPausa").hidden = !(m === "travado" || m === "pausado") || typeof gravador?.pause !== "function";
+  $("gravPausa").setAttribute("aria-label", m === "pausado" ? "Continuar gravando" : "Pausar gravação");
+  $("gravPausa").querySelector("use").setAttribute("href", m === "pausado" ? "#i-mic" : "#i-pausa");
+  $("gravOuvir").hidden = m !== "pausado";
+  $("cancelarGravacao").hidden = m === "segurando";
+  $("gravacaoDica").hidden = m !== "segurando";
+  $("btnEnviar").classList.toggle("gravando", m === "segurando");
+  atualizarBotaoEnviar();
+}
+
+function amostrar() {
+  if (!grav.analisador || grav.modo === "pausado") return;
+  const dados = new Uint8Array(grav.analisador.fftSize);
+  grav.analisador.getByteTimeDomainData(dados);
+  let soma = 0; for (const v of dados) { const x = (v - 128) / 128; soma += x * x; }
+  grav.niveis.push(Math.min(1, Math.sqrt(soma / dados.length) * 3.2));
+  if (grav.niveis.length > 3000) grav.niveis.splice(0, grav.niveis.length - 3000);
+}
+function desenharOnda() {
+  const cv = $("gravOnda"); if (!cv || cv.offsetParent === null) return;
+  const dpr = devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  const cor = getComputedStyle(cv).color, passo = 4, larg = 2.4, n = Math.floor(w / passo);
+  let lista = grav.niveis;
+  if (grav.modo === "pausado") { // tudo o que foi gravado, espremido na largura, com o que já tocou na prévia aceso
+    const out = []; for (let i = 0; i < n; i++) { const a = Math.floor(i * lista.length / n), b = Math.max(a + 1, Math.floor((i + 1) * lista.length / n)); let mx = 0; for (let j = a; j < b; j++) mx = Math.max(mx, lista[j] || 0); out.push(mx); }
+    lista = out;
+  } else lista = lista.slice(-n);
+  const tocado = grav.previa && grav.previa.duration ? grav.previa.currentTime / grav.previa.duration : 0;
+  const x0 = w - lista.length * passo;
+  lista.forEach((v, i) => {
+    const alt = Math.max(3, v * (h - 4));
+    g.globalAlpha = grav.modo === "pausado" ? (i / lista.length <= tocado && tocado > 0 ? 1 : .45) : .5 + v * .5;
+    g.fillStyle = cor;
+    const x = (grav.modo === "pausado" ? 0 : x0) + i * passo, y = (h - alt) / 2;
+    g.beginPath(); g.roundRect ? g.roundRect(x, y, larg, alt, 1.2) : g.rect(x, y, larg, alt); g.fill();
+  });
+  g.globalAlpha = 1;
+}
+function laco() {
+  grav.raf = 0; if (!grav.modo) return;
+  const agora = performance.now();
+  if (agora - grav.amostra > 70) { grav.amostra = agora; amostrar(); }
+  desenharOnda();
+  $("gravacaoTempo").textContent = relogio(grav.modo === "pausado" && grav.previa && !grav.previa.paused ? grav.previa.currentTime * 1000 : tempoGravado());
+  grav.raf = requestAnimationFrame(laco);
+}
+
+async function iniciarGravacao(modo = "travado") {
+  if (gravador || grav.modo) return;
+  if (!ativa) return;
+  if (emailPendente(eu)) { mostrarAvisoEmail(eu); toast(MSG_EMAIL); return; }
+  grav.conv = ativa.id;
+  let stream;
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    partes = [];
-    descartar = false;
-    try {
-      gravador = new MediaRecorder(stream, storageFns ? undefined : { audioBitsPerSecond: 16000 });
-    } catch {
-      gravador = new MediaRecorder(stream);
-    }
-    gravador.ondataavailable = (e) => { if (e.data.size) partes.push(e.data); };
-    gravador.onstop = async () => {
-      stream.getTracks().forEach((t) => t.stop());
-      const tipo = gravador.mimeType || "audio/webm";
-      gravador = null;
-      clearInterval(timerGravacao);
-      $("gravacao").hidden = true;
-      $("caixaTexto").hidden = false;
-      atualizarBotaoEnviar();
-      if (descartar || !partes.length || !ativa) return;
-      const blob = new Blob(partes, { type: tipo });
-      try {
-        toast("Enviando áudio...");
-        let url;
-        if (storageFns) {
-          url = await enviarParaStorage(blob, tipo.includes("ogg") ? "ogg" : tipo.includes("mp4") ? "m4a" : "webm");
-        } else {
-          url = await new Promise((ok, falha) => {
-            const leitor = new FileReader();
-            leitor.onload = () => ok(leitor.result);
-            leitor.onerror = () => falha(new Error("Não foi possível ler o áudio."));
-            leitor.readAsDataURL(blob);
-          });
-          if (url.length > 900000) throw new Error("Áudio longo demais. Grave até 2 minutos.");
-        }
-        await publicarMensagem(ativa.id, { remetenteId: eu.uid, texto: "", criadoEm: fb.serverTimestamp(), arquivoUrl: url, tipoArquivo: "audio", nomeArquivo: "audio" });
-        document.querySelectorAll(".toast").forEach((t) => t.remove());
-      } catch (e) {
-        console.error(e);
-        toast(e.message && !e.code ? e.message : "Não foi possível enviar o áudio.");
-      }
-    };
-    gravador.start();
-    inicioGravacao = Date.now();
-    $("caixaTexto").hidden = true;
-    $("gravacao").hidden = false;
-    $("gravacaoTempo").textContent = "0:00";
-    atualizarBotaoEnviar();
-    timerGravacao = setInterval(() => {
-      const s = Math.floor((Date.now() - inicioGravacao) / 1000);
-      $("gravacaoTempo").textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-      if (s >= LIMITE_AUDIO_SEG()) pararGravacao(true);
-    }, 250);
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
   } catch {
+    grav.conv = null; grav.toque = null;
     toast("Permita o uso do microfone para gravar áudio.");
+    return;
+  }
+  // A pessoa soltou o dedo enquanto o celular perguntava a permissão: começa travado (não perde o toque).
+  if (modo === "segurando" && !grav.toque) modo = "travado";
+  if (!ativa || ativa.id !== grav.conv) { stream.getTracks().forEach((t) => t.stop()); grav.conv = null; return; }
+  partes = []; descartar = false; grav.stream = stream; grav.niveis = []; grav.acumulado = 0; grav.desde = Date.now();
+  try { gravador = new MediaRecorder(stream, storageFns ? undefined : { audioBitsPerSecond: 16000 }); }
+  catch { gravador = new MediaRecorder(stream); }
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    grav.ctx = new AC(); grav.analisador = grav.ctx.createAnalyser(); grav.analisador.fftSize = 1024;
+    grav.ctx.createMediaStreamSource(stream).connect(grav.analisador);
+  } catch { grav.ctx = null; grav.analisador = null; }
+  const conversaId = grav.conv;
+  gravador.ondataavailable = (e) => { if (e.data.size) partes.push(e.data); };
+  gravador.onstop = () => terminarGravacao(conversaId, gravador?.mimeType || "audio/webm");
+  gravador.start(1000);
+  grav.modo = modo; vibrar(25);
+  pintarGravacao();
+  clearInterval(timerGravacao);
+  timerGravacao = setInterval(() => { if (grav.modo && grav.modo !== "pausado" && tempoGravado() >= LIMITE_AUDIO_SEG() * 1000) pararGravacao(true); }, 250);
+  if (!grav.raf) grav.raf = requestAnimationFrame(laco);
+}
+
+async function terminarGravacao(conversaId, tipo) {
+  const longo = grav.acumulado;
+  grav.stream?.getTracks().forEach((t) => t.stop());
+  try { grav.ctx?.close(); } catch {}
+  pararPrevia(); if (grav.previaUrl) { URL.revokeObjectURL(grav.previaUrl); grav.previaUrl = ""; }
+  clearInterval(timerGravacao); cancelAnimationFrame(grav.raf);
+  Object.assign(grav, { modo: "", conv: null, stream: null, ctx: null, analisador: null, raf: 0, toque: null, previa: null });
+  gravador = null;
+  $("gravacao").style.removeProperty("--arrasto");
+  pintarGravacao();
+  if (descartar || !partes.length) return;
+  if (longo < MIN_AUDIO_MS) { toast("Segure o microfone para gravar e solte para enviar."); return; }
+  const blob = new Blob(partes, { type: tipo });
+  try {
+    toast("Enviando áudio...");
+    let url;
+    if (storageFns) {
+      url = await enviarParaStorage(blob, tipo.includes("ogg") ? "ogg" : tipo.includes("mp4") ? "m4a" : "webm");
+    } else {
+      url = await new Promise((ok, falha) => {
+        const leitor = new FileReader();
+        leitor.onload = () => ok(leitor.result);
+        leitor.onerror = () => falha(new Error("Não foi possível ler o áudio."));
+        leitor.readAsDataURL(blob);
+      });
+      if (url.length > 900000) throw new Error("Áudio longo demais. Grave até 2 minutos.");
+    }
+    await publicarMensagem(conversaId, { remetenteId: eu.uid, texto: "", criadoEm: fb.serverTimestamp(), arquivoUrl: url, tipoArquivo: "audio", nomeArquivo: "audio" });
+    document.querySelectorAll(".toast").forEach((t) => t.remove());
+  } catch (e) {
+    console.error(e);
+    toast(e.message && !e.code ? e.message : "Não foi possível enviar o áudio.");
   }
 }
+
 function pararGravacao(enviarAudio) {
   if (!gravador) return;
+  if (grav.modo && grav.modo !== "pausado") grav.acumulado += Date.now() - grav.desde;
+  grav.modo = grav.modo === "pausado" ? "pausado" : grav.modo;
   descartar = !enviarAudio;
-  gravador.stop();
+  if (!enviarAudio) vibrar([20, 40, 20]);
+  try { gravador.state === "paused" && gravador.resume(); } catch {}
+  try { gravador.stop(); } catch { terminarGravacao(grav.conv, "audio/webm"); }
+}
+
+function pararPrevia() { try { grav.previa?.pause(); } catch {} $("gravOuvir")?.querySelector("use")?.setAttribute("href", "#i-play"); }
+function pausarOuContinuar() {
+  if (!gravador) return;
+  if (grav.modo === "travado") {
+    try { gravador.pause(); } catch { return; }
+    grav.acumulado += Date.now() - grav.desde; grav.modo = "pausado";
+    try { gravador.requestData(); } catch {}
+  } else if (grav.modo === "pausado") {
+    pararPrevia(); if (grav.previaUrl) { URL.revokeObjectURL(grav.previaUrl); grav.previaUrl = ""; } grav.previa = null;
+    try { gravador.resume(); } catch { return; }
+    grav.desde = Date.now(); grav.modo = "travado";
+  }
+  vibrar(15); pintarGravacao();
+}
+async function ouvirPrevia() {
+  if (grav.modo !== "pausado") return;
+  if (grav.previa && !grav.previa.paused) { pararPrevia(); return; }
+  if (!grav.previa) {
+    await new Promise((r) => setTimeout(r, 60)); // o pedaço do requestData chega logo depois da pausa
+    grav.previaUrl = URL.createObjectURL(new Blob(partes, { type: gravador?.mimeType || "audio/webm" }));
+    grav.previa = new Audio(grav.previaUrl);
+    grav.previa.addEventListener("ended", pararPrevia);
+  }
+  try { await grav.previa.play(); $("gravOuvir").querySelector("use").setAttribute("href", "#i-pausa"); }
+  catch { toast("Não foi possível tocar a prévia."); }
 }
 $("cancelarGravacao").addEventListener("click", () => pararGravacao(false));
+$("gravPausa").addEventListener("click", pausarOuContinuar);
+$("gravOuvir").addEventListener("click", ouvirPrevia);
+$("btnAudio").addEventListener("click", () => { if (!gravador) iniciarGravacao("travado"); });
+
+// Segurar o botão redondo (campo vazio = microfone).
+(() => {
+  const bt = $("btnEnviar");
+  const ehMic = () => bt.classList.contains("vazio") && podeGravar() && !grav.modo;
+  bt.addEventListener("pointerdown", (e) => {
+    if (e.button > 0 || !ehMic()) return;
+    e.preventDefault();
+    try { bt.setPointerCapture(e.pointerId); } catch {}
+    grav.toque = { id: e.pointerId, x: e.clientX, y: e.clientY, em: Date.now() };
+    grav.engolir = Date.now() + 1500; // o "click" que vem depois de soltar não pode enviar o áudio que acabou de começar
+    iniciarGravacao("segurando");
+  });
+  bt.addEventListener("pointermove", (e) => {
+    const t = grav.toque; if (!t || t.id !== e.pointerId || grav.modo !== "segurando") return;
+    const dx = Math.min(0, e.clientX - t.x), dy = Math.min(0, e.clientY - t.y);
+    $("gravacao").style.setProperty("--arrasto", `${Math.max(-CANCELAR_PX, dx)}px`);
+    $("gravTrava").style.setProperty("--subida", `${Math.max(-TRAVAR_PX, dy)}px`);
+    $("gravTrava").classList.toggle("quase", -dy > TRAVAR_PX * .6);
+    if (-dx >= CANCELAR_PX) { grav.toque = null; pararGravacao(false); }
+    else if (-dy >= TRAVAR_PX) { grav.toque = null; grav.modo = "travado"; vibrar(20); $("gravacao").style.removeProperty("--arrasto"); pintarGravacao(); }
+  });
+  const soltar = (e) => {
+    const t = grav.toque; if (!t || t.id !== e.pointerId) return;
+    grav.toque = null;
+    $("gravTrava").style.removeProperty("--subida"); $("gravTrava").classList.remove("quase");
+    if (grav.modo !== "segurando") return; // ainda pedindo a permissão: o iniciar decide (vira travado)
+    if (e.type === "pointercancel" || Date.now() - t.em < SEGURAR_MS) { grav.modo = "travado"; $("gravacao").style.removeProperty("--arrasto"); pintarGravacao(); return; }
+    pararGravacao(true);
+  };
+  bt.addEventListener("pointerup", soltar);
+  bt.addEventListener("pointercancel", soltar);
+  bt.addEventListener("click", (e) => {
+    if (grav.toque || grav.modo === "segurando" || (grav.engolir && Date.now() < grav.engolir)) { grav.engolir = 0; e.stopImmediatePropagation(); }
+  }, true);
+  bt.addEventListener("contextmenu", (e) => { if (grav.modo) e.preventDefault(); });
+})();
+// Saiu da conversa (ou a página sumiu segurando): grava travado não se perde; trocar de conversa descarta.
+document.addEventListener("visibilitychange", () => { if (document.hidden && grav.modo === "segurando") { grav.toque = null; grav.modo = "travado"; pintarGravacao(); } });
 
 // ======================================================
 // Pesquisa dentro da conversa

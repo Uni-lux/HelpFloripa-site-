@@ -10,7 +10,10 @@ initializeApp({ projectId: "demo-hf" }); const db = getFirestore();
 const CONV = [U.ana, U.bruno].sort().join("_");
 const col = db.collection(`conversas/${CONV}/mensagens`);
 for (const d of (await col.get()).docs) await d.ref.delete();
-const ontem = Date.now() - 26 * 3600e3, hoje = Date.now() - 2 * 3600e3;
+// "hoje" = começo do dia (fuso do navegador) + 1 min, ou 2 h atrás se já passou disso; "ontem" = 24 h antes (de madrugada,
+// 2 h atrás ainda era ontem e o teste falhava pela hora do relógio).
+process.env.TZ = "America/Sao_Paulo"; const inicioDia = new Date(); inicioDia.setHours(0, 1, 0, 0);
+const hoje = Math.max(inicioDia.getTime(), Date.now() - 2 * 3600e3), ontem = hoje - 24 * 3600e3;
 for (let i = 0; i < 14; i++) await col.add({ remetenteId: i % 2 ? U.ana : U.bruno, texto: `ontem ${i}`, criadoEm: Timestamp.fromMillis(ontem + i * 60e3) });
 await col.add({ remetenteId: U.bruno, texto: "", cartao: { tipo: "chamada", modo: "audio", resultado: "perdida", duracao: 0 }, criadoEm: Timestamp.fromMillis(ontem + 20 * 60e3) });
 for (let i = 0; i < 14; i++) await col.add({ remetenteId: i % 2 ? U.ana : U.bruno, texto: `hoje ${i}`, criadoEm: Timestamp.fromMillis(hoje + i * 60e3) });

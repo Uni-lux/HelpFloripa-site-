@@ -54,7 +54,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="mensagens.css?v=47" />
+  <link rel="stylesheet" href="mensagens.css?v=48" />
   <script type="module" src="firebase.js"></script>
   <script type="module" src="auth-guard.js"></script>
 </head>
@@ -293,15 +293,19 @@
               <input type="file" id="inputCamera" accept="image/*" capture="environment" hidden />
               <input type="file" id="inputFigurinha" accept="image/*" hidden />
               <input type="file" id="inputFigCamera" accept="image/*" capture="user" hidden />
-              <textarea id="texto" rows="1" maxlength="4000" placeholder="Mensagem" aria-label="Mensagem"></textarea>
+              <textarea id="texto" rows="1" maxlength="4000" placeholder="Mensagem" aria-label="Mensagem" spellcheck="true" autocorrect="on" autocapitalize="sentences" inputmode="text" enterkeyhint="enter" lang="pt-BR"></textarea>
               <button type="button" class="icon-btn" id="btnAnexar" aria-label="Anexar foto" title="Anexar"><svg class="i"><use href="#i-clipe"/></svg></button>
               <button type="button" class="icon-btn" id="btnAudio" aria-label="Gravar mensagem de voz" title="Gravar áudio"><svg class="i"><use href="#i-mic"/></svg></button>
             </div>
             <div class="gravacao" id="gravacao" hidden>
-              <span class="ponto"></span><span class="tempo" id="gravacaoTempo">0:00</span>
-              <small class="grav-dica" id="gravacaoDica">Toque na seta para enviar</small>
-              <button type="button" class="icon-btn" id="cancelarGravacao" aria-label="Descartar áudio"><svg class="i"><use href="#i-lixo"/></svg></button>
+              <button type="button" class="icon-btn grav-lixo" id="cancelarGravacao" aria-label="Descartar áudio"><svg class="i"><use href="#i-lixo"/></svg></button>
+              <span class="grav-rec"><span class="ponto"></span><span class="tempo" id="gravacaoTempo">0:00</span></span>
+              <button type="button" class="icon-btn grav-ouvir" id="gravOuvir" aria-label="Ouvir o que foi gravado" hidden><svg class="i"><use href="#i-play"/></svg></button>
+              <canvas class="grav-onda" id="gravOnda" aria-hidden="true"></canvas>
+              <span class="grav-dica" id="gravacaoDica"><svg class="i" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Deslize para cancelar</span>
+              <button type="button" class="icon-btn grav-pausa" id="gravPausa" aria-label="Pausar gravação" hidden><svg class="i"><use href="#i-pausa"/></svg></button>
             </div>
+            <div class="grav-trava" id="gravTrava" hidden aria-hidden="true"><svg class="i"><use href="#i-cadeado"/></svg><svg class="i seta" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
             <button type="button" class="btn-enviar" id="btnEnviar" aria-label="Enviar"><svg class="i" id="iconeEnviar"><use href="#i-enviar"/></svg></button>
           </div>
           <!-- Emojis e figurinhas (emojis.js + figurinhas.js) -->
@@ -576,6 +580,6 @@
     <img id="visualizadorImg" alt="Imagem da conversa" />
   </div>
 
-  <script type="module" src="mensagens-app.js?v=123"></script>
+  <script type="module" src="mensagens-app.js?v=124"></script>
 </body>
 </html>
