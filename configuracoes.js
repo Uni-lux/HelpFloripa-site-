@@ -4,7 +4,7 @@
 // contas bloqueadas e restritas, sair e excluir a conta.
 // =====================================================
 import { avisoHF } from "./confirmar.js?v=7";
-import { CATEGORIAS_PUSH, pushDisponivel, precisaInstalar, estadoPush, ativarPush, desativarPush, salvarPrefPush, enviarTeste, ehApp } from "./push.js?v=12";
+import { CATEGORIAS_PUSH, pushDisponivel, precisaInstalar, estadoPush, ativarPush, desativarPush, salvarPrefPush, enviarTeste, ehApp, telaCheiaLiberada, abrirAjusteTelaCheia } from "./push.js?v=13";
 import {
   $, pintarAvatar, toast, erroAmigavel, abrirFolha, fecharFolha, abrirLista, config, salvarConfig, aplicarTema,
   fb, authFns, eu, refUsuario, dados, perfis, meusBloqueios, restritos, obterPerfil, linhaPessoa,
@@ -281,8 +281,13 @@ function pintarPush() {
   const n = (dados.pushTokens || []).length;
   $("pushAparelhos").textContent = n ? `Ligadas em ${n} ${n === 1 ? "aparelho" : "aparelhos"} (${(dados.pushTokens || []).map((x) => x.app).filter(Boolean).slice(0, 5).join(", ")}). As escolhas acima valem para todos.` : "Ligue em cada aparelho em que você quer receber (celular, computador).";
   $("pushTeste").disabled = !ligado;
+  pintarTelaCheia();
   pintarConfig();
 }
+// Android 14+: aviso para permitir a ligação em tela cheia (some quando a pessoa volta do ajuste com a permissão dada)
+function pintarTelaCheia() { telaCheiaLiberada().then((v) => { $("pushTelaCheia").hidden = v !== false; }).catch(() => {}); }
+$("pushTelaCheia").addEventListener("click", () => abrirAjusteTelaCheia());
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && !$("pushTelaCheia").hidden) pintarTelaCheia(); });
 $("cfgNotifNavegador").addEventListener("click", () => { pintarPush(); abrirFolha("folhaPush"); });
 // Armazenamento e dados: o que está guardado no aparelho para funcionar sem internet (dados-aparelho.js).
 {

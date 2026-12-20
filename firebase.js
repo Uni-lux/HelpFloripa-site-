@@ -163,9 +163,9 @@ onAuthStateChanged(auth, async (u) => {
   // Presença ("online agora"): a cada 4 min com a página à vista (presenca.js; respeita quem escondeu).
   import("./presenca.js?v=1").then((m) => m.ligarPresenca(db, u.uid)).catch((e) => console.warn("[Presença]", e?.message || e));
   // App do Android (Play Store): tocar numa notificação abre a página dela (push.js; só existe dentro do app).
-  try { if ((window.top || window).Capacitor?.isNativePlatform?.()) import("./push.js?v=12").then((m) => m.ligarToqueApp()).catch(() => {}); } catch {}
+  try { if ((window.top || window).Capacitor?.isNativePlatform?.()) import("./push.js?v=13").then((m) => m.ligarToqueApp()).catch(() => {}); } catch {}
   // Número no ícone do app (push.js): abrir qualquer página tira o número e as notificações já vistas.
-  if (window.top === window) import("./push.js?v=12").then(async (m) => m.ligarContador({ ...(await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js")), db }, u.uid, null)).catch(() => {});
+  if (window.top === window) import("./push.js?v=13").then(async (m) => m.ligarContador({ ...(await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js")), db }, u.uid, null)).catch(() => {});
   // Bloqueio de print (protecao.js) que ficou ligado da página anterior: desliga ao abrir uma página nova no app.
   try {
     const st = window.__hfTela;
@@ -216,7 +216,7 @@ onAuthStateChanged(auth, async (u) => {
       await gu.devolverVencidos(fbx, u.uid).catch(() => {});
     }).catch(() => {});
     // Notificações com o app fechado (push.js): o endereço do aparelho pode mudar; renova 1×/dia se estiver ligado.
-    import("./push.js?v=12").then(async (m) => {
+    import("./push.js?v=13").then(async (m) => {
       const fbp = { ...(await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js")), db };
       m.ligarContador(fbp, u.uid, d); // número no ícone do app: abrir zera
       await m.renovarPush(fbp, u.uid, d);

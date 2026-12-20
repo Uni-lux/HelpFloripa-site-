@@ -35,7 +35,7 @@
   <link rel="stylesheet" href="rede.css?v=136" />
   <script type="module" src="firebase.js"></script>
   <script type="module" src="auth-guard.js"></script>
-  <script type="module" src="configuracoes.js?v=235"></script>
+  <script type="module" src="configuracoes.js?v=236"></script>
 </head>
 <body>
   <header class="topo topo-app">
@@ -212,6 +212,7 @@
         <div class="end-aviso" id="pushAviso" hidden><svg class="i"><use href="#i-alerta"/></svg><span id="pushAvisoTxt"></span></div>
         <label class="cfg-item push-este"><svg class="i"><use href="#i-sino"/></svg><span class="txt">Neste aparelho<small id="pushEsteTxt"></small></span><span class="switch"><input type="checkbox" id="pushEste" /><span></span></span></label>
         <h3 class="push-h">O que avisar</h3>
+        <button type="button" class="cfg-item" id="pushTelaCheia" hidden><svg class="i"><use href="#i-alerta"/></svg><span class="txt">Ligações em tela cheia<small>Não permitido no Android · toque para permitir que a ligação apareça com o celular bloqueado</small></span></button>
         <div id="pushCats"></div>
         <p class="push-nota" id="pushAparelhos"></p>
       </div>
