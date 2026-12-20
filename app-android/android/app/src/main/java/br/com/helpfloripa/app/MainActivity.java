@@ -42,7 +42,12 @@ import androidx.core.splashscreen.SplashScreen;
 public class MainActivity extends BridgeActivity {
     /** O app está na frente (a notificação de mensagem/ligação fica com o site, que já mostra e toca). */
     static volatile boolean naFrente = false;
+    /** Conversa aberta e à vista no Mensagens (o site avisa pelo HFNotif.conversa). */
+    static volatile String conversaAberta = "";
     static final String EXTRA_URL = "hf_url", EXTRA_CHAMADA = "hf_chamada";
+    static final String PREFS_SESSAO = "hf_sessao";
+    /** O site já pintou a 1ª página (segura a abertura do sistema, só com o fundo, até lá). */
+    private volatile boolean carregou = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -53,7 +58,13 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(AudioLigacaoPlugin.class);
         registerPlugin(HFNotifPlugin.class);
         // Abertura do sistema só com o fundo preto/branco (styles.xml); depois entra a nossa (Abertura.java).
-        SplashScreen.installSplashScreen(this);
+        SplashScreen abertSistema = SplashScreen.installSplashScreen(this);
+        // Abertura animada só para quem NÃO está entrado (vai para o login/cadastro) e nunca ao vir de uma notificação
+        // ou ligação (20/12/2026, pedido do dono). Entrado: fica só o fundo do sistema até a página aparecer (máx. 2,5 s).
+        final boolean semAnimacao = getSharedPreferences(PREFS_SESSAO, MODE_PRIVATE).getBoolean("logado", false)
+            || (getIntent() != null && (getIntent().hasExtra(EXTRA_URL) || getIntent().hasExtra(EXTRA_CHAMADA)));
+        final long t0 = android.os.SystemClock.uptimeMillis();
+        if (semAnimacao) abertSistema.setKeepOnScreenCondition(() -> !carregou && android.os.SystemClock.uptimeMillis() - t0 < 2500);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         recuarDasBarras();
@@ -62,7 +73,7 @@ public class MainActivity extends BridgeActivity {
         ligarErros();
         ligarTelaCheia();
         // Abertura animada: só na 1ª vez (não ao girar a tela nem quando o app volta do fundo).
-        if (savedInstanceState == null) abertura = Abertura.mostrar(this, BarrasPlugin.fundo(getWindow()));
+        if (savedInstanceState == null && !semAnimacao) abertura = Abertura.mostrar(this, BarrasPlugin.fundo(getWindow()));
         // Reserva: window.HFNativo (o Android só entrega numa página carregada depois; o plugin acima vale desde a 1ª).
         getBridge().getWebView().addJavascriptInterface(new PonteHelpFloripa(), "HFNativo");
         Notificador.criarCanais(this);
@@ -185,6 +196,7 @@ public class MainActivity extends BridgeActivity {
 
     /** Site carregado (ou a tela sem internet): a abertura pode sair. */
     private void siteCarregou() {
+        carregou = true;
         if (abertura == null) return;
         Abertura a = abertura;
         abertura = null;

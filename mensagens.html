@@ -293,7 +293,7 @@
               <input type="file" id="inputCamera" accept="image/*" capture="environment" hidden />
               <input type="file" id="inputFigurinha" accept="image/*" hidden />
               <input type="file" id="inputFigCamera" accept="image/*" capture="user" hidden />
-              <textarea id="texto" rows="1" maxlength="4000" placeholder="Mensagem" aria-label="Mensagem" spellcheck="true" autocorrect="on" autocapitalize="sentences" inputmode="text" enterkeyhint="enter" lang="pt-BR"></textarea>
+              <textarea id="texto" name="mensagem" rows="1" maxlength="4000" placeholder="Mensagem" aria-label="Mensagem" spellcheck="true" autocorrect="on" autocomplete="on" autocapitalize="sentences" lang="pt-BR"></textarea>
               <button type="button" class="icon-btn" id="btnAnexar" aria-label="Anexar foto" title="Anexar"><svg class="i"><use href="#i-clipe"/></svg></button>
               <button type="button" class="icon-btn" id="btnAudio" aria-label="Gravar mensagem de voz" title="Gravar áudio"><svg class="i"><use href="#i-mic"/></svg></button>
             </div>
@@ -580,6 +580,6 @@
     <img id="visualizadorImg" alt="Imagem da conversa" />
   </div>
 
-  <script type="module" src="mensagens-app.js?v=124"></script>
+  <script type="module" src="mensagens-app.js?v=125"></script>
 </body>
 </html>

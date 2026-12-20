@@ -25,6 +25,24 @@ public class HFNotifPlugin extends Plugin {
         call.resolve();
     }
 
+    /** Conversa aberta e à vista no Mensagens ("" = nenhuma): só dela a notificação não aparece (HFMensageiro). */
+    @PluginMethod
+    public void conversa(PluginCall call) {
+        String id = call.getString("id", "");
+        MainActivity.conversaAberta = id == null ? "" : id;
+        if (!MainActivity.conversaAberta.isEmpty()) Notificador.tirar(getContext(), "conv-" + MainActivity.conversaAberta);
+        call.resolve();
+    }
+
+    /** Alguém entrou ou saiu da conta (firebase.js): entrado, o app abre sem a abertura animada (MainActivity). */
+    @PluginMethod
+    public void sessao(PluginCall call) {
+        boolean logado = Boolean.TRUE.equals(call.getBoolean("logado", false));
+        getContext().getSharedPreferences(MainActivity.PREFS_SESSAO, android.content.Context.MODE_PRIVATE)
+            .edit().putBoolean("logado", logado).apply();
+        call.resolve();
+    }
+
     @PluginMethod
     public void estado(PluginCall call) {
         JSObject r = new JSObject();

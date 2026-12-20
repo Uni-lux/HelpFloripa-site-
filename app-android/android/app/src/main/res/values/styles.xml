@@ -25,4 +25,11 @@
         <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
         <item name="android:windowBackground">@color/abertura_fundo</item>
     </style>
+
+    <!-- Tela de ligação recebida (ChamadaActivity, 20/12/2026): escura, sem barra de título, abre sem animação. -->
+    <style name="AppTheme.Chamada" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
 </resources>
