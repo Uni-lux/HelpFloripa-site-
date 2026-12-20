@@ -1793,3 +1793,51 @@ html:has(> body.com-barra), body.com-barra { overflow-x: clip; }
    gerado por scripts/arte/gerar-notas-avatar.py). */
 .notas-av, :root[data-theme="light"] .notas-av { background: #0a4a63 url("notas-avatar.webp?v=1") center / cover no-repeat; box-shadow: none; }
 .notas-av .i { display: none; }
+
+/* ===== "Lida" que se vê (20/12/2026, pedido do dono): o azul do ✓✓ sumia no balão azul e no áudio. Agora lida e áudio
+   ouvido ficam VERDE-MENTA (enviada/entregue continuam neutros), que contrasta com o azul nos dois temas. ===== */
+:root { --read: #3ee89e; }
+:root[data-theme="light"] { --read: #0a9461; }
+.bolha .meta .check.lida, .minha .bolha .meta .check.lida, .minha .bolha.cartao-msg .meta .check.lida,
+:root[data-theme="dark"] .minha .bolha .meta .check.lida { color: var(--read); opacity: 1; filter: none; }
+:root[data-theme="dark"] .minha .bolha .meta .check.lida svg { filter: drop-shadow(0 0 3px rgba(62, 232, 158, .45)); }
+.bolha.midia.so-midia .meta .check.lida { color: #5ff5b4; }
+.check.lida svg { stroke-width: 2.4; }
+.bolha.audio-ouvido .hf-audio.wa .hf-audio-mic,
+:root[data-theme="dark"] .minha .bolha.audio-ouvido .hf-audio.wa .hf-audio-mic { color: var(--read); }
+
+/* ===== Gravação de áudio (20/12/2026): segurar grava, ← cancela, ↑ trava; travado = lixeira, pausa, onda e enviar ===== */
+.composer { position: relative; }
+.btn-enviar.mic { background: linear-gradient(145deg, #12b8f3, #0a86c4); color: #fff; box-shadow: 0 3px 12px rgba(0, 150, 220, .35); }
+.btn-enviar.gravando { transform: scale(1.32); background: linear-gradient(145deg, #ff5a6a, #e0263d); box-shadow: 0 0 0 8px rgba(255, 70, 90, .18), 0 6px 18px rgba(224, 38, 61, .4); transition: transform .18s cubic-bezier(.2, .9, .3, 1.3); touch-action: none; }
+.btn-enviar.mic, .btn-enviar.gravando { touch-action: none; }
+.btn-enviar { touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.gravacao { gap: 8px; padding: 0 6px 0 6px; overflow: hidden; position: relative;
+  background: color-mix(in srgb, var(--accent) 7%, var(--input)); border-color: color-mix(in srgb, var(--accent) 28%, var(--line)); }
+.gravacao .grav-rec { display: inline-flex; align-items: center; gap: 7px; padding: 0 4px 0 8px; flex-shrink: 0; }
+.gravacao .ponto { width: 9px; height: 9px; box-shadow: 0 0 0 0 rgba(255, 70, 90, .6); animation: grav-pulso 1.4s infinite; }
+.gravacao[data-modo="pausado"] .ponto { animation: none; background: var(--muted); box-shadow: none; }
+.gravacao .tempo { font-size: 15px; min-width: 38px; }
+.gravacao .grav-onda { flex: 1; min-width: 40px; height: 28px; color: var(--accent); display: block; }
+.gravacao[data-modo="segurando"] .grav-onda { display: none; }
+.gravacao .grav-dica { flex: 1; display: inline-flex; align-items: center; justify-content: flex-end; gap: 2px; color: var(--muted);
+  font-size: 13px; white-space: nowrap; transform: translateX(var(--arrasto, 0px)); opacity: calc(1 + var(--arrasto-n, 0));
+  animation: grav-dica 1.6s ease-in-out infinite; padding-right: 6px; }
+.gravacao .grav-dica[hidden] { display: none; }
+.gravacao .grav-dica svg { width: 16px; height: 16px; }
+.gravacao .grav-lixo { color: var(--danger); flex-shrink: 0; }
+.gravacao .grav-pausa, .gravacao .grav-ouvir { flex-shrink: 0; color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); border-radius: 50%; width: 36px; height: 36px; }
+.gravacao .grav-pausa { color: var(--danger); }
+.gravacao[data-modo="pausado"] .grav-pausa { color: #ff4d5e; }
+.gravacao .grav-ouvir { color: var(--accent); }
+.grav-trava { position: absolute; right: 6px; bottom: 74px; width: 38px; padding: 10px 0 8px; border-radius: 19px; display: flex; flex-direction: column;
+  align-items: center; gap: 4px; color: var(--muted); background: var(--panel); border: 1px solid var(--line);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .28); transform: translateY(var(--subida, 0px)); z-index: 5; animation: grav-sobe .22s ease-out; }
+.grav-trava[hidden] { display: none; }
+.grav-trava svg { width: 18px; height: 18px; }
+.grav-trava .seta { animation: grav-seta 1.2s ease-in-out infinite; }
+.grav-trava.quase { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); }
+@keyframes grav-pulso { 0% { box-shadow: 0 0 0 0 rgba(255, 70, 90, .55); } 70% { box-shadow: 0 0 0 7px rgba(255, 70, 90, 0); } 100% { box-shadow: 0 0 0 0 rgba(255, 70, 90, 0); } }
+@keyframes grav-dica { 50% { opacity: .55; } }
+@keyframes grav-seta { 50% { transform: translateY(-3px); } }
+@keyframes grav-sobe { from { opacity: 0; transform: translateY(14px); } }
