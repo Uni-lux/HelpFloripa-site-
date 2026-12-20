@@ -3957,6 +3957,15 @@ chat da equipe).
   login só "Help Floripa" (era "· Entrar ou criar conta"), títulos curtos em Criar conta e Anuncie seu negócio, e links internos
   no rodapé do login (Criar conta, Esqueceu a senha?, Anunciar, Ajuda, Contato, Segurança, Sobre, Termos, Privacidade). O bloco
   "Instalar" aparece quando o app estiver na Google Play. Falta ele: Search Console → pedir nova indexação do login.html e do `/`.
+**PARA O PRÓXIMO CHAT (20/12/2026, fim do chat):** PR #315 (teclado, "lida" verde, gravação de áudio) mesclado; PR #316
+(login "Help Floripa" + links para os atalhos do Google) aberto. **Próximo (uma coisa de cada vez, pedido dele): aba Chamadas**
+(mensagens-app.js). Causas: `renderizarChamadas` grava `gravarCfgCham({ visto: Date.now() })` a CADA desenho (tocar em
+"Perdidas" zera os números) e o `visto` só existe no aparelho (`hf-chamadas-<uid>`: app novo/outro celular = todas as perdidas
+antigas contam como novas). Correção já pensada (não commitada, refazer): `NOVA_MAX_MS` 3 dias e `vistoChamadas()` = maior entre
+o do aparelho e `agora − 3 dias`; `vistoVisita` congelado ao ENTRAR na aba (zerado no `trocarModo`), e só então
+`marcarChamadasVistas()` (aparelho + `usuarios.chamadasVisto`, sem regra nova: usuarios é livre para o dono); `perdidasNovas` e
+`renderizarChamadas` usam `vistoVisita`; no `daConta` da conta, `chamadasVisto` maior que o do aparelho entra no aparelho.
+Teste novo: perdida de 2 semanas não conta, filtro Perdidas não zera, outro aparelho já vem visto.
 **ONDE PARAMOS (19/12/2026, depois do PR #308):** PRs #305 (entrar com @usuário ou celular), #306 (páginas
 guardadas no aparelho pelo `app-versoes.json`), #307 (mensagens baixadas em segundo plano) e #308 (menu/Configurações sem
 internet + "Armazenamento e dados") mesclados. **Falta ele:** conferir no celular (Armazenamento e dados = "Tudo guardado
