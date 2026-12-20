@@ -3935,6 +3935,12 @@ chat da equipe).
   com a permissão (`visibilitychange`); "Agora não" = 3 dias, no máximo 3 vezes (`hf-telacheia-convite-<uid>`). `cartaoConvite`
   aceita `op` {titulo, texto, botao, rotulo, icone, fica, conferir}. Configurações › Notificações no celular: `#pushTelaCheia`
   só no app e sem a permissão. Navegador, app antigo e Android < 14 não veem nada. Teste `t-tela-cheia.mjs` (17).
+- **Conversa grudada no fim (20/12/2026, mesmo PR da tela cheia, sem regra nova):** prints dele (teclado abrindo deixava a
+  conversa no meio com o ⌄ por cima). mensagens-app.js `grudadoFim`: fica true enquanto a pessoa está na última mensagem
+  (distância < 40) e só vira false quando ELA rola para cima (scrollTop diminui) ou num ponto guardado (anteriores, busca);
+  `ResizeObserver` na `#msgs` e em cada linha desenhada (teclado, campo crescendo, áudio/foto/cartão que cresce) leva ao fim
+  e atualiza o botão. Etiqueta do dia mede pela caixa (getBoundingClientRect; offsetTop contava o cabeçalho). Teste
+  `t-chat-fim.mjs` (9; o código antigo falha em 3).
 **ONDE PARAMOS (19/12/2026, depois do PR #308):** PRs #305 (entrar com @usuário ou celular), #306 (páginas
 guardadas no aparelho pelo `app-versoes.json`), #307 (mensagens baixadas em segundo plano) e #308 (menu/Configurações sem
 internet + "Armazenamento e dados") mesclados. **Falta ele:** conferir no celular (Armazenamento e dados = "Tudo guardado
