@@ -104,11 +104,25 @@ window.__hfReconectar = (motivo = "") => {
     .finally(() => { reconectando = null; });
   return reconectando;
 };
-try { navigator.connection?.addEventListener?.("change", () => setTimeout(() => window.__hfReconectar("troca de rede"), 800)); } catch {}
+// Só quando o TIPO de rede muda (Wi-Fi ↔ dados móveis). O evento "change" também vem quando só a velocidade estimada
+// muda — com Wi-Fi instável, várias vezes por minuto — e cada religada travava as mensagens por um instante (20/12/2026,
+// "as mensagens tão com lags"). Sem o tipo (navegador que não informa), não religa por aqui.
+try {
+  const con = navigator.connection;
+  let tipoRede = con?.type || "";
+  con?.addEventListener?.("change", () => {
+    const t = con.type || "";
+    if (!t || t === tipoRede) return;
+    tipoRede = t;
+    setTimeout(() => window.__hfReconectar("troca de rede"), 800);
+  });
+} catch {}
+// Voltou ao app depois de 3 min ou mais no fundo (o Android costuma ter derrubado a conexão sem avisar). Antes eram
+// 45 s: qualquer olhada em outro app religava tudo e atrasava as primeiras mensagens.
 let escondidaDesde = 0;
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) { escondidaDesde = Date.now(); return; }
-  if (escondidaDesde && Date.now() - escondidaDesde > 45000) window.__hfReconectar("voltou ao app");
+  if (escondidaDesde && Date.now() - escondidaDesde > 180000) window.__hfReconectar("voltou ao app");
   escondidaDesde = 0;
 });
 console.info("[Firebase] Inicializado com sucesso:", app.name, firebaseConfig.projectId);
@@ -182,9 +196,15 @@ onAuthStateChanged(auth, async (u) => {
   if (await barrarSemEmail(u, pagina)) { anotarEmail(u); return; }
   const emailAnotado = anotarEmail(u);
   if (PAGINAS_LIVRES.includes(pagina)) return;
+  // Página da ligação (ligacao.html, aberta pelo "Atender" da notificação do app): só a chamada. Nada de janelas por
+  // cima (avisos, convite das notificações, "complete sua cidade") nem leituras que disputam a internet com a ligação.
+  if (pagina === "ligacao.html") {
+    import("./chamadas.js?v=22").then((m) => m.ouvirChamadas(u.uid)).catch((e) => console.warn("[Chamadas]", e?.message || e));
+    return;
+  }
   avisosDaEquipe(u);
   // Ligações de voz e vídeo: a tela de chamada aparece em qualquer página quando alguém liga (chamadas.js).
-  import("./chamadas.js?v=21").then((m) => m.ouvirChamadas(u.uid)).catch((e) => console.warn("[Chamadas]", e?.message || e));
+  import("./chamadas.js?v=22").then((m) => m.ouvirChamadas(u.uid)).catch((e) => console.warn("[Chamadas]", e?.message || e));
   // Presença ("online agora"): a cada 4 min com a página à vista (presenca.js; respeita quem escondeu).
   import("./presenca.js?v=1").then((m) => m.ligarPresenca(db, u.uid)).catch((e) => console.warn("[Presença]", e?.message || e));
   // App do Android (Play Store): tocar numa notificação abre a página dela (push.js; só existe dentro do app).

@@ -42,7 +42,7 @@ import java.util.Map;
  * Aparece na hora, por cima da tela de bloqueio (notificação em tela cheia) ou ao tocar na notificação da ligação:
  * foto de quem liga com ondas em volta, nome, "Chamada de voz/vídeo do Help Floripa" e três botões:
  *   Recusar (vermelho) · Atender (verde: deslizar para cima, ou dois toques) · Mensagem (recusa e abre a conversa).
- * Atender abre o app direto na conversa com ?atender=ID (o site atende sozinho, sem a abertura animada).
+ * Atender abre o app direto na página da ligação (ligacao.html?atender=ID: atende sozinha e, no fim, vai para a conversa).
  * Some sozinha quando a ligação para (chamada_fim / chamada_perdida, HFMensageiro) ou depois de 45 s.
  * Tudo desenhado quadro a quadro pelo relógio (anda também com as animações do celular desligadas).
  */
@@ -247,7 +247,7 @@ public class ChamadaActivity extends Activity implements Choreographer.FrameCall
         Intent i = new Intent(this, MainActivity.class);
         i.setAction("hf.ATENDER." + id);
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        i.putExtra(MainActivity.EXTRA_URL, "mensagens.html?conversa=" + conversa() + "&atender=" + id);
+        i.putExtra(MainActivity.EXTRA_URL, Notificador.urlAtender(id, conversa()));
         i.putExtra(MainActivity.EXTRA_CHAMADA, id);
         // Atender com a tela bloqueada: o app abre por cima (MainActivity.setShowWhenLocked); o resto pede desbloqueio.
         startActivity(i);

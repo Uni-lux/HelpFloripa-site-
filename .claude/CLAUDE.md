@@ -3968,6 +3968,25 @@ chat da equipe).
   conta e restritos). Wi-Fi com escuta presa: `window.__hfReconectar` (firebase.js: troca de rede, volta ao app depois de
   45 s) e vigia da conversa aberta (`conferirConversa`, 30 s, 1 leitura; servidor mais novo que a escuta ou sem resposta =
   religa). Teste `t-conexao-presa.mjs`.
+- **Ligação rápida, sem bipe trocado, e o fim dos "lags" (21/12/2026, PR depois do #318, sem regra nova; deploy de
+  `functions:ligacao,functions:pushChamada` + APK novo):** vídeos dele (Help Floripa × WhatsApp). (1) Aviso da ligação:
+  `avisarPush` faz as leituras ao mesmo tempo (conta, bloqueios, perfil, chave; `perfilDe` guarda a promessa) e quem liga
+  chama a função **`ligacao`** (chamavel: `aquecer` ao tocar em ligar e ao abrir uma conversa, no máximo 1×/4 min
+  `aquecerLigacao`; `avisar {id}` logo depois de criar a chamada, só quem ligou). O aviso sai UMA vez:
+  `servidor_eventos/ligacao_{id}` (create; o gatilho `pushChamada` fica de reserva). (2) **`ligacao.html` + `ligacao.js`**:
+  página leve que o "Atender" do app abre (`Notificador.urlAtender`: `ligacao.html?atender=ID&conversa=C`), atende sozinha
+  (`atenderPorId` em chamadas.js, sem esperar a escuta) e, no fim (`hf:chamada-fim` do `finalizarLocal`), vai para a conversa;
+  chamada já terminada = aviso + conversa. firebase.js nessa página só liga as chamadas (sem avisos/convites/cidade).
+  MainActivity carrega o endereço da notificação NA HORA (`stopLoading` + `loadUrl`, antes ia para a fila e a página inicial
+  aparecia antes). (3) Toque de quem recebe (`toqueRecebendo`): atendendo pela notificação nada toca; no app o toque do
+  celular (`HFNotif.toque({tocar})`, RingtoneManager em repetição + vibração, só com a tela à vista; `pararToque` ao atender e
+  no `chamada_fim`); no navegador o bipe de sempre. (4) **Notificação de mensagem abria a lista:** o resumo do grupo
+  (`hf-resumo`, abre `mensagens.html`) saía mesmo com UMA conversa e vários celulares mandavam o toque para ele; agora só com
+  2+ conversas na tela (`conversasNaTela`), refeito no `tirar`. (5) **"Lags":** o vigia da conversa (PR #318) religava a
+  internet do Firebase a cada 30 s na rede (a leitura do servidor fica pendurada na aba de Mensagens, que divide a cópia do
+  aparelho com as outras abas) — agora sem resposta não religa; "troca de rede" só quando muda o TIPO (Wi-Fi ↔ dados; o evento
+  vinha a cada mudança de velocidade) e "voltou ao app" só depois de 3 min no fundo. Teste `t-ligacao-rapida.mjs` (19);
+  `t-push` apaga a marca da ligação reaproveitada. Medido no emulador: recebido na rede ~120 ms, sozinho ~80 ms.
 **PARA O PRÓXIMO CHAT (20/12/2026, fim do chat):** PR #315 (teclado, "lida" verde, gravação de áudio) mesclado; PR #316
 (login "Help Floripa" + links para os atalhos do Google) aberto. **Próximo (uma coisa de cada vez, pedido dele): aba Chamadas**
 (mensagens-app.js). Causas: `renderizarChamadas` grava `gravarCfgCham({ visto: Date.now() })` a CADA desenho (tocar em
