@@ -43,6 +43,53 @@ public class HFNotifPlugin extends Plugin {
         call.resolve();
     }
 
+    /**
+     * Toque de ligação com o app aberto (chamadas.js, 20/12/2026): o mesmo toque de chamada do celular, em repetição, com
+     * vibração. Antes o site tocava um bipe que parecia o "chamando…" de quem liga. {tocar: true|false}.
+     */
+    private static android.media.Ringtone toque;
+    private static android.os.Vibrator vib;
+    @PluginMethod
+    public void toque(PluginCall call) {
+        boolean tocar = Boolean.TRUE.equals(call.getBoolean("tocar", false));
+        pararToque();
+        if (tocar) {
+            try {
+                android.media.AudioManager am = getContext().getSystemService(android.media.AudioManager.class);
+                int modo = am != null ? am.getRingerMode() : android.media.AudioManager.RINGER_MODE_NORMAL;
+                if (modo == android.media.AudioManager.RINGER_MODE_NORMAL) {
+                    android.net.Uri u = android.media.RingtoneManager.getActualDefaultRingtoneUri(getContext(), android.media.RingtoneManager.TYPE_RINGTONE);
+                    if (u == null) u = android.provider.Settings.System.DEFAULT_RINGTONE_URI;
+                    toque = android.media.RingtoneManager.getRingtone(getContext(), u);
+                    if (toque != null) {
+                        toque.setAudioAttributes(new android.media.AudioAttributes.Builder()
+                            .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                            .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
+                        if (Build.VERSION.SDK_INT >= 28) toque.setLooping(true);
+                        toque.play();
+                    }
+                }
+                if (modo != android.media.AudioManager.RINGER_MODE_SILENT) {
+                    vib = getContext().getSystemService(android.os.Vibrator.class);
+                    long[] ritmo = { 0, 800, 1000 };
+                    if (vib != null && vib.hasVibrator()) {
+                        if (Build.VERSION.SDK_INT >= 26) vib.vibrate(android.os.VibrationEffect.createWaveform(ritmo, 0));
+                        else vib.vibrate(ritmo, 0);
+                    }
+                }
+            } catch (Exception ignored) {}
+        }
+        call.resolve();
+    }
+    static void pararToque() {
+        try { if (toque != null) toque.stop(); } catch (Exception ignored) {}
+        try { if (vib != null) vib.cancel(); } catch (Exception ignored) {}
+        toque = null; vib = null;
+    }
+
+    @Override
+    protected void handleOnDestroy() { pararToque(); }
+
     @PluginMethod
     public void estado(PluginCall call) {
         JSObject r = new JSObject();

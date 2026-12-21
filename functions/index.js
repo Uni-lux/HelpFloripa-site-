@@ -12,7 +12,7 @@ import { onCall, onRequest, HttpsError } from "firebase-functions/v2/https";
 import { defineSecret, defineString } from "firebase-functions/params";
 import { logger } from "firebase-functions";
 import { initializeApp } from "firebase-admin/app";
-import { getFirestore, FieldValue } from "firebase-admin/firestore";
+import { getFirestore, FieldValue, Timestamp } from "firebase-admin/firestore";
 import { criarApi, conferirPedido, corpoPix, corpoCartao, confirmarPagamento, assinaturaOk, textoRecusa } from "./pagamentos.js";
 
 initializeApp();
@@ -246,14 +246,16 @@ import { quer, limite, montarAviso, JANELA, corpoFcm, corpoAndroid, corpoAndroid
 import { assinar, conferir as conferirTk, validarPedido, urlAcao, origemOk, novaChave, REACAO } from "./notif-acao.js";
 
 const nomes = new Map();
-async function perfilDe(uid) {
+// Guarda a PROMESSA (10 min): duas leituras ao mesmo tempo do mesmo perfil viram uma só.
+function perfilDe(uid) {
   const x = nomes.get(uid);
-  if (x && Date.now() - x.em < 600000) return x.v;
-  const s = await db.doc(`perfis_publicos/${uid}`).get().catch(() => null);
-  const foto = s?.exists ? String(s.get("fotoPerfil") || "") : "";
-  const v = { nome: (s?.exists && s.get("nome")) || "Alguém", foto: /^https:\/\//.test(foto) && foto.length < 600 ? foto : "" };
-  nomes.set(uid, { v, em: Date.now() });
-  return v;
+  if (x && Date.now() - x.em < 600000) return x.p;
+  const p = db.doc(`perfis_publicos/${uid}`).get().catch(() => null).then((s) => {
+    const foto = s?.exists ? String(s.get("fotoPerfil") || "") : "";
+    return { nome: (s?.exists && s.get("nome")) || "Alguém", foto: /^https:\/\//.test(foto) && foto.length < 600 ? foto : "" };
+  });
+  nomes.set(uid, { p, em: Date.now() });
+  return p;
 }
 async function nomeDe(uid) { return (await perfilDe(uid)).nome; }
 
@@ -291,15 +293,16 @@ async function avisarPush(uid, tipo, dados) {
   const aviso = montarAviso(tipo, dados);
   if (!aviso || !uid) return null;
   const ref = db.doc(`usuarios/${uid}`);
-  const u = await ref.get();
+  // Tudo ao mesmo tempo (20/12/2026: a ligação demorava para tocar, eram ~6 leituras uma depois da outra): a conta, os
+  // bloqueios, o perfil de quem mandou e a chave das ações. Os dois últimos ficam guardados para o completarAviso.
+  const antes = Promise.all([dados.uid ? perfilDe(dados.uid) : null, /^(mensagem|chamada)$/.test(tipo) ? chaveDasNotif() : null]).catch(() => null);
+  const [u, bloq] = await Promise.all([ref.get(),
+    dados.uid ? db.getAll(db.doc(`bloqueios/${uid}_${dados.uid}`), db.doc(`bloqueios/${dados.uid}_${uid}`)) : null]);
   if (!u.exists) return null;
   const pref = u.get("pushPref") || null;
   if (!aviso.forcar && !quer(pref, aviso.categoria)) return null;
   // Bloqueio entre as duas pessoas (bloqueios/{quem}_{quem}): não avisa.
-  if (dados.uid) {
-    const [b1, b2] = await db.getAll(db.doc(`bloqueios/${uid}_${dados.uid}`), db.doc(`bloqueios/${dados.uid}_${uid}`));
-    if (b1.exists || b2.exists) return null;
-  }
+  if (bloq && (bloq[0].exists || bloq[1].exists)) return null;
   const { web, android, nativo } = separarTokens(u.get("pushTokens"));
   if (aviso.silencioso && !nativo.length) return null; // só o app novo usa (para tirar a ligação que toca)
   if (!web.length && !android.length && !nativo.length) return null;
@@ -318,6 +321,7 @@ async function avisarPush(uid, tipo, dados) {
     aviso.badge = Math.min(999, (Number(u.get("pushBadge")) || 0) + 1);
     await ref.update({ pushBadge: FieldValue.increment(1) }).catch(() => {});
   }
+  await antes;
   await completarAviso(aviso, uid, tipo, dados);
   // Navegador (sw.js desenha), app do Android antigo (o Android mostra) e app novo (Notificador.java desenha) vão em
   // envios separados.
@@ -346,11 +350,33 @@ const OPC = { region: REGIAO, maxInstances: 20 };
 const tarefa = (nome, f) => async (ev) => { try { await f(ev); } catch (e) { logger.warn(nome, e?.message || e); } };
 
 // Ligação tocando (e perdida, se ninguém atendeu).
+// O aviso da ligação sai UMA vez: quem liga chama a função "ligacao" na hora (sem esperar o gatilho do banco, que leva
+// alguns segundos a mais) e o gatilho pushChamada fica de reserva (app antigo, função fora do ar). Quem chegar primeiro
+// cria servidor_eventos/ligacao_{id} (TTL de 1 dia) e manda; o outro vê que já existe e não manda de novo.
+async function avisarLigacaoUmaVez(id, c) {
+  if (!c || c.status !== "chamando" || !c.para || !c.de) return false;
+  try { await db.doc(`servidor_eventos/ligacao_${id}`).create({ em: FieldValue.serverTimestamp(), expiraEm: Timestamp.fromMillis(Date.now() + 864e5) }); }
+  catch (e) { if (e?.code === 6 || /already exists/i.test(String(e?.message || ""))) return false; throw e; }
+  await avisarPush(c.para, "chamada", { nome: await nomeDe(c.de), modo: c.tipo, conversa: c.conv, id, uid: c.de });
+  return true;
+}
 export const pushChamada = onDocumentCreated({ ...OPC, document: "chamadas/{id}" }, tarefa("pushChamada", async (ev) => {
-  const c = ev.data?.data();
-  if (!c || c.status !== "chamando" || !c.para) return;
-  await avisarPush(c.para, "chamada", { nome: await nomeDe(c.de), modo: c.tipo, conversa: c.conv, id: ev.params.id, uid: c.de });
+  await avisarLigacaoUmaVez(ev.params.id, ev.data?.data());
 }));
+// Chamada pelo aparelho de quem liga: "aquecer" quando a pessoa toca em ligar ou abre uma conversa (a função já está
+// acordada quando a ligação é criada) e "avisar" logo depois de criar a chamada. Só quem ligou pode pedir o aviso, e
+// ele sai uma vez só por chamada (avisarLigacaoUmaVez).
+export const ligacao = chamavel("ligacao", { region: REGIAO, maxInstances: 20, concurrency: 80 }, async (req) => {
+  if (!req.auth) throw new HttpsError("unauthenticated", "Entre na sua conta.");
+  const { acao, id } = req.data || {};
+  if (acao === "aquecer") return { ok: true };
+  if (acao !== "avisar" || typeof id !== "string" || !/^[A-Za-z0-9]{1,40}$/.test(id)) throw new HttpsError("invalid-argument", "Pedido inválido.");
+  const s = await db.doc(`chamadas/${id}`).get();
+  if (!s.exists || s.get("de") !== req.auth.uid) throw new HttpsError("permission-denied", "Chamada não encontrada.");
+  if (s.get("status") !== "chamando") return { ok: true, avisou: false };
+  try { return { ok: true, avisou: await avisarLigacaoUmaVez(id, s.data()) }; }
+  catch (e) { logger.warn("ligacao", e?.message || e); throw new HttpsError("unavailable", "Não foi possível avisar agora."); }
+});
 export const pushChamadaPerdida = onDocumentUpdated({ ...OPC, document: "chamadas/{id}" }, tarefa("pushChamadaPerdida", async (ev) => {
   const a = ev.data?.before.data(), d = ev.data?.after.data();
   if (!a || !d || a.status !== "chamando" || d.status === "chamando") return;

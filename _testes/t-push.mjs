@@ -70,6 +70,7 @@ await pôr(`conversas/${conv}/mensagens`, "pushMsg1", { remetenteId: U.bruno, te
 const msg = await esperar(async () => (await avisosPara(U.ana, t0)).find((x) => x.tipo === "mensagem"));
 ok(msg && /Bruno/.test(msg.data.titulo) && msg.data.texto === "Oi Ana, tudo certo?" && msg.webpush.headers.Urgency === "high", "mensagem: nome no título, texto e prioridade alta");
 t0 = Date.now();
+await db.doc("servidor_eventos/ligacao_pushCh1").delete().catch(() => {}); // o aviso de cada ligação sai uma vez só
 await pôr("chamadas", "pushCh1", { de: U.bruno, para: U.ana, conv, tipo: "audio", status: "chamando", criadoEm: ts(agora) });
 const lig = await esperar(async () => (await avisosPara(U.ana, t0)).find((x) => x.tipo === "chamada"));
 ok(lig && lig.data.urgente === "1" && lig.webpush.headers.TTL === "45", "ligação tocando: urgente, 45 s");

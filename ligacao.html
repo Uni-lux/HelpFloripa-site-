@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="robots" content="noindex" />
+  <!-- Ligação aberta pelo "Atender" da notificação do app (20/12/2026): a página leve abre direto na chamada, sem passar
+       pelo Início nem pela lista de mensagens. Quando a chamada acaba, vai para a conversa. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com https://www.google.com https://www.recaptcha.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://firebasestorage.googleapis.com https://lh3.googleusercontent.com https://images.unsplash.com https://upload.wikimedia.org https://randomuser.me https://www.gstatic.com https://www.google.com; media-src 'self' data: blob: https://firebasestorage.googleapis.com; connect-src 'self' https://southamerica-east1-helpfloripa-61e0d.cloudfunctions.net https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://viacep.com.br https://www.google.com https://www.gstatic.com; frame-src 'self' https://helpfloripa-61e0d.firebaseapp.com https://accounts.google.com https://www.google.com https://www.recaptcha.net; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self' https://formsubmit.co; upgrade-insecure-requests" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <script>if (window.top !== window.self) { document.documentElement.style.display = "none"; try { window.top.location.replace(window.self.location.href); } catch (e) {} }</script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#000000" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <title>Chamada | Help Floripa</title>
+  <link rel="icon" type="image/png" sizes="96x96" href="favicon-96x96.png?v=3" />
+  <link rel="icon" href="favicon.ico?v=3" />
+  <style>
+    html, body { margin: 0; height: 100%; background: #03070a; color: #fff; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    .lg { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; overflow: hidden;
+      background: radial-gradient(120% 80% at 50% 20%, #0a4a63 0%, #04141c 55%, #020508 100%); }
+    .lg-c { display: grid; justify-items: center; gap: 14px; padding: 24px; }
+    .lg-anel { position: relative; width: 96px; height: 96px; border-radius: 50%; display: grid; place-items: center;
+      background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .18); }
+    .lg-anel::before, .lg-anel::after { content: ""; position: absolute; inset: -10px; border-radius: 50%; border: 2px solid rgba(0, 173, 238, .45); animation: lg-onda 1.8s ease-out infinite; }
+    .lg-anel::after { animation-delay: .9s; }
+    .lg-anel svg { width: 40px; height: 40px; fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    @keyframes lg-onda { from { transform: scale(.9); opacity: 1; } to { transform: scale(1.45); opacity: 0; } }
+    .lg h1 { margin: 6px 0 0; font-size: 22px; font-weight: 700; }
+    .lg p { margin: 0; color: rgba(255, 255, 255, .72); font-size: 15px; }
+    .lg small { color: rgba(255, 255, 255, .5); font-size: 12.5px; }
+    .lg button { margin-top: 12px; border: 0; border-radius: 999px; padding: 12px 22px; font: inherit; font-weight: 600; color: #fff; background: rgba(255, 255, 255, .14); }
+    .lg button[hidden] { display: none; }
+  </style>
+  <script type="module" src="firebase.js"></script>
+  <script type="module" src="ligacao.js?v=1"></script>
+</head>
+<body>
+  <main class="lg" aria-live="polite">
+    <div class="lg-c">
+      <div class="lg-anel" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg></div>
+      <h1 id="lgTitulo">Conectando a chamada…</h1>
+      <p id="lgTexto">Help Floripa</p>
+      <small>🔒 Criptografada de aparelho a aparelho</small>
+      <button type="button" id="lgIr" hidden>Ir para a conversa</button>
+    </div>
+  </main>
+</body>
+</html>

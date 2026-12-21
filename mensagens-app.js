@@ -19,7 +19,7 @@ ligarDeslizarFlash(); // deslizar para o lado na lista de conversas troca de aba
 import { conferirEmail, emailPendente, MSG_EMAIL, midiaSegura, mostrarAvisoEmail } from "./seguranca.js?v=7";
 import { confirmarHF } from "./confirmar.js?v=7";
 import { relogioDe, ufDe } from "./fuso.js?v=1";
-import { textoChamada, descreverChamada, duracaoTexto } from "./chamadas.js?v=21";
+import { textoChamada, descreverChamada, duracaoTexto, aquecerLigacao } from "./chamadas.js?v=22";
 import { avaliarNegocio, avaliarCliente, estrelas, whatsAvaliacao, TIPOS_NEGOCIO, lerResumos, media, notaTexto } from "./avaliacoes.js?v=30";
 import { buscarPessoas } from "./pessoas.js?v=8";
 import { docComValidade, docsComValidade, docsPorIds } from "./leituras.js?v=6";
@@ -1920,6 +1920,8 @@ async function abrirConversa(id, { historico = true } = {}) {
   ativa = { id, outroId: c.outroId, nome: c.nome, foto: c.foto, dados: c.dados };
   // Ligar só numa conversa entre duas pessoas (não com você mesmo).
   $("btnLigar").hidden = $("btnVideo").hidden = !c.outroId || c.outroId === eu.uid;
+  // Acorda a função que avisa a ligação (chamadas.js; no máximo 1 vez a cada 4 min): se a pessoa ligar, toca mais rápido.
+  if (!$("btnLigar").hidden && !window.__hfSemAquecer) aquecerLigacao();
   // A lista acompanha a conversa aberta (ex.: link de uma conversa de negócio).
   if (!restritos.has(c.outroId) && !conversaArquivada(c)) trocarModo(modoDe(c));
   mensagens = [];
@@ -2159,8 +2161,12 @@ async function conferirConversa() {
   const id = ativa.id, outro = ativa.outroId;
   const marca = (d) => [ms(d?.atualizadoEm), ms(d?.entregueEm?.[outro]), ms(d?.lidoEm?.[outro]), ms(d?.vistoEm?.[outro])];
   let s;
+  // Sem resposta NÃO religa (20/12/2026, achado depois do vídeo do dono "as mensagens tão com lags"): na rede
+  // (rede.html) a aba de Mensagens divide a cópia do aparelho com as outras abas e essa leitura do servidor fica
+  // pendurada sem erro; o vigia achava que a conexão tinha travado e derrubava/religava a internet do Firebase a cada
+  // 30 s, travando as mensagens nesse meio tempo. Agora só religa quando o servidor RESPONDEU e a escuta ficou atrás.
   try { s = await comPrazo(fb.getDocFromServer(refConversa(id)), 8000); }
-  catch (e) { if (e?.code !== "permission-denied" && ativa?.id === id) window.__hfReconectar("conversa sem resposta"); return; }
+  catch { return; }
   if (!ativa || ativa.id !== id || !s.exists()) return;
   const srv = marca(s.data());
   const atras = () => { const l = marca(ativa?.dados); return srv.some((v, i) => v > l[i] + 1500); };
@@ -4711,7 +4717,7 @@ async function fazerLigacao(modo) {
   if (!ativa?.outroId) return;
   if (bloqueios.meus.has(ativa.outroId) || bloqueios.deles?.has?.(ativa.outroId)) { toast("Não é possível ligar para esta pessoa."); return; }
   const conv = ativa.id;
-  const { ligar } = await import("./chamadas.js?v=21");
+  const { ligar } = await import("./chamadas.js?v=22");
   const r = await ligar({ para: ativa.outroId, nome: ativa.nome, foto: ativa.foto, conv, tipo: modo });
   if (r.status === "erro") { toast(r.erro); return; }
   try { await publicarMensagem(conv, { remetenteId: eu.uid, texto: "", criadoEm: fb.serverTimestamp(), tipoArquivo: "cartao", cartao: { tipo: "chamada", modo, resultado: r.status, duracao: r.duracaoSeg || 0 } }); }

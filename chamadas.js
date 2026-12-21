@@ -902,6 +902,7 @@ function finalizarLocal(ctx) {
   ctx.tela?.t.remove();
   if (atual === ctx) { atual = null; marcarOcupado(false); }
   if (ctx.subiu) { ctx.subiu = false; porCima(false); }
+  try { dispatchEvent(new CustomEvent("hf:chamada-fim", { detail: { id: ctx.ref?.id || "" } })); } catch {}
 }
 
 // Quando conecta: some a campainha, começa o cronômetro.
@@ -975,6 +976,7 @@ export function ligar({ para, nome, foto, conv, tipo = "audio" }) {
     if (!window.RTCPeerConnection || !navigator.mediaDevices?.getUserMedia) return resolver({ status: "erro", erro: "Este navegador não faz ligações. Atualize o navegador ou use outro." });
     if (navigator.onLine === false) return resolver({ status: "erro", erro: "Sem internet. Conecte-se para ligar." });
     const ctx = { tipo, para }; atual = ctx; marcarOcupado(true);
+    aquecerLigacao(true); // acorda a função do aviso enquanto o celular libera o microfone
     ctx.tela = montarTela({ nome, foto, tipo, recebendo: false });
     let fim = false;
     const encerrar = async (status, porMim = true) => {
@@ -1014,6 +1016,8 @@ export function ligar({ para, nome, foto, conv, tipo = "audio" }) {
         new Promise((_, nao) => setTimeout(() => { semResposta = true; nao(Object.assign(new Error("sem-resposta"), { code: "sem-resposta" })); }, 15000))
       ]);
       ctx.criada = true;
+      // O aviso para a outra pessoa sai agora (o gatilho do banco fica de reserva, sem repetir).
+      if (!fim) funcaoLigacao("avisar", { id: ctx.ref.id }).catch((e) => console.warn("[Chamada] aviso", e?.code || e?.message || e));
     } catch (e) {
       console.warn("[Chamada]", e?.code || e);
       if (fim) return;
@@ -1087,6 +1091,67 @@ try {
   });
 } catch {}
 function limparNotifNativa(tag) { try { top.Capacitor?.Plugins?.HFNotif?.limpar?.({ tag }); } catch {} }
+function pluginNotif() {
+  try { const c = window.top?.Capacitor || window.Capacitor; return c?.isNativePlatform?.() && c.Plugins?.HFNotif ? c.Plugins.HFNotif : null; } catch { return null; }
+}
+// A pessoa já tocou em "Atender" (notificação do app ou do navegador): a página abriu com ?atender=ID.
+function atenderPedido(id) {
+  try { return new URLSearchParams(location.search).get("atender") === id || sessionStorage.getItem("hf-atender") === id; } catch { return false; }
+}
+// Toque de quem recebe (20/12/2026, vídeo do dono: o bipe do site parecia o "chamando…" de quem liga e às vezes tocava
+// junto com o toque do celular).
+// - Já atendeu pela notificação: nada toca (antes bipava até a ligação conectar).
+// - No app: o toque de chamada do próprio celular (HFNotif.toque, o mesmo da notificação), só com a tela à vista —
+//   com o app no fundo quem toca é a notificação; os dois juntos misturavam.
+// - No navegador (ou app antigo, sem o toque): o bipe de sempre.
+function toqueRecebendo(id) {
+  if (atenderPedido(id)) return () => Promise.resolve();
+  const n = pluginNotif();
+  if (!n?.toque) return campainha(true);
+  let tocando = false, parado = false;
+  const mandar = (tocar) => { try { Promise.resolve(n.toque({ tocar })).catch(() => {}); } catch {} };
+  const ver = () => {
+    if (parado) return;
+    const aVista = document.visibilityState === "visible";
+    if (aVista && !tocando) { tocando = true; mandar(true); }
+    else if (!aVista && tocando) { tocando = false; mandar(false); }
+  };
+  ver(); document.addEventListener("visibilitychange", ver);
+  let fechou = null;
+  return () => {
+    if (fechou) return fechou;
+    parado = true; document.removeEventListener("visibilitychange", ver);
+    if (tocando) mandar(false);
+    fechou = new Promise((ok) => setTimeout(ok, tocando ? 200 : 0)); // o alto-falante solta antes do microfone abrir
+    return fechou;
+  };
+}
+// Função "ligacao" do servidor (functions/index.js): "aquecer" acorda a função quando a pessoa toca em ligar ou abre
+// uma conversa (servidor parado leva uns segundos para começar) e "avisar" manda a notificação para a outra pessoa
+// logo depois de criar a chamada, sem esperar o gatilho do banco (que fica de reserva).
+const funcaoLigacao = (acao, dados = {}) => import("./funcoes.js?v=8").then((m) => m.chamarFuncao("ligacao", acao, dados, 10000));
+export function aquecerLigacao(forcar = false) {
+  try {
+    const k = "hf-lig-aquecida", t = Number(sessionStorage.getItem(k)) || 0;
+    if (!forcar && Date.now() - t < 240000) return;
+    sessionStorage.setItem(k, String(Date.now()));
+  } catch {}
+  funcaoLigacao("aquecer").catch(() => {});
+}
+// Atender pelo id (ligacao.html): não espera a escuta das chamadas; a escuta, quando chegar, vê que é a mesma e não toca.
+export async function atenderPorId(id) {
+  const eu = auth()?.currentUser?.uid;
+  if (!eu || !db() || !/^[A-Za-z0-9_-]{1,128}$/.test(String(id || ""))) return "erro";
+  if (atual?.ref?.id === id) return "ok";
+  let s;
+  try { s = await getDoc(doc(db(), "chamadas", id)); } catch { return "erro"; }
+  const d = s.exists() ? s.data() : null;
+  if (!d || d.para !== eu) return "erro";
+  if (d.status !== "chamando") return d.status === "aceita" ? "atendida" : "terminou";
+  if (atual?.ref?.id === id) return "ok";
+  receber(id, d, TOCANDO_MS);
+  return "ok";
+}
 async function receber(id, d, restante = TOCANDO_MS) {
   limparNotifNativa("chamada-" + id);
   const eu = auth()?.currentUser?.uid;
@@ -1113,7 +1178,7 @@ async function receber(id, d, restante = TOCANDO_MS) {
   });
   // Na rede (rede.html) este quadro pode estar escondido atrás de outra aba: sobe por cima enquanto a chamada dura.
   porCima(true); ctx.subiu = true;
-  ctx.pararCampainha = campainha(true);
+  ctx.pararCampainha = toqueRecebendo(id);
   // Credenciais do TURN já pedidas enquanto toca (quando a pessoa atender, estão prontas).
   const turnRecebida = servidoresIce();
   let fim = false;

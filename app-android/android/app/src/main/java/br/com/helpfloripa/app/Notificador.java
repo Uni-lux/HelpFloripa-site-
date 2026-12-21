@@ -239,8 +239,18 @@ public final class Notificador {
         resumoDoGrupo(ctx);
     }
 
-    /** Resumo das conversas (o Android junta as notificações de várias conversas embaixo do Help Floripa). */
+    /** Página leve da ligação (ligacao.html): atende sozinha, sem passar pelo Início nem pela lista de mensagens. */
+    static String urlAtender(String id, String conv) {
+        return "ligacao.html?atender=" + (id == null ? "" : id) + (conv == null || conv.isEmpty() ? "" : "&conversa=" + conv);
+    }
+
+    /**
+     * Resumo das conversas (o Android junta as notificações de várias conversas embaixo do Help Floripa). Só com DUAS ou
+     * mais conversas (20/12/2026, relato do dono): com o resumo e uma conversa só, vários celulares mostram o grupo
+     * fechado e o toque ia para o resumo, que abria a lista de mensagens em vez da conversa. Com uma, o resumo sai.
+     */
     static void resumoDoGrupo(Context ctx) {
+        if (conversasNaTela(ctx) < 2) { NotificationManagerCompat.from(ctx).cancel("hf-resumo", id("hf-resumo")); return; }
         NotificationCompat.Builder r = new NotificationCompat.Builder(ctx, CANAL_MSG)
             .setSmallIcon(R.drawable.ic_stat_hf).setColor(CIANO)
             .setContentTitle("Help Floripa").setContentText("Novas mensagens")
@@ -260,7 +270,7 @@ public final class Notificador {
         String tag = "chamada-" + id;
         int cod = id(tag);
         String base = "mensagens.html?conversa=" + (conv == null ? "" : conv);
-        PendingIntent atender = abrir(ctx, base + "&atender=" + id, cod + 1, id);
+        PendingIntent atender = abrir(ctx, urlAtender(id, conv), cod + 1, id);
         // Tela cheia (celular bloqueado) e o toque na notificação: a tela de ligação do próprio app (ChamadaActivity), que
         // aparece na hora, sem carregar o site nem a abertura animada.
         PendingIntent tela = PendingIntent.getActivity(ctx, cod + 2, ChamadaActivity.intent(ctx, d),
@@ -291,7 +301,7 @@ public final class Notificador {
         String id = d.get("chamada");
         if (id == null) return;
         NotificationManagerCompat.from(ctx).cancel("chamada-" + id, id("chamada-" + id));
-        ChamadaActivity.fechar(id);
+        ChamadaActivity.fechar(id); HFNotifPlugin.pararToque();
     }
 
     static void chamadaPerdida(Context ctx, Map<String, String> d) {
@@ -338,7 +348,19 @@ public final class Notificador {
     static void tirar(Context ctx, String tag) {
         if (tag == null) return;
         NotificationManagerCompat.from(ctx).cancel(tag, id(tag));
-        if (tag.startsWith("conv-")) esquecer(ctx, tag.substring(5));
+        if (tag.startsWith("conv-")) { esquecer(ctx, tag.substring(5)); resumoDoGrupo(ctx); }
+    }
+
+    /** Quantas conversas têm notificação na tela agora (Android 6+; antes conta como várias, igual era). */
+    static int conversasNaTela(Context ctx) {
+        if (Build.VERSION.SDK_INT < 23) return 2;
+        try {
+            NotificationManager nm = ctx.getSystemService(NotificationManager.class);
+            int n = 0;
+            for (android.service.notification.StatusBarNotification x : nm.getActiveNotifications())
+                if (x.getTag() != null && x.getTag().startsWith("conv-")) n++;
+            return n;
+        } catch (Exception e) { return 2; }
     }
 
     // ---------- ação para o servidor ----------

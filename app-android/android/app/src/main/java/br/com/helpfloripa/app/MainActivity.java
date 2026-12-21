@@ -104,13 +104,17 @@ public class MainActivity extends BridgeActivity {
         if (chamada != null) {
             if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true); }
             else getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
-            if (url != null && url.contains("atender=")) Notificador.tirar(this, "chamada-" + chamada);
+            if (url != null && url.contains("atender=")) { Notificador.tirar(this, "chamada-" + chamada); HFNotifPlugin.pararToque(); }
         }
         if (url == null || url.isEmpty() || !url.matches("^[a-z0-9-]+\\.html(\\?[A-Za-z0-9_=&%.-]*)?$")) return;
         i.removeExtra(EXTRA_URL);
         final String destino = Notificador.SITE + url + (url.contains("?") ? "&" : "?") + "origem=app";
         WebView w = getBridge() != null ? getBridge().getWebView() : null;
-        if (w != null) w.post(() -> w.loadUrl(destino));
+        if (w == null) return;
+        // Na hora (20/12/2026): antes ia para a fila e, com o app fechado, a página inicial (index → rede) começava a
+        // abrir primeiro; a pessoa via outra página antes da conversa/ligação. Agora a inicial é cancelada já.
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) { w.stopLoading(); w.loadUrl(destino); }
+        else w.post(() -> { w.stopLoading(); w.loadUrl(destino); });
     }
 
 
