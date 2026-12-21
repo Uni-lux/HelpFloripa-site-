@@ -33,6 +33,8 @@ public class HFMensageiro extends MessagingService {
                     break;
                 case "chamada":
                     // Na frente, a tela de chamada do site já toca; fechado ou no fundo, toca aqui, em tela cheia.
+                    // Já numa ligação pelo app: quem ligou vê "Ocupado".
+                    if (LigacaoNativa.ocupado()) { LigacaoNativa.marcarOcupada(d.get("chamada")); break; }
                     if (!MainActivity.naFrente) Notificador.chamada(this, d);
                     break;
                 case "chamada_fim":

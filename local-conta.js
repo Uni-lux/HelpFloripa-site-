@@ -19,7 +19,7 @@ async function gravarLocal(db, uid, local) {
   const { cidade, uf, cidadeIbge } = local;
   await setDoc(doc(db, "usuarios", uid), { cidade, uf, cidadeIbge }, { merge: true });
   // Perfil público pelo servidor (functions/perfil.js).
-  const completo = await import("./funcoes.js?v=8").then((m) => m.salvarPerfil({ cidade, uf, cidadeIbge })).then(() => true);
+  const completo = await import("./funcoes.js?v=9").then((m) => m.salvarPerfil({ cidade, uf, cidadeIbge })).then(() => true);
   // Com as regras antigas no servidor: tenta de novo só no dia seguinte (sem gravar a cada visita).
   try { localStorage.setItem(chavePublico(uid), completo ? String(cidadeIbge) : "antigas:" + Date.now()); } catch {}
   return completo;
@@ -29,7 +29,7 @@ async function gravarLocal(db, uid, local) {
 // Desde 10/12/2026 negócios e anúncios só se gravam pelo servidor (função negocios, ação parcial/anuncioParcial):
 // as regras recusam a gravação direta.
 async function converterConteudo(db, uid) {
-  const { acaoNegocios } = await import("./funcoes.js?v=8");
+  const { acaoNegocios } = await import("./funcoes.js?v=9");
   for (const col of ["negocios", "anuncios"]) {
     const s = await getDocs(query(collection(db, col), where("donoId", "==", uid))).catch(() => null);
     for (const d of s?.docs || []) {

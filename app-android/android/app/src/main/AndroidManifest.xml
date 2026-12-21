@@ -54,6 +54,17 @@
             android:excludeFromRecents="true"
             android:showWhenLocked="true"
             android:turnScreenOn="true" />
+        <!-- Ligação nativa em andamento (EmLigacaoActivity + LigacaoNativa, 21/12/2026). -->
+        <activity
+            android:name=".EmLigacaoActivity"
+            android:exported="false"
+            android:theme="@style/AppTheme.Chamada"
+            android:launchMode="singleTask"
+            android:taskAffinity="br.com.helpfloripa.app.ligacao"
+            android:excludeFromRecents="true"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

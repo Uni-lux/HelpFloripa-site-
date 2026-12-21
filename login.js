@@ -2,7 +2,7 @@
 // Entrar (login.html)
 // =====================================================
 import { $, destinoSeguro, mensagemErro, aviso, firebasePronto } from "./acesso.js?v=8";
-import { chamarFuncao } from "./funcoes.js?v=8";
+import { chamarFuncao } from "./funcoes.js?v=9";
 
 // O campo aceita e-mail, @usuário ou celular. Com "@" no meio e ponto depois = e-mail (entra direto no Firebase);
 // o resto vai para o servidor (functions/entrar.js), que acha a conta e confere a senha sem mostrar o e-mail a ninguém.

@@ -97,6 +97,8 @@ public class ChamadaActivity extends Activity implements Choreographer.FrameCall
         getWindow().setNavigationBarColor(Color.BLACK);
 
         montar();
+        // Veio da escuta do site com o app aberto (ChamadaNativa.recebida): a própria tela toca (sem notificação tocando).
+        if ("1".equals(d.get("tocar"))) HFNotifPlugin.tocarToque(this);
         Choreographer.getInstance().postFrameCallback(this);
         // A ligação toca no máximo 45 s (chamadas.js): depois disso a tela some sozinha.
         h.postDelayed(this::sair, 46000);
@@ -244,6 +246,9 @@ public class ChamadaActivity extends Activity implements Choreographer.FrameCall
         if (terminou) return;
         vibrar(40);
         Notificador.tirar(this, "chamada-" + id);
+        HFNotifPlugin.pararToque();
+        // Ligação nativa (LigacaoNativa): atende aqui mesmo, sem abrir o site. Sem o login nativo, vai pelo site (abaixo).
+        if (LigacaoNativa.pronto(this, d.get("u")) && LigacaoNativa.atender(this, d)) { sair(); return; }
         Intent i = new Intent(this, MainActivity.class);
         i.setAction("hf.ATENDER." + id);
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
@@ -257,8 +262,10 @@ public class ChamadaActivity extends Activity implements Choreographer.FrameCall
     private void recusar(boolean abrirConversa) {
         if (terminou) return;
         Notificador.tirar(this, "chamada-" + id);
+        HFNotifPlugin.pararToque();
         final Map<String, String> copia = new HashMap<>(d);
-        new Thread(() -> Notificador.enviar(copia.get("acaoUrl"), "recusar", copia.get("u"), copia.get("chamada"), "", copia.get("tk"), null)).start();
+        if (LigacaoNativa.pronto(this, d.get("u"))) LigacaoNativa.recusar(this, id);
+        else new Thread(() -> Notificador.enviar(copia.get("acaoUrl"), "recusar", copia.get("u"), copia.get("chamada"), "", copia.get("tk"), null)).start();
         if (abrirConversa && !conversa().isEmpty()) {
             Intent i = new Intent(this, MainActivity.class);
             i.setAction("hf.MSG." + id);
@@ -276,6 +283,7 @@ public class ChamadaActivity extends Activity implements Choreographer.FrameCall
     private void sair() {
         if (terminou) return;
         terminou = true;
+        if ("1".equals(d.get("tocar"))) HFNotifPlugin.pararToque();
         h.removeCallbacksAndMessages(null);
         finish();
     }

@@ -4000,6 +4000,22 @@ chat da equipe).
   gatilhos são em fila). (3) **Atender pela notificação com a página antiga aberta no fundo RECUSAVA:** o `pagehide` chamava
   `encerrarJa` da ligação que ainda tocava; agora `ctx.tocandoAqui` → `soltar()` (só fecha a tela). Teste
   `t-ligacao-rapida.mjs` (29).
+- **Ligações nativas no app, etapa 1 do "app de verdade" (21/12/2026, caminho 2 escolhido por ele: nativo por etapas,
+  começando pelas ligações; PR depois do #320, sem regra nova; deploy de `functions:ligacao` + APK novo):**
+  `LigacaoNativa.java` = motor (WebRTC nativo `io.getstream:stream-webrtc-android:1.3.10` + Firestore/Auth nativos pela
+  `firebase-bom:35.3.0`) no MESMO formato do site (chamadas/{id}, candidatos, canal "hf" id 0, reoferta/reresposta), então
+  app ↔ navegador conversam. `EmLigacaoActivity` = tela em andamento (foto ou vídeo em tela cheia + o seu arrastável,
+  Silenciar · Alto-falante · Câmera · Virar · Encerrar; voltar não encerra). `ChamadaNativaPlugin` ("ChamadaNativa"):
+  estado, entrar({token}), sair, ligar (responde no FIM com {status, duracaoSeg}; o site escreve o cartão), recebida (com o
+  app aberto a escuta do site manda a ChamadaActivity tocar, `tocar: "1"` = `HFNotifPlugin.tocarToque`). Login nativo: função
+  `ligacao` ação **`token`** (`createCustomToken` da própria conta). chamadas.js: `nativaPronta(uid)` (sessionStorage
+  `hf-nativa-falhou` 10 min), `ligar()` delega, `receber()` delega, `sairNativa()` (firebase.js ao sair da conta).
+  ChamadaActivity atende/recusa pelo motor quando `LigacaoNativa.pronto`; sem microfone/câmera liberados ou se o motor falha
+  antes de aceitar → o site atende (ligacao.html). **Chave `LIGACAO_NATIVA` em servidor.js** (false = tudo pelo site e o app
+  sai do Firebase nativo). Compilado AQUI (Android SDK em /opt/android-sdk, Node 24 em /opt/node24, ambiente
+  "HelpFloripa-site-" com dl.google.com liberado); NÃO testado num celular (sem KVM aqui). Teste `t-ligacao-nativa.mjs` (14,
+  app de mentira). Falta (próximas etapas): Telecom/ConnectionService (ligação no sistema do celular), câmera no meio de uma
+  ligação de voz, TURN no motor, o cartão no chat quando a página fechou no meio, App Check (Play Integrity) no Firebase do app.
 **PARA O PRÓXIMO CHAT (20/12/2026, fim do chat):** PR #315 (teclado, "lida" verde, gravação de áudio) mesclado; PR #316
 (login "Help Floripa" + links para os atalhos do Google) aberto. **Próximo (uma coisa de cada vez, pedido dele): aba Chamadas**
 (mensagens-app.js). Causas: `renderizarChamadas` grava `gravarCfgCham({ visto: Date.now() })` a CADA desenho (tocar em

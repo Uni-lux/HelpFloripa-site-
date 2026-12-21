@@ -387,6 +387,12 @@ export const ligacao = chamavel("ligacao", { region: REGIAO, maxInstances: 20, c
   if (!req.auth) throw new HttpsError("unauthenticated", "Entre na sua conta.");
   const { acao, id } = req.data || {};
   if (acao === "aquecer") return { ok: true };
+  // Ligações nativas do app (LigacaoNativa.java): o Firebase do Android entra na MESMA conta que já está no site. Só a
+  // própria conta (o token é de quem pediu, nunca de outra pessoa).
+  if (acao === "token") {
+    try { return { ok: true, token: await getAuth().createCustomToken(req.auth.uid) }; }
+    catch (e) { logger.warn("ligacao token", e?.message || e); throw new HttpsError("unavailable", "Não foi possível agora."); }
+  }
   if (acao !== "avisar" || typeof id !== "string" || !/^[A-Za-z0-9]{1,40}$/.test(id)) throw new HttpsError("invalid-argument", "Pedido inválido.");
   const s = await db.doc(`chamadas/${id}`).get();
   if (!s.exists || s.get("de") !== req.auth.uid) throw new HttpsError("permission-denied", "Chamada não encontrada.");

@@ -49,7 +49,8 @@ public class LigacaoServico extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent != null && ACAO_ENCERRAR.equals(intent.getAction())) {
-            HFNotifPlugin.avisarLigacao("encerrar");
+            LigacaoNativa n = LigacaoNativa.atual();
+            if (n != null && !n.terminou()) n.encerrar(); else HFNotifPlugin.avisarLigacao("encerrar");
             pararAqui();
             return START_NOT_STICKY;
         }
@@ -96,7 +97,7 @@ public class LigacaoServico extends Service {
         Person quem = new Person.Builder().setName(nome).setIcon(IconCompat.createWithBitmap(bmp)).setImportant(true).build();
         PendingIntent encerrar = PendingIntent.getService(this, ID + 1,
             new Intent(this, LigacaoServico.class).setAction(ACAO_ENCERRAR), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        Intent volta = new Intent(this, MainActivity.class).setAction("hf.VOLTAR_LIGACAO")
+        Intent volta = new Intent(this, LigacaoNativa.ocupado() ? EmLigacaoActivity.class : MainActivity.class).setAction("hf.VOLTAR_LIGACAO")
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent abrir = PendingIntent.getActivity(this, ID + 2, volta, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         NotificationCompat.Builder b = new NotificationCompat.Builder(this, CANAL)
@@ -136,6 +137,9 @@ public class LigacaoServico extends Service {
     @Override
     public void onTaskRemoved(Intent rootIntent) {
         // A pessoa arrastou o app para fora da lista de recentes: a ligação acabou junto com a página.
+        // A ligação nativa continua (não depende da página); a do site acabou junto com ela.
+        LigacaoNativa n = LigacaoNativa.atual();
+        if (n != null && !n.terminou()) { super.onTaskRemoved(rootIntent); return; }
         HFNotifPlugin.avisarLigacao("encerrar");
         pararAqui();
         super.onTaskRemoved(rootIntent);

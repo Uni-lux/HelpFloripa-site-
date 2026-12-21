@@ -84,14 +84,19 @@ public class HFNotifPlugin extends Plugin {
     public void toque(PluginCall call) {
         boolean tocar = Boolean.TRUE.equals(call.getBoolean("tocar", false));
         pararToque();
-        if (tocar) {
+        if (tocar) tocarToque(getContext());
+        call.resolve();
+    }
+    static void tocarToque(android.content.Context ctx) {
+        pararToque();
+        {
             try {
-                android.media.AudioManager am = getContext().getSystemService(android.media.AudioManager.class);
+                android.media.AudioManager am = ctx.getSystemService(android.media.AudioManager.class);
                 int modo = am != null ? am.getRingerMode() : android.media.AudioManager.RINGER_MODE_NORMAL;
                 if (modo == android.media.AudioManager.RINGER_MODE_NORMAL) {
-                    android.net.Uri u = android.media.RingtoneManager.getActualDefaultRingtoneUri(getContext(), android.media.RingtoneManager.TYPE_RINGTONE);
+                    android.net.Uri u = android.media.RingtoneManager.getActualDefaultRingtoneUri(ctx, android.media.RingtoneManager.TYPE_RINGTONE);
                     if (u == null) u = android.provider.Settings.System.DEFAULT_RINGTONE_URI;
-                    toque = android.media.RingtoneManager.getRingtone(getContext(), u);
+                    toque = android.media.RingtoneManager.getRingtone(ctx, u);
                     if (toque != null) {
                         toque.setAudioAttributes(new android.media.AudioAttributes.Builder()
                             .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
@@ -101,7 +106,7 @@ public class HFNotifPlugin extends Plugin {
                     }
                 }
                 if (modo != android.media.AudioManager.RINGER_MODE_SILENT) {
-                    vib = getContext().getSystemService(android.os.Vibrator.class);
+                    vib = ctx.getSystemService(android.os.Vibrator.class);
                     long[] ritmo = { 0, 800, 1000 };
                     if (vib != null && vib.hasVibrator()) {
                         if (Build.VERSION.SDK_INT >= 26) vib.vibrate(android.os.VibrationEffect.createWaveform(ritmo, 0));
@@ -110,7 +115,6 @@ public class HFNotifPlugin extends Plugin {
                 }
             } catch (Exception ignored) {}
         }
-        call.resolve();
     }
     static void pararToque() {
         try { if (toque != null) toque.stop(); } catch (Exception ignored) {}

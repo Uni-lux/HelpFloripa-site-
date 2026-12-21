@@ -31,3 +31,8 @@ export const TURN_LIGADO = false;
 // Resend, verificar o domínio, guardar o segredo RESEND_API_KEY e publicar a função emailConta. Desligado = os e-mails
 // padrão do Firebase (como hoje). Ligado e o servidor fora do ar = cai nos do Firebase também.
 export const EMAILS_PROPRIOS = true;
+
+// Ligações nativas do app do Android (LigacaoNativa.java, 21/12/2026): true = no app, a ligação vai pelo motor do próprio
+// celular. false = tudo pelo site, como antes (o app sai do Firebase nativo na próxima página aberta). Chave para
+// desligar sem precisar de app novo, se algo der errado num celular.
+export const LIGACAO_NATIVA = true;
