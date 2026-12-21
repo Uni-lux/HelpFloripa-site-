@@ -131,7 +131,7 @@ setStatus(`Firebase conectado (${firebaseConfig.projectId})`, "ok");
 // Vigia do App Check: sem a prova do site, avisa a equipe e, com o Exigir ligado, recarrega 1 vez e depois mostra
 // "Atualize o app" (app-check-vigia.js).
 if (appCheck || window.__hfTesteAppCheck)
-  import("./app-check-vigia.js?v=6").then((m) => m.vigiarAppCheck(appCheck, { db, exigido: APP_CHECK_EXIGIDO })).catch((e) => console.warn("[App Check]", e?.message || e));
+  import("./app-check-vigia.js?v=7").then((m) => m.vigiarAppCheck(appCheck, { db, exigido: APP_CHECK_EXIGIDO })).catch((e) => console.warn("[App Check]", e?.message || e));
 
 // Listas (<select>) e horários no visual do site, no lugar das janelas do celular (campos.js).
 import("./campos.js?v=3").then((m) => m.ligarCampos()).catch((e) => console.warn("[Campos]", e?.message || e));
@@ -191,6 +191,8 @@ onAuthStateChanged(auth, async (u) => {
   // App do Android: guarda se há alguém entrado. Entrado, o app abre direto (sem a abertura animada); a animação fica só
   // para quem vai para o login ou o cadastro (pedido do dono, 20/12/2026).
   try { if (window.top === window) window.Capacitor?.Plugins?.HFNotif?.sessao?.({ logado: !!u }); } catch {}
+  // Saiu da conta: a ligação nativa do app sai junto (o celular não recebe mais ligações dessa conta).
+  try { if (!u && window.top === window) window.Capacitor?.Plugins?.ChamadaNativa?.sair?.()?.catch?.(() => {}); } catch {}
   if (!u) return;
   const pagina = location.pathname.split("/").pop() || "index.html";
   if (await barrarSemEmail(u, pagina)) { anotarEmail(u); return; }
@@ -199,18 +201,18 @@ onAuthStateChanged(auth, async (u) => {
   // Página da ligação (ligacao.html, aberta pelo "Atender" da notificação do app): só a chamada. Nada de janelas por
   // cima (avisos, convite das notificações, "complete sua cidade") nem leituras que disputam a internet com a ligação.
   if (pagina === "ligacao.html") {
-    import("./chamadas.js?v=22").then((m) => m.ouvirChamadas(u.uid)).catch((e) => console.warn("[Chamadas]", e?.message || e));
+    import("./chamadas.js?v=24").then((m) => m.ouvirChamadas(u.uid)).catch((e) => console.warn("[Chamadas]", e?.message || e));
     return;
   }
   avisosDaEquipe(u);
   // Ligações de voz e vídeo: a tela de chamada aparece em qualquer página quando alguém liga (chamadas.js).
-  import("./chamadas.js?v=22").then((m) => m.ouvirChamadas(u.uid)).catch((e) => console.warn("[Chamadas]", e?.message || e));
+  import("./chamadas.js?v=24").then((m) => m.ouvirChamadas(u.uid)).catch((e) => console.warn("[Chamadas]", e?.message || e));
   // Presença ("online agora"): a cada 4 min com a página à vista (presenca.js; respeita quem escondeu).
   import("./presenca.js?v=1").then((m) => m.ligarPresenca(db, u.uid)).catch((e) => console.warn("[Presença]", e?.message || e));
   // App do Android (Play Store): tocar numa notificação abre a página dela (push.js; só existe dentro do app).
-  try { if ((window.top || window).Capacitor?.isNativePlatform?.()) import("./push.js?v=13").then((m) => m.ligarToqueApp()).catch(() => {}); } catch {}
+  try { if ((window.top || window).Capacitor?.isNativePlatform?.()) import("./push.js?v=14").then((m) => m.ligarToqueApp()).catch(() => {}); } catch {}
   // Número no ícone do app (push.js): abrir qualquer página tira o número e as notificações já vistas.
-  if (window.top === window) import("./push.js?v=13").then(async (m) => m.ligarContador({ ...(await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js")), db }, u.uid, null)).catch(() => {});
+  if (window.top === window) import("./push.js?v=14").then(async (m) => m.ligarContador({ ...(await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js")), db }, u.uid, null)).catch(() => {});
   // Bloqueio de print (protecao.js) que ficou ligado da página anterior: desliga ao abrir uma página nova no app.
   try {
     const st = window.__hfTela;
@@ -223,7 +225,7 @@ onAuthStateChanged(auth, async (u) => {
   // se este aparelho está compartilhando algo agora).
   try {
     if ((JSON.parse(localStorage.getItem("hf-local-vivo-" + u.uid) || "[]") || []).some((x) => x && x.ate > Date.now()))
-      import("./local-vivo.js?v=9").then(async (m) => m.continuarCompartilhando({ ...(await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js")), db }, u.uid)).catch(() => {});
+      import("./local-vivo.js?v=10").then(async (m) => m.continuarCompartilhando({ ...(await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js")), db }, u.uid)).catch(() => {});
   } catch {}
   const chave = "hf-conta-ok-" + u.uid;
   try { if (sessionStorage.getItem(chave) === "1") return; } catch {}
@@ -261,7 +263,7 @@ onAuthStateChanged(auth, async (u) => {
       await gu.devolverVencidos(fbx, u.uid).catch(() => {});
     }).catch(() => {});
     // Notificações com o app fechado (push.js): o endereço do aparelho pode mudar; renova 1×/dia se estiver ligado.
-    import("./push.js?v=13").then(async (m) => {
+    import("./push.js?v=14").then(async (m) => {
       const fbp = { ...(await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js")), db };
       m.ligarContador(fbp, u.uid, d); // número no ícone do app: abrir zera
       await m.renovarPush(fbp, u.uid, d);
@@ -270,7 +272,7 @@ onAuthStateChanged(auth, async (u) => {
     }).catch(() => {});
     // Cidade no padrão novo (estado + cidade do IBGE): converte a antiga ou pede para completar.
     // Cidade no padrão novo (estado + cidade do IBGE): converte a antiga ou pede para completar (só com a conta inteira).
-    if (!s.metadata.fromCache && d.uid) import("./local-conta.js?v=10").then((m) => m.conferirLocal(db, u, d)).catch((e) => console.warn("[Local]", e?.message || e));
+    if (!s.metadata.fromCache && d.uid) import("./local-conta.js?v=11").then((m) => m.conferirLocal(db, u, d)).catch((e) => console.warn("[Local]", e?.message || e));
   } catch (e) { console.warn("[Conta] Não foi possível conferir o estado da conta:", e); }
 });
 

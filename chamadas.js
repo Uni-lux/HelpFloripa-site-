@@ -10,7 +10,7 @@
 // Cloudflare Realtime TURN, com credenciais de 4 h pedidas à Cloud Function credenciaisTurn (servidoresIce, Etapa C).
 // =====================================================
 import { collection, doc, setDoc, updateDoc, getDoc, onSnapshot, addDoc, query, where, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { TURN_LIGADO, REGIAO_FUNCOES } from "./servidor.js?v=7";
+import { TURN_LIGADO, REGIAO_FUNCOES, LIGACAO_NATIVA } from "./servidor.js?v=8";
 import { criarMini } from "./chamada-mini.js?v=3";
 
 // Servidores que ajudam os aparelhos a se acharem (grátis). O TURN vem do servidor (servidoresIce).
@@ -890,6 +890,7 @@ function avisoSaida(e) { if (atual?.conectado) { e.preventDefault(); e.returnVal
 // "falando sozinho" até a conexão cair, uns 25 s).
 function avisarFim(ctx) { try { if (ctx.canal?.readyState === "open") ctx.canal.send(JSON.stringify({ t: "fim" })); } catch {} }
 function finalizarLocal(ctx) {
+  servicoLigacao(ctx, false);
   ctx.pararCampainha?.(); clearTimeout(ctx.timeout); clearInterval(ctx.cronometro); ctx.pararVigia?.();
   ctx.miniObs?.disconnect(); ctx.mini?.fechar(); ctx.mini = null; removeEventListener("beforeunload", avisoSaida);
   try { ctx.canal?.close(); } catch {}
@@ -912,6 +913,7 @@ function conectou(ctx, inicio) {
   ctx.tela.aviso.textContent = ctx.tipo === "video" ? "" : "Ligação pelo Help Floripa: nada é gravado.";
   const pintar = () => { const s = ctx.tela.situacao; s.textContent = s.dataset.aviso || (ctx.caiu ? "Reconectando…" : relogio(Date.now() - ctx.inicio)); };
   pintar(); ctx.cronometro = setInterval(pintar, 1000);
+  if (ctx.servico) servicoLigacao(ctx, true); // a notificação passa a mostrar o tempo correndo
   addEventListener("beforeunload", avisoSaida);
   ctx.enviarEstado?.(); pintarOutro(ctx); ctx.audioReaplicar?.();
   if (ctx.tela.bts.classList.contains("aberta")) ctx.gaveta?.abrir(); // mede a conexão de verdade agora
@@ -975,6 +977,22 @@ export function ligar({ para, nome, foto, conv, tipo = "audio" }) {
     if (ocupado()) return resolver({ status: "erro", erro: "Você já está numa chamada." });
     if (!window.RTCPeerConnection || !navigator.mediaDevices?.getUserMedia) return resolver({ status: "erro", erro: "Este navegador não faz ligações. Atualize o navegador ou use outro." });
     if (navigator.onLine === false) return resolver({ status: "erro", erro: "Sem internet. Conecte-se para ligar." });
+    // App do Android com a ligação nativa: a tela, o som e a conexão são do celular; aqui só espera o fim (o cartão da
+    // ligação no chat sai com o resultado, igual).
+    if (await nativaPronta(eu).catch(() => false)) {
+      try { await permissaoMidia(tipo); } catch (e) { return resolver({ status: "erro", erro: erroMidia(e, tipo) }); }
+      try {
+        marcarOcupado(true);
+        const r = await pluginNativa().ligar({ para, conv, tipo, nome: nome || "", foto: fotoSegura(foto) });
+        marcarOcupado(false);
+        if (r?.status === "erro") return resolver({ status: "erro", erro: "Não foi possível ligar agora." });
+        return resolver({ status: r?.status || "encerrada", duracaoSeg: Number(r?.duracaoSeg) || 0 });
+      } catch (e) {
+        marcarOcupado(false);
+        if (String(e?.message || e) === "ocupado") return resolver({ status: "erro", erro: "Você já está numa chamada." });
+        console.warn("[Chamada] nativa: segue pelo site", e?.message || e);
+      }
+    }
     const ctx = { tipo, para }; atual = ctx; marcarOcupado(true);
     aquecerLigacao(true); // acorda a função do aviso enquanto o celular libera o microfone
     ctx.tela = montarTela({ nome, foto, tipo, recebendo: false });
@@ -995,6 +1013,7 @@ export function ligar({ para, nome, foto, conv, tipo = "audio" }) {
     const turnP = servidoresIce(); // junto com o pedido do microfone/câmera (não atrasa)
     try { ctx.midia = { m: await pedirMidia(tipo) }; }
     catch (e) { finalizarLocal(ctx); return resolver({ status: "erro", erro: erroMidia(e, tipo) }); }
+    if (!fim) servicoLigacao(ctx, true);
     if (fim) { ctx.midia.m.getTracks().forEach((t) => t.stop()); return; }
     const turn = await turnP;
     if (fim) { ctx.midia.m.getTracks().forEach((t) => t.stop()); return; }
@@ -1017,7 +1036,8 @@ export function ligar({ para, nome, foto, conv, tipo = "audio" }) {
       ]);
       ctx.criada = true;
       // O aviso para a outra pessoa sai agora (o gatilho do banco fica de reserva, sem repetir).
-      if (!fim) funcaoLigacao("avisar", { id: ctx.ref.id }).catch((e) => console.warn("[Chamada] aviso", e?.code || e?.message || e));
+      // (a função espera até 46 s para encerrar a chamada sem resposta; não precisa esperar a resposta dela)
+      if (!fim) import("./funcoes.js?v=9").then((m) => m.chamarFuncao("ligacao", "avisar", { id: ctx.ref.id }, 70000)).catch(() => {});
     } catch (e) {
       console.warn("[Chamada]", e?.code || e);
       if (fim) return;
@@ -1091,6 +1111,56 @@ try {
   });
 } catch {}
 function limparNotifNativa(tag) { try { top.Capacitor?.Plugins?.HFNotif?.limpar?.({ tag }); } catch {} }
+// ---------- ligações nativas do app (LigacaoNativa.java, 21/12/2026) ----------
+// No app do Android a ligação vai pelo WebRTC do próprio celular: toca e atende na hora, sem carregar o site, e continua
+// com o app no fundo. O Firebase do app entra na MESMA conta (token da função "ligacao"). Sem isso (app antigo, sem
+// configuração, falhou), tudo continua por aqui, pelo site, como antes.
+function pluginNativa() {
+  try { const c = window.top?.Capacitor || window.Capacitor; return c?.isNativePlatform?.() && c.Plugins?.ChamadaNativa ? c.Plugins.ChamadaNativa : null; } catch { return null; }
+}
+let nativaUid = "", nativaPedido = null;
+export function nativaPronta(uid) {
+  const n = pluginNativa();
+  if (!n || !uid) return Promise.resolve(false);
+  if (!LIGACAO_NATIVA && !window.__hfNativaTeste) { if (!window.__hfNativaSaiu) { window.__hfNativaSaiu = true; sairNativa(); } return Promise.resolve(false); }
+  if (nativaUid === uid) return Promise.resolve(true);
+  try { if (Number(sessionStorage.getItem("hf-nativa-falhou")) > Date.now()) return Promise.resolve(false); } catch {}
+  nativaPedido ||= (async () => {
+    const e = await n.estado();
+    if (!e?.disponivel) return false;
+    if (e.uid === uid) return true;
+    const r = await funcaoLigacao("token");
+    if (!r?.token) return false;
+    const x = await n.entrar({ token: r.token });
+    return x?.uid === uid;
+  })().then((ok) => { if (ok) nativaUid = uid; else try { sessionStorage.setItem("hf-nativa-falhou", String(Date.now() + 600000)); } catch {} return ok; })
+    .catch((e) => { console.warn("[Chamada] nativa", e?.message || e); try { sessionStorage.setItem("hf-nativa-falhou", String(Date.now() + 600000)); } catch {} return false; })
+    .finally(() => { nativaPedido = null; });
+  return nativaPedido;
+}
+export function sairNativa() { try { pluginNativa()?.sair?.()?.catch?.(() => {}); } catch {} nativaUid = ""; }
+// Pede a permissão do microfone (e da câmera) pelo site: o Android mostra o pedido para o app inteiro.
+async function permissaoMidia(tipo) {
+  const m = await navigator.mediaDevices.getUserMedia({ audio: true, video: tipo === "video" });
+  m.getTracks().forEach((t) => t.stop());
+}
+
+// Ligação em andamento no app (21/12/2026, relato do dono): notificação fixa com o nome, o tempo e o Encerrar, que fica
+// quando a pessoa sai do app para outro (LigacaoServico.java; também mantém o microfone vivo no fundo). O Encerrar da
+// notificação chega aqui pelo evento "ligacao".
+let ouvindoServico = false;
+function servicoLigacao(ctx, ativo) {
+  const n = pluginNotif(); if (!n?.emLigacao) return;
+  if (!ouvindoServico && n.addListener) {
+    ouvindoServico = true;
+    try { n.addListener("ligacao", (e) => { if (e?.acao === "encerrar") atual?.encerrarJa?.(); }); } catch {}
+  }
+  if (!ativo && !ctx.servico) return;
+  const dados = !ativo ? { ativo: false } : { ativo: true, nome: ctx.tela?.nome || "", foto: /^https:\/\//.test(ctx.tela?.foto || "") ? ctx.tela.foto : "",
+    video: ctx.tipo === "video", desde: ctx.conectado ? ctx.inicio : 0, situacao: ctx.conectado ? "" : (ctx.tela?.situacao?.textContent || "").slice(0, 60) };
+  ctx.servico = ativo;
+  try { Promise.resolve(n.emLigacao(dados)).catch(() => {}); } catch {}
+}
 function pluginNotif() {
   try { const c = window.top?.Capacitor || window.Capacitor; return c?.isNativePlatform?.() && c.Plugins?.HFNotif ? c.Plugins.HFNotif : null; } catch { return null; }
 }
@@ -1129,7 +1199,7 @@ function toqueRecebendo(id) {
 // Função "ligacao" do servidor (functions/index.js): "aquecer" acorda a função quando a pessoa toca em ligar ou abre
 // uma conversa (servidor parado leva uns segundos para começar) e "avisar" manda a notificação para a outra pessoa
 // logo depois de criar a chamada, sem esperar o gatilho do banco (que fica de reserva).
-const funcaoLigacao = (acao, dados = {}) => import("./funcoes.js?v=8").then((m) => m.chamarFuncao("ligacao", acao, dados, 10000));
+const funcaoLigacao = (acao, dados = {}) => import("./funcoes.js?v=9").then((m) => m.chamarFuncao("ligacao", acao, dados, 10000));
 export function aquecerLigacao(forcar = false) {
   try {
     const k = "hf-lig-aquecida", t = Number(sessionStorage.getItem(k)) || 0;
@@ -1166,6 +1236,14 @@ async function receber(id, d, restante = TOCANDO_MS) {
       .catch(() => updateDoc(ref, { status: "recusada", fimEm: serverTimestamp(), encerradaPor: eu }).catch(() => {}));
     return;
   }
+  // App com a ligação nativa: a tela de chamada recebida é a do celular (ChamadaActivity), que atende pelo próprio app.
+  if (!atenderPedido(id) && await nativaPronta(eu).catch(() => false)) {
+    const quem = await nomeDe(d.de);
+    try {
+      await pluginNativa().recebida({ chamada: id, de: d.de || "", conversa: d.conv || "", modo: d.tipo === "video" ? "video" : "audio", nome: quem.nome || "", foto: /^https:\/\//.test(quem.foto || "") ? quem.foto : "" });
+      return;
+    } catch (e) { console.warn("[Chamada] nativa: toca pelo site", e?.message || e); }
+  }
   const ctx = { tipo: d.tipo === "video" ? "video" : "audio", ref }; atual = ctx; marcarOcupado(true, id);
   const quem = await nomeDe(d.de);
   if (atual !== ctx) return;
@@ -1189,10 +1267,12 @@ async function receber(id, d, restante = TOCANDO_MS) {
     finalizarLocal(ctx);
   };
   ctx.encerrarJa = () => encerrar(ctx.conexao ? "encerrada" : "recusada");
+  ctx.tocandoAqui = true; // vira false quando atende (pagehide não recusa a ligação que ainda toca)
+  ctx.soltar = () => { if (fim) return; fim = true; finalizarLocal(ctx); };
   ctx.aoFimRemoto = () => encerrar("encerrada", false);
   let atendendo = false, entrada = null;
   const atender = async () => {
-    if (atendendo || fim) return; atendendo = true;
+    if (atendendo || fim) return; atendendo = true; ctx.tocandoAqui = false;
     entrada.travar(); entrada.fechar(); ctx.tela.t.classList.remove("recebendo");
     ctx.tela.t.classList.remove("tocando"); ctx.tela.situacao.textContent = "Conectando…";
     await Promise.race([ctx.pararCampainha(), new Promise((ok) => setTimeout(ok, 400))]);
@@ -1202,6 +1282,7 @@ async function receber(id, d, restante = TOCANDO_MS) {
     // Quem ligou desistiu enquanto o celular pedia o microfone: antes o microfone ficava ligado sem chamada nenhuma.
     if (fim) { m.getTracks().forEach((t) => t.stop()); return; }
     ctx.midia = { m };
+    servicoLigacao(ctx, true);
     const turn = await turnRecebida;
     if (fim) { m.getTracks().forEach((t) => t.stop()); return; }
     ctx.conexao = iniciarConexao(ref, eu, ctx, ctx.midia.m, turn, false);
@@ -1288,6 +1369,7 @@ async function receber(id, d, restante = TOCANDO_MS) {
 // ninguém está ouvindo, e confere de 4 em 4 s se quem ouvia saiu (trocou de página, fechou).
 export function ouvirChamadas(uid) {
   if (!uid || !db()) return;
+  if (window.top === window) nativaPronta(uid); // no app: deixa a ligação nativa pronta (entra no Firebase do celular)
   if (window.__hfChamadas === uid || window.__hfChamadasEspera === uid) return;
   window.__hfChamadasParar?.(); window.__hfChamadasParar = null; window.__hfChamadas = null;
   clearInterval(window.__hfChamadasVigia);
@@ -1329,7 +1411,10 @@ function ligarOuvinte(uid) {
 // Saiu da página (trocou de página, fechou a aba) no meio da ligação: avisa o outro lado na hora (antes ele ficava
 // falando sozinho até a rede perceber) e libera a vez de ouvir para outra janela.
 addEventListener("pagehide", () => {
-  atual?.encerrarJa?.();
+  // Ligação AINDA TOCANDO aqui (o app estava no fundo e a pessoa tocou em "Atender" na notificação: o app troca para a
+  // ligacao.html): só fecha esta tela, sem recusar. Antes recusava, e a página da ligação abria em "A chamada já
+  // terminou" (21/12/2026). Em andamento ou quem ligou: encerra e avisa o outro lado, como antes.
+  if (atual?.tocandoAqui) atual.soltar?.(); else atual?.encerrarJa?.();
   const R = comum(); if (R.dono === window) R.dono = null;
   marcarOcupado(false);
 });

@@ -358,18 +358,41 @@ async function avisarLigacaoUmaVez(id, c) {
   try { await db.doc(`servidor_eventos/ligacao_${id}`).create({ em: FieldValue.serverTimestamp(), expiraEm: Timestamp.fromMillis(Date.now() + 864e5) }); }
   catch (e) { if (e?.code === 6 || /already exists/i.test(String(e?.message || ""))) return false; throw e; }
   await avisarPush(c.para, "chamada", { nome: await nomeDe(c.de), modo: c.tipo, conversa: c.conv, id, uid: c.de });
+  // No emulador os gatilhos rodam um de cada vez (a espera seguraria os outros avisos); lá o processo continua vivo e
+  // a espera corre por fora. No servidor de verdade cada gatilho roda separado e a função espera até o fim.
+  if (EMULADOR) expirarLigacao(id); else await expirarLigacao(id);
   return true;
 }
-export const pushChamada = onDocumentCreated({ ...OPC, document: "chamadas/{id}" }, tarefa("pushChamada", async (ev) => {
+// Ninguém atendeu em 46 s: o servidor grava "perdida" (21/12/2026, relato do dono: "a chamada fica chamando infinita").
+// Antes só o aparelho de quem ligou encerrava; com o app no fundo o celular congela o site, o relógio de 45 s parava e a
+// chamada ficava "chamando" no banco para sempre (a outra pessoa via tocar de novo ao abrir o app). Quem chegou primeiro
+// no aviso (a função "ligacao" ou o gatilho) espera aqui; atendida, recusada ou cancelada antes disso, não mexe.
+const ESPERA_LIGACAO = EMULADOR && process.env.LIGACAO_ESPERA_MS ? Number(process.env.LIGACAO_ESPERA_MS) : 46000;
+async function expirarLigacao(id) {
+  await new Promise((ok) => setTimeout(ok, ESPERA_LIGACAO));
+  const ref = db.doc(`chamadas/${id}`);
+  await db.runTransaction(async (t) => {
+    const s = await t.get(ref);
+    if (!s.exists || s.get("status") !== "chamando") return;
+    t.update(ref, { status: "perdida", fimEm: FieldValue.serverTimestamp(), encerradaPor: "servidor" });
+  }).catch((e) => logger.warn("expirarLigacao", id, e?.message || e));
+}
+export const pushChamada = onDocumentCreated({ ...OPC, timeoutSeconds: 120, document: "chamadas/{id}" }, tarefa("pushChamada", async (ev) => {
   await avisarLigacaoUmaVez(ev.params.id, ev.data?.data());
 }));
 // Chamada pelo aparelho de quem liga: "aquecer" quando a pessoa toca em ligar ou abre uma conversa (a função já está
 // acordada quando a ligação é criada) e "avisar" logo depois de criar a chamada. Só quem ligou pode pedir o aviso, e
 // ele sai uma vez só por chamada (avisarLigacaoUmaVez).
-export const ligacao = chamavel("ligacao", { region: REGIAO, maxInstances: 20, concurrency: 80 }, async (req) => {
+export const ligacao = chamavel("ligacao", { region: REGIAO, maxInstances: 20, concurrency: 80, timeoutSeconds: 120 }, async (req) => {
   if (!req.auth) throw new HttpsError("unauthenticated", "Entre na sua conta.");
   const { acao, id } = req.data || {};
   if (acao === "aquecer") return { ok: true };
+  // Ligações nativas do app (LigacaoNativa.java): o Firebase do Android entra na MESMA conta que já está no site. Só a
+  // própria conta (o token é de quem pediu, nunca de outra pessoa).
+  if (acao === "token") {
+    try { return { ok: true, token: await getAuth().createCustomToken(req.auth.uid) }; }
+    catch (e) { logger.warn("ligacao token", e?.message || e); throw new HttpsError("unavailable", "Não foi possível agora."); }
+  }
   if (acao !== "avisar" || typeof id !== "string" || !/^[A-Za-z0-9]{1,40}$/.test(id)) throw new HttpsError("invalid-argument", "Pedido inválido.");
   const s = await db.doc(`chamadas/${id}`).get();
   if (!s.exists || s.get("de") !== req.auth.uid) throw new HttpsError("permission-denied", "Chamada não encontrada.");

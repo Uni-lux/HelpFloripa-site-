@@ -3987,6 +3987,35 @@ chat da equipe).
   aparelho com as outras abas) — agora sem resposta não religa; "troca de rede" só quando muda o TIPO (Wi-Fi ↔ dados; o evento
   vinha a cada mudança de velocidade) e "voltou ao app" só depois de 3 min no fundo. Teste `t-ligacao-rapida.mjs` (19);
   `t-push` apaga a marca da ligação reaproveitada. Medido no emulador: recebido na rede ~120 ms, sozinho ~80 ms.
+- **Ligação em andamento e chamada sem fim (21/12/2026, PR depois do #319, sem regra nova; deploy de
+  `functions:ligacao,functions:pushChamada` + APK novo):** relato dele. (1) **`LigacaoServico.java`** (serviço em 1º plano
+  tipo microfone|câmera, canal `hf_em_ligacao`): notificação fixa CallStyle.forOngoingCall com foto, nome, tempo correndo
+  (`setUsesChronometer` com `desde`) e Encerrar; tocar volta ao app; também mantém o microfone vivo com o app no fundo.
+  `HFNotif.emLigacao({ativo, nome, foto, video, desde, situacao})` e evento "ligacao" {acao: encerrar} (`avisarLigacao`;
+  tirar o app dos recentes também encerra). chamadas.js `servicoLigacao(ctx, ativo)`: liga depois do microfone (quem liga e
+  quem atende), atualiza ao conectar, desliga no `finalizarLocal`. Manifest: FOREGROUND_SERVICE(_MICROPHONE/_CAMERA) — **na
+  Play Store o tipo microfone pede declaração no Console**. (2) **Chamada "chamando" para sempre:** com o app de quem ligou no
+  fundo o relógio de 45 s congelava; agora `expirarLigacao` (functions/index.js) grava `perdida` com `encerradaPor:
+  "servidor"` 46 s depois do aviso (quem enviou o aviso espera; `timeoutSeconds: 120`; no emulador roda por fora porque lá os
+  gatilhos são em fila). (3) **Atender pela notificação com a página antiga aberta no fundo RECUSAVA:** o `pagehide` chamava
+  `encerrarJa` da ligação que ainda tocava; agora `ctx.tocandoAqui` → `soltar()` (só fecha a tela). Teste
+  `t-ligacao-rapida.mjs` (29).
+- **Ligações nativas no app, etapa 1 do "app de verdade" (21/12/2026, caminho 2 escolhido por ele: nativo por etapas,
+  começando pelas ligações; PR depois do #320, sem regra nova; deploy de `functions:ligacao` + APK novo):**
+  `LigacaoNativa.java` = motor (WebRTC nativo `io.getstream:stream-webrtc-android:1.3.10` + Firestore/Auth nativos pela
+  `firebase-bom:35.3.0`) no MESMO formato do site (chamadas/{id}, candidatos, canal "hf" id 0, reoferta/reresposta), então
+  app ↔ navegador conversam. `EmLigacaoActivity` = tela em andamento (foto ou vídeo em tela cheia + o seu arrastável,
+  Silenciar · Alto-falante · Câmera · Virar · Encerrar; voltar não encerra). `ChamadaNativaPlugin` ("ChamadaNativa"):
+  estado, entrar({token}), sair, ligar (responde no FIM com {status, duracaoSeg}; o site escreve o cartão), recebida (com o
+  app aberto a escuta do site manda a ChamadaActivity tocar, `tocar: "1"` = `HFNotifPlugin.tocarToque`). Login nativo: função
+  `ligacao` ação **`token`** (`createCustomToken` da própria conta). chamadas.js: `nativaPronta(uid)` (sessionStorage
+  `hf-nativa-falhou` 10 min), `ligar()` delega, `receber()` delega, `sairNativa()` (firebase.js ao sair da conta).
+  ChamadaActivity atende/recusa pelo motor quando `LigacaoNativa.pronto`; sem microfone/câmera liberados ou se o motor falha
+  antes de aceitar → o site atende (ligacao.html). **Chave `LIGACAO_NATIVA` em servidor.js** (false = tudo pelo site e o app
+  sai do Firebase nativo). Compilado AQUI (Android SDK em /opt/android-sdk, Node 24 em /opt/node24, ambiente
+  "HelpFloripa-site-" com dl.google.com liberado); NÃO testado num celular (sem KVM aqui). Teste `t-ligacao-nativa.mjs` (14,
+  app de mentira). Falta (próximas etapas): Telecom/ConnectionService (ligação no sistema do celular), câmera no meio de uma
+  ligação de voz, TURN no motor, o cartão no chat quando a página fechou no meio, App Check (Play Integrity) no Firebase do app.
 **PARA O PRÓXIMO CHAT (20/12/2026, fim do chat):** PR #315 (teclado, "lida" verde, gravação de áudio) mesclado; PR #316
 (login "Help Floripa" + links para os atalhos do Google) aberto. **Próximo (uma coisa de cada vez, pedido dele): aba Chamadas**
 (mensagens-app.js). Causas: `renderizarChamadas` grava `gravarCfgCham({ visto: Date.now() })` a CADA desenho (tocar em

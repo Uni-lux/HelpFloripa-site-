@@ -57,6 +57,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(HFAppPlugin.class);
         registerPlugin(AudioLigacaoPlugin.class);
         registerPlugin(HFNotifPlugin.class);
+        registerPlugin(ChamadaNativaPlugin.class);
         // Abertura do sistema só com o fundo preto/branco (styles.xml); depois entra a nossa (Abertura.java).
         SplashScreen abertSistema = SplashScreen.installSplashScreen(this);
         // Abertura animada só para quem NÃO está entrado (vai para o login/cadastro) e nunca ao vir de uma notificação

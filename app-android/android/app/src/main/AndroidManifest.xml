@@ -41,6 +41,9 @@
             </intent-filter>
         </service>
         <receiver android:name=".AcaoNotif" android:exported="false" />
+        <!-- Ligação em andamento (21/12/2026): notificação fixa com o tempo e o Encerrar, e o microfone vivo com o app no
+             fundo (LigacaoServico). -->
+        <service android:name=".LigacaoServico" android:exported="false" android:foregroundServiceType="microphone|camera" />
         <!-- Ligação recebida em tela cheia, desenhada pelo próprio app (ChamadaActivity, 20/12/2026). -->
         <activity
             android:name=".ChamadaActivity"
@@ -51,6 +54,17 @@
             android:excludeFromRecents="true"
             android:showWhenLocked="true"
             android:turnScreenOn="true" />
+        <!-- Ligação nativa em andamento (EmLigacaoActivity + LigacaoNativa, 21/12/2026). -->
+        <activity
+            android:name=".EmLigacaoActivity"
+            android:exported="false"
+            android:theme="@style/AppTheme.Chamada"
+            android:launchMode="singleTask"
+            android:taskAffinity="br.com.helpfloripa.app.ligacao"
+            android:excludeFromRecents="true"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
 
         <provider
             android:name="androidx.core.content.FileProvider"
@@ -70,6 +84,9 @@
          corridas, localização em tempo real, Help). O Android pergunta à pessoa na hora em que o site pedir. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />

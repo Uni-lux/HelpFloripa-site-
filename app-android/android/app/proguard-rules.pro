@@ -19,3 +19,7 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# Ligações nativas: o WebRTC chama classes Java pelo código nativo (JNI); não renomear nem tirar.
+-keep class org.webrtc.** { *; }
+-dontwarn org.webrtc.**
