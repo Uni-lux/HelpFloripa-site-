@@ -890,6 +890,7 @@ function avisoSaida(e) { if (atual?.conectado) { e.preventDefault(); e.returnVal
 // "falando sozinho" até a conexão cair, uns 25 s).
 function avisarFim(ctx) { try { if (ctx.canal?.readyState === "open") ctx.canal.send(JSON.stringify({ t: "fim" })); } catch {} }
 function finalizarLocal(ctx) {
+  servicoLigacao(ctx, false);
   ctx.pararCampainha?.(); clearTimeout(ctx.timeout); clearInterval(ctx.cronometro); ctx.pararVigia?.();
   ctx.miniObs?.disconnect(); ctx.mini?.fechar(); ctx.mini = null; removeEventListener("beforeunload", avisoSaida);
   try { ctx.canal?.close(); } catch {}
@@ -912,6 +913,7 @@ function conectou(ctx, inicio) {
   ctx.tela.aviso.textContent = ctx.tipo === "video" ? "" : "Ligação pelo Help Floripa: nada é gravado.";
   const pintar = () => { const s = ctx.tela.situacao; s.textContent = s.dataset.aviso || (ctx.caiu ? "Reconectando…" : relogio(Date.now() - ctx.inicio)); };
   pintar(); ctx.cronometro = setInterval(pintar, 1000);
+  if (ctx.servico) servicoLigacao(ctx, true); // a notificação passa a mostrar o tempo correndo
   addEventListener("beforeunload", avisoSaida);
   ctx.enviarEstado?.(); pintarOutro(ctx); ctx.audioReaplicar?.();
   if (ctx.tela.bts.classList.contains("aberta")) ctx.gaveta?.abrir(); // mede a conexão de verdade agora
@@ -995,6 +997,7 @@ export function ligar({ para, nome, foto, conv, tipo = "audio" }) {
     const turnP = servidoresIce(); // junto com o pedido do microfone/câmera (não atrasa)
     try { ctx.midia = { m: await pedirMidia(tipo) }; }
     catch (e) { finalizarLocal(ctx); return resolver({ status: "erro", erro: erroMidia(e, tipo) }); }
+    if (!fim) servicoLigacao(ctx, true);
     if (fim) { ctx.midia.m.getTracks().forEach((t) => t.stop()); return; }
     const turn = await turnP;
     if (fim) { ctx.midia.m.getTracks().forEach((t) => t.stop()); return; }
@@ -1017,7 +1020,8 @@ export function ligar({ para, nome, foto, conv, tipo = "audio" }) {
       ]);
       ctx.criada = true;
       // O aviso para a outra pessoa sai agora (o gatilho do banco fica de reserva, sem repetir).
-      if (!fim) funcaoLigacao("avisar", { id: ctx.ref.id }).catch((e) => console.warn("[Chamada] aviso", e?.code || e?.message || e));
+      // (a função espera até 46 s para encerrar a chamada sem resposta; não precisa esperar a resposta dela)
+      if (!fim) import("./funcoes.js?v=8").then((m) => m.chamarFuncao("ligacao", "avisar", { id: ctx.ref.id }, 70000)).catch(() => {});
     } catch (e) {
       console.warn("[Chamada]", e?.code || e);
       if (fim) return;
@@ -1091,6 +1095,22 @@ try {
   });
 } catch {}
 function limparNotifNativa(tag) { try { top.Capacitor?.Plugins?.HFNotif?.limpar?.({ tag }); } catch {} }
+// Ligação em andamento no app (21/12/2026, relato do dono): notificação fixa com o nome, o tempo e o Encerrar, que fica
+// quando a pessoa sai do app para outro (LigacaoServico.java; também mantém o microfone vivo no fundo). O Encerrar da
+// notificação chega aqui pelo evento "ligacao".
+let ouvindoServico = false;
+function servicoLigacao(ctx, ativo) {
+  const n = pluginNotif(); if (!n?.emLigacao) return;
+  if (!ouvindoServico && n.addListener) {
+    ouvindoServico = true;
+    try { n.addListener("ligacao", (e) => { if (e?.acao === "encerrar") atual?.encerrarJa?.(); }); } catch {}
+  }
+  if (!ativo && !ctx.servico) return;
+  const dados = !ativo ? { ativo: false } : { ativo: true, nome: ctx.tela?.nome || "", foto: /^https:\/\//.test(ctx.tela?.foto || "") ? ctx.tela.foto : "",
+    video: ctx.tipo === "video", desde: ctx.conectado ? ctx.inicio : 0, situacao: ctx.conectado ? "" : (ctx.tela?.situacao?.textContent || "").slice(0, 60) };
+  ctx.servico = ativo;
+  try { Promise.resolve(n.emLigacao(dados)).catch(() => {}); } catch {}
+}
 function pluginNotif() {
   try { const c = window.top?.Capacitor || window.Capacitor; return c?.isNativePlatform?.() && c.Plugins?.HFNotif ? c.Plugins.HFNotif : null; } catch { return null; }
 }
@@ -1189,10 +1209,12 @@ async function receber(id, d, restante = TOCANDO_MS) {
     finalizarLocal(ctx);
   };
   ctx.encerrarJa = () => encerrar(ctx.conexao ? "encerrada" : "recusada");
+  ctx.tocandoAqui = true; // vira false quando atende (pagehide não recusa a ligação que ainda toca)
+  ctx.soltar = () => { if (fim) return; fim = true; finalizarLocal(ctx); };
   ctx.aoFimRemoto = () => encerrar("encerrada", false);
   let atendendo = false, entrada = null;
   const atender = async () => {
-    if (atendendo || fim) return; atendendo = true;
+    if (atendendo || fim) return; atendendo = true; ctx.tocandoAqui = false;
     entrada.travar(); entrada.fechar(); ctx.tela.t.classList.remove("recebendo");
     ctx.tela.t.classList.remove("tocando"); ctx.tela.situacao.textContent = "Conectando…";
     await Promise.race([ctx.pararCampainha(), new Promise((ok) => setTimeout(ok, 400))]);
@@ -1202,6 +1224,7 @@ async function receber(id, d, restante = TOCANDO_MS) {
     // Quem ligou desistiu enquanto o celular pedia o microfone: antes o microfone ficava ligado sem chamada nenhuma.
     if (fim) { m.getTracks().forEach((t) => t.stop()); return; }
     ctx.midia = { m };
+    servicoLigacao(ctx, true);
     const turn = await turnRecebida;
     if (fim) { m.getTracks().forEach((t) => t.stop()); return; }
     ctx.conexao = iniciarConexao(ref, eu, ctx, ctx.midia.m, turn, false);
@@ -1329,7 +1352,10 @@ function ligarOuvinte(uid) {
 // Saiu da página (trocou de página, fechou a aba) no meio da ligação: avisa o outro lado na hora (antes ele ficava
 // falando sozinho até a rede perceber) e libera a vez de ouvir para outra janela.
 addEventListener("pagehide", () => {
-  atual?.encerrarJa?.();
+  // Ligação AINDA TOCANDO aqui (o app estava no fundo e a pessoa tocou em "Atender" na notificação: o app troca para a
+  // ligacao.html): só fecha esta tela, sem recusar. Antes recusava, e a página da ligação abria em "A chamada já
+  // terminou" (21/12/2026). Em andamento ou quem ligou: encerra e avisa o outro lado, como antes.
+  if (atual?.tocandoAqui) atual.soltar?.(); else atual?.encerrarJa?.();
   const R = comum(); if (R.dono === window) R.dono = null;
   marcarOcupado(false);
 });

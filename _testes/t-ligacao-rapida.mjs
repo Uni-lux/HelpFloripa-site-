@@ -20,8 +20,10 @@ await refAna.set({ pushTokens: [{ t: "token-de-teste-ligacao-rapida-123456", em:
 
 // App de mentira na Ana: o plugin HFNotif anota os pedidos de toque; o bipe do site (oscilador) é contado.
 const appFalso = () => {
-  window.__toques = []; window.__bipes = 0;
+  window.__toques = []; window.__bipes = 0; window.__servico = []; window.__ouvintes = {};
   window.Capacitor = { isNativePlatform: () => true, Plugins: { HFNotif: {
+    emLigacao: async (o) => { window.__servico.push(o); return { ok: true }; },
+    addListener: (nome, f) => { (window.__ouvintes[nome] ||= []).push(f); return { remove() {} }; },
     toque: async (o) => { window.__toques.push(!!o.tocar); }, limpar: async () => {}, conversa: async () => {}, sessao: async () => {},
     estado: async () => ({ nativo: 2, telaCheia: true }) } } };
   const AC = window.AudioContext;
@@ -73,10 +75,46 @@ ok(await aba2.locator("#lgTitulo").isVisible(), "a página da ligação aparece 
 ok(await esperar(async () => (await ultima())?.get("status") === "aceita", 15000), `atendeu sozinha (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
 ok(await aba2.evaluate(() => window.__bipes === 0 && !window.__toques.includes(true)), "nenhum bipe nem toque depois de atender pela notificação");
 ok(!/mensagens\.html/.test(aba2.url()), "não passou pela página de mensagens antes da ligação");
-await bru.waitForTimeout(2000);
+ok(await esperar(() => aba2.evaluate(() => window.__servico.some((x) => x.ativo && x.desde > 0)), 15000), "conectou: a notificação 'ligação em andamento' mostra o tempo correndo");
+ok(await aba2.evaluate(() => window.__servico.some((x) => x.ativo && /Bruno/.test(x.nome))), "com o nome de quem ligou");
+await bru.waitForTimeout(1000);
 await bru.locator(".hfl-bt", { hasText: "Encerrar" }).click();
 ok(await esperar(async () => /mensagens\.html\?conversa=/.test(aba2.url()), 8000), "a ligação acabou: vai para a conversa");
 await limpar();
+
+// 3b) Encerrar pela notificação da ligação em andamento (o app avisa o site pelo evento "ligacao").
+await bru.waitForTimeout(1500);
+const ana3 = await A.ctx.newPage(); ana3.on("pageerror", (e) => erros.push("ana3: " + e.message));
+await ana3.goto(ana.url().replace(/[^/]*$/, "") + "feed.html");
+await aba2.goto(ana.url().replace(/[^/]*$/, "") + "termos.html");
+await ana3.waitForTimeout(3500);
+await bru.click("#btnLigar");
+ok(await esperar(async () => await ana3.locator(".hfl .hfl-bt.atender").count() > 0), "toca de novo na Ana (página aberta)");
+await ana3.click(".hfl .hfl-bt.atender");
+ok(await esperar(() => ana3.evaluate(() => window.__servico.some((x) => x.ativo))), "atendeu: a notificação de ligação em andamento liga");
+await ana3.waitForTimeout(2500);
+await ana3.evaluate(() => (window.top.__ouvintes.ligacao || []).forEach((f) => f({ acao: "encerrar" })));
+ok(await esperar(async () => ["encerrada"].includes((await ultima())?.get("status"))), "Encerrar na notificação encerra a ligação");
+ok(await esperar(() => ana3.evaluate(() => window.__servico.at(-1)?.ativo === false)), "e a notificação some");
+await limpar(); await ana3.waitForTimeout(1500);
+
+// 3c) Atender pela notificação com a página antiga do app ainda aberta (no fundo): ela NÃO recusa ao sair.
+await bru.click("#btnLigar");
+ok(await esperar(async () => await ana3.locator(".hfl .hfl-bt.atender").count() > 0), "toca na página aberta (app no fundo)");
+const id3 = (await ultima()).id;
+await ana3.goto(ana.url().replace(/[^/]*$/, "") + `ligacao.html?atender=${id3}&conversa=${U.conv}`);
+ok(await esperar(async () => (await ultima())?.get("status") === "aceita", 15000), "trocou para a página da ligação e atendeu (antes a página antiga recusava ao sair)");
+await bru.waitForTimeout(1000);
+await bru.locator(".hfl-bt", { hasText: "Encerrar" }).click();
+await limpar(); await ana3.close();
+
+// 3d) Ninguém atende e o aparelho de quem ligou "some" (app no fundo, congelado): o servidor grava "perdida" em 46 s.
+const sem = db.collection("chamadas").doc();
+await db.doc(`servidor_eventos/ligacao_${sem.id}`).delete().catch(() => {});
+await sem.set({ de: U.bruno, para: U.ana, conv: U.conv, tipo: "audio", status: "chamando", criadoEm: new Date() });
+ok(await esperar(async () => (await sem.get()).get("status") === "perdida", 75000), "sem resposta: o servidor encerra a chamada como perdida (não fica chamando para sempre)");
+ok((await sem.get()).get("encerradaPor") === "servidor", "encerrada pelo servidor");
+await sem.delete();
 
 // 4) Atender uma ligação que já terminou: avisa e vai para a conversa.
 const velha = db.collection("chamadas").doc();

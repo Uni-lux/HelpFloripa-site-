@@ -19,6 +19,37 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 @CapacitorPlugin(name = "HFNotif")
 public class HFNotifPlugin extends Plugin {
 
+    private static HFNotifPlugin instancia;
+    @Override
+    public void load() { instancia = this; }
+
+    /**
+     * Ligação em andamento (LigacaoServico): {ativo, nome, foto, video, desde (ms, 0 = ainda não conectou), situacao}.
+     * Mostra a notificação fixa com o tempo e o Encerrar e mantém o microfone vivo com o app no fundo.
+     */
+    @PluginMethod
+    public void emLigacao(PluginCall call) {
+        boolean ativo = Boolean.TRUE.equals(call.getBoolean("ativo", false));
+        JSObject r = new JSObject();
+        if (!ativo) { LigacaoServico.desligar(getContext()); r.put("ok", true); call.resolve(r); return; }
+        String foto = call.getString("foto", "");
+        if (foto == null || !foto.startsWith("https://firebasestorage.googleapis.com/")) foto = "";
+        long desde = 0;
+        try { Double d = call.getDouble("desde"); if (d != null) desde = d.longValue(); } catch (Exception ignored) {}
+        r.put("ok", LigacaoServico.ligar(getContext(), corta(call.getString("nome", ""), 60), foto,
+            Boolean.TRUE.equals(call.getBoolean("video", false)), desde, corta(call.getString("situacao", ""), 60)));
+        call.resolve(r);
+    }
+    private static String corta(String s, int n) { return s == null ? "" : s.length() > n ? s.substring(0, n) : s; }
+
+    /** O Encerrar da notificação da ligação (ou o app tirado dos recentes) avisa o site: chamadas.js encerra. */
+    static void avisarLigacao(String acao) {
+        HFNotifPlugin p = instancia;
+        if (p == null) return;
+        JSObject d = new JSObject(); d.put("acao", acao);
+        try { p.notifyListeners("ligacao", d, true); } catch (Exception ignored) {}
+    }
+
     @PluginMethod
     public void limpar(PluginCall call) {
         Notificador.tirar(getContext(), call.getString("tag"));
@@ -88,7 +119,7 @@ public class HFNotifPlugin extends Plugin {
     }
 
     @Override
-    protected void handleOnDestroy() { pararToque(); }
+    protected void handleOnDestroy() { pararToque(); if (instancia == this) instancia = null; }
 
     @PluginMethod
     public void estado(PluginCall call) {
