@@ -23,7 +23,7 @@ import { textoChamada, descreverChamada, duracaoTexto, aquecerLigacao } from "./
 import { avaliarNegocio, avaliarCliente, estrelas, whatsAvaliacao, TIPOS_NEGOCIO, lerResumos, media, notaTexto } from "./avaliacoes.js?v=31";
 import { buscarPessoas } from "./pessoas.js?v=8";
 import { docComValidade, docsComValidade, docsPorIds } from "./leituras.js?v=6";
-import { codigoPix, tipoChavePix } from "./pix.js?v=2";
+import { codigoPix, tipoChavePix } from "./pix.js?v=3";
 import { valorBR } from "./valor-br.js?v=1"; // "50,00" e "50.00" são cinquenta reais
 import { copiarTexto } from "./copiar.js?v=1";
 import { semPausados, lerPlano, nivelPlano } from "./planos-base.js?v=17";
@@ -3849,7 +3849,7 @@ async function abrirAnexar() {
 const coordOk = (la, lo) => Number.isFinite(la) && Number.isFinite(lo) && Math.abs(la) <= 90 && Math.abs(lo) <= 180;
 function mapaEstatico(la, lo, z = 16) {
   const box = elm("div", "lc-mapa");
-  la = Math.max(-85, Math.min(85, la)); // no polo a conta dá infinito e a página travava (cartão montado de propósito)
+  la = Math.max(-85, Math.min(85, Number(la) || 0)); lo = Math.max(-180, Math.min(180, Number(lo) || 0)); // no polo (ou longe demais) a conta não tem fim e a página travava
   const n = 2 ** z, rad = (la * Math.PI) / 180;
   const px = ((lo + 180) / 360) * n * 256, py = ((1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2) * n * 256;
   const meio = elm("div", "lc-meio");
@@ -4050,14 +4050,14 @@ async function abrirConfigPagamento() {
     if (!tk) { toast("Confira a chave Pix: e-mail, celular com DDD, CPF, CNPJ ou chave aleatória."); iChave.focus(); return; }
     if (iNome.value.trim().length < 3) { toast("Escreva o nome de quem recebe, como aparece no banco."); iNome.focus(); return; }
     salvar.disabled = true;
-    try { await fb.setDoc(fb.doc(fb.db, "usuarios", eu.uid), { pix: { chave: tk.chave, nome: iNome.value.trim().slice(0, 60), cidade: iCid.value.trim().slice(0, 40) } }, { merge: true }); toast("Chave Pix salva"); fechar(); }
+    try { await semPrender(fb.setDoc(fb.doc(fb.db, "usuarios", eu.uid), { pix: { chave: tk.chave, nome: iNome.value.trim().slice(0, 60), cidade: iCid.value.trim().slice(0, 40) } }, { merge: true }), 2500); toast("Chave Pix salva"); fechar(); }
     catch { salvar.disabled = false; toast("Não foi possível salvar agora."); }
   });
   const btns = [salvar];
   if (ativa) { const env = elm("button", "pv-btn"); env.type = "button"; env.append(usar("pix", "i s"), document.createTextNode("Mandar um cartão de Pix nesta conversa")); env.addEventListener("click", () => { fechar(); setTimeout(abrirCartaoPix, 0); }); btns.push(env); }
   if (salvo.chave) {
     const rem = elm("button", "pv-btn perigo"); rem.type = "button"; rem.append(usar("lixo", "i s"), document.createTextNode("Remover a chave salva"));
-    rem.addEventListener("click", async () => { try { await fb.setDoc(fb.doc(fb.db, "usuarios", eu.uid), { pix: fb.deleteField() }, { merge: true }); toast("Chave removida"); fechar(); } catch { toast("Não foi possível remover agora."); } });
+    rem.addEventListener("click", async () => { try { await semPrender(fb.setDoc(fb.doc(fb.db, "usuarios", eu.uid), { pix: fb.deleteField() }, { merge: true }), 2500); toast("Chave removida"); fechar(); } catch { toast("Não foi possível remover agora."); } });
     btns.push(rem);
   }
   corpo.append(intro, lChave, lNome, lCid, ...btns, elm("p", "px-aviso", "O Help Floripa não intermedia pagamentos entre clientes e negócios: o dinheiro vai direto para a sua conta."));
@@ -4543,7 +4543,7 @@ let enviouEm = 0; // um 2º toque no botão logo depois de enviar não começa a
 // Recusada depois disso, avisa.
 function semPrender(promessa, t) {
   let passou = false;
-  promessa.catch((e) => { if (passou) { console.error(e); toast(e?.code === "limite-diario" ? e.message : "Uma mensagem não foi enviada. Tente novamente."); } });
+  promessa.catch((e) => { if (passou) { console.error(e); toast(e?.code === "limite-diario" ? e.message : "O último envio não foi concluído. Tente novamente."); } });
   return Promise.race([promessa, new Promise((r) => setTimeout(() => { passou = true; r(); }, t))]);
 }
 // Não foi: o texto volta para o campo da conversa DELE (ou para o rascunho, se a pessoa já está em outra).
@@ -5801,13 +5801,17 @@ async function pintarConfigAtendimento() {
   const tem = (await negociosDoUsuario()).length > 0;
   $("secaoAtend").hidden = $("cfgIrAtend").hidden = !tem;
   if (!tem) return;
+  // Mudou agora e ainda está salvando: a tela já tem o certo. Recarregar trazia o antigo de volta, e era ele que ia salvo.
+  if (tempoAtend || salvandoAtend) return;
   const sec = $("secaoAtend");
   sec.classList.add("carregando");
   definirStatusAtend("", "Carregando...");
   $("atendTempo").textContent = "Carregando o atendimento salvo...";
   let semServidor = false;
+  const vezAt = ++vezLerAtend;
   try { await lerAtendimentoDoServidor(); }
   catch (e) { semServidor = true; console.warn("Atendimento lido do aparelho:", e?.code || e?.message); }
+  if (vezAt !== vezLerAtend) return; // abriu de novo enquanto lia: vale a leitura mais nova
   sec.classList.remove("carregando");
   definirStatusAtend("", "As mudanças são salvas sozinhas.");
   const a = atendimentoParaEditar();
@@ -5914,7 +5918,7 @@ async function gravarAtendimentoPublico(a) {
 }
 function definirStatusAtend(cls, texto) { const st = $("atendStatus"); st.className = "atend-status" + (cls ? " " + cls : ""); st.textContent = texto; }
 // Salva logo depois da última mudança (um salvamento por vez; o que mudar durante entra no próximo).
-let tempoAtend = null, salvandoAtend = false, deNovoAtend = false;
+let vezLerAtend = 0, tempoAtend = null, salvandoAtend = false, deNovoAtend = false;
 function agendarSalvarAtend(espera = 700) {
   clearTimeout(tempoAtend);
   definirStatusAtend("", "Alterações ainda não salvas...");
@@ -5983,10 +5987,20 @@ async function carregarNotasClientes() {
     renderizarLista();
   } catch (e) { console.warn("Notas dos clientes indisponíveis:", e?.code || e); }
 }
-let notasEtiquetas = [];
+let notasEtiquetas = [], notasDe = ""; // de quem são as notas que estão na tela
 async function abrirNotas() {
   if (!ativa) return;
-  const n = notasClientes.get(ativa.outroId) || {};
+  // Lê a anotação de agora: a lista do começo tem só as 300 primeiras e pode estar velha (outro aparelho). Antes abria
+  // em branco, e salvar apagava o que estava escrito.
+  const cliente = ativa.outroId;
+  let n;
+  try {
+    const d = await comPrazo(fb.getDoc(fb.doc(fb.db, "notas_clientes", `${eu.uid}_${cliente}`)), 8000);
+    n = d.exists() ? d.data() : {};
+    notasClientes.set(cliente, n);
+  } catch (e) { console.warn("Notas do cliente:", e?.code || e); toast("Não deu para abrir as notas agora. Confira a internet e tente de novo."); return; }
+  if (ativa?.outroId !== cliente) return;
+  notasDe = cliente;
   notasEtiquetas = Array.isArray(n.etiquetas) ? [...n.etiquetas] : [];
   const quem = $("notasQuem");
   quem.replaceChildren();
@@ -6024,11 +6038,11 @@ function adicionarEtiqueta() {
 $("notasAddEtiqueta").addEventListener("click", adicionarEtiqueta);
 $("notasNovaEtiqueta").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); adicionarEtiqueta(); } });
 $("notasSalvar").addEventListener("click", async () => {
-  if (!ativa) return;
-  const clienteId = ativa.outroId;
+  if (!notasDe) return;
+  const clienteId = notasDe;
   const dados = { donoId: eu.uid, clienteId, etiquetas: notasEtiquetas.slice(0, 8), nota: $("notasTexto").value.trim().slice(0, 1000), atualizadoEm: fb.serverTimestamp() };
   try {
-    await fb.setDoc(fb.doc(fb.db, "notas_clientes", `${eu.uid}_${clienteId}`), dados);
+    await semPrender(fb.setDoc(fb.doc(fb.db, "notas_clientes", `${eu.uid}_${clienteId}`), dados), 2500);
     notasClientes.set(clienteId, dados);
     renderizarLista();
     toast("Notas salvas");
@@ -6333,13 +6347,18 @@ document.querySelectorAll("[data-ir-filtro]").forEach((b) => b.addEventListener(
   const f = b.dataset.irFiltro;
   const pill = document.querySelector(`.pill[data-filtro="${f}"]`);
   if (pill) pill.hidden = false;
-  voltarDoPainel();
-  setTimeout(() => {
+  // Espera o "voltar" do painel acabar: num celular lento ele chegava depois e abria de novo a conversa de antes.
+  const depois = (fn) => {
+    if (!history.state?.painel) { voltarDoPainel(); fn(); return; }
+    let feito = false; const vai = () => { if (feito) return; feito = true; removeEventListener("popstate", ouvir); fn(); }, ouvir = () => setTimeout(vai, 0);
+    addEventListener("popstate", ouvir); setTimeout(vai, 1200); voltarDoPainel();
+  };
+  depois(() => {
     if (ativa) fecharConversa();
     // Vindo da aba Chamadas a lista de conversas não é desenhada: volta antes para a aba de conversas.
     if (modo === "chamadas") { let m = "pessoal"; try { if (localStorage.getItem("hf-chat-modo") === "negocios" && temNegocio !== false) m = "negocios"; } catch {} trocarModo(m); }
     pill?.click();
-  }, 60);
+  });
 }));
 
 // Restaurar padrões deste aparelho (online e confirmação de leitura são da conta: ficam como estão).

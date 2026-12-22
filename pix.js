@@ -26,9 +26,10 @@ function cpfOk(d) {
   for (const n of [9, 10]) { let s = 0; for (let i = 0; i < n; i++) s += d[i] * (n + 1 - i); if (((s * 10) % 11) % 10 !== Number(d[n])) return false; }
   return true;
 }
+// O CNPJ novo tem letras nos 12 primeiros (cada uma vale o código dela − 48); os 2 últimos continuam números.
 function cnpjOk(d) {
-  if (!/^\d{14}$/.test(d) || /^(\d)\1+$/.test(d)) return false;
-  for (const n of [12, 13]) { let s = 0, w = n - 7; for (let i = 0; i < n; i++) { s += d[i] * w; w = w === 2 ? 9 : w - 1; } const r = s % 11; if ((r < 2 ? 0 : 11 - r) !== Number(d[n])) return false; }
+  if (!/^[0-9A-Z]{12}\d{2}$/.test(d) || /^(\d)\1+$/.test(d)) return false;
+  for (const n of [12, 13]) { let s = 0, w = n - 7; for (let i = 0; i < n; i++) { s += (d.charCodeAt(i) - 48) * w; w = w === 2 ? 9 : w - 1; } const r = s % 11; if ((r < 2 ? 0 : 11 - r) !== Number(d[n])) return false; }
   return true;
 }
 // Tipo da chave Pix (e a chave no formato que o banco aceita). Devolve null se não parece chave.
@@ -43,6 +44,7 @@ export function tipoChavePix(bruta) {
   // Celular: o DDD não tem zero (07997370077 é CPF digitado errado, não um telefone).
   if (/^[1-9]{2}/.test(dig.replace(/^55(?=\d{10,11}$)/, "")) && (/^\+?55\d{10,11}$/.test(s.replace(/[\s()-]/g, "")) || (/^\(?\d{2}\)?\s?9?\d{4}-?\d{4}$/.test(s) && dig.length >= 10 && dig.length <= 11))) return { tipo: "Celular", chave: "+55" + dig.replace(/^55(?=\d{10,11}$)/, "") };
   if (cpfOk(dig) && /^[\d.\-\s]+$/.test(s)) return { tipo: "CPF", chave: dig };
-  if (cnpjOk(dig) && /^[\d.\-/\s]+$/.test(s)) return { tipo: "CNPJ", chave: dig };
+  const doc = s.replace(/[.\-/\s]/g, "").toUpperCase();
+  if (cnpjOk(doc)) return { tipo: "CNPJ", chave: doc };
   return null;
 }

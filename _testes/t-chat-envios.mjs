@@ -1,12 +1,12 @@
 // Varredura dos envios do chat e das Configurações (22/12/2026): valor com ponto no Pix, CPF × celular, copiar sem a
 // área de transferência, GPS que sobrava, avaliação repetida, negócio fora do ar, sem internet, Arquivadas pela aba Chamadas.
-// Uso: node seed.mjs && node t-chat-envios.mjs [1|2|3|4]
+// Uso: node seed.mjs && node t-chat-envios.mjs [1|2|3|4|5]
 process.env.FIRESTORE_EMULATOR_HOST ||= "127.0.0.1:8085";
 import { initializeApp } from "firebase-admin/app"; import { getFirestore, Timestamp, FieldValue } from "firebase-admin/firestore";
-import { navegador, entrar, garantirImagem, USUARIOS as U } from "./nav.mjs";
+import { navegador, entrar, USUARIOS as U, BASE } from "./nav.mjs";
 const ok = (c, t) => { console.log(c ? "  ✔" : "  ✘", t); if (!c) process.exitCode = 1; };
 process.on("uncaughtException", (e) => { console.log("  ✘", String(e.message).split("\n")[0]); process.exit(1); });
-const db = getFirestore(initializeApp({ projectId: "demo-hf" })), P = process.argv[2] || "1234", erros = [];
+const db = getFirestore(initializeApp({ projectId: "demo-hf" })), P = process.argv[2] || "12345", erros = [];
 const conv = [U.ana, U.bruno].sort().join("_");
 const esperar = async (fn, t = 9000) => { const t0 = Date.now(); while (Date.now() - t0 < t) { if (await Promise.resolve(fn()).catch(() => false)) return true; await new Promise((r) => setTimeout(r, 150)); } return false; };
 const cartoes = async (tipo) => (await db.collection(`conversas/${conv}/mensagens`).orderBy("criadoEm", "desc").limit(12).get()).docs.map((d) => d.data()).filter((m) => m.cartao?.tipo === tipo);
@@ -14,7 +14,7 @@ const abrir = async (quem, antes) => {
   const N = await navegador({ mobile: true }); if (antes) await antes(N.ctx);
   const p = await entrar(N.ctx, quem, `mensagens.html?conversa=${conv}`); p.setDefaultTimeout(8000);
   p.on("pageerror", (e) => erros.push(e.message));
-  await p.waitForSelector("#btnAnexar", { timeout: 20000 }); await p.waitForFunction(() => document.getElementById("carregandoApp").hidden); await p.waitForTimeout(1500);
+  await p.waitForSelector("#btnAnexar", { timeout: 20000 }); await p.waitForFunction(() => document.getElementById("carregandoApp")?.hidden); await p.waitForTimeout(1500);
   return { N, p };
 };
 const anexar = async (p, rot) => { await p.click("#btnAnexar"); await p.waitForTimeout(700); await p.locator(".ax-op", { hasText: rot }).first().click(); };
@@ -27,6 +27,7 @@ const anexar = async (p, rot) => { await p.click("#btnAnexar"); await p.waitForT
   ok(!ruins.length, "valores em reais com ponto ou vírgula " + ruins);
   const { tipoChavePix } = await import("../pix.js");
   const t = (s) => tipoChavePix(s)?.tipo || null;
+  ok(tipoChavePix("12.ABC.345/01DE-35")?.chave === "12ABC34501DE35" && t("12.ABC.345/01DE-36") === null && t("61.935.934/0001-00") === "CNPJ", "CNPJ com letras (formato novo) e o de números");
   ok(t("52998224725") === "CPF" && t("529.982.247-25") === "CPF", "CPF continua CPF");
   ok(t("11944477735") === null || t("11944477735") === "Celular", "11 números que não são CPF: celular");
   const cpf = (b) => { for (const n of [9, 10]) { let s = 0; for (let i = 0; i < n; i++) s += b[i] * (n + 1 - i); b += ((s * 10) % 11) % 10; } return b; };
@@ -82,7 +83,7 @@ if (P.includes("3")) {
   await pedir(); const um = await total(); await pedir();
   ok(um === 1 && await total() === 1, `pedir avaliação de novo não manda outra igual (${um} → ${await total()})`);
   await neg.update({ ocultoAte: Timestamp.fromMillis(Date.now() + 864e5), ocultoPelaEquipe: true });
-  await p.reload(); await p.waitForFunction(() => document.getElementById("carregandoApp").hidden); await p.waitForTimeout(2000);
+  await p.reload(); await p.waitForFunction(() => document.getElementById("carregandoApp")?.hidden); await p.waitForTimeout(2000);
   await p.click("#btnAnexar"); await p.waitForTimeout(1800);
   ok(await p.locator(".ax-op", { hasText: antes.nome }).count() === 0, "negócio fora do ar não aparece para mandar");
   await neg.set(antes);
@@ -100,7 +101,7 @@ if (P.includes("4")) {
   const N = await navegador({ mobile: true });
   await N.ctx.addInitScript(() => { try { if (!localStorage.getItem("_x")) { localStorage.setItem("_x", "1"); localStorage.setItem("hf-chat-respostas", JSON.stringify(["Já te respondo"])); } } catch {} });
   const p = await entrar(N.ctx, "ana", "mensagens.html"); p.setDefaultTimeout(8000); p.on("pageerror", (e) => erros.push(e.message));
-  await p.waitForFunction(() => document.getElementById("carregandoApp").hidden, null, { timeout: 20000 }); await p.waitForTimeout(1500);
+  await p.waitForFunction(() => document.getElementById("carregandoApp")?.hidden, null, { timeout: 20000 }); await p.waitForTimeout(1500);
   await p.locator(".modos [data-modo=chamadas]").click(); await p.waitForTimeout(800);
   await p.click("#btnConfig"); await p.waitForTimeout(500); await p.locator('[data-ir-filtro="arquivadas"]').click(); await p.waitForTimeout(1200);
   ok(await p.locator("#listaConversas .conv-item").count() >= 1 && await p.evaluate(() => !document.body.classList.contains("modo-chamadas")), "pela aba Chamadas: Arquivadas mostra as conversas");
@@ -122,6 +123,26 @@ if (P.includes("4")) {
   // Respostas rápidas por conta
   ok(await p.evaluate((u) => JSON.parse(localStorage.getItem("hf-chat-respostas-" + u) || "[]")[0], U.ana) === "Já te respondo" && await p.evaluate(() => localStorage.getItem("hf-chat-respostas")) === null, "respostas rápidas ficam na conta de quem escreveu");
   await N.browser.close();
+}
+// ---------- 5) Notas do cliente, atendimento e mapa ----------
+if (P.includes("5")) {
+  const ref = db.doc(`notas_clientes/${U.bruno}_${U.ana}`); await ref.delete();
+  const { N, p } = await abrir("bruno");
+  await ref.set({ donoId: U.bruno, clienteId: U.ana, etiquetas: ["VIP"], nota: "escrita no computador", atualizadoEm: Timestamp.now() });
+  await p.click("#btnMenuConversa"); await p.waitForTimeout(300); await p.locator("#menuMsg button", { hasText: "Notas do cliente" }).click(); await p.waitForTimeout(1500);
+  ok(await p.inputValue("#notasTexto") === "escrita no computador", "notas do cliente: mostra a versão de agora (antes abria vazio e salvar apagava a outra)");
+  await p.goBack(); await p.waitForTimeout(500);
+  // Atendimento: muda, fecha e reabre em seguida
+  await p.goto(BASE.replace(/\/$/, "") + "/mensagens.html"); await p.waitForFunction(() => document.getElementById("carregandoApp")?.hidden); await p.waitForTimeout(1500);
+  const abreAt = async () => { await p.click("#btnConfig"); await p.waitForSelector("#cfgIrAtend:not([hidden])"); await p.click("#cfgIrAtend"); };
+  await abreAt(); await p.waitForFunction(() => !document.getElementById("secaoAtend").classList.contains("carregando")); await p.waitForTimeout(300);
+  await p.evaluate(() => { const m = document.getElementById("atendAusente"); if (!m.checked) m.click(); const t = document.getElementById("atendMensagem"); t.value = "Recado novo " + "x"; t.dispatchEvent(new Event("input", { bubbles: true })); document.querySelectorAll(".painel.aberto").forEach((x) => x.classList.remove("aberto")); document.getElementById("btnConfig").click(); });
+  ok(await esperar(async () => (await db.doc(`perfis_publicos/${U.bruno}`).get()).data().atendimento?.mensagem === "Recado novo x", 12000), "atendimento: mudar, fechar e reabrir logo não perde a mudança");
+  ok(await p.inputValue("#atendMensagem") === "Recado novo x", "a tela continua com o recado novo");
+  // Coordenada absurda (link montado de propósito) não trava a página
+  const r = await Promise.race([p.evaluate(async () => { const src = await (await fetch("feed.js")).text(); const m = await import("./" + src.match(/stories\.js\?v=\d+/)[0]); return m.mapaDoLugar(-27, 1e300).childElementCount; }).then((n) => n > 0, (e) => String(e)), new Promise((x) => setTimeout(() => x("travou"), 8000))]);
+  ok(r === true, "mapa com longitude absurda não trava: " + r);
+  await Promise.race([N.browser.close(), new Promise((x) => setTimeout(x, 4000))]);
 }
 ok(!erros.length, "sem erros na página " + erros.slice(0, 3));
 process.exit(process.exitCode || 0);
