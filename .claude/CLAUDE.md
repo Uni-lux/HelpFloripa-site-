@@ -4043,6 +4043,10 @@ chat da equipe).
   targetSdk 37); a tela de chamada recebida acompanha `chamadas/{id}` pelo banco e fecha quando deixa de "chamando"
   (antes só pelo push chamada_fim); voltar na tela que veio da escuta do site põe a notificação tocando (antes a ligação
   sumia sem como atender); Recusar da notificação recusa pelo motor nativo; ACTION_CANCEL no arrasto não atende.
+- **3ª varredura das ligações nativas (22/12/2026, PR depois do #323, só APK novo):** ligar de novo logo depois de desligar
+  (a EmLigacaoActivity é singleTask e ainda estava fechando): `onNewIntent`/`recreate` com a ligação nova e o fim só fecha
+  a tela se a ligação é a dela (`fechando` evita fechar várias vezes); o toque da tela de chamada (`tocarToque`) respeita o
+  "Não perturbe" (só alarmes/silêncio = sem som nem vibração).
 **PARA O PRÓXIMO CHAT (20/12/2026, fim do chat):** PR #315 (teclado, "lida" verde, gravação de áudio) mesclado; PR #316
 (login "Help Floripa" + links para os atalhos do Google) aberto. **Próximo (uma coisa de cada vez, pedido dele): aba Chamadas**
 (mensagens-app.js). Causas: `renderizarChamadas` grava `gravarCfgCham({ visto: Date.now() })` a CADA desenho (tocar em

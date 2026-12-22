@@ -93,6 +93,10 @@ public class HFNotifPlugin extends Plugin {
             try {
                 android.media.AudioManager am = ctx.getSystemService(android.media.AudioManager.class);
                 int modo = am != null ? am.getRingerMode() : android.media.AudioManager.RINGER_MODE_NORMAL;
+                // "Não perturbe" ligado (só alarmes ou silêncio total): a tela aparece, mas sem som nem vibração.
+                android.app.NotificationManager nm = ctx.getSystemService(android.app.NotificationManager.class);
+                int filtro = nm != null ? nm.getCurrentInterruptionFilter() : android.app.NotificationManager.INTERRUPTION_FILTER_ALL;
+                if (filtro == android.app.NotificationManager.INTERRUPTION_FILTER_NONE || filtro == android.app.NotificationManager.INTERRUPTION_FILTER_ALARMS) modo = android.media.AudioManager.RINGER_MODE_SILENT;
                 if (modo == android.media.AudioManager.RINGER_MODE_NORMAL) {
                     android.net.Uri u = android.media.RingtoneManager.getActualDefaultRingtoneUri(ctx, android.media.RingtoneManager.TYPE_RINGTONE);
                     if (u == null) u = android.provider.Settings.System.DEFAULT_RINGTONE_URI;
