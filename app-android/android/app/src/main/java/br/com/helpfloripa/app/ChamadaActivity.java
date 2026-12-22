@@ -122,7 +122,7 @@ public class ChamadaActivity extends Activity implements Choreographer.FrameCall
                 escuta = com.google.firebase.firestore.FirebaseFirestore.getInstance().collection("chamadas").document(id)
                     .addSnapshotListener((sn, e) -> {
                         if (e != null || sn == null || terminou || sn.getMetadata().isFromCache()) return;
-                        if (!sn.exists() || !"chamando".equals(sn.getString("status"))) { Notificador.tirar(this, "chamada-" + id); sair(); }
+                        if (!sn.exists() || !"chamando".equals(sn.getString("status"))) { Notificador.tirar(this, "chamada-" + id); Telefonia.fimSeTocando(id, "aceita".equals(sn.getString("status")) ? "outro-aparelho" : "cancelada"); sair(); }
                     });
             } catch (Exception ignored) {}
         }
@@ -302,6 +302,8 @@ public class ChamadaActivity extends Activity implements Choreographer.FrameCall
         HFNotifPlugin.pararToque();
         // Ligação nativa (LigacaoNativa): atende aqui mesmo, sem abrir o site. Sem o login nativo, vai pelo site (abaixo).
         if (LigacaoNativa.pronto(this, d.get("u")) && LigacaoNativa.atender(this, d)) { sair(); return; }
+        // Atendida pelo site: a ligação segue na página (como antes) e sai do sistema do celular.
+        Telefonia.fim(id, "atendida-site");
         Intent i = new Intent(this, MainActivity.class);
         i.setAction("hf.ATENDER." + id);
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
@@ -317,6 +319,7 @@ public class ChamadaActivity extends Activity implements Choreographer.FrameCall
         Notificador.tirar(this, "chamada-" + id);
         HFNotifPlugin.pararToque();
         final Map<String, String> copia = new HashMap<>(d);
+        Telefonia.fim(id, "recusada");
         if (LigacaoNativa.pronto(this, d.get("u"))) LigacaoNativa.recusar(this, id);
         else new Thread(() -> Notificador.enviar(copia.get("acaoUrl"), "recusar", copia.get("u"), copia.get("chamada"), "", copia.get("tk"), null)).start();
         if (abrirConversa && !conversa().isEmpty()) {

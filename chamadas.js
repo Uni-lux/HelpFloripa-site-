@@ -1200,10 +1200,16 @@ function pluginNativa() {
   try { const c = window.top?.Capacitor || window.Capacitor; return c?.isNativePlatform?.() && c.Plugins?.ChamadaNativa ? c.Plugins.ChamadaNativa : null; } catch { return null; }
 }
 let nativaUid = "", nativaPedido = null;
+// Ligação no sistema do celular (Telefonia.java, 22/12/2026): true = no app, as ligações entram no sistema do Android
+// (fone Bluetooth/carro atendem e desligam, ligação do chip põe a nossa em espera). false = como antes, só com as telas
+// do app. Chave para desligar sem app novo se algum celular se der mal com isso.
+const LIGACAO_SISTEMA = true;
 export function nativaPronta(uid) {
   const n = pluginNativa();
   if (!n || !uid) return Promise.resolve(false);
   if (!LIGACAO_NATIVA && !window.__hfNativaTeste) { if (!window.__hfNativaSaiu) { window.__hfNativaSaiu = true; sairNativa(); } return Promise.resolve(false); }
+  // Liga/desliga a ligação no sistema do celular (uma vez por página; app antigo não tem "config").
+  if (!window.__hfSistemaDito) { window.__hfSistemaDito = true; try { n.config?.({ sistema: LIGACAO_SISTEMA })?.catch?.(() => {}); } catch {} }
   if (nativaUid === uid) return Promise.resolve(true);
   try { if (Number(sessionStorage.getItem("hf-nativa-falhou")) > Date.now()) return Promise.resolve(false); } catch {}
   nativaPedido ||= (async () => {

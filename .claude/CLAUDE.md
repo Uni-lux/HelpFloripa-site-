@@ -4102,6 +4102,23 @@ chat da equipe).
 - **App Check (print dele, 21/12/2026, ainda NÃO exigir):** Firestore 100%, Authentication 99%, Storage 75% verificados. Sem a prova
   hoje: ligação nativa do app (falta Play Integrity), horaCerta (SDK do navegador no servidor) e função `entrar` (REST do Auth). Resolver isso e achar
   a origem dos 25% do Storage antes de exigir; combinado fazer junto da etapa do app.
+- **Ligação no sistema do celular (22/12/2026, PR depois do #328, sem regra nova; só APK novo + site):** pedido dele.
+  As ligações NATIVAS entram no Telecom do Android como ligações próprias do app (self-managed, como WhatsApp):
+  `Telefonia.java` (conta `PhoneAccount` "Help Floripa" com CAPABILITY_SELF_MANAGED + vídeo, esquema `hf:<id>`;
+  `recebida(ctx, d)` = addNewIncomingCall (devolve false = como antes), `saindo(ctx, l)` = placeCall, `ativa(id)`,
+  `fim(id, status)` (status → DisconnectCause), `fimSeTocando`, `rota(id, alto)`; mapas `esperando`/`conexoes`/`acabadas`)
+  e `ConexaoServico.java` (ConnectionService + `Conexao`: onShowIncomingCallUi = a notificação de sempre ou a ChamadaActivity
+  se `tocar`; onAnswer/onReject/onDisconnect do fone Bluetooth/carro/relógio; onHold/onUnhold = `LigacaoNativa.emEspera`
+  (ligação do chip no meio: microfone, som e câmera parados, aviso "Em espera", o outro lado vê microfone desligado);
+  onSilence = notificação sem som; saída do som pelo sistema com a conexão ativa: `requestCallEndpointChange` (API 34+)
+  ou `setAudioRoute`, senão o AudioManager de antes). Nada fica preso: toda saída chama `Telefonia.fim` (LigacaoNativa.acabar,
+  ChamadaActivity atender pelo site/recusar/escuta, AcaoNotif recusar, Notificador.fimDaChamada), a que toca vira perdida
+  em 50 s e, se o sistema não responder em 3 s, toca do jeito antigo. Ligação que vai pelo SITE não fica no Telecom.
+  Manifest: MANAGE_OWN_CALLS, FOREGROUND_SERVICE_PHONE_CALL, serviço com BIND_TELECOM_CONNECTION_SERVICE, LigacaoServico
+  `microphone|camera|phoneCall` (phoneCall só quando há conexão; falhou = sem ele). Chave para desligar sem app novo:
+  `const LIGACAO_SISTEMA` no chamadas.js → `ChamadaNativa.config({sistema})` (prefs `hf_telefonia`). Compilado aqui, NÃO
+  testado num celular (sem Android aqui). Play Console: declarar o serviço em 1º plano "phoneCall" junto com o microfone.
+  `t-ligacao-nativa` (18) confere a chave.
 **PARA O PRÓXIMO CHAT (20/12/2026, fim do chat):** PR #315 (teclado, "lida" verde, gravação de áudio) mesclado; PR #316
 (login "Help Floripa" + links para os atalhos do Google) aberto. **Próximo (uma coisa de cada vez, pedido dele): aba Chamadas**
 (mensagens-app.js). Causas: `renderizarChamadas` grava `gravarCfgCham({ visto: Date.now() })` a CADA desenho (tocar em
