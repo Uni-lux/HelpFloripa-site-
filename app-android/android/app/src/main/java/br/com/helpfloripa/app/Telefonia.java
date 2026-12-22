@@ -165,6 +165,28 @@ final class Telefonia {
             l.emEspera(false); l.refazerSom();
         });
     }
+    /** Ligações que a página já recebeu e está mostrando (ou mandou o app mostrar). */
+    private static final Set<String> naPagina = Collections.newSetFromMap(new ConcurrentHashMap<>());
+    static void paginaCuida(String id) {
+        if (id == null || id.isEmpty()) return;
+        naPagina.add(id);
+        H.postDelayed(() -> naPagina.remove(id), 120000);
+    }
+    /**
+     * App na frente: quem toca é a página. Se em 4 s ela não deu sinal (carregando, travada, com a conexão do banco parada ou na
+     * tela sem internet), a ligação toca pelo app. Antes não tocava nada e virava chamada perdida com o app aberto.
+     */
+    static void conferirPagina(Context c, Map<String, String> d) {
+        final String id = Notificador.valor(d.get("chamada"), "");
+        final Context app = c.getApplicationContext();
+        H.postDelayed(() -> {
+            if (id.isEmpty() || naPagina.contains(id) || acabadas.contains(id) || jaTocando(app, id) || ChamadaActivity.mostrando(id)
+                || LigacaoNativa.ocupado() || LigacaoServico.ligado()) return;
+            Log.w(TAG, "a página não tocou " + id);
+            // Fora da linha principal: a notificação lê a foto guardada.
+            new Thread(() -> { try { if (!recebida(app, d)) Notificador.chamada(app, d); } catch (Exception ignored) {} }).start();
+        }, 4000);
+    }
     /** Esta ligação já está tocando neste celular (no sistema ou pela notificação): um 2º aviso dela não recomeça o toque. */
     static boolean jaTocando(Context c, String id) {
         return id != null && (conexoes.containsKey(id) || esperando.containsKey(id) || Notificador.ativa(c, "chamada-" + id));

@@ -152,6 +152,7 @@ public class ChamadaNativaPlugin extends Plugin {
         if (id == null || id.isEmpty() || !LigacaoNativa.pronto(getContext(), null)) { call.reject("indisponivel"); return; }
         Map<String, String> d = new HashMap<>();
         for (String k : new String[]{"chamada", "de", "conversa", "modo", "nome", "foto"}) d.put(k, call.getString(k, ""));
+        Telefonia.paginaCuida(id);
         if (LigacaoNativa.ocupado()) { LigacaoNativa.chegouOutra(getContext(), d); call.resolve(); return; }
         // A tela toca sozinha (não veio pela notificação). Se a notificação dessa ligação já está tocando, ela some e a
         // tela toca no lugar (antes as duas tocavam juntas).

@@ -17,9 +17,9 @@ import { textoDoFlash, guardarParaAbrir } from "./flash-direto.js?v=1";
 ligarQuadro(); // dentro da rede (rede.html): os itens da barra trocam de aba sem recarregar
 ligarDeslizarFlash(); // deslizar para o lado na lista de conversas troca de aba da barra de baixo
 import { conferirEmail, emailPendente, MSG_EMAIL, midiaSegura, mostrarAvisoEmail } from "./seguranca.js?v=8";
-import { confirmarHF } from "./confirmar.js?v=12";
+import { confirmarHF } from "./confirmar.js?v=13";
 import { relogioDe, ufDe } from "./fuso.js?v=1";
-import { textoChamada, descreverChamada, duracaoTexto, aquecerLigacao } from "./chamadas.js?v=34";
+import { textoChamada, descreverChamada, duracaoTexto, aquecerLigacao } from "./chamadas.js?v=35";
 import { avaliarNegocio, avaliarCliente, estrelas, whatsAvaliacao, TIPOS_NEGOCIO, lerResumos, media, notaTexto } from "./avaliacoes.js?v=31";
 import { buscarPessoas } from "./pessoas.js?v=8";
 import { docComValidade, docsComValidade, docsPorIds } from "./leituras.js?v=6";
@@ -34,7 +34,7 @@ import { sincronizarMensagens } from "./sincronia-msgs.js?v=3"; // mensagens bai
 import { EMOJI_CATS, buscarEmojis, listaDa, emojisRecentes, usarEmoji, soEmojis } from "./emojis.js?v=1";
 import { NOME_FIG, ehFigurinha, minhasFigurinhas, guardarFigurinha, atualizarFigurinha, apagarFigurinha, usarFigurinha, jaGuardada, pacoteHelp, paraDataUrl, prepararArquivo, criarFigurinha } from "./figurinhas.js?v=2";
 import { editarImagem, dataUrlParaBlob } from "./editor-imagem.js?v=7";
-import { abrirQueixa } from "./queixas.js?v=36";
+import { abrirQueixa } from "./queixas.js?v=37";
 import { corrigirTexto, carregarLexico } from "./corretor.js?v=15";
 import { iconeEl, iconeSos, iconePresente, iconeMimo } from "./icones-hf.js?v=4";
 import { MIMOS } from "./presentes-base.js?v=2";
@@ -3143,7 +3143,7 @@ function montarMenu(menu, opcoes, x, y) {
 // Denunciar uma mensagem recebida (a pessoa não é avisada).
 async function denunciarMensagem(m) {
   if (!ativa) return;
-  const { abrirDenuncia } = await import("./denuncias.js?v=12");
+  const { abrirDenuncia } = await import("./denuncias.js?v=13");
   const outro = ativa.outroId;
   // Contexto para a equipe: até 5 mensagens antes e 5 depois (só os ids; o painel lê do servidor).
   const salvas = mensagens.filter((x) => !x.pendente);
@@ -3335,7 +3335,7 @@ const maiusc = (t) => String(t).charAt(0).toUpperCase() + String(t).slice(1);
 let vitrineMod = null;
 function carregarVitrine() {
   if (!document.querySelector("link[data-vitrine]")) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "vitrine.css?v=45"; l.dataset.vitrine = ""; document.head.appendChild(l); }
-  return (vitrineMod ||= import("./vitrine.js?v=129"));
+  return (vitrineMod ||= import("./vitrine.js?v=130"));
 }
 function usarCartaoNaConversa(uid, cartao) {
   document.querySelectorAll(".vt-modal").forEach((m) => m.remove());
@@ -4994,19 +4994,19 @@ async function fazerLigacao(modo) {
   if (!ativa?.outroId) return;
   if (bloqueios.meus.has(ativa.outroId) || bloqueios.deles?.has?.(ativa.outroId)) { toast("Não é possível ligar para esta pessoa."); return; }
   const conv = ativa.id;
-  const { ligar } = await import("./chamadas.js?v=34");
+  const { ligar } = await import("./chamadas.js?v=35");
   const r = await ligar({ para: ativa.outroId, nome: ativa.nome, foto: ativa.foto, conv, tipo: modo });
   if (r.status === "erro") { toast(r.erro); return; }
   if (r.status === "cruzada") return; // a pessoa ligou ao mesmo tempo: vale a ligação dela, e o cartão também
   try {
     await publicarMensagem(conv, { remetenteId: eu.uid, texto: "", criadoEm: fb.serverTimestamp(), tipoArquivo: "cartao", cartao: { tipo: "chamada", modo, resultado: r.status, duracao: r.duracaoSeg || 0 } });
-    if (r.idNativa) (await import("./chamadas.js?v=34")).nativaCartaoFeito(r.idNativa);
+    if (r.idNativa) (await import("./chamadas.js?v=35")).nativaCartaoFeito(r.idNativa);
   } catch (e) { console.warn("[Chamada] cartão", e); }
 }
 // Ligação feita pelo app que terminou com outra página aberta: o cartão que faltou entra agora.
 async function cartoesDeLigacoesNativas() {
   if (window.top !== window && !window.__hfShell && !window.parent?.__hfShell) return;
-  const { cartoesPendentesNativa } = await import("./chamadas.js?v=34");
+  const { cartoesPendentesNativa } = await import("./chamadas.js?v=35");
   await cartoesPendentesNativa(eu?.uid, (p) => publicarMensagem(p.conv, { remetenteId: eu.uid, texto: "", criadoEm: fb.serverTimestamp(), tipoArquivo: "cartao",
     cartao: { tipo: "chamada", modo: p.modo === "video" ? "video" : "audio", resultado: String(p.status || "encerrada"), duracao: Number(p.duracaoSeg) || 0 } }));
 }
@@ -5671,7 +5671,7 @@ function pintarStatusNotificacao() {
     $("cfgJanelinha").hidden = !r?.existe;
     $("cfgJanelinhaTx").textContent = r?.permitida === false ? "Desligada. Toque para o vídeo continuar por cima dos outros apps." : "Ligada. O vídeo continua por cima dos outros apps.";
   }).catch(() => {});
-  import("./push.js?v=15").then((m) => { push = m; pintar(); }).catch(() => { falhou = true; pintar(); });
+  import("./push.js?v=16").then((m) => { push = m; pintar(); }).catch(() => { falhou = true; pintar(); });
   setTimeout(() => { if (!conta) { falhou = true; pintar(); } }, 8000);
   docRapido(fb, fb.doc(fb.db, "usuarios", eu.uid), daConta).then(daConta).catch(() => { falhou = true; pintar(); });
 }
@@ -5679,7 +5679,7 @@ $("cfgPush").addEventListener("change", async () => {
   const quer = $("cfgPush").checked;
   $("cfgPush").disabled = true; vezNotif++; // uma conferência no meio não desfaz a escolha
   try {
-    const push = await import("./push.js?v=15");
+    const push = await import("./push.js?v=16");
     const e = quer ? await push.ativarPush(fb, eu.uid, dadosPush) : await push.desativarPush(fb, eu.uid, dadosPush);
     toast(e === "ligado" ? "Notificações ligadas neste aparelho" : e === "bloqueado" ? "O aparelho está bloqueando as notificações." : quer ? "As notificações não foram ligadas." : "Notificações desligadas neste aparelho");
   } catch (x) { console.warn("Notificações:", x?.message || x); toast("Não foi possível mudar agora. Tente de novo."); }
@@ -5718,7 +5718,7 @@ document.addEventListener("visibilitychange", marcarPresenca);
 // Sair da conta (fim das configurações), com confirmação
 // ======================================================
 // A mesma janela "Sair da conta?" do menu e das configurações do perfil (confirmar.js).
-$("btnSairConta").addEventListener("click", () => import("./confirmar.js?v=12").then((m) => m.sairDaConta({ antes: () => { try { sessionStorage.removeItem(CHAVE_AVAL); } catch {} } })));
+$("btnSairConta").addEventListener("click", () => import("./confirmar.js?v=13").then((m) => m.sairDaConta({ antes: () => { try { sessionStorage.removeItem(CHAVE_AVAL); } catch {} } })));
 
 // ======================================================
 // Atendimento do negócio (configurações)

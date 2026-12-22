@@ -9,7 +9,7 @@
 // negócio pelo chat (o negócio não precisa ter respondido — quem some também pode
 // receber reclamação). O servidor confere tudo isso (função "avaliacoes", functions/avaliacoes.js).
 // =====================================================
-import { avisoHF } from "./confirmar.js?v=12";
+import { avisoHF } from "./confirmar.js?v=13";
 import { chamarFuncao } from "./funcoes.js?v=9";
 import { podeAvaliarNegocio, avisar, DIAS_CONTA } from "./avaliacoes.js?v=31";
 

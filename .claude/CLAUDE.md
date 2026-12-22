@@ -4291,6 +4291,17 @@ chat da equipe).
   anterior (evento `cancel`). `androidx.activity` declarada no build.gradle (sem isso compila contra uma versão velha). Testes
   `t-escolha-midia.mjs` (partes diario | flash | chat | antigo | navegador, dá para rodar juntas) e `EscolhaMidiaTest.java`
   (`./gradlew testDebugUnitTest`). Não testado num celular.
+- **15ª varredura, a ponte entre o site e o app (22/12/2026, PR depois do #345, sem regra nem função nova; APK novo + site):** (1) **ligação
+  muda com o app no fundo:** `receber()` (chamadas.js) apagava a notificação que tocava logo na 1ª linha, e o app achava que já estava
+  tocando. Agora a página só tira a notificação quando a tela dela aparece (`tirarNotif`) ou ao atender; na nativa quem cuida é o app.
+  **Não chamar `limparNotifNativa` com a página escondida.** (2) App aberto e a página sem tocar (carregando, travada, sem conexão): em 4 s
+  o app toca sozinho (`Telefonia.conferirPagina`; a página dá sinal por `recebida` ou `limpar("chamada-ID")` = `paginaCuida`). (3)
+  Internet lenta: ligar e receber não esperam mais o app ficar pronto (`nativaLogo`, 4 s e 2,5 s; antes ~8–10 s). (4) Dois toques em
+  "Ligar" apagavam a marca da ligação que saía (`saindoApp`, `ligarPeloApp`). (5) Navegador com a rede aberta: "Atender" na notificação não
+  fazia nada e tocar numa mensagem trocava um quadro (sw.js: só janelas `frameType !== "nested"`, `hf-atender` para todas com
+  `navigator.locks`). (6) `usuarios.pushTokens` era regravada da cópia lida pela página e tirava outro aparelho da lista: agora em
+  transação (`mudarAparelhos` em push.js) — **nunca gravar pushTokens a partir de `dados`**. Teste `t-ligacao-fundo.mjs` (partes fundo |
+  toque | lenta | navegador | aparelhos). O item 2 não tem teste automático; nada testado num celular.
 - **14ª varredura do app nativo (22/12/2026, PR depois do #343, sem regra nem função nova; só APK novo):** (1) **app fechando sozinho ao
   desligar** no instante em que a ligação conecta: `stopService` com um `startForegroundService` ainda no caminho derruba o app;
   `LigacaoServico.noCaminho` conta os pedidos e, havendo um, ele mesmo encerra ao chegar. Ligar o serviço SEMPRE por `pedir`. (2)
@@ -4318,7 +4329,7 @@ chat da equipe).
   (`state.cfgPag`). Notificações: chave do push (push.js) e, só no app, ajustes do Android (`HFNotif.ajusteNotif({canal})`, tela cheia,
   janelinha; app antigo mostra só o que sabe). "Mostrar o texto na notificação" agora vale com o app/site fechado (`HFNotif.texto`,
   sw.js cache `hf-pref-1`). `configuracoes.html#notificacoes` abre a folha das categorias. Teste `t-config-mensagens.mjs` (partes 1–4).
-- **ONDE PARAMOS (22/12/2026, leia primeiro):** PRs até o #343 mesclados; o #344 (modelo único do Mensagens, acima) espera ele
+- **ONDE PARAMOS (22/12/2026, leia primeiro):** PRs até o #345 mesclados; o da 15ª varredura (a ponte entre o site e o app) espera ele
   mesclar e testar com o APK novo. **Próximos itens nativos, um PR cada e varredura depois:** 1) receber "Compartilhar" de outros apps (fotos/links → Diário ou
   Mensagens); 2) gravar áudio do chat sem cortar quando a tela apaga. **Depende dele:** segredos do TURN (`TURN_LIGADO`), registrar o app
   no App Check quando estiver na Play (`APP_CHECK_APP`), declarações dos serviços phoneCall/microfone/câmera no Play Console e o teste no
