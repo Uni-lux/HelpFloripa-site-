@@ -94,7 +94,7 @@ public class ConversasActivity extends Activity {
     }
 
     private String uid = "";
-    private boolean escuro, temNegocio, carregou, deuErro, confirmacaoLeitura = true;
+    private boolean escuro, temNegocio, carregou, deuErro, demorou, confirmacaoLeitura = true;
     private String modo = "pessoal", filtro = "todas", termo = "";
     private final Set<String> restritos = new HashSet<>();
     private final List<Conv> todas = new ArrayList<>();
@@ -153,6 +153,8 @@ public class ConversasActivity extends Activity {
         }
         db = FirebaseFirestore.getInstance();
         ouvir();
+        // Sem internet e sem cópia no celular: em vez de "Carregando…" para sempre, explica.
+        H.postDelayed(() -> { if (!carregou && !isFinishing()) { demorou = true; pintar(); } }, 6000);
         if (n < 0) conferirNegocio();
     }
 
@@ -528,6 +530,7 @@ public class ConversasActivity extends Activity {
         else {
             vazio.setVisibility(View.VISIBLE);
             if (deuErro && todas.isEmpty()) vazio.setText("Não deu para carregar as conversas agora.\nConfira a internet ou toque no voltar para abrir pelo site.");
+            else if (!carregou && demorou) vazio.setText("Sem conexão no momento.\nSuas conversas aparecem assim que a internet voltar.");
             else if (!carregou) vazio.setText("Carregando suas conversas…");
             else if (!termo.isEmpty()) vazio.setText("Nenhuma conversa encontrada.\nTente outro nome.");
             else if ("solicitacoes".equals(filtro)) vazio.setText("Nenhuma solicitação.\nMensagens de quem você não segue chegam aqui.");
