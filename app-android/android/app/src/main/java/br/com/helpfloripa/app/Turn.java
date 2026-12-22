@@ -30,7 +30,7 @@ final class Turn {
     private Turn() {}
     private static final String PREFS = "hf_turn";
     private static final String URL_FUNCAO = "https://southamerica-east1-helpfloripa-61e0d.cloudfunctions.net/credenciaisTurn";
-    private static volatile boolean buscando = false;
+    private static final java.util.concurrent.atomic.AtomicBoolean BUSCANDO = new java.util.concurrent.atomic.AtomicBoolean(false);
 
     static void configurar(Context c, boolean ligado) {
         prefs(c).edit().putBoolean("ligado", ligado).apply();
@@ -77,15 +77,15 @@ final class Turn {
         final Context app = c.getApplicationContext();
         SharedPreferences sp = prefs(app);
         long agora = System.currentTimeMillis();
-        if (!sp.getBoolean("ligado", false) || buscando) return;
+        if (!sp.getBoolean("ligado", false) || BUSCANDO.get()) return;
         if (sp.getLong("ate", 0) > agora + 30 * 60000L && sp.getString("uid", "").equals(LigacaoNativa.uid(app))) return;
         if (sp.getLong("falhouAte", 0) > agora) return;
         if (LigacaoNativa.uid(app).isEmpty()) return;
-        buscando = true;
+        if (!BUSCANDO.compareAndSet(false, true)) return;
         new Thread(() -> {
             try { buscar(app); }
             catch (Exception e) { prefs(app).edit().putLong("falhouAte", System.currentTimeMillis() + 10 * 60000L).apply(); }
-            finally { buscando = false; }
+            finally { BUSCANDO.set(false); }
         }, "hf-turn").start();
     }
 
