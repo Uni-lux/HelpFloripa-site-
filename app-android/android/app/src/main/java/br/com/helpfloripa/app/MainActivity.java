@@ -82,7 +82,11 @@ public class MainActivity extends BridgeActivity {
         getBridge().getWebView().addJavascriptInterface(new PonteHelpFloripa(), "HFNativo");
         Notificador.criarCanais(this);
         viva = new java.lang.ref.WeakReference<>(this);
-        abrirDaNotificacao(getIntent());
+        // Só na abertura de verdade: o Android guarda o pedido que abriu o app e o repete ao voltar pelos "recentes" depois
+        // de fechar o processo (a notificação de horas atrás abria de novo a conversa ou a ligação que já acabou).
+        boolean repetido = savedInstanceState != null
+            || (getIntent() != null && (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0);
+        if (!repetido) abrirDaNotificacao(getIntent());
     }
 
     @Override
@@ -136,6 +140,20 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onPause() { super.onPause(); naFrente = false; }
 
+    // Por cima da tela de bloqueio SÓ durante a ligação atendida pelo site (22/12/2026). Antes, depois da 1ª ligação assim,
+    // o app inteiro (conversas, perfil) continuava aparecendo com o celular bloqueado, sem pedir a senha.
+    private final Runnable conferirBloqueio = () -> { if (!LigacaoServico.ligado()) porCimaDoBloqueio(false); };
+    private void porCimaDoBloqueio(boolean sim) {
+        if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(sim); setTurnScreenOn(sim); return; }
+        int f = WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON;
+        if (sim) getWindow().addFlags(f); else getWindow().clearFlags(f);
+    }
+    /** A ligação acabou (LigacaoServico.desligar): o app volta a ficar atrás da senha do celular. */
+    static void ligacaoAcabou() {
+        MainActivity a = viva != null ? viva.get() : null;
+        if (a != null) a.runOnUiThread(() -> { if (!LigacaoServico.ligado()) a.porCimaDoBloqueio(false); });
+    }
+
     /**
      * Tocou numa notificação do app (Notificador.java): abre a página dela. Ligação (Atender ou a tela cheia com o
      * celular bloqueado): o app aparece por cima da tela de bloqueio e a página atende sozinha (?atender=ID).
@@ -145,8 +163,11 @@ public class MainActivity extends BridgeActivity {
         String url = i.getStringExtra(EXTRA_URL);
         String chamada = i.getStringExtra(EXTRA_CHAMADA);
         if (chamada != null) {
-            if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true); }
-            else getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
+            porCimaDoBloqueio(true);
+            // A ligação nem começou (já tinha acabado, sem microfone...): não fica por cima do bloqueio.
+            final View dv = getWindow().getDecorView();
+            dv.removeCallbacks(conferirBloqueio);
+            dv.postDelayed(conferirBloqueio, 45000);
             if (url != null && url.contains("atender=")) { Notificador.tirar(this, "chamada-" + chamada); HFNotifPlugin.pararToque(); }
         }
         if (url == null || url.isEmpty() || !url.matches("^[a-z0-9-]+\\.html(\\?[A-Za-z0-9_=&%.-]*)?$")) return;

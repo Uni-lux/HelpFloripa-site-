@@ -34,6 +34,8 @@ final class FotosLista {
     // A mesma foto pedida por várias linhas ao mesmo tempo é baixada uma vez só (as linhas esperam por ela).
     private static final java.util.Map<String, java.util.List<ImageView>> BAIXANDO = new java.util.HashMap<>();
 
+    private static final java.util.Map<String, Long> FALHOU = new java.util.HashMap<>();
+
     static boolean enderecoOk(String url) {
         if (url == null || url.isEmpty()) return false;
         if (url.startsWith("data:image/")) return url.length() < 1_400_000 && url.contains(";base64,");
@@ -63,6 +65,9 @@ final class FotosLista {
         if (ini == null) { ini = Notificador.iniciais(nome); MEM.put(chIni, ini); }
         v.setImageBitmap(ini);
         if (alvo.isEmpty()) return;
+        // Foto que não abriu (apagada, sem internet): tenta de novo só depois de 1 min, não a cada vez que a lista se desenha.
+        Long falhou = FALHOU.get(alvo);
+        if (falhou != null && android.os.SystemClock.elapsedRealtime() - falhou < 60000) return;
         java.util.List<ImageView> esperando = BAIXANDO.get(alvo);
         if (esperando != null) { if (!esperando.contains(v)) esperando.add(v); return; }
         esperando = new java.util.ArrayList<>(); esperando.add(v);
@@ -74,6 +79,7 @@ final class FotosLista {
             if (r != null && ger == geracao) MEM.put(alvo, r);
             H.post(() -> {
                 java.util.List<ImageView> l = BAIXANDO.remove(alvo);
+                if (r == null) FALHOU.put(alvo, android.os.SystemClock.elapsedRealtime()); else FALHOU.remove(alvo);
                 if (r == null || l == null) return;
                 for (ImageView x : l) if (alvo.equals(x.getTag())) x.setImageBitmap(r);
             });

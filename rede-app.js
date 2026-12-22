@@ -135,6 +135,8 @@ function marcarHistorico(k) {
 // Mostra a aba k.
 function ir(k, { historico = true, manter = false } = {}) {
   if (!ABAS.includes(k)) return;
+  // Saiu do Mensagens por outro caminho: fechar a lista nativa mais tarde não joga a pessoa para uma aba antiga.
+  if (k !== "mensagens") abaAntesNativa = null;
   const id = QUADRO_DE[k];
   const novo = !quadros[id];
   const f = quadro(id, k);
