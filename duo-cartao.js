@@ -216,7 +216,7 @@ export async function abrirCartaoDuo(op) {
   const msg = btn(op.podeAbrir ? "" : "pri", IC.chat, "Mensagem", async () => {
     msg.disabled = true;
     try {
-      const { garantirConversa } = await import("./conversa-acesso.js?v=3");
+      const { garantirConversa } = await import("./conversa-acesso.js?v=4");
       const { id } = await garantirConversa(fb, eu, v.outro, { soAbrir: true });
       sair();
       const m = await import("./chat-gaveta.js?v=5");

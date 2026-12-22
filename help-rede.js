@@ -24,7 +24,9 @@ export const LIGAR = { "": "Não ligar", "190": "190 · Polícia", "192": "192 �
 export function lerHelp(dados) {
   const h = { ...HELP_PADRAO, ...((dados && dados.help) || {}) };
   h.contatos = (Array.isArray(h.contatos) ? h.contatos : []).filter((c) => c && telOk(c.tel)).slice(0, MAX_CONTATOS);
-  if (!Array.isArray(h.social)) h.social = null;
+  // Lista vazia só vale se a pessoa desmarcou todos (semSocial). Antes, salvar sem ninguém no Social gravava [] e quem entrasse
+  // depois no Social nunca recebia o Help.
+  if (!Array.isArray(h.social) || (!h.social.length && !h.semSocial)) h.social = null;
   if (!["depois", "agora", "nao"].includes(h.perto)) h.perto = "depois";
   if (!TIPOS_RAPIDO[h.tipoRapido]) h.tipoRapido = "seguranca";
   h.ficha = { ...FICHA_VAZIA, ...(h.ficha && typeof h.ficha === "object" ? h.ficha : {}) };
@@ -33,7 +35,7 @@ export function lerHelp(dados) {
 }
 export async function salvarHelp(fb, uid, h) {
   const limpo = {
-    social: Array.isArray(h.social) ? h.social.slice(0, 30) : null,
+    social: Array.isArray(h.social) ? h.social.slice(0, 30) : null, semSocial: Array.isArray(h.social) && !h.social.length,
     contatos: (h.contatos || []).slice(0, MAX_CONTATOS).map((c) => ({ nome: String(c.nome || "").trim().slice(0, 40), tel: soNumeros(c.tel), ...(PARENTESCOS.includes(c.rel) ? { rel: c.rel } : {}) })),
     whats: !!h.whats, sms: !!h.sms, ligar: String(h.ligar || "").slice(0, 3), perto: h.perto, equipe: h.equipe !== false,
     rapido: !!h.rapido, tipoRapido: h.tipoRapido, msg: String(h.msg || "").trim().slice(0, 200),
@@ -432,8 +434,9 @@ export function abrirConfigHelp(op) {
   salvar.addEventListener("click", async () => {
     salvar.disabled = true; salvar.textContent = "Salvando...";
     try {
-      const todos = social.length && marcados.size === social.length;
-      const gravado = await salvarHelp(fb, uid, { ...h, social: todos ? null : [...marcados], contatos, ficha });
+      // Sem ninguém na lista (Social vazio ou não carregou): a escolha de antes continua.
+      const todos = social.every((p) => marcados.has(p.uid));
+      const gravado = await salvarHelp(fb, uid, { ...h, social: !social.length ? h.social : todos ? null : [...marcados], contatos, ficha });
       if (op.dados) op.dados.help = gravado;
       toast?.("Rede de Help salva"); op.aoSalvar?.(lerHelp({ help: gravado })); sair();
     } catch { salvar.disabled = false; salvar.textContent = "Salvar rede de Help"; toast?.("Não foi possível salvar."); }

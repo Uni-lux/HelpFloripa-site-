@@ -12,6 +12,7 @@ const esperar = async (fn, ms = 15000) => { const t0 = Date.now(); while (Date.n
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
 const par = [U.ana, U.bruno].sort();
 await db.doc(`vinculos/${par[0]}_${par[1]}`).set({ participantes: par, de: U.ana, para: U.bruno, tipoDe: "amigo", tipoPara: "amigo", status: "aceito", criadoEm: Timestamp.now() });
+for (const d of (await db.collection("vinculos").where("participantes", "array-contains", U.ana).get()).docs) if (d.id !== par.join("_")) await d.ref.delete(); // sobras de outros testes
 for (const d of (await db.collection("vinculos").where("participantes", "array-contains", U.edu).get()).docs) await d.ref.delete();
 for (const c of ["sos", "presentes"]) for (const d of (await db.collection(c).get()).docs) await db.recursiveDelete(d.ref);
 for (const d of (await db.collection("suporte").where("categoria", "==", "sos").get()).docs) await db.recursiveDelete(d.ref);

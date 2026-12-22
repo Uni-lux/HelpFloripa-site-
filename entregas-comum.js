@@ -3,7 +3,7 @@
 // =====================================================
 import { svgIcone } from "./mapa-vivo.js?v=3";
 import { VEICULOS, formatarPlaca } from "./corridas-base.js?v=1";
-import { garantirConversa as criarConversa } from "./conversa-acesso.js?v=3";
+import { garantirConversa as criarConversa } from "./conversa-acesso.js?v=4";
 import { chamarFuncao } from "./funcoes.js?v=9";
 
 export function h(tag, cls, texto) { const e = document.createElement(tag); if (cls) e.className = cls; if (texto != null) e.textContent = texto; return e; }
@@ -20,6 +20,13 @@ const EXTRAS = {
 };
 export function icExtra(nome) { const s = document.createElement("span"); s.innerHTML = `<svg class="mv-svg" viewBox="0 0 24 24" aria-hidden="true">${EXTRAS[nome] || ""}</svg>`; return s.firstChild; }
 export function veicIcone(v) { const s = document.createElement("span"); s.innerHTML = svgIcone(v || "pacote"); return s.firstChild; }
+// Sem internet a busca do Firestore não dá erro: vem VAZIA, da cópia do aparelho. Vazio assim não é "não tem".
+export const semResposta = (s) => !s || (s.docs.length === 0 && s.metadata.fromCache);
+export function vazioRede(texto, denovo) {
+  const v = h("div", "ent-vazio sem-rede"); v.appendChild(h("p", null, texto));
+  if (denovo) v.appendChild(botao("Tentar de novo", "ent-btn sec", denovo));
+  return v;
+}
 export function botao(texto, cls = "ent-btn", aoClicar) {
   const b = h("button", cls, texto); b.type = "button";
   if (aoClicar) b.addEventListener("click", aoClicar);
