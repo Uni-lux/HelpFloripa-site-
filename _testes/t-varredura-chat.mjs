@@ -1,10 +1,10 @@
 // Varreduras de 22/12/2026 (Mensagens, gavetas, negócio): voltar do celular, sem internet, dois toques, bloqueio e solicitação.
-// Uso: node seed.mjs && node t-varredura-chat.mjs [1,2,3,4]  (a 3 e a 4 usam a mesma conversa: não juntas em janelas separadas)
+// Uso: node seed.mjs && node t-varredura-chat.mjs [1,2,3,4,5]  (a 3 e a 4 usam a mesma conversa: não juntas em janelas separadas)
 process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8085";
 import { initializeApp } from "firebase-admin/app"; import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { navegador, entrar, USUARIOS as U, BASE } from "./nav.mjs";
 const ok = (c, t) => { console.log(c ? "  ✔" : "  ✘", t); if (!c) process.exitCode = 1; };
-const P = (process.argv[2] || "1,2,3,4").split(","), erros = [];
+const P = (process.argv[2] || "1,2,3,4,5").split(","), erros = [];
 initializeApp({ projectId: "demo-hf" }); const db = getFirestore();
 process.on("uncaughtException", (e) => { console.log("  ✘", String(e.message).split("\n")[0]); process.exit(1); });
 const espera = async (f, t = 8000) => { const fim = Date.now() + t; while (Date.now() < fim) { if (await f().catch(() => false)) return true; await new Promise((r) => setTimeout(r, 200)); } return false; };
@@ -75,6 +75,36 @@ if (P.includes("4")) {
   await p.evaluate(() => { const d = Date.now; Date.now = () => d() + 11 * 60000; document.dispatchEvent(new Event("visibilitychange")); });
   ok(await espera(async () => await p.locator(".assunto-topo").count() === 0, 6000), "classificada em outro aparelho: muda aqui ao voltar para a tela");
   await N.browser.close(); await conta.update({ classConversas: FieldValue.delete() }); await conv.update({ pedido: FieldValue.delete() });
+}
+if (P.includes("5")) {
+  console.log("Sem internet e sem cópia: não diz que a pessoa não tem nada");
+  const N = await navegador({ mobile: true }), l = await entrar(N.ctx, "bruno", "termos.html"); await l.waitForTimeout(1200);
+  await N.ctx.addInitScript(() => Object.defineProperty(navigator, "onLine", { get: () => false }));
+  await N.ctx.route(/:8085\//, (r) => r.abort());
+  await Promise.all([["negocios.html", /Não deu para carregar os seus negócios/, /Crie seu primeiro|Primeira assinatura|\+ Criar/, "Meus negócios: avisa e não oferece criar por cima"],
+    ["usuarios.html", /Não deu para carregar as suas publicações/, /Sua vitrine começa aqui/, "Perfil: avisa em vez de 'sua vitrine começa aqui'"]].map(async ([u, sim, nao, tx]) => {
+    const p = await N.ctx.newPage(); p.on("pageerror", (e) => erros.push(u + ": " + e.message)); await p.goto(base + u);
+    let t = ""; ok(await espera(async () => sim.test(t = await p.evaluate(() => document.body.innerText)), 30000) && !nao.test(t), tx);
+  }));
+  // Conta sem conversas na cópia: a lista também não afirma que está vazia.
+  const N2 = await navegador({ mobile: true }), l2 = await entrar(N2.ctx, "edu", "termos.html"); await l2.waitForTimeout(800);
+  await l2.evaluate(async () => { const f = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js"); await f.terminate(window.firebaseDb).catch(() => {}); await f.clearIndexedDbPersistence(window.firebaseDb).catch(() => {}); });
+  await N2.ctx.addInitScript(() => Object.defineProperty(navigator, "onLine", { get: () => false })); await N2.ctx.route(/:8085\//, (r) => r.abort());
+  const m = await N2.ctx.newPage(); m.on("pageerror", (e) => erros.push("mensagens: " + e.message)); await m.goto(base + "mensagens.html");
+  ok(await espera(async () => /Não deu para carregar as conversas/.test(await m.locator("#listaConversas").textContent()), 30000), "Mensagens: 'não deu para carregar as conversas'");
+  await N.browser.close(); await N2.browser.close();
+  // Criar o que já existe (feito em outro aparelho com esta página aberta) não apaga o que está lá.
+  const B = await navegador({ mobile: true }), q = await entrar(B.ctx, "bruno", "negocios.html"); await q.locator(".neg-card").first().waitFor({ timeout: 20000 });
+  const antes = (await db.doc(`negocios/${U.bruno}_servicos`).get()).data();
+  ok(await q.locator("#neg-servicos").count() === 1 && /No ar|Pausado/.test(await q.locator("#slotsNegocios").textContent()), "com internet, Meus negócios continua normal (" + antes.nome + ")");
+  // Outro aparelho cria o delivery com o formulário de "novo" aberto aqui.
+  const d = db.doc(`negocios/${U.bruno}_delivery`); await d.delete();
+  await q.locator(".ng-novo.delivery").click(); await q.waitForTimeout(900);
+  if (await q.locator(".hf-confirma .sim").count()) { await q.locator(".hf-confirma .sim").click(); await q.waitForTimeout(900); }
+  await q.fill("#negNome", "Nome por cima"); await d.set({ donoId: U.bruno, tipo: "delivery", nome: "Lanches do Bruno", itens: [{ nome: "X-salada", preco: 20 }], atualizadoEm: new Date() });
+  await q.locator("#negSalvar").click(); const viu = await espera(async () => /já tem um perfil/.test(await aviso(q)), 10000);
+  ok(viu && (await d.get()).data().nome === "Lanches do Bruno" && await espera(async () => await q.locator("#neg-delivery").count() === 1, 8000), "criar o que já existe avisa, não grava por cima e mostra o que existe " + await aviso(q));
+  await d.delete(); await B.browser.close();
 }
 ok(!erros.length, "sem erro nas páginas " + erros.join(" | "));
 process.exit(process.exitCode || 0);

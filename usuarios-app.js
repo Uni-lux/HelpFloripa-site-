@@ -31,7 +31,7 @@ import { textoOffline, ehErroOffline } from "./sem-internet.js?v=9";
 // ======================================================
 // Estado desta página (o resto vem de rede.js)
 // ======================================================
-let meusPosts = [];
+let meusPosts = [], postsSemResposta = false; // sem internet: vazio não quer dizer "nunca publicou"
 let meusVinculos = [];
 
 // ======================================================
@@ -329,7 +329,7 @@ async function contarRelacoes(campo, uid) {
   if (navigator.onLine === false) return guardada();
   let n;
   try { n = (await fb.getCountFromServer(q)).data().count; }
-  catch { try { n = (await fb.getDocs(q)).size; } catch { return guardada(); } }
+  catch { try { const s = await fb.getDocs(q); if (s.metadata.fromCache) return guardada(); n = s.size; } catch { return guardada(); } }
   try { localStorage.setItem(chave, String(n)); } catch {}
   return n;
 }
@@ -349,6 +349,7 @@ async function buscarPosts(uid) {
   const snap = await lerOrdenado(
     fb.query(col, fb.where("autorId", "==", uid), fb.orderBy("criadoEm", "desc"), fb.limit(120)),
     fb.query(col, fb.where("autorId", "==", uid), fb.limit(120)));
+  if (uid === eu.uid && snap.empty && snap.metadata?.fromCache) throw new Error("sem resposta do servidor");
   let lista = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
   if (uid === eu.uid) {
     // As suas escondidas de verdade (esqueletos sem criadoEm não vêm na consulta ordenada) e as agendadas
@@ -467,6 +468,9 @@ function desenharGrade(container, posts, { proprio, autor, vazio, salvo }) {
     const v = document.createElement("div");
     v.className = "vazio-grade";
     const t = document.createElement("strong");
+    if (proprio && postsSemResposta) {
+      t.textContent = "Não deu para carregar as suas publicações"; v.append(t, "Confira a internet e puxe para atualizar."); container.appendChild(v); return;
+    }
     t.textContent = proprio ? "Sua vitrine começa aqui" : "Nada por aqui ainda";
     v.append(t, vazio || (proprio ? "Publique fotos dos seus trabalhos, novidades e avisos para seus seguidores." : "Quando essa pessoa publicar, aparece aqui."));
     container.appendChild(v);
@@ -815,10 +819,10 @@ async function carregarMeusPosts() {
     } catch {}
   }
   try {
-    meusPosts = await buscarPosts(eu.uid);
+    meusPosts = await buscarPosts(eu.uid); postsSemResposta = false;
   } catch (e) {
-    console.warn("Publicações indisponíveis:", e);
-    meusPosts = [];
+    console.warn("Publicações indisponíveis:", e); // fica o que já estava na tela
+    postsSemResposta = true;
   }
   renderizarGrade($("gradePosts"), meusPosts, { proprio: true, autor: dados, uid: eu.uid, barra: $("abasMeuPerfil") });
   renderizarMeuPerfil();
@@ -1733,13 +1737,14 @@ let meusNegocios = [];
 
 async function buscarNegocios(uid) {
   const snap = await fb.getDocs(fb.query(fb.collection(fb.db, "negocios"), fb.where("donoId", "==", uid), fb.limit(8)));
+  if (uid === eu.uid && snap.empty && snap.metadata.fromCache) throw new Error("sem resposta do servidor");
   return snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => Object.keys(NEGOCIOS).indexOf(a.tipo) - Object.keys(NEGOCIOS).indexOf(b.tipo));
 }
 async function carregarMeusNegocios() {
   if (!meusNegocios.length && fb.getDocsFromCache) {
     try { const c = await fb.getDocsFromCache(fb.query(fb.collection(fb.db, "negocios"), fb.where("donoId", "==", eu.uid), fb.limit(8))); if (c.size && !meusNegocios.length) { meusNegocios = c.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => Object.keys(NEGOCIOS).indexOf(a.tipo) - Object.keys(NEGOCIOS).indexOf(b.tipo)); renderizarMeuPerfil(); } } catch {}
   }
-  try { meusNegocios = await buscarNegocios(eu.uid); } catch (e) { console.warn("Negócios indisponíveis:", e); meusNegocios = []; }
+  try { meusNegocios = await buscarNegocios(eu.uid); } catch (e) { console.warn("Negócios indisponíveis:", e); } // fica o que já estava
   renderizarMeuPerfil();
 }
 

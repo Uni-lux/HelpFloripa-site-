@@ -4400,7 +4400,11 @@ chat da equipe).
   opção de gaveta faziam a ação duas vezes (`umaVez`). (4) Bloquear/Restringir sem internet não respondiam (`semEsperar`; o bloqueio vale já no
   aparelho). (5) Bloqueada ou solicitação não aceita: o ⋮ não oferece Pix, respostas rápidas nem avaliação (`semEscrever`). (6) Classificação feita
   em outro aparelho aparece ao voltar para a tela (`relerClassificacao`, com a conferência de 10 min do negócio). Teste `t-varredura-chat.mjs` (1 a 4).
-- **ONDE PARAMOS (22/12/2026, leia primeiro):** PRs até o #351 e o #353 (áudio, emojis, localização, perfil e Notas) mesclados; o #352 (foto de perfil com opções + 5 varreduras do Mensagens) espera ele mesclar. O APK da
+- **Varredura depois do #352 (22/12/2026, sem regra nem função nova; só site):** sem internet e sem a cópia no aparelho, **Meus negócios dizia "Crie seu
+  primeiro perfil" a quem já tem**, e criar de novo gravava por cima do antigo. Agora mostra "Não deu para carregar" (`pintarFalha`) e, ao criar, confere
+  se o perfil já existe (outro aparelho/aba) antes de gravar. O mesmo aviso no Perfil (publicações, `postsSemResposta`; negócios e números ficam os de
+  antes) e na lista do Mensagens (`conversasSemResposta`). Teste: parte 5 do `t-varredura-chat.mjs`.
+- **ONDE PARAMOS (22/12/2026, leia primeiro):** PRs até o #353 mesclados; o seguinte (varredura: sem internet em Meus negócios, Perfil e Mensagens) espera ele mesclar. O APK da
   15ª varredura (a ponte site–app) ainda não tem resultado de teste no celular. **Próximos itens nativos, um PR cada e varredura depois:** receber "Compartilhar" de outros apps (fotos/links → Diário ou
   Mensagens). **Depende dele:** segredos do TURN (`TURN_LIGADO`), registrar o app
   no App Check quando estiver na Play (`APP_CHECK_APP`), declarações dos serviços phoneCall/microfone/câmera/localização no Play Console e o teste no

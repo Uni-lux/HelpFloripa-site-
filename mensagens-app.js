@@ -1014,7 +1014,7 @@ let storageFns = null;       // funções do Storage (se ativo)
 let authMod = null;          // funções do Firebase Auth (para sair da conta)
 const perfis = new Map();
 let conversas = [];
-let conversasCarregadas = false; // antes da 1ª lista: esqueleto (não "Nenhuma conversa ainda")
+let conversasSemResposta = false, conversasCarregadas = false; // antes da 1ª lista: esqueleto (não "Nenhuma conversa ainda")
 let filtro = "todas";
 // Pessoal ou Negócios (conversas ligadas a um perfil de negócio). Lembra a última escolha.
 let modo = "pessoal";
@@ -1747,7 +1747,11 @@ function renderizarLista() {
     const vazio = document.createElement("div");
     vazio.className = "lista-vazia";
     const titulo = document.createElement("strong");
-    if (termo) {
+    if (conversasSemResposta) {
+      // Sem internet e sem a cópia no aparelho: vazio não quer dizer que não há conversas.
+      titulo.textContent = "Não deu para carregar as conversas";
+      vazio.append(titulo, "Confira a internet. Elas aparecem sozinhas quando a conexão voltar.");
+    } else if (termo) {
       titulo.textContent = "Nenhuma conversa encontrada";
       vazio.append(titulo, "Tente outro nome.");
     } else if (filtro === "restritas") {
@@ -1927,7 +1931,8 @@ function ouvirConversas() {
     // página fechada viravam um aviso (com som) cada uma. Só avisa o que chega depois da 1ª resposta do servidor.
     const semAviso = primeiraCarga;
     if (!snap.metadata.fromCache) primeiraCarga = false;
-    if (vez && !snap.docChanges().length) return; // só mudou o estado da conexão
+    const muda = conversasSemResposta !== semResposta(snap); conversasSemResposta = semResposta(snap);
+    if (vez && !snap.docChanges().length) { if (muda) renderizarLista(); return; } // só mudou o estado da conexão
     const minhaVez = ++vez;
     const lista = await Promise.all(snap.docs.map(async (d) => {
       const dados = d.data({ serverTimestamps: "estimate" });
