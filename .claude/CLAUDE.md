@@ -4280,8 +4280,17 @@ chat da equipe).
   cartão no chat: quem chama `ligar()` precisa ignorar "cruzada") e atende sozinho a que vale. Liguei por voz e a que vale é de vídeo =
   toca, sem ligar a câmera sozinha. Outro lado com a versão antiga (responde "ocupada") = a dele toca aqui depois. Teste
   `t-ligacao-cruzada.mjs`. A parte do app não foi testada num celular.
-- **ONDE PARAMOS (22/12/2026, leia primeiro):** PRs até o #340 mesclados; o da ligação cruzada (acima) espera ele mesclar e testar com o APK
-  novo. **Próximos itens nativos, um PR cada e varredura depois:** 1) escolher foto e vídeo pelo seletor nativo do celular; 2) receber
+- **Mensagens com UM modelo só + Configurações em páginas (22/12/2026, PR depois do #341, sem regra nem função nova; site + APK novo):**
+  print dele: tocar na aba abria a lista nativa (ConversasActivity), deslizar mostrava a do site. **A lista nativa foi APAGADA (NÃO
+  refazer):** não tinha Notas, Chamadas, Suporte, Configurações, barra de baixo nem o gesto, e a do site já fica carregada na rede. As
+  notas acima sobre lista de conversas nativa/`MENSAGENS_NATIVAS` valem só como história; o atalho "Mensagens" do ícone abre a aba do
+  site. **Configurações do Mensagens:** `#cfgInicio` (menu com o valor de agora, `pintarResumosConfig`) e `.cfg-pag[data-pag]`
+  (`PAGS_CONFIG`: notificacoes, quem, privacidade, aparencia, conversas, atendimento, dicas); `abrirPagConfig(k)` = 1 passo no histórico
+  (`state.cfgPag`). Notificações: chave do push (push.js) e, só no app, ajustes do Android (`HFNotif.ajusteNotif({canal})`, tela cheia,
+  janelinha; app antigo mostra só o que sabe). "Mostrar o texto na notificação" agora vale com o app/site fechado (`HFNotif.texto`,
+  sw.js cache `hf-pref-1`). `configuracoes.html#notificacoes` abre a folha das categorias. Teste `t-config-mensagens.mjs` (partes 1–4).
+- **ONDE PARAMOS (22/12/2026, leia primeiro):** PRs até o #341 mesclados; o do modelo único do Mensagens (acima) espera ele mesclar e
+  testar com o APK novo. **Próximos itens nativos, um PR cada e varredura depois:** 1) escolher foto e vídeo pelo seletor nativo do celular; 2) receber
   "Compartilhar" de outros apps (fotos/links → Diário ou Mensagens); 3) gravar áudio do chat sem cortar quando a tela apaga. **Depende
   dele:** segredos do TURN (`TURN_LIGADO`), registrar o app no App Check quando estiver na Play (`APP_CHECK_APP`), declarações dos
   serviços phoneCall/microfone/câmera no Play Console e o teste no celular. As notas de 20/12 abaixo são mais antigas.

@@ -106,7 +106,7 @@ await p.close();
 const pb = await entrar(ctx, "bruno", "mensagens.html");
 await pb.waitForSelector("#btnConfig", { state: "visible", timeout: 20000 });
 await pb.waitForFunction(() => document.getElementById("carregandoApp").hidden);
-await pb.tap("#btnConfig");
+await pb.tap("#btnConfig"); await pb.tap("#cfgIrAtend");
 await pb.waitForSelector("#secaoAtend:not([hidden]):not(.carregando)", { timeout: 15000 });
 await pb.waitForTimeout(500);
 console.log("tela: dias abertos =", await pb.locator(".dia-linha.on").count(), "| ausente =", await pb.isChecked("#atendAusente"));
@@ -127,7 +127,7 @@ const pub = (await db.doc(`perfis_publicos/${U.bruno}`).get()).data().atendiment
 const priv = (await db.doc(`usuarios/${U.bruno}`).get()).data().atendimento;
 console.log("público:", JSON.stringify({ ...pub, volta: pub.volta ? "data" : pub.volta }));
 console.log("privado tem semana/almoço/volta:", !!priv?.semana, !!priv?.almoco, !!priv?.volta);
-await pb.reload(); await pb.waitForFunction(() => document.getElementById("carregandoApp").hidden); await pb.tap("#btnConfig");
+await pb.reload(); await pb.waitForFunction(() => document.getElementById("carregandoApp").hidden); await pb.tap("#btnConfig"); await pb.tap("#cfgIrAtend");
 await pb.waitForSelector("#secaoAtend:not([hidden]):not(.carregando)", { timeout: 15000 }); await pb.waitForTimeout(500);
 console.log("recarregou: sábado aberto =", await pb.locator('.dia-linha[data-dia="6"].on').count(), "| almoço =", await pb.isChecked("#atendAlmocoLig"), "| volta =", await pb.inputValue("#atendVolta"));
 await pb.close();

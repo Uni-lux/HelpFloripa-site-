@@ -47,10 +47,6 @@ function abaDaUrl(u) {
 function emCasa(id) {
   try { const l = quadros[id]?.contentWindow?.location; return !!l && nomeArq(l) === PAGINA[id] && (id === "feed" || !l.search); } catch { return false; }
 }
-// O quadro do Mensagens está no Mensagens, com ou sem conversa aberta (?conversa=)?
-function noMensagens() {
-  try { const l = quadros.mensagens?.contentWindow?.location; return !!l && nomeArq(l) === PAGINA.mensagens; } catch { return false; }
-}
 function visivel(id, sim) {
   try { const w = quadros[id]?.contentWindow; if (!w) return; w.__hfGavetaAberta = sim; w.dispatchEvent(new Event("hf:gaveta")); } catch {}
 }
@@ -133,14 +129,12 @@ function marcarHistorico(k) {
 }
 
 // Mostra a aba k.
-function ir(k, { historico = true, manter = false } = {}) {
+function ir(k, { historico = true } = {}) {
   if (!ABAS.includes(k)) return;
-  // Saiu do Mensagens por outro caminho: fechar a lista nativa mais tarde não joga a pessoa para uma aba antiga.
-  if (k !== "mensagens") abaAntesNativa = null;
   const id = QUADRO_DE[k];
   const novo = !quadros[id];
   const f = quadro(id, k);
-  if (!novo && f.dataset.carregou && !manter && !emCasa(id)) {
+  if (!novo && f.dataset.carregou && !emCasa(id)) {
     // O quadro estava numa vitrine/perfil de outra pessoa: volta para a página da aba.
     f.src = PAGINA[id] + (k === "explorar" ? "?aba=explorar" : "");
   } else if (id === "feed" && f.dataset.carregou) {
@@ -386,82 +380,19 @@ function terminar(vai, v = 0) {
   requestAnimationFrame(passo);
 }
 
-// ---------- lista de conversas nativa (app do Android, ConversasActivity, 22/12/2026) ----------
-// No app, tocar na aba Mensagens abre a lista nativa (abre na hora, com a cópia do celular) por cima da rede, sem trocar
-// de aba. Tocar numa conversa lá abre ela aqui, no quadro do Mensagens (__hfMensagensNativa). Fechar a lista pelo voltar
-// devolve a pessoa para a aba em que estava antes. Sem o app novo, sem a conta pronta no Firebase do app ou com a chave
-// desligada: a aba do site, como sempre. Deslizar até o Mensagens continua mostrando a lista do site.
-const MENSAGENS_NATIVAS = true;
-const pluginConversas = () => { try { return window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins?.ConversasNativas || null : null; } catch { return null; } };
-let abaAntesNativa = null, abrindoNativa = false;
-function janelaComConta() {
+// Mensagens: UM modelo só (22/12/2026, pedido do dono). Houve uma 2ª lista de conversas desenhada pelo app (ConversasActivity):
+// o toque na aba abria uma tela e o gesto mostrava outra. Ficou a do site, que já está carregada na rede e tem Notas,
+// Chamadas, Configurações e a barra de baixo.
+// No app: deixa o Firebase do celular pronto um pouco depois de a rede abrir (as ligações nativas usam).
+if (window.Capacitor?.isNativePlatform?.()) conteudo.then(() => setTimeout(() => {
   for (const q of Object.values(quadros)) {
-    try { const w = q.contentWindow; if (w?.__hfNativaPronta && w.firebaseAuth?.currentUser?.uid) return w; } catch {}
+    try { const w = q.contentWindow; if (w?.__hfNativaPronta && w.firebaseAuth?.currentUser?.uid) { w.__hfNativaPronta().catch?.(() => {}); return; } } catch {}
   }
-  return null;
-}
-const esperar = (ms, v) => new Promise((ok) => setTimeout(() => ok(v), ms));
-async function abrirListaNativa() {
-  const P = pluginConversas();
-  if (!MENSAGENS_NATIVAS || !P || abrindoNativa) return false;
-  const w = janelaComConta();
-  if (!w) return false;
-  abrindoNativa = true;
-  try {
-    const uid = w.firebaseAuth.currentUser.uid;
-    // Primeira vez: entrar no Firebase do app leva ~1 s (função "ligacao"). Passou de 2,5 s, abre a do site agora.
-    if (!(await Promise.race([w.__hfNativaPronta().catch(() => false), esperar(2500, false)]))) return false;
-    let neg = null; try { const v = localStorage.getItem("hf-tem-negocio-" + uid); if (v != null) neg = v === "1"; } catch {}
-    const op = { uid, escuro: escuroAgora() };
-    if (neg != null) op.temNegocio = neg;
-    const r = await P.abrir(op).catch(() => null);
-    if (!r?.ok) return false;
-    abaAntesNativa = atual;
-    return true;
-  } finally { abrindoNativa = false; }
-}
-function irOuNativa(k) {
-  if (k !== "mensagens" || atual === "mensagens" || !pluginConversas() || !MENSAGENS_NATIVAS) { ir(k); return; }
-  if (abrindoNativa) return; // 2º toque enquanto a lista nativa abre: não abre a do site por baixo também
-  abrirListaNativa().then((ok) => { if (!ok) ir(k); }, () => ir(k));
-}
-// A lista nativa pediu para abrir uma conversa (ou a "nova conversa") aqui.
-window.__hfMensagensNativa = (o) => {
-  if (!o || typeof o !== "object") return false;
-  if (o.conversa != null ? !/^[A-Za-z0-9_-]{1,160}$/.test(String(o.conversa)) : o.acao !== "nova") return false;
-  // Com uma conversa aberta no quadro, o endereço tem ?conversa=: não é "outra página". Antes a escolhida na lista esperava
-  // 8 s e recarregava o quadro (ex.: atalho Mensagens do ícone com uma conversa aberta).
-  if (atual !== "mensagens") ir("mensagens", { manter: noMensagens() });
-  const f = quadro("mensagens", "mensagens");
-  const t0 = Date.now();
-  const entregar = () => {
-    let pronto = false;
-    try { const w = f.contentWindow; if (f.dataset.carregou && noMensagens() && w?.__hfMensagensNativa) { pronto = true; w.__hfMensagensNativa(o); } } catch {}
-    if (pronto) return;
-    if (Date.now() - t0 < 8000) { setTimeout(entregar, 150); return; }
-    // O quadro não respondeu: carrega o Mensagens já na conversa.
-    const id = String(o.conversa || "");
-    f.src = /^[A-Za-z0-9_-]{1,160}$/.test(id) ? `mensagens.html?conversa=${encodeURIComponent(id)}&nativa=1` : "mensagens.html";
-  };
-  entregar();
-  return true;
-};
-// Saiu da lista nativa pelo voltar: a aba de antes (se a pessoa chegou ao Mensagens por uma conversa da lista).
-try {
-  pluginConversas()?.addListener?.("fechou", () => {
-    const antes = abaAntesNativa;
-    abaAntesNativa = null;
-    if (antes && antes !== "mensagens" && atual === "mensagens") ir(antes);
-  });
-  // A lista nativa não conseguiu ler as conversas: abre a do site.
-  pluginConversas()?.addListener?.("falhou", () => { abaAntesNativa = null; if (atual !== "mensagens") ir("mensagens"); });
-} catch {}
-// Deixa o Firebase do app pronto um pouco depois de a rede abrir (o 1º toque no Mensagens já abre a lista nativa).
-if (pluginConversas() && MENSAGENS_NATIVAS) conteudo.then(() => setTimeout(() => { try { janelaComConta()?.__hfNativaPronta?.().catch?.(() => {}); } catch {} }, 3000));
+}, 3000));
 
 Object.assign(S, {
   ABAS, NOMES,
-  ir: (k) => irOuNativa(k),
+  ir: (k) => ir(k),
   // O feed trocou entre Diário e Explorar por dentro (barra-rede.js marcarBarra).
   marcou(k, w) { if (!ABAS.includes(k) || quadros[QUADRO_DE[k]]?.contentWindow !== w || QUADRO_DE[atual] !== QUADRO_DE[k]) return; if (k !== atual) { atual = k; marcarHistorico(k); } },
   // Link clicado dentro de um quadro: "aqui" (deixa o quadro seguir), uma aba (troca) ou null (o quadro abre a página).

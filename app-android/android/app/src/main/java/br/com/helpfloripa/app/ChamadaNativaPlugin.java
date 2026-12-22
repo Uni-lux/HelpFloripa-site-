@@ -62,14 +62,14 @@ public class ChamadaNativaPlugin extends Plugin {
     @PluginMethod
     public void sair(PluginCall call) {
         final android.content.Context c = getContext().getApplicationContext();
-        if (!LigacaoNativa.disponivel(c) || LigacaoNativa.uid(c).isEmpty()) { ConversasActivity.esquecer(c); call.resolve(); return; }
+        if (!LigacaoNativa.disponivel(c) || LigacaoNativa.uid(c).isEmpty()) { Notificador.esquecerListaAntiga(c); call.resolve(); return; }
         final String quem = LigacaoNativa.uid(c);
         new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
             try {
                 LigacaoNativa l = LigacaoNativa.atual();
                 if (l != null && !l.terminou()) l.encerrar();
             } catch (Exception ignored) {}
-            ConversasActivity.esquecer(c);
+            Notificador.esquecerListaAntiga(c);
             Turn.esquecer(c);
             new Thread(() -> {
                 com.google.firebase.firestore.FirebaseFirestore f = com.google.firebase.firestore.FirebaseFirestore.getInstance();

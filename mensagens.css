@@ -1842,3 +1842,32 @@ html:has(> body.com-barra), body.com-barra { overflow-x: clip; }
 @keyframes grav-dica { 50% { opacity: .55; } }
 @keyframes grav-seta { 50% { transform: translateY(-3px); } }
 @keyframes grav-sobe { from { opacity: 0; transform: translateY(14px); } }
+
+/* ===== Configurações em páginas (22/12/2026, pedido do dono): menu com ícone, nome e o valor de agora; cada assunto na sua página ===== */
+#painelConfig .painel-corpo > [hidden] { display: none; }
+#painelConfig .cfg-perfil { border-bottom: 0; padding: 18px 18px 6px; }
+.cfg-inicio h3 { margin: 20px 20px 8px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.cfg-grupo { margin: 0 14px; border-radius: 16px; overflow: hidden; background: var(--panel-2); border: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
+.cfg-ir { display: flex; align-items: center; gap: 13px; width: 100%; min-height: 60px; padding: 9px 12px 9px 13px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; text-decoration: none; cursor: pointer; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+.cfg-ir[hidden] { display: none; }
+.cfg-ir + .cfg-ir { box-shadow: inset 0 1px 0 color-mix(in srgb, var(--line) 55%, transparent); }
+.cfg-ir:hover, .cfg-ir:active { background: var(--hover); }
+.cfg-ir:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 12px; }
+.cfg-ir .ic { flex: none; width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; background: color-mix(in srgb, var(--text) 8%, transparent); }
+.cfg-ir .ic svg { width: 19px; height: 19px; }
+.cfg-ir .txt { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.cfg-ir b { font-size: 15px; font-weight: 650; }
+.cfg-ir small { color: var(--muted); font-size: 12.5px; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cfg-ir .seta, .cfg-linha .seta { flex: none; transform: rotate(180deg); color: var(--muted); }
+.cfg-inicio .cfg-sair { padding: 22px 14px 26px; }
+.cfg-pag { padding: 12px 18px 24px; }
+.cfg-pag > .cfg-secao { padding: 0; }
+.cfg-pag .cfg-linha { min-height: 48px; padding: 11px 0; }
+.cfg-pag .cfg-linha[hidden], .cfg-abrir-ajuste[hidden] { display: none; }
+.cfg-abrir-ajuste { width: 100%; min-height: 44px; margin: 2px 0 10px; }
+.cfg-dicas-l { margin: 4px 0 0; padding-left: 20px; display: grid; gap: 14px; line-height: 1.5; font-size: 14.5px; }
+.cfg-pag .fundos { display: grid; grid-template-columns: repeat(3, 1fr); }
+.cfg-pag .fundo-op { width: auto; height: 68px; }
+.cfg-pag .fundo-op span { font-size: 11.5px; padding: 3px 0; }
+/* No toque o realce ficava preso no item depois de voltar. */
+@media (hover: none) { .cfg-ir:hover { background: none; } .cfg-ir:active { background: var(--hover); } .cfg-link:hover .txt { color: inherit; } }

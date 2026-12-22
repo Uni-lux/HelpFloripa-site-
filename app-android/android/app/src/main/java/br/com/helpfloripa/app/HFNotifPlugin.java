@@ -86,6 +86,7 @@ public class HFNotifPlugin extends Plugin {
         getContext().getSharedPreferences(MainActivity.PREFS_SESSAO, android.content.Context.MODE_PRIVATE)
             .edit().putBoolean("logado", logado).putString("uid", logado && uid != null ? uid : "").apply();
         if (!logado) Notificador.esquecerTudo(getContext());
+        Notificador.esquecerListaAntiga(getContext());
         call.resolve();
     }
     /** O aviso é para quem está entrado agora neste celular? (sem saber = mostra, como antes) */
@@ -165,7 +166,28 @@ public class HFNotifPlugin extends Plugin {
             telaCheia = nm != null && nm.canUseFullScreenIntent();
         }
         r.put("telaCheia", telaCheia);
+        r.put("permitidas", androidx.core.app.NotificationManagerCompat.from(getContext()).areNotificationsEnabled());
+        r.put("ajustes", true); // este app tem o ajusteNotif e o texto
         call.resolve(r);
+    }
+
+    /** "Mostrar o texto na notificação" das Configurações do Mensagens ({mostrar}). */
+    @PluginMethod
+    public void texto(PluginCall call) {
+        Notificador.mostrarTexto(getContext(), !Boolean.FALSE.equals(call.getBoolean("mostrar", true)));
+        call.resolve();
+    }
+
+    /** Ajustes do Android: as notificações do app ou só o som/vibração de um canal ({canal: "mensagens"|"ligacoes"}). */
+    @PluginMethod
+    public void ajusteNotif(PluginCall call) {
+        String c = call.getString("canal", "");
+        String canal = "mensagens".equals(c) ? Notificador.CANAL_MSG : "ligacoes".equals(c) ? Notificador.CANAL_LIG : null;
+        Notificador.criarCanais(getContext()); // o canal precisa existir para o ajuste abrir nele
+        Intent i = new Intent(canal == null ? Settings.ACTION_APP_NOTIFICATION_SETTINGS : Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, getContext().getPackageName()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        if (canal != null) i.putExtra(Settings.EXTRA_CHANNEL_ID, canal);
+        try { getContext().startActivity(i); call.resolve(); } catch (Exception e) { call.reject("ajuste", e); }
     }
 
     /** Android 14+: abre o ajuste "Notificações em tela cheia" do app (para a ligação aparecer com a tela bloqueada). */

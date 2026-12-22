@@ -73,7 +73,6 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(AudioLigacaoPlugin.class);
         registerPlugin(HFNotifPlugin.class);
         registerPlugin(ChamadaNativaPlugin.class);
-        registerPlugin(ConversasNativasPlugin.class);
         // Abertura do sistema só com o fundo preto/branco (styles.xml); depois entra a nossa (Abertura.java).
         SplashScreen abertSistema = SplashScreen.installSplashScreen(this);
         // Abertura animada só para quem NÃO está entrado (vai para o login/cadastro) e nunca ao vir de uma notificação
@@ -196,25 +195,6 @@ public class MainActivity extends BridgeActivity {
         else w.post(() -> { w.stopLoading(); w.loadUrl(destino); });
     }
 
-
-    /**
-     * Lista de conversas nativa (ConversasActivity, 22/12/2026) → site: abre a conversa (ou a "nova conversa") sem
-     * recarregar a página quando o site já está aberto (window.__hfMensagensNativa, rede-app.js / mensagens-app.js);
-     * senão carrega a página do Mensagens (reserva, ex.: "mensagens.html?conversa=ID&nativa=1"). App fechado: abre o app nela.
-     */
-    static void abrirNoMensagens(Activity origem, String json, String reserva) {
-        MainActivity a = viva != null ? viva.get() : null;
-        if (reserva == null || !reserva.matches("^[a-z0-9-]+\\.html(\\?[A-Za-z0-9_=&%.-]*)?$")) reserva = "mensagens.html";
-        final String url = reserva;
-        if (a == null || a.isFinishing() || a.isDestroyed() || a.getBridge() == null) {
-            origem.startActivity(abrirPagina(origem, url));
-            return;
-        }
-        WebView w = a.getBridge().getWebView();
-        final String destino = Notificador.SITE + url + (url.contains("?") ? "&" : "?") + "origem=app";
-        w.post(() -> w.evaluateJavascript("(function(o){try{if(window.__hfMensagensNativa&&window.__hfMensagensNativa(o)!==false)return 1}catch(e){}return 0})(" + json + ")",
-            r -> { if (!"1".equals(r)) { w.stopLoading(); w.loadUrl(destino); } }));
-    }
 
     /**
      * A página NÃO passa por baixo da barra de status nem da barra de navegação (14/12/2026, prints do dono: o topo do

@@ -1987,8 +1987,6 @@ async function abrirConversa(id, { historico = true } = {}) {
   // Abriu a conversa: a notificação dela sai do celular (app do Android, Notificador.java).
   try { top.Capacitor?.Plugins?.HFNotif?.limpar?.({ tag: "conv-" + id }); } catch {}
   if (!id) return;
-  aberturas++; ultimaPedida = id;
-  if (daNativa && daNativa !== id) daNativa = ""; // outra conversa, aberta pelo site
   if (ativa?.id === id) { document.body.classList.add("chat-aberto"); return; }
   pararOuvintes();
   fecharBuscaChat();
@@ -2063,62 +2061,7 @@ async function abrirConversa(id, { historico = true } = {}) {
   if (matchMedia("(min-width: 821px)").matches) $("texto").focus();
 }
 
-// ---------- lista de conversas nativa (app do Android, ConversasActivity, 22/12/2026) ----------
-// A conversa que veio da lista nativa: ao fechar (voltar), a lista nativa abre de novo, como nos apps (lista → conversa →
-// voltar → lista). Outra conversa aberta por aqui, ou a aba do Mensagens escondida, desfaz isso.
-let daNativa = "", novaDaNativa = false, aberturas = 0, aberturasAntes = 0, ultimaPedida = "";
-const ID_CONVERSA = /^[A-Za-z0-9_-]{1,160}$/;
-function pluginConversasNativas() {
-  try { const C = window.top?.Capacitor || window.Capacitor; return C?.isNativePlatform?.() ? C.Plugins?.ConversasNativas || null : null; } catch { return null; }
-}
-function temaEscuro() {
-  let t = "sistema"; try { t = JSON.parse(localStorage.getItem("hf-chat-config") || "{}").tema || "sistema"; } catch {}
-  return t === "escuro" || (t === "sistema" && matchMedia("(prefers-color-scheme: dark)").matches);
-}
-async function reabrirListaNativa() {
-  const P = pluginConversasNativas();
-  if (!P || !eu?.uid || document.hidden || window.__hfGavetaAberta === false) return;
-  const antes = aberturas;
-  const ok = await Promise.race([window.__hfNativaPronta?.().catch(() => false), new Promise((r) => setTimeout(() => r(false), 2500))]);
-  // Enquanto conferia, a pessoa abriu outra conversa ou trocou de aba: a lista não aparece por cima.
-  if (!ok || aberturas !== antes || document.hidden || window.__hfGavetaAberta === false) return;
-  const op = { uid: eu.uid, escuro: temaEscuro(), volta: true };
-  if (temNegocio != null) op.temNegocio = temNegocio;
-  P.abrir(op).catch(() => {});
-}
-function ligarListaNativa() {
-  window.__hfMensagensNativa = (o) => {
-    if (!o || typeof o !== "object") return false;
-    if (o.conversa) {
-      if (!ID_CONVERSA.test(String(o.conversa))) return false;
-      const notas = minhasNotasAbertas();
-      if (notas) fecharMinhasNotas({ historico: false });
-      daNativa = String(o.conversa);
-      // Com outra conversa (ou as Notas) ainda aberta, a escolhida toma o lugar dela no histórico (o voltar vai para a lista, não para a
-      // conversa de antes).
-      abrirConversa(daNativa, { historico: !ativa && !notas });
-      return true;
-    }
-    if (o.acao === "nova") { novaDaNativa = true; aberturasAntes = aberturas; abrirPainel("painelNova"); return true; }
-    return false;
-  };
-  addEventListener("hf:gaveta", () => { if (window.__hfGavetaAberta === false) { daNativa = ""; novaDaNativa = false; } });
-  // "+" da lista nativa: fechar a escolha de pessoas sem escolher ninguém volta para a lista nativa; escolheu alguém =
-  // a conversa aberta conta como vinda da lista (fechar ela também volta para a lista).
-  const pn = $("painelNova");
-  if (pn) new MutationObserver(() => {
-    if (!novaDaNativa || pn.classList.contains("aberto")) return;
-    novaDaNativa = false;
-    // (iniciarConversaCom fecha o painel e chama abrirConversa na mesma hora: aqui já dá para saber se abriu uma)
-    if (aberturas > aberturasAntes && ID_CONVERSA.test(ultimaPedida)) daNativa = ultimaPedida;
-    else setTimeout(reabrirListaNativa, 0);
-  }).observe(pn, { attributes: true, attributeFilter: ["class"] });
-}
-
 function fecharConversa({ historico = true } = {}) {
-  const eraNativa = !!daNativa && ativa?.id === daNativa;
-  daNativa = "";
-  if (eraNativa) setTimeout(reabrirListaNativa, 0);
   if (grav.modo) pararGravacao(false);
   fecharMenu();
   fecharPainelEmoji();
@@ -2146,6 +2089,7 @@ window.addEventListener("popstate", (e) => {
     if (fechouDentro) { history.pushState({ ...(history.state || {}), painel: "painelSuporte" }, "", location.href); return; }
   }
   if (!e.state?.painel && document.querySelector(".painel.aberto")) fecharPaineis();
+  else if (e.state?.painel === "painelConfig" && $("painelConfig").classList.contains("aberto") && (e.state.cfgPag || "") !== pagConfig) mostrarPagConfig(e.state.cfgPag);
   if (new URLSearchParams(location.search).has("notas")) { if (!minhasNotasAbertas()) abrirMinhasNotas({ historico: false }); return; }
   if (minhasNotasAbertas()) fecharMinhasNotas({ historico: false });
   const id = new URLSearchParams(location.search).get("conversa");
@@ -5449,7 +5393,7 @@ function abrirPainel(id) {
   if (history.state?.painel) history.replaceState(estado, "", location.href);
   else history.pushState(estado, "", location.href);
   if (id === "painelNova") { carregarPessoas(); setTimeout(() => $("buscaPessoas").focus(), 200); }
-  if (id === "painelConfig") { pintarStatusNotificacao(); pintarRespostas(); pintarBloqueados(); pintarConfigAtendimento(); pintarQuemManda(); }
+  if (id === "painelConfig") { mostrarPagConfig(""); pintarStatusNotificacao(); pintarRespostas(); pintarBloqueados(); pintarConfigAtendimento(); pintarQuemManda(); }
 }
 function fecharPaineis() { document.querySelectorAll(".painel.aberto").forEach((p) => p.classList.remove("aberto")); }
 // Fechar pelo botão da tela desfaz a entrada do histórico criada ao abrir.
@@ -5467,6 +5411,46 @@ function pintarFab() {
   b.setAttribute("aria-label", ch ? "Nova chamada" : "Nova conversa"); b.title = b.getAttribute("aria-label");
 }
 $("btnConfig").addEventListener("click", () => abrirPainel("painelConfig"));
+
+// ---------- Configurações em páginas (22/12/2026): o menu com o resumo de cada parte e uma página para cada assunto ----------
+// Cada página é um passo no histórico (state.cfgPag): o voltar do celular e a seta vão da página para o menu e dele para as conversas.
+const PAGS_CONFIG = { notificacoes: "Notificações e ligações", quem: "Quem pode mandar mensagem", privacidade: "Privacidade", aparencia: "Aparência", conversas: "Escrita e atalhos", atendimento: "Atendimento do negócio", dicas: "Dicas de segurança" };
+let pagConfig = "", rolagemConfig = 0;
+function mostrarPagConfig(k) {
+  k = PAGS_CONFIG[k] ? k : "";
+  const corpo = $("painelConfig").querySelector(".painel-corpo");
+  if (!pagConfig && k) rolagemConfig = corpo.scrollTop;
+  const voltou = pagConfig && !k;
+  pagConfig = k;
+  $("cfgTitulo").textContent = PAGS_CONFIG[k] || "Configurações";
+  $("cfgInicio").hidden = !!k;
+  document.querySelectorAll("#painelConfig .cfg-pag").forEach((x) => { x.hidden = x.dataset.pag !== k; });
+  corpo.scrollTop = voltou ? rolagemConfig : 0;
+  if (!k) pintarResumosConfig();
+}
+function abrirPagConfig(k) {
+  if (!PAGS_CONFIG[k] || pagConfig === k) return;
+  mostrarPagConfig(k);
+  history.pushState({ ...(history.state || {}), painel: "painelConfig", cfgPag: k }, "", location.href);
+}
+document.querySelectorAll("#painelConfig [data-cfg-pag]").forEach((b) => b.addEventListener("click", () => abrirPagConfig(b.dataset.cfgPag)));
+$("cfgIrPix").addEventListener("click", () => abrirConfigPagamento());
+// O valor de agora embaixo de cada item (como nas configurações dos celulares).
+let resumoPush = "", resumoQuemManda = "", resumoAtend = "";
+function pintarResumosConfig() {
+  const por = (id, t) => { if (t) $(id).textContent = t; };
+  const TEMA = { sistema: "Tema automático", claro: "Tema claro", escuro: "Tema escuro" }, FONTE = { pequena: "texto pequeno", media: "texto médio", grande: "texto grande" };
+  por("resNotif", resumoPush);
+  por("resQuem", resumoQuemManda);
+  por("resApar", `${TEMA[config.tema] || TEMA.sistema} · ${FONTE[config.fonte] || FONTE.media}`);
+  por("resPriv", `${config.mostrarOnline !== false ? "Online visível" : "Online escondido"} · leitura ${config.confirmacaoLeitura !== false ? "ligada" : "desligada"}`);
+  const nr = lerRespostas().length;
+  por("resConv", `Corretor ${config.corretor !== false ? "ligado" : "desligado"} · ${nr ? `${nr} ${nr === 1 ? "resposta rápida" : "respostas rápidas"}` : "sem respostas rápidas"}`);
+  por("resAtend", resumoAtend);
+  const vivas = conversas.filter((c) => !conversaOculta(c)), conta = (n, zero) => (n ? `${n} ${n === 1 ? "conversa" : "conversas"}` : zero);
+  por("resArq", conta(vivas.filter((c) => conversaArquivada(c) && !restritos.has(c.outroId)).length, "Nenhuma conversa arquivada"));
+  por("resRest", conta(vivas.filter((c) => restritos.has(c.outroId)).length, "Ninguém restrito"));
+}
 
 // Busca no Firebase só quem combina com o que foi digitado (pessoas.js).
 let pessoasCache = [];
@@ -5643,21 +5627,79 @@ document.querySelectorAll("[data-cfg-bool]").forEach((inp) => {
     if (inp.dataset.cfgBool === "mostrarDigitando") { renderizarLista(); atualizarStatusTopo(); }
     if (inp.dataset.cfgBool === "confirmacaoLeitura") { renderizarLista(); atualizarChecks(); }
     if (inp.dataset.cfgBool === "atalhoNotas") renderizarLista();
+    if (inp.dataset.cfgBool === "previaNotificacao") avisarTextoNotif();
   });
 });
 
+// Notificações deste aparelho (push.js: valem com o site ou o app fechado) e, no app do Android, os ajustes do próprio
+// celular: som de cada canal, ligação em tela cheia e janelinha do vídeo. Antes a linha só conhecia o navegador e, no app,
+// dizia que não havia notificações.
+const pluginAndroid = () => { try { const C = top.Capacitor; return C?.isNativePlatform?.() ? C.Plugins?.HFNotif || null : null; } catch { return null; } };
+const TX_PUSH = {
+  ligado: ["Ligadas. Você recebe avisos mesmo com o Help Floripa fechado.", "Ligadas"],
+  desligado: ["Desligadas. Ligue para saber das mensagens com o Help Floripa fechado.", "Desligadas neste aparelho"],
+  instalar: ["No iPhone: instale o Help Floripa na tela de início para receber.", "Instale o app para receber"],
+  indisponivel: ["Este navegador não recebe avisos com o site fechado.", "Só com o site aberto"]
+};
+let dadosPush = {}, vezNotif = 0;
 function pintarStatusNotificacao() {
-  const btn = $("btnNotif");
-  const st = $("notifStatus");
-  if (!("Notification" in window)) { btn.hidden = true; st.textContent = "Este navegador não suporta notificações."; return; }
-  if (Notification.permission === "granted") { btn.hidden = true; st.textContent = "Ativadas neste navegador."; }
-  else if (Notification.permission === "denied") { btn.hidden = true; st.textContent = "Bloqueadas. Libere nas configurações do navegador."; }
-  else { btn.hidden = false; st.textContent = "Avisos quando a aba estiver em segundo plano."; }
+  const vez = ++vezNotif, P = pluginAndroid();
+  $("linhaSons").hidden = !!P;
+  $("linhaVibrar").hidden = !!P || !("vibrate" in navigator);
+  // O que é do celular aparece na hora; a conta (se este aparelho está na lista) vem da cópia e depois do servidor.
+  let push = null, est = null, conta = null, falhou = false;
+  const pintar = () => {
+    if (vez !== vezNotif) return;
+    const bloq = P && est?.permitidas === false; // desligadas no Android depois de dar a permissão
+    const e = bloq ? "bloqueado" : !push ? "" : push.estadoPush(eu.uid, conta || {});
+    const semConta = !conta && (e === "desligado" || !e); // sem ler a conta não dá para dizer "desligadas"
+    const [longo, curto] = semConta ? [falhou ? "Não deu para conferir agora. Veja sua internet." : "Conferindo…", ""]
+      : e === "bloqueado" ? [P ? "Bloqueadas nos ajustes do Android." : "Bloqueadas. Libere nas configurações do site no navegador.", "Bloqueadas"] : TX_PUSH[e] || TX_PUSH.indisponivel;
+    $("notifStatus").textContent = longo;
+    $("cfgPush").checked = e === "ligado"; $("cfgPush").disabled = !conta || !["ligado", "desligado"].includes(e);
+    const ajustes = !!(P && est?.ajustes);
+    $("btnNotifAjuste").hidden = !(ajustes && e === "bloqueado");
+    $("cfgSomMsg").hidden = $("cfgSomLig").hidden = !ajustes;
+    $("cfgTelaCheia").hidden = !est;
+    if (est) $("cfgTelaCheiaTx").textContent = est.telaCheia === false ? "Desligada. Toque para o Android deixar tocar com o celular bloqueado." : "Ligada. Aparece mesmo com o celular bloqueado.";
+    if (curto) { resumoPush = curto + (est?.telaCheia === false ? " · ligação sem tela cheia" : ""); pintarResumosConfig(); }
+  };
+  const daConta = (x) => { if (!x) return; conta = x.data() || {}; if (vez === vezNotif) dadosPush = conta; pintar(); };
+  P?.estado?.().then((r) => { est = r; pintar(); }).catch(() => {});
+  P?.pip?.().then((r) => {
+    if (vez !== vezNotif) return;
+    $("cfgJanelinha").hidden = !r?.existe;
+    $("cfgJanelinhaTx").textContent = r?.permitida === false ? "Desligada. Toque para o vídeo continuar por cima dos outros apps." : "Ligada. O vídeo continua por cima dos outros apps.";
+  }).catch(() => {});
+  import("./push.js?v=15").then((m) => { push = m; pintar(); }).catch(() => { falhou = true; pintar(); });
+  setTimeout(() => { if (!conta) { falhou = true; pintar(); } }, 8000);
+  docRapido(fb, fb.doc(fb.db, "usuarios", eu.uid), daConta).then(daConta).catch(() => { falhou = true; pintar(); });
 }
-$("btnNotif").addEventListener("click", async () => {
-  try { await Notification.requestPermission(); } catch {}
+$("cfgPush").addEventListener("change", async () => {
+  const quer = $("cfgPush").checked;
+  $("cfgPush").disabled = true; vezNotif++; // uma conferência no meio não desfaz a escolha
+  try {
+    const push = await import("./push.js?v=15");
+    const e = quer ? await push.ativarPush(fb, eu.uid, dadosPush) : await push.desativarPush(fb, eu.uid, dadosPush);
+    toast(e === "ligado" ? "Notificações ligadas neste aparelho" : e === "bloqueado" ? "O aparelho está bloqueando as notificações." : quer ? "As notificações não foram ligadas." : "Notificações desligadas neste aparelho");
+  } catch (x) { console.warn("Notificações:", x?.message || x); toast("Não foi possível mudar agora. Tente de novo."); }
   pintarStatusNotificacao();
 });
+const irAjuste = (id, f) => $(id).addEventListener("click", async () => { try { await f(pluginAndroid()); } catch { toast("Não foi possível abrir os ajustes do Android."); } });
+irAjuste("btnNotifAjuste", (P) => P.ajusteNotif({}));
+irAjuste("cfgSomMsg", (P) => P.ajusteNotif({ canal: "mensagens" }));
+irAjuste("cfgSomLig", (P) => P.ajusteNotif({ canal: "ligacoes" }));
+irAjuste("cfgTelaCheia", (P) => P.ajusteTelaCheia());
+irAjuste("cfgJanelinha", (P) => P.ajustePip());
+// Voltou dos ajustes do Android: confere de novo.
+document.addEventListener("visibilitychange", () => { if (!document.hidden && eu && $("painelConfig").classList.contains("aberto")) pintarStatusNotificacao(); });
+// "Mostrar o texto na notificação" vale também com o site/app fechado: quem desenha o aviso é o app ou o service worker.
+function avisarTextoNotif() {
+  const mostrar = config.previaNotificacao !== false;
+  try { pluginAndroid()?.texto?.({ mostrar })?.catch?.(() => {}); } catch {}
+  try { navigator.serviceWorker?.ready.then((r) => r.active?.postMessage({ tipo: "hf-texto-notif", mostrar })).catch(() => {}); } catch {}
+}
+avisarTextoNotif();
 
 // ======================================================
 // Presença (online / visto por último)
@@ -5713,7 +5755,7 @@ function atendimentoParaEditar() {
 const dataInput = (t) => { if (!ms(t)) return ""; const d = new Date(ms(t)); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 async function pintarConfigAtendimento() {
   const tem = (await negociosDoUsuario()).length > 0;
-  $("secaoAtend").hidden = !tem;
+  $("secaoAtend").hidden = $("cfgIrAtend").hidden = !tem;
   if (!tem) return;
   const sec = $("secaoAtend");
   sec.classList.add("carregando");
@@ -5726,6 +5768,8 @@ async function pintarConfigAtendimento() {
   definirStatusAtend("", "As mudanças são salvas sozinhas.");
   const a = atendimentoParaEditar();
   const sem = semanaDe(a);
+  resumoAtend = a.ausente ? "Você está ausente" : sem ? "Horário definido" : "Sem horário definido";
+  pintarResumosConfig();
   $("atendHorarioLig").checked = !!sem;
   if (sem) semanaEdit = sem.map((f) => (f ? { ...f } : null));
   const al = faixa(a.almoco);
@@ -6161,7 +6205,7 @@ function abrirRespostasRapidas() {
     campo.focus();
   }));
   if (lista.length) menu.appendChild(document.createElement("hr"));
-  item(lista.length ? "Gerenciar respostas" : "Criar respostas rápidas", "config", () => { abrirPainel("painelConfig"); if ($("rrBox").hidden) $("btnRespostas").click(); setTimeout(() => $("rrBox").scrollIntoView({ block: "center" }), 250); });
+  item(lista.length ? "Gerenciar respostas" : "Criar respostas rápidas", "config", () => { abrirPainel("painelConfig"); abrirPagConfig("conversas"); if ($("rrBox").hidden) $("btnRespostas").click(); setTimeout(() => $("rrBox").scrollIntoView({ block: "center" }), 250); });
   menu.hidden = false;
   const r = $("btnMenuConversa").getBoundingClientRect();
   const mr = menu.getBoundingClientRect();
@@ -6230,6 +6274,9 @@ async function pintarQuemManda() {
   grupo($("cfgMsgPessoal"), MSG_PESSOAL, "msgPessoal");
   $("cfgMsgNegBox").hidden = temNegocio !== true;
   if (temNegocio) grupo($("cfgMsgNegocios"), MSG_NEGOCIOS, "msgNegocios");
+  const rot = (l, v) => ((l.find(([k]) => k === v) || [])[1] || "").replace(" (recomendado)", "");
+  resumoQuemManda = rot(MSG_PESSOAL, pref.msgPessoal) + (temNegocio && rot(MSG_NEGOCIOS, pref.msgNegocios) ? ` · negócios: ${rot(MSG_NEGOCIOS, pref.msgNegocios).toLowerCase()}` : "");
+  pintarResumosConfig();
   const n = conversas.filter((c) => c.pedido && !conversaOculta(c)).length;
   $("cfgSolResumo").textContent = n ? `${n} ${n === 1 ? "solicitação esperando" : "solicitações esperando"}` : "Nenhuma solicitação esperando.";
 }
@@ -6248,10 +6295,10 @@ $("btnRestaurar").addEventListener("click", async () => {
   if (!(await confirmarHF({ titulo: "Restaurar o padrão?", texto: "Tema, papel de parede, tamanho do texto, sons e atalhos voltam ao padrão. Suas respostas rápidas continuam salvas.", ok: "Restaurar", icone: "recarregar", cor: "normal" }))) return;
   config = { ...CONFIG_PADRAO, mostrarOnline: config.mostrarOnline, confirmacaoLeitura: config.confirmacaoLeitura };
   salvarConfig();
+  avisarTextoNotif();
   renderizarLista();
   toast("Padrões restaurados");
 });
-if (!("vibrate" in navigator)) $("linhaVibrar").hidden = true;
 
 // ======================================================
 // Atalhos e botões gerais
@@ -6359,10 +6406,6 @@ async function iniciar() {
       const tentar = () => { if (ativa?.id === inicial && !$("btnLigar").hidden) fazerLigacao(ligarQ); else if (Date.now() - t0 < 8000) setTimeout(tentar, 250); };
       setTimeout(tentar, 400);
     }
-    ligarListaNativa();
-    // Vindo da lista nativa do app com a página fechada: "&nativa=1" (a conversa volta para a lista) e "?nova=1".
-    if (inicial && ID_CONVERSA.test(inicial) && new URLSearchParams(location.search).get("nativa") === "1") daNativa = inicial;
-    if (new URLSearchParams(location.search).get("nova") === "1") { history.replaceState({}, "", "mensagens.html"); setTimeout(() => { novaDaNativa = !!pluginConversasNativas(); aberturasAntes = aberturas; abrirPainel("painelNova"); }, 0); }
     if (new URLSearchParams(location.search).has("notas")) { history.replaceState({}, "", "mensagens.html"); abrirMinhasNotas(); }
     else if (inicial) {
       // Na gaveta (por cima de outra página, ex.: "Responder" de dentro de um flash), a conversa abre sem passo
