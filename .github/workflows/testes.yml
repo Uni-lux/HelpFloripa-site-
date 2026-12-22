@@ -34,7 +34,7 @@ jobs:
       - name: Regras
         run: ./_testes/rodar-tudo.sh regras
       - name: Funções do servidor
-        run: ./_testes/rodar-tudo.sh t-planos-servidor t-pagamento-dobro t-pagamento-neg t-corridas-servidor t-pedidos-servidor t-avaliacoes-servidor t-appcheck-limite
+        run: ./_testes/rodar-tudo.sh t-planos-servidor t-pagamento-dobro t-pagamento-neg t-corridas-servidor t-pedidos-servidor t-avaliacoes-servidor t-appcheck-limite t-exame-arquivo t-arquivos-servidor
       - name: Guardar os registros
         if: always()
         uses: actions/upload-artifact@v4

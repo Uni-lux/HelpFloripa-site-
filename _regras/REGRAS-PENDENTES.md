@@ -7,6 +7,9 @@ Hoje a maior parte da validação pesada fica nas Cloud Functions, e as regras d
 funções são `perfil`, `negocios`, `pedidos`, `planos`, `moderacao`, `avaliacoes`, `suporte`, `presentes`, `help`,
 `verificacao`, `corrida`, `roubos` e `horaCerta`. Assim o arquivo cabe com folga no limite de 256.000 bytes compilados.
 
+**Falta publicar (22/12/2026):** as mudanças de regras dos PRs #358, #359 e dos arquivos no chat e nas Notas (1313 testes). Os
+arquivos dependem também das funções `arquivos`, `conferirArquivoEnviado`, `suporte` e `planos`, publicadas **juntas** e antes.
+
 ## Ainda aberto (varredura de 22/12/2026: um item por vez, um PR por item)
 - [x] 1. Conversa do chat: resumo, hora, assunto, mensagem fixada, edição e reações (feito, **falta publicar**)
 - [ ] 2. Conversas de serviço (Help, pets)

@@ -25,7 +25,7 @@ export function criarLimpeza({ db, auth, FieldValue, pegarBucket = async () => n
     try { bucket = await pegarBucket(); if (!bucket || !(await bucket.exists())[0]) return 0; }
     catch (e) { console.warn("Storage indisponível:", e.message); return 0; }
     const prefixos = [`fotosPerfil/${uid}`, `fotosCapa/${uid}`, `negocios/${uid}_`, `anuncios/${uid}_`, `diario/${uid}/`, `stories/${uid}/`,
-      `comunidade/${uid}/`, `suporte/${uid}/`, `negociacoes/${uid}/`, ...conversas.map((c) => `mensagens/${c}/${uid}/`)];
+      `comunidade/${uid}/`, `suporte/${uid}/`, `negociacoes/${uid}/`, `documentos/${uid}/`, ...conversas.map((c) => `mensagens/${c}/${uid}/`)];
     let n = 0;
     for (const prefix of prefixos) {
       const [arquivos] = await bucket.getFiles({ prefix }).catch(() => [[]]);
@@ -123,6 +123,8 @@ export function criarLimpeza({ db, auth, FieldValue, pegarBucket = async () => n
     await apagar("veiculos_venda", col("veiculos_venda").where("donoId", "==", uid));
     if (!simular) await col("servidor_limites").doc(uid).delete().catch(() => {}); // contadores do dia (função "roubos")
     if (!simular) await col("servidor_arquivos").doc(uid).delete().catch(() => {}); // envios de arquivos do dia (conferir-arquivo.js)
+    await apagar("documentos", col("documentos").where("uid", "==", uid)); // arquivos das conversas e das Notas (functions/arquivos.js)
+    if (!simular) await col("documentos_uso").doc(uid).delete().catch(() => {});
     await apagar("desaparecidos", col("desaparecidos").where("autorId", "==", uid)); // avisos de desaparecimento (com as pistas)
     await apagar("negocios", col("negocios").where("donoId", "==", uid));
     await apagar("anuncios", col("anuncios").where("donoId", "==", uid));

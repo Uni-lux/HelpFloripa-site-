@@ -154,14 +154,14 @@ return b()
 allow delete: if A17();
 }
 match /momentos/{c} {
-function S(h, C) { return exists(Dq('relacoes', h + '_' + C)); }
+function T(h, C) { return exists(Dq('relacoes', h + '_' + C)); }
 function b8(a) {
 let uL = Uq();
-return a.uid == uL || k()
+return a.uid == uL || j()
 || (!z(uL, a.uid)
 && (a.ver == 'todos'
-|| (a.ver == 'seguidores' && S(uL, a.uid))
-|| (a.ver == 'amigos' && S(uL, a.uid) && S(a.uid, uL))));
+|| (a.ver == 'seguidores' && T(uL, a.uid))
+|| (a.ver == 'amigos' && T(uL, a.uid) && T(a.uid, uL))));
 }
 function bk(a) {
 return a.keys().hasOnly(['uid', 'tipo', 'titulo', 'texto', 'data', 'local', 'categoria', 'foto', 'fixado', 'ver', 'com', 'criadoEm', 'atualizadoEm'])
@@ -193,20 +193,20 @@ return b() && rL.uid == Uq() && bk(nL)
 }
 allow update: if A19();
 function A20() {
-return b() && (Rq().uid == Uq() || k());
+return b() && (Rq().uid == Uq() || j());
 }
 allow delete: if A20();
 }
 match /vinculos_retrato/{c} {
-function T() { return get(Dq('vinculos', c)).data; }
+function U() { return get(Dq('vinculos', c)).data; }
 function bl() { return exists(Dq('vinculos', c)); }
-allow get: if b() && bl() && (Uq() in T().participantes || bf(T()));
+allow get: if b() && bl() && (Uq() in U().participantes || bf(U()));
 allow list: if false;
 function A21() {
 let nL = Nq();
 let uL = Uq();
 return b() && q() && bl()
-&& T().status == 'aceito' && uL in T().participantes
+&& U().status == 'aceito' && uL in U().participantes
 && nL.keys().hasOnly(['foto', 'por', 'em'])
 && nL.foto is string && nL.foto.size() <= 240000
 && nL.foto.matches('^(data:image/jpeg;base64,|https://firebasestorage[.]googleapis[.]com/).*')
@@ -214,7 +214,7 @@ return b() && q() && bl()
 && nL.em == Tq();
 }
 allow create, update: if A21();
-allow delete: if b() && (Uq() in c.split('_') || k());
+allow delete: if b() && (Uq() in c.split('_') || j());
 }
 match /negocios/{c} {
 allow get: if b() && ap('donoId');
@@ -222,7 +222,7 @@ allow list: if b();
 allow update: if b() && (at('negocios', c, 'donoId') || au('negocios', c));
 allow delete: if b()
 && resource.data.donoId == request.auth.uid;
-allow update: if k()
+allow update: if j()
 && av();
 }
 match /anuncios/{c} {
@@ -234,7 +234,7 @@ return b()
 && Rq().donoId == Uq();
 }
 allow delete: if A22();
-allow update: if k()
+allow update: if j()
 && av();
 }
 match /comunidade/{c} {
@@ -243,14 +243,14 @@ return ['donoId', 'categoria', 'tipoItem', 'titulo', 'descricao', 'fotos', 'esta
 'bairro', 'cidade', 'uf', 'cidadeIbge', 'geo', 'quarto', 'achado', 'aceiteRegras', 'busca',
 'criadoEm', 'atualizadoEm', 'ocultoAte', 'ocultoPelaEquipe'];
 }
-function b9(u) {
-return u is map
-&& u.keys().hasOnly(['vaga', 'rateio', 'contasInclusas', 'mobiliado', 'vagas', 'para', 'disponivelEm', 'regras'])
-&& u.get('vaga', 'quarto').matches('^(individual|compartilhado|republica)$')
-&& (u.get('rateio', null) == null || (u.rateio is number && u.rateio >= 0 && u.rateio <= 5000))
-&& u.get('contasInclusas', false) is bool && u.get('mobiliado', false) is bool
-&& (u.get('vagas', null) == null || (u.vagas is int && u.vagas >= 1 && u.vagas <= 10))
-&& [u.get('para', 'todos'), u.get('disponivelEm', ''), u.get('regras', '')].join('\n')
+function b9(v) {
+return v is map
+&& v.keys().hasOnly(['vaga', 'rateio', 'contasInclusas', 'mobiliado', 'vagas', 'para', 'disponivelEm', 'regras'])
+&& v.get('vaga', 'quarto').matches('^(individual|compartilhado|republica)$')
+&& (v.get('rateio', null) == null || (v.rateio is number && v.rateio >= 0 && v.rateio <= 5000))
+&& v.get('contasInclusas', false) is bool && v.get('mobiliado', false) is bool
+&& (v.get('vagas', null) == null || (v.vagas is int && v.vagas >= 1 && v.vagas <= 10))
+&& [v.get('para', 'todos'), v.get('disponivelEm', ''), v.get('regras', '')].join('\n')
 .matches('^(todos|mulheres|homens|lgbt)\n([0-9]{4}-[0-9]{2}-[0-9]{2})?\n[^\n]{0,300}$');
 }
 function b_(h) {
@@ -313,10 +313,10 @@ return b() && !ar() && q()
 allow update: if A24();
 allow update: if b() && (at('comunidade', c, 'donoId') || au('comunidade', c));
 function A25() {
-return b() && (Rq().donoId == Uq() || k());
+return b() && (Rq().donoId == Uq() || j());
 }
 allow delete: if A25();
-allow update: if k() && av();
+allow update: if j() && av();
 }
 match /guardados/{ca} {
 function ax(a) {

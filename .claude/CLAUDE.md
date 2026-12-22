@@ -4451,7 +4451,21 @@ chat da equipe).
   não abre (encerraria a ligação). PDF não entra (o chat não envia documento). Fora: sugerir pessoas direto na folha do Android. Testes `t-compartilhar.mjs`
   (partes; as de vídeo com STORAGE=1) e `RecebidoTest.java`. Não testado num celular.
   Compilar aqui: o repo.maven.apache.org responde 429; usar o espelho do Google em `~/.gradle/init.d` (`maven-central.storage-download.googleapis.com/maven2/`).
-- **ONDE PARAMOS (22/12/2026, leia primeiro):** PRs até o #359 mesclados (as regras dos #358 e #359 precisam ser publicadas por ele). O APK da
+- **Arquivos no chat e anexos/comentários nas Notas (22/12/2026, PR depois do #361, MUDA REGRAS — não publicadas; 9 partes, 1313 testes; deploy JUNTO de
+  `arquivos,conferirArquivoEnviado,suporte,planos`; APK novo):** pedido dele ("todo cuidado com malware"). O arquivo vai direto para a função **`arquivos`**
+  (documentos.js `enviarArquivo`, base64 por XHR com andamento) e **só ganha link depois do exame** (`functions/exame-arquivo.js`, sem dependências): lista fechada
+  pdf/docx/xlsx/pptx/txt até 20 MB; recusa JavaScript, abrir programa, arquivo embutido, formulário que manda para fora, macro, ActiveX/OLE, DDE, modelo/imagem buscados
+  em outro site, entidade XML, ZIP adulterado, bomba e o que não dá para abrir (inclusive disfarçado em código ou em partes comprimidas). **NÃO é antivírus**: não
+  reconhece vírus conhecido nem golpe no texto (antivírus de verdade = serviço pago, decisão dele). Guardado em `documentos/{uid}/{id}` (só o servidor grava; a versão
+  ANTIGA da `conferirArquivoEnviado` apagaria os Word/Excel: publicar juntas), sempre baixa como anexo. Coleções `documentos/{id}` (id = o da MENSAGEM; regra
+  `documentoOk` compara dono, conversa, link e nome), `documentos_uso`, `documentos_bloqueados/{sha256}`. Limites: 100 arquivos e 500 MB por dia, 3 perigosos
+  = envio pausado no dia (registro no painel), 1 GB nas Notas. Solicitação não aceita ou bloqueio = não manda. Moderação: "Bloquear este arquivo" na denúncia apaga todas
+  as cópias. PDF do suporte e comprovante passam pelo mesmo exame (`pdfPerigoso`). **Notas:** `anexos` (até 20: foto, áudio até 10 min, arquivo; sem vídeo) e
+  `comentarios` (até 100, com data) na nota; `notas-anexos.js` guarda no aparelho (IndexedDB `hf-notas-anexos`) e sobe quando há internet; sem as regras novas a nota sobe sem
+  eles (`faltou`) e completa depois. O arquivo só é apagado quando nenhuma nota usa (`soltarAnexos`). Conversa → segurar a mensagem → "Guardar nas Notas" (cópia própria).
+  "Compartilhar" do Android aceita os documentos e tem "Guardar nas Notas". Corrigidos junto: nota aberta mostrava a lista por trás (fundo 9% transparente); voltar/Esc
+  numa janela por cima fechava a nota toda. Nada testado num celular. Testes `t-exame-arquivo`, `t-arquivos-servidor`, `t-arquivos-tela`.
+- **ONDE PARAMOS (22/12/2026, leia primeiro):** PRs até o #361 mesclados (as regras dos #358, #359 e a dos arquivos precisam ser publicadas por ele). O APK da
   15ª varredura (a ponte site–app) e o do "Compartilhar" ainda não têm resultado de teste no celular. **Itens nativos combinados: todos programados.** Ideias ainda não
   combinadas: links do site abrindo no app, digital/rosto, widget, iPhone. **Depende dele:** segredos do TURN (`TURN_LIGADO`), registrar o app
   no App Check quando estiver na Play (`APP_CHECK_APP`), declarações dos serviços phoneCall/microfone/câmera/localização no Play Console e o teste no

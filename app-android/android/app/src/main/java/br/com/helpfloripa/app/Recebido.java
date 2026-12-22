@@ -24,16 +24,17 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * O que outro app mandou pelo "Compartilhar" do Android (22/12/2026): fotos, vídeos e textos/links.
+ * O que outro app mandou pelo "Compartilhar" do Android (22/12/2026): fotos, vídeos, arquivos (PDF, Word, Excel, PowerPoint, texto) e textos/links.
  * A permissão de ler o arquivo do outro app acaba quando a nossa tela fecha: por isso tudo é COPIADO antes, para uma pasta
  * só do app, e a página do site lê dali (RecebidoPlugin). As cópias saem depois de lidas, ao sair da conta ou em um dia.
  *
  * Quem manda é qualquer app instalado, então nada do que chega é confiável: só content:// de OUTRO app (um app mal-intencionado
- * poderia apontar para um arquivo nosso), só foto e vídeo, com limite de tamanho e de quantidade, e texto cortado.
+ * poderia apontar para um arquivo nosso), só foto, vídeo e documento da lista, com limite de tamanho e de quantidade, e texto cortado.
  */
 final class Recebido {
     static final int MAX_ITENS = 10, MAX_TEXTO = 4000;
-    static final long MAX_FOTO = 60L << 20, MAX_VIDEO = 200L << 20;
+    static final long MAX_FOTO = 60L << 20, MAX_VIDEO = 200L << 20, MAX_DOC = 20L << 20;
+    private static final String OF = "application/vnd.openxmlformats-officedocument.";
     private static final String PASTA = "recebido";
 
     static boolean idValido(String id) { return id != null && id.matches("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"); }
@@ -45,11 +46,21 @@ final class Recebido {
         return !a.isEmpty() && !a.equals(pacote) && !a.startsWith(pacote + ".");
     }
 
-    /** 1 = foto, 2 = vídeo, 0 = outra coisa (PDF, contato, desenho SVG...). */
+    /** 1 = foto, 2 = vídeo, 3 = documento, 0 = outra coisa (programa, ZIP, contato, desenho SVG...). O servidor examina o documento depois. */
     static int tipo(String mime) {
         String m = mime == null ? "" : mime.toLowerCase(Locale.ROOT);
         if (m.startsWith("image/")) return m.startsWith("image/svg") ? 0 : 1;
-        return m.startsWith("video/") ? 2 : 0;
+        if (m.startsWith("video/")) return 2;
+        return m.equals("application/pdf") || m.equals("text/plain") || m.equals(OF + "wordprocessingml.document") || m.equals(OF + "spreadsheetml.sheet")
+            || m.equals(OF + "presentationml.presentation") ? 3 : 0;
+    }
+
+    /** O nome do documento termina com a extensão do tipo (o site e o servidor conferem por ela). */
+    static String nomeDoc(String nome, String mime) {
+        String m = mime.toLowerCase(Locale.ROOT);
+        String e = m.endsWith("pdf") ? ".pdf" : m.endsWith("wordprocessingml.document") ? ".docx" : m.endsWith("spreadsheetml.sheet") ? ".xlsx" : m.endsWith("presentationml.presentation") ? ".pptx" : ".txt";
+        String n = nome == null ? "" : nome.trim();
+        return n.toLowerCase(Locale.ROOT).endsWith(e) ? n : (n.isEmpty() ? "arquivo" : n) + e;
     }
 
     /** Fotos que a página abre direto; as outras (HEIC, RAW, TIFF...) viram JPEG. */
@@ -121,9 +132,9 @@ final class Recebido {
                 int t = tipo(mime);
                 if (t == 0) { r.foraTipo++; continue; }
                 if (t == 1 && !fotoComum(mime) && gravarJpeg(cr, u, f)) { mime = "image/jpeg"; nome = "foto.jpg"; }
-                else if (!gravar(cr, u, f, t == 1 ? MAX_FOTO : MAX_VIDEO, parar)) { f.delete(); r.foraTamanho++; continue; }
+                else if (!gravar(cr, u, f, t == 1 ? MAX_FOTO : t == 2 ? MAX_VIDEO : MAX_DOC, parar)) { f.delete(); r.foraTamanho++; continue; }
                 if (f.length() == 0) { f.delete(); r.foraErro++; continue; }
-                miniatura(f, t, new File(dir, n + ".mini"));
+                if (t == 3) nome = nomeDoc(nome, mime); else miniatura(f, t, new File(dir, n + ".mini"));
                 itens.put(new JSONObject().put("nome", nomeLimpo(nome, t == 1 ? "foto.jpg" : "video.mp4")).put("mime", mime).put("tam", f.length()));
             } catch (Exception | OutOfMemoryError e) { f.delete(); r.foraErro++; }
         }
@@ -152,6 +163,11 @@ final class Recebido {
         if (n.matches(".*\\.hei[cf]")) return "image/heic";
         if (n.endsWith(".mp4")) return "video/mp4";
         if (n.endsWith(".mov")) return "video/quicktime";
+        if (n.endsWith(".pdf")) return "application/pdf";
+        if (n.endsWith(".docx")) return OF + "wordprocessingml.document";
+        if (n.endsWith(".xlsx")) return OF + "spreadsheetml.sheet";
+        if (n.endsWith(".pptx")) return OF + "presentationml.presentation";
+        if (n.endsWith(".txt")) return "text/plain";
         return null;
     }
 

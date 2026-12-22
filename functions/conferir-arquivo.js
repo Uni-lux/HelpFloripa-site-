@@ -9,6 +9,7 @@
 //   application/pdf  → PDF ("%PDF-" no começo)
 // Qualquer outro tipo declarado é recusado (as regras já não aceitam outros).
 
+import { pdfPerigoso } from "./exame-arquivo.js";
 import { dimensoesImagem, imagemPerigosa } from "./anti-trava.js";
 
 const BYTES = 1024;
@@ -89,6 +90,8 @@ export async function contarNoDia(db, uid, tamanho, agora = Date.now()) {
 export async function conferirArquivo({ db, bucket, objeto, FieldValue, logger }) {
   const nome = objeto?.name || "";
   if (!nome || nome.endsWith("/")) return { feito: "pulou" };
+  // documentos/: só o servidor grava, e só depois do exame (arquivos.js).
+  if (nome.startsWith("documentos/")) return { feito: "pulou" };
   const arq = bucket.file(nome);
   const tamanho = Number(objeto.size) || 0;
   let bytes = Buffer.alloc(0);
@@ -105,6 +108,11 @@ export async function conferirArquivo({ db, bucket, objeto, FieldValue, logger }
   if (r.ok && ["jpeg", "png", "webp"].includes(r.real)) {
     const d = dimensoesImagem(bytes);
     if (imagemPerigosa(d)) r = { ok: false, real: `${r.real} de ${d.w} × ${d.h} pixels (feita para travar)` };
+  }
+  // PDF (suporte e comprovantes): examina o arquivo inteiro, não só o começo.
+  if (r.ok && r.real === "pdf" && tamanho <= 25 * 1024 * 1024) {
+    const [tudo] = await arq.download(), perigo = pdfPerigoso(tudo);
+    if (perigo) r = { ok: false, real: `perigoso (${perigo})` };
   }
   const dono = donoDoCaminho(nome);
   // Limite do dia (só arquivos que passaram na conferência do conteúdo; a equipe e o que o próprio servidor grava,
