@@ -4427,7 +4427,13 @@ chat da equipe).
   data/sim-não/nada (`minhaMarca`); fixada tem que existir e bater com o texto (`fixadaOk`); editar e reagir não valem com bloqueio ou suspensão.
   **Atenção: a versão minificada gasta MAIS expressões que o `firestore.rules`**: passou no arquivo e estourou 1.000 na publicada. Rodar SEMPRE o testes-regras nas
   duas (`node testes-regras.mjs ../_regras/firestore-publicar.rules`) e passar `mudou()` pronto por parâmetro (`conversaMudaOk(m, d, a)`).
-- **ONDE PARAMOS (22/12/2026, leia primeiro):** PRs até o #355 e o #354 mesclados; o seguinte (varredura: segurança sem internet: Help e consulta de IMEI/placa) espera ele mesclar. O APK da
+- **Salvar sem internet, vitrines e Reclamações (22/12/2026, PR depois do #356, sem regra nem função nova; só site):** gravação direta no banco sem internet nunca responde: o botão
+  ficava em "Salvando..." para sempre e quem fechava e repetia mandava duas vezes. `gravar-rede.js` `gravarNaRede(() => fb.setDoc(...), toast)`: sem internet nem começa (erro com
+  `.semRede` e a mensagem pronta; o formulário continua como estava); lenta = avisa aos 8 s. **Usar em toda gravação direta nova que prende um botão.** Ligado em pet, pet perdido/achado,
+  Rede de Help, denúncia, endereço, Comunidade, comentário, caixa de perguntas, editar/publicar texto, rascunho, responder flash, destaques, memória, pedido do Social e Meu diário.
+  **Reclamações** diziam "Fulano não tem reclamações"/"Ótimo sinal" sem conexão (é o que se consulta antes de contratar): agora "Não deu para carregar" (`incertas`). Vitrines idem
+  (`semServidor`, carrega sozinha quando a internet volta). Teste `t-sem-rede.mjs` partes vitrine e gravar.
+- **ONDE PARAMOS (22/12/2026, leia primeiro):** PRs até o #356 mesclados; o seguinte (salvar sem internet, vitrines e Reclamações) espera ele mesclar. O APK da
   15ª varredura (a ponte site–app) ainda não tem resultado de teste no celular. **Próximos itens nativos, um PR cada e varredura depois:** receber "Compartilhar" de outros apps (fotos/links → Diário ou
   Mensagens). **Depende dele:** segredos do TURN (`TURN_LIGADO`), registrar o app
   no App Check quando estiver na Play (`APP_CHECK_APP`), declarações dos serviços phoneCall/microfone/câmera/localização no Play Console e o teste no
