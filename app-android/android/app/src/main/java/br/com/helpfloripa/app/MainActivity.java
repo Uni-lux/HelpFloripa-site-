@@ -310,6 +310,9 @@ public class MainActivity extends BridgeActivity {
         getBridge().addWebViewListener(new WebViewListener() {
             @Override
             public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                // Uma ligação que estava nessa página acabou junto: a notificação "em ligação" ficava presa, com o microfone.
+                if (!LigacaoNativa.ocupado() && LigacaoServico.ligado()) LigacaoServico.desligar(MainActivity.this);
+                pipVideo = false;
                 runOnUiThread(MainActivity.this::recreate);
                 return true;
             }

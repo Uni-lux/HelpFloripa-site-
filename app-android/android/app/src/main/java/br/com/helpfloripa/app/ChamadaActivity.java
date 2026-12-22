@@ -165,6 +165,7 @@ public class ChamadaActivity extends Activity implements Choreographer.FrameCall
         String nova = b == null ? "" : Notificador.valor(b.getString("chamada"), "");
         if (nova.isEmpty()) return;
         if (nova.equals(id)) { if ("1".equals(b.getString("atenderJa"))) atender(); return; }
+        HFNotifPlugin.pararToque(); // o toque da anterior não continua por baixo da nova
         setIntent(i);
         recreate();
     }

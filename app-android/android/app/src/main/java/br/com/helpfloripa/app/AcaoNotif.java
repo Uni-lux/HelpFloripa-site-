@@ -43,7 +43,14 @@ public class AcaoNotif extends BroadcastReceiver {
                 if (recusar) Notificador.tirar(ctx, "chamada-" + d.get("chamada"));
                 if (recusar) Telefonia.fim(d.get("chamada"), "recusada");
                 // Com a ligação nativa, recusa direto pelo banco (não precisa da chave da notificação).
-                if (recusar && LigacaoNativa.pronto(ctx, d.get("u"))) { LigacaoNativa.recusar(ctx, d.get("chamada")); return; }
+                if (recusar && LigacaoNativa.pronto(ctx, d.get("u"))) {
+                    // Espera gravar: com o app fechado, o Android pode parar o processo assim que este aviso termina, e quem
+                    // ligou continuava ouvindo chamar. Não gravou (internet ruim) = tenta pelo servidor, abaixo.
+                    try {
+                        com.google.android.gms.tasks.Task<Void> t = LigacaoNativa.recusar(ctx, d.get("chamada"));
+                        if (t != null) { com.google.android.gms.tasks.Tasks.await(t, 6, java.util.concurrent.TimeUnit.SECONDS); return; }
+                    } catch (Exception ignored) {}
+                }
                 if ("lida".equals(acao)) Notificador.tirar(ctx, "conv-" + d.get("conversa"));
                 boolean ok = Notificador.enviar(d.get("acaoUrl"), acao, d.get("u"), c, recusar ? "" : d.get("msg"), d.get("tk"), tx);
                 if ("curtir".equals(acao) && ok) Notificador.tirar(ctx, "conv-" + d.get("conversa"));

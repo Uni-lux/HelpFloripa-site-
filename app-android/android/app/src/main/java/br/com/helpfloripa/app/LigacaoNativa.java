@@ -179,12 +179,12 @@ public final class LigacaoNativa {
         return l;
     }
 
-    /** Recusar sem atender (pelo banco, na hora). */
-    static void recusar(Context c, String id) {
+    /** Recusar sem atender (pelo banco, na hora). Devolve a gravação (null = sem conta), para quem precisa esperar por ela. */
+    static com.google.android.gms.tasks.Task<Void> recusar(Context c, String id) {
         String eu = uid(c);
-        if (eu.isEmpty() || id == null) return;
+        if (eu.isEmpty() || id == null) return null;
         DocumentReference r = FirebaseFirestore.getInstance().collection("chamadas").document(id);
-        FirebaseFirestore.getInstance().runTransaction(t -> {
+        return FirebaseFirestore.getInstance().runTransaction(t -> {
             DocumentSnapshot s = t.get(r);
             if (s.exists() && "chamando".equals(s.getString("status")) && eu.equals(s.getString("para")))
                 t.update(r, mapa("status", "recusada", "fimEm", FieldValue.serverTimestamp(), "encerradaPor", eu));
@@ -209,7 +209,7 @@ public final class LigacaoNativa {
     private static synchronized void prepararFabrica(Context c) {
         if (fabrica != null) return;
         PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(c.getApplicationContext()).createInitializationOptions());
-        egl = EglBase.create();
+        contextoEgl();
         JavaAudioDeviceModule adm = JavaAudioDeviceModule.builder(c.getApplicationContext())
             .setUseHardwareAcousticEchoCanceler(Build.VERSION.SDK_INT >= 29)
             .setUseHardwareNoiseSuppressor(Build.VERSION.SDK_INT >= 29)
@@ -220,7 +220,15 @@ public final class LigacaoNativa {
             .setVideoDecoderFactory(new DefaultVideoDecoderFactory(egl.getEglBaseContext()))
             .createPeerConnectionFactory();
     }
-    static EglBase.Context contextoEgl() { return egl == null ? null : egl.getEglBaseContext(); }
+    /**
+     * Contexto gráfico do vídeo, UM só para a câmera, o vídeo recebido e as telas. Criado por quem pedir primeiro: ao
+     * ATENDER, a tela abre antes do motor (que espera ler a chamada no banco) e recebia null — na 1ª chamada de vídeo depois
+     * de abrir o app ela ficava com um contexto só dela e as duas imagens saíam pretas.
+     */
+    static synchronized EglBase.Context contextoEgl() {
+        if (egl == null) egl = EglBase.create();
+        return egl.getEglBaseContext();
+    }
 
     private void criarConexao() {
         prepararFabrica(ctx);
@@ -264,7 +272,7 @@ public final class LigacaoNativa {
         canal = pc.createDataChannel("hf", init);
         if (canal != null) canal.registerObserver(new DataChannel.Observer() {
             @Override public void onBufferedAmountChange(long l) {}
-            @Override public void onStateChange() { if (canal != null && canal.state() == DataChannel.State.OPEN) H.post(LigacaoNativa.this::enviarEstado); }
+            @Override public void onStateChange() { DataChannel dc = canal; if (dc != null && dc.state() == DataChannel.State.OPEN) H.post(LigacaoNativa.this::enviarEstado); }
             @Override public void onMessage(DataChannel.Buffer b) {
                 byte[] bytes = new byte[b.data.remaining()]; b.data.get(bytes);
                 H.post(() -> mensagemDoCanal(new String(bytes, StandardCharsets.UTF_8)));

@@ -61,6 +61,7 @@ public class LigacaoServico extends Service {
             LigacaoNativa n = LigacaoNativa.atual();
             if (n != null && !n.terminou()) n.encerrar(); else HFNotifPlugin.avisarLigacao("encerrar");
             pararAqui(startId);
+            if (n == null || n.terminou()) { MainActivity.ligacaoVideo(false); MainActivity.ligacaoAcabou(); }
             return START_NOT_STICKY;
         }
         if (intent == null) { pararAqui(startId); return START_NOT_STICKY; } // o Android recriou o serviço sem a ligação
@@ -162,6 +163,7 @@ public class LigacaoServico extends Service {
         if (n != null && !n.terminou()) { super.onTaskRemoved(rootIntent); return; }
         HFNotifPlugin.avisarLigacao("encerrar");
         pararAqui(-1);
+        MainActivity.ligacaoAcabou();
         super.onTaskRemoved(rootIntent);
     }
 
