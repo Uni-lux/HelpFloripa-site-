@@ -1,6 +1,6 @@
 # Regras do Firestore — publicação
 
-> **Para publicar (22/12/2026, varredura das regras, item 2: Help e pets; 9 partes, 1322 testes).** Regras + 2 funções, sem
+> **Para publicar (22/12/2026, varredura das regras, itens 2 e 3: Help e pets, limite diário; 9 partes, 1331 testes).** Regras + 2 funções, sem
 > índice novo. No Cloud Shell, depois de mesclar o PR:
 > 1. `cd ~/hf && git fetch origin && git reset --hard origin/main && cd functions && npm install && cd ..`
 > 2. `FUNCTIONS_DISCOVERY_TIMEOUT=120 npx firebase-tools@latest deploy --only functions:help,functions:horaCerta,firestore:rules --project helpfloripa-61e0d`

@@ -3,10 +3,23 @@
 import { initializeTestEnvironment, assertSucceeds, assertFails } from "@firebase/rules-unit-testing";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { doc, setDoc, updateDoc, getDoc, getDocs, collection, query, where, writeBatch, Timestamp, serverTimestamp, increment, deleteField, deleteDoc, orderBy, limit, addDoc, documentId, getCountFromServer } from "firebase/firestore";
+import { doc, setDoc, updateDoc, getDoc, getDocs, collection, query, where, writeBatch as loteSdk, Timestamp, serverTimestamp, increment, deleteField, deleteDoc, orderBy, limit, addDoc, documentId, getCountFromServer } from "firebase/firestore";
 
 const arquivo = process.argv[2] || new URL("../firestore.rules", import.meta.url).pathname;
-const env = await initializeTestEnvironment({ projectId: "demo-regras", firestore: { rules: readFileSync(arquivo, "utf8"), host: "127.0.0.1", port: 8085 } });
+// Limite diário (ritmoOk): as regras aceitam o contador antigo (sem ultimoItem) até 06/01/2027. Aqui a data é trocada para os
+// testes não dependerem do dia: o normal roda "antes da data"; HF_ESTRITO=1 roda "depois", com o contador novo em todos os envios.
+const ESTRITO = process.env.HF_ESTRITO === "1";
+const comData = (txt, ano) => { const n = txt.replace(/timestamp\.date\(2027, ?1, ?6\)/g, `timestamp.date(${ano}, 1, 6)`); if (n === txt) throw new Error("não achei a data do ritmoOk nas regras"); return n; };
+const ITENS = [[/^conversas\/([^/]+)\/mensagens\/([^/]+)$/, "msg"], [/^diario\/([^/]+)$/, "pub"], [/^comentarios\/([^/]+)$/, "com"], [/^parcerias\/([^/]+)$/, "parc"], [/^stories\/([^/]+)$/, "flash"]];
+function writeBatch(db) {
+  const b = loteSdk(db);
+  if (!ESTRITO) return b;
+  const set = b.set.bind(b), commit = b.commit.bind(b), espera = []; let item = "";
+  b.set = (r, ...resto) => { if (r.path.startsWith("ritmo/")) { espera.push([r, resto]); return b; } for (const [re] of ITENS) { const m = !item && re.exec(r.path); if (m) item = m.slice(1).join("/"); } return set(r, ...resto); };
+  b.commit = () => { for (const [r, [d, ...op]] of espera) set(r, { ...d, ...(item && !("ultimoItem" in d) ? { ultimoItem: item, itemEm: serverTimestamp() } : {}) }, ...op); return commit(); };
+  return b;
+}
+const env = await initializeTestEnvironment({ projectId: ESTRITO ? "demo-regras-estrito" : "demo-regras", firestore: { rules: comData(readFileSync(arquivo, "utf8"), ESTRITO ? 2020 : 2099), host: "127.0.0.1", port: 8085 } });
 let ok = 0, falhou = 0, guardados = 0;
 // Partes guardadas para a próxima atualização (_regras/proxima-atualizacao.rules): sem elas nas regras, os testes delas
 // não rodam (corridas/entregas, roubos/ocorrências, veículos e desaparecidos).
@@ -2330,13 +2343,14 @@ if (!SEM_DESAP) {
   await t("fixada: texto diferente do da mensagem é recusado", () => assertFails(muda("vami", fixa("vami", "m1", "eu te devo R$ 500"))));
   await t("nova conversa: com recado no resumo é recusada", () => assertFails(setDoc(doc(ctx("vami"), "conversas/vami_vxyz"), { participantes: ["vami", "vxyz"], ultimaMensagem: "recado", atualizadoEm: S(), pedido: { de: "vami", status: "pendente", em: S() } })));
   await t("nova conversa: com hora no futuro é recusada", () => assertFails(setDoc(doc(ctx("vami"), "conversas/vami_vxyz"), { participantes: ["vami", "vxyz"], ultimaMensagem: "", atualizadoEm: futuro, pedido: { de: "vami", status: "pendente", em: S() } })));
-  // o que continua valendo
+  // o que continua valendo (o resumo sozinho, sem a mensagem junto, só até a data do ritmoOk: veja o item 3)
+  const sR = ESTRITO ? async () => {} : t;
   await t("nova conversa: como o site cria", () => assertSucceeds(setDoc(doc(ctx("vami"), "conversas/vami_vxyz"), { participantes: ["vami", "vxyz"], ultimaMensagem: "", atualizadoEm: S(), pedido: { de: "vami", status: "pendente", em: S() } }, { merge: true })));
-  await t("resumo: conversa normal, como o site grava", () => assertSucceeds(muda("vami", { ...resumo("vami"), contexto: { tipo: "servicos", titulo: "Pintura" } })));
-  await t("resumo: TUDO junto cabe no limite de 1.000 expressões", () => assertSucceeds(muda("vami", { ...resumo("vami"), ultimaMensagem: "x".repeat(200), contexto: { tipo: "automotivo", titulo: "y".repeat(120) }, ...fixa("vami", "longa", longo.slice(0, 200)),
+  await sR("resumo: conversa normal, como o site grava", () => assertSucceeds(muda("vami", { ...resumo("vami"), contexto: { tipo: "servicos", titulo: "Pintura" } })));
+  await sR("resumo: TUDO junto cabe no limite de 1.000 expressões", () => assertSucceeds(muda("vami", { ...resumo("vami"), ultimaMensagem: "x".repeat(200), contexto: { tipo: "automotivo", titulo: "y".repeat(120) }, ...fixa("vami", "longa", longo.slice(0, 200)),
     "vistoEm.vami": S(), "entregueEm.vami": S(), "ouvidos.vami": Array.from({ length: 50 }, (_, i) => "abcdefghij0123456789" + (i % 10)), "arquivadaPara.vami": S(), "ocultaPara.vami": S(), "fixadaPara.vami": true, "silenciadaPara.vami": true })));
-  await t("resumo: quem pediu escreve enquanto está pendente", () => assertSucceeds(muda("vpen", resumo("vpen"))));
-  await t("resumo: solicitação aceita, os dois escrevem", async () => { await assertSucceeds(muda("vace", resumo("vace"))); await assertSucceeds(updateDoc(doc(ctx("vvit"), "conversas/vace_vvit"), resumo("vvit"))); });
+  await sR("resumo: quem pediu escreve enquanto está pendente", () => assertSucceeds(muda("vpen", resumo("vpen"))));
+  await sR("resumo: solicitação aceita, os dois escrevem", async () => { await assertSucceeds(muda("vace", resumo("vace"))); await assertSucceeds(updateDoc(doc(ctx("vvit"), "conversas/vace_vvit"), resumo("vvit"))); });
   await t("resumo: texto editado, sem mudar a hora", () => assertSucceeds(muda("vami", { ultimaMensagem: "corrigido" })));
   await t("resumo: suspenso ainda limpa depois de apagar", () => assertSucceeds(muda("vban", { ultimaMensagem: "Mensagem apagada", mensagemFixada: null })));
   await t("recusado ainda oculta, arquiva e marca lido só para ele", () => assertSucceeds(muda("vrec", { "ocultaPara.vrec": S(), "arquivadaPara.vrec": null, "vistoEm.vrec": S(), "silenciadaPara.vrec": true })));
@@ -2349,6 +2363,42 @@ if (!SEM_DESAP) {
     await assertSucceeds(updateDoc(doc(ctx("vvit"), "conversas/vami_vvit/mensagens/m1"), { "reacoes.vvit": "🔥" }));
   });
   await t("solicitação: recusar e aceitar continuam", () => assertSucceeds(updateDoc(doc(ctx("vvit"), "conversas/vpen_vvit"), { "pedido.status": "recusado", "pedido.decididoEm": S(), "ocultaPara.vvit": S() })));
+}
+
+// ===================== Varredura de 22/12/2026, item 3: o contador do limite diário diz QUAL item foi contado =====================
+{
+  const S = serverTimestamp;
+  await semRegras(async (db) => {
+    for (const u of ["lvit", "lout"]) await setDoc(doc(db, `conversas/leu_${u}`), { participantes: ["leu", u], ultimaMensagem: "", atualizadoEm: Timestamp.now() });
+  });
+  const cont = (tipo, extra) => ({ [tipo]: increment(1), ultimaEm: S(), ultimoTipo: tipo, ...extra });
+  const msg = (texto = "oi") => ({ remetenteId: "leu", texto, criadoEm: S() });
+  // fn(lote, db) monta o envio; item = o que vai no contador (undefined = versão antiga, sem o campo)
+  const envio = async (tipo, fn, item) => {
+    await semRegras((db) => setDoc(doc(db, "ritmo/leu"), { inicio: Timestamp.now(), msg: 3, pub: 3, com: 0, parc: 0, flash: 0, ultimoItem: "de-antes" }));
+    const db = ctx("leu"), b = loteSdk(db); fn(b, db);
+    b.set(doc(db, "ritmo/leu"), cont(tipo, item === undefined ? {} : { ultimoItem: item, itemEm: S() }), { merge: true });
+    return b.commit();
+  };
+  const m = (b, db, id, c = "leu_lvit") => b.set(doc(db, `conversas/${c}/mensagens/${id}`), msg());
+  await t("limite: uma mensagem com o contador novo", () => assertSucceeds(envio("msg", (b, db) => m(b, db, "l1"), "leu_lvit/l1")));
+  await t("limite: duas mensagens com uma soma só", () => assertFails(envio("msg", (b, db) => { m(b, db, "l2"); m(b, db, "l3"); }, "leu_lvit/l2")));
+  await t("limite: o mesmo id em duas conversas com uma soma só", () => assertFails(envio("msg", (b, db) => { m(b, db, "l4"); m(b, db, "l4", "leu_lout"); }, "leu_lvit/l4")));
+  await t("limite: contador apontando para outra mensagem", () => assertFails(envio("msg", (b, db) => m(b, db, "l5"), "leu_lvit/l1")));
+  await t("limite: duas publicações com uma soma só", () => assertFails(envio("pub", (b, db) => { for (const i of ["lp1", "lp2"]) b.set(doc(db, "diario/" + i), { autorId: "leu", texto: "x", criadoEm: S() }); }, "lp1")));
+  await t("limite: uma publicação com o contador novo", () => assertSucceeds(envio("pub", (b, db) => b.set(doc(db, "diario/lp3"), { autorId: "leu", texto: "x", criadoEm: S() }), "lp3")));
+  await t("limite: ultimoItem gigante é recusado", () => assertFails(envio("msg", (b, db) => m(b, db, "l6"), "x".repeat(300))));
+  const antiga = () => envio("msg", (b, db) => m(b, db, "l7"));
+  await t(ESTRITO ? "limite: depois da data, a versão antiga do site não envia" : "limite: antes da data, a versão antiga do site ainda envia", () => (ESTRITO ? assertFails : assertSucceeds)(antiga()));
+  await t("resumo e mensagem no mesmo envio, como o site grava", () => assertSucceeds(envio("msg", (b, db) => { m(b, db, "l8"); b.set(doc(db, "conversas/leu_lvit"), { ultimaMensagem: "oi", ultimaMensagemRemetenteId: "leu", atualizadoEm: S(), falaram: { leu: true }, lidoEm: { leu: S() }, digitando: { leu: null }, contexto: { tipo: "servicos", titulo: "Pintura" } }, { merge: true }); }, "leu_lvit/l8")));
+  if (ESTRITO) {
+    const r = { ultimaMensagem: "Pix: R$ 500", ultimaMensagemRemetenteId: "leu", atualizadoEm: S() };
+    await t("resumo sozinho, sem mensagem, é recusado", () => assertFails(updateDoc(doc(ctx("leu"), "conversas/leu_lout"), r)));
+    await t("resumo de uma conversa com a mensagem em outra é recusado", () => assertFails(envio("msg", (b, db) => { m(b, db, "l9"); b.update(doc(db, "conversas/leu_lout"), r); }, "leu_lvit/l9")));
+    await t("resumo com contador de uma mensagem que não existe é recusado", () => assertFails(envio("msg", (b, db) => b.update(doc(db, "conversas/leu_lout"), r), "leu_lout/nada")));
+    await t("resumo: quem mandou a última corrige o texto ao editar", () => assertSucceeds(updateDoc(doc(ctx("leu"), "conversas/leu_lvit"), { ultimaMensagem: "oi, corrigido" })));
+    await t("resumo: sem ser a última pessoa a escrever, não muda o texto", () => assertFails(updateDoc(doc(ctx("lvit"), "conversas/leu_lvit"), { ultimaMensagem: "x", ultimaMensagemRemetenteId: "lvit" })));
+  }
 }
 
 // ---------- resultado ----------

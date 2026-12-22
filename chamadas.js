@@ -458,13 +458,13 @@ function escolherResposta(tela) {
 }
 async function mandarResposta(conv, eu, texto) {
   const fb = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
-  const { comRitmo } = await import("./ritmo.js?v=5");
+  const { comRitmo } = await import("./ritmo.js?v=6");
   const f = { ...fb, db: db() };
   const ref = doc(db(), "conversas", conv);
   // Ligação do chat da equipe (equipe_dm) não tem conversa do site: antes a tela dizia "mensagem enviada" sem enviar nada.
   if (!(await getDoc(ref)).exists()) throw new Error("sem-conversa");
-  await comRitmo(f, eu, "msg", (lote) => lote.set(doc(collection(db(), "conversas", conv, "mensagens")), { remetenteId: eu, texto, criadoEm: serverTimestamp() }));
-  setDoc(ref, { ultimaMensagem: texto.slice(0, 120), ultimaMensagemRemetenteId: eu, atualizadoEm: serverTimestamp(), vistoEm: { [eu]: serverTimestamp() }, falaram: { [eu]: true } }, { merge: true }).catch(() => {});
+  await comRitmo(f, eu, "msg", (lote) => { lote.set(doc(collection(db(), "conversas", conv, "mensagens")), { remetenteId: eu, texto, criadoEm: serverTimestamp() });
+    lote.set(ref, { ultimaMensagem: texto.slice(0, 120), ultimaMensagemRemetenteId: eu, atualizadoEm: serverTimestamp(), vistoEm: { [eu]: serverTimestamp() }, falaram: { [eu]: true } }, { merge: true }); }); // o resumo vai no mesmo envio da mensagem (as regras conferem)
 }
 
 // Junta os caminhos (ICE) no próprio SDP antes de mandar, por até "ms": assim a outra ponta recebe os caminhos JUNTO com a

@@ -4439,12 +4439,18 @@ chat da equipe).
   `criarSeNova` em mensagens-app.js: chamar ANTES de subir arquivo ou gravar algo da conversa). **Botão novo que só abre o chat = usar `soAbrir`.** As vazias antigas não
   aparecem para quem recebe (`semMensagem`); escrever nela vale como aceitar (`aceitaAoEscrever`). Quem recusou via o campo e nada saía: agora "Você recusou esta
   solicitação · Aceitar" (só isto depende da regra nova `pedidoMudaOk`: recusado → aceito por quem recebeu). Teste `t-solic-abrir.mjs`.
-- **Varredura das regras, item 2: Help e pets (22/12/2026, PR depois do #359, MUDA REGRAS e as funções help e horaCerta — não publicadas; 9 partes, 1322 testes):**
+- **Varredura das regras, item 2: Help e pets (22/12/2026, PR #360, MUDA REGRAS e as funções help e horaCerta — não publicadas: ele disse "publiquei" com o PR ainda aberto, ou seja, publicou o main sem isto; 9 partes, 1322 testes):**
   conversa de serviço (`servicoOk(sv, p, outro)`): fala-se com o DONO do pedido, do pet perdido ou do aviso; no Help, quem pediu também fala com quem ajuda e com os
   avisados. Help "perto" só para e-mail confirmado e conta sem suspensão; quem foi bloqueado não abre o pedido (na lista por região a regra não consegue conferir:
   o site esconde com `escondido`). Conta suspensa pede ajuda, mas não aceita ajudar (help.js `aceitar`). **Status novo `expirado`**: a horaCerta encerra o Help aberto há mais de 3 h
   (`expirarSos`, 10 min de folga); antes o nome e o lugar ficavam abertos. Pet: `perdidoLocal`/`perdidoEm`/`criadoEm` conferidos. Animal encontrado que a moderação removeu
-  não volta nem abre para os outros. "É o meu!" agora chega direto a quem encontrou (ia como solicitação). Próximo: item 3 (contador do limite diário, site antes da regra).
+  não volta nem abre para os outros. "É o meu!" agora chega direto a quem encontrou (ia como solicitação).
+- **Varredura das regras, item 3: limite diário (22/12/2026, mesmo PR #360, MUDA REGRAS — não publicadas; 9 partes, 1331 testes):** `ritmo/{uid}` ganhou `ultimoItem` (mensagem =
+  "conversa/id", o resto = id) + `itemEm` (agora): a regra `ritmoOk(tipo, item)` só aceita o item escrito ali. Quem grava é o `comRitmo` (o 1º item do lote na coleção do tipo; com as
+  regras de antes cai sozinho no contador antigo). **Gravação nova que conta no limite = UM item por `comRitmo`.** O resumo da conversa (`ultimaMensagem`, remetente, `atualizadoEm`) vai no
+  MESMO envio da mensagem (`resumoComMensagem`; editar a última só corrige o texto). O site antigo vale até **06/01/2027** (`ritmoAntigoVale`), depois fecha sozinho; `horaCerta` precisa
+  estar publicada com o ritmo.js novo antes disso. Testes: `HF_ESTRITO=1 node testes-regras.mjs` = depois da data (rodar os dois modos, nas duas versões); `t-limite-diario.mjs`.
+  **Próximos:** item 4 (ligações) e, pedido dele, a lista do Help "perto de você" pelo servidor (item 9 da `REGRAS-PENDENTES.md`).
 - **ONDE PARAMOS (22/12/2026, leia primeiro):** PRs até o #357 mesclados; o #358 (solicitação só com mensagem) espera ele mesclar e publicar as regras. O APK da
   15ª varredura (a ponte site–app) ainda não tem resultado de teste no celular. **Próximos itens nativos, um PR cada e varredura depois:** receber "Compartilhar" de outros apps (fotos/links → Diário ou
   Mensagens). **Depende dele:** segredos do TURN (`TURN_LIGADO`), registrar o app

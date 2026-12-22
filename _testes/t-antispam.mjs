@@ -49,7 +49,7 @@ await q.waitForTimeout(1500);
 if (await q.locator(".flash-criar").count()) await q.keyboard.press("Escape");
 await q.waitForTimeout(800);
 await publicarTexto("Flash 51");
-const aviso = await q.locator(".toast").allTextContents();
+const aviso = await q.locator(".toast, .hf-envio").allTextContents();
 const n2 = (await db.collection("stories").where("autorId", "==", U.ana).get()).size;
 ok(n2 === 1, `o 51º não entra (flashes: ${n2})`);
 ok(aviso.some((t) => /limite de 50.flashes/.test(t)), `aviso do limite (${aviso.join(" | ").slice(0, 120)})`);

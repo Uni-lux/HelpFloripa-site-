@@ -10,12 +10,13 @@ funções são `perfil`, `negocios`, `pedidos`, `planos`, `moderacao`, `avaliaco
 ## Ainda aberto (varredura de 22/12/2026: um item por vez, um PR por item)
 - [x] 1. Conversa do chat: resumo, hora, assunto, mensagem fixada, edição e reações (**publicado em 22/12/2026**)
 - [x] 2. Help e pets: conversas de serviço, quem vê e quem ajuda, dados do pet (feito, **falta publicar**)
-- [ ] 3. Contador do limite diário (precisa mudar o site antes da regra; inclui o resumo da conversa)
+- [x] 3. Limite diário: cada item precisa da sua soma, e o resumo da conversa vai junto com a mensagem (feito, **falta publicar**; as versões antigas do site valem até 06/01/2027, a regra fecha sozinha)
 - [ ] 4. Ligações
 - [ ] 5. Comunidade: data e fotos
 - [ ] 6. Caixa de perguntas
 - [ ] 7. Item escondido pela equipe
 - [ ] 8. Diário: data e nome da publicação
+- [ ] 9. Lista "perto de você" do Help pelo servidor (pedido dele em 22/12/2026)
 
 Os detalhes de cada um não ficam aqui antes de corrigidos: este repositório é público.
 
