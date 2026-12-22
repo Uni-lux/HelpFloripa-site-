@@ -40,8 +40,12 @@ public class LigacaoServico extends Service {
         catch (Exception e) { return false; } // app no fundo sem poder abrir o serviço (Android 12+): fica sem a notificação
     }
 
+    private static volatile boolean ativo;
     static void desligar(Context ctx) {
+        ativo = false;
         try { ctx.stopService(new Intent(ctx, LigacaoServico.class)); } catch (Exception ignored) {}
+        // A foto que ainda estava baixando não pode recolocar a notificação depois do fim (ficava presa, sem dar para tirar).
+        try { NotificationManager nm = ctx.getSystemService(NotificationManager.class); if (nm != null) nm.cancel(ID); } catch (Exception ignored) {}
     }
 
     private static Bitmap fotoGuardada; private static String urlGuardada = "";
@@ -62,12 +66,13 @@ public class LigacaoServico extends Service {
         final String situacao = Notificador.valor(intent.getStringExtra("situacao"), "");
         Bitmap bmp = foto != null && foto.equals(urlGuardada) && fotoGuardada != null ? fotoGuardada : Notificador.iniciais(nome);
         if (!mostrarNaFrente(montar(nome, bmp, video, desde, situacao), video)) { pararAqui(); return START_NOT_STICKY; }
+        ativo = true;
         // A foto chega depois (internet), sem segurar a notificação.
         if (foto != null && !foto.isEmpty() && !foto.equals(urlGuardada)) {
             new Thread(() -> {
                 Bitmap b = Notificador.foto(foto, nome);
                 fotoGuardada = b; urlGuardada = foto;
-                try { getSystemService(NotificationManager.class).notify(ID, montar(nome, b, video, desde, situacao)); } catch (Exception ignored) {}
+                if (ativo) try { getSystemService(NotificationManager.class).notify(ID, montar(nome, b, video, desde, situacao)); } catch (Exception ignored) {}
             }).start();
         }
         return START_NOT_STICKY;
@@ -130,6 +135,7 @@ public class LigacaoServico extends Service {
     }
 
     private void pararAqui() {
+        ativo = false;
         try { ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE); } catch (Exception ignored) {}
         stopSelf();
     }

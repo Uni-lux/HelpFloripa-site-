@@ -4037,6 +4037,12 @@ chat da equipe).
   (`ChamadaActivity.mostrando`) e a notificação que já tocava sai quando a tela abre. (3) Som: foco do áudio (música de
   outros apps para), fone conectado/tirado no meio troca a saída sozinho (`AudioDeviceCallback`), Bluetooth no Android ≤ 11
   pelo SCO. `t-ligacao-nativa` 17.
+- **2ª varredura das ligações nativas (22/12/2026, PR depois do #322, sem regra nova; só APK novo):** notificação
+  "Em ligação" podia ficar presa depois do fim (a foto que baixava recolocava; `LigacaoServico.ativo` + cancel no
+  `desligar`); ChamadaActivity e EmLigacaoActivity com os recuos das barras (Android 15+ desenha por baixo delas;
+  targetSdk 37); a tela de chamada recebida acompanha `chamadas/{id}` pelo banco e fecha quando deixa de "chamando"
+  (antes só pelo push chamada_fim); voltar na tela que veio da escuta do site põe a notificação tocando (antes a ligação
+  sumia sem como atender); Recusar da notificação recusa pelo motor nativo; ACTION_CANCEL no arrasto não atende.
 **PARA O PRÓXIMO CHAT (20/12/2026, fim do chat):** PR #315 (teclado, "lida" verde, gravação de áudio) mesclado; PR #316
 (login "Help Floripa" + links para os atalhos do Google) aberto. **Próximo (uma coisa de cada vez, pedido dele): aba Chamadas**
 (mensagens-app.js). Causas: `renderizarChamadas` grava `gravarCfgCham({ visto: Date.now() })` a CADA desenho (tocar em

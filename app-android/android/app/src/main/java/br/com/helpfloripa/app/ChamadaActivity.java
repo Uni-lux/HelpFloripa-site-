@@ -110,6 +110,17 @@ public class ChamadaActivity extends Activity implements Choreographer.FrameCall
         Choreographer.getInstance().postFrameCallback(this);
         // A ligação toca no máximo 45 s (chamadas.js): depois disso a tela some sozinha.
         h.postDelayed(this::sair, 46000);
+        // Acompanha a chamada pelo banco: quem ligou desistiu, outro aparelho atendeu ou ela acabou → a tela fecha na
+        // hora (antes dependia só do aviso por notificação, que pode atrasar ou não chegar).
+        if (LigacaoNativa.pronto(this, d.get("u"))) {
+            try {
+                escuta = com.google.firebase.firestore.FirebaseFirestore.getInstance().collection("chamadas").document(id)
+                    .addSnapshotListener((sn, e) -> {
+                        if (e != null || sn == null || terminou || sn.getMetadata().isFromCache()) return;
+                        if (!sn.exists() || !"chamando".equals(sn.getString("status"))) { Notificador.tirar(this, "chamada-" + id); sair(); }
+                    });
+            } catch (Exception ignored) {}
+        }
         new Thread(() -> {
             String nome = Notificador.nomeDaLigacao(d);
             Bitmap bmp = Notificador.foto(d.get("foto"), nome);
@@ -209,6 +220,18 @@ public class ChamadaActivity extends Activity implements Choreographer.FrameCall
         recusar.setOnClickListener(v -> recusar(false));
         msg.setOnClickListener(v -> recusar(true));
         bolaVerde.setOnTouchListener(this::arrastarVerde);
+        // Android 15+ desenha por baixo das barras do sistema: o nome e os botões ficam fora delas (relógio em cima,
+        // botões/gestos embaixo), em qualquer celular.
+        raiz.setOnApplyWindowInsetsListener((v, ins) -> {
+            int cima, baixoIns;
+            if (Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Insets b = ins.getInsets(android.view.WindowInsets.Type.systemBars() | android.view.WindowInsets.Type.displayCutout());
+                cima = b.top; baixoIns = b.bottom;
+            } else { cima = ins.getSystemWindowInsetTop(); baixoIns = ins.getSystemWindowInsetBottom(); }
+            topo.setPadding(px(24), cima + px(40), px(24), 0);
+            baixo.setPadding(px(16), 0, px(16), baixoIns + px(28));
+            return ins;
+        });
         setContentView(raiz);
     }
 
@@ -225,7 +248,8 @@ public class ChamadaActivity extends Activity implements Choreographer.FrameCall
                 return true;
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL:
-                if (-arrasto >= px(110)) { atender(); return true; }
+                // Só atende soltando o dedo (um cancelamento do sistema no meio do arrasto não atende sozinho).
+                if (-arrasto >= px(110) && e.getActionMasked() == MotionEvent.ACTION_UP) { atender(); return true; }
                 v.setTranslationY(0); v.setScaleX(1); v.setScaleY(1);
                 if (Math.abs(arrasto) < px(8)) {
                     long agora = SystemClock.uptimeMillis();
@@ -288,9 +312,11 @@ public class ChamadaActivity extends Activity implements Choreographer.FrameCall
         sair();
     }
 
+    private com.google.firebase.firestore.ListenerRegistration escuta;
     private void sair() {
         if (terminou) return;
         terminou = true;
+        if (escuta != null) { escuta.remove(); escuta = null; }
         if ("1".equals(d.get("tocar"))) HFNotifPlugin.pararToque();
         h.removeCallbacksAndMessages(null);
         finish();
@@ -298,7 +324,13 @@ public class ChamadaActivity extends Activity implements Choreographer.FrameCall
 
     @Override
     public void onBackPressed() {
-        // Voltar não recusa (como no WhatsApp): a tela sai e a notificação continua tocando.
+        // Voltar não recusa (como no WhatsApp): a tela sai e a notificação continua tocando. Se a tela veio da escuta do
+        // site (sem notificação), a notificação aparece agora — antes a ligação parava de tocar e ficava sem como atender.
+        if ("1".equals(d.get("tocar")) && !terminou) {
+            Map<String, String> n = new HashMap<>(d); n.remove("tocar");
+            if (n.get("u") == null || n.get("u").isEmpty()) n.put("u", LigacaoNativa.uid(this));
+            try { Notificador.chamada(this, n); } catch (Exception ignored) {}
+        }
         sair();
     }
 
