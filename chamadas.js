@@ -1269,7 +1269,8 @@ async function receber(id, d, restante = TOCANDO_MS) {
   }
   // App com a ligação nativa: a tela de chamada recebida é a do celular (ChamadaActivity), que atende pelo próprio app.
   if (!atenderPedido(id) && await nativaPronta(eu).catch(() => false)) {
-    const quem = await nomeDe(d.de);
+    // O nome espera no máximo 0,6 s (antes até 2,5 s antes de a tela de chamada tocar).
+    const quem = await Promise.race([nomeDe(d.de), new Promise((ok) => setTimeout(() => ok({ nome: "", foto: "" }), 600))]);
     try {
       await pluginNativa().recebida({ chamada: id, de: d.de || "", conversa: d.conv || "", modo: d.tipo === "video" ? "video" : "audio", nome: quem.nome || "", foto: /^https:\/\//.test(quem.foto || "") ? quem.foto : "" });
       return;

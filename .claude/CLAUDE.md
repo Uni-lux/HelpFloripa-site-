@@ -4047,6 +4047,12 @@ chat da equipe).
   (a EmLigacaoActivity é singleTask e ainda estava fechando): `onNewIntent`/`recreate` com a ligação nova e o fim só fecha
   a tela se a ligação é a dela (`fechando` evita fechar várias vezes); o toque da tela de chamada (`tocarToque`) respeita o
   "Não perturbe" (só alarmes/silêncio = sem som nem vibração).
+- **4ª varredura das ligações (22/12/2026, PR depois do #324, só APK novo + site):** a notificação de ligação baixava a
+  foto ANTES de aparecer (até 8 s com internet ruim): agora aparece na hora com a foto guardada ou as iniciais e a foto entra
+  depois sem recomeçar o toque (`fotoGuardada`, cache em memória + `cacheDir/fotos-notif`, `_atualizar` →
+  `setOnlyAlertOnce`, `ativa(ctx, tag)` não recoloca ligação que acabou). Com o app aberto, o site esperava o nome de quem
+  liga até 2,5 s antes de mandar a tela tocar: agora no máximo 0,6 s e a ChamadaActivity lê o nome/foto pelo Firebase do
+  app se veio sem.
 - **Auditoria técnica de 8 partes (22/12/2026, PDFs dele; commit auditado b8a877a0; PR depois do #324, sem regra nova;
   deploy de planos, pagarPlano, webhookMercadoPago, corrida e appCheckFalha):** cada achado conferido no código.
   **Corrigido:** (1) pagamentos.js: só pedido `pendente` liga plano; dinheiro fora de hora = `planos_pedidos.ocorrencias.{pagamento}`
