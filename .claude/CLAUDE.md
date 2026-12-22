@@ -4358,7 +4358,16 @@ chat da equipe).
   relê enquanto está salvando. Arquivadas/Restritas/Solicitações esperam o "voltar" do painel acabar. Chave Pix salva sem travar offline;
   `pix.js` aceita o CNPJ novo com letras (só na chave Pix: o CNPJ do perfil de negócio continua 14 números, regra). Teste: parte 5 do
   `t-chat-envios.mjs`. `t-flash-atividade` (lugar) e `t-explorar-alta` (2) falham igual no main (telas que mudaram).
-- **ONDE PARAMOS (22/12/2026, leia primeiro):** PRs até o #348 mesclados; o das Notas/Suporte espera ele mesclar. O APK da
+- **Anexar, menu ⋮ e Pix do chat em gavetas (22/12/2026, PR depois do #348, sem regra nem função nova; só site):** prints dele. **Pix abria vazio:**
+  a janela esperava o servidor para desenhar; agora `abrirPix(conv)` (uma janela só; sem `conv` = Configurações → Chave Pix) usa a chave já lida com a
+  conta (`pixConta`/`pixCerto`, `guardarPixLido`) e relê por trás: sem chave = convite "Criar meu cartão de Pix" → formulário → valor e enviar; com chave
+  = a chave + Alterar, valor, enviar; não leu = "Tentar de novo". Remover fica em Alterar. **Menu ⋮** (`opcoesConversa`): no celular (≤820 px) gaveta com 4
+  atalhos (Perfil, Pesquisar, Silenciar, Arquivar) e cartões; no computador, o menu ao lado do botão. Pix é um item só (eram dois). **Anexar**: Enviar ·
+  Pagar e pedir · Negócios (linhas) · Help. `abrirOpcoes(titulo, ops)`/`linhaOpcao` = escolhas em gaveta (classificar, avaliação, respostas rápidas):
+  usar isto, não o `#menuMsg`. Toda gaveta (`abrirGaveta`) acompanha o dedo (`arrastarParaFechar`; `data-sem-arrastar` tira). Ação que abre outra
+  janela passa por `depoisDoMenu`. Localização encerrada: "Ver o último lugar". Sem endereço salvo: botão que abre `configuracoes.html#endereco`. NÃO refazer
+  em Java (seriam dois modelos de novo). Testes `t-gavetas-chat.mjs`, `t-config-pix.mjs`.
+- **ONDE PARAMOS (22/12/2026, leia primeiro):** PRs até o #349 mesclados; o #350 (gavetas do chat e Pix) espera ele mesclar. O APK da
   15ª varredura (a ponte site–app) ainda não tem resultado de teste no celular. **Próximos itens nativos, um PR cada e varredura depois:** 1) receber "Compartilhar" de outros apps (fotos/links → Diário ou
   Mensagens); 2) gravar áudio do chat sem cortar quando a tela apaga. **Depende dele:** segredos do TURN (`TURN_LIGADO`), registrar o app
   no App Check quando estiver na Play (`APP_CHECK_APP`), declarações dos serviços phoneCall/microfone/câmera no Play Console e o teste no

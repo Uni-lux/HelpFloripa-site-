@@ -1,5 +1,4 @@
-// ⋯ da conversa → "Configurações de pagamento": salvar a chave Pix (usuarios.pix), chave inválida avisa,
-// o cartão de Pix já vem preenchido e "Remover a chave salva".
+// ⋮ da conversa → Pix: sem chave, botão para criar; chave inválida avisa; internet lenta não abre vazia; trocar e remover.
 // Uso: node seed.mjs && node t-config-pix.mjs
 process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8085";
 import { initializeApp } from "firebase-admin/app"; import { getFirestore, FieldValue } from "firebase-admin/firestore";
@@ -10,33 +9,42 @@ await db.doc(`usuarios/${U.bruno}`).update({ pix: FieldValue.delete() }).catch((
 const B = await navegador({ mobile: true });
 const b = await entrar(B.ctx, "bruno", `mensagens.html?conversa=${U.conv}`);
 await b.waitForSelector("#btnMenuConversa", { timeout: 20000 }); await b.waitForTimeout(2500);
-await b.click("#btnMenuConversa"); await b.waitForTimeout(400);
-ok(await b.locator("#menuMsg", { hasText: "Configurações de pagamento" }).count() === 1, "menu ⋯ tem \"Configurações de pagamento\"");
-const secoes = await b.locator("#menuMsg .menu-sec").allTextContents();
-ok(secoes.join("|") === "Conversa|Atendimento|Organizar|Configurações|Privacidade e segurança", "menu em seções: " + secoes.join(" · "));
-const mm = await b.evaluate(() => { const r = document.querySelector("#menuMsg").getBoundingClientRect(); return [r.bottom, innerHeight, r.left]; });
-ok(mm[0] <= mm[1] && mm[2] >= 0, `menu cabe na tela (rola por dentro): ${Math.round(mm[0])} ≤ ${mm[1]}`);
-await b.screenshot({ path: "saida/menu-conversa.png" });
-await b.locator("#menuMsg button, #menuMsg [role=menuitem]", { hasText: "Configurações de pagamento" }).first().click();
-await b.waitForSelector(".pv-gaveta .px-campo", { timeout: 8000 });
+const menu = async (rot) => { await b.click("#btnMenuConversa"); await b.waitForTimeout(500); await b.locator(".pv-gaveta .op-lin", { hasText: rot }).first().click(); };
+const conta = async () => (await db.doc(`usuarios/${U.bruno}`).get()).data().pix;
+await menu("Pix"); await b.waitForSelector(".px-convite", { timeout: 8000 });
+ok((await b.locator(".pv-gaveta").last().textContent()).includes("ainda não tem um cartão de Pix"), "sem chave: convite com o botão de criar");
+await b.waitForTimeout(500); await b.screenshot({ path: "saida/pix-convite.png" });
+await b.locator(".pv-btn.pri", { hasText: "Criar meu cartão de Pix" }).click();
 const campos = b.locator(".pv-gaveta .px-campo input");
 await campos.nth(0).fill("12345"); await b.waitForTimeout(200);
-ok((await b.textContent(".px-tipo")).includes("inválida"), "chave inválida avisa na hora");
-await b.locator(".pv-gaveta .pv-btn.pri", { hasText: "Salvar" }).click(); await b.waitForTimeout(500);
-ok(!(await db.doc(`usuarios/${U.bruno}`).get()).data().pix, "não salva chave inválida");
-await campos.nth(0).fill("bruno@exemplo.com"); await campos.nth(1).fill("Bruno Reparos"); await b.waitForTimeout(200);
-ok((await b.textContent(".px-tipo")).includes("E-mail") || (await b.textContent(".px-tipo")).toLowerCase().includes("e-mail"), "mostra o tipo da chave: " + await b.textContent(".px-tipo"));
-await b.locator(".pv-gaveta").screenshot({ path: "saida/config-pix.png" });
-await b.locator(".pv-gaveta .pv-btn.pri", { hasText: "Salvar" }).click(); await b.waitForTimeout(1500);
-const pix = (await db.doc(`usuarios/${U.bruno}`).get()).data().pix;
-ok(pix?.chave === "bruno@exemplo.com" && pix.nome === "Bruno Reparos", "chave salva na conta: " + JSON.stringify(pix));
-await b.click("#btnAnexar"); await b.waitForTimeout(800);
-await b.locator(".ax-op", { hasText: "Pix" }).click(); await b.waitForSelector(".px-campo", { timeout: 8000 }); await b.waitForTimeout(800);
-ok(await b.locator(".pv-gaveta .px-campo input").first().inputValue() === "bruno@exemplo.com", "cartão de Pix já vem com a chave salva");
-await b.keyboard.press("Escape"); await b.waitForTimeout(500);
-await b.click("#btnMenuConversa"); await b.waitForTimeout(400);
-await b.locator("#menuMsg button, #menuMsg [role=menuitem]", { hasText: "Configurações de pagamento" }).first().click();
-await b.waitForSelector(".pv-gaveta .pv-btn.perigo", { timeout: 8000 });
-await b.locator(".pv-gaveta .pv-btn.perigo").click(); await b.waitForTimeout(1500);
-ok(!(await db.doc(`usuarios/${U.bruno}`).get()).data().pix, "\"Remover a chave salva\" apaga da conta");
+ok((await b.locator(".px-tipo").first().textContent()).includes("inválida"), "chave inválida avisa na hora");
+await b.locator(".pv-btn.pri", { hasText: "Salvar" }).click(); await b.waitForTimeout(500);
+ok(!(await conta()), "não salva chave inválida");
+await campos.nth(0).fill("bruno@exemplo.com"); await campos.nth(1).fill("Help Floripa"); await b.locator(".pv-btn.pri", { hasText: "Salvar" }).click(); await b.waitForTimeout(500);
+ok(!(await conta()), "não salva em nome do Help Floripa");
+await campos.nth(1).fill("Bruno Reparos"); await b.waitForTimeout(200);
+ok((await b.locator(".px-tipo").first().textContent()).toLowerCase().includes("e-mail"), "mostra o tipo da chave");
+await b.screenshot({ path: "saida/config-pix.png" });
+await b.locator(".pv-btn.pri", { hasText: "Salvar e continuar" }).click(); await b.waitForSelector(".px-valor");
+const pix = await conta();
+ok(pix?.chave === "bruno@exemplo.com" && pix.nome === "Bruno Reparos", "chave salva e já vai para o valor: " + JSON.stringify(pix));
+const larg = () => b.evaluate(() => { const c = document.querySelector(".pv-fundo.on .pv-corpo"), a = c.querySelector(".px-alterar").getBoundingClientRect(); return c.scrollWidth <= c.clientWidth && a.right <= innerWidth - 10; });
+ok(await larg(), "tela do valor: nada passa da largura e o Alterar aparece");
+await b.screenshot({ path: "saida/pix-valor.png" });
+await b.keyboard.press("Escape"); await b.waitForTimeout(600);
+// internet lenta: a janela não pode abrir vazia
+await b.route(/127\.0\.0\.1:8085/, async (r) => { await new Promise((x) => setTimeout(x, 5000)); r.continue().catch(() => {}); });
+await b.click("#btnAnexar"); await b.waitForTimeout(500);
+await b.locator(".ax-op", { hasText: "Pix" }).click(); await b.waitForTimeout(900);
+ok((await b.locator(".pv-gaveta").last().textContent()).includes("bruno@exemplo.com") && await b.locator(".px-valor").count() === 1, "internet lenta: abre na hora com a chave salva");
+await b.unroute(/127\.0\.0\.1:8085/); await b.keyboard.press("Escape"); await b.waitForTimeout(600);
+// mudou em outro aparelho: a chave mostrada é a nova
+await db.doc(`usuarios/${U.bruno}`).update({ pix: { chave: "novo@exemplo.com", nome: "Bruno Reparos de Chuveiros e Encanamentos em Geral Ltda", cidade: "" } });
+await menu("Pix");
+ok(await b.waitForFunction(() => document.querySelector(".px-minha")?.textContent.includes("novo@exemplo.com"), null, { timeout: 8000 }).then(() => true, () => false), "chave trocada em outro aparelho aparece aqui");
+ok(await larg(), "nome comprido: corta com reticências, sem alargar");
+await b.locator(".px-alterar").click(); await b.locator(".pv-btn.perigo").click(); await b.waitForTimeout(500);
+await b.screenshot({ path: "saida/pix-remover.png" });
+await b.locator("button", { hasText: /^Remover$/ }).last().click(); await b.waitForTimeout(1500);
+ok(!(await conta()) && await b.locator(".px-convite").count() === 1, "remover apaga da conta e volta ao convite");
 await B.browser.close();

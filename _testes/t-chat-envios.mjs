@@ -40,14 +40,15 @@ const anexar = async (p, rot) => { await p.click("#btnAnexar"); await p.waitForT
 // ---------- 1) Pix, copiar, sem internet ----------
 if (P.includes("1")) {
   const { N, p } = await abrir("bruno", (c) => c.addInitScript(() => { Object.defineProperty(navigator, "clipboard", { value: { writeText: async () => { throw new Error("bloqueado"); } } }); window.__copiado = ""; const o = document.execCommand.bind(document); document.execCommand = (c) => { if (c === "copy") { window.__copiado = document.activeElement?.value || ""; return true; } return o(c); }; }));
-  await anexar(p, "Pix"); await p.waitForSelector(".px-campo");
+  await db.doc(`usuarios/${U.bruno}`).update({ pix: { chave: "bruno@exemplo.com", nome: "Bruno Reparos", cidade: "" } });
+  await anexar(p, "Pix"); await p.waitForSelector(".px-valor");
   const c = p.locator(".px-campo input");
-  await c.nth(0).fill("bruno@exemplo.com"); await c.nth(1).fill("Bruno Reparos"); await c.nth(3).fill("50.00"); await p.waitForTimeout(200);
-  ok(/R\$\s50,00/.test(await p.textContent(".lc-previa")), "50.00 é R$ 50,00 (era R$ 5.000,00): " + (await p.locator(".lc-previa b").first().textContent()));
-  await c.nth(3).fill("5o"); const n0 = (await cartoes("pix")).length;
+  await c.nth(0).fill("50.00"); await p.waitForTimeout(200);
+  ok(/R\$\s50,00/.test(await p.textContent(".px-valor .px-tipo")), "50.00 é R$ 50,00 (era R$ 5.000,00)");
+  await c.nth(0).fill("5o"); const n0 = (await cartoes("pix")).length;
   await p.locator(".pv-btn.pri", { hasText: "Enviar cartão de Pix" }).click(); await p.waitForTimeout(1200);
   ok(await p.locator(".px-campo").count() > 0 && (await cartoes("pix")).length === n0, "valor que não é número: não envia como 'a combinar'");
-  await c.nth(3).fill("50.00");
+  await c.nth(0).fill("50.00");
   await N.ctx.setOffline(true);
   await p.locator(".pv-btn.pri", { hasText: "Enviar cartão de Pix" }).click();
   ok(await esperar(async () => (await p.locator(".px-campo").count()) === 0, 7000), "sem internet: a janela fecha e o cartão espera na conversa");
@@ -78,7 +79,7 @@ if (P.includes("3")) {
   const neg = db.doc(`negocios/${U.bruno}_servicos`), antes = (await neg.get()).data();
   const antigas = await db.collection(`conversas/${conv}/mensagens`).where("tipoArquivo", "==", "avaliacao").get(); for (const d of antigas.docs) await d.ref.delete();
   const { N, p } = await abrir("bruno");
-  const pedir = async () => { await p.click("#btnMenuConversa"); await p.waitForTimeout(300); await p.locator("#menuMsg button", { hasText: "Pedir avaliação" }).click(); await p.waitForTimeout(1200); const m = p.locator("#menuMsg button", { hasText: "Freelances" }); if (await m.count() && await m.first().isVisible()) await m.first().click(); await p.waitForTimeout(1500); };
+  const pedir = async () => { await p.click("#btnMenuConversa"); await p.waitForTimeout(300); await p.locator(".pv-gaveta .op-lin", { hasText: "Pedir avaliação" }).click(); await p.waitForTimeout(1200); const m = p.locator(".pv-gaveta .op-lin", { hasText: "Freelances" }); if (await m.count() && await m.first().isVisible()) await m.first().click(); await p.waitForTimeout(1500); };
   const total = async () => (await db.collection(`conversas/${conv}/mensagens`).where("tipoArquivo", "==", "avaliacao").get()).size;
   await pedir(); const um = await total(); await pedir();
   ok(um === 1 && await total() === 1, `pedir avaliação de novo não manda outra igual (${um} → ${await total()})`);
@@ -92,7 +93,7 @@ if (P.includes("3")) {
   const A = await abrir("ana"); await A.p.click("#btnAnexar");
   ok(await esperar(async () => (await A.p.locator(".ax-op", { hasText: "Fazer pedido" }).count()) === 1), "conversando com um negócio: 'Fazer pedido' aparece");
   await A.p.goBack(); await A.p.waitForTimeout(400); await A.p.click("#btnMenuConversa"); await A.p.waitForTimeout(300);
-  ok(await A.p.locator("#menuMsg button", { hasText: "Pedir avaliação" }).count() === 0, "sem negócio: 'Pedir avaliação' não aparece");
+  ok(await A.p.locator(".pv-gaveta .op-lin", { hasText: "Pedir avaliação" }).count() === 0, "sem negócio: 'Pedir avaliação' não aparece");
   await A.N.browser.close();
 }
 // ---------- 4) Configurações ----------
@@ -129,7 +130,7 @@ if (P.includes("5")) {
   const ref = db.doc(`notas_clientes/${U.bruno}_${U.ana}`); await ref.delete();
   const { N, p } = await abrir("bruno");
   await ref.set({ donoId: U.bruno, clienteId: U.ana, etiquetas: ["VIP"], nota: "escrita no computador", atualizadoEm: Timestamp.now() });
-  await p.click("#btnMenuConversa"); await p.waitForTimeout(300); await p.locator("#menuMsg button", { hasText: "Notas do cliente" }).click(); await p.waitForTimeout(1500);
+  await p.click("#btnMenuConversa"); await p.waitForTimeout(300); await p.locator(".pv-gaveta .op-lin", { hasText: "Notas do cliente" }).click(); await p.waitForTimeout(1500);
   ok(await p.inputValue("#notasTexto") === "escrita no computador", "notas do cliente: mostra a versão de agora (antes abria vazio e salvar apagava a outra)");
   await p.goBack(); await p.waitForTimeout(500);
   // Atendimento: muda, fecha e reabre em seguida

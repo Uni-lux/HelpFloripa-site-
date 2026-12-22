@@ -809,21 +809,10 @@ async function escolherNegocioParaAvaliacao() {
   if (!conv || ativa?.id !== conv) return; // trocou de conversa enquanto lia: o pedido iria para outra pessoa
   if (!lista.length) { toast(todos.length ? "Seu negócio está fora do ar agora. Veja em Meus negócios." : "Crie um perfil de negócio no seu perfil para receber avaliações."); return; }
   if (lista.length === 1) return pedirAvaliacao(lista[0]);
-  const menu = $("menuMsg");
-  menu.replaceChildren();
-  const cab = document.createElement("div"); cab.className = "menu-titulo"; cab.textContent = "Avaliação de qual perfil?";
-  menu.appendChild(cab);
-  lista.forEach((n) => {
-    const b = document.createElement("button");
-    b.type = "button"; b.setAttribute("role", "menuitem");
-    b.append(icone("estrela", "i"), document.createTextNode(`${n.nome || TIPOS_NEGOCIO[n.tipo]} · ${TIPOS_NEGOCIO[n.tipo] || ""}`));
-    b.addEventListener("click", (e) => { e.stopPropagation(); fecharMenu(); if (ativa?.id === conv) pedirAvaliacao(n); });
-    menu.appendChild(b);
-  });
-  menu.hidden = false;
-  const r = $("btnMenuConversa").getBoundingClientRect(), mr = menu.getBoundingClientRect();
-  menu.style.left = Math.max(8, r.right - mr.width) + "px";
-  menu.style.top = (r.bottom + 4) + "px";
+  abrirOpcoes("Avaliação de qual perfil?", lista.map((n) => ({
+    rotulo: n.nome || TIPOS_NEGOCIO[n.tipo], sub: TIPOS_NEGOCIO[n.tipo] || "", icone: "loja", cor: (ASSUNTOS[n.tipo] || ASSUNTOS.servicos).cor,
+    acao: () => { if (ativa?.id === conv) pedirAvaliacao(n); }
+  })));
 }
 
 const assuntoDe = (dados) => (dados?.contexto?.tipo && ASSUNTOS[dados.contexto.tipo] ? dados.contexto.tipo : "pessoal");
@@ -1423,7 +1412,7 @@ function abrirMenuItemConversa(c, x, y) {
   const arquivada = conversaArquivada(c);
   [
     { rotulo: "Selecionar", icone: "selecionar", acao: () => entrarSelecao(c.id) },
-    { rotulo: modoDe(c) === "pessoal" ? "Classificar: Pessoal" : `Classificar: ${ASSUNTOS[assuntoDe(c.dados)].nome}`, icone: "etiqueta", acao: () => setTimeout(() => abrirMenuAssunto(c, x, y), 0) },
+    { rotulo: modoDe(c) === "pessoal" ? "Classificar: Pessoal" : `Classificar: ${ASSUNTOS[assuntoDe(c.dados)].nome}`, icone: "etiqueta", acao: () => setTimeout(() => abrirMenuAssunto(c), 0) },
     { rotulo: fixada(c) ? "Desafixar" : "Fixar no topo", icone: "pin", acao: () => marcarConversa(c, "fixadaPara", !fixada(c)) },
     { rotulo: silenciada(c) ? "Reativar avisos" : "Silenciar avisos", icone: "relogio", acao: () => marcarConversa(c, "silenciadaPara", !silenciada(c)) },
     { rotulo: arquivada ? "Desarquivar" : "Arquivar", icone: "arquivo", acao: () => arquivarConversa(c, !arquivada) },
@@ -1550,7 +1539,7 @@ $("selMais").addEventListener("click", (e) => {
   } }];
   if (sel.length === 1) {
     const c = sel[0];
-    ops.push({ rotulo: modoDe(c) === "pessoal" ? "Classificar: Pessoal" : `Classificar: ${ASSUNTOS[assuntoDe(c.dados)].nome}`, icone: "etiqueta", acao: () => { sairSelecao(); setTimeout(() => abrirMenuAssunto(c, r.right - 220, r.bottom + 4), 0); } });
+    ops.push({ rotulo: modoDe(c) === "pessoal" ? "Classificar: Pessoal" : `Classificar: ${ASSUNTOS[assuntoDe(c.dados)].nome}`, icone: "etiqueta", acao: () => { sairSelecao(); setTimeout(() => abrirMenuAssunto(c), 0); } });
     ops.push({ rotulo: "Abrir conversa", icone: "chat", acao: () => { sairSelecao(); abrirConversa(c.id); } });
   }
   const menu = $("menuMsg");
@@ -2127,6 +2116,7 @@ async function carregarPrivacidade() {
     restritos = new Set(Array.isArray(u.data()?.restritos) ? u.data().restritos : []);
     ocultasMsg = u.data()?.ocultasMsg && typeof u.data().ocultasMsg === "object" ? u.data().ocultasMsg : {};
     atendimentoPrivado = u.data()?.atendimento || null;
+    guardarPixLido(u);
     // Chamadas já vistas em outro aparelho não contam como novas neste.
     const cv = Number(u.data()?.chamadasVisto) || 0;
     if (cv > (Number(lerCfgCham().visto) || 0)) { gravarCfgCham({ visto: cv }); pintarModos(); }
@@ -3314,13 +3304,58 @@ function abrirGaveta(titulo) {
   x.addEventListener("click", fechar);
   fundo.addEventListener("click", (e) => { if (e.target === fundo) fechar(); });
   fundo.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); fechar(); } });
-  // Arrastar a gaveta para baixo (pelo topo) fecha.
-  let y0 = null;
-  cab.addEventListener("touchstart", (e) => { y0 = e.touches[0].clientY; }, { passive: true });
-  cab.addEventListener("touchend", (e) => { if (y0 != null && e.changedTouches[0].clientY - y0 > 60) fechar(); y0 = null; }, { passive: true });
+  arrastarParaFechar(g, corpo, fechar);
   document.body.appendChild(fundo);
   requestAnimationFrame(() => { fundo.classList.add("on"); g.focus({ preventScroll: true }); });
   return { corpo, fechar };
+}
+// A gaveta acompanha o dedo para baixo (pelo topo, ou pelo conteúdo quando ele está no começo) e fecha ao soltar depois
+// de 90 px ou num gesto rápido; menos que isso, volta. Só no toque.
+function arrastarParaFechar(g, corpo, fechar) {
+  let ini = null, dy = 0;
+  const voltar = () => { g.style.transition = ""; g.style.transform = ""; };
+  const rolou = (el) => { for (let n = el; n && n !== g; n = n.parentElement) if (n.scrollTop > 0) return true; return false; };
+  g.addEventListener("touchstart", (e) => {
+    ini = null; dy = 0;
+    if (e.touches.length !== 1 || innerWidth >= 700) return;
+    if (corpo.contains(e.target) && (rolou(e.target) || e.target.closest("input, textarea, select, canvas, video, audio, [data-sem-arrastar]"))) return;
+    ini = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now(), vale: false };
+  }, { passive: true });
+  g.addEventListener("touchmove", (e) => {
+    if (!ini) return;
+    if (e.touches.length !== 1) { ini = null; voltar(); return; }
+    const mx = e.touches[0].clientX - ini.x, my = e.touches[0].clientY - ini.y;
+    if (!ini.vale) {
+      if (Math.abs(mx) < 8 && Math.abs(my) < 8) return;
+      if (my <= 0 || Math.abs(mx) > my) { ini = null; return; } // rolando para cima ou para o lado: é da lista
+      ini.vale = true; g.style.transition = "none";
+    }
+    if (e.cancelable) e.preventDefault();
+    dy = Math.max(0, my); g.style.transform = `translateY(${dy}px)`;
+  }, { passive: false });
+  const soltar = (e) => {
+    if (!ini?.vale) { ini = null; return; }
+    const rapido = dy > 30 && dy / Math.max(1, Date.now() - ini.t) > 0.5;
+    ini = null; voltar();
+    if (e.type === "touchend" && (dy > 90 || rapido)) fechar();
+  };
+  g.addEventListener("touchend", soltar); g.addEventListener("touchcancel", soltar);
+}
+// ---------- linhas de opção (Anexar, menu da conversa, escolhas) ----------
+// op { rotulo, sub?, icone, cor?, marcado?, perigo?, acao }
+function linhaOpcao(op, fechar, classe = "") {
+  const b = elm("button", "op-lin" + (op.perigo ? " perigo" : "") + (classe ? " " + classe : "")); b.type = "button";
+  if (op.cor) b.style.setProperty("--ax", op.cor);
+  const ic = elm("span", "op-ic" + (op.cor ? " cor" : "")); ic.appendChild(usar(op.icone, "i"));
+  const tx = elm("span", "op-tx"); tx.appendChild(elm("b", null, op.rotulo)); if (op.sub) tx.appendChild(elm("small", null, op.sub));
+  b.append(ic, tx);
+  if (op.marcado !== undefined) { b.setAttribute("aria-pressed", String(!!op.marcado)); if (op.marcado) b.appendChild(usar("check", "i op-ok")); }
+  b.addEventListener("click", () => { fechar(); depoisDoMenu(op.acao); });
+  return b;
+}
+function abrirOpcoes(titulo, ops) {
+  const { corpo, fechar } = abrirGaveta(titulo);
+  const l = elm("div", "op-lista"); l.append(...ops.map((o) => linhaOpcao(o, fechar))); corpo.appendChild(l);
 }
 function abrirGavetaAtendimento() {
   const a = perfilOutroAtual?.atendimento;
@@ -3487,48 +3522,20 @@ function pintarAssuntoTopo() {
   sub.prepend(tag);
 }
 
-// alvo: a conversa (padrão: a aberta). x/y: posição do menu (toque longo na lista).
-function abrirMenuAssunto(alvo = ativa, x = null, y = null) {
-  const menu = $("menuMsg");
-  menu.replaceChildren();
-  const atual = assuntoDe(alvo?.dados);
-  Object.entries(ASSUNTOS).forEach(([k, a]) => {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.setAttribute("role", "menuitemradio");
-    b.setAttribute("aria-checked", String(k === atual));
-    const bol = document.createElement("span");
-    bol.style.cssText = `display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:10px;background:${a.cor};flex:none`;
-    b.append(bol, document.createTextNode((k === "pessoal" ? "Pessoal" : a.nome) + (k === atual ? "  ✓" : "")));
-    b.addEventListener("click", async (e) => {
-      e.stopPropagation();
-      fecharMenu();
-      if (!alvo) return;
-      const titulo = k === atual ? (alvo.dados?.contexto?.titulo || "") : "";
+// alvo: a conversa (padrão: a aberta).
+function abrirMenuAssunto(alvo = ativa) {
+  if (!alvo) return;
+  const atual = assuntoDe(alvo.dados);
+  abrirOpcoes("Esta conversa é", Object.entries(ASSUNTOS).map(([k, a]) => ({
+    rotulo: k === "pessoal" ? "Pessoal" : a.nome, icone: k === "pessoal" ? "pessoa" : "etiqueta", cor: a.cor, marcado: k === atual,
+    acao: async () => {
+      if (k === atual) return; // já é: não regrava (perdia o título do pedido em alguns casos)
       try {
-        await fb.setDoc(refConversa(alvo.id), { contexto: k === "pessoal" ? null : { tipo: k, titulo } }, { merge: true });
+        await semPrender(fb.setDoc(refConversa(alvo.id), { contexto: k === "pessoal" ? null : { tipo: k, titulo: "" } }, { merge: true }), 2500);
         toast(`Conversa marcada como ${k === "pessoal" ? "Pessoal" : a.nome}`);
-      } catch (e) {
-        console.error(e);
-        toast("Não foi possível classificar a conversa.");
-      }
-    });
-    menu.appendChild(b);
-  });
-  const titulo = document.createElement("div");
-  titulo.className = "menu-titulo";
-  titulo.textContent = "Esta conversa é";
-  menu.prepend(titulo);
-  menu.hidden = false;
-  const mr = menu.getBoundingClientRect();
-  if (x != null) {
-    menu.style.left = Math.max(8, Math.min(x, innerWidth - mr.width - 8)) + "px";
-    menu.style.top = Math.max(8, Math.min(y, innerHeight - mr.height - 8)) + "px";
-  } else {
-    const r = $("btnMenuConversa").getBoundingClientRect();
-    menu.style.left = Math.max(8, r.right - mr.width) + "px";
-    menu.style.top = (r.bottom + 4) + "px";
-  }
+      } catch (e) { console.error(e); toast("Não foi possível classificar a conversa."); }
+    }
+  })));
 }
 
 // Fechar o menu ⋮ tira o passo dele do histórico (voltar.js faz history.go(-1), que chega um instante depois). Se a ação
@@ -3542,41 +3549,62 @@ function depoisDoMenu(fn) {
   addEventListener("popstate", aoVoltar);
   setTimeout(vai, 450);
 }
+// ⋮ da conversa. No celular é uma gaveta (4 atalhos em cima e as opções em cartões); no computador, o menu ao lado do botão.
+// Pix é um item só: abre o cartão para cobrar e, ali mesmo, criar ou mudar a chave.
+function opcoesConversa() {
+  const c = conversas.find((x) => x.id === ativa?.id), k = assuntoDe(ativa?.dados);
+  const quieta = !!c && silenciada(c), arq = !!ativa && conversaArquivada({ dados: ativa.dados });
+  const bloq = bloqueios.meus.has(ativa?.outroId), restr = restritos.has(ativa?.outroId);
+  return {
+    atalhos: [
+      { rotulo: "Ver perfil", curto: "Perfil", icone: "perfil", acao: verPerfil },
+      { rotulo: "Pesquisar na conversa", curto: "Pesquisar", icone: "lupa", acao: abrirBuscaChat },
+      c && { rotulo: quieta ? "Reativar avisos" : "Silenciar avisos", curto: quieta ? "Reativar" : "Silenciar", icone: quieta ? "sino" : "sino-off", acao: () => marcarConversa(c, "silenciadaPara", !quieta) },
+      c && { rotulo: arq ? "Desarquivar" : "Arquivar conversa", curto: arq ? "Desarquivar" : "Arquivar", icone: "arquivo", acao: () => arquivarConversa(c, !arq) }
+    ].filter(Boolean),
+    grupos: [
+      ["Ferramentas", [
+        { rotulo: "Pix", sub: "Cobrar ou mudar a sua chave", icone: "pix", acao: abrirCartaoPix },
+        { rotulo: "Respostas rápidas", sub: "Textos prontos para enviar", icone: "responder", acao: abrirRespostasRapidas },
+        temNegocio !== false && { rotulo: "Pedir avaliação", sub: "Do seu perfil de negócio", icone: "estrela", acao: escolherNegocioParaAvaliacao },
+        temNegocio && k !== "pessoal" && { rotulo: "Notas do cliente", sub: "Só você vê", icone: "nota", acao: abrirNotas }
+      ]],
+      ["Conversa", [
+        { rotulo: "Classificar conversa", sub: k === "pessoal" ? "Pessoal" : ASSUNTOS[k].nome, icone: "etiqueta", acao: () => abrirMenuAssunto() },
+        { rotulo: "Configurações do chat", sub: "Aparência, privacidade e avisos", icone: "config", acao: () => abrirPainel("painelConfig") },
+        innerWidth > 820 && { rotulo: "Fechar conversa", icone: "fechar", acao: () => fecharConversa() }
+      ]],
+      ["Privacidade e segurança", [
+        { rotulo: restr ? "Remover restrição" : "Restringir", icone: "restringir", acao: alternarRestricao },
+        { rotulo: bloq ? "Desbloquear" : "Bloquear", icone: "bloquear", perigo: !bloq, acao: alternarBloqueio },
+        c && { rotulo: "Apagar conversa", icone: "lixo", perigo: true, acao: () => apagarConversaParaMim(c) }
+      ]]
+    ].map(([t, l]) => [t, l.filter(Boolean)])
+  };
+}
 function abrirMenuConversa() {
+  if (!ativa) return;
+  const { atalhos, grupos } = opcoesConversa();
+  if (innerWidth <= 820) {
+    fecharPainelEmoji(); // o painel de emojis ficava aberto por baixo
+    const { corpo, fechar } = abrirGaveta(ativa.nome || "Conversa");
+    const at = elm("div", "op-atalhos");
+    atalhos.forEach((o) => {
+      const b = elm("button", "op-at"); b.type = "button"; b.setAttribute("aria-label", o.rotulo);
+      b.append(usar(o.icone, "i"), elm("span", null, o.curto));
+      b.addEventListener("click", () => { fechar(); depoisDoMenu(o.acao); });
+      at.appendChild(b);
+    });
+    corpo.appendChild(at);
+    grupos.forEach(([t, l]) => { const s = elm("div", "pv-sec"), box = elm("div", "op-lista"); box.append(...l.map((o) => linhaOpcao(o, fechar))); s.append(elm("h4", null, t), box); corpo.appendChild(s); });
+    return;
+  }
   const menu = $("menuMsg");
   menu.replaceChildren();
-  // Seções com título: conversa · atendimento · organizar · configurações · privacidade (ações perigosas por último).
-  const c = () => conversas.find((x) => x.id === ativa?.id);
-  const grupos = [
-    ["Conversa", [
-      { rotulo: "Ver perfil", icone: "perfil", acao: verPerfil },
-      { rotulo: "Pesquisar na conversa", icone: "lupa", acao: abrirBuscaChat },
-      window.innerWidth > 820 && { rotulo: "Fechar conversa", icone: "fechar", acao: () => fecharConversa() }
-    ]],
-    ["Atendimento", [
-      { rotulo: "Respostas rápidas", icone: "responder", acao: () => setTimeout(abrirRespostasRapidas, 0) },
-      temNegocio && assuntoDe(ativa?.dados) !== "pessoal" && { rotulo: "Notas do cliente", icone: "nota", acao: abrirNotas },
-      temNegocio !== false && { rotulo: "Pedir avaliação", icone: "estrela", acao: () => setTimeout(escolherNegocioParaAvaliacao, 0) },
-      { rotulo: "Mandar cartão de Pix", icone: "pix", acao: () => setTimeout(abrirCartaoPix, 0) }
-    ]],
-    ["Organizar", [
-      { rotulo: "Classificar conversa", icone: "etiqueta", acao: () => setTimeout(() => abrirMenuAssunto(), 0) },
-      { rotulo: ativa && conversaArquivada({ dados: ativa.dados }) ? "Desarquivar" : "Arquivar conversa", icone: "arquivo", acao: () => { const x = c(); if (x) arquivarConversa(x, !conversaArquivada(x)); } }
-    ]],
-    ["Configurações", [
-      { rotulo: "Configurações do chat", icone: "config", acao: () => abrirPainel("painelConfig") },
-      { rotulo: "Configurações de pagamento", icone: "pix", acao: () => setTimeout(abrirConfigPagamento, 0) }
-    ]],
-    ["Privacidade e segurança", [
-      { rotulo: restritos.has(ativa?.outroId) ? "Remover restrição" : "Restringir", icone: "restringir", acao: alternarRestricao },
-      { rotulo: bloqueios.meus.has(ativa?.outroId) ? "Desbloquear" : "Bloquear", icone: "bloquear", perigo: !bloqueios.meus.has(ativa?.outroId), acao: alternarBloqueio },
-      { rotulo: "Apagar conversa", icone: "lixo", perigo: true, acao: () => { const x = c(); if (x) apagarConversaParaMim(x); } }
-    ]]
-  ];
-  grupos.forEach(([titulo, itens], gi) => {
+  [["", atalhos], ...grupos].forEach(([titulo, itens], gi) => {
     if (gi) { const hr = document.createElement("hr"); hr.setAttribute("role", "separator"); menu.appendChild(hr); }
-    const t = document.createElement("div"); t.className = "menu-sec"; t.setAttribute("role", "presentation"); t.textContent = titulo; menu.appendChild(t);
-    itens.filter(Boolean).forEach((op) => {
+    if (titulo) { const t = elm("div", "menu-sec", titulo); t.setAttribute("role", "presentation"); menu.appendChild(t); }
+    itens.forEach((op) => {
       const b = document.createElement("button");
       b.type = "button";
       b.setAttribute("role", "menuitem");
@@ -3794,56 +3822,58 @@ $("inputCamera").addEventListener("change", () => {
   $("inputArquivo").dispatchEvent(new Event("change"));
   $("inputCamera").value = ""; // depois: a cópia da foto já começou a ser lida
 });
-// Gaveta "Anexar" (como nos mensageiros): galeria, câmera, localização, endereço e os cartões de negócio.
+// Gaveta "Anexar": Enviar (galeria, câmera, localização, endereço) · Pagar e pedir (Pix, presente, entrega, corrida) ·
+// Negócios (em linhas, porque os nomes são compridos) · Help.
 async function abrirAnexar() {
   if (!ativa) return;
+  fecharPainelEmoji();
   const conv = ativa.id;
   const { corpo, fechar } = abrirGaveta("Anexar");
-  const grade = elm("div", "ax-grade");
-  const op = (icone, rot, cor, fn, sub) => {
+  const nome1 = String(ativa.nome || "").split(" ")[0];
+  const secao = (titulo, cls) => { const s = elm("div", "pv-sec"), g = elm("div", cls); s.append(elm("h4", null, titulo), g); corpo.appendChild(s); return [s, g]; };
+  const op = (grade, icone, rot, cor, fn, dica) => {
     const b = elm("button", "ax-op"); b.type = "button"; b.style.setProperty("--ax", cor);
+    if (dica) { b.title = dica; b.setAttribute("aria-label", `${rot}: ${dica}`); }
     const ic = elm("span", "ax-ic"); ic.appendChild(usar(icone, "i"));
     b.append(ic, elm("b", null, rot));
-    if (sub) b.appendChild(elm("small", null, sub));
-    b.addEventListener("click", () => { fechar(); setTimeout(fn, 200); });
+    b.addEventListener("click", () => { fechar(); depoisDoMenu(fn); });
     grade.appendChild(b);
-    return b;
   };
-  op("imagem", "Galeria", "#8b5cf6", () => $("inputArquivo").click(), storageFns ? "Fotos e vídeos" : "Fotos");
-  op("camera", "Câmera", "#ec4899", () => $("inputCamera").click(), "Tirar foto");
-  op("local", "Localização", "#22c55e", abrirEnviarLocalizacao, "Atual ou em tempo real");
-  op("casa", "Endereço", "#f59e0b", usarMeuEndereco, "O seu, salvo");
-  op("pix", "Pix", "#32bcad", abrirCartaoPix, "Cobrar ou receber");
+  const [, enviar] = secao("Enviar", "ax-grade");
+  op(enviar, "imagem", "Galeria", "#8b5cf6", () => $("inputArquivo").click(), storageFns ? "fotos e vídeos" : "fotos");
+  op(enviar, "camera", "Câmera", "#ec4899", () => $("inputCamera").click(), "tirar foto");
+  op(enviar, "local", "Localização", "#22c55e", abrirEnviarLocalizacao, "atual ou em tempo real");
+  op(enviar, "casa", "Endereço", "#f59e0b", usarMeuEndereco, "o seu, salvo");
   // Entregas e corridas (entregas.html): enviar algo para esta pessoa (ela acompanha e recebe o PIN) ou pedir um carro.
   const outro = ativa.equipe ? "" : ativa.outroId || "";
-  if (!EM_BREVE.corridas) op("pacote", "Entrega", "#f5b301", () => irParaTopo(`entregas.html?modo=entrega${outro ? `&para=${encodeURIComponent(outro)}&conversa=${encodeURIComponent(ativa.id)}` : ""}`), outro ? `Enviar para ${String(ativa.nome || "").split(" ")[0] || "a pessoa"}` : "Enviar algo");
-  if (!EM_BREVE.corridas) op("carro", "Corrida", "#00adee", () => irParaTopo("entregas.html?modo=corrida"), "Pedir um carro");
-  op("alerta", "Help", "#e5484d", () => irParaTopo("alertas.html?sos=novo"), "Pedir ajuda");
-  if (outro) op("presente", "Presente", "#e5487f", () => irParaTopo(`presentes.html?para=${encodeURIComponent(outro)}`), `Para ${String(ativa.nome || "").split(" ")[0] || "a pessoa"}`);
-  corpo.appendChild(grade);
+  const [, pagar] = secao("Pagar e pedir", "ax-grade");
+  op(pagar, "pix", "Pix", "#32bcad", abrirCartaoPix, "cobrar ou receber");
+  if (outro) op(pagar, "presente", "Presente", "#e5487f", () => irParaTopo(`presentes.html?para=${encodeURIComponent(outro)}`), `para ${nome1 || "a pessoa"}`);
+  if (!EM_BREVE.corridas) op(pagar, "pacote", "Entrega", "#f5b301", () => irParaTopo(`entregas.html?modo=entrega${outro ? `&para=${encodeURIComponent(outro)}&conversa=${encodeURIComponent(conv)}` : ""}`), outro ? `enviar para ${nome1 || "a pessoa"}` : "enviar algo");
+  if (!EM_BREVE.corridas) op(pagar, "carro", "Corrida", "#00adee", () => irParaTopo("entregas.html?modo=corrida"), "pedir um carro");
+  // Negócios: os da pessoa (para pedir sem sair daqui) e os meus (para mandar o cartão). Só aparece se um dos dois tem.
+  const [sec, linhas] = secao("Negócios", "op-lista"); sec.hidden = true;
+  const linha = (o, antes) => { const l = linhaOpcao(o, fechar, "ax-op"); if (antes) linhas.prepend(l); else linhas.appendChild(l); sec.hidden = false; };
+  const ajuda = elm("div", "op-lista");
+  ajuda.appendChild(linhaOpcao({ rotulo: "Help", sub: "Pedir ajuda numa emergência", icone: "alerta", cor: "#e5484d", acao: () => irParaTopo("alertas.html?sos=novo") }, fechar, "ax-op"));
+  corpo.appendChild(ajuda);
   // A pessoa é entregador/motorista no Help Floripa: chamar direto.
   if (outro && !EM_BREVE.corridas) fb.getDoc(fb.doc(fb.db, "entregadores", outro)).then((d) => {
-    if (!d.exists() || d.data().status !== "ativo" || !grade.isConnected) return;
-    op("carro", `Chamar ${String(ativa.nome || "").split(" ")[0] || "entregador"}`, "#2fbf71", () => irParaTopo(`entregas.html?entregador=${encodeURIComponent(outro)}`), d.data().servicos?.includes("corrida") ? "Entrega ou corrida" : "Para uma entrega");
+    if (!d.exists() || d.data().status !== "ativo" || !corpo.isConnected) return;
+    linha({ rotulo: `Chamar ${nome1 || "entregador"}`, sub: d.data().servicos?.includes("corrida") ? "Para uma entrega ou corrida" : "Para uma entrega", icone: "carro", cor: "#2fbf71", acao: () => irParaTopo(`entregas.html?entregador=${encodeURIComponent(outro)}`) }, true);
   }).catch(() => {});
-  // Cartões de negócio: o meu (para mandar a quem conversa) e os da pessoa (para pedir sem sair daqui).
-  const sec = elm("div", "pv-sec"); sec.appendChild(elm("h4", null, "Negócios"));
-  const g2 = elm("div", "ax-grade");
-  sec.appendChild(g2); sec.hidden = true; // só aparece se um dos dois tem negócio
-  corpo.appendChild(sec);
-  const add2 = (icone, rot, cor, fn, sub, antes) => { const b = op(icone, rot, cor, fn, sub); if (antes) g2.prepend(b); else g2.appendChild(b); sec.hidden = false; };
   // "Fazer pedido" só se a pessoa tem negócio no ar (sem nenhum, abria o perfil sem nada para pedir).
   if (outro) fb.getDocs(fb.query(fb.collection(fb.db, "negocios"), fb.where("donoId", "==", outro))).then((s) => {
-    if (s.docs.some((d) => noAr(d.data())) && grade.isConnected) add2("loja", "Fazer pedido", "#ff7a1a", abrirPreviaPerfil, "Negócios da pessoa", true);
+    if (s.docs.some((d) => noAr(d.data())) && corpo.isConnected) linha({ rotulo: "Fazer pedido", sub: `Ver os negócios de ${nome1 || "quem conversa com você"}`, icone: "loja", cor: "#ff7a1a", acao: () => { if (ativa?.id === conv) abrirPreviaPerfil(); } }, true);
   }).catch(() => {});
   // Os meus que estão no ar (fora do ar ou pausado, o cartão levava a uma página que não abre).
   let meus = (await negociosDoUsuario().catch(() => [])).filter(noAr);
   try { meus = await semPausados(fb, meus); } catch {}
-  if (!grade.isConnected) return;
-  meus.forEach((n) => add2("cartao-neg", n.nome || ASSUNTOS[n.tipo]?.nome || "Meu negócio", (ASSUNTOS[n.tipo] || ASSUNTOS.servicos).cor, async () => {
+  if (!corpo.isConnected) return;
+  meus.forEach((n) => linha({ rotulo: n.nome || ASSUNTOS[n.tipo]?.nome || "Meu negócio", sub: `Enviar o cartão · ${(ASSUNTOS[n.tipo] || {}).nome || "perfil"}`, icone: "cartao-neg", cor: (ASSUNTOS[n.tipo] || ASSUNTOS.servicos).cor, acao: async () => {
     try { const v = await carregarVitrine(); if (ativa?.id !== conv) return; cartaoPendente = v.cartaoDeNegocio(n); try { sessionStorage.setItem("hf-cartao-pendente", JSON.stringify({ conversaId: ativa.id, cartao: cartaoPendente })); } catch {} pintarCartaoPendente(); $("texto")?.focus({ preventScroll: true }); }
     catch { toast("Não foi possível preparar o cartão."); }
-  }, `Enviar ${(ASSUNTOS[n.tipo] || {}).nome || "perfil"}`));
+  } }));
 }
 // ---------- localização e endereço (cartão com mapa, como no WhatsApp) ----------
 // cartao { tipo: "local", lat, lng, precisao?, endereco? } ou { tipo: "endereco", endereco, linha2?, lat?, lng? }.
@@ -3983,86 +4013,123 @@ function cartaoPix(c, minha) {
   return box;
 }
 const dicaChave = (tk) => (tk?.outra ? " (se é o celular, escreva com o DDD entre parênteses)" : "");
-async function abrirCartaoPix() {
-  if (!ativa) return;
-  const conv = ativa.id; // o cartão é para quem estava na tela, mesmo que a pessoa troque de conversa
-  const { corpo, fechar } = abrirGaveta("Cartão de Pix");
-  let salvo = {};
-  try { salvo = (await fb.getDoc(fb.doc(fb.db, "usuarios", eu.uid))).data()?.pix || {}; } catch {}
-  const campoPx = (rot, attrs, dica) => {
-    const l = elm("label", "px-campo"); l.appendChild(elm("span", null, rot));
-    const i = document.createElement("input"); Object.assign(i, attrs); l.appendChild(i);
-    if (dica) l.appendChild(elm("small", null, dica));
-    return [l, i];
-  };
-  const [lChave, iChave] = campoPx("Sua chave Pix", { value: salvo.chave || "", placeholder: "E-mail, celular, CPF, CNPJ ou chave aleatória", maxLength: 77, autocapitalize: "off", spellcheck: false });
-  const [lNome, iNome] = campoPx("Nome de quem recebe", { value: salvo.nome || meuPerfil.nome || eu.displayName || "", placeholder: "Como aparece no banco", maxLength: 60 });
-  const [lCid, iCid] = campoPx("Cidade", { value: salvo.cidade || String(meuPerfil.cidade || "").split("/")[0] || "", placeholder: "Florianópolis", maxLength: 40 });
-  const [lVal, iVal] = campoPx("Valor (opcional)", { inputMode: "decimal", placeholder: "Ex.: 50,00", maxLength: 12 }, "Sem valor, quem paga digita no banco.");
-  const [lDesc, iDesc] = campoPx("Referente a (opcional)", { placeholder: "Ex.: Pedido #A1B2C3, conserto do chuveiro", maxLength: 60 });
-  const prev = elm("div", "lc-previa");
-  const lerCartao = () => {
-    const tk = tipoChavePix(iChave.value);
-    const v = valorBR(iVal.value);
-    return tk ? { tipo: "pix", chave: tk.chave, tipoChave: tk.tipo, nome: iNome.value.trim().slice(0, 60), cidade: iCid.value.trim().slice(0, 40), valor: v > 0 && v < 1e6 ? Math.round(v * 100) / 100 : null, descricao: iDesc.value.trim().slice(0, 60) } : null;
-  };
-  const tipo = elm("small", "px-tipo"); lChave.appendChild(tipo);
-  const valorErrado = () => !!iVal.value.trim() && !(valorBR(iVal.value) > 0 && valorBR(iVal.value) < 1e6);
-  const aviVal = elm("small", "px-tipo erro"); lVal.appendChild(aviVal);
-  const pintarPrevia = () => { const c = lerCartao(); tipo.textContent = c ? `Tipo da chave: ${c.tipoChave}${dicaChave(tipoChavePix(iChave.value))}` : ""; aviVal.textContent = valorErrado() ? "Escreva só o valor, por exemplo 50,00." : ""; prev.replaceChildren(c ? cartaoPix(c, true) : elm("p", "px-vazio", "Digite uma chave Pix válida para ver o cartão.")); };
-  [iChave, iNome, iCid, iVal, iDesc].forEach((i) => i.addEventListener("input", pintarPrevia));
-  const enviar = elm("button", "pv-btn pri"); enviar.type = "button"; enviar.append(usar("enviar", "i s"), document.createTextNode("Enviar cartão de Pix"));
-  enviar.addEventListener("click", async () => {
-    const c = lerCartao();
-    if (!c) { toast("Confira a chave Pix: e-mail, celular com DDD, CPF, CNPJ ou chave aleatória."); iChave.focus(); return; }
-    if (c.nome.length < 3) { toast("Escreva o nome de quem recebe, como aparece no banco."); iNome.focus(); return; }
-    if (valorErrado()) { toast("Confira o valor: escreva só os números, por exemplo 50,00."); iVal.focus(); return; }
-    if (fingeHelpFloripa(c)) { toast("Cartão de Pix é para receber em seu nome. Cobranças do Help Floripa não passam pelo chat."); iNome.focus(); return; }
-    enviar.disabled = true;
-    try {
-      await semPrender(publicarMensagem(conv, { remetenteId: eu.uid, texto: "", criadoEm: fb.serverTimestamp(), tipoArquivo: "cartao", cartao: c }), 2500);
-      fb.setDoc(fb.doc(fb.db, "usuarios", eu.uid), { pix: { chave: c.chave, nome: c.nome, cidade: c.cidade } }, { merge: true }).catch(() => {});
-      fechar();
-    } catch (e) { console.error(e); enviar.disabled = false; toast(e?.code === "limite-diario" ? e.message : "Não foi possível enviar agora."); }
-  });
-  corpo.append(lChave, lNome, lCid, lVal, lDesc, prev, enviar);
-  pintarPrevia();
+// A chave guardada na conta: undefined = ainda não li, null = não tem. "Não tem" só vale quando veio do servidor.
+let pixConta, pixCerto = false;
+function guardarPixLido(s) {
+  const p = s?.data?.()?.pix, tem = !!(p && typeof p === "object" && p.chave);
+  pixConta = tem ? p : null;
+  if (!s?.metadata?.fromCache) pixCerto = true;
 }
-// Configurações de pagamento (⋯ da conversa): a chave Pix guardada na conta (usuarios.pix), usada no cartão de Pix.
-async function abrirConfigPagamento() {
-  const { corpo, fechar } = abrirGaveta("Configurações de pagamento");
-  let salvo = {};
-  try { salvo = (await fb.getDoc(fb.doc(fb.db, "usuarios", eu.uid))).data()?.pix || {}; } catch {}
+async function lerPix() {
+  const s = await comPrazo(fb.getDoc(fb.doc(fb.db, "usuarios", eu.uid)), 8000);
+  guardarPixLido(s);
+  return pixConta;
+}
+// Uma janela só para o Pix. conv: a conversa em que o cartão vai (sem ela = Configurações, só a chave).
+//   sem chave → convite "Criar meu cartão de Pix" → formulário → (conversa) valor e enviar | (configurações) a chave
+// Antes a janela esperava o servidor responder para desenhar: com internet lenta abria vazia, só com o título.
+const abrirCartaoPix = () => { if (ativa) abrirPix(ativa.id); };
+const abrirConfigPagamento = () => abrirPix("");
+function abrirPix(conv) {
+  const { corpo, fechar } = abrirGaveta(conv ? "Cartão de Pix" : "Chave Pix");
+  let tela = "";
+  const aqui = () => corpo.isConnected;
+  const mostrar = (nome, ...els) => { tela = nome; corpo.replaceChildren(...els); corpo.scrollTop = 0; corpo.closest(".pv-gaveta")?.focus({ preventScroll: true }); }; // o foco estava num botão que saiu: sem isto o Esc não fechava
+  const botao = (rot, ic, fn, cls = "") => { const b = elm("button", "pv-btn" + cls); b.type = "button"; b.append(usar(ic, "i s"), document.createTextNode(rot)); b.addEventListener("click", fn); return b; };
   const campo = (rot, attrs, dica) => {
     const l = elm("label", "px-campo"); l.appendChild(elm("span", null, rot));
     const i = document.createElement("input"); Object.assign(i, attrs); l.appendChild(i);
     if (dica) l.appendChild(elm("small", null, dica));
-    return [l, i];
+    const avi = elm("small", "px-tipo"); l.appendChild(avi);
+    return [l, i, avi];
   };
-  const intro = elm("p", "px-aviso", "Sua chave Pix fica guardada na sua conta e já vem preenchida quando você manda um cartão de Pix (clipe → Pix). Só aparece para quem recebe o cartão.");
-  const [lChave, iChave] = campo("Sua chave Pix", { value: salvo.chave || "", placeholder: "E-mail, celular, CPF, CNPJ ou chave aleatória", maxLength: 77, autocapitalize: "off", spellcheck: false });
-  const [lNome, iNome] = campo("Nome de quem recebe", { value: salvo.nome || meuPerfil.nome || eu.displayName || "", placeholder: "Como aparece no banco", maxLength: 60 }, "Use o mesmo nome que o banco mostra, para o cliente conferir antes de pagar.");
-  const [lCid, iCid] = campo("Cidade", { value: salvo.cidade || String(meuPerfil.cidade || "").split("/")[0] || "", placeholder: "Florianópolis", maxLength: 40 });
-  const tipo = elm("small", "px-tipo");
-  const mostrarTipo = () => { const tk = tipoChavePix(iChave.value); tipo.textContent = !iChave.value.trim() ? "" : tk ? `Tipo da chave: ${tk.tipo}${dicaChave(tk)}` : "Chave inválida: confira e-mail, celular com DDD, CPF, CNPJ ou chave aleatória."; tipo.classList.toggle("erro", !!iChave.value.trim() && !tk); };
-  iChave.addEventListener("input", mostrarTipo); lChave.appendChild(tipo); mostrarTipo();
-  const salvar = elm("button", "pv-btn pri"); salvar.type = "button"; salvar.append(usar("check", "i s"), document.createTextNode("Salvar"));
-  salvar.addEventListener("click", async () => {
-    const tk = tipoChavePix(iChave.value);
-    if (!tk) { toast("Confira a chave Pix: e-mail, celular com DDD, CPF, CNPJ ou chave aleatória."); iChave.focus(); return; }
-    if (iNome.value.trim().length < 3) { toast("Escreva o nome de quem recebe, como aparece no banco."); iNome.focus(); return; }
-    salvar.disabled = true;
-    try { await semPrender(fb.setDoc(fb.doc(fb.db, "usuarios", eu.uid), { pix: { chave: tk.chave, nome: iNome.value.trim().slice(0, 60), cidade: iCid.value.trim().slice(0, 40) } }, { merge: true }), 2500); toast("Chave Pix salva"); fechar(); }
-    catch { salvar.disabled = false; toast("Não foi possível salvar agora."); }
-  });
-  const btns = [salvar];
-  if (ativa) { const env = elm("button", "pv-btn"); env.type = "button"; env.append(usar("pix", "i s"), document.createTextNode("Mandar um cartão de Pix nesta conversa")); env.addEventListener("click", () => { fechar(); setTimeout(abrirCartaoPix, 0); }); btns.push(env); }
-  if (salvo.chave) {
-    const rem = elm("button", "pv-btn perigo"); rem.type = "button"; rem.append(usar("lixo", "i s"), document.createTextNode("Remover a chave salva"));
-    rem.addEventListener("click", async () => { try { await semPrender(fb.setDoc(fb.doc(fb.db, "usuarios", eu.uid), { pix: fb.deleteField() }, { merge: true }), 2500); toast("Chave removida"); fechar(); } catch { toast("Não foi possível remover agora."); } });
-    btns.push(rem);
+  const convite = (tit, txt, ...btns) => { const d = elm("div", "px-convite"); const ic = elm("span", "px-ic"); ic.appendChild(usar("pix", "i")); d.append(ic, elm("b", null, tit), elm("p", null, txt)); return [d, ...btns]; };
+  const linhaChave = () => {
+    const d = elm("div", "px-minha"), ic = elm("span", "px-ic"), t = elm("div"); ic.appendChild(usar("pix", "i"));
+    t.append(elm("small", null, tipoChavePix(pixConta.chave)?.tipo || "Chave Pix"), elm("b", null, pixConta.chave), elm("span", null, [pixConta.nome, pixConta.cidade].filter(Boolean).join(" · ")));
+    const alt = elm("button", "px-alterar", "Alterar"); alt.type = "button"; alt.addEventListener("click", () => telaForm());
+    d.append(ic, t, alt);
+    return d;
+  };
+
+  const telaLendo = () => { const a = elm("div", "px-lendo"); a.setAttribute("role", "status"); a.setAttribute("aria-label", "Carregando a sua chave Pix"); a.append(elm("i"), elm("i"), elm("i")); mostrar("lendo", a); };
+  const telaErro = () => mostrar("erro", ...convite("Não deu para ler a sua chave agora", "Confira a internet e tente de novo. Se preferir, escreva a chave.",
+    botao("Tentar de novo", "relogio", () => { telaLendo(); carregar(); }, " pri"), botao("Escrever a chave", "lapis", () => telaForm())));
+  const telaConvite = () => mostrar("convite", ...convite("Você ainda não tem um cartão de Pix",
+    "Cadastre a sua chave uma vez. Depois é só colocar o valor e enviar: a pessoa copia o código ou lê o QR Code no app do banco.",
+    botao("Criar meu cartão de Pix", "mais-sinal", () => telaForm(), " pri")));
+  function telaForm() {
+    const p = pixConta || {}, novo = !p.chave;
+    const [lC, iC, aC] = campo("Sua chave Pix", { value: p.chave || "", placeholder: "E-mail, celular, CPF, CNPJ ou aleatória", maxLength: 77, autocapitalize: "off", spellcheck: false, autocomplete: "off" });
+    const [lN, iN] = campo("Nome de quem recebe", { value: p.nome || meuPerfil?.nome || eu.displayName || "", placeholder: "Como aparece no banco", maxLength: 60 }, "Igual ao do banco, para a pessoa conferir antes de pagar.");
+    const [lD, iD] = campo("Cidade", { value: p.cidade || String(meuPerfil?.cidade || "").split("/")[0] || "", placeholder: "Florianópolis", maxLength: 40 });
+    const pintar = () => { const t = iC.value.trim(), tk = tipoChavePix(t); aC.textContent = !t ? "" : tk ? `Tipo da chave: ${tk.tipo}${dicaChave(tk)}` : "Chave inválida: confira e-mail, celular com DDD, CPF, CNPJ ou chave aleatória."; aC.classList.toggle("erro", !!t && !tk); };
+    iC.addEventListener("input", pintar); pintar();
+    const salvar = botao(conv ? "Salvar e continuar" : "Salvar", "check", async () => {
+      const tk = tipoChavePix(iC.value), nome = iN.value.trim().slice(0, 60), cidade = iD.value.trim().slice(0, 40);
+      if (!tk) { toast("Confira a chave Pix: e-mail, celular com DDD, CPF, CNPJ ou chave aleatória."); iC.focus(); return; }
+      if (nome.length < 3) { toast("Escreva o nome de quem recebe, como aparece no banco."); iN.focus(); return; }
+      if (fingeHelpFloripa({ chave: tk.chave, nome })) { toast("Cartão de Pix é para receber em seu nome. Cobranças do Help Floripa não passam pelo chat."); iN.focus(); return; }
+      const pix = { chave: tk.chave, nome, cidade };
+      salvar.disabled = true;
+      try { await semPrender(fb.setDoc(fb.doc(fb.db, "usuarios", eu.uid), { pix }, { merge: true }), 2500); }
+      catch (e) { console.error(e); salvar.disabled = false; toast("Não foi possível salvar agora."); return; }
+      pixConta = pix; pixCerto = true;
+      if (!aqui()) return;
+      toast("Chave Pix salva");
+      telaPronta();
+    }, " pri");
+    const btns = [salvar];
+    if (!novo) {
+      btns.push(botao("Remover a chave salva", "lixo", async () => {
+        if (!(await confirmarHF({ titulo: "Remover a chave Pix?", texto: "Ela sai da sua conta. Os cartões que você já enviou continuam nas conversas.", ok: "Remover", icone: "lixo" }))) return;
+        try { await semPrender(fb.setDoc(fb.doc(fb.db, "usuarios", eu.uid), { pix: fb.deleteField() }, { merge: true }), 2500); }
+        catch { toast("Não foi possível remover agora."); return; }
+        pixConta = null; pixCerto = true; toast("Chave removida"); if (aqui()) telaConvite();
+      }, " perigo"));
+    }
+    mostrar("form", lC, lN, lD, ...btns, elm("p", "px-aviso", "Fica guardada na sua conta e só aparece para quem recebe o cartão. O dinheiro vai direto para você: o Help Floripa não intermedia pagamentos."));
+    if (novo) iC.focus({ preventScroll: true });
   }
-  corpo.append(intro, lChave, lNome, lCid, ...btns, elm("p", "px-aviso", "O Help Floripa não intermedia pagamentos entre clientes e negócios: o dinheiro vai direto para a sua conta."));
+  function telaEnviar() {
+    const [lV, iV, aV] = campo("Valor", { inputMode: "decimal", placeholder: "0,00", maxLength: 12, autocomplete: "off" });
+    lV.classList.add("px-valor");
+    const [lR, iR] = campo("Referente a (opcional)", { placeholder: "Ex.: conserto do chuveiro", maxLength: 60, autocomplete: "off" });
+    const errado = () => !!iV.value.trim() && !(valorBR(iV.value) > 0 && valorBR(iV.value) < 1e6);
+    const pintar = () => { const v = valorBR(iV.value); aV.classList.toggle("erro", errado()); aV.textContent = !iV.value.trim() ? "Em branco, quem paga digita o valor no banco." : errado() ? "Escreva só o valor, por exemplo 50,00." : `A pessoa vai ver ${reaisPix(Math.round(v * 100) / 100)}`; };
+    iV.addEventListener("input", pintar); pintar();
+    const enviar = botao("Enviar cartão de Pix", "enviar", async () => {
+      const tk = tipoChavePix(pixConta?.chave);
+      if (!tk) { telaForm(); return; }
+      if (errado()) { toast("Confira o valor: escreva só os números, por exemplo 50,00."); iV.focus(); return; }
+      const v = valorBR(iV.value);
+      const c = { tipo: "pix", chave: tk.chave, tipoChave: tk.tipo, nome: String(pixConta.nome || "").slice(0, 60), cidade: String(pixConta.cidade || "").slice(0, 40), valor: v > 0 ? Math.round(v * 100) / 100 : null, descricao: iR.value.trim().slice(0, 60) };
+      if (fingeHelpFloripa(c)) { toast("Cartão de Pix é para receber em seu nome. Cobranças do Help Floripa não passam pelo chat."); return; }
+      enviar.disabled = true;
+      try { await semPrender(publicarMensagem(conv, { remetenteId: eu.uid, texto: "", criadoEm: fb.serverTimestamp(), tipoArquivo: "cartao", cartao: c }), 2500); fechar(); }
+      catch (e) { console.error(e); enviar.disabled = false; toast(e?.code === "limite-diario" ? e.message : "Não foi possível enviar agora."); }
+    }, " pri");
+    mostrar("enviar", linhaChave(), lV, lR, enviar);
+  }
+  // Tem chave que ainda vale: cobrar (ou, nas Configurações, ver a chave). Chave antiga que hoje não passa na conferência: arrumar.
+  function telaPronta() {
+    if (!pixConta) return telaConvite();
+    if (!tipoChavePix(pixConta.chave) || String(pixConta.nome || "").trim().length < 3) return telaForm();
+    if (conv) return telaEnviar();
+    mostrar("chave", linhaChave(), elm("p", "px-aviso", "Para cobrar: na conversa, toque no clipe → Pix, coloque o valor e envie."));
+  }
+  async function carregar() {
+    const antes = JSON.stringify(pixConta || null);
+    try { await lerPix(); } catch (e) { console.warn("Pix não lido:", e?.code || e); if (aqui() && tela === "lendo") telaErro(); return; }
+    if (!aqui()) return;
+    if (tela === "lendo") telaPronta();
+    else if (JSON.stringify(pixConta || null) !== antes) { // mudou em outro aparelho
+      if (tela === "enviar" && pixConta) corpo.querySelector(".px-minha")?.replaceWith(linhaChave());
+      else if (tela !== "form") telaPronta();
+    }
+  }
+  if (pixConta || pixCerto) telaPronta(); else telaLendo();
+  carregar();
 }
 // Gaveta de confirmação: mostra o cartão como vai chegar e envia com um toque.
 function confirmarEnvioLocal(titulo, cartao, rotuloBotao) {
@@ -4199,6 +4266,7 @@ function cartaoLocalVivo(c, minha) {
   const acoes = elm("div", "lc-acoes");
   const ver = elm("button"); ver.type = "button"; ver.append(usar("local", "i s"), document.createTextNode("Ver ao vivo"));
   acoes.appendChild(ver);
+  const rotVer = (t) => { if (ver.lastChild.data !== t) ver.lastChild.data = t; };
   let parar = null;
   if (minha) { parar = elm("button", "lv-parar"); parar.type = "button"; parar.append(usar("fechar", "i s"), document.createTextNode("Parar")); acoes.appendChild(parar); }
   box.append(mapaBox, tx, acoes);
@@ -4209,7 +4277,7 @@ function cartaoLocalVivo(c, minha) {
     const fim = vivoEncerrado(d);
     box.classList.toggle("acabou", fim);
     sub.textContent = vivoRestante(d);
-    if (fim) { tit.textContent = minha ? "Você parou de compartilhar" : "Localização em tempo real encerrada"; if (parar) parar.hidden = true; }
+    if (fim) { tit.textContent = minha ? "Você parou de compartilhar" : "Localização em tempo real encerrada"; if (parar) parar.hidden = true; rotVer("Ver o último lugar"); }
     mapaBox.replaceChildren(mapaEstatico(d.lat, d.lng, 16));
   };
   if (id) {
@@ -4341,9 +4409,9 @@ function cartaoPresente(c, minha) {
 async function usarMeuEndereco() {
   const conv = ativa?.id;
   try {
-    const e = (await fb.getDoc(fb.doc(fb.db, "usuarios", eu.uid))).data()?.endereco;
-    if (!e?.rua && !e?.bairro) { toast("Você ainda não salvou um endereço. Cadastre em Configurações > Endereço."); return; }
+    const e = (await comPrazo(fb.getDoc(fb.doc(fb.db, "usuarios", eu.uid)), 10000)).data()?.endereco;
     if (!conv || ativa?.id !== conv) return;
+    if (!e?.rua && !e?.bairro) { abrirOpcoes("Você ainda não tem um endereço salvo", [{ rotulo: "Cadastrar meu endereço", sub: "Fica guardado na sua conta", icone: "casa", cor: "#f59e0b", acao: () => irParaTopo("configuracoes.html#endereco") }]); return; }
     const cidadeUf = /\/[A-Z]{2}$/.test(String(e.cidade || "").trim()) ? e.cidade : [e.cidade, e.uf].filter(Boolean).join("/"); // cadastro antigo já tem a UF junto
     const rua = [[e.rua, e.numero].filter(Boolean).join(", "), e.complemento].filter(Boolean).join(" · ");
     const cartao = { tipo: "endereco", endereco: [rua, e.bairro].filter(Boolean).join(" · ").slice(0, 200), linha2: [cidadeUf, e.cep ? `CEP ${String(e.cep).replace(/^(\d{5})(\d{3})$/, "$1-$2")}` : "", e.referencia ? `Ref.: ${e.referencia}` : ""].filter(Boolean).join(" · ").slice(0, 120) };
@@ -6253,27 +6321,15 @@ $("rrTexto").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.pre
 // Na conversa: escolhe uma resposta e ela vai para o campo de texto (a pessoa ainda pode editar).
 function abrirRespostasRapidas() {
   const lista = lerRespostas();
-  const menu = $("menuMsg");
-  menu.replaceChildren();
-  const item = (rotulo, ic, acao) => {
-    const b = document.createElement("button"); b.type = "button"; b.setAttribute("role", "menuitem");
-    b.append(icone(ic, "i"), document.createTextNode(rotulo));
-    b.addEventListener("click", () => { fecharMenu(); acao(); });
-    menu.appendChild(b);
-  };
-  lista.forEach((t) => item(t.length > 60 ? t.slice(0, 58) + "…" : t, "responder", () => {
-    const campo = $("texto");
-    campo.value = campo.value ? campo.value.trimEnd() + " " + t : t;
-    campo.dispatchEvent(new Event("input", { bubbles: true }));
-    campo.focus();
-  }));
-  if (lista.length) menu.appendChild(document.createElement("hr"));
-  item(lista.length ? "Gerenciar respostas" : "Criar respostas rápidas", "config", () => { abrirPainel("painelConfig"); abrirPagConfig("conversas"); if ($("rrBox").hidden) $("btnRespostas").click(); setTimeout(() => $("rrBox").scrollIntoView({ block: "center" }), 250); });
-  menu.hidden = false;
-  const r = $("btnMenuConversa").getBoundingClientRect();
-  const mr = menu.getBoundingClientRect();
-  menu.style.left = Math.max(8, r.right - mr.width) + "px";
-  menu.style.top = (r.bottom + 4) + "px";
+  abrirOpcoes("Respostas rápidas", [
+    ...lista.map((t) => ({ rotulo: t, icone: "responder", acao: () => {
+      const campo = $("texto");
+      campo.value = campo.value ? campo.value.trimEnd() + " " + t : t;
+      campo.dispatchEvent(new Event("input", { bubbles: true }));
+      campo.focus();
+    } })),
+    { rotulo: lista.length ? "Gerenciar respostas" : "Criar respostas rápidas", sub: lista.length ? "" : "Textos prontos, como \"Já estou a caminho\"", icone: "config", acao: () => { abrirPainel("painelConfig"); abrirPagConfig("conversas"); if ($("rrBox").hidden) $("btnRespostas").click(); setTimeout(() => $("rrBox").scrollIntoView({ block: "center" }), 250); } }
+  ]);
 }
 
 // Contas bloqueadas: lista com desbloquear.
