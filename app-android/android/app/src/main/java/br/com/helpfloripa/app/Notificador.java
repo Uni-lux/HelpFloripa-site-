@@ -54,6 +54,7 @@ public final class Notificador {
     private Notificador() {}
 
     static void criarCanais(Context ctx) {
+        if (pastaFotos == null) pastaFotos = new java.io.File(ctx.getCacheDir(), "fotos-notif");
         if (Build.VERSION.SDK_INT < 26) return;
         NotificationManager nm = ctx.getSystemService(NotificationManager.class);
         if (nm == null) return;
@@ -84,7 +85,25 @@ public final class Notificador {
 
     // ---------- foto ----------
     /** Foto redonda de quem mandou (só do Storage do site); sem foto, as iniciais num círculo em degradê ciano. */
+    // Fotos já baixadas (memória + pasta do cache do app): a notificação não espera a internet de novo.
+    private static final android.util.LruCache<String, Bitmap> memFotos = new android.util.LruCache<>(40);
+    static volatile java.io.File pastaFotos;
+    private static java.io.File arqFoto(String url) {
+        if (pastaFotos == null) return null;
+        return new java.io.File(pastaFotos, Integer.toHexString(url.hashCode()) + "_" + url.length() + ".png");
+    }
+    /** Só o que já está guardado (sem internet); null se ainda não foi baixada. */
+    static Bitmap fotoGuardada(String url) {
+        if (url == null || url.isEmpty()) return null;
+        Bitmap b = memFotos.get(url);
+        if (b != null) return b;
+        java.io.File f = arqFoto(url);
+        if (f != null && f.exists()) { b = BitmapFactory.decodeFile(f.getPath()); if (b != null) memFotos.put(url, b); }
+        return b;
+    }
     static Bitmap foto(String url, String nome) {
+        Bitmap g = fotoGuardada(url);
+        if (g != null) return g;
         Bitmap b = null;
         if (url != null && url.startsWith("https://firebasestorage.googleapis.com/")) {
             HttpURLConnection c = null;
@@ -100,7 +119,14 @@ public final class Notificador {
             } catch (Exception ignored) {
             } finally { if (c != null) c.disconnect(); }
         }
-        return b != null ? redonda(b) : iniciais(nome);
+        if (b == null) return iniciais(nome);
+        Bitmap r = redonda(b);
+        memFotos.put(url, r);
+        try {
+            java.io.File f = arqFoto(url);
+            if (f != null) { f.getParentFile().mkdirs(); try (java.io.FileOutputStream o = new java.io.FileOutputStream(f)) { r.compress(Bitmap.CompressFormat.PNG, 100, o); } }
+        } catch (Exception ignored) {}
+        return r;
     }
 
     static Bitmap redonda(Bitmap src) {
@@ -266,7 +292,19 @@ public final class Notificador {
         String id = d.get("chamada"), conv = d.get("conversa");
         boolean video = "video".equals(d.get("modo"));
         String nome = nomeDaLigacao(d);
-        Bitmap bmp = foto(d.get("foto"), nome);
+        // A ligação aparece NA HORA: com a foto guardada ou as iniciais; a foto nova entra logo depois, sem tocar de novo.
+        Bitmap guardada = fotoGuardada(d.get("foto"));
+        Bitmap bmp = guardada != null ? guardada : iniciais(nome);
+        if (guardada == null && d.get("foto") != null && !d.get("foto").isEmpty() && !"1".equals(d.get("_semFoto"))) {
+            final Map<String, String> copia = new HashMap<>(d);
+            new Thread(() -> {
+                foto(copia.get("foto"), nome); // baixa e guarda
+                if (fotoGuardada(copia.get("foto")) == null) return; // não baixou: fica com as iniciais
+                if (!ativa(ctx, "chamada-" + copia.get("chamada"))) return;
+                copia.put("_semFoto", "1"); copia.put("_atualizar", "1");
+                chamada(ctx, copia);
+            }).start();
+        }
         Person quem = new Person.Builder().setName(nome).setKey(valor(d.get("de"), id)).setIcon(IconCompat.createWithBitmap(bmp)).setImportant(true).build();
         String tag = "chamada-" + id;
         int cod = id(tag);
@@ -297,9 +335,19 @@ public final class Notificador {
             .setContentIntent(tela)
             .addPerson(quem)
             .setStyle(NotificationCompat.CallStyle.forIncomingCall(quem, recusar, atender).setIsVideo(video));
+        if ("1".equals(d.get("_atualizar"))) b.setOnlyAlertOnce(true); // só trocou a foto: não recomeça o toque
         Notification n = b.build();
         n.flags |= Notification.FLAG_INSISTENT; // o toque repete até atender, recusar ou a ligação parar
         mostrar(ctx, tag, n);
+    }
+
+    /** A notificação com esta marca ainda está na tela (não recoloca uma ligação que já acabou). */
+    static boolean ativa(Context ctx, String tag) {
+        try {
+            NotificationManager nm = ctx.getSystemService(NotificationManager.class);
+            for (android.service.notification.StatusBarNotification n : nm.getActiveNotifications()) if (tag.equals(n.getTag())) return true;
+        } catch (Exception ignored) {}
+        return false;
     }
 
     static void fimDaChamada(Context ctx, Map<String, String> d) {

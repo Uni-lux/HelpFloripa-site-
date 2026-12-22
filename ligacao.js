@@ -31,7 +31,7 @@ const esperarAuth = () => new Promise((ok) => {
   const { onAuthStateChanged } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js");
   const u = await new Promise((ok) => { const p = onAuthStateChanged(auth, (x) => { p(); ok(x); }); });
   if (!u) { location.replace("login.html?continuar=" + encodeURIComponent("mensagens.html" + (CONV ? "?conversa=" + CONV : ""))); return; }
-  const m = await import("./chamadas.js?v=26");
+  const m = await import("./chamadas.js?v=27");
   let r = "erro";
   for (let i = 0; i < 3 && r === "erro"; i++) { r = await m.atenderPorId(ID); if (r === "erro") await new Promise((ok) => setTimeout(ok, 1200)); }
   if (r === "terminou") terminou("A chamada já terminou", "Abrindo a conversa…");

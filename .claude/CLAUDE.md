@@ -4047,6 +4047,12 @@ chat da equipe).
   (a EmLigacaoActivity é singleTask e ainda estava fechando): `onNewIntent`/`recreate` com a ligação nova e o fim só fecha
   a tela se a ligação é a dela (`fechando` evita fechar várias vezes); o toque da tela de chamada (`tocarToque`) respeita o
   "Não perturbe" (só alarmes/silêncio = sem som nem vibração).
+- **4ª varredura das ligações (22/12/2026, PR depois do #324, só APK novo + site):** a notificação de ligação baixava a
+  foto ANTES de aparecer (até 8 s com internet ruim): agora aparece na hora com a foto guardada ou as iniciais e a foto entra
+  depois sem recomeçar o toque (`fotoGuardada`, cache em memória + `cacheDir/fotos-notif`, `_atualizar` →
+  `setOnlyAlertOnce`, `ativa(ctx, tag)` não recoloca ligação que acabou). Com o app aberto, o site esperava o nome de quem
+  liga até 2,5 s antes de mandar a tela tocar: agora no máximo 0,6 s e a ChamadaActivity lê o nome/foto pelo Firebase do
+  app se veio sem.
 **PARA O PRÓXIMO CHAT (20/12/2026, fim do chat):** PR #315 (teclado, "lida" verde, gravação de áudio) mesclado; PR #316
 (login "Help Floripa" + links para os atalhos do Google) aberto. **Próximo (uma coisa de cada vez, pedido dele): aba Chamadas**
 (mensagens-app.js). Causas: `renderizarChamadas` grava `gravarCfgCham({ visto: Date.now() })` a CADA desenho (tocar em
