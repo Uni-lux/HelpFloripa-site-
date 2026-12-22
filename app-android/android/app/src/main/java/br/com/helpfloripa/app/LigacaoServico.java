@@ -35,14 +35,17 @@ public class LigacaoServico extends Service {
     static boolean ligar(Context ctx, String nome, String foto, boolean video, long desde, String situacao) {
         Intent i = new Intent(ctx, LigacaoServico.class)
             .putExtra("nome", nome).putExtra("foto", foto).putExtra("video", video)
-            .putExtra("desde", desde).putExtra("situacao", situacao);
+            .putExtra("desde", desde).putExtra("situacao", situacao).putExtra("geracao", geracao);
         try { ContextCompat.startForegroundService(ctx, i); return true; }
         catch (Exception e) { return false; } // app no fundo sem poder abrir o serviço (Android 12+): fica sem a notificação
     }
 
     private static volatile boolean ativo;
+    /** Muda a cada desligar: um pedido de ligar que chegou atrasado (ligação já acabou) não recoloca a notificação. */
+    private static volatile int geracao;
     static void desligar(Context ctx) {
         ativo = false;
+        geracao++;
         try { ctx.stopService(new Intent(ctx, LigacaoServico.class)); } catch (Exception ignored) {}
         // A foto que ainda estava baixando não pode recolocar a notificação depois do fim (ficava presa, sem dar para tirar).
         try { NotificationManager nm = ctx.getSystemService(NotificationManager.class); if (nm != null) nm.cancel(ID); } catch (Exception ignored) {}
@@ -66,6 +69,9 @@ public class LigacaoServico extends Service {
         final String situacao = Notificador.valor(intent.getStringExtra("situacao"), "");
         Bitmap bmp = foto != null && foto.equals(urlGuardada) && fotoGuardada != null ? fotoGuardada : Notificador.iniciais(nome);
         if (!mostrarNaFrente(montar(nome, bmp, video, desde, situacao), video)) { pararAqui(); return START_NOT_STICKY; }
+        // O pedido chegou depois do fim da ligação (ligar e desligar quase juntos): o Android exige o startForeground acima,
+        // mas a notificação sai logo em seguida (antes ficava presa "em ligação" depois de desligar).
+        if (intent.getIntExtra("geracao", geracao) != geracao) { pararAqui(); return START_NOT_STICKY; }
         ativo = true;
         // A foto chega depois (internet), sem segurar a notificação.
         if (foto != null && !foto.isEmpty() && !foto.equals(urlGuardada)) {

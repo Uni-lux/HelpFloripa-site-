@@ -4146,6 +4146,9 @@ chat da equipe).
   notificação): botão de início/trocar de app (`onUserLeaveHint`) e fechada pelo sistema (`onDestroy` sem o `sair`) agora
   põem a notificação tocando e param o toque da tela (antes tocava sem tela nem como atender); ChamadaActivity com
   `configChanges` (girar o celular recriava a tela e começava o toque de novo).
+- **Última varredura das ligações (22/12/2026, mesmo PR #334):** pedido de "ligar" a notificação "Em ligação" que chega
+  DEPOIS do desligar (ligar e desligar quase juntos, ex.: conectou e caiu) recolocava a notificação presa: `LigacaoServico`
+  leva `geracao` (muda a cada desligar) e o pedido velho faz o startForeground exigido e sai na hora.
 **PARA O PRÓXIMO CHAT (20/12/2026, fim do chat):** PR #315 (teclado, "lida" verde, gravação de áudio) mesclado; PR #316
 (login "Help Floripa" + links para os atalhos do Google) aberto. **Próximo (uma coisa de cada vez, pedido dele): aba Chamadas**
 (mensagens-app.js). Causas: `renderizarChamadas` grava `gravarCfgCham({ visto: Date.now() })` a CADA desenho (tocar em
