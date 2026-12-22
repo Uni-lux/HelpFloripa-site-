@@ -1,6 +1,6 @@
 # Regras do Firestore — publicação
 
-> **Para publicar (22/12/2026, varredura das regras, item 1: conversa do chat; 9 partes, 1296 testes).** Só regras, sem função
+> **Para publicar (22/12/2026, varredura das regras, item 1: conversa do chat, e a solicitação recusada que pode ser aceita depois, #358; 9 partes, 1299 testes).** Só regras, sem função
 > nem índice. No Cloud Shell, depois de mesclar o PR: `cd ~/hf && git fetch origin && git reset --hard origin/main`, e então
 > `npx firebase-tools@latest deploy --only firestore:rules --project helpfloripa-61e0d`.
 

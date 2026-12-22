@@ -11,7 +11,7 @@ import { valorBR } from "./valor-br.js?v=1"; // vírgula ou ponto nos centavos
 import { confirmarHF } from "./confirmar.js?v=17";
 import { respostaDoPerfil } from "./servidor.js?v=8";
 import { relogioDe } from "./fuso.js?v=1";
-import { garantirConversa } from "./conversa-acesso.js?v=2";
+import { garantirConversa } from "./conversa-acesso.js?v=5";
 import { buscarNoServidor } from "./busca.js?v=1";
 import { fotoSegura, conferirEmail, emailPendente, mostrarAvisoEmail, MSG_EMAIL } from "./seguranca.js?v=8";
 import { estrelas, pintarEstrelas, lerResumo, lerResumos, abrirDetalhamento, media, avaliarNegocio } from "./avaliacoes.js?v=34";
@@ -312,7 +312,7 @@ export async function prepararConversa(fbx, euX, uid, cartao) {
     // Cria a conversa (vira solicitação se a pessoa escolheu assim; negócio aberto fala direto).
     // Conversa que já existe: o assunto só muda quando o cartão for ENVIADO (mensagens-app.js). Antes, abrir e desistir já
     // mandava a conversa da outra pessoa para a aba Negócios.
-    await garantirConversa(fbx, euX.uid, uid, { contexto });
+    await garantirConversa(fbx, euX.uid, uid, { contexto, soAbrir: true });
     if (cartao) { try { sessionStorage.setItem("hf-cartao-pendente", JSON.stringify({ conversaId: id, cartao, contexto })); } catch {} }
     const url = `mensagens.html?conversa=${encodeURIComponent(id)}`;
     // Nas páginas do site a conversa abre na gaveta de mensagens (sem sair da página).

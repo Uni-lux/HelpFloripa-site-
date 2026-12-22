@@ -29,10 +29,10 @@ function aE() {
 return g() && G() == 'dono';
 }
 function V(i) {
-let w = /databases/$(database)/documents/sancoes/$(i);
-return exists(w)
-&& (get(w).data.tipo == 'banimento'
-|| (get(w).data.get('ate', null) is timestamp && get(w).data.ate > request.time));
+let x = /databases/$(database)/documents/sancoes/$(i);
+return exists(x)
+&& (get(x).data.tipo == 'banimento'
+|| (get(x).data.get('ate', null) is timestamp && get(x).data.ate > request.time));
 }
 function a5(i, aF) {
 let C = Dq('programa_banidos', i + '_' + aF);
@@ -94,9 +94,9 @@ return o is map && o.keys().hasOnly(['storyId', 'autorId', 'nome'])
 && f(o.get('nome', ''), 80);
 }
 function bU(a) {
-let x = '(' + request.auth.uid + '_(servicos|delivery|lojinha|imoveis|saude|automotivo))';
+let w = '(' + request.auth.uid + '_(servicos|delivery|lojinha|imoveis|saude|automotivo))';
 return (!('negocios' in a) || (a.negocios is list && a.negocios.size() >= 1 && a.negocios.size() <= 4
-&& a.negocios.join(' ').matches('^' + x + '( ' + x + '){0,3}$')))
+&& a.negocios.join(' ').matches('^' + w + '( ' + w + '){0,3}$')))
 && (!('perfil' in a) || (a.perfil is bool && (a.perfil || 'negocios' in a)));
 }
 function bV(o) {
@@ -207,15 +207,15 @@ function ar() {
 return resource.data.get('guardado', false) == true;
 }
 function at(M, c, n) {
-let x = request.resource.data;
-return x.get('guardado', false) == true
+let w = request.resource.data;
+return w.get('guardado', false) == true
 && !ar()
-&& x.keys().hasOnly([n, 'tipo', 'ocultoAte', 'ocultoPelaEquipe', 'guardado'])
-&& x[n] == resource.data[n]
-&& x.get('tipo', null) == resource.data.get('tipo', null)
-&& x.ocultoAte is timestamp && x.ocultoAte > request.time
+&& w.keys().hasOnly([n, 'tipo', 'ocultoAte', 'ocultoPelaEquipe', 'guardado'])
+&& w[n] == resource.data[n]
+&& w.get('tipo', null) == resource.data.get('tipo', null)
+&& w.ocultoAte is timestamp && w.ocultoAte > request.time
 && !exists(aq(M, c))
-&& x.ocultoPelaEquipe == getAfter(aq(M, c)).data.porEquipe;
+&& w.ocultoPelaEquipe == getAfter(aq(M, c)).data.porEquipe;
 }
 function au(M, c) {
 return ar()
@@ -958,13 +958,12 @@ return ('servico' in a)
 }
 function ci() {
 let h = Rq().get('pedido', null);
-let x = Nq().get('pedido', null);
-return h != null && x is map && Uq() != h.de
-&& x.keys().hasOnly(['de', 'status', 'em', 'decididoEm'])
-&& x.de == h.de && x.em == h.em
-&& h.get('status', 'pendente') == 'pendente'
-&& x.status in ['aceito', 'recusado']
-&& x.get('decididoEm', null) == Tq();
+let w = Nq().get('pedido', null);
+return h != null && w is map && Uq() != h.de
+&& w.keys().hasOnly(['de', 'status', 'em', 'decididoEm'])
+&& w.de == h.de && w.em == h.em
+&& (h.get('status', 'pendente') == 'pendente' ? w.status in ['aceito', 'recusado'] : h.status == 'recusado' && w.status == 'aceito')
+&& w.get('decididoEm', null) == Tq();
 }
 function A41() {
 let uL = Uq();
@@ -1114,12 +1113,12 @@ return d.keys().hasOnly(['tipo', 'chave', 'tipoChave', 'nome', 'cidade', 'valor'
 }
 function cs(d) {
 let uL = Uq();
-let w = get(Dq('sos', d.get('id', '-'))).data;
+let x = get(Dq('sos', d.get('id', '-'))).data;
 return d.keys().hasOnly(['tipo', 'id', 'sosTipo', 'nome', 'acao']) && aj(d.id)
-&& d.get('sosTipo', '') == w.tipo && f(d.get('nome', ''), 80)
+&& d.get('sosTipo', '') == x.tipo && f(d.get('nome', ''), 80)
 && (d.get('acao', '') == 'ajudando'
-? w.get('ajudanteId', '') == uL && w.uid == I()
-: !('acao' in d) && w.uid == uL && I() in w.get('avisados', []));
+? x.get('ajudanteId', '') == uL && x.uid == I()
+: !('acao' in d) && x.uid == uL && I() in x.get('avisados', []));
 }
 function ct(d) {
 let uL = Uq();
@@ -2146,10 +2145,10 @@ allow update: if false;
 }
 match /stories/{c} {
 function bA() {
-let w = get(/databases/$(database)/documents/stories/$(c)).data;
-return w.autorId == request.auth.uid
-|| (w.criadoEm > request.time - duration.value(26, 'h') || w.get('destacado', false) == true)
-&& (w.get('publico', 'todos') == 'amigos' ? request.auth.uid in w.lista : !(request.auth.uid in w.get('ocultoPara', [])));
+let x = get(/databases/$(database)/documents/stories/$(c)).data;
+return x.autorId == request.auth.uid
+|| (x.criadoEm > request.time - duration.value(26, 'h') || x.get('destacado', false) == true)
+&& (x.get('publico', 'todos') == 'amigos' ? request.auth.uid in x.lista : !(request.auth.uid in x.get('ocultoPara', [])));
 }
 allow get: if b() && (resource.data.autorId == request.auth.uid || k()
 || ((resource.data.criadoEm > request.time - duration.value(26, 'h')

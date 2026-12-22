@@ -27,7 +27,11 @@ const TIPOS_NEG = ["servicos", "delivery", "lojinha", "imoveis", "saude", "autom
 export const idConversa = (a, b) => [a, b].sort().join("_");
 export const pedidoPendente = (c) => c?.pedido?.status === "pendente";
 // Solicitação que EU recebi e ainda não decidi (fica em "Solicitações", sem aviso nem "visto").
-export const solicitacaoParaMim = (c, uid) => pedidoPendente(c) && c.pedido.de !== uid;
+// Só conta depois da 1ª mensagem (22/12/2026): quem apenas abria o chat já aparecia como "quer conversar com você".
+export const semMensagem = (c) => !c?.ultimaMensagemRemetenteId && !String(c?.ultimaMensagem || "").trim();
+export const solicitacaoParaMim = (c, uid) => pedidoPendente(c) && c.pedido.de !== uid && !semMensagem(c);
+// Vou escrever para quem me mandou uma solicitação que ainda não aceitei: escrever = aceitar.
+export const aceitaAoEscrever = (c, uid) => !!c?.pedido && c.pedido.de !== uid && c.pedido.status !== "aceito";
 // Solicitação que EU mandei (pendente ou recusada).
 export const minhaSolicitacao = (c, uid) => !!c?.pedido && c.pedido.de === uid && c.pedido.status !== "aceito";
 
@@ -77,7 +81,9 @@ export class ConversaFechada extends Error {
 // antes (que não conhecem "pedido") é criada direto. Devolve { id, ref, dados, criada, pedido }.
 // servico {tipo: corrida|sos|pet|achado, id}: conversa de um serviço em andamento entre quem não se conhece (corrida,
 // SOS, pet perdido/achado). Vai direto: as regras conferem no documento do serviço que os dois fazem parte dele.
-export async function garantirConversa(fb, eu, outro, { contexto = null, extra = {}, servico = null } = {}) {
+// soAbrir: a pessoa só abriu o chat. Se a conversa seria uma solicitação, nada é gravado ({ nova: true }): ela nasce junto
+// com a 1ª mensagem (mensagens-app.js criarSeNova). Quem manda na mesma hora (mandarMensagem) não usa.
+export async function garantirConversa(fb, eu, outro, { contexto = null, extra = {}, servico = null, soAbrir = false } = {}) {
   const id = idConversa(eu, outro), ref = fb.doc(fb.db, "conversas", id);
   let d = null;
   // Só "não existe" ou "sem permissão" seguem para criar. Internet ou servidor falhando: avisa, em vez de tratar como nova
@@ -96,6 +102,7 @@ export async function garantirConversa(fb, eu, outro, { contexto = null, extra =
   if (a.via === "fechado") throw new ConversaFechada();
   const base = { participantes: [eu, outro].sort(), ultimaMensagem: "", atualizadoEm: fb.serverTimestamp(), ...(contexto ? { contexto } : {}), ...extra };
   if (a.via === "pedido") {
+    if (soAbrir) return { id, ref, dados: null, criada: false, pedido: true, nova: true };
     try {
       await fb.setDoc(ref, { ...base, pedido: { de: eu, status: "pendente", em: fb.serverTimestamp() } }, { merge: true });
       return { id, ref, dados: base, criada: true, pedido: true };

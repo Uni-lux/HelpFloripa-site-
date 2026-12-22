@@ -26,10 +26,14 @@ await pe.locator("#btnNovaConversa").click(); await pe.waitForTimeout(500);
 await pe.locator("#buscaPessoas").fill("Ana"); await pe.waitForTimeout(1500);
 await pe.locator("#listaPessoas .conv-item", { hasText: "Ana" }).first().click(); await pe.waitForTimeout(1500);
 let cv = (await db.doc(`conversas/${par(U.ana, U.edu)}`).get()).data() || {};
-ok(cv.pedido?.status === "pendente" && cv.pedido.de === U.edu, "conversa nova com desconhecida nasce como solicitação");
-ok(await pe.locator("#avisoPedido").isVisible(), "quem pede vê “Solicitação enviada”");
+ok(!cv.participantes, "só abrir o chat não manda solicitação nenhuma");
+ok(((await pe.locator("#avisoPedidoTx").textContent()) || "").includes("primeira mensagem vai como"), "quem abre vê que a primeira mensagem vai como solicitação");
 await pe.locator("#texto").fill("Oi Ana, vi seu anúncio"); await pe.locator("#btnEnviar").click(); await pe.waitForTimeout(1500);
 ok((await db.collection(`conversas/${par(U.ana, U.edu)}/mensagens`).get()).size === 1, "quem pediu consegue escrever enquanto espera");
+cv = (await db.doc(`conversas/${par(U.ana, U.edu)}`).get()).data() || {};
+ok(cv.pedido?.status === "pendente" && cv.pedido.de === U.edu, "a solicitação nasce com a 1ª mensagem");
+ok(((await pe.locator("#avisoPedidoTx").textContent()) || "").startsWith("Solicitação enviada"), "depois de enviar: “Solicitação enviada”");
+ok(await pe.locator("#msgs .bolha", { hasText: "Oi Ana, vi seu anúncio" }).count() === 1, "a mensagem aparece na conversa que acabou de nascer");
 await pe.screenshot({ path: "saida/sol-edu.png" });
 
 // ---------- 2) "Só quem eu sigo": a Fabi não recebe ----------

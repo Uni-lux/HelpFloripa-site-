@@ -63,6 +63,8 @@ export async function juntarDados(fb, uid, obterPerfil) {
   const nomesNeg = new Map();
   await Promise.all([...new Set(visitasNegocios.map((v) => v.negocioId))].slice(0, 200).map(async (id) => { const n = await um("negocios", id); nomesNeg.set(id, n?.nome || "Perfil de negócio removido"); }));
   visitasNegocios.forEach((v) => { v.negocioNome = nomesNeg.get(v.negocioId) || ""; });
+  // Chat só aberto, sem mensagem: não é conversa.
+  for (let i = conversas.length; i--;) if (!conversas[i].ultimaMensagemRemetenteId && !conversas[i].ultimaMensagem) conversas.splice(i, 1);
   // Mensagens das suas conversas (até 1.000 por conversa).
   for (const c of conversas) {
     c.mensagens = await fb.getDocs(fb.query(fb.collection(fb.db, "conversas", c.id, "mensagens"), fb.orderBy("criadoEm", "asc"), fb.limit(1000))).then((s) => s.docs.map((d) => ({ id: d.id, ...d.data() }))).catch(() => []);

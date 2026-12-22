@@ -18,12 +18,12 @@ return d.keys().hasOnly(['tipo', 'chave', 'tipoChave', 'nome', 'cidade', 'valor'
 }
 function cs(d) {
 let uL = Uq();
-let w = get(Dq('sos', d.get('id', '-'))).data;
+let x = get(Dq('sos', d.get('id', '-'))).data;
 return d.keys().hasOnly(['tipo', 'id', 'sosTipo', 'nome', 'acao']) && aj(d.id)
-&& d.get('sosTipo', '') == w.tipo && f(d.get('nome', ''), 80)
+&& d.get('sosTipo', '') == x.tipo && f(d.get('nome', ''), 80)
 && (d.get('acao', '') == 'ajudando'
-? w.get('ajudanteId', '') == uL && w.uid == I()
-: !('acao' in d) && w.uid == uL && I() in w.get('avisados', []));
+? x.get('ajudanteId', '') == uL && x.uid == I()
+: !('acao' in d) && x.uid == uL && I() in x.get('avisados', []));
 }
 function ct(d) {
 let uL = Uq();

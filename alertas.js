@@ -8,7 +8,7 @@
 // Parâmetros: ?aba=sos|pets|roubos|veiculos, ?sos=novo|ID, ?pet=ID, ?achado=ID, ?ocorrencia=ID, ?consultar=X, #config.
 // =====================================================
 import { gravarNaRede } from "./gravar-rede.js?v=1";
-import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem, montarBarraRede } from "./rede.js?v=227";
+import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem, montarBarraRede } from "./rede.js?v=228";
 import { confirmarHF } from "./confirmar.js?v=17";
 import { minhaPosicao } from "./perto.js?v=3";
 import {
@@ -16,7 +16,7 @@ import {
   ESPECIES, CORES_PET, PORTES, PORTES_ESPECIE, nomePorte, STATUS_PET, rgPet, semelhanca, textoSemelhanca, AVISO_AUTOMATICO, MOSTRAR_A_PARTIR,
   distKm, geohash, vizinhos, RAIOS_ALERTA
 } from "./alertas-base.js?v=2";
-import { h, ic, botao, ms, dataCurta, avatar, lerGps, garantirConversa, irPara, abrirTela, avisarSom, semResposta, vazioRede } from "./entregas-comum.js?v=29";
+import { h, ic, botao, ms, dataCurta, avatar, lerGps, garantirConversa, irPara, abrirTela, avisarSom, semResposta, vazioRede } from "./entregas-comum.js?v=31";
 import { iconeEl, iconeSos, iconeEspecie } from "./icones-hf.js?v=4";
 import { cartaoOp, grupoOps } from "./cartoes-op.js?v=2";
 import { abrirCadastroPet } from "./pet-cadastro.js?v=16";
@@ -505,7 +505,7 @@ async function aceitar(s) {
   } catch (e) { toast(e?.message || "Não foi possível: " + erroAmigavel(e)); }
 }
 async function conversar(uid, servico = null) {
-  try { const id = await garantirConversa(fb, eu.uid, uid, servico); const m = await import("./chat-gaveta.js?v=5"); m.abrirChat(`mensagens.html?conversa=${encodeURIComponent(id)}`); }
+  try { const id = await garantirConversa(fb, eu.uid, uid, servico, true); const m = await import("./chat-gaveta.js?v=5"); m.abrirChat(`mensagens.html?conversa=${encodeURIComponent(id)}`); }
   catch (e) { toast("Não foi possível abrir a conversa: " + erroAmigavel(e)); }
 }
 

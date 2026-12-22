@@ -318,10 +318,10 @@ allow update: if false;
 }
 match /stories/{c} {
 function bA() {
-let w = get(/databases/$(database)/documents/stories/$(c)).data;
-return w.autorId == request.auth.uid
-|| (w.criadoEm > request.time - duration.value(26, 'h') || w.get('destacado', false) == true)
-&& (w.get('publico', 'todos') == 'amigos' ? request.auth.uid in w.lista : !(request.auth.uid in w.get('ocultoPara', [])));
+let x = get(/databases/$(database)/documents/stories/$(c)).data;
+return x.autorId == request.auth.uid
+|| (x.criadoEm > request.time - duration.value(26, 'h') || x.get('destacado', false) == true)
+&& (x.get('publico', 'todos') == 'amigos' ? request.auth.uid in x.lista : !(request.auth.uid in x.get('ocultoPara', [])));
 }
 allow get: if b() && (resource.data.autorId == request.auth.uid || k()
 || ((resource.data.criadoEm > request.time - duration.value(26, 'h')
