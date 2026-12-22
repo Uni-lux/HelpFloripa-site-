@@ -33,7 +33,7 @@ const conv = async () => (await db.doc(`conversas/${U.conv}`).get()).data();
 await abrirMenu("Silenciar", ".op-at"); ok((await conv()).silenciadaPara?.[U.ana] === true, "Silenciar vale");
 await p.locator("#btnMenuConversa").tap(); await esp(500); ok(await gav.locator(".op-at", { hasText: "Reativar" }).count() === 1, "e o botão vira Reativar"); await gav.locator(".op-at", { hasText: "Reativar" }).tap(); await esp(1000);
 await abrirMenu("Classificar"); ok(await gav.locator(".op-lin").count() > 4, "Classificar abre as classes"); await p.screenshot({ path: "saida/gav-classificar.png" });
-await gav.locator(".op-lin", { hasText: "Delivery" }).tap(); await esp(1500); ok((await conv()).contexto?.tipo === "delivery", "classificou como Delivery");
+await gav.locator(".op-lin", { hasText: "Delivery" }).tap(); await esp(1500); ok((await db.doc(`usuarios/${U.ana}`).get()).data().classConversas?.[U.conv]?.t === "delivery", "classificou como Delivery");
 await abrirMenu("Respostas"); await p.screenshot({ path: "saida/gav-respostas.png" }); await gav.locator(".op-lin").last().tap(); await esp(1500);
 ok(await p.evaluate(() => document.getElementById("painelConfig").classList.contains("aberto") && !document.getElementById("rrBox").hidden), "Criar/gerenciar respostas abre e fica aberto");
 await p.goBack(); await esp(400); await p.goBack(); await esp(700);

@@ -5,7 +5,7 @@
 // Parâmetros: ?para=UID (enviar para alguém), ?id=PRESENTE (abrir), ?gorjeta=CORRIDA (gorjeta para quem levou),
 // ?negocio=ID (enviar um produto desse negócio), ?aba=enviados.
 // =====================================================
-import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem, montarBarraRede } from "./rede.js?v=221";
+import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem, montarBarraRede } from "./rede.js?v=222";
 import { confirmarHF } from "./confirmar.js?v=14";
 import { tipoChavePix } from "./pix.js?v=3";
 import { valorBR } from "./valor-br.js?v=1"; // "50.00" era lido como 5000
@@ -536,7 +536,8 @@ async function pedirNaLoja(p) {
     catch (e) { bt.disabled = false; toast("Não foi possível montar o pedido: " + erroAmigavel(e)); return; }
     const itens = cartao?.pedido?.itens || [];
     try {
-      await mandarMensagem(p.donoId, { tipoArquivo: "cartao", cartao }, `Pedido: ${itens.length} ${itens.length === 1 ? "item" : "itens"} (presente)`);
+      await mandarMensagem(p.donoId, { tipoArquivo: "cartao", cartao }, `Pedido: ${itens.length} ${itens.length === 1 ? "item" : "itens"} (presente)`,
+        cartao?.tipo ? { contexto: { tipo: cartao.tipo, titulo: String(cartao.titulo || p.negocioNome || "Pedido").slice(0, 120) } } : undefined); // cai na aba Negócios da loja
       await chamarFuncao("presentes", "usar", { id: p.id });
       toast("Pedido enviado para a loja!"); fechar();
     } catch (e) { bt.disabled = false; toast("Não foi possível enviar: " + erroAmigavel(e)); }
