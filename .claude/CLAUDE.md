@@ -4247,6 +4247,29 @@ chat da equipe).
   conversa onde o dedo encostou (`tocada`/`aTocada`), mesmo se a lista mudar de ordem; foto que falha espera 1 min (`FALHOU`).
   (4) rede-app.js: `ir` para outra aba zera `abaAntesNativa`. `t-conversas-nativas` 32 (com banco recém-criado a Nova conversa vem
   vazia: a busca ordena por `ultimoAcesso`, que o seed não põe; rodar outro teste de login antes). (1)–(3) sem teste automático.
+- **10ª varredura do app nativo, a mais funda (22/12/2026, PR depois do #338, sem regra nem função nova; APK novo + site):** todo o Java
+  relido. **Ligação (LigacaoNativa):** respostas do WebRTC passam pela linha principal e só valem com a ligação viva (`Sdp`; desligar no
+  instante de ligar podia fechar o app); sem internet "Chamando…" desiste em 15 s e "Conectando…" em 45 s (antes sem fim); cair logo
+  depois de conectar não encerra pelo prazo de conexão (`inicio == 0`); uma fila só de reconexão (`tentar`); desligar antes do "aceita" =
+  recusada (`aceitei`); aviso à função leva a prova do App Check; `ligar` roda na linha principal; LigacaoServico para com o `startId`.
+  ChamadaActivity ganhou `onNewIntent`. "Acabou" que chega antes de "está ligando" não toca (`Telefonia.marcarAcabada`).
+  **Notificações:** abrir o app tirava TODAS, inclusive a ligação tocando → `HFNotif.limparVistas`; a mensagem aparece na hora (foto e
+  "entregue" vão depois); aviso de outra conta ou sem ninguém entrado não aparece (`sessao({logado, uid})`, `daContaDaqui`).
+  **Sair da conta:** o aparelho sai de `usuarios.pushTokens` (`largarAparelho` em push.js, chamado pelo confirmar.js), o app apaga
+  notificações, últimas mensagens e fotos (`Notificador.esquecerTudo`) e sai mesmo com ligação em andamento (o atalho "Mensagens" abria a
+  conta antiga). Desligar as notificações só neste aparelho voltava a ligar sozinho → `hf-push-desligado-<uid>`.
+  **Segurança:** a MainActivity é pública; página pedida por outro app (ex.: `&ligar=video`) é ignorada: usar SEMPRE
+  `MainActivity.abrirPagina(ctx, url)` (leva a chave sorteada no celular), nunca `putExtra(EXTRA_URL)` direto. **Outros:** "Abrir o Gmail"
+  não fazia nada no app (`HFAppPlugin.shouldOverrideLoad`, só 3 apps de e-mail + o padrão); arquivos compartilhados saem depois de 1 dia
+  e não se sobrepõem. De fora, de propósito: `pc.close()` sem `dispose()` (pequena sobra de memória por ligação; trocar só testando num
+  celular). Nada disso foi testado num celular; só push/sair têm teste automático (`t-push-app`).
+  Testes: o `seed.mjs` apaga `servidor_config/notif` e as funções já ligadas ficam com a chave antiga (o `t-notif-acao` falha): reiniciar o
+  emulador antes dele. Conferir `/pulls/N .merged` antes de recriar a branch.
+- **ONDE PARAMOS (22/12/2026, leia primeiro):** PRs até o #338 mesclados; o da 10ª varredura (acima) espera ele mesclar e testar com o APK
+  novo. **Próximos itens nativos, um PR cada e varredura depois:** 1) escolher foto e vídeo pelo seletor nativo do celular; 2) receber
+  "Compartilhar" de outros apps (fotos/links → Diário ou Mensagens); 3) gravar áudio do chat sem cortar quando a tela apaga. **Depende
+  dele:** segredos do TURN (`TURN_LIGADO`), registrar o app no App Check quando estiver na Play (`APP_CHECK_APP`), declarações dos
+  serviços phoneCall/microfone/câmera no Play Console e o teste no celular. As notas de 20/12 abaixo são mais antigas.
 **PARA O PRÓXIMO CHAT (20/12/2026, fim do chat):** PR #315 (teclado, "lida" verde, gravação de áudio) mesclado; PR #316
 (login "Help Floripa" + links para os atalhos do Google) aberto. **Próximo (uma coisa de cada vez, pedido dele): aba Chamadas**
 (mensagens-app.js). Causas: `renderizarChamadas` grava `gravarCfgCham({ visto: Date.now() })` a CADA desenho (tocar em

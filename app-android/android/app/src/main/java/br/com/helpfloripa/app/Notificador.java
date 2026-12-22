@@ -90,7 +90,7 @@ public final class Notificador {
     static volatile java.io.File pastaFotos;
     private static java.io.File arqFoto(String url) {
         if (pastaFotos == null) return null;
-        return new java.io.File(pastaFotos, Integer.toHexString(url.hashCode()) + "_" + url.length() + ".png");
+        return new java.io.File(pastaFotos, FotosLista.chave(url) + ".png"); // (pelo hashCode, dois endereços podiam trocar de foto)
     }
     /** Só o que já está guardado (sem internet); null se ainda não foi baixada. */
     static Bitmap fotoGuardada(String url) {
@@ -174,10 +174,9 @@ public final class Notificador {
 
     // ---------- abrir o app ----------
     static PendingIntent abrir(Context ctx, String url, int codigo, String chamada) {
-        Intent i = new Intent(ctx, MainActivity.class);
+        Intent i = MainActivity.abrirPagina(ctx, url);
         i.setAction("hf.ABRIR." + codigo);
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        i.putExtra(MainActivity.EXTRA_URL, url == null ? "" : url);
         if (chamada != null) i.putExtra(MainActivity.EXTRA_CHAMADA, chamada);
         return PendingIntent.getActivity(ctx, codigo, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
@@ -215,13 +214,47 @@ public final class Notificador {
     static void mensagem(Context ctx, Map<String, String> d) {
         criarCanais(ctx);
         String conv = d.get("conversa"), nome = valor(d.get("titulo"), "Help Floripa"), texto = valor(d.get("texto"), "Nova mensagem");
-        String tag = "conv-" + conv;
-        Bitmap bmp = foto(d.get("foto"), nome);
+        // Aparece NA HORA com a foto guardada ou as iniciais; a foto nova entra depois, sem tocar de novo (como na ligação).
+        // Antes esperava a foto baixar (até 8 s numa internet ruim).
+        final Bitmap guardada = fotoGuardada(d.get("foto"));
+        Bitmap bmp = guardada != null ? guardada : iniciais(nome);
         Person quem = new Person.Builder().setName(nome).setKey(valor(d.get("de"), conv)).setIcon(IconCompat.createWithBitmap(bmp)).build();
         JSONArray h = historico(ctx, conv);
         try { h.put(new JSONObject().put("t", texto).put("w", System.currentTimeMillis()).put("eu", false)); } catch (Exception ignored) {}
         guardarHistorico(ctx, conv, h);
         mostrarConversa(ctx, d, quem, bmp, historico(ctx, conv), false);
+        if (guardada != null || d.get("foto") == null || d.get("foto").isEmpty()) return;
+        Bitmap nova = foto(d.get("foto"), nome);
+        if (fotoGuardada(d.get("foto")) == null || !ativa(ctx, "conv-" + conv)) return; // não baixou, ou a pessoa já abriu/tirou
+        Person comFoto = new Person.Builder().setName(nome).setKey(valor(d.get("de"), conv)).setIcon(IconCompat.createWithBitmap(nova)).build();
+        mostrarConversa(ctx, d, comFoto, nova, historico(ctx, conv), true);
+    }
+
+    /** O app foi aberto: as notificações vistas saem, MENOS a de uma ligação tocando (sem ela não dava mais para atender). */
+    static void limparVistas(Context ctx) {
+        try {
+            NotificationManager nm = ctx.getSystemService(NotificationManager.class);
+            for (android.service.notification.StatusBarNotification n : nm.getActiveNotifications()) {
+                String t = n.getTag();
+                if (t != null && t.startsWith("chamada-") || n.isOngoing()) continue;
+                nm.cancel(t, n.getId());
+            }
+        } catch (Exception ignored) {}
+        esquecerConversas(ctx);
+    }
+    private static void esquecerConversas(Context ctx) {
+        android.content.SharedPreferences sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        android.content.SharedPreferences.Editor e = sp.edit();
+        for (String k : sp.getAll().keySet()) if (k.startsWith("c_")) e.remove(k);
+        e.apply();
+    }
+    /** Saiu da conta: notificações, últimas mensagens e fotos dela não ficam no celular. */
+    static void esquecerTudo(Context ctx) {
+        try { NotificationManagerCompat.from(ctx).cancelAll(); } catch (Exception ignored) {}
+        esquecerConversas(ctx);
+        memFotos.evictAll();
+        java.io.File[] fs = new java.io.File(ctx.getCacheDir(), "fotos-notif").listFiles();
+        if (fs != null) for (java.io.File f : fs) { try { f.delete(); } catch (Exception ignored) {} }
     }
 
     /** Desenha a conversa (também depois de responder: a resposta aparece como "Você", sem tocar de novo). */
@@ -291,6 +324,8 @@ public final class Notificador {
         Turn.aquecer(ctx); // ligação chegando: a credencial do TURN (se ligado) já vai sendo buscada enquanto toca
         criarCanais(ctx);
         String id = d.get("chamada"), conv = d.get("conversa");
+        // Os avisos podem chegar fora de ordem: o "acabou" antes do "está ligando". Uma ligação que já acabou não toca.
+        if (id != null && Telefonia.acabadas.contains(id)) return;
         boolean video = "video".equals(d.get("modo"));
         String nome = nomeDaLigacao(d);
         // A ligação aparece NA HORA: com a foto guardada ou as iniciais; a foto nova entra logo depois, sem tocar de novo.
@@ -358,6 +393,7 @@ public final class Notificador {
         NotificationManagerCompat.from(ctx).cancel("chamada-" + id, id("chamada-" + id));
         ChamadaActivity.fechar(id); HFNotifPlugin.pararToque();
         // Parou de tocar (outro aparelho atendeu, desistiram): sai do sistema do celular — só se ainda tocava aqui.
+        Telefonia.marcarAcabada(id);
         Telefonia.fimSeTocando(id, "perdida".equals(d.get("tipo")) || "chamada_perdida".equals(d.get("tipo")) ? "perdida" : "cancelada");
     }
 

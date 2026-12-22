@@ -43,7 +43,7 @@ final class FotosLista {
             || url.startsWith("https://storage.googleapis.com/");
     }
     // Nome do arquivo pelo SHA-256 do endereço (com o hashCode, dois endereços podiam cair no mesmo arquivo = foto trocada).
-    private static String chave(String url) {
+    static String chave(String url) {
         try {
             byte[] h = java.security.MessageDigest.getInstance("SHA-256").digest(url.getBytes(java.nio.charset.StandardCharsets.UTF_8));
             StringBuilder b = new StringBuilder();

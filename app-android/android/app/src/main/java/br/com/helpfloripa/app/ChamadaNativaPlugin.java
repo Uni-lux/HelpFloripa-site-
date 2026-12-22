@@ -54,23 +54,45 @@ public class ChamadaNativaPlugin extends Plugin {
             .addOnFailureListener(e -> call.reject("falhou", e));
     }
 
+    /**
+     * Saiu da conta: encerra a ligação que houver, espera as gravações na fila (até 2,5 s) e apaga a conta, a cópia das
+     * conversas e as fotos. Antes, com uma ligação em andamento, nada disso acontecia e o atalho "Mensagens" do ícone ainda
+     * abria as conversas da conta que saiu.
+     */
     @PluginMethod
     public void sair(PluginCall call) {
-        try {
-            if (LigacaoNativa.disponivel(getContext()) && !LigacaoNativa.ocupado()) {
-                FirebaseAuth.getInstance().signOut();
-                // Saiu da conta: a cópia das conversas e as fotos da lista nativa saem do celular (como o site faz).
-                ConversasActivity.esquecer(getContext());
-                Turn.esquecer(getContext());
+        final android.content.Context c = getContext().getApplicationContext();
+        if (!LigacaoNativa.disponivel(c) || LigacaoNativa.uid(c).isEmpty()) { ConversasActivity.esquecer(c); call.resolve(); return; }
+        final String quem = LigacaoNativa.uid(c);
+        new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+            try {
+                LigacaoNativa l = LigacaoNativa.atual();
+                if (l != null && !l.terminou()) l.encerrar();
+            } catch (Exception ignored) {}
+            ConversasActivity.esquecer(c);
+            Turn.esquecer(c);
+            new Thread(() -> {
                 com.google.firebase.firestore.FirebaseFirestore f = com.google.firebase.firestore.FirebaseFirestore.getInstance();
-                f.terminate().continueWithTask(t -> f.clearPersistence());
-            }
-        } catch (Exception ignored) {}
-        call.resolve();
+                try { com.google.android.gms.tasks.Tasks.await(f.waitForPendingWrites(), 2500, java.util.concurrent.TimeUnit.MILLISECONDS); } catch (Exception ignored) {}
+                try {
+                    // Outra conta entrou enquanto isso: não mexe nela.
+                    if (quem.equals(LigacaoNativa.uid(c))) {
+                        FirebaseAuth.getInstance().signOut();
+                        f.terminate().continueWithTask(t -> f.clearPersistence());
+                    }
+                } catch (Exception ignored) {}
+                call.resolve();
+            }, "hf-sair").start();
+        });
     }
 
     @PluginMethod
     public void ligar(PluginCall call) {
+        // Na linha principal, como o resto da ligação (o Capacitor chama o plugin numa linha dele: um "desligar" no meio
+        // da criação mexia na mesma ligação ao mesmo tempo).
+        new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> ligarAgora(call));
+    }
+    private void ligarAgora(PluginCall call) {
         String para = call.getString("para", ""), conv = call.getString("conv", "");
         if (!LigacaoNativa.pronto(getContext(), null)) { call.reject("indisponivel"); return; }
         if (LigacaoNativa.ocupado()) { call.reject("ocupado"); return; }
@@ -83,8 +105,7 @@ public class ChamadaNativaPlugin extends Plugin {
                 // O cartão da ligação no chat é escrito pela página que ligou. Se ela fechou no meio (a pessoa foi para
                 // outra página), fica guardado aqui e a próxima página do Mensagens escreve (pendentes / feito).
                 if (!"erro".equals(status) && !lid.isEmpty()) guardarPendente(lid, conv, call.getString("tipo", "audio"), status, seg);
-                call.resolve(r);
-                getBridge().releaseCall(call);
+                try { call.resolve(r); getBridge().releaseCall(call); } catch (Exception ignored) {} // a página pode ter fechado
             });
         if (l == null) { getBridge().releaseCall(call); call.reject("indisponivel"); }
     }
