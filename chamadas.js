@@ -1060,6 +1060,22 @@ function vigiar(ctx, pc, encerrar) {
 }
 
 // ---------- quem liga ----------
+let saindoApp = 0; // desde quando uma ligação está saindo pelo app
+// Pelo app do Android (ligação nativa): devolve o resultado, ou null para seguir pelo site.
+async function ligarPeloApp(eu, { para, nome, foto, conv, tipo }) {
+  if (!(await nativaLogo(eu, 4000))) return null;
+  try { await permissaoMidia(tipo); } catch (e) { return { status: "erro", erro: erroMidia(e, tipo) }; }
+  try {
+    marcarOcupado(true); comum().saindo = { para, nativa: true };
+    const r = await pluginNativa().ligar({ para, conv, tipo, nome: nome || "", foto: fotoSegura(foto) });
+    if (r?.status === "erro") return { status: "erro", erro: "Não foi possível ligar agora." };
+    return { status: r?.status || "encerrada", duracaoSeg: Number(r?.duracaoSeg) || 0, idNativa: r?.id || "" };
+  } catch (e) {
+    if (String(e?.message || e) === "ocupado") return { status: "erro", erro: "Você já está numa chamada." };
+    console.warn("[Chamada] nativa: segue pelo site", e?.message || e);
+    return null;
+  } finally { marcarOcupado(false); comum().saindo = null; }
+}
 // ligar({ para, nome, foto, conv, tipo }) → resolve com { status, duracaoSeg } quando a chamada acaba.
 export function ligar({ para, nome, foto, conv, tipo = "audio" }) {
   return new Promise(async (resolver) => {
@@ -1070,20 +1086,12 @@ export function ligar({ para, nome, foto, conv, tipo = "audio" }) {
     if (navigator.onLine === false) return resolver({ status: "erro", erro: "Sem internet. Conecte-se para ligar." });
     // App do Android com a ligação nativa: a tela, o som e a conexão são do celular; aqui só espera o fim (o cartão da
     // ligação no chat sai com o resultado, igual).
-    if (await nativaPronta(eu).catch(() => false)) {
-      try { await permissaoMidia(tipo); } catch (e) { return resolver({ status: "erro", erro: erroMidia(e, tipo) }); }
-      try {
-        marcarOcupado(true); comum().saindo = { para, nativa: true };
-        const r = await pluginNativa().ligar({ para, conv, tipo, nome: nome || "", foto: fotoSegura(foto) });
-        marcarOcupado(false); comum().saindo = null;
-        if (r?.status === "erro") return resolver({ status: "erro", erro: "Não foi possível ligar agora." });
-        return resolver({ status: r?.status || "encerrada", duracaoSeg: Number(r?.duracaoSeg) || 0, idNativa: r?.id || "" });
-      } catch (e) {
-        marcarOcupado(false); comum().saindo = null;
-        if (String(e?.message || e) === "ocupado") return resolver({ status: "erro", erro: "Você já está numa chamada." });
-        console.warn("[Chamada] nativa: segue pelo site", e?.message || e);
-      }
-    }
+    // Dois toques em "Ligar" abriam dois pedidos: o segundo voltava "ocupado" e apagava a marca da ligação que estava saindo.
+    if (saindoApp && (Date.now() - saindoApp < 3000 || (await pluginNativa()?.estado?.().catch(() => null))?.emLigacao)) return resolver({ status: "erro", erro: "Você já está numa chamada." });
+    saindoApp = Date.now();
+    const peloApp = await ligarPeloApp(eu, { para, nome, foto, conv, tipo }).finally(() => { saindoApp = 0; });
+    if (peloApp) return resolver(peloApp);
+    if (ocupado()) return resolver({ status: "erro", erro: "Você já está numa chamada." });
     const ctx = { tipo, para }; atual = ctx; marcarOcupado(true);
     aquecerLigacao(true); // acorda a função do aviso enquanto o celular libera o microfone
     ctx.tela = montarTela({ nome, foto, tipo, recebendo: false });
@@ -1199,8 +1207,13 @@ const atendedores = new Map();
 try {
   navigator.serviceWorker?.addEventListener("message", (e) => {
     if (e.data?.tipo !== "hf-atender" || !/^[A-Za-z0-9_-]{1,128}$/.test(String(e.data.id || ""))) return;
-    const f = atendedores.get(e.data.id);
-    if (f) f(); else { try { sessionStorage.setItem("hf-atender", e.data.id); } catch {} }
+    const id = e.data.id, f = atendedores.get(id);
+    // O aviso vai para todas as janelas (na rede, quem toca é um quadro, não a página de cima): atende só uma, a que está à vista.
+    if (f) setTimeout(() => {
+      if (!navigator.locks?.request) { f(); return; }
+      navigator.locks.request("hf-atender-" + id, { ifAvailable: true }, (l) => { if (!l) return; f(); return new Promise((ok) => setTimeout(ok, 20000)); }).catch(() => {});
+    }, document.visibilityState === "visible" ? 0 : 700);
+    else if (e.data.aqui !== false) { try { sessionStorage.setItem("hf-atender", e.data.id); } catch {} }
   });
 } catch {}
 function limparNotifNativa(tag) { try { top.Capacitor?.Plugins?.HFNotif?.limpar?.({ tag }); } catch {} }
@@ -1241,6 +1254,8 @@ export function nativaPronta(uid) {
     .finally(() => { nativaPedido = null; });
   return nativaPedido;
 }
+// Com a internet lenta, preparar o app pode levar 10 s: a ligação não espera isso (ficava sem tocar, ou sem nada na tela ao ligar).
+const nativaLogo = (uid, ms) => Promise.race([nativaPronta(uid).catch(() => false), new Promise((ok) => setTimeout(() => ok(false), ms))]);
 // Cartão da ligação nativa que ficou sem escrever (a página que ligou fechou no meio): a página do Mensagens escreve.
 export function nativaCartaoFeito(id) { try { if (id) pluginNativa()?.feito?.({ id })?.catch?.(() => {}); } catch {} }
 export async function cartoesPendentesNativa(uid, escrever) {
@@ -1338,7 +1353,6 @@ export async function atenderPorId(id) {
   return "ok";
 }
 async function receber(id, d, restante = TOCANDO_MS) {
-  limparNotifNativa("chamada-" + id);
   const eu = auth()?.currentUser?.uid;
   const ref = doc(db(), "chamadas", id);
   if (ocupado()) {
@@ -1371,7 +1385,7 @@ async function receber(id, d, restante = TOCANDO_MS) {
     return;
   }
   // App com a ligação nativa: a tela de chamada recebida é a do celular (ChamadaActivity), que atende pelo próprio app.
-  if (!atenderPedido(id) && await nativaPronta(eu).catch(() => false)) {
+  if (!atenderPedido(id) && await nativaLogo(eu, 2500)) {
     // O nome espera no máximo 0,6 s (antes até 2,5 s antes de a tela de chamada tocar).
     const quem = await Promise.race([nomeDe(d.de), new Promise((ok) => setTimeout(() => ok({ nome: "", foto: "" }), 600))]);
     try {
@@ -1389,6 +1403,11 @@ async function receber(id, d, restante = TOCANDO_MS) {
     if (q.foto) ctx.tela.foto = q.foto;
     if (q.foto) { ctx.tela.t.querySelector(".hfl-fundo").style.setProperty("--foto", `url("${q.foto}")`); const ft = ctx.tela.t.querySelector(".hfl-foto"); ft.textContent = ""; ft.style.backgroundImage = `url("${q.foto}")`; }
   });
+  // A notificação do celular só para quando ESTA tela aparece para a pessoa. Antes a página apagava a notificação logo ao saber da
+  // ligação, também com o app no fundo: o toque parava no meio e não sobrava nada para atender. (Na ligação nativa quem cuida da
+  // notificação é o app: ChamadaNativaPlugin.recebida.)
+  const tirarNotif = () => { if (document.visibilityState !== "visible") return; document.removeEventListener("visibilitychange", tirarNotif); if (atual === ctx) limparNotifNativa("chamada-" + id); };
+  document.addEventListener("visibilitychange", tirarNotif); tirarNotif();
   // Na rede (rede.html) este quadro pode estar escondido atrás de outra aba: sobe por cima enquanto a chamada dura.
   porCima(true); ctx.subiu = true;
   ctx.pararCampainha = toqueRecebendo(id);
@@ -1408,6 +1427,7 @@ async function receber(id, d, restante = TOCANDO_MS) {
   let atendendo = false, entrada = null;
   const atender = async () => {
     if (atendendo || fim) return; atendendo = true; ctx.tocandoAqui = false;
+    limparNotifNativa("chamada-" + id);
     entrada.travar(); entrada.fechar(); ctx.tela.t.classList.remove("recebendo");
     ctx.tela.t.classList.remove("tocando"); ctx.tela.situacao.textContent = "Conectando…";
     await Promise.race([ctx.pararCampainha(), new Promise((ok) => setTimeout(ok, 400))]);
