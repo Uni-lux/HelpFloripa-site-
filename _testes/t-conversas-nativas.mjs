@@ -2,6 +2,12 @@
 // conversa lá abre ela no quadro do Mensagens; fechar a conversa reabre a lista; voltar da lista devolve a aba de antes.
 // App de mentira: os plugins anotam o que o site pede. Uso: FUNCOES=1 ./emulador.sh && node seed.mjs && node t-conversas-nativas.mjs
 import { navegador, entrar, USUARIOS as U, BASE } from "./nav.mjs";
+import { initializeApp } from "firebase-admin/app";
+import { getFirestore, Timestamp } from "firebase-admin/firestore";
+process.env.FIRESTORE_EMULATOR_HOST ||= "127.0.0.1:8085";
+const db = getFirestore(initializeApp({ projectId: "demo-hf" }));
+const CONV2 = [U.ana, U.dani].sort().join("_");
+await db.doc(`conversas/${CONV2}`).set({ participantes: [U.ana, U.dani], ultimaMensagem: "Oi, Ana", ultimaMensagemRemetenteId: U.dani, atualizadoEm: Timestamp.fromMillis(Date.now() - 3600000) });
 const ok = (c, t) => { console.log(c ? "  ✔" : "  ✘", t); if (!c) process.exitCode = 1; };
 const esperar = async (fn, ms = 15000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await fn().catch(() => false)) return true; await new Promise((r) => setTimeout(r, 200)); } return false; };
 
@@ -106,6 +112,28 @@ await new Promise((x) => setTimeout(x, 800));
 ok(await p.evaluate((n) => window.__nat.abrir.length === n, n3), "abrir a conversa escolhida não reabre a lista por cima");
 await quadroMsg().evaluate(() => history.back());
 ok(await esperar(() => p.evaluate((n) => window.__nat.abrir.length > n && window.__nat.abrir.at(-1).volta, n3)), "fechar a conversa escolhida volta para a lista nativa");
+
+// Conversa A aberta → atalho Mensagens do ícone (a lista por cima) → B: o voltar vai para a LISTA nativa (não para a conversa A).
+const conversaAberta = () => quadroMsg().evaluate(() => (document.body.classList.contains("chat-aberto") ? new URLSearchParams(location.search).get("conversa") : ""));
+await p.evaluate((c) => window.__hfMensagensNativa({ conversa: c }), U.conv);
+await esperar(async () => (await conversaAberta()) === U.conv);
+await p.evaluate((c) => window.__hfMensagensNativa({ conversa: c }), CONV2);
+ok(await esperar(async () => (await conversaAberta()) === CONV2, 4000), "com a conversa A ainda aberta por baixo, a B escolhida na lista abre na hora (antes: 8 s e recarregava)");
+n3 = await p.evaluate(() => window.__nat.abrir.length);
+await quadroMsg().evaluate(() => history.back());
+ok(await esperar(() => p.evaluate((n) => window.__nat.abrir.length > n && window.__nat.abrir.at(-1).volta, n3), 6000), "voltar da B vai para a lista nativa");
+ok((await conversaAberta()) === "", "e não para a conversa A");
+
+// Fechou uma conversa e, antes de a lista nativa reabrir, abriu outra: a lista não aparece por cima dela.
+await p.evaluate((c) => window.__hfMensagensNativa({ conversa: c }), U.conv);
+await esperar(async () => (await conversaAberta()) === U.conv);
+await quadroMsg().evaluate(() => { const f = window.__hfNativaPronta; window.__hfNativaPronta = () => new Promise((r) => setTimeout(() => { window.__hfNativaPronta = f; r(true); }, 1200)); });
+n3 = await p.evaluate(() => window.__nat.abrir.length);
+await quadroMsg().evaluate(() => history.back());
+await esperar(async () => (await conversaAberta()) === "");
+await p.evaluate((c) => window.__hfMensagensNativa({ conversa: c }), CONV2);
+await new Promise((x) => setTimeout(x, 2200));
+ok(await p.evaluate((n) => window.__nat.abrir.length === n, n3) && (await conversaAberta()) === CONV2, "lista nativa atrasada não abre por cima da conversa nova");
 await A.fechar?.();
 
 // ---------- 2) Conta do app diferente: a lista nativa NÃO abre, fica a aba do site ----------

@@ -196,12 +196,28 @@ public class ConversasActivity extends Activity {
 
     // ---------- dados ----------
     private void ouvir() {
+        ouvirConversas();
+        regConta = db.collection("usuarios").document(uid).addSnapshotListener((d, erro) -> {
+            if (d == null || !d.exists()) return;
+            restritos.clear();
+            Object r = d.get("restritos");
+            if (r instanceof List) for (Object x : (List<?>) r) if (x instanceof String) restritos.add((String) x);
+            Object pv = d.get("privacidade");
+            if (pv instanceof Map) confirmacaoLeitura = !Boolean.FALSE.equals(((Map<?, ?>) pv).get("confirmacaoLeitura"));
+            pintar();
+        });
+    }
+    private void ouvirConversas() {
+        if (isFinishing() || isDestroyed()) return;
+        if (regConversas != null) regConversas.remove();
         Query q = db.collection("conversas").whereArrayContains("participantes", uid).limit(300);
         regConversas = q.addSnapshotListener(MetadataChanges.INCLUDE, (snap, erro) -> {
             if (erro != null) {
                 deuErro = true;
                 // Nada para mostrar (ex.: o banco recusou o app, sem internet na 1ª vez): a lista do site abre no lugar.
                 if (todas.isEmpty()) { fechouPorConversa = true; ConversasNativasPlugin.avisar("falhou"); finish(); return; }
+                // O Firestore encerra a escuta depois de um erro: liga de novo em 10 s (antes a lista ficava parada no tempo).
+                H.postDelayed(this::ouvirConversas, 10000);
                 pintar(); return;
             }
             if (snap == null) return;
@@ -213,15 +229,6 @@ public class ConversasActivity extends Activity {
             todas.clear(); todas.addAll(l);
             carregou = !snap.getMetadata().isFromCache() || !l.isEmpty() || carregou;
             deuErro = false;
-            pintar();
-        });
-        regConta = db.collection("usuarios").document(uid).addSnapshotListener((d, erro) -> {
-            if (d == null || !d.exists()) return;
-            restritos.clear();
-            Object r = d.get("restritos");
-            if (r instanceof List) for (Object x : (List<?>) r) if (x instanceof String) restritos.add((String) x);
-            Object pv = d.get("privacidade");
-            if (pv instanceof Map) confirmacaoLeitura = !Boolean.FALSE.equals(((Map<?, ?>) pv).get("confirmacaoLeitura"));
             pintar();
         });
     }

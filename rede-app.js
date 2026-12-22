@@ -47,6 +47,10 @@ function abaDaUrl(u) {
 function emCasa(id) {
   try { const l = quadros[id]?.contentWindow?.location; return !!l && nomeArq(l) === PAGINA[id] && (id === "feed" || !l.search); } catch { return false; }
 }
+// O quadro do Mensagens está no Mensagens, com ou sem conversa aberta (?conversa=)?
+function noMensagens() {
+  try { const l = quadros.mensagens?.contentWindow?.location; return !!l && nomeArq(l) === PAGINA.mensagens; } catch { return false; }
+}
 function visivel(id, sim) {
   try { const w = quadros[id]?.contentWindow; if (!w) return; w.__hfGavetaAberta = sim; w.dispatchEvent(new Event("hf:gaveta")); } catch {}
 }
@@ -129,12 +133,12 @@ function marcarHistorico(k) {
 }
 
 // Mostra a aba k.
-function ir(k, { historico = true } = {}) {
+function ir(k, { historico = true, manter = false } = {}) {
   if (!ABAS.includes(k)) return;
   const id = QUADRO_DE[k];
   const novo = !quadros[id];
   const f = quadro(id, k);
-  if (!novo && f.dataset.carregou && !emCasa(id)) {
+  if (!novo && f.dataset.carregou && !manter && !emCasa(id)) {
     // O quadro estava numa vitrine/perfil de outra pessoa: volta para a página da aba.
     f.src = PAGINA[id] + (k === "explorar" ? "?aba=explorar" : "");
   } else if (id === "feed" && f.dataset.carregou) {
@@ -423,12 +427,14 @@ function irOuNativa(k) {
 window.__hfMensagensNativa = (o) => {
   if (!o || typeof o !== "object") return false;
   if (o.conversa != null ? !/^[A-Za-z0-9_-]{1,160}$/.test(String(o.conversa)) : o.acao !== "nova") return false;
-  if (atual !== "mensagens") ir("mensagens");
+  // Com uma conversa aberta no quadro, o endereço tem ?conversa=: não é "outra página". Antes a escolhida na lista esperava
+  // 8 s e recarregava o quadro (ex.: atalho Mensagens do ícone com uma conversa aberta).
+  if (atual !== "mensagens") ir("mensagens", { manter: noMensagens() });
   const f = quadro("mensagens", "mensagens");
   const t0 = Date.now();
   const entregar = () => {
     let pronto = false;
-    try { const w = f.contentWindow; if (f.dataset.carregou && emCasa("mensagens") && w?.__hfMensagensNativa) { pronto = true; w.__hfMensagensNativa(o); } } catch {}
+    try { const w = f.contentWindow; if (f.dataset.carregou && noMensagens() && w?.__hfMensagensNativa) { pronto = true; w.__hfMensagensNativa(o); } } catch {}
     if (pronto) return;
     if (Date.now() - t0 < 8000) { setTimeout(entregar, 150); return; }
     // O quadro não respondeu: carrega o Mensagens já na conversa.
