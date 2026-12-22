@@ -217,7 +217,7 @@ public final class LigacaoNativa {
         cfg.sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN;
         cfg.continualGatheringPolicy = PeerConnection.ContinualGatheringPolicy.GATHER_CONTINUALLY;
         pc = fabrica.createPeerConnection(cfg, new PeerConnection.Observer() {
-            @Override public void onIceCandidate(IceCandidate c) { mandarCandidato(c); }
+            @Override public void onIceCandidate(IceCandidate c) { if (c != null && c.sdp != null && c.sdp.contains(" typ srflx")) srflxEm = SystemClock.elapsedRealtime(); mandarCandidato(c); }
             @Override public void onConnectionChange(PeerConnection.PeerConnectionState s) { H.post(() -> conexaoMudou(s)); }
             @Override public void onTrack(RtpTransceiver t) { H.post(() -> chegouTrilha(t.getReceiver())); }
             @Override public void onDataChannel(DataChannel dc) {}
@@ -464,11 +464,16 @@ public final class LigacaoNativa {
             pendentes.clear();
         });
     }
+    private volatile long srflxEm;
     private void esperarCaminhos(long ms, Runnable depois) {
         final long t0 = SystemClock.elapsedRealtime();
         Runnable ver = new Runnable() { @Override public void run() {
             if (terminou) return;
-            if (pc != null && pc.iceGatheringState() == PeerConnection.IceGatheringState.COMPLETE || SystemClock.elapsedRealtime() - t0 >= ms) depois.run();
+            long agora = SystemClock.elapsedRealtime();
+            // Já tem o caminho pela internet (srflx): mais 250 ms para os outros e segue (antes esperava o tempo todo, e
+            // "Conectando…" ficava 2,5 s na tela de quem atende). Os caminhos que chegarem depois vão pela lista (candidatos).
+            boolean basta = srflxEm > 0 && agora - srflxEm >= 250 && agora - t0 >= 300;
+            if (pc != null && pc.iceGatheringState() == PeerConnection.IceGatheringState.COMPLETE || basta || agora - t0 >= ms) depois.run();
             else H.postDelayed(this, 100);
         } };
         H.post(ver);

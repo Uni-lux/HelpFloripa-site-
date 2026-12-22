@@ -29,6 +29,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.HashMap;
 import java.util.Map;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -270,7 +271,11 @@ public final class Notificador {
         String tag = "chamada-" + id;
         int cod = id(tag);
         String base = "mensagens.html?conversa=" + (conv == null ? "" : conv);
-        PendingIntent atender = abrir(ctx, urlAtender(id, conv), cod + 1, id);
+        // Atender pela notificação: passa pela tela de ligação do app (ChamadaActivity com "atenderJa"), que atende pelo
+        // motor nativo na hora; sem ele, ela mesma abre o site (ligacao.html), como antes.
+        Map<String, String> dj = new HashMap<>(d); dj.put("atenderJa", "1");
+        Intent ij = ChamadaActivity.intent(ctx, dj); ij.setAction("hf.ATENDERJA." + id);
+        PendingIntent atender = PendingIntent.getActivity(ctx, cod + 1, ij, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         // Tela cheia (celular bloqueado) e o toque na notificação: a tela de ligação do próprio app (ChamadaActivity), que
         // aparece na hora, sem carregar o site nem a abertura animada.
         PendingIntent tela = PendingIntent.getActivity(ctx, cod + 2, ChamadaActivity.intent(ctx, d),

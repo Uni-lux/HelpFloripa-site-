@@ -96,6 +96,8 @@ public class ChamadaActivity extends Activity implements Choreographer.FrameCall
         getWindow().setStatusBarColor(0xFF04121B);
         getWindow().setNavigationBarColor(Color.BLACK);
 
+        // Tocou em "Atender" na notificação: atende direto (sem mostrar a tela de chamada recebida).
+        if ("1".equals(d.get("atenderJa"))) { montar(); atender(); return; }
         montar();
         // Veio da escuta do site com o app aberto (ChamadaNativa.recebida): a própria tela toca (sem notificação tocando).
         if ("1".equals(d.get("tocar"))) HFNotifPlugin.tocarToque(this);
