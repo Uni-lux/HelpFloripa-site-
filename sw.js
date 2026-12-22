@@ -550,10 +550,13 @@ self.addEventListener("notificationclick", (e) => {
   const url = new URL(destino, self.location.href).href;
   e.waitUntil((async () => {
     const abertas = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-    const mesma = abertas.find((c) => c.url === url) || abertas.find((c) => new URL(c.url).origin === self.location.origin);
+    // Só as janelas de verdade: na rede (rede.html) as abas são quadros, e o quadro do Diário virava a página de Mensagens.
+    const janelas = abertas.filter((c) => c.frameType !== "nested" && new URL(c.url).origin === self.location.origin);
+    const mesma = janelas.find((c) => c.url === url) || janelas[0];
     if (mesma) {
-      await mesma.focus();
-      if (e.action === "atender" && a.chamada) mesma.postMessage({ tipo: "hf-atender", id: a.chamada });
+      await mesma.focus().catch(() => {}); // o navegador pode recusar: antes nada mais acontecia
+      // Quem toca a ligação pode ser um quadro da rede: avisa todas; as páginas combinam qual atende (chamadas.js).
+      if (e.action === "atender" && a.chamada) for (const c of abertas) c.postMessage({ tipo: "hf-atender", id: a.chamada, aqui: c.id === mesma.id });
       else if (mesma.url !== url && "navigate" in mesma) await mesma.navigate(url).catch(() => {});
       return;
     }

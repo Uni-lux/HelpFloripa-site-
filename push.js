@@ -173,14 +173,26 @@ const nomeAparelho = () => {
   return `${so} · ${app}`;
 };
 
+// Muda a lista de aparelhos a partir da que está NA CONTA agora. Antes saía da cópia que a página tinha lido (às vezes de horas atrás
+// ou guardada no aparelho): ligar no celular tirava o computador da lista, e ele parava de receber sem ninguém desligar.
+async function mudarAparelhos(uid, mudar) {
+  const f = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
+  const ref = f.doc(window.firebaseDb, "usuarios", uid);
+  return f.runTransaction(window.firebaseDb, async (t) => {
+    const d = (await t.get(ref)).data() || {};
+    const novo = mudar(Array.isArray(d.pushTokens) ? d.pushTokens : [], d.pushPref || {});
+    if (novo) t.set(ref, novo, { merge: true });
+    return novo;
+  });
+}
 // Guarda o token deste aparelho na conta (tira repetidos e deixa os 5 mais novos).
 async function gravarToken(fb, uid, dados, token) {
-  const lista = (dados.pushTokens || []).filter((x) => x?.t && x.t !== token && x.t !== tokenDoAparelho(uid));
-  lista.unshift({ t: token, em: Date.now(), app: nomeAparelho(), ...(ehApp() ? { tipo: "android" } : {}), ...(nativoApp() ? { nativo: 2 } : {}) });
-  const pushTokens = lista.slice(0, MAX_APARELHOS);
-  const pushPref = { ...(dados.pushPref || {}), ligado: true };
-  await fb.setDoc(fb.doc(fb.db, "usuarios", uid), { pushTokens, pushPref }, { merge: true });
-  dados.pushTokens = pushTokens; dados.pushPref = pushPref;
+  const meu = { t: token, em: Date.now(), app: nomeAparelho(), ...(ehApp() ? { tipo: "android" } : {}), ...(nativoApp() ? { nativo: 2 } : {}) }, antigo = tokenDoAparelho(uid);
+  const r = await mudarAparelhos(uid, (lista, pref) => ({
+    pushTokens: [meu, ...lista.filter((x) => x?.t && x.t !== token && x.t !== antigo)].slice(0, MAX_APARELHOS),
+    pushPref: { ...pref, ligado: true }
+  }));
+  dados.pushTokens = r.pushTokens; dados.pushPref = r.pushPref;
   try { localStorage.removeItem(CH_DESLIGADO(uid)); localStorage.setItem(CH_TOKEN(uid), token); localStorage.setItem("hf-push-renovado-" + uid, String(Date.now())); } catch {}
 }
 
@@ -204,9 +216,7 @@ export async function ativarPush(fb, uid, dados) {
 // Desliga só neste aparelho (os outros continuam).
 export async function desativarPush(fb, uid, dados) {
   const t = tokenDoAparelho(uid);
-  const pushTokens = (dados.pushTokens || []).filter((x) => x?.t && x.t !== t);
-  await fb.setDoc(fb.doc(fb.db, "usuarios", uid), { pushTokens }, { merge: true });
-  dados.pushTokens = pushTokens;
+  dados.pushTokens = (await mudarAparelhos(uid, (lista) => ({ pushTokens: lista.filter((x) => x?.t && x.t !== t) }))).pushTokens;
   try { localStorage.removeItem(CH_TOKEN(uid)); localStorage.setItem(CH_DESLIGADO(uid), "1"); } catch {}
   if (ehApp()) { try { await pluginApp().unregister(); } catch {} return "desligado"; }
   if (!teste() && PUSH_VAPID) {
@@ -220,17 +230,14 @@ export async function desativarPush(fb, uid, dados) {
 export async function largarAparelho(uid) {
   const t = tokenDoAparelho(uid);
   if (!t) return;
-  const f = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
-  const ref = f.doc(window.firebaseDb, "usuarios", uid);
-  const lista = (await f.getDoc(ref)).data()?.pushTokens;
-  if (Array.isArray(lista) && lista.some((x) => x?.t === t)) await f.setDoc(ref, { pushTokens: lista.filter((x) => x?.t !== t) }, { merge: true });
+  await mudarAparelhos(uid, (lista) => (lista.some((x) => x?.t === t) ? { pushTokens: lista.filter((x) => x?.t !== t) } : null));
   try { localStorage.removeItem(CH_TOKEN(uid)); } catch {}
 }
 
 // O que receber (vale para todos os aparelhos da conta).
 export async function salvarPrefPush(fb, uid, dados, pref) {
   const pushPref = { ...(dados.pushPref || {}), ...pref };
-  await fb.setDoc(fb.doc(fb.db, "usuarios", uid), { pushPref }, { merge: true });
+  await fb.setDoc(fb.doc(fb.db, "usuarios", uid), { pushPref: { ...pref } }, { merge: true }); // só o que mudou (outro aparelho pode ter mexido no resto)
   dados.pushPref = pushPref;
   return pushPref;
 }

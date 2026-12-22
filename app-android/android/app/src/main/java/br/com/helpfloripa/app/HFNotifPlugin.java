@@ -65,7 +65,9 @@ public class HFNotifPlugin extends Plugin {
 
     @PluginMethod
     public void limpar(PluginCall call) {
-        Notificador.tirar(getContext(), call.getString("tag"));
+        String tag = call.getString("tag");
+        if (tag != null && tag.startsWith("chamada-")) Telefonia.paginaCuida(tag.substring(8)); // a página está mostrando esta ligação
+        Notificador.tirar(getContext(), tag);
         call.resolve();
     }
 
