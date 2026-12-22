@@ -108,7 +108,8 @@ public class ConexaoServico extends ConnectionService {
         }
 
         void ativar() {
-            if (acabou || getState() == STATE_ACTIVE) return;
+            // Em espera por causa de uma ligação do chip: a nossa reconectar (troca de rede) não pode "roubar" a ligação do chip.
+            if (acabou || getState() == STATE_ACTIVE || getState() == STATE_HOLDING) return;
             setActive();
             // Ao ficar ativa, o sistema escolhe a saída do som: refaz a nossa escolha (alto-falante no vídeo, fone...).
             LigacaoNativa l = LigacaoNativa.atual();
