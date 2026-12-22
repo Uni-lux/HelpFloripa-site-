@@ -64,7 +64,9 @@ export function guardarConversa(uid, conv, msgs, { cheio = false, temMais = fals
 // mais antigas saem do aparelho (continuam no servidor: "carregar anteriores").
 export const MAX_BYTES = 20 * 1024 * 1024;
 async function gravar(uid, conv, { msgs, cheio, temMais }) {
-  let lista = msgs.filter((m) => !m.pendente && msDe(m.criadoEm)).slice(-GUARDAR).map(({ pendente, ...m }) => m);
+  const validas = msgs.filter((m) => !m.pendente && msDe(m.criadoEm));
+  if (validas.length > GUARDAR) temMais = true; // as que não couberam continuam no servidor ("carregar anteriores")
+  let lista = validas.slice(-GUARDAR).map(({ pendente, ...m }) => m);
   if (!lista.length) return;
   let texto = paraTexto(lista);
   while (texto.length > MAX_BYTES && lista.length > 20) { lista = lista.slice(Math.ceil(lista.length * 0.15)); texto = paraTexto(lista); temMais = true; }
@@ -109,6 +111,14 @@ export async function resumoGuardado(uid) {
 export async function apagarTudo(uid) {
   try { const s = await loja("readwrite"); const todas = await req(s.index("uid").getAll(uid)); todas.forEach((x) => s.delete(x.k)); } catch {}
   try { localStorage.removeItem(chaveIndice(uid)); } catch {}
+}
+
+// Enquanto o servidor não respondeu (sem internet, ou só a cópia do Firebase, que pode estar incompleta): nada do que está
+// guardado some da tela; o que veio agora só acrescenta ou atualiza.
+export function somar(guardadas, chegaram) {
+  const novas = new Map(chegaram.map((m) => [m.id, m]));
+  const lista = guardadas.map((m) => { const n = novas.get(m.id); novas.delete(m.id); return n || m; }).concat([...novas.values()]);
+  return lista.sort((a, b) => (msDe(a.criadoEm) || Infinity) - (msDe(b.criadoEm) || Infinity));
 }
 
 // Junta o que está guardado com o que o servidor mandou da janela "só o novo": as antigas ficam, as da janela vêm

@@ -153,6 +153,9 @@ function css() {
   document.head.appendChild(st);
 }
 
+// Para o áudio que está tocando (a conversa foi fechada: não sobra som sem botão de pausar).
+export function pararAudio() { tocando?.parar(); }
+
 export function criarPlayerAudio({ chave, fonte, duracao = 0, carregarJa = false, aoErro = null, foto = null, lado = "esq", aoTocar = null } = {}) {
   css();
   const box = document.createElement("div"); box.className = "hf-audio";

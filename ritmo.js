@@ -21,9 +21,15 @@ export class LimiteDiario extends Error {
   constructor(tipo) { super(`Você chegou ao limite de ${LIMITES[tipo]} ${NOMES[tipo]} por dia. Tente de novo mais tarde.`); this.code = "limite-diario"; }
 }
 
+// Lê o contador antes da primeira ação (a 1ª mensagem não espera essa leitura para aparecer).
+export async function prepararRitmo(fb, uid) { if (!estado || estado.uid !== uid) await ler(fb, uid); }
+
 // escrever(lote) põe no lote a gravação do item (lote.set(ref, dados)) e devolve o que quiser.
 export async function comRitmo(fb, uid, tipo, escrever) {
-  if (!estado || estado.uid !== uid) await ler(fb, uid);
+  // Internet ruim: não espera essa leitura para sempre (a mensagem demorava ~10 s para aparecer). Sem ela, tenta como
+  // janela nova; se as regras recusarem, relê e tenta do outro jeito (abaixo).
+  if (!estado || estado.uid !== uid) await Promise.race([ler(fb, uid), new Promise((r) => setTimeout(r, 2500))]);
+  if (!estado || estado.uid !== uid) estado = { uid, inicio: 0, msg: 0, pub: 0, com: 0, parc: 0, flash: 0, sup: 0 };
   const ref = fb.doc(fb.db, "ritmo", uid);
   let nova = !estado.inicio || Date.now() - estado.inicio >= DIA;
   for (let tentativa = 0; tentativa < 2; tentativa++) {

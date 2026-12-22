@@ -53,7 +53,10 @@ function avisarQuadro() {
 }
 export function abrirChat(url = "mensagens.html") {
   if (!gaveta) montar();
-  if (quadro.dataset.url !== url) { quadro.src = url; quadro.dataset.url = url; }
+  // Mesmo link de novo, mas lá dentro a pessoa já saiu daquela conversa: abre a conversa pedida (antes mostrava a lista).
+  const conv = new URLSearchParams(url.split("?")[1] || "").get("conversa");
+  let agora = null; try { agora = new URLSearchParams(quadro.contentWindow.location.search).get("conversa"); } catch {}
+  if (quadro.dataset.url !== url || (conv && conv !== agora)) { quadro.src = url; quadro.dataset.url = url; }
   if (!aberta) {
     aberta = true;
     history.pushState({ ...(history.state || {}), hfChat: true }, "", location.href); // o "voltar" fecha a gaveta

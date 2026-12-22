@@ -43,11 +43,12 @@ export const enviando = () => ativos.size > 0;
 
 // Começa um envio. `trabalho(andar)` faz o serviço e chama andar(fração 0–1, "texto"); devolve o que publicou.
 // Opções: titulo, miniatura (link/data: de uma foto), numero (quantos itens), aoTerminar(resultado), sucesso (texto).
-export function enviarEmSegundoPlano(trabalho, { titulo = "Publicando", miniatura = "", numero = 0, aoTerminar = null, sucesso = "Publicado!" } = {}) {
+export function enviarEmSegundoPlano(trabalho, { titulo = "Publicando", miniatura = "", numero = 0, aoTerminar = null, sucesso = "Publicado!",
+  dica = "Pode continuar usando a rede", noAr = "Já está no ar", falha = "Não foi possível publicar" } = {}) {
   const item = el("div", "hf-envio"); item.setAttribute("role", "status");
   const mini = el("span", "ev-mini"); if (miniatura) mini.style.backgroundImage = `url("${String(miniatura).replace(/"/g, "%22")}")`;
   if (numero > 1) mini.appendChild(el("b", null, String(numero)));
-  const txt = el("span", "ev-txt"), forte = el("strong", null, titulo + "…"), sub = el("small", null, "Pode continuar usando a rede");
+  const txt = el("span", "ev-txt"), forte = el("strong", null, titulo + "…"), sub = el("small", null, dica);
   txt.append(forte, sub);
   const pct = el("span", "ev-pct", "0%");
   const barra = el("span", "ev-barra"), fio = el("i"); barra.appendChild(fio);
@@ -62,19 +63,19 @@ export function enviarEmSegundoPlano(trabalho, { titulo = "Publicando", miniatur
   };
   const rodar = async () => {
     item.classList.remove("erro"); item.querySelectorAll(".ev-bt").forEach((b) => b.remove()); pct.hidden = false;
-    forte.textContent = titulo + "…"; sub.textContent = "Pode continuar usando a rede"; ativos.add(marca);
+    forte.textContent = titulo + "…"; sub.textContent = dica; ativos.add(marca);
     try {
       const r = await trabalho(andar);
       ativos.delete(marca);
       ultimo = 1; pct.textContent = "✓"; fio.style.width = "100%"; item.classList.add("ok");
-      forte.textContent = sucesso; sub.textContent = "Já está no ar";
+      forte.textContent = sucesso; sub.textContent = noAr;
       try { aoTerminar?.(r); } catch (e) { console.warn(e); }
       setTimeout(() => { item.style.transition = "opacity .3s"; item.style.opacity = "0"; setTimeout(() => item.remove(), 320); }, 2200);
     } catch (e) {
       ativos.delete(marca);
       console.warn(e);
       item.classList.add("erro"); pct.hidden = true;
-      forte.textContent = "Não foi possível publicar"; sub.textContent = String(e?.message || "Tente de novo").slice(0, 140);
+      forte.textContent = falha; sub.textContent = String(e?.message || "Tente de novo").slice(0, 140);
       const tentar = el("button", "ev-bt", "Tentar de novo"); tentar.type = "button";
       const fechar = el("button", "ev-bt sec", "Descartar"); fechar.type = "button";
       tentar.addEventListener("click", rodar);

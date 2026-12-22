@@ -3,7 +3,7 @@
 // =====================================================
 import { svgIcone } from "./mapa-vivo.js?v=2";
 import { VEICULOS, formatarPlaca } from "./corridas-base.js?v=1";
-import { garantirConversa as criarConversa } from "./conversa-acesso.js?v=1";
+import { garantirConversa as criarConversa } from "./conversa-acesso.js?v=2";
 import { chamarFuncao } from "./funcoes.js?v=9";
 
 export function h(tag, cls, texto) { const e = document.createElement(tag); if (cls) e.className = cls; if (texto != null) e.textContent = texto; return e; }
@@ -106,7 +106,7 @@ export function abrirTela(titulo, { busca = false, placeholder = "" } = {}) {
     if (mexeu && !f.dataset.semPerguntar) {
       perguntando = true;
       let ok = true;
-      try { const { confirmarHF } = await import("./confirmar.js?v=8"); ok = await confirmarHF({ titulo: "Sair sem salvar?", texto: "O que você escreveu nesta tela não será guardado.", ok: "Sair sem salvar", cancelar: "Continuar", icone: "alerta" }); } catch {}
+      try { const { confirmarHF } = await import("./confirmar.js?v=11"); ok = await confirmarHF({ titulo: "Sair sem salvar?", texto: "O que você escreveu nesta tela não será guardado.", ok: "Sair sem salvar", cancelar: "Continuar", icone: "alerta" }); } catch {}
       perguntando = false;
       if (!ok) return;
     }

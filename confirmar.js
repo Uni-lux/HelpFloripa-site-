@@ -128,9 +128,10 @@ async function limparAparelho() {
   const uid = window.firebaseAuth?.currentUser?.uid;
   const espera = (p, t) => Promise.race([Promise.resolve(p).then(() => true, () => false), new Promise((r) => setTimeout(() => r(false), t))]);
   await espera(Promise.all([
-    uid ? import("./cache-msgs.js?v=2").then((m) => m.apagarTudo(uid)) : null,
+    uid ? import("./cache-msgs.js?v=3").then((m) => m.apagarTudo(uid)) : null,
     window.caches?.delete("hf-fotos-1")
   ]), 3000);
+  if (uid) try { localStorage.removeItem("hf-rascunhos-" + uid); localStorage.removeItem("hf-previa-oculta-" + uid); } catch {}
   const enviado = await espera(import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js").then((f) => f.waitForPendingWrites(window.firebaseDb)), 2500);
   if (enviado && navigator.onLine !== false) try { localStorage.setItem("hf-limpar-banco", "1"); } catch {}
 }

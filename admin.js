@@ -3,10 +3,10 @@
 // Só entra quem tem o documento admins/{uid} (criado à mão no console do
 // Firebase). As regras do Firestore conferem isso em cada leitura e ação.
 // =====================================================
-import { C, D, $, h, ms, toast, PAPEIS, vendoAgora, pode, registrar, garantirNegocios, garantirTodasPessoas, carregarPessoas } from "./admin-base.js?v=43";
-import * as S from "./admin-secoes.js?v=130";
-import { seguranca } from "./admin-seguranca.js?v=20";
-import { previa, tocarSom } from "./admin-chat.js?v=77";
+import { C, D, $, h, ms, toast, PAPEIS, vendoAgora, pode, registrar, garantirNegocios, garantirTodasPessoas, carregarPessoas } from "./admin-base.js?v=46";
+import * as S from "./admin-secoes.js?v=132";
+import { seguranca } from "./admin-seguranca.js?v=23";
+import { previa, tocarSom } from "./admin-chat.js?v=79";
 import { meusCanais, silenciado, canalPorId, convCanal } from "./equipe-canais.js?v=2";
 
 const SECOES = {
@@ -130,7 +130,7 @@ function equipeAoVivo() {
     primeiraT = false; contadores(); if (atual === "tarefas" || atual === "visao") C.aoMudarTarefas?.();
   }, (e) => console.warn("Tarefas:", e.code || e.message));
   // Chat de todos: quem está com ele aberto não acumula "não lidas".
-  const vendoConversa = (id) => atual === "equipe" && C.conversaAberta === id && !document.hidden;
+  const vendoConversa = (id) => atual === "equipe" && C.conversaAberta === id && (C.chatNaTela ? C.chatNaTela() : !document.hidden);
   let primeira = true;
   fb.onSnapshot(fb.query(fb.collection(fb.db, "equipe_chat"), fb.orderBy("em", "desc"), fb.limit(150)), (s) => {
     C.chat = s.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) })).reverse();

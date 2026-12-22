@@ -80,7 +80,10 @@ export class ConversaFechada extends Error {
 export async function garantirConversa(fb, eu, outro, { contexto = null, extra = {}, servico = null } = {}) {
   const id = idConversa(eu, outro), ref = fb.doc(fb.db, "conversas", id);
   let d = null;
-  try { const s = await fb.getDoc(ref); if (s.exists()) d = s.data(); } catch {}
+  // Só "não existe" ou "sem permissão" seguem para criar. Internet ou servidor falhando: avisa, em vez de tratar como nova
+  // uma conversa que talvez já exista (e tentar gravar o resumo vazio por cima).
+  try { const s = await fb.getDoc(ref); if (s.exists()) d = s.data(); }
+  catch (e) { if (e?.code !== "permission-denied") throw e; }
   if (d) return { id, ref, dados: d, criada: false, pedido: d.pedido?.status === "pendente" && d.pedido.de === eu };
   if (servico?.tipo && servico.id) {
     try {

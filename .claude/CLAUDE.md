@@ -4099,6 +4099,36 @@ chat da equipe).
   visita; só marca visto com a tela à mostra. O número da aba agora aparece sem abri-la (`conferirPerdidas`: recebidas depois do
   "já vi", índice para + criadoEm; 1 leitura sem novidade; ao carregar, ao voltar à tela e no fim de uma ligação, máx. 1×/min).
   Teste `t-chamadas-novas.mjs` (13).
+- **Varredura do chat (22/12/2026, PR depois do #327, sem regra nova):** reproduzidos no emulador e corrigidos (mensagens-app.js):
+  (1) mensagem enviada só aparecia DEPOIS da resposta do servidor nas conversas guardadas no aparelho: `where("criadoEm", ">", data)`
+  não casa com a hora pendente do servidor (outro tipo no SDK) → `orderBy + startAfter`. **Não usar where de data num ouvinte que
+  precisa mostrar o que a própria pessoa acabou de gravar.** (2) Texto escrito passava para a conversa de outra pessoa: rascunho por
+  conversa (`hf-rascunhos-<uid>`, `salvarRascunho` no `ajustarAltura`, "Rascunho:" na lista, sai ao sair da conta). (3) Foto/vídeo/áudio
+  com a conversa fechada ou trocada no meio se perdia: `enviarMidia` (envio-fundo.js, opções `dica/noAr/falha`; mesmo id nas
+  tentativas), conversa capturada antes de qualquer espera em tudo o que envia; áudio recusado pelo Storage vai na mensagem se couber.
+  (4) Sem internet/na gaveta as últimas guardadas sumiam: `somar` (cache-msgs.js) até a 1ª resposta do servidor. (5) "Carregar
+  anteriores" mostrava menos do que já estava (cópia de até 600): `brutas`. (6) Citada/fixada antiga: `carregarAte`. (7) "digitando..."
+  eterno com o relógio atrasado: `estaDigitando` conta da chegada. (8) No limite do dia a outra pessoa via "mensagem nova" que não
+  existia: resumo da conversa só dentro do `comRitmo`; `prepararRitmo` e espera máxima de 2,5 s. (9) Cartão + texto sem internet;
+  2º toque em enviar gravava áudio; 2 toques no microfone abriam 2 microfones; lista antiga por cima da nova; lista refeita a cada 3 s.
+  Teste `t-chat-bugs.mjs` (partes `1`, `2,10`, `3`, `4,6`, `5` juntas; `7,8` sozinha; rodar `seed.mjs` antes dos outros testes de chat). Fica de fora: lista até 300 conversas.
+- **Varredura do chat, 2ª rodada (22/12/2026, PR #329, sem regra nova):** (1) leitura completa (`limitToLast`): com 150+ mensagens a nova
+  empurrava a antiga (mesmo tamanho = sem som/contagem e a tela andava): as já carregadas ficam em `brutas`. (2) Dois toques em
+  "Confirmar pedido" marcavam "Preparando" (`mudouPedido`, 1,5 s). (3) Bloqueio feito em outra tela: `relerBloqueios` ao voltar (5 s) e
+  no permission-denied. (4) Áudio: `pararAudio()` ao sair da conversa; reação/edição reaproveita o player. (5) Busca na conversa: sem
+  acento, só no texto (antes achava pela hora) e `buscarNasAntigas` (até 1.000 por toque); busca da lista sem acento (`semAcento`).
+  (6) Menu da mensagem não some quando o teclado sobe/desce. (7) Conversa apagada só para mim não conta como não lida. (8)
+  `garantirConversa` avisa quando a internet falha; "Nova conversa" com quem já está na lista abre sem servidor. (9) "Hoje" das Notas pela
+  data daqui. Teste `t-chat-bugs2.mjs` (6 · 2 · 3,4 · 5,7 · 8,9 juntas; 1 sozinha). **Não usar `sed s///e`** (executa a linha como comando).
+- **Varredura do chat, 3ª rodada (22/12/2026, PR #329, sem regra nova):** (1) reação em mensagem com mais de 15 min não aparecia (a escuta só
+  lia o que era novo): agora relê também as últimas 30 ao abrir, e a minha reação antiga vai para a cópia do aparelho. (2) Abrir a página
+  virava um aviso por conversa com o que chegou fechado (cópia do aparelho → servidor): `semAviso` até a 1ª resposta do servidor
+  (`includeMetadataChanges`, mensagens-app.js e rede.js; número das Mensagens lê 300 conversas, eram 60). (3) Foto terminando de subir com a conversa
+  fechada marcava como lido o que ninguém viu. (4) Sem internet: lista diz "Enviando"; `semEsperar` (1,5 s) para arquivar/apagar/fixar.
+  (5) `hf-previa-oculta-<uid>`: última mensagem apagada só para mim some da lista. (6) Contagem do botão de descer quando chegam várias. (7) `.hf-ma-fundo`
+  no voltar.js. (8) Lista refeita com o dedo na tela ligava a seleção escondida (`ligarToqueLongo` ouve o soltar no documento). (9) Título sem as
+  arquivadas; pílula Arquivadas com número. **Equipe (admin-chat.js):** texto, foto e áudio iam para a conversa errada ao trocar (`daConv`, `rascunhosEquipe`);
+  `C.chatNaTela`/`marcarVisto`: não marca lida com a aba escondida ou, no celular, com a lista na frente. Teste `t-chat-bugs3.mjs`.
 - **App Check (print dele, 21/12/2026, ainda NÃO exigir):** Firestore 100%, Authentication 99%, Storage 75% verificados. Sem a prova
   hoje: ligação nativa do app (falta Play Integrity), horaCerta (SDK do navegador no servidor) e função `entrar` (REST do Auth). Resolver isso e achar
   a origem dos 25% do Storage antes de exigir; combinado fazer junto da etapa do app.

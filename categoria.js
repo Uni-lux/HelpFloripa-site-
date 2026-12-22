@@ -8,14 +8,14 @@
 import { fontesDoSino, lerFonte } from "./sino-fontes.js?v=2";
 import { fotoSegura } from "./seguranca.js?v=8";
 import { contarNovas, marcarEntregue } from "./mensagens-novas.js?v=3";
-import { sincronizarMensagens } from "./sincronia-msgs.js?v=2"; // mensagens baixadas em segundo plano (WhatsApp)
-import { definirPerfilMenu, definirBadgeMensagens } from "./menu.js?v=44";
+import { sincronizarMensagens } from "./sincronia-msgs.js?v=3"; // mensagens baixadas em segundo plano (WhatsApp)
+import { definirPerfilMenu, definirBadgeMensagens } from "./menu.js?v=46";
 import { buscarReclamacoes } from "./avisos-reclamacoes.js?v=18";
 import { avisoPlano } from "./planos-base.js?v=17";
 import { ouvirItensEquipe } from "./avisos-equipe.js?v=1";
 import { enquetesEncerradas } from "./enquetes.js?v=7";
 import "./painel-avisos.js?v=68"; // o sino abre o painel de notificações na própria página
-import "./chat-gaveta.js?v=4";
+import "./chat-gaveta.js?v=5";
 import "./sem-menu-imagem.js?v=7"; // segurar a foto não abre o menu de baixar/compartilhar
 import "./fotos-suaves.js?v=1"; // fotos entram suaves
 import { docComValidade } from "./leituras.js?v=6"; // "Mensagens" abre as conversas por cima da página, sem sair dela
@@ -152,7 +152,7 @@ async function iniciarTopo() {
     addEventListener("hf:avisos-vistos", () => { avisosNovos = 0; visto = Date.now(); pintarSino(); });
     // Outra aba viu as notificações: zera aqui também.
     addEventListener("storage", (e) => { if (e.key === chaveSino(u.uid)) { const r = sinoGuardado(u.uid); if (r) { avisosNovos = r.n; visto = r.visto || 0; pintarSino(); } } });
-    const q = fs.query(fs.collection(db, "conversas"), fs.where("participantes", "array-contains", u.uid), fs.limit(60));
+    const q = fs.query(fs.collection(db, "conversas"), fs.where("participantes", "array-contains", u.uid), fs.limit(300));
     let vez = 0;
     parar = fs.onSnapshot(q, async (snap) => {
       const minha = ++vez;

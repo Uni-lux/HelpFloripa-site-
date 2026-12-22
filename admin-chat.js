@@ -10,10 +10,10 @@
 // Grupo: equipe_chat/{id} · individual: equipe_dm/{uidA_uidB}/mensagens/{id}
 // Canais por setor (nível nacional): equipe_canais/{canal}/mensagens/{id} (conversa "canal-<id>"; equipe-canais.js)
 // =====================================================
-import { C, D, h, ms, toast, avatar, relativo, editarTarefa, nomeEquipe, PAPEIS, modal, registrar } from "./admin-base.js?v=43";
+import { C, D, h, ms, toast, avatar, relativo, editarTarefa, nomeEquipe, PAPEIS, modal, registrar } from "./admin-base.js?v=46";
 import { CANAIS, GERAL, canalPorId, convCanal, ehCanal, idCanal, podeEscrever, silenciado, STATUS, protocolosDoTexto } from "./equipe-canais.js?v=2";
 import { PRIORIDADES as PRIO_SUP, prioridadeChamado, situacaoPrazo } from "./suporte-fila.js?v=2";
-import { criarPlayerAudio } from "./audio-ondas.js?v=6";
+import { criarPlayerAudio, pararAudio } from "./audio-ondas.js?v=7";
 import { escolherApagar, editarTextoHF, verEdicoesHF, janelaHF, horaCurta, noPrazo, tempoRestante, podeMexer } from "./msg-acoes.js?v=2";
 import { limparTexto, ehTrava, AVISO_TRAVA } from "./anti-trava.js?v=1";
 
@@ -463,7 +463,7 @@ export function montarChat(el) {
     if (!ehDm(conv)) return;
     const para = conv.split("_").find((u) => u !== C.eu.uid); if (!para) return;
     const daConv = conv;
-    const { ligar, textoChamada } = await import("./chamadas.js?v=30");
+    const { ligar, textoChamada } = await import("./chamadas.js?v=31");
     const r = await ligar({ para, nome: nomeEquipe(para), foto: D.admins.find((a) => a.id === para)?.foto || "", conv: daConv, tipo: modo });
     if (r.status === "erro") { toast(r.erro); return; }
     postarNaConversa(daConv, `${modo === "video" ? "🎥" : "📞"} ${textoChamada({ modo, resultado: r.status, duracao: r.duracaoSeg })}`);
@@ -512,6 +512,25 @@ export function montarChat(el) {
 
   // ---------- lista de conversas ----------
   const dmDe = (par) => C.dms?.get(par);
+  // A conversa está mesmo à vista? Aba escondida ou, no celular, a lista na frente: a mensagem não é marcada como lida.
+  const naTela = () => el.isConnected && !document.hidden && (raiz.classList.contains("aberta") || matchMedia("(min-width: 761px)").matches);
+  C.chatNaTela = naTela;
+  let marcada = "";
+  const marcarVisto = () => {
+    if (!naTela()) return;
+    const canal = idCanal(conv);
+    if (conv === "equipe") C.marcarChatVisto?.();
+    else if (canal) C.marcarCanalVisto?.(canal);
+    else if (naoLidaDm(conv)) {
+      // Uma gravação por mensagem: com o relógio atrasado ou a gravação recusada, repetia a cada atualização.
+      const k = conv + ":" + ms(dmDe(conv)?.ultimaEm);
+      if (marcada !== k) { marcada = k; marcarLidaDm(conv); }
+    }
+  };
+  const aoAparecer = () => { if (!el.isConnected) { document.removeEventListener("visibilitychange", aoAparecer); return; } marcarVisto(); };
+  document.addEventListener("visibilitychange", aoAparecer);
+  // O que ficou escrito em cada conversa (só enquanto o painel está aberto): antes o texto ia junto para a outra.
+  const rascunhos = C.rascunhosEquipe || (C.rascunhosEquipe = new Map());
   const naoLidaDm = (par) => { const d = dmDe(par); return !!d && d.ultimoAutor !== C.eu.uid && ms(d.ultimaEm) > ms(d.lidoEm?.[C.eu.uid]); };
   const avGrupo = () => {
     const a = h("div", "ad-av eq-av-grupo");
@@ -852,23 +871,24 @@ export function montarChat(el) {
   }
 
   // ---------- abrir conversa ----------
-  function abrir(id) {
-    conv = id; C.conversaAberta = id; modoLista = C.modoChatEquipe = ehDm(id) ? "individual" : "equipe"; termo = ""; inBusca.value = ""; barraBusca.hidden = true; respondendo = null; pintarResposta(); fecharMenu();
+  function abrir(id, soLista = false) {
+    if (conv !== id) { parar(true); pararAudio(); }
+    conv = id; txt.value = rascunhos.get(id) || ""; atualizarCampo(); sugest.hidden = true;
+    C.conversaAberta = id; modoLista = C.modoChatEquipe = ehDm(id) ? "individual" : "equipe"; termo = ""; inBusca.value = ""; barraBusca.hidden = true; respondendo = null; pintarResposta(); fecharMenu();
     pararDm?.(); pararDm = null; msgsDm = []; pintarChat.feito = false; nos.clear();
-    raiz.classList.add("aberta");
-    if (id === "equipe") { C.marcarChatVisto?.(); }
-    else {
+    raiz.classList.toggle("aberta", !soLista);
+    marcarVisto();
+    if (id !== "equipe") {
       chat.replaceChildren(h("div", "eq-vazio", "Carregando…"));
       const canal = idCanal(id);
       const col = canal ? fb.collection(fb.db, "equipe_canais", canal, "mensagens") : fb.collection(fb.db, "equipe_dm", id, "mensagens");
       pararDm = fb.onSnapshot(fb.query(col, fb.orderBy("em", "desc"), fb.limit(150)), (s) => {
         msgsDm = s.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) })).reverse();
-        if (conv === id) { pintarChat(); if (canal) C.marcarCanalVisto?.(canal); else if (naoLidaDm(id)) marcarLidaDm(id); }
+        if (conv === id) { pintarChat(); marcarVisto(); }
       }, (e) => {
         console.warn("Conversa:", e.code || e.message); nos.clear();
         chat.replaceChildren(h("div", "eq-vazio", canal && e?.code === "permission-denied" ? "Os canais por setor começam a funcionar quando as regras novas forem publicadas. Até lá, use o Geral." : "Não foi possível abrir esta conversa."));
       });
-      if (canal) C.marcarCanalVisto?.(canal); else if (naoLidaDm(id)) marcarLidaDm(id);
     }
     pintarCompor();
     pintarTopo(); pintarLista();
@@ -876,7 +896,7 @@ export function montarChat(el) {
     C.contadores?.();
     if (matchMedia("(min-width: 761px)").matches) txt.focus({ preventScroll: true });
   }
-  voltar.addEventListener("click", () => { raiz.classList.remove("aberta"); });
+  voltar.addEventListener("click", () => { raiz.classList.remove("aberta"); parar(true); pararAudio(); });
   const fecharBusca = () => { barraBusca.hidden = true; termo = ""; inBusca.value = ""; pintarChat(); };
   bBusca.addEventListener("click", () => { if (barraBusca.hidden) { barraBusca.hidden = false; inBusca.focus(); } else fecharBusca(); });
   fBusca.addEventListener("click", fecharBusca);
@@ -893,7 +913,7 @@ export function montarChat(el) {
     bPrincipal.setAttribute("aria-label", rot); bPrincipal.title = rot;
     bMic.hidden = !podeGravar();
   }
-  const atualizarCampo = () => { conta.textContent = txt.value.length > 1600 ? `${2000 - txt.value.length}` : ""; ajustar(); pintarPrincipal(); };
+  const atualizarCampo = () => { if (txt.value.trim()) rascunhos.set(conv, txt.value); else rascunhos.delete(conv); conta.textContent = txt.value.length > 1600 ? `${2000 - txt.value.length}` : ""; ajustar(); pintarPrincipal(); };
   function candidatos(q) {
     return D.admins.filter((a) => a.id !== C.eu.uid).map((a) => ({ uid: a.id, nome: a.nome || nomeDe(a.id) })).filter((a) => primeiro(a.nome).toLowerCase().startsWith(q.toLowerCase()) || a.nome.toLowerCase().includes(q.toLowerCase()));
   }
@@ -922,16 +942,20 @@ export function montarChat(el) {
     }
     return r;
   };
-  let enviando = false;
+  // Não foi: o texto volta para a conversa DELE (no campo, ou no rascunho se já abriu outra).
+  const devolver = (daConv, t, resp) => {
+    if (!t) return;
+    if (conv === daConv) { txt.value = txt.value.trim() ? `${t}\n${txt.value}` : t; if (resp && !respondendo) { respondendo = resp; pintarResposta(); } atualizarCampo(); }
+    else rascunhos.set(daConv, rascunhos.get(daConv) ? `${t}\n${rascunhos.get(daConv)}` : t);
+  };
   async function enviar() {
-    const t = txt.value.trim(); if (!t || enviando) return;
-    enviando = true;
+    const t = txt.value.trim(); if (!t) return;
+    const daConv = conv; // a conversa de agora: dá para abrir outra enquanto sai
     const resp = respondendo, menc = mencoesDoTexto(t);
     // Limpa na hora (como num mensageiro); se falhar, o texto volta para o campo.
     txt.value = ""; mencoes.clear(); respondendo = null; pintarResposta(); atualizarCampo();
-    try { await enviarMensagem(conv, { texto: t, mencoes: menc, resposta: resp }); chat.scrollTop = chat.scrollHeight; }
-    catch (e) { console.error(e); if (!txt.value) { txt.value = t; respondendo = resp; pintarResposta(); atualizarCampo(); } toast(semRegrasCanal(e) ? "Os canais por setor começam a funcionar quando as regras novas forem publicadas. Até lá, use o Geral." : "Não foi possível enviar: " + (e.code || e.message)); }
-    finally { enviando = false; }
+    try { const p = enviarMensagem(daConv, { texto: t, mencoes: menc, resposta: resp }); chat.scrollTop = chat.scrollHeight; await p; if (conv === daConv) chat.scrollTop = chat.scrollHeight; }
+    catch (e) { console.error(e); devolver(daConv, t, resp); toast(semRegrasCanal(e, daConv) ? "Os canais por setor começam a funcionar quando as regras novas forem publicadas. Até lá, use o Geral." : "Não foi possível enviar: " + (e.code || e.message)); }
   }
   form.addEventListener("submit", (e) => { e.preventDefault(); enviar(); });
   bPrincipal.addEventListener("click", () => { if (gravador) parar(false); else if (txt.value.trim()) enviar(); else txt.focus(); });
@@ -952,16 +976,17 @@ export function montarChat(el) {
   bAnexo.addEventListener("click", () => inArq.click());
   async function enviarArquivo(arquivo) {
     if (!arquivo) return;
+    // Separado AGORA: enquanto a foto é preparada a pessoa pode abrir outra conversa (antes ia para ela).
+    const daConv = conv, legenda = txt.value.trim(), resp = respondendo, menc = mencoesDoTexto(legenda);
+    if (legenda) { txt.value = ""; mencoes.clear(); atualizarCampo(); }
+    respondendo = null; pintarResposta();
     bAnexo.disabled = true; toast(`Enviando ${arquivo.name || "arquivo"}…`);
     try {
       const anexo = await prepararArquivo(arquivo);
-      const legenda = txt.value.trim();
-      await enviarMensagem(conv, { texto: legenda, anexo, mencoes: mencoesDoTexto(legenda), resposta: respondendo });
-      respondendo = null; pintarResposta();
-      if (legenda) { txt.value = ""; mencoes.clear(); atualizarCampo(); }
-      chat.scrollTop = chat.scrollHeight;
+      await enviarMensagem(daConv, { texto: legenda, anexo, mencoes: menc, resposta: resp });
+      if (conv === daConv) chat.scrollTop = chat.scrollHeight;
       document.querySelector(".ad-toast")?.remove();
-    } catch (e) { console.error(e); toast(semRegrasCanal(e) ? "Os canais por setor começam a funcionar quando as regras novas forem publicadas." : e.message && !e.code ? e.message : "Não foi possível enviar: " + (e.code || e.message)); }
+    } catch (e) { console.error(e); devolver(daConv, legenda, resp); toast(semRegrasCanal(e, daConv) ? "Os canais por setor começam a funcionar quando as regras novas forem publicadas." : e.message && !e.code ? e.message : "Não foi possível enviar: " + (e.code || e.message)); }
     finally { bAnexo.disabled = false; inArq.value = ""; }
   }
   inArq.addEventListener("change", () => enviarArquivo(inArq.files?.[0]));
@@ -975,8 +1000,11 @@ export function montarChat(el) {
   let gravador = null, partes = [], inicio = 0, relogio = null, descartar = false;
   function podeGravar() { return !!navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== "undefined"; }
   async function iniciarGravacao() {
+    if (gravador) return;
+    const daConv = conv;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (conv !== daConv || gravador || !el.isConnected) { stream.getTracks().forEach((t) => t.stop()); return; } // abriu outra conversa enquanto pedia o microfone
       partes = []; descartar = false;
       try { gravador = new MediaRecorder(stream, { audioBitsPerSecond: 16000 }); } catch { gravador = new MediaRecorder(stream); }
       gravador.ondataavailable = (e) => { if (e.data.size) partes.push(e.data); };
@@ -988,8 +1016,8 @@ export function montarChat(el) {
         try {
           const dados = await lerDataUrl(new Blob(partes, { type: tipo }));
           if (dados.length > 900000) throw new Error("Áudio longo demais. Grave até 2 minutos.");
-          await enviarMensagem(conv, { anexo: { tipo: "audio", dados: dados.replace(/^data:audio\/([a-z0-9.+-]+);[^,]*,/i, "data:audio/$1;base64,"), nome: "audio", tamanho: Math.round(dados.length * 0.75), duracao: dur } });
-          chat.scrollTop = chat.scrollHeight;
+          await enviarMensagem(daConv, { anexo: { tipo: "audio", dados: dados.replace(/^data:audio\/([a-z0-9.+-]+);[^,]*,/i, "data:audio/$1;base64,"), nome: "audio", tamanho: Math.round(dados.length * 0.75), duracao: dur } });
+          if (conv === daConv) chat.scrollTop = chat.scrollHeight;
         } catch (e) { console.error(e); toast(e.message && !e.code ? e.message : "Não foi possível enviar o áudio."); }
       };
       gravador.start(); inicio = Date.now();
@@ -1002,7 +1030,7 @@ export function montarChat(el) {
 
   // ---------- ao vivo ----------
   // ---------- canais: entrar, sair, silenciar; campo bloqueado em Avisos ----------
-  const semRegrasCanal = (e) => e?.code === "permission-denied" && ehCanal(conv);
+  const semRegrasCanal = (e, qual = conv) => e?.code === "permission-denied" && ehCanal(qual);
   async function mudarPref(fn, msg) {
     const a = C.prefCanais || {};
     const p = { entrou: [...(a.entrou || [])], saiu: [...(a.saiu || [])], silenciados: [...(a.silenciados || [])] };
@@ -1046,9 +1074,9 @@ export function montarChat(el) {
   C.aoMudarEquipe = () => {
     if (!el.isConnected) { C.aoMudarEquipe = null; C.conversaAberta = null; pararDm?.(); return; }
     pintarLista(); pintarTopo(); pintarStatus();
-    if (conv === "equipe") { pintarChat(); C.marcarChatVisto?.(); }
+    if (conv === "equipe") pintarChat();
+    marcarVisto();
   };
   atualizarCampo();
-  abrir(conv);
-  raiz.classList.remove("aberta"); // no celular começa pela lista
+  abrir(conv, true); // no celular começa pela lista
 }
