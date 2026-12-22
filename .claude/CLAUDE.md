@@ -4079,6 +4079,20 @@ chat da equipe).
   visita; só marca visto com a tela à mostra. O número da aba agora aparece sem abri-la (`conferirPerdidas`: recebidas depois do
   "já vi", índice para + criadoEm; 1 leitura sem novidade; ao carregar, ao voltar à tela e no fim de uma ligação, máx. 1×/min).
   Teste `t-chamadas-novas.mjs` (13).
+- **Varredura do chat (22/12/2026, PR depois do #327, sem regra nova):** reproduzidos no emulador e corrigidos (mensagens-app.js):
+  (1) mensagem enviada só aparecia DEPOIS da resposta do servidor nas conversas guardadas no aparelho: `where("criadoEm", ">", data)`
+  não casa com a hora pendente do servidor (outro tipo no SDK) → `orderBy + startAfter`. **Não usar where de data num ouvinte que
+  precisa mostrar o que a própria pessoa acabou de gravar.** (2) Texto escrito passava para a conversa de outra pessoa: rascunho por
+  conversa (`hf-rascunhos-<uid>`, `salvarRascunho` no `ajustarAltura`, "Rascunho:" na lista, sai ao sair da conta). (3) Foto/vídeo/áudio
+  com a conversa fechada ou trocada no meio se perdia: `enviarMidia` (envio-fundo.js, opções `dica/noAr/falha`; mesmo id nas
+  tentativas), conversa capturada antes de qualquer espera em tudo o que envia; áudio recusado pelo Storage vai na mensagem se couber.
+  (4) Sem internet/na gaveta as últimas guardadas sumiam: `somar` (cache-msgs.js) até a 1ª resposta do servidor. (5) "Carregar
+  anteriores" mostrava menos do que já estava (cópia de até 600): `brutas`. (6) Citada/fixada antiga: `carregarAte`. (7) "digitando..."
+  eterno com o relógio atrasado: `estaDigitando` conta da chegada. (8) No limite do dia a outra pessoa via "mensagem nova" que não
+  existia: resumo da conversa só dentro do `comRitmo`; `prepararRitmo` e espera máxima de 2,5 s. (9) Cartão + texto sem internet;
+  2º toque em enviar gravava áudio; 2 toques no microfone abriam 2 microfones; lista antiga por cima da nova; lista refeita a cada 3 s.
+  Teste `t-chat-bugs.mjs` (partes `1`, `2,10`, `3`, `4,6`, `5` juntas; `7,8` sozinha; rodar `seed.mjs` antes dos outros testes de chat). Fica de fora: a busca na conversa só procura no que
+  já foi carregado; lista até 300 conversas.
 - **App Check (print dele, 21/12/2026, ainda NÃO exigir):** Firestore 100%, Authentication 99%, Storage 75% verificados. Sem a prova
   hoje: ligação nativa do app (falta Play Integrity), horaCerta (SDK do navegador no servidor) e função `entrar` (REST do Auth). Resolver isso e achar
   a origem dos 25% do Storage antes de exigir; combinado fazer junto da etapa do app.

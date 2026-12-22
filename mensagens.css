@@ -675,6 +675,7 @@ a.cm-ver { text-decoration: none; }
 .conv-previa { flex: 1; min-width: 0; margin-top: 3px; color: var(--muted); font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 4px; }
 .conv-previa span { overflow: hidden; text-overflow: ellipsis; }
 .conv-previa .digitando { color: var(--accent); font-weight: 600; }
+.conv-previa .rascunho { flex: none; color: var(--accent); font-weight: 600; }
 .conv-badge { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--accent); color: var(--accent-ink); font-size: 11.5px; font-weight: 800; display: grid; place-items: center; flex-shrink: 0; margin-top: 3px; }
 .check { color: var(--muted); display: inline-flex; }
 .check.lida { color: var(--read); }
