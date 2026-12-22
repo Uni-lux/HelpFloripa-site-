@@ -587,7 +587,7 @@ async function comunicados(fs, db) {
       .sort((a, b) => (b.em?.toMillis?.() ?? 0) - (a.em?.toMillis?.() ?? 0));
     const main = document.querySelector("main.pagina");
     if (!lista.length) return;
-    const { cartaoComunicado } = await import("./comunicados.js?v=1");
+    const { cartaoComunicado } = await import("./comunicados.js?v=2");
     lista.slice(0, 2).reverse().forEach((c) => {
       main?.prepend(cartaoComunicado(c, { aoFechar: () => { fechados.push(c.id); try { localStorage.setItem("hf-comunicados-fechados", JSON.stringify(fechados.slice(-50))); } catch {} } }));
     });

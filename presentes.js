@@ -5,7 +5,7 @@
 // Parâmetros: ?para=UID (enviar para alguém), ?id=PRESENTE (abrir), ?gorjeta=CORRIDA (gorjeta para quem levou),
 // ?negocio=ID (enviar um produto desse negócio), ?aba=enviados.
 // =====================================================
-import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem, montarBarraRede } from "./rede.js?v=219";
+import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem, montarBarraRede } from "./rede.js?v=220";
 import { confirmarHF } from "./confirmar.js?v=14";
 import { tipoChavePix } from "./pix.js?v=2";
 import { valorBR } from "./valor-br.js?v=1"; // "50.00" era lido como 5000

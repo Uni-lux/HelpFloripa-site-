@@ -4291,6 +4291,15 @@ chat da equipe).
   anterior (evento `cancel`). `androidx.activity` declarada no build.gradle (sem isso compila contra uma versão velha). Testes
   `t-escolha-midia.mjs` (partes diario | flash | chat | antigo | navegador, dá para rodar juntas) e `EscolhaMidiaTest.java`
   (`./gradlew testDebugUnitTest`). Não testado num celular.
+- **Notas, Suporte e cartão da ligação (22/12/2026, prints do dono, PR depois do #347, sem regra nem função nova; só site):** cartão da ligação SEM
+  ✓/✓✓ (na conversa e na lista): o "entregue" só chega com notificação de mensagem e a ligação não manda essa. Suporte com a ponte
+  (`icone-192.png`; `logo.png` antiga saiu do site, fica só `email-logo.png` nos e-mails). **Notas:** campo cortado (altura medida fora da
+  tela dava 0); preto dentro do Mensagens (`:root.embutido`); marcar tarefa no cartão marcava a LINHA ERRADA quando a nota não tinha título
+  (`desenharTexto(..., desloc)`); tocar no texto da tarefa abria a nota e desfazia a marca; nota apagada de vez em outro aparelho voltava
+  (`n.nuvem` + só com resposta do servidor); abrir e fechar não muda mais a data (`retrato`). Abrem do aparelho sem esperar a conta
+  (`uidPai`, 1,8 → 0,9 s num celular simples; `_testes/_medir-paineis.mjs`). **Suporte:** cada chamado guarda a sua resposta (ia para o
+  errado); sem conexão avisa e oferece "Tentar de novo". Notas/Suporte em nativo NÃO: a 2ª abertura já leva ~0,1 s ou menos. `versoes.py` 14 s
+  (guarda o HEAD). Teste `t-notas-suporte.mjs` (notas | suporte | ligacao).
 - **15ª varredura, a ponte entre o site e o app (22/12/2026, PR depois do #345, sem regra nem função nova; APK novo + site):** (1) **ligação
   muda com o app no fundo:** `receber()` (chamadas.js) apagava a notificação que tocava logo na 1ª linha, e o app achava que já estava
   tocando. Agora a página só tira a notificação quando a tela dela aparece (`tirarNotif`) ou ao atender; na nativa quem cuida é o app.
@@ -4342,8 +4351,8 @@ chat da equipe).
   (10) Configurações: Arquivadas/Restritas/Solicitações vindo da aba Chamadas não mostravam nada; voltar do Suporte cai nas Configurações;
   "Restaurar padrões" ligava de novo o "digitando" e o texto da notificação; respostas rápidas por conta (`hf-chat-respostas-<uid>`).
   Não existe envio de PDF/documento no chat (pede regra nova no Firestore e no Storage). Teste `t-chat-envios.mjs` (partes 1 a 4).
-- **ONDE PARAMOS (22/12/2026, leia primeiro):** PRs até o #346 mesclados; o da 15ª varredura (a ponte entre o site e o app)
-  espera ele mesclar e testar com o APK novo. **Próximos itens nativos, um PR cada e varredura depois:** 1) receber "Compartilhar" de outros apps (fotos/links → Diário ou
+- **ONDE PARAMOS (22/12/2026, leia primeiro):** PRs até o #347 mesclados; #348 (outro chat) e o das Notas/Suporte
+  esperam ele mesclar. APK do #347 ainda sem resultado de teste. **Próximos itens nativos, um PR cada e varredura depois:** 1) receber "Compartilhar" de outros apps (fotos/links → Diário ou
   Mensagens); 2) gravar áudio do chat sem cortar quando a tela apaga. **Depende dele:** segredos do TURN (`TURN_LIGADO`), registrar o app
   no App Check quando estiver na Play (`APP_CHECK_APP`), declarações dos serviços phoneCall/microfone/câmera no Play Console e o teste no
   celular (ainda sem resultado das ligações dos PRs #339 a #341 nem do seletor de fotos). As notas de 20/12 abaixo são mais antigas.

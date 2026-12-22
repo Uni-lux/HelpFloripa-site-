@@ -9,7 +9,7 @@
 // Guardadas NO APARELHO na hora (localStorage hf-notas-<uid>, funciona sem internet) e copiadas para a conta em
 // notas/{uid}/itens/{id} (regra própria: só o dono). Sem a regra publicada, ficam só no aparelho e a página avisa.
 // =====================================================
-import { $, toast, fb, eu, iniciarRede, montarBarraRede } from "./rede.js?v=219";
+import { $, toast, fb, eu, iniciarRede, montarBarraRede } from "./rede.js?v=220";
 import { confirmarHF } from "./confirmar.js?v=14";
 
 const PASTAS_PADRAO = ["Pessoal", "Ideias", "Estratégias", "Trabalho"];
@@ -28,7 +28,9 @@ const MODELOS = [
 
 let notas = [], pastas = [...PASTAS_PADRAO], apagadas = [], semNuvem = false;
 let filtro = "todas", ordem = "em", busca = "";
-const chave = () => `hf-notas-${eu?.uid}`;
+// Dentro do Mensagens a conta já é conhecida: as notas do aparelho aparecem sem esperar esta página conferir a conta de novo.
+const uidPai = (() => { try { return (window.parent !== window && window.parent.firebaseAuth?.currentUser?.uid) || ""; } catch { return ""; } })();
+const chave = () => `hf-notas-${eu?.uid || uidPai}`;
 const agora = () => Date.now();
 const semAcento = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -112,7 +114,8 @@ function inline(s) {
     .replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
 }
 // Texto → HTML (cartão e modo "Ver"). As caixinhas levam data-linha para marcar tocando.
-function desenharTexto(texto, maxLinhas = 0) {
+// desloc = em que linha da nota este pedaço começa (o cartão mostra a nota sem a linha que virou título).
+function desenharTexto(texto, maxLinhas = 0, desloc = 0) {
   const linhas = String(texto || "").split("\n");
   const out = []; let n = 0;
   linhas.forEach((l, i) => {
@@ -121,7 +124,7 @@ function desenharTexto(texto, maxLinhas = 0) {
     if (!t) { if (out.length && out[out.length - 1] !== '<div class="nt-esp"></div>') out.push('<div class="nt-esp"></div>'); return; }
     n++;
     const m = l.match(RE_TAREFA);
-    if (m) { const feita = m[2] !== " "; out.push(`<label class="nt-chk${feita ? " feita" : ""}" data-linha="${i}"><input type="checkbox"${feita ? " checked" : ""} data-linha="${i}" aria-label="Marcar tarefa"><span>${inline(l.replace(RE_TAREFA, "")) || "&nbsp;"}</span></label>`); return; }
+    if (m) { const feita = m[2] !== " "; out.push(`<label class="nt-chk${feita ? " feita" : ""}" data-linha="${i + desloc}"><input type="checkbox"${feita ? " checked" : ""} data-linha="${i + desloc}" aria-label="Marcar tarefa"><span>${inline(l.replace(RE_TAREFA, "")) || "&nbsp;"}</span></label>`); return; }
     if (/^#{1,3}\s/.test(t)) { out.push(`<h4>${inline(t.replace(/^#+\s*/, ""))}</h4>`); return; }
     if (/^(-{3,}|_{3,})$/.test(t)) { out.push("<hr>"); return; }
     if (/^[•\-*]\s+/.test(t)) { out.push(`<div class="nt-bul">${inline(t.replace(/^[•\-*]\s+/, ""))}</div>`); return; }
@@ -157,10 +160,11 @@ function enviarDepois(n) {
   tNuvem = setTimeout(enviarPendentes, 700);
 }
 async function enviarPendentes() {
-  if (semNuvem) return;
+  if (semNuvem || !eu?.uid) return; // sem a conta ainda: o sincronizar() envia
   const lista = [...pendentes.values()]; pendentes.clear();
   for (const n of lista) {
-    try { await fb.setDoc(refNota(n.id), paraNuvem(n)); n.nuvem = n.em; }
+    const em = n.em;
+    try { await fb.setDoc(refNota(n.id), paraNuvem(n)); n.nuvem = em; }
     catch (e) { if (e?.code === "permission-denied") { marcarSemNuvem(); return; } pendentes.set(n.id, n); }
   }
   for (const id of [...apagadas]) {
@@ -185,6 +189,9 @@ async function sincronizar() {
       const l = locais.get(id);
       if (!l || (nv.em || 0) > (l.em || 0)) locais.set(id, { ...nv, nuvem: nv.em });
     }
+    // Já esteve na conta, não está mais e não mudou aqui depois: foi apagada em outro aparelho. Antes este aparelho mandava a nota de volta.
+    // Só com a resposta do servidor (sem internet a lista vem vazia).
+    if (!s.metadata.fromCache) for (const [id, n] of locais) if (!nuvem.has(id) && n.nuvem && (n.em || 0) <= n.nuvem) locais.delete(id);
     for (const n of locais.values()) if (!nuvem.has(n.id) || (n.em || 0) > (nuvem.get(n.id).em || 0)) pendentes.set(n.id, n);
     notas = [...locais.values()];
     gravarLocal(); pintar();
@@ -258,10 +265,10 @@ function pintarPainel() {
   const hoje = vivas.filter((n) => n.prazo && infoPrazo(n.prazo).dif === 0).length;
   const semana = vivas.filter((n) => n.prazo && infoPrazo(n.prazo).dif > 0 && infoPrazo(n.prazo).dif < 7).length;
   const cards = [
-    ["tarefas", abertas, abertas === 1 ? "tarefa aberta" : "tarefas abertas", "tarefa", ""],
+    ["tarefas", abertas, abertas === 1 ? "aberta" : "abertas", "tarefa", ""],
     ["prazo", atras, atras === 1 ? "atrasada" : "atrasadas", "data", atras ? "ruim" : ""],
     ["prazo", hoje, "para hoje", "data", hoje ? "hoje" : ""],
-    ["prazo", semana, "nesta semana", "data", ""]
+    ["prazo", semana, "na semana", "data", ""]
   ];
   p.hidden = false;
   p.innerHTML = cards.map(([f, n, tx, i, cls]) => `<button type="button" class="nt-kpi ${cls}" data-f="${f}">${ic(i)}<b>${n}</b><span>${tx}</span></button>`).join("");
@@ -272,16 +279,19 @@ function cartao(n) {
   a.className = `nt-card${n.cor ? " cor-" + n.cor : ""}${n.fixada ? " fixada" : ""}`; a.dataset.id = n.id; a.tabIndex = 0;
   a.setAttribute("role", "button"); a.setAttribute("aria-label", "Abrir nota: " + tituloDe(n));
   const tf = tarefas(n.texto), pz = infoPrazo(n.prazo), tags = etiquetas(n.texto);
-  const corpoTx = n.titulo?.trim() ? n.texto : String(n.texto || "").split("\n").slice(1).join("\n");
+  const linhasTx = String(n.texto || "").split("\n");
+  const pula = n.titulo?.trim() ? 0 : linhasTx.findIndex((l) => l.replace(RE_TAREFA, "").replace(/^#+\s*|^[•\-*]\s+/, "").trim()) + 1; // a linha do título (tituloDe)
+  const corpoTx = linhasTx.slice(pula).join("\n");
   a.innerHTML = `${n.fixada ? `<span class="nt-pin" aria-label="Fixada">${ic("pin")}</span>` : ""}
     <h3>${esc(tituloDe(n))}</h3>
-    <div class="nt-prev">${desenharTexto(corpoTx, 8)}</div>
+    <div class="nt-prev">${desenharTexto(corpoTx, 8, pula)}</div>
     ${tf.total ? `<div class="nt-prog" aria-label="${tf.feitas} de ${tf.total} tarefas feitas"><span class="nt-trilho"><i style="width:${Math.round((tf.feitas / tf.total) * 100)}%"></i></span><span>${tf.feitas}/${tf.total}</span></div>` : ""}
     <footer>${pz ? `<span class="nt-prazo ${pz.cls}">${ic("data")}${esc(pz.tx)}</span>` : ""}${n.pasta ? `<span class="nt-pasta">${esc(n.pasta)}</span>` : ""}${tags.slice(0, 2).map((t) => `<span class="nt-tag">#${esc(t)}</span>`).join("")}<time>${n.lixeira ? "na lixeira" : haQuanto(n.em)}</time></footer>`;
   a.addEventListener("click", (e) => {
     const chk = e.target.closest("input[data-linha]");
     if (chk) { e.stopPropagation(); if (n.lixeira) return; n.texto = alternarTarefa(n.texto, +chk.dataset.linha); salvar(n); return; }
-    if (e.target.closest("a")) return;
+    // Tocar no texto da tarefa marca a caixinha (o navegador manda outro toque para ela). Antes abria a nota junto, e fechar desfazia a marca.
+    if (e.target.closest("a") || e.target.closest("label.nt-chk")) return;
     abrirEditor(n);
   });
   a.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target === a) abrirEditor(n); });
@@ -431,10 +441,15 @@ function abrirEditor(nota, { modelo = "" } = {}) {
     else crescer();
     pintarMeta();
   };
+  const retrato = () => JSON.stringify([tit.value, tx.value, n.cor, n.pasta, !!n.fixada, !!n.arquivada, n.prazo, n.lixeira || 0]);
+  let salvo = existe ? retrato() : "";
   const gravar = (agoraMesmo = false) => {
     clearTimeout(tSalvar);
     const fazer = () => {
       if (!temAlgo() && !existe) return;
+      // Nada mudou: só abrir e fechar não põe a nota no topo como "editada agora" (nem passa por cima da versão de outro aparelho).
+      if (existe && retrato() === salvo) { status("Salva"); return; }
+      salvo = retrato();
       n.titulo = tit.value.slice(0, 120); n.texto = tx.value.slice(0, MAX_TEXTO);
       salvar(n, { silencioso: true }); existe = true; status("Salva"); pintarMeta();
     };
@@ -563,7 +578,8 @@ function abrirEditor(nota, { modelo = "" } = {}) {
 // A 1ª linha vira o título na lista (tituloDe); dentro de uma pasta, a nota nova entra nela.
 function ligarCaixaRapida() {
   const f = $("ntComp"), t = $("ntRapida"), env = $("ntRapidaEnviar");
-  const crescer = () => { t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 160) + "px"; env.disabled = !t.value.trim(); };
+  // Ainda fora da tela (o Mensagens carrega a página por trás) a altura medida é 0 e o texto ficava cortado embaixo.
+  const crescer = () => { t.style.height = "auto"; if (t.scrollHeight) t.style.height = Math.min(t.scrollHeight, 160) + "px"; env.disabled = !t.value.trim(); };
   t.addEventListener("input", crescer);
   // Computador: Enter salva e Shift+Enter pula linha. Celular: Enter pula linha e salva pelo botão.
   const toque = matchMedia("(pointer: coarse)").matches;
@@ -605,13 +621,21 @@ function avisoDesfazer(texto, desfazer) {
 
 // ---------- Início ----------
 (async () => {
+  const mostrar = () => { lerLocal(); limparLixeira(); pintar(); };
+  if (uidPai) { mostrar(); ligarPagina(); }
   try { await iniciarRede(); }
   catch (e) {
     // Sem internet a conta já é conhecida (login guardado no aparelho): as notas abrem do aparelho do mesmo jeito.
-    if (!eu?.uid) { $("ntGrade").innerHTML = `<p class="nt-vazio">${esc(navigator.onLine === false ? "Sem internet. Abra as Notas uma vez com internet neste aparelho." : (e.message || "Entre na sua conta."))}</p>`; return; }
+    if (!eu?.uid) { if (!uidPai) $("ntGrade").innerHTML = `<p class="nt-vazio">${esc(navigator.onLine === false ? "Sem internet. Abra as Notas uma vez com internet neste aparelho." : (e.message || "Entre na sua conta."))}</p>`; return; }
   }
   if (!document.documentElement.classList.contains("embutido")) try { montarBarraRede(""); } catch {}
-  lerLocal(); limparLixeira(); pintar();
+  if (!uidPai) { mostrar(); ligarPagina(); }
+  else if (eu.uid !== uidPai) { notas = []; pastas = [...PASTAS_PADRAO]; apagadas = []; mostrar(); }
+  // Sem internet tudo funciona no aparelho; quando a conexão volta, junta com a cópia da conta e envia o que mudou.
+  addEventListener("online", () => sincronizar());
+  if (navigator.onLine !== false) await sincronizar();
+})();
+function ligarPagina() {
   $("ntNova").addEventListener("click", async () => {
     const k = await folha("Nova nota", [["branco", "Nota em branco", "nota", "Começar do zero"], ["lista", "Lista de tarefas", "tarefa", "Com caixinhas para marcar"], ...MODELOS.map(([k, nome, desc]) => [k, nome, "modelo", desc])]);
     if (!k) return;
@@ -628,9 +652,6 @@ function avisoDesfazer(texto, desfazer) {
   const p = new URLSearchParams(location.search);
   if (p.get("nova") !== null) abrirEditor(null, { modelo: p.get("modelo") || "" });
   else if (p.get("id")) { const n = notas.find((x) => x.id === p.get("id")); if (n) abrirEditor(n); }
-  // Sem internet tudo funciona no aparelho; quando a conexão volta, junta com a cópia da conta e envia o que mudou.
-  addEventListener("online", () => sincronizar());
-  if (navigator.onLine !== false) await sincronizar();
   // Outra aba mudou as notas: lê de novo
   addEventListener("storage", (e) => { if (e.key === chave() && !document.querySelector(".nt-ed")) { lerLocal(); pintar(); } });
-})();
+}
