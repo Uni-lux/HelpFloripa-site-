@@ -192,7 +192,7 @@ ok(await pb.locator(".ent-item.direto").count() === 0, "o chamado sai da lista d
 await pa.goto(BASE + `mensagens.html?conversa=${U.conv}`); await pa.waitForTimeout(3500);
 await pa.click("#btnAnexar").catch(() => pa.click('[aria-label="Anexar"]'));
 await pa.waitForTimeout(1500);
-const anexar = await pa.textContent(".ax-grade");
+const anexar = await pa.textContent(".pv-corpo");
 ok(/Entrega/.test(anexar) && /Corrida/.test(anexar), "Anexar tem Entrega e Corrida");
 ok(/Chamar Bruno/.test(await pa.textContent("body")), "Anexar: Chamar Bruno (ele é entregador)");
 await pa.screenshot({ path: "saida/entregas-anexar.png" });

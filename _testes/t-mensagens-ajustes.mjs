@@ -49,12 +49,12 @@ await p.goto(p.url().replace(/mensagens\.html.*/, "mensagens.html")); await p.wa
 await p.locator('.modos [data-modo="negocios"]').tap(); await p.waitForSelector(".conv-item"); await p.locator(".conv-item").first().tap();
 await p.waitForSelector("body.chat-aberto"); await p.waitForTimeout(1500);
 await p.locator("#btnMenuConversa").tap(); await p.waitForTimeout(400);
-ok(await p.locator("#menuMsg").isVisible(), "menu ⋮ abre");
+ok(await p.locator(".pv-fundo.on .op-atalhos").isVisible(), "menu ⋮ abre");
 await p.goBack(); await p.waitForTimeout(700);
-ok(await p.locator("#menuMsg").isHidden(), "voltar fecha o menu");
+ok(await p.locator(".pv-fundo").count() === 0, "voltar fecha o menu");
 ok(await p.evaluate(() => document.body.classList.contains("chat-aberto")), "e continua na conversa");
 await p.goBack(); await p.waitForTimeout(700);
-ok(!(await p.evaluate(() => document.body.classList.contains("chat-aberto"))) && await p.locator("#menuMsg").isHidden(), "o próximo voltar sai da conversa, sem menu por cima da lista");
+ok(!(await p.evaluate(() => document.body.classList.contains("chat-aberto"))) && await p.locator(".pv-fundo").count() === 0, "o próximo voltar sai da conversa, sem menu por cima da lista");
 
 // prévia do perfil sem anel azul
 await p.goto(p.url().replace(/mensagens\.html.*/, `mensagens.html?conversa=${CONV}`));
