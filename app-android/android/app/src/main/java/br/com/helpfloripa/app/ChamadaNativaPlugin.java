@@ -50,7 +50,15 @@ public class ChamadaNativaPlugin extends Plugin {
 
     @PluginMethod
     public void sair(PluginCall call) {
-        try { if (LigacaoNativa.disponivel(getContext()) && !LigacaoNativa.ocupado()) FirebaseAuth.getInstance().signOut(); } catch (Exception ignored) {}
+        try {
+            if (LigacaoNativa.disponivel(getContext()) && !LigacaoNativa.ocupado()) {
+                FirebaseAuth.getInstance().signOut();
+                // Saiu da conta: a cópia das conversas e as fotos da lista nativa saem do celular (como o site faz).
+                ConversasActivity.esquecer(getContext());
+                com.google.firebase.firestore.FirebaseFirestore f = com.google.firebase.firestore.FirebaseFirestore.getInstance();
+                f.terminate().continueWithTask(t -> f.clearPersistence());
+            }
+        } catch (Exception ignored) {}
         call.resolve();
     }
 

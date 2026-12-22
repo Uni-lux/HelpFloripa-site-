@@ -4189,6 +4189,23 @@ chat da equipe).
   Varredura: câmera ligada antes de conectar = o serviço "Em ligação" já sobe com o tipo câmera (senão a janelinha perdia a
   câmera no fundo).
   Falta dos nativos: TURN (segredos CF_TURN_* do Cloudflare) e App Check com Play Integrity.
+- **Lista de conversas nativa (22/12/2026, PR depois do #335, sem regra nova; só APK novo + site):** pedido dele ("comece
+  pelas mensagens nativas, a aba de conversas"). `ConversasActivity.java` (lista desenhada pelo app, abre na hora com a cópia
+  do Firestore do celular e acompanha ao vivo): `conversas` participantes array-contains (300), perfis `perfis_publicos`
+  (cópia primeiro, servidor 1×/10 min por pessoa), `usuarios.restritos/privacidade.confirmacaoLeitura`, número de não lidas
+  por contagem no servidor (como o site), fixadas primeiro, ✓/✓✓/✓✓ verde, digitando, selo, tipo do negócio, busca sem
+  acento, abas Pessoal | Negócios (`negocios` donoId, guardado em prefs), filtros Não lidas · Solicitações · Arquivadas ·
+  Restritas, segurar = Fixar/Silenciar/Arquivar/Apagar só para mim (mesmas gravações do site), "+" = Nova conversa do site.
+  `FotosLista.java` (fotos redondas, memória + cache do app, só Storage/Google/data:), `IconeDesenhado.java` (ícones de traço).
+  `ConversasNativasPlugin` ("ConversasNativas": `abrir({uid, escuro, temNegocio, volta})` recusa "conta" se o Firebase do app
+  não é a mesma conta e "fundo" com volta e o app atrás; evento "fechou"). Tocar numa conversa: `MainActivity.abrirNoMensagens`
+  → `window.__hfMensagensNativa({conversa})` (rede-app.js troca para a aba Mensagens e passa ao quadro; mensagens-app.js abre;
+  reserva = `mensagens.html?conversa=ID&nativa=1`). Fechar essa conversa reabre a lista (`daNativa`/`reabrirListaNativa`);
+  sair da lista pelo voltar devolve a aba de antes (`abaAntesNativa`). Só o TOQUE na aba Mensagens abre a lista nativa
+  (deslizar mostra a do site). Chave `MENSAGENS_NATIVAS` no rede-app.js; precisa da ligação nativa pronta
+  (`window.__hfNativaPronta` agora exposto pelo chamadas.js; a rede aquece 3 s depois de abrir). Sair da conta: o app apaga
+  a cópia do Firestore nativo (terminate + clearPersistence) e as fotos da lista. Fica no site: Notas, rascunhos, "Online
+  agora", aba Chamadas. Teste `t-conversas-nativas.mjs` (22, app de mentira). Não testado num celular.
 **PARA O PRÓXIMO CHAT (20/12/2026, fim do chat):** PR #315 (teclado, "lida" verde, gravação de áudio) mesclado; PR #316
 (login "Help Floripa" + links para os atalhos do Google) aberto. **Próximo (uma coisa de cada vez, pedido dele): aba Chamadas**
 (mensagens-app.js). Causas: `renderizarChamadas` grava `gravarCfgCham({ visto: Date.now() })` a CADA desenho (tocar em

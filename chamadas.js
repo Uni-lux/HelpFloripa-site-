@@ -1470,6 +1470,8 @@ async function receber(id, d, restante = TOCANDO_MS) {
 // ninguém está ouvindo, e confere de 4 em 4 s se quem ouvia saiu (trocou de página, fechou).
 export function ouvirChamadas(uid) {
   if (!uid || !db()) return;
+  // Lista de conversas nativa do app (rede-app.js / mensagens-app.js): deixa o Firebase do app pronto na mesma conta.
+  window.__hfNativaPronta = () => nativaPronta(uid);
   if (window.top === window) nativaPronta(uid); // no app: deixa a ligação nativa pronta (entra no Firebase do celular)
   if (window.__hfChamadas === uid || window.__hfChamadasEspera === uid) return;
   window.__hfChamadasParar?.(); window.__hfChamadasParar = null; window.__hfChamadas = null;
