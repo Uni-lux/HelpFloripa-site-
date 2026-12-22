@@ -70,8 +70,8 @@ return {
 'parceiro': 'parceiro'
 };
 }
-function bm(Q, ca) {
-let e = Dq('perfis_publicos', Q);
+function bm(R, ca) {
+let e = Dq('perfis_publicos', R);
 return exists(e) && get(e).data.get('socialVisibilidade', 'todos') == 'ocultar'
 && (!ca || get(e).data.get('duoCapa', 'gaveta') == 'ocultar');
 }

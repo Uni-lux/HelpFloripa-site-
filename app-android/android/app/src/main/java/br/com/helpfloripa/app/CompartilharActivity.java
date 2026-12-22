@@ -21,7 +21,7 @@ import java.util.List;
 /**
  * "Compartilhar" de outros apps → Help Floripa (22/12/2026): Galeria, navegador, YouTube, WhatsApp... Esta tela só mostra um
  * cartãozinho "Preparando" enquanto copia o que veio (Recebido.java) e abre a página compartilhar.html, onde a pessoa escolhe
- * Diário, Flash ou uma conversa. Nada é enviado sozinho.
+ * Diário, Flash, Notas ou uma conversa. Nada é enviado sozinho.
  * Fica aberta até terminar a cópia: quando ela fecha, o Android tira a permissão de ler o arquivo do outro app.
  */
 public class CompartilharActivity extends Activity {
@@ -53,7 +53,7 @@ public class CompartilharActivity extends Activity {
     private void terminou(Recebido.Resultado r) {
         if (parou || isFinishing() || isDestroyed()) return;
         if (r.vazio()) {
-            avisar(r.foraTipo > 0 ? "O Help Floripa recebe fotos, vídeos, textos e links." : r.foraTamanho > 0 ? "Arquivo grande demais: vídeos até 200 MB."
+            avisar(r.foraTipo > 0 ? "O Help Floripa recebe fotos, vídeos, textos, links e arquivos PDF, Word, Excel ou PowerPoint." : r.foraTamanho > 0 ? "Arquivo grande demais: vídeos até 200 MB e documentos até 20 MB."
                 : "Não deu para abrir o arquivo. Se ele está na nuvem, baixe no celular e tente de novo.");
             finish();
             return;

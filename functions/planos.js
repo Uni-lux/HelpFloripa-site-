@@ -21,6 +21,7 @@
 //   recusarNeg        { uid, resposta } (também cancela a cobrança de uma condição esperando o pagamento)
 //   responsavel       { uid, responsavel|null }
 // =====================================================
+import { dataPdfPerigoso } from "./exame-arquivo.js";
 import { HttpsError } from "firebase-functions/v2/https";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { PLANOS, valorPeriodo, nomePlano, precoBaixaRenda, TIPOS_PERFIL, NOMES_PERFIL } from "./planos-base.js";
@@ -96,6 +97,7 @@ export function montarNegociacao(d, uid, conta) {
       || (process.env.FUNCTIONS_EMULATOR === "true" && /^http:\/\/127\.0\.0\.1:9199\//.test(url) && url.includes(`/o/negociacoes%2F${uid}%2F`)));
     if (!c || !["imagem", "arquivo"].includes(c.tipo) || !okUrl) throw erro("invalid-argument", "Anexe a foto ou o PDF do documento que comprova a renda.");
     const meses = Number(d.mesesPedidos);
+    const perigo = dataPdfPerigoso(url); if (perigo) throw erro("invalid-argument", perigo);
     Object.assign(doc, { valorProposto: precoBaixaRenda(d.plano), comprovanteTipo: d.comprovanteTipo, declaracao: true,
       comprovante: { tipo: c.tipo, url, nome: txt(c.nome, 120) }, ...(Number.isInteger(meses) && meses >= 1 && meses <= 12 ? { mesesPedidos: meses } : {}) });
   } else {

@@ -396,7 +396,7 @@ async function baixarDados(formato) {
   const b = $("cfgBaixarDados"); b.disabled = true;
   toast("Juntando seus dados... pode levar alguns segundos.");
   try {
-    const m = await import("./meus-dados.js?v=8");
+    const m = await import("./meus-dados.js?v=9");
     const pacote = await m.juntarDados(fb, eu.uid, obterPerfil);
     const dia = new Date().toISOString().slice(0, 10);
     if (formato === "json") baixarArquivo(m.jsonDos(pacote.dados), "application/json", `meus-dados-help-floripa-${dia}.json`);

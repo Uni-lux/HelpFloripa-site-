@@ -86,7 +86,7 @@
 
 /* Editor em tela cheia */
 html.nt-travado, html.nt-travado body { overflow: hidden; }
-.nt-ed { position: fixed; inset: 0; z-index: 5200; display: flex; flex-direction: column; background: color-mix(in srgb, var(--nc) 9%, var(--bg)); color: var(--text); }
+.nt-ed { position: fixed; inset: 0; z-index: 5200; display: flex; flex-direction: column; background: linear-gradient(color-mix(in srgb, var(--nc) 9%, transparent) 0 0), var(--bg); color: var(--text); } /* sobre o fundo: misturado com "transparente", a lista aparecia por trás */
 .nt-ed-topo { display: flex; align-items: center; gap: 4px; padding: max(8px, env(safe-area-inset-top)) 8px 8px; }
 .nt-status { flex: 1; font-size: 12.5px; color: var(--muted); margin-left: 4px; }
 .nt-ib { width: 44px; height: 44px; border-radius: 50%; border: 0; background: transparent; color: var(--text); display: grid; place-items: center; cursor: pointer; }
@@ -271,3 +271,47 @@ body:has(.nt-selbar) .nt-comp { display: none; }
 html.embutido .nt-visoes { margin-top: -4px; }
 .nt-snack { width: max-content; max-width: calc(100vw - 28px); box-sizing: border-box; }
 html:not(.embutido) .nt-comp { bottom: calc(54px + var(--sab, env(safe-area-inset-bottom, 0px))); }
+/* anexos e comentários (22/12/2026) */
+.nt-anexos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 18px; }
+.nt-anexos[hidden], .nt-com[hidden] { display: none; }
+.nt-an { position: relative; grid-column: 1 / -1; min-width: 0; padding-right: 40px; }
+.nt-an-imagem { grid-column: auto; padding: 0; }
+.nt-an-foto { display: block; width: 100%; aspect-ratio: 1; padding: 0; border: 0; border-radius: 12px; overflow: hidden; background: var(--panel-2); cursor: zoom-in; }
+.nt-an-foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.nt-an-audio .hf-audio { max-width: none; }
+.nt-an-x { position: absolute; right: -4px; top: 6px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; color: var(--muted); display: grid; place-items: center; cursor: pointer; }
+.nt-an-x .nt-i { width: 18px; height: 18px; }
+.nt-an-imagem .nt-an-x { right: 0; top: 0; color: #fff; }
+.nt-an-imagem .nt-an-x .nt-i { padding: 5px; border-radius: 50%; background: rgba(0, 0, 0, .6); }
+.nt-an-st { display: block; margin: 4px 4px 0; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.nt-an-st.ruim { color: #ef5b5b; }
+.nt-com { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--line); }
+.nt-com h4 { margin: 0 0 6px; font-size: 14px; }
+.nt-com article { position: relative; padding: 8px 44px 8px 0; }
+.nt-com article p { margin: 0; font-size: 15px; line-height: 1.42; overflow-wrap: anywhere; }
+.nt-com article small { font-size: 12px; color: var(--muted); }
+.nt-com article .nt-ib { position: absolute; right: -8px; top: 2px; color: var(--muted); }
+.nt-com form { display: flex; align-items: flex-end; gap: 6px; margin-top: 8px; padding: 3px 3px 3px 14px; border: 1px solid var(--line); border-radius: 22px; background: var(--panel); }
+.nt-com form:focus-within { border-color: var(--accent, #00adee); }
+.nt-com textarea { flex: 1; min-width: 0; padding: 8px 0; border: 0; outline: 0; resize: none; background: none; color: var(--text); font: inherit; font-size: 16px; line-height: 1.35; }
+.nt-com [type=submit] { flex: none; width: 38px; height: 38px; border: 0; border-radius: 50%; background: var(--accent, #00adee); color: #001a24; display: grid; place-items: center; cursor: pointer; }
+.nt-com [type=submit]:disabled { background: none; color: var(--muted); }
+.nt-fotos { display: grid; gap: 3px; margin-top: 8px; border-radius: 12px; overflow: hidden; }
+.nt-fotos.f2 { grid-template-columns: 1fr 1fr; } .nt-fotos.f3 { grid-template-columns: repeat(3, 1fr); }
+.nt-fotos span { display: grid; place-items: center; aspect-ratio: 1; background: var(--panel-2) center / cover no-repeat; }
+.nt-fotos.f1 span { aspect-ratio: 16 / 10; }
+.nt-fotos b { display: grid; place-items: center; width: 100%; height: 100%; background: rgba(0, 0, 0, .55); color: #fff; font-size: 17px; }
+.nt-extras { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; font-size: 12.5px; color: var(--muted); }
+.nt-extras span { display: flex; align-items: center; gap: 5px; min-width: 0; max-width: 100%; }
+.nt-extras em { font-style: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nt-extras .nt-i { width: 15px; height: 15px; flex: none; }
+.em-lista .nt-fotos, .em-lista .nt-extras { display: none; }
+.nt-verfoto { place-items: center; grid-template-rows: 1fr; background: rgba(0, 0, 0, .94); cursor: zoom-out; }
+.nt-verfoto img { max-width: 100%; max-height: calc(100dvh - 40px); object-fit: contain; }
+.nt-verfoto .nt-ib { position: absolute; right: 10px; top: calc(10px + var(--sat, env(safe-area-inset-top, 0px))); color: #fff; background: rgba(255, 255, 255, .16); }
+.nt-g-tempo { margin: 6px 0 2px; text-align: center; font-size: 44px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.nt-grava.pausado .nt-g-tempo { color: var(--muted); }
+.nt-g-bts { display: flex; align-items: center; gap: 12px; padding: 12px 18px 20px; }
+.nt-g-bts .nt-ib { width: 48px; height: 48px; background: var(--panel-2); }
+.nt-g-ok { flex: 1; min-height: 48px; border: 0; border-radius: 14px; background: var(--accent, #00adee); color: #001a24; font: inherit; font-weight: 700; cursor: pointer; }
+textarea.nt-campo { min-height: 110px; padding: 10px 14px; resize: none; line-height: 1.4; }

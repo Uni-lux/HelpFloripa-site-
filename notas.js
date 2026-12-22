@@ -11,12 +11,17 @@
 // =====================================================
 import { $, toast, fb, eu, dados, iniciarRede, montarBarraRede } from "./rede.js?v=230";
 import { confirmarHF } from "./confirmar.js?v=17";
+import { ACEITA_DOCS, cartaoDoc, linkDocOk } from "./documentos.js?v=1";
+import { apagarAnexos, enviarPendentes as subirAnexos, lerPendente, MAX_ANEXOS, novoIdAnexo, prepararAnexo } from "./notas-anexos.js?v=1";
+import { pegarDaUrl, receberNaPagina } from "./recebido.js?v=2";
+import { midiaSegura } from "./seguranca.js?v=8";
+import { criarPlayerAudio } from "./audio-ondas.js?v=7";
 
 const PASTAS_PADRAO = ["Pessoal", "Ideias", "Estratégias", "Trabalho"];
 const CORES = [["", "Padrão"], ["azul", "Azul"], ["verde", "Verde"], ["amarelo", "Amarelo"], ["laranja", "Laranja"], ["rosa", "Rosa"], ["roxo", "Roxo"]];
 const ORDENS = [["em", "Recentes"], ["criadoEm", "Criadas"], ["prazo", "Prazo"], ["az", "A–Z"]];
 const DIAS_LIXEIRA = 30;
-const MAX_TEXTO = 20000;
+const MAX_TEXTO = 20000, MAX_COMENT = 100;
 const MODELOS = [
   ["estrategia", "Estratégia", "Objetivo, ações, prazos e como medir", "Estratégia: ", "# Objetivo\nO que quero alcançar e até quando.\n\n# Situação de hoje\n• Pontos fortes:\n• O que falta:\n\n# Ações\n[ ] \n[ ] \n[ ] \n\n# Como vou medir\n• \n\n# Riscos e plano B\n• "],
   ["semana", "Plano da semana", "Tarefas de segunda a domingo", "Semana", "# Prioridades\n[ ] \n[ ] \n[ ] \n\n# Segunda\n[ ] \n# Terça\n[ ] \n# Quarta\n[ ] \n# Quinta\n[ ] \n# Sexta\n[ ] \n# Fim de semana\n[ ] "],
@@ -56,6 +61,9 @@ const IC = {
   lupa: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>', desfazer: '<path d="M8 5L4 9l4 4"/><path d="M4 9h9.5a5.5 5.5 0 0 1 0 11H9"/>', refazer: '<path d="M16 5l4 4-4 4"/><path d="M20 9h-9.5a5.5 5.5 0 0 0 0 11H15"/>',
   grade: '<rect x="4" y="4" width="7" height="9" rx="2"/><rect x="13" y="4" width="7" height="6" rx="2"/><rect x="4" y="15" width="7" height="5" rx="2"/><rect x="13" y="12" width="7" height="8" rx="2"/>',
   relogio: '<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/>', numeros: '<path d="M10 7h10M10 12h10M10 17h10M4 5.5l1.5-1V9M4 14.5c1.5-1 2.5 0 1.5 1.200L4 17.5h2.300"/>', seta: '<path d="M9 5l7 7-7 7"/>',
+  clipe: '<path d="M20.500 11.500l-8.400 8.400a5.400 5.400 0 0 1-7.600-7.600l8.400-8.400a3.600 3.600 0 0 1 5.100 5.100l-8.400 8.400a1.800 1.800 0 0 1-2.500-2.500l7.700-7.700"/>', foto: '<rect x="3.500" y="4.500" width="17" height="15" rx="3"/><path d="M4 16l4.500-4.500 4 4 2.500-2.500 5 5"/>',
+  camera: '<path d="M4 8.500a2 2 0 0 1 2-2h2l1.500-2h5l1.500 2h2a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="12.500" r="3.300"/>', mic: '<rect x="9" y="3.500" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/>',
+  balao: '<path d="M5.500 5h13a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H11l-4.500 3.500V17h-1a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/>', pausa: '<path d="M9 6v12M15 6v12"/>',
   nota: '<path d="M6 3.5h9l4 4V19a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19V5a1.5 1.5 0 0 1 1-1.5z"/><path d="M14.5 3.5V8H19M8.5 12h7M8.5 15.5h5"/>'
 };
 const ic = (k, cls = "") => `<svg class="nt-i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${IC[k] || ""}</svg>`;
@@ -113,7 +121,14 @@ export function tarefas(texto) {
   return { total, feitas, abertas: total - feitas };
 }
 const etiquetas = (texto) => [...new Set([...String(texto || "").matchAll(/(?:^|\s)#([\p{L}\p{N}_]{2,30})/gu)].map((m) => m[1]))].slice(0, 6);
-const tituloDe = (n) => n.titulo?.trim() || String(n.texto || "").split("\n").map((l) => l.replace(RE_TAREFA, "").replace(/^#+\s*|^[•\-*]\s+/, "").trim()).find(Boolean) || "Nota sem título";
+const tituloDe = (n) => n.titulo?.trim() || String(n.texto || "").split("\n").map((l) => l.replace(RE_TAREFA, "").replace(/^#+\s*|^[•\-*]\s+/, "").trim()).find(Boolean) || resumoAnexos(n) || (n.comentarios?.[0]?.t || "").split("\n")[0].slice(0, 80) || "Nota sem título";
+const NOME_ANEXO = { imagem: ["Foto", "fotos"], audio: ["Áudio", "áudios"], arquivo: ["Arquivo", "arquivos"] };
+// "Foto", "3 fotos", "contrato.pdf": o título de uma nota que só tem anexos.
+function resumoAnexos(n) {
+  const l = n.anexos || []; if (!l.length) return "";
+  if (l.length === 1) return l[0].tipo === "arquivo" ? l[0].nome : NOME_ANEXO[l[0].tipo]?.[0] || "Anexo";
+  return l.every((a) => a.tipo === l[0].tipo) && NOME_ANEXO[l[0].tipo] ? `${l.length} ${NOME_ANEXO[l[0].tipo][1]}` : `${l.length} anexos`;
+}
 function inline(s) {
   return esc(s).replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/(^|\s)#([\p{L}\p{N}_]{2,30})/gu, '$1<span class="nt-tag">#$2</span>')
     .replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
@@ -158,7 +173,8 @@ function gravarLocal() {
   catch { toast("O aparelho está sem espaço para guardar as notas."); }
 }
 const refNota = (id) => fb.doc(fb.db, "notas", eu.uid, "itens", id);
-const paraNuvem = (n) => ({ titulo: String(n.titulo || "").slice(0, 120), texto: String(n.texto || "").slice(0, MAX_TEXTO), cor: n.cor || "", pasta: (n.pasta || "").slice(0, 40), fixada: !!n.fixada, arquivada: !!n.arquivada, lixeira: n.lixeira || 0, prazo: n.prazo || "", criadoEm: n.criadoEm || n.em, em: n.em });
+const paraNuvem = (n) => ({ titulo: String(n.titulo || "").slice(0, 120), texto: String(n.texto || "").slice(0, MAX_TEXTO), cor: n.cor || "", pasta: (n.pasta || "").slice(0, 40), fixada: !!n.fixada, arquivada: !!n.arquivada, lixeira: n.lixeira || 0, prazo: n.prazo || "", criadoEm: n.criadoEm || n.em, em: n.em , ...(n.anexos?.some((a) => !a.pend) ? { anexos: n.anexos.filter((a) => !a.pend).map(({ pend, erro, ...a }) => a) } : {}), ...(n.comentarios?.length ? { comentarios: n.comentarios } : {}) });
+const semExtras = ({ anexos, comentarios, ...n }) => n;
 const pendentes = new Map(); let tNuvem = 0;
 function enviarDepois(n) {
   pendentes.set(n.id, n); clearTimeout(tNuvem);
@@ -169,8 +185,16 @@ async function enviarPendentes() {
   const lista = [...pendentes.values()]; pendentes.clear();
   for (const n of lista) {
     const em = n.em;
-    try { await fb.setDoc(refNota(n.id), paraNuvem(n)); n.nuvem = em; }
-    catch (e) { if (e?.code === "permission-denied") { marcarSemNuvem(); return; } pendentes.set(n.id, n); }
+    try {
+      const d = paraNuvem(n);
+      try { await fb.setDoc(refNota(n.id), d); delete n.faltou; }
+      catch (e) {
+        // Regras ainda sem anexos e comentários: a nota vai sem eles, que ficam no aparelho até a atualização das regras.
+        if (e?.code !== "permission-denied" || (!d.anexos && !d.comentarios)) throw e;
+        await fb.setDoc(refNota(n.id), semExtras(d)); n.faltou = true;
+      }
+      n.nuvem = em;
+    } catch (e) { if (e?.code === "permission-denied") { marcarSemNuvem(); return; } pendentes.set(n.id, n); }
   }
   for (const id of [...apagadas]) {
     try { await fb.deleteDoc(refNota(id)); apagadas = apagadas.filter((x) => x !== id); }
@@ -192,24 +216,155 @@ async function sincronizar() {
     for (const [id, nv] of nuvem) {
       if (apagadas.includes(id)) continue;
       const l = locais.get(id);
-      if (!l || (nv.em || 0) > (l.em || 0)) locais.set(id, { ...nv, nuvem: nv.em });
+      if (!l || (nv.em || 0) > (l.em || 0)) {
+        // Os anexos que ainda não subiram só existem aqui: continuam na nota.
+        const esperando = (l?.anexos || []).filter((a) => a.pend && !(nv.anexos || []).some((x) => x.id === a.id));
+        locais.set(id, { ...nv, nuvem: nv.em, ...(esperando.length ? { anexos: [...(nv.anexos || []), ...esperando] } : {}) });
+      }
     }
     // Já esteve na conta, não está mais e não mudou aqui depois: foi apagada em outro aparelho. Antes este aparelho mandava a nota de volta.
     // Só com a resposta do servidor (sem internet a lista vem vazia).
     if (!s.metadata.fromCache) for (const [id, n] of locais) if (!nuvem.has(id) && n.nuvem && (n.em || 0) <= n.nuvem) locais.delete(id);
-    for (const n of locais.values()) if (!nuvem.has(n.id) || (n.em || 0) > (nuvem.get(n.id).em || 0)) pendentes.set(n.id, n);
+    for (const n of locais.values()) if (!nuvem.has(n.id) || n.faltou || (n.em || 0) > (nuvem.get(n.id).em || 0)) pendentes.set(n.id, n);
     notas = [...locais.values()];
     gravarLocal(); pintar();
     await enviarPendentes();
   } catch (e) {
     if (e?.code === "permission-denied") marcarSemNuvem();
   }
+  subirOsAnexos(); apagarAnexos(eu.uid).catch(() => {});
+}
+// ---------- Anexos ----------
+const editorAberto = { id: "", mudou: null }; // a nota aberta no editor é uma cópia: também precisa saber
+function mudarAnexo(notaId, id, d) {
+  const trocar = (l) => (l || []).map((a) => { if (a.id !== id) return a; const x = { ...a, ...d }; for (const k of Object.keys(x)) if (x[k] === undefined) delete x[k]; return x; });
+  const n = notas.find((x) => x.id === notaId);
+  if (n) { n.anexos = trocar(n.anexos); if (d.url) salvar(n, { silencioso: true }); else gravarLocal(); }
+  if (editorAberto.id === notaId) editorAberto.mudou?.(trocar);
+  else if (visao === "notas" && !selecionando) pintar();
+}
+const andamento = new Map(); // id → texto ("Enviando… 40%")
+function subirOsAnexos() {
+  if (!eu?.uid) return Promise.resolve();
+  const mostrar = (id, tx) => { if (tx) andamento.set(id, tx); else andamento.delete(id); document.querySelectorAll(`[data-anexo="${id}"] .nt-an-st`).forEach((e) => { e.textContent = tx || "Esperando a internet"; }); };
+  return subirAnexos(eu.uid, {
+    existe: (nota, id) => !!notas.find((n) => n.id === nota)?.anexos?.some((a) => a.id === id),
+    aoAndar: (id, f, t) => mostrar(id, f < 0.86 ? `Enviando… ${Math.round((f / 0.85) * 100)}%` : t),
+    pronto: async (nota, id, r) => { andamento.delete(id); mudarAnexo(nota, id, { url: r.url, nome: r.nome, tam: r.tam, pend: undefined, erro: undefined }); clearTimeout(tNuvem); await enviarPendentes(); },
+    recusado: (nota, id, motivo) => { andamento.delete(id); mudarAnexo(nota, id, { erro: motivo }); toast(motivo); },
+    parou: (id, motivo) => mostrar(id, navigator.onLine === false ? "" : motivo)
+  }).catch((e) => console.warn("[Notas] anexos:", e));
+}
+// Apagar o arquivo no servidor só se nenhuma outra nota usa o mesmo (nota duplicada).
+function soltarAnexos(lista) {
+  const ids = (lista || []).map((a) => a.id).filter((id) => !notas.some((n) => n.anexos?.some((a) => a.id === id)));
+  if (ids.length && eu?.uid) apagarAnexos(eu.uid, ids).catch(() => {});
+}
+function verFoto(url, nome) {
+  const f = document.createElement("div"); f.className = "foto-grande nt-verfoto"; f.dataset.semDeslizar = ""; f.setAttribute("role", "dialog"); f.setAttribute("aria-modal", "true"); f.setAttribute("aria-label", "Foto");
+  f.innerHTML = `<button type="button" class="nt-ib" data-fechar aria-label="Fechar">${ic("fechar")}</button><img alt="${esc(nome || "Foto")}">`;
+  f.querySelector("img").src = url;
+  const fim = () => { f.remove(); removeEventListener("keydown", tecla, true); }, tecla = (e) => { if (e.key === "Escape") { e.stopPropagation(); fim(); } };
+  f.addEventListener("click", fim); addEventListener("keydown", tecla, true); document.body.appendChild(f); f.querySelector("button").focus();
+}
+// Endereço para mostrar: o do servidor ou, enquanto não subiu, a cópia deste aparelho.
+const locaisUrl = new Map();
+async function urlDoAnexo(a) {
+  if (a.url) return midiaSegura(a.url).split("#")[0];
+  if (!locaisUrl.has(a.id)) { const p = await lerPendente(eu?.uid || uidPai, a.id); if (!p) return ""; locaisUrl.set(a.id, URL.createObjectURL(p.blob)); }
+  return locaisUrl.get(a.id);
+}
+function blocoAnexo(a, aoTirar) {
+  const d = document.createElement("div"); d.className = `nt-an nt-an-${a.tipo}`; d.dataset.anexo = a.id;
+  if (a.tipo === "imagem") {
+    const b = document.createElement("button"); b.type = "button"; b.className = "nt-an-foto"; b.setAttribute("aria-label", "Ver a foto");
+    const im = document.createElement("img"); im.alt = ""; im.loading = "lazy"; b.appendChild(im);
+    urlDoAnexo(a).then((u) => { if (u) { im.src = u; b.addEventListener("click", () => verFoto(u, a.nome)); } });
+    d.appendChild(b);
+  } else if (a.tipo === "audio") d.appendChild(criarPlayerAudio({ chave: "nt:" + a.id, fonte: () => urlDoAnexo(a), duracao: a.dur || 0, aoErro: () => toast("Não foi possível tocar o áudio.") }));
+  else {
+    const c = cartaoDoc({ nome: a.nome, url: a.url || `#t=${a.tam || 0}`, aviso: toast });
+    if (!linkDocOk(a.url)) c.disabled = true;
+    d.appendChild(c);
+  }
+  if (a.pend) { const s = document.createElement("small"); s.className = "nt-an-st" + (a.erro ? " ruim" : ""); s.textContent = a.erro || andamento.get(a.id) || (navigator.onLine === false ? "Esperando a internet" : "Enviando…"); d.appendChild(s); }
+  if (aoTirar) { const x = document.createElement("button"); x.type = "button"; x.className = "nt-an-x"; x.setAttribute("aria-label", `Tirar ${a.tipo === "imagem" ? "a foto" : a.tipo === "audio" ? "o áudio" : a.nome}`); x.innerHTML = ic("fechar"); x.addEventListener("click", aoTirar); d.appendChild(x); }
+  return d;
+}
+// Escolher o que anexar. Devolve [{ arq, dur }].
+function escolherArquivos(tipo) {
+  if (tipo === "audio") return gravarAudio();
+  return new Promise((ok) => {
+    const i = document.createElement("input"); i.type = "file"; i.hidden = true;
+    if (tipo === "camera") { i.accept = "image/*"; i.capture = "environment"; }
+    else if (tipo === "foto") { i.accept = "image/*"; i.multiple = true; i.dataset.max = "10"; }
+    else { i.accept = ACEITA_DOCS + ",audio/*"; i.multiple = true; i.setAttribute("data-arquivos", ""); }
+    document.body.appendChild(i);
+    const fim = (l) => { i.remove(); ok(l); };
+    i.addEventListener("change", () => fim([...i.files].map((arq) => ({ arq })))); i.addEventListener("cancel", () => fim([]));
+    i.click();
+  });
+}
+const OPCOES_ANEXO = [["foto", "Foto", "foto", "Da galeria"], ["camera", "Tirar foto", "camera"], ["audio", "Gravar áudio", "mic"], ["arquivo", "Arquivo", "clipe", "PDF, Word, Excel, PowerPoint, texto ou áudio"]];
+// Gravador de áudio: grava, pausa e continua; até 10 minutos.
+const MAX_AUDIO_MS = 10 * 60000;
+async function gravarAudio() {
+  const { gravarNativo } = await import("./gravador-nativo.js?v=1");
+  let g = null, stream = null, estado = () => {};
+  try {
+    g = await gravarNativo({ limiteMs: MAX_AUDIO_MS, aoPausar: () => estado() });
+    if (!g) {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      try { g = new MediaRecorder(stream, { audioBitsPerSecond: 32000 }); } catch { g = new MediaRecorder(stream); }
+    }
+  } catch (e) {
+    stream?.getTracks().forEach((t) => t.stop());
+    toast(e?.code === "ligacao" ? "Termine a ligação para gravar." : /NotAllowed|permissao/.test(`${e?.name}${e?.code}`) ? "Libere o microfone para gravar." : "Não foi possível usar o microfone.");
+    return [];
+  }
+  return new Promise((ok) => {
+    const f = document.createElement("div"); f.className = "nt-folha-fundo nt-grava"; f.dataset.semDeslizar = "";
+    f.innerHTML = `<div class="nt-folha" role="dialog" aria-modal="true" aria-label="Gravar áudio"><header><b>Gravando áudio</b></header><p class="nt-g-tempo" role="timer">0:00</p>
+      <div class="nt-g-bts"><button type="button" class="nt-ib" data-fechar aria-label="Descartar">${ic("lixo")}</button><button type="button" class="nt-ib" data-g="pausa" aria-label="Pausar">${ic("pausa")}</button><button type="button" class="nt-g-ok" data-g="ok">Guardar</button></div></div>`;
+    const partes = []; let total = 0, desde = Date.now(), guardar = false, acabou = false;
+    const ms = () => total + (g.state === "recording" ? Date.now() - desde : 0);
+    let antes = "recording";
+    estado = () => {
+      if (g.state !== antes) { if (antes === "recording") total += Date.now() - desde; else desde = Date.now(); antes = g.state; }
+      const p = g.state === "paused", b = f.querySelector('[data-g="pausa"]'), s = Math.floor(ms() / 1000);
+      f.querySelector(".nt-g-tempo").textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+      f.querySelector("header b").textContent = p ? "Gravação pausada" : "Gravando áudio"; f.classList.toggle("pausado", p);
+      if (b.dataset.p !== String(p)) { b.dataset.p = String(p); b.innerHTML = ic(p ? "mic" : "pausa"); b.setAttribute("aria-label", p ? "Continuar gravando" : "Pausar"); }
+      if (ms() >= MAX_AUDIO_MS && !acabou) { toast("O áudio chegou a 10 minutos."); parar(true); }
+    };
+    const relogio = setInterval(estado, 250);
+    const parar = (sim) => { if (acabou) return; acabou = true; estado(); guardar = sim; clearInterval(relogio); try { if (!sim && g.descartar) g.descartar(); else g.stop(); } catch { sair(); } };
+    const sair = () => {
+      stream?.getTracks().forEach((t) => t.stop()); clearInterval(relogio); f.remove(); removeEventListener("pagehide", fora);
+      const tipo = String(g.mimeType || partes[0]?.type || "audio/webm").split(";")[0], b = new Blob(partes, { type: tipo });
+      if (!guardar || !b.size) { ok([]); return; }
+      const d = new Date(), nome = `Áudio ${String(d.getDate()).padStart(2, "0")}-${String(d.getMonth() + 1).padStart(2, "0")} ${String(d.getHours()).padStart(2, "0")}h${String(d.getMinutes()).padStart(2, "0")}`;
+      ok([{ arq: new File([b], nome + (tipo.includes("mp4") ? ".m4a" : tipo.includes("ogg") ? ".ogg" : ".webm"), { type: tipo }), dur: total / 1000 }]);
+    };
+    const fora = () => parar(false);
+    g.ondataavailable = (e) => { if (e.data?.size) partes.push(e.data); };
+    g.onstop = () => { if (!acabou) { acabou = true; guardar = true; } sair(); }; // o microfone sumiu no meio: o que gravou fica
+    f.querySelector('[data-g="pausa"]').addEventListener("click", () => { if (g.state === "paused") g.resume(); else g.pause(); estado(); });
+    f.querySelector('[data-g="ok"]').addEventListener("click", () => parar(true));
+    f.querySelector("[data-fechar]").addEventListener("click", async () => { if (ms() > 4000) { if (g.state === "recording") { g.pause(); estado(); } if (!(await confirmarHF({ titulo: "Descartar a gravação?", texto: "O áudio não será guardado.", ok: "Descartar", icone: "lixo" }))) return; } parar(false); });
+    // Voltar do celular / Esc: o mesmo que a lixeira (pergunta se já gravou um pouco).
+    f.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); f.querySelector("[data-fechar]").click(); } });
+    addEventListener("pagehide", fora, { once: true });
+    if (g.state === "inactive") try { g.start(1000); } catch { sair(); return; }
+    document.body.appendChild(f); f.querySelector('[data-g="ok"]').focus();
+  });
 }
 function limparLixeira() {
   const limite = agora() - DIAS_LIXEIRA * 864e5;
   const velhas = notas.filter((n) => n.lixeira && n.lixeira < limite);
   if (!velhas.length) return;
   notas = notas.filter((n) => !velhas.includes(n)); apagadas.push(...velhas.map((n) => n.id)); gravarLocal();
+  soltarAnexos(velhas.flatMap((n) => n.anexos || []));
 }
 function salvar(n, { silencioso = false } = {}) {
   if (!n.criadoEm) n.criadoEm = n.em || agora(); // a data de criação não muda depois (regra)
@@ -219,7 +374,7 @@ function salvar(n, { silencioso = false } = {}) {
   gravarLocal(); enviarDepois(n);
   if (!silencioso) pintar();
 }
-function apagarDeVez(n) { notas = notas.filter((x) => x.id !== n.id); pendentes.delete(n.id); apagadas.push(n.id); gravarLocal(); clearTimeout(tNuvem); tNuvem = setTimeout(enviarPendentes, 300); pintar(); }
+function apagarDeVez(n) { notas = notas.filter((x) => x.id !== n.id); pendentes.delete(n.id); apagadas.push(n.id); gravarLocal(); soltarAnexos(n.anexos); clearTimeout(tNuvem); tNuvem = setTimeout(enviarPendentes, 300); pintar(); }
 
 // ---------- Lista ----------
 function filtrados() {
@@ -236,7 +391,7 @@ function filtrados() {
     if (filtro.startsWith("p:")) return (n.pasta || "") === filtro.slice(2);
     return true;
   });
-  if (b) l = l.filter((n) => semAcento(`${n.titulo} ${n.texto} ${n.pasta}`).includes(b));
+  if (b) l = l.filter((n) => semAcento([n.titulo, n.texto, n.pasta, ...(n.anexos || []).map((a) => a.nome), ...(n.comentarios || []).map((c) => c.t)].join(" ")).includes(b));
   const por = {
     em: (a, c) => c.em - a.em, criadoEm: (a, c) => (c.criadoEm || 0) - (a.criadoEm || 0), az: (a, c) => tituloDe(a).localeCompare(tituloDe(c), "pt-BR"),
     prazo: (a, c) => (a.prazo || "9999") .localeCompare(c.prazo || "9999") || c.em - a.em
@@ -405,6 +560,13 @@ async function acaoSelecao(k) {
 }
 const escolherCor = (atual = null) => folha("Cor da nota", CORES.map(([k, nome]) => [k, nome, `<span class="nt-bola cor-${k || "padrao"}"></span>`, "", atual === k ? "on" : ""]));
 
+// No cartão: as primeiras fotos, os arquivos e áudios em uma linha e quantos comentários.
+function extras(n) {
+  const l = n.anexos || [], fotos = l.filter((a) => a.tipo === "imagem"), audios = l.filter((a) => a.tipo === "audio").length, docs = l.filter((a) => a.tipo === "arquivo"), c = (n.comentarios || []).length;
+  const itens = [docs.length === 1 ? ["clipe", docs[0].nome] : docs.length ? ["clipe", `${docs.length} arquivos`] : null, audios ? ["mic", audios === 1 ? "Áudio" : `${audios} áudios`] : null, c ? ["balao", `${c} ${c === 1 ? "comentário" : "comentários"}`] : null].filter(Boolean);
+  return (fotos.length ? `<div class="nt-fotos f${Math.min(3, fotos.length)}">${fotos.slice(0, 3).map((a, i) => `<span data-foto="${esc(a.id)}">${i === 2 && fotos.length > 3 ? `<b>+${fotos.length - 3}</b>` : ""}</span>`).join("")}</div>` : "")
+    + (itens.length ? `<div class="nt-extras">${itens.map(([i, t]) => `<span>${ic(i)}<em>${esc(t)}</em></span>`).join("")}</div>` : "");
+}
 function cartao(n) {
   const a = document.createElement("article");
   a.className = `nt-card${n.cor ? " cor-" + n.cor : ""}${n.fixada ? " fixada" : ""}`; a.dataset.id = n.id; a.tabIndex = 0;
@@ -416,8 +578,10 @@ function cartao(n) {
   a.innerHTML = `${n.fixada ? `<span class="nt-pin" aria-label="Fixada">${ic("pin")}</span>` : ""}
     <h3>${esc(tituloDe(n))}</h3>
     <div class="nt-prev">${desenharTexto(corpoTx, 8, pula)}</div>
+    ${extras(n)}
     ${tf.total ? `<div class="nt-prog" aria-label="${tf.feitas} de ${tf.total} tarefas feitas"><span class="nt-trilho"><i style="width:${Math.round((tf.feitas / tf.total) * 100)}%"></i></span><span>${tf.feitas}/${tf.total}</span></div>` : ""}
     <footer>${pz ? `<span class="nt-prazo ${pz.cls}">${ic("data")}${esc(pz.tx)}</span>` : ""}${n.pasta ? `<span class="nt-pasta">${esc(n.pasta)}</span>` : ""}${tags.slice(0, 2).map((t) => `<span class="nt-tag">#${esc(t)}</span>`).join("")}<time>${n.lixeira ? "na lixeira" : haQuanto(n.em)}</time></footer>`;
+  a.querySelectorAll("[data-foto]").forEach((e) => { const x = n.anexos.find((y) => y.id === e.dataset.foto); urlDoAnexo(x).then((u) => { if (u) e.style.backgroundImage = `url("${u}")`; }); });
   if (selecionando) { a.classList.add("escolher"); a.classList.toggle("marcada", selecao.has(n.id)); a.setAttribute("aria-pressed", String(selecao.has(n.id))); }
   // Segurar uma nota começa a seleção (como nas conversas)
   let ts = 0, x0 = 0, y0 = 0;
@@ -469,7 +633,7 @@ function pintar() {
     top.innerHTML = `<span>Apagadas há mais de ${DIAS_LIXEIRA} dias somem sozinhas.</span><button type="button" class="nt-lnk">Esvaziar lixeira</button>`;
     top.querySelector("button").addEventListener("click", async () => {
       if (!(await confirmarHF({ titulo: "Esvaziar a lixeira?", texto: `${l.length} ${l.length === 1 ? "nota será apagada" : "notas serão apagadas"} de vez. Não dá para desfazer.`, ok: "Esvaziar", icone: "lixo" }))) return;
-      l.forEach((n) => { notas = notas.filter((x) => x.id !== n.id); apagadas.push(n.id); }); gravarLocal(); enviarPendentes(); pintar(); toast("Lixeira esvaziada.");
+      l.forEach((n) => { notas = notas.filter((x) => x.id !== n.id); apagadas.push(n.id); }); gravarLocal(); soltarAnexos(l.flatMap((n) => n.anexos || [])); enviarPendentes(); pintar(); toast("Lixeira esvaziada.");
     });
     g.appendChild(top);
   }
@@ -502,16 +666,17 @@ function folha(titulo, itens, { sub = "" } = {}) {
     f.querySelector(".nt-op")?.focus({ preventScroll: true });
   });
 }
-async function perguntarTexto(titulo, valor = "", { max = 40, placeholder = "" } = {}) {
+async function perguntarTexto(titulo, valor = "", { max = 40, placeholder = "", linhas = 0 } = {}) {
   return new Promise((ok) => {
     const f = document.createElement("div"); f.className = "nt-folha-fundo"; f.dataset.semDeslizar = "";
-    f.innerHTML = `<form class="nt-folha"><div class="nt-folha-alca"></div><header><b>${esc(titulo)}</b><button type="button" class="nt-x" data-fechar aria-label="Fechar">${ic("fechar")}</button></header><input class="nt-campo" maxlength="${max}" placeholder="${esc(placeholder)}" value="${esc(valor)}"><div class="nt-folha-pe"><button type="button" class="nt-sec" data-fechar>Cancelar</button><button class="nt-pri">Salvar</button></div></form>`;
+    f.innerHTML = `<form class="nt-folha"><div class="nt-folha-alca"></div><header><b>${esc(titulo)}</b><button type="button" class="nt-x" data-fechar aria-label="Fechar">${ic("fechar")}</button></header>${linhas ? `<textarea class="nt-campo" rows="${linhas}" maxlength="${max}">${esc(valor)}</textarea>` : `<input class="nt-campo" maxlength="${max}" placeholder="${esc(placeholder)}" value="${esc(valor)}">`}<div class="nt-folha-pe"><button type="button" class="nt-sec" data-fechar>Cancelar</button><button class="nt-pri">Salvar</button></div></form>`;
     const fim = (v) => { f.remove(); ok(v); };
     f.querySelectorAll("[data-fechar]").forEach((b) => b.addEventListener("click", () => fim(null)));
+    f.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); fim(null); } });
     f.addEventListener("click", (e) => { if (e.target === f) fim(null); });
-    f.querySelector("form").addEventListener("submit", (e) => { e.preventDefault(); fim(f.querySelector("input").value.trim() || null); });
+    f.querySelector("form").addEventListener("submit", (e) => { e.preventDefault(); fim(f.querySelector(".nt-campo").value.trim() || null); });
     document.body.appendChild(f);
-    setTimeout(() => f.querySelector("input").focus(), 60);
+    setTimeout(() => f.querySelector(".nt-campo").focus(), 60);
   });
 }
 async function novaPasta(abrir = true) {
@@ -540,9 +705,10 @@ async function mexerPastas() {
   } else return;
   gravarLocal(); pintar();
 }
+const textoExtras = (n) => (n.comentarios?.length ? `\n\nComentários:\n${n.comentarios.map((c) => `- ${new Date(c.em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}: ${c.t}`).join("\n")}` : "") + (n.anexos?.length ? `\n\nAnexos: ${n.anexos.map((a) => a.nome).join(", ")}` : "");
 function baixarTudo() {
   const l = notas.filter((n) => !n.lixeira).sort((a, b) => b.em - a.em); if (!l.length) { toast("Nenhuma nota para baixar."); return; }
-  baixarTexto(l.map((n) => `${tituloDe(n)}\n${[n.pasta, n.prazo ? "prazo " + deIso(n.prazo).toLocaleDateString("pt-BR") : "", n.arquivada ? "arquivada" : ""].filter(Boolean).join(" · ")}\n\n${n.texto || ""}`.trim()).join("\n\n==============================\n\n"), "Minhas notas " + hojeIso());
+  baixarTexto(l.map((n) => `${tituloDe(n)}\n${[n.pasta, n.prazo ? "prazo " + deIso(n.prazo).toLocaleDateString("pt-BR") : "", n.arquivada ? "arquivada" : ""].filter(Boolean).join(" · ")}\n\n${n.texto || ""}${textoExtras(n)}`.trim()).join("\n\n==============================\n\n"), "Minhas notas " + hojeIso());
 }
 function baixarTexto(texto, nome) {
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + texto], { type: "text/plain;charset=utf-8" }));
@@ -583,12 +749,12 @@ function concluidasNoFim(t) {
 const semConcluidas = (t) => t.split("\n").filter((l) => { const m = l.match(RE_TAREFA); return !m || m[2] === " "; }).join("\n");
 
 // ---------- Editor ----------
-function abrirEditor(nota, { modelo = "", prazo = "" } = {}) {
+function abrirEditor(nota, { modelo = "", prazo = "", anexo = "" } = {}) {
   const md = MODELOS.find(([k]) => k === modelo);
   const hoje = new Date();
   const preencher = (s) => s.replace("{data}", hoje.toLocaleDateString("pt-BR")).replace("{mes}", MESES[hoje.getMonth()]);
   const n = nota ? { ...nota } : { id: novoId(), titulo: md ? preencher(md[3]) : "", texto: md ? preencher(md[4]) : "", cor: "", pasta: filtro.startsWith("p:") ? filtro.slice(2) : (md && ["estrategia", "negocio"].includes(md[0]) ? "Estratégias" : ""), fixada: filtro === "fixadas", arquivada: false, lixeira: 0, prazo, criadoEm: agora(), em: agora() };
-  let existe = !!nota, verModo = !!(nota && tarefas(nota.texto).total && !nota.lixeira), tSalvar = 0;
+  let fechada = false, existe = !!nota, verModo = !!(nota && tarefas(nota.texto).total && !nota.lixeira), tSalvar = 0;
   const naLixeira = !!n.lixeira;
   const ed = document.createElement("div"); ed.className = `nt-ed${n.cor ? " cor-" + n.cor : ""}`; ed.dataset.semDeslizar = ""; ed.dataset.semPuxar = "";
   ed.setAttribute("role", "dialog"); ed.setAttribute("aria-modal", "true"); ed.setAttribute("aria-label", "Nota");
@@ -610,9 +776,13 @@ function abrirEditor(nota, { modelo = "", prazo = "" } = {}) {
       </div>
       <textarea class="nt-ed-texto" id="edTexto" maxlength="${MAX_TEXTO}" placeholder="Escreva aqui... Use [ ] para tarefas" ${naLixeira ? "readonly" : ""}>${esc(n.texto)}</textarea>
       <div class="nt-ed-ver" id="edVer" hidden></div>
+      <div class="nt-anexos" id="edAnexos" hidden></div>
+      <section class="nt-com" id="edComent" aria-label="Comentários" hidden></section>
       <p class="nt-ed-info" id="edInfo"></p>
     </div>
     <div class="nt-ed-barra" role="toolbar" aria-label="Ferramentas" ${naLixeira ? "hidden" : ""}>
+      <button type="button" data-t="anexar" aria-label="Anexar foto, áudio ou arquivo">${ic("clipe")}<span>Anexar</span></button>
+      <button type="button" data-t="comentar" aria-label="Comentar">${ic("balao")}<span>Comentar</span></button>
       <button type="button" data-t="tarefa" aria-label="Tarefa">${ic("tarefa")}<span>Tarefa</span></button>
       <button type="button" data-t="lista" aria-label="Lista">${ic("lista")}<span>Lista</span></button>
       <button type="button" data-t="titulo" aria-label="Título">${ic("titulo")}<span>Título</span></button>
@@ -627,8 +797,8 @@ function abrirEditor(nota, { modelo = "", prazo = "" } = {}) {
   document.documentElement.classList.add("nt-travado");
   const tit = ed.querySelector("#edTitulo"), tx = ed.querySelector("#edTexto"), ver = ed.querySelector("#edVer");
   const status = (s) => { const el = ed.querySelector("#ntStatus"); if (el) el.textContent = s; };
-  const crescer = () => { tx.style.height = "auto"; tx.style.height = Math.max(tx.scrollHeight, 220) + "px"; };
-  const temAlgo = () => tit.value.trim() || tx.value.trim();
+  const crescer = () => { tx.style.height = "auto"; tx.style.height = Math.max(tx.scrollHeight, n.anexos?.length ? 64 : 220) + "px"; };
+  const temAlgo = () => tit.value.trim() || tx.value.trim() || n.anexos?.length || n.comentarios?.length;
   const pintarMeta = () => {
     const pz = infoPrazo(n.prazo);
     const bp = ed.querySelector("#edPrazo"); bp.className = `nt-meta${pz ? " tem " + pz.cls : ""}`; bp.querySelector("span").textContent = pz ? pz.tx : "Prazo";
@@ -645,7 +815,60 @@ function abrirEditor(nota, { modelo = "", prazo = "" } = {}) {
     else crescer();
     pintarMeta();
   };
-  const retrato = () => JSON.stringify([tit.value, tx.value, n.cor, n.pasta, !!n.fixada, !!n.arquivada, n.prazo, n.lixeira || 0]);
+  // Anexos
+  const cxA = ed.querySelector("#edAnexos"), cxC = ed.querySelector("#edComent");
+  const pintarAnexos = () => {
+    const l = n.anexos || []; cxA.hidden = !l.length; if (!verModo) crescer();
+    // O que não mudou fica como está: refazer pararia um áudio tocando.
+    const antes = new Map([...cxA.querySelectorAll("[data-anexo]")].map((e) => [e.dataset.anexo + e._ver, e]));
+    cxA.replaceChildren(...[...l].sort((a, b) => (b.tipo === "imagem") - (a.tipo === "imagem")).map((a) => {
+      const v = `${!!a.pend}|${a.erro || ""}|${a.url || ""}`, ja = antes.get(a.id + v); if (ja) return ja;
+      const e = blocoAnexo(a, naLixeira ? null : async () => {
+        if (!a.erro && !(await confirmarHF({ titulo: a.tipo === "imagem" ? "Tirar esta foto?" : a.tipo === "audio" ? "Tirar este áudio?" : "Tirar este arquivo?", texto: "Ele sai da nota e é apagado da sua conta. Não dá para desfazer.", ok: "Tirar", icone: "lixo" }))) return;
+        n.anexos = (n.anexos || []).filter((x) => x.id !== a.id); pintarAnexos(); gravar(true); soltarAnexos([a]);
+      });
+      e._ver = v; return e;
+    }));
+  };
+  const anexar = async (tipo) => {
+    const vagas = MAX_ANEXOS - (n.anexos?.length || 0);
+    if (vagas <= 0) { toast(`Cada nota guarda até ${MAX_ANEXOS} anexos.`); return; }
+    const l = await escolherArquivos(tipo); if (!l.length || fechada) return;
+    if (l.length > vagas) toast(`Entraram ${vagas}: cada nota guarda até ${MAX_ANEXOS} anexos.`);
+    for (const { arq, dur } of l.slice(0, vagas)) {
+      try { n.anexos = [...(n.anexos || []), await prepararAnexo(eu?.uid || uidPai, n.id, arq, { dur })]; pintarAnexos(); gravar(true); }
+      catch (e) { toast(e.message); }
+    }
+    cxA.lastElementChild?.scrollIntoView({ block: "nearest" });
+    subirOsAnexos();
+  };
+  // Comentários: observações com data, separadas do texto da nota
+  const horaCom = (t) => { const d = new Date(t); return `${iso(d) === hojeIso() ? "Hoje" : `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}${d.getFullYear() !== new Date().getFullYear() ? "/" + d.getFullYear() : ""}`} às ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
+  let comAberto = false;
+  const pintarComentarios = () => {
+    const l = n.comentarios || []; cxC.hidden = !l.length && !comAberto;
+    const rasc = cxC.querySelector("textarea")?.value || "", foco = document.activeElement === cxC.querySelector("textarea");
+    cxC.innerHTML = `<h4>Comentários</h4>${l.map((c) => `<article data-c="${esc(c.id)}"><p>${inline(c.t).replace(/\n/g, "<br>")}</p><small>${esc(horaCom(c.em))}${c.ed ? " · editado" : ""}</small>${naLixeira ? "" : `<button type="button" class="nt-ib" aria-label="Opções do comentário">${ic("menu")}</button>`}</article>`).join("")}
+      ${naLixeira ? "" : `<form><textarea rows="1" maxlength="1000" placeholder="Escreva um comentário…" aria-label="Escreva um comentário"></textarea><button type="submit" aria-label="Comentar">${ic("ok")}</button></form>`}`;
+    const t = cxC.querySelector("textarea"); if (!t) return;
+    const cresce = () => { t.style.height = "auto"; if (t.scrollHeight) t.style.height = Math.min(t.scrollHeight, 140) + "px"; cxC.querySelector("[type=submit]").disabled = !t.value.trim(); };
+    t.value = rasc; t.addEventListener("input", cresce); cresce(); if (foco) t.focus();
+    cxC.querySelector("form").addEventListener("submit", (e) => {
+      e.preventDefault(); const v = t.value.trim(); if (!v) return;
+      if ((n.comentarios || []).length >= MAX_COMENT) { toast(`Cada nota guarda até ${MAX_COMENT} comentários.`); return; }
+      n.comentarios = [...(n.comentarios || []), { id: novoIdAnexo(), t: v.slice(0, 1000), em: agora() }]; t.value = ""; gravar(true); pintarComentarios(); cxC.querySelector("textarea").focus();
+    });
+    cxC.querySelectorAll("article button").forEach((b) => b.addEventListener("click", async () => {
+      const id = b.closest("article").dataset.c, c = n.comentarios.find((x) => x.id === id); if (!c) return;
+      const k = await folha("Comentário", [["editar", "Editar", "titulo"], ["copiar", "Copiar", "copiar"], ["apagar", "Apagar", "lixo", "", "perigo"]]);
+      if (k === "copiar") { try { await navigator.clipboard.writeText(c.t); toast("Comentário copiado."); } catch { toast("Não foi possível copiar."); } }
+      else if (k === "editar") { const v = await perguntarTexto("Editar comentário", c.t, { max: 1000, linhas: 4 }); if (!v || v === c.t) return; n.comentarios = n.comentarios.map((x) => (x.id === id ? { ...x, t: v, ed: true } : x)); gravar(true); pintarComentarios(); }
+      else if (k === "apagar") { const antes = n.comentarios; n.comentarios = antes.filter((x) => x.id !== id); gravar(true); pintarComentarios(); avisoDesfazer("Comentário apagado.", () => { if (fechada) return; n.comentarios = antes; gravar(true); pintarComentarios(); }); }
+    }));
+  };
+  editorAberto.id = n.id;
+  editorAberto.mudou = (trocar) => { n.anexos = trocar(n.anexos); salvo = existe ? retrato() : ""; pintarAnexos(); };
+  const retrato = () => JSON.stringify([tit.value, tx.value, n.cor, n.pasta, !!n.fixada, !!n.arquivada, n.prazo, n.lixeira || 0, n.anexos || [], n.comentarios || []]);
   let salvo = existe ? retrato() : "";
   const gravar = (agoraMesmo = false) => {
     clearTimeout(tSalvar);
@@ -714,6 +937,8 @@ function abrirEditor(nota, { modelo = "", prazo = "" } = {}) {
   ed.querySelector(".nt-ed-barra").addEventListener("pointerdown", (e) => { if (e.target.closest("button") && document.activeElement === tx) e.preventDefault(); }); // não fecha o teclado
   ed.querySelectorAll("[data-t]").forEach((b) => b.addEventListener("click", async () => {
     const t = b.dataset.t;
+    if (t === "anexar") { const k = await folha("Anexar", OPCOES_ANEXO); if (k) anexar(k); return; }
+    if (t === "comentar") { comAberto = true; pintarComentarios(); const c = cxC.querySelector("textarea"); c?.focus(); cxC.scrollIntoView({ block: "end" }); return; }
     if (t === "tarefa") prefixar("[ ] ", /^\[[ xX]\]\s?/);
     else if (t === "lista") prefixar("• ", /^[•\-*]\s+/);
     else if (t === "titulo") prefixar("# ", /^#+\s*/);
@@ -777,7 +1002,7 @@ function abrirEditor(nota, { modelo = "", prazo = "" } = {}) {
       [n.arquivada ? "desarquivar" : "arquivar", n.arquivada ? "Tirar do arquivo" : "Arquivar", "arquivo"], ["lixeira", "Mover para a lixeira", "lixo", `Fica ${DIAS_LIXEIRA} dias lá`, "perigo"]
     ]);
     if (!k) return;
-    const textoTodo = () => `${tit.value.trim() ? tit.value.trim() + "\n\n" : ""}${tx.value}`;
+    const textoTodo = () => `${tit.value.trim() ? tit.value.trim() + "\n\n" : ""}${tx.value}${textoExtras(n)}`;
     if (k === "duplicar") { gravar(true); const c = { ...n, id: novoId(), titulo: (tit.value || tituloDe(n)) + " (cópia)", texto: tx.value, criadoEm: agora(), fixada: false }; salvar(c); fechar(); abrirEditor(c); toast("Nota duplicada."); }
     else if (k === "copiar") { try { await navigator.clipboard.writeText(textoTodo()); toast("Texto copiado."); } catch { toast("Não foi possível copiar."); } }
     else if (k === "compartilhar") { try { if (navigator.share) await navigator.share({ title: tit.value || "Nota", text: textoTodo() }); else { await navigator.clipboard.writeText(textoTodo()); toast("Texto copiado para colar onde quiser."); } } catch {} }
@@ -795,23 +1020,23 @@ function abrirEditor(nota, { modelo = "", prazo = "" } = {}) {
     else if (k === "restaurar") { n.lixeira = 0; salvar(n); fechar(); toast("Nota restaurada."); }
     else if (k === "apagar") { if (!(await confirmarHF({ titulo: "Apagar de vez?", texto: "A nota some deste aparelho e da sua conta. Não dá para desfazer.", ok: "Apagar", icone: "lixo" }))) return; apagarDeVez(n); fechar(); toast("Nota apagada."); }
   });
-  let fechada = false;
   function fechar() {
-    if (fechada) return; fechada = true;
+    if (fechada) return; fechada = true; if (editorAberto.id === n.id) { editorAberto.id = ""; editorAberto.mudou = null; }
     if (!naLixeira && (temAlgo() || existe)) gravar(true);
     ed.remove(); document.documentElement.classList.remove("nt-travado"); removeEventListener("keydown", teclas, true);
     pintar();
   }
   ed.querySelector("[data-fechar]").addEventListener("click", fechar);
   const teclas = (e) => {
-    if (e.key === "Escape" && !document.querySelector(".nt-folha-fundo, .cr-fundo")) { e.stopPropagation(); fechar(); }
+    if (e.key === "Escape" && !document.querySelector(".nt-folha-fundo, .cr-fundo, .nt-verfoto, .hf-confirma-fundo")) { e.stopPropagation(); fechar(); }
     const ctrl = e.ctrlKey || e.metaKey, tecla = e.key.toLowerCase();
     if (ctrl && tecla === "s") { e.preventDefault(); gravar(true); }
     if (ctrl && (tecla === "z" || tecla === "y") && !naLixeira && !document.querySelector(".cr-fundo")) { e.preventDefault(); irPasso(tecla === "y" || e.shiftKey ? 1 : -1); }
   };
   addEventListener("keydown", teclas, true);
   addEventListener("pagehide", () => { if (!fechada) gravar(true); }, { once: true });
-  pintarVer();
+  pintarVer(); pintarAnexos(); pintarComentarios();
+  if (anexo) { setTimeout(() => anexar(anexo), 60); return; }
   if (!nota && !md) setTimeout(() => tit.focus(), 80);
   else if (md) setTimeout(() => { tx.focus(); const p = tx.value.indexOf("[ ] ") >= 0 ? tx.value.indexOf("[ ] ") + 4 : tx.value.length; tx.setSelectionRange(p, p); }, 80);
 }
@@ -887,11 +1112,24 @@ function avisoDesfazer(texto, desfazer) {
   addEventListener("online", () => sincronizar());
   if (navigator.onLine !== false) await sincronizar();
 })();
+// Veio do "Compartilhar" de outro app: vira uma nota nova, aberta para a pessoa ver e completar.
+async function receberCompartilhado(id) {
+  const r = await receberNaPagina(id, toast); if (!r) return;
+  for (let i = 0; i < 100 && !(eu?.uid || uidPai); i++) await new Promise((ok) => setTimeout(ok, 100));
+  const uid = eu?.uid || uidPai; if (!uid) { toast("Entre na sua conta."); return; }
+  const n = { id: novoId(), titulo: "", texto: String(r.texto || "").slice(0, MAX_TEXTO), cor: "", pasta: "", fixada: false, arquivada: false, lixeira: 0, prazo: "", criadoEm: agora(), anexos: [] };
+  const motivos = new Set();
+  for (const arq of r.arquivos) try { n.anexos.push(await prepararAnexo(uid, n.id, arq)); } catch (e) { motivos.add(e.message); }
+  if (motivos.size) toast([...motivos][0]);
+  if (!n.texto.trim() && !n.anexos.length) return;
+  salvar(n); abrirEditor(n); subirOsAnexos();
+}
 function ligarPagina() {
   $("ntNova").addEventListener("click", async () => {
-    const k = await folha("Nova nota", [["branco", "Nota em branco", "nota", "Começar do zero"], ["lista", "Lista de tarefas", "tarefa", "Com caixinhas para marcar"], ...MODELOS.map(([k, nome, desc]) => [k, nome, "modelo", desc])]);
+    const k = await folha("Nova nota", [["branco", "Nota em branco", "nota", "Começar do zero"], ["lista", "Lista de tarefas", "tarefa", "Com caixinhas para marcar"], ...OPCOES_ANEXO, ...MODELOS.map(([k, nome, desc]) => [k, nome, "modelo", desc])]);
     if (!k) return;
-    if (k === "lista") abrirEditor(null, {}), setTimeout(() => { const t = document.getElementById("edTexto"); if (t && !t.value) { t.value = "[ ] "; t.dispatchEvent(new Event("input")); } }, 90);
+    if (OPCOES_ANEXO.some(([x]) => x === k)) abrirEditor(null, { anexo: k });
+    else if (k === "lista") abrirEditor(null, {}), setTimeout(() => { const t = document.getElementById("edTexto"); if (t && !t.value) { t.value = "[ ] "; t.dispatchEvent(new Event("input")); } }, 90);
     else abrirEditor(null, { modelo: k === "branco" ? "" : k });
   });
   ligarCaixaRapida();
@@ -911,10 +1149,17 @@ function ligarPagina() {
   });
   const p = new URLSearchParams(location.search);
   if (["tarefas", "agenda"].includes(p.get("ver"))) irVisao(p.get("ver"));
-  if (p.get("nova") !== null) abrirEditor(null, { modelo: p.get("modelo") || "" });
+  const rec = p.has("recebido") ? pegarDaUrl() : "";
+  if (rec) receberCompartilhado(rec);
+  else if (p.get("nova") !== null) abrirEditor(null, { modelo: p.get("modelo") || "" });
   else if (p.get("id")) { const n = notas.find((x) => x.id === p.get("id")); if (n) abrirEditor(n); }
   // Outra aba mudou as notas: lê de novo
   // Virou o dia com a página aberta: "Hoje" e "Atrasadas" mudam.
   let dia = hojeIso(); document.addEventListener("visibilitychange", () => { if (!document.hidden && dia !== hojeIso()) { dia = hojeIso(); if (!document.querySelector(".nt-ed")) pintar(); } });
-  addEventListener("storage", (e) => { if (e.key === chave() && !document.querySelector(".nt-ed")) { lerLocal(); pintar(); } });
+  addEventListener("storage", (e) => {
+    if (e.key !== chave()) return;
+    if (!document.querySelector(".nt-ed")) { lerLocal(); pintar(); subirOsAnexos(); return; }
+    // Com uma nota aberta: só junta as que nasceram fora ("Guardar nas Notas" das Mensagens); senão a próxima gravação daqui as apagava.
+    try { const g = JSON.parse(e.newValue || "null"); for (const x of g?.notas || []) if (!notas.some((n) => n.id === x.id) && !apagadas.includes(x.id)) { notas.unshift(x); enviarDepois(x); } } catch {}
+  });
 }

@@ -53,7 +53,7 @@ regras() {
 }
 SERVIDOR=(t-planos-servidor t-pagamento-dobro t-pagamento-neg t-corridas-servidor t-pedidos-servidor t-avaliacoes-servidor
   t-moderacao-servidor t-suporte-servidor t-help-servidor t-verif-servidor t-perfil-servidor t-negocios-servidor t-roubos-servidor
-  t-contadores-servidor t-appcheck-limite t-pagamento-painel t-pagamento)
+  t-contadores-servidor t-exame-arquivo t-arquivos-servidor t-appcheck-limite t-pagamento-painel t-pagamento)
 ESSENCIAL=(t-chat2 t-aval t-pedido t-aval-pedidos t-etapa4 t-painel2 t-saida t-menu-sair t-sem-login t-storage-lento t-sair-limpa)
 
 if [ "${1:-}" = "prova" ]; then

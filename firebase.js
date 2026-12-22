@@ -40,6 +40,7 @@ let appCheck = null;
 if (CHAVE_APP_CHECK) {
   try {
     appCheck = initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(CHAVE_APP_CHECK), isTokenAutoRefreshEnabled: true });
+    window.firebaseAppCheck = appCheck; // documentos.js manda a prova junto com o arquivo
   } catch (e) { console.warn("[Firebase] App Check não iniciou:", e); }
 }
 const auth = getAuth(app);

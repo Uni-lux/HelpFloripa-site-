@@ -1,3 +1,25 @@
+allow get, list: if A136();
+allow update: if b() && q().hasOnly(['pos']) && aq('entregadorId')
+&& k().status in ['aceita', 'chegou', 'em_rota'] && c6(Nq().pos);
+allow create, delete: if false;
+match /privado/{K} {
+function ae() { return get(Dq('corridas', c)).data; }
+function A137() {
+let uL = Uq();
+return b() && K in ['rota', 'contato', 'pin']
+&& (ae().clienteId == uL || ae().get('destinatarioId', '') == uL || j()
+|| (K == 'contato' && ae().get('entregadorId', '') == uL && ae().status in ['aceita', 'chegou', 'em_rota'])
+|| (K == 'rota' && (ae().get('entregadorId', '') == uL || ae().get('pagadorId', '') == uL)));
+}
+allow get: if A137();
+allow write: if false;
+}
+}
+match /entregadores/{i} {
+allow get: if b();
+allow list: if j();
+allow delete: if b() && Uq() == i;
+}
 match /entregadores_online/{i} {
 allow read: if b();
 function A138() {
@@ -23,6 +45,10 @@ match /entregadores_notas/{i} {
 allow read: if b();
 allow write: if false;
 }
+match /documentos/{c} {
+allow read: if j();
+allow write: if false;
+}
 match /pedidos_chat/{c} {
 function A139() {
 let rL = Rq();
@@ -43,7 +69,7 @@ allow write: if false;
 }
 match /locais_vivos/{c} {
 function a() { return Nq(); }
-function c6() {
+function c7() {
 return a().lat is number && a().lat >= -90 && a().lat <= 90 && a().lng is number && a().lng >= -180 && a().lng <= 180
 && a().precisao is number && a().precisao >= 0 && a().rumo is number;
 }
@@ -60,7 +86,7 @@ let rL = Rq();
 let tL = Tq();
 return b() && rL.uid == Uq()
 && q().hasOnly(['lat', 'lng', 'precisao', 'rumo', 'parado', 'atualizadoEm'])
-&& c6() && a().parado is bool && (rL.parado == false || a().parado == true)
+&& c7() && a().parado is bool && (rL.parado == false || a().parado == true)
 && (rL.ate > tL || a().parado == true)
 && (a().parado == true || !z(rL.participantes[0], rL.participantes[1]))
 && a().atualizadoEm == tL;
@@ -71,7 +97,7 @@ return b() && Rq().uid == Uq();
 }
 allow delete: if A143();
 }
-function c7(a) {
+function c8(a) {
 return a.lat is number && a.lat >= -90 && a.lat <= 90 && a.lng is number && a.lng >= -180 && a.lng <= 180
 && a.geo4 is string && a.geo4.matches('^[0-9a-z]{4}$');
 }
@@ -92,14 +118,14 @@ allow list: if b() && (bQ() || bR() || j());
 function A145() {
 let rL = Rq();
 return b() && rL.uid == Uq() && rL.status in ['aberto', 'atendido']
-&& q().hasOnly(['lat', 'lng', 'precisao', 'geo4', 'atualizadoEm']) && c7(a())
+&& q().hasOnly(['lat', 'lng', 'precisao', 'geo4', 'atualizadoEm']) && c8(a())
 && a().precisao is number && a().atualizadoEm == Tq();
 }
 allow update: if A145();
 allow create, delete: if false;
 }
-function bS(c8) {
-let h = Dq('ocorrencias_autoria', c8);
+function bS(c9) {
+let h = Dq('ocorrencias_autoria', c9);
 return exists(h) && get(h).data.uid == Uq();
 }
 match /ocorrencias/{c} {

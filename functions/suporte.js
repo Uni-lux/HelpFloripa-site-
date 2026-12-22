@@ -11,6 +11,7 @@
 //   status   { id, status: aberto|fechado }   encerrar ou reabrir (reabrir conta no limite)
 // Não exige e-mail confirmado nem conta sem sanção: quem foi suspenso precisa poder contestar.
 // =====================================================
+import { dataPdfPerigoso } from "./exame-arquivo.js";
 import { HttpsError } from "firebase-functions/v2/https";
 import { FieldValue } from "firebase-admin/firestore";
 import { prioridadeDe, MAX_ABERTOS } from "./suporte-fila.js";
@@ -25,6 +26,7 @@ export const POR_DIA = 5; // chamados novos por dia (SOS fora)
 const MAX_TEXTO = 2000;
 
 // Anexo: foto (JPEG) ou PDF dentro da mensagem, ou um arquivo da pasta suporte/{uid}/ do Storage.
+const semPerigo = (a) => { const m = dataPdfPerigoso(a?.url); if (m) throw erro("invalid-argument", m); };
 export function anexoOk(a, uid) {
   if (!a || typeof a !== "object") return false;
   if (Object.keys(a).some((k) => !["tipo", "url", "nome"].includes(k))) return false;
@@ -56,6 +58,7 @@ async function abrir(db, auth, d) {
   if (texto.length < (categoria === "sos" ? 1 : 10)) throw erro("invalid-argument", "Conte um pouco mais (mínimo de 10 caracteres).");
   const anexos = Array.isArray(d.anexos) ? d.anexos : [];
   if (anexos.length > 3 || anexos.some((a) => !anexoOk(a, uid))) throw erro("invalid-argument", "Anexo inválido (até 3 fotos, vídeos ou PDF).");
+  for (const a of anexos) semPerigo(a);
   const [u, plano] = await Promise.all([db.doc(`usuarios/${uid}`).get(), db.doc(`planos/${uid}`).get()]);
   const prioridade = prioridadeDe(categoria, plano.exists ? nivelPlano(plano.data()) : 0);
   const ref = db.collection("suporte").doc();
@@ -97,6 +100,7 @@ async function mensagem(db, auth, d) {
   const anexo = d.anexo || null;
   if (anexo && !anexoOk(anexo, uid)) throw erro("invalid-argument", "Anexo inválido.");
   if (!texto && !anexo) throw erro("invalid-argument", "Escreva a mensagem.");
+  semPerigo(anexo);
   await db.runTransaction(async (tx) => {
     const { ref, c } = await meuChamado(tx, db, uid, d.id);
     await podeReabrir(tx, db, uid, d.id, c);

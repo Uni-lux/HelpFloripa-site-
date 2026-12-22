@@ -19,7 +19,7 @@ import {
 } from "./rede.js?v=230";
 import { limparTexto } from "./anti-trava.js?v=1";
 import { afinidade, sincronizarGosto, registrarGosto, PESO } from "./gosto.js?v=2";
-import { pegarDaUrl, receberNaPagina } from "./recebido.js?v=1";
+import { pegarDaUrl, receberNaPagina } from "./recebido.js?v=2";
 import { montarStories, atualizarBarraFlash, abrirFlashPorId, abrirDestaquePorId, abrirFlashesDoNegocio, repostarFlash, voltarAoFlash, novoFlash, novoFlashComVideo, novoFlashComArquivos } from "./stories.js?v=201";
 import { abrirDenuncia } from "./denuncias.js?v=18";
 import { pessoasRecentes } from "./pessoas.js?v=11";

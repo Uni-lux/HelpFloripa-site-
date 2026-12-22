@@ -2401,6 +2401,40 @@ if (!SEM_DESAP) {
   }
 }
 
+// ===================== Arquivos no chat e nas Notas (22/12/2026): só o que o servidor examinou =====================
+{
+  const URL_D = "https://firebasestorage.googleapis.com/v0/b/x/o/documentos%2Fana%2Fd1?alt=media&token=t#t=9";
+  await semRegras(async (db) => {
+    await setDoc(doc(db, "conversas/arqa_arqb"), { participantes: ["arqa", "arqb"], ultimaMensagem: "", atualizadoEm: serverTimestamp() });
+    const x = { uid: "arqa", nota: false, conversaId: "arqa_arqb", nome: "a.pdf", tam: 9, tipo: "arquivo", url: URL_D };
+    await setDoc(doc(db, "documentos/docBom0001"), x);
+    await setDoc(doc(db, "documentos/docOutra01"), { ...x, conversaId: "arqa_xyz" });
+    await setDoc(doc(db, "documentos/docDeB0001"), { ...x, uid: "arqb" });
+    await setDoc(doc(db, "documentos/docNota001"), { ...x, conversaId: null, nota: true });
+  });
+  const manda = async (u, id, mais = {}) => {
+    await semRegras((db) => deleteDoc(doc(db, "ritmo", u)));
+    const db = ctx(u), l = writeBatch(db);
+    l.set(doc(db, "conversas/arqa_arqb/mensagens", id), { remetenteId: u, texto: "", criadoEm: serverTimestamp(), tipoArquivo: "arquivo", arquivoUrl: URL_D, nomeArquivo: "a.pdf", ...mais });
+    l.set(doc(db, "ritmo", u), { inicio: serverTimestamp(), msg: 1, pub: 0, com: 0, parc: 0, ultimaEm: serverTimestamp(), ultimoTipo: "msg" }); return l.commit();
+  };
+  await t("arquivo: examinado pelo servidor vai para a conversa", () => assertSucceeds(manda("arqa", "docBom0001", { texto: "segue o contrato" })));
+  await t("arquivo: sem exame (id que não existe) é recusado", () => assertFails(manda("arqa", "naoExiste1")));
+  await t("arquivo: link trocado é recusado", () => assertFails(manda("arqa", "docBom0001", { arquivoUrl: URL_D.replace("d1", "virus") })));
+  await t("arquivo: nome trocado é recusado", () => assertFails(manda("arqa", "docBom0001", { nomeArquivo: "outro.pdf" })));
+  await t("arquivo: sem o link é recusado", () => assertFails((async () => { const db = ctx("arqa"); await setDoc(doc(db, "conversas/arqa_arqb/mensagens/docBom0001x"), { remetenteId: "arqa", texto: "", criadoEm: serverTimestamp(), tipoArquivo: "arquivo", nomeArquivo: "a.pdf" }); })()));
+  await t("arquivo: examinado para outra conversa é recusado", () => assertFails(manda("arqa", "docOutra01")));
+  await t("arquivo: de outra pessoa é recusado", () => assertFails(manda("arqa", "docDeB0001")));
+  await t("arquivo: anexo de nota não serve para o chat", () => assertFails(manda("arqa", "docNota001")));
+  await t("arquivo: ninguém grava em documentos pelo site", () => assertFails(setDoc(doc(ctx("arqa"), "documentos/docMeu0001"), { uid: "arqa" })));
+  await t("arquivo: só a moderação lê documentos", async () => { await assertFails(getDoc(doc(ctx("arqa"), "documentos/docBom0001"))); await assertSucceeds(getDoc(doc(ctx("mod"), "documentos/docBom0001"))); });
+  await t("arquivo: lista de arquivos bloqueados é só do servidor", () => assertFails(getDoc(doc(ctx("arqa"), "documentos_bloqueados/abc"))));
+  const n = { titulo: "a", texto: "b", cor: "", pasta: "", fixada: false, arquivada: false, lixeira: 0, prazo: "", criadoEm: 1, em: 2 };
+  await t("notas: com anexos e comentários", () => assertSucceeds(setDoc(doc(ctx("arqa"), "notas/arqa/itens/x1"), { ...n, anexos: [{ id: "a", nome: "a.pdf", url: URL_D }], comentarios: [{ id: "c", t: "oi", em: 3 }] })));
+  await t("notas: anexos demais é recusado", () => assertFails(setDoc(doc(ctx("arqa"), "notas/arqa/itens/x2"), { ...n, anexos: Array(21).fill({ id: "a" }) })));
+  await t("notas: comentários que não são lista é recusado", () => assertFails(setDoc(doc(ctx("arqa"), "notas/arqa/itens/x3"), { ...n, comentarios: "x" })));
+}
+
 // ---------- resultado ----------
 for (const r of resultados) console.log(r[0] === "ok" ? "  ✔" : "  ✘", r[1], r[2] ? "→ " + r[2] : "");
 console.log(`\n${ok} passaram, ${falhou} falharam${guardados ? `, ${guardados} guardados para a próxima atualização` : ""} (${arquivo})`);
