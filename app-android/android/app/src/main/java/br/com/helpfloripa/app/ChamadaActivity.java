@@ -121,6 +121,22 @@ public class ChamadaActivity extends Activity implements Choreographer.FrameCall
                     });
             } catch (Exception ignored) {}
         }
+        // Veio sem o nome (o site não esperou ler): lê o perfil de quem liga pelo Firebase do app e troca na tela.
+        String de = Notificador.valor(d.get("de"), "");
+        if ((d.get("nome") == null || d.get("nome").isEmpty()) && !de.isEmpty() && LigacaoNativa.pronto(this, null)) {
+            try {
+                com.google.firebase.firestore.FirebaseFirestore.getInstance().collection("perfis_publicos").document(de).get().addOnSuccessListener(sn -> {
+                    if (terminou || sn == null || !sn.exists()) return;
+                    String n = sn.getString("nome"); if (n == null || n.isEmpty()) n = sn.getString("nickname") == null ? "" : "@" + sn.getString("nickname");
+                    String f = sn.getString("fotoPerfil");
+                    if (!n.isEmpty()) { d.put("nome", n); if (nomeTv != null) nomeTv.setText(n); }
+                    if (f != null && f.startsWith("https://")) {
+                        d.put("foto", f);
+                        new Thread(() -> { Bitmap bf = Notificador.foto(f, d.get("nome")); runOnUiThread(() -> { if (!terminou && bf != null) foto.setImageBitmap(bf); }); }).start();
+                    }
+                });
+            } catch (Exception ignored) {}
+        }
         new Thread(() -> {
             String nome = Notificador.nomeDaLigacao(d);
             Bitmap bmp = Notificador.foto(d.get("foto"), nome);
@@ -181,7 +197,7 @@ public class ChamadaActivity extends Activity implements Choreographer.FrameCall
         TextView tipo = texto(video ? "CHAMADA DE VÍDEO" : "CHAMADA DE VOZ", 13, 0xFF6FD8FF, true);
         tipo.setLetterSpacing(.12f);
         topo.addView(tipo);
-        TextView nome = texto(Notificador.nomeDaLigacao(d), 30, Color.WHITE, true);
+        TextView nome = nomeTv = texto(Notificador.nomeDaLigacao(d), 30, Color.WHITE, true);
         nome.setMaxLines(2);
         nome.setPadding(0, px(8), 0, px(4));
         topo.addView(nome);
@@ -313,6 +329,7 @@ public class ChamadaActivity extends Activity implements Choreographer.FrameCall
     }
 
     private com.google.firebase.firestore.ListenerRegistration escuta;
+    private TextView nomeTv;
     private void sair() {
         if (terminou) return;
         terminou = true;
