@@ -1,7 +1,8 @@
 // Código da página (saiu de dentro do HTML para ficar guardado no aparelho pelo service worker: a página abre mais rápido).
 import { ehVideo as ehVideoArq, tipoVideo, subirVideo, erroVideo } from "./video-arquivo.js?v=4";
 import { TIPOS_SOS, STATUS_SOS, sosVivo, ESPECIES as ESPECIES_PET, textoSemelhanca } from "./alertas-base.js?v=2";
-import { DURACOES as DURACOES_VIVO, compartilharAoVivo, pararCompartilhar, ouvirLocalVivo, encerrado as vivoEncerrado, textoRestante as vivoRestante } from "./local-vivo.js?v=10";
+import { gravarNativo, temGravadorNativo } from "./gravador-nativo.js?v=1";
+import { DURACOES as DURACOES_VIVO, temLocalNativo, compartilharAoVivo, pararCompartilhar, ouvirLocalVivo, encerrado as vivoEncerrado, textoRestante as vivoRestante } from "./local-vivo.js?v=11";
 import { resumoPresente, emojiPresente, STATUS_PRESENTE, TIPOS_PRESENTE, proximoPasso } from "./presentes-base.js?v=2";
 import { textoStatus as statusEntrega, passo as passoEntrega, NOMES_ETAPA as ETAPAS_ENTREGA, expirada as entregaExpirada, reais as reaisEnt } from "./corridas-base.js?v=1";
 import "./sem-menu-imagem.js?v=8";
@@ -33,7 +34,7 @@ import { criarPlayerAudio, pararAudio } from "./audio-ondas.js?v=7";
 import { avisoLocal } from "./aviso-local.js?v=1";
 import { lerConversa, guardarConversa, juntar, somar, maisRecente, FOLGA_MS, CHEIO_MS } from "./cache-msgs.js?v=3";
 import { sincronizarMensagens } from "./sincronia-msgs.js?v=3"; // mensagens baixadas em segundo plano (WhatsApp)
-import { EMOJI_CATS, buscarEmojis, listaDa, emojisRecentes, usarEmoji, soEmojis } from "./emojis.js?v=1";
+import { EMOJI_CATS, buscarEmojis, listaDa, emojisRecentes, usarEmoji, soEmojis, tonsDe, comTom, guardarTom } from "./emojis.js?v=2";
 import { NOME_FIG, ehFigurinha, minhasFigurinhas, guardarFigurinha, atualizarFigurinha, apagarFigurinha, usarFigurinha, jaGuardada, pacoteHelp, paraDataUrl, prepararArquivo, criarFigurinha } from "./figurinhas.js?v=2";
 import { editarImagem, dataUrlParaBlob } from "./editor-imagem.js?v=7";
 import { abrirQueixa } from "./queixas.js?v=38";
@@ -4216,7 +4217,7 @@ function confirmarEnvioLocal(titulo, cartao, rotuloBotao) {
 }
 // ---------- Enviar localização (como no WhatsApp): mapa, tempo real, localização atual, lugares e busca ----------
 let mapaVivoMod = null;
-const carregarMapaVivo = () => (mapaVivoMod ||= import("./mapa-vivo.js?v=2").catch((e) => { mapaVivoMod = null; throw e; }));
+const carregarMapaVivo = () => (mapaVivoMod ||= import("./mapa-vivo.js?v=3").catch((e) => { mapaVivoMod = null; throw e; }));
 async function abrirEnviarLocalizacao() {
   if (!ativa) return;
   const conv = ativa.id, nomeConv = String(ativa.nome || "A pessoa").split(" ")[0];
@@ -4246,7 +4247,7 @@ async function abrirEnviarLocalizacao() {
     const t = elm("span"); t.append(elm("b", null, tituloT)); if (sub) t.appendChild(elm("small", null, sub));
     b.append(i, t); b.addEventListener("click", fn); return b;
   };
-  const vivo = linha("vivo", "local", "Localização em tempo real", "Atualiza enquanto o Help Floripa estiver aberto", () => escolherDuracao());
+  const vivo = linha("vivo", "local", "Localização em tempo real", temLocalNativo() ? "Continua com a tela apagada" : "Atualiza enquanto o Help Floripa estiver aberto", () => escolherDuracao());
   const atualTx = elm("small", null, "Procurando...");
   const atual = linha("atual", "local", "Localização atual", "", () => enviarPonto(minha, true));
   atual.querySelector("span:last-child").appendChild(atualTx);
@@ -4263,7 +4264,7 @@ async function abrirEnviarLocalizacao() {
   };
   const escolherDuracao = () => {
     const { corpo, fechar: f2 } = abrirGaveta("Localização em tempo real");
-    corpo.appendChild(elm("p", "lv-nota", `${nomeConv} vê onde você está, ao vivo, pelo tempo que escolher. Funciona enquanto alguma página do Help Floripa estiver aberta no seu aparelho. Você pode parar quando quiser.`));
+    corpo.appendChild(elm("p", "lv-nota", `${nomeConv} vê onde você está, ao vivo, pelo tempo que escolher. ${temLocalNativo() ? "Continua com a tela apagada e aparece nas notificações." : "Funciona enquanto alguma página do Help Floripa estiver aberta no seu aparelho."} Você pode parar quando quiser.`));
     const ops = elm("div", "lv-duracoes");
     let min = 60;
     DURACOES_VIVO.forEach(([m, nome]) => { const b = elm("button", "lv-dur", nome); b.type = "button"; b.setAttribute("aria-pressed", String(m === min)); b.dataset.min = String(m); b.addEventListener("click", () => { min = m; ops.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); }); ops.appendChild(b); });
@@ -4336,26 +4337,41 @@ function cartaoLocalVivo(c, minha) {
   let parar = null;
   if (minha) { parar = elm("button", "lv-parar"); parar.type = "button"; parar.append(usar("fechar", "i s"), document.createTextNode("Parar")); acoes.appendChild(parar); }
   box.append(mapaBox, tx, acoes);
-  let ultimo = null;
+  let ultimo = null, mapaDe = "";
   const pintar = (d) => {
     ultimo = d;
     if (!d) { sub.textContent = "Compartilhamento indisponível"; box.classList.add("acabou"); ver.disabled = true; if (parar) parar.hidden = true; return; }
     const fim = vivoEncerrado(d);
     box.classList.toggle("acabou", fim);
     sub.textContent = vivoRestante(d);
-    if (fim) { tit.textContent = minha ? "Você parou de compartilhar" : "Localização em tempo real encerrada"; if (parar) parar.hidden = true; rotVer("Ver o último lugar"); }
-    mapaBox.replaceChildren(mapaEstatico(d.lat, d.lng, 16));
+    box.classList.toggle("sem-sinal", !fim && /^Sem sinal/.test(sub.textContent));
+    if (fim) {
+      tit.textContent = minha ? (d.parado ? "Você parou de compartilhar" : "O tempo do compartilhamento acabou") : "Localização em tempo real encerrada";
+      rotVer("Ver o último lugar");
+      if (parar) parar.hidden = true;
+    }
+    const ponto = d.lat + "," + d.lng;
+    if (ponto !== mapaDe) { mapaDe = ponto; mapaBox.replaceChildren(mapaEstatico(d.lat, d.lng, 16)); }
   };
   if (id) {
-    if (!vivosOuvindo.has(id)) vivosOuvindo.set(id, { ouvintes: new Set(), ultimo: null, parar: ouvirLocalVivo(fb, id, (d) => { const v = vivosOuvindo.get(id); v.ultimo = d; v.ouvintes.forEach((f) => f(d)); }) });
+    if (!vivosOuvindo.has(id)) {
+      const v = { ouvintes: new Set(), ultimo: null, parar: null };
+      vivosOuvindo.set(id, v);
+      v.parar = ouvirLocalVivo(fb, id, (d) => {
+        v.ultimo = d; v.ouvintes.forEach((f) => { if (f(d) === false) v.ouvintes.delete(f); });
+        // Encerrado não muda mais, e cartão que saiu da tela não precisa de escuta.
+        if (vivosOuvindo.get(id) === v && !v.ouvintes.size) { vivosOuvindo.delete(id); setTimeout(() => v.parar?.()); }
+      });
+    }
     const v = vivosOuvindo.get(id);
-    v.ouvintes.add((d) => { if (box.isConnected) pintar(d); });
+    let jaEsteve = false;
+    v.ouvintes.add((d) => { if (box.isConnected) jaEsteve = true; else if (jaEsteve) return false; pintar(d); return true; });
     if (v.ultimo !== null) pintar(v.ultimo);
     // Atualiza o "termina em" a cada 30 s.
     const relogio = setInterval(() => { if (!box.isConnected) { clearInterval(relogio); return; } if (ultimo) pintar(ultimo); }, 30000);
   } else pintar(null);
   ver.addEventListener("click", (e) => { e.stopPropagation(); if (id) abrirVivoNoMapa(id, minha); });
-  parar?.addEventListener("click", async (e) => { e.stopPropagation(); try { await pararCompartilhar(fb, eu.uid, id); toast("Você parou de compartilhar"); } catch { toast("Não foi possível parar agora."); } });
+  parar?.addEventListener("click", async (e) => { e.stopPropagation(); try { await semPrender(pararCompartilhar(fb, eu.uid, id), 2500); toast("Você parou de compartilhar"); } catch { toast("Não foi possível parar agora."); } });
   return box;
 }
 async function abrirVivoNoMapa(id, minha) {
@@ -4369,15 +4385,24 @@ async function abrirVivoNoMapa(id, minha) {
   const rodape = elm("div", "lv-rodape");
   const rota = elm("a", "pv-btn"); rota.target = "_blank"; rota.rel = "noopener"; rota.append(usar("rota", "i s"), document.createTextNode("Como chegar"));
   rodape.appendChild(rota);
+  let btParar = null;
+  if (minha) {
+    btParar = elm("button", "pv-btn lv-parar-tela"); btParar.type = "button"; btParar.hidden = true; btParar.append(usar("fechar", "i s"), document.createTextNode("Parar de compartilhar"));
+    btParar.addEventListener("click", async () => { btParar.disabled = true; try { await semPrender(pararCompartilhar(fb, eu.uid, id), 2500); toast("Você parou de compartilhar"); } catch { btParar.disabled = false; toast("Não foi possível parar agora."); } });
+    rota.hidden = true; rodape.appendChild(btParar);
+  }
   tela.append(topo, mapaEl, rodape);
   document.body.appendChild(tela);
   let mapa = null, parar = null, primeiro = true;
-  const fechar = () => { parar?.(); tela.remove(); try { mapa?.destruir(); } catch {} };
+  const relogio = setInterval(() => { if (tela._d) sub.textContent = vivoRestante(tela._d); if (!tela.isConnected) clearInterval(relogio); }, 30000);
+  const fechar = () => { clearInterval(relogio); parar?.(); tela.remove(); try { mapa?.destruir(); } catch {} };
   voltar.addEventListener("click", fechar);
   try { const mv = await carregarMapaVivo(); mapa = await mv.criarMapa(mapaEl, { zoom: 16 }); } catch {}
+  if (!tela.isConnected) { clearInterval(relogio); try { mapa?.destruir(); } catch {} return; } // fechou enquanto o mapa vinha
   parar = ouvirLocalVivo(fb, id, (d) => {
     if (!d) { sub.textContent = "Indisponível"; return; }
-    sub.textContent = vivoRestante(d) + (d.precisao ? ` · precisão de ${Math.round(d.precisao)} m` : "");
+    tela._d = d; if (btParar) btParar.hidden = vivoEncerrado(d);
+    sub.textContent = vivoRestante(d) + (!vivoEncerrado(d) && d.precisao ? ` · precisão de ${Math.round(d.precisao)} m` : "");
     rota.href = `https://www.google.com/maps/dir/?api=1&destination=${d.lat},${d.lng}`;
     if (!mapa) return;
     const p = { lat: d.lat, lng: d.lng };
@@ -4752,7 +4777,7 @@ async function publicarMensagem(conversaId, dados, idFixo = "", contexto = null)
 // ======================================================
 // Caixa de texto, "digitando..." e botão enviar/gravar
 // ======================================================
-const podeGravar = () => !!navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== "undefined";
+const podeGravar = () => temGravadorNativo() || !!navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== "undefined";
 // Sem Storage o áudio vai dentro da mensagem, então limitamos a duração.
 const LIMITE_AUDIO_SEG = () => (storageFns ? 300 : 120);
 
@@ -4891,6 +4916,9 @@ function pintarGravacao() {
   const m = grav.modo, el = $("gravacao");
   el.dataset.modo = m || "";
   $("gravacao").hidden = !m; $("caixaTexto").hidden = !!m;
+  const gaveta = m === "travado" || m === "pausado";
+  el.closest(".composer").classList.toggle("gaveta", gaveta);
+  if (gaveta) { gravador?.fundo?.(); fecharPainelEmoji(); }
   $("gravTrava").hidden = m !== "segurando";
   $("gravPausa").hidden = !(m === "travado" || m === "pausado") || typeof gravador?.pause !== "function";
   $("gravPausa").setAttribute("aria-label", m === "pausado" ? "Continuar gravando" : "Pausar gravação");
@@ -4903,7 +4931,9 @@ function pintarGravacao() {
 }
 
 function amostrar() {
-  if (!grav.analisador || grav.modo === "pausado") return;
+  if (grav.modo === "pausado") return;
+  if (gravador?.nativo) { grav.niveis.push(gravador.nivel); if (grav.niveis.length > 3000) grav.niveis.shift(); return; }
+  if (!grav.analisador) return;
   const dados = new Uint8Array(grav.analisador.fftSize);
   grav.analisador.getByteTimeDomainData(dados);
   let soma = 0; for (const v of dados) { const x = (v - 128) / 128; soma += x * x; }
@@ -4946,22 +4976,24 @@ async function iniciarGravacao(modo = "travado") {
   if (!ativa) return;
   if (emailPendente(eu)) { mostrarAvisoEmail(eu); toast(MSG_EMAIL); return; }
   grav.conv = ativa.id;
-  let stream;
+  let stream = null, nativo = null;
   grav.pedindo = true;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-  } catch {
+    nativo = await gravarNativo({ limiteMs: LIMITE_AUDIO_SEG() * 1000, aoPausar: pausouSozinho });
+    if (!nativo) stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+  } catch (e) {
     grav.conv = null; grav.toque = null;
-    toast("Permita o uso do microfone para gravar áudio.");
+    toast(e?.code === "ligacao" ? "Termine a ligação para gravar um áudio." : "Permita o uso do microfone para gravar áudio.");
     return;
   } finally { grav.pedindo = false; }
   // A pessoa soltou o dedo enquanto o celular perguntava a permissão: começa travado (não perde o toque).
   if (modo === "segurando" && !grav.toque) modo = "travado";
-  if (!ativa || ativa.id !== grav.conv) { stream.getTracks().forEach((t) => t.stop()); grav.conv = null; return; }
+  if (!ativa || ativa.id !== grav.conv) { stream?.getTracks().forEach((t) => t.stop()); nativo?.descartar(); grav.conv = null; return; }
   partes = []; descartar = false; grav.stream = stream; grav.niveis = []; grav.acumulado = 0; grav.desde = Date.now();
-  try { gravador = new MediaRecorder(stream, storageFns ? undefined : { audioBitsPerSecond: 16000 }); }
+  if (nativo) gravador = nativo;
+  else try { gravador = new MediaRecorder(stream, storageFns ? undefined : { audioBitsPerSecond: 16000 }); }
   catch { gravador = new MediaRecorder(stream); }
-  try {
+  if (stream) try {
     const AC = window.AudioContext || window.webkitAudioContext;
     grav.ctx = new AC(); grav.analisador = grav.ctx.createAnalyser(); grav.analisador.fftSize = 1024;
     grav.ctx.createMediaStreamSource(stream).connect(grav.analisador);
@@ -4969,12 +5001,20 @@ async function iniciarGravacao(modo = "travado") {
   const conversaId = grav.conv;
   gravador.ondataavailable = (e) => { if (e.data.size) partes.push(e.data); };
   gravador.onstop = () => terminarGravacao(conversaId, gravador?.mimeType || "audio/webm");
-  gravador.start(1000);
+  gravador.start?.(1000);
   grav.modo = modo; vibrar(25);
   pintarGravacao();
   clearInterval(timerGravacao);
   timerGravacao = setInterval(() => { if (grav.modo && grav.modo !== "pausado" && tempoGravado() >= LIMITE_AUDIO_SEG() * 1000) pararGravacao(true); }, 250);
   if (!grav.raf) grav.raf = requestAnimationFrame(laco);
+}
+
+// O celular pausou por conta própria: chegou no limite de tempo ou outro app tomou o som (uma ligação do chip). Nada se perde.
+function pausouSozinho(ms, motivo) {
+  if (!grav.modo || grav.modo === "pausado") return;
+  if (ms) grav.acumulado = ms;
+  grav.toque = null; grav.modo = "pausado"; $("gravacao").style.removeProperty("--arrasto"); pintarGravacao();
+  toast(motivo === "limite" ? "Tempo máximo. Envie ou descarte o áudio." : "A gravação foi pausada.");
 }
 
 async function terminarGravacao(conversaId, tipo) {
@@ -5013,6 +5053,7 @@ function pararGravacao(enviarAudio) {
   grav.modo = grav.modo === "pausado" ? "pausado" : grav.modo;
   descartar = !enviarAudio;
   if (!enviarAudio) vibrar([20, 40, 20]);
+  if (gravador.nativo) { if (enviarAudio) gravador.stop(); else gravador.descartar(); return; }
   try { gravador.state === "paused" && gravador.resume(); } catch {}
   try { gravador.stop(); } catch { terminarGravacao(grav.conv, "audio/webm"); }
 }
@@ -5035,8 +5076,12 @@ async function ouvirPrevia() {
   if (grav.modo !== "pausado") return;
   if (grav.previa && !grav.previa.paused) { pararPrevia(); return; }
   if (!grav.previa) {
-    await new Promise((r) => setTimeout(r, 60)); // o pedaço do requestData chega logo depois da pausa
-    grav.previaUrl = URL.createObjectURL(new Blob(partes, { type: gravador?.mimeType || "audio/webm" }));
+    const g = gravador;
+    let blob;
+    try { blob = g.previa ? await g.previa() : (await new Promise((r) => setTimeout(r, 60)), new Blob(partes, { type: g.mimeType || "audio/webm" })); } // o pedaço do requestData chega logo depois da pausa
+    catch { toast("Não foi possível tocar a prévia."); return; }
+    if (grav.modo !== "pausado" || gravador !== g || grav.previa) return; // enviou, descartou ou continuou enquanto lia
+    grav.previaUrl = URL.createObjectURL(blob);
     grav.previa = new Audio(grav.previaUrl);
     grav.previa.addEventListener("ended", pararPrevia);
   }
@@ -5045,6 +5090,43 @@ async function ouvirPrevia() {
 }
 $("cancelarGravacao").addEventListener("click", () => pararGravacao(false));
 $("gravPausa").addEventListener("click", pausarOuContinuar);
+// "Voltar" do celular com a gavetinha aberta: pergunta antes de jogar fora (saía da conversa e o áudio se perdia).
+document.querySelector(".composer").addEventListener("keydown", async (e) => {
+  if (e.key !== "Escape" || !grav.modo) return;
+  e.preventDefault(); e.stopPropagation();
+  if (tempoGravado() < 3000) { pararGravacao(false); return; }
+  if (grav.modo === "travado") pausarOuContinuar();
+  if (await confirmarHF({ titulo: "Descartar o áudio?", texto: `São ${relogio(tempoGravado())} de gravação. Continuando, ele fica pausado aqui para você ouvir e enviar.`, ok: "Descartar", cancelar: "Continuar", icone: "lixo" })) pararGravacao(false);
+});
+// Arrastar a gavetinha para baixo ou para a esquerda = descartar. Só vale ao soltar: voltando o dedo, nada acontece.
+(() => {
+  const g = $("gravacao"), PX = 84;
+  let a = null;
+  g.addEventListener("pointerdown", (e) => {
+    if (e.button > 0 || !g.closest(".gaveta") || e.target.closest("button")) return;
+    a = { id: e.pointerId, x: e.clientX, y: e.clientY, d: 0 }; try { g.setPointerCapture(e.pointerId); } catch {}
+  });
+  g.addEventListener("pointermove", (e) => {
+    if (!a || a.id !== e.pointerId) return;
+    const dx = Math.max(0, a.x - e.clientX), dy = Math.max(0, e.clientY - a.y), lado = dx > dy;
+    a.d = Math.max(dx, dy);
+    if (a.d < 6 && !a.ativo) return;
+    a.ativo = true;
+    const cp = g.parentElement, sai = a.d >= PX;
+    cp.style.transition = "none"; cp.style.transform = lado ? `translateX(${-Math.min(dx * .7, 120)}px)` : `translateY(${Math.min(dy * .15, 12)}px)`; cp.style.opacity = String(Math.max(.75, 1 - a.d / 500));
+    if (g.classList.contains("sai") !== sai) { g.classList.toggle("sai", sai); if (sai) vibrar(20); }
+    $("gravAviso").textContent = sai ? "Solte para descartar" : "Arraste para descartar";
+    g.classList.add("arrastando");
+  });
+  const soltar = (e) => {
+    if (!a || a.id !== e.pointerId) return;
+    const sai = a.d >= PX && e.type === "pointerup"; a = null;
+    const cp = g.parentElement; cp.style.transition = ""; cp.style.transform = ""; cp.style.opacity = "";
+    g.classList.remove("sai", "arrastando");
+    if (sai) pararGravacao(false);
+  };
+  g.addEventListener("pointerup", soltar); g.addEventListener("pointercancel", soltar);
+})();
 $("gravOuvir").addEventListener("click", ouvirPrevia);
 $("btnAudio").addEventListener("click", () => { if (!gravador) iniciarGravacao("travado"); });
 
@@ -5085,6 +5167,7 @@ $("btnAudio").addEventListener("click", () => { if (!gravador) iniciarGravacao("
   }, true);
   bt.addEventListener("contextmenu", (e) => { if (grav.modo) e.preventDefault(); });
 })();
+addEventListener("pagehide", (e) => { if (!e.persisted && gravador?.nativo) { try { gravador.descartar(); } catch {} } }); // a página que ia enviar acabou
 // Saiu da conversa (ou a página sumiu segurando): grava travado não se perde; trocar de conversa descarta.
 document.addEventListener("visibilitychange", () => { if (document.hidden && grav.modo === "segurando") { grav.toque = null; grav.modo = "travado"; pintarGravacao(); } });
 
@@ -6664,11 +6747,24 @@ iniciar().catch((e) => {
 const painelE = $("painelEmoji"), corpoE = $("peCorpo"), catsE = $("peCats"), buscaE = $("peBusca");
 let abaE = "emojis", selTexto = null;
 function painelAberto() { return !painelE.hidden; }
+// Mesma altura do teclado deste celular (medida quando ele abre): trocar um pelo outro não faz a conversa pular.
+const alturaPainelE = () => Math.round(Math.max(250, Math.min(Number(localStorage.getItem("hf-altura-teclado")) || 300, innerHeight * 0.44)));
+(() => {
+  let maior = innerHeight;
+  addEventListener("resize", () => {
+    if (innerWidth > 820) return;
+    const h = Math.min(innerHeight, window.visualViewport?.height || innerHeight);
+    if (document.activeElement?.id !== "texto") { maior = innerHeight; return; }
+    maior = Math.max(maior, innerHeight);
+    if (maior - h > 160 && maior - h < 480) try { localStorage.setItem("hf-altura-teclado", String(Math.round(maior - h))); } catch {}
+  });
+})();
 function abrirPainelEmoji(aba) {
   const campo = $("texto");
   selTexto = { ini: campo.selectionStart ?? campo.value.length, fim: campo.selectionEnd ?? campo.value.length };
   if (document.activeElement === campo) campo.blur(); // fecha o teclado
   if (aba) abaE = aba;
+  painelE.style.setProperty("--pe-h", alturaPainelE() + "px");
   painelE.hidden = false; painelE.classList.add("aberto");
   $("btnEmoji").setAttribute("aria-expanded", "true");
   pintarPainelE();
@@ -6682,10 +6778,12 @@ function fecharPainelEmoji() {
   requestAnimationFrame(() => window.__hfMedirTela?.());
 }
 // Arrastar para cima = painel maior (como no WhatsApp); para baixo = volta ao tamanho normal ou fecha.
-// Vale pela alça, pelo topo do painel e pela própria lista (puxando para cima no começo, ou para baixo no topo dela).
+// Vale pela alça e pelo topo do painel. Na lista, rolar só rola (antes a 1ª rolagem já aumentava o painel); puxar para baixo
+// no começo dela diminui ou fecha.
 (() => {
-  const normal = () => Math.round(Math.min(320, innerHeight * 0.42));
-  const maximo = () => Math.max(normal() + 60, Math.round((window.visualViewport?.height || innerHeight) - 150));
+  const normal = alturaPainelE;
+  // Grande, ainda sobra conversa à vista (antes ficava só uma tirinha e parecia que a conversa tinha sumido).
+  const maximo = () => Math.max(normal() + 60, Math.round((window.visualViewport?.height || innerHeight) * .62));
   let ar = null, semClique = false;
   const altura = () => painelE.getBoundingClientRect().height;
   const aplicar = (h) => { painelE.style.setProperty("--pe-h", Math.round(h) + "px"); window.__hfMedirTela?.(); };
@@ -6722,7 +6820,6 @@ function fecharPainelEmoji() {
   });
   painelE.addEventListener("click", (e) => { if (semClique) { e.preventDefault(); e.stopPropagation(); } }, true);
   $("peAlca").addEventListener("click", () => expandir(!painelE.classList.contains("expandido")));
-  // pela lista: puxar para cima quando ainda não está grande; puxar para baixo estando no topo
   let tq = null;
   corpoE.addEventListener("touchstart", (e) => { if (e.touches.length !== 1) { tq = null; return; } tq = { y: e.touches[0].clientY, x: e.touches[0].clientX, decidido: false, painel: false }; }, { passive: true });
   corpoE.addEventListener("touchmove", (e) => {
@@ -6731,8 +6828,7 @@ function fecharPainelEmoji() {
     if (!tq.decidido) {
       if (Math.abs(dy) < 8 && Math.abs(dx) < 8) return;
       tq.decidido = true;
-      const exp = painelE.classList.contains("expandido");
-      tq.painel = Math.abs(dy) > Math.abs(dx) && ((!exp && dy < 0) || (corpoE.scrollTop <= 0 && dy > 0));
+      tq.painel = Math.abs(dy) > Math.abs(dx) && corpoE.scrollTop <= 0 && dy > 0;
       if (tq.painel) comecar(tq.y);
     }
     if (tq.painel) { e.preventDefault(); mover(y); }
@@ -6768,19 +6864,64 @@ function porEmoji(e) {
   ajustarAltura(); atualizarBotaoEnviar();
   usarEmoji(eu?.uid, e);
 }
+// A busca ocupa o lugar das categorias só enquanto a pessoa pesquisa.
+function mostrarBuscaE(sim) {
+  $("peBuscaCx").hidden = !sim; catsE.hidden = sim;
+  $("peLupa").setAttribute("aria-expanded", String(sim)); $("peLupa").querySelector("use").setAttribute("href", sim ? "#i-fechar" : "#i-lupa");
+  $("peLupa").setAttribute("aria-label", sim ? "Fechar a pesquisa" : "Pesquisar");
+}
+$("peLupa").addEventListener("click", () => {
+  const abrir = $("peBuscaCx").hidden;
+  mostrarBuscaE(abrir);
+  if (abrir) buscaE.focus(); else if (buscaE.value) { buscaE.value = ""; pintarCorpoE(); }
+});
+$("peNovo").addEventListener("click", (e) => { e.stopPropagation(); abrirMenuCriar(); });
 function pintarPainelE() {
   painelE.querySelectorAll("[data-pe]").forEach((b) => b.setAttribute("aria-selected", b.dataset.pe === abaE ? "true" : "false"));
   painelE.classList.toggle("figs", abaE === "figurinhas");
   buscaE.placeholder = abaE === "emojis" ? "Pesquisar emoji" : "Pesquisar figurinha";
-  buscaE.parentElement.hidden = false;
-  $("peApagar").hidden = abaE !== "emojis";
+  mostrarBuscaE(!!buscaE.value);
+  $("peApagar").hidden = abaE !== "emojis"; $("peNovo").hidden = abaE !== "figurinhas";
   pintarCorpoE();
 }
-function botaoEmoji(e) {
+function botaoEmoji(base, fixo) {
+  let e = fixo ? base : comTom(base);
   const b = elm("button", null, e); b.type = "button"; b.setAttribute("aria-label", e);
-  b.addEventListener("click", () => porEmoji(e));
+  const tons = tonsDe(base);
+  if (tons.length) {
+    // Segurar = escolher o tom de pele (fica guardado para este emoji)
+    b.classList.add("tem-tom");
+    let t = 0, segurou = false;
+    const abrir = () => { segurou = true; navigator.vibrate?.(12); abrirTons(b, tons, (novo, i) => { guardarTom(base, i); e = novo; b.textContent = novo; b.setAttribute("aria-label", novo); porEmoji(novo); }); };
+    b.addEventListener("pointerdown", () => { segurou = false; clearTimeout(t); t = setTimeout(abrir, 420); });
+    ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => b.addEventListener(ev, () => clearTimeout(t)));
+    b.addEventListener("contextmenu", (ev) => { ev.preventDefault(); clearTimeout(t); if (!segurou) abrir(); });
+    b.addEventListener("click", () => { if (segurou) { segurou = false; return; } porEmoji(e); });
+  } else b.addEventListener("click", () => porEmoji(e));
   return b;
 }
+function abrirTons(b, tons, escolher) {
+  fecharMenuFig();
+  const m = elm("div", "pe-menu pe-tons"); m.setAttribute("role", "menu"); m.setAttribute("aria-label", "Tom de pele");
+  tons.forEach((x, i) => { const o = elm("button", null, x); o.type = "button"; o.setAttribute("role", "menuitem"); o.addEventListener("click", (ev) => { ev.stopPropagation(); fecharMenuFig(); escolher(x, i); }); m.appendChild(o); });
+  painelE.appendChild(m); menuFig = m;
+  const p = painelE.getBoundingClientRect(), r = b.getBoundingClientRect(), w = m.offsetWidth;
+  m.style.left = Math.max(6, Math.min(p.width - w - 6, r.left - p.left + r.width / 2 - w / 2)) + "px";
+  m.style.top = Math.max(4, r.top - p.top - m.offsetHeight - 6) + "px";
+  setTimeout(() => document.addEventListener("pointerdown", (ev) => { if (menuFig === m && !m.contains(ev.target)) fecharMenuFig(); }, { once: true, capture: true }), 0);
+}
+// Desenhos das categorias (traço, como os outros ícones; antes eram emojis apagados)
+const IC_CAT = {
+  pessoas: '<circle cx="12" cy="12" r="8.5"/><path d="M8.5 14.2a4.2 4.2 0 0 0 7 0M9 9.6v.2M15 9.6v.2"/>',
+  natureza: '<path d="M12 20v-7M12 13c0-4 3-7.5 8-8 .3 5-2.6 8.3-8 8zM12 15.5c0-3-2.6-5.3-7-5.5 0 4 2.5 6 7 5.5z"/>',
+  comida: '<path d="M4.5 9.5h13v5a5 5 0 0 1-5 5h-3a5 5 0 0 1-5-5zM17.5 11h1a2.3 2.3 0 0 1 0 4.6h-1.2M8 6.5V4.5M11 6.5V4.5M14 6.5V4.5"/>',
+  atividades: '<circle cx="12" cy="12" r="8.5"/><path d="M12 8.2l3.6 2.6-1.4 4.3H9.8l-1.4-4.3zM12 3.5v4.7M20 9.5l-4.4 1.3M17 19l-2.8-3.9M7 19l2.8-3.9M4 9.5l4.4 1.3"/>',
+  viagem: '<path d="M5 16.5v-4.2L6.8 7.5A2 2 0 0 1 8.7 6h6.6a2 2 0 0 1 1.9 1.5l1.8 4.8v4.2zM5 12.3h14M7 16.5V19M17 16.5V19M8 14.4h.2M15.8 14.4h.2"/>',
+  objetos: '<path d="M9.5 18h5M10 20.5h4M8.9 15A6 6 0 1 1 15.1 15c-.6.5-.8 1-.8 1.7H9.7c0-.7-.2-1.2-.8-1.7z"/>',
+  simbolos: '<path d="M12 19.5S4.5 15 4.5 9.7A4 4 0 0 1 12 7.9a4 4 0 0 1 7.5 1.8C19.5 15 12 19.5 12 19.5z"/>',
+  bandeiras: '<path d="M6 21V4M6 5c4-2 7 2 12 0v9c-5 2-8-2-12 0"/>',
+};
+function icCat(id) { const x = elm("span", "pe-ic"); x.innerHTML = `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${IC_CAT[id]}</svg>`; return x.firstChild; }
 function secaoE(id, titulo, extra) {
   const h = elm("div", "pe-sec", titulo); h.dataset.sec = id;
   if (extra) h.appendChild(elm("small", null, extra));
@@ -6804,12 +6945,12 @@ function pintarCorpoE() {
   EMOJI_CATS.forEach(([id, nome, ic]) => grupos.push([id, nome, ic, listaDa(id)]));
   for (const [id, nome, , lista] of grupos) {
     const g = elm("div", "pe-grade");
-    lista.forEach((e) => g.appendChild(botaoEmoji(e)));
+    lista.forEach((e) => g.appendChild(botaoEmoji(e, id === "recentes")));
     corpoE.append(secaoE(id, nome), g);
   }
   grupos.forEach(([id, nome, ic]) => {
     const b = elm("button"); b.type = "button"; b.dataset.cat = id; b.setAttribute("aria-label", nome); b.title = nome;
-    if (ic) b.textContent = ic; else b.appendChild(usar("relogio", "i"));
+    b.appendChild(ic ? icCat(id) : usar("relogio", "i"));
     b.addEventListener("click", () => { const h = corpoE.querySelector(`[data-sec="${id}"]`); if (h) corpoE.scrollTo({ top: h.offsetTop - 4, behavior: "smooth" }); });
     catsE.appendChild(b);
   });
@@ -6861,7 +7002,7 @@ async function pintarFigurinhas() {
   // fileira de humores (fica presa no alto ao rolar)
   const hum = elm("div", "pe-humor"); hum.setAttribute("role", "toolbar"); hum.setAttribute("aria-label", "Filtrar por humor");
   HUMORES.forEach(([e, n, re]) => {
-    const b = elm("button", "pe-chip" + (humorE === n ? " on" : "")); b.type = "button"; b.append(elm("span", "pe-chip-e", e), document.createTextNode(n));
+    const b = elm("button", "pe-chip" + (humorE === n ? " on" : "")); b.type = "button"; b.append(elm("span", "pe-chip-e", e), elm("span", null, n)); b.setAttribute("aria-pressed", String(humorE === n));
     b.addEventListener("click", () => { humorE = humorE === n ? null : n; buscaE.value = ""; corpoE.scrollTop = 0; pintarFigurinhas(); });
     hum.appendChild(b);
   });
@@ -6881,8 +7022,15 @@ async function pintarFigurinhas() {
   secoes.push(["minhas", "Suas figurinhas", "figurinha", daConta, true]);
   secoes.push(["helpfloripa", pacote.nome || "Help Floripa", null, pacote.itens]);
   for (const [id, nome, , lista, criar] of secoes) {
+    // Ainda sem nenhuma: um convite numa linha só, no lugar do quadrado com um vazio ao lado e do texto comprido.
+    if (id === "minhas" && !lista.length) {
+      const c = elm("button", "pe-convite"); c.type = "button"; c.dataset.sec = "minhas";
+      const ic = elm("span", "pe-criar-ic"); ic.appendChild(usar("adicionar", "i"));
+      const t = elm("span"); t.append(elm("b", null, "Criar figurinha"), elm("small", null, "De uma foto ou importada do WhatsApp"));
+      c.append(ic, t); c.addEventListener("click", (e) => { e.stopPropagation(); abrirMenuCriar(); });
+      corpoE.appendChild(c); continue;
+    }
     corpoE.append(secaoE(id, nome, id === "minhas" ? `${daConta.length}` : id === "helpfloripa" ? `Pacote · ${lista.length}` : ""), grade(lista, { criar }));
-    if (id === "minhas" && !daConta.length) corpoE.appendChild(elm("p", "pe-dica", "Crie figurinhas das suas fotos (recortar, tirar o fundo, contorno, texto, emojis e desenho) ou importe do WhatsApp (.webp 512×512). Segure uma figurinha para favoritar, editar ou apagar."));
   }
   pintarCatsFig(secoes);
   corpoE.scrollTop = topoAntes;
@@ -6897,10 +7045,6 @@ function pintarCatsFig(secoes) {
     b.addEventListener("click", () => { const h = corpoE.querySelector(`[data-sec="${id}"]`); if (h) corpoE.scrollTo({ top: h.offsetTop - 50, behavior: "smooth" }); });
     catsE.appendChild(b);
   });
-  const novo = elm("button", "pe-novo"); novo.type = "button"; novo.setAttribute("aria-label", "Criar figurinha"); novo.title = "Criar figurinha";
-  novo.appendChild(usar("adicionar", "i"));
-  novo.addEventListener("click", (e) => { e.stopPropagation(); abrirMenuCriar(); });
-  catsE.appendChild(novo);
 }
 // Criar: da galeria, da câmera (selfie) ou importar uma pronta
 function abrirMenuCriar() {

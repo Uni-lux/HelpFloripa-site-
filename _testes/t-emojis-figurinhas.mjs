@@ -33,7 +33,7 @@ await ana.locator(".pe-grade button", { hasText: "🔥" }).first().click();
 ok((await ana.inputValue("#texto")) === "😂🔥", "tocar põe o emoji no campo (sem abrir o teclado)");
 await ana.click("#peApagar");
 ok((await ana.inputValue("#texto")) === "😂", "⌫ apaga o último emoji inteiro");
-await ana.fill("#peBusca", "festa");
+await ana.click("#peLupa"); await ana.fill("#peBusca", "festa");
 const achados = (await ana.locator(".pe-grade button").allTextContents()).join("");
 ok(/🥳/.test(achados) && /🎉/.test(achados), "busca em português: festa → " + achados.slice(0, 12));
 await ana.fill("#peBusca", "");

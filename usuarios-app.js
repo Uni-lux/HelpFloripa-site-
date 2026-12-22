@@ -1414,7 +1414,7 @@ let ppCab = null, ppMeSegue = false;
 async function abrirPerfilPublico(uid) {
   definirOrigem("perfil");
   if (!uid) return;
-  if (uid === eu.uid) { pilha.slice().forEach(fecharFolha); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
+  if (uid === eu.uid) { $("folhaPerfil")._ficaAqui = true; pilha.slice().forEach(fecharFolha); mostrarMeuPerfil(); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
   esquecerLinks(uid); // seguir/deixar de seguir muda o que dá para ver
   ppCab = montarCabecalho($("ppCabecalho"));
   $("ppGrade").replaceChildren();
@@ -1436,7 +1436,7 @@ async function abrirPerfilPublico(uid) {
   if (p.verificado) tp.appendChild(icone("selo", "i tn-selo"));
   tp.title = p.nickname ? "@" + p.nickname : p.nome || "Perfil";
   $("ppCompartilhar").onclick = () => compartilharPerfil(uid, p.nome);
-  abrirFolha("folhaPerfil");
+  abrirFolha("folhaPerfil"); $("folhaPerfil")._aberta?.();
 
   const acoesTopo = ppCab.el("acoes");
   acoesTopo.replaceChildren(botaoOpcoesPerfil(uid, p));
@@ -1939,6 +1939,25 @@ function mostrarErro(texto) {
   $("estadoErro").textContent = texto;
 }
 
+// Perfil de outra pessoa pelo link. Veio de outra página do site (conversa, flash, notificação): fechar volta direto
+// para lá, com um "voltar" só. Nesse caso o endereço guarda o ?perfil= para reabrir a mesma pessoa ao voltar para esta página.
+const mostrarMeuPerfil = () => document.documentElement.classList.remove("hf-outro-perfil");
+async function abrirPerfilDoLink(uid) {
+  let doSite = false;
+  try { const r = new URL(document.referrer); doSite = r.origin === location.origin && !/usuarios\.html$/.test(r.pathname) && history.length > 1; } catch {}
+  const fp = $("folhaPerfil");
+  if (doSite) fp.dataset.semVoltar = "1";
+  else history.replaceState(history.state, "", "usuarios.html"); // antes do passo da folha: fechar cai no seu perfil
+  fp.addEventListener("fechada", () => {
+    delete fp.dataset.semVoltar;
+    if (doSite && !fp._ficaAqui) { history.back(); return; }
+    history.replaceState(history.state, "", "usuarios.html");
+    mostrarMeuPerfil();
+  }, { once: true });
+  try { await Promise.race([abrirPerfilPublico(uid), new Promise((ok) => { fp._aberta = ok; })]); }
+  catch (e) { console.warn("Perfil do link:", e); if (!fp.classList.contains("aberta")) { mostrarMeuPerfil(); toast("Não foi possível abrir este perfil agora."); } }
+}
+
 async function iniciar() {
   try { await iniciarRede({ sincronizar: true }); }
   catch (e) { mostrarErro(textoOffline(e, e.message || "Não foi possível carregar seu perfil agora.")); if (ehErroOffline(e)) addEventListener("online", () => location.reload(), { once: true }); return; }
@@ -1947,10 +1966,14 @@ async function iniciar() {
   ganchos.aoPublicar = () => carregarMeusPosts();
   montarBarraRede("perfil");
   pintarBarraRede();
+  carregarMeusSeguindo();
+  // Link para o perfil de outra pessoa: ele abre primeiro e o seu só carrega por trás (antes passava pelo seu).
+  const perfilPedido = new URLSearchParams(location.search).get("perfil");
+  if (perfilPedido && perfilPedido !== eu.uid) { await abrirPerfilDoLink(perfilPedido); await new Promise((ok) => setTimeout(ok, 1000)); } // o seu espera a internet do outro
+  else if (perfilPedido) { history.replaceState(history.state, "", "usuarios.html"); mostrarMeuPerfil(); }
   $("estadoCarregando").hidden = true;
   $("conteudo").hidden = false;
   renderizarMeuPerfil();
-  carregarMeusSeguindo();
   ouvirVinculos();
   ouvirAvisos();
   carregarMeusNegocios();
@@ -1974,17 +1997,6 @@ async function iniciar() {
   // (antes abria o seu perfil com uma folha por cima, e o "voltar" ficava no perfil).
   const postPedido = params.get("post");
   if (postPedido && /^[A-Za-z0-9_-]{1,64}$/.test(postPedido)) { location.replace(`feed.html?post=${encodeURIComponent(postPedido)}`); return; }
-  const perfilPedido = params.get("perfil");
-  if (perfilPedido) {
-    history.replaceState(history.state, "", "usuarios.html");
-    // Veio de outra página do site (ex.: tocou no @ de alguém num flash): o perfil abre sem passo próprio no
-    // histórico, então UM "voltar" volta direto para lá (antes o 1º só fechava o perfil e mostrava o seu).
-    let doSite = false;
-    try { const r = new URL(document.referrer); doSite = r.origin === location.origin && !/usuarios\.html$/.test(r.pathname); } catch {}
-    const fp = document.getElementById("folhaPerfil");
-    if (doSite && fp) { fp.dataset.semVoltar = "1"; const tirar = () => { fp.removeEventListener("fechada", tirar); delete fp.dataset.semVoltar; }; fp.addEventListener("fechada", tirar); }
-    abrirPerfilPublico(perfilPedido);
-  }
 }
 
 iniciar().catch((e) => { console.error(e); mostrarErro("Não foi possível carregar a página. Tente novamente."); });

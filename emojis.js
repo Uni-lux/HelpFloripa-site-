@@ -81,7 +81,46 @@ export function buscarEmojis(termo) {
   for (const [p, lista] of PALAVRAS) if (p.split(" ").some((w) => w.startsWith(t)) || (t.length > 3 && p.includes(t))) lista.forEach((e) => saida.includes(e) || saida.push(e));
   return saida.slice(0, 64);
 }
-export const listaDa = (cat) => (EMOJI_CATS.find((c) => c[0] === cat)?.[3] || "").split(" ").filter(Boolean);
+// Emojis das versões mais novas (Unicode 15.1 e 16): só aparecem se ESTE celular já sabe desenhar (senão viram um
+// quadradinho ou dois emojis lado a lado).
+const NOVOS = { pessoas: "🫩 🫆", natureza: "🪾 🫎 🫏 🪽 🪿 🪼 🪻", comida: "🫜", objetos: "🪉 🪏 🫟 🪭 🪮 🪇 🪈" };
+let tela = null;
+const cacheDesenha = new Map();
+export function celularDesenha(e) {
+  if (cacheDesenha.has(e)) return cacheDesenha.get(e);
+  let ok = true;
+  try {
+    tela ??= Object.assign(document.createElement("canvas"), { width: 60, height: 40 }).getContext("2d", { willReadFrequently: true });
+    tela.font = '28px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; tela.textBaseline = "top"; tela.fillStyle = "#000";
+    ok = tela.measureText(e).width <= tela.measureText("😀").width * 1.35;
+    if (ok) {
+      tela.clearRect(0, 0, 60, 40); tela.fillText(e, 2, 4);
+      const d = tela.getImageData(0, 0, 60, 40).data; ok = false;
+      for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 60 && Math.max(d[i], d[i + 1], d[i + 2]) > 40) { ok = true; break; }
+    }
+  } catch {}
+  cacheDesenha.set(e, ok); return ok;
+}
+export const listaDa = (cat) => {
+  const base = (EMOJI_CATS.find((c) => c[0] === cat)?.[3] || "").split(" ").filter(Boolean);
+  const novos = (NOVOS[cat] || "").split(" ").filter((e) => e && !base.includes(e));
+  return [...base.filter((e) => !e.includes("\u200d\u2194") && !e.includes("\u200d\u2195") || celularDesenha(e)), ...novos.filter(celularDesenha)];
+};
+
+// Tom de pele: segurar um emoji de pessoa ou de mão escolhe o tom, e o aparelho lembra (por emoji).
+const TONS = ["", "\u{1F3FB}", "\u{1F3FC}", "\u{1F3FD}", "\u{1F3FE}", "\u{1F3FF}"];
+export const semTom = (e) => String(e).replace(/[\u{1F3FB}-\u{1F3FF}]/gu, "");
+export function tonsDe(e) {
+  const b = semTom(e), cs = [...b];
+  if (!/^\p{Emoji_Modifier_Base}$/u.test(cs[0] || "") || cs.slice(1).some((c) => /\p{Emoji_Modifier_Base}/u.test(c))) return []; // famílias e casais: não
+  const resto = cs.slice(cs[1] === "\uFE0F" ? 2 : 1).join("");
+  return TONS.map((t) => (t ? cs[0] + t + resto : b));
+}
+const CH_TOM = "hf-emoji-tom";
+let tons = null;
+const lerTons = () => { if (!tons) try { tons = JSON.parse(localStorage.getItem(CH_TOM) || "{}") || {}; } catch { tons = {}; } return tons; };
+export function comTom(e) { const i = lerTons()[semTom(e)] | 0; return i > 0 && i < 6 ? tonsDe(e)[i] || e : e; }
+export function guardarTom(e, i) { const t = lerTons(); if (i) t[semTom(e)] = i; else delete t[semTom(e)]; try { localStorage.setItem(CH_TOM, JSON.stringify(t)); } catch {} }
 
 // Recentes (no aparelho, por conta): mais usados e mais novos primeiro.
 const chave = (uid) => `hf-emojis-${uid || "x"}`;

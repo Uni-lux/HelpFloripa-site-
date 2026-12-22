@@ -64,6 +64,7 @@ if (P.includes("2")) {
   await q.fill("#texto", "Oi, preciso de um conserto"); await q.locator("#btnEnviar").tap();
   ok(await espera(async () => (await C.get()).data().contexto?.tipo === "servicos"), "enviou: a conversa vira de Freelances (cai em Negócios para o dono)");
   // pela vitrine: abrir e desistir
+  await q.waitForTimeout(2500); // o aparelho confirma o envio antes de sair da página (senão reenvia ao abrir a próxima)
   await C.update({ contexto: null }); await q.goto("http://127.0.0.1:5057/servicos.html?negocio=" + U.bruno + "_servicos"); await q.waitForSelector(".vt-modal", { timeout: 20000 }); await q.waitForTimeout(1500);
   await q.locator(".vt-modal button", { hasText: "Conversar pelo chat" }).tap(); await q.waitForTimeout(6000);
   ok(!(await C.get()).data().contexto, "vitrine: abrir o chat e desistir não muda a conversa da outra pessoa"); await q.screenshot({ path: "saida/neg-vitrine.png" });

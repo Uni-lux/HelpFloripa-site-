@@ -8,6 +8,9 @@
        por baixo por alguns instantes). stories.js tira a capa quando o flash abre. -->
   <script>(function(){try{var x=JSON.parse(sessionStorage.getItem("hf-flash-volta")||"null"),n=(performance.getEntriesByType("navigation")[0]||{}).type;if(x&&x.pagina===location.pathname+location.search&&n==="back_forward"&&Date.now()-(x.em||0)<18e5){var h=document.documentElement;h.classList.add("hf-volta-flash");setTimeout(function(){h.classList.remove("hf-volta-flash")},7000)}}catch(e){}})();</script>
   <style>html.hf-volta-flash body::after{content:"";position:fixed;inset:0;z-index:4890;background:#000}</style>
+  <!-- Perfil de OUTRA pessoa pelo link (?perfil=, ex.: tocar no nome no topo da conversa): o seu perfil não aparece antes. -->
+  <script>if(new URLSearchParams(location.search).get("perfil"))document.documentElement.classList.add("hf-outro-perfil");</script>
+  <style>html.hf-outro-perfil .topo,html.hf-outro-perfil #conteudo{visibility:hidden}html.hf-outro-perfil #folhaPerfil,html.hf-outro-perfil #folhaPerfil .folha-caixa{transition:none!important;animation:none!important}</style>
   <meta charset="UTF-8" />
   <meta name="robots" content="noindex" /><!-- área de quem tem conta: fora da busca do Google -->
   <!-- Segurança: só carrega recursos de origens conhecidas e não deixa outro site embutir esta página -->
@@ -270,6 +273,6 @@
     </div>
   </div>
 
-  <script type="module" src="usuarios-app.js?v=140"></script>
+  <script type="module" src="usuarios-app.js?v=141"></script>
 </body>
 </html>

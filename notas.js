@@ -9,7 +9,7 @@
 // Guardadas NO APARELHO na hora (localStorage hf-notas-<uid>, funciona sem internet) e copiadas para a conta em
 // notas/{uid}/itens/{id} (regra própria: só o dono). Sem a regra publicada, ficam só no aparelho e a página avisa.
 // =====================================================
-import { $, toast, fb, eu, iniciarRede, montarBarraRede } from "./rede.js?v=222";
+import { $, toast, fb, eu, dados, iniciarRede, montarBarraRede } from "./rede.js?v=222";
 import { confirmarHF } from "./confirmar.js?v=14";
 
 const PASTAS_PADRAO = ["Pessoal", "Ideias", "Estratégias", "Trabalho"];
@@ -26,6 +26,8 @@ const MODELOS = [
   ["compras", "Lista de compras", "Itens para marcar no mercado", "Compras", "[ ] \n[ ] \n[ ] "]
 ];
 
+let visao = "notas", visual = "grade", mes = null, diaSel = "", verFeitas = false; // visão (Notas | Tarefas | Agenda)
+const selecao = new Set(); let selecionando = false;
 let notas = [], pastas = [...PASTAS_PADRAO], apagadas = [], semNuvem = false;
 let filtro = "todas", ordem = "em", busca = "";
 // Dentro do Mensagens a conta já é conhecida: as notas do aparelho aparecem sem esperar esta página conferir a conta de novo.
@@ -51,6 +53,9 @@ const IC = {
   restaurar: '<path d="M4 12a8 8 0 1 0 2.5-5.8"/><path d="M4 4v4h4"/>', ok: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', fechar: '<path d="M6 6l12 12M18 6L6 18"/>',
   ordenar: '<path d="M7 5v14M4 16l3 3 3-3M17 19V5M14 8l3-3 3 3"/>', nuvem: '<path d="M7 18h10a4 4 0 0 0 .5-8 6 6 0 0 0-11.5 1.5A3.3 3.3 0 0 0 7 18z"/>',
   cadeado: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', estrela: '<path d="M12 4l2.4 5 5.4.6-4 3.7 1.1 5.4L12 16l-4.9 2.7 1.1-5.4-4-3.7 5.4-.6z"/>',
+  lupa: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>', desfazer: '<path d="M8 5L4 9l4 4"/><path d="M4 9h9.5a5.5 5.5 0 0 1 0 11H9"/>', refazer: '<path d="M16 5l4 4-4 4"/><path d="M20 9h-9.5a5.5 5.5 0 0 0 0 11H15"/>',
+  grade: '<rect x="4" y="4" width="7" height="9" rx="2"/><rect x="13" y="4" width="7" height="6" rx="2"/><rect x="4" y="15" width="7" height="5" rx="2"/><rect x="13" y="12" width="7" height="8" rx="2"/>',
+  relogio: '<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/>', numeros: '<path d="M10 7h10M10 12h10M10 17h10M4 5.5l1.5-1V9M4 14.5c1.5-1 2.5 0 1.5 1.200L4 17.5h2.300"/>', seta: '<path d="M9 5l7 7-7 7"/>',
   nota: '<path d="M6 3.5h9l4 4V19a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19V5a1.5 1.5 0 0 1 1-1.5z"/><path d="M14.5 3.5V8H19M8.5 12h7M8.5 15.5h5"/>'
 };
 const ic = (k, cls = "") => `<svg class="nt-i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${IC[k] || ""}</svg>`;
@@ -145,11 +150,11 @@ function alternarTarefa(texto, linha) {
 function lerLocal() {
   try {
     const g = JSON.parse(localStorage.getItem(chave()) || "null");
-    if (g) { notas = g.notas || []; pastas = g.pastas?.length ? g.pastas : [...PASTAS_PADRAO]; apagadas = g.apagadas || []; ordem = g.ordem || "em"; }
+    if (g) { notas = g.notas || []; pastas = g.pastas?.length ? g.pastas : [...PASTAS_PADRAO]; apagadas = g.apagadas || []; ordem = g.ordem || "em"; visual = g.visual === "lista" ? "lista" : "grade"; }
   } catch {}
 }
 function gravarLocal() {
-  try { localStorage.setItem(chave(), JSON.stringify({ notas, pastas, apagadas, ordem })); }
+  try { localStorage.setItem(chave(), JSON.stringify({ notas, pastas, apagadas, ordem, visual })); }
   catch { toast("O aparelho está sem espaço para guardar as notas."); }
 }
 const refNota = (id) => fb.doc(fb.db, "notas", eu.uid, "itens", id);
@@ -245,9 +250,9 @@ function pintarFiltros() {
   const conta = (f) => f(vivas);
   const itens = [
     ["todas", "Todas", vivas.length, "nota"], ["fixadas", "Fixadas", conta((l) => l.filter((n) => n.fixada).length), "pin"],
-    ["tarefas", "Tarefas", conta((l) => l.filter((n) => tarefas(n.texto).abertas).length), "tarefa"], ["prazo", "Com prazo", conta((l) => l.filter((n) => n.prazo).length), "data"],
     ...[...new Set([...pastas, ...vivas.map((n) => n.pasta).filter(Boolean)])].map((p) => ["p:" + p, p, vivas.filter((n) => n.pasta === p).length, "pasta"]),
-    ["arquivo", "Arquivo", notas.filter((n) => n.arquivada && !n.lixeira).length, "arquivo"], ["lixeira", "Lixeira", notas.filter((n) => n.lixeira).length, "lixo"]
+    ...(filtro === "arquivo" ? [["arquivo", "Arquivo", notas.filter((n) => n.arquivada && !n.lixeira).length, "arquivo"]] : []),
+    ...(filtro === "lixeira" ? [["lixeira", "Lixeira", notas.filter((n) => n.lixeira).length, "lixo"]] : [])
   ];
   const f = $("ntFiltros");
   f.innerHTML = itens.map(([k, nome, n, i]) => `<button type="button" role="tab" class="nt-chip${filtro === k ? " on" : ""}" data-f="${esc(k)}" aria-selected="${filtro === k}">${ic(i)}<span>${esc(nome)}</span>${n ? `<b>${n}</b>` : ""}</button>`).join("")
@@ -256,24 +261,150 @@ function pintarFiltros() {
   $("ntNovaPasta").addEventListener("click", () => novaPasta());
   f.querySelector(".on")?.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
+// ---------- Tarefas de todas as notas ----------
+// Cada tarefa vale o dia escrito nela ("pagar a luz 14/11"); sem dia, o prazo da nota.
+// "1/2 kg", "1/2 de queijo" e "24/7" não são datas.
+const RE_DIA = /(?<![\d/,.])(?!24\/7\b)(?!(?:1\/[234]|3\/4)\s+de\b)\d{1,2}\/\d{1,2}(?:\/\d{2,4})?(?![\d/])(?!\s*(?:kg|g|gr|l|ml|m|cm|litros?|quilos?|x[ií]caras?|copos?|colher(?:es)?|d[uú]zias?|metros?)\b)/i;
+function diaDaLinha(l, n) {
+  const m = l.match(RE_DIA); if (!m) return n.prazo || "";
+  const [d, mm, a] = m[0].split("/").map(Number);
+  if (d < 1 || d > 31 || mm < 1 || mm > 12) return n.prazo || "";
+  // sem o ano: o mais perto de quando a nota foi escrita (uma tarefa vencida não pula para o ano que vem)
+  const base = new Date(n.criadoEm || n.em || agora());
+  if (a) return iso(new Date(a < 100 ? a + 2000 : a, mm - 1, d));
+  const x = new Date(base.getFullYear(), mm - 1, d); if (base - x > 180 * 864e5) x.setFullYear(x.getFullYear() + 1);
+  return iso(x);
+}
+function todasTarefas() {
+  const out = [];
+  for (const n of notas) {
+    if (n.lixeira || n.arquivada) continue;
+    String(n.texto || "").split("\n").forEach((l, i) => {
+      const m = l.match(RE_TAREFA), tx = m && l.replace(RE_TAREFA, "").trim();
+      if (tx) out.push({ n, linha: i, tx, feita: m[2] !== " ", dia: diaDaLinha(l, n) });
+    });
+  }
+  return out;
+}
+const primeiroNome = () => { const p = String($("ntPainel")?.dataset.nome || "").trim().split(/\s+/)[0]; return p && p.length < 20 ? p : ""; };
+// O assistente: o que precisa de atenção agora, em uma frase, e até 3 tarefas para resolver ali mesmo.
 function pintarPainel() {
   const p = $("ntPainel");
   const vivas = notas.filter((n) => !n.lixeira && !n.arquivada);
-  if (filtro !== "todas" || busca || !vivas.length) { p.hidden = true; return; }
-  const abertas = vivas.reduce((a, n) => a + tarefas(n.texto).abertas, 0);
-  const atras = vivas.filter((n) => n.prazo && infoPrazo(n.prazo).dif < 0).length;
-  const hoje = vivas.filter((n) => n.prazo && infoPrazo(n.prazo).dif === 0).length;
-  const semana = vivas.filter((n) => n.prazo && infoPrazo(n.prazo).dif > 0 && infoPrazo(n.prazo).dif < 7).length;
-  const cards = [
-    ["tarefas", abertas, abertas === 1 ? "aberta" : "abertas", "tarefa", ""],
-    ["prazo", atras, atras === 1 ? "atrasada" : "atrasadas", "data", atras ? "ruim" : ""],
-    ["prazo", hoje, "para hoje", "data", hoje ? "hoje" : ""],
-    ["prazo", semana, "na semana", "data", ""]
-  ];
+  if (visao !== "notas" || filtro !== "todas" || busca || !vivas.length) { p.hidden = true; p.replaceChildren(); return; }
+  const h = hojeIso(), abertas = todasTarefas().filter((t) => !t.feita);
+  const semTarefa = vivas.filter((n) => n.prazo && n.prazo <= h && !tarefas(n.texto).total); // nota com prazo e sem caixinhas
+  const atras = abertas.filter((t) => t.dia && t.dia < h).length + semTarefa.filter((n) => n.prazo < h).length;
+  const hj = abertas.filter((t) => t.dia === h).length + semTarefa.filter((n) => n.prazo === h).length;
+  const hora = new Date().getHours(), nome = primeiroNome();
+  const oi = (hora < 5 ? "Boa noite" : hora < 12 ? "Bom dia" : hora < 18 ? "Boa tarde" : "Boa noite") + (nome ? ", " + nome : "");
+  const frase = [hj ? `${hj} para hoje` : "", atras ? `${atras} ${atras === 1 ? "atrasada" : "atrasadas"}` : ""].filter(Boolean).join(" e ")
+    || (abertas.length ? `${abertas.length} ${abertas.length === 1 ? "tarefa aberta" : "tarefas abertas"}, nada vencendo hoje` : "Nenhuma tarefa pendente");
+  const lista = [...abertas].filter((t) => t.dia && t.dia <= h).sort((a, b) => a.dia.localeCompare(b.dia)).slice(0, 3);
   p.hidden = false;
-  p.innerHTML = cards.map(([f, n, tx, i, cls]) => `<button type="button" class="nt-kpi ${cls}" data-f="${f}">${ic(i)}<b>${n}</b><span>${tx}</span></button>`).join("");
-  p.querySelectorAll("[data-f]").forEach((b) => b.addEventListener("click", () => { filtro = b.dataset.f; if (b.dataset.f === "prazo") ordem = "prazo"; pintar(); }));
+  p.innerHTML = `<button type="button" class="nt-as-topo" data-ir="tarefas"><span class="nt-as-tx"><b>${esc(oi)}</b><small class="${atras ? "ruim" : ""}">${esc(frase)}</small></span>${ic("seta")}</button>`;
+  lista.forEach((t) => p.appendChild(linhaTarefa(t, true)));
+  p.querySelector("[data-ir]").addEventListener("click", () => irVisao("tarefas"));
 }
+function linhaTarefa(t, curta) {
+  const d = document.createElement("div"); d.className = "nt-tl" + (t.feita ? " feita" : "");
+  const pz = infoPrazo(t.dia);
+  d.innerHTML = `<label class="nt-chk"><input type="checkbox" ${t.feita ? "checked" : ""} aria-label="Marcar: ${esc(t.tx)}"></label>
+    <button type="button" class="nt-tl-tx"><span>${inline(t.tx)}</span><small>${pz && !t.feita ? `<i class="${pz.cls}">${esc(pz.tx)}</i>` : ""}${curta && pz ? "" : esc(tituloDe(t.n))}</small></button>`;
+  d.querySelector("input").addEventListener("change", () => {
+    const n = notas.find((x) => x.id === t.n.id); if (!n) return;
+    n.texto = alternarTarefa(n.texto, t.linha); d.classList.toggle("feita");
+    // Fica riscada um instante (dá para desmarcar se foi sem querer) antes de sair da lista.
+    salvar(n, { silencioso: true }); clearTimeout(linhaTarefa.t); linhaTarefa.t = setTimeout(pintar, 700);
+  });
+  d.querySelector(".nt-tl-tx").addEventListener("click", (e) => { if (e.target.closest("a")) return; const n = notas.find((x) => x.id === t.n.id); if (n) abrirEditor(n); });
+  return d;
+}
+function pintarTarefas(g) {
+  const b = semAcento(busca.trim()), h = hojeIso(), sem = (() => { const d = deIso(h); d.setDate(d.getDate() + 7); return iso(d); })();
+  const todas = todasTarefas().filter((t) => !b || semAcento(t.tx + " " + tituloDe(t.n)).includes(b));
+  const abertas = todas.filter((t) => !t.feita).sort((x, y) => (x.dia || "9999").localeCompare(y.dia || "9999") || y.n.em - x.n.em), feitas = todas.filter((t) => t.feita);
+  if (!todas.length) { g.innerHTML = `<div class="nt-vazio">${ic("tarefa", "grande")}<p><b>${b ? `Nada encontrado para “${esc(busca)}”.` : "Nenhuma tarefa ainda"}</b><br>${b ? "" : "Escreva embaixo e envie. As tarefas de todas as suas notas aparecem juntas aqui, na ordem do prazo."}</p></div>`; return; }
+  const grupos = [["Atrasadas", (t) => t.dia && t.dia < h, "ruim"], ["Hoje", (t) => t.dia === h, "hoje"], ["Próximos 7 dias", (t) => t.dia > h && t.dia <= sem], ["Mais adiante", (t) => t.dia > sem], ["Sem data", (t) => !t.dia]];
+  for (const [nome, f, cls = ""] of grupos) {
+    const l = abertas.filter(f); if (!l.length) continue;
+    const s = document.createElement("section"); s.className = "nt-tg"; s.innerHTML = `<h2 class="nt-secao ${cls}">${nome} <b>${l.length}</b></h2>`;
+    l.forEach((t) => s.appendChild(linhaTarefa(t))); g.appendChild(s);
+  }
+  if (!abertas.length) { const v = document.createElement("div"); v.className = "nt-vazio"; v.innerHTML = `${ic("ok", "grande")}<p><b>Tudo feito.</b><br>Nenhuma tarefa pendente.</p>`; g.appendChild(v); }
+  if (feitas.length) {
+    const bt = document.createElement("button"); bt.type = "button"; bt.className = "nt-lnk nt-feitas"; bt.setAttribute("aria-expanded", String(verFeitas)); bt.textContent = `${verFeitas ? "Esconder" : "Mostrar"} ${feitas.length} ${feitas.length === 1 ? "concluída" : "concluídas"}`;
+    bt.addEventListener("click", () => { verFeitas = !verFeitas; pintar(); }); g.appendChild(bt);
+    if (verFeitas) { const s = document.createElement("section"); s.className = "nt-tg"; feitas.slice(0, 200).forEach((t) => s.appendChild(linhaTarefa(t))); g.appendChild(s); }
+  }
+}
+// ---------- Agenda: o mês com o que vence em cada dia ----------
+function pintarAgenda(g) {
+  const h = hojeIso(); diaSel ||= h;
+  mes ||= new Date(deIso(diaSel).getFullYear(), deIso(diaSel).getMonth(), 1);
+  const vivas = notas.filter((n) => !n.lixeira && !n.arquivada), tfs = todasTarefas(), dias = new Map();
+  const somar = (d, k) => { const o = dias.get(d) || { a: 0, f: 0 }; o[k]++; dias.set(d, o); };
+  tfs.forEach((t) => t.dia && somar(t.dia, t.feita ? "f" : "a"));
+  vivas.forEach((n) => n.prazo && !tarefas(n.texto).total && somar(n.prazo, "a"));
+  const cal = document.createElement("div"); cal.className = "nt-cal";
+  cal.innerHTML = `<header><button type="button" class="nt-ib" data-m="-1" aria-label="Mês anterior">${ic("voltar")}</button><b>${MESES[mes.getMonth()]} ${mes.getFullYear()}</b><button type="button" class="nt-ib" data-m="1" aria-label="Próximo mês">${ic("seta")}</button></header>
+    <div class="nt-cal-g" role="grid">${["D", "S", "T", "Q", "Q", "S", "S"].map((x) => `<span>${x}</span>`).join("")}</div>`;
+  const gr = cal.querySelector(".nt-cal-g"), ult = new Date(mes.getFullYear(), mes.getMonth() + 1, 0).getDate();
+  for (let i = 0; i < mes.getDay(); i++) gr.appendChild(document.createElement("span"));
+  for (let d = 1; d <= ult; d++) {
+    const k = iso(new Date(mes.getFullYear(), mes.getMonth(), d)), o = dias.get(k), b = document.createElement("button");
+    b.type = "button"; b.dataset.dia = k; b.className = `${k === h ? "hoje " : ""}${k === diaSel ? "on " : ""}${o?.a ? (k < h ? "atraso" : "tem") : o?.f ? "feito" : ""}`;
+    b.textContent = d; b.setAttribute("aria-label", `${d} de ${MESES[mes.getMonth()]}${o?.a ? `, ${o.a} para fazer` : ""}`); b.setAttribute("aria-pressed", String(k === diaSel));
+    b.addEventListener("click", () => { diaSel = k; pintar(); }); gr.appendChild(b);
+  }
+  cal.querySelectorAll("[data-m]").forEach((b) => b.addEventListener("click", () => { mes = new Date(mes.getFullYear(), mes.getMonth() + +b.dataset.m, 1); pintar(); }));
+  g.appendChild(cal);
+  const d = deIso(diaSel), s = document.createElement("section"); s.className = "nt-tg";
+  s.innerHTML = `<h2 class="nt-secao">${diaSel === h ? "Hoje" : `${DIAS[d.getDay()]} ${d.getDate()} de ${MESES[d.getMonth()]}`}</h2>`;
+  const doDia = tfs.filter((t) => t.dia === diaSel), nts = vivas.filter((n) => n.prazo === diaSel && !tarefas(n.texto).total);
+  doDia.sort((a, b) => a.feita - b.feita).forEach((t) => s.appendChild(linhaTarefa(t)));
+  if (nts.length) { const c = document.createElement("div"); c.className = "nt-colunas"; nts.forEach((n) => c.appendChild(cartao(n))); s.appendChild(c); }
+  if (!doDia.length && !nts.length) s.insertAdjacentHTML("beforeend", '<p class="nt-nada">Nada marcado neste dia. O que você escrever embaixo entra nele.</p>');
+  g.appendChild(s);
+}
+function irVisao(v) { if (selecionando) sairSelecao(false); visao = v; if (v !== "notas") filtro = "todas"; pintar(); scrollTo({ top: 0 }); }
+
+// ---------- Selecionar várias ----------
+// Os cartões mudam de tamanho quando a seleção começa: o toque que a começou, ao soltar, caía em outra nota e marcava ela também.
+let engolir = 0;
+addEventListener("pointerup", () => { if (engolir) engolir = agora() + 350; }, true);
+addEventListener("pointercancel", () => { if (engolir) engolir = agora() + 350; }, true);
+addEventListener("click", (e) => { const sim = agora() < engolir; engolir = 0; if (sim) { e.preventDefault(); e.stopPropagation(); } }, true);
+function sairSelecao(repintar = true) { selecionando = false; selecao.clear(); if (repintar) pintar(); else pintarSelecao(); }
+function pintarSelecao() {
+  let b = $("ntSel");
+  if (!selecionando) { b?.remove(); return; }
+  if (!b) {
+    b = document.createElement("div"); b.id = "ntSel"; b.className = "nt-selbar"; b.setAttribute("role", "toolbar"); b.setAttribute("aria-label", "Notas selecionadas");
+    b.innerHTML = `<button type="button" class="nt-ib" data-s="fechar" aria-label="Sair da seleção">${ic("fechar")}</button><b></b>${[["pin", "Fixar", "pin"], ["pasta", "Mover para uma pasta", "pasta"], ["cor", "Cor", "cor"], ["arquivar", "Arquivar", "arquivo"], ["lixeira", "Mover para a lixeira", "lixo"]].map(([k, n, i]) => `<button type="button" class="nt-ib" data-s="${k}" aria-label="${n}" title="${n}">${ic(i)}</button>`).join("")}`;
+    b.addEventListener("click", (e) => { const k = e.target.closest("[data-s]")?.dataset.s; if (k) acaoSelecao(k); });
+    b.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); sairSelecao(); } });
+    document.body.appendChild(b);
+  }
+  b.querySelector("b").textContent = selecao.size;
+  b.querySelectorAll("[data-s]").forEach((x) => { if (x.dataset.s !== "fechar") x.disabled = !selecao.size; });
+}
+async function acaoSelecao(k) {
+  if (k === "fechar") { sairSelecao(); return; }
+  const l = notas.filter((n) => selecao.has(n.id)); if (!l.length) return;
+  const antes = l.map((n) => ({ ...n })), quantas = l.length === 1 ? "1 nota" : l.length + " notas";
+  let aviso = "";
+  if (k === "pin") { const fixar = l.some((n) => !n.fixada); l.forEach((n) => { n.fixada = fixar; }); aviso = `${quantas} ${fixar ? "no topo" : "fora do topo"}.`; }
+  else if (k === "pasta") { const p = await escolherPasta(null, false); if (p === null) return; l.forEach((n) => { n.pasta = p; }); aviso = p ? `${quantas} em “${p}”.` : `${quantas} sem pasta.`; }
+  else if (k === "cor") { const c = await escolherCor(); if (c === null) return; l.forEach((n) => { n.cor = c; }); aviso = "Cor mudada."; }
+  else if (k === "arquivar") { const por = l.some((n) => !n.arquivada); l.forEach((n) => { n.arquivada = por; }); aviso = por ? `${quantas} no arquivo.` : `${quantas} de volta.`; }
+  else if (k === "lixeira") { l.forEach((n) => { n.lixeira = agora(); }); aviso = `${quantas} na lixeira.`; }
+  l.forEach((n) => salvar(n, { silencioso: true }));
+  sairSelecao();
+  avisoDesfazer(aviso, () => { antes.forEach((n) => salvar(n, { silencioso: true })); pintar(); });
+}
+const escolherCor = (atual = null) => folha("Cor da nota", CORES.map(([k, nome]) => [k, nome, `<span class="nt-bola cor-${k || "padrao"}"></span>`, "", atual === k ? "on" : ""]));
+
 function cartao(n) {
   const a = document.createElement("article");
   a.className = `nt-card${n.cor ? " cor-" + n.cor : ""}${n.fixada ? " fixada" : ""}`; a.dataset.id = n.id; a.tabIndex = 0;
@@ -287,6 +418,18 @@ function cartao(n) {
     <div class="nt-prev">${desenharTexto(corpoTx, 8, pula)}</div>
     ${tf.total ? `<div class="nt-prog" aria-label="${tf.feitas} de ${tf.total} tarefas feitas"><span class="nt-trilho"><i style="width:${Math.round((tf.feitas / tf.total) * 100)}%"></i></span><span>${tf.feitas}/${tf.total}</span></div>` : ""}
     <footer>${pz ? `<span class="nt-prazo ${pz.cls}">${ic("data")}${esc(pz.tx)}</span>` : ""}${n.pasta ? `<span class="nt-pasta">${esc(n.pasta)}</span>` : ""}${tags.slice(0, 2).map((t) => `<span class="nt-tag">#${esc(t)}</span>`).join("")}<time>${n.lixeira ? "na lixeira" : haQuanto(n.em)}</time></footer>`;
+  if (selecionando) { a.classList.add("escolher"); a.classList.toggle("marcada", selecao.has(n.id)); a.setAttribute("aria-pressed", String(selecao.has(n.id))); }
+  // Segurar uma nota começa a seleção (como nas conversas)
+  let ts = 0, x0 = 0, y0 = 0;
+  const alternar = () => { if (selecao.has(n.id)) selecao.delete(n.id); else selecao.add(n.id); if (!selecao.size) { sairSelecao(); return; } a.classList.toggle("marcada", selecao.has(n.id)); a.setAttribute("aria-pressed", String(selecao.has(n.id))); pintarSelecao(); };
+  a.addEventListener("pointerdown", (e) => { x0 = e.clientX; y0 = e.clientY; clearTimeout(ts); if (n.lixeira || visao !== "notas" || selecionando) return;
+    ts = setTimeout(() => { navigator.vibrate?.(12); selecionando = true; selecao.add(n.id); document.querySelectorAll(".nt-card").forEach((c) => c.classList.add("escolher")); a.classList.add("marcada"); engolir = agora() + 60000; pintarSelecao(); }, 480); });
+  a.addEventListener("pointermove", (e) => { if (Math.hypot(e.clientX - x0, e.clientY - y0) > 10) clearTimeout(ts); });
+  ["pointerup", "pointercancel", "pointerleave"].forEach((ev) => a.addEventListener(ev, () => clearTimeout(ts)));
+  a.addEventListener("contextmenu", (e) => { if (e.pointerType === "touch" || engolir) e.preventDefault(); });
+  a.addEventListener("click", (e) => {
+    if (selecionando) { e.preventDefault(); e.stopPropagation(); alternar(); }
+  }, true);
   a.addEventListener("click", (e) => {
     const chk = e.target.closest("input[data-linha]");
     if (chk) { e.stopPropagation(); if (n.lixeira) return; n.texto = alternarTarefa(n.texto, +chk.dataset.linha); salvar(n); return; }
@@ -294,15 +437,20 @@ function cartao(n) {
     if (e.target.closest("a") || e.target.closest("label.nt-chk")) return;
     abrirEditor(n);
   });
-  a.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target === a) abrirEditor(n); });
+  a.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target === a) { if (selecionando) alternar(); else abrirEditor(n); } });
   return a;
 }
 function pintar() {
-  pintarFiltros(); pintarPainel();
+  document.querySelectorAll(".nt-visoes [data-visao]").forEach((b) => { b.setAttribute("aria-selected", String(b.dataset.visao === visao)); });
+  const nAbertas = todasTarefas().filter((t) => !t.feita).length, bt = document.querySelector('.nt-visoes [data-visao="tarefas"] b'); if (bt) { bt.textContent = nAbertas || ""; bt.hidden = !nAbertas; }
+  $("ntPagina").dataset.visao = visao; $("ntFiltros").hidden = visao !== "notas";
+  $("ntRapida").placeholder = visao === "tarefas" ? "Nova tarefa…" : visao === "agenda" ? `Anotar para ${diaSel && diaSel !== hojeIso() ? infoPrazo(diaSel).tx.replace(/^Atrasada · /, "").toLowerCase() : "hoje"}…` : "Escreva uma nota…";
+  pintarFiltros(); pintarPainel(); pintarSelecao();
+  if (visao !== "notas") { const g = $("ntGrade"); g.replaceChildren(); if (visao === "tarefas") pintarTarefas(g); else pintarAgenda(g); return; }
   const g = $("ntGrade"), l = filtrados();
   const vivas = notas.filter((n) => !n.lixeira && !n.arquivada);
   $("ntResumo").textContent = vivas.length ? `${vivas.length} ${vivas.length === 1 ? "nota" : "notas"} · só você vê` : "Suas anotações, ideias e estratégias. Só você vê.";
-  $("ntOrdemTx").textContent = ORDENS.find(([k]) => k === ordem)?.[1] || "Recentes";
+  g.classList.toggle("em-lista", visual === "lista");
   g.replaceChildren();
   if (!l.length) {
     const v = document.createElement("div"); v.className = "nt-vazio";
@@ -366,25 +514,80 @@ async function perguntarTexto(titulo, valor = "", { max = 40, placeholder = "" }
     setTimeout(() => f.querySelector("input").focus(), 60);
   });
 }
-async function novaPasta() {
+async function novaPasta(abrir = true) {
   const nome = await perguntarTexto("Nova pasta", "", { placeholder: "Ex.: Faculdade, Viagem, Clientes" });
   if (!nome) return null;
   if (!pastas.some((p) => semAcento(p) === semAcento(nome))) pastas.push(nome);
-  gravarLocal(); filtro = "p:" + nome; pintar(); return nome;
+  gravarLocal(); if (abrir) { filtro = "p:" + nome; pintar(); } return nome;
 }
-async function escolherPasta(atual) {
+async function escolherPasta(atual, abrirPasta = true) {
   const k = await folha("Mover para a pasta", [["", "Sem pasta", "fechar", "", atual ? "" : "on"], ...pastas.map((p) => [p, p, "pasta", "", p === atual ? "on" : ""]), ["__nova", "Nova pasta", "mais"]]);
   if (k === null) return null;
-  if (k === "__nova") return await novaPasta();
+  if (k === "__nova") return await novaPasta(abrirPasta);
   return k;
 }
 
+async function mexerPastas() {
+  const p = await folha("Pastas", [...pastas.map((x) => [x, x, "pasta", `${notas.filter((n) => n.pasta === x && !n.lixeira).length} notas`]), ["__nova", "Nova pasta", "mais"]], { sub: "Toque para renomear ou apagar" });
+  if (!p) return; if (p === "__nova") { novaPasta(); return; }
+  const k = await folha(p, [["nome", "Renomear", "titulo"], ["apagar", "Apagar a pasta", "lixo", "As notas dela continuam, sem pasta", "perigo"]]);
+  if (k === "nome") {
+    const novo = await perguntarTexto("Renomear a pasta", p); if (!novo || novo === p) return;
+    if (pastas.some((x) => x !== p && semAcento(x) === semAcento(novo))) { toast("Já existe uma pasta com esse nome."); return; }
+    pastas = pastas.map((x) => (x === p ? novo : x)); notas.filter((n) => n.pasta === p).forEach((n) => { n.pasta = novo; salvar(n, { silencioso: true }); }); if (filtro === "p:" + p) filtro = "p:" + novo;
+  } else if (k === "apagar") {
+    pastas = pastas.filter((x) => x !== p); notas.filter((n) => n.pasta === p).forEach((n) => { n.pasta = ""; salvar(n, { silencioso: true }); }); if (filtro === "p:" + p) filtro = "todas";
+  } else return;
+  gravarLocal(); pintar();
+}
+function baixarTudo() {
+  const l = notas.filter((n) => !n.lixeira).sort((a, b) => b.em - a.em); if (!l.length) { toast("Nenhuma nota para baixar."); return; }
+  baixarTexto(l.map((n) => `${tituloDe(n)}\n${[n.pasta, n.prazo ? "prazo " + deIso(n.prazo).toLocaleDateString("pt-BR") : "", n.arquivada ? "arquivada" : ""].filter(Boolean).join(" · ")}\n\n${n.texto || ""}`.trim()).join("\n\n==============================\n\n"), "Minhas notas " + hojeIso());
+}
+function baixarTexto(texto, nome) {
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + texto], { type: "text/plain;charset=utf-8" }));
+  a.download = (nome.replace(/[\\/:*?"<>|]+/g, "").slice(0, 60) || "nota") + ".txt"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+// ---------- Versões anteriores (neste aparelho): como a nota estava antes de cada vez que foi aberta e mudada ----------
+const chaveVer = () => chave() + "-versoes", MAX_VER = 6;
+function lerVersoes(id) { try { return (JSON.parse(localStorage.getItem(chaveVer()) || "{}")[id] || []); } catch { return []; } }
+function guardarVersao(n) {
+  if (!String(n.texto || "").trim() && !n.titulo) return;
+  try {
+    const t = JSON.parse(localStorage.getItem(chaveVer()) || "{}"), l = t[n.id] || [];
+    if (l[0]?.x === n.texto && l[0]?.t === n.titulo) return;
+    t[n.id] = [{ t: n.titulo || "", x: n.texto || "", em: n.em || agora() }, ...l].slice(0, MAX_VER);
+    for (const id of Object.keys(t)) if (!notas.some((x) => x.id === id)) delete t[id];
+    let j = JSON.stringify(t);
+    while (j.length > 900000) { const maior = Object.keys(t).sort((a, b) => JSON.stringify(t[b]).length - JSON.stringify(t[a]).length)[0]; t[maior].pop(); if (!t[maior].length) delete t[maior]; j = JSON.stringify(t); }
+    localStorage.setItem(chaveVer(), j);
+  } catch {}
+}
+// "Organizar": o que o assistente faz com o texto (regras simples, no aparelho; nada é enviado para fora).
+export const ORGANIZAR = {
+  tarefas: (t) => t.split("\n").map((l) => (!l.trim() || RE_TAREFA.test(l) || /^\s*(#+\s|-{3,}|_{3,})/.test(l) ? l : l.replace(/^(\s*)(?:[•\-*]\s+|\d+[.)]\s+)?/, "$1[ ] "))).join("\n"),
+  topicos: (t) => t.split("\n").map((l) => (!l.trim() || /^\s*(#+\s|-{3,}|_{3,})/.test(l) ? l : l.replace(RE_TAREFA, "$1").replace(/^(\s*)(?:[•\-*]\s+|\d+[.)]\s+)?/, "$1• "))).join("\n"),
+  numeros: (t) => { let i = 0; return t.split("\n").map((l) => (/^\s*#+\s/.test(l) ? (i = 0, l) : !l.trim() ? l : l.replace(RE_TAREFA, "$1").replace(/^(\s*)(?:[•\-*]\s+|\d+[.)]\s+)?/, (m, e) => `${e}${++i}. `))).join("\n"); },
+  // cada bloco de linhas (entre títulos e linhas vazias) em ordem alfabética
+  az: (t) => { const out = []; let b = []; const solta = () => { out.push(...b.sort((x, y) => semAcento(x.replace(RE_TAREFA, "").replace(/^[\s•\-*]+/, "")).localeCompare(semAcento(y.replace(RE_TAREFA, "").replace(/^[\s•\-*]+/, ""))))); b = []; }; for (const l of t.split("\n")) { if (!l.trim() || /^\s*(#+\s|-{3,}|_{3,})/.test(l)) { solta(); out.push(l); } else b.push(l); } solta(); return out.join("\n"); },
+  desmarcar: (t) => t.split("\n").map((l) => l.replace(RE_TAREFA, "$1[ ] ")).join("\n"),
+  repetidas: (t) => { const v = new Set(); return t.split("\n").filter((l) => { const k = semAcento(l.replace(RE_TAREFA, "").replace(/^[\s•\-*]+/, "")).trim(); if (!k || /^#/.test(l.trim())) return true; if (v.has(k)) return false; v.add(k); return true; }).join("\n"); }
+};
+
+function concluidasNoFim(t) {
+  const out = []; let b = [];
+  const solta = () => { out.push(...b.filter((l) => l.match(RE_TAREFA)[2] === " "), ...b.filter((l) => l.match(RE_TAREFA)[2] !== " ")); b = []; };
+  for (const l of t.split("\n")) { if (RE_TAREFA.test(l)) b.push(l); else { solta(); out.push(l); } }
+  solta(); return out.join("\n");
+}
+const semConcluidas = (t) => t.split("\n").filter((l) => { const m = l.match(RE_TAREFA); return !m || m[2] === " "; }).join("\n");
+
 // ---------- Editor ----------
-function abrirEditor(nota, { modelo = "" } = {}) {
+function abrirEditor(nota, { modelo = "", prazo = "" } = {}) {
   const md = MODELOS.find(([k]) => k === modelo);
   const hoje = new Date();
   const preencher = (s) => s.replace("{data}", hoje.toLocaleDateString("pt-BR")).replace("{mes}", MESES[hoje.getMonth()]);
-  const n = nota ? { ...nota } : { id: novoId(), titulo: md ? preencher(md[3]) : "", texto: md ? preencher(md[4]) : "", cor: "", pasta: filtro.startsWith("p:") ? filtro.slice(2) : (md && ["estrategia", "negocio"].includes(md[0]) ? "Estratégias" : ""), fixada: filtro === "fixadas", arquivada: false, lixeira: 0, prazo: "", criadoEm: agora(), em: agora() };
+  const n = nota ? { ...nota } : { id: novoId(), titulo: md ? preencher(md[3]) : "", texto: md ? preencher(md[4]) : "", cor: "", pasta: filtro.startsWith("p:") ? filtro.slice(2) : (md && ["estrategia", "negocio"].includes(md[0]) ? "Estratégias" : ""), fixada: filtro === "fixadas", arquivada: false, lixeira: 0, prazo, criadoEm: agora(), em: agora() };
   let existe = !!nota, verModo = !!(nota && tarefas(nota.texto).total && !nota.lixeira), tSalvar = 0;
   const naLixeira = !!n.lixeira;
   const ed = document.createElement("div"); ed.className = `nt-ed${n.cor ? " cor-" + n.cor : ""}`; ed.dataset.semDeslizar = ""; ed.dataset.semPuxar = "";
@@ -392,8 +595,8 @@ function abrirEditor(nota, { modelo = "" } = {}) {
   ed.innerHTML = `<header class="nt-ed-topo">
       <button type="button" class="nt-ib" data-fechar aria-label="Voltar">${ic("voltar")}</button>
       <span class="nt-status" id="ntStatus">${existe ? "Salva" : "Nova nota"}</span>
+      ${naLixeira ? "" : `<button type="button" class="nt-ib" id="edDesfazer" aria-label="Desfazer" title="Desfazer" disabled>${ic("desfazer")}</button><button type="button" class="nt-ib" id="edRefazer" aria-label="Refazer" title="Refazer" disabled>${ic("refazer")}</button>`}
       <button type="button" class="nt-ib${n.fixada ? " on" : ""}" id="edPin" aria-label="Fixar" aria-pressed="${!!n.fixada}">${ic("pin")}</button>
-      <button type="button" class="nt-ib" id="edCor" aria-label="Cor">${ic("cor")}</button>
       <button type="button" class="nt-ib" id="edMais" aria-label="Mais opções">${ic("menu")}</button>
     </header>
     <div class="nt-ed-corpo">
@@ -414,10 +617,11 @@ function abrirEditor(nota, { modelo = "" } = {}) {
       <button type="button" data-t="lista" aria-label="Lista">${ic("lista")}<span>Lista</span></button>
       <button type="button" data-t="titulo" aria-label="Título">${ic("titulo")}<span>Título</span></button>
       <button type="button" data-t="negrito" aria-label="Negrito">${ic("negrito")}<span>Negrito</span></button>
-      <button type="button" data-t="divisor" aria-label="Divisor">${ic("divisor")}<span>Divisor</span></button>
-      <button type="button" data-t="data" aria-label="Data de hoje">${ic("data")}<span>Data</span></button>
+      <button type="button" data-t="organizar" aria-label="Organizar o texto">${ic("estrela")}<span>Organizar</span></button>
       <button type="button" data-t="corrigir" aria-label="Corrigir texto">${ic("varinha")}<span>Corrigir</span></button>
       <button type="button" data-t="modelo" aria-label="Modelos">${ic("modelo")}<span>Modelos</span></button>
+      <button type="button" data-t="data" aria-label="Data e hora de agora">${ic("data")}<span>Data</span></button>
+      <button type="button" data-t="divisor" aria-label="Divisor">${ic("divisor")}<span>Divisor</span></button>
     </div>`;
   document.body.appendChild(ed);
   document.documentElement.classList.add("nt-travado");
@@ -455,7 +659,28 @@ function abrirEditor(nota, { modelo = "" } = {}) {
     };
     if (agoraMesmo) fazer(); else { status("Salvando..."); tSalvar = setTimeout(fazer, 450); }
   };
-  const mudou = () => { if (naLixeira) return; crescer(); gravar(); pintarMeta(); };
+  // Desfazer e refazer: um passo por pausa na digitação ou por ferramenta usada (o desfazer do celular não conhece as ferramentas).
+  const passos = [{ t: tit.value, x: tx.value, c: tx.value.length }]; let passo = 0, tPasso = 0;
+  const pintarPassos = () => { const d = ed.querySelector("#edDesfazer"), r = ed.querySelector("#edRefazer"); if (d) { d.disabled = passo === 0 && !tPasso; r.disabled = passo >= passos.length - 1; } };
+  const marcarPasso = () => {
+    clearTimeout(tPasso); tPasso = 0;
+    if (passos[passo].t !== tit.value || passos[passo].x !== tx.value) { passos.splice(passo + 1); passos.push({ t: tit.value, x: tx.value, c: tx.selectionEnd }); if (passos.length > 120) passos.shift(); passo = passos.length - 1; }
+    pintarPassos();
+  };
+  const irPasso = (d) => {
+    marcarPasso(); const novo = passo + d; if (!passos[novo]) return;
+    passo = novo; const p = passos[passo]; tit.value = p.t; tx.value = p.x; try { tx.setSelectionRange(p.c, p.c); } catch {}
+    crescer(); gravar(); if (verModo) pintarVer(); else pintarMeta(); pintarPassos();
+  };
+  ed.querySelector("#edDesfazer")?.addEventListener("click", () => irPasso(-1)); ed.querySelector("#edRefazer")?.addEventListener("click", () => irPasso(1));
+  let versaoFeita = !existe; const original = { ...n };
+  const mudou = () => {
+    if (naLixeira) return;
+    if (!versaoFeita) { versaoFeita = true; guardarVersao(original); }
+    crescer(); gravar(); pintarMeta(); clearTimeout(tPasso); tPasso = setTimeout(marcarPasso, 500); pintarPassos();
+  };
+  // Uma ferramenta que troca o texto todo: antes e depois viram passos separados.
+  const trocarTexto = (novo) => { marcarPasso(); tx.value = novo; mudou(); marcarPasso(); if (verModo) pintarVer(); };
   tit.addEventListener("input", mudou); tx.addEventListener("input", mudou);
   tit.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); tx.focus(); } });
   // Enter continua a lista: "[ ] " / "• " / "- " / "1. "
@@ -475,7 +700,7 @@ function abrirEditor(nota, { modelo = "" } = {}) {
   });
   ver.addEventListener("click", (e) => {
     const chk = e.target.closest("input[data-linha]"); if (!chk || naLixeira) return;
-    tx.value = alternarTarefa(tx.value, +chk.dataset.linha); gravar(true); pintarVer();
+    trocarTexto(alternarTarefa(tx.value, +chk.dataset.linha)); gravar(true);
   });
   ed.querySelectorAll(".nt-ed-modo button").forEach((b) => b.addEventListener("click", () => { verModo = b.dataset.m === "ver"; pintarVer(); }));
   // Ferramentas
@@ -503,10 +728,23 @@ function abrirEditor(nota, { modelo = "" } = {}) {
       if (!tx.value.trim()) { toast("Escreva alguma coisa primeiro."); return; }
       const { revisarTexto } = await import("./corretor-tela.js?v=15");
       const novo = await revisarTexto(tx.value, { modo: "pub", titulo: "Corrigir a nota" });
-      if (novo !== null && novo !== tx.value) { tx.value = novo; mudou(); if (verModo) pintarVer(); toast("Texto corrigido."); }
+      if (novo !== null && novo !== tx.value) { trocarTexto(novo); toast("Texto corrigido."); }
+    } else if (t === "organizar") {
+      if (!tx.value.trim()) { toast("Escreva alguma coisa primeiro."); return; }
+      const a = tx.selectionStart, f = tx.selectionEnd, soParte = !verModo && f > a, tf2 = tarefas(tx.value);
+      const k = await folha("Organizar", [["tarefas", "Transformar em tarefas", "tarefa", "Cada linha ganha uma caixinha"], ["topicos", "Transformar em tópicos", "lista"], ["numeros", "Numerar as linhas", "numeros"], ["az", "Ordem alfabética", "ordenar", "Dentro de cada parte da nota"], ["repetidas", "Tirar linhas repetidas", "copiar"],
+        tf2.feitas ? ["fim", "Concluídas para o fim", "ok"] : null, tf2.feitas ? ["desmarcar", "Desmarcar todas", "restaurar", "Para usar a lista de novo"] : null, tf2.feitas ? ["limpar", "Tirar as concluídas", "lixo"] : null], { sub: soParte ? "Só no trecho selecionado" : "" });
+      if (!k) return;
+      const fazer = k === "fim" ? concluidasNoFim : k === "limpar" ? semConcluidas : ORGANIZAR[k];
+      // Trecho selecionado: aumenta até pegar as linhas inteiras
+      const ini = soParte ? tx.value.lastIndexOf("\n", a - 1) + 1 : 0, fimL = soParte ? tx.value.indexOf("\n", f) : -1, ate = fimL < 0 ? tx.value.length : fimL;
+      const novo = tx.value.slice(0, ini) + fazer(tx.value.slice(ini, ate)) + tx.value.slice(ate);
+      if (novo === tx.value) { toast("Já está organizado assim."); return; }
+      trocarTexto(novo.slice(0, MAX_TEXTO)); avisoDesfazer("Texto organizado.", () => irPasso(-1));
     } else if (t === "modelo") {
       const k = await folha("Usar um modelo", MODELOS.map(([k, nome, desc]) => [k, nome, "modelo", desc]), { sub: "Entra no fim da nota" });
       const md2 = MODELOS.find(([x]) => x === k); if (!md2) return;
+      marcarPasso();
       if (!tit.value.trim()) tit.value = preencher(md2[3]);
       tx.value = (tx.value.trim() ? tx.value.replace(/\s+$/, "") + "\n\n" : "") + preencher(md2[4]);
       if (verModo) { verModo = false; } mudou(); pintarVer();
@@ -514,10 +752,6 @@ function abrirEditor(nota, { modelo = "" } = {}) {
   }));
   // Topo e metadados
   ed.querySelector("#edPin").addEventListener("click", (e) => { n.fixada = !n.fixada; e.currentTarget.classList.toggle("on", n.fixada); e.currentTarget.setAttribute("aria-pressed", n.fixada); if (temAlgo()) gravar(true); toast(n.fixada ? "Nota fixada no topo." : "Nota desafixada."); });
-  ed.querySelector("#edCor").addEventListener("click", async () => {
-    const k = await folha("Cor da nota", CORES.map(([k, nome]) => [k, nome, `<span class="nt-bola cor-${k || "padrao"}"></span>`, "", n.cor === k ? "on" : ""]));
-    if (k === null) return; n.cor = k; ed.className = `nt-ed${k ? " cor-" + k : ""}`; if (temAlgo()) gravar(true);
-  });
   ed.querySelector("#edPasta").addEventListener("click", async () => { const p = await escolherPasta(n.pasta); if (p === null) return; n.pasta = p; pintarMeta(); if (temAlgo()) gravar(true); });
   ed.querySelector("#edPrazo").addEventListener("click", async () => {
     const h = deIso(hojeIso()); const mais = (d) => { const x = new Date(h); x.setDate(x.getDate() + d); return iso(x); };
@@ -538,8 +772,8 @@ function abrirEditor(nota, { modelo = "" } = {}) {
   ed.querySelector("#edMais").addEventListener("click", async () => {
     const tf = tarefas(tx.value);
     const k = await folha("Opções da nota", naLixeira ? [["restaurar", "Restaurar", "restaurar"], ["apagar", "Apagar de vez", "lixo", "Não dá para desfazer", "perigo"]] : [
+      ["cor", "Cor da nota", "cor", CORES.find(([c]) => c === (n.cor || ""))?.[1] || ""], lerVersoes(n.id).length ? ["versoes", "Versões anteriores", "relogio", "Como a nota estava antes de você mudar"] : null,
       ["duplicar", "Duplicar", "duplicar"], ["copiar", "Copiar o texto", "copiar"], ["compartilhar", "Compartilhar", "enviar"], ["baixar", "Baixar como arquivo (.txt)", "baixar"],
-      tf.feitas ? ["ordenar", "Concluídas para o fim", "ordenar"] : null, tf.feitas ? ["limpar", "Tirar as concluídas", "tarefa", `${tf.feitas} ${tf.feitas === 1 ? "tarefa" : "tarefas"}`] : null,
       [n.arquivada ? "desarquivar" : "arquivar", n.arquivada ? "Tirar do arquivo" : "Arquivar", "arquivo"], ["lixeira", "Mover para a lixeira", "lixo", `Fica ${DIAS_LIXEIRA} dias lá`, "perigo"]
     ]);
     if (!k) return;
@@ -547,9 +781,15 @@ function abrirEditor(nota, { modelo = "" } = {}) {
     if (k === "duplicar") { gravar(true); const c = { ...n, id: novoId(), titulo: (tit.value || tituloDe(n)) + " (cópia)", texto: tx.value, criadoEm: agora(), fixada: false }; salvar(c); fechar(); abrirEditor(c); toast("Nota duplicada."); }
     else if (k === "copiar") { try { await navigator.clipboard.writeText(textoTodo()); toast("Texto copiado."); } catch { toast("Não foi possível copiar."); } }
     else if (k === "compartilhar") { try { if (navigator.share) await navigator.share({ title: tit.value || "Nota", text: textoTodo() }); else { await navigator.clipboard.writeText(textoTodo()); toast("Texto copiado para colar onde quiser."); } } catch {} }
-    else if (k === "baixar") { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([textoTodo()], { type: "text/plain;charset=utf-8" })); a.download = (tituloDe({ ...n, titulo: tit.value, texto: tx.value }).replace(/[\\/:*?"<>|]+/g, "").slice(0, 60) || "nota") + ".txt"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
-    else if (k === "ordenar") { const ls = tx.value.split("\n"); const blocos = []; let atual = []; ls.forEach((l) => { if (RE_TAREFA.test(l)) atual.push(l); else { if (atual.length) { blocos.push(atual); atual = []; } blocos.push(l); } }); if (atual.length) blocos.push(atual); tx.value = blocos.map((b) => Array.isArray(b) ? [...b.filter((l) => l.match(RE_TAREFA)[2] === " "), ...b.filter((l) => l.match(RE_TAREFA)[2] !== " ")].join("\n") : b).join("\n"); mudou(); pintarVer(); }
-    else if (k === "limpar") { tx.value = tx.value.split("\n").filter((l) => { const m = l.match(RE_TAREFA); return !m || m[2] === " "; }).join("\n"); mudou(); pintarVer(); toast("Concluídas tiradas."); }
+    else if (k === "baixar") baixarTexto(textoTodo(), tituloDe({ ...n, titulo: tit.value, texto: tx.value }));
+    else if (k === "cor") { const c = await escolherCor(n.cor || ""); if (c === null) return; n.cor = c; ed.className = `nt-ed${c ? " cor-" + c : ""}`; if (temAlgo()) gravar(true); }
+    else if (k === "versoes") {
+      const l = lerVersoes(n.id);
+      const v = await folha("Versões anteriores", l.map((x, i) => [String(i), new Date(x.em).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }), "relogio", (x.t || x.x).replace(/\s+/g, " ").slice(0, 80)]), { sub: "Guardadas neste aparelho" });
+      const x = l[+v]; if (v === null || !x) return;
+      guardarVersao({ ...n, titulo: tit.value, texto: tx.value, em: agora() }); marcarPasso(); tit.value = x.t; trocarTexto(x.x);
+      avisoDesfazer("Versão de " + haQuanto(x.em) + " de volta.", () => irPasso(-1));
+    }
     else if (k === "arquivar" || k === "desarquivar") { n.arquivada = k === "arquivar"; gravar(true); fechar(); toast(n.arquivada ? "Nota arquivada." : "Nota de volta às notas."); }
     else if (k === "lixeira") { gravar(true); if (!existe) { fechar(); return; } n.lixeira = agora(); salvar(n); fechar(); avisoDesfazer("Nota na lixeira.", () => { n.lixeira = 0; salvar(n); }); }
     else if (k === "restaurar") { n.lixeira = 0; salvar(n); fechar(); toast("Nota restaurada."); }
@@ -565,7 +805,9 @@ function abrirEditor(nota, { modelo = "" } = {}) {
   ed.querySelector("[data-fechar]").addEventListener("click", fechar);
   const teclas = (e) => {
     if (e.key === "Escape" && !document.querySelector(".nt-folha-fundo, .cr-fundo")) { e.stopPropagation(); fechar(); }
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); gravar(true); }
+    const ctrl = e.ctrlKey || e.metaKey, tecla = e.key.toLowerCase();
+    if (ctrl && tecla === "s") { e.preventDefault(); gravar(true); }
+    if (ctrl && (tecla === "z" || tecla === "y") && !naLixeira && !document.querySelector(".cr-fundo")) { e.preventDefault(); irPasso(tecla === "y" || e.shiftKey ? 1 : -1); }
   };
   addEventListener("keydown", teclas, true);
   addEventListener("pagehide", () => { if (!fechada) gravar(true); }, { once: true });
@@ -599,7 +841,15 @@ function ligarCaixaRapida() {
     e.preventDefault();
     const texto = t.value.replace(/\s+$/, "").replace(/^\s*\n/, "");
     if (!texto.trim()) return;
-    const n = { id: novoId(), titulo: "", texto: texto.slice(0, MAX_TEXTO), cor: "", pasta: filtro.startsWith("p:") ? filtro.slice(2) : "", fixada: false, arquivada: false, lixeira: 0, prazo: "", criadoEm: agora() };
+    // Na visão Tarefas, o que se escreve entra na nota "Minhas tarefas"; na Agenda, vira uma nota com o prazo do dia escolhido.
+    if (visao === "tarefas") {
+      let mt = notas.find((x) => !x.lixeira && !x.arquivada && x.titulo === "Minhas tarefas");
+      const novas = texto.split("\n").filter((l) => l.trim()).map((l) => (RE_TAREFA.test(l) ? l : "[ ] " + l.trim())).join("\n");
+      if (!mt || (mt.texto.length + novas.length > MAX_TEXTO - 10)) mt = { id: novoId(), titulo: "Minhas tarefas", texto: "", cor: "", pasta: "", fixada: false, arquivada: false, lixeira: 0, prazo: "", criadoEm: agora() };
+      mt.texto = novas + (mt.texto ? "\n" + mt.texto : ""); busca = ""; $("ntBusca").value = "";
+      salvar(mt); t.value = ""; crescer(); return;
+    }
+    const n = { id: novoId(), titulo: "", texto: texto.slice(0, MAX_TEXTO), cor: "", pasta: filtro.startsWith("p:") ? filtro.slice(2) : "", fixada: false, arquivada: false, lixeira: 0, prazo: visao === "agenda" ? diaSel || hojeIso() : "", criadoEm: agora() };
     if (!["todas", "fixadas", "tarefas", "prazo"].includes(filtro) && !filtro.startsWith("p:")) filtro = "todas";
     if ((filtro === "tarefas" && !tarefas(n.texto).abertas) || filtro === "fixadas" || (filtro === "prazo")) filtro = "todas";
     busca = ""; $("ntBusca").value = "";
@@ -629,7 +879,9 @@ function avisoDesfazer(texto, desfazer) {
     if (!eu?.uid) { if (!uidPai) $("ntGrade").innerHTML = `<p class="nt-vazio">${esc(navigator.onLine === false ? "Sem internet. Abra as Notas uma vez com internet neste aparelho." : (e.message || "Entre na sua conta."))}</p>`; return; }
   }
   if (!document.documentElement.classList.contains("embutido")) try { montarBarraRede(""); } catch {}
+  $("ntPainel").dataset.nome = dados?.nome || "";
   if (!uidPai) { mostrar(); ligarPagina(); }
+  else if (eu.uid === uidPai) pintarPainel();
   else if (eu.uid !== uidPai) { notas = []; pastas = [...PASTAS_PADRAO]; apagadas = []; mostrar(); }
   // Sem internet tudo funciona no aparelho; quando a conexão volta, junta com a cópia da conta e envia o que mudou.
   addEventListener("online", () => sincronizar());
@@ -645,13 +897,24 @@ function ligarPagina() {
   ligarCaixaRapida();
   let tBusca = 0;
   $("ntBusca").addEventListener("input", (e) => { clearTimeout(tBusca); tBusca = setTimeout(() => { busca = e.target.value; pintar(); }, 120); });
-  $("ntOrdem").addEventListener("click", async () => {
-    const k = await folha("Ordenar por", ORDENS.map(([k, nome]) => [k, nome, "ordenar", "", ordem === k ? "on" : ""]));
-    if (k) { ordem = k; gravarLocal(); pintar(); }
+  document.querySelectorAll(".nt-visoes [data-visao]").forEach((b) => b.addEventListener("click", () => irVisao(b.dataset.visao)));
+  $("ntMenu").addEventListener("click", async () => {
+    const conta = (f) => { const q = notas.filter(f).length; return q ? String(q) : ""; };
+    const k = await folha("Organizar as notas", [["selecionar", "Selecionar várias", "tarefa", "Fixar, mover, arquivar ou apagar de uma vez"], ["visual", visual === "lista" ? "Ver em grade" : "Ver em lista", visual === "lista" ? "grade" : "lista"], ["ordem", "Ordenar", "ordenar", ORDENS.find(([x]) => x === ordem)?.[1]], ["pastas", "Pastas", "pasta", "Renomear, apagar ou criar"],
+      ["arquivo", "Arquivo", "arquivo", conta((n) => n.arquivada && !n.lixeira)], ["lixeira", "Lixeira", "lixo", conta((n) => n.lixeira)], ["baixar", "Baixar todas (.txt)", "baixar"]]);
+    if (k === "selecionar") { visao = "notas"; selecionando = true; pintar(); }
+    else if (k === "visual") { visual = visual === "lista" ? "grade" : "lista"; visao = "notas"; gravarLocal(); pintar(); }
+    else if (k === "ordem") { const o = await folha("Ordenar por", ORDENS.map(([x, nome]) => [x, nome, "ordenar", "", ordem === x ? "on" : ""])); if (o) { ordem = o; visao = "notas"; gravarLocal(); pintar(); } }
+    else if (k === "pastas") mexerPastas();
+    else if (k === "arquivo" || k === "lixeira") { visao = "notas"; filtro = k; pintar(); scrollTo({ top: 0 }); }
+    else if (k === "baixar") baixarTudo();
   });
   const p = new URLSearchParams(location.search);
+  if (["tarefas", "agenda"].includes(p.get("ver"))) irVisao(p.get("ver"));
   if (p.get("nova") !== null) abrirEditor(null, { modelo: p.get("modelo") || "" });
   else if (p.get("id")) { const n = notas.find((x) => x.id === p.get("id")); if (n) abrirEditor(n); }
   // Outra aba mudou as notas: lê de novo
+  // Virou o dia com a página aberta: "Hoje" e "Atrasadas" mudam.
+  let dia = hojeIso(); document.addEventListener("visibilitychange", () => { if (!document.hidden && dia !== hojeIso()) { dia = hojeIso(); if (!document.querySelector(".nt-ed")) pintar(); } });
   addEventListener("storage", (e) => { if (e.key === chave() && !document.querySelector(".nt-ed")) { lerLocal(); pintar(); } });
 }

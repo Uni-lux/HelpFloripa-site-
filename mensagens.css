@@ -1792,7 +1792,7 @@ html:has(> body.com-barra), body.com-barra { overflow-x: clip; }
 
 /* Foto de perfil própria das Notas (19/12/2026, pedido dele): bloquinho com tarefas e lápis (notas-avatar.webp,
    gerado por scripts/arte/gerar-notas-avatar.py). */
-.notas-av, :root[data-theme="light"] .notas-av { background: #0a4a63 url("notas-avatar.webp?v=1") center / cover no-repeat; box-shadow: none; }
+.notas-av, :root[data-theme="light"] .notas-av { background: #0a4a63 url("notas-avatar.webp?v=2") center / cover no-repeat; box-shadow: none; }
 .notas-av .i { display: none; }
 
 /* ===== "Lida" que se vê (20/12/2026, pedido do dono): o azul do ✓✓ sumia no balão azul e no áudio. Agora lida e áudio
@@ -1872,6 +1872,73 @@ html:has(> body.com-barra), body.com-barra { overflow-x: clip; }
 /* No toque o realce ficava preso no item depois de voltar. */
 @media (hover: none) { .cfg-ir:hover { background: none; } .cfg-ir:active { background: var(--hover); } .cfg-link:hover .txt { color: inherit; } }
 
+/* ==============================================================================================
+   22/12/2026 (prints do dono): painel de emojis e figurinhas do tamanho do teclado, com as categorias em cima e a barra
+   (pesquisar · Emojis | Figurinhas · apagar/criar) embaixo; gavetinha da gravação de áudio em duas linhas.
+   ===================================================================================================== */
+.painel-emoji { margin: 6px calc(-1 * var(--rod-lado, 10px)) 0; width: auto; border-left: 0; border-right: 0; height: var(--pe-h, 300px); max-height: 62vh; }
+.pe-topo { padding: 0 6px 4px; display: block; }
+.pe-topo .pe-busca { height: 38px; margin: 0 4px; }
+.pe-busca[hidden], .pe-cats[hidden] { display: none; }
+.pe-cats { padding: 0; border-top: 0; border-bottom: 1px solid var(--line); gap: 0; }
+.pe-cats button { flex: 1 1 0; max-width: 56px; min-width: 34px; width: auto; height: 38px; border-radius: 0; filter: none; opacity: 1; color: var(--muted); position: relative; }
+.pe-cats button svg { width: 21px; height: 21px; }
+.pe-cats button.on { background: none; color: var(--text); }
+.pe-cats button.on::after { content: ""; position: absolute; left: 22%; right: 22%; bottom: 0; height: 2.5px; border-radius: 2px; background: var(--accent); }
+.painel-emoji.figs .pe-cats { justify-content: flex-start; }
+.pe-base { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; padding: 4px 8px calc(var(--sab, env(safe-area-inset-bottom, 0px)) + 5px); border-top: 1px solid var(--line); }
+.pe-base .icon-btn { width: 44px; height: 40px; }
+.pe-base .icon-btn[hidden] { display: none; }
+.pe-base .pe-abas { justify-self: center; }
+.pe-base .pe-abas button { height: 34px; padding: 0 14px; }
+.pe-base .pe-abas button span { display: inline; }
+.pe-base .pe-novo { color: var(--accent); }
+.pe-base .pe-novo svg { stroke-width: 2.2; }
+/* humores: os 7 inteiros, sem pílula cortada na beirada */
+.pe-humor { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; overflow: visible; margin: 0 -2px; padding: 8px 2px 6px; }
+.pe-chip { height: auto; min-width: 0; flex-direction: column; justify-content: center; gap: 3px; padding: 6px 0 5px; border-radius: 14px; border-color: transparent; font-size: 11px; font-weight: 600; color: var(--muted); }
+.pe-chip .pe-chip-e { font-size: 20px; }
+.pe-convite { width: 100%; display: flex; align-items: center; gap: 12px; margin: 6px 0 2px; padding: 10px 12px; border-radius: 16px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.pe-convite:active { opacity: .75; }
+.pe-convite .pe-criar-ic { flex: none; width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.pe-convite .pe-criar-ic svg { width: 20px; height: 20px; }
+.pe-convite b, .pe-convite small { display: block; }
+.pe-convite b { font-size: 14px; } .pe-convite small { font-size: 12px; color: var(--muted); margin-top: 1px; }
+/* tom de pele */
+.pe-grade .tem-tom { position: relative; }
+.pe-grade .tem-tom::after { content: ""; position: absolute; right: 5px; bottom: 5px; border: 3px solid transparent; border-right-color: color-mix(in srgb, var(--muted) 60%, transparent); border-bottom-color: color-mix(in srgb, var(--muted) 60%, transparent); }
+.pe-menu.pe-tons { bottom: auto; transform: none; min-width: 0; max-width: none; grid-auto-flow: column; padding: 4px; gap: 0; animation: peFundo .12s ease-out; }
+.pe-menu.pe-tons button { width: 44px; min-height: 44px; padding: 0; justify-content: center; font-size: 27px; line-height: 1; }
+
+/* Gavetinha da gravação */
+.composer.gaveta { display: block; transition: transform .22s cubic-bezier(.2, .8, .2, 1), opacity .22s; }
+.composer.gaveta .gravacao { display: grid; gap: 0; height: auto; padding: 0 10px 8px; border-radius: 22px; background: var(--panel-2); border-color: var(--line); touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; animation: gravGaveta .22s cubic-bezier(.2, .8, .2, 1); }
+.grav-l1 { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
+.grav-l2, .grav-alca { display: none; }
+.composer.gaveta .grav-alca { display: block; width: 34px; height: 4px; margin: 7px auto 2px; border-radius: 99px; background: color-mix(in srgb, var(--muted) 50%, transparent); }
+.composer.gaveta .grav-l1 { height: 44px; padding: 0 4px; gap: 10px; }
+.composer.gaveta .grav-onda { height: 32px; color: var(--text); }
+.composer.gaveta .grav-rec { padding: 0; }
+.composer.gaveta .gravacao[data-modo="pausado"] .grav-rec { order: 3; }
+.composer.gaveta .gravacao[data-modo="pausado"] .ponto { display: none; }
+.composer.gaveta .tempo { min-width: 40px; text-align: right; font-size: 16px; }
+.composer.gaveta .grav-ouvir { background: none; color: var(--text); width: 40px; height: 40px; }
+.composer.gaveta .grav-l2 { display: grid; grid-template-columns: 48px 1fr 48px 1fr 48px; align-items: center; height: 50px; }
+.composer.gaveta .grav-lixo { grid-column: 1; width: 48px; height: 48px; color: var(--muted); }
+.composer.gaveta .grav-pausa { grid-column: 3; grid-row: 1; width: 46px; height: 46px; justify-self: center; background: none; border: 2px solid #ff4d5e; color: #ff4d5e; }
+.composer.gaveta .grav-aviso { display: none; }
+.composer.gaveta .arrastando .grav-aviso { display: block; grid-column: 2 / 5; grid-row: 1; text-align: center; font-size: 13.5px; font-weight: 600; color: var(--muted); }
+.composer.gaveta .arrastando .grav-pausa { visibility: hidden; }
+.composer.gaveta .gravacao.sai { border-color: #ff4d5e; }
+.composer.gaveta .gravacao.sai .grav-aviso, .composer.gaveta .gravacao.sai .grav-lixo { color: #ff4d5e; }
+.composer.gaveta .btn-enviar { position: absolute; right: 10px; bottom: 9px; }
+@keyframes gravGaveta { from { transform: translateY(26px); opacity: .3; } }
+/* localização em tempo real encerrada */
+.lv-cartao .lc-acoes button { white-space: nowrap; }
+.lv-cartao.sem-sinal .lv-pulso { background: #d98a00 !important; }
+.lv-cartao.sem-sinal .lv-pulso::after { display: none; }
+.lv-cartao.sem-sinal .lc-tx span { color: #c97f00; }
+=======
 /* ---------- Anexar, menu da conversa e Pix organizados (22/12/2026) ---------- */
 .op-lista { border: 1px solid var(--line); border-radius: 18px; overflow: hidden; background: color-mix(in srgb, var(--muted) 5%, transparent); }
 .op-lin, .op-lin.ax-op { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 54px; padding: 8px 14px; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }

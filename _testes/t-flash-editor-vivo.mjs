@@ -100,7 +100,7 @@ ok(await p.locator(".story-visor").count() === 1, "flash do Bruno aberto pela fo
 await p.locator(".story-mencoes").tap(); await p.waitForTimeout(1200);
 await p.screenshot({ path: "saida/ev-lista-perfil.png" });
 await p.locator("#folhaLista.aberta .linha").filter({ hasText: "Daniel" }).first().tap(); await p.waitForTimeout(2500);
-ok(await p.locator(".story-visor").count() === 0 && (await p.locator("#tPerfilPublico").textContent()).includes("Daniel"), "o perfil da Dani abre na mesma página");
+ok(await p.locator(".story-visor").count() === 0 && (await p.locator("#ppCabecalho .pf-nome").textContent()).includes("Daniel"), "o perfil da Dani abre na mesma página");
 await p.goBack(); await p.waitForTimeout(1500);
 ok(await p.locator(".story-visor").count() === 1, "voltar fecha o perfil e reabre o flash");
 await p.screenshot({ path: "saida/ev-volta-perfil.png" });

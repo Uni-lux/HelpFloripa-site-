@@ -9,13 +9,13 @@
 import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede } from "./rede.js?v=222";
 import { confirmarHF } from "./confirmar.js?v=14";
 import { ligar } from "./chamadas.js?v=36";
-import { criarMapa, buscarRota, linkNavegar } from "./mapa-vivo.js?v=2";
+import { criarMapa, buscarRota, linkNavegar } from "./mapa-vivo.js?v=3";
 import {
   SERVICOS, VEICULOS, MODALIDADES, TAMANHOS, ATIVAS, NOMES_ETAPA, CNH,
   textoStatus, passo, expirada, distanciaKm, kmPelaRua, minutosAte, geohash, vizinhos, noBrasil, reais, textoKm, textoMin,
   normalizarPlaca, placaOk, formatarPlaca, cnhServe, fazCorrida, notaPedido
 } from "./corridas-base.js?v=1";
-import { h, ic, icExtra, veicIcone, botao, ms, hora, dataCurta, textoVeiculo, avatar, avisarSom, garantirConversa, irPara, abrirTela, lerEnderecos, comEnderecos, acaoCorrida } from "./entregas-comum.js?v=24";
+import { h, ic, icExtra, veicIcone, botao, ms, hora, dataCurta, textoVeiculo, avatar, avisarSom, garantirConversa, irPara, abrirTela, lerEnderecos, comEnderecos, acaoCorrida } from "./entregas-comum.js?v=25";
 import { EM_BREVE, pararComEmBreve } from "./em-breve.js?v=4";
 if (EM_BREVE.corridas) await pararComEmBreve("Seja entregador", "Pedir corrida e enviar entregas pelo Help Floripa chega na próxima atualização.");
 

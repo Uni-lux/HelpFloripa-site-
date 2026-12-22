@@ -4291,6 +4291,19 @@ chat da equipe).
   anterior (evento `cancel`). `androidx.activity` declarada no build.gradle (sem isso compila contra uma versão velha). Testes
   `t-escolha-midia.mjs` (partes diario | flash | chat | antigo | navegador, dá para rodar juntas) e `EscolhaMidiaTest.java`
   (`./gradlew testDebugUnitTest`). Não testado num celular.
+- **Áudio, emojis, localização e perfil pelo chat; Notas como ferramenta (22/12/2026, prints do dono, PR depois do #351, sem regra nem função nova; APK
+  novo + site):** **Áudio:** travado/pausado = gavetinha de 2 linhas (`.composer.gaveta`); arrastar para baixo ou para a esquerda e soltar descarta; voltar do
+  celular pergunta. No app grava pelo celular (`GravadorPlugin.java` + `gravador-nativo.js`, mesma "cara" do MediaRecorder; .m4a; cada pausa fecha um pedaço
+  e no fim junta; `GravacaoServico` segura o microfone com a tela apagada); falhou = grava pela página. **Localização ao vivo:** no app quem manda é o
+  `LocalVivoServico.java` (plugin `LocalVivo`; continua com a tela apagada, notificação com "Parar"; item com `nativo: true` em `hf-local-vivo-<uid>`, a
+  página volta a mandar se o serviço caiu); cartão diz "Encerrado às", "Sem sinal há N min" (3 min sem posição) e não oferece "Ver ao vivo" depois do fim.
+  **Perfil pelo chat** (`usuarios.html?perfil=`): `html.hf-outro-perfil` esconde o seu até o da outra pessoa abrir; vindo do site, fechar = `history.back()`.
+  **Painel de emojis:** altura do teclado (`hf-altura-teclado`), grande = 62% da tela, rolar não aumenta; categorias em cima, `.pe-base` embaixo (lupa, abas,
+  apagar/`#peNovo`); segurar = tom de pele (`hf-emoji-tom`). **Notas:** visões Notas | Tarefas | Agenda (`.nt-visoes`, `?ver=tarefas|agenda`), assistente do
+  dia (`pintarPainel`), tarefa com dia próprio ("14/11", `diaDaLinha`), selecionar várias (segurar), menu `#ntMenu` (ordem, lista/grade, pastas, arquivo,
+  lixeira, baixar tudo), editor com desfazer/refazer, Organizar (`ORGANIZAR`, regras no aparelho, não é IA) e versões anteriores (`-versoes`, só neste
+  aparelho). Painel de emojis e Notas em NATIVO não foram feitos (duas telas para a mesma coisa; nada a ganhar em velocidade). Testes `t-chat-gaveta.mjs`
+  (audio | nativo | painel | perfil | vivo) e `t-notas-pro.mjs`. Nada testado num celular.
 - **Notas, Suporte e cartão da ligação (22/12/2026, prints do dono, PR depois do #347, sem regra nem função nova; só site):** cartão da ligação SEM
   ✓/✓✓ (na conversa e na lista): o "entregue" só chega com notificação de mensagem e a ligação não manda essa. Suporte com a ponte
   (`icone-192.png`; `logo.png` antiga saiu do site, fica só `email-logo.png` nos e-mails). **Notas:** campo cortado (altura medida fora da
@@ -4387,10 +4400,10 @@ chat da equipe).
   opção de gaveta faziam a ação duas vezes (`umaVez`). (4) Bloquear/Restringir sem internet não respondiam (`semEsperar`; o bloqueio vale já no
   aparelho). (5) Bloqueada ou solicitação não aceita: o ⋮ não oferece Pix, respostas rápidas nem avaliação (`semEscrever`). (6) Classificação feita
   em outro aparelho aparece ao voltar para a tela (`relerClassificacao`, com a conferência de 10 min do negócio). Teste `t-varredura-chat.mjs` (1 a 4).
-- **ONDE PARAMOS (22/12/2026, leia primeiro):** PRs até o #351 mesclados; o #352 (foto de perfil com opções + 5 varreduras do Mensagens) espera ele mesclar. O APK da
-  15ª varredura (a ponte site–app) ainda não tem resultado de teste no celular. **Próximos itens nativos, um PR cada e varredura depois:** 1) receber "Compartilhar" de outros apps (fotos/links → Diário ou
-  Mensagens); 2) gravar áudio do chat sem cortar quando a tela apaga. **Depende dele:** segredos do TURN (`TURN_LIGADO`), registrar o app
-  no App Check quando estiver na Play (`APP_CHECK_APP`), declarações dos serviços phoneCall/microfone/câmera no Play Console e o teste no
+- **ONDE PARAMOS (22/12/2026, leia primeiro):** PRs até o #351 e o #353 (áudio, emojis, localização, perfil e Notas) mesclados; o #352 (foto de perfil com opções + 5 varreduras do Mensagens) espera ele mesclar. O APK da
+  15ª varredura (a ponte site–app) ainda não tem resultado de teste no celular. **Próximos itens nativos, um PR cada e varredura depois:** receber "Compartilhar" de outros apps (fotos/links → Diário ou
+  Mensagens). **Depende dele:** segredos do TURN (`TURN_LIGADO`), registrar o app
+  no App Check quando estiver na Play (`APP_CHECK_APP`), declarações dos serviços phoneCall/microfone/câmera/localização no Play Console e o teste no
   celular (ainda sem resultado das ligações dos PRs #339 a #341 nem do seletor de fotos). As notas de 20/12 abaixo são mais antigas.
 **PARA O PRÓXIMO CHAT (20/12/2026, fim do chat):** PR #315 (teclado, "lida" verde, gravação de áudio) mesclado; PR #316
 (login "Help Floripa" + links para os atalhos do Google) aberto. **Próximo (uma coisa de cada vez, pedido dele): aba Chamadas**
