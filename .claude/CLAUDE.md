@@ -4073,15 +4073,15 @@ chat da equipe).
   Pages não deixa; Cloudflare Pages), App Check "exigir", estorno pela API. Comissão: já decidido, vale o site (sem comissão).
   Atenção: aspas dentro de texto com aspas quebram o módulo e o `node --check` não pega (conferir com acorn). Testes
   `t-pagamento-dobro` (32), `t-pagamento-painel`, `t-aval-pedidos`, `t-storage-lento`, `t-sair-limpa`, `t-appcheck-limite`.
-**PARA O PRÓXIMO CHAT (20/12/2026, fim do chat):** PR #315 (teclado, "lida" verde, gravação de áudio) mesclado; PR #316
-(login "Help Floripa" + links para os atalhos do Google) aberto. **Próximo (uma coisa de cada vez, pedido dele): aba Chamadas**
-(mensagens-app.js). Causas: `renderizarChamadas` grava `gravarCfgCham({ visto: Date.now() })` a CADA desenho (tocar em
-"Perdidas" zera os números) e o `visto` só existe no aparelho (`hf-chamadas-<uid>`: app novo/outro celular = todas as perdidas
-antigas contam como novas). Correção já pensada (não commitada, refazer): `NOVA_MAX_MS` 3 dias e `vistoChamadas()` = maior entre
-o do aparelho e `agora − 3 dias`; `vistoVisita` congelado ao ENTRAR na aba (zerado no `trocarModo`), e só então
-`marcarChamadasVistas()` (aparelho + `usuarios.chamadasVisto`, sem regra nova: usuarios é livre para o dono); `perdidasNovas` e
-`renderizarChamadas` usam `vistoVisita`; no `daConta` da conta, `chamadasVisto` maior que o do aparelho entra no aparelho.
-Teste novo: perdida de 2 semanas não conta, filtro Perdidas não zera, outro aparelho já vem visto.
+- **Aba Chamadas: perdidas novas de verdade (22/12/2026, PR depois do #326, sem regra nova):** "já vi" = o mais recente entre o
+  aparelho (`hf-chamadas-<uid>`.visto) e a conta (`usuarios.chamadasVisto`), guardando a hora da ligação (servidor); perdida com mais de 3
+  dias não é nova (`NOVA_MAX_MS`). `vistoVisita` congelado ao entrar na aba: filtro e busca não apagam os números, somem na próxima
+  visita; só marca visto com a tela à mostra. O número da aba agora aparece sem abri-la (`conferirPerdidas`: recebidas depois do
+  "já vi", índice para + criadoEm; 1 leitura sem novidade; ao carregar, ao voltar à tela e no fim de uma ligação, máx. 1×/min).
+  Teste `t-chamadas-novas.mjs` (13).
+- **App Check (print dele, 21/12/2026, ainda NÃO exigir):** Firestore 100%, Authentication 99%, Storage 75% verificados. Sem a prova
+  hoje: ligação nativa do app (falta Play Integrity), horaCerta (SDK do navegador no servidor) e função `entrar` (REST do Auth). Resolver isso e achar
+  a origem dos 25% do Storage antes de exigir; combinado fazer junto da etapa do app.
 **ONDE PARAMOS (19/12/2026, depois do PR #308):** PRs #305 (entrar com @usuário ou celular), #306 (páginas
 guardadas no aparelho pelo `app-versoes.json`), #307 (mensagens baixadas em segundo plano) e #308 (menu/Configurações sem
 internet + "Armazenamento e dados") mesclados. **Falta ele:** conferir no celular (Armazenamento e dados = "Tudo guardado
