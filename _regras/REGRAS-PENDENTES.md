@@ -8,8 +8,8 @@ funções são `perfil`, `negocios`, `pedidos`, `planos`, `moderacao`, `avaliaco
 `verificacao`, `corrida`, `roubos` e `horaCerta`. Assim o arquivo cabe com folga no limite de 256.000 bytes compilados.
 
 ## Ainda aberto (varredura de 22/12/2026: um item por vez, um PR por item)
-- [x] 1. Conversa do chat: resumo, hora, assunto, mensagem fixada, edição e reações (feito, **falta publicar**)
-- [ ] 2. Conversas de serviço (Help, pets)
+- [x] 1. Conversa do chat: resumo, hora, assunto, mensagem fixada, edição e reações (**publicado em 22/12/2026**)
+- [x] 2. Help e pets: conversas de serviço, quem vê e quem ajuda, dados do pet (feito, **falta publicar**)
 - [ ] 3. Contador do limite diário (precisa mudar o site antes da regra; inclui o resumo da conversa)
 - [ ] 4. Ligações
 - [ ] 5. Comunidade: data e fotos

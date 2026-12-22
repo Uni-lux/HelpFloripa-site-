@@ -4420,7 +4420,7 @@ chat da equipe).
   por vez (as outras entram ao rolar), número de não lidas só das 40 mais recentes, redesenho juntado (`pedirLista`). Na rede o Mensagens carrega logo depois do
   Diário (antes vinha a Comunidade). Também: "Nenhuma conversa ainda" aparecia antes de o servidor responder em aparelho sem cópia; Chamadas sem resposta
   diz "Não deu para carregar". Teste `t-abrir-rapido.mjs`. Emulador muito usado fica lento e dá falha falsa (t-chat-bugs3 8): reiniciar.
-- **Varredura das regras, item 1 (22/12/2026, PR #359, MUDA REGRAS — não publicadas; 9 partes, 1299 testes):** pedido dele: "um de cada,
+- **Varredura das regras, item 1 (22/12/2026, PR #359, regras PUBLICADAS por ele em 22/12/2026; 9 partes, 1299 testes):** pedido dele: "um de cada,
   com análise bem detalhada" → um item por PR, na ordem de `_regras/REGRAS-PENDENTES.md` (8 itens provados no emulador; **não escrever os furos abertos em
   arquivo do repositório, que é público**). Conversa: resumo, `atualizadoEm`, `contexto`, `mensagemFixada` e `falaram` só por quem pode mandar mensagem agora
   (`podeEscrever`: e-mail, sem sanção, solicitação aceita ou pendente sua); hora sempre a do servidor; conversa nova nasce com resumo vazio; marcas só
@@ -4439,6 +4439,12 @@ chat da equipe).
   `criarSeNova` em mensagens-app.js: chamar ANTES de subir arquivo ou gravar algo da conversa). **Botão novo que só abre o chat = usar `soAbrir`.** As vazias antigas não
   aparecem para quem recebe (`semMensagem`); escrever nela vale como aceitar (`aceitaAoEscrever`). Quem recusou via o campo e nada saía: agora "Você recusou esta
   solicitação · Aceitar" (só isto depende da regra nova `pedidoMudaOk`: recusado → aceito por quem recebeu). Teste `t-solic-abrir.mjs`.
+- **Varredura das regras, item 2: Help e pets (22/12/2026, PR depois do #359, MUDA REGRAS e as funções help e horaCerta — não publicadas; 9 partes, 1322 testes):**
+  conversa de serviço (`servicoOk(sv, p, outro)`): fala-se com o DONO do pedido, do pet perdido ou do aviso; no Help, quem pediu também fala com quem ajuda e com os
+  avisados. Help "perto" só para e-mail confirmado e conta sem suspensão; quem foi bloqueado não abre o pedido (na lista por região a regra não consegue conferir:
+  o site esconde com `escondido`). Conta suspensa pede ajuda, mas não aceita ajudar (help.js `aceitar`). **Status novo `expirado`**: a horaCerta encerra o Help aberto há mais de 3 h
+  (`expirarSos`, 10 min de folga); antes o nome e o lugar ficavam abertos. Pet: `perdidoLocal`/`perdidoEm`/`criadoEm` conferidos. Animal encontrado que a moderação removeu
+  não volta nem abre para os outros. "É o meu!" agora chega direto a quem encontrou (ia como solicitação). Próximo: item 3 (contador do limite diário, site antes da regra).
 - **ONDE PARAMOS (22/12/2026, leia primeiro):** PRs até o #357 mesclados; o #358 (solicitação só com mensagem) espera ele mesclar e publicar as regras. O APK da
   15ª varredura (a ponte site–app) ainda não tem resultado de teste no celular. **Próximos itens nativos, um PR cada e varredura depois:** receber "Compartilhar" de outros apps (fotos/links → Diário ou
   Mensagens). **Depende dele:** segredos do TURN (`TURN_LIGADO`), registrar o app

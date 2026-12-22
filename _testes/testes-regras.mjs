@@ -1452,8 +1452,8 @@ await t("conversa: assunto Saúde e Comunidade", () => assertSucceeds(setDoc(doc
     await setDoc(doc(db, "relacoes", "sseg_sa"), { tipo: "seguir", seguidorId: "sseg", alvoId: "sa", criadoEm: serverTimestamp() });
     await setDoc(doc(db, "vinculos", "sa_svin"), { participantes: ["sa", "svin"], de: "sa", para: "svin", tipoDe: "amigo", tipoPara: "amigo", status: "aceito" });
     await setDoc(doc(db, "corridas", "corr1"), { clienteId: "sa", entregadorId: "smot", status: "aceita" });
-    await setDoc(doc(db, "sos", "sos1"), { uid: "ssos", status: "aberto", ajudanteId: "" });
-    await setDoc(doc(db, "pets", "pet1"), { donoId: "spet", status: "perdido" });
+    await setDoc(doc(db, "sos", "sos1"), { uid: "ssos", status: "aberto", ajudanteId: "", publico: true });
+    await setDoc(doc(db, "pets", "pet1"), { donoId: "spet", status: "perdido", visivel: true });
     await setDoc(doc(db, "pets", "pet2"), { donoId: "spet2", status: "em_casa" });
   });
   await t("solicitação: desconhecido sem pedido é recusado (padrão: quem eu sigo)", () => assertFails(nova("sa", "sb")));
@@ -1830,6 +1830,50 @@ if (!SEM_CORRIDAS) {
   await t("achado: outra pessoa não encerra", () => assertFails(updateDoc(doc(ctx("sa"), "pets_achados", "a1"), { status: "devolvido", atualizadoEm: serverTimestamp() })));
   await t("achado: quem achou marca devolvido", () => assertSucceeds(updateDoc(doc(ctx("sc"), "pets_achados", "a1"), { status: "devolvido", atualizadoEm: serverTimestamp() })));
   await t("achado: recusa local fora do Brasil", () => assertFails(setDoc(doc(ctx("sc"), "pets_achados", "a9"), achado({ local: { lat: 48.85, lng: 2.35, nome: "Paris" } }))));
+  // ---------- varredura de 22/12/2026, item 2: Help e pets ----------
+  await semRegras(async (db) => {
+    const S = Timestamp.now();
+    await setDoc(doc(db, "sos/hMeu"), { uid: "hmau", tipo: "saude", status: "aberto", publico: true, ajudanteId: "", avisados: [], criadoEm: S });
+    await setDoc(doc(db, "sos/hPriv"), { uid: "hvit", tipo: "saude", status: "aberto", publico: false, ajudanteId: "", avisados: ["hami"], criadoEm: S });
+    await setDoc(doc(db, "sos/hPub"), { uid: "hvit", tipo: "saude", status: "atendido", publico: true, ajudanteId: "haju", avisados: ["hami"], criadoEm: S });
+    await setDoc(doc(db, "sos/hFim"), { uid: "hvit", tipo: "saude", status: "expirado", publico: true, ajudanteId: "", avisados: ["hami"], criadoEm: S });
+    await setDoc(doc(db, "pets/hPet"), { donoId: "hmau", nome: "Rex", status: "perdido", visivel: true });
+    await setDoc(doc(db, "pets/hPet2"), { donoId: "hvit", nome: "Bob", status: "perdido", visivel: true });
+    await setDoc(doc(db, "pets_achados/hAch"), { autorId: "hmau", status: "ativo" });
+    await setDoc(doc(db, "pets_achados/hAch2"), { autorId: "hvit", status: "ativo" });
+    await setDoc(doc(db, "pets_achados/hRem"), { autorId: "hmau", status: "removido", microchip: "999" });
+    await setDoc(doc(db, "sancoes/hban"), { tipo: "banimento" });
+    await setDoc(doc(db, "bloqueios/hvit_hblo"), { bloqueadorId: "hvit", bloqueadoId: "hblo" });
+  });
+  const abre = (de, para, tipo, id) => { const ps = [de, para].sort(); return setDoc(doc(ctx(de), "conversas", ps.join("_")), { participantes: ps, ultimaMensagem: "", atualizadoEm: serverTimestamp(), servico: { tipo, id } }); };
+  await t("serviço: o próprio Help não abre conversa com qualquer pessoa", () => assertFails(abre("hmau", "hvit", "sos", "hMeu")));
+  await t("serviço: o próprio pet perdido também não", () => assertFails(abre("hmau", "hvit", "pet", "hPet")));
+  await t("serviço: o próprio aviso de animal encontrado também não", () => assertFails(abre("hmau", "hvit", "achado", "hAch")));
+  await t("serviço: Help só da rede não abre para quem não foi avisado", () => assertFails(abre("hmau", "hvit", "sos", "hPriv")));
+  await t("serviço: Help encerrado não abre", () => assertFails(abre("hami", "hvit", "sos", "hFim")));
+  await t("serviço: quem foi avisado fala com quem pediu", () => assertSucceeds(abre("hami", "hvit", "sos", "hPriv")));
+  await t("serviço: quem pediu fala com quem está ajudando", () => assertSucceeds(abre("hvit", "haju", "sos", "hPub")));
+  await t("serviço: quem está perto fala com quem pediu", () => assertSucceeds(abre("hper", "hvit", "sos", "hPub")));
+  await t("serviço: quem viu o pet fala com o tutor", () => assertSucceeds(abre("hx1", "hvit", "pet", "hPet2")));
+  await t("serviço: o tutor fala com quem encontrou", () => assertSucceeds(abre("hx2", "hvit", "achado", "hAch2")));
+  await t("sos perto: conta banida não abre nem lista", async () => { await assertFails(getDoc(doc(ctx("hban"), "sos/hPub"))); await assertFails(getDocs(query(collection(ctx("hban"), "sos"), where("publico", "==", true), where("status", "in", ["aberto", "atendido"]), where("geo4", "in", ["6gj7"])))); });
+  await t("sos perto: conta sem e-mail confirmado não abre", () => assertFails(getDoc(doc(ctx("hsem", false), "sos/hPub"))));
+  await t("sos perto: quem a pessoa bloqueou não abre", () => assertFails(getDoc(doc(ctx("hblo"), "sos/hPub"))));
+  await t("sos perto: conta normal continua abrindo", () => assertSucceeds(getDoc(doc(ctx("hper"), "sos/hPub"))));
+  await t("sos expirado: quem está perto não lê; quem pediu e o Social leem", async () => { await assertFails(getDoc(doc(ctx("hper"), "sos/hFim"))); await assertSucceeds(getDoc(doc(ctx("hvit"), "sos/hFim"))); await assertSucceeds(getDoc(doc(ctx("hami"), "sos/hFim"))); });
+  await t("pet: 'onde sumiu' com campo a mais é recusado", () => assertFails(setDoc(doc(ctx("sa"), "pets", "pt7"), pet({ perdidoLocal: { lat: -27.5, lng: -48.5, nome: "x", extra: "y" } }))));
+  await t("pet: 'onde sumiu' com texto gigante é recusado", () => assertFails(setDoc(doc(ctx("sa"), "pets", "pt7"), pet({ perdidoLocal: { lat: -27.5, lng: -48.5, nome: "x".repeat(5000) } }))));
+  await t("pet: 'perdido em' como texto é recusado", () => assertFails(setDoc(doc(ctx("sa"), "pets", "pt7"), pet({ perdidoEm: "ontem" }))));
+  await t("pet: data de cadastro inventada é recusada", () => assertFails(setDoc(doc(ctx("sa"), "pets", "pt7"), pet({ criadoEm: antigo }))));
+  await t("pet: editar perdido, como o site grava", async () => { const r = doc(ctx("sa"), "pets", "pt1"), a = (await getDoc(r)).data(); await assertSucceeds(setDoc(r, { ...a, sinais: "coleira azul", atualizadoEm: serverTimestamp() })); });
+  await t("achado: removido pela moderação não volta", () => assertFails(updateDoc(doc(ctx("hmau"), "pets_achados/hRem"), { status: "ativo", atualizadoEm: serverTimestamp() })));
+  await t("achado: removido, outra pessoa não abre; quem publicou abre", async () => { await assertFails(getDoc(doc(ctx("sa"), "pets_achados/hRem"))); await assertSucceeds(getDoc(doc(ctx("hmau"), "pets_achados/hRem"))); });
+  await t("achado: buscas do site continuam (região, microchip novo e o antigo)", async () => {
+    const c = collection(ctx("sa"), "pets_achados");
+    await assertSucceeds(getDocs(query(c, where("status", "==", "ativo"), where("geo4", "in", ["6gj7"]))));
+    await assertSucceeds(getDocs(query(c, where("status", "==", "ativo"), where("microchip", "==", "985112003456789"))));
+    await assertSucceeds(getDocs(query(c, where("microchip", "==", "985112003456789"))));
+  });
 }
 
 // ===================== Veículos: carro/moto da pessoa, índice de venda com o hash da placa (gravados pelo servidor) =====================

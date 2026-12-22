@@ -5,7 +5,7 @@
 // =====================================================
 import { C, D, $, h, ms, toast, PAPEIS, vendoAgora, pode, registrar, garantirNegocios, garantirTodasPessoas, carregarPessoas } from "./admin-base.js?v=52";
 import * as S from "./admin-secoes.js?v=143";
-import { seguranca } from "./admin-seguranca.js?v=29";
+import { seguranca } from "./admin-seguranca.js?v=30";
 import { previa, tocarSom } from "./admin-chat.js?v=88";
 import { meusCanais, silenciado, canalPorId, convCanal } from "./equipe-canais.js?v=2";
 

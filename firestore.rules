@@ -1061,19 +1061,28 @@ service cloud.firestore {
       function servicoCorrida(cr, p) {
         return [cr.clienteId, cr.get('entregadorId', ''), cr.get('destinatarioId', ''), cr.get('pagadorId', '')].hasAll(p);
       }
-      function servicoOk(sv, p) {
+      function servicoOk(sv, p, outro) {
         return sv is map && sv.keys().hasOnly(['tipo', 'id']) && sv.id is string && sv.id.size() <= 64
             && (sv.tipo == 'corrida'
                   ? servicoCorrida(get(/databases/$(database)/documents/corridas/$(sv.id)).data, p)
               : sv.tipo == 'sos'
-                  ? get(/databases/$(database)/documents/sos/$(sv.id)).data.uid in p
-                    && get(/databases/$(database)/documents/sos/$(sv.id)).data.status in ['aberto', 'atendido']
+                  ? servicoSos(get(/databases/$(database)/documents/sos/$(sv.id)).data, outro)
               : sv.tipo == 'pet'
-                  ? get(/databases/$(database)/documents/pets/$(sv.id)).data.donoId in p
-                    && get(/databases/$(database)/documents/pets/$(sv.id)).data.status == 'perdido'
+                  ? servicoPet(get(/databases/$(database)/documents/pets/$(sv.id)).data, outro)
               : sv.tipo == 'achado'
-                  && get(/databases/$(database)/documents/pets_achados/$(sv.id)).data.autorId in p
+                  && get(/databases/$(database)/documents/pets_achados/$(sv.id)).data.autorId == outro
                   && get(/databases/$(database)/documents/pets_achados/$(sv.id)).data.status == 'ativo');
+      }
+      // Quem abre fala com o DONO do pedido, do pet ou do aviso ("outro"), não com qualquer pessoa usando o próprio
+      // (22/12/2026). No Help, quem pediu também fala com quem está ajudando e com quem avisou.
+      function servicoSos(s, outro) {
+        return s.status in ['aberto', 'atendido']
+            && (s.uid == outro
+                  ? (s.get('publico', false) == true || request.auth.uid in s.get('avisados', []) || s.get('ajudanteId', '') == request.auth.uid)
+                  : s.uid == request.auth.uid && (s.get('ajudanteId', '') == outro || outro in s.get('avisados', [])));
+      }
+      function servicoPet(pet, outro) {
+        return pet.donoId == outro && pet.status == 'perdido' && pet.get('visivel', false) == true;
       }
       function acessoNova() {
         let d = request.resource.data;
@@ -1085,7 +1094,7 @@ service cloud.firestore {
         let vin = /databases/$(database)/documents/vinculos/$(conversaId);
         let p = d.get('pedido', null);
         return ('servico' in d)
-             ? (p == null && servicoOk(d.servico, d.participantes))
+             ? (p == null && servicoOk(d.servico, d.participantes, outro))
              : p == null
                ? (modo == 'todos'
                   || exists(/databases/$(database)/documents/relacoes/$(outro + '_' + request.auth.uid))
@@ -1276,6 +1285,8 @@ service cloud.firestore {
         function sosCartaoOk(ct) {
           let s = get(/databases/$(database)/documents/sos/$(ct.get('id', '-'))).data;
           return ct.keys().hasOnly(['tipo', 'id', 'sosTipo', 'nome', 'acao']) && idCartao(ct.id)
+              // pedido em andamento (o já encerrado não vira alarme de novo)
+              && s.status in ['aberto', 'atendido']
               && ct.get('sosTipo', '') == s.tipo && valorTextoAte(ct.get('nome', ''), 80)
               && (ct.get('acao', '') == 'ajudando'
                     ? s.get('ajudanteId', '') == request.auth.uid && s.uid == outroDaConversa()
@@ -3165,8 +3176,14 @@ service cloud.firestore {
     match /sos/{id} {
       function d() { return request.resource.data; }
       // Quem está perto só lê enquanto o pedido está aberto (depois de resolvido, o lugar e o nome não ficam expostos).
-      allow get, list: if logado() && ((resource.data.publico == true && resource.data.status in ['aberto', 'atendido']) || resource.data.uid == request.auth.uid
-                    || resource.data.ajudanteId == request.auth.uid || request.auth.uid in resource.data.avisados || podeModerar());
+      // "Perto" pede e-mail confirmado e conta sem suspensão (22/12/2026: conta banida via o nome e o lugar de quem pede
+      // ajuda), e quem a pessoa bloqueou não abre o pedido. A lista por região não consegue conferir bloqueio: o site esconde.
+      function daRede() {
+        return resource.data.uid == request.auth.uid || resource.data.ajudanteId == request.auth.uid || request.auth.uid in resource.data.avisados;
+      }
+      function perto() { return resource.data.publico == true && resource.data.status in ['aberto', 'atendido'] && emailOk(); }
+      allow get: if logado() && (daRede() || (perto() && !bloqueioEntre(request.auth.uid, resource.data.uid)) || podeModerar());
+      allow list: if logado() && (daRede() || perto() || podeModerar());
       allow update: if logado() && resource.data.uid == request.auth.uid && resource.data.status in ['aberto', 'atendido']
                     && mudou().hasOnly(['lat', 'lng', 'precisao', 'geo4', 'atualizadoEm']) && pontoAlertaOk(d())
                     && d().precisao is number && d().atualizadoEm == request.time;
@@ -3237,12 +3254,19 @@ service cloud.firestore {
                     && petOk(d())
                     && d().status in ['casa', 'perdido'] && d().visivel is bool
                     && d().get('geo4', '').matches('^([0-9a-z]{4})?$')
+                    // onde sumiu (só ponto e nome curto), quando, e datas do servidor (22/12/2026: aceitavam qualquer coisa)
+                    && geoOk(d().get('geo', null)) && dataOuNulo('perdidoEm')
+                    && (d().get('perdidoLocal', null) == null || (geoOk({ 'lat': d().perdidoLocal.lat, 'lng': d().perdidoLocal.lng })
+                        && d().perdidoLocal.keys().hasOnly(['lat', 'lng', 'nome']) && valorTextoAte(d().perdidoLocal.get('nome', ''), 120)))
+                    && (d().criadoEm == request.time || (resource != null && d().criadoEm == resource.data.criadoEm))
                     && d().atualizadoEm == request.time;
       allow delete: if logado() && resource.data.donoId == request.auth.uid;
     }
     match /pets_achados/{id} {
       function d() { return request.resource.data; }
-      allow get, list: if logado();
+      // Tirado do ar pela moderação: só quem publicou e a moderação abrem.
+      allow get: if logado() && (resource == null || resource.data.status != 'removido' || resource.data.autorId == request.auth.uid || podeModerar());
+      allow list: if logado() && (resource.data.get('status', 'ativo') != 'removido' || resource.data.autorId == request.auth.uid || podeModerar());
       allow create: if logado() && emailOk()
                     && d().keys().hasOnly(['autorId', 'autorNome', 'especie', 'raca', 'cores', 'porte', 'sexo', 'sinais', 'microchip', 'foto', 'local', 'geo4', 'quando', 'status', 'criadoEm', 'atualizadoEm'])
                     && d().autorId == request.auth.uid && valorTextoAte(d().get('autorNome', ''), 80)
@@ -3254,7 +3278,8 @@ service cloud.firestore {
                     && d().quando is timestamp && d().quando <= request.time
                     && d().status == 'ativo' && d().criadoEm == request.time && d().atualizadoEm == request.time;
       allow update: if logado() && mudou().hasOnly(['status', 'atualizadoEm']) && request.resource.data.atualizadoEm == request.time
-                    && ((resource.data.autorId == request.auth.uid && request.resource.data.status in ['ativo', 'devolvido', 'removido'])
+                    // removido não volta (22/12/2026: quem publicou desfazia o que a moderação tirou)
+                    && ((resource.data.autorId == request.auth.uid && emailOk() && resource.data.status != 'removido' && request.resource.data.status in ['ativo', 'devolvido', 'removido'])
                         || (podeModerar() && request.resource.data.status == 'removido'));
       allow delete: if false;
     }
