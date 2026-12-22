@@ -1,7 +1,7 @@
 // =====================================================
 // Entregas e corridas: partes usadas pelas duas telas (quem pede e quem leva).
 // =====================================================
-import { svgIcone } from "./mapa-vivo.js?v=2";
+import { svgIcone } from "./mapa-vivo.js?v=3";
 import { VEICULOS, formatarPlaca } from "./corridas-base.js?v=1";
 import { garantirConversa as criarConversa } from "./conversa-acesso.js?v=2";
 import { chamarFuncao } from "./funcoes.js?v=9";

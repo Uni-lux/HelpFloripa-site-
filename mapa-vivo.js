@@ -79,6 +79,7 @@ export async function criarMapa(alvo, { centro = { lat: -27.5954, lng: -48.548 }
   const marcas = new Map();
   let rota = null, rotaFundo = null;
 
+  let ro = null;
   const api = {
     L, map,
     // Marcador com nome (cria ou move).
@@ -142,10 +143,15 @@ export async function criarMapa(alvo, { centro = { lat: -27.5954, lng: -48.548 }
     },
     tirarRadar() { if (api._radar) map.removeLayer(api._radar); api._radar = null; },
     ajustar() { map.invalidateSize(); },
-    destruir() { obs.disconnect(); map.remove(); }
+    destruir() {
+      obs.disconnect(); ro?.disconnect();
+      map._animatingZoom = false; // fechou no meio da animação: o fim dela procurava um mapa que não existe mais (erro)
+      try { map.stop(); } catch {}
+      map.remove();
+    }
   };
   // O mapa muda de tamanho quando o painel de baixo sobe/desce.
-  if ("ResizeObserver" in window) new ResizeObserver(() => map.invalidateSize()).observe(alvo);
+  if ("ResizeObserver" in window) { ro = new ResizeObserver(() => map.invalidateSize()); ro.observe(alvo); }
   return api;
 }
 

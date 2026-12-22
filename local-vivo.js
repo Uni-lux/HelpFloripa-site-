@@ -17,7 +17,13 @@ function guardar(uid, lista) {
 export const encerrado = (d, agora = Date.now()) => !d || d.parado === true || ms(d.ate) <= agora;
 export function textoRestante(d, agora = Date.now()) {
   const f = ms(d?.ate) - agora;
-  if (encerrado(d, agora)) return "Compartilhamento encerrado";
+  if (encerrado(d, agora)) {
+    const q = d?.parado ? ms(d.atualizadoEm) : ms(d?.ate);
+    return q ? `Encerrado às ${new Date(q).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}` : "Compartilhamento encerrado";
+  }
+  // O aparelho de quem compartilha parou de mandar (app fechado, sem internet): diz a hora em vez de fingir que está ao vivo.
+  const semSinal = Math.floor((agora - ms(d.atualizadoEm)) / 60000);
+  if (ms(d.atualizadoEm) && semSinal >= 3) return `Sem sinal há ${semSinal < 60 ? semSinal + " min" : Math.floor(semSinal / 60) + " h"} · mostra o último lugar`;
   const min = Math.ceil(f / 60000);
   const ate = new Date(ms(d.ate)).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
   return min < 60 ? `Ao vivo · termina em ${min} min` : `Ao vivo · até ${ate}`;
@@ -28,6 +34,25 @@ function lerGps(ms = 12000) {
     navigator.geolocation.getCurrentPosition((p) => ok(p.coords), () => ok(null), { enableHighAccuracy: true, timeout: ms, maximumAge: 10000 });
   });
 }
+// No app do Android quem manda a posição é um serviço do próprio aparelho (LocalVivoServico): continua com a tela apagada
+// e com o app fechado, com uma notificação e o botão "Parar". No navegador (ou no app antigo) é a página, como antes.
+export const temLocalNativo = () => !!nativo();
+const nativo = () => { try { return (window.top?.Capacitor || window.Capacitor)?.Plugins?.LocalVivo || null; } catch { return null; } };
+async function ligarNativo(uid, item) {
+  const pl = nativo(); if (!pl) return false;
+  try { return (await Promise.race([pl.iniciar({ id: item.id, ate: item.ate, uid }), new Promise((ok) => setTimeout(ok, 6000))]))?.ok === true; } catch { return false; }
+}
+// O serviço do app parou (celular reiniciado, permissão tirada)? A página volta a mandar a posição. Encerrado pela
+// notificação: sai da lista do aparelho.
+async function conferirNativo(uid) {
+  const lista = ativosDoAparelho(uid);
+  if (!lista.some((x) => x.nativo)) return;
+  let r = null; try { r = await nativo()?.estado(); } catch {}
+  const rodam = new Set(r?.ids || []), parados = new Set(r?.parados || []);
+  guardar(uid, ativosDoAparelho(uid).filter((x) => !parados.has(x.id)).map((x) => (x.nativo && !rodam.has(x.id) ? { id: x.id, ate: x.ate } : x)));
+}
+const daPagina = (uid) => ativosDoAparelho(uid).filter((x) => !x.nativo);
+
 const pos = (c) => ({ lat: Math.round(c.latitude * 1e5) / 1e5, lng: Math.round(c.longitude * 1e5) / 1e5, precisao: Math.round(c.accuracy || 0), rumo: Number.isFinite(c.heading) ? Math.round(c.heading) : 0 });
 
 // Começa a compartilhar na conversa (minutos: 15, 60 ou 480). Devolve o id do documento.
@@ -52,24 +77,28 @@ export async function compartilharAoVivo(fb, uid, conv, minutos, inicial = null)
     });
     id = ref.id; ateMs = ate.toMillis();
   }
-  guardar(uid, [...ativosDoAparelho(uid).filter((x) => x.id !== id), { id, ate: ateMs }]);
+  const item = { id, ate: ateMs };
+  if (await ligarNativo(uid, item)) item.nativo = true;
+  guardar(uid, [...ativosDoAparelho(uid).filter((x) => x.id !== id), item]);
   continuarCompartilhando(fb, uid);
   return id;
 }
 export async function pararCompartilhar(fb, uid, id) {
   guardar(uid, ativosDoAparelho(uid).filter((x) => x.id !== id));
+  try { nativo()?.parar({ id })?.catch?.(() => {}); } catch {}
   await fb.updateDoc(fb.doc(fb.db, "locais_vivos", id), { parado: true, atualizadoEm: fb.serverTimestamp() });
 }
 
 // Mantém a posição atualizada (a cada 10 s andando ou 15 m, e pelo menos a cada 60 s parado).
 let rodando = false;
-export function continuarCompartilhando(fb, uid) {
-  if (rodando || !ativosDoAparelho(uid).length || !navigator.geolocation) return;
+export async function continuarCompartilhando(fb, uid) {
+  await conferirNativo(uid);
+  if (rodando || !daPagina(uid).length || !navigator.geolocation) return;
   rodando = true;
   const trabalho = () => new Promise((fim) => {
     let ultimo = null, ultimoEm = 0, vigia = null;
     const enviar = async (c, forcar) => {
-      const lista = ativosDoAparelho(uid);
+      const lista = daPagina(uid);
       if (!lista.length) { parar(); return; }
       const p = pos(c);
       const andou = ultimo ? Math.hypot((p.lat - ultimo.lat) * 111000, (p.lng - ultimo.lng) * 111000 * Math.cos(p.lat * Math.PI / 180)) : 999;
@@ -83,10 +112,17 @@ export function continuarCompartilhando(fb, uid) {
     };
     vigia = navigator.geolocation.watchPosition((p) => enviar(p.coords, false), () => {}, { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 });
     const relogio = setInterval(async () => {
-      if (!ativosDoAparelho(uid).length) { parar(); return; }
+      if (!daPagina(uid).length) { parar(); return; }
       const c = await lerGps(8000); if (c) enviar(c, true);
     }, 60000);
-    function parar() { if (vigia != null) navigator.geolocation.clearWatch(vigia); clearInterval(relogio); rodando = false; fim(); }
+    // Outra aba do site está à vista e espera a vez: a escondida passa para ela (o navegador segura o GPS da escondida).
+    const aoEsconder = async () => {
+      if (!document.hidden) return;
+      const q = await navigator.locks?.query?.().catch(() => null);
+      if (document.hidden && q?.pending?.some((l) => l.name === `hf-local-vivo-${uid}`)) { parar(); setTimeout(() => continuarCompartilhando(fb, uid), 1000); }
+    };
+    document.addEventListener("visibilitychange", aoEsconder);
+    function parar() { document.removeEventListener("visibilitychange", aoEsconder); if (vigia != null) navigator.geolocation.clearWatch(vigia); clearInterval(relogio); rodando = false; fim(); }
     // Já manda uma posição ao começar (quem abriu a conversa vê na hora).
     lerGps(8000).then((c) => c && enviar(c, true));
   });

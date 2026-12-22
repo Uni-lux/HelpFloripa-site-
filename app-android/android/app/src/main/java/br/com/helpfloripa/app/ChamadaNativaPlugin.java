@@ -62,6 +62,7 @@ public class ChamadaNativaPlugin extends Plugin {
     @PluginMethod
     public void sair(PluginCall call) {
         final android.content.Context c = getContext().getApplicationContext();
+        LocalVivoServico.tirarTudo();
         if (!LigacaoNativa.disponivel(c) || LigacaoNativa.uid(c).isEmpty()) { Notificador.esquecerListaAntiga(c); call.resolve(); return; }
         final String quem = LigacaoNativa.uid(c);
         new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {

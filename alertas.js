@@ -15,7 +15,7 @@ import {
   ESPECIES, CORES_PET, PORTES, PORTES_ESPECIE, nomePorte, STATUS_PET, rgPet, semelhanca, textoSemelhanca, AVISO_AUTOMATICO, MOSTRAR_A_PARTIR,
   distKm, geohash, vizinhos, RAIOS_ALERTA
 } from "./alertas-base.js?v=2";
-import { h, ic, botao, ms, dataCurta, avatar, lerGps, garantirConversa, irPara, abrirTela, avisarSom } from "./entregas-comum.js?v=24";
+import { h, ic, botao, ms, dataCurta, avatar, lerGps, garantirConversa, irPara, abrirTela, avisarSom } from "./entregas-comum.js?v=25";
 import { iconeEl, iconeSos, iconeEspecie } from "./icones-hf.js?v=4";
 import { cartaoOp, grupoOps } from "./cartoes-op.js?v=2";
 import { abrirCadastroPet } from "./pet-cadastro.js?v=12";
@@ -322,7 +322,7 @@ async function abrirSos(id) {
   const mapaEl = h("div", "al-mapa");
   const info = h("div");
   c.append(mapaEl, info);
-  try { const mv = await import("./mapa-vivo.js?v=2"); mapa = await mv.criarMapa(mapaEl, { zoom: 16 }); } catch { mapaEl.remove(); }
+  try { const mv = await import("./mapa-vivo.js?v=3"); mapa = await mv.criarMapa(mapaEl, { zoom: 16 }); } catch { mapaEl.remove(); }
   const parar = fb.onSnapshot(fb.doc(fb.db, "sos", id), (snap) => {
     if (!snap.exists()) { info.replaceChildren(vazio("Pedido não encontrado.")); return; }
     const s = { id, ...snap.data() };

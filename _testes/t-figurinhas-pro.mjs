@@ -79,7 +79,7 @@ await p.locator(".pe-chip", { hasText: "Valeu" }).tap(); await p.waitForTimeout(
 const valeu = await p.locator(".pe-figs .pe-fig").count();
 ok(valeu >= 2 && valeu < 16, `humor "Valeu" filtra o pacote (${valeu})`);
 await p.locator(".pe-chip", { hasText: "Valeu" }).tap(); await p.waitForTimeout(400);
-await p.locator(".pe-cats .pe-novo").tap();
+await p.locator("#peNovo").tap();
 ok(await p.locator(".pe-menu", { hasText: "Nova figurinha" }).isVisible() && await p.locator(".pe-menu button").count() === 4, "botão + abre o menu Nova figurinha (foto, câmera, importar)");
 await p.locator(".pe-menu button", { hasText: "Cancelar" }).tap();
 
