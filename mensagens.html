@@ -54,7 +54,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="mensagens.css?v=54" />
+  <link rel="stylesheet" href="mensagens.css?v=55" />
   <script type="module" src="firebase.js"></script>
   <script type="module" src="auth-guard.js"></script>
 </head>
@@ -178,6 +178,8 @@
         <button type="button" class="pill" data-filtro="restritas" role="tab" aria-selected="false" id="pillRestritas" hidden>Restritas</button>
         <button type="button" class="pill" data-filtro="arquivadas" role="tab" aria-selected="false" id="pillArquivadas" hidden>Arquivadas</button>
       </div>
+      <!-- Veio do "Compartilhar" de outro app: escolher a conversa -->
+      <div class="faixa-recebido" id="faixaRecebido" role="status" hidden><strong id="frTexto"></strong><button type="button" id="frCancelar">Cancelar</button></div>
       <!-- Suporte Help Floripa (conta oficial): resposta do suporte ou aviso da equipe ainda não aberto -->
       <button type="button" class="faixa-suporte" id="faixaSuporte" hidden>
         <span class="fs-av"><img src="icone-192.png?v=3" alt="" /></span>
@@ -653,6 +655,6 @@
     <img id="visualizadorImg" alt="Imagem da conversa" />
   </div>
 
-  <script type="module" src="mensagens-app.js?v=159"></script>
+  <script type="module" src="mensagens-app.js?v=160"></script>
 </body>
 </html>

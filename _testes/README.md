@@ -44,6 +44,7 @@ Capturas de tela, Excel baixados e logs ficam em `saida/` (fora do git).
 | `t-chat.mjs`, `t-chat2.mjs` | Chat dos usuários: foco ao enviar, cartão de avaliação (cache, Firebase fora do ar), etiqueta do dia. |
 | `t-audio.mjs` | Player de áudio: ondas, pular, 2x, onda guardada. |
 | `t-escolha-midia.mjs` | Seletor de fotos do app: a página avisa quantas cabem (Diário, Flash) e quando precisa dos arquivos (importar figurinha); navegador e app antigo iguais. |
+| `t-compartilhar.mjs` | "Compartilhar" de outros apps (app de mentira): página de escolha, conversa, Diário, Flash e login; as partes `video` e `videosRede` pedem `STORAGE=1`. |
 | `t-atend.mjs` | Dias do atendimento (horário por dia): salvar, recarregar, mudar em outro aparelho. |
 | `t-aval.mjs` | Negócio avalia o cliente pelo cartão do chat, motivo real quando não dá, e cliente com vínculo no Social avaliando o negócio. |
 | `t-etapa4.mjs` | Etapa 4: suporte e avisos nas notificações/sino/Mensagens, conversa aberta pela equipe, denúncia com contexto no painel, atendimento com almoço e data de volta (e a faixa numa conversa pessoal). |

@@ -39,7 +39,7 @@ import "./fotos-suaves.js?v=1"; // fotos entram suaves
 import { formatarTexto, organizarHashtags, hashtagsDe, limparTitulo, partesDoTexto, MAX_TITULO, MAX_TAGS, MAX_TAG_LEN } from "./texto-pub.js?v=3";
 import { modelosDe, layoutDe, desenhoModelo, abrirVisorFotos } from "./pub-modelos.js?v=1";
 import { criarPlayerAudio } from "./audio-ondas.js?v=7";
-import { naMemoria, duracaoVideo, subirVideo, erroVideo, partesDoVideo, MAX_PARTES, PARTE_S, comCapa, quadroDoVideo, capaValida } from "./video-arquivo.js?v=4";
+import { ehVideo as ehVideoArq, naMemoria, duracaoVideo, subirVideo, erroVideo, partesDoVideo, MAX_PARTES, PARTE_S, comCapa, quadroDoVideo, capaValida } from "./video-arquivo.js?v=4";
 import { enviarEmSegundoPlano } from "./envio-fundo.js?v=2";
 import { escolherCapa } from "./capa-video.js?v=1";
 import { limparTexto, ehTrava, AVISO_TRAVA, arquivoPerigoso, AVISO_ARQUIVO } from "./anti-trava.js?v=1";
@@ -1718,7 +1718,7 @@ export async function verRespostasCaixa(item, alvo, aoMudar) {
       acao("chat", "Responder", () => responderNoChat(r.uid, cartaoRespostaCaixa(item.caixa, r, alvo)));
     }
     // Pôr a resposta no seu flash (como no Instagram): pergunta + resposta, sem o nome de quem respondeu.
-    acao("raio", "No flash", () => import("./stories.js?v=199").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
+    acao("raio", "No flash", () => import("./stories.js?v=200").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
     acao("lixo", "Apagar", async () => {
       if (!(await confirmarHF({ titulo: "Apagar esta resposta?", texto: "Ela some da sua caixa de perguntas.", ok: "Apagar", icone: "lixo" }))) return;
       try { await fb.deleteDoc(fb.doc(fb.db, "caixa_respostas", r.id)); todas = todas.filter((x) => x.id !== r.id); pintarNums(); pintarLista(); aoMudar?.(); } catch (e) { toast("Não foi possível apagar: " + erroAmigavel(e)); }
@@ -2548,7 +2548,7 @@ export const linkPublicacao = (post) => `${location.origin}${location.pathname.r
 // Compartilhar: no seu flash (como no Instagram), pelo Mensagens ou o link (outros apps).
 export async function compartilharPublicacao(post) {
   abrirOpcoes("Compartilhar", [
-    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", sub: "Com o crédito e o link para a publicação", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=199").then((m) => m.compartilharNoFlash(post)); } },
+    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", sub: "Com o crédito e o link para a publicação", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=200").then((m) => m.compartilharNoFlash(post)); } },
     { rotulo: "Enviar pelo Mensagens", sub: "Para quem você conversa ou segue", icone: "enviar", fn: () => enviarParaAmigos(post) },
     { rotulo: "Compartilhar link", sub: "WhatsApp, Instagram e outros apps", icone: "compartilhar", fn: () => compartilharLink(post) }
   ]);
@@ -2720,6 +2720,35 @@ export function abrirCompositor({ aoPublicar, inicio = "", texto = "", local = n
   // Vindo da página de uma #hashtag ou de um lugar (Explorar): já começa com a hashtag no texto / o lugar marcado.
   if (texto && !$("pubTexto").value.trim()) { $("pubTexto").value = texto; $("pubTexto").dispatchEvent(new Event("input")); }
   if (local && Number.isFinite(Number(local.lat)) && !pubLocal) { pubLocal = { nome: String(local.nome || "").slice(0, 80), lat: Number(local.lat), lng: Number(local.lng) }; pintarExtras(); }
+}
+// "Compartilhar" de outro app (app do Android, recebido.js): o formulário abre com as fotos, o vídeo ou o texto que vieram.
+export async function abrirCompositorCom({ texto = "", arquivos = [] }, { aoPublicar } = {}) {
+  abrirCompositor({ aoPublicar });
+  if (temConteudo()) {
+    // Havia uma publicação não terminada: nada dela se perde nem se mistura sem a pessoa decidir.
+    const some = !!(pubEnquete || pubCaixa); // enquete e perguntas não cabem num rascunho
+    const nova = await confirmarHF({ titulo: "Você tem uma publicação não terminada",
+      texto: some ? "Para começar com o que você compartilhou, ela será descartada (enquetes e perguntas não ficam em Rascunhos)." : "Ela vai para os Rascunhos e uma nova começa com o que você compartilhou.",
+      ok: some ? "Descartar e começar a nova" : "Começar a nova", cancelar: "Continuar a anterior", icone: "info", cor: "normal" });
+    if (!nova) { toast("O que você compartilhou ficou de fora. Para usar, compartilhe de novo."); return; }
+    if (!some && !(await salvarRascunho())) return;
+    limparPublicacao();
+  }
+  const fotos = arquivos.filter((a) => !ehVideoArq(a)), video = fotos.length ? null : arquivos[0];
+  if (video && !storageFns) await noMaximo(ligarStorage(), 8000);
+  if (video && !storageFns) { toast("O envio de vídeos não respondeu agora. Confira a internet e compartilhe de novo."); return; }
+  mudarTipo(video ? "video" : fotos.length ? "foto" : "texto", { abrir: false });
+  const max = limiteTexto(), t = String(texto || "").trim();
+  if (t) {
+    $("pubTexto").value = t.slice(0, max); $("pubTexto").dispatchEvent(new Event("input"));
+    if (t.length > max) toast(`O texto tem ${t.length} letras: entraram as primeiras ${max}.`);
+  }
+  const sobra = arquivos.length - (fotos.length || (video ? 1 : 0));
+  if (sobra) toast(video ? "Um vídeo por publicação: entrou o primeiro." : "Fotos e vídeo não vão juntos no Diário: entraram as fotos.");
+  if (!arquivos.length) return;
+  const campo = $(video ? "pubArquivoVideo" : "pubArquivoFoto"), dt = new DataTransfer();
+  (video ? [video] : fotos).forEach((a) => dt.items.add(a));
+  campo.files = dt.files; campo.dispatchEvent(new Event("change"));
 }
 // @usuário vira link para o perfil (o @ é procurado em nicknames/ ao clicar).
 // #hashtag: minúsculas, letras/números/_, até 30 (as mesmas das regras). Guardadas sem o # em diario.tags.
