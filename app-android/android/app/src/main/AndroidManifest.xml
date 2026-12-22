@@ -55,6 +55,7 @@
         <activity
             android:name=".ChamadaActivity"
             android:exported="false"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode|density"
             android:theme="@style/AppTheme.Chamada"
             android:launchMode="singleTop"
             android:taskAffinity=""

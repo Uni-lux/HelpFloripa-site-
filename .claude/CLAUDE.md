@@ -4142,6 +4142,10 @@ chat da equipe).
   vez da ligação do chip; `Conexao.ativar` ignora STATE_HOLDING), alto-falante/fone conectado não mexem no som (`rotaDoSom`
   sai com `espera`; vale ao voltar), ligar a câmera não liga a captura e acabar a ligação em espera não desfaz o modo/saída
   do som da ligação do chip (`audioLigacao(false)`).
+- **5ª varredura (22/12/2026, mesmo PR #333):** tela de chamada recebida que veio da escuta do site (`tocar=1`, sem
+  notificação): botão de início/trocar de app (`onUserLeaveHint`) e fechada pelo sistema (`onDestroy` sem o `sair`) agora
+  põem a notificação tocando e param o toque da tela (antes tocava sem tela nem como atender); ChamadaActivity com
+  `configChanges` (girar o celular recriava a tela e começava o toque de novo).
 **PARA O PRÓXIMO CHAT (20/12/2026, fim do chat):** PR #315 (teclado, "lida" verde, gravação de áudio) mesclado; PR #316
 (login "Help Floripa" + links para os atalhos do Google) aberto. **Próximo (uma coisa de cada vez, pedido dele): aba Chamadas**
 (mensagens-app.js). Causas: `renderizarChamadas` grava `gravarCfgCham({ visto: Date.now() })` a CADA desenho (tocar em

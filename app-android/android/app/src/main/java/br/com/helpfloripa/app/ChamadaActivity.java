@@ -368,8 +368,23 @@ public class ChamadaActivity extends Activity implements Choreographer.FrameCall
         sair();
     }
 
+    /** Botão de início/trocar de app com a tela que veio da escuta do site: igual ao voltar (a notificação passa a tocar). */
+    @Override
+    protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        if ("1".equals(d.get("tocar")) && !terminou) voltar();
+    }
+
     @Override
     protected void onDestroy() {
+        // Fechada pelo sistema (sem passar pelo sair): o toque desta tela não pode ficar tocando sem tela nem notificação.
+        if (!terminou && "1".equals(d.get("tocar")) && !isChangingConfigurations()) {
+            Map<String, String> n = new HashMap<>(d); n.remove("tocar");
+            if (n.get("u") == null || n.get("u").isEmpty()) n.put("u", LigacaoNativa.uid(this));
+            try { Notificador.chamada(this, n); } catch (Exception ignored) {}
+            HFNotifPlugin.pararToque();
+        }
+        if (escuta != null) { escuta.remove(); escuta = null; }
         terminou = true;
         h.removeCallbacksAndMessages(null);
         if (atual.get() == this) atual = new WeakReference<>(null);
