@@ -41,6 +41,7 @@ public class AcaoNotif extends BroadcastReceiver {
                 boolean recusar = "recusar".equals(acao);
                 String c = recusar ? d.get("chamada") : d.get("conversa");
                 if (recusar) Notificador.tirar(ctx, "chamada-" + d.get("chamada"));
+                if (recusar) Telefonia.fim(d.get("chamada"), "recusada");
                 // Com a ligação nativa, recusa direto pelo banco (não precisa da chave da notificação).
                 if (recusar && LigacaoNativa.pronto(ctx, d.get("u"))) { LigacaoNativa.recusar(ctx, d.get("chamada")); return; }
                 if ("lida".equals(acao)) Notificador.tirar(ctx, "conv-" + d.get("conversa"));

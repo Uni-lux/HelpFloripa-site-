@@ -21,6 +21,7 @@ const appNativo = (disponivel) => {
         return { uid };
       },
       sair: async () => { window.__nat.sair++; },
+      config: async (o) => { window.__nat.config = (window.__nat.config || []).concat([o]); return { sistema: true }; },
       ligar: async (o) => { window.__nat.ligar.push(o); await new Promise((r) => setTimeout(r, 600)); return { status: "encerrada", duracaoSeg: 12, id: "nat1" }; },
       recebida: async (o) => { window.__nat.recebida.push(o); },
       pendentes: async () => ({ lista: JSON.parse(sessionStorage.getItem("__natPend") || "[]") }),
@@ -41,6 +42,9 @@ ok(await esperar(() => ana.evaluate(() => window.__nat.entrar.length > 0), 20000
 const tk = await ana.evaluate(() => window.__nat.entrar[0]);
 const carga = JSON.parse(Buffer.from(tk.split(".")[1], "base64url").toString());
 ok(carga.uid === U.ana, "o token é da própria conta (Ana)");
+// 1b) Ligação no sistema do celular (Telefonia): o site manda a chave uma vez por página.
+const cfg = await ana.evaluate(() => window.__nat.config || []);
+ok(cfg.length === 1 && cfg[0].sistema === true, "o site diz ao app para usar o sistema do celular (uma vez)");
 
 // 2) Ligar pelo app: vai pelo motor nativo, sem a tela do site, e o cartão da ligação sai no chat com o resultado.
 await ana.waitForSelector("#btnLigar:not([hidden])", { timeout: 20000 });

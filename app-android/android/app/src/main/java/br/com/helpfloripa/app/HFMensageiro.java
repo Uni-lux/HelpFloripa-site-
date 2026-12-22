@@ -36,7 +36,8 @@ public class HFMensageiro extends MessagingService {
                     // Já numa ligação pelo app: quem ligou vê "Ocupado".
                     if (LigacaoNativa.ocupado()) { LigacaoNativa.marcarOcupada(d.get("chamada")); break; }
                     // A tela de chamada do app já está tocando (veio pela escuta do site): nada de 2º toque.
-                    if (!MainActivity.naFrente && !ChamadaActivity.mostrando(d.get("chamada"))) Notificador.chamada(this, d);
+                    // Pelo sistema do celular (Telefonia: fone/carro atendem, ligação do chip põe em espera); sem ele, como antes.
+                    if (!MainActivity.naFrente && !ChamadaActivity.mostrando(d.get("chamada")) && !Telefonia.recebida(this, d)) Notificador.chamada(this, d);
                     break;
                 case "chamada_fim":
                     Notificador.fimDaChamada(this, d);

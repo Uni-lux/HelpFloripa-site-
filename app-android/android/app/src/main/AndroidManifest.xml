@@ -45,7 +45,12 @@
         <receiver android:name=".AcaoNotif" android:exported="false" />
         <!-- Ligação em andamento (21/12/2026): notificação fixa com o tempo e o Encerrar, e o microfone vivo com o app no
              fundo (LigacaoServico). -->
-        <service android:name=".LigacaoServico" android:exported="false" android:foregroundServiceType="microphone|camera" />
+        <service android:name=".LigacaoServico" android:exported="false" android:foregroundServiceType="microphone|camera|phoneCall" />
+        <!-- Ligação no sistema do celular (Telefonia.java / ConexaoServico.java): ligação própria do app (self-managed). -->
+        <service android:name=".ConexaoServico" android:exported="true"
+            android:permission="android.permission.BIND_TELECOM_CONNECTION_SERVICE">
+            <intent-filter><action android:name="android.telecom.ConnectionService" /></intent-filter>
+        </service>
         <!-- Ligação recebida em tela cheia, desenhada pelo próprio app (ChamadaActivity, 20/12/2026). -->
         <activity
             android:name=".ChamadaActivity"
@@ -91,6 +96,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_PHONE_CALL" />
+    <uses-permission android:name="android.permission.MANAGE_OWN_CALLS" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />

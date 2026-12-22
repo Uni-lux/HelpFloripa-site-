@@ -100,6 +100,9 @@ public final class LigacaoNativa {
     private AudioSource fonteAudio; private AudioTrack trilhaAudio;
     private VideoCapturer camera; private VideoSource fonteVideo; private VideoTrack trilhaVideo; private SurfaceTextureHelper texturas;
     private VideoTrack videoRemoto;
+    private AudioTrack audioRemoto;
+    /** Em espera: uma ligação normal do chip entrou no meio (o sistema pôs a nossa em espera). */
+    private volatile boolean espera;
     private VideoSink telaLocal, telaRemota;
     private boolean frente = true, terminou, temRemota, prontoCand;
     private final List<Map<String, Object>> filaCand = new ArrayList<>();
@@ -151,6 +154,7 @@ public final class LigacaoNativa {
         atual = l;
         l.abrirTela();
         l.receber();
+        Telefonia.ativa(id); // no sistema do celular a ligação deixa de tocar e fica "em andamento"
         return true;
     }
 
@@ -165,6 +169,7 @@ public final class LigacaoNativa {
         atual = l;
         l.abrirTela();
         l.chamar();
+        Telefonia.saindo(c, l); // entra no sistema do celular (fone/carro desligam, ligação do chip põe em espera)
         return l;
     }
 
@@ -404,6 +409,7 @@ public final class LigacaoNativa {
                 tocarChamando(false);
                 enviarEstado(); proximidade();
                 LigacaoServico.ligar(ctx, nome, foto, video, inicio, "");
+                Telefonia.ativa(id);
             }
             avisar();
         } else if (s == PeerConnection.PeerConnectionState.DISCONNECTED || s == PeerConnection.PeerConnectionState.FAILED) {
@@ -484,6 +490,7 @@ public final class LigacaoNativa {
     // ---------- mídia ----------
     private void chegouTrilha(RtpReceiver r) {
         MediaStreamTrack t = r.track();
+        if (t instanceof AudioTrack) { audioRemoto = (AudioTrack) t; audioRemoto.setEnabled(!espera); }
         if (t instanceof VideoTrack) {
             videoRemoto = (VideoTrack) t;
             if (telaRemota != null) videoRemoto.addSink(telaRemota);
@@ -504,7 +511,30 @@ public final class LigacaoNativa {
     boolean temVideoLocal() { return trilhaVideo != null && cam; }
     boolean cameraFrente() { return frente; }
 
-    void alternarMic() { mic = !mic; if (trilhaAudio != null) trilhaAudio.setEnabled(mic); enviarEstado(); avisar(); }
+    void alternarMic() { mic = !mic; if (trilhaAudio != null) trilhaAudio.setEnabled(mic && !espera); enviarEstado(); avisar(); }
+
+    /** O sistema pôs a ligação em espera (ligação do chip no meio) ou tirou: nada vai nem vem enquanto espera. */
+    void emEspera(boolean e) {
+        if (e == espera || terminou) return;
+        espera = e;
+        if (trilhaAudio != null) trilhaAudio.setEnabled(mic && !e);
+        if (audioRemoto != null) audioRemoto.setEnabled(!e);
+        if (trilhaVideo != null && cam) {
+            trilhaVideo.setEnabled(!e && !noFundo);
+            try { if (e || noFundo) camera.stopCapture(); else camera.startCapture(1280, 720, 30); } catch (Exception ignored) {}
+        }
+        aviso = e ? "Em espera · outra ligação no celular" : "";
+        enviarEstado(); avisar();
+    }
+    boolean emEspera() { return espera; }
+    /** O sistema escolheu outra saída do som (ex.: o carro pegou a ligação). */
+    void saidaDoSistema(String s) {
+        if (s == null || terminou) return;
+        saida = s; alto = "alto".equals(s);
+        proximidade(); avisar();
+    }
+    /** Refaz a saída do som (o sistema acabou de ativar/voltar a ligação). */
+    void refazerSom() { if (!terminou) { rotaDoSom(); proximidade(); avisar(); } }
     void alternarCamera() {
         if (trilhaVideo == null) return;
         cam = !cam; trilhaVideo.setEnabled(cam && !noFundo);
@@ -520,13 +550,13 @@ public final class LigacaoNativa {
     void alternarAlto() { alto = !alto; rotaDoSom(); proximidade(); avisar(); }
 
     private void enviarEstado() {
-        enviarCanal("{\"t\":\"estado\",\"mic\":" + mic + ",\"cam\":" + (cam && !noFundo) + ",\"fundo\":" + (noFundo && cam) + "}");
+        enviarCanal("{\"t\":\"estado\",\"mic\":" + (mic && !espera) + ",\"cam\":" + (cam && !noFundo && !espera) + ",\"fundo\":" + (noFundo && cam) + "}");
     }
     /** Saiu do app sem a janelinha (ou voltou): pausa/volta a câmera e avisa a outra pessoa. */
     void fundo(boolean f) {
         if (f == noFundo || terminou) return;
         noFundo = f;
-        if (trilhaVideo != null && cam) {
+        if (trilhaVideo != null && cam && !espera) {
             trilhaVideo.setEnabled(!f);
             try { if (f) camera.stopCapture(); else camera.startCapture(1280, 720, 30); } catch (Exception ignored) {}
         }
@@ -591,6 +621,9 @@ public final class LigacaoNativa {
     /** Fone (Bluetooth ou com fio) tem preferência; senão alto-falante ou o telefone do ouvido. */
     String saida = "fone";
     private void rotaDoSom() {
+        // Com a ligação ativa no sistema do celular, a saída vai pelo sistema (Telefonia); se não der, pelo AudioManager.
+        String pelo = Telefonia.rota(id, alto);
+        if (pelo != null) { saida = pelo; return; }
         AudioManager am = ctx.getSystemService(AudioManager.class);
         if (am == null) return;
         try {
@@ -691,6 +724,7 @@ public final class LigacaoNativa {
         pc = null; canal = null; camera = null;
         audioLigacao(false); proximidade();
         LigacaoServico.desligar(ctx);
+        Telefonia.fim(id, gravar && "encerrada".equals(status) ? "local" : status);
         avisar();
         if (atual == this) atual = null;
         Fim f = aoFim; aoFim = null;

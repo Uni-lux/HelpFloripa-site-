@@ -336,8 +336,9 @@ public final class Notificador {
             .addPerson(quem)
             .setStyle(NotificationCompat.CallStyle.forIncomingCall(quem, recusar, atender).setIsVideo(video));
         if ("1".equals(d.get("_atualizar"))) b.setOnlyAlertOnce(true); // só trocou a foto: não recomeça o toque
+        if ("1".equals(d.get("_silenciar"))) b.setSilent(true);
         Notification n = b.build();
-        n.flags |= Notification.FLAG_INSISTENT; // o toque repete até atender, recusar ou a ligação parar
+        if (!"1".equals(d.get("_silenciar"))) n.flags |= Notification.FLAG_INSISTENT; // o toque repete até atender, recusar ou a ligação parar
         mostrar(ctx, tag, n);
     }
 
@@ -355,6 +356,8 @@ public final class Notificador {
         if (id == null) return;
         NotificationManagerCompat.from(ctx).cancel("chamada-" + id, id("chamada-" + id));
         ChamadaActivity.fechar(id); HFNotifPlugin.pararToque();
+        // Parou de tocar (outro aparelho atendeu, desistiram): sai do sistema do celular — só se ainda tocava aqui.
+        Telefonia.fimSeTocando(id, "perdida".equals(d.get("tipo")) || "chamada_perdida".equals(d.get("tipo")) ? "perdida" : "cancelada");
     }
 
     static void chamadaPerdida(Context ctx, Map<String, String> d) {
