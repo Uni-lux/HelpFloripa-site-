@@ -102,12 +102,13 @@ final class Telefonia {
      */
     static boolean recebida(Context c, Map<String, String> d) {
         String id = Notificador.valor(d.get("chamada"), "");
+        // Aviso repetido de uma ligação que já acabou aqui (push duplicado ou atrasado): não toca de novo.
+        if (!id.isEmpty() && acabadas.contains(id)) return true;
         if (id.isEmpty() || conexoes.containsKey(id) || esperando.containsKey(id) || !registrar(c)) return false;
         TelecomManager t = tm(c);
         if (t == null) return false;
         try {
             if (Build.VERSION.SDK_INT >= 26 && !t.isIncomingCallPermitted(conta(c))) return false; // ex.: ligação de emergência
-            acabadas.remove(id);
             esperando.put(id, new HashMap<>(d));
             Bundle extras = new Bundle();
             extras.putParcelable(TelecomManager.EXTRA_INCOMING_CALL_ADDRESS, endereco(id));
