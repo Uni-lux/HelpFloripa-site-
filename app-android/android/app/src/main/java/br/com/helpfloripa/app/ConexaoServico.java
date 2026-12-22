@@ -139,11 +139,16 @@ public class ConexaoServico extends ConnectionService {
 
         private void atender() {
             if (acabou) return;
-            Notificador.tirar(ctx, "chamada-" + id);
-            HFNotifPlugin.pararToque();
-            ChamadaActivity.fechar(id);
-            // Fone/carro/relógio atendeu: pela ligação nativa direto; sem ela, a tela do app abre e atende pelo site.
-            if (LigacaoNativa.pronto(ctx, d.get("u")) && LigacaoNativa.atender(ctx, d)) return;
+            // A tela de chamada recebida está aberta: ela mesma atende (pelo app ou pelo site).
+            if (ChamadaActivity.atenderAgora(id)) return;
+            // Fone/carro/relógio atendeu: pela ligação nativa direto.
+            if (LigacaoNativa.pronto(ctx, d.get("u")) && LigacaoNativa.atender(ctx, d)) {
+                Notificador.tirar(ctx, "chamada-" + id);
+                HFNotifPlugin.pararToque();
+                return;
+            }
+            // Sem ela, a tela do app abre e atende pelo site. A notificação continua tocando até a tela abrir (ela tira):
+            // se o Android não deixar abrir a tela com o app no fundo, a pessoa ainda consegue atender pela notificação.
             Map<String, String> dj = new HashMap<>(d); dj.put("atenderJa", "1"); dj.remove("tocar");
             Telefonia.abrir(ctx, ChamadaActivity.intent(ctx, dj).setAction("hf.ATENDERJA." + id));
         }

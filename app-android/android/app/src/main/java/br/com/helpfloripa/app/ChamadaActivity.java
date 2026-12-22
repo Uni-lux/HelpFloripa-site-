@@ -69,6 +69,14 @@ public class ChamadaActivity extends Activity implements Choreographer.FrameCall
         a.runOnUiThread(a::sair);
     }
 
+    /** O fone/carro atendeu com esta tela aberta: atende por ela. Devolve false se a tela não está aberta. */
+    static boolean atenderAgora(String chamadaId) {
+        ChamadaActivity a = atual.get();
+        if (a == null || a.terminou || chamadaId == null || !chamadaId.equals(a.id)) return false;
+        a.runOnUiThread(a::atender);
+        return true;
+    }
+
     /** A tela desta ligação já está aberta (não toca de novo pela notificação). */
     static boolean mostrando(String chamadaId) {
         ChamadaActivity a = atual.get();

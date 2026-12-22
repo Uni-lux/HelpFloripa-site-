@@ -4130,6 +4130,13 @@ chat da equipe).
   `LIGACAO_SISTEMA` agora vale também com `LIGACAO_NATIVA` desligada (o toque pelo sistema vale quando o site atende).
   (6) Lint: `getEndpointType` só no Android 14+. Lint do app: `./gradlew :app:lintDebug` (relatório em
   app/build/reports/lint-results-debug.xml; GestureBackNavigation/MissingPermission do placeCall são esperados).
+- **3ª varredura da ligação no sistema do celular (22/12/2026, PR depois do #331, só APK novo):** (1) app no FUNDO com a
+  página viva: a escuta do site chamava `ChamadaNativa.recebida`, que TIRAVA a notificação que tocava e tentava abrir a
+  tela (o Android não deixa com o app no fundo) → ligação muda e sem como atender; agora, fora da frente, só garante que
+  algo toque (conexão do sistema ou notificação) e não abre nada. (2) Fone/carro atendendo com a tela de chamada aberta
+  abria outra tela por cima (singleTop ignorava o "atenderJa"): `ChamadaActivity.atenderAgora(id)`; sem a ligação nativa a
+  notificação continua tocando até a tela abrir (se o Android barrar a tela no fundo, ainda dá para atender por ela).
+  (3) Aviso repetido/atrasado de uma ligação que já acabou neste aparelho (`Telefonia.acabadas`, 2 min) não toca de novo.
 **PARA O PRÓXIMO CHAT (20/12/2026, fim do chat):** PR #315 (teclado, "lida" verde, gravação de áudio) mesclado; PR #316
 (login "Help Floripa" + links para os atalhos do Google) aberto. **Próximo (uma coisa de cada vez, pedido dele): aba Chamadas**
 (mensagens-app.js). Causas: `renderizarChamadas` grava `gravarCfgCham({ visto: Date.now() })` a CADA desenho (tocar em
