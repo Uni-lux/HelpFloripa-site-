@@ -263,7 +263,8 @@ function pintarFiltros() {
 }
 // ---------- Tarefas de todas as notas ----------
 // Cada tarefa vale o dia escrito nela ("pagar a luz 14/11"); sem dia, o prazo da nota.
-const RE_DIA = /\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b/;
+// "1/2 kg", "1/2 de queijo" e "24/7" não são datas.
+const RE_DIA = /(?<![\d/,.])(?!24\/7\b)(?!(?:1\/[234]|3\/4)\s+de\b)\d{1,2}\/\d{1,2}(?:\/\d{2,4})?(?![\d/])(?!\s*(?:kg|g|gr|l|ml|m|cm|litros?|quilos?|x[ií]caras?|copos?|colher(?:es)?|d[uú]zias?|metros?)\b)/i;
 function diaDaLinha(l, n) {
   const m = l.match(RE_DIA); if (!m) return n.prazo || "";
   const [d, mm, a] = m[0].split("/").map(Number);

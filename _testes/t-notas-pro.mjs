@@ -32,8 +32,9 @@ ok(sec.length === 3 && /Atrasadas 1/.test(sec[0]) && /Hoje 1/.test(sec[1]) && /7
 await foto("tarefas");
 await p.locator(".nt-tl", { hasText: "Pagar o frete" }).locator("input").tap(); await p.waitForTimeout(1100);
 ok(!/Atrasadas/.test(await p.locator("#ntGrade").innerText()) && /Mostrar 2 concluídas/.test(await p.locator("#ntGrade").innerText()), "marcar tira da lista e conta nas concluídas");
-await p.locator("#ntRapida").fill("Ligar para o contador\nBuscar a nota"); await p.locator("#ntRapidaEnviar").tap(); await p.waitForTimeout(500);
+await p.locator("#ntRapida").fill("1/2 kg de carne\nPlantão 24/7"); await p.locator("#ntRapidaEnviar").tap(); await p.waitForTimeout(500);
 ok(await p.locator(".nt-tl", { hasText: "Minhas tarefas" }).count() === 2, "escrever em Tarefas cria tarefas em “Minhas tarefas”");
+ok(await p.locator(".nt-tg", { hasText: "Sem data" }).locator(".nt-tl").count() === 2, "“1/2 kg” e “24/7” não viram data");
 // agenda
 await p.locator(".nt-visoes [data-visao=agenda]").tap(); await p.waitForTimeout(300);
 ok(await p.locator(".nt-cal-g button.hoje.tem, .nt-cal-g button.hoje.on").count() === 1 && await p.locator(".nt-tl", { hasText: "Comprar tinta" }).count() === 1, "Agenda: hoje marcado e com o que vence");
