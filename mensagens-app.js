@@ -766,7 +766,7 @@ async function pedirAvaliacao(n, tituloPedido = "", aviso = "Pedido de avaliaç�
     }
     pedindoAval.add(chaveAval); setTimeout(() => pedindoAval.delete(chaveAval), 15000);
   }
-  const titulo = (tituloPedido || ativa.dados?.contexto?.titulo || `Atendimento de ${new Date().toLocaleDateString("pt-BR")}`).slice(0, 120);
+  const titulo = (tituloPedido || tituloAssunto(ativa.dados, n.tipo) || `Atendimento de ${new Date().toLocaleDateString("pt-BR")}`).slice(0, 120);
   try {
     const ref = origem ? fb.doc(fb.db, "pedidos", idAval(origem)) : fb.doc(fb.collection(fb.db, "pedidos"));
     const gravarPedido = () => fb.setDoc(ref, {
@@ -815,7 +815,19 @@ async function escolherNegocioParaAvaliacao() {
   })));
 }
 
-const assuntoDe = (dados) => (dados?.contexto?.tipo && ASSUNTOS[dados.contexto.tipo] ? dados.contexto.tipo : "pessoal");
+// Assunto da conversa: o que veio do pedido/negócio (contexto, igual para os dois) ou a classificação que EU escolhi
+// (usuarios/{uid}.classConversas {idDaConversa: {t, de, em}}), que só vale para mim: antes "Classificar" mudava a conversa
+// também para a outra pessoa. `de` = o contexto de quando classifiquei: chegou pedido novo de outro assunto, vale o pedido.
+let classConversas = {};
+const chaveContexto = (dados) => `${dados?.contexto?.tipo || ""}|${dados?.contexto?.titulo || ""}`;
+const idDe = (dados) => [...(dados?.participantes || [])].sort().join("_");
+function assuntoDe(dados) {
+  const minha = classConversas[idDe(dados)];
+  if (minha && ASSUNTOS[minha.t] && minha.de === chaveContexto(dados)) return minha.t;
+  return dados?.contexto?.tipo && ASSUNTOS[dados.contexto.tipo] ? dados.contexto.tipo : "pessoal";
+}
+// O título (nome do anúncio, pedido...) só acompanha o assunto dele.
+const tituloAssunto = (dados, k) => (dados?.contexto?.tipo === k ? String(dados.contexto.titulo || "").trim() : "");
 
 // Texto com links clicáveis, sem usar innerHTML.
 function textoComLinks(texto) {
@@ -1017,10 +1029,24 @@ async function conferirTemNegocio() {
   let n;
   try { n = (await fb.getDocs(fb.query(fb.collection(fb.db, "negocios"), fb.where("donoId", "==", eu.uid), fb.limit(1)))).size; }
   catch { return; } // sem conexão: fica como estava
-  temNegocio = n > 0;
+  negocioConferidoEm = Date.now();
+  mudouTemNegocio(n > 0);
   try { localStorage.setItem(chave, temNegocio ? "1" : "0"); } catch {}
-  pintarAbaNegocios(); renderizarLista();
 }
+let negocioConferidoEm = 0;
+function mudouTemNegocio(tem) {
+  const novo = tem && temNegocio === false;
+  temNegocio = tem;
+  pintarAbaNegocios(); renderizarLista();
+  if (novo) { meusNegociosChat = null; carregarNotasClientes(); }
+}
+// Criou o 1º negócio (ou excluiu o último) com o Mensagens aberto: a aba Negócios aparece ou some na hora. Na rede o
+// Mensagens fica carregado o dia todo, e antes só mudava ao recarregar. negocios.js avisa pelo aparelho; feito em outro
+// aparelho, confere ao voltar para cá (no máximo a cada 10 min).
+addEventListener("storage", (e) => { if (eu && e.key === "hf-tem-negocio-" + eu.uid && e.newValue != null) { meusNegociosChat = null; mudouTemNegocio(e.newValue === "1"); } });
+const reconferirNegocio = () => { if (eu && negocioConferidoEm && !escondida() && Date.now() - negocioConferidoEm > 10 * 60000) conferirTemNegocio(); };
+addEventListener("hf:gaveta", reconferirNegocio);
+document.addEventListener("visibilitychange", reconferirNegocio);
 function trocarModo(novo) {
   if (novo === modo) return;
   modo = novo; vistoVisita = null;
@@ -1412,7 +1438,7 @@ function abrirMenuItemConversa(c, x, y) {
   const arquivada = conversaArquivada(c);
   [
     { rotulo: "Selecionar", icone: "selecionar", acao: () => entrarSelecao(c.id) },
-    { rotulo: modoDe(c) === "pessoal" ? "Classificar: Pessoal" : `Classificar: ${ASSUNTOS[assuntoDe(c.dados)].nome}`, icone: "etiqueta", acao: () => setTimeout(() => abrirMenuAssunto(c), 0) },
+    { rotulo: assuntoDe(c.dados) === "pessoal" ? "Classificar: Pessoal" : `Classificar: ${ASSUNTOS[assuntoDe(c.dados)].nome}`, icone: "etiqueta", acao: () => setTimeout(() => abrirMenuAssunto(c), 0) },
     { rotulo: fixada(c) ? "Desafixar" : "Fixar no topo", icone: "pin", acao: () => marcarConversa(c, "fixadaPara", !fixada(c)) },
     { rotulo: silenciada(c) ? "Reativar avisos" : "Silenciar avisos", icone: "relogio", acao: () => marcarConversa(c, "silenciadaPara", !silenciada(c)) },
     { rotulo: arquivada ? "Desarquivar" : "Arquivar", icone: "arquivo", acao: () => arquivarConversa(c, !arquivada) },
@@ -1539,7 +1565,7 @@ $("selMais").addEventListener("click", (e) => {
   } }];
   if (sel.length === 1) {
     const c = sel[0];
-    ops.push({ rotulo: modoDe(c) === "pessoal" ? "Classificar: Pessoal" : `Classificar: ${ASSUNTOS[assuntoDe(c.dados)].nome}`, icone: "etiqueta", acao: () => { sairSelecao(); setTimeout(() => abrirMenuAssunto(c), 0); } });
+    ops.push({ rotulo: assuntoDe(c.dados) === "pessoal" ? "Classificar: Pessoal" : `Classificar: ${ASSUNTOS[assuntoDe(c.dados)].nome}`, icone: "etiqueta", acao: () => { sairSelecao(); setTimeout(() => abrirMenuAssunto(c), 0); } });
     ops.push({ rotulo: "Abrir conversa", icone: "chat", acao: () => { sairSelecao(); abrirConversa(c.id); } });
   }
   const menu = $("menuMsg");
@@ -1640,7 +1666,8 @@ function renderizarLista() {
   if (filtro === "naoLidas") itens = itens.filter((c) => c.naoLida);
   if (filtro.startsWith("assunto:")) itens = itens.filter((c) => assuntoDe(c.dados) === filtro.slice(8));
   // Restritas e arquivadas mostram tudo; o resto fica na aba escolhida.
-  if (filtro !== "restritas" && filtro !== "arquivadas" && filtro !== "solicitacoes") itens = itens.filter((c) => modoDe(c) === modo);
+  // Pesquisando, procura nas duas abas (quem tem negócio não achava um cliente estando em Pessoal).
+  if (!termo && filtro !== "restritas" && filtro !== "arquivadas" && filtro !== "solicitacoes") itens = itens.filter((c) => modoDe(c) === modo);
   pintarModos();
   visiveisNaLista = itens;
   if (selecionando) { [...selecionadas].forEach((id) => { if (!itens.some((c) => c.id === id)) selecionadas.delete(id); }); pintarSelecao(); }
@@ -1720,7 +1747,7 @@ function renderizarLista() {
       vazio.append(titulo, modo === "negocios" ? "Nenhuma mensagem de negócio sem ler." : "Nenhuma mensagem pessoal sem ler.");
     } else if (modo === "negocios") {
       titulo.textContent = "Nenhuma conversa de negócio";
-      vazio.append(titulo, "Quando alguém falar com você por um perfil de negócio (Freelances, Delivery, Lojinha, Imóveis ou Saúde) ou por um anúncio da Comunidade, ou você falar com um, a conversa aparece aqui com a categoria.");
+      vazio.append(titulo, "Quando alguém falar com você por um perfil de negócio (Freelances, Delivery, Lojinha, Imóveis, Saúde ou Automotivo) ou por um anúncio da Comunidade, ou você falar com um, a conversa aparece aqui com a categoria.");
     } else {
       titulo.textContent = "Nenhuma conversa ainda";
       const btn = document.createElement("button");
@@ -1838,7 +1865,7 @@ function renderizarLista() {
     if (assunto !== "pessoal") {
       // Negócio em 2 linhas (pedido do dono): "Nome ✓ · Delivery" + hora / prévia. O nome do perfil/anúncio fica no title.
       const t = document.createElement("span"); t.className = "conv-tipo-nm"; t.textContent = ASSUNTOS[assunto].nome;
-      const tit = String(c.dados.contexto?.titulo || "").trim();
+      const tit = tituloAssunto(c.dados, assunto);
       t.title = tit ? `${ASSUNTOS[assunto].nome} · ${tit}` : ASSUNTOS[assunto].nome;
       nome.appendChild(t);
     }
@@ -2117,6 +2144,7 @@ async function carregarPrivacidade() {
     ocultasMsg = u.data()?.ocultasMsg && typeof u.data().ocultasMsg === "object" ? u.data().ocultasMsg : {};
     atendimentoPrivado = u.data()?.atendimento || null;
     guardarPixLido(u);
+    const cc = u.data()?.classConversas; classConversas = cc && typeof cc === "object" ? cc : {};
     // Chamadas já vistas em outro aparelho não contam como novas neste.
     const cv = Number(u.data()?.chamadasVisto) || 0;
     if (cv > (Number(lerCfgCham().visto) || 0)) { gravarCfgCham({ visto: cv }); pintarModos(); }
@@ -3237,10 +3265,13 @@ function resumoSemana(sem, almoco) {
   if (al) partes.push(`almoço ${horaTxt(al.ini)}–${horaTxt(al.fim)}`);
   return partes.join(", ");
 }
+const viraNoite = (f) => hm(f.fim) < hm(f.ini);
 function situacaoHorario(sem, almoco, agora = new Date()) {
   const min = agora.getHours() * 60 + agora.getMinutes();
-  const hoje = sem[agora.getDay()], al = faixa(almoco);
-  if (hoje && min >= hm(hoje.ini) && min < hm(hoje.fim)) {
+  const hoje = sem[agora.getDay()], ontem = sem[(agora.getDay() + 6) % 7], al = faixa(almoco);
+  // Fecha depois da meia-noite (18:00-02:00): de madrugada ainda vale o horário de ontem.
+  if (ontem && viraNoite(ontem) && min < hm(ontem.fim)) return { cls: "aberto", txt: `Atendendo agora · até ${horaTxt(ontem.fim)}` };
+  if (hoje && min >= hm(hoje.ini) && (viraNoite(hoje) || min < hm(hoje.fim))) {
     if (al && min >= hm(al.ini) && min < hm(al.fim)) return { cls: "almoco", txt: `Pausa para almoço · volta às ${horaTxt(al.fim)}` };
     return { cls: "aberto", txt: `Atendendo agora · até ${horaTxt(hoje.fim)}` };
   }
@@ -3353,9 +3384,10 @@ function linhaOpcao(op, fechar, classe = "") {
   b.addEventListener("click", () => { fechar(); depoisDoMenu(op.acao); });
   return b;
 }
-function abrirOpcoes(titulo, ops) {
+function abrirOpcoes(titulo, ops, nota = "") {
   const { corpo, fechar } = abrirGaveta(titulo);
   const l = elm("div", "op-lista"); l.append(...ops.map((o) => linhaOpcao(o, fechar))); corpo.appendChild(l);
+  if (nota) corpo.appendChild(elm("p", "px-aviso", nota));
 }
 function abrirGavetaAtendimento() {
   const a = perfilOutroAtual?.atendimento;
@@ -3401,14 +3433,15 @@ const maiusc = (t) => String(t).charAt(0).toUpperCase() + String(t).slice(1);
 let vitrineMod = null;
 function carregarVitrine() {
   if (!document.querySelector("link[data-vitrine]")) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "vitrine.css?v=45"; l.dataset.vitrine = ""; document.head.appendChild(l); }
-  return (vitrineMod ||= import("./vitrine.js?v=131"));
+  return (vitrineMod ||= import("./vitrine.js?v=132"));
 }
 function usarCartaoNaConversa(uid, cartao) {
   document.querySelectorAll(".vt-modal").forEach((m) => m.remove());
   document.querySelector(".pv-fundo")?._fechar?.();
   if (!ativa || uid !== ativa.outroId) return;
   cartaoPendente = cartao;
-  try { sessionStorage.setItem("hf-cartao-pendente", JSON.stringify({ conversaId: ativa.id, cartao })); } catch {}
+  contextoPendente = TIPOS_NEGOCIO[cartao?.tipo] ? { tipo: cartao.tipo, titulo: String(cartao.titulo || "").slice(0, 120) } : null; // o pedido cai na aba Negócios de quem recebe
+  try { sessionStorage.setItem("hf-cartao-pendente", JSON.stringify({ conversaId: ativa.id, cartao, contexto: contextoPendente })); } catch {}
   pintarCartaoPendente();
   setTimeout(() => $("texto")?.focus({ preventScroll: true }), 300);
   toast("Pronto: é só enviar.");
@@ -3517,7 +3550,7 @@ function pintarAssuntoTopo() {
   tag.className = "assunto-topo";
   tag.style.setProperty("--assunto", ASSUNTOS[k].cor);
   tag.textContent = ASSUNTOS[k].nome;
-  const titulo = ativa.dados?.contexto?.titulo;
+  const titulo = tituloAssunto(ativa.dados, k);
   if (titulo) tag.title = titulo;
   sub.prepend(tag);
 }
@@ -3526,16 +3559,26 @@ function pintarAssuntoTopo() {
 function abrirMenuAssunto(alvo = ativa) {
   if (!alvo) return;
   const atual = assuntoDe(alvo.dados);
-  abrirOpcoes("Esta conversa é", Object.entries(ASSUNTOS).map(([k, a]) => ({
-    rotulo: k === "pessoal" ? "Pessoal" : a.nome, icone: k === "pessoal" ? "pessoa" : "etiqueta", cor: a.cor, marcado: k === atual,
-    acao: async () => {
-      if (k === atual) return; // já é: não regrava (perdia o título do pedido em alguns casos)
-      try {
-        await semPrender(fb.setDoc(refConversa(alvo.id), { contexto: k === "pessoal" ? null : { tipo: k, titulo: "" } }, { merge: true }), 2500);
-        toast(`Conversa marcada como ${k === "pessoal" ? "Pessoal" : a.nome}`);
-      } catch (e) { console.error(e); toast("Não foi possível classificar a conversa."); }
-    }
-  })));
+  abrirOpcoes("Esta conversa é", Object.entries(ASSUNTOS).filter(([k]) => k !== "publicacao" || k === atual).map(([k, a]) => ({
+    rotulo: k === "pessoal" ? "Pessoal" : a.nome, icone: k === "pessoal" ? "pessoa" : ICONE_ASSUNTO[k] || "etiqueta", cor: a.cor, marcado: k === atual,
+    acao: () => { if (k !== atual) classificarConversa(alvo, k); }
+  })), "Só muda para você. A outra pessoa não é avisada.");
+}
+async function classificarConversa(alvo, k) {
+  const id = alvo.id, antes = classConversas[id];
+  const refazer = () => { if (ativa?.id === id) { pintarAssuntoTopo(); trocarModo(modoDe(ativa)); } renderizarLista(); };
+  const nova = { t: k, de: chaveContexto(alvo.dados), em: Date.now() };
+  classConversas = { ...classConversas, [id]: nova }; refazer();
+  const mud = { [id]: nova };
+  Object.entries(classConversas).sort((a, b) => (b[1]?.em || 0) - (a[1]?.em || 0)).slice(300).forEach(([x]) => { mud[x] = fb.deleteField(); delete classConversas[x]; });
+  try {
+    await semPrender(fb.setDoc(fb.doc(fb.db, "usuarios", eu.uid), { classConversas: mud }, { merge: true }), 2500);
+    toast(`Conversa marcada como ${k === "pessoal" ? "Pessoal" : ASSUNTOS[k].nome}`);
+  } catch (e) {
+    console.error(e); toast("Não foi possível classificar a conversa.");
+    if (antes) classConversas[id] = antes; else delete classConversas[id];
+    refazer();
+  }
 }
 
 // Fechar o menu ⋮ tira o passo dele do histórico (voltar.js faz history.go(-1), que chega um instante depois). Se a ação
@@ -3871,7 +3914,7 @@ async function abrirAnexar() {
   try { meus = await semPausados(fb, meus); } catch {}
   if (!corpo.isConnected) return;
   meus.forEach((n) => linha({ rotulo: n.nome || ASSUNTOS[n.tipo]?.nome || "Meu negócio", sub: `Enviar o cartão · ${(ASSUNTOS[n.tipo] || {}).nome || "perfil"}`, icone: "cartao-neg", cor: (ASSUNTOS[n.tipo] || ASSUNTOS.servicos).cor, acao: async () => {
-    try { const v = await carregarVitrine(); if (ativa?.id !== conv) return; cartaoPendente = v.cartaoDeNegocio(n); try { sessionStorage.setItem("hf-cartao-pendente", JSON.stringify({ conversaId: ativa.id, cartao: cartaoPendente })); } catch {} pintarCartaoPendente(); $("texto")?.focus({ preventScroll: true }); }
+    try { const v = await carregarVitrine(); if (ativa?.id !== conv) return; cartaoPendente = v.cartaoDeNegocio(n); contextoPendente = null; try { sessionStorage.setItem("hf-cartao-pendente", JSON.stringify({ conversaId: ativa.id, cartao: cartaoPendente })); } catch {} pintarCartaoPendente(); $("texto")?.focus({ preventScroll: true }); }
     catch { toast("Não foi possível preparar o cartão."); }
   } }));
 }
@@ -4502,12 +4545,12 @@ async function prepararImagem(arquivo, conversaId) {
 // Enviar
 // ======================================================
 // ---------- cartão pendente (vem da vitrine ou do perfil de negócio) ----------
-let cartaoPendente = null;
+let cartaoPendente = null, contextoPendente = null; // contexto: o assunto que a conversa ganha quando o cartão for enviado
 function carregarCartaoPendente(conversaId) {
-  cartaoPendente = null;
+  cartaoPendente = contextoPendente = null;
   try {
     const salvo = JSON.parse(sessionStorage.getItem("hf-cartao-pendente") || "null");
-    if (salvo && salvo.conversaId === conversaId && salvo.cartao) cartaoPendente = salvo.cartao;
+    if (salvo && salvo.conversaId === conversaId && salvo.cartao) { cartaoPendente = salvo.cartao; contextoPendente = salvo.contexto || null; }
   } catch {}
   pintarCartaoPendente();
 }
@@ -4536,7 +4579,7 @@ function pintarCartaoPendente() {
   atualizarBotaoEnviar();
 }
 function descartarCartao() {
-  cartaoPendente = null;
+  cartaoPendente = contextoPendente = null;
   try { sessionStorage.removeItem("hf-cartao-pendente"); } catch {}
   pintarCartaoPendente();
 }
@@ -4568,7 +4611,7 @@ async function enviar() {
   enviouEm = Date.now();
 
   // Tudo o que vai é separado AGORA, com a conversa de agora: a pessoa pode voltar ou abrir outra enquanto a foto sobe.
-  const conversaId = ativa.id, cartao = cartaoPendente, arquivo = anexo?.arquivo || null, tipoAnexo = anexo?.tipo, resposta = respondendo;
+  const conversaId = ativa.id, cartao = cartaoPendente, contexto = contextoPendente, arquivo = anexo?.arquivo || null, tipoAnexo = anexo?.tipo, resposta = respondendo;
   const dados = { remetenteId: eu.uid, texto, criadoEm: fb.serverTimestamp() };
   if (resposta) dados.resposta = { id: resposta.id, texto: resumoMensagem(resposta).slice(0, 160), remetenteId: resposta.remetenteId };
 
@@ -4585,12 +4628,12 @@ async function enviar() {
     // aparelho e o texto entra logo atrás (antes o texto ficava preso no campo até a internet voltar).
     if (cartao) {
       try {
-        await semPrender(publicarMensagem(conversaId, { remetenteId: eu.uid, texto: "", criadoEm: fb.serverTimestamp(), tipoArquivo: "cartao", cartao, ...(!texto && dados.resposta ? { resposta: dados.resposta } : {}) }), 600);
+        await semPrender(publicarMensagem(conversaId, { remetenteId: eu.uid, texto: "", criadoEm: fb.serverTimestamp(), tipoArquivo: "cartao", cartao, ...(!texto && dados.resposta ? { resposta: dados.resposta } : {}) }, "", contexto), 600);
       } catch (erro) {
         // Não foi: o cartão volta para cima do campo, junto com o texto.
         if (ativa?.id === conversaId && !cartaoPendente) {
-          cartaoPendente = cartao;
-          try { sessionStorage.setItem("hf-cartao-pendente", JSON.stringify({ conversaId, cartao })); } catch {}
+          cartaoPendente = cartao; contextoPendente = contexto;
+          try { sessionStorage.setItem("hf-cartao-pendente", JSON.stringify({ conversaId, cartao, contexto })); } catch {}
           pintarCartaoPendente();
         }
         throw erro;
@@ -4652,7 +4695,7 @@ function enviarAnexo(conversaId, dados, arquivo, tipo) {
 // O tempo médio de resposta é calculado pelo servidor (functions/seguranca-chat.js → perfis_publicos.respostaServ).
 async function registrarTempoResposta() {}
 
-async function publicarMensagem(conversaId, dados, idFixo = "") {
+async function publicarMensagem(conversaId, dados, idFixo = "", contexto = null) {
   const ref = refConversa(conversaId);
   const outroId = conversaId.split("_").find((u) => u !== eu.uid) || eu.uid;
   // Cliente esperando resposta numa conversa de negócio? Qualquer resposta conta para o tempo médio.
@@ -4674,6 +4717,7 @@ async function publicarMensagem(conversaId, dados, idFixo = "") {
       // Foto ou vídeo que terminou de subir com a conversa fechada não marca como lido o que chegou nesse meio tempo.
       ...(ativa?.id === conversaId && !escondida() ? { [campoLeitura(outroId)]: { [eu.uid]: fb.serverTimestamp() } } : {}),
       digitando: { [eu.uid]: null },
+      ...(contexto ? { contexto } : {}),
       falaram: { [eu.uid]: true } // "já escreveu nesta conversa": libera avaliação e reclamação
     }, { merge: true }).catch((e) => console.warn("Resumo da conversa não atualizado:", e));
   });
@@ -5509,7 +5553,7 @@ function abrirPainel(id) {
   if (id === "painelNova") { carregarPessoas(); setTimeout(() => $("buscaPessoas").focus(), 200); }
   if (id === "painelConfig") { mostrarPagConfig(""); pintarStatusNotificacao(); pintarRespostas(); pintarBloqueados(); pintarConfigAtendimento(); pintarQuemManda(); }
 }
-function fecharPaineis() { document.querySelectorAll(".painel.aberto").forEach((p) => p.classList.remove("aberto")); }
+function fecharPaineis() { if ($("painelNotas").classList.contains("aberto")) salvarNotasCliente().catch(() => {}); document.querySelectorAll(".painel.aberto").forEach((p) => p.classList.remove("aberto")); }
 // Fechar pelo botão da tela desfaz a entrada do histórico criada ao abrir.
 function voltarDoPainel() {
   if (history.state?.painel) history.back();
@@ -5886,7 +5930,7 @@ async function pintarConfigAtendimento() {
   definirStatusAtend("", "As mudanças são salvas sozinhas.");
   const a = atendimentoParaEditar();
   const sem = semanaDe(a);
-  resumoAtend = a.ausente ? "Você está ausente" : sem ? "Horário definido" : "Sem horário definido";
+  resumoAtend = ausenteAgora(a) ? "Você está ausente" : sem ? "Horário definido" : "Sem horário definido";
   pintarResumosConfig();
   $("atendHorarioLig").checked = !!sem;
   if (sem) semanaEdit = sem.map((f) => (f ? { ...f } : null));
@@ -5894,8 +5938,10 @@ async function pintarConfigAtendimento() {
   $("atendAlmocoLig").checked = !!al;
   $("atendAlmocoIni").value = al?.ini || "12:00";
   $("atendAlmocoFim").value = al?.fim || "13:00";
-  $("atendAusente").checked = !!a.ausente;
-  $("atendVolta").value = dataInput(a.volta);
+  // A data de volta já passou: a pessoa voltou. Antes a ausência continuava ligada aqui com a data velha, e qualquer mudança
+  // no horário era recusada ("A data de volta precisa ser depois de hoje").
+  $("atendAusente").checked = ausenteAgora(a);
+  $("atendVolta").value = ausenteAgora(a) ? dataInput(a.volta) : "";
   $("atendMensagem").value = a.mensagem || "";
   $("atendTempo").textContent = semServidor
     ? "Sem conexão com o servidor agora: mostrando a última cópia deste aparelho. Confira antes de salvar."
@@ -5952,7 +5998,7 @@ function pintarPreviaAtend() {
   const sem = semanaDe(a);
   let txt = "";
   if (ausenteAgora(a)) txt = `Ausente${ms(a.volta) ? ` · volta ${dataVoltaTxt(a.volta)}` : " no momento"}${a.mensagem ? ` · ${a.mensagem}` : ""}${sem ? ` · Horário: ${resumoSemana(sem, a.almoco)}` : ""}`;
-  else if (sem) { const st = situacaoHorario(sem, a.almoco); txt = `${st.txt} · ${resumoSemana(sem, a.almoco)}`; }
+  else if (sem) { const st = situacaoHorario(sem, a.almoco, relogioDe(ufDe(meuPerfil))); txt = `${st.txt} · ${resumoSemana(sem, a.almoco)}`; }
   if (!txt) return;
   box.append(Object.assign(document.createElement("b"), { textContent: "Como aparece agora: " }), txt);
 }
@@ -6000,10 +6046,10 @@ async function salvarAtendimento() {
   tempoAtend = null;
   if (salvandoAtend) { deNovoAtend = true; return; }
   const atendimento = atendimentoDaTela();
-  const errado = semanaEdit.findIndex((f) => f && hm(f.fim) <= hm(f.ini));
+  const errado = semanaEdit.findIndex((f) => f && f.fim === f.ini);
   const al = faixa(atendimento.almoco);
   const problema = $("atendHorarioLig").checked && !atendimento.semana ? "Abra pelo menos um dia ou desligue o horário."
-    : atendimento.semana && errado >= 0 ? `${DIAS_LONGOS[errado]}: o horário de fechar precisa ser depois do de abrir.`
+    : atendimento.semana && errado >= 0 ? `${DIAS_LONGOS[errado]}: abre e fecha na mesma hora. Mude um dos dois.`
     : al && hm(al.fim) <= hm(al.ini) ? "O fim do almoço precisa ser depois do início."
     : atendimento.volta && ms(atendimento.volta) <= Date.now() ? "A data de volta precisa ser depois de hoje." : "";
   if (problema) { definirStatusAtend("erro", problema + " (não salvo)"); return; }
@@ -6057,7 +6103,7 @@ async function carregarNotasClientes() {
     renderizarLista();
   } catch (e) { console.warn("Notas dos clientes indisponíveis:", e?.code || e); }
 }
-let notasEtiquetas = [], notasDe = ""; // de quem são as notas que estão na tela
+let notasBase = "", notasEtiquetas = [], notasDe = ""; // de quem são as notas que estão na tela
 async function abrirNotas() {
   if (!ativa) return;
   // Lê a anotação de agora: a lista do começo tem só as 300 primeiras e pode estar velha (outro aparelho). Antes abria
@@ -6078,7 +6124,8 @@ async function abrirNotas() {
   const tx = document.createElement("div"); const nm = document.createElement("strong"); nm.textContent = ativa.nome || "Cliente";
   const sb = document.createElement("small"); sb.textContent = "Anotações particulares do seu negócio";
   tx.append(nm, sb); quem.append(av, tx);
-  $("notasTexto").value = n.nota || "";
+  $("notasTexto").value = n.nota || ""; $("notasNovaEtiqueta").value = "";
+  notasBase = JSON.stringify(notasTela());
   pintarEtiquetas();
   abrirPainel("painelNotas");
 }
@@ -6107,18 +6154,25 @@ function adicionarEtiqueta() {
 }
 $("notasAddEtiqueta").addEventListener("click", adicionarEtiqueta);
 $("notasNovaEtiqueta").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); adicionarEtiqueta(); } });
-$("notasSalvar").addEventListener("click", async () => {
-  if (!notasDe) return;
-  const clienteId = notasDe;
-  const dados = { donoId: eu.uid, clienteId, etiquetas: notasEtiquetas.slice(0, 8), nota: $("notasTexto").value.trim().slice(0, 1000), atualizadoEm: fb.serverTimestamp() };
+const notasTela = () => {
+  const e = [...notasEtiquetas], nova = $("notasNovaEtiqueta").value.trim().slice(0, 24); // escrita e não adicionada
+  if (nova && !e.includes(nova) && e.length < 8) e.push(nova);
+  return { etiquetas: e.slice(0, 8), nota: $("notasTexto").value.trim().slice(0, 1000) };
+};
+// Salva se mudou algo: pelo botão, pela seta ou pelo voltar do celular (antes, voltar perdia o que foi escrito).
+async function salvarNotasCliente() {
+  const clienteId = notasDe, tela = notasTela();
+  if (!clienteId || JSON.stringify(tela) === notasBase) return;
+  const antes = notasBase; notasBase = JSON.stringify(tela);
+  const dados = { donoId: eu.uid, clienteId, ...tela, atualizadoEm: fb.serverTimestamp() };
   try {
     await semPrender(fb.setDoc(fb.doc(fb.db, "notas_clientes", `${eu.uid}_${clienteId}`), dados), 2500);
     notasClientes.set(clienteId, dados);
     renderizarLista();
     toast("Notas salvas");
-    voltarDoPainel();
-  } catch (e) { console.error(e); toast("Não foi possível salvar as notas."); }
-});
+  } catch (e) { console.error(e); if (notasDe === clienteId) notasBase = antes; toast("Não foi possível salvar as notas."); throw e; }
+}
+$("notasSalvar").addEventListener("click", () => salvarNotasCliente().then(voltarDoPainel, () => {}));
 
 // ======================================================
 // Notas (12/11/2026, pedido do dono): uma "conversa" fixa só sua no alto da lista, como um grupo só com você.

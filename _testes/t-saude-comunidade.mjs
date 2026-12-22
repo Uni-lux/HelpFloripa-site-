@@ -63,7 +63,10 @@ await a.fill(".vd-pedido textarea.vd-obs", "Primeira consulta.");
 await a.screenshot({ path: "saida/sc-agendar.png" });
 await a.locator(".vd-pedido .vt-btn", { hasText: "Enviar pedido de agendamento" }).click(); await a.waitForTimeout(3000);
 const conv = [U.ana, U.bruno].sort().join("_");
-ok((await db.doc(`conversas/${conv}`).get()).data()?.contexto?.tipo === "saude", "conversa aberta com o assunto Saúde");
+// O assunto da conversa muda quando o cartão é enviado (abrir e desistir não mexe na conversa da outra pessoa).
+const enviarCartao = async (pg) => { for (let i = 0; i < 40; i++) { for (const f of pg.frames()) { if (await f.locator("#barraCartao").isVisible().catch(() => false)) { await pg.waitForTimeout(800); await f.locator("#btnEnviar").click(); await pg.waitForTimeout(2500); return; } } await pg.waitForTimeout(400); } };
+await enviarCartao(a);
+ok((await db.doc(`conversas/${conv}`).get()).data()?.contexto?.tipo === "saude", "pedido enviado: conversa com o assunto Saúde");
 const fr = a.frames().find((f) => f.url().includes("mensagens.html"));
 if (fr) {
   await fr.waitForSelector("#btnEnviar", { timeout: 20000 }); await a.waitForTimeout(1000);
@@ -121,8 +124,8 @@ await bc.locator(".hf-den .op").first().click(); await bc.locator(".hf-den .env"
 const den = (await db.doc(`denuncias/comunidade_${doa.id}_${U.bruno}`).get()).data();
 ok(den?.motivo === "venda" && den.alvoId === U.ana, "denúncia de venda gravada");
 await bc.goto(BASE + `comunidade.html?item=${doa.id}`); await bc.waitForSelector(".cm-caixa .cm-btn.pri", { timeout: 20000 });
-await bc.locator(".cm-caixa .cm-btn.pri").click(); await bc.waitForTimeout(3000);
-ok((await db.doc(`conversas/${conv}`).get()).data()?.contexto?.tipo === "comunidade", "\"Quero receber\" abre a conversa (assunto Comunidade)");
+await bc.locator(".cm-caixa .cm-btn.pri").click(); await enviarCartao(bc);
+ok((await db.doc(`conversas/${conv}`).get()).data()?.contexto?.tipo === "comunidade", "\"Quero receber\" enviado: conversa com o assunto Comunidade");
 await BR.browser.close();
 
 // ---------- 5) Painel: resolver a denúncia banindo da Comunidade ----------

@@ -307,13 +307,13 @@ export async function prepararConversa(fbx, euX, uid, cartao) {
   if (emailPendente(euX)) { mostrarAvisoEmail(euX); toast(MSG_EMAIL); return; }
   const ids = [euX.uid, uid].sort();
   const id = `${ids[0]}_${ids[1]}`;
-  const ref = fbx.doc(fbx.db, "conversas", id);
   try {
     const contexto = cartao ? { tipo: cartao.tipo, titulo: cartao.titulo } : null;
     // Cria a conversa (vira solicitação se a pessoa escolheu assim; negócio aberto fala direto).
-    const g = await garantirConversa(fbx, euX.uid, uid, { contexto });
-    if (!g.criada && contexto) await fbx.setDoc(ref, { contexto }, { merge: true });
-    if (cartao) { try { sessionStorage.setItem("hf-cartao-pendente", JSON.stringify({ conversaId: id, cartao })); } catch {} }
+    // Conversa que já existe: o assunto só muda quando o cartão for ENVIADO (mensagens-app.js). Antes, abrir e desistir já
+    // mandava a conversa da outra pessoa para a aba Negócios.
+    await garantirConversa(fbx, euX.uid, uid, { contexto });
+    if (cartao) { try { sessionStorage.setItem("hf-cartao-pendente", JSON.stringify({ conversaId: id, cartao, contexto })); } catch {} }
     const url = `mensagens.html?conversa=${encodeURIComponent(id)}`;
     // Nas páginas do site a conversa abre na gaveta de mensagens (sem sair da página).
     if (window.hfAbrirChat) window.hfAbrirChat(url); else location.href = url;

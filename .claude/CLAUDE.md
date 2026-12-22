@@ -4367,7 +4367,15 @@ chat da equipe).
   usar isto, não o `#menuMsg`. Toda gaveta (`abrirGaveta`) acompanha o dedo (`arrastarParaFechar`; `data-sem-arrastar` tira). Ação que abre outra
   janela passa por `depoisDoMenu`. Localização encerrada: "Ver o último lugar". Sem endereço salvo: botão que abre `configuracoes.html#endereco`. NÃO refazer
   em Java (seriam dois modelos de novo). Testes `t-gavetas-chat.mjs`, `t-config-pix.mjs`.
-- **ONDE PARAMOS (22/12/2026, leia primeiro):** PRs até o #349 mesclados; o #350 (gavetas do chat e Pix) espera ele mesclar. O APK da
+- **Mensagens de quem tem negócio (22/12/2026, PR depois do #350, sem regra nem função nova; só site):** **Classificar conversa agora é só de quem classifica**
+  (`usuarios.classConversas {conversa: {t, de, em}}`, até 300; `assuntoDe(dados)` usa ela enquanto `chaveContexto` for o mesmo: pedido novo de outro assunto
+  manda de novo); antes gravava em `conversas.contexto` e mudava a aba da outra pessoa. `contexto` só muda quando o cartão do negócio é ENVIADO
+  (`contextoPendente` → `publicarMensagem(..., contexto)`; `mandarMensagem` do rede.js também grava em conversa que já existe): antes, abrir e desistir
+  mudava a conversa, e pedido feito pela prévia dentro do chat caía em Pessoal. Título do assunto = `tituloAssunto(dados, tipo)` (a avaliação saía com o
+  título do negócio da outra pessoa). Busca da lista vale nas duas abas. Aba Negócios aparece/some na hora (`hf-tem-negocio-<uid>` gravado pelo
+  negocios.js, evento storage). Atendimento: ausência com data vencida aparece desligada (bloqueava salvar) e horário que passa da meia-noite
+  (`viraNoite`, 18:00-02:00). Notas do cliente salvam ao voltar (`salvarNotasCliente`). Teste `t-negocio-chat.mjs` (partes 1, 2, 3; a 1 e a 2 não rodam juntas).
+- **ONDE PARAMOS (22/12/2026, leia primeiro):** PRs até o #350 mesclados; o seguinte (Mensagens de quem tem negócio) espera ele mesclar. O APK da
   15ª varredura (a ponte site–app) ainda não tem resultado de teste no celular. **Próximos itens nativos, um PR cada e varredura depois:** 1) receber "Compartilhar" de outros apps (fotos/links → Diário ou
   Mensagens); 2) gravar áudio do chat sem cortar quando a tela apaga. **Depende dele:** segredos do TURN (`TURN_LIGADO`), registrar o app
   no App Check quando estiver na Play (`APP_CHECK_APP`), declarações dos serviços phoneCall/microfone/câmera no Play Console e o teste no
