@@ -7,7 +7,8 @@
 // Parâmetros: ?modo=entrega|corrida, ?id=PEDIDO (acompanhar), ?para=UID (quem recebe, do Mensagens),
 // ?conversa=ID, ?entregador=UID (chamar uma pessoa específica).
 // =====================================================
-import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem } from "./rede.js?v=217";
+import { copiarTexto } from "./copiar.js?v=1";
+import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem } from "./rede.js?v=218";
 import { confirmarHF } from "./confirmar.js?v=12";
 import { ligar } from "./chamadas.js?v=34";
 import { criarMapa, buscarRota, buscarEndereco, enderecoDoPonto } from "./mapa-vivo.js?v=2";
@@ -541,8 +542,8 @@ function blocoConvidar(nome) {
   const c = h("button", "ent-acao"); c.type = "button"; c.append(ic("compartilhar"), document.createTextNode("Enviar convite"));
   c.addEventListener("click", async () => {
     const t = textoConvite(nome);
-    try { if (navigator.share) { await navigator.share({ title: "Help Floripa", text: t }); return; } } catch { return; }
-    navigator.clipboard?.writeText(t).then(() => toast("Convite copiado"), () => toast(t));
+    try { if (navigator.share) { await navigator.share({ title: "Help Floripa", text: t }); return; } } catch (e) { if (e?.name === "AbortError") return; }
+    toast(await copiarTexto(t) ? "Convite copiado" : "Não foi possível copiar. Use o botão WhatsApp.");
   });
   acoes.append(w, c);
   const caixa = h("div"); caixa.append(box, acoes);

@@ -5,9 +5,10 @@
 // Parâmetros: ?para=UID (enviar para alguém), ?id=PRESENTE (abrir), ?gorjeta=CORRIDA (gorjeta para quem levou),
 // ?negocio=ID (enviar um produto desse negócio), ?aba=enviados.
 // =====================================================
-import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem, montarBarraRede } from "./rede.js?v=217";
+import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem, montarBarraRede } from "./rede.js?v=218";
 import { confirmarHF } from "./confirmar.js?v=12";
-import { tipoChavePix } from "./pix.js?v=1";
+import { tipoChavePix } from "./pix.js?v=2";
+import { valorBR } from "./valor-br.js?v=1"; // "50.00" era lido como 5000
 import { TIPOS_PRESENTE, MIMOS, QUEM_PODE, STATUS_PRESENTE, reaisP, VALOR_MAX_PRESENTE, resumoPresente, emojiPresente, proximoPasso } from "./presentes-base.js?v=2";
 import { h, ic, botao, ms, dataCurta, avatar, garantirConversa, irPara, abrirTela } from "./entregas-comum.js?v=22";
 import { iconeEl, iconePresente, iconeMimo, ICONE_MIMO } from "./icones-hf.js?v=4";
@@ -259,7 +260,7 @@ async function abrirEnviar({ para = "", negocio = "", tipo = "", corridaId = "",
     const chips = h("div", "ent-chips");
     const campo = h("input"); campo.inputMode = "decimal"; campo.placeholder = "Outro"; campo.id = "prValor"; campo.className = "pr-valor"; campo.setAttribute("aria-label", "Outro valor em reais");
     valores.forEach((v) => { const b = h("button", "ent-chip", reaisP(v)); b.type = "button"; b.setAttribute("aria-pressed", String(S.valor === v)); b.addEventListener("click", () => { S.valor = v; campo.value = ""; chips.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); atualizar(); }); chips.appendChild(b); });
-    campo.addEventListener("input", () => { const v = Number(campo.value.replace(/[^\d,]/g, "").replace(",", ".")); S.valor = Number.isFinite(v) ? Math.min(VALOR_MAX_PRESENTE, Math.round(v * 100) / 100) : 0; chips.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", "false")); atualizar(); });
+    campo.addEventListener("input", () => { const v = valorBR(campo.value); S.valor = Number.isFinite(v) ? Math.min(VALOR_MAX_PRESENTE, Math.round(v * 100) / 100) : 0; chips.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", "false")); atualizar(); });
     const lv = h("label", "pr-valor-box"); lv.append(h("span", null, "R$"), campo);
     chips.appendChild(lv);
     box.appendChild(chips);
@@ -501,6 +502,9 @@ async function mandarChavePix(p) {
   c.appendChild(h("p", "ent-sub", `${(p.deNome || "A pessoa").split(" ")[0]} recebe um cartão de Pix no chat com ${reaisP(p.valor)} para pagar pelo app do banco.`));
   const campo = (rot, v, id) => { const l = h("label", "ent-campo"); const i = h("input"); i.value = v || ""; i.id = id; l.append(h("span", null, rot), i); c.appendChild(l); return i; };
   const iChave = campo("Chave Pix (celular, e-mail, CPF ou aleatória)", salvo.chave, "prChave");
+  const tipoTx = h("small", null, ""); iChave.after(tipoTx);
+  const pintarTipo = () => { const t = tipoChavePix(iChave.value); tipoTx.textContent = !iChave.value.trim() ? "" : t ? `Tipo da chave: ${t.tipo}` : "Chave inválida: confira os números."; };
+  iChave.addEventListener("input", pintarTipo); pintarTipo();
   const iNome = campo("Seu nome como aparece no banco", salvo.nome || dados.nome, "prNomePix");
   const iCid = campo("Cidade", salvo.cidade || dados.cidade, "prCidPix");
   c.appendChild(botao("Mandar no chat", "ent-btn", async () => {

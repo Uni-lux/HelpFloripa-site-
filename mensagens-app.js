@@ -1,5 +1,5 @@
 // Código da página (saiu de dentro do HTML para ficar guardado no aparelho pelo service worker: a página abre mais rápido).
-import { ehVideo as ehVideoArq, tipoVideo } from "./video-arquivo.js?v=4";
+import { ehVideo as ehVideoArq, tipoVideo, subirVideo, erroVideo } from "./video-arquivo.js?v=4";
 import { TIPOS_SOS, STATUS_SOS, sosVivo, ESPECIES as ESPECIES_PET, textoSemelhanca } from "./alertas-base.js?v=2";
 import { DURACOES as DURACOES_VIVO, compartilharAoVivo, pararCompartilhar, ouvirLocalVivo, encerrado as vivoEncerrado, textoRestante as vivoRestante } from "./local-vivo.js?v=10";
 import { resumoPresente, emojiPresente, STATUS_PRESENTE, TIPOS_PRESENTE, proximoPasso } from "./presentes-base.js?v=2";
@@ -23,7 +23,9 @@ import { textoChamada, descreverChamada, duracaoTexto, aquecerLigacao } from "./
 import { avaliarNegocio, avaliarCliente, estrelas, whatsAvaliacao, TIPOS_NEGOCIO, lerResumos, media, notaTexto } from "./avaliacoes.js?v=31";
 import { buscarPessoas } from "./pessoas.js?v=8";
 import { docComValidade, docsComValidade, docsPorIds } from "./leituras.js?v=6";
-import { codigoPix, tipoChavePix } from "./pix.js?v=1";
+import { codigoPix, tipoChavePix } from "./pix.js?v=2";
+import { valorBR } from "./valor-br.js?v=1"; // "50,00" e "50.00" são cinquenta reais
+import { copiarTexto } from "./copiar.js?v=1";
 import { semPausados, lerPlano, nivelPlano } from "./planos-base.js?v=17";
 import { enviarEmSegundoPlano } from "./envio-fundo.js?v=2";
 import { comRitmo, prepararRitmo } from "./ritmo.js?v=5";
@@ -443,6 +445,7 @@ async function mudarStatusPedido(m, tipo, k) {
   // O botão vira a próxima etapa embaixo do dedo: um 2º toque em "Confirmar pedido" marcava "Preparando".
   if (Date.now() - (mudouPedido.get(m.id) || 0) < 1500) return;
   mudouPedido.set(m.id, Date.now());
+  if (navigator.onLine === false) { toast("Você está sem internet. O andamento do pedido não mudou."); return; }
   if (k === "cancelado" && !(await confirmarHF({ titulo: "Cancelar este pedido?", texto: m.remetenteId === eu.uid ? "O negócio vê na conversa que você desistiu." : "Ele fica marcado como cancelado e o cliente vê na conversa.", ok: "Cancelar pedido", cancelar: "Voltar", icone: "alerta" }))) return;
   const pedeAval = k === "entregue" && m.remetenteId !== eu.uid;
   if (pedeAval) avalVindo.add(m.id);
@@ -733,21 +736,36 @@ function cartaoAvaliacao(m) {
   pintar();
   return box;
 }
-let meusNegociosChat = null;
+let meusNegociosChat = null, meusNegociosEm = 0;
 async function negociosDoUsuario() {
-  if (meusNegociosChat) return meusNegociosChat;
+  // 2 min: o Mensagens fica aberto o dia todo, e um negócio criado, apagado ou tirado do ar continuava como antes.
+  if (meusNegociosChat && Date.now() - meusNegociosEm < 120000) return meusNegociosChat;
   try {
     const snap = await fb.getDocs(fb.query(fb.collection(fb.db, "negocios"), fb.where("donoId", "==", eu.uid)));
-    meusNegociosChat = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-  } catch { return []; } // sem conexão: tenta de novo na próxima vez (antes ficava "sem negócio" até recarregar)
+    meusNegociosChat = snap.docs.map((d) => ({ id: d.id, ...d.data() })); meusNegociosEm = Date.now();
+  } catch { return meusNegociosChat || []; } // sem conexão: tenta de novo na próxima vez (antes ficava "sem negócio" até recarregar)
   return meusNegociosChat;
 }
+const noAr = (n) => !n.guardado && !(ms(n.ocultoAte) > Date.now());
+const pedindoAval = new Set();
 // Cada pedido/orçamento concluído (origem = id da mensagem dele) tem UM pedido de avaliação, com ids fixos: av_{origem}
 // no atendimento e na mensagem. Se a internet cair entre as duas gravações, tentar de novo completa a mesma, sem duplicar.
 async function pedirAvaliacao(n, tituloPedido = "", aviso = "Pedido de avaliação enviado", origem = "") {
   if (!ativa) return;
   if (emailPendente(eu)) { mostrarAvisoEmail(eu); toast(MSG_EMAIL); return; }
   const conversaId = ativa.id, clienteId = ativa.outroId;
+  if (navigator.onLine === false) { toast("Você está sem internet. Peça a avaliação quando a conexão voltar."); return false; }
+  // Pelo menu (sem pedido de origem): uma por negócio a cada 24 h. Dois toques, ou pedir de novo à tarde, enchiam a
+  // conversa de pedidos iguais.
+  const chaveAval = `${conversaId}|${n.id}`;
+  if (!origem) {
+    if (pedindoAval.has(chaveAval)) return false;
+    const dia = Date.now() - 864e5;
+    if (mensagens.some((x) => x.tipoArquivo === "avaliacao" && !x.apagada && x.remetenteId === eu.uid && x.avaliacao?.tipo === n.tipo && (x.pendente || ms(x.criadoEm) > dia))) {
+      toast("Você já pediu esta avaliação hoje: o pedido está na conversa."); return false;
+    }
+    pedindoAval.add(chaveAval); setTimeout(() => pedindoAval.delete(chaveAval), 15000);
+  }
   const titulo = (tituloPedido || ativa.dados?.contexto?.titulo || `Atendimento de ${new Date().toLocaleDateString("pt-BR")}`).slice(0, 120);
   try {
     const ref = origem ? fb.doc(fb.db, "pedidos", idAval(origem)) : fb.doc(fb.collection(fb.db, "pedidos"));
@@ -764,7 +782,7 @@ async function pedirAvaliacao(n, tituloPedido = "", aviso = "Pedido de avaliaç�
     }, origem ? idAval(origem) : "");
     toast(aviso);
     return true;
-  } catch (e) { console.error(e); toast(e?.code === "limite-diario" ? e.message : "Não foi possível pedir a avaliação. Tente de novo."); return false; }
+  } catch (e) { console.error(e); toast(e?.code === "limite-diario" ? e.message : "Não foi possível pedir a avaliação. Tente de novo."); pedindoAval.delete(chaveAval); return false; }
 }
 // Avaliação pedida sozinha quando o negócio conclui: pedido marcado como Entregue (Delivery e Lojinha) ou
 // "Serviço/Atendimento concluído" no cartão do orçamento ou do agendamento (Freelances e Saúde).
@@ -786,8 +804,10 @@ async function avaliacaoAoConcluir(tipo, titulo, m) {
   atualizarStatusNaTela(m.id);
 }
 async function escolherNegocioParaAvaliacao() {
-  const lista = await negociosDoUsuario();
-  if (!lista.length) { toast("Crie um perfil de negócio no seu perfil para receber avaliações."); return; }
+  const conv = ativa?.id;
+  const todos = await negociosDoUsuario(), lista = todos.filter(noAr);
+  if (!conv || ativa?.id !== conv) return; // trocou de conversa enquanto lia: o pedido iria para outra pessoa
+  if (!lista.length) { toast(todos.length ? "Seu negócio está fora do ar agora. Veja em Meus negócios." : "Crie um perfil de negócio no seu perfil para receber avaliações."); return; }
   if (lista.length === 1) return pedirAvaliacao(lista[0]);
   const menu = $("menuMsg");
   menu.replaceChildren();
@@ -797,7 +817,7 @@ async function escolherNegocioParaAvaliacao() {
     const b = document.createElement("button");
     b.type = "button"; b.setAttribute("role", "menuitem");
     b.append(icone("estrela", "i"), document.createTextNode(`${n.nome || TIPOS_NEGOCIO[n.tipo]} · ${TIPOS_NEGOCIO[n.tipo] || ""}`));
-    b.addEventListener("click", (e) => { e.stopPropagation(); fecharMenu(); pedirAvaliacao(n); });
+    b.addEventListener("click", (e) => { e.stopPropagation(); fecharMenu(); if (ativa?.id === conv) pedirAvaliacao(n); });
     menu.appendChild(b);
   });
   menu.hidden = false;
@@ -2083,12 +2103,13 @@ function fecharConversa({ historico = true } = {}) {
 // depois a conversa, e só então sai das mensagens.
 window.addEventListener("popstate", (e) => {
   // Ajuda e suporte: se há uma janela aberta lá dentro (Novo chamado, Denunciar...), o voltar fecha só ela.
-  if (!e.state?.painel && $("painelSuporte").classList.contains("aberto")) {
+  if (e.state?.painel !== "painelSuporte" && $("painelSuporte").classList.contains("aberto")) {
     let fechouDentro = false;
     try { fechouDentro = !!$("quadroSuporte").contentWindow?.__hfFecharTopo?.(); } catch {}
     if (fechouDentro) { history.pushState({ ...(history.state || {}), painel: "painelSuporte" }, "", location.href); return; }
   }
   if (!e.state?.painel && document.querySelector(".painel.aberto")) fecharPaineis();
+  else if (e.state?.painel === "painelConfig" && $("painelSuporte").classList.contains("aberto")) { fecharPaineis(); $("painelConfig").classList.add("aberto"); mostrarPagConfig(e.state.cfgPag || ""); }
   else if (e.state?.painel === "painelConfig" && $("painelConfig").classList.contains("aberto") && (e.state.cfgPag || "") !== pagConfig) mostrarPagConfig(e.state.cfgPag);
   if (new URLSearchParams(location.search).has("notas")) { if (!minhasNotasAbertas()) abrirMinhasNotas({ historico: false }); return; }
   if (minhasNotasAbertas()) fecharMinhasNotas({ historico: false });
@@ -2641,7 +2662,7 @@ function renderizarMensagens(chegouDoOutro) {
     let n = nosConversa.get(chave);
     if (!n || n.assinatura !== ass) {
       const antiga = n?.el;
-      n = { assinatura: ass, el: criarLinhaMensagem(m, data, !agrupada), audio: m.tipoArquivo === "audio" ? m.arquivoUrl : "" };
+      n = { assinatura: ass, el: linhaSegura(m, data, !agrupada), audio: m.tipoArquivo === "audio" ? m.arquivoUrl : "" };
       // Reação ou edição refaz a mensagem: o áudio que está tocando segue no mesmo player (antes ficava sem botão de pausar).
       if (n.audio && antiga && nosConversa.get(chave).audio === n.audio) {
         const a = antiga.querySelector(".hf-audio"), b = n.el.querySelector(".hf-audio");
@@ -2684,6 +2705,14 @@ function renderizarMensagens(chegouDoOutro) {
   if (!$("buscaChat").hidden) executarBuscaChat(false);
 }
 
+// Um cartão com conteúdo estranho mostra um aviso no lugar dele, em vez de deixar a conversa inteira sem abrir.
+function linhaSegura(m, data, primeira) {
+  try { return criarLinhaMensagem(m, data, primeira); }
+  catch (e) {
+    console.error("Mensagem não desenhada:", m.id, e);
+    return criarLinhaMensagem({ id: m.id, remetenteId: m.remetenteId, criadoEm: m.criadoEm, texto: "Não foi possível mostrar esta mensagem." }, data, primeira);
+  }
+}
 function criarLinhaMensagem(m, data, primeira) {
   // Anti-trava (anti-trava.js): o texto que chega é sempre limpo antes de aparecer (mesmo vindo de um app modificado).
   // O menu (editar, apagar, copiar) recebe a mensagem ORIGINAL: o servidor compara o texto guardado com o de verdade.
@@ -3335,7 +3364,7 @@ const maiusc = (t) => String(t).charAt(0).toUpperCase() + String(t).slice(1);
 let vitrineMod = null;
 function carregarVitrine() {
   if (!document.querySelector("link[data-vitrine]")) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "vitrine.css?v=45"; l.dataset.vitrine = ""; document.head.appendChild(l); }
-  return (vitrineMod ||= import("./vitrine.js?v=129"));
+  return (vitrineMod ||= import("./vitrine.js?v=130"));
 }
 function usarCartaoNaConversa(uid, cartao) {
   document.querySelectorAll(".vt-modal").forEach((m) => m.remove());
@@ -3524,8 +3553,8 @@ function abrirMenuConversa() {
     ]],
     ["Atendimento", [
       { rotulo: "Respostas rápidas", icone: "responder", acao: () => setTimeout(abrirRespostasRapidas, 0) },
-      meusNegociosChat?.length && assuntoDe(ativa?.dados) !== "pessoal" && { rotulo: "Notas do cliente", icone: "nota", acao: abrirNotas },
-      { rotulo: "Pedir avaliação", icone: "estrela", acao: () => setTimeout(escolherNegocioParaAvaliacao, 0) },
+      temNegocio && assuntoDe(ativa?.dados) !== "pessoal" && { rotulo: "Notas do cliente", icone: "nota", acao: abrirNotas },
+      temNegocio !== false && { rotulo: "Pedir avaliação", icone: "estrela", acao: () => setTimeout(escolherNegocioParaAvaliacao, 0) },
       { rotulo: "Mandar cartão de Pix", icone: "pix", acao: () => setTimeout(abrirCartaoPix, 0) }
     ]],
     ["Organizar", [
@@ -3576,8 +3605,7 @@ window.addEventListener("resize", () => {
 });
 
 async function copiar(texto) {
-  try { await navigator.clipboard.writeText(texto); toast("Texto copiado"); }
-  catch { toast("Não foi possível copiar."); }
+  toast(await copiarTexto(texto) ? "Texto copiado" : "Não foi possível copiar.");
 }
 
 function verPerfil() {
@@ -3767,6 +3795,7 @@ $("inputCamera").addEventListener("change", () => {
 // Gaveta "Anexar" (como nos mensageiros): galeria, câmera, localização, endereço e os cartões de negócio.
 async function abrirAnexar() {
   if (!ativa) return;
+  const conv = ativa.id;
   const { corpo, fechar } = abrirGaveta("Anexar");
   const grade = elm("div", "ax-grade");
   const op = (icone, rot, cor, fn, sub) => {
@@ -3798,13 +3827,19 @@ async function abrirAnexar() {
   // Cartões de negócio: o meu (para mandar a quem conversa) e os da pessoa (para pedir sem sair daqui).
   const sec = elm("div", "pv-sec"); sec.appendChild(elm("h4", null, "Negócios"));
   const g2 = elm("div", "ax-grade");
-  sec.appendChild(g2);
+  sec.appendChild(g2); sec.hidden = true; // só aparece se um dos dois tem negócio
   corpo.appendChild(sec);
-  const add2 = (icone, rot, cor, fn, sub) => { const b = op(icone, rot, cor, fn, sub); g2.appendChild(b); };
-  add2("loja", "Fazer pedido", "#ff7a1a", abrirPreviaPerfil, "Negócios da pessoa");
-  const meus = await negociosDoUsuario().catch(() => []);
-  (meus || []).forEach((n) => add2("cartao-neg", n.nome || ASSUNTOS[n.tipo]?.nome || "Meu negócio", (ASSUNTOS[n.tipo] || ASSUNTOS.servicos).cor, async () => {
-    try { const v = await carregarVitrine(); cartaoPendente = v.cartaoDeNegocio(n); try { sessionStorage.setItem("hf-cartao-pendente", JSON.stringify({ conversaId: ativa.id, cartao: cartaoPendente })); } catch {} pintarCartaoPendente(); $("texto")?.focus({ preventScroll: true }); }
+  const add2 = (icone, rot, cor, fn, sub, antes) => { const b = op(icone, rot, cor, fn, sub); if (antes) g2.prepend(b); else g2.appendChild(b); sec.hidden = false; };
+  // "Fazer pedido" só se a pessoa tem negócio no ar (sem nenhum, abria o perfil sem nada para pedir).
+  if (outro) fb.getDocs(fb.query(fb.collection(fb.db, "negocios"), fb.where("donoId", "==", outro))).then((s) => {
+    if (s.docs.some((d) => noAr(d.data())) && grade.isConnected) add2("loja", "Fazer pedido", "#ff7a1a", abrirPreviaPerfil, "Negócios da pessoa", true);
+  }).catch(() => {});
+  // Os meus que estão no ar (fora do ar ou pausado, o cartão levava a uma página que não abre).
+  let meus = (await negociosDoUsuario().catch(() => [])).filter(noAr);
+  try { meus = await semPausados(fb, meus); } catch {}
+  if (!grade.isConnected) return;
+  meus.forEach((n) => add2("cartao-neg", n.nome || ASSUNTOS[n.tipo]?.nome || "Meu negócio", (ASSUNTOS[n.tipo] || ASSUNTOS.servicos).cor, async () => {
+    try { const v = await carregarVitrine(); if (ativa?.id !== conv) return; cartaoPendente = v.cartaoDeNegocio(n); try { sessionStorage.setItem("hf-cartao-pendente", JSON.stringify({ conversaId: ativa.id, cartao: cartaoPendente })); } catch {} pintarCartaoPendente(); $("texto")?.focus({ preventScroll: true }); }
     catch { toast("Não foi possível preparar o cartão."); }
   }, `Enviar ${(ASSUNTOS[n.tipo] || {}).nome || "perfil"}`));
 }
@@ -3814,6 +3849,7 @@ async function abrirAnexar() {
 const coordOk = (la, lo) => Number.isFinite(la) && Number.isFinite(lo) && Math.abs(la) <= 90 && Math.abs(lo) <= 180;
 function mapaEstatico(la, lo, z = 16) {
   const box = elm("div", "lc-mapa");
+  la = Math.max(-85, Math.min(85, la)); // no polo a conta dá infinito e a página travava (cartão montado de propósito)
   const n = 2 ** z, rad = (la * Math.PI) / 180;
   const px = ((lo + 180) / 360) * n * 256, py = ((1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2) * n * 256;
   const meio = elm("div", "lc-meio");
@@ -3851,7 +3887,7 @@ function cartaoLocal(c, minha) {
   const acoes = elm("div", "lc-acoes");
   const rota = document.createElement("a"); rota.href = linkRota(c); rota.target = "_blank"; rota.rel = "noopener"; rota.append(usar("rota", "i s"), document.createTextNode("Como chegar"));
   const copiar = elm("button"); copiar.type = "button"; copiar.append(usar("copiar", "i s"), document.createTextNode("Copiar"));
-  copiar.addEventListener("click", (e) => { e.stopPropagation(); const t = [c.endereco, c.linha2].filter(Boolean).join(" · ") || `${c.lat}, ${c.lng}`; navigator.clipboard?.writeText(t).then(() => toast("Copiado"), () => toast(t)); });
+  copiar.addEventListener("click", (e) => { e.stopPropagation(); const t = [c.endereco, c.linha2].filter(Boolean).join(" · ") || `${c.lat}, ${c.lng}`; copiarTexto(t).then((ok) => toast(ok ? "Copiado" : "Não foi possível copiar.")); });
   acoes.append(rota, copiar);
   box.append(abrir, acoes);
   return box;
@@ -3930,7 +3966,7 @@ function cartaoPix(c, minha) {
   box.appendChild(dados);
   const codigo = codigoPix({ chave: c.chave, nome: c.nome, cidade: c.cidade, valor: Number(c.valor) > 0 ? c.valor : undefined, descricao: c.descricao });
   const acoes = elm("div", "px-acoes");
-  const copiarTxt = (txt, aviso) => (e) => { e.stopPropagation(); navigator.clipboard?.writeText(txt).then(() => toast(aviso), () => toast(txt)); };
+  const copiarTxt = (txt, aviso) => (e) => { e.stopPropagation(); copiarTexto(txt).then((ok) => toast(ok ? aviso : "Não foi possível copiar. Use o QR Code.")); };
   const b1 = elm("button", "pri"); b1.type = "button"; b1.append(usar("copiar", "i s"), document.createTextNode("Copiar código Pix")); b1.addEventListener("click", copiarTxt(codigo, "Código Pix copiado: cole no app do banco"));
   const b2 = elm("button"); b2.type = "button"; b2.append(usar("copiar", "i s"), document.createTextNode("Copiar chave")); b2.addEventListener("click", copiarTxt(c.chave, "Chave Pix copiada"));
   const b3 = elm("button"); b3.type = "button"; b3.append(usar("pix", "i s"), document.createTextNode("QR Code"));
@@ -3944,8 +3980,10 @@ function cartaoPix(c, minha) {
   box.append(acoes, qrBox, elm("p", "px-aviso", "Confira o nome de quem recebe no app do banco antes de pagar. O Help Floripa não intermedia pagamentos."));
   return box;
 }
+const dicaChave = (tk) => (tk?.outra ? " (se é o celular, escreva com o DDD entre parênteses)" : "");
 async function abrirCartaoPix() {
   if (!ativa) return;
+  const conv = ativa.id; // o cartão é para quem estava na tela, mesmo que a pessoa troque de conversa
   const { corpo, fechar } = abrirGaveta("Cartão de Pix");
   let salvo = {};
   try { salvo = (await fb.getDoc(fb.doc(fb.db, "usuarios", eu.uid))).data()?.pix || {}; } catch {}
@@ -3963,20 +4001,24 @@ async function abrirCartaoPix() {
   const prev = elm("div", "lc-previa");
   const lerCartao = () => {
     const tk = tipoChavePix(iChave.value);
-    const v = Number(String(iVal.value).replace(/\./g, "").replace(",", "."));
+    const v = valorBR(iVal.value);
     return tk ? { tipo: "pix", chave: tk.chave, tipoChave: tk.tipo, nome: iNome.value.trim().slice(0, 60), cidade: iCid.value.trim().slice(0, 40), valor: v > 0 && v < 1e6 ? Math.round(v * 100) / 100 : null, descricao: iDesc.value.trim().slice(0, 60) } : null;
   };
-  const pintarPrevia = () => { const c = lerCartao(); prev.replaceChildren(c ? cartaoPix(c, true) : elm("p", "px-vazio", "Digite uma chave Pix válida para ver o cartão.")); };
+  const tipo = elm("small", "px-tipo"); lChave.appendChild(tipo);
+  const valorErrado = () => !!iVal.value.trim() && !(valorBR(iVal.value) > 0 && valorBR(iVal.value) < 1e6);
+  const aviVal = elm("small", "px-tipo erro"); lVal.appendChild(aviVal);
+  const pintarPrevia = () => { const c = lerCartao(); tipo.textContent = c ? `Tipo da chave: ${c.tipoChave}${dicaChave(tipoChavePix(iChave.value))}` : ""; aviVal.textContent = valorErrado() ? "Escreva só o valor, por exemplo 50,00." : ""; prev.replaceChildren(c ? cartaoPix(c, true) : elm("p", "px-vazio", "Digite uma chave Pix válida para ver o cartão.")); };
   [iChave, iNome, iCid, iVal, iDesc].forEach((i) => i.addEventListener("input", pintarPrevia));
   const enviar = elm("button", "pv-btn pri"); enviar.type = "button"; enviar.append(usar("enviar", "i s"), document.createTextNode("Enviar cartão de Pix"));
   enviar.addEventListener("click", async () => {
     const c = lerCartao();
     if (!c) { toast("Confira a chave Pix: e-mail, celular com DDD, CPF, CNPJ ou chave aleatória."); iChave.focus(); return; }
     if (c.nome.length < 3) { toast("Escreva o nome de quem recebe, como aparece no banco."); iNome.focus(); return; }
+    if (valorErrado()) { toast("Confira o valor: escreva só os números, por exemplo 50,00."); iVal.focus(); return; }
     if (fingeHelpFloripa(c)) { toast("Cartão de Pix é para receber em seu nome. Cobranças do Help Floripa não passam pelo chat."); iNome.focus(); return; }
     enviar.disabled = true;
     try {
-      await publicarMensagem(ativa.id, { remetenteId: eu.uid, texto: "", criadoEm: fb.serverTimestamp(), tipoArquivo: "cartao", cartao: c });
+      await semPrender(publicarMensagem(conv, { remetenteId: eu.uid, texto: "", criadoEm: fb.serverTimestamp(), tipoArquivo: "cartao", cartao: c }), 2500);
       fb.setDoc(fb.doc(fb.db, "usuarios", eu.uid), { pix: { chave: c.chave, nome: c.nome, cidade: c.cidade } }, { merge: true }).catch(() => {});
       fechar();
     } catch (e) { console.error(e); enviar.disabled = false; toast(e?.code === "limite-diario" ? e.message : "Não foi possível enviar agora."); }
@@ -4000,7 +4042,7 @@ async function abrirConfigPagamento() {
   const [lNome, iNome] = campo("Nome de quem recebe", { value: salvo.nome || meuPerfil.nome || eu.displayName || "", placeholder: "Como aparece no banco", maxLength: 60 }, "Use o mesmo nome que o banco mostra, para o cliente conferir antes de pagar.");
   const [lCid, iCid] = campo("Cidade", { value: salvo.cidade || String(meuPerfil.cidade || "").split("/")[0] || "", placeholder: "Florianópolis", maxLength: 40 });
   const tipo = elm("small", "px-tipo");
-  const mostrarTipo = () => { const tk = tipoChavePix(iChave.value); tipo.textContent = !iChave.value.trim() ? "" : tk ? `Tipo da chave: ${tk.tipo}` : "Chave inválida: confira e-mail, celular com DDD, CPF, CNPJ ou chave aleatória."; tipo.classList.toggle("erro", !!iChave.value.trim() && !tk); };
+  const mostrarTipo = () => { const tk = tipoChavePix(iChave.value); tipo.textContent = !iChave.value.trim() ? "" : tk ? `Tipo da chave: ${tk.tipo}${dicaChave(tk)}` : "Chave inválida: confira e-mail, celular com DDD, CPF, CNPJ ou chave aleatória."; tipo.classList.toggle("erro", !!iChave.value.trim() && !tk); };
   iChave.addEventListener("input", mostrarTipo); lChave.appendChild(tipo); mostrarTipo();
   const salvar = elm("button", "pv-btn pri"); salvar.type = "button"; salvar.append(usar("check", "i s"), document.createTextNode("Salvar"));
   salvar.addEventListener("click", async () => {
@@ -4030,7 +4072,7 @@ function confirmarEnvioLocal(titulo, cartao, rotuloBotao) {
     if (!conv || ativa?.id !== conv) { fechar(); return; }
     enviar.disabled = true;
     try {
-      await publicarMensagem(conv, { remetenteId: eu.uid, texto: "", criadoEm: fb.serverTimestamp(), tipoArquivo: "cartao", cartao });
+      await semPrender(publicarMensagem(conv, { remetenteId: eu.uid, texto: "", criadoEm: fb.serverTimestamp(), tipoArquivo: "cartao", cartao: { ...cartao } }), 2500);
       fechar();
     } catch (e) { console.error(e); enviar.disabled = false; toast(e?.code === "limite-diario" ? e.message : "Não foi possível enviar agora."); }
   });
@@ -4039,9 +4081,10 @@ function confirmarEnvioLocal(titulo, cartao, rotuloBotao) {
 }
 // ---------- Enviar localização (como no WhatsApp): mapa, tempo real, localização atual, lugares e busca ----------
 let mapaVivoMod = null;
-const carregarMapaVivo = () => (mapaVivoMod ||= import("./mapa-vivo.js?v=2"));
+const carregarMapaVivo = () => (mapaVivoMod ||= import("./mapa-vivo.js?v=2").catch((e) => { mapaVivoMod = null; throw e; }));
 async function abrirEnviarLocalizacao() {
   if (!ativa) return;
+  const conv = ativa.id, nomeConv = String(ativa.nome || "A pessoa").split(" ")[0];
   document.querySelector(".lv-tela")?.remove();
   const tela = elm("div", "lv-tela"); tela.setAttribute("role", "dialog"); tela.setAttribute("aria-modal", "true"); tela.setAttribute("aria-label", "Enviar localização");
   const topo = elm("div", "lv-topo");
@@ -4085,7 +4128,7 @@ async function abrirEnviarLocalizacao() {
   };
   const escolherDuracao = () => {
     const { corpo, fechar: f2 } = abrirGaveta("Localização em tempo real");
-    corpo.appendChild(elm("p", "lv-nota", `${String(ativa.nome || "A pessoa").split(" ")[0]} vê onde você está, ao vivo, pelo tempo que escolher. Funciona enquanto alguma página do Help Floripa estiver aberta no seu aparelho. Você pode parar quando quiser.`));
+    corpo.appendChild(elm("p", "lv-nota", `${nomeConv} vê onde você está, ao vivo, pelo tempo que escolher. Funciona enquanto alguma página do Help Floripa estiver aberta no seu aparelho. Você pode parar quando quiser.`));
     const ops = elm("div", "lv-duracoes");
     let min = 60;
     DURACOES_VIVO.forEach(([m, nome]) => { const b = elm("button", "lv-dur", nome); b.type = "button"; b.setAttribute("aria-pressed", String(m === min)); b.dataset.min = String(m); b.addEventListener("click", () => { min = m; ops.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); }); ops.appendChild(b); });
@@ -4093,9 +4136,12 @@ async function abrirEnviarLocalizacao() {
     ok.addEventListener("click", async () => {
       ok.disabled = true;
       try {
-        const conv = ativa.id;
+        if (navigator.onLine === false) throw new Error("Você está sem internet.");
         const id = await compartilharAoVivo(fb, eu.uid, conv, min, minha ? { latitude: minha.lat, longitude: minha.lng, accuracy: minha.precisao } : null);
-        await publicarMensagem(conv, { remetenteId: eu.uid, texto: "", criadoEm: fb.serverTimestamp(), tipoArquivo: "cartao", cartao: { tipo: "local_vivo", id, minutos: min } });
+        // O cartão não foi: para de compartilhar (antes a posição continuava saindo sem ninguém ver nem como parar).
+        const ida = publicarMensagem(conv, { remetenteId: eu.uid, texto: "", criadoEm: fb.serverTimestamp(), tipoArquivo: "cartao", cartao: { tipo: "local_vivo", id, minutos: min } })
+          .catch((e) => { pararCompartilhar(fb, eu.uid, id).catch(() => {}); throw e?.code === "limite-diario" ? e : new Error("Não foi possível compartilhar agora."); });
+        await semPrender(ida, 6000);
         f2(); fechar(); toast("Compartilhando a sua localização ao vivo");
       } catch (e) {
         ok.disabled = false;
@@ -4106,6 +4152,7 @@ async function abrirEnviarLocalizacao() {
   };
   // Mapa + GPS
   try { const mv = await carregarMapaVivo(); mapa = await mv.criarMapa(mapaEl, { zoom: 16 }); } catch { mapaEl.classList.add("lv-sem"); }
+  if (!tela.isConnected) { try { mapa?.destruir(); } catch {} return; } // fechou enquanto o mapa vinha: não liga o GPS
   const mostrarMinha = (c) => {
     minha = { lat: c.latitude, lng: c.longitude, precisao: c.accuracy };
     atual.disabled = false;
@@ -4121,15 +4168,17 @@ async function abrirEnviarLocalizacao() {
   bRec.addEventListener("click", () => { atualTx.textContent = "Procurando..."; lerGps(); });
   centrar.addEventListener("click", () => { if (minha) mapa?.irPara(minha, 17); else lerGps(); });
   // Busca de lugares
-  let tm = 0;
+  let tm = 0, vezBusca = 0;
   bBusca.addEventListener("click", () => { busca.hidden = !busca.hidden; titulo.hidden = !busca.hidden ? true : false; if (!busca.hidden) busca.focus(); });
   busca.addEventListener("input", () => {
     clearTimeout(tm);
-    const q = busca.value.trim();
+    const q = busca.value.trim(), vez = ++vezBusca;
     if (q.length < 3) { lugares.replaceChildren(); titLocais.textContent = "Locais próximos"; return; }
     tm = setTimeout(async () => {
-      const mv = await carregarMapaVivo();
-      const r = await mv.buscarEndereco(q, minha || mapa?.centro());
+      let r;
+      try { const mv = await carregarMapaVivo(); r = await mv.buscarEndereco(q, minha || mapa?.centro()); } catch { r = null; }
+      if (vez !== vezBusca) return; // resposta atrasada de uma busca anterior
+      if (!r) { lugares.replaceChildren(); titLocais.textContent = "Não deu para buscar agora"; return; }
       titLocais.textContent = r.length ? "Resultados" : "Nada encontrado";
       lugares.replaceChildren(...r.slice(0, 8).map((p) => { const b = linha("lugar", "local", p.nome, p.sub, () => enviarPonto(p, false)); b.dataset.lugar = ""; return b; }));
     }, 450);
@@ -4287,25 +4336,17 @@ function cartaoPresente(c, minha) {
   }).catch(() => { st.textContent = ""; });
   return box;
 }
-function enviarLocalizacao() {
-  if (!navigator.geolocation) { toast("Este aparelho não informa a localização."); return; }
-  toast("Pegando a sua localização...");
-  navigator.geolocation.getCurrentPosition(async (pos) => {
-    const la = Number(pos.coords.latitude.toFixed(6)), lo = Number(pos.coords.longitude.toFixed(6));
-    const cartao = { tipo: "local", lat: la, lng: lo, precisao: Math.round(pos.coords.accuracy || 0) };
-    const { prev } = confirmarEnvioLocal("Enviar localização", cartao, "Enviar localização atual");
-    const end = await enderecoDe(la, lo);
-    if (end && prev.isConnected) { cartao.endereco = end.slice(0, 200); prev.replaceChildren(cartaoLocal(cartao, true)); }
-  }, () => toast("Não deu para pegar a localização. Confira a permissão do navegador."), { enableHighAccuracy: true, timeout: 12000 });
-}
 async function usarMeuEndereco() {
+  const conv = ativa?.id;
   try {
     const e = (await fb.getDoc(fb.doc(fb.db, "usuarios", eu.uid))).data()?.endereco;
     if (!e?.rua && !e?.bairro) { toast("Você ainda não salvou um endereço. Cadastre em Configurações > Endereço."); return; }
+    if (!conv || ativa?.id !== conv) return;
+    const cidadeUf = /\/[A-Z]{2}$/.test(String(e.cidade || "").trim()) ? e.cidade : [e.cidade, e.uf].filter(Boolean).join("/"); // cadastro antigo já tem a UF junto
     const rua = [[e.rua, e.numero].filter(Boolean).join(", "), e.complemento].filter(Boolean).join(" · ");
-    const cartao = { tipo: "endereco", endereco: [rua, e.bairro].filter(Boolean).join(" · ").slice(0, 200), linha2: [[e.cidade, e.uf].filter(Boolean).join("/"), e.cep ? `CEP ${String(e.cep).replace(/^(\d{5})(\d{3})$/, "$1-$2")}` : "", e.referencia ? `Ref.: ${e.referencia}` : ""].filter(Boolean).join(" · ").slice(0, 120) };
+    const cartao = { tipo: "endereco", endereco: [rua, e.bairro].filter(Boolean).join(" · ").slice(0, 200), linha2: [cidadeUf, e.cep ? `CEP ${String(e.cep).replace(/^(\d{5})(\d{3})$/, "$1-$2")}` : "", e.referencia ? `Ref.: ${e.referencia}` : ""].filter(Boolean).join(" · ").slice(0, 120) };
     const { prev } = confirmarEnvioLocal("Enviar endereço", cartao, "Enviar endereço");
-    const c = await coordDe([e.rua, e.numero, e.bairro, e.cidade, e.uf].filter(Boolean).join(", "));
+    const c = await coordDe([e.rua, e.numero, e.bairro, cidadeUf.replace("/", ", ")].filter(Boolean).join(", "));
     if (c && prev.isConnected) { Object.assign(cartao, c); prev.replaceChildren(cartaoLocal(cartao, true)); }
   } catch { toast("Não foi possível ler o seu endereço agora."); }
 }
@@ -4313,6 +4354,7 @@ async function usarMeuEndereco() {
 $("inputArquivo").addEventListener("change", async () => {
   let arquivo = $("inputArquivo").files?.[0];
   if (!arquivo) return;
+  const conv = ativa?.id;
   // No Android a permissão de ler a foto escolhida na galeria pode acabar antes de enviar ("Não foi possível ler a
   // imagem"). Por isso a foto/vídeo é copiada para a memória na hora em que é escolhida.
   if (arquivo.size <= 50 * 1024 * 1024) {
@@ -4333,6 +4375,7 @@ $("inputArquivo").addEventListener("change", async () => {
   if (ehVideo && !storageFns) { toast("Envio de vídeos estará disponível em breve."); $("inputArquivo").value = ""; return; }
   if (arquivo.size > 50 * 1024 * 1024) { toast("O arquivo deve ter até 50 MB."); $("inputArquivo").value = ""; return; }
   if (ehImagem && await arquivoPerigoso(arquivo)) { toast(AVISO_ARQUIVO); $("inputArquivo").value = ""; return; }
+  if (!conv || ativa?.id !== conv) { $("inputArquivo").value = ""; return; } // trocou de conversa enquanto a foto era lida
   removerAnexo();
   anexo = { arquivo, tipo: ehVideo ? "video" : "imagem", previa: URL.createObjectURL(arquivo) };
   const thumb = $("anexoThumb");
@@ -4472,7 +4515,7 @@ async function enviar() {
     // aparelho e o texto entra logo atrás (antes o texto ficava preso no campo até a internet voltar).
     if (cartao) {
       try {
-        await semPrender(publicarMensagem(conversaId, { remetenteId: eu.uid, texto: "", criadoEm: fb.serverTimestamp(), tipoArquivo: "cartao", cartao }), 600);
+        await semPrender(publicarMensagem(conversaId, { remetenteId: eu.uid, texto: "", criadoEm: fb.serverTimestamp(), tipoArquivo: "cartao", cartao, ...(!texto && dados.resposta ? { resposta: dados.resposta } : {}) }), 600);
       } catch (erro) {
         // Não foi: o cartão volta para cima do campo, junto com o texto.
         if (ativa?.id === conversaId && !cartaoPendente) {
@@ -4520,7 +4563,7 @@ function enviarMidia(titulo, conversaId, dados, subir, miniatura = "") {
   enviarEmSegundoPlano(async (andar) => {
     try {
       andar(0.15);
-      url = url || await subir();
+      url = url || await subir((f) => andar(0.15 + 0.7 * f));
       andar(0.9);
       await semPrender(publicarMensagem(conversaId, { ...dados, arquivoUrl: url }, id), 8000);
     } catch (e) {
@@ -4532,9 +4575,8 @@ function enviarMidia(titulo, conversaId, dados, subir, miniatura = "") {
 }
 function enviarAnexo(conversaId, dados, arquivo, tipo) {
   const video = tipo === "video";
-  const ext = (arquivo.name.split(".").pop() || "mp4").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 5) || "mp4";
   enviarMidia(video ? "Enviando vídeo" : "Enviando foto", conversaId, { ...dados, tipoArquivo: tipo, nomeArquivo: arquivo.name.slice(0, 120) },
-    () => (video ? enviarParaStorage(arquivo, ext, conversaId) : prepararImagem(arquivo, conversaId)), video ? "" : URL.createObjectURL(arquivo));
+    (aoAndar) => (video ? subirVideo(storageFns, `mensagens/${conversaId}/${eu.uid}/${Date.now()}`, arquivo, aoAndar).catch((e) => { throw new Error(erroVideo(e)); }) : prepararImagem(arquivo, conversaId)), video ? "" : URL.createObjectURL(arquivo));
 }
 
 // O tempo médio de resposta é calculado pelo servidor (functions/seguranca-chat.js → perfis_publicos.respostaServ).
@@ -5390,7 +5432,9 @@ function abrirPainel(id) {
   const corpo = $(id).querySelector(".painel-corpo"); if (corpo) corpo.scrollTop = 0; // abre sempre do começo
   // Uma entrada no histórico: o "voltar" do celular fecha o painel em vez de sair da página.
   const estado = { ...(history.state || {}), painel: id };
-  if (history.state?.painel) history.replaceState(estado, "", location.href);
+  // Ajuda e suporte aberto pelas Configurações: o voltar devolve para elas (antes fechava tudo).
+  if (id === "painelSuporte" && history.state?.painel === "painelConfig") history.pushState(estado, "", location.href);
+  else if (history.state?.painel) history.replaceState(estado, "", location.href);
   else history.pushState(estado, "", location.href);
   if (id === "painelNova") { carregarPessoas(); setTimeout(() => $("buscaPessoas").focus(), 200); }
   if (id === "painelConfig") { mostrarPagConfig(""); pintarStatusNotificacao(); pintarRespostas(); pintarBloqueados(); pintarConfigAtendimento(); pintarQuemManda(); }
@@ -6148,11 +6192,14 @@ $("cfgArquivoFoto").addEventListener("change", () => {
 // ======================================================
 // Configurações: respostas rápidas, contas bloqueadas, atalhos e restaurar
 // ======================================================
-const CHAVE_RESPOSTAS = "hf-chat-respostas";
+// Por conta: num celular dividido, a outra conta via (e mandava) as respostas prontas de quem usou antes. As que já
+// existiam no aparelho passam para a primeira conta que abrir.
 function lerRespostas() {
+  const CHAVE_RESPOSTAS = "hf-chat-respostas-" + (eu?.uid || "");
+  try { const velhas = localStorage.getItem("hf-chat-respostas"); if (velhas && eu) { if (!localStorage.getItem(CHAVE_RESPOSTAS)) localStorage.setItem(CHAVE_RESPOSTAS, velhas); localStorage.removeItem("hf-chat-respostas"); } } catch {}
   try { const r = JSON.parse(localStorage.getItem(CHAVE_RESPOSTAS) || "[]"); return Array.isArray(r) ? r.filter((x) => typeof x === "string") : []; } catch { return []; }
 }
-function gravarRespostas(lista) { try { localStorage.setItem(CHAVE_RESPOSTAS, JSON.stringify(lista.slice(0, 20))); } catch {} }
+function gravarRespostas(lista) { try { localStorage.setItem("hf-chat-respostas-" + eu.uid, JSON.stringify(lista.slice(0, 20))); } catch {} }
 function pintarRespostas() {
   const lista = lerRespostas();
   $("rrResumo").textContent = lista.length ? `${lista.length} ${lista.length === 1 ? "resposta salva" : "respostas salvas"} · use no menu ⋮ da conversa.` : "Textos prontos para responder com um toque (no menu ⋮ da conversa).";
@@ -6287,13 +6334,19 @@ document.querySelectorAll("[data-ir-filtro]").forEach((b) => b.addEventListener(
   const pill = document.querySelector(`.pill[data-filtro="${f}"]`);
   if (pill) pill.hidden = false;
   voltarDoPainel();
-  setTimeout(() => { if (ativa) fecharConversa(); pill?.click(); }, 60);
+  setTimeout(() => {
+    if (ativa) fecharConversa();
+    // Vindo da aba Chamadas a lista de conversas não é desenhada: volta antes para a aba de conversas.
+    if (modo === "chamadas") { let m = "pessoal"; try { if (localStorage.getItem("hf-chat-modo") === "negocios" && temNegocio !== false) m = "negocios"; } catch {} trocarModo(m); }
+    pill?.click();
+  }, 60);
 }));
 
 // Restaurar padrões deste aparelho (online e confirmação de leitura são da conta: ficam como estão).
 $("btnRestaurar").addEventListener("click", async () => {
-  if (!(await confirmarHF({ titulo: "Restaurar o padrão?", texto: "Tema, papel de parede, tamanho do texto, sons e atalhos voltam ao padrão. Suas respostas rápidas continuam salvas.", ok: "Restaurar", icone: "recarregar", cor: "normal" }))) return;
-  config = { ...CONFIG_PADRAO, mostrarOnline: config.mostrarOnline, confirmacaoLeitura: config.confirmacaoLeitura };
+  if (!(await confirmarHF({ titulo: "Restaurar o padrão?", texto: "Tema, papel de parede, tamanho do texto, sons e atalhos voltam ao padrão. As escolhas de privacidade e as suas respostas rápidas continuam como estão.", ok: "Restaurar", icone: "recarregar", cor: "normal" }))) return;
+  // Nada de privacidade volta: quem escondeu "digitando" ou o texto da notificação continua escondido.
+  config = { ...CONFIG_PADRAO, mostrarOnline: config.mostrarOnline, confirmacaoLeitura: config.confirmacaoLeitura, mostrarDigitando: config.mostrarDigitando, previaNotificacao: config.previaNotificacao };
   salvarConfig();
   avisarTextoNotif();
   renderizarLista();

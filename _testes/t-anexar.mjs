@@ -22,7 +22,7 @@ const p = await entrar(ctx, "bruno", `mensagens.html?conversa=${conv}`);
 await p.waitForSelector("#btnAnexar", { timeout: 20000 }); await p.waitForTimeout(2500);
 await p.click("#btnAnexar"); await p.waitForTimeout(1200);
 const rot = (await p.locator(".ax-op b").allTextContents()).join(" | ");
-ok(["Galeria", "Câmera", "Localização", "Endereço", "Fazer pedido", "Bruno Reparos"].every((x) => rot.includes(x)), "opções: " + rot);
+ok(["Galeria", "Câmera", "Localização", "Endereço", "Bruno Reparos"].every((x) => rot.includes(x)) && !rot.includes("Fazer pedido"), "opções (sem Fazer pedido: a Ana não tem negócio): " + rot);
 await p.screenshot({ path: "saida/anexar.png" });
 await p.goBack(); await p.waitForTimeout(600);
 ok(await p.locator(".pv-fundo").count() === 0 && p.url().includes("conversa="), "voltar fecha a gaveta");

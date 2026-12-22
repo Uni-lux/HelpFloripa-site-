@@ -7,6 +7,7 @@
 // Links diretos: pagina.html?negocio=ID  ·  imoveis.html?anuncio=ID
 // =====================================================
 
+import { valorBR } from "./valor-br.js?v=1"; // vírgula ou ponto nos centavos
 import { confirmarHF } from "./confirmar.js?v=12";
 import { respostaDoPerfil } from "./servidor.js?v=8";
 import { relogioDe } from "./fuso.js?v=1";
@@ -561,7 +562,7 @@ function abrirPedido(n, opcoes, aoMudar) {
       const tr = document.createElement("input");
       tr.className = "vd-input"; tr.inputMode = "decimal"; tr.placeholder = "Ex.: 100 (deixe vazio se não precisa)";
       tr.value = estado.troco ? String(estado.troco) : "";
-      tr.addEventListener("input", () => { const v = Number(tr.value.replace(",", ".")); estado.troco = v > 0 ? v : null; });
+      tr.addEventListener("input", () => { const v = valorBR(tr.value); estado.troco = v > 0 ? v : null; });
       ct.appendChild(campoVd("Troco para quanto?", tr));
     }
 
