@@ -4404,7 +4404,16 @@ chat da equipe).
   primeiro perfil" a quem já tem**, e criar de novo gravava por cima do antigo. Agora mostra "Não deu para carregar" (`pintarFalha`) e, ao criar, confere
   se o perfil já existe (outro aparelho/aba) antes de gravar. O mesmo aviso no Perfil (publicações, `postsSemResposta`; negócios e números ficam os de
   antes) e na lista do Mensagens (`conversasSemResposta`). Teste: parte 5 do `t-varredura-chat.mjs`.
-- **ONDE PARAMOS (22/12/2026, leia primeiro):** PRs até o #353 mesclados; o seguinte (varredura: sem internet em Meus negócios, Perfil e Mensagens) espera ele mesclar. O APK da
+- **Mensagens e Chamadas abrindo na hora (22/12/2026, PR depois do #353, sem regra nem função nova; só site):** relato dele ("demorando pra carregar"). Medido
+  (`_testes/_medir-msgs.mjs`, celular 4x mais lento + 4G, 40 conversas): Mensagens 2,2 → 1 s, vindo do Diário 4,8 → 1,8 s, Chamadas 2,1 → 0,2 s. Causas: o
+  nome de cada pessoa era UMA leitura e a lista esperava todas (agora `perfisDaLista`, em lote pelo `docsPorIds`, que ganhou `aoAtualizar`; **não voltar a
+  chamar `obterPerfil` em laço**); Chamadas lia até 100 documentos a cada visita. Agora a última lista de cada uma fica no aparelho (`hf-lista-msgs-<uid>`,
+  `hf-lista-cham-<uid>`, em cache-msgs.js: `lerLista/guardarLista/apagarListas`) e aparece antes de o Firebase abrir; as chamadas pedem só o que é novo
+  (`chamadasDesde`; tudo de novo 1×/dia) e guardam sem oferta/resposta. As listas somem ao sair da conta e em "Apagar as cópias". Lista desenha 60 conversas
+  por vez (as outras entram ao rolar), número de não lidas só das 40 mais recentes, redesenho juntado (`pedirLista`). Na rede o Mensagens carrega logo depois do
+  Diário (antes vinha a Comunidade). Também: "Nenhuma conversa ainda" aparecia antes de o servidor responder em aparelho sem cópia; Chamadas sem resposta
+  diz "Não deu para carregar". Teste `t-abrir-rapido.mjs`. Emulador muito usado fica lento e dá falha falsa (t-chat-bugs3 8): reiniciar.
+- **ONDE PARAMOS (22/12/2026, leia primeiro):** PRs até o #353 e o #355 mesclados; o #354 (Mensagens e Chamadas abrindo na hora) espera ele mesclar. O APK da
   15ª varredura (a ponte site–app) ainda não tem resultado de teste no celular. **Próximos itens nativos, um PR cada e varredura depois:** receber "Compartilhar" de outros apps (fotos/links → Diário ou
   Mensagens). **Depende dele:** segredos do TURN (`TURN_LIGADO`), registrar o app
   no App Check quando estiver na Play (`APP_CHECK_APP`), declarações dos serviços phoneCall/microfone/câmera/localização no Play Console e o teste no

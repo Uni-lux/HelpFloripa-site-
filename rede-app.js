@@ -9,7 +9,7 @@
 //   link para outra aba troca de aba. Login e saída mexem na página inteira.
 // API para os quadros: window.__hfShell (quadro-rede.js e deslizar-flash.js usam).
 // =====================================================
-import { guardarSaida } from "./confirmar.js?v=14";
+import { guardarSaida } from "./confirmar.js?v=17";
 import { criarMini } from "./chamada-mini.js?v=3";
 import { ligarSemInternet } from "./sem-internet.js?v=9";
 import "./app-barras.js?v=1"; // app do Android: barras do celular no tema do site (14/12/2026)
@@ -112,7 +112,7 @@ function carregou(id) {
 
 // Os outros quadros carregam aos poucos, com a tela parada, para a troca e o deslize já mostrarem a aba pronta.
 function carregarOutros() {
-  const falta = ["feed", "mural", "mensagens", "perfil"].filter((id) => !quadros[id]);
+  const falta = ["feed", "mensagens", "mural", "perfil"].filter((id) => !quadros[id]);
   if (!falta.length) return;
   const vai = () => { if (document.hidden) { setTimeout(carregarOutros, 3000); return; } quadro(falta[0], "diario"); setTimeout(carregarOutros, 2500); };
   (window.requestIdleCallback || ((fn) => setTimeout(fn, 300)))(vai, { timeout: 4000 });
