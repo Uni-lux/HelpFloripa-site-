@@ -84,6 +84,11 @@ public class LigacaoServico extends Service {
             if (tem(Manifest.permission.RECORD_AUDIO)) tipos |= ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE;
             if (video && tem(Manifest.permission.CAMERA)) tipos |= ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA;
             if (tipos == 0) return false; // sem microfone liberado não há ligação
+            // Ligação nativa no sistema do celular (Telefonia): o tipo "ligação" deixa o Android manter o app no fundo.
+            LigacaoNativa l = LigacaoNativa.atual();
+            if (l != null && !l.terminou() && Telefonia.temConexao(l.id)) {
+                try { ServiceCompat.startForeground(this, ID, n, tipos | ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL); return true; } catch (Exception ignored) {}
+            }
         }
         try { ServiceCompat.startForeground(this, ID, n, tipos); return true; }
         catch (Exception e) {

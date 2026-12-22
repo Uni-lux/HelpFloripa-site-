@@ -65,6 +65,10 @@ Na Play Console, deixe ligado o **"Assinatura de apps do Google Play"** (padrão
    2. Preencha a ficha da loja (ícone 512, capturas de tela, descrição).
    3. Em "Política de privacidade", use https://helpfloripa.com.br/privacidade.html.
    4. Preencha a "Segurança dos dados": câmera, microfone, localização, fotos, mensagens e conta.
+   5. Em "Conteúdo do app" → "Serviços em primeiro plano", declare os tipos **Microfone**, **Câmera** e **Chamada
+      telefônica** (phoneCall): todos são da ligação de voz/vídeo entre pessoas do Help Floripa, que continua com o app
+      no fundo e aparece no sistema do celular (atender pelo fone Bluetooth ou pelo carro). Grave um vídeo curto de uma
+      ligação com o app indo para o fundo, se a Play pedir.
 
 ## Dados do app
 - Nome: Help Floripa · id: `br.com.helpfloripa.app` (não dá para mudar depois de publicar).

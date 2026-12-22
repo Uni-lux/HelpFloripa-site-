@@ -31,6 +31,14 @@ public class ChamadaNativaPlugin extends Plugin {
         call.resolve(r);
     }
 
+    /** Chave do site (servidor.js LIGACAO_SISTEMA): liga/desliga a ligação no sistema do celular sem app novo. */
+    @PluginMethod
+    public void config(PluginCall call) {
+        Telefonia.configurar(getContext(), call.getBoolean("sistema", true));
+        JSObject r = new JSObject(); r.put("sistema", Telefonia.ligada(getContext()) && Telefonia.existe(getContext()));
+        call.resolve(r);
+    }
+
     @PluginMethod
     public void entrar(PluginCall call) {
         String token = call.getString("token", "");
@@ -114,6 +122,8 @@ public class ChamadaNativaPlugin extends Plugin {
         if (ChamadaActivity.mostrando(id)) { call.resolve(); return; }
         Notificador.tirar(getContext(), "chamada-" + id);
         d.put("tocar", "1");
+        // Pelo sistema do celular: ele chama a tela (ConexaoServico.mostrarTela). Sem ele, a tela abre direto.
+        if (Telefonia.recebida(getContext(), d)) { call.resolve(); return; }
         try {
             getActivity().startActivity(ChamadaActivity.intent(getContext(), d));
             call.resolve();
