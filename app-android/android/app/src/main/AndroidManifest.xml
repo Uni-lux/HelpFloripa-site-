@@ -119,6 +119,10 @@
         <package android:name="com.microsoft.office.outlook" />
         <package android:name="com.yahoo.mobile.client.android.mail" />
         <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.APP_EMAIL" /></intent>
+        <!-- Câmera do celular (botão Câmera do chat, selfie da verificação): sem declarar aqui, do Android 11 em diante o app
+             não enxerga a câmera e o Capacitor abria o gerenciador de arquivos no lugar. -->
+        <intent><action android:name="android.media.action.IMAGE_CAPTURE" /></intent>
+        <intent><action android:name="android.media.action.VIDEO_CAPTURE" /></intent>
     </queries>
 
     <!-- Permissions -->

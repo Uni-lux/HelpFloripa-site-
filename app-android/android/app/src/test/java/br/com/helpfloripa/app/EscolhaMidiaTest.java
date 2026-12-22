@@ -25,6 +25,20 @@ public class EscolhaMidiaTest {
         assertEquals(EscolhaMidia.NENHUM, t((String) null));
     }
 
+    @Test public void fotoHeicViraJpeg() {
+        assertEquals(true, EscolhaMidia.ehHeic("image/heic"));
+        assertEquals(true, EscolhaMidia.ehHeic("image/HEIF-sequence"));
+        assertEquals(false, EscolhaMidia.ehHeic("image/jpeg"));
+        assertEquals(false, EscolhaMidia.ehHeic(null));
+    }
+
+    /** Sem a declaração, o Android esconde a câmera e "Câmera" abria o gerenciador de arquivos. */
+    @Test public void manifestoDeclaraACamera() throws Exception {
+        String m = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("src/main/AndroidManifest.xml")), "UTF-8");
+        String q = m.substring(m.indexOf("<queries>"), m.indexOf("</queries>"));
+        assertEquals(true, q.contains("android.media.action.IMAGE_CAPTURE") && q.contains("android.media.action.VIDEO_CAPTURE"));
+    }
+
     @Test public void quantasCabem() {
         assertEquals(1, EscolhaMidia.quantas(false, 10, 100)); // campo de uma só
         assertEquals(1, EscolhaMidia.quantas(true, 1, 100));   // falta só uma vaga
