@@ -15,7 +15,7 @@ import {
   fotosDoPost, urlSegura, lerResumosEstrelas, escolherLocal as escolherLugar, CORES_FIG, temaFig, comMencoes, uidsMencionados,
   responderNoChat, cartaoRespostaCaixa, fecharFolha, ajudaPublico, votosDaEnquete
 , proteger, ehProtegido
-} from "./rede.js?v=220";
+} from "./rede.js?v=221";
 import { FILTROS, semFiltro, aplicarFiltro, imagemFiltrada, FiltroGL } from "./filtros-foto.js?v=3";
 import { lerPlano, nivelPlano } from "./planos-base.js?v=17";
 import { combinaPublico, leitorDe, temPublico, resumoPublico, publicoParaGravar } from "./publico-alvo.js?v=1";
@@ -799,7 +799,7 @@ function publicacaoExiste(id) {
 // Folha do lugar marcado no flash: mapa, "Como chegar" e as publicações feitas por perto.
 export function mapaDoLugar(la, lo, z = 15) {
   const box = el("div", "lg-mapa");
-  la = Math.max(-85, Math.min(85, la)); // no polo a conta dá infinito e a página travava
+  la = Math.max(-85, Math.min(85, Number(la) || 0)); lo = Math.max(-180, Math.min(180, Number(lo) || 0)); // no polo (ou longe demais) a conta não tem fim e a página travava
   const n = 2 ** z, rad = (la * Math.PI) / 180;
   const px = ((lo + 180) / 360) * n * 256, py = ((1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2) * n * 256;
   const meio = el("div", "lg-meio");

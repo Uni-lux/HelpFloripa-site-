@@ -13,7 +13,7 @@
 // Sem dependência do rede.js.
 // =====================================================
 import { fotoSegura } from "./seguranca.js?v=8";
-import { seloOficial, SUPORTE } from "./avisos-equipe.js?v=2";
+import { seloOficial, SUPORTE } from "./avisos-equipe.js?v=3";
 import { PLANOS } from "./planos-base.js?v=17";
 import { agrupar, secoes, nomesDoGrupo, textoDoGrupo } from "./avisos-agrupar.js?v=1";
 
