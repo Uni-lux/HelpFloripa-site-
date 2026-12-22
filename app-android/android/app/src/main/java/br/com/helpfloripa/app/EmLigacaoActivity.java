@@ -174,7 +174,7 @@ public class EmLigacaoActivity extends Activity implements LigacaoNativa.Ouvinte
         local.addOnLayoutChangeListener((v, a, b2, c, d, e, f, g, hh) -> posicionarLocal(false));
 
         // Botões do tamanho que cabe na tela (celular estreito, letra grande do sistema, tela dividida).
-        int n = l.video ? 5 : 3;
+        int n = 5; // Silenciar · Alto-falante · Câmera · (Virar, com a câmera ligada) · Encerrar
         float largDp = getResources().getDisplayMetrics().widthPixels / dp - 24 - 16;
         tamBotao = Math.max(44, Math.min(58, Math.round(largDp / n - 12)));
         baixo = new LinearLayout(this);
@@ -184,11 +184,12 @@ public class EmLigacaoActivity extends Activity implements LigacaoNativa.Ouvinte
         baixo.setPadding(px(8), px(14), px(8), px(12));
         bMic = botao(0x33FFFFFF, R.drawable.ic_lig_mic, "Silenciar", v -> l.alternarMic());
         bAlto = botao(0x33FFFFFF, R.drawable.ic_lig_alto, "Alto-falante", v -> l.alternarAlto());
-        bCam = botao(0x33FFFFFF, R.drawable.ic_lig_video, "Câmera", v -> l.alternarCamera());
+        bCam = botao(0x33FFFFFF, R.drawable.ic_lig_video, "Câmera", v -> camera());
         bVirar = botao(0x33FFFFFF, R.drawable.ic_lig_virar, "Virar", v -> l.virarCamera());
         View bFim = botao(0xFFE5484D, R.drawable.ic_lig_recusar, "Encerrar", v -> l.encerrar());
         baixo.addView(bMic); baixo.addView(bAlto);
-        if (l.video) { baixo.addView(bCam); baixo.addView(bVirar); }
+        // Câmera também na ligação de voz (liga no meio, como no site).
+        baixo.addView(bCam); baixo.addView(bVirar);
         baixo.addView(bFim);
         FrameLayout.LayoutParams lb = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM);
         lb.leftMargin = px(12); lb.rightMargin = px(12); lb.bottomMargin = px(28);
@@ -210,6 +211,25 @@ public class EmLigacaoActivity extends Activity implements LigacaoNativa.Ouvinte
         setContentView(raiz);
         l.telas(local, remoto);
         pintar();
+    }
+
+    // ---------- câmera (também no meio de uma ligação de voz) ----------
+    private static final int PEDIDO_CAMERA = 71;
+    private void camera() {
+        if (l == null) return;
+        int r = l.alternarCamera();
+        if (r == 1) { try { requestPermissions(new String[]{android.Manifest.permission.CAMERA}, PEDIDO_CAMERA); } catch (Exception ignored) {} }
+        else if (r == 2) avisoRapido("Não deu para ligar a câmera nesta ligação");
+    }
+    @Override
+    public void onRequestPermissionsResult(int pedido, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(pedido, perms, res);
+        if (pedido != PEDIDO_CAMERA || l == null || l.terminou()) return;
+        if (res.length > 0 && res[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) camera();
+        else avisoRapido("Sem a permissão da câmera ela não liga");
+    }
+    private void avisoRapido(String t) {
+        try { android.widget.Toast.makeText(this, t, android.widget.Toast.LENGTH_SHORT).show(); } catch (Exception ignored) {}
     }
 
     private float dx, dy;
@@ -247,7 +267,7 @@ public class EmLigacaoActivity extends Activity implements LigacaoNativa.Ouvinte
 
     // ---------- janelinha flutuante (picture-in-picture), como no WhatsApp ----------
     private boolean podePip() {
-        return l != null && l.video && !l.terminou() && JanelaPip.existe(this);
+        return l != null && l.comVideo() && !l.terminou() && JanelaPip.existe(this);
     }
     private PictureInPictureParams paramsPip() { return JanelaPip.params(this, true); }
     private boolean entrarPip() {
@@ -317,7 +337,7 @@ public class EmLigacaoActivity extends Activity implements LigacaoNativa.Ouvinte
         aceso(bAlto, l.alto);
         aceso(bCam, l.cam);
         bVirar.setVisibility(l.cam ? View.VISIBLE : View.GONE);
-        avisoPip.setVisibility(l.video && !emPip && !l.terminou() && JanelaPip.existe(this) && !JanelaPip.permitida(this) ? View.VISIBLE : View.GONE);
+        avisoPip.setVisibility(l.comVideo() && !emPip && !l.terminou() && JanelaPip.existe(this) && !JanelaPip.permitida(this) ? View.VISIBLE : View.GONE);
         if (!vidRemoto) uiEscondida = false;
         pintarUi();
         if (Build.VERSION.SDK_INT >= 31 && podePip() != pipLigado) {
