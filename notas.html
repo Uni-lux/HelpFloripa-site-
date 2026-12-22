@@ -50,7 +50,7 @@
     })();
   </script>
   <link rel="stylesheet" href="rede.css?v=136" />
-  <link rel="stylesheet" href="notas.css?v=4" />
+  <link rel="stylesheet" href="notas.css?v=5" />
   <script type="module" src="firebase.js"></script>
   <script type="module" src="auth-guard.js"></script>
   <script type="module" src="notas.js?v=80"></script>
@@ -65,15 +65,23 @@
   </header>
   <main class="pagina nt-pagina" id="ntPagina">
     <section class="nt-topo">
+      <img class="nt-av" src="notas-avatar.webp?v=2" alt="" width="44" height="44">
       <div class="nt-tit">
-        <h1><img class="nt-av" src="notas-avatar.webp?v=1" alt="" width="36" height="36">Notas</h1>
+        <h1>Notas</h1>
         <p id="ntResumo">Suas anotações, ideias e estratégias. Só você vê.</p>
       </div>
     </section>
-    <div class="nt-busca">
-      <svg class="nt-i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
-      <input type="search" id="ntBusca" placeholder="Pesquisar nas notas" aria-label="Pesquisar nas notas" autocomplete="off" />
-      <button type="button" class="nt-ordem" id="ntOrdem" aria-label="Ordenar"><svg class="nt-i" viewBox="0 0 24 24"><path d="M7 5v14M4 16l3 3 3-3M17 19V5M14 8l3-3 3 3"/></svg><span id="ntOrdemTx">Recentes</span></button>
+    <div class="nt-visoes" role="tablist" aria-label="Ver">
+      <button type="button" role="tab" data-visao="notas" aria-selected="true">Notas</button>
+      <button type="button" role="tab" data-visao="tarefas" aria-selected="false">Tarefas <b hidden></b></button>
+      <button type="button" role="tab" data-visao="agenda" aria-selected="false">Agenda</button>
+    </div>
+    <div class="nt-linha">
+      <div class="nt-busca">
+        <svg class="nt-i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+        <input type="search" id="ntBusca" placeholder="Pesquisar" aria-label="Pesquisar nas notas" autocomplete="off" />
+      </div>
+      <button type="button" class="nt-ib nt-menu" id="ntMenu" aria-label="Organizar as notas: selecionar, ordenar, pastas, arquivo e lixeira" title="Organizar"><svg class="nt-i" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></svg></button>
     </div>
     <div class="nt-filtros" id="ntFiltros" role="tablist" aria-label="Pastas e filtros" data-sem-deslizar></div>
     <div class="nt-painel" id="ntPainel" hidden></div>
