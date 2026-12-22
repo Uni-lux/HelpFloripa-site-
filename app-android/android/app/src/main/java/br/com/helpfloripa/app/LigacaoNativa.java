@@ -200,6 +200,33 @@ public final class LigacaoNativa {
             .update(mapa("status", "ocupada", "fimEm", FieldValue.serverTimestamp(), "encerradaPor", eu));
     }
 
+    /**
+     * Chegou outra ligação durante esta. Da MESMA pessoa para quem estou ligando (os dois tocaram em "Ligar" juntos): antes
+     * cada um respondia "Ocupado" ao outro e as duas caíam. Vale a de quem tem o uid menor (a mesma regra do site,
+     * chamadas.js): esse ignora a que chega; o outro desiste da sua e atende a que vale. De outra pessoa: "Ocupado".
+     */
+    static void chegouOutra(Context c, Map<String, String> dados) {
+        final Context app = c.getApplicationContext();
+        final Map<String, String> d = new HashMap<>(dados);
+        H.post(() -> {
+            LigacaoNativa a = atual;
+            String id = d.get("chamada");
+            if (a == null || a.terminou || id == null || id.equals(a.id)) return;
+            if (!a.quemLiga || !a.outro.equals(d.get("de"))) { marcarOcupada(id); return; }
+            if (a.temRemota || a.fase != Fase.CHAMANDO) return; // já me atenderam: a outra está sendo desfeita pelo outro lado
+            d.put("nome", a.nome); d.put("foto", a.foto); d.put("conversa", a.conv); d.remove("tocar");
+            if (a.eu.compareTo(a.outro) < 0) { a.cruzada = d; return; }
+            boolean soVoz = !a.video && "video".equals(d.get("modo")); // não liga a minha câmera sem eu escolher
+            a.acabar("cruzada", true);
+            if (soVoz || !atender(app, d)) tocarOutra(app, d);
+        });
+    }
+    private static void tocarOutra(Context c, Map<String, String> d) {
+        if (!Telefonia.recebida(c, d)) try { Notificador.chamada(c, d); } catch (Exception ignored) {}
+    }
+    /** A ligação da outra pessoa, ignorada porque a minha vale. Se a minha acabar sem resposta, a dela toca (versão antiga). */
+    private Map<String, String> cruzada;
+
     private void abrirTela() {
         Intent i = new Intent(ctx, EmLigacaoActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         try { ctx.startActivity(i); } catch (Exception e) { Log.w(TAG, "tela", e); }
@@ -787,7 +814,7 @@ public final class LigacaoNativa {
         long duracao = inicio > 0 ? Math.round((System.currentTimeMillis() - inicio) / 1000.0) : 0;
         if (gravar && ref != null && !"erro".equals(status) && !"terminou".equals(status)) {
             enviarCanal("{\"t\":\"fim\"}");
-            ref.update(mapa("status", status, "fimEm", FieldValue.serverTimestamp(), "encerradaPor", eu));
+            ref.update(mapa("status", "cruzada".equals(status) ? "encerrada" : status, "fimEm", FieldValue.serverTimestamp(), "encerradaPor", eu));
         }
         tocarChamando(false);
         if (escutaDoc != null) escutaDoc.remove();
@@ -805,6 +832,12 @@ public final class LigacaoNativa {
         if (atual == this) atual = null;
         Fim f = aoFim; aoFim = null;
         if (f != null) f.acabou(id, "erro".equals(status) ? "erro" : status, duracao);
+        if (cruzada != null && !temRemota) {
+            final Map<String, String> d = cruzada; cruzada = null;
+            FirebaseFirestore.getInstance().collection("chamadas").document(String.valueOf(d.get("chamada"))).get().addOnSuccessListener(s -> {
+                if (s.exists() && "chamando".equals(s.getString("status")) && !ocupado()) tocarOutra(ctx, d);
+            });
+        }
         // Reserva: o motor do celular falhou ao atender (antes de gravar "aceita") e a ligação ainda toca — o site atende
         // (ligacao.html), como antes das ligações nativas. A pessoa não perde a ligação.
         if (!quemLiga && "erro".equals(status) && !gravar) {

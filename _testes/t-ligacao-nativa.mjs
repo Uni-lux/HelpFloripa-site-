@@ -62,12 +62,25 @@ ok(cartao, "o cartão da ligação sai no chat quando a ligação nativa acaba")
 
 ok(await esperar(() => ana.evaluate(() => (window.__nat.feito || []).includes("nat1")), 5000), "depois do cartão escrito, avisa o app (não escreve de novo)");
 
+// 2a) Ligação cruzada: Bruno liga enquanto a ligação do app para ele está saindo. Quem decide é o app; o site não diz "ocupada".
+await ana.evaluate(() => { const P = window.Capacitor.Plugins.ChamadaNativa; window.__ligarAntes = P.ligar; P.ligar = async () => { await new Promise((r) => { window.__soltar = r; }); return { status: "cruzada", id: "nat2" }; }; });
+const nCart = await ana.locator(".chamada-msg").count();
+await ana.click("#btnLigar");
+await esperar(() => ana.evaluate(() => !!window.__soltar), 5000);
+await db.doc("chamadas/cruz1").set({ de: U.bruno, para: U.ana, conv: U.conv, tipo: "audio", status: "chamando", oferta: { type: "offer", sdp: "x" }, criadoEm: new Date() });
+ok(await esperar(() => ana.evaluate(() => window.__nat.recebida.some((r) => r.chamada === "cruz1")), 8000), "ligação cruzada: o site entrega a que chegou para o app decidir");
+ok((await db.doc("chamadas/cruz1").get()).get("status") === "chamando", "e não responde \"Ocupado\"");
+await db.doc("chamadas/cruz1").delete();
+await ana.evaluate(() => { window.__soltar(); });
+await ana.waitForTimeout(1200);
+ok(await ana.locator(".chamada-msg").count() === nCart, "a que cedeu a vez não deixa cartão no chat");
+
 // 2b) Ligação que terminou com outra página aberta: o cartão pendente entra quando o Mensagens abre.
 await ana.evaluate((c) => sessionStorage.setItem("__natPend", JSON.stringify([{ id: "natVelha", conv: c, modo: "video", status: "encerrada", duracaoSeg: 75, em: Date.now() - 60000 }, { id: "natNova", conv: c, modo: "audio", status: "encerrada", duracaoSeg: 5, em: Date.now() }])), U.conv);
 await ana.reload();
 const pg2 = ana;
 const cartaoVelho = await esperar(async () => (await db.collection(`conversas/${U.conv}/mensagens`).where("remetenteId", "==", U.ana).get()).docs
-  .some((d) => d.get("cartao")?.tipo === "chamada" && d.get("cartao")?.modo === "video" && d.get("cartao")?.duracao === 75), 20000);
+  .some((d) => d.get("cartao")?.tipo === "chamada" && d.get("cartao")?.modo === "video" && d.get("cartao")?.duracao === 75 && (d.get("criadoEm")?.toMillis?.() || 0) >= antes - 2000), 20000);
 ok(cartaoVelho, "o cartão da ligação que ficou pendente aparece no chat");
 await esperar(() => pg2.evaluate(() => (window.__nat.feito || []).includes("natVelha")), 5000); // o app é avisado logo depois de o cartão ser gravado
 ok(await pg2.evaluate(() => (window.__nat.feito || []).includes("natVelha") && !(window.__nat.feito || []).includes("natNova")), "e o recém-terminado espera a página que ligou escrever");
