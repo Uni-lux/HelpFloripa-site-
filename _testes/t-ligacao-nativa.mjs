@@ -64,6 +64,7 @@ const pg2 = ana;
 const cartaoVelho = await esperar(async () => (await db.collection(`conversas/${U.conv}/mensagens`).where("remetenteId", "==", U.ana).get()).docs
   .some((d) => d.get("cartao")?.tipo === "chamada" && d.get("cartao")?.modo === "video" && d.get("cartao")?.duracao === 75), 20000);
 ok(cartaoVelho, "o cartão da ligação que ficou pendente aparece no chat");
+await esperar(() => pg2.evaluate(() => (window.__nat.feito || []).includes("natVelha")), 5000); // o app é avisado logo depois de o cartão ser gravado
 ok(await pg2.evaluate(() => (window.__nat.feito || []).includes("natVelha") && !(window.__nat.feito || []).includes("natNova")), "e o recém-terminado espera a página que ligou escrever");
 
 // 3) Recebendo com o app aberto: a tela do celular (ChamadaActivity) toca no lugar da tela do site.

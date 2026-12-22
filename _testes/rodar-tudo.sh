@@ -13,21 +13,25 @@
 set -Eeuo pipefail
 cd "$(dirname "$0")"
 LOGS=saida/logs; mkdir -p "$LOGS"
-passou=(); falhou=()
+passou=(); falhou=(); atual=""
+# Interrompido no meio (Ctrl+C, tempo do terminal): o teste que estava rodando para junto, senão ele se mistura ao próximo.
+trap '[ -n "$atual" ] && kill "$atual" 2>/dev/null; echo "INTERROMPIDO"; exit 130' INT TERM
 
 # rodar <nome> <segundos> <comando...>
 rodar() {
   local nome=$1 seg=$2 log cod=0 ini=$SECONDS; shift 2
   log="$LOGS/${nome// /_}.log"
-  timeout "$seg" "$@" > "$log" 2>&1 || cod=$?
+  timeout "$seg" "$@" > "$log" 2>&1 & atual=$!
+  wait "$atual" || cod=$?
+  atual=""
   local porque=""
   if [ "$cod" -eq 124 ]; then porque="passou de ${seg} s"
   elif [ "$cod" -ne 0 ]; then porque="código $cod"
-  elif grep -qE '✘|FALHOU|\[pageerror' "$log"; then porque="falha na saída"; fi
+  elif grep -aqE '✘|FALHOU|\[pageerror' "$log"; then porque="falha na saída"; fi
   if [ -z "$porque" ]; then passou+=("$nome"); echo "PASSOU  $nome ($((SECONDS - ini)) s)"
   else
     falhou+=("$nome: $porque"); echo "FALHOU  $nome ($porque) → $log"
-    { grep -E '✘|FALHOU|Error|\[pageerror' "$log" || tail -5 "$log"; } | head -8 | sed 's/^/        /' || true
+    { grep -aE '✘|FALHOU|Error|\[pageerror' "$log" || tail -5 "$log"; } | head -8 | sed 's/^/        /' || true
   fi
 }
 tela() { local seg=${SEG:-240}; node seed.mjs > "$LOGS/seed.log" 2>&1 || { falhou+=("seed.mjs (antes de $1)"); echo "FALHOU  seed.mjs → $LOGS/seed.log"; return 0; }; rodar "$*" "$seg" node "$1.mjs" "${@:2}"; }
