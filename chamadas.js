@@ -1207,9 +1207,10 @@ const LIGACAO_SISTEMA = true;
 export function nativaPronta(uid) {
   const n = pluginNativa();
   if (!n || !uid) return Promise.resolve(false);
-  if (!LIGACAO_NATIVA && !window.__hfNativaTeste) { if (!window.__hfNativaSaiu) { window.__hfNativaSaiu = true; sairNativa(); } return Promise.resolve(false); }
-  // Liga/desliga a ligação no sistema do celular (uma vez por página; app antigo não tem "config").
+  // Liga/desliga a ligação no sistema do celular (uma vez por página; app antigo não tem "config"). Antes da chave da
+  // ligação nativa: o toque da ligação pelo sistema vale também quando quem atende é o site.
   if (!window.__hfSistemaDito) { window.__hfSistemaDito = true; try { n.config?.({ sistema: LIGACAO_SISTEMA })?.catch?.(() => {}); } catch {} }
+  if (!LIGACAO_NATIVA && !window.__hfNativaTeste) { if (!window.__hfNativaSaiu) { window.__hfNativaSaiu = true; sairNativa(); } return Promise.resolve(false); }
   if (nativaUid === uid) return Promise.resolve(true);
   try { if (Number(sessionStorage.getItem("hf-nativa-falhou")) > Date.now()) return Promise.resolve(false); } catch {}
   nativaPedido ||= (async () => {

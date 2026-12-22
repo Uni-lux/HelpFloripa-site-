@@ -30,8 +30,11 @@ public class ConexaoServico extends ConnectionService {
         Map<String, String> d = id == null ? null : Telefonia.esperando.remove(id);
         if (id == null || d == null || Telefonia.acabadas.contains(id)) return Connection.createCanceledConnection();
         Conexao x = new Conexao(getApplicationContext(), id, d, false);
-        x.setRinging();
         Telefonia.conexoes.put(id, x);
+        // Já atendida pelo app antes de o sistema criar a conexão (corrida de milissegundos): nasce em andamento.
+        LigacaoNativa l = LigacaoNativa.atual();
+        if (l != null && !l.terminou() && id.equals(l.id)) { x.mostrou = true; Telefonia.h().post(x::ativar); return x; }
+        x.setRinging();
         x.prazo();
         return x;
     }
@@ -56,7 +59,8 @@ public class ConexaoServico extends ConnectionService {
         Conexao x = new Conexao(getApplicationContext(), id, d, true);
         x.setDialing();
         Telefonia.conexoes.put(id, x);
-        if (l.fase == LigacaoNativa.Fase.CONECTADA) x.ativar();
+        // Já conectou antes de o sistema criar a conexão: fica ativa logo depois de entregue ao sistema.
+        if (l.fase == LigacaoNativa.Fase.CONECTADA) Telefonia.h().post(x::ativar);
         return x;
     }
 
@@ -192,15 +196,19 @@ public class ConexaoServico extends ConnectionService {
         @Override public void onCallAudioStateChanged(CallAudioState s) {
             if (Build.VERSION.SDK_INT >= 34 || s == null) return;
             LigacaoNativa l = minha();
-            if (l != null) l.saidaDoSistema(Telefonia.nomeRota(s.getRoute()));
+            if (l != null) l.saidaDoSistema(Telefonia.nomeRota(s.getRoute()), false);
         }
         @Override public void onAvailableCallEndpointsChanged(List<CallEndpoint> lista) {
-            synchronized (pontos) { pontos.clear(); if (lista != null) pontos.addAll(lista); }
+            boolean antesVazia;
+            synchronized (pontos) { antesVazia = pontos.isEmpty(); pontos.clear(); if (lista != null) pontos.addAll(lista); }
+            // As saídas chegaram depois de a ligação ficar ativa: aplica agora a escolha (alto-falante no vídeo...).
+            LigacaoNativa l = minha();
+            if (antesVazia && l != null && getState() == STATE_ACTIVE) l.refazerSom();
         }
         @Override public void onCallEndpointChanged(CallEndpoint p) {
             pontoAtual = p;
             LigacaoNativa l = minha();
-            if (l != null && p != null) l.saidaDoSistema(Telefonia.nomePonto(p.getEndpointType()));
+            if (l != null && p != null && Build.VERSION.SDK_INT >= 34) l.saidaDoSistema(Telefonia.nomePonto(p.getEndpointType()), false);
         }
 
         // ---------- saída do som ----------
@@ -217,7 +225,14 @@ public class ConexaoServico extends ConnectionService {
                 }
                 if (escolhido == null) return null; // o sistema ainda não disse as saídas: fica com o AudioManager
                 if (pontoAtual == null || pontoAtual.getEndpointType() != escolhido.getEndpointType())
-                    requestCallEndpointChange(escolhido, ctx.getMainExecutor(), r -> {});
+                    requestCallEndpointChange(escolhido, ctx.getMainExecutor(), new android.os.OutcomeReceiver<Void, android.telecom.CallEndpointException>() {
+                        @Override public void onResult(Void r) {}
+                        // O sistema não trocou (ex.: fone saiu no meio): a tela mostra a saída de verdade.
+                        @Override public void onError(android.telecom.CallEndpointException e) {
+                            LigacaoNativa l = minha();
+                            if (l != null && pontoAtual != null) l.saidaDoSistema(Telefonia.nomePonto(pontoAtual.getEndpointType()), true);
+                        }
+                    });
                 return Telefonia.nomePonto(escolhido.getEndpointType());
             }
             CallAudioState s = getCallAudioState();
