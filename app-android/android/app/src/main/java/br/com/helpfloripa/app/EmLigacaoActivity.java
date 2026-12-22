@@ -233,21 +233,22 @@ public class EmLigacaoActivity extends Activity implements LigacaoNativa.Ouvinte
     }
 
     private float dx, dy;
-    private boolean localDireita = true, localEmbaixo = true;
+    private boolean localDireita = true, localEmbaixo = true, arrastando;
     private boolean arrastarLocal(View v, MotionEvent e) {
         switch (e.getActionMasked()) {
-            case MotionEvent.ACTION_DOWN: dx = v.getX() - e.getRawX(); dy = v.getY() - e.getRawY(); v.animate().cancel(); return true;
+            case MotionEvent.ACTION_DOWN: dx = v.getX() - e.getRawX(); dy = v.getY() - e.getRawY(); v.animate().cancel(); arrastando = true; return true;
             case MotionEvent.ACTION_MOVE: v.setX(e.getRawX() + dx); v.setY(e.getRawY() + dy); return true;
             case MotionEvent.ACTION_UP: case MotionEvent.ACTION_CANCEL:
                 View pai = (View) v.getParent();
                 localDireita = v.getX() + v.getWidth() / 2f > pai.getWidth() / 2f;
                 localEmbaixo = v.getY() + v.getHeight() / 2f > pai.getHeight() / 2f;
-                localMexido = true; posicionarLocal(true); return true;
+                arrastando = false; localMexido = true; posicionarLocal(true); return true;
         }
         return true;
     }
     /** Põe a minha imagem num dos 4 cantos livres: entre o nome (em cima) e os botões (embaixo). */
     private void posicionarLocal(boolean animar) {
+        if (arrastando) return; // o relógio redesenha a cada segundo: puxava a imagem de volta no meio do arrasto
         View pai = (View) local.getParent();
         if (pai == null || pai.getWidth() == 0 || local.getWidth() == 0) return;
         float m = px(14);

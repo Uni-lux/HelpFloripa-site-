@@ -59,7 +59,8 @@ public class HFNotifPlugin extends Plugin {
         HFNotifPlugin p = instancia;
         if (p == null) return;
         JSObject d = new JSObject(); d.put("acao", acao);
-        try { p.notifyListeners("ligacao", d, true); } catch (Exception ignored) {}
+        // Sem guardar para depois: um "encerrar" sem ninguém ouvindo ficava guardado e derrubava a PRÓXIMA ligação.
+        try { p.notifyListeners("ligacao", d, false); } catch (Exception ignored) {}
     }
 
     @PluginMethod

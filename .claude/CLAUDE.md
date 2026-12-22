@@ -4265,7 +4265,15 @@ chat da equipe).
   celular). Nada disso foi testado num celular; só push/sair têm teste automático (`t-push-app`).
   Testes: o `seed.mjs` apaga `servidor_config/notif` e as funções já ligadas ficam com a chave antiga (o `t-notif-acao` falha): reiniciar o
   emulador antes dele. Conferir `/pulls/N .merged` antes de recriar a branch.
-- **ONDE PARAMOS (22/12/2026, leia primeiro):** PRs até o #338 mesclados; o da 10ª varredura (acima) espera ele mesclar e testar com o APK
+- **11ª varredura do app nativo (22/12/2026, PR depois do #339, sem regra nem função nova; só APK novo):** (1) **vídeo preto ao
+  ATENDER** a 1ª chamada de vídeo depois de abrir o app: a EmLigacaoActivity nascia antes do motor e `contextoEgl()` devolvia null
+  (as telas ficavam com um contexto gráfico separado do da câmera e do vídeo recebido) → `contextoEgl()` cria o contexto único para
+  quem pedir primeiro. (2) "Encerrar" sem página ouvindo ficava guardado (`notifyListeners(..., true)`) e derrubava a próxima ligação
+  do site → não guarda mais. (3) Recusar pela notificação com o app fechado espera a gravação (6 s) e, sem gravar, vai pela
+  `notifAcao`. (4) Página que cai no meio de uma ligação do site encerra a notificação "em ligação". (5) Outra pessoa ligando durante
+  uma ligação do site não toca mais (a página responde "Ocupado"). (6) A minha imagem não volta para o canto durante o arrasto.
+  Não testado num celular.
+- **ONDE PARAMOS (22/12/2026, leia primeiro):** PRs até o #339 mesclados; o da 11ª varredura (acima) espera ele mesclar e testar com o APK
   novo. **Próximos itens nativos, um PR cada e varredura depois:** 1) escolher foto e vídeo pelo seletor nativo do celular; 2) receber
   "Compartilhar" de outros apps (fotos/links → Diário ou Mensagens); 3) gravar áudio do chat sem cortar quando a tela apaga. **Depende
   dele:** segredos do TURN (`TURN_LIGADO`), registrar o app no App Check quando estiver na Play (`APP_CHECK_APP`), declarações dos
