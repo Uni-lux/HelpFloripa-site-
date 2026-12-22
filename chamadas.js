@@ -1204,12 +1204,15 @@ let nativaUid = "", nativaPedido = null;
 // (fone Bluetooth/carro atendem e desligam, ligação do chip põe a nossa em espera). false = como antes, só com as telas
 // do app. Chave para desligar sem app novo se algum celular se der mal com isso.
 const LIGACAO_SISTEMA = true;
+// App Check do Firebase do app (Play Integrity, 22/12/2026). Ligar SÓ depois de registrar o app no App Check do Firebase
+// com o SHA-256 da Play (_regras/APP-ANDROID-LEIA-ME.md). Antes de "Exigir" o App Check, isto precisa estar ligado.
+const APP_CHECK_APP = false;
 export function nativaPronta(uid) {
   const n = pluginNativa();
   if (!n || !uid) return Promise.resolve(false);
   // Liga/desliga a ligação no sistema do celular (uma vez por página; app antigo não tem "config"). Antes da chave da
   // ligação nativa: o toque da ligação pelo sistema vale também quando quem atende é o site.
-  if (!window.__hfSistemaDito) { window.__hfSistemaDito = true; try { n.config?.({ sistema: LIGACAO_SISTEMA })?.catch?.(() => {}); } catch {} }
+  if (!window.__hfSistemaDito) { window.__hfSistemaDito = true; try { n.config?.({ sistema: LIGACAO_SISTEMA, turn: !!TURN_LIGADO, appCheck: APP_CHECK_APP })?.catch?.(() => {}); } catch {} }
   if (!LIGACAO_NATIVA && !window.__hfNativaTeste) { if (!window.__hfNativaSaiu) { window.__hfNativaSaiu = true; sairNativa(); } return Promise.resolve(false); }
   if (nativaUid === uid) return Promise.resolve(true);
   try { if (Number(sessionStorage.getItem("hf-nativa-falhou")) > Date.now()) return Promise.resolve(false); } catch {}

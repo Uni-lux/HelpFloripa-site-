@@ -4206,6 +4206,14 @@ chat da equipe).
   (`window.__hfNativaPronta` agora exposto pelo chamadas.js; a rede aquece 3 s depois de abrir). Sair da conta: o app apaga
   a cópia do Firestore nativo (terminate + clearPersistence) e as fotos da lista. Fica no site: Notas, rascunhos, "Online
   agora", aba Chamadas. Teste `t-conversas-nativas.mjs` (22, app de mentira). Não testado num celular.
+- **TURN e App Check no app (22/12/2026, mesmo PR da lista nativa, sem regra nova; só APK novo + site):** `Turn.java`:
+  o motor das ligações nativas usa os servidores TURN do site (função `credenciaisTurn`, POST com o token da conta) quando a
+  chave `TURN_LIGADO` do servidor.js chega pelo `ChamadaNativa.config({turn})`; credencial guardada no celular até vencer
+  (~4 h, da mesma conta), buscada por trás ao abrir o site e quando uma ligação chega (`Notificador.chamada`); falhou = 10 min
+  sem tentar e a ligação segue só com STUN; `criarConexao` nunca espera. `AppCheckNativo.java` + dependência
+  `firebase-appcheck-playintegrity`: instala o Play Integrity antes do 1º uso do banco (`LigacaoNativa.disponivel`) só com a
+  chave `APP_CHECK_APP` do chamadas.js (false até ele registrar o app — passos em `_regras/APP-ANDROID-LEIA-ME.md`; APK fora
+  da Play não passa). Sair da conta apaga a credencial do TURN. `t-ligacao-nativa` confere `turn: false` (19).
 **PARA O PRÓXIMO CHAT (20/12/2026, fim do chat):** PR #315 (teclado, "lida" verde, gravação de áudio) mesclado; PR #316
 (login "Help Floripa" + links para os atalhos do Google) aberto. **Próximo (uma coisa de cada vez, pedido dele): aba Chamadas**
 (mensagens-app.js). Causas: `renderizarChamadas` grava `gravarCfgCham({ visto: Date.now() })` a CADA desenho (tocar em

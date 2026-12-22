@@ -128,3 +128,29 @@ As do app não precisam dela.
   conferida pelo GitHub Actions a cada envio. Se o Android Studio
   acusar algum erro, mande o print.
 - A proteção do site (`protecao.js`) já chama a ponte. No navegador comum a ponte não existe, e nada acontece.
+
+## App Check do app (Play Integrity) — 22/12/2026
+
+As ligações e a lista de conversas nativas usam o Firebase do próprio celular. Para o Firebase saber que o pedido vem do
+app de verdade (e um dia dar para **Exigir** o App Check), o app manda a prova do **Play Integrity**. Isso já está no app,
+**desligado**. Para ligar, nesta ordem:
+
+1. O app precisa estar na **Play Store** (pode ser o teste interno). APK instalado fora da Play não passa no Play
+   Integrity (no modo "monitorar" continua funcionando, só aparece como "não verificado").
+2. **Play Console** → o app → **Integridade do app** (App integrity) → **Play Integrity API** → ligar e vincular ao
+   projeto do Google Cloud `helpfloripa-61e0d`.
+3. **Play Console** → **Integridade do app** → **Assinatura do app**: copie o **SHA-256** da *chave de assinatura do app*
+   (a do Google) e também o da *chave de upload*.
+4. **Firebase** → **Configurações do projeto** → app Android `br.com.helpfloripa.app` → **Adicionar impressão digital**:
+   cole os dois SHA-256.
+5. **Firebase** → **App Check** → **Apps** → o app Android → **Play Integrity** → **Registrar** (deixe a validade
+   padrão).
+6. Avise o Claude: ele muda `APP_CHECK_APP = true` no `chamadas.js` (o app liga sozinho na próxima vez que abrir).
+7. Espere uns dias olhando **App Check → APIs** (Firestore): os pedidos do app devem aparecer como "verificados". Só
+   então pensar em **Exigir**.
+
+## TURN no app — 22/12/2026
+
+O motor das ligações nativas já sabe usar o TURN (o mesmo do site, função `credenciaisTurn`). Ele liga junto com o do
+site: quando os segredos `CF_TURN_KEY_ID`/`CF_TURN_TOKEN` estiverem no lugar e a função publicada (`TURN-LEIA-ME.md`),
+o Claude muda `TURN_LIGADO = true` no `servidor.js` e o app passa a usar também (guarda a credencial por ~4 h).
