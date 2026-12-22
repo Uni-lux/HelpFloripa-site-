@@ -4301,8 +4301,17 @@ chat da equipe).
   (galeria, permissão) sai no `onResume`. (5) Ligação cruzada: a chamada de que desisti enquanto ainda gravava saía "cancelada"
   (avisava "chamada perdida"); agora "encerrada". (6) Fotos tiradas/convertidas saem do celular ao sair da conta
   (`EscolhaMidia.limpar`). (7) Diário copia as fotos para a memória na escolha. Não testado num celular.
-- **ONDE PARAMOS (22/12/2026, leia primeiro):** PRs até o #342 mesclados; o da 13ª varredura (acima) espera ele mesclar e testar com o
-  APK novo. **Próximos itens nativos, um PR cada e varredura depois:** 1) receber "Compartilhar" de outros apps (fotos/links → Diário ou
+- **Mensagens com UM modelo só + Configurações em páginas (22/12/2026, PR #344, sem regra nem função nova; site + APK novo):**
+  print dele: tocar na aba abria a lista nativa (ConversasActivity), deslizar mostrava a do site. **A lista nativa foi APAGADA (NÃO
+  refazer):** não tinha Notas, Chamadas, Suporte, Configurações, barra de baixo nem o gesto, e a do site já fica carregada na rede. As
+  notas acima sobre lista de conversas nativa/`MENSAGENS_NATIVAS` valem só como história; o atalho "Mensagens" do ícone abre a aba do
+  site. **Configurações do Mensagens:** `#cfgInicio` (menu com o valor de agora, `pintarResumosConfig`) e `.cfg-pag[data-pag]`
+  (`PAGS_CONFIG`: notificacoes, quem, privacidade, aparencia, conversas, atendimento, dicas); `abrirPagConfig(k)` = 1 passo no histórico
+  (`state.cfgPag`). Notificações: chave do push (push.js) e, só no app, ajustes do Android (`HFNotif.ajusteNotif({canal})`, tela cheia,
+  janelinha; app antigo mostra só o que sabe). "Mostrar o texto na notificação" agora vale com o app/site fechado (`HFNotif.texto`,
+  sw.js cache `hf-pref-1`). `configuracoes.html#notificacoes` abre a folha das categorias. Teste `t-config-mensagens.mjs` (partes 1–4).
+- **ONDE PARAMOS (22/12/2026, leia primeiro):** PRs até o #343 mesclados; o #344 (modelo único do Mensagens, acima) espera ele
+  mesclar e testar com o APK novo. **Próximos itens nativos, um PR cada e varredura depois:** 1) receber "Compartilhar" de outros apps (fotos/links → Diário ou
   Mensagens); 2) gravar áudio do chat sem cortar quando a tela apaga. **Depende dele:** segredos do TURN (`TURN_LIGADO`), registrar o app
   no App Check quando estiver na Play (`APP_CHECK_APP`), declarações dos serviços phoneCall/microfone/câmera no Play Console e o teste no
   celular (ainda sem resultado das ligações dos PRs #339 a #341 nem do seletor de fotos). As notas de 20/12 abaixo são mais antigas.

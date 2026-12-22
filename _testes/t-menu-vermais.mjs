@@ -22,8 +22,11 @@ await p.waitForSelector("#btnMenuConversa", { timeout: 20000 }); await p.waitFor
 await p.locator("#btnMenuConversa").tap(); await p.waitForTimeout(500);
 await p.locator("#menuMsg button", { hasText: "Configurações do chat" }).tap(); await p.waitForTimeout(1500);
 ok(await p.evaluate(() => document.getElementById("painelConfig").classList.contains("aberto")), "menu ⋮ → Configurações do chat abre e fica aberto");
+await p.locator('[data-cfg-pag="aparencia"]').tap();
 await p.locator('#painelConfig [data-cfg="fonte"] [data-valor="grande"]').tap(); await p.waitForTimeout(300);
 ok(await p.evaluate(() => document.documentElement.dataset.fonte) === "grande", "a opção escolhida ali vale");
+await p.goBack(); await p.waitForTimeout(400);
+ok(await p.evaluate(() => !document.getElementById("cfgInicio").hidden && document.getElementById("painelConfig").classList.contains("aberto")), "voltar vai da página para o menu das configurações");
 await p.goBack(); await p.waitForTimeout(600);
 ok(await p.evaluate(() => !document.getElementById("painelConfig").classList.contains("aberto")), "voltar fecha o painel");
 await p.locator("#btnMenuConversa").tap(); await p.waitForTimeout(500);

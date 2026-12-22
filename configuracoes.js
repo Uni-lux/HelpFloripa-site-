@@ -472,6 +472,8 @@ $("excConfirmar").addEventListener("click", async () => {
   $("cfgConteudo").hidden = false;
   $("cfgCarregando").hidden = true;
   aplicarTema();
+  // configuracoes.html#notificacoes (Mensagens → Configurações → Escolher o que avisa): abre direto.
+  if (location.hash === "#notificacoes") { history.replaceState(history.state, "", location.pathname + location.search); $("cfgNotifNavegador").click(); }
   // Atalho do painel: só aparece para quem está na equipe (as regras do Firestore protegem o painel de qualquer forma).
   fb.getDoc(fb.doc(fb.db, "admins", eu.uid)).then((s) => { if (s.exists()) $("cfgEquipe").hidden = false; }).catch(() => {});
 })();

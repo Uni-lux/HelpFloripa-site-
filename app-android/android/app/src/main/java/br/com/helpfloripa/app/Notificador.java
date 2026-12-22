@@ -90,9 +90,17 @@ public final class Notificador {
     static volatile java.io.File pastaFotos;
     private static java.io.File arqFoto(String url) {
         if (pastaFotos == null) return null;
-        return new java.io.File(pastaFotos, FotosLista.chave(url) + ".png"); // (pelo hashCode, dois endereços podiam trocar de foto)
+        return new java.io.File(pastaFotos, chaveFoto(url) + ".png"); // (pelo hashCode, dois endereços podiam trocar de foto)
     }
     /** Só o que já está guardado (sem internet); null se ainda não foi baixada. */
+    private static String chaveFoto(String url) {
+        try {
+            byte[] h = java.security.MessageDigest.getInstance("SHA-256").digest(url.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            StringBuilder b = new StringBuilder();
+            for (int i = 0; i < 16; i++) b.append(String.format("%02x", h[i]));
+            return b.toString();
+        } catch (Exception e) { return Integer.toHexString(url.hashCode()) + "_" + url.length(); }
+    }
     static Bitmap fotoGuardada(String url) {
         if (url == null || url.isEmpty()) return null;
         Bitmap b = memFotos.get(url);
@@ -214,6 +222,7 @@ public final class Notificador {
     static void mensagem(Context ctx, Map<String, String> d) {
         criarCanais(ctx);
         String conv = d.get("conversa"), nome = valor(d.get("titulo"), "Help Floripa"), texto = valor(d.get("texto"), "Nova mensagem");
+        if (!ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("mostrar_texto", true)) texto = "Nova mensagem";
         // Aparece NA HORA com a foto guardada ou as iniciais; a foto nova entra depois, sem tocar de novo (como na ligação).
         // Antes esperava a foto baixar (até 8 s numa internet ruim).
         final Bitmap guardada = fotoGuardada(d.get("foto"));
@@ -256,6 +265,20 @@ public final class Notificador {
         EscolhaMidia.limpar(ctx, 0); // fotos tiradas ou escolhidas
         java.io.File[] fs = new java.io.File(ctx.getCacheDir(), "fotos-notif").listFiles();
         if (fs != null) for (java.io.File f : fs) { try { f.delete(); } catch (Exception ignored) {} }
+    }
+
+    /** O que a versão com a lista de conversas nativa (tirada em 22/12/2026) deixou no celular: fotos e escolhas. */
+    static void esquecerListaAntiga(Context ctx) {
+        try {
+            ctx.getSharedPreferences("hf_lista_conversas", Context.MODE_PRIVATE).edit().clear().apply();
+            java.io.File[] fs = new java.io.File(ctx.getCacheDir(), "fotos-lista").listFiles();
+            if (fs != null) for (java.io.File f : fs) f.delete();
+        } catch (Exception ignored) {}
+    }
+
+    /** Configurações do Mensagens → "Mostrar o texto na notificação" (deste celular). Desligado = "Nova mensagem". */
+    static void mostrarTexto(Context ctx, boolean sim) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("mostrar_texto", sim).apply();
     }
 
     /** Desenha a conversa (também depois de responder: a resposta aparece como "Você", sem tocar de novo). */

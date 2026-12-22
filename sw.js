@@ -27,6 +27,9 @@ const MAX_ARQ = 1500, MAX_PAG = 80, MAX_FOTOS = 1200;
 // mudou: sem mudança o servidor responde 304 e NADA desce; com mudança, desce só o que mudou de resumo (e, das páginas
 // que mudaram, só os arquivos que mudaram de ?v=). Página conferida abre do aparelho sem ir à rede.
 const META = "hf-meta-1";
+// Escolhas deste aparelho que o service worker precisa saber com o site fechado (não saem no "Apagar as cópias").
+const PREF = "hf-pref-1", CHAVE_TEXTO = new URL("/__hf/texto-notif", self.location.origin).href;
+async function mostrarTexto() { try { const r = await (await caches.open(PREF)).match(CHAVE_TEXTO); return !r || (await r.text()) !== "0"; } catch { return true; } }
 const CONFERIR_MS = 10 * 60 * 1000;
 const ESPERA_PAGINA = 2500;
 // Cópia de página com mais de 7 dias: espera a rede (até 2,5 s) antes de mostrar a cópia. Mais nova: abre NA HORA.
@@ -36,7 +39,7 @@ self.addEventListener("install", (e) => { e.waitUntil(caches.open(VERSAO).then((
 self.addEventListener("activate", (e) => {
   e.waitUntil((async () => {
     const ks = await caches.keys();
-    await Promise.all(ks.filter((k) => ![VERSAO, ARQ, PAG, FOTOS, META].includes(k)).map((k) => caches.delete(k)));
+    await Promise.all(ks.filter((k) => ![VERSAO, ARQ, PAG, FOTOS, META, PREF].includes(k)).map((k) => caches.delete(k)));
     // Sem "navigation preload": a página conferida vem do aparelho e a rede nem é chamada (o preload pediria sempre).
     try { await self.registration.navigationPreload?.disable(); } catch {}
     await self.clients.claim();
@@ -300,6 +303,7 @@ async function avisarNovaVersao(id) {
 self.addEventListener("message", (e) => {
   const d = e.data || {};
   if (d.tipo === "hf-sincronizar") { e.waitUntil((d.agora ? sincronizar(true, d.economia) : sincronizarDepois(d.economia)).catch(() => {})); return; }
+  if (d.tipo === "hf-texto-notif") { e.waitUntil(caches.open(PREF).then((c) => c.put(CHAVE_TEXTO, new Response(d.mostrar === false ? "0" : "1"))).catch(() => {})); return; }
   if (d.tipo === "hf-guardar-fotos" && Array.isArray(d.urls)) { e.waitUntil(guardarFotos(d.urls).catch(() => {})); return; }
   if (d.tipo === "hf-estado-guardado") { e.waitUntil(estadoGuardado().then((x) => e.ports?.[0]?.postMessage(x)).catch(() => e.ports?.[0]?.postMessage(null))); return; }
   if (d.tipo === "hf-apagar-copias") { e.waitUntil(apagarCopias().then(() => e.ports?.[0]?.postMessage(true)).catch(() => e.ports?.[0]?.postMessage(false))); return; }
@@ -511,8 +515,10 @@ self.addEventListener("push", (e) => {
     if (msg) e.waitUntil(acaoNotif(a, "entregue"));
     const acoes = msg ? [{ action: "responder", title: "Responder", type: "text", placeholder: "Escreva uma resposta…" }, { action: "curtir", title: "Curtir ❤️" }, { action: "lida", title: "Marcar como lida" }]
       : lig ? [{ action: "atender", title: a.modo === "video" ? "Atender com vídeo" : "Atender" }, { action: "recusar", title: "Recusar" }] : [];
+    // Configurações do Mensagens → "Mostrar o texto na notificação" desligado.
+    const corpo = a.tipo === "mensagem" || a.tag.startsWith("conv-") ? ((await mostrarTexto()) ? a.texto : "Nova mensagem") : a.texto;
     await self.registration.showNotification(a.titulo, {
-      body: a.texto,
+      body: corpo,
       // Foto de quem mandou (como nos outros apps); sem foto, o ícone do Help Floripa.
       icon: a.foto || "icone-192.png?v=3",
       badge: "favicon-96x96.png?v=3",

@@ -68,7 +68,7 @@ ok((await db.collection(`conversas/${par(U.ana, U.edu)}/mensagens`).get()).size 
 
 // ---------- 4) Configurações: quem pode mandar ----------
 await pa.goto(pa.url().replace(/mensagens\.html.*/, "mensagens.html")); await pa.waitForTimeout(2500);
-await pa.locator("#btnConfig").click(); await pa.waitForTimeout(1200);
+await pa.locator("#btnConfig").click(); await pa.locator('[data-cfg-pag="quem"]').click(); await pa.waitForTimeout(1200);
 ok(await pa.locator("#cfgMsgPessoal .cfg-msg-op").count() === 3, "Configurações: 3 opções para mensagens pessoais");
 ok(await pa.locator("#cfgMsgPessoal .cfg-msg-op.on", { hasText: "Quem eu sigo" }).count() === 1, "padrão: Quem eu sigo");
 ok(!(await pa.locator("#cfgMsgNegBox").isVisible()), "sem negócio: sem a parte dos negócios");
@@ -85,7 +85,7 @@ ok(await pb.locator('.modos [data-modo="negocios"]').isVisible(), "com negócio:
 await pb.locator(".modos [data-modo=chamadas]").click(); await pb.waitForTimeout(1500);
 ok(await pb.locator(".rc-topo, #listaConversas > .rc-nova").count() === 0, "Chamadas: sem “Nova chamada” no topo (o botão flutuante faz isso)");
 await pb.locator(".modos [data-modo=pessoal]").click(); await pb.waitForTimeout(400);
-await pb.locator("#btnConfig").click(); await pb.waitForTimeout(1200);
+await pb.locator("#btnConfig").click(); await pb.locator('[data-cfg-pag="quem"]').click(); await pb.waitForTimeout(1200);
 ok(await pb.locator("#cfgMsgNegBox").isVisible() && await pb.locator("#cfgMsgNegocios .cfg-msg-op").count() === 2, "com negócio: escolha separada para os negócios");
 await pb.goto(pb.url().replace(/mensagens\.html.*/, "usuarios.html")); await pb.waitForTimeout(3500);
 ok(await pb.locator(".neg-visib").isVisible(), "perfil do dono: botão para esconder os atalhos dos negócios");
