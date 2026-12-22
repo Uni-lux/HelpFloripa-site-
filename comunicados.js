@@ -93,7 +93,7 @@ export function cartaoComunicado(c, { aoFechar = null } = {}) {
   const ic = el("span", "hfcom-ic"); ic.innerHTML = svg(c.tipo === "alerta" ? "alerta" : c.tipo === "novidade" ? "novidade" : "info");
   const tx = el("div", "hfcom-tx");
   const kick = el("div", "hfcom-kick");
-  const logo = document.createElement("img"); logo.src = "logo.png"; logo.alt = "";
+  const logo = document.createElement("img"); logo.src = "icone-192.png?v=3"; logo.alt = "";
   kick.append(logo, document.createTextNode("Help Floripa"), el("span", "hfcom-tag", nomeTipo));
   if (dataCurta(c.em)) kick.append(document.createTextNode("· " + dataCurta(c.em)));
   tx.append(kick, el("strong", null, c.titulo || "Comunicado"));
@@ -131,7 +131,7 @@ export function janelaAvisos(lista, { aoLer = () => {} } = {}) {
     const ic = el("div", "hfav-ic"); ic.innerHTML = svg(a.tipo === "grave" ? "grave" : a.tipo === "alerta" ? "alerta" : "info");
     const h = el("h3", null, a.titulo || "Aviso"); h.id = "hfavT" + i; fundo.setAttribute("aria-labelledby", h.id);
     const de = el("div", "hfav-de");
-    const logo = document.createElement("img"); logo.src = "logo.png"; logo.alt = "";
+    const logo = document.createElement("img"); logo.src = "icone-192.png?v=3"; logo.alt = "";
     const nome = el("b", null, "Suporte Help Floripa"); nome.insertAdjacentHTML("beforeend", svg("selo"));
     de.append(logo, nome); if (dataCurta(a.em)) de.append(document.createTextNode("· " + dataCurta(a.em)));
     topo.append(ic, el("span", "hfav-tag", nomeTipo), h, de);

@@ -4291,6 +4291,15 @@ chat da equipe).
   anterior (evento `cancel`). `androidx.activity` declarada no build.gradle (sem isso compila contra uma versão velha). Testes
   `t-escolha-midia.mjs` (partes diario | flash | chat | antigo | navegador, dá para rodar juntas) e `EscolhaMidiaTest.java`
   (`./gradlew testDebugUnitTest`). Não testado num celular.
+- **Notas, Suporte e cartão da ligação (22/12/2026, prints do dono, PR depois do #347, sem regra nem função nova; só site):** cartão da ligação SEM
+  ✓/✓✓ (na conversa e na lista): o "entregue" só chega com notificação de mensagem e a ligação não manda essa. Suporte com a ponte
+  (`icone-192.png`; `logo.png` antiga saiu do site, fica só `email-logo.png` nos e-mails). **Notas:** campo cortado (altura medida fora da
+  tela dava 0); preto dentro do Mensagens (`:root.embutido`); marcar tarefa no cartão marcava a LINHA ERRADA quando a nota não tinha título
+  (`desenharTexto(..., desloc)`); tocar no texto da tarefa abria a nota e desfazia a marca; nota apagada de vez em outro aparelho voltava
+  (`n.nuvem` + só com resposta do servidor); abrir e fechar não muda mais a data (`retrato`). Abrem do aparelho sem esperar a conta
+  (`uidPai`, 1,8 → 0,9 s num celular simples; `_testes/_medir-paineis.mjs`). **Suporte:** cada chamado guarda a sua resposta (ia para o
+  errado); sem conexão avisa e oferece "Tentar de novo". Notas/Suporte em nativo NÃO: a 2ª abertura já leva ~0,1 s ou menos. `versoes.py` 14 s
+  (guarda o HEAD). Teste `t-notas-suporte.mjs` (notas | suporte | ligacao).
 - **15ª varredura, a ponte entre o site e o app (22/12/2026, PR depois do #345, sem regra nem função nova; APK novo + site):** (1) **ligação
   muda com o app no fundo:** `receber()` (chamadas.js) apagava a notificação que tocava logo na 1ª linha, e o app achava que já estava
   tocando. Agora a página só tira a notificação quando a tela dela aparece (`tirarNotif`) ou ao atender; na nativa quem cuida é o app.
@@ -4349,8 +4358,8 @@ chat da equipe).
   relê enquanto está salvando. Arquivadas/Restritas/Solicitações esperam o "voltar" do painel acabar. Chave Pix salva sem travar offline;
   `pix.js` aceita o CNPJ novo com letras (só na chave Pix: o CNPJ do perfil de negócio continua 14 números, regra). Teste: parte 5 do
   `t-chat-envios.mjs`. `t-flash-atividade` (lugar) e `t-explorar-alta` (2) falham igual no main (telas que mudaram).
-- **ONDE PARAMOS (22/12/2026, leia primeiro):** PRs até o #347 mesclados; o #348 (chat) e o APK da 15ª varredura (a ponte site–app)
-  esperam ele mesclar e testar no celular. **Próximos itens nativos, um PR cada e varredura depois:** 1) receber "Compartilhar" de outros apps (fotos/links → Diário ou
+- **ONDE PARAMOS (22/12/2026, leia primeiro):** PRs até o #348 mesclados; o das Notas/Suporte espera ele mesclar. O APK da
+  15ª varredura (a ponte site–app) ainda não tem resultado de teste no celular. **Próximos itens nativos, um PR cada e varredura depois:** 1) receber "Compartilhar" de outros apps (fotos/links → Diário ou
   Mensagens); 2) gravar áudio do chat sem cortar quando a tela apaga. **Depende dele:** segredos do TURN (`TURN_LIGADO`), registrar o app
   no App Check quando estiver na Play (`APP_CHECK_APP`), declarações dos serviços phoneCall/microfone/câmera no Play Console e o teste no
   celular (ainda sem resultado das ligações dos PRs #339 a #341 nem do seletor de fotos). As notas de 20/12 abaixo são mais antigas.

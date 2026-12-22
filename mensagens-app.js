@@ -41,7 +41,7 @@ import { corrigirTexto, carregarLexico } from "./corretor.js?v=15";
 import { iconeEl, iconeSos, iconePresente, iconeMimo } from "./icones-hf.js?v=4";
 import { MIMOS } from "./presentes-base.js?v=2";
 import { garantirConversa, solicitacaoParaMim, decidirSolicitacao, MSG_PESSOAL, MSG_NEGOCIOS, prefMensagens, esquecerPrefMensagens } from "./conversa-acesso.js?v=2";
-import { ouvirItensEquipe, linkEquipe, seloOficial, TEXTO_EQUIPE } from "./avisos-equipe.js?v=1";
+import { ouvirItensEquipe, linkEquipe, seloOficial, TEXTO_EQUIPE } from "./avisos-equipe.js?v=3";
 import { escolherApagar, editarTextoHF, verEdicoesHF, janelaHF, horaCurta, noPrazo, tempoRestante, podeMexer } from "./msg-acoes.js?v=2";
 import { EM_BREVE } from "./em-breve.js?v=4";
 import { limparTexto, ehTrava, arquivoPerigoso, AVISO_TRAVA, AVISO_ARQUIVO } from "./anti-trava.js?v=1";
@@ -1814,7 +1814,7 @@ function renderizarLista() {
       const t = document.createElement("span"); t.textContent = lerRascunho(c.id).replace(/\s+/g, " ").slice(0, 120);
       previa.append(r, t);
     } else {
-      if (c.dados.ultimaMensagemRemetenteId === eu.uid && c.dados.ultimaMensagem) {
+      if (c.dados.ultimaMensagemRemetenteId === eu.uid && c.dados.ultimaMensagem && !/^(🎥|📞) /u.test(c.dados.ultimaMensagem)) { // ligação não tem tique
         const quandoUlt = ms(c.dados.atualizadoEm);
         const lida = verLeituraDosOutros() && ms(c.dados.lidoEm?.[c.outroId]) >= quandoUlt;
         // ✓✓ cinza também aqui fora (antes só dentro da conversa): o aparelho da outra pessoa recebeu (entregueEm, gravado
@@ -2922,7 +2922,9 @@ function criarLinhaMensagem(m, data, primeira) {
     meta.appendChild(ed);
   }
   meta.appendChild(document.createTextNode(hora(data)));
-  if (minha) {
+  // Cartão da ligação sem ✓/✓✓ (como no WhatsApp): o resultado já está escrito nele. Ficava em "enviada" até a próxima mensagem, porque
+  // o aparelho da outra pessoa só avisa "entregue" quando chega uma notificação de mensagem, e a ligação não manda essa.
+  if (minha && m.cartao?.tipo !== "chamada") {
     const st = statusCheck(m);
     const chk = document.createElement("span");
     chk.className = "check" + (st.lida ? " lida" : "");
