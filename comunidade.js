@@ -410,7 +410,7 @@ function abrirForm(a = null, catInicial = "doacao") {
       x.addEventListener("click", () => { d.fotos.splice(i, 1); pintarFotos(); });
       p.appendChild(x); fotosBox.appendChild(p);
     });
-    if (d.fotos.length < 4) { const add = el("button", "cm-foto add"); add.type = "button"; add.setAttribute("aria-label", "Adicionar foto"); add.append(icone("foto"), el("small", null, "Foto")); add.addEventListener("click", () => arq.click()); fotosBox.appendChild(add); }
+    if (d.fotos.length < 4) { const add = el("button", "cm-foto add"); add.type = "button"; add.setAttribute("aria-label", "Adicionar foto"); add.append(icone("foto"), el("small", null, "Foto")); add.addEventListener("click", () => { arq.dataset.max = 4 - d.fotos.length; arq.click(); }); fotosBox.appendChild(add); }
   };
   arq.addEventListener("change", async () => {
     const lista = [...(arq.files || [])].slice(0, 4 - d.fotos.length); arq.value = "";

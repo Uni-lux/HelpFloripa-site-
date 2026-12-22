@@ -18,8 +18,6 @@ im = Image.new("RGB", (900, 900), (40, 200, 90)); d = ImageDraw.Draw(im); d.elli
 const A = await navegador({ mobile: true });
 const p = await entrar(A.ctx, "ana", "mensagens.html");
 const erros = []; p.on("pageerror", (e) => erros.push(e.message));
-await p.waitForSelector('.modos [data-modo="negocios"]'); await p.waitForTimeout(1500);
-await p.locator('.modos [data-modo="negocios"]').tap();
 await p.waitForSelector(".conv-item", { timeout: 20000 }); await p.waitForTimeout(600);
 
 // 1) Nome e sobrenome + @

@@ -368,7 +368,14 @@ public class MainActivity extends BridgeActivity {
     private WebChromeClient.CustomViewCallback fimTelaCheia;
 
     private void ligarTelaCheia() {
+        escolha = new EscolhaMidia(this);
         getBridge().getWebView().setWebChromeClient(new BridgeWebChromeClient(getBridge()) {
+            // Campos só de foto/vídeo: seletor de fotos do Android (EscolhaMidia). O resto continua com o Capacitor.
+            @Override
+            public boolean onShowFileChooser(WebView w, android.webkit.ValueCallback<android.net.Uri[]> cb, FileChooserParams p) {
+                return escolha.abrir(cb, p) || super.onShowFileChooser(w, cb, p);
+            }
+
             @Override
             public void onShowCustomView(View view, CustomViewCallback callback) {
                 if (telaCheia != null) { callback.onCustomViewHidden(); return; }
@@ -389,6 +396,8 @@ public class MainActivity extends BridgeActivity {
             }
         });
     }
+
+    private EscolhaMidia escolha;
 
     private boolean sairTelaCheia() {
         if (telaCheia == null) return false;
@@ -411,6 +420,12 @@ public class MainActivity extends BridgeActivity {
                 if (ligar) getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
                 else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
             });
+        }
+
+        /** A página vai abrir um campo de arquivo: quantas fotos cabem (0 = não sei) e se precisa do gerenciador de arquivos. */
+        @JavascriptInterface
+        public void escolha(int quantas, boolean arquivos) {
+            if (escolha != null) escolha.aviso(quantas, arquivos);
         }
 
         @JavascriptInterface

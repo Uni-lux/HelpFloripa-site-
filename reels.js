@@ -10,7 +10,7 @@ import { ligarPuxar } from "./puxar-atualizar.js?v=11";
 import {
   el, icone, ms, pintarAvatar, obterPerfil, barraInteracao, botaoSeguir, comMencoes, marcarVista, definirOrigem, origemAtual, pessoasEmPilha,
   contadorEstrelas, ganchos, eu, fb, toast, urlSegura, escondido, tempoRelativo, paraData, meusSeguindo, storageFns, protegerSe
-} from "./rede.js?v=215";
+} from "./rede.js?v=216";
 
 let aberto = null;
 let somLigado = false;
