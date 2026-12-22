@@ -4238,6 +4238,15 @@ chat da equipe).
   (voltar = lista, não a conversa de antes); `reabrirListaNativa` desiste se outra conversa abriu enquanto conferia a conta
   (`aberturas`); ConversasActivity religa a escuta 10 s depois de um erro (o Firestore encerra a escuta no erro).
   `t-conversas-nativas` 31 (usa firebase-admin para criar a 2ª conversa).
+- **9ª varredura do app nativo (22/12/2026, PR depois do #337, sem regra nova; APK novo + site):** (1) **brecha:** ligação atendida
+  pelo SITE dentro do app (`EXTRA_CHAMADA`) ligava `setShowWhenLocked` e nunca desligava: o app inteiro (conversas) ficava por cima
+  da tela de bloqueio sem senha → `porCimaDoBloqueio(false)` no fim da ligação (`LigacaoServico.desligar` → `ligacaoAcabou`) e
+  conferência 45 s depois se a ligação nem começou. (2) Voltar pelos "recentes" com o processo morto repetia a notificação antiga
+  (abria a conversa/ligação de horas atrás): `abrirDaNotificacao` no onCreate só sem `savedInstanceState` e sem
+  `FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY`. (3) Lista nativa: abas/filtros só refeitos quando mudam (toque se perdia); o toque vale para a
+  conversa onde o dedo encostou (`tocada`/`aTocada`), mesmo se a lista mudar de ordem; foto que falha espera 1 min (`FALHOU`).
+  (4) rede-app.js: `ir` para outra aba zera `abaAntesNativa`. `t-conversas-nativas` 32 (com banco recém-criado a Nova conversa vem
+  vazia: a busca ordena por `ultimoAcesso`, que o seed não põe; rodar outro teste de login antes). (1)–(3) sem teste automático.
 **PARA O PRÓXIMO CHAT (20/12/2026, fim do chat):** PR #315 (teclado, "lida" verde, gravação de áudio) mesclado; PR #316
 (login "Help Floripa" + links para os atalhos do Google) aberto. **Próximo (uma coisa de cada vez, pedido dele): aba Chamadas**
 (mensagens-app.js). Causas: `renderizarChamadas` grava `gravarCfgCham({ visto: Date.now() })` a CADA desenho (tocar em

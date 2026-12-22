@@ -113,6 +113,21 @@ ok(await p.evaluate((n) => window.__nat.abrir.length === n, n3), "abrir a conver
 await quadroMsg().evaluate(() => history.back());
 ok(await esperar(() => p.evaluate((n) => window.__nat.abrir.length > n && window.__nat.abrir.at(-1).volta, n3)), "fechar a conversa escolhida volta para a lista nativa");
 
+// Lista aberta vindo do Perfil → conversa → Diário → de novo no Mensagens (atalho do ícone): fechar a lista não joga no Perfil.
+await p.evaluate(() => window.__hfShell.ir("perfil"));
+let n4 = await p.evaluate(() => window.__nat.abrir.length);
+await p.evaluate(() => window.__hfShell.ir("mensagens"));
+await esperar(() => p.evaluate((n) => window.__nat.abrir.length > n, n4));
+await new Promise((x) => setTimeout(x, 300));
+await p.evaluate((c) => window.__hfMensagensNativa({ conversa: c }), U.conv);
+await esperar(() => p.evaluate(() => window.__hfShell.atual === "mensagens"));
+await p.evaluate(() => window.__hfShell.ir("diario"));
+await p.evaluate((c) => window.__hfMensagensNativa({ conversa: c }), U.conv);
+await esperar(() => p.evaluate(() => window.__hfShell.atual === "mensagens"));
+await p.evaluate(() => window.__natAvisar("fechou"));
+await new Promise((x) => setTimeout(x, 600));
+ok(await p.evaluate(() => window.__hfShell.atual === "mensagens"), "fechar a lista não leva para uma aba de uma visita antiga");
+
 // Conversa A aberta → atalho Mensagens do ícone (a lista por cima) → B: o voltar vai para a LISTA nativa (não para a conversa A).
 const conversaAberta = () => quadroMsg().evaluate(() => (document.body.classList.contains("chat-aberto") ? new URLSearchParams(location.search).get("conversa") : ""));
 await p.evaluate((c) => window.__hfMensagensNativa({ conversa: c }), U.conv);

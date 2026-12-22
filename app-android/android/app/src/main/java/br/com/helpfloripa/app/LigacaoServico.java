@@ -43,8 +43,10 @@ public class LigacaoServico extends Service {
     private static volatile boolean ativo;
     /** Muda a cada desligar: um pedido de ligar que chegou atrasado (ligação já acabou) não recoloca a notificação. */
     private static volatile int geracao;
+    static boolean ligado() { return ativo; }
     static void desligar(Context ctx) {
         ativo = false;
+        MainActivity.ligacaoAcabou();
         geracao++;
         try { ctx.stopService(new Intent(ctx, LigacaoServico.class)); } catch (Exception ignored) {}
         // A foto que ainda estava baixando não pode recolocar a notificação depois do fim (ficava presa, sem dar para tirar).

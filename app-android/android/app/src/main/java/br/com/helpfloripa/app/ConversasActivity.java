@@ -453,8 +453,22 @@ public class ConversasActivity extends Activity {
         lista.setOverScrollMode(View.OVER_SCROLL_NEVER);
         adaptador = new Adaptador();
         lista.setAdapter(adaptador);
-        lista.setOnItemClickListener((p, v, pos, id) -> { Object o = linhas.get(pos); if (o instanceof Conv) abrirConversa((Conv) o); });
-        lista.setOnItemLongClickListener((p, v, pos, id) -> { Object o = linhas.get(pos); if (o instanceof Conv) { opcoes((Conv) o); return true; } return false; });
+        // A conversa em que o dedo encostou: se chega uma mensagem e a lista muda de ordem antes de soltar, abre a que a
+        // pessoa tocou (pela posição, abria outra).
+        lista.setOnTouchListener((v, ev) -> {
+            if (ev.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) {
+                int pos = lista.pointToPosition((int) ev.getX(), (int) ev.getY());
+                Object o = pos >= 0 && pos < linhas.size() ? linhas.get(pos) : null;
+                tocada = o instanceof Conv ? (Conv) o : null;
+            }
+            return false;
+        });
+        lista.setOnScrollListener(new android.widget.AbsListView.OnScrollListener() {
+            @Override public void onScrollStateChanged(android.widget.AbsListView v, int s) { if (s != SCROLL_STATE_IDLE) tocada = null; }
+            @Override public void onScroll(android.widget.AbsListView v, int a, int b, int c) {}
+        });
+        lista.setOnItemClickListener((p, v, pos, id) -> { Conv c = aTocada(pos); if (c != null) abrirConversa(c); });
+        lista.setOnItemLongClickListener((p, v, pos, id) -> { Conv c = aTocada(pos); if (c == null) return false; opcoes(c); return true; });
         meio.addView(lista, new FrameLayout.LayoutParams(-1, -1));
         vazio = txt(15, cSub, false);
         vazio.setGravity(Gravity.CENTER);
@@ -492,6 +506,14 @@ public class ConversasActivity extends Activity {
         pintar();
     }
 
+    private Conv tocada;
+    /** A conversa do toque (ou, sem toque — leitor de tela, teclado —, a da posição), com os dados de agora. */
+    private Conv aTocada(int pos) {
+        Conv t = tocada; tocada = null;
+        if (t != null) { for (Conv c : todas) if (c.id.equals(t.id)) return c; return t; }
+        Object o = pos >= 0 && pos < linhas.size() ? linhas.get(pos) : null;
+        return o instanceof Conv ? (Conv) o : null;
+    }
     private static String semAcento(String s) {
         return Normalizer.normalize(s == null ? "" : s, Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT);
     }
@@ -500,14 +522,14 @@ public class ConversasActivity extends Activity {
     private void pintar() {
         if (adaptador == null) return;
         List<Conv> itens = new ArrayList<>();
-        int solicitacoes = 0, arquivadas = 0, arqNaoLidas = 0, restritas = 0, naoLidasAba = 0, naoLidasTotal = 0;
+        int solicitacoes = 0, arquivadas = 0, arqNaoLidas = 0, restritas = 0, naoLidasTotal = 0;
         for (Conv c : todas) {
             if (c.oculta()) continue;
             boolean restrito = restritos.contains(c.outro);
             if (c.pedidoParaMim) { solicitacoes++; }
             if (c.arquivada && !c.pedidoParaMim) { arquivadas++; if (c.naoLida()) arqNaoLidas++; }
             if (restrito) restritas++;
-            if (c.naoLida() && !c.arquivada && !restrito) { naoLidasTotal++; if (modoDe(c).equals(modo)) naoLidasAba++; }
+            if (c.naoLida() && !c.arquivada && !restrito) naoLidasTotal++;
         }
         for (Conv c : todas) {
             if (c.oculta()) continue;
@@ -543,7 +565,7 @@ public class ConversasActivity extends Activity {
         // topo
         if (naoLidasTotal > 0) { contador.setText(naoLidasTotal > 99 ? "99+" : String.valueOf(naoLidasTotal)); contador.setVisibility(View.VISIBLE); }
         else contador.setVisibility(View.GONE);
-        pintarAbas(naoLidasAba);
+        pintarAbas();
         pintarChips(solicitacoes, arquivadas, arqNaoLidas, restritas);
         // vazio / carregando / erro
         if (!itens.isEmpty()) vazio.setVisibility(View.GONE);
@@ -563,7 +585,13 @@ public class ConversasActivity extends Activity {
         adaptador.notifyDataSetChanged();
     }
 
-    private void pintarAbas(int naoLidasAba) {
+    // Abas e filtros só são refeitos quando mudam: a lista se redesenha várias vezes ao abrir (nomes e fotos chegando) e,
+    // refeitos com o dedo em cima, o toque se perdia.
+    private String abasFeitas = "", chipsFeitos = "";
+    private void pintarAbas() {
+        String como = temNegocio + "|" + modo;
+        if (como.equals(abasFeitas)) return;
+        abasFeitas = como;
         abas.removeAllViews();
         if (!temNegocio) { abas.setVisibility(View.GONE); return; }
         abas.setVisibility(View.VISIBLE);
@@ -589,6 +617,9 @@ public class ConversasActivity extends Activity {
     }
 
     private void pintarChips(int sol, int arq, int arqNl, int res) {
+        String como = filtro + "|" + sol + "|" + (arq > 0) + "|" + arqNl + "|" + (res > 0);
+        if (como.equals(chipsFeitos)) return;
+        chipsFeitos = como;
         chips.removeAllViews();
         chip("naoLidas", "Não lidas", 0);
         if (sol > 0 || "solicitacoes".equals(filtro)) chip("solicitacoes", "Solicitações", sol);
