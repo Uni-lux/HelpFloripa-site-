@@ -48,7 +48,7 @@ public class EmLigacaoActivity extends Activity implements LigacaoNativa.Ouvinte
     private LinearLayout topo, baixo;
     private boolean emPip, uiEscondida, localMexido;
     private int insetCima, insetBaixo;
-    private boolean pipLigado;
+    private boolean pipLigado, fechando;
     private final Handler h = new Handler(Looper.getMainLooper());
     private final Runnable relogio = new Runnable() { @Override public void run() { pintar(); h.postDelayed(this, 1000); } };
 
@@ -297,11 +297,21 @@ public class EmLigacaoActivity extends Activity implements LigacaoNativa.Ouvinte
             pipLigado = podePip();
             try { setPictureInPictureParams(pipLigado ? paramsPip() : new PictureInPictureParams.Builder().setAutoEnterEnabled(false).build()); } catch (Exception ignored) {}
         }
-        if (l.terminou()) {
+        if (l.terminou() && !fechando) {
+            fechando = true;
             h.removeCallbacks(relogio);
             // Na janelinha, fecha logo (não fica a janela preta por cima dos outros apps).
-            h.postDelayed(this::finish, emPip ? 300 : 1400);
+            h.postDelayed(() -> { LigacaoNativa a = LigacaoNativa.atual(); if (a == null || a == l || a.terminou()) finish(); else recreate(); }, emPip ? 300 : 1400);
         }
+    }
+
+    // Ligou de novo logo depois de desligar (a tela antiga ainda estava fechando): a tela é a mesma (singleTask), então
+    // recomeça com a ligação nova — antes ela fechava 1,4 s depois e a ligação nova ficava sem tela.
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        LigacaoNativa nova = LigacaoNativa.atual();
+        if (nova != null && nova != l) recreate();
     }
 
     @Override
