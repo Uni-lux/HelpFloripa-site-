@@ -31,6 +31,8 @@ final class FotosLista {
     private static final ExecutorService FILA = Executors.newFixedThreadPool(3);
     private static final Handler H = new Handler(Looper.getMainLooper());
     private static final int LADO = 144;
+    // A mesma foto pedida por várias linhas ao mesmo tempo é baixada uma vez só (as linhas esperam por ela).
+    private static final java.util.Map<String, java.util.List<ImageView>> BAIXANDO = new java.util.HashMap<>();
 
     static boolean enderecoOk(String url) {
         if (url == null || url.isEmpty()) return false;
@@ -51,12 +53,19 @@ final class FotosLista {
         if (ini == null) { ini = Notificador.iniciais(nome); MEM.put(chIni, ini); }
         v.setImageBitmap(ini);
         if (alvo.isEmpty()) return;
+        java.util.List<ImageView> esperando = BAIXANDO.get(alvo);
+        if (esperando != null) { if (!esperando.contains(v)) esperando.add(v); return; }
+        esperando = new java.util.ArrayList<>(); esperando.add(v);
+        BAIXANDO.put(alvo, esperando);
         final Context app = c.getApplicationContext();
         FILA.execute(() -> {
             Bitmap r = carregar(app, alvo);
-            if (r == null) return;
-            MEM.put(alvo, r);
-            H.post(() -> { if (alvo.equals(v.getTag())) v.setImageBitmap(r); });
+            if (r != null) MEM.put(alvo, r);
+            H.post(() -> {
+                java.util.List<ImageView> l = BAIXANDO.remove(alvo);
+                if (r == null || l == null) return;
+                for (ImageView x : l) if (alvo.equals(x.getTag())) x.setImageBitmap(r);
+            });
         });
     }
 
