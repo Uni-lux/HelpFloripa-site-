@@ -10,7 +10,7 @@
 import { confirmarHF } from "./confirmar.js?v=10";
 import { respostaDoPerfil } from "./servidor.js?v=8";
 import { relogioDe } from "./fuso.js?v=1";
-import { garantirConversa } from "./conversa-acesso.js?v=1";
+import { garantirConversa } from "./conversa-acesso.js?v=2";
 import { buscarNoServidor } from "./busca.js?v=1";
 import { fotoSegura, conferirEmail, emailPendente, mostrarAvisoEmail, MSG_EMAIL } from "./seguranca.js?v=8";
 import { estrelas, pintarEstrelas, lerResumo, lerResumos, abrirDetalhamento, media, avaliarNegocio } from "./avaliacoes.js?v=31";

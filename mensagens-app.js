@@ -19,7 +19,7 @@ ligarDeslizarFlash(); // deslizar para o lado na lista de conversas troca de aba
 import { conferirEmail, emailPendente, MSG_EMAIL, midiaSegura, mostrarAvisoEmail } from "./seguranca.js?v=8";
 import { confirmarHF } from "./confirmar.js?v=10";
 import { relogioDe, ufDe } from "./fuso.js?v=1";
-import { textoChamada, descreverChamada, duracaoTexto, aquecerLigacao } from "./chamadas.js?v=28";
+import { textoChamada, descreverChamada, duracaoTexto, aquecerLigacao } from "./chamadas.js?v=29";
 import { avaliarNegocio, avaliarCliente, estrelas, whatsAvaliacao, TIPOS_NEGOCIO, lerResumos, media, notaTexto } from "./avaliacoes.js?v=31";
 import { buscarPessoas } from "./pessoas.js?v=8";
 import { docComValidade, docsComValidade, docsPorIds } from "./leituras.js?v=6";
@@ -27,7 +27,7 @@ import { codigoPix, tipoChavePix } from "./pix.js?v=1";
 import { semPausados, lerPlano, nivelPlano } from "./planos-base.js?v=17";
 import { enviarEmSegundoPlano } from "./envio-fundo.js?v=2";
 import { comRitmo, prepararRitmo } from "./ritmo.js?v=5";
-import { criarPlayerAudio } from "./audio-ondas.js?v=6";
+import { criarPlayerAudio, pararAudio } from "./audio-ondas.js?v=7";
 import { avisoLocal } from "./aviso-local.js?v=1";
 import { lerConversa, guardarConversa, juntar, somar, maisRecente, FOLGA_MS, CHEIO_MS } from "./cache-msgs.js?v=3";
 import { sincronizarMensagens } from "./sincronia-msgs.js?v=3"; // mensagens baixadas em segundo plano (WhatsApp)
@@ -38,7 +38,7 @@ import { abrirQueixa } from "./queixas.js?v=34";
 import { corrigirTexto, carregarLexico } from "./corretor.js?v=15";
 import { iconeEl, iconeSos, iconePresente, iconeMimo } from "./icones-hf.js?v=4";
 import { MIMOS } from "./presentes-base.js?v=2";
-import { garantirConversa, solicitacaoParaMim, decidirSolicitacao, MSG_PESSOAL, MSG_NEGOCIOS, prefMensagens, esquecerPrefMensagens } from "./conversa-acesso.js?v=1";
+import { garantirConversa, solicitacaoParaMim, decidirSolicitacao, MSG_PESSOAL, MSG_NEGOCIOS, prefMensagens, esquecerPrefMensagens } from "./conversa-acesso.js?v=2";
 import { ouvirItensEquipe, linkEquipe, seloOficial, TEXTO_EQUIPE } from "./avisos-equipe.js?v=1";
 import { escolherApagar, editarTextoHF, verEdicoesHF, janelaHF, horaCurta, noPrazo, tempoRestante, podeMexer } from "./msg-acoes.js?v=2";
 import { EM_BREVE } from "./em-breve.js?v=4";
@@ -105,6 +105,7 @@ window.addEventListener("storage", (e) => {
 // Utilitários
 // ======================================================
 const $ = (id) => document.getElementById(id);
+const semAcento = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 // Nome e sobrenome (primeira e última palavra, sem "da/de/dos"): "Bianca suelane da Silva Dantas" → "Bianca Dantas".
 // Usado na lista, nas Chamadas e no topo da conversa; o nome completo continua no perfil e na prévia.
 const PARTICULAS = /^(d[aeo]s?|e|del|van|von|di)$/i;
@@ -435,9 +436,13 @@ function pintarStatusPedido(box, m, tipo) {
   if (acoes.children.length) box.appendChild(acoes);
 }
 const tituloAvalPedido = (m) => `Pedido #${String(m.id || "").slice(-6).toUpperCase()} · ${String(m.cartao?.titulo || "").replace(/^Pedido · /, "")}`.slice(0, 120);
+const mudouPedido = new Map(); // id do pedido → hora do último toque
 async function mudarStatusPedido(m, tipo, k) {
   if (!ativa) return;
   const conv = ativa.id;
+  // O botão vira a próxima etapa embaixo do dedo: um 2º toque em "Confirmar pedido" marcava "Preparando".
+  if (Date.now() - (mudouPedido.get(m.id) || 0) < 1500) return;
+  mudouPedido.set(m.id, Date.now());
   if (k === "cancelado" && !(await confirmarHF({ titulo: "Cancelar este pedido?", texto: m.remetenteId === eu.uid ? "O negócio vê na conversa que você desistiu." : "Ele fica marcado como cancelado e o cliente vê na conversa.", ok: "Cancelar pedido", cancelar: "Voltar", icone: "alerta" }))) return;
   const pedeAval = k === "entregue" && m.remetenteId !== eu.uid;
   if (pedeAval) avalVindo.add(m.id);
@@ -734,7 +739,7 @@ async function negociosDoUsuario() {
   try {
     const snap = await fb.getDocs(fb.query(fb.collection(fb.db, "negocios"), fb.where("donoId", "==", eu.uid)));
     meusNegociosChat = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-  } catch { meusNegociosChat = []; }
+  } catch { return []; } // sem conexão: tenta de novo na próxima vez (antes ficava "sem negócio" até recarregar)
   return meusNegociosChat;
 }
 // Cada pedido/orçamento concluído (origem = id da mensagem dele) tem UM pedido de avaliação, com ids fixos: av_{origem}
@@ -1309,7 +1314,8 @@ function estaDigitando(dados, uid) {
 // "lidoEm" é visto pelo outro (confirmação de leitura); "vistoEm" é só para o contador.
 // Página fora da vista: aba escondida OU a gaveta do chat fechada (o iframe continua carregado por trás).
 const escondida = () => document.hidden || (window.top !== window.self && window.__hfGavetaAberta === false);
-const minhaLeitura = (dados) => Math.max(ms(dados?.lidoEm?.[eu.uid]), ms(dados?.vistoEm?.[eu.uid]));
+// Conversa apagada "só para mim" conta como vista até ali (antes o título continuava mostrando não lida).
+const minhaLeitura = (dados) => Math.max(ms(dados?.lidoEm?.[eu.uid]), ms(dados?.vistoEm?.[eu.uid]), ms(dados?.ocultaPara?.[eu.uid]));
 const campoLeitura = (outroId) => (config.confirmacaoLeitura !== false && !restritos.has(outroId) ? "lidoEm" : "vistoEm");
 const verLeituraDosOutros = () => config.confirmacaoLeitura !== false;
 
@@ -1605,8 +1611,8 @@ function renderizarListaLeve() {
 function renderizarLista() {
   if (modo === "chamadas") { pintarModos(); return; }
   const lista = $("listaConversas");
-  const termo = $("buscaConversas").value.trim().toLowerCase();
-  let itens = conversas.filter((c) => !termo || c.nome.toLowerCase().includes(termo) || (c.nick || "").toLowerCase().includes(termo));
+  const termo = semAcento($("buscaConversas").value.trim().replace(/^@/, ""));
+  let itens = conversas.filter((c) => !termo || semAcento(c.nome).includes(termo) || semAcento(c.nick).includes(termo));
   // Apagada "só para mim": some até chegar mensagem nova. Arquivada: só no filtro Arquivadas.
   itens = itens.filter((c) => !conversaOculta(c));
   // Conversa criada e nunca usada ("Nova conversa", sem mensagem): só aparece quando tiver mensagem (ou se estiver aberta).
@@ -1840,8 +1846,7 @@ async function contarNaoLidas(c) {
   contagens.set(c.id, { chave, n: 0 });
   try {
     const col = fb.collection(fb.db, "conversas", c.id, "mensagens");
-    const a = c.dados.lidoEm?.[eu.uid], b = c.dados.vistoEm?.[eu.uid];
-    const lido = a && b ? (ms(a) >= ms(b) ? a : b) : (a || b);
+    const lido = [c.dados.lidoEm?.[eu.uid], c.dados.vistoEm?.[eu.uid], c.dados.ocultaPara?.[eu.uid]].filter(Boolean).sort((x, y) => ms(y) - ms(x))[0];
     const q = lido ? fb.query(col, fb.where("criadoEm", ">", lido)) : fb.query(col, fb.where("remetenteId", "==", c.outroId));
     const n = (await fb.getCountFromServer(q)).data().count;
     contagens.set(c.id, { chave, n });
@@ -1991,6 +1996,7 @@ async function abrirConversa(id, { historico = true } = {}) {
   }
 
   salvarRascunho(); // o que estava escrito fica na conversa de antes
+  pararAudio();
   ativa = { id, outroId: c.outroId, nome: c.nome, foto: c.foto, dados: c.dados };
   $("texto").value = lerRascunho(id);
   // Ligar só numa conversa entre duas pessoas (não com você mesmo).
@@ -2045,6 +2051,7 @@ function fecharConversa({ historico = true } = {}) {
   pararOuvintes();
   vezAbrir++;
   salvarRascunho();
+  pararAudio();
   $("texto").value = "";
   ativa = null;
   protecaoConversa(); // conversa fechada: sem proteção (e sem bloqueio de print no app)
@@ -2099,7 +2106,25 @@ async function carregarPrivacidade() {
   ]);
   try { if (u) daConta(u); } catch {}
   meusDe(meus); delesDe(deles);
+  bloqueiosEm = Date.now();
 }
+// Bloqueou, desbloqueou ou foi bloqueado em outra tela (perfil, outro aparelho) com o Mensagens aberto: relê ao voltar para
+// cá (no máximo a cada 5 s) e quando o servidor recusa uma mensagem. Antes o chat continuava como se nada tivesse mudado.
+let bloqueiosEm = 0;
+async function relerBloqueios(ja = false) {
+  if (!eu || !fb || !bloqueiosEm || escondida() || (!ja && Date.now() - bloqueiosEm < 5000)) return;
+  bloqueiosEm = Date.now();
+  const col = fb.collection(fb.db, "bloqueios");
+  try {
+    const [m, d] = await Promise.all([fb.getDocs(fb.query(col, fb.where("bloqueadorId", "==", eu.uid))), fb.getDocs(fb.query(col, fb.where("bloqueadoId", "==", eu.uid)))]);
+    if (m.metadata.fromCache || d.metadata.fromCache) return;
+    const antes = [...bloqueios.meus, "|", ...bloqueios.deles].join();
+    bloqueios.meus = new Set(m.docs.map((x) => x.data().bloqueadoId)); bloqueios.deles = new Set(d.docs.map((x) => x.data().bloqueadorId));
+    if ([...bloqueios.meus, "|", ...bloqueios.deles].join() !== antes) { aplicarBloqueio(); renderizarLista(); }
+  } catch {}
+}
+document.addEventListener("visibilitychange", () => relerBloqueios());
+addEventListener("hf:gaveta", () => relerBloqueios());
 
 function aplicarBloqueio() {
   if (!ativa) return;
@@ -2381,8 +2406,14 @@ async function ouvirMensagens() {
     // Antes da 1ª resposta do servidor (sem internet, conexão lenta) a cópia do Firebase pode ter só uma parte: as
     // mensagens que já estavam na tela ficam (antes as últimas sumiam até a internet voltar).
     const incompleta = primeiroDoServidor && snap.metadata.fromCache;
-    const todas = incompleta ? somar(antesDaLeitura, doServidor) : soNovas ? juntar(guardada.msgs, doServidor, corte) : doServidor;
+    let todas = incompleta ? somar(antesDaLeitura, doServidor) : soNovas ? juntar(guardada.msgs, doServidor, corte) : doServidor;
     if (!soNovas && !incompleta) temMaisMsgs = snap.size >= limiteMsgs;
+    // Leitura completa (últimas N): cada mensagem nova empurrava a mais antiga para fora. A conversa ficava com o mesmo
+    // tamanho (sem som nem contagem de novas) e a tela andava enquanto a pessoa lia mais acima. As já carregadas ficam.
+    if (!soNovas && !incompleta && !primeiroDoServidor && doServidor.length >= limiteMsgs) {
+      const inicio = ms(doServidor[0].criadoEm), ids = new Set(doServidor.map((m) => m.id));
+      todas = brutas.filter((m) => !m.pendente && ms(m.criadoEm) < inicio && !ids.has(m.id)).concat(doServidor);
+    }
     brutas = todas;
     const antes = voltarAoPonto != null ? Infinity : mensagens.length;
     mensagens = filtrar(todas, ms(ativa.dados?.ocultaPara?.[eu.uid]));
@@ -2482,7 +2513,7 @@ function assinaturaMsg(m, data, primeira) {
   const original = m.resposta?.id ? mensagens.find((x) => x.id === m.resposta.id) : null;
   return JSON.stringify([primeira, hora(data), m.texto || "", m.arquivoUrl || "", m.tipoArquivo || "", m.cartao || null, m.avaliacao || null,
     m.resposta || null, original ? resumoMensagem(original) : "", ativa?.nome || "", ms(m.apagada?.em) || (m.apagada ? 1 : 0), ms(m.editadaEm),
-    m.apagada ? noPrazo(m.apagada.em) : 0, m.conferencia ? (m.conferencia.ok ? 1 : 2) : 0, m.apagada ? "" : textoReacoes(m)]);
+    m.apagada ? noPrazo(m.apagada.em) : 0, m.conferencia ? (m.conferencia.ok ? 1 : 2) : 0, m.cartao?.pedido ? statusAtual(m.id) : "", m.apagada ? "" : textoReacoes(m)]);
 }
 // ---------- reações nas mensagens (como no WhatsApp): reacoes.{uid} = emoji ----------
 const REACOES_MSG = ["❤️", "👍", "😂", "😮", "😢", "🙏", "🔥", "👏"];
@@ -2576,7 +2607,13 @@ function renderizarMensagens(chegouDoOutro) {
     const ass = assinaturaMsg(m, data, !agrupada);
     let n = nosConversa.get(chave);
     if (!n || n.assinatura !== ass) {
-      n = { assinatura: ass, el: criarLinhaMensagem(m, data, !agrupada) };
+      const antiga = n?.el;
+      n = { assinatura: ass, el: criarLinhaMensagem(m, data, !agrupada), audio: m.tipoArquivo === "audio" ? m.arquivoUrl : "" };
+      // Reação ou edição refaz a mensagem: o áudio que está tocando segue no mesmo player (antes ficava sem botão de pausar).
+      if (n.audio && antiga && nosConversa.get(chave).audio === n.audio) {
+        const a = antiga.querySelector(".hf-audio"), b = n.el.querySelector(".hf-audio");
+        if (a && b) b.replaceWith(a);
+      }
       nosConversa.set(chave, n);
     } else {
       // "Enviando" -> enviada: só troca a marca, sem refazer a mensagem.
@@ -3066,7 +3103,8 @@ function montarMenu(menu, opcoes, x, y) {
   const r = menu.getBoundingClientRect();
   menu.style.left = Math.max(8, Math.min(x, innerWidth - r.width - 8)) + "px";
   menu.style.top = Math.max(8, Math.min(y, innerHeight - r.height - 8)) + "px";
-  menu.querySelector("button")?.focus();
+  // Com o teclado do celular aberto, tirar o foco do campo fechava o teclado, a tela mudava de tamanho e o menu sumia.
+  if (document.activeElement?.id !== "texto" || !matchMedia("(pointer: coarse)").matches) menu.querySelector("button")?.focus();
 }
 
 // Denunciar uma mensagem recebida (a pessoa não é avisada).
@@ -3264,7 +3302,7 @@ const maiusc = (t) => String(t).charAt(0).toUpperCase() + String(t).slice(1);
 let vitrineMod = null;
 function carregarVitrine() {
   if (!document.querySelector("link[data-vitrine]")) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "vitrine.css?v=45"; l.dataset.vitrine = ""; document.head.appendChild(l); }
-  return (vitrineMod ||= import("./vitrine.js?v=126"));
+  return (vitrineMod ||= import("./vitrine.js?v=127"));
 }
 function usarCartaoNaConversa(uid, cartao) {
   document.querySelectorAll(".vt-modal").forEach((m) => m.remove());
@@ -3494,7 +3532,15 @@ function abrirMenuConversa() {
 }
 
 document.addEventListener("click", (e) => { if (!$("menuMsg").contains(e.target)) fecharMenu(); });
-window.addEventListener("resize", fecharMenu);
+let larguraMenu = innerWidth;
+window.addEventListener("resize", () => {
+  const menu = $("menuMsg");
+  if (innerWidth !== larguraMenu) { larguraMenu = innerWidth; fecharMenu(); return; }
+  if (menu.hidden) return;
+  // Só a altura mudou (teclado subiu ou desceu): o menu fica, dentro da tela.
+  const r = menu.getBoundingClientRect();
+  menu.style.top = Math.max(8, Math.min(r.top, innerHeight - r.height - 8)) + "px";
+});
 
 async function copiar(texto) {
   try { await navigator.clipboard.writeText(texto); toast("Texto copiado"); }
@@ -4402,6 +4448,7 @@ async function enviar() {
   } catch (erro) {
     console.error("Erro ao enviar:", erro);
     ultimoEnviado = null;
+    if (erro?.code === "permission-denied") relerBloqueios(true);
     devolverTexto(conversaId, texto, resposta);
     toast(erro.message && (!erro.code || erro.code === "limite-diario") ? erro.message : "Não foi possível enviar a mensagem. Tente novamente.");
   }
@@ -4834,19 +4881,20 @@ function fecharBuscaChat() {
   achados = []; achadoAtual = -1;
   $("buscaChatContador").textContent = "";
 }
+// Procura no texto da mensagem (sem acento, sem a hora) e nos dados dos cartões que aparecem na conversa.
 function executarBuscaChat(rolar = true) {
-  const termo = $("buscaChatInput").value.trim().toLowerCase();
+  const termo = semAcento($("buscaChatInput").value.trim());
+  const idAtual = achados[achadoAtual]?.closest(".linha-msg")?.dataset.id;
   document.querySelectorAll(".bolha.achada").forEach((b) => b.classList.remove("achada", "atual"));
   achados = [];
   if (termo) {
-    document.querySelectorAll(".linha-msg").forEach((linha) => {
-      const t = linha.querySelector(".texto");
-      if (t && t.textContent.toLowerCase().includes(termo)) achados.push(linha.querySelector(".bolha"));
-    });
+    const textos = new Map(mensagens.map((m) => [m.id, m.apagada ? "" : semAcento(limparTexto(m.texto || ""))]));
+    document.querySelectorAll(".linha-msg").forEach((linha) => { if ((textos.get(linha.dataset.id) || "").includes(termo)) achados.push(linha.querySelector(".bolha")); });
   }
   achados.forEach((b) => b.classList.add("achada"));
+  const mesmo = achados.findIndex((b) => b.closest(".linha-msg").dataset.id === idAtual);
   if (rolar) achadoAtual = achados.length - 1;
-  else achadoAtual = Math.min(achadoAtual, achados.length - 1);
+  else achadoAtual = mesmo >= 0 ? mesmo : Math.min(achadoAtual, achados.length - 1);
   mostrarAchado(rolar);
 }
 function mostrarAchado(rolar = true) {
@@ -4859,9 +4907,31 @@ function mostrarAchado(rolar = true) {
     if (rolar) alvo.scrollIntoView({ block: "center", behavior: "smooth" });
   }
 }
-function passoBusca(delta) {
+async function passoBusca(delta) {
+  // Chegou na mais antiga das que estão na tela (ou não achou nenhuma): continua nas mensagens anteriores.
+  if (temMaisMsgs && $("buscaChatInput").value.trim() && (!achados.length || (delta < 0 && achadoAtual === 0))) return buscarNasAntigas();
   if (!achados.length) return;
   achadoAtual = (achadoAtual + delta + achados.length) % achados.length;
+  mostrarAchado();
+}
+let buscandoAntigas = false;
+async function buscarNasAntigas() {
+  if (buscandoAntigas || !ativa) return;
+  buscandoAntigas = true;
+  const conv = ativa.id, termo = $("buscaChatInput").value, antes = achados.length;
+  const vale = () => ativa?.id === conv && !$("buscaChat").hidden && $("buscaChatInput").value === termo;
+  $("buscaChatContador").textContent = "Procurando...";
+  try {
+    // Até 1.000 mensagens por toque; tocar de novo continua de onde parou.
+    for (let i = 0; i < 5 && temMaisMsgs && vale() && achados.length === antes; i++) {
+      const chegou = new Promise((r) => { aoCarregarMsgs = () => r(true); });
+      carregarAnteriores();
+      if (!(await Promise.race([chegou, new Promise((r) => setTimeout(() => r(false), 10000))]))) break;
+    }
+  } finally { buscandoAntigas = false; }
+  if (!vale()) return;
+  if (achados.length > antes) achadoAtual = achados.length - antes - 1; // a mais recente das que acabou de achar
+  else toast(temMaisMsgs ? "Nada nas mensagens que carreguei. Toque de novo para procurar mais atrás." : "Nada nas mensagens anteriores.");
   mostrarAchado();
 }
 $("buscaChatInput").addEventListener("input", () => executarBuscaChat(true));
@@ -4881,18 +4951,18 @@ async function fazerLigacao(modo) {
   if (!ativa?.outroId) return;
   if (bloqueios.meus.has(ativa.outroId) || bloqueios.deles?.has?.(ativa.outroId)) { toast("Não é possível ligar para esta pessoa."); return; }
   const conv = ativa.id;
-  const { ligar } = await import("./chamadas.js?v=28");
+  const { ligar } = await import("./chamadas.js?v=29");
   const r = await ligar({ para: ativa.outroId, nome: ativa.nome, foto: ativa.foto, conv, tipo: modo });
   if (r.status === "erro") { toast(r.erro); return; }
   try {
     await publicarMensagem(conv, { remetenteId: eu.uid, texto: "", criadoEm: fb.serverTimestamp(), tipoArquivo: "cartao", cartao: { tipo: "chamada", modo, resultado: r.status, duracao: r.duracaoSeg || 0 } });
-    if (r.idNativa) (await import("./chamadas.js?v=28")).nativaCartaoFeito(r.idNativa);
+    if (r.idNativa) (await import("./chamadas.js?v=29")).nativaCartaoFeito(r.idNativa);
   } catch (e) { console.warn("[Chamada] cartão", e); }
 }
 // Ligação feita pelo app que terminou com outra página aberta: o cartão que faltou entra agora.
 async function cartoesDeLigacoesNativas() {
   if (window.top !== window && !window.__hfShell && !window.parent?.__hfShell) return;
-  const { cartoesPendentesNativa } = await import("./chamadas.js?v=28");
+  const { cartoesPendentesNativa } = await import("./chamadas.js?v=29");
   await cartoesPendentesNativa(eu?.uid, (p) => publicarMensagem(p.conv, { remetenteId: eu.uid, texto: "", criadoEm: fb.serverTimestamp(), tipoArquivo: "cartao",
     cartao: { tipo: "chamada", modo: p.modo === "video" ? "video" : "audio", resultado: String(p.status || "encerrada"), duracao: Number(p.duracaoSeg) || 0 } }));
 }
@@ -5309,7 +5379,15 @@ async function carregarPessoas() {
     s.textContent = "Carregando pessoas...";
     lista.replaceChildren(s);
   }
-  const [achados] = await Promise.all([buscarPessoas(fb, termo, { limite: 30 }), termo ? null : lerOnline()]);
+  let achados;
+  try { [achados] = await Promise.all([buscarPessoas(fb, termo, { limite: 30 }), termo ? null : lerOnline()]); }
+  catch (e) {
+    console.warn(e);
+    if ($("buscaPessoas").value.trim() !== termo) return;
+    const s = document.createElement("div"); s.className = "lista-vazia"; s.textContent = "Não foi possível buscar pessoas agora. Confira a internet e tente de novo.";
+    lista.replaceChildren(s);
+    return;
+  }
   if ($("buscaPessoas").value.trim() !== termo) return;
   // 16/11/2026 (pedido dele): sem a fileira "Online agora" em cima. Uma lista só: quem está online primeiro (bolinha
   // verde, os seus contatos antes), depois os outros do mais recente para o mais antigo, com "visto há".
@@ -5388,7 +5466,7 @@ async function iniciarConversaCom(uid) {
   const id = `${ids[0]}_${ids[1]}`;
   try {
     // Nova conversa vira solicitação se a pessoa escolheu assim; "só quem eu sigo" não deixa começar.
-    await garantirConversa(fb, eu.uid, uid);
+    if (!conversas.some((c) => c.id === id)) await garantirConversa(fb, eu.uid, uid); // já está na lista: abre na hora (também sem internet)
     fecharPaineis();
     abrirConversa(id);
   } catch (e) {
@@ -5780,7 +5858,7 @@ function resumoNotas() {
   const vivas = (g?.notas || []).filter((n) => !n.lixeira && !n.arquivada).sort((a, b) => (b.em || 0) - (a.em || 0));
   const ult = vivas[0];
   const tarefas = vivas.reduce((t, n) => t + (String(n.texto || "").match(/^\s*\[ \]/gm) || []).length, 0);
-  const hoje = new Date().toISOString().slice(0, 10);
+  const dH = new Date(), hoje = `${dH.getFullYear()}-${String(dH.getMonth() + 1).padStart(2, "0")}-${String(dH.getDate()).padStart(2, "0")}`; // dia daqui: pela hora mundial, depois das 21 h já era "amanhã"
   const atrasadas = vivas.filter((n) => n.prazo && n.prazo < hoje && /\[ \]/.test(n.texto || "")).length;
   const linha = ult ? (String(ult.titulo || "").trim() || String(ult.texto || "").split("\n").map((l) => l.replace(/^\s*(\[[ xX]\]|[•*-]|#+)\s*/, "").trim()).find(Boolean) || "Nota sem título") : "";
   return { n: vivas.length, ult, tarefas, atrasadas, linha };
@@ -6070,6 +6148,7 @@ $("btnRestaurar").addEventListener("click", async () => {
   if (!(await confirmarHF({ titulo: "Restaurar o padrão?", texto: "Tema, papel de parede, tamanho do texto, sons e atalhos voltam ao padrão. Suas respostas rápidas continuam salvas.", ok: "Restaurar", icone: "recarregar", cor: "normal" }))) return;
   config = { ...CONFIG_PADRAO, mostrarOnline: config.mostrarOnline, confirmacaoLeitura: config.confirmacaoLeitura };
   salvarConfig();
+  renderizarLista();
   toast("Padrões restaurados");
 });
 if (!("vibrate" in navigator)) $("linhaVibrar").hidden = true;

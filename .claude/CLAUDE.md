@@ -4111,8 +4111,15 @@ chat da equipe).
   eterno com o relógio atrasado: `estaDigitando` conta da chegada. (8) No limite do dia a outra pessoa via "mensagem nova" que não
   existia: resumo da conversa só dentro do `comRitmo`; `prepararRitmo` e espera máxima de 2,5 s. (9) Cartão + texto sem internet;
   2º toque em enviar gravava áudio; 2 toques no microfone abriam 2 microfones; lista antiga por cima da nova; lista refeita a cada 3 s.
-  Teste `t-chat-bugs.mjs` (partes `1`, `2,10`, `3`, `4,6`, `5` juntas; `7,8` sozinha; rodar `seed.mjs` antes dos outros testes de chat). Fica de fora: a busca na conversa só procura no que
-  já foi carregado; lista até 300 conversas.
+  Teste `t-chat-bugs.mjs` (partes `1`, `2,10`, `3`, `4,6`, `5` juntas; `7,8` sozinha; rodar `seed.mjs` antes dos outros testes de chat). Fica de fora: lista até 300 conversas.
+- **Varredura do chat, 2ª rodada (22/12/2026, PR #329, sem regra nova):** (1) leitura completa (`limitToLast`): com 150+ mensagens a nova
+  empurrava a antiga (mesmo tamanho = sem som/contagem e a tela andava): as já carregadas ficam em `brutas`. (2) Dois toques em
+  "Confirmar pedido" marcavam "Preparando" (`mudouPedido`, 1,5 s). (3) Bloqueio feito em outra tela: `relerBloqueios` ao voltar (5 s) e
+  no permission-denied. (4) Áudio: `pararAudio()` ao sair da conversa; reação/edição reaproveita o player. (5) Busca na conversa: sem
+  acento, só no texto (antes achava pela hora) e `buscarNasAntigas` (até 1.000 por toque); busca da lista sem acento (`semAcento`).
+  (6) Menu da mensagem não some quando o teclado sobe/desce. (7) Conversa apagada só para mim não conta como não lida. (8)
+  `garantirConversa` avisa quando a internet falha; "Nova conversa" com quem já está na lista abre sem servidor. (9) "Hoje" das Notas pela
+  data daqui. Teste `t-chat-bugs2.mjs` (6 · 2 · 3,4 · 5,7 · 8,9 juntas; 1 sozinha). **Não usar `sed s///e`** (executa a linha como comando).
 - **App Check (print dele, 21/12/2026, ainda NÃO exigir):** Firestore 100%, Authentication 99%, Storage 75% verificados. Sem a prova
   hoje: ligação nativa do app (falta Play Integrity), horaCerta (SDK do navegador no servidor) e função `entrar` (REST do Auth). Resolver isso e achar
   a origem dos 25% do Storage antes de exigir; combinado fazer junto da etapa do app.

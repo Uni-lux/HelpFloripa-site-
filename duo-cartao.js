@@ -216,10 +216,10 @@ export async function abrirCartaoDuo(op) {
   const msg = btn(op.podeAbrir ? "" : "pri", IC.chat, "Mensagem", async () => {
     msg.disabled = true;
     try {
-      const { garantirConversa } = await import("./conversa-acesso.js?v=1");
+      const { garantirConversa } = await import("./conversa-acesso.js?v=2");
       const id = await garantirConversa(fb, eu, v.outro);
       sair();
-      const m = await import("./chat-gaveta.js?v=4");
+      const m = await import("./chat-gaveta.js?v=5");
       m.abrirChat(`mensagens.html?conversa=${encodeURIComponent(id)}`);
     } catch (e) { msg.disabled = false; const t = e?.name === "ConversaFechada" ? e.message : "Não foi possível abrir a conversa."; op.toast ? op.toast(t) : alert(t); }
   });
