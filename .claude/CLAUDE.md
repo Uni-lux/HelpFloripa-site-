@@ -4280,7 +4280,28 @@ chat da equipe).
   cartão no chat: quem chama `ligar()` precisa ignorar "cruzada") e atende sozinho a que vale. Liguei por voz e a que vale é de vídeo =
   toca, sem ligar a câmera sozinha. Outro lado com a versão antiga (responde "ocupada") = a dele toca aqui depois. Teste
   `t-ligacao-cruzada.mjs`. A parte do app não foi testada num celular.
-- **Mensagens com UM modelo só + Configurações em páginas (22/12/2026, PR depois do #341, sem regra nem função nova; site + APK novo):**
+- **Seletor de fotos do Android no app (22/12/2026, PR depois do #341, sem regra nem função nova; APK novo + site):** 1º item nativo da
+  lista. `EscolhaMidia.java` (MainActivity `onShowFileChooser`): campo do site que aceita SÓ foto e/ou vídeo abre o seletor de fotos do
+  Android (PickVisualMedia, sem permissão nenhuma; várias = com o número da ordem), com o limite certo; o que aceita PDF/documento, os
+  marcados com `data-arquivos` (importar figurinha: os .webp do WhatsApp não aparecem na galeria) e a câmera seguem como antes. O campo
+  não diz ao app quantas cabem: a página avisa ANTES por `HFNativo.escolha(quantas, arquivos)` (app-nativo.js, no clique do campo; vale
+  para uma escolha só) lendo **`data-max`**: campo novo com `multiple` deve pôr `dataset.max` antes do `click()` (Diário `vagasFotoPub`,
+  Flash, Comunidade já põem). Celular antigo: módulo do Google Play (manifest ModuleDependencies) ou os arquivos. As fotos tiradas pela
+  câmera do sistema saem da pasta do app depois de 1 dia. Junto: desistir de "Trocar imagem" no Texto fazia a próxima foto trocar a
+  anterior (evento `cancel`). `androidx.activity` declarada no build.gradle (sem isso compila contra uma versão velha). Testes
+  `t-escolha-midia.mjs` (partes diario | flash | chat | antigo | navegador, dá para rodar juntas) e `EscolhaMidiaTest.java`
+  (`./gradlew testDebugUnitTest`). Não testado num celular.
+- **13ª varredura do app nativo (22/12/2026, PR depois do #342, sem regra nem função nova; APK novo + site):** (1) **"Câmera" abria o
+  gerenciador de arquivos** (chat, selfie da verificação, figurinha): do Android 11 em diante o app só enxerga a câmera do celular se o
+  manifest declarar `IMAGE_CAPTURE`/`VIDEO_CAPTURE` em `<queries>` (o Capacitor usa `resolveActivity`). Abrir outro app por
+  `resolveActivity` = declarar em `<queries>`. (2) **Foto HEIC** (alta eficiência da Samsung/Xiaomi, iPhone): a página do app não abre;
+  `EscolhaMidia.emJpeg` converte para JPEG (até 4096 px, Android 9+) antes de entregar, em qualquer campo de arquivo (`comJpeg` embrulha
+  os que seguem pelo Capacitor). (3) `data-arquivos` agora pede `OPEN_DOCUMENT` (o pedido comum de imagem abre a galeria nos Androids
+  novos, sem a pasta de figurinhas do WhatsApp). (4) Notificação da conversa aberta que chegou com uma janela do Android por cima
+  (galeria, permissão) sai no `onResume`. (5) Ligação cruzada: a chamada de que desisti enquanto ainda gravava saía "cancelada"
+  (avisava "chamada perdida"); agora "encerrada". (6) Fotos tiradas/convertidas saem do celular ao sair da conta
+  (`EscolhaMidia.limpar`). (7) Diário copia as fotos para a memória na escolha. Não testado num celular.
+- **Mensagens com UM modelo só + Configurações em páginas (22/12/2026, PR #344, sem regra nem função nova; site + APK novo):**
   print dele: tocar na aba abria a lista nativa (ConversasActivity), deslizar mostrava a do site. **A lista nativa foi APAGADA (NÃO
   refazer):** não tinha Notas, Chamadas, Suporte, Configurações, barra de baixo nem o gesto, e a do site já fica carregada na rede. As
   notas acima sobre lista de conversas nativa/`MENSAGENS_NATIVAS` valem só como história; o atalho "Mensagens" do ícone abre a aba do
@@ -4289,11 +4310,11 @@ chat da equipe).
   (`state.cfgPag`). Notificações: chave do push (push.js) e, só no app, ajustes do Android (`HFNotif.ajusteNotif({canal})`, tela cheia,
   janelinha; app antigo mostra só o que sabe). "Mostrar o texto na notificação" agora vale com o app/site fechado (`HFNotif.texto`,
   sw.js cache `hf-pref-1`). `configuracoes.html#notificacoes` abre a folha das categorias. Teste `t-config-mensagens.mjs` (partes 1–4).
-- **ONDE PARAMOS (22/12/2026, leia primeiro):** PRs até o #341 mesclados; o do modelo único do Mensagens (acima) espera ele mesclar e
-  testar com o APK novo. **Próximos itens nativos, um PR cada e varredura depois:** 1) escolher foto e vídeo pelo seletor nativo do celular; 2) receber
-  "Compartilhar" de outros apps (fotos/links → Diário ou Mensagens); 3) gravar áudio do chat sem cortar quando a tela apaga. **Depende
-  dele:** segredos do TURN (`TURN_LIGADO`), registrar o app no App Check quando estiver na Play (`APP_CHECK_APP`), declarações dos
-  serviços phoneCall/microfone/câmera no Play Console e o teste no celular. As notas de 20/12 abaixo são mais antigas.
+- **ONDE PARAMOS (22/12/2026, leia primeiro):** PRs até o #343 mesclados; o #344 (modelo único do Mensagens, acima) espera ele
+  mesclar e testar com o APK novo. **Próximos itens nativos, um PR cada e varredura depois:** 1) receber "Compartilhar" de outros apps (fotos/links → Diário ou
+  Mensagens); 2) gravar áudio do chat sem cortar quando a tela apaga. **Depende dele:** segredos do TURN (`TURN_LIGADO`), registrar o app
+  no App Check quando estiver na Play (`APP_CHECK_APP`), declarações dos serviços phoneCall/microfone/câmera no Play Console e o teste no
+  celular (ainda sem resultado das ligações dos PRs #339 a #341 nem do seletor de fotos). As notas de 20/12 abaixo são mais antigas.
 **PARA O PRÓXIMO CHAT (20/12/2026, fim do chat):** PR #315 (teclado, "lida" verde, gravação de áudio) mesclado; PR #316
 (login "Help Floripa" + links para os atalhos do Google) aberto. **Próximo (uma coisa de cada vez, pedido dele): aba Chamadas**
 (mensagens-app.js). Causas: `renderizarChamadas` grava `gravarCfgCham({ visto: Date.now() })` a CADA desenho (tocar em

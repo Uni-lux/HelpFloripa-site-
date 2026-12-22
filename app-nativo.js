@@ -3,6 +3,7 @@
 // Só age dentro do app novo (plugin HFApp, HFAppPlugin.java); no navegador e no app antigo não muda nada.
 //  - Baixar: links com `download` (planilhas, "Baixar meus dados", QR, "Salvar foto", notas .txt) não faziam nada no
 //    app. Agora o arquivo vai para Downloads (fotos e vídeos para a Galeria, pasta "Help Floripa").
+//  - Escolher fotos: avisa o seletor do Android quantas cabem.
 //  - Compartilhar: o WebView não tem navigator.share; aqui ele passa a abrir o "Compartilhar" do Android, com arquivos.
 // Vale em cada janela (também nos quadros da rede.html), usando o Capacitor da janela de cima.
 // Ligado pelo sem-menu-imagem.js.
@@ -87,6 +88,25 @@ if (app && !window.__hfAppNativo) {
     e.preventDefault();
     baixarNoApp(a.href, nomeDe(a), () => { a.removeAttribute("download"); a.target = "_blank"; clicar.call(a); });
   }, true);
+
+  // Escolher fotos e vídeos (22/12/2026, EscolhaMidia.java): o seletor do Android precisa saber ANTES quantas cabem
+  // (data-max no campo) e se é para abrir o gerenciador de arquivos (data-arquivos). App antigo: não tem o aviso.
+  const avisarEscolha = (inp) => {
+    try {
+      const n = window.HFNativo || topo.HFNativo;
+      if (typeof n?.escolha === "function") n.escolha(Math.max(0, Math.trunc(+inp.dataset.max) || 0), inp.hasAttribute("data-arquivos"));
+    } catch {}
+  };
+  // O aviso entra por último na fila do próprio campo: o site acerta o data-max no clique dele.
+  const prepararEscolha = (inp) => inp.addEventListener("click", () => avisarEscolha(inp), { once: true });
+  const ehArquivo = (x) => x instanceof HTMLInputElement && x.type === "file";
+  document.addEventListener("click", (e) => { if (ehArquivo(e.target)) prepararEscolha(e.target); }, true);
+  // Campos criados no código e nunca postos na página (Flash): o clique não passa pelo documento.
+  const clicarCampo = HTMLInputElement.prototype.click;
+  HTMLInputElement.prototype.click = function () {
+    if (ehArquivo(this) && !this.isConnected) prepararEscolha(this);
+    return clicarCampo.call(this);
+  };
 
   // navigator.share / canShare pelo "Compartilhar" do Android.
   const compartilhar = async (d = {}) => {

@@ -18,13 +18,11 @@ im = Image.new("RGB", (900, 900), (40, 200, 90)); d = ImageDraw.Draw(im); d.elli
 const A = await navegador({ mobile: true });
 const p = await entrar(A.ctx, "ana", "mensagens.html");
 const erros = []; p.on("pageerror", (e) => erros.push(e.message));
-await p.waitForSelector('.modos [data-modo="negocios"]'); await p.waitForTimeout(1500);
-await p.locator('.modos [data-modo="negocios"]').tap();
-await p.waitForSelector(".conv-item", { timeout: 20000 }); await p.waitForTimeout(600);
+await p.waitForSelector(".conv-item:not(#convNotas)", { timeout: 20000 }); await p.waitForTimeout(600);
 
 // 1) Nome e sobrenome + @
-const nome = await p.locator(".conv-item .conv-nm").first().textContent();
-const nick = await p.locator(".conv-item .conv-nick").first().textContent().catch(() => "");
+const nome = await p.locator(".conv-item:not(#convNotas) .conv-nm").first().textContent();
+const nick = await p.locator(".conv-item:not(#convNotas) .conv-nick").first().textContent().catch(() => "");
 ok(nome.trim().split(/\s+/).length <= 2, `lista com nome e sobrenome (${nome})`);
 ok(!nick, "sem o @ ao lado do nome (agora só o selo de verificado)");
 const curto = await p.evaluate(async () => {
@@ -49,7 +47,7 @@ const menuBloq = await p.evaluate(() => { const e = new MouseEvent("contextmenu"
 ok(menuBloq, "segurar texto não abre o menu do navegador");
 
 // 3) Painel: arrastar para cima cresce, para baixo volta
-await p.locator(".conv-item").first().tap();
+await p.locator(".conv-item:not(#convNotas)").first().tap();
 await p.waitForSelector("body.chat-aberto"); await p.waitForTimeout(1200);
 await p.locator("#btnEmoji").tap();
 await p.waitForSelector("#painelEmoji.aberto");

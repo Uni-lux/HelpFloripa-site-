@@ -217,6 +217,7 @@ public final class LigacaoNativa {
             d.put("nome", a.nome); d.put("foto", a.foto); d.put("conversa", a.conv); d.remove("tocar");
             if (a.eu.compareTo(a.outro) < 0) { a.cruzada = d; return; }
             boolean soVoz = !a.video && "video".equals(d.get("modo")); // não liga a minha câmera sem eu escolher
+            a.desistiCruzada = true;
             a.acabar("cruzada", true);
             if (soVoz || !atender(app, d)) tocarOutra(app, d);
         });
@@ -226,6 +227,8 @@ public final class LigacaoNativa {
     }
     /** A ligação da outra pessoa, ignorada porque a minha vale. Se a minha acabar sem resposta, a dela toca (versão antiga). */
     private Map<String, String> cruzada;
+    /** Desisti da minha porque a dela vale: nunca vira "cancelada" (avisaria "chamada perdida" no meio da conversa). */
+    private boolean desistiCruzada;
 
     private void abrirTela() {
         Intent i = new Intent(ctx, EmLigacaoActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
@@ -349,7 +352,7 @@ public final class LigacaoNativa {
                             H.postDelayed(() -> { if (!terminou && !gravou[0]) { aviso = "Sem conexão com a internet"; acabar("erro", false); } }, 15000);
                             ref.set(dados).addOnSuccessListener(x -> {
                                 gravou[0] = true;
-                                if (terminou) { ref.update(mapa("status", "cancelada", "fimEm", FieldValue.serverTimestamp(), "encerradaPor", eu)); return; }
+                                if (terminou) { ref.update(mapa("status", desistiCruzada ? "encerrada" : "cancelada", "fimEm", FieldValue.serverTimestamp(), "encerradaPor", eu)); return; }
                                 ouvirCandidatos(); liberarFila(); ouvirDoc();
                                 avisarFuncao();
                                 H.postDelayed(() -> { if (!terminou && fase == Fase.CHAMANDO) acabar("perdida", true); }, TOCANDO_MS);

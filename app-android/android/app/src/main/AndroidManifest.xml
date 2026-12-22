@@ -94,6 +94,15 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
+        <!-- Seletor de fotos nos celulares antigos (EscolhaMidia.java): o Google Play instala o módulo dele. -->
+        <service
+            android:name="com.google.android.gms.metadata.ModuleDependencies"
+            android:enabled="false"
+            android:exported="false"
+            tools:ignore="MissingClass">
+            <intent-filter><action android:name="com.google.android.gms.metadata.MODULE_DEPENDENCIES" /></intent-filter>
+            <meta-data android:name="photopicker_activity:0:required" android:value="" />
+        </service>
     </application>
 
     <!-- Aplicativos de e-mail que o botão "Abrir o Gmail" procura (HFAppPlugin.shouldOverrideLoad). -->
@@ -102,6 +111,10 @@
         <package android:name="com.microsoft.office.outlook" />
         <package android:name="com.yahoo.mobile.client.android.mail" />
         <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.APP_EMAIL" /></intent>
+        <!-- Câmera do celular (botão Câmera do chat, selfie da verificação): sem declarar aqui, do Android 11 em diante o app
+             não enxerga a câmera e o Capacitor abria o gerenciador de arquivos no lugar. -->
+        <intent><action android:name="android.media.action.IMAGE_CAPTURE" /></intent>
+        <intent><action android:name="android.media.action.VIDEO_CAPTURE" /></intent>
     </queries>
 
     <!-- Permissions -->
