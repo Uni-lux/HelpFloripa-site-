@@ -4140,6 +4140,17 @@ chat da equipe).
   `const LIGACAO_SISTEMA` no chamadas.js → `ChamadaNativa.config({sistema})` (prefs `hf_telefonia`). Compilado aqui, NÃO
   testado num celular (sem Android aqui). Play Console: declarar o serviço em 1º plano "phoneCall" junto com o microfone.
   `t-ligacao-nativa` (18) confere a chave.
+- **Revisão da ligação no sistema do celular (22/12/2026, PR depois do #330, sem regra nova; só APK novo + site):**
+  (1) em espera sem o sistema tirar sozinho depois da ligação do chip, o microfone ficava desligado para sempre: o aviso
+  da EmLigacaoActivity vira "Em espera · toque para voltar à ligação" (`Telefonia.retomar`); sair da espera devolve o
+  aviso do outro lado (`avisoDoOutro`). (2) Alto-falante do vídeo desfeito pelo sistema: logo depois do nosso pedido o
+  sistema passa um instante pelo telefone do ouvido; `saidaDoSistema(s, certeza)` ignora "fone" por 2 s depois de
+  `somPedidoEm` (recusa do pedido = certeza); as saídas que chegam depois da ligação ativa reaplicam a escolha.
+  (3) Atendida pelo app antes de o sistema criar a conexão: nasce em andamento (antes ficava "tocando" e virava perdida
+  em 50 s no meio da ligação). (4) Saída já conectada: `ativar` depois de entregar a conexão ao sistema. (5) A chave
+  `LIGACAO_SISTEMA` agora vale também com `LIGACAO_NATIVA` desligada (o toque pelo sistema vale quando o site atende).
+  (6) Lint: `getEndpointType` só no Android 14+. Lint do app: `./gradlew :app:lintDebug` (relatório em
+  app/build/reports/lint-results-debug.xml; GestureBackNavigation/MissingPermission do placeCall são esperados).
 **PARA O PRÓXIMO CHAT (20/12/2026, fim do chat):** PR #315 (teclado, "lida" verde, gravação de áudio) mesclado; PR #316
 (login "Help Floripa" + links para os atalhos do Google) aberto. **Próximo (uma coisa de cada vez, pedido dele): aba Chamadas**
 (mensagens-app.js). Causas: `renderizarChamadas` grava `gravarCfgCham({ visto: Date.now() })` a CADA desenho (tocar em
