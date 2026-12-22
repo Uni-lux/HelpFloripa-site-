@@ -107,6 +107,10 @@ As do app não precisam dela.
 ## O que muda no app em relação ao site
 - Login, Mensagens, ligações, Flash, câmera, localização, pagamentos com Pix e todo o resto funcionam como no site.
 - Notificações: pelo Android (veja acima), não pelo navegador.
+- **Compartilhar de outros apps (22/12/2026, precisa do app NOVO instalado):** na Galeria, no navegador ou em outro app, toque
+  em Compartilhar e escolha **Help Floripa**. Dá para mandar até 10 fotos ou vídeos, um texto ou um link para uma conversa,
+  para o Diário ou para o Flash. Nada é enviado sozinho. Conferir no celular: 1 foto, várias fotos, um vídeo, um link do
+  navegador e uma foto que está só na nuvem do Google Fotos.
 - **Correções de 14/12/2026 (precisam do app NOVO instalado; algumas já valem no app antigo):**
   - Barras do celular na cor do site: a página não passa mais por baixo do relógio nem dos botões do Android
     (`MainActivity.recuarDasBarras` + plugin `Barras`, o site manda a cor pelo `app-barras.js`). No app antigo o site já

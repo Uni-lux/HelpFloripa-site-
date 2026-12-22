@@ -32,6 +32,7 @@ import { enviarEmSegundoPlano } from "./envio-fundo.js?v=2";
 import { comRitmo, prepararRitmo } from "./ritmo.js?v=5";
 import { criarPlayerAudio, pararAudio } from "./audio-ondas.js?v=7";
 import { avisoLocal } from "./aviso-local.js?v=1";
+import { pegarDaUrl, receberNaPagina, resumoRecebido } from "./recebido.js?v=1";
 import { lerLista, guardarLista, apagarListas, lerConversa, guardarConversa, juntar, somar, maisRecente, FOLGA_MS, CHEIO_MS } from "./cache-msgs.js?v=6";
 import { sincronizarMensagens } from "./sincronia-msgs.js?v=6"; // mensagens baixadas em segundo plano (WhatsApp)
 import { EMOJI_CATS, buscarEmojis, listaDa, emojisRecentes, usarEmoji, soEmojis, tonsDe, comTom, guardarTom } from "./emojis.js?v=2";
@@ -2157,6 +2158,7 @@ async function abrirConversa(id, { historico = true } = {}) {
   try { top.Capacitor?.Plugins?.HFNotif?.limpar?.({ tag: "conv-" + id }); } catch {}
   if (!id) return;
   if (ativa?.id === id) { document.body.classList.add("chat-aberto"); return; }
+  soltarRecebido(); // antes de tirar o anexo e de guardar o rascunho
   pararOuvintes();
   fecharBuscaChat();
   cancelarResposta();
@@ -2224,6 +2226,7 @@ async function abrirConversa(id, { historico = true } = {}) {
   aplicarBloqueio();
   pintarAssuntoTopo();
   carregarCartaoPendente(id);
+  porRecebido();
   ajustarAltura();
   ouvirConversaAtiva();
   ouvirPresenca();
@@ -2237,6 +2240,7 @@ function fecharConversa({ historico = true } = {}) {
   fecharPainelEmoji();
   pararOuvintes();
   vezAbrir++;
+  if (recebido?.conv) { soltarRecebido(); removerAnexo(); }
   salvarRascunho();
   pararAudio();
   $("texto").value = "";
@@ -4006,7 +4010,7 @@ function removerAnexo() {
   $("inputArquivo").value = "";
   atualizarBotaoEnviar();
 }
-$("cancelarAnexo").addEventListener("click", removerAnexo);
+$("cancelarAnexo").addEventListener("click", () => { removerAnexo(); if (recebido) recebido.arquivos = []; });
 $("btnAnexar").addEventListener("click", abrirAnexar);
 // Câmera: a foto entra no mesmo caminho da galeria (prévia, legenda e envio).
 $("inputCamera").addEventListener("change", () => {
@@ -4642,9 +4646,15 @@ async function usarMeuEndereco() {
 }
 
 $("inputArquivo").addEventListener("change", async () => {
-  let arquivo = $("inputArquivo").files?.[0];
+  const arquivo = $("inputArquivo").files?.[0];
   if (!arquivo) return;
-  const conv = ativa?.id;
+  const conv = ativa?.id, pronto = await conferirAnexo(arquivo);
+  $("inputArquivo").value = "";
+  if (!pronto || !conv || ativa?.id !== conv) return; // recusado (já avisou) ou trocou de conversa enquanto a foto era lida
+  porAnexo([pronto]);
+});
+// Confere e copia o arquivo. Devolve { arquivo, tipo } ou null (o motivo já apareceu na tela).
+async function conferirAnexo(arquivo) {
   // No Android a permissão de ler a foto escolhida na galeria pode acabar antes de enviar ("Não foi possível ler a
   // imagem"). Por isso a foto/vídeo é copiada para a memória na hora em que é escolhida.
   if (arquivo.size <= 50 * 1024 * 1024) {
@@ -4653,24 +4663,27 @@ $("inputArquivo").addEventListener("change", async () => {
       arquivo = new File([buf], arquivo.name || "foto", { type: arquivo.type, lastModified: arquivo.lastModified });
     } catch {
       toast("Não deu para abrir este arquivo (C1). Se ele está na nuvem, baixe no celular e escolha de novo.");
-      $("inputArquivo").value = "";
-      return;
+      return null;
     }
   }
   // Alguns celulares entregam o vídeo sem o tipo: descobre pelo nome (o Storage só aceita "video/...").
   if (!arquivo.type && ehVideoArq(arquivo)) arquivo = new File([arquivo], arquivo.name || "video.mp4", { type: tipoVideo(arquivo), lastModified: arquivo.lastModified });
   const ehVideo = arquivo.type.startsWith("video/");
   const ehImagem = arquivo.type.startsWith("image/");
-  if (!ehImagem && !ehVideo) { toast("Escolha uma foto ou um vídeo."); $("inputArquivo").value = ""; return; }
-  if (ehVideo && !storageFns) { toast("Envio de vídeos estará disponível em breve."); $("inputArquivo").value = ""; return; }
-  if (arquivo.size > 50 * 1024 * 1024) { toast("O arquivo deve ter até 50 MB."); $("inputArquivo").value = ""; return; }
-  if (ehImagem && await arquivoPerigoso(arquivo)) { toast(AVISO_ARQUIVO); $("inputArquivo").value = ""; return; }
-  if (!conv || ativa?.id !== conv) { $("inputArquivo").value = ""; return; } // trocou de conversa enquanto a foto era lida
+  if (!ehImagem && !ehVideo) { toast("Escolha uma foto ou um vídeo."); return null; }
+  if (ehVideo && !storageFns) { toast("Envio de vídeos estará disponível em breve."); return null; }
+  if (arquivo.size > 50 * 1024 * 1024) { toast("O arquivo deve ter até 50 MB."); return null; }
+  if (ehImagem && await arquivoPerigoso(arquivo)) { toast(AVISO_ARQUIVO); return null; }
+  return { arquivo, tipo: ehVideo ? "video" : "imagem" };
+}
+// Põe em cima do campo o que vai junto: um arquivo ou vários (vários só vindos do "Compartilhar" de outro app).
+function porAnexo(lista) {
   removerAnexo();
-  anexo = { arquivo, tipo: ehVideo ? "video" : "imagem", previa: URL.createObjectURL(arquivo) };
+  const { arquivo, tipo } = lista[0], n = lista.length;
+  anexo = { arquivo, tipo, previa: URL.createObjectURL(arquivo), lista };
   const thumb = $("anexoThumb");
   thumb.replaceChildren();
-  if (ehImagem) {
+  if (tipo === "imagem") {
     const img = document.createElement("img");
     img.src = anexo.previa;
     img.alt = "";
@@ -4678,12 +4691,56 @@ $("inputArquivo").addEventListener("change", async () => {
   } else {
     thumb.appendChild(icone("imagem", "i"));
   }
-  $("anexoTipo").textContent = ehVideo ? "Vídeo" : "Foto";
-  $("anexoNome").textContent = `${arquivo.name} · ${(arquivo.size / 1024 / 1024).toFixed(1)} MB`;
+  const total = lista.reduce((s, x) => s + x.arquivo.size, 0);
+  $("anexoTipo").textContent = n > 1 ? resumoRecebido(lista.map((x) => x.arquivo)) : tipo === "video" ? "Vídeo" : "Foto";
+  $("anexoNome").textContent = `${n > 1 ? "Vão juntos na conversa" : arquivo.name} · ${(total / 1024 / 1024).toFixed(1)} MB`;
   $("barraAnexo").hidden = false;
   atualizarBotaoEnviar();
   $("texto").focus();
-});
+}
+
+// ---------- "Compartilhar" de outros apps (app do Android, recebido.js) ----------
+// Veio com ?recebido=ID: se a conversa já foi escolhida (compartilhar.html), entra direto em cima do campo; senão uma faixa
+// no alto da lista pede para escolher com quem. Só vai quando a pessoa toca em enviar. Escolheu a conversa errada e voltou:
+// continua com ela, esperando outra conversa.
+let recebido = null; // { texto, arquivos (já conferidos), conv: conversa em que está posto }
+async function receberCompartilhado(id) {
+  const r = await receberNaPagina(id, toast);
+  if (!r) return;
+  if (r.arquivos.some((a) => a.type.startsWith("video/"))) for (let i = 0; i < 80 && !storageFns; i++) await new Promise((ok) => setTimeout(ok, 100));
+  const prontos = [];
+  for (const a of r.arquivos) { const x = await conferirAnexo(a); if (x) prontos.push(x); }
+  if (!prontos.length && !r.texto) return;
+  recebido = { texto: r.texto, arquivos: prontos, conv: "" };
+  if (ativa) porRecebido(); else pintarRecebido();
+}
+function porRecebido() {
+  if (!recebido || !ativa || recebido.conv === ativa.id) return;
+  recebido.conv = ativa.id;
+  pintarRecebido();
+  const campo = $("texto");
+  if (recebido.texto) { campo.value = campo.value.trim() ? `${campo.value.trim()}\n${recebido.texto}` : recebido.texto; ajustarAltura(); }
+  if (recebido.arquivos.length) porAnexo(recebido.arquivos);
+  else { atualizarBotaoEnviar(); campo.focus(); }
+}
+// Saindo da conversa sem enviar: o que foi compartilhado não vira rascunho dela, volta a esperar a escolha.
+function soltarRecebido() {
+  if (!recebido?.conv) return;
+  const campo = $("texto"), t = recebido.texto;
+  const tinhaTexto = !!t && campo.value.endsWith(t);
+  if (!anexo && !tinhaTexto) { recebido = null; pintarRecebido(); return; } // a pessoa tirou ou reescreveu: já é dela
+  if (tinhaTexto) campo.value = campo.value.slice(0, -t.length).trimEnd();
+  recebido.conv = "";
+  pintarRecebido();
+}
+function pintarRecebido() {
+  const f = $("faixaRecebido"), mostrar = !!recebido && !recebido.conv;
+  if (mostrar) $("frTexto").textContent = `Enviar ${resumoRecebido(recebido.arquivos.map((x) => x.arquivo), recebido.texto)} para quem?`;
+  if (f.hidden === !mostrar) return;
+  f.hidden = !mostrar;
+  window.__hfMostrarTopoLista?.(true);
+}
+$("frCancelar").addEventListener("click", () => { recebido = null; pintarRecebido(); });
 
 async function enviarParaStorage(arquivo, extensao, conversaId) {
   const { ref, uploadBytes, getDownloadURL } = storageFns;
@@ -4788,13 +4845,14 @@ async function enviar() {
   enviouEm = Date.now();
 
   // Tudo o que vai é separado AGORA, com a conversa de agora: a pessoa pode voltar ou abrir outra enquanto a foto sobe.
-  const conversaId = ativa.id, cartao = cartaoPendente, contexto = contextoPendente, arquivo = anexo?.arquivo || null, tipoAnexo = anexo?.tipo, resposta = respondendo;
+  const conversaId = ativa.id, cartao = cartaoPendente, contexto = contextoPendente, arquivo = anexo?.arquivo || null, listaAnexo = anexo?.lista || [], resposta = respondendo;
   const dados = { remetenteId: eu.uid, texto, criadoEm: fb.serverTimestamp() };
   if (resposta) dados.resposta = { id: resposta.id, texto: resumoMensagem(resposta).slice(0, 160), remetenteId: resposta.remetenteId };
 
   campo.value = "";
   if (cartao) descartarCartao();
   if (arquivo) removerAnexo();
+  if (recebido?.conv === conversaId) recebido = null; // foi
   ajustarAltura();
   // limpa de novo logo depois (o teclado pode devolver a palavra que estava escrevendo)
   requestAnimationFrame(limparEco); setTimeout(limparEco, 120); setTimeout(limparEco, 400);
@@ -4818,7 +4876,7 @@ async function enviar() {
     }
     if (arquivo) {
       if (cartao && !texto) delete dados.resposta;
-      enviarAnexo(conversaId, dados, arquivo, tipoAnexo);
+      enviarAnexo(conversaId, dados, listaAnexo);
     } else if (texto) await publicarMensagem(conversaId, dados);
   } catch (erro) {
     console.error("Erro ao enviar:", erro);
@@ -4864,10 +4922,39 @@ function enviarMidia(titulo, conversaId, dados, subir, miniatura = "") {
   }, { titulo, miniatura, sucesso: "Enviado", noAr: "Já está na conversa", dica: "Pode continuar conversando", falha: "Não foi enviado",
     aoTerminar: () => { if (miniatura) URL.revokeObjectURL(miniatura); } });
 }
-function enviarAnexo(conversaId, dados, arquivo, tipo) {
-  const video = tipo === "video";
-  enviarMidia(video ? "Enviando vídeo" : "Enviando foto", conversaId, { ...dados, tipoArquivo: tipo, nomeArquivo: arquivo.name.slice(0, 120) },
-    (aoAndar) => (video ? subirVideo(storageFns, `mensagens/${conversaId}/${eu.uid}/${Date.now()}`, arquivo, aoAndar).catch((e) => { throw new Error(erroVideo(e)); }) : prepararImagem(arquivo, conversaId)), video ? "" : URL.createObjectURL(arquivo));
+const subirAnexo = (conversaId, arquivo, tipo, aoAndar) => (tipo === "video"
+  ? subirVideo(storageFns, `mensagens/${conversaId}/${eu.uid}/${Date.now()}`, arquivo, aoAndar).catch((e) => { throw new Error(erroVideo(e)); })
+  : prepararImagem(arquivo, conversaId));
+function enviarAnexo(conversaId, dados, lista) {
+  const nome = (a) => a.name.slice(0, 120);
+  if (lista.length === 1) {
+    const { arquivo, tipo } = lista[0], video = tipo === "video";
+    enviarMidia(video ? "Enviando vídeo" : "Enviando foto", conversaId, { ...dados, tipoArquivo: tipo, nomeArquivo: nome(arquivo) },
+      (aoAndar) => subirAnexo(conversaId, arquivo, tipo, aoAndar), video ? "" : URL.createObjectURL(arquivo));
+    return;
+  }
+  // Vários: uma barrinha só, um depois do outro (chegam na ordem). O texto e a resposta vão com o primeiro. "Tentar de novo"
+  // continua do que faltou, sem repetir os que já foram.
+  const ids = lista.map(() => fb.doc(fb.collection(fb.db, "conversas", conversaId, "mensagens")).id), urls = [], n = lista.length;
+  let feitos = 0;
+  const foto = lista.find((x) => x.tipo === "imagem"), miniatura = foto ? URL.createObjectURL(foto.arquivo) : "";
+  enviarEmSegundoPlano(async (andar) => {
+    try {
+      await criarSeNova(conversaId);
+      while (feitos < n) {
+        const i = feitos, { arquivo, tipo } = lista[i], andou = (f) => andar((i + f) / n, `${i + 1} de ${n}`);
+        andou(0.05);
+        urls[i] ||= await subirAnexo(conversaId, arquivo, tipo, (f) => andou(0.05 + 0.85 * f));
+        const d = i ? { remetenteId: dados.remetenteId, texto: "", criadoEm: fb.serverTimestamp() } : dados;
+        await semPrender(publicarMensagem(conversaId, { ...d, tipoArquivo: tipo, nomeArquivo: nome(arquivo), arquivoUrl: urls[i] }, ids[i]), 8000);
+        feitos++;
+      }
+    } catch (e) {
+      console.error("Erro ao enviar:", e);
+      throw e?.message && (!e.code || e.code === "limite-diario") ? e : new Error("Confira a internet e tente de novo.");
+    }
+  }, { titulo: `Enviando ${resumoRecebido(lista.map((x) => x.arquivo))}`, miniatura, numero: n, sucesso: "Enviado", noAr: "Já está na conversa", dica: "Pode continuar conversando", falha: "Não foi tudo enviado",
+    aoTerminar: () => { if (miniatura) URL.revokeObjectURL(miniatura); } });
 }
 
 // O tempo médio de resposta é calculado pelo servidor (functions/seguranca-chat.js → perfis_publicos.respostaServ).
@@ -6885,6 +6972,8 @@ async function iniciar() {
     carregarNotasClientes(); // etiquetas dos clientes (para quem tem negócio)
     $("carregandoApp").hidden = true;
 
+    const recebidoId = pegarDaUrl(); // "Compartilhar" de outro app: sai do endereço antes de a conversa mexer nele
+    if (recebidoId) receberCompartilhado(recebidoId).catch((e) => console.error("[Compartilhar]", e));
     // A lista fica no histórico, então "voltar" na conversa retorna para ela.
     const inicial = new URLSearchParams(location.search).get("conversa");
     // "Retornar" da notificação de chamada perdida (app do Android): abre a conversa e já liga de volta.
@@ -7354,7 +7443,7 @@ async function abrirFigurinhaRecebida(url, minha) {
   const cabeca = document.createElement("div");
   cabeca.className = "side-cabeca";
   sidebar.insertBefore(cabeca, topo);
-  for (const sel of [".side-top", ".search", ".modos", ".pills", ".faixa-suporte"]) {
+  for (const sel of [".side-top", ".search", ".modos", ".pills", ".faixa-recebido", ".faixa-suporte"]) {
     const el = sidebar.querySelector(":scope > " + sel); if (el) cabeca.appendChild(el);
   }
   let desl = 0, H = 0, ultimo = 0, anim = 0, tFim = 0;

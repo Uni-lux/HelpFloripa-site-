@@ -85,8 +85,11 @@ public class HFNotifPlugin extends Plugin {
     public void sessao(PluginCall call) {
         boolean logado = Boolean.TRUE.equals(call.getBoolean("logado", false));
         String uid = call.getString("uid", "");
-        getContext().getSharedPreferences(MainActivity.PREFS_SESSAO, android.content.Context.MODE_PRIVATE)
-            .edit().putBoolean("logado", logado).putString("uid", logado && uid != null ? uid : "").apply();
+        android.content.SharedPreferences sp = getContext().getSharedPreferences(MainActivity.PREFS_SESSAO, android.content.Context.MODE_PRIVATE);
+        // Saiu da conta: some também o que chegou pelo "Compartilhar". Só na saída: quem compartilhou SEM estar entrado
+        // passa pelo login e continua de onde parou.
+        if (!logado && sp.getBoolean("logado", false)) Recebido.limpar(getContext(), 0);
+        sp.edit().putBoolean("logado", logado).putString("uid", logado && uid != null ? uid : "").apply();
         if (!logado) Notificador.esquecerTudo(getContext());
         Notificador.esquecerListaAntiga(getContext());
         call.resolve();

@@ -4,7 +4,7 @@
 // reenviar com espera, usar outro e-mail). Por segurança a resposta é sempre a mesma (não conta se o
 // e-mail tem conta ou não). Espera de 60 s entre envios (5 min se o Firebase disser "muitos envios").
 // =====================================================
-import { $, mensagemErro, aviso, firebasePronto, ligarAbrirEmail } from "./acesso.js?v=8";
+import { $, mensagemErro, aviso, firebasePronto, ligarAbrirEmail } from "./acesso.js?v=9";
 
 const ESPERA = "hf-senha-ate";
 const p = new URLSearchParams(location.search);
