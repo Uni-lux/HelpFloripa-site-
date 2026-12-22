@@ -90,6 +90,7 @@ final class Turn {
     }
 
     private static void buscar(Context c) throws Exception {
+        AppCheckNativo.instalar(c);
         FirebaseUser u = FirebaseAuth.getInstance().getCurrentUser();
         if (u == null) throw new IllegalStateException("sem conta");
         String token = Tasks.await(u.getIdToken(false), 8, TimeUnit.SECONDS).getToken();
@@ -101,6 +102,9 @@ final class Turn {
             con.setDoOutput(true);
             con.setRequestProperty("Content-Type", "application/json");
             con.setRequestProperty("Authorization", "Bearer " + token);
+            // Com o App Check do app ligado, a prova vai junto (quando o Firebase passar a "Exigir", a função recusa sem ela).
+            String prova = AppCheckNativo.prova();
+            if (!prova.isEmpty()) con.setRequestProperty("X-Firebase-AppCheck", prova);
             try (OutputStream o = con.getOutputStream()) { o.write("{\"data\":{}}".getBytes(StandardCharsets.UTF_8)); }
             if (con.getResponseCode() != 200) throw new IllegalStateException("http " + con.getResponseCode());
             String corpo;

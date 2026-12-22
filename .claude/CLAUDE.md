@@ -4220,6 +4220,13 @@ chat da equipe).
   atalho limpando a tarefa, e assim o site aberto no app não é fechado. Mensagens = lista nativa direto se ela já abriu antes
   nesta conta (`ConversasActivity.podeAbrirSozinha`, prefs `ok_uid`, apagado ao sair) senão `rede.html?aba=mensagens`;
   Publicar = `feed.html?publicar=1`; Flash = `feed.html?novoFlash=1`; Negócios = `negocios.html`.
+- **6ª varredura da lista nativa (22/12/2026, mesmo PR #336, só APK novo):** cada ConversasActivity com o seu Handler (com
+  um só, estático, o onDestroy da lista antiga apagava os passos da nova — voltar da conversa reabre a lista antes de a
+  antiga terminar — e ela parava de atualizar fotos/números); conta do app diferente na abertura = "falhou" (a aba do site
+  abre; antes ficava sem nada); finish uma vez só; sem internet, perfil e contagem esperam 1 min para tentar de novo (antes
+  a cada linha desenhada); FotosLista: arquivo pelo SHA-256 do endereço (hashCode podia trocar a foto) e foto baixando
+  durante o "sair da conta" não volta para o celular (`geracao`); TURN manda a prova do App Check (`AppCheckNativo.prova`)
+  quando ele estiver ligado (com "Exigir" a função recusaria).
 **PARA O PRÓXIMO CHAT (20/12/2026, fim do chat):** PR #315 (teclado, "lida" verde, gravação de áudio) mesclado; PR #316
 (login "Help Floripa" + links para os atalhos do Google) aberto. **Próximo (uma coisa de cada vez, pedido dele): aba Chamadas**
 (mensagens-app.js). Causas: `renderizarChamadas` grava `gravarCfgCham({ visto: Date.now() })` a CADA desenho (tocar em

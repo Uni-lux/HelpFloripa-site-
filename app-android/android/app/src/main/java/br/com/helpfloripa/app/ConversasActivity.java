@@ -67,7 +67,10 @@ import java.util.concurrent.ConcurrentHashMap;
 public class ConversasActivity extends Activity {
     static final String EXTRA_UID = "uid", EXTRA_ESCURO = "escuro", EXTRA_NEGOCIO = "temNegocio";
     static final String PREFS = "hf_lista_conversas";
-    private static final Handler H = new Handler(Looper.getMainLooper());
+    // Cada tela com o seu Handler: com um só (estático), o onDestroy da lista que fechou apagava os passos marcados da que
+    // acabou de abrir (voltar da conversa reabre a lista antes de a antiga terminar) e ela parava de se atualizar.
+    private final Handler H = new Handler(Looper.getMainLooper());
+    private static final Handler GERAL = new Handler(Looper.getMainLooper());
     private static final String[] TIPOS_NEG = {"servicos", "delivery", "lojinha", "imoveis", "saude", "automotivo", "comunidade", "publicacao"};
     private static final Map<String, String> NOME_TIPO = new HashMap<>();
     private static final Map<String, Integer> COR_TIPO = new HashMap<>();
@@ -111,7 +114,7 @@ public class ConversasActivity extends Activity {
     private LinearLayout chips, abas, topo;
     private EditText busca;
     private Adaptador adaptador;
-    private boolean fechouPorConversa;
+    private boolean fechouPorConversa, fechando;
 
     /** Saiu da conta (ChamadaNativa.sair): nomes, números e fotos guardados saem do celular. */
     static void esquecer(Context c) {
@@ -142,7 +145,7 @@ public class ConversasActivity extends Activity {
         uid = getIntent().getStringExtra(EXTRA_UID);
         if (uid == null) uid = "";
         // A conta do app precisa ser a mesma da página: outra conta (ou nenhuma) = não mostra nada e volta para o site.
-        if (uid.isEmpty() || !LigacaoNativa.pronto(this, uid)) { finish(); return; }
+        if (uid.isEmpty() || !LigacaoNativa.pronto(this, uid)) { fechouPorConversa = true; ConversasNativasPlugin.avisar("falhou"); finish(); return; }
         viva = new java.lang.ref.WeakReference<>(this);
         SharedPreferences sp = getSharedPreferences(PREFS, MODE_PRIVATE);
         int e = getIntent().getIntExtra(EXTRA_ESCURO, -1);
@@ -175,6 +178,8 @@ public class ConversasActivity extends Activity {
 
     @Override
     public void finish() {
+        if (fechando) return; // finish duas vezes (voltar + sair da conta) avisaria "fechou" duas vezes
+        fechando = true;
         super.finish();
         overridePendingTransition(0, android.R.anim.fade_out);
         // Fechou pelo voltar (não abriu conversa): o site volta para a aba em que estava antes (rede-app.js).
@@ -297,7 +302,7 @@ public class ConversasActivity extends Activity {
         p.lidoServidorEm = agora;
         db.collection("perfis_publicos").document(id).get(Source.SERVER)
             .addOnSuccessListener(s -> { lerPerfil(p, s); repintarViva(); })
-            .addOnFailureListener(e -> p.lidoServidorEm = 0);
+            .addOnFailureListener(e -> p.lidoServidorEm = agora - 9 * 60000L); // sem internet: tenta de novo em 1 min (não a cada linha desenhada)
     }
     private static void lerPerfil(Perfil p, DocumentSnapshot s) {
         if (s == null) return;
@@ -328,7 +333,8 @@ public class ConversasActivity extends Activity {
         q.count().get(AggregateSource.SERVER).addOnSuccessListener(r -> {
             CONTAGENS.put(c.id, new long[]{c.atualizado, r.getCount()});
             repintarViva();
-        }).addOnFailureListener(e -> CONTAGENS.remove(c.id));
+        }).addOnFailureListener(e -> GERAL.postDelayed(() -> { long[] x = CONTAGENS.get(c.id); if (x != null && x[0] == c.atualizado && x[1] == 0) CONTAGENS.remove(c.id); }, 60000));
+        // (sem internet: espera 1 min para contar de novo, em vez de uma contagem a cada vez que a lista é desenhada)
     }
 
     // ---------- tela ----------

@@ -40,7 +40,17 @@ final class FotosLista {
         return url.startsWith("https://firebasestorage.googleapis.com/") || url.startsWith("https://lh3.googleusercontent.com/")
             || url.startsWith("https://storage.googleapis.com/");
     }
-    private static String chave(String url) { return Integer.toHexString(url.hashCode()) + "_" + url.length(); }
+    // Nome do arquivo pelo SHA-256 do endereço (com o hashCode, dois endereços podiam cair no mesmo arquivo = foto trocada).
+    private static String chave(String url) {
+        try {
+            byte[] h = java.security.MessageDigest.getInstance("SHA-256").digest(url.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            StringBuilder b = new StringBuilder();
+            for (int i = 0; i < 16; i++) b.append(String.format("%02x", h[i]));
+            return b.toString();
+        } catch (Exception e) { return Integer.toHexString(url.hashCode()) + "_" + url.length(); }
+    }
+    // Muda ao sair da conta: uma foto que ainda estava baixando não volta para a memória nem para a pasta depois.
+    private static volatile int geracao;
     private static File arquivo(Context c, String url) { return new File(new File(c.getCacheDir(), "fotos-lista"), chave(url) + ".png"); }
 
     static void pintar(Context c, ImageView v, String url, String nome) {
@@ -58,9 +68,10 @@ final class FotosLista {
         esperando = new java.util.ArrayList<>(); esperando.add(v);
         BAIXANDO.put(alvo, esperando);
         final Context app = c.getApplicationContext();
+        final int ger = geracao;
         FILA.execute(() -> {
-            Bitmap r = carregar(app, alvo);
-            if (r != null) MEM.put(alvo, r);
+            Bitmap r = ger == geracao ? carregar(app, alvo, ger) : null;
+            if (r != null && ger == geracao) MEM.put(alvo, r);
             H.post(() -> {
                 java.util.List<ImageView> l = BAIXANDO.remove(alvo);
                 if (r == null || l == null) return;
@@ -69,7 +80,7 @@ final class FotosLista {
         });
     }
 
-    private static Bitmap carregar(Context c, String url) {
+    private static Bitmap carregar(Context c, String url, int ger) {
         File f = arquivo(c, url);
         if (f.exists()) { Bitmap b = BitmapFactory.decodeFile(f.getPath()); if (b != null) return b; }
         byte[] bytes = null;
@@ -102,7 +113,7 @@ final class FotosLista {
             Bitmap b = BitmapFactory.decodeByteArray(bytes, 0, bytes.length, d);
             if (b == null) return null;
             Bitmap r = Notificador.redonda(b);
-            try {
+            if (ger == geracao) try {
                 f.getParentFile().mkdirs();
                 try (FileOutputStream out = new FileOutputStream(f)) { r.compress(Bitmap.CompressFormat.PNG, 100, out); }
             } catch (Exception ignored) {}
@@ -112,6 +123,7 @@ final class FotosLista {
 
     /** Sair da conta: as fotos guardadas da lista saem do aparelho. */
     static void apagarTudo(Context c) {
+        geracao++;
         MEM.evictAll();
         File[] fs = new File(c.getCacheDir(), "fotos-lista").listFiles();
         if (fs != null) for (File f : fs) { try { f.delete(); } catch (Exception ignored) {} }

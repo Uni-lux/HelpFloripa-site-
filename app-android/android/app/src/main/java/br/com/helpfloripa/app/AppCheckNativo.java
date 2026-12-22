@@ -35,4 +35,14 @@ final class AppCheckNativo {
             instalado = true;
         } catch (Exception ignored) {}
     }
+
+    /** A prova de agora (fora da linha principal; até 6 s). Vazio se o App Check não está ligado ou não respondeu. */
+    static String prova() {
+        if (!instalado) return "";
+        try {
+            com.google.firebase.appcheck.AppCheckToken t = com.google.android.gms.tasks.Tasks.await(
+                FirebaseAppCheck.getInstance().getAppCheckToken(false), 6, java.util.concurrent.TimeUnit.SECONDS);
+            return t != null && t.getToken() != null ? t.getToken() : "";
+        } catch (Exception e) { return ""; }
+    }
 }
