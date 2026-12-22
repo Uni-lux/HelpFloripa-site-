@@ -98,6 +98,8 @@ public final class LigacaoNativa {
     private PeerConnection pc;
     private DataChannel canal;
     private AudioSource fonteAudio; private AudioTrack trilhaAudio;
+    /** Lugar do vídeo numa ligação de voz (igual ao site): ligar a câmera no meio = pôr a trilha nele, sem renegociar. */
+    private RtpTransceiver transVideo;
     private VideoCapturer camera; private VideoSource fonteVideo; private VideoTrack trilhaVideo; private SurfaceTextureHelper texturas;
     private VideoTrack videoRemoto;
     private AudioTrack audioRemoto;
@@ -250,7 +252,7 @@ public final class LigacaoNativa {
         if (video) ligarCamera();
         // Ligação de voz feita por aqui também nasce com o lugar do vídeo (igual ao site: a outra pessoa pode ligar a
         // câmera dela no meio sem renegociar).
-        else if (quemLiga) pc.addTransceiver(MediaStreamTrack.MediaType.MEDIA_TYPE_VIDEO, new RtpTransceiver.RtpTransceiverInit(RtpTransceiver.RtpTransceiverDirection.SEND_RECV));
+        else if (quemLiga) transVideo = pc.addTransceiver(MediaStreamTrack.MediaType.MEDIA_TYPE_VIDEO, new RtpTransceiver.RtpTransceiverInit(RtpTransceiver.RtpTransceiverDirection.SEND_RECV));
         DataChannel.Init init = new DataChannel.Init();
         init.negotiated = true; init.id = 0;
         canal = pc.createDataChannel("hf", init);
@@ -268,11 +270,15 @@ public final class LigacaoNativa {
     }
 
     private void ligarCamera() {
+        if (prepararCamera()) pc.addTrack(trilhaVideo, Collections.singletonList("hf"));
+    }
+    /** Abre a câmera da frente e cria a trilha (sem pôr na conexão). */
+    private boolean prepararCamera() {
         Camera2Enumerator en = new Camera2Enumerator(ctx);
         String escolhida = null;
         for (String n : en.getDeviceNames()) if (en.isFrontFacing(n)) { escolhida = n; break; }
         if (escolhida == null && en.getDeviceNames().length > 0) escolhida = en.getDeviceNames()[0];
-        if (escolhida == null) { cam = false; return; }
+        if (escolhida == null) { cam = false; return false; }
         frente = en.isFrontFacing(escolhida);
         camera = en.createCapturer(escolhida, null);
         texturas = SurfaceTextureHelper.create("hf-camera", egl.getEglBaseContext());
@@ -281,7 +287,7 @@ public final class LigacaoNativa {
         camera.startCapture(1280, 720, 30);
         trilhaVideo = fabrica.createVideoTrack("hf-video", fonteVideo);
         if (telaLocal != null) trilhaVideo.addSink(telaLocal);
-        pc.addTrack(trilhaVideo, Collections.singletonList("hf"));
+        return true;
     }
 
     // Quem LIGA: cria a oferta, grava a chamada e avisa a outra pessoa (função "ligacao").
@@ -328,6 +334,12 @@ public final class LigacaoNativa {
             pc.setRemoteDescription(new Sdp() {
                 @Override public void onSetSuccess() {
                     remotaPronta();
+                    // Ligação de voz: o lugar do vídeo que veio na oferta vira "manda e recebe" (como o site), para esta
+                    // pessoa poder ligar a câmera no meio sem renegociar.
+                    if (!video) try {
+                        for (RtpTransceiver t : pc.getTransceivers())
+                            if (t.getMediaType() == MediaStreamTrack.MediaType.MEDIA_TYPE_VIDEO) { t.setDirection(RtpTransceiver.RtpTransceiverDirection.SEND_RECV); transVideo = t; break; }
+                    } catch (Exception e) { Log.w(TAG, "vídeo", e); }
                     pc.createAnswer(new Sdp() {
                         @Override public void onCreateSuccess(SessionDescription r) {
                             pc.setLocalDescription(new Sdp() {
@@ -541,12 +553,33 @@ public final class LigacaoNativa {
     }
     /** Refaz a saída do som (o sistema acabou de ativar/voltar a ligação). */
     void refazerSom() { if (!terminou) { rotaDoSom(); proximidade(); avisar(); } }
-    void alternarCamera() {
-        if (trilhaVideo == null) return;
+    /** 0 = feito; 1 = falta a permissão da câmera (a tela pede); 2 = esta ligação não tem lugar para o vídeo. */
+    int alternarCamera() {
+        if (terminou) return 0;
+        if (trilhaVideo == null) {
+            // Ligação de voz: liga a câmera no meio (como no site), no lugar do vídeo combinado no começo.
+            if (transVideo == null || pc == null) return 2;
+            if (!permitido(ctx, android.Manifest.permission.CAMERA)) return 1;
+            try {
+                if (!prepararCamera()) return 2;
+                if (espera || noFundo) { trilhaVideo.setEnabled(false); try { camera.stopCapture(); } catch (Exception ignored) {} }
+                transVideo.getSender().setTrack(trilhaVideo, false);
+            } catch (Exception e) { Log.w(TAG, "câmera", e); return 2; }
+            cam = true;
+            // Câmera ligada sem fone: vai para o alto-falante (ninguém fala com o celular no ouvido olhando a tela).
+            if ("fone".equals(saida)) alto = true;
+            rotaDoSom();
+            if (fase == Fase.CONECTADA) LigacaoServico.ligar(ctx, nome, foto, true, inicio, "");
+            enviarEstado(); proximidade(); avisar();
+            return 0;
+        }
         cam = !cam; trilhaVideo.setEnabled(cam && !noFundo && !espera);
         try { if (cam && !noFundo && !espera) camera.startCapture(1280, 720, 30); else camera.stopCapture(); } catch (Exception ignored) {}
         enviarEstado(); proximidade(); avisar();
+        return 0;
     }
+    /** Tem vídeo de algum dos lados agora (janelinha flutuante, tela acesa). */
+    boolean comVideo() { return video || temVideoLocal() || temVideoRemoto(); }
     void virarCamera() {
         if (camera instanceof CameraVideoCapturer) ((CameraVideoCapturer) camera).switchCamera(new CameraVideoCapturer.CameraSwitchHandler() {
             @Override public void onCameraSwitchDone(boolean f) { frente = f; avisar(); }
