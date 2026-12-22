@@ -13,6 +13,7 @@
 // Ações dos donos do site (admins/{uid}.papel == "dono"):
 //   ativar            { id } confirma o Pix e liga o plano (mesma conta do Mercado Pago: bônus, crédito, negociação)
 //   recusarPedido     { id, motivo }
+//   resolverOcorrencia { id, pagamento, situacao: devolvida|conferida, obs } dinheiro que caiu e não ligou plano
 //   encerrar          { uid }
 //   ajustar           { uid, ate (ms), tipos|null, semSelo }
 //   negConversa       { uid, detalhe }
@@ -23,7 +24,7 @@
 import { HttpsError } from "firebase-functions/v2/https";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { PLANOS, valorPeriodo, nomePlano, precoBaixaRenda, TIPOS_PERFIL, NOMES_PERFIL } from "./planos-base.js";
-import { ligarPlanoTx, fimDoPlano } from "./pagamentos.js";
+import { ligarPlanoTx, fimDoPlano, ESPERA_CARTAO_MS } from "./pagamentos.js";
 
 const DIA = 864e5;
 const erro = (codigo, texto) => new HttpsError(codigo, texto);
@@ -124,24 +125,31 @@ async function pedido(db, auth, d) {
     if (!PLANOS[d.plano] || !MESES_OK.includes(Number(d.meses))) throw erro("invalid-argument", "Escolha o plano e o período.");
     base = { plano: d.plano, meses: Number(d.meses), valor: valorPeriodo(d.plano, Number(d.meses)) };
   }
-  const pend = (await db.collection("planos_pedidos").where("uid", "==", uid).where("status", "==", "pendente").get()).docs;
-  const igual = pend.find((s) => { const p = s.data(); return p.plano === base.plano && p.meses === base.meses && Math.abs(Number(p.valor) - base.valor) < 0.009 && (p.negociacaoId || "") === (base.negociacaoId || ""); });
-  if (igual) return { id: igual.id, pedido: semData(igual.data()) };
-  if (pend.length >= MAX_PENDENTES) throw erro("resource-exhausted", "Você já tem pedidos esperando o pagamento. Cancele um deles antes de fazer outro.");
-  const doc = { uid, ...conta, ...base, txid: novoTxid(uid), status: "pendente", criadoEm: FieldValue.serverTimestamp() };
-  const ref = await db.collection("planos_pedidos").add(doc);
-  return { id: ref.id, pedido: semData(doc) };
+  // Tudo numa transação: dois toques (ou duas abas) ao mesmo tempo não criam dois pedidos iguais.
+  return db.runTransaction(async (tx) => {
+    const pend = (await tx.get(db.collection("planos_pedidos").where("uid", "==", uid).where("status", "==", "pendente"))).docs;
+    const igual = pend.find((s) => { const p = s.data(); return p.plano === base.plano && p.meses === base.meses && Math.abs(Number(p.valor) - base.valor) < 0.009 && (p.negociacaoId || "") === (base.negociacaoId || ""); });
+    if (igual) return { id: igual.id, pedido: semData(igual.data()) };
+    if (pend.length >= MAX_PENDENTES) throw erro("resource-exhausted", "Você já tem pedidos esperando o pagamento. Cancele um deles antes de fazer outro.");
+    const doc = { uid, ...conta, ...base, txid: novoTxid(uid), status: "pendente", criadoEm: FieldValue.serverTimestamp() };
+    const ref = db.collection("planos_pedidos").doc();
+    tx.create(ref, doc);
+    return { id: ref.id, pedido: semData(doc) };
+  });
 }
-async function cancelarPedido(db, auth, d) {
+async function cancelarPedido(db, auth, d, { cancelarPix }) {
   if (!auth) throw erro("unauthenticated", "Entre na sua conta.");
   if (!idOk(d.id)) throw erro("invalid-argument", "Pedido inválido.");
   const ref = db.doc(`planos_pedidos/${d.id}`);
-  await db.runTransaction(async (tx) => {
+  const pedidoAntes = await db.runTransaction(async (tx) => {
     const p = (await tx.get(ref)).data();
     if (!p || p.uid !== auth.uid) throw erro("not-found", "Pedido não encontrado.");
     if (p.status !== "pendente") throw erro("failed-precondition", p.status === "pago" ? "Este pedido já foi pago." : "Este pedido já foi encerrado.");
+    if (p.mpCartao?.status === "enviando" && agora() - p.mpCartao.em < ESPERA_CARTAO_MS) throw erro("failed-precondition", "O pagamento com cartão está sendo processado. Espere um minuto.");
     tx.update(ref, { status: "cancelado", canceladoEm: FieldValue.serverTimestamp() });
+    return p;
   });
+  await cancelarPix(pedidoAntes); // o QR Code não fica valendo depois do cancelamento
   return { ok: true };
 }
 async function negociacao(db, auth, d) {
@@ -168,11 +176,12 @@ async function cancelarNegociacao(db, auth) {
 }
 
 // ---------- ações dos donos ----------
-async function ativar(db, eu, d) {
+async function ativar(db, eu, d, { cancelarPix }) {
   if (!idOk(d.id)) throw erro("invalid-argument", "Pedido inválido.");
   const ref = db.doc(`planos_pedidos/${d.id}`);
-  return db.runTransaction(async (tx) => {
-    const p = (await tx.get(ref)).data();
+  let ped = null;
+  const resp = await db.runTransaction(async (tx) => {
+    const p = ped = (await tx.get(ref)).data();
     if (!p) throw erro("not-found", "Pedido não encontrado.");
     if (p.status !== "pendente") throw erro("failed-precondition", "Este pedido já foi decidido.");
     if (!PLANOS[p.plano]) throw erro("failed-precondition", "Pedido com plano inválido.");
@@ -180,13 +189,15 @@ async function ativar(db, eu, d) {
     if (r.erro) throw erro("failed-precondition", "A negociação deste pedido não espera mais este pagamento (valor, plano ou situação mudou). Recuse o pedido ou confira a negociação.");
     return { ok: true, ate: r.ate, bonus: r.bonus };
   });
+  await cancelarPix(ped);
+  return resp;
 }
-async function recusarPedido(db, eu, d) {
+async function recusarPedido(db, eu, d, { cancelarPix }) {
   if (!idOk(d.id)) throw erro("invalid-argument", "Pedido inválido.");
   const motivo = txt(d.motivo, 300);
   if (!motivo) throw erro("invalid-argument", "Escreva o motivo.");
   const ref = db.doc(`planos_pedidos/${d.id}`);
-  await db.runTransaction(async (tx) => {
+  const ped = await db.runTransaction(async (tx) => {
     const p = (await tx.get(ref)).data();
     if (!p) throw erro("not-found", "Pedido não encontrado.");
     if (p.status !== "pendente") throw erro("failed-precondition", "Este pedido já foi decidido.");
@@ -194,6 +205,26 @@ async function recusarPedido(db, eu, d) {
     const g = comDb(tx, db);
     registrar(g, eu, "plano_recusar", p.uid, motivo, "planos_pedidos:" + d.id);
     avisar(g, eu, p.uid, `Pedido do plano ${nomePlano(p.plano)} não confirmado`, `Não conseguimos confirmar o pagamento do pedido #${d.id.slice(-6).toUpperCase()}. Motivo: ${motivo}. Se você já pagou, envie o comprovante pelo Suporte.`, "alerta");
+    return p;
+  });
+  await cancelarPix(ped);
+  return { ok: true };
+}
+// Dinheiro que entrou e não ligou plano (pagamentos.js, anotarOcorrencia): os donos devolvem no Mercado Pago e marcam aqui.
+async function resolverOcorrencia(db, eu, d) {
+  if (!idOk(d.id) || !/^[0-9A-Za-z]{1,40}$/.test(String(d.pagamento || ""))) throw erro("invalid-argument", "Ocorrência inválida.");
+  if (!["devolvida", "conferida"].includes(d.situacao)) throw erro("invalid-argument", "Escolha como foi resolvido.");
+  const obs = txt(d.obs, 300);
+  if (d.situacao === "conferida" && obs.length < 5) throw erro("invalid-argument", "Escreva o que foi feito.");
+  const ref = db.doc(`planos_pedidos/${d.id}`), k = `ocorrencias.${d.pagamento}`;
+  await db.runTransaction(async (tx) => {
+    const p = (await tx.get(ref)).data(), o = p?.ocorrencias?.[d.pagamento];
+    if (!o) throw erro("not-found", "Ocorrência não encontrada.");
+    if (o.situacao !== "aberta") throw erro("failed-precondition", "Esta ocorrência já foi resolvida.");
+    tx.update(ref, { [`${k}.situacao`]: d.situacao, [`${k}.obs`]: obs, [`${k}.resolvidaPor`]: eu.uid, [`${k}.resolvidaEm`]: FieldValue.serverTimestamp() });
+    const g = comDb(tx, db);
+    registrar(g, eu, "pagamento_resolvido", p.uid, `Pagamento ${d.pagamento} · ${reais(o.valor)} · ${d.situacao}${obs ? " · " + obs : ""}`, "planos_pedidos:" + d.id);
+    if (d.situacao === "devolvida") avisar(g, eu, p.uid, "Seu pagamento foi devolvido", `Devolvemos ${reais(o.valor)} do pedido #${d.id.slice(-6).toUpperCase()}.${obs ? " " + obs : ""} No Pix o valor costuma voltar no mesmo dia; no cartão, pode levar até 2 faturas.`);
   });
   return { ok: true };
 }
@@ -322,10 +353,10 @@ async function recusarNeg(db, eu, d) {
 
 // ---------- entrada ----------
 const DA_PESSOA = { pedido, cancelarPedido, negociacao, cancelarNegociacao };
-const DOS_DONOS = { ativar, recusarPedido, encerrar, ajustar, negConversa, aprovarNeg, recusarNeg, responsavel };
-export async function acaoPlanos(db, auth, d = {}) {
+const DOS_DONOS = { ativar, recusarPedido, resolverOcorrencia, encerrar, ajustar, negConversa, aprovarNeg, recusarNeg, responsavel };
+export async function acaoPlanos(db, auth, d = {}, { cancelarPix = async () => false } = {}) {
   const acao = d?.acao;
-  if (DA_PESSOA[acao]) return DA_PESSOA[acao](db, auth, d);
-  if (DOS_DONOS[acao]) { const eu = await donoDoSite(db, auth); return DOS_DONOS[acao](db, eu, d); }
+  if (DA_PESSOA[acao]) return DA_PESSOA[acao](db, auth, d, { cancelarPix });
+  if (DOS_DONOS[acao]) { const eu = await donoDoSite(db, auth); return DOS_DONOS[acao](db, eu, d, { cancelarPix }); }
   throw erro("invalid-argument", "Ação desconhecida.");
 }

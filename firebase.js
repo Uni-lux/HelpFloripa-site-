@@ -57,7 +57,20 @@ const embutidaNoSite = window.top !== window.self;
 // no teste: Diário igual (0,35 s), nenhum "primary lease" e, sem internet, o Diário e o Perfil abrem com o que já foi
 // baixado (antes ficavam vazios e mostravam "client is offline"). A gaveta do chat continua só com a memória.
 let naRede = false; try { naRede = embutidaNoSite && window.parent === window.top && !!window.top.__hfShell; } catch {}
-try { db = embutidaNoSite && !naRede ? getFirestore(app) : initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); }
+// Saiu da conta neste aparelho (confirmar.js, sairDaConta): apaga a cópia do banco antes de abrir de novo, para nada da
+// conta anterior ficar guardado aqui. Outra aba ainda usando a cópia: segue só com a memória nesta página.
+let semCopia = false;
+try {
+  if (!embutidaNoSite && localStorage.getItem("hf-limpar-banco")) {
+    localStorage.removeItem("hf-limpar-banco");
+    semCopia = !(await new Promise((ok) => {
+      const r = indexedDB.deleteDatabase(`firestore/[DEFAULT]/${firebaseConfig.projectId}/main`);
+      r.onsuccess = () => ok(true); r.onerror = r.onblocked = () => ok(false);
+      setTimeout(() => ok(false), 1500);
+    }));
+  }
+} catch {}
+try { db = semCopia || (embutidaNoSite && !naRede) ? getFirestore(app) : initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); }
 catch (e) { console.warn("[Firebase] Cache local indisponível, seguindo sem ele:", e?.message); db = getFirestore(app); }
 
 // Sem internet (14/12/2026): o Firebase passava ~10 s tentando conectar antes de usar a cópia do aparelho (a página
@@ -70,9 +83,14 @@ const acertarRedeFirebase = () => {
   redeFirebase = on;
   (on ? enableNetwork(db) : disableNetwork(db)).catch(() => {});
 };
-// O Storage fica pronto ANTES de o site começar (as páginas conferem window.firebaseStorage ao iniciar).
-// Desligado, nem o código do Storage é baixado.
-if (USAR_STORAGE) {
+window.firebaseApp = app;
+window.firebaseAuth = auth;
+window.firebaseDb = db;
+// O login e o banco ficam prontos na hora; o Storage (fotos e vídeos) chega por fora (22/12/2026, auditoria: com a internet
+// ruim, a espera pelo código do Storage atrasava o login e a proteção das páginas mandava quem já estava dentro para a
+// tela de entrar). Quem precisa dele espera window.firebaseStoragePronto. Desligado, nem o código dele é baixado.
+window.firebaseStoragePronto = (async () => {
+  if (!USAR_STORAGE) return null;
   try {
     const { getStorage } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js");
     const storage = getStorage(app);
@@ -80,12 +98,9 @@ if (USAR_STORAGE) {
     storage.maxUploadRetryTime = 45000;
     storage.maxOperationRetryTime = 30000;
     window.firebaseStorage = storage;
-  } catch (e) { console.warn("[Firebase] Storage indisponível, seguindo sem ele:", e?.message || e); }
-}
-
-window.firebaseApp = app;
-window.firebaseAuth = auth;
-window.firebaseDb = db;
+    return storage;
+  } catch (e) { console.warn("[Firebase] Storage indisponível, seguindo sem ele:", e?.message || e); return null; }
+})();
 acertarRedeFirebase();
 addEventListener("online", acertarRedeFirebase);
 addEventListener("offline", acertarRedeFirebase);
@@ -140,7 +155,7 @@ import("./voltar.js?v=21").then((m) => m.ligarVoltar()).catch((e) => console.war
 // Capa dos vídeos (no lugar da capa cinza com ▶ do celular): capas-videos.js.
 import("./capas-videos.js?v=1").catch((e) => console.warn("[Capas]", e?.message || e));
 // "Voltar" que tiraria a pessoa do site pergunta antes ("Sair do Help Floripa?").
-import("./confirmar.js?v=7").then((m) => m.guardarSaida()).catch((e) => console.warn("[Saída]", e?.message || e));
+import("./confirmar.js?v=8").then((m) => m.guardarSaida()).catch((e) => console.warn("[Saída]", e?.message || e));
 
 // Aviso temporário de manutenção (liga e desliga no próprio manutencao.js).
 // Service worker (sw.js): guarda no aparelho as páginas, os arquivos com ?v= (não mudam) e as fotos já vistas; sem

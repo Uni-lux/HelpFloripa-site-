@@ -30,7 +30,7 @@ import { fontesDoSino, ouvirFonte } from "./sino-fontes.js?v=2";
 import { casca } from "./quadro-rede.js?v=4";
 import { palavrasBusca } from "./pessoas.js?v=8"; // o sino abre o painel de notificações na própria página
 import { registrarGosto, PESO } from "./gosto.js?v=2";
-import { confirmarHF } from "./confirmar.js?v=7";
+import { confirmarHF } from "./confirmar.js?v=8";
 import { seletorDuracao, fimEscolhido, fimDaEnquete, encerrada, faltaTexto, dataCurta, resumoResultado, guardarInfoEnquete, enquetesEncerradas, textoEnqueteFim, linhaChave, MAX_PUB_MIN, lerContasEnquete, resultadoFinal, sortearFatia, pedacoDaEnquete } from "./enquetes.js?v=7";
 import { definirLeitor, proteger, ehProtegido } from "./protecao.js?v=4";
 import "./sem-menu-imagem.js?v=7"; // segurar a foto não abre o menu de baixar/compartilhar
@@ -433,8 +433,21 @@ export function quandoVisivel(elemento, fn) {
   vigiaTela.observe(elemento);
 }
 
+// Funções do Storage (fotos e vídeos). Uma busca só; devolve null se estiver desligado ou não carregar.
+let buscaStorage = null;
+export function ligarStorage() {
+  return buscaStorage ||= (async () => {
+    await window.firebaseStoragePronto;
+    if (window.firebaseStorage) try { storageFns = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js"); } catch { storageFns = null; }
+    if (!storageFns) buscaStorage = null; // tenta de novo na próxima vez
+    return storageFns;
+  })();
+}
+const noMaximo = (promessa, msMax) => Promise.race([promessa, new Promise((r) => setTimeout(r, msMax))]);
+
 // Salva uma imagem: no Storage se estiver ativo, senão dentro do documento.
 export async function salvarImagem(dataUrl, caminho) {
+  if (!storageFns) await noMaximo(ligarStorage(), 8000);
   if (storageFns && window.firebaseStorage) {
     try {
       // Nome único a cada envio: a foto trocada nunca aparece velha, e o aparelho guarda cada foto em cache por 1 ano.
@@ -458,11 +471,13 @@ export async function iniciarRede({ sincronizar = false } = {}) {
   ]);
   authFns = auth;
   fb = { ...firestore, db: window.firebaseDb };
-  if (window.firebaseStorage) { try { storageFns = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js"); } catch { storageFns = null; } }
+  // O Storage carrega junto, sem segurar a página: se demorar, ele entra depois (salvarImagem espera por ele).
+  const storageVindo = ligarStorage();
   const usuario = await new Promise((ok) => {
     const parar = auth.onAuthStateChanged(window.firebaseAuth, (u) => { parar(); ok(u); });
   });
   if (!usuario) { if (window.__hfIrLogin) { window.__hfIrLogin(); throw new Error("Entre na sua conta."); } location.href = "login.html?redirect=" + encodeURIComponent(location.pathname.split("/").pop() + location.search); throw new Error("Entre na sua conta."); }
+  await noMaximo(storageVindo, 1500);
   eu = usuario;
   refUsuario = fb.doc(fb.db, "usuarios", eu.uid);
   const refPub = fb.doc(fb.db, "perfis_publicos", eu.uid);
@@ -1700,7 +1715,7 @@ export async function verRespostasCaixa(item, alvo, aoMudar) {
       acao("chat", "Responder", () => responderNoChat(r.uid, cartaoRespostaCaixa(item.caixa, r, alvo)));
     }
     // Pôr a resposta no seu flash (como no Instagram): pergunta + resposta, sem o nome de quem respondeu.
-    acao("raio", "No flash", () => import("./stories.js?v=181").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
+    acao("raio", "No flash", () => import("./stories.js?v=182").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
     acao("lixo", "Apagar", async () => {
       if (!(await confirmarHF({ titulo: "Apagar esta resposta?", texto: "Ela some da sua caixa de perguntas.", ok: "Apagar", icone: "lixo" }))) return;
       try { await fb.deleteDoc(fb.doc(fb.db, "caixa_respostas", r.id)); todas = todas.filter((x) => x.id !== r.id); pintarNums(); pintarLista(); aoMudar?.(); } catch (e) { toast("Não foi possível apagar: " + erroAmigavel(e)); }
@@ -2530,7 +2545,7 @@ export const linkPublicacao = (post) => `${location.origin}${location.pathname.r
 // Compartilhar: no seu flash (como no Instagram), pelo Mensagens ou o link (outros apps).
 export async function compartilharPublicacao(post) {
   abrirOpcoes("Compartilhar", [
-    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", sub: "Com o crédito e o link para a publicação", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=181").then((m) => m.compartilharNoFlash(post)); } },
+    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", sub: "Com o crédito e o link para a publicação", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=182").then((m) => m.compartilharNoFlash(post)); } },
     { rotulo: "Enviar pelo Mensagens", sub: "Para quem você conversa ou segue", icone: "enviar", fn: () => enviarParaAmigos(post) },
     { rotulo: "Compartilhar link", sub: "WhatsApp, Instagram e outros apps", icone: "compartilhar", fn: () => compartilharLink(post) }
   ]);
@@ -2771,7 +2786,7 @@ export function comMencoes(alvo, texto, abrirPerfil = null) {
 
 // Denunciar um comentário (denuncias.js, carregado só quando precisa).
 async function abrirDenunciaComentario(c) {
-  const { abrirDenuncia } = await import("./denuncias.js?v=8");
+  const { abrirDenuncia } = await import("./denuncias.js?v=9");
   const p = await obterPerfil(c.autorId);
   abrirDenuncia({ fb, eu, tipo: "comentario", alvoId: c.autorId, itemId: c.id, trecho: c.texto || "", nomeAlvo: p.nome || c.nome || "",
     aoBloquear: () => bloquear(c.autorId, p.nome || c.nome) });

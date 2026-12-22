@@ -8,6 +8,7 @@
 const LIMITE_DOC = 700000;          // bytes do texto "data:" dentro da mensagem (o documento tem limite de 1 MB)
 let storageFns = null;
 async function storage() {
+  if (!window.firebaseStorage) await Promise.race([window.firebaseStoragePronto, new Promise((r) => setTimeout(r, 8000))]);
   if (!window.firebaseStorage) return null;
   if (!storageFns) { try { storageFns = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js"); } catch { storageFns = null; } }
   return storageFns;

@@ -3,10 +3,10 @@
 // Só entra quem tem o documento admins/{uid} (criado à mão no console do
 // Firebase). As regras do Firestore conferem isso em cada leitura e ação.
 // =====================================================
-import { C, D, $, h, ms, toast, PAPEIS, vendoAgora, pode, registrar, garantirNegocios, garantirTodasPessoas, carregarPessoas } from "./admin-base.js?v=42";
-import * as S from "./admin-secoes.js?v=125";
-import { seguranca } from "./admin-seguranca.js?v=19";
-import { previa, tocarSom } from "./admin-chat.js?v=72";
+import { C, D, $, h, ms, toast, PAPEIS, vendoAgora, pode, registrar, garantirNegocios, garantirTodasPessoas, carregarPessoas } from "./admin-base.js?v=43";
+import * as S from "./admin-secoes.js?v=126";
+import { seguranca } from "./admin-seguranca.js?v=20";
+import { previa, tocarSom } from "./admin-chat.js?v=73";
 import { meusCanais, silenciado, canalPorId, convCanal } from "./equipe-canais.js?v=2";
 
 const SECOES = {
@@ -69,7 +69,8 @@ function contadores() {
   set("reclamacoes", pend(D.queixas.filter((q) => q.status === "aberta" && !q.resposta && ms(q.abertaEm) < Date.now() - 7 * 864e5).length));
   set("sancoes", pend([...D.sancoes.values()].filter((s) => s.tipo === "banimento" || ms(s.ate) > Date.now()).length));
   set("parcerias", pend(D.parcerias.filter((p) => (p.status || "novo") === "novo").length));
-  set("planos", pend((D.planosPedidos || []).filter((p) => p.status === "pendente").length + (D.planosNeg || []).filter((n) => n.status === "novo").length));
+  set("planos", pend((D.planosPedidos || []).filter((p) => p.status === "pendente").length + (D.planosNeg || []).filter((n) => n.status === "novo").length
+    + (D.planosPedidos || []).reduce((t, p) => t + Object.values(p.ocorrencias || {}).filter((o) => o.situacao === "aberta").length, 0)));
   set("equipe", pend((C.chatNaoLidas || 0) + (C.dmNaoLidas || 0) + (C.canaisNaoLidas || 0)));
   set("tarefas", pend(C.tarefas.filter((t) => t.status !== "feito" && t.responsavel === C.eu?.uid).length));
   // Online = abriu o painel nos últimos minutos e não está "Fora do turno".

@@ -7,7 +7,8 @@
     "emulador": "./emulador.sh",
     "servidor": "node servidor-csp.mjs",
     "dados": "node seed.mjs",
-    "regras": "node testes-regras.mjs",
+    "test": "./rodar-tudo.sh",
+    "regras": "./rodar-tudo.sh regras",
     "xlsx": "mkdir -p saida/xlsx && node gerar-xlsx.mjs ../planilha.js saida/xlsx && python3 checar-todos.py saida/xlsx"
   },
   "dependencies": {

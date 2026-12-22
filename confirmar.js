@@ -121,15 +121,29 @@ export function avisoHF({ titulo, texto = "", ok = "Entendi", icone = "info", co
 }
 
 // "Sair da conta?" — o mesmo nos três lugares do site.
+// Ao sair, as conversas, as fotos e a cópia do banco guardadas NESTE aparelho saem junto (celular emprestado, computador da
+// família). Nada some da conta: ao entrar de novo, baixa tudo outra vez. Se ainda há algo esperando a internet para ser
+// enviado, a cópia do banco fica (apagar perderia o que a pessoa escreveu).
+async function limparAparelho() {
+  const uid = window.firebaseAuth?.currentUser?.uid;
+  const espera = (p, t) => Promise.race([Promise.resolve(p).then(() => true, () => false), new Promise((r) => setTimeout(() => r(false), t))]);
+  await espera(Promise.all([
+    uid ? import("./cache-msgs.js?v=2").then((m) => m.apagarTudo(uid)) : null,
+    window.caches?.delete("hf-fotos-1")
+  ]), 3000);
+  const enviado = await espera(import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js").then((f) => f.waitForPendingWrites(window.firebaseDb)), 2500);
+  if (enviado && navigator.onLine !== false) try { localStorage.setItem("hf-limpar-banco", "1"); } catch {}
+}
 export async function sairDaConta({ destino = "login.html", antes = null } = {}) {
   return confirmarHF({
-    titulo: "Sair da conta?", texto: "Você vai precisar entrar de novo com seu e-mail e senha. Suas conversas continuam salvas.",
+    titulo: "Sair da conta?", texto: "Você vai precisar entrar de novo com seu e-mail e senha. Suas conversas continuam salvas na sua conta; as cópias deste aparelho são apagadas.",
     ok: "Sair", icone: "sair", textoAguarde: "Saindo...",
     aoConfirmar: async () => {
       try { antes?.(); } catch {}
       const { signOut } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js");
       // A proteção das páginas (auth-guard.js) não manda para o login junto: uma troca de página só.
       window.__hfSaindo = true;
+      await limparAparelho();
       await signOut(window.firebaseAuth);
       location.href = destino;
     }

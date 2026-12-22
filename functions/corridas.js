@@ -97,9 +97,6 @@ async function criar(db, auth, d) {
   const uid = auth.uid;
   const u = await db.doc(`usuarios/${uid}`).get();
   const { doc, rota, contato } = montarPedido(d, uid, u.get("nome") || "");
-  // Anti-spam: no máximo 3 pedidos abertos ao mesmo tempo.
-  const abertos = await db.collection("corridas").where("clienteId", "==", uid).where("status", "in", ["procurando", ...ATIVAS]).limit(MAX_ABERTOS + 1).get();
-  if (abertos.size >= MAX_ABERTOS) throw erro("resource-exhausted", `Você já tem ${MAX_ABERTOS} pedidos abertos. Termine ou cancele um antes.`);
   if (doc.paraId) {
     const e = await entregadorAtivo(db, doc.paraId);
     if (!e) throw erro("failed-precondition", "Essa pessoa não está fazendo entregas agora.");
@@ -117,6 +114,10 @@ async function criar(db, auth, d) {
   const pin = String(randomInt(0, 10000)).padStart(4, "0");
   const agora = FieldValue.serverTimestamp();
   await db.runTransaction(async (tx) => {
+    // Anti-spam: no máximo 3 pedidos abertos ao mesmo tempo. A conta é feita DENTRO da transação: vários pedidos mandados
+    // juntos não passam do limite.
+    const abertos = await tx.get(db.collection("corridas").where("clienteId", "==", uid).where("status", "in", ["procurando", ...ATIVAS]).limit(MAX_ABERTOS + 1));
+    if (abertos.size >= MAX_ABERTOS) throw erro("resource-exhausted", `Você já tem ${MAX_ABERTOS} pedidos abertos. Termine ou cancele um antes.`);
     if (d.presenteId) {
       if (!idOk(d.presenteId)) throw erro("invalid-argument", "Presente inválido.");
       const pr = db.doc(`presentes/${d.presenteId}`), p = (await tx.get(pr)).data();

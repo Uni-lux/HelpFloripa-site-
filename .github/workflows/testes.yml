@@ -1,0 +1,41 @@
+# Testes de segurança a cada mudança (22/12/2026): regras do Firestore (a fonte e a versão que vai para o ar), regras do
+# Storage e as funções do servidor (pagamento, planos, corridas...), no emulador do Firebase. Sem segredos de verdade.
+# Um teste que falha deixa o PR com ❌. Os testes de tela (Playwright) continuam sendo rodados antes do push.
+name: Testes
+on:
+  pull_request:
+    paths: ["firestore.rules", "storage.rules", "_regras/*.rules", "functions/**", "_testes/**", "planos-base.js", "corridas-base.js", ".github/workflows/testes.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  servidor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - name: Dependências
+        run: (cd _testes && npm install --no-audit --no-fund) & (cd functions && npm install --no-audit --no-fund) & wait
+      - name: Emulador do Firebase
+        working-directory: _testes
+        run: |
+          mkdir -p saida/logs
+          FUNCOES=1 nohup ./emulador.sh > saida/logs/emulador.log 2>&1 &
+          nohup node mp-falso.mjs > saida/logs/mp.log 2>&1 &
+          nohup node servidor-csp.mjs > saida/logs/site.log 2>&1 &
+          for i in $(seq 1 120); do grep -q "All emulators ready" saida/logs/emulador.log && exit 0; sleep 1; done
+          tail -30 saida/logs/emulador.log; exit 1
+      - name: O corredor de testes pega as falhas
+        run: ./_testes/rodar-tudo.sh prova
+      - name: Regras
+        run: ./_testes/rodar-tudo.sh regras
+      - name: Funções do servidor
+        run: ./_testes/rodar-tudo.sh t-planos-servidor t-pagamento-dobro t-pagamento-neg t-corridas-servidor t-pedidos-servidor t-avaliacoes-servidor t-appcheck-limite
+      - name: Guardar os registros
+        if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: registros, path: _testes/saida/logs, retention-days: 7 }

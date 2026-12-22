@@ -6,6 +6,7 @@
 let fns = null;
 export const temStorage = () => !!window.firebaseStorage;
 async function storage() {
+  if (!window.firebaseStorage) await Promise.race([window.firebaseStoragePronto, new Promise((r) => setTimeout(r, 8000))]);
   if (!window.firebaseStorage) return null;
   if (!fns) { try { fns = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js"); } catch { fns = null; } }
   return fns;
