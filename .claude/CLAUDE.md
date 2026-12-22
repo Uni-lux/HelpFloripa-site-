@@ -4388,7 +4388,19 @@ chat da equipe).
   título do negócio da outra pessoa). Busca da lista vale nas duas abas. Aba Negócios aparece/some na hora (`hf-tem-negocio-<uid>` gravado pelo
   negocios.js, evento storage). Atendimento: ausência com data vencida aparece desligada (bloqueava salvar) e horário que passa da meia-noite
   (`viraNoite`, 18:00-02:00). Notas do cliente salvam ao voltar (`salvarNotasCliente`). Teste `t-negocio-chat.mjs` (partes 1, 2, 3; a 1 e a 2 não rodam juntas).
-- **ONDE PARAMOS (22/12/2026, leia primeiro):** PRs até o #351 mesclados; o seguinte (áudio, emojis, localização, perfil e Notas) espera ele mesclar. O APK da
+- **"Trocar foto" com opções (22/12/2026, PR depois do #351, sem regra nem função nova; só site):** print dele da galeria do Android. A galeria que
+  abre JÁ é a nativa e o app não consegue desenhar por cima dela (galeria própria exigiria a permissão ampla de fotos, que a Google Play
+  restringe: não fazer). Antes dela agora vem a gaveta "Foto de perfil": Ver · Tirar foto (só no toque) · Escolher da galeria · Remover, em
+  Configurações do Mensagens (`abrirOpcoesFoto`, `#cfgCameraFoto`) e no Perfil (Editar e lápis da foto grande, `#edCameraFoto`). O perfil público
+  grava antes da conta (recusado = nada muda pela metade). Teste `t-foto-opcoes.mjs`.
+- **5 varreduras do Mensagens (22/12/2026, mesmo PR #352, sem regra nem função nova; só site):** (1) `voltar.js` (todas as páginas): fecharam duas
+  janelas de uma vez e abriu outra (seleção + menu → Classificar) = o 1º voltar do celular não fazia nada; `abriu` agora desfaz os passos que sobram.
+  (2) **Sem internet o Firestore não dá erro: a busca vem VAZIA da cópia do aparelho.** A aba Negócios sumia e o Pix dizia "você ainda não tem";
+  `semResposta(snap)` (vazio + fromCache = não sei). Usar isso sempre que "vazio" mudar algo na tela ou for guardado. (3) Dois toques na mesma
+  opção de gaveta faziam a ação duas vezes (`umaVez`). (4) Bloquear/Restringir sem internet não respondiam (`semEsperar`; o bloqueio vale já no
+  aparelho). (5) Bloqueada ou solicitação não aceita: o ⋮ não oferece Pix, respostas rápidas nem avaliação (`semEscrever`). (6) Classificação feita
+  em outro aparelho aparece ao voltar para a tela (`relerClassificacao`, com a conferência de 10 min do negócio). Teste `t-varredura-chat.mjs` (1 a 4).
+- **ONDE PARAMOS (22/12/2026, leia primeiro):** PRs até o #351 e o #353 (áudio, emojis, localização, perfil e Notas) mesclados; o #352 (foto de perfil com opções + 5 varreduras do Mensagens) espera ele mesclar. O APK da
   15ª varredura (a ponte site–app) ainda não tem resultado de teste no celular. **Próximos itens nativos, um PR cada e varredura depois:** receber "Compartilhar" de outros apps (fotos/links → Diário ou
   Mensagens). **Depende dele:** segredos do TURN (`TURN_LIGADO`), registrar o app
   no App Check quando estiver na Play (`APP_CHECK_APP`), declarações dos serviços phoneCall/microfone/câmera/localização no Play Console e o teste no
