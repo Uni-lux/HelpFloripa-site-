@@ -58,7 +58,7 @@ Legenda: **(você)** = só o dono faz · **(eu)** = o Claude faz · **(juntos)**
 
 - [ ] **(você)** Auditoria de 21/12/2026 (8 partes), depois de mesclar o PR das correções: publicar as funções (planos,
       pagamento, corrida e App Check). Não há regra nova do Firestore.
-- [ ] **(eu)** Aba Chamadas: perdidas antigas contando como novas (já planejado).
+- [x] **(eu)** Aba Chamadas: perdidas antigas contando como novas (22/12/2026).
 
 ## Etapa 2 — Conferir o que está no ar (juntos, com duas contas)
 Antes da publicação só dava erro ou "falta publicar". Agora dá para conferir de verdade. Mandar o que falhar.
