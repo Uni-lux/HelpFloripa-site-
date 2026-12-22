@@ -1005,7 +1005,7 @@ export function ligar({ para, nome, foto, conv, tipo = "audio" }) {
         const r = await pluginNativa().ligar({ para, conv, tipo, nome: nome || "", foto: fotoSegura(foto) });
         marcarOcupado(false);
         if (r?.status === "erro") return resolver({ status: "erro", erro: "Não foi possível ligar agora." });
-        return resolver({ status: r?.status || "encerrada", duracaoSeg: Number(r?.duracaoSeg) || 0 });
+        return resolver({ status: r?.status || "encerrada", duracaoSeg: Number(r?.duracaoSeg) || 0, idNativa: r?.id || "" });
       } catch (e) {
         marcarOcupado(false);
         if (String(e?.message || e) === "ocupado") return resolver({ status: "erro", erro: "Você já está numa chamada." });
@@ -1156,6 +1156,18 @@ export function nativaPronta(uid) {
     .catch((e) => { console.warn("[Chamada] nativa", e?.message || e); try { sessionStorage.setItem("hf-nativa-falhou", String(Date.now() + 600000)); } catch {} return false; })
     .finally(() => { nativaPedido = null; });
   return nativaPedido;
+}
+// Cartão da ligação nativa que ficou sem escrever (a página que ligou fechou no meio): a página do Mensagens escreve.
+export function nativaCartaoFeito(id) { try { if (id) pluginNativa()?.feito?.({ id })?.catch?.(() => {}); } catch {} }
+export async function cartoesPendentesNativa(uid, escrever) {
+  const n = pluginNativa();
+  if (!n?.pendentes || !uid) return;
+  const { lista = [] } = await n.pendentes().catch(() => ({}));
+  for (const p of lista) {
+    // Só os desta conta e os que já tiveram tempo de ser escritos pela página que ligou.
+    if (!p?.id || !p.conv || (p.uid && p.uid !== uid) || Date.now() - (Number(p.em) || 0) < 15000) continue;
+    try { await escrever(p); await n.feito({ id: p.id }); } catch (e) { console.warn("[Chamada] cartão pendente", e?.message || e); }
+  }
 }
 export function sairNativa() { try { pluginNativa()?.sair?.()?.catch?.(() => {}); } catch {} nativaUid = ""; }
 // Pede a permissão do microfone (e da câmera) pelo site: o Android mostra o pedido para o app inteiro.

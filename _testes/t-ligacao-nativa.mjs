@@ -21,8 +21,10 @@ const appNativo = (disponivel) => {
         return { uid };
       },
       sair: async () => { window.__nat.sair++; },
-      ligar: async (o) => { window.__nat.ligar.push(o); await new Promise((r) => setTimeout(r, 600)); return { status: "encerrada", duracaoSeg: 12 }; },
-      recebida: async (o) => { window.__nat.recebida.push(o); }
+      ligar: async (o) => { window.__nat.ligar.push(o); await new Promise((r) => setTimeout(r, 600)); return { status: "encerrada", duracaoSeg: 12, id: "nat1" }; },
+      recebida: async (o) => { window.__nat.recebida.push(o); },
+      pendentes: async () => ({ lista: JSON.parse(sessionStorage.getItem("__natPend") || "[]") }),
+      feito: async ({ id }) => { window.__nat.feito = (window.__nat.feito || []).concat(id); sessionStorage.setItem("__natPend", JSON.stringify(JSON.parse(sessionStorage.getItem("__natPend") || "[]").filter((p) => p.id !== id))); }
     },
     HFNotif: { toque: async () => {}, limpar: async () => {}, conversa: async () => {}, sessao: async () => {}, estado: async () => ({ nativo: 2, telaCheia: true }), emLigacao: async () => ({ ok: true }), addListener: () => ({ remove() {} }) }
   } };
@@ -52,6 +54,17 @@ ok(!(await db.collection("chamadas").get()).docs.length, "o site não criou cham
 const cartao = await esperar(async () => (await db.collection(`conversas/${U.conv}/mensagens`).where("remetenteId", "==", U.ana).get()).docs
   .some((d) => d.get("cartao")?.tipo === "chamada" && (d.get("criadoEm")?.toMillis?.() || 0) >= antes - 2000), 10000);
 ok(cartao, "o cartão da ligação sai no chat quando a ligação nativa acaba");
+
+ok(await esperar(() => ana.evaluate(() => (window.__nat.feito || []).includes("nat1")), 5000), "depois do cartão escrito, avisa o app (não escreve de novo)");
+
+// 2b) Ligação que terminou com outra página aberta: o cartão pendente entra quando o Mensagens abre.
+await ana.evaluate((c) => sessionStorage.setItem("__natPend", JSON.stringify([{ id: "natVelha", conv: c, modo: "video", status: "encerrada", duracaoSeg: 75, em: Date.now() - 60000 }, { id: "natNova", conv: c, modo: "audio", status: "encerrada", duracaoSeg: 5, em: Date.now() }])), U.conv);
+await ana.reload();
+const pg2 = ana;
+const cartaoVelho = await esperar(async () => (await db.collection(`conversas/${U.conv}/mensagens`).where("remetenteId", "==", U.ana).get()).docs
+  .some((d) => d.get("cartao")?.tipo === "chamada" && d.get("cartao")?.modo === "video" && d.get("cartao")?.duracao === 75), 20000);
+ok(cartaoVelho, "o cartão da ligação que ficou pendente aparece no chat");
+ok(await pg2.evaluate(() => (window.__nat.feito || []).includes("natVelha") && !(window.__nat.feito || []).includes("natNova")), "e o recém-terminado espera a página que ligou escrever");
 
 // 3) Recebendo com o app aberto: a tela do celular (ChamadaActivity) toca no lugar da tela do site.
 await bru.waitForSelector("#btnLigar:not([hidden])", { timeout: 20000 });

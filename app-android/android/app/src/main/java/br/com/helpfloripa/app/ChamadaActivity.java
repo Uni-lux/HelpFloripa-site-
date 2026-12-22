@@ -69,6 +69,12 @@ public class ChamadaActivity extends Activity implements Choreographer.FrameCall
         a.runOnUiThread(a::sair);
     }
 
+    /** A tela desta ligação já está aberta (não toca de novo pela notificação). */
+    static boolean mostrando(String chamadaId) {
+        ChamadaActivity a = atual.get();
+        return a != null && !a.terminou && chamadaId != null && chamadaId.equals(a.id);
+    }
+
     static Intent intent(Context ctx, Map<String, String> d) {
         Intent i = new Intent(ctx, ChamadaActivity.class);
         i.setAction("hf.CHAMADA." + d.get("chamada"));

@@ -4029,6 +4029,14 @@ chat da equipe).
   minha imagem acima da gavetinha (`--hfl-rod`). "Suelane silenciou o microfone" nos dois prints: o código manda o estado
   certo; provável que ela tenha tocado em Silenciar (perguntar). Teste `t-ligacao-telas.mjs` (17; o toque da alça no
   Playwright não reproduz o bug do Android). PiP e a tela nativa não dá para testar aqui (sem Android).
+- **Revisão das ligações nativas (22/12/2026, PR depois do #321, sem regra nova; só APK novo + site):** (1) cartão da
+  ligação no chat quando a página que ligou fechou no meio: ChamadaNativaPlugin guarda o resultado (`pendentes`, prefs
+  `hf_lig_nativa`, 7 dias, ≤20) e a página do Mensagens escreve depois de 15 s (`cartoesPendentesNativa`/`nativaCartaoFeito`
+  em chamadas.js, `cartoesDeLigacoesNativas` em mensagens-app.js); o `Fim` do motor agora leva o id (antes `atual` já era
+  null). (2) Toque duplo: com a tela da ligação já aberta pela escuta do site, a notificação não toca de novo
+  (`ChamadaActivity.mostrando`) e a notificação que já tocava sai quando a tela abre. (3) Som: foco do áudio (música de
+  outros apps para), fone conectado/tirado no meio troca a saída sozinho (`AudioDeviceCallback`), Bluetooth no Android ≤ 11
+  pelo SCO. `t-ligacao-nativa` 17.
 **PARA O PRÓXIMO CHAT (20/12/2026, fim do chat):** PR #315 (teclado, "lida" verde, gravação de áudio) mesclado; PR #316
 (login "Help Floripa" + links para os atalhos do Google) aberto. **Próximo (uma coisa de cada vez, pedido dele): aba Chamadas**
 (mensagens-app.js). Causas: `renderizarChamadas` grava `gravarCfgCham({ visto: Date.now() })` a CADA desenho (tocar em

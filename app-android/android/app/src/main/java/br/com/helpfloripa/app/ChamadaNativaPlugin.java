@@ -54,12 +54,52 @@ public class ChamadaNativaPlugin extends Plugin {
         call.setKeepAlive(true);
         getBridge().saveCall(call);
         LigacaoNativa l = LigacaoNativa.ligar(getContext(), para, conv, call.getString("nome", ""), call.getString("foto", ""),
-            "video".equals(call.getString("tipo", "audio")), (status, seg) -> {
+            "video".equals(call.getString("tipo", "audio")), (lid, status, seg) -> {
                 JSObject r = new JSObject(); r.put("status", status); r.put("duracaoSeg", seg);
+                r.put("id", lid);
+                // O cartão da ligação no chat é escrito pela página que ligou. Se ela fechou no meio (a pessoa foi para
+                // outra página), fica guardado aqui e a próxima página do Mensagens escreve (pendentes / feito).
+                if (!"erro".equals(status) && !lid.isEmpty()) guardarPendente(lid, conv, call.getString("tipo", "audio"), status, seg);
                 call.resolve(r);
                 getBridge().releaseCall(call);
             });
         if (l == null) { getBridge().releaseCall(call); call.reject("indisponivel"); }
+    }
+
+    private static final String PREFS = "hf_lig_nativa";
+    private synchronized void guardarPendente(String id, String conv, String modo, String status, long seg) {
+        try {
+            android.content.SharedPreferences sp = getContext().getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE);
+            org.json.JSONArray a = new org.json.JSONArray(sp.getString("pendentes", "[]")), novo = new org.json.JSONArray();
+            long agora = System.currentTimeMillis();
+            for (int i = 0; i < a.length(); i++) { org.json.JSONObject o = a.getJSONObject(i); if (agora - o.optLong("em") < 7L * 86400000L && !id.equals(o.optString("id"))) novo.put(o); }
+            org.json.JSONObject o = new org.json.JSONObject();
+            o.put("id", id); o.put("conv", conv); o.put("modo", modo); o.put("status", status); o.put("duracaoSeg", seg); o.put("em", agora);
+            o.put("uid", LigacaoNativa.uid(getContext()));
+            novo.put(o);
+            while (novo.length() > 20) novo.remove(0);
+            sp.edit().putString("pendentes", novo.toString()).apply();
+        } catch (Exception ignored) {}
+    }
+
+    @PluginMethod
+    public void pendentes(PluginCall call) {
+        JSObject r = new JSObject();
+        try { r.put("lista", new com.getcapacitor.JSArray(getContext().getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).getString("pendentes", "[]"))); }
+        catch (Exception e) { r.put("lista", new com.getcapacitor.JSArray()); }
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public synchronized void feito(PluginCall call) {
+        String id = call.getString("id", "");
+        try {
+            android.content.SharedPreferences sp = getContext().getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE);
+            org.json.JSONArray a = new org.json.JSONArray(sp.getString("pendentes", "[]")), novo = new org.json.JSONArray();
+            for (int i = 0; i < a.length(); i++) if (!id.equals(a.getJSONObject(i).optString("id"))) novo.put(a.getJSONObject(i));
+            sp.edit().putString("pendentes", novo.toString()).apply();
+        } catch (Exception ignored) {}
+        call.resolve();
     }
 
     @PluginMethod
@@ -69,7 +109,11 @@ public class ChamadaNativaPlugin extends Plugin {
         if (LigacaoNativa.ocupado()) { LigacaoNativa.marcarOcupada(id); call.resolve(); return; }
         Map<String, String> d = new HashMap<>();
         for (String k : new String[]{"chamada", "de", "conversa", "modo", "nome", "foto"}) d.put(k, call.getString(k, ""));
-        d.put("tocar", "1"); // a tela toca sozinha (não veio pela notificação, que é quem toca com o app fechado)
+        // A tela toca sozinha (não veio pela notificação). Se a notificação dessa ligação já está tocando, ela some e a
+        // tela toca no lugar (antes as duas tocavam juntas).
+        if (ChamadaActivity.mostrando(id)) { call.resolve(); return; }
+        Notificador.tirar(getContext(), "chamada-" + id);
+        d.put("tocar", "1");
         try {
             getActivity().startActivity(ChamadaActivity.intent(getContext(), d));
             call.resolve();
