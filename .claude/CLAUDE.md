@@ -4087,6 +4087,12 @@ chat da equipe).
   voltar"), volta sozinha: nativo `LigacaoNativa.fundo()` no onStop/onStart, site `irParaFundo/voltarDoFundo` (só celular:
   app ou `pointer: coarse`; computador trocando de aba não pausa). Sair do app NÃO desliga a ligação (nativa e site: serviço
   em 1º plano; tirar dos recentes só encerra a do site). Teste `t-ligacao-pip.mjs` (20).
+- **APK de teste com a chave fixa (22/12/2026, PR depois do #328, sem regra nova):** relato dele ("pede para desinstalar
+  o outro"). O APK de teste (`tipo=teste`) era debug assinado com a chave provisória do computador da nuvem, diferente a cada
+  compilação. Agora o workflow `app-android.yml` decifra a chave da Play Store (`ANDROID_CHAVE_CIFRADA` + `KEYSTORE_SENHA`,
+  criada em 15/12 pelo "App Android: criar chave") também no teste e o `build.gradle` assina o debug com ela; sem os segredos
+  o teste sai com aviso (e o play falha, como antes). Desinstalar UMA última vez; depois atualiza por cima. O app baixado da
+  Play Store é reassinado pelo Google (Play App Signing): APK de teste e app da loja não atualizam um ao outro.
 **PARA O PRÓXIMO CHAT (20/12/2026, fim do chat):** PR #315 (teclado, "lida" verde, gravação de áudio) mesclado; PR #316
 (login "Help Floripa" + links para os atalhos do Google) aberto. **Próximo (uma coisa de cada vez, pedido dele): aba Chamadas**
 (mensagens-app.js). Causas: `renderizarChamadas` grava `gravarCfgCham({ visto: Date.now() })` a CADA desenho (tocar em
