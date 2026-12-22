@@ -133,7 +133,7 @@ async function limparAparelho() {
   ]), 3000);
   if (uid) try { localStorage.removeItem("hf-rascunhos-" + uid); localStorage.removeItem("hf-previa-oculta-" + uid); } catch {}
   // Antes de sair: este aparelho deixa de receber as notificações desta conta.
-  if (uid) await espera(import("./push.js?v=16").then((m) => m.largarAparelho(uid)), 3000);
+  if (uid) await espera(import("./push.js?v=17").then((m) => m.largarAparelho(uid)), 3000);
   const enviado = await espera(import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js").then((f) => f.waitForPendingWrites(window.firebaseDb)), 2500);
   if (enviado && navigator.onLine !== false) try { localStorage.setItem("hf-limpar-banco", "1"); } catch {}
 }

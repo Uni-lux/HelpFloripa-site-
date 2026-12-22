@@ -20,14 +20,29 @@ export function codigoPix({ chave, nome, cidade, valor, txid = "***", descricao 
   return corpo + crc16(corpo);
 }
 
+// Dígitos conferidos: CPF ou CNPJ com um número trocado não vira cartão.
+function cpfOk(d) {
+  if (!/^\d{11}$/.test(d) || /^(\d)\1+$/.test(d)) return false;
+  for (const n of [9, 10]) { let s = 0; for (let i = 0; i < n; i++) s += d[i] * (n + 1 - i); if (((s * 10) % 11) % 10 !== Number(d[n])) return false; }
+  return true;
+}
+function cnpjOk(d) {
+  if (!/^\d{14}$/.test(d) || /^(\d)\1+$/.test(d)) return false;
+  for (const n of [12, 13]) { let s = 0, w = n - 7; for (let i = 0; i < n; i++) { s += d[i] * w; w = w === 2 ? 9 : w - 1; } const r = s % 11; if ((r < 2 ? 0 : 11 - r) !== Number(d[n])) return false; }
+  return true;
+}
 // Tipo da chave Pix (e a chave no formato que o banco aceita). Devolve null se não parece chave.
+// 11 números sem pontuação podem ser CPF ou celular: valendo como CPF, é CPF (antes, CPF com 9 no 3º número virava
+// celular) e `outra` traz o celular, para a tela oferecer a troca.
 export function tipoChavePix(bruta) {
   const s = String(bruta || "").trim();
   const dig = s.replace(/\D/g, "");
   if (/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s)) return { tipo: "E-mail", chave: s.toLowerCase() };
   if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s)) return { tipo: "Chave aleatória", chave: s.toLowerCase() };
-  if (/^\+?55\d{10,11}$/.test(s.replace(/[\s()-]/g, "")) || (/^\(?\d{2}\)?\s?9?\d{4}-?\d{4}$/.test(s) && dig.length >= 10 && dig.length <= 11)) return { tipo: "Celular", chave: "+55" + dig.replace(/^55(?=\d{10,11}$)/, "") };
-  if (dig.length === 11 && /^[\d.\-\s]+$/.test(s)) return { tipo: "CPF", chave: dig };
-  if (dig.length === 14 && /^[\d.\-/\s]+$/.test(s)) return { tipo: "CNPJ", chave: dig };
+  if (/^\d{11}$/.test(s) && cpfOk(s)) return { tipo: "CPF", chave: s, ...(/^[1-9][1-9]9/.test(s) ? { outra: { tipo: "Celular", chave: "+55" + s } } : {}) };
+  // Celular: o DDD não tem zero (07997370077 é CPF digitado errado, não um telefone).
+  if (/^[1-9]{2}/.test(dig.replace(/^55(?=\d{10,11}$)/, "")) && (/^\+?55\d{10,11}$/.test(s.replace(/[\s()-]/g, "")) || (/^\(?\d{2}\)?\s?9?\d{4}-?\d{4}$/.test(s) && dig.length >= 10 && dig.length <= 11))) return { tipo: "Celular", chave: "+55" + dig.replace(/^55(?=\d{10,11}$)/, "") };
+  if (cpfOk(dig) && /^[\d.\-\s]+$/.test(s)) return { tipo: "CPF", chave: dig };
+  if (cnpjOk(dig) && /^[\d.\-/\s]+$/.test(s)) return { tipo: "CNPJ", chave: dig };
   return null;
 }

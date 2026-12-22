@@ -15,7 +15,7 @@
 // Preços, nível, selo e leitura do plano ficam no planos-base.js (as páginas que só mostram o selo não baixam este arquivo).
 import { PIX, PAGAMENTO, PLANOS, ORDEM_PLANOS, PRECO_MIN, PERIODOS, descontoDe, valorPeriodo, DIAS_TESTE, DIAS_BONUS, BENEFICIOS, DESTAQUES_PLANO, nivelPlano, ehPago, ehPro, nomePlano, emTeste, diasRestantes, textoFalta, reais, creditoDias, lerPlano, esquecerPlano, seloPlano, seloPro, emTolerancia, fimComTolerancia, NOMES_PERFIL, TIPOS_PERFIL, LIMITES_GRATIS, BAIXA_RENDA, precoBaixaRenda } from "./planos-base.js?v=17";
 export { PIX, PAGAMENTO, PLANOS, ORDEM_PLANOS, PRECO_MIN, PERIODOS, descontoDe, valorPeriodo, DIAS_TESTE, DIAS_BONUS, BENEFICIOS, nivelPlano, ehPago, ehPro, nomePlano, emTeste, diasRestantes, textoFalta, reais, creditoDias, lerPlano, esquecerPlano, seloPlano, seloPro, emTolerancia, fimComTolerancia, negocioPausado, NOMES_PERFIL, TIPOS_PERFIL, perfisDoPlano, mostraSelo } from "./planos-base.js?v=17";
-import { codigoPix as codigoPixBase } from "./pix.js?v=1";
+import { codigoPix as codigoPixBase } from "./pix.js?v=2";
 import { chamarFuncao } from "./funcoes.js?v=9";
 // Pedidos e negociações passam pelo servidor (função "planos"): o preço e as datas são conferidos lá.
 const acaoPlanos = (acao, dados) => chamarFuncao("planos", acao, dados);
@@ -655,7 +655,7 @@ export async function abrirPlanos(op) {
         // O arquivo anexado é do documento escolhido antes: trocar o tipo tira o arquivo (senão o painel mostraria
         // um nome de documento e um arquivo de outro).
         if (anexo) {
-          const { confirmarHF } = await import("./confirmar.js?v=13");
+          const { confirmarHF } = await import("./confirmar.js?v=14");
           const atual = nomeDocRenda(anexo.doc || docEscolhido);
           const ok = await confirmarHF({ titulo: "Trocar o documento?", texto: "O arquivo que você anexou sai. Depois é só anexar o novo.", troca: { de: atual, para: rot, rotDe: "Atual", rotPara: "Novo" }, ok: "Trocar documento", cancelar: `Manter ${atual}`, cor: "normal", icone: "alerta" });
           if (!ok) return;

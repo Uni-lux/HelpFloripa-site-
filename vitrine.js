@@ -7,14 +7,15 @@
 // Links diretos: pagina.html?negocio=ID  ·  imoveis.html?anuncio=ID
 // =====================================================
 
-import { confirmarHF } from "./confirmar.js?v=13";
+import { valorBR } from "./valor-br.js?v=1"; // vírgula ou ponto nos centavos
+import { confirmarHF } from "./confirmar.js?v=14";
 import { respostaDoPerfil } from "./servidor.js?v=8";
 import { relogioDe } from "./fuso.js?v=1";
 import { garantirConversa } from "./conversa-acesso.js?v=2";
 import { buscarNoServidor } from "./busca.js?v=1";
 import { fotoSegura, conferirEmail, emailPendente, mostrarAvisoEmail, MSG_EMAIL } from "./seguranca.js?v=8";
 import { estrelas, pintarEstrelas, lerResumo, lerResumos, abrirDetalhamento, media, avaliarNegocio } from "./avaliacoes.js?v=31";
-import { abrirQueixa } from "./queixas.js?v=37";
+import { abrirQueixa } from "./queixas.js?v=38";
 import { docComValidade, docsComValidade, docsPorIds, esquecer } from "./leituras.js?v=6";
 import { anelNegocio, esquecerFlashesNegocio } from "./flash-negocio.js?v=27";
 import { ligarPuxar } from "./puxar-atualizar.js?v=11";
@@ -561,7 +562,7 @@ function abrirPedido(n, opcoes, aoMudar) {
       const tr = document.createElement("input");
       tr.className = "vd-input"; tr.inputMode = "decimal"; tr.placeholder = "Ex.: 100 (deixe vazio se não precisa)";
       tr.value = estado.troco ? String(estado.troco) : "";
-      tr.addEventListener("input", () => { const v = Number(tr.value.replace(",", ".")); estado.troco = v > 0 ? v : null; });
+      tr.addEventListener("input", () => { const v = valorBR(tr.value); estado.troco = v > 0 ? v : null; });
       ct.appendChild(campoVd("Troco para quanto?", tr));
     }
 
@@ -1541,7 +1542,7 @@ export function abrirDetalhe(n, opcoes = {}) {
     // Golpe ou perfil falso não precisa de conversa: vai para a equipe analisar.
     const bD = el("button", "vd-denunciar", "Denunciar golpe ou perfil falso"); bD.type = "button";
     bD.addEventListener("click", async () => {
-      const { abrirDenuncia } = await import("./denuncias.js?v=13");
+      const { abrirDenuncia } = await import("./denuncias.js?v=14");
       abrirDenuncia({ fb: fbx, eu: euX, tipo: "negocio", alvoId: n.donoId, itemId: idNegocio(n), trecho: [n.nome, n.descricao].filter(Boolean).join(" · "), nomeAlvo: n.nome || "", podeBloquear: false });
     });
     conf.append(bA, bR, el("small", null, "Só avalia ou reclama quem conversou com o negócio pelo chat."), bD);

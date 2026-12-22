@@ -7,16 +7,17 @@
 // Parâmetros: ?modo=entrega|corrida, ?id=PEDIDO (acompanhar), ?para=UID (quem recebe, do Mensagens),
 // ?conversa=ID, ?entregador=UID (chamar uma pessoa específica).
 // =====================================================
-import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem } from "./rede.js?v=218";
-import { confirmarHF } from "./confirmar.js?v=13";
-import { ligar } from "./chamadas.js?v=35";
+import { copiarTexto } from "./copiar.js?v=1";
+import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem } from "./rede.js?v=219";
+import { confirmarHF } from "./confirmar.js?v=14";
+import { ligar } from "./chamadas.js?v=36";
 import { criarMapa, buscarRota, buscarEndereco, enderecoDoPonto } from "./mapa-vivo.js?v=2";
 import {
   SERVICOS, VEICULOS, MODALIDADES, TAMANHOS, PAGAMENTOS, ATIVAS, NOMES_ETAPA, ELOGIOS, MOTIVOS_CANCELAR, RAIOS, VALOR_MIN, VALOR_MAX,
   modalidadesDe, modalidadesDoVeiculo, textoStatus, passo, pinEm, expirada, faixaValor, valorSugerido, minutosAte, distanciaKm, kmPelaRua,
   geohash, vizinhos, gerarPin, noBrasil, reais, textoKm, textoMin, formatarPlaca
 } from "./corridas-base.js?v=1";
-import { h, ic, icExtra, veicIcone, botao, ms, hora, dataCurta, textoVeiculo, avatar, avisarSom, lerGps, garantirConversa, irPara, abrirTela, aproximar, pontoExato, lerEnderecos, comEnderecos, acaoCorrida } from "./entregas-comum.js?v=23";
+import { h, ic, icExtra, veicIcone, botao, ms, hora, dataCurta, textoVeiculo, avatar, avisarSom, lerGps, garantirConversa, irPara, abrirTela, aproximar, pontoExato, lerEnderecos, comEnderecos, acaoCorrida } from "./entregas-comum.js?v=24";
 import { EM_BREVE, pararComEmBreve } from "./em-breve.js?v=4";
 if (EM_BREVE.corridas) await pararComEmBreve("Entregas e corridas", "Pedir corrida e enviar entregas pelo Help Floripa chega na próxima atualização.");
 
@@ -541,8 +542,8 @@ function blocoConvidar(nome) {
   const c = h("button", "ent-acao"); c.type = "button"; c.append(ic("compartilhar"), document.createTextNode("Enviar convite"));
   c.addEventListener("click", async () => {
     const t = textoConvite(nome);
-    try { if (navigator.share) { await navigator.share({ title: "Help Floripa", text: t }); return; } } catch { return; }
-    navigator.clipboard?.writeText(t).then(() => toast("Convite copiado"), () => toast(t));
+    try { if (navigator.share) { await navigator.share({ title: "Help Floripa", text: t }); return; } } catch (e) { if (e?.name === "AbortError") return; }
+    toast(await copiarTexto(t) ? "Convite copiado" : "Não foi possível copiar. Use o botão WhatsApp.");
   });
   acoes.append(w, c);
   const caixa = h("div"); caixa.append(box, acoes);

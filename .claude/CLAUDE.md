@@ -4329,8 +4329,21 @@ chat da equipe).
   (`state.cfgPag`). Notificações: chave do push (push.js) e, só no app, ajustes do Android (`HFNotif.ajusteNotif({canal})`, tela cheia,
   janelinha; app antigo mostra só o que sabe). "Mostrar o texto na notificação" agora vale com o app/site fechado (`HFNotif.texto`,
   sw.js cache `hf-pref-1`). `configuracoes.html#notificacoes` abre a folha das categorias. Teste `t-config-mensagens.mjs` (partes 1–4).
-- **ONDE PARAMOS (22/12/2026, leia primeiro):** PRs até o #345 mesclados; o da 15ª varredura (a ponte entre o site e o app) espera ele
-  mesclar e testar com o APK novo. **Próximos itens nativos, um PR cada e varredura depois:** 1) receber "Compartilhar" de outros apps (fotos/links → Diário ou
+- **Varredura dos envios do chat e das Configurações do Mensagens (22/12/2026, PR depois do #345, sem regra nem função nova; só site):**
+  (1) **Pix "50.00" virava R$ 5.000,00** (o teclado de números de muitos Androids só tem ponto): `valor-br.js` `valorBR(texto)` (NaN = não é
+  valor; quem chama avisa) é o ÚNICO jeito de ler dinheiro digitado; usado no Pix, presentes, troco, rateio da Comunidade e no painel (texto
+  ilegível virava 0 = plano de graça na hora). (2) `pix.js`: CPF e CNPJ com dígitos conferidos; CPF com 9 no 3º número era lido como celular.
+  (3) **Cartão de localização no polo (lat −90) travava o chat e o Flash de quem recebia** (laço sem fim no mapa): latitude presa em ±85;
+  `linhaSegura` = mensagem que não dá para desenhar vira aviso, sem derrubar a conversa. (4) Cartões (Pix, local, endereço) vão para a conversa
+  em que foram abertos e, sem internet, a janela fecha e eles esperam na conversa (`semPrender`). (5) Localização: fechar antes de o mapa
+  carregar deixava o GPS ligado; ao vivo cujo cartão não foi = para de compartilhar. (6) Avaliação pelo menu ⋮: uma por negócio a cada 24 h; só
+  com negócio no ar. (7) Anexar: só meus negócios no ar e não pausados; "Fazer pedido" só se a pessoa tem negócio. (8) Vídeo do chat com
+  andamento de verdade e motivo do erro (`subirVideo`/`erroVideo`). (9) `copiar.js` `copiarTexto` (com reserva sem a área de transferência).
+  (10) Configurações: Arquivadas/Restritas/Solicitações vindo da aba Chamadas não mostravam nada; voltar do Suporte cai nas Configurações;
+  "Restaurar padrões" ligava de novo o "digitando" e o texto da notificação; respostas rápidas por conta (`hf-chat-respostas-<uid>`).
+  Não existe envio de PDF/documento no chat (pede regra nova no Firestore e no Storage). Teste `t-chat-envios.mjs` (partes 1 a 4).
+- **ONDE PARAMOS (22/12/2026, leia primeiro):** PRs até o #346 mesclados; o da 15ª varredura (a ponte entre o site e o app)
+  espera ele mesclar e testar com o APK novo. **Próximos itens nativos, um PR cada e varredura depois:** 1) receber "Compartilhar" de outros apps (fotos/links → Diário ou
   Mensagens); 2) gravar áudio do chat sem cortar quando a tela apaga. **Depende dele:** segredos do TURN (`TURN_LIGADO`), registrar o app
   no App Check quando estiver na Play (`APP_CHECK_APP`), declarações dos serviços phoneCall/microfone/câmera no Play Console e o teste no
   celular (ainda sem resultado das ligações dos PRs #339 a #341 nem do seletor de fotos). As notas de 20/12 abaixo são mais antigas.
