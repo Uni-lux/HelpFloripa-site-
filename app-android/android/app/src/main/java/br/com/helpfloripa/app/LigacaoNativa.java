@@ -543,8 +543,8 @@ public final class LigacaoNativa {
     void refazerSom() { if (!terminou) { rotaDoSom(); proximidade(); avisar(); } }
     void alternarCamera() {
         if (trilhaVideo == null) return;
-        cam = !cam; trilhaVideo.setEnabled(cam && !noFundo);
-        try { if (cam && !noFundo) camera.startCapture(1280, 720, 30); else camera.stopCapture(); } catch (Exception ignored) {}
+        cam = !cam; trilhaVideo.setEnabled(cam && !noFundo && !espera);
+        try { if (cam && !noFundo && !espera) camera.startCapture(1280, 720, 30); else camera.stopCapture(); } catch (Exception ignored) {}
         enviarEstado(); proximidade(); avisar();
     }
     void virarCamera() {
@@ -623,6 +623,8 @@ public final class LigacaoNativa {
                 else am.abandonAudioFocus(null);
                 foco = null;
             } catch (Exception ignored) {}
+            // Acabou em espera: o som e o modo são da ligação do chip agora; não mexe neles.
+            if (espera) return;
             try { if (Build.VERSION.SDK_INT >= 31) am.clearCommunicationDevice(); else { am.setSpeakerphoneOn(false); am.stopBluetoothSco(); am.setBluetoothScoOn(false); } } catch (Exception ignored) {}
             am.setMode(audioModoAntes == AudioManager.MODE_IN_COMMUNICATION ? AudioManager.MODE_NORMAL : audioModoAntes);
         }
@@ -630,6 +632,8 @@ public final class LigacaoNativa {
     /** Fone (Bluetooth ou com fio) tem preferência; senão alto-falante ou o telefone do ouvido. */
     String saida = "fone";
     private void rotaDoSom() {
+        // Em espera, o som é da ligação do chip: mexer no alto-falante aqui mudaria a ligação dela (volta ao sair da espera).
+        if (espera) return;
         // Com a ligação ativa no sistema do celular, a saída vai pelo sistema (Telefonia); se não der, pelo AudioManager.
         String pelo = Telefonia.rota(id, alto);
         if (pelo != null) { saida = pelo; somPedidoEm = SystemClock.elapsedRealtime(); return; }

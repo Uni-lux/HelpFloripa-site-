@@ -4137,6 +4137,11 @@ chat da equipe).
   abria outra tela por cima (singleTop ignorava o "atenderJa"): `ChamadaActivity.atenderAgora(id)`; sem a ligação nativa a
   notificação continua tocando até a tela abrir (se o Android barrar a tela no fundo, ainda dá para atender por ela).
   (3) Aviso repetido/atrasado de uma ligação que já acabou neste aparelho (`Telefonia.acabadas`, 2 min) não toca de novo.
+- **4ª varredura da ligação no sistema do celular (22/12/2026, PR depois do #332, só APK novo):** com a nossa ligação EM
+  ESPERA por causa de uma ligação do chip: a reconexão (troca de rede) não põe mais a nossa como ativa no sistema (tomava a
+  vez da ligação do chip; `Conexao.ativar` ignora STATE_HOLDING), alto-falante/fone conectado não mexem no som (`rotaDoSom`
+  sai com `espera`; vale ao voltar), ligar a câmera não liga a captura e acabar a ligação em espera não desfaz o modo/saída
+  do som da ligação do chip (`audioLigacao(false)`).
 **PARA O PRÓXIMO CHAT (20/12/2026, fim do chat):** PR #315 (teclado, "lida" verde, gravação de áudio) mesclado; PR #316
 (login "Help Floripa" + links para os atalhos do Google) aberto. **Próximo (uma coisa de cada vez, pedido dele): aba Chamadas**
 (mensagens-app.js). Causas: `renderizarChamadas` grava `gravarCfgCham({ visto: Date.now() })` a CADA desenho (tocar em
