@@ -16,7 +16,7 @@ import {
   fotosDoPost, urlSegura, lerResumosEstrelas, escolherLocal as escolherLugar, CORES_FIG, temaFig, comMencoes, uidsMencionados,
   responderNoChat, cartaoRespostaCaixa, fecharFolha, ajudaPublico, votosDaEnquete
 , proteger, ehProtegido
-} from "./rede.js?v=229";
+} from "./rede.js?v=230";
 import { FILTROS, semFiltro, aplicarFiltro, imagemFiltrada, FiltroGL } from "./filtros-foto.js?v=3";
 import { lerPlano, nivelPlano } from "./planos-base.js?v=17";
 import { combinaPublico, leitorDe, temPublico, resumoPublico, publicoParaGravar } from "./publico-alvo.js?v=1";
@@ -769,6 +769,12 @@ let depoisDePublicar = null;
 export function novoFlash(aoPublicar) { depoisDePublicar = aoPublicar || null; abrirCriador(); }
 // Vídeo escolhido em outro lugar (ex.: vídeo de mais de 1 minuto no Diário): abre o criador já com ele, em partes.
 export function novoFlashComVideo(arq) { depoisDePublicar = null; abrirCriador({ videoArq: arq }); }
+// Fotos ou vídeo vindos do "Compartilhar" de outro app (feed.js ?recebido=): as fotos viram um flash cada; o texto, legenda.
+export function novoFlashComArquivos(arquivos, texto = "") {
+  depoisDePublicar = null;
+  const fotos = arquivos.filter((a) => !ehVideo(a));
+  abrirCriador({ recebidos: fotos.length ? arquivos : arquivos.slice(0, 1), textoRecebido: texto });
+}
 
 // Perfil: anel em volta da foto quando a pessoa tem flash ativo (tocar abre).
 export async function anelNoPerfil(avatar, uid) {
@@ -1158,7 +1164,7 @@ async function abrirRascunhos(aoAbrir, aoMudar = null) {
   pintarL();
 }
 
-function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTexto = "", figuras = [], rascunho = null, videoArq = null } = {}) {
+function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTexto = "", figuras = [], rascunho = null, videoArq = null, recebidos = null, textoRecebido = "" } = {}) {
   const soltarZoom = travarZoom();
   setTimeout(tirarCapa, 120); // a tela preta do feed.html (?repostar= / ?novoFlash=) sai quando o criador já está por cima
   const fundo = el("div", "flash-criar"); fundo.addEventListener("contextmenu", (e) => { if (!e.target.closest("input, textarea")) e.preventDefault(); }); fundo.setAttribute("role", "dialog"); fundo.setAttribute("aria-modal", "true"); fundo.setAttribute("aria-label", "Novo flash");
@@ -3810,6 +3816,13 @@ function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTex
   // Câmera já liberada antes: abre direto nela (como Instagram e TikTok). Sem permissão: fica a escolha Câmera/Galeria.
   // Câmera direto: enquanto ela liga, o cartão fica escuro com "Abrindo a câmera" (antes aparecia por 1 s a tela de
   // escolher Câmera/Galeria e só depois a câmera).
+  if (recebidos?.length) {
+    (recebidos.length > 1 ? usarVarias(recebidos, false) : usarArquivo(recebidos[0])).then(() => {
+      const t = textoRecebido.replace(/\s+/g, " ").trim();
+      if (t && !legenda.value) { legenda.value = t.slice(0, legenda.maxLength > 0 ? legenda.maxLength : 200); legenda.dispatchEvent(new Event("input")); }
+    });
+    return;
+  }
   if (videoArq) { usarArquivo(videoArq); return; } // veio com o vídeo pronto (Diário: vídeo de mais de 1 minuto)
   const semCamera = () => { palco.classList.remove("abrindo-cam"); };
   if (configFlash().cameraDireto && modo === "foto" && !foto && !video && navigator.mediaDevices?.getUserMedia) {

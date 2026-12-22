@@ -64,6 +64,29 @@
             android:taskAffinity=""
             android:excludeFromRecents="true"
             android:noHistory="true" />
+        <!-- "Compartilhar" de outros apps (CompartilharActivity): fotos, vídeos, textos e links → Diário, Flash ou conversa. -->
+        <activity
+            android:name=".CompartilharActivity"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode|density"
+            android:taskAffinity=""
+            android:excludeFromRecents="true">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="video/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="video/*" />
+            </intent-filter>
+        </activity>
         <!-- Ligação recebida em tela cheia, desenhada pelo próprio app (ChamadaActivity, 20/12/2026). -->
         <activity
             android:name=".ChamadaActivity"

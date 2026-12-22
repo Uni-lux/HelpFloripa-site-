@@ -8,7 +8,7 @@ let falhas = 0; const ok = (c, t) => { console.log(c ? "  ✔" : "  ✘", t); if
 const R = new URL("..", import.meta.url).pathname;
 const ler = (f) => readFileSync(R + f, "utf8");
 const PUB = ["index.html", "login.html", "cadastre-se.html", "recuperar-senha.html", "ajuda.html", "sobre.html", "contato.html", "clientes.html", "profissionais.html", "socios-parcerias.html", "seguranca.html", "diretrizes.html", "como-ordenamos.html", "termos.html", "privacidade.html"];
-const PRIV = ["admin.html", "configuracoes.html", "conta.html", "feed.html", "mensagens.html", "mural.html", "negocios.html", "notificacoes.html", "social.html", "suporte.html", "usuarios.html", "rede.html", "verificar-email.html", "offline.html", "link.html", "404.html"];
+const PRIV = ["admin.html", "configuracoes.html", "conta.html", "feed.html", "mensagens.html", "mural.html", "negocios.html", "notificacoes.html", "compartilhar.html", "social.html", "suporte.html", "usuarios.html", "rede.html", "verificar-email.html", "offline.html", "link.html", "404.html"];
 const titulos = new Set();
 for (const f of PUB) {
   const s = ler(f);

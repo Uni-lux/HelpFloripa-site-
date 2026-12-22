@@ -4451,9 +4451,21 @@ chat da equipe).
   MESMO envio da mensagem (`resumoComMensagem`; editar a última só corrige o texto). O site antigo vale até **06/01/2027** (`ritmoAntigoVale`), depois fecha sozinho; `horaCerta` precisa
   estar publicada com o ritmo.js novo antes disso. Testes: `HF_ESTRITO=1 node testes-regras.mjs` = depois da data (rodar os dois modos, nas duas versões); `t-limite-diario.mjs`.
   **Próximos:** item 4 (ligações) e, pedido dele, a lista do Help "perto de você" pelo servidor (item 9 da `REGRAS-PENDENTES.md`).
-- **ONDE PARAMOS (22/12/2026, leia primeiro):** PRs até o #357 mesclados; o #358 (solicitação só com mensagem) espera ele mesclar e publicar as regras. O APK da
-  15ª varredura (a ponte site–app) ainda não tem resultado de teste no celular. **Próximos itens nativos, um PR cada e varredura depois:** receber "Compartilhar" de outros apps (fotos/links → Diário ou
-  Mensagens). **Depende dele:** segredos do TURN (`TURN_LIGADO`), registrar o app
+- **Receber o "Compartilhar" de outros apps (22/12/2026, PR depois do #359, sem regra nem função nova; APK novo + site):** último item nativo da lista.
+  Galeria, navegador, YouTube → Compartilhar → Help Floripa. `CompartilharActivity.java` (cartão "Preparando…" com Cancelar) copia tudo antes de fechar (a
+  permissão do outro app acaba com a tela) para `cacheDir/recebido/<id>` (`Recebido.java`: até 10 itens, vídeo 200 MB, texto 4.000; HEIC/RAW → JPEG;
+  miniaturas) e abre `compartilhar.html?id=`: Conversas recentes (lista guardada no aparelho, sem leitura) · Enviar em uma conversa · Publicar no Diário ·
+  Novo flash. A página escolhida recebe `?recebido=ID` e lê em pedaços pelo plugin `Recebido` (`recebido.js`; apaga a cópia depois de ler). **Nada sai sem a
+  pessoa enviar.** Só `content://` de OUTRO app (`Recebido.aceita`: um app mal-intencionado poderia apontar para um arquivo nosso). Mensagens: `anexo.lista`
+  (vários arquivos numa barrinha só, na ordem, "Tentar de novo" sem repetir), `faixaRecebido` "Enviar 3 fotos para quem?"; voltou da conversa sem enviar =
+  continua esperando a escolha e não vira rascunho. Diário: `abrirCompositorCom` (publicação não terminada → pergunta; a de antes vai para os Rascunhos).
+  Sem estar entrado: passa pelo login e volta (as cópias só saem numa saída de conta de verdade, `HFNotifPlugin.sessao`). Em ligação feita pela página: avisa e
+  não abre (encerraria a ligação). PDF não entra (o chat não envia documento). Fora: sugerir pessoas direto na folha do Android. Testes `t-compartilhar.mjs`
+  (partes; as de vídeo com STORAGE=1) e `RecebidoTest.java`. Não testado num celular.
+  Compilar aqui: o repo.maven.apache.org responde 429; usar o espelho do Google em `~/.gradle/init.d` (`maven-central.storage-download.googleapis.com/maven2/`).
+- **ONDE PARAMOS (22/12/2026, leia primeiro):** PRs até o #359 mesclados e #361 (as regras dos #358 e #359 foram publicadas em 22/12; o #360 espera ele mesclar e publicar). O APK da
+  15ª varredura (a ponte site–app) e o do "Compartilhar" ainda não têm resultado de teste no celular. **Itens nativos combinados: todos programados.** Ideias ainda não
+  combinadas: links do site abrindo no app, digital/rosto, widget, iPhone. **Depende dele:** segredos do TURN (`TURN_LIGADO`), registrar o app
   no App Check quando estiver na Play (`APP_CHECK_APP`), declarações dos serviços phoneCall/microfone/câmera/localização no Play Console e o teste no
   celular (ainda sem resultado das ligações dos PRs #339 a #341 nem do seletor de fotos). As notas de 20/12 abaixo são mais antigas.
 **PARA O PRÓXIMO CHAT (20/12/2026, fim do chat):** PR #315 (teclado, "lida" verde, gravação de áudio) mesclado; PR #316
