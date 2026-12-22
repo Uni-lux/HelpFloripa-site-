@@ -119,12 +119,13 @@ public final class Notificador {
                 c = (HttpURLConnection) new URL(url).openConnection();
                 c.setConnectTimeout(4000);
                 c.setReadTimeout(4000);
-                try (InputStream in = c.getInputStream()) {
-                    BitmapFactory.Options o = new BitmapFactory.Options();
-                    o.inSampleSize = 2;
-                    b = BitmapFactory.decodeStream(in, null, o);
+                try (InputStream in = c.getInputStream(); java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream()) {
+                    byte[] buf = new byte[16384];
+                    int n;
+                    while ((n = in.read(buf)) > 0 && o.size() <= 6 * 1024 * 1024) o.write(buf, 0, n);
+                    if (o.size() <= 6 * 1024 * 1024) b = decodificar(o.toByteArray());
                 }
-            } catch (Exception ignored) {
+            } catch (Exception | OutOfMemoryError ignored) {
             } finally { if (c != null) c.disconnect(); }
         }
         if (b == null) return iniciais(nome);
@@ -135,6 +136,28 @@ public final class Notificador {
             if (f != null) { f.getParentFile().mkdirs(); try (java.io.FileOutputStream o = new java.io.FileOutputStream(f)) { r.compress(Bitmap.CompressFormat.PNG, 100, o); } }
         } catch (Exception ignored) {}
         return r;
+    }
+
+    /**
+     * Foto de perfil já reduzida para o tamanho usado (256). Olha as medidas ANTES de abrir: uma foto enorme de propósito
+     * (leve no arquivo, gigante na memória) fechava o app de quem recebia a mensagem ou a ligação.
+     */
+    private static Bitmap decodificar(byte[] dados) {
+        BitmapFactory.Options m = new BitmapFactory.Options();
+        m.inJustDecodeBounds = true;
+        BitmapFactory.decodeByteArray(dados, 0, dados.length, m);
+        int passo = reducao(m.outWidth, m.outHeight);
+        if (passo == 0) return null;
+        BitmapFactory.Options o = new BitmapFactory.Options();
+        o.inSampleSize = passo;
+        return BitmapFactory.decodeByteArray(dados, 0, dados.length, o);
+    }
+    /** Quanto reduzir ao abrir (1, 2, 4...); 0 = não abre (sem medida ou grande demais). */
+    static int reducao(int larg, int alt) {
+        if (larg <= 0 || alt <= 0 || (long) larg * alt > 60_000_000L) return 0;
+        int passo = 1;
+        while (Math.min(larg, alt) / (passo * 2) >= 256) passo *= 2;
+        return passo;
     }
 
     static Bitmap redonda(Bitmap src) {

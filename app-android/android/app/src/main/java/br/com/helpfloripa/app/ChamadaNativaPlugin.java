@@ -159,8 +159,7 @@ public class ChamadaNativaPlugin extends Plugin {
         // App no fundo (a página continua viva e viu a ligação): o Android não deixa abrir tela daqui. Antes a notificação
         // que tocava era tirada e a tela não abria: a ligação ficava muda e sem como atender. Garante que algo toque.
         if (!MainActivity.naFrente) {
-            boolean tocando = Telefonia.temConexao(id) || Telefonia.esperando.containsKey(id) || Notificador.ativa(getContext(), "chamada-" + id);
-            if (!tocando && !Telefonia.recebida(getContext(), d)) { try { Notificador.chamada(getContext(), d); } catch (Exception ignored) {} }
+            if (!Telefonia.jaTocando(getContext(), id) && !Telefonia.recebida(getContext(), d)) { try { Notificador.chamada(getContext(), d); } catch (Exception ignored) {} }
             call.resolve(); return;
         }
         Notificador.tirar(getContext(), "chamada-" + id);

@@ -165,6 +165,10 @@ final class Telefonia {
             l.emEspera(false); l.refazerSom();
         });
     }
+    /** Esta ligação já está tocando neste celular (no sistema ou pela notificação): um 2º aviso dela não recomeça o toque. */
+    static boolean jaTocando(Context c, String id) {
+        return id != null && (conexoes.containsKey(id) || esperando.containsKey(id) || Notificador.ativa(c, "chamada-" + id));
+    }
     static boolean temConexao(String id) { return id != null && conexoes.containsKey(id); }
     static boolean tocando(String id) {
         ConexaoServico.Conexao x = id == null ? null : conexoes.get(id);

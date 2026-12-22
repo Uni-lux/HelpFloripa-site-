@@ -42,7 +42,8 @@ public class HFMensageiro extends MessagingService {
                     if (LigacaoServico.ligado()) break;
                     // A tela de chamada do app já está tocando (veio pela escuta do site): nada de 2º toque.
                     // Pelo sistema do celular (Telefonia: fone/carro atendem, ligação do chip põe em espera); sem ele, como antes.
-                    if (!MainActivity.naFrente && !ChamadaActivity.mostrando(d.get("chamada")) && !Telefonia.recebida(this, d)) Notificador.chamada(this, d);
+                    // A página no fundo pode ter visto a ligação antes deste aviso: já tocando, não recomeça o toque.
+                    if (!MainActivity.naFrente && !Telefonia.jaTocando(this, d.get("chamada")) && !ChamadaActivity.mostrando(d.get("chamada")) && !Telefonia.recebida(this, d)) Notificador.chamada(this, d);
                     break;
                 case "chamada_fim":
                     Notificador.fimDaChamada(this, d);

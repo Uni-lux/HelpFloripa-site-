@@ -4291,6 +4291,14 @@ chat da equipe).
   anterior (evento `cancel`). `androidx.activity` declarada no build.gradle (sem isso compila contra uma versão velha). Testes
   `t-escolha-midia.mjs` (partes diario | flash | chat | antigo | navegador, dá para rodar juntas) e `EscolhaMidiaTest.java`
   (`./gradlew testDebugUnitTest`). Não testado num celular.
+- **14ª varredura do app nativo (22/12/2026, PR depois do #343, sem regra nem função nova; só APK novo):** (1) **app fechando sozinho ao
+  desligar** no instante em que a ligação conecta: `stopService` com um `startForegroundService` ainda no caminho derruba o app;
+  `LigacaoServico.noCaminho` conta os pedidos e, havendo um, ele mesmo encerra ao chegar. Ligar o serviço SEMPRE por `pedir`. (2)
+  **Atender com o app no fundo** (fone/carro): o Android 14+ recusa o microfone ao serviço e ele parava sem aparecer = app fechado; agora
+  fica com o tipo "ligação" e `completar` (EmLigacaoActivity.onResume) pede o que faltou. (3) **Foto de perfil gigante** fechava o app de
+  quem recebia a notificação: `Notificador.reducao` mede antes de abrir. (4) A página no fundo e o aviso do servidor vendo a mesma
+  ligação recomeçavam o toque (`Telefonia.jaTocando`). (5) Foto que demorava voltava a notificação "Em ligação" para "Chamando…".
+  Teste `NotificadorTest.java`. Não testado num celular.
 - **13ª varredura do app nativo (22/12/2026, PR depois do #342, sem regra nem função nova; APK novo + site):** (1) **"Câmera" abria o
   gerenciador de arquivos** (chat, selfie da verificação, figurinha): do Android 11 em diante o app só enxerga a câmera do celular se o
   manifest declarar `IMAGE_CAPTURE`/`VIDEO_CAPTURE` em `<queries>` (o Capacitor usa `resolveActivity`). Abrir outro app por
