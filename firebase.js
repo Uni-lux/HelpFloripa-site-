@@ -303,7 +303,7 @@ async function avisosDaEquipe(u) {
     if (!docs.length) return;
     const lista = docs.sort((a, b) => (a.data().em?.toMillis?.() ?? 0) - (b.data().em?.toMillis?.() ?? 0));
     // Janela no visual do site (comunicados.js): tipo, Suporte Help Floripa com selo, "1 de 3", Responder / Entendi.
-    const { janelaAvisos } = await import("./comunicados.js?v=1");
+    const { janelaAvisos } = await import("./comunicados.js?v=3");
     const abrir = () => janelaAvisos(lista.map((d) => ({ id: d.id, ...d.data() })), { aoLer: (a) => { const d = lista.find((x) => x.id === a.id); if (d) updateDoc(d.ref, { lidoEm: serverTimestamp() }).catch(() => {}); } });
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", abrir); else abrir();
   } catch (e) { console.warn("[Avisos]", e); }

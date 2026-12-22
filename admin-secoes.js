@@ -3,7 +3,7 @@
 // =====================================================
 import { valorBR } from "./valor-br.js?v=1"; // vírgula ou ponto nos centavos
 import { confirmarHF } from "./confirmar.js?v=14";
-import { cartaoComunicado } from "./comunicados.js?v=1";
+import { cartaoComunicado } from "./comunicados.js?v=3";
 import { linha, linhaComparada, barras, cartao, destaque, num, baixarCSV } from "./graficos.js?v=7";
 import { baixarPlanilhaMulti } from "./planilha.js?v=5";
 import { buscarPessoas } from "./pessoas.js?v=8";

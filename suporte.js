@@ -17,8 +17,8 @@
 // Avisos da equipe (avisos/{id}); ?aviso=ID abre um aviso e ?chamado=ID um chamado
 // (links das notificações). Abrir marca como lido (avisos.lidoEm / usuarios.suporteLido).
 // =====================================================
-import { $, el, icone, toast, erroAmigavel, abrirFolha, fecharFolha, abrirOpcoes, linhaPessoa, fb, eu, dados, iniciarRede, montarBarraRede, pintarBarraRede } from "./rede.js?v=220";
-import { SUPORTE, seloOficial, fotoSuporte, marcarChamadoLido } from "./avisos-equipe.js?v=1";
+import { $, el, icone, toast, erroAmigavel, abrirFolha, fecharFolha, abrirOpcoes, linhaPessoa, fb, eu, dados, iniciarRede, montarBarraRede, pintarBarraRede } from "./rede.js?v=221";
+import { SUPORTE, seloOficial, fotoSuporte, marcarChamadoLido } from "./avisos-equipe.js?v=3";
 import { buscarPessoas } from "./pessoas.js?v=8";
 import { abrirDenuncia } from "./denuncias.js?v=14";
 import { ligarVoltar } from "./voltar.js?v=22";
@@ -72,13 +72,23 @@ let nivelEu = 0;
 async function carregar() {
   lerPlano(fb, eu.uid).then((p) => { nivelEu = nivelPlano(p); pintarPrevisao(); }).catch(() => {});
   const [s, sa] = await Promise.all([
-    fb.getDocs(fb.query(fb.collection(fb.db, "suporte"), fb.where("uid", "==", eu.uid), fb.limit(50))).catch(() => ({ docs: [] })),
-    fb.getDocs(fb.query(fb.collection(fb.db, "avisos"), fb.where("uid", "==", eu.uid), fb.limit(30))).catch(() => ({ docs: [] }))
+    fb.getDocs(fb.query(fb.collection(fb.db, "suporte"), fb.where("uid", "==", eu.uid), fb.limit(50))).catch(() => null),
+    fb.getDocs(fb.query(fb.collection(fb.db, "avisos"), fb.where("uid", "==", eu.uid), fb.limit(30))).catch(() => null)
   ]);
+  // Sem resposta do servidor (sem internet): a lista vinha vazia e a página dizia "Você ainda não abriu nenhum chamado".
+  if (!s || (s.empty && s.metadata.fromCache)) { if (chamados.length || avisos.length) return; pintarFalha(); return; }
   chamados = s.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) })).sort((a, b) => ms(b.atualizadoEm) - ms(a.atualizadoEm));
-  avisos = sa.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) })).sort((a, b) => ms(b.em) - ms(a.em));
+  if (sa) avisos = sa.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) })).sort((a, b) => ms(b.em) - ms(a.em));
   pintarLista();
 }
+function pintarFalha() {
+  $("supCarregando").hidden = true;
+  const v = el("div", "sup-vazio"), b = el("button", "btn pri", "Tentar de novo"); b.type = "button";
+  b.addEventListener("click", () => { if (!eu) { location.reload(); return; } $("supLista").hidden = true; $("supCarregando").hidden = false; carregar(); });
+  v.append(icone("alerta", "i"), el("b", null, "Não deu para carregar os seus chamados"), el("span", null, navigator.onLine === false ? "Você está sem internet." : "Confira a sua internet."), b);
+  $("supLista").replaceChildren(v); $("supLista").hidden = false;
+}
+addEventListener("online", () => { if (eu && !chamados.length) carregar(); });
 // ---------- chamados em andamento (no máximo 3; quem confere de verdade é o servidor, função "suporte") ----------
 const contaNoLimite = (c) => c.categoria !== "sos" && !c.abertoPor;
 // Abrir, escrever e encerrar/reabrir passam pela função "suporte" (functions/suporte.js), que confere o limite, o número
@@ -274,7 +284,14 @@ function pintarCompositor(c) {
   $("chResponder").hidden = fechado;
   $("chFechadoBox").hidden = !fechado;
 }
+const respostas = new Map(); // o que a pessoa escreveu e anexou em cada chamado, sem enviar
 async function abrir(c) {
+  // Cada chamado guarda a sua resposta: antes o texto (e a foto) de um ficava no campo do outro e podia ir para o chamado errado.
+  if (atual?.id !== c.id) {
+    if (atual) respostas.set(atual.id, { texto: $("chTexto").value, anexo: anexoResp });
+    const r = respostas.get(c.id);
+    $("chTexto").value = r?.texto || ""; $("chTexto").style.height = ""; anexoResp = r?.anexo || null; pintarAnexoResp();
+  }
   atual = c;
   $("tChamado").textContent = c.assunto;
   const esperando = c.status === "aberto" && !c.primeiraRespostaEm && !c.abertoPor;
@@ -284,8 +301,12 @@ async function abrir(c) {
   const box = $("chMsgs"); box.replaceChildren(el("div", "lista-vazia", "Carregando..."));
   abrirFolha("folhaChamado");
   if (novaResposta(c) || c.ultimaDe === "equipe") { lidos = { ...lidos, [c.id]: { toMillis: () => Date.now() } }; marcarChamadoLido(fb, fb.db, eu.uid, c.id); }
-  const s = await fb.getDocs(fb.query(fb.collection(fb.db, "suporte", c.id, "mensagens"), fb.orderBy("em", "asc"))).catch(() => ({ docs: [] }));
+  const s = await fb.getDocs(fb.query(fb.collection(fb.db, "suporte", c.id, "mensagens"), fb.orderBy("em", "asc"))).catch(() => null);
   if (atual !== c) return;
+  if (!s || (s.empty && s.metadata.fromCache)) {
+    const v = el("div", "lista-vazia", "Não deu para carregar a conversa. "), b = el("button", "btn", "Tentar de novo"); b.type = "button";
+    b.addEventListener("click", () => abrir(c)); v.appendChild(b); box.replaceChildren(v); return;
+  }
   const nos = [];
   let dia = "";
   s.docs.forEach((d) => {
@@ -350,13 +371,15 @@ $("chTexto").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ct
 $("chEnviar").addEventListener("click", async () => {
   const texto = $("chTexto").value.trim();
   if ((!texto && !anexoResp) || !atual) return;
-  const b = $("chEnviar"); b.disabled = true;
+  const b = $("chEnviar"), c = atual, anexo = anexoResp; b.disabled = true;
   try {
     // Mensagem e "aberto" juntos, pelo servidor (num chamado encerrado, reabre se couber no limite).
-    await acaoSuporte("mensagem", { id: atual.id, texto, ...(anexoResp ? { anexo: anexoResp } : {}) });
+    await acaoSuporte("mensagem", { id: c.id, texto, ...(anexo ? { anexo } : {}) });
+    respostas.delete(c.id); Object.assign(c, { status: "aberto", ultimaDe: "usuario" });
+    if (atual?.id !== c.id) return; // já está em outro chamado: não limpa o que ela escreve lá
     anexoResp = null; pintarAnexoResp();
-    $("chTexto").value = ""; $("chTexto").style.height = ""; Object.assign(atual, { status: "aberto", ultimaDe: "usuario" });
-    await abrir(atual);
+    $("chTexto").value = ""; $("chTexto").style.height = "";
+    await abrir(c);
   } catch (e) { toast("Não foi possível enviar: " + erroAmigavel(e)); }
   finally { b.disabled = false; }
 });
@@ -365,10 +388,11 @@ async function mudarStatus(novo) {
   // Reabrir conta de novo no limite de 3 chamados em andamento (SOS fora).
   const reabrindo = novo !== "fechado" && atual.status === "fechado" && atual.categoria !== "sos";
   if (reabrindo && emAndamento() >= MAX_ABERTOS) { toast(`Você já tem ${MAX_ABERTOS} chamados em andamento. Encerre um deles para reabrir este.`); return; }
+  const c = atual;
   try {
-    await acaoSuporte("status", { id: atual.id, status: novo });
-    atual.status = novo; toast(novo === "fechado" ? "Chamado encerrado" : "Chamado reaberto");
-    await abrir(atual);
+    await acaoSuporte("status", { id: c.id, status: novo });
+    c.status = novo; toast(novo === "fechado" ? "Chamado encerrado" : "Chamado reaberto");
+    if (atual?.id === c.id) await abrir(c); else carregar();
   } catch (e) { toast("Não foi possível: " + erroAmigavel(e)); }
 }
 $("chFechar").addEventListener("click", () => mudarStatus(atual?.status === "fechado" ? "aberto" : "fechado"));
@@ -464,7 +488,7 @@ function abrirAviso(a) {
 
 (async function iniciar() {
   pintarCats();
-  try { await iniciarRede(); } catch (e) { toast(e.message || "Não foi possível carregar."); return; }
+  try { await iniciarRede(); } catch (e) { toast(erroAmigavel(e)); pintarFalha(); return; } // antes ficava em "Carregando..." para sempre
   montarBarraRede(""); pintarBarraRede();
   lidos = dados.suporteLido || {};
   const q = new URLSearchParams(location.search);

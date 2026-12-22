@@ -8,13 +8,13 @@ import {
   $, el, icone, pintarAvatar, urlSegura, tempoRelativo, toast, erroAmigavel,
   fb, eu, dados, refUsuario, ganchos, iniciarRede, carregarMeusSeguindo, botaoSeguir, montarBarraRede, pintarBarraRede,
   ouvirAvisos, aoMudarAvisos, atualizarAvisos, avisosVistosEm, marcarAvisosVistos, rotuloVinculo, abrirComentarios, abrirResultadoEnquete, verRespostasCaixa
-} from "./rede.js?v=220";
+} from "./rede.js?v=221";
 import { TEXTO_RECLAMACAO, linkReclamacao } from "./avisos-reclamacoes.js?v=18";
-import { TEXTO_EQUIPE, linkEquipe, seloOficial, fotoSuporte } from "./avisos-equipe.js?v=1";
+import { TEXTO_EQUIPE, linkEquipe, seloOficial, fotoSuporte } from "./avisos-equipe.js?v=3";
 import { textoEnqueteFim, resumoResultado } from "./enquetes.js?v=7";
 import { textoPlano } from "./planos-base.js?v=17";
 import { textoMensagens } from "./mensagens-novas.js?v=3";
-import { criarLista } from "./avisos-lista.js?v=27";
+import { criarLista } from "./avisos-lista.js?v=29";
 import { docsPorIds } from "./leituras.js?v=6";
 import { textoFlash } from "./flash-avisos.js?v=3";
 import { ligarPuxar } from "./puxar-atualizar.js?v=11";

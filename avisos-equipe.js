@@ -9,7 +9,7 @@
 //   (parte privada da conta: não depende de regra nova).
 // Tocar leva ao chamado (suporte.html?chamado=ID) ou ao aviso (suporte.html?aviso=ID).
 // =====================================================
-export const SUPORTE = { nome: "Suporte Help Floripa", foto: "logo.png" };
+export const SUPORTE = { nome: "Suporte Help Floripa", foto: "icone-192.png?v=3" };
 const ms = (t) => t?.toMillis?.() ?? (typeof t === "number" ? t : 0);
 const LIMITE = 30;
 
