@@ -98,7 +98,7 @@ const ICONE_SAIDA = { alto: "alto", fone: "tel", bluetooth: "bluetooth", fio: "f
 // desliga a câmera; embaixo um cartão com Câmera · Silenciar · Virar · Encerrar. Minimizar vira uma pílula no alto
 // (chamada-mini.js) e a pessoa continua usando o site; tocar na pílula volta para a ligação.
 const CSS = `
-.hfl { position: fixed; inset: 0; z-index: 6000; display: grid; grid-template-rows: auto 1fr auto; color: #fff; background: #03070a; font-family: inherit; overflow: hidden; -webkit-tap-highlight-color: transparent; }
+.hfl { position: fixed; inset: 0; z-index: 6000; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; color: #fff; background: #03070a; font-family: inherit; overflow: hidden; -webkit-tap-highlight-color: transparent; }
 .hfl.minimizada { display: none; }
 .hfl-fundo { position: absolute; inset: -40px; background: var(--foto, radial-gradient(120% 80% at 50% 20%, #0a4a63 0%, #04141c 55%, #020508 100%)) center / cover; filter: blur(36px) brightness(.42) saturate(1.2); transform: scale(1.12); }
 .hfl::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(90% 60% at 50% 0%, rgba(0, 173, 238, .16), transparent 70%); }
@@ -106,10 +106,10 @@ const CSS = `
 .hfl audio { display: none; }
 .hfl-remoto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; z-index: 0; }
 .hfl-remoto[hidden] { display: none; }
-.hfl-local { position: absolute !important; z-index: 3; top: calc(env(safe-area-inset-top, 0px) + 92px); right: 14px; width: 104px; aspect-ratio: 3 / 4; border-radius: 18px; object-fit: cover; background: #111; border: 2px solid rgba(255, 255, 255, .5); box-shadow: 0 12px 30px rgba(0, 0, 0, .5); transform: scaleX(-1); touch-action: none; }
+.hfl-local { position: absolute !important; z-index: 3; bottom: calc(var(--hfl-rod, 150px) + 12px); right: 14px; width: min(104px, 26vw); aspect-ratio: 3 / 4; border-radius: 18px; object-fit: cover; background: #111; border: 2px solid rgba(255, 255, 255, .5); box-shadow: 0 12px 30px rgba(0, 0, 0, .5); transform: scaleX(-1); touch-action: none; }
 .hfl-local[hidden] { display: none; }
 /* Câmera desligada na chamada de vídeo (17/11/2026, pedido dele): no lugar da minha imagem fica a minha foto, como no WhatsApp. */
-.hfl-eu { position: absolute; z-index: 3; top: calc(env(safe-area-inset-top, 0px) + 92px); right: 14px; width: 104px; aspect-ratio: 3 / 4; border-radius: 18px; overflow: hidden;
+.hfl-eu { position: absolute; z-index: 3; bottom: calc(var(--hfl-rod, 150px) + 12px); right: 14px; width: min(104px, 26vw); aspect-ratio: 3 / 4; border-radius: 18px; overflow: hidden;
   display: grid; place-items: center; align-content: center; gap: 8px; background: #141a1f; border: 2px solid rgba(255, 255, 255, .5); box-shadow: 0 12px 30px rgba(0, 0, 0, .5); }
 .hfl-eu[hidden] { display: none; }
 .hfl-eu-ft { width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(135deg, #0a4a63, #00adee) center / cover; font-weight: 800; font-size: 19px; color: #fff; }
@@ -124,18 +124,21 @@ const CSS = `
 .hfl-cab .hfl-sit { font-size: 14px; opacity: .9; font-variant-numeric: tabular-nums; }
 .hfl-cripto { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; opacity: .72; }
 .hfl-cripto svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2.2; }
-.hfl-meio { display: grid; place-items: center; align-content: center; gap: 16px; padding: 0 20px; }
-.hfl-foto { position: relative; width: 156px; height: 156px; border-radius: 50%; background: #0b3a52 center / cover; display: grid; place-items: center; font-size: 52px; font-weight: 800;
+.hfl-meio { display: grid; place-items: center; align-content: center; gap: 16px; padding: 0 20px; min-height: 0; overflow: hidden; }
+.hfl-foto { position: relative; width: min(156px, 24vh); height: min(156px, 24vh); border-radius: 50%; background: #0b3a52 center / cover; display: grid; place-items: center; font-size: 52px; font-weight: 800;
   box-shadow: 0 0 0 6px rgba(0, 173, 238, .18), 0 0 0 14px rgba(0, 173, 238, .07), 0 20px 50px rgba(0, 0, 0, .5); }
 .hfl.tocando .hfl-foto { animation: hflPulso 1.6s ease-out infinite; }
 @keyframes hflPulso { 0% { box-shadow: 0 0 0 0 rgba(0, 173, 238, .5), 0 0 0 0 rgba(0, 173, 238, .25), 0 20px 50px rgba(0, 0, 0, .5); } 100% { box-shadow: 0 0 0 26px rgba(0, 173, 238, 0), 0 0 0 48px rgba(0, 173, 238, 0), 0 20px 50px rgba(0, 0, 0, .5); } }
 .hfl.com-video .hfl-meio { visibility: hidden; }
 .hfl.com-video .hfl-fundo { display: none; }
-.hfl-outro { position: absolute; z-index: 3; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 112px); transform: translateX(-50%); display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px; border-radius: 999px; background: rgba(0, 0, 0, .62); backdrop-filter: blur(10px); font-size: 13px; font-weight: 700; white-space: nowrap; border: 1px solid rgba(255, 255, 255, .14); }
+.hfl-outro { position: absolute; z-index: 3; max-width: calc(100% - 28px); overflow: hidden; text-overflow: ellipsis; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 112px); transform: translateX(-50%); display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px; border-radius: 999px; background: rgba(0, 0, 0, .62); backdrop-filter: blur(10px); font-size: 13px; font-weight: 700; white-space: nowrap; border: 1px solid rgba(255, 255, 255, .14); }
 .hfl-outro[hidden] { display: none; }
 .hfl-outro svg { width: 16px; height: 16px; fill: none; stroke: #ff6b6b; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .hfl-aviso { max-width: 320px; font-size: 13px; line-height: 1.45; text-align: center; opacity: .82; }
 .hfl-rodape { padding: 0 14px calc(env(safe-area-inset-bottom, 0px) + 18px); }
+/* Telas baixas (celular pequeno, tela dividida, teclado aberto): a gavetinha nunca sai da tela. */
+@media (max-height: 600px) { .hfl-aviso { display: none; } .hfl-topo { padding-bottom: 6px; } .hfl-rodape { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 8px); } .hfl-outro { top: calc(env(safe-area-inset-top, 0px) + 86px); } }
+@media (max-height: 460px) { .hfl-cripto, .hfl-cab small { display: none; } .hfl-meio { visibility: hidden; } }
 .hfl-bts { display: flex; justify-content: center; align-items: flex-start; gap: 14px; flex-wrap: wrap; max-width: 420px; margin: 0 auto; padding: 18px 14px 16px; border-radius: 28px;
   background: rgba(14, 22, 28, .78); border: 1px solid rgba(255, 255, 255, .08); backdrop-filter: blur(16px); box-shadow: 0 18px 40px rgba(0, 0, 0, .4); }
 .hfl-bt { display: grid; justify-items: center; gap: 7px; min-width: 64px; padding: 0; border: 0; background: none; color: #fff; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
@@ -318,6 +321,9 @@ function montarTela({ nome, foto, tipo, recebendo }) {
   if (recebendo) t.classList.add("recebendo");
   t.append(fundo, remoto, somRemoto, local, eu, topo, outro, meio, rodape);
   document.body.appendChild(t);
+  // A minha imagem fica logo acima da gavetinha (embaixo à direita), sem tampar o nome e os avisos.
+  const medirRod = () => t.style.setProperty("--hfl-rod", rodape.offsetHeight + "px");
+  try { new ResizeObserver(medirRod).observe(rodape); } catch { medirRod(); }
   return { t, remoto, somRemoto, local, eu, situacao, bts, aviso, outro, bMin, nome, foto, ft, nomeEl, fundo, rodape };
 }
 
@@ -448,13 +454,19 @@ async function mandarResposta(conv, eu, texto) {
 // oferta/resposta, mesmo que a escuta dos candidatos falhe ou o outro aparelho esteja com uma versão antiga do site
 // (09/11/2026: quem ligava com o app aberto há horas ficava preso em "Conectando…" quando a outra pessoa atendia).
 // Os caminhos continuam indo também um a um pela subcoleção (os que chegam depois).
+// Espera os caminhos (ICE) entrarem na oferta/resposta. Com o caminho pela internet (srflx) já achado, segue 250 ms
+// depois (antes esperava o tempo todo: "Conectando…" ficava 2,5 s na tela de quem atende); os que chegarem depois vão
+// pela lista de candidatos.
 function esperarCaminhos(pc, ms) {
   if (pc.iceGatheringState === "complete") return Promise.resolve();
   return new Promise((ok) => {
+    const t0 = Date.now(); let t2 = null;
     const t = setTimeout(fim, ms);
-    function fim() { clearTimeout(t); pc.removeEventListener("icegatheringstatechange", ver); ok(); }
+    function fim() { clearTimeout(t); clearTimeout(t2); pc.removeEventListener("icegatheringstatechange", ver); pc.removeEventListener("icecandidate", cand); ok(); }
     function ver() { if (pc.iceGatheringState === "complete") fim(); }
+    function cand(e) { if (!t2 && / typ srflx/.test(e.candidate?.candidate || "")) t2 = setTimeout(fim, Math.max(250, 300 - (Date.now() - t0))); }
     pc.addEventListener("icegatheringstatechange", ver);
+    pc.addEventListener("icecandidate", cand);
   });
 }
 const sdpDe = (pc, d) => { const l = pc.localDescription; return l?.sdp && l.sdp.length <= 30000 ? { type: l.type, sdp: l.sdp } : { type: d.type, sdp: d.sdp }; };
@@ -733,8 +745,15 @@ function montarGaveta(ctx, botoes, pintarControles) {
     if (moveu) { if (dy < -28 || v < -0.4) mudar(true); else if (dy > 28 || v > 0.4) mudar(false); }
     // Toque parado na alça alterna (com o dedo "preso" na gavetinha o click não chega na alça).
     else if (naAlca && e?.type === "pointerup") mudar(!aberta);
+    // A gavetinha cresce para cima: o "click" que o navegador manda depois deste toque cairia no botão que foi parar
+    // embaixo do dedo (era o Alto-falante ligando sozinho ao abrir a gaveta). Ignora o click desse mesmo toque.
+    if (moveu || naAlca) engolirAte = Date.now() + 500;
     y0 = null; dy = 0;
   };
+  let engolirAte = 0;
+  bts.addEventListener("click", (e) => {
+    if (Date.now() < engolirAte && e.detail !== 0) { e.stopPropagation(); e.preventDefault(); engolirAte = 0; }
+  }, true);
   bts.addEventListener("pointerdown", (e) => {
     if (e.button > 0 || (e.target.closest(".hfl-bt, .hfl-extra") && !e.target.closest(".hfl-alca"))) return;
     y0 = e.clientY; dy = 0; t0 = Date.now(); id = e.pointerId; naAlca = !!e.target.closest(".hfl-alca");

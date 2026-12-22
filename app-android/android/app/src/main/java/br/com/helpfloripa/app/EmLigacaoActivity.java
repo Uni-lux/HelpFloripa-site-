@@ -1,6 +1,14 @@
 package br.com.helpfloripa.app;
 
 import android.app.Activity;
+import android.app.PendingIntent;
+import android.app.PictureInPictureParams;
+import android.app.RemoteAction;
+import android.content.res.Configuration;
+import android.graphics.drawable.Icon;
+import android.util.Rational;
+import android.view.WindowInsets;
+import java.util.Collections;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Color;
@@ -37,6 +45,10 @@ public class EmLigacaoActivity extends Activity implements LigacaoNativa.Ouvinte
     private ImageView foto;
     private SurfaceViewRenderer remoto, local;
     private View bMic, bAlto, bCam, bVirar;
+    private LinearLayout topo, baixo;
+    private boolean emPip, uiEscondida, localMexido;
+    private int insetCima, insetBaixo;
+    private boolean pipLigado;
     private final Handler h = new Handler(Looper.getMainLooper());
     private final Runnable relogio = new Runnable() { @Override public void run() { pintar(); h.postDelayed(this, 1000); } };
 
@@ -70,6 +82,7 @@ public class EmLigacaoActivity extends Activity implements LigacaoNativa.Ouvinte
         return v;
     }
 
+    private int tamBotao = 58;
     private View botao(int cor, int icone, String rotulo, View.OnClickListener f) {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL); c.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -77,9 +90,11 @@ public class EmLigacaoActivity extends Activity implements LigacaoNativa.Ouvinte
         GradientDrawable g = new GradientDrawable(); g.setShape(GradientDrawable.OVAL); g.setColor(cor);
         b.setBackground(g);
         ImageView i = new ImageView(this); i.setImageResource(icone); i.setColorFilter(Color.WHITE);
-        b.addView(i, new FrameLayout.LayoutParams(px(26), px(26), Gravity.CENTER));
-        c.addView(b, new LinearLayout.LayoutParams(px(58), px(58)));
-        TextView t = texto(rotulo, 12, 0xCCFFFFFF, false); t.setPadding(0, px(6), 0, 0);
+        int ic = Math.round(tamBotao * 0.45f);
+        b.addView(i, new FrameLayout.LayoutParams(px(ic), px(ic), Gravity.CENTER));
+        c.addView(b, new LinearLayout.LayoutParams(px(tamBotao), px(tamBotao)));
+        TextView t = texto(rotulo, tamBotao < 52 ? 11 : 12, 0xCCFFFFFF, false); t.setPadding(0, px(6), 0, 0);
+        t.setMaxLines(1); t.setEllipsize(android.text.TextUtils.TruncateAt.END);
         c.addView(t);
         c.setOnClickListener(f);
         c.setContentDescription(rotulo);
@@ -118,9 +133,10 @@ public class EmLigacaoActivity extends Activity implements LigacaoNativa.Ouvinte
         lf.bottomMargin = px(70);
         raiz.addView(foto, lf);
 
-        LinearLayout topo = new LinearLayout(this);
+        topo = new LinearLayout(this);
         topo.setOrientation(LinearLayout.VERTICAL); topo.setGravity(Gravity.CENTER_HORIZONTAL);
-        topo.setPadding(px(24), px(56), px(24), 0);
+        topo.setPadding(px(24), px(40), px(24), px(16));
+        topo.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0x99000000, 0x00000000}));
         TextView nome = texto(l.nome, 28, Color.WHITE, true); nome.setMaxLines(2);
         topo.addView(nome);
         situacao = texto("", 16, 0xD9FFFFFF, false); situacao.setPadding(0, px(6), 0, 0);
@@ -129,19 +145,27 @@ public class EmLigacaoActivity extends Activity implements LigacaoNativa.Ouvinte
         topo.addView(cripto);
         avisoOutro = texto("", 13, Color.WHITE, false);
         GradientDrawable pil = new GradientDrawable(); pil.setCornerRadius(px(20)); pil.setColor(0x99000000);
-        avisoOutro.setBackground(pil); avisoOutro.setPadding(px(14), px(6), px(14), px(6));
+        avisoOutro.setBackground(pil); avisoOutro.setPadding(px(14), px(6), px(14), px(6)); avisoOutro.setMaxLines(2);
         LinearLayout.LayoutParams la = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         la.topMargin = px(12);
         topo.addView(avisoOutro, la);
         raiz.addView(topo, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
 
-        FrameLayout.LayoutParams ll = new FrameLayout.LayoutParams(px(104), px(140), Gravity.TOP | Gravity.END);
-        ll.topMargin = px(150); ll.rightMargin = px(14);
+        // A minha imagem: embaixo à direita, logo acima dos botões (como no WhatsApp), sem tampar o nome e os avisos.
+        // Arrasta e, ao soltar, gruda no canto mais perto.
+        int largLocal = Math.min(px(108), Math.round(getResources().getDisplayMetrics().widthPixels * 0.28f));
+        FrameLayout.LayoutParams ll = new FrameLayout.LayoutParams(largLocal, Math.round(largLocal * 4f / 3f), Gravity.BOTTOM | Gravity.END);
+        ll.rightMargin = px(14); ll.bottomMargin = px(160);
         raiz.addView(local, ll);
         local.setVisibility(View.GONE);
         local.setOnTouchListener(this::arrastarLocal);
+        local.addOnLayoutChangeListener((v, a, b2, c, d, e, f, g, hh) -> posicionarLocal(false));
 
-        LinearLayout baixo = new LinearLayout(this);
+        // Botões do tamanho que cabe na tela (celular estreito, letra grande do sistema, tela dividida).
+        int n = l.video ? 5 : 3;
+        float largDp = getResources().getDisplayMetrics().widthPixels / dp - 24 - 16;
+        tamBotao = Math.max(44, Math.min(58, Math.round(largDp / n - 12)));
+        baixo = new LinearLayout(this);
         baixo.setOrientation(LinearLayout.HORIZONTAL); baixo.setGravity(Gravity.CENTER);
         GradientDrawable cartao = new GradientDrawable(); cartao.setCornerRadius(px(28)); cartao.setColor(0xCC0B1A22);
         baixo.setBackground(cartao);
@@ -157,16 +181,88 @@ public class EmLigacaoActivity extends Activity implements LigacaoNativa.Ouvinte
         FrameLayout.LayoutParams lb = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM);
         lb.leftMargin = px(12); lb.rightMargin = px(12); lb.bottomMargin = px(28);
         raiz.addView(baixo, lb);
+        // Tocar no vídeo esconde/mostra os botões e o nome (no vídeo, para ver a outra pessoa inteira).
+        remoto.setOnClickListener(v -> { uiEscondida = !uiEscondida; pintarUi(); });
+        // Barras do sistema (relógio em cima, gestos embaixo): o conteúdo fica fora delas, em qualquer celular.
+        raiz.setOnApplyWindowInsetsListener((v, ins) -> {
+            if (Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Insets b = ins.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                insetCima = b.top; insetBaixo = b.bottom;
+            } else { insetCima = ins.getSystemWindowInsetTop(); insetBaixo = ins.getSystemWindowInsetBottom(); }
+            topo.setPadding(px(24), insetCima + px(28), px(24), px(16));
+            FrameLayout.LayoutParams p = (FrameLayout.LayoutParams) baixo.getLayoutParams();
+            p.bottomMargin = insetBaixo + px(16); baixo.setLayoutParams(p);
+            return ins;
+        });
+        baixo.addOnLayoutChangeListener((v, a, b2, c, d, e, f, g, hh) -> posicionarLocal(false));
         setContentView(raiz);
         l.telas(local, remoto);
         pintar();
     }
 
     private float dx, dy;
+    private boolean localDireita = true, localEmbaixo = true;
     private boolean arrastarLocal(View v, MotionEvent e) {
-        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) { dx = v.getX() - e.getRawX(); dy = v.getY() - e.getRawY(); return true; }
-        if (e.getActionMasked() == MotionEvent.ACTION_MOVE) { v.setX(e.getRawX() + dx); v.setY(e.getRawY() + dy); return true; }
+        switch (e.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN: dx = v.getX() - e.getRawX(); dy = v.getY() - e.getRawY(); v.animate().cancel(); return true;
+            case MotionEvent.ACTION_MOVE: v.setX(e.getRawX() + dx); v.setY(e.getRawY() + dy); return true;
+            case MotionEvent.ACTION_UP: case MotionEvent.ACTION_CANCEL:
+                View pai = (View) v.getParent();
+                localDireita = v.getX() + v.getWidth() / 2f > pai.getWidth() / 2f;
+                localEmbaixo = v.getY() + v.getHeight() / 2f > pai.getHeight() / 2f;
+                localMexido = true; posicionarLocal(true); return true;
+        }
         return true;
+    }
+    /** Põe a minha imagem num dos 4 cantos livres: entre o nome (em cima) e os botões (embaixo). */
+    private void posicionarLocal(boolean animar) {
+        View pai = (View) local.getParent();
+        if (pai == null || pai.getWidth() == 0 || local.getWidth() == 0) return;
+        float m = px(14);
+        float x = localDireita ? pai.getWidth() - local.getWidth() - m : m;
+        float cima = (uiEscondida || emPip ? insetCima + m : topo.getBottom() + px(4));
+        float baixoY = (uiEscondida || emPip ? pai.getHeight() - insetBaixo - m : baixo.getTop() - px(12)) - local.getHeight();
+        float y = localEmbaixo || !localMexido ? Math.max(cima, baixoY) : cima;
+        if (animar) local.animate().x(x).y(y).setDuration(180).start(); else { local.setX(x); local.setY(y); }
+    }
+    private void pintarUi() {
+        boolean some = emPip || (uiEscondida && l != null && l.temVideoRemoto());
+        topo.setVisibility(some ? View.INVISIBLE : View.VISIBLE);
+        baixo.setVisibility(some ? View.INVISIBLE : View.VISIBLE);
+        if (emPip) { avisoOutro.setVisibility(View.GONE); local.setVisibility(View.GONE); }
+        local.post(() -> posicionarLocal(true));
+    }
+
+    // ---------- janelinha flutuante (picture-in-picture), como no WhatsApp ----------
+    private boolean podePip() {
+        return Build.VERSION.SDK_INT >= 26 && l != null && l.video && !l.terminou()
+            && getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE);
+    }
+    private PictureInPictureParams paramsPip() {
+        PictureInPictureParams.Builder b = new PictureInPictureParams.Builder().setAspectRatio(new Rational(9, 16));
+        Intent fim = new Intent(this, LigacaoServico.class).setAction(LigacaoServico.ACAO_ENCERRAR);
+        PendingIntent pf = PendingIntent.getService(this, 7311, fim, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        RemoteAction acao = new RemoteAction(Icon.createWithResource(this, R.drawable.ic_lig_recusar), "Encerrar", "Encerrar a ligação", pf);
+        b.setActions(Collections.singletonList(acao));
+        if (Build.VERSION.SDK_INT >= 31) { b.setAutoEnterEnabled(true); b.setSeamlessResizeEnabled(true); }
+        return b.build();
+    }
+    private boolean entrarPip() {
+        if (!podePip()) return false;
+        try { return enterPictureInPictureMode(paramsPip()); } catch (Exception e) { return false; }
+    }
+    @Override
+    protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        // Botão de início ou trocar de app no meio da chamada de vídeo: a ligação vira uma janelinha por cima dos outros
+        // apps e o vídeo continua (antes a tela ia para trás e a imagem congelava).
+        if (Build.VERSION.SDK_INT < 31) entrarPip();
+    }
+    @Override
+    public void onPictureInPictureModeChanged(boolean pip, Configuration c) {
+        super.onPictureInPictureModeChanged(pip, c);
+        emPip = pip;
+        pintar();
     }
 
     @Override public void mudou() { pintar(); }
@@ -195,12 +291,27 @@ public class EmLigacaoActivity extends Activity implements LigacaoNativa.Ouvinte
         aceso(bAlto, l.alto);
         aceso(bCam, l.cam);
         bVirar.setVisibility(l.cam ? View.VISIBLE : View.GONE);
-        if (l.terminou()) { h.removeCallbacks(relogio); h.postDelayed(this::finish, 1400); }
+        if (!vidRemoto) uiEscondida = false;
+        pintarUi();
+        if (Build.VERSION.SDK_INT >= 31 && podePip() != pipLigado) {
+            pipLigado = podePip();
+            try { setPictureInPictureParams(pipLigado ? paramsPip() : new PictureInPictureParams.Builder().setAutoEnterEnabled(false).build()); } catch (Exception ignored) {}
+        }
+        if (l.terminou()) {
+            h.removeCallbacks(relogio);
+            // Na janelinha, fecha logo (não fica a janela preta por cima dos outros apps).
+            h.postDelayed(this::finish, emPip ? 300 : 1400);
+        }
     }
 
     @Override
     public void onBackPressed() {
-        // Como no WhatsApp: volta para o app e a ligação continua (a notificação fixa traz de volta).
+        // Chamada de vídeo: vira a janelinha e o app aparece embaixo dela.
+        if (podePip() && entrarPip()) {
+            startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+            return;
+        }
+        // Voz: como no WhatsApp, volta para o app e a ligação continua (a notificação fixa traz de volta).
         Intent i = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         startActivity(i);
     }

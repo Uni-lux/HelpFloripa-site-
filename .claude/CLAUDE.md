@@ -4016,6 +4016,19 @@ chat da equipe).
   "HelpFloripa-site-" com dl.google.com liberado); NÃO testado num celular (sem KVM aqui). Teste `t-ligacao-nativa.mjs` (14,
   app de mentira). Falta (próximas etapas): Telecom/ConnectionService (ligação no sistema do celular), câmera no meio de uma
   ligação de voz, TURN no motor, o cartão no chat quando a página fechou no meio, App Check (Play Integrity) no Firebase do app.
+- **Ligação nativa, 1º teste dele (22/12/2026, PR depois do #320, sem regra nova; só APK novo + site):** prints dele.
+  (1) "Conectando a chamada…" ao atender = o botão **Atender da notificação** abria o site (ligacao.html): agora abre a
+  ChamadaActivity com `atenderJa: "1"` (Notificador), que atende pelo motor nativo na hora (sem ele, o site, como antes).
+  (2) Espera dos caminhos (ICE) termina 250 ms depois do 1º caminho pela internet (srflx) — no motor (`srflxEm`) e no site
+  (`esperarCaminhos`); antes quem atendia via "Conectando…" 2,5 s. (3) EmLigacaoActivity: minha imagem embaixo à direita,
+  acima dos botões (gruda no canto mais perto ao soltar, `posicionarLocal`), recuos das barras do sistema, botões do tamanho
+  que cabe (`tamBotao`), tocar no vídeo esconde nome/botões, **janelinha flutuante** (PiP 9:16 com Encerrar; voltar ou sair do
+  app na chamada de vídeo; `setAutoEnterEnabled` no Android 12+; manifest `supportsPictureInPicture`). (4) Site: a gavetinha
+  crescia para cima e o click do mesmo toque caía no botão que ia parar embaixo do dedo (Alto-falante ligando sozinho):
+  `engolirAte` ignora esse click; telas baixas (`minmax(0, 1fr)`, foto `min(156px, 24vh)`, `@media max-height` 600/460) e a
+  minha imagem acima da gavetinha (`--hfl-rod`). "Suelane silenciou o microfone" nos dois prints: o código manda o estado
+  certo; provável que ela tenha tocado em Silenciar (perguntar). Teste `t-ligacao-telas.mjs` (17; o toque da alça no
+  Playwright não reproduz o bug do Android). PiP e a tela nativa não dá para testar aqui (sem Android).
 **PARA O PRÓXIMO CHAT (20/12/2026, fim do chat):** PR #315 (teclado, "lida" verde, gravação de áudio) mesclado; PR #316
 (login "Help Floripa" + links para os atalhos do Google) aberto. **Próximo (uma coisa de cada vez, pedido dele): aba Chamadas**
 (mensagens-app.js). Causas: `renderizarChamadas` grava `gravarCfgCham({ visto: Date.now() })` a CADA desenho (tocar em
