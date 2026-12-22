@@ -12,18 +12,18 @@ import { respostaDoPerfil } from "./servidor.js?v=8";
 import { salvarPerfil } from "./funcoes.js?v=9";
 import { docRapido, docsRapido } from "./rapido.js?v=1";
 import { ligarDeslizarFlash, camadaAberta } from "./deslizar-flash.js?v=15";
-import { ligarPuxar } from "./puxar-atualizar.js?v=13";
+import { ligarPuxar } from "./puxar-atualizar.js?v=14";
 import { ligarQuadro, casca } from "./quadro-rede.js?v=4";
 import { textoDoFlash, guardarParaAbrir } from "./flash-direto.js?v=1";
 ligarQuadro(); // dentro da rede (rede.html): os itens da barra trocam de aba sem recarregar
 ligarDeslizarFlash(); // deslizar para o lado na lista de conversas troca de aba da barra de baixo
 import { conferirEmail, emailPendente, MSG_EMAIL, midiaSegura, mostrarAvisoEmail } from "./seguranca.js?v=8";
-import { confirmarHF } from "./confirmar.js?v=16";
+import { confirmarHF } from "./confirmar.js?v=17";
 import { relogioDe, ufDe } from "./fuso.js?v=1";
 import { textoChamada, descreverChamada, duracaoTexto, aquecerLigacao } from "./chamadas.js?v=36";
-import { avaliarNegocio, avaliarCliente, estrelas, whatsAvaliacao, TIPOS_NEGOCIO, lerResumos, media, notaTexto } from "./avaliacoes.js?v=33";
-import { buscarPessoas } from "./pessoas.js?v=10";
-import { docComValidade, docsComValidade, docsPorIds } from "./leituras.js?v=8";
+import { avaliarNegocio, avaliarCliente, estrelas, whatsAvaliacao, TIPOS_NEGOCIO, lerResumos, media, notaTexto } from "./avaliacoes.js?v=34";
+import { buscarPessoas } from "./pessoas.js?v=11";
+import { docComValidade, docsComValidade, docsPorIds } from "./leituras.js?v=9";
 import { codigoPix, tipoChavePix } from "./pix.js?v=3";
 import { valorBR } from "./valor-br.js?v=1"; // "50,00" e "50.00" são cinquenta reais
 import { copiarTexto } from "./copiar.js?v=1";
@@ -32,12 +32,12 @@ import { enviarEmSegundoPlano } from "./envio-fundo.js?v=2";
 import { comRitmo, prepararRitmo } from "./ritmo.js?v=5";
 import { criarPlayerAudio, pararAudio } from "./audio-ondas.js?v=7";
 import { avisoLocal } from "./aviso-local.js?v=1";
-import { lerLista, guardarLista, apagarListas, lerConversa, guardarConversa, juntar, somar, maisRecente, FOLGA_MS, CHEIO_MS } from "./cache-msgs.js?v=5";
-import { sincronizarMensagens } from "./sincronia-msgs.js?v=5"; // mensagens baixadas em segundo plano (WhatsApp)
+import { lerLista, guardarLista, apagarListas, lerConversa, guardarConversa, juntar, somar, maisRecente, FOLGA_MS, CHEIO_MS } from "./cache-msgs.js?v=6";
+import { sincronizarMensagens } from "./sincronia-msgs.js?v=6"; // mensagens baixadas em segundo plano (WhatsApp)
 import { EMOJI_CATS, buscarEmojis, listaDa, emojisRecentes, usarEmoji, soEmojis, tonsDe, comTom, guardarTom } from "./emojis.js?v=2";
 import { NOME_FIG, ehFigurinha, minhasFigurinhas, guardarFigurinha, atualizarFigurinha, apagarFigurinha, usarFigurinha, jaGuardada, pacoteHelp, paraDataUrl, prepararArquivo, criarFigurinha } from "./figurinhas.js?v=2";
 import { editarImagem, dataUrlParaBlob } from "./editor-imagem.js?v=7";
-import { abrirQueixa } from "./queixas.js?v=40";
+import { abrirQueixa } from "./queixas.js?v=41";
 import { corrigirTexto, carregarLexico } from "./corretor.js?v=15";
 import { iconeEl, iconeSos, iconePresente, iconeMimo } from "./icones-hf.js?v=4";
 import { MIMOS } from "./presentes-base.js?v=2";
@@ -1014,7 +1014,7 @@ let storageFns = null;       // funções do Storage (se ativo)
 let authMod = null;          // funções do Firebase Auth (para sair da conta)
 const perfis = new Map();
 let conversas = [];
-let conversasCarregadas = false; // antes da 1ª lista: esqueleto (não "Nenhuma conversa ainda")
+let conversasSemResposta = false, conversasCarregadas = false; // antes da 1ª lista: esqueleto (não "Nenhuma conversa ainda")
 let filtro = "todas";
 // Pessoal ou Negócios (conversas ligadas a um perfil de negócio). Lembra a última escolha.
 let modo = "pessoal";
@@ -1778,7 +1778,11 @@ function renderizarLista() {
     const vazio = document.createElement("div");
     vazio.className = "lista-vazia";
     const titulo = document.createElement("strong");
-    if (termo) {
+    if (conversasSemResposta) {
+      // Sem internet e sem a cópia no aparelho: vazio não quer dizer que não há conversas.
+      titulo.textContent = "Não deu para carregar as conversas";
+      vazio.append(titulo, "Confira a internet. Elas aparecem sozinhas quando a conexão voltar.");
+    } else if (termo) {
       titulo.textContent = "Nenhuma conversa encontrada";
       vazio.append(titulo, "Tente outro nome.");
     } else if (filtro === "restritas") {
@@ -2003,7 +2007,9 @@ function ouvirConversas() {
     const semAviso = primeiraCarga;
     if (!snap.metadata.fromCache) primeiraCarga = false;
     clearTimeout(esperaVazia);
-    if (vez && !snap.docChanges().length) return; // só mudou o estado da conexão
+    const muda = conversasSemResposta !== semResposta(snap); conversasSemResposta = semResposta(snap);
+    // Só mudou o estado da conexão. A 1ª resposta do servidor passa sempre: ela tira da tela o que só existia na lista guardada.
+    if (vez && !snap.docChanges().length && !(semAviso && !snap.metadata.fromCache)) { if (muda) renderizarLista(); return; }
     // A cópia do Firebase pode vir vazia (aparelho novo, cópia limpa): não diz "Nenhuma conversa ainda" antes de saber.
     // Espera o servidor; sem resposta em 4 s, mostra o que há.
     if (!vez && !forcado && !snap.size && !guardadas && snap.metadata.fromCache && navigator.onLine !== false) {
@@ -3301,7 +3307,7 @@ function montarMenu(menu, opcoes, x, y) {
 // Denunciar uma mensagem recebida (a pessoa não é avisada).
 async function denunciarMensagem(m) {
   if (!ativa) return;
-  const { abrirDenuncia } = await import("./denuncias.js?v=16");
+  const { abrirDenuncia } = await import("./denuncias.js?v=17");
   const outro = ativa.outroId;
   // Contexto para a equipe: até 5 mensagens antes e 5 depois (só os ids; o painel lê do servidor).
   const salvas = mensagens.filter((x) => !x.pendente);
@@ -3544,7 +3550,7 @@ const maiusc = (t) => String(t).charAt(0).toUpperCase() + String(t).slice(1);
 let vitrineMod = null;
 function carregarVitrine() {
   if (!document.querySelector("link[data-vitrine]")) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "vitrine.css?v=45"; l.dataset.vitrine = ""; document.head.appendChild(l); }
-  return (vitrineMod ||= import("./vitrine.js?v=135"));
+  return (vitrineMod ||= import("./vitrine.js?v=136"));
 }
 function usarCartaoNaConversa(uid, cartao) {
   document.querySelectorAll(".vt-modal").forEach((m) => m.remove());
@@ -6107,7 +6113,7 @@ document.addEventListener("visibilitychange", marcarPresenca);
 // Sair da conta (fim das configurações), com confirmação
 // ======================================================
 // A mesma janela "Sair da conta?" do menu e das configurações do perfil (confirmar.js).
-$("btnSairConta").addEventListener("click", () => import("./confirmar.js?v=16").then((m) => m.sairDaConta({ antes: () => { try { sessionStorage.removeItem(CHAVE_AVAL); } catch {} } })));
+$("btnSairConta").addEventListener("click", () => import("./confirmar.js?v=17").then((m) => m.sairDaConta({ antes: () => { try { sessionStorage.removeItem(CHAVE_AVAL); } catch {} } })));
 
 // ======================================================
 // Atendimento do negócio (configurações)

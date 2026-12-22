@@ -6,24 +6,24 @@
 //   e os anúncios de imóveis.
 // Links: negocios.html?tipo=servicos (abre o formulário) · ?novo=1
 // =====================================================
-import { confirmarHF } from "./confirmar.js?v=16";
+import { confirmarHF } from "./confirmar.js?v=17";
 import {
   $, el, icone, pintarAvatar, urlSegura, nomeCidade, toast, erroAmigavel, abrirFolha, fecharFolha,
   fb, eu, dados, salvarImagem, editarImagem, iniciarRede, montarBarraRede, pintarBarraRede, ouvirAvisos, criarFolha
-} from "./rede.js?v=224";
-import { lerResumos, estrelas, media, notaTexto } from "./avaliacoes.js?v=33";
+} from "./rede.js?v=225";
+import { lerResumos, estrelas, media, notaTexto } from "./avaliacoes.js?v=34";
 import { camposEndereco, textoCidade, semAcento } from "./endereco.js?v=1";
 import { lerStats, listaDias, somarPeriodo } from "./estat-negocio.js?v=2";
 import { geocodificar, geoOk } from "./perto.js?v=3";
 import { LIMITES_GRATIS, perfisDoPlano } from "./planos-base.js?v=17";
 import { compartilharPerfil, baixarArte, desenharQr } from "./qr.js?v=1";
-import { abrirPlanos, lerPlano, esquecerPlano, nivelPlano, emTolerancia, pedidoAberto, lerNegociacao, testeDisponivel, seloPlano, nomePlano, diasRestantes, textoFalta, PRECO_MIN, DIAS_TESTE, reais } from "./planos.js?v=55";
+import { abrirPlanos, lerPlano, esquecerPlano, nivelPlano, emTolerancia, pedidoAberto, lerNegociacao, testeDisponivel, seloPlano, nomePlano, diasRestantes, textoFalta, PRECO_MIN, DIAS_TESTE, reais } from "./planos.js?v=56";
 import { termosBusca } from "./busca.js?v=1";
 import { acaoRoubos, acaoNegocios } from "./funcoes.js?v=9";
 import { MARCAS, CORES_VEICULO, placaOk, placaMercosul, formasPlaca, formatarPlaca, hashPlaca, idVenda, pareceVeiculo } from "./veiculos-base.js?v=1";
 import { PROFISSOES_SAUDE, CATEGORIAS_SAUDE, MODALIDADES_SAUDE, PUBLICO_SAUDE, PUBLICO_VET, CONVENIOS, IDIOMAS, UFS, conselhoDe, ehVet, textoRegistro } from "./saude-dados.js?v=1";
 import { completarGuardados, motivoTexto } from "./guardar.js?v=1";
-import { buscarAnuncios, PAGAMENTOS, UNIDADES_SERV, DIFERENCIAIS_SERV, CONDICAO, SECOES_CARDAPIO, CARACT_IMOVEL, CONDICOES_IMOVEL, PAGINA_TIPO, CATEGORIAS, GRUPOS_SERV, PALAVRAS_SERV, CATEGORIAS_AUTO, PALAVRAS_AUTO, MODOS_AUTO, DIFERENCIAIS_AUTO, prazoPromo } from "./vitrine.js?v=135";
+import { buscarAnuncios, PAGAMENTOS, UNIDADES_SERV, DIFERENCIAIS_SERV, CONDICAO, SECOES_CARDAPIO, CARACT_IMOVEL, CONDICOES_IMOVEL, PAGINA_TIPO, CATEGORIAS, GRUPOS_SERV, PALAVRAS_SERV, CATEGORIAS_AUTO, PALAVRAS_AUTO, MODOS_AUTO, DIFERENCIAIS_AUTO, prazoPromo } from "./vitrine.js?v=136";
 
 // Cada tipo com a cor da sua classe na página inicial (inicio.css: --c-servicos etc.) e uma chamada própria.
 const NEGOCIOS = {
@@ -77,18 +77,30 @@ async function carregarComunidade() {
 
 async function buscarNegocios(uid) {
   const snap = await fb.getDocs(fb.query(fb.collection(fb.db, "negocios"), fb.where("donoId", "==", uid), fb.limit(8)));
+  // Sem internet a busca não dá erro: vem vazia da cópia do aparelho. Isso não é "não tem negócio".
+  if (snap.empty && snap.metadata.fromCache) throw new Error("sem resposta do servidor");
   // Escondidos de verdade (esqueletos): o dono lê o conteúdo guardado (guardar.js).
   const lista = await completarGuardados(fb, "negocios", snap.docs.map((d) => ({ id: d.id, ...d.data() })));
   return lista.sort((a, b) => Object.keys(NEGOCIOS).indexOf(a.tipo) - Object.keys(NEGOCIOS).indexOf(b.tipo));
 }
 async function carregarMeusNegocios() {
-  try { meusNegocios = await buscarNegocios(eu.uid); } catch (e) { console.warn("Negócios indisponíveis:", e); meusNegocios = []; }
+  // Não leu: antes a página dizia "Crie seu primeiro perfil" a quem já tem, e criar de novo gravava por cima do perfil antigo.
+  try { meusNegocios = await buscarNegocios(eu.uid); } catch (e) { console.warn("Negócios indisponíveis:", e); if (!meusNegocios.length) { pintarFalha(); return false; } }
   pintarPainel();
   sincronizarExtras();
   completarBusca();
   sincronizarPrincipal();
   pintarPlano();
   if (meusComunidade === null) carregarComunidade();
+  return true;
+}
+function pintarFalha() {
+  $("slotsNegocios").replaceChildren(); $("criarNegocios").replaceChildren(); $("titSeus").hidden = $("titCriar").hidden = $("planoBox").hidden = $("resumoEstat").hidden = true;
+  $("resumoNegocios").textContent = "Seus perfis continuam guardados e no ar.";
+  const v = el("div", "lista-vazia ng-falha"), b = el("button", "btn", "Tentar de novo"); b.type = "button";
+  b.addEventListener("click", () => location.reload()); addEventListener("online", () => location.reload(), { once: true });
+  v.append(el("strong", null, "Não deu para carregar os seus negócios"), el("p", null, navigator.onLine === false ? "Você está sem internet." : "Confira a internet e tente de novo."), b);
+  $("painelNegocios").replaceChildren(v);
 }
 // Cartão do plano (primeira assinatura com +30 dias grátis / plano ou teste com os dias que faltam / pedido esperando o Pix /
 // pedido de condição especial / sem plano). Link direto: negocios.html?planos=1
@@ -190,7 +202,7 @@ async function exigirVerificacao() {
     texto: "Para criar perfis de negócio e anúncios, a conta precisa ser verificada: a equipe confere seu documento e você ganha o selo azul. Isso protege os clientes contra golpes e perfis falsos.",
     ok: "Verificar agora", icone: "selo", cor: "normal"
   });
-  if (ok) import("./verificacao.js?v=181").then((m) => m.abrirVerificacao({ aoMudar: () => { pintarPainel(); } })).catch((e) => toast(erroAmigavel(e)));
+  if (ok) import("./verificacao.js?v=182").then((m) => m.abrirVerificacao({ aoMudar: () => { pintarPainel(); } })).catch((e) => toast(erroAmigavel(e)));
   return false;
 }
 
@@ -320,7 +332,7 @@ function avisoVerificacao() {
   if (dados.verificado || !meusNegocios.length) return;
   const d = el("div", "ng-verif"); d.id = "ngVerif";
   const b = btnIc("btn pri mini", "selo", "Verificar minha conta");
-  b.addEventListener("click", () => import("./verificacao.js?v=181").then((m) => m.abrirVerificacao({ aoMudar: () => pintarPainel() })));
+  b.addEventListener("click", () => import("./verificacao.js?v=182").then((m) => m.abrirVerificacao({ aoMudar: () => pintarPainel() })));
   d.append(el("strong", null, "Verifique sua conta para continuar anunciando"),
     el("span", null, `Agora todo anunciante do Help Floripa tem a conta verificada (selo azul). Verifique até ${PRAZO_VERIFICACAO.toLocaleDateString("pt-BR")}: depois disso, perfis de contas não verificadas saem do ar. Nada é apagado.`), b);
   $("painelNegocios").before(d);
@@ -540,7 +552,7 @@ async function abrirEstatisticas(n) {
   await garantirPlano();
   if (semPlano()) { verPlanos("plus"); return; } // estatísticas fazem parte dos planos
   try {
-    const { abrirInsightsNegocio } = await import("./insights-negocio.js?v=194");
+    const { abrirInsightsNegocio } = await import("./insights-negocio.js?v=195");
     abrirInsightsNegocio(n, { aoEditar: (neg) => abrirFormNegocio(meusNegocios.find((x) => x.id === neg.id) || neg) });
   } catch (e) { toast("Não foi possível abrir as estatísticas: " + erroAmigavel(e)); }
 }
@@ -1896,6 +1908,10 @@ $("negSalvar").addEventListener("click", async () => {
     };
     dadosNeg.busca = buscaDoNegocio(dadosNeg);
     if (JSON.stringify(dadosNeg).length > 950000) throw new Error("Fotos demais para um perfil. Remova algumas fotos e tente de novo.");
+    // Já existe (criado agora em outro aparelho ou aba): salvar como novo apagaria o que está lá.
+    if (!negEditando && (await fb.getDoc(fb.doc(fb.db, "negocios", id))).exists()) {
+      toast(`Você já tem um perfil de ${NEGOCIOS[negTipo].rotulo}. Toque em Editar para mudar.`); fecharFolha("folhaNegocio"); carregarMeusNegocios().then(carregarNumeros); return;
+    }
     dadosNeg.principal = principalEscolhido() || negTipo;
     // O servidor confere tudo, põe o dono e as datas (functions/negocios.js). Criar exige a conta verificada.
     await acaoNegocios("salvar", { tipo: negTipo, dados: dadosNeg });
@@ -1939,7 +1955,7 @@ $("negExcluir").addEventListener("click", async () => {
   montarBarraRede("");
   pintarBarraRede();
   ouvirAvisos({ notificarNovos: false });
-  await carregarMeusNegocios();
+  if (!(await carregarMeusNegocios())) return;
   carregarNumeros();
   const p = new URLSearchParams(location.search);
   const tipo = p.get("tipo");

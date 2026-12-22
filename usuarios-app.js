@@ -1,5 +1,5 @@
 // Código da página (saiu de dentro do HTML para ficar guardado no aparelho pelo service worker: a página abre mais rápido).
-import { ligarPuxar } from "./puxar-atualizar.js?v=13";
+import { ligarPuxar } from "./puxar-atualizar.js?v=14";
 import {
   $, ms, paraData, LIMITE_DOC, el, icone, iniciais, urlSegura, pintarAvatar, pintarCapa, nomeCidade, numero, tempoRelativo, dataCompleta,
   toast, erroAmigavel, notificar, abrirFolha, fecharFolha, pilha, abrirOpcoes, abrirLista, confirmarHF,
@@ -9,19 +9,19 @@ import {
   barraInteracao, montarComentarios, abrirCompositor, montarBarraRede, pintarBarraRede, ouvirAvisos, editarImagem, conferirEmail,
   fotosDoPost, carrosselFotos, idsSalvos, listaColecoes, gravarColecoes, novaColecao, escolherColecao, alternarSalvo, contadorEstrelas, silenciado, alternarSilenciar, marcarVista, definirOrigem, lerResumosEstrelas, contarComentarios, blocoEnquete, blocoCaixa, atualizarMinhasPublicacoes, apagarFlashesDaPublicacao
 , protegerSe, proteger, ehProtegido
-} from "./rede.js?v=224";
-import { buscarPessoas } from "./pessoas.js?v=10";
-import { abrirDenuncia } from "./denuncias.js?v=16";
+} from "./rede.js?v=225";
+import { buscarPessoas } from "./pessoas.js?v=11";
+import { abrirDenuncia } from "./denuncias.js?v=17";
 import { camposEndereco, textoCidade } from "./endereco.js?v=1";
 import { salvarPerfil } from "./funcoes.js?v=9";
-import { avaliarNegocio, avaliarCliente, lerResumo, estrelas, pintarEstrelas } from "./avaliacoes.js?v=33";
+import { avaliarNegocio, avaliarCliente, lerResumo, estrelas, pintarEstrelas } from "./avaliacoes.js?v=34";
 import { lerLinks, pintarLinks, pintarProfissao, gravarLinks, esquecerLinks, montarEditorLinks, TIPOS_LINK } from "./links-perfil.js?v=4";
-import { abrirDetalhe as abrirPerfilNegocio, prepararConversa } from "./vitrine.js?v=135";
+import { abrirDetalhe as abrirPerfilNegocio, prepararConversa } from "./vitrine.js?v=136";
 import { anelNegocio, esquecerFlashesNegocio } from "./flash-negocio.js?v=27";
 import { semPausados } from "./planos-base.js?v=17";
-import { anelNoPerfil, novoFlash, novoFlashComVideo, voltarAoFlash, novoDestaque, abrirArquivo, editarDestaquePorId } from "./stories.js?v=195";
+import { anelNoPerfil, novoFlash, novoFlashComVideo, voltarAoFlash, novoDestaque, abrirArquivo, editarDestaquePorId } from "./stories.js?v=196";
 window.__hfFlashComVideo = (arq) => novoFlashComVideo(arq);
-import { abrirVerificacao, explicarSelo } from "./verificacao.js?v=181";
+import { abrirVerificacao, explicarSelo } from "./verificacao.js?v=182";
 import { completarGuardados, apagarComGuardado, motivoTexto } from "./guardar.js?v=1";
 import { partesDoTexto, rodapeHashtags } from "./texto-pub.js?v=3";
 import { lerModoDuo } from "./duo-modo.js?v=13";
@@ -31,7 +31,7 @@ import { textoOffline, ehErroOffline } from "./sem-internet.js?v=9";
 // ======================================================
 // Estado desta página (o resto vem de rede.js)
 // ======================================================
-let meusPosts = [];
+let meusPosts = [], postsSemResposta = false; // sem internet: vazio não quer dizer "nunca publicou"
 let meusVinculos = [];
 
 // ======================================================
@@ -254,7 +254,7 @@ async function personalizarPerfil() {
 }
 
 function abrirInsightsPerfil() {
-  import("./insights.js?v=187").then((m) => m.abrirInsights()).catch((e) => toast("Não foi possível abrir as estatísticas: " + erroAmigavel(e)));
+  import("./insights.js?v=188").then((m) => m.abrirInsights()).catch((e) => toast("Não foi possível abrir as estatísticas: " + erroAmigavel(e)));
 }
 
 // ======================================================
@@ -329,7 +329,7 @@ async function contarRelacoes(campo, uid) {
   if (navigator.onLine === false) return guardada();
   let n;
   try { n = (await fb.getCountFromServer(q)).data().count; }
-  catch { try { n = (await fb.getDocs(q)).size; } catch { return guardada(); } }
+  catch { try { const s = await fb.getDocs(q); if (s.metadata.fromCache) return guardada(); n = s.size; } catch { return guardada(); } }
   try { localStorage.setItem(chave, String(n)); } catch {}
   return n;
 }
@@ -349,6 +349,7 @@ async function buscarPosts(uid) {
   const snap = await lerOrdenado(
     fb.query(col, fb.where("autorId", "==", uid), fb.orderBy("criadoEm", "desc"), fb.limit(120)),
     fb.query(col, fb.where("autorId", "==", uid), fb.limit(120)));
+  if (uid === eu.uid && snap.empty && snap.metadata?.fromCache) throw new Error("sem resposta do servidor");
   let lista = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
   if (uid === eu.uid) {
     // As suas escondidas de verdade (esqueletos sem criadoEm não vêm na consulta ordenada) e as agendadas
@@ -467,6 +468,9 @@ function desenharGrade(container, posts, { proprio, autor, vazio, salvo }) {
     const v = document.createElement("div");
     v.className = "vazio-grade";
     const t = document.createElement("strong");
+    if (proprio && postsSemResposta) {
+      t.textContent = "Não deu para carregar as suas publicações"; v.append(t, "Confira a internet e puxe para atualizar."); container.appendChild(v); return;
+    }
     t.textContent = proprio ? "Sua vitrine começa aqui" : "Nada por aqui ainda";
     v.append(t, vazio || (proprio ? "Publique fotos dos seus trabalhos, novidades e avisos para seus seguidores." : "Quando essa pessoa publicar, aparece aqui."));
     container.appendChild(v);
@@ -759,7 +763,7 @@ function opcoesPublicacao(post, art, i) {
           if (post.guardado) { toast(`${motivoTexto(post)}: enquanto isso não dá para editar.`); return; }
           editarPublicacao(post, () => { const novo = itemFeed(post, i); art.replaceWith(novo); feedPerfil.obs?.observe(novo); renderizarGrade($("gradePosts"), meusPosts, { proprio: true, autor: dados, uid: eu.uid, barra: $("abasMeuPerfil") }); });
         } },
-        { rotulo: "Estatísticas", icone: "estrela", fn: () => import("./estatisticas-post.js?v=190").then((m) => m.abrirEstatisticas(post)) },
+        { rotulo: "Estatísticas", icone: "estrela", fn: () => import("./estatisticas-post.js?v=191").then((m) => m.abrirEstatisticas(post)) },
         { rotulo: "Comentários", icone: "chat", fn: () => abrirPost(lista, i, opcoes) },
         { rotulo: "Copiar link", icone: "link", fn: async () => { try { await navigator.clipboard.writeText(linkPub(post.id)); toast("Link da publicação copiado"); } catch { toast("Não foi possível copiar."); } } },
         { rotulo: "Apagar", icone: "lixo", perigo: true, fn: async () => { if (await apagarPublicacao(post)) { art.remove(); lista.splice(lista.indexOf(post), 1); if (!lista.length) fecharFolha("folhaFeed"); } } }
@@ -815,10 +819,10 @@ async function carregarMeusPosts() {
     } catch {}
   }
   try {
-    meusPosts = await buscarPosts(eu.uid);
+    meusPosts = await buscarPosts(eu.uid); postsSemResposta = false;
   } catch (e) {
-    console.warn("Publicações indisponíveis:", e);
-    meusPosts = [];
+    console.warn("Publicações indisponíveis:", e); // fica o que já estava na tela
+    postsSemResposta = true;
   }
   renderizarGrade($("gradePosts"), meusPosts, { proprio: true, autor: dados, uid: eu.uid, barra: $("abasMeuPerfil") });
   renderizarMeuPerfil();
@@ -879,7 +883,7 @@ function mostrarPost() {
     ja.addEventListener("click", () => publicarAgoraPost(post, ja, () => { fecharFolha("folhaPost"); }));
     a.appendChild(ja); extra.appendChild(a);
   }
-  if (proprio) { const st = el("button", "btn sec mini"); st.type = "button"; st.append(icone("estrela", "i xs"), document.createTextNode("Estatísticas")); st.addEventListener("click", () => import("./estatisticas-post.js?v=190").then((m) => m.abrirEstatisticas(post))); extra.appendChild(st); }
+  if (proprio) { const st = el("button", "btn sec mini"); st.type = "button"; st.append(icone("estrela", "i xs"), document.createTextNode("Estatísticas")); st.addEventListener("click", () => import("./estatisticas-post.js?v=191").then((m) => m.abrirEstatisticas(post))); extra.appendChild(st); }
   extra.hidden = !extra.children.length;
   if (!proprio) marcarVista({ ...post, autorId: post.autorId || autor?.uid });
   $("postAnterior").disabled = indice <= 0;
@@ -1733,13 +1737,14 @@ let meusNegocios = [];
 
 async function buscarNegocios(uid) {
   const snap = await fb.getDocs(fb.query(fb.collection(fb.db, "negocios"), fb.where("donoId", "==", uid), fb.limit(8)));
+  if (uid === eu.uid && snap.empty && snap.metadata.fromCache) throw new Error("sem resposta do servidor");
   return snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => Object.keys(NEGOCIOS).indexOf(a.tipo) - Object.keys(NEGOCIOS).indexOf(b.tipo));
 }
 async function carregarMeusNegocios() {
   if (!meusNegocios.length && fb.getDocsFromCache) {
     try { const c = await fb.getDocsFromCache(fb.query(fb.collection(fb.db, "negocios"), fb.where("donoId", "==", eu.uid), fb.limit(8))); if (c.size && !meusNegocios.length) { meusNegocios = c.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => Object.keys(NEGOCIOS).indexOf(a.tipo) - Object.keys(NEGOCIOS).indexOf(b.tipo)); renderizarMeuPerfil(); } } catch {}
   }
-  try { meusNegocios = await buscarNegocios(eu.uid); } catch (e) { console.warn("Negócios indisponíveis:", e); meusNegocios = []; }
+  try { meusNegocios = await buscarNegocios(eu.uid); } catch (e) { console.warn("Negócios indisponíveis:", e); } // fica o que já estava
   renderizarMeuPerfil();
 }
 
