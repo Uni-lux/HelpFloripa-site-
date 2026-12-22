@@ -69,6 +69,12 @@ function marcarOcupado(sim, id) {
   const R = comum();
   if (sim) { R.emChamada = window; R.chamadaId = id || null; } else if (R.emChamada === window) { R.emChamada = null; R.chamadaId = null; }
 }
+// Ligação cruzada (22/12/2026): os dois tocam em "Ligar" ao mesmo tempo (comum quando a ligação cai e cada um tenta de novo).
+// Antes cada aparelho respondia "Ocupado" ao outro e as duas caíam. Agora vale a de quem tem o uid menor (os dois lados
+// chegam à mesma conta sozinhos; igual no app, LigacaoNativa.chegouOutra): esse ignora a que chega; o outro desiste da
+// sua ("cruzada", gravada como "encerrada" para não virar chamada perdida) e atende a que vale.
+// comum().saindo = a ligação que está saindo { para, tipo, ctx, ceder, cruzada } (quem ouve pode ser outra janela da rede).
+const cruzadas = new Set(); // ids para atender sozinho
 const casca = () => { try { return window.parent !== window && window.parent === window.top ? window.top.__hfShell || null : null; } catch { return null; } };
 const porCima = (sim) => { try { casca()?.porCima?.(window, sim); } catch {} };
 // Foto do perfil: só links do site/Storage ou data:image, e sem aspas (vai dentro de url("...") no estilo).
@@ -936,6 +942,10 @@ function finalizarLocal(ctx) {
   ctx.midia?.m?.getTracks().forEach((t) => t.stop());
   ctx.tela?.t.remove();
   if (atual === ctx) { atual = null; marcarOcupado(false); }
+  // A minha ligação acabou sem ser atendida e a pessoa também estava me ligando (o aparelho dela, com a versão antiga, não
+  // cedeu a vez): a dela toca aqui, se ainda estiver chamando.
+  const s = comum().saindo;
+  if (s?.ctx === ctx) { comum().saindo = null; if (s.cruzada && !ctx.respondida) s.cruzada(); }
   if (ctx.subiu) { ctx.subiu = false; porCima(false); }
   try { dispatchEvent(new CustomEvent("hf:chamada-fim", { detail: { id: ctx.ref?.id || "" } })); } catch {}
 }
@@ -1063,13 +1073,13 @@ export function ligar({ para, nome, foto, conv, tipo = "audio" }) {
     if (await nativaPronta(eu).catch(() => false)) {
       try { await permissaoMidia(tipo); } catch (e) { return resolver({ status: "erro", erro: erroMidia(e, tipo) }); }
       try {
-        marcarOcupado(true);
+        marcarOcupado(true); comum().saindo = { para, nativa: true };
         const r = await pluginNativa().ligar({ para, conv, tipo, nome: nome || "", foto: fotoSegura(foto) });
-        marcarOcupado(false);
+        marcarOcupado(false); comum().saindo = null;
         if (r?.status === "erro") return resolver({ status: "erro", erro: "Não foi possível ligar agora." });
         return resolver({ status: r?.status || "encerrada", duracaoSeg: Number(r?.duracaoSeg) || 0, idNativa: r?.id || "" });
       } catch (e) {
-        marcarOcupado(false);
+        marcarOcupado(false); comum().saindo = null;
         if (String(e?.message || e) === "ocupado") return resolver({ status: "erro", erro: "Você já está numa chamada." });
         console.warn("[Chamada] nativa: segue pelo site", e?.message || e);
       }
@@ -1081,14 +1091,16 @@ export function ligar({ para, nome, foto, conv, tipo = "audio" }) {
     const encerrar = async (status, porMim = true) => {
       if (fim) return; fim = true;
       if (porMim) avisarFim(ctx);
+      const gravar = status === "cruzada" ? "encerrada" : status;
       const duracaoSeg = ctx.conectado ? Math.round((Date.now() - ctx.inicio) / 1000) : 0;
       // A chamada ainda está sendo criada (cancelou logo depois de tocar em Ligar): grava o fim quando ela existir.
       // A tela fecha na hora (antes esperava o banco confirmar o fim; com internet lenta ficava aberta uns segundos).
-      if (porMim && ctx.ref) { if (ctx.criada) updateDoc(ctx.ref, { status, fimEm: serverTimestamp(), encerradaPor: eu }).catch(() => {}); else ctx.fimPendente = status; }
+      if (porMim && ctx.ref) { if (ctx.criada) updateDoc(ctx.ref, { status: gravar, fimEm: serverTimestamp(), encerradaPor: eu }).catch(() => {}); else ctx.fimPendente = gravar; }
       finalizarLocal(ctx);
       resolver({ status, duracaoSeg });
     };
     ctx.encerrarJa = () => encerrar(ctx.conectado ? "encerrada" : "cancelada");
+    comum().saindo = { para, tipo, ctx, ceder: () => encerrar("cruzada"), cruzada: null };
     ctx.aoFimRemoto = () => encerrar("encerrada", false);
     ctx.tela.bts.appendChild(botao("fim", "tel", "Cancelar", () => encerrar(ctx.conectado ? "encerrada" : "cancelada")));
     const turnP = servidoresIce(); // junto com o pedido do microfone/câmera (não atrasa)
@@ -1269,7 +1281,7 @@ function pluginNotif() {
 }
 // A pessoa já tocou em "Atender" (notificação do app ou do navegador): a página abriu com ?atender=ID.
 function atenderPedido(id) {
-  try { return new URLSearchParams(location.search).get("atender") === id || sessionStorage.getItem("hf-atender") === id; } catch { return false; }
+  try { return cruzadas.has(id) || new URLSearchParams(location.search).get("atender") === id || sessionStorage.getItem("hf-atender") === id; } catch { return false; }
 }
 // Toque de quem recebe (20/12/2026, vídeo do dono: o bipe do site parecia o "chamando…" de quem liga e às vezes tocava
 // junto com o toque do celular).
@@ -1334,6 +1346,25 @@ async function receber(id, d, restante = TOCANDO_MS) {
     // cima enquanto tocava): não recusa. Antes a página nova via a chamada como "nova", achava que a pessoa estava
     // ocupada e recusava a própria ligação que estava tocando. (19/12/2026)
     if (atual?.ref?.id === id || comum().chamadaId === id) return;
+    const s = comum().saindo;
+    if (s && s.para === d.de) {
+      if (s.nativa) { // a ligação que sai é a do app: ele decide com a mesma regra
+        pluginNativa()?.recebida({ chamada: id, de: d.de || "", conversa: d.conv || "", modo: d.tipo === "video" ? "video" : "audio", nome: "", foto: "" })?.catch?.(() => {});
+        return;
+      }
+      if (s.ctx.respondida) return;
+      if (eu < d.de) {
+        s.cruzada = () => setTimeout(async () => {
+          const x = await getDoc(ref).then((r) => r.data()).catch(() => null);
+          if (x?.status === "chamando" && !ocupado()) receber(id, x, 20000);
+        }, 600);
+        return;
+      }
+      s.ceder();
+      // Liguei por voz e a que vale é de vídeo: não liga a minha câmera sozinho; toca para a pessoa escolher.
+      if (!(s.tipo === "audio" && d.tipo === "video")) cruzadas.add(id);
+      return receber(id, d, restante);
+    }
     // "ocupada": quem ligou vê "Ocupado" (antes via "Não atendeu"). Com as regras de antes, que não conhecem o status, vai "recusada".
     updateDoc(ref, { status: "ocupada", fimEm: serverTimestamp(), encerradaPor: eu })
       .catch(() => updateDoc(ref, { status: "recusada", fimEm: serverTimestamp(), encerradaPor: eu }).catch(() => {}));
@@ -1434,7 +1465,8 @@ async function receber(id, d, restante = TOCANDO_MS) {
     const q = new URLSearchParams(location.search);
     const pedido = q.get("atender") || sessionStorage.getItem("hf-atender");
     atendedores.set(id, () => { if (!fim && !atendendo) atender(); });
-    if (pedido === id) {
+    if (cruzadas.delete(id)) setTimeout(() => { if (!fim && !atendendo) atender(); }, 60);
+    else if (pedido === id) {
       sessionStorage.removeItem("hf-atender");
       q.delete("atender"); history.replaceState(history.state, "", location.pathname + (q.toString() ? "?" + q : "") + location.hash);
       setTimeout(() => { if (!fim && !atendendo) atender(); }, 60);

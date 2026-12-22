@@ -4273,7 +4273,14 @@ chat da equipe).
   `notifAcao`. (4) Página que cai no meio de uma ligação do site encerra a notificação "em ligação". (5) Outra pessoa ligando durante
   uma ligação do site não toca mais (a página responde "Ocupado"). (6) A minha imagem não volta para o canto durante o arrasto.
   Não testado num celular.
-- **ONDE PARAMOS (22/12/2026, leia primeiro):** PRs até o #339 mesclados; o da 11ª varredura (acima) espera ele mesclar e testar com o APK
+- **Ligação cruzada (12ª varredura, 22/12/2026, PR depois do #340, sem regra nem função nova; site + APK novo):** os dois tocando em
+  "Ligar" ao mesmo tempo (comum quando a ligação cai e cada um tenta de novo) viam "Ocupado" e as duas caíam. Agora vale a ligação de
+  quem tem o uid MENOR (mesma conta nos dois lados: `receber`/`comum().saindo` em chamadas.js e `LigacaoNativa.chegouOutra`): esse
+  ignora a que chega; o outro desiste da sua (status local "cruzada", gravada como "encerrada" para não virar chamada perdida, sem
+  cartão no chat: quem chama `ligar()` precisa ignorar "cruzada") e atende sozinho a que vale. Liguei por voz e a que vale é de vídeo =
+  toca, sem ligar a câmera sozinha. Outro lado com a versão antiga (responde "ocupada") = a dele toca aqui depois. Teste
+  `t-ligacao-cruzada.mjs`. A parte do app não foi testada num celular.
+- **ONDE PARAMOS (22/12/2026, leia primeiro):** PRs até o #340 mesclados; o da ligação cruzada (acima) espera ele mesclar e testar com o APK
   novo. **Próximos itens nativos, um PR cada e varredura depois:** 1) escolher foto e vídeo pelo seletor nativo do celular; 2) receber
   "Compartilhar" de outros apps (fotos/links → Diário ou Mensagens); 3) gravar áudio do chat sem cortar quando a tela apaga. **Depende
   dele:** segredos do TURN (`TURN_LIGADO`), registrar o app no App Check quando estiver na Play (`APP_CHECK_APP`), declarações dos

@@ -104,7 +104,7 @@ public class ChamadaNativaPlugin extends Plugin {
                 r.put("id", lid);
                 // O cartão da ligação no chat é escrito pela página que ligou. Se ela fechou no meio (a pessoa foi para
                 // outra página), fica guardado aqui e a próxima página do Mensagens escreve (pendentes / feito).
-                if (!"erro".equals(status) && !lid.isEmpty()) guardarPendente(lid, conv, call.getString("tipo", "audio"), status, seg);
+                if (!"erro".equals(status) && !"cruzada".equals(status) && !lid.isEmpty()) guardarPendente(lid, conv, call.getString("tipo", "audio"), status, seg);
                 try { call.resolve(r); getBridge().releaseCall(call); } catch (Exception ignored) {} // a página pode ter fechado
             });
         if (l == null) { getBridge().releaseCall(call); call.reject("indisponivel"); }
@@ -150,9 +150,9 @@ public class ChamadaNativaPlugin extends Plugin {
     public void recebida(PluginCall call) {
         String id = call.getString("chamada", "");
         if (id == null || id.isEmpty() || !LigacaoNativa.pronto(getContext(), null)) { call.reject("indisponivel"); return; }
-        if (LigacaoNativa.ocupado()) { LigacaoNativa.marcarOcupada(id); call.resolve(); return; }
         Map<String, String> d = new HashMap<>();
         for (String k : new String[]{"chamada", "de", "conversa", "modo", "nome", "foto"}) d.put(k, call.getString(k, ""));
+        if (LigacaoNativa.ocupado()) { LigacaoNativa.chegouOutra(getContext(), d); call.resolve(); return; }
         // A tela toca sozinha (não veio pela notificação). Se a notificação dessa ligação já está tocando, ela some e a
         // tela toca no lugar (antes as duas tocavam juntas).
         if (ChamadaActivity.mostrando(id)) { call.resolve(); return; }
