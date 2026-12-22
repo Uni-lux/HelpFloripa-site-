@@ -4426,7 +4426,13 @@ chat da equipe).
   Rede de Help, denúncia, endereço, Comunidade, comentário, caixa de perguntas, editar/publicar texto, rascunho, responder flash, destaques, memória, pedido do Social e Meu diário.
   **Reclamações** diziam "Fulano não tem reclamações"/"Ótimo sinal" sem conexão (é o que se consulta antes de contratar): agora "Não deu para carregar" (`incertas`). Vitrines idem
   (`semServidor`, carrega sozinha quando a internet volta). Teste `t-sem-rede.mjs` partes vitrine e gravar.
-- **ONDE PARAMOS (22/12/2026, leia primeiro):** PRs até o #356 mesclados; o seguinte (salvar sem internet, vitrines e Reclamações) espera ele mesclar. O APK da
+- **Solicitação de mensagem só com mensagem (22/12/2026, PR depois do #355, MUDA 1 REGRA — não publicada; 9 partes, 1267 testes):** relato dele: abrir o chat e
+  sair já mandava a solicitação. A conversa era gravada ao ABRIR; pior, quem abria o perfil pessoal e depois pedia pelo negócio da mesma pessoa caía como solicitação,
+  sem aviso ao dono. Agora `garantirConversa(..., { soAbrir: true })` não grava nada quando seria solicitação (`nova`); ela nasce com a 1ª mensagem (`porCriar`/
+  `criarSeNova` em mensagens-app.js: chamar ANTES de subir arquivo ou gravar algo da conversa). **Botão novo que só abre o chat = usar `soAbrir`.** As vazias antigas não
+  aparecem para quem recebe (`semMensagem`); escrever nela vale como aceitar (`aceitaAoEscrever`). Quem recusou via o campo e nada saía: agora "Você recusou esta
+  solicitação · Aceitar" (só isto depende da regra nova `pedidoMudaOk`: recusado → aceito por quem recebeu). Teste `t-solic-abrir.mjs`.
+- **ONDE PARAMOS (22/12/2026, leia primeiro):** PRs até o #357 mesclados; o #358 (solicitação só com mensagem) espera ele mesclar e publicar as regras. O APK da
   15ª varredura (a ponte site–app) ainda não tem resultado de teste no celular. **Próximos itens nativos, um PR cada e varredura depois:** receber "Compartilhar" de outros apps (fotos/links → Diário ou
   Mensagens). **Depende dele:** segredos do TURN (`TURN_LIGADO`), registrar o app
   no App Check quando estiver na Play (`APP_CHECK_APP`), declarações dos serviços phoneCall/microfone/câmera/localização no Play Console e o teste no

@@ -29,10 +29,10 @@ function aC() {
 return g() && F() == 'dono';
 }
 function U(h) {
-let v = /databases/$(database)/documents/sancoes/$(h);
-return exists(v)
-&& (get(v).data.tipo == 'banimento'
-|| (get(v).data.get('ate', null) is timestamp && get(v).data.ate > request.time));
+let w = /databases/$(database)/documents/sancoes/$(h);
+return exists(w)
+&& (get(w).data.tipo == 'banimento'
+|| (get(w).data.get('ate', null) is timestamp && get(w).data.ate > request.time));
 }
 function a1(h, aD) {
 let B = Dq('programa_banidos', h + '_' + aD);
@@ -94,9 +94,9 @@ return o is map && o.keys().hasOnly(['storyId', 'autorId', 'nome'])
 && f(o.get('nome', ''), 80);
 }
 function bP(a) {
-let w = '(' + request.auth.uid + '_(servicos|delivery|lojinha|imoveis|saude|automotivo))';
+let v = '(' + request.auth.uid + '_(servicos|delivery|lojinha|imoveis|saude|automotivo))';
 return (!('negocios' in a) || (a.negocios is list && a.negocios.size() >= 1 && a.negocios.size() <= 4
-&& a.negocios.join(' ').matches('^' + w + '( ' + w + '){0,3}$')))
+&& a.negocios.join(' ').matches('^' + v + '( ' + v + '){0,3}$')))
 && (!('perfil' in a) || (a.perfil is bool && (a.perfil || 'negocios' in a)));
 }
 function bQ(o) {
@@ -207,15 +207,15 @@ function ap() {
 return resource.data.get('guardado', false) == true;
 }
 function aq(L, c, p) {
-let w = request.resource.data;
-return w.get('guardado', false) == true
+let v = request.resource.data;
+return v.get('guardado', false) == true
 && !ap()
-&& w.keys().hasOnly([p, 'tipo', 'ocultoAte', 'ocultoPelaEquipe', 'guardado'])
-&& w[p] == resource.data[p]
-&& w.get('tipo', null) == resource.data.get('tipo', null)
-&& w.ocultoAte is timestamp && w.ocultoAte > request.time
+&& v.keys().hasOnly([p, 'tipo', 'ocultoAte', 'ocultoPelaEquipe', 'guardado'])
+&& v[p] == resource.data[p]
+&& v.get('tipo', null) == resource.data.get('tipo', null)
+&& v.ocultoAte is timestamp && v.ocultoAte > request.time
 && !exists(ao(L, c))
-&& w.ocultoPelaEquipe == getAfter(ao(L, c)).data.porEquipe;
+&& v.ocultoPelaEquipe == getAfter(ao(L, c)).data.porEquipe;
 }
 function ar(L, c) {
 return ap()

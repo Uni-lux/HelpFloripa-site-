@@ -41,7 +41,7 @@ import { abrirQueixa } from "./queixas.js?v=41";
 import { corrigirTexto, carregarLexico } from "./corretor.js?v=15";
 import { iconeEl, iconeSos, iconePresente, iconeMimo } from "./icones-hf.js?v=4";
 import { MIMOS } from "./presentes-base.js?v=2";
-import { garantirConversa, solicitacaoParaMim, decidirSolicitacao, MSG_PESSOAL, MSG_NEGOCIOS, prefMensagens, esquecerPrefMensagens } from "./conversa-acesso.js?v=2";
+import { garantirConversa, semMensagem, aceitaAoEscrever, solicitacaoParaMim, decidirSolicitacao, MSG_PESSOAL, MSG_NEGOCIOS, prefMensagens, esquecerPrefMensagens } from "./conversa-acesso.js?v=5";
 import { ouvirItensEquipe, linkEquipe, seloOficial, TEXTO_EQUIPE } from "./avisos-equipe.js?v=3";
 import { escolherApagar, editarTextoHF, verEdicoesHF, janelaHF, horaCurta, noPrazo, tempoRestante, podeMexer } from "./msg-acoes.js?v=2";
 import { EM_BREVE } from "./em-breve.js?v=4";
@@ -1708,7 +1708,7 @@ function renderizarLista() {
   itens = itens.filter((c) => String(c.dados?.ultimaMensagem || "").trim() || ativa?.id === c.id || c.pedido);
   // Solicitações de mensagem: só no filtro "Solicitações" (como nas grandes redes).
   const pedidos = conversas.filter((c) => c.pedido && !conversaOculta(c) && !bloqueado(c.outroId));
-  itens = filtro === "solicitacoes" ? itens.filter((c) => c.pedido) : itens.filter((c) => !c.pedido);
+  itens = filtro === "solicitacoes" ? itens.filter((c) => c.pedido && !bloqueado(c.outroId)) : itens.filter((c) => !c.pedido);
   itens = filtro === "arquivadas" ? itens.filter(conversaArquivada) : itens.filter((c) => !conversaArquivada(c));
   itens = filtro === "restritas" ? itens.filter((c) => restritos.has(c.outroId)) : itens.filter((c) => !restritos.has(c.outroId));
   if (filtro === "naoLidas") itens = itens.filter((c) => c.naoLida);
@@ -2129,6 +2129,27 @@ function pararOuvintes() {
 }
 
 let vezAbrir = 0;
+// Conversa que seria uma SOLICITAÇÃO só nasce com a 1ª mensagem (22/12/2026, relato do dono): antes abrir o chat e sair já
+// mandava a solicitação para a outra pessoa. id → contexto {tipo, titulo} do cartão que vai junto (ou null).
+const porCriar = new Map(), criando = new Map();
+async function conversaPorCriar(id) {
+  const ids = String(id).split("_"), outro = ids.find((u) => u !== eu.uid);
+  if (ids.length !== 2 || !ids.includes(eu.uid) || !outro || !(await obterPerfil(outro))?.nome) return null;
+  let contexto = porCriar.get(id) || null;
+  try { const g = JSON.parse(sessionStorage.getItem("hf-cartao-pendente") || "null"); if (g?.conversaId === id && g.contexto) contexto = g.contexto; } catch {}
+  const r = await garantirConversa(fb, eu.uid, outro, { contexto, soAbrir: true });
+  if (!r.nova) return r.dados;
+  porCriar.set(id, contexto);
+  return { participantes: ids, ultimaMensagem: "", ...(contexto ? { contexto } : {}) };
+}
+// Antes de mandar qualquer coisa (texto, cartão, foto que sobe para a pasta da conversa, localização ao vivo).
+function criarSeNova(id) {
+  if (!porCriar.has(id)) return Promise.resolve();
+  if (!criando.has(id)) criando.set(id, garantirConversa(fb, eu.uid, id.split("_").find((u) => u !== eu.uid), { contexto: porCriar.get(id) })
+    .then(() => conversaNasceu(id)).finally(() => criando.delete(id)));
+  return criando.get(id);
+}
+function conversaNasceu(id) { if (porCriar.delete(id) && ativa?.id === id) { aplicarBloqueio(); ouvirMensagens(); } }
 async function abrirConversa(id, { historico = true } = {}) {
   const minhaVez = ++vezAbrir;
   if (grav.modo && grav.conv !== id) pararGravacao(false);
@@ -2143,11 +2164,12 @@ async function abrirConversa(id, { historico = true } = {}) {
   fecharPaineis();
 
   let c = conversas.find((x) => x.id === id);
+  if (c) porCriar.delete(id); // já existe (a outra pessoa escreveu primeiro)
   if (!c) {
     try {
       const s = await fb.getDoc(refConversa(id));
-      if (!s.exists()) { toast("Conversa não encontrada."); return; }
-      const dados = s.data();
+      const dados = s.exists() ? s.data() : await conversaPorCriar(id);
+      if (!dados) { toast("Conversa não encontrada."); return; }
       if (!(dados.participantes || []).includes(eu.uid)) { toast("Você não participa desta conversa."); return; }
       const outroId = dados.participantes.find((p) => p !== eu.uid) || eu.uid;
       const perfil = await obterPerfil(outroId);
@@ -2155,7 +2177,7 @@ async function abrirConversa(id, { historico = true } = {}) {
       c = { id, dados, outroId, nome: perfil.nome || "Usuário", foto: perfil.fotoPerfil || "", verificado: !!perfil.verificado };
     } catch (erro) {
       console.error(erro);
-      toast("Não foi possível abrir esta conversa.");
+      toast(erro?.code === "conversa-fechada" ? erro.message : "Não foi possível abrir esta conversa.");
       return;
     }
   }
@@ -2205,7 +2227,7 @@ async function abrirConversa(id, { historico = true } = {}) {
   ajustarAltura();
   ouvirConversaAtiva();
   ouvirPresenca();
-  ouvirMensagens();
+  if (porCriar.has(id)) renderizarMensagens(0); else ouvirMensagens(); // conversa que só nasce com a 1ª mensagem: nada para ler
   if (matchMedia("(min-width: 821px)").matches) $("texto").focus();
 }
 
@@ -2307,26 +2329,36 @@ function aplicarBloqueio() {
   const pd = ativa.dados?.pedido;
   const paraMim = !eu_bloqueei && !fui_bloqueado && solicitacaoParaMim(ativa.dados, eu.uid);
   const recusada = pd?.de === eu.uid && pd.status === "recusado";
+  // Fui EU que recusei: o campo aparecia e nada saía. Agora oferece aceitar.
+  const recusei = !eu_bloqueei && !fui_bloqueado && !!pd && pd.de !== eu.uid && pd.status === "recusado";
   const travado = eu_bloqueei || fui_bloqueado || desativado || recusada;
-  semEscrever = travado || paraMim;
-  $("barraPedido").hidden = !paraMim;
+  semEscrever = travado || paraMim || recusei;
+  $("barraPedido").hidden = !paraMim && !recusei;
+  $("pedidoRecusar").hidden = recusei;
   if (paraMim) {
     const n = nomeCurto(ativa.nome || "Esta pessoa").split(" ")[0];
     $("barraPedidoTit").textContent = `${n} quer conversar com você`;
     $("barraPedidoSub").textContent = `Você não segue ${n}. ${n} só fica sabendo que você viu se você aceitar.`;
   }
+  if (recusei) {
+    $("barraPedidoTit").textContent = "Você recusou esta solicitação";
+    $("barraPedidoSub").textContent = `Aceite para conversar com ${nomeCurto(ativa.nome || "esta pessoa").split(" ")[0]}.`;
+  }
   $("barraBloqueio").hidden = !travado;
-  $("rodapeConversa").hidden = travado || paraMim;
+  $("rodapeConversa").hidden = travado || paraMim || recusei;
   $("barraBloqueioTxt").textContent = eu_bloqueei ? "Você bloqueou este contato."
     : desativado ? "Esta pessoa desativou a conta. Você poderá escrever quando ela reativar."
     : recusada ? `${nomeCurto(ativa.nome || "Esta pessoa").split(" ")[0]} não aceitou sua solicitação de mensagem.` : "Não é possível enviar mensagens para este contato.";
   $("barraBloqueioBtn").hidden = !eu_bloqueei;
   // Ligações só depois de aceita (as regras também recusam).
-  const semLigar = !!pd && pd.status !== "aceito";
+  const semLigar = porCriar.has(ativa.id) || (!!pd && pd.status !== "aceito");
   $("btnLigar").hidden = $("btnVideo").hidden = semLigar || !ativa.outroId || ativa.outroId === eu.uid;
   const minha = pd?.de === eu.uid && pd.status === "pendente";
-  $("avisoPedido").hidden = !minha;
-  if (minha) $("avisoPedidoTx").textContent = `Solicitação enviada. ${nomeCurto(ativa.nome || "A pessoa").split(" ")[0]} vê suas mensagens quando aceitar.`;
+  const aindaNao = porCriar.has(ativa.id) || (minha && semMensagem(ativa.dados));
+  $("avisoPedido").hidden = !minha && !aindaNao;
+  const quemPd = nomeCurto(ativa.nome || "A pessoa").split(" ")[0];
+  if (aindaNao) $("avisoPedidoTx").textContent = `Sua primeira mensagem vai como solicitação. ${quemPd} escolhe se aceita.`;
+  else if (minha) $("avisoPedidoTx").textContent = `Solicitação enviada. ${quemPd} vê suas mensagens quando aceitar.`;
 }
 
 async function alternarBloqueio() {
@@ -2430,6 +2462,7 @@ function ouvirConversaAtiva() {
     if (!ativa || ativa.id !== id || !s.exists()) return;
     if (window.__hfTesteEscutaPresa) return; // testes (t-conexao-presa): finge a escuta pendurada
     ativa.dados = s.data({ serverTimestamps: "estimate" });
+    if (porCriar.has(id) && !criando.has(id) && !s.metadata.hasPendingWrites) conversaNasceu(id); // a outra pessoa escreveu primeiro
     pintarAssuntoTopo();
     aplicarBloqueio();
     if (!s.metadata.hasPendingWrites) marcarComoLida();
@@ -3550,7 +3583,7 @@ const maiusc = (t) => String(t).charAt(0).toUpperCase() + String(t).slice(1);
 let vitrineMod = null;
 function carregarVitrine() {
   if (!document.querySelector("link[data-vitrine]")) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "vitrine.css?v=45"; l.dataset.vitrine = ""; document.head.appendChild(l); }
-  return (vitrineMod ||= import("./vitrine.js?v=137"));
+  return (vitrineMod ||= import("./vitrine.js?v=138"));
 }
 function usarCartaoNaConversa(uid, cartao) {
   document.querySelectorAll(".vt-modal").forEach((m) => m.remove());
@@ -4368,6 +4401,7 @@ async function abrirEnviarLocalizacao() {
       ok.disabled = true;
       try {
         if (navigator.onLine === false) throw new Error("Você está sem internet.");
+        await criarSeNova(conv);
         const id = await compartilharAoVivo(fb, eu.uid, conv, min, minha ? { latitude: minha.lat, longitude: minha.lng, accuracy: minha.precisao } : null);
         // O cartão não foi: para de compartilhar (antes a posição continuava saindo sem ninguém ver nem como parar).
         const ida = publicarMensagem(conv, { remetenteId: eu.uid, texto: "", criadoEm: fb.serverTimestamp(), tipoArquivo: "cartao", cartao: { tipo: "local_vivo", id, minutos: min } })
@@ -4819,6 +4853,7 @@ function enviarMidia(titulo, conversaId, dados, subir, miniatura = "") {
   enviarEmSegundoPlano(async (andar) => {
     try {
       andar(0.15);
+      await criarSeNova(conversaId); // a pasta do arquivo só aceita quem já está na conversa
       url = url || await subir((f) => andar(0.15 + 0.7 * f));
       andar(0.9);
       await semPrender(publicarMensagem(conversaId, { ...dados, arquivoUrl: url }, id), 8000);
@@ -4839,12 +4874,17 @@ function enviarAnexo(conversaId, dados, arquivo, tipo) {
 async function registrarTempoResposta() {}
 
 async function publicarMensagem(conversaId, dados, idFixo = "", contexto = null) {
+  await criarSeNova(conversaId);
   const ref = refConversa(conversaId);
   const outroId = conversaId.split("_").find((u) => u !== eu.uid) || eu.uid;
   // Cliente esperando resposta numa conversa de negócio? Qualquer resposta conta para o tempo médio.
   const c = ativa?.id === conversaId ? ativa : null;
   const esperandoDesde = c && assuntoDe(c.dados) !== "pessoal" && c.dados?.ultimaMensagemRemetenteId === c.outroId ? ms(c.dados.atualizadoEm) : 0;
   if (esperandoDesde) c.dados.ultimaMensagemRemetenteId = eu.uid; // não conta duas vezes a mesma espera
+  // A outra pessoa abriu um chat comigo (ou eu tinha recusado) e agora sou eu que escrevo: vale como aceitar. Vai na frente,
+  // na mesma fila (sem esperar), porque as regras só deixam escrever depois de aceita.
+  const dc = c?.dados || conversas.find((x) => x.id === conversaId)?.dados;
+  if (aceitaAoEscrever(dc, eu.uid)) decidirSolicitacao(fb, eu.uid, conversaId, true).catch(() => {});
   const resumo = resumoMensagem(dados).slice(0, 120);
   // O resumo da conversa sai junto com a mensagem, e só se ela pode sair: no limite do dia, a outra pessoa recebia
   // "mensagem nova" de uma mensagem que não existia.
@@ -4934,7 +4974,7 @@ function atualizarBotaoEnviar() {
 
 let ultimoDigitando = 0;
 function avisarDigitando() {
-  if (!ativa || !config.mostrarDigitando || restritos.has(ativa.outroId) || bloqueado(ativa.outroId)) return;
+  if (!ativa || porCriar.has(ativa.id) || !config.mostrarDigitando || restritos.has(ativa.outroId) || bloqueado(ativa.outroId)) return;
   const agora = Date.now();
   if (agora - ultimoDigitando < 3500) return;
   ultimoDigitando = agora;
@@ -5945,7 +5985,7 @@ async function iniciarConversaCom(uid) {
   const id = `${ids[0]}_${ids[1]}`;
   try {
     // Nova conversa vira solicitação se a pessoa escolheu assim; "só quem eu sigo" não deixa começar.
-    if (!conversas.some((c) => c.id === id)) await garantirConversa(fb, eu.uid, uid); // já está na lista: abre na hora (também sem internet)
+    if (!conversas.some((c) => c.id === id)) await garantirConversa(fb, eu.uid, uid, { soAbrir: true }); // já está na lista: abre na hora (também sem internet)
     fecharPaineis();
     abrirConversa(id);
   } catch (e) {

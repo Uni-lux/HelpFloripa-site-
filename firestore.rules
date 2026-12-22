@@ -1046,8 +1046,8 @@ service cloud.firestore {
         return a != null && n is map && request.auth.uid != a.de
             && n.keys().hasOnly(['de', 'status', 'em', 'decididoEm'])
             && n.de == a.de && n.em == a.em
-            && a.get('status', 'pendente') == 'pendente'
-            && n.status in ['aceito', 'recusado']
+            // recusada pode ser aceita depois (quem recusou quer conversar); aceita não volta atrás
+            && (a.get('status', 'pendente') == 'pendente' ? n.status in ['aceito', 'recusado'] : a.status == 'recusado' && n.status == 'aceito')
             && n.get('decididoEm', null) == request.time;
       }
 
