@@ -8,7 +8,7 @@
 // ?conversa=ID, ?entregador=UID (chamar uma pessoa específica).
 // =====================================================
 import { copiarTexto } from "./copiar.js?v=1";
-import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem } from "./rede.js?v=222";
+import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem } from "./rede.js?v=223";
 import { confirmarHF } from "./confirmar.js?v=14";
 import { ligar } from "./chamadas.js?v=36";
 import { criarMapa, buscarRota, buscarEndereco, enderecoDoPonto } from "./mapa-vivo.js?v=3";
@@ -17,7 +17,7 @@ import {
   modalidadesDe, modalidadesDoVeiculo, textoStatus, passo, pinEm, expirada, faixaValor, valorSugerido, minutosAte, distanciaKm, kmPelaRua,
   geohash, vizinhos, gerarPin, noBrasil, reais, textoKm, textoMin, formatarPlaca
 } from "./corridas-base.js?v=1";
-import { h, ic, icExtra, veicIcone, botao, ms, hora, dataCurta, textoVeiculo, avatar, avisarSom, lerGps, garantirConversa, irPara, abrirTela, aproximar, pontoExato, lerEnderecos, comEnderecos, acaoCorrida } from "./entregas-comum.js?v=25";
+import { h, ic, icExtra, veicIcone, botao, ms, hora, dataCurta, textoVeiculo, avatar, avisarSom, lerGps, garantirConversa, irPara, abrirTela, semResposta, vazioRede, aproximar, pontoExato, lerEnderecos, comEnderecos, acaoCorrida } from "./entregas-comum.js?v=26";
 import { EM_BREVE, pararComEmBreve } from "./em-breve.js?v=4";
 if (EM_BREVE.corridas) await pararComEmBreve("Entregas e corridas", "Pedir corrida e enviar entregas pelo Help Floripa chega na próxima atualização.");
 
@@ -1063,9 +1063,10 @@ function novoPedido() {
 async function abrirHistorico() {
   const { corpo, fechar } = abrirTela("Seus pedidos");
   corpo.appendChild(h("p", "ent-vazio", "Carregando..."));
+  let falhou = false;
   const ler = async (campoUid) => {
     const col = fb.collection(fb.db, "corridas");
-    try { return (await fb.getDocs(fb.query(col, fb.where(campoUid, "==", eu.uid), fb.orderBy("criadoEm", "desc"), fb.limit(30)))).docs; }
+    try { const s = await fb.getDocs(fb.query(col, fb.where(campoUid, "==", eu.uid), fb.orderBy("criadoEm", "desc"), fb.limit(30))); if (semResposta(s)) falhou = true; return s.docs; }
     catch { try { return (await fb.getDocs(fb.query(col, fb.where(campoUid, "==", eu.uid), fb.limit(60)))).docs; } catch { return []; } }
   };
   const [meus, paraMim] = await Promise.all([ler("clienteId"), ler("destinatarioId")]);
@@ -1074,6 +1075,7 @@ async function abrirHistorico() {
     .sort((a, b) => ms(b.criadoEm) - ms(a.criadoEm));
   corpo.replaceChildren();
   corpo.appendChild(botao("Novo pedido", "ent-btn", () => { fechar(); if (vista !== "pedir") novoPedido(); }));
+  if (!lista.length && falhou) { corpo.appendChild(vazioRede("Sem conexão: não deu para carregar os seus pedidos.", () => { fechar(); abrirHistorico(); })); return; }
   if (!lista.length) { corpo.appendChild(h("p", "ent-vazio", "Você ainda não fez entregas nem corridas.")); return; }
   const l = h("div", "ent-lista"); l.style.marginTop = "12px";
   lista.forEach((c) => {

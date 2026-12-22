@@ -5,12 +5,12 @@
 // Parâmetros: ?para=UID (enviar para alguém), ?id=PRESENTE (abrir), ?gorjeta=CORRIDA (gorjeta para quem levou),
 // ?negocio=ID (enviar um produto desse negócio), ?aba=enviados.
 // =====================================================
-import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem, montarBarraRede } from "./rede.js?v=222";
+import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem, montarBarraRede } from "./rede.js?v=223";
 import { confirmarHF } from "./confirmar.js?v=14";
 import { tipoChavePix } from "./pix.js?v=3";
 import { valorBR } from "./valor-br.js?v=1"; // "50.00" era lido como 5000
 import { TIPOS_PRESENTE, MIMOS, QUEM_PODE, STATUS_PRESENTE, reaisP, VALOR_MAX_PRESENTE, resumoPresente, emojiPresente, proximoPasso } from "./presentes-base.js?v=2";
-import { h, ic, botao, ms, dataCurta, avatar, garantirConversa, irPara, abrirTela } from "./entregas-comum.js?v=25";
+import { h, ic, botao, ms, dataCurta, avatar, garantirConversa, irPara, abrirTela, semResposta, vazioRede } from "./entregas-comum.js?v=26";
 import { iconeEl, iconePresente, iconeMimo, ICONE_MIMO } from "./icones-hf.js?v=4";
 import { cartaoOp, grupoOps, secaoOp } from "./cartoes-op.js?v=2";
 import { EM_BREVE } from "./em-breve.js?v=4";
@@ -52,9 +52,12 @@ const corpo = () => $("prCorpo");
   if (params.get("id")) abrirPresente(params.get("id"));
 })();
 
+const semRede = {}; // a cópia do aparelho veio vazia e o servidor não respondeu
+function religar() { pararR?.(); pararE?.(); ouvir(); }
+window.addEventListener("online", () => setTimeout(() => { if (semRede.recebidos || semRede.enviados) religar(); }, 1500));
 function ouvir() {
   const col = fb.collection(fb.db, "presentes");
-  const tratar = (k) => (s) => { lista[k] = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => ms(b.criadoEm) - ms(a.criadoEm)); pintar(); };
+  const tratar = (k) => (s) => { semRede[k] = semResposta(s); lista[k] = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => ms(b.criadoEm) - ms(a.criadoEm)); pintar(); };
   const erro = () => { corpo().replaceChildren(h("p", "ent-vazio", "Os presentes ainda não estão liberados. Tente de novo mais tarde.")); };
   pararR = fb.onSnapshot(fb.query(col, fb.where("para", "==", eu.uid), fb.limit(80)), tratar("recebidos"), erro);
   pararE = fb.onSnapshot(fb.query(col, fb.where("de", "==", eu.uid), fb.limit(80)), tratar("enviados"), erro);
@@ -69,12 +72,13 @@ function pintar() {
     const rec = b.dataset.aba === "recebidos", l = lista[b.dataset.aba];
     const n = b.querySelector(".pr-n"); if (n) n.textContent = rec && pend ? String(pend) : "";
     b.querySelector("small").textContent = rec
-      ? (pend ? `${qtd(pend, "esperando", "esperando")} você` : l.length ? qtd(l.length, "presente", "presentes") : "Nenhum ainda")
-      : (esperando ? `${qtd(esperando, "esperando resposta", "esperando resposta")}` : l.length ? qtd(l.length, "enviado", "enviados") : "Nenhum ainda");
+      ? (pend ? `${qtd(pend, "esperando", "esperando")} você` : l.length ? qtd(l.length, "presente", "presentes") : semRede.recebidos ? "Sem conexão" : "Nenhum ainda")
+      : (esperando ? `${qtd(esperando, "esperando resposta", "esperando resposta")}` : l.length ? qtd(l.length, "enviado", "enviados") : semRede.enviados ? "Sem conexão" : "Nenhum ainda");
   });
   const l = lista[aba];
   const c = corpo();
   c.replaceChildren();
+  if (!l.length && semRede[aba]) { c.appendChild(vazioRede("Sem conexão: não deu para carregar os presentes.", religar)); return; }
   if (!l.length) {
     const v = h("div", "ent-vazio pr-vazio");
     v.append(iconeEl("presente", { tam: 30, fundo: true }), h("b", null, aba === "recebidos" ? "Nenhum presente recebido ainda" : "Você ainda não enviou presentes"),
