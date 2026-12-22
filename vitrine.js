@@ -889,6 +889,7 @@ function estrelasNeg(negId, { compacto = false, nome = "", donoId = "", fbx = nu
 
 // ---------- estado ----------
 let fb = null, eu = null, todos = [];
+let semServidor = false; // a 1ª página veio vazia da cópia do aparelho (sem internet): não é "nenhum cadastrado ainda"
 const donos = new Map();
 const negociosImoveis = new Map(); // donoId -> perfil de imóveis (anunciante)
 const conversar = (uid, cartao) => prepararConversa(fb, eu, uid, cartao);
@@ -1542,7 +1543,7 @@ export function abrirDetalhe(n, opcoes = {}) {
     // Golpe ou perfil falso não precisa de conversa: vai para a equipe analisar.
     const bD = el("button", "vd-denunciar", "Denunciar golpe ou perfil falso"); bD.type = "button";
     bD.addEventListener("click", async () => {
-      const { abrirDenuncia } = await import("./denuncias.js?v=17");
+      const { abrirDenuncia } = await import("./denuncias.js?v=18");
       abrirDenuncia({ fb: fbx, eu: euX, tipo: "negocio", alvoId: n.donoId, itemId: idNegocio(n), trecho: [n.nome, n.descricao].filter(Boolean).join(" · "), nomeAlvo: n.nome || "", podeBloquear: false });
     });
     conf.append(bA, bR, el("small", null, "Só avalia ou reclama quem conversou com o negócio pelo chat."), bD);
@@ -2948,6 +2949,11 @@ function renderizar() {
   pintarVerMais(filtrando);
   const vazio = () => {
     const v = el("div", "vt-vazio");
+    if (!todos.length && semServidor) {
+      v.append(el("strong", null, "Não deu para carregar"), "Confira sua internet e tente de novo.");
+      const b = el("button", "vt-criar", "Tentar de novo"); b.type = "button"; b.addEventListener("click", () => { b.disabled = true; b.textContent = "Carregando..."; atualizarVitrine(); });
+      v.append(document.createElement("br"), b); grade.appendChild(v); return;
+    }
     v.append(el("strong", null, todos.length ? "Nada encontrado com esse filtro" : TEXTOS[TIPO].vazio), todos.length ? (filtrosLigados() ? "Tire algum filtro ou tente outra categoria." : "Tente outra categoria ou palavra.") : "Seja o primeiro: crie seu perfil de negócio pelo seu perfil.");
     if (todos.length && filtrosLigados()) { const l = el("button", "vt-criar"); l.type = "button"; l.textContent = "Limpar filtros"; l.addEventListener("click", () => { filtrosX = FILTROS_VAZIO(); guardarFiltros(); pintarFiltrosAtivos(); renderizar(); }); v.append(document.createElement("br"), l); }
     if (!todos.length) { const a = el("a", "vt-criar"); a.href = `negocios.html?tipo=${TIPO}`; a.append(icone("mais"), document.createTextNode(TEXTOS[TIPO].criar)); v.append(document.createElement("br"), a); }
@@ -3116,6 +3122,7 @@ let cursorNeg = null, cursorAn = null, maisNeg = false, maisAn = false, carregan
 let localNoServidor = true;
 const filtroServidor = () => (!localNoServidor ? [] : filtroLocal.cidadeIbge ? [fb.where("cidadeIbge", "==", filtroLocal.cidadeIbge)] : filtroLocal.uf ? [fb.where("uf", "==", filtroLocal.uf)] : []);
 const chaveLocal = () => filtroLocal.cidadeIbge || filtroLocal.uf || "";
+// A 1ª página veio vazia da cópia do aparelho (sem internet): não é "nenhum cadastrado ainda".
 async function lote(col, tipo, cursor, { geral = false } = {}) {
   const c = fb.collection(fb.db, col);
   const consulta = (onde) => fb.query(c, fb.where("tipo", "==", tipo), ...onde, fb.orderBy("atualizadoEm", "desc"), ...(cursor ? [fb.startAfter(cursor)] : []), fb.limit(LOTE));
@@ -3131,6 +3138,7 @@ async function lote(col, tipo, cursor, { geral = false } = {}) {
       localNoServidor = false;
       snap = await buscar(consulta([]), `vitrine-${col}-${tipo}`);
     }
+    if (!cursor && !geral) semServidor = !snap.size && !!snap.metadata?.fromCache;
     return { docs: snap.docs, mais: snap.size === LOTE, cursor: snap.docs.at(-1) || cursor };
   } catch (e) {
     // Sem o índice (tipo + atualizadoEm) ainda criado: busca simples, sem lotes.
@@ -3140,6 +3148,7 @@ async function lote(col, tipo, cursor, { geral = false } = {}) {
     return { docs: snap.docs, mais: false, cursor: null };
   }
 }
+window.addEventListener("online", () => setTimeout(() => { if (semServidor && !todos.length) atualizarVitrine(); }, 1500));
 async function carregarLote(primeira = false) {
   const novos = [];
   if (primeira || maisNeg) {
@@ -3315,7 +3324,7 @@ async function iniciar() {
       await carregarLote(true);
     } catch (e) {
       console.warn("Vitrine indisponível:", e);
-      todos = [];
+      todos = []; semServidor = true;
     }
     chipsDinamicos();
     renderizar();

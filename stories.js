@@ -8,6 +8,7 @@
 // - stories/{id}/vistos/{uid}: quem viu (só o autor lista).
 // - Responder e reagir vão como mensagem para a conversa com o autor (Mensagens), sem regra nova.
 // =====================================================
+import { gravarNaRede } from "./gravar-rede.js?v=1";
 import {
   $, el, icone, ms, pintarAvatar, toast, erroAmigavel, tempoRelativo, fb, eu, dados, storageFns,
   meusSeguindo, meusSeguindoPronto, escondido, silenciado, alternarSilenciar, obterPerfil, abrirOpcoes, abrirLista, linhaPessoa, pessoasEmPilha,
@@ -15,7 +16,7 @@ import {
   fotosDoPost, urlSegura, lerResumosEstrelas, escolherLocal as escolherLugar, CORES_FIG, temaFig, comMencoes, uidsMencionados,
   responderNoChat, cartaoRespostaCaixa, fecharFolha, ajudaPublico, votosDaEnquete
 , proteger, ehProtegido
-} from "./rede.js?v=226";
+} from "./rede.js?v=227";
 import { FILTROS, semFiltro, aplicarFiltro, imagemFiltrada, FiltroGL } from "./filtros-foto.js?v=3";
 import { lerPlano, nivelPlano } from "./planos-base.js?v=17";
 import { combinaPublico, leitorDe, temPublico, resumoPublico, publicoParaGravar } from "./publico-alvo.js?v=1";
@@ -4359,7 +4360,7 @@ function abrirVisor(uidInicial, { so = false, aoFechar = null, comecarEm = null,
   // Resposta e reação vão como cartão do flash no Mensagens (com a miniatura enquanto ele existir).
   async function enviarResposta(acao, extra, resumo) {
     const s = atual(); if (!s) return false;
-    try { await mandarMensagem(s.autorId, msgFlash(s, acao, extra), resumo); return true; }
+    try { await gravarNaRede(() => mandarMensagem(s.autorId, msgFlash(s, acao, extra), resumo), toast); return true; }
     catch (e) { if (e?.message !== "e-mail") toast("Não foi possível enviar: " + erroAmigavel(e)); return false; }
   }
   async function reagir(r, origem) {
@@ -5645,7 +5646,8 @@ export async function novoDestaque() {
     salvar.disabled = true;
     try {
       const ids = escolhidos.slice().sort((a, b) => ms(a.criadoEm) - ms(b.criadoEm)).map((x) => x.id);
-      await gravarDestaque({ nome, ids, capa: capaF.id, capaMini: await mini });
+      const capaMini = await mini;
+      await gravarNaRede(() => gravarDestaque({ nome, ids, capa: capaF.id, capaMini }), toast);
       toast(`Destaque "${nome}" criado`); $("folhaLista")?.querySelector("[data-fechar]")?.click();
     } catch (e) { salvar.disabled = false; toast("Não foi possível: " + erroDestaque(e)); }
   };
@@ -5695,7 +5697,7 @@ async function editarDestaque(d) {
   });
   salvar.addEventListener("click", async () => {
     salvar.disabled = true;
-    try { await gravarDestaque({ ...d, nome: campo.value, ids: lista.map((x) => x.id), capa, capaMini }); toast("Destaque salvo"); $("folhaLista")?.querySelector("[data-fechar]")?.click(); }
+    try { await gravarNaRede(() => gravarDestaque({ ...d, nome: campo.value, ids: lista.map((x) => x.id), capa, capaMini }), toast); toast("Destaque salvo"); $("folhaLista")?.querySelector("[data-fechar]")?.click(); }
     catch (e) { salvar.disabled = false; toast("Não foi possível: " + erroDestaque(e)); }
   });
   apagar.addEventListener("click", async () => {

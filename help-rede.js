@@ -11,6 +11,7 @@
 //   rapido     segurar o botão Help envia sozinho (com 5 s para cancelar), tipo = tipoRapido
 //   msg        recado pronto que vai junto (até 200)
 // =====================================================
+import { gravarNaRede } from "./gravar-rede.js?v=1";
 export const HELP_PADRAO = { social: null, contatos: [], whats: true, sms: true, ligar: "", perto: "depois", equipe: true, rapido: true, tipoRapido: "seguranca", msg: "", ficha: null };
 // Parentesco de cada contato de fora (17/11/2026) e ficha de emergência: usuarios.help.ficha {sangue, alergias, condicoes,
 // remedios, incluir} — com "incluir", vai junto na mensagem do Help (quem socorre precisa saber).
@@ -44,7 +45,7 @@ export async function salvarHelp(fb, uid, h) {
       condicoes: String(h.ficha?.condicoes || "").trim().slice(0, 80), remedios: String(h.ficha?.remedios || "").trim().slice(0, 80), incluir: h.ficha?.incluir !== false
     }
   };
-  await fb.setDoc(fb.doc(fb.db, "usuarios", uid), { help: limpo }, { merge: true });
+  await gravarNaRede(() => fb.setDoc(fb.doc(fb.db, "usuarios", uid), { help: limpo }, { merge: true }));
   return limpo;
 }
 // Quem do Social recebe: a escolha (só quem ainda está no Social) ou todos.
@@ -439,7 +440,7 @@ export function abrirConfigHelp(op) {
       const gravado = await salvarHelp(fb, uid, { ...h, social: !social.length ? h.social : todos ? null : [...marcados], contatos, ficha });
       if (op.dados) op.dados.help = gravado;
       toast?.("Rede de Help salva"); op.aoSalvar?.(lerHelp({ help: gravado })); sair();
-    } catch { salvar.disabled = false; salvar.textContent = "Salvar rede de Help"; toast?.("Não foi possível salvar."); }
+    } catch (e) { salvar.disabled = false; salvar.textContent = "Salvar rede de Help"; toast?.(e?.semRede ? e.message : "Não foi possível salvar."); }
   });
   pe.appendChild(salvar);
   c.append(topo, corpo, pe);
