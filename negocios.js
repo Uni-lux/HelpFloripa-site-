@@ -77,18 +77,30 @@ async function carregarComunidade() {
 
 async function buscarNegocios(uid) {
   const snap = await fb.getDocs(fb.query(fb.collection(fb.db, "negocios"), fb.where("donoId", "==", uid), fb.limit(8)));
+  // Sem internet a busca não dá erro: vem vazia da cópia do aparelho. Isso não é "não tem negócio".
+  if (snap.empty && snap.metadata.fromCache) throw new Error("sem resposta do servidor");
   // Escondidos de verdade (esqueletos): o dono lê o conteúdo guardado (guardar.js).
   const lista = await completarGuardados(fb, "negocios", snap.docs.map((d) => ({ id: d.id, ...d.data() })));
   return lista.sort((a, b) => Object.keys(NEGOCIOS).indexOf(a.tipo) - Object.keys(NEGOCIOS).indexOf(b.tipo));
 }
 async function carregarMeusNegocios() {
-  try { meusNegocios = await buscarNegocios(eu.uid); } catch (e) { console.warn("Negócios indisponíveis:", e); meusNegocios = []; }
+  // Não leu: antes a página dizia "Crie seu primeiro perfil" a quem já tem, e criar de novo gravava por cima do perfil antigo.
+  try { meusNegocios = await buscarNegocios(eu.uid); } catch (e) { console.warn("Negócios indisponíveis:", e); if (!meusNegocios.length) { pintarFalha(); return false; } }
   pintarPainel();
   sincronizarExtras();
   completarBusca();
   sincronizarPrincipal();
   pintarPlano();
   if (meusComunidade === null) carregarComunidade();
+  return true;
+}
+function pintarFalha() {
+  $("slotsNegocios").replaceChildren(); $("criarNegocios").replaceChildren(); $("titSeus").hidden = $("titCriar").hidden = $("planoBox").hidden = $("resumoEstat").hidden = true;
+  $("resumoNegocios").textContent = "Seus perfis continuam guardados e no ar.";
+  const v = el("div", "lista-vazia ng-falha"), b = el("button", "btn", "Tentar de novo"); b.type = "button";
+  b.addEventListener("click", () => location.reload()); addEventListener("online", () => location.reload(), { once: true });
+  v.append(el("strong", null, "Não deu para carregar os seus negócios"), el("p", null, navigator.onLine === false ? "Você está sem internet." : "Confira a internet e tente de novo."), b);
+  $("painelNegocios").replaceChildren(v);
 }
 // Cartão do plano (primeira assinatura com +30 dias grátis / plano ou teste com os dias que faltam / pedido esperando o Pix /
 // pedido de condição especial / sem plano). Link direto: negocios.html?planos=1
@@ -1896,6 +1908,10 @@ $("negSalvar").addEventListener("click", async () => {
     };
     dadosNeg.busca = buscaDoNegocio(dadosNeg);
     if (JSON.stringify(dadosNeg).length > 950000) throw new Error("Fotos demais para um perfil. Remova algumas fotos e tente de novo.");
+    // Já existe (criado agora em outro aparelho ou aba): salvar como novo apagaria o que está lá.
+    if (!negEditando && (await fb.getDoc(fb.doc(fb.db, "negocios", id))).exists()) {
+      toast(`Você já tem um perfil de ${NEGOCIOS[negTipo].rotulo}. Toque em Editar para mudar.`); fecharFolha("folhaNegocio"); carregarMeusNegocios().then(carregarNumeros); return;
+    }
     dadosNeg.principal = principalEscolhido() || negTipo;
     // O servidor confere tudo, põe o dono e as datas (functions/negocios.js). Criar exige a conta verificada.
     await acaoNegocios("salvar", { tipo: negTipo, dados: dadosNeg });
@@ -1939,7 +1955,7 @@ $("negExcluir").addEventListener("click", async () => {
   montarBarraRede("");
   pintarBarraRede();
   ouvirAvisos({ notificarNovos: false });
-  await carregarMeusNegocios();
+  if (!(await carregarMeusNegocios())) return;
   carregarNumeros();
   const p = new URLSearchParams(location.search);
   const tipo = p.get("tipo");
