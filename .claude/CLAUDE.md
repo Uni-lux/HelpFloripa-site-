@@ -4120,6 +4120,15 @@ chat da equipe).
   (6) Menu da mensagem não some quando o teclado sobe/desce. (7) Conversa apagada só para mim não conta como não lida. (8)
   `garantirConversa` avisa quando a internet falha; "Nova conversa" com quem já está na lista abre sem servidor. (9) "Hoje" das Notas pela
   data daqui. Teste `t-chat-bugs2.mjs` (6 · 2 · 3,4 · 5,7 · 8,9 juntas; 1 sozinha). **Não usar `sed s///e`** (executa a linha como comando).
+- **Varredura do chat, 3ª rodada (22/12/2026, PR #329, sem regra nova):** (1) reação em mensagem com mais de 15 min não aparecia (a escuta só
+  lia o que era novo): agora relê também as últimas 30 ao abrir, e a minha reação antiga vai para a cópia do aparelho. (2) Abrir a página
+  virava um aviso por conversa com o que chegou fechado (cópia do aparelho → servidor): `semAviso` até a 1ª resposta do servidor
+  (`includeMetadataChanges`, mensagens-app.js e rede.js; número das Mensagens lê 300 conversas, eram 60). (3) Foto terminando de subir com a conversa
+  fechada marcava como lido o que ninguém viu. (4) Sem internet: lista diz "Enviando"; `semEsperar` (1,5 s) para arquivar/apagar/fixar.
+  (5) `hf-previa-oculta-<uid>`: última mensagem apagada só para mim some da lista. (6) Contagem do botão de descer quando chegam várias. (7) `.hf-ma-fundo`
+  no voltar.js. (8) Lista refeita com o dedo na tela ligava a seleção escondida (`ligarToqueLongo` ouve o soltar no documento). (9) Título sem as
+  arquivadas; pílula Arquivadas com número. **Equipe (admin-chat.js):** texto, foto e áudio iam para a conversa errada ao trocar (`daConv`, `rascunhosEquipe`);
+  `C.chatNaTela`/`marcarVisto`: não marca lida com a aba escondida ou, no celular, com a lista na frente. Teste `t-chat-bugs3.mjs`.
 - **App Check (print dele, 21/12/2026, ainda NÃO exigir):** Firestore 100%, Authentication 99%, Storage 75% verificados. Sem a prova
   hoje: ligação nativa do app (falta Play Integrity), horaCerta (SDK do navegador no servidor) e função `entrar` (REST do Auth). Resolver isso e achar
   a origem dos 25% do Storage antes de exigir; combinado fazer junto da etapa do app.

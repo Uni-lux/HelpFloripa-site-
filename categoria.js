@@ -9,7 +9,7 @@ import { fontesDoSino, lerFonte } from "./sino-fontes.js?v=2";
 import { fotoSegura } from "./seguranca.js?v=8";
 import { contarNovas, marcarEntregue } from "./mensagens-novas.js?v=3";
 import { sincronizarMensagens } from "./sincronia-msgs.js?v=3"; // mensagens baixadas em segundo plano (WhatsApp)
-import { definirPerfilMenu, definirBadgeMensagens } from "./menu.js?v=45";
+import { definirPerfilMenu, definirBadgeMensagens } from "./menu.js?v=46";
 import { buscarReclamacoes } from "./avisos-reclamacoes.js?v=18";
 import { avisoPlano } from "./planos-base.js?v=17";
 import { ouvirItensEquipe } from "./avisos-equipe.js?v=1";
@@ -152,7 +152,7 @@ async function iniciarTopo() {
     addEventListener("hf:avisos-vistos", () => { avisosNovos = 0; visto = Date.now(); pintarSino(); });
     // Outra aba viu as notificações: zera aqui também.
     addEventListener("storage", (e) => { if (e.key === chaveSino(u.uid)) { const r = sinoGuardado(u.uid); if (r) { avisosNovos = r.n; visto = r.visto || 0; pintarSino(); } } });
-    const q = fs.query(fs.collection(db, "conversas"), fs.where("participantes", "array-contains", u.uid), fs.limit(60));
+    const q = fs.query(fs.collection(db, "conversas"), fs.where("participantes", "array-contains", u.uid), fs.limit(300));
     let vez = 0;
     parar = fs.onSnapshot(q, async (snap) => {
       const minha = ++vez;
