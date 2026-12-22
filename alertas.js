@@ -7,7 +7,7 @@
 // Perdidos (18/11/2026): a aba "pets" tem Pets | Pessoas (?quem=pessoas); desaparecidos/{id} com boletim e conferência.
 // Parâmetros: ?aba=sos|pets|roubos|veiculos, ?sos=novo|ID, ?pet=ID, ?achado=ID, ?ocorrencia=ID, ?consultar=X, #config.
 // =====================================================
-import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem, montarBarraRede } from "./rede.js?v=225";
+import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem, montarBarraRede } from "./rede.js?v=226";
 import { confirmarHF } from "./confirmar.js?v=17";
 import { minhaPosicao } from "./perto.js?v=3";
 import {
@@ -15,12 +15,12 @@ import {
   ESPECIES, CORES_PET, PORTES, PORTES_ESPECIE, nomePorte, STATUS_PET, rgPet, semelhanca, textoSemelhanca, AVISO_AUTOMATICO, MOSTRAR_A_PARTIR,
   distKm, geohash, vizinhos, RAIOS_ALERTA
 } from "./alertas-base.js?v=2";
-import { h, ic, botao, ms, dataCurta, avatar, lerGps, garantirConversa, irPara, abrirTela, avisarSom } from "./entregas-comum.js?v=28";
+import { h, ic, botao, ms, dataCurta, avatar, lerGps, garantirConversa, irPara, abrirTela, avisarSom, semResposta, vazioRede } from "./entregas-comum.js?v=29";
 import { iconeEl, iconeSos, iconeEspecie } from "./icones-hf.js?v=4";
 import { cartaoOp, grupoOps } from "./cartoes-op.js?v=2";
 import { abrirCadastroPet } from "./pet-cadastro.js?v=15";
 import { TIPOS_VEICULO, STATUS_VEICULO, MARCAS, CORES_VEICULO, normalizarPlaca, placaOk, placaMercosul, placaAntiga, formasPlaca, formatarPlaca, hashPlaca, imeiOk, semelhancaVeiculo, textoSemelhancaVeiculo, PARECIDO_A_PARTIR, nomeVeiculo } from "./veiculos-base.js?v=1";
-import { lerHelp, avisadosDe, textoHelp, textoTudoBem, blocoAvisarFora, numeroLigar, TIPOS_RAPIDO, abrirConfigHelp } from "./help-rede.js?v=12";
+import { lerHelp, avisadosDe, textoHelp, textoTudoBem, blocoAvisarFora, numeroLigar, TIPOS_RAPIDO, abrirConfigHelp } from "./help-rede.js?v=13";
 import { EM_BREVE } from "./em-breve.js?v=4";
 import { acaoRoubos, chamarFuncao } from "./funcoes.js?v=9";
 
@@ -86,6 +86,9 @@ function pintarAba() {
 }
 const perto = () => (pos ? vizinhos(pos.lat, pos.lng, 4) : null);
 function vazio(t) { return h("p", "ent-vazio", t); }
+// Lista vazia: só diz "nenhum" quando o servidor respondeu.
+const nada = (s, t) => (semResposta(s) ? vazioRede("Sem conexão: não deu para carregar.", pintarAba) : vazio(t));
+window.addEventListener("online", () => setTimeout(() => { if (corpo()?.querySelector(".sem-rede")) pintarAba(); }, 1500));
 // Leitura recusada (as regras novas ainda não foram publicadas): UM aviso no topo da página, e a lista diz só "Indisponível".
 function semLiberacao() {
   if (!document.getElementById("alLiberando")) {
@@ -114,7 +117,7 @@ function abaSos() {
       if (!primeira && l.some((x) => !vistos.has(x.id) && x.uid !== eu.uid)) avisarSom("novo");
       vistos = new Set(l.map((x) => x.id)); primeira = false;
       l.filter((x) => x.uid === eu.uid).forEach((x) => { if (precisaEscalar(x)) escalarSos(x, "auto"); else if (x.status === "aberto" && !x.publico && x.escalarMin > 0) setTimeout(() => { if (precisaEscalar(x)) escalarSos(x, "auto"); }, fimSocial(x) - Date.now() + 500); });
-      lista.replaceChildren(...(l.length ? l.map(linhaSos) : [vazio(vazioTxt)]));
+      lista.replaceChildren(...(l.length ? l.map(linhaSos) : [nada(s, vazioTxt)]));
     }, () => lista.replaceChildren(semLiberacao())));
   };
   const col = fb.collection(fb.db, "sos");
@@ -192,13 +195,8 @@ async function pedirSos() {
     et3.classList.toggle("off", !equipe);
   };
   pintarEtapas();
-  (async () => {
-    try {
-      const s = await fb.getDocs(fb.query(fb.collection(fb.db, "vinculos"), fb.where("participantes", "array-contains", eu.uid), fb.where("status", "==", "aceito"), fb.limit(30)));
-      avisados = avisadosDe(H, [...new Set(s.docs.map((d) => (d.data().participantes || []).find((u) => u !== eu.uid)).filter(Boolean))]);
-    } catch { avisados = []; }
-    carregouSocial = true; pintarEtapas();
-  })();
+  let doMeuSocial = [];
+  (async () => { doMeuSocial = await socialDaRede(); avisados = avisadosDe(H, doMeuSocial); carregouSocial = true; pintarEtapas(); })();
   // Fora do app (Rede de Help): contatos que recebem por WhatsApp/SMS depois de enviar.
   const fora = h("div", "al-fora");
   const pintarFora = () => {
@@ -206,7 +204,7 @@ async function pedirSos() {
     fora.replaceChildren(iconeEl("pessoas", { cor: "#8b9aa5", tam: 18, fundo: true }), h("div"));
     fora.lastChild.append(h("b", null, n ? `${n} ${n === 1 ? "contato" : "contatos"} fora do app` : "Ninguém de fora do app"),
       h("small", null, n ? `Depois de enviar, 1 toque manda ${[H.whats && "WhatsApp", H.sms && "SMS"].filter(Boolean).join(" e ") || "a mensagem"} com o seu mapa${lig ? ` e liga para ${lig}` : ""}.` : "Mãe, vizinho, colega: adicione até 5 na sua Rede de Help."));
-    const b = h("button", "al-fora-bt", n ? "Rede" : "Adicionar"); b.type = "button"; b.addEventListener("click", () => abrirRede(() => { Object.assign(H, lerHelp(dados)); pintarFora(); }));
+    const b = h("button", "al-fora-bt", n ? "Rede" : "Adicionar"); b.type = "button"; b.addEventListener("click", () => abrirRede(() => { Object.assign(H, lerHelp(dados)); avisados = avisadosDe(H, doMeuSocial); pintarEtapas(); pintarFora(); }));
     fora.appendChild(b);
   };
   pintarFora(); c.appendChild(fora);
@@ -218,7 +216,9 @@ async function pedirSos() {
     try {
       const id = await enviarHelp({ tipo, texto: area.value.trim(), avisados, perto, equipe, p });
       fechar(); toast("Help enviado. Fique onde está se for seguro."); abrirSos(id);
-    } catch (e) { enviar.disabled = false; atualizar(); toast(e?.code === "permission-denied" ? "O Help ainda está sendo liberado. Ligue 190/192/193 se for emergência." : "Não foi possível enviar: " + erroAmigavel(e)); }
+    } catch (e) {
+      if (e?.code === "sem-rede") { fechar(); helpSemRede({ id: e.sosId, tipo, texto: area.value.trim(), avisados, perto, equipe, p }); return; }
+      enviar.disabled = false; atualizar(); toast(e?.code === "permission-denied" ? "O Help ainda está sendo liberado. Ligue 190/192/193 se for emergência." : "Não foi possível enviar: " + erroAmigavel(e)); }
   });
   enviar.id = "alSosEnviar";
   const atualizar = () => { enviar.disabled = !tipo; enviar.textContent = tipo ? "Enviar Help agora" : "Escolha o que está acontecendo"; };
@@ -229,22 +229,65 @@ async function pedirSos() {
 // abre o chamado urgente da equipe quando for a hora. Depois o site avisa o Social no Mensagens.
 // Servidor sem resposta (sem conexão com ele): grava direto, como antes (num Help, não enviar é pior que enviar duas vezes).
 const SEM_SERVIDOR = ["internal", "unavailable", "deadline-exceeded", "not-found", "unknown", ""];
-async function enviarHelp({ tipo, texto = "", avisados, perto, equipe, p }) {
+// Sem internet = erro "sem-rede" (com o id, para repetir sem duplicar): quem chama abre a tela "O Help ainda não saiu".
+async function enviarHelp({ id = "", tipo, texto = "", avisados, perto, equipe, p }) {
   // O id sai antes: se a conexão cair e o envio for repetido, o servidor não duplica e conferimos se já chegou.
-  const ref = fb.doc(fb.collection(fb.db, "sos"));
-  const chegou = () => fb.getDoc(ref).then((d) => d.exists() && d.data().uid === eu.uid).catch(() => false);
+  const ref = id ? fb.doc(fb.db, "sos", id) : fb.doc(fb.collection(fb.db, "sos"));
+  const semRede = () => Object.assign(new Error("Sem conexão com a internet."), { code: "sem-rede", sosId: ref.id });
+  if (navigator.onLine === false) throw semRede();
+  // true/false = o servidor respondeu; sem resposta = "sem-rede" (gravar assim ficaria numa fila, preso em "Enviando...").
+  const chegou = () => comPrazo(fb.getDoc(ref), 8000).then((d) => { if (d.metadata.fromCache && !d.exists()) throw semRede(); return d.exists() && d.data().uid === eu.uid; })
+    .catch((e) => { if (["sem-rede", "unavailable"].includes(e?.code) || /offline/i.test(e?.message || "")) throw semRede(); return false; });
   let enviados = avisados;
+  const lenta = setTimeout(() => toast("A internet está lenta. Se for grave, ligue 190, 192 ou 193."), 8000);
   try {
     const r = await chamarFuncao("help", "enviar", { id: ref.id, tipo, texto: String(texto || "").slice(0, 300), lat: p.lat, lng: p.lng, precisao: p.precisao || 0, avisados, perto, equipe }, 25000);
     enviados = r.avisados || [];
   } catch (e) {
     if (!SEM_SERVIDOR.includes(e?.code || "")) throw e;
-    if (!(await chegou())) { await enviarHelpDireto({ ref, chegou, tipo, texto, avisados, perto, equipe, p }); }
-  }
+    if (!(await chegou())) {
+      try { await comPrazo(enviarHelpDireto({ ref, chegou, tipo, texto, avisados, perto, equipe, p }), 15000); }
+      catch (e2) { if (["sem-rede", "unavailable"].includes(e2?.code)) throw semRede(); throw e2; }
+    }
+  } finally { clearTimeout(lenta); }
   // Social: cartão no Mensagens de cada pessoa (chega também como notificação com o app fechado quando o push estiver ligado).
   enviados.forEach((u) => mandarMensagem(u, { tipoArquivo: "cartao", cartao: { tipo: "sos", id: ref.id, sosTipo: tipo, nome: String(dados.nome || "").slice(0, 80) } }, `Help: ${TIPOS_SOS[tipo][0]}`).catch(() => {}));
   enviadosAgora.add(ref.id);
   return ref.id;
+}
+// Sem internet no Help: diz na hora que NÃO saiu, põe à mão o que funciona sem internet (ligar e SMS com o mapa) e fica
+// tentando sozinho até sair ou a pessoa desistir.
+function helpSemRede(pedido) {
+  const { corpo: c, fechar, folha } = abrirTela("Help");
+  let tentando = false, acabou = false;
+  const H = lerHelp(dados);
+  const aviso = h("div", "al-resultado vermelho"); aviso.id = "alSemRede"; aviso.setAttribute("role", "alert");
+  aviso.append(iconeEl("alerta", { tam: 22, fundo: true }), h("div"));
+  aviso.lastChild.append(h("b", null, "O Help ainda não saiu"), h("small", null, "Você está sem internet. Ligue ou mande SMS agora: isso funciona sem internet. Com esta tela aberta, o Help sai sozinho quando a conexão voltar."));
+  const tels = h("div", "al-tels"); pintarEmergencias(tels);
+  const estado = h("p", "ent-sub"); estado.setAttribute("role", "status");
+  const tentar = async (naMao) => {
+    if (tentando || acabou) return; tentando = true; bt.disabled = true; bt.textContent = "Tentando enviar...";
+    try {
+      if (!pedido.avisados.length) pedido.avisados = avisadosDe(H, await socialDaRede());
+      const id = await enviarHelp(pedido);
+      if (acabou) { abrirSos(id); return; }
+      parar(); fechar(); toast("Help enviado."); abrirSos(id); return;
+    } catch (e) {
+      if (e?.sosId) pedido.id = e.sosId;
+      if (e?.code !== "sem-rede") { estado.textContent = "Não foi possível enviar: " + erroAmigavel(e); clearInterval(rel); }
+      else if (naMao) estado.textContent = "Ainda sem conexão. Ligue 190, 192 ou 193.";
+    }
+    tentando = false; bt.disabled = false; bt.textContent = "Tentar enviar agora";
+  };
+  const bt = botao("Tentar enviar agora", "ent-btn", () => tentar(true)); bt.id = "alTentarHelp";
+  const voltou = () => setTimeout(() => tentar(false), 800);
+  const rel = setInterval(() => tentar(false), 15000);
+  const parar = () => { acabou = true; clearInterval(rel); window.removeEventListener("online", voltou); obs.disconnect(); };
+  const obs = new MutationObserver(() => { if (!folha.isConnected) parar(); }); obs.observe(document.body, { childList: true });
+  window.addEventListener("online", voltou);
+  const fora = blocoAvisarFora({ ...H, whats: false, sms: true }, textoHelp({ nome: dados.nome, tipo: TIPOS_SOS[pedido.tipo]?.[0], msg: pedido.texto, lat: pedido.p.lat, lng: pedido.p.lng, precisao: Math.round(pedido.p.precisao || 0), ficha: H.ficha }), { titulo: "Avisar agora, sem internet" });
+  c.append(aviso, tels, ...(fora ? [fora] : []), bt, estado);
 }
 // Jeito antigo (só enquanto as regras novas não estão publicadas e o servidor não responde).
 async function enviarHelpDireto({ ref, chegou, tipo, texto, avisados, perto, equipe, p }) {
@@ -267,12 +310,19 @@ async function enviarHelpDireto({ ref, chegou, tipo, texto, avisados, perto, equ
   if (equipe && (publico || perto === "nao" || antigo)) chamadoSos({ id: ref.id, ...base, criadoEm: null }, temSocial ? "" : "Sem ninguém no Social: equipe avisada na hora.").catch(() => {});
 }
 const enviadosAgora = new Set();
+// Quem está no seu Social. Sem resposta do servidor em 6 s vale a última lista lida neste aparelho (o servidor confere cada
+// pessoa na hora de avisar): antes, com internet ruim, a lista vinha vazia e o Help saía sem avisar ninguém do Social.
 async function socialDaRede() {
+  const chave = "hf-help-social-" + eu.uid;
   try {
-    const s = await fb.getDocs(fb.query(fb.collection(fb.db, "vinculos"), fb.where("participantes", "array-contains", eu.uid), fb.where("status", "==", "aceito"), fb.limit(30)));
-    return [...new Set(s.docs.map((d) => (d.data().participantes || []).find((u) => u !== eu.uid)).filter(Boolean))];
-  } catch { return []; }
+    const s = await comPrazo(fb.getDocs(fb.query(fb.collection(fb.db, "vinculos"), fb.where("participantes", "array-contains", eu.uid), fb.where("status", "==", "aceito"), fb.limit(30))), 6000);
+    const l = [...new Set(s.docs.map((d) => (d.data().participantes || []).find((u) => u !== eu.uid)).filter(Boolean))];
+    if (!s.metadata.fromCache) { try { localStorage.setItem(chave, JSON.stringify(l)); } catch {} return l; }
+    if (l.length) return l;
+  } catch {}
+  try { return (JSON.parse(localStorage.getItem(chave) || "[]") || []).filter((u) => typeof u === "string"); } catch { return []; }
 }
+const comPrazo = (p, t) => Promise.race([p, new Promise((_, nao) => setTimeout(() => nao(Object.assign(new Error("Sem conexão"), { code: "sem-rede" })), t))]);
 // Rede de Help (help-rede.js) aberta daqui: lê o Social com nome e foto.
 async function abrirRede(aoSalvar) {
   const uids = await socialDaRede();
@@ -306,12 +356,13 @@ function helpRapido() {
     const p = await gps;
     if (!p) { sair(); toast("Precisamos da sua localização. Ligue 190 se for emergência."); pedirSos(); return; }
     tit.textContent = "Enviando...";
+    let avisados = [], perto = H.perto;
     try {
-      const avisados = avisadosDe(H, await uidsP);
-      const perto = avisados.length ? H.perto : H.perto === "nao" ? "nao" : "agora";
+      avisados = avisadosDe(H, await uidsP);
+      perto = avisados.length ? H.perto : H.perto === "nao" ? "nao" : "agora";
       const id = await enviarHelp({ tipo: H.tipoRapido, texto: H.msg, avisados, perto, equipe: H.equipe, p });
       sair(); toast("Help enviado."); abrirSos(id);
-    } catch (e) { console.warn("[Help]", e); sair(); toast(e?.code === "permission-denied" ? "O Help ainda está sendo liberado. Ligue 190/192/193." : "Não foi possível enviar: " + erroAmigavel(e)); }
+    } catch (e) { console.warn("[Help]", e); sair(); if (e?.code === "sem-rede") { helpSemRede({ id: e.sosId, tipo: H.tipoRapido, texto: H.msg, avisados, perto, equipe: H.equipe, p }); return; } toast(e?.code === "permission-denied" ? "O Help ainda está sendo liberado. Ligue 190/192/193." : "Não foi possível enviar: " + erroAmigavel(e)); }
   }
 }
 async function abrirSos(id) {
@@ -481,7 +532,7 @@ function abaPets() {
   const lm = h("div", "ent-lista"); meus.appendChild(lm);
   paradas.push(fb.onSnapshot(fb.query(fb.collection(fb.db, "pets"), fb.where("donoId", "==", eu.uid), fb.limit(20)), (s) => {
     const l = s.docs.map((d) => ({ id: d.id, ...d.data() }));
-    lm.replaceChildren(...(l.length ? l.map((p) => linhaPet(p, true)) : [vazio("Nenhum pet cadastrado.")]));
+    lm.replaceChildren(...(l.length ? l.map((p) => linhaPet(p, true)) : [nada(s, "Nenhum pet cadastrado.")]));
   }, () => lm.replaceChildren(semLiberacao())));
   if (!cfg.petsArea) return;
   const perdidos = secao("Perdidos perto de você");
@@ -491,11 +542,11 @@ function abaPets() {
   perdidos.appendChild(lp); encontrados.appendChild(le);
   paradas.push(fb.onSnapshot(fb.query(fb.collection(fb.db, "pets"), fb.where("visivel", "==", true), fb.where("status", "==", "perdido"), fb.where("geo4", "in", perto()), fb.limit(40)), (s) => {
     const l = s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((p) => p.donoId !== eu.uid);
-    lp.replaceChildren(...(l.length ? l.map((p) => linhaPet(p, false)) : [vazio("Nenhum pet perdido perto agora.")]));
+    lp.replaceChildren(...(l.length ? l.map((p) => linhaPet(p, false)) : [nada(s, "Nenhum pet perdido perto agora.")]));
   }, () => lp.replaceChildren(vazio("Indisponível no momento."))));
   paradas.push(fb.onSnapshot(fb.query(fb.collection(fb.db, "pets_achados"), fb.where("status", "==", "ativo"), fb.where("geo4", "in", perto()), fb.limit(40)), (s) => {
     const l = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => ms(b.criadoEm) - ms(a.criadoEm));
-    le.replaceChildren(...(l.length ? l.map(linhaAchado) : [vazio("Nenhum animal encontrado perto agora.")]));
+    le.replaceChildren(...(l.length ? l.map(linhaAchado) : [nada(s, "Nenhum animal encontrado perto agora.")]));
   }, () => le.replaceChildren(vazio("Indisponível no momento."))));
 }
 const fotoValida = (u) => /^(data:image\/(jpeg|png|webp);base64,|https:\/\/firebasestorage\.googleapis\.com\/)/.test(String(u || ""));
@@ -564,14 +615,14 @@ function abaPessoas() {
   const meus = secao("Seus avisos");
   const lm = h("div", "ent-lista"); meus.appendChild(lm);
   fb.getDocs(fb.query(fb.collection(fb.db, "desaparecidos"), fb.where("autorId", "==", eu.uid), fb.limit(10)))
-    .then((s) => { const l = s.docs.map((d) => ({ id: d.id, ...d.data() })); lm.replaceChildren(...(l.length ? l.map((d) => linhaPessoa(d, true)) : [vazio("Nenhum aviso registrado.")])); })
+    .then((s) => { const l = s.docs.map((d) => ({ id: d.id, ...d.data() })); lm.replaceChildren(...(l.length ? l.map((d) => linhaPessoa(d, true)) : [nada(s, "Nenhum aviso registrado.")])); })
     .catch(() => lm.replaceChildren(semLiberacao()));
   const area = secao("Desaparecidos perto de você");
   if (!perto()) { area.appendChild(vazio("Ative a localização para ver os avisos perto.")); return; }
   const la = h("div", "ent-lista"); area.appendChild(la);
   paradas.push(fb.onSnapshot(fb.query(fb.collection(fb.db, "desaparecidos"), fb.where("status", "==", "ativo"), fb.where("geo4", "in", perto()), fb.limit(40)), (s) => {
     const l = s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((d) => d.autorId !== eu.uid).sort((a, b) => ms(b.quando) - ms(a.quando));
-    la.replaceChildren(...(l.length ? l.map((d) => linhaPessoa(d, false)) : [vazio("Nenhum desaparecido perto agora.")]));
+    la.replaceChildren(...(l.length ? l.map((d) => linhaPessoa(d, false)) : [nada(s, "Nenhum desaparecido perto agora.")]));
   }, () => la.replaceChildren(vazio("Indisponível no momento."))));
 }
 function linhaPessoa(d, meu) {
@@ -711,7 +762,7 @@ function acheiPessoa() {
   const l = h("div", "ent-lista"); c.appendChild(l);
   if (!perto()) { l.appendChild(vazio("Ative a localização para ver os avisos perto.")); return; }
   fb.getDocs(fb.query(fb.collection(fb.db, "desaparecidos"), fb.where("status", "==", "ativo"), fb.where("geo4", "in", perto()), fb.limit(40)))
-    .then((s) => { const lista = s.docs.map((d) => ({ id: d.id, ...d.data() })); l.replaceChildren(...(lista.length ? lista.map((d) => linhaPessoa(d, false)) : [vazio("Nenhum aviso perto. Siga os passos acima.")])); })
+    .then((s) => { const lista = s.docs.map((d) => ({ id: d.id, ...d.data() })); l.replaceChildren(...(lista.length ? lista.map((d) => linhaPessoa(d, false)) : [vazio(semResposta(s) ? "Sem conexão: não deu para procurar. Siga os passos acima." : "Nenhum aviso perto. Siga os passos acima.")])); })
     .catch(() => l.replaceChildren(vazio("Indisponível no momento.")));
 }
 function opcoesMeuPet(p) {
@@ -884,10 +935,10 @@ function abaRoubos() {
   const lm = h("div", "ent-lista"); minhas.appendChild(lm);
   (async () => {
     const ids = new Set(Array.isArray(dados.minhasOcorrencias) ? dados.minhasOcorrencias : []);
-    const l = [];
-    try { (await fb.getDocs(fb.query(fb.collection(fb.db, "ocorrencias"), fb.where("autorId", "==", eu.uid), fb.limit(20)))).docs.forEach((d) => { ids.delete(d.id); l.push({ id: d.id, ...d.data() }); }); } catch {}
+    const l = []; let s0 = { docs: [], metadata: {} };
+    try { (s0 = await fb.getDocs(fb.query(fb.collection(fb.db, "ocorrencias"), fb.where("autorId", "==", eu.uid), fb.limit(20)))).docs.forEach((d) => { ids.delete(d.id); l.push({ id: d.id, ...d.data() }); }); } catch {}
     for (const id of [...ids].slice(0, 20)) { try { const d = await fb.getDoc(fb.doc(fb.db, "ocorrencias", id)); if (d.exists()) l.push({ id, ...d.data() }); } catch {} }
-    lm.replaceChildren(...(l.length ? l.sort((a, b) => ms(b.criadoEm) - ms(a.criadoEm)).map((o) => linhaOcorrencia(o, true)) : [vazio("Nenhuma ocorrência registrada.")]));
+    lm.replaceChildren(...(l.length ? l.sort((a, b) => ms(b.criadoEm) - ms(a.criadoEm)).map((o) => linhaOcorrencia(o, true)) : [nada(s0, "Nenhuma ocorrência registrada.")]));
   })();
   if (!cfg.roubosArea) return;
   const area = secao("Alertas perto de você", "Roubos, furtos e golpes dos últimos 30 dias.");
@@ -900,7 +951,7 @@ function abaRoubos() {
       const por = {}; l.forEach((o) => { const k = OBJETOS[o.objeto]?.[0] || "Outro"; por[k] = (por[k] || 0) + 1; });
       const top = Object.entries(por).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, n]) => `${k} (${n})`).join(", ");
       la.replaceChildren(h("p", "ent-sub al-resumo-area", `${l.length} alertas por perto. O que mais aparece: ${top}.`), ...l.map((o) => linhaOcorrencia(o, false)));
-    } else la.replaceChildren(...(l.length ? l.map((o) => linhaOcorrencia(o, false)) : [vazio("Nenhum alerta perto nos últimos 30 dias.")]));
+    } else la.replaceChildren(...(l.length ? l.map((o) => linhaOcorrencia(o, false)) : [nada(s, "Nenhum alerta perto nos últimos 30 dias.")]));
   }, () => la.replaceChildren(semLiberacao())));
 }
 function linhaOcorrencia(o, minha) {
@@ -1138,6 +1189,8 @@ async function consultar(inicial, tipoIni = "") {
     try {
       const formas = tipo === "veiculo" ? formasPlaca(x) : [x];
       const s = await fb.getDocs(fb.query(fb.collection(fb.db, "ocorrencias"), fb.where("status", "==", "ativo"), fb.where("identificador", "in", formas), fb.limit(5)));
+      // Sem o servidor não dá para dizer "nada consta": a pessoa compraria um aparelho roubado achando que conferiu.
+      if (semResposta(s)) { res.replaceChildren(vazioRede("Sem conexão: a consulta NÃO foi feita. Não compre antes de conferir.", () => bt.click())); return; }
       const partes = [];
       if (!s.docs.length) {
         const ok2 = h("div", "al-resultado verde"); ok2.append(iconeEl("check", { tam: 22, fundo: true }), h("div")); ok2.lastChild.append(h("b", null, "Nenhuma ocorrência com esse número"), h("small", null, tipo === "veiculo" ? `Placa ${formatarPlaca(x)}` : x));
@@ -1187,7 +1240,9 @@ async function lerMeusVeiculos(forcar = false) {
   const guardados = Object.entries(dados.veiculosGuardados || {}).map(([id, v]) => ({ id, ...v, _guardado: true }));
   let l = [];
   try {
-    l = (await fb.getDocs(fb.query(fb.collection(fb.db, "veiculos"), fb.where("donoId", "==", eu.uid), fb.limit(20)))).docs.map((d) => ({ id: d.id, ...d.data() }));
+    const sv = await fb.getDocs(fb.query(fb.collection(fb.db, "veiculos"), fb.where("donoId", "==", eu.uid), fb.limit(20)));
+    if (semResposta(sv)) { const x = [...guardados]; x.semRede = !x.length; return x; } // sem guardar na memória: a próxima leitura tenta de novo
+    l = sv.docs.map((d) => ({ id: d.id, ...d.data() }));
     // As regras já aceitam: passa o que estava guardado na conta para a coleção.
     for (const g of guardados) {
       if (l.some((x) => x.id === g.id)) continue;
@@ -1214,7 +1269,11 @@ async function procurarAnuncios(v) {
   try {
     const hash = v.placaHash || (v.placa ? await hashPlaca(v.placa) : "");
     const col = fb.collection(fb.db, "veiculos_venda");
-    if (hash) out.iguais = (await fb.getDocs(fb.query(col, fb.where("placaHash", "==", hash), fb.limit(10)))).docs.map((d) => ({ id: d.id, ...d.data() }));
+    if (hash) {
+      const si = await fb.getDocs(fb.query(col, fb.where("placaHash", "==", hash), fb.limit(10)));
+      if (semResposta(si)) { out.erro = out.semRede = true; return out; }
+      out.iguais = si.docs.map((d) => ({ id: d.id, ...d.data() }));
+    }
     const filtros = [fb.where("tipo", "==", v.tipo === "moto" ? "moto" : "carro")];
     if (/^[A-Z]{2}$/.test(v.uf || "")) filtros.push(fb.where("uf", "==", v.uf));
     const outros = (await fb.getDocs(fb.query(col, ...filtros, fb.limit(150)))).docs.map((d) => ({ id: d.id, ...d.data() }));
@@ -1225,7 +1284,7 @@ async function procurarAnuncios(v) {
 }
 function blocoAnuncios(res, v) {
   const w = h("div", "al-anuncios");
-  if (res.erro) { w.appendChild(h("p", "ent-sub", "A busca de anúncios começa a funcionar assim que a atualização do sistema terminar. A sua ocorrência já está valendo.")); return w; }
+  if (res.erro) { w.appendChild(h("p", "ent-sub", res.semRede ? "Sem conexão: a busca de anúncios não foi feita. Abra de novo quando a internet voltar." : "A busca de anúncios começa a funcionar assim que a atualização do sistema terminar. A sua ocorrência já está valendo.")); return w; }
   if (res.iguais.length) {
     const al = h("div", "al-resultado vermelho"); al.append(iconeEl("alerta", { tam: 22, fundo: true }), h("div"));
     al.lastChild.append(h("b", null, `${res.iguais.length === 1 ? "Um anúncio" : res.iguais.length + " anúncios"} com a MESMA placa`), h("small", null, "Não vá sozinho ao encontro. Avise a polícia (190) e a equipe do Help Floripa."));
@@ -1266,7 +1325,7 @@ async function abaVeiculos() {
   const mon = h("div"); mon.id = "alMonitor";
   const veis = await lerMeusVeiculos(true).catch(() => []);
   if (aba !== "veiculos") return;
-  lista.replaceChildren(...(veis.length ? veis.map(linhaVeiculo) : [vazio("Nenhum veículo cadastrado. Cadastre o seu: se ele for roubado, um toque avisa a vizinhança e o Help Floripa procura anúncios com a mesma placa.")]));
+  lista.replaceChildren(...(veis.length ? veis.map(linhaVeiculo) : [veis.semRede ? vazioRede("Sem conexão: não deu para carregar os seus veículos.", pintarAba) : vazio("Nenhum veículo cadastrado. Cadastre o seu: se ele for roubado, um toque avisa a vizinhança e o Help Floripa procura anúncios com a mesma placa.")]));
   if (veis.some((v) => v._guardado)) lista.appendChild(h("p", "ent-sub", "Guardado na sua conta. Assim que a atualização do sistema terminar, ele passa a valer na busca automática."));
   // Monitoramento: cada veículo roubado é procurado de novo sempre que a aba abre.
   const roubados = veis.filter((v) => v.status === "roubado");

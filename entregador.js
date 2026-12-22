@@ -6,7 +6,7 @@
 // A posição vai para o pedido a cada poucos segundos: é ela que move o carrinho no mapa de quem pediu.
 // Parâmetros: ?convite=NICK (quem convidou), ?pedido=ID (abrir um chamado vindo do Mensagens).
 // =====================================================
-import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede } from "./rede.js?v=225";
+import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede } from "./rede.js?v=226";
 import { confirmarHF } from "./confirmar.js?v=17";
 import { ligar } from "./chamadas.js?v=36";
 import { criarMapa, buscarRota, linkNavegar } from "./mapa-vivo.js?v=3";
@@ -15,7 +15,7 @@ import {
   textoStatus, passo, expirada, distanciaKm, kmPelaRua, minutosAte, geohash, vizinhos, noBrasil, reais, textoKm, textoMin,
   normalizarPlaca, placaOk, formatarPlaca, cnhServe, fazCorrida, notaPedido
 } from "./corridas-base.js?v=1";
-import { h, ic, icExtra, veicIcone, botao, ms, hora, dataCurta, textoVeiculo, avatar, avisarSom, garantirConversa, irPara, abrirTela, lerEnderecos, comEnderecos, acaoCorrida } from "./entregas-comum.js?v=28";
+import { h, ic, icExtra, veicIcone, botao, ms, hora, dataCurta, textoVeiculo, avatar, avisarSom, garantirConversa, irPara, abrirTela, semResposta, vazioRede, lerEnderecos, comEnderecos, acaoCorrida } from "./entregas-comum.js?v=29";
 import { EM_BREVE, pararComEmBreve } from "./em-breve.js?v=4";
 if (EM_BREVE.corridas) await pararComEmBreve("Seja entregador", "Pedir corrida e enviar entregas pelo Help Floripa chega na próxima atualização.");
 
@@ -67,7 +67,7 @@ async function telaCadastro(editar = false) {
   // Conta verificada (selo) é obrigatória para levar pessoas e encomendas.
   if (!dados.verificado && !cad) {
     const n = h("div", "ent-nota alerta"); n.append(ic("alerta"), h("span", null, "Para fazer entregas e corridas, sua conta precisa ser verificada (documento com foto e selfie). A equipe confere e libera."));
-    frag.append(n, botao("Verificar minha conta", "ent-btn", async () => { const m = await import("./verificacao.js?v=182"); m.abrirVerificacao({ aoMudar: () => location.reload() }); }));
+    frag.append(n, botao("Verificar minha conta", "ent-btn", async () => { const m = await import("./verificacao.js?v=183"); m.abrirVerificacao({ aoMudar: () => location.reload() }); }));
     frag.appendChild(botao("Pedir uma entrega", "ent-btn sec", () => irPara("entregas.html")));
     p.replaceChildren(frag);
     return;
@@ -202,6 +202,7 @@ async function pintarGanhos(alvo) {
       fb.getDocs(fb.query(fb.collection(fb.db, "corridas"), fb.where("entregadorId", "==", eu.uid), fb.where("status", "==", "concluida"), fb.limit(200))),
       fb.getDoc(fb.doc(fb.db, "entregadores_notas", eu.uid)).catch(() => null)
     ]);
+    if (semResposta(s)) { alvo.replaceChildren(); return; } // sem internet: não mostrar "R$ 0,00 hoje"
     const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
     const deHoje = s.docs.map((d) => d.data()).filter((c) => ms(c.concluidaEm) >= hoje.getTime());
     const nota = n?.exists() && n.data().n ? (n.data().soma / n.data().n).toFixed(1).replace(".", ",") : "—";
@@ -601,11 +602,12 @@ async function divulgar() {
 async function abrirHistorico() {
   const { corpo } = abrirTela("Seus pedidos feitos");
   corpo.appendChild(h("p", "ent-vazio", "Carregando..."));
-  let docs = [];
-  try { docs = (await fb.getDocs(fb.query(fb.collection(fb.db, "corridas"), fb.where("entregadorId", "==", eu.uid), fb.orderBy("criadoEm", "desc"), fb.limit(40)))).docs; }
+  let docs = [], falhou = false;
+  try { const s = await fb.getDocs(fb.query(fb.collection(fb.db, "corridas"), fb.where("entregadorId", "==", eu.uid), fb.orderBy("criadoEm", "desc"), fb.limit(40))); falhou = semResposta(s); docs = s.docs; }
   catch { try { docs = (await fb.getDocs(fb.query(fb.collection(fb.db, "corridas"), fb.where("entregadorId", "==", eu.uid), fb.limit(80)))).docs; } catch {} }
   const lista = docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => ms(b.criadoEm) - ms(a.criadoEm));
   corpo.replaceChildren();
+  if (!lista.length && falhou) { corpo.appendChild(vazioRede("Sem conexão: não deu para carregar os seus pedidos.")); return; }
   if (!lista.length) { corpo.appendChild(h("p", "ent-vazio", "Você ainda não fez nenhum pedido.")); return; }
   const total = lista.filter((c) => c.status === "concluida").reduce((t, c) => t + (Number(c.valor) || 0), 0);
   corpo.appendChild(h("p", "ent-sub", `${lista.filter((c) => c.status === "concluida").length} concluídos · ${reais(total)} combinados no total`));
