@@ -1,25 +1,25 @@
 // =====================================================
 // Painel do administrador — seções
 // =====================================================
-import { confirmarHF } from "./confirmar.js?v=7";
+import { confirmarHF } from "./confirmar.js?v=8";
 import { cartaoComunicado } from "./comunicados.js?v=1";
 import { linha, linhaComparada, barras, cartao, destaque, num, baixarCSV } from "./graficos.js?v=7";
 import { baixarPlanilhaMulti } from "./planilha.js?v=5";
 import { buscarPessoas } from "./pessoas.js?v=8";
-import { montarChat, postarNaConversa, idPar } from "./admin-chat.js?v=73";
+import { montarChat, postarNaConversa, idPar } from "./admin-chat.js?v=74";
 import { CANAIS, canalDaFila, STATUS } from "./equipe-canais.js?v=2";
-import { verConteudoDenuncia } from "./admin-denuncia.js?v=40";
-import { prepararAnexo, blocoAnexo, previaAnexo, aceitos } from "./anexos-suporte.js?v=2";
+import { verConteudoDenuncia } from "./admin-denuncia.js?v=41";
+import { prepararAnexo, blocoAnexo, previaAnexo, aceitos } from "./anexos-suporte.js?v=3";
 import { FILAS, filaDe, PRIORIDADES as PRIO_SUP, prioridadeChamado, situacaoPrazo, ordemFila } from "./suporte-fila.js?v=2";
 import { resolverCidade, textoCidade, NOME_UF } from "./endereco.js?v=1";
-import { PLANOS, ORDEM_PLANOS, DIAS_BONUS, nivelPlano, nomePlano, diasRestantes, creditoDias, descontoDe, valorPeriodo, nomeDocRenda, TIPOS_NEG as TIPOS_NEG_PL, NOMES_PERFIL, TIPOS_PERFIL, perfisDoPlano, mostraSelo, BAIXA_RENDA, precoBaixaRenda } from "./planos.js?v=46";
+import { PLANOS, ORDEM_PLANOS, DIAS_BONUS, nivelPlano, nomePlano, diasRestantes, creditoDias, descontoDe, valorPeriodo, nomeDocRenda, TIPOS_NEG as TIPOS_NEG_PL, NOMES_PERFIL, TIPOS_PERFIL, perfisDoPlano, mostraSelo, BAIXA_RENDA, precoBaixaRenda } from "./planos.js?v=47";
 import {
   C, D, h, ms, DIA, agora, data, dataHora, relativo, idade, nomeCidade, avatar, pessoaCel, selo, toast, modal, estado, ativoHa,
   TIPOS_NEG, MOTIVOS_DEN, MOTIVOS_QX, registrar, enviarAviso, fluxoAviso, fluxoSancao, tirarSancao, definirSelo, abrirFicha,
   PAPEIS, DESC_PAPEIS, pode, semPermissao, nomeEquipe, vendoAgora, marcarItem, seloResp, confirmarItem, controlesResp, espera,
   PRIORIDADES, editarTarefa, moverTarefa, garantirNegocios, garantirTodasPessoas, carregarPessoas, guardarPessoas, abrirConversaSuporte, banirPrograma, seloEmail,
   esconderItem, mostrarItem, fnMod
-} from "./admin-base.js?v=42";
+} from "./admin-base.js?v=43";
 import { completarGuardados } from "./guardar.js?v=1";
 import { chamarFuncao } from "./funcoes.js?v=9";
 
@@ -1045,24 +1045,62 @@ export function planos(el) {
   const ativos = [...D.planos.entries()].filter(([, p]) => nivelPlano(p) > 0).map(([uid, p]) => ({ uid, ...p })).sort((a, b) => ms(a.ate) - ms(b.ate));
   const mes = agora() - 30 * DIA;
   const recebido = entradas().filter((e) => ms(e.em) >= mes).reduce((t, e) => t + e.valor, 0);
+  // Dinheiro que caiu e não ligou plano (functions/pagamentos.js, anotarOcorrencia): devolver ou acertar com a pessoa.
+  const ocorrencias = pedidos.flatMap((p) => Object.entries(p.ocorrencias || {}).map(([id, o]) => ({ p, id, ...o }))).sort((a, b) => ms(b.em) - ms(a.em));
+  const ocAbertas = ocorrencias.filter((o) => o.situacao === "aberta");
+  if (!ocorrencias.length && filtroPlanos === "resolver") filtroPlanos = "pendente";
   const kp = h("div", "ad-kpis");
+  if (ocAbertas.length) kp.append(destaque({ rotulo: "Pagamentos a resolver", valor: ocAbertas.length, alerta: true, dica: reaisPl(ocAbertas.reduce((t, o) => t + (Number(o.valor) || 0), 0)) }));
   kp.append(destaque({ rotulo: "Esperando o Pix", valor: pend.length, alerta: pend.some((p) => ms(p.criadoEm) < agora() - 2 * DIA) }),
     destaque({ rotulo: "Negociações abertas", valor: negAbertas.length, alerta: negAbertas.some((n) => n.status === "novo" && ms(n.criadoEm) < agora() - 3 * DIA) }),
     destaque({ rotulo: "Planos ativos", valor: ativos.length, dica: ORDEM_PLANOS.map((k) => `${ativos.filter((p) => p.plano === k).length} ${PLANOS[k].nome}`).join(" · ") + ` · ${ativos.filter((p) => p.teste).length} em teste grátis` }),
     destaque({ rotulo: "Recebido em 30 dias", valor: Math.round(recebido), formato: () => reaisPl(recebido) }),
     destaque({ rotulo: "Vencem em 7 dias", valor: ativos.filter((p) => ms(p.ate) < agora() + 7 * DIA).length }));
   el.appendChild(kp);
-  const fil = chips([["pendente", `Esperando (${pend.length})`], ["negociacoes", `Negociações (${negAbertas.length})`], ["ativos", `Ativos (${ativos.length})`], ["historico", "Histórico"], ["receita", "Receita"]], filtroPlanos, (v) => { filtroPlanos = v; pintar(); });
+  const fil = chips([...(ocorrencias.length ? [["resolver", `A resolver (${ocAbertas.length})`]] : []), ["pendente", `Esperando (${pend.length})`], ["negociacoes", `Negociações (${negAbertas.length})`], ["ativos", `Ativos (${ativos.length})`], ["historico", "Histórico"], ["receita", "Receita"]], filtroPlanos, (v) => { filtroPlanos = v; pintar(); });
   fil.style.marginBottom = "12px";
   const lista = h("div", "ad-lista"); el.append(fil, lista);
   function pintar() {
     if (filtroPlanos === "pendente") lista.replaceChildren(...(pend.length ? pend.map(cartaoPedido) : [h("div", "ad-vazio", "Nenhum pedido esperando o pagamento.")]));
+    else if (filtroPlanos === "resolver") lista.replaceChildren(...[...ocAbertas, ...ocorrencias.filter((o) => o.situacao !== "aberta")].map(cartaoOcorrencia));
     else if (filtroPlanos === "negociacoes") lista.replaceChildren(...(negs.length ? [...negAbertas, ...negs.filter((n) => !negAbertas.includes(n))].map(cartaoNeg) : [h("div", "ad-vazio", "Nenhum pedido de condição especial, parceria ou negociação.")]));
     else if (filtroPlanos === "ativos") lista.replaceChildren(...(ativos.length ? ativos.map(cartaoAtivo) : [h("div", "ad-vazio", "Nenhum negócio com plano pago ativo.")]));
     else if (filtroPlanos === "receita") lista.replaceChildren(receita());
     else { const l = pedidos.filter((p) => p.status !== "pendente"); lista.replaceChildren(...(l.length ? l.map(cartaoPedido) : [h("div", "ad-vazio", "Nada por aqui ainda.")])); }
   }
   const ST = { pendente: ["Esperando o Pix", "atencao"], pago: ["Pago e ativado", "bom"], recusado: ["Recusado", "serio"], cancelado: ["Cancelado pela pessoa", "neutro"] };
+  const MOTIVO_OC = {
+    encerrado: ["Pago depois de cancelado ou recusado", "O pedido já estava encerrado quando o dinheiro caiu: o plano não foi ligado. Devolva o valor no Mercado Pago."],
+    duplicado: ["Pago duas vezes", "Este pedido já tinha sido pago por outro pagamento. Devolva este valor no Mercado Pago."],
+    manual: ["Conferir: pedido confirmado à mão", "Este pagamento caiu num pedido que a equipe já tinha confirmado no painel. Veja no extrato se é o mesmo pagamento ou se veio em dobro."],
+    valor: ["Valor diferente do pedido", "O valor pago não é o do pedido: o plano não foi ligado. Devolva ou acerte com a pessoa."],
+    negociacao: ["A condição especial mudou", "A negociação não esperava mais este pagamento: o plano não foi ligado. Devolva ou acerte com a pessoa."],
+    estorno: ["Pagamento devolvido ou contestado", "O pagamento que ligou o plano voltou para a pessoa. O plano continua ativo: decida se encerra (aba Ativos)."]
+  };
+  function cartaoOcorrencia(o) {
+    const c = h("article", "ad-item"), aberta = o.situacao === "aberta", [tit, expl] = MOTIVO_OC[o.motivo] || ["Pagamento para conferir", ""];
+    c.dataset.item = `ocorrencia:${o.id}`;
+    const top = h("div", "cab"); top.append(pessoaCel({ ...pessoa(o.p.uid), nome: pessoa(o.p.uid).nome || o.p.nome }, o.p.email || ""),
+      selo(...(aberta ? ["A resolver", "serio"] : o.situacao === "devolvida" ? ["Devolvido", "bom"] : ["Conferido", "neutro"])), h("span", "quando", relativo(o.em)));
+    c.append(top, h("strong", null, `${tit} · ${reaisPl(o.valor)}`), h("div", "meta", `Pagamento ${o.id} no Mercado Pago · ${o.meio === "pix" ? "Pix" : "cartão"} · pedido #${String(o.p.id).slice(-6).toUpperCase()} (${nomePlano(o.p.plano)}, ${ST[o.p.status]?.[0] || o.p.status}) · ${dataHora(o.em)}`));
+    if (aberta && expl) c.appendChild(h("div", "ad-vf-alerta", expl));
+    if (!aberta) c.appendChild(h("div", "meta", `Resolvido${o.resolvidaEm ? " · " + dataHora(o.resolvidaEm) : ""}${o.resolvidaPor ? " · " + nomeEquipe(o.resolvidaPor) : ""}${o.obs ? " · " + o.obs : ""}`));
+    const ac = h("div", "ad-acoes");
+    if (aberta) ac.append(...(o.motivo === "estorno" ? [] : [btn("Já devolvi o dinheiro", "pri", () => resolverOc(o, "devolvida"))]), btn("Resolver de outro jeito", "", () => resolverOc(o, "conferida")));
+    ac.appendChild(btn("Ver ficha", "", () => abrirFicha(o.p.uid)));
+    c.appendChild(ac);
+    return c;
+  }
+  async function resolverOc(o, situacao) {
+    const dev = situacao === "devolvida";
+    const v = await modal({ titulo: dev ? "O dinheiro já foi devolvido?" : "Como foi resolvido?", texto: dev ? `Confirme só depois de devolver ${reaisPl(o.valor)} no Mercado Pago (pagamento ${o.id}). A pessoa recebe um aviso da devolução.` : "Só a equipe vê esta anotação.",
+      campos: [{ nome: "obs", rotulo: dev ? "Recado para a pessoa (opcional)" : "O que foi feito", tipo: "textarea", max: 300, obrigatorio: !dev }], botao: dev ? "Já devolvi" : "Marcar como resolvido" });
+    if (!v) return;
+    const obs = String(v.obs || "").trim().slice(0, 300);
+    await fnPlanos("resolverOcorrencia", { id: o.p.id, pagamento: o.id, situacao, obs });
+    Object.assign(o.p.ocorrencias[o.id], { situacao, obs, resolvidaPor: C.eu.uid, resolvidaEm: { toMillis: () => agora() } });
+    toast("Pagamento resolvido"); C.irPara("planos");
+  }
   const faltaTxt = (p) => { const f = diasRestantes(p); return f <= 0 ? "vence hoje" : `falta${f === 1 ? "" : "m"} ${f} ${f === 1 ? "dia" : "dias"}`; };
   function cartaoPedido(p) {
     const c = h("article", "ad-item"); c.dataset.item = `plano:${p.id}`;
@@ -1824,7 +1862,7 @@ export function relatorios(el) {
 }
 
 // ======================================================= REGISTRO E EQUIPE
-const NOMES_ACAO = { aviso: "Enviou aviso", suspender: "Suspendeu", banir: "Baniu", remover_sancao: "Removeu sanção", verificar: "Deu selo", tirar_selo: "Tirou/recusou selo", remover_conteudo: "Removeu conteúdo", esconder_negocio: "Escondeu negócio", mostrar_negocio: "Mostrou negócio", esconder_publicacao: "Escondeu publicação", mostrar_publicacao: "Mostrou publicação", exportar: "Exportou dados", relatorio_pdf: "Gerou relatório", parceria: "Atualizou parceria", parceria_apagar: "Apagou parceria", suporte_resposta: "Respondeu chamado", suporte_pegar: "Pegou chamado da fila", suporte_fila: "Transferiu/escalou chamado", suporte_conversa: "Abriu conversa de suporte", suporte_fechado: "Fechou chamado", suporte_aberto: "Reabriu chamado", reporte_novo: "Reportou pessoa do suporte", cobrar_reclamacao: "Cobrou resposta de reclamação", reporte_em_analise: "Pôs reporte em análise", reporte_resolvido: "Resolveu reporte", reporte_descartado: "Descartou reporte", comunicado_novo: "Criou comunicado", comunicado_editar: "Editou comunicado", comunicado_on: "Pôs comunicado no ar", comunicado_off: "Tirou comunicado do ar", comunicado_apagar: "Apagou comunicado", denuncia_resolvida: "Resolveu denúncia", denuncia_descartada: "Descartou denúncia", denuncia_em_analise: "Pôs denúncia em análise", assumiu: "Assumiu", passou: "Passou para outra pessoa", liberou: "Liberou", tarefa_nova: "Criou tarefa", tarefa_editar: "Editou tarefa", tarefa_a_fazer: "Voltou tarefa", tarefa_fazendo: "Começou tarefa", tarefa_feito: "Concluiu tarefa", tarefa_apagar: "Apagou tarefa", nota_interna: "Escreveu nota interna", entrou: "Entrou no painel", banir_programa: "Baniu de um programa", punir_ma_fe: "Puniu má-fé ao anunciar", tirar_negocios_sem_verificacao: "Tirou do ar negócios sem verificação", plano_ativar: "Ativou plano", plano_recusar: "Recusou pedido de plano", plano_encerrar: "Encerrou plano", negociacao_aprovar: "Aprovou negociação de plano", negociacao_recusar: "Não aprovou negociação de plano", negociacao_conversa: "Negociou plano", plano_ajustar: "Ajustou plano", verificacao_aprovar: "Aprovou verificação", verificacao_recusar: "Recusou verificação", apagar_conta: "Apagou conta", migrar_fotos: "Passou fotos para o Storage", recalcular_estrelas: "Recalculou estrelas", arquivo_recusado: "Apagou arquivo falso (servidor)" };
+const NOMES_ACAO = { aviso: "Enviou aviso", suspender: "Suspendeu", banir: "Baniu", remover_sancao: "Removeu sanção", verificar: "Deu selo", tirar_selo: "Tirou/recusou selo", remover_conteudo: "Removeu conteúdo", esconder_negocio: "Escondeu negócio", mostrar_negocio: "Mostrou negócio", esconder_publicacao: "Escondeu publicação", mostrar_publicacao: "Mostrou publicação", exportar: "Exportou dados", relatorio_pdf: "Gerou relatório", parceria: "Atualizou parceria", parceria_apagar: "Apagou parceria", suporte_resposta: "Respondeu chamado", suporte_pegar: "Pegou chamado da fila", suporte_fila: "Transferiu/escalou chamado", suporte_conversa: "Abriu conversa de suporte", suporte_fechado: "Fechou chamado", suporte_aberto: "Reabriu chamado", reporte_novo: "Reportou pessoa do suporte", cobrar_reclamacao: "Cobrou resposta de reclamação", reporte_em_analise: "Pôs reporte em análise", reporte_resolvido: "Resolveu reporte", reporte_descartado: "Descartou reporte", comunicado_novo: "Criou comunicado", comunicado_editar: "Editou comunicado", comunicado_on: "Pôs comunicado no ar", comunicado_off: "Tirou comunicado do ar", comunicado_apagar: "Apagou comunicado", denuncia_resolvida: "Resolveu denúncia", denuncia_descartada: "Descartou denúncia", denuncia_em_analise: "Pôs denúncia em análise", assumiu: "Assumiu", passou: "Passou para outra pessoa", liberou: "Liberou", tarefa_nova: "Criou tarefa", tarefa_editar: "Editou tarefa", tarefa_a_fazer: "Voltou tarefa", tarefa_fazendo: "Começou tarefa", tarefa_feito: "Concluiu tarefa", tarefa_apagar: "Apagou tarefa", nota_interna: "Escreveu nota interna", entrou: "Entrou no painel", banir_programa: "Baniu de um programa", punir_ma_fe: "Puniu má-fé ao anunciar", tirar_negocios_sem_verificacao: "Tirou do ar negócios sem verificação", plano_ativar: "Ativou plano", plano_recusar: "Recusou pedido de plano", plano_encerrar: "Encerrou plano", negociacao_aprovar: "Aprovou negociação de plano", negociacao_recusar: "Não aprovou negociação de plano", negociacao_conversa: "Negociou plano", plano_ajustar: "Ajustou plano", verificacao_aprovar: "Aprovou verificação", verificacao_recusar: "Recusou verificação", apagar_conta: "Apagou conta", migrar_fotos: "Passou fotos para o Storage", recalcular_estrelas: "Recalculou estrelas", pagamento_ocorrencia: "Pagamento para conferir", pagamento_resolvido: "Resolveu pagamento", arquivo_recusado: "Apagou arquivo falso (servidor)" };
 // Alvo do registro em texto de gente: a pessoa (link para a ficha), ou o item que a equipe assumiu/passou
 // ("suporte:ID" vira "Chamado #ABC123 · assunto", "denuncias:..." vira "Denúncia · motivo · pessoa"), ou a lista exportada.
 const LISTAS_EXPORT = { usuarios: "Lista de usuários", negocios: "Lista de negócios", denuncias: "Lista de denúncias", reclamacoes: "Lista de reclamações" };
@@ -2078,7 +2116,7 @@ export function equipe(el) {
     const fundo = h("div", "ad-modal-fundo"), cx = h("div", "ad-modal"); cx.setAttribute("role", "dialog"); cx.setAttribute("aria-modal", "true");
     cx.append(h("h3", null, "Adicionar alguém à equipe"), h("p", null, "Por segurança, só pelo console do Firebase (ninguém consegue se dar acesso pelo site)."));
     const ol = h("ol"); ol.style.color = "var(--muted)"; ol.style.margin = "0"; ol.style.paddingLeft = "20px";
-    ["Abra a ficha da pessoa aqui no painel e copie o ID da conta.", "No Firebase → Firestore Database → coleção admins → Adicionar documento.", "Use o ID copiado como ID do documento e crie o campo nome (texto).", "Opcional: crie o campo papel (texto) com moderacao, suporte ou comercial. Sem esse campo a pessoa tem acesso total (dono).", "Para tirar o acesso, apague o documento."].forEach((x) => ol.appendChild(h("li", null, x)));
+    ["Abra a ficha da pessoa aqui no painel e copie o ID da conta.", "No Firebase → Firestore Database → coleção admins → Adicionar documento.", "Use o ID copiado como ID do documento e crie o campo nome (texto).", "Crie o campo papel (texto) com dono, moderacao, suporte ou comercial. Só quem tem o papel dono tem acesso total; sem esse campo a pessoa não tem nenhum poder extra.", "Para tirar o acesso, apague o documento."].forEach((x) => ol.appendChild(h("li", null, x)));
     const tp = h("div", "ad-papeis"); Object.entries(PAPEIS).forEach(([k, v]) => { const d = h("div"); d.append(h("b", null, `${v}${k === "dono" ? "" : ` (papel: ${k})`}`), h("span", null, DESC_PAPEIS[k])); tp.appendChild(d); });
     const ac = h("div", "ad-acoes"); const ok = h("button", "ad-bt pri", "Fechar"); ok.type = "button"; ac.appendChild(ok);
     cx.append(ol, tp, ac); fundo.appendChild(cx); document.body.appendChild(fundo);

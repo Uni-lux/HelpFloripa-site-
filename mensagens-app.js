@@ -17,7 +17,7 @@ import { textoDoFlash, guardarParaAbrir } from "./flash-direto.js?v=1";
 ligarQuadro(); // dentro da rede (rede.html): os itens da barra trocam de aba sem recarregar
 ligarDeslizarFlash(); // deslizar para o lado na lista de conversas troca de aba da barra de baixo
 import { conferirEmail, emailPendente, MSG_EMAIL, midiaSegura, mostrarAvisoEmail } from "./seguranca.js?v=8";
-import { confirmarHF } from "./confirmar.js?v=7";
+import { confirmarHF } from "./confirmar.js?v=8";
 import { relogioDe, ufDe } from "./fuso.js?v=1";
 import { textoChamada, descreverChamada, duracaoTexto, aquecerLigacao } from "./chamadas.js?v=27";
 import { avaliarNegocio, avaliarCliente, estrelas, whatsAvaliacao, TIPOS_NEGOCIO, lerResumos, media, notaTexto } from "./avaliacoes.js?v=31";
@@ -33,7 +33,7 @@ import { sincronizarMensagens } from "./sincronia-msgs.js?v=2"; // mensagens bai
 import { EMOJI_CATS, buscarEmojis, listaDa, emojisRecentes, usarEmoji, soEmojis } from "./emojis.js?v=1";
 import { NOME_FIG, ehFigurinha, minhasFigurinhas, guardarFigurinha, atualizarFigurinha, apagarFigurinha, usarFigurinha, jaGuardada, pacoteHelp, paraDataUrl, prepararArquivo, criarFigurinha } from "./figurinhas.js?v=2";
 import { editarImagem, dataUrlParaBlob } from "./editor-imagem.js?v=7";
-import { abrirQueixa } from "./queixas.js?v=32";
+import { abrirQueixa } from "./queixas.js?v=33";
 import { corrigirTexto, carregarLexico } from "./corretor.js?v=15";
 import { iconeEl, iconeSos, iconePresente, iconeMimo } from "./icones-hf.js?v=4";
 import { MIMOS } from "./presentes-base.js?v=2";
@@ -420,6 +420,11 @@ function pintarStatusPedido(box, m, tipo) {
     mais.appendChild(iconeSvg("mais"));
     mais.addEventListener("click", (e) => { e.stopPropagation(); escolherStatus(m, tipo, e.clientX, e.clientY); });
     acoes.append(pri, mais);
+  } else if (souNegocio && k === "entregue" && !avaliacaoJaPedida(m, tituloAvalPedido(m))) {
+    // O pedido de avaliação vai sozinho ao entregar; se não foi (internet caiu, limite do dia), dá para pedir aqui.
+    const av = document.createElement("button"); av.type = "button"; av.className = "sec pd-aval"; av.textContent = "Pedir avaliação ao cliente";
+    av.addEventListener("click", async (e) => { e.stopPropagation(); av.disabled = true; avaliacaoAoConcluir(tipo, tituloAvalPedido(m), m); });
+    acoes.appendChild(av);
   } else if (!souNegocio && !k) {
     // O cliente pode desistir enquanto o negócio não confirmou.
     const c = document.createElement("button"); c.type = "button"; c.className = "sec"; c.textContent = "Cancelar pedido";
@@ -428,15 +433,18 @@ function pintarStatusPedido(box, m, tipo) {
   }
   if (acoes.children.length) box.appendChild(acoes);
 }
+const tituloAvalPedido = (m) => `Pedido #${String(m.id || "").slice(-6).toUpperCase()} · ${String(m.cartao?.titulo || "").replace(/^Pedido · /, "")}`.slice(0, 120);
 async function mudarStatusPedido(m, tipo, k) {
   if (!ativa) return;
   if (k === "cancelado" && !(await confirmarHF({ titulo: "Cancelar este pedido?", texto: m.remetenteId === eu.uid ? "O negócio vê na conversa que você desistiu." : "Ele fica marcado como cancelado e o cliente vê na conversa.", ok: "Cancelar pedido", cancelar: "Voltar", icone: "alerta" }))) return;
+  const pedeAval = k === "entregue" && m.remetenteId !== eu.uid;
+  if (pedeAval) avalVindo.add(m.id);
   try {
     await publicarMensagem(ativa.id, { remetenteId: eu.uid, texto: "", criadoEm: fb.serverTimestamp(), tipoArquivo: "cartao",
       cartao: { tipo, status: k, refMsg: m.id, titulo: String(m.cartao?.titulo || "").slice(0, 80) } });
     // Entregue pelo negócio: o pedido de avaliação vai junto (uma vez por pedido).
-    if (k === "entregue" && m.remetenteId !== eu.uid) await avaliacaoAoConcluir(tipo, `Pedido #${String(m.id || "").slice(-6).toUpperCase()} · ${String(m.cartao?.titulo || "").replace(/^Pedido · /, "")}`.slice(0, 120), ms(m.criadoEm));
-  } catch (erro) { console.error(erro); toast(erro?.code === "limite-diario" ? erro.message : "Não foi possível atualizar o pedido."); }
+    if (pedeAval) await avaliacaoAoConcluir(tipo, tituloAvalPedido(m), m);
+  } catch (erro) { avalVindo.delete(m.id); console.error(erro); toast(erro?.code === "limite-diario" ? erro.message : "Não foi possível atualizar o pedido."); }
 }
 // Cartão do pedido (delivery e lojinha), como nos apps de pedido: número, negócio, andamento,
 // itens, valores (com cupom), entrega, pagamento e observações.
@@ -726,28 +734,47 @@ async function negociosDoUsuario() {
   } catch { meusNegociosChat = []; }
   return meusNegociosChat;
 }
-async function pedirAvaliacao(n, tituloPedido = "", aviso = "Pedido de avaliação enviado") {
+// Cada pedido/orçamento concluído (origem = id da mensagem dele) tem UM pedido de avaliação, com ids fixos: av_{origem}
+// no atendimento e na mensagem. Se a internet cair entre as duas gravações, tentar de novo completa a mesma, sem duplicar.
+async function pedirAvaliacao(n, tituloPedido = "", aviso = "Pedido de avaliação enviado", origem = "") {
   if (!ativa) return;
   if (emailPendente(eu)) { mostrarAvisoEmail(eu); toast(MSG_EMAIL); return; }
+  const conversaId = ativa.id;
   const titulo = (tituloPedido || ativa.dados?.contexto?.titulo || `Atendimento de ${new Date().toLocaleDateString("pt-BR")}`).slice(0, 120);
   try {
-    const ref = await fb.addDoc(fb.collection(fb.db, "pedidos"), {
-      vendedorId: eu.uid, clienteId: ativa.outroId, negocioId: n.id, tipo: n.tipo, titulo, conversaId: ativa.id, criadoEm: fb.serverTimestamp()
+    const ref = origem ? fb.doc(fb.db, "pedidos", idAval(origem)) : fb.doc(fb.collection(fb.db, "pedidos"));
+    const gravarPedido = () => fb.setDoc(ref, {
+      vendedorId: eu.uid, clienteId: ativa.outroId, negocioId: n.id, tipo: n.tipo, titulo, conversaId, criadoEm: fb.serverTimestamp()
     });
-    await publicarMensagem(ativa.id, {
+    await gravarPedido().catch(async (e) => {
+      // Já existe (a tentativa anterior parou no meio): segue para a mensagem.
+      if (!origem || e?.code !== "permission-denied" || (await fb.getDoc(ref).catch(() => null))?.data()?.vendedorId !== eu.uid) throw e;
+    });
+    await publicarMensagem(conversaId, {
       remetenteId: eu.uid, texto: "", criadoEm: fb.serverTimestamp(), tipoArquivo: "avaliacao",
       avaliacao: { pedidoId: ref.id, titulo, tipo: n.tipo, negocioNome: String(n.nome || "").slice(0, 80) }
-    });
+    }, origem ? idAval(origem) : "");
     toast(aviso);
-  } catch (e) { console.error(e); toast("Não foi possível pedir a avaliação."); }
+    return true;
+  } catch (e) { console.error(e); toast(e?.code === "limite-diario" ? e.message : "Não foi possível pedir a avaliação. Tente de novo."); return false; }
 }
 // Avaliação pedida sozinha quando o negócio conclui: pedido marcado como Entregue (Delivery e Lojinha) ou
 // "Serviço/Atendimento concluído" no cartão do orçamento ou do agendamento (Freelances e Saúde).
-const avaliacaoJaPedida = (desde) => mensagens.some((x) => x.tipoArquivo === "avaliacao" && x.remetenteId === eu.uid && ms(x.criadoEm) >= desde);
-async function avaliacaoAoConcluir(tipo, titulo, desde) {
-  if (avaliacaoJaPedida(desde)) return;
+const idAval = (origem) => `av_${origem}`;
+// Já pedida para ESTE pedido (m = mensagem do pedido). Antes valia qualquer avaliação feita depois dele: com dois pedidos
+// abertos na mesma conversa, a avaliação do primeiro impedia a do segundo. As antigas (sem av_) valem pelo título igual.
+// avalVindo: pedidas agora por este aparelho, enquanto a mensagem não aparece na conversa (não mostra o botão à toa).
+const avalVindo = new Set();
+const avaliacaoJaPedida = (m, titulo) => avalVindo.has(m.id) || avaliacaoNaConversa(m, titulo);
+const avaliacaoNaConversa = (m, titulo) => mensagens.some((x) => x.tipoArquivo === "avaliacao" && x.remetenteId === eu.uid
+  && (x.avaliacao?.pedidoId === idAval(m.id) || (!String(x.avaliacao?.pedidoId || "").startsWith("av_") && x.avaliacao?.titulo === titulo && ms(x.criadoEm) >= ms(m.criadoEm))));
+async function avaliacaoAoConcluir(tipo, titulo, m) {
+  if (avaliacaoNaConversa(m, titulo)) return;
+  avalVindo.add(m.id);
   const n = (await negociosDoUsuario()).find((x) => x.tipo === tipo);
-  if (n) await pedirAvaliacao(n, titulo, "Concluído. Pedimos ao cliente que avalie o atendimento.");
+  const foi = n && await pedirAvaliacao(n, titulo, "Concluído. Pedimos ao cliente que avalie o atendimento.", m.id);
+  if (!foi) avalVindo.delete(m.id); // não foi: o cartão volta a oferecer
+  atualizarStatusNaTela(m.id);
 }
 async function escolherNegocioParaAvaliacao() {
   const lista = await negociosDoUsuario();
@@ -2636,14 +2663,14 @@ function criarLinhaMensagem(m, data, primeira) {
       const concl = document.createElement("div"); concl.className = "orc-concluir";
       const pintarConcl = () => {
         concl.replaceChildren();
-        if (avaliacaoJaPedida(ms(m.criadoEm))) { const ok = document.createElement("span"); ok.className = "orc-ok"; ok.textContent = "✓ Concluído · avaliação pedida ao cliente"; concl.appendChild(ok); return; }
+        if (avaliacaoJaPedida(m, String(c.titulo || "").slice(0, 120))) { const ok = document.createElement("span"); ok.className = "orc-ok"; ok.textContent = "✓ Concluído · avaliação pedida ao cliente"; concl.appendChild(ok); return; }
         const b = document.createElement("button"); b.type = "button"; b.className = "orc-bt";
         b.append(icone("estrela", "i s"), document.createTextNode(tipo === "saude" ? "Atendimento concluído · pedir avaliação" : "Serviço concluído · pedir avaliação"));
         b.addEventListener("click", async (e) => {
           e.stopPropagation();
           if (!(await confirmarHF({ titulo: tipo === "saude" ? "Atendimento concluído?" : "Serviço concluído?", texto: "O cliente recebe na conversa o pedido para avaliar. Avaliações reais ajudam o seu perfil a aparecer e a conquistar novos clientes.", ok: "Concluir e pedir avaliação", icone: "check", cor: "normal" }))) return;
           b.disabled = true;
-          await avaliacaoAoConcluir(tipo, String(c.titulo || "").slice(0, 120), ms(m.criadoEm));
+          await avaliacaoAoConcluir(tipo, String(c.titulo || "").slice(0, 120), m);
           pintarConcl();
         });
         concl.appendChild(b);
@@ -2949,7 +2976,7 @@ function montarMenu(menu, opcoes, x, y) {
 // Denunciar uma mensagem recebida (a pessoa não é avisada).
 async function denunciarMensagem(m) {
   if (!ativa) return;
-  const { abrirDenuncia } = await import("./denuncias.js?v=8");
+  const { abrirDenuncia } = await import("./denuncias.js?v=9");
   const outro = ativa.outroId;
   // Contexto para a equipe: até 5 mensagens antes e 5 depois (só os ids; o painel lê do servidor).
   const salvas = mensagens.filter((x) => !x.pendente);
@@ -3141,7 +3168,7 @@ const maiusc = (t) => String(t).charAt(0).toUpperCase() + String(t).slice(1);
 let vitrineMod = null;
 function carregarVitrine() {
   if (!document.querySelector("link[data-vitrine]")) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "vitrine.css?v=45"; l.dataset.vitrine = ""; document.head.appendChild(l); }
-  return (vitrineMod ||= import("./vitrine.js?v=124"));
+  return (vitrineMod ||= import("./vitrine.js?v=125"));
 }
 function usarCartaoNaConversa(uid, cartao) {
   document.querySelectorAll(".vt-modal").forEach((m) => m.remove());
@@ -4293,13 +4320,13 @@ async function enviar() {
 // O tempo médio de resposta é calculado pelo servidor (functions/seguranca-chat.js → perfis_publicos.respostaServ).
 async function registrarTempoResposta() {}
 
-async function publicarMensagem(conversaId, dados) {
+async function publicarMensagem(conversaId, dados, idFixo = "") {
   const ref = refConversa(conversaId);
   // Cliente esperando resposta numa conversa de negócio? Qualquer resposta conta para o tempo médio.
   const c = ativa?.id === conversaId ? ativa : null;
   const esperandoDesde = c && assuntoDe(c.dados) !== "pessoal" && c.dados?.ultimaMensagemRemetenteId === c.outroId ? ms(c.dados.atualizadoEm) : 0;
   if (esperandoDesde) c.dados.ultimaMensagemRemetenteId = eu.uid; // não conta duas vezes a mesma espera
-  const envio = comRitmo(fb, eu.uid, "msg", (lote) => lote.set(fb.doc(fb.collection(ref, "mensagens")), dados));
+  const envio = comRitmo(fb, eu.uid, "msg", (lote) => lote.set(idFixo ? fb.doc(ref, "mensagens", idFixo) : fb.doc(fb.collection(ref, "mensagens")), dados));
   const resumo = resumoMensagem(dados).slice(0, 120);
   fb.setDoc(ref, {
     ultimaMensagem: resumo,
@@ -5294,7 +5321,7 @@ document.addEventListener("visibilitychange", marcarPresenca);
 // Sair da conta (fim das configurações), com confirmação
 // ======================================================
 // A mesma janela "Sair da conta?" do menu e das configurações do perfil (confirmar.js).
-$("btnSairConta").addEventListener("click", () => import("./confirmar.js?v=7").then((m) => m.sairDaConta({ antes: () => { try { sessionStorage.removeItem(CHAVE_AVAL); } catch {} } })));
+$("btnSairConta").addEventListener("click", () => import("./confirmar.js?v=8").then((m) => m.sairDaConta({ antes: () => { try { sessionStorage.removeItem(CHAVE_AVAL); } catch {} } })));
 
 // ======================================================
 // Atendimento do negócio (configurações)
@@ -5930,13 +5957,15 @@ async function iniciar() {
   ]);
   fb = { ...firestore, db: window.firebaseDb };
   authMod = auth;
-  if (window.firebaseStorage) {
+  // O Storage chega por fora: a conversa abre sem esperar por ele.
+  Promise.resolve(window.firebaseStoragePronto).then(async () => {
+    if (!window.firebaseStorage) return;
     try {
       storageFns = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js");
       $("inputArquivo").accept = "image/*,video/*";
       $("btnAnexar").setAttribute("aria-label", "Anexar foto ou vídeo");
     } catch { storageFns = null; }
-  }
+  });
 
   auth.onAuthStateChanged(window.firebaseAuth, async (usuario) => {
     if (!usuario) { if (window.__hfIrLogin) window.__hfIrLogin(); else irPara("login.html"); return; }

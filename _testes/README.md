@@ -22,11 +22,16 @@ O `nav.mjs` abre o Chromium apontando o `firebase.js` do site para o emulador (p
 
 ## Rodar
 ```bash
-./rodar-tudo.sh pr25     # regressão inteira com as regras que estão no ar (PR #25, commit 7f5a28c)
-./rodar-tudo.sh main     # com o firestore.rules do repositório (inclui o chat da equipe e a virada)
-node testes-regras.mjs   # só os testes de regras (projeto separado demo-regras)
+./rodar-tudo.sh              # essencial: regras (fonte e publicada) + entrada, chat, pedidos, avaliações e painel
+./rodar-tudo.sh servidor     # funções do servidor (FUNCOES=1 ./emulador.sh + node mp-falso.mjs)
+./rodar-tudo.sh completo     # tudo (demora)
+./rodar-tudo.sh t-pedido     # só o(s) teste(s) escolhido(s)
+./rodar-tudo.sh prova        # confere que o corredor pega falha, travamento e falha escondida
+node testes-regras.mjs       # só os testes de regras (projeto separado demo-regras)
 npm run xlsx             # Excel com casos extremos + validação
 ```
+O corredor termina com código diferente de zero se QUALQUER teste falhar (código, tempo esgotado ou "✘" na saída) e guarda
+a saída inteira em `saida/logs/`. O GitHub roda as regras e as funções do servidor em cada PR (`.github/workflows/testes.yml`).
 Capturas de tela, Excel baixados e logs ficam em `saida/` (fora do git).
 
 ## Arquivos

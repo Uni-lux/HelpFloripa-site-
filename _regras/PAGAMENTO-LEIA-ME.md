@@ -46,7 +46,8 @@ npx firebase-tools@latest functions:secrets:set MP_ACCESS_TOKEN --project helpfl
 npx firebase-tools@latest functions:secrets:set MP_WEBHOOK_SECRET --project helpfloripa-61e0d
 ```
 - **MP_ACCESS_TOKEN**: comece com o **Access Token de TESTE** (Credenciais de teste, começa com `TEST-`).
-- **MP_WEBHOOK_SECRET**: a assinatura secreta do passo 2.
+- **MP_WEBHOOK_SECRET**: a assinatura secreta do passo 2. Enquanto estiver vazia, curta ou `pendente`, o servidor recusa
+  TODOS os avisos do Mercado Pago (503): sem ela não dá para saber quem mandou o aviso.
 
 Publique:
 ```bash
@@ -78,6 +79,15 @@ Avise no chat: o Claude muda `automatico: true` no `planos-base.js` e abre o PR.
 4. Faça um pagamento real de um plano com uma conta sua (Pix) e confira:
    - a tela muda para "Pagamento aprovado!";
    - o painel mostra o pedido **pago · Pix · Mercado Pago (automático)**.
+
+## Dinheiro que caiu e não ligou plano (painel → Planos → A resolver)
+O servidor só liga o plano de um pedido **pendente** e cobra **uma vez** por pedido. O que cair fora disso não se perde: vira
+um cartão em **A resolver**, só para os donos, e a pessoa é avisada.
+- **Pago depois de cancelado ou recusado**, **pago duas vezes** ou **valor diferente**: devolva no Mercado Pago (Atividade →
+  o pagamento → Devolver dinheiro) e toque em **Já devolvi o dinheiro**. Com o webhook ligado, a devolução resolve sozinha.
+- **Conferir: pedido confirmado à mão**: veja no extrato se é o mesmo pagamento; se for, **Resolver de outro jeito**.
+- **Devolvido ou contestado no banco**: o plano continua ativo; decida se encerra (aba Ativos).
+- **Arrependimento em 7 dias** (Termos): devolva no Mercado Pago e encerre o plano na aba Ativos.
 
 ## Se algo der errado
 - **Logs**: Console do Firebase → Functions → `pagarPlano` / `webhookMercadoPago` → Registros.

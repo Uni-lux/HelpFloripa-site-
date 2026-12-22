@@ -56,6 +56,10 @@ Legenda: **(você)** = só o dono faz · **(eu)** = o Claude faz · **(juntos)**
       GOOGLE_SERVICES_JSON no GitHub desde 14/12, o APK compilado sai "com notificações".)
 - [ ] **(você, depois de umas semanas de e-mails sem problema)** DMARC na Locaweb de `p=none` para `p=quarantine`.
 
+- [ ] **(você)** Auditoria de 21/12/2026 (8 partes), depois de mesclar o PR das correções: publicar as funções (planos,
+      pagamento, corrida e App Check). Não há regra nova do Firestore.
+- [ ] **(eu)** Aba Chamadas: perdidas antigas contando como novas (já planejado).
+
 ## Etapa 2 — Conferir o que está no ar (juntos, com duas contas)
 Antes da publicação só dava erro ou "falta publicar". Agora dá para conferir de verdade. Mandar o que falhar.
 

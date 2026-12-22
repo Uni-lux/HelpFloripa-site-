@@ -5,7 +5,8 @@
 // Contagem por dia de Brasília em servidor_appcheck/{AAAA-MM-DD} (regras: ninguém lê nem grava pelo site).
 //   anotar {motivo, pagina, app}  → qualquer pessoa (com ou sem conta)
 //   ver                           → só donos e moderação: últimos 14 dias
-// Números aproximados: alguém mal-intencionado pode chamar a função à toa (só sobe um contador, com limite de chaves).
+// Números aproximados: alguém mal-intencionado pode chamar a função à toa (só sobe um contador, com limite de chaves, por
+// endereço e por dia).
 // =====================================================
 import { HttpsError } from "firebase-functions/v2/https";
 
@@ -21,13 +22,34 @@ export function limparChave(v, padrao = "outro") {
   return CHAVE_OK.test(s) ? s : padrao;
 }
 
-export async function anotarFalha(db, FieldValue, auth, data) {
+// Limites (22/12/2026): a função é aberta de propósito, então cada endereço anota até 20 falhas a cada 10 min (por cópia da função, no máximo 2) e o dia
+// tem um teto. A conta por endereço fica na memória do servidor (no máximo 2 cópias, maxInstances), sem gastar gravação.
+// Passou do limite: responde "ok" sem gravar nada.
+export const POR_ENDERECO = 20, JANELA_MS = 10 * 60e3, TETO_DIA = 3000, MAX_ENDERECOS = 5000;
+const vistos = new Map(); // endereço -> { ini, n }
+let cheio = ""; // dia que já chegou no teto
+export function podeAnotar(ip, agora = Date.now()) {
+  const k = String(ip || "sem-endereco").slice(0, 60);
+  let v = vistos.get(k);
+  if (!v || agora - v.ini >= JANELA_MS) {
+    if (!v && vistos.size >= MAX_ENDERECOS) {
+      for (const [x, y] of vistos) if (agora - y.ini >= JANELA_MS) vistos.delete(x);
+      if (vistos.size >= MAX_ENDERECOS) return false; // ataque de muitos endereços: para de anotar até a janela passar
+    }
+    v = { ini: agora, n: 0 }; vistos.set(k, v);
+  }
+  return ++v.n <= POR_ENDERECO;
+}
+
+export async function anotarFalha(db, FieldValue, auth, data, ip = "") {
+  if (cheio === diaBrasilia() || !podeAnotar(ip)) return { ok: true };
   const motivo = limparChave(data?.motivo);
   const pagina = limparChave(data?.pagina, "inicio");
   const dia = diaBrasilia();
   const ref = db.doc(`servidor_appcheck/${dia}`);
   await db.runTransaction(async (tx) => {
     const d = (await tx.get(ref)).data() || {};
+    if ((d.total || 0) >= TETO_DIA) { cheio = dia; return; }
     const chave = (mapa, k) => (mapa && (k in mapa || Object.keys(mapa).length < MAX_CHAVES) ? k : "outros");
     tx.set(ref, {
       dia,

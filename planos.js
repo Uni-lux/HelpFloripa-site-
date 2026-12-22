@@ -41,7 +41,8 @@ async function qrSvg(texto) {
 }
 
 // ---------- pagamento automático (Mercado Pago, pelas Cloud Functions) ----------
-// pagarPlano({ pedidoId, metodo: "pix" | "cartao", cartao?, tentativa? }) → { status, qr?, expira?, motivo? }.
+// pagarPlano({ pedidoId, metodo: "pix" | "cartao", cartao? }) → { status, qr?, expira?, motivo?, conferir? }.
+// Quem cuida para um pedido não ser cobrado duas vezes é o servidor (functions/pagamentos.js, pagar).
 let funcoes = null;
 async function chamarPagamento(dados) {
   funcoes ||= import("https://www.gstatic.com/firebasejs/10.12.2/firebase-functions.js").then((m) => {
@@ -654,7 +655,7 @@ export async function abrirPlanos(op) {
         // O arquivo anexado é do documento escolhido antes: trocar o tipo tira o arquivo (senão o painel mostraria
         // um nome de documento e um arquivo de outro).
         if (anexo) {
-          const { confirmarHF } = await import("./confirmar.js?v=7");
+          const { confirmarHF } = await import("./confirmar.js?v=8");
           const atual = nomeDocRenda(anexo.doc || docEscolhido);
           const ok = await confirmarHF({ titulo: "Trocar o documento?", texto: "O arquivo que você anexou sai. Depois é só anexar o novo.", troca: { de: atual, para: rot, rotDe: "Atual", rotPara: "Novo" }, ok: "Trocar documento", cancelar: `Manter ${atual}`, cor: "normal", icone: "alerta" });
           if (!ok) return;
@@ -675,7 +676,7 @@ export async function abrirPlanos(op) {
       const a = arq.files?.[0]; arq.value = ""; if (!a) return;
       btArq.disabled = true; btArq.textContent = "Preparando o documento...";
       try {
-        const { prepararAnexo, previaAnexo } = await import("./anexos-suporte.js?v=2");
+        const { prepararAnexo, previaAnexo } = await import("./anexos-suporte.js?v=3");
         const x = await prepararAnexo(a, `negociacoes/${eu.uid}`);
         if (x.tipo === "video") throw new Error("Envie uma foto ou um PDF do documento.");
         anexo = { ...x, doc: docEscolhido }; previa.replaceChildren(previaAnexo(x, () => { anexo = null; previa.replaceChildren(); pintarDoc(); }));
@@ -781,6 +782,13 @@ export async function abrirPlanos(op) {
       const fim = el("button", "pl-btn"); fim.type = "button"; fim.textContent = "Concluir"; fim.addEventListener("click", fechar);
       corpo.append(ok, fim);
     }
+    // O dinheiro entrou, mas não pôde ligar o plano (pedido encerrado no meio, valor diferente): os donos resolvem.
+    function emConferencia() {
+      if (acabou) return; acabou = true;
+      limparPagamento(); op.aoMudar?.();
+      area.replaceChildren(el("p", "pl-nota pl-erro", "Recebemos o seu pagamento, mas este pedido precisa de conferência. Não pague de novo: a equipe já foi avisada e resolve com você. Dúvidas? Fale pelo Suporte."));
+      cancelar.remove();
+    }
     function escolher(k) {
       if (ativo === k || acabou) return; ativo = k;
       abas.querySelectorAll(".pl-aba").forEach((b) => { const on = b.dataset.k === k; b.classList.toggle("on", on); b.setAttribute("aria-selected", String(on)); });
@@ -796,11 +804,12 @@ export async function abrirPlanos(op) {
         if (e?.code === "functions/failed-precondition") { area.replaceChildren(el("p", "pl-nota pl-erro", e.message)); return; }
         // Servidor fora do ar: fica o Pix conferido pela equipe.
         area.replaceChildren(el("p", "pl-nota pl-erro", "O Pix automático está indisponível agora. Pague pelo Pix abaixo: a equipe confirma e ativa o plano."));
-        const cod = codigoPix({ valor: valorPeriodo(p.plano, p.meses), txid: p.txid });
+        const cod = codigoPix({ valor: valorDoPedido(p), txid: p.txid });
         if (cod) { area.appendChild(await qrSvg(cod).catch(() => el("span"))); area.appendChild(el("div", "pl-codigo", cod)); const bc = el("button", "pl-btn"); bc.type = "button"; bc.textContent = "Copiar código Pix"; bc.addEventListener("click", () => copiar(cod, toast)); area.appendChild(bc); }
         return;
       }
       if (ativo !== "pix" || acabou) return;
+      if (r.conferir) { emConferencia(); return; }
       if (r.status === "approved") { aprovado("pix"); return; }
       area.replaceChildren();
       area.appendChild(await qrSvg(r.qr).catch(() => el("span")));
@@ -819,7 +828,7 @@ export async function abrirPlanos(op) {
       const caixa = el("div", "pl-cartao"); caixa.id = id;
       const msg = el("p", "pl-nota pl-erro"); msg.hidden = true;
       area.replaceChildren(caixa, msg);
-      const valor = valorPeriodo(p.plano, p.meses);
+      const valor = valorDoPedido(p); // na condição especial, o valor combinado
       const escuro = (() => { const m = getComputedStyle(cx).backgroundColor.match(/\d+/g); return !m || (Number(m[0]) + Number(m[1]) + Number(m[2])) / 3 < 128; })();
       const mp = new MP(PAGAMENTO.publicKey, { locale: "pt-BR" });
       brick = await mp.bricks().create("cardPayment", id, {
@@ -830,8 +839,8 @@ export async function abrirPlanos(op) {
           onError: (e) => console.warn("[Cartão]", e),
           onSubmit: (dados) => new Promise((ok, falha) => {
             msg.hidden = true;
-            const tentativa = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-            chamarPagamento({ pedidoId: p.id, metodo: "cartao", cartao: dados, tentativa }).then((r) => {
+            chamarPagamento({ pedidoId: p.id, metodo: "cartao", cartao: dados }).then((r) => {
+              if (r.conferir) { ok(); emConferencia(); return; }
               if (r.status === "approved") { ok(); aprovado("cartao"); return; }
               if (r.status === "in_process" || r.status === "pending") { ok(); area.replaceChildren(el("p", "pl-nota", "Pagamento em análise pelo Mercado Pago. Assim que for aprovado, o plano liga sozinho e você recebe um aviso.")); return; }
               falha(); msg.textContent = r.motivo || "O pagamento não foi aprovado."; msg.hidden = false;

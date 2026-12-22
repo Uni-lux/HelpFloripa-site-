@@ -6,8 +6,8 @@
 // banido do programa (programa_banidos/{uid}_comunidade) e pode ter a conta suspensa.
 // Anúncio: comunidade/{id}. Link direto: comunidade.html?item=ID · ?novo=1 · ?meus=1
 // =====================================================
-import { confirmarHF } from "./confirmar.js?v=7";
-import { temStorage, subirFoto } from "./armazenamento.js?v=1";
+import { confirmarHF } from "./confirmar.js?v=8";
+import { temStorage, subirFoto } from "./armazenamento.js?v=2";
 import { termosBusca, buscarNoServidor, combina } from "./busca.js?v=1";
 import { fotoSegura, conferirEmail, emailPendente, mostrarAvisoEmail, MSG_EMAIL } from "./seguranca.js?v=8";
 import { docComValidade, docsComValidade } from "./leituras.js?v=6";
@@ -17,7 +17,7 @@ import { lerLocal, rotuloLocal, escolherLocal, aoMudarLocal, atualizarPeloGps } 
 import { lerPorLocal } from "./por-local.js?v=2";
 import { completarGuardados, lerComGuardado, motivoTexto } from "./guardar.js?v=1";
 import { montarBarra, pintarAvatarBarra } from "./barra-rede.js?v=21";
-import { prepararConversa } from "./vitrine.js?v=124";
+import { prepararConversa } from "./vitrine.js?v=125";
 
 export const CATEGORIAS_COM = {
   doacao: { nome: "Doação", plural: "Doações", cor: "#e5487f", ic: "presente", acao: "Quero receber", dica: "Dê de graça o que você não usa mais" },
@@ -308,7 +308,7 @@ async function abrirItem(a) {
     den.append(icone("alerta"), document.createTextNode("Denunciar venda, golpe ou anúncio proibido"));
     den.addEventListener("click", async () => {
       if (!eu) { location.href = "login.html"; return; }
-      const { abrirDenuncia } = await import("./denuncias.js?v=8");
+      const { abrirDenuncia } = await import("./denuncias.js?v=9");
       abrirDenuncia({ fb, eu, tipo: "comunidade", alvoId: a.donoId, itemId: a.id, trecho: [a.titulo, a.descricao].filter(Boolean).join(" · "), nomeAlvo: a.titulo, podeBloquear: false });
     });
     acoes.appendChild(den);

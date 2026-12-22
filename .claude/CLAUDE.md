@@ -4053,6 +4053,26 @@ chat da equipe).
   `setOnlyAlertOnce`, `ativa(ctx, tag)` não recoloca ligação que acabou). Com o app aberto, o site esperava o nome de quem
   liga até 2,5 s antes de mandar a tela tocar: agora no máximo 0,6 s e a ChamadaActivity lê o nome/foto pelo Firebase do
   app se veio sem.
+- **Auditoria técnica de 8 partes (22/12/2026, PDFs dele; commit auditado b8a877a0; PR depois do #324, sem regra nova;
+  deploy de planos, pagarPlano, webhookMercadoPago, corrida e appCheckFalha):** cada achado conferido no código.
+  **Corrigido:** (1) pagamentos.js: só pedido `pendente` liga plano; dinheiro fora de hora = `planos_pedidos.ocorrencias.{pagamento}`
+  {motivo encerrado|duplicado|manual|valor|negociacao|estorno, valor, meio, em, situacao aberta|devolvida|conferida} (painel → Planos
+  → "A resolver", `planos` ação `resolverOcorrencia`, só donos; aviso à pessoa 1×); cancelar/recusar/ativar à mão cancela o Pix no
+  Mercado Pago (`cancelarPixMp`). (2) `pagar()` em pagamentos.js: chave de idempotência do servidor guardada antes de cobrar
+  (`mpTentPix`, `mpCartao` trava 90 s; cobrança sem resposta é procurada em `/v1/payments/search` antes de cobrar de novo; cartão em
+  análise bloqueia outra cobrança); `planos.pedido` em transação. (3) `segredoServe`: segredo do webhook vazio/curto/"pendente"
+  = recusa tudo (503). (4) corridas: conta dos 3 abertos dentro da transação. (5) `appCheckFalha`: 20 por endereço/10 min (memória, por
+  cópia) e 3000 por dia. (6) firebase.js: Auth e banco na hora; Storage por fora em **`window.firebaseStoragePronto`** (quem usa o
+  Storage espera por ela; `ligarStorage`/`salvarImagem` no rede.js). (7) Avaliação por pedido: ids fixos `av_{id da mensagem}` em `pedidos`
+  e na mensagem, `avaliacaoJaPedida(m, titulo)`, botão "Pedir avaliação ao cliente" no pedido entregue que ficou sem. (8) Sair da
+  conta apaga as cópias do aparelho (`limparAparelho` em confirmar.js: mensagens, fotos e, pela marca `hf-limpar-banco` lida no
+  firebase.js, o banco; notas ficam). (9) `rodar-tudo.sh` refeito (falha de verdade, `prova`, logs em saida/logs) e
+  `.github/workflows/testes.yml` em cada PR. Também: cartão/Pix reserva da condição especial cobravam o preço da tabela na tela; texto
+  do painel dizia que sem `papel` a pessoa era dona. **Não era brecha:** lista de negocios/anuncios/comunidade (escondido = esqueleto,
+  `guardados`; teste novo para as 4 coleções); links com token do Storage. **Fica para depois:** cabeçalhos HTTP/frame-ancestors (GitHub
+  Pages não deixa; Cloudflare Pages), App Check "exigir", estorno pela API. Comissão: já decidido, vale o site (sem comissão).
+  Atenção: aspas dentro de texto com aspas quebram o módulo e o `node --check` não pega (conferir com acorn). Testes
+  `t-pagamento-dobro` (32), `t-pagamento-painel`, `t-aval-pedidos`, `t-storage-lento`, `t-sair-limpa`, `t-appcheck-limite`.
 **PARA O PRÓXIMO CHAT (20/12/2026, fim do chat):** PR #315 (teclado, "lida" verde, gravação de áudio) mesclado; PR #316
 (login "Help Floripa" + links para os atalhos do Google) aberto. **Próximo (uma coisa de cada vez, pedido dele): aba Chamadas**
 (mensagens-app.js). Causas: `renderizarChamadas` grava `gravarCfgCham({ visto: Date.now() })` a CADA desenho (tocar em

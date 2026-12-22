@@ -1959,6 +1959,18 @@ if (!SEM_DESAP) {
     const d = s.docs.find((x) => x.id === "gd_dono_servicos")?.data() || {};
     if (d.nome || d.descricao || d.guardado !== true) throw new Error("conteúdo vazou na lista: " + JSON.stringify(d));
   });
+  // Auditoria de 21/12/2026: a LISTA de negocios, anuncios, comunidade e diario é aberta a quem tem conta; o que foi escondido
+  // não pode sair por ela (fica só o esqueleto).
+  for (const [col, campo, dados] of [["anuncios", "donoId", { donoId: "gd_dono", tipo: "imovel", titulo: "Casa SEGREDO", endereco: "Rua SEGREDO, 1", criadoEm: antigo, atualizadoEm: antigo }], ["comunidade", "donoId", { donoId: "gd_dono", categoria: "doacao", titulo: "SEGREDO", status: "disponivel", criadoEm: antigo, atualizadoEm: antigo }], ["diario", "autorId", { autorId: "gd_dono", nome: "Dono", texto: "SEGREDO", criadoEm: antigo }]]) {
+    await semRegras((db) => setDoc(doc(db, col, "gdLista"), dados));
+    await esconderSrv(col, "gdLista", campo, dados, "moderacao");
+    await t(`guardar: a lista de ${col} não mostra o que foi escondido`, async () => {
+      const s = await assertSucceeds(getDocs(query(collection(ctx("gd_outro"), col), where(campo, "==", "gd_dono"))));
+      const e = s.docs.find((x) => x.id === "gdLista")?.data();
+      if (e?.guardado !== true || JSON.stringify(s.docs.map((x) => x.data())).includes("SEGREDO")) throw new Error("vazou: " + JSON.stringify(e));
+    });
+    await semRegras(async (db) => { await deleteDoc(doc(db, col, "gdLista")); await deleteDoc(doc(db, "guardados", `${col}_gdLista`)); });
+  }
   await t("guardar: outra pessoa não lê o guardado", () => assertFails(getDoc(doc(ctx("gd_outro"), "guardados", "negocios_gd_dono_servicos"))));
   await t("guardar: o dono lê o próprio guardado", () => assertSucceeds(getDoc(doc(ctx("gd_dono"), "guardados", "negocios_gd_dono_servicos"))));
   await t("guardar: o dono lista os próprios guardados", () => assertSucceeds(getDocs(query(collection(ctx("gd_dono"), "guardados"), where("dono", "==", "gd_dono")))));

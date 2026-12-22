@@ -113,6 +113,14 @@ ok(abertos.length === 3 && !r.ok && /3 pedidos abertos/.test(r.msg), "no máximo
 r = await ana("cancelar", { id: abertos[0], motivo: "Mudei de planos" }); ok(r.ok, "quem pediu cancela enquanto procura");
 for (const x of abertos) await db.doc(`corridas/${x}`).update({ status: "cancelada" });
 
+{
+  // Ao mesmo tempo: a conta dos abertos é feita dentro da transação (auditoria de 21/12/2026).
+  const juntos = await Promise.all(Array.from({ length: 8 }, () => ana("criar", P())));
+  const n = (await db.collection("corridas").where("clienteId", "==", U.ana).where("status", "==", "procurando").get()).docs;
+  ok(n.length === 3 && juntos.filter((x) => x.ok).length === 3, `8 pedidos mandados juntos: só 3 abertos (${n.length})`);
+  for (const x of n) await x.ref.update({ status: "cancelada" });
+}
+
 console.log("Presente");
 await db.doc("presentes/prTesteCorr").set({ de: U.bruno, para: U.ana, tipo: "corrida", valor: 30, status: "aceito", criadoEm: Timestamp.now() });
 r = await ana("criar", P({ modalidade: "corrida_moto", pacote: null, valor: 50, presenteId: "prTesteCorr" }));

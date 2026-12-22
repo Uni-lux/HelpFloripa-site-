@@ -7,14 +7,14 @@
 // Links diretos: pagina.html?negocio=ID  ·  imoveis.html?anuncio=ID
 // =====================================================
 
-import { confirmarHF } from "./confirmar.js?v=7";
+import { confirmarHF } from "./confirmar.js?v=8";
 import { respostaDoPerfil } from "./servidor.js?v=8";
 import { relogioDe } from "./fuso.js?v=1";
 import { garantirConversa } from "./conversa-acesso.js?v=1";
 import { buscarNoServidor } from "./busca.js?v=1";
 import { fotoSegura, conferirEmail, emailPendente, mostrarAvisoEmail, MSG_EMAIL } from "./seguranca.js?v=8";
 import { estrelas, pintarEstrelas, lerResumo, lerResumos, abrirDetalhamento, media, avaliarNegocio } from "./avaliacoes.js?v=31";
-import { abrirQueixa } from "./queixas.js?v=32";
+import { abrirQueixa } from "./queixas.js?v=33";
 import { docComValidade, docsComValidade, docsPorIds, esquecer } from "./leituras.js?v=6";
 import { anelNegocio, esquecerFlashesNegocio } from "./flash-negocio.js?v=27";
 import { ligarPuxar } from "./puxar-atualizar.js?v=11";
@@ -1541,7 +1541,7 @@ export function abrirDetalhe(n, opcoes = {}) {
     // Golpe ou perfil falso não precisa de conversa: vai para a equipe analisar.
     const bD = el("button", "vd-denunciar", "Denunciar golpe ou perfil falso"); bD.type = "button";
     bD.addEventListener("click", async () => {
-      const { abrirDenuncia } = await import("./denuncias.js?v=8");
+      const { abrirDenuncia } = await import("./denuncias.js?v=9");
       abrirDenuncia({ fb: fbx, eu: euX, tipo: "negocio", alvoId: n.donoId, itemId: idNegocio(n), trecho: [n.nome, n.descricao].filter(Boolean).join(" · "), nomeAlvo: n.nome || "", podeBloquear: false });
     });
     conf.append(bA, bR, el("small", null, "Só avalia ou reclama quem conversou com o negócio pelo chat."), bD);

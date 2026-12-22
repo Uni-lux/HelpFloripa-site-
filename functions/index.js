@@ -13,7 +13,7 @@ import { defineSecret, defineString } from "firebase-functions/params";
 import { logger } from "firebase-functions";
 import { initializeApp } from "firebase-admin/app";
 import { getFirestore, FieldValue, Timestamp } from "firebase-admin/firestore";
-import { criarApi, conferirPedido, corpoPix, corpoCartao, confirmarPagamento, assinaturaOk, textoRecusa } from "./pagamentos.js";
+import { criarApi, pagar, ErroPagamento, confirmarPagamento, cancelarPixMp, assinaturaOk, segredoServe } from "./pagamentos.js";
 
 initializeApp();
 const db = getFirestore();
@@ -44,39 +44,15 @@ const enderecoAviso = () => (EMULADOR ? "" : `https://${REGIAO}-${process.env.GC
 
 export const pagarPlano = chamavel("pagarPlano", { region: REGIAO, secrets: [MP_ACCESS_TOKEN], maxInstances: 10 }, async (req) => {
   if (!req.auth) throw new HttpsError("unauthenticated", "Entre na sua conta para pagar.");
-  const { pedidoId, metodo, cartao, tentativa } = req.data || {};
+  const { pedidoId, metodo, cartao } = req.data || {};
   if (typeof pedidoId !== "string" || !/^[A-Za-z0-9]{1,40}$/.test(pedidoId)) throw new HttpsError("invalid-argument", "Pedido inválido.");
   if (!["pix", "cartao"].includes(metodo)) throw new HttpsError("invalid-argument", "Forma de pagamento inválida.");
-  const ref = db.collection("planos_pedidos").doc(pedidoId);
-  const s = await ref.get();
-  const p = s.exists ? s.data() : null;
-  const erro = conferirPedido(p, req.auth.uid);
-  if (erro) throw new HttpsError("failed-precondition", erro);
-  if (p.status === "pago") return { status: "approved", jaPago: true };
-  const email = req.auth.token.email || p.email;
-  if (!email) throw new HttpsError("failed-precondition", "Sua conta precisa de um e-mail para pagar.");
-  const mp = api();
   try {
-    if (metodo === "pix") {
-      const atual = p.mpPix;
-      if (atual?.qr && (atual.expira?.toMillis?.() || 0) > Date.now() + 10 * 60e3) return { status: "pending", qr: atual.qr, expira: atual.expira.toMillis() };
-      const corpo = corpoPix(pedidoId, p, email, enderecoAviso());
-      const pg = await mp("/v1/payments", { metodo: "POST", corpo, chave: `pix-${pedidoId}-${Date.now()}` });
-      const qr = pg?.point_of_interaction?.transaction_data?.qr_code;
-      if (!qr) throw new Error("O Mercado Pago não devolveu o QR Code.");
-      const expira = Date.parse(pg.date_of_expiration || corpo.date_of_expiration) || Date.now() + 864e5;
-      await ref.update({ mpPix: { id: String(pg.id), qr, expira: new Date(expira) }, mp: { id: String(pg.id), status: String(pg.status || ""), detalhe: String(pg.status_detail || ""), meio: "pix", em: FieldValue.serverTimestamp() } });
-      return { status: "pending", qr, expira };
-    }
-    const corpo = corpoCartao(pedidoId, p, cartao, email, enderecoAviso());
-    if (!corpo) throw new HttpsError("invalid-argument", "Dados do cartão incompletos. Preencha de novo.");
-    const chave = `cartao-${pedidoId}-${String(tentativa || "").replace(/[^A-Za-z0-9]/g, "").slice(0, 30) || Date.now()}`;
-    const pg = await mp("/v1/payments", { metodo: "POST", corpo, chave });
-    const r = await confirmarPagamento(db, pg);
-    logger.info("Cartão", { pedidoId, pagamento: pg.id, status: pg.status, detalhe: pg.status_detail, r });
-    return { status: pg.status, detalhe: pg.status_detail, ...(pg.status === "rejected" ? { motivo: textoRecusa(pg.status_detail) } : {}) };
+    const { r, pagamento, ...resp } = await pagar({ db, mp: api(), pedidoId, uid: req.auth.uid, email: req.auth.token.email, metodo, cartao, notificacao: enderecoAviso() });
+    if (metodo === "cartao") logger.info("Cartão", { pedidoId, pagamento, status: resp.status, detalhe: resp.detalhe, r });
+    return resp;
   } catch (e) {
-    if (e instanceof HttpsError) throw e;
+    if (e instanceof ErroPagamento) throw new HttpsError(e.codigo, e.message);
     logger.error("Mercado Pago", { pedidoId, metodo, erro: e.message, status: e.status, mp: e.mp });
     throw new HttpsError("unavailable", "Não foi possível falar com o Mercado Pago agora. Tente de novo em instantes.");
   }
@@ -88,6 +64,11 @@ export const webhookMercadoPago = onRequest({ region: REGIAO, secrets: [MP_ACCES
   const dataId = String(req.query["data.id"] || req.body?.data?.id || "");
   if (tipo !== "payment" || !/^[0-9A-Za-z]{1,40}$/.test(dataId)) { res.status(200).send("ignorado"); return; }
   const segredo = MP_WEBHOOK_SECRET.value();
+  if (!segredoServe(segredo)) {
+    // Sem o segredo de verdade não dá para saber quem mandou: não aceita (503 = o Mercado Pago tenta de novo depois).
+    logger.error("MP_WEBHOOK_SECRET não configurado: avisos do Mercado Pago recusados (_regras/PAGAMENTO-LEIA-ME.md)");
+    res.status(503).send("não configurado"); return;
+  }
   if (!assinaturaOk({ assinatura: req.get("x-signature"), requestId: req.get("x-request-id"), dataId, segredo })) {
     logger.warn("Aviso com assinatura inválida", { dataId });
     res.status(401).send("assinatura inválida"); return;
@@ -96,6 +77,12 @@ export const webhookMercadoPago = onRequest({ region: REGIAO, secrets: [MP_ACCES
     // Nunca confia no corpo do aviso: busca o pagamento na API com o Access Token.
     const pg = await api()(`/v1/payments/${encodeURIComponent(dataId)}`);
     const r = await confirmarPagamento(db, pg);
+    if (["pago-em-dobro", "pedido-encerrado", "valor-diferente", "negociacao-mudou", "estornado"].includes(r)) logger.error("Pagamento para conferir no painel (Planos → A resolver)", { dataId, pedido: pg.external_reference, r });
+    // Pagou de um jeito e o QR Code do outro ainda valia: cancela para ninguém pagar duas vezes.
+    if (r === "ativado") {
+      const ped = (await db.collection("planos_pedidos").doc(String(pg.external_reference)).get()).data();
+      if (ped?.mpPix?.id && ped.mpPix.id !== String(pg.id)) await cancelarPixMp(api(), ped);
+    }
     logger.info("Aviso do Mercado Pago", { dataId, status: pg.status, pedido: pg.external_reference, r });
     res.status(200).json({ ok: true, r });
   } catch (e) {
@@ -700,8 +687,8 @@ export const roubos = chamavel("roubos", { region: REGIAO, maxInstances: 20, con
 // As regras de planos_pedidos, planos_negociacoes e planos ficam só de leitura.
 // =====================================================
 import { acaoPlanos } from "./planos.js";
-export const planos = chamavel("planos", { region: REGIAO, maxInstances: 10, concurrency: 40, memory: "512MiB" }, async (req) => {
-  try { return await acaoPlanos(db, req.auth, req.data); }
+export const planos = chamavel("planos", { region: REGIAO, secrets: [MP_ACCESS_TOKEN], maxInstances: 10, concurrency: 40, memory: "512MiB" }, async (req) => {
+  try { return await acaoPlanos(db, req.auth, req.data, { cancelarPix: (p) => cancelarPixMp(api(), p) }); }
   catch (e) { if (e instanceof HttpsError) throw e; logger.error("planos", req.data?.acao, e?.message || e); throw new HttpsError("internal", "Não foi possível agora. Tente de novo."); }
 });
 
@@ -855,7 +842,7 @@ import { anotarFalha, verFalhas } from "./appcheck-falhas.js";
 export const appCheckFalha = onCall({ region: REGIAO, maxInstances: 2, concurrency: 40 }, async (req) => {
   try {
     if (req.data?.acao === "ver") return await verFalhas(db, req.auth);
-    return await anotarFalha(db, FieldValue, req.auth, req.data);
+    return await anotarFalha(db, FieldValue, req.auth, req.data, ipDe(req.rawRequest));
   } catch (e) { if (e instanceof HttpsError) throw e; logger.error("appCheckFalha", e?.message || e); throw new HttpsError("internal", "Não foi possível agora."); }
 });
 
