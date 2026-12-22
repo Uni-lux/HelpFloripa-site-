@@ -76,7 +76,7 @@ public final class LigacaoNativa {
     // ---------- estado visível para a tela ----------
     enum Fase { CHAMANDO, TOCANDO, CONECTANDO, CONECTADA, RECONECTANDO, FIM }
     interface Ouvinte { void mudou(); }
-    interface Fim { void acabou(String status, long duracaoSeg); }
+    interface Fim { void acabou(String id, String status, long duracaoSeg); }
 
     private static LigacaoNativa atual;
     private static final Handler H = new Handler(Looper.getMainLooper());
@@ -536,11 +536,40 @@ public final class LigacaoNativa {
     }
 
     // ---------- som ----------
+    private Object foco; // AudioFocusRequest (Android 8+)
+    private android.media.AudioDeviceCallback aparelhos;
     private void audioLigacao(boolean ligar) {
         AudioManager am = ctx.getSystemService(AudioManager.class);
         if (am == null) return;
-        if (ligar) { audioModoAntes = am.getMode(); am.setMode(AudioManager.MODE_IN_COMMUNICATION); rotaDoSom(); }
+        if (ligar) {
+            audioModoAntes = am.getMode(); am.setMode(AudioManager.MODE_IN_COMMUNICATION);
+            // Pede o som só para a ligação: música e vídeos de outros apps param (antes tocavam junto com a ligação).
+            try {
+                if (Build.VERSION.SDK_INT >= 26) {
+                    android.media.AudioFocusRequest fr = new android.media.AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+                        .setAudioAttributes(new android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_VOICE_COMMUNICATION)
+                            .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build()).build();
+                    am.requestAudioFocus(fr); foco = fr;
+                } else am.requestAudioFocus(null, AudioManager.STREAM_VOICE_CALL, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT);
+            } catch (Exception ignored) {}
+            // Fone conectado ou tirado no meio da ligação: o som vai para ele (ou volta) sozinho.
+            if (Build.VERSION.SDK_INT >= 23) {
+                aparelhos = new android.media.AudioDeviceCallback() {
+                    @Override public void onAudioDevicesAdded(AudioDeviceInfo[] a) { for (AudioDeviceInfo d : a) if (externo(d.getType())) { alto = false; break; } rotaDoSom(); proximidade(); avisar(); }
+                    @Override public void onAudioDevicesRemoved(AudioDeviceInfo[] a) { rotaDoSom(); proximidade(); avisar(); }
+                };
+                am.registerAudioDeviceCallback(aparelhos, H);
+            }
+            rotaDoSom();
+        }
         else {
+            try {
+                if (aparelhos != null && Build.VERSION.SDK_INT >= 23) am.unregisterAudioDeviceCallback(aparelhos);
+                aparelhos = null;
+                if (foco != null && Build.VERSION.SDK_INT >= 26) am.abandonAudioFocusRequest((android.media.AudioFocusRequest) foco);
+                else am.abandonAudioFocus(null);
+                foco = null;
+            } catch (Exception ignored) {}
             try { if (Build.VERSION.SDK_INT >= 31) am.clearCommunicationDevice(); else { am.setSpeakerphoneOn(false); am.stopBluetoothSco(); am.setBluetoothScoOn(false); } } catch (Exception ignored) {}
             am.setMode(audioModoAntes == AudioManager.MODE_IN_COMMUNICATION ? AudioManager.MODE_NORMAL : audioModoAntes);
         }
@@ -565,10 +594,24 @@ public final class LigacaoNativa {
                 if (esc != null && (esc.getType() == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER)) saida = "alto";
                 else if (esc != null && esc.getType() == AudioDeviceInfo.TYPE_BUILTIN_EARPIECE) saida = "fone";
             } else {
-                am.setSpeakerphoneOn(alto);
-                saida = alto ? "alto" : "fone";
+                // Android 11 ou mais antigo: Bluetooth pelo SCO; fone com fio o sistema já usa sozinho.
+                boolean bt = false, fio = false;
+                if (Build.VERSION.SDK_INT >= 23) for (AudioDeviceInfo d : am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {
+                    if (d.getType() == AudioDeviceInfo.TYPE_BLUETOOTH_SCO) bt = true;
+                    if (d.getType() == AudioDeviceInfo.TYPE_WIRED_HEADSET || d.getType() == AudioDeviceInfo.TYPE_WIRED_HEADPHONES || d.getType() == AudioDeviceInfo.TYPE_USB_HEADSET) fio = true;
+                }
+                if (!alto && bt) { am.setSpeakerphoneOn(false); am.startBluetoothSco(); am.setBluetoothScoOn(true); saida = "bluetooth"; }
+                else {
+                    if (am.isBluetoothScoOn()) { am.setBluetoothScoOn(false); am.stopBluetoothSco(); }
+                    am.setSpeakerphoneOn(alto);
+                    saida = alto ? "alto" : fio ? "fio" : "fone";
+                }
             }
         } catch (Exception e) { Log.w(TAG, "som", e); }
+    }
+    private static boolean externo(int t) {
+        return t == AudioDeviceInfo.TYPE_BLUETOOTH_SCO || t == AudioDeviceInfo.TYPE_WIRED_HEADSET || t == AudioDeviceInfo.TYPE_WIRED_HEADPHONES
+            || t == AudioDeviceInfo.TYPE_USB_HEADSET || t == 26;
     }
     /** Pelo telefone e sem câmera: a tela apaga encostada no rosto. */
     private void proximidade() {
@@ -637,7 +680,7 @@ public final class LigacaoNativa {
         avisar();
         if (atual == this) atual = null;
         Fim f = aoFim; aoFim = null;
-        if (f != null) f.acabou("erro".equals(status) ? "erro" : status, duracao);
+        if (f != null) f.acabou(id, "erro".equals(status) ? "erro" : status, duracao);
         // Reserva: o motor do celular falhou ao atender (antes de gravar "aceita") e a ligação ainda toca — o site atende
         // (ligacao.html), como antes das ligações nativas. A pessoa não perde a ligação.
         if (!quemLiga && "erro".equals(status) && !gravar) {

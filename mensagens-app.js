@@ -19,7 +19,7 @@ ligarDeslizarFlash(); // deslizar para o lado na lista de conversas troca de aba
 import { conferirEmail, emailPendente, MSG_EMAIL, midiaSegura, mostrarAvisoEmail } from "./seguranca.js?v=8";
 import { confirmarHF } from "./confirmar.js?v=7";
 import { relogioDe, ufDe } from "./fuso.js?v=1";
-import { textoChamada, descreverChamada, duracaoTexto, aquecerLigacao } from "./chamadas.js?v=25";
+import { textoChamada, descreverChamada, duracaoTexto, aquecerLigacao } from "./chamadas.js?v=26";
 import { avaliarNegocio, avaliarCliente, estrelas, whatsAvaliacao, TIPOS_NEGOCIO, lerResumos, media, notaTexto } from "./avaliacoes.js?v=31";
 import { buscarPessoas } from "./pessoas.js?v=8";
 import { docComValidade, docsComValidade, docsPorIds } from "./leituras.js?v=6";
@@ -4717,11 +4717,20 @@ async function fazerLigacao(modo) {
   if (!ativa?.outroId) return;
   if (bloqueios.meus.has(ativa.outroId) || bloqueios.deles?.has?.(ativa.outroId)) { toast("Não é possível ligar para esta pessoa."); return; }
   const conv = ativa.id;
-  const { ligar } = await import("./chamadas.js?v=25");
+  const { ligar } = await import("./chamadas.js?v=26");
   const r = await ligar({ para: ativa.outroId, nome: ativa.nome, foto: ativa.foto, conv, tipo: modo });
   if (r.status === "erro") { toast(r.erro); return; }
-  try { await publicarMensagem(conv, { remetenteId: eu.uid, texto: "", criadoEm: fb.serverTimestamp(), tipoArquivo: "cartao", cartao: { tipo: "chamada", modo, resultado: r.status, duracao: r.duracaoSeg || 0 } }); }
-  catch (e) { console.warn("[Chamada] cartão", e); }
+  try {
+    await publicarMensagem(conv, { remetenteId: eu.uid, texto: "", criadoEm: fb.serverTimestamp(), tipoArquivo: "cartao", cartao: { tipo: "chamada", modo, resultado: r.status, duracao: r.duracaoSeg || 0 } });
+    if (r.idNativa) (await import("./chamadas.js?v=26")).nativaCartaoFeito(r.idNativa);
+  } catch (e) { console.warn("[Chamada] cartão", e); }
+}
+// Ligação feita pelo app que terminou com outra página aberta: o cartão que faltou entra agora.
+async function cartoesDeLigacoesNativas() {
+  if (window.top !== window && !window.__hfShell && !window.parent?.__hfShell) return;
+  const { cartoesPendentesNativa } = await import("./chamadas.js?v=26");
+  await cartoesPendentesNativa(eu?.uid, (p) => publicarMensagem(p.conv, { remetenteId: eu.uid, texto: "", criadoEm: fb.serverTimestamp(), tipoArquivo: "cartao",
+    cartao: { tipo: "chamada", modo: p.modo === "video" ? "video" : "audio", resultado: String(p.status || "encerrada"), duracao: Number(p.duracaoSeg) || 0 } }));
 }
 $("btnLigar").addEventListener("click", () => fazerLigacao("audio"));
 $("btnVideo").addEventListener("click", () => fazerLigacao("video"));
@@ -5949,6 +5958,8 @@ async function iniciar() {
     ligarPuxarConversas();
     ouvirItensEquipe(fb, fb.db, eu.uid, pintarFaixaSuporte);
     setTimeout(completarAtendimento, 4000);
+    setTimeout(() => cartoesDeLigacoesNativas().catch(() => {}), 6000);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(() => cartoesDeLigacoesNativas().catch(() => {}), 2000); });
     carregarNotasClientes(); // etiquetas dos clientes (para quem tem negócio)
     $("carregandoApp").hidden = true;
 
