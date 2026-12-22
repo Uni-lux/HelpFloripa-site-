@@ -33,7 +33,7 @@ import { registrarGosto, PESO } from "./gosto.js?v=2";
 import { confirmarHF } from "./confirmar.js?v=12";
 import { seletorDuracao, fimEscolhido, fimDaEnquete, encerrada, faltaTexto, dataCurta, resumoResultado, guardarInfoEnquete, enquetesEncerradas, textoEnqueteFim, linhaChave, MAX_PUB_MIN, lerContasEnquete, resultadoFinal, sortearFatia, pedacoDaEnquete } from "./enquetes.js?v=7";
 import { definirLeitor, proteger, ehProtegido } from "./protecao.js?v=4";
-import "./sem-menu-imagem.js?v=7"; // segurar a foto não abre o menu de baixar/compartilhar
+import "./sem-menu-imagem.js?v=8"; // segurar a foto não abre o menu de baixar/compartilhar
 import "./fotos-suaves.js?v=1"; // fotos entram suaves
 import { formatarTexto, organizarHashtags, hashtagsDe, limparTitulo, partesDoTexto, MAX_TITULO, MAX_TAGS, MAX_TAG_LEN } from "./texto-pub.js?v=3";
 import { modelosDe, layoutDe, desenhoModelo, abrirVisorFotos } from "./pub-modelos.js?v=1";
@@ -1715,7 +1715,7 @@ export async function verRespostasCaixa(item, alvo, aoMudar) {
       acao("chat", "Responder", () => responderNoChat(r.uid, cartaoRespostaCaixa(item.caixa, r, alvo)));
     }
     // Pôr a resposta no seu flash (como no Instagram): pergunta + resposta, sem o nome de quem respondeu.
-    acao("raio", "No flash", () => import("./stories.js?v=186").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
+    acao("raio", "No flash", () => import("./stories.js?v=187").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
     acao("lixo", "Apagar", async () => {
       if (!(await confirmarHF({ titulo: "Apagar esta resposta?", texto: "Ela some da sua caixa de perguntas.", ok: "Apagar", icone: "lixo" }))) return;
       try { await fb.deleteDoc(fb.doc(fb.db, "caixa_respostas", r.id)); todas = todas.filter((x) => x.id !== r.id); pintarNums(); pintarLista(); aoMudar?.(); } catch (e) { toast("Não foi possível apagar: " + erroAmigavel(e)); }
@@ -2545,7 +2545,7 @@ export const linkPublicacao = (post) => `${location.origin}${location.pathname.r
 // Compartilhar: no seu flash (como no Instagram), pelo Mensagens ou o link (outros apps).
 export async function compartilharPublicacao(post) {
   abrirOpcoes("Compartilhar", [
-    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", sub: "Com o crédito e o link para a publicação", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=186").then((m) => m.compartilharNoFlash(post)); } },
+    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", sub: "Com o crédito e o link para a publicação", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=187").then((m) => m.compartilharNoFlash(post)); } },
     { rotulo: "Enviar pelo Mensagens", sub: "Para quem você conversa ou segue", icone: "enviar", fn: () => enviarParaAmigos(post) },
     { rotulo: "Compartilhar link", sub: "WhatsApp, Instagram e outros apps", icone: "compartilhar", fn: () => compartilharLink(post) }
   ]);
@@ -3600,16 +3600,23 @@ function ligarCompositor() {
   $("pubLocal").addEventListener("click", () => escolherLocal());
   $("pubRascunhos").addEventListener("click", abrirRascunhos);
   $("pubSalvarRascunho").addEventListener("click", salvarRascunho);
+  // Quantas fotos ainda cabem (o seletor do app do Android usa para limitar; app-nativo.js).
+  const vagasFotoPub = () => {
+    const tem = pubMidia?.tipo === "image" && !trocandoImagem ? pubMidia.fotos.length : 0;
+    return Math.max(1, (pubTipo === "texto" && !tem ? 1 : maxFotosPub()) - tem);
+  };
+  $("pubArquivoFoto").addEventListener("click", () => { $("pubArquivoFoto").dataset.max = vagasFotoPub(); });
+  // Desistiu de "Trocar imagem": a próxima foto não é mais uma troca.
+  $("pubArquivoFoto").addEventListener("cancel", () => { trocandoImagem = false; });
   let preparandoFoto = 0, preparandoDesde = 0; // com prazo: se o editor sumir sem responder, Publicar não fica travado
   $("pubArquivoFoto").addEventListener("change", async () => {
     let arquivos = [...($("pubArquivoFoto").files || [])];
     $("pubArquivoFoto").value = "";
     if (!arquivos.length) return;
     // Várias de uma vez (como no Instagram): cada uma passa pelo enquadramento; o que passa do limite fica de fora.
-    const tem = pubMidia?.tipo === "image" && !trocandoImagem ? pubMidia.fotos.length : 0;
-    const cabe = Math.max(1, (pubTipo === "texto" && !tem ? 1 : maxFotosPub()) - tem);
+    const cabe = vagasFotoPub();
     if (arquivos.length > cabe && pubTipo !== "texto") { toast(`Você escolheu ${arquivos.length}: ${cabe === 1 ? "entra 1" : `entram ${cabe}`} (até ${maxFotosPub()} fotos por publicação).`); }
-    arquivos = arquivos.slice(0, pubTipo === "texto" && !tem ? 1 : cabe);
+    arquivos = arquivos.slice(0, cabe);
     // Enquanto a foto é enquadrada e comprimida, Publicar espera (antes saía o texto sem a foto).
     preparandoFoto++; preparandoDesde = Date.now();
     try { for (const a of arquivos) await prepararFotoPub(a); } finally { preparandoFoto = Math.max(0, preparandoFoto - 1); }

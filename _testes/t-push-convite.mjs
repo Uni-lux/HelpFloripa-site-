@@ -3,7 +3,7 @@
 // Uso: node t-push-convite.mjs (emulador + seed.mjs antes)
 import { navegador, entrar, BASE } from "./nav.mjs";
 const ok = (c, t) => { console.log(c ? "  ✔" : "  ✘", t); if (!c) process.exitCode = 1; };
-const A = await navegador({ mobile: true });
+const A = await navegador({ convite: true, mobile: true });
 await A.ctx.addInitScript(() => { try { localStorage.setItem("hf-push-teste", "1"); localStorage.setItem("hf-push-convite-teste", "1"); } catch {} });
 const p = await entrar(A.ctx, "ana");
 await p.evaluate(() => { for (const k of Object.keys(localStorage)) if (/^hf-push-(convite|token|renovado)/.test(k)) localStorage.removeItem(k); sessionStorage.clear(); });
@@ -24,7 +24,7 @@ await p.goto(BASE + "feed.html");
 await p.waitForTimeout(8000);
 ok(!(await p.$("#hfPushConvite")), "com as notificações ligadas não pergunta de novo");
 // "Agora não": outra conta, sem permissão
-const B = await navegador({ mobile: true });
+const B = await navegador({ convite: true, mobile: true });
 await B.ctx.addInitScript(() => { try { localStorage.setItem("hf-push-teste", "1"); localStorage.setItem("hf-push-convite-teste", "1"); } catch {} });
 const q = await entrar(B.ctx, "bruno", "index.html");
 const c2 = await q.waitForSelector("#hfPushConvite.on", { timeout: 15000 }).catch(() => null);

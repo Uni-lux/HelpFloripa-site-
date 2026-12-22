@@ -31,7 +31,7 @@ const limpar = async () => {
 
 console.log("Convite ao entrar (Android 14 sem a permissão)");
 await limpar();
-let { browser, ctx } = await navegador({ mobile: true });
+let { browser, ctx } = await navegador({ convite: true, mobile: true });
 await ctx.addInitScript(plugin);
 let p = await entrar(ctx, "ana", "index.html");
 const erros = []; p.on("pageerror", (x) => erros.push(x.message));
@@ -60,7 +60,7 @@ for (const [nome, prep, espera] of [
   ["passaram 3 dias: pergunta de novo", (u) => localStorage.setItem("hf-telacheia-convite-" + u, JSON.stringify({ n: 1, em: Date.now() - 4 * 864e5 })), true]
 ]) {
   await limpar();
-  ({ browser, ctx } = await navegador({ mobile: true }));
+  ({ browser, ctx } = await navegador({ convite: true, mobile: true }));
   await ctx.addInitScript(plugin);
   await ctx.addInitScript({ content: `(${prep.toString()})(${JSON.stringify(U.ana)})` });
   p = await entrar(ctx, "ana", "index.html");
@@ -72,7 +72,7 @@ for (const [nome, prep, espera] of [
 
 console.log("Configurações");
 await limpar();
-({ browser, ctx } = await navegador({ mobile: true }));
+({ browser, ctx } = await navegador({ convite: true, mobile: true }));
 await ctx.addInitScript(plugin);
 await ctx.addInitScript({ content: `localStorage.setItem("hf-telacheia-convite-${U.ana}", JSON.stringify({ n: 3, em: 0 }))` });
 p = await entrar(ctx, "ana", "configuracoes.html");
@@ -84,7 +84,7 @@ ok(await p.evaluate(() => sessionStorage.getItem("abriuAjuste")) === "1", "tocar
 await p.evaluate(() => { sessionStorage.setItem("tela", "1"); document.dispatchEvent(new Event("visibilitychange")); }); await p.waitForTimeout(600);
 ok(!(await p.isVisible("#pushTelaCheia")), "voltou com a permissão: o aviso some");
 await browser.close();
-({ browser, ctx } = await navegador({ mobile: true }));
+({ browser, ctx } = await navegador({ convite: true, mobile: true }));
 p = await entrar(ctx, "ana", "configuracoes.html");
 await p.waitForSelector("#cfgNotifNavegador", { timeout: 20000 }); await p.waitForTimeout(1200);
 await p.tap("#cfgNotifNavegador"); await p.waitForTimeout(600);

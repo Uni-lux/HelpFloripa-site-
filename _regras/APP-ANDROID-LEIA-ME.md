@@ -111,6 +111,8 @@ As do app não precisam dela.
     acerta a cor dos ícones (escuros no tema claro).
   - Voltar do Android: volta no site (janela aberta, aba, página); na 1ª página o app vai para o fundo, sem fechar
     (`ligarVoltar`). Antes o 1º voltar FECHAVA o app.
+  - Escolher fotos e vídeos: abre o seletor de fotos do próprio celular, sem pedir permissão, e já limita quantas cabem
+    (campos que aceitam PDF continuam no gerenciador de arquivos).
   - Baixar arquivos (planilhas, "Baixar meus dados", QR, "Salvar foto", notas): vão para Downloads/Galeria, pasta
     "Help Floripa". Compartilhar abre o "Compartilhar" do Android (plugin `HFApp` + `app-nativo.js`).
   - Letra: acompanha o "Tamanho da fonte" do Android só até 110% (acima disso as telas quebravam).

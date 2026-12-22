@@ -15,7 +15,7 @@ import {
   fotosDoPost, urlSegura, lerResumosEstrelas, escolherLocal as escolherLugar, CORES_FIG, temaFig, comMencoes, uidsMencionados,
   responderNoChat, cartaoRespostaCaixa, fecharFolha, ajudaPublico, votosDaEnquete
 , proteger, ehProtegido
-} from "./rede.js?v=215";
+} from "./rede.js?v=216";
 import { FILTROS, semFiltro, aplicarFiltro, imagemFiltrada, FiltroGL } from "./filtros-foto.js?v=3";
 import { lerPlano, nivelPlano } from "./planos-base.js?v=17";
 import { combinaPublico, leitorDe, temPublico, resumoPublico, publicoParaGravar } from "./publico-alvo.js?v=1";
@@ -1666,7 +1666,7 @@ function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTex
   // abre "Escolha N fotos" com as marcadas (já vêm as primeiras escolhidas, na ordem de toque, com o número).
   function pedirFotos(max, aoEscolher) {
     if (max < 1) return;
-    const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*"; inp.multiple = max > 1;
+    const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*"; inp.multiple = max > 1; inp.dataset.max = max;
     inp.addEventListener("change", async () => {
       let arqs = [...(inp.files || [])].filter((f) => f.type.startsWith("image/"));
       if (!arqs.length) return;
@@ -3055,6 +3055,8 @@ function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTex
   function escolherArquivo(camera, mais = false) {
     const inp = document.createElement("input"); inp.type = "file"; inp.accept = mais ? "image/*" : comStorage() ? "image/*,video/*" : "image/*";
     if (camera) inp.setAttribute("capture", "environment"); else if (!repost && !post && !imagem) inp.multiple = true;
+    // Quantas ainda cabem: o seletor do app do Android já limita ali (app-nativo.js).
+    inp.dataset.max = Math.max(1, MAX_LOTE - (mais && foto ? Math.max(1, lote.length) : 0));
     inp.addEventListener("change", () => {
       const arqs = [...(inp.files || [])];
       if (arqs.length > 1 || mais) usarVarias(arqs, mais); else usarArquivo(arqs[0]);

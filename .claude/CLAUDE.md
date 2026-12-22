@@ -4280,11 +4280,22 @@ chat da equipe).
   cartão no chat: quem chama `ligar()` precisa ignorar "cruzada") e atende sozinho a que vale. Liguei por voz e a que vale é de vídeo =
   toca, sem ligar a câmera sozinha. Outro lado com a versão antiga (responde "ocupada") = a dele toca aqui depois. Teste
   `t-ligacao-cruzada.mjs`. A parte do app não foi testada num celular.
-- **ONDE PARAMOS (22/12/2026, leia primeiro):** PRs até o #340 mesclados; o da ligação cruzada (acima) espera ele mesclar e testar com o APK
-  novo. **Próximos itens nativos, um PR cada e varredura depois:** 1) escolher foto e vídeo pelo seletor nativo do celular; 2) receber
-  "Compartilhar" de outros apps (fotos/links → Diário ou Mensagens); 3) gravar áudio do chat sem cortar quando a tela apaga. **Depende
-  dele:** segredos do TURN (`TURN_LIGADO`), registrar o app no App Check quando estiver na Play (`APP_CHECK_APP`), declarações dos
-  serviços phoneCall/microfone/câmera no Play Console e o teste no celular. As notas de 20/12 abaixo são mais antigas.
+- **Seletor de fotos do Android no app (22/12/2026, PR depois do #341, sem regra nem função nova; APK novo + site):** 1º item nativo da
+  lista. `EscolhaMidia.java` (MainActivity `onShowFileChooser`): campo do site que aceita SÓ foto e/ou vídeo abre o seletor de fotos do
+  Android (PickVisualMedia, sem permissão nenhuma; várias = com o número da ordem), com o limite certo; o que aceita PDF/documento, os
+  marcados com `data-arquivos` (importar figurinha: os .webp do WhatsApp não aparecem na galeria) e a câmera seguem como antes. O campo
+  não diz ao app quantas cabem: a página avisa ANTES por `HFNativo.escolha(quantas, arquivos)` (app-nativo.js, no clique do campo; vale
+  para uma escolha só) lendo **`data-max`**: campo novo com `multiple` deve pôr `dataset.max` antes do `click()` (Diário `vagasFotoPub`,
+  Flash, Comunidade já põem). Celular antigo: módulo do Google Play (manifest ModuleDependencies) ou os arquivos. As fotos tiradas pela
+  câmera do sistema saem da pasta do app depois de 1 dia. Junto: desistir de "Trocar imagem" no Texto fazia a próxima foto trocar a
+  anterior (evento `cancel`). `androidx.activity` declarada no build.gradle (sem isso compila contra uma versão velha). Testes
+  `t-escolha-midia.mjs` (partes diario | flash | chat | antigo | navegador, dá para rodar juntas) e `EscolhaMidiaTest.java`
+  (`./gradlew testDebugUnitTest`). Não testado num celular.
+- **ONDE PARAMOS (22/12/2026, leia primeiro):** PRs até o #341 mesclados; o do seletor de fotos (acima) espera ele mesclar e testar com o
+  APK novo. **Próximos itens nativos, um PR cada e varredura depois:** 1) receber "Compartilhar" de outros apps (fotos/links → Diário ou
+  Mensagens); 2) gravar áudio do chat sem cortar quando a tela apaga. **Depende dele:** segredos do TURN (`TURN_LIGADO`), registrar o app
+  no App Check quando estiver na Play (`APP_CHECK_APP`), declarações dos serviços phoneCall/microfone/câmera no Play Console e o teste no
+  celular (ainda sem resultado das ligações dos PRs #339 a #341). As notas de 20/12 abaixo são mais antigas.
 **PARA O PRÓXIMO CHAT (20/12/2026, fim do chat):** PR #315 (teclado, "lida" verde, gravação de áudio) mesclado; PR #316
 (login "Help Floripa" + links para os atalhos do Google) aberto. **Próximo (uma coisa de cada vez, pedido dele): aba Chamadas**
 (mensagens-app.js). Causas: `renderizarChamadas` grava `gravarCfgCham({ visto: Date.now() })` a CADA desenho (tocar em

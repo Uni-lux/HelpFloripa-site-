@@ -10,7 +10,7 @@
 // Ligado pelo firebase.js, rede.js e categoria.js (uma vez só por página).
 // =====================================================
 import "./app-barras.js?v=1"; // app do Android: cor das barras do celular no tema do site (14/12/2026)
-import "./app-nativo.js?v=1"; // app do Android: baixar arquivos e o "Compartilhar" do Android (14/12/2026)
+import "./app-nativo.js?v=2"; // app do Android: baixar arquivos e o "Compartilhar" do Android (14/12/2026)
 const ALVOS = "img, picture, video, canvas, svg, [style*='background-image'], .avatar, .foto, .midia";
 if (!window.__hfSemMenuImagem) {
   window.__hfSemMenuImagem = true;
