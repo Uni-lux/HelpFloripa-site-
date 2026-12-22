@@ -77,7 +77,7 @@ await p.locator(`[data-desaparecido="${des.id}"]`).click(); await p.waitForTimeo
 ok(/terminal/.test(await p.locator(".ent-folha").last().textContent()), "a família vê a pista");
 // Regras da Comunidade na própria página
 await p.goto(BASE + "mural.html"); await p.waitForSelector("#muRegras", { timeout: 20000 });
-await p.locator("#muRegras").click(); await p.waitForTimeout(500);
+await p.waitForTimeout(2500); await p.locator("#muRegras").click(); await p.waitForTimeout(500);
 ok(/mural\.html/.test(p.url()) && await p.locator("#folhaRegras.aberta").count() === 1, "Regras abrem numa janela na própria Comunidade");
 ok(!erros.length, "sem erros: " + erros.join(" | "));
 process.exit(process.exitCode || 0);

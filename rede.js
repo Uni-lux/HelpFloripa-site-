@@ -8,10 +8,11 @@
 // - Nova publicação (foto ou texto).
 // - Barra inferior, avisos (notificações) e presença online.
 // =====================================================
+import { gravarNaRede } from "./gravar-rede.js?v=1";
 import { montarBarra, marcarBarra } from "./barra-rede.js?v=21";
 import { pedirLocalizacao, posicaoDe, rotuloPosicao } from "./perto.js?v=3";
 import { comRitmo } from "./ritmo.js?v=5";
-import { garantirConversa, idConversa, decidirSolicitacao, aceitaAoEscrever } from "./conversa-acesso.js?v=4";
+import { garantirConversa, idConversa, decidirSolicitacao, aceitaAoEscrever } from "./conversa-acesso.js?v=5";
 import { editarImagem, dataUrlParaBlob } from "./editor-imagem.js?v=7";
 import { conferirEmail, emailPendente, MSG_EMAIL, midiaSegura } from "./seguranca.js?v=8";
 import { ouvirReclamacoes, TEXTO_RECLAMACAO, linkReclamacao } from "./avisos-reclamacoes.js?v=18";
@@ -234,7 +235,7 @@ export function toast(texto, aoClicar) {
   setTimeout(() => t.remove(), 4500);
 }
 export function erroAmigavel(e) {
-  if (e?.code === "limite-diario" || (e?.servidor && e.message)) return e.message;
+  if (e?.code === "limite-diario" || e?.semRede || (e?.servidor && e.message)) return e.message;
   if (e?.code === "permission-denied") return emailPendente(eu) ? MSG_EMAIL : "Sem permissão para fazer isso.";
   if (e?.code === "unavailable" || /client is offline/i.test(String(e?.message || ""))) return "Sem internet. Isto aparece assim que a conexão voltar.";
   return e?.message && !e.code ? e.message : "Algo deu errado. Tente novamente.";
@@ -1635,6 +1636,7 @@ export function blocoCaixa(item, { tipo = "d", escura = false } = {}) {
     if (await precisaEmail()) return;
     env.disabled = true;
     try {
+      await gravarNaRede(async () => {
       const r = fb.doc(fb.collection(fb.db, "caixa_respostas"));
       const base = { alvo, tipo, itemId: item.id, autorId: item.autorId, texto, anonima: !!c.anonima, criadoEm: fb.serverTimestamp() };
       if (c.anonima) {
@@ -1646,6 +1648,7 @@ export function blocoCaixa(item, { tipo = "d", escura = false } = {}) {
         const foto = urlSegura(dados.fotoPerfil).startsWith("https://") ? dados.fotoPerfil : "";
         await fb.setDoc(r, { ...base, uid: eu.uid, nome: String(dados.nome || "Usuário").slice(0, 80), ...(foto ? { foto } : {}) });
       }
+      }, toast);
       campo.value = ""; ajustar();
       box.classList.add("enviada");
       nota.textContent = c.anonima ? "Resposta enviada sem o seu nome ✓ Pode mandar outra." : "Resposta enviada ✓ Pode mandar outra.";
@@ -1715,7 +1718,7 @@ export async function verRespostasCaixa(item, alvo, aoMudar) {
       acao("chat", "Responder", () => responderNoChat(r.uid, cartaoRespostaCaixa(item.caixa, r, alvo)));
     }
     // Pôr a resposta no seu flash (como no Instagram): pergunta + resposta, sem o nome de quem respondeu.
-    acao("raio", "No flash", () => import("./stories.js?v=198").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
+    acao("raio", "No flash", () => import("./stories.js?v=199").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
     acao("lixo", "Apagar", async () => {
       if (!(await confirmarHF({ titulo: "Apagar esta resposta?", texto: "Ela some da sua caixa de perguntas.", ok: "Apagar", icone: "lixo" }))) return;
       try { await fb.deleteDoc(fb.doc(fb.db, "caixa_respostas", r.id)); todas = todas.filter((x) => x.id !== r.id); pintarNums(); pintarLista(); aoMudar?.(); } catch (e) { toast("Não foi possível apagar: " + erroAmigavel(e)); }
@@ -2511,7 +2514,7 @@ export function montarComentarios(alvo, post, { aoMudar } = {}) {
       if (respondendo) { doc.respostaA = respondendo.id; doc.respostaAutorId = respondendo.autorId; }
       if (anexo?.midia) doc.midia = { ...anexo.midia };
       if (anexo?.enquete) doc.enquete = { ...anexo.enquete };
-      try { await comRitmo(fb, eu.uid, "com", (lote) => lote.set(fb.doc(fb.collection(fb.db, "comentarios")), doc)); }
+      try { await gravarNaRede(() => comRitmo(fb, eu.uid, "com", (lote) => lote.set(fb.doc(fb.collection(fb.db, "comentarios")), doc)), toast); }
       catch (e1) {
         if (e1?.code === "permission-denied" && anexo) { toast(anexo.enquete ? "Enquete no comentário começa a funcionar quando as regras novas forem publicadas." : "Foto, áudio e figurinha nos comentários começam a funcionar quando as regras novas forem publicadas."); return; }
         throw e1;
@@ -2545,7 +2548,7 @@ export const linkPublicacao = (post) => `${location.origin}${location.pathname.r
 // Compartilhar: no seu flash (como no Instagram), pelo Mensagens ou o link (outros apps).
 export async function compartilharPublicacao(post) {
   abrirOpcoes("Compartilhar", [
-    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", sub: "Com o crédito e o link para a publicação", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=198").then((m) => m.compartilharNoFlash(post)); } },
+    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", sub: "Com o crédito e o link para a publicação", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=199").then((m) => m.compartilharNoFlash(post)); } },
     { rotulo: "Enviar pelo Mensagens", sub: "Para quem você conversa ou segue", icone: "enviar", fn: () => enviarParaAmigos(post) },
     { rotulo: "Compartilhar link", sub: "WhatsApp, Instagram e outros apps", icone: "compartilhar", fn: () => compartilharLink(post) }
   ]);
@@ -2786,7 +2789,7 @@ export function comMencoes(alvo, texto, abrirPerfil = null) {
 
 // Denunciar um comentário (denuncias.js, carregado só quando precisa).
 async function abrirDenunciaComentario(c) {
-  const { abrirDenuncia } = await import("./denuncias.js?v=17");
+  const { abrirDenuncia } = await import("./denuncias.js?v=18");
   const p = await obterPerfil(c.autorId);
   abrirDenuncia({ fb, eu, tipo: "comentario", alvoId: c.autorId, itemId: c.id, trecho: c.texto || "", nomeAlvo: p.nome || c.nome || "",
     aoBloquear: () => bloquear(c.autorId, p.nome || c.nome) });
@@ -2819,7 +2822,7 @@ export function editarPublicacao(post, aoSalvar) {
     try {
       const campos = { texto, editadoEm: fb.serverTimestamp(), tags: tagsDoTexto(texto) };
       if (mudouTitulo) campos.titulo = titulo || fb.deleteField();
-      try { await fb.updateDoc(fb.doc(fb.db, "diario", post.id), campos); }
+      try { await gravarNaRede(() => fb.updateDoc(fb.doc(fb.db, "diario", post.id), campos), toast); }
       catch (e) {
         if (e?.code !== "permission-denied" || !mudouTitulo) throw e;
         // Regras do ar sem o título: grava o texto e avisa.
@@ -3410,7 +3413,7 @@ async function salvarRascunho() {
     const ref = pubRascunhoId ? fb.doc(fb.db, "rascunhos", eu.uid, "itens", pubRascunhoId) : fb.doc(fb.collection(fb.db, "rascunhos", eu.uid, "itens"));
     // O título vai junto no texto do rascunho (primeira linha) — sem campo novo nas regras.
     const titulo = limparTitulo($("pubTitulo").value);
-    await fb.setDoc(ref, { texto: (titulo ? `${titulo}\n\n${texto}` : texto).slice(0, 5000), fotos: cabem, atualizadoEm: fb.serverTimestamp() });
+    await gravarNaRede(() => fb.setDoc(ref, { texto: (titulo ? `${titulo}\n\n${texto}` : texto).slice(0, 5000), fotos: cabem, atualizadoEm: fb.serverTimestamp() }), toast);
     pubRascunhoId = ref.id;
     salvoComo = assinaturaForm(); esquecerAutomatico();
     toast("Rascunho salvo. Abra em Rascunhos (ícone de folha) quando quiser.");
@@ -3717,7 +3720,7 @@ function ligarCompositor() {
     }
     btn.disabled = true; btn.textContent = "Publicando...";
     try {
-      const r = await publicarDiario(ctx, feito, () => {});
+      const r = await gravarNaRede(() => publicarDiario(ctx, feito, () => {}), toast);
       esquecerAutomatico();
       btn.disabled = false;
       limparPublicacao();

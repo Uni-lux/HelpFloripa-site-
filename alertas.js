@@ -7,7 +7,8 @@
 // Perdidos (18/11/2026): a aba "pets" tem Pets | Pessoas (?quem=pessoas); desaparecidos/{id} com boletim e conferência.
 // Parâmetros: ?aba=sos|pets|roubos|veiculos, ?sos=novo|ID, ?pet=ID, ?achado=ID, ?ocorrencia=ID, ?consultar=X, #config.
 // =====================================================
-import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem, montarBarraRede } from "./rede.js?v=227";
+import { gravarNaRede } from "./gravar-rede.js?v=1";
+import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem, montarBarraRede } from "./rede.js?v=228";
 import { confirmarHF } from "./confirmar.js?v=17";
 import { minhaPosicao } from "./perto.js?v=3";
 import {
@@ -15,12 +16,12 @@ import {
   ESPECIES, CORES_PET, PORTES, PORTES_ESPECIE, nomePorte, STATUS_PET, rgPet, semelhanca, textoSemelhanca, AVISO_AUTOMATICO, MOSTRAR_A_PARTIR,
   distKm, geohash, vizinhos, RAIOS_ALERTA
 } from "./alertas-base.js?v=2";
-import { h, ic, botao, ms, dataCurta, avatar, lerGps, garantirConversa, irPara, abrirTela, avisarSom, semResposta, vazioRede } from "./entregas-comum.js?v=30";
+import { h, ic, botao, ms, dataCurta, avatar, lerGps, garantirConversa, irPara, abrirTela, avisarSom, semResposta, vazioRede } from "./entregas-comum.js?v=31";
 import { iconeEl, iconeSos, iconeEspecie } from "./icones-hf.js?v=4";
 import { cartaoOp, grupoOps } from "./cartoes-op.js?v=2";
-import { abrirCadastroPet } from "./pet-cadastro.js?v=15";
+import { abrirCadastroPet } from "./pet-cadastro.js?v=16";
 import { TIPOS_VEICULO, STATUS_VEICULO, MARCAS, CORES_VEICULO, normalizarPlaca, placaOk, placaMercosul, placaAntiga, formasPlaca, formatarPlaca, hashPlaca, imeiOk, semelhancaVeiculo, textoSemelhancaVeiculo, PARECIDO_A_PARTIR, nomeVeiculo } from "./veiculos-base.js?v=1";
-import { lerHelp, avisadosDe, textoHelp, textoTudoBem, blocoAvisarFora, numeroLigar, TIPOS_RAPIDO, abrirConfigHelp } from "./help-rede.js?v=13";
+import { lerHelp, avisadosDe, textoHelp, textoTudoBem, blocoAvisarFora, numeroLigar, TIPOS_RAPIDO, abrirConfigHelp } from "./help-rede.js?v=14";
 import { EM_BREVE } from "./em-breve.js?v=4";
 import { acaoRoubos, chamarFuncao } from "./funcoes.js?v=9";
 
@@ -800,7 +801,7 @@ async function marcarPerdido(p, fecharAntes) {
     if (!g) { ok.disabled = false; toast("Ative a localização para marcar onde ele sumiu."); return; }
     const local = { lat: Math.round(g.lat * 1e4) / 1e4, lng: Math.round(g.lng * 1e4) / 1e4, nome: nome.value.trim().slice(0, 120) };
     try {
-      await fb.updateDoc(fb.doc(fb.db, "pets", p.id), { status: "perdido", perdidoEm: fb.serverTimestamp(), perdidoLocal: local, geo4: geohash(g.lat, g.lng, 4), visivel: true, atualizadoEm: fb.serverTimestamp() });
+      await gravarNaRede(() => fb.updateDoc(fb.doc(fb.db, "pets", p.id), { status: "perdido", perdidoEm: fb.serverTimestamp(), perdidoLocal: local, geo4: geohash(g.lat, g.lng, 4), visivel: true, atualizadoEm: fb.serverTimestamp() }), toast);
       fechar(); fecharAntes?.(); toast("Aviso publicado. Procurando animais encontrados parecidos...");
       procurarAchados({ ...p, status: "perdido", perdidoEm: Date.now(), perdidoLocal: local, geo4: geohash(g.lat, g.lng, 4) }, true);
     } catch (e) { ok.disabled = false; toast("Não foi possível: " + erroAmigavel(e)); }
@@ -844,7 +845,7 @@ function achei() {
     const { onde, ...resto } = v;
     const local = { lat: Math.round(g.lat * 1e4) / 1e4, lng: Math.round(g.lng * 1e4) / 1e4, nome: onde || "" };
     try {
-      const ref = await fb.addDoc(fb.collection(fb.db, "pets_achados"), { ...resto, autorId: eu.uid, autorNome: String(dados.nome || "").slice(0, 80), local, geo4: geohash(g.lat, g.lng, 4), quando: fb.serverTimestamp(), status: "ativo", criadoEm: fb.serverTimestamp(), atualizadoEm: fb.serverTimestamp() });
+      const ref = await gravarNaRede(() => fb.addDoc(fb.collection(fb.db, "pets_achados"), { ...resto, autorId: eu.uid, autorNome: String(dados.nome || "").slice(0, 80), local, geo4: geohash(g.lat, g.lng, 4), quando: fb.serverTimestamp(), status: "ativo", criadoEm: fb.serverTimestamp(), atualizadoEm: fb.serverTimestamp() }), toast);
       toast("Publicado! Procurando o tutor...");
       procurarTutores({ id: ref.id, ...resto, local, geo4: geohash(g.lat, g.lng, 4), quando: Date.now() });
       return true;

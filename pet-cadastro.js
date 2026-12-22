@@ -3,6 +3,7 @@
 // nessa página") — o mesmo documento `pets/{id}` da página de alertas (mesmas regras, sem campo novo; `idade` já existia).
 // Sem dependências do rede.js: quem chama passa o fb, o uid, a conta e o toast.
 // =====================================================
+import { gravarNaRede } from "./gravar-rede.js?v=1";
 import { ESPECIES, CORES_PET, PORTES_ESPECIE, nomePorte, rgPet, normalizarId, geohash } from "./alertas-base.js?v=2";
 import { confirmarHF } from "./confirmar.js?v=17";
 import { iconeEl, iconeEspecie } from "./icones-hf.js?v=4";
@@ -329,13 +330,13 @@ export function abrirCadastroPet(op) {
     if (p?.perdidoEm) { doc.perdidoEm = p.perdidoEm; doc.perdidoLocal = p.perdidoLocal; }
     try {
       let id = p?.id;
-      if (p) await fb.setDoc(fb.doc(fb.db, "pets", p.id), { ...doc, criadoEm: p.criadoEm || fb.serverTimestamp() });
-      else id = (await fb.addDoc(fb.collection(fb.db, "pets"), { ...doc, criadoEm: fb.serverTimestamp() })).id;
+      if (p) await gravarNaRede(() => fb.setDoc(fb.doc(fb.db, "pets", p.id), { ...doc, criadoEm: p.criadoEm || fb.serverTimestamp() }), toast);
+      else id = (await gravarNaRede(() => fb.addDoc(fb.collection(fb.db, "pets"), { ...doc, criadoEm: fb.serverTimestamp() }), toast)).id;
       toast?.(p ? "Pet atualizado" : `RG criado: ${rgPet(id)}`);
       sair(); op.aoSalvar?.({ id, ...doc, criadoEm: p?.criadoEm || null });
     } catch (e) {
       salvar.disabled = false; salvar.textContent = p ? "Salvar alterações" : "Criar o RG do pet";
-      toast?.(e?.code === "permission-denied" ? "O RG do pet ainda está sendo liberado." : "Não foi possível salvar.");
+      toast?.(e?.semRede ? e.message : e?.code === "permission-denied" ? "O RG do pet ainda está sendo liberado." : "Não foi possível salvar.");
     }
   });
   pe.appendChild(salvar);

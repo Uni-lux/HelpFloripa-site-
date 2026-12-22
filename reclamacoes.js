@@ -124,6 +124,10 @@ function juntar(lista) {
 }
 
 // Página do Brasil (a 1ª ou as seguintes, a partir de onde parou).
+// Sem internet a busca vem vazia da cópia do aparelho: "não tem reclamações" só com a resposta do servidor (é o que a
+// pessoa consulta antes de contratar).
+const incertas = new Set(); // "" = Brasil; uid = a pessoa
+const semServidor = (s) => s.falhou || (!s.docs.length && !!s.metadata?.fromCache);
 async function paginaBrasil() {
   const col = fb.collection(fb.db, "avaliacoes"), qcol = fb.collection(fb.db, "queixas");
   const seguinte = !!(fimAval || fimQx);
@@ -147,8 +151,9 @@ async function paginaBrasil() {
       docsComValidade(fb, "recl-n2", fb.query(col, fb.where("tipo", "==", "negocio"), fb.where("nota", "==", 2), fb.limit(LIM)), V),
       docsComValidade(fb, "recl-qx", fb.query(qcol, ...qQx, fb.limit(LIM)), V).catch(() => ({ docs: [] }))
     ]);
-    av = { docs: [...n1.docs, ...n2.docs] }; qx = q;
+    av = { docs: [...n1.docs, ...n2.docs], incerto: semServidor(n1) && semServidor(n2) }; qx = q;
   }
+  if (!seguinte) { if (semServidor(av) || av.incerto) incertas.add(""); else incertas.delete(""); }
   if (ordenado) {
     fimAval = av.docs.length === LIM ? av.docs[av.docs.length - 1] : null;
     fimQx = qx.docs.length === LIM ? qx.docs[qx.docs.length - 1] : null;
@@ -162,13 +167,15 @@ async function daPessoa(uid) {
   if (!uid || pessoasLidas.has(uid)) return [];
   pessoasLidas.add(uid);
   const col = fb.collection(fb.db, "avaliacoes"), qcol = fb.collection(fb.db, "queixas");
-  const ler = (k, q) => docsComValidade(fb, `recl-${k}-${uid}`, q, V).catch(() => ({ docs: [] }));
+  const ler = (k, q) => docsComValidade(fb, `recl-${k}-${uid}`, q, V).catch(() => ({ docs: [], falhou: true }));
   const [ar, ae, qr, qe] = await Promise.all([
     ler("ar", fb.query(col, fb.where("alvoId", "==", uid), fb.where("nota", "in", [1, 2]), fb.limit(200))),
     ler("ae", fb.query(col, fb.where("autorId", "==", uid), fb.where("nota", "in", [1, 2]), fb.limit(200))),
     ler("qr", fb.query(qcol, fb.where("alvoId", "==", uid), fb.limit(200))),
     ler("qe", fb.query(qcol, fb.where("autorId", "==", uid), fb.limit(200)))
   ]);
+  // Alguma das quatro sem resposta: fica marcada e a próxima abertura lê de novo.
+  if ([ar, ae, qr, qe].some(semServidor)) { incertas.add(uid); pessoasLidas.delete(uid); } else incertas.delete(uid);
   return [...[...ar.docs, ...ae.docs].map(deAval).filter(baixa), ...[...qr.docs, ...qe.docs].map(deQueixa)];
 }
 
@@ -279,7 +286,7 @@ function pintarPainelPessoa() {
 }
 function pintarNumeros() {
   const g = numeros(todas.filter(noOnde));
-  $("nTotal").textContent = onde === "brasil" && totalSite != null ? Math.max(totalSite, g.total) : g.total;
+  $("nTotal").textContent = onde === "brasil" && totalSite != null ? Math.max(totalSite, g.total) : !g.total && incertas.has("") ? "–" : g.total;
   $("nTotalTx").textContent = onde === "brasil" ? "reclamações no Brasil" : `reclamações em ${onde === "estado" ? (localDoSite().uf || "") : rotuloOnde()}`;
   $("nNota").hidden = !(onde === "brasil" && totalSite > g.total);
   $("nNota").textContent = `Respondidas, aguardando e resolvidas contam as ${g.total} mais recentes.`;
@@ -524,6 +531,7 @@ async function escolherNegocio() {
       s.docs.forEach((d) => { const n = { id: d.id, ...d.data() }; negocios.set(d.id, n); if (n.nome && n.oculto !== true) negs.push(n); });
     }
     lista.replaceChildren();
+    if (semServidor(conv)) { lista.append(el("p", "lista-vazia", "Sem conexão: não deu para carregar os negócios com quem você conversou.")); return; }
     if (!negs.length) { lista.append(el("p", "lista-vazia", "Você ainda não conversou com nenhum negócio pelo chat. Abra o perfil do negócio e mande uma mensagem primeiro.")); return; }
     negs.forEach((n) => {
       const b = el("button", "rec-escolher-item"); b.type = "button";
@@ -548,6 +556,13 @@ function pintar() {
   if (!itens.length) {
     const v = el("div", "lista-vazia");
     let t = "Nada encontrado", d = "Tente outra situação, classe ou palavra.";
+    if (!base().length && incertas.has(pessoa || "")) {
+      t = "Não deu para carregar"; d = "Sem conexão agora. Não quer dizer que não há reclamações: confira de novo quando a internet voltar.";
+      const b = el("button", "botao sec mini"); b.type = "button"; b.textContent = "Tentar de novo"; b.addEventListener("click", () => { b.disabled = true; b.textContent = "Carregando..."; carregar().catch(() => {}).then(pintar); });
+      v.append(el("strong", null, t), d, document.createElement("br"), b); lista.appendChild(v);
+      $("maisRec").hidden = true; pintarOnde();
+      return;
+    }
     if (!base().length) {
       const nm = eh(pessoa) ? "você" : primeiro(dadosPessoa(pessoa).nome);
       if (!pessoa) { t = "Nenhuma reclamação por aqui"; d = "Ótimo sinal: ninguém reclamou nem deu nota 1 ou 2 até agora."; }

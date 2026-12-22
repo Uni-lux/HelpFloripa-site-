@@ -6,6 +6,7 @@
 // banido do programa (programa_banidos/{uid}_comunidade) e pode ter a conta suspensa.
 // Anúncio: comunidade/{id}. Link direto: comunidade.html?item=ID · ?novo=1 · ?meus=1
 // =====================================================
+import { gravarNaRede } from "./gravar-rede.js?v=1";
 import { valorBR } from "./valor-br.js?v=1"; // vírgula ou ponto nos centavos
 import { confirmarHF } from "./confirmar.js?v=17";
 import { temStorage, subirFoto } from "./armazenamento.js?v=2";
@@ -309,7 +310,7 @@ async function abrirItem(a) {
     den.append(icone("alerta"), document.createTextNode("Denunciar venda, golpe ou anúncio proibido"));
     den.addEventListener("click", async () => {
       if (!eu) { location.href = "login.html"; return; }
-      const { abrirDenuncia } = await import("./denuncias.js?v=17");
+      const { abrirDenuncia } = await import("./denuncias.js?v=18");
       abrirDenuncia({ fb, eu, tipo: "comunidade", alvoId: a.donoId, itemId: a.id, trecho: [a.titulo, a.descricao].filter(Boolean).join(" · "), nomeAlvo: a.titulo, podeBloquear: false });
     });
     acoes.appendChild(den);
@@ -518,10 +519,10 @@ function abrirForm(a = null, catInicial = "doacao") {
       // Distância: pelo centro da cidade (o anúncio não guarda endereço, só bairro e cidade).
       if (a) {
         // Campos que deixaram de valer (trocou de categoria não pode; mas limpa o que sobrou).
-        await fb.setDoc(fb.doc(fb.db, "comunidade", a.id), { ...dados, criadoEm: a.criadoEm }, { merge: false });
+        await gravarNaRede(() => fb.setDoc(fb.doc(fb.db, "comunidade", a.id), { ...dados, criadoEm: a.criadoEm }, { merge: false }), toast);
         Object.assign(a, dados, { atualizadoEm: { toMillis: () => Date.now() } });
       } else {
-        const ref = await fb.addDoc(fb.collection(fb.db, "comunidade"), { ...dados, criadoEm: fb.serverTimestamp() });
+        const ref = await gravarNaRede(() => fb.addDoc(fb.collection(fb.db, "comunidade"), { ...dados, criadoEm: fb.serverTimestamp() }), toast);
         const novo = { id: ref.id, ...dados, criadoEm: { toMillis: () => Date.now() }, atualizadoEm: { toMillis: () => Date.now() } };
         if (posEu) await comDistancia([novo], posEu);
         todos.unshift(novo);
