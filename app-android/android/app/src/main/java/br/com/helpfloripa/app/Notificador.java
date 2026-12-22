@@ -253,6 +253,7 @@ public final class Notificador {
         try { NotificationManagerCompat.from(ctx).cancelAll(); } catch (Exception ignored) {}
         esquecerConversas(ctx);
         memFotos.evictAll();
+        EscolhaMidia.limpar(ctx, 0); // fotos tiradas ou escolhidas
         java.io.File[] fs = new java.io.File(ctx.getCacheDir(), "fotos-notif").listFiles();
         if (fs != null) for (java.io.File f : fs) { try { f.delete(); } catch (Exception ignored) {} }
     }

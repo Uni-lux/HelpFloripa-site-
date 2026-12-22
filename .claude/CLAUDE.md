@@ -4291,11 +4291,21 @@ chat da equipe).
   anterior (evento `cancel`). `androidx.activity` declarada no build.gradle (sem isso compila contra uma versão velha). Testes
   `t-escolha-midia.mjs` (partes diario | flash | chat | antigo | navegador, dá para rodar juntas) e `EscolhaMidiaTest.java`
   (`./gradlew testDebugUnitTest`). Não testado num celular.
-- **ONDE PARAMOS (22/12/2026, leia primeiro):** PRs até o #341 mesclados; o do seletor de fotos (acima) espera ele mesclar e testar com o
+- **13ª varredura do app nativo (22/12/2026, PR depois do #342, sem regra nem função nova; APK novo + site):** (1) **"Câmera" abria o
+  gerenciador de arquivos** (chat, selfie da verificação, figurinha): do Android 11 em diante o app só enxerga a câmera do celular se o
+  manifest declarar `IMAGE_CAPTURE`/`VIDEO_CAPTURE` em `<queries>` (o Capacitor usa `resolveActivity`). Abrir outro app por
+  `resolveActivity` = declarar em `<queries>`. (2) **Foto HEIC** (alta eficiência da Samsung/Xiaomi, iPhone): a página do app não abre;
+  `EscolhaMidia.emJpeg` converte para JPEG (até 4096 px, Android 9+) antes de entregar, em qualquer campo de arquivo (`comJpeg` embrulha
+  os que seguem pelo Capacitor). (3) `data-arquivos` agora pede `OPEN_DOCUMENT` (o pedido comum de imagem abre a galeria nos Androids
+  novos, sem a pasta de figurinhas do WhatsApp). (4) Notificação da conversa aberta que chegou com uma janela do Android por cima
+  (galeria, permissão) sai no `onResume`. (5) Ligação cruzada: a chamada de que desisti enquanto ainda gravava saía "cancelada"
+  (avisava "chamada perdida"); agora "encerrada". (6) Fotos tiradas/convertidas saem do celular ao sair da conta
+  (`EscolhaMidia.limpar`). (7) Diário copia as fotos para a memória na escolha. Não testado num celular.
+- **ONDE PARAMOS (22/12/2026, leia primeiro):** PRs até o #342 mesclados; o da 13ª varredura (acima) espera ele mesclar e testar com o
   APK novo. **Próximos itens nativos, um PR cada e varredura depois:** 1) receber "Compartilhar" de outros apps (fotos/links → Diário ou
   Mensagens); 2) gravar áudio do chat sem cortar quando a tela apaga. **Depende dele:** segredos do TURN (`TURN_LIGADO`), registrar o app
   no App Check quando estiver na Play (`APP_CHECK_APP`), declarações dos serviços phoneCall/microfone/câmera no Play Console e o teste no
-  celular (ainda sem resultado das ligações dos PRs #339 a #341). As notas de 20/12 abaixo são mais antigas.
+  celular (ainda sem resultado das ligações dos PRs #339 a #341 nem do seletor de fotos). As notas de 20/12 abaixo são mais antigas.
 **PARA O PRÓXIMO CHAT (20/12/2026, fim do chat):** PR #315 (teclado, "lida" verde, gravação de áudio) mesclado; PR #316
 (login "Help Floripa" + links para os atalhos do Google) aberto. **Próximo (uma coisa de cada vez, pedido dele): aba Chamadas**
 (mensagens-app.js). Causas: `renderizarChamadas` grava `gravarCfgCham({ visto: Date.now() })` a CADA desenho (tocar em

@@ -111,7 +111,14 @@ public class MainActivity extends BridgeActivity {
     }
 
     @Override
-    public void onResume() { super.onResume(); naFrente = true; }
+    public void onResume() {
+        super.onResume();
+        naFrente = true;
+        // Uma janela do Android por cima (escolher foto, permissão): a mensagem que chegou nesse meio tempo virou notificação e
+        // ficava lá, mesmo já lida na conversa aberta. A página nem percebe que saiu da frente; o app tira.
+        String c = conversaAberta;
+        if (!c.isEmpty()) Notificador.tirar(this, "conv-" + c);
+    }
 
     // ---------- janelinha da chamada de vídeo feita pelo site (22/12/2026) ----------
     // Quando a ligação não é a nativa (EmLigacaoActivity), ela roda na própria página. Saindo do app, a página ia para trás
@@ -373,7 +380,7 @@ public class MainActivity extends BridgeActivity {
             // Campos só de foto/vídeo: seletor de fotos do Android (EscolhaMidia). O resto continua com o Capacitor.
             @Override
             public boolean onShowFileChooser(WebView w, android.webkit.ValueCallback<android.net.Uri[]> cb, FileChooserParams p) {
-                return escolha.abrir(cb, p) || super.onShowFileChooser(w, cb, p);
+                return escolha.abrir(cb, p) || super.onShowFileChooser(w, escolha.comJpeg(cb), p);
             }
 
             @Override

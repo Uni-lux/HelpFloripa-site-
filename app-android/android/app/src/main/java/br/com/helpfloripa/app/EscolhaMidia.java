@@ -1,9 +1,13 @@
 package br.com.helpfloripa.app;
 
 import android.content.ActivityNotFoundException;
+import android.content.Context;
 import android.content.Intent;
+import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.graphics.ImageDecoder;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Environment;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -11,7 +15,9 @@ import androidx.activity.ComponentActivity;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.PickVisualMediaRequest;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.core.content.FileProvider;
 import java.io.File;
+import java.io.FileOutputStream;
 import java.util.List;
 
 /**
@@ -66,7 +72,9 @@ final class EscolhaMidia {
         this.tela = tela;
         lancador = tela.registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), r -> {
             List<Uri> uris = new ActivityResultContracts.PickMultipleVisualMedia().parseResult(r.getResultCode(), r.getData());
-            responder(uris.isEmpty() ? null : uris.toArray(new Uri[0]));
+            ValueCallback<Uri[]> cb = esperando;
+            esperando = null;
+            entregar(uris.isEmpty() ? null : uris.toArray(new Uri[0]), cb);
         });
     }
 
@@ -76,10 +84,49 @@ final class EscolhaMidia {
     }
 
     // A página SEMPRE precisa de uma resposta (mesmo "nada"): sem ela o campo de arquivo para de abrir.
-    private void responder(Uri[] uris) {
-        ValueCallback<Uri[]> cb = esperando;
-        esperando = null;
-        if (cb != null) cb.onReceiveValue(uris);
+    private void entregar(Uri[] uris, ValueCallback<Uri[]> cb) {
+        if (cb == null) return;
+        boolean converter = false;
+        if (uris != null && Build.VERSION.SDK_INT >= 28) for (Uri u : uris) if (u != null && ehHeic(tela.getContentResolver().getType(u))) converter = true;
+        if (!converter) { cb.onReceiveValue(uris); return; }
+        new Thread(() -> {
+            Uri[] prontas = uris.clone();
+            for (int i = 0; i < prontas.length; i++) if (prontas[i] != null) prontas[i] = emJpeg(prontas[i]);
+            tela.runOnUiThread(() -> cb.onReceiveValue(prontas));
+        }).start();
+    }
+    /** Para as escolhas que seguem pelo Capacitor (Suporte, comprovantes, câmera): a mesma entrega, com o HEIC em JPEG. */
+    ValueCallback<Uri[]> comJpeg(ValueCallback<Uri[]> cb) { return uris -> entregar(uris, cb); }
+
+    /**
+     * Foto HEIC ("alta eficiência" da Samsung e da Xiaomi, fotos vindas de iPhone): a página do app não abre esse formato
+     * ("Não foi possível abrir esta imagem"). O Android abre: vira JPEG, já na posição certa, antes de ir para a página.
+     */
+    static boolean ehHeic(String mime) {
+        String m = mime == null ? "" : mime.toLowerCase(java.util.Locale.ROOT);
+        return m.startsWith("image/heic") || m.startsWith("image/heif");
+    }
+    private static final int LADO_MAX = 4096;
+    private Uri emJpeg(Uri u) {
+        if (Build.VERSION.SDK_INT < 28 || !ehHeic(tela.getContentResolver().getType(u))) return u;
+        File f = null;
+        try {
+            Bitmap b = ImageDecoder.decodeBitmap(ImageDecoder.createSource(tela.getContentResolver(), u), (d, info, s) -> {
+                d.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+                int w = info.getSize().getWidth(), h = info.getSize().getHeight();
+                float k = LADO_MAX / (float) Math.max(w, h);
+                if (k < 1) d.setTargetSize(Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)));
+            });
+            File dir = new File(new File(tela.getCacheDir(), PASTA), java.util.UUID.randomUUID().toString());
+            dir.mkdirs();
+            f = new File(dir, "foto.jpg");
+            try (FileOutputStream o = new FileOutputStream(f)) { if (!b.compress(Bitmap.CompressFormat.JPEG, 92, o)) throw new java.io.IOException("jpeg"); }
+            b.recycle();
+            return FileProvider.getUriForFile(tela, tela.getPackageName() + ".fileprovider", f);
+        } catch (Exception | OutOfMemoryError e) {
+            if (f != null) f.delete();
+            return u; // não deu: vai a original, como antes
+        }
     }
 
     /** true = o seletor abriu e vai responder à página; false = segue pelo caminho de antes (câmera, arquivos). */
@@ -87,14 +134,19 @@ final class EscolhaMidia {
         int pedidasAgora = pedidas;
         boolean arquivosAgora = arquivos;
         aviso(0, false); // vale para uma escolha só
-        if (p.isCaptureEnabled()) { limparFotosDaCamera(); return false; }
+        limpar(tela, 86400000L); // as cópias de mais de um dia saem
+        if (p.isCaptureEnabled()) return false;
         int t = tipo(p.getAcceptTypes());
-        if (t == NENHUM || arquivosAgora) return false;
+        if (t == NENHUM) return false;
         try {
-            Intent i = intencao(t, quantas(p.getMode() == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE, pedidasAgora, teto()));
+            // Pastas do celular (importar figurinha): o pedido comum de "escolher arquivo" de imagem abre a galeria nos
+            // Androids novos, onde a pasta de figurinhas do WhatsApp não aparece. Este abre sempre o gerenciador de arquivos.
+            Intent i = arquivosAgora
+                ? new ActivityResultContracts.OpenDocument().createIntent(tela, p.getAcceptTypes()).addCategory(Intent.CATEGORY_OPENABLE)
+                : intencao(t, quantas(p.getMode() == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE, pedidasAgora, teto()));
             // Não é a pessoa saindo do app: sem isto, numa chamada de vídeo minimizada o app viraria janelinha.
             i.addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION);
-            responder(null); // uma escolha anterior que ficou sem resposta
+            entregar(null, esperando); // uma escolha anterior que ficou sem resposta
             esperando = cb;
             lancador.launch(i);
             return true;
@@ -106,7 +158,7 @@ final class EscolhaMidia {
 
     private static int teto() {
         try {
-            if (android.os.Build.VERSION.SDK_INT >= 33) return Math.max(2, android.provider.MediaStore.getPickImagesMaxLimit());
+            if (Build.VERSION.SDK_INT >= 33) return Math.max(2, android.provider.MediaStore.getPickImagesMaxLimit());
         } catch (Throwable ignored) {}
         return 100;
     }
@@ -128,12 +180,24 @@ final class EscolhaMidia {
             .createIntent(tela, pedido);
     }
 
-    /** Fotos tiradas pela câmera do sistema ficam numa pasta do app (Capacitor) e nunca saíam: as de mais de um dia saem. */
-    private void limparFotosDaCamera() {
+    private static final String PASTA = "escolhidas";
+    /**
+     * Cópias que ficam no celular: fotos tiradas pela câmera do sistema (pasta do Capacitor, nunca saíam) e as convertidas
+     * em JPEG. Saem as mais velhas que "idade"; ao sair da conta (Notificador.esquecerTudo), todas.
+     */
+    static void limpar(Context c, long idade) {
+        long limite = System.currentTimeMillis() - idade;
         try {
-            File[] fs = tela.getExternalFilesDir(Environment.DIRECTORY_PICTURES).listFiles();
-            long limite = System.currentTimeMillis() - 86400000L;
-            if (fs != null) for (File f : fs) if (f.isFile() && f.getName().startsWith("JPEG_") && f.lastModified() < limite) f.delete();
+            File[] fs = c.getExternalFilesDir(Environment.DIRECTORY_PICTURES).listFiles();
+            if (fs != null) for (File f : fs) if (f.isFile() && f.getName().startsWith("JPEG_") && f.lastModified() <= limite) f.delete();
+        } catch (Exception ignored) {}
+        try {
+            File[] ds = new File(c.getCacheDir(), PASTA).listFiles();
+            if (ds != null) for (File d : ds) if (d.lastModified() <= limite) {
+                File[] dentro = d.listFiles();
+                if (dentro != null) for (File f : dentro) f.delete();
+                d.delete();
+            }
         } catch (Exception ignored) {}
     }
 }
