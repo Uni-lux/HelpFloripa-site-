@@ -1927,7 +1927,7 @@ $("negExcluir").addEventListener("click", async () => {
     if (negEditando.tipo === "lojinha" || negEditando.tipo === "automotivo") sincronizarVendas(negEditando.id, negEditando.tipo, []).catch(() => {});
     fecharFolha("folhaNegocio");
     toast("Perfil de negócio excluído");
-    fb.getDocs(fb.query(fb.collection(fb.db, "negocios"), fb.where("donoId", "==", eu.uid), fb.limit(1))).then((s) => marcarTemNegocio(s.size > 0)).catch(() => {});
+    fb.getDocs(fb.query(fb.collection(fb.db, "negocios"), fb.where("donoId", "==", eu.uid), fb.limit(1))).then((s) => { if (!s.metadata.fromCache) marcarTemNegocio(s.size > 0); }).catch(() => {});
     carregarMeusNegocios().then(carregarNumeros);
   } catch (e) { toast("Não foi possível excluir: " + erroAmigavel(e)); }
 });

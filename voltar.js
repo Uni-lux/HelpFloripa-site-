@@ -25,7 +25,9 @@ function abriu(c) {
   if (pilha.includes(c)) return;
   pilha.push(c);
   // Um passo que ia ser desfeito (outra janela acabou de fechar) é reaproveitado.
-  try { if (nivel() >= pilha.length) history.replaceState(estado(pilha.length), "", location.href); else history.pushState(estado(pilha.length), "", location.href); } catch {}
+  // Fecharam duas de uma vez e abriu uma: sobra passo a mais, e o "voltar" seguinte não fazia nada. Desfaz só os que sobram.
+  if (nivel() > pilha.length) { desfazer(); return; }
+  try { if (nivel() === pilha.length) history.replaceState(estado(pilha.length), "", location.href); else history.pushState(estado(pilha.length), "", location.href); } catch {}
 }
 function fechou(c) {
   const i = pilha.indexOf(c);
