@@ -4342,8 +4342,15 @@ chat da equipe).
   (10) Configurações: Arquivadas/Restritas/Solicitações vindo da aba Chamadas não mostravam nada; voltar do Suporte cai nas Configurações;
   "Restaurar padrões" ligava de novo o "digitando" e o texto da notificação; respostas rápidas por conta (`hf-chat-respostas-<uid>`).
   Não existe envio de PDF/documento no chat (pede regra nova no Firestore e no Storage). Teste `t-chat-envios.mjs` (partes 1 a 4).
-- **ONDE PARAMOS (22/12/2026, leia primeiro):** PRs até o #346 mesclados; o da 15ª varredura (a ponte entre o site e o app)
-  espera ele mesclar e testar com o APK novo. **Próximos itens nativos, um PR cada e varredura depois:** 1) receber "Compartilhar" de outros apps (fotos/links → Diário ou
+- **2ª varredura dos envios e das Configurações do Mensagens (22/12/2026, PR depois do #346, sem regra nem função nova; só site):** Notas do
+  cliente (⋮ da conversa) abriam pela lista do começo (300 primeiras, sem o que mudou em outro aparelho): podiam vir em branco e salvar
+  APAGAVA a anotação antiga → `abrirNotas` lê o documento na hora e não abre se não der para ler. Mapa com longitude absurda (link
+  `feed.html?local=` montado de propósito) travava a página: `mapaEstatico`/`mapaDoLugar` prendem lat ±85 e lng ±180. Atendimento não
+  relê enquanto está salvando. Arquivadas/Restritas/Solicitações esperam o "voltar" do painel acabar. Chave Pix salva sem travar offline;
+  `pix.js` aceita o CNPJ novo com letras (só na chave Pix: o CNPJ do perfil de negócio continua 14 números, regra). Teste: parte 5 do
+  `t-chat-envios.mjs`. `t-flash-atividade` (lugar) e `t-explorar-alta` (2) falham igual no main (telas que mudaram).
+- **ONDE PARAMOS (22/12/2026, leia primeiro):** PRs até o #347 mesclados; o #348 (chat) e o APK da 15ª varredura (a ponte site–app)
+  esperam ele mesclar e testar no celular. **Próximos itens nativos, um PR cada e varredura depois:** 1) receber "Compartilhar" de outros apps (fotos/links → Diário ou
   Mensagens); 2) gravar áudio do chat sem cortar quando a tela apaga. **Depende dele:** segredos do TURN (`TURN_LIGADO`), registrar o app
   no App Check quando estiver na Play (`APP_CHECK_APP`), declarações dos serviços phoneCall/microfone/câmera no Play Console e o teste no
   celular (ainda sem resultado das ligações dos PRs #339 a #341 nem do seletor de fotos). As notas de 20/12 abaixo são mais antigas.
