@@ -1,11 +1,11 @@
 function ck(d) {
 let uL = Uq();
-let v = get(Dq('sos', d.get('id', '-'))).data;
+let w = get(Dq('sos', d.get('id', '-'))).data;
 return d.keys().hasOnly(['tipo', 'id', 'sosTipo', 'nome', 'acao']) && ah(d.id)
-&& d.get('sosTipo', '') == v.tipo && f(d.get('nome', ''), 80)
+&& d.get('sosTipo', '') == w.tipo && f(d.get('nome', ''), 80)
 && (d.get('acao', '') == 'ajudando'
-? v.get('ajudanteId', '') == uL && v.uid == I()
-: !('acao' in d) && v.uid == uL && I() in v.get('avisados', []));
+? w.get('ajudanteId', '') == uL && w.uid == I()
+: !('acao' in d) && w.uid == uL && I() in w.get('avisados', []));
 }
 function cl(d) {
 let uL = Uq();

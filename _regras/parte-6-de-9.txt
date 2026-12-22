@@ -288,10 +288,10 @@ allow update: if false;
 }
 match /stories/{c} {
 function bv() {
-let v = get(/databases/$(database)/documents/stories/$(c)).data;
-return v.autorId == request.auth.uid
-|| (v.criadoEm > request.time - duration.value(26, 'h') || v.get('destacado', false) == true)
-&& (v.get('publico', 'todos') == 'amigos' ? request.auth.uid in v.lista : !(request.auth.uid in v.get('ocultoPara', [])));
+let w = get(/databases/$(database)/documents/stories/$(c)).data;
+return w.autorId == request.auth.uid
+|| (w.criadoEm > request.time - duration.value(26, 'h') || w.get('destacado', false) == true)
+&& (w.get('publico', 'todos') == 'amigos' ? request.auth.uid in w.lista : !(request.auth.uid in w.get('ocultoPara', [])));
 }
 allow get: if b() && (resource.data.autorId == request.auth.uid || j()
 || ((resource.data.criadoEm > request.time - duration.value(26, 'h')

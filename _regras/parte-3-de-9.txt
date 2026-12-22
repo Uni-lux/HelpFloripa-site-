@@ -146,13 +146,12 @@ return ('servico' in a)
 }
 function cb() {
 let k = Rq().get('pedido', null);
-let w = Nq().get('pedido', null);
-return k != null && w is map && Uq() != k.de
-&& w.keys().hasOnly(['de', 'status', 'em', 'decididoEm'])
-&& w.de == k.de && w.em == k.em
-&& k.get('status', 'pendente') == 'pendente'
-&& w.status in ['aceito', 'recusado']
-&& w.get('decididoEm', null) == Tq();
+let v = Nq().get('pedido', null);
+return k != null && v is map && Uq() != k.de
+&& v.keys().hasOnly(['de', 'status', 'em', 'decididoEm'])
+&& v.de == k.de && v.em == k.em
+&& (k.get('status', 'pendente') == 'pendente' ? v.status in ['aceito', 'recusado'] : k.status == 'recusado' && v.status == 'aceito')
+&& v.get('decididoEm', null) == Tq();
 }
 function A41() {
 let uL = Uq();

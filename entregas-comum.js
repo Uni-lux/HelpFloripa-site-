@@ -3,7 +3,7 @@
 // =====================================================
 import { svgIcone } from "./mapa-vivo.js?v=3";
 import { VEICULOS, formatarPlaca } from "./corridas-base.js?v=1";
-import { garantirConversa as criarConversa } from "./conversa-acesso.js?v=2";
+import { garantirConversa as criarConversa } from "./conversa-acesso.js?v=3";
 import { chamarFuncao } from "./funcoes.js?v=9";
 
 export function h(tag, cls, texto) { const e = document.createElement(tag); if (cls) e.className = cls; if (texto != null) e.textContent = texto; return e; }
@@ -76,9 +76,10 @@ export function lerGps(ms = 9000) {
 }
 // Conversa entre duas pessoas (cria se ainda não existe), como o Mensagens faz.
 // servico: id da corrida (texto) ou {tipo: sos|pet|achado|corrida, id} — conversa de serviço vai direto (regras conferem).
-export async function garantirConversa(fb, meu, outro, servico = "") {
+// soAbrir: só abre o chat; a solicitação sai com a 1ª mensagem (conversa-acesso.js).
+export async function garantirConversa(fb, meu, outro, servico = "", soAbrir = false) {
   const sv = typeof servico === "string" ? (servico ? { tipo: "corrida", id: servico } : null) : servico;
-  return (await criarConversa(fb, meu, outro, sv ? { servico: sv } : {})).id; // vira solicitação se a pessoa escolheu assim (conversa-acesso.js)
+  return (await criarConversa(fb, meu, outro, { soAbrir, ...(sv ? { servico: sv } : {}) })).id; // vira solicitação se a pessoa escolheu assim (conversa-acesso.js)
 }
 // Ir a outra página do site saindo da rede (entregas é tela cheia, fora dos quadros).
 export function irPara(url) { try { (window.top || window).location.href = url; } catch { location.href = url; } }
