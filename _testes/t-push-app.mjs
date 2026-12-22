@@ -90,6 +90,22 @@ await p.tap("#cfgNotifNavegador"); await p.waitForTimeout(500);
 await p.tap("label.push-este .switch");
 const u2 = await esperar(async () => { const d = (await db.doc(`usuarios/${U.ana}`).get()).data(); return !d.pushTokens?.length ? d : null; });
 ok(!!u2 && await p.evaluate(() => window.__desregistrou === true), "desligou: tirou o token e desregistrou no Android");
+// Desligou neste aparelho: não volta a ligar sozinho na próxima página (o convite liga quando a permissão já existe).
+await p.goto(BASE + "notificacoes.html"); await p.waitForTimeout(7000);
+ok(!(await db.doc(`usuarios/${U.ana}`).get()).data().pushTokens?.length, "desligado neste aparelho continua desligado");
+// Ligar de novo e sair da conta: o aparelho sai da lista da conta; o app fica sabendo quem está entrado.
+await p.goto(BASE + "configuracoes.html"); await p.waitForSelector("#cfgNotifNavegador"); await p.waitForTimeout(1500);
+await p.evaluate(() => { const P = window.Capacitor.Plugins; P.HFNotif = { sessao: async (x) => { sessionStorage.setItem("sessao", JSON.stringify(x)); }, limparVistas: async () => { sessionStorage.setItem("vistas", "1"); } }; });
+await p.tap("#cfgNotifNavegador"); await p.waitForTimeout(500);
+await p.tap("label.push-este .switch");
+ok(await esperar(async () => (await db.doc(`usuarios/${U.ana}`).get()).data().pushTokens?.length === 1), "ligou de novo");
+await p.evaluate(() => { sessionStorage.removeItem("limpou"); sessionStorage.setItem("entregues", "1"); document.dispatchEvent(new Event("visibilitychange")); });
+ok(await esperar(() => p.evaluate(() => sessionStorage.getItem("vistas") === "1" && !sessionStorage.getItem("limpou")), 5000), "app novo: tira só as vistas (uma ligação tocando fica)");
+await p.evaluate(() => document.getElementById("cfgSair").click());
+await p.locator(".hf-confirma .sim").click();
+await p.waitForURL(/login\.html/, { timeout: 20000 });
+ok(!(await db.doc(`usuarios/${U.ana}`).get()).data().pushTokens?.length, "saiu da conta: este aparelho não recebe mais as notificações dela");
+ok(/"logado":false/.test(await p.evaluate(() => sessionStorage.getItem("sessao") || "")), "o app fica sabendo que ninguém está entrado");
 const B = await navegador({ mobile: true });
 await B.ctx.addInitScript(plugin); await B.ctx.addInitScript(() => { window.__negar = true; });
 const pb = await entrar(B.ctx, "bruno", "configuracoes.html");

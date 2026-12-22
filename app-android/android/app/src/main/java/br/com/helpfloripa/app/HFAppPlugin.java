@@ -45,8 +45,18 @@ public class HFAppPlugin extends Plugin {
 
     /** Arquivo temporário na pasta de cache (para compartilhar e para os Androids antigos). */
     private File noCache(String nome, byte[] bytes) throws Exception {
-        File dir = new File(getContext().getCacheDir(), "compartilhar");
-        if (!dir.exists()) dir.mkdirs();
+        File base = new File(getContext().getCacheDir(), "compartilhar");
+        // O que foi compartilhado há mais de um dia sai do celular (antes ia acumulando).
+        File[] velhos = base.listFiles();
+        long limite = System.currentTimeMillis() - 86400000L;
+        if (velhos != null) for (File v : velhos) if (v.lastModified() < limite) {
+            File[] dentro = v.listFiles();
+            if (dentro != null) for (File x : dentro) x.delete();
+            v.delete();
+        }
+        // Uma pasta por arquivo: duas fotos com o mesmo nome não ficam uma por cima da outra.
+        File dir = new File(base, java.util.UUID.randomUUID().toString());
+        dir.mkdirs();
         File f = new File(dir, limparNome(nome));
         try (FileOutputStream o = new FileOutputStream(f)) { o.write(bytes); }
         return f;
@@ -55,6 +65,27 @@ public class HFAppPlugin extends Plugin {
     private Uri uriDe(File f) {
         Context c = getContext();
         return FileProvider.getUriForFile(c, c.getPackageName() + ".fileprovider", f);
+    }
+
+    // Botão "Abrir o Gmail" das páginas de senha e confirmação (acesso.js, endereço "intent:"): o navegador entende, mas o
+    // app não fazia nada ao tocar. Só estes aplicativos de e-mail; qualquer outro "intent:" vindo de uma página é ignorado.
+    private static final java.util.List<String> APPS_EMAIL = java.util.Arrays.asList(
+        "com.google.android.gm", "com.microsoft.office.outlook", "com.yahoo.mobile.client.android.mail");
+    @Override
+    public Boolean shouldOverrideLoad(Uri url) {
+        if (url == null || !"intent".equals(url.getScheme())) return null;
+        try {
+            Intent p = Intent.parseUri(url.toString(), Intent.URI_INTENT_SCHEME);
+            String app = p.getPackage(), volta = p.getStringExtra("browser_fallback_url");
+            Intent abrir = null;
+            if (app != null && APPS_EMAIL.contains(app)) abrir = getContext().getPackageManager().getLaunchIntentForPackage(app);
+            else if (app == null && p.hasCategory(Intent.CATEGORY_APP_EMAIL)) abrir = Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_EMAIL);
+            if (abrir != null) {
+                try { getActivity().startActivity(abrir.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return true; } catch (Exception ignored) {}
+            }
+            if (volta != null && volta.startsWith("https://")) getActivity().startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(volta)));
+        } catch (Exception ignored) {}
+        return true;
     }
 
     @PluginMethod
@@ -79,6 +110,7 @@ public class HFAppPlugin extends Plugin {
                 Uri uri = cr.insert(colecao, v);
                 if (uri == null) throw new Exception("sem lugar");
                 try (OutputStream o = cr.openOutputStream(uri)) { o.write(bytes); }
+                catch (Exception e) { try { cr.delete(uri, null, null); } catch (Exception ignored) {} throw e; } // sem espaço: não deixa um arquivo pela metade
                 v.clear();
                 v.put(MediaStore.MediaColumns.IS_PENDING, 0);
                 cr.update(uri, v, null, null);

@@ -157,6 +157,18 @@ public class ChamadaActivity extends Activity implements Choreographer.FrameCall
         }).start();
     }
 
+    /** A tela já estava aberta: "Atender" da notificação atende por ela; outra ligação chegando recomeça a tela. */
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        Bundle b = i.getBundleExtra(EXTRA_DADOS);
+        String nova = b == null ? "" : Notificador.valor(b.getString("chamada"), "");
+        if (nova.isEmpty()) return;
+        if (nova.equals(id)) { if ("1".equals(b.getString("atenderJa"))) atender(); return; }
+        setIntent(i);
+        recreate();
+    }
+
     private int px(float v) { return Math.round(v * dp); }
 
     private TextView texto(String t, float sp, int cor, boolean negrito) {
@@ -312,10 +324,9 @@ public class ChamadaActivity extends Activity implements Choreographer.FrameCall
         if (LigacaoNativa.pronto(this, d.get("u")) && LigacaoNativa.atender(this, d)) { sair(); return; }
         // Atendida pelo site: a ligação segue na página (como antes) e sai do sistema do celular.
         Telefonia.fim(id, "atendida-site");
-        Intent i = new Intent(this, MainActivity.class);
+        Intent i = MainActivity.abrirPagina(this, Notificador.urlAtender(id, conversa()));
         i.setAction("hf.ATENDER." + id);
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        i.putExtra(MainActivity.EXTRA_URL, Notificador.urlAtender(id, conversa()));
         i.putExtra(MainActivity.EXTRA_CHAMADA, id);
         // Atender com a tela bloqueada: o app abre por cima (MainActivity.setShowWhenLocked); o resto pede desbloqueio.
         startActivity(i);
@@ -331,10 +342,9 @@ public class ChamadaActivity extends Activity implements Choreographer.FrameCall
         if (LigacaoNativa.pronto(this, d.get("u"))) LigacaoNativa.recusar(this, id);
         else new Thread(() -> Notificador.enviar(copia.get("acaoUrl"), "recusar", copia.get("u"), copia.get("chamada"), "", copia.get("tk"), null)).start();
         if (abrirConversa && !conversa().isEmpty()) {
-            Intent i = new Intent(this, MainActivity.class);
+            Intent i = MainActivity.abrirPagina(this, "mensagens.html?conversa=" + conversa());
             i.setAction("hf.MSG." + id);
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-            i.putExtra(MainActivity.EXTRA_URL, "mensagens.html?conversa=" + conversa());
             KeyguardManager km = (KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
             if (km != null && km.isKeyguardLocked() && Build.VERSION.SDK_INT >= 26) {
                 km.requestDismissKeyguard(this, null);

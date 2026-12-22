@@ -48,6 +48,19 @@ public class MainActivity extends BridgeActivity {
     static volatile String conversaAberta = "";
     static final String EXTRA_URL = "hf_url", EXTRA_CHAMADA = "hf_chamada";
     static final String PREFS_SESSAO = "hf_sessao";
+    // Só o próprio app pode mandar abrir uma página: esta tela é pública (é a do ícone) e outro app instalado poderia pedir,
+    // por exemplo, uma conversa já ligando (&ligar=video) ou aparecer por cima do bloqueio. A chave é sorteada no celular.
+    private static final String EXTRA_CHAVE = "hf_chave";
+    private static synchronized String chaveDoApp(android.content.Context c) {
+        android.content.SharedPreferences sp = c.getSharedPreferences("hf_interno", MODE_PRIVATE);
+        String k = sp.getString("chave", "");
+        if (k.isEmpty()) { k = java.util.UUID.randomUUID().toString(); sp.edit().putString("chave", k).commit(); }
+        return k;
+    }
+    /** Pedido (do próprio app) para abrir uma página do site. */
+    static Intent abrirPagina(android.content.Context c, String url) {
+        return new Intent(c, MainActivity.class).putExtra(EXTRA_URL, url == null ? "" : url).putExtra(EXTRA_CHAVE, chaveDoApp(c));
+    }
     /** O site já pintou a 1ª página (segura a abertura do sistema, só com o fundo, até lá). */
     private volatile boolean carregou = false;
 
@@ -82,6 +95,7 @@ public class MainActivity extends BridgeActivity {
         getBridge().getWebView().addJavascriptInterface(new PonteHelpFloripa(), "HFNativo");
         Notificador.criarCanais(this);
         viva = new java.lang.ref.WeakReference<>(this);
+        conversaAberta = ""; // página nova: a conversa de antes (página que caiu) não segura mais as notificações
         // Só na abertura de verdade: o Android guarda o pedido que abriu o app e o repete ao voltar pelos "recentes" depois
         // de fechar o processo (a notificação de horas atrás abria de novo a conversa ou a ligação que já acabou).
         boolean repetido = savedInstanceState != null
@@ -159,7 +173,8 @@ public class MainActivity extends BridgeActivity {
      * celular bloqueado): o app aparece por cima da tela de bloqueio e a página atende sozinha (?atender=ID).
      */
     private void abrirDaNotificacao(Intent i) {
-        if (i == null) return;
+        if (i == null || !(i.hasExtra(EXTRA_URL) || i.hasExtra(EXTRA_CHAMADA))) return;
+        if (!chaveDoApp(this).equals(i.getStringExtra(EXTRA_CHAVE))) return;
         String url = i.getStringExtra(EXTRA_URL);
         String chamada = i.getStringExtra(EXTRA_CHAMADA);
         if (chamada != null) {
@@ -192,7 +207,7 @@ public class MainActivity extends BridgeActivity {
         if (reserva == null || !reserva.matches("^[a-z0-9-]+\\.html(\\?[A-Za-z0-9_=&%.-]*)?$")) reserva = "mensagens.html";
         final String url = reserva;
         if (a == null || a.isFinishing() || a.isDestroyed() || a.getBridge() == null) {
-            origem.startActivity(new Intent(origem, MainActivity.class).putExtra(EXTRA_URL, url));
+            origem.startActivity(abrirPagina(origem, url));
             return;
         }
         WebView w = a.getBridge().getWebView();

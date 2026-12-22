@@ -185,6 +185,12 @@ final class Telefonia {
             H.postDelayed(() -> acabadas.remove(id), 120000);
         });
     }
+    /** O aviso de fim chegou: um "está ligando" atrasado não toca mais. Não vale para a ligação que está em andamento aqui. */
+    static void marcarAcabada(String id) {
+        LigacaoNativa l = LigacaoNativa.atual();
+        if (id == null || id.isEmpty() || (l != null && !l.terminou() && id.equals(l.id))) return;
+        if (acabadas.add(id)) H.postDelayed(() -> acabadas.remove(id), 120000);
+    }
     /** Só tira se ainda está tocando (a tela/ notificação parou de tocar sem atender pelo app). */
     static void fimSeTocando(String id, String status) { if (tocando(id) || esperando.containsKey(id)) fim(id, status); }
 

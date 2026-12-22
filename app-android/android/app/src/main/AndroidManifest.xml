@@ -91,7 +91,7 @@
             android:turnScreenOn="true"
             android:supportsPictureInPicture="true"
             android:resizeableActivity="true"
-            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden" />
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode|density" />
 
         <provider
             android:name="androidx.core.content.FileProvider"
@@ -103,6 +103,14 @@
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
     </application>
+
+    <!-- Aplicativos de e-mail que o botão "Abrir o Gmail" procura (HFAppPlugin.shouldOverrideLoad). -->
+    <queries>
+        <package android:name="com.google.android.gm" />
+        <package android:name="com.microsoft.office.outlook" />
+        <package android:name="com.yahoo.mobile.client.android.mail" />
+        <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.APP_EMAIL" /></intent>
+    </queries>
 
     <!-- Permissions -->
 

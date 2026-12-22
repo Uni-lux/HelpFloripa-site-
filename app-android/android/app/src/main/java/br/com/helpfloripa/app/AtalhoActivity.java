@@ -25,7 +25,7 @@ public class AtalhoActivity extends Activity {
                     : "publicar".equals(d) ? "feed.html?publicar=1"
                     : "flash".equals(d) ? "feed.html?novoFlash=1"
                     : "negocios".equals(d) ? "negocios.html" : null;
-                if (url != null) app.putExtra(MainActivity.EXTRA_URL, url);
+                if (url != null) app = MainActivity.abrirPagina(this, url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 startActivity(app);
             }
         } catch (Exception ignored) {}

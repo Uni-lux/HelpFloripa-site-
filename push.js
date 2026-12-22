@@ -36,6 +36,7 @@ export const ehApp = () => !!pluginApp();
 // App novo (20/12/2026): desenha as notificações sozinho (Notificador.java: foto, Responder, Curtir, ligação em tela cheia).
 const nativoApp = () => { try { return !!(ehApp() && topo().Capacitor?.Plugins?.HFNotif); } catch { return false; } };
 const semNativo = (dados, t) => nativoApp() && !(dados.pushTokens || []).some((x) => x?.t === t && Number(x.nativo) >= 2);
+const CH_DESLIGADO = (uid) => "hf-push-desligado-" + uid; // desligou neste aparelho de propósito
 const CH_PERM_APP = "hf-push-perm-app";
 const permApp = () => { try { return localStorage.getItem(CH_PERM_APP) || "prompt"; } catch { return "prompt"; } };
 const guardarPermApp = (v) => { try { localStorage.setItem(CH_PERM_APP, v); } catch {} };
@@ -107,7 +108,10 @@ async function zerarContador(fb, uid, forcar = false) {
   let tinha = forcar;
   if (P) {
     try { const r = await P.getDeliveredNotifications(); tinha = tinha || (r?.notifications || []).length > 0; } catch {}
-    try { await P.removeAllDeliveredNotifications(); } catch {}
+    // App novo: tira as vistas menos uma ligação tocando (o "tirar todas" apagava a ligação e não dava mais para atender).
+    const N = w.Capacitor?.Plugins?.HFNotif;
+    try { if (N?.limparVistas) await N.limparVistas(); else await P.removeAllDeliveredNotifications(); }
+    catch { try { await P.removeAllDeliveredNotifications(); } catch {} }
   }
   // Só grava quando pode haver algo a zerar (1 gravação, no máximo a cada 30 s).
   if (!tinha || Date.now() - zerouEm < 30000) return;
@@ -177,7 +181,7 @@ async function gravarToken(fb, uid, dados, token) {
   const pushPref = { ...(dados.pushPref || {}), ligado: true };
   await fb.setDoc(fb.doc(fb.db, "usuarios", uid), { pushTokens, pushPref }, { merge: true });
   dados.pushTokens = pushTokens; dados.pushPref = pushPref;
-  try { localStorage.setItem(CH_TOKEN(uid), token); localStorage.setItem("hf-push-renovado-" + uid, String(Date.now())); } catch {}
+  try { localStorage.removeItem(CH_DESLIGADO(uid)); localStorage.setItem(CH_TOKEN(uid), token); localStorage.setItem("hf-push-renovado-" + uid, String(Date.now())); } catch {}
 }
 
 // Liga neste aparelho (pede a permissão do navegador). Devolve o estado novo.
@@ -203,12 +207,24 @@ export async function desativarPush(fb, uid, dados) {
   const pushTokens = (dados.pushTokens || []).filter((x) => x?.t && x.t !== t);
   await fb.setDoc(fb.doc(fb.db, "usuarios", uid), { pushTokens }, { merge: true });
   dados.pushTokens = pushTokens;
-  try { localStorage.removeItem(CH_TOKEN(uid)); } catch {}
+  try { localStorage.removeItem(CH_TOKEN(uid)); localStorage.setItem(CH_DESLIGADO(uid), "1"); } catch {}
   if (ehApp()) { try { await pluginApp().unregister(); } catch {} return "desligado"; }
   if (!teste() && PUSH_VAPID) {
     try { const m = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js"); await m.deleteToken(m.getMessaging(window.firebaseApp)); } catch {}
   }
   return "desligado";
+}
+
+// Saiu da conta neste aparelho (confirmar.js): ele sai da lista da conta, para as mensagens dela não chegarem mais aqui
+// (outra pessoa pode usar o celular). Entrando de novo, com a permissão já dada, liga sozinho (convidarPush).
+export async function largarAparelho(uid) {
+  const t = tokenDoAparelho(uid);
+  if (!t) return;
+  const f = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
+  const ref = f.doc(window.firebaseDb, "usuarios", uid);
+  const lista = (await f.getDoc(ref)).data()?.pushTokens;
+  if (Array.isArray(lista) && lista.some((x) => x?.t === t)) await f.setDoc(ref, { pushTokens: lista.filter((x) => x?.t !== t) }, { merge: true });
+  try { localStorage.removeItem(CH_TOKEN(uid)); } catch {}
 }
 
 // O que receber (vale para todos os aparelhos da conta).
@@ -269,6 +285,7 @@ export async function convidarPush(fb, uid, dados = {}) {
     if (teste()) { try { if (localStorage.getItem("hf-push-convite-teste") !== "1") return; } catch { return; } }
     if (/\/(login|cadastre-se|verificar-email|conta|conta-acao|recuperar-senha|admin|offline)\.html/.test(location.pathname)) return;
     if (dados.pushPref?.ligado === false) return; // desligou de propósito nas Configurações
+    try { if (localStorage.getItem(CH_DESLIGADO(uid)) === "1") return; } catch {} // desligou só neste aparelho (voltava a ligar sozinho)
     const estado = estadoPush(uid, dados);
     if (estado === "ligado") { await convidarTelaCheia(uid); return; }
     if (estado === "bloqueado" || estado === "indisponivel" || estado === "instalar") return;

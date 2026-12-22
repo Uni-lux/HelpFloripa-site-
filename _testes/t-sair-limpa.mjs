@@ -5,7 +5,7 @@ let falhas = 0; const ok = (c, m) => { console.log(c ? "  ✔" : "  ✘", m); if
 const { browser, ctx } = await navegador({ mobile: true });
 const p = await entrar(ctx, "ana", "mensagens.html");
 await p.waitForSelector(".conv-item", { timeout: 20000 }); await p.locator(".conv-item[data-id], .conv-item").last().click();
-const guardadas = (uid) => p.evaluate(async (uid) => (await import("./cache-msgs.js?v=2")).resumoGuardado(uid).then((r) => r.conversas), uid);
+const guardadas = (uid) => p.evaluate(async (uid) => (await import("./cache-msgs.js?v=3")).resumoGuardado(uid).then((r) => r.conversas), uid);
 for (let i = 0; i < 30 && !(await guardadas(U.ana)); i++) await p.waitForTimeout(400);
 ok(await guardadas(U.ana) > 0, `antes: ${await guardadas(U.ana)} conversa(s) guardada(s) no aparelho`);
 // textos guardados na cópia do banco (IndexedDB do Firestore)

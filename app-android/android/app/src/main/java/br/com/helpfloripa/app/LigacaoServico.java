@@ -60,20 +60,20 @@ public class LigacaoServico extends Service {
         if (intent != null && ACAO_ENCERRAR.equals(intent.getAction())) {
             LigacaoNativa n = LigacaoNativa.atual();
             if (n != null && !n.terminou()) n.encerrar(); else HFNotifPlugin.avisarLigacao("encerrar");
-            pararAqui();
+            pararAqui(startId);
             return START_NOT_STICKY;
         }
-        if (intent == null) { pararAqui(); return START_NOT_STICKY; } // o Android recriou o serviço sem a ligação
+        if (intent == null) { pararAqui(startId); return START_NOT_STICKY; } // o Android recriou o serviço sem a ligação
         final String nome = Notificador.valor(intent.getStringExtra("nome"), "Ligação");
         final String foto = intent.getStringExtra("foto");
         final boolean video = intent.getBooleanExtra("video", false);
         final long desde = intent.getLongExtra("desde", 0);
         final String situacao = Notificador.valor(intent.getStringExtra("situacao"), "");
         Bitmap bmp = foto != null && foto.equals(urlGuardada) && fotoGuardada != null ? fotoGuardada : Notificador.iniciais(nome);
-        if (!mostrarNaFrente(montar(nome, bmp, video, desde, situacao), video)) { pararAqui(); return START_NOT_STICKY; }
+        if (!mostrarNaFrente(montar(nome, bmp, video, desde, situacao), video)) { pararAqui(startId); return START_NOT_STICKY; }
         // O pedido chegou depois do fim da ligação (ligar e desligar quase juntos): o Android exige o startForeground acima,
         // mas a notificação sai logo em seguida (antes ficava presa "em ligação" depois de desligar).
-        if (intent.getIntExtra("geracao", geracao) != geracao) { pararAqui(); return START_NOT_STICKY; }
+        if (intent.getIntExtra("geracao", geracao) != geracao) { pararAqui(startId); return START_NOT_STICKY; }
         ativo = true;
         // A foto chega depois (internet), sem segurar a notificação.
         if (foto != null && !foto.isEmpty() && !foto.equals(urlGuardada)) {
@@ -147,10 +147,11 @@ public class LigacaoServico extends Service {
         nm.createNotificationChannel(c);
     }
 
-    private void pararAqui() {
+    // Só para se não chegou outro pedido depois deste (ligação nova logo em seguida): parar no meio dele fecharia o app.
+    private void pararAqui(int pedido) {
         ativo = false;
         try { ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE); } catch (Exception ignored) {}
-        stopSelf();
+        if (pedido > 0) stopSelf(pedido); else stopSelf();
     }
 
     @Override
@@ -160,7 +161,7 @@ public class LigacaoServico extends Service {
         LigacaoNativa n = LigacaoNativa.atual();
         if (n != null && !n.terminou()) { super.onTaskRemoved(rootIntent); return; }
         HFNotifPlugin.avisarLigacao("encerrar");
-        pararAqui();
+        pararAqui(-1);
         super.onTaskRemoved(rootIntent);
     }
 

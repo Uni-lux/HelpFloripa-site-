@@ -6,6 +6,8 @@ import { initializeApp } from "firebase-admin/app";
 import { getFirestore, Timestamp } from "firebase-admin/firestore";
 process.env.FIRESTORE_EMULATOR_HOST ||= "127.0.0.1:8085";
 const db = getFirestore(initializeApp({ projectId: "demo-hf" }));
+// A Nova conversa lista as pessoas por último acesso: o seed não põe esse campo (a lista vinha vazia no banco novo).
+for (const u of [U.bruno, U.dani]) await db.doc(`perfis_publicos/${u}`).set({ ultimoAcesso: Timestamp.fromMillis(Date.now() - 3600000) }, { merge: true });
 const CONV2 = [U.ana, U.dani].sort().join("_");
 await db.doc(`conversas/${CONV2}`).set({ participantes: [U.ana, U.dani], ultimaMensagem: "Oi, Ana", ultimaMensagemRemetenteId: U.dani, atualizadoEm: Timestamp.fromMillis(Date.now() - 3600000) });
 const ok = (c, t) => { console.log(c ? "  ✔" : "  ✘", t); if (!c) process.exitCode = 1; };

@@ -302,14 +302,18 @@ public final class LigacaoNativa {
         ref = FirebaseFirestore.getInstance().collection("chamadas").document(id);
         tocarChamando(true);
         pc.createOffer(new Sdp() {
-            @Override public void onCreateSuccess(SessionDescription of) {
+            @Override void criou(SessionDescription of) {
                 pc.setLocalDescription(new Sdp() {
-                    @Override public void onSetSuccess() {
+                    @Override void definiu() {
                         esperarCaminhos(1500, () -> {
                             if (terminou) return;
                             Map<String, Object> dados = mapa("de", eu, "para", outro, "conv", conv, "tipo", video ? "video" : "audio",
                                 "status", "chamando", "oferta", sdp(pc.getLocalDescription(), of), "criadoEm", FieldValue.serverTimestamp());
+                            // Sem internet a gravação fica na fila e nada responde: antes ficava "Chamando…" para sempre.
+                            final boolean[] gravou = { false };
+                            H.postDelayed(() -> { if (!terminou && !gravou[0]) { aviso = "Sem conexão com a internet"; acabar("erro", false); } }, 15000);
                             ref.set(dados).addOnSuccessListener(x -> {
+                                gravou[0] = true;
                                 if (terminou) { ref.update(mapa("status", "cancelada", "fimEm", FieldValue.serverTimestamp(), "encerradaPor", eu)); return; }
                                 ouvirCandidatos(); liberarFila(); ouvirDoc();
                                 avisarFuncao();
@@ -319,13 +323,15 @@ public final class LigacaoNativa {
                     }
                 }, of);
             }
-            @Override public void onCreateFailure(String e) { acabar("erro", false); }
+            @Override void naoCriou(String e) { acabar("erro", false); }
         }, new MediaConstraints());
     }
 
     // Quem RECEBE: lê a chamada, responde a oferta e grava "aceita".
     private void receber() {
         ref = FirebaseFirestore.getInstance().collection("chamadas").document(id);
+        // Prazo do começo ao fim (a internet pode cair em qualquer passo antes de conectar): não fica "Conectando…" para sempre.
+        H.postDelayed(() -> { if (!terminou && inicio == 0) { aviso = "Não foi possível conectar"; acabar("encerrada", true); } }, CONECTAR_MS + 15000);
         ref.get().addOnSuccessListener(s -> {
             if (terminou) return;
             if (!s.exists() || !eu.equals(s.getString("para"))) { aviso = "Chamada não encontrada"; acabar("erro", false); return; }
@@ -338,7 +344,7 @@ public final class LigacaoNativa {
             prontoCand = true; // a chamada já existe: os meus caminhos podem ir direto
             ouvirCandidatos();
             pc.setRemoteDescription(new Sdp() {
-                @Override public void onSetSuccess() {
+                @Override void definiu() {
                     remotaPronta();
                     // Ligação de voz: o lugar do vídeo que veio na oferta vira "manda e recebe" (como o site), para esta
                     // pessoa poder ligar a câmera no meio sem renegociar.
@@ -347,22 +353,23 @@ public final class LigacaoNativa {
                             if (t.getMediaType() == MediaStreamTrack.MediaType.MEDIA_TYPE_VIDEO) { t.setDirection(RtpTransceiver.RtpTransceiverDirection.SEND_RECV); transVideo = t; break; }
                     } catch (Exception e) { Log.w(TAG, "vídeo", e); }
                     pc.createAnswer(new Sdp() {
-                        @Override public void onCreateSuccess(SessionDescription r) {
+                        @Override void criou(SessionDescription r) {
                             pc.setLocalDescription(new Sdp() {
-                                @Override public void onSetSuccess() {
+                                @Override void definiu() {
                                     esperarCaminhos(2500, () -> {
                                         if (terminou) return;
+                                        aceitei = true;
                                         ref.update(mapa("status", "aceita", "resposta", sdp(pc.getLocalDescription(), r), "aceitaEm", FieldValue.serverTimestamp()))
-                                            .addOnSuccessListener(x -> { ouvirDoc(); H.postDelayed(() -> { if (!terminou && fase != Fase.CONECTADA) { aviso = "A rede não deixou conectar"; acabar("encerrada", true); } }, CONECTAR_MS); })
+                                            .addOnSuccessListener(x -> { ouvirDoc(); H.postDelayed(() -> { if (!terminou && inicio == 0) { aviso = "A rede não deixou conectar"; acabar("encerrada", true); } }, CONECTAR_MS); })
                                             .addOnFailureListener(e -> { aviso = "A chamada já terminou"; acabar("terminou", false); });
                                     });
                                 }
                             }, r);
                         }
-                        @Override public void onCreateFailure(String e) { acabar("erro", false); }
+                        @Override void naoCriou(String e) { acabar("erro", false); }
                     }, new MediaConstraints());
                 }
-                @Override public void onSetFailure(String e) { Log.w(TAG, "oferta " + e); acabar("erro", false); }
+                @Override void naoDefiniu(String e) { Log.w(TAG, "oferta " + e); acabar("erro", false); }
             }, new SessionDescription(SessionDescription.Type.OFFER, String.valueOf(of.get("sdp"))));
         }).addOnFailureListener(e -> { aviso = "Sem conexão"; acabar("erro", false); });
     }
@@ -377,9 +384,9 @@ public final class LigacaoNativa {
                 if (!temRemota && "aceita".equals(st) && resp instanceof Map) {
                     tocarChamando(false);
                     fase = Fase.CONECTANDO; avisar();
-                    pc.setRemoteDescription(new Sdp() { @Override public void onSetSuccess() { remotaPronta(); } },
+                    pc.setRemoteDescription(new Sdp() { @Override void definiu() { remotaPronta(); } },
                         new SessionDescription(SessionDescription.Type.ANSWER, String.valueOf(((Map<?, ?>) resp).get("sdp"))));
-                    H.postDelayed(() -> { if (!terminou && fase != Fase.CONECTADA) { aviso = "A rede não deixou conectar"; acabar("encerrada", true); } }, CONECTAR_MS);
+                    H.postDelayed(() -> { if (!terminou && inicio == 0) { aviso = "A rede não deixou conectar"; acabar("encerrada", true); } }, CONECTAR_MS);
                 }
                 Object rr = s.get("reresposta");
                 if (rr instanceof Map && pc != null && pc.signalingState() == PeerConnection.SignalingState.HAVE_LOCAL_OFFER) {
@@ -403,11 +410,11 @@ public final class LigacaoNativa {
 
     private void responderReoferta(String sdpRe) {
         pc.setRemoteDescription(new Sdp() {
-            @Override public void onSetSuccess() {
+            @Override void definiu() {
                 pc.createAnswer(new Sdp() {
-                    @Override public void onCreateSuccess(SessionDescription r) {
+                    @Override void criou(SessionDescription r) {
                         pc.setLocalDescription(new Sdp() {
-                            @Override public void onSetSuccess() { esperarCaminhos(1500, () -> { if (!terminou) ref.update(mapa("reresposta", sdp(pc.getLocalDescription(), r))); }); }
+                            @Override void definiu() { esperarCaminhos(1500, () -> { if (!terminou) ref.update(mapa("reresposta", sdp(pc.getLocalDescription(), r))); }); }
                         }, r);
                     }
                 }, new MediaConstraints());
@@ -436,23 +443,26 @@ public final class LigacaoNativa {
             fase = Fase.RECONECTANDO; avisar();
             if (caiuEm == 0) caiuEm = SystemClock.elapsedRealtime();
             final long marca = caiuEm;
-            if (quemLiga) H.postDelayed(this::reconectar, 2500);
+            // Uma tentativa de cada vez: "caiu" e "falhou" chegam em seguida e cada um abria a sua fila de tentativas.
+            if (quemLiga && !tentando) { tentando = true; H.postDelayed(tentar, 2500); }
             H.postDelayed(() -> { if (!terminou && caiuEm == marca && fase == Fase.RECONECTANDO) { aviso = "A ligação caiu"; acabar("encerrada", true); } }, QUEDA_MS);
         }
     }
 
+    private boolean tentando;
+    private final Runnable tentar = this::reconectar;
     private void reconectar() {
-        if (terminou || fase != Fase.RECONECTANDO || pc == null) return;
+        if (terminou || fase != Fase.RECONECTANDO || pc == null) { tentando = false; return; }
         MediaConstraints mc = new MediaConstraints();
         mc.mandatory.add(new MediaConstraints.KeyValuePair("IceRestart", "true"));
         pc.createOffer(new Sdp() {
-            @Override public void onCreateSuccess(SessionDescription of) {
+            @Override void criou(SessionDescription of) {
                 pc.setLocalDescription(new Sdp() {
-                    @Override public void onSetSuccess() { esperarCaminhos(1500, () -> { if (!terminou) ref.update(mapa("reoferta", sdp(pc.getLocalDescription(), of))); }); }
+                    @Override void definiu() { esperarCaminhos(1500, () -> { if (!terminou) ref.update(mapa("reoferta", sdp(pc.getLocalDescription(), of))); }); }
                 }, of);
             }
         }, mc);
-        H.postDelayed(this::reconectar, 7000);
+        H.postDelayed(tentar, 7000);
     }
 
     // ---------- caminhos (ICE) ----------
@@ -508,6 +518,7 @@ public final class LigacaoNativa {
 
     // ---------- mídia ----------
     private void chegouTrilha(RtpReceiver r) {
+        if (terminou) return;
         MediaStreamTrack t = r.track();
         if (t instanceof AudioTrack) { audioRemoto = (AudioTrack) t; audioRemoto.setEnabled(!espera); }
         if (t instanceof VideoTrack) {
@@ -744,6 +755,8 @@ public final class LigacaoNativa {
                 c.setRequestMethod("POST"); c.setDoOutput(true); c.setConnectTimeout(8000); c.setReadTimeout(70000);
                 c.setRequestProperty("Content-Type", "application/json");
                 c.setRequestProperty("Authorization", "Bearer " + r.getToken());
+                String prova = AppCheckNativo.prova(); // com o App Check "Exigir", a função recusa sem ela
+                if (!prova.isEmpty()) c.setRequestProperty("X-Firebase-AppCheck", prova);
                 byte[] corpo = ("{\"data\":{\"acao\":\"avisar\",\"id\":\"" + id + "\"}}").getBytes(StandardCharsets.UTF_8);
                 try (OutputStream o = c.getOutputStream()) { o.write(corpo); }
                 c.getResponseCode();
@@ -754,9 +767,11 @@ public final class LigacaoNativa {
 
     // ---------- fim ----------
     /** Encerrar pela tela ou pela notificação. */
-    void encerrar() { acabar(fase == Fase.CONECTADA || fase == Fase.RECONECTANDO ? "encerrada" : quemLiga ? "cancelada" : "encerrada", true); }
+    void encerrar() { acabar(fase == Fase.CONECTADA || fase == Fase.RECONECTANDO ? "encerrada" : quemLiga ? "cancelada" : aceitei ? "encerrada" : "recusada", true); }
+    /** Quem recebe já mandou o "aceita" (antes disso, desligar = recusar). */
+    private volatile boolean aceitei;
 
-    private void acabarDepois(String status) { avisar(); H.postDelayed(() -> acabar(status, false), 1600); }
+    private void acabarDepois(String status) { tocarChamando(false); avisar(); H.postDelayed(() -> acabar(status, false), 1600); }
 
     private void acabar(String status, boolean gravar) {
         if (terminou) return;
@@ -774,7 +789,7 @@ public final class LigacaoNativa {
         try { if (canal != null) { canal.unregisterObserver(); canal.close(); } } catch (Exception ignored) {}
         try { if (pc != null) pc.close(); } catch (Exception ignored) {}
         try { if (fonteVideo != null) fonteVideo.dispose(); if (fonteAudio != null) fonteAudio.dispose(); } catch (Exception ignored) {}
-        pc = null; canal = null; camera = null;
+        pc = null; canal = null; camera = null; transVideo = null;
         audioLigacao(false); proximidade();
         LigacaoServico.desligar(ctx);
         Telefonia.fim(id, gravar && "encerrada".equals(status) ? "local" : status);
@@ -785,9 +800,9 @@ public final class LigacaoNativa {
         // Reserva: o motor do celular falhou ao atender (antes de gravar "aceita") e a ligação ainda toca — o site atende
         // (ligacao.html), como antes das ligações nativas. A pessoa não perde a ligação.
         if (!quemLiga && "erro".equals(status) && !gravar) {
-            Intent i = new Intent(ctx, MainActivity.class).setAction("hf.ATENDER_SITE." + id)
+            Intent i = MainActivity.abrirPagina(ctx, Notificador.urlAtender(id, conv)).setAction("hf.ATENDER_SITE." + id)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                .putExtra(MainActivity.EXTRA_URL, Notificador.urlAtender(id, conv)).putExtra(MainActivity.EXTRA_CHAMADA, id);
+                .putExtra(MainActivity.EXTRA_CHAMADA, id);
             try { ctx.startActivity(i); } catch (Exception ignored) {}
         }
     }
@@ -808,10 +823,20 @@ public final class LigacaoNativa {
         SessionDescription s = local != null && local.description != null && local.description.length() <= 30000 ? local : reserva;
         return mapa("type", s.type.canonicalForm(), "sdp", s.description);
     }
-    private static class Sdp implements SdpObserver {
-        @Override public void onCreateSuccess(SessionDescription s) {}
-        @Override public void onSetSuccess() {}
-        @Override public void onCreateFailure(String e) { Log.w(TAG, "sdp " + e); }
-        @Override public void onSetFailure(String e) { Log.w(TAG, "sdp " + e); }
+    /**
+     * Respostas do WebRTC. Elas chegam numa linha de trabalho dele: aqui passam sempre para a linha principal e só valem se a
+     * ligação ainda existe. Antes, desligar no mesmo instante em que a oferta ficava pronta fechava o app (a conexão já era
+     * null) e uma falha ali fechava a conexão por dentro da própria linha dela (podia travar).
+     */
+    private class Sdp implements SdpObserver {
+        void criou(SessionDescription s) {}
+        void definiu() {}
+        void naoCriou(String e) {}
+        void naoDefiniu(String e) {}
+        private void naPrincipal(Runnable r) { H.post(() -> { if (terminou || pc == null) return; try { r.run(); } catch (Exception e) { Log.w(TAG, "sdp", e); } }); }
+        @Override public final void onCreateSuccess(SessionDescription s) { naPrincipal(() -> criou(s)); }
+        @Override public final void onSetSuccess() { naPrincipal(this::definiu); }
+        @Override public final void onCreateFailure(String e) { Log.w(TAG, "sdp " + e); naPrincipal(() -> naoCriou(e)); }
+        @Override public final void onSetFailure(String e) { Log.w(TAG, "sdp " + e); naPrincipal(() -> naoDefiniu(e)); }
     }
 }

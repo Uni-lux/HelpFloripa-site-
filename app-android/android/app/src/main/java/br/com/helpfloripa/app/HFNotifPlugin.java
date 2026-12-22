@@ -81,10 +81,23 @@ public class HFNotifPlugin extends Plugin {
     @PluginMethod
     public void sessao(PluginCall call) {
         boolean logado = Boolean.TRUE.equals(call.getBoolean("logado", false));
+        String uid = call.getString("uid", "");
         getContext().getSharedPreferences(MainActivity.PREFS_SESSAO, android.content.Context.MODE_PRIVATE)
-            .edit().putBoolean("logado", logado).apply();
+            .edit().putBoolean("logado", logado).putString("uid", logado && uid != null ? uid : "").apply();
+        if (!logado) Notificador.esquecerTudo(getContext());
         call.resolve();
     }
+    /** O aviso é para quem está entrado agora neste celular? (sem saber = mostra, como antes) */
+    static boolean daContaDaqui(android.content.Context c, String u) {
+        android.content.SharedPreferences sp = c.getSharedPreferences(MainActivity.PREFS_SESSAO, android.content.Context.MODE_PRIVATE);
+        if (!sp.getBoolean("logado", true)) return false;
+        String eu = sp.getString("uid", "");
+        return u == null || u.isEmpty() || eu.isEmpty() || eu.equals(u);
+    }
+
+    /** O app foi aberto (push.js): tira as notificações vistas, menos uma ligação tocando. */
+    @PluginMethod
+    public void limparVistas(PluginCall call) { Notificador.limparVistas(getContext()); call.resolve(); }
 
     /**
      * Toque de ligação com o app aberto (chamadas.js, 20/12/2026): o mesmo toque de chamada do celular, em repetição, com
@@ -99,7 +112,7 @@ public class HFNotifPlugin extends Plugin {
         if (tocar) tocarToque(getContext());
         call.resolve();
     }
-    static void tocarToque(android.content.Context ctx) {
+    static synchronized void tocarToque(android.content.Context ctx) {
         pararToque();
         {
             try {
@@ -132,7 +145,7 @@ public class HFNotifPlugin extends Plugin {
             } catch (Exception ignored) {}
         }
     }
-    static void pararToque() {
+    static synchronized void pararToque() {
         try { if (toque != null) toque.stop(); } catch (Exception ignored) {}
         try { if (vib != null) vib.cancel(); } catch (Exception ignored) {}
         toque = null; vib = null;

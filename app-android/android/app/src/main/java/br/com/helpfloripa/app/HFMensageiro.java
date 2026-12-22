@@ -21,15 +21,18 @@ public class HFMensageiro extends MessagingService {
         if (d == null || !"2".equals(d.get("hf"))) return;
         String tipo = d.get("tipo");
         if (tipo == null) tipo = "";
+        // Ninguém entrado neste celular, ou o aviso é de outra conta (a pessoa saiu e outra entrou): não mostra.
+        if (!HFNotifPlugin.daContaDaqui(this, d.get("u"))) return;
         try {
             switch (tipo) {
                 case "mensagem":
-                    // Chegou ao aparelho: entregue (mesmo com o app fechado, como no WhatsApp).
-                    Notificador.enviar(d.get("acaoUrl"), "entregue", d.get("u"), d.get("conversa"), d.get("msg"), d.get("tk"), null);
                     // Mostra sempre, como no WhatsApp, menos quando a pessoa está com ESTA conversa aberta na tela (o chat já
                     // mostra a mensagem). Antes, com o app aberto em outra aba (Diário, Perfil...), não aparecia nada.
                     boolean nestaConversa = MainActivity.naFrente && d.get("conversa") != null && d.get("conversa").equals(MainActivity.conversaAberta);
-                    if (!nestaConversa) Notificador.mensagem(this, d);
+                    // Primeiro mostra; o "entregue" vai depois (antes a notificação esperava essa ida ao servidor, até 16 s).
+                    try { if (!nestaConversa) Notificador.mensagem(this, d); } catch (Exception ignored) {}
+                    // Chegou ao aparelho: entregue (mesmo com o app fechado, como no WhatsApp).
+                    Notificador.enviar(d.get("acaoUrl"), "entregue", d.get("u"), d.get("conversa"), d.get("msg"), d.get("tk"), null);
                     break;
                 case "chamada":
                     // Na frente, a tela de chamada do site já toca; fechado ou no fundo, toca aqui, em tela cheia.
