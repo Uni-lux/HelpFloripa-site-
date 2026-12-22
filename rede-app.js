@@ -416,6 +416,7 @@ async function abrirListaNativa() {
 }
 function irOuNativa(k) {
   if (k !== "mensagens" || atual === "mensagens" || !pluginConversas() || !MENSAGENS_NATIVAS) { ir(k); return; }
+  if (abrindoNativa) return; // 2º toque enquanto a lista nativa abre: não abre a do site por baixo também
   abrirListaNativa().then((ok) => { if (!ok) ir(k); }, () => ir(k));
 }
 // A lista nativa pediu para abrir uma conversa (ou a "nova conversa") aqui.

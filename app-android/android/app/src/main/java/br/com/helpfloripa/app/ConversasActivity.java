@@ -187,7 +187,7 @@ public class ConversasActivity extends Activity {
             if (erro != null) { deuErro = true; if (!carregou) pintar(); return; }
             if (snap == null) return;
             // Só a conexão mudou (sem documento novo): nada a fazer, menos sair do "carregando".
-            if (carregou && snap.getDocumentChanges().isEmpty()) return;
+            if (carregou && snap.getDocumentChanges(MetadataChanges.INCLUDE).isEmpty()) return;
             List<Conv> l = new ArrayList<>();
             for (DocumentSnapshot d : snap.getDocuments()) { Conv c = ler(d); if (c != null) l.add(c); }
             Collections.sort(l, (a, b) -> a.fixada != b.fixada ? (a.fixada ? -1 : 1) : Long.compare(b.atualizado, a.atualizado));
@@ -272,8 +272,8 @@ public class ConversasActivity extends Activity {
         PERFIS.put(id, p);
         final Perfil alvo = p;
         db.collection("perfis_publicos").document(id).get(Source.CACHE)
-            .addOnSuccessListener(s -> { lerPerfil(alvo, s); pintarDepois(); })
-            .addOnCompleteListener(t -> renovarPerfil(id, alvo));
+            .addOnSuccessListener(s -> { lerPerfil(alvo, s); repintarViva(); })
+            .addOnCompleteListener(t -> { ConversasActivity a = viva != null ? viva.get() : null; if (a != null && !a.isFinishing()) a.renovarPerfil(id, alvo); });
         return p;
     }
     // Nome e foto de agora: 1 leitura do servidor por pessoa a cada 10 min (como a lista do site, docComValidade).
@@ -282,7 +282,7 @@ public class ConversasActivity extends Activity {
         if (agora - p.lidoServidorEm < 10 * 60000L) return;
         p.lidoServidorEm = agora;
         db.collection("perfis_publicos").document(id).get(Source.SERVER)
-            .addOnSuccessListener(s -> { lerPerfil(p, s); pintarDepois(); })
+            .addOnSuccessListener(s -> { lerPerfil(p, s); repintarViva(); })
             .addOnFailureListener(e -> p.lidoServidorEm = 0);
     }
     private static void lerPerfil(Perfil p, DocumentSnapshot s) {
@@ -291,6 +291,11 @@ public class ConversasActivity extends Activity {
         p.existe = true;
         p.nome = texto(s.get("nome")); p.nick = texto(s.get("nickname")); p.foto = texto(s.get("fotoPerfil"));
         p.verificado = Boolean.TRUE.equals(s.get("verificado"));
+    }
+    // A resposta pode chegar depois que esta tela fechou e outra abriu: repinta a que está aberta agora.
+    private static void repintarViva() {
+        ConversasActivity a = viva != null ? viva.get() : null;
+        if (a != null && !a.isFinishing() && !a.isDestroyed()) a.pintarDepois();
     }
     private boolean pintarMarcado;
     private void pintarDepois() {
@@ -308,7 +313,7 @@ public class ConversasActivity extends Activity {
         q = c.leituraTs != null ? q.whereGreaterThan("criadoEm", c.leituraTs) : q.whereEqualTo("remetenteId", c.outro);
         q.count().get(AggregateSource.SERVER).addOnSuccessListener(r -> {
             CONTAGENS.put(c.id, new long[]{c.atualizado, r.getCount()});
-            pintarDepois();
+            repintarViva();
         }).addOnFailureListener(e -> CONTAGENS.remove(c.id));
     }
 
@@ -647,18 +652,27 @@ public class ConversasActivity extends Activity {
             LinearLayout meio = new LinearLayout(ConversasActivity.this);
             meio.setOrientation(LinearLayout.VERTICAL);
             meio.setPadding(px(12), 0, 0, 0);
-            LinearLayout l1 = new LinearLayout(ConversasActivity.this);
-            l1.setGravity(Gravity.CENTER_VERTICAL);
+            // Linha 1: a hora é medida primeiro (fica sempre à vista); o nome encolhe com "…" antes dos ícones e do tipo.
+            android.widget.RelativeLayout l1 = new android.widget.RelativeLayout(ConversasActivity.this);
+            hora.setPadding(px(8), 0, 0, 0);
+            hora.setId(View.generateViewId());
+            android.widget.RelativeLayout.LayoutParams lh = new android.widget.RelativeLayout.LayoutParams(-2, -2);
+            lh.addRule(android.widget.RelativeLayout.ALIGN_PARENT_END); lh.addRule(android.widget.RelativeLayout.CENTER_VERTICAL);
+            l1.addView(hora, lh);
+            LinearLayout grupo = new LinearLayout(ConversasActivity.this);
+            grupo.setGravity(Gravity.CENTER_VERTICAL);
             nome.setSingleLine(true); nome.setEllipsize(TextUtils.TruncateAt.END);
-            l1.addView(nome, new LinearLayout.LayoutParams(-2, -2, 0));
+            grupo.addView(nome, new LinearLayout.LayoutParams(-2, -2, 1));
             selo = icone("selo", AZUL, 16); ((LinearLayout.LayoutParams) selo.getLayoutParams()).leftMargin = px(3);
             pin = icone("pin", cSub, 14); ((LinearLayout.LayoutParams) pin.getLayoutParams()).leftMargin = px(4);
             mudo = icone("mudo", cSub, 14); ((LinearLayout.LayoutParams) mudo.getLayoutParams()).leftMargin = px(4);
-            l1.addView(selo); l1.addView(pin); l1.addView(mudo);
-            tipo.setSingleLine(true); tipo.setEllipsize(TextUtils.TruncateAt.END); tipo.setPadding(px(5), 0, 0, 0);
-            l1.addView(tipo, new LinearLayout.LayoutParams(0, -2, 1));
-            hora.setPadding(px(8), 0, 0, 0);
-            l1.addView(hora);
+            grupo.addView(selo); grupo.addView(pin); grupo.addView(mudo);
+            tipo.setSingleLine(true); tipo.setPadding(px(5), 0, 0, 0);
+            grupo.addView(tipo, new LinearLayout.LayoutParams(-2, -2, 0));
+            android.widget.RelativeLayout.LayoutParams lg = new android.widget.RelativeLayout.LayoutParams(-2, -2);
+            lg.addRule(android.widget.RelativeLayout.START_OF, hora.getId()); lg.addRule(android.widget.RelativeLayout.ALIGN_PARENT_START);
+            lg.addRule(android.widget.RelativeLayout.CENTER_VERTICAL);
+            l1.addView(grupo, lg);
             LinearLayout l2 = new LinearLayout(ConversasActivity.this);
             l2.setGravity(Gravity.CENTER_VERTICAL);
             l2.setPadding(0, px(5), 0, 0);
