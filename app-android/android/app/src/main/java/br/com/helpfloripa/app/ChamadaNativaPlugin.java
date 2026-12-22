@@ -35,6 +35,12 @@ public class ChamadaNativaPlugin extends Plugin {
     @PluginMethod
     public void config(PluginCall call) {
         Telefonia.configurar(getContext(), call.getBoolean("sistema", true));
+        // TURN (22/12/2026): só quando o site manda "turn" (app novo + chave TURN_LIGADO); sem o campo fica como estava.
+        Boolean turn = call.getBoolean("turn", null);
+        if (turn != null) Turn.configurar(getContext(), turn);
+        else Turn.aquecer(getContext());
+        Boolean ac = call.getBoolean("appCheck", null);
+        if (ac != null) AppCheckNativo.configurar(getContext(), ac);
         JSObject r = new JSObject(); r.put("sistema", Telefonia.ligada(getContext()) && Telefonia.existe(getContext()));
         call.resolve(r);
     }
@@ -50,7 +56,16 @@ public class ChamadaNativaPlugin extends Plugin {
 
     @PluginMethod
     public void sair(PluginCall call) {
-        try { if (LigacaoNativa.disponivel(getContext()) && !LigacaoNativa.ocupado()) FirebaseAuth.getInstance().signOut(); } catch (Exception ignored) {}
+        try {
+            if (LigacaoNativa.disponivel(getContext()) && !LigacaoNativa.ocupado()) {
+                FirebaseAuth.getInstance().signOut();
+                // Saiu da conta: a cópia das conversas e as fotos da lista nativa saem do celular (como o site faz).
+                ConversasActivity.esquecer(getContext());
+                Turn.esquecer(getContext());
+                com.google.firebase.firestore.FirebaseFirestore f = com.google.firebase.firestore.FirebaseFirestore.getInstance();
+                f.terminate().continueWithTask(t -> f.clearPersistence());
+            }
+        } catch (Exception ignored) {}
         call.resolve();
     }
 

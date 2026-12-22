@@ -4189,6 +4189,49 @@ chat da equipe).
   Varredura: câmera ligada antes de conectar = o serviço "Em ligação" já sobe com o tipo câmera (senão a janelinha perdia a
   câmera no fundo).
   Falta dos nativos: TURN (segredos CF_TURN_* do Cloudflare) e App Check com Play Integrity.
+- **Lista de conversas nativa (22/12/2026, PR depois do #335, sem regra nova; só APK novo + site):** pedido dele ("comece
+  pelas mensagens nativas, a aba de conversas"). `ConversasActivity.java` (lista desenhada pelo app, abre na hora com a cópia
+  do Firestore do celular e acompanha ao vivo): `conversas` participantes array-contains (300), perfis `perfis_publicos`
+  (cópia primeiro, servidor 1×/10 min por pessoa), `usuarios.restritos/privacidade.confirmacaoLeitura`, número de não lidas
+  por contagem no servidor (como o site), fixadas primeiro, ✓/✓✓/✓✓ verde, digitando, selo, tipo do negócio, busca sem
+  acento, abas Pessoal | Negócios (`negocios` donoId, guardado em prefs), filtros Não lidas · Solicitações · Arquivadas ·
+  Restritas, segurar = Fixar/Silenciar/Arquivar/Apagar só para mim (mesmas gravações do site), "+" = Nova conversa do site.
+  `FotosLista.java` (fotos redondas, memória + cache do app, só Storage/Google/data:), `IconeDesenhado.java` (ícones de traço).
+  `ConversasNativasPlugin` ("ConversasNativas": `abrir({uid, escuro, temNegocio, volta})` recusa "conta" se o Firebase do app
+  não é a mesma conta e "fundo" com volta e o app atrás; evento "fechou"). Tocar numa conversa: `MainActivity.abrirNoMensagens`
+  → `window.__hfMensagensNativa({conversa})` (rede-app.js troca para a aba Mensagens e passa ao quadro; mensagens-app.js abre;
+  reserva = `mensagens.html?conversa=ID&nativa=1`). Fechar essa conversa reabre a lista (`daNativa`/`reabrirListaNativa`);
+  sair da lista pelo voltar devolve a aba de antes (`abaAntesNativa`). Só o TOQUE na aba Mensagens abre a lista nativa
+  (deslizar mostra a do site). Chave `MENSAGENS_NATIVAS` no rede-app.js; precisa da ligação nativa pronta
+  (`window.__hfNativaPronta` agora exposto pelo chamadas.js; a rede aquece 3 s depois de abrir). Sair da conta: o app apaga
+  a cópia do Firestore nativo (terminate + clearPersistence) e as fotos da lista. Fica no site: Notas, rascunhos, "Online
+  agora", aba Chamadas. Teste `t-conversas-nativas.mjs` (22, app de mentira). Não testado num celular.
+- **TURN e App Check no app (22/12/2026, mesmo PR da lista nativa, sem regra nova; só APK novo + site):** `Turn.java`:
+  o motor das ligações nativas usa os servidores TURN do site (função `credenciaisTurn`, POST com o token da conta) quando a
+  chave `TURN_LIGADO` do servidor.js chega pelo `ChamadaNativa.config({turn})`; credencial guardada no celular até vencer
+  (~4 h, da mesma conta), buscada por trás ao abrir o site e quando uma ligação chega (`Notificador.chamada`); falhou = 10 min
+  sem tentar e a ligação segue só com STUN; `criarConexao` nunca espera. `AppCheckNativo.java` + dependência
+  `firebase-appcheck-playintegrity`: instala o Play Integrity antes do 1º uso do banco (`LigacaoNativa.disponivel`) só com a
+  chave `APP_CHECK_APP` do chamadas.js (false até ele registrar o app — passos em `_regras/APP-ANDROID-LEIA-ME.md`; APK fora
+  da Play não passa). Sair da conta apaga a credencial do TURN. `t-ligacao-nativa` confere `turn: false` (19).
+- **Atalhos do ícone do app (22/12/2026, mesmo PR #336, só APK novo):** segurar o ícone → Mensagens · Publicar · Flash ·
+  Negócios (`res/xml/atalhos.xml`, ícones `drawable/atalho_*.xml` círculo escuro + desenho ciano, textos em strings.xml).
+  Todos vão pela `AtalhoActivity` (sem tela, tarefa própria, `taskAffinity=""`, só os 4 destinos fixos): o Android abre
+  atalho limpando a tarefa, e assim o site aberto no app não é fechado. Mensagens = lista nativa direto se ela já abriu antes
+  nesta conta (`ConversasActivity.podeAbrirSozinha`, prefs `ok_uid`, apagado ao sair) senão `rede.html?aba=mensagens`;
+  Publicar = `feed.html?publicar=1`; Flash = `feed.html?novoFlash=1`; Negócios = `negocios.html`.
+- **6ª varredura da lista nativa (22/12/2026, mesmo PR #336, só APK novo):** cada ConversasActivity com o seu Handler (com
+  um só, estático, o onDestroy da lista antiga apagava os passos da nova — voltar da conversa reabre a lista antes de a
+  antiga terminar — e ela parava de atualizar fotos/números); conta do app diferente na abertura = "falhou" (a aba do site
+  abre; antes ficava sem nada); finish uma vez só; sem internet, perfil e contagem esperam 1 min para tentar de novo (antes
+  a cada linha desenhada); FotosLista: arquivo pelo SHA-256 do endereço (hashCode podia trocar a foto) e foto baixando
+  durante o "sair da conta" não volta para o celular (`geracao`); TURN manda a prova do App Check (`AppCheckNativo.prova`)
+  quando ele estiver ligado (com "Exigir" a função recusaria).
+- **7ª varredura (22/12/2026, mesmo PR #336, só site):** "+" da lista nativa → Nova conversa do site: fechar sem escolher
+  ninguém deixava a lista do SITE à mostra; agora reabre a nativa, e escolher alguém faz a conversa contar como vinda da
+  lista (fechar ela volta para a nativa). `novaDaNativa`/`aberturas`/`ultimaPedida` em mensagens-app.js (MutationObserver no
+  `#painelNova`; iniciarConversaCom fecha o painel e chama abrirConversa na mesma hora). `t-conversas-nativas` 27.
+  `t-mensagens-whats` ("avião de papel") e `t-solicitacoes` (3) falham igual no código de antes (testes velhos).
 **PARA O PRÓXIMO CHAT (20/12/2026, fim do chat):** PR #315 (teclado, "lida" verde, gravação de áudio) mesclado; PR #316
 (login "Help Floripa" + links para os atalhos do Google) aberto. **Próximo (uma coisa de cada vez, pedido dele): aba Chamadas**
 (mensagens-app.js). Causas: `renderizarChamadas` grava `gravarCfgCham({ visto: Date.now() })` a CADA desenho (tocar em

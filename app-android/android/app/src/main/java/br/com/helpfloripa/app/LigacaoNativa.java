@@ -125,7 +125,11 @@ public final class LigacaoNativa {
     // ---------- login nativo ----------
     /** O Firebase do app está configurado (google-services.json) — sem ele não há ligação nativa. */
     static boolean disponivel(Context c) {
-        try { return !FirebaseApp.getApps(c.getApplicationContext()).isEmpty() || FirebaseApp.initializeApp(c.getApplicationContext()) != null; }
+        try {
+            boolean ok = !FirebaseApp.getApps(c.getApplicationContext()).isEmpty() || FirebaseApp.initializeApp(c.getApplicationContext()) != null;
+            if (ok) AppCheckNativo.instalar(c); // App Check (Play Integrity) antes do 1º uso do banco, se a chave estiver ligada
+            return ok;
+        }
         catch (Exception e) { return false; }
     }
     static String uid(Context c) {
@@ -222,6 +226,8 @@ public final class LigacaoNativa {
         prepararFabrica(ctx);
         List<PeerConnection.IceServer> ice = new ArrayList<>();
         ice.add(PeerConnection.IceServer.builder(java.util.Arrays.asList("stun:stun.l.google.com:19302", "stun:stun.cloudflare.com:3478")).createIceServer());
+        // TURN (Cloudflare, chave TURN_LIGADO do site): só a credencial já guardada, sem esperar a internet aqui.
+        ice.addAll(Turn.servidores(ctx));
         PeerConnection.RTCConfiguration cfg = new PeerConnection.RTCConfiguration(ice);
         cfg.sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN;
         cfg.continualGatheringPolicy = PeerConnection.ContinualGatheringPolicy.GATHER_CONTINUALLY;

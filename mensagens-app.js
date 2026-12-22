@@ -19,7 +19,7 @@ ligarDeslizarFlash(); // deslizar para o lado na lista de conversas troca de aba
 import { conferirEmail, emailPendente, MSG_EMAIL, midiaSegura, mostrarAvisoEmail } from "./seguranca.js?v=8";
 import { confirmarHF } from "./confirmar.js?v=11";
 import { relogioDe, ufDe } from "./fuso.js?v=1";
-import { textoChamada, descreverChamada, duracaoTexto, aquecerLigacao } from "./chamadas.js?v=31";
+import { textoChamada, descreverChamada, duracaoTexto, aquecerLigacao } from "./chamadas.js?v=33";
 import { avaliarNegocio, avaliarCliente, estrelas, whatsAvaliacao, TIPOS_NEGOCIO, lerResumos, media, notaTexto } from "./avaliacoes.js?v=31";
 import { buscarPessoas } from "./pessoas.js?v=8";
 import { docComValidade, docsComValidade, docsPorIds } from "./leituras.js?v=6";
@@ -1987,6 +1987,8 @@ async function abrirConversa(id, { historico = true } = {}) {
   // Abriu a conversa: a notificação dela sai do celular (app do Android, Notificador.java).
   try { top.Capacitor?.Plugins?.HFNotif?.limpar?.({ tag: "conv-" + id }); } catch {}
   if (!id) return;
+  aberturas++; ultimaPedida = id;
+  if (daNativa && daNativa !== id) daNativa = ""; // outra conversa, aberta pelo site
   if (ativa?.id === id) { document.body.classList.add("chat-aberto"); return; }
   pararOuvintes();
   fecharBuscaChat();
@@ -2061,7 +2063,57 @@ async function abrirConversa(id, { historico = true } = {}) {
   if (matchMedia("(min-width: 821px)").matches) $("texto").focus();
 }
 
+// ---------- lista de conversas nativa (app do Android, ConversasActivity, 22/12/2026) ----------
+// A conversa que veio da lista nativa: ao fechar (voltar), a lista nativa abre de novo, como nos apps (lista → conversa →
+// voltar → lista). Outra conversa aberta por aqui, ou a aba do Mensagens escondida, desfaz isso.
+let daNativa = "", novaDaNativa = false, aberturas = 0, aberturasAntes = 0, ultimaPedida = "";
+const ID_CONVERSA = /^[A-Za-z0-9_-]{1,160}$/;
+function pluginConversasNativas() {
+  try { const C = window.top?.Capacitor || window.Capacitor; return C?.isNativePlatform?.() ? C.Plugins?.ConversasNativas || null : null; } catch { return null; }
+}
+function temaEscuro() {
+  let t = "sistema"; try { t = JSON.parse(localStorage.getItem("hf-chat-config") || "{}").tema || "sistema"; } catch {}
+  return t === "escuro" || (t === "sistema" && matchMedia("(prefers-color-scheme: dark)").matches);
+}
+async function reabrirListaNativa() {
+  const P = pluginConversasNativas();
+  if (!P || !eu?.uid || document.hidden || window.__hfGavetaAberta === false) return;
+  const ok = await Promise.race([window.__hfNativaPronta?.().catch(() => false), new Promise((r) => setTimeout(() => r(false), 2500))]);
+  if (!ok) return;
+  const op = { uid: eu.uid, escuro: temaEscuro(), volta: true };
+  if (temNegocio != null) op.temNegocio = temNegocio;
+  P.abrir(op).catch(() => {});
+}
+function ligarListaNativa() {
+  window.__hfMensagensNativa = (o) => {
+    if (!o || typeof o !== "object") return false;
+    if (o.conversa) {
+      if (!ID_CONVERSA.test(String(o.conversa))) return false;
+      if (minhasNotasAbertas()) fecharMinhasNotas({ historico: false });
+      daNativa = String(o.conversa);
+      abrirConversa(daNativa);
+      return true;
+    }
+    if (o.acao === "nova") { novaDaNativa = true; aberturasAntes = aberturas; abrirPainel("painelNova"); return true; }
+    return false;
+  };
+  addEventListener("hf:gaveta", () => { if (window.__hfGavetaAberta === false) { daNativa = ""; novaDaNativa = false; } });
+  // "+" da lista nativa: fechar a escolha de pessoas sem escolher ninguém volta para a lista nativa; escolheu alguém =
+  // a conversa aberta conta como vinda da lista (fechar ela também volta para a lista).
+  const pn = $("painelNova");
+  if (pn) new MutationObserver(() => {
+    if (!novaDaNativa || pn.classList.contains("aberto")) return;
+    novaDaNativa = false;
+    // (iniciarConversaCom fecha o painel e chama abrirConversa na mesma hora: aqui já dá para saber se abriu uma)
+    if (aberturas > aberturasAntes && ID_CONVERSA.test(ultimaPedida)) daNativa = ultimaPedida;
+    else setTimeout(reabrirListaNativa, 0);
+  }).observe(pn, { attributes: true, attributeFilter: ["class"] });
+}
+
 function fecharConversa({ historico = true } = {}) {
+  const eraNativa = !!daNativa && ativa?.id === daNativa;
+  daNativa = "";
+  if (eraNativa) setTimeout(reabrirListaNativa, 0);
   if (grav.modo) pararGravacao(false);
   fecharMenu();
   fecharPainelEmoji();
@@ -4993,18 +5045,18 @@ async function fazerLigacao(modo) {
   if (!ativa?.outroId) return;
   if (bloqueios.meus.has(ativa.outroId) || bloqueios.deles?.has?.(ativa.outroId)) { toast("Não é possível ligar para esta pessoa."); return; }
   const conv = ativa.id;
-  const { ligar } = await import("./chamadas.js?v=31");
+  const { ligar } = await import("./chamadas.js?v=33");
   const r = await ligar({ para: ativa.outroId, nome: ativa.nome, foto: ativa.foto, conv, tipo: modo });
   if (r.status === "erro") { toast(r.erro); return; }
   try {
     await publicarMensagem(conv, { remetenteId: eu.uid, texto: "", criadoEm: fb.serverTimestamp(), tipoArquivo: "cartao", cartao: { tipo: "chamada", modo, resultado: r.status, duracao: r.duracaoSeg || 0 } });
-    if (r.idNativa) (await import("./chamadas.js?v=31")).nativaCartaoFeito(r.idNativa);
+    if (r.idNativa) (await import("./chamadas.js?v=33")).nativaCartaoFeito(r.idNativa);
   } catch (e) { console.warn("[Chamada] cartão", e); }
 }
 // Ligação feita pelo app que terminou com outra página aberta: o cartão que faltou entra agora.
 async function cartoesDeLigacoesNativas() {
   if (window.top !== window && !window.__hfShell && !window.parent?.__hfShell) return;
-  const { cartoesPendentesNativa } = await import("./chamadas.js?v=31");
+  const { cartoesPendentesNativa } = await import("./chamadas.js?v=33");
   await cartoesPendentesNativa(eu?.uid, (p) => publicarMensagem(p.conv, { remetenteId: eu.uid, texto: "", criadoEm: fb.serverTimestamp(), tipoArquivo: "cartao",
     cartao: { tipo: "chamada", modo: p.modo === "video" ? "video" : "audio", resultado: String(p.status || "encerrada"), duracao: Number(p.duracaoSeg) || 0 } }));
 }
@@ -6301,6 +6353,10 @@ async function iniciar() {
       const tentar = () => { if (ativa?.id === inicial && !$("btnLigar").hidden) fazerLigacao(ligarQ); else if (Date.now() - t0 < 8000) setTimeout(tentar, 250); };
       setTimeout(tentar, 400);
     }
+    ligarListaNativa();
+    // Vindo da lista nativa do app com a página fechada: "&nativa=1" (a conversa volta para a lista) e "?nova=1".
+    if (inicial && ID_CONVERSA.test(inicial) && new URLSearchParams(location.search).get("nativa") === "1") daNativa = inicial;
+    if (new URLSearchParams(location.search).get("nova") === "1") { history.replaceState({}, "", "mensagens.html"); setTimeout(() => { novaDaNativa = !!pluginConversasNativas(); aberturasAntes = aberturas; abrirPainel("painelNova"); }, 0); }
     if (new URLSearchParams(location.search).has("notas")) { history.replaceState({}, "", "mensagens.html"); abrirMinhasNotas(); }
     else if (inicial) {
       // Na gaveta (por cima de outra página, ex.: "Responder" de dentro de um flash), a conversa abre sem passo

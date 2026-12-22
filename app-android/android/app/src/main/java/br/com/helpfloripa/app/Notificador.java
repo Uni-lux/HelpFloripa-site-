@@ -288,6 +288,7 @@ public final class Notificador {
 
     // ---------- ligação ----------
     static void chamada(Context ctx, Map<String, String> d) {
+        Turn.aquecer(ctx); // ligação chegando: a credencial do TURN (se ligado) já vai sendo buscada enquanto toca
         criarCanais(ctx);
         String id = d.get("chamada"), conv = d.get("conversa");
         boolean video = "video".equals(d.get("modo"));

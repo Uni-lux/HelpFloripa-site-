@@ -31,6 +31,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/atalhos" />
 
         </activity>
 
@@ -51,6 +52,22 @@
             android:permission="android.permission.BIND_TELECOM_CONNECTION_SERVICE">
             <intent-filter><action android:name="android.telecom.ConnectionService" /></intent-filter>
         </service>
+        <!-- Atalhos do ícone (AtalhoActivity, 22/12/2026): só repassa para o app e fecha (sem tela, tarefa própria). -->
+        <activity
+            android:name=".AtalhoActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.NoDisplay"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:noHistory="true" />
+        <!-- Lista de conversas nativa (ConversasActivity, 22/12/2026): abre por cima do site, na mesma tarefa. -->
+        <activity
+            android:name=".ConversasActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode|density"
+            android:theme="@style/AppTheme.Lista"
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="adjustResize|stateHidden" />
         <!-- Ligação recebida em tela cheia, desenhada pelo próprio app (ChamadaActivity, 20/12/2026). -->
         <activity
             android:name=".ChamadaActivity"
