@@ -150,6 +150,7 @@ public class EmLigacaoActivity extends Activity implements LigacaoNativa.Ouvinte
         LinearLayout.LayoutParams la = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         la.topMargin = px(12);
         topo.addView(avisoOutro, la);
+        avisoOutro.setOnClickListener(v -> { if (l != null && l.emEspera()) Telefonia.retomar(l.id); });
         // Janelinha desligada nas configurações do celular (Xiaomi e alguns Samsung vêm assim): saindo do app, o vídeo
         // não teria onde aparecer. Mostra o atalho para ligar.
         avisoPip = texto("Janelinha flutuante desligada · Ativar", 13, 0xFF7FE3FF, false);
@@ -302,8 +303,11 @@ public class EmLigacaoActivity extends Activity implements LigacaoNativa.Ouvinte
         }
         if (l.fase != LigacaoNativa.Fase.FIM && l.fase != LigacaoNativa.Fase.CONECTADA && !l.aviso.isEmpty() && l.fase != LigacaoNativa.Fase.RECONECTANDO) s = l.aviso;
         situacao.setText(s);
-        boolean mostraAviso = l.fase == LigacaoNativa.Fase.CONECTADA && !l.aviso.isEmpty();
-        avisoOutro.setText(mostraAviso ? l.aviso : ""); avisoOutro.setVisibility(mostraAviso ? View.VISIBLE : View.GONE);
+        // Em espera (ligação do chip no meio): o aviso vira o botão para voltar à ligação.
+        boolean espera = l.emEspera() && l.fase == LigacaoNativa.Fase.CONECTADA;
+        boolean mostraAviso = l.fase == LigacaoNativa.Fase.CONECTADA && (espera || !l.aviso.isEmpty());
+        avisoOutro.setText(espera ? "Em espera · toque para voltar à ligação" : mostraAviso ? l.aviso : "");
+        avisoOutro.setClickable(espera); avisoOutro.setVisibility(mostraAviso ? View.VISIBLE : View.GONE);
         boolean vidRemoto = l.temVideoRemoto() && l.fase == LigacaoNativa.Fase.CONECTADA;
         remoto.setVisibility(vidRemoto ? View.VISIBLE : View.GONE);
         foto.setVisibility(vidRemoto ? View.GONE : View.VISIBLE);

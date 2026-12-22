@@ -523,14 +523,20 @@ public final class LigacaoNativa {
             trilhaVideo.setEnabled(!e && !noFundo);
             try { if (e || noFundo) camera.stopCapture(); else camera.startCapture(1280, 720, 30); } catch (Exception ignored) {}
         }
-        aviso = e ? "Em espera · outra ligação no celular" : "";
+        aviso = e ? "Em espera · outra ligação no celular" : avisoDoOutro();
         enviarEstado(); avisar();
     }
     boolean emEspera() { return espera; }
-    /** O sistema escolheu outra saída do som (ex.: o carro pegou a ligação). */
-    void saidaDoSistema(String s) {
+    /**
+     * O sistema escolheu outra saída do som (ex.: o carro pegou a ligação). Logo depois de um pedido nosso o sistema às vezes
+     * passa um instante pelo telefone do ouvido antes de ir para o alto-falante: isso não desfaz a escolha da pessoa.
+     */
+    private volatile long somPedidoEm;
+    void saidaDoSistema(String s, boolean certeza) {
         if (s == null || terminou) return;
-        saida = s; alto = "alto".equals(s);
+        saida = s;
+        if ("alto".equals(s)) alto = true;
+        else if (!"fone".equals(s) || certeza || SystemClock.elapsedRealtime() - somPedidoEm > 2000) alto = false;
         proximidade(); avisar();
     }
     /** Refaz a saída do som (o sistema acabou de ativar/voltar a ligação). */
@@ -562,6 +568,12 @@ public final class LigacaoNativa {
         }
         enviarEstado(); avisar();
     }
+    private String avisoDoOutro() {
+        String primeiro = nome.split(" ")[0];
+        return !outroMic ? primeiro + " silenciou o microfone"
+            : outroFundo ? primeiro + " saiu do app · a imagem volta quando voltar"
+            : video && !outroCam ? primeiro + " desligou a câmera" : "";
+    }
     private void enviarCanal(String json) {
         try { if (canal != null && canal.state() == DataChannel.State.OPEN) canal.send(new DataChannel.Buffer(ByteBuffer.wrap(json.getBytes(StandardCharsets.UTF_8)), false)); } catch (Exception ignored) {}
     }
@@ -570,10 +582,7 @@ public final class LigacaoNativa {
             JSONObject o = new JSONObject(txt);
             if ("estado".equals(o.optString("t"))) {
                 outroMic = o.optBoolean("mic", true); outroCam = o.optBoolean("cam", false); outroFundo = o.optBoolean("fundo", false);
-                String primeiro = nome.split(" ")[0];
-                aviso = !outroMic ? primeiro + " silenciou o microfone"
-                    : outroFundo ? primeiro + " saiu do app · a imagem volta quando voltar"
-                    : video && !outroCam ? primeiro + " desligou a câmera" : "";
+                aviso = avisoDoOutro();
                 avisar();
             } else if ("fim".equals(o.optString("t"))) acabar("encerrada", false);
         } catch (Exception ignored) {}
@@ -623,7 +632,7 @@ public final class LigacaoNativa {
     private void rotaDoSom() {
         // Com a ligação ativa no sistema do celular, a saída vai pelo sistema (Telefonia); se não der, pelo AudioManager.
         String pelo = Telefonia.rota(id, alto);
-        if (pelo != null) { saida = pelo; return; }
+        if (pelo != null) { saida = pelo; somPedidoEm = SystemClock.elapsedRealtime(); return; }
         AudioManager am = ctx.getSystemService(AudioManager.class);
         if (am == null) return;
         try {

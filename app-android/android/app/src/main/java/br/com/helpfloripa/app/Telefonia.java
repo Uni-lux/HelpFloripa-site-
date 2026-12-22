@@ -133,7 +133,7 @@ final class Telefonia {
 
     // ---------- ligação saindo (só a nativa) ----------
     static void saindo(Context c, LigacaoNativa l) {
-        if (l == null || !registrar(c)) return;
+        if (l == null || l.terminou() || !registrar(c)) return;
         TelecomManager t = tm(c);
         if (t == null) return;
         try {
@@ -153,6 +153,16 @@ final class Telefonia {
     /** A ligação nativa foi atendida/conectou: a Conexao fica "ativa" no sistema. */
     static void ativa(String id) {
         H.post(() -> { ConexaoServico.Conexao x = id == null ? null : conexoes.get(id); if (x != null) x.ativar(); });
+    }
+    /** A pessoa tocou em "voltar à ligação" (o sistema não tirou da espera sozinho depois da ligação do chip). */
+    static void retomar(String id) {
+        H.post(() -> {
+            ConexaoServico.Conexao x = id == null ? null : conexoes.get(id);
+            LigacaoNativa l = LigacaoNativa.atual();
+            if (l == null || l.terminou() || !l.id.equals(id)) return;
+            if (x != null && x.getState() == Connection.STATE_HOLDING) { try { x.setActive(); } catch (Exception ignored) {} }
+            l.emEspera(false); l.refazerSom();
+        });
     }
     static boolean temConexao(String id) { return id != null && conexoes.containsKey(id); }
     static boolean tocando(String id) {
