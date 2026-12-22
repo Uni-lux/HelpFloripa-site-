@@ -6295,10 +6295,22 @@ document.querySelectorAll("[data-suporte]").forEach((a) => a.addEventListener("c
 // Foto de perfil (pelas configurações): mesma moldura do perfil
 // ======================================================
 const OPCOES_FOTO = { titulo: "Foto de perfil", dica: "O círculo mostra exatamente como sua foto aparece. Deixe o rosto dentro da linha tracejada.", proporcao: 1, circulo: true, larguraSaida: 480, qualidade: 0.86, limiteBytes: 250000 };
+let salvandoFoto = false;
+// url "" = sem foto (voltam as iniciais). O perfil público primeiro: se o servidor recusar, a conta não fica diferente dele.
+async function guardarFotoPerfil(url) {
+  await salvarPerfil({ fotoPerfil: url });
+  await fb.setDoc(fb.doc(fb.db, "usuarios", eu.uid), { fotoPerfil: url }, { merge: true });
+  meuPerfil.fotoPerfil = url;
+  perfis.delete(eu.uid);
+  const nome = meuPerfil.nome || eu.displayName || "Você";
+  ["cfgAvatar", "barraAvatar"].forEach((id) => pintarAvatar($(id), url, nome));
+}
 async function trocarFotoPerfil(arquivo) {
+  if (salvandoFoto) return;
   try {
     const dataUrl = await editarImagem(arquivo, OPCOES_FOTO);
     if (!dataUrl) return;
+    salvandoFoto = true;
     toast("Salvando foto...");
     let url = dataUrl;
     if (storageFns && window.firebaseStorage) {
@@ -6308,24 +6320,36 @@ async function trocarFotoPerfil(arquivo) {
         url = await storageFns.getDownloadURL(r);
       } catch (e) { console.warn("Storage indisponível, salvando no documento:", e); }
     }
-    await Promise.all([
-      fb.setDoc(fb.doc(fb.db, "usuarios", eu.uid), { fotoPerfil: url }, { merge: true }),
-      salvarPerfil({ fotoPerfil: url })
-    ]);
-    meuPerfil.fotoPerfil = url;
-    perfis.delete(eu.uid);
-    const nome = meuPerfil.nome || eu.displayName || "Você";
-    pintarAvatar($("cfgAvatar"), url, nome);
-    pintarAvatar($("barraAvatar"), url, nome);
+    await guardarFotoPerfil(url);
     toast("Foto de perfil atualizada");
-  } catch (e) { console.error(e); toast("Não foi possível salvar a foto."); }
+  } catch (e) { console.error(e); toast(e?.servidor ? e.message : "Não foi possível salvar a foto. Confira a internet e tente de novo."); }
+  finally { salvandoFoto = false; }
 }
-["cfgTrocarFoto", "cfgFotoBt"].forEach((id) => $(id).addEventListener("click", () => $("cfgArquivoFoto").click()));
-$("cfgArquivoFoto").addEventListener("change", () => {
-  const f = $("cfgArquivoFoto").files?.[0];
-  $("cfgArquivoFoto").value = "";
+async function removerFotoPerfil() {
+  if (salvandoFoto || !(await confirmarHF({ titulo: "Remover a foto de perfil?", texto: "No lugar dela aparecem as iniciais do seu nome. Dá para pôr outra quando quiser.", ok: "Remover foto", cancelar: "Voltar", icone: "lixo" }))) return;
+  salvandoFoto = true;
+  try { await guardarFotoPerfil(""); toast("Foto de perfil removida"); }
+  catch (e) { console.error(e); toast(e?.servidor ? e.message : "Não foi possível remover a foto. Confira a internet e tente de novo."); }
+  finally { salvandoFoto = false; }
+}
+// Antes a galeria abria direto. A lista de fotos é a do próprio celular (o Android não deixa o app desenhar por cima dela);
+// a escolha do que fazer é daqui.
+function abrirOpcoesFoto() {
+  if (salvandoFoto) { toast("Salvando a foto, só um instante."); return; }
+  const tem = !!urlSegura(meuPerfil?.fotoPerfil);
+  abrirOpcoes("Foto de perfil", [
+    tem && { rotulo: "Ver foto", icone: "olho", acao: () => abrirVisualizador(meuPerfil.fotoPerfil) },
+    matchMedia("(pointer: coarse)").matches && { rotulo: "Tirar foto", sub: "Com a câmera do celular", icone: "camera", acao: () => $("cfgCameraFoto").click() },
+    { rotulo: "Escolher da galeria", sub: "Depois você ajusta o recorte", icone: "imagem", acao: () => $("cfgArquivoFoto").click() },
+    tem && { rotulo: "Remover foto", icone: "lixo", perigo: true, acao: removerFotoPerfil }
+  ].filter(Boolean));
+}
+["cfgTrocarFoto", "cfgFotoBt"].forEach((id) => $(id).addEventListener("click", abrirOpcoesFoto));
+["cfgArquivoFoto", "cfgCameraFoto"].forEach((id) => $(id).addEventListener("change", () => {
+  const f = $(id).files?.[0];
+  $(id).value = "";
   if (f) trocarFotoPerfil(f);
-});
+}));
 
 // ======================================================
 // Configurações: respostas rápidas, contas bloqueadas, atalhos e restaurar

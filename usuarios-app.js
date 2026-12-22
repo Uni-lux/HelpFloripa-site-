@@ -289,7 +289,7 @@ function abrirFotoGrande({ uid, p, proprio }) {
   foto.appendChild(av);
   if (proprio) {
     const lap = el("button", "fg-lapis"); lap.type = "button"; lap.setAttribute("aria-label", "Trocar a foto de perfil"); lap.appendChild(icone("lapis", "i"));
-    lap.addEventListener("click", () => { fechar(); escolherImagem("foto", true); });
+    lap.addEventListener("click", () => { fechar(); abrirOpcoesFoto(true); });
     foto.appendChild(lap);
   }
   const nome = el("div", "fg-nome"); nome.append(el("strong", null, p.nome || "Usuário"));
@@ -1094,6 +1094,31 @@ function opcoesCapa() {
 let edRascunho = null; // alterações pendentes no "Editar perfil"
 let salvarDireto = false;
 
+// Foto de perfil: escolher o que fazer antes de abrir a galeria do celular (igual às Configurações do Mensagens).
+// direto = vale na hora (lápis da foto grande); sem isso fica no rascunho do "Editar perfil" até Salvar.
+function abrirOpcoesFoto(direto) {
+  const tem = !!urlSegura(direto ? dados.fotoPerfil : edRascunho?.fotoPerfil);
+  abrirOpcoes("Foto de perfil", [
+    matchMedia("(pointer: coarse)").matches && { rotulo: "Tirar foto", sub: "Com a câmera do celular", icone: "camera", fn: () => { salvarDireto = !!direto; $("edCameraFoto").click(); } },
+    { rotulo: "Escolher da galeria", sub: "Depois você ajusta o recorte", icone: "imagem", fn: () => escolherImagem("foto", direto) },
+    tem && { rotulo: "Remover foto", icone: "lixo", perigo: true, fn: () => removerFoto(direto) }
+  ]);
+}
+async function removerFoto(direto) {
+  if (!direto) { edRascunho.fotoPerfil = ""; pintarEditor(); return; }
+  if (!(await confirmarHF({ titulo: "Remover a foto de perfil?", texto: "No lugar dela aparecem as iniciais do seu nome. Dá para pôr outra quando quiser.", ok: "Remover foto", cancelar: "Voltar", icone: "lixo" }))) return;
+  try { await guardarImagem("fotoPerfil", ""); toast("Foto de perfil removida"); }
+  catch (e) { console.error(e); toast("Não foi possível remover a foto: " + erroAmigavel(e)); }
+}
+// O perfil público primeiro: se o servidor recusar, a conta não fica diferente dele.
+async function guardarImagem(campo, url) {
+  await salvarPerfil({ [campo]: url });
+  await fb.setDoc(refUsuario, { [campo]: url }, { merge: true });
+  dados[campo] = url;
+  perfis.delete(eu.uid);
+  if (campo === "fotoPerfil") atualizarMinhasPublicacoes().catch(() => {});
+  renderizarMeuPerfil();
+}
 function escolherImagem(tipo, direto) {
   salvarDireto = !!direto;
   $(tipo === "foto" ? "edArquivoFoto" : "edArquivoCapa").click();
@@ -1108,15 +1133,7 @@ async function aoEscolherImagem(tipo, input) {
     if (salvarDireto) {
       toast("Salvando...");
       const url = await salvarImagem(dataUrl, `${tipo === "foto" ? "fotosPerfil" : "fotosCapa"}/${eu.uid}.jpg`);
-      const campo = tipo === "foto" ? "fotoPerfil" : "fotoCapa";
-      await Promise.all([
-        fb.setDoc(refUsuario, { [campo]: url }, { merge: true }),
-        salvarPerfil({ [campo]: url })
-      ]);
-      dados[campo] = url;
-      perfis.delete(eu.uid);
-      if (campo === "fotoPerfil") atualizarMinhasPublicacoes().catch(() => {});
-      renderizarMeuPerfil();
+      await guardarImagem(tipo === "foto" ? "fotoPerfil" : "fotoCapa", url);
       toast(tipo === "foto" ? "Foto de perfil atualizada" : "Capa atualizada");
     } else {
       edRascunho[tipo === "foto" ? "fotoPerfil" : "fotoCapa"] = dataUrl;
@@ -1128,6 +1145,7 @@ async function aoEscolherImagem(tipo, input) {
   }
 }
 $("edArquivoFoto").addEventListener("change", () => aoEscolherImagem("foto", $("edArquivoFoto")));
+$("edCameraFoto").addEventListener("change", () => aoEscolherImagem("foto", $("edCameraFoto")));
 $("edArquivoCapa").addEventListener("change", () => aoEscolherImagem("capa", $("edArquivoCapa")));
 
 // ======================================================
@@ -1180,7 +1198,7 @@ function mostrarStatusNick(texto, classe = "") {
   s.textContent = texto;
   s.className = classe;
 }
-$("edTrocarFoto").addEventListener("click", () => escolherImagem("foto", false));
+$("edTrocarFoto").addEventListener("click", () => abrirOpcoesFoto(false));
 $("edTrocarCapa").addEventListener("click", () => escolherImagem("capa", false));
 $("edRemoverFoto").addEventListener("click", () => { edRascunho.fotoPerfil = ""; pintarEditor(); });
 $("edBio").addEventListener("input", () => { $("edBioCont").textContent = `${$("edBio").value.length}/280`; });
