@@ -6,6 +6,7 @@
 // banido do programa (programa_banidos/{uid}_comunidade) e pode ter a conta suspensa.
 // Anúncio: comunidade/{id}. Link direto: comunidade.html?item=ID · ?novo=1 · ?meus=1
 // =====================================================
+import { valorBR } from "./valor-br.js?v=1"; // vírgula ou ponto nos centavos
 import { confirmarHF } from "./confirmar.js?v=12";
 import { temStorage, subirFoto } from "./armazenamento.js?v=2";
 import { termosBusca, buscarNoServidor, combina } from "./busca.js?v=1";
@@ -17,7 +18,7 @@ import { lerLocal, rotuloLocal, escolherLocal, aoMudarLocal, atualizarPeloGps } 
 import { lerPorLocal } from "./por-local.js?v=2";
 import { completarGuardados, lerComGuardado, motivoTexto } from "./guardar.js?v=1";
 import { montarBarra, pintarAvatarBarra } from "./barra-rede.js?v=21";
-import { prepararConversa } from "./vitrine.js?v=129";
+import { prepararConversa } from "./vitrine.js?v=130";
 
 export const CATEGORIAS_COM = {
   doacao: { nome: "Doação", plural: "Doações", cor: "#e5487f", ic: "presente", acao: "Quero receber", dica: "Dê de graça o que você não usa mais" },
@@ -439,7 +440,7 @@ function abrirForm(a = null, catInicial = "doacao") {
       g.append(campo("Tipo de vaga", sel(VAGAS, q.vaga || "compartilhado", (v) => { q.vaga = v; })), campo("Para", sel(PARA, q.para || "todos", (v) => { q.para = v; })));
       campos.appendChild(g);
       const g2 = el("div", "cm-duas");
-      g2.append(campo("Divisão das despesas (R$/mês)", inp(q.rateio ? String(q.rateio).replace(".", ",") : "", (v) => { const n = Number(String(v).replace(/[^\d,]/g, "").replace(",", ".")); q.rateio = n > 0 ? Math.min(n, 5000) : null; }, { max: 8, ph: "Ex.: 600", modo: "decimal" }), "Só a sua parte do aluguel e das contas, sem lucro."),
+      g2.append(campo("Divisão das despesas (R$/mês)", inp(q.rateio ? String(q.rateio).replace(".", ",") : "", (v) => { const n = valorBR(v); q.rateio = n > 0 ? Math.min(n, 5000) : null; }, { max: 8, ph: "Ex.: 600", modo: "decimal" }), "Só a sua parte do aluguel e das contas, sem lucro."),
         campo("Quantas vagas", inp(q.vagas || 1, (v) => { const n = parseInt(v, 10); q.vagas = n >= 1 ? Math.min(n, 10) : 1; }, { max: 2, tipo: "number", modo: "numeric" })));
       campos.appendChild(g2);
       const g3 = el("div", "cm-duas");
