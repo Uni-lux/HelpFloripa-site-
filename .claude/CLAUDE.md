@@ -4358,7 +4358,24 @@ chat da equipe).
   relê enquanto está salvando. Arquivadas/Restritas/Solicitações esperam o "voltar" do painel acabar. Chave Pix salva sem travar offline;
   `pix.js` aceita o CNPJ novo com letras (só na chave Pix: o CNPJ do perfil de negócio continua 14 números, regra). Teste: parte 5 do
   `t-chat-envios.mjs`. `t-flash-atividade` (lugar) e `t-explorar-alta` (2) falham igual no main (telas que mudaram).
-- **ONDE PARAMOS (22/12/2026, leia primeiro):** PRs até o #348 mesclados; o das Notas/Suporte espera ele mesclar. O APK da
+- **Anexar, menu ⋮ e Pix do chat em gavetas (22/12/2026, PR depois do #348, sem regra nem função nova; só site):** prints dele. **Pix abria vazio:**
+  a janela esperava o servidor para desenhar; agora `abrirPix(conv)` (uma janela só; sem `conv` = Configurações → Chave Pix) usa a chave já lida com a
+  conta (`pixConta`/`pixCerto`, `guardarPixLido`) e relê por trás: sem chave = convite "Criar meu cartão de Pix" → formulário → valor e enviar; com chave
+  = a chave + Alterar, valor, enviar; não leu = "Tentar de novo". Remover fica em Alterar. **Menu ⋮** (`opcoesConversa`): no celular (≤820 px) gaveta com 4
+  atalhos (Perfil, Pesquisar, Silenciar, Arquivar) e cartões; no computador, o menu ao lado do botão. Pix é um item só (eram dois). **Anexar**: Enviar ·
+  Pagar e pedir · Negócios (linhas) · Help. `abrirOpcoes(titulo, ops)`/`linhaOpcao` = escolhas em gaveta (classificar, avaliação, respostas rápidas):
+  usar isto, não o `#menuMsg`. Toda gaveta (`abrirGaveta`) acompanha o dedo (`arrastarParaFechar`; `data-sem-arrastar` tira). Ação que abre outra
+  janela passa por `depoisDoMenu`. Localização encerrada: "Ver o último lugar". Sem endereço salvo: botão que abre `configuracoes.html#endereco`. NÃO refazer
+  em Java (seriam dois modelos de novo). Testes `t-gavetas-chat.mjs`, `t-config-pix.mjs`.
+- **Mensagens de quem tem negócio (22/12/2026, PR depois do #350, sem regra nem função nova; só site):** **Classificar conversa agora é só de quem classifica**
+  (`usuarios.classConversas {conversa: {t, de, em}}`, até 300; `assuntoDe(dados)` usa ela enquanto `chaveContexto` for o mesmo: pedido novo de outro assunto
+  manda de novo); antes gravava em `conversas.contexto` e mudava a aba da outra pessoa. `contexto` só muda quando o cartão do negócio é ENVIADO
+  (`contextoPendente` → `publicarMensagem(..., contexto)`; `mandarMensagem` do rede.js também grava em conversa que já existe): antes, abrir e desistir
+  mudava a conversa, e pedido feito pela prévia dentro do chat caía em Pessoal. Título do assunto = `tituloAssunto(dados, tipo)` (a avaliação saía com o
+  título do negócio da outra pessoa). Busca da lista vale nas duas abas. Aba Negócios aparece/some na hora (`hf-tem-negocio-<uid>` gravado pelo
+  negocios.js, evento storage). Atendimento: ausência com data vencida aparece desligada (bloqueava salvar) e horário que passa da meia-noite
+  (`viraNoite`, 18:00-02:00). Notas do cliente salvam ao voltar (`salvarNotasCliente`). Teste `t-negocio-chat.mjs` (partes 1, 2, 3; a 1 e a 2 não rodam juntas).
+- **ONDE PARAMOS (22/12/2026, leia primeiro):** PRs até o #350 mesclados; o seguinte (Mensagens de quem tem negócio) espera ele mesclar. O APK da
   15ª varredura (a ponte site–app) ainda não tem resultado de teste no celular. **Próximos itens nativos, um PR cada e varredura depois:** 1) receber "Compartilhar" de outros apps (fotos/links → Diário ou
   Mensagens); 2) gravar áudio do chat sem cortar quando a tela apaga. **Depende dele:** segredos do TURN (`TURN_LIGADO`), registrar o app
   no App Check quando estiver na Play (`APP_CHECK_APP`), declarações dos serviços phoneCall/microfone/câmera no Play Console e o teste no

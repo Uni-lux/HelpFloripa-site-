@@ -235,7 +235,7 @@ svg.i.s { width: 16px; height: 16px; }
 .ax-grade { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px 6px; }
 .ax-op { display: grid; justify-items: center; align-content: start; gap: 5px; padding: 6px 2px; border: 0; border-radius: 16px; background: none; color: inherit; font: inherit; cursor: pointer; text-align: center; }
 .ax-op:hover { background: color-mix(in srgb, var(--muted) 10%, transparent); }
-.ax-ic { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: linear-gradient(145deg, color-mix(in srgb, var(--ax) 80%, #fff), var(--ax)); box-shadow: 0 8px 18px -8px var(--ax); }
+.ax-ic { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: linear-gradient(145deg, color-mix(in srgb, var(--ax) 80%, #fff), var(--ax)); box-shadow: 0 8px 18px -8px var(--ax); }
 .ax-ic svg.i { width: 25px; height: 25px; }
 .ax-op b { font-size: 12.5px; font-weight: 750; line-height: 1.2; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ax-op small { font-size: 10.5px; color: var(--muted); line-height: 1.2; }
@@ -1872,7 +1872,7 @@ html:has(> body.com-barra), body.com-barra { overflow-x: clip; }
 /* No toque o realce ficava preso no item depois de voltar. */
 @media (hover: none) { .cfg-ir:hover { background: none; } .cfg-ir:active { background: var(--hover); } .cfg-link:hover .txt { color: inherit; } }
 
-/* =====================================================================================================
+/* ==============================================================================================
    22/12/2026 (prints do dono): painel de emojis e figurinhas do tamanho do teclado, com as categorias em cima e a barra
    (pesquisar · Emojis | Figurinhas · apagar/criar) embaixo; gavetinha da gravação de áudio em duas linhas.
    ===================================================================================================== */
@@ -1938,3 +1938,42 @@ html:has(> body.com-barra), body.com-barra { overflow-x: clip; }
 .lv-cartao.sem-sinal .lv-pulso { background: #d98a00 !important; }
 .lv-cartao.sem-sinal .lv-pulso::after { display: none; }
 .lv-cartao.sem-sinal .lc-tx span { color: #c97f00; }
+=======
+/* ---------- Anexar, menu da conversa e Pix organizados (22/12/2026) ---------- */
+.op-lista { border: 1px solid var(--line); border-radius: 18px; overflow: hidden; background: color-mix(in srgb, var(--muted) 5%, transparent); }
+.op-lin, .op-lin.ax-op { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 54px; padding: 8px 14px; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.op-lin + .op-lin { border-top: 1px solid var(--line); }
+.op-lin:active, .op-at:active { background: color-mix(in srgb, var(--muted) 16%, transparent); }
+.op-ic { flex: none; width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; background: color-mix(in srgb, var(--muted) 14%, transparent); }
+.op-ic.cor { background: color-mix(in srgb, var(--ax) 20%, transparent); color: var(--ax); }
+.op-ic svg.i { width: 20px; height: 20px; }
+.op-tx { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.op-tx b, .ax-op .op-tx b { font-size: 15px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.op-tx small, .ax-op .op-tx small { font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.op-ok { flex: none; width: 20px; height: 20px; color: var(--accent); }
+.op-lin.perigo { color: var(--danger); }
+.op-lin.perigo .op-ic { background: color-mix(in srgb, var(--danger) 14%, transparent); }
+.op-atalhos { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+.op-at { display: grid; justify-items: center; align-content: center; gap: 6px; min-height: 66px; padding: 8px 2px; border: 1px solid var(--line); border-radius: 16px; background: color-mix(in srgb, var(--muted) 5%, transparent); color: inherit; font: inherit; font-size: 12px; font-weight: 650; cursor: pointer; }
+.op-at svg.i { width: 22px; height: 22px; }
+.op-at span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv-gaveta { overscroll-behavior: contain; }
+.px-convite { display: grid; justify-items: center; gap: 6px; padding: 10px 8px 4px; text-align: center; }
+.px-convite .px-ic { width: 60px; height: 60px; border-radius: 20px; margin-bottom: 6px; }
+.px-convite .px-ic svg.i { width: 30px; height: 30px; }
+.px-convite b { font-size: 17px; font-weight: 800; }
+.px-convite p { margin: 0; max-width: 36ch; font-size: 14px; line-height: 1.45; color: var(--muted); }
+.px-minha { display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 18px; }
+.px-minha > div { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.px-minha small { font-size: 12px; color: var(--muted); }
+.px-minha b, .px-minha div > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.px-minha b { font-size: 15px; }
+.px-minha div > span { font-size: 12.5px; color: var(--muted); }
+.px-alterar { flex: none; min-height: 40px; padding: 0 12px; border: 0; border-radius: 12px; background: color-mix(in srgb, var(--muted) 14%, transparent); color: inherit; font: inherit; font-size: 13px; font-weight: 750; cursor: pointer; }
+.pv-corpo > .px-campo { margin-bottom: 0; }
+.px-campo.px-valor input { min-height: 58px; font-size: 26px; font-weight: 800; }
+.px-campo .px-tipo:empty { display: none; }
+.px-lendo { display: grid; gap: 12px; }
+.px-lendo i { height: 58px; border-radius: 16px; background: color-mix(in srgb, var(--muted) 14%, transparent); }
+.pv-corpo, .px-lendo, .px-campo, .px-minha > div { grid-template-columns: minmax(0, 1fr); } /* chave ou nome comprido corta com "…" em vez de alargar a janela */
+.px-campo input { width: 100%; min-width: 0; box-sizing: border-box; }

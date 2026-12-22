@@ -118,7 +118,7 @@ if (P.includes("3")) for (const [nome, op, tema] of [["celular-escuro", { mobile
     ok(/texto grande/.test(await p.locator("#resApar").textContent()), "mudar o texto aparece no resumo");
     await p.locator("#cfgIrPix").click(); await p.waitForTimeout(900);
     await p.screenshot({ path: "saida/cfg-pix.png" });
-    ok(await p.getByText("Sua chave Pix", { exact: true }).first().isVisible(), "Chave Pix abre por cima das configurações");
+    ok(await p.locator(".pv-fundo.on :is(.px-convite, .px-minha)").first().isVisible(), "Chave Pix abre por cima das configurações");
     await p.keyboard.press("Escape"); await p.waitForTimeout(500);
     if (!(await pag(p)).aberto) { await p.locator("#btnConfig").click(); await p.waitForTimeout(500); }
     await p.locator('[data-ir-filtro="arquivadas"]').click(); await p.waitForTimeout(800);

@@ -2,7 +2,7 @@
 import { ehVideo as ehVideoArq, tipoVideo, subirVideo, erroVideo } from "./video-arquivo.js?v=4";
 import { TIPOS_SOS, STATUS_SOS, sosVivo, ESPECIES as ESPECIES_PET, textoSemelhanca } from "./alertas-base.js?v=2";
 import { gravarNativo, temGravadorNativo } from "./gravador-nativo.js?v=1";
-import { DURACOES as DURACOES_VIVO, temLocalNativo, compartilharAoVivo, pararCompartilhar, ouvirLocalVivo, encerrado as vivoEncerrado, textoRestante as vivoRestante } from "./local-vivo.js?v=10";
+import { DURACOES as DURACOES_VIVO, temLocalNativo, compartilharAoVivo, pararCompartilhar, ouvirLocalVivo, encerrado as vivoEncerrado, textoRestante as vivoRestante } from "./local-vivo.js?v=11";
 import { resumoPresente, emojiPresente, STATUS_PRESENTE, TIPOS_PRESENTE, proximoPasso } from "./presentes-base.js?v=2";
 import { textoStatus as statusEntrega, passo as passoEntrega, NOMES_ETAPA as ETAPAS_ENTREGA, expirada as entregaExpirada, reais as reaisEnt } from "./corridas-base.js?v=1";
 import "./sem-menu-imagem.js?v=8";
@@ -34,7 +34,7 @@ import { criarPlayerAudio, pararAudio } from "./audio-ondas.js?v=7";
 import { avisoLocal } from "./aviso-local.js?v=1";
 import { lerConversa, guardarConversa, juntar, somar, maisRecente, FOLGA_MS, CHEIO_MS } from "./cache-msgs.js?v=3";
 import { sincronizarMensagens } from "./sincronia-msgs.js?v=3"; // mensagens baixadas em segundo plano (WhatsApp)
-import { EMOJI_CATS, buscarEmojis, listaDa, emojisRecentes, usarEmoji, soEmojis, tonsDe, comTom, guardarTom } from "./emojis.js?v=1";
+import { EMOJI_CATS, buscarEmojis, listaDa, emojisRecentes, usarEmoji, soEmojis, tonsDe, comTom, guardarTom } from "./emojis.js?v=2";
 import { NOME_FIG, ehFigurinha, minhasFigurinhas, guardarFigurinha, atualizarFigurinha, apagarFigurinha, usarFigurinha, jaGuardada, pacoteHelp, paraDataUrl, prepararArquivo, criarFigurinha } from "./figurinhas.js?v=2";
 import { editarImagem, dataUrlParaBlob } from "./editor-imagem.js?v=7";
 import { abrirQueixa } from "./queixas.js?v=38";
@@ -767,7 +767,7 @@ async function pedirAvaliacao(n, tituloPedido = "", aviso = "Pedido de avaliaç�
     }
     pedindoAval.add(chaveAval); setTimeout(() => pedindoAval.delete(chaveAval), 15000);
   }
-  const titulo = (tituloPedido || ativa.dados?.contexto?.titulo || `Atendimento de ${new Date().toLocaleDateString("pt-BR")}`).slice(0, 120);
+  const titulo = (tituloPedido || tituloAssunto(ativa.dados, n.tipo) || `Atendimento de ${new Date().toLocaleDateString("pt-BR")}`).slice(0, 120);
   try {
     const ref = origem ? fb.doc(fb.db, "pedidos", idAval(origem)) : fb.doc(fb.collection(fb.db, "pedidos"));
     const gravarPedido = () => fb.setDoc(ref, {
@@ -810,24 +810,25 @@ async function escolherNegocioParaAvaliacao() {
   if (!conv || ativa?.id !== conv) return; // trocou de conversa enquanto lia: o pedido iria para outra pessoa
   if (!lista.length) { toast(todos.length ? "Seu negócio está fora do ar agora. Veja em Meus negócios." : "Crie um perfil de negócio no seu perfil para receber avaliações."); return; }
   if (lista.length === 1) return pedirAvaliacao(lista[0]);
-  const menu = $("menuMsg");
-  menu.replaceChildren();
-  const cab = document.createElement("div"); cab.className = "menu-titulo"; cab.textContent = "Avaliação de qual perfil?";
-  menu.appendChild(cab);
-  lista.forEach((n) => {
-    const b = document.createElement("button");
-    b.type = "button"; b.setAttribute("role", "menuitem");
-    b.append(icone("estrela", "i"), document.createTextNode(`${n.nome || TIPOS_NEGOCIO[n.tipo]} · ${TIPOS_NEGOCIO[n.tipo] || ""}`));
-    b.addEventListener("click", (e) => { e.stopPropagation(); fecharMenu(); if (ativa?.id === conv) pedirAvaliacao(n); });
-    menu.appendChild(b);
-  });
-  menu.hidden = false;
-  const r = $("btnMenuConversa").getBoundingClientRect(), mr = menu.getBoundingClientRect();
-  menu.style.left = Math.max(8, r.right - mr.width) + "px";
-  menu.style.top = (r.bottom + 4) + "px";
+  abrirOpcoes("Avaliação de qual perfil?", lista.map((n) => ({
+    rotulo: n.nome || TIPOS_NEGOCIO[n.tipo], sub: TIPOS_NEGOCIO[n.tipo] || "", icone: "loja", cor: (ASSUNTOS[n.tipo] || ASSUNTOS.servicos).cor,
+    acao: () => { if (ativa?.id === conv) pedirAvaliacao(n); }
+  })));
 }
 
-const assuntoDe = (dados) => (dados?.contexto?.tipo && ASSUNTOS[dados.contexto.tipo] ? dados.contexto.tipo : "pessoal");
+// Assunto da conversa: o que veio do pedido/negócio (contexto, igual para os dois) ou a classificação que EU escolhi
+// (usuarios/{uid}.classConversas {idDaConversa: {t, de, em}}), que só vale para mim: antes "Classificar" mudava a conversa
+// também para a outra pessoa. `de` = o contexto de quando classifiquei: chegou pedido novo de outro assunto, vale o pedido.
+let classConversas = {};
+const chaveContexto = (dados) => `${dados?.contexto?.tipo || ""}|${dados?.contexto?.titulo || ""}`;
+const idDe = (dados) => [...(dados?.participantes || [])].sort().join("_");
+function assuntoDe(dados) {
+  const minha = classConversas[idDe(dados)];
+  if (minha && ASSUNTOS[minha.t] && minha.de === chaveContexto(dados)) return minha.t;
+  return dados?.contexto?.tipo && ASSUNTOS[dados.contexto.tipo] ? dados.contexto.tipo : "pessoal";
+}
+// O título (nome do anúncio, pedido...) só acompanha o assunto dele.
+const tituloAssunto = (dados, k) => (dados?.contexto?.tipo === k ? String(dados.contexto.titulo || "").trim() : "");
 
 // Texto com links clicáveis, sem usar innerHTML.
 function textoComLinks(texto) {
@@ -1029,10 +1030,24 @@ async function conferirTemNegocio() {
   let n;
   try { n = (await fb.getDocs(fb.query(fb.collection(fb.db, "negocios"), fb.where("donoId", "==", eu.uid), fb.limit(1)))).size; }
   catch { return; } // sem conexão: fica como estava
-  temNegocio = n > 0;
+  negocioConferidoEm = Date.now();
+  mudouTemNegocio(n > 0);
   try { localStorage.setItem(chave, temNegocio ? "1" : "0"); } catch {}
-  pintarAbaNegocios(); renderizarLista();
 }
+let negocioConferidoEm = 0;
+function mudouTemNegocio(tem) {
+  const novo = tem && temNegocio === false;
+  temNegocio = tem;
+  pintarAbaNegocios(); renderizarLista();
+  if (novo) { meusNegociosChat = null; carregarNotasClientes(); }
+}
+// Criou o 1º negócio (ou excluiu o último) com o Mensagens aberto: a aba Negócios aparece ou some na hora. Na rede o
+// Mensagens fica carregado o dia todo, e antes só mudava ao recarregar. negocios.js avisa pelo aparelho; feito em outro
+// aparelho, confere ao voltar para cá (no máximo a cada 10 min).
+addEventListener("storage", (e) => { if (eu && e.key === "hf-tem-negocio-" + eu.uid && e.newValue != null) { meusNegociosChat = null; mudouTemNegocio(e.newValue === "1"); } });
+const reconferirNegocio = () => { if (eu && negocioConferidoEm && !escondida() && Date.now() - negocioConferidoEm > 10 * 60000) conferirTemNegocio(); };
+addEventListener("hf:gaveta", reconferirNegocio);
+document.addEventListener("visibilitychange", reconferirNegocio);
 function trocarModo(novo) {
   if (novo === modo) return;
   modo = novo; vistoVisita = null;
@@ -1424,7 +1439,7 @@ function abrirMenuItemConversa(c, x, y) {
   const arquivada = conversaArquivada(c);
   [
     { rotulo: "Selecionar", icone: "selecionar", acao: () => entrarSelecao(c.id) },
-    { rotulo: modoDe(c) === "pessoal" ? "Classificar: Pessoal" : `Classificar: ${ASSUNTOS[assuntoDe(c.dados)].nome}`, icone: "etiqueta", acao: () => setTimeout(() => abrirMenuAssunto(c, x, y), 0) },
+    { rotulo: assuntoDe(c.dados) === "pessoal" ? "Classificar: Pessoal" : `Classificar: ${ASSUNTOS[assuntoDe(c.dados)].nome}`, icone: "etiqueta", acao: () => setTimeout(() => abrirMenuAssunto(c), 0) },
     { rotulo: fixada(c) ? "Desafixar" : "Fixar no topo", icone: "pin", acao: () => marcarConversa(c, "fixadaPara", !fixada(c)) },
     { rotulo: silenciada(c) ? "Reativar avisos" : "Silenciar avisos", icone: "relogio", acao: () => marcarConversa(c, "silenciadaPara", !silenciada(c)) },
     { rotulo: arquivada ? "Desarquivar" : "Arquivar", icone: "arquivo", acao: () => arquivarConversa(c, !arquivada) },
@@ -1551,7 +1566,7 @@ $("selMais").addEventListener("click", (e) => {
   } }];
   if (sel.length === 1) {
     const c = sel[0];
-    ops.push({ rotulo: modoDe(c) === "pessoal" ? "Classificar: Pessoal" : `Classificar: ${ASSUNTOS[assuntoDe(c.dados)].nome}`, icone: "etiqueta", acao: () => { sairSelecao(); setTimeout(() => abrirMenuAssunto(c, r.right - 220, r.bottom + 4), 0); } });
+    ops.push({ rotulo: assuntoDe(c.dados) === "pessoal" ? "Classificar: Pessoal" : `Classificar: ${ASSUNTOS[assuntoDe(c.dados)].nome}`, icone: "etiqueta", acao: () => { sairSelecao(); setTimeout(() => abrirMenuAssunto(c), 0); } });
     ops.push({ rotulo: "Abrir conversa", icone: "chat", acao: () => { sairSelecao(); abrirConversa(c.id); } });
   }
   const menu = $("menuMsg");
@@ -1652,7 +1667,8 @@ function renderizarLista() {
   if (filtro === "naoLidas") itens = itens.filter((c) => c.naoLida);
   if (filtro.startsWith("assunto:")) itens = itens.filter((c) => assuntoDe(c.dados) === filtro.slice(8));
   // Restritas e arquivadas mostram tudo; o resto fica na aba escolhida.
-  if (filtro !== "restritas" && filtro !== "arquivadas" && filtro !== "solicitacoes") itens = itens.filter((c) => modoDe(c) === modo);
+  // Pesquisando, procura nas duas abas (quem tem negócio não achava um cliente estando em Pessoal).
+  if (!termo && filtro !== "restritas" && filtro !== "arquivadas" && filtro !== "solicitacoes") itens = itens.filter((c) => modoDe(c) === modo);
   pintarModos();
   visiveisNaLista = itens;
   if (selecionando) { [...selecionadas].forEach((id) => { if (!itens.some((c) => c.id === id)) selecionadas.delete(id); }); pintarSelecao(); }
@@ -1732,7 +1748,7 @@ function renderizarLista() {
       vazio.append(titulo, modo === "negocios" ? "Nenhuma mensagem de negócio sem ler." : "Nenhuma mensagem pessoal sem ler.");
     } else if (modo === "negocios") {
       titulo.textContent = "Nenhuma conversa de negócio";
-      vazio.append(titulo, "Quando alguém falar com você por um perfil de negócio (Freelances, Delivery, Lojinha, Imóveis ou Saúde) ou por um anúncio da Comunidade, ou você falar com um, a conversa aparece aqui com a categoria.");
+      vazio.append(titulo, "Quando alguém falar com você por um perfil de negócio (Freelances, Delivery, Lojinha, Imóveis, Saúde ou Automotivo) ou por um anúncio da Comunidade, ou você falar com um, a conversa aparece aqui com a categoria.");
     } else {
       titulo.textContent = "Nenhuma conversa ainda";
       const btn = document.createElement("button");
@@ -1850,7 +1866,7 @@ function renderizarLista() {
     if (assunto !== "pessoal") {
       // Negócio em 2 linhas (pedido do dono): "Nome ✓ · Delivery" + hora / prévia. O nome do perfil/anúncio fica no title.
       const t = document.createElement("span"); t.className = "conv-tipo-nm"; t.textContent = ASSUNTOS[assunto].nome;
-      const tit = String(c.dados.contexto?.titulo || "").trim();
+      const tit = tituloAssunto(c.dados, assunto);
       t.title = tit ? `${ASSUNTOS[assunto].nome} · ${tit}` : ASSUNTOS[assunto].nome;
       nome.appendChild(t);
     }
@@ -2128,6 +2144,8 @@ async function carregarPrivacidade() {
     restritos = new Set(Array.isArray(u.data()?.restritos) ? u.data().restritos : []);
     ocultasMsg = u.data()?.ocultasMsg && typeof u.data().ocultasMsg === "object" ? u.data().ocultasMsg : {};
     atendimentoPrivado = u.data()?.atendimento || null;
+    guardarPixLido(u);
+    const cc = u.data()?.classConversas; classConversas = cc && typeof cc === "object" ? cc : {};
     // Chamadas já vistas em outro aparelho não contam como novas neste.
     const cv = Number(u.data()?.chamadasVisto) || 0;
     if (cv > (Number(lerCfgCham().visto) || 0)) { gravarCfgCham({ visto: cv }); pintarModos(); }
@@ -3248,10 +3266,13 @@ function resumoSemana(sem, almoco) {
   if (al) partes.push(`almoço ${horaTxt(al.ini)}–${horaTxt(al.fim)}`);
   return partes.join(", ");
 }
+const viraNoite = (f) => hm(f.fim) < hm(f.ini);
 function situacaoHorario(sem, almoco, agora = new Date()) {
   const min = agora.getHours() * 60 + agora.getMinutes();
-  const hoje = sem[agora.getDay()], al = faixa(almoco);
-  if (hoje && min >= hm(hoje.ini) && min < hm(hoje.fim)) {
+  const hoje = sem[agora.getDay()], ontem = sem[(agora.getDay() + 6) % 7], al = faixa(almoco);
+  // Fecha depois da meia-noite (18:00-02:00): de madrugada ainda vale o horário de ontem.
+  if (ontem && viraNoite(ontem) && min < hm(ontem.fim)) return { cls: "aberto", txt: `Atendendo agora · até ${horaTxt(ontem.fim)}` };
+  if (hoje && min >= hm(hoje.ini) && (viraNoite(hoje) || min < hm(hoje.fim))) {
     if (al && min >= hm(al.ini) && min < hm(al.fim)) return { cls: "almoco", txt: `Pausa para almoço · volta às ${horaTxt(al.fim)}` };
     return { cls: "aberto", txt: `Atendendo agora · até ${horaTxt(hoje.fim)}` };
   }
@@ -3315,13 +3336,59 @@ function abrirGaveta(titulo) {
   x.addEventListener("click", fechar);
   fundo.addEventListener("click", (e) => { if (e.target === fundo) fechar(); });
   fundo.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); fechar(); } });
-  // Arrastar a gaveta para baixo (pelo topo) fecha.
-  let y0 = null;
-  cab.addEventListener("touchstart", (e) => { y0 = e.touches[0].clientY; }, { passive: true });
-  cab.addEventListener("touchend", (e) => { if (y0 != null && e.changedTouches[0].clientY - y0 > 60) fechar(); y0 = null; }, { passive: true });
+  arrastarParaFechar(g, corpo, fechar);
   document.body.appendChild(fundo);
   requestAnimationFrame(() => { fundo.classList.add("on"); g.focus({ preventScroll: true }); });
   return { corpo, fechar };
+}
+// A gaveta acompanha o dedo para baixo (pelo topo, ou pelo conteúdo quando ele está no começo) e fecha ao soltar depois
+// de 90 px ou num gesto rápido; menos que isso, volta. Só no toque.
+function arrastarParaFechar(g, corpo, fechar) {
+  let ini = null, dy = 0;
+  const voltar = () => { g.style.transition = ""; g.style.transform = ""; };
+  const rolou = (el) => { for (let n = el; n && n !== g; n = n.parentElement) if (n.scrollTop > 0) return true; return false; };
+  g.addEventListener("touchstart", (e) => {
+    ini = null; dy = 0;
+    if (e.touches.length !== 1 || innerWidth >= 700) return;
+    if (corpo.contains(e.target) && (rolou(e.target) || e.target.closest("input, textarea, select, canvas, video, audio, [data-sem-arrastar]"))) return;
+    ini = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now(), vale: false };
+  }, { passive: true });
+  g.addEventListener("touchmove", (e) => {
+    if (!ini) return;
+    if (e.touches.length !== 1) { ini = null; voltar(); return; }
+    const mx = e.touches[0].clientX - ini.x, my = e.touches[0].clientY - ini.y;
+    if (!ini.vale) {
+      if (Math.abs(mx) < 8 && Math.abs(my) < 8) return;
+      if (my <= 0 || Math.abs(mx) > my) { ini = null; return; } // rolando para cima ou para o lado: é da lista
+      ini.vale = true; g.style.transition = "none";
+    }
+    if (e.cancelable) e.preventDefault();
+    dy = Math.max(0, my); g.style.transform = `translateY(${dy}px)`;
+  }, { passive: false });
+  const soltar = (e) => {
+    if (!ini?.vale) { ini = null; return; }
+    const rapido = dy > 30 && dy / Math.max(1, Date.now() - ini.t) > 0.5;
+    ini = null; voltar();
+    if (e.type === "touchend" && (dy > 90 || rapido)) fechar();
+  };
+  g.addEventListener("touchend", soltar); g.addEventListener("touchcancel", soltar);
+}
+// ---------- linhas de opção (Anexar, menu da conversa, escolhas) ----------
+// op { rotulo, sub?, icone, cor?, marcado?, perigo?, acao }
+function linhaOpcao(op, fechar, classe = "") {
+  const b = elm("button", "op-lin" + (op.perigo ? " perigo" : "") + (classe ? " " + classe : "")); b.type = "button";
+  if (op.cor) b.style.setProperty("--ax", op.cor);
+  const ic = elm("span", "op-ic" + (op.cor ? " cor" : "")); ic.appendChild(usar(op.icone, "i"));
+  const tx = elm("span", "op-tx"); tx.appendChild(elm("b", null, op.rotulo)); if (op.sub) tx.appendChild(elm("small", null, op.sub));
+  b.append(ic, tx);
+  if (op.marcado !== undefined) { b.setAttribute("aria-pressed", String(!!op.marcado)); if (op.marcado) b.appendChild(usar("check", "i op-ok")); }
+  b.addEventListener("click", () => { fechar(); depoisDoMenu(op.acao); });
+  return b;
+}
+function abrirOpcoes(titulo, ops, nota = "") {
+  const { corpo, fechar } = abrirGaveta(titulo);
+  const l = elm("div", "op-lista"); l.append(...ops.map((o) => linhaOpcao(o, fechar))); corpo.appendChild(l);
+  if (nota) corpo.appendChild(elm("p", "px-aviso", nota));
 }
 function abrirGavetaAtendimento() {
   const a = perfilOutroAtual?.atendimento;
@@ -3367,14 +3434,15 @@ const maiusc = (t) => String(t).charAt(0).toUpperCase() + String(t).slice(1);
 let vitrineMod = null;
 function carregarVitrine() {
   if (!document.querySelector("link[data-vitrine]")) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "vitrine.css?v=45"; l.dataset.vitrine = ""; document.head.appendChild(l); }
-  return (vitrineMod ||= import("./vitrine.js?v=131"));
+  return (vitrineMod ||= import("./vitrine.js?v=132"));
 }
 function usarCartaoNaConversa(uid, cartao) {
   document.querySelectorAll(".vt-modal").forEach((m) => m.remove());
   document.querySelector(".pv-fundo")?._fechar?.();
   if (!ativa || uid !== ativa.outroId) return;
   cartaoPendente = cartao;
-  try { sessionStorage.setItem("hf-cartao-pendente", JSON.stringify({ conversaId: ativa.id, cartao })); } catch {}
+  contextoPendente = TIPOS_NEGOCIO[cartao?.tipo] ? { tipo: cartao.tipo, titulo: String(cartao.titulo || "").slice(0, 120) } : null; // o pedido cai na aba Negócios de quem recebe
+  try { sessionStorage.setItem("hf-cartao-pendente", JSON.stringify({ conversaId: ativa.id, cartao, contexto: contextoPendente })); } catch {}
   pintarCartaoPendente();
   setTimeout(() => $("texto")?.focus({ preventScroll: true }), 300);
   toast("Pronto: é só enviar.");
@@ -3483,52 +3551,34 @@ function pintarAssuntoTopo() {
   tag.className = "assunto-topo";
   tag.style.setProperty("--assunto", ASSUNTOS[k].cor);
   tag.textContent = ASSUNTOS[k].nome;
-  const titulo = ativa.dados?.contexto?.titulo;
+  const titulo = tituloAssunto(ativa.dados, k);
   if (titulo) tag.title = titulo;
   sub.prepend(tag);
 }
 
-// alvo: a conversa (padrão: a aberta). x/y: posição do menu (toque longo na lista).
-function abrirMenuAssunto(alvo = ativa, x = null, y = null) {
-  const menu = $("menuMsg");
-  menu.replaceChildren();
-  const atual = assuntoDe(alvo?.dados);
-  Object.entries(ASSUNTOS).forEach(([k, a]) => {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.setAttribute("role", "menuitemradio");
-    b.setAttribute("aria-checked", String(k === atual));
-    const bol = document.createElement("span");
-    bol.style.cssText = `display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:10px;background:${a.cor};flex:none`;
-    b.append(bol, document.createTextNode((k === "pessoal" ? "Pessoal" : a.nome) + (k === atual ? "  ✓" : "")));
-    b.addEventListener("click", async (e) => {
-      e.stopPropagation();
-      fecharMenu();
-      if (!alvo) return;
-      const titulo = k === atual ? (alvo.dados?.contexto?.titulo || "") : "";
-      try {
-        await fb.setDoc(refConversa(alvo.id), { contexto: k === "pessoal" ? null : { tipo: k, titulo } }, { merge: true });
-        toast(`Conversa marcada como ${k === "pessoal" ? "Pessoal" : a.nome}`);
-      } catch (e) {
-        console.error(e);
-        toast("Não foi possível classificar a conversa.");
-      }
-    });
-    menu.appendChild(b);
-  });
-  const titulo = document.createElement("div");
-  titulo.className = "menu-titulo";
-  titulo.textContent = "Esta conversa é";
-  menu.prepend(titulo);
-  menu.hidden = false;
-  const mr = menu.getBoundingClientRect();
-  if (x != null) {
-    menu.style.left = Math.max(8, Math.min(x, innerWidth - mr.width - 8)) + "px";
-    menu.style.top = Math.max(8, Math.min(y, innerHeight - mr.height - 8)) + "px";
-  } else {
-    const r = $("btnMenuConversa").getBoundingClientRect();
-    menu.style.left = Math.max(8, r.right - mr.width) + "px";
-    menu.style.top = (r.bottom + 4) + "px";
+// alvo: a conversa (padrão: a aberta).
+function abrirMenuAssunto(alvo = ativa) {
+  if (!alvo) return;
+  const atual = assuntoDe(alvo.dados);
+  abrirOpcoes("Esta conversa é", Object.entries(ASSUNTOS).filter(([k]) => k !== "publicacao" || k === atual).map(([k, a]) => ({
+    rotulo: k === "pessoal" ? "Pessoal" : a.nome, icone: k === "pessoal" ? "pessoa" : ICONE_ASSUNTO[k] || "etiqueta", cor: a.cor, marcado: k === atual,
+    acao: () => { if (k !== atual) classificarConversa(alvo, k); }
+  })), "Só muda para você. A outra pessoa não é avisada.");
+}
+async function classificarConversa(alvo, k) {
+  const id = alvo.id, antes = classConversas[id];
+  const refazer = () => { if (ativa?.id === id) { pintarAssuntoTopo(); trocarModo(modoDe(ativa)); } renderizarLista(); };
+  const nova = { t: k, de: chaveContexto(alvo.dados), em: Date.now() };
+  classConversas = { ...classConversas, [id]: nova }; refazer();
+  const mud = { [id]: nova };
+  Object.entries(classConversas).sort((a, b) => (b[1]?.em || 0) - (a[1]?.em || 0)).slice(300).forEach(([x]) => { mud[x] = fb.deleteField(); delete classConversas[x]; });
+  try {
+    await semPrender(fb.setDoc(fb.doc(fb.db, "usuarios", eu.uid), { classConversas: mud }, { merge: true }), 2500);
+    toast(`Conversa marcada como ${k === "pessoal" ? "Pessoal" : ASSUNTOS[k].nome}`);
+  } catch (e) {
+    console.error(e); toast("Não foi possível classificar a conversa.");
+    if (antes) classConversas[id] = antes; else delete classConversas[id];
+    refazer();
   }
 }
 
@@ -3543,41 +3593,62 @@ function depoisDoMenu(fn) {
   addEventListener("popstate", aoVoltar);
   setTimeout(vai, 450);
 }
+// ⋮ da conversa. No celular é uma gaveta (4 atalhos em cima e as opções em cartões); no computador, o menu ao lado do botão.
+// Pix é um item só: abre o cartão para cobrar e, ali mesmo, criar ou mudar a chave.
+function opcoesConversa() {
+  const c = conversas.find((x) => x.id === ativa?.id), k = assuntoDe(ativa?.dados);
+  const quieta = !!c && silenciada(c), arq = !!ativa && conversaArquivada({ dados: ativa.dados });
+  const bloq = bloqueios.meus.has(ativa?.outroId), restr = restritos.has(ativa?.outroId);
+  return {
+    atalhos: [
+      { rotulo: "Ver perfil", curto: "Perfil", icone: "perfil", acao: verPerfil },
+      { rotulo: "Pesquisar na conversa", curto: "Pesquisar", icone: "lupa", acao: abrirBuscaChat },
+      c && { rotulo: quieta ? "Reativar avisos" : "Silenciar avisos", curto: quieta ? "Reativar" : "Silenciar", icone: quieta ? "sino" : "sino-off", acao: () => marcarConversa(c, "silenciadaPara", !quieta) },
+      c && { rotulo: arq ? "Desarquivar" : "Arquivar conversa", curto: arq ? "Desarquivar" : "Arquivar", icone: "arquivo", acao: () => arquivarConversa(c, !arq) }
+    ].filter(Boolean),
+    grupos: [
+      ["Ferramentas", [
+        { rotulo: "Pix", sub: "Cobrar ou mudar a sua chave", icone: "pix", acao: abrirCartaoPix },
+        { rotulo: "Respostas rápidas", sub: "Textos prontos para enviar", icone: "responder", acao: abrirRespostasRapidas },
+        temNegocio !== false && { rotulo: "Pedir avaliação", sub: "Do seu perfil de negócio", icone: "estrela", acao: escolherNegocioParaAvaliacao },
+        temNegocio && k !== "pessoal" && { rotulo: "Notas do cliente", sub: "Só você vê", icone: "nota", acao: abrirNotas }
+      ]],
+      ["Conversa", [
+        { rotulo: "Classificar conversa", sub: k === "pessoal" ? "Pessoal" : ASSUNTOS[k].nome, icone: "etiqueta", acao: () => abrirMenuAssunto() },
+        { rotulo: "Configurações do chat", sub: "Aparência, privacidade e avisos", icone: "config", acao: () => abrirPainel("painelConfig") },
+        innerWidth > 820 && { rotulo: "Fechar conversa", icone: "fechar", acao: () => fecharConversa() }
+      ]],
+      ["Privacidade e segurança", [
+        { rotulo: restr ? "Remover restrição" : "Restringir", icone: "restringir", acao: alternarRestricao },
+        { rotulo: bloq ? "Desbloquear" : "Bloquear", icone: "bloquear", perigo: !bloq, acao: alternarBloqueio },
+        c && { rotulo: "Apagar conversa", icone: "lixo", perigo: true, acao: () => apagarConversaParaMim(c) }
+      ]]
+    ].map(([t, l]) => [t, l.filter(Boolean)])
+  };
+}
 function abrirMenuConversa() {
+  if (!ativa) return;
+  const { atalhos, grupos } = opcoesConversa();
+  if (innerWidth <= 820) {
+    fecharPainelEmoji(); // o painel de emojis ficava aberto por baixo
+    const { corpo, fechar } = abrirGaveta(ativa.nome || "Conversa");
+    const at = elm("div", "op-atalhos");
+    atalhos.forEach((o) => {
+      const b = elm("button", "op-at"); b.type = "button"; b.setAttribute("aria-label", o.rotulo);
+      b.append(usar(o.icone, "i"), elm("span", null, o.curto));
+      b.addEventListener("click", () => { fechar(); depoisDoMenu(o.acao); });
+      at.appendChild(b);
+    });
+    corpo.appendChild(at);
+    grupos.forEach(([t, l]) => { const s = elm("div", "pv-sec"), box = elm("div", "op-lista"); box.append(...l.map((o) => linhaOpcao(o, fechar))); s.append(elm("h4", null, t), box); corpo.appendChild(s); });
+    return;
+  }
   const menu = $("menuMsg");
   menu.replaceChildren();
-  // Seções com título: conversa · atendimento · organizar · configurações · privacidade (ações perigosas por último).
-  const c = () => conversas.find((x) => x.id === ativa?.id);
-  const grupos = [
-    ["Conversa", [
-      { rotulo: "Ver perfil", icone: "perfil", acao: verPerfil },
-      { rotulo: "Pesquisar na conversa", icone: "lupa", acao: abrirBuscaChat },
-      window.innerWidth > 820 && { rotulo: "Fechar conversa", icone: "fechar", acao: () => fecharConversa() }
-    ]],
-    ["Atendimento", [
-      { rotulo: "Respostas rápidas", icone: "responder", acao: () => setTimeout(abrirRespostasRapidas, 0) },
-      temNegocio && assuntoDe(ativa?.dados) !== "pessoal" && { rotulo: "Notas do cliente", icone: "nota", acao: abrirNotas },
-      temNegocio !== false && { rotulo: "Pedir avaliação", icone: "estrela", acao: () => setTimeout(escolherNegocioParaAvaliacao, 0) },
-      { rotulo: "Mandar cartão de Pix", icone: "pix", acao: () => setTimeout(abrirCartaoPix, 0) }
-    ]],
-    ["Organizar", [
-      { rotulo: "Classificar conversa", icone: "etiqueta", acao: () => setTimeout(() => abrirMenuAssunto(), 0) },
-      { rotulo: ativa && conversaArquivada({ dados: ativa.dados }) ? "Desarquivar" : "Arquivar conversa", icone: "arquivo", acao: () => { const x = c(); if (x) arquivarConversa(x, !conversaArquivada(x)); } }
-    ]],
-    ["Configurações", [
-      { rotulo: "Configurações do chat", icone: "config", acao: () => abrirPainel("painelConfig") },
-      { rotulo: "Configurações de pagamento", icone: "pix", acao: () => setTimeout(abrirConfigPagamento, 0) }
-    ]],
-    ["Privacidade e segurança", [
-      { rotulo: restritos.has(ativa?.outroId) ? "Remover restrição" : "Restringir", icone: "restringir", acao: alternarRestricao },
-      { rotulo: bloqueios.meus.has(ativa?.outroId) ? "Desbloquear" : "Bloquear", icone: "bloquear", perigo: !bloqueios.meus.has(ativa?.outroId), acao: alternarBloqueio },
-      { rotulo: "Apagar conversa", icone: "lixo", perigo: true, acao: () => { const x = c(); if (x) apagarConversaParaMim(x); } }
-    ]]
-  ];
-  grupos.forEach(([titulo, itens], gi) => {
+  [["", atalhos], ...grupos].forEach(([titulo, itens], gi) => {
     if (gi) { const hr = document.createElement("hr"); hr.setAttribute("role", "separator"); menu.appendChild(hr); }
-    const t = document.createElement("div"); t.className = "menu-sec"; t.setAttribute("role", "presentation"); t.textContent = titulo; menu.appendChild(t);
-    itens.filter(Boolean).forEach((op) => {
+    if (titulo) { const t = elm("div", "menu-sec", titulo); t.setAttribute("role", "presentation"); menu.appendChild(t); }
+    itens.forEach((op) => {
       const b = document.createElement("button");
       b.type = "button";
       b.setAttribute("role", "menuitem");
@@ -3795,56 +3866,58 @@ $("inputCamera").addEventListener("change", () => {
   $("inputArquivo").dispatchEvent(new Event("change"));
   $("inputCamera").value = ""; // depois: a cópia da foto já começou a ser lida
 });
-// Gaveta "Anexar" (como nos mensageiros): galeria, câmera, localização, endereço e os cartões de negócio.
+// Gaveta "Anexar": Enviar (galeria, câmera, localização, endereço) · Pagar e pedir (Pix, presente, entrega, corrida) ·
+// Negócios (em linhas, porque os nomes são compridos) · Help.
 async function abrirAnexar() {
   if (!ativa) return;
+  fecharPainelEmoji();
   const conv = ativa.id;
   const { corpo, fechar } = abrirGaveta("Anexar");
-  const grade = elm("div", "ax-grade");
-  const op = (icone, rot, cor, fn, sub) => {
+  const nome1 = String(ativa.nome || "").split(" ")[0];
+  const secao = (titulo, cls) => { const s = elm("div", "pv-sec"), g = elm("div", cls); s.append(elm("h4", null, titulo), g); corpo.appendChild(s); return [s, g]; };
+  const op = (grade, icone, rot, cor, fn, dica) => {
     const b = elm("button", "ax-op"); b.type = "button"; b.style.setProperty("--ax", cor);
+    if (dica) { b.title = dica; b.setAttribute("aria-label", `${rot}: ${dica}`); }
     const ic = elm("span", "ax-ic"); ic.appendChild(usar(icone, "i"));
     b.append(ic, elm("b", null, rot));
-    if (sub) b.appendChild(elm("small", null, sub));
-    b.addEventListener("click", () => { fechar(); setTimeout(fn, 200); });
+    b.addEventListener("click", () => { fechar(); depoisDoMenu(fn); });
     grade.appendChild(b);
-    return b;
   };
-  op("imagem", "Galeria", "#8b5cf6", () => $("inputArquivo").click(), storageFns ? "Fotos e vídeos" : "Fotos");
-  op("camera", "Câmera", "#ec4899", () => $("inputCamera").click(), "Tirar foto");
-  op("local", "Localização", "#22c55e", abrirEnviarLocalizacao, "Atual ou em tempo real");
-  op("casa", "Endereço", "#f59e0b", usarMeuEndereco, "O seu, salvo");
-  op("pix", "Pix", "#32bcad", abrirCartaoPix, "Cobrar ou receber");
+  const [, enviar] = secao("Enviar", "ax-grade");
+  op(enviar, "imagem", "Galeria", "#8b5cf6", () => $("inputArquivo").click(), storageFns ? "fotos e vídeos" : "fotos");
+  op(enviar, "camera", "Câmera", "#ec4899", () => $("inputCamera").click(), "tirar foto");
+  op(enviar, "local", "Localização", "#22c55e", abrirEnviarLocalizacao, "atual ou em tempo real");
+  op(enviar, "casa", "Endereço", "#f59e0b", usarMeuEndereco, "o seu, salvo");
   // Entregas e corridas (entregas.html): enviar algo para esta pessoa (ela acompanha e recebe o PIN) ou pedir um carro.
   const outro = ativa.equipe ? "" : ativa.outroId || "";
-  if (!EM_BREVE.corridas) op("pacote", "Entrega", "#f5b301", () => irParaTopo(`entregas.html?modo=entrega${outro ? `&para=${encodeURIComponent(outro)}&conversa=${encodeURIComponent(ativa.id)}` : ""}`), outro ? `Enviar para ${String(ativa.nome || "").split(" ")[0] || "a pessoa"}` : "Enviar algo");
-  if (!EM_BREVE.corridas) op("carro", "Corrida", "#00adee", () => irParaTopo("entregas.html?modo=corrida"), "Pedir um carro");
-  op("alerta", "Help", "#e5484d", () => irParaTopo("alertas.html?sos=novo"), "Pedir ajuda");
-  if (outro) op("presente", "Presente", "#e5487f", () => irParaTopo(`presentes.html?para=${encodeURIComponent(outro)}`), `Para ${String(ativa.nome || "").split(" ")[0] || "a pessoa"}`);
-  corpo.appendChild(grade);
+  const [, pagar] = secao("Pagar e pedir", "ax-grade");
+  op(pagar, "pix", "Pix", "#32bcad", abrirCartaoPix, "cobrar ou receber");
+  if (outro) op(pagar, "presente", "Presente", "#e5487f", () => irParaTopo(`presentes.html?para=${encodeURIComponent(outro)}`), `para ${nome1 || "a pessoa"}`);
+  if (!EM_BREVE.corridas) op(pagar, "pacote", "Entrega", "#f5b301", () => irParaTopo(`entregas.html?modo=entrega${outro ? `&para=${encodeURIComponent(outro)}&conversa=${encodeURIComponent(conv)}` : ""}`), outro ? `enviar para ${nome1 || "a pessoa"}` : "enviar algo");
+  if (!EM_BREVE.corridas) op(pagar, "carro", "Corrida", "#00adee", () => irParaTopo("entregas.html?modo=corrida"), "pedir um carro");
+  // Negócios: os da pessoa (para pedir sem sair daqui) e os meus (para mandar o cartão). Só aparece se um dos dois tem.
+  const [sec, linhas] = secao("Negócios", "op-lista"); sec.hidden = true;
+  const linha = (o, antes) => { const l = linhaOpcao(o, fechar, "ax-op"); if (antes) linhas.prepend(l); else linhas.appendChild(l); sec.hidden = false; };
+  const ajuda = elm("div", "op-lista");
+  ajuda.appendChild(linhaOpcao({ rotulo: "Help", sub: "Pedir ajuda numa emergência", icone: "alerta", cor: "#e5484d", acao: () => irParaTopo("alertas.html?sos=novo") }, fechar, "ax-op"));
+  corpo.appendChild(ajuda);
   // A pessoa é entregador/motorista no Help Floripa: chamar direto.
   if (outro && !EM_BREVE.corridas) fb.getDoc(fb.doc(fb.db, "entregadores", outro)).then((d) => {
-    if (!d.exists() || d.data().status !== "ativo" || !grade.isConnected) return;
-    op("carro", `Chamar ${String(ativa.nome || "").split(" ")[0] || "entregador"}`, "#2fbf71", () => irParaTopo(`entregas.html?entregador=${encodeURIComponent(outro)}`), d.data().servicos?.includes("corrida") ? "Entrega ou corrida" : "Para uma entrega");
+    if (!d.exists() || d.data().status !== "ativo" || !corpo.isConnected) return;
+    linha({ rotulo: `Chamar ${nome1 || "entregador"}`, sub: d.data().servicos?.includes("corrida") ? "Para uma entrega ou corrida" : "Para uma entrega", icone: "carro", cor: "#2fbf71", acao: () => irParaTopo(`entregas.html?entregador=${encodeURIComponent(outro)}`) }, true);
   }).catch(() => {});
-  // Cartões de negócio: o meu (para mandar a quem conversa) e os da pessoa (para pedir sem sair daqui).
-  const sec = elm("div", "pv-sec"); sec.appendChild(elm("h4", null, "Negócios"));
-  const g2 = elm("div", "ax-grade");
-  sec.appendChild(g2); sec.hidden = true; // só aparece se um dos dois tem negócio
-  corpo.appendChild(sec);
-  const add2 = (icone, rot, cor, fn, sub, antes) => { const b = op(icone, rot, cor, fn, sub); if (antes) g2.prepend(b); else g2.appendChild(b); sec.hidden = false; };
   // "Fazer pedido" só se a pessoa tem negócio no ar (sem nenhum, abria o perfil sem nada para pedir).
   if (outro) fb.getDocs(fb.query(fb.collection(fb.db, "negocios"), fb.where("donoId", "==", outro))).then((s) => {
-    if (s.docs.some((d) => noAr(d.data())) && grade.isConnected) add2("loja", "Fazer pedido", "#ff7a1a", abrirPreviaPerfil, "Negócios da pessoa", true);
+    if (s.docs.some((d) => noAr(d.data())) && corpo.isConnected) linha({ rotulo: "Fazer pedido", sub: `Ver os negócios de ${nome1 || "quem conversa com você"}`, icone: "loja", cor: "#ff7a1a", acao: () => { if (ativa?.id === conv) abrirPreviaPerfil(); } }, true);
   }).catch(() => {});
   // Os meus que estão no ar (fora do ar ou pausado, o cartão levava a uma página que não abre).
   let meus = (await negociosDoUsuario().catch(() => [])).filter(noAr);
   try { meus = await semPausados(fb, meus); } catch {}
-  if (!grade.isConnected) return;
-  meus.forEach((n) => add2("cartao-neg", n.nome || ASSUNTOS[n.tipo]?.nome || "Meu negócio", (ASSUNTOS[n.tipo] || ASSUNTOS.servicos).cor, async () => {
-    try { const v = await carregarVitrine(); if (ativa?.id !== conv) return; cartaoPendente = v.cartaoDeNegocio(n); try { sessionStorage.setItem("hf-cartao-pendente", JSON.stringify({ conversaId: ativa.id, cartao: cartaoPendente })); } catch {} pintarCartaoPendente(); $("texto")?.focus({ preventScroll: true }); }
+  if (!corpo.isConnected) return;
+  meus.forEach((n) => linha({ rotulo: n.nome || ASSUNTOS[n.tipo]?.nome || "Meu negócio", sub: `Enviar o cartão · ${(ASSUNTOS[n.tipo] || {}).nome || "perfil"}`, icone: "cartao-neg", cor: (ASSUNTOS[n.tipo] || ASSUNTOS.servicos).cor, acao: async () => {
+    try { const v = await carregarVitrine(); if (ativa?.id !== conv) return; cartaoPendente = v.cartaoDeNegocio(n); contextoPendente = null; try { sessionStorage.setItem("hf-cartao-pendente", JSON.stringify({ conversaId: ativa.id, cartao: cartaoPendente })); } catch {} pintarCartaoPendente(); $("texto")?.focus({ preventScroll: true }); }
     catch { toast("Não foi possível preparar o cartão."); }
-  }, `Enviar ${(ASSUNTOS[n.tipo] || {}).nome || "perfil"}`));
+  } }));
 }
 // ---------- localização e endereço (cartão com mapa, como no WhatsApp) ----------
 // cartao { tipo: "local", lat, lng, precisao?, endereco? } ou { tipo: "endereco", endereco, linha2?, lat?, lng? }.
@@ -3984,86 +4057,123 @@ function cartaoPix(c, minha) {
   return box;
 }
 const dicaChave = (tk) => (tk?.outra ? " (se é o celular, escreva com o DDD entre parênteses)" : "");
-async function abrirCartaoPix() {
-  if (!ativa) return;
-  const conv = ativa.id; // o cartão é para quem estava na tela, mesmo que a pessoa troque de conversa
-  const { corpo, fechar } = abrirGaveta("Cartão de Pix");
-  let salvo = {};
-  try { salvo = (await fb.getDoc(fb.doc(fb.db, "usuarios", eu.uid))).data()?.pix || {}; } catch {}
-  const campoPx = (rot, attrs, dica) => {
-    const l = elm("label", "px-campo"); l.appendChild(elm("span", null, rot));
-    const i = document.createElement("input"); Object.assign(i, attrs); l.appendChild(i);
-    if (dica) l.appendChild(elm("small", null, dica));
-    return [l, i];
-  };
-  const [lChave, iChave] = campoPx("Sua chave Pix", { value: salvo.chave || "", placeholder: "E-mail, celular, CPF, CNPJ ou chave aleatória", maxLength: 77, autocapitalize: "off", spellcheck: false });
-  const [lNome, iNome] = campoPx("Nome de quem recebe", { value: salvo.nome || meuPerfil.nome || eu.displayName || "", placeholder: "Como aparece no banco", maxLength: 60 });
-  const [lCid, iCid] = campoPx("Cidade", { value: salvo.cidade || String(meuPerfil.cidade || "").split("/")[0] || "", placeholder: "Florianópolis", maxLength: 40 });
-  const [lVal, iVal] = campoPx("Valor (opcional)", { inputMode: "decimal", placeholder: "Ex.: 50,00", maxLength: 12 }, "Sem valor, quem paga digita no banco.");
-  const [lDesc, iDesc] = campoPx("Referente a (opcional)", { placeholder: "Ex.: Pedido #A1B2C3, conserto do chuveiro", maxLength: 60 });
-  const prev = elm("div", "lc-previa");
-  const lerCartao = () => {
-    const tk = tipoChavePix(iChave.value);
-    const v = valorBR(iVal.value);
-    return tk ? { tipo: "pix", chave: tk.chave, tipoChave: tk.tipo, nome: iNome.value.trim().slice(0, 60), cidade: iCid.value.trim().slice(0, 40), valor: v > 0 && v < 1e6 ? Math.round(v * 100) / 100 : null, descricao: iDesc.value.trim().slice(0, 60) } : null;
-  };
-  const tipo = elm("small", "px-tipo"); lChave.appendChild(tipo);
-  const valorErrado = () => !!iVal.value.trim() && !(valorBR(iVal.value) > 0 && valorBR(iVal.value) < 1e6);
-  const aviVal = elm("small", "px-tipo erro"); lVal.appendChild(aviVal);
-  const pintarPrevia = () => { const c = lerCartao(); tipo.textContent = c ? `Tipo da chave: ${c.tipoChave}${dicaChave(tipoChavePix(iChave.value))}` : ""; aviVal.textContent = valorErrado() ? "Escreva só o valor, por exemplo 50,00." : ""; prev.replaceChildren(c ? cartaoPix(c, true) : elm("p", "px-vazio", "Digite uma chave Pix válida para ver o cartão.")); };
-  [iChave, iNome, iCid, iVal, iDesc].forEach((i) => i.addEventListener("input", pintarPrevia));
-  const enviar = elm("button", "pv-btn pri"); enviar.type = "button"; enviar.append(usar("enviar", "i s"), document.createTextNode("Enviar cartão de Pix"));
-  enviar.addEventListener("click", async () => {
-    const c = lerCartao();
-    if (!c) { toast("Confira a chave Pix: e-mail, celular com DDD, CPF, CNPJ ou chave aleatória."); iChave.focus(); return; }
-    if (c.nome.length < 3) { toast("Escreva o nome de quem recebe, como aparece no banco."); iNome.focus(); return; }
-    if (valorErrado()) { toast("Confira o valor: escreva só os números, por exemplo 50,00."); iVal.focus(); return; }
-    if (fingeHelpFloripa(c)) { toast("Cartão de Pix é para receber em seu nome. Cobranças do Help Floripa não passam pelo chat."); iNome.focus(); return; }
-    enviar.disabled = true;
-    try {
-      await semPrender(publicarMensagem(conv, { remetenteId: eu.uid, texto: "", criadoEm: fb.serverTimestamp(), tipoArquivo: "cartao", cartao: c }), 2500);
-      fb.setDoc(fb.doc(fb.db, "usuarios", eu.uid), { pix: { chave: c.chave, nome: c.nome, cidade: c.cidade } }, { merge: true }).catch(() => {});
-      fechar();
-    } catch (e) { console.error(e); enviar.disabled = false; toast(e?.code === "limite-diario" ? e.message : "Não foi possível enviar agora."); }
-  });
-  corpo.append(lChave, lNome, lCid, lVal, lDesc, prev, enviar);
-  pintarPrevia();
+// A chave guardada na conta: undefined = ainda não li, null = não tem. "Não tem" só vale quando veio do servidor.
+let pixConta, pixCerto = false;
+function guardarPixLido(s) {
+  const p = s?.data?.()?.pix, tem = !!(p && typeof p === "object" && p.chave);
+  pixConta = tem ? p : null;
+  if (!s?.metadata?.fromCache) pixCerto = true;
 }
-// Configurações de pagamento (⋯ da conversa): a chave Pix guardada na conta (usuarios.pix), usada no cartão de Pix.
-async function abrirConfigPagamento() {
-  const { corpo, fechar } = abrirGaveta("Configurações de pagamento");
-  let salvo = {};
-  try { salvo = (await fb.getDoc(fb.doc(fb.db, "usuarios", eu.uid))).data()?.pix || {}; } catch {}
+async function lerPix() {
+  const s = await comPrazo(fb.getDoc(fb.doc(fb.db, "usuarios", eu.uid)), 8000);
+  guardarPixLido(s);
+  return pixConta;
+}
+// Uma janela só para o Pix. conv: a conversa em que o cartão vai (sem ela = Configurações, só a chave).
+//   sem chave → convite "Criar meu cartão de Pix" → formulário → (conversa) valor e enviar | (configurações) a chave
+// Antes a janela esperava o servidor responder para desenhar: com internet lenta abria vazia, só com o título.
+const abrirCartaoPix = () => { if (ativa) abrirPix(ativa.id); };
+const abrirConfigPagamento = () => abrirPix("");
+function abrirPix(conv) {
+  const { corpo, fechar } = abrirGaveta(conv ? "Cartão de Pix" : "Chave Pix");
+  let tela = "";
+  const aqui = () => corpo.isConnected;
+  const mostrar = (nome, ...els) => { tela = nome; corpo.replaceChildren(...els); corpo.scrollTop = 0; corpo.closest(".pv-gaveta")?.focus({ preventScroll: true }); }; // o foco estava num botão que saiu: sem isto o Esc não fechava
+  const botao = (rot, ic, fn, cls = "") => { const b = elm("button", "pv-btn" + cls); b.type = "button"; b.append(usar(ic, "i s"), document.createTextNode(rot)); b.addEventListener("click", fn); return b; };
   const campo = (rot, attrs, dica) => {
     const l = elm("label", "px-campo"); l.appendChild(elm("span", null, rot));
     const i = document.createElement("input"); Object.assign(i, attrs); l.appendChild(i);
     if (dica) l.appendChild(elm("small", null, dica));
-    return [l, i];
+    const avi = elm("small", "px-tipo"); l.appendChild(avi);
+    return [l, i, avi];
   };
-  const intro = elm("p", "px-aviso", "Sua chave Pix fica guardada na sua conta e já vem preenchida quando você manda um cartão de Pix (clipe → Pix). Só aparece para quem recebe o cartão.");
-  const [lChave, iChave] = campo("Sua chave Pix", { value: salvo.chave || "", placeholder: "E-mail, celular, CPF, CNPJ ou chave aleatória", maxLength: 77, autocapitalize: "off", spellcheck: false });
-  const [lNome, iNome] = campo("Nome de quem recebe", { value: salvo.nome || meuPerfil.nome || eu.displayName || "", placeholder: "Como aparece no banco", maxLength: 60 }, "Use o mesmo nome que o banco mostra, para o cliente conferir antes de pagar.");
-  const [lCid, iCid] = campo("Cidade", { value: salvo.cidade || String(meuPerfil.cidade || "").split("/")[0] || "", placeholder: "Florianópolis", maxLength: 40 });
-  const tipo = elm("small", "px-tipo");
-  const mostrarTipo = () => { const tk = tipoChavePix(iChave.value); tipo.textContent = !iChave.value.trim() ? "" : tk ? `Tipo da chave: ${tk.tipo}${dicaChave(tk)}` : "Chave inválida: confira e-mail, celular com DDD, CPF, CNPJ ou chave aleatória."; tipo.classList.toggle("erro", !!iChave.value.trim() && !tk); };
-  iChave.addEventListener("input", mostrarTipo); lChave.appendChild(tipo); mostrarTipo();
-  const salvar = elm("button", "pv-btn pri"); salvar.type = "button"; salvar.append(usar("check", "i s"), document.createTextNode("Salvar"));
-  salvar.addEventListener("click", async () => {
-    const tk = tipoChavePix(iChave.value);
-    if (!tk) { toast("Confira a chave Pix: e-mail, celular com DDD, CPF, CNPJ ou chave aleatória."); iChave.focus(); return; }
-    if (iNome.value.trim().length < 3) { toast("Escreva o nome de quem recebe, como aparece no banco."); iNome.focus(); return; }
-    salvar.disabled = true;
-    try { await semPrender(fb.setDoc(fb.doc(fb.db, "usuarios", eu.uid), { pix: { chave: tk.chave, nome: iNome.value.trim().slice(0, 60), cidade: iCid.value.trim().slice(0, 40) } }, { merge: true }), 2500); toast("Chave Pix salva"); fechar(); }
-    catch { salvar.disabled = false; toast("Não foi possível salvar agora."); }
-  });
-  const btns = [salvar];
-  if (ativa) { const env = elm("button", "pv-btn"); env.type = "button"; env.append(usar("pix", "i s"), document.createTextNode("Mandar um cartão de Pix nesta conversa")); env.addEventListener("click", () => { fechar(); setTimeout(abrirCartaoPix, 0); }); btns.push(env); }
-  if (salvo.chave) {
-    const rem = elm("button", "pv-btn perigo"); rem.type = "button"; rem.append(usar("lixo", "i s"), document.createTextNode("Remover a chave salva"));
-    rem.addEventListener("click", async () => { try { await semPrender(fb.setDoc(fb.doc(fb.db, "usuarios", eu.uid), { pix: fb.deleteField() }, { merge: true }), 2500); toast("Chave removida"); fechar(); } catch { toast("Não foi possível remover agora."); } });
-    btns.push(rem);
+  const convite = (tit, txt, ...btns) => { const d = elm("div", "px-convite"); const ic = elm("span", "px-ic"); ic.appendChild(usar("pix", "i")); d.append(ic, elm("b", null, tit), elm("p", null, txt)); return [d, ...btns]; };
+  const linhaChave = () => {
+    const d = elm("div", "px-minha"), ic = elm("span", "px-ic"), t = elm("div"); ic.appendChild(usar("pix", "i"));
+    t.append(elm("small", null, tipoChavePix(pixConta.chave)?.tipo || "Chave Pix"), elm("b", null, pixConta.chave), elm("span", null, [pixConta.nome, pixConta.cidade].filter(Boolean).join(" · ")));
+    const alt = elm("button", "px-alterar", "Alterar"); alt.type = "button"; alt.addEventListener("click", () => telaForm());
+    d.append(ic, t, alt);
+    return d;
+  };
+
+  const telaLendo = () => { const a = elm("div", "px-lendo"); a.setAttribute("role", "status"); a.setAttribute("aria-label", "Carregando a sua chave Pix"); a.append(elm("i"), elm("i"), elm("i")); mostrar("lendo", a); };
+  const telaErro = () => mostrar("erro", ...convite("Não deu para ler a sua chave agora", "Confira a internet e tente de novo. Se preferir, escreva a chave.",
+    botao("Tentar de novo", "relogio", () => { telaLendo(); carregar(); }, " pri"), botao("Escrever a chave", "lapis", () => telaForm())));
+  const telaConvite = () => mostrar("convite", ...convite("Você ainda não tem um cartão de Pix",
+    "Cadastre a sua chave uma vez. Depois é só colocar o valor e enviar: a pessoa copia o código ou lê o QR Code no app do banco.",
+    botao("Criar meu cartão de Pix", "mais-sinal", () => telaForm(), " pri")));
+  function telaForm() {
+    const p = pixConta || {}, novo = !p.chave;
+    const [lC, iC, aC] = campo("Sua chave Pix", { value: p.chave || "", placeholder: "E-mail, celular, CPF, CNPJ ou aleatória", maxLength: 77, autocapitalize: "off", spellcheck: false, autocomplete: "off" });
+    const [lN, iN] = campo("Nome de quem recebe", { value: p.nome || meuPerfil?.nome || eu.displayName || "", placeholder: "Como aparece no banco", maxLength: 60 }, "Igual ao do banco, para a pessoa conferir antes de pagar.");
+    const [lD, iD] = campo("Cidade", { value: p.cidade || String(meuPerfil?.cidade || "").split("/")[0] || "", placeholder: "Florianópolis", maxLength: 40 });
+    const pintar = () => { const t = iC.value.trim(), tk = tipoChavePix(t); aC.textContent = !t ? "" : tk ? `Tipo da chave: ${tk.tipo}${dicaChave(tk)}` : "Chave inválida: confira e-mail, celular com DDD, CPF, CNPJ ou chave aleatória."; aC.classList.toggle("erro", !!t && !tk); };
+    iC.addEventListener("input", pintar); pintar();
+    const salvar = botao(conv ? "Salvar e continuar" : "Salvar", "check", async () => {
+      const tk = tipoChavePix(iC.value), nome = iN.value.trim().slice(0, 60), cidade = iD.value.trim().slice(0, 40);
+      if (!tk) { toast("Confira a chave Pix: e-mail, celular com DDD, CPF, CNPJ ou chave aleatória."); iC.focus(); return; }
+      if (nome.length < 3) { toast("Escreva o nome de quem recebe, como aparece no banco."); iN.focus(); return; }
+      if (fingeHelpFloripa({ chave: tk.chave, nome })) { toast("Cartão de Pix é para receber em seu nome. Cobranças do Help Floripa não passam pelo chat."); iN.focus(); return; }
+      const pix = { chave: tk.chave, nome, cidade };
+      salvar.disabled = true;
+      try { await semPrender(fb.setDoc(fb.doc(fb.db, "usuarios", eu.uid), { pix }, { merge: true }), 2500); }
+      catch (e) { console.error(e); salvar.disabled = false; toast("Não foi possível salvar agora."); return; }
+      pixConta = pix; pixCerto = true;
+      if (!aqui()) return;
+      toast("Chave Pix salva");
+      telaPronta();
+    }, " pri");
+    const btns = [salvar];
+    if (!novo) {
+      btns.push(botao("Remover a chave salva", "lixo", async () => {
+        if (!(await confirmarHF({ titulo: "Remover a chave Pix?", texto: "Ela sai da sua conta. Os cartões que você já enviou continuam nas conversas.", ok: "Remover", icone: "lixo" }))) return;
+        try { await semPrender(fb.setDoc(fb.doc(fb.db, "usuarios", eu.uid), { pix: fb.deleteField() }, { merge: true }), 2500); }
+        catch { toast("Não foi possível remover agora."); return; }
+        pixConta = null; pixCerto = true; toast("Chave removida"); if (aqui()) telaConvite();
+      }, " perigo"));
+    }
+    mostrar("form", lC, lN, lD, ...btns, elm("p", "px-aviso", "Fica guardada na sua conta e só aparece para quem recebe o cartão. O dinheiro vai direto para você: o Help Floripa não intermedia pagamentos."));
+    if (novo) iC.focus({ preventScroll: true });
   }
-  corpo.append(intro, lChave, lNome, lCid, ...btns, elm("p", "px-aviso", "O Help Floripa não intermedia pagamentos entre clientes e negócios: o dinheiro vai direto para a sua conta."));
+  function telaEnviar() {
+    const [lV, iV, aV] = campo("Valor", { inputMode: "decimal", placeholder: "0,00", maxLength: 12, autocomplete: "off" });
+    lV.classList.add("px-valor");
+    const [lR, iR] = campo("Referente a (opcional)", { placeholder: "Ex.: conserto do chuveiro", maxLength: 60, autocomplete: "off" });
+    const errado = () => !!iV.value.trim() && !(valorBR(iV.value) > 0 && valorBR(iV.value) < 1e6);
+    const pintar = () => { const v = valorBR(iV.value); aV.classList.toggle("erro", errado()); aV.textContent = !iV.value.trim() ? "Em branco, quem paga digita o valor no banco." : errado() ? "Escreva só o valor, por exemplo 50,00." : `A pessoa vai ver ${reaisPix(Math.round(v * 100) / 100)}`; };
+    iV.addEventListener("input", pintar); pintar();
+    const enviar = botao("Enviar cartão de Pix", "enviar", async () => {
+      const tk = tipoChavePix(pixConta?.chave);
+      if (!tk) { telaForm(); return; }
+      if (errado()) { toast("Confira o valor: escreva só os números, por exemplo 50,00."); iV.focus(); return; }
+      const v = valorBR(iV.value);
+      const c = { tipo: "pix", chave: tk.chave, tipoChave: tk.tipo, nome: String(pixConta.nome || "").slice(0, 60), cidade: String(pixConta.cidade || "").slice(0, 40), valor: v > 0 ? Math.round(v * 100) / 100 : null, descricao: iR.value.trim().slice(0, 60) };
+      if (fingeHelpFloripa(c)) { toast("Cartão de Pix é para receber em seu nome. Cobranças do Help Floripa não passam pelo chat."); return; }
+      enviar.disabled = true;
+      try { await semPrender(publicarMensagem(conv, { remetenteId: eu.uid, texto: "", criadoEm: fb.serverTimestamp(), tipoArquivo: "cartao", cartao: c }), 2500); fechar(); }
+      catch (e) { console.error(e); enviar.disabled = false; toast(e?.code === "limite-diario" ? e.message : "Não foi possível enviar agora."); }
+    }, " pri");
+    mostrar("enviar", linhaChave(), lV, lR, enviar);
+  }
+  // Tem chave que ainda vale: cobrar (ou, nas Configurações, ver a chave). Chave antiga que hoje não passa na conferência: arrumar.
+  function telaPronta() {
+    if (!pixConta) return telaConvite();
+    if (!tipoChavePix(pixConta.chave) || String(pixConta.nome || "").trim().length < 3) return telaForm();
+    if (conv) return telaEnviar();
+    mostrar("chave", linhaChave(), elm("p", "px-aviso", "Para cobrar: na conversa, toque no clipe → Pix, coloque o valor e envie."));
+  }
+  async function carregar() {
+    const antes = JSON.stringify(pixConta || null);
+    try { await lerPix(); } catch (e) { console.warn("Pix não lido:", e?.code || e); if (aqui() && tela === "lendo") telaErro(); return; }
+    if (!aqui()) return;
+    if (tela === "lendo") telaPronta();
+    else if (JSON.stringify(pixConta || null) !== antes) { // mudou em outro aparelho
+      if (tela === "enviar" && pixConta) corpo.querySelector(".px-minha")?.replaceWith(linhaChave());
+      else if (tela !== "form") telaPronta();
+    }
+  }
+  if (pixConta || pixCerto) telaPronta(); else telaLendo();
+  carregar();
 }
 // Gaveta de confirmação: mostra o cartão como vai chegar e envia com um toque.
 function confirmarEnvioLocal(titulo, cartao, rotuloBotao) {
@@ -4084,7 +4194,7 @@ function confirmarEnvioLocal(titulo, cartao, rotuloBotao) {
 }
 // ---------- Enviar localização (como no WhatsApp): mapa, tempo real, localização atual, lugares e busca ----------
 let mapaVivoMod = null;
-const carregarMapaVivo = () => (mapaVivoMod ||= import("./mapa-vivo.js?v=2").catch((e) => { mapaVivoMod = null; throw e; }));
+const carregarMapaVivo = () => (mapaVivoMod ||= import("./mapa-vivo.js?v=3").catch((e) => { mapaVivoMod = null; throw e; }));
 async function abrirEnviarLocalizacao() {
   if (!ativa) return;
   const conv = ativa.id, nomeConv = String(ativa.nome || "A pessoa").split(" ")[0];
@@ -4200,6 +4310,7 @@ function cartaoLocalVivo(c, minha) {
   const acoes = elm("div", "lc-acoes");
   const ver = elm("button"); ver.type = "button"; ver.append(usar("local", "i s"), document.createTextNode("Ver ao vivo"));
   acoes.appendChild(ver);
+  const rotVer = (t) => { if (ver.lastChild.data !== t) ver.lastChild.data = t; };
   let parar = null;
   if (minha) { parar = elm("button", "lv-parar"); parar.type = "button"; parar.append(usar("fechar", "i s"), document.createTextNode("Parar")); acoes.appendChild(parar); }
   box.append(mapaBox, tx, acoes);
@@ -4213,7 +4324,7 @@ function cartaoLocalVivo(c, minha) {
     box.classList.toggle("sem-sinal", !fim && /^Sem sinal/.test(sub.textContent));
     if (fim) {
       tit.textContent = minha ? (d.parado ? "Você parou de compartilhar" : "O tempo do compartilhamento acabou") : "Localização em tempo real encerrada";
-      ver.lastChild.data = "Ver último lugar"; // antes continuava "Ver ao vivo" depois de encerrado
+      rotVer("Ver o último lugar");
       if (parar) parar.hidden = true;
     }
     const ponto = d.lat + "," + d.lng;
@@ -4366,9 +4477,9 @@ function cartaoPresente(c, minha) {
 async function usarMeuEndereco() {
   const conv = ativa?.id;
   try {
-    const e = (await fb.getDoc(fb.doc(fb.db, "usuarios", eu.uid))).data()?.endereco;
-    if (!e?.rua && !e?.bairro) { toast("Você ainda não salvou um endereço. Cadastre em Configurações > Endereço."); return; }
+    const e = (await comPrazo(fb.getDoc(fb.doc(fb.db, "usuarios", eu.uid)), 10000)).data()?.endereco;
     if (!conv || ativa?.id !== conv) return;
+    if (!e?.rua && !e?.bairro) { abrirOpcoes("Você ainda não tem um endereço salvo", [{ rotulo: "Cadastrar meu endereço", sub: "Fica guardado na sua conta", icone: "casa", cor: "#f59e0b", acao: () => irParaTopo("configuracoes.html#endereco") }]); return; }
     const cidadeUf = /\/[A-Z]{2}$/.test(String(e.cidade || "").trim()) ? e.cidade : [e.cidade, e.uf].filter(Boolean).join("/"); // cadastro antigo já tem a UF junto
     const rua = [[e.rua, e.numero].filter(Boolean).join(", "), e.complemento].filter(Boolean).join(" · ");
     const cartao = { tipo: "endereco", endereco: [rua, e.bairro].filter(Boolean).join(" · ").slice(0, 200), linha2: [cidadeUf, e.cep ? `CEP ${String(e.cep).replace(/^(\d{5})(\d{3})$/, "$1-$2")}` : "", e.referencia ? `Ref.: ${e.referencia}` : ""].filter(Boolean).join(" · ").slice(0, 120) };
@@ -4459,12 +4570,12 @@ async function prepararImagem(arquivo, conversaId) {
 // Enviar
 // ======================================================
 // ---------- cartão pendente (vem da vitrine ou do perfil de negócio) ----------
-let cartaoPendente = null;
+let cartaoPendente = null, contextoPendente = null; // contexto: o assunto que a conversa ganha quando o cartão for enviado
 function carregarCartaoPendente(conversaId) {
-  cartaoPendente = null;
+  cartaoPendente = contextoPendente = null;
   try {
     const salvo = JSON.parse(sessionStorage.getItem("hf-cartao-pendente") || "null");
-    if (salvo && salvo.conversaId === conversaId && salvo.cartao) cartaoPendente = salvo.cartao;
+    if (salvo && salvo.conversaId === conversaId && salvo.cartao) { cartaoPendente = salvo.cartao; contextoPendente = salvo.contexto || null; }
   } catch {}
   pintarCartaoPendente();
 }
@@ -4493,7 +4604,7 @@ function pintarCartaoPendente() {
   atualizarBotaoEnviar();
 }
 function descartarCartao() {
-  cartaoPendente = null;
+  cartaoPendente = contextoPendente = null;
   try { sessionStorage.removeItem("hf-cartao-pendente"); } catch {}
   pintarCartaoPendente();
 }
@@ -4525,7 +4636,7 @@ async function enviar() {
   enviouEm = Date.now();
 
   // Tudo o que vai é separado AGORA, com a conversa de agora: a pessoa pode voltar ou abrir outra enquanto a foto sobe.
-  const conversaId = ativa.id, cartao = cartaoPendente, arquivo = anexo?.arquivo || null, tipoAnexo = anexo?.tipo, resposta = respondendo;
+  const conversaId = ativa.id, cartao = cartaoPendente, contexto = contextoPendente, arquivo = anexo?.arquivo || null, tipoAnexo = anexo?.tipo, resposta = respondendo;
   const dados = { remetenteId: eu.uid, texto, criadoEm: fb.serverTimestamp() };
   if (resposta) dados.resposta = { id: resposta.id, texto: resumoMensagem(resposta).slice(0, 160), remetenteId: resposta.remetenteId };
 
@@ -4542,12 +4653,12 @@ async function enviar() {
     // aparelho e o texto entra logo atrás (antes o texto ficava preso no campo até a internet voltar).
     if (cartao) {
       try {
-        await semPrender(publicarMensagem(conversaId, { remetenteId: eu.uid, texto: "", criadoEm: fb.serverTimestamp(), tipoArquivo: "cartao", cartao, ...(!texto && dados.resposta ? { resposta: dados.resposta } : {}) }), 600);
+        await semPrender(publicarMensagem(conversaId, { remetenteId: eu.uid, texto: "", criadoEm: fb.serverTimestamp(), tipoArquivo: "cartao", cartao, ...(!texto && dados.resposta ? { resposta: dados.resposta } : {}) }, "", contexto), 600);
       } catch (erro) {
         // Não foi: o cartão volta para cima do campo, junto com o texto.
         if (ativa?.id === conversaId && !cartaoPendente) {
-          cartaoPendente = cartao;
-          try { sessionStorage.setItem("hf-cartao-pendente", JSON.stringify({ conversaId, cartao })); } catch {}
+          cartaoPendente = cartao; contextoPendente = contexto;
+          try { sessionStorage.setItem("hf-cartao-pendente", JSON.stringify({ conversaId, cartao, contexto })); } catch {}
           pintarCartaoPendente();
         }
         throw erro;
@@ -4609,7 +4720,7 @@ function enviarAnexo(conversaId, dados, arquivo, tipo) {
 // O tempo médio de resposta é calculado pelo servidor (functions/seguranca-chat.js → perfis_publicos.respostaServ).
 async function registrarTempoResposta() {}
 
-async function publicarMensagem(conversaId, dados, idFixo = "") {
+async function publicarMensagem(conversaId, dados, idFixo = "", contexto = null) {
   const ref = refConversa(conversaId);
   const outroId = conversaId.split("_").find((u) => u !== eu.uid) || eu.uid;
   // Cliente esperando resposta numa conversa de negócio? Qualquer resposta conta para o tempo médio.
@@ -4631,6 +4742,7 @@ async function publicarMensagem(conversaId, dados, idFixo = "") {
       // Foto ou vídeo que terminou de subir com a conversa fechada não marca como lido o que chegou nesse meio tempo.
       ...(ativa?.id === conversaId && !escondida() ? { [campoLeitura(outroId)]: { [eu.uid]: fb.serverTimestamp() } } : {}),
       digitando: { [eu.uid]: null },
+      ...(contexto ? { contexto } : {}),
       falaram: { [eu.uid]: true } // "já escreveu nesta conversa": libera avaliação e reclamação
     }, { merge: true }).catch((e) => console.warn("Resumo da conversa não atualizado:", e));
   });
@@ -5524,7 +5636,7 @@ function abrirPainel(id) {
   if (id === "painelNova") { carregarPessoas(); setTimeout(() => $("buscaPessoas").focus(), 200); }
   if (id === "painelConfig") { mostrarPagConfig(""); pintarStatusNotificacao(); pintarRespostas(); pintarBloqueados(); pintarConfigAtendimento(); pintarQuemManda(); }
 }
-function fecharPaineis() { document.querySelectorAll(".painel.aberto").forEach((p) => p.classList.remove("aberto")); }
+function fecharPaineis() { if ($("painelNotas").classList.contains("aberto")) salvarNotasCliente().catch(() => {}); document.querySelectorAll(".painel.aberto").forEach((p) => p.classList.remove("aberto")); }
 // Fechar pelo botão da tela desfaz a entrada do histórico criada ao abrir.
 function voltarDoPainel() {
   if (history.state?.painel) history.back();
@@ -5901,7 +6013,7 @@ async function pintarConfigAtendimento() {
   definirStatusAtend("", "As mudanças são salvas sozinhas.");
   const a = atendimentoParaEditar();
   const sem = semanaDe(a);
-  resumoAtend = a.ausente ? "Você está ausente" : sem ? "Horário definido" : "Sem horário definido";
+  resumoAtend = ausenteAgora(a) ? "Você está ausente" : sem ? "Horário definido" : "Sem horário definido";
   pintarResumosConfig();
   $("atendHorarioLig").checked = !!sem;
   if (sem) semanaEdit = sem.map((f) => (f ? { ...f } : null));
@@ -5909,8 +6021,10 @@ async function pintarConfigAtendimento() {
   $("atendAlmocoLig").checked = !!al;
   $("atendAlmocoIni").value = al?.ini || "12:00";
   $("atendAlmocoFim").value = al?.fim || "13:00";
-  $("atendAusente").checked = !!a.ausente;
-  $("atendVolta").value = dataInput(a.volta);
+  // A data de volta já passou: a pessoa voltou. Antes a ausência continuava ligada aqui com a data velha, e qualquer mudança
+  // no horário era recusada ("A data de volta precisa ser depois de hoje").
+  $("atendAusente").checked = ausenteAgora(a);
+  $("atendVolta").value = ausenteAgora(a) ? dataInput(a.volta) : "";
   $("atendMensagem").value = a.mensagem || "";
   $("atendTempo").textContent = semServidor
     ? "Sem conexão com o servidor agora: mostrando a última cópia deste aparelho. Confira antes de salvar."
@@ -5967,7 +6081,7 @@ function pintarPreviaAtend() {
   const sem = semanaDe(a);
   let txt = "";
   if (ausenteAgora(a)) txt = `Ausente${ms(a.volta) ? ` · volta ${dataVoltaTxt(a.volta)}` : " no momento"}${a.mensagem ? ` · ${a.mensagem}` : ""}${sem ? ` · Horário: ${resumoSemana(sem, a.almoco)}` : ""}`;
-  else if (sem) { const st = situacaoHorario(sem, a.almoco); txt = `${st.txt} · ${resumoSemana(sem, a.almoco)}`; }
+  else if (sem) { const st = situacaoHorario(sem, a.almoco, relogioDe(ufDe(meuPerfil))); txt = `${st.txt} · ${resumoSemana(sem, a.almoco)}`; }
   if (!txt) return;
   box.append(Object.assign(document.createElement("b"), { textContent: "Como aparece agora: " }), txt);
 }
@@ -6015,10 +6129,10 @@ async function salvarAtendimento() {
   tempoAtend = null;
   if (salvandoAtend) { deNovoAtend = true; return; }
   const atendimento = atendimentoDaTela();
-  const errado = semanaEdit.findIndex((f) => f && hm(f.fim) <= hm(f.ini));
+  const errado = semanaEdit.findIndex((f) => f && f.fim === f.ini);
   const al = faixa(atendimento.almoco);
   const problema = $("atendHorarioLig").checked && !atendimento.semana ? "Abra pelo menos um dia ou desligue o horário."
-    : atendimento.semana && errado >= 0 ? `${DIAS_LONGOS[errado]}: o horário de fechar precisa ser depois do de abrir.`
+    : atendimento.semana && errado >= 0 ? `${DIAS_LONGOS[errado]}: abre e fecha na mesma hora. Mude um dos dois.`
     : al && hm(al.fim) <= hm(al.ini) ? "O fim do almoço precisa ser depois do início."
     : atendimento.volta && ms(atendimento.volta) <= Date.now() ? "A data de volta precisa ser depois de hoje." : "";
   if (problema) { definirStatusAtend("erro", problema + " (não salvo)"); return; }
@@ -6072,7 +6186,7 @@ async function carregarNotasClientes() {
     renderizarLista();
   } catch (e) { console.warn("Notas dos clientes indisponíveis:", e?.code || e); }
 }
-let notasEtiquetas = [], notasDe = ""; // de quem são as notas que estão na tela
+let notasBase = "", notasEtiquetas = [], notasDe = ""; // de quem são as notas que estão na tela
 async function abrirNotas() {
   if (!ativa) return;
   // Lê a anotação de agora: a lista do começo tem só as 300 primeiras e pode estar velha (outro aparelho). Antes abria
@@ -6093,7 +6207,8 @@ async function abrirNotas() {
   const tx = document.createElement("div"); const nm = document.createElement("strong"); nm.textContent = ativa.nome || "Cliente";
   const sb = document.createElement("small"); sb.textContent = "Anotações particulares do seu negócio";
   tx.append(nm, sb); quem.append(av, tx);
-  $("notasTexto").value = n.nota || "";
+  $("notasTexto").value = n.nota || ""; $("notasNovaEtiqueta").value = "";
+  notasBase = JSON.stringify(notasTela());
   pintarEtiquetas();
   abrirPainel("painelNotas");
 }
@@ -6122,18 +6237,25 @@ function adicionarEtiqueta() {
 }
 $("notasAddEtiqueta").addEventListener("click", adicionarEtiqueta);
 $("notasNovaEtiqueta").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); adicionarEtiqueta(); } });
-$("notasSalvar").addEventListener("click", async () => {
-  if (!notasDe) return;
-  const clienteId = notasDe;
-  const dados = { donoId: eu.uid, clienteId, etiquetas: notasEtiquetas.slice(0, 8), nota: $("notasTexto").value.trim().slice(0, 1000), atualizadoEm: fb.serverTimestamp() };
+const notasTela = () => {
+  const e = [...notasEtiquetas], nova = $("notasNovaEtiqueta").value.trim().slice(0, 24); // escrita e não adicionada
+  if (nova && !e.includes(nova) && e.length < 8) e.push(nova);
+  return { etiquetas: e.slice(0, 8), nota: $("notasTexto").value.trim().slice(0, 1000) };
+};
+// Salva se mudou algo: pelo botão, pela seta ou pelo voltar do celular (antes, voltar perdia o que foi escrito).
+async function salvarNotasCliente() {
+  const clienteId = notasDe, tela = notasTela();
+  if (!clienteId || JSON.stringify(tela) === notasBase) return;
+  const antes = notasBase; notasBase = JSON.stringify(tela);
+  const dados = { donoId: eu.uid, clienteId, ...tela, atualizadoEm: fb.serverTimestamp() };
   try {
     await semPrender(fb.setDoc(fb.doc(fb.db, "notas_clientes", `${eu.uid}_${clienteId}`), dados), 2500);
     notasClientes.set(clienteId, dados);
     renderizarLista();
     toast("Notas salvas");
-    voltarDoPainel();
-  } catch (e) { console.error(e); toast("Não foi possível salvar as notas."); }
-});
+  } catch (e) { console.error(e); if (notasDe === clienteId) notasBase = antes; toast("Não foi possível salvar as notas."); throw e; }
+}
+$("notasSalvar").addEventListener("click", () => salvarNotasCliente().then(voltarDoPainel, () => {}));
 
 // ======================================================
 // Notas (12/11/2026, pedido do dono): uma "conversa" fixa só sua no alto da lista, como um grupo só com você.
@@ -6336,27 +6458,15 @@ $("rrTexto").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.pre
 // Na conversa: escolhe uma resposta e ela vai para o campo de texto (a pessoa ainda pode editar).
 function abrirRespostasRapidas() {
   const lista = lerRespostas();
-  const menu = $("menuMsg");
-  menu.replaceChildren();
-  const item = (rotulo, ic, acao) => {
-    const b = document.createElement("button"); b.type = "button"; b.setAttribute("role", "menuitem");
-    b.append(icone(ic, "i"), document.createTextNode(rotulo));
-    b.addEventListener("click", () => { fecharMenu(); acao(); });
-    menu.appendChild(b);
-  };
-  lista.forEach((t) => item(t.length > 60 ? t.slice(0, 58) + "…" : t, "responder", () => {
-    const campo = $("texto");
-    campo.value = campo.value ? campo.value.trimEnd() + " " + t : t;
-    campo.dispatchEvent(new Event("input", { bubbles: true }));
-    campo.focus();
-  }));
-  if (lista.length) menu.appendChild(document.createElement("hr"));
-  item(lista.length ? "Gerenciar respostas" : "Criar respostas rápidas", "config", () => { abrirPainel("painelConfig"); abrirPagConfig("conversas"); if ($("rrBox").hidden) $("btnRespostas").click(); setTimeout(() => $("rrBox").scrollIntoView({ block: "center" }), 250); });
-  menu.hidden = false;
-  const r = $("btnMenuConversa").getBoundingClientRect();
-  const mr = menu.getBoundingClientRect();
-  menu.style.left = Math.max(8, r.right - mr.width) + "px";
-  menu.style.top = (r.bottom + 4) + "px";
+  abrirOpcoes("Respostas rápidas", [
+    ...lista.map((t) => ({ rotulo: t, icone: "responder", acao: () => {
+      const campo = $("texto");
+      campo.value = campo.value ? campo.value.trimEnd() + " " + t : t;
+      campo.dispatchEvent(new Event("input", { bubbles: true }));
+      campo.focus();
+    } })),
+    { rotulo: lista.length ? "Gerenciar respostas" : "Criar respostas rápidas", sub: lista.length ? "" : "Textos prontos, como \"Já estou a caminho\"", icone: "config", acao: () => { abrirPainel("painelConfig"); abrirPagConfig("conversas"); if ($("rrBox").hidden) $("btnRespostas").click(); setTimeout(() => $("rrBox").scrollIntoView({ block: "center" }), 250); } }
+  ]);
 }
 
 // Contas bloqueadas: lista com desbloquear.
