@@ -4093,6 +4093,15 @@ chat da equipe).
   criada em 15/12 pelo "App Android: criar chave") também no teste e o `build.gradle` assina o debug com ela; sem os segredos
   o teste sai com aviso (e o play falha, como antes). Desinstalar UMA última vez; depois atualiza por cima. O app baixado da
   Play Store é reassinado pelo Google (Play App Signing): APK de teste e app da loja não atualizam um ao outro.
+- **Aba Chamadas: perdidas novas de verdade (22/12/2026, PR depois do #326, sem regra nova):** "já vi" = o mais recente entre o
+  aparelho (`hf-chamadas-<uid>`.visto) e a conta (`usuarios.chamadasVisto`), guardando a hora da ligação (servidor); perdida com mais de 3
+  dias não é nova (`NOVA_MAX_MS`). `vistoVisita` congelado ao entrar na aba: filtro e busca não apagam os números, somem na próxima
+  visita; só marca visto com a tela à mostra. O número da aba agora aparece sem abri-la (`conferirPerdidas`: recebidas depois do
+  "já vi", índice para + criadoEm; 1 leitura sem novidade; ao carregar, ao voltar à tela e no fim de uma ligação, máx. 1×/min).
+  Teste `t-chamadas-novas.mjs` (13).
+- **App Check (print dele, 21/12/2026, ainda NÃO exigir):** Firestore 100%, Authentication 99%, Storage 75% verificados. Sem a prova
+  hoje: ligação nativa do app (falta Play Integrity), horaCerta (SDK do navegador no servidor) e função `entrar` (REST do Auth). Resolver isso e achar
+  a origem dos 25% do Storage antes de exigir; combinado fazer junto da etapa do app.
 **PARA O PRÓXIMO CHAT (20/12/2026, fim do chat):** PR #315 (teclado, "lida" verde, gravação de áudio) mesclado; PR #316
 (login "Help Floripa" + links para os atalhos do Google) aberto. **Próximo (uma coisa de cada vez, pedido dele): aba Chamadas**
 (mensagens-app.js). Causas: `renderizarChamadas` grava `gravarCfgCham({ visto: Date.now() })` a CADA desenho (tocar em

@@ -1005,7 +1005,7 @@ async function conferirTemNegocio() {
 }
 function trocarModo(novo) {
   if (novo === modo) return;
-  modo = novo;
+  modo = novo; vistoVisita = null;
   window.__hfMostrarTopoLista?.(true);
   document.body.classList.toggle("modo-chamadas", modo === "chamadas");
   pintarFab();
@@ -2029,6 +2029,9 @@ async function carregarPrivacidade() {
     restritos = new Set(Array.isArray(u.data()?.restritos) ? u.data().restritos : []);
     ocultasMsg = u.data()?.ocultasMsg && typeof u.data().ocultasMsg === "object" ? u.data().ocultasMsg : {};
     atendimentoPrivado = u.data()?.atendimento || null;
+    // Chamadas já vistas em outro aparelho não contam como novas neste.
+    const cv = Number(u.data()?.chamadasVisto) || 0;
+    if (cv > (Number(lerCfgCham().visto) || 0)) { gravarCfgCham({ visto: cv }); pintarModos(); }
     // Online e confirmação de leitura são da conta (valem em todos os aparelhos).
     const pv = u.data()?.privacidade;
     if (pv) { config.mostrarOnline = pv.mostrarOnline !== false; config.confirmacaoLeitura = pv.confirmacaoLeitura !== false; salvarConfig(); }
@@ -4763,7 +4766,7 @@ $("btnLigar").addEventListener("click", () => fazerLigacao("audio"));
 $("btnVideo").addEventListener("click", () => fazerLigacao("video"));
 // ---------- Registro de chamadas (aba Chamadas) ----------
 // Lê chamadas/{id} em que a pessoa ligou (de) ou recebeu (para). Com o índice (de/para + criadoEm) vêm as 50 mais
-// recentes de cada lado; sem ele, lê sem ordem e ordena aqui. "Limpar", "tirar do registro" e "visto" ficam no aparelho.
+// recentes de cada lado; sem ele, lê sem ordem e ordena aqui. "Limpar" e "tirar do registro" ficam no aparelho; o "já vi" é da conta.
 // Tela (09/11/2026): Nova chamada, filtros Todas · Perdidas · Recebidas · Feitas com contagem, busca por nome, ligações
 // seguidas da mesma pessoa juntas numa linha ("Ana (3)"), e tocar na linha abre o histórico com aquela pessoa
 // (Mensagem · Voz · Vídeo, cada ligação com hora e duração e o tempo total em ligação).
@@ -4780,15 +4783,55 @@ function situacaoChamada(c) {
   return { saiu, dur, ...descreverChamada({ modo: c.tipo, resultado, duracao: dur, saiu }) };
 }
 const outroDa = (c) => (c.de === eu.uid ? c.para : c.de);
-function chamadasVisiveis() {
+function chamadasVisiveis(lista = chamadasLidas || []) {
   const cfg = lerCfgCham(), tirados = cfg.tirados || {};
-  return (chamadasLidas || []).filter((c) => ms(c.criadoEm) > (cfg.limpo || 0) && ms(c.criadoEm) > (tirados[outroDa(c)] || 0));
+  return lista.filter((c) => ms(c.criadoEm) > (cfg.limpo || 0) && ms(c.criadoEm) > (tirados[outroDa(c)] || 0));
 }
+// "Já vi" (22/12/2026): até quando a pessoa viu as chamadas. Vale o mais recente entre este aparelho e a conta
+// (usuarios.chamadasVisto), e perdida com mais de 3 dias nunca conta como nova: antes, app novo ou outro celular mostrava
+// perdidas de semanas atrás. É a hora da ligação (do servidor), não a do relógio do aparelho.
+const NOVA_MAX_MS = 3 * 86400000;
+const vistoChamadas = () => Math.max(Number(lerCfgCham().visto) || 0, Date.now() - NOVA_MAX_MS);
+// Congelado ao ENTRAR na aba: trocar de filtro ou buscar não apaga os números; eles somem na próxima visita.
+let vistoVisita = null;
+function marcarChamadasVistas() {
+  if (!chamadasLidas || escondida()) return;
+  const ate = Math.max(0, ...chamadasLidas.filter((c) => !tocando(c)).map((c) => ms(c.criadoEm)));
+  if (!ate || ate <= (Number(lerCfgCham().visto) || 0)) return;
+  gravarCfgCham({ visto: ate });
+  fb.updateDoc(fb.doc(fb.db, "usuarios", eu.uid), { chamadasVisto: ate }).catch(() => {});
+}
+const tocando = (c) => c.status === "chamando" && Date.now() - ms(c.criadoEm) < 60000; // ainda não é perdida
+const novaPerdida = (c, visto) => !tocando(c) && c.de !== eu.uid && ms(c.criadoEm) > visto && situacaoChamada(c).perdida;
+// Fora da aba, o número dela sai de uma leitura curta: só as recebidas depois do "já vi" (nada novo = 1 leitura).
+let recebidasNovas = [], conferiuCham = 0;
 function perdidasNovas() {
-  if (!chamadasLidas) return 0;
-  const visto = lerCfgCham().visto || 0;
-  return chamadasVisiveis().filter((c) => ms(c.criadoEm) > visto && situacaoChamada(c).perdida).length;
+  const visto = vistoChamadas(), ids = new Set();
+  return chamadasVisiveis([...recebidasNovas, ...(chamadasLidas || [])]).filter((c) => !ids.has(c.id) && ids.add(c.id) && novaPerdida(c, visto)).length;
 }
+async function conferirPerdidas() {
+  if (!eu || escondida() || Date.now() - conferiuCham < 60000) return;
+  conferiuCham = Date.now();
+  try {
+    const r = await fb.getDocs(fb.query(fb.collection(fb.db, "chamadas"), fb.where("para", "==", eu.uid),
+      fb.where("criadoEm", ">", new Date(vistoChamadas())), fb.orderBy("criadoEm", "desc"), fb.limit(30)));
+    recebidasNovas = r.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) }));
+  } catch { return; } // sem o índice ou sem internet: fica sem o número, como antes
+  if (chamadasLidas) {
+    const ids = new Set(recebidasNovas.map((c) => c.id));
+    chamadasLidas = [...recebidasNovas, ...chamadasLidas.filter((c) => !ids.has(c.id))].sort((x, y) => ms(y.criadoEm) - ms(x.criadoEm));
+  }
+  if (modo === "chamadas") { if (chamadasLidas) renderizarChamadas(false).catch(() => {}); } else pintarModos();
+}
+// De volta à tela (outra aba da rede, outro app): confere de novo; com a aba Chamadas aberta, é uma nova visita.
+function voltouAsChamadas() {
+  if (escondida() || !eu) return;
+  if (modo === "chamadas" && Date.now() - conferiuCham >= 60000) vistoVisita = vistoChamadas();
+  conferirPerdidas();
+}
+document.addEventListener("visibilitychange", voltouAsChamadas);
+addEventListener("hf:gaveta", voltouAsChamadas);
+addEventListener("hf:chamada-fim", () => setTimeout(() => { conferiuCham = 0; conferirPerdidas(); }, 1500));
 async function lerChamadas() {
   const col = fb.collection(fb.db, "chamadas");
   const lado = async (campo) => {
@@ -4851,8 +4894,8 @@ async function renderizarChamadas(ler = true) {
     if (minha !== geracaoCham) return;
   }
   if (modo !== "chamadas") return;
-  const visto = lerCfgCham().visto || 0;
-  gravarCfgCham({ visto: Date.now() }); pintarModos();
+  const visto = vistoVisita ??= vistoChamadas();
+  marcarChamadasVistas(); pintarModos();
   const todas = chamadasVisiveis();
   const extras = await completarNomes(todas);
   if (modo !== "chamadas" || minha !== geracaoCham) return;
@@ -4860,7 +4903,7 @@ async function renderizarChamadas(ler = true) {
   // Número na pílula Perdidas = só as perdidas NOVAS (desde a última vez que a aba foi aberta), como um aviso: some
   // depois de ver (antes ficava o total de perdidas para sempre).
   const conta = { todas: todas.length, perdidas: 0, recebidas: 0, feitas: 0, novas: 0 };
-  todas.forEach((c) => { const s = situacaoChamada(c); if (s.perdida) { conta.perdidas++; if (ms(c.criadoEm) > visto) conta.novas++; } if (s.saiu) conta.feitas++; else conta.recebidas++; });
+  todas.forEach((c) => { const s = situacaoChamada(c); if (s.perdida) { conta.perdidas++; if (novaPerdida(c, visto)) conta.novas++; } if (s.saiu) conta.feitas++; else conta.recebidas++; });
   const passa = (c) => { const s = situacaoChamada(c); return filtroChamadas === "perdidas" ? s.perdida : filtroChamadas === "recebidas" ? !s.saiu : filtroChamadas === "feitas" ? s.saiu : true; };
   const termo = semAcentoCham(buscaChamadas.trim());
   const itens = todas.filter(passa).filter((c) => !termo || semAcentoCham(quem(c).nome).includes(termo));
@@ -4883,7 +4926,7 @@ async function renderizarChamadas(ler = true) {
     b.append(document.createTextNode(rot));
     if (k === "perdidas" && conta.novas) { b.appendChild(elm("span", "rc-num", String(conta.novas))); b.title = `${conta.novas} ${conta.novas === 1 ? "nova" : "novas"} de ${conta.perdidas}`; }
     else if (k !== "todas") b.title = `${conta[k]} ${conta[k] === 1 ? "chamada" : "chamadas"}`;
-    b.addEventListener("click", () => { filtroChamadas = k; renderizarChamadas(); });
+    b.addEventListener("click", () => { filtroChamadas = k; renderizarChamadas(false); conferirPerdidas(); });
     filtros.appendChild(b);
   });
   const nos = [filtros];
@@ -4909,7 +4952,7 @@ async function renderizarChamadas(ler = true) {
     const dia = diaDaChamada(ms(c.criadoEm));
     if (dia !== ultimoDia) { nos.push(elm("div", "rc-dia", dia)); ultimoDia = dia; }
     const perdidas = g.lista.filter((x) => situacaoChamada(x).perdida);
-    const novas = perdidas.filter((x) => x.de !== eu.uid && ms(x.criadoEm) > visto).length;
+    const novas = perdidas.filter((x) => novaPerdida(x, visto)).length;
     const item = elm("div", "rc-item" + (sit.perdida ? " perdida" : "") + (novas ? " nova" : ""));
     item.tabIndex = 0; item.setAttribute("role", "button");
     const av = elm("div", "avatar"); pintarAvatar(av, p.foto, p.nome);
@@ -5974,6 +6017,7 @@ async function iniciar() {
     conferirEmail(eu);
     // As duas leituras juntas (antes uma esperava a outra) e da cópia do aparelho quando houver.
     [meuPerfil] = await Promise.all([obterPerfil(eu.uid), carregarPrivacidade()]);
+    setTimeout(conferirPerdidas, 1500); // o número da aba Chamadas não disputa com a lista de conversas
     const meuNome = meuPerfil.nome || eu.displayName || "Você";
     pintarAvatar($("cfgAvatar"), meuPerfil.fotoPerfil || eu.photoURL, meuNome);
     $("cfgNome").textContent = meuNome;
