@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Atalhos do ícone do app (segurar o ícone, 22/12/2026). Vão pela AtalhoActivity (tarefa própria): o Android abre
+     atalhos limpando a tarefa, e assim o site aberto no app não recarrega. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="mensagens" android:enabled="true" android:icon="@drawable/atalho_mensagens"
+        android:shortcutShortLabel="@string/atalho_mensagens" android:shortcutLongLabel="@string/atalho_mensagens">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="br.com.helpfloripa.app"
+            android:targetClass="br.com.helpfloripa.app.AtalhoActivity">
+            <extra android:name="destino" android:value="mensagens" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="publicar" android:enabled="true" android:icon="@drawable/atalho_publicar"
+        android:shortcutShortLabel="@string/atalho_publicar" android:shortcutLongLabel="@string/atalho_publicar_longo">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="br.com.helpfloripa.app"
+            android:targetClass="br.com.helpfloripa.app.AtalhoActivity">
+            <extra android:name="destino" android:value="publicar" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="flash" android:enabled="true" android:icon="@drawable/atalho_flash"
+        android:shortcutShortLabel="@string/atalho_flash" android:shortcutLongLabel="@string/atalho_flash_longo">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="br.com.helpfloripa.app"
+            android:targetClass="br.com.helpfloripa.app.AtalhoActivity">
+            <extra android:name="destino" android:value="flash" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="negocios" android:enabled="true" android:icon="@drawable/atalho_negocios"
+        android:shortcutShortLabel="@string/atalho_negocios" android:shortcutLongLabel="@string/atalho_negocios_longo">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="br.com.helpfloripa.app"
+            android:targetClass="br.com.helpfloripa.app.AtalhoActivity">
+            <extra android:name="destino" android:value="negocios" />
+        </intent>
+    </shortcut>
+</shortcuts>

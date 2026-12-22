@@ -4214,6 +4214,12 @@ chat da equipe).
   `firebase-appcheck-playintegrity`: instala o Play Integrity antes do 1º uso do banco (`LigacaoNativa.disponivel`) só com a
   chave `APP_CHECK_APP` do chamadas.js (false até ele registrar o app — passos em `_regras/APP-ANDROID-LEIA-ME.md`; APK fora
   da Play não passa). Sair da conta apaga a credencial do TURN. `t-ligacao-nativa` confere `turn: false` (19).
+- **Atalhos do ícone do app (22/12/2026, mesmo PR #336, só APK novo):** segurar o ícone → Mensagens · Publicar · Flash ·
+  Negócios (`res/xml/atalhos.xml`, ícones `drawable/atalho_*.xml` círculo escuro + desenho ciano, textos em strings.xml).
+  Todos vão pela `AtalhoActivity` (sem tela, tarefa própria, `taskAffinity=""`, só os 4 destinos fixos): o Android abre
+  atalho limpando a tarefa, e assim o site aberto no app não é fechado. Mensagens = lista nativa direto se ela já abriu antes
+  nesta conta (`ConversasActivity.podeAbrirSozinha`, prefs `ok_uid`, apagado ao sair) senão `rede.html?aba=mensagens`;
+  Publicar = `feed.html?publicar=1`; Flash = `feed.html?novoFlash=1`; Negócios = `negocios.html`.
 **PARA O PRÓXIMO CHAT (20/12/2026, fim do chat):** PR #315 (teclado, "lida" verde, gravação de áudio) mesclado; PR #316
 (login "Help Floripa" + links para os atalhos do Google) aberto. **Próximo (uma coisa de cada vez, pedido dele): aba Chamadas**
 (mensagens-app.js). Causas: `renderizarChamadas` grava `gravarCfgCham({ visto: Date.now() })` a CADA desenho (tocar em

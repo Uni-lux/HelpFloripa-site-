@@ -116,9 +116,16 @@ public class ConversasActivity extends Activity {
     /** Saiu da conta (ChamadaNativa.sair): nomes, números e fotos guardados saem do celular. */
     static void esquecer(Context c) {
         PERFIS.clear(); CONTAGENS.clear();
+        c.getSharedPreferences(PREFS, MODE_PRIVATE).edit().remove("ok_uid").apply();
         FotosLista.apagarTudo(c);
         ConversasActivity a = viva != null ? viva.get() : null;
         if (a != null) a.runOnUiThread(a::finish);
+    }
+
+    /** Atalho "Mensagens" do ícone (AtalhoActivity): só abre a lista direto se ela já abriu antes nesta mesma conta. */
+    static boolean podeAbrirSozinha(Context c) {
+        String u = LigacaoNativa.uid(c);
+        return !u.isEmpty() && u.equals(c.getSharedPreferences(PREFS, MODE_PRIVATE).getString("ok_uid", ""));
     }
 
     /** Chamado pelo plugin (ConversasNativas.abrir). */
@@ -145,7 +152,7 @@ public class ConversasActivity extends Activity {
         int n = getIntent().getIntExtra(EXTRA_NEGOCIO, -1);
         temNegocio = n < 0 ? sp.getBoolean("negocio_" + uid, false) : n == 1;
         modo = temNegocio ? sp.getString("modo", "pessoal") : "pessoal";
-        sp.edit().putInt("escuro", escuro ? 1 : 0).putBoolean("negocio_" + uid, temNegocio).apply();
+        sp.edit().putInt("escuro", escuro ? 1 : 0).putBoolean("negocio_" + uid, temNegocio).putString("ok_uid", uid).apply();
         cores();
         montar();
         if (Build.VERSION.SDK_INT >= 33) {

@@ -4,4 +4,12 @@
     <string name="title_activity_main">Help Floripa</string>
     <string name="package_name">br.com.helpfloripa.app</string>
     <string name="custom_url_scheme">br.com.helpfloripa.app</string>
+    <!-- Atalhos do ícone do app (segurar o ícone, 22/12/2026) -->
+    <string name="atalho_mensagens">Mensagens</string>
+    <string name="atalho_publicar">Publicar</string>
+    <string name="atalho_publicar_longo">Nova publicação</string>
+    <string name="atalho_flash">Flash</string>
+    <string name="atalho_flash_longo">Novo flash</string>
+    <string name="atalho_negocios">Negócios</string>
+    <string name="atalho_negocios_longo">Meus negócios</string>
 </resources>
