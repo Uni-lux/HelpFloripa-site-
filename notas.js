@@ -9,8 +9,8 @@
 // Guardadas NO APARELHO na hora (localStorage hf-notas-<uid>, funciona sem internet) e copiadas para a conta em
 // notas/{uid}/itens/{id} (regra própria: só o dono). Sem a regra publicada, ficam só no aparelho e a página avisa.
 // =====================================================
-import { $, toast, fb, eu, dados, iniciarRede, montarBarraRede } from "./rede.js?v=222";
-import { confirmarHF } from "./confirmar.js?v=14";
+import { $, toast, fb, eu, dados, iniciarRede, montarBarraRede } from "./rede.js?v=223";
+import { confirmarHF } from "./confirmar.js?v=15";
 
 const PASTAS_PADRAO = ["Pessoal", "Ideias", "Estratégias", "Trabalho"];
 const CORES = [["", "Padrão"], ["azul", "Azul"], ["verde", "Verde"], ["amarelo", "Amarelo"], ["laranja", "Laranja"], ["rosa", "Rosa"], ["roxo", "Roxo"]];

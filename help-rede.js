@@ -228,7 +228,7 @@ export function abrirConfigHelp(op) {
     if (inicial && foto() !== inicial) {
       perguntando = true;
       let ok = true;
-      try { const { confirmarHF } = await import("./confirmar.js?v=14"); ok = await confirmarHF({ titulo: "Sair sem salvar?", texto: "As mudanças na sua Rede de Help não serão guardadas.", ok: "Sair sem salvar", cancelar: "Continuar editando", icone: "alerta" }); } catch {}
+      try { const { confirmarHF } = await import("./confirmar.js?v=15"); ok = await confirmarHF({ titulo: "Sair sem salvar?", texto: "As mudanças na sua Rede de Help não serão guardadas.", ok: "Sair sem salvar", cancelar: "Continuar editando", icone: "alerta" }); } catch {}
       perguntando = false;
       if (!ok) return;
     }

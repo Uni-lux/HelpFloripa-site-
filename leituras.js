@@ -55,7 +55,7 @@ export async function docComValidade(fbx, caminho, validade, { velho = 0 } = {})
 // Dentro da validade usa a cópia do aparelho; o que não existe fica anotado (não busca de novo na validade).
 // Devolve Map id -> dados (ou null). Se a consulta falhar, cai na leitura de um por um.
 // velho (ms): passou da validade mas a cópia é mais nova que isso → usa a cópia agora e atualiza no servidor por trás.
-export async function docsPorIds(fbx, colecao, ids, validade, { velho = 0 } = {}) {
+export async function docsPorIds(fbx, colecao, ids, validade, { velho = 0, aoAtualizar } = {}) {
   const r = new Map(), m = lerMarcas(), falta = [], atrasados = [];
   await Promise.all([...new Set(ids)].filter(Boolean).map(async (id) => {
     const marca = m["d:" + colecao + "/" + id];
@@ -66,7 +66,7 @@ export async function docsPorIds(fbx, colecao, ids, validade, { velho = 0 } = {}
     }
     falta.push(id);
   }));
-  if (atrasados.length) docsPorIds(fbx, colecao, atrasados, 0).catch(() => {});
+  if (atrasados.length) docsPorIds(fbx, colecao, atrasados, 0).then((n) => aoAtualizar?.(n)).catch(() => {}); // aoAtualizar(Map): a versão do servidor
   const lotes = Array.from({ length: Math.ceil(falta.length / 30) }, (_, k) => falta.slice(k * 30, k * 30 + 30));
   await Promise.all(lotes.map(async (lote) => {
     try {

@@ -111,6 +111,27 @@ export async function resumoGuardado(uid) {
 export async function apagarTudo(uid) {
   try { const s = await loja("readwrite"); const todas = await req(s.index("uid").getAll(uid)); todas.forEach((x) => s.delete(x.k)); } catch {}
   try { localStorage.removeItem(chaveIndice(uid)); } catch {}
+  apagarListas(uid);
+}
+
+// A última lista de conversas e a de chamadas, do jeito que estavam na tela (22/12/2026): o Mensagens desenha com elas NA
+// HORA, antes de o Firebase abrir a cópia dele e de o servidor responder. Ficam no localStorage (leitura imediata), só as
+// primeiras; saem ao sair da conta e em "Apagar as cópias deste aparelho". tipo: "msgs" | "cham".
+const chaveLista = (tipo, uid) => `hf-lista-${tipo}-${uid}`;
+const esperaLista = {};
+export function lerLista(tipo, uid, Timestamp) {
+  try { const x = deTexto(localStorage.getItem(chaveLista(tipo, uid)) || "null", Timestamp); return x && x.v === 1 ? x : null; } catch { return null; }
+}
+// montar(): devolve o que guardar (só é chamada depois de a lista sossegar; null = não guarda).
+export function guardarLista(tipo, uid, montar) {
+  clearTimeout(esperaLista[tipo]);
+  esperaLista[tipo] = setTimeout(() => {
+    try { const x = montar(); if (x) localStorage.setItem(chaveLista(tipo, uid), paraTexto({ v: 1, ...x })); }
+    catch { try { localStorage.removeItem(chaveLista(tipo, uid)); } catch {} } // aparelho cheio: sem a cópia, abre como antes
+  }, 700);
+}
+export function apagarListas(uid) {
+  ["msgs", "cham"].forEach((t) => { clearTimeout(esperaLista[t]); try { localStorage.removeItem(chaveLista(t, uid)); } catch {} });
 }
 
 // Enquanto o servidor não respondeu (sem internet, ou só a cópia do Firebase, que pode estar incompleta): nada do que está

@@ -4,7 +4,7 @@
 // quando conferiu as atualizações pela última vez e o espaço usado, e oferece "Conferir atualizações agora" e "Apagar
 // as cópias deste aparelho". Os números vêm do service worker (sw.js, mensagem hf-estado-guardado) e do cache-msgs.js.
 // =====================================================
-import { resumoGuardado, apagarTudo } from "./cache-msgs.js?v=3";
+import { resumoGuardado, apagarTudo } from "./cache-msgs.js?v=4";
 
 const SVG = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const IC = {

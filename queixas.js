@@ -9,9 +9,9 @@
 // negócio pelo chat (o negócio não precisa ter respondido — quem some também pode
 // receber reclamação). O servidor confere tudo isso (função "avaliacoes", functions/avaliacoes.js).
 // =====================================================
-import { avisoHF } from "./confirmar.js?v=14";
+import { avisoHF } from "./confirmar.js?v=15";
 import { chamarFuncao } from "./funcoes.js?v=9";
-import { podeAvaliarNegocio, avisar, DIAS_CONTA } from "./avaliacoes.js?v=31";
+import { podeAvaliarNegocio, avisar, DIAS_CONTA } from "./avaliacoes.js?v=32";
 
 export const MOTIVOS = {
   atraso: "Atraso ou prazo não cumprido",
