@@ -60,7 +60,7 @@ await p.screenshot({ path: "saida/fd-perfil.png" });
 
 // ---------- 3) destacar pelo visor ----------
 await p.goto(BASE + `feed.html?flash=${noAr}`); await p.waitForSelector(".story-visor .story-destacar", { timeout: 10000 });
-await p.locator(".story-destacar").tap(); await p.waitForSelector(".dq-fila .pf-dq", { timeout: 8000 }); await p.waitForTimeout(400);
+await p.locator(".story-destacar").first().tap(); await p.waitForSelector(".dq-fila .pf-dq", { timeout: 8000 }); await p.waitForTimeout(400);
 await p.locator(".dq-fila .pf-dq", { hasText: "Viagem" }).tap(); await p.waitForTimeout(1500);
 ok((await db.collection("destaques").where("uid", "==", U.ana).get()).docs[0].data().ids.includes(noAr), "Destacar no visor: o flash entrou em 'Viagem'");
 await p.screenshot({ path: "saida/fd-destacar.png" });
