@@ -4073,6 +4073,20 @@ chat da equipe).
   Pages não deixa; Cloudflare Pages), App Check "exigir", estorno pela API. Comissão: já decidido, vale o site (sem comissão).
   Atenção: aspas dentro de texto com aspas quebram o módulo e o `node --check` não pega (conferir com acorn). Testes
   `t-pagamento-dobro` (32), `t-pagamento-painel`, `t-aval-pedidos`, `t-storage-lento`, `t-sair-limpa`, `t-appcheck-limite`.
+- **Janelinha da chamada de vídeo e o "voltar" do Android 16 (22/12/2026, PR depois do #326, sem regra nova; só APK novo
+  + site):** relato dele (saindo do app a janelinha não aparecia e o vídeo parava). Causas: (1) o app é targetSdk 37 e no
+  Android 16+ o "voltar" NÃO chama o `onBackPressed`: EmLigacaoActivity e ChamadaActivity fechavam a tela → agora
+  `registerOnBackInvokedCallback` (API 33+) chama o mesmo `voltar()`; (2) ligação que foi pelo SITE dentro do app não tinha
+  janelinha nenhuma → MainActivity `supportsPictureInPicture`, `HFNotif.emLigacao({video})` → `MainActivity.ligacaoVideo`
+  (autoEnter API 31+, `onUserLeaveHint` antes), `onPictureInPictureModeChanged` põe `html.hf-pip` + evento `hf:pip`
+  (chamadas.js `aoPip`: minimizada abre de novo e volta minimizada; CSS só o vídeo), fim da ligação na janelinha =
+  `moveTaskToBack`; (3) janelinha desligada nas configurações (Xiaomi/Samsung): `JanelaPip.java` (`existe`, `permitida`
+  pelo AppOps, `abrirAjuste`, `params` 9:16 + Encerrar) e atalho "Janelinha flutuante desligada · Ativar" na tela nativa e
+  no site (`HFNotif.pip()`/`ajustePip()`, `.hfl-pipav`); (4) sem janelinha, o Android corta a câmera de quem não está à vista
+  (imagem congelada do outro lado) → câmera pausa e o estado leva `fundo: true` ("Fulano saiu do app · a imagem volta quando
+  voltar"), volta sozinha: nativo `LigacaoNativa.fundo()` no onStop/onStart, site `irParaFundo/voltarDoFundo` (só celular:
+  app ou `pointer: coarse`; computador trocando de aba não pausa). Sair do app NÃO desliga a ligação (nativa e site: serviço
+  em 1º plano; tirar dos recentes só encerra a do site). Teste `t-ligacao-pip.mjs` (20).
 **PARA O PRÓXIMO CHAT (20/12/2026, fim do chat):** PR #315 (teclado, "lida" verde, gravação de áudio) mesclado; PR #316
 (login "Help Floripa" + links para os atalhos do Google) aberto. **Próximo (uma coisa de cada vez, pedido dele): aba Chamadas**
 (mensagens-app.js). Causas: `renderizarChamadas` grava `gravarCfgCham({ visto: Date.now() })` a CADA desenho (tocar em

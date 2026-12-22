@@ -88,7 +88,9 @@ public final class LigacaoNativa {
     final boolean video, quemLiga;
     volatile Fase fase;
     volatile String aviso = "";        // "Fulano silenciou o microfone", "Sem resposta"...
-    volatile boolean mic = true, cam, alto, outroMic = true, outroCam;
+    volatile boolean mic = true, cam, alto, outroMic = true, outroCam, outroFundo;
+    /** A tela da ligação foi para o fundo sem a janelinha: a câmera fica pausada (sem mudar a escolha da pessoa). */
+    private volatile boolean noFundo;
     volatile long inicio;              // conectou em (relógio do aparelho)
     private final List<Ouvinte> ouvintes = new CopyOnWriteArrayList<>();
     private Fim aoFim;
@@ -505,8 +507,8 @@ public final class LigacaoNativa {
     void alternarMic() { mic = !mic; if (trilhaAudio != null) trilhaAudio.setEnabled(mic); enviarEstado(); avisar(); }
     void alternarCamera() {
         if (trilhaVideo == null) return;
-        cam = !cam; trilhaVideo.setEnabled(cam);
-        try { if (cam) camera.startCapture(1280, 720, 30); else camera.stopCapture(); } catch (Exception ignored) {}
+        cam = !cam; trilhaVideo.setEnabled(cam && !noFundo);
+        try { if (cam && !noFundo) camera.startCapture(1280, 720, 30); else camera.stopCapture(); } catch (Exception ignored) {}
         enviarEstado(); proximidade(); avisar();
     }
     void virarCamera() {
@@ -518,7 +520,17 @@ public final class LigacaoNativa {
     void alternarAlto() { alto = !alto; rotaDoSom(); proximidade(); avisar(); }
 
     private void enviarEstado() {
-        enviarCanal("{\"t\":\"estado\",\"mic\":" + mic + ",\"cam\":" + cam + "}");
+        enviarCanal("{\"t\":\"estado\",\"mic\":" + mic + ",\"cam\":" + (cam && !noFundo) + ",\"fundo\":" + (noFundo && cam) + "}");
+    }
+    /** Saiu do app sem a janelinha (ou voltou): pausa/volta a câmera e avisa a outra pessoa. */
+    void fundo(boolean f) {
+        if (f == noFundo || terminou) return;
+        noFundo = f;
+        if (trilhaVideo != null && cam) {
+            trilhaVideo.setEnabled(!f);
+            try { if (f) camera.stopCapture(); else camera.startCapture(1280, 720, 30); } catch (Exception ignored) {}
+        }
+        enviarEstado(); avisar();
     }
     private void enviarCanal(String json) {
         try { if (canal != null && canal.state() == DataChannel.State.OPEN) canal.send(new DataChannel.Buffer(ByteBuffer.wrap(json.getBytes(StandardCharsets.UTF_8)), false)); } catch (Exception ignored) {}
@@ -527,9 +539,11 @@ public final class LigacaoNativa {
         try {
             JSONObject o = new JSONObject(txt);
             if ("estado".equals(o.optString("t"))) {
-                outroMic = o.optBoolean("mic", true); outroCam = o.optBoolean("cam", false);
+                outroMic = o.optBoolean("mic", true); outroCam = o.optBoolean("cam", false); outroFundo = o.optBoolean("fundo", false);
                 String primeiro = nome.split(" ")[0];
-                aviso = !outroMic ? primeiro + " silenciou o microfone" : video && !outroCam ? primeiro + " desligou a câmera" : "";
+                aviso = !outroMic ? primeiro + " silenciou o microfone"
+                    : outroFundo ? primeiro + " saiu do app · a imagem volta quando voltar"
+                    : video && !outroCam ? primeiro + " desligou a câmera" : "";
                 avisar();
             } else if ("fim".equals(o.optString("t"))) acabar("encerrada", false);
         } catch (Exception ignored) {}

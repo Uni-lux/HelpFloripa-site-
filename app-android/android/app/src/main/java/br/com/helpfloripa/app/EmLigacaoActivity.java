@@ -41,7 +41,7 @@ import org.webrtc.SurfaceViewRenderer;
 public class EmLigacaoActivity extends Activity implements LigacaoNativa.Ouvinte {
     private LigacaoNativa l;
     private float dp;
-    private TextView situacao, avisoOutro;
+    private TextView situacao, avisoOutro, avisoPip;
     private ImageView foto;
     private SurfaceViewRenderer remoto, local;
     private View bMic, bAlto, bCam, bVirar;
@@ -64,6 +64,7 @@ public class EmLigacaoActivity extends Activity implements LigacaoNativa.Ouvinte
         getWindow().setStatusBarColor(0xFF04121B);
         getWindow().setNavigationBarColor(Color.BLACK);
         montar();
+        ligarVoltar();
         l.ouvir(this);
         h.post(relogio);
         new Thread(() -> {
@@ -149,6 +150,16 @@ public class EmLigacaoActivity extends Activity implements LigacaoNativa.Ouvinte
         LinearLayout.LayoutParams la = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         la.topMargin = px(12);
         topo.addView(avisoOutro, la);
+        // Janelinha desligada nas configurações do celular (Xiaomi e alguns Samsung vêm assim): saindo do app, o vídeo
+        // não teria onde aparecer. Mostra o atalho para ligar.
+        avisoPip = texto("Janelinha flutuante desligada · Ativar", 13, 0xFF7FE3FF, false);
+        GradientDrawable pp = new GradientDrawable(); pp.setCornerRadius(px(20)); pp.setColor(0x99000000); pp.setStroke(px(1), 0x667FE3FF);
+        avisoPip.setBackground(pp); avisoPip.setPadding(px(14), px(6), px(14), px(6)); avisoPip.setMaxLines(2);
+        avisoPip.setOnClickListener(v -> JanelaPip.abrirAjuste(this));
+        avisoPip.setVisibility(View.GONE);
+        LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp2.topMargin = px(10);
+        topo.addView(avisoPip, lp2);
         raiz.addView(topo, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
 
         // A minha imagem: embaixo à direita, logo acima dos botões (como no WhatsApp), sem tampar o nome e os avisos.
@@ -235,18 +246,9 @@ public class EmLigacaoActivity extends Activity implements LigacaoNativa.Ouvinte
 
     // ---------- janelinha flutuante (picture-in-picture), como no WhatsApp ----------
     private boolean podePip() {
-        return Build.VERSION.SDK_INT >= 26 && l != null && l.video && !l.terminou()
-            && getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE);
+        return l != null && l.video && !l.terminou() && JanelaPip.existe(this);
     }
-    private PictureInPictureParams paramsPip() {
-        PictureInPictureParams.Builder b = new PictureInPictureParams.Builder().setAspectRatio(new Rational(9, 16));
-        Intent fim = new Intent(this, LigacaoServico.class).setAction(LigacaoServico.ACAO_ENCERRAR);
-        PendingIntent pf = PendingIntent.getService(this, 7311, fim, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        RemoteAction acao = new RemoteAction(Icon.createWithResource(this, R.drawable.ic_lig_recusar), "Encerrar", "Encerrar a ligação", pf);
-        b.setActions(Collections.singletonList(acao));
-        if (Build.VERSION.SDK_INT >= 31) { b.setAutoEnterEnabled(true); b.setSeamlessResizeEnabled(true); }
-        return b.build();
-    }
+    private PictureInPictureParams paramsPip() { return JanelaPip.params(this, true); }
     private boolean entrarPip() {
         if (!podePip()) return false;
         try { return enterPictureInPictureMode(paramsPip()); } catch (Exception e) { return false; }
@@ -258,10 +260,30 @@ public class EmLigacaoActivity extends Activity implements LigacaoNativa.Ouvinte
         // apps e o vídeo continua (antes a tela ia para trás e a imagem congelava).
         if (Build.VERSION.SDK_INT < 31) entrarPip();
     }
+    // Foi para o fundo sem a janelinha (janelinha desligada, ou a pessoa fechou a janelinha no X): o Android corta a câmera
+    // de quem não está à vista e a outra pessoa veria a imagem congelada. A câmera pausa e a outra pessoa vê "saiu do app";
+    // a voz continua. Voltando, a câmera volta sozinha (se estava ligada).
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (l != null && !l.terminou() && !emPip && !isChangingConfigurations()) l.fundo(true);
+    }
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (l != null && !l.terminou()) l.fundo(false);
+    }
+    @Override
+    protected void onResume() {
+        super.onResume();
+        pintar(); // voltou das configurações da janelinha: o aviso some
+    }
     @Override
     public void onPictureInPictureModeChanged(boolean pip, Configuration c) {
         super.onPictureInPictureModeChanged(pip, c);
         emPip = pip;
+        // Fechou a janelinha no X: a tela vai para o fundo (onStop chega depois e pausa a câmera).
+        if (!pip && l != null && !l.terminou()) l.fundo(false);
         pintar();
     }
 
@@ -291,6 +313,7 @@ public class EmLigacaoActivity extends Activity implements LigacaoNativa.Ouvinte
         aceso(bAlto, l.alto);
         aceso(bCam, l.cam);
         bVirar.setVisibility(l.cam ? View.VISIBLE : View.GONE);
+        avisoPip.setVisibility(l.video && !emPip && !l.terminou() && JanelaPip.existe(this) && !JanelaPip.permitida(this) ? View.VISIBLE : View.GONE);
         if (!vidRemoto) uiEscondida = false;
         pintarUi();
         if (Build.VERSION.SDK_INT >= 31 && podePip() != pipLigado) {
@@ -314,8 +337,16 @@ public class EmLigacaoActivity extends Activity implements LigacaoNativa.Ouvinte
         if (nova != null && nova != l) recreate();
     }
 
+    // Android 16+ com o app feito para ele (targetSdk 36+): o "voltar" não chama mais o onBackPressed e, sem isto, FECHAVA a
+    // tela da ligação (sem janelinha e sem como voltar para ela a não ser pela notificação). 22/12/2026.
+    private void ligarVoltar() {
+        if (Build.VERSION.SDK_INT >= 33) {
+            try { getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::voltar); } catch (Exception ignored) {}
+        }
+    }
     @Override
-    public void onBackPressed() {
+    public void onBackPressed() { voltar(); }
+    private void voltar() {
         // Chamada de vídeo: vira a janelinha e o app aparece embaixo dela.
         if (podePip() && entrarPip()) {
             startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP));
