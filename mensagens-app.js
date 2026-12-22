@@ -12,18 +12,18 @@ import { respostaDoPerfil } from "./servidor.js?v=8";
 import { salvarPerfil } from "./funcoes.js?v=9";
 import { docRapido, docsRapido } from "./rapido.js?v=1";
 import { ligarDeslizarFlash, camadaAberta } from "./deslizar-flash.js?v=15";
-import { ligarPuxar } from "./puxar-atualizar.js?v=11";
+import { ligarPuxar } from "./puxar-atualizar.js?v=14";
 import { ligarQuadro, casca } from "./quadro-rede.js?v=4";
 import { textoDoFlash, guardarParaAbrir } from "./flash-direto.js?v=1";
 ligarQuadro(); // dentro da rede (rede.html): os itens da barra trocam de aba sem recarregar
 ligarDeslizarFlash(); // deslizar para o lado na lista de conversas troca de aba da barra de baixo
 import { conferirEmail, emailPendente, MSG_EMAIL, midiaSegura, mostrarAvisoEmail } from "./seguranca.js?v=8";
-import { confirmarHF } from "./confirmar.js?v=14";
+import { confirmarHF } from "./confirmar.js?v=17";
 import { relogioDe, ufDe } from "./fuso.js?v=1";
 import { textoChamada, descreverChamada, duracaoTexto, aquecerLigacao } from "./chamadas.js?v=36";
-import { avaliarNegocio, avaliarCliente, estrelas, whatsAvaliacao, TIPOS_NEGOCIO, lerResumos, media, notaTexto } from "./avaliacoes.js?v=31";
-import { buscarPessoas } from "./pessoas.js?v=8";
-import { docComValidade, docsComValidade, docsPorIds } from "./leituras.js?v=6";
+import { avaliarNegocio, avaliarCliente, estrelas, whatsAvaliacao, TIPOS_NEGOCIO, lerResumos, media, notaTexto } from "./avaliacoes.js?v=34";
+import { buscarPessoas } from "./pessoas.js?v=11";
+import { docComValidade, docsComValidade, docsPorIds } from "./leituras.js?v=9";
 import { codigoPix, tipoChavePix } from "./pix.js?v=3";
 import { valorBR } from "./valor-br.js?v=1"; // "50,00" e "50.00" são cinquenta reais
 import { copiarTexto } from "./copiar.js?v=1";
@@ -32,12 +32,12 @@ import { enviarEmSegundoPlano } from "./envio-fundo.js?v=2";
 import { comRitmo, prepararRitmo } from "./ritmo.js?v=5";
 import { criarPlayerAudio, pararAudio } from "./audio-ondas.js?v=7";
 import { avisoLocal } from "./aviso-local.js?v=1";
-import { lerConversa, guardarConversa, juntar, somar, maisRecente, FOLGA_MS, CHEIO_MS } from "./cache-msgs.js?v=3";
-import { sincronizarMensagens } from "./sincronia-msgs.js?v=3"; // mensagens baixadas em segundo plano (WhatsApp)
+import { lerLista, guardarLista, apagarListas, lerConversa, guardarConversa, juntar, somar, maisRecente, FOLGA_MS, CHEIO_MS } from "./cache-msgs.js?v=6";
+import { sincronizarMensagens } from "./sincronia-msgs.js?v=6"; // mensagens baixadas em segundo plano (WhatsApp)
 import { EMOJI_CATS, buscarEmojis, listaDa, emojisRecentes, usarEmoji, soEmojis, tonsDe, comTom, guardarTom } from "./emojis.js?v=2";
 import { NOME_FIG, ehFigurinha, minhasFigurinhas, guardarFigurinha, atualizarFigurinha, apagarFigurinha, usarFigurinha, jaGuardada, pacoteHelp, paraDataUrl, prepararArquivo, criarFigurinha } from "./figurinhas.js?v=2";
 import { editarImagem, dataUrlParaBlob } from "./editor-imagem.js?v=7";
-import { abrirQueixa } from "./queixas.js?v=38";
+import { abrirQueixa } from "./queixas.js?v=41";
 import { corrigirTexto, carregarLexico } from "./corretor.js?v=15";
 import { iconeEl, iconeSos, iconePresente, iconeMimo } from "./icones-hf.js?v=4";
 import { MIMOS } from "./presentes-base.js?v=2";
@@ -1109,6 +1109,31 @@ function obterPerfil(uid) {
   return perfis.get(uid);
 }
 
+// Nomes e fotos de várias pessoas de uma vez (22/12/2026): antes era UMA leitura por pessoa, e a lista de conversas só
+// aparecia depois da última resposta (com 40 conversas, segundos no 4G). Agora vêm em lote (docsPorIds); o que já se
+// conhece (cópia de até 3 dias, ou a última lista guardada) aparece na hora e o servidor confere por trás.
+const nomesGuardados = new Map(); // uid -> { nome, nickname, verificado, fotoPerfil } da última lista
+const VELHO_PERFIL = 3 * 86400000;
+function chegaramPerfis(mapa) {
+  mapa.forEach((d, u) => { if (d) perfis.set(u, Promise.resolve(d)); });
+  let mudou = false;
+  conversas.forEach((c) => {
+    const d = mapa.get(c.outroId); if (!d) return;
+    const n = { nome: d.nome || "Usuário", nick: d.nickname || "", verificado: !!d.verificado, foto: d.fotoPerfil || "" };
+    if (Object.keys(n).some((k) => c[k] !== n[k])) { Object.assign(c, n); mudou = true; }
+  });
+  if (mudou) { renderizarLista(); guardarConversas(); }
+}
+async function perfisDaLista(uids) {
+  const falta = [...new Set(uids)].filter((u) => u && u !== eu.uid && !perfis.has(u));
+  if (!falta.length) return;
+  const lendo = docsPorIds(fb, "perfis_publicos", falta, 10 * 60000, { velho: VELHO_PERFIL, aoAtualizar: chegaramPerfis });
+  if (falta.every((u) => nomesGuardados.has(u))) { lendo.then(chegaramPerfis).catch(() => {}); return; }
+  try { (await lendo).forEach((d, u) => { if (d) perfis.set(u, Promise.resolve(d)); }); } catch {}
+}
+// O que já se sabe da pessoa, sem outra leitura.
+const perfilConhecido = async (uid) => (perfis.has(uid) || uid === eu.uid ? obterPerfil(uid) : nomesGuardados.get(uid) || {});
+
 const refConversa = (id) => fb.doc(fb.db, "conversas", id);
 
 // ---------- publicação enviada (cartão com a foto) ----------
@@ -1666,10 +1691,16 @@ function renderizarListaLeve() {
   const vivos = onlineSet();
   document.querySelectorAll("#listaConversas .conv-item[data-outro]").forEach((it) => it.classList.toggle("on", vivos.has(it.dataset.outro) && config.mostrarOnline !== false));
 }
+// Desenha 60 conversas por vez (22/12/2026): com centenas, cada mudança refazia todas as linhas e o celular travava por
+// instantes. As outras entram ao rolar, antes de a pessoa chegar no fim.
+const LINHAS_POR_VEZ = 60;
+let linhasAMostra = LINHAS_POR_VEZ, qualLista = "", fimDaLista = null;
 function renderizarLista() {
   if (modo === "chamadas") { pintarModos(); return; }
   const lista = $("listaConversas");
   const termo = semAcento($("buscaConversas").value.trim().replace(/^@/, ""));
+  fimDaLista?.disconnect(); fimDaLista = null;
+  if (qualLista !== `${modo}|${filtro}|${termo}`) { qualLista = `${modo}|${filtro}|${termo}`; linhasAMostra = LINHAS_POR_VEZ; }
   let itens = conversas.filter((c) => !termo || semAcento(c.nome).includes(termo) || semAcento(c.nick).includes(termo));
   // Apagada "só para mim": some até chegar mensagem nova. Arquivada: só no filtro Arquivadas.
   itens = itens.filter((c) => !conversaOculta(c));
@@ -1785,7 +1816,7 @@ function renderizarLista() {
   // Com conversa fixada: títulos "Fixadas" e "Conversas" separando os dois grupos.
   const temFixada = filtro !== "arquivadas" && itens.some(fixada);
   const secao = (txt) => { const h = document.createElement("div"); h.className = "conv-secao"; h.textContent = txt; lista.appendChild(h); };
-  itens.forEach((c, i) => {
+  const desenhar = (c, i) => {
     if (temFixada && i === 0) secao("Fixadas");
     if (temFixada && !fixada(c) && fixada(itens[i - 1] || c)) secao("Conversas");
     const item = document.createElement("button");
@@ -1900,13 +1931,56 @@ function renderizarLista() {
     marca.appendChild(icone("check", "i"));
     item.append(marca, avBox, main);
     lista.appendChild(item);
-  });
+  };
+  itens.slice(0, linhasAMostra).forEach(desenhar);
+  // Chegando perto do fim, só ACRESCENTA as próximas (refazer a lista com o dedo rolando perderia o toque).
+  if (itens.length > linhasAMostra) {
+    const fim = document.createElement("div"); fim.style.height = "1px"; fim.setAttribute("aria-hidden", "true"); lista.appendChild(fim);
+    const obs = fimDaLista = new IntersectionObserver((v) => {
+      if (!v.some((x) => x.isIntersecting)) return;
+      const de = linhasAMostra; linhasAMostra += LINHAS_POR_VEZ;
+      fim.remove(); itens.slice(de, linhasAMostra).forEach((c, k) => desenhar(c, de + k));
+      if (itens.length > linhasAMostra) lista.appendChild(fim); else obs.disconnect();
+      if (fim.isConnected) { obs.unobserve(fim); obs.observe(fim); } // ainda perto do fim: avisa de novo
+    }, { root: lista, rootMargin: "900px 0px" });
+    obs.observe(fim);
+  }
 }
 
 function atualizarTitulo() {
   // O mesmo número do topo da lista (arquivadas e apagadas não contam).
   const total2 = conversas.filter((c) => c.naoLida && !conversaOculta(c) && !conversaArquivada(c) && !restritos.has(c.outroId)).length;
   document.title = (total2 ? `(${total2}) ` : "") + "Mensagens | Help Floripa";
+}
+
+// Vários números chegando quase juntos (um por conversa não lida) redesenham a lista UMA vez, não uma por número.
+let listaPedida = 0;
+function pedirLista() { if (!listaPedida) listaPedida = setTimeout(() => { listaPedida = 0; renderizarLista(); }, 60); }
+
+// ---------- a última lista, guardada no aparelho ----------
+const MAX_GUARDADAS = 60;
+function guardarConversas() {
+  if (!eu) return;
+  guardarLista("msgs", eu.uid, () => (window.firebaseAuth?.currentUser?.uid !== eu.uid ? null : {
+    itens: conversas.slice(0, MAX_GUARDADAS).map((c) => ({ ...c, saindo: false, foto: /^https:/.test(c.foto) ? c.foto : "", lidas: contagens.get(c.id) || null })),
+    restritos: [...restritos], meus: [...bloqueios.meus], deles: [...bloqueios.deles], classe: classConversas
+  }));
+}
+// Assim que a conta é conhecida: desenha a última lista, antes de abrir a cópia do Firebase e de falar com o servidor.
+function pintarListaGuardada() {
+  const g = lerLista("msgs", eu.uid, fb.Timestamp);
+  if (!g?.itens?.length) return;
+  try {
+    restritos = new Set(g.restritos || []); bloqueios.meus = new Set(g.meus || []); bloqueios.deles = new Set(g.deles || []);
+    if (g.classe && typeof g.classe === "object") classConversas = g.classe;
+    g.itens.forEach((c) => {
+      nomesGuardados.set(c.outroId, { nome: c.nome, nickname: c.nick, verificado: c.verificado, fotoPerfil: c.foto });
+      if (c.lidas) contagens.set(c.id, c.lidas);
+    });
+    conversas = g.itens; conversasCarregadas = true;
+    renderizarLista(); atualizarTitulo();
+    $("carregandoApp").hidden = true;
+  } catch (e) { console.warn("[Mensagens] lista guardada:", e?.message); conversas = []; conversasCarregadas = false; nomesGuardados.clear(); apagarListas(eu.uid); }
 }
 
 async function contarNaoLidas(c) {
@@ -1919,25 +1993,35 @@ async function contarNaoLidas(c) {
     const q = lido ? fb.query(col, fb.where("criadoEm", ">", lido)) : fb.query(col, fb.where("remetenteId", "==", c.outroId));
     const n = (await fb.getCountFromServer(q)).data().count;
     contagens.set(c.id, { chave, n });
-    renderizarLista();
+    pedirLista(); guardarConversas();
   } catch { if (contagens.get(c.id)?.chave === chave) contagens.delete(c.id); } // falhou: tenta de novo na próxima atualização
 }
 
 function ouvirConversas() {
-  let primeiraCarga = true, vez = 0;
+  let primeiraCarga = true, vez = 0, esperaVazia = 0;
+  const guardadas = conversas.length; // quantas a última lista (pintarListaGuardada) já pôs na tela
   const q = fb.query(fb.collection(fb.db, "conversas"), fb.where("participantes", "array-contains", eu.uid), fb.limit(300));
-  fb.onSnapshot(q, { includeMetadataChanges: true }, async (snap) => {
+  const chegou = async (snap, forcado = false) => {
     // Ao abrir, a cópia do aparelho chega primeiro e a resposta do servidor logo depois: as mensagens que chegaram com a
     // página fechada viravam um aviso (com som) cada uma. Só avisa o que chega depois da 1ª resposta do servidor.
     const semAviso = primeiraCarga;
     if (!snap.metadata.fromCache) primeiraCarga = false;
+    clearTimeout(esperaVazia);
     const muda = conversasSemResposta !== semResposta(snap); conversasSemResposta = semResposta(snap);
-    if (vez && !snap.docChanges().length) { if (muda) renderizarLista(); return; } // só mudou o estado da conexão
+    // Só mudou o estado da conexão. A 1ª resposta do servidor passa sempre: ela tira da tela o que só existia na lista guardada.
+    if (vez && !snap.docChanges().length && !(semAviso && !snap.metadata.fromCache)) { if (muda) renderizarLista(); return; }
+    // A cópia do Firebase pode vir vazia (aparelho novo, cópia limpa): não diz "Nenhuma conversa ainda" antes de saber.
+    // Espera o servidor; sem resposta em 4 s, mostra o que há.
+    if (!vez && !forcado && !snap.size && !guardadas && snap.metadata.fromCache && navigator.onLine !== false) {
+      esperaVazia = setTimeout(() => chegou(snap, true), 4000);
+      return;
+    }
     const minhaVez = ++vez;
+    await perfisDaLista(snap.docs.map((d) => (d.data().participantes || []).find((p) => p !== eu.uid)));
     const lista = await Promise.all(snap.docs.map(async (d) => {
       const dados = d.data({ serverTimestamps: "estimate" });
       const outroId = (dados.participantes || []).find((p) => p !== eu.uid) || eu.uid;
-      const perfil = await obterPerfil(outroId);
+      const perfil = await perfilConhecido(outroId);
       // Solicitação de mensagem que eu recebi: fica em "Solicitações", sem contar como não lida nem avisar.
       const pedido = solicitacaoParaMim(dados, eu.uid);
       const naoLida = !pedido && calcularNaoLida(dados) && !(ativa?.id === d.id && !escondida());
@@ -1946,9 +2030,12 @@ function ouvirConversas() {
     }));
     // Um perfil demorou e já chegou uma lista mais nova: esta não pode voltar por cima dela.
     if (minhaVez !== vez) return;
+    // Até o servidor responder, a cópia do Firebase pode estar pela metade: as da última lista guardada continuam na tela.
+    if (semAviso && snap.metadata.fromCache && guardadas) { const ids = new Set(lista.map((c) => c.id)); lista.push(...conversas.filter((c) => !ids.has(c.id))); }
     // Fixadas primeiro; depois a mais recente.
     lista.sort((a, b) => (Number(!!b.dados.fixadaPara?.[eu.uid]) - Number(!!a.dados.fixadaPara?.[eu.uid])) || (ms(b.dados.atualizadoEm) - ms(a.dados.atualizadoEm)));
 
+    let contadas = 0; // o número certo só das 40 não lidas mais recentes (é uma pergunta ao servidor por conversa); as outras ficam com a bolinha
     lista.forEach((c) => {
       const agora = ms(c.dados.atualizadoEm);
       const antes = ultimaAtualizacaoVista.get(c.id);
@@ -1957,7 +2044,7 @@ function ouvirConversas() {
         notificar(c.nome, c.dados.ultimaMensagem || "Nova mensagem", () => abrirConversa(c.id), `mensagens.html?conversa=${encodeURIComponent(c.id)}`);
       }
       ultimaAtualizacaoVista.set(c.id, agora);
-      if (c.naoLida) contarNaoLidas(c);
+      if (c.naoLida && contadas++ < 40) contarNaoLidas(c);
       marcarEntregue(c);
     });
 
@@ -1965,9 +2052,12 @@ function ouvirConversas() {
     sincronizarMensagens(fb, fb.db, eu.uid, lista.filter((c) => !bloqueado(c.outroId)).map((c) => ({ id: c.id, quando: ms(c.dados.atualizadoEm) })), { exceto: ativa?.id || "" });
     conversas = lista;
     renderizarLista();
+    guardarConversas();
     if (!onlineEm) lerOnline().then(() => renderizarLista());
     atualizarTitulo();
-  }, (erro) => {
+  };
+  fb.onSnapshot(q, { includeMetadataChanges: true }, (snap) => chegou(snap), (erro) => {
+    clearTimeout(esperaVazia);
     console.error("Erro ao carregar conversas:", erro);
     $("listaConversas").innerHTML = "";
     const v = document.createElement("div");
@@ -3217,7 +3307,7 @@ function montarMenu(menu, opcoes, x, y) {
 // Denunciar uma mensagem recebida (a pessoa não é avisada).
 async function denunciarMensagem(m) {
   if (!ativa) return;
-  const { abrirDenuncia } = await import("./denuncias.js?v=14");
+  const { abrirDenuncia } = await import("./denuncias.js?v=17");
   const outro = ativa.outroId;
   // Contexto para a equipe: até 5 mensagens antes e 5 depois (só os ids; o painel lê do servidor).
   const salvas = mensagens.filter((x) => !x.pendente);
@@ -3460,7 +3550,7 @@ const maiusc = (t) => String(t).charAt(0).toUpperCase() + String(t).slice(1);
 let vitrineMod = null;
 function carregarVitrine() {
   if (!document.querySelector("link[data-vitrine]")) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "vitrine.css?v=45"; l.dataset.vitrine = ""; document.head.appendChild(l); }
-  return (vitrineMod ||= import("./vitrine.js?v=132"));
+  return (vitrineMod ||= import("./vitrine.js?v=136"));
 }
 function usarCartaoNaConversa(uid, cartao) {
   document.querySelectorAll(".vt-modal").forEach((m) => m.remove());
@@ -5330,7 +5420,7 @@ async function conferirPerdidas() {
   try {
     const r = await fb.getDocs(fb.query(fb.collection(fb.db, "chamadas"), fb.where("para", "==", eu.uid),
       fb.where("criadoEm", ">", new Date(vistoChamadas())), fb.orderBy("criadoEm", "desc"), fb.limit(30)));
-    recebidasNovas = r.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) }));
+    recebidasNovas = r.docs.map((d) => enxuta(d.data({ serverTimestamps: "estimate" }), d.id));
   } catch { return; } // sem o índice ou sem internet: fica sem o número, como antes
   if (chamadasLidas) {
     const ids = new Set(recebidasNovas.map((c) => c.id));
@@ -5347,16 +5437,45 @@ function voltouAsChamadas() {
 document.addEventListener("visibilitychange", voltouAsChamadas);
 addEventListener("hf:gaveta", voltouAsChamadas);
 addEventListener("hf:chamada-fim", () => setTimeout(() => { conferiuCham = 0; conferirPerdidas(); }, 1500));
+// A lista de chamadas fica guardada no aparelho (22/12/2026): a aba abre na hora e o servidor só manda o que mudou desde a
+// última (antes eram até 100 leituras, e espera, a cada visita). Uma vez por dia lê tudo de novo.
+const MAX_CHAM = 120, CHAM_CHEIO_MS = 86400000;
+let chamCheioEm = 0, chamIncerta = false; // incerta: o servidor não respondeu, a lista pode estar incompleta
+const enxuta = (d, id) => { const c = { id }; ["de", "para", "conv", "tipo", "status", "criadoEm", "aceitaEm", "fimEm", "encerradaPor"].forEach((k) => { if (d[k] !== undefined) c[k] = d[k]; }); return c; };
+const guardarChamadas = () => guardarLista("cham", eu.uid, () => (chamadasLidas && window.firebaseAuth?.currentUser?.uid === eu.uid ? { itens: chamadasLidas, cheioEm: chamCheioEm } : null));
+function lerChamadasGuardadas() {
+  const g = lerLista("cham", eu.uid, fb.Timestamp);
+  if (Array.isArray(g?.itens)) { chamadasLidas = g.itens; chamCheioEm = Number(g.cheioEm) || 0; }
+}
+// Desde quando reler: 2 h antes da mais nova, ou desde a ligação que ficou sem fim (ainda tocando ou em andamento).
+function chamadasDesde() {
+  if (!chamadasLidas?.length || Math.abs(Date.now() - chamCheioEm) > CHAM_CHEIO_MS) return 0;
+  const semFim = chamadasLidas.filter((c) => c.status === "chamando" || (c.status === "aceita" && !c.fimEm)).map((c) => ms(c.criadoEm)).filter((t) => t > Date.now() - CHAM_CHEIO_MS);
+  return Math.min(ms(chamadasLidas[0].criadoEm) - 2 * 36e5, ...semFim.map((t) => t - 1000));
+}
 async function lerChamadas() {
-  const col = fb.collection(fb.db, "chamadas");
+  const col = fb.collection(fb.db, "chamadas"), desde = chamadasDesde();
+  const completa = !desde; let certo = true;
   const lado = async (campo) => {
-    try { return (await fb.getDocs(fb.query(col, fb.where(campo, "==", eu.uid), fb.orderBy("criadoEm", "desc"), fb.limit(50)))).docs; }
-    catch (e) { if (e?.code === "permission-denied") return []; try { return (await fb.getDocs(fb.query(col, fb.where(campo, "==", eu.uid), fb.limit(150)))).docs; } catch { return []; } }
+    const minhas = fb.where(campo, "==", eu.uid);
+    try {
+      const s = await fb.getDocs(fb.query(col, minhas, ...(desde ? [fb.where("criadoEm", ">", new Date(desde))] : []), fb.orderBy("criadoEm", "desc"), fb.limit(50)));
+      if (s.metadata.fromCache) certo = false;
+      return s.docs;
+    } catch (e) {
+      if (e?.code === "permission-denied") return [];
+      try { const s = await fb.getDocs(fb.query(col, minhas, fb.limit(150))); if (s.metadata.fromCache) certo = false; return s.docs; } catch { certo = false; return []; }
+    }
   };
   const [a, b] = await Promise.all([lado("de"), lado("para")]);
-  const vistos = new Set();
-  chamadasLidas = [...a, ...b].filter((d) => !vistos.has(d.id) && vistos.add(d.id)).map((d) => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) }))
-    .sort((x, y) => ms(y.criadoEm) - ms(x.criadoEm));
+  const juntas = new Map();
+  // Leitura completa do servidor vale sozinha; a parcial (ou sem internet) entra por cima do que já estava aqui.
+  if (!completa || !certo) (chamadasLidas || []).forEach((c) => juntas.set(c.id, c));
+  [...a, ...b].forEach((d) => juntas.set(d.id, enxuta(d.data({ serverTimestamps: "estimate" }), d.id)));
+  chamadasLidas = [...juntas.values()].sort((x, y) => ms(y.criadoEm) - ms(x.criadoEm)).slice(0, MAX_CHAM);
+  chamIncerta = !certo;
+  if (completa && certo) chamCheioEm = Date.now();
+  if (chamCheioEm) guardarChamadas();
   return chamadasLidas;
 }
 // Nome e foto de quem está na ligação: da conversa (já carregada) ou do perfil público.
@@ -5366,7 +5485,8 @@ function pessoaDaChamada(c) {
 }
 async function completarNomes(itens) {
   const faltam = [...new Set(itens.map((c) => pessoaDaChamada(c)).filter((p) => !p.nome).map((p) => p.uid))];
-  const lidos = await Promise.all(faltam.map((u) => obterPerfil(u).then((p) => [u, p]).catch(() => [u, {}])));
+  await perfisDaLista(faltam);
+  const lidos = await Promise.all(faltam.map((u) => perfilConhecido(u).then((p) => [u, p]).catch(() => [u, {}])));
   return new Map(lidos);
 }
 const cronometro = (seg) => {
@@ -5445,7 +5565,13 @@ async function renderizarChamadas(ler = true) {
     filtros.appendChild(b);
   });
   const nos = [filtros];
-  if (!itens.length) {
+  if (!todas.length && chamIncerta) {
+    // Sem resposta do servidor e nada guardado: não dá para dizer que não há chamadas.
+    const vazio = elm("div", "rc-vazio"); const ic = elm("span", "rc-vazio-ic"); ic.appendChild(usar("telefone", "i"));
+    const b = elm("button", "rc-nova", "Tentar de novo"); b.type = "button"; b.addEventListener("click", () => renderizarChamadas());
+    vazio.append(ic, elm("strong", null, "Não deu para carregar as chamadas"), elm("span", null, "Confira sua internet."), b);
+    nos.push(vazio);
+  } else if (!itens.length) {
     const vazio = elm("div", "rc-vazio");
     const ic = elm("span", "rc-vazio-ic"); ic.appendChild(usar(filtroChamadas === "perdidas" ? "check" : "telefone", "i"));
     const tit = termo ? "Ninguém com esse nome" : { perdidas: "Nenhuma chamada perdida", recebidas: "Nenhuma chamada recebida", feitas: "Você ainda não ligou" }[filtroChamadas] || "Nenhuma chamada ainda";
@@ -5987,7 +6113,7 @@ document.addEventListener("visibilitychange", marcarPresenca);
 // Sair da conta (fim das configurações), com confirmação
 // ======================================================
 // A mesma janela "Sair da conta?" do menu e das configurações do perfil (confirmar.js).
-$("btnSairConta").addEventListener("click", () => import("./confirmar.js?v=14").then((m) => m.sairDaConta({ antes: () => { try { sessionStorage.removeItem(CHAVE_AVAL); } catch {} } })));
+$("btnSairConta").addEventListener("click", () => import("./confirmar.js?v=17").then((m) => m.sairDaConta({ antes: () => { try { sessionStorage.removeItem(CHAVE_AVAL); } catch {} } })));
 
 // ======================================================
 // Atendimento do negócio (configurações)
@@ -6529,6 +6655,7 @@ async function pintarBloqueados() {
   if (box.hidden) return;
   box.replaceChildren();
   if (!uids.length) { const v = document.createElement("div"); v.className = "vazio"; v.textContent = "Você não bloqueou ninguém."; box.appendChild(v); return; }
+  await perfisDaLista(uids);
   const perfisB = await Promise.all(uids.map((u) => obterPerfil(u).catch(() => ({}))));
   uids.forEach((u, i) => {
     const p = perfisB[i] || {};
@@ -6690,10 +6817,11 @@ async function iniciar() {
   });
 
   auth.onAuthStateChanged(window.firebaseAuth, async (usuario) => {
-    if (!usuario) { if (window.__hfIrLogin) window.__hfIrLogin(); else irPara("login.html"); return; }
+    if (!usuario) { if (eu) apagarListas(eu.uid); if (window.__hfIrLogin) window.__hfIrLogin(); else irPara("login.html"); return; }
     if (eu?.uid === usuario.uid) return;
     eu = usuario;
     conferirEmail(eu);
+    pintarListaGuardada(); lerChamadasGuardadas();
     // As duas leituras juntas (antes uma esperava a outra) e da cópia do aparelho quando houver.
     [meuPerfil] = await Promise.all([obterPerfil(eu.uid), carregarPrivacidade()]);
     setTimeout(conferirPerdidas, 1500); // o número da aba Chamadas não disputa com a lista de conversas
@@ -6709,6 +6837,7 @@ async function iniciar() {
     conferirTemNegocio();
     ouvirConversas();
     ligarPuxarConversas();
+    if (!chamadasLidas) setTimeout(() => { if (!chamadasLidas) lerChamadas().catch(() => {}); }, 5000); // 1ª vez neste aparelho: a aba Chamadas já abre pronta
     ouvirItensEquipe(fb, fb.db, eu.uid, pintarFaixaSuporte);
     setTimeout(completarAtendimento, 4000);
     setTimeout(() => cartoesDeLigacoesNativas().catch(() => {}), 6000);

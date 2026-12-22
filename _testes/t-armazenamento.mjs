@@ -29,7 +29,7 @@ ok(await esperar(() => p.evaluate(() => /páginas/.test(document.getElementById(
 await p.locator("#cfgArmazenamento").click();
 ok(await esperar(() => p.evaluate(() => /Tudo guardado neste aparelho/.test(document.getElementById("armCorpo").innerText))), "folha: Tudo guardado neste aparelho");
 const tx = (await p.locator("#armCorpo").innerText()).replace(/\s+/g, " ");
-ok(/Páginas do app \S.* 40 de 40/.test(tx) || /40 de 40/.test(tx), "40 de 40 páginas");
+ok(/(\d+) de \1(?!\d)/.test(tx), "todas as páginas guardadas: " + (/\d+ de \d+/.exec(tx) || [""])[0]);
 ok(/Mensagens/.test(tx) && /Espaço usado/.test(tx) && /Proteção contra limpeza/.test(tx), "mostra mensagens, espaço usado e proteção contra limpeza");
 await p.screenshot({ path: "saida/armazenamento-escuro.png" });
 // conferir agora (nada mudou)

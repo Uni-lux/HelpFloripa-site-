@@ -8,7 +8,7 @@
 // lida do servidor uma vez só. Fotos e áudios do Storage dessas mensagens vão para o service worker guardar.
 // Várias abas/quadros: uma só baixa de cada vez (navigator.locks); a que chega depois vê pelo índice que já foi feito.
 // =====================================================
-import { lerConversa, guardarAgora, ultimasGuardadas, juntar, maisRecente, FOLGA_MS } from "./cache-msgs.js?v=3";
+import { lerConversa, guardarAgora, ultimasGuardadas, juntar, maisRecente, FOLGA_MS } from "./cache-msgs.js?v=6";
 
 export const POR_VEZ = 15, POR_VEZ_ECONOMIA = 5, INICIAIS = 60, MAX_NOVAS = 300, MARGEM_MS = 2000;
 // Conversa nunca guardada só desce sozinha se teve atividade nos últimos 6 meses (as antigas descem ao abrir).

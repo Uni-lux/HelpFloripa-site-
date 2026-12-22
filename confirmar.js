@@ -128,7 +128,7 @@ async function limparAparelho() {
   const uid = window.firebaseAuth?.currentUser?.uid;
   const espera = (p, t) => Promise.race([Promise.resolve(p).then(() => true, () => false), new Promise((r) => setTimeout(() => r(false), t))]);
   await espera(Promise.all([
-    uid ? import("./cache-msgs.js?v=3").then((m) => m.apagarTudo(uid)) : null,
+    uid ? import("./cache-msgs.js?v=6").then((m) => m.apagarTudo(uid)) : null,
     window.caches?.delete("hf-fotos-1")
   ]), 3000);
   if (uid) try { localStorage.removeItem("hf-rascunhos-" + uid); localStorage.removeItem("hf-previa-oculta-" + uid); } catch {}
