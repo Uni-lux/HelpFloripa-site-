@@ -36,8 +36,17 @@ public class LigacaoServico extends Service {
         Intent i = new Intent(ctx, LigacaoServico.class)
             .putExtra("nome", nome).putExtra("foto", foto).putExtra("video", video)
             .putExtra("desde", desde).putExtra("situacao", situacao).putExtra("geracao", geracao);
+        return pedir(ctx, i);
+    }
+    /**
+     * Pedidos de ligar que o Android ainda não entregou. Parar o serviço com um pedido no caminho FECHA o app ("did not then
+     * call startForeground"): acontecia desligando no mesmo instante em que a ligação conectava.
+     */
+    private static final java.util.concurrent.atomic.AtomicInteger noCaminho = new java.util.concurrent.atomic.AtomicInteger();
+    private static boolean pedir(Context ctx, Intent i) {
+        noCaminho.incrementAndGet();
         try { ContextCompat.startForegroundService(ctx, i); return true; }
-        catch (Exception e) { return false; } // app no fundo sem poder abrir o serviço (Android 12+): fica sem a notificação
+        catch (Exception e) { noCaminho.decrementAndGet(); return false; } // app no fundo sem poder abrir o serviço (Android 12+): fica sem a notificação
     }
 
     private static volatile boolean ativo;
@@ -48,11 +57,23 @@ public class LigacaoServico extends Service {
         ativo = false;
         MainActivity.ligacaoAcabou();
         geracao++;
-        try { ctx.stopService(new Intent(ctx, LigacaoServico.class)); } catch (Exception ignored) {}
+        ultimo = null;
+        // Com um pedido no caminho, ele mesmo encerra o serviço ao chegar (a geração mudou).
+        if (noCaminho.get() <= 0) try { ctx.stopService(new Intent(ctx, LigacaoServico.class)); } catch (Exception ignored) {}
         // A foto que ainda estava baixando não pode recolocar a notificação depois do fim (ficava presa, sem dar para tirar).
         try { NotificationManager nm = ctx.getSystemService(NotificationManager.class); if (nm != null) nm.cancel(ID); } catch (Exception ignored) {}
     }
 
+    /** Começou com o app no fundo (ex.: atendida pelo fone): o Android não deu o microfone ou a câmera ao serviço. */
+    private static volatile boolean incompleto;
+    private static volatile Intent ultimo;
+    /** A tela da ligação apareceu: agora o Android deixa. Sem isto, saindo do app depois a outra pessoa parava de ouvir. */
+    static void completar(Context ctx) {
+        Intent i = ultimo;
+        if (ativo && incompleto && i != null) { incompleto = false; pedir(ctx, new Intent(i)); }
+    }
+
+    private static int versao; // só o pedido mais novo troca a foto da notificação
     private static Bitmap fotoGuardada; private static String urlGuardada = "";
 
     @Override
@@ -65,6 +86,8 @@ public class LigacaoServico extends Service {
             return START_NOT_STICKY;
         }
         if (intent == null) { pararAqui(startId); return START_NOT_STICKY; } // o Android recriou o serviço sem a ligação
+        noCaminho.decrementAndGet();
+        final int esta = ++versao;
         final String nome = Notificador.valor(intent.getStringExtra("nome"), "Ligação");
         final String foto = intent.getStringExtra("foto");
         final boolean video = intent.getBooleanExtra("video", false);
@@ -76,37 +99,39 @@ public class LigacaoServico extends Service {
         // mas a notificação sai logo em seguida (antes ficava presa "em ligação" depois de desligar).
         if (intent.getIntExtra("geracao", geracao) != geracao) { pararAqui(startId); return START_NOT_STICKY; }
         ativo = true;
+        ultimo = intent;
         // A foto chega depois (internet), sem segurar a notificação.
         if (foto != null && !foto.isEmpty() && !foto.equals(urlGuardada)) {
             new Thread(() -> {
                 Bitmap b = Notificador.foto(foto, nome);
                 fotoGuardada = b; urlGuardada = foto;
-                if (ativo) try { getSystemService(NotificationManager.class).notify(ID, montar(nome, b, video, desde, situacao)); } catch (Exception ignored) {}
+                // Uma foto que demorou não volta a notificação para "Chamando…" nem para a ligação anterior.
+                if (ativo && esta == versao) try { getSystemService(NotificationManager.class).notify(ID, montar(nome, b, video, desde, situacao)); } catch (Exception ignored) {}
             }).start();
         }
         return START_NOT_STICKY;
     }
 
     private boolean mostrarNaFrente(Notification n, boolean video) {
-        int tipos = 0;
-        if (Build.VERSION.SDK_INT >= 30) {
-            if (tem(Manifest.permission.RECORD_AUDIO)) tipos |= ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE;
-            if (video && tem(Manifest.permission.CAMERA)) tipos |= ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA;
-            if (tipos == 0) return false; // sem microfone liberado não há ligação
-            // Ligação nativa no sistema do celular (Telefonia): o tipo "ligação" deixa o Android manter o app no fundo.
-            LigacaoNativa l = LigacaoNativa.atual();
-            if (l != null && !l.terminou() && Telefonia.temConexao(l.id)) {
-                try { ServiceCompat.startForeground(this, ID, n, tipos | ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL); return true; } catch (Exception ignored) {}
-            }
-        }
-        try { ServiceCompat.startForeground(this, ID, n, tipos); return true; }
-        catch (Exception e) {
-            // Câmera recusada pelo Android (ex.: app no fundo): tenta só com o microfone.
-            if (Build.VERSION.SDK_INT >= 30 && (tipos & ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA) != 0) {
-                try { ServiceCompat.startForeground(this, ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE); return true; } catch (Exception ignored) {}
-            }
-            return false;
-        }
+        incompleto = false;
+        if (Build.VERSION.SDK_INT < 30) return naFrente(n, 0);
+        int mic = tem(Manifest.permission.RECORD_AUDIO) ? ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE : 0;
+        int cam = video && tem(Manifest.permission.CAMERA) ? ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA : 0;
+        int fone = ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL;
+        // Sem microfone liberado não há ligação; mesmo assim o Android exige que o serviço apareça antes de parar.
+        if ((mic | cam) == 0) { naFrente(n, fone); return false; }
+        // Ligação nativa no sistema do celular (Telefonia): o tipo "ligação" deixa o Android manter o app no fundo.
+        LigacaoNativa l = LigacaoNativa.atual();
+        if (l != null && !l.terminou() && Telefonia.temConexao(l.id) && naFrente(n, mic | cam | fone)) return true;
+        if (naFrente(n, mic | cam)) return true;
+        // Com o app no fundo o Android recusa a câmera e, do 14 em diante, também o microfone. Antes, recusado tudo, o serviço
+        // parava sem nunca ter aparecido e o Android FECHAVA o app no meio da ligação. O que faltou volta em completar().
+        incompleto = true;
+        if (cam != 0 && mic != 0 && naFrente(n, mic)) return true;
+        return naFrente(n, fone);
+    }
+    private boolean naFrente(Notification n, int tipos) {
+        try { ServiceCompat.startForeground(this, ID, n, tipos); return true; } catch (Exception e) { return false; }
     }
 
     private boolean tem(String p) { return ContextCompat.checkSelfPermission(this, p) == PackageManager.PERMISSION_GRANTED; }
@@ -152,7 +177,9 @@ public class LigacaoServico extends Service {
     private void pararAqui(int pedido) {
         ativo = false;
         try { ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE); } catch (Exception ignored) {}
-        if (pedido > 0) stopSelf(pedido); else stopSelf();
+        if (pedido > 0) stopSelf(pedido);
+        else if (noCaminho.get() > 0) geracao++; // tem um pedido chegando: ele aparece e encerra (parar agora fecharia o app)
+        else stopSelf();
     }
 
     @Override

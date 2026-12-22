@@ -298,6 +298,7 @@ public class EmLigacaoActivity extends Activity implements LigacaoNativa.Ouvinte
     @Override
     protected void onResume() {
         super.onResume();
+        LigacaoServico.completar(this);
         pintar(); // voltou das configurações da janelinha: o aviso some
     }
     @Override
