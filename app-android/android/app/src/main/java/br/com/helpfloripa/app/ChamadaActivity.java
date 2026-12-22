@@ -92,6 +92,11 @@ public class ChamadaActivity extends Activity implements Choreographer.FrameCall
         if (b != null) for (String k : b.keySet()) d.put(k, b.getString(k));
         id = Notificador.valor(d.get("chamada"), "");
         if (id.isEmpty()) { finish(); return; }
+        // Android 16+ (targetSdk 36+): o "voltar" não chama mais o onBackPressed (sem isto, a tela só fechava e a ligação
+        // que veio da escuta do site parava de tocar sem notificação). 22/12/2026.
+        if (Build.VERSION.SDK_INT >= 33) {
+            try { getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::voltar); } catch (Exception ignored) {}
+        }
         video = "video".equals(d.get("modo"));
         atual = new WeakReference<>(this);
         dp = getResources().getDisplayMetrics().density;
@@ -340,7 +345,8 @@ public class ChamadaActivity extends Activity implements Choreographer.FrameCall
     }
 
     @Override
-    public void onBackPressed() {
+    public void onBackPressed() { voltar(); }
+    private void voltar() {
         // Voltar não recusa (como no WhatsApp): a tela sai e a notificação continua tocando. Se a tela veio da escuta do
         // site (sem notificação), a notificação aparece agora — antes a ligação parava de tocar e ficava sem como atender.
         if ("1".equals(d.get("tocar")) && !terminou) {

@@ -6,8 +6,8 @@
 // A posição vai para o pedido a cada poucos segundos: é ela que move o carrinho no mapa de quem pediu.
 // Parâmetros: ?convite=NICK (quem convidou), ?pedido=ID (abrir um chamado vindo do Mensagens).
 // =====================================================
-import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede } from "./rede.js?v=211";
-import { confirmarHF } from "./confirmar.js?v=9";
+import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede } from "./rede.js?v=212";
+import { confirmarHF } from "./confirmar.js?v=10";
 import { ligar } from "./chamadas.js?v=28";
 import { criarMapa, buscarRota, linkNavegar } from "./mapa-vivo.js?v=2";
 import {

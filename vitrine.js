@@ -7,7 +7,7 @@
 // Links diretos: pagina.html?negocio=ID  ·  imoveis.html?anuncio=ID
 // =====================================================
 
-import { confirmarHF } from "./confirmar.js?v=9";
+import { confirmarHF } from "./confirmar.js?v=10";
 import { respostaDoPerfil } from "./servidor.js?v=8";
 import { relogioDe } from "./fuso.js?v=1";
 import { garantirConversa } from "./conversa-acesso.js?v=1";

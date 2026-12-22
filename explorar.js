@@ -12,7 +12,7 @@ import {
   $, el, icone, ms, toast, pintarAvatar, urlSegura, nomeCidade, fb, eu, dados, meusSeguindo, escondido, silenciado, ganchos,
   obterPerfil, linhaPessoa, botaoSeguir, fotosDoPost, lerResumosEstrelas, minhaRede, jaVisto, definirOrigem, origemAtual, pilha,
   abrirCompositor, protegerSe
-} from "./rede.js?v=211";
+} from "./rede.js?v=212";
 import { flashesCarregados, mapaDoLugar, abrirFlashPorId } from "./stories.js?v=183";
 import { afinidade } from "./gosto.js?v=2";
 import { buscarNoServidor } from "./busca.js?v=1";

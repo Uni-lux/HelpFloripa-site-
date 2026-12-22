@@ -6,11 +6,11 @@
 //   e os anúncios de imóveis.
 // Links: negocios.html?tipo=servicos (abre o formulário) · ?novo=1
 // =====================================================
-import { confirmarHF } from "./confirmar.js?v=9";
+import { confirmarHF } from "./confirmar.js?v=10";
 import {
   $, el, icone, pintarAvatar, urlSegura, nomeCidade, toast, erroAmigavel, abrirFolha, fecharFolha,
   fb, eu, dados, salvarImagem, editarImagem, iniciarRede, montarBarraRede, pintarBarraRede, ouvirAvisos, criarFolha
-} from "./rede.js?v=211";
+} from "./rede.js?v=212";
 import { lerResumos, estrelas, media, notaTexto } from "./avaliacoes.js?v=31";
 import { camposEndereco, textoCidade, semAcento } from "./endereco.js?v=1";
 import { lerStats, listaDias, somarPeriodo } from "./estat-negocio.js?v=2";

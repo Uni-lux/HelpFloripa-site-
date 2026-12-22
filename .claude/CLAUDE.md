@@ -4073,6 +4073,26 @@ chat da equipe).
   Pages não deixa; Cloudflare Pages), App Check "exigir", estorno pela API. Comissão: já decidido, vale o site (sem comissão).
   Atenção: aspas dentro de texto com aspas quebram o módulo e o `node --check` não pega (conferir com acorn). Testes
   `t-pagamento-dobro` (32), `t-pagamento-painel`, `t-aval-pedidos`, `t-storage-lento`, `t-sair-limpa`, `t-appcheck-limite`.
+- **Janelinha da chamada de vídeo e o "voltar" do Android 16 (22/12/2026, PR depois do #326, sem regra nova; só APK novo
+  + site):** relato dele (saindo do app a janelinha não aparecia e o vídeo parava). Causas: (1) o app é targetSdk 37 e no
+  Android 16+ o "voltar" NÃO chama o `onBackPressed`: EmLigacaoActivity e ChamadaActivity fechavam a tela → agora
+  `registerOnBackInvokedCallback` (API 33+) chama o mesmo `voltar()`; (2) ligação que foi pelo SITE dentro do app não tinha
+  janelinha nenhuma → MainActivity `supportsPictureInPicture`, `HFNotif.emLigacao({video})` → `MainActivity.ligacaoVideo`
+  (autoEnter API 31+, `onUserLeaveHint` antes), `onPictureInPictureModeChanged` põe `html.hf-pip` + evento `hf:pip`
+  (chamadas.js `aoPip`: minimizada abre de novo e volta minimizada; CSS só o vídeo), fim da ligação na janelinha =
+  `moveTaskToBack`; (3) janelinha desligada nas configurações (Xiaomi/Samsung): `JanelaPip.java` (`existe`, `permitida`
+  pelo AppOps, `abrirAjuste`, `params` 9:16 + Encerrar) e atalho "Janelinha flutuante desligada · Ativar" na tela nativa e
+  no site (`HFNotif.pip()`/`ajustePip()`, `.hfl-pipav`); (4) sem janelinha, o Android corta a câmera de quem não está à vista
+  (imagem congelada do outro lado) → câmera pausa e o estado leva `fundo: true` ("Fulano saiu do app · a imagem volta quando
+  voltar"), volta sozinha: nativo `LigacaoNativa.fundo()` no onStop/onStart, site `irParaFundo/voltarDoFundo` (só celular:
+  app ou `pointer: coarse`; computador trocando de aba não pausa). Sair do app NÃO desliga a ligação (nativa e site: serviço
+  em 1º plano; tirar dos recentes só encerra a do site). Teste `t-ligacao-pip.mjs` (20).
+- **APK de teste com a chave fixa (22/12/2026, PR depois do #328, sem regra nova):** relato dele ("pede para desinstalar
+  o outro"). O APK de teste (`tipo=teste`) era debug assinado com a chave provisória do computador da nuvem, diferente a cada
+  compilação. Agora o workflow `app-android.yml` decifra a chave da Play Store (`ANDROID_CHAVE_CIFRADA` + `KEYSTORE_SENHA`,
+  criada em 15/12 pelo "App Android: criar chave") também no teste e o `build.gradle` assina o debug com ela; sem os segredos
+  o teste sai com aviso (e o play falha, como antes). Desinstalar UMA última vez; depois atualiza por cima. O app baixado da
+  Play Store é reassinado pelo Google (Play App Signing): APK de teste e app da loja não atualizam um ao outro.
 - **Aba Chamadas: perdidas novas de verdade (22/12/2026, PR depois do #326, sem regra nova):** "já vi" = o mais recente entre o
   aparelho (`hf-chamadas-<uid>`.visto) e a conta (`usuarios.chamadasVisto`), guardando a hora da ligação (servidor); perdida com mais de 3
   dias não é nova (`NOVA_MAX_MS`). `vistoVisita` congelado ao entrar na aba: filtro e busca não apagam os números, somem na próxima
@@ -4096,6 +4116,15 @@ chat da equipe).
 - **App Check (print dele, 21/12/2026, ainda NÃO exigir):** Firestore 100%, Authentication 99%, Storage 75% verificados. Sem a prova
   hoje: ligação nativa do app (falta Play Integrity), horaCerta (SDK do navegador no servidor) e função `entrar` (REST do Auth). Resolver isso e achar
   a origem dos 25% do Storage antes de exigir; combinado fazer junto da etapa do app.
+**PARA O PRÓXIMO CHAT (20/12/2026, fim do chat):** PR #315 (teclado, "lida" verde, gravação de áudio) mesclado; PR #316
+(login "Help Floripa" + links para os atalhos do Google) aberto. **Próximo (uma coisa de cada vez, pedido dele): aba Chamadas**
+(mensagens-app.js). Causas: `renderizarChamadas` grava `gravarCfgCham({ visto: Date.now() })` a CADA desenho (tocar em
+"Perdidas" zera os números) e o `visto` só existe no aparelho (`hf-chamadas-<uid>`: app novo/outro celular = todas as perdidas
+antigas contam como novas). Correção já pensada (não commitada, refazer): `NOVA_MAX_MS` 3 dias e `vistoChamadas()` = maior entre
+o do aparelho e `agora − 3 dias`; `vistoVisita` congelado ao ENTRAR na aba (zerado no `trocarModo`), e só então
+`marcarChamadasVistas()` (aparelho + `usuarios.chamadasVisto`, sem regra nova: usuarios é livre para o dono); `perdidasNovas` e
+`renderizarChamadas` usam `vistoVisita`; no `daConta` da conta, `chamadasVisto` maior que o do aparelho entra no aparelho.
+Teste novo: perdida de 2 semanas não conta, filtro Perdidas não zera, outro aparelho já vem visto.
 **ONDE PARAMOS (19/12/2026, depois do PR #308):** PRs #305 (entrar com @usuário ou celular), #306 (páginas
 guardadas no aparelho pelo `app-versoes.json`), #307 (mensagens baixadas em segundo plano) e #308 (menu/Configurações sem
 internet + "Armazenamento e dados") mesclados. **Falta ele:** conferir no celular (Armazenamento e dados = "Tudo guardado

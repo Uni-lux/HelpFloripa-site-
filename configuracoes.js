@@ -3,13 +3,13 @@
 // Conta, endereço, aparência, privacidade, notificações,
 // contas bloqueadas e restritas, sair e excluir a conta.
 // =====================================================
-import { avisoHF } from "./confirmar.js?v=9";
+import { avisoHF } from "./confirmar.js?v=10";
 import { CATEGORIAS_PUSH, pushDisponivel, precisaInstalar, estadoPush, ativarPush, desativarPush, salvarPrefPush, enviarTeste, ehApp, telaCheiaLiberada, abrirAjusteTelaCheia } from "./push.js?v=14";
 import {
   $, pintarAvatar, toast, erroAmigavel, abrirFolha, fecharFolha, abrirLista, config, salvarConfig, aplicarTema,
   fb, authFns, eu, refUsuario, dados, perfis, meusBloqueios, restritos, obterPerfil, linhaPessoa,
   desbloquear, alternarRestricao, marcarPresenca, iniciarRede, montarBarraRede, pintarBarraRede, ouvirAvisos, salvarPrivacidadeConta, confirmarHF, abrirOpcoes
-} from "./rede.js?v=211";
+} from "./rede.js?v=212";
 import { MOTIVOS_DESATIVAR, desativarConta, pedirExclusao, reautenticar, provedor } from "./conta.js?v=23";
 import { camposEndereco, textoCidade } from "./endereco.js?v=1";
 import { salvarPerfil, emailDaConta } from "./funcoes.js?v=9";
@@ -380,7 +380,7 @@ $("emailSalvar").addEventListener("click", async () => {
 });
 
 // A mesma janela "Sair da conta?" do menu e das mensagens.
-$("cfgSair").addEventListener("click", () => import("./confirmar.js?v=9").then((m) => m.sairDaConta()));
+$("cfgSair").addEventListener("click", () => import("./confirmar.js?v=10").then((m) => m.sairDaConta()));
 
 // ---------- baixar meus dados (LGPD) ----------
 // Relatório para ler (HTML, abre em qualquer navegador e salva em PDF) ou arquivo técnico (JSON).

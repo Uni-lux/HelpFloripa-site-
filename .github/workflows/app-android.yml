@@ -45,13 +45,18 @@ jobs:
       - name: Sincronizar o Capacitor
         working-directory: app-android
         run: npx cap sync android
-      - name: Chave da Play Store
-        if: env.TIPO == 'play'
+      # A MESMA chave assina o APK de teste e o da Play Store: com a chave do próprio computador da nuvem (muda a cada
+      # compilação) o Android recusava atualizar e pedia para desinstalar o app antes de instalar o novo.
+      - name: Chave de assinatura
         env:
           CIFRADA: ${{ secrets.ANDROID_CHAVE_CIFRADA }}
           SENHA: ${{ secrets.KEYSTORE_SENHA }}
         run: |
-          if [ -z "$CIFRADA" ] || [ -z "$SENHA" ]; then echo "::error::Faltam os segredos ANDROID_CHAVE_CIFRADA e KEYSTORE_SENHA (rode antes o 'App Android: criar chave')"; exit 1; fi
+          if [ -z "$CIFRADA" ] || [ -z "$SENHA" ]; then
+            if [ "$TIPO" = play ]; then echo "::error::Faltam os segredos ANDROID_CHAVE_CIFRADA e KEYSTORE_SENHA (rode antes o 'App Android: criar chave')"; exit 1; fi
+            echo "::warning::Sem a chave (ANDROID_CHAVE_CIFRADA/KEYSTORE_SENHA): este APK sai com uma assinatura provisória e o celular vai pedir para desinstalar o anterior"
+            exit 0
+          fi
           printf '%s' "$CIFRADA" | tr -d ' \r\n' | fold -w 64 > "$RUNNER_TEMP/c.txt"
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -a -pass env:SENHA -in "$RUNNER_TEMP/c.txt" -out "$RUNNER_TEMP/hf.jks"
           rm "$RUNNER_TEMP/c.txt"

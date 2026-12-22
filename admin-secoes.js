@@ -1,7 +1,7 @@
 // =====================================================
 // Painel do administrador — seções
 // =====================================================
-import { confirmarHF } from "./confirmar.js?v=9";
+import { confirmarHF } from "./confirmar.js?v=10";
 import { cartaoComunicado } from "./comunicados.js?v=1";
 import { linha, linhaComparada, barras, cartao, destaque, num, baixarCSV } from "./graficos.js?v=7";
 import { baixarPlanilhaMulti } from "./planilha.js?v=5";
@@ -19,7 +19,7 @@ import {
   PAPEIS, DESC_PAPEIS, pode, semPermissao, nomeEquipe, vendoAgora, marcarItem, seloResp, confirmarItem, controlesResp, espera,
   PRIORIDADES, editarTarefa, moverTarefa, garantirNegocios, garantirTodasPessoas, carregarPessoas, guardarPessoas, abrirConversaSuporte, banirPrograma, seloEmail,
   esconderItem, mostrarItem, fnMod
-} from "./admin-base.js?v=44";
+} from "./admin-base.js?v=45";
 import { completarGuardados } from "./guardar.js?v=1";
 import { chamarFuncao } from "./funcoes.js?v=9";
 

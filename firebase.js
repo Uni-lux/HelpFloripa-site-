@@ -155,7 +155,7 @@ import("./voltar.js?v=21").then((m) => m.ligarVoltar()).catch((e) => console.war
 // Capa dos vídeos (no lugar da capa cinza com ▶ do celular): capas-videos.js.
 import("./capas-videos.js?v=1").catch((e) => console.warn("[Capas]", e?.message || e));
 // "Voltar" que tiraria a pessoa do site pergunta antes ("Sair do Help Floripa?").
-import("./confirmar.js?v=9").then((m) => m.guardarSaida()).catch((e) => console.warn("[Saída]", e?.message || e));
+import("./confirmar.js?v=10").then((m) => m.guardarSaida()).catch((e) => console.warn("[Saída]", e?.message || e));
 
 // Aviso temporário de manutenção (liga e desliga no próprio manutencao.js).
 // Service worker (sw.js): guarda no aparelho as páginas, os arquivos com ?v= (não mudam) e as fotos já vistas; sem

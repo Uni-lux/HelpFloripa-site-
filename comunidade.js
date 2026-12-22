@@ -6,7 +6,7 @@
 // banido do programa (programa_banidos/{uid}_comunidade) e pode ter a conta suspensa.
 // Anúncio: comunidade/{id}. Link direto: comunidade.html?item=ID · ?novo=1 · ?meus=1
 // =====================================================
-import { confirmarHF } from "./confirmar.js?v=9";
+import { confirmarHF } from "./confirmar.js?v=10";
 import { temStorage, subirFoto } from "./armazenamento.js?v=2";
 import { termosBusca, buscarNoServidor, combina } from "./busca.js?v=1";
 import { fotoSegura, conferirEmail, emailPendente, mostrarAvisoEmail, MSG_EMAIL } from "./seguranca.js?v=8";

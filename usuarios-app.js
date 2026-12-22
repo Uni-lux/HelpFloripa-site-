@@ -9,7 +9,7 @@ import {
   barraInteracao, montarComentarios, abrirCompositor, montarBarraRede, pintarBarraRede, ouvirAvisos, editarImagem, conferirEmail,
   fotosDoPost, carrosselFotos, idsSalvos, listaColecoes, gravarColecoes, novaColecao, escolherColecao, alternarSalvo, contadorEstrelas, silenciado, alternarSilenciar, marcarVista, definirOrigem, lerResumosEstrelas, contarComentarios, blocoEnquete, blocoCaixa, atualizarMinhasPublicacoes, apagarFlashesDaPublicacao
 , protegerSe, proteger, ehProtegido
-} from "./rede.js?v=211";
+} from "./rede.js?v=212";
 import { buscarPessoas } from "./pessoas.js?v=8";
 import { abrirDenuncia } from "./denuncias.js?v=10";
 import { camposEndereco, textoCidade } from "./endereco.js?v=1";

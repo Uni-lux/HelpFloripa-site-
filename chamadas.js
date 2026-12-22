@@ -139,6 +139,14 @@ const CSS = `
 /* Telas baixas (celular pequeno, tela dividida, teclado aberto): a gavetinha nunca sai da tela. */
 @media (max-height: 600px) { .hfl-aviso { display: none; } .hfl-topo { padding-bottom: 6px; } .hfl-rodape { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 8px); } .hfl-outro { top: calc(env(safe-area-inset-top, 0px) + 86px); } }
 @media (max-height: 460px) { .hfl-cripto, .hfl-cab small { display: none; } .hfl-meio { visibility: hidden; } }
+.hfl-pipav { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(127, 227, 255, .45); background: rgba(0, 0, 0, .5); color: #7fe3ff; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+.hfl-pipav[hidden] { display: none; }
+/* Janelinha flutuante do app (MainActivity põe html.hf-pip): só o vídeo da outra pessoa (ou a foto e o tempo). */
+html.hf-pip .hfl .hfl-topo, html.hf-pip .hfl .hfl-rodape, html.hf-pip .hfl .hfl-local, html.hf-pip .hfl .hfl-eu,
+html.hf-pip .hfl .hfl-outro, html.hf-pip .hfl .hfl-aviso, html.hf-pip .hfl .hfl-pipav { display: none !important; }
+html.hf-pip .hfl { grid-template-rows: minmax(0, 1fr); }
+html.hf-pip .hfl .hfl-meio { grid-row: 1; display: grid; place-items: center; visibility: visible; }
+html.hf-pip .hfl .hfl-foto { width: 46vmin; height: 46vmin; font-size: 18vmin; animation: none; }
 .hfl-bts { display: flex; justify-content: center; align-items: flex-start; gap: 14px; flex-wrap: wrap; max-width: 420px; margin: 0 auto; padding: 18px 14px 16px; border-radius: 28px;
   background: rgba(14, 22, 28, .78); border: 1px solid rgba(255, 255, 255, .08); backdrop-filter: blur(16px); box-shadow: 0 18px 40px rgba(0, 0, 0, .4); }
 .hfl-bt { display: grid; justify-items: center; gap: 7px; min-width: 64px; padding: 0; border: 0; background: none; color: #fff; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
@@ -310,7 +318,10 @@ function montarTela({ nome, foto, tipo, recebendo }) {
   const nomeEl = el("b", null, nomeCurto(nome)); nomeEl.title = nome;
   const situacao = el("span", "hfl-sit", recebendo ? "Chamando você…" : "Chamando…");
   const cripto = el("span", "hfl-cripto"); cripto.innerHTML = svg("cadeado"); cripto.append("Criptografada de aparelho a aparelho");
-  cab.append(rotTipo, nomeEl, situacao, cripto);
+  // App com a janelinha flutuante desligada nas configurações (Xiaomi/Samsung): atalho para ligar (só na chamada de vídeo).
+  const pipAv = el("button", "hfl-pipav", "Janelinha flutuante desligada · Ativar"); pipAv.type = "button"; pipAv.hidden = true;
+  pipAv.addEventListener("click", () => { try { pluginNotif()?.ajustePip?.(); } catch {} });
+  cab.append(rotTipo, nomeEl, situacao, cripto, pipAv);
   topo.append(bMin, cab, el("span"));
   const outro = el("div", "hfl-outro"); outro.hidden = true; outro.setAttribute("role", "status");
   const meio = el("div", "hfl-meio"); const ft = el("div", "hfl-foto");
@@ -324,7 +335,7 @@ function montarTela({ nome, foto, tipo, recebendo }) {
   // A minha imagem fica logo acima da gavetinha (embaixo à direita), sem tampar o nome e os avisos.
   const medirRod = () => t.style.setProperty("--hfl-rod", rodape.offsetHeight + "px");
   try { new ResizeObserver(medirRod).observe(rodape); } catch { medirRod(); }
-  return { t, remoto, somRemoto, local, eu, situacao, bts, aviso, outro, bMin, nome, foto, ft, nomeEl, fundo, rodape };
+  return { t, remoto, somRemoto, local, eu, situacao, bts, aviso, outro, bMin, nome, foto, ft, nomeEl, fundo, rodape, pipAv };
 }
 
 // Tela de quem RECEBE: Mensagem · Silenciar o toque em cima e, embaixo, a bola para arrastar: direita atende,
@@ -537,7 +548,7 @@ function iniciarConexao(ref, eu, ctx, midia, turn = [], quemLiga = false) {
   try {
     const canal = pc.createDataChannel("hf", { negotiated: true, id: 0 });
     canal.onopen = () => ctx.enviarEstado?.();
-    canal.onmessage = (ev) => { try { const d = JSON.parse(ev.data); if (d?.t === "estado") { ctx.outro = { mic: d.mic !== false, cam: !!d.cam }; pintarOutro(ctx); } else if (d?.t === "fim") ctx.aoFimRemoto?.(); } catch {} };
+    canal.onmessage = (ev) => { try { const d = JSON.parse(ev.data); if (d?.t === "estado") { ctx.outro = { mic: d.mic !== false, cam: !!d.cam, fundo: !!d.fundo }; pintarOutro(ctx); } else if (d?.t === "fim") ctx.aoFimRemoto?.(); } catch {} };
     ctx.canal = canal;
   } catch {}
   if (tipo === "video") { tela.local.srcObject = midia; tela.local.hidden = false; }
@@ -604,6 +615,7 @@ function pintarOutro(ctx) {
   const primeiro = String(tela.nome || "").split(" ")[0] || "A pessoa";
   const avisos = [];
   if (o.mic === false) avisos.push(`${primeiro} silenciou o microfone`);
+  else if (o.fundo) avisos.push(`${primeiro} saiu do app · a imagem volta quando voltar`);
   else if (ctx.tipo === "video" && o.cam === false) avisos.push(`${primeiro} desligou a câmera`);
   tela.outro.hidden = !avisos.length;
   tela.outro.innerHTML = avisos.length ? svg(o.mic === false ? "micOff" : "camOff") : "";
@@ -786,7 +798,7 @@ function controles(ctx, encerrar) {
   tela.bts.replaceChildren();
   const micLigado = () => midiaRef.m.getAudioTracks()[0]?.enabled !== false;
   const camLigada = () => { const v = midiaRef.m.getVideoTracks()[0]; return !!v && v.readyState === "live" && v.enabled; };
-  ctx.enviarEstado = () => { try { if (ctx.canal?.readyState === "open") ctx.canal.send(JSON.stringify({ t: "estado", mic: micLigado(), cam: camLigada() })); } catch {} };
+  ctx.enviarEstado = () => { try { if (ctx.canal?.readyState === "open") ctx.canal.send(JSON.stringify({ t: "estado", mic: micLigado(), cam: camLigada(), fundo: !!ctx.fundoCam })); } catch {} };
   const senderVideo = () => pc.getTransceivers().find((t) => t.receiver?.track?.kind === "video" && t.sender && !t.stopped)?.sender
     || pc.getSenders().find((s) => s.track?.kind === "video");
   let frente = true, ocupadoCam = false, camAntes = null;
@@ -868,6 +880,9 @@ function controles(ctx, encerrar) {
   vigiarMic(midiaRef.m.getAudioTracks()[0]);
   // controles() pode rodar de novo na mesma chamada: a saída do som começa uma vez só.
   if (!ctx.saida) ctx.saida = saidaDoSom(ctx, camLigada);
+  ctx.repintar = pintar;
+  ctx.camLigada = camLigada;
+  conferirPip(ctx);
   const saida = ctx.saida;
   montarGaveta(ctx, [cam, mic, ...(saida ? [saida.botao] : []), virar, botao("fim", "tel", "Encerrar", () => encerrar("encerrada"))], pintar);
   tela.bMin.hidden = false;
@@ -910,7 +925,7 @@ function avisoSaida(e) { if (atual?.conectado) { e.preventDefault(); e.returnVal
 function avisarFim(ctx) { try { if (ctx.canal?.readyState === "open") ctx.canal.send(JSON.stringify({ t: "fim" })); } catch {} }
 function finalizarLocal(ctx) {
   servicoLigacao(ctx, false);
-  ctx.pararCampainha?.(); clearTimeout(ctx.timeout); clearInterval(ctx.cronometro); ctx.pararVigia?.();
+  ctx.pararCampainha?.(); clearTimeout(ctx.timeout); clearTimeout(ctx.fundoTimer); clearInterval(ctx.cronometro); ctx.pararVigia?.();
   ctx.miniObs?.disconnect(); ctx.mini?.fechar(); ctx.mini = null; removeEventListener("beforeunload", avisoSaida);
   try { ctx.canal?.close(); } catch {}
   try { ctx.tela && (ctx.tela.remoto.srcObject = null, ctx.tela.somRemoto.srcObject = null, ctx.tela.local.srcObject = null); } catch {}
@@ -949,6 +964,53 @@ document.addEventListener("visibilitychange", () => {
   const c = atual;
   if (document.visibilityState === "visible" && c?.conectado && c.tipo === "video" && (!c.wake || c.wake.released)) { c.wake = null; pedirTelaAcesa(c); }
 });
+
+// ---------- saindo do app no meio da chamada de vídeo (22/12/2026, relato do dono) ----------
+// No app, a chamada de vídeo do site vira a janelinha flutuante (MainActivity → html.hf-pip na página de cima + evento
+// "hf:pip"): a ligação minimizada abre de novo para o vídeo aparecer nela. Sem a janelinha (desligada nas configurações,
+// ou no navegador do celular), o celular corta a câmera de quem não está à vista e a outra pessoa veria a imagem
+// congelada: a câmera pausa ("Fulano saiu do app · a imagem volta quando voltar") e volta sozinha. No computador, trocar
+// de aba não pausa nada.
+function emPip() { try { return (window.top?.document || document).documentElement.classList.contains("hf-pip"); } catch { return false; } }
+function aoPip(e) {
+  const c = atual; const pip = !!e?.detail?.pip;
+  document.documentElement.classList.toggle("hf-pip", pip);
+  if (!c?.tela) return;
+  if (pip) {
+    if (c.mini) { c.pipMinimizou = true; expandir(c); }
+    else if (casca() && !c.subiu) { porCima(true); c.subiu = true; }
+    voltarDoFundo(c);
+  } else if (c.pipMinimizou) { c.pipMinimizou = false; if (document.visibilityState === "visible") minimizar(c); }
+}
+try { addEventListener("hf:pip", aoPip); if (window.top && window.top !== window) window.top.addEventListener("hf:pip", aoPip); } catch {}
+function celular() { try { return !!pluginNotif() || matchMedia("(pointer: coarse)").matches; } catch { return false; } }
+function irParaFundo(c) {
+  if (!c?.conectado || c.fundoCam || emPip() || !celular()) return;
+  const v = c.midia?.m?.getVideoTracks()[0];
+  if (!v || v.readyState !== "live" || !v.enabled) return;
+  v.enabled = false; c.fundoCam = true;
+  c.repintar?.(); c.enviarEstado?.();
+}
+function voltarDoFundo(c) {
+  if (!c?.fundoCam) return;
+  c.fundoCam = false;
+  const v = c.midia?.m?.getVideoTracks()[0];
+  if (v && v.readyState === "live") v.enabled = true;
+  c.repintar?.(); c.enviarEstado?.();
+}
+document.addEventListener("visibilitychange", () => {
+  const c = atual; if (!c) return;
+  clearTimeout(c.fundoTimer);
+  if (document.visibilityState === "hidden") c.fundoTimer = setTimeout(() => { if (document.visibilityState === "hidden") irParaFundo(c); }, 700);
+  else { voltarDoFundo(c); conferirPip(c); }
+});
+// Atalho "Janelinha flutuante desligada · Ativar" no app (chamada de vídeo).
+function conferirPip(c) {
+  const b = c?.tela?.pipAv, n = pluginNotif();
+  if (!b || !n?.pip || c.tipo !== "video") return;
+  Promise.resolve(n.pip()).then((r) => { if (atual === c) b.hidden = !(r?.existe && r.permitida === false); }).catch(() => {});
+}
+
 // Explicação de uma ligação que não conectou, pelo que cada aparelho achou.
 function motivoFalha(d) {
   if (!d) return "Confira a internet e tente de novo.";
