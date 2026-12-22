@@ -1188,7 +1188,10 @@ service cloud.firestore {
         function mensagemOk() {
           let d = request.resource.data;
           return d.keys().hasOnly(['remetenteId', 'texto', 'criadoEm', 'resposta', 'tipoArquivo', 'arquivoUrl', 'nomeArquivo', 'cartao', 'avaliacao'])
-              && (!('tipoArquivo' in d) || d.tipoArquivo in ['imagem', 'video', 'audio', 'cartao', 'avaliacao'])
+              && (!('tipoArquivo' in d) || d.tipoArquivo in ['imagem', 'video', 'audio', 'cartao', 'avaliacao', 'arquivo'])
+              // PDF, Word, Excel...: só o que o servidor examinou e guardou (função "arquivos") com o id desta mensagem,
+              // da própria pessoa, para esta conversa e sem nada mudado (22/12/2026)
+              && (d.get('tipoArquivo', '') != 'arquivo' || documentoOk(d))
               // pedido de avaliação: aponta para um atendimento criado por quem envia
               && (!('avaliacao' in d)
                   || (d.avaliacao is map && d.get('tipoArquivo', '') == 'avaliacao'
@@ -1209,6 +1212,12 @@ service cloud.firestore {
               // envia/recebe (13/12/2026)
               && (!('cartao' in d) || 'pedido' in d.cartao || cartaoOk(d.cartao))
               && (!('resposta' in d) || respostaOk(d.resposta));
+        }
+
+        function documentoOk(d) {
+          let x = get(/databases/$(database)/documents/documentos/$(mensagemId)).data;
+          return x.uid == request.auth.uid && x.conversaId == conversaId && x.tipo == 'arquivo'
+              && x.url == d.get('arquivoUrl', '-') && x.nome == d.get('nomeArquivo', '-');
         }
 
         // Cartões do chat conferidos (13/12/2026): antes eram mapas livres e um app modificado montava um Help, um
@@ -2572,7 +2581,9 @@ service cloud.firestore {
     match /notas/{uid}/itens/{id} {
       allow read, delete: if logado() && uid == request.auth.uid;
       allow create, update: if logado() && uid == request.auth.uid
-                    && request.resource.data.keys().hasOnly(['titulo', 'texto', 'cor', 'pasta', 'fixada', 'arquivada', 'lixeira', 'prazo', 'criadoEm', 'em'])
+                    && request.resource.data.keys().hasOnly(['titulo', 'texto', 'cor', 'pasta', 'fixada', 'arquivada', 'lixeira', 'prazo', 'criadoEm', 'em', 'anexos', 'comentarios'])
+                    && request.resource.data.get('anexos', []) is list && request.resource.data.get('anexos', []).size() <= 20
+                    && request.resource.data.get('comentarios', []) is list && request.resource.data.get('comentarios', []).size() <= 100
                     && request.resource.data.titulo is string && request.resource.data.titulo.size() <= 120
                     && request.resource.data.texto is string && request.resource.data.texto.size() <= 20000
                     && request.resource.data.get('pasta', '') is string && request.resource.data.get('pasta', '').size() <= 40
@@ -3107,6 +3118,12 @@ service cloud.firestore {
     // Resumo das notas de quem leva: só o servidor grava (junto com a avaliação do pedido).
     match /entregadores_notas/{uid} {
       allow read: if logado();
+      allow write: if false;
+    }
+
+    // Arquivos examinados pelo servidor (functions/arquivos.js): das conversas e das Notas. Só o servidor grava; a moderação lê.
+    match /documentos/{id} {
+      allow read: if podeModerar();
       allow write: if false;
     }
 

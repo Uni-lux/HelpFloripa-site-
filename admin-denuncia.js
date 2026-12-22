@@ -8,6 +8,9 @@
 // =====================================================
 import { C, D, h, toast, dataHora, abrirFicha, TIPOS_NEG } from "./admin-base.js?v=52";
 import { lerComGuardado, CAMPO_DONO } from "./guardar.js?v=1";
+import { cartaoDoc, linkDocOk } from "./documentos.js?v=1";
+import { chamarFuncao } from "./funcoes.js?v=9";
+import { confirmarHF } from "./confirmar.js?v=17";
 import { criarPlayerAudio } from "./audio-ondas.js?v=7";
 
 const TITULOS = { perfil: "Perfil denunciado", publicacao: "Publicação denunciada", comentario: "Comentário denunciado", mensagem: "Mensagem denunciada", negocio: "Negócio denunciado", comunidade: "Anúncio da Comunidade denunciado" };
@@ -50,6 +53,20 @@ function cartao(m) {
   return box;
 }
 
+// Arquivo denunciado: dá para baixar (com aviso) e bloquear: apaga todas as cópias e ele não entra mais no site.
+function arquivo(m) {
+  const box = h("div"), nome = String(m.nomeArquivo || "arquivo").replace(/[\p{C}]/gu, "");
+  box.appendChild(cartaoDoc({ nome, url: m.arquivoUrl, aviso: toast, antes: () => confirmarHF({ titulo: "Baixar o arquivo denunciado?", texto: "Ele passou pela conferência automática, mas foi denunciado. Abra só se precisar, com o celular ou computador atualizado, e não toque nos links de dentro.", ok: "Baixar", icone: "alerta" }) }));
+  const bt = h("button", "ad-bt perigo", "Bloquear este arquivo"); bt.type = "button"; bt.style.marginTop = "8px";
+  bt.addEventListener("click", async () => {
+    if (!(await confirmarHF({ titulo: "Bloquear este arquivo?", texto: "Todas as cópias são apagadas, de todas as conversas e notas, e ninguém consegue enviar o mesmo arquivo de novo. Não dá para desfazer.", ok: "Bloquear", icone: "bloquear" }))) return;
+    bt.disabled = true;
+    try { const r = await chamarFuncao("arquivos", "bloquear", { id: m.id }); bt.textContent = "Arquivo bloqueado"; toast(`Arquivo bloqueado (${r.copias} ${r.copias === 1 ? "cópia apagada" : "cópias apagadas"}).`); }
+    catch (e) { bt.disabled = false; toast(e.message); }
+  });
+  box.appendChild(bt); return box;
+}
+
 // Uma mensagem como apareceu no chat.
 function bolha(m, { denunciada = false, ladoDe = "" } = {}) {
   const linha = h("div", "ad-den-linha" + (m.remetenteId === ladoDe ? " dir" : "") + (denunciada ? " denunciada" : ""));
@@ -64,6 +81,7 @@ function bolha(m, { denunciada = false, ladoDe = "" } = {}) {
   else if (m.tipoArquivo === "video" && midiaOk(m.arquivoUrl, "video")) { const v = document.createElement("video"); v.src = m.arquivoUrl; v.controls = true; v.preload = "metadata"; v.className = "ad-den-foto"; b.appendChild(v); }
   else if (m.tipoArquivo === "audio" && midiaOk(m.arquivoUrl, "audio")) b.appendChild(criarPlayerAudio({ chave: "den:" + m.id, fonte: m.arquivoUrl, aoErro: () => toast("Não foi possível tocar o áudio.") }));
   else if (m.tipoArquivo === "cartao" || m.tipoArquivo === "avaliacao") b.appendChild(cartao(m));
+  else if (m.tipoArquivo === "arquivo" && linkDocOk(m.arquivoUrl)) b.appendChild(arquivo(m));
   else if (m.arquivoUrl) b.appendChild(h("div", "ad-den-vazio", "Anexo de um tipo que não pode ser mostrado aqui."));
   if (m.texto) b.appendChild(h("div", "ad-den-texto", m.texto));
   linha.appendChild(b);

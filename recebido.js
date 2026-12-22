@@ -46,7 +46,7 @@ export async function lerRecebido(id, { andar = null } = {}) {
       partes.push(u); pos += u.length; lido += u.length;
       andar?.(lido / total);
     }
-    arquivos.push(new File(partes, it.nome || (it.mime.startsWith("video/") ? "video.mp4" : "foto.jpg"), { type: it.mime }));
+    arquivos.push(new File(partes, it.nome || (it.mime.startsWith("video/") ? "video.mp4" : it.mime.startsWith("image/") ? "foto.jpg" : "arquivo"), { type: it.mime }));
   }
   apagarRecebido(id); // já está na página: não fica cópia no celular
   return { texto: info.texto, arquivos };
@@ -54,9 +54,9 @@ export async function lerRecebido(id, { andar = null } = {}) {
 
 // "3 fotos", "1 vídeo", "2 fotos e 1 vídeo", "um link", "um texto" (itens com mime ou arquivos com type).
 export function resumoRecebido(itens, texto = "") {
-  const v = itens.filter((x) => String(x.mime || x.type).startsWith("video/")).length, f = itens.length - v;
-  const p = [f && `${f} ${f === 1 ? "foto" : "fotos"}`, v && `${v} ${v === 1 ? "vídeo" : "vídeos"}`].filter(Boolean);
-  return p.length ? p.join(" e ") : /^\S*https?:\/\/\S+$/i.test(texto.trim()) ? "um link" : "um texto";
+  const eh = (x, t) => String(x.mime || x.type).startsWith(t), v = itens.filter((x) => eh(x, "video/")).length, f = itens.filter((x) => eh(x, "image/")).length, d = itens.length - v - f;
+  const p = [d && `${d} ${d === 1 ? "arquivo" : "arquivos"}`, f && `${f} ${f === 1 ? "foto" : "fotos"}`, v && `${v} ${v === 1 ? "vídeo" : "vídeos"}`].filter(Boolean);
+  return p.length ? p.join(", ").replace(/, ([^,]*)$/, " e $1") : /^\S*https?:\/\/\S+$/i.test(texto.trim()) ? "um link" : "um texto";
 }
 
 // Página que recebe: espera a leitura com um aviso na tela (vídeo grande leva alguns segundos).

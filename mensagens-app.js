@@ -32,7 +32,8 @@ import { enviarEmSegundoPlano } from "./envio-fundo.js?v=2";
 import { comRitmo, prepararRitmo } from "./ritmo.js?v=5";
 import { criarPlayerAudio, pararAudio } from "./audio-ondas.js?v=7";
 import { avisoLocal } from "./aviso-local.js?v=1";
-import { pegarDaUrl, receberNaPagina, resumoRecebido } from "./recebido.js?v=1";
+import { pegarDaUrl, receberNaPagina, resumoRecebido } from "./recebido.js?v=2";
+import { ACEITA_DOCS, TIPOS_TEXTO, cartaoDoc, comoDocumento, enviarArquivo, linkDocOk, problemaDoc } from "./documentos.js?v=1";
 import { lerLista, guardarLista, apagarListas, lerConversa, guardarConversa, juntar, somar, maisRecente, FOLGA_MS, CHEIO_MS } from "./cache-msgs.js?v=6";
 import { sincronizarMensagens } from "./sincronia-msgs.js?v=6"; // mensagens baixadas em segundo plano (WhatsApp)
 import { EMOJI_CATS, buscarEmojis, listaDa, emojisRecentes, usarEmoji, soEmojis, tonsDe, comTom, guardarTom } from "./emojis.js?v=2";
@@ -863,6 +864,7 @@ function resumoMensagem(m) {
   if (m.tipoArquivo === "imagem") return "Foto";
   if (m.tipoArquivo === "video") return "Vídeo";
   if (m.tipoArquivo === "audio") return "Mensagem de voz";
+  if (m.tipoArquivo === "arquivo") return `Arquivo: ${nomeDoc(m).slice(0, 80)}`;
   if (m.tipoArquivo === "cartao" && Array.isArray(m.cartao?.pedido?.itens)) {
     const n = m.cartao.pedido.itens.reduce((s, i) => s + (Number(i?.qtd) || 0), 0);
     return `Pedido: ${n} ${n === 1 ? "item" : "itens"} · ${reais(m.cartao.pedido.total)}`;
@@ -896,10 +898,12 @@ const PREVIAS = [
   [/^💬\s*/, "chat"], [/^📷\s*/, "camera"], [/^🎤\s*/, "mic"]
 ];
 const PREVIAS_TIPO = [
-  [/^Foto$/, "imagem"], [/^Figurinha$/, "figurinha"], [/^Vídeo$/, "videochamada"], [/^Mensagem de voz/, "mic"], [/^Arquivo$/, "clipe"],
+  [/^Foto$/, "imagem"], [/^Figurinha$/, "figurinha"], [/^Vídeo$/, "videochamada"], [/^Mensagem de voz/, "mic"], [/^Arquivo\b/, "clipe"],
   [/^Pix\b/, "pix"], [/^Entrega:/, "pacote"], [/^Presente:/, "presente"], [/^(SOS|Help):/, "alerta"], [/^Pet:/, "estrela"], [/^Corrida:/, "carro"], [/^Pedido de avaliação$/, "estrela"], [/^Pedido\b/, "pedido"], [/^(Orçamento|Agendamento):/, "nota"],
   [/^Publicação:/, "imagem"], [/^Interesse:/, "loja"], [/^Mensagem apagada$/, "bloquear"]
 ];
+// O nome vem da mensagem: limpo como os textos (letras que invertem a escrita escondiam a extensão de verdade).
+const nomeDoc = (m) => limparTexto(String(m?.nomeArquivo || "")).replace(/[\p{C}]/gu, "").trim() || "Arquivo";
 function previaLista(texto) {
   const t = String(limparTexto(texto) || "").trim();
   if (!t) return { ic: null, txt: "Nova conversa", cls: "pv-nova" };
@@ -2883,6 +2887,18 @@ function linhaSegura(m, data, primeira) {
     return criarLinhaMensagem({ id: m.id, remetenteId: m.remetenteId, criadoEm: m.criadoEm, texto: "Não foi possível mostrar esta mensagem." }, data, primeira);
   }
 }
+// Arquivo na conversa: baixa ao tocar. Recebido de outra pessoa: na primeira vez de cada conversa, lembra o que a conferência não garante.
+const docsAvisados = new Set();
+function cartaoArquivo(m, minha) {
+  if (!linkDocOk(m.arquivoUrl)) return elm("div", "doc-ruim", "Arquivo não conferido pelo Help Floripa. Por segurança, ele não pode ser aberto.");
+  const conv = ativa?.id, quem = String(ativa?.nome || "esta pessoa").split(" ")[0];
+  return cartaoDoc({ nome: nomeDoc(m), url: m.arquivoUrl, aviso: toast, antes: minha || docsAvisados.has(conv) ? null : async () => {
+    if (docsAvisados.has(conv)) return true;
+    const sim = await confirmarHF({ titulo: "Baixar este arquivo?", texto: `O Help Floripa conferiu o arquivo e não achou programas dentro dele, mas o conteúdo é de ${quem}. Boletos, chaves Pix e links podem ser golpe: confirme com a pessoa antes de pagar.`, ok: "Baixar", icone: "escudo", cor: "normal" });
+    if (sim) docsAvisados.add(conv);
+    return sim;
+  } });
+}
 function criarLinhaMensagem(m, data, primeira) {
   // Anti-trava (anti-trava.js): o texto que chega é sempre limpo antes de aparecer (mesmo vindo de um app modificado).
   // O menu (editar, apagar, copiar) recebe a mensagem ORIGINAL: o servidor compara o texto guardado com o de verdade.
@@ -3043,6 +3059,9 @@ function criarLinhaMensagem(m, data, primeira) {
       v.src = url; v.controls = true; v.playsInline = true; v.preload = "metadata";
       bolha.appendChild(v);
       if (!minha) protegerBolha(bolha);
+    } else if (m.tipoArquivo === "arquivo") {
+      bolha.classList.remove("midia", "so-midia"); bolha.classList.add("doc-msg");
+      bolha.appendChild(cartaoArquivo(m, minha));
     } else if (m.tipoArquivo === "audio") {
       bolha.appendChild(criarAudioMsg(m, url));
       bolha.classList.remove("so-midia");
@@ -3317,6 +3336,8 @@ function abrirMenuMensagem(m, x, y) {
   ].filter(Boolean);
   if (m.texto) opcoes.push({ rotulo: "Copiar texto", icone: "copiar", acao: () => copiar(m.texto) });
   if (m.tipoArquivo === "imagem" && urlSegura(m.arquivoUrl)) opcoes.push({ rotulo: "Ver foto", icone: "imagem", acao: () => abrirVisualizador(m.arquivoUrl, !minha) });
+  if (m.tipoArquivo === "arquivo" && linkDocOk(m.arquivoUrl)) opcoes.push({ rotulo: "Baixar arquivo", icone: "baixar", acao: () => document.querySelector(`.linha-msg[data-id="${CSS.escape(m.id)}"] .hf-doc`)?._baixar() });
+  if (!m.pendente && podeGuardar(m)) opcoes.push({ rotulo: "Guardar nas Notas", icone: "nota", acao: () => guardarNasNotas(m) });
   if (minha && !m.pendente && podeEditar(m) && podeMexer(m.criadoEm)) opcoes.push({ rotulo: "Editar", icone: "lapis", acao: () => editarMensagem(m) });
   if (m.editadaEm && Array.isArray(m.edicoes) && m.edicoes.length) opcoes.push({ rotulo: "Ver original", icone: "relogio", acao: () => verEdicoesHF({ atual: m.texto || "", editadaEm: m.editadaEm, edicoes: m.edicoes }) });
   if (!m.pendente) opcoes.push({ rotulo: "Apagar", icone: "lixo", perigo: true, acao: () => perguntarApagar(m) });
@@ -3342,6 +3363,28 @@ function montarMenu(menu, opcoes, x, y) {
 }
 
 // Denunciar uma mensagem recebida (a pessoa não é avisada).
+// Guardar nas Notas (22/12/2026): texto, foto, áudio ou arquivo desta conversa viram uma nota só minha, com uma cópia própria (continua
+// lá se a mensagem for apagada).
+const podeGuardar = (m) => !!m.texto || (["imagem", "audio", "arquivo"].includes(m.tipoArquivo) && !ehFigurinha(m) && !!urlSegura(m.arquivoUrl));
+async function guardarNasNotas(m) {
+  try {
+    const url = ["imagem", "audio", "arquivo"].includes(m.tipoArquivo) && !ehFigurinha(m) ? urlSegura(m.arquivoUrl) : "";
+    let arquivo = null;
+    if (url && m.tipoArquivo === "arquivo" && !linkDocOk(url)) throw new Error("Este arquivo não foi conferido e não pode ser guardado.");
+    if (url) {
+      toast("Guardando nas Notas…");
+      const nome = m.tipoArquivo === "arquivo" ? nomeDoc(m) : m.tipoArquivo === "audio" ? "Áudio da conversa" : "Foto da conversa.jpg";
+      let b;
+      if (url.startsWith("data:")) b = dataUrlParaBlob(url);
+      else { const r = await fetch(url.split("#")[0]).catch(() => null); if (!r?.ok) throw new Error(r ? "Este arquivo não está mais disponível." : "Sem conexão para guardar o arquivo. Tente de novo."); b = await r.blob(); }
+      arquivo = new File([b], nome, { type: m.tipoArquivo === "arquivo" ? "" : m.tipoArquivo === "audio" ? (b.type.startsWith("audio/") ? b.type : "audio/webm") : b.type || "image/jpeg" });
+    }
+    const { guardarEmNota } = await import("./notas-anexos.js?v=1");
+    await guardarEmNota(eu.uid, { texto: m.texto ? limparTexto(m.texto) : "", arquivo });
+    const it = $("convNotas"); if (it) it.replaceWith(itemNotas());
+    toast("Guardado nas Notas. Toque para abrir.", () => abrirMinhasNotas());
+  } catch (e) { console.warn(e); toast(e?.message || "Não foi possível guardar agora."); }
+}
 async function denunciarMensagem(m) {
   if (!ativa) return;
   const { abrirDenuncia } = await import("./denuncias.js?v=18");
@@ -3949,6 +3992,7 @@ async function verApagada(m) {
   const url = c.tipoArquivo === "cartao" ? "" : urlSegura(c.arquivoUrl);
   if (url && c.tipoArquivo === "imagem") { const im = document.createElement("img"); im.className = "hf-ma-midia"; im.src = url; im.alt = "Foto apagada"; caixa.appendChild(im); }
   else if (url && c.tipoArquivo === "video") { const v = document.createElement("video"); v.className = "hf-ma-midia"; v.src = url; v.controls = true; v.playsInline = true; caixa.appendChild(v); }
+  else if (url && c.tipoArquivo === "arquivo") caixa.appendChild(cartaoArquivo(c, m.remetenteId === eu.uid));
   else if (url && c.tipoArquivo === "audio") caixa.appendChild(criarAudioMsg({ id: "apagada-" + m.id, ...c }, url));
   const tx = resumoMensagem({ ...c, apagada: null });
   if (tx && !(url && !c.texto)) {
@@ -4041,6 +4085,7 @@ async function abrirAnexar() {
   const [, enviar] = secao("Enviar", "ax-grade");
   op(enviar, "imagem", "Galeria", "#8b5cf6", () => $("inputArquivo").click(), storageFns ? "fotos e vídeos" : "fotos");
   op(enviar, "camera", "Câmera", "#ec4899", () => $("inputCamera").click(), "tirar foto");
+  op(enviar, "nota", "Arquivo", "#0b8fd6", escolherDocumento, TIPOS_TEXTO);
   op(enviar, "local", "Localização", "#22c55e", abrirEnviarLocalizacao, "atual ou em tempo real");
   op(enviar, "casa", "Endereço", "#f59e0b", usarMeuEndereco, "o seu, salvo");
   // Entregas e corridas (entregas.html): enviar algo para esta pessoa (ela acompanha e recebe o PIN) ou pedir um carro.
@@ -4653,6 +4698,21 @@ $("inputArquivo").addEventListener("change", async () => {
   if (!pronto || !conv || ativa?.id !== conv) return; // recusado (já avisou) ou trocou de conversa enquanto a foto era lida
   porAnexo([pronto]);
 });
+// PDF, Word, Excel... Quem ainda não aceitou a solicitação não recebe arquivos (o servidor também recusa).
+function semArquivos(conv = ativa) {
+  const p = conv?.dados?.pedido;
+  return !!conv && (porCriar.has(conv.id) || (!!p && p.status !== "aceito"));
+}
+const AVISO_SEM_ARQUIVOS = "Você poderá enviar arquivos quando a pessoa aceitar a sua solicitação de mensagem.";
+$("inputDocumento").accept = ACEITA_DOCS;
+function escolherDocumento() { if (semArquivos()) { toast(AVISO_SEM_ARQUIVOS); return; } $("inputDocumento").click(); }
+$("inputDocumento").addEventListener("change", async () => {
+  const arquivo = $("inputDocumento").files?.[0], conv = ativa?.id;
+  if (!arquivo) return;
+  const pronto = await conferirAnexo(arquivo);
+  $("inputDocumento").value = "";
+  if (pronto && conv && ativa?.id === conv) porAnexo([pronto]);
+});
 // Confere e copia o arquivo. Devolve { arquivo, tipo } ou null (o motivo já apareceu na tela).
 async function conferirAnexo(arquivo) {
   // No Android a permissão de ler a foto escolhida na galeria pode acabar antes de enviar ("Não foi possível ler a
@@ -4670,7 +4730,11 @@ async function conferirAnexo(arquivo) {
   if (!arquivo.type && ehVideoArq(arquivo)) arquivo = new File([arquivo], arquivo.name || "video.mp4", { type: tipoVideo(arquivo), lastModified: arquivo.lastModified });
   const ehVideo = arquivo.type.startsWith("video/");
   const ehImagem = arquivo.type.startsWith("image/");
-  if (!ehImagem && !ehVideo) { toast("Escolha uma foto ou um vídeo."); return null; }
+  if (!ehImagem && !ehVideo) {
+    const doc = comoDocumento(arquivo), problema = await problemaDoc(doc || arquivo).catch(() => "Não deu para abrir este arquivo. Escolha de novo.");
+    if (problema) { toast(problema); return null; }
+    return { arquivo: doc || arquivo, tipo: "arquivo" };
+  }
   if (ehVideo && !storageFns) { toast("Envio de vídeos estará disponível em breve."); return null; }
   if (arquivo.size > 50 * 1024 * 1024) { toast("O arquivo deve ter até 50 MB."); return null; }
   if (ehImagem && await arquivoPerigoso(arquivo)) { toast(AVISO_ARQUIVO); return null; }
@@ -4679,6 +4743,11 @@ async function conferirAnexo(arquivo) {
 // Põe em cima do campo o que vai junto: um arquivo ou vários (vários só vindos do "Compartilhar" de outro app).
 function porAnexo(lista) {
   removerAnexo();
+  if (semArquivos() && lista.some((x) => x.tipo === "arquivo")) {
+    toast(AVISO_SEM_ARQUIVOS);
+    lista = lista.filter((x) => x.tipo !== "arquivo");
+    if (!lista.length) return;
+  }
   const { arquivo, tipo } = lista[0], n = lista.length;
   anexo = { arquivo, tipo, previa: URL.createObjectURL(arquivo), lista };
   const thumb = $("anexoThumb");
@@ -4689,11 +4758,11 @@ function porAnexo(lista) {
     img.alt = "";
     thumb.appendChild(img);
   } else {
-    thumb.appendChild(icone("imagem", "i"));
+    thumb.appendChild(icone(tipo === "arquivo" ? "nota" : "imagem", "i"));
   }
   const total = lista.reduce((s, x) => s + x.arquivo.size, 0);
-  $("anexoTipo").textContent = n > 1 ? resumoRecebido(lista.map((x) => x.arquivo)) : tipo === "video" ? "Vídeo" : "Foto";
-  $("anexoNome").textContent = `${n > 1 ? "Vão juntos na conversa" : arquivo.name} · ${(total / 1024 / 1024).toFixed(1)} MB`;
+  $("anexoTipo").textContent = n > 1 ? resumoRecebido(lista.map((x) => x.arquivo)) : tipo === "arquivo" ? "Arquivo" : tipo === "video" ? "Vídeo" : "Foto";
+  $("anexoNome").textContent = `${n > 1 ? "Vão juntos na conversa" : arquivo.name} · ${total < 1048576 ? Math.max(1, Math.round(total / 1024)) + " KB" : (total / 1048576).toFixed(1).replace(".", ",") + " MB"}`;
   $("barraAnexo").hidden = false;
   atualizarBotaoEnviar();
   $("texto").focus();
@@ -4907,46 +4976,61 @@ function devolverTexto(conversaId, texto, resposta) {
 // conversa ou voltar para a lista; se não for, "Tentar de novo" sem perder o que a pessoa escolheu ou gravou.
 function enviarMidia(titulo, conversaId, dados, subir, miniatura = "") {
   const id = fb.doc(fb.collection(fb.db, "conversas", conversaId, "mensagens")).id; // o mesmo nas tentativas: nunca duplica
-  let url = "";
+  let url = "", recusado = null;
   enviarEmSegundoPlano(async (andar) => {
+    if (recusado) throw recusado; // o servidor não aceitou este arquivo: repetir só gastaria as tentativas do dia
     try {
       andar(0.15);
       await criarSeNova(conversaId); // a pasta do arquivo só aceita quem já está na conversa
-      url = url || await subir((f) => andar(0.15 + 0.7 * f));
+      if (!url) {
+        const r = await subir((f, texto) => andar(0.15 + 0.7 * f, texto), id);
+        url = r?.url || r;
+        if (r?.nome) dados = { ...dados, nomeArquivo: r.nome }; // o nome limpo que o servidor guardou (as regras comparam)
+      }
       andar(0.9);
       await semPrender(publicarMensagem(conversaId, { ...dados, arquivoUrl: url }, id), 8000);
     } catch (e) {
       console.error("Erro ao enviar:", e);
+      if (e?.definitivo) recusado = e;
       throw e?.message && (!e.code || e.code === "limite-diario") ? e : new Error("Confira a internet e tente de novo.");
     }
   }, { titulo, miniatura, sucesso: "Enviado", noAr: "Já está na conversa", dica: "Pode continuar conversando", falha: "Não foi enviado",
     aoTerminar: () => { if (miniatura) URL.revokeObjectURL(miniatura); } });
 }
-const subirAnexo = (conversaId, arquivo, tipo, aoAndar) => (tipo === "video"
+// id = o da mensagem (o servidor guarda o arquivo examinado com ele).
+const subirAnexo = (conversaId, arquivo, tipo, aoAndar, id) => (tipo === "arquivo" ? enviarArquivo(arquivo, { id, destino: "chat", conversaId }, aoAndar) : tipo === "video"
   ? subirVideo(storageFns, `mensagens/${conversaId}/${eu.uid}/${Date.now()}`, arquivo, aoAndar).catch((e) => { throw new Error(erroVideo(e)); })
   : prepararImagem(arquivo, conversaId));
 function enviarAnexo(conversaId, dados, lista) {
   const nome = (a) => a.name.slice(0, 120);
   if (lista.length === 1) {
-    const { arquivo, tipo } = lista[0], video = tipo === "video";
-    enviarMidia(video ? "Enviando vídeo" : "Enviando foto", conversaId, { ...dados, tipoArquivo: tipo, nomeArquivo: nome(arquivo) },
-      (aoAndar) => subirAnexo(conversaId, arquivo, tipo, aoAndar), video ? "" : URL.createObjectURL(arquivo));
+    const { arquivo, tipo } = lista[0], foto = tipo === "imagem";
+    enviarMidia(tipo === "arquivo" ? "Enviando arquivo" : foto ? "Enviando foto" : "Enviando vídeo", conversaId, { ...dados, tipoArquivo: tipo, nomeArquivo: nome(arquivo) },
+      (aoAndar, id) => subirAnexo(conversaId, arquivo, tipo, aoAndar, id), foto ? URL.createObjectURL(arquivo) : "");
     return;
   }
   // Vários: uma barrinha só, um depois do outro (chegam na ordem). O texto e a resposta vão com o primeiro. "Tentar de novo"
   // continua do que faltou, sem repetir os que já foram.
   const ids = lista.map(() => fb.doc(fb.collection(fb.db, "conversas", conversaId, "mensagens")).id), urls = [], n = lista.length;
-  let feitos = 0;
+  let feitos = 0, pulados = 0, recusado = null;
   const foto = lista.find((x) => x.tipo === "imagem"), miniatura = foto ? URL.createObjectURL(foto.arquivo) : "";
   enviarEmSegundoPlano(async (andar) => {
+    if (recusado) throw recusado;
     try {
       await criarSeNova(conversaId);
       while (feitos < n) {
         const i = feitos, { arquivo, tipo } = lista[i], andou = (f) => andar((i + f) / n, `${i + 1} de ${n}`);
         andou(0.05);
-        urls[i] ||= await subirAnexo(conversaId, arquivo, tipo, (f) => andou(0.05 + 0.85 * f));
-        const d = i ? { remetenteId: dados.remetenteId, texto: "", criadoEm: fb.serverTimestamp() } : dados;
-        await semPrender(publicarMensagem(conversaId, { ...d, tipoArquivo: tipo, nomeArquivo: nome(arquivo), arquivoUrl: urls[i] }, ids[i]), 8000);
+        try { urls[i] ||= await subirAnexo(conversaId, arquivo, tipo, (f) => andou(0.05 + 0.85 * f), ids[i]); }
+        catch (e) {
+          // Um arquivo recusado não segura os outros.
+          if (!e.definitivo) throw e;
+          feitos++; pulados++; toast(`${nome(arquivo)}: ${e.message}`);
+          if (pulados === n) { recusado = e; throw e; }
+          continue;
+        }
+        const d = i > pulados ? { remetenteId: dados.remetenteId, texto: "", criadoEm: fb.serverTimestamp() } : dados;
+        await semPrender(publicarMensagem(conversaId, { ...d, tipoArquivo: tipo, nomeArquivo: urls[i].nome || nome(arquivo), arquivoUrl: urls[i].url || urls[i] }, ids[i]), 8000);
         feitos++;
       }
     } catch (e) {
@@ -6550,7 +6634,7 @@ function resumoNotas() {
   const tarefas = vivas.reduce((t, n) => t + (String(n.texto || "").match(/^\s*\[ \]/gm) || []).length, 0);
   const dH = new Date(), hoje = `${dH.getFullYear()}-${String(dH.getMonth() + 1).padStart(2, "0")}-${String(dH.getDate()).padStart(2, "0")}`; // dia daqui: pela hora mundial, depois das 21 h já era "amanhã"
   const atrasadas = vivas.filter((n) => n.prazo && n.prazo < hoje && /\[ \]/.test(n.texto || "")).length;
-  const linha = ult ? (String(ult.titulo || "").trim() || String(ult.texto || "").split("\n").map((l) => l.replace(/^\s*(\[[ xX]\]|[•*-]|#+)\s*/, "").trim()).find(Boolean) || "Nota sem título") : "";
+  const linha = ult ? (String(ult.titulo || "").trim() || String(ult.texto || "").split("\n").map((l) => l.replace(/^\s*(\[[ xX]\]|[•*-]|#+)\s*/, "").trim()).find(Boolean) || (ult.anexos?.length > 1 ? `${ult.anexos.length} anexos` : ult.anexos?.length ? { imagem: "Foto", audio: "Áudio" }[ult.anexos[0].tipo] || ult.anexos[0].nome : "") || String(ult.comentarios?.[0]?.t || "").slice(0, 80) || "Nota sem título") : "";
   return { n: vivas.length, ult, tarefas, atrasadas, linha };
 }
 function itemNotas() {

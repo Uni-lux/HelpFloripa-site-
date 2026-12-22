@@ -826,11 +826,20 @@ export const horaCertaAgora = onRequest({ region: REGIAO }, async (req, res) => 
 // =====================================================
 import { onObjectFinalized } from "firebase-functions/v2/storage";
 import { conferirArquivo } from "./conferir-arquivo.js";
-export const conferirArquivoEnviado = onObjectFinalized({ bucket: "helpfloripa-61e0d.firebasestorage.app", region: "us-east1", memory: "256MiB", maxInstances: 20, concurrency: 40 }, async (ev) => {
+export const conferirArquivoEnviado = onObjectFinalized({ bucket: "helpfloripa-61e0d.firebasestorage.app", region: "us-east1", memory: "1GiB", maxInstances: 20, concurrency: 4 }, async (ev) => {
   try {
     const r = await conferirArquivo({ db, bucket: getStorage().bucket(ev.data.bucket), objeto: ev.data, FieldValue, logger });
     if (EMULADOR) logger.info("conferirArquivoEnviado", ev.data.name, r);
   } catch (e) { logger.error("conferirArquivoEnviado", ev.data?.name, e?.message || e); }
+});
+
+// Arquivos das conversas e das Notas (22/12/2026): examina antes de existir um link (functions/arquivos.js). Um por vez em cada
+// cópia (abrir um documento de 20 MB ocupa bastante memória).
+import { acaoArquivos } from "./arquivos.js";
+export const arquivos = chamavel("arquivos", { region: REGIAO, memory: "1GiB", timeoutSeconds: 120, maxInstances: 10, concurrency: 1 }, async (req) => {
+  const ctx = { db, bucket: getStorage().bucket("helpfloripa-61e0d.firebasestorage.app"), base: "https://firebasestorage.googleapis.com", logger };
+  try { return await acaoArquivos(ctx, req.auth, req.data); }
+  catch (e) { if (e instanceof HttpsError) throw e; logger.error("arquivos", req.data?.acao, e?.message || e); throw new HttpsError("unavailable", "Não foi possível agora. Tente de novo."); }
 });
 
 // =====================================================

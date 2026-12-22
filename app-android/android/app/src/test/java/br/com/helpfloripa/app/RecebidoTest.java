@@ -22,12 +22,20 @@ public class RecebidoTest {
         assertFalse(Recebido.aceita("content", "BR.com.helpfloripa.app.fileprovider", P));
     }
 
-    @Test public void soFotoEVideo() {
+    @Test public void soFotoVideoEDocumento() {
         assertEquals(1, Recebido.tipo("image/jpeg"));
         assertEquals(1, Recebido.tipo("IMAGE/HEIC"));
         assertEquals(2, Recebido.tipo("video/mp4"));
         assertEquals(0, Recebido.tipo("image/svg+xml"));
-        assertEquals(0, Recebido.tipo("application/pdf"));
+        assertEquals(3, Recebido.tipo("application/pdf"));
+        assertEquals(3, Recebido.tipo("application/vnd.openxmlformats-officedocument.wordprocessingml.document"));
+        for (String m : new String[] { "application/vnd.android.package-archive", "application/zip", "text/html", "application/msword", "application/vnd.ms-excel.sheet.macroEnabled.12", "application/x-msdownload" })
+            assertEquals(m, 0, Recebido.tipo(m));
+        assertEquals("a.pdf", Recebido.nomeDoc("a.pdf", "application/pdf"));
+        assertEquals("a.exe.pdf", Recebido.nomeDoc("a.exe", "application/pdf"));
+        assertEquals("arquivo.docx", Recebido.nomeDoc("", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"));
+        assertEquals("application/pdf", Recebido.pelaExtensao("X.PDF"));
+        assertEquals(null, Recebido.pelaExtensao("x.apk"));
         assertEquals(0, Recebido.tipo(null));
         assertTrue(Recebido.fotoComum("image/PNG"));
         assertFalse(Recebido.fotoComum("image/heic"));

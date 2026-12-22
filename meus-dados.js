@@ -169,7 +169,7 @@ export function relatorioHTML({ dados, nomes }, uid) {
     else if (m.tipoArquivo === "video" && midia(url)) partes.push(`<video controls src="${esc(url)}"></video>`);
     else if (m.tipoArquivo === "cartao") partes.push(`<span class="etq">${esc(m.cartao?.tipo === "flash" ? "Flash" : m.cartao?.tipo === "publicacao" ? "Publicação enviada" : m.cartao?.titulo || "Cartão")}</span>`);
     else if (m.tipoArquivo === "avaliacao") partes.push(`<span class="etq">Pedido de avaliação</span>`);
-    else if (m.tipoArquivo && !partes.length) partes.push(`<span class="etq">Anexo (${esc(m.tipoArquivo)})</span>`);
+    else if (m.tipoArquivo && !partes.length) partes.push(`<span class="etq">${m.tipoArquivo === "arquivo" ? `Arquivo: ${esc(m.nomeArquivo || "")}` : `Anexo (${esc(m.tipoArquivo)})`}</span>`);
     if (m.editadaEm) partes.push(`<small class="cinza">editada</small>`);
     return partes.join("") || `<i class="cinza">(sem texto)</i>`;
   }

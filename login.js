@@ -1,7 +1,7 @@
 // =====================================================
 // Entrar (login.html)
 // =====================================================
-import { $, destinoSeguro, mensagemErro, aviso, firebasePronto } from "./acesso.js?v=9";
+import { $, destinoSeguro, mensagemErro, aviso, firebasePronto } from "./acesso.js?v=10";
 import { chamarFuncao } from "./funcoes.js?v=9";
 
 // O campo aceita e-mail, @usuário ou celular. Com "@" no meio e ponto depois = e-mail (entra direto no Firebase);
