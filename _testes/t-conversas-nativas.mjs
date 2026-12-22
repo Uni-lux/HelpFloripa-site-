@@ -67,6 +67,14 @@ ok((await p.evaluate(() => window.__nat.abrir[1])).volta === true, "(como 'volta
 await p.evaluate(() => window.__natAvisar("fechou"));
 ok(await esperar(() => p.evaluate(() => window.__hfShell.atual === "diario")), "fechar a lista nativa devolve a aba de antes (Diário)");
 
+// A lista nativa não conseguiu ler as conversas ("falhou"): a aba do site abre.
+await p.evaluate(() => window.__hfShell.ir("perfil"));
+await p.evaluate(() => window.__hfShell.ir("mensagens"));
+await esperar(() => p.evaluate(() => window.__nat.abrir.length >= 3));
+await p.evaluate(() => window.__natAvisar("falhou"));
+ok(await esperar(() => p.evaluate(() => window.__hfShell.atual === "mensagens")), "lista nativa sem dados (falhou): abre a aba do site");
+await p.evaluate(() => window.__hfShell.ir("diario"));
+
 // Tocar em Mensagens vindo de outra aba também abre a lista nativa.
 await p.evaluate(() => window.__hfShell.ir("perfil"));
 const n0 = await p.evaluate(() => window.__nat.abrir.length);

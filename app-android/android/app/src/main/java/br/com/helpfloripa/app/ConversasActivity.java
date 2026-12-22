@@ -184,7 +184,12 @@ public class ConversasActivity extends Activity {
     private void ouvir() {
         Query q = db.collection("conversas").whereArrayContains("participantes", uid).limit(300);
         regConversas = q.addSnapshotListener(MetadataChanges.INCLUDE, (snap, erro) -> {
-            if (erro != null) { deuErro = true; if (!carregou) pintar(); return; }
+            if (erro != null) {
+                deuErro = true;
+                // Nada para mostrar (ex.: o banco recusou o app, sem internet na 1ª vez): a lista do site abre no lugar.
+                if (todas.isEmpty()) { fechouPorConversa = true; ConversasNativasPlugin.avisar("falhou"); finish(); return; }
+                pintar(); return;
+            }
             if (snap == null) return;
             // Só a conexão mudou (sem documento novo): nada a fazer, menos sair do "carregando".
             if (carregou && snap.getDocumentChanges(MetadataChanges.INCLUDE).isEmpty()) return;

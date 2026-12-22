@@ -445,6 +445,8 @@ try {
     abaAntesNativa = null;
     if (antes && antes !== "mensagens" && atual === "mensagens") ir(antes);
   });
+  // A lista nativa não conseguiu ler as conversas: abre a do site.
+  pluginConversas()?.addListener?.("falhou", () => { abaAntesNativa = null; if (atual !== "mensagens") ir("mensagens"); });
 } catch {}
 // Deixa o Firebase do app pronto um pouco depois de a rede abrir (o 1º toque no Mensagens já abre a lista nativa).
 if (pluginConversas() && MENSAGENS_NATIVAS) conteudo.then(() => setTimeout(() => { try { janelaComConta()?.__hfNativaPronta?.().catch?.(() => {}); } catch {} }, 3000));
