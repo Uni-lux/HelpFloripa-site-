@@ -4232,6 +4232,12 @@ chat da equipe).
   lista (fechar ela volta para a nativa). `novaDaNativa`/`aberturas`/`ultimaPedida` em mensagens-app.js (MutationObserver no
   `#painelNova`; iniciarConversaCom fecha o painel e chama abrirConversa na mesma hora). `t-conversas-nativas` 27.
   `t-mensagens-whats` ("avião de papel") e `t-solicitacoes` (3) falham igual no código de antes (testes velhos).
+- **8ª varredura da lista nativa (22/12/2026, PR depois do #336, sem regra nova; site + APK novo):** com uma conversa já aberta no
+  quadro (ex.: atalho "Mensagens" do ícone), a escolhida na lista só abria depois de 8 s e recarregando: `emCasa("mensagens")`
+  é false com `?conversa=` → `noMensagens()` e `ir(k, { manter })` em rede-app.js. A nova toma o lugar da anterior no histórico
+  (voltar = lista, não a conversa de antes); `reabrirListaNativa` desiste se outra conversa abriu enquanto conferia a conta
+  (`aberturas`); ConversasActivity religa a escuta 10 s depois de um erro (o Firestore encerra a escuta no erro).
+  `t-conversas-nativas` 31 (usa firebase-admin para criar a 2ª conversa).
 **PARA O PRÓXIMO CHAT (20/12/2026, fim do chat):** PR #315 (teclado, "lida" verde, gravação de áudio) mesclado; PR #316
 (login "Help Floripa" + links para os atalhos do Google) aberto. **Próximo (uma coisa de cada vez, pedido dele): aba Chamadas**
 (mensagens-app.js). Causas: `renderizarChamadas` grava `gravarCfgCham({ visto: Date.now() })` a CADA desenho (tocar em

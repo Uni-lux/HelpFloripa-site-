@@ -2078,8 +2078,10 @@ function temaEscuro() {
 async function reabrirListaNativa() {
   const P = pluginConversasNativas();
   if (!P || !eu?.uid || document.hidden || window.__hfGavetaAberta === false) return;
+  const antes = aberturas;
   const ok = await Promise.race([window.__hfNativaPronta?.().catch(() => false), new Promise((r) => setTimeout(() => r(false), 2500))]);
-  if (!ok) return;
+  // Enquanto conferia, a pessoa abriu outra conversa ou trocou de aba: a lista não aparece por cima.
+  if (!ok || aberturas !== antes || document.hidden || window.__hfGavetaAberta === false) return;
   const op = { uid: eu.uid, escuro: temaEscuro(), volta: true };
   if (temNegocio != null) op.temNegocio = temNegocio;
   P.abrir(op).catch(() => {});
@@ -2089,9 +2091,12 @@ function ligarListaNativa() {
     if (!o || typeof o !== "object") return false;
     if (o.conversa) {
       if (!ID_CONVERSA.test(String(o.conversa))) return false;
-      if (minhasNotasAbertas()) fecharMinhasNotas({ historico: false });
+      const notas = minhasNotasAbertas();
+      if (notas) fecharMinhasNotas({ historico: false });
       daNativa = String(o.conversa);
-      abrirConversa(daNativa);
+      // Com outra conversa (ou as Notas) ainda aberta, a escolhida toma o lugar dela no histórico (o voltar vai para a lista, não para a
+      // conversa de antes).
+      abrirConversa(daNativa, { historico: !ativa && !notas });
       return true;
     }
     if (o.acao === "nova") { novaDaNativa = true; aberturasAntes = aberturas; abrirPainel("painelNova"); return true; }
