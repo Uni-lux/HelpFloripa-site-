@@ -4420,6 +4420,13 @@ chat da equipe).
   por vez (as outras entram ao rolar), número de não lidas só das 40 mais recentes, redesenho juntado (`pedirLista`). Na rede o Mensagens carrega logo depois do
   Diário (antes vinha a Comunidade). Também: "Nenhuma conversa ainda" aparecia antes de o servidor responder em aparelho sem cópia; Chamadas sem resposta
   diz "Não deu para carregar". Teste `t-abrir-rapido.mjs`. Emulador muito usado fica lento e dá falha falsa (t-chat-bugs3 8): reiniciar.
+- **Varredura das regras, item 1 (22/12/2026, PR depois do #356, MUDA REGRAS — não publicadas; 9 partes, 1296 testes):** pedido dele: "um de cada,
+  com análise bem detalhada" → um item por PR, na ordem de `_regras/REGRAS-PENDENTES.md` (8 itens provados no emulador; **não escrever os furos abertos em
+  arquivo do repositório, que é público**). Conversa: resumo, `atualizadoEm`, `contexto`, `mensagemFixada` e `falaram` só por quem pode mandar mensagem agora
+  (`podeEscrever`: e-mail, sem sanção, solicitação aceita ou pendente sua); hora sempre a do servidor; conversa nova nasce com resumo vazio; marcas só
+  data/sim-não/nada (`minhaMarca`); fixada tem que existir e bater com o texto (`fixadaOk`); editar e reagir não valem com bloqueio ou suspensão.
+  **Atenção: a versão minificada gasta MAIS expressões que o `firestore.rules`**: passou no arquivo e estourou 1.000 na publicada. Rodar SEMPRE o testes-regras nas
+  duas (`node testes-regras.mjs ../_regras/firestore-publicar.rules`) e passar `mudou()` pronto por parâmetro (`conversaMudaOk(m, d, a)`).
 - **ONDE PARAMOS (22/12/2026, leia primeiro):** PRs até o #355 e o #354 mesclados; o seguinte (varredura: segurança sem internet: Help e consulta de IMEI/placa) espera ele mesclar. O APK da
   15ª varredura (a ponte site–app) ainda não tem resultado de teste no celular. **Próximos itens nativos, um PR cada e varredura depois:** receber "Compartilhar" de outros apps (fotos/links → Diário ou
   Mensagens). **Depende dele:** segredos do TURN (`TURN_LIGADO`), registrar o app

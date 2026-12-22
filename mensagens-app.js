@@ -3896,7 +3896,7 @@ async function editarMensagem(m) {
     console.error(e);
     toast(e?.code !== "permission-denied" ? "Não foi possível editar a mensagem."
       : !podeMexer(atual.criadoEm) ? "Passaram 10 minutos do envio: a mensagem não pode mais ser editada."
-      : "Editar mensagens começa a funcionar quando as regras novas forem publicadas.");
+      : "Você não pode mais escrever nesta conversa, então a mensagem não foi editada.");
   }
 }
 

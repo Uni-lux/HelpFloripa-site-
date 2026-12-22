@@ -2244,6 +2244,66 @@ if (!SEM_DESAP) {
   await t("salão: dono apaga", () => assertSucceeds(deleteDoc(doc(ctx("slo"), "momentos", "m4"))));
 }
 
+// ===================== Varredura de 22/12/2026, item 1: recado pela conversa sem poder mandar mensagem =====================
+{
+  const S = serverTimestamp, agora = Timestamp.now(), futuro = Timestamp.fromMillis(Date.now() + 365 * 864e5);
+  const longo = "🙂 texto comprido ".repeat(30);
+  const conv = (outro, pedido) => ({ participantes: [outro, "vvit"].sort(), ultimaMensagem: "oi", ultimaMensagemRemetenteId: outro, atualizadoEm: agora, ...(pedido ? { pedido } : {}) });
+  await semRegras(async (db) => {
+    await setDoc(doc(db, "conversas/vrec_vvit"), conv("vrec", { de: "vrec", status: "recusado", em: agora }));
+    await setDoc(doc(db, "conversas/vpen_vvit"), conv("vpen", { de: "vpen", status: "pendente", em: agora }));
+    await setDoc(doc(db, "conversas/vace_vvit"), conv("vace", { de: "vace", status: "aceito", em: agora }));
+    await setDoc(doc(db, "conversas/vban_vvit"), conv("vban"));
+    await setDoc(doc(db, "conversas/vami_vvit"), conv("vami"));
+    await setDoc(doc(db, "conversas/vblo_vvit"), conv("vblo"));
+    await setDoc(doc(db, "sancoes/vban"), { tipo: "banimento" });
+    await setDoc(doc(db, "bloqueios/vvit_vblo"), { bloqueadorId: "vvit", bloqueadoId: "vblo" });
+    for (const u of ["vrec", "vban", "vblo", "vami", "vpen"]) await setDoc(doc(db, `conversas/${u}_vvit/mensagens/m1`), { remetenteId: u, texto: "oi", criadoEm: agora });
+    await setDoc(doc(db, "conversas/vami_vvit/mensagens/foto"), { remetenteId: "vvit", texto: "", tipoArquivo: "imagem", criadoEm: agora });
+    await setDoc(doc(db, "conversas/vami_vvit/mensagens/longa"), { remetenteId: "vami", texto: longo, criadoEm: agora });
+  });
+  const muda = (u, d) => updateDoc(doc(ctx(u), `conversas/${u}_vvit`), d);
+  const resumo = (u) => ({ ultimaMensagem: "recado", ultimaMensagemRemetenteId: u, atualizadoEm: S(), [`falaram.${u}`]: true, [`digitando.${u}`]: null, [`lidoEm.${u}`]: S() });
+  const fixa = (u, id, texto) => ({ mensagemFixada: { id, texto, por: u, em: S() } });
+  await t("recado: solicitação recusada não escreve no resumo", () => assertFails(muda("vrec", resumo("vrec"))));
+  await t("recado: solicitação recusada não fixa mensagem", () => assertFails(muda("vrec", fixa("vrec", "m1", "oi"))));
+  await t("recado: solicitação recusada não muda o assunto", () => assertFails(muda("vrec", { contexto: { tipo: "servicos", titulo: "recado" } })));
+  await t("recado: solicitação recusada não se marca como 'já escreveu'", () => assertFails(muda("vrec", { "falaram.vrec": true })));
+  await t("recado: solicitação recusada não edita a mensagem antiga", () => assertFails(updateDoc(doc(ctx("vrec"), "conversas/vrec_vvit/mensagens/m1"), { texto: "recado", editadaEm: S(), edicoes: [{ texto: "oi", em: agora }] })));
+  await t("recado: banido não escreve no resumo", () => assertFails(muda("vban", resumo("vban"))));
+  await t("recado: banido não edita a mensagem antiga", () => assertFails(updateDoc(doc(ctx("vban"), "conversas/vban_vvit/mensagens/m1"), { texto: "recado", editadaEm: S(), edicoes: [{ texto: "oi", em: agora }] })));
+  await t("recado: bloqueado não edita a mensagem antiga", () => assertFails(updateDoc(doc(ctx("vblo"), "conversas/vblo_vvit/mensagens/m1"), { texto: "recado", editadaEm: S(), edicoes: [{ texto: "oi", em: agora }] })));
+  await t("recado: bloqueado não reage", () => assertFails(updateDoc(doc(ctx("vblo"), "conversas/vblo_vvit/mensagens/m1"), { "reacoes.vblo": "🔥" })));
+  await t("recado: quem recebeu a solicitação não escreve antes de aceitar", () => assertFails(updateDoc(doc(ctx("vvit"), "conversas/vpen_vvit"), resumo("vvit"))));
+  await t("resumo: hora no futuro é recusada", () => assertFails(muda("vami", { ...resumo("vami"), atualizadoEm: futuro })));
+  await t("resumo: hora no futuro sozinha também", () => assertFails(muda("vami", { atualizadoEm: futuro })));
+  await t("marcas: texto no lugar da data é recusado", () => assertFails(muda("vami", { "digitando.vami": "x".repeat(5000) })));
+  await t("marcas: ouvidos com texto livre é recusado", () => assertFails(muda("vami", { "ouvidos.vami": ["x".repeat(5000)] })));
+  await t("fixada: mensagem que não existe é recusada", () => assertFails(muda("vami", fixa("vami", "nada", "oi"))));
+  await t("fixada: texto diferente do da mensagem é recusado", () => assertFails(muda("vami", fixa("vami", "m1", "eu te devo R$ 500"))));
+  await t("nova conversa: com recado no resumo é recusada", () => assertFails(setDoc(doc(ctx("vami"), "conversas/vami_vxyz"), { participantes: ["vami", "vxyz"], ultimaMensagem: "recado", atualizadoEm: S(), pedido: { de: "vami", status: "pendente", em: S() } })));
+  await t("nova conversa: com hora no futuro é recusada", () => assertFails(setDoc(doc(ctx("vami"), "conversas/vami_vxyz"), { participantes: ["vami", "vxyz"], ultimaMensagem: "", atualizadoEm: futuro, pedido: { de: "vami", status: "pendente", em: S() } })));
+  // o que continua valendo
+  await t("nova conversa: como o site cria", () => assertSucceeds(setDoc(doc(ctx("vami"), "conversas/vami_vxyz"), { participantes: ["vami", "vxyz"], ultimaMensagem: "", atualizadoEm: S(), pedido: { de: "vami", status: "pendente", em: S() } }, { merge: true })));
+  await t("resumo: conversa normal, como o site grava", () => assertSucceeds(muda("vami", { ...resumo("vami"), contexto: { tipo: "servicos", titulo: "Pintura" } })));
+  await t("resumo: TUDO junto cabe no limite de 1.000 expressões", () => assertSucceeds(muda("vami", { ...resumo("vami"), ultimaMensagem: "x".repeat(200), contexto: { tipo: "automotivo", titulo: "y".repeat(120) }, ...fixa("vami", "longa", longo.slice(0, 200)),
+    "vistoEm.vami": S(), "entregueEm.vami": S(), "ouvidos.vami": Array.from({ length: 50 }, (_, i) => "abcdefghij0123456789" + (i % 10)), "arquivadaPara.vami": S(), "ocultaPara.vami": S(), "fixadaPara.vami": true, "silenciadaPara.vami": true })));
+  await t("resumo: quem pediu escreve enquanto está pendente", () => assertSucceeds(muda("vpen", resumo("vpen"))));
+  await t("resumo: solicitação aceita, os dois escrevem", async () => { await assertSucceeds(muda("vace", resumo("vace"))); await assertSucceeds(updateDoc(doc(ctx("vvit"), "conversas/vace_vvit"), resumo("vvit"))); });
+  await t("resumo: texto editado, sem mudar a hora", () => assertSucceeds(muda("vami", { ultimaMensagem: "corrigido" })));
+  await t("resumo: suspenso ainda limpa depois de apagar", () => assertSucceeds(muda("vban", { ultimaMensagem: "Mensagem apagada", mensagemFixada: null })));
+  await t("recusado ainda oculta, arquiva e marca lido só para ele", () => assertSucceeds(muda("vrec", { "ocultaPara.vrec": S(), "arquivadaPara.vrec": null, "vistoEm.vrec": S(), "silenciadaPara.vrec": true })));
+  await t("fixada: texto da mensagem", () => assertSucceeds(muda("vami", fixa("vami", "m1", "oi"))));
+  await t("fixada: foto da outra pessoa ('Foto')", () => assertSucceeds(muda("vami", fixa("vami", "foto", "Foto"))));
+  await t("fixada: mensagem comprida com emoji (corte do site)", () => assertSucceeds(muda("vami", fixa("vami", "longa", longo.slice(0, 200)))));
+  await t("fixada: tirar", () => assertSucceeds(muda("vami", { mensagemFixada: null })));
+  await t("mensagem: editar e reagir continuam na conversa normal", async () => {
+    await assertSucceeds(updateDoc(doc(ctx("vami"), "conversas/vami_vvit/mensagens/m1"), { texto: "olá", editadaEm: S(), edicoes: [{ texto: "oi", em: agora }] }));
+    await assertSucceeds(updateDoc(doc(ctx("vvit"), "conversas/vami_vvit/mensagens/m1"), { "reacoes.vvit": "🔥" }));
+  });
+  await t("solicitação: recusar e aceitar continuam", () => assertSucceeds(updateDoc(doc(ctx("vvit"), "conversas/vpen_vvit"), { "pedido.status": "recusado", "pedido.decididoEm": S(), "ocultaPara.vvit": S() })));
+}
+
 // ---------- resultado ----------
 for (const r of resultados) console.log(r[0] === "ok" ? "  ✔" : "  ✘", r[1], r[2] ? "→ " + r[2] : "");
 console.log(`\n${ok} passaram, ${falhou} falharam${guardados ? `, ${guardados} guardados para a próxima atualização` : ""} (${arquivo})`);
