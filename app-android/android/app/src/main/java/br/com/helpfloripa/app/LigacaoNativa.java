@@ -420,7 +420,8 @@ public final class LigacaoNativa {
                 fase = Fase.CONECTADA; aviso = "";
                 tocarChamando(false);
                 enviarEstado(); proximidade();
-                LigacaoServico.ligar(ctx, nome, foto, video, inicio, "");
+                // Câmera ligada antes de conectar (ligação de voz): o serviço já vai com o tipo câmera (a janelinha precisa).
+                LigacaoServico.ligar(ctx, nome, foto, video || temVideoLocal(), inicio, "");
                 Telefonia.ativa(id);
             }
             avisar();
@@ -569,7 +570,7 @@ public final class LigacaoNativa {
             // Câmera ligada sem fone: vai para o alto-falante (ninguém fala com o celular no ouvido olhando a tela).
             if ("fone".equals(saida)) alto = true;
             rotaDoSom();
-            if (fase == Fase.CONECTADA) LigacaoServico.ligar(ctx, nome, foto, true, inicio, "");
+            LigacaoServico.ligar(ctx, nome, foto, true, inicio, fase == Fase.CONECTADA ? "" : quemLiga && fase == Fase.CHAMANDO ? "Chamando…" : "Conectando…");
             enviarEstado(); proximidade(); avisar();
             return 0;
         }

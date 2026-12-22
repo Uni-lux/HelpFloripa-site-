@@ -4156,6 +4156,8 @@ chat da equipe).
   alto-falante se estava no telefone do ouvido e atualiza o serviço "Em ligação" com o tipo câmera. EmLigacaoActivity: botão
   Câmera em toda ligação (Virar aparece com ela ligada), pede a permissão da câmera na hora; janelinha e aviso da janelinha
   valem com vídeo de qualquer lado (`comVideo()`). Ligação de voz com alguém num site antigo sem o lugar do vídeo: avisa.
+  Varredura: câmera ligada antes de conectar = o serviço "Em ligação" já sobe com o tipo câmera (senão a janelinha perdia a
+  câmera no fundo).
   Falta dos nativos: TURN (segredos CF_TURN_* do Cloudflare) e App Check com Play Integrity.
 **PARA O PRÓXIMO CHAT (20/12/2026, fim do chat):** PR #315 (teclado, "lida" verde, gravação de áudio) mesclado; PR #316
 (login "Help Floripa" + links para os atalhos do Google) aberto. **Próximo (uma coisa de cada vez, pedido dele): aba Chamadas**
