@@ -1,5 +1,9 @@
 # Regras do Firestore — publicação
 
+> **Para publicar (22/12/2026, varredura das regras, item 1: conversa do chat, e a solicitação recusada que pode ser aceita depois, #358; 9 partes, 1299 testes).** Só regras, sem função
+> nem índice. No Cloud Shell, depois de mesclar o PR: `cd ~/hf && git fetch origin && git reset --hard origin/main`, e então
+> `npx firebase-tools@latest deploy --only firestore:rules --project helpfloripa-61e0d`.
+
 > **Versão de 13/12/2026 (tarde) — votos das enquetes dos comentários e arquivos do Storage (9 partes, 104.004 de texto,
 > 1252 testes).** Quem votou em quê numa enquete de comentário passa a ser lido só por quem votou, pelo autor do comentário
 > e pela moderação; as porcentagens vêm de `comentario_contas/{comentario}`, somada pelo gatilho

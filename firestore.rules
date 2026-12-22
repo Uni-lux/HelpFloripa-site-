@@ -983,11 +983,65 @@ service cloud.firestore {
 
     match /conversas/{conversaId} {
 
+      // As funções daqui recebem prontos o que mudou (m), o documento novo (d) e o de antes (a): recalcular a diferença em
+      // cada linha estourava o limite de 1.000 expressões na versão publicada (22/12/2026).
       // Cada pessoa só mexe na própria marca de leitura / "digitando".
-      function soMinhaChave(campo) {
-        return !mudou().hasAny([campo])
-            || (request.resource.data[campo] is map
-                && request.resource.data[campo].diff(resource.data.get(campo, {})).affectedKeys().hasOnly([request.auth.uid]));
+      function soMinhaChave(m, d, a, campo) {
+        return !(campo in m)
+            || (d[campo] is map && d[campo].diff(a.get(campo, {})).affectedKeys().hasOnly([request.auth.uid]));
+      }
+      // Marcas que são só uma data, sim/não ou nada (antes aceitavam qualquer coisa: um texto gigante enchia o documento da
+      // conversa, que tem limite de 1 MB, e travava o chat dos dois).
+      function minhaMarca(m, d, a, campo) {
+        return !(campo in m) || (soMinhaChave(m, d, a, campo) && marcaSimples(d[campo].get(request.auth.uid, null)));
+      }
+      function marcaSimples(v) { return v == null || v is timestamp || v is bool; }
+      // O que a outra pessoa VÊ na conversa (resumo, hora, assunto, mensagem fixada, "já escreveu"): só quem pode mandar
+      // mensagem agora (22/12/2026). Antes, quem teve a solicitação recusada, ou foi suspenso ou banido, não mandava
+      // mensagem mas deixava recado por aqui.
+      function podeEscrever(pd) {
+        return emailOk() && (pd == null || pd.status == 'aceito' || (pd.status == 'pendente' && pd.de == request.auth.uid));
+      }
+      // Depois de apagar uma mensagem, qualquer um limpa o resumo e a fixada.
+      function soLimpou(m, d) {
+        return m.hasOnly(['ultimaMensagem', 'mensagemFixada'])
+            && (!('ultimaMensagem' in m) || d.ultimaMensagem == 'Mensagem apagada')
+            && (!('mensagemFixada' in m) || d.mensagemFixada == null);
+      }
+      // Fixada: uma mensagem que existe nesta conversa, com o texto dela (foto, áudio e cartão não têm texto: o site
+      // escreve "Foto", "Pix: R$ 50"...). Compara as 100 primeiras letras.
+      function fixadaOk(f) {
+        let t = get(/databases/$(database)/documents/conversas/$(conversaId)/mensagens/$(f.id)).data.get('texto', '');
+        return f.keys().hasOnly(['id', 'texto', 'por', 'em'])
+            && f.por == request.auth.uid
+            && valorTextoAte(f.get('texto', ''), 200)
+            && (t == '' || (t.size() <= 100 ? f.texto == t : f.texto[0:100] == t[0:100]));
+      }
+      function conversaMudaOk(m, d, a) {
+        return d.participantes == a.participantes
+            && m.hasOnly(['ultimaMensagem', 'ultimaMensagemRemetenteId', 'atualizadoEm', 'lidoEm', 'vistoEm', 'digitando', 'contexto', 'arquivadaPara', 'ocultaPara', 'falaram', 'fixadaPara', 'silenciadaPara', 'mensagemFixada', 'pedido', 'entregueEm', 'ouvidos'])
+            && (!('pedido' in m) || pedidoMudaOk())
+            && (!m.hasAny(['ultimaMensagem', 'ultimaMensagemRemetenteId', 'atualizadoEm', 'contexto', 'mensagemFixada', 'falaram'])
+                || soLimpou(m, d) || podeEscrever(a.get('pedido', null)))
+            // hora do servidor (no futuro, a conversa ficava para sempre no alto da lista e como não lida)
+            && (!('atualizadoEm' in m) || d.atualizadoEm == request.time)
+            // o resumo da última mensagem só pode ser escrito por quem mandou
+            && (!m.hasAny(['ultimaMensagem', 'ultimaMensagemRemetenteId'])
+                || (d.get('ultimaMensagemRemetenteId', '') == request.auth.uid && valorTextoAte(d.get('ultimaMensagem', ''), 200)))
+            && minhaMarca(m, d, a, 'lidoEm') && minhaMarca(m, d, a, 'vistoEm') && minhaMarca(m, d, a, 'digitando')
+            // ✓✓ entregue e áudios ouvidos (17/11/2026): cada um marca só o próprio; ouvidos = lista dos últimos 50 ids
+            && minhaMarca(m, d, a, 'entregueEm')
+            && (!('ouvidos' in m) || (soMinhaChave(m, d, a, 'ouvidos') && d.ouvidos[request.auth.uid] is list
+                && d.ouvidos[request.auth.uid].size() <= 50
+                && d.ouvidos[request.auth.uid].join(',').matches('^([A-Za-z0-9]{1,40}(,|$))*$')))
+            // arquivar / apagar "só para mim", fixar no topo e silenciar avisos: cada um só a própria marca
+            && minhaMarca(m, d, a, 'arquivadaPara') && minhaMarca(m, d, a, 'ocultaPara')
+            && minhaMarca(m, d, a, 'fixadaPara') && minhaMarca(m, d, a, 'silenciadaPara')
+            // falaram: cada um marca só que ELE escreveu (usado para liberar avaliação e reclamação)
+            && (!('falaram' in m) || (soMinhaChave(m, d, a, 'falaram') && d.falaram[request.auth.uid] == true))
+            && (!('contexto' in m) || contextoOk())
+            // mensagem fixada no topo da conversa (qualquer um dos dois fixa ou tira)
+            && (!('mensagemFixada' in m) || d.mensagemFixada == null || fixadaOk(d.mensagemFixada));
       }
 
       function contextoOk() {
@@ -1074,46 +1128,17 @@ service cloud.firestore {
                     && request.resource.data.keys().hasOnly(['participantes', 'ultimaMensagem', 'atualizadoEm', 'contexto', 'criadoEm', 'pedido', 'servico'])
                     && contextoOk()
                     && acessoNova()
-                    && textoAte('ultimaMensagem', 200);
+                    // nasce sem recado (o resumo vem com a 1ª mensagem) e com a hora de agora
+                    && request.resource.data.get('ultimaMensagem', '') == ''
+                    && request.resource.data.get('atualizadoEm', request.time) == request.time
+                    && request.resource.data.get('criadoEm', request.time) == request.time;
 
       // Com bloqueio entre os dois, ninguém mexe na conversa (evita "recado"
       // pelo resumo da última mensagem).
       allow update: if logado()
                     && request.auth.uid in resource.data.participantes
-                    && request.resource.data.participantes == resource.data.participantes
                     && !bloqueioEntre(resource.data.participantes[0], resource.data.participantes[1])
-                    && mudou().hasOnly(['ultimaMensagem', 'ultimaMensagemRemetenteId', 'atualizadoEm', 'lidoEm', 'vistoEm', 'digitando', 'contexto', 'arquivadaPara', 'ocultaPara', 'falaram', 'fixadaPara', 'silenciadaPara', 'mensagemFixada', 'pedido', 'entregueEm', 'ouvidos'])
-                    && (!mudou().hasAny(['pedido']) || pedidoMudaOk())
-                    // o resumo da última mensagem só pode ser escrito por quem mandou
-                    && (!mudou().hasAny(['ultimaMensagem', 'ultimaMensagemRemetenteId'])
-                        || request.resource.data.get('ultimaMensagemRemetenteId', '') == request.auth.uid)
-                    && soMinhaChave('lidoEm')
-                    && soMinhaChave('vistoEm')
-                    // ✓✓ entregue e áudios ouvidos (17/11/2026): cada um marca só o próprio; ouvidos = lista dos últimos 50 ids
-                    && soMinhaChave('entregueEm')
-                    && soMinhaChave('ouvidos')
-                    && (!mudou().hasAny(['ouvidos']) || (request.resource.data.ouvidos[request.auth.uid] is list
-                        && request.resource.data.ouvidos[request.auth.uid].size() <= 50))
-                    && soMinhaChave('digitando')
-                    // arquivar / apagar "só para mim": cada um mexe só na própria marca
-                    && soMinhaChave('arquivadaPara')
-                    && soMinhaChave('ocultaPara')
-                    // fixar no topo / silenciar avisos: cada um só a própria marca
-                    && soMinhaChave('fixadaPara')
-                    && soMinhaChave('silenciadaPara')
-                    // falaram: cada um marca só que ELE escreveu (usado para liberar avaliação e reclamação)
-                    && soMinhaChave('falaram')
-                    && (!mudou().hasAny(['falaram']) || request.resource.data.falaram[request.auth.uid] == true)
-                    && (!mudou().hasAny(['contexto']) || contextoOk())
-                    // mensagem fixada no topo da conversa (qualquer um dos dois fixa ou tira)
-                    && (!mudou().hasAny(['mensagemFixada'])
-                        || request.resource.data.mensagemFixada == null
-                        || (request.resource.data.mensagemFixada is map
-                            && request.resource.data.mensagemFixada.keys().hasOnly(['id', 'texto', 'por', 'em'])
-                            && request.resource.data.mensagemFixada.id is string
-                            && request.resource.data.mensagemFixada.por == request.auth.uid
-                            && valorTextoAte(request.resource.data.mensagemFixada.get('texto', ''), 200)))
-                    && textoAte('ultimaMensagem', 200);
+                    && conversaMudaOk(mudou(), request.resource.data, resource.data);
 
       // Ninguém apaga a conversa inteira pelo site (o "apagar" de cada um é ocultaPara). Antes, um dos dois apagava a
       // conversa do outro também e, criando de novo, passava por cima de uma solicitação recusada.
@@ -1326,6 +1351,8 @@ service cloud.firestore {
         allow update: if logado()
                       && request.auth.uid == resource.data.remetenteId
                       && noPrazoDeMexer()
+                      // editar também é escrever: não vale depois de bloqueado, recusado ou suspenso
+                      && emailOk() && semBloqueio() && pedidoLibera()
                       && !('apagada' in resource.data)
                       && resource.data.get('tipoArquivo', '') in ['', 'imagem', 'video', 'audio']
                       && mudou().hasOnly(['texto', 'editadaEm', 'edicoes'])
@@ -1358,6 +1385,7 @@ service cloud.firestore {
         // em qualquer mensagem que não foi apagada, sem prazo.
         allow update: if logado()
                       && participante()
+                      && emailOk() && semBloqueio()
                       && !('apagada' in resource.data)
                       && mudou().hasOnly(['reacoes'])
                       && request.resource.data.reacoes is map

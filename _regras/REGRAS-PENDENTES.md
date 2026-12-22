@@ -1,4 +1,4 @@
-# Regras do Firestore: o que ainda falta (atualizado em 13/12/2026)
+# Regras do Firestore: o que ainda falta (atualizado em 22/12/2026)
 
 **Situação:** tudo o que saiu das revisões de 12–13/11, 23–25/11 e 09–13/12 está corrigido e **publicado**. A última
 publicação foi em 13/12/2026: 9 partes, 103.681 bytes de texto e 1243 testes.
@@ -7,9 +7,17 @@ Hoje a maior parte da validação pesada fica nas Cloud Functions, e as regras d
 funções são `perfil`, `negocios`, `pedidos`, `planos`, `moderacao`, `avaliacoes`, `suporte`, `presentes`, `help`,
 `verificacao`, `corrida`, `roubos` e `horaCerta`. Assim o arquivo cabe com folga no limite de 256.000 bytes compilados.
 
-## Ainda aberto
-Nada. Tudo publicado em 13/12/2026 (votos das enquetes dos comentários e conferência dos arquivos do Storage
-incluídos).
+## Ainda aberto (varredura de 22/12/2026: um item por vez, um PR por item)
+- [x] 1. Conversa do chat: resumo, hora, assunto, mensagem fixada, edição e reações (feito, **falta publicar**)
+- [ ] 2. Conversas de serviço (Help, pets)
+- [ ] 3. Contador do limite diário (precisa mudar o site antes da regra; inclui o resumo da conversa)
+- [ ] 4. Ligações
+- [ ] 5. Comunidade: data e fotos
+- [ ] 6. Caixa de perguntas
+- [ ] 7. Item escondido pela equipe
+- [ ] 8. Diário: data e nome da publicação
+
+Os detalhes de cada um não ficam aqui antes de corrigidos: este repositório é público.
 
 ## Por desenho (explicado, não é brecha)
 - Vitrines, perfis públicos, Diário, estrelas, comentários, republicações e `planos` podem ser lidos por qualquer conta

@@ -4420,6 +4420,13 @@ chat da equipe).
   por vez (as outras entram ao rolar), número de não lidas só das 40 mais recentes, redesenho juntado (`pedirLista`). Na rede o Mensagens carrega logo depois do
   Diário (antes vinha a Comunidade). Também: "Nenhuma conversa ainda" aparecia antes de o servidor responder em aparelho sem cópia; Chamadas sem resposta
   diz "Não deu para carregar". Teste `t-abrir-rapido.mjs`. Emulador muito usado fica lento e dá falha falsa (t-chat-bugs3 8): reiniciar.
+- **Varredura das regras, item 1 (22/12/2026, PR #359, MUDA REGRAS — não publicadas; 9 partes, 1299 testes):** pedido dele: "um de cada,
+  com análise bem detalhada" → um item por PR, na ordem de `_regras/REGRAS-PENDENTES.md` (8 itens provados no emulador; **não escrever os furos abertos em
+  arquivo do repositório, que é público**). Conversa: resumo, `atualizadoEm`, `contexto`, `mensagemFixada` e `falaram` só por quem pode mandar mensagem agora
+  (`podeEscrever`: e-mail, sem sanção, solicitação aceita ou pendente sua); hora sempre a do servidor; conversa nova nasce com resumo vazio; marcas só
+  data/sim-não/nada (`minhaMarca`); fixada tem que existir e bater com o texto (`fixadaOk`); editar e reagir não valem com bloqueio ou suspensão.
+  **Atenção: a versão minificada gasta MAIS expressões que o `firestore.rules`**: passou no arquivo e estourou 1.000 na publicada. Rodar SEMPRE o testes-regras nas
+  duas (`node testes-regras.mjs ../_regras/firestore-publicar.rules`) e passar `mudou()` pronto por parâmetro (`conversaMudaOk(m, d, a)`).
 - **Salvar sem internet, vitrines e Reclamações (22/12/2026, PR depois do #356, sem regra nem função nova; só site):** gravação direta no banco sem internet nunca responde: o botão
   ficava em "Salvando..." para sempre e quem fechava e repetia mandava duas vezes. `gravar-rede.js` `gravarNaRede(() => fb.setDoc(...), toast)`: sem internet nem começa (erro com
   `.semRede` e a mensagem pronta; o formulário continua como estava); lenta = avisa aos 8 s. **Usar em toda gravação direta nova que prende um botão.** Ligado em pet, pet perdido/achado,
