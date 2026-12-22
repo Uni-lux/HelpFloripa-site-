@@ -31,7 +31,8 @@ public class HFNotifPlugin extends Plugin {
     public void emLigacao(PluginCall call) {
         boolean ativo = Boolean.TRUE.equals(call.getBoolean("ativo", false));
         JSObject r = new JSObject();
-        if (!ativo) { LigacaoServico.desligar(getContext()); r.put("ok", true); call.resolve(r); return; }
+        if (!ativo) { LigacaoServico.desligar(getContext()); MainActivity.ligacaoVideo(false); r.put("ok", true); call.resolve(r); return; }
+        MainActivity.ligacaoVideo(Boolean.TRUE.equals(call.getBoolean("video", false)));
         String foto = call.getString("foto", "");
         if (foto == null || !foto.startsWith("https://firebasestorage.googleapis.com/")) foto = "";
         long desde = 0;
@@ -40,6 +41,17 @@ public class HFNotifPlugin extends Plugin {
             Boolean.TRUE.equals(call.getBoolean("video", false)), desde, corta(call.getString("situacao", ""), 60)));
         call.resolve(r);
     }
+    /** A janelinha flutuante está ligada para o app nas configurações do celular (Xiaomi/Samsung às vezes desligam). */
+    @PluginMethod
+    public void pip(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("existe", JanelaPip.existe(getContext()));
+        r.put("permitida", MainActivity.pipPermitida());
+        call.resolve(r);
+    }
+    @PluginMethod
+    public void ajustePip(PluginCall call) { MainActivity.abrirAjustePip(); call.resolve(); }
+
     private static String corta(String s, int n) { return s == null ? "" : s.length() > n ? s.substring(0, n) : s; }
 
     /** O Encerrar da notificação da ligação (ou o app tirado dos recentes) avisa o site: chamadas.js encerra. */

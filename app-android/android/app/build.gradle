@@ -35,6 +35,10 @@ android {
         }
     }
     buildTypes {
+        // APK de teste com a mesma chave: assim cada versão nova instala por cima da anterior (sem desinstalar).
+        debug {
+            if (System.getenv("HF_CHAVE")) signingConfig signingConfigs.release
+        }
         release {
             if (System.getenv("HF_CHAVE")) signingConfig signingConfigs.release
             minifyEnabled true

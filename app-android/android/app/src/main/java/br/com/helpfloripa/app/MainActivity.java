@@ -78,6 +78,7 @@ public class MainActivity extends BridgeActivity {
         // Reserva: window.HFNativo (o Android só entrega numa página carregada depois; o plugin acima vale desde a 1ª).
         getBridge().getWebView().addJavascriptInterface(new PonteHelpFloripa(), "HFNativo");
         Notificador.criarCanais(this);
+        viva = new java.lang.ref.WeakReference<>(this);
         abrirDaNotificacao(getIntent());
     }
 
@@ -90,6 +91,44 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onResume() { super.onResume(); naFrente = true; }
+
+    // ---------- janelinha da chamada de vídeo feita pelo site (22/12/2026) ----------
+    // Quando a ligação não é a nativa (EmLigacaoActivity), ela roda na própria página. Saindo do app, a página ia para trás
+    // e o vídeo parava. Agora, numa chamada de vídeo do site, o app inteiro vira a janelinha (só o vídeo aparece nela,
+    // chamadas.js com html.hf-pip) e volta ao normal ao tocar nela.
+    private static volatile java.lang.ref.WeakReference<MainActivity> viva;
+    private volatile boolean pipVideo, emPip;
+    static void ligacaoVideo(boolean ativo) {
+        MainActivity a = viva != null ? viva.get() : null;
+        if (a == null) return;
+        a.runOnUiThread(() -> a.pipLigacao(ativo));
+    }
+    private void pipLigacao(boolean ativo) {
+        if (pipVideo == ativo) return;
+        pipVideo = ativo;
+        if (!JanelaPip.existe(this)) return;
+        if (Build.VERSION.SDK_INT >= 31) { try { setPictureInPictureParams(JanelaPip.params(this, ativo)); } catch (Exception ignored) {} }
+        // A ligação acabou com o app na janelinha: a janelinha some (não fica o site pequenininho por cima dos outros apps).
+        if (!ativo && emPip) { try { moveTaskToBack(true); } catch (Exception ignored) {} }
+    }
+    @Override
+    protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        if (pipVideo && Build.VERSION.SDK_INT >= 26 && Build.VERSION.SDK_INT < 31 && JanelaPip.permitida(this)) {
+            try { enterPictureInPictureMode(JanelaPip.params(this, true)); } catch (Exception ignored) {}
+        }
+    }
+    @Override
+    public void onPictureInPictureModeChanged(boolean pip, android.content.res.Configuration c) {
+        super.onPictureInPictureModeChanged(pip, c);
+        emPip = pip;
+        WebView w = getBridge() != null ? getBridge().getWebView() : null;
+        if (w != null) w.evaluateJavascript("(function(p){try{document.documentElement.classList.toggle('hf-pip',p);"
+            + "dispatchEvent(new CustomEvent('hf:pip',{detail:{pip:p}}));}catch(e){}})(" + pip + ")", null);
+    }
+    /** Para o site: a janelinha está ligada nas configurações (senão mostra o atalho para ligar). */
+    static boolean pipPermitida() { MainActivity a = viva != null ? viva.get() : null; return a == null || JanelaPip.permitida(a); }
+    static void abrirAjustePip() { MainActivity a = viva != null ? viva.get() : null; if (a != null) a.runOnUiThread(() -> JanelaPip.abrirAjuste(a)); }
 
     @Override
     public void onPause() { super.onPause(); naFrente = false; }
