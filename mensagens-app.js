@@ -1987,6 +1987,7 @@ async function abrirConversa(id, { historico = true } = {}) {
   // Abriu a conversa: a notificação dela sai do celular (app do Android, Notificador.java).
   try { top.Capacitor?.Plugins?.HFNotif?.limpar?.({ tag: "conv-" + id }); } catch {}
   if (!id) return;
+  aberturas++; ultimaPedida = id;
   if (daNativa && daNativa !== id) daNativa = ""; // outra conversa, aberta pelo site
   if (ativa?.id === id) { document.body.classList.add("chat-aberto"); return; }
   pararOuvintes();
@@ -2065,7 +2066,7 @@ async function abrirConversa(id, { historico = true } = {}) {
 // ---------- lista de conversas nativa (app do Android, ConversasActivity, 22/12/2026) ----------
 // A conversa que veio da lista nativa: ao fechar (voltar), a lista nativa abre de novo, como nos apps (lista → conversa →
 // voltar → lista). Outra conversa aberta por aqui, ou a aba do Mensagens escondida, desfaz isso.
-let daNativa = "";
+let daNativa = "", novaDaNativa = false, aberturas = 0, aberturasAntes = 0, ultimaPedida = "";
 const ID_CONVERSA = /^[A-Za-z0-9_-]{1,160}$/;
 function pluginConversasNativas() {
   try { const C = window.top?.Capacitor || window.Capacitor; return C?.isNativePlatform?.() ? C.Plugins?.ConversasNativas || null : null; } catch { return null; }
@@ -2093,10 +2094,20 @@ function ligarListaNativa() {
       abrirConversa(daNativa);
       return true;
     }
-    if (o.acao === "nova") { abrirPainel("painelNova"); return true; }
+    if (o.acao === "nova") { novaDaNativa = true; aberturasAntes = aberturas; abrirPainel("painelNova"); return true; }
     return false;
   };
-  addEventListener("hf:gaveta", () => { if (window.__hfGavetaAberta === false) daNativa = ""; });
+  addEventListener("hf:gaveta", () => { if (window.__hfGavetaAberta === false) { daNativa = ""; novaDaNativa = false; } });
+  // "+" da lista nativa: fechar a escolha de pessoas sem escolher ninguém volta para a lista nativa; escolheu alguém =
+  // a conversa aberta conta como vinda da lista (fechar ela também volta para a lista).
+  const pn = $("painelNova");
+  if (pn) new MutationObserver(() => {
+    if (!novaDaNativa || pn.classList.contains("aberto")) return;
+    novaDaNativa = false;
+    // (iniciarConversaCom fecha o painel e chama abrirConversa na mesma hora: aqui já dá para saber se abriu uma)
+    if (aberturas > aberturasAntes && ID_CONVERSA.test(ultimaPedida)) daNativa = ultimaPedida;
+    else setTimeout(reabrirListaNativa, 0);
+  }).observe(pn, { attributes: true, attributeFilter: ["class"] });
 }
 
 function fecharConversa({ historico = true } = {}) {
@@ -6345,7 +6356,7 @@ async function iniciar() {
     ligarListaNativa();
     // Vindo da lista nativa do app com a página fechada: "&nativa=1" (a conversa volta para a lista) e "?nova=1".
     if (inicial && ID_CONVERSA.test(inicial) && new URLSearchParams(location.search).get("nativa") === "1") daNativa = inicial;
-    if (new URLSearchParams(location.search).get("nova") === "1") { history.replaceState({}, "", "mensagens.html"); setTimeout(() => abrirPainel("painelNova"), 0); }
+    if (new URLSearchParams(location.search).get("nova") === "1") { history.replaceState({}, "", "mensagens.html"); setTimeout(() => { novaDaNativa = !!pluginConversasNativas(); aberturasAntes = aberturas; abrirPainel("painelNova"); }, 0); }
     if (new URLSearchParams(location.search).has("notas")) { history.replaceState({}, "", "mensagens.html"); abrirMinhasNotas(); }
     else if (inicial) {
       // Na gaveta (por cima de outra página, ex.: "Responder" de dentro de um flash), a conversa abre sem passo

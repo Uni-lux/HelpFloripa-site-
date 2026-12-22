@@ -4227,6 +4227,11 @@ chat da equipe).
   a cada linha desenhada); FotosLista: arquivo pelo SHA-256 do endereço (hashCode podia trocar a foto) e foto baixando
   durante o "sair da conta" não volta para o celular (`geracao`); TURN manda a prova do App Check (`AppCheckNativo.prova`)
   quando ele estiver ligado (com "Exigir" a função recusaria).
+- **7ª varredura (22/12/2026, mesmo PR #336, só site):** "+" da lista nativa → Nova conversa do site: fechar sem escolher
+  ninguém deixava a lista do SITE à mostra; agora reabre a nativa, e escolher alguém faz a conversa contar como vinda da
+  lista (fechar ela volta para a nativa). `novaDaNativa`/`aberturas`/`ultimaPedida` em mensagens-app.js (MutationObserver no
+  `#painelNova`; iniciarConversaCom fecha o painel e chama abrirConversa na mesma hora). `t-conversas-nativas` 27.
+  `t-mensagens-whats` ("avião de papel") e `t-solicitacoes` (3) falham igual no código de antes (testes velhos).
 **PARA O PRÓXIMO CHAT (20/12/2026, fim do chat):** PR #315 (teclado, "lida" verde, gravação de áudio) mesclado; PR #316
 (login "Help Floripa" + links para os atalhos do Google) aberto. **Próximo (uma coisa de cada vez, pedido dele): aba Chamadas**
 (mensagens-app.js). Causas: `renderizarChamadas` grava `gravarCfgCham({ visto: Date.now() })` a CADA desenho (tocar em

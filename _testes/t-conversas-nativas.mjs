@@ -92,6 +92,20 @@ ok(await p.evaluate((n) => window.__nat.abrir.length === n, n2), "conversa abert
 // "Nova conversa" pela lista nativa: abre a escolha de pessoas do site.
 await p.evaluate(() => window.__hfMensagensNativa({ acao: "nova" }));
 ok(await esperar(async () => (await quadroMsg().evaluate(() => document.getElementById("painelNova")?.classList.contains("aberto"))) === true), "o + da lista abre a Nova conversa do site");
+// Fechar a escolha sem escolher ninguém: volta para a lista nativa.
+let n3 = await p.evaluate(() => window.__nat.abrir.length);
+await quadroMsg().evaluate(() => history.back());
+ok(await esperar(() => p.evaluate((n) => window.__nat.abrir.length > n && window.__nat.abrir.at(-1).volta, n3)), "fechar a Nova conversa sem escolher reabre a lista nativa");
+// Escolher alguém: a conversa abre e, ao fechar, volta para a lista nativa.
+await p.evaluate(() => window.__hfMensagensNativa({ acao: "nova" }));
+await esperar(async () => (await quadroMsg().locator("#painelNova.aberto .pes-item").count()) > 0, 20000);
+n3 = await p.evaluate(() => window.__nat.abrir.length);
+await quadroMsg().locator("#painelNova.aberto .pes-item").first().click();
+ok(await esperar(async () => (await quadroMsg().evaluate(() => document.body.classList.contains("chat-aberto"))) === true, 20000), "escolher alguém na Nova conversa abre a conversa");
+await new Promise((x) => setTimeout(x, 800));
+ok(await p.evaluate((n) => window.__nat.abrir.length === n, n3), "abrir a conversa escolhida não reabre a lista por cima");
+await quadroMsg().evaluate(() => history.back());
+ok(await esperar(() => p.evaluate((n) => window.__nat.abrir.length > n && window.__nat.abrir.at(-1).volta, n3)), "fechar a conversa escolhida volta para a lista nativa");
 await A.fechar?.();
 
 // ---------- 2) Conta do app diferente: a lista nativa NÃO abre, fica a aba do site ----------
