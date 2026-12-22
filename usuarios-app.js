@@ -1,5 +1,5 @@
 // Código da página (saiu de dentro do HTML para ficar guardado no aparelho pelo service worker: a página abre mais rápido).
-import { ligarPuxar } from "./puxar-atualizar.js?v=12";
+import { ligarPuxar } from "./puxar-atualizar.js?v=13";
 import {
   $, ms, paraData, LIMITE_DOC, el, icone, iniciais, urlSegura, pintarAvatar, pintarCapa, nomeCidade, numero, tempoRelativo, dataCompleta,
   toast, erroAmigavel, notificar, abrirFolha, fecharFolha, pilha, abrirOpcoes, abrirLista, confirmarHF,
@@ -9,19 +9,19 @@ import {
   barraInteracao, montarComentarios, abrirCompositor, montarBarraRede, pintarBarraRede, ouvirAvisos, editarImagem, conferirEmail,
   fotosDoPost, carrosselFotos, idsSalvos, listaColecoes, gravarColecoes, novaColecao, escolherColecao, alternarSalvo, contadorEstrelas, silenciado, alternarSilenciar, marcarVista, definirOrigem, lerResumosEstrelas, contarComentarios, blocoEnquete, blocoCaixa, atualizarMinhasPublicacoes, apagarFlashesDaPublicacao
 , protegerSe, proteger, ehProtegido
-} from "./rede.js?v=223";
-import { buscarPessoas } from "./pessoas.js?v=9";
-import { abrirDenuncia } from "./denuncias.js?v=15";
+} from "./rede.js?v=224";
+import { buscarPessoas } from "./pessoas.js?v=10";
+import { abrirDenuncia } from "./denuncias.js?v=16";
 import { camposEndereco, textoCidade } from "./endereco.js?v=1";
 import { salvarPerfil } from "./funcoes.js?v=9";
-import { avaliarNegocio, avaliarCliente, lerResumo, estrelas, pintarEstrelas } from "./avaliacoes.js?v=32";
+import { avaliarNegocio, avaliarCliente, lerResumo, estrelas, pintarEstrelas } from "./avaliacoes.js?v=33";
 import { lerLinks, pintarLinks, pintarProfissao, gravarLinks, esquecerLinks, montarEditorLinks, TIPOS_LINK } from "./links-perfil.js?v=4";
-import { abrirDetalhe as abrirPerfilNegocio, prepararConversa } from "./vitrine.js?v=133";
+import { abrirDetalhe as abrirPerfilNegocio, prepararConversa } from "./vitrine.js?v=135";
 import { anelNegocio, esquecerFlashesNegocio } from "./flash-negocio.js?v=27";
 import { semPausados } from "./planos-base.js?v=17";
-import { anelNoPerfil, novoFlash, novoFlashComVideo, voltarAoFlash, novoDestaque, abrirArquivo, editarDestaquePorId } from "./stories.js?v=194";
+import { anelNoPerfil, novoFlash, novoFlashComVideo, voltarAoFlash, novoDestaque, abrirArquivo, editarDestaquePorId } from "./stories.js?v=195";
 window.__hfFlashComVideo = (arq) => novoFlashComVideo(arq);
-import { abrirVerificacao, explicarSelo } from "./verificacao.js?v=180";
+import { abrirVerificacao, explicarSelo } from "./verificacao.js?v=181";
 import { completarGuardados, apagarComGuardado, motivoTexto } from "./guardar.js?v=1";
 import { partesDoTexto, rodapeHashtags } from "./texto-pub.js?v=3";
 import { lerModoDuo } from "./duo-modo.js?v=13";
@@ -254,7 +254,7 @@ async function personalizarPerfil() {
 }
 
 function abrirInsightsPerfil() {
-  import("./insights.js?v=186").then((m) => m.abrirInsights()).catch((e) => toast("Não foi possível abrir as estatísticas: " + erroAmigavel(e)));
+  import("./insights.js?v=187").then((m) => m.abrirInsights()).catch((e) => toast("Não foi possível abrir as estatísticas: " + erroAmigavel(e)));
 }
 
 // ======================================================
@@ -289,7 +289,7 @@ function abrirFotoGrande({ uid, p, proprio }) {
   foto.appendChild(av);
   if (proprio) {
     const lap = el("button", "fg-lapis"); lap.type = "button"; lap.setAttribute("aria-label", "Trocar a foto de perfil"); lap.appendChild(icone("lapis", "i"));
-    lap.addEventListener("click", () => { fechar(); escolherImagem("foto", true); });
+    lap.addEventListener("click", () => { fechar(); abrirOpcoesFoto(true); });
     foto.appendChild(lap);
   }
   const nome = el("div", "fg-nome"); nome.append(el("strong", null, p.nome || "Usuário"));
@@ -759,7 +759,7 @@ function opcoesPublicacao(post, art, i) {
           if (post.guardado) { toast(`${motivoTexto(post)}: enquanto isso não dá para editar.`); return; }
           editarPublicacao(post, () => { const novo = itemFeed(post, i); art.replaceWith(novo); feedPerfil.obs?.observe(novo); renderizarGrade($("gradePosts"), meusPosts, { proprio: true, autor: dados, uid: eu.uid, barra: $("abasMeuPerfil") }); });
         } },
-        { rotulo: "Estatísticas", icone: "estrela", fn: () => import("./estatisticas-post.js?v=189").then((m) => m.abrirEstatisticas(post)) },
+        { rotulo: "Estatísticas", icone: "estrela", fn: () => import("./estatisticas-post.js?v=190").then((m) => m.abrirEstatisticas(post)) },
         { rotulo: "Comentários", icone: "chat", fn: () => abrirPost(lista, i, opcoes) },
         { rotulo: "Copiar link", icone: "link", fn: async () => { try { await navigator.clipboard.writeText(linkPub(post.id)); toast("Link da publicação copiado"); } catch { toast("Não foi possível copiar."); } } },
         { rotulo: "Apagar", icone: "lixo", perigo: true, fn: async () => { if (await apagarPublicacao(post)) { art.remove(); lista.splice(lista.indexOf(post), 1); if (!lista.length) fecharFolha("folhaFeed"); } } }
@@ -879,7 +879,7 @@ function mostrarPost() {
     ja.addEventListener("click", () => publicarAgoraPost(post, ja, () => { fecharFolha("folhaPost"); }));
     a.appendChild(ja); extra.appendChild(a);
   }
-  if (proprio) { const st = el("button", "btn sec mini"); st.type = "button"; st.append(icone("estrela", "i xs"), document.createTextNode("Estatísticas")); st.addEventListener("click", () => import("./estatisticas-post.js?v=189").then((m) => m.abrirEstatisticas(post))); extra.appendChild(st); }
+  if (proprio) { const st = el("button", "btn sec mini"); st.type = "button"; st.append(icone("estrela", "i xs"), document.createTextNode("Estatísticas")); st.addEventListener("click", () => import("./estatisticas-post.js?v=190").then((m) => m.abrirEstatisticas(post))); extra.appendChild(st); }
   extra.hidden = !extra.children.length;
   if (!proprio) marcarVista({ ...post, autorId: post.autorId || autor?.uid });
   $("postAnterior").disabled = indice <= 0;
@@ -1094,6 +1094,31 @@ function opcoesCapa() {
 let edRascunho = null; // alterações pendentes no "Editar perfil"
 let salvarDireto = false;
 
+// Foto de perfil: escolher o que fazer antes de abrir a galeria do celular (igual às Configurações do Mensagens).
+// direto = vale na hora (lápis da foto grande); sem isso fica no rascunho do "Editar perfil" até Salvar.
+function abrirOpcoesFoto(direto) {
+  const tem = !!urlSegura(direto ? dados.fotoPerfil : edRascunho?.fotoPerfil);
+  abrirOpcoes("Foto de perfil", [
+    matchMedia("(pointer: coarse)").matches && { rotulo: "Tirar foto", sub: "Com a câmera do celular", icone: "camera", fn: () => { salvarDireto = !!direto; $("edCameraFoto").click(); } },
+    { rotulo: "Escolher da galeria", sub: "Depois você ajusta o recorte", icone: "imagem", fn: () => escolherImagem("foto", direto) },
+    tem && { rotulo: "Remover foto", icone: "lixo", perigo: true, fn: () => removerFoto(direto) }
+  ]);
+}
+async function removerFoto(direto) {
+  if (!direto) { edRascunho.fotoPerfil = ""; pintarEditor(); return; }
+  if (!(await confirmarHF({ titulo: "Remover a foto de perfil?", texto: "No lugar dela aparecem as iniciais do seu nome. Dá para pôr outra quando quiser.", ok: "Remover foto", cancelar: "Voltar", icone: "lixo" }))) return;
+  try { await guardarImagem("fotoPerfil", ""); toast("Foto de perfil removida"); }
+  catch (e) { console.error(e); toast("Não foi possível remover a foto: " + erroAmigavel(e)); }
+}
+// O perfil público primeiro: se o servidor recusar, a conta não fica diferente dele.
+async function guardarImagem(campo, url) {
+  await salvarPerfil({ [campo]: url });
+  await fb.setDoc(refUsuario, { [campo]: url }, { merge: true });
+  dados[campo] = url;
+  perfis.delete(eu.uid);
+  if (campo === "fotoPerfil") atualizarMinhasPublicacoes().catch(() => {});
+  renderizarMeuPerfil();
+}
 function escolherImagem(tipo, direto) {
   salvarDireto = !!direto;
   $(tipo === "foto" ? "edArquivoFoto" : "edArquivoCapa").click();
@@ -1108,15 +1133,7 @@ async function aoEscolherImagem(tipo, input) {
     if (salvarDireto) {
       toast("Salvando...");
       const url = await salvarImagem(dataUrl, `${tipo === "foto" ? "fotosPerfil" : "fotosCapa"}/${eu.uid}.jpg`);
-      const campo = tipo === "foto" ? "fotoPerfil" : "fotoCapa";
-      await Promise.all([
-        fb.setDoc(refUsuario, { [campo]: url }, { merge: true }),
-        salvarPerfil({ [campo]: url })
-      ]);
-      dados[campo] = url;
-      perfis.delete(eu.uid);
-      if (campo === "fotoPerfil") atualizarMinhasPublicacoes().catch(() => {});
-      renderizarMeuPerfil();
+      await guardarImagem(tipo === "foto" ? "fotoPerfil" : "fotoCapa", url);
       toast(tipo === "foto" ? "Foto de perfil atualizada" : "Capa atualizada");
     } else {
       edRascunho[tipo === "foto" ? "fotoPerfil" : "fotoCapa"] = dataUrl;
@@ -1128,6 +1145,7 @@ async function aoEscolherImagem(tipo, input) {
   }
 }
 $("edArquivoFoto").addEventListener("change", () => aoEscolherImagem("foto", $("edArquivoFoto")));
+$("edCameraFoto").addEventListener("change", () => aoEscolherImagem("foto", $("edCameraFoto")));
 $("edArquivoCapa").addEventListener("change", () => aoEscolherImagem("capa", $("edArquivoCapa")));
 
 // ======================================================
@@ -1180,7 +1198,7 @@ function mostrarStatusNick(texto, classe = "") {
   s.textContent = texto;
   s.className = classe;
 }
-$("edTrocarFoto").addEventListener("click", () => escolherImagem("foto", false));
+$("edTrocarFoto").addEventListener("click", () => abrirOpcoesFoto(false));
 $("edTrocarCapa").addEventListener("click", () => escolherImagem("capa", false));
 $("edRemoverFoto").addEventListener("click", () => { edRascunho.fotoPerfil = ""; pintarEditor(); });
 $("edBio").addEventListener("input", () => { $("edBioCont").textContent = `${$("edBio").value.length}/280`; });

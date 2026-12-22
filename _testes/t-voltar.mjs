@@ -23,6 +23,7 @@ await p.locator(".post-card .acao.comentar").first().tap(); await p.waitForSelec
 await p.locator("#folhaComentarios [data-fechar]").tap(); await p.waitForTimeout(500);
 ok((await p.evaluate(() => history.state?.hfCamadas || 0)) === 0, "fechar pelo X desfaz o passo do histórico");
 // 3) Abas: Explorar → voltar → Diário
+await p.evaluate(() => window.__hfMostrarTopo?.()); await p.waitForTimeout(400); // a barra some ao rolar
 await p.locator("#barraRede [data-barra=explorar]").tap(); await p.waitForTimeout(800);
 ok(await p.locator("#painelExplorar").isVisible(), "abriu o Explorar");
 await p.goBack(); await p.waitForTimeout(800);

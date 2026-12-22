@@ -151,11 +151,11 @@ if (appCheck || window.__hfTesteAppCheck)
 // Listas (<select>) e horários no visual do site, no lugar das janelas do celular (campos.js).
 import("./campos.js?v=3").then((m) => m.ligarCampos()).catch((e) => console.warn("[Campos]", e?.message || e));
 // "Voltar" fecha a janela que está aberta por cima, em vez de sair da página (voltar.js).
-import("./voltar.js?v=23").then((m) => m.ligarVoltar()).catch((e) => console.warn("[Voltar]", e?.message || e));
+import("./voltar.js?v=24").then((m) => m.ligarVoltar()).catch((e) => console.warn("[Voltar]", e?.message || e));
 // Capa dos vídeos (no lugar da capa cinza com ▶ do celular): capas-videos.js.
 import("./capas-videos.js?v=1").catch((e) => console.warn("[Capas]", e?.message || e));
 // "Voltar" que tiraria a pessoa do site pergunta antes ("Sair do Help Floripa?").
-import("./confirmar.js?v=15").then((m) => m.guardarSaida()).catch((e) => console.warn("[Saída]", e?.message || e));
+import("./confirmar.js?v=16").then((m) => m.guardarSaida()).catch((e) => console.warn("[Saída]", e?.message || e));
 
 // Aviso temporário de manutenção (liga e desliga no próprio manutencao.js).
 // Service worker (sw.js): guarda no aparelho as páginas, os arquivos com ?v= (não mudam) e as fotos já vistas; sem

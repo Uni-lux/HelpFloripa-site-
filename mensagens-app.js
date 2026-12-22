@@ -12,18 +12,18 @@ import { respostaDoPerfil } from "./servidor.js?v=8";
 import { salvarPerfil } from "./funcoes.js?v=9";
 import { docRapido, docsRapido } from "./rapido.js?v=1";
 import { ligarDeslizarFlash, camadaAberta } from "./deslizar-flash.js?v=15";
-import { ligarPuxar } from "./puxar-atualizar.js?v=12";
+import { ligarPuxar } from "./puxar-atualizar.js?v=13";
 import { ligarQuadro, casca } from "./quadro-rede.js?v=4";
 import { textoDoFlash, guardarParaAbrir } from "./flash-direto.js?v=1";
 ligarQuadro(); // dentro da rede (rede.html): os itens da barra trocam de aba sem recarregar
 ligarDeslizarFlash(); // deslizar para o lado na lista de conversas troca de aba da barra de baixo
 import { conferirEmail, emailPendente, MSG_EMAIL, midiaSegura, mostrarAvisoEmail } from "./seguranca.js?v=8";
-import { confirmarHF } from "./confirmar.js?v=15";
+import { confirmarHF } from "./confirmar.js?v=16";
 import { relogioDe, ufDe } from "./fuso.js?v=1";
 import { textoChamada, descreverChamada, duracaoTexto, aquecerLigacao } from "./chamadas.js?v=36";
-import { avaliarNegocio, avaliarCliente, estrelas, whatsAvaliacao, TIPOS_NEGOCIO, lerResumos, media, notaTexto } from "./avaliacoes.js?v=32";
-import { buscarPessoas } from "./pessoas.js?v=9";
-import { docComValidade, docsComValidade, docsPorIds } from "./leituras.js?v=7";
+import { avaliarNegocio, avaliarCliente, estrelas, whatsAvaliacao, TIPOS_NEGOCIO, lerResumos, media, notaTexto } from "./avaliacoes.js?v=33";
+import { buscarPessoas } from "./pessoas.js?v=10";
+import { docComValidade, docsComValidade, docsPorIds } from "./leituras.js?v=8";
 import { codigoPix, tipoChavePix } from "./pix.js?v=3";
 import { valorBR } from "./valor-br.js?v=1"; // "50,00" e "50.00" são cinquenta reais
 import { copiarTexto } from "./copiar.js?v=1";
@@ -32,12 +32,12 @@ import { enviarEmSegundoPlano } from "./envio-fundo.js?v=2";
 import { comRitmo, prepararRitmo } from "./ritmo.js?v=5";
 import { criarPlayerAudio, pararAudio } from "./audio-ondas.js?v=7";
 import { avisoLocal } from "./aviso-local.js?v=1";
-import { lerLista, guardarLista, apagarListas, lerConversa, guardarConversa, juntar, somar, maisRecente, FOLGA_MS, CHEIO_MS } from "./cache-msgs.js?v=4";
-import { sincronizarMensagens } from "./sincronia-msgs.js?v=4"; // mensagens baixadas em segundo plano (WhatsApp)
+import { lerLista, guardarLista, apagarListas, lerConversa, guardarConversa, juntar, somar, maisRecente, FOLGA_MS, CHEIO_MS } from "./cache-msgs.js?v=5";
+import { sincronizarMensagens } from "./sincronia-msgs.js?v=5"; // mensagens baixadas em segundo plano (WhatsApp)
 import { EMOJI_CATS, buscarEmojis, listaDa, emojisRecentes, usarEmoji, soEmojis, tonsDe, comTom, guardarTom } from "./emojis.js?v=2";
 import { NOME_FIG, ehFigurinha, minhasFigurinhas, guardarFigurinha, atualizarFigurinha, apagarFigurinha, usarFigurinha, jaGuardada, pacoteHelp, paraDataUrl, prepararArquivo, criarFigurinha } from "./figurinhas.js?v=2";
 import { editarImagem, dataUrlParaBlob } from "./editor-imagem.js?v=7";
-import { abrirQueixa } from "./queixas.js?v=39";
+import { abrirQueixa } from "./queixas.js?v=40";
 import { corrigirTexto, carregarLexico } from "./corretor.js?v=15";
 import { iconeEl, iconeSos, iconePresente, iconeMimo } from "./icones-hf.js?v=4";
 import { MIMOS } from "./presentes-base.js?v=2";
@@ -738,11 +738,14 @@ function cartaoAvaliacao(m) {
   return box;
 }
 let meusNegociosChat = null, meusNegociosEm = 0;
+// Sem internet a busca não dá erro: vem vazia da cópia do aparelho. "Vazia" só vale quando o servidor respondeu.
+const semResposta = (snap) => snap.empty && snap.metadata.fromCache;
 async function negociosDoUsuario() {
   // 2 min: o Mensagens fica aberto o dia todo, e um negócio criado, apagado ou tirado do ar continuava como antes.
   if (meusNegociosChat && Date.now() - meusNegociosEm < 120000) return meusNegociosChat;
   try {
     const snap = await fb.getDocs(fb.query(fb.collection(fb.db, "negocios"), fb.where("donoId", "==", eu.uid)));
+    if (semResposta(snap)) return meusNegociosChat || [];
     meusNegociosChat = snap.docs.map((d) => ({ id: d.id, ...d.data() })); meusNegociosEm = Date.now();
   } catch { return meusNegociosChat || []; } // sem conexão: tenta de novo na próxima vez (antes ficava "sem negócio" até recarregar)
   return meusNegociosChat;
@@ -800,6 +803,7 @@ async function avaliacaoAoConcluir(tipo, titulo, m) {
   const conv = ativa?.id;
   avalVindo.add(m.id);
   const n = (await negociosDoUsuario()).find((x) => x.tipo === tipo);
+  if (!n) toast("Não deu para ler o seu negócio agora. Confira a internet e tente de novo.");
   const foi = n && ativa?.id === conv && await pedirAvaliacao(n, titulo, "Concluído. Pedimos ao cliente que avalie o atendimento.", m.id);
   if (!foi) avalVindo.delete(m.id); // não foi: o cartão volta a oferecer
   atualizarStatusNaTela(m.id);
@@ -808,6 +812,7 @@ async function escolherNegocioParaAvaliacao() {
   const conv = ativa?.id;
   const todos = await negociosDoUsuario(), lista = todos.filter(noAr);
   if (!conv || ativa?.id !== conv) return; // trocou de conversa enquanto lia: o pedido iria para outra pessoa
+  if (!todos.length && temNegocio) { toast("Não deu para ler os seus negócios agora. Confira a internet e tente de novo."); return; }
   if (!lista.length) { toast(todos.length ? "Seu negócio está fora do ar agora. Veja em Meus negócios." : "Crie um perfil de negócio no seu perfil para receber avaliações."); return; }
   if (lista.length === 1) return pedirAvaliacao(lista[0]);
   abrirOpcoes("Avaliação de qual perfil?", lista.map((n) => ({
@@ -1028,8 +1033,11 @@ async function conferirTemNegocio() {
   const chave = "hf-tem-negocio-" + eu.uid;
   try { const v = localStorage.getItem(chave); if (v != null) { temNegocio = v === "1"; pintarAbaNegocios(); } } catch {}
   let n;
-  try { n = (await fb.getDocs(fb.query(fb.collection(fb.db, "negocios"), fb.where("donoId", "==", eu.uid), fb.limit(1)))).size; }
-  catch { return; } // sem conexão: fica como estava
+  try {
+    const s = await fb.getDocs(fb.query(fb.collection(fb.db, "negocios"), fb.where("donoId", "==", eu.uid), fb.limit(1)));
+    if (semResposta(s)) { negocioConferidoEm = 1; return; } // sem conexão: fica como estava e confere de novo ao voltar para cá
+    n = s.size;
+  } catch { return; }
   negocioConferidoEm = Date.now();
   mudouTemNegocio(n > 0);
   try { localStorage.setItem(chave, temNegocio ? "1" : "0"); } catch {}
@@ -1045,7 +1053,15 @@ function mudouTemNegocio(tem) {
 // Mensagens fica carregado o dia todo, e antes só mudava ao recarregar. negocios.js avisa pelo aparelho; feito em outro
 // aparelho, confere ao voltar para cá (no máximo a cada 10 min).
 addEventListener("storage", (e) => { if (eu && e.key === "hf-tem-negocio-" + eu.uid && e.newValue != null) { meusNegociosChat = null; mudouTemNegocio(e.newValue === "1"); } });
-const reconferirNegocio = () => { if (eu && negocioConferidoEm && !escondida() && Date.now() - negocioConferidoEm > 10 * 60000) conferirTemNegocio(); };
+const reconferirNegocio = () => { if (eu && negocioConferidoEm && !escondida() && Date.now() - negocioConferidoEm > 10 * 60000) { conferirTemNegocio(); relerClassificacao(); } };
+// Classificou em outro aparelho: aparece aqui também, sem recarregar.
+async function relerClassificacao() {
+  try {
+    const cc = (await fb.getDoc(fb.doc(fb.db, "usuarios", eu.uid))).data()?.classConversas || {};
+    if (JSON.stringify(cc) === JSON.stringify(classConversas)) return;
+    classConversas = cc; renderizarLista(); if (ativa) pintarAssuntoTopo();
+  } catch {}
+}
 addEventListener("hf:gaveta", reconferirNegocio);
 document.addEventListener("visibilitychange", reconferirNegocio);
 function trocarModo(novo) {
@@ -2273,6 +2289,7 @@ async function relerBloqueios(ja = false) {
 document.addEventListener("visibilitychange", () => relerBloqueios());
 addEventListener("hf:gaveta", () => relerBloqueios());
 
+let semEscrever = false; // bloqueio, conta desativada ou solicitação por decidir: nada de enviar por aqui
 function aplicarBloqueio() {
   if (!ativa) return;
   const eu_bloqueei = bloqueios.meus.has(ativa.outroId);
@@ -2285,6 +2302,7 @@ function aplicarBloqueio() {
   const paraMim = !eu_bloqueei && !fui_bloqueado && solicitacaoParaMim(ativa.dados, eu.uid);
   const recusada = pd?.de === eu.uid && pd.status === "recusado";
   const travado = eu_bloqueei || fui_bloqueado || desativado || recusada;
+  semEscrever = travado || paraMim;
   $("barraPedido").hidden = !paraMim;
   if (paraMim) {
     const n = nomeCurto(ativa.nome || "Esta pessoa").split(" ")[0];
@@ -2311,17 +2329,18 @@ async function alternarBloqueio() {
   const ref = fb.doc(fb.db, "bloqueios", `${eu.uid}_${uid}`);
   try {
     if (bloqueios.meus.has(uid)) {
-      await fb.deleteDoc(ref);
+      await semEsperar(fb.deleteDoc(ref));
       bloqueios.meus.delete(uid);
       toast(`${nome} desbloqueado`);
     } else {
       if (!(await confirmarHF({ titulo: `Bloquear ${nome}?`, texto: "Vocês deixam de se seguir e ninguém consegue enviar mensagens nesta conversa. A pessoa não é avisada.", ok: "Bloquear", icone: "bloquear" }))) return;
-      await fb.setDoc(ref, { bloqueadorId: eu.uid, bloqueadoId: uid, criadoEm: fb.serverTimestamp() });
-      await Promise.all([
+      // Sem internet o bloqueio vale já neste aparelho e vai quando ela voltar (antes a tela não dizia nada).
+      await semEsperar(fb.setDoc(ref, { bloqueadorId: eu.uid, bloqueadoId: uid, criadoEm: fb.serverTimestamp() }));
+      bloqueios.meus.add(uid);
+      Promise.all([
         fb.deleteDoc(fb.doc(fb.db, "relacoes", `${eu.uid}_${uid}`)).catch(() => {}),
         fb.deleteDoc(fb.doc(fb.db, "relacoes", `${uid}_${eu.uid}`)).catch(() => {})
       ]);
-      bloqueios.meus.add(uid);
       toast(`${nome} bloqueado`);
     }
     aplicarBloqueio();
@@ -2358,7 +2377,7 @@ async function alternarRestricao() {
   const uid = ativa.outroId, restringir = !restritos.has(uid);
   if (restringir && !(await confirmarHF({ titulo: `Restringir ${ativa.nome || "este contato"}?`, texto: "A conversa vai para \"Restritas\", sem notificações, e a pessoa não vê quando você leu. Ela não é avisada.", ok: "Restringir", icone: "escudo" }))) return;
   try {
-    await fb.setDoc(fb.doc(fb.db, "usuarios", eu.uid), { restritos: restringir ? fb.arrayUnion(uid) : fb.arrayRemove(uid) }, { merge: true });
+    await semEsperar(fb.setDoc(fb.doc(fb.db, "usuarios", eu.uid), { restritos: restringir ? fb.arrayUnion(uid) : fb.arrayRemove(uid) }, { merge: true }));
     if (restringir) restritos.add(uid); else restritos.delete(uid);
     toast(restringir ? "Contato restrito" : "Restrição removida");
     renderizarLista();
@@ -3282,7 +3301,7 @@ function montarMenu(menu, opcoes, x, y) {
 // Denunciar uma mensagem recebida (a pessoa não é avisada).
 async function denunciarMensagem(m) {
   if (!ativa) return;
-  const { abrirDenuncia } = await import("./denuncias.js?v=15");
+  const { abrirDenuncia } = await import("./denuncias.js?v=16");
   const outro = ativa.outroId;
   // Contexto para a equipe: até 5 mensagens antes e 5 depois (só os ids; o painel lê do servidor).
   const salvas = mensagens.filter((x) => !x.pendente);
@@ -3462,6 +3481,8 @@ function arrastarParaFechar(g, corpo, fechar) {
   };
   g.addEventListener("touchend", soltar); g.addEventListener("touchcancel", soltar);
 }
+// Dois toques rápidos na mesma opção (a gaveta ainda está saindo) faziam a ação duas vezes.
+const umaVez = (fn) => { let foi = false; return () => { if (!foi) { foi = true; fn(); } }; };
 // ---------- linhas de opção (Anexar, menu da conversa, escolhas) ----------
 // op { rotulo, sub?, icone, cor?, marcado?, perigo?, acao }
 function linhaOpcao(op, fechar, classe = "") {
@@ -3471,7 +3492,7 @@ function linhaOpcao(op, fechar, classe = "") {
   const tx = elm("span", "op-tx"); tx.appendChild(elm("b", null, op.rotulo)); if (op.sub) tx.appendChild(elm("small", null, op.sub));
   b.append(ic, tx);
   if (op.marcado !== undefined) { b.setAttribute("aria-pressed", String(!!op.marcado)); if (op.marcado) b.appendChild(usar("check", "i op-ok")); }
-  b.addEventListener("click", () => { fechar(); depoisDoMenu(op.acao); });
+  b.addEventListener("click", umaVez(() => { fechar(); depoisDoMenu(op.acao); }));
   return b;
 }
 function abrirOpcoes(titulo, ops, nota = "") {
@@ -3497,7 +3518,7 @@ function abrirGavetaAtendimento() {
   if (sem) {
     const sec = elm("div", "pv-sec"); sec.appendChild(elm("h4", null, "Horário de atendimento"));
     const dias = elm("div", "pv-dias");
-    const hoje = new Date().getDay();
+    const hoje = relogioDe(ufDe(perfilOutroAtual)).getDay();
     [1, 2, 3, 4, 5, 6, 0].forEach((d) => {
       const f = sem[d];
       const l = elm("div", "pv-dia" + (f ? "" : " fech") + (d === hoje ? " hoje" : ""));
@@ -3523,7 +3544,7 @@ const maiusc = (t) => String(t).charAt(0).toUpperCase() + String(t).slice(1);
 let vitrineMod = null;
 function carregarVitrine() {
   if (!document.querySelector("link[data-vitrine]")) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "vitrine.css?v=45"; l.dataset.vitrine = ""; document.head.appendChild(l); }
-  return (vitrineMod ||= import("./vitrine.js?v=133"));
+  return (vitrineMod ||= import("./vitrine.js?v=135"));
 }
 function usarCartaoNaConversa(uid, cartao) {
   document.querySelectorAll(".vt-modal").forEach((m) => m.remove());
@@ -3696,7 +3717,9 @@ function opcoesConversa() {
       c && { rotulo: arq ? "Desarquivar" : "Arquivar conversa", curto: arq ? "Desarquivar" : "Arquivar", icone: "arquivo", acao: () => arquivarConversa(c, !arq) }
     ].filter(Boolean),
     grupos: [
-      ["Ferramentas", [
+      // Sem poder escrever (bloqueio, solicitação que ainda não aceitei), o que envia não aparece: o servidor recusava e a
+      // pessoa só via "Não foi possível enviar agora".
+      ["Ferramentas", semEscrever ? [temNegocio && k !== "pessoal" && { rotulo: "Notas do cliente", sub: "Só você vê", icone: "nota", acao: abrirNotas }] : [
         { rotulo: "Pix", sub: "Cobrar ou mudar a sua chave", icone: "pix", acao: abrirCartaoPix },
         { rotulo: "Respostas rápidas", sub: "Textos prontos para enviar", icone: "responder", acao: abrirRespostasRapidas },
         temNegocio !== false && { rotulo: "Pedir avaliação", sub: "Do seu perfil de negócio", icone: "estrela", acao: escolherNegocioParaAvaliacao },
@@ -3712,7 +3735,7 @@ function opcoesConversa() {
         { rotulo: bloq ? "Desbloquear" : "Bloquear", icone: "bloquear", perigo: !bloq, acao: alternarBloqueio },
         c && { rotulo: "Apagar conversa", icone: "lixo", perigo: true, acao: () => apagarConversaParaMim(c) }
       ]]
-    ].map(([t, l]) => [t, l.filter(Boolean)])
+    ].map(([t, l]) => [t, l.filter(Boolean)]).filter(([, l]) => l.length)
   };
 }
 function abrirMenuConversa() {
@@ -3725,7 +3748,7 @@ function abrirMenuConversa() {
     atalhos.forEach((o) => {
       const b = elm("button", "op-at"); b.type = "button"; b.setAttribute("aria-label", o.rotulo);
       b.append(usar(o.icone, "i"), elm("span", null, o.curto));
-      b.addEventListener("click", () => { fechar(); depoisDoMenu(o.acao); });
+      b.addEventListener("click", umaVez(() => { fechar(); depoisDoMenu(o.acao); }));
       at.appendChild(b);
     });
     corpo.appendChild(at);
@@ -3969,7 +3992,7 @@ async function abrirAnexar() {
     if (dica) { b.title = dica; b.setAttribute("aria-label", `${rot}: ${dica}`); }
     const ic = elm("span", "ax-ic"); ic.appendChild(usar(icone, "i"));
     b.append(ic, elm("b", null, rot));
-    b.addEventListener("click", () => { fechar(); depoisDoMenu(fn); });
+    b.addEventListener("click", umaVez(() => { fechar(); depoisDoMenu(fn); }));
     grade.appendChild(b);
   };
   const [, enviar] = secao("Enviar", "ax-grade");
@@ -4255,7 +4278,7 @@ function abrirPix(conv) {
     const antes = JSON.stringify(pixConta || null);
     try { await lerPix(); } catch (e) { console.warn("Pix não lido:", e?.code || e); if (aqui() && tela === "lendo") telaErro(); return; }
     if (!aqui()) return;
-    if (tela === "lendo") telaPronta();
+    if (tela === "lendo") { if (pixConta || pixCerto) telaPronta(); else telaErro(); } // sem internet: não dá para dizer que não tem
     else if (JSON.stringify(pixConta || null) !== antes) { // mudou em outro aparelho
       if (tela === "enviar" && pixConta) corpo.querySelector(".px-minha")?.replaceWith(linhaChave());
       else if (tela !== "form") telaPronta();
@@ -6084,7 +6107,7 @@ document.addEventListener("visibilitychange", marcarPresenca);
 // Sair da conta (fim das configurações), com confirmação
 // ======================================================
 // A mesma janela "Sair da conta?" do menu e das configurações do perfil (confirmar.js).
-$("btnSairConta").addEventListener("click", () => import("./confirmar.js?v=15").then((m) => m.sairDaConta({ antes: () => { try { sessionStorage.removeItem(CHAVE_AVAL); } catch {} } })));
+$("btnSairConta").addEventListener("click", () => import("./confirmar.js?v=16").then((m) => m.sairDaConta({ antes: () => { try { sessionStorage.removeItem(CHAVE_AVAL); } catch {} } })));
 
 // ======================================================
 // Atendimento do negócio (configurações)
@@ -6503,10 +6526,22 @@ document.querySelectorAll("[data-suporte]").forEach((a) => a.addEventListener("c
 // Foto de perfil (pelas configurações): mesma moldura do perfil
 // ======================================================
 const OPCOES_FOTO = { titulo: "Foto de perfil", dica: "O círculo mostra exatamente como sua foto aparece. Deixe o rosto dentro da linha tracejada.", proporcao: 1, circulo: true, larguraSaida: 480, qualidade: 0.86, limiteBytes: 250000 };
+let salvandoFoto = false;
+// url "" = sem foto (voltam as iniciais). O perfil público primeiro: se o servidor recusar, a conta não fica diferente dele.
+async function guardarFotoPerfil(url) {
+  await salvarPerfil({ fotoPerfil: url });
+  await fb.setDoc(fb.doc(fb.db, "usuarios", eu.uid), { fotoPerfil: url }, { merge: true });
+  meuPerfil.fotoPerfil = url;
+  perfis.delete(eu.uid);
+  const nome = meuPerfil.nome || eu.displayName || "Você";
+  ["cfgAvatar", "barraAvatar"].forEach((id) => pintarAvatar($(id), url, nome));
+}
 async function trocarFotoPerfil(arquivo) {
+  if (salvandoFoto) return;
   try {
     const dataUrl = await editarImagem(arquivo, OPCOES_FOTO);
     if (!dataUrl) return;
+    salvandoFoto = true;
     toast("Salvando foto...");
     let url = dataUrl;
     if (storageFns && window.firebaseStorage) {
@@ -6516,24 +6551,36 @@ async function trocarFotoPerfil(arquivo) {
         url = await storageFns.getDownloadURL(r);
       } catch (e) { console.warn("Storage indisponível, salvando no documento:", e); }
     }
-    await Promise.all([
-      fb.setDoc(fb.doc(fb.db, "usuarios", eu.uid), { fotoPerfil: url }, { merge: true }),
-      salvarPerfil({ fotoPerfil: url })
-    ]);
-    meuPerfil.fotoPerfil = url;
-    perfis.delete(eu.uid);
-    const nome = meuPerfil.nome || eu.displayName || "Você";
-    pintarAvatar($("cfgAvatar"), url, nome);
-    pintarAvatar($("barraAvatar"), url, nome);
+    await guardarFotoPerfil(url);
     toast("Foto de perfil atualizada");
-  } catch (e) { console.error(e); toast("Não foi possível salvar a foto."); }
+  } catch (e) { console.error(e); toast(e?.servidor ? e.message : "Não foi possível salvar a foto. Confira a internet e tente de novo."); }
+  finally { salvandoFoto = false; }
 }
-["cfgTrocarFoto", "cfgFotoBt"].forEach((id) => $(id).addEventListener("click", () => $("cfgArquivoFoto").click()));
-$("cfgArquivoFoto").addEventListener("change", () => {
-  const f = $("cfgArquivoFoto").files?.[0];
-  $("cfgArquivoFoto").value = "";
+async function removerFotoPerfil() {
+  if (salvandoFoto || !(await confirmarHF({ titulo: "Remover a foto de perfil?", texto: "No lugar dela aparecem as iniciais do seu nome. Dá para pôr outra quando quiser.", ok: "Remover foto", cancelar: "Voltar", icone: "lixo" }))) return;
+  salvandoFoto = true;
+  try { await guardarFotoPerfil(""); toast("Foto de perfil removida"); }
+  catch (e) { console.error(e); toast(e?.servidor ? e.message : "Não foi possível remover a foto. Confira a internet e tente de novo."); }
+  finally { salvandoFoto = false; }
+}
+// Antes a galeria abria direto. A lista de fotos é a do próprio celular (o Android não deixa o app desenhar por cima dela);
+// a escolha do que fazer é daqui.
+function abrirOpcoesFoto() {
+  if (salvandoFoto) { toast("Salvando a foto, só um instante."); return; }
+  const tem = !!urlSegura(meuPerfil?.fotoPerfil);
+  abrirOpcoes("Foto de perfil", [
+    tem && { rotulo: "Ver foto", icone: "olho", acao: () => abrirVisualizador(meuPerfil.fotoPerfil) },
+    matchMedia("(pointer: coarse)").matches && { rotulo: "Tirar foto", sub: "Com a câmera do celular", icone: "camera", acao: () => $("cfgCameraFoto").click() },
+    { rotulo: "Escolher da galeria", sub: "Depois você ajusta o recorte", icone: "imagem", acao: () => $("cfgArquivoFoto").click() },
+    tem && { rotulo: "Remover foto", icone: "lixo", perigo: true, acao: removerFotoPerfil }
+  ].filter(Boolean));
+}
+["cfgTrocarFoto", "cfgFotoBt"].forEach((id) => $(id).addEventListener("click", abrirOpcoesFoto));
+["cfgArquivoFoto", "cfgCameraFoto"].forEach((id) => $(id).addEventListener("change", () => {
+  const f = $(id).files?.[0];
+  $(id).value = "";
   if (f) trocarFotoPerfil(f);
-});
+}));
 
 // ======================================================
 // Configurações: respostas rápidas, contas bloqueadas, atalhos e restaurar
