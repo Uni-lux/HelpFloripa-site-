@@ -88,6 +88,32 @@ const chat = async () => {
   await browser.close();
 };
 
+// Chat (23/12/2026): várias fotos de uma vez, câmera do app com foto e vídeo na mesma tela, e nada fica "aceso" depois do toque.
+const fotosDoChat = async () => {
+  const { browser, p } = await abrir("novo", `mensagens.html?conversa=${U.conv}`);
+  await p.evaluate(() => { window.__cam = []; window.HFNativo.camera = (f, mb) => window.__cam.push([f, mb]); });
+  await p.waitForSelector("#btnAnexar", { timeout: 20000 }); await p.waitForTimeout(1500);
+  const op = async (t) => { await p.locator("#btnAnexar").click(); await p.waitForTimeout(500); return tocar(p, () => p.locator(".ax-op", { hasText: t }).click()); };
+  const antes = await p.locator(".bolha img").count();
+  let fc = await op("Galeria");
+  ok(await avisos(p) === "[[10,false]]" && fc.isMultiple(), "Galeria do chat: até 10 de uma vez");
+  await fc.setFiles(fotos.slice(0, 3));
+  await p.waitForFunction(() => /3 fotos/.test(document.getElementById("anexoTipo")?.textContent || ""), null, { timeout: 15000 });
+  ok(true, "as 3 ficam em cima do campo, para enviar juntas");
+  await p.locator("#btnEnviar").click();
+  await p.waitForFunction((n) => document.querySelectorAll(".bolha img").length >= n + 3, antes, { timeout: 25000 });
+  ok(true, "enviou as 3");
+  fc = await op("Câmera"); await avisos(p);
+  ok(await p.evaluate(() => JSON.stringify(window.__cam)) === "[[false,48]]", "Câmera: avisa o app (de trás, vídeo até 48 MB)");
+  await fc.setFiles(fotos[3]); await p.waitForFunction(() => !document.getElementById("barraAnexo").hidden, null, { timeout: 15000 });
+  ok(await p.locator("#anexoTipo").textContent() === "Foto", "foto da câmera entra no campo"); await p.locator("#cancelarAnexo").click();
+  // Celular com caneta (Samsung) diz que tem "hover": o botão ficava aceso depois do toque. Só o mouse acende.
+  const soMouse = await p.evaluate(() => { const r = []; const ver = (rs, m) => { for (const x of rs) { if (x.cssRules && x.conditionText !== undefined) ver(x.cssRules, m + x.conditionText); else if (/:hover/.test(x.selectorText || "") && /icon-btn|conv-item|ax-op|quem/.test(x.selectorText) && !/pointer: fine/.test(m)) r.push(x.selectorText); } }; for (const f of document.styleSheets) if (/mensagens\.css/.test(f.href || "")) ver(f.cssRules, ""); return r; });
+  ok(!soMouse.length, "botões do chat só acendem com o mouse em cima " + soMouse.join(" | "));
+  ok(!p.erros.length, "sem erro na página " + p.erros.join(" | "));
+  await browser.close();
+};
+
 const semApp = async (modo, nome) => {
   const { browser, p } = await abrir(modo, "feed.html");
   await abrirForm(p);
@@ -98,7 +124,7 @@ const semApp = async (modo, nome) => {
   await browser.close();
 };
 
-const PARTES = { diario, flash, chat, antigo: () => semApp("antigo", "app antigo"), navegador: () => semApp(null, "navegador") };
+const PARTES = { diario, flash, chat, fotos: fotosDoChat, antigo: () => semApp("antigo", "app antigo"), navegador: () => semApp(null, "navegador") };
 const pedidas = process.argv.slice(2);
 for (const [n, fn] of Object.entries(PARTES)) if (!pedidas.length || pedidas.includes(n)) { console.log(n); try { await fn(); } catch (e) { ok(false, `${n}: ${e.message.split("\n")[0]}`); } }
 process.exit();

@@ -27,6 +27,8 @@ jobs:
     env:
       TIPO: ${{ inputs.tipo || 'teste' }}
       HF_VERSAO: ${{ github.run_number }}
+      # Galeria própria (permissão de fotos): ponha "1" se a Google Play recusar a declaração de fotos e vídeos.
+      HF_SEM_GALERIA: ""
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4

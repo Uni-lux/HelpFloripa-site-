@@ -154,7 +154,7 @@ if (parte === "vivo") {
   const c = p.locator(".lv-cartao"), n = await c.count(), tx = (i) => c.nth(n - 3 + i).textContent();
   ok(/Você parou de compartilhar/.test(await tx(0)) && /Encerrado às \d\d:\d\d/.test(await tx(0)) && /Ver o último lugar/.test(await tx(0)) && !/Ver ao vivo/.test(await tx(0)), "parado: diz a hora e não oferece mais “Ver ao vivo”");
   ok(/tempo do compartilhamento acabou/.test(await tx(1)), "tempo acabou: não diz que você parou");
-  ok(/Sem sinal há 20 min/.test(await tx(2)) && /Ver ao vivo/.test(await tx(2)), "aparelho parou de mandar: diz há quanto tempo");
+  ok(/Sem sinal há 20 min/.test(await tx(2)) && /Ver o último lugar/.test(await tx(2)) && !/Ver ao vivo/.test(await tx(2)), "aparelho parou de mandar: diz há quanto tempo");
   await c.last().scrollIntoViewIfNeeded(); await foto("vivo-cartoes");
   // compartilhar de verdade
   await p.locator("#btnAnexar").tap(); await p.waitForTimeout(500); await p.locator(".pv-fundo button", { hasText: "Localização" }).first().tap(); await p.waitForSelector(".lv-tela"); await p.waitForTimeout(1200);

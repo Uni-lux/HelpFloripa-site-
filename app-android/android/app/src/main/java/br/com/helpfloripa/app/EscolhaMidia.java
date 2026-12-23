@@ -1,6 +1,5 @@
 package br.com.helpfloripa.app;
 
-import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
@@ -18,9 +17,14 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.core.content.FileProvider;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
+ * Quem atende os campos de foto e vídeo do site. Desde 23/12/2026: a galeria e a câmera DO APP (GaleriaActivity e
+ * CameraActivity); o seletor e a câmera do Android ficaram de reserva (permissão negada, câmera que não abre, app compilado
+ * sem a galeria). Abaixo, a história do seletor do Android.
+ *
  * Seletor de fotos e vídeos do próprio Android (22/12/2026). Antes, "Galeria" abria o gerenciador de arquivos do sistema.
  * Agora os campos do site que aceitam só foto e/ou vídeo abrem o seletor de fotos do celular (álbuns, data, ordem de toque)
  * sem pedir nenhuma permissão: o app só enxerga o que a pessoa marcou.
@@ -61,11 +65,16 @@ final class EscolhaMidia {
 
     private final ComponentActivity tela;
     private final ActivityResultLauncher<Intent> lancador;
+    private final ActivityResultLauncher<Intent> nosso; // galeria e câmera do app
     private ValueCallback<Uri[]> esperando;
+    // O pedido de agora, para trocar de caminho no meio (galeria → câmera, permissão negada → seletor do Android).
+    private int tipoAgora, quantasAgora; private boolean daCamera; private Runnable cameraDoSistema;
 
     // Aviso do site para a próxima escolha (chega por outra linha de execução, sempre antes de o campo abrir).
     private volatile int pedidas = 0;
-    private volatile boolean arquivos = false;
+    private volatile boolean arquivos = false, frente = false;
+    private volatile int maxMb = 0;
+    private int mbAgora;
 
     /** Criar no onCreate da tela (o Android exige o registro antes de ela aparecer). */
     EscolhaMidia(ComponentActivity tela) {
@@ -76,12 +85,48 @@ final class EscolhaMidia {
             esperando = null;
             entregar(uris.isEmpty() ? null : uris.toArray(new Uri[0]), cb);
         });
+        nosso = tela.registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), r -> {
+            int cod = r.getResultCode();
+            if (esperando == null) return;
+            if (cod == GaleriaActivity.PELA_CAMERA && abrirCamera(false)) return;
+            if (cod == CameraActivity.PELA_GALERIA && abrirGaleria()) return;
+            // Permissão negada ou tela que não abriu: o caminho do Android, sem a pessoa precisar tocar de novo.
+            if (cod == GaleriaActivity.PELO_SISTEMA || cod == GaleriaActivity.PELA_CAMERA || cod == CameraActivity.PELA_GALERIA) {
+                if (daCamera && cod == GaleriaActivity.PELO_SISTEMA && cameraDoSistema != null) { Runnable s = cameraDoSistema; esperando = null; cameraDoSistema = null; s.run(); return; }
+                if (abrirSeletor()) return;
+            }
+            ArrayList<Uri> l = cod == android.app.Activity.RESULT_OK && r.getData() != null ? r.getData().<Uri>getParcelableArrayListExtra(GaleriaActivity.URIS) : null;
+            ValueCallback<Uri[]> cb = esperando;
+            esperando = null; cameraDoSistema = null;
+            entregar(l == null || l.isEmpty() ? null : l.toArray(new Uri[0]), cb);
+        });
+    }
+
+    private boolean abrirNosso(Intent i) {
+        // Não é a pessoa saindo do app: sem isto, numa chamada de vídeo minimizada o app viraria janelinha.
+        try { nosso.launch(i.addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION)); return true; } catch (RuntimeException e) { return false; }
+    }
+    private boolean abrirGaleria() {
+        if (!GaleriaActivity.existe(tela) || (GaleriaActivity.acesso(tela, tipoAgora) == 0 && GaleriaActivity.recusou(tela))) return false;
+        daCamera = false;
+        return abrirNosso(new Intent(tela, GaleriaActivity.class).putExtra(GaleriaActivity.TIPO, tipoAgora).putExtra(GaleriaActivity.QUANTAS, quantasAgora));
+    }
+    private boolean abrirCamera(boolean frente) {
+        if (!tela.getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_CAMERA_ANY)) return false;
+        daCamera = true;
+        return abrirNosso(new Intent(tela, CameraActivity.class).putExtra(CameraActivity.TIPO, tipoAgora).putExtra(CameraActivity.FRENTE, frente).putExtra(CameraActivity.MB, mbAgora)
+            .putExtra(CameraActivity.GALERIA, GaleriaActivity.existe(tela) && GaleriaActivity.acesso(tela, tipoAgora) > 0));
+    }
+    private boolean abrirSeletor() {
+        try { lancador.launch(intencao(tipoAgora, quantasAgora).addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION)); return true; } catch (RuntimeException e) { return false; }
     }
 
     void aviso(int quantas, boolean pedeArquivos) {
         pedidas = Math.max(0, quantas);
         arquivos = pedeArquivos;
     }
+
+    void camera(boolean deFrente, int mb) { frente = deFrente; maxMb = Math.max(0, mb); }
 
     // A página SEMPRE precisa de uma resposta (mesmo "nada"): sem ela o campo de arquivo para de abrir.
     private void entregar(Uri[] uris, ValueCallback<Uri[]> cb) {
@@ -129,31 +174,27 @@ final class EscolhaMidia {
         }
     }
 
-    /** true = o seletor abriu e vai responder à página; false = segue pelo caminho de antes (câmera, arquivos). */
-    boolean abrir(ValueCallback<Uri[]> cb, WebChromeClient.FileChooserParams p) {
+    /** true = abriu e vai responder à página; false = segue pelo caminho de antes (arquivos, câmera do sistema). `sistema` = a câmera do sistema, para usar se a do app não abrir. */
+    boolean abrir(ValueCallback<Uri[]> cb, WebChromeClient.FileChooserParams p, Runnable sistema) {
         int pedidasAgora = pedidas;
-        boolean arquivosAgora = arquivos;
-        aviso(0, false); // vale para uma escolha só
+        boolean arquivosAgora = arquivos, frenteAgora = frente;
+        mbAgora = maxMb;
+        aviso(0, false); frente = false; maxMb = 0; // vale para uma escolha só
         limpar(tela, 86400000L); // as cópias de mais de um dia saem
-        if (p.isCaptureEnabled()) return false;
         int t = tipo(p.getAcceptTypes());
         if (t == NENHUM) return false;
-        try {
-            // Pastas do celular (importar figurinha): o pedido comum de "escolher arquivo" de imagem abre a galeria nos
-            // Androids novos, onde a pasta de figurinhas do WhatsApp não aparece. Este abre sempre o gerenciador de arquivos.
-            Intent i = arquivosAgora
-                ? new ActivityResultContracts.OpenDocument().createIntent(tela, p.getAcceptTypes()).addCategory(Intent.CATEGORY_OPENABLE)
-                : intencao(t, quantas(p.getMode() == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE, pedidasAgora, teto()));
-            // Não é a pessoa saindo do app: sem isto, numa chamada de vídeo minimizada o app viraria janelinha.
-            i.addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION);
-            entregar(null, esperando); // uma escolha anterior que ficou sem resposta
-            esperando = cb;
-            lancador.launch(i);
-            return true;
-        } catch (ActivityNotFoundException | IllegalArgumentException | IllegalStateException | SecurityException e) {
-            esperando = null;
-            return false;
+        entregar(null, esperando); // uma escolha anterior que ficou sem resposta
+        esperando = cb; tipoAgora = t; cameraDoSistema = null;
+        quantasAgora = p.isCaptureEnabled() ? 1 : quantas(p.getMode() == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE, pedidasAgora, 100);
+        if (p.isCaptureEnabled()) { cameraDoSistema = sistema; if (abrirCamera(frenteAgora)) return true; esperando = null; cameraDoSistema = null; return false; }
+        // Pastas do celular (importar figurinha): o pedido comum de "escolher arquivo" de imagem abre a galeria nos
+        // Androids novos, onde a pasta de figurinhas do WhatsApp não aparece. Este abre sempre o gerenciador de arquivos.
+        if (arquivosAgora) {
+            try { lancador.launch(new ActivityResultContracts.OpenDocument().createIntent(tela, p.getAcceptTypes()).addCategory(Intent.CATEGORY_OPENABLE).addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION)); return true; }
+            catch (RuntimeException e) { esperando = null; return false; }
         }
+        if (abrirGaleria() || abrirSeletor()) return true;
+        esperando = null; return false;
     }
 
     private static int teto() {
@@ -173,6 +214,7 @@ final class EscolhaMidia {
             .setAccentColor(Color.parseColor("#00ADEE") & 0xFFFFFFFFL);
         // Várias: o número da ordem de toque aparece em cada uma, e é nessa ordem que elas entram na publicação.
         if (n != 1) b.setOrderedSelection(true);
+        if (n > 1) n = Math.min(n, teto());
         if (n > 1) b.setMaxItems(n);
         PickVisualMediaRequest pedido = b.build();
         if (n == 1) return new ActivityResultContracts.PickVisualMedia().createIntent(tela, pedido);
@@ -180,7 +222,7 @@ final class EscolhaMidia {
             .createIntent(tela, pedido);
     }
 
-    private static final String PASTA = "escolhidas";
+    static final String PASTA = "escolhidas";
     /**
      * Cópias que ficam no celular: fotos tiradas pela câmera do sistema (pasta do Capacitor, nunca saíam) e as convertidas
      * em JPEG. Saem as mais velhas que "idade"; ao sair da conta (Notificador.esquecerTudo), todas.
