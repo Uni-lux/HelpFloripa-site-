@@ -20,6 +20,7 @@ if (!window.__hfSemMenuImagem) {
     html, a, button, [role='button'], label, summary { -webkit-tap-highlight-color: transparent; }
     @media (pointer: coarse) {
       html, body, body * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+      a { -webkit-user-drag: none; user-drag: none; }
       input, textarea, select, [contenteditable='true'], [contenteditable='true'] *, [data-selecionavel], [data-selecionavel] * { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
       /* sem a barrinha de rolagem do lado (que acompanha subindo/descendo), como nos apps (10/11/2026) */
       html, body, body * { scrollbar-width: none; }
@@ -60,6 +61,8 @@ if (!window.__hfSemMenuImagem) {
       (document.head || document.documentElement).appendChild(c);
     }
   } catch {}
-  document.addEventListener("dragstart", (e) => { if (e.target?.closest?.("img, picture, video, canvas, svg")) e.preventDefault(); }, true);
+  // Segurar um link no celular "arrastava" o endereço: aparecia um quadro cinza com o nome e o link da página (prints do dono,
+  // 23/12/2026, barra de baixo).
+  document.addEventListener("dragstart", (e) => { if (e.target?.closest?.("img, picture, video, canvas, svg") || (toque() && !emCampo(e.target))) e.preventDefault(); }, true);
 }
 export {};

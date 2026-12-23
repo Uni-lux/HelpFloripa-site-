@@ -110,7 +110,7 @@ public final class LigacaoNativa {
     private final List<Map<String, Object>> filaCand = new ArrayList<>();
     private final List<IceCandidate> pendentes = new ArrayList<>();
     private ListenerRegistration escutaDoc, escutaCand;
-    private ToneGenerator chamando;
+    private SomChamando chamando;
     private PowerManager.WakeLock proximidade;
     private String reUltima = "";
     private int audioModoAntes = AudioManager.MODE_NORMAL;
@@ -490,7 +490,7 @@ public final class LigacaoNativa {
             caiuEm = 0;
             if (fase != Fase.CONECTADA) {
                 if (inicio == 0) inicio = System.currentTimeMillis();
-                fase = Fase.CONECTADA; aviso = ""; vibrarConectou();
+                fase = Fase.CONECTADA; aviso = ""; vibrarConectou(); H.postDelayed(soltarSom, 3000);
                 H.removeCallbacks(medir); H.postDelayed(medir, 3000);
                 tocarChamando(false);
                 enviarEstado(); proximidade();
@@ -595,6 +595,13 @@ public final class LigacaoNativa {
             telaLocal = local; telaRemota = remota;
             if (trilhaVideo != null && local != null) trilhaVideo.addSink(local);
             if (videoRemoto != null && remota != null) videoRemoto.addSink(remota);
+        });
+    }
+    /** Esta tela saiu; se outra já tomou o lugar dela, nada muda. */
+    void largarTela(VideoSink t) {
+        H.post(() -> {
+            if (telaRemota == t) { if (videoRemoto != null) videoRemoto.removeSink(t); telaRemota = null; }
+            if (telaLocal == t) { if (trilhaVideo != null) trilhaVideo.removeSink(t); telaLocal = null; }
         });
     }
     boolean temVideoRemoto() { return videoRemoto != null && outroCam; }
@@ -725,10 +732,12 @@ public final class LigacaoNativa {
                 }
             };
             am.registerAudioDeviceCallback(aparelhos, H);
+            if (chamando == null) { chamando = new SomChamando(); chamando.tocar(false); } // segura a saída até a conversa começar
             aplicarSom();
             H.postDelayed(olharChip, 1000);
         } else {
             H.removeCallbacks(conferirSom); H.removeCallbacks(olharChip); H.removeCallbacks(medir);
+            soltarSom.run();
             try {
                 if (aparelhos != null) am.unregisterAudioDeviceCallback(aparelhos);
                 aparelhos = null;
@@ -809,6 +818,7 @@ public final class LigacaoNativa {
     }
     /** Ligação do chip atendida no meio: a nossa fica em espera e volta sozinha quando ela acaba. */
     private final Runnable olharChip = this::verChip;
+    private int foraDoLugar;
     private void verChip() {
         if (terminou) return;
         AudioManager am = ctx.getSystemService(AudioManager.class);
@@ -816,6 +826,14 @@ public final class LigacaoNativa {
         if (noChip != espera) {
             emEspera(noChip);
             if (!noChip) { am.setMode(AudioManager.MODE_IN_COMMUNICATION); aplicarSom(); }
+        } else if (am != null && !espera) {
+            // O celular desfez o modo de ligação ou trocou a saída sozinho: volta para o que a pessoa escolheu.
+            if (am.getMode() == AudioManager.MODE_NORMAL) { am.setMode(AudioManager.MODE_IN_COMMUNICATION); aplicarSom(); foraDoLugar = 0; }
+            else {
+                String real = saidaReal();
+                foraDoLugar = real.isEmpty() || real.equals(saida) ? 0 : foraDoLugar + 1;
+                if (foraDoLugar >= 3) { foraDoLugar = 0; porSaida(); }
+            }
         }
         H.postDelayed(olharChip, 1000);
     }
@@ -879,11 +897,13 @@ public final class LigacaoNativa {
         } catch (Exception ignored) {}
     }
     private void tocarChamando(boolean sim) {
-        try {
-            if (sim && chamando == null) { chamando = new ToneGenerator(AudioManager.STREAM_VOICE_CALL, 70); chamando.startTone(ToneGenerator.TONE_SUP_RINGTONE); }
-            else if (!sim && chamando != null) { chamando.stopTone(); chamando.release(); chamando = null; }
-        } catch (Exception ignored) {}
+        if (sim == tocandoChamando || chamando == null) return;
+        tocandoChamando = sim;
+        chamando.tocar(sim); // parou de chamar: continua mudo até a conversa começar (soltarSom)
     }
+    private boolean tocandoChamando;
+    /** A conversa já tem o som dela segurando a saída. */
+    private final Runnable soltarSom = () -> { if (chamando != null) { chamando.parar(); chamando = null; } tocandoChamando = false; };
 
     // ---------- aviso para a outra pessoa (função "ligacao") ----------
     private void avisarFuncao() {

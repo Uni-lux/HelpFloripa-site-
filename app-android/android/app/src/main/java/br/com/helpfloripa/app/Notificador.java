@@ -475,6 +475,14 @@ public final class Notificador {
             .setContentIntent(abrir(ctx, url, cod, null))
             .addAction(video ? R.drawable.ic_lig_video : R.drawable.ic_lig_atender, "Ligar de volta", abrir(ctx, url + "&ligar=" + (video ? "video" : "audio"), cod + 1, null))
             .addAction(R.drawable.ic_lig_mensagem, "Mensagem", abrir(ctx, url, cod + 2, null));
+        // Não tocou por causa da lua: diz o motivo e leva ao ajuste em que as ligações passam a tocar mesmo com ela ligada.
+        if (Toque.caladoPelaLua(ctx)) {
+            b.setContentText((quantas > 1 ? quantas + " chamadas perdidas" : "Chamada perdida") + " · não tocou: “Não perturbe” ligado");
+            android.content.Intent aj = new android.content.Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.getPackageName()).putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, canalLigacao(ctx))
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            b.addAction(R.drawable.ic_lig_alto, "Deixar tocar", PendingIntent.getActivity(ctx, cod + 3, aj, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+        }
         mostrar(ctx, tag, b.build());
     }
 

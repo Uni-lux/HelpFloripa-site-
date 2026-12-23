@@ -1667,7 +1667,7 @@ export function descreverChamada({ modo, resultado, duracao = 0, saiu = true }) 
     const estado = { cancelada: "Cancelada", perdida: "Sem resposta", recusada: "Não atendida", ocupada: "Ocupado" }[res] || "Não atendida";
     return { titulo: qual, estado, tom: "neutro", perdida: false, falou: false, direcao };
   }
-  if (res === "recusada") return { titulo: qual, estado: "Recusada por você", tom: "neutro", perdida: false, falou: false, direcao };
+  if (res === "recusada") return { titulo: qual, estado: "Você recusou", tom: "neutro", perdida: false, falou: false, direcao };
   return { titulo: qual + " perdida", estado: "Perdida", tom: "perdida", perdida: true, falou: false, direcao: "Perdida" };
 }
 // Texto curto (prévia da conversa, registro da equipe): "Chamada de voz · 2 min 05 s", "Chamada de vídeo perdida".

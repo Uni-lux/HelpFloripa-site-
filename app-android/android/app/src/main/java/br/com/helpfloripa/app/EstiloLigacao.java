@@ -91,8 +91,8 @@ final class EstiloLigacao {
             setOnClickListener(v -> { performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY); r.run(); });
             setOnTouchListener((v, e) -> {
                 int a = e.getActionMasked();
-                if (a == android.view.MotionEvent.ACTION_DOWN) bola.setAlpha(.6f);
-                else if (a == android.view.MotionEvent.ACTION_UP || a == android.view.MotionEvent.ACTION_CANCEL) bola.setAlpha(1);
+                if (a == android.view.MotionEvent.ACTION_DOWN) { bola.setAlpha(.7f); bola.setScaleX(.9f); bola.setScaleY(.9f); }
+                else if (a == android.view.MotionEvent.ACTION_UP || a == android.view.MotionEvent.ACTION_CANCEL) { bola.setAlpha(1); bola.setScaleX(1); bola.setScaleY(1); }
                 return false;
             });
         }

@@ -135,7 +135,7 @@ public class HFNotifPlugin extends Plugin {
             telaCheia = nm != null && nm.canUseFullScreenIntent();
         }
         r.put("telaCheia", telaCheia);
-        r.put("naoPerturbe", Toque.naoPerturbe(getContext())); // lua ligada: a ligação não toca
+        r.put("naoPerturbe", Toque.caladoPelaLua(getContext())); // lua ligada: a ligação não toca
         r.put("permitidas", androidx.core.app.NotificationManagerCompat.from(getContext()).areNotificationsEnabled());
         r.put("ajustes", true); // este app tem o ajusteNotif e o texto
         call.resolve(r);

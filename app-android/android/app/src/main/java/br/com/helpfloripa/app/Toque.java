@@ -64,6 +64,15 @@ final class Toque {
      */
     static boolean peloApp(Context c) { return Build.VERSION.SDK_INT < 37 && !naoPerturbe(c); }
 
+    /** A lua está ligada e as ligações do Help Floripa não têm permissão para tocar mesmo assim. */
+    static boolean caladoPelaLua(Context c) {
+        if (!naoPerturbe(c)) return false;
+        try {
+            NotificationChannel k = c.getSystemService(NotificationManager.class).getNotificationChannel(Notificador.canalLigacao(c));
+            return k == null || !k.canBypassDnd() || filtro(c) == NotificationManager.INTERRUPTION_FILTER_NONE;
+        } catch (Exception e) { return true; }
+    }
+
     static synchronized boolean tocando() { return som != null || vib != null; }
 
     static synchronized void tocar(Context ctx) {
