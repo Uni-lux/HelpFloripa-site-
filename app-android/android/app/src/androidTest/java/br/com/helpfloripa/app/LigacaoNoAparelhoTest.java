@@ -32,6 +32,8 @@ public class LigacaoNoAparelhoTest {
     private final Instrumentation ins = InstrumentationRegistry.getInstrumentation();
     private static final long LENTO = 5000; // o Android virtual sem aceleração demora a desenhar
     private Context c;
+    // Um nome por rodada: ligação encerrada não volta a tocar por 2 minutos, nem no teste seguinte.
+    private final String T1 = "t1-" + System.nanoTime(), T2 = "t2-" + System.nanoTime();
 
     @Before public void antes() throws Exception {
         c = ins.getTargetContext();
@@ -39,7 +41,7 @@ public class LigacaoNoAparelhoTest {
             try { ins.getUiAutomation().grantRuntimePermission(c.getPackageName(), p); } catch (Exception ignored) {}
         por("atual", null, null);
     }
-    @After public void depois() throws Exception { por("atual", null, null); Chamadas.resolvida(c, "t1"); Chamadas.resolvida(c, "t2"); Thread.sleep(500); }
+    @After public void depois() throws Exception { por("atual", null, null); Chamadas.resolvida(c, T1); Chamadas.resolvida(c, T2); Thread.sleep(500); }
 
     private static void por(String campo, Object em, Object v) throws Exception { Field f = LigacaoNativa.class.getDeclaredField(campo); f.setAccessible(true); f.set(em, v); }
     private static Map<String, String> chegando(String id, String modo) {
@@ -64,22 +66,22 @@ public class LigacaoNoAparelhoTest {
     }
 
     @Test public void tocaUmaVezEPara() throws Exception {
-        TocandoServico.tocar(c, chegando("t1", "video"));
+        TocandoServico.tocar(c, chegando(T1, "video"));
         esperar(() -> notificacao(TocandoServico.ID) != null, "a notificação da ligação aparece");
         esperar(Toque::tocando, "toca");
-        TocandoServico.tocar(c, chegando("t1", "video")); // aviso repetido
-        assertTrue(TocandoServico.tocando("t1"));
-        TocandoServico.silenciar(c, "t1");
+        TocandoServico.tocar(c, chegando(T1, "video")); // aviso repetido
+        assertTrue(TocandoServico.tocando(T1));
+        TocandoServico.silenciar(c, T1);
         esperar(() -> !Toque.tocando(), "silenciar cala");
         Thread.sleep(800);
         assertTrue("mas a notificação continua, para ainda atender", notificacao(TocandoServico.ID) != null);
-        Chamadas.resolvida(c, "t1");
+        Chamadas.resolvida(c, T1);
         esperar(() -> notificacao(TocandoServico.ID) == null, "acabou: a notificação sai");
-        TocandoServico.tocar(c, chegando("t1", "video")); // aviso atrasado
+        TocandoServico.tocar(c, chegando(T1, "video")); // aviso atrasado
         Thread.sleep(800);
         assertFalse("ligação que acabou não volta a tocar", Toque.tocando());
         // Começou e acabou no mesmo instante: o app não pode cair (serviço pedido e nunca mostrado).
-        TocandoServico.tocar(c, chegando("t2", "audio")); Chamadas.resolvida(c, "t2");
+        TocandoServico.tocar(c, chegando(T2, "audio")); Chamadas.resolvida(c, T2);
         Thread.sleep(2500);
         assertEquals(null, notificacao(TocandoServico.ID));
         assertFalse(Toque.tocando());
@@ -107,6 +109,72 @@ public class LigacaoNoAparelhoTest {
         Thread.sleep(LENTO); foto("mudo-alto-avisos");
         l.inicio = 0; l.aviso = "Sem resposta"; l.fase = LigacaoNativa.Fase.FIM; l.fim = "perdida"; l.cam = false; por("terminou", l, true);
         Thread.sleep(LENTO); foto("sem-resposta");
+    }
+
+    private LigacaoNativa ligacao(String id, boolean video) throws Exception {
+        Constructor<?> k = LigacaoNativa.class.getDeclaredConstructors()[0]; k.setAccessible(true);
+        LigacaoNativa l = (LigacaoNativa) k.newInstance(c, id, "y", "x", "x_y", "Suelane Maria", "", video, true);
+        por("atual", null, l);
+        return l;
+    }
+    private static void som(LigacaoNativa l, boolean liga) throws Exception {
+        java.lang.reflect.Method m = LigacaoNativa.class.getDeclaredMethod("audioLigacao", boolean.class); m.setAccessible(true); m.invoke(l, liga);
+    }
+    /** Chamando, sem conversa ainda: o modo de ligação e o Viva-voz continuam valendo depois dos 6 s em que o Android os desfazia. */
+    @Test public void vivaVozChamando() throws Exception {
+        android.media.AudioManager am = c.getSystemService(android.media.AudioManager.class);
+        LigacaoNativa l = ligacao("s1", false);
+        c.startActivity(new Intent(c, EmLigacaoActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        esperar(() -> EmLigacaoActivity.naFrente, "a tela abre");
+        java.lang.reflect.Method toca = LigacaoNativa.class.getDeclaredMethod("tocarChamando", boolean.class); toca.setAccessible(true);
+        ins.runOnMainSync(() -> { try { som(l, true); toca.invoke(l, true); l.usarSaida("alto"); } catch (Exception x) { throw new RuntimeException(x); } });
+        for (int i = 0; i < 28; i++) {
+            Thread.sleep(500);
+            assertEquals("modo de ligação aos " + i / 2 + " s", android.media.AudioManager.MODE_IN_COMMUNICATION, am.getMode());
+            if (i > 2 && android.os.Build.VERSION.SDK_INT >= 31) assertEquals("alto-falante aos " + i / 2 + " s", android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, am.getCommunicationDevice().getType());
+            if (i == 14) ins.runOnMainSync(() -> { try { toca.invoke(l, false); } catch (Exception x) { throw new RuntimeException(x); } }); // atendeu, conectando
+        }
+        ins.runOnMainSync(() -> { try { som(l, false); } catch (Exception x) { throw new RuntimeException(x); } });
+        assertEquals(android.media.AudioManager.MODE_NORMAL, am.getMode());
+    }
+    /** A janelinha do Android é desenhada pelo SystemUI, que a imagem de teste "atd" não tem (nela vale a do app). */
+    private boolean temSystemUi() {
+        try { c.getPackageManager().getPackageInfo("com.android.systemui", 0); return true; } catch (Exception e) { return false; }
+    }
+    /** Minimizar: voz = pílula dentro do app; vídeo = janelinha do Android e, fechada ela, a janelinha do app. Tocar volta. */
+    @Test public void minimizar() throws Exception {
+        for (String caso : new String[]{"voz", "janelinha", "sem-janelinha"}) {
+            final boolean video = !"voz".equals(caso);
+            ins.getUiAutomation().executeShellCommand("appops set " + c.getPackageName() + " PICTURE_IN_PICTURE " + ("sem-janelinha".equals(caso) ? "ignore" : "allow")).close();
+            LigacaoNativa l = ligacao("m" + caso, video);
+            c.startActivity(new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            for (int i = 0; i < 6 && !MainActivity.naFrente; i++) Thread.sleep(10000); // a página demora no Android virtual
+            esperar(() -> MainActivity.naFrente, "o app abre");
+            Thread.sleep(LENTO);
+            l.inicio = System.currentTimeMillis() - 31000; l.fase = LigacaoNativa.Fase.CONECTADA;
+            EmLigacaoActivity a = (EmLigacaoActivity) ins.startActivitySync(new Intent(c, EmLigacaoActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            esperar(() -> EmLigacaoActivity.naFrente && JanelaNoApp.vista() == null, "na tela da ligação não há pílula");
+            Thread.sleep(2000);
+            java.lang.reflect.Method volta = EmLigacaoActivity.class.getDeclaredMethod("voltar"); volta.setAccessible(true);
+            ins.runOnMainSync(() -> { try { volta.invoke(a); } catch (Exception x) { throw new RuntimeException(x); } });
+            if (video && JanelaPip.permitida(c) && temSystemUi()) {
+                esperar(() -> EmLigacaoActivity.naJanelinha, "a janelinha do Android abre");
+                esperar(() -> MainActivity.naFrente, "e o app fica embaixo");
+                Thread.sleep(LENTO); foto("minimizada-android");
+                assertTrue("continua na janelinha", a.isInPictureInPictureMode());
+                assertEquals("sem as duas ao mesmo tempo", null, JanelaNoApp.vista());
+                ins.runOnMainSync(() -> a.moveTaskToBack(true)); // fechada no X
+            }
+            esperar(() -> MainActivity.naFrente && JanelaNoApp.vista() != null && JanelaNoApp.vista().getVisibility() == android.view.View.VISIBLE, "a ligação minimizada aparece no app: " + caso);
+            Thread.sleep(LENTO); foto("minimizada-" + caso);
+            ins.runOnMainSync(() -> JanelaNoApp.vista().performClick());
+            esperar(() -> EmLigacaoActivity.naFrente && JanelaNoApp.vista() == null, "tocar volta para a ligação");
+            por("terminou", l, true); l.fase = LigacaoNativa.Fase.FIM;
+            ins.runOnMainSync(a::finish);
+            esperar(() -> !EmLigacaoActivity.aVista, "a tela fecha");
+            Thread.sleep(1000);
+            assertEquals("acabou: nada fica no app", null, JanelaNoApp.vista());
+        }
     }
 
     /** O vídeo aparece de verdade (tela cheia e quadro pequeno) e troca de tamanho sem sumir: vídeo preto foi o defeito mais comum. */

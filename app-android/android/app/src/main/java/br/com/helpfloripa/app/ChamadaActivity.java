@@ -44,7 +44,7 @@ public class ChamadaActivity extends Activity {
     private EstiloLigacao e;
     private final EstiloLigacao.Fundo fundo = new EstiloLigacao.Fundo();
     private EstiloLigacao.Retrato retrato;
-    private EstiloLigacao.Botao verde;
+    private EstiloLigacao.Botao verde, vermelho, conversaB;
     private ImageView seta;
     private TextView nomeTv, dica;
     private ListenerRegistration escuta;
@@ -168,6 +168,7 @@ public class ChamadaActivity extends Activity {
             b.nome.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 13.5f);
             linha.addView(b, new LinearLayout.LayoutParams(0, -2, 1));
         }
+        vermelho = nao; conversaB = msg;
         nao.setContentDescription("Recusar"); msg.setContentDescription("Mensagem: silencia e abre a conversa"); verde.setContentDescription("Atender");
         nao.aoTocar(this::recusar); msg.aoTocar(this::mensagem);
         verde.setOnClickListener(v -> atender(false)); // leitor de tela e teclado
@@ -197,7 +198,7 @@ public class ChamadaActivity extends Activity {
 
     private boolean bloqueado() { KeyguardManager k = getSystemService(KeyguardManager.class); return k != null && k.isKeyguardLocked(); }
     private void pintarDica() {
-        dica.setText(mudo ? "Toque desligado · ainda dá para atender" : bloqueado() ? "Deslize para cima para atender" : "Toque para atender");
+        dica.setText(mudo ? "Toque desligado · ainda dá para atender" : Toque.caladoPelaLua(this) ? "“Não perturbe” ligado: este celular não toca" : bloqueado() ? "Deslize para cima para atender" : "Toque para atender");
         seta.setVisibility(bloqueado() ? View.VISIBLE : View.INVISIBLE);
     }
 
@@ -219,6 +220,12 @@ public class ChamadaActivity extends Activity {
         }
         return false;
     }
+    /** Balanço de telefone que vai diminuindo, entre dois pontos do ciclo (0 fora deles). */
+    static float balanco(float g, float de, float ate) {
+        if (g <= de || g >= ate) return 0;
+        float t = (g - de) / (ate - de);
+        return (float) Math.sin(t * 3 * 2 * Math.PI) * (1 - t);
+    }
     /** O botão verde e a seta "chamam" para cima enquanto ninguém mexe (pelo relógio: vale com as animações desligadas). */
     private void animar() {
         if (terminou) return;
@@ -226,6 +233,11 @@ public class ChamadaActivity extends Activity {
         float s = t < .5f ? (float) Math.sin(t * 2 * Math.PI) : 0;
         if (!dedo) verde.setTranslationY(-e.px(12) * s);
         seta.setTranslationY(-e.px(7) * s); seta.setAlpha(.35f + .65f * s);
+        // Um de cada vez: depois do verde, o telefone vermelho balança e a mensagem dá um pulinho.
+        float g = (SystemClock.uptimeMillis() % 3200) / 3200f;
+        vermelho.ic.setRotation(balanco(g, .25f, .47f) * 16);
+        float p = g > .75f && g < .95f ? (float) Math.sin((g - .75f) / .2f * Math.PI) : 0;
+        conversaB.ic.setScaleX(1 + .14f * p); conversaB.ic.setScaleY(1 + .14f * p);
         h.postDelayed(this::animar, 16);
     }
 

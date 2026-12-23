@@ -26,4 +26,19 @@ public class SaidaDoSomTest {
         assertEquals("alto", SaidaDoSom.alternar("fone")); assertEquals("fone", SaidaDoSom.alternar("alto"));
         assertTrue(SaidaDoSom.precisaLista(COM_BT)); assertFalse(SaidaDoSom.precisaLista(SEM_FONE));
     }
+
+    @Test public void toqueDeQuemChama() {
+        short[] s = SomChamando.onda(true), m = SomChamando.onda(false);
+        assertEquals("5 segundos: 1 tocando e 4 calado", 80000, s.length);
+        int pico = 0; for (int i = 0; i < 16000; i++) pico = Math.max(pico, Math.abs(s[i]));
+        assertTrue(pico > 9000 && pico < 14000);
+        assertTrue("começa e termina sem estalo", Math.abs(s[1]) < 200 && Math.abs(s[15999]) < 200);
+        for (int i = 16000; i < s.length; i++) assertEquals(0, s[i]);
+        for (short x : m) assertEquals(0, x);
+    }
+    @Test public void recusarBalancaEPara() {
+        assertEquals(0, ChamadaActivity.balanco(.1f, .25f, .47f), 0); assertEquals(0, ChamadaActivity.balanco(.6f, .25f, .47f), 0);
+        float maior = 0; for (float g = .25f; g < .47f; g += .001f) maior = Math.max(maior, Math.abs(ChamadaActivity.balanco(g, .25f, .47f)));
+        assertTrue(maior > .7f && maior <= 1);
+    }
 }

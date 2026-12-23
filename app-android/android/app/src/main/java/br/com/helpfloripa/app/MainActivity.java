@@ -121,7 +121,10 @@ public class MainActivity extends BridgeActivity {
         // ficava lá, mesmo já lida na conversa aberta. A página nem percebe que saiu da frente; o app tira.
         String c = conversaAberta;
         if (!c.isEmpty()) Notificador.tirar(this, "conv-" + c);
+        JanelaNoApp.conferir();
     }
+    /** A tela do app, se existe e não está fechando. */
+    static MainActivity aberta() { MainActivity a = viva != null ? viva.get() : null; return a == null || a.isFinishing() || a.isDestroyed() ? null : a; }
 
     // ---------- janelinha da chamada de vídeo feita pelo site (22/12/2026) ----------
     // Quando a ligação não é a nativa (EmLigacaoActivity), ela roda na própria página. Saindo do app, a página ia para trás
@@ -162,7 +165,7 @@ public class MainActivity extends BridgeActivity {
     static void abrirAjustePip() { MainActivity a = viva != null ? viva.get() : null; if (a != null) a.runOnUiThread(() -> JanelaPip.abrirAjuste(a)); }
 
     @Override
-    public void onPause() { super.onPause(); naFrente = false; }
+    public void onPause() { super.onPause(); naFrente = false; JanelaNoApp.conferir(); }
 
     // Por cima da tela de bloqueio SÓ durante a ligação atendida pelo site (22/12/2026). Antes, depois da 1ª ligação assim,
     // o app inteiro (conversas, perfil) continuava aparecendo com o celular bloqueado, sem pedir a senha.

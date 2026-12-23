@@ -36,6 +36,8 @@ import java.util.Set;
  */
 public class EmLigacaoActivity extends Activity implements LigacaoNativa.Ouvinte {
     static volatile boolean naFrente;
+    /** A tela da ligação aparece agora; ou está na janelinha do Android. Se nenhuma das duas, o app mostra a dele (JanelaNoApp). */
+    static volatile boolean aVista, naJanelinha;
     private static final int PEDIDO_CAMERA = 71;
     private static final long SOME_MS = 5000;
     private LigacaoNativa l;
@@ -73,6 +75,7 @@ public class EmLigacaoActivity extends Activity implements LigacaoNativa.Ouvinte
         // Android 16+: o "voltar" não chama mais o onBackPressed e fechava a tela da ligação.
         if (Build.VERSION.SDK_INT >= 33) try { getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::voltar); } catch (Exception ignored) {}
         uiDesde = SystemClock.elapsedRealtime();
+        setVolumeControlStream(android.media.AudioManager.STREAM_VOICE_CALL); // os botões de volume mexem na ligação
         montar();
         l.ouvir(this);
         h.post(relogio);
@@ -275,7 +278,7 @@ public class EmLigacaoActivity extends Activity implements LigacaoNativa.Ouvinte
     private org.webrtc.VideoSink sinkLocal, sinkRemoto;
 
     @Override public void mudou() { pintar(); }
-    private static String tempo(long seg) { return seg >= 3600 ? String.format(java.util.Locale.ROOT, "%d:%02d:%02d", seg / 3600, seg / 60 % 60, seg % 60) : String.format(java.util.Locale.ROOT, "%d:%02d", seg / 60, seg % 60); }
+    static String tempo(long seg) { return seg >= 3600 ? String.format(java.util.Locale.ROOT, "%d:%02d:%02d", seg / 3600, seg / 60 % 60, seg % 60) : String.format(java.util.Locale.ROOT, "%d:%02d", seg / 60, seg % 60); }
     private String textoSituacao() {
         if (l.terminou()) return !l.aviso.isEmpty() && l.inicio == 0 ? l.aviso : l.duracaoFim > 0 ? "Chamada encerrada · " + tempo(l.duracaoFim) : "Chamada encerrada";
         switch (l.fase) {
@@ -298,7 +301,8 @@ public class EmLigacaoActivity extends Activity implements LigacaoNativa.Ouvinte
         if (!rem || !loc) trocado = false;
         boolean localGrande = loc && (l.inicio == 0 || trocado);
         TelaVideo telaLocal = loc ? localGrande ? grande : pequena : null, telaRemota = rem ? trocado ? pequena : grande : null;
-        if (telaLocal != sinkLocal || telaRemota != sinkRemoto) {
+        // Fora da vista a imagem pode estar na janelinha do app: não toma de volta.
+        if ((aVista || emPip) && (telaLocal != sinkLocal || telaRemota != sinkRemoto)) {
             sinkLocal = telaLocal; sinkRemoto = telaRemota;
             grande.limpar(); pequena.limpar();
             if (!acabou) l.telas(telaLocal, telaRemota);
@@ -369,15 +373,19 @@ public class EmLigacaoActivity extends Activity implements LigacaoNativa.Ouvinte
         // Botão de início no meio da chamada de vídeo: vira a janelinha (do Android 12 em diante o sistema faz sozinho).
         if (Build.VERSION.SDK_INT < 31) entrarPip();
     }
-    // Fundo sem a janelinha: o Android corta a câmera de quem não está à vista. Ela pausa e a outra pessoa vê "saiu do app".
-    @Override protected void onStop() { super.onStop(); if (l != null && !l.terminou() && !emPip && !isChangingConfigurations()) l.fundo(true); }
-    @Override protected void onStart() { super.onStart(); if (l != null && !l.terminou()) l.fundo(false); }
+    // Saiu daqui sem a janelinha: no app, a ligação fica numa pílula ou janelinha própria; fora dele, a câmera pausa (JanelaNoApp).
+    // A janelinha fechada no X passa por aqui também, e às vezes o Android só avisa que ela acabou depois.
+    @Override protected void onStop() { super.onStop(); if (isChangingConfigurations()) return; aVista = false; if (Build.VERSION.SDK_INT < 24 || !isInPictureInPictureMode()) naJanelinha = false; JanelaNoApp.conferir(); }
+    @Override protected void onStart() { super.onStart(); aVista = true; telasDeVolta(); JanelaNoApp.conferir(); }
+    /** A janelinha do app pode ter ficado com a imagem: pede de novo. */
+    private void telasDeVolta() { sinkLocal = sinkRemoto = null; if (l != null && !l.terminou()) l.telas(null, null); }
     @Override protected void onResume() { super.onResume(); naFrente = true; uiDesde = SystemClock.elapsedRealtime(); LigacaoServico.completar(this); pintar(); }
     @Override protected void onPause() { super.onPause(); naFrente = false; }
     @Override public void onPictureInPictureModeChanged(boolean pip, Configuration c) {
         super.onPictureInPictureModeChanged(pip, c);
-        emPip = pip; fecharLista();
-        if (!pip && l != null && !l.terminou()) l.fundo(false);
+        emPip = naJanelinha = pip; fecharLista();
+        if (pip && abrirApp) mostrarApp();
+        JanelaNoApp.conferir();
         uiEscondida = false; uiDesde = SystemClock.elapsedRealtime();
         pintar();
     }
@@ -392,13 +400,21 @@ public class EmLigacaoActivity extends Activity implements LigacaoNativa.Ouvinte
         if (fecharLista()) return;
         if (l == null || l.terminou()) { finish(); return; }
         // Vídeo: vira a janelinha com o app embaixo. Voz: volta para o app e a notificação fixa traz de volta.
-        if (podePip()) entrarPip();
+        // O app só abre DEPOIS que a janelinha existe: abrindo junto, ele tapava esta tela no meio da troca e a janelinha não saía.
+        abrirApp = true;
+        if (podePip() && JanelaPip.permitida(this) && entrarPip()) h.postDelayed(() -> { if (abrirApp) mostrarApp(); }, 1500);
+        else mostrarApp();
+    }
+    private boolean abrirApp;
+    private void mostrarApp() {
+        abrirApp = false;
         startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP));
     }
     @Override protected void onDestroy() {
         naFrente = false;
+        if (!isChangingConfigurations()) { aVista = naJanelinha = false; JanelaNoApp.conferir(); }
         h.removeCallbacksAndMessages(null);
-        if (l != null) { l.largar(this); if (!l.terminou() && LigacaoNativa.atual() == l) l.telas(null, null); }
+        if (l != null) { l.largar(this); if (grande != null) { l.largarTela(grande); l.largarTela(pequena); } }
         // As telas soltam depois de a ligação parar de mandar imagem para elas (o pedido acima entra na fila antes).
         final TelaVideo g = grande, p = pequena;
         if (g != null) new Handler(Looper.getMainLooper()).post(() -> { g.soltar(); p.soltar(); });

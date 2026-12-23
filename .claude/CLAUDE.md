@@ -4568,6 +4568,17 @@ chat da equipe).
   simples, desenho aprovado por ele riscando o resto: NÃO recolocar fileira de rostos nem filtros.** Uma linha por pessoa em cada dia; "Ver só as perdidas" e "Limpar" no ⋯; o número das
   perdidas novas fica SÓ no canto do telefone da aba e some ao tocar nela. Testes `t-ligacao-fantasma.mjs`
   (ligar | cartao | online), `t-registro-chamadas`, `SaidaDoSomTest`, `LigacaoNoAparelhoTest` (Android virtual: `setprop ro.hw_timeout_multiplier 20` e `stop; start`, senão o sistema reinicia sozinho).
+- **Som, ligação minimizada e segurar a barra de baixo (23/12/2026, prints do dono, PR depois do #374, sem regra nem função nova; APK novo + site):** (1) **Viva-voz
+  que "começa com som e diminui" e não funciona no "Chamando…": causa provada no Android virtual.** Do Android 12 em diante o sistema desfaz o modo de ligação ~6 s depois se o app
+  não tem um som DE LIGAÇÃO (`USAGE_VOICE_COMMUNICATION` por AudioTrack) tocando nem o microfone aberto; o ToneGenerator não conta. `SomChamando.java` toca o "tuu" (425 Hz) e
+  fica mudo segurando a saída até 3 s depois de conectar; `verChip` confere o modo e a saída a cada segundo. **Não voltar ao ToneGenerator antes de a ligação conectar.** (2) **"Só tocou na segunda
+  chamada":** o celular dele estava com a LUA ("Não perturbe") em todos os prints; o Android só deixa tocar quem liga 2 vezes seguidas. Agora a tela da chamada e a "chamada perdida" dizem o motivo
+  ("não tocou: Não perturbe ligado"), com "Deixar tocar" (ajuste do canal → ignorar o Não perturbe). `Toque.caladoPelaLua`. (3) **Minimizar:** o app abria junto com a janelinha do Android e a
+  tapava; agora só abre depois que ela existe (`mostrarApp`). `JanelaNoApp.java` = ligação minimizada dentro do app: voz = pílula (foto, tempo, Encerrar), vídeo = janelinha própria quando a do Android não existe,
+  está desligada ou foi fechada. Fora do app, a voz fica só na notificação. (4) Recusar balança e Mensagem pulsa, pelo relógio (valem com as animações desligadas). (5) Segurar um link no celular
+  arrastava o endereço (quadro cinza): `sem-menu-imagem.js`. (6) Ligação que começa e acaba no mesmo instante fechava o app: em serviço de 1º
+  plano, contar o pedido como entregue (`noCaminho`) só DEPOIS do startForeground. Testes `t-segurar-link.mjs`, `LigacaoNoAparelhoTest` (vivaVozChamando, minimizar). Android virtual COM a janelinha: imagem
+  `system-images;android-33;default` (a "atd" não tem SystemUI), bem mais lenta.
 - **ONDE PARAMOS (23/12/2026, leia primeiro; substitui as notas de fim de chat de 19, 20 e 22/12):** PRs até o #371 mesclados. Deploy dos
   #360, #362, #363, #367 e #368 CONFIRMADO por ele em 23/12 ("Deploy complete"). #369, #370 e #371 (item 7): ele respondeu "Pronto". Aberto: o PR do item 8.
   **1. Perguntar logo de cara:**

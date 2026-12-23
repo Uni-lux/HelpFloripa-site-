@@ -91,7 +91,6 @@ public class LigacaoServico extends Service {
             return START_NOT_STICKY;
         }
         if (intent == null) { pararAqui(startId); return START_NOT_STICKY; } // o Android recriou o serviço sem a ligação
-        noCaminho.decrementAndGet();
         final int esta = ++versao;
         final String nome = Notificador.valor(intent.getStringExtra("nome"), "Ligação");
         final String foto = intent.getStringExtra("foto");
@@ -99,7 +98,9 @@ public class LigacaoServico extends Service {
         final long desde = intent.getLongExtra("desde", 0);
         final String situacao = Notificador.valor(intent.getStringExtra("situacao"), "");
         Bitmap bmp = foto != null && foto.equals(urlGuardada) && fotoGuardada != null ? fotoGuardada : Notificador.iniciais(nome);
-        if (!mostrarNaFrente(montar(nome, bmp, video, desde, situacao), video)) { pararAqui(startId); return START_NOT_STICKY; }
+        boolean apareceu = mostrarNaFrente(montar(nome, bmp, video, desde, situacao), video);
+        noCaminho.decrementAndGet(); // só agora dá para parar o serviço sem o Android fechar o app (veja TocandoServico)
+        if (!apareceu) { pararAqui(startId); return START_NOT_STICKY; }
         // O pedido chegou depois do fim da ligação (ligar e desligar quase juntos): o Android exige o startForeground acima,
         // mas a notificação sai logo em seguida (antes ficava presa "em ligação" depois de desligar).
         if (intent.getIntExtra("geracao", geracao) != geracao) { pararAqui(startId); return START_NOT_STICKY; }

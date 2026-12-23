@@ -103,14 +103,15 @@ public class TocandoServico extends Service {
 
     @Override
     public int onStartCommand(Intent i, int flags, int startId) {
-        if (i != null) noCaminho.decrementAndGet();
         vivo = this;
         Map<String, String> d = atual;
         final Map<String, String> mostrar = d != null ? d : new HashMap<>();
         boolean ok = naFrente(Notificador.montarChamada(this, mostrar, canal(), Chamadas.silenciada(mostrar.get("chamada"))));
-        if (d == null || !ok) { // acabou antes de o serviço aparecer, ou o Android recusou
-            tirar(startId);
-            return START_NOT_STICKY;
+        // Só depois de aparecer: contando antes, quem parasse a ligação nesse meio tempo derrubava o serviço ainda invisível e o
+        // Android FECHAVA o app (ligação que começa e acaba no mesmo instante).
+        synchronized (TocandoServico.class) {
+            if (i != null) noCaminho.decrementAndGet();
+            if (d == null || !ok || atual == null) { tirar(startId); return START_NOT_STICKY; } // já acabou, ou o Android recusou
         }
         if (Chamadas.silenciada(d.get("chamada"))) return START_NOT_STICKY;
         Toque.acenderTela(this);
