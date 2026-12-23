@@ -84,7 +84,7 @@ return a.get('publico', false) is bool
 function A12() {
 let rL = Rq();
 return b()
-&& (Uq() in rL.participantes || bh(rL));
+&& (Uq() in rL.participantes || bi(rL));
 }
 allow read: if A12();
 allow read: if g();
@@ -200,7 +200,7 @@ allow delete: if A20();
 match /vinculos_retrato/{c} {
 function X() { return get(Dq('vinculos', c)).data; }
 function bo() { return exists(Dq('vinculos', c)); }
-allow get: if b() && bo() && (Uq() in X().participantes || bh(X()));
+allow get: if b() && bo() && (Uq() in X().participantes || bi(X()));
 allow list: if false;
 function A21() {
 let nL = Nq();
@@ -270,8 +270,8 @@ return a.categoria in ['doacao', 'troca', 'pedido', 'quarto', 'achados']
 && b7()
 && L('bairro', 60)
 && aJ(a.get('geo', null))
-&& bd('fotos', 4)
-&& bd('busca', 100)
+&& be('fotos', 4)
+&& be('busca', 100)
 && a.get('estado', 'usado') in ['novo', 'seminovo', 'usado', 'reparo']
 && a.get('entrega', 'combinar') in ['combinar', 'retirar', 'entrego']
 && a.status in ['disponivel', 'reservado', 'concluido']
@@ -291,7 +291,7 @@ return b() && p()
 && nL.donoId == uL
 && nL.keys().hasOnly(bp())
 && !('ocultoPelaEquipe' in nL)
-&& !a7(uL, 'comunidade')
+&& !a8(uL, 'comunidade')
 && !ag(uL)
 && nL.criadoEm == Tq()
 && bq();
@@ -305,9 +305,9 @@ return b() && !ax() && p()
 && rL.donoId == uL
 && nL.donoId == rL.donoId
 && nL.criadoEm == rL.criadoEm
-&& bf().hasOnly(bp())
-&& be()
-&& !a7(uL, 'comunidade')
+&& bg().hasOnly(bp())
+&& bf()
+&& !a8(uL, 'comunidade')
 && bq();
 }
 allow update: if A24();

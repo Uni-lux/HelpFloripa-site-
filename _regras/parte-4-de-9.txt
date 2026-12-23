@@ -35,12 +35,12 @@ return 'status' in d ? cA(d)
 && d.link.matches('^(servicos|delivery|shopping|imoveis|saude|automotivo|comunidade|usuarios)[.]html[?][A-Za-z0-9=&%._-]{1,200}$');
 }
 function cA(d) {
-let aS = get(/databases/$(database)/documents/conversas/$(v)/mensagens/$(d.get('refMsg', '-'))).data;
+let aT = get(/databases/$(database)/documents/conversas/$(v)/mensagens/$(d.get('refMsg', '-'))).data;
 return d.keys().hasOnly(['tipo', 'status', 'refMsg', 'titulo'])
 && d.status in ['recebido', 'preparando', 'saiu', 'separando', 'enviado', 'entregue', 'cancelado']
-&& 'pedido' in aS.get('cartao', {})
-&& d.get('tipo', '') == aS.cartao.get('tipo', '')
-&& (aS.remetenteId != Uq() || d.status == 'cancelado')
+&& 'pedido' in aT.get('cartao', {})
+&& d.get('tipo', '') == aT.cartao.get('tipo', '')
+&& (aT.remetenteId != Uq() || d.status == 'cancelado')
 && f(d.get('titulo', ''), 80);
 }
 function cB(d) {
@@ -104,14 +104,14 @@ return u is map && u.keys().hasOnly(['texto', 'em'])
 && u.texto == rL.get('texto', '')
 && u.em == rL.get('editadaEm', rL.criadoEm);
 }
-allow read: if b() && aQ();
+allow read: if b() && aR();
 allow get: if k();
 function A45() {
 let nL = Nq();
 return b()
 && p()
-&& aQ()
 && aR()
+&& aS()
 && bw()
 && cv()
 && ak('msg', v + '/' + O)
@@ -121,14 +121,14 @@ return b()
 && cw();
 }
 allow create: if A45();
-function aT() { return Tq() < Rq().criadoEm + duration.value(10, 'm'); }
+function aU() { return Tq() < Rq().criadoEm + duration.value(10, 'm'); }
 function A46() {
 let nL = Nq();
 let rL = Rq();
 return b()
 && Uq() == rL.remetenteId
-&& aT()
-&& p() && aR() && bw()
+&& aU()
+&& p() && aS() && bw()
 && !('apagada' in rL)
 && rL.get('tipoArquivo', '') in ['', 'imagem', 'video', 'audio']
 && q().hasOnly(['texto', 'editadaEm', 'edicoes'])
@@ -148,7 +148,7 @@ let rL = Rq();
 let uL = Uq();
 return b()
 && uL == rL.remetenteId
-&& aT()
+&& aU()
 && !('apagada' in rL)
 && nL.keys().hasOnly(['remetenteId', 'criadoEm', 'apagada'])
 && nL.remetenteId == rL.remetenteId
@@ -165,8 +165,8 @@ let nL = Nq();
 let rL = Rq();
 let uL = Uq();
 return b()
-&& aQ()
-&& p() && aR()
+&& aR()
+&& p() && aS()
 && !('apagada' in rL)
 && q().hasOnly(['reacoes'])
 && nL.reacoes is map
@@ -178,20 +178,20 @@ allow update: if A48();
 function A49() {
 return b()
 && Uq() == Rq().remetenteId
-&& aT()
+&& aU()
 && existsAfter(/databases/$(database)/documents/conversas/$(v)/apagadas/$(O));
 }
 allow delete: if A49();
 }
 match /apagadas/{O} {
-function aU() {
+function aV() {
 return Uq() in get(Dq('conversas', v)).data.participantes;
 }
 function P() {
 return get(/databases/$(database)/documents/conversas/$(v)/mensagens/$(O)).data;
 }
-function aV() { return Tq() < Rq().apagadaEm + duration.value(24, 'h'); }
-allow get: if b() && aU() && aV();
+function aW() { return Tq() < Rq().apagadaEm + duration.value(24, 'h'); }
+allow get: if b() && aV() && aW();
 allow get: if k();
 function A50() {
 let nL = Nq();
@@ -216,7 +216,7 @@ return b()
 }
 allow create: if A50();
 function A51() {
-return b() && aU() && aV()
+return b() && aV() && aW()
 && Uq() != Rq().remetenteId
 && q().hasOnly(['denunciada'])
 && Nq().denunciada == true;
@@ -227,7 +227,7 @@ let e = get(Dq('conversas', v)).data.participantes;
 let cI = e[0] == Rq().remetenteId ? e[1] : e[0];
 return exists(Dq('denuncias', 'mensagem_' + O + '_' + cI));
 }
-allow delete: if b() && aU() && !aV() && Rq().get('denunciada', false) != true && !cH();
+allow delete: if b() && aV() && !aW() && Rq().get('denunciada', false) != true && !cH();
 allow delete: if k();
 }
 }

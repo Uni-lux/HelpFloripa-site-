@@ -114,7 +114,7 @@ function A144() {
 return b() && (bR() || (bS() && !z(Uq(), Rq().uid)) || k());
 }
 allow get: if A144();
-allow list: if b() && (bR() || bS() || k());
+allow list: if b() && (bR() || (aO() && bS()) || k());
 function A145() {
 let rL = Rq();
 return b() && rL.uid == Uq() && rL.status in ['aberto', 'atendido']

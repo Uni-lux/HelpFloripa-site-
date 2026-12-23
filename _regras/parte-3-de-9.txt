@@ -118,12 +118,12 @@ allow get: if b() && i == Uq();
 allow list, write: if false;
 }
 match /conversas/{v} {
-function aO(r, a, h, o) {
+function aP(r, a, h, o) {
 return !(o in r)
 || (a[o] is map && a[o].diff(h.get(o, {})).affectedKeys().hasOnly([Uq()]));
 }
 function S(r, a, h, o) {
-return !(o in r) || (aO(r, a, h, o) && cj(a[o].get(Uq(), null)));
+return !(o in r) || (aP(r, a, h, o) && cj(a[o].get(Uq(), null)));
 }
 function cj(u) { return u == null || u is timestamp || u is bool; }
 function ck(E) {
@@ -157,16 +157,16 @@ return a.participantes == h.participantes
 && (!('atualizadoEm' in r) || a.atualizadoEm == Tq())
 && (!r.hasAny(['ultimaMensagem', 'ultimaMensagemRemetenteId'])
 || (a.get('ultimaMensagemRemetenteId', '') == uL && f(a.get('ultimaMensagem', ''), 200)))
-&& (!r.hasAny(['ultimaMensagem', 'ultimaMensagemRemetenteId', 'atualizadoEm']) || bi() || cn()
+&& (!r.hasAny(['ultimaMensagem', 'ultimaMensagemRemetenteId', 'atualizadoEm']) || aO() || cn()
 || (r.hasOnly(['ultimaMensagem', 'mensagemFixada']) && h.get('ultimaMensagemRemetenteId', '') == uL))
 && S(r, a, h, 'lidoEm') && S(r, a, h, 'vistoEm') && S(r, a, h, 'digitando')
 && S(r, a, h, 'entregueEm')
-&& (!('ouvidos' in r) || (aO(r, a, h, 'ouvidos') && a.ouvidos[uL] is list
+&& (!('ouvidos' in r) || (aP(r, a, h, 'ouvidos') && a.ouvidos[uL] is list
 && a.ouvidos[uL].size() <= 50
 && a.ouvidos[uL].join(',').matches('^([A-Za-z0-9]{1,40}(,|$))*$')))
 && S(r, a, h, 'arquivadaPara') && S(r, a, h, 'ocultaPara')
 && S(r, a, h, 'fixadaPara') && S(r, a, h, 'silenciadaPara')
-&& (!('falaram' in r) || (aO(r, a, h, 'falaram') && a.falaram[uL] == true))
+&& (!('falaram' in r) || (aP(r, a, h, 'falaram') && a.falaram[uL] == true))
 && (!('contexto' in r) || bt())
 && (!('mensagemFixada' in r) || a.mensagemFixada == null || cm(a.mensagemFixada));
 }
@@ -207,8 +207,8 @@ let uL = Uq();
 let a = Nq();
 let C = a.participantes[0] == uL ? a.participantes[1] : a.participantes[0];
 let bu = Dq('pref_publicas', C);
-let aP = a.get('contexto', null);
-let ai = aP != null && aP.tipo != 'comunidade' && exists(Dq('negocios', C + '_' + aP.tipo));
+let aQ = a.get('contexto', null);
+let ai = aQ != null && aQ.tipo != 'comunidade' && exists(Dq('negocios', C + '_' + aQ.tipo));
 let bv = exists(bu) ? get(bu).data.get(ai ? 'msgNegocios' : 'msgPessoal', ai ? 'todos' : 'seguindo') : (ai ? 'todos' : 'seguindo');
 let X = Dq('vinculos', v);
 let e = a.get('pedido', null);
@@ -274,11 +274,11 @@ return b()
 allow update: if A44();
 allow delete: if k();
 match /mensagens/{O} {
-function aQ() {
+function aR() {
 return Uq() in
 get(Dq('conversas', v)).data.participantes;
 }
-function aR() {
+function aS() {
 let e = get(Dq('conversas', v)).data.participantes;
 return !z(e[0], e[1]);
 }

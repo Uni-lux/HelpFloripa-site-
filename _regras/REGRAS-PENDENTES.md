@@ -7,7 +7,7 @@ Hoje a maior parte da validação pesada fica nas Cloud Functions, e as regras d
 funções são `perfil`, `negocios`, `pedidos`, `planos`, `moderacao`, `avaliacoes`, `suporte`, `presentes`, `help`,
 `verificacao`, `corrida`, `roubos` e `horaCerta`. Assim o arquivo cabe com folga no limite de 256.000 bytes compilados.
 
-**Falta publicar (23/12/2026):** só o item 4, Ligações (regras com 1368 testes + 4 funções; comando no topo do `LEIA-ME.md`). Os itens 1 a 3 e os
+**Falta publicar (23/12/2026):** os itens 4 (Ligações) e 9 (lista do Help), juntos: regras com 1368 testes + 5 funções (comando no topo do `LEIA-ME.md`). Os itens 1 a 3 e os
 arquivos do chat estão no ar desde 23/12/2026.
 
 ## Ainda aberto (varredura de 22/12/2026: um item por vez, um PR por item)
@@ -19,7 +19,7 @@ arquivos do chat estão no ar desde 23/12/2026.
 - [ ] 6. Caixa de perguntas
 - [ ] 7. Item escondido pela equipe
 - [ ] 8. Diário: data e nome da publicação
-- [ ] 9. Lista "perto de você" do Help pelo servidor (pedido dele em 22/12/2026)
+- [x] 9. Lista "perto de você" do Help pelo servidor (PR #367, **falta publicar**)
 
 Os detalhes de cada um não ficam aqui antes de corrigidos: este repositório é público.
 

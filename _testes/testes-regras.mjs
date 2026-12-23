@@ -1835,7 +1835,7 @@ if (!SEM_CORRIDAS) {
   await t("sos privado: o Social lê", () => assertSucceeds(getDoc(doc(ctx("sb"), "sos", "s4"))));
   await t("sos privado: quem não é do Social não lê", () => assertFails(getDoc(doc(ctx("sc"), "sos", "s4"))));
   await t("sos público: quem está perto lê", () => assertSucceeds(getDoc(doc(ctx("sc"), "sos", "s1"))));
-  await t("sos público: quem está perto lista (só os abertos)", () => assertSucceeds(getDocs(query(collection(ctx("sc"), "sos"), where("publico", "==", true), where("status", "in", ["aberto", "atendido"]), where("geo4", "in", ["6gj7"])))));
+  await t(ESTRITO ? "sos público: depois da data, a lista por região só pelo servidor" : "sos público: antes da data, a versão antiga do site ainda lista (só os abertos)", () => (ESTRITO ? assertFails : assertSucceeds)(getDocs(query(collection(ctx("sc"), "sos"), where("publico", "==", true), where("status", "in", ["aberto", "atendido"]), where("geo4", "in", ["6gj7"])))));
   await t("sos público: lista sem filtrar os abertos é recusada", () => assertFails(getDocs(query(collection(ctx("sc"), "sos"), where("publico", "==", true), where("geo4", "in", ["6gj7"])))));
   await t("sos: o Social lista os avisados", () => assertSucceeds(getDocs(query(collection(ctx("sb"), "sos"), where("avisados", "array-contains", "sb")))));
   await t("sos: ninguém aceita direto (só pelo servidor)", () => assertFails(updateDoc(doc(ctx("sc"), "sos", "s1"), { status: "atendido", ajudanteId: "sc", ajudanteNome: "sc", aceitoEm: serverTimestamp(), atualizadoEm: serverTimestamp() })));

@@ -20,9 +20,9 @@ allow create, update: if A76();
 allow delete: if false;
 match /mensagens/{c} {
 allow read: if g() && Uq() in F.split('_');
-allow create: if g() && F.split('_').size() == 2 && Uq() in F.split('_') && aW(F);
-allow update: if g() && Uq() in F.split('_') && aX();
-allow update: if g() && Uq() in F.split('_') && (aZ() || a0(c));
+allow create: if g() && F.split('_').size() == 2 && Uq() in F.split('_') && aX(F);
+allow update: if g() && Uq() in F.split('_') && aY();
+allow update: if g() && Uq() in F.split('_') && (a0() || a1(c));
 allow delete: if false;
 }
 }
@@ -33,7 +33,7 @@ return j.get('tipoArquivo', null) == U.get('tipoArquivo', null) && j.get('nomeAr
 && j.get('duracao', null) == U.get('duracao', null) && j.get('resposta', null) == U.get('resposta', null)
 && j.get('mencoes', null) == U.get('mencoes', null) && j.get('edicoes', null) == U.get('edicoes', null);
 }
-function a1(j) { return j == 'equipe' || j.matches('^canal-[a-z]+$') || Uq() in j.split('_'); }
+function a2(j) { return j == 'equipe' || j.matches('^canal-[a-z]+$') || Uq() in j.split('_'); }
 function ao(j) {
 return j == 'equipe' ? Dq('equipe_chat', c)
 : j.matches('^canal-[a-z]+$') ? /databases/$(database)/documents/equipe_canais/$(j.split('-')[1])/mensagens/$(c)
@@ -41,7 +41,7 @@ return j == 'equipe' ? Dq('equipe_chat', c)
 }
 function A77() {
 let rL = Rq();
-return g() && a1(rL.conversa) && Tq() < rL.apagadaEm + duration.value(24, 'h');
+return g() && a2(rL.conversa) && Tq() < rL.apagadaEm + duration.value(24, 'h');
 }
 allow get: if A77();
 function A78() {
@@ -51,7 +51,7 @@ return g()
 && nL.keys().hasOnly(['autorId', 'conversa', 'conteudo', 'apagadaEm'])
 && nL.autorId == uL
 && nL.conversa is string
-&& a1(nL.conversa)
+&& a2(nL.conversa)
 && get(ao(nL.conversa)).data.autorId == uL
 && getAfter(ao(nL.conversa)).data.apagada.por == uL
 && nL.apagadaEm == Tq()
@@ -65,7 +65,7 @@ allow create: if A78();
 allow update: if false;
 function A79() {
 let rL = Rq();
-return g() && a1(rL.conversa) && Tq() >= rL.apagadaEm + duration.value(24, 'h');
+return g() && a2(rL.conversa) && Tq() >= rL.apagadaEm + duration.value(24, 'h');
 }
 allow delete: if A79();
 }
@@ -199,15 +199,15 @@ match /ritmo/{i} {
 function cQ(l) {
 return l == 'msg' ? 500 : (l == 'pub' ? 20 : (l == 'parc' ? 3 : (l == 'flash' ? 50 : (l == 'sup' ? 5 : 200))));
 }
-function a2() {
+function a3() {
 return resource == null || Rq().inicio < Tq() - duration.value(1, 'd');
 }
 function ae(A, l) {
 let rL = Rq();
 let u = Nq().get(A, 0);
 return u is int
-&& u == (A == l ? (a2() ? 1 : rL.get(A, 0) + 1)
-: (a2() ? 0 : rL.get(A, 0)));
+&& u == (A == l ? (a3() ? 1 : rL.get(A, 0) + 1)
+: (a3() ? 0 : rL.get(A, 0)));
 }
 allow get: if b() && Uq() == i;
 allow read: if g();
@@ -220,7 +220,7 @@ return b()
 && f(nL.get('ultimoItem', ''), 200)
 && nL.ultimoTipo in ['msg', 'pub', 'com', 'parc', 'flash', 'sup']
 && nL.ultimaEm == tL
-&& nL.inicio == (a2() ? tL : Rq().inicio)
+&& nL.inicio == (a3() ? tL : Rq().inicio)
 && ae('msg', nL.ultimoTipo)
 && ae('pub', nL.ultimoTipo)
 && ae('com', nL.ultimoTipo)
