@@ -40,9 +40,9 @@ await p.evaluate(() => window.__hfShell.ir("mensagens")); await w(400);
 await m.locator("#btnConfig").click(); await w(400);
 if (parte === "editar") {
   for (const modo of ["X", "voltar do celular"]) {
-    await m.locator("a[href*='acao=editar']").click();
-    ok(await esperar(() => m.locator("#folhaEditar.aberta").isVisible(), 15000), "Editar perfil abre"); await w(600);
-    if (modo === "X") await m.locator("#folhaEditar [data-fechar]").first().click(); else await p.evaluate(() => history.back());
+    await m.locator('[data-conta="editar"]').click(); await esperar(async () => F("configuracoes"));
+    ok(await esperar(() => F("configuracoes").locator("#folhaEditar.aberta").isVisible(), 15000), "Editar perfil abre ali mesmo"); await w(600);
+    if (modo === "X") await F("configuracoes").locator("#folhaEditar [data-fechar]").first().click(); else await p.evaluate(() => history.back());
     await igual({ aba: "mensagens", pag: "mensagens.html", cfg: true, tit: "Configurações" }, `fechar (${modo}) volta para as Configurações`);
   }
   await m.locator('[data-cfg-pag="privacidade"]').click(); await w(300);

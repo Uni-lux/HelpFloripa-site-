@@ -81,7 +81,7 @@ const ligar = (ctx) => ctx.addInitScript(() => { window.__hfEmailsProprios = tru
 // 3) trocar o e-mail nas Configurações
 {
   const { browser, ctx } = await navegador({ mobile: true }); await ligar(ctx);
-  const p = await entrar(ctx, "bruno", "configuracoes.html");
+  const p = await entrar(ctx, "bruno", "configuracoes.html#seguranca");
   await p.waitForSelector("#cfgEmailTrocar", { timeout: 20000 }); await p.waitForTimeout(1500);
   await p.click("#cfgEmailTrocar");
   await p.fill("#emailNovo", "bruno.novo@teste.com"); await p.fill("#emailSenha", "teste123");

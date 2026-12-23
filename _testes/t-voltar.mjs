@@ -31,7 +31,7 @@ ok(p.url().includes("feed.html") && await p.locator("#painelFeed").isVisible() &
 await p.goBack(); await p.waitForTimeout(1500);
 ok(p.url().includes("index.html"), "mais um voltar: página anterior (início) → " + p.url().split("/").pop());
 // 4) Configurações: folha do endereço + confirmação por cima → voltar fecha uma de cada vez
-await p.goto(BASE + "configuracoes.html"); await p.waitForTimeout(2500);
+await p.goto(BASE + "configuracoes.html#conta"); await p.waitForTimeout(2500);
 await p.locator("#cfgEndereco").tap(); await p.waitForSelector("#folhaEndereco.aberta");
 await p.locator("#endRemover").tap(); await p.waitForSelector(".hf-confirma");
 await p.goBack(); await p.waitForTimeout(500);

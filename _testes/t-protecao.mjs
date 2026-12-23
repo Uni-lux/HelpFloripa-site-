@@ -22,7 +22,7 @@ const nickBruno = (await db.doc(`perfis_publicos/${U.bruno}`).get()).get("nickna
 
 // 1) A Ana liga a proteção nas Configurações (pelo servidor).
 const A = await navegador({ mobile: true });
-const pa = await entrar(A.ctx, "ana", "configuracoes.html");
+const pa = await entrar(A.ctx, "ana", "configuracoes.html#privacidade");
 await pa.waitForSelector("#cfgProtegido", { state: "attached", timeout: 20000 });
 await pa.waitForTimeout(1500);
 ok(!(await pa.locator("#cfgProtegido").isChecked()), "começa desligada");
@@ -95,7 +95,7 @@ await pb.click("#visualizadorFechar"); await pb.waitForTimeout(300);
 ok(await pb.evaluate(() => !document.querySelector("#visualizador").classList.contains("hf-prot") && !document.querySelector("#visualizador > .hf-marca")), "foto fechada: a proteção dela sai junto");
 
 // 5) A Ana desliga: a foto volta ao normal para o Bruno.
-await pa.goto(BASE + "configuracoes.html");
+await pa.goto(BASE + "configuracoes.html#privacidade");
 await pa.waitForSelector("#cfgProtegido", { state: "attached", timeout: 20000 });
 await pa.waitForFunction(() => document.querySelector("#cfgProtegido").checked, null, { timeout: 10000 }).catch(() => {});
 ok(await pa.locator("#cfgProtegido").isChecked(), "Configurações mostram a proteção ligada");

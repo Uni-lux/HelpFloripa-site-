@@ -128,11 +128,11 @@ await p.locator("#opcoesCorpo button", { hasText: "Público da publicação" }).
 await p.goBack(); await p.waitForTimeout(700);
 ok(await p.locator(".pa-pagina").count() === 0 && /feed\.html/.test(p.url()), "voltar fecha a página de público e fica no Diário");
 await db.doc(`usuarios/${U.ana}`).update({ publicosSalvos: [] });
-await p.goto(BASE + "configuracoes.html"); await p.waitForSelector("#cfgGenero", { timeout: 20000 }); await p.waitForTimeout(800);
+await p.goto(BASE + "configuracoes.html"); await p.waitForSelector("#cfgvInicio:not([hidden])", { timeout: 20000 }); await p.waitForTimeout(800);
 ok(await p.locator('#cfgGenero [data-valor="f"].on').count() === 1, "Configurações: gênero já marcado (Feminino)");
-await p.locator('#cfgGenero [data-valor="m"]').click(); await p.waitForTimeout(1200);
+await p.evaluate(() => document.querySelector('#cfgGenero [data-valor="m"]').click()); await p.waitForTimeout(1200);
 ok((await db.doc(`usuarios/${U.ana}`).get()).data().genero === "m", "Configurações: gênero salvo");
-await p.locator('#cfgGenero [data-valor=""]').click(); await p.waitForTimeout(1200);
+await p.evaluate(() => document.querySelector('#cfgGenero [data-valor=""]').click()); await p.waitForTimeout(1200);
 ok(!("genero" in (await db.doc(`usuarios/${U.ana}`).get()).data()), "Configurações: 'Prefiro não dizer' apaga o gênero");
 await p.screenshot({ path: "saida/cfg-genero.png" });
 

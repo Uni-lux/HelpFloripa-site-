@@ -33,9 +33,9 @@ await ctx.addInitScript(() => { try { localStorage.setItem("hf-push-teste", "1")
 const erros = [];
 const p = await entrar(ctx, "ana", "configuracoes.html");
 p.on("pageerror", (x) => erros.push(x.message));
-await p.waitForSelector("#cfgNotifNavegador", { timeout: 20000 }); await p.waitForTimeout(1500);
+await p.waitForSelector("[data-ir=notificacoes]"); await p.waitForTimeout(1500);
 ok(/Toque para ligar/.test(await p.textContent("#cfgNotifTxt")), "item mostra \"Toque para ligar\"");
-await p.tap("#cfgNotifNavegador"); await p.waitForTimeout(500);
+await p.tap("[data-ir=notificacoes]"); await p.tap("#cfgNotifNavegador"); await p.waitForTimeout(500);
 ok(await p.locator("#folhaPush.aberta").count() === 1, "abre a folha das notificações");
 ok(await p.locator("#pushCats input").count() === 6 && await p.locator("#pushCats.off").count() === 1, "6 categorias, apagadas enquanto não liga");
 await p.tap("label.push-este .switch"); await p.waitForTimeout(1500);

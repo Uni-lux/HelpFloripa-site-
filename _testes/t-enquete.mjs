@@ -50,11 +50,11 @@ await meu.scrollIntoViewIfNeeded(); await pa.waitForTimeout(2000);
 const txtA = (await meu.locator(".enquete").textContent()).replace(/\s+/g, " ");
 ok(/1 voto/.test(txtA) && txtA.includes("Verde100%"), "autora vê o resultado sem votar → " + txtA.slice(0, 90));
 // 4) Configurações: quem pode me marcar e quem comenta
-await pa.goto(new URL("configuracoes.html", pa.url()).href);
-await pa.waitForSelector("#cfgMarcar button", { timeout: 30000 }); await pa.waitForTimeout(1500);
-await pa.locator("#cfgMarcar button[data-valor=seguindo]").tap(); await pa.waitForTimeout(1200);
+await pa.goto(new URL("configuracoes.html#publicacoes", pa.url()).href);
+await pa.waitForSelector("[data-escolha=cfgMarcar]", { timeout: 30000 }); await pa.waitForTimeout(1500);
+await pa.evaluate(() => document.querySelector("#cfgMarcar [data-valor=seguindo]").click()); await pa.waitForTimeout(1200);
 ok((await db.doc(`pref_publicas/${U.ana}`).get()).data()?.permiteMarcar === "seguindo", "configurações: \"Quem eu sigo\" grava em pref_publicas");
-await pa.locator("#cfgComenta button[data-valor=seguidores]").tap(); await pa.waitForTimeout(1200);
+await pa.evaluate(() => document.querySelector("#cfgComenta [data-valor=seguidores]").click()); await pa.waitForTimeout(1200);
 ok((await db.doc(`usuarios/${U.ana}`).get()).data()?.diarioConfig?.quemComenta === "seguidores", "configurações: quem comenta = seguidores");
 await pa.screenshot({ path: "saida/config-diario.png", fullPage: true });
 await pa.locator("#cfgFlash").tap();

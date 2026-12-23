@@ -9,19 +9,20 @@ import {
   barraInteracao, montarComentarios, abrirCompositor, montarBarraRede, pintarBarraRede, ouvirAvisos, editarImagem, conferirEmail,
   fotosDoPost, carrosselFotos, idsSalvos, listaColecoes, gravarColecoes, novaColecao, escolherColecao, alternarSalvo, contadorEstrelas, silenciado, alternarSilenciar, marcarVista, definirOrigem, lerResumosEstrelas, contarComentarios, blocoEnquete, blocoCaixa, atualizarMinhasPublicacoes, apagarFlashesDaPublicacao
 , protegerSe, proteger, ehProtegido
-} from "./rede.js?v=238";
+} from "./rede.js?v=239";
+import { ligarEditarPerfil, abrirEditar, abrirOpcoesFoto, escolherImagem, voltarDepoisDeEditar } from "./editar-perfil.js?v=1";
 import { buscarPessoas } from "./pessoas.js?v=11";
-import { abrirDenuncia } from "./denuncias.js?v=20";
+import { abrirDenuncia } from "./denuncias.js?v=21";
 import { camposEndereco, textoCidade } from "./endereco.js?v=1";
 import { salvarPerfil } from "./funcoes.js?v=9";
 import { avaliarNegocio, avaliarCliente, lerResumo, estrelas, pintarEstrelas } from "./avaliacoes.js?v=34";
-import { lerLinks, pintarLinks, pintarProfissao, gravarLinks, esquecerLinks, montarEditorLinks, TIPOS_LINK } from "./links-perfil.js?v=4";
-import { abrirDetalhe as abrirPerfilNegocio, prepararConversa } from "./vitrine.js?v=143";
+import { lerLinks, pintarLinks, pintarProfissao, esquecerLinks } from "./links-perfil.js?v=4";
+import { abrirDetalhe as abrirPerfilNegocio, prepararConversa } from "./vitrine.js?v=144";
 import { anelNegocio, esquecerFlashesNegocio } from "./flash-negocio.js?v=29";
 import { semPausados } from "./planos-base.js?v=17";
-import { novaPublicacao, definirAoPublicarDiario, anelNoPerfil, novoFlash, novoFlashComVideo, voltarAoFlash, novoDestaque, abrirArquivo, editarDestaquePorId } from "./stories.js?v=209";
+import { novaPublicacao, definirAoPublicarDiario, anelNoPerfil, novoFlash, novoFlashComVideo, voltarAoFlash, novoDestaque, abrirArquivo, editarDestaquePorId } from "./stories.js?v=210";
 window.__hfFlashComVideo = (arq) => novoFlashComVideo(arq);
-import { abrirVerificacao, explicarSelo } from "./verificacao.js?v=195";
+import { abrirVerificacao, explicarSelo } from "./verificacao.js?v=196";
 import { completarGuardados, apagarComGuardado, motivoTexto } from "./guardar.js?v=1";
 import { partesDoTexto, rodapeHashtags } from "./texto-pub.js?v=3";
 import { lerModoDuo } from "./duo-modo.js?v=13";
@@ -37,12 +38,6 @@ let meusVinculos = [];
 // ======================================================
 // Cabeçalho de perfil (seu e dos outros)
 // ======================================================
-// Telefone no padrão do site: (48) 99999-9999 (tira o +55 do cadastro antigo).
-function formatarTel(v) {
-  const d = String(v || "").replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "").slice(0, 11);
-  if (!d) return "";
-  return d.length <= 2 ? `(${d}` : d.length <= 6 ? `(${d.slice(0, 2)}) ${d.slice(2)}` : d.length <= 10 ? `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}` : `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
-}
 
 function montarCabecalho(raiz) {
   raiz.replaceChildren($("tplPerfil").content.cloneNode(true));
@@ -254,7 +249,7 @@ async function personalizarPerfil() {
 }
 
 function abrirInsightsPerfil() {
-  import("./insights.js?v=201").then((m) => m.abrirInsights()).catch((e) => toast("Não foi possível abrir as estatísticas: " + erroAmigavel(e)));
+  import("./insights.js?v=202").then((m) => m.abrirInsights()).catch((e) => toast("Não foi possível abrir as estatísticas: " + erroAmigavel(e)));
 }
 
 // ======================================================
@@ -763,7 +758,7 @@ function opcoesPublicacao(post, art, i) {
           if (post.guardado) { toast(`${motivoTexto(post)}: enquanto isso não dá para editar.`); return; }
           editarPublicacao(post, () => { const novo = itemFeed(post, i); art.replaceWith(novo); feedPerfil.obs?.observe(novo); renderizarGrade($("gradePosts"), meusPosts, { proprio: true, autor: dados, uid: eu.uid, barra: $("abasMeuPerfil") }); });
         } },
-        { rotulo: "Estatísticas", icone: "estrela", fn: () => import("./estatisticas-post.js?v=204").then((m) => m.abrirEstatisticas(post)) },
+        { rotulo: "Estatísticas", icone: "estrela", fn: () => import("./estatisticas-post.js?v=205").then((m) => m.abrirEstatisticas(post)) },
         { rotulo: "Comentários", icone: "chat", fn: () => abrirPost(lista, i, opcoes) },
         { rotulo: "Copiar link", icone: "link", fn: async () => { try { await navigator.clipboard.writeText(linkPub(post.id)); toast("Link da publicação copiado"); } catch { toast("Não foi possível copiar."); } } },
         { rotulo: "Apagar", icone: "lixo", perigo: true, fn: async () => { if (await apagarPublicacao(post)) { art.remove(); lista.splice(lista.indexOf(post), 1); if (!lista.length) fecharFolha("folhaFeed"); } } }
@@ -883,7 +878,7 @@ function mostrarPost() {
     ja.addEventListener("click", () => publicarAgoraPost(post, ja, () => { fecharFolha("folhaPost"); }));
     a.appendChild(ja); extra.appendChild(a);
   }
-  if (proprio) { const st = el("button", "btn sec mini"); st.type = "button"; st.append(icone("estrela", "i xs"), document.createTextNode("Estatísticas")); st.addEventListener("click", () => import("./estatisticas-post.js?v=204").then((m) => m.abrirEstatisticas(post))); extra.appendChild(st); }
+  if (proprio) { const st = el("button", "btn sec mini"); st.type = "button"; st.append(icone("estrela", "i xs"), document.createTextNode("Estatísticas")); st.addEventListener("click", () => import("./estatisticas-post.js?v=205").then((m) => m.abrirEstatisticas(post))); extra.appendChild(st); }
   extra.hidden = !extra.children.length;
   if (!proprio) marcarVista({ ...post, autorId: post.autorId || autor?.uid });
   $("postAnterior").disabled = indice <= 0;
@@ -1072,231 +1067,14 @@ async function abrirPostPorLink(id) {
 definirAoPublicarDiario(() => carregarMeusPosts());
 $("btnCompor").addEventListener("click", () => novaPublicacao());
 
-// ======================================================
-// Foto de perfil e capa (com editor de moldura)
-// ======================================================
-const OPCOES_IMAGEM = {
-  foto: { titulo: "Foto de perfil", dica: "O círculo mostra exatamente como sua foto aparece. Deixe o rosto dentro da linha tracejada.", proporcao: 1, circulo: true, larguraSaida: 480, qualidade: 0.86, limiteBytes: 250000 },
-  capa: { titulo: "Foto de capa", dica: "A moldura mostra a capa inteira. O círculo tracejado marca onde sua foto de perfil fica por cima.", proporcao: 3, extra: "avatar-capa", larguraSaida: 1500, qualidade: 0.8, limiteBytes: 500000 }
-};
-// Capa: a moldura tem o formato da capa NESTA tela, com a foto de perfil e o nome no lugar onde ficam.
-function opcoesCapa() {
-  const base = { ...OPCOES_IMAGEM.capa };
-  const raiz = meuCab?.raiz || document.querySelector(".pf2");
-  const capa = raiz?.querySelector(".pf-capa");
-  const r = capa?.getBoundingClientRect();
-  if (!r || r.width < 50 || r.height < 50) return base;
-  const fr = (el) => { const b = el?.getBoundingClientRect(); return b && b.width ? { x: (b.left - r.left) / r.width, y: (b.top - r.top) / r.height, w: b.width / r.width, h: b.height / r.height } : null; };
-  const marcas = [];
-  const foto = fr(raiz.querySelector(".pf-anel") || raiz.querySelector(".pf-avatar-wrap"));
-  if (foto) marcas.push({ forma: "circulo", rotulo: "Sua foto", ...foto });
-  const ident = raiz.querySelector(".pf-ident");
-  const t = fr(ident);
-  if (t) marcas.push({ forma: "texto", rotulo: "Nome e bio", ...t, h: Math.min(t.h, 1 - t.y) });
-  return { ...base, proporcao: Math.max(1.3, Math.min(3.2, r.width / r.height)), extra: "", marcas, escurecerBaixo: true,
-    dica: "A moldura é a sua capa como aparece no perfil. A foto e o nome ficam por cima, nas marcas tracejadas: deixe o principal livre." };
-}
-let edRascunho = null; // alterações pendentes no "Editar perfil"
-let salvarDireto = false;
-
-// Foto de perfil: escolher o que fazer antes de abrir a galeria do celular (igual às Configurações do Mensagens).
-// direto = vale na hora (lápis da foto grande); sem isso fica no rascunho do "Editar perfil" até Salvar.
-function abrirOpcoesFoto(direto) {
-  const tem = !!urlSegura(direto ? dados.fotoPerfil : edRascunho?.fotoPerfil);
-  abrirOpcoes("Foto de perfil", [
-    matchMedia("(pointer: coarse)").matches && { rotulo: "Tirar foto", sub: "Com a câmera do celular", icone: "camera", fn: () => { salvarDireto = !!direto; $("edCameraFoto").click(); } },
-    { rotulo: "Escolher da galeria", sub: "Depois você ajusta o recorte", icone: "imagem", fn: () => escolherImagem("foto", direto) },
-    tem && { rotulo: "Remover foto", icone: "lixo", perigo: true, fn: () => removerFoto(direto) }
-  ]);
-}
-async function removerFoto(direto) {
-  if (!direto) { edRascunho.fotoPerfil = ""; pintarEditor(); return; }
-  if (!(await confirmarHF({ titulo: "Remover a foto de perfil?", texto: "No lugar dela aparecem as iniciais do seu nome. Dá para pôr outra quando quiser.", ok: "Remover foto", cancelar: "Voltar", icone: "lixo" }))) return;
-  try { await guardarImagem("fotoPerfil", ""); toast("Foto de perfil removida"); }
-  catch (e) { console.error(e); toast("Não foi possível remover a foto: " + erroAmigavel(e)); }
-}
-// O perfil público primeiro: se o servidor recusar, a conta não fica diferente dele.
-async function guardarImagem(campo, url) {
-  await salvarPerfil({ [campo]: url });
-  await fb.setDoc(refUsuario, { [campo]: url }, { merge: true });
-  dados[campo] = url;
-  perfis.delete(eu.uid);
-  if (campo === "fotoPerfil") atualizarMinhasPublicacoes().catch(() => {});
-  renderizarMeuPerfil();
-}
-function escolherImagem(tipo, direto) {
-  salvarDireto = !!direto;
-  $(tipo === "foto" ? "edArquivoFoto" : "edArquivoCapa").click();
-}
-async function aoEscolherImagem(tipo, input) {
-  const arquivo = input.files?.[0];
-  input.value = "";
-  if (!arquivo) return;
-  try {
-    const dataUrl = await editarImagem(arquivo, tipo === "capa" ? opcoesCapa() : OPCOES_IMAGEM[tipo]);
-    if (!dataUrl) return;
-    if (salvarDireto) {
-      toast("Salvando...");
-      const url = await salvarImagem(dataUrl, `${tipo === "foto" ? "fotosPerfil" : "fotosCapa"}/${eu.uid}.jpg`);
-      await guardarImagem(tipo === "foto" ? "fotoPerfil" : "fotoCapa", url);
-      toast(tipo === "foto" ? "Foto de perfil atualizada" : "Capa atualizada");
-    } else {
-      edRascunho[tipo === "foto" ? "fotoPerfil" : "fotoCapa"] = dataUrl;
-      pintarEditor();
-    }
-  } catch (e) {
-    console.error(e);
-    toast("Não foi possível salvar a imagem: " + erroAmigavel(e));
-  }
-}
-$("edArquivoFoto").addEventListener("change", () => aoEscolherImagem("foto", $("edArquivoFoto")));
-$("edCameraFoto").addEventListener("change", () => aoEscolherImagem("foto", $("edCameraFoto")));
-$("edArquivoCapa").addEventListener("change", () => aoEscolherImagem("capa", $("edArquivoCapa")));
-
-// ======================================================
-// Editar perfil
-// ======================================================
-const NICK_RE = /^[a-z0-9._]{3,20}$/;
-let nickDisponivel = true, timerNick = null;
-
-let edLocal = null;
-// Aberto pelas Configurações do Mensagens (&volta=1): fechou ou salvou, volta para elas (antes a aba Mensagens ficava no Perfil).
-function voltarDepoisDeEditar() {
-  $("folhaEditar").addEventListener("fechada", () => {
-    const t0 = Date.now();
-    const ver = () => { if ((history.state?.hfCamadas || 0) > 0 && Date.now() - t0 < 1200) { setTimeout(ver, 60); return; } if (!window.__hfNavegando) history.back(); };
-    setTimeout(ver, 120);
-  }, { once: true });
-}
-function abrirEditar(foco) {
-  edRascunho = { fotoPerfil: dados.fotoPerfil || "", fotoCapa: dados.fotoCapa || "" };
-  $("edNome").value = dados.nome || "";
-  $("edUsuario").value = dados.nickname || "";
-  $("edBio").value = dados.bio || "";
-  $("edBioCont").textContent = `${$("edBio").value.length}/280`;
-  // Estado + cidade da lista do IBGE (cidade antiga em texto é convertida na hora).
-  $("edLocal").replaceChildren();
-  edLocal = camposEndereco($("edLocal"), { campos: ["uf", "cidade"], obrigatorios: [], valor: { cidade: nomeCidade(dados.cidade || dados.cidadeNome), uf: dados.uf, cidadeIbge: dados.cidadeIbge } });
-  $("edTelefone").value = formatarTel(dados.telefone);
-  if (!$("edTelefone")._fmt) { $("edTelefone")._fmt = 1; $("edTelefone").addEventListener("input", () => { $("edTelefone").value = formatarTel($("edTelefone").value); }); }
-  $("edEmail").value = dados.email || eu.email || "";
-  nickDisponivel = true;
-  mostrarStatusNick("3 a 20 caracteres: letras minúsculas, números, ponto e _");
-  pintarEditor();
-  // Links: o que está guardado (contatos_perfil ou a cópia na conta).
-  edLinks = montarEditorLinks($("edLinksLista"), dados.linksPerfil || {}, { boxLinkedin: $("edLinkedin") });
-  if (!dados.linksPerfil) lerLinks(fb, eu.uid, { proprio: true, dados }).then((l) => { if (Object.keys(l).length && $("folhaEditar").classList.contains("aberta")) edLinks = montarEditorLinks($("edLinksLista"), l, { boxLinkedin: $("edLinkedin") }); }).catch(() => {});
-  // Pronomes e profissão (opcionais)
-  const pron = dados.pronomes || "";
-  const conhecido = ["", "ele/dele", "ela/dela", "elu/delu", "ele/ela"].includes(pron);
-  $("edPronomes").value = conhecido ? pron : "outro";
-  $("edPronomesOutro").value = conhecido ? "" : pron; $("edPronomesOutro").hidden = conhecido;
-  $("edProfissao").value = dados.profissao || "";
-  fecharFolha("folhaConfig");
-  abrirFolha("folhaEditar");
-  if (foco === "links") setTimeout(() => { $("edLinks").scrollIntoView({ behavior: "smooth", block: "start" }); edLinks.focar(); }, 160);
-}
-let edLinks = null;
-$("edPronomes").addEventListener("change", () => { const o = $("edPronomes").value === "outro"; $("edPronomesOutro").hidden = !o; if (o) $("edPronomesOutro").focus(); });
-function pintarEditor() {
-  pintarAvatar($("edAvatar"), edRascunho.fotoPerfil, $("edNome").value || dados.nome);
-  const capa = $("edCapa");
-  capa.querySelector("img")?.remove();
-  const u = urlSegura(edRascunho.fotoCapa);
-  if (u) { const img = document.createElement("img"); img.src = u; img.alt = ""; capa.prepend(img); }
-  $("edRemoverFoto").hidden = !edRascunho.fotoPerfil;
-}
-function mostrarStatusNick(texto, classe = "") {
-  const s = $("edUsuarioStatus");
-  s.textContent = texto;
-  s.className = classe;
-}
-$("edTrocarFoto").addEventListener("click", () => abrirOpcoesFoto(false));
-$("edTrocarCapa").addEventListener("click", () => escolherImagem("capa", false));
-$("edRemoverFoto").addEventListener("click", () => { edRascunho.fotoPerfil = ""; pintarEditor(); });
-$("edBio").addEventListener("input", () => { $("edBioCont").textContent = `${$("edBio").value.length}/280`; });
-$("edUsuario").addEventListener("input", () => {
-  const campo = $("edUsuario");
-  campo.value = campo.value.toLowerCase().replace(/[^a-z0-9._]/g, "");
-  const nick = campo.value;
-  clearTimeout(timerNick);
-  if (nick === (dados.nickname || "")) { nickDisponivel = true; mostrarStatusNick("Este é o seu nome de usuário atual"); return; }
-  if (!NICK_RE.test(nick)) { nickDisponivel = false; mostrarStatusNick("Use de 3 a 20 caracteres: letras minúsculas, números, ponto e _", "erro"); return; }
-  nickDisponivel = false;
-  mostrarStatusNick("Verificando...");
-  timerNick = setTimeout(async () => {
-    try {
-      const s = await fb.getDoc(fb.doc(fb.db, "nicknames", nick));
-      if ($("edUsuario").value !== nick) return;
-      nickDisponivel = !s.exists() || s.data().uid === eu.uid;
-      mostrarStatusNick(nickDisponivel ? `@${nick} está disponível` : `@${nick} já está em uso`, nickDisponivel ? "ok" : "erro");
-    } catch { mostrarStatusNick("Não foi possível verificar agora", "erro"); }
-  }, 450);
-});
-
-$("edSalvar").addEventListener("click", async () => {
-  const nome = $("edNome").value.trim();
-  const nick = $("edUsuario").value.trim();
-  const bio = $("edBio").value.trim();
-  const erroLocal = edLocal?.validar();
-  if (erroLocal) { toast(erroLocal); return; }
-  const { uf, cidade, cidadeIbge } = edLocal ? edLocal.ler() : { uf: dados.uf || "", cidade: dados.cidade || "", cidadeIbge: dados.cidadeIbge || null };
-  const telefone = formatarTel($("edTelefone").value);
-  const telDig = telefone.replace(/\D/g, "").length;
-  if (telDig && telDig < 10) { toast("Confira o telefone: DDD + número, como (48) 99999-9999."); $("edTelefone").focus(); return; }
-  if (String(nome).split(/\s+/).filter((p) => /\p{L}{2,}/u.test(p)).length < 2) { toast("Escreva o seu nome completo (nome e sobrenome)."); $("edNome").focus(); return; }
-  let linksNovos;
-  try { linksNovos = edLinks.ler(); } catch (e) { toast(e.message); return; }
-  const l0 = dados.linksPerfil || {};
-  const linksMudaram = TIPOS_LINK.some((t) => (l0[t]?.valor || "") !== linksNovos[t].valor || (linksNovos[t].valor && (l0[t]?.ver || "") !== linksNovos[t].ver));
-  const pronomes = ($("edPronomes").value === "outro" ? $("edPronomesOutro").value : $("edPronomes").value).replace(/\s+/g, " ").trim().slice(0, 24);
-  const profissao = $("edProfissao").value.replace(/\s+/g, " ").trim().slice(0, 40);
-  const extrasMudaram = pronomes !== (dados.pronomes || "") || profissao !== (dados.profissao || "");
-  if (nick && (!NICK_RE.test(nick) || !nickDisponivel)) { toast("Escolha um nome de usuário disponível."); $("edUsuario").focus(); return; }
-  const btn = $("edSalvar");
-  btn.disabled = true; btn.textContent = "Salvando...";
-  try {
-    const publico = { uid: eu.uid, nome, bio, cidade, uf, cidadeIbge };
-    const privado = { nome, bio, cidade, uf, cidadeIbge, telefone, pronomes, profissao };
-    // Fotos novas
-    for (const [campo, pasta] of [["fotoPerfil", "fotosPerfil"], ["fotoCapa", "fotosCapa"]]) {
-      const novo = edRascunho[campo] || "";
-      if (novo === (dados[campo] || "")) continue;
-      const url = novo.startsWith("data:") ? await salvarImagem(novo, `${pasta}/${eu.uid}.jpg`) : novo;
-      publico[campo] = url; privado[campo] = url;
-    }
-    // Perfil público e @ pelo servidor (functions/perfil.js): reserva o @ novo e libera o antigo na mesma gravação.
-    const nickAntigo = dados.nickname || "";
-    if (nick && nick !== nickAntigo) publico.nickname = nick;
-    const { uid: _u, ...paraServidor } = publico;
-    const r = await salvarPerfil(paraServidor);
-    if (publico.nickname) privado.nickname = r?.nickname || nick;
-    await fb.setDoc(refUsuario, privado, { merge: true });
-    try { if (authFns.updateProfile && nome !== eu.displayName) await authFns.updateProfile(eu, { displayName: nome }); } catch {}
-    let avisoLinks = "";
-    if (linksMudaram) {
-      const r = await gravarLinks(fb, eu.uid, linksNovos);
-      dados.linksPerfil = Object.fromEntries(Object.entries(linksNovos).filter(([, v]) => v.valor));
-      if (r === "sem-regras") avisoLinks = " · as redes aparecem para os outros depois da publicação das regras";
-    }
-    // Pronomes e profissão ficam em pref_publicas (todos com conta leem); sem as regras novas, só você vê.
-    if (extrasMudaram) {
-      try { await fb.setDoc(fb.doc(fb.db, "pref_publicas", eu.uid), { pronomes, profissao, atualizadoEm: fb.serverTimestamp() }, { merge: true }); cachePref.delete(eu.uid); }
-      catch (e) { if (e?.code === "permission-denied") avisoLinks = " · pronomes, profissão e redes aparecem para os outros depois da publicação das regras"; else throw e; }
-    }
-    Object.assign(dados, privado);
-    perfis.delete(eu.uid);
-    // As publicações antigas passam a mostrar o nome e a foto novos (Flash, Mensagens, grade, comentários).
-    atualizarMinhasPublicacoes().then(() => meusPosts.forEach((p) => Object.assign(p, { nome: dados.nome, fotoPerfil: dados.fotoPerfil || "" }))).catch(() => {});
+// Foto, capa e "Editar perfil": editar-perfil.js (o mesmo formulário das Configurações).
+ligarEditarPerfil({
+  cabecalho: () => meuCab?.raiz,
+  prefMudou: () => cachePref.delete(eu.uid),
+  publicacoesAtualizadas: () => meusPosts.forEach((p) => Object.assign(p, { nome: dados.nome, fotoPerfil: dados.fotoPerfil || "" })),
+  aoSalvar: ({ tudo }) => {
     renderizarMeuPerfil();
-    renderizarGrade($("gradePosts"), meusPosts, { proprio: true, autor: dados, uid: eu.uid, barra: $("abasMeuPerfil") });
-    fecharFolha("folhaEditar");
-    toast("Perfil atualizado" + avisoLinks);
-  } catch (e) {
-    console.error(e);
-    toast("Não foi possível salvar: " + erroAmigavel(e));
-  } finally {
-    btn.disabled = false; btn.textContent = "Salvar alterações";
+    if (tudo) renderizarGrade($("gradePosts"), meusPosts, { proprio: true, autor: dados, uid: eu.uid, barra: $("abasMeuPerfil") });
   }
 });
 

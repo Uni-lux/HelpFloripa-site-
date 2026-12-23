@@ -323,6 +323,8 @@ export async function telaCheiaLiberada() {
   const P = pluginNotif(); if (!P?.estado) return null; // navegador ou app antigo: não se aplica
   try { const r = await P.estado(); return r?.telaCheia !== false; } catch { return null; }
 }
+// Som e vibração das mensagens: quem escolhe é o Android (canal da notificação).
+export function abrirAjusteSom() { try { return topo().Capacitor.Plugins.HFNotif.ajusteNotif({ canal: "mensagens" }).catch(() => {}); } catch { return null; } }
 export async function abrirAjusteTelaCheia() { try { await pluginNotif()?.ajusteTelaCheia?.(); } catch {} }
 const CH_TELA = (uid) => "hf-telacheia-convite-" + uid;
 async function convidarTelaCheia(uid) {

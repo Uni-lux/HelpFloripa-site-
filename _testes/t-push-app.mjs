@@ -43,9 +43,9 @@ const { browser, ctx } = await navegador({ mobile: true });
 await ctx.addInitScript(plugin);
 const p = await entrar(ctx, "ana", "configuracoes.html");
 const erros = []; p.on("pageerror", (x) => erros.push(x.message));
-await p.waitForSelector("#cfgNotifNavegador", { timeout: 20000 }); await p.waitForTimeout(1500);
+await p.waitForSelector("[data-ir=notificacoes]"); await p.waitForTimeout(1500);
 ok(/Toque para ligar/.test(await p.textContent("#cfgNotifTxt")), "no app aparece \"Toque para ligar\" (sem a chave do navegador)");
-await p.tap("#cfgNotifNavegador"); await p.waitForTimeout(500);
+await p.tap("[data-ir=notificacoes]"); await p.tap("#cfgNotifNavegador"); await p.waitForTimeout(500);
 await p.tap("label.push-este .switch");
 const u1 = await esperar(async () => { const d = (await db.doc(`usuarios/${U.ana}`).get()).data(); return d.pushTokens?.length ? d : null; });
 ok(u1?.pushTokens[0].tipo === "android" && u1.pushTokens[0].t.startsWith("tok-android-") && u1.pushTokens[0].app === "Android · app", "ligou: token do app guardado com tipo android");
@@ -85,8 +85,8 @@ ok(await esperar(async () => (await db.doc(`usuarios/${U.ana}`).get()).get("push
 ok(await p.evaluate(() => sessionStorage.getItem("limpou") === "1"), "e tira da gaveta do Android as notificações já vistas");
 
 console.log("Desligar e bloqueio");
-await p.goto(BASE + "configuracoes.html"); await p.waitForSelector("#cfgNotifNavegador"); await p.waitForTimeout(1500);
-await p.tap("#cfgNotifNavegador"); await p.waitForTimeout(500);
+await p.goto(BASE + "configuracoes.html"); await p.waitForSelector("[data-ir=notificacoes]"); await p.waitForTimeout(1500);
+await p.tap("[data-ir=notificacoes]"); await p.tap("#cfgNotifNavegador"); await p.waitForTimeout(500);
 await p.tap("label.push-este .switch");
 const u2 = await esperar(async () => { const d = (await db.doc(`usuarios/${U.ana}`).get()).data(); return !d.pushTokens?.length ? d : null; });
 ok(!!u2 && await p.evaluate(() => window.__desregistrou === true), "desligou: tirou o token e desregistrou no Android");
@@ -94,9 +94,9 @@ ok(!!u2 && await p.evaluate(() => window.__desregistrou === true), "desligou: ti
 await p.goto(BASE + "notificacoes.html"); await p.waitForTimeout(7000);
 ok(!(await db.doc(`usuarios/${U.ana}`).get()).data().pushTokens?.length, "desligado neste aparelho continua desligado");
 // Ligar de novo e sair da conta: o aparelho sai da lista da conta; o app fica sabendo quem está entrado.
-await p.goto(BASE + "configuracoes.html"); await p.waitForSelector("#cfgNotifNavegador"); await p.waitForTimeout(1500);
+await p.goto(BASE + "configuracoes.html"); await p.waitForSelector("[data-ir=notificacoes]"); await p.waitForTimeout(1500);
 await p.evaluate(() => { const P = window.Capacitor.Plugins; P.HFNotif = { sessao: async (x) => { sessionStorage.setItem("sessao", JSON.stringify(x)); }, limparVistas: async () => { sessionStorage.setItem("vistas", "1"); } }; });
-await p.tap("#cfgNotifNavegador"); await p.waitForTimeout(500);
+await p.tap("[data-ir=notificacoes]"); await p.tap("#cfgNotifNavegador"); await p.waitForTimeout(500);
 await p.tap("label.push-este .switch");
 ok(await esperar(async () => (await db.doc(`usuarios/${U.ana}`).get()).data().pushTokens?.length === 1), "ligou de novo");
 await p.evaluate(() => { sessionStorage.removeItem("limpou"); sessionStorage.setItem("entregues", "1"); document.dispatchEvent(new Event("visibilitychange")); });
@@ -109,8 +109,8 @@ ok(/"logado":false/.test(await p.evaluate(() => sessionStorage.getItem("sessao")
 const B = await navegador({ mobile: true });
 await B.ctx.addInitScript(plugin); await B.ctx.addInitScript(() => { window.__negar = true; });
 const pb = await entrar(B.ctx, "bruno", "configuracoes.html");
-await pb.waitForSelector("#cfgNotifNavegador"); await pb.waitForTimeout(1500);
-await pb.tap("#cfgNotifNavegador"); await pb.waitForTimeout(500);
+await pb.waitForSelector("[data-ir=notificacoes]"); await pb.waitForTimeout(1500);
+await pb.tap("[data-ir=notificacoes]"); await pb.tap("#cfgNotifNavegador"); await pb.waitForTimeout(500);
 await pb.tap("label.push-este .switch"); await pb.waitForTimeout(1500);
 ok(/Android/.test(await pb.textContent("#pushAvisoTxt")) && /configurações do Android/.test(await pb.textContent("#pushEsteTxt")), "negou: explica como liberar nas configurações do Android");
 // App compilado sem o google-services.json: pedir as notificações fecharia o app; o site não chega a pedir.
@@ -118,8 +118,8 @@ const C = await navegador({ mobile: true });
 await C.ctx.addInitScript(plugin); await C.ctx.addInitScript(() => { window.__semFirebase = true; sessionStorage.setItem("perm", "granted"); });
 await db.doc(`usuarios/${U.bruno}`).update({ pushTokens: FieldValue.delete() });
 const pc = await entrar(C.ctx, "bruno", "configuracoes.html");
-await pc.waitForSelector("#cfgNotifNavegador"); await pc.waitForTimeout(1500);
-await pc.tap("#cfgNotifNavegador"); await pc.waitForTimeout(500);
+await pc.waitForSelector("[data-ir=notificacoes]"); await pc.waitForTimeout(1500);
+await pc.tap("[data-ir=notificacoes]"); await pc.tap("#cfgNotifNavegador"); await pc.waitForTimeout(500);
 await pc.tap("label.push-este .switch"); await pc.waitForTimeout(2000);
 const ub = (await db.doc(`usuarios/${U.bruno}`).get()).data();
 ok(!(await pc.evaluate(() => window.__registrou)) && !(ub.pushTokens || []).length, "app sem o Firebase ligado: não pede o registro (o app fecharia) e não guarda token");

@@ -18,7 +18,7 @@ import { textoDoFlash, guardarParaAbrir } from "./flash-direto.js?v=1";
 ligarQuadro(); // dentro da rede (rede.html): os itens da barra trocam de aba sem recarregar
 ligarDeslizarFlash(); // deslizar para o lado na lista de conversas troca de aba da barra de baixo
 import { conferirEmail, emailPendente, MSG_EMAIL, midiaSegura, mostrarAvisoEmail } from "./seguranca.js?v=8";
-import { confirmarHF } from "./confirmar.js?v=19";
+import { confirmarHF } from "./confirmar.js?v=20";
 import { relogioDe, ufDe } from "./fuso.js?v=1";
 import { textoChamada, descreverChamada, duracaoTexto, aquecerLigacao, avisarMensagemJa } from "./chamadas.js?v=44";
 import { arquivadaPara } from "./mensagens-novas.js?v=4";
@@ -40,7 +40,7 @@ import { sincronizarMensagens } from "./sincronia-msgs.js?v=6"; // mensagens bai
 import { EMOJI_CATS, buscarEmojis, listaDa, emojisRecentes, usarEmoji, soEmojis, tonsDe, comTom, guardarTom } from "./emojis.js?v=2";
 import { NOME_FIG, ehFigurinha, minhasFigurinhas, guardarFigurinha, atualizarFigurinha, apagarFigurinha, usarFigurinha, jaGuardada, pacoteHelp, paraDataUrl, prepararArquivo, criarFigurinha } from "./figurinhas.js?v=2";
 import { editarImagem, dataUrlParaBlob } from "./editor-imagem.js?v=7";
-import { abrirQueixa } from "./queixas.js?v=43";
+import { abrirQueixa } from "./queixas.js?v=44";
 import { corrigirTexto, carregarLexico } from "./corretor.js?v=15";
 import { iconeEl, iconeSos, iconePresente, iconeMimo } from "./icones-hf.js?v=4";
 import { MIMOS } from "./presentes-base.js?v=2";
@@ -2280,7 +2280,7 @@ window.addEventListener("popstate", (e) => {
     if (fechouDentro) { history.pushState({ ...(history.state || {}), painel: "painelSuporte" }, "", location.href); return; }
   }
   if (!e.state?.painel && document.querySelector(".painel.aberto")) fecharPaineis();
-  else if (e.state?.painel === "painelConfig" && $("painelSuporte").classList.contains("aberto")) { fecharPaineis(); $("painelConfig").classList.add("aberto"); mostrarPagConfig(e.state.cfgPag || ""); }
+  else if (e.state?.painel === "painelConfig" && ($("painelSuporte").classList.contains("aberto") || $("painelConta").classList.contains("aberto"))) { fecharPaineis(); $("painelConfig").classList.add("aberto"); mostrarPagConfig(e.state.cfgPag || ""); }
   else if (e.state?.painel === "painelConfig" && $("painelConfig").classList.contains("aberto") && (e.state.cfgPag || "") !== pagConfig) mostrarPagConfig(e.state.cfgPag);
   if (new URLSearchParams(location.search).has("notas")) { if (!minhasNotasAbertas()) abrirMinhasNotas({ historico: false }); return; }
   if (minhasNotasAbertas()) fecharMinhasNotas({ historico: false });
@@ -3413,7 +3413,7 @@ async function guardarNasNotas(m) {
 }
 async function denunciarMensagem(m) {
   if (!ativa) return;
-  const { abrirDenuncia } = await import("./denuncias.js?v=20");
+  const { abrirDenuncia } = await import("./denuncias.js?v=21");
   const outro = ativa.outroId;
   // Contexto para a equipe: até 5 mensagens antes e 5 depois (só os ids; o painel lê do servidor).
   const salvas = mensagens.filter((x) => !x.pendente);
@@ -3656,7 +3656,7 @@ const maiusc = (t) => String(t).charAt(0).toUpperCase() + String(t).slice(1);
 let vitrineMod = null;
 function carregarVitrine() {
   if (!document.querySelector("link[data-vitrine]")) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "vitrine.css?v=46"; l.dataset.vitrine = ""; document.head.appendChild(l); }
-  return (vitrineMod ||= import("./vitrine.js?v=143"));
+  return (vitrineMod ||= import("./vitrine.js?v=144"));
 }
 function usarCartaoNaConversa(uid, cartao) {
   document.querySelectorAll(".vt-modal").forEach((m) => m.remove());
@@ -4778,7 +4778,7 @@ async function usarMeuEndereco() {
   const { corpo, fechar } = abrirGaveta("Enviar endereço");
   const viva = () => corpo.isConnected && ativa?.id === conv;
   let vez = 0;
-  const cadastrar = () => linhaOpcao({ rotulo: endConta ? "Mudar o endereço salvo" : "Salvar meu endereço na conta", sub: "Nas Configurações", icone: "casa", cor: "#f59e0b", acao: () => irParaTopo("configuracoes.html#endereco") }, fechar);
+  const cadastrar = () => linhaOpcao({ rotulo: endConta ? "Mudar o endereço salvo" : "Salvar meu endereço na conta", sub: "Só você vê", icone: "casa", cor: "#f59e0b", acao: () => abrirConta("endereco") }, fechar);
   const outras = (...ls) => { const g = elm("div", "op-lista"); g.append(...ls); return g; };
   const op = (rotulo, sub, icone, cor, fn) => { const b = linhaOpcao({ rotulo, sub, icone, cor, acao: () => {} }, () => {}); const n = b.cloneNode(true); n.addEventListener("click", fn); return n; };
   const aqui = () => op("Onde estou agora", "Manda a sua localização", "local", "#22c55e", () => { fechar(); depoisDoMenu(abrirEnviarLocalizacao); });
@@ -6144,7 +6144,7 @@ function abrirPainel(id) {
   // Uma entrada no histórico: o "voltar" do celular fecha o painel em vez de sair da página.
   const estado = { ...(history.state || {}), painel: id };
   // Ajuda e suporte aberto pelas Configurações: o voltar devolve para elas (antes fechava tudo).
-  if (id === "painelSuporte" && history.state?.painel === "painelConfig") history.pushState(estado, "", location.href);
+  if ((id === "painelSuporte" || id === "painelConta") && history.state?.painel === "painelConfig") history.pushState(estado, "", location.href);
   else if (history.state?.painel) history.replaceState(estado, "", location.href);
   else history.pushState(estado, "", location.href);
   if (id === "painelNova") { carregarPessoas(); setTimeout(() => $("buscaPessoas").focus(), 200); }
@@ -6160,6 +6160,8 @@ function voltarDoPainel() {
   if (aberto === "painelConfig") { if (pagConfig) mostrarPagConfig(""); else fecharPaineis(); }
   // Suporte aberto pelas Configurações volta para elas (popstate); se o passo não vier, fecha assim mesmo.
   else if (aberto === "painelSuporte") setTimeout(() => { if ($("painelSuporte").classList.contains("aberto") && !history.state?.painel) fecharPaineis(); }, 900);
+  // A conta aberta pelas Configurações: elas reaparecem já, na página em que estavam.
+  else if (aberto === "painelConta") { fecharPaineis(); if (contaDasConfig) { $("painelConfig").classList.add("aberto"); mostrarPagConfig(history.state?.cfgPag || ""); } }
   else fecharPaineis();
   try { casca()?.segurarAba?.(); } catch {}
   history.back();
@@ -6453,7 +6455,7 @@ function pintarStatusNotificacao() {
     $("cfgJanelinha").hidden = !r?.existe;
     $("cfgJanelinhaTx").textContent = r?.permitida === false ? "Desligada. Toque para o vídeo continuar por cima dos outros apps." : "Ligada. O vídeo continua por cima dos outros apps.";
   }).catch(() => {});
-  import("./push.js?v=18").then((m) => { push = m; pintar(); }).catch(() => { falhou = true; pintar(); });
+  import("./push.js?v=19").then((m) => { push = m; pintar(); }).catch(() => { falhou = true; pintar(); });
   setTimeout(() => { if (!conta) { falhou = true; pintar(); } }, 8000);
   docRapido(fb, fb.doc(fb.db, "usuarios", eu.uid), daConta).then(daConta).catch(() => { falhou = true; pintar(); });
 }
@@ -6461,7 +6463,7 @@ $("cfgPush").addEventListener("change", async () => {
   const quer = $("cfgPush").checked;
   $("cfgPush").disabled = true; vezNotif++; // uma conferência no meio não desfaz a escolha
   try {
-    const push = await import("./push.js?v=18");
+    const push = await import("./push.js?v=19");
     const e = quer ? await push.ativarPush(fb, eu.uid, dadosPush) : await push.desativarPush(fb, eu.uid, dadosPush);
     toast(e === "ligado" ? "Notificações ligadas neste aparelho" : e === "bloqueado" ? "O aparelho está bloqueando as notificações." : quer ? "As notificações não foram ligadas." : "Notificações desligadas neste aparelho");
   } catch (x) { console.warn("Notificações:", x?.message || x); toast("Não foi possível mudar agora. Tente de novo."); }
@@ -6499,7 +6501,7 @@ function marcarPresenca() {
 // Sair da conta (fim das configurações), com confirmação
 // ======================================================
 // A mesma janela "Sair da conta?" do menu e das configurações do perfil (confirmar.js).
-$("btnSairConta").addEventListener("click", () => import("./confirmar.js?v=19").then((m) => m.sairDaConta({ antes: () => { try { sessionStorage.removeItem(CHAVE_AVAL); } catch {} } })));
+$("btnSairConta").addEventListener("click", () => import("./confirmar.js?v=20").then((m) => m.sairDaConta({ antes: () => { try { sessionStorage.removeItem(CHAVE_AVAL); } catch {} } })));
 
 // ======================================================
 // Atendimento do negócio (configurações)
@@ -6908,6 +6910,35 @@ function pintarFaixaSuporte(itens) {
   f.setAttribute("aria-label", `Suporte Help Floripa, conta oficial: ${novos.length} ${novos.length === 1 ? "novidade" : "novidades"}`);
   f.onclick = () => abrirSuporte(novos.length === 1 ? linkEquipe(i) : "suporte.html");
 }
+// ======================================================
+// Conta sem sair das mensagens (23/12/2026, pedido do dono): editar perfil, endereço, senha, e-mail e o resto das
+// Configurações da conta abrem num painel daqui (configuracoes.html), e o voltar devolve para onde a pessoa estava.
+// ======================================================
+let contaDasConfig = false;
+function abrirConta(parte = "") {
+  const q = $("quadroConta");
+  contaDasConfig = $("painelConfig").classList.contains("aberto");
+  window.__hfParteConta = parte;
+  let pronta = null; try { pronta = q.contentWindow?.__hfAbrirConta; } catch {}
+  if (pronta) pronta(parte); else if (!q.getAttribute("src")) q.src = "configuracoes.html" + (parte ? "#" + parte : "");
+  abrirPainel("painelConta");
+}
+document.querySelectorAll("[data-conta]").forEach((b) => b.addEventListener("click", () => abrirConta(b.dataset.conta)));
+// Seta do menu da conta = fecha. "soTela": a janela de dentro (editar perfil, endereço) ainda está tirando o passo dela do
+// histórico; o painel some já e o passo dele sai depois (passoDaConta), senão os dois "voltar" se atropelam.
+window.__hfFecharConta = (soTela = false) => {
+  if (!$("painelConta").classList.contains("aberto")) return;
+  if (!soTela) { voltarDoPainel(); return; }
+  fecharPaineis(); if (contaDasConfig) { $("painelConfig").classList.add("aberto"); mostrarPagConfig(history.state?.cfgPag || ""); }
+};
+window.__hfPassoDaConta = () => { if (history.state?.painel !== "painelConta") return; try { casca()?.segurarAba?.(); } catch {} history.back(); };
+window.__hfIrDaConta = (url) => { if (/^suporte\.html/.test(url)) abrirSuporte(url); else irPara(url); };
+// Salvou o perfil: o nome, o @ e a foto daqui mudam na hora.
+window.__hfContaMudou = ({ nome, nickname, fotoPerfil } = {}) => {
+  Object.assign(meuPerfil, { nome, nickname, fotoPerfil }); perfis.delete(eu.uid);
+  $("cfgNome").textContent = nome || "Você"; $("cfgNick").textContent = nickname ? "@" + nickname : (eu.email || "");
+  ["cfgAvatar", "barraAvatar"].forEach((id) => pintarAvatar($(id), fotoPerfil, nome || "Você"));  toast("Perfil atualizado");
+};
 document.querySelectorAll("[data-suporte]").forEach((a) => a.addEventListener("click", (e) => {
   if (e.ctrlKey || e.metaKey || e.shiftKey) return;
   e.preventDefault();

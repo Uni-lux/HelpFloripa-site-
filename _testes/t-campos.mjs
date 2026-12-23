@@ -11,7 +11,7 @@ await db.doc(`diario/mdPost1`).set({ autorId: U.ana, nome: "Ana Souza", texto: "
 await db.doc(`relacoes/${U.ana}_${U.bruno}`).set({ tipo: "seguir", seguidorId: U.ana, alvoId: U.bruno, criadoEm: Timestamp.now() });
 
 const B = await navegador({ mobile: true });
-const p = await entrar(B.ctx, "ana", "configuracoes.html");
+const p = await entrar(B.ctx, "ana", "configuracoes.html#conta");
 const nativos = [];
 p.on("dialog", (d) => { nativos.push(d.message()); d.dismiss().catch(() => {}); });
 const erros = [];

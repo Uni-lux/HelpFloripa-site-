@@ -26,7 +26,7 @@ await db.doc(`usuarios/${U.fabi}`).set({ solicitacaoVerificacao: true, solicitac
 
 const B = await navegador({ mobile: true });
 // Bruno: sem foto e sem bio → requisitos faltando, sem formulário
-let p = await entrar(B.ctx, "bruno", "configuracoes.html");
+let p = await entrar(B.ctx, "bruno", "configuracoes.html#conta");
 await p.waitForTimeout(2000);
 await p.locator("#cfgVerificacao").tap(); await p.waitForSelector("#folhaVerif.aberta .vf-req", { timeout: 10000 });
 ok(await p.locator(".vf-req li.falta").count() >= 1 && await p.locator(".vf-enviar").count() === 0, "requisitos faltando: aparecem marcados e o pedido não abre → " + (await p.locator(".vf-req li.falta").allTextContents()).join(", "));
@@ -34,7 +34,7 @@ await p.close();
 
 // Fabi (17 anos): requisito da idade faltando, explicação e sem formulário (mesmo com pedido antigo, cancela antes)
 await db.doc(`verificacoes/${U.fabi}`).update({ status: "cancelada" });
-p = await entrar(B.ctx, "fabi", "configuracoes.html");
+p = await entrar(B.ctx, "fabi", "configuracoes.html#conta");
 await p.waitForTimeout(2000);
 await p.locator("#cfgVerificacao").tap(); await p.waitForSelector("#folhaVerif.aberta .vf-req", { timeout: 10000 });
 const fIdade = p.locator(".vf-req li.falta", { hasText: "18 anos" });
@@ -45,7 +45,7 @@ await p.close();
 await db.doc(`verificacoes/${U.fabi}`).update({ status: "pendente" });
 
 // Ana: tudo certo → pedido em passos
-p = await entrar(B.ctx, "ana", "configuracoes.html");
+p = await entrar(B.ctx, "ana", "configuracoes.html#conta");
 await p.waitForTimeout(2000);
 await p.locator("#cfgVerificacao").tap(); await p.waitForSelector("#folhaVerif.aberta .vf-tipos", { timeout: 10000 });
 ok(await p.locator(".vf-req li.falta").count() === 0 && await p.locator(".vf-req li").count() === 7, "requisitos: 7 conferidos, todos ok");
@@ -156,11 +156,11 @@ await p.waitForSelector('.pf2 [data-el="selo"]:not([hidden])', { timeout: 20000 
 await p.locator('.pf2 [data-el="selo"]').first().tap(); await p.waitForSelector("#folhaSelo.aberta", { timeout: 5000 }).catch(() => {});
 ok((await p.locator("#folhaSelo .vf-explica").textContent().catch(() => "")).includes("é verificado"), "tocar no selo explica o que ele quer dizer");
 await p.screenshot({ path: "saida/verif-selo.png" });
-await p.goto(BASE + "configuracoes.html"); await p.waitForTimeout(2000);
+await p.goto(BASE + "configuracoes.html#conta"); await p.waitForTimeout(2000);
 await p.locator("#cfgVerificacao").tap(); await p.waitForSelector("#folhaVerif.aberta .vf-hero.ok", { timeout: 10000 }).catch(() => {});
 ok((await p.locator(".vf-hero.ok h3").textContent().catch(() => "")) === "Seu perfil é verificado", "Configurações: \"Seu perfil é verificado\"");
 await p.close();
-p = await entrar(B.ctx, "edu", "configuracoes.html");
+p = await entrar(B.ctx, "edu", "configuracoes.html#conta");
 await p.waitForTimeout(2000);
 await p.locator("#cfgVerificacao").tap(); await p.waitForSelector("#folhaVerif.aberta .vf-hero.nao", { timeout: 10000 }).catch(() => {});
 ok((await p.locator(".vf-motivo").textContent().catch(() => "")).includes("não confere") && (await p.locator(".vf-hero.nao").textContent()).includes("pedir de novo"), "não aprovado: motivo e quando pode pedir de novo");

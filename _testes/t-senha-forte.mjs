@@ -38,7 +38,7 @@ ok((await p.$$("#senhaRegras li.ok")).length === 7 && /Senha forte/.test(await p
 await p.fill("#nome", "Kq8 Teste");
 ok((await p.getAttribute("[data-regra=nome]", "class")) === "falta", "mudar o nome depois confere a senha de novo");
 // 3) Configurações → Alterar senha
-const c = await entrar(A.ctx, "ana", "configuracoes.html"); c.on("pageerror", (e) => erros.push(e.message));
+const c = await entrar(A.ctx, "ana", "configuracoes.html#seguranca"); c.on("pageerror", (e) => erros.push(e.message));
 await c.waitForSelector("#cfgSenha", { timeout: 15000 }); await c.waitForTimeout(1500);
 await c.click("#cfgSenha");
 await c.fill("#senhaAtual", "teste123");

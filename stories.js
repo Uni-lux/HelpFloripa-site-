@@ -16,7 +16,7 @@ import {
   fotosDoPost, urlSegura, lerResumosEstrelas, escolherLocal as escolherLugar, CORES_FIG, temaFig, comMencoes, uidsMencionados,
   responderNoChat, cartaoRespostaCaixa, comPerfilDeQuemRespondeu, fecharFolha, ajudaPublico, votosDaEnquete
 , proteger, ehProtegido, ligarStorage, publicacaoGuardada, abrirCompositor, abrirCompositorCom
-} from "./rede.js?v=238";
+} from "./rede.js?v=239";
 import { FILTROS, semFiltro, aplicarFiltro, imagemFiltrada, FiltroGL } from "./filtros-foto.js?v=3";
 import { lerPlano, nivelPlano } from "./planos-base.js?v=17";
 import { combinaPublico, leitorDe, temPublico, resumoPublico, publicoParaGravar } from "./publico-alvo.js?v=1";
@@ -28,7 +28,7 @@ import { flashesDoNegocio, avisarFlashNegocio } from "./flash-negocio.js?v=29";
 import { minhaPosicao } from "./perto.js?v=3";
 import { lerFlashTexto, pegarGuardado } from "./flash-direto.js?v=1";
 import { criarPronto, criarNativo } from "./criar-nativo.js?v=1";
-import { comoChegar } from "./como-chegar.js?v=2";
+import { comoChegar } from "./como-chegar.js?v=3";
 import { ehVideo, naMemoria, duracaoVideo, subirVideo, erroVideo, partesDoVideo, comTrecho, ligarTrecho, trechoDe, MAX_PARTES, PARTE_S, comCapa, quadroDoVideo, capaValida } from "./video-arquivo.js?v=6";
 import { enviarEmSegundoPlano } from "./envio-fundo.js?v=2";
 import { arquivoPerigoso, AVISO_ARQUIVO } from "./anti-trava.js?v=1";
@@ -4190,7 +4190,7 @@ export function abrirConfigFlash() {
     // 7) Menções
     const k6 = cartao("pessoa-mais", "#00adee", "Menções e negócios", "Até 10 pessoas e 10 negócios por flash, marcados de uma vez. Cada um pode ficar na tela, só na lista (“Mencionados” e “Negócios”) ou oculto: recebe o aviso, mas só você vê, com o olho cortado.");
     k6.appendChild(el("p", "cfg2-nota cfg2-limites", "Contra spam, cada flash aceita até 5 hashtags, 10 textos, 12 emojis, 1 localização e 30 figurinhas no total. Letras repetidas demais (“kkkkkkkkk”) ficam com 5."));
-    const a = el("a", "cfg2-linha"); a.href = "configuracoes.html#diario";
+    const a = el("a", "cfg2-linha"); a.href = "configuracoes.html#publicacoes";
     a.append(el("span", "tx"), seta()); a.firstChild.append(el("strong", null, "Quem pode mencionar você"), el("small", null, "Ajuste em Configurações → Diário e Flash"));
     k6.appendChild(a);
 

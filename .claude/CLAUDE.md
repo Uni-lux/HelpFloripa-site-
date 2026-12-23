@@ -4584,9 +4584,22 @@ chat da equipe).
   Câmera. Pílula da voz = foto · tempo · Microfone · Encerrar (sem setinha, "simples e profissional", pedido dele): o Encerrar só desliga ARRASTANDO para a esquerda (`EstiloLigacao.desliga`, 55% do caminho); um toque mostra a dica; o leitor de tela
   desliga com o toque. **Ligar de volta** na notificação de chamada perdida = `RetornoActivity` (sem tela) → tela da ligação, sem passar pelo Mensagens; sem
   permissão, outra conta ou ligação nativa desligada = pela página, como antes. Ligar sem a página: `LigacaoNativa.ligarSemPagina`.
-- **ONDE PARAMOS (23/12/2026, leia primeiro; substitui as notas de fim de chat de 19, 20 e 22/12):** PRs até o #371 mesclados. Deploy dos
+- **Pedido grande dele (23/12/2026): Mensagens, Perfil e Configurações NATIVOS no app, uma de cada vez, "sem pressa", "sem quebrar nada". Isto SUBSTITUI o "não refazer a
+  lista nativa" das notas acima.** Autorizou também: **"faça os merge automático"** = o Claude mescla os PRs depois do CI passar (ele continua publicando regras e funções).
+  A lista nativa de antes foi apagada porque tocar na aba abria uma e deslizar mostrava a outra, e faltavam Notas, Chamadas, Suporte e Configurações: a nativa só entra quando
+  estiver COMPLETA, igual em todo caminho (toque, gesto, notificação, atalho), com chave para voltar à do site. O código antigo está no git (`git show 23997b98^:app-android/.../ConversasActivity.java`).
+  **Etapa 1 (PR #377, mesclado; 2 funções para publicar: `ligacao`, `conferirMensagem`; APK novo):** foto da pessoa na notificação (`Pessoas.java`: do Android 11 em diante só aparece se a
+  notificação aponta para um atalho de conversa; conferido no Android virtual); arquivar com a conversa aberta fecha, dá para desfazer e o voltar não reabre; **arquivada volta quando chega
+  mensagem** (`arquivadaPara` em mensagens-novas.js: usar sempre ela, nunca só a marca; silenciada continua guardada); quem manda pede o aviso na hora (função `ligacao` ação `mensagem`; sai uma
+  vez só, `servidor_eventos/msg_*`; teste que reaproveita o id de uma mensagem precisa apagar a marca); notificação que chega antes da mensagem religa a conexão (`__hfChegouMsg`). Teste `t-arquivar.mjs`.
+  **Etapa 2 (PR seguinte, só site):** Configurações da conta em menu + páginas (`.cfgv*` no rede.css, `irPag` em configuracoes.js; link direto `configuracoes.html#conta|seguranca|privacidade|
+  publicacoes|editar|endereco|notificacoes`), escolhas em lista com bolinha (`data-escolha` + `abrirOpcoes({marcado})`); "Editar perfil" é um módulo só (`editar-perfil.js`), aberto no
+  Perfil e nas Configurações; no Mensagens tudo abre num painel daqui (`abrirConta("editar"|"endereco"|"avisos"|"")`, iframe `#quadroConta`). Teste `t-conta-mensagens.mjs` (pagina | mensagens | rede).
+  **Próximas:** 3) aba Mensagens nativa (lista e conversa); 4) aba Perfil e Configurações nativas.
+- **ONDE PARAMOS (23/12/2026, leia primeiro; substitui as notas de fim de chat de 19, 20 e 22/12):** PRs até o #377 mesclados. Deploy dos
   #360, #362, #363, #367 e #368 CONFIRMADO por ele em 23/12 ("Deploy complete"). #369, #370 e #371 (item 7): ele respondeu "Pronto". Aberto: o PR do item 8.
   **1. Perguntar logo de cara:**
+  (000) Etapa 1 do nativo: publicou `ligacao` e `conferirMensagem`? No celular (APK do #377), a foto da pessoa aparece na notificação? As mensagens chegam mais rápido?
   (00) Chamadas: o dono testou o #375 em 23/12 e "tudo passou". Falta ele testar o PR seguinte (botões na janelinha, arrastar para desligar, Ligar de volta direto).
   (0) PR #373 (câmera, mesclado; foto até 100 MB aprovada): publicou o `storage`? No celular: foto e vídeo com filtro, vídeo com som, e a câmera de frente ficaram bons?
   (a) O deploy do item 8 (regras + 5 funções) terminou? Comando no topo do `_regras/LEIA-ME.md`.
@@ -4599,7 +4612,7 @@ chat da equipe).
   Solicitações de mensagem, com duas contas). Itens nativos combinados: todos programados. Ideias não combinadas: links do site abrindo no app, digital/rosto, widget, iPhone.
   **4. Depende dele:** segredos do TURN (`TURN_LIGADO`; sem ele parte das ligações no 4G falha), App Check do app quando estiver na Play (`APP_CHECK_APP`), declarações no
   Play Console (ligação, microfone, câmera, localização e acesso a fotos e vídeos), confirmar os deploys de `entrar` e `emailConta`, DMARC para quarantine.
-  **5. Não refazer/não propor:** lista de conversas nativa (apagada), editor do Flash e formulário de publicar em Java (dois modelos), páginas de acesso numa coluna só no
+  **5. Não refazer/não propor:** editor do Flash e formulário de publicar em Java (dois modelos), páginas de acesso numa coluna só no
   computador (ele escolheu duas colunas). As outras 39 páginas recebem a proteção contra embutir só na etapa 7.
   **Limite conhecido:** o link da cidade no perfil ainda abre o Google Maps. PRs abertos de outros chats: #286 (tem código; conferir se ainda vale), #272, #270, #119 e
   #105 (só notas, podem ser fechados por ele).

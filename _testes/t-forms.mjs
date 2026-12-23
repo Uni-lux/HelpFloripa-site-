@@ -52,7 +52,7 @@ const escolherCidade = async (p, raiz, uf, digitar) => { await p.selectOption(`$
 // 3) endereço nas configurações (CEP preenche)
 {
   const { browser, ctx } = await ctxNovo();
-  const p = await entrar(ctx, "bruno", "configuracoes.html");
+  const p = await entrar(ctx, "bruno", "configuracoes.html#conta");
   await p.waitForSelector("#cfgEndereco", { timeout: 20000 }); await p.waitForTimeout(1500);
   await p.click("#cfgEndereco"); await p.waitForTimeout(1500);
   await p.locator("#endCampos input[autocomplete=postal-code]").fill("");
