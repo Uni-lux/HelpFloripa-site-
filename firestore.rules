@@ -298,6 +298,11 @@ service cloud.firestore {
     function ehEsqueleto() {
       return resource.data.get('guardado', false) == true;
     }
+    // A publicação ainda está no ar e é mesmo desse autor (fora do ar ninguém comenta, dá estrelas, salva ou republica).
+    function pubNoAr(postId, autorId) {
+      let p = get(/databases/$(database)/documents/diario/$(postId)).data;
+      return p.autorId == autorId && abertoAgora(p);
+    }
     // Documento cheio -> esqueleto, com o guardado sendo criado na mesma gravação.
     function viraEsqueleto(col, id, campo) {
       let n = request.resource.data;
@@ -707,8 +712,10 @@ service cloud.firestore {
       // Esconder de verdade / devolver (guardar.js): quem pode é conferido em guardados.
       allow update: if logado() && (viraEsqueleto('negocios', id, 'donoId') || voltaDoGuardado('negocios', id));
 
+      // Escondido pela equipe não se apaga: o id é sempre o mesmo (uid_tipo) e a pessoa criaria outro no lugar, no ar.
       allow delete: if logado()
-                    && resource.data.donoId == request.auth.uid;
+                    && resource.data.donoId == request.auth.uid
+                    && resource.data.get('ocultoPelaEquipe', false) != true;
 
       // A equipe esconde (ocultoAte) o conteúdo de contas suspensas/banidas.
       allow update: if podeModerar()
@@ -889,13 +896,15 @@ service cloud.firestore {
                     && request.resource.data.em == request.time
                     && resource.data.dono == request.auth.uid && resource.data.motivo == 'conta'
                     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ate', 'em']);
+      // O de um perfil de negócio que a equipe escondeu fica mesmo sem o perfil: é ele que impede criar outro no lugar.
       // Sai quando o item volta igual (a pessoa: o da conta, ou o da suspensão que já acabou; a equipe pelo servidor) ou foi apagado.
       allow delete: if logado()
-                    && ((!existsAfter(itemRef(resource.data)) && (resource.data.dono == request.auth.uid || admin()))
+                    && ((!existsAfter(itemRef(resource.data)) && ((resource.data.dono == request.auth.uid && !(resource.data.colecao == 'negocios' && resource.data.porEquipe == true)) || admin()))
                         || (getAfter(itemRef(resource.data)).data == resource.data.dados
                             && resource.data.dono == request.auth.uid
                             && (resource.data.motivo == 'conta'
-                                || (resource.data.motivo == 'sancao' && resource.data.ate != null && resource.data.ate < request.time))));
+                                || (resource.data.motivo == 'sancao' && resource.data.ate != null && resource.data.ate < request.time
+                                    && !sancionado(request.auth.uid)))));
     }
 
     // =====================================================
@@ -1151,7 +1160,9 @@ service cloud.firestore {
         let outro = d.participantes[0] == request.auth.uid ? d.participantes[1] : d.participantes[0];
         let pr = /databases/$(database)/documents/pref_publicas/$(outro);
         let ctx = d.get('contexto', null);
-        let neg = ctx != null && ctx.tipo != 'comunidade' && exists(/databases/$(database)/documents/negocios/$(outro + '_' + ctx.tipo));
+        let n = /databases/$(database)/documents/negocios/$(outro + '_' + (ctx == null ? '' : ctx.tipo));
+        // perfil fora do ar não abre a porta dos negócios: vale a escolha das mensagens pessoais
+        let neg = ctx != null && ctx.tipo != 'comunidade' && exists(n) && abertoAgora(get(n).data);
         let modo = exists(pr) ? get(pr).data.get(neg ? 'msgNegocios' : 'msgPessoal', neg ? 'todos' : 'seguindo') : (neg ? 'todos' : 'seguindo');
         let vin = /databases/$(database)/documents/vinculos/$(conversaId);
         let p = d.get('pedido', null);
@@ -2290,8 +2301,7 @@ service cloud.firestore {
                     && (!('origem' in request.resource.data) || request.resource.data.origem in ['principais', 'seguindo', 'amigos', 'perfil', 'link', 'tag', 'salvos'])
                     && request.resource.data.uid == request.auth.uid
                     && id == request.resource.data.postId + '_' + request.auth.uid
-                    && exists(/databases/$(database)/documents/diario/$(request.resource.data.postId))
-                    && get(/databases/$(database)/documents/diario/$(request.resource.data.postId)).data.autorId == request.resource.data.postAutorId
+                    && pubNoAr(request.resource.data.postId, request.resource.data.postAutorId)
                     // pode dar estrelas na própria publicação ("se curtir")
                     && notaOk(request.resource.data)
                     && !bloqueioEntre(request.auth.uid, request.resource.data.postAutorId)
@@ -2318,7 +2328,7 @@ service cloud.firestore {
                     && request.resource.data.keys().hasOnly(['postId', 'uid', 'postAutorId', 'criadoEm'])
                     && request.resource.data.uid == request.auth.uid
                     && id == request.resource.data.postId + '_' + request.auth.uid
-                    && get(/databases/$(database)/documents/diario/$(request.resource.data.postId)).data.autorId == request.resource.data.postAutorId
+                    && pubNoAr(request.resource.data.postId, request.resource.data.postAutorId)
                     && request.resource.data.criadoEm == request.time;
       allow read: if logado() && (resource.data.uid == request.auth.uid || resource.data.postAutorId == request.auth.uid);
       allow delete: if logado() && resource.data.uid == request.auth.uid;
@@ -2336,7 +2346,7 @@ service cloud.firestore {
                     && id == request.resource.data.postId + '_' + request.auth.uid
                     && request.resource.data.postAutorId != request.auth.uid
                     && (!('nome' in request.resource.data) || (request.resource.data.nome is string && request.resource.data.nome.size() <= 80))
-                    && get(/databases/$(database)/documents/diario/$(request.resource.data.postId)).data.autorId == request.resource.data.postAutorId
+                    && pubNoAr(request.resource.data.postId, request.resource.data.postAutorId)
                     && !bloqueioEntre(request.auth.uid, request.resource.data.postAutorId)
                     && request.resource.data.criadoEm == request.time;
       allow delete: if logado() && (resource.data.uid == request.auth.uid || podeModerar());
@@ -2783,8 +2793,7 @@ service cloud.firestore {
                     && midiaComentOk(request.resource.data) && enqueteComentOk(request.resource.data)
                     && valorTextoAte(request.resource.data.get('nome', ''), 80)
                     && fotoOk(request.resource.data.get('foto', ''))
-                    && exists(/databases/$(database)/documents/diario/$(request.resource.data.postId))
-                    && get(/databases/$(database)/documents/diario/$(request.resource.data.postId)).data.autorId == request.resource.data.postAutorId
+                    && pubNoAr(request.resource.data.postId, request.resource.data.postAutorId)
                     && get(/databases/$(database)/documents/diario/$(request.resource.data.postId)).data.get('comentariosOcultos', false) != true
                     && podeComentar(get(/databases/$(database)/documents/diario/$(request.resource.data.postId)).data)
                     && respostaOk(request.resource.data)

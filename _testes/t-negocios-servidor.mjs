@@ -154,6 +154,35 @@ ok(r.ok && a.busca.includes("reformado") && a.preco === 2700, "anúncio parcial 
 r = await fabi("anuncio", { id: idA, dados: an({ preco: 1 }) }); ok(!r.ok && /não é seu/.test(r.msg), "outra pessoa não edita o anúncio");
 r = await edu("anuncio", { id: "naoExiste123", dados: an() }); ok(!r.ok && r.code === "functions/not-found", "anúncio que não existe não é criado pelo id");
 
+console.log("Escondido pela equipe");
+{
+  const ref = db.doc(`negocios/${E}_saude`), gRef = db.doc(`guardados/negocios_${E}_saude`), SEM = Timestamp.fromDate(new Date("2999-12-31T00:00:00Z"));
+  const G = (motivo) => ({ colecao: "negocios", docId: `${E}_saude`, dono: E, dados: { donoId: E, tipo: "saude", nome: "Antigo" }, motivo, porEquipe: motivo !== "conta", ate: null, por: "x", em: Timestamp.now() });
+  const esq = { donoId: E, tipo: "saude", ocultoAte: SEM, ocultoPelaEquipe: true, guardado: true };
+  await ref.delete(); await gRef.set(G("moderacao"));
+  // Um tipo comum: Freelances, com o perfil apagado e o guardado da equipe ainda lá.
+  const rs = db.doc(`negocios/${E}_servicos`), gs = db.doc(`guardados/negocios_${E}_servicos`);
+  await rs.delete(); await gs.set({ ...G("moderacao"), docId: `${E}_servicos` });
+  let x = await edu("salvar", { tipo: "servicos", dados: base() });
+  ok(!x.ok && /escondido pela equipe/.test(x.msg) && !(await rs.get()).exists, "apagou o perfil escondido: não cria outro no lugar");
+  await gs.set({ ...G("conta"), docId: `${E}_servicos` });
+  x = await edu("salvar", { tipo: "servicos", dados: base() });
+  ok(x.ok && x.criado, "sobra de um perfil que a própria pessoa escondeu não impede criar");
+  await gs.delete();
+  // Editando sem parar enquanto a equipe esconde: o conteúdo nunca volta para dentro do esqueleto.
+  let vazou = 0;
+  for (let i = 0; i < 6; i++) {
+    await rs.set({ donoId: E, tipo: "servicos", nome: "Edu Reparos", categorias: ["reparos"], categoria: "reparos", criadoEm: Timestamp.now(), atualizadoEm: Timestamp.now() });
+    const envios = [0, 1, 2, 3].map(() => edu("salvar", { tipo: "servicos", dados: base() }));
+    await new Promise((f) => setTimeout(f, 8 + i * 12));
+    await rs.set({ ...esq, tipo: "servicos" });
+    await Promise.all(envios);
+    if ((await rs.get()).get("nome")) vazou++;
+  }
+  ok(!vazou, `editar no mesmo instante em que a equipe esconde não devolve o conteúdo (${vazou} de 6)`);
+  await gRef.delete(); await ref.delete();
+}
+
 await limpar();
 await db.doc(`usuarios/${E}`).set({ verificado: false }, { merge: true });
 console.log(falhas ? `\n${falhas} falha(s)` : "\nTudo certo");

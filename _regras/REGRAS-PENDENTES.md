@@ -7,17 +7,17 @@ Hoje a maior parte da validação pesada fica nas Cloud Functions, e as regras d
 funções são `perfil`, `negocios`, `pedidos`, `planos`, `moderacao`, `avaliacoes`, `suporte`, `presentes`, `help`,
 `verificacao`, `corrida`, `roubos` e `horaCerta`. Assim o arquivo cabe com folga no limite de 256.000 bytes compilados.
 
-**Falta publicar (23/12/2026):** os limites da Comunidade e o item 6 (Caixa de perguntas), só regras, 1435 testes (comando no topo do
-`LEIA-ME.md`; leva junto o item 5, se ainda não foi). Os itens 1 a 4, o 9 e os arquivos do chat estão no ar desde 23/12/2026.
+**Falta publicar (23/12/2026):** o item 7 (Item escondido pela equipe), regras + 2 funções, 1454 testes (comando no topo do
+`LEIA-ME.md`). Os itens 1 a 6, o 9 e os arquivos do chat estão no ar desde 23/12/2026.
 
 ## Ainda aberto (varredura de 22/12/2026: um item por vez, um PR por item)
 - [x] 1. Conversa do chat: resumo, hora, assunto, mensagem fixada, edição e reações (**publicado em 22/12/2026**)
 - [x] 2. Help e pets: conversas de serviço, quem vê e quem ajuda, dados do pet (**publicado em 23/12/2026**)
 - [x] 3. Limite diário: cada item precisa da sua soma, e o resumo da conversa vai junto com a mensagem (**publicado em 23/12/2026**; as versões antigas do site valem até 06/01/2027, a regra fecha sozinha)
 - [x] 4. Ligações: quem pode ligar, limite sem resposta, quem escreve cada resultado e dados da conexão (**publicado em 23/12/2026**)
-- [x] 5. Comunidade: data sempre a do servidor e fotos só da própria pessoa; 10 anúncios novos por dia e volta ao topo a cada 24 h (feito, **falta publicar**)
-- [x] 6. Caixa de perguntas: quem pode responder, nome do perfil e 50 respostas por dia (feito, **falta publicar**)
-- [ ] 7. Item escondido pela equipe
+- [x] 5. Comunidade: data sempre a do servidor e fotos só da própria pessoa; 10 anúncios novos por dia e volta ao topo a cada 24 h (**publicado em 23/12/2026**)
+- [x] 6. Caixa de perguntas: quem pode responder, nome do perfil e 50 respostas por dia (**publicado em 23/12/2026**)
+- [x] 7. Item escondido pela equipe: não se recria, não recebe interação e a suspensão vale para a Comunidade (feito, **falta publicar**)
 - [ ] 8. Diário: data e nome da publicação
 - [x] 9. Lista "perto de você" do Help pelo servidor (PR #367, **publicado em 23/12/2026**)
 

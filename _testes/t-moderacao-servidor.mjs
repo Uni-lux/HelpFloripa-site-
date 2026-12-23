@@ -4,7 +4,7 @@
 // Uso: FUNCOES=1 ./emulador.sh (porta 5001) e node seed.mjs antes.
 process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8085";
 import { initializeApp as appAdmin } from "firebase-admin/app";
-import { getFirestore, Timestamp } from "firebase-admin/firestore";
+import { FieldValue, getFirestore, Timestamp } from "firebase-admin/firestore";
 import { initializeApp } from "firebase/app";
 import { getAuth, connectAuthEmulator, signInWithEmailAndPassword } from "firebase/auth";
 import { getFunctions, connectFunctionsEmulator, httpsCallable } from "firebase/functions";
@@ -55,6 +55,19 @@ r = await dani("tirarSancao", { uid: U.bruno, motivo: "Engano" });
 sc = (await db.doc(`sancoes/${U.bruno}`).get()).data(); neg = (await db.doc(`negocios/${U.bruno}_servicos`).get()).data();
 ok(r.ok && sc.historico.length === 2 && sc.historico[1].tipo === "removida" && sc.ate.toMillis() <= Date.now(), "tirar a sanção guarda no histórico");
 ok(neg.nome === "Bruno Reparos" && !neg.guardado && !(await db.doc(`guardados/negocios_${U.bruno}_servicos`).get()).exists, "o conteúdo volta igual");
+
+// Comunidade também sai do ar na suspensão; sanção tirada com a conta desativada pela própria pessoa.
+await db.doc("comunidade/modCom1").set({ donoId: U.bruno, categoria: "doacao", titulo: "Sofá", status: "disponivel", criadoEm: T, atualizadoEm: T });
+await db.doc("guardados/comunidade_modCom1").delete();
+await dani("sancao", { uid: U.bruno, tipo: "suspensao", dias: 7, motivo: "Golpe" });
+ok((await db.doc("comunidade/modCom1").get()).get("guardado") === true, "o anúncio da Comunidade também some na suspensão");
+await db.doc(`usuarios/${U.bruno}`).set({ desativacao: { ate: null, modo: "manual" } }, { merge: true });
+await dani("tirarSancao", { uid: U.bruno, motivo: "Engano" });
+const gc = (await db.doc("guardados/comunidade_modCom1").get()).data(), ic = (await db.doc("comunidade/modCom1").get()).data();
+ok(gc?.motivo === "conta" && gc.porEquipe === false && ic.guardado === true && ic.ocultoPelaEquipe === false, "conta desativada pela pessoa: continua escondido, mas volta quando ela reativar");
+await db.doc(`usuarios/${U.bruno}`).update({ desativacao: FieldValue.delete() });
+{ const g = await db.collection("guardados").where("dono", "==", U.bruno).get(); for (const x of g.docs) { await db.doc(`${x.get("colecao")}/${x.get("docId")}`).set(x.get("dados")); await x.ref.delete(); } }
+await db.doc("comunidade/modCom1").delete();
 
 console.log("Selo");
 r = await dani("selo", { uid: U.edu, sim: true, detalhe: "x" }); ok(!r.ok && /pedido de verificação aprovado/.test(r.msg), "moderação não dá o selo sem o pedido aprovado");
