@@ -40,7 +40,7 @@ await bru.waitForSelector(".chamada-msg", { timeout: 10000 }).catch(() => {});
 const card = (await bru.locator(".chamada-msg").last().textContent() || "").replace(/\s+/g, " ");
 ok(/Chamada de vídeo.*Você ligou · \d+ s/.test(card) && card.includes("Ligar de novo"), "cartão na conversa: " + card);
 const ch = (await db.collection("chamadas").get()).docs.map((d) => d.data());
-ok(ch.length === 1 && ch[0].status === "encerrada" && !!ch[0].aceitaEm && !!ch[0].resposta, "chamada gravada só com a sinalização e o resultado (encerrada)");
+ok(ch.length === 1 && ch[0].status === "encerrada" && !!ch[0].aceitaEm && (process.env.FUNCOES !== "1" || (!ch[0].oferta && !ch[0].resposta)), "chamada gravada só com o resultado (encerrada; com as funções ligadas, os dados da conexão saem no fim)");
 
 // 2) voz, recusada
 await bru.click("#btnLigar");
