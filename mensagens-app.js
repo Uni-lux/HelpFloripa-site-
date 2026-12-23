@@ -1,5 +1,5 @@
 // Código da página (saiu de dentro do HTML para ficar guardado no aparelho pelo service worker: a página abre mais rápido).
-import { ehVideo as ehVideoArq, tipoVideo, subirVideo, erroVideo } from "./video-arquivo.js?v=5";
+import { ehVideo as ehVideoArq, tipoVideo, subirVideo, erroVideo } from "./video-arquivo.js?v=6";
 import { TIPOS_SOS, STATUS_SOS, sosVivo, ESPECIES as ESPECIES_PET, textoSemelhanca } from "./alertas-base.js?v=3";
 import { gravarNativo, temGravadorNativo } from "./gravador-nativo.js?v=1";
 import { DURACOES as DURACOES_VIVO, temLocalNativo, compartilharAoVivo, pararCompartilhar, ouvirLocalVivo, encerrado as vivoEncerrado, semSinalMin as vivoSemSinal, textoRestante as vivoRestante } from "./local-vivo.js?v=12";
@@ -3630,7 +3630,7 @@ const maiusc = (t) => String(t).charAt(0).toUpperCase() + String(t).slice(1);
 let vitrineMod = null;
 function carregarVitrine() {
   if (!document.querySelector("link[data-vitrine]")) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "vitrine.css?v=46"; l.dataset.vitrine = ""; document.head.appendChild(l); }
-  return (vitrineMod ||= import("./vitrine.js?v=140"));
+  return (vitrineMod ||= import("./vitrine.js?v=141"));
 }
 function usarCartaoNaConversa(uid, cartao) {
   document.querySelectorAll(".vt-modal").forEach((m) => m.remove());
@@ -4804,7 +4804,7 @@ $("inputArquivo").addEventListener("change", async () => {
   if (!arqs.length) return;
   const conv = ativa?.id;
   // A leitura de todos começa já (no Android a permissão de ler pode acabar logo), na ordem em que foram escolhidos.
-  const prontos = (await Promise.all(arqs.map((a) => conferirAnexo(a).catch(() => null)))).filter(Boolean);
+  const prontos = (await Promise.all(arqs.map((a, i) => conferirAnexo(a, arqs.slice(0, i).reduce((t, x) => t + x.size, 0)).catch(() => null)))).filter(Boolean);
   $("inputArquivo").value = "";
   if (todos.length > max) toast(`Vão até ${max} por vez: entraram as ${max} primeiras.`);
   if (!prontos.length || !conv || ativa?.id !== conv) return; // recusado (já avisou) ou trocou de conversa enquanto a foto era lida
@@ -4825,11 +4825,14 @@ $("inputDocumento").addEventListener("change", async () => {
   $("inputDocumento").value = "";
   if (pronto && conv && ativa?.id === conv) porAnexo([pronto]);
 });
+// Vídeo: 200 MB, igual ao Diário e ao Flash (storage.rules). Foto: ela é reduzida antes de ir, então o limite é só o que o celular abre.
+const MAX_VIDEO_CHAT = 200 * 1024 * 1024, MAX_FOTO_CHAT = 100 * 1024 * 1024;
 // Confere e copia o arquivo. Devolve { arquivo, tipo } ou null (o motivo já apareceu na tela).
-async function conferirAnexo(arquivo) {
+async function conferirAnexo(arquivo, naMemoriaJa = 0) {
   // No Android a permissão de ler a foto escolhida na galeria pode acabar antes de enviar ("Não foi possível ler a
   // imagem"). Por isso a foto/vídeo é copiada para a memória na hora em que é escolhida.
-  if (arquivo.size <= 50 * 1024 * 1024) {
+  // Vários vídeos grandes de uma vez não cabem na memória do celular: os que passam da conta são lidos aos poucos no envio.
+  if (arquivo.size + naMemoriaJa <= MAX_VIDEO_CHAT) {
     try {
       const buf = await arquivo.arrayBuffer();
       arquivo = new File([buf], arquivo.name || "foto", { type: arquivo.type, lastModified: arquivo.lastModified });
@@ -4848,7 +4851,8 @@ async function conferirAnexo(arquivo) {
     return { arquivo: doc || arquivo, tipo: "arquivo" };
   }
   if (ehVideo && !storageFns) { toast("Envio de vídeos estará disponível em breve."); return null; }
-  if (arquivo.size > 50 * 1024 * 1024) { toast("O arquivo deve ter até 50 MB."); return null; }
+  const max = ehVideo ? MAX_VIDEO_CHAT : MAX_FOTO_CHAT;
+  if (arquivo.size > max) { toast(`${ehVideo ? "O vídeo" : "A foto"} tem ${Math.ceil(arquivo.size / 1048576)} MB. O limite é ${max / 1048576} MB.`); return null; }
   if (ehImagem && await arquivoPerigoso(arquivo)) { toast(AVISO_ARQUIVO); return null; }
   return { arquivo, tipo: ehVideo ? "video" : "imagem" };
 }
@@ -4890,7 +4894,8 @@ async function receberCompartilhado(id) {
   if (!r) return;
   if (r.arquivos.some((a) => a.type.startsWith("video/"))) for (let i = 0; i < 80 && !storageFns; i++) await new Promise((ok) => setTimeout(ok, 100));
   const prontos = [];
-  for (const a of r.arquivos) { const x = await conferirAnexo(a); if (x) prontos.push(x); }
+  let soma = 0;
+  for (const a of r.arquivos) { const x = await conferirAnexo(a, soma); if (x) { prontos.push(x); soma += a.size; } }
   if (!prontos.length && !r.texto) return;
   recebido = { texto: r.texto, arquivos: prontos, conv: "" };
   if (ativa) porRecebido(); else pintarRecebido();
@@ -5247,7 +5252,7 @@ function atualizarBotaoEnviar() {
   $("btnEnviar").setAttribute("aria-label", gravador ? "Enviar áudio" : mic ? "Gravar mensagem de voz (segure para gravar)" : "Enviar");
   $("btnEnviar").classList.toggle("vazio", !temConteudo && !gravador);
   $("btnEnviar").classList.toggle("mic", mic);
-  $("iconeEnviar")?.querySelector("use")?.setAttribute("href", mic || grav.modo === "segurando" ? "#i-mic" : "#i-enviar");
+  $("iconeEnviar")?.querySelector("use")?.setAttribute("href", mic || grav.modo === "segurando" || grav.toque ? "#i-mic" : "#i-enviar");
   // o microfone agora fica no botão redondo (como no WhatsApp); o pequeno só aparece se o navegador não grava
   $("btnAudio").hidden = true;
 }
@@ -5328,7 +5333,7 @@ const tempoGravado = () => grav.acumulado + (grav.modo && grav.modo !== "pausado
 const relogio = (ms) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 
 function pintarGravacao() {
-  const m = grav.modo, el = $("gravacao");
+  const m = grav.modo || (grav.pedindo && grav.toque?.mostrar ? "segurando" : ""), el = $("gravacao"); // segurando: a barra aparece já, antes de o microfone abrir
   el.dataset.modo = m || "";
   $("gravacao").hidden = !m; $("caixaTexto").hidden = !!m;
   const gaveta = m === "travado" || m === "pausado";
@@ -5397,13 +5402,15 @@ async function iniciarGravacao(modo = "travado") {
     nativo = await gravarNativo({ limiteMs: LIMITE_AUDIO_SEG() * 1000, aoPausar: pausouSozinho });
     if (!nativo) stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
   } catch (e) {
-    grav.conv = null; grav.toque = null;
+    grav.conv = null; grav.toque = null; grav.pedindo = false; soltarArrasto(); pintarGravacao();
     toast(e?.code === "ligacao" ? "Termine a ligação para gravar um áudio." : "Permita o uso do microfone para gravar áudio.");
     return;
   } finally { grav.pedindo = false; }
+  // Já deslizou para cancelar enquanto o microfone abria.
+  if (grav.cancelou) { grav.cancelou = false; stream?.getTracks().forEach((t) => t.stop()); nativo?.descartar(); grav.conv = null; soltarArrasto(); pintarGravacao(); return; }
   // A pessoa soltou o dedo enquanto o celular perguntava a permissão: começa travado (não perde o toque).
   if (modo === "segurando" && !grav.toque) modo = "travado";
-  if (!ativa || ativa.id !== grav.conv) { stream?.getTracks().forEach((t) => t.stop()); nativo?.descartar(); grav.conv = null; return; }
+  if (!ativa || ativa.id !== grav.conv) { stream?.getTracks().forEach((t) => t.stop()); nativo?.descartar(); grav.conv = null; grav.toque = null; soltarArrasto(); pintarGravacao(); return; }
   partes = []; descartar = false; grav.stream = stream; grav.niveis = []; grav.acumulado = 0; grav.desde = Date.now();
   if (nativo) gravador = nativo;
   else try { gravador = new MediaRecorder(stream, storageFns ? undefined : { audioBitsPerSecond: 16000 }); }
@@ -5428,7 +5435,7 @@ async function iniciarGravacao(modo = "travado") {
 function pausouSozinho(ms, motivo) {
   if (!grav.modo || grav.modo === "pausado") return;
   if (ms) grav.acumulado = ms;
-  grav.toque = null; grav.modo = "pausado"; $("gravacao").style.removeProperty("--arrasto"); pintarGravacao();
+  grav.toque = null; grav.modo = "pausado"; soltarArrasto(); pintarGravacao();
   toast(motivo === "limite" ? "Tempo máximo. Envie ou descarte o áudio." : "A gravação foi pausada.");
 }
 
@@ -5440,7 +5447,7 @@ async function terminarGravacao(conversaId, tipo) {
   clearInterval(timerGravacao); cancelAnimationFrame(grav.raf);
   Object.assign(grav, { modo: "", conv: null, stream: null, ctx: null, analisador: null, raf: 0, toque: null, previa: null });
   gravador = null;
-  $("gravacao").style.removeProperty("--arrasto");
+  soltarArrasto();
   pintarGravacao();
   if (descartar || !partes.length) return;
   if (longo < MIN_AUDIO_MS) { toast("Segure o microfone para gravar e solte para enviar."); return; }
@@ -5473,6 +5480,7 @@ function pararGravacao(enviarAudio) {
   try { gravador.stop(); } catch { terminarGravacao(grav.conv, "audio/webm"); }
 }
 
+function soltarArrasto() { const s = document.querySelector(".composer").style; ["--arrasto", "--sobe", "--some"].forEach((k) => s.removeProperty(k)); }
 function pararPrevia() { try { grav.previa?.pause(); } catch {} $("gravOuvir")?.querySelector("use")?.setAttribute("href", "#i-play"); }
 function pausarOuContinuar() {
   if (!gravador) return;
@@ -5515,18 +5523,21 @@ document.querySelector(".composer").addEventListener("keydown", async (e) => {
 });
 // Arrastar a gavetinha para baixo ou para a esquerda = descartar. Só vale ao soltar: voltando o dedo, nada acontece.
 (() => {
-  const g = $("gravacao"), PX = 84;
-  let a = null;
-  g.addEventListener("pointerdown", (e) => {
-    if (e.button > 0 || !g.closest(".gaveta") || e.target.closest("button")) return;
-    a = { id: e.pointerId, x: e.clientX, y: e.clientY, d: 0 }; try { g.setPointerCapture(e.pointerId); } catch {}
+  // Começa em qualquer lugar, também em cima dos botões e do Enviar (23/12/2026: era de lá que o dono puxava, e nada
+  // acontecia). Mexeu o dedo = é arrasto, e o botão embaixo dele não conta como tocado.
+  const g = $("gravacao"), cx = g.closest(".composer"), PX = 84;
+  let a = null, engolir = 0;
+  cx.addEventListener("pointerdown", (e) => {
+    if (e.button > 0 || !cx.classList.contains("gaveta") || !grav.modo) return;
+    a = { id: e.pointerId, x: e.clientX, y: e.clientY, d: 0 };
   });
-  g.addEventListener("pointermove", (e) => {
+  cx.addEventListener("click", (e) => { if (Date.now() < engolir) { engolir = 0; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+  cx.addEventListener("pointermove", (e) => {
     if (!a || a.id !== e.pointerId) return;
     const dx = Math.max(0, a.x - e.clientX), dy = Math.max(0, e.clientY - a.y), lado = dx > dy;
     a.d = Math.max(dx, dy);
-    if (a.d < 6 && !a.ativo) return;
-    a.ativo = true;
+    if (a.d < 10 && !a.ativo) return;
+    if (!a.ativo) { a.ativo = true; try { cx.setPointerCapture(e.pointerId); } catch {} }
     const cp = g.parentElement, sai = a.d >= PX;
     cp.style.transition = "none"; cp.style.transform = lado ? `translateX(${-Math.min(dx * .7, 120)}px)` : `translateY(${Math.min(dy * .15, 12)}px)`; cp.style.opacity = String(Math.max(.75, 1 - a.d / 500));
     if (g.classList.contains("sai") !== sai) { g.classList.toggle("sai", sai); if (sai) vibrar(20); }
@@ -5535,12 +5546,12 @@ document.querySelector(".composer").addEventListener("keydown", async (e) => {
   });
   const soltar = (e) => {
     if (!a || a.id !== e.pointerId) return;
-    const sai = a.d >= PX && e.type === "pointerup"; a = null;
+    const sai = a.d >= PX && e.type === "pointerup"; if (a.ativo) engolir = Date.now() + 400; a = null;
     const cp = g.parentElement; cp.style.transition = ""; cp.style.transform = ""; cp.style.opacity = "";
     g.classList.remove("sai", "arrastando");
     if (sai) pararGravacao(false);
   };
-  g.addEventListener("pointerup", soltar); g.addEventListener("pointercancel", soltar);
+  cx.addEventListener("pointerup", soltar); cx.addEventListener("pointercancel", soltar);
 })();
 $("gravOuvir").addEventListener("click", ouvirPrevia);
 $("btnAudio").addEventListener("click", () => { if (!gravador) iniciarGravacao("travado"); });
@@ -5556,23 +5567,33 @@ $("btnAudio").addEventListener("click", () => { if (!gravador) iniciarGravacao("
     try { bt.setPointerCapture(e.pointerId); } catch {}
     grav.toque = { id: e.pointerId, x: e.clientX, y: e.clientY, em: Date.now() };
     grav.engolir = Date.now() + 1500; // o "click" que vem depois de soltar não pode enviar o áudio que acabou de começar
+    const t = grav.toque;
     iniciarGravacao("segurando");
+    setTimeout(() => { if (grav.toque === t && grav.pedindo) { t.mostrar = true; pintarGravacao(); } }, 160);
   });
   bt.addEventListener("pointermove", (e) => {
-    const t = grav.toque; if (!t || t.id !== e.pointerId || grav.modo !== "segurando") return;
+    const t = grav.toque; if (!t || t.id !== e.pointerId || !(grav.modo === "segurando" || grav.pedindo)) return;
     const dx = Math.min(0, e.clientX - t.x), dy = Math.min(0, e.clientY - t.y);
-    $("gravacao").style.setProperty("--arrasto", `${Math.max(-CANCELAR_PX, dx)}px`);
+    // O microfone acompanha o dedo: para o lado (cancelar) ou para cima (travar), um de cada vez.
+    const lado = -dx > -dy;
+    const cx = bt.closest(".composer");
+    cx.style.setProperty("--arrasto", `${lado ? Math.max(-CANCELAR_PX, dx) : 0}px`);
+    cx.style.setProperty("--sobe", `${lado ? 0 : Math.max(-TRAVAR_PX, dy)}px`);
+    cx.style.setProperty("--some", String(lado ? Math.max(0, 1 + dx / CANCELAR_PX) : 1));
     $("gravTrava").style.setProperty("--subida", `${Math.max(-TRAVAR_PX, dy)}px`);
     $("gravTrava").classList.toggle("quase", -dy > TRAVAR_PX * .6);
-    if (-dx >= CANCELAR_PX) { grav.toque = null; pararGravacao(false); }
-    else if (-dy >= TRAVAR_PX) { grav.toque = null; grav.modo = "travado"; vibrar(20); $("gravacao").style.removeProperty("--arrasto"); pintarGravacao(); }
+    if (-dx >= CANCELAR_PX) { grav.toque = null; if (grav.pedindo) { grav.cancelou = true; soltarArrasto(); pintarGravacao(); vibrar([20, 40, 20]); } else pararGravacao(false); }
+    else if (grav.pedindo) return; // travar só depois de o microfone abrir
+    else if (-dy >= TRAVAR_PX) { grav.toque = null; grav.modo = "travado"; vibrar(20); soltarArrasto(); pintarGravacao(); }
   });
   const soltar = (e) => {
     const t = grav.toque; if (!t || t.id !== e.pointerId) return;
     grav.toque = null;
     $("gravTrava").style.removeProperty("--subida"); $("gravTrava").classList.remove("quase");
+    soltarArrasto();
+    if (grav.pedindo) pintarGravacao();
     if (grav.modo !== "segurando") return; // ainda pedindo a permissão: o iniciar decide (vira travado)
-    if (e.type === "pointercancel" || Date.now() - t.em < SEGURAR_MS) { grav.modo = "travado"; $("gravacao").style.removeProperty("--arrasto"); pintarGravacao(); return; }
+    if (e.type === "pointercancel" || Date.now() - t.em < SEGURAR_MS) { grav.modo = "travado"; pintarGravacao(); return; }
     pararGravacao(true);
   };
   bt.addEventListener("pointerup", soltar);

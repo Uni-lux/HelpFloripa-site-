@@ -60,7 +60,7 @@ const pagina = async () => {
 
   ({ browser, p } = await abrir([{ nome: "v.mp4", mime: "video/mp4", b64: "AAAA", tam: 90 * 1024 * 1024 }]));
   await p.waitForSelector(".op-card", { timeout: 20000 });
-  ok(await op(p, "conversa").isDisabled() && !(await op(p, "Diário").isDisabled()), "vídeo de 90 MB: conversa desligada, Diário ligado");
+  ok(!(await op(p, "conversa").isDisabled()) && !(await op(p, "Diário").isDisabled()), "vídeo de 90 MB: conversa e Diário ligados (até 200 MB)");
   await browser.close();
 };
 

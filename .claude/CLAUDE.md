@@ -4549,9 +4549,18 @@ chat da equipe).
   não saiu; id que já teve estrelas não se reaproveita. Todo link do Storage nas regras e nessas funções agora exige o bucket do site (escrito nelas: trocou de bucket =
   mudar lá). `publicarAgendada` lê o perfil público sozinha. A enquete com tudo junto passou do limite de 1.000: a criação virou `publicacaoNovaOk(d, postId)` com `d` numa variável
   (`request.resource.data` repetido gasta muito). O nome guardado no Flash continua sem conferência (o visor mostra o do perfil). Teste `t-diario-nome.mjs`.
+- **Galeria, câmera de ponta a ponta com filtros, áudio e Anexar (23/12/2026, prints do dono, PR depois do #372, sem regra do Firestore nem função; MUDA storage.rules — não
+  publicado; APK novo):** galeria: tocar na última coluna fazia a lista pular (era o `setFastScrollEnabled` do Android: não religar). Chat: vídeo até **200 MB** (era 50; foto até 100, reduzida
+  antes de ir); em memória só até 200 MB somados. **Câmera** (`CameraActivity`): imagem de ponta a ponta com os botões por cima (`medidas`), 9:16 ou 3:4 (Diário começa em 3:4; vídeo sempre 9:16),
+  zoom, grade, luz (focar e arrastar na vertical), última foto no botão da galeria e os 10 filtros do Flash: `Filtro.java` (**mudou filtros-foto.js, mudar lá também**) e `FiltroAoVivo.java`
+  (SurfaceProcessor da CameraX, prévia e vídeo; só entra depois que a pessoa abre os filtros). A foto sai sem filtro e ele é posto no "Usar", então dá para trocar na prévia; falhou ao vivo = só
+  depois da foto. **Áudio:** o microfone acompanha o dedo; a barra aparece antes de o microfone abrir; na gavetinha dá para arrastar a partir de qualquer ponto, também do Enviar e da pausa.
+  **Anexar sem cores** (ele aprovou: "muito melhor"); Help continua vermelho. Android virtual: `ANDROID_I_WANT_MY_TCG=yes`, `cmd media.camera set-watchdog 0` (senão a câmera cai) e só um uso por vez
+  (`--ei tipo 1` foto, `2` vídeo): foto + vídeo juntos não respondem aqui, nem sem filtro. Testes `CameraTest.java`, `t-gravar-audio`.
 - **ONDE PARAMOS (23/12/2026, leia primeiro; substitui as notas de fim de chat de 19, 20 e 22/12):** PRs até o #371 mesclados. Deploy dos
   #360, #362, #363, #367 e #368 CONFIRMADO por ele em 23/12 ("Deploy complete"). #369, #370 e #371 (item 7): ele respondeu "Pronto". Aberto: o PR do item 8.
   **1. Perguntar logo de cara:**
+  (0) PR da câmera (depois do #372): publicou o `storage`? No celular: foto e vídeo com filtro, vídeo com som, e a câmera de frente ficaram bons?
   (a) O deploy do item 8 (regras + 5 funções) terminou? Comando no topo do `_regras/LEIA-ME.md`.
   (b) **Como foi o APK do #365 no celular?** (https://github.com/Uni-lux/HelpFloripa-site-/actions/runs/51225276172). O mais importante: as fotos chegam na publicação
   (3 fotos) e no flash (2)? Também: vídeo segurando o botão, "Só texto", desistir no meio, "Como chegar" numa vitrine.

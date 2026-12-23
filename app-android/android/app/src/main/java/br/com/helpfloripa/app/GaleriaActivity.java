@@ -190,7 +190,10 @@ public class GaleriaActivity extends Activity {
         aviso.setPadding(dp(14), dp(12), dp(14), dp(12)); aviso.setBackgroundColor(TelaMidia.PAINEL); aviso.setOnClickListener(v -> pedir()); aviso.setVisibility(View.GONE); raiz.addView(aviso, new LinearLayout.LayoutParams(-1, -2));
         FrameLayout corpo = new FrameLayout(this);
         grade = new GridView(this); int colunas = getResources().getConfiguration().screenWidthDp >= 600 ? 6 : 3;
-        grade.setNumColumns(colunas); grade.setHorizontalSpacing(dp(2)); grade.setVerticalSpacing(dp(2)); grade.setStretchMode(GridView.STRETCH_COLUMN_WIDTH); grade.setSelector(new android.graphics.drawable.ColorDrawable(0)); grade.setClipToPadding(false); grade.setFastScrollEnabled(true);
+        grade.setNumColumns(colunas); grade.setHorizontalSpacing(dp(2)); grade.setVerticalSpacing(dp(2)); grade.setStretchMode(GridView.STRETCH_COLUMN_WIDTH); grade.setSelector(new android.graphics.drawable.ColorDrawable(0)); grade.setClipToPadding(false);
+        // Nada de setFastScrollEnabled: a faixa invisível da rolagem rápida do Android fica em cima da última coluna e tocar ali para marcar
+        // uma foto fazia a lista pular (23/12/2026).
+       
         adaptador = new Grade(); grade.setAdapter(adaptador);
         grade.setOnItemClickListener((a, v, pos, id) -> { if (pos == 0) { v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); sair(PELA_CAMERA); } else if (pos <= lista.size()) tocar(lista.get(pos - 1)); });
         grade.setOnItemLongClickListener((a, v, pos, id) -> { if (pos == 0 || pos > lista.size()) return false; v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); previa(lista.get(pos - 1)); return true; });

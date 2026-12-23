@@ -63,7 +63,7 @@ export async function subirVideo(st, caminhoSemExt, arq, aoAndar) {
 export function erroVideo(e) {
   if (e?.amigavel) return e.message;
   const c = String(e?.code || "");
-  if (c.includes("unauthorized")) return "O envio do vídeo foi recusado (V2). Confirme o seu e-mail e confira o tamanho do vídeo (nas Mensagens até 50 MB; no Diário e no Flash até 200 MB).";
+  if (c.includes("unauthorized")) return "O envio do vídeo foi recusado (V2). Confirme o seu e-mail e confira o tamanho do vídeo (até 200 MB).";
   if (c.includes("retry-limit") || c.includes("network") || c.includes("canceled")) return "A internet caiu durante o envio do vídeo (V3). Tente de novo com uma conexão melhor.";
   if (c.includes("quota")) return "O envio de vídeos está indisponível agora (V4). Tente mais tarde.";
   return "Não foi possível enviar o vídeo (V5" + (c ? ": " + c.replace("storage/", "") : "") + ").";
