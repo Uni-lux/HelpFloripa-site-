@@ -20,7 +20,7 @@ ligarDeslizarFlash(); // deslizar para o lado na lista de conversas troca de aba
 import { conferirEmail, emailPendente, MSG_EMAIL, midiaSegura, mostrarAvisoEmail } from "./seguranca.js?v=8";
 import { confirmarHF } from "./confirmar.js?v=17";
 import { relogioDe, ufDe } from "./fuso.js?v=1";
-import { textoChamada, descreverChamada, duracaoTexto, aquecerLigacao } from "./chamadas.js?v=37";
+import { textoChamada, descreverChamada, duracaoTexto, aquecerLigacao } from "./chamadas.js?v=38";
 import { avaliarNegocio, avaliarCliente, estrelas, whatsAvaliacao, TIPOS_NEGOCIO, lerResumos, media, notaTexto } from "./avaliacoes.js?v=34";
 import { buscarPessoas } from "./pessoas.js?v=11";
 import { docComValidade, docsComValidade, docsPorIds } from "./leituras.js?v=9";
@@ -5559,19 +5559,19 @@ async function fazerLigacao(modo) {
   if (!ativa?.outroId) return;
   if (bloqueios.meus.has(ativa.outroId) || bloqueios.deles?.has?.(ativa.outroId)) { toast("Não é possível ligar para esta pessoa."); return; }
   const conv = ativa.id;
-  const { ligar } = await import("./chamadas.js?v=37");
+  const { ligar } = await import("./chamadas.js?v=38");
   const r = await ligar({ para: ativa.outroId, nome: ativa.nome, foto: ativa.foto, conv, tipo: modo });
   if (r.status === "erro") { toast(r.erro); return; }
   if (r.status === "cruzada") return; // a pessoa ligou ao mesmo tempo: vale a ligação dela, e o cartão também
   try {
     await publicarMensagem(conv, { remetenteId: eu.uid, texto: "", criadoEm: fb.serverTimestamp(), tipoArquivo: "cartao", cartao: { tipo: "chamada", modo, resultado: r.status, duracao: r.duracaoSeg || 0 } });
-    if (r.idNativa) (await import("./chamadas.js?v=37")).nativaCartaoFeito(r.idNativa);
+    if (r.idNativa) (await import("./chamadas.js?v=38")).nativaCartaoFeito(r.idNativa);
   } catch (e) { console.warn("[Chamada] cartão", e); }
 }
 // Ligação feita pelo app que terminou com outra página aberta: o cartão que faltou entra agora.
 async function cartoesDeLigacoesNativas() {
   if (window.top !== window && !window.__hfShell && !window.parent?.__hfShell) return;
-  const { cartoesPendentesNativa } = await import("./chamadas.js?v=37");
+  const { cartoesPendentesNativa } = await import("./chamadas.js?v=38");
   await cartoesPendentesNativa(eu?.uid, (p) => publicarMensagem(p.conv, { remetenteId: eu.uid, texto: "", criadoEm: fb.serverTimestamp(), tipoArquivo: "cartao",
     cartao: { tipo: "chamada", modo: p.modo === "video" ? "video" : "audio", resultado: String(p.status || "encerrada"), duracao: Number(p.duracaoSeg) || 0 } }));
 }
@@ -6000,9 +6000,35 @@ function abrirPainel(id) {
 }
 function fecharPaineis() { if ($("painelNotas").classList.contains("aberto")) salvarNotasCliente().catch(() => {}); document.querySelectorAll(".painel.aberto").forEach((p) => p.classList.remove("aberto")); }
 // Fechar pelo botão da tela desfaz a entrada do histórico criada ao abrir.
+// O painel fecha NA HORA e só depois sai o passo do histórico (23/12/2026, relato do dono: a tela travava). Antes esperava o
+// "voltar" do navegador: na rede ele podia cair no passo de outra aba, aparecia o Perfil e o painel continuava aberto por trás.
 function voltarDoPainel() {
-  if (history.state?.painel) history.back();
+  const temPasso = !!history.state?.painel, aberto = document.querySelector(".painel.aberto")?.id;
+  if (!temPasso) { if (pagConfig) mostrarPagConfig(""); else fecharPaineis(); return; }
+  if (aberto === "painelConfig") { if (pagConfig) mostrarPagConfig(""); else fecharPaineis(); }
+  // Suporte aberto pelas Configurações volta para elas (popstate); se o passo não vier, fecha assim mesmo.
+  else if (aberto === "painelSuporte") setTimeout(() => { if ($("painelSuporte").classList.contains("aberto") && !history.state?.painel) fecharPaineis(); }, 900);
   else fecharPaineis();
+  try { casca()?.segurarAba?.(); } catch {}
+  history.back();
+}
+// A casca da rede pergunta antes de trocar de aba num "voltar" que caiu nela: com um painel aberto aqui, fecha só ele.
+window.__hfFecharPainelRede = () => {
+  const aberto = document.querySelector(".painel.aberto"); if (!aberto) return false;
+  if (aberto.id === "painelConfig" && pagConfig) mostrarPagConfig(""); else fecharPaineis();
+  if (history.state?.painel) { const s = { ...history.state }; delete s.cfgPag; if (!document.querySelector(".painel.aberto")) delete s.painel; history.replaceState(s, "", location.href); }
+  return true;
+};
+// Voltou para o Mensagens vindo de uma página aberta pelas Configurações (Editar perfil, Configurações da conta...): elas abrem
+// de novo onde estavam. Antes o passo continuava no histórico com o painel fechado e o "voltar" seguinte saía da aba.
+function retomarPainel() {
+  const s = history.state; if (!s?.painel) return;
+  if (s.painel === "painelConfig") {
+    fecharPaineis(); $("painelConfig").classList.add("aberto"); mostrarPagConfig(s.cfgPag || "");
+    pintarStatusNotificacao(); pintarRespostas(); pintarBloqueados(); pintarConfigAtendimento(); pintarQuemManda();
+    return;
+  }
+  const n = { ...s }; delete n.painel; delete n.cfgPag; history.replaceState(n, "", location.href);
 }
 document.querySelectorAll("[data-fechar-painel]").forEach((b) => b.addEventListener("click", voltarDoPainel));
 // Botão "+" flutuante (como o WhatsApp): nova conversa; na aba Chamadas, nova chamada.
@@ -6264,6 +6290,7 @@ function pintarStatusNotificacao() {
     $("btnNotifAjuste").hidden = !(ajustes && e === "bloqueado");
     $("cfgSomMsg").hidden = $("cfgSomLig").hidden = !ajustes;
     $("cfgTelaCheia").hidden = !est;
+    $("cfgNaoPerturbe").hidden = !est?.naoPerturbe;
     if (est) $("cfgTelaCheiaTx").textContent = est.telaCheia === false ? "Desligada. Toque para o Android deixar tocar com o celular bloqueado." : "Ligada. Aparece mesmo com o celular bloqueado.";
     if (curto) { resumoPush = curto + (est?.telaCheia === false ? " · ligação sem tela cheia" : ""); pintarResumosConfig(); }
   };
@@ -6292,6 +6319,7 @@ const irAjuste = (id, f) => $(id).addEventListener("click", async () => { try { 
 irAjuste("btnNotifAjuste", (P) => P.ajusteNotif({}));
 irAjuste("cfgSomMsg", (P) => P.ajusteNotif({ canal: "mensagens" }));
 irAjuste("cfgSomLig", (P) => P.ajusteNotif({ canal: "ligacoes" }));
+irAjuste("cfgNaoPerturbe", (P) => P.ajusteNotif({ canal: "ligacoes" }));
 irAjuste("cfgTelaCheia", (P) => P.ajusteTelaCheia());
 irAjuste("cfgJanelinha", (P) => P.ajustePip());
 // Voltou dos ajustes do Android: confere de novo.
@@ -7065,7 +7093,8 @@ async function iniciar() {
       setTimeout(tentar, 400);
     }
     if (new URLSearchParams(location.search).has("notas")) { history.replaceState({}, "", "mensagens.html"); abrirMinhasNotas(); }
-    else if (inicial) {
+    else if (!inicial) retomarPainel();
+    else {
       // Na gaveta (por cima de outra página, ex.: "Responder" de dentro de um flash), a conversa abre sem passo
       // novo no histórico: um "voltar" fecha a gaveta e a pessoa volta para onde estava.
       let naGaveta = false; try { naGaveta = window.top !== window.self && window.top.location.origin === location.origin && !document.documentElement.classList.contains("na-rede"); } catch {}

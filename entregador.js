@@ -8,7 +8,7 @@
 // =====================================================
 import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede } from "./rede.js?v=230";
 import { confirmarHF } from "./confirmar.js?v=17";
-import { ligar } from "./chamadas.js?v=37";
+import { ligar } from "./chamadas.js?v=38";
 import { criarMapa, buscarRota, linkNavegar } from "./mapa-vivo.js?v=3";
 import {
   SERVICOS, VEICULOS, MODALIDADES, TAMANHOS, ATIVAS, NOMES_ETAPA, CNH,

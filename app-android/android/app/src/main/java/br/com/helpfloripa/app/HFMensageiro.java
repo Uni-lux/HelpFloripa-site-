@@ -34,6 +34,10 @@ public class HFMensageiro extends MessagingService {
                     // Chegou ao aparelho: entregue (mesmo com o app fechado, como no WhatsApp).
                     Notificador.enviar(d.get("acaoUrl"), "entregue", d.get("u"), d.get("conversa"), d.get("msg"), d.get("tk"), null);
                     break;
+                case "reacao":
+                    // Com a conversa aberta na tela a reação já aparece lá.
+                    if (!(MainActivity.naFrente && d.get("conversa") != null && d.get("conversa").equals(MainActivity.conversaAberta))) Notificador.aviso(this, d);
+                    break;
                 case "chamada":
                     // Na frente, a tela de chamada do site já toca; fechado ou no fundo, toca aqui, em tela cheia.
                     // Já numa ligação pelo app: quem ligou vê "Ocupado".

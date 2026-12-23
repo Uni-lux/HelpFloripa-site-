@@ -56,6 +56,7 @@ r = await fetch(URL_ACAO, { method: "OPTIONS", headers: { origin: "https://helpf
 ok(r.status === 204 && r.headers.get("access-control-allow-origin") === "https://helpfloripa.com.br", "CORS: o site pode chamar");
 r = await post({ ...base, acao: "curtir" });
 ok(r.status === 200 && (await refM.get()).get(`reacoes.${U.ana}`) === "❤️", "curtir: ❤️ na mensagem");
+{ const x = await db.doc(`conversas/${conv}`).get(); ok(!!x.get(`lidoEm.${U.ana}`) && !!x.get(`vistoEm.${U.ana}`), "curtir = leu: quem mandou vê \"Lida\" e a conversa sai das não lidas"); }
 // Curtir com o tk de uma mensagem em OUTRA mensagem (da própria Ana): não vale.
 const refMinha = await db.collection(`conversas/${conv}/mensagens`).add({ remetenteId: U.ana, texto: "minha", criadoEm: FieldValue.serverTimestamp() });
 r = await post({ ...base, m: refMinha.id, acao: "curtir" });
@@ -93,6 +94,25 @@ await db.doc(`conversas/${conv}`).set({ pedido: { de: U.bruno, status: "pendente
 r = await post({ ...base, acao: "curtir" });
 ok(r.status === 403, "solicitação não aceita: não curte nem responde");
 await db.doc(`conversas/${conv}`).update({ pedido: FieldValue.delete() });
+
+console.log("Reação");
+{
+  const minha = await db.collection(`conversas/${conv}/mensagens`).add({ remetenteId: U.ana, texto: "Fechado amanhã às 9h", criadoEm: FieldValue.serverTimestamp() });
+  const doAna = async (id) => (await db.collection("push_teste").where("uid", "==", U.ana).get()).docs.map((x) => x.data()).filter((x) => x.tipo === "reacao" && x.data?.tag === "reac-" + id);
+  await minha.update({ [`reacoes.${U.bruno}`]: "😂" });
+  const re = await esperar(async () => { const l = await doAna(minha.id); return l.length >= 2 ? l : null; });
+  const n = re?.find((x) => x.alvo === "nativo");
+  ok(!!n && /Reagiu com 😂 à sua mensagem: Fechado amanhã/.test(n.data.texto) && n.data.conversa === conv && n.data.nome, "reagiram à minha mensagem: chega a notificação (app e navegador)");
+  await minha.update({ texto: "Fechado amanhã às 10h" }); await minha.update({ [`reacoes.${U.bruno}`]: FieldValue.delete() });
+  await minha.update({ [`reacoes.${U.ana}`]: "❤️" });
+  await db.doc(`conversas/${conv}`).set({ silenciadaPara: { [U.ana]: true } }, { merge: true });
+  const outra = await db.collection(`conversas/${conv}/mensagens`).add({ remetenteId: U.ana, texto: "silenciada", criadoEm: FieldValue.serverTimestamp() });
+  await outra.update({ [`reacoes.${U.bruno}`]: "👍" });
+  await new Promise((x) => setTimeout(x, 5000));
+  ok((await doAna(minha.id)).length === 2, "editar, tirar a reação ou reagir à própria mensagem não avisa");
+  ok((await doAna(outra.id)).length === 0, "conversa silenciada não avisa");
+  await db.doc(`conversas/${conv}`).set({ silenciadaPara: { [U.ana]: false } }, { merge: true });
+}
 
 console.log("Ligação");
 t0 = Date.now();

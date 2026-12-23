@@ -119,8 +119,14 @@ public class HFNotifPlugin extends Plugin {
         if (tocar) tocarToque(getContext());
         call.resolve();
     }
-    static synchronized void tocarToque(android.content.Context ctx) {
+    static void tocarToque(android.content.Context ctx) { tocarToque(ctx, true); }
+    /** O toque nunca passa do tempo de uma ligação, aconteça o que acontecer com a tela. */
+    private static final android.os.Handler LIMITE = new android.os.Handler(android.os.Looper.getMainLooper());
+    private static final Runnable PARAR = HFNotifPlugin::pararToque;
+    static synchronized boolean tocando() { return toque != null || vib != null; }
+    static synchronized void tocarToque(android.content.Context ctx, boolean vibrar) {
         pararToque();
+        LIMITE.postDelayed(PARAR, 50000);
         {
             try {
                 android.media.AudioManager am = ctx.getSystemService(android.media.AudioManager.class);
@@ -130,9 +136,7 @@ public class HFNotifPlugin extends Plugin {
                 int filtro = nm != null ? nm.getCurrentInterruptionFilter() : android.app.NotificationManager.INTERRUPTION_FILTER_ALL;
                 if (filtro == android.app.NotificationManager.INTERRUPTION_FILTER_NONE || filtro == android.app.NotificationManager.INTERRUPTION_FILTER_ALARMS) modo = android.media.AudioManager.RINGER_MODE_SILENT;
                 if (modo == android.media.AudioManager.RINGER_MODE_NORMAL) {
-                    android.net.Uri u = android.media.RingtoneManager.getActualDefaultRingtoneUri(ctx, android.media.RingtoneManager.TYPE_RINGTONE);
-                    if (u == null) u = android.provider.Settings.System.DEFAULT_RINGTONE_URI;
-                    toque = android.media.RingtoneManager.getRingtone(ctx, u);
+                    toque = android.media.RingtoneManager.getRingtone(ctx, Toque.som(ctx));
                     if (toque != null) {
                         toque.setAudioAttributes(new android.media.AudioAttributes.Builder()
                             .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
@@ -141,7 +145,7 @@ public class HFNotifPlugin extends Plugin {
                         toque.play();
                     }
                 }
-                if (modo != android.media.AudioManager.RINGER_MODE_SILENT) {
+                if (vibrar && modo != android.media.AudioManager.RINGER_MODE_SILENT) {
                     vib = ctx.getSystemService(android.os.Vibrator.class);
                     long[] ritmo = { 0, 800, 1000 };
                     if (vib != null && vib.hasVibrator()) {
@@ -153,6 +157,8 @@ public class HFNotifPlugin extends Plugin {
         }
     }
     static synchronized void pararToque() {
+        LIMITE.removeCallbacks(PARAR);
+        Toque.daNotificacao = false;
         try { if (toque != null) toque.stop(); } catch (Exception ignored) {}
         try { if (vib != null) vib.cancel(); } catch (Exception ignored) {}
         toque = null; vib = null;
@@ -171,6 +177,7 @@ public class HFNotifPlugin extends Plugin {
             telaCheia = nm != null && nm.canUseFullScreenIntent();
         }
         r.put("telaCheia", telaCheia);
+        r.put("naoPerturbe", Toque.naoPerturbe(getContext())); // lua ligada: a ligação não toca
         r.put("permitidas", androidx.core.app.NotificationManagerCompat.from(getContext()).areNotificationsEnabled());
         r.put("ajustes", true); // este app tem o ajusteNotif e o texto
         call.resolve(r);
@@ -187,7 +194,7 @@ public class HFNotifPlugin extends Plugin {
     @PluginMethod
     public void ajusteNotif(PluginCall call) {
         String c = call.getString("canal", "");
-        String canal = "mensagens".equals(c) ? Notificador.CANAL_MSG : "ligacoes".equals(c) ? Notificador.CANAL_LIG : null;
+        String canal = "mensagens".equals(c) ? Notificador.CANAL_MSG : "ligacoes".equals(c) ? Notificador.canalLigacao(getContext()) : null;
         Notificador.criarCanais(getContext()); // o canal precisa existir para o ajuste abrir nele
         Intent i = new Intent(canal == null ? Settings.ACTION_APP_NOTIFICATION_SETTINGS : Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
             .putExtra(Settings.EXTRA_APP_PACKAGE, getContext().getPackageName()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);

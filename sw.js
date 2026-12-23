@@ -516,7 +516,8 @@ self.addEventListener("push", (e) => {
     const acoes = msg ? [{ action: "responder", title: "Responder", type: "text", placeholder: "Escreva uma resposta…" }, { action: "curtir", title: "Curtir ❤️" }, { action: "lida", title: "Marcar como lida" }]
       : lig ? [{ action: "atender", title: a.modo === "video" ? "Atender com vídeo" : "Atender" }, { action: "recusar", title: "Recusar" }] : [];
     // Configurações do Mensagens → "Mostrar o texto na notificação" desligado.
-    const corpo = a.tipo === "mensagem" || a.tag.startsWith("conv-") ? ((await mostrarTexto()) ? a.texto : "Nova mensagem") : a.texto;
+    const corpo = a.tipo === "reacao" ? ((await mostrarTexto()) ? a.texto : "Reagiu à sua mensagem")
+      : a.tipo === "mensagem" || a.tag.startsWith("conv-") ? ((await mostrarTexto()) ? a.texto : "Nova mensagem") : a.texto;
     await self.registration.showNotification(a.titulo, {
       body: corpo,
       // Foto de quem mandou (como nos outros apps); sem foto, o ícone do Help Floripa.

@@ -39,6 +39,7 @@ public class AudioLigacaoPlugin extends Plugin {
     private boolean ativo = false;
     private String padrao = "fone";
     private String pedida = "fone";
+    private long pedidaEm; // a pessoa escolheu agora: o fone "entrando" por causa da própria troca não desfaz a escolha
     private int modoAntes = AudioManager.MODE_NORMAL;
     private PowerManager.WakeLock prox;
     private AudioDeviceCallback ouvinte;
@@ -199,7 +200,7 @@ public class AudioLigacaoPlugin extends Plugin {
         h.post(() -> {
             if (!ativo) { call.reject("A ligação não começou"); return; }
             if (saida(r) == null) { call.reject("Essa saída não está disponível"); return; }
-            pedida = r;
+            pedida = r; pedidaEm = android.os.SystemClock.elapsedRealtime();
             aplicarFirme();
             // A troca leva um instante no Android: responde com o estado depois que ela assenta.
             h.postDelayed(() -> { call.resolve(estado()); avisar(); }, 250);
@@ -251,7 +252,7 @@ public class AudioLigacaoPlugin extends Plugin {
                 @Override
                 public void onAudioDevicesAdded(AudioDeviceInfo[] add) {
                     if (!ativo) return;
-                    for (AudioDeviceInfo d : add) {
+                    if (android.os.SystemClock.elapsedRealtime() - pedidaEm > 3000) for (AudioDeviceInfo d : add) {
                         String t = tipoDe(d.getType());
                         if ("bluetooth".equals(t) || "fio".equals(t)) { pedida = t; break; }
                     }

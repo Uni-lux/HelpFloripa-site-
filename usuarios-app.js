@@ -1159,6 +1159,14 @@ const NICK_RE = /^[a-z0-9._]{3,20}$/;
 let nickDisponivel = true, timerNick = null;
 
 let edLocal = null;
+// Aberto pelas Configurações do Mensagens (&volta=1): fechou ou salvou, volta para elas (antes a aba Mensagens ficava no Perfil).
+function voltarDepoisDeEditar() {
+  $("folhaEditar").addEventListener("fechada", () => {
+    const t0 = Date.now();
+    const ver = () => { if ((history.state?.hfCamadas || 0) > 0 && Date.now() - t0 < 1200) { setTimeout(ver, 60); return; } if (!window.__hfNavegando) history.back(); };
+    setTimeout(ver, 120);
+  }, { once: true });
+}
 function abrirEditar(foco) {
   edRascunho = { fotoPerfil: dados.fotoPerfil || "", fotoCapa: dados.fotoCapa || "" };
   $("edNome").value = dados.nome || "";
@@ -1995,7 +2003,7 @@ async function iniciar() {
   if (params.get("acao") === "destaque") { history.replaceState(history.state, "", "usuarios.html"); novoDestaque(); }
   if (params.get("acao") === "editarDestaque" && /^[A-Za-z0-9_-]{1,64}$/.test(params.get("id") || "")) { const id = params.get("id"); history.replaceState(history.state, "", "usuarios.html"); editarDestaquePorId(id); }
   if (params.get("acao") === "arquivo") { history.replaceState(history.state, "", "usuarios.html"); abrirArquivo(); }
-  if (params.get("acao") === "editar") { history.replaceState(history.state, "", "usuarios.html"); abrirEditar(); }
+  if (params.get("acao") === "editar") { history.replaceState(history.state, "", "usuarios.html"); abrirEditar(); if (params.get("volta") === "1") voltarDepoisDeEditar(); }
   const avaliarPedido = params.get("avaliar");
   if (avaliarPedido) { history.replaceState(history.state, "", "usuarios.html"); avaliarPorLink(avaliarPedido); }
   // Link antigo de publicação (usuarios.html?post=ID): abre a própria publicação no Diário, como no Instagram

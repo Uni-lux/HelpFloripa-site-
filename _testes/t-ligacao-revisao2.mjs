@@ -66,8 +66,9 @@ await db.collection("chamadas").add({ de: U.bruno, para: U.ana, conv: "sem_conve
 ok(await esperar(async () => await ana.locator(".hfl .hfl-rapido").count() > 0), "chamada sem conversa toca");
 await ana.locator(".hfl-rapido", { hasText: "Mensagem" }).click();
 await ana.locator(".hfl-msgs button").first().click();
-ok(await esperar(async () => /não deu para mandar/.test(await sit(ana)), 8000), "avisa que não deu para mandar a mensagem: " + (await sit(ana)));
-ok(await esperar(async () => ((await ultima())?.data() || {}).status === "recusada", 8000), "e recusa a ligação");
+ok(await esperar(async () => /deu para mandar/.test(await sit(ana)), 8000), "avisa que não deu para mandar a mensagem: " + (await sit(ana)));
+ok(((await ultima())?.data() || {}).status === "chamando", "e a ligação continua (não é recusada)");
+await ana.locator(".hfl .hfl-bt.fim").click();
 await limpar(); await ana.waitForTimeout(1500);
 
 // 6) Chamada "fantasma": quem ligou caiu sem desligar. Quem recebe para de tocar em 45 s e grava "perdida"

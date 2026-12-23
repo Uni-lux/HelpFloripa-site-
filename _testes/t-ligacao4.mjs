@@ -61,7 +61,9 @@ await bru.click("#btnLigar");
 ok(await esperar(async () => await ana.locator(".hfl .hfl-desliza").isVisible()), "Bruno liga de novo");
 await ana.click(".hfl-rapido:has-text('Mensagem')");
 await ana.click(".hfl-msgs button >> nth=0");
-ok(await esperar(async () => (await ana.locator(".hfl").count()) === 0, 6000), "recusou com mensagem");
+ok(await esperar(async () => /ainda dá para atender/.test(await ana.locator(".hfl-sit").textContent()), 6000), "mandou a mensagem sem recusar a ligação");
+ok(await ana.locator(".hfl .hfl-bt.atender").isVisible() && await bru.locator(".hfl").count() === 1, "dá para atender ou recusar ainda, e Bruno continua chamando");
+await ana.click(".hfl .hfl-bt.fim");
 ok(await esperar(async () => /Te ligo daqui a pouco/.test(await bru.locator(".bolha").allTextContents().then((x) => x.join(" "))), 10000), "Bruno recebe a mensagem pronta na conversa");
 await bru.waitForTimeout(1500);
 // 4) Recusar arrastando para a esquerda (3ª chamada)

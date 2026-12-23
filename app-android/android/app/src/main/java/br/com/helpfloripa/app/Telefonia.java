@@ -113,7 +113,8 @@ final class Telefonia {
             Bundle extras = new Bundle();
             extras.putParcelable(TelecomManager.EXTRA_INCOMING_CALL_ADDRESS, endereco(id));
             extras.putString(EXTRA_ID, id);
-            if ("video".equals(d.get("modo"))) extras.putInt(TelecomManager.EXTRA_INCOMING_VIDEO_STATE, VideoProfile.STATE_BIDIRECTIONAL);
+            // O vídeo só é dito ao sistema quando a pessoa atende (Conexao.ativar): tocando como "vídeo", ele já mexe na saída do
+            // som durante o toque. A nossa tela mostra que é de vídeo do mesmo jeito.
             t.addNewIncomingCall(conta(c), extras);
             // Segurança: o sistema não respondeu em 3 s (ou não pediu a tela): a ligação toca do jeito antigo — nunca fica
             // sem tela. Se a Conexao nascer depois, nasce cancelada (o id já saiu de "esperando").
@@ -165,6 +166,13 @@ final class Telefonia {
             l.emEspera(false); l.refazerSom();
         });
     }
+    /** Ligações silenciadas pela pessoa ("Mensagem", botão de volume): não voltam a tocar nem a abrir a tela sozinhas. */
+    private static final Set<String> silenciadas = Collections.newSetFromMap(new ConcurrentHashMap<>());
+    static void silenciar(String id) {
+        if (id == null || id.isEmpty() || !silenciadas.add(id)) return;
+        H.postDelayed(() -> silenciadas.remove(id), 120000);
+    }
+    static boolean silenciada(String id) { return id != null && silenciadas.contains(id); }
     /** Ligações que a página já recebeu e está mostrando (ou mandou o app mostrar). */
     private static final Set<String> naPagina = Collections.newSetFromMap(new ConcurrentHashMap<>());
     static void paginaCuida(String id) {

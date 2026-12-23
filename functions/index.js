@@ -230,7 +230,7 @@ export const conferirMensagem = onDocumentCreated({ region: REGIAO, document: "c
 import { onDocumentUpdated } from "firebase-functions/v2/firestore";
 import { getMessaging } from "firebase-admin/messaging";
 import { quer, limite, montarAviso, JANELA, corpoFcm, corpoAndroid, corpoAndroidNativo, separarTokens, TOKEN_MORTO, NAO_CONTA } from "./push.js";
-import { assinar, conferir as conferirTk, validarPedido, urlAcao, origemOk, novaChave, REACAO } from "./notif-acao.js";
+import { assinar, conferir as conferirTk, validarPedido, urlAcao, origemOk, novaChave, REACAO, reacaoNova } from "./notif-acao.js";
 
 const nomes = new Map();
 // Guarda a PROMESSA (10 min): duas leituras ao mesmo tempo do mesmo perfil viram uma só.
@@ -471,7 +471,10 @@ async function acaoNaMensagem(acao, u, conv, msgId, texto) {
     const refM = refC.collection("mensagens").doc(msgId);
     const msg = await refM.get();
     if (!msg.exists || msg.get("apagada") || msg.get("remetenteId") === u) return { ok: false, erro: "mensagem" };
+    // Curtir = leu (23/12/2026, relato do dono): quem mandou via a curtida com a mensagem ainda "Entregue".
+    const campoC = await campoLeituraServ(u, outro), agoraC = FieldValue.serverTimestamp();
     await refM.update({ [`reacoes.${u}`]: REACAO });
+    await refC.set({ vistoEm: { [u]: agoraC }, ...(campoC === "lidoEm" ? { lidoEm: { [u]: agoraC } } : {}), entregueEm: { [u]: agoraC } }, { merge: true });
     return { ok: true };
   }
   // responder: limite do dia (200 respostas pela notificação) e o mesmo texto limpo que o servidor usa no chat.
@@ -498,6 +501,18 @@ async function acaoNaMensagem(acao, u, conv, msgId, texto) {
   await lote.commit();
   return { ok: true };
 }
+// Reação numa mensagem: avisa quem escreveu (as mesmas travas da mensagem nova: silenciada, solicitação, bloqueio).
+export const pushReacao = onDocumentUpdated({ ...OPC, document: "conversas/{conv}/mensagens/{msg}" }, tarefa("pushReacao", async (ev) => {
+  const m = ev.data?.after?.data(), r = reacaoNova(ev.data?.before?.data(), m);
+  if (!r || !m.remetenteId) return;
+  const { conv, msg } = ev.params;
+  const c = await db.doc(`conversas/${conv}`).get();
+  const part = c.exists ? c.get("participantes") || [] : [];
+  if (!part.includes(r.uid) || !part.includes(m.remetenteId) || c.get(`silenciadaPara.${m.remetenteId}`)) return;
+  const ped = c.get("pedido");
+  if (ped && ped.status !== "aceito") return;
+  await avisarPush(m.remetenteId, "reacao", { nome: await nomeDe(r.uid), emoji: r.emoji, mensagem: m, conversa: conv, uid: r.uid, msgId: msg });
+}));
 export const pushSeguidor = onDocumentCreated({ ...OPC, document: "relacoes/{id}" }, tarefa("pushSeguidor", async (ev) => {
   const r = ev.data?.data();
   if (r?.tipo !== "seguir" || !r.alvoId || r.alvoId === r.seguidorId) return;

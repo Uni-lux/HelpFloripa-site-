@@ -364,7 +364,7 @@
           <span class="cam"><svg class="i s"><use href="#i-camera"/></svg></span>
         </button>
         <div class="tx"><strong id="cfgNome">Você</strong><small id="cfgNick"></small>
-          <span class="cfg-perfil-acoes"><button type="button" class="btn-sec" id="cfgFotoBt">Trocar foto</button><a class="btn-sec" href="usuarios.html?acao=editar">Editar perfil</a></span>
+          <span class="cfg-perfil-acoes"><button type="button" class="btn-sec" id="cfgFotoBt">Trocar foto</button><a class="btn-sec" href="usuarios.html?acao=editar&volta=1">Editar perfil</a></span>
         </div>
         <input type="file" id="cfgArquivoFoto" accept="image/*" hidden />
         <input type="file" id="cfgCameraFoto" accept="image/*" capture="user" hidden />
@@ -475,6 +475,10 @@
         </button>
         <button type="button" class="cfg-linha cfg-link" id="cfgSomLig" hidden>
           <span class="txt">Toque das ligações<small id="cfgSomLigTx">Escolha o toque nos ajustes do Android.</small></span>
+          <svg class="i s seta" aria-hidden="true"><use href="#i-voltar"/></svg>
+        </button>
+        <button type="button" class="cfg-linha cfg-link" id="cfgNaoPerturbe" hidden>
+          <span class="txt">“Não perturbe” está ligado<small>Com a lua ligada o celular não toca nem aparece a ligação. Desligue, ou toque aqui e deixe as ligações ignorarem o “Não perturbe”.</small></span>
           <svg class="i s seta" aria-hidden="true"><use href="#i-voltar"/></svg>
         </button>
         <button type="button" class="cfg-linha cfg-link" id="cfgTelaCheia" hidden>
@@ -656,6 +660,6 @@
     <img id="visualizadorImg" alt="Imagem da conversa" />
   </div>
 
-  <script type="module" src="mensagens-app.js?v=162"></script>
+  <script type="module" src="mensagens-app.js?v=163"></script>
 </body>
 </html>

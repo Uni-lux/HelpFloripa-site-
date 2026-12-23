@@ -41,7 +41,8 @@ import java.util.Map;
  *
  * Aparece na hora, por cima da tela de bloqueio (notificação em tela cheia) ou ao tocar na notificação da ligação:
  * foto de quem liga com ondas em volta, nome, "Chamada de voz/vídeo do Help Floripa" e três botões:
- *   Recusar (vermelho) · Atender (verde: deslizar para cima, ou dois toques) · Mensagem (recusa e abre a conversa).
+ *   Recusar (vermelho) · Atender (verde: deslizar para cima, ou dois toques) · Mensagem (abre a conversa SEM recusar:
+ *   a ligação para de tocar e fica na notificação, para ainda atender ou recusar).
  * Atender abre o app direto na página da ligação (ligacao.html?atender=ID: atende sozinha e, no fim, vai para a conversa).
  * Some sozinha quando a ligação para (chamada_fim / chamada_perdida, HFMensageiro) ou depois de 45 s.
  * Tudo desenhado quadro a quadro pelo relógio (anda também com as animações do celular desligadas).
@@ -259,8 +260,8 @@ public class ChamadaActivity extends Activity implements Choreographer.FrameCall
         baixo.addView(linha, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         raiz.addView(baixo, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
 
-        recusar.setOnClickListener(v -> recusar(false));
-        msg.setOnClickListener(v -> recusar(true));
+        recusar.setOnClickListener(v -> recusar());
+        msg.setOnClickListener(v -> mensagem());
         bolaVerde.setOnTouchListener(this::arrastarVerde);
         // Android 15+ desenha por baixo das barras do sistema: o nome e os botões ficam fora delas (relógio em cima,
         // botões/gestos embaixo), em qualquer celular.
@@ -334,7 +335,28 @@ public class ChamadaActivity extends Activity implements Choreographer.FrameCall
         sair();
     }
 
-    private void recusar(boolean abrirConversa) {
+    /** Abre a conversa sem recusar (23/12/2026, pedido do dono). Celular bloqueado: pede a senha antes. */
+    private void mensagem() {
+        if (terminou) return;
+        if (conversa().isEmpty()) { voltar(); return; }
+        Notificador.silenciarChamada(this, d);
+        KeyguardManager km = (KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
+        if (km == null || !km.isKeyguardLocked()) { abrirConversa(); return; }
+        dica.setText("Desbloqueie para escrever a mensagem");
+        km.requestDismissKeyguard(this, new KeyguardManager.KeyguardDismissCallback() {
+            @Override public void onDismissSucceeded() { abrirConversa(); }
+        });
+    }
+    private void abrirConversa() {
+        if (terminou) return;
+        Intent i = MainActivity.abrirPagina(this, "mensagens.html?conversa=" + conversa() + "&silenciar=" + id);
+        i.setAction("hf.MSG." + id);
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        startActivity(i);
+        sair();
+    }
+
+    private void recusar() {
         if (terminou) return;
         Notificador.tirar(this, "chamada-" + id);
         HFNotifPlugin.pararToque();
@@ -342,16 +364,6 @@ public class ChamadaActivity extends Activity implements Choreographer.FrameCall
         Telefonia.fim(id, "recusada");
         if (LigacaoNativa.pronto(this, d.get("u"))) LigacaoNativa.recusar(this, id);
         else new Thread(() -> Notificador.enviar(copia.get("acaoUrl"), "recusar", copia.get("u"), copia.get("chamada"), "", copia.get("tk"), null)).start();
-        if (abrirConversa && !conversa().isEmpty()) {
-            Intent i = MainActivity.abrirPagina(this, "mensagens.html?conversa=" + conversa());
-            i.setAction("hf.MSG." + id);
-            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-            KeyguardManager km = (KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
-            if (km != null && km.isKeyguardLocked() && Build.VERSION.SDK_INT >= 26) {
-                km.requestDismissKeyguard(this, null);
-            }
-            startActivity(i);
-        }
         sair();
     }
 
@@ -371,7 +383,8 @@ public class ChamadaActivity extends Activity implements Choreographer.FrameCall
     private void voltar() {
         // Voltar não recusa (como no WhatsApp): a tela sai e a notificação continua tocando. Se a tela veio da escuta do
         // site (sem notificação), a notificação aparece agora — antes a ligação parava de tocar e ficava sem como atender.
-        if ("1".equals(d.get("tocar")) && !terminou) {
+        // Já silenciada (tocou em "Mensagem" e desistiu da senha): a notificação muda já está lá.
+        if ("1".equals(d.get("tocar")) && !terminou && !Telefonia.silenciada(id)) {
             Map<String, String> n = new HashMap<>(d); n.remove("tocar");
             if (n.get("u") == null || n.get("u").isEmpty()) n.put("u", LigacaoNativa.uid(this));
             try { Notificador.chamada(this, n); } catch (Exception ignored) {}
@@ -389,7 +402,7 @@ public class ChamadaActivity extends Activity implements Choreographer.FrameCall
     @Override
     protected void onDestroy() {
         // Fechada pelo sistema (sem passar pelo sair): o toque desta tela não pode ficar tocando sem tela nem notificação.
-        if (!terminou && "1".equals(d.get("tocar")) && !isChangingConfigurations()) {
+        if (!terminou && "1".equals(d.get("tocar")) && !isChangingConfigurations() && !Telefonia.silenciada(id)) {
             Map<String, String> n = new HashMap<>(d); n.remove("tocar");
             if (n.get("u") == null || n.get("u").isEmpty()) n.put("u", LigacaoNativa.uid(this));
             try { Notificador.chamada(this, n); } catch (Exception ignored) {}
