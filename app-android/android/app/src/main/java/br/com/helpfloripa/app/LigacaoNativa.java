@@ -596,26 +596,43 @@ public final class LigacaoNativa {
     }
     boolean emEspera() { return espera; }
     /**
-     * O sistema escolheu outra saída do som (ex.: o carro pegou a ligação). Logo depois de um pedido nosso o sistema às vezes
-     * passa um instante pelo telefone do ouvido antes de ir para o alto-falante: isso não desfaz a escolha da pessoa.
+     * "alto" é a ESCOLHA da pessoa (e o que o botão mostra); "saidaReal" é o que o sistema diz. Enquanto o sistema troca, ele
+     * avisa saídas de passagem (a de antes, o telefone do ouvido...): antes cada aviso mudava o botão e a escolha, e o
+     * alto-falante ligava e desligava sozinho (23/12/2026, relato do dono). Agora espera assentar: diferente do pedido logo
+     * depois de pedir = pede de novo (até 3 vezes); diferente sem ninguém pedir (carro, relógio, painel do celular) = aceita.
      */
-    private volatile long somPedidoEm;
-    void saidaDoSistema(String s, boolean certeza) {
-        if (s == null || terminou) return;
-        saida = s;
-        if ("alto".equals(s)) alto = true;
-        else if (!"fone".equals(s) || certeza || SystemClock.elapsedRealtime() - somPedidoEm > 2000) alto = false;
+    private volatile String saidaReal = "";
+    private long somPedidoEm; private int refeitas;
+    private final Runnable assentar = () -> {
+        if (terminou || espera || inicio == 0 /* ainda não conectou: quem escolhe é o app */ || saidaReal.isEmpty() || SaidaDoSom.confere(alto, saidaReal)) return;
+        if (SaidaDoSom.pedirDeNovo(SystemClock.elapsedRealtime() - somPedidoEm, refeitas)) { refeitas++; rotaDoSom(); H.postDelayed(assentar(), 900); }
+        else { alto = "alto".equals(saidaReal); saida = saidaReal; }
         proximidade(); avisar();
+    };
+    private Runnable assentar() { return assentar; }
+    void saidaDoSistema(String s) {
+        if (s == null || terminou) return;
+        H.post(() -> {
+            if (terminou) return;
+            saidaReal = s;
+            H.removeCallbacks(assentar);
+            if (SaidaDoSom.confere(alto, s)) { saida = s; proximidade(); avisar(); }
+            else H.postDelayed(assentar, 900);
+        });
     }
+    /** Um pedido novo de saída (toque no botão, câmera ligada, fone que entrou, ligação ativada no sistema). */
+    private void pedirSom() { refeitas = 0; somPedidoEm = SystemClock.elapsedRealtime(); rotaDoSom(); proximidade(); avisar(); }
     /** Refaz a saída do som (o sistema acabou de ativar/voltar a ligação). */
-    void refazerSom() { if (!terminou) { rotaDoSom(); proximidade(); avisar(); } }
+    void refazerSom() { H.post(() -> { if (!terminou) pedirSom(); }); }
     /** 0 = feito; 1 = falta a permissão da câmera (a tela pede); 2 = esta ligação não tem lugar para o vídeo. */
     int alternarCamera() {
-        if (terminou) return 0;
+        // Abrir/fechar a câmera leva um instante: toques seguidos empilhavam e a tela travava.
+        if (terminou || SystemClock.elapsedRealtime() - cameraEm < 700) return 0;
+        cameraEm = SystemClock.elapsedRealtime();
         if (trilhaVideo == null) {
             // Ligação de voz: liga a câmera no meio (como no site), no lugar do vídeo combinado no começo.
             if (transVideo == null || pc == null) return 2;
-            if (!permitido(ctx, android.Manifest.permission.CAMERA)) return 1;
+            if (!permitido(ctx, android.Manifest.permission.CAMERA)) { cameraEm = 0; return 1; }
             try {
                 if (!prepararCamera()) return 2;
                 if (espera || noFundo) { trilhaVideo.setEnabled(false); try { camera.stopCapture(); } catch (Exception ignored) {} }
@@ -624,7 +641,7 @@ public final class LigacaoNativa {
             cam = true;
             // Câmera ligada sem fone: vai para o alto-falante (ninguém fala com o celular no ouvido olhando a tela).
             if ("fone".equals(saida)) alto = true;
-            rotaDoSom();
+            pedirSom();
             LigacaoServico.ligar(ctx, nome, foto, true, inicio, fase == Fase.CONECTADA ? "" : quemLiga && fase == Fase.CHAMANDO ? "Chamando…" : "Conectando…");
             enviarEstado(); proximidade(); avisar();
             return 0;
@@ -636,13 +653,16 @@ public final class LigacaoNativa {
     }
     /** Tem vídeo de algum dos lados agora (janelinha flutuante, tela acesa). */
     boolean comVideo() { return video || temVideoLocal() || temVideoRemoto(); }
+    private long cameraEm; private boolean virando;
     void virarCamera() {
+        if (virando || !temVideoLocal()) return;
+        virando = camera instanceof CameraVideoCapturer;
         if (camera instanceof CameraVideoCapturer) ((CameraVideoCapturer) camera).switchCamera(new CameraVideoCapturer.CameraSwitchHandler() {
-            @Override public void onCameraSwitchDone(boolean f) { frente = f; avisar(); }
-            @Override public void onCameraSwitchError(String e) {}
+            @Override public void onCameraSwitchDone(boolean f) { virando = false; frente = f; avisar(); }
+            @Override public void onCameraSwitchError(String e) { virando = false; }
         });
     }
-    void alternarAlto() { alto = !alto; rotaDoSom(); proximidade(); avisar(); }
+    void alternarAlto() { alto = !alto; escolheuEm = SystemClock.elapsedRealtime(); pedirSom(); }
 
     private void enviarEstado() {
         enviarCanal("{\"t\":\"estado\",\"mic\":" + (mic && !espera) + ",\"cam\":" + (cam && !noFundo && !espera) + ",\"fundo\":" + (noFundo && cam) + "}");
@@ -697,14 +717,21 @@ public final class LigacaoNativa {
             // Fone conectado ou tirado no meio da ligação: o som vai para ele (ou volta) sozinho.
             if (Build.VERSION.SDK_INT >= 23) {
                 aparelhos = new android.media.AudioDeviceCallback() {
-                    @Override public void onAudioDevicesAdded(AudioDeviceInfo[] a) { for (AudioDeviceInfo d : a) if (externo(d.getType())) { alto = false; break; } rotaDoSom(); proximidade(); avisar(); }
-                    @Override public void onAudioDevicesRemoved(AudioDeviceInfo[] a) { rotaDoSom(); proximidade(); avisar(); }
+                    // Só fones contam. O fone Bluetooth "sai e entra" quando a própria saída troca: logo depois de a pessoa escolher,
+                    // isso não desfaz a escolha dela (o alto-falante desligava sozinho).
+                    private boolean temFone(AudioDeviceInfo[] a) { for (AudioDeviceInfo d : a) if (externo(d.getType())) return true; return false; }
+                    @Override public void onAudioDevicesAdded(AudioDeviceInfo[] a) {
+                        if (terminou || !temFone(a) || escolheuEm > 0 && SystemClock.elapsedRealtime() - escolheuEm < 3000) return;
+                        alto = false; pedirSom();
+                    }
+                    @Override public void onAudioDevicesRemoved(AudioDeviceInfo[] a) { if (!terminou && temFone(a)) pedirSom(); }
                 };
                 am.registerAudioDeviceCallback(aparelhos, H);
             }
-            rotaDoSom();
+            pedirSom();
         }
         else {
+            H.removeCallbacks(assentar);
             try {
                 if (aparelhos != null && Build.VERSION.SDK_INT >= 23) am.unregisterAudioDeviceCallback(aparelhos);
                 aparelhos = null;
@@ -720,14 +747,24 @@ public final class LigacaoNativa {
     }
     /** Fone (Bluetooth ou com fio) tem preferência; senão alto-falante ou o telefone do ouvido. */
     String saida = "fone";
+    private boolean peloApp;
+    private long escolheuEm;
     private void rotaDoSom() {
         // Em espera, o som é da ligação do chip: mexer no alto-falante aqui mudaria a ligação dela (volta ao sair da espera).
         if (espera) return;
         // Com a ligação ativa no sistema do celular, a saída vai pelo sistema (Telefonia); se não der, pelo AudioManager.
         String pelo = Telefonia.rota(id, alto);
-        if (pelo != null) { saida = pelo; somPedidoEm = SystemClock.elapsedRealtime(); return; }
         AudioManager am = ctx.getSystemService(AudioManager.class);
+        if (pelo != null) {
+            saida = pelo;
+            // O app tinha escolhido a saída por conta própria antes de o sistema assumir (chamando/conectando). Aquele pedido
+            // continuava valendo e ganhava do sistema: o botão mudava e o som não.
+            if (peloApp && am != null && Build.VERSION.SDK_INT >= 31) try { am.clearCommunicationDevice(); } catch (Exception ignored) {}
+            peloApp = false;
+            return;
+        }
         if (am == null) return;
+        peloApp = true;
         try {
             if (Build.VERSION.SDK_INT >= 31) {
                 AudioDeviceInfo esc = null;

@@ -4465,7 +4465,21 @@ chat da equipe).
   eles (`faltou`) e completa depois. O arquivo só é apagado quando nenhuma nota usa (`soltarAnexos`). Conversa → segurar a mensagem → "Guardar nas Notas" (cópia própria).
   "Compartilhar" do Android aceita os documentos e tem "Guardar nas Notas". Corrigidos junto: nota aberta mostrava a lista por trás (fundo 9% transparente); voltar/Esc
   numa janela por cima fechava a nota toda. Nada testado num celular. Testes `t-exame-arquivo`, `t-arquivos-servidor`, `t-arquivos-tela`.
-- **ONDE PARAMOS (22/12/2026, leia primeiro):** PRs até o #361 mesclados (as regras dos #358, #359 e a dos arquivos precisam ser publicadas por ele). O APK da
+- **Configurações travando, alto-falante sozinho, toque e reações (23/12/2026, prints do dono, PR depois do #362, sem regra nova; deploy de
+  `functions:notifAcao,functions:pushReacao`; APK novo):** (1) **Configurações do Mensagens:** "Editar perfil" abria o Perfil DENTRO da aba Mensagens e o passo do
+  painel ficava no histórico com ele fechado. Agora `usuarios.html?acao=editar&volta=1` volta sozinho, `retomarPainel()` reabre as Configurações onde estavam e o
+  painel fecha NA HORA (`voltarDoPainel`; o `history.back()` vem depois). Na rede, um "voltar" que cai no passo da casca não troca de aba com painel aberto
+  (`S.segurarAba`, `__hfFecharPainelRede`). **Painel novo: fechar primeiro, mexer no histórico depois.** (2) **Alto-falante:** `alto` é a ESCOLHA da pessoa; os avisos
+  do sistema (que passam pela saída de antes) esperam 0,9 s para assentar (`assentar`, `SaidaDoSom.java`); o pedido do app (`setCommunicationDevice`) ganhava do pedido
+  do sistema e o botão mudava sem o som mudar: `clearCommunicationDevice` quando o Telecom assume. No site, 2,5 s de prioridade para a escolha. (3) **Toque**
+  (`Toque.java`): celular sem toque que o app consiga tocar (dois chips, "Nenhum") recebia o bipe de reserva do Android (= "despertador"): canal `hf_ligacoes_hf` com
+  `res/raw/toque_help.ogg` (feito aqui); no navegador os bipes viraram uma melodia. `Toque.garantir` confere 1,8 s depois se algo está tocando e toca; `acenderTela`.
+  "Não perturbe" (lua) ligado = o celular não toca: aviso `#cfgNaoPerturbe` em Notificações e ligações. `LigacaoServico.onDestroy` solta a marca de "em ligação" (presa,
+  impedia as próximas de tocar). (4) **"Mensagem" na chamada NÃO recusa mais:** abre a conversa e a ligação fica muda na notificação (`Telefonia.silenciar`,
+  `&silenciar=ID`); no site a resposta pronta vai e a ligação continua. (5) **Reação avisa** quem escreveu (`pushReacao`, tipo `reacao`) e **Curtir pela notificação =
+  leu**. A causa de a chamada de VÍDEO não tocar com o celular bloqueado não foi reproduzida (sem Android aqui): os itens de (3) são as hipóteses corrigidas; conferir
+  com ele. Testes `t-config-travada.mjs` (editar | aba | silenciar), `t-notif-acao`, `t-alto-falante`, `SaidaDoSomTest.java`.
+- **ONDE PARAMOS (22/12/2026, leia primeiro):** PRs até o #362 mesclados; as 4 funções dos arquivos respondem no ar (regras: ele disse que publicou). O APK da
   15ª varredura (a ponte site–app) e o do "Compartilhar" ainda não têm resultado de teste no celular. **Itens nativos combinados: todos programados.** Ideias ainda não
   combinadas: links do site abrindo no app, digital/rosto, widget, iPhone. **Depende dele:** segredos do TURN (`TURN_LIGADO`), registrar o app
   no App Check quando estiver na Play (`APP_CHECK_APP`), declarações dos serviços phoneCall/microfone/câmera/localização no Play Console e o teste no

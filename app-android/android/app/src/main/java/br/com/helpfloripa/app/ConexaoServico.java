@@ -99,7 +99,7 @@ public class ConexaoServico extends ConnectionService {
             setConnectionCapabilities(cap);
             setAddress(Telefonia.endereco(id), TelecomManager.PRESENTATION_ALLOWED);
             setCallerDisplayName(Notificador.nomeDaLigacao(d), TelecomManager.PRESENTATION_ALLOWED);
-            setVideoState("video".equals(d.get("modo")) ? VideoProfile.STATE_BIDIRECTIONAL : VideoProfile.STATE_AUDIO_ONLY);
+            setVideoState(saindo && "video".equals(d.get("modo")) ? VideoProfile.STATE_BIDIRECTIONAL : VideoProfile.STATE_AUDIO_ONLY);
         }
 
         /** Segurança: tocando há mais que o tempo de toque sem ninguém resolver = perdida (não fica presa no sistema). */
@@ -110,6 +110,7 @@ public class ConexaoServico extends ConnectionService {
         void ativar() {
             // Em espera por causa de uma ligação do chip: a nossa reconectar (troca de rede) não pode "roubar" a ligação do chip.
             if (acabou || getState() == STATE_ACTIVE || getState() == STATE_HOLDING) return;
+            if ("video".equals(d.get("modo"))) setVideoState(VideoProfile.STATE_BIDIRECTIONAL);
             setActive();
             // Ao ficar ativa, o sistema escolhe a saída do som: refaz a nossa escolha (alto-falante no vídeo, fone...).
             LigacaoNativa l = LigacaoNativa.atual();
@@ -193,16 +194,14 @@ public class ConexaoServico extends ConnectionService {
 
         @Override public void onSilence() {
             // Botão de volume durante o toque: para de tocar e a notificação continua (sem som).
-            HFNotifPlugin.pararToque();
-            if (!Notificador.ativa(ctx, "chamada-" + id)) return;
-            Map<String, String> s = new HashMap<>(d); s.put("_atualizar", "1"); s.put("_silenciar", "1"); s.put("_semFoto", "1");
-            try { Notificador.chamada(ctx, s); } catch (Exception ignored) {}
+            if (Notificador.ativa(ctx, "chamada-" + id)) Notificador.silenciarChamada(ctx, d);
+            else HFNotifPlugin.pararToque();
         }
 
         @Override public void onCallAudioStateChanged(CallAudioState s) {
             if (Build.VERSION.SDK_INT >= 34 || s == null) return;
             LigacaoNativa l = minha();
-            if (l != null) l.saidaDoSistema(Telefonia.nomeRota(s.getRoute()), false);
+            if (l != null) l.saidaDoSistema(Telefonia.nomeRota(s.getRoute()));
         }
         @Override public void onAvailableCallEndpointsChanged(List<CallEndpoint> lista) {
             boolean antesVazia;
@@ -214,7 +213,7 @@ public class ConexaoServico extends ConnectionService {
         @Override public void onCallEndpointChanged(CallEndpoint p) {
             pontoAtual = p;
             LigacaoNativa l = minha();
-            if (l != null && p != null && Build.VERSION.SDK_INT >= 34) l.saidaDoSistema(Telefonia.nomePonto(p.getEndpointType()), false);
+            if (l != null && p != null && Build.VERSION.SDK_INT >= 34) l.saidaDoSistema(Telefonia.nomePonto(p.getEndpointType()));
         }
 
         // ---------- saída do som ----------
@@ -236,7 +235,7 @@ public class ConexaoServico extends ConnectionService {
                         // O sistema não trocou (ex.: fone saiu no meio): a tela mostra a saída de verdade.
                         @Override public void onError(android.telecom.CallEndpointException e) {
                             LigacaoNativa l = minha();
-                            if (l != null && pontoAtual != null) l.saidaDoSistema(Telefonia.nomePonto(pontoAtual.getEndpointType()), true);
+                            if (l != null && pontoAtual != null) l.saidaDoSistema(Telefonia.nomePonto(pontoAtual.getEndpointType()));
                         }
                     });
                 return Telefonia.nomePonto(escolhido.getEndpointType());

@@ -194,6 +194,11 @@ public class LigacaoServico extends Service {
         super.onTaskRemoved(rootIntent);
     }
 
+    // Encerrado pelo próprio Android (memória, limite de bateria): sem isto o app achava que a pessoa ainda estava numa ligação e
+    // as próximas não tocavam (23/12/2026).
+    @Override
+    public void onDestroy() { ativo = false; super.onDestroy(); }
+
     @Override
     public IBinder onBind(Intent intent) { return null; }
 }

@@ -25,6 +25,7 @@ const appFalso = ({ falhar = false, tablet = false } = {}) => {
     const disp = () => [...(bt ? [{ id: "bluetooth", nome: "JBL Tune 510" }] : []), { id: "alto", nome: "Alto-falante" }, ...(cfg.tablet ? [] : [{ id: "fone", nome: "Telefone" }])];
     const est = () => ({ rota, disponiveis: disp(), ativo });
     const avisar = () => ouvintes.forEach((f) => f(est()));
+    window.__auAtrasado = (r) => ouvintes.forEach((f) => f({ ...est(), rota: r }));
     window.__auFone = (sim) => { bt = sim; rota = sim ? "bluetooth" : padrao; avisar(); };
     window.__auProx = null;
     const AudioLigacao = {
@@ -67,6 +68,16 @@ ok(await esperar(async () => (await botaoSaida().getAttribute("aria-pressed")) =
 ok((await log()).includes("rota:alto") && (await ana.evaluate(() => window.__auProx)) === false, "pediu o alto-falante e desligou o sensor de proximidade");
 await botaoSaida().click();
 ok(await esperar(async () => (await botaoSaida().getAttribute("aria-pressed")) === "false", 3000) && (await log()).includes("rota:fone"), "tocar de novo volta para o telefone");
+// O Android avisa a saída de antes enquanto troca (23/12/2026): o botão não pode ligar e desligar sozinho.
+{
+  await botaoSaida().click();
+  const visto = [];
+  for (let i = 0; i < 12; i++) { await ana.evaluate(() => window.__auAtrasado("fone")); await ana.waitForTimeout(100); visto.push(await botaoSaida().getAttribute("aria-pressed")); }
+  ok(visto.every((x) => x === "true"), "avisos atrasados do celular não mudam o botão: " + visto.join());
+  for (let i = 0; i < 3; i++) await botaoSaida().click(); // toques rápidos: vale o último
+  await ana.waitForTimeout(3200);
+  ok((await botaoSaida().getAttribute("aria-pressed")) === "false" && (await log()).filter((x) => x.startsWith("rota:")).at(-1) === "rota:fone", "3 toques seguidos: botão e som terminam iguais");
+}
 const bts = await ana.locator(".hfl-bts .hfl-bt:visible").evaluateAll((l) => l.map((b) => { const r = b.getBoundingClientRect(); return [r.left, r.right, r.top]; }));
 await ana.waitForTimeout(1200); ok(!/^00:00$/.test((await ana.textContent(".hfl-sit")).trim()), "o cronômetro anda");
 ok(bts.every(([l, r]) => l >= 0 && r <= 390), `botões cabem na tela do celular (${bts.length} botões)`);

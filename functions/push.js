@@ -53,6 +53,11 @@ export function montarAviso(tipo, x) {
       if (!texto) return null;
       return { categoria: "mensagens", titulo: nome, texto, url: `mensagens.html?conversa=${encodeURIComponent(x.conversa)}`, tag: "conv-" + x.conversa };
     }
+    // Reagiram a uma mensagem minha (23/12/2026): antes a reação só aparecia abrindo a conversa.
+    case "reacao": {
+      const t = resumoMensagem(x.mensagem);
+      return { categoria: "mensagens", titulo: nome, texto: corta(`Reagiu com ${x.emoji} à sua mensagem${t ? `: ${t}` : ""}`, 140), url: `mensagens.html?conversa=${encodeURIComponent(x.conversa)}`, tag: "reac-" + x.msgId };
+    }
     case "chamada":
       return { categoria: "chamadas", titulo: x.modo === "video" ? "Chamada de vídeo" : "Ligação de voz", texto: `${nome} está ligando para você`, url: `mensagens.html?conversa=${encodeURIComponent(x.conversa)}`, tag: "chamada-" + x.id, urgente: true, ttl: 45 };
     case "chamada_perdida":
@@ -84,7 +89,7 @@ export function montarAviso(tipo, x) {
 }
 
 // Janela do limite por tipo (ms): estrelas e seguidores juntam; mensagens e ligações sempre avisam.
-export const JANELA = { curtida: 10 * 60000, seguidor: 5 * 60000, comentario: 60000, resposta: 60000, marcacao: 60000, social: 60000 };
+export const JANELA = { curtida: 10 * 60000, seguidor: 5 * 60000, comentario: 60000, resposta: 60000, marcacao: 60000, social: 60000, reacao: 20000 };
 
 // Corpo para o FCM: só "data" (o sw.js do site desenha a notificação). Tudo em texto, como o FCM pede.
 // Campos extras das notificações com foto e ações (20/12/2026): tipo, foto (só https), quem mandou, a conversa, a

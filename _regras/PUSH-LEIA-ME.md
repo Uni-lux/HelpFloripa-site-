@@ -30,7 +30,7 @@ Firebase › ⚙ **Configurações do projeto** › aba **Cloud Messaging** › 
 ```bash
 cd HelpFloripa-site- && git pull
 cd functions && npm ci && cd ..
-npx firebase-tools@latest deploy --only functions:conferirMensagem,functions:pushChamada,functions:pushChamadaPerdida,functions:pushSeguidor,functions:pushEstrelas,functions:pushComentario,functions:pushMarcacao,functions:pushSocial,functions:pushAvisoEquipe,functions:pushSuporte,functions:pushTeste --project helpfloripa-61e0d
+npx firebase-tools@latest deploy --only functions:conferirMensagem,functions:pushChamada,functions:pushChamadaPerdida,functions:pushReacao,functions:pushSeguidor,functions:pushEstrelas,functions:pushComentario,functions:pushMarcacao,functions:pushSocial,functions:pushAvisoEquipe,functions:pushSuporte,functions:pushTeste --project helpfloripa-61e0d
 ```
 (Se ainda não fez a Etapa A, inclua também `functions:montarRankingDiario` — veja `SERVIDOR-LEIA-ME.md`.)
 Pode pedir para ativar a API **Firebase Cloud Messaging**: responda **Y**.

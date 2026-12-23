@@ -6,6 +6,7 @@
 // manda {acao, u, c, m, tk} para a função notifAcao (onRequest). Sem a assinatura certa nada acontece: ninguém consegue
 // responder, curtir ou recusar no lugar de outra pessoa só sabendo os ids.
 // "entregue": o aparelho recebeu a notificação (✓✓ cinza para quem mandou, também com o app fechado).
+// Curtir e responder também contam como lida (como no WhatsApp).
 // Aqui só a CONTA (assinar/conferir/validar); o acesso ao banco fica no index.js.
 // =====================================================
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
@@ -15,6 +16,13 @@ export const MIN_CHAMADA = 3;          // a de uma ligação, 3 minutos (ela toc
 export const MAX_RESPOSTA = 2000;
 export const ACOES = new Set(["entregue", "lida", "curtir", "responder", "recusar"]);
 export const REACAO = "❤️";
+// Quem reagiu AGORA (ou trocou o emoji) na mensagem de outra pessoa: { uid, emoji } ou null (tirou a reação, editou, apagou).
+export function reacaoNova(antes, depois) {
+  if (!depois || depois.apagada) return null;
+  const a = antes?.reacoes || {}, d = depois.reacoes || {};
+  for (const [uid, emoji] of Object.entries(d)) if (uid !== depois.remetenteId && typeof emoji === "string" && emoji && emoji.length <= 16 && a[uid] !== emoji) return { uid, emoji };
+  return null;
+}
 
 export const novaChave = () => randomBytes(32).toString("hex");
 

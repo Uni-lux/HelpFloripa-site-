@@ -444,9 +444,17 @@ S.sino = (() => {
 })();
 
 // "Voltar" entre as abas (o passo de sair do Diário).
+// Um painel das Mensagens que está fechando (segurarAba) ou aberto não troca a aba: o passo dele divide o histórico com a casca e
+// às vezes o "voltar" cai no passo daqui (aparecia o Perfil/Início com o painel ainda aberto por trás). 23/12/2026.
+let segura = 0;
+S.segurarAba = () => { segura = Date.now() + 700; };
 addEventListener("popstate", () => {
-  const k = history.state?.hfAba || primeira;
-  if (k !== atual) ir(k, { historico: false });
+  const k = history.state?.hfAba;
+  if (!k || k === atual) return; // passo sem aba (proteção de saída): fica onde está
+  let ficou = Date.now() < segura;
+  if (!ficou && QUADRO_DE[atual] === "mensagens") { try { ficou = !!quadros.mensagens?.contentWindow.__hfFecharPainelRede?.(); } catch {} }
+  if (ficou) { segura = 0; history.replaceState({ ...history.state, hfAba: atual }, "", `rede.html?aba=${atual}`); return; }
+  ir(k, { historico: false });
 });
 
 // Tema da casca: as barras do celular (status e navegação) e o fundo atrás das abas seguem o tema escolhido. A troca é

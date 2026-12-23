@@ -158,6 +158,8 @@ public class ChamadaNativaPlugin extends Plugin {
         // A tela toca sozinha (não veio pela notificação). Se a notificação dessa ligação já está tocando, ela some e a
         // tela toca no lugar (antes as duas tocavam juntas).
         if (ChamadaActivity.mostrando(id)) { call.resolve(); return; }
+        // "Mensagem" na tela de chamada abriu a conversa: a ligação segue só na notificação, sem a tela voltar por cima.
+        if (Telefonia.silenciada(id)) { call.resolve(); return; }
         // App no fundo (a página continua viva e viu a ligação): o Android não deixa abrir tela daqui. Antes a notificação
         // que tocava era tirada e a tela não abria: a ligação ficava muda e sem como atender. Garante que algo toque.
         if (!MainActivity.naFrente) {

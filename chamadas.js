@@ -444,12 +444,12 @@ function montarEntrada(tela, { video, aoAtender, aoRecusar, aoMensagem, aoSilenc
   };
 }
 
-// Recusar com uma mensagem pronta (vai para a conversa, como nos celulares). Só nas conversas do site.
+// Responder com uma mensagem pronta, sem recusar (vai para a conversa, como nos celulares). Só nas conversas do site.
 const RESPOSTAS = ["Não posso falar agora. Te ligo daqui a pouco.", "Agora não consigo atender. Pode mandar mensagem?", "Estou dirigindo, já te retorno.", "Estou numa reunião, falo com você depois."];
 function escolherResposta(tela) {
   return new Promise((ok) => {
-    const f = el("div", "hfl-msgs"); f.setAttribute("role", "dialog"); f.setAttribute("aria-label", "Recusar com uma mensagem");
-    f.appendChild(el("h3", null, "Recusar com uma mensagem"));
+    const f = el("div", "hfl-msgs"); f.setAttribute("role", "dialog"); f.setAttribute("aria-label", "Responder com uma mensagem");
+    f.appendChild(el("h3", null, "Responder com uma mensagem"));
     const sair = (v) => { f.remove(); ok(v); };
     RESPOSTAS.forEach((r) => { const b = el("button", null, r); b.type = "button"; b.addEventListener("click", () => sair(r)); f.appendChild(b); });
     const c = el("button", "cancelar", "Voltar"); c.type = "button"; c.addEventListener("click", () => sair(null)); f.appendChild(c);
@@ -495,20 +495,30 @@ function campainha(recebendo) {
   // Num quadro que ainda não recebeu toque o navegador cria o som "suspenso": tenta liberar (e de novo a cada toque).
   const liberar = () => { try { if (ctx?.state === "suspended") ctx.resume().catch(() => {}); } catch {} };
   liberar(); addEventListener("pointerdown", liberar, true);
+  // Quem recebe (23/12/2026, relato do dono: "parece o despertador"): os dois bipes agudos viraram uma melodia macia de sinos.
+  const nota = (hz, t, vol, dur) => {
+    [[1, 1], [2, .28], [3, .08]].forEach(([k, v]) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = "sine"; o.frequency.value = hz * k; o.connect(g); g.connect(ctx.destination);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol * v, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + dur / k ** .5);
+      o.start(t); o.stop(t + dur + 0.05);
+    });
+  };
   const tocar = () => {
     liberar();
     // Vibrar só depois de algum toque na página (sem isso o navegador recusa e anota erro no console).
     if (recebendo && navigator.vibrate && navigator.userActivation?.hasBeenActive !== false) navigator.vibrate([400, 200, 400]);
     if (!ctx) return;
     const t0 = ctx.currentTime;
+    if (recebendo) { [[523.25, 0], [659.25, .16], [783.99, .32], [1046.5, .48], [783.99, .8], [880, .96]].forEach(([hz, d]) => nota(hz, t0 + d, .15, .75)); return; }
     [0, 0.45].forEach((d) => {
       const o = ctx.createOscillator(), g = ctx.createGain();
-      o.frequency.value = recebendo ? 660 : 440; o.connect(g); g.connect(ctx.destination);
-      g.gain.setValueAtTime(0.0001, t0 + d); g.gain.exponentialRampToValueAtTime(recebendo ? 0.18 : 0.08, t0 + d + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d + 0.35);
+      o.frequency.value = 440; o.connect(g); g.connect(ctx.destination);
+      g.gain.setValueAtTime(0.0001, t0 + d); g.gain.exponentialRampToValueAtTime(0.08, t0 + d + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d + 0.35);
       o.start(t0 + d); o.stop(t0 + d + 0.4);
     });
   };
-  tocar(); timer = setInterval(tocar, recebendo ? 2200 : 3000);
+  tocar(); timer = setInterval(tocar, recebendo ? 2600 : 3000);
   // Devolve a promessa do fechamento: quem atende espera o som da campainha soltar o alto-falante ANTES de pedir o
   // microfone (no Android, o som da campainha ainda aberto deixava a voz de quem ligou mais baixa para quem atende).
   let fechou = null;
@@ -665,11 +675,27 @@ function saidaDoSom(ctx, camLigada) {
     if (ligar === proxLigada) return; proxLigada = ligar;
     Promise.resolve(au.proximidade?.({ ligar })).catch(() => {});
   };
-  const receber = (e) => { if (!iniciado || atual !== ctx || !e || !Array.isArray(e.disponiveis)) return; est = { rota: e.rota, disponiveis: e.disponiveis }; pintar(); };
+  // O botão mostra a escolha da pessoa na hora. O Android leva até uns 2 s para assentar a saída e, nesse meio tempo, avisa a
+  // de antes: o botão ligava e desligava sozinho (23/12/2026, relato do dono). Nesses segundos vale a escolha dela.
+  let escolha = null, escolhaAte = 0;
+  const receber = (e) => {
+    if (!iniciado || atual !== ctx || !e || !Array.isArray(e.disponiveis)) return;
+    const vale = escolha && Date.now() < escolhaAte && e.disponiveis.some((d) => d.id === escolha);
+    est = { rota: vale ? escolha : e.rota, disponiveis: e.disponiveis }; pintar();
+  };
   const ir = async (rota) => {
-    if (ocupadoRota || rota === est.rota) return; ocupadoRota = true;
-    try { receber(await au.rota({ rota })); }
-    catch { tela.situacao.dataset.aviso = "Não foi possível trocar a saída do som"; setTimeout(() => delete tela.situacao.dataset.aviso, 2500); }
+    if (rota === est.rota) return;
+    escolha = rota; escolhaAte = Date.now() + 2500; est = { ...est, rota }; pintar();
+    if (ocupadoRota) return; // a troca em andamento termina e aplica esta escolha em seguida
+    ocupadoRota = true;
+    try {
+      let pedida;
+      do { pedida = escolha; receber(await au.rota({ rota: pedida })); } while (pedida !== escolha && atual === ctx);
+      // Assentou: confere a saída de verdade (se o celular não trocou, o botão mostra).
+      setTimeout(() => { if (atual === ctx && Date.now() >= escolhaAte) Promise.resolve(au.estado?.()).then(receber).catch(() => {}); }, 2700);
+    }
+    catch {
+      escolha = null; Promise.resolve(au.estado?.()).then(receber).catch(() => {}); tela.situacao.dataset.aviso = "Não foi possível trocar a saída do som"; setTimeout(() => delete tela.situacao.dataset.aviso, 2500); }
     finally { ocupadoRota = false; }
   };
   const abrir = () => {
@@ -1352,7 +1378,17 @@ export async function atenderPorId(id) {
   receber(id, d, TOCANDO_MS);
   return "ok";
 }
+// "Mensagem" na tela de chamada do app (ChamadaActivity): a conversa abre e a ligação continua só na notificação, sem som.
+// Esta página não volta a tocar nem abre a tela de chamada por cima da conversa.
+function soNaNotificacao(id) {
+  try {
+    const q = new URLSearchParams(location.search), v = q.get("silenciar");
+    if (v) { sessionStorage.setItem("hf-lig-silenciada", v); q.delete("silenciar"); history.replaceState(history.state, "", location.pathname + (q.toString() ? "?" + q : "") + location.hash); }
+    return sessionStorage.getItem("hf-lig-silenciada") === id;
+  } catch { return false; }
+}
 async function receber(id, d, restante = TOCANDO_MS) {
+  if (!atenderPedido(id) && soNaNotificacao(id)) return;
   const eu = auth()?.currentUser?.uid;
   const ref = doc(db(), "chamadas", id);
   if (ocupado()) {
@@ -1471,12 +1507,12 @@ async function receber(id, d, restante = TOCANDO_MS) {
       ctx.pararCampainha?.();
       const texto = await escolherResposta(ctx.tela);
       if (!texto || fim || atendendo) return;
-      entrada.travar(); ctx.tela.situacao.textContent = "Recusando…";
+      // A ligação NÃO é recusada (23/12/2026, pedido do dono): fica tocando sem som, e a pessoa ainda pode atender ou recusar.
+      ctx.tela.situacao.textContent = "Enviando a mensagem…";
       const enviada = await Promise.race([mandarResposta(d.conv, eu, texto).then(() => true), new Promise((ok) => setTimeout(() => ok(null), 4000))])
         .catch((e) => { console.warn("[Chamada] resposta rápida", e?.code || e?.message || e); return false; });
-      if (fim) return;
-      ctx.tela.situacao.textContent = enviada === false ? "Recusada · não deu para mandar a mensagem" : "Recusada · mensagem enviada";
-      setTimeout(() => encerrar("recusada"), enviada === false ? 1800 : 900);
+      if (fim || atendendo) return;
+      ctx.tela.situacao.textContent = enviada === false ? "Não deu para mandar a mensagem" : "Mensagem enviada · ainda dá para atender";
     }
   });
   // Atendeu pela notificação do celular (app com a tela bloqueada ou em outro app): a página abre com ?atender=ID e a

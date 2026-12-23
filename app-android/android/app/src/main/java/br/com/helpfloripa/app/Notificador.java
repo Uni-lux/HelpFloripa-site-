@@ -46,12 +46,32 @@ import org.json.JSONObject;
  */
 public final class Notificador {
     static final String SITE = "https://helpfloripa.com.br/";
-    static final String CANAL_MSG = "hf_mensagens", CANAL_LIG = "hf_ligacoes", CANAL_GERAL = "hf_avisos";
+    static final String CANAL_MSG = "hf_mensagens", CANAL_LIG = "hf_ligacoes", CANAL_LIG_HF = "hf_ligacoes_hf", CANAL_GERAL = "hf_avisos";
     static final String GRUPO_MSG = "hf_conversas";
     static final int CIANO = 0xFF00ADEE;
     private static final String PREFS = "hf_notif";
 
     private Notificador() {}
+
+    /**
+     * Canal das ligações. O som de um canal não muda depois de criado: onde o toque do celular não toca de verdade (Toque.java)
+     * vale um canal com o toque do Help Floripa. Se a pessoa já escolheu um som neste canal, fica o dela.
+     */
+    static String canalLigacao(Context ctx) {
+        try {
+            NotificationManager nm = ctx.getSystemService(NotificationManager.class);
+            NotificationChannel c = nm.getNotificationChannel(CANAL_LIG);
+            if (c != null && !RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE).equals(c.getSound())) return CANAL_LIG;
+        } catch (Exception ignored) {}
+        return Toque.doCelular(ctx) != null ? CANAL_LIG : CANAL_LIG_HF;
+    }
+    /** As ligações têm som neste celular? (a pessoa pode ter deixado mudo nos ajustes: respeita) */
+    static boolean canalComSom(Context ctx) {
+        try {
+            NotificationChannel c = ctx.getSystemService(NotificationManager.class).getNotificationChannel(canalLigacao(ctx));
+            return c != null && c.getImportance() >= NotificationManager.IMPORTANCE_DEFAULT && c.getSound() != null;
+        } catch (Exception e) { return false; }
+    }
 
     static void criarCanais(Context ctx) {
         if (pastaFotos == null) pastaFotos = new java.io.File(ctx.getCacheDir(), "fotos-notif");
@@ -67,11 +87,12 @@ public final class Notificador {
         msg.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION),
             new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_COMMUNICATION_INSTANT)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
-        NotificationChannel lig = new NotificationChannel(CANAL_LIG, "Ligações", NotificationManager.IMPORTANCE_HIGH);
+        String idLig = canalLigacao(ctx);
+        NotificationChannel lig = new NotificationChannel(idLig, "Ligações", NotificationManager.IMPORTANCE_HIGH);
         lig.setDescription("Ligação de voz e vídeo tocando");
         lig.enableVibration(true);
         lig.setVibrationPattern(new long[]{0, 900, 600, 900, 600, 900});
-        lig.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE),
+        lig.setSound(CANAL_LIG_HF.equals(idLig) ? Toque.nosso(ctx) : RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE),
             new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
         lig.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
@@ -80,6 +101,7 @@ public final class Notificador {
         geral.setDescription("Seguidores, publicações, social, suporte e avisos da equipe");
         nm.createNotificationChannel(msg);
         nm.createNotificationChannel(lig);
+        nm.deleteNotificationChannel(CANAL_LIG_HF.equals(idLig) ? CANAL_LIG : CANAL_LIG_HF); // só um "Ligações" nos ajustes
         nm.createNotificationChannel(geral);
     }
 
@@ -402,7 +424,7 @@ public final class Notificador {
         PendingIntent tela = PendingIntent.getActivity(ctx, cod + 2, ChamadaActivity.intent(ctx, d),
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         PendingIntent recusar = acao(ctx, "recusar", d, cod + 3, false);
-        NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CANAL_LIG)
+        NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, canalLigacao(ctx))
             .setSmallIcon(R.drawable.ic_stat_hf)
             .setColor(CIANO)
             .setLargeIcon(bmp)
@@ -419,10 +441,26 @@ public final class Notificador {
             .addPerson(quem)
             .setStyle(NotificationCompat.CallStyle.forIncomingCall(quem, recusar, atender).setIsVideo(video));
         if ("1".equals(d.get("_atualizar"))) b.setOnlyAlertOnce(true); // só trocou a foto: não recomeça o toque
-        if ("1".equals(d.get("_silenciar"))) b.setSilent(true);
+        // Silenciada uma vez, continua silenciada (a foto que chega depois redesenhava a notificação com o toque de volta).
+        boolean muda = "1".equals(d.get("_silenciar")) || Telefonia.silenciada(id);
+        if (muda) b.setSilent(true);
         Notification n = b.build();
-        if (!"1".equals(d.get("_silenciar"))) n.flags |= Notification.FLAG_INSISTENT; // o toque repete até atender, recusar ou a ligação parar
+        if (!muda) n.flags |= Notification.FLAG_INSISTENT; // o toque repete até atender, recusar ou a ligação parar
         mostrar(ctx, tag, n);
+        if ("1".equals(d.get("_atualizar"))) return;
+        Toque.acenderTela(ctx);
+        Toque.garantir(ctx, id);
+    }
+
+    /** "Mensagem" ou silenciar: a ligação continua na notificação, sem som, para ainda atender ou recusar. */
+    static void silenciarChamada(Context ctx, Map<String, String> d) {
+        Map<String, String> s = new HashMap<>(d);
+        s.remove("tocar"); s.remove("atenderJa");
+        if (s.get("u") == null || s.get("u").isEmpty()) s.put("u", LigacaoNativa.uid(ctx));
+        s.put("_atualizar", "1"); s.put("_silenciar", "1"); s.put("_semFoto", "1");
+        Telefonia.silenciar(d.get("chamada"));
+        HFNotifPlugin.pararToque();
+        try { chamada(ctx, s); } catch (Exception ignored) {}
     }
 
     /** A notificação com esta marca ainda está na tela (não recoloca uma ligação que já acabou). */
@@ -468,13 +506,16 @@ public final class Notificador {
     // ---------- outros avisos ----------
     static void aviso(Context ctx, Map<String, String> d) {
         criarCanais(ctx);
+        boolean reacao = "reacao".equals(d.get("tipo")); // reagiram a uma mensagem minha: canal das mensagens
         String tag = valor(d.get("tag"), "hf-" + System.currentTimeMillis());
         String titulo = valor(d.get("titulo"), "Help Floripa");
-        NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CANAL_GERAL)
+        String texto = d.get("texto");
+        if (reacao && !ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("mostrar_texto", true)) texto = "Reagiu à sua mensagem";
+        NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, reacao ? CANAL_MSG : CANAL_GERAL)
             .setSmallIcon(R.drawable.ic_stat_hf).setColor(CIANO)
             .setContentTitle(titulo)
-            .setContentText(d.get("texto"))
-            .setStyle(new NotificationCompat.BigTextStyle().bigText(d.get("texto")))
+            .setContentText(texto)
+            .setStyle(new NotificationCompat.BigTextStyle().bigText(texto))
             .setAutoCancel(true)
             .setContentIntent(abrir(ctx, d.get("url"), id(tag), null));
         if (d.get("de") != null) b.setLargeIcon(foto(d.get("foto"), titulo));
@@ -488,6 +529,7 @@ public final class Notificador {
     static void tirar(Context ctx, String tag) {
         if (tag == null) return;
         NotificationManagerCompat.from(ctx).cancel(tag, id(tag));
+        if (tag.startsWith("chamada-") && Toque.daNotificacao) HFNotifPlugin.pararToque();
         if (tag.startsWith("conv-")) { esquecer(ctx, tag.substring(5)); resumoDoGrupo(ctx); }
     }
 
