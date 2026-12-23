@@ -173,7 +173,8 @@ export function guardarSaida() {
   const armar = () => {
     if (history.state?.hfGuarda) return;
     history.replaceState({ ...(history.state || {}), hfBase: true }, "", location.href);
-    history.pushState({ hfGuarda: true }, "", location.href);
+    // cfgPag: a página das Configurações em que a pessoa está (sem isso, o voltar de uma janela caía no menu).
+    history.pushState({ hfGuarda: true, ...(history.state?.cfgPag ? { cfgPag: history.state.cfgPag } : {}) }, "", location.href);
   };
   // Com uma janela aberta por cima (voltar.js), espera ela fechar para marcar a página.
   // Também espera a tela da publicação (Explorar/link) e os Reels, que têm o próprio passo no histórico.

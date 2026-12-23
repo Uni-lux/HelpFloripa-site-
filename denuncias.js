@@ -6,7 +6,7 @@
 // =====================================================
 
 import { gravarNaRede } from "./gravar-rede.js?v=1";
-import { avisoHF } from "./confirmar.js?v=20";
+import { avisoHF } from "./confirmar.js?v=21";
 export const MOTIVOS_DENUNCIA = [
   ["golpe", "Golpe ou fraude", "Pediu pagamento adiantado, cobrou e sumiu, link suspeito"],
   ["falso", "Perfil falso", "Se passa por outra pessoa ou empresa"],
