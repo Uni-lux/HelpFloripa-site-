@@ -254,14 +254,14 @@ allow create: if A71();
 allow read: if g();
 function A72() {
 let nL = Nq();
-return a6()
+return a7()
 && q().hasOnly(['status', 'notas', 'atualizadoEm', 'responsavel', 'responsavelNome', 'assumidoEm'])
 && nL.status in ['novo', 'em_conversa', 'proposta', 'fechado', 'recusado']
 && (!q().hasAny(['responsavelNome', 'assumidoEm']) || aN())
 && f(nL.get('notas', ''), 3000);
 }
 allow update: if A72();
-allow delete: if a6();
+allow delete: if a7();
 }
 match /equipe_presenca/{i} {
 allow read: if g();
@@ -280,7 +280,7 @@ return g()
 allow create, update: if A73();
 allow delete: if g() && Uq() == i;
 }
-function aW(cL) {
+function aX(cL) {
 let uL = Uq();
 let a = Nq();
 return a.keys().hasOnly(['autorId', 'nome', 'texto', 'em', 'mencoes', 'tipoArquivo', 'anexo', 'nomeArquivo', 'tamanho', 'miniatura', 'duracao', 'resposta', 'reacoes'])
@@ -310,16 +310,16 @@ return a.keys().hasOnly(['autorId', 'nome', 'texto', 'em', 'mencoes', 'tipoArqui
 && (!('duracao' in a) || (a.duracao is int && a.duracao >= 0 && a.duracao <= 600))
 && (!('miniatura' in a) || (a.miniatura is string && a.miniatura.size() <= 30000 && a.miniatura.matches('^data:image/jpeg;base64,.*')));
 }
-function aX() {
+function aY() {
 let a = Nq();
 let h = Rq();
-let aY = Uq();
+let aZ = Uq();
 return a.diff(h).affectedKeys().hasOnly(['reacoes'])
 && a.get('reacoes', {}) is map
-&& a.get('reacoes', {}).diff(h.get('reacoes', {})).affectedKeys().hasOnly([aY])
-&& (!(aY in a.get('reacoes', {})) || a.reacoes[aY] in ['👍', '❤️', '😂', '😮', '😢', '🙏']);
+&& a.get('reacoes', {}).diff(h.get('reacoes', {})).affectedKeys().hasOnly([aZ])
+&& (!(aZ in a.get('reacoes', {})) || a.reacoes[aZ] in ['👍', '❤️', '😂', '😮', '😢', '🙏']);
 }
-function aZ() {
+function a0() {
 let tL = Tq();
 let a = Nq();
 let h = Rq();
@@ -339,7 +339,7 @@ return h.autorId == Uq()
 && a.edicoes[h.get('edicoes', []).size()].texto == h.get('texto', '')
 && a.edicoes[h.get('edicoes', []).size()].em == h.get('editadaEm', h.em);
 }
-function a0(c) {
+function a1(c) {
 let uL = Uq();
 let tL = Tq();
 let a = Nq();
@@ -355,9 +355,9 @@ return h.autorId == uL
 }
 match /equipe_chat/{c} {
 allow read: if g();
-allow create: if g() && aW('equipe');
-allow update: if g() && aX();
-allow update: if g() && (aZ() || a0(c));
+allow create: if g() && aX('equipe');
+allow update: if g() && aY();
+allow update: if g() && (a0() || a1(c));
 allow delete: if false;
 }
 function bA(ac) {
@@ -380,9 +380,9 @@ allow create, update: if A74();
 allow delete: if false;
 match /mensagens/{c} {
 allow read: if g();
-allow create: if g() && bA(ac) && aW('canal-' + ac);
-allow update: if g() && aX();
-allow update: if g() && (aZ() || a0(c));
+allow create: if g() && bA(ac) && aX('canal-' + ac);
+allow update: if g() && aY();
+allow update: if g() && (a0() || a1(c));
 allow delete: if false;
 }
 }

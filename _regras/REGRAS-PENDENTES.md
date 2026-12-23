@@ -19,7 +19,7 @@ arquivos dependem também das funções `arquivos`, `conferirArquivoEnviado`, `s
 - [ ] 6. Caixa de perguntas
 - [ ] 7. Item escondido pela equipe
 - [ ] 8. Diário: data e nome da publicação
-- [ ] 9. Lista "perto de você" do Help pelo servidor (pedido dele em 22/12/2026)
+- [x] 9. Lista "perto de você" do Help pelo servidor (pedido dele em 22/12/2026)
 
 Os detalhes de cada um não ficam aqui antes de corrigidos: este repositório é público.
 

@@ -1,6 +1,11 @@
 # Regras do Firestore — publicação
 
-> **Para publicar (22/12/2026, varredura das regras, itens 2 e 3: Help e pets, limite diário; e os arquivos no chat e nas Notas, #362).** Regras + 8 funções (as 2
+> **Para publicar (23/12/2026, lista do Help "perto de você" pelo servidor; 9 partes, 1345 testes).** Regras + 1 função, sem índice novo.
+> No Cloud Shell, depois de mesclar o PR (nesta ordem, num comando só):
+> 1. `cd ~/hf && git fetch origin && git reset --hard origin/main && cd functions && npm install && cd ..`
+> 2. `FUNCTIONS_DISCOVERY_TIMEOUT=120 npx firebase-tools@latest deploy --only functions:help,firestore:rules --project helpfloripa-61e0d`
+
+> **Funções publicadas em 23/12/2026, segundo o dono (era: para publicar, 22/12/2026, varredura das regras, itens 2 e 3: Help e pets, limite diário; e os arquivos no chat e nas Notas, #362).** Regras + 8 funções (as 2
 > últimas são as do PR das ligações, toque e reações, de 23/12/2026), sem índice novo. No Cloud Shell, depois de mesclar o PR:
 > 1. `cd ~/hf && git fetch origin && git reset --hard origin/main && cd functions && npm install && cd ..`
 > 2. `FUNCTIONS_DISCOVERY_TIMEOUT=120 npx firebase-tools@latest deploy --only functions:help,functions:horaCerta,functions:arquivos,functions:conferirArquivoEnviado,functions:suporte,functions:planos,functions:notifAcao,functions:pushReacao,firestore:rules --project helpfloripa-61e0d`

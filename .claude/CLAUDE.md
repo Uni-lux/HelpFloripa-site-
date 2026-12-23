@@ -4515,6 +4515,11 @@ chat da equipe).
   Publicação não terminada = o "+" vai direto ao formulário. Câmera com temporizador 3/10 s; no Flash fotografa em 9:16. **O editor do Flash (figurinhas, texto,
   filtros) e o formulário de publicar continuam os do site, de propósito:** refazer em Java daria dois modelos. Com o app, a câmera de dentro do criador também
   é a nativa (os filtros entram depois da foto). Testes `t-como-chegar`, `t-criar-nativo`, `CriarTest.java` e, num Android, `CriarNoAparelhoTest.java`.
+- **Lista do Help "perto de você" pelo servidor (23/12/2026, PR depois do #365, MUDA 1 REGRA e a função `help` — não publicadas; 9 partes, 1345 testes):** ação
+  **`perto`** {lat, lng, raio 2|5|10|25} (functions/help.js): confere e-mail, suspensão e bloqueio nos 2 sentidos e devolve só {id, tipo, texto, 1º nome, situação, km, em} (sem uid nem o ponto
+  exato; o pedido aberto continua pelo `get` da regra). Limites: 40 regiões por dia (`servidor_limites.helpCel`) e 30 por minuto (na memória de cada cópia). Raio de 25 km agora pega também a célula de
+  cima/baixo (faltavam pedidos a mais de ~19 km ao norte/sul). Site: `sos-perto.js` `sosPerto(pos, raio)`, relê a cada 20 s com a tela à mostra; a faixa do Mural usa (guardado 3 min na aba). A leitura direta por
+  região vale só até 06/01/2027 (`ritmoAntigoVale`), também como reserva se o servidor cair. Teste `t-help-perto.mjs` (servidor | tela). **Próximo da varredura: item 4 (ligações).**
 - **ONDE PARAMOS (23/12/2026, leia primeiro):** PRs até o #364 mesclados (as 4 funções dos arquivos respondem no ar;regras dos #358 e #359 publicadas em 22/12; faltam as dos arquivos (#362) e do #360, publicar tudo junto: `_regras/LEIA-ME.md`). O APK da
   15ª varredura (a ponte site–app) e o do "Compartilhar" ainda não têm resultado de teste no celular. **Itens nativos combinados: todos programados.** Ideias ainda não
   combinadas: links do site abrindo no app, digital/rosto, widget, iPhone. **Depende dele:** segredos do TURN (`TURN_LIGADO`), registrar o app

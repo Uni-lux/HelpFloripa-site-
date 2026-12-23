@@ -3209,13 +3209,14 @@ service cloud.firestore {
       function d() { return request.resource.data; }
       // Quem está perto só lê enquanto o pedido está aberto (depois de resolvido, o lugar e o nome não ficam expostos).
       // "Perto" pede e-mail confirmado e conta sem suspensão (22/12/2026: conta banida via o nome e o lugar de quem pede
-      // ajuda), e quem a pessoa bloqueou não abre o pedido. A lista por região não consegue conferir bloqueio: o site esconde.
+      // ajuda), e quem a pessoa bloqueou não abre o pedido. A LISTA de quem está perto vem do servidor (função "help", ação
+      // "perto", 23/12/2026); ler direto por região vale só para as versões antigas do site, até a mesma data do limite diário.
       function daRede() {
         return resource.data.uid == request.auth.uid || resource.data.ajudanteId == request.auth.uid || request.auth.uid in resource.data.avisados;
       }
       function perto() { return resource.data.publico == true && resource.data.status in ['aberto', 'atendido'] && emailOk(); }
       allow get: if logado() && (daRede() || (perto() && !bloqueioEntre(request.auth.uid, resource.data.uid)) || podeModerar());
-      allow list: if logado() && (daRede() || perto() || podeModerar());
+      allow list: if logado() && (daRede() || (ritmoAntigoVale() && perto()) || podeModerar());
       allow update: if logado() && resource.data.uid == request.auth.uid && resource.data.status in ['aberto', 'atendido']
                     && mudou().hasOnly(['lat', 'lng', 'precisao', 'geo4', 'atualizadoEm']) && pontoAlertaOk(d())
                     && d().precisao is number && d().atualizadoEm == request.time;
