@@ -32,7 +32,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png?v=3" />
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=3" />
   <link rel="stylesheet" href="vitrine.css?v=46" />
-  <link rel="stylesheet" href="rede.css?v=136" />
+  <link rel="stylesheet" href="rede.css?v=138" />
   <title>Meu Perfil | Help Floripa</title>
   <script>
     // Tema compartilhado com a página de mensagens; aplicado antes de desenhar.
@@ -118,73 +118,6 @@
 
 
 
-  <div class="folha cheia" id="folhaEditar" role="dialog" aria-modal="true" aria-labelledby="tEditar">
-    <div class="folha-caixa">
-      <div class="folha-topo"><h2 id="tEditar">Editar perfil</h2><button type="button" class="icone-btn" data-fechar aria-label="Fechar"><svg class="i"><use href="#i-fechar"/></svg></button></div>
-      <div class="folha-corpo pad">
-        <div class="ed-capa" id="edCapa">
-          <button type="button" class="pf-editar-capa" id="edTrocarCapa"><svg class="i xs"><use href="#i-camera"/></svg>Alterar capa</button>
-        </div>
-        <div class="ed-foto">
-          <div class="avatar" id="edAvatar"></div>
-          <div class="acoes">
-            <button type="button" class="btn sec mini" id="edTrocarFoto"><svg class="i xs"><use href="#i-camera"/></svg>Alterar foto</button>
-            <button type="button" class="btn sec mini" id="edRemoverFoto">Remover</button>
-          </div>
-        </div>
-        <input type="file" id="edArquivoFoto" accept="image/*" hidden />
-        <input type="file" id="edCameraFoto" accept="image/*" capture="user" hidden />
-        <input type="file" id="edArquivoCapa" accept="image/*" hidden />
-
-        <div class="campo"><label for="edNome">Nome completo</label><input id="edNome" maxlength="50" autocomplete="name" placeholder="Nome e sobrenome" /></div>
-        <div class="campo">
-          <label for="edUsuario">Nome de usuário</label>
-          <div class="prefixo"><span>@</span><input id="edUsuario" maxlength="20" autocomplete="off" autocapitalize="off" spellcheck="false" /></div>
-          <div class="ajuda"><span id="edUsuarioStatus">3 a 20 caracteres: letras minúsculas, números, ponto e _</span></div>
-        </div>
-        <div class="campo">
-          <label for="edBio">Bio</label>
-          <textarea id="edBio" maxlength="280" placeholder="Conte o que você faz, seus serviços e onde atende"></textarea>
-          <div class="ajuda"><span>Aparece no seu perfil público</span><span id="edBioCont">0/280</span></div>
-        </div>
-        <div class="ed-dupla">
-          <div class="campo">
-            <label for="edPronomes">Pronomes <small>(opcional)</small></label>
-            <select id="edPronomes">
-              <option value="">Não mostrar</option><option>ele/dele</option><option>ela/dela</option><option>elu/delu</option><option>ele/ela</option><option value="outro">Outro…</option>
-            </select>
-            <input id="edPronomesOutro" maxlength="24" placeholder="Escreva os seus pronomes" hidden />
-          </div>
-          <div class="campo">
-            <label for="edProfissao">Profissão ou ramo <small>(opcional)</small></label>
-            <input id="edProfissao" maxlength="40" list="edProfissoes" autocomplete="off" placeholder="Ex.: Engenheiro, Artista, CEO" />
-            <datalist id="edProfissoes"><option value="Artista"></option><option value="Advogado(a)"></option><option value="Arquiteto(a)"></option><option value="Atleta"></option><option value="Autônomo(a)"></option><option value="CEO"></option><option value="Criador(a) de conteúdo"></option><option value="Designer"></option><option value="Desenvolvedor(a)"></option><option value="Empreendedor(a)"></option><option value="Engenheiro(a)"></option><option value="Estudante"></option><option value="Fotógrafo(a)"></option><option value="Influenciador(a) digital"></option><option value="Médico(a)"></option><option value="Músico(a)"></option><option value="Professor(a)"></option><option value="Vendedor(a)"></option></datalist>
-          </div>
-        </div>
-        <div class="campo ed-campo-in">
-          <span class="ed-rot">LinkedIn <small>(opcional)</small></span>
-          <div id="edLinkedin" class="ed-linkedin"></div>
-          <div class="ajuda"><span>Aparece junto da profissão: tocar nela abre o seu perfil do LinkedIn</span></div>
-        </div>
-        <div id="edLocal"></div>
-        <div class="campo">
-          <label for="edTelefone">Telefone</label>
-          <input id="edTelefone" type="tel" inputmode="tel" maxlength="15" autocomplete="tel" placeholder="(48) 99999-9999" />
-          <div class="ajuda"><span>Privado: só você e a equipe do Help Floripa veem. Serve para a equipe falar com você sobre a sua conta (segurança e suporte) e ajuda a barrar contas falsas. Para mostrar no perfil, use o WhatsApp em “Redes e contatos”.</span></div>
-        </div>
-        <div class="campo"><label for="edEmail">E-mail</label><input id="edEmail" disabled /></div>
-        <div class="ed-links" id="edLinks">
-          <h3 class="ed-sec">Redes e contatos</h3>
-          <p class="ed-sec-sub">Aparecem como ícones embaixo da bio. Em cada uma, escolha quem vê: Todos, Seguidores ou Amigos (vocês se seguem). Em branco, não aparece.</p>
-          <div id="edLinksLista" class="ed-redes"></div>
-        </div>
-      </div>
-      <div class="folha-rodape">
-        <button type="button" class="btn sec" data-fechar>Cancelar</button>
-        <button type="button" class="btn pri" id="edSalvar">Salvar alterações</button>
-      </div>
-    </div>
-  </div>
 
 
 
@@ -273,6 +206,6 @@
     </div>
   </div>
 
-  <script type="module" src="usuarios-app.js?v=157"></script>
+  <script type="module" src="usuarios-app.js?v=159"></script>
 </body>
 </html>

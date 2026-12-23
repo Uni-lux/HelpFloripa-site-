@@ -10,8 +10,8 @@ await db.doc(`planos/${U.bruno}`).set({ plano: "plus", meses: 1, ate: Timestamp.
 const B = await navegador({ mobile: true, camera: true });
 const p = await entrar(B.ctx, "bruno", "configuracoes.html");
 await p.evaluate(() => localStorage.setItem("hf-chat-config", JSON.stringify({ tema: "escuro" }))); await p.reload();
-await p.waitForSelector("#cfgFlash", { timeout: 30000 }); await p.waitForTimeout(1200);
-await p.locator("#cfgFlash").click();
+await p.waitForSelector("[data-ir=publicacoes]", { timeout: 30000 }); await p.waitForTimeout(1200);
+await p.click("[data-ir=publicacoes]"); await p.locator("#cfgFlash").click();
 await p.waitForSelector("#listaCorpo .cfg2-card", { timeout: 10000 }); await p.waitForTimeout(1500);
 const tits = await p.locator("#listaCorpo .cfg2-card h3").allTextContents();
 ok(tits.join("|") === "Seus flashes agora|Quem vê os seus flashes|Onde publicar por padrão|Criar flash|Respostas e reações|Câmera e vídeo|Arquivo e destaques|Menções e negócios", "cartões das configurações → " + tits.join(" / "));

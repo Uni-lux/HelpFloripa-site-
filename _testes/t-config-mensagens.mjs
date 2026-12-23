@@ -125,8 +125,8 @@ if (P.includes("3")) for (const [nome, op, tema] of [["celular-escuro", { mobile
     ok(!(await pag(p)).aberto && await p.evaluate(() => document.querySelector('.pill[data-filtro="arquivadas"]').matches(".on, .ativo, [aria-pressed=true], [aria-selected=true], .ativa")), "Arquivadas: fecha e mostra as arquivadas");
   }
   if (nome === "celular-claro") {
-    await p.locator('[data-cfg-pag="notificacoes"]').click(); await p.locator("#painelConfig a", { hasText: "Escolher o que avisa" }).click();
-    ok(await esperar(() => p.locator("#folhaPush.aberta #pushCats input").first().count()), "“Escolher o que avisa” abre a lista de avisos direto");
+    await p.locator('[data-cfg-pag="notificacoes"]').click(); await p.locator('#painelConfig [data-conta="avisos"]').click();
+    ok(await esperar(async () => { const q = p.frames().find((x) => /configuracoes/.test(x.url())); return !!q && await q.locator("#folhaPush.aberta #pushCats input").first().count(); }, 15000), "“Escolher o que avisa” abre a lista de avisos direto");
   }
   if (nome === "computador") { await p.locator('[data-cfg-pag="quem"]').click(); await p.keyboard.press("Escape"); await p.waitForTimeout(300); const a = await pag(p); await p.keyboard.press("Escape"); await p.waitForTimeout(300); ok(a.menu && a.aberto && !(await pag(p)).aberto, "Esc volta uma página de cada vez"); }
   await B.browser.close();

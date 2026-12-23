@@ -82,7 +82,7 @@ await p.goto(BASE + "social.html#duoModos"); await p.waitForSelector("#dmGrade .
 await p.locator("#dmGrade .dm-op[data-estilo=gaveta]").tap(); await p.waitForTimeout(1500);
 ok((await db.doc(`usuarios/${ids.ana}`).get()).data().duoCapa === "gaveta", "voltar para a gaveta: toque ligado de novo");
 // Configurações
-await p.goto(BASE + "configuracoes.html"); await p.waitForTimeout(3000);
+await p.goto(BASE + "configuracoes.html#privacidade"); await p.waitForTimeout(3000);
 ok(await p.locator("#cfgDuoCapa button").count() === 4 && await p.locator("#cfgDuoCapa button.on[data-valor=gaveta]").count() === 1 && await p.locator("#cfgDuoClique").isChecked(), "Configurações: os 4 modelos e o toque");
 // #hashtags num símbolo só
 await p.goto(BASE + "feed.html"); await p.waitForSelector(".hf-tags-btn", { timeout: 25000 }).catch(() => {}); await p.waitForTimeout(4000);

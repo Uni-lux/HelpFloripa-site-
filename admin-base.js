@@ -3,7 +3,7 @@
 // Estado (D), utilitários, janelas, ações de moderação (todas registradas
 // em admin_log) e a ficha completa do usuário.
 // =====================================================
-import { confirmarHF, avisoHF } from "./confirmar.js?v=19";
+import { confirmarHF, avisoHF } from "./confirmar.js?v=21";
 import { completarGuardados } from "./guardar.js?v=1";
 import { chamarFuncao } from "./funcoes.js?v=9";
 // Moderação pelo servidor (função "moderacao"): confere o papel, faz a mudança e grava o registro de ações.

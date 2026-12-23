@@ -365,7 +365,7 @@
           <span class="cam"><svg class="i s"><use href="#i-camera"/></svg></span>
         </button>
         <div class="tx"><strong id="cfgNome">Você</strong><small id="cfgNick"></small>
-          <span class="cfg-perfil-acoes"><button type="button" class="btn-sec" id="cfgFotoBt">Trocar foto</button><a class="btn-sec" href="usuarios.html?acao=editar&volta=1">Editar perfil</a></span>
+          <span class="cfg-perfil-acoes"><button type="button" class="btn-sec" id="cfgFotoBt">Trocar foto</button><button type="button" class="btn-sec" data-conta="editar">Editar perfil</button></span>
         </div>
         <input type="file" id="cfgArquivoFoto" accept="image/*" hidden />
         <input type="file" id="cfgCameraFoto" accept="image/*" capture="user" hidden />
@@ -432,11 +432,11 @@
         </div>
         <h3>Conta e ajuda</h3>
         <div class="cfg-grupo">
-          <a class="cfg-ir" href="configuracoes.html">
+          <button type="button" class="cfg-ir" data-conta="">
             <span class="ic"><svg class="i"><use href="#i-config"/></svg></span>
-            <span class="txt"><b>Configurações da conta</b><small>Senha, e-mail e privacidade do site</small></span>
+            <span class="txt"><b>Configurações da conta</b><small>Endereço, senha, e-mail e privacidade</small></span>
             <svg class="i s seta" aria-hidden="true"><use href="#i-voltar"/></svg>
-          </a>
+          </button>
           <button type="button" class="cfg-ir" data-cfg-pag="dicas">
             <span class="ic"><svg class="i"><use href="#i-alerta"/></svg></span>
             <span class="txt"><b>Dicas de segurança</b><small>Como não cair em golpe nas conversas</small></span>
@@ -490,10 +490,10 @@
           <span class="txt">Janelinha da chamada de vídeo<small id="cfgJanelinhaTx">O vídeo continua por cima dos outros apps.</small></span>
           <svg class="i s seta" aria-hidden="true"><use href="#i-voltar"/></svg>
         </button>
-        <a class="cfg-linha cfg-link" href="configuracoes.html#notificacoes">
+        <button type="button" class="cfg-linha cfg-link" data-conta="avisos">
           <span class="txt">Escolher o que avisa<small>Mensagens, ligações, seguidores e outros avisos.</small></span>
           <svg class="i s seta" aria-hidden="true"><use href="#i-voltar"/></svg>
-        </a>
+        </button>
       </div>
       <div class="cfg-secao cfg-pag" data-pag="quem" id="cfgQuemManda" hidden>
         <p class="cfg-nota">Pessoal: as mensagens para você. Quem não puder mandar direto envia uma <b>solicitação</b>, que você aceita ou recusa (a pessoa não sabe que você viu até aceitar). Conversas que já existem continuam como estão.</p>
@@ -633,6 +633,10 @@
     </div>
     <iframe id="quadroSuporte" title="Ajuda e suporte"></iframe>
   </section>
+  <!-- Conta aqui mesmo (23/12/2026): editar perfil, endereço, senha, e-mail... A página das Configurações, com o topo dela -->
+  <section class="painel painel-fixo painel-suporte" id="painelConta" aria-label="Configurações da conta">
+    <iframe id="quadroConta" title="Configurações da conta"></iframe>
+  </section>
   <!-- Notas do negócio sobre o cliente (só você vê) -->
   <section class="painel painel-fixo" id="painelNotas" aria-label="Notas do cliente">
     <div class="painel-top">
@@ -661,6 +665,6 @@
     <img id="visualizadorImg" alt="Imagem da conversa" />
   </div>
 
-  <script type="module" src="mensagens-app.js?v=172"></script>
+  <script type="module" src="mensagens-app.js?v=174"></script>
 </body>
 </html>

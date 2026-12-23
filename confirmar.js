@@ -133,7 +133,7 @@ async function limparAparelho() {
   ]), 3000);
   if (uid) try { localStorage.removeItem("hf-rascunhos-" + uid); localStorage.removeItem("hf-previa-oculta-" + uid); } catch {}
   // Antes de sair: este aparelho deixa de receber as notificações desta conta.
-  if (uid) await espera(import("./push.js?v=18").then((m) => m.largarAparelho(uid)), 3000);
+  if (uid) await espera(import("./push.js?v=19").then((m) => m.largarAparelho(uid)), 3000);
   const enviado = await espera(import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js").then((f) => f.waitForPendingWrites(window.firebaseDb)), 2500);
   if (enviado && navigator.onLine !== false) try { localStorage.setItem("hf-limpar-banco", "1"); } catch {}
 }
@@ -173,7 +173,8 @@ export function guardarSaida() {
   const armar = () => {
     if (history.state?.hfGuarda) return;
     history.replaceState({ ...(history.state || {}), hfBase: true }, "", location.href);
-    history.pushState({ hfGuarda: true }, "", location.href);
+    // cfgPag: a página das Configurações em que a pessoa está (sem isso, o voltar de uma janela caía no menu).
+    history.pushState({ hfGuarda: true, ...(history.state?.cfgPag ? { cfgPag: history.state.cfgPag } : {}) }, "", location.href);
   };
   // Com uma janela aberta por cima (voltar.js), espera ela fechar para marcar a página.
   // Também espera a tela da publicação (Explorar/link) e os Reels, que têm o próprio passo no histórico.

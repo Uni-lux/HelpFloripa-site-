@@ -1,5 +1,9 @@
 # Regras do Firestore — publicação
 
+> **Para publicar (23/12/2026, o aviso da mensagem chega na hora).** Duas funções, sem regra (PR #377, já mesclado):
+> 1. `cd ~/hf && git fetch origin && git reset --hard origin/main && cd functions && npm install && cd ..`
+> 2. `FUNCTIONS_DISCOVERY_TIMEOUT=120 npx firebase-tools@latest deploy --only functions:ligacao,functions:conferirMensagem --project helpfloripa-61e0d`
+
 > **Para publicar (23/12/2026, chamadas novas: a 1ª ligação toca mais rápido).** Uma função, sem regra. Depois de mesclar o PR das chamadas:
 > 1. `cd ~/hf && git fetch origin && git reset --hard origin/main && cd functions && npm install && cd ..`
 > 2. `FUNCTIONS_DISCOVERY_TIMEOUT=120 npx firebase-tools@latest deploy --only functions:ligacao --project helpfloripa-61e0d`

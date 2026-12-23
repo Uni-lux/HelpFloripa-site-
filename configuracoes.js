@@ -4,14 +4,15 @@
 // contas bloqueadas e restritas, sair e excluir a conta.
 // =====================================================
 import { gravarNaRede } from "./gravar-rede.js?v=1";
-import { avisoHF } from "./confirmar.js?v=19";
-import { CATEGORIAS_PUSH, pushDisponivel, precisaInstalar, estadoPush, ativarPush, desativarPush, salvarPrefPush, enviarTeste, ehApp, telaCheiaLiberada, abrirAjusteTelaCheia } from "./push.js?v=18";
+import { avisoHF } from "./confirmar.js?v=21";
+import { CATEGORIAS_PUSH, pushDisponivel, precisaInstalar, estadoPush, ativarPush, desativarPush, salvarPrefPush, enviarTeste, ehApp, telaCheiaLiberada, abrirAjusteTelaCheia, abrirAjusteSom } from "./push.js?v=19";
 import {
   $, pintarAvatar, toast, erroAmigavel, abrirFolha, fecharFolha, abrirLista, config, salvarConfig, aplicarTema,
   fb, authFns, eu, refUsuario, dados, perfis, meusBloqueios, restritos, obterPerfil, linhaPessoa,
-  desbloquear, alternarRestricao, marcarPresenca, iniciarRede, montarBarraRede, pintarBarraRede, ouvirAvisos, salvarPrivacidadeConta, confirmarHF, abrirOpcoes
-} from "./rede.js?v=238";
+  desbloquear, alternarRestricao, marcarPresenca, iniciarRede, montarBarraRede, pintarBarraRede, ouvirAvisos, salvarPrivacidadeConta, confirmarHF, abrirOpcoes, pilha
+} from "./rede.js?v=240";
 import { MOTIVOS_DESATIVAR, desativarConta, pedirExclusao, reautenticar, provedor } from "./conta.js?v=23";
+import { ligarEditarPerfil, abrirEditar } from "./editar-perfil.js?v=2";
 import { camposEndereco, textoCidade } from "./endereco.js?v=1";
 import { salvarPerfil, emailDaConta } from "./funcoes.js?v=9";
 import { senhaForte, primeiroProblema, ligarSenhaForte } from "./senha-forte.js?v=1";
@@ -21,9 +22,9 @@ import { lerModoDuo, montarModoDuo, valorDuo, textoModoDuo, salvarModoDuo } from
 function pintarConfig() {
   pintarAvatar($("cfgAvatar"), dados.fotoPerfil, dados.nome);
   $("cfgNome").textContent = dados.nome || "Você";
-  $("cfgEmail").textContent = dados.email || eu?.email || "";
+  $("cfgEmail").textContent = [dados.nickname && "@" + dados.nickname, dados.email || eu?.email].filter(Boolean).join(" · ");
   $("cfgVerificacaoTxt").textContent = dados.verificado ? "Seu perfil é verificado" : (dados.solicitacaoVerificacao ? "Solicitação em análise" : "Solicite o selo de perfil verificado");
-  $("cfgNotifTxt").textContent = TEXTO_PUSH[estadoPush(eu.uid, dados)] || "";
+  $("cfgNotifTxt").textContent = $("cfgNotifTxt2").textContent = TEXTO_PUSH[estadoPush(eu.uid, dados)] || "";
   $("cfgBloqueadosTxt").textContent = meusBloqueios.size ? `${meusBloqueios.size} ${meusBloqueios.size === 1 ? "conta" : "contas"}` : "Ninguém bloqueado";
   $("cfgRestritosTxt").textContent = restritos.size ? `${restritos.size} ${restritos.size === 1 ? "conta" : "contas"}` : "Ninguém restrito";
   document.querySelectorAll("#cfgSocialVis [data-valor]").forEach((b) => b.classList.toggle("on", b.dataset.valor === (dados.socialVisibilidade || "todos")));
@@ -41,7 +42,7 @@ function pintarConfig() {
   // Gênero (privado: ninguém vê; só decide se a pessoa está no público de uma publicação com filtro de gênero)
   const gen = ["f", "m", "o"].includes(dados.genero) ? dados.genero : "";
   document.querySelectorAll("#cfgGenero [data-valor]").forEach((b) => b.classList.toggle("on", b.dataset.valor === gen));
-  $("cfgGeneroTxt").textContent = gen ? "Privado: ninguém vê. Serve só para você aparecer no público certo das publicações." : "Privado e opcional: só serve para o público das publicações";
+  $("cfgGeneroTxt").textContent = "Privado: só serve para o público das publicações";
   // Diário e Flash
   const qc = dados.diarioConfig?.quemComenta || "todos";
   document.querySelectorAll("#cfgComenta [data-valor]").forEach((b) => b.classList.toggle("on", b.dataset.valor === qc));
@@ -51,7 +52,80 @@ function pintarConfig() {
   $("cfgMarcarTxt").textContent = { todos: "Qualquer pessoa pode marcar e mencionar você", seguindo: "Só quem você segue pode marcar e mencionar você", ninguem: "Ninguém pode marcar ou mencionar você" }[pm];
   const fc = dados.flashConfig || {};
   $("cfgFlashTxt").textContent = [fc.publico === "amigos" ? "Só Amigos próximos" : "Todos que seguem você", Array.isArray(fc.ocultarDe) && fc.ocultarDe.length ? `oculto de ${fc.ocultarDe.length}` : "", fc.respostas === "ninguem" ? "respostas desligadas" : fc.respostas === "seguindo" ? "respostas de quem você segue" : ""].filter(Boolean).join(" · ");
+  pintarResumos();
 }
+// ---------- menu e páginas (23/12/2026): mesmo estilo das Configurações do Mensagens ----------
+// Cada página é um passo no histórico (state.cfgPag): o voltar do celular e a seta vão da página para o menu.
+const embutido = document.documentElement.classList.contains("embutido"); // aberta dentro do Mensagens (painel)
+const PAGS = { conta: "Dados da conta", seguranca: "Senha e e-mail", privacidade: "Privacidade", notificacoes: "Notificações", aparencia: "Aparência", publicacoes: "Publicações e Flash", termos: "Termos e privacidade", encerrar: "Desativar ou excluir" };
+let pagAtual = "", rolagemMenu = 0;
+function mostrarPag(k) {
+  k = Object.hasOwn(PAGS, k || "") ? k : "";
+  if (!pagAtual && k) rolagemMenu = scrollY;
+  const voltou = pagAtual && !k;
+  pagAtual = k;
+  $("cfgvTitulo").textContent = PAGS[k] || "Configurações";
+  $("cfgvInicio").hidden = !!k;
+  document.querySelectorAll(".cfgv-pag").forEach((p) => { p.hidden = p.dataset.pag !== k; });
+  scrollTo(0, voltou ? rolagemMenu : 0);
+  if (!k) pintarResumos();
+}
+function irPag(k) { if (!Object.hasOwn(PAGS, k) || k === pagAtual) return; mostrarPag(k); history.pushState({ ...(history.state || {}), hfCamadas: undefined, cfgPag: k }, "", location.pathname + location.search); }
+addEventListener("popstate", (e) => { if ((e.state?.cfgPag || "") !== pagAtual) mostrarPag(e.state?.cfgPag || ""); });
+document.querySelectorAll("[data-ir]").forEach((b) => b.addEventListener("click", () => irPag(b.dataset.ir)));
+// A seta do topo: da página para o menu; do menu, para onde a pessoa estava (rede.js) ou, no Mensagens, fecha o painel.
+document.querySelector(".topo [data-voltar]").addEventListener("click", (e) => {
+  if (pagAtual) { e.preventDefault(); e.stopImmediatePropagation(); if (history.state?.cfgPag) history.back(); else mostrarPag(""); return; }
+  if (embutido) { e.preventDefault(); e.stopImmediatePropagation(); fecharNoMensagens(); }
+});
+// Escolha entre várias opções: a linha mostra o valor de agora e abre a lista (antes eram botões espremidos lado a lado).
+document.querySelectorAll("[data-escolha]").forEach((b) => b.addEventListener("click", () => {
+  const box = $(b.dataset.escolha);
+  abrirOpcoes(b.querySelector("b").textContent, [...box.querySelectorAll("[data-valor]")].map((o) => ({ rotulo: o.textContent, sub: o.dataset.sub, marcado: o.classList.contains("on"), fn: () => o.click() })));
+}));
+function pintarResumos() {
+  document.querySelectorAll("[data-val]").forEach((v) => { v.textContent = $(v.dataset.val).querySelector(".on")?.textContent || ""; });
+  const val = (id) => $(id).querySelector(".on")?.textContent || "";
+  $("resTema").textContent = { Claro: "Tema claro", Escuro: "Tema escuro" }[val("cfgTema")] || "Tema automático";
+  $("resPriv").textContent = `${config.mostrarOnline !== false ? "Online visível" : "Online escondido"} · leitura ${config.confirmacaoLeitura !== false ? "ligada" : "desligada"}`;
+  $("resConta").textContent = [dados.verificado ? "Verificado" : "", dados.endereco?.cidade ? "Endereço salvo" : "Sem endereço salvo"].filter(Boolean).join(" · ");
+  $("resPub").textContent = `Comentários: ${val("cfgComenta").toLowerCase() || "todos"}`;
+}
+
+// ---------- dentro do Mensagens ----------
+const pai = () => { try { return embutido ? window.parent : null; } catch { return null; } };
+function fecharNoMensagens() { try { pai().__hfFecharConta(); } catch {} }
+const contaMudou = () => { try { pai()?.__hfContaMudou?.({ nome: dados.nome, nickname: dados.nickname, fotoPerfil: dados.fotoPerfil || "" }); } catch {} };
+// O Mensagens pede uma parte: "" (menu), "editar", "endereco", "notificacoes" ou uma página do menu.
+let soUma = "";
+async function abrirParte(k) {
+  soUma = ["editar", "endereco"].includes(k) ? k : "";
+  document.documentElement.classList.toggle("so-uma", !!soUma);
+  while (pilha.length) { const n = pilha.length; fecharFolha(pilha[n - 1]); if (pilha.length === n) break; }
+  if (k === "editar") abrirEditar();
+  else if (k === "endereco") abrirEndereco();
+  else { mostrarPag(k === "avisos" ? "notificacoes" : k); if (k === "avisos") $("cfgNotifNavegador").click(); }
+}
+// Aberta só para editar o perfil ou o endereço: fechou ou salvou = volta para o Mensagens.
+["folhaEditar", "folhaEndereco"].forEach((id) => $(id).addEventListener("fechada", () => { if (!embutido || !soUma) return;
+  soUma = "";
+  try { pai().__hfFecharConta(true); } catch {}
+  const t0 = Date.now(), ver = () => { if ((history.state?.hfCamadas || 0) > 0 && Date.now() - t0 < 1200) { setTimeout(ver, 50); return; } try { pai().__hfPassoDaConta(); } catch {} };
+  setTimeout(ver, 80);
+}));
+// Esc no computador: fecha a janela aberta (rede.js); sem janela, volta uma página ou fecha o painel.
+if (embutido) document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !pilha.length && !document.querySelector(".hf-confirma, .hfc, .hfe-fundo")) document.querySelector(".topo [data-voltar]").click(); }, true);
+if (embutido) document.addEventListener("click", (e) => {
+  const a = e.target.closest?.("a[href]"); if (!a || e.defaultPrevented) return;
+  const u = new URL(a.href, location.href);
+  if (u.origin !== location.origin || a.target === "_blank" || a.hasAttribute("download")) return;
+  e.preventDefault();
+  try { pai().__hfIrDaConta(u.pathname.split("/").pop() + u.search + u.hash); } catch { window.top.location.href = u.href; }
+});
+// "Editar perfil" de qualquer lugar desta página (ex.: requisitos do selo) abre aqui mesmo.
+document.addEventListener("click", (e) => { const a = e.target.closest?.('a[href*="acao=editar"]'); if (a) { e.preventDefault(); e.stopImmediatePropagation(); while (pilha.length) { const n = pilha.length; fecharFolha(pilha[n - 1]); if (pilha.length === n) break; } abrirEditar(); } }, true);
+ligarEditarPerfil({ aoSalvar: () => { pintarConfig(); contaMudou(); } });
+
 // Quem pode marcar/mencionar (pref_publicas/{uid}: os outros leem antes de marcar). Cópia em usuarios/{uid}.
 let permiteMarcar = null, permiteFlash = null;
 async function lerPermiteMarcar() {
@@ -85,11 +159,11 @@ document.querySelectorAll("#cfgComenta [data-valor]").forEach((b) => b.addEventL
   try { await fb.setDoc(refUsuario, { diarioConfig: { quemComenta: v } }, { merge: true }); toast("Salvo: vale para as próximas publicações"); }
   catch (e) { toast("Não foi possível salvar: " + erroAmigavel(e)); }
 }));
-$("cfgFlash").addEventListener("click", () => import("./stories.js?v=209").then((m) => {
+$("cfgFlash").addEventListener("click", () => import("./stories.js?v=211").then((m) => {
   m.abrirConfigFlash();
   const f = $("folhaLista"); const volta = () => { f?.removeEventListener("fechada", volta); setTimeout(pintarConfig, 60); }; f?.addEventListener("fechada", volta);
 }));
-$("cfgInsights").addEventListener("click", () => import("./insights.js?v=201").then((m) => m.abrirInsights()));
+$("cfgInsights").addEventListener("click", () => import("./insights.js?v=203").then((m) => m.abrirInsights()));
 $("cfgGosto").addEventListener("click", async () => {
   if (!await confirmarHF({ titulo: "Recomeçar o seu Principais?", texto: "O Diário esquece o que aprendeu sobre o seu gosto neste aparelho e volta a mostrar o que está em alta.", ok: "Recomeçar", icone: "alerta", cor: "normal" })) return;
   try { localStorage.removeItem("hf-gosto"); } catch {}
@@ -97,7 +171,7 @@ $("cfgGosto").addEventListener("click", async () => {
 });
 
 // Verificação: tela completa (verificacao.js) com situação, requisitos e o pedido em passos.
-function solicitarVerificacao() { import("./verificacao.js?v=195").then((m) => m.abrirVerificacao({ aoMudar: pintarConfig })); }
+function solicitarVerificacao() { import("./verificacao.js?v=197").then((m) => m.abrirVerificacao({ aoMudar: pintarConfig })); }
 
 async function abrirContas(tipo) {
   const bloqueados = tipo === "bloqueados";
@@ -120,7 +194,7 @@ async function abrirContas(tipo) {
   })));
 }
 
-$("cfgEditar").addEventListener("click", () => { location.href = "usuarios.html?acao=editar"; });
+$("cfgEditar").addEventListener("click", () => abrirEditar());
 $("cfgVerificacao").addEventListener("click", solicitarVerificacao);
 $("cfgTema").addEventListener("click", (e) => {
   const b = e.target.closest("[data-valor]");
@@ -295,6 +369,7 @@ $("cfgNotifNavegador").addEventListener("click", () => { pintarPush(); abrirFolh
   const st = document.createElement("style"); st.textContent = CSS_ARMAZENAMENTO; document.head.appendChild(st);
   const linha = () => { if (eu?.uid) resumoLinha(eu.uid).then((t) => { $("cfgArmTxt").textContent = t; }).catch(() => {}); };
   setTimeout(linha, 1500);
+  $("cfgAjusteAndroid").addEventListener("click", () => abrirAjusteSom());
   $("cfgArmazenamento").addEventListener("click", () => {
     abrirFolha("folhaArmazenamento");
     montarArmazenamento($("armCorpo"), eu?.uid, { confirmar: confirmarHF, aviso: toast }).finally(linha);
@@ -381,7 +456,7 @@ $("emailSalvar").addEventListener("click", async () => {
 });
 
 // A mesma janela "Sair da conta?" do menu e das mensagens.
-$("cfgSair").addEventListener("click", () => import("./confirmar.js?v=19").then((m) => m.sairDaConta()));
+$("cfgSair").addEventListener("click", () => import("./confirmar.js?v=21").then((m) => m.sairDaConta()));
 
 // ---------- baixar meus dados (LGPD) ----------
 // Relatório para ler (HTML, abre em qualquer navegador e salva em PDF) ou arquivo técnico (JSON).
@@ -439,7 +514,7 @@ $("desConfirmar").addEventListener("click", async () => {
     await desativarConta(fb, eu.uid, { motivo, detalhe: $("desDetalhe").value.trim(), reativarEm });
     await authFns.signOut(window.firebaseAuth).catch(() => {});
     await avisoHF({ titulo: "Conta desativada", icone: "check", texto: auto ? `Sua conta foi desativada. A partir de ${dataLonga(reativarEm)}, ela volta assim que você entrar. Se quiser voltar antes, é só entrar e reativar.` : "Sua conta foi desativada. Para reativar, é só entrar de novo." });
-    location.href = "login.html";
+    (embutido ? window.top : window).location.href = "login.html";
   } catch (e) { console.error(e); toast(erroSenha(e)); }
   finally { b.disabled = false; }
 });
@@ -457,16 +532,19 @@ $("excConfirmar").addEventListener("click", async () => {
     const quando = new Date(Date.now() + 30 * 864e5).toLocaleDateString("pt-BR", { day: "numeric", month: "long", year: "numeric" });
     await authFns.signOut(window.firebaseAuth).catch(() => {});
     await avisoHF({ titulo: "Exclusão agendada", icone: "check", texto: `Sua conta será excluída em ${quando}. Até lá, ela fica desativada e você pode recuperá-la entrando de novo.` });
-    location.href = "index.html";
+    (embutido ? window.top : window).location.href = "index.html";
   } catch (e) { console.error(e); toast(erroSenha(e)); }
   finally { b.disabled = !$("excEntendi").checked; }
 });
 
 (async function iniciar() {
   try { await iniciarRede(); }
-  catch (e) { toast(e.message || "Não foi possível carregar."); return; }
-  montarBarraRede("");
-  pintarBarraRede();
+  catch (e) {
+    document.documentElement.classList.remove("so-uma"); // dentro do Mensagens a seta de voltar continua à mão
+    $("cfgCarregando").textContent = "Não deu para carregar agora. Confira a internet e abra de novo.";
+    toast(e.message || "Não foi possível carregar."); return;
+  }
+  if (!embutido) { montarBarraRede(""); pintarBarraRede(); }
   ouvirAvisos({ notificarNovos: false });
   pintarConfig();
   lerPermiteMarcar();
@@ -474,8 +552,16 @@ $("excConfirmar").addEventListener("click", async () => {
   $("cfgCarregando").hidden = true;
   aplicarTema();
   // configuracoes.html#notificacoes (Mensagens → Configurações → Escolher o que avisa): abre direto.
-  if (location.hash === "#notificacoes") { history.replaceState(history.state, "", location.pathname + location.search); $("cfgNotifNavegador").click(); }
-  if (location.hash === "#endereco") { history.replaceState(history.state, "", location.pathname + location.search); abrirEndereco(); }
+  // #diario, #privacidade...: a página do assunto. #editar e #endereco: o formulário.
+  const h = location.hash.slice(1);
+  if (h) history.replaceState(history.state, "", location.pathname + location.search);
+  if (embutido) { await abrirParte((() => { try { return pai().__hfParteConta; } catch {} })() ?? h); window.__hfAbrirConta = abrirParte; }
+  else if (h === "notificacoes") { irPag("notificacoes"); $("cfgNotifNavegador").click(); }
+  else if (h === "endereco") abrirEndereco();
+  else if (h === "editar") abrirEditar();
+  else if (h) irPag(h === "diario" ? "publicacoes" : h); // com o menu por trás: a seta volta para ele
+  else mostrarPag(history.state?.cfgPag || "");
+  if (ehApp()) { $("linhaSonsCfg").hidden = true; $("cfgAjusteAndroid").hidden = false; } // no app, o som é o da notificação do Android
   // Atalho do painel: só aparece para quem está na equipe (as regras do Firestore protegem o painel de qualquer forma).
   fb.getDoc(fb.doc(fb.db, "admins", eu.uid)).then((s) => { if (s.exists()) $("cfgEquipe").hidden = false; }).catch(() => {});
 })();

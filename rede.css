@@ -4644,3 +4644,41 @@ html:has(> body.com-barra), body.com-barra { overflow-x: clip; }
   linear-gradient(135deg, color-mix(in srgb, var(--accent, #00adee) 10%, var(--panel-2, #eef2f5)), var(--panel-2, #eef2f5)); }
 :root[data-theme="dark"] { --capa-padrao: radial-gradient(120% 140% at 85% 0%, rgba(0, 173, 238, .24), transparent 60%), linear-gradient(135deg, #0c1a22, #06090c); }
 .pf-capa.sem-foto::before { display: none; }
+
+/* ---------- Configurações da conta (23/12/2026): menu com o valor de agora e uma página por assunto, no mesmo estilo das
+   Configurações do Mensagens. Prefixo cfgv para não misturar com as linhas antigas (.cfg-item), que as folhas ainda usam. ---------- */
+.pagina.cfgv { padding-top: 8px; }
+.cfgv h3 { margin: 20px 6px 8px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.cfgv-pag > h3:first-child { margin-top: 8px; }
+.cfgv-grupo { border-radius: 16px; overflow: hidden; background: var(--panel-2); border: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
+.cfgv-grupo + .cfgv-grupo { margin-top: 14px; }
+.cfgv-ir { display: flex; align-items: center; gap: 13px; width: 100%; min-height: 60px; padding: 9px 12px 9px 13px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; text-decoration: none; cursor: pointer; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+.cfgv-ir[hidden] { display: none; }
+.cfgv-grupo > .cfgv-ir ~ .cfgv-ir { box-shadow: inset 0 1px 0 color-mix(in srgb, var(--line) 55%, transparent); }
+.cfgv-ir:active { background: var(--hover); }
+@media (hover: hover) and (pointer: fine) { .cfgv-ir:hover, .cfgv-perfil:hover { background: var(--hover); } }
+.cfgv-ir:focus-visible, .cfgv-perfil:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 14px; }
+.cfgv-ir .ic { flex: none; width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; background: color-mix(in srgb, var(--text) 8%, transparent); }
+.cfgv-ir .ic svg { width: 19px; height: 19px; }
+.cfgv-ir .txt { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.cfgv-ir b { font-size: 15px; font-weight: 650; }
+.cfgv-ir small { color: var(--muted); font-size: 12.5px; line-height: 1.35; }
+.cfgv-inicio .cfgv-ir small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cfgv-ir .val { flex: none; max-width: 42%; color: var(--muted); font-size: 13.5px; text-align: right; }
+.cfgv .seta { flex: none; color: var(--muted); }
+.cfgv-ir.perigo { color: var(--danger); }
+.cfgv-perfil { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px 13px; border: 1px solid color-mix(in srgb, var(--line) 60%, transparent); border-radius: 18px; background: var(--panel-2); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.cfgv-perfil .avatar { flex: none; width: 60px; height: 60px; font-size: 20px; }
+.cfgv-perfil .txt { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.cfgv-perfil b { font-size: 17px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cfgv-perfil small { color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cfgv-perfil em { font-style: normal; font-size: 13px; font-weight: 650; color: var(--accent); margin-top: 3px; }
+.cfgv-nota { margin: 9px 6px 0; color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+.cfgv-fim { display: grid; gap: 6px; margin: 24px 0 12px; }
+.cfgv-sair { min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 10px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--danger) 45%, transparent); background: color-mix(in srgb, var(--danger) 9%, transparent); color: var(--danger); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+.cfgv-link { min-height: 44px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13.5px; cursor: pointer; }
+.opcoes button.op-escolha { justify-content: space-between; }
+.op-bola { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--muted); box-sizing: border-box; }
+.op-escolha[aria-pressed="true"] .op-bola { border: 6px solid var(--accent); }
+:root.embutido[data-theme="dark"] { --bg: #000000; --panel: #000000; --panel-2: #0e0f10; --hover: #141618; --line: rgba(255, 255, 255, .16); --text: #f2f4f5; --muted: #8b9399; --input: #0e0f10; --tile: #0e0f10; }
+:root.embutido[data-theme="dark"] body, :root.embutido[data-theme="dark"] .topo { background: #000; }
