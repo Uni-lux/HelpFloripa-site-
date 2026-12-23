@@ -113,6 +113,8 @@ async function abrirParte(k) {
   const t0 = Date.now(), ver = () => { if ((history.state?.hfCamadas || 0) > 0 && Date.now() - t0 < 1200) { setTimeout(ver, 50); return; } try { pai().__hfPassoDaConta(); } catch {} };
   setTimeout(ver, 80);
 }));
+// Esc no computador: fecha a janela aberta (rede.js); sem janela, volta uma página ou fecha o painel.
+if (embutido) document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !pilha.length && !document.querySelector(".hf-confirma, .hfc, .hfe-fundo")) document.querySelector(".topo [data-voltar]").click(); }, true);
 if (embutido) document.addEventListener("click", (e) => {
   const a = e.target.closest?.("a[href]"); if (!a || e.defaultPrevented) return;
   const u = new URL(a.href, location.href);
@@ -537,7 +539,11 @@ $("excConfirmar").addEventListener("click", async () => {
 
 (async function iniciar() {
   try { await iniciarRede(); }
-  catch (e) { toast(e.message || "Não foi possível carregar."); return; }
+  catch (e) {
+    document.documentElement.classList.remove("so-uma"); // dentro do Mensagens a seta de voltar continua à mão
+    $("cfgCarregando").textContent = "Não deu para carregar agora. Confira a internet e abra de novo.";
+    toast(e.message || "Não foi possível carregar."); return;
+  }
   if (!embutido) { montarBarraRede(""); pintarBarraRede(); }
   ouvirAvisos({ notificarNovos: false });
   pintarConfig();

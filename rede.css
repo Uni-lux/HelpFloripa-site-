@@ -4680,3 +4680,5 @@ html:has(> body.com-barra), body.com-barra { overflow-x: clip; }
 .opcoes button.op-escolha { justify-content: space-between; }
 .op-bola { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--muted); box-sizing: border-box; }
 .op-escolha[aria-pressed="true"] .op-bola { border: 6px solid var(--accent); }
+:root.embutido[data-theme="dark"] { --bg: #000000; --panel: #000000; --panel-2: #0e0f10; --hover: #141618; --line: rgba(255, 255, 255, .16); --text: #f2f4f5; --muted: #8b9399; --input: #0e0f10; --tile: #0e0f10; }
+:root.embutido[data-theme="dark"] body, :root.embutido[data-theme="dark"] .topo { background: #000; }
