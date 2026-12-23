@@ -7,18 +7,19 @@ Hoje a maior parte da validação pesada fica nas Cloud Functions, e as regras d
 funções são `perfil`, `negocios`, `pedidos`, `planos`, `moderacao`, `avaliacoes`, `suporte`, `presentes`, `help`,
 `verificacao`, `corrida`, `roubos` e `horaCerta`. Assim o arquivo cabe com folga no limite de 256.000 bytes compilados.
 
-**Falta publicar (22/12/2026):** as mudanças de regras dos PRs #358, #359 e dos arquivos no chat e nas Notas (1313 testes). Os
+**Falta publicar (22/12/2026):** as mudanças de regras do PR #360 (Help e pets, limite diário) e dos arquivos no chat e nas Notas (1345 testes). Os
 arquivos dependem também das funções `arquivos`, `conferirArquivoEnviado`, `suporte` e `planos`, publicadas **juntas** e antes.
 
 ## Ainda aberto (varredura de 22/12/2026: um item por vez, um PR por item)
-- [x] 1. Conversa do chat: resumo, hora, assunto, mensagem fixada, edição e reações (feito, **falta publicar**)
-- [ ] 2. Conversas de serviço (Help, pets)
-- [ ] 3. Contador do limite diário (precisa mudar o site antes da regra; inclui o resumo da conversa)
+- [x] 1. Conversa do chat: resumo, hora, assunto, mensagem fixada, edição e reações (**publicado em 22/12/2026**)
+- [x] 2. Help e pets: conversas de serviço, quem vê e quem ajuda, dados do pet (feito, **falta publicar**)
+- [x] 3. Limite diário: cada item precisa da sua soma, e o resumo da conversa vai junto com a mensagem (feito, **falta publicar**; as versões antigas do site valem até 06/01/2027, a regra fecha sozinha)
 - [ ] 4. Ligações
 - [ ] 5. Comunidade: data e fotos
 - [ ] 6. Caixa de perguntas
 - [ ] 7. Item escondido pela equipe
 - [ ] 8. Diário: data e nome da publicação
+- [ ] 9. Lista "perto de você" do Help pelo servidor (pedido dele em 22/12/2026)
 
 Os detalhes de cada um não ficam aqui antes de corrigidos: este repositório é público.
 

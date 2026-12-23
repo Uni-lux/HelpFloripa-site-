@@ -119,8 +119,11 @@ async function lerSos(tx, db, id) {
   return { ref, s: s.data() };
 }
 async function aceitar(db, auth, d) {
-  if (!auth) throw erro("unauthenticated", "Entre na sua conta.");
+  exigirEmail(auth);
   const uid = auth.uid;
+  // Pedir ajuda não se bloqueia por sanção, mas IR AO ENCONTRO de quem pediu sim: vê o lugar exato e abre a conversa.
+  const sc = await db.doc(`sancoes/${uid}`).get();
+  if (sc.exists && (sc.get("tipo") === "banimento" || ms(sc.get("ate")) > Date.now())) throw erro("permission-denied", "Sua conta está suspensa no momento, por isso não é possível aceitar pedidos de ajuda.");
   const u = await db.doc(`usuarios/${uid}`).get();
   let dono = "";
   await db.runTransaction(async (tx) => {
@@ -179,6 +182,21 @@ async function escalar(db, auth, d) {
     } catch { suporteId = null; }
   }
   return { ok: true, suporteId };
+}
+
+// ---------- pedidos esquecidos abertos (22/12/2026) ----------
+// Passou de 3 horas (sosVivo): o site já não mostra, mas o documento continuava aberto para quem está perto, com o nome e
+// o lugar exato de quem pediu. A horaCerta (a cada 5 min) encerra como "expirado" com 10 min de folga.
+export async function expirarSos(db, agora = Date.now()) {
+  const s = await db.collection("sos").where("status", "in", ["aberto", "atendido"]).limit(500).get();
+  const velhos = s.docs.filter((d) => ms(d.get("criadoEm")) && !sosVivo(d.data(), agora - 10 * 60e3));
+  let n = 0;
+  for (const d of velhos) {
+    // só se ninguém mexeu no meio (resolvido na mesma hora continua resolvido)
+    try { await d.ref.update({ status: "expirado", fimEm: FieldValue.serverTimestamp(), atualizadoEm: FieldValue.serverTimestamp() }, { lastUpdateTime: d.updateTime }); n++; }
+    catch (e) { console.warn("help: não expirou agora", d.id, e?.code || e?.message); }
+  }
+  return { sosExpirados: n };
 }
 
 // ---------- localização ao vivo no chat ----------

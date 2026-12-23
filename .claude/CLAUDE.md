@@ -4420,7 +4420,7 @@ chat da equipe).
   por vez (as outras entram ao rolar), número de não lidas só das 40 mais recentes, redesenho juntado (`pedirLista`). Na rede o Mensagens carrega logo depois do
   Diário (antes vinha a Comunidade). Também: "Nenhuma conversa ainda" aparecia antes de o servidor responder em aparelho sem cópia; Chamadas sem resposta
   diz "Não deu para carregar". Teste `t-abrir-rapido.mjs`. Emulador muito usado fica lento e dá falha falsa (t-chat-bugs3 8): reiniciar.
-- **Varredura das regras, item 1 (22/12/2026, PR #359, MUDA REGRAS — não publicadas; 9 partes, 1299 testes):** pedido dele: "um de cada,
+- **Varredura das regras, item 1 (22/12/2026, PR #359, regras PUBLICADAS por ele em 22/12/2026; 9 partes, 1299 testes):** pedido dele: "um de cada,
   com análise bem detalhada" → um item por PR, na ordem de `_regras/REGRAS-PENDENTES.md` (8 itens provados no emulador; **não escrever os furos abertos em
   arquivo do repositório, que é público**). Conversa: resumo, `atualizadoEm`, `contexto`, `mensagemFixada` e `falaram` só por quem pode mandar mensagem agora
   (`podeEscrever`: e-mail, sem sanção, solicitação aceita ou pendente sua); hora sempre a do servidor; conversa nova nasce com resumo vazio; marcas só
@@ -4439,6 +4439,18 @@ chat da equipe).
   `criarSeNova` em mensagens-app.js: chamar ANTES de subir arquivo ou gravar algo da conversa). **Botão novo que só abre o chat = usar `soAbrir`.** As vazias antigas não
   aparecem para quem recebe (`semMensagem`); escrever nela vale como aceitar (`aceitaAoEscrever`). Quem recusou via o campo e nada saía: agora "Você recusou esta
   solicitação · Aceitar" (só isto depende da regra nova `pedidoMudaOk`: recusado → aceito por quem recebeu). Teste `t-solic-abrir.mjs`.
+- **Varredura das regras, item 2: Help e pets (22/12/2026, PR #360, MUDA REGRAS e as funções help e horaCerta — não publicadas: ele disse "publiquei" com o PR ainda aberto, ou seja, publicou o main sem isto; 9 partes, 1322 testes):**
+  conversa de serviço (`servicoOk(sv, p, outro)`): fala-se com o DONO do pedido, do pet perdido ou do aviso; no Help, quem pediu também fala com quem ajuda e com os
+  avisados. Help "perto" só para e-mail confirmado e conta sem suspensão; quem foi bloqueado não abre o pedido (na lista por região a regra não consegue conferir:
+  o site esconde com `escondido`). Conta suspensa pede ajuda, mas não aceita ajudar (help.js `aceitar`). **Status novo `expirado`**: a horaCerta encerra o Help aberto há mais de 3 h
+  (`expirarSos`, 10 min de folga); antes o nome e o lugar ficavam abertos. Pet: `perdidoLocal`/`perdidoEm`/`criadoEm` conferidos. Animal encontrado que a moderação removeu
+  não volta nem abre para os outros. "É o meu!" agora chega direto a quem encontrou (ia como solicitação).
+- **Varredura das regras, item 3: limite diário (22/12/2026, mesmo PR #360, MUDA REGRAS — não publicadas; 9 partes, 1345 testes com os arquivos do #362):** `ritmo/{uid}` ganhou `ultimoItem` (mensagem =
+  "conversa/id", o resto = id) + `itemEm` (agora): a regra `ritmoOk(tipo, item)` só aceita o item escrito ali. Quem grava é o `comRitmo` (o 1º item do lote na coleção do tipo; com as
+  regras de antes cai sozinho no contador antigo). **Gravação nova que conta no limite = UM item por `comRitmo`.** O resumo da conversa (`ultimaMensagem`, remetente, `atualizadoEm`) vai no
+  MESMO envio da mensagem (`resumoComMensagem`; editar a última só corrige o texto). O site antigo vale até **06/01/2027** (`ritmoAntigoVale`), depois fecha sozinho; `horaCerta` precisa
+  estar publicada com o ritmo.js novo antes disso. Testes: `HF_ESTRITO=1 node testes-regras.mjs` = depois da data (rodar os dois modos, nas duas versões); `t-limite-diario.mjs`.
+  **Próximos:** item 4 (ligações) e, pedido dele, a lista do Help "perto de você" pelo servidor (item 9 da `REGRAS-PENDENTES.md`).
 - **Receber o "Compartilhar" de outros apps (22/12/2026, PR depois do #359, sem regra nem função nova; APK novo + site):** último item nativo da lista.
   Galeria, navegador, YouTube → Compartilhar → Help Floripa. `CompartilharActivity.java` (cartão "Preparando…" com Cancelar) copia tudo antes de fechar (a
   permissão do outro app acaba com a tela) para `cacheDir/recebido/<id>` (`Recebido.java`: até 10 itens, vídeo 200 MB, texto 4.000; HEIC/RAW → JPEG;
@@ -4465,7 +4477,7 @@ chat da equipe).
   eles (`faltou`) e completa depois. O arquivo só é apagado quando nenhuma nota usa (`soltarAnexos`). Conversa → segurar a mensagem → "Guardar nas Notas" (cópia própria).
   "Compartilhar" do Android aceita os documentos e tem "Guardar nas Notas". Corrigidos junto: nota aberta mostrava a lista por trás (fundo 9% transparente); voltar/Esc
   numa janela por cima fechava a nota toda. Nada testado num celular. Testes `t-exame-arquivo`, `t-arquivos-servidor`, `t-arquivos-tela`.
-- **ONDE PARAMOS (22/12/2026, leia primeiro):** PRs até o #361 mesclados (as regras dos #358, #359 e a dos arquivos precisam ser publicadas por ele). O APK da
+- **ONDE PARAMOS (22/12/2026, leia primeiro):** PRs até o #361 mesclados e #362 (regras dos #358 e #359 publicadas em 22/12; faltam as dos arquivos (#362) e do #360, publicar tudo junto: `_regras/LEIA-ME.md`). O APK da
   15ª varredura (a ponte site–app) e o do "Compartilhar" ainda não têm resultado de teste no celular. **Itens nativos combinados: todos programados.** Ideias ainda não
   combinadas: links do site abrindo no app, digital/rosto, widget, iPhone. **Depende dele:** segredos do TURN (`TURN_LIGADO`), registrar o app
   no App Check quando estiver na Play (`APP_CHECK_APP`), declarações dos serviços phoneCall/microfone/câmera/localização no Play Console e o teste no

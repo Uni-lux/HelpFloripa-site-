@@ -13,7 +13,7 @@ export const TIPOS_SOS = {
   outro: ["Outra ajuda", "🙋", ""]
 };
 export const EMERGENCIAS = [["190", "Polícia"], ["192", "SAMU"], ["193", "Bombeiros"], ["180", "Mulher"], ["100", "Direitos humanos"]];
-export const STATUS_SOS = { aberto: ["Pedindo ajuda", "vermelho"], atendido: ["Alguém está ajudando", "amarelo"], resolvido: ["Resolvido", "verde"], cancelado: ["Cancelado", "cinza"] };
+export const STATUS_SOS = { aberto: ["Pedindo ajuda", "vermelho"], atendido: ["Alguém está ajudando", "amarelo"], resolvido: ["Resolvido", "verde"], cancelado: ["Cancelado", "cinza"], expirado: ["Expirado (mais de 3 horas)", "cinza"] };
 // SOS some da área depois de 3 horas sem resolver (quem pediu pode pedir de novo).
 export const SOS_HORAS = 3;
 const tsMs = (t) => (t?.toMillis ? t.toMillis() : typeof t === "number" ? t : t instanceof Date ? t.getTime() : 0);

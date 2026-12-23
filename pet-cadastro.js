@@ -4,7 +4,7 @@
 // Sem dependências do rede.js: quem chama passa o fb, o uid, a conta e o toast.
 // =====================================================
 import { gravarNaRede } from "./gravar-rede.js?v=1";
-import { ESPECIES, CORES_PET, PORTES_ESPECIE, nomePorte, rgPet, normalizarId, geohash } from "./alertas-base.js?v=2";
+import { ESPECIES, CORES_PET, PORTES_ESPECIE, nomePorte, rgPet, normalizarId, geohash } from "./alertas-base.js?v=3";
 import { confirmarHF } from "./confirmar.js?v=17";
 import { iconeEl, iconeEspecie } from "./icones-hf.js?v=4";
 

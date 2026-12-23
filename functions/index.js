@@ -811,7 +811,7 @@ export const pedidos = chamavel("pedidos", { region: REGIAO, maxInstances: 20, c
 import { rodadaHoraCerta } from "./hora-certa.js";
 export const horaCerta = onSchedule({ region: REGIAO, schedule: "every 5 minutes", timeZone: "America/Sao_Paulo", memory: "512MiB", timeoutSeconds: 300, maxInstances: 1 }, async () => {
   const r = await rodadaHoraCerta(db);
-  if (r.publicadas || r.devolvidos || r.acertados || r.erros || r.falha_agendadas || r.falha_guardados) logger.info("Hora certa", r);
+  if (r.publicadas || r.devolvidos || r.acertados || r.erros || r.sosExpirados || r.falha_agendadas || r.falha_guardados || r.falha_help) logger.info("Hora certa", r);
 });
 // Só no emulador: roda na hora (os testes chamam por HTTP).
 export const horaCertaAgora = onRequest({ region: REGIAO }, async (req, res) => {

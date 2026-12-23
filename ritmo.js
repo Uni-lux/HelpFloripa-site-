@@ -3,10 +3,15 @@
 // ritmo/{uid} = janela de 24 h a partir da primeira ação, com um contador por tipo.
 // Cada envio grava o item e soma 1 no contador NA MESMA operação; as regras do
 // Firestore recusam o item sem essa soma ou acima do limite.
+// ultimoItem (22/12/2026): QUAL item foi contado (mensagem = "conversa/id", o resto = id): cada
+// item precisa da sua soma. Versões antigas do site, sem o campo, valem até a data escrita em firestore.rules (ritmoOk).
 // =====================================================
 export const LIMITES = { msg: 500, pub: 20, com: 200, parc: 3, flash: 50, sup: 5 };
 const NOMES = { msg: "mensagens", pub: "publicações", com: "comentários", parc: "propostas de parceria", flash: "flashes", sup: "chamados no suporte" };
 const DIA = 86400000;
+// Onde fica o item de cada tipo: o 1º que entra no lote nessa coleção é o contado.
+const ITEM = { msg: /^conversas\/([^/]+)\/mensagens\/([^/]+)$/, pub: /^diario\/([^/]+)$/, com: /^comentarios\/([^/]+)$/, parc: /^parcerias\/([^/]+)$/, flash: /^stories\/([^/]+)$/ };
+let semItem = false; // as regras do ar ainda não conhecem ultimoItem (site publicado antes delas)
 let estado = null; // { uid, inicio (ms), msg, pub, com, parc, flash }
 
 async function ler(fb, uid) {
@@ -32,24 +37,34 @@ export async function comRitmo(fb, uid, tipo, escrever) {
   if (!estado || estado.uid !== uid) estado = { uid, inicio: 0, msg: 0, pub: 0, com: 0, parc: 0, flash: 0, sup: 0 };
   const ref = fb.doc(fb.db, "ritmo", uid);
   let nova = !estado.inicio || Date.now() - estado.inicio >= DIA;
-  for (let tentativa = 0; tentativa < 2; tentativa++) {
+  let comItem = !semItem, trocouJanela = false;
+  for (let tentativa = 0; tentativa < 3; tentativa++) {
     if (!nova && estado[tipo] >= LIMITES[tipo]) throw new LimiteDiario(tipo);
     const lote = fb.writeBatch(fb.db);
+    let item = "";
+    const por = lote.set.bind(lote);
+    lote.set = (r, ...resto) => { const m = !item && ITEM[tipo]?.exec(r?.path || ""); if (m) item = m.slice(1).join("/"); return por(r, ...resto); };
     const resultado = escrever(lote);
+    const qual = comItem && item ? { ultimoItem: item, itemEm: fb.serverTimestamp() } : {};
     // "flash" e "sup" só vão quando são essa ação (as regras de antes não conhecem os campos e recusariam as outras ações).
-    if (nova) lote.set(ref, { inicio: fb.serverTimestamp(), msg: tipo === "msg" ? 1 : 0, pub: tipo === "pub" ? 1 : 0, com: tipo === "com" ? 1 : 0, parc: tipo === "parc" ? 1 : 0, ...(tipo === "flash" ? { flash: 1 } : {}), ...(tipo === "sup" ? { sup: 1 } : {}), ultimaEm: fb.serverTimestamp(), ultimoTipo: tipo });
-    else lote.set(ref, { [tipo]: fb.increment(1), ultimaEm: fb.serverTimestamp(), ultimoTipo: tipo }, { merge: true });
+    if (nova) lote.set(ref, { inicio: fb.serverTimestamp(), msg: tipo === "msg" ? 1 : 0, pub: tipo === "pub" ? 1 : 0, com: tipo === "com" ? 1 : 0, parc: tipo === "parc" ? 1 : 0, ...(tipo === "flash" ? { flash: 1 } : {}), ...(tipo === "sup" ? { sup: 1 } : {}), ultimaEm: fb.serverTimestamp(), ultimoTipo: tipo, ...qual });
+    else lote.set(ref, { [tipo]: fb.increment(1), ultimaEm: fb.serverTimestamp(), ultimoTipo: tipo, ...qual }, { merge: true });
     try {
       await lote.commit();
       if (nova) estado = { uid, inicio: Date.now(), msg: 0, pub: 0, com: 0, parc: 0, flash: 0, sup: 0 };
       estado[tipo]++;
+      if (!comItem) semItem = true;
       return resultado;
     } catch (e) {
-      if (e?.code !== "permission-denied" || tentativa > 0) throw e;
-      // O relógio do aparelho ou outra aba pode ter mudado a janela: relê e tenta do outro jeito.
+      if (e?.code !== "permission-denied" || tentativa > 1) throw e;
+      // O relógio do aparelho ou outra aba pode ter mudado a janela: relê e tenta com a janela certa. Se ela já estava
+      // certa, as regras podem ser as de antes (sem ultimoItem); por último, a outra janela.
       await ler(fb, uid);
       const novaLida = !estado.inicio || Date.now() - estado.inicio >= DIA;
-      nova = novaLida === nova ? !nova : novaLida;
+      if (novaLida !== nova) { nova = novaLida; trocouJanela = true; }
+      else if (comItem) comItem = false;
+      else if (!trocouJanela) { nova = !nova; trocouJanela = true; }
+      else throw e;
     }
   }
 }
