@@ -39,7 +39,9 @@ ok(await ana.locator(".hfl").count() === 0 && await bru.locator(".hfl").count() 
 await bru.waitForSelector(".chamada-msg", { timeout: 10000 }).catch(() => {});
 const card = (await bru.locator(".chamada-msg").last().textContent() || "").replace(/\s+/g, " ");
 ok(/Chamada de vídeo.*Você ligou · \d+ s/.test(card) && card.includes("Ligar de novo"), "cartão na conversa: " + card);
-const ch = (await db.collection("chamadas").get()).docs.map((d) => d.data());
+const lerCh = async () => (await db.collection("chamadas").get()).docs.map((d) => d.data());
+let ch = await lerCh(); // com as funções ligadas, o servidor tira os dados da conexão um instante depois do fim
+for (let i = 0; process.env.FUNCOES === "1" && i < 40 && ch.some((c) => c.oferta || c.resposta); i++) { await new Promise((r) => setTimeout(r, 250)); ch = await lerCh(); }
 ok(ch.length === 1 && ch[0].status === "encerrada" && !!ch[0].aceitaEm && (process.env.FUNCOES !== "1" || (!ch[0].oferta && !ch[0].resposta)), "chamada gravada só com o resultado (encerrada; com as funções ligadas, os dados da conexão saem no fim)");
 
 // 2) voz, recusada
