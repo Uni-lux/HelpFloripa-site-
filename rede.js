@@ -39,7 +39,7 @@ import "./fotos-suaves.js?v=1"; // fotos entram suaves
 import { formatarTexto, organizarHashtags, hashtagsDe, limparTitulo, partesDoTexto, MAX_TITULO, MAX_TAGS, MAX_TAG_LEN } from "./texto-pub.js?v=3";
 import { modelosDe, layoutDe, desenhoModelo, abrirVisorFotos } from "./pub-modelos.js?v=1";
 import { criarPlayerAudio } from "./audio-ondas.js?v=7";
-import { ehVideo as ehVideoArq, naMemoria, duracaoVideo, subirVideo, erroVideo, partesDoVideo, MAX_PARTES, PARTE_S, comCapa, quadroDoVideo, capaValida } from "./video-arquivo.js?v=4";
+import { ehVideo as ehVideoArq, naMemoria, duracaoVideo, subirVideo, erroVideo, partesDoVideo, MAX_PARTES, PARTE_S, comCapa, quadroDoVideo, capaValida } from "./video-arquivo.js?v=5";
 import { enviarEmSegundoPlano } from "./envio-fundo.js?v=2";
 import { escolherCapa } from "./capa-video.js?v=1";
 import { limparTexto, ehTrava, AVISO_TRAVA, arquivoPerigoso, AVISO_ARQUIVO } from "./anti-trava.js?v=1";
@@ -568,6 +568,15 @@ export async function iniciarRede({ sincronizar = false } = {}) {
   return { eu, dados };
 }
 
+// Nome e foto que vão junto na publicação, no comentário e na republicação: os do perfil público de AGORA (as regras só
+// aceitam estes; a conta pode estar um instante à frente dele). foto só se for um link. Sem resposta: os da conta.
+async function autorAgora() {
+  const doc = (n, f) => ({ nome: String(n || ""), foto: urlSegura(f).startsWith("https://") ? f : "" });
+  const s = await noMaximo(fb.getDoc(fb.doc(fb.db, "perfis_publicos", eu.uid)).catch(() => null), 5000);
+  if (!s || (!s.exists() && s.metadata.fromCache)) return doc(dados.nome, dados.fotoPerfil);
+  return s.exists() ? doc(s.data().nome, s.data().fotoPerfil) : { nome: "", foto: "" };
+}
+
 // Cada publicação guarda o nome e a foto de quando foi feita (o Flash, os cartões enviados no Mensagens, a grade e a
 // lista de quem comentou usam essa cópia). Quando a pessoa muda o nome ou a foto, as publicações dela recebem os novos.
 // Roda uma vez por mudança (marca no aparelho) e só grava nas que estão diferentes.
@@ -576,9 +585,12 @@ export async function atualizarMinhasPublicacoes({ forcar = false } = {}) {
   if (!eu || !dados.nome) return 0;
   const chave = "hf-pub-perfil-" + eu.uid, assin = assinaturaPerfil();
   try { if (!forcar && localStorage.getItem(chave) === assin) return 0; } catch {}
+  // Os do perfil público (só eles as regras aceitam). Ainda diferentes dos da conta: fica para a próxima vez.
+  const pub = (await fb.getDoc(fb.doc(fb.db, "perfis_publicos", eu.uid))).data();
+  if (!pub?.nome || pub.nome !== dados.nome || (pub.fotoPerfil || "") !== (dados.fotoPerfil || "")) return 0;
   const snap = await fb.getDocs(fb.query(fb.collection(fb.db, "diario"), fb.where("autorId", "==", eu.uid), fb.limit(300)));
   const foto = dados.fotoPerfil || "";
-  const velhas = snap.docs.filter((d) => { const p = d.data(); return (p.nome || "") !== dados.nome || (p.fotoPerfil || "") !== foto; });
+  const velhas = snap.docs.filter((d) => { const p = d.data(); if (p.guardado) return false; return (p.nome || "") !== dados.nome || (p.fotoPerfil || "") !== foto; });
   let ok = 0, falhou = 0;
   // Uma por uma (não em lote): uma publicação perto do limite de 1 MB não pode impedir as outras.
   for (let i = 0; i < velhas.length; i += 10) {
@@ -1711,7 +1723,7 @@ export async function verRespostasCaixa(item, alvo, aoMudar) {
       acao("chat", "Responder", () => responderNoChat(r.uid, cartaoRespostaCaixa(item.caixa, r, alvo)));
     }
     // Pôr a resposta no seu flash (como no Instagram): pergunta + resposta, sem o nome de quem respondeu.
-    acao("raio", "No flash", () => import("./stories.js?v=204").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
+    acao("raio", "No flash", () => import("./stories.js?v=205").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
     acao("lixo", "Apagar", async () => {
       if (!(await confirmarHF({ titulo: "Apagar esta resposta?", texto: "Ela some da sua caixa de perguntas.", ok: "Apagar", icone: "lixo" }))) return;
       try { await fb.deleteDoc(fb.doc(fb.db, "caixa_respostas", r.id)); todas = todas.filter((x) => x.id !== r.id); pintarNums(); pintarLista(); aoMudar?.(); } catch (e) { toast("Não foi possível apagar: " + erroAmigavel(e)); }
@@ -1852,7 +1864,7 @@ export async function alternarRepublicar(post) {
   try {
     if (tinha) { await fb.deleteDoc(ref); meusRepublicados.delete(post.id); toast("Republicação desfeita"); }
     else {
-      await fb.setDoc(ref, { postId: post.id, uid: eu.uid, postAutorId: post.autorId, nome: String(dados.nome || "").slice(0, 80), criadoEm: fb.serverTimestamp() });
+      await fb.setDoc(ref, { postId: post.id, uid: eu.uid, postAutorId: post.autorId, nome: (await autorAgora()).nome, criadoEm: fb.serverTimestamp() });
       meusRepublicados.add(post.id);
       registrarGosto(post, PESO.republicar, eu.uid);
       toast("Republicado: aparece para quem segue você");
@@ -2508,8 +2520,8 @@ export function montarComentarios(alvo, post, { aoMudar } = {}) {
     env.disabled = true;
     try {
       // A foto mostrada vem do perfil; aqui só um link curto (nunca a imagem inteira).
-      const foto = urlSegura(dados.fotoPerfil).startsWith("https://") ? dados.fotoPerfil : "";
-      const doc = { postId: post.id, postAutorId: post.autorId, autorId: eu.uid, nome: String(dados.nome || "Usuário").slice(0, 80), foto, texto: texto.slice(0, 500), criadoEm: fb.serverTimestamp() };
+      const { nome, foto } = await autorAgora();
+      const doc = { postId: post.id, postAutorId: post.autorId, autorId: eu.uid, nome, foto, texto: texto.slice(0, 500), criadoEm: fb.serverTimestamp() };
       if (respondendo) { doc.respostaA = respondendo.id; doc.respostaAutorId = respondendo.autorId; }
       if (anexo?.midia) doc.midia = { ...anexo.midia };
       if (anexo?.enquete) doc.enquete = { ...anexo.enquete };
@@ -2547,7 +2559,7 @@ export const linkPublicacao = (post) => `${location.origin}${location.pathname.r
 // Compartilhar: no seu flash (como no Instagram), pelo Mensagens ou o link (outros apps).
 export async function compartilharPublicacao(post) {
   abrirOpcoes("Compartilhar", [
-    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", sub: "Com o crédito e o link para a publicação", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=204").then((m) => m.compartilharNoFlash(post)); } },
+    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", sub: "Com o crédito e o link para a publicação", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=205").then((m) => m.compartilharNoFlash(post)); } },
     { rotulo: "Enviar pelo Mensagens", sub: "Para quem você conversa ou segue", icone: "enviar", fn: () => enviarParaAmigos(post) },
     { rotulo: "Compartilhar link", sub: "WhatsApp, Instagram e outros apps", icone: "compartilhar", fn: () => compartilharLink(post) }
   ]);
@@ -3800,7 +3812,7 @@ async function publicarDiario(ctx, feito, andar) {
     feito.mediaUrl = mediaUrl; feito.mediaTipo = mediaTipo; feito.midias = midias;
   }
   andar(0.96, "Publicando no Diário");
-  const foto = urlSegura(dados.fotoPerfil).startsWith("https://") ? dados.fotoPerfil : "";
+  const { nome, foto } = await autorAgora();
   // Quem foi mencionado com @ também fica marcado (a publicação aparece no perfil da pessoa e ela é avisada).
   const mencionados = await uidsMencionados(texto);
   const tags = tagsDoTexto(texto), marcados = [...new Set([...ctx.marcados, ...mencionados])].filter((u) => u && u !== eu.uid).slice(0, 10);
@@ -3820,9 +3832,9 @@ async function publicarDiario(ctx, feito, andar) {
   const quando = (a) => a.toDate().toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
   // Agendada: fica guardada em agendadas/{id} (só você lê) e entra no Diário na hora marcada (agendadas.js).
   if (agenda) {
-    const guardada = { autorId: eu.uid, nome: dados.nome || "Usuário", fotoPerfil: foto, texto, mediaUrl, mediaTipo, ...(midias ? { midias } : {}), ...extras, ...regiao };
+    const guardada = { autorId: eu.uid, nome, fotoPerfil: foto, texto, mediaUrl, mediaTipo, ...(midias ? { midias } : {}), ...extras, ...regiao };
     delete guardada.agendadoPara;
-    const { agendar } = await import("./agendadas.js?v=5");
+    const { agendar } = await import("./agendadas.js?v=6");
     let aRef;
     try { aRef = await agendar(fb, eu.uid, guardada, agenda); }
     catch (e) {
@@ -3835,7 +3847,7 @@ async function publicarDiario(ctx, feito, andar) {
   const gravar = (novos) => comRitmo(fb, eu.uid, "pub", (lote) => {
     const r = feito.id ? fb.doc(fb.db, "diario", feito.id) : fb.doc(fb.collection(fb.db, "diario"));
     feito.id = r.id; // tentar de novo usa o mesmo documento (nunca duas publicações iguais)
-    lote.set(r, { autorId: eu.uid, nome: dados.nome || "Usuário", fotoPerfil: foto, texto: novos === "meio" ? textoMeio : texto, mediaUrl, mediaTipo, ...(novos && midias ? { midias } : {}), ...(novos === true ? { ...extras, ...regiao } : novos === "meio" ? { ...extrasMeio, ...regiao } : {}), criadoEm: fb.serverTimestamp() });
+    lote.set(r, { autorId: eu.uid, nome, fotoPerfil: foto, texto: novos === "meio" ? textoMeio : texto, mediaUrl, mediaTipo, ...(novos && midias ? { midias } : {}), ...(novos === true ? { ...extras, ...regiao } : novos === "meio" ? { ...extrasMeio, ...regiao } : {}), criadoEm: fb.serverTimestamp() });
     return r;
   });
   let ref, semNovos = false, meio = false;

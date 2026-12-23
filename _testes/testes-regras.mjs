@@ -167,8 +167,8 @@ await t("suporte: o usuário lê a mensagem da equipe", () => assertSucceeds(get
 await t("suporte: o usuário NÃO responde direto (só pelo servidor)", async () => { const db = ctx("ana"), b = writeBatch(db); b.set(doc(db, "suporte", idSup, "mensagens", "r1"), { autorId: "ana", equipe: false, texto: "Obrigada!", em: serverTimestamp() }); b.update(doc(db, "suporte", idSup), { status: "aberto", atualizadoEm: serverTimestamp(), ultimaDe: "usuario" }); await assertFails(b.commit()); });
 const msgSup = (quem, extra) => setDoc(doc(ctx(quem), "suporte", idSup, "mensagens", "ax" + Math.random().toString(36).slice(2, 8)), { autorId: quem, equipe: quem === "adm", texto: "", em: serverTimestamp(), ...extra });
 await t("suporte: o usuário NÃO manda anexo direto", () => assertFails(msgSup("ana", { anexo: { tipo: "imagem", url: "data:image/jpeg;base64,AAAA", nome: "print.jpg" } })));
-await t("suporte: equipe manda vídeo pelo Storage (pasta da equipe)", () => assertSucceeds(msgSup("adm", { anexo: { tipo: "video", url: "https://firebasestorage.googleapis.com/v0/b/x/o/suporte%2Fequipe_adm%2Fv.mp4?alt=media", nome: "tela.mp4" } })));
-await t("suporte: equipe: anexo de outra pasta do Storage é recusado", () => assertFails(msgSup("adm", { anexo: { tipo: "imagem", url: "https://firebasestorage.googleapis.com/v0/b/x/o/negocios%2Fbia_servicos.jpg?alt=media", nome: "x.jpg" } })));
+await t("suporte: equipe manda vídeo pelo Storage (pasta da equipe)", () => assertSucceeds(msgSup("adm", { anexo: { tipo: "video", url: "https://firebasestorage.googleapis.com/v0/b/helpfloripa-61e0d.firebasestorage.app/o/suporte%2Fequipe_adm%2Fv.mp4?alt=media", nome: "tela.mp4" } })));
+await t("suporte: equipe: anexo de outra pasta do Storage é recusado", () => assertFails(msgSup("adm", { anexo: { tipo: "imagem", url: "https://firebasestorage.googleapis.com/v0/b/helpfloripa-61e0d.firebasestorage.app/o/negocios%2Fbia_servicos.jpg?alt=media", nome: "x.jpg" } })));
 await t("suporte: equipe responde com foto", () => assertSucceeds(msgSup("adm", { texto: "Veja como fazer", anexo: { tipo: "imagem", url: "data:image/jpeg;base64,AAAA", nome: "passo.jpg" } })));
 await t("suporte: recusa anexo de outro site", () => assertFails(msgSup("adm", { anexo: { tipo: "imagem", url: "https://exemplo.com/x.jpg" } })));
 await t("suporte: recusa PNG/HTML em data:", () => assertFails(msgSup("adm", { anexo: { tipo: "arquivo", url: "data:text/html;base64,PGgxPg==" } })));
@@ -581,7 +581,7 @@ await t("equipe: tirar a foto do grupo", () => assertSucceeds(setDoc(doc(ctx("ad
 // Diário: várias fotos (2 a 4) numa publicação; salvos ficam na própria conta.
 async function publicar(quem, dadosPub) {
   const db = ctx(quem), b = writeBatch(db);
-  b.set(doc(collection(db, "diario")), { autorId: quem, nome: quem, fotoPerfil: "", texto: "", criadoEm: serverTimestamp(), ...dadosPub });
+  b.set(doc(collection(db, "diario")), { autorId: quem, nome: "", fotoPerfil: "", texto: "", criadoEm: serverTimestamp(), ...dadosPub });
   b.set(doc(db, "ritmo", quem), { inicio: serverTimestamp(), msg: 0, pub: 1, com: 0, parc: 0, ultimaEm: serverTimestamp(), ultimoTipo: "pub" });
   return b.commit();
 }
@@ -634,7 +634,7 @@ await semRegras(async (db) => {
 });
 async function comentar(quem, id, extra = {}) {
   const db = ctx(quem), b = writeBatch(db);
-  b.set(doc(db, "comentarios", id), { postId: "pCom", postAutorId: "dono", autorId: quem, nome: quem, foto: "", texto: "oi", criadoEm: serverTimestamp(), ...extra });
+  b.set(doc(db, "comentarios", id), { postId: "pCom", postAutorId: "dono", autorId: quem, nome: "", foto: "", texto: "oi", criadoEm: serverTimestamp(), ...extra });
   b.set(doc(db, "ritmo", quem), { com: increment(1), ultimaEm: serverTimestamp(), ultimoTipo: "com" }, { merge: true });
   return b.commit();
 }
@@ -724,10 +724,12 @@ await t("oculto (jeito antigo): o dono passa para o jeito novo", async () => { a
 // Diário: hashtags, marcar pessoas, agendar; alcance; salvamentos; stories; rascunhos; aviso de reação.
 async function publicar2(quem, dadosPub) {
   const db = ctx(quem), b = writeBatch(db);
-  b.set(doc(collection(db, "diario")), { autorId: quem, nome: quem, fotoPerfil: "", texto: "x", criadoEm: serverTimestamp(), ...dadosPub });
+  b.set(doc(collection(db, "diario")), { autorId: quem, nome: "", fotoPerfil: "", texto: "x", criadoEm: serverTimestamp(), ...dadosPub });
   b.set(doc(db, "ritmo", quem), { pub: increment(1), ultimaEm: serverTimestamp(), ultimoTipo: "pub" }, { merge: true });
   return b.commit();
 }
+const EDU_PUB = { nome: "Edu Silva", fotoPerfil: "https://firebasestorage.googleapis.com/v0/b/helpfloripa-61e0d.firebasestorage.app/o/fotosPerfil%2Fedu_1.jpg?alt=media&token=1" };
+await semRegras((db) => setDoc(doc(db, "perfis_publicos", "edu"), { uid: "edu", ...EDU_PUB }));
 await t("diário: hashtags e pessoas marcadas", () => assertSucceeds(publicar2("edu", { tags: ["reforma", "floripa", "obra_2026", "decoração"], marcados: ["bia", "dono"] })));
 await t("diário: hashtag com maiúscula ou espaço é recusada", () => assertFails(publicar2("edu", { tags: ["Reforma"] })));
 await t("diário: mais de 10 marcados é recusado", () => assertFails(publicar2("edu", { marcados: Array.from({ length: 11 }, (_, i) => "usuario" + i) })));
@@ -748,7 +750,7 @@ await semRegras((db) => setDoc(doc(db, "diario", "pPub"), { autorId: "bia", nome
 await t("público: o autor muda o público depois", () => assertSucceeds(updateDoc(doc(ctx("bia"), "diario", "pPub"), { publico: { local: "cidades", cidades: ["4205407"], seguidores: "seguidores" } })));
 await t("público: o autor tira o público (volta para todos)", () => assertSucceeds(updateDoc(doc(ctx("bia"), "diario", "pPub"), { publico: null })));
 await t("público: outra pessoa não muda", () => assertFails(updateDoc(doc(ctx("edu"), "diario", "pPub"), { publico: { genero: "m" } })));
-await t("público: publicação com TUDO junto (fotos, enquete, local, marcados, hashtags, região e público) cabe", () => assertSucceeds(publicar2("edu", {
+await t("público: publicação com TUDO junto (fotos, enquete, local, marcados, hashtags, região e público) cabe", () => assertSucceeds(publicar2("edu", { ...EDU_PUB,
   texto: "x".repeat(900), mediaUrl: fP(10), mediaTipo: "image", midias: [fP(10), fP(10), fP(10), fP(10)],
   tags: Array.from({ length: 10 }, (_, i) => "tag" + i), marcados: Array.from({ length: 10 }, (_, i) => "usuario" + i),
   local: { nome: "Jurerê, Florianópolis", lat: -27.44, lng: -48.5 }, autorUf: "SC", autorIbge: 4205407,
@@ -767,9 +769,9 @@ await t("tipo foto: 4 fotos e legenda", () => assertSucceeds(publicar2("edu", { 
 await t("tipo foto: sem foto é recusado", () => assertFails(publicar2("edu", { tipo: "foto", texto: "Obra" })));
 await t("tipo foto: com enquete é recusado", () => assertFails(publicar2("edu", { tipo: "foto", mediaUrl: fP(10), mediaTipo: "image", enquete: enqT })));
 await t("tipo foto: estilo casada é recusado", () => assertFails(publicar2("edu", { tipo: "foto", mediaUrl: fP(10), mediaTipo: "image", estilo: "casada" })));
-await t("tipo vídeo: um vídeo", () => assertSucceeds(publicar2("edu", { tipo: "video", mediaUrl: "https://firebasestorage.googleapis.com/v0/b/hf.appspot.com/o/diario%2Fedu%2F1.mp4?alt=media", mediaTipo: "video" })));
-await t("publicação: vídeo da pasta de outra pessoa é recusado", () => assertFails(publicar2("edu", { tipo: "video", mediaUrl: "https://firebasestorage.googleapis.com/v0/b/hf.appspot.com/o/diario%2Fana%2F1.mp4?alt=media", mediaTipo: "video" })));
-await t("publicação: foto de outra pasta do Storage é recusada", () => assertFails(publicar2("edu", { tipo: "foto", mediaUrl: "https://firebasestorage.googleapis.com/v0/b/hf.appspot.com/o/mensagens%2Fx%2F1.jpg?alt=media", mediaTipo: "image" })));
+await t("tipo vídeo: um vídeo", () => assertSucceeds(publicar2("edu", { tipo: "video", mediaUrl: "https://firebasestorage.googleapis.com/v0/b/helpfloripa-61e0d.firebasestorage.app/o/diario%2Fedu%2F1.mp4?alt=media", mediaTipo: "video" })));
+await t("publicação: vídeo da pasta de outra pessoa é recusado", () => assertFails(publicar2("edu", { tipo: "video", mediaUrl: "https://firebasestorage.googleapis.com/v0/b/helpfloripa-61e0d.firebasestorage.app/o/diario%2Fana%2F1.mp4?alt=media", mediaTipo: "video" })));
+await t("publicação: foto de outra pasta do Storage é recusada", () => assertFails(publicar2("edu", { tipo: "foto", mediaUrl: "https://firebasestorage.googleapis.com/v0/b/helpfloripa-61e0d.firebasestorage.app/o/mensagens%2Fx%2F1.jpg?alt=media", mediaTipo: "image" })));
 await t("tipo vídeo: com foto (image) é recusado", () => assertFails(publicar2("edu", { tipo: "video", mediaUrl: fP(10), mediaTipo: "image" })));
 await t("tipo enquete: enquete com uma imagem", () => assertSucceeds(publicar2("edu", { tipo: "enquete", texto: "", enquete: enqT, mediaUrl: fP(10), mediaTipo: "image" })));
 await t("tipo enquete: sem a enquete é recusado", () => assertFails(publicar2("edu", { tipo: "enquete", texto: "oi" })));
@@ -791,12 +793,12 @@ await semRegras((db) => setDoc(doc(db, "diario", "pCas"), { autorId: "edu", nome
 await t("configurações: o autor oculta as estrelas depois", () => assertSucceeds(updateDoc(doc(ctx("edu"), "diario", "pCas"), { ocultarNotas: true })));
 await t("casada: editar o texto para mais de 500 letras é recusado", () => assertFails(updateDoc(doc(ctx("edu"), "diario", "pCas"), { texto: "z".repeat(501), editadoEm: serverTimestamp() })));
 await t("tipo: não dá para trocar o tipo depois", () => assertFails(updateDoc(doc(ctx("edu"), "diario", "pCas"), { tipo: "foto" })));
-await t("tipo: publicação com TUDO junto (texto casado, local, marcados, hashtags, região, público e configurações) cabe", () => assertSucceeds(publicar2("edu", {
+await t("tipo: publicação com TUDO junto (texto casado, local, marcados, hashtags, região, público e configurações) cabe", () => assertSucceeds(publicar2("edu", { ...EDU_PUB,
   tipo: "texto", estilo: "casada", titulo: "t".repeat(90), layout: "lado", texto: "x".repeat(500), mediaUrl: fP(10), mediaTipo: "image", quemComenta: "mutuos", ocultarNotas: true,
   tags: Array.from({ length: 10 }, (_, i) => "tag" + i), marcados: Array.from({ length: 10 }, (_, i) => "usuario" + i),
   local: { nome: "Jurerê, Florianópolis", lat: -27.44, lng: -48.5 }, autorUf: "SC", autorIbge: 4205407,
   publico: { idadeMin: 18, idadeMax: 65, genero: "m", local: "cidades", cidades: Array.from({ length: 10 }, (_, i) => String(4205400 + i)), seguidores: "todos" } })));
-await t("tipo: enquete com TUDO junto cabe", () => assertSucceeds(publicar2("edu", {
+await t("tipo: enquete com TUDO junto cabe", () => assertSucceeds(publicar2("edu", { ...EDU_PUB,
   tipo: "enquete", titulo: "Vote!", layout: "duelo", texto: "x".repeat(900), mediaUrl: fP(10), mediaTipo: "image", enquete: { pergunta: "Qual?", opcoes: ["A", "B", "C", "D"], fimEm: Timestamp.fromMillis(Date.now() + 864e5), anonima: true },
   tags: Array.from({ length: 10 }, (_, i) => "tag" + i), marcados: Array.from({ length: 10 }, (_, i) => "usuario" + i), quemComenta: "todos", ocultarNotas: false,
   local: { nome: "Jurerê, Florianópolis", lat: -27.44, lng: -48.5 }, autorUf: "SC", autorIbge: 4205407,
@@ -810,7 +812,7 @@ await t("alcance: o autor conta quem viu; outra pessoa não", async () => { awai
 await t("salvamentos: salvar deixa um registro para a contagem do autor", () => assertSucceeds(setDoc(doc(ctx("ana"), "salvamentos", "pAlc_ana"), { postId: "pAlc", uid: "ana", postAutorId: "dono", criadoEm: serverTimestamp() })));
 await t("salvamentos: o autor conta; outra pessoa não lista", async () => { await assertSucceeds(getDocs(query(collection(ctx("dono"), "salvamentos"), where("postAutorId", "==", "dono")))); await assertFails(getDocs(query(collection(ctx("bia"), "salvamentos"), where("postAutorId", "==", "dono")))); });
 // Republicar
-const repub = (quem, extra = {}) => ({ postId: "pAlc", uid: quem, postAutorId: "dono", nome: quem, criadoEm: serverTimestamp(), ...extra });
+const repub = (quem, extra = {}) => ({ postId: "pAlc", uid: quem, postAutorId: "dono", nome: "", criadoEm: serverTimestamp(), ...extra });
 await t("republicar: republica a publicação de outra pessoa", () => assertSucceeds(setDoc(doc(ctx("ana"), "republicacoes", "pAlc_ana"), repub("ana"))));
 await t("republicar: todos leem (aparece para quem segue)", () => assertSucceeds(getDocs(query(collection(ctx("bia"), "republicacoes"), where("uid", "in", ["ana"])))));
 await t("republicar: não republica em nome de outra pessoa", () => assertFails(setDoc(doc(ctx("ana"), "republicacoes", "pAlc_bia"), repub("bia"))));
@@ -2275,6 +2277,7 @@ if (!SEM_DESAP) {
     // Interações com a publicação: valem no ar e param quando ela sai do ar.
     const o = ctx("gd_outro"), ids = { curtidas: "gdPost1_gd_outro", salvamentos: "gdPost1_gd_outro", republicacoes: "gdPost1_gd_outro", comentarios: "gdCom1", stories: "gdFl1" };
     await semRegras((db) => setDoc(doc(db, "usuarios", "gd_outro"), { uid: "gd_outro", nome: "Outro", criadoEm: antigo, aceiteTermos: true }));
+    await semRegras((db) => setDoc(doc(db, "perfis_publicos", "gd_outro"), { uid: "gd_outro", nome: "Outro" }));
     const base = { postId: "gdPost1", uid: "gd_outro", postAutorId: "gd_dono" };
     const fazer = {
       curtidas: () => setDoc(doc(o, "curtidas", ids.curtidas), { ...base, nota: 5, srv: true, criadoEm: serverTimestamp() }),
@@ -2308,6 +2311,7 @@ if (!SEM_DESAP) {
 
   // Agendadas: só o autor lê; na hora, o autor publica no Diário com o mesmo id e apaga a agendada.
   const quando = Timestamp.fromMillis(Date.now() + 3 * 3600e3);
+  await semRegras((db) => setDoc(doc(db, "perfis_publicos", "ag_eu"), { uid: "ag_eu", nome: "Ag" }));
   const pAg = { autorId: "ag_eu", nome: "Ag", fotoPerfil: "", texto: "Sai amanhã", mediaUrl: "", mediaTipo: "" };
   await t("agendada: o autor guarda para depois", () => assertSucceeds(setDoc(doc(ctx("ag_eu"), "agendadas", "agP1"), { autorId: "ag_eu", quando, dados: pAg, criadoEm: serverTimestamp() })));
   await t("agendada: data de criação inventada é recusada", () => assertFails(setDoc(doc(ctx("ag_eu"), "agendadas", "agP9"), { autorId: "ag_eu", quando, dados: pAg, criadoEm: Timestamp.fromMillis(Date.now() - 30 * 864e5) })));
@@ -2329,6 +2333,66 @@ if (!SEM_DESAP) {
     await semRegras((db) => setDoc(doc(db, "diario", "agVelha"), { autorId: "ag_eu", nome: "Ag", texto: "velha", agendadoPara: futuro, criadoEm: antigo }));
     await assertFails(updateDoc(doc(ctx("ag_eu"), "diario", "agVelha"), { agendadoPara: Timestamp.fromMillis(Date.now() + 864e5) }));
     await assertSucceeds(updateDoc(doc(ctx("ag_eu"), "diario", "agVelha"), { agendadoPara: serverTimestamp() }));
+  });
+}
+
+// ===================== Diário: data, nome e foto da publicação; arquivos só do nosso Storage (varredura, item 8) =====================
+{
+  const B = "https://firebasestorage.googleapis.com/v0/b/helpfloripa-61e0d.firebasestorage.app/o/", FORA = B.replace("helpfloripa-61e0d.firebasestorage.app", "outro-projeto.appspot.com");
+  const FT = B + "fotosPerfil%2Fd8.jpg?alt=media&token=1";
+  await semRegras(async (db) => {
+    await setDoc(doc(db, "perfis_publicos", "d8"), { uid: "d8", nome: "Dona Oito", fotoPerfil: FT });
+    await setDoc(doc(db, "perfis_publicos", "d8b"), { uid: "d8b", nome: "Outra Oito", fotoPerfil: "" });
+    await setDoc(doc(db, "diario", "d8Outro"), { autorId: "d8b", nome: "Outra Oito", texto: "x", quemComenta: "mutuos", criadoEm: antigo });
+    await setDoc(doc(db, "comentarios", "d8c0"), { postId: "d8Outro", postAutorId: "d8b", autorId: "d8b", texto: "x", criadoEm: antigo });
+    for (const r of ["d8_d8b", "d8b_d8"]) await setDoc(doc(db, "relacoes", r), { tipo: "seguir", seguidorId: r.split("_")[0], alvoId: r.split("_")[1], criadoEm: antigo });
+  });
+  const envio = async (tipo, col, id, dados, uid = "d8") => {
+    await semRegras((db) => deleteDoc(doc(db, "ritmo", uid)));
+    const db = ctx(uid), b = writeBatch(db);
+    b.set(doc(db, col, id), dados); b.set(doc(db, "ritmo", uid), contaDoDia(tipo, id));
+    return b.commit();
+  };
+  const pub = (id, extra = {}, uid = "d8") => envio("pub", "diario", id, { autorId: uid, nome: "Dona Oito", fotoPerfil: FT, texto: "oi", criadoEm: serverTimestamp(), ...extra }, uid);
+  const horas = (n) => Timestamp.fromMillis(Date.now() + n * 3600e3);
+  await t("item 8: publicação com o nome, a foto e a data certos", () => assertSucceeds(pub("d8p1")));
+  await t("item 8: nome e foto vazios continuam valendo", () => assertSucceeds(pub("d8p2", { nome: "", fotoPerfil: "" })));
+  await t("item 8: conta sem perfil público publica sem nome", () => assertSucceeds(pub("d8p3", { nome: "", fotoPerfil: "" }, "d8sem")));
+  await t("item 8: data no futuro é recusada", () => assertFails(pub("d8r1", { criadoEm: horas(24 * 30) })));
+  await t("item 8: data no passado é recusada", () => assertFails(pub("d8r2", { criadoEm: horas(-24 * 30) })));
+  await t("item 8: publicação sem data é recusada", () => assertFails(pub("d8r3", { criadoEm: null })));
+  await t("item 8: nome de outra pessoa é recusado", () => assertFails(pub("d8r4", { nome: "Help Floripa Oficial" })));
+  await t("item 8: foto de outra pessoa é recusada", () => assertFails(pub("d8r5", { fotoPerfil: B + "fotosPerfil%2Fd8b.jpg?alt=media" })));
+  await t("item 8: publicação com o id de uma que já teve estrelas é recusada (apagar e refazer para subir)", async () => {
+    await semRegras((db) => setDoc(doc(db, "diario_notas", "d8Velha"), { total: 3, soma: 15 }));
+    await assertFails(pub("d8Velha"));
+  });
+  const muda = (id, d) => updateDoc(doc(ctx("d8"), "diario", id), d);
+  await t("item 8: editar não troca o nome nem a foto por outros", async () => { await assertFails(muda("d8p1", { nome: "Prefeitura" })); await assertFails(muda("d8p1", { fotoPerfil: B + "fotosPerfil%2Fd8b.jpg" })); });
+  await t("item 8: editar passa a publicação para o nome de agora", () => assertSucceeds(muda("d8p2", { nome: "Dona Oito", fotoPerfil: FT })));
+  await t("item 8: publicação com o nome antigo ainda pode ter o texto editado", async () => {
+    await semRegras((db) => setDoc(doc(db, "diario", "d8Ant"), { autorId: "d8", nome: "Nome Antigo", fotoPerfil: "", texto: "x", criadoEm: antigo }));
+    await assertSucceeds(muda("d8Ant", { texto: "novo", editadoEm: serverTimestamp() }));
+  });
+  await t("item 8: publicação comum não sobe ao topo com 'publicar agora'", () => assertFails(muda("d8Ant", { agendadoPara: serverTimestamp() })));
+  await t("item 8: a que já saiu também não sobe de novo", async () => {
+    await semRegras((db) => setDoc(doc(db, "diario", "d8Saiu"), { autorId: "d8", texto: "x", agendadoPara: antigo, criadoEm: antigo }));
+    await assertFails(muda("d8Saiu", { agendadoPara: serverTimestamp() }));
+  });
+  await t("item 8: foto e vídeo só do Storage do site", async () => {
+    await assertFails(pub("d8r6", { mediaUrl: FORA + "diario%2Fd8%2F1.jpg?alt=media", mediaTipo: "image" }));
+    await assertFails(pub("d8r7", { mediaUrl: FORA + "diario%2Fd8%2F1.mp4?alt=media", mediaTipo: "video" }));
+    await assertSucceeds(pub("d8p4", { mediaUrl: B + "diario%2Fd8%2F1.jpg?alt=media", mediaTipo: "image" }));
+  });
+  const com = (id, extra = {}) => envio("com", "comentarios", id, { postId: "d8Outro", postAutorId: "d8b", autorId: "d8", nome: "Dona Oito", foto: FT, texto: "oi", respostaA: "d8c0", respostaAutorId: "d8b", criadoEm: serverTimestamp(), ...extra });
+  await t("item 8: comentário (resposta, só seguidores mútuos) com nome e foto certos cabe", () => assertSucceeds(com("d8c1")));
+  await t("item 8: comentário com nome ou foto de outra pessoa é recusado", async () => { await assertFails(com("d8c2", { nome: "Suporte Help Floripa" })); await assertFails(com("d8c3", { foto: B + "x.jpg" })); });
+  await t("item 8: foto do comentário só do Storage do site", async () => { await assertFails(com("d8c4", { midia: { tipo: "imagem", url: FORA + "a.jpg" } })); await assertSucceeds(com("d8c5", { midia: { tipo: "imagem", url: B + "a.jpg" } })); });
+  const rep = (nome) => setDoc(doc(ctx("d8"), "republicacoes", "d8Outro_d8"), { postId: "d8Outro", uid: "d8", postAutorId: "d8b", nome, criadoEm: serverTimestamp() });
+  await t("item 8: republicar com nome de outra pessoa é recusado; com o seu, vale", async () => { await assertFails(rep("Outra Oito")); await assertSucceeds(rep("Dona Oito")); });
+  await t("item 8: foto do flash só do Storage do site", async () => {
+    const fl = (id, midia) => envio("flash", "stories", id, { autorId: "d8", nome: "Dona Oito", tipo: "imagem", midia, restrito: false, criadoEm: serverTimestamp() });
+    await assertFails(fl("d8f1", FORA + "stories%2Fd8%2F1.jpg")); await assertSucceeds(fl("d8f2", B + "stories%2Fd8%2F1.jpg"));
   });
 }
 
@@ -2643,7 +2707,7 @@ if (!SEM_DESAP) {
 
 // ===================== Arquivos no chat e nas Notas (22/12/2026): só o que o servidor examinou =====================
 {
-  const URL_D = "https://firebasestorage.googleapis.com/v0/b/x/o/documentos%2Fana%2Fd1?alt=media&token=t#t=9";
+  const URL_D = "https://firebasestorage.googleapis.com/v0/b/helpfloripa-61e0d.firebasestorage.app/o/documentos%2Fana%2Fd1?alt=media&token=t#t=9";
   await semRegras(async (db) => {
     await setDoc(doc(db, "conversas/arqa_arqb"), { participantes: ["arqa", "arqb"], ultimaMensagem: "", atualizadoEm: serverTimestamp() });
     const x = { uid: "arqa", nota: false, conversaId: "arqa_arqb", nome: "a.pdf", tam: 9, tipo: "arquivo", url: URL_D };

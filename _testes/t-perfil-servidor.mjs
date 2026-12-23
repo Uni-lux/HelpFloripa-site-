@@ -67,7 +67,7 @@ console.log("Fotos");
 const JPG = "data:image/jpeg;base64,/9j/4AAQ" + "A".repeat(100);
 r = await salvar(p1, { fotoPerfil: JPG }); ok(r.ok && (await pub(p1.uid)).fotoPerfil === JPG, "foto do site (data:image) aceita");
 r = await salvar(p1, { fotoPerfil: "https://exemplo.com/foto.jpg" }); ok(!r.ok && /não veio/.test(r.msg), "foto de outro site é recusada");
-const st = (pasta, uid) => `https://firebasestorage.googleapis.com/v0/b/demo-hf.appspot.com/o/${pasta}%2F${uid}_abc.jpg?alt=media&token=1`;
+const st = (pasta, uid) => `https://firebasestorage.googleapis.com/v0/b/helpfloripa-61e0d.firebasestorage.app/o/${pasta}%2F${uid}_abc.jpg?alt=media&token=1`;
 r = await salvar(p1, { fotoCapa: st("fotosCapa", p1.uid) }); ok(r.ok && (await pub(p1.uid)).fotoCapa === st("fotosCapa", p1.uid), "capa na própria pasta do Storage aceita");
 r = await salvar(p1, { fotoPerfil: st("fotosPerfil", p2.uid) }); ok(!r.ok, "foto da pasta de OUTRA pessoa é recusada");
 r = await salvar(p1, { fotoPerfil: "data:image/jpeg;base64," + "A".repeat(910000) }); ok(!r.ok && /grande/.test(r.msg), "foto grande demais é recusada");

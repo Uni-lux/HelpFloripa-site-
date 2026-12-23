@@ -154,7 +154,7 @@ import("./campos.js?v=3").then((m) => m.ligarCampos()).catch((e) => console.warn
 // "Voltar" fecha a janela que está aberta por cima, em vez de sair da página (voltar.js).
 import("./voltar.js?v=25").then((m) => m.ligarVoltar()).catch((e) => console.warn("[Voltar]", e?.message || e));
 // Capa dos vídeos (no lugar da capa cinza com ▶ do celular): capas-videos.js.
-import("./capas-videos.js?v=1").catch((e) => console.warn("[Capas]", e?.message || e));
+import("./capas-videos.js?v=2").catch((e) => console.warn("[Capas]", e?.message || e));
 // "Voltar" que tiraria a pessoa do site pergunta antes ("Sair do Help Floripa?").
 import("./confirmar.js?v=18").then((m) => m.guardarSaida()).catch((e) => console.warn("[Saída]", e?.message || e));
 
@@ -274,8 +274,8 @@ onAuthStateChanged(auth, async (u) => {
     // (agendadas.js) e o que uma suspensão já vencida escondeu volta (guardar.js).
     import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js").then(async (f) => {
       const fbx = { ...f, db };
-      const [ag, gu] = await Promise.all([import("./agendadas.js?v=5"), import("./guardar.js?v=1")]);
-      await ag.publicarVencidas(fbx, u.uid, { perfil: d }).catch(() => {});
+      const [ag, gu] = await Promise.all([import("./agendadas.js?v=6"), import("./guardar.js?v=1")]);
+      await ag.publicarVencidas(fbx, u.uid).catch(() => {});
       await gu.devolverVencidos(fbx, u.uid).catch(() => {});
     }).catch(() => {});
     // Notificações com o app fechado (push.js): o endereço do aparelho pode mudar; renova 1×/dia se estiver ligado.

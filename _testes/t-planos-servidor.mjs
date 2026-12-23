@@ -87,7 +87,7 @@ console.log("Negociação (baixa renda) da pessoa");
 const NEG = { tipo: "apoio", plano: "plus", contato: "(48) 99999-0000", mensagem: "Sou autônomo e a renda caiu bastante este mês, preciso de ajuda.", mesesPedidos: 3, comprovanteTipo: "bolsa", declaracao: true, comprovante: { tipo: "imagem", url: "data:image/jpeg;base64,/9j/4AAQ", nome: "bolsa.jpg" } };
 r = await bruno("negociacao", { ...NEG, declaracao: false }); ok(!r.ok && /declaração/.test(r.msg), "sem a declaração é recusada");
 r = await bruno("negociacao", { ...NEG, comprovante: { tipo: "arquivo", url: "data:text/html;base64,PGgxPg==", nome: "x.html" } }); ok(!r.ok, "anexo html é recusado");
-r = await bruno("negociacao", { ...NEG, comprovante: { tipo: "imagem", url: "https://firebasestorage.googleapis.com/v0/b/x/o/negociacoes%2Foutra%2Fa.jpg", nome: "a.jpg" } }); ok(!r.ok, "anexo na pasta de outra pessoa é recusado");
+r = await bruno("negociacao", { ...NEG, comprovante: { tipo: "imagem", url: "https://firebasestorage.googleapis.com/v0/b/helpfloripa-61e0d.firebasestorage.app/o/negociacoes%2Foutra%2Fa.jpg", nome: "a.jpg" } }); ok(!r.ok, "anexo na pasta de outra pessoa é recusado");
 r = await bruno("negociacao", { ...NEG, valorProposto: 0.01 });
 let ng = (await db.doc(`planos_negociacoes/${U.bruno}`).get()).data();
 ok(r.ok && ng.status === "novo" && ng.valorProposto === 14.95 && ng.email === "bruno@teste.com", "pedido enviado; preço da baixa renda vem do servidor");

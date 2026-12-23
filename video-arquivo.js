@@ -137,7 +137,7 @@ export function ligarTrecho(v, url, aoFim) {
 // e vai no fim do link, como as partes: "#capa=<link da foto>". O fragmento não vai para o servidor, então as regras
 // (link do Storage) ficam iguais. Vídeos antigos (sem capa): o quadro é tirado na hora, no aparelho (`miniaturaVideo`).
 // =====================================================
-const CAPA_OK = /^https:\/\/firebasestorage\.googleapis\.com\/v0\/b\/[^/]+\/o\/[^#\s"'<>]+$/;
+const CAPA_OK = /^https:\/\/firebasestorage\.googleapis\.com\/v0\/b\/helpfloripa-61e0d\.firebasestorage\.app\/o\/[^#\s"'<>]+$/;
 const CAPA_TESTE = () => typeof window !== "undefined" && window.__hfCapaTeste instanceof RegExp ? window.__hfCapaTeste : null;
 export function comCapa(url, capa) {
   if (!capa) return url;

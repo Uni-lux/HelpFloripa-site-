@@ -7,7 +7,7 @@
 // =====================================================
 import { lerPlano, nivelPlano } from "./planos-base.js?v=17";
 import { lerFlashesVisiveis } from "./flash-privado.js?v=1";
-import { ligarTrecho } from "./video-arquivo.js?v=4";
+import { ligarTrecho } from "./video-arquivo.js?v=5";
 const DIA = 864e5, TEMPO_FOTO = 6000;
 const COR_TIPO = { servicos: "#00adee", delivery: "#ff7a1a", lojinha: "#b066ff", imoveis: "#2fbf71", saude: "#0fb5a6", automotivo: "#f5b301" };
 const ms = (t) => (t?.toMillis ? t.toMillis() : t?.seconds ? t.seconds * 1000 : typeof t === "number" ? t : 0);

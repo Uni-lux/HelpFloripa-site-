@@ -93,7 +93,7 @@ export function montarNegociacao(d, uid, conta) {
     const c = d.comprovante;
     const url = String(c?.url || "");
     const okUrl = url.length <= 750000 && (/^data:(image\/jpeg|application\/pdf);base64,/.test(url)
-      || url.startsWith(`https://firebasestorage.googleapis.com/v0/b/`) && url.includes(`/o/negociacoes%2F${uid}%2F`)
+      || url.startsWith(`https://firebasestorage.googleapis.com/v0/b/helpfloripa-61e0d.firebasestorage.app/o/negociacoes%2F${uid}%2F`)
       || (process.env.FUNCTIONS_EMULATOR === "true" && /^http:\/\/127\.0\.0\.1:9199\//.test(url) && url.includes(`/o/negociacoes%2F${uid}%2F`)));
     if (!c || !["imagem", "arquivo"].includes(c.tipo) || !okUrl) throw erro("invalid-argument", "Anexe a foto ou o PDF do documento que comprova a renda.");
     const meses = Number(d.mesesPedidos);
