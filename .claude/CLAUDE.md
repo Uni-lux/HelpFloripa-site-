@@ -4581,7 +4581,7 @@ chat da equipe).
   `system-images;android-33;default` (a "atd" não tem SystemUI), bem mais lenta.
 - **Ligação minimizada com botões, arrastar para desligar e "Ligar de volta" direto (23/12/2026, prints do dono: "tudo passou" no #375; PR depois
   do #375, sem regra nem função nova; só APK novo):** janelinha do vídeo (a do Android, `JanelaPip`, e a do app, `JanelaNoApp`) com Microfone · Encerrar ·
-  Câmera. Pílula da voz: o Encerrar só desliga ARRASTANDO para a esquerda (`EstiloLigacao.desliga`, 55% do caminho); um toque mostra a dica; o leitor de tela
+  Câmera. Pílula da voz = foto · tempo · Microfone · Encerrar (sem setinha, "simples e profissional", pedido dele): o Encerrar só desliga ARRASTANDO para a esquerda (`EstiloLigacao.desliga`, 55% do caminho); um toque mostra a dica; o leitor de tela
   desliga com o toque. **Ligar de volta** na notificação de chamada perdida = `RetornoActivity` (sem tela) → tela da ligação, sem passar pelo Mensagens; sem
   permissão, outra conta ou ligação nativa desligada = pela página, como antes. Ligar sem a página: `LigacaoNativa.ligarSemPagina`.
 - **ONDE PARAMOS (23/12/2026, leia primeiro; substitui as notas de fim de chat de 19, 20 e 22/12):** PRs até o #371 mesclados. Deploy dos

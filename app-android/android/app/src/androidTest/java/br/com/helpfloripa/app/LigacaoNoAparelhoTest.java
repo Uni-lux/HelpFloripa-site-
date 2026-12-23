@@ -178,6 +178,10 @@ public class LigacaoNoAparelhoTest {
                 esperar(() -> botao("Desligar a câmera") != null || botao("Ligar a câmera") != null, "botão da câmera");
                 assertEquals("os botões não abrem a tela", false, EmLigacaoActivity.naFrente);
             } else {
+                tocarAte("Desligar o microfone", () -> !l.mic && botao("Ligar o microfone") != null);
+                Thread.sleep(LENTO); foto("minimizada-voz-mudo");
+                assertFalse("silenciar não desliga nem abre a tela", l.terminou() || EmLigacaoActivity.naFrente);
+                tocarAte("Ligar o microfone", () -> l.mic);
                 android.view.View fim = botao("Encerrar a ligação");
                 tocarEm(fim); Thread.sleep(1500); foto("minimizada-dica");
                 assertFalse("um toque não desliga", l.terminou());

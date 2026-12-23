@@ -18,7 +18,7 @@ import android.widget.TextView;
 
 /**
  * Ligação minimizada DENTRO do app (23/12/2026, relato do dono: minimizando, a ligação continuava mas não ficava nada na tela).
- *   Voz: uma pílula com a foto, o tempo e o Encerrar, que se ARRASTA para a esquerda (um toque sem querer não derruba a ligação).
+ *   Voz: uma pílula com a foto, o tempo, o Microfone e o Encerrar, que se ARRASTA para a esquerda (um toque sem querer não derruba a ligação).
  *   Vídeo: uma janelinha com a imagem da outra pessoa e Microfone · Encerrar · Câmera, para quando o Android não abre a dele
  *   (celular sem janelinha, desligada nos ajustes, ou fechada no X).
  * Fica por cima do site em qualquer página, arrasta e gruda no lado mais perto; tocar volta para a ligação. Aparece sempre que
@@ -48,7 +48,7 @@ final class JanelaNoApp implements LigacaoNativa.Ouvinte {
 
     private final MainActivity a; private final LigacaoNativa l; private final EstiloLigacao e; private final boolean video;
     private final FrameLayout raiz, caixa;
-    private TextView tempo; private ImageView bMic, bCam, seta; private View trilho; private TelaVideo tela; private ImageView foto; private boolean comImagem;
+    private TextView tempo; private ImageView bMic, bCam; private View trilho; private TelaVideo tela; private ImageView foto; private boolean comImagem;
     private final Runnable relogio = new Runnable() { @Override public void run() { pintar(); H.postDelayed(this, 1000); } };
 
     private JanelaNoApp(MainActivity a, LigacaoNativa l) {
@@ -73,11 +73,10 @@ final class JanelaNoApp implements LigacaoNativa.Ouvinte {
         LinearLayout p = new LinearLayout(a); p.setGravity(Gravity.CENTER_VERTICAL); p.setPadding(e.px(6), e.px(6), e.px(6), e.px(6));
         GradientDrawable f = EstiloLigacao.redondo(0xF20C151B, e.px(28)); f.setStroke(e.px(1), 0x6600ADEE); caixa.setBackground(f);
         foto = new ImageView(a); p.addView(foto, new LinearLayout.LayoutParams(e.px(42), e.px(42)));
-        tempo = e.texto("", 15.5f, Color.WHITE, true); tempo.setPadding(e.px(10), 0, e.px(12), 0); tempo.setMinWidth(e.px(66));
+        tempo = e.texto("", 15.5f, Color.WHITE, true); tempo.setGravity(Gravity.CENTER); tempo.setPadding(e.px(10), 0, e.px(10), 0); tempo.setMinWidth(e.px(66));
         p.addView(tempo);
-        // A setinha ao lado do Encerrar mostra para onde arrastar.
-        seta = new ImageView(a); seta.setImageResource(R.drawable.ic_lig_seta); seta.setColorFilter(0x99FFFFFF); seta.setRotation(-90);
-        LinearLayout.LayoutParams ls = new LinearLayout.LayoutParams(e.px(20), e.px(20)); ls.rightMargin = e.px(3); p.addView(seta, ls);
+        bMic = botao(42); bMic.setOnClickListener(x -> l.alternarMic());
+        LinearLayout.LayoutParams lm = new LinearLayout.LayoutParams(e.px(42), e.px(42)); lm.rightMargin = e.px(8); p.addView(bMic, lm);
         View fim = encerrar(42); fim.setOnTouchListener(this::desligarArrastando);
         p.addView(fim, new LinearLayout.LayoutParams(e.px(42), e.px(42)));
         trilho = new View(a); trilho.setBackground(EstiloLigacao.redondo(0xFF8E2A2E, e.px(21))); trilho.setVisibility(View.INVISIBLE);
@@ -110,7 +109,7 @@ final class JanelaNoApp implements LigacaoNativa.Ouvinte {
         String d = (ligado ? "Desligar " : "Ligar ") + oQue;
         if (d.contentEquals(v.getContentDescription() == null ? "" : v.getContentDescription())) return;
         v.setContentDescription(d); v.setImageResource(ligado ? sim : nao); v.setColorFilter(ligado ? Color.WHITE : EstiloLigacao.VERMELHO);
-        v.setBackground(EstiloLigacao.comToque(EstiloLigacao.redondo(ligado ? 0x8C000000 : Color.WHITE, e.px(19)), e.px(19)));
+        v.setBackground(EstiloLigacao.comToque(EstiloLigacao.redondo(ligado ? (video ? 0x8C000000 : 0x24FFFFFF) : Color.WHITE, e.px(21)), e.px(21)));
     }
     private void camera() {
         int r = l.alternarCamera();
@@ -133,8 +132,8 @@ final class JanelaNoApp implements LigacaoNativa.Ouvinte {
         String t = l.fase == LigacaoNativa.Fase.CONECTADA ? EmLigacaoActivity.tempo(Math.max(0, (System.currentTimeMillis() - l.inicio) / 1000))
             : l.fase == LigacaoNativa.Fase.CHAMANDO ? "Chamando" : l.fase == LigacaoNativa.Fase.RECONECTANDO ? "Sem sinal" : "Conectando";
         if (!t.contentEquals(tempo.getText())) tempo.setText(t);
-        if (tela == null) return;
         estado(bMic, l.mic, R.drawable.ic_lig_mic, R.drawable.ic_lig_mic_off, "o microfone");
+        if (tela == null) return;
         estado(bCam, l.cam, R.drawable.ic_lig_video, R.drawable.ic_lig_video_off, "a câmera");
         boolean img = l.temVideoRemoto();
         if (img != comImagem) { comImagem = img; tela.limpar(); l.telas(null, img ? tela : null); }
@@ -166,7 +165,7 @@ final class JanelaNoApp implements LigacaoNativa.Ouvinte {
         float curso = Math.max(1, v.getLeft() - foto.getLeft()), t = Math.min(1, -x / curso);
         trilho.setVisibility(x < 0 ? View.VISIBLE : View.INVISIBLE);
         FrameLayout.LayoutParams p = (FrameLayout.LayoutParams) trilho.getLayoutParams(); p.width = Math.round(v.getWidth() - x); trilho.setLayoutParams(p);
-        tempo.setAlpha(1 - t); seta.setAlpha(x < 0 ? 0 : 1);
+        tempo.setAlpha(1 - t); bMic.setAlpha(Math.max(0, 1 - t * 2.5f)); // some antes de o vermelho passar por cima
     }
     private void voltarFim(View v, float de, long t0, int vez) {
         if (vez != vezFim || caixa.getParent() == null) return;
