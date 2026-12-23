@@ -11,7 +11,7 @@ import { limparTexto } from "./anti-trava.js";
 import { onCall, onRequest, HttpsError } from "firebase-functions/v2/https";
 import { defineSecret, defineString } from "firebase-functions/params";
 import { logger } from "firebase-functions";
-import { initializeApp } from "firebase-admin/app";
+import { initializeApp, getApp } from "firebase-admin/app";
 import { getFirestore, FieldValue, Timestamp } from "firebase-admin/firestore";
 import { criarApi, pagar, ErroPagamento, confirmarPagamento, cancelarPixMp, assinaturaOk, segredoServe } from "./pagamentos.js";
 
@@ -402,7 +402,7 @@ export const pushChamada = onDocumentCreated({ ...OPC, timeoutSeconds: 120, docu
 export const ligacao = chamavel("ligacao", { region: REGIAO, maxInstances: 20, concurrency: 80, timeoutSeconds: 120 }, async (req) => {
   if (!req.auth) throw new HttpsError("unauthenticated", "Entre na sua conta.");
   const { acao, id } = req.data || {};
-  if (acao === "aquecer") return { ok: true };
+  if (acao === "aquecer") { await aquecerAviso(); return { ok: true }; }
   // Ligações nativas do app (LigacaoNativa.java): o Firebase do Android entra na MESMA conta que já está no site. Só a
   // própria conta (o token é de quem pediu, nunca de outra pessoa).
   if (acao === "token") {
@@ -416,6 +416,17 @@ export const ligacao = chamavel("ligacao", { region: REGIAO, maxInstances: 20, c
   try { return { ok: true, avisou: await avisarLigacaoUmaVez(id, s.data()) }; }
   catch (e) { logger.warn("ligacao", e?.message || e); throw new HttpsError("unavailable", "Não foi possível avisar agora."); }
 });
+// "Aquecer" também abre o banco e pega a credencial das notificações: numa cópia recém-criada da função isso somava uns segundos
+// ao 1º aviso, e a 1ª ligação demorava a tocar do outro lado (relato do dono, 23/12/2026).
+let aquecida = 0;
+async function aquecerAviso() {
+  if (Date.now() - aquecida < 20 * 60000) return;
+  aquecida = Date.now();
+  await Promise.race([
+    Promise.allSettled([chaveDasNotif(), db.doc("servidor_config/notif").get(), EMULADOR ? null : getApp().options.credential?.getAccessToken?.()]),
+    new Promise((ok) => setTimeout(ok, 4000))
+  ]);
+}
 async function limparConexao(ref) {
   const tirar = FieldValue.delete();
   await ref.update({ oferta: tirar, resposta: tirar, reoferta: tirar, reresposta: tirar });

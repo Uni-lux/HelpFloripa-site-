@@ -96,14 +96,15 @@ ok(await esperar(async () => /Sem internet/.test(await bru.textContent(".toast")
 ok(await bru.locator(".hfl").count() === 0, "nenhuma tela de chamada aberta");
 await B.ctx.setOffline(false); await bru.waitForTimeout(1500);
 
-// 9) Internet fraca (o banco não responde): desiste em 15 s e a gravação da fila sai cancelada.
-await bru.evaluate(async () => { const f = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js"); await f.disableNetwork(window.firebaseDb); });
+// 9) Internet fraca (o banco não responde): desiste em 15 s e nada sai depois, quando a internet volta.
+const quantas = async () => (await db.collection("chamadas").count().get()).data().count, nAntes = await quantas();
+await bru.route(/127\.0\.0\.1:8085/, () => {}); // os pedidos ficam sem resposta nenhuma
 await bru.click("#btnLigar");
 ok(await esperar(async () => /fraca demais/.test(await bru.textContent(".toast").catch(() => "")), 22000), "banco sem resposta: desiste com aviso em até 15 s");
 ok(await bru.locator(".hfl").count() === 0, "a tela de chamada fecha");
-await bru.evaluate(async () => { const f = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js"); await f.enableNetwork(window.firebaseDb); });
-ok(await esperar(async () => ((await ultima())?.data() || {}).status === "cancelada", 10000), "quando a internet volta a ligação chega já cancelada");
-await ana.waitForTimeout(2000);
+await bru.unroute(/127\.0\.0\.1:8085/); await bru.waitForTimeout(5000);
+// (o pedido que estava no ar pode chegar ao banco quando a internet volta: aí já sai cancelado)
+ok(await quantas() === nAntes || await esperar(async () => ((await ultima())?.data() || {}).status === "cancelada", 5000), "a internet voltou e nenhuma ligação fica chamando");
 ok(await ana.locator(".hfl").count() === 0, "e não toca para a outra pessoa");
 
 ok(!erros.length, "sem erros: " + erros.join(" | "));

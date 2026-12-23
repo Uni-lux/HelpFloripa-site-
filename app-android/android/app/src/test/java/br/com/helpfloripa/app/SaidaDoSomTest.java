@@ -1,18 +1,29 @@
 package br.com.helpfloripa.app;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import java.util.Arrays;
+import java.util.List;
 import org.junit.Test;
 
 public class SaidaDoSomTest {
-    @Test public void confere() {
-        assertTrue(SaidaDoSom.confere(true, "alto"));
-        for (String s : new String[]{"fone", "bluetooth", "fio"}) { assertTrue(SaidaDoSom.confere(false, s)); assertFalse(SaidaDoSom.confere(true, s)); }
-        assertFalse(SaidaDoSom.confere(false, "alto"));
+    private static final List<String> SEM_FONE = Arrays.asList("alto", "fone"), COM_BT = Arrays.asList("alto", "fone", "bluetooth"), COM_FIO = Arrays.asList("alto", "fio");
+    @Test public void comeco() {
+        assertEquals("fone", SaidaDoSom.inicial(false, SEM_FONE)); // voz: no ouvido
+        assertEquals("alto", SaidaDoSom.inicial(true, SEM_FONE));  // vídeo: alto-falante
+        assertEquals("bluetooth", SaidaDoSom.inicial(true, COM_BT)); // fone conectado ganha, também no vídeo
+        assertEquals("fio", SaidaDoSom.inicial(false, COM_FIO));
+        assertEquals("alto", SaidaDoSom.inicial(false, Arrays.asList("alto"))); // tablet
     }
-    @Test public void insisteSoLogoDepoisDoPedido() {
-        assertTrue(SaidaDoSom.pedirDeNovo(900, 0));   // aviso de passagem do sistema: não desfaz a escolha
-        assertFalse(SaidaDoSom.pedirDeNovo(900, 3));  // não insiste para sempre: mostra a saída de verdade
-        assertFalse(SaidaDoSom.pedirDeNovo(60000, 0)); // o carro/relógio trocou no meio da conversa: aceita
+    @Test public void escolhaDaPessoaFica() {
+        assertEquals("alto", SaidaDoSom.vale("alto", false, COM_BT)); // escolheu o alto-falante com o fone conectado
+        assertEquals("fone", SaidaDoSom.vale("fone", true, SEM_FONE));
+        assertEquals("fone", SaidaDoSom.vale("bluetooth", false, SEM_FONE)); // o fone saiu no meio
+        assertEquals("alto", SaidaDoSom.vale("bluetooth", true, SEM_FONE));
+    }
+    @Test public void botao() {
+        assertEquals("alto", SaidaDoSom.alternar("fone")); assertEquals("fone", SaidaDoSom.alternar("alto"));
+        assertTrue(SaidaDoSom.precisaLista(COM_BT)); assertFalse(SaidaDoSom.precisaLista(SEM_FONE));
     }
 }

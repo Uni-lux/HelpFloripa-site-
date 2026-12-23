@@ -464,12 +464,6 @@ body.modo-chamadas .pills, body.modo-chamadas #faixaSuporte { display: none !imp
 .rc-nova svg { width: 18px; height: 18px; }
 .rc-limpar { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; min-height: 40px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; padding: 6px 8px; border-radius: 999px; }
 .rc-limpar svg { width: 17px; height: 17px; }
-/* os 4 filtros sempre cabem na largura (antes "Feitas" ficava cortado no celular) */
-.rc-filtros { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 0 12px 8px; }
-.rc-filtros .pill { min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding-left: 6px; padding-right: 6px; font-size: 13.5px; white-space: nowrap; }
-.rc-num { min-width: 18px !important; height: 18px !important; padding: 0 5px !important; font-size: 11px !important; }
-.rc-num { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px; display: inline-grid; place-items: center; font-size: 11.5px; font-weight: 800; background: color-mix(in srgb, currentColor 16%, transparent); }
-.rc-filtros .pill.perd .rc-num { background: #ef4444; color: #fff; }
 .rc-busca { display: flex; align-items: center; gap: 8px; margin: 2px 12px 6px; padding: 0 12px; min-height: 42px; border-radius: 12px; background: var(--panel-2); border: 1px solid var(--line); color: var(--muted); }
 .rc-busca input { flex: 1; min-width: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 15px; outline: none; padding: 9px 0; }
 .rc-busca svg { width: 18px; height: 18px; flex: none; }
@@ -1124,9 +1118,6 @@ body.selecionando .conv-item.marcada .sel-marca { display: grid; background: #0a
 .bolha.so-audio:has(.hf-audio.foto-dir) .meta { right: 68px; }
 .bolha.so-audio:has(.hf-audio.foto-dir) .hf-audio-rodape { padding-right: 52px; }
 .bolha.so-audio:has(.hf-audio.wa) { padding: 6px 8px 6px 8px; }
-/* Filtros das Chamadas: os 4 cabem em 360 px com o estilo novo das pílulas */
-.rc-filtros { gap: 4px; }
-.rc-filtros .pill { padding: 0 4px; font-size: 12.5px; gap: 4px; }
 
 /* =====================================================================================================
    09/11/2026 (prints do dono): topo da lista no jeito dos mensageiros, faixa do atendimento compacta,
@@ -1203,7 +1194,6 @@ body.selecionando .conv-item.marcada .sel-marca { animation: selMarca .18s ease-
    ===================================================================================================== */
 .rc-resumo { font-size: 12px; color: var(--muted); }
 .rc-lado { flex: none; display: flex; align-items: center; gap: 8px; }
-.rc-novas { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px; display: grid; place-items: center; background: #ef4444; color: #fff; font-size: 11.5px; font-weight: 800; }
 .rc-item.nova .rc-tx b::after { display: none; }
 .rcd { gap: 14px; }
 .rcd .rcd-cab { flex-direction: column; text-align: center; gap: 6px; padding-top: 4px; }
@@ -2003,3 +1993,23 @@ html:has(> body.com-barra), body.com-barra { overflow-x: clip; }
 .lv-vivo-tit small.fim { color: var(--muted); }
 .en-busca { width: 100%; min-height: 46px; margin-bottom: 8px; }
 .en-achados { display: grid; margin-bottom: 8px; }
+
+/* ---------- Aba Chamadas (23/12/2026): Recentes com o resumo da semana, uma linha por pessoa em cada dia ---------- */
+.rc-cab { display: flex; align-items: center; gap: 8px; padding: 10px 8px 0 16px; }
+.rc-cab-tx { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.rc-cab strong { font-size: 18px; font-weight: 800; }
+.rc-cab small { color: var(--muted); font-size: 13px; }
+.rc-mais { flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; color: var(--muted); display: grid; place-items: center; cursor: pointer; }
+.rc-mais svg { width: 22px; height: 22px; }
+.rc-item { padding: 10px 14px 10px 16px; }
+.rc-item .avatar { width: 50px; height: 50px; }
+.rc-nome { align-items: center; }
+.rc-item.perdida .rc-tx .rc-nome .rc-nm { color: #ef4444; }
+.rc-qtd { flex: none; margin: 0; min-width: 20px; padding: 1px 6px; border-radius: 99px; text-align: center; font-size: 11.5px; font-weight: 700; color: var(--muted); background: color-mix(in srgb, var(--text) 9%, transparent); }
+.rc-linha .rc-sit { font-weight: 500; }
+.rc-linha .rc-sit.perdida { flex: none; color: #ef4444; font-weight: 600; }
+:root[data-theme="light"] .rc-item.perdida .rc-tx .rc-nome .rc-nm, :root[data-theme="light"] .rc-linha .rc-sit.perdida { color: #d02f2f; }
+.rc-voltar-todas { justify-self: start; padding: 4px 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+/* perdidas novas: o número fica no canto do telefone da aba e some ao tocar nela (pedido do dono, 23/12/2026) */
+.modo-ic { position: relative; display: inline-flex; }
+.modos .modo-ic .modo-n { position: absolute; right: 70%; bottom: 72%; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; font-size: 10px; }

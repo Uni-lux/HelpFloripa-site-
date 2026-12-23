@@ -44,7 +44,7 @@ const carga = JSON.parse(Buffer.from(tk.split(".")[1], "base64url").toString());
 ok(carga.uid === U.ana, "o token é da própria conta (Ana)");
 // 1b) Ligação no sistema do celular (Telefonia): o site manda a chave uma vez por página.
 const cfg = await ana.evaluate(() => window.__nat.config || []);
-ok(cfg.length === 1 && cfg[0].sistema === true, "o site diz ao app para usar o sistema do celular (uma vez)");
+ok(cfg.length === 1 && cfg[0].sistema === false, "o site diz ao app para NÃO pôr a ligação no sistema do celular (uma vez)");
 ok(cfg[0].turn === false, "e diz que o TURN está desligado (chave TURN_LIGADO do servidor.js)");
 
 // 2) Ligar pelo app: vai pelo motor nativo, sem a tela do site, e o cartão da ligação sai no chat com o resultado.

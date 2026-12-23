@@ -9,7 +9,7 @@
 // Redes que não deixam a conexão direta (alguns 4G e redes de empresa) precisam de um servidor TURN (repasse): o
 // Cloudflare Realtime TURN, com credenciais de 4 h pedidas à Cloud Function credenciaisTurn (servidoresIce, Etapa C).
 // =====================================================
-import { collection, doc, setDoc, updateDoc, getDoc, onSnapshot, addDoc, query, where, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { collection, doc, runTransaction, updateDoc, getDoc, onSnapshot, addDoc, query, where, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { TURN_LIGADO, REGIAO_FUNCOES, LIGACAO_NATIVA } from "./servidor.js?v=8";
 import { criarMini } from "./chamada-mini.js?v=4";
 
@@ -1089,8 +1089,12 @@ function vigiar(ctx, pc, encerrar) {
 let saindoApp = 0; // desde quando uma ligação está saindo pelo app
 // Pelo app do Android (ligação nativa): devolve o resultado, ou null para seguir pelo site.
 async function ligarPeloApp(eu, { para, nome, foto, conv, tipo }) {
+  if (!pluginNativa()) return null;
+  aquecerLigacao(true); // o servidor acorda enquanto o celular prepara a ligação (a 1ª demorava a tocar do outro lado)
   if (!(await nativaLogo(eu, 4000))) return null;
-  try { await permissaoMidia(tipo); } catch (e) { return { status: "erro", erro: erroMidia(e, tipo) }; }
+  // Já liberados no celular: não abre a câmera e o microfone pela página só para conferir (atrasava a ligação).
+  const e0 = await pluginNativa().estado().catch(() => null);
+  if (!(e0?.mic && (tipo !== "video" || e0?.cam))) try { await permissaoMidia(tipo); } catch (e) { return { status: "erro", erro: erroMidia(e, tipo) }; }
   try {
     marcarOcupado(true); comum().saindo = { para, nativa: true };
     const r = await pluginNativa().ligar({ para, conv, tipo, nome: nome || "", foto: fotoSegura(foto) });
@@ -1115,6 +1119,7 @@ async function motivoRecusa(eu, para) {
     return `${geral >= dela ? "Você fez muitas ligações sem resposta." : "Você já ligou muitas vezes para esta pessoa."} Tente de novo em ${min} min ou mande uma mensagem.`;
   } catch { return padrao; }
 }
+const telaEscondida = () => document.visibilityState === "hidden" && !window.__hfTesteFundo;
 // ligar({ para, nome, foto, conv, tipo }) → resolve com { status, duracaoSeg } quando a chamada acaba.
 export function ligar({ para, nome, foto, conv, tipo = "audio" }) {
   return new Promise(async (resolver) => {
@@ -1123,6 +1128,8 @@ export function ligar({ para, nome, foto, conv, tipo = "audio" }) {
     if (ocupado()) return resolver({ status: "erro", erro: "Você já está numa chamada." });
     if (!window.RTCPeerConnection || !navigator.mediaDevices?.getUserMedia) return resolver({ status: "erro", erro: "Este navegador não faz ligações. Atualize o navegador ou use outro." });
     if (navigator.onLine === false) return resolver({ status: "erro", erro: "Sem internet. Conecte-se para ligar." });
+    // Ligação só sai com a página à vista: um pedido que ficou esperando com o app no fundo não liga sozinho depois.
+    if (telaEscondida()) return resolver({ status: "erro", erro: "Abra o app para ligar." });
     // App do Android com a ligação nativa: a tela, o som e a conexão são do celular; aqui só espera o fim (o cartão da
     // ligação no chat sai com o resultado, igual).
     // Dois toques em "Ligar" abriam dois pedidos: o segundo voltava "ocupado" e apagava a marca da ligação que estava saindo.
@@ -1167,11 +1174,15 @@ export function ligar({ para, nome, foto, conv, tipo = "audio" }) {
       await esperarCaminhos(pc, 1500);
       if (fim) return;
       // Sem resposta do banco (internet caiu, sinal fraco): antes ficava "Chamando…" para sempre, porque a gravação
-      // espera a internet voltar. Em 15 s desiste; a gravação que ficou na fila é cancelada logo atrás dela (mesma
-      // ordem), para a outra pessoa não ver tocar uma ligação de quem já desistiu.
+      // espera a internet voltar. Em 15 s desiste.
       let semResposta = false;
+      // Em transação: precisa da internet NA HORA e nunca fica na fila do aparelho. Uma gravação comum guardada sem internet
+      // saía minutos ou horas depois, e a outra pessoa recebia uma ligação que ninguém tinha feito (relato do dono, 23/12/2026).
+      const criando = runTransaction(db(), async (t) => { if (semResposta || fim) throw Object.assign(new Error("desistiu"), { code: "sem-resposta" }); t.set(ctx.ref, { de: eu, para, conv, tipo, status: "chamando", oferta: sdpDe(pc, oferta), criadoEm: serverTimestamp() }); });
+      // Entrou logo depois de eu desistir: cancela.
+      criando.then(() => { if (semResposta) return updateDoc(ctx.ref, { status: "cancelada", fimEm: serverTimestamp(), encerradaPor: eu }); }).catch(() => {});
       await Promise.race([
-        setDoc(ctx.ref, { de: eu, para, conv, tipo, status: "chamando", oferta: sdpDe(pc, oferta), criadoEm: serverTimestamp() }),
+        criando,
         new Promise((_, nao) => setTimeout(() => { semResposta = true; nao(Object.assign(new Error("sem-resposta"), { code: "sem-resposta" })); }, 15000))
       ]);
       ctx.criada = true;
@@ -1182,7 +1193,6 @@ export function ligar({ para, nome, foto, conv, tipo = "audio" }) {
       console.warn("[Chamada]", e?.code || e);
       if (fim) return;
       fim = true; finalizarLocal(ctx);
-      if (e?.code === "sem-resposta") updateDoc(ctx.ref, { status: "cancelada", fimEm: serverTimestamp(), encerradaPor: eu }).catch(() => {});
       return resolver({ status: "erro", erro: e?.code === "permission-denied" ? await motivoRecusa(eu, para) : e?.code === "sem-resposta" ? "A internet está fraca demais para ligar. Tente de novo." : "Não foi possível ligar agora." });
     }
     // Cancelou enquanto a chamada era criada: antes ela ficava "chamando" e a outra pessoa via tocar por 45 s.
@@ -1265,9 +1275,10 @@ function pluginNativa() {
 }
 let nativaUid = "", nativaPedido = null;
 // Ligação no sistema do celular (Telefonia.java, 22/12/2026): true = no app, as ligações entram no sistema do Android
-// (fone Bluetooth/carro atendem e desligam, ligação do chip põe a nossa em espera). false = como antes, só com as telas
-// do app. Chave para desligar sem app novo se algum celular se der mal com isso.
-const LIGACAO_SISTEMA = true;
+// (fone Bluetooth/carro atendem e desligam). DESLIGADO em 23/12/2026: entrando no sistema, o Android avisa TODOS os apps que
+// "o telefone está tocando", com número privado. Apps de despertador/identificador de chamadas com propaganda abriam a tela
+// deles por cima da nossa ("Ver informação da chamada"). O app novo nem tem mais essa parte; isto desliga no app antigo.
+const LIGACAO_SISTEMA = false;
 // App Check do Firebase do app (Play Integrity, 22/12/2026). Ligar SÓ depois de registrar o app no App Check do Firebase
 // com o SHA-256 da Play (_regras/APP-ANDROID-LEIA-ME.md). Antes de "Exigir" o App Check, isto precisa estar ligado.
 const APP_CHECK_APP = false;
@@ -1297,15 +1308,20 @@ export function nativaPronta(uid) {
 const nativaLogo = (uid, ms) => Promise.race([nativaPronta(uid).catch(() => false), new Promise((ok) => setTimeout(() => ok(false), ms))]);
 // Cartão da ligação nativa que ficou sem escrever (a página que ligou fechou no meio): a página do Mensagens escreve.
 export function nativaCartaoFeito(id) { try { if (id) pluginNativa()?.feito?.({ id })?.catch?.(() => {}); } catch {} }
-export async function cartoesPendentesNativa(uid, escrever) {
-  const n = pluginNativa();
-  if (!n?.pendentes || !uid) return;
-  const { lista = [] } = await n.pendentes().catch(() => ({}));
-  for (const p of lista) {
-    // Só os desta conta e os que já tiveram tempo de ser escritos pela página que ligou.
-    if (!p?.id || !p.conv || (p.uid && p.uid !== uid) || Date.now() - (Number(p.em) || 0) < 15000) continue;
-    try { await escrever(p); await n.feito({ id: p.id }); } catch (e) { console.warn("[Chamada] cartão pendente", e?.message || e); }
-  }
+let escrevendoCartoes = null; // uma passada por vez: duas ao mesmo tempo escreviam o mesmo cartão duas vezes
+export function cartoesPendentesNativa(uid, escrever) {
+  return escrevendoCartoes ||= (async () => {
+    const n = pluginNativa();
+    if (!n?.pendentes || !uid) return;
+    const { lista = [] } = await n.pendentes().catch(() => ({}));
+    for (const p of lista) {
+      // Só os desta conta e os que já tiveram tempo de ser escritos pela página que ligou.
+      const idade = Date.now() - (Number(p?.em) || 0);
+      if (!p?.id || !p.conv || (p.uid && p.uid !== uid) || idade < 15000) continue;
+      // De outro dia: o cartão entraria com a hora de agora, no meio de outra conversa. A chamada continua no registro.
+      try { if (idade < 6 * 3600e3) await escrever(p); await n.feito({ id: p.id }); } catch (e) { console.warn("[Chamada] cartão pendente", e?.message || e); }
+    }
+  })().finally(() => { escrevendoCartoes = null; });
 }
 export function sairNativa() { try { pluginNativa()?.sair?.()?.catch?.(() => {}); } catch {} nativaUid = ""; }
 // Pede a permissão do microfone (e da câmera) pelo site: o Android mostra o pedido para o app inteiro.
@@ -1376,6 +1392,7 @@ export function aquecerLigacao(forcar = false) {
     sessionStorage.setItem(k, String(Date.now()));
   } catch {}
   funcaoLigacao("aquecer").catch(() => {});
+  try { pluginNativa()?.aquecer?.()?.catch?.(() => {}); } catch {} // motor da ligação e banco do app já prontos
 }
 // Atender pelo id (ligacao.html): não espera a escuta das chamadas; a escuta, quando chegar, vê que é a mesma e não toca.
 export async function atenderPorId(id) {

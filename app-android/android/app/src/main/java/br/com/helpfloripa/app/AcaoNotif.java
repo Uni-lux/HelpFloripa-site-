@@ -40,9 +40,7 @@ public class AcaoNotif extends BroadcastReceiver {
             try {
                 boolean recusar = "recusar".equals(acao);
                 String c = recusar ? d.get("chamada") : d.get("conversa");
-                if (recusar) Notificador.tirar(ctx, "chamada-" + d.get("chamada"));
-                if (recusar) HFNotifPlugin.pararToque();
-                if (recusar) Telefonia.fim(d.get("chamada"), "recusada");
+                if (recusar) { Chamadas.resolvida(ctx, d.get("chamada")); ChamadaActivity.fechar(d.get("chamada")); }
                 // Com a ligação nativa, recusa direto pelo banco (não precisa da chave da notificação).
                 if (recusar && LigacaoNativa.pronto(ctx, d.get("u"))) {
                     // Espera gravar: com o app fechado, o Android pode parar o processo assim que este aviso termina, e quem

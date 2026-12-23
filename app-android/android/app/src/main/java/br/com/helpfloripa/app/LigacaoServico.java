@@ -29,7 +29,7 @@ import androidx.core.graphics.drawable.IconCompat;
 public class LigacaoServico extends Service {
     static final String CANAL = "hf_em_ligacao";
     static final int ID = 7310;
-    static final String ACAO_ENCERRAR = "hf.ligacao.ENCERRAR";
+    static final String ACAO_ENCERRAR = "hf.ligacao.ENCERRAR", ACAO_MIC = "hf.ligacao.MIC";
 
     /** Liga (ou atualiza) a notificação da ligação. Devolve false se o Android não deixou. */
     static boolean ligar(Context ctx, String nome, String foto, boolean video, long desde, String situacao) {
@@ -85,6 +85,11 @@ public class LigacaoServico extends Service {
             if (n == null || n.terminou()) { MainActivity.ligacaoVideo(false); MainActivity.ligacaoAcabou(); }
             return START_NOT_STICKY;
         }
+        if (intent != null && ACAO_MIC.equals(intent.getAction())) { // botão da janelinha
+            LigacaoNativa n = LigacaoNativa.atual();
+            if (n != null && !n.terminou()) n.alternarMic(); else pararAqui(startId);
+            return START_NOT_STICKY;
+        }
         if (intent == null) { pararAqui(startId); return START_NOT_STICKY; } // o Android recriou o serviço sem a ligação
         noCaminho.decrementAndGet();
         final int esta = ++versao;
@@ -120,9 +125,9 @@ public class LigacaoServico extends Service {
         int fone = ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL;
         // Sem microfone liberado não há ligação; mesmo assim o Android exige que o serviço apareça antes de parar.
         if ((mic | cam) == 0) { naFrente(n, fone); return false; }
-        // Ligação nativa no sistema do celular (Telefonia): o tipo "ligação" deixa o Android manter o app no fundo.
+        // O tipo "ligação" deixa o Android manter o app no fundo.
         LigacaoNativa l = LigacaoNativa.atual();
-        if (l != null && !l.terminou() && Telefonia.temConexao(l.id) && naFrente(n, mic | cam | fone)) return true;
+        if (l != null && !l.terminou() && naFrente(n, mic | cam | fone)) return true;
         if (naFrente(n, mic | cam)) return true;
         // Com o app no fundo o Android recusa a câmera e, do 14 em diante, também o microfone. Antes, recusado tudo, o serviço
         // parava sem nunca ter aparecido e o Android FECHAVA o app no meio da ligação. O que faltou volta em completar().
@@ -145,7 +150,7 @@ public class LigacaoServico extends Service {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent abrir = PendingIntent.getActivity(this, ID + 2, volta, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         NotificationCompat.Builder b = new NotificationCompat.Builder(this, CANAL)
-            .setSmallIcon(R.drawable.ic_stat_hf)
+            .setSmallIcon(video ? R.drawable.ic_lig_video : R.drawable.ic_lig_atender)
             .setColor(Notificador.CIANO)
             .setLargeIcon(bmp)
             .setContentTitle(nome)

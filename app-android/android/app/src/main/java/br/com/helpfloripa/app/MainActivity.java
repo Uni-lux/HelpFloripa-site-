@@ -193,10 +193,13 @@ public class MainActivity extends BridgeActivity {
             final View dv = getWindow().getDecorView();
             dv.removeCallbacks(conferirBloqueio);
             dv.postDelayed(conferirBloqueio, 45000);
-            if (url != null && url.contains("atender=")) { Notificador.tirar(this, "chamada-" + chamada); HFNotifPlugin.pararToque(); }
+            if (url != null && url.contains("atender=")) Chamadas.resolvida(this, chamada);
         }
         if (url == null || url.isEmpty() || !url.matches("^[a-z0-9-]+\\.html(\\?[A-Za-z0-9_=&%.-]*)?$")) return;
         i.removeExtra(EXTRA_URL);
+        // "Ligar de volta": a hora do toque vai junto. A página só liga se for agora mesmo (mensagens-app.js); antes, com a internet
+        // lenta, ela carregava depois e ligava sozinha.
+        if (url.contains("&ligar=")) url += "&em=" + System.currentTimeMillis();
         final String destino = Notificador.SITE + url + (url.contains("?") ? "&" : "?") + "origem=app";
         WebView w = getBridge() != null ? getBridge().getWebView() : null;
         if (w == null) return;

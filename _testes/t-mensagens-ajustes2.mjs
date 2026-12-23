@@ -32,12 +32,12 @@ await p.waitForTimeout(120);
 const restou = await p.locator("#listaConversas .conv-item").count();
 ok(restou === 0, `ao trocar para Chamadas a lista de conversas some na hora (${restou} sobrando)`);
 await A.ctx.unroute(/127\.0\.0\.1:8085\/.*Listen\/channel/);
-await esperar(async () => (await p.locator(".rc-filtros").count()) === 1, 15000);
+await esperar(async () => (await p.locator(".rc-cab, .rc-vazio").count()) === 1, 15000);
 // volta e vai de novo: desenha com o que já tinha
 await p.locator('.modos [data-modo="pessoal"]').tap(); await p.waitForTimeout(400);
 await A.ctx.route(/127\.0\.0\.1:8085\/.*Listen\/channel/, async (r) => { await new Promise((ok) => setTimeout(ok, 2500)); r.continue().catch(() => {}); });
 await p.locator('.modos [data-modo="chamadas"]').tap();
-ok(await esperar(async () => (await p.locator(".rc-filtros").count()) === 1 && (await p.locator("#listaConversas .conv-item").count()) === 0, 900), "2ª vez: Chamadas aparecem na hora com o que já foi lido");
+ok(await esperar(async () => (await p.locator(".rc-cab, .rc-vazio").count()) === 1 && (await p.locator("#listaConversas .conv-item").count()) === 0, 900), "2ª vez: Chamadas aparecem na hora com o que já foi lido");
 await A.ctx.unroute(/127\.0\.0\.1:8085\/.*Listen\/channel/);
 
 // Figurinha segurada

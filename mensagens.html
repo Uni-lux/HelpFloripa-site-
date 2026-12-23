@@ -54,7 +54,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="mensagens.css?v=58" />
+  <link rel="stylesheet" href="mensagens.css?v=59" />
   <script type="module" src="firebase.js"></script>
   <script type="module" src="auth-guard.js"></script>
 </head>
@@ -95,6 +95,7 @@
     <symbol id="i-enviar" viewBox="0 0 24 24"><path d="M3.4 20.4l17.45-7.48a1 1 0 000-1.84L3.4 3.6a1 1 0 00-1.39.91L2 9.12c0 .5.37.93.87.99L17 12 2.87 13.88c-.5.07-.87.5-.87 1l.01 4.61c0 .71.73 1.2 1.39.91z" style="fill:currentColor;stroke:none"/></symbol>
     <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8.5A2.5 2.5 0 016.5 6h1.8l1.5-2h4.4l1.5 2h1.8A2.5 2.5 0 0120 8.5v9a2.5 2.5 0 01-2.5 2.5h-11A2.5 2.5 0 014 17.5z"/><circle cx="12" cy="13" r="3.6"/></symbol>
     <symbol id="i-telefone" viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2"/></symbol>
+    <symbol id="i-telefone-mais" viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2"/><path d="M17.5 3.5v6M14.5 6.5h6"/></symbol>
     <symbol id="i-videochamada" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2.5"/><path d="M16 10.5l5-3v9l-5-3"/></symbol>
     <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21"/></symbol>
     <symbol id="i-fechar" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
@@ -169,7 +170,7 @@
       <div class="modos" role="tablist" aria-label="Tipo de conversa">
         <button type="button" role="tab" data-modo="pessoal" aria-selected="true"><svg class="i"><use href="#i-perfil"/></svg>Pessoal<b class="modo-n" hidden></b></button>
         <button type="button" role="tab" data-modo="negocios" aria-selected="false"><svg class="i"><use href="#i-maleta"/></svg>Negócios<b class="modo-n" hidden></b></button>
-        <button type="button" role="tab" data-modo="chamadas" aria-selected="false"><svg class="i"><use href="#i-telefone"/></svg>Chamadas<b class="modo-n" hidden></b></button>
+        <button type="button" role="tab" data-modo="chamadas" aria-selected="false"><span class="modo-ic"><svg class="i"><use href="#i-telefone"/></svg><b class="modo-n" hidden></b></span>Chamadas</button>
       </div>
       <div class="pills" role="tablist">
         <button type="button" class="pill on" data-filtro="todas" role="tab" aria-selected="true" hidden>Voltar a todas</button>
@@ -660,6 +661,6 @@
     <img id="visualizadorImg" alt="Imagem da conversa" />
   </div>
 
-  <script type="module" src="mensagens-app.js?v=169"></script>
+  <script type="module" src="mensagens-app.js?v=170"></script>
 </body>
 </html>
