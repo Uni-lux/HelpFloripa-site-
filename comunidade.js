@@ -519,7 +519,9 @@ function abrirForm(a = null, catInicial = "doacao") {
       // Distância: pelo centro da cidade (o anúncio não guarda endereço, só bairro e cidade).
       if (a) {
         // Campos que deixaram de valer (trocou de categoria não pode; mas limpa o que sobrou).
-        await gravarNaRede(() => fb.setDoc(fb.doc(fb.db, "comunidade", a.id), { ...dados, criadoEm: a.criadoEm }, { merge: false }), toast);
+        // Só atualiza: mandar o criadoEm de volta quebrava ao editar logo depois de publicar (a data da tela não é a do banco).
+        const sobras = Object.fromEntries(["tipoItem", "estado", "entrega", "quarto", "achado"].filter((c) => !(c in dados)).map((c) => [c, fb.deleteField()]));
+        await gravarNaRede(() => fb.updateDoc(fb.doc(fb.db, "comunidade", a.id), { ...dados, ...sobras }), toast);
         Object.assign(a, dados, { atualizadoEm: { toMillis: () => Date.now() } });
       } else {
         const ref = await gravarNaRede(() => fb.addDoc(fb.collection(fb.db, "comunidade"), { ...dados, criadoEm: fb.serverTimestamp() }), toast);

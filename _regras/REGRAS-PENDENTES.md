@@ -7,19 +7,19 @@ Hoje a maior parte da validação pesada fica nas Cloud Functions, e as regras d
 funções são `perfil`, `negocios`, `pedidos`, `planos`, `moderacao`, `avaliacoes`, `suporte`, `presentes`, `help`,
 `verificacao`, `corrida`, `roubos` e `horaCerta`. Assim o arquivo cabe com folga no limite de 256.000 bytes compilados.
 
-**Falta publicar (23/12/2026):** os itens 4 (Ligações) e 9 (lista do Help), juntos: regras com 1368 testes + 5 funções (comando no topo do `LEIA-ME.md`). Os itens 1 a 3 e os
+**Falta publicar (23/12/2026):** o item 5 (Comunidade), só regras, 1410 testes (comando no topo do `LEIA-ME.md`). Os itens 1 a 4, o 9 e os
 arquivos do chat estão no ar desde 23/12/2026.
 
 ## Ainda aberto (varredura de 22/12/2026: um item por vez, um PR por item)
 - [x] 1. Conversa do chat: resumo, hora, assunto, mensagem fixada, edição e reações (**publicado em 22/12/2026**)
 - [x] 2. Help e pets: conversas de serviço, quem vê e quem ajuda, dados do pet (**publicado em 23/12/2026**)
 - [x] 3. Limite diário: cada item precisa da sua soma, e o resumo da conversa vai junto com a mensagem (**publicado em 23/12/2026**; as versões antigas do site valem até 06/01/2027, a regra fecha sozinha)
-- [x] 4. Ligações: quem pode ligar, limite sem resposta, quem escreve cada resultado e dados da conexão (feito, **falta publicar**)
-- [ ] 5. Comunidade: data e fotos
+- [x] 4. Ligações: quem pode ligar, limite sem resposta, quem escreve cada resultado e dados da conexão (**publicado em 23/12/2026**)
+- [x] 5. Comunidade: data sempre a do servidor e fotos só da própria pessoa (feito, **falta publicar**)
 - [ ] 6. Caixa de perguntas
 - [ ] 7. Item escondido pela equipe
 - [ ] 8. Diário: data e nome da publicação
-- [x] 9. Lista "perto de você" do Help pelo servidor (PR #367, **falta publicar**)
+- [x] 9. Lista "perto de você" do Help pelo servidor (PR #367, **publicado em 23/12/2026**)
 
 Os detalhes de cada um não ficam aqui antes de corrigidos: este repositório é público.
 

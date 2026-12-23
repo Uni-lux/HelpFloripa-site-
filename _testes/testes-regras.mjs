@@ -1445,6 +1445,41 @@ await t("comunidade: banido do programa não anuncia", () => assertFails(setDoc(
 await t("comunidade: dono marca como concluído", () => assertSucceeds(updateDoc(doc(ctx("ana"), "comunidade", "c1"), { status: "concluido", atualizadoEm: serverTimestamp() })));
 await t("comunidade: dono não troca o texto para venda", () => assertFails(updateDoc(doc(ctx("ana"), "comunidade", "c2"), { titulo: "Vendo tudo", atualizadoEm: serverTimestamp() })));
 await t("comunidade: outra pessoa não edita", () => assertFails(updateDoc(doc(ctx("dono"), "comunidade", "c2"), { status: "concluido" })));
+// Varredura das regras, item 5: data e fotos do anúncio.
+{
+  const B = "https://firebasestorage.googleapis.com/v0/b/helpfloripa-61e0d.firebasestorage.app/o/";
+  const minha = (n) => `${B}comunidade%2Fana%2F${n}_mrz1k.jpg?alt=media&token=0a1b-2c3d`, JPG = "data:image/jpeg;base64,/9j/4AAQ+Zz=";
+  const novo = (id, x) => setDoc(doc(ctx("ana"), "comunidade", id), com("ana", x)), muda = (id, x) => updateDoc(doc(ctx("ana"), "comunidade", id), { ...x });
+  const futuro = Timestamp.fromMillis(Date.now() + 300 * 864e5), passado = Timestamp.fromMillis(Date.now() - 30 * 864e5);
+  await t("comunidade data: anúncio com data no futuro é recusado", () => assertFails(novo("it5a", { atualizadoEm: futuro })));
+  await t("comunidade data: anúncio com data no passado é recusado", () => assertFails(novo("it5a", { atualizadoEm: passado })));
+  await t("comunidade data: anúncio sem a data de atualização é recusado", () => { const d = com("ana"); delete d.atualizadoEm; return assertFails(setDoc(doc(ctx("ana"), "comunidade", "it5a"), d)); });
+  await t("comunidade data: a do servidor passa", () => assertSucceeds(novo("it5a")));
+  await t("comunidade data: editar pondo data no futuro é recusado", () => assertFails(muda("it5a", { atualizadoEm: futuro })));
+  await t("comunidade data: editar com data de texto é recusado", () => assertFails(muda("it5a", { atualizadoEm: "2099-01-01" })));
+  await t("comunidade data: renovar com a hora do servidor passa", () => assertSucceeds(muda("it5a", { status: "disponivel", atualizadoEm: serverTimestamp() })));
+  await semRegras((db) => setDoc(doc(db, "comunidade", "it5v"), { ...com("ana"), criadoEm: passado, atualizadoEm: futuro }));
+  await t("comunidade data: anúncio antigo com data no futuro não muda mantendo ela", () => assertFails(muda("it5v", { status: "reservado" })));
+  await t("comunidade data: e volta ao normal com a hora do servidor", () => assertSucceeds(muda("it5v", { status: "reservado", atualizadoEm: serverTimestamp() })));
+  for (const [nome, fotos] of [
+    ["de outro site", ["https://exemplo.com/foto.jpg"]], ["de outro site depois de uma boa", [JPG, "https://exemplo.com/foto.jpg"]],
+    ["da pasta de outra pessoa", [minha(0).replace("%2Fana%2F", "%2Fbia%2F")]], ["de outra pasta (chat)", [minha(0).replace("comunidade%2F", "mensagens%2F")]],
+    ["do Storage de outro projeto", [minha(0).replace("helpfloripa-61e0d.firebasestorage.app", "outro.appspot.com")]],
+    ["em SVG", ["data:image/svg+xml;base64,PHN2Zz4="]], ["com aspas no link", [minha(0) + '");x:url("https://exemplo.com']], ["com quebra de linha", [minha(0) + "\nhttps://exemplo.com"]],
+    ["que não é texto", [123]], ["que é um mapa", [{ url: JPG }]], ["vazia", [""]], ["cinco fotos", [JPG, JPG, JPG, JPG, JPG]], ["fotos em texto", JPG]
+  ]) {
+    await t(`comunidade fotos: ${nome} é recusada`, () => assertFails(novo("it5f", { fotos })));
+    await t(`comunidade fotos: ${nome} é recusada também ao editar`, () => assertFails(muda("it5a", { fotos, atualizadoEm: serverTimestamp() })));
+  }
+  await t("comunidade fotos: quatro do Storage passam", () => assertSucceeds(novo("it5s", { fotos: [0, 1, 2, 3].map(minha) })));
+  await t("comunidade fotos: dentro do documento e do Storage juntas passam", () => assertSucceeds(novo("it5m", { fotos: [JPG, minha(1)] })));
+  await t("comunidade fotos: quatro fotos grandes no documento passam", () => assertSucceeds(novo("it5g", { fotos: [1, 2, 3, 4].map(() => "data:image/jpeg;base64," + "Ab9/".repeat(55000)) })));
+  await t("comunidade fotos: tirar uma foto passa", () => assertSucceeds(muda("it5s", { fotos: [minha(0), minha(2)], atualizadoEm: serverTimestamp() })));
+  await t("comunidade: quarto com TUDO junto (4 fotos, busca, lugar) cabe", () => assertSucceeds(novo("it5q", { categoria: "quarto", tipoItem: "", titulo: "Vaga perto da UFSC", descricao: "x".repeat(1000), fotos: [0, 1, 2, 3].map(minha), geo: { lat: -27.6, lng: -48.5 }, busca: Array.from({ length: 100 }, (_, i) => "p" + i), quarto: { vaga: "compartilhado", rateio: 600, contasInclusas: true, mobiliado: true, vagas: 2, para: "mulheres", disponivelEm: "2027-01-10", regras: "Sem fumar" } })));
+  await semRegras((db) => setDoc(doc(db, "comunidade", "it5h"), { ...com("ana"), fotos: ["https://exemplo.com/antiga.jpg"] }));
+  await t("comunidade fotos: anúncio antigo com foto de fora ainda pode ser concluído", () => assertSucceeds(muda("it5h", { status: "concluido", atualizadoEm: serverTimestamp() })));
+  await t("comunidade fotos: mas não volta ao ar com ela", () => assertFails(muda("it5h", { status: "disponivel", atualizadoEm: serverTimestamp() })));
+}
 await t("comunidade: moderação esconde", () => assertSucceeds(updateDoc(doc(ctx("mod"), "comunidade", "c2"), { ocultoAte: Timestamp.fromMillis(Date.now() + 9e9), ocultoPelaEquipe: true })));
 await t("comunidade: escondido pela equipe, o dono não mostra de novo", () => assertFails(updateDoc(doc(ctx("ana"), "comunidade", "c2"), { ocultoAte: null })));
 await t("comunidade: moderação apaga", () => assertSucceeds(deleteDoc(doc(ctx("mod"), "comunidade", "c5"))));
