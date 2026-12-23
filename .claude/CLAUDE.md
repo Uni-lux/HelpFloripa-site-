@@ -4520,45 +4520,27 @@ chat da equipe).
   exato; o pedido aberto continua pelo `get` da regra). Limites: 40 regiões por dia (`servidor_limites.helpCel`) e 30 por minuto (na memória de cada cópia). Raio de 25 km agora pega também a célula de
   cima/baixo (faltavam pedidos a mais de ~19 km ao norte/sul). Site: `sos-perto.js` `sosPerto(pos, raio)`, relê a cada 20 s com a tela à mostra; a faixa do Mural usa (guardado 3 min na aba). A leitura direta por
   região vale só até 06/01/2027 (`ritmoAntigoVale`), também como reserva se o servidor cair. Teste `t-help-perto.mjs` (servidor | tela). **Próximo da varredura: item 4 (ligações).**
-- **ONDE PARAMOS (23/12/2026, leia primeiro):** PRs até o #364 mesclados (as 4 funções dos arquivos respondem no ar;regras dos #358 e #359 publicadas em 22/12; faltam as dos arquivos (#362) e do #360, publicar tudo junto: `_regras/LEIA-ME.md`). O APK da
-  15ª varredura (a ponte site–app) e o do "Compartilhar" ainda não têm resultado de teste no celular. **Itens nativos combinados: todos programados.** Ideias ainda não
-  combinadas: links do site abrindo no app, digital/rosto, widget, iPhone. **Depende dele:** segredos do TURN (`TURN_LIGADO`), registrar o app
-  no App Check quando estiver na Play (`APP_CHECK_APP`), declarações dos serviços phoneCall/microfone/câmera/localização no Play Console e o teste no
-  celular (ainda sem resultado das ligações dos PRs #339 a #341 nem do seletor de fotos). As notas de 20/12 abaixo são mais antigas.
-**PARA O PRÓXIMO CHAT (20/12/2026, fim do chat):** PR #315 (teclado, "lida" verde, gravação de áudio) mesclado; PR #316
-(login "Help Floripa" + links para os atalhos do Google) aberto. **Próximo (uma coisa de cada vez, pedido dele): aba Chamadas**
-(mensagens-app.js). Causas: `renderizarChamadas` grava `gravarCfgCham({ visto: Date.now() })` a CADA desenho (tocar em
-"Perdidas" zera os números) e o `visto` só existe no aparelho (`hf-chamadas-<uid>`: app novo/outro celular = todas as perdidas
-antigas contam como novas). Correção já pensada (não commitada, refazer): `NOVA_MAX_MS` 3 dias e `vistoChamadas()` = maior entre
-o do aparelho e `agora − 3 dias`; `vistoVisita` congelado ao ENTRAR na aba (zerado no `trocarModo`), e só então
-`marcarChamadasVistas()` (aparelho + `usuarios.chamadasVisto`, sem regra nova: usuarios é livre para o dono); `perdidasNovas` e
-`renderizarChamadas` usam `vistoVisita`; no `daConta` da conta, `chamadasVisto` maior que o do aparelho entra no aparelho.
-Teste novo: perdida de 2 semanas não conta, filtro Perdidas não zera, outro aparelho já vem visto.
-**ONDE PARAMOS (19/12/2026, depois do PR #308):** PRs #305 (entrar com @usuário ou celular), #306 (páginas
-guardadas no aparelho pelo `app-versoes.json`), #307 (mensagens baixadas em segundo plano) e #308 (menu/Configurações sem
-internet + "Armazenamento e dados") mesclados. **Falta ele:** conferir no celular (Armazenamento e dados = "Tudo guardado
-neste aparelho" e modo avião) e confirmar o deploy de `functions:entrar`. PRs abertos de outros chats: #286 (Web Push +
-ligação, tem código: conferir se ainda vale antes de mesclar), #272, #270, #119 e #105 (só notas, podem ser fechados).
-**Próximo:** etapa 2 do roteiro, item 1 (Solicitações de mensagem, com duas contas: A não segue B), um ponto por vez.
-
-**ONDE PARAMOS (19/12/2026, fim do chat):** PRs #295, #296 e #297 mesclados (domínio fora da lista, abrir o e-mail no
-aplicativo, e-mails reorganizados e páginas de senha/confirmação numa tela só com o ícone ao lado do título). Domínio do
-Resend **verificado** e e-mails próprios chegando. **Falta ele:** publicar `functions:emailConta` de novo (a versão do #297,
-com o e-mail reorganizado). **Decidido por ele (19/12):** no COMPUTADOR fica o modelo de DUAS colunas
-(marca à esquerda, cartão à direita) em todas as páginas de acesso — login, cadastro, conta, e também conta-acao,
-recuperar-senha e verificar-email voltaram a ter a coluna (ele tinha confundido com o celular, que já é uma coluna só).
-O ícone ao lado do título continua. Não propor "uma tela só" de novo. **Pergunta aberta:** se anota a foto do remetente no Gmail (BIMI) para depois. **Depois:** voltar à etapa 2, item 1
-(Solicitações de mensagem, com duas contas: A não segue B), e seguir os outros itens da etapa 2 na ordem.
-**PARA O PRÓXIMO CHAT (19/12/2026, pedido dele):** etapa 1 do roteiro (`_regras/LISTA-DO-QUE-FAZER.md`) FECHADA:
-PR #293 mesclado (proteção contra quadro/injeção/redirect de golpe no login e no cadastro, e-mails próprios revisados),
-funções `emailConta` e `perfil` publicadas em 19/12 ("Deploy complete!") e TTL de `email_limites.expiraEm` ATIVO.
-PR #294 (só anotações) aberto. **Próximo: etapa 2 "Conferir o que está no ar"**, juntos, com duas contas (seguir a lista
-da etapa 2, um ponto por vez). Lembrar: as outras 39 páginas recebem a proteção SÓ NO FINAL (etapa 7); DMARC
-p=none → p=quarantine daqui a algumas semanas (tarefa dele); no Cloud Shell, os avisos EBADENGINE e as "23
-vulnerabilities" do npm são de dependências das funções, não travam o deploy (revisar numa manutenção).
+- **ONDE PARAMOS (23/12/2026, leia primeiro; substitui as notas de fim de chat de 19, 20 e 22/12):** PRs até o #365 mesclados e o site no ar com ele. Nenhum
+  pedido dele em aberto.
+  **1. Perguntar logo de cara:**
+  (a) **O deploy dos PRs #360, #362 e #363 terminou todo?** Olhando de fora em 23/12, `arquivos` e `pushReacao` existem no servidor; a versão das outras seis
+  (`help`, `horaCerta`, `conferirArquivoEnviado`, `suporte`, `planos`, `notifAcao`) e as **regras** (9 partes, 1345 testes) não dá para conferir daqui. O comando único
+  está no topo do `_regras/LEIA-ME.md`. **Prazo: `horaCerta` nova no ar antes de 06/01/2027** (fim do contador antigo, item 3 da varredura das regras).
+  (b) **Como foi o APK do #365 no celular?** (https://github.com/Uni-lux/HelpFloripa-site-/actions/runs/51225276172). O mais importante: as fotos chegam na publicação
+  (3 fotos) e no flash (2)? Também: vídeo segurando o botão, "Só texto", desistir no meio, "Como chegar" numa vitrine.
+  **2. Sem resultado de teste num celular de verdade** (se ele relatar problema, começar por aqui): ligações (alto-falante, toque, "ativo" depois de desligar, vídeo com o
+  celular bloqueado e sem "Não perturbe": causa NÃO reproduzida, só hipóteses corrigidas no #363), galeria e câmera do app, "Compartilhar" de outros apps, gravação de
+  áudio e localização com a tela apagada. As telas nativas rodam no Android virtual daqui; a página dentro do app não.
+  **3. Próximo trabalho, quando ele pedir:** itens 4 a 8 da `_regras/REGRAS-PENDENTES.md` (o 9, lista do Help, está no PR #367) (o próximo é o 4, Ligações; um item por PR) ou a etapa 2 do roteiro (1º ponto:
+  Solicitações de mensagem, com duas contas). Itens nativos combinados: todos programados. Ideias não combinadas: links do site abrindo no app, digital/rosto, widget, iPhone.
+  **4. Depende dele:** segredos do TURN (`TURN_LIGADO`; sem ele parte das ligações no 4G falha), App Check do app quando estiver na Play (`APP_CHECK_APP`), declarações no
+  Play Console (ligação, microfone, câmera, localização e acesso a fotos e vídeos), confirmar os deploys de `entrar` e `emailConta`, DMARC para quarantine.
+  **5. Não refazer/não propor:** lista de conversas nativa (apagada), editor do Flash e formulário de publicar em Java (dois modelos), páginas de acesso numa coluna só no
+  computador (ele escolheu duas colunas). As outras 39 páginas recebem a proteção contra embutir só na etapa 7.
+  **Limite conhecido:** o link da cidade no perfil ainda abre o Google Maps. PRs abertos de outros chats: #286 (tem código; conferir se ainda vale), #272, #270, #119 e
+  #105 (só notas, podem ser fechados por ele).
 **AO COMEÇAR O PRÓXIMO CHAT (pedido dele em 13/11/2026): trazer logo de cara a listinha do que falta corrigir nas
-regras — `_regras/REGRAS-PENDENTES.md` (revisão completa das regras em 5 etapas, 12–13/11; prioridade: Flash "Amigos
-próximos"/"Ocultar de" só escondidos pelo app). Correções da revisão no PR #205 (partes 2, 3, 4, 6, 9, 10, 19, 20; 1053 testes).**
+regras: `_regras/REGRAS-PENDENTES.md` (atualizada em 22/12/2026).**
 **ROTEIRO EM ORDEM (18/12/2026, pedido dele): `_regras/LISTA-DO-QUE-FAZER.md`** — etapas 1 Arrumar a casa → 2 Conferir o
 que está no ar → 3 Decisões → 4 Revisão por área (11 áreas, ordem do público para o interno) → 5 Ligar o que depende de
 segredo → 6 App Android → 7 Abrir e divulgar, + manutenção e guardado para depois. Ao começar um chat, dizer em que
