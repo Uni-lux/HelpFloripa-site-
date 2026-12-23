@@ -32,6 +32,8 @@ public class LigacaoNoAparelhoTest {
     private final Instrumentation ins = InstrumentationRegistry.getInstrumentation();
     private static final long LENTO = 5000; // o Android virtual sem aceleração demora a desenhar
     private Context c;
+    // Um nome por rodada: ligação encerrada não volta a tocar por 2 minutos, nem no teste seguinte.
+    private final String T1 = "t1-" + System.nanoTime(), T2 = "t2-" + System.nanoTime();
 
     @Before public void antes() throws Exception {
         c = ins.getTargetContext();
@@ -39,7 +41,7 @@ public class LigacaoNoAparelhoTest {
             try { ins.getUiAutomation().grantRuntimePermission(c.getPackageName(), p); } catch (Exception ignored) {}
         por("atual", null, null);
     }
-    @After public void depois() throws Exception { por("atual", null, null); Chamadas.resolvida(c, "t1"); Chamadas.resolvida(c, "t2"); Thread.sleep(500); }
+    @After public void depois() throws Exception { por("atual", null, null); Chamadas.resolvida(c, T1); Chamadas.resolvida(c, T2); Thread.sleep(500); }
 
     private static void por(String campo, Object em, Object v) throws Exception { Field f = LigacaoNativa.class.getDeclaredField(campo); f.setAccessible(true); f.set(em, v); }
     private static Map<String, String> chegando(String id, String modo) {
@@ -64,22 +66,22 @@ public class LigacaoNoAparelhoTest {
     }
 
     @Test public void tocaUmaVezEPara() throws Exception {
-        TocandoServico.tocar(c, chegando("t1", "video"));
+        TocandoServico.tocar(c, chegando(T1, "video"));
         esperar(() -> notificacao(TocandoServico.ID) != null, "a notificação da ligação aparece");
         esperar(Toque::tocando, "toca");
-        TocandoServico.tocar(c, chegando("t1", "video")); // aviso repetido
-        assertTrue(TocandoServico.tocando("t1"));
-        TocandoServico.silenciar(c, "t1");
+        TocandoServico.tocar(c, chegando(T1, "video")); // aviso repetido
+        assertTrue(TocandoServico.tocando(T1));
+        TocandoServico.silenciar(c, T1);
         esperar(() -> !Toque.tocando(), "silenciar cala");
         Thread.sleep(800);
         assertTrue("mas a notificação continua, para ainda atender", notificacao(TocandoServico.ID) != null);
-        Chamadas.resolvida(c, "t1");
+        Chamadas.resolvida(c, T1);
         esperar(() -> notificacao(TocandoServico.ID) == null, "acabou: a notificação sai");
-        TocandoServico.tocar(c, chegando("t1", "video")); // aviso atrasado
+        TocandoServico.tocar(c, chegando(T1, "video")); // aviso atrasado
         Thread.sleep(800);
         assertFalse("ligação que acabou não volta a tocar", Toque.tocando());
         // Começou e acabou no mesmo instante: o app não pode cair (serviço pedido e nunca mostrado).
-        TocandoServico.tocar(c, chegando("t2", "audio")); Chamadas.resolvida(c, "t2");
+        TocandoServico.tocar(c, chegando(T2, "audio")); Chamadas.resolvida(c, T2);
         Thread.sleep(2500);
         assertEquals(null, notificacao(TocandoServico.ID));
         assertFalse(Toque.tocando());

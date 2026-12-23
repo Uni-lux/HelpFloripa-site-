@@ -4576,7 +4576,8 @@ chat da equipe).
   ("não tocou: Não perturbe ligado"), com "Deixar tocar" (ajuste do canal → ignorar o Não perturbe). `Toque.caladoPelaLua`. (3) **Minimizar:** o app abria junto com a janelinha do Android e a
   tapava; agora só abre depois que ela existe (`mostrarApp`). `JanelaNoApp.java` = ligação minimizada dentro do app: voz = pílula (foto, tempo, Encerrar), vídeo = janelinha própria quando a do Android não existe,
   está desligada ou foi fechada. Fora do app, a voz fica só na notificação. (4) Recusar balança e Mensagem pulsa, pelo relógio (valem com as animações desligadas). (5) Segurar um link no celular
-  arrastava o endereço (quadro cinza): `sem-menu-imagem.js`. Testes `t-segurar-link.mjs`, `LigacaoNoAparelhoTest` (vivaVozChamando, minimizar). Android virtual COM a janelinha: imagem
+  arrastava o endereço (quadro cinza): `sem-menu-imagem.js`. (6) Ligação que começa e acaba no mesmo instante fechava o app: em serviço de 1º
+  plano, contar o pedido como entregue (`noCaminho`) só DEPOIS do startForeground. Testes `t-segurar-link.mjs`, `LigacaoNoAparelhoTest` (vivaVozChamando, minimizar). Android virtual COM a janelinha: imagem
   `system-images;android-33;default` (a "atd" não tem SystemUI), bem mais lenta.
 - **ONDE PARAMOS (23/12/2026, leia primeiro; substitui as notas de fim de chat de 19, 20 e 22/12):** PRs até o #371 mesclados. Deploy dos
   #360, #362, #363, #367 e #368 CONFIRMADO por ele em 23/12 ("Deploy complete"). #369, #370 e #371 (item 7): ele respondeu "Pronto". Aberto: o PR do item 8.
