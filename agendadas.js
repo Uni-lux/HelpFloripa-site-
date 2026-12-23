@@ -50,16 +50,18 @@ async function registrarEnquete(fb, uid, alvo, e) {
   } catch {}
 }
 
-// Publica agora (na hora marcada ou pelo "Publicar agora"). perfil: nome e foto de agora (opcional).
-export async function publicarAgendada(fb, uid, id, { perfil = null } = {}) {
+// Publica agora (na hora marcada ou pelo "Publicar agora"), com o nome e a foto do perfil público de agora (as regras só
+// aceitam estes; os que ficaram guardados podem ter mudado).
+export async function publicarAgendada(fb, uid, id) {
   const aRef = fb.doc(fb.db, "agendadas", id);
   const s = await fb.getDoc(aRef);
   if (!s.exists()) return null;
   const { dados = {}, quando } = s.data();
   const p = { ...dados, autorId: uid };
   delete p.agendadoPara; delete p.criadoEm;
-  if (perfil?.nome) p.nome = perfil.nome;
-  if (perfil && typeof perfil.fotoPerfil === "string" && /^https:\/\//.test(perfil.fotoPerfil)) p.fotoPerfil = perfil.fotoPerfil;
+  const pub = (await fb.getDoc(fb.doc(fb.db, "perfis_publicos", uid))).data() || {};
+  p.nome = pub.nome || "";
+  p.fotoPerfil = /^https:\/\//.test(pub.fotoPerfil || "") ? pub.fotoPerfil : "";
   // Enquete: a mesma duração, contada de agora (a pessoa escolheu "1 dia" a partir de quando aparece).
   if (p.enquete?.fimEm) {
     const dur = Math.min(7 * 864e5, Math.max(3600e3, ms(p.enquete.fimEm) - (ms(quando) || Date.now())));
@@ -85,13 +87,13 @@ export async function publicarAgendada(fb, uid, id, { perfil = null } = {}) {
 }
 
 // Ao entrar: publica as que já passaram da hora (uma leitura por sessão).
-export async function publicarVencidas(fb, uid, opcoes = {}) {
+export async function publicarVencidas(fb, uid) {
   let lista = [];
   try { lista = (await fb.getDocs(fb.query(col(fb), fb.where("autorId", "==", uid), fb.limit(60)))).docs; } catch { return 0; }
   let n = 0;
   for (const d of lista) {
     if (ms(d.data().quando) > Date.now()) continue;
-    try { if (await publicarAgendada(fb, uid, d.id, opcoes)) n++; } catch (e) { console.warn("[Agendadas]", d.id, e?.code || e); }
+    try { if (await publicarAgendada(fb, uid, d.id)) n++; } catch (e) { console.warn("[Agendadas]", d.id, e?.code || e); }
   }
   return n;
 }

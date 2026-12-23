@@ -4543,16 +4543,22 @@ chat da equipe).
   nem republicar (`pubNoAr`); perfil de negócio fora do ar não abre conversa direta (vira solicitação). Suspensão renovada: o prazo antigo do guardado não vale. A suspensão agora
   esconde também os anúncios da Comunidade; sanção tirada com a conta desativada pela pessoa passa os guardados para o motivo "conta" (ficavam presos). O dono continua podendo
   apagar publicação, anúncio de imóvel e da Comunidade escondidos (decisão antiga).
-- **ONDE PARAMOS (23/12/2026, leia primeiro; substitui as notas de fim de chat de 19, 20 e 22/12):** PRs até o #370 mesclados. Deploy dos
-  #360, #362, #363, #367 e #368 CONFIRMADO por ele em 23/12 ("Deploy complete"). #369 e #370: ele respondeu "Pronto". Aberto: o PR do item 7.
+- **Varredura das regras, item 8: Diário, o último (23/12/2026, PR depois do #371, MUDA REGRAS e as funções horaCerta, perfil, planos, roubos e suporte — não publicadas;
+  9 partes, 1474 testes; sem app novo):** `diario.criadoEm` é a hora do servidor; nome e foto de publicação, comentário e republicação são vazios ou os do **perfil público**
+  (`soDoMeuPerfil` na regra; no site, `autorAgora()` do rede.js: **gravação nova que leva o nome da pessoa = usar ele, nunca `dados.nome`**). "Publicar agora" (`agendadoPara`) só na agendada antiga que ainda
+  não saiu; id que já teve estrelas não se reaproveita. Todo link do Storage nas regras e nessas funções agora exige o bucket do site (escrito nelas: trocou de bucket =
+  mudar lá). `publicarAgendada` lê o perfil público sozinha. A enquete com tudo junto passou do limite de 1.000: a criação virou `publicacaoNovaOk(d, postId)` com `d` numa variável
+  (`request.resource.data` repetido gasta muito). O nome guardado no Flash continua sem conferência (o visor mostra o do perfil). Teste `t-diario-nome.mjs`.
+- **ONDE PARAMOS (23/12/2026, leia primeiro; substitui as notas de fim de chat de 19, 20 e 22/12):** PRs até o #371 mesclados. Deploy dos
+  #360, #362, #363, #367 e #368 CONFIRMADO por ele em 23/12 ("Deploy complete"). #369, #370 e #371 (item 7): ele respondeu "Pronto". Aberto: o PR do item 8.
   **1. Perguntar logo de cara:**
-  (a) O deploy do item 7 (regras + funções negocios e moderacao) terminou? Comando no topo do `_regras/LEIA-ME.md`.
+  (a) O deploy do item 8 (regras + 5 funções) terminou? Comando no topo do `_regras/LEIA-ME.md`.
   (b) **Como foi o APK do #365 no celular?** (https://github.com/Uni-lux/HelpFloripa-site-/actions/runs/51225276172). O mais importante: as fotos chegam na publicação
   (3 fotos) e no flash (2)? Também: vídeo segurando o botão, "Só texto", desistir no meio, "Como chegar" numa vitrine.
   **2. Sem resultado de teste num celular de verdade** (se ele relatar problema, começar por aqui): ligações (alto-falante, toque, "ativo" depois de desligar, vídeo com o
   celular bloqueado e sem "Não perturbe": causa NÃO reproduzida, só hipóteses corrigidas no #363), galeria e câmera do app, "Compartilhar" de outros apps, gravação de
   áudio e localização com a tela apagada. As telas nativas rodam no Android virtual daqui; a página dentro do app não.
-  **3. Próximo trabalho, quando ele pedir:** item 8 da `_regras/REGRAS-PENDENTES.md` (Diário: data e nome da publicação; é o último) ou a etapa 2 do roteiro (1º ponto:
+  **3. Próximo trabalho, quando ele pedir:** a varredura das regras acabou (8 itens); agora é a etapa 2 do roteiro (1º ponto:
   Solicitações de mensagem, com duas contas). Itens nativos combinados: todos programados. Ideias não combinadas: links do site abrindo no app, digital/rosto, widget, iPhone.
   **4. Depende dele:** segredos do TURN (`TURN_LIGADO`; sem ele parte das ligações no 4G falha), App Check do app quando estiver na Play (`APP_CHECK_APP`), declarações no
   Play Console (ligação, microfone, câmera, localização e acesso a fotos e vídeos), confirmar os deploys de `entrar` e `emailConta`, DMARC para quarantine.

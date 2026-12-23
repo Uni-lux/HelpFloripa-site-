@@ -1,6 +1,11 @@
 # Regras do Firestore — publicação
 
-> **Para publicar (23/12/2026, varredura das regras, item 7: item escondido pela equipe; 9 partes, 1454 testes).** Regras + 2 funções, sem índice e sem app
+> **Para publicar (23/12/2026, varredura das regras, item 8: Diário, o último; 9 partes, 1474 testes).** Regras + 5 funções, sem índice e sem app
+> novo. **Só depois de mesclar o PR** (o site novo manda o nome do perfil público). No Cloud Shell:
+> 1. `cd ~/hf && git fetch origin && git reset --hard origin/main && cd functions && npm install && cd ..`
+> 2. `FUNCTIONS_DISCOVERY_TIMEOUT=120 npx firebase-tools@latest deploy --only functions:horaCerta,functions:perfil,functions:planos,functions:roubos,functions:suporte,firestore:rules --project helpfloripa-61e0d`
+
+> **Publicado em 23/12/2026, segundo o dono (era: para publicar, varredura das regras, item 7: item escondido pela equipe; 9 partes, 1454 testes).** Regras + 2 funções, sem índice e sem app
 > novo. No Cloud Shell, depois de mesclar o PR:
 > 1. `cd ~/hf && git fetch origin && git reset --hard origin/main && cd functions && npm install && cd ..`
 > 2. `FUNCTIONS_DISCOVERY_TIMEOUT=120 npx firebase-tools@latest deploy --only functions:negocios,functions:moderacao,firestore:rules --project helpfloripa-61e0d`

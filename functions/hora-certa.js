@@ -86,12 +86,11 @@ async function agendadasVencidas(db, agora) {
     const tent = await Promise.all(ids.map((id) => db.doc(`servidor_agendadas/${id}`).get()));
     const fila = ids.filter((id, i) => (tent[i].get("n") || 0) < TENTATIVAS);
     if (!fila.length) continue;
-    const perfil = (await db.doc(`perfis_publicos/${uid}`).get()).data() || {};
     try {
       await comoAutor(uid, async (fb) => {
         for (const id of fila) {
           try {
-            if (await publicarAgendada(fb, uid, id, { perfil: { nome: perfil.nome, fotoPerfil: perfil.fotoPerfil } })) publicadas++;
+            if (await publicarAgendada(fb, uid, id)) publicadas++;
             await db.doc(`servidor_agendadas/${id}`).delete().catch(() => {});
           } catch (e) {
             // Limite diário: espera a próxima rodada sem contar tentativa.

@@ -35,7 +35,7 @@ export function anexoOk(a, uid) {
   if (a.nome != null && (typeof a.nome !== "string" || a.nome.length > 120)) return false;
   const pasta = `suporte%2F${uid}%2F`;
   return /^data:(image\/jpeg|application\/pdf);base64,/.test(a.url)
-    || a.url.startsWith(`https://firebasestorage.googleapis.com/v0/b/`) && a.url.split("/o/")[1]?.startsWith(pasta)
+    || a.url.startsWith(`https://firebasestorage.googleapis.com/v0/b/helpfloripa-61e0d.firebasestorage.app/o/${pasta}`)
     || (process.env.FUNCTIONS_EMULATOR === "true" && /^http:\/\/127\.0\.0\.1:9199\/v0\/b\//.test(a.url) && a.url.split("/o/")[1]?.startsWith(pasta));
 }
 const limparAnexo = (a) => ({ tipo: a.tipo, url: a.url, ...(a.nome ? { nome: txt(a.nome, 120) } : {}) });

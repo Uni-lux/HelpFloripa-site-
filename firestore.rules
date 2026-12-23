@@ -203,7 +203,7 @@ service cloud.firestore {
           && d.criadoEm == request.time
           && d.tipo in ['imagem', 'video']
           && d.midia is string && d.midia.size() <= 950000
-          && d.midia.matches(d.tipo == 'imagem' ? '^(data:image/(jpeg|png|webp);base64,|https://firebasestorage[.]googleapis[.]com/).*' : '^https://firebasestorage[.]googleapis[.]com/.*')
+          && d.midia.matches(d.tipo == 'imagem' ? '^(data:image/(jpeg|png|webp);base64,|https://firebasestorage[.]googleapis[.]com/v0/b/helpfloripa-61e0d[.]firebasestorage[.]app/).*' : '^https://firebasestorage[.]googleapis[.]com/v0/b/helpfloripa-61e0d[.]firebasestorage[.]app/.*')
           && valorTextoAte(d.get('texto', ''), 150)
           && valorTextoAte(d.get('nome', ''), 80)
           && (!('duracao' in k) || (d.duracao is number && d.duracao <= 60));
@@ -257,11 +257,19 @@ service cloud.firestore {
     }
     function fotoOk(v) {
       return v == null || v == ''
-          || (v is string && v.matches('^(data:image/(jpeg|png|webp);base64,|https://firebasestorage[.]googleapis[.]com/|https://lh3[.]googleusercontent[.]com/).*'));
+          || (v is string && v.matches('^(data:image/(jpeg|png|webp);base64,|https://firebasestorage[.]googleapis[.]com/v0/b/helpfloripa-61e0d[.]firebasestorage[.]app/|https://lh3[.]googleusercontent[.]com/).*'));
     }
 
     function campoFotoOk(campo) {
       return !(campo in request.resource.data) || fotoOk(request.resource.data[campo]);
+    }
+
+    // Nome ou foto que vai junto numa publicação, comentário ou republicação: vazio ou o do perfil público de quem grava
+    // (o perfil só muda pelo servidor). Assim ninguém publica com o nome ou a foto de outra pessoa.
+    function soDoMeuPerfil(nome, foto) {
+      let p = /databases/$(database)/documents/perfis_publicos/$(request.auth.uid);
+      return (nome == '' || nome == get(p).data.get('nome', ''))
+          && (foto == '' || foto == get(p).data.get('fotoPerfil', ''));
     }
 
     // Só os campos que mudaram (para não travar documentos antigos com campos a mais).
@@ -668,7 +676,7 @@ service cloud.firestore {
           && d.get('fixado', false) is bool
           && d.get('com', []) is list && d.get('com', []).size() <= 10
           && d.get('foto', '') is string && d.get('foto', '').size() <= 240000
-          && (d.get('foto', '') == '' || d.get('foto', '').matches('^(data:image/jpeg;base64,|https://firebasestorage[.]googleapis[.]com/).*'))
+          && (d.get('foto', '') == '' || d.get('foto', '').matches('^(data:image/jpeg;base64,|https://firebasestorage[.]googleapis[.]com/v0/b/helpfloripa-61e0d[.]firebasestorage[.]app/).*'))
           && (d.tipo == 'lembranca' || d.get('foto', '') != '')
           && (d.tipo == 'foto' || d.titulo.size() >= 1)
           && d.atualizadoEm == request.time;
@@ -691,7 +699,7 @@ service cloud.firestore {
                     && vin().status == 'aceito' && request.auth.uid in vin().participantes
                     && request.resource.data.keys().hasOnly(['foto', 'por', 'em'])
                     && request.resource.data.foto is string && request.resource.data.foto.size() <= 240000
-                    && request.resource.data.foto.matches('^(data:image/jpeg;base64,|https://firebasestorage[.]googleapis[.]com/).*')
+                    && request.resource.data.foto.matches('^(data:image/jpeg;base64,|https://firebasestorage[.]googleapis[.]com/v0/b/helpfloripa-61e0d[.]firebasestorage[.]app/).*')
                     && request.resource.data.por == request.auth.uid
                     && request.resource.data.em == request.time;
       allow delete: if logado() && (request.auth.uid in id.split('_') || podeModerar());
@@ -1284,7 +1292,7 @@ service cloud.firestore {
               // anexo: só do próprio site (dentro da mensagem ou Firebase Storage)
               && (!('arquivoUrl' in d)
                   || (d.arquivoUrl is string
-                      && d.arquivoUrl.matches('^(data:(image|video|audio)/[^,]{1,80},|https://firebasestorage[.]googleapis[.]com/).*')))
+                      && d.arquivoUrl.matches('^(data:(image|video|audio)/[^,]{1,80},|https://firebasestorage[.]googleapis[.]com/v0/b/helpfloripa-61e0d[.]firebasestorage[.]app/).*')))
               && (!('nomeArquivo' in d) || valorTextoAte(d.nomeArquivo, 120))
               && (!('cartao' in d) || (d.cartao is map && d.get('tipoArquivo', '') == 'cartao'))
               // cartão de pedido (delivery/lojinha): só o montado pelo servidor (função "pedidos"), da própria pessoa,
@@ -1336,7 +1344,7 @@ service cloud.firestore {
             : t == 'publicacao' ? ct.keys().hasOnly(['tipo', 'titulo', 'sub', 'link', 'foto'])
                 && ct.get('link', '') is string && ct.link.matches('^feed[.]html[?]post=[A-Za-z0-9]{1,64}$')
                 && valorTextoAte(ct.get('titulo', ''), 120) && valorTextoAte(ct.get('sub', ''), 80)
-                && (!('foto' in ct) || (ct.foto is string && ct.foto.matches('^https://firebasestorage[.]googleapis[.]com/.*')))
+                && (!('foto' in ct) || (ct.foto is string && ct.foto.matches('^https://firebasestorage[.]googleapis[.]com/v0/b/helpfloripa-61e0d[.]firebasestorage[.]app/.*')))
             : t in ['servicos', 'delivery', 'lojinha', 'imoveis', 'saude', 'automotivo', 'comunidade']
                 && ct.keys().hasOnly(['tipo', 'titulo', 'sub', 'preco', 'foto', 'link', 'solicitacao'])
                 && valorTextoAte(ct.get('titulo', ''), 120) && valorTextoAte(ct.get('sub', ''), 300) && valorTextoAte(ct.get('preco', ''), 80)
@@ -1796,7 +1804,7 @@ service cloud.firestore {
               && valorTextoAte(x.get('nome', ''), 120)
               && x.url is string && x.url.size() <= 750000
               // arquivo no Storage: só da pasta suporte/ (a sua ou a da equipe), nunca um link qualquer
-              && x.url.matches('^(data:(image/jpeg|application/pdf);base64,|https://firebasestorage[.]googleapis[.]com/v0/b/[^/]+/o/suporte%2F(' + request.auth.uid + '|equipe_[A-Za-z0-9]+)%2F).*');
+              && x.url.matches('^(data:(image/jpeg|application/pdf);base64,|https://firebasestorage[.]googleapis[.]com/v0/b/helpfloripa-61e0d[.]firebasestorage[.]app/o/suporte%2F(' + request.auth.uid + '|equipe_[A-Za-z0-9]+)%2F).*');
         }
         allow read: if logado() && (chamado().uid == request.auth.uid || admin());
         // A pessoa escreve pelo servidor (função "suporte"); aqui só a equipe responde.
@@ -2345,7 +2353,7 @@ service cloud.firestore {
                     && request.resource.data.postId is string && request.resource.data.postId.size() <= 64
                     && id == request.resource.data.postId + '_' + request.auth.uid
                     && request.resource.data.postAutorId != request.auth.uid
-                    && (!('nome' in request.resource.data) || (request.resource.data.nome is string && request.resource.data.nome.size() <= 80))
+                    && soDoMeuPerfil(request.resource.data.get('nome', ''), '')
                     && pubNoAr(request.resource.data.postId, request.resource.data.postAutorId)
                     && !bloqueioEntre(request.auth.uid, request.resource.data.postAutorId)
                     && request.resource.data.criadoEm == request.time;
@@ -2753,8 +2761,8 @@ service cloud.firestore {
                 && d.midia.tipo in ['imagem', 'audio', 'figurinha']
                 && d.midia.url is string && d.midia.url.size() <= 700000
                 && d.midia.url.matches(d.midia.tipo == 'audio'
-                     ? '^(data:audio/[a-z0-9.+-]{1,20}(;codecs=[a-z0-9.]{1,12})?;base64,|https://firebasestorage[.]googleapis[.]com/).*'
-                     : '^(data:image/(jpeg|png|webp);base64,|https://firebasestorage[.]googleapis[.]com/).*')
+                     ? '^(data:audio/[a-z0-9.+-]{1,20}(;codecs=[a-z0-9.]{1,12})?;base64,|https://firebasestorage[.]googleapis[.]com/v0/b/helpfloripa-61e0d[.]firebasestorage[.]app/).*'
+                     : '^(data:image/(jpeg|png|webp);base64,|https://firebasestorage[.]googleapis[.]com/v0/b/helpfloripa-61e0d[.]firebasestorage[.]app/).*')
                 && (!('dur' in d.midia) || (d.midia.dur is number && d.midia.dur > 0 && d.midia.dur <= 61)));
       }
       // Enquete no comentário (como no Instagram): só o autor da publicação; pergunta e 2 a 4 opções.
@@ -2791,8 +2799,7 @@ service cloud.firestore {
                     && request.resource.data.autorId == request.auth.uid
                     && textoComentarioOk(request.resource.data)
                     && midiaComentOk(request.resource.data) && enqueteComentOk(request.resource.data)
-                    && valorTextoAte(request.resource.data.get('nome', ''), 80)
-                    && fotoOk(request.resource.data.get('foto', ''))
+                    && soDoMeuPerfil(request.resource.data.get('nome', ''), request.resource.data.get('foto', ''))
                     && pubNoAr(request.resource.data.postId, request.resource.data.postAutorId)
                     && get(/databases/$(database)/documents/diario/$(request.resource.data.postId)).data.get('comentariosOcultos', false) != true
                     && podeComentar(get(/databases/$(database)/documents/diario/$(request.resource.data.postId)).data)
@@ -2945,8 +2952,6 @@ service cloud.firestore {
             // título em cima (opcional) e o modelo escolhido (como a publicação é desenhada)
             && (!('titulo' in d) || (d.titulo is string && d.titulo.size() >= 1 && d.titulo.size() <= 90))
             && (!('layout' in d) || (d.layout is string && d.layout.matches('^(topo|lado|fundo|citacao|simples|destaque|carrossel|grade|mosaico|baralho|pizza|polaroid|lista|cartoes|duelo|normal|cinema|vertical)$')))
-            && textoAte('nome', 80)
-            && campoFotoOk('fotoPerfil')
             && (!('mediaTipo' in d) || d.mediaTipo in ['', 'image', 'video'])
             && (!('mediaUrl' in d) || d.mediaUrl == ''
                 || fotoPubOk(d.mediaUrl, d.autorId))
@@ -2994,7 +2999,7 @@ service cloud.firestore {
       }
       // Foto/vídeo do Storage só da pasta diario/<autor>/ (não dá para usar arquivo de outra pessoa ou de outra pasta).
       function FOTO_PUB(uid) {
-        return '(data:image/(jpeg|png|webp);base64,|https://firebasestorage[.]googleapis[.]com/v0/b/[^/]+/o/diario%2F' + uid + '%2F)[^ ]*';
+        return '(data:image/(jpeg|png|webp);base64,|https://firebasestorage[.]googleapis[.]com/v0/b/helpfloripa-61e0d[.]firebasestorage[.]app/o/diario%2F' + uid + '%2F)[^ ]*';
       }
       function fotoPubOk(u, uid) {
         return u is string && u.matches('^' + FOTO_PUB(uid) + '$');
@@ -3018,26 +3023,34 @@ service cloud.firestore {
                 && !video && !('midias' in d) && !('estilo' in d));
       }
 
-      allow create: if emailOk()
-                    && request.resource.data.autorId == request.auth.uid
-                    && request.resource.data.keys().hasOnly(['autorId', 'nome', 'fotoPerfil', 'texto', 'mediaUrl', 'mediaTipo', 'midias', 'tags', 'marcados', 'agendadoPara', 'enquete', 'caixa', 'local',
-                                                              'autorUf', 'autorIbge', 'publico', 'tipo', 'estilo', 'quemComenta', 'ocultarNotas', 'titulo', 'layout', 'criadoEm'])
-                    && tipoOk(request.resource.data)
-                    && (!('quemComenta' in request.resource.data) || request.resource.data.quemComenta in ['todos', 'seguidores', 'mutuos', 'ninguem'])
-                    && (!('ocultarNotas' in request.resource.data) || request.resource.data.ocultarNotas is bool)
-                    // Região de quem publica (Diário e Explorar priorizam a cidade e o estado de quem lê): UF e código IBGE.
-                    && (!('autorUf' in request.resource.data) || (request.resource.data.autorUf is string && request.resource.data.autorUf.matches('^[A-Z]{2}$')))
-                    && (!('autorIbge' in request.resource.data) || (request.resource.data.autorIbge is int && request.resource.data.autorIbge > 1000000 && request.resource.data.autorIbge < 6000000))
-                    && localPubOk(request.resource.data) && publicoOk(request.resource.data)
-                    && (!('caixa' in request.resource.data) || caixaOk(request.resource.data.caixa))
-                    // enquete: até 7 dias a partir de quando aparece (agora ou a data agendada), com 10 min de folga
-                    && (!('enquete' in request.resource.data) || enqueteOk(request.resource.data.enquete, request.time, 10090))
-                    && ritmoOk('pub', postId)
-                    && publicacaoOk()
-                    && tagsOk(request.resource.data) && marcadosOk(request.resource.data)
-                    // agendada: fica em agendadas/{id} (só o autor) e entra aqui na hora; o Diário não aceita mais data futura
-                    // (antes ficava aqui com agendadoPara e dava para ler numa lista antes da hora)
-                    && !('agendadoPara' in request.resource.data);
+      // (d numa variável: o texto casado ou a enquete com tudo junto fica perto do limite de 1.000 expressões)
+      function publicacaoNovaOk(d, postId) {
+        return emailOk()
+            && d.autorId == request.auth.uid
+            && d.keys().hasOnly(['autorId', 'nome', 'fotoPerfil', 'texto', 'mediaUrl', 'mediaTipo', 'midias', 'tags', 'marcados', 'enquete', 'caixa', 'local',
+                                                      'autorUf', 'autorIbge', 'publico', 'tipo', 'estilo', 'quemComenta', 'ocultarNotas', 'titulo', 'layout', 'criadoEm'])
+            && tipoOk(d)
+            && (!('quemComenta' in d) || d.quemComenta in ['todos', 'seguidores', 'mutuos', 'ninguem'])
+            && (!('ocultarNotas' in d) || d.ocultarNotas is bool)
+            // Região de quem publica (Diário e Explorar priorizam a cidade e o estado de quem lê): UF e código IBGE.
+            && (!('autorUf' in d) || (d.autorUf is string && d.autorUf.matches('^[A-Z]{2}$')))
+            && (!('autorIbge' in d) || (d.autorIbge is int && d.autorIbge > 1000000 && d.autorIbge < 6000000))
+            && localPubOk(d) && publicoOk(d)
+            && (!('caixa' in d) || caixaOk(d.caixa))
+            // enquete: até 7 dias a partir de quando aparece (agora ou a data agendada), com 10 min de folga
+            && (!('enquete' in d) || enqueteOk(d.enquete, request.time, 10090))
+            && ritmoOk('pub', postId)
+            // a data é a do servidor (a ordem do Diário depende dela); nome e foto são os do perfil público
+            && d.criadoEm == request.time
+            && soDoMeuPerfil(d.get('nome', ''), d.get('fotoPerfil', ''))
+            // apagar e refazer com o mesmo id (para subir com as estrelas de antes) não vale
+            && !exists(/databases/$(database)/documents/diario_notas/$(postId))
+            && publicacaoOk()
+            // agendada: fica em agendadas/{id} (só o autor) e entra aqui na hora (por isso agendadoPara não está na lista de
+            // campos: antes ficava aqui com data futura e dava para ler numa lista antes da hora)
+            && tagsOk(d) && marcadosOk(d);
+      }
+      allow create: if publicacaoNovaOk(request.resource.data, postId);
 
       allow update: if logado() && !ehEsqueleto()
                     && emailOk()
@@ -3049,8 +3062,11 @@ service cloud.firestore {
                     && (request.resource.data.get('estilo', '') != 'casada' || request.resource.data.texto.size() <= 500)
                     && localPubOk(request.resource.data) && publicoOk(request.resource.data)
                     && tagsOk(request.resource.data) && marcadosOk(request.resource.data)
-                    // agendada antiga (de antes de agendadas/{id}): só "publicar agora" (agendadoPara = agora)
-                    && (!mudou().hasAny(['agendadoPara']) || request.resource.data.agendadoPara == request.time)
+                    // agendada antiga (de antes de agendadas/{id}): só "publicar agora" (agendadoPara = agora), e só a que ainda
+                    // não saiu (senão qualquer publicação antiga subia de novo ao topo do Diário)
+                    && (!mudou().hasAny(['agendadoPara']) || (request.resource.data.agendadoPara == request.time && resource.data.agendadoPara > request.time))
+                    && (!mudou().hasAny(['nome']) || soDoMeuPerfil(request.resource.data.get('nome', ''), ''))
+                    && (!mudou().hasAny(['fotoPerfil']) || soDoMeuPerfil('', request.resource.data.get('fotoPerfil', '')))
                     // quem pode comentar: todos, seguidores, seguidores que o autor segue de volta, ninguém
                     && (!('quemComenta' in request.resource.data) || request.resource.data.quemComenta in ['todos', 'seguidores', 'mutuos', 'ninguem'])
                     // comentário fixado no topo (id) ou nulo

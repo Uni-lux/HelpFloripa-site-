@@ -271,7 +271,7 @@ export const PARENTESCOS = ["pais", "filho", "conjuge", "irmao", "parente", "res
 const NOME_COND = { crianca: "Criança ou adolescente", idoso: "Pessoa idosa", demencia: "Alzheimer ou confusão", deficiencia: "Deficiência ou autismo", adulto: "Adulto", outro: "Outra situação" };
 const NOME_PAR = { pais: "Pai ou mãe", filho: "Filho ou filha", conjuge: "Cônjuge", irmao: "Irmão ou irmã", parente: "Outro parente", responsavel: "Responsável legal", amigo: "Amigo ou vizinho" };
 const fotoOk = (f) => typeof f === "string" && (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(f) && f.length <= 300000
-  || f.startsWith("https://firebasestorage.googleapis.com/v0/b/") && f.length <= 2000);
+  || f.startsWith("https://firebasestorage.googleapis.com/v0/b/helpfloripa-61e0d.firebasestorage.app/o/") && f.length <= 2000);
 export function montarDesaparecido(d, uid, perfil, agora = Date.now()) {
   const nome = txt(d?.nome, 80);
   if (nome.length < 3) throw erro("invalid-argument", "Escreva o nome da pessoa.");

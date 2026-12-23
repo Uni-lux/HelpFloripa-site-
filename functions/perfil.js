@@ -47,7 +47,7 @@ export function fotoOk(v, uid, pasta) {
     return v;
   }
   const storage = process.env.FUNCTIONS_EMULATOR === "true" ? "(https://firebasestorage[.]googleapis[.]com|http://127[.]0[.]0[.]1:9199)" : "https://firebasestorage[.]googleapis[.]com";
-  if (v.length <= 600 && (new RegExp(`^${storage}/v0/b/[^/?#]+/o/${pasta}%2F${uid}[_.][^/?#]*([?][^\\s]*)?$`).test(v)
+  if (v.length <= 600 && (new RegExp(`^${storage}/v0/b/helpfloripa-61e0d[.]firebasestorage[.]app/o/${pasta}%2F${uid}[_.][^/?#]*([?][^\\s]*)?$`).test(v)
     || /^https:\/\/lh3[.]googleusercontent[.]com\/[^\s]{1,500}$/.test(v))) return v;
   throw erro("invalid-argument", "Essa foto não veio do Help Floripa. Envie a foto de novo.");
 }
