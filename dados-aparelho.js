@@ -56,9 +56,7 @@ export async function estadoAparelho(uid) {
 // Uma frase só para a linha das Configurações.
 export async function resumoLinha(uid) {
   const e = await estadoAparelho(uid);
-  if (!e.sw) return "Guarda o app no aparelho para usar sem internet";
-  const conv = e.msgs?.conversas || 0;
-  return `${e.sw.conferidas || e.sw.paginas} páginas · ${conv} ${conv === 1 ? "conversa" : "conversas"} · ${tamanho(e.usado)}`;
+  return e.sw && e.usado ? tamanho(e.usado) : "";
 }
 
 export function montarArmazenamento(corpo, uid, { confirmar, aviso }) {

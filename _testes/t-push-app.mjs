@@ -44,7 +44,7 @@ await ctx.addInitScript(plugin);
 const p = await entrar(ctx, "ana", "configuracoes.html");
 const erros = []; p.on("pageerror", (x) => erros.push(x.message));
 await p.waitForSelector("[data-ir=notificacoes]"); await p.waitForTimeout(1500);
-ok(/Toque para ligar/.test(await p.textContent("#cfgNotifTxt")), "no app aparece \"Toque para ligar\" (sem a chave do navegador)");
+ok(/Desligadas/.test(await p.textContent("#cfgNotifTxt")), "no app aparece \"Toque para ligar\" (sem a chave do navegador)");
 await p.tap("[data-ir=notificacoes]"); await p.tap("#cfgNotifNavegador"); await p.waitForTimeout(500);
 await p.tap("label.push-este .switch");
 const u1 = await esperar(async () => { const d = (await db.doc(`usuarios/${U.ana}`).get()).data(); return d.pushTokens?.length ? d : null; });

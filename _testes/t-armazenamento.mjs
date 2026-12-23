@@ -25,7 +25,7 @@ await p.evaluate(() => new Promise((ok) => { navigator.serviceWorker.addEventLis
 await p.goto(B + "configuracoes.html"); await p.waitForTimeout(2500);
 ok(await esperar(() => p.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith("hf-msgs-ultima-") && localStorage.getItem(k).length > 4)), 25000), "nas Configurações (rede.js) as conversas também descem para o aparelho");
 await p.reload(); await p.waitForTimeout(2500);
-ok(await esperar(() => p.evaluate(() => /páginas/.test(document.getElementById("cfgArmTxt").textContent))), "linha das Configurações resume o que está guardado: " + await p.locator("#cfgArmTxt").textContent());
+ok(await esperar(() => p.evaluate(() => /\d.*[KMG]B/.test(document.getElementById("cfgArmTxt").textContent))), "linha das Configurações resume o que está guardado: " + await p.locator("#cfgArmTxt").textContent());
 await p.locator("#cfgArmazenamento").click();
 ok(await esperar(() => p.evaluate(() => /Tudo guardado neste aparelho/.test(document.getElementById("armCorpo").innerText))), "folha: Tudo guardado neste aparelho");
 const tx = (await p.locator("#armCorpo").innerText()).replace(/\s+/g, " ");

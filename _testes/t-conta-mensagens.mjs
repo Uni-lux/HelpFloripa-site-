@@ -35,7 +35,7 @@ if (faz("pagina")) {
   await p.locator("#opcoesCorpo button", { hasText: "Escuro" }).click(); await espera(500);
   ok(await p.evaluate(() => document.documentElement.dataset.theme === "dark"), "tema muda na hora");
   await p.click(".topo [data-voltar]"); await ate(() => p.locator("#cfgvInicio").isVisible());
-  ok((await p.textContent("#resTema")) === "Tema escuro", "resumo do tema no menu"); await p.screenshot({ path: "saida/conta-menu-escuro.png" });
+  ok((await p.textContent("#resTema")) === "Escuro", "resumo do tema no menu"); await p.screenshot({ path: "saida/conta-menu-escuro.png" });
   await p.click("#cfgEditar"); await p.waitForSelector("#folhaEditar.aberta");
   ok(p.url().includes("configuracoes.html"), "Editar perfil abre ali mesmo");
   await p.locator("#folhaEditar [data-fechar]").first().click(); await espera(400);

@@ -4595,6 +4595,8 @@ chat da equipe).
   **Etapa 2 (PR seguinte, só site):** Configurações da conta em menu + páginas (`.cfgv*` no rede.css, `irPag` em configuracoes.js; link direto `configuracoes.html#conta|seguranca|privacidade|
   publicacoes|editar|endereco|notificacoes`), escolhas em lista com bolinha (`data-escolha` + `abrirOpcoes({marcado})`); "Editar perfil" é um módulo só (`editar-perfil.js`), aberto no
   Perfil e nas Configurações; no Mensagens tudo abre num painel daqui (`abrirConta("editar"|"endereco"|"avisos"|"")`, iframe `#quadroConta`). Teste `t-conta-mensagens.mjs` (pagina | mensagens | rede).
+  **Padrão das listas de configuração (pedido dele, 23/12/2026, com print riscado): "detalhe fica dentro da opção, informações compactadas".** Linha = nome curto + estado à direita (`.val`), SEM
+  explicação embaixo; a explicação vai ao abrir (`data-nota` em `data-escolha`/`data-chave`, `abrirOpcoes(titulo, ops, nota)`) ou na Ajuda. Vale também para as telas nativas (etapas 3 e 4).
   **Próximas:** 3) aba Mensagens nativa (lista e conversa); 4) aba Perfil e Configurações nativas.
 - **ONDE PARAMOS (23/12/2026, leia primeiro; substitui as notas de fim de chat de 19, 20 e 22/12):** PRs até o #377 mesclados. Deploy dos
   #360, #362, #363, #367 e #368 CONFIRMADO por ele em 23/12 ("Deploy complete"). #369, #370 e #371 (item 7): ele respondeu "Pronto". Aberto: o PR do item 8.

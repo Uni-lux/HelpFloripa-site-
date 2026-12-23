@@ -12,6 +12,7 @@ const U = JSON.parse(readFileSync("saida/seed-ids.json", "utf8"));
 const agora = Date.now(), ts = (m) => Timestamp.fromMillis(agora - m * 60000);
 // Foto de verdade (PNG 8×8 azul) para a publicação e a mensagem.
 const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEklEQVR4nGNgYPiPBTEMWiEAQ9g/wbqLKwYAAAAASUVORK5CYII=";
+const proteger = async (p) => { await p.locator("[data-chave=cfgProtegido]").click(); await p.locator("#folhaOpcoes.aberta .op-escolha[aria-pressed=false]").click(); };
 await db.doc("diario/prot_ana").set({ autorId: U.ana, nome: "Ana", fotoPerfil: "", tipo: "foto", texto: "Minha foto", mediaUrl: PNG, mediaTipo: "imagem", curtidas: 0, criadoEm: ts(5) });
 await db.doc("diario/prot_bruno").set({ autorId: U.bruno, nome: "Bruno", fotoPerfil: "", tipo: "foto", texto: "Foto do Bruno", mediaUrl: PNG, mediaTipo: "imagem", curtidas: 0, criadoEm: ts(6) });
 await db.doc(`relacoes/${U.bruno}_${U.ana}`).set({ seguidor: U.bruno, seguido: U.ana, criadoEm: ts(500) }, { merge: true });
@@ -26,7 +27,7 @@ const pa = await entrar(A.ctx, "ana", "configuracoes.html#privacidade");
 await pa.waitForSelector("#cfgProtegido", { state: "attached", timeout: 20000 });
 await pa.waitForTimeout(1500);
 ok(!(await pa.locator("#cfgProtegido").isChecked()), "começa desligada");
-await pa.locator("label:has(#cfgProtegido)").click();
+await proteger(pa);
 let prot = false;
 for (let i = 0; i < 30 && !prot; i++) { await pa.waitForTimeout(500); prot = (await db.doc(`perfis_publicos/${U.ana}`).get()).get("protegido") === true; }
 ok(prot, "a opção foi gravada no perfil público pelo servidor");
@@ -99,7 +100,7 @@ await pa.goto(BASE + "configuracoes.html#privacidade");
 await pa.waitForSelector("#cfgProtegido", { state: "attached", timeout: 20000 });
 await pa.waitForFunction(() => document.querySelector("#cfgProtegido").checked, null, { timeout: 10000 }).catch(() => {});
 ok(await pa.locator("#cfgProtegido").isChecked(), "Configurações mostram a proteção ligada");
-await pa.locator("label:has(#cfgProtegido)").click();
+await proteger(pa);
 for (let i = 0; i < 30 && prot; i++) { await pa.waitForTimeout(500); prot = (await db.doc(`perfis_publicos/${U.ana}`).get()).get("protegido") === true; }
 ok(!prot, "desligou no servidor");
 const B2 = await navegador({ mobile: true });

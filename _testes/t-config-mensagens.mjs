@@ -83,7 +83,7 @@ if (P.includes("2")) {
   ok(!(await p.locator("#cfgSomMsg").isVisible()) && await p.locator("#cfgTelaCheia").isVisible(), "app antigo: só o que ele sabe abrir");
   await p.locator("#painelConfig [data-fechar-painel]").click(); await p.waitForTimeout(400);
   ok(await esperar(() => p.locator("#cfgIrAtend").isVisible()), "com negócio: Atendimento do negócio no menu");
-  ok(await esperar(async () => /Horário|Sem horário|ausente/.test(await p.locator("#resAtend").textContent())), "com o resumo");
+  ok(await esperar(async () => /^(Com horário|Ausente|)$/.test(await p.locator("#resAtend").textContent())), "com o resumo");
   await p.locator("#cfgIrAtend").click(); ok(await p.locator("#atendHorarioLig + span").isVisible(), "abre a página do atendimento");
   await A.browser.close();
 }
@@ -115,7 +115,7 @@ if (P.includes("3")) for (const [nome, op, tema] of [["celular-escuro", { mobile
   if (nome === "celular-escuro") {
     await p.locator('[data-cfg-pag="aparencia"]').click(); await p.locator('[data-cfg="fonte"] [data-valor="grande"]').click();
     await p.goBack(); await p.waitForTimeout(300);
-    ok(/texto grande/.test(await p.locator("#resApar").textContent()), "mudar o texto aparece no resumo");
+    ok(/Claro|Escuro|Automático/.test(await p.locator("#resApar").textContent()), "o menu mostra o tema");
     await p.locator("#cfgIrPix").click(); await p.waitForTimeout(900);
     await p.screenshot({ path: "saida/cfg-pix.png" });
     ok(await p.locator(".pv-fundo.on :is(.px-convite, .px-minha)").first().isVisible(), "Chave Pix abre por cima das configurações");

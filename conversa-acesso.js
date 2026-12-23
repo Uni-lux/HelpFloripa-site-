@@ -13,13 +13,13 @@
 // Sem dependências: recebe as funções do Firestore (fb) por parâmetro.
 // =====================================================
 export const MSG_PESSOAL = [
-  ["todos", "Todos", "Qualquer pessoa do Help Floripa manda mensagem direto para você."],
-  ["seguindo", "Quem eu sigo (recomendado)", "Quem você segue e os seus vínculos do Social mandam direto. As outras pessoas enviam uma solicitação, que você aceita ou recusa."],
-  ["fechado", "Só quem eu sigo", "Só quem você segue e os seus vínculos do Social conseguem mandar mensagem. Os outros não conseguem nem enviar solicitação."]
+  ["todos", "Todos", ""],
+  ["seguindo", "Quem eu sigo (recomendado)", "Os outros enviam uma solicitação"],
+  ["fechado", "Só quem eu sigo", "Os outros não conseguem escrever"]
 ];
 export const MSG_NEGOCIOS = [
-  ["todos", "Todos os clientes (recomendado)", "Seus negócios são públicos: qualquer pessoa fala direto com eles, como numa loja aberta."],
-  ["pedidos", "Novos contatos enviam solicitação", "Quem ainda não conversou com você manda uma solicitação, que você aceita ou recusa. Pode atrasar clientes."]
+  ["todos", "Todos os clientes (recomendado)", ""],
+  ["pedidos", "Novos contatos enviam solicitação", "Pode atrasar clientes"]
 ];
 export const PADRAO_MSG = { msgPessoal: "seguindo", msgNegocios: "todos" };
 const TIPOS_NEG = ["servicos", "delivery", "lojinha", "imoveis", "saude", "automotivo"];
