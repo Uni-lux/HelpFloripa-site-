@@ -11,7 +11,7 @@ const el = (t, c, txt) => { const e = document.createElement(t); if (c) e.classN
 const corpo = document.getElementById("cpCorpo");
 const id = idRecebido(new URLSearchParams(location.search).get("id"));
 const ms = (t) => t?.toMillis?.() || 0;
-const MB = 1024 * 1024, MAX_CHAT = 50 * MB;
+const MB = 1024 * 1024, MAX_CHAT = 200 * MB;
 const FOTO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M4 16l4.5-4.5 4 4 2.5-2.5 5 5"/></svg>';
 const DOC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M6.5 3.500h7.500l4.500 4.500V19a1.500 1.500 0 0 1-1.500 1.500H6.500A1.500 1.500 0 0 1 5 19V5a1.500 1.500 0 0 1 1.500-1.500z"/><path d="M14 3.500V8h4.500M8.500 12.500h7M8.500 16h5"/></svg>';
 const PLAY = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>';
@@ -73,7 +73,7 @@ async function abrir(uid) {
   const fora = (r.foraTipo || 0) + (r.foraTamanho || 0) + (r.foraErro || 0);
   if (fora) corpo.appendChild(el("p", "cp-aviso", `${fora === 1 ? "1 arquivo ficou" : `${fora} arquivos ficaram`} de fora. Dá para compartilhar até 10 por vez: fotos, vídeos de até 200 MB e arquivos PDF, Word, Excel, PowerPoint ou texto de até 20 MB.`));
 
-  // Mensagens: vídeo de até 50 MB (o mesmo limite do chat).
+  // Mensagens: vídeo de até 200 MB (o mesmo limite do chat).
   const grande = videos.some((x) => x.tam > MAX_CHAT);
   const q = `recebido=${id}`;
   const lista = grande ? [] : recentes(uid);
@@ -84,7 +84,7 @@ async function abrir(uid) {
     corpo.appendChild(f);
   }
   corpo.appendChild(el("h2", "cp-tit", "Onde você quer colocar?"));
-  const msg = cartaoOp({ nome: "Enviar em uma conversa", icone: "pessoas", desc: grande ? "Nas mensagens, vídeos de até 50 MB" : "Escolha com quem, confira e envie", aoTocar: () => ir(`mensagens.html?${q}`) });
+  const msg = cartaoOp({ nome: "Enviar em uma conversa", icone: "pessoas", desc: grande ? "Nas mensagens, vídeos de até 200 MB" : "Escolha com quem, confira e envie", aoTocar: () => ir(`mensagens.html?${q}`) });
   msg.disabled = grande;
   const diario = cartaoOp({ nome: "Publicar no Diário", icone: "livro", aoTocar: () => ir(`feed.html?${q}`),
     desc: fotos > 4 ? "Entram as 4 primeiras fotos" : fotos && videos.length ? "Entram só as fotos" : videos.length > 1 ? "Entra só o primeiro vídeo" : r.itens.length ? "Com legenda, local e hashtags" : "Uma publicação de texto para você completar" });

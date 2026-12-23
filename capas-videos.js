@@ -4,7 +4,7 @@
 // quadro tirado no aparelho quando ele chega perto da tela. Antes o celular mostrava a capa cinza com ▶ do navegador.
 // Ligado pelo firebase.js (todas as páginas). Fica de fora: câmera, vídeo com [data-sem-capa] e quem já tem capa.
 // =====================================================
-import { pintarCapa, capaDe } from "./video-arquivo.js?v=5";
+import { pintarCapa, capaDe } from "./video-arquivo.js?v=6";
 
 const VAZIO_GIF = "data:image/gif;base64,R0lGOD";
 function ver(v) {

@@ -102,7 +102,7 @@ service firebase.storage {
       }
       allow get: if participa() || leEquipe();
       allow list: if false;
-      allow create: if uid == eu() && envia() && participa() && (foto(10) || video(50) || audio(15));
+      allow create: if uid == eu() && envia() && participa() && (foto(10) || video(200) || audio(15));
       allow delete: if (logado() && uid == eu()) || modera();
     }
     // Suporte: a pessoa na pasta dela (suporte/UID), a equipe na pasta equipe_UID.

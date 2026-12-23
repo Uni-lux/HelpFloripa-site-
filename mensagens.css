@@ -236,7 +236,8 @@ svg.i.s { width: 16px; height: 16px; }
 .ax-grade { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px 6px; }
 .ax-op { display: grid; justify-items: center; align-content: start; gap: 5px; padding: 6px 2px; border: 0; border-radius: 16px; background: none; color: inherit; font: inherit; cursor: pointer; text-align: center; }
 @media (hover: hover) and (pointer: fine) { .ax-op:hover { background: color-mix(in srgb, var(--muted) 10%, transparent); } }
-.ax-ic { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: linear-gradient(145deg, color-mix(in srgb, var(--ax) 80%, #fff), var(--ax)); box-shadow: 0 8px 18px -8px var(--ax); }
+/* Sem cores (23/12/2026, o dono quis ver assim): para voltar, background: linear-gradient(145deg, color-mix(in srgb, var(--ax) 80%, #fff), var(--ax)); color: #fff */
+.ax-ic { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; color: var(--text); background: color-mix(in srgb, var(--text) 9%, transparent); border: 1px solid color-mix(in srgb, var(--text) 12%, transparent); }
 .ax-ic svg.i { width: 25px; height: 25px; }
 .ax-op b { font-size: 12.5px; font-weight: 750; line-height: 1.2; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ax-op small { font-size: 10.5px; color: var(--muted); line-height: 1.2; }
@@ -1812,7 +1813,7 @@ html:has(> body.com-barra), body.com-barra { overflow-x: clip; }
 /* ===== Gravação de áudio (20/12/2026): segurar grava, ← cancela, ↑ trava; travado = lixeira, pausa, onda e enviar ===== */
 .composer { position: relative; }
 .btn-enviar.mic { background: linear-gradient(145deg, #12b8f3, #0a86c4); color: #fff; box-shadow: 0 3px 12px rgba(0, 150, 220, .35); }
-.btn-enviar.gravando { transform: scale(1.32); background: linear-gradient(145deg, #ff5a6a, #e0263d); box-shadow: 0 0 0 8px rgba(255, 70, 90, .18), 0 6px 18px rgba(224, 38, 61, .4); transition: transform .18s cubic-bezier(.2, .9, .3, 1.3); touch-action: none; }
+.btn-enviar.gravando { transform: translate(var(--arrasto, 0px), var(--sobe, 0px)) scale(1.32); position: relative; z-index: 6; background: linear-gradient(145deg, #ff5a6a, #e0263d); box-shadow: 0 0 0 8px rgba(255, 70, 90, .18), 0 6px 18px rgba(224, 38, 61, .4); transition: transform .07s linear; touch-action: none; }
 .btn-enviar.mic, .btn-enviar.gravando { touch-action: none; }
 .btn-enviar { touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .gravacao { gap: 8px; padding: 0 6px 0 6px; overflow: hidden; position: relative;
@@ -1824,8 +1825,8 @@ html:has(> body.com-barra), body.com-barra { overflow-x: clip; }
 .gravacao .grav-onda { flex: 1; min-width: 40px; height: 28px; color: var(--accent); display: block; }
 .gravacao[data-modo="segurando"] .grav-onda { display: none; }
 .gravacao .grav-dica { flex: 1; display: inline-flex; align-items: center; justify-content: flex-end; gap: 2px; color: var(--muted);
-  font-size: 13px; white-space: nowrap; transform: translateX(var(--arrasto, 0px)); opacity: calc(1 + var(--arrasto-n, 0));
-  animation: grav-dica 1.6s ease-in-out infinite; padding-right: 6px; }
+  font-size: 13px; white-space: nowrap; transform: translateX(var(--arrasto, 0px)); opacity: var(--some, 1); padding-right: 14px; }
+.gravacao .grav-dica svg { animation: grav-dica 1.6s ease-in-out infinite; }
 .gravacao .grav-dica[hidden] { display: none; }
 .gravacao .grav-dica svg { width: 16px; height: 16px; }
 .gravacao .grav-lixo { color: var(--danger); flex-shrink: 0; }
@@ -1841,7 +1842,7 @@ html:has(> body.com-barra), body.com-barra { overflow-x: clip; }
 .grav-trava .seta { animation: grav-seta 1.2s ease-in-out infinite; }
 .grav-trava.quase { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); }
 @keyframes grav-pulso { 0% { box-shadow: 0 0 0 0 rgba(255, 70, 90, .55); } 70% { box-shadow: 0 0 0 7px rgba(255, 70, 90, 0); } 100% { box-shadow: 0 0 0 0 rgba(255, 70, 90, 0); } }
-@keyframes grav-dica { 50% { opacity: .55; } }
+@keyframes grav-dica { 50% { transform: translateX(-5px); } }
 @keyframes grav-seta { 50% { transform: translateY(-3px); } }
 @keyframes grav-sobe { from { opacity: 0; transform: translateY(14px); } }
 
@@ -1934,7 +1935,7 @@ html:has(> body.com-barra), body.com-barra { overflow-x: clip; }
 .composer.gaveta .arrastando .grav-pausa { visibility: hidden; }
 .composer.gaveta .gravacao.sai { border-color: #ff4d5e; }
 .composer.gaveta .gravacao.sai .grav-aviso, .composer.gaveta .gravacao.sai .grav-lixo { color: #ff4d5e; }
-.composer.gaveta .btn-enviar { position: absolute; right: 10px; bottom: 9px; }
+.composer.gaveta .btn-enviar { position: absolute; right: 10px; bottom: 9px; touch-action: none; }
 @keyframes gravGaveta { from { transform: translateY(26px); opacity: .3; } }
 /* localização em tempo real encerrada */
 .lv-cartao .lc-acoes button { white-space: nowrap; }

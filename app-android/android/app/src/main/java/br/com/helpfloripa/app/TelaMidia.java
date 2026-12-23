@@ -31,11 +31,11 @@ final class TelaMidia {
 
     static final String VOLTAR = "M15,5 L8,12 L15,19", FECHAR = "M6,6 L18,18 M18,6 L6,18", SETA = "M6,9 L12,15 L18,9", CHECK = "M5,12.5 L10,17.5 L19,7",
         CAMERA = "M4,8 H7.5 L9,5.5 H15 L16.5,8 H20 V19 H4 Z M12,10 A3.4,3.4 0 1,0 12,16.8 A3.4,3.4 0 1,0 12,10",
-        VIRAR = "M4,12 A8,8 0 0,1 18,6.7 M20,12 A8,8 0 0,1 6,17.3 M18.5,3 V7 H14.5 M5.5,21 V17 H9.5",
-        RAIO = "M13,3 L6,13.5 H11.5 L11,21 L18,10.5 H12.5 Z", RAIO_OFF = "M13,3 L6,13.5 H11.5 L11,21 L18,10.5 H12.5 Z M4,4 L20,20",
-        RAIO_AUTO = "M11,3 L4,13.5 H9.5 L9,21 L14.5,12.5 M15.5,11 L18,4 L20.5,11 M16.4,8.6 H19.6",
-        GALERIA = "M4,5 H20 V19 H4 Z M4,16 L9,11 L13,15 L16,12.5 L20,16 M15.5,8 A1.2,1.2 0 1,0 15.5,10.4 A1.2,1.2 0 1,0 15.5,8", TOCAR = "M8,5 L19,12 L8,19 Z",
-        RELOGIO = "M12,6 A7.5,7.5 0 1,0 12,21 A7.5,7.5 0 1,0 12,6 M12,10 V13.8 L14.6,15.4 M10,3 H14";
+        VIRAR = "M4.6,10.8 A7.6,7.6 0 0,1 18.2,7.4 M18.7,3.6 V7.9 H14.4 M19.4,13.2 A7.6,7.6 0 0,1 5.8,16.6 M5.3,20.4 V16.1 H9.6",
+        FILTROS = "M12,3.8 A4.7,4.7 0 1,0 12,13.2 A4.7,4.7 0 1,0 12,3.8 M8,10.6 A4.7,4.7 0 1,0 8,20 A4.7,4.7 0 1,0 8,10.6 M16,10.6 A4.7,4.7 0 1,0 16,20 A4.7,4.7 0 1,0 16,10.6",
+        GRADE = "M6,4 H18 A2,2 0 0,1 20,6 V18 A2,2 0 0,1 18,20 H6 A2,2 0 0,1 4,18 V6 A2,2 0 0,1 6,4 Z M9.4,4 V20 M14.6,4 V20 M4,9.4 H20 M4,14.6 H20",
+        SOL = "M12,8 A4,4 0 1,0 12,16 A4,4 0 1,0 12,8 M12,2.5 V4.5 M12,19.5 V21.5 M2.5,12 H4.5 M19.5,12 H21.5 M5.3,5.3 L6.7,6.7 M17.3,17.3 L18.700,18.700 M18.700,5.3 L17.3,6.7 M6.7,17.3 L5.3,18.700",
+        GALERIA = "M4,5 H20 V19 H4 Z M4,16 L9,11 L13,15 L16,12.5 L20,16 M15.5,8 A1.2,1.2 0 1,0 15.5,10.4 A1.2,1.2 0 1,0 15.5,8", TOCAR = "M8,5 L19,12 L8,19 Z";
 
     static int dp(Activity a, float v) { return Math.round(v * a.getResources().getDisplayMetrics().density); }
 
@@ -52,6 +52,42 @@ final class TelaMidia {
             }
             @Override public void setAlpha(int a) { p.setAlpha(a); invalidateSelf(); }
             @Override public void setColorFilter(ColorFilter f) { p.setColorFilter(f); invalidateSelf(); }
+            @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+            @Override public int getIntrinsicWidth() { return 72; }
+            @Override public int getIntrinsicHeight() { return 72; }
+        };
+    }
+    /** Raio do flash: 0 desligado (cortado), 1 automático (com um "A"), 2 ligado. Cheio, com o corte vazado: se lê de longe. */
+    static Drawable raio(int modo) {
+        final Path r = PathParser.createPathFromPathData("M13.8,1.8 L4.8,13.6 H10.8 L9.9,22.2 L19.2,10 H12.8 Z");
+        return desenho((c, p, vaza) -> {
+            p.setStyle(Paint.Style.FILL);
+            if (modo == 1) { c.save(); c.translate(-3.4f, 0); c.drawPath(r, p); c.restore(); p.setTypeface(Typeface.DEFAULT_BOLD); p.setTextSize(10.5f); p.setTextAlign(Paint.Align.CENTER); c.drawText("A", 18.8f, 21.2f, p); return; }
+            c.drawPath(r, p); if (modo == 2) return;
+            vaza.setStrokeWidth(4.2f); c.drawLine(3.4f, 4.6f, 19.4f, 20.6f, vaza); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2); c.drawLine(4, 4, 20, 20, p);
+        });
+    }
+    /** Temporizador: cronômetro ou, escolhido, os segundos. */
+    static Drawable relogio(int segundos) {
+        final Path r = PathParser.createPathFromPathData("M12,5.6 A8,8 0 1,0 12,21.6 A8,8 0 1,0 12,5.6 M9.8,2.4 H14.2 M12,2.4 V5.6 M18.4,6.4 L19.8,5");
+        return desenho((c, p, vaza) -> {
+            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(1.9f); c.drawPath(r, p);
+            if (segundos == 0) { c.drawLine(12, 13.6f, 12, 9.4f, p); return; }
+            p.setStyle(Paint.Style.FILL); p.setTypeface(Typeface.DEFAULT_BOLD); p.setTextAlign(Paint.Align.CENTER); p.setTextSize(segundos > 9 ? 8.6f : 10.4f); c.drawText(String.valueOf(segundos), 12, segundos > 9 ? 16.7f : 17.3f, p);
+        });
+    }
+    private interface Risco { void em(Canvas c, Paint p, Paint vaza); }
+    private static Drawable desenho(Risco r) {
+        final Paint camada = new Paint(); final ColorFilter[] cf = { null };
+        return new Drawable() {
+            @Override public void draw(Canvas c) {
+                android.graphics.Rect b = getBounds(); float k = Math.min(b.width(), b.height()) / 24f; camada.setColorFilter(cf[0]); int n = c.saveLayer(b.left, b.top, b.right, b.bottom, camada);
+                c.translate(b.left + (b.width() - 24 * k) / 2, b.top + (b.height() - 24 * k) / 2); c.scale(k, k);
+                Paint p = new Paint(Paint.ANTI_ALIAS_FLAG); p.setColor(TEXTO); p.setStrokeCap(Paint.Cap.ROUND); p.setStrokeJoin(Paint.Join.ROUND);
+                Paint v = new Paint(p); v.setStyle(Paint.Style.STROKE); v.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR)); r.em(c, p, v); c.restoreToCount(n);
+            }
+            @Override public void setAlpha(int a) { camada.setAlpha(a); invalidateSelf(); }
+            @Override public void setColorFilter(ColorFilter f) { cf[0] = f; invalidateSelf(); }
             @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
             @Override public int getIntrinsicWidth() { return 72; }
             @Override public int getIntrinsicHeight() { return 72; }

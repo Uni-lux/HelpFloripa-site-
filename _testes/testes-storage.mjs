@@ -63,7 +63,7 @@ await t("Diário: vídeo de 30 MB", () => assertSucceeds(subir("ana", "diario/an
 await t("Diário: vídeo de 120 MB (até 5 min)", () => assertSucceeds(subir("ana", "diario/ana/4.mp4", "video/mp4", 120 * MB)));
 // (acima de ~130 MB o emulador do Storage não recebe o envio: o "maior que 200 MB NÃO" não dá para testar aqui)
 await t("Flash: vídeo de 110 MB (vai em partes)", () => assertSucceeds(subir("ana", "stories/ana/9.mp4", "video/mp4", 110 * MB)));
-await t("chat: vídeo maior que 50 MB NÃO", () => assertFails(subir("ana", "mensagens/st_ana_bia/ana/9.mp4", "video/mp4", 51 * MB)));
+await t("chat: vídeo de 110 MB (até 200)", () => assertSucceeds(subir("ana", "mensagens/st_ana_bia/ana/9.mp4", "video/mp4", 110 * MB)));
 await t("Diário: pasta de outra pessoa NÃO", () => assertFails(subir("bia", "diario/ana/4.jpg")));
 await t("Diário: áudio NÃO", () => assertFails(subir("ana", "diario/ana/5.webm", "audio/webm")));
 await t("Flash: foto e vídeo na própria pasta", async () => { await assertSucceeds(subir("ana", "stories/ana/1.jpg")); await assertSucceeds(subir("ana", "stories/ana/2.mp4", "video/mp4")); });

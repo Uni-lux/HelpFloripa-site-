@@ -17,7 +17,7 @@ import { fotoSegura, conferirEmail, emailPendente, mostrarAvisoEmail, MSG_EMAIL 
 import { estrelas, pintarEstrelas, lerResumo, lerResumos, abrirDetalhamento, media, avaliarNegocio } from "./avaliacoes.js?v=34";
 import { abrirQueixa } from "./queixas.js?v=42";
 import { docComValidade, docsComValidade, docsPorIds, esquecer } from "./leituras.js?v=9";
-import { anelNegocio, esquecerFlashesNegocio } from "./flash-negocio.js?v=28";
+import { anelNegocio, esquecerFlashesNegocio } from "./flash-negocio.js?v=29";
 import { ligarPuxar } from "./puxar-atualizar.js?v=14";
 import { prepararAoTocar, escolherVitrine } from "./deslizar-flash.js?v=15";
 import { fundoSuave } from "./fotos-suaves.js?v=1"; // fotos dos cartões entram suaves (o brilho fica até a foto chegar)

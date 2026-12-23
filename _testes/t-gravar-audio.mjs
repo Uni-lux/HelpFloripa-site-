@@ -37,7 +37,7 @@ ok(await p.locator("#gravacao").isHidden(), "barra some depois de enviar");
 // 2) segurar e deslizar para a esquerda = cancela
 antes = await audios();
 await toque("touchStart", cx, cy); await p.waitForTimeout(1200);
-for (let i = 1; i <= 8; i++) { await toque("touchMove", cx - i * 18, cy); await p.waitForTimeout(30); }
+for (let i = 1; i <= 8; i++) { await toque("touchMove", cx - i * 18, cy); await p.waitForTimeout(30); if (i === 4) { const b = await bt.boundingBox(); ok(b.x + b.width / 2 < cx - 55, "o microfone acompanha o dedo"); } }
 await p.waitForTimeout(300); await toque("touchEnd"); await p.waitForTimeout(1500);
 ok((await audios()) === antes && await p.locator("#gravacao").isHidden(), "deslizou para a esquerda: cancelado, nada enviado");
 
@@ -72,6 +72,27 @@ await p.locator("#btnFecharConversa").click(); await p.waitForTimeout(1500);
 ok(await p.locator("#gravacao").isHidden(), "saiu da conversa: gravação descartada");
 await p.waitForTimeout(1200);
 ok((await audios()) === antes, "nada foi enviado ao sair");
+
+// 6) 23/12/2026: travado, arrastar a partir do Enviar ou da pausa também descarta (antes nada acontecia)
+await p.goto(p.url().split("?")[0] + `?conversa=${CONV}`); await p.waitForSelector("body.chat-aberto", { timeout: 15000 }); await p.waitForTimeout(1200);
+const meio = async (l) => { const b = await l.boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+for (const [de, nome] of [["#btnEnviar", "do Enviar"], ["#gravPausa", "da pausa"]]) {
+  await p.waitForTimeout(700); await bt.tap(); await p.waitForTimeout(1000);
+  const [x, y] = await meio(p.locator(de));
+  await toque("touchStart", x, y); for (let i = 1; i <= 3; i++) { await toque("touchMove", x - i * 14, y); await p.waitForTimeout(30); } await toque("touchEnd"); await p.waitForTimeout(500);
+  ok(await p.locator("#gravacao[data-modo=travado]").isVisible(), `arrastou pouco a partir ${nome}: nem envia nem pausa, continua gravando`);
+  await toque("touchStart", x, y); for (let i = 1; i <= 8; i++) { await toque("touchMove", x - i * 16, y); await p.waitForTimeout(30); } await toque("touchEnd"); await p.waitForTimeout(700);
+  ok(await p.locator("#gravacao").isHidden(), `arrastou a partir ${nome}: descartado`);
+}
+ok((await audios()) === antes, "nenhum áudio enviado pelos arrastos");
+// 7) microfone que demora a abrir: a barra já aparece, e deslizar nesse meio-tempo cancela
+await p.evaluate(() => { const m = navigator.mediaDevices, o = m.getUserMedia.bind(m); m.getUserMedia = async (c) => { await new Promise((r) => setTimeout(r, 1500)); return o(c); }; });
+await p.waitForTimeout(700); await toque("touchStart", cx, cy); await p.waitForTimeout(500);
+ok(await p.locator("#gravacao[data-modo=segurando]").isVisible(), "microfone abrindo: “Deslize para cancelar” já aparece");
+for (let i = 1; i <= 8; i++) { await toque("touchMove", cx - i * 18, cy); await p.waitForTimeout(25); } await toque("touchEnd"); await p.waitForTimeout(2200);
+ok(await p.locator("#gravacao").isHidden() && await p.locator("#caixaTexto").isVisible() && (await audios()) === antes, "deslizou antes de abrir: cancelado, sem começar a gravar");
+await toque("touchStart", cx, cy); await p.waitForTimeout(3300); await toque("touchEnd"); await p.waitForTimeout(2300);
+ok((await audios()) === antes + 1, "depois disso, segurar e soltar envia normal");
 
 // lida verde
 const cor = await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--read").trim());

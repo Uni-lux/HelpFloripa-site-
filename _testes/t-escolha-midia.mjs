@@ -104,7 +104,7 @@ const fotosDoChat = async () => {
   await p.waitForFunction((n) => document.querySelectorAll(".bolha img").length >= n + 3, antes, { timeout: 25000 });
   ok(true, "enviou as 3");
   fc = await op("Câmera"); await avisos(p);
-  ok(await p.evaluate(() => JSON.stringify(window.__cam)) === "[[false,48]]", "Câmera: avisa o app (de trás, vídeo até 48 MB)");
+  ok(await p.evaluate(() => JSON.stringify(window.__cam)) === "[[false,195]]", "Câmera: avisa o app (de trás, vídeo até 195 MB)");
   await fc.setFiles(fotos[3]); await p.waitForFunction(() => !document.getElementById("barraAnexo").hidden, null, { timeout: 15000 });
   ok(await p.locator("#anexoTipo").textContent() === "Foto", "foto da câmera entra no campo"); await p.locator("#cancelarAnexo").click();
   // Celular com caneta (Samsung) diz que tem "hover": o botão ficava aceso depois do toque. Só o mouse acende.
