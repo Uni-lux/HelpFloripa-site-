@@ -766,6 +766,16 @@ service cloud.firestore {
             && [a.get('tipo', ''), a.get('data', ''), a.get('local', '')].join('\n')
                  .matches('^(perdido|encontrado)\n([0-9]{4}-[0-9]{2}-[0-9]{2})?\n[^\n]{0,80}$');
       }
+      // Fotos: dentro do documento (JPEG, PNG ou WebP) ou no Storage DESTE site, na pasta da própria pessoa.
+      // Uma conferência só para a lista inteira (join): até 4, sem espaço, aspas nem quebra de linha no link.
+      function UMA_FOTO(uid) {
+        return '(data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+|https://firebasestorage[.]googleapis[.]com/v0/b/helpfloripa-61e0d[.]firebasestorage[.]app/o/comunidade%2F'
+            + uid + '%2F[A-Za-z0-9_.%-]+[?][A-Za-z0-9=&_.%-]+)';
+      }
+      function fotosOk(f, uid) {
+        return f == null || (f is list && f.size() <= 4
+            && (f.size() == 0 || f.join(' ').matches('^' + UMA_FOTO(uid) + '( ' + UMA_FOTO(uid) + '){0,3}$')));
+      }
       function comunidadeOk() {
         let d = request.resource.data;
         // Todo texto que a pessoa escreve entra na conferência de venda (antes só título e descrição).
@@ -779,7 +789,11 @@ service cloud.firestore {
             && localOk()
             && textoAte('bairro', 60)
             && geoOk(d.get('geo', null))
-            && listaAte('fotos', 4)
+            // A data que ordena a lista e conta os 60 dias é sempre a do servidor.
+            && d.get('atualizadoEm', null) == request.time
+            // Anúncio antigo com foto de fora: só dá para concluir (ou trocar as fotos).
+            && (fotosOk(d.get('fotos', null), d.donoId)
+                || (resource != null && d.status == 'concluido' && d.fotos == resource.data.get('fotos', null)))
             && listaAte('busca', 100)
             && d.get('estado', 'usado') in ['novo', 'seminovo', 'usado', 'reparo']
             && d.get('entrega', 'combinar') in ['combinar', 'retirar', 'entrego']
