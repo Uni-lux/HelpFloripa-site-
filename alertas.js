@@ -8,18 +8,18 @@
 // Parâmetros: ?aba=sos|pets|roubos|veiculos, ?sos=novo|ID, ?pet=ID, ?achado=ID, ?ocorrencia=ID, ?consultar=X, #config.
 // =====================================================
 import { gravarNaRede } from "./gravar-rede.js?v=1";
-import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem, montarBarraRede } from "./rede.js?v=229";
+import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem, montarBarraRede, escondido } from "./rede.js?v=230";
 import { confirmarHF } from "./confirmar.js?v=17";
 import { minhaPosicao } from "./perto.js?v=3";
 import {
   TIPOS_SOS, EMERGENCIAS, STATUS_SOS, sosVivo, TIPOS_OCORRENCIA, OBJETOS, normalizarId, identificadorOk, DICAS_OCORRENCIA,
   ESPECIES, CORES_PET, PORTES, PORTES_ESPECIE, nomePorte, STATUS_PET, rgPet, semelhanca, textoSemelhanca, AVISO_AUTOMATICO, MOSTRAR_A_PARTIR,
   distKm, geohash, vizinhos, RAIOS_ALERTA
-} from "./alertas-base.js?v=2";
+} from "./alertas-base.js?v=3";
 import { h, ic, botao, ms, dataCurta, avatar, lerGps, garantirConversa, irPara, abrirTela, avisarSom, semResposta, vazioRede } from "./entregas-comum.js?v=31";
 import { iconeEl, iconeSos, iconeEspecie } from "./icones-hf.js?v=4";
 import { cartaoOp, grupoOps } from "./cartoes-op.js?v=2";
-import { abrirCadastroPet } from "./pet-cadastro.js?v=16";
+import { abrirCadastroPet } from "./pet-cadastro.js?v=17";
 import { TIPOS_VEICULO, STATUS_VEICULO, MARCAS, CORES_VEICULO, normalizarPlaca, placaOk, placaMercosul, placaAntiga, formasPlaca, formatarPlaca, hashPlaca, imeiOk, semelhancaVeiculo, textoSemelhancaVeiculo, PARECIDO_A_PARTIR, nomeVeiculo } from "./veiculos-base.js?v=1";
 import { lerHelp, avisadosDe, textoHelp, textoTudoBem, blocoAvisarFora, numeroLigar, TIPOS_RAPIDO, abrirConfigHelp } from "./help-rede.js?v=14";
 import { EM_BREVE } from "./em-breve.js?v=4";
@@ -125,7 +125,7 @@ function abaSos() {
   listar(meus, fb.query(col, fb.where("uid", "==", eu.uid), fb.limit(10)), (s) => sosVivo(s), "Nenhum pedido de ajuda aberto.");
   listar(doSocial, fb.query(col, fb.where("avisados", "array-contains", eu.uid), fb.limit(20)), (s) => sosVivo(s), "Ninguém do seu Social pediu ajuda.");
   if (cfg.sosArea && perto()) listar(area, fb.query(col, fb.where("publico", "==", true), fb.where("status", "in", ["aberto", "atendido"]), fb.where("geo4", "in", perto()), fb.limit(50)),
-    (s) => sosVivo(s) && s.uid !== eu.uid && (distKm(pos, s) ?? 0) <= cfg.raio, "Nenhum pedido de ajuda perto agora.");
+    (s) => sosVivo(s) && s.uid !== eu.uid && !escondido(s.uid) && (distKm(pos, s) ?? 0) <= cfg.raio, "Nenhum pedido de ajuda perto agora.");
   else if (!perto()) area.appendChild(vazio("Ative a localização para ver os pedidos de ajuda perto de você."));
 }
 function linhaSos(s) {
@@ -542,11 +542,11 @@ function abaPets() {
   const lp = h("div", "ent-lista"), le = h("div", "ent-lista");
   perdidos.appendChild(lp); encontrados.appendChild(le);
   paradas.push(fb.onSnapshot(fb.query(fb.collection(fb.db, "pets"), fb.where("visivel", "==", true), fb.where("status", "==", "perdido"), fb.where("geo4", "in", perto()), fb.limit(40)), (s) => {
-    const l = s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((p) => p.donoId !== eu.uid);
+    const l = s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((p) => p.donoId !== eu.uid && !escondido(p.donoId));
     lp.replaceChildren(...(l.length ? l.map((p) => linhaPet(p, false)) : [nada(s, "Nenhum pet perdido perto agora.")]));
   }, () => lp.replaceChildren(vazio("Indisponível no momento."))));
   paradas.push(fb.onSnapshot(fb.query(fb.collection(fb.db, "pets_achados"), fb.where("status", "==", "ativo"), fb.where("geo4", "in", perto()), fb.limit(40)), (s) => {
-    const l = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => ms(b.criadoEm) - ms(a.criadoEm));
+    const l = s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((a) => !escondido(a.autorId)).sort((a, b) => ms(b.criadoEm) - ms(a.criadoEm));
     le.replaceChildren(...(l.length ? l.map(linhaAchado) : [nada(s, "Nenhum animal encontrado perto agora.")]));
   }, () => le.replaceChildren(vazio("Indisponível no momento."))));
 }
@@ -816,7 +816,7 @@ async function procurarAchados(p, avisar) {
   const col = fb.collection(fb.db, "pets_achados");
   const consultas = [];
   if (p.geo4 || p.perdidoLocal) { const base = p.perdidoLocal || pos; if (base) consultas.push(fb.query(col, fb.where("status", "==", "ativo"), fb.where("geo4", "in", vizinhos(base.lat, base.lng, 4)), fb.limit(60))); }
-  if (p.microchip) consultas.push(fb.query(col, fb.where("microchip", "==", p.microchip), fb.limit(10)));
+  if (p.microchip) consultas.push(fb.query(col, fb.where("status", "==", "ativo"), fb.where("microchip", "==", p.microchip), fb.limit(10)));
   const docs = new Map();
   for (const q of consultas) { try { (await fb.getDocs(q)).docs.forEach((d) => docs.set(d.id, { id: d.id, ...d.data() })); } catch {} }
   const lista = [...docs.values()].filter((a) => a.status === "ativo").map((a) => ({ a, n: semelhanca(p, a) })).filter((x) => x.n >= MOSTRAR_A_PARTIR).sort((x, y) => y.n - x.n);
@@ -908,7 +908,7 @@ async function abrirAchado(id) {
     const meus = (s?.docs || []).map((x) => ({ id: x.id, ...x.data() })).map((p) => ({ p, n: semelhanca(p, a) })).sort((x, y) => y.n - x.n);
     if (meus[0]?.n >= MOSTRAR_A_PARTIR) c.appendChild(h("div", "al-estado verde", `${textoSemelhanca(meus[0].n)} com ${meus[0].p.nome} (${meus[0].n}%)`));
     c.appendChild(botao("É o meu! Falar com quem encontrou", "ent-btn", async () => {
-      if (meus[0]) await mandarMensagem(a.autorId, { tipoArquivo: "cartao", cartao: { tipo: "pet", acao: "dono", petId: meus[0].p.id, achadoId: a.id, nota: meus[0].n, nome: meus[0].p.nome } }, "Pet: acho que é o meu pet").catch(() => {});
+      if (meus[0]) await mandarMensagem(a.autorId, { tipoArquivo: "cartao", cartao: { tipo: "pet", acao: "dono", petId: meus[0].p.id, achadoId: a.id, nota: meus[0].n, nome: meus[0].p.nome } }, "Pet: acho que é o meu pet", { servico: { tipo: "achado", id: a.id } }).catch(() => {});
       conversar(a.autorId, { tipo: "achado", id: a.id });
     }));
   } catch { c.appendChild(vazio("Indisponível agora.")); }

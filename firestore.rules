@@ -183,6 +183,7 @@ service cloud.firestore {
     // tocáveis) estava no limite.
     function flashNovoOk(d) {
       let k = d.keys();
+      let pub = d.get('publico', 'todos');
       return k.hasOnly(['autorId', 'nome', 'tipo', 'midia', 'texto', 'duracao', 'enquete', 'caixa', 'link', 'repostDe', 'postDe', 'negocios', 'perfil', 'mencoes', 'respostas', 'publico', 'lista', 'ocultoPara', 'criadoEm', 'toques', 'mencoesOcultas', 'contagem', 'alvo', 'restrito'])
           // caixa de perguntas, link para negócio, repost, perfis de negócio, figurinhas tocáveis e menção oculta
           // (+ contagem regressiva e público do flash, 02/11/2026)
@@ -191,13 +192,13 @@ service cloud.firestore {
           && (!('enquete' in k) || enqueteOk(d.enquete, request.time, 1450))
           && (!('mencoes' in k) || uidsOk(d.mencoes, 10))
           && d.get('respostas', 'todos') in ['todos', 'seguindo', 'ninguem']
-          && d.get('publico', 'todos') in ['todos', 'amigos']
+          && pub in ['todos', 'amigos']
           && (!('lista' in k) || uidsOk(d.lista, 150))
           && (!('ocultoPara' in k) || uidsOk(d.ocultoPara, 100))
           // Privacidade de verdade (13/11/2026): "restrito" = Amigos próximos ou com gente ocultada. Amigos próximos leva
           // só a lista (quem foi ocultado já sai dela); para todos não leva lista. A leitura usa isso (match /stories).
-          && d.restrito == (d.get('publico', 'todos') == 'amigos' || d.get('ocultoPara', []).size() > 0)
-          && (d.get('publico', 'todos') == 'amigos' ? ('lista' in k && !('ocultoPara' in k)) : !('lista' in k))
+          && d.restrito == (pub == 'amigos' || d.get('ocultoPara', []).size() > 0)
+          && (pub == 'amigos' ? ('lista' in k && !('ocultoPara' in k)) : !('lista' in k))
           && d.autorId == request.auth.uid
           && d.criadoEm == request.time
           && d.tipo in ['imagem', 'video']
@@ -385,10 +386,15 @@ service cloud.firestore {
 
     // Anti-spam: cada mensagem, publicação ou comentário conta no limite diário da pessoa
     // (ritmo/{uid}, gravado junto na mesma operação).
-    function ritmoOk(tipo) {
+    // ultimoItem diz QUAL item foi contado: cada item precisa da sua soma (22/12/2026). Mensagem = "conversa/id" (o id sozinho se repetiria em outra conversa).
+    function ritmoOk(tipo, item) {
       let r = getAfter(/databases/$(database)/documents/ritmo/$(request.auth.uid)).data;
-      return r.ultimaEm == request.time && r.ultimoTipo == tipo;
+      return r.ultimaEm == request.time && r.ultimoTipo == tipo
+          && (r.get('ultimoItem', '') == item || (ritmoAntigoVale() && r.get('itemEm', null) != request.time));
     }
+    // Versões do site de antes de 22/12/2026 não mandam ultimoItem nem itemEm (= agora, junto com ele): valem até 06/01/2027, para
+    // quem está com o app aberto ou guardado há dias. Depois disso a regra fecha sozinha, sem publicar de novo.
+    function ritmoAntigoVale() { return request.time < timestamp.date(2027, 1, 6); }
 
 
 
@@ -1017,6 +1023,11 @@ service cloud.firestore {
             && valorTextoAte(f.get('texto', ''), 200)
             && (t == '' || (t.size() <= 100 ? f.texto == t : f.texto[0:100] == t[0:100]));
       }
+      function resumoComMensagem() {
+        let r = getAfter(/databases/$(database)/documents/ritmo/$(request.auth.uid)).data;
+        return r.ultimaEm == request.time && r.ultimoTipo == 'msg' && r.get('ultimoItem', '').split('/')[0] == conversaId
+            && getAfter(/databases/$(database)/documents/conversas/$(conversaId)/mensagens/$(r.ultimoItem.split('/')[1])).data.criadoEm == request.time;
+      }
       function conversaMudaOk(m, d, a) {
         return d.participantes == a.participantes
             && m.hasOnly(['ultimaMensagem', 'ultimaMensagemRemetenteId', 'atualizadoEm', 'lidoEm', 'vistoEm', 'digitando', 'contexto', 'arquivadaPara', 'ocultaPara', 'falaram', 'fixadaPara', 'silenciadaPara', 'mensagemFixada', 'pedido', 'entregueEm', 'ouvidos'])
@@ -1028,6 +1039,10 @@ service cloud.firestore {
             // o resumo da última mensagem só pode ser escrito por quem mandou
             && (!m.hasAny(['ultimaMensagem', 'ultimaMensagemRemetenteId'])
                 || (d.get('ultimaMensagemRemetenteId', '') == request.auth.uid && valorTextoAte(d.get('ultimaMensagem', ''), 200)))
+            // e só no mesmo envio de uma mensagem desta conversa (22/12/2026); sem mudar a hora, quem mandou a última pode
+            // corrigir o texto (mensagem editada)
+            && (!m.hasAny(['ultimaMensagem', 'ultimaMensagemRemetenteId', 'atualizadoEm']) || ritmoAntigoVale() || resumoComMensagem()
+                || (m.hasOnly(['ultimaMensagem', 'mensagemFixada']) && a.get('ultimaMensagemRemetenteId', '') == request.auth.uid))
             && minhaMarca(m, d, a, 'lidoEm') && minhaMarca(m, d, a, 'vistoEm') && minhaMarca(m, d, a, 'digitando')
             // ✓✓ entregue e áudios ouvidos (17/11/2026): cada um marca só o próprio; ouvidos = lista dos últimos 50 ids
             && minhaMarca(m, d, a, 'entregueEm')
@@ -1061,19 +1076,28 @@ service cloud.firestore {
       function servicoCorrida(cr, p) {
         return [cr.clienteId, cr.get('entregadorId', ''), cr.get('destinatarioId', ''), cr.get('pagadorId', '')].hasAll(p);
       }
-      function servicoOk(sv, p) {
+      function servicoOk(sv, p, outro) {
         return sv is map && sv.keys().hasOnly(['tipo', 'id']) && sv.id is string && sv.id.size() <= 64
             && (sv.tipo == 'corrida'
                   ? servicoCorrida(get(/databases/$(database)/documents/corridas/$(sv.id)).data, p)
               : sv.tipo == 'sos'
-                  ? get(/databases/$(database)/documents/sos/$(sv.id)).data.uid in p
-                    && get(/databases/$(database)/documents/sos/$(sv.id)).data.status in ['aberto', 'atendido']
+                  ? servicoSos(get(/databases/$(database)/documents/sos/$(sv.id)).data, outro)
               : sv.tipo == 'pet'
-                  ? get(/databases/$(database)/documents/pets/$(sv.id)).data.donoId in p
-                    && get(/databases/$(database)/documents/pets/$(sv.id)).data.status == 'perdido'
+                  ? servicoPet(get(/databases/$(database)/documents/pets/$(sv.id)).data, outro)
               : sv.tipo == 'achado'
-                  && get(/databases/$(database)/documents/pets_achados/$(sv.id)).data.autorId in p
+                  && get(/databases/$(database)/documents/pets_achados/$(sv.id)).data.autorId == outro
                   && get(/databases/$(database)/documents/pets_achados/$(sv.id)).data.status == 'ativo');
+      }
+      // Quem abre fala com o DONO do pedido, do pet ou do aviso ("outro"), não com qualquer pessoa usando o próprio
+      // (22/12/2026). No Help, quem pediu também fala com quem está ajudando e com quem avisou.
+      function servicoSos(s, outro) {
+        return s.status in ['aberto', 'atendido']
+            && (s.uid == outro
+                  ? (s.get('publico', false) == true || request.auth.uid in s.get('avisados', []) || s.get('ajudanteId', '') == request.auth.uid)
+                  : s.uid == request.auth.uid && (s.get('ajudanteId', '') == outro || outro in s.get('avisados', [])));
+      }
+      function servicoPet(pet, outro) {
+        return pet.donoId == outro && pet.status == 'perdido' && pet.get('visivel', false) == true;
       }
       function acessoNova() {
         let d = request.resource.data;
@@ -1085,7 +1109,7 @@ service cloud.firestore {
         let vin = /databases/$(database)/documents/vinculos/$(conversaId);
         let p = d.get('pedido', null);
         return ('servico' in d)
-             ? (p == null && servicoOk(d.servico, d.participantes))
+             ? (p == null && servicoOk(d.servico, d.participantes, outro))
              : p == null
                ? (modo == 'todos'
                   || exists(/databases/$(database)/documents/relacoes/$(outro + '_' + request.auth.uid))
@@ -1285,6 +1309,8 @@ service cloud.firestore {
         function sosCartaoOk(ct) {
           let s = get(/databases/$(database)/documents/sos/$(ct.get('id', '-'))).data;
           return ct.keys().hasOnly(['tipo', 'id', 'sosTipo', 'nome', 'acao']) && idCartao(ct.id)
+              // pedido em andamento (o já encerrado não vira alarme de novo)
+              && s.status in ['aberto', 'atendido']
               && ct.get('sosTipo', '') == s.tipo && valorTextoAte(ct.get('nome', ''), 80)
               && (ct.get('acao', '') == 'ajudando'
                     ? s.get('ajudanteId', '') == request.auth.uid && s.uid == outroDaConversa()
@@ -1346,7 +1372,7 @@ service cloud.firestore {
                       && semBloqueio()
                       && pedidoLibera()
                       && outroAtivo()
-                      && ritmoOk('msg')
+                      && ritmoOk('msg', conversaId + '/' + mensagemId)
                       && request.resource.data.remetenteId == request.auth.uid
                       && request.resource.data.criadoEm == request.time
                       && textoAte('texto', 4000)
@@ -1827,7 +1853,7 @@ service cloud.firestore {
       allow create: if logado()
                     && emailOk()
                     && request.resource.data.uid == request.auth.uid
-                    && ritmoOk('parc')
+                    && ritmoOk('parc', id)
                     && request.resource.data.keys().hasOnly(['nome', 'empresa', 'email', 'telefone', 'tipo', 'mensagem', 'site', 'cidade', 'uid', 'status', 'criadoEm'])
                     && request.resource.data.nome is string && request.resource.data.nome.size() >= 2 && request.resource.data.nome.size() <= 80
                     && request.resource.data.email is string && request.resource.data.email.matches('^[^@\\s]+@[^@\\s]+[.][^@\\s]+$') && request.resource.data.email.size() <= 120
@@ -2158,7 +2184,8 @@ service cloud.firestore {
       allow read: if admin();
       allow create, update: if logado()
                     && request.auth.uid == uid
-                    && request.resource.data.keys().hasOnly(['inicio', 'msg', 'pub', 'com', 'parc', 'flash', 'sup', 'ultimaEm', 'ultimoTipo'])
+                    && request.resource.data.keys().hasOnly(['inicio', 'msg', 'pub', 'com', 'parc', 'flash', 'sup', 'ultimaEm', 'ultimoTipo', 'ultimoItem', 'itemEm'])
+                    && valorTextoAte(request.resource.data.get('ultimoItem', ''), 200)
                     && request.resource.data.ultimoTipo in ['msg', 'pub', 'com', 'parc', 'flash', 'sup']
                     && request.resource.data.ultimaEm == request.time
                     && request.resource.data.inicio == (janelaNova() ? request.time : resource.data.inicio)
@@ -2312,7 +2339,8 @@ service cloud.firestore {
                     || (resource.data.criadoEm > request.time - duration.value(26, 'h')
                         && (resource.data.restrito == false || request.auth.uid in resource.data.lista)));
       // Anti-spam: até 50 flashes por dia (ritmo/{uid}, gravado junto na mesma operação).
-      allow create: if logado() && emailOk() && flashNovoOk(request.resource.data) && !sancionado(request.auth.uid) && ritmoOk('flash');
+      // (emailOk já confere a suspensão)
+      allow create: if emailOk() && flashNovoOk(request.resource.data) && ritmoOk('flash', id);
       allow delete: if logado() && (resource.data.autorId == request.auth.uid || podeModerar());
       // O autor só marca/desmarca "destacado" (o flash está num destaque do perfil); o resto não muda depois de publicado.
       allow update: if logado() && resource.data.autorId == request.auth.uid
@@ -2696,7 +2724,7 @@ service cloud.firestore {
                     && podeComentar(get(/databases/$(database)/documents/diario/$(request.resource.data.postId)).data)
                     && respostaOk(request.resource.data)
                     && !bloqueioEntre(request.auth.uid, request.resource.data.postAutorId)
-                    && ritmoOk('com')
+                    && ritmoOk('com', id)
                     && request.resource.data.criadoEm == request.time;
 
       // Comentário oculto pelo dono da publicação vira ESQUELETO (sem texto, nome, foto, mídia nem enquete) e o
@@ -2847,8 +2875,7 @@ service cloud.firestore {
             && campoFotoOk('fotoPerfil')
             && (!('mediaTipo' in d) || d.mediaTipo in ['', 'image', 'video'])
             && (!('mediaUrl' in d) || d.mediaUrl == ''
-                || (d.mediaUrl is string
-                    && fotoPubOk(d.mediaUrl, d.autorId)))
+                || fotoPubOk(d.mediaUrl, d.autorId))
             // Várias fotos (2 a 4): a primeira é a mesma de mediaUrl; cada uma do próprio site.
             && (!('midias' in d)
                 || (d.midias is list && d.midias.size() >= 2 && d.midias.size() <= 4
@@ -2873,13 +2900,13 @@ service cloud.firestore {
                 && d.local.lng is number && d.local.lng >= -75 && d.local.lng <= -28);
       }
       // Público da publicação (direcionamento no Diário, Explorar e Reels): idade, gênero, lugar e seguidores.
+      function idadesOk(a, b) { return a is int && b is int && 16 <= a && a <= b && b <= 100; }
       function publicoOk(d) {
         let p = d.get('publico', null);
         return p == null
             || (p is map && p.keys().hasOnly(['idadeMin', 'idadeMax', 'genero', 'local', 'ufs', 'cidades', 'perto', 'seguidores'])
                 // idade de 16 a 100 e a mínima não passa da máxima
-                && p.get('idadeMin', 16) is int && p.get('idadeMax', 100) is int
-                && 16 <= p.get('idadeMin', 16) && p.get('idadeMin', 16) <= p.get('idadeMax', 100) && p.get('idadeMax', 100) <= 100
+                && idadesOk(p.get('idadeMin', 16), p.get('idadeMax', 100))
                 && (!('genero' in p) || p.genero in ['f', 'm'])
                 && (!('local' in p) || p.local in ['brasil', 'estados', 'cidades', 'perto'])
                 && (!('ufs' in p) || (p.ufs is list && p.ufs.size() >= 1 && p.ufs.size() <= 27 && p.ufs.join(' ').matches('^[A-Z]{2}( [A-Z]{2}){0,26}$')))
@@ -2917,8 +2944,7 @@ service cloud.firestore {
                 && !video && !('midias' in d) && !('estilo' in d));
       }
 
-      allow create: if logado()
-                    && emailOk()
+      allow create: if emailOk()
                     && request.resource.data.autorId == request.auth.uid
                     && request.resource.data.keys().hasOnly(['autorId', 'nome', 'fotoPerfil', 'texto', 'mediaUrl', 'mediaTipo', 'midias', 'tags', 'marcados', 'agendadoPara', 'enquete', 'caixa', 'local',
                                                               'autorUf', 'autorIbge', 'publico', 'tipo', 'estilo', 'quemComenta', 'ocultarNotas', 'titulo', 'layout', 'criadoEm'])
@@ -2932,7 +2958,7 @@ service cloud.firestore {
                     && (!('caixa' in request.resource.data) || caixaOk(request.resource.data.caixa))
                     // enquete: até 7 dias a partir de quando aparece (agora ou a data agendada), com 10 min de folga
                     && (!('enquete' in request.resource.data) || enqueteOk(request.resource.data.enquete, request.time, 10090))
-                    && ritmoOk('pub')
+                    && ritmoOk('pub', postId)
                     && publicacaoOk()
                     && tagsOk(request.resource.data) && marcadosOk(request.resource.data)
                     // agendada: fica em agendadas/{id} (só o autor) e entra aqui na hora; o Diário não aceita mais data futura
@@ -3182,8 +3208,14 @@ service cloud.firestore {
     match /sos/{id} {
       function d() { return request.resource.data; }
       // Quem está perto só lê enquanto o pedido está aberto (depois de resolvido, o lugar e o nome não ficam expostos).
-      allow get, list: if logado() && ((resource.data.publico == true && resource.data.status in ['aberto', 'atendido']) || resource.data.uid == request.auth.uid
-                    || resource.data.ajudanteId == request.auth.uid || request.auth.uid in resource.data.avisados || podeModerar());
+      // "Perto" pede e-mail confirmado e conta sem suspensão (22/12/2026: conta banida via o nome e o lugar de quem pede
+      // ajuda), e quem a pessoa bloqueou não abre o pedido. A lista por região não consegue conferir bloqueio: o site esconde.
+      function daRede() {
+        return resource.data.uid == request.auth.uid || resource.data.ajudanteId == request.auth.uid || request.auth.uid in resource.data.avisados;
+      }
+      function perto() { return resource.data.publico == true && resource.data.status in ['aberto', 'atendido'] && emailOk(); }
+      allow get: if logado() && (daRede() || (perto() && !bloqueioEntre(request.auth.uid, resource.data.uid)) || podeModerar());
+      allow list: if logado() && (daRede() || perto() || podeModerar());
       allow update: if logado() && resource.data.uid == request.auth.uid && resource.data.status in ['aberto', 'atendido']
                     && mudou().hasOnly(['lat', 'lng', 'precisao', 'geo4', 'atualizadoEm']) && pontoAlertaOk(d())
                     && d().precisao is number && d().atualizadoEm == request.time;
@@ -3254,12 +3286,19 @@ service cloud.firestore {
                     && petOk(d())
                     && d().status in ['casa', 'perdido'] && d().visivel is bool
                     && d().get('geo4', '').matches('^([0-9a-z]{4})?$')
+                    // onde sumiu (só ponto e nome curto), quando, e datas do servidor (22/12/2026: aceitavam qualquer coisa)
+                    && geoOk(d().get('geo', null)) && dataOuNulo('perdidoEm')
+                    && (d().get('perdidoLocal', null) == null || (geoOk({ 'lat': d().perdidoLocal.lat, 'lng': d().perdidoLocal.lng })
+                        && d().perdidoLocal.keys().hasOnly(['lat', 'lng', 'nome']) && valorTextoAte(d().perdidoLocal.get('nome', ''), 120)))
+                    && (d().criadoEm == request.time || (resource != null && d().criadoEm == resource.data.criadoEm))
                     && d().atualizadoEm == request.time;
       allow delete: if logado() && resource.data.donoId == request.auth.uid;
     }
     match /pets_achados/{id} {
       function d() { return request.resource.data; }
-      allow get, list: if logado();
+      // Tirado do ar pela moderação: só quem publicou e a moderação abrem.
+      allow get: if logado() && (resource == null || resource.data.status != 'removido' || resource.data.autorId == request.auth.uid || podeModerar());
+      allow list: if logado() && (resource.data.get('status', 'ativo') != 'removido' || resource.data.autorId == request.auth.uid || podeModerar());
       allow create: if logado() && emailOk()
                     && d().keys().hasOnly(['autorId', 'autorNome', 'especie', 'raca', 'cores', 'porte', 'sexo', 'sinais', 'microchip', 'foto', 'local', 'geo4', 'quando', 'status', 'criadoEm', 'atualizadoEm'])
                     && d().autorId == request.auth.uid && valorTextoAte(d().get('autorNome', ''), 80)
@@ -3271,7 +3310,8 @@ service cloud.firestore {
                     && d().quando is timestamp && d().quando <= request.time
                     && d().status == 'ativo' && d().criadoEm == request.time && d().atualizadoEm == request.time;
       allow update: if logado() && mudou().hasOnly(['status', 'atualizadoEm']) && request.resource.data.atualizadoEm == request.time
-                    && ((resource.data.autorId == request.auth.uid && request.resource.data.status in ['ativo', 'devolvido', 'removido'])
+                    // removido não volta (22/12/2026: quem publicou desfazia o que a moderação tirou)
+                    && ((resource.data.autorId == request.auth.uid && emailOk() && resource.data.status != 'removido' && request.resource.data.status in ['ativo', 'devolvido', 'removido'])
                         || (podeModerar() && request.resource.data.status == 'removido'));
       allow delete: if false;
     }

@@ -185,6 +185,32 @@ ok(r.ok && s.publico === true && s.escalarMin === 0 && s.suporteId, "sem Social:
 r = await gui.help("encerrar", { id: r.id, status: "cancelado" });
 ok(r.ok, "quem pediu cancela");
 
+console.log("Varredura de 22/12/2026: quem pode ajudar e pedidos esquecidos");
+r = await edu.help("enviar", { tipo: "saude", ...ONDE, avisados: [], perto: "agora", equipe: false });
+const idV = r.id;
+await db.doc(`sancoes/${U.gui}`).set({ tipo: "banimento" });
+r = await gui.help("aceitar", { id: idV });
+ok(!r.ok && /suspensa/.test(r.msg), "conta banida não aceita ajudar");
+r = await gui.help("enviar", { tipo: "saude", ...ONDE, avisados: [], perto: "agora", equipe: false });
+ok(r.ok, "conta banida ainda consegue PEDIR ajuda (emergência)");
+const idBan = r.id;
+await db.doc(`sancoes/${U.gui}`).set({ tipo: "suspensao", ate: Timestamp.fromMillis(Date.now() - 1000) });
+r = await gui.help("aceitar", { id: idV });
+ok(r.ok, "suspensão que já acabou: volta a poder ajudar");
+await db.doc(`sancoes/${U.gui}`).delete();
+const rodada = async () => (await fetch("http://127.0.0.1:5001/demo-hf/southamerica-east1/horaCertaAgora")).json();
+const st = async (id) => (await db.doc(`sos/${id}`).get()).get("status");
+await rodada();
+ok(await st(idV) === "atendido" && await st(idBan) === "aberto", "pedidos de agora continuam abertos");
+await db.doc(`sos/${idV}`).update({ criadoEm: Timestamp.fromMillis(Date.now() - 4 * 3600e3) });
+await db.doc(`sos/${idBan}`).update({ criadoEm: Timestamp.fromMillis(Date.now() - 3 * 3600e3 - 5 * 60e3) });
+const rh = await rodada();
+ok(await st(idV) === "expirado" && rh.sosExpirados >= 1, "pedido de 4 horas ainda aberto vira expirado");
+ok(await st(idBan) === "aberto", "3h05: ainda dentro da folga de 10 min");
+r = await edu.help("encerrar", { id: idV, status: "resolvido" });
+ok(!r.ok && /já foi encerrado/.test(r.msg), "expirado não muda mais");
+await limpar();
+
 console.log("Localização ao vivo");
 const conv = par(U.edu, U.fabi);
 r = await edu.help("local", { conv, minutos: 60, ...ONDE });

@@ -12,6 +12,7 @@
 //     Suspensão que acabou mas a pessoa desativou a conta: continua escondido, agora com o motivo da conta. Desativação
 //     com data que passou: devolve, tira a desativação da conta e o "desativada" do perfil público. Sanção renovada ou
 //     conta desativada de novo: só acerta a data. Exclusão pedida (30 dias): não mexe.
+//  3) Pedidos de Help com mais de 3 horas ainda abertos: viram "expirado" (help.js expirarSos).
 // =====================================================
 import { getAuth as authAdmin } from "firebase-admin/auth";
 import { FieldValue, Timestamp as TsAdmin } from "firebase-admin/firestore";
@@ -20,6 +21,7 @@ import { getAuth, signInWithCustomToken, connectAuthEmulator, inMemoryPersistenc
 import * as F from "firebase/firestore";
 import { publicarAgendada } from "./agendadas.js";
 import { devolver } from "./moderacao.js";
+import { expirarSos } from "./help.js";
 
 const EMULADOR = process.env.FUNCTIONS_EMULATOR === "true";
 // Configuração pública do site (a mesma do firebase.js).
@@ -150,6 +152,6 @@ async function guardadosVencidos(db, agora) {
 export async function rodadaHoraCerta(db, agora = Date.now()) {
   // Uma parte não segura a outra (ex.: sem o índice de guardados, as agendadas continuam saindo).
   const falhou = (parte) => (e) => { console.error(`hora-certa: ${parte}`, e?.code || e?.message || e); return { [`falha_${parte}`]: String(e?.message || e).slice(0, 200) }; };
-  const [a, g] = await Promise.all([agendadasVencidas(db, agora).catch(falhou("agendadas")), guardadosVencidos(db, agora).catch(falhou("guardados"))]);
-  return { ...a, ...g };
+  const [a, g, h] = await Promise.all([agendadasVencidas(db, agora).catch(falhou("agendadas")), guardadosVencidos(db, agora).catch(falhou("guardados")), expirarSos(db, agora).catch(falhou("help"))]);
+  return { ...a, ...g, ...h };
 }
