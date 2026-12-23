@@ -4505,7 +4505,17 @@ chat da equipe).
   **Dá para testar o app AQUI:** `sdkmanager "emulator" "system-images;android-33;aosp_atd;x86_64"`, `ANDROID_I_WANT_MY_TCG=yes emulator -accel off -no-window`, `adb root` e
   `setprop debug.hwui.drawing_enabled 1` (sem isso a tela sai preta); lento, e a página (WebView) cai: serve para as telas nativas. Testes `t-percurso.mjs`,
   `t-escolha-midia.mjs fotos`, `medir-chat.mjs`. Com regras ANTIGAS no emulador, rodar o seed antes (o contador gravado pelas novas faz tudo ser recusado).
-- **ONDE PARAMOS (23/12/2026, leia primeiro):** PRs até o #363 mesclados (as 4 funções dos arquivos respondem no ar;regras dos #358 e #359 publicadas em 22/12; faltam as dos arquivos (#362) e do #360, publicar tudo junto: `_regras/LEIA-ME.md`). O APK da
+- **"Como chegar" nas Vitrines/Explorar e começo nativo do Flash e do Publicar (23/12/2026, PR depois do #364, sem regra nem função nova; APK novo + site):**
+  `como-chegar.js` `comoChegar(link, {lat, lng} | {endereco, geo, perto})` liga o percurso.js no perfil do negócio, na página de lugar do Explorar, no Flash e
+  no Help; endereço sem ponto é procurado e só vale a até 3 km do `geo` (60 km da cidade); não achou = pergunta se abre o Google Maps. Página nova que usar:
+  liberar rotas e mapa na CSP (`t-como-chegar.mjs csp`). `.pcr-tela` z 9050 (o perfil do negócio é 9000); tela da ligação 9600 e pílula 9610 (ficavam atrás do
+  perfil). **Começo nativo:** `criar-nativo.js` + `CriarPlugin.java`/`Criar.java`: "+" (`novaPublicacao`), "Seu flash" (`novoFlash`), atalhos e gesto abrem a
+  GaleriaActivity/CameraActivity com a barra Publicação · Flash · Texto · Enquete (extra `criar`; no Flash, "Aa Só texto" e "Rascunhos"); limites em
+  `Criar.porQueNao` (4 fotos / 10 fotos / vídeo sozinho); os arquivos vêm pelo `Recebido` (`copiarNossos`). Sem permissão ou app antigo = caminho do site.
+  Publicação não terminada = o "+" vai direto ao formulário. Câmera com temporizador 3/10 s; no Flash fotografa em 9:16. **O editor do Flash (figurinhas, texto,
+  filtros) e o formulário de publicar continuam os do site, de propósito:** refazer em Java daria dois modelos. Com o app, a câmera de dentro do criador também
+  é a nativa (os filtros entram depois da foto). Testes `t-como-chegar`, `t-criar-nativo`, `CriarTest.java` e, num Android, `CriarNoAparelhoTest.java`.
+- **ONDE PARAMOS (23/12/2026, leia primeiro):** PRs até o #364 mesclados (as 4 funções dos arquivos respondem no ar;regras dos #358 e #359 publicadas em 22/12; faltam as dos arquivos (#362) e do #360, publicar tudo junto: `_regras/LEIA-ME.md`). O APK da
   15ª varredura (a ponte site–app) e o do "Compartilhar" ainda não têm resultado de teste no celular. **Itens nativos combinados: todos programados.** Ideias ainda não
   combinadas: links do site abrindo no app, digital/rosto, widget, iPhone. **Depende dele:** segredos do TURN (`TURN_LIGADO`), registrar o app
   no App Check quando estiver na Play (`APP_CHECK_APP`), declarações dos serviços phoneCall/microfone/câmera/localização no Play Console e o teste no

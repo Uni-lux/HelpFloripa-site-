@@ -16,14 +16,15 @@ import {
   barraInteracao, abrirCompositor, abrirCompositorCom, ligarStorage, avisarPublicacaoGuardada, abrirOpcoes, compartilharPerfil, botaoSeguir, montarBarraRede, marcarBarra, pintarBarraRede, ouvirAvisos, lerOrdenado,
   editarPublicacao, bloquear, comMencoes, fotosDoPost, carrosselFotos, contadorEstrelas, estaSalvo, alternarSalvo, escolherColecao, lerResumosEstrelas, contarComentarios,
   silenciado, alternarSilenciar, marcarVista, definirOrigem, jaVisto, confirmarHF, blocoEnquete, blocoCaixa, editarPublicoDoPost, apagarFlashesDaPublicacao, protegerSe, minhasRecentes
-} from "./rede.js?v=231";
+} from "./rede.js?v=232";
 import { limparTexto } from "./anti-trava.js?v=1";
 import { afinidade, sincronizarGosto, registrarGosto, PESO } from "./gosto.js?v=2";
-import { pegarDaUrl, receberNaPagina } from "./recebido.js?v=2";
-import { montarStories, atualizarBarraFlash, abrirFlashPorId, abrirDestaquePorId, abrirFlashesDoNegocio, repostarFlash, voltarAoFlash, novoFlash, novoFlashComVideo, novoFlashComArquivos } from "./stories.js?v=202";
-import { abrirDenuncia } from "./denuncias.js?v=18";
+import { comoChegar } from "./como-chegar.js?v=1";
+import { pegarDaUrl, receberNaPagina } from "./recebido.js?v=3";
+import { montarStories, atualizarBarraFlash, abrirFlashPorId, abrirDestaquePorId, abrirFlashesDoNegocio, repostarFlash, voltarAoFlash, novoFlash, novoFlashComVideo, novoFlashComArquivos, novaPublicacao, definirAoPublicarDiario } from "./stories.js?v=203";
+import { abrirDenuncia } from "./denuncias.js?v=19";
 import { pessoasRecentes } from "./pessoas.js?v=11";
-import { recarregarExplorar, abrirExplorar, definirCartao, abrirPublicacao, abrirTopico, montarSugestoes } from "./explorar.js?v=226";
+import { recarregarExplorar, abrirExplorar, definirCartao, abrirPublicacao, abrirTopico, montarSugestoes } from "./explorar.js?v=227";
 import { docsComValidade, docsPorIds, buscarDeNovo } from "./leituras.js?v=9";
 import { lerLocal } from "./local-escolhido.js?v=3";
 import { distanciaKm, minhaPosicao } from "./perto.js?v=3";
@@ -106,10 +107,11 @@ const tipoDe = (p) => p.tipo || (p.enquete?.pergunta ? "enquete" : p.caixa?.perg
 const doTipo = (p) => tipoFeed === "tudo" || (tipoFeed === "fotos" ? ["foto", "video"].includes(tipoDe(p)) : ["texto", "enquete", "caixa"].includes(tipoDe(p)));
 const daAba = (p) => p._emDia ? tipoFeed === "tudo" && !tagAtual && !localAtual : !!(tagAtual || localAtual) || doTipo(p);
 // Reels: os vídeos já lidos + os mais novos do servidor, com as mesmas regras do Diário (silenciados, público...).
-const verReels = (comecarEm = null) => import("./reels.js?v=149").then((m) => m.abrirReels({ lista: todosPosts, oculto: postOculto, comecarEm, aoNovo: () => compor("video") }));
+const verReels = (comecarEm = null) => import("./reels.js?v=150").then((m) => m.abrirReels({ lista: todosPosts, oculto: postOculto, comecarEm, aoNovo: () => compor("video") }));
 // Veio do "Compartilhar" de outro app (compartilhar.html): lido uma vez e tirado do endereço.
 const recebidoId = pegarDaUrl();
-const compor = (inicio = "") => abrirCompositor({ aoPublicar: ganchos.aoPublicar, inicio });
+definirAoPublicarDiario((post) => ganchos.aoPublicar?.(post));
+const compor = (inicio = "") => (inicio ? abrirCompositor({ aoPublicar: ganchos.aoPublicar, inicio }) : novaPublicacao());
 function pintarTipos() {
   const w = $("tiposFeed"); if (!w) return;
   w.replaceChildren(...TIPOS_FEED.map(([k, nome, ic]) => {
@@ -203,6 +205,7 @@ function pintarCabLugar(qtd) {
     if (localAtual) {
       const ir = el("a", "fl-bt"); ir.href = `https://www.google.com/maps/search/?api=1&query=${localAtual.lat},${localAtual.lng}`; ir.target = "_blank"; ir.rel = "noopener";
       ir.append(icone("bussola", "i s"), "Como chegar");
+      comoChegar(ir, { lat: localAtual.lat, lng: localAtual.lng, nome: String(localAtual.nome || "Lugar"), toast });
       acoes.appendChild(ir);
     }
     const pub = el("button", "fl-bt pri"); pub.type = "button"; pub.append(icone("criar", "i s"), localAtual ? "Publicar aqui" : `Publicar com #${tagAtual}`);
@@ -778,7 +781,7 @@ function cartaoPost(post) {
       : { rotulo: "Salvar publicação", sub: "Para ver depois no seu Perfil → Salvos", icone: "salvo", fn: () => alternarSalvo(post) },
     { rotulo: "Salvar em uma coleção", sub: "Organize seus salvos em pastas", icone: "fotos", fn: () => escolherColecao(post) },
     { rotulo: "Compartilhar perfil", icone: "compartilhar", fn: () => compartilharPerfil(post.autorId, post.nome) },
-    post.autorId === eu.uid && { rotulo: "Estatísticas", sub: "Alcance, estrelas, salvos e de onde vieram", icone: "estrela", fn: () => import("./estatisticas-post.js?v=197").then((m) => m.abrirEstatisticas(post)) },
+    post.autorId === eu.uid && { rotulo: "Estatísticas", sub: "Alcance, estrelas, salvos e de onde vieram", icone: "estrela", fn: () => import("./estatisticas-post.js?v=198").then((m) => m.abrirEstatisticas(post)) },
     post.autorId === eu.uid && { rotulo: "Editar publicação", icone: "lapis", fn: () => editarPublicacao(post, () => c.replaceWith(cartaoPost(post))) },
     post.autorId === eu.uid && { rotulo: "Público da publicação", sub: temPublico(post) ? resumoPublico(post.publico) : "Para todos · escolha idade, gênero, lugar e seguidores", icone: "pessoa-mais", fn: () => editarPublicoDoPost(post, () => c.replaceWith(cartaoPost(post))) },
     post.autorId !== eu.uid && { rotulo: silenciado(post.autorId) ? `Mostrar ${nome.textContent} de novo` : `Silenciar ${nome.textContent}`, sub: "Continua seguindo, mas as publicações e flashes somem do seu Diário", icone: "restringir",
@@ -1038,7 +1041,7 @@ async function pintarLateral() {
   primeirasPublicacoes.then(() => ouvirAvisos());
   $("btnComporFeed").addEventListener("click", () => compor());
   // Saiu do app no meio de uma publicação: o Diário avisa e "Continuar" abre o formulário com ela.
-  primeirasPublicacoes.then(() => setTimeout(() => avisarPublicacaoGuardada(() => compor()), 600));
+  primeirasPublicacoes.then(() => setTimeout(() => avisarPublicacaoGuardada(() => abrirCompositor({ aoPublicar: ganchos.aoPublicar })), 600));
   // O Flash começa junto (ele mesmo espera a lista de quem você segue) e o Diário não espera a posição.
   const seguindo = carregarMeusSeguindo();
   montarStories($("storiesFeed"), { esperar: primeirasPublicacoes }).catch((e) => console.warn("Flash:", e));

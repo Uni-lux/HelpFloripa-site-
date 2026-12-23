@@ -23,7 +23,7 @@ export const textoMin = (min) => { const m = Math.max(1, Math.round(min)); retur
 const valido = (p) => !!p && Number.isFinite(p.lat) && Number.isFinite(p.lng) && Math.abs(p.lat) <= 85 && Math.abs(p.lng) <= 180;
 
 const CSS = `
-.pcr-tela { position: fixed; inset: 0; z-index: 2950; display: flex; flex-direction: column; background: var(--bg, #000); color: var(--text, #fff); }
+.pcr-tela { position: fixed; inset: 0; z-index: 9050; display: flex; flex-direction: column; background: var(--bg, #000); color: var(--text, #fff); }
 .pcr-tela [hidden] { display: none !important; }
 .pcr-i svg { width: 22px; height: 22px; display: block; }
 .pcr-topo { display: flex; align-items: center; gap: 6px; padding: calc(6px + var(--sat, env(safe-area-inset-top, 0px))) 10px 6px 4px; background: var(--panel, #0f161b); border-bottom: 1px solid var(--line, #213038); }

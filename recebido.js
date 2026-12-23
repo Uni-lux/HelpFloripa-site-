@@ -60,19 +60,19 @@ export function resumoRecebido(itens, texto = "") {
 }
 
 // Página que recebe: espera a leitura com um aviso na tela (vídeo grande leva alguns segundos).
-export async function receberNaPagina(id, aviso) {
+export async function receberNaPagina(id, aviso, { abrindo = "Abrindo o que você compartilhou…", sumiu = "O que você compartilhou não está mais aqui. Volte ao outro app e compartilhe de novo.", falhou = "Não deu para abrir o que você compartilhou. Volte ao outro app e compartilhe de novo." } = {}) {
   const cx = document.createElement("div");
   cx.setAttribute("role", "status");
   cx.style.cssText = "position:fixed;z-index:6000;left:50%;bottom:96px;transform:translateX(-50%);padding:11px 18px;border-radius:14px;background:rgba(17,17,17,.96);color:#fff;font:600 14px/1.35 system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.45);white-space:nowrap";
-  cx.textContent = "Abrindo o que você compartilhou…";
+  cx.textContent = abrindo;
   const t = setTimeout(() => document.body.appendChild(cx), 250);
   try {
-    const r = await lerRecebido(id, { andar: (f) => { cx.textContent = `Abrindo o que você compartilhou… ${Math.round(f * 100)}%`; } });
-    if (!r) aviso("O que você compartilhou não está mais aqui. Volte ao outro app e compartilhe de novo.");
+    const r = await lerRecebido(id, { andar: (f) => { cx.textContent = `${abrindo} ${Math.round(f * 100)}%`; } });
+    if (!r) aviso(sumiu);
     return r;
   } catch (e) {
     console.warn("[Compartilhar]", e);
-    aviso("Não deu para abrir o que você compartilhou. Volte ao outro app e compartilhe de novo.");
+    aviso(falhou);
     return null;
   } finally { clearTimeout(t); cx.remove(); }
 }

@@ -15,8 +15,8 @@ import {
   salvarImagem, mandarMensagem, ganchos, confirmarHF, nomeCidade, blocoEnquete, refUsuario, podeMarcar, registrarEnquete, blocoCaixa,
   fotosDoPost, urlSegura, lerResumosEstrelas, escolherLocal as escolherLugar, CORES_FIG, temaFig, comMencoes, uidsMencionados,
   responderNoChat, cartaoRespostaCaixa, fecharFolha, ajudaPublico, votosDaEnquete
-, proteger, ehProtegido
-} from "./rede.js?v=231";
+, proteger, ehProtegido, ligarStorage, publicacaoGuardada, abrirCompositor, abrirCompositorCom
+} from "./rede.js?v=232";
 import { FILTROS, semFiltro, aplicarFiltro, imagemFiltrada, FiltroGL } from "./filtros-foto.js?v=3";
 import { lerPlano, nivelPlano } from "./planos-base.js?v=17";
 import { combinaPublico, leitorDe, temPublico, resumoPublico, publicoParaGravar } from "./publico-alvo.js?v=1";
@@ -27,6 +27,8 @@ import { lerFlashesVisiveis, privacidadeDoFlash } from "./flash-privado.js?v=1";
 import { flashesDoNegocio, avisarFlashNegocio } from "./flash-negocio.js?v=27";
 import { minhaPosicao } from "./perto.js?v=3";
 import { lerFlashTexto, pegarGuardado } from "./flash-direto.js?v=1";
+import { criarPronto, criarNativo } from "./criar-nativo.js?v=1";
+import { comoChegar } from "./como-chegar.js?v=1";
 import { ehVideo, naMemoria, duracaoVideo, subirVideo, erroVideo, partesDoVideo, comTrecho, ligarTrecho, trechoDe, MAX_PARTES, PARTE_S, comCapa, quadroDoVideo, capaValida } from "./video-arquivo.js?v=4";
 import { enviarEmSegundoPlano } from "./envio-fundo.js?v=2";
 import { arquivoPerigoso, AVISO_ARQUIVO } from "./anti-trava.js?v=1";
@@ -766,7 +768,33 @@ export async function compartilharNoFlash(post) {
 
 // Criar um flash de fora do Diário (o "+" na foto do seu perfil). aoPublicar roda depois de publicar.
 let depoisDePublicar = null;
-export function novoFlash(aoPublicar) { depoisDePublicar = aoPublicar || null; abrirCriador(); }
+export function novoFlash(aoPublicar) {
+  // Quem escolheu "Começar em Texto" nas Configurações do Flash vai direto ao quadro de texto.
+  if (criarPronto() && configFlash().modoInicial !== "texto") { criarPeloApp("flash", aoPublicar || null); return; }
+  depoisDePublicar = aoPublicar || null; abrirCriador();
+}
+// O "+" do Diário e do perfil. No app do Android começa pela galeria do app; uma publicação não terminada continua de onde parou.
+let aoPublicarDiario = null;
+export const definirAoPublicarDiario = (fn) => { aoPublicarDiario = fn; };
+export function novaPublicacao() {
+  if (criarPronto() && !publicacaoGuardada()) { criarPeloApp("diario", null); return; }
+  abrirCompositor({ aoPublicar: aoPublicarDiario });
+}
+// Começo nativo (criar-nativo.js): a galeria ou a câmera do app; a pessoa pode trocar lá entre publicação, flash, texto e
+// enquete. Daqui em diante é o mesmo formulário e o mesmo criador de sempre.
+async function criarPeloApp(modo, aoFlash) {
+  const rasc = await Promise.race([lerRascunhos().then((l) => l.length), new Promise((ok) => setTimeout(() => ok(0), 500))]);
+  const r = await criarNativo({ modo, camera: modo === "flash" && configFlash().cameraDireto, video: comStorage() || !!window.firebaseStoragePronto, rascunhos: rasc, aviso: toast });
+  if (!r) { tirarCapa(); return; }
+  const m = r.modo === "site" ? (r.pedido === "flash" ? "flash" : "texto") : r.modo;
+  if (m !== "flash" && m !== "flashtexto") tirarCapa();
+  if (m === "diario") { abrirCompositorCom(r, { aoPublicar: aoPublicarDiario }); return; }
+  if (m === "texto" || m === "enquete") { abrirCompositor({ aoPublicar: aoPublicarDiario, inicio: m === "enquete" && !publicacaoGuardada() ? "enquete" : "" }); return; }
+  depoisDePublicar = aoFlash;
+  if (m === "rascunhos") { abrirRascunhos((x) => abrirCriador({ rascunho: x })); return; }
+  if (r.arquivos.some(ehVideo) && !comStorage()) await Promise.race([Promise.resolve(ligarStorage()).catch(() => {}), new Promise((ok) => setTimeout(ok, 8000))]);
+  abrirCriador(m === "flashtexto" ? { emTexto: true } : r.arquivos.length ? { recebidos: r.arquivos } : {});
+}
 // Vídeo escolhido em outro lugar (ex.: vídeo de mais de 1 minuto no Diário): abre o criador já com ele, em partes.
 export function novoFlashComVideo(arq) { depoisDePublicar = null; abrirCriador({ videoArq: arq }); }
 // Fotos ou vídeo vindos do "Compartilhar" de outro app (feed.js ?recebido=): as fotos viram um flash cada; o texto, legenda.
@@ -847,6 +875,7 @@ async function abrirLugarFlash(l, aoFechar) {
   cab.append(ic, tx);
   const acoes = el("div", "lg-acoes");
   const rota = el("a", "btn sec", "Como chegar"); rota.href = `https://www.google.com/maps/dir/?api=1&destination=${l.lat},${l.lng}`; rota.target = "_blank"; rota.rel = "noopener";
+  comoChegar(rota, { lat: l.lat, lng: l.lng, nome: String(l.nome).split(",")[0], sub: String(l.nome).split(",").slice(1).join(",").trim(), toast });
   const todas = el("a", "btn pri", "Ver no Explorar"); todas.href = `feed.html?local=${l.lat},${l.lng}&n=${encodeURIComponent(l.nome)}`;
   todas.addEventListener("click", (e) => { if (!ganchos.abrirTopico) return; e.preventDefault(); fecharFolha("folhaLista"); ganchos.abrirTopico({ local: l }); });
   acoes.append(rota, todas);
@@ -1164,7 +1193,7 @@ async function abrirRascunhos(aoAbrir, aoMudar = null) {
   pintarL();
 }
 
-function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTexto = "", figuras = [], rascunho = null, videoArq = null, recebidos = null, textoRecebido = "" } = {}) {
+function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTexto = "", figuras = [], rascunho = null, videoArq = null, recebidos = null, textoRecebido = "", emTexto = false } = {}) {
   const soltarZoom = travarZoom();
   setTimeout(tirarCapa, 120); // a tela preta do feed.html (?repostar= / ?novoFlash=) sai quando o criador já está por cima
   const fundo = el("div", "flash-criar"); fundo.addEventListener("contextmenu", (e) => { if (!e.target.closest("input, textarea")) e.preventDefault(); }); fundo.setAttribute("role", "dialog"); fundo.setAttribute("aria-modal", "true"); fundo.setAttribute("aria-label", "Novo flash");
@@ -1320,7 +1349,7 @@ function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTex
   document.body.classList.add("travado");
 
   // Começa em Foto ou em Texto (Configurações do Flash → Criar flash).
-  let modo = !repost && !post && !imagem && !rascunho && configFlash().modoInicial === "texto" ? "texto" : "foto", fundoI = Math.floor(Math.random() * FUNDOS.length), letraI = 0;
+  let modo = emTexto || (!repost && !post && !imagem && !rascunho && !recebidos && !videoArq && configFlash().modoInicial === "texto") ? "texto" : "foto", fundoI = Math.floor(Math.random() * FUNDOS.length), letraI = 0;
   let foto = null, video = null, enviando = false;
   // Foto no cartão: zoom (1 a 5) e deslocamento a partir do centro (em px do cartão).
   let img = null, z = 1, ox = 0, oy = 0;
@@ -2984,6 +3013,8 @@ function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTex
   // auto = aberta sozinha ao abrir o criador: se falhar, fica a escolha Câmera/Galeria (sem abrir nada sozinho).
   let vezCamera = 0;
   async function abrirCamera(auto) {
+    // App do Android: a câmera do app (foto e vídeo, CameraActivity), a mesma de quando o flash começa.
+    if (criarPronto() && !auto) { escolherArquivo(true); return; }
     if (!navigator.mediaDevices?.getUserMedia) { if (!auto) escolherArquivo(true); return; }
     pararCamera();
     const vez = ++vezCamera;

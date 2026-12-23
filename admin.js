@@ -3,10 +3,10 @@
 // Só entra quem tem o documento admins/{uid} (criado à mão no console do
 // Firebase). As regras do Firestore conferem isso em cada leitura e ação.
 // =====================================================
-import { C, D, $, h, ms, toast, PAPEIS, vendoAgora, pode, registrar, garantirNegocios, garantirTodasPessoas, carregarPessoas } from "./admin-base.js?v=52";
-import * as S from "./admin-secoes.js?v=146";
-import { seguranca } from "./admin-seguranca.js?v=30";
-import { previa, tocarSom } from "./admin-chat.js?v=90";
+import { C, D, $, h, ms, toast, PAPEIS, vendoAgora, pode, registrar, garantirNegocios, garantirTodasPessoas, carregarPessoas } from "./admin-base.js?v=53";
+import * as S from "./admin-secoes.js?v=147";
+import { seguranca } from "./admin-seguranca.js?v=31";
+import { previa, tocarSom } from "./admin-chat.js?v=91";
 import { meusCanais, silenciado, canalPorId, convCanal } from "./equipe-canais.js?v=2";
 
 const SECOES = {

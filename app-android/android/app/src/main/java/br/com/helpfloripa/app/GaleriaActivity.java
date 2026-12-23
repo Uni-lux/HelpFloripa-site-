@@ -57,6 +57,7 @@ public class GaleriaActivity extends Activity {
     static final class Item { long id, dur; boolean video; String album, nomeAlbum; Uri uri() { return ContentUris.withAppendedId(video ? MediaStore.Video.Media.EXTERNAL_CONTENT_URI : MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id); } }
     static final class Album { String id, nome; Item capa; int n; }
 
+    private String criar; private Criar.Barra barra; // começo de publicação/flash (Criar.java); null = campo de arquivo comum
     private int tipo, quantas;                       // quantas: 1 = toca e pronto; 0 = várias, sem limite do site
     private final List<Item> tudo = new ArrayList<>(), lista = new ArrayList<>();
     private final List<Item> marcados = new ArrayList<>();
@@ -93,12 +94,14 @@ public class GaleriaActivity extends Activity {
     protected void onCreate(Bundle salvo) {
         super.onCreate(salvo);
         tipo = getIntent().getIntExtra(TIPO, EscolhaMidia.FOTOS_E_VIDEOS); quantas = getIntent().getIntExtra(QUANTAS, 1); filtro = tipo;
+        criar = getIntent().getStringExtra(Criar.MODO); if (criar != null && salvo != null && salvo.getString("criar") != null) criar = salvo.getString("criar");
+        if (criar != null) quantas = Criar.limite(criar);
         desenhar();
         if (salvo != null) pediu = salvo.getBoolean("pediu");
         if (acesso(this, tipo) > 0) ler();
         else if (!pediu) { pediu = true; pedir(); }
     }
-    @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); b.putBoolean("pediu", pediu); }
+    @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); b.putBoolean("pediu", pediu); b.putString("criar", criar); }
     // Voltou dos ajustes ou de outro app (print, foto nova): relê.
     @Override protected void onRestart() { super.onRestart(); if (acesso(this, tipo) > 0) ler(); }
     @Override protected void onDestroy() { vez++; fila.shutdownNow(); leitura.shutdownNow(); if (aberto != null) aberto.dismiss(); super.onDestroy(); }
@@ -119,7 +122,14 @@ public class GaleriaActivity extends Activity {
         sp.edit().putInt("nao", sp.getInt("nao", 0) + 1).apply();
         sair(PELO_SISTEMA);
     }
-    private void sair(int cod) { setResult(cod); finish(); }
+    private void sair(int cod) { if (criar != null) setResult(cod, Criar.resposta(criar)); else setResult(cod); finish(); }
+    // Barra Publicação · Flash · Texto · Enquete: trocar entre as duas primeiras não perde o que já foi marcado.
+    private void trocarModo(String m) {
+        if (!Criar.comFoto(m)) { criar = m; sair(Criar.SEM_MIDIA); return; }
+        criar = m; quantas = Criar.limite(m); barra.pintar(m);
+        if (marcados.size() > quantas) { marcados.subList(quantas, marcados.size()).clear(); Toast.makeText(this, "Ficaram as " + quantas + " primeiras fotos", Toast.LENGTH_SHORT).show(); }
+        adaptador.pintarNumeros(); pintarFaixa();
+    }
 
     // ---------- lista de fotos ----------
     private void ler() {
@@ -191,6 +201,7 @@ public class GaleriaActivity extends Activity {
         TextView quantos = TelaMidia.texto(this, "", 14.5f, TelaMidia.TEXTO, false); faixa.addView(quantos, new LinearLayout.LayoutParams(0, -2, 1));
         TextView limpar = TelaMidia.texto(this, "Limpar", 14.5f, TelaMidia.FRACO, true); limpar.setPadding(dp(14), dp(12), dp(14), dp(12)); limpar.setOnClickListener(v -> { marcados.clear(); adaptador.notifyDataSetChanged(); pintarFaixa(); }); faixa.addView(limpar);
         usar = TelaMidia.botaoTexto(this, "Usar", true, v -> { v.setEnabled(false); entregar(marcados); }); faixa.addView(usar); raiz.addView(faixa, new LinearLayout.LayoutParams(-1, -2));
+        if (criar != null) { barra = new Criar.Barra(this, criar, getIntent().getIntExtra(Criar.RASCUNHOS, 0), this::trocarModo); raiz.addView(barra, new LinearLayout.LayoutParams(-1, -2)); }
         setContentView(raiz); TelaMidia.preparar(this, raiz);
     }
     private TextView pilula(String t, int f) {
@@ -201,13 +212,21 @@ public class GaleriaActivity extends Activity {
     private void pintarFaixa() {
         int n = marcados.size(); faixa.setVisibility(n > 0 ? View.VISIBLE : View.GONE);
         ((TextView) faixa.getChildAt(0)).setText(quantas > 1 ? n + " de " + quantas : n == 1 ? "1 escolhida" : n + " escolhidas");
-        usar.setText(n > 1 ? "Usar " + n : "Usar");
+        if (criar == null) { usar.setText(n > 1 ? "Usar " + n : "Usar"); return; }
+        usar.setText("Avançar"); boolean video = n == 1 && marcados.get(0).video;
+        ((TextView) faixa.getChildAt(0)).setText(video ? "1 vídeo" : n + " de " + quantas + (Criar.FLASH.equals(criar) && n > 1 ? " · um flash cada" : ""));
     }
 
     private void tocar(Item i) {
         if (quantas == 1) { List<Item> um = new ArrayList<>(); um.add(i); entregar(um); return; }
         int k = indice(i);
         if (k >= 0) marcados.remove(k);
+        else if (criar != null) {
+            int v = 0; for (Item m : marcados) if (m.video) v++;
+            String nao = Criar.porQueNao(criar, marcados.size() - v, v, i.video);
+            if (nao != null) { Toast.makeText(this, nao, Toast.LENGTH_SHORT).show(); return; }
+            marcados.add(i);
+        }
         else if (quantas > 1 && marcados.size() >= quantas) { Toast.makeText(this, "Dá para escolher até " + quantas, Toast.LENGTH_SHORT).show(); return; }
         else marcados.add(i);
         adaptador.pintarNumeros(); pintarFaixa();
@@ -216,7 +235,7 @@ public class GaleriaActivity extends Activity {
     private void entregar(List<Item> itens) {
         if (itens.isEmpty()) return;
         ArrayList<Uri> u = new ArrayList<>(); for (Item i : itens) u.add(i.uri());
-        setResult(RESULT_OK, new Intent().putParcelableArrayListExtra(URIS, u)); finish();
+        setResult(RESULT_OK, (criar != null ? Criar.resposta(criar) : new Intent()).putParcelableArrayListExtra(URIS, u)); finish();
     }
 
     // ---------- grade ----------

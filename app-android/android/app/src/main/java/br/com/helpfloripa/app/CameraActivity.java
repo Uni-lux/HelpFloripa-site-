@@ -71,6 +71,8 @@ public class CameraActivity extends ComponentActivity {
     private static final int PEDE_CAMERA = 81, PEDE_MIC = 82;
     private static final long MAX_MS = 5 * 60000L; private long maxBytes = 195L << 20; // o site aceita vídeos até 200 MB (no chat, 50)
 
+    private String criar; private Criar.Barra barra; private View atalhos; // começo de publicação/flash (Criar.java); null = campo de arquivo comum
+    private int temporizador = 0, faltam = 0; private TextView contagem; private ImageButton bTempo;
     private boolean podeFoto, podeVideo, frente, modoVideo, gravandoToque, tirando, pediuMic, esperandoSoltar;
     private int flash = ImageCapture.FLASH_MODE_OFF;
     private ProcessCameraProvider provedor; private Camera camera; private ImageCapture foto; private VideoCapture<Recorder> video; private Recording gravacao;
@@ -87,8 +89,9 @@ public class CameraActivity extends ComponentActivity {
         if (LigacaoServico.ligado() && podeFoto) podeVideo = false;
         modoVideo = !podeFoto;
         int mb = getIntent().getIntExtra(MB, 0); if (mb > 0) maxBytes = Math.min(195L, mb) << 20;
+        criar = getIntent().getStringExtra(Criar.MODO); if (criar != null && salvo != null && salvo.getString("criar") != null) criar = salvo.getString("criar");
         desenhar();
-        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) { @Override public void handleOnBackPressed() { if (previa != null) tirarOutra(); else if (gravacao != null) parar(); else sair(RESULT_CANCELED); } });
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) { @Override public void handleOnBackPressed() { if (previa != null) tirarOutra(); else if (faltam > 0) pararContagem(); else if (gravacao != null) parar(); else sair(RESULT_CANCELED); } });
         giro = new OrientationEventListener(this) { @Override public void onOrientationChanged(int g) {
             if (g == ORIENTATION_UNKNOWN || gravacao != null) return;
             int r = g >= 315 || g < 45 ? Surface.ROTATION_0 : g < 135 ? Surface.ROTATION_270 : g < 225 ? Surface.ROTATION_180 : Surface.ROTATION_90;
@@ -97,7 +100,8 @@ public class CameraActivity extends ComponentActivity {
         if (tem(Manifest.permission.CAMERA)) abrir(); else if (salvo == null) requestPermissions(new String[] { Manifest.permission.CAMERA }, PEDE_CAMERA); else semPermissao();
     }
     @Override protected void onStart() { super.onStart(); if (giro.canDetectOrientation()) giro.enable(); if (provedor == null && avisoBox.getVisibility() == View.VISIBLE && tem(Manifest.permission.CAMERA)) abrir(); }
-    @Override protected void onStop() { giro.disable(); if (gravacao != null) parar(); super.onStop(); }
+    @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); b.putString("criar", criar); }
+    @Override protected void onStop() { giro.disable(); pararContagem(); if (gravacao != null) parar(); super.onStop(); }
     @Override protected void onDestroy() { h.removeCallbacksAndMessages(null); if (gravacao != null) { gravacao.stop(); gravacao = null; } if (isFinishing() && !entregue) apagar(arquivo); super.onDestroy(); }
     private boolean entregue = false;
 
@@ -108,7 +112,13 @@ public class CameraActivity extends ComponentActivity {
         if (cod == PEDE_CAMERA) { if (tem(Manifest.permission.CAMERA)) abrir(); else semPermissao(); }
         else if (cod == PEDE_MIC) { if (!tem(Manifest.permission.RECORD_AUDIO)) avisar("Sem o microfone, o vídeo sai sem som."); }
     }
-    private void sair(int cod) { setResult(cod); finish(); }
+    private void sair(int cod) { if (criar != null) setResult(cod, Criar.resposta(criar)); else setResult(cod); finish(); }
+    private void trocarModo(String m) {
+        if (gravacao != null || tirando) return;
+        pararContagem();
+        if (!Criar.comFoto(m)) { criar = m; sair(Criar.SEM_MIDIA); return; }
+        criar = m; barra.pintar(m); ligar(); // o Flash é em pé (9:16); a publicação, 4:3
+    }
     private void avisar(String t) { Toast.makeText(this, t, Toast.LENGTH_SHORT).show(); }
 
     // ---------- câmera ----------
@@ -126,11 +136,13 @@ public class CameraActivity extends ComponentActivity {
             if (frente && !temFrente) frente = false; if (!frente && !temTras) frente = true;
             bVirar.setVisibility(temFrente && temTras ? View.VISIBLE : View.INVISIBLE);
             CameraSelector qual = frente ? CameraSelector.DEFAULT_FRONT_CAMERA : CameraSelector.DEFAULT_BACK_CAMERA;
-            ResolutionSelector r43 = new ResolutionSelector.Builder().setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY).build();
+            boolean emPe = Criar.FLASH.equals(criar);
+            AspectRatioStrategy forma = emPe ? AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY : AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY;
+            ResolutionSelector r43 = new ResolutionSelector.Builder().setAspectRatioStrategy(forma).build();
             Preview p = new Preview.Builder().setResolutionSelector(r43).build(); p.setSurfaceProvider(tela.getSurfaceProvider());
             // Até 12 MP: sobra qualidade e a página abre sem engasgar (celulares de 50/108 MP).
             foto = new ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY).setFlashMode(flash).setJpegQuality(92)
-                .setResolutionSelector(new ResolutionSelector.Builder().setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY).setResolutionStrategy(new ResolutionStrategy(new Size(4000, 3000), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER)).build()).build();
+                .setResolutionSelector(new ResolutionSelector.Builder().setAspectRatioStrategy(forma).setResolutionStrategy(new ResolutionStrategy(emPe ? new Size(3840, 2160) : new Size(4000, 3000), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER)).build()).build();
             Recorder rec = new Recorder.Builder().setAspectRatio(AspectRatio.RATIO_16_9).setQualitySelector(QualitySelector.from(Quality.HD, FallbackStrategy.lowerQualityOrHigherThan(Quality.HD))).setTargetVideoEncodingBitRate(3_500_000).build(); // ~25 MB por minuto: sobe rápido no 4G
             video = podeVideo ? VideoCapture.withOutput(rec) : null;
             provedor.unbindAll();
@@ -199,7 +211,7 @@ public class CameraActivity extends ComponentActivity {
         LinearLayout pe = new LinearLayout(this); pe.setGravity(Gravity.CENTER); pe.setPadding(dp(16), dp(14), dp(16), dp(20));
         pe.addView(TelaMidia.botaoTexto(this, ehVideo ? "Gravar outro" : "Tirar outra", false, v -> tirarOutra()), new LinearLayout.LayoutParams(0, dp(50), 1));
         View s = new View(this); pe.addView(s, new LinearLayout.LayoutParams(dp(12), 1));
-        pe.addView(TelaMidia.botaoTexto(this, ehVideo ? "Usar vídeo" : "Usar foto", true, v -> { v.setEnabled(false); entregar(); }), new LinearLayout.LayoutParams(0, dp(50), 1));
+        pe.addView(TelaMidia.botaoTexto(this, criar != null ? "Avançar" : ehVideo ? "Usar vídeo" : "Usar foto", true, v -> { v.setEnabled(false); entregar(); }), new LinearLayout.LayoutParams(0, dp(50), 1));
         previa.addView(pe, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM)); raiz.addView(previa, new FrameLayout.LayoutParams(-1, -1)); raiz.getChildAt(0).setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         try { provedor.unbindAll(); } catch (Exception ignored) {} // desliga a câmera enquanto a pessoa olha
     }
@@ -208,7 +220,7 @@ public class CameraActivity extends ComponentActivity {
         try {
             Uri u = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", arquivo);
             ArrayList<Uri> l = new ArrayList<>(); l.add(u); entregue = true;
-            setResult(RESULT_OK, new Intent().putParcelableArrayListExtra(GaleriaActivity.URIS, l)); finish();
+            setResult(RESULT_OK, (criar != null ? Criar.resposta(criar) : new Intent()).putParcelableArrayListExtra(GaleriaActivity.URIS, l)); finish();
         } catch (Exception e) { avisar("Não deu para usar agora. Tente de novo."); tirarOutra(); }
     }
     private Bitmap ler(File f) {
@@ -228,11 +240,13 @@ public class CameraActivity extends ComponentActivity {
         LinearLayout topo = new LinearLayout(this); topo.setGravity(Gravity.CENTER_VERTICAL); topo.setPadding(dp(6), dp(4), dp(6), dp(4));
         bFechar = TelaMidia.botao(this, TelaMidia.FECHAR, "Fechar a câmera", v -> { if (gravacao != null) parar(); else sair(RESULT_CANCELED); }); topo.addView(bFechar, new LinearLayout.LayoutParams(dp(48), dp(48)));
         FrameLayout meio = new FrameLayout(this); relogio = TelaMidia.texto(this, "0:00", 15, TelaMidia.TEXTO, true); relogio.setPadding(dp(12), dp(5), dp(12), dp(5)); relogio.setBackground(TelaMidia.forma(0xFFE5484D, dp(14))); relogio.setVisibility(View.GONE); meio.addView(relogio, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER)); topo.addView(meio, new LinearLayout.LayoutParams(0, dp(48), 1));
+        bTempo = TelaMidia.botao(this, TelaMidia.RELOGIO, "Temporizador desligado", v -> { if (faltam > 0) { pararContagem(); return; } temporizador = temporizador == 0 ? 3 : temporizador == 3 ? 10 : 0; pintar(); avisar(temporizador == 0 ? "Temporizador desligado" : "Temporizador: " + temporizador + " segundos"); }); topo.addView(bTempo, new LinearLayout.LayoutParams(dp(48), dp(48)));
         bFlash = TelaMidia.botao(this, TelaMidia.RAIO_OFF, "Flash desligado", v -> { flash = flash == ImageCapture.FLASH_MODE_OFF ? ImageCapture.FLASH_MODE_AUTO : flash == ImageCapture.FLASH_MODE_AUTO ? ImageCapture.FLASH_MODE_ON : ImageCapture.FLASH_MODE_OFF; if (frente && flash == ImageCapture.FLASH_MODE_AUTO) flash = ImageCapture.FLASH_MODE_ON; if (foto != null) foto.setFlashMode(frente ? ImageCapture.FLASH_MODE_OFF : flash); pintar(); }); topo.addView(bFlash, new LinearLayout.LayoutParams(dp(48), dp(48)));
         col.addView(topo);
         palco = new FrameLayout(this); palco.setBackground(TelaMidia.forma(TelaMidia.PAINEL, dp(18))); palco.setClipToOutline(true);
         tela = new PreviewView(this); tela.setImplementationMode(PreviewView.ImplementationMode.PERFORMANCE); tela.setScaleType(PreviewView.ScaleType.FILL_CENTER); palco.addView(tela, new FrameLayout.LayoutParams(-1, -1));
         clarao = new View(this); clarao.setBackgroundColor(0xFFFFFFFF); clarao.setAlpha(0); palco.addView(clarao, new FrameLayout.LayoutParams(-1, -1));
+        contagem = TelaMidia.texto(this, "", 96, TelaMidia.TEXTO, true); contagem.setShadowLayer(dp(8), 0, 0, 0x99000000); contagem.setVisibility(View.GONE); contagem.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_ASSERTIVE); palco.addView(contagem, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
         avisoBox = new LinearLayout(this); avisoBox.setOrientation(LinearLayout.VERTICAL); avisoBox.setGravity(Gravity.CENTER); avisoBox.setPadding(dp(28), 0, dp(28), 0); avisoBox.setBackgroundColor(TelaMidia.PAINEL); avisoBox.setVisibility(View.GONE);
         TextView av = TelaMidia.texto(this, "Para usar a câmera aqui, libere a permissão de câmera do Help Floripa.", 16, TelaMidia.TEXTO, false); av.setGravity(Gravity.CENTER); avisoBox.addView(av);
         TextView bAj = TelaMidia.botaoTexto(this, "Abrir as permissões", true, v -> { try { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getPackageName(), null))); } catch (Exception e) { sair(RESULT_CANCELED); } }); LinearLayout.LayoutParams la = new LinearLayout.LayoutParams(-2, -2); la.topMargin = dp(18); avisoBox.addView(bAj, la);
@@ -240,23 +254,27 @@ public class CameraActivity extends ComponentActivity {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, 0, 1); lp.setMargins(dp(4), 0, dp(4), 0); col.addView(palco, lp); gestos();
         dica = TelaMidia.texto(this, "", 13, TelaMidia.FRACO, false); dica.setGravity(Gravity.CENTER); dica.setPadding(0, dp(10), 0, 0); col.addView(dica, new LinearLayout.LayoutParams(-1, -2));
         LinearLayout pe = new LinearLayout(this); pe.setGravity(Gravity.CENTER_VERTICAL); pe.setPadding(dp(18), dp(8), dp(18), dp(8));
-        bGaleria = TelaMidia.botao(this, TelaMidia.GALERIA, "Abrir a galeria", v -> { if (gravacao == null) sair(PELA_GALERIA); }); bGaleria.setBackground(TelaMidia.toque(TelaMidia.forma(TelaMidia.PAINEL, dp(26)), dp(26))); if (!getIntent().getBooleanExtra(GALERIA, false)) bGaleria.setVisibility(View.INVISIBLE);
+        bGaleria = TelaMidia.botao(this, TelaMidia.GALERIA, "Abrir a galeria", v -> { if (gravacao == null) { pararContagem(); sair(PELA_GALERIA); } }); bGaleria.setBackground(TelaMidia.toque(TelaMidia.forma(TelaMidia.PAINEL, dp(26)), dp(26))); if (!getIntent().getBooleanExtra(GALERIA, false)) bGaleria.setVisibility(View.INVISIBLE);
         pe.addView(bGaleria, new LinearLayout.LayoutParams(dp(52), dp(52))); pe.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
         disparo = new Disparo(); pe.addView(disparo, new LinearLayout.LayoutParams(dp(84), dp(84))); pe.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
-        bVirar = TelaMidia.botao(this, TelaMidia.VIRAR, "Virar a câmera", v -> { if (gravacao != null || tirando) return; frente = !frente; if (frente && flash == ImageCapture.FLASH_MODE_AUTO) flash = ImageCapture.FLASH_MODE_OFF; ligar(); }); bVirar.setBackground(TelaMidia.toque(TelaMidia.forma(TelaMidia.PAINEL, dp(26)), dp(26))); pe.addView(bVirar, new LinearLayout.LayoutParams(dp(52), dp(52)));
+        bVirar = TelaMidia.botao(this, TelaMidia.VIRAR, "Virar a câmera", v -> { if (gravacao != null || tirando) return; pararContagem(); frente = !frente; if (frente && flash == ImageCapture.FLASH_MODE_AUTO) flash = ImageCapture.FLASH_MODE_OFF; ligar(); }); bVirar.setBackground(TelaMidia.toque(TelaMidia.forma(TelaMidia.PAINEL, dp(26)), dp(26))); pe.addView(bVirar, new LinearLayout.LayoutParams(dp(52), dp(52)));
         col.addView(pe);
         abas = new LinearLayout(this); abas.setGravity(Gravity.CENTER); abas.setPadding(0, 0, 0, dp(10)); abaFoto = aba("Foto", false); abaVideo = aba("Vídeo", true); abas.addView(abaFoto); abas.addView(abaVideo); if (!(podeFoto && podeVideo)) abas.setVisibility(View.GONE); col.addView(abas);
+        if (criar != null) { abas.setPadding(0, 0, 0, 0); barra = new Criar.Barra(this, criar, getIntent().getIntExtra(Criar.RASCUNHOS, 0), this::trocarModo); col.addView(barra, new LinearLayout.LayoutParams(-1, -2)); atalhos = barra.tirarAtalhos(); FrameLayout.LayoutParams lt = new FrameLayout.LayoutParams(-1, -2, Gravity.TOP); lt.topMargin = dp(4); palco.addView(atalhos, lt); }
         setContentView(raiz); TelaMidia.preparar(this, raiz); pintar();
     }
-    private TextView aba(String t, boolean v) { TextView a = TelaMidia.texto(this, t, 14.5f, TelaMidia.TEXTO, true); a.setPadding(dp(18), dp(9), dp(18), dp(9)); a.setMinHeight(dp(40)); a.setGravity(Gravity.CENTER); a.setOnClickListener(x -> { if (gravacao != null || modoVideo == v) return; modoVideo = v; if ((v ? video : foto) == null) ligar(); if (v && !tem(Manifest.permission.RECORD_AUDIO) && !pediuMic) { pediuMic = true; requestPermissions(new String[] { Manifest.permission.RECORD_AUDIO }, PEDE_MIC); } pintar(); }); return a; }
+    private TextView aba(String t, boolean v) { TextView a = TelaMidia.texto(this, t, 14.5f, TelaMidia.TEXTO, true); a.setPadding(dp(18), dp(9), dp(18), dp(9)); a.setMinHeight(dp(40)); a.setGravity(Gravity.CENTER); a.setOnClickListener(x -> { if (gravacao != null || modoVideo == v) return; pararContagem(); modoVideo = v; if ((v ? video : foto) == null) ligar(); if (v && !tem(Manifest.permission.RECORD_AUDIO) && !pediuMic) { pediuMic = true; requestPermissions(new String[] { Manifest.permission.RECORD_AUDIO }, PEDE_MIC); } pintar(); }); return a; }
     private void pintar() {
         boolean g = gravacao != null; relogio.setVisibility(g ? View.VISIBLE : View.GONE);
         bFlash.setImageDrawable(TelaMidia.icone(flash == ImageCapture.FLASH_MODE_OFF ? TelaMidia.RAIO_OFF : flash == ImageCapture.FLASH_MODE_AUTO ? TelaMidia.RAIO_AUTO : TelaMidia.RAIO, flash == ImageCapture.FLASH_MODE_OFF ? TelaMidia.TEXTO : 0xFFFFD54A, flash == ImageCapture.FLASH_MODE_ON)); bFlash.setContentDescription(flash == ImageCapture.FLASH_MODE_OFF ? "Flash desligado" : flash == ImageCapture.FLASH_MODE_AUTO ? "Flash automático" : "Flash ligado");
         boolean luz = frente ? !modoVideo : camera == null || camera.getCameraInfo().hasFlashUnit(); bFlash.setVisibility(luz && !g ? View.VISIBLE : View.INVISIBLE);
         if (foto != null) foto.setFlashMode(frente ? ImageCapture.FLASH_MODE_OFF : flash);
+        boolean conta = faltam > 0; contagem.setVisibility(conta ? View.VISIBLE : View.GONE); if (conta) contagem.setText(String.valueOf(faltam));
+        bTempo.setVisibility(g ? View.INVISIBLE : View.VISIBLE); bTempo.setImageDrawable(TelaMidia.icone(TelaMidia.RELOGIO, temporizador > 0 ? 0xFFFFD54A : TelaMidia.TEXTO, false)); bTempo.setContentDescription(temporizador > 0 ? "Temporizador: " + temporizador + " segundos" : "Temporizador desligado");
+        if (barra != null) { barra.setVisibility(g ? View.INVISIBLE : View.VISIBLE); atalhos.setVisibility(!g && !conta && Criar.FLASH.equals(criar) ? View.VISIBLE : View.GONE); }
         abas.setAlpha(g ? 0 : 1); if (bVirar.getVisibility() == View.VISIBLE) bVirar.setAlpha(g ? .3f : 1); bGaleria.setAlpha(g ? .3f : 1);
         for (TextView a : new TextView[] { abaFoto, abaVideo }) { boolean on = (a == abaVideo) == modoVideo; a.setSelected(on); a.setTextColor(on ? 0xFF000000 : TelaMidia.FRACO); a.setBackground(on ? TelaMidia.forma(TelaMidia.TEXTO, dp(20)) : TelaMidia.toque(null, dp(20))); }
-        dica.setText(g ? (gravandoToque ? "Solte para parar" : "Toque para parar") : modoVideo ? "Toque para gravar" : podeVideo ? "Toque para foto, segure para vídeo" : "Toque para tirar a foto");
+        dica.setText(conta ? "Toque para cancelar" : g ? (gravandoToque ? "Solte para parar" : "Toque para parar") : modoVideo ? "Toque para gravar" : podeVideo ? "Toque para foto, segure para vídeo" : "Toque para tirar a foto");
         disparo.setContentDescription(g ? "Parar de gravar" : modoVideo ? "Gravar vídeo" : "Tirar foto"); disparo.invalidate();
     }
     private void semPermissao() { avisoBox.setVisibility(View.VISIBLE); }
@@ -274,12 +292,15 @@ public class CameraActivity extends ComponentActivity {
     // Botão de volume também tira a foto.
     @Override public boolean onKeyDown(int k, KeyEvent e) { if ((k == KeyEvent.KEYCODE_VOLUME_DOWN || k == KeyEvent.KEYCODE_VOLUME_UP) && previa == null) { if (e.getRepeatCount() == 0) disparar(); return true; } return super.onKeyDown(k, e); }
     @Override public boolean onKeyUp(int k, KeyEvent e) { return (k == KeyEvent.KEYCODE_VOLUME_DOWN || k == KeyEvent.KEYCODE_VOLUME_UP) && previa == null || super.onKeyUp(k, e); }
-    private void disparar() { if (gravacao != null) parar(); else if (modoVideo) gravar(); else tirar(); }
+    private void disparar() { if (gravacao != null) parar(); else if (faltam > 0) pararContagem(); else if (temporizador > 0 && camera != null && previa == null && !tirando) { faltam = temporizador; pintar(); h.postDelayed(umSegundo, 1000); } else fazer(); }
+    private void fazer() { if (modoVideo) gravar(); else tirar(); }
+    private final Runnable umSegundo = new Runnable() { @Override public void run() { if (faltam <= 0) return; faltam--; pintar(); if (faltam > 0) h.postDelayed(this, 1000); else fazer(); } };
+    private void pararContagem() { h.removeCallbacks(umSegundo); if (faltam > 0) { faltam = 0; pintar(); } }
 
     /** Botão grande: toque = foto (ou começa/para o vídeo); segurar no modo foto = vídeo enquanto o dedo está nele. */
     private final class Disparo extends View {
         final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG); private boolean dedo;
-        final Runnable segurou = () -> { if (dedo && !modoVideo && podeVideo && video != null && gravacao == null) { esperandoSoltar = true; gravar(); if (gravacao != null) { gravandoToque = true; pintar(); } } };
+        final Runnable segurou = () -> { if (dedo && faltam == 0 && !modoVideo && podeVideo && video != null && gravacao == null) { esperandoSoltar = true; gravar(); if (gravacao != null) { gravandoToque = true; pintar(); } } };
         Disparo() { super(CameraActivity.this); setClickable(true); setFocusable(true); setOnClickListener(v -> disparar()); }
         @Override protected void onDraw(android.graphics.Canvas c) {
             float m = getWidth() / 2f, k = getWidth() / 84f; boolean g = gravacao != null;

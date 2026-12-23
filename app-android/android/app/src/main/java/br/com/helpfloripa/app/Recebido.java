@@ -110,7 +110,17 @@ final class Recebido {
     static File pasta(Context c, String id) { return new File(new File(c.getCacheDir(), PASTA), id); }
 
     /** Copia tudo (fora da linha principal). "parar" = a pessoa cancelou. */
-    static Resultado copiar(Context c, List<Uri> uris, String texto, Parar parar) {
+    static Resultado copiar(Context c, List<Uri> uris, String texto, Parar parar) { return copiar(c, uris, texto, parar, false); }
+
+    /** Escolhidas na galeria ou tiradas na câmera do app (CriarPlugin): vieram das nossas telas, então o arquivo pode ser nosso. */
+    static Resultado copiarNossos(Context c, List<Uri> uris) {
+        Resultado r = copiar(c, uris, "", () -> false, true);
+        // A foto da câmera já está copiada: a de antes não fica no celular.
+        for (Uri u : uris) if ((c.getPackageName() + ".fileprovider").equals(u.getAuthority())) try { c.getContentResolver().delete(u, null, null); } catch (RuntimeException ignored) {}
+        return r;
+    }
+
+    private static Resultado copiar(Context c, List<Uri> uris, String texto, Parar parar, boolean nossos) {
         limpar(c, 86400000L);
         Resultado r = new Resultado();
         r.texto = texto;
@@ -122,7 +132,7 @@ final class Recebido {
         for (Uri u : uris) {
             if (parar.agora()) break;
             if (itens.length() >= MAX_ITENS) { r.foraTamanho++; continue; }
-            if (!aceita(u.getScheme(), u.getAuthority(), c.getPackageName())) { r.foraErro++; continue; }
+            if (nossos ? !"content".equals(u.getScheme()) : !aceita(u.getScheme(), u.getAuthority(), c.getPackageName())) { r.foraErro++; continue; }
             int n = itens.length();
             File f = new File(dir, String.valueOf(n));
             try {
