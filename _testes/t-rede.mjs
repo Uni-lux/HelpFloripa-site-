@@ -24,6 +24,7 @@ await p.waitForTimeout(3000);
 // marca no Diário para saber se recarregou; rola a página
 await feed.evaluate(() => { window.__marca = 123; document.body.style.minHeight = "3000px"; scrollTo(0, 400); });
 await p.waitForTimeout(300);
+await feed.evaluate(() => window.__hfMostrarTopo?.()); await p.waitForTimeout(400); // a barra some ao rolar para baixo
 const rolagem = await feed.evaluate(() => scrollY);
 // barra: Mensagens
 await feed.locator("#barraRede [data-barra=mensagens]").tap();
