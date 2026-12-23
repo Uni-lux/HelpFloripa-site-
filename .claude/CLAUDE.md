@@ -4491,7 +4491,21 @@ chat da equipe).
   `&silenciar=ID`); no site a resposta pronta vai e a ligação continua. (5) **Reação avisa** quem escreveu (`pushReacao`, tipo `reacao`) e **Curtir pela notificação =
   leu**. A causa de a chamada de VÍDEO não tocar com o celular bloqueado não foi reproduzida (sem Android aqui): os itens de (3) são as hipóteses corrigidas; conferir
   com ele. Testes `t-config-travada.mjs` (editar | aba | silenciar), `t-notif-acao`, `t-alto-falante`, `SaidaDoSomTest.java`.
-- **ONDE PARAMOS (22/12/2026, leia primeiro):** PRs até o #362 mesclados (as 4 funções dos arquivos respondem no ar;regras dos #358 e #359 publicadas em 22/12; faltam as dos arquivos (#362) e do #360, publicar tudo junto: `_regras/LEIA-ME.md`). O APK da
+- **Galeria e câmera do app, Como chegar no chat, localização e endereço (23/12/2026, prints do dono, PR depois do #363, sem regra nem função nova; APK
+  novo + site):** ele pediu DE NOVO a galeria própria: feita (substitui a decisão de 22/12 de não fazer). `GaleriaActivity.java` e `CameraActivity.java`
+  (CameraX 1.7) abertas pelo `EscolhaMidia` em TODO campo de foto/vídeo do site; permissão negada, câmera que não abre ou app compilado com
+  `HF_SEM_GALERIA=1` = seletor/câmera do Android. A permissão de fotos está em `src/galeria/AndroidManifest.xml` e exige declaração na Play (pode ser recusada).
+  Campo de câmera novo: `capture="user"` abre a da frente; `data-max-mb` limita o vídeo. **Prévia da câmera em `ImplementationMode.PERFORMANCE`** (no outro
+  modo os botões paravam de se redesenhar). Chat: Galeria até 10 de uma vez. **Como chegar** (`percurso.js` `abrirPercurso`, `.pcr-`): caminho, tempo, passo a
+  passo e Acompanhar dentro do app; rotas grátis com uso limitado (OSRM/FOSSGIS; Mapbox quando houver token); sem rota diz "linha reta", nunca inventa tempo.
+  Página nova que usar: liberar os 2 servidores na CSP (hoje só mensagens.html). **Localização ao vivo:** o cartão nascia ativo (e a cópia do aparelho dizia "Ao vivo" de algo
+  encerrado): `ouvirLocalVivo` passa `{certo}` e só é ativo depois do servidor. "Ver ao vivo" não fechava com o voltar (tela em CAMADAS precisa tratar o Esc).
+  **Endereço:** esperava o servidor calado e mandava para Configurações quem não tem; agora abre na hora, busca ali e guarda o ponto (`usuarios.endereco.ponto`).
+  **Botão aceso depois do toque:** celular com caneta diz ter hover: `:hover` SEMPRE dentro de `@media (hover: hover) and (pointer: fine)`.
+  **Dá para testar o app AQUI:** `sdkmanager "emulator" "system-images;android-33;aosp_atd;x86_64"`, `ANDROID_I_WANT_MY_TCG=yes emulator -accel off -no-window`, `adb root` e
+  `setprop debug.hwui.drawing_enabled 1` (sem isso a tela sai preta); lento, e a página (WebView) cai: serve para as telas nativas. Testes `t-percurso.mjs`,
+  `t-escolha-midia.mjs fotos`, `medir-chat.mjs`. Com regras ANTIGAS no emulador, rodar o seed antes (o contador gravado pelas novas faz tudo ser recusado).
+- **ONDE PARAMOS (23/12/2026, leia primeiro):** PRs até o #363 mesclados (as 4 funções dos arquivos respondem no ar;regras dos #358 e #359 publicadas em 22/12; faltam as dos arquivos (#362) e do #360, publicar tudo junto: `_regras/LEIA-ME.md`). O APK da
   15ª varredura (a ponte site–app) e o do "Compartilhar" ainda não têm resultado de teste no celular. **Itens nativos combinados: todos programados.** Ideias ainda não
   combinadas: links do site abrindo no app, digital/rosto, widget, iPhone. **Depende dele:** segredos do TURN (`TURN_LIGADO`), registrar o app
   no App Check quando estiver na Play (`APP_CHECK_APP`), declarações dos serviços phoneCall/microfone/câmera/localização no Play Console e o teste no

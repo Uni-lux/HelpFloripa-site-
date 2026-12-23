@@ -95,6 +95,8 @@ if (app && !window.__hfAppNativo) {
     try {
       const n = window.HFNativo || topo.HFNativo;
       if (typeof n?.escolha === "function") n.escolha(Math.max(0, Math.trunc(+inp.dataset.max) || 0), inp.hasAttribute("data-arquivos"));
+      // Câmera do app (23/12/2026): a da frente nos campos de selfie e o tamanho máximo do vídeo (data-max-mb).
+      if (inp.hasAttribute("capture") && typeof n?.camera === "function") n.camera(inp.getAttribute("capture") === "user", Math.max(0, Math.trunc(+inp.dataset.maxMb) || 0));
     } catch {}
   };
   // O aviso entra por último na fila do próprio campo: o site acerta o data-max no clique dele.

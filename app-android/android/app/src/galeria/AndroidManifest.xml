@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Galeria própria do Help Floripa (GaleriaActivity, 23/12/2026): permissão para mostrar as fotos e os vídeos do celular
+     dentro do app. A Google Play pede uma declaração ("Permissões de fotos e vídeos"). Se ela não for aceita, compile com
+     HF_SEM_GALERIA=1: este arquivo fica de fora e o app volta sozinho para o seletor de fotos do Android. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+</manifest>

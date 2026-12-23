@@ -363,7 +363,11 @@ public class MainActivity extends BridgeActivity {
             // Campos só de foto/vídeo: seletor de fotos do Android (EscolhaMidia). O resto continua com o Capacitor.
             @Override
             public boolean onShowFileChooser(WebView w, android.webkit.ValueCallback<android.net.Uri[]> cb, FileChooserParams p) {
-                return escolha.abrir(cb, p) || super.onShowFileChooser(w, escolha.comJpeg(cb), p);
+                return escolha.abrir(cb, p, () -> { if (!deAntes(w, cb, p)) cb.onReceiveValue(null); }) || deAntes(w, cb, p);
+            }
+            // O caminho de antes (Capacitor): documentos e a câmera do sistema.
+            private boolean deAntes(WebView w, android.webkit.ValueCallback<android.net.Uri[]> cb, FileChooserParams p) {
+                return super.onShowFileChooser(w, escolha.comJpeg(cb), p);
             }
 
             @Override
@@ -416,6 +420,12 @@ public class MainActivity extends BridgeActivity {
         @JavascriptInterface
         public void escolha(int quantas, boolean arquivos) {
             if (escolha != null) escolha.aviso(quantas, arquivos);
+        }
+
+        /** O campo de câmera que vai abrir: a da frente (selfie)? E quantos MB o vídeo pode ter ali (0 = o padrão). */
+        @JavascriptInterface
+        public void camera(boolean frente, int maxMb) {
+            if (escolha != null) escolha.camera(frente, maxMb);
         }
 
         @JavascriptInterface

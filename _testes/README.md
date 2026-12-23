@@ -48,6 +48,8 @@ Capturas de tela, Excel baixados e logs ficam em `saida/` (fora do git).
 | `t-arquivos-servidor.mjs` | Função `arquivos`: envio, recusas, limites, Notas, bloqueio pela moderação e PDF do suporte (`FUNCOES=1`). |
 | `t-arquivos-tela.mjs` | Arquivos nas conversas e nas Notas pela tela: `chat`, `notas`, `semrede`, `compartilhar`, `painel` e `antigas` (esta sozinha). Use `LC_ALL=C.UTF-8` (nome com acento no download). |
 | `t-config-travada.mjs` | Configurações do Mensagens não travam: `editar`, `aba` (com `app` depois = dentro do app) e `silenciar` ("Mensagem" na chamada não recusa). |
+| `t-percurso.mjs` | Chat: "Como chegar" dentro do app, cartão da localização ao vivo e "Enviar endereço" (partes `caminho`, `vivo`, `endereco`, juntas). |
+| `medir-chat.mjs` | Cada tipo de mensagem no envio completo (mensagem + resumo + limite diário) contra as regras; `--folga` mede quanto falta para o limite de 1.000 expressões. |
 | `t-compartilhar.mjs` | "Compartilhar" de outros apps (app de mentira): página de escolha, conversa, Diário, Flash e login; as partes `video` e `videosRede` pedem `STORAGE=1`. |
 | `t-atend.mjs` | Dias do atendimento (horário por dia): salvar, recarregar, mudar em outro aparelho. |
 | `t-aval.mjs` | Negócio avalia o cliente pelo cartão do chat, motivo real quando não dá, e cliente com vínculo no Social avaliando o negócio. |

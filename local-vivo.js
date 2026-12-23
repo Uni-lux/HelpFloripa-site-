@@ -129,7 +129,12 @@ export async function continuarCompartilhando(fb, uid) {
   if (navigator.locks?.request) navigator.locks.request(`hf-local-vivo-${uid}`, trabalho).catch(() => { rodando = false; });
   else trabalho();
 }
-// Escuta um compartilhamento (quem recebe e quem envia veem igual).
+// Escuta um compartilhamento (quem recebe e quem envia veem igual). `info.certo` = veio do servidor (a cópia do aparelho
+// pode dizer "ao vivo" de algo que já acabou: não é para mostrar como ativo antes de o servidor responder, 23/12/2026).
 export function ouvirLocalVivo(fb, id, aoMudar) {
-  return fb.onSnapshot(fb.doc(fb.db, "locais_vivos", id), (s) => aoMudar(s.exists() ? { id: s.id, ...s.data() } : null), () => aoMudar(null));
+  return fb.onSnapshot(fb.doc(fb.db, "locais_vivos", id), { includeMetadataChanges: true },
+    (s) => { if (!s.exists() && s.metadata.fromCache) return; aoMudar(s.exists() ? { id: s.id, ...s.data() } : null, { certo: !s.metadata.fromCache }); },
+    () => aoMudar(null, { certo: true }));
 }
+// Minutos sem receber posição (0 = chegando normalmente).
+export const semSinalMin = (d, agora = Date.now()) => { const t = ms(d?.atualizadoEm); const m = t ? Math.floor((agora - t) / 60000) : 0; return m >= 3 ? m : 0; };

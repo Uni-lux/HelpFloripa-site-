@@ -107,6 +107,16 @@ As do app não precisam dela.
 ## O que muda no app em relação ao site
 - Login, Mensagens, ligações, Flash, câmera, localização, pagamentos com Pix e todo o resto funcionam como no site.
 - Notificações: pelo Android (veja acima), não pelo navegador.
+- **Galeria e câmera do Help Floripa (23/12/2026, precisa do app NOVO instalado):** os campos de foto e vídeo do site abrem a
+  galeria do app (`GaleriaActivity`: álbuns, fotos/vídeos, ordem dos toques, prévia ao segurar) e a câmera do app
+  (`CameraActivity`: foto, vídeo segurando o botão, virar, flash, zoom, foco). Na 1ª vez o Android pergunta se o app pode ver as
+  fotos. Quem disser não continua escolhendo pelo seletor do Android; "só algumas" mostra as escolhidas e "Escolher outras".
+  Conferir no celular: escolher 3 fotos, um vídeo, foto e selfie, vídeo segurando o botão, e dizer "não" para a permissão.
+- **PLAY STORE – declaração da galeria:** ver as fotos do celular exige, no Play Console → Conteúdo do app → **Permissões de
+  fotos e vídeos**, declarar o motivo (sugestão: "Rede social e mensagens: a pessoa escolhe fotos e vídeos da galeria, com
+  frequência, para publicar no Diário e no Flash, enviar nas conversas e montar os anúncios"). O Google analisa e **pode
+  recusar**: aí é só compilar com `HF_SEM_GALERIA=1` (variável no `app-android.yml`), que a permissão sai do app e ele volta
+  ao seletor do Android. O APK de teste não passa por isso.
 - **Compartilhar de outros apps (22/12/2026, precisa do app NOVO instalado):** na Galeria, no navegador ou em outro app, toque
   em Compartilhar e escolha **Help Floripa**. Dá para mandar até 10 fotos ou vídeos, um texto ou um link para uma conversa,
   para o Diário ou para o Flash. Nada é enviado sozinho. Conferir no celular: 1 foto, várias fotos, um vídeo, um link do

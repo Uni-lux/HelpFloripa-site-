@@ -95,6 +95,11 @@
                 <data android:mimeType="application/vnd.openxmlformats-officedocument.presentationml.presentation" />
             </intent-filter>
         </activity>
+        <!-- Galeria e câmera do app (23/12/2026), abertas pelos campos de foto e vídeo do site (EscolhaMidia). -->
+        <activity android:name=".GaleriaActivity" android:exported="false" android:theme="@style/AppTheme.Chamada"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode|density" />
+        <activity android:name=".CameraActivity" android:exported="false" android:theme="@style/AppTheme.Chamada" android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode|density" />
         <!-- Ligação recebida em tela cheia, desenhada pelo próprio app (ChamadaActivity, 20/12/2026). -->
         <activity
             android:name=".ChamadaActivity"

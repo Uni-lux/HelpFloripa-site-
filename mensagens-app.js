@@ -2,10 +2,10 @@
 import { ehVideo as ehVideoArq, tipoVideo, subirVideo, erroVideo } from "./video-arquivo.js?v=4";
 import { TIPOS_SOS, STATUS_SOS, sosVivo, ESPECIES as ESPECIES_PET, textoSemelhanca } from "./alertas-base.js?v=3";
 import { gravarNativo, temGravadorNativo } from "./gravador-nativo.js?v=1";
-import { DURACOES as DURACOES_VIVO, temLocalNativo, compartilharAoVivo, pararCompartilhar, ouvirLocalVivo, encerrado as vivoEncerrado, textoRestante as vivoRestante } from "./local-vivo.js?v=11";
+import { DURACOES as DURACOES_VIVO, temLocalNativo, compartilharAoVivo, pararCompartilhar, ouvirLocalVivo, encerrado as vivoEncerrado, semSinalMin as vivoSemSinal, textoRestante as vivoRestante } from "./local-vivo.js?v=12";
 import { resumoPresente, emojiPresente, STATUS_PRESENTE, TIPOS_PRESENTE, proximoPasso } from "./presentes-base.js?v=2";
 import { textoStatus as statusEntrega, passo as passoEntrega, NOMES_ETAPA as ETAPAS_ENTREGA, expirada as entregaExpirada, reais as reaisEnt } from "./corridas-base.js?v=1";
-import "./sem-menu-imagem.js?v=8";
+import "./sem-menu-imagem.js?v=9";
 import "./fotos-suaves.js?v=1";
 import { definirLeitor, proteger, marcar } from "./protecao.js?v=4";
 import { respostaDoPerfil } from "./servidor.js?v=8";
@@ -2971,7 +2971,7 @@ function criarLinhaMensagem(m, data, primeira) {
     bolha.appendChild(cartaoPet(m.cartao, m.remetenteId === eu.uid));
   } else if (m.tipoArquivo === "cartao" && m.cartao?.tipo === "local_vivo") {
     bolha.classList.add("cartao-msg", "local-msg", "vivo-msg");
-    bolha.appendChild(cartaoLocalVivo(m.cartao, m.remetenteId === eu.uid));
+    bolha.appendChild(cartaoLocalVivo(m.cartao, m.remetenteId === eu.uid, ms(m.criadoEm)));
   } else if (m.tipoArquivo === "cartao" && m.cartao?.tipo === "presente") {
     bolha.classList.add("cartao-msg", "presente-msg");
     bolha.appendChild(cartaoPresente(m.cartao, m.remetenteId === eu.uid));
@@ -4084,7 +4084,7 @@ async function abrirAnexar() {
   };
   const [, enviar] = secao("Enviar", "ax-grade");
   op(enviar, "imagem", "Galeria", "#8b5cf6", () => $("inputArquivo").click(), storageFns ? "fotos e vídeos" : "fotos");
-  op(enviar, "camera", "Câmera", "#ec4899", () => $("inputCamera").click(), "tirar foto");
+  op(enviar, "camera", "Câmera", "#ec4899", () => $("inputCamera").click(), $("inputCamera").accept.includes("video") ? "foto ou vídeo" : "tirar foto");
   op(enviar, "nota", "Arquivo", "#0b8fd6", escolherDocumento, TIPOS_TEXTO);
   op(enviar, "local", "Localização", "#22c55e", abrirEnviarLocalizacao, "atual ou em tempo real");
   op(enviar, "casa", "Endereço", "#f59e0b", usarMeuEndereco, "o seu, salvo");
@@ -4157,16 +4157,38 @@ function cartaoLocal(c, minha) {
   t2.append(elm("b", null, local ? (minha ? "Minha localização" : "Localização") : "Endereço"),
     elm("span", null, String(c.endereco || (temCoord ? `${Number(c.lat).toFixed(5)}, ${Number(c.lng).toFixed(5)}` : "")).slice(0, 200)));
   if (c.linha2) t2.appendChild(elm("small", null, String(c.linha2).slice(0, 120)));
+  if (!local && temCoord && Number(c.precisao) >= 300) t2.appendChild(elm("small", null, "Ponto aproximado no mapa"));
   else if (local && Number(c.precisao) > 0) t2.appendChild(elm("small", null, `Precisão de ${Math.round(c.precisao)} m`));
   tx.append(ic, t2);
   abrir.appendChild(tx);
   const acoes = elm("div", "lc-acoes");
   const rota = document.createElement("a"); rota.href = linkRota(c); rota.target = "_blank"; rota.rel = "noopener"; rota.append(usar("rota", "i s"), document.createTextNode("Como chegar"));
+  // Mapa e caminho abrem aqui mesmo (percurso.js); o endereço do link só vale se a tela não puder abrir.
+  abrir.addEventListener("click", (e) => { if (!temCoord) return; e.preventDefault(); abrirCaminho(c, minha, true); });
+  rota.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); abrirCaminho(c, minha, false); });
   const copiar = elm("button"); copiar.type = "button"; copiar.append(usar("copiar", "i s"), document.createTextNode("Copiar"));
   copiar.addEventListener("click", (e) => { e.stopPropagation(); const t = [c.endereco, c.linha2].filter(Boolean).join(" · ") || `${c.lat}, ${c.lng}`; copiarTexto(t).then((ok) => toast(ok ? "Copiado" : "Não foi possível copiar.")); });
   acoes.append(rota, copiar);
   box.append(abrir, acoes);
   return box;
+}
+// Como chegar / ver no mapa, sem sair do chat.
+let abrindoCaminho = false;
+async function abrirCaminho(c, minha, soVer) {
+  if (abrindoCaminho) return; abrindoCaminho = true;
+  try {
+    let lat = Number(c.lat), lng = Number(c.lng);
+    if (!coordOk(lat, lng) || c.lat == null) { // endereço que foi sem o ponto: procura agora
+      toast("Procurando o endereço no mapa…");
+      const p = await coordDe([c.endereco, c.linha2].filter(Boolean).join(", ").replace(/ · /g, ", ").replace(/,?\s*Ref\.:.*$/, ""));
+      if (!p) { abrirOpcoes("Não achamos esse endereço no mapa", [{ rotulo: "Procurar no Google Maps", sub: "Abre fora do Help Floripa", icone: "rota", cor: "#22c55e", acao: () => window.open(linkRota(c), "_blank", "noopener") }]); return; }
+      lat = p.lat; lng = p.lng;
+    }
+    const { abrirPercurso } = await import("./percurso.js?v=1");
+    const nome = c.tipo === "local" ? (minha ? "Minha localização" : `Localização de ${nomeCurto(ativa?.nome || "") || "quem enviou"}`) : String(c.endereco || "Endereço");
+    abrirPercurso({ destino: { lat, lng, nome: nome.slice(0, 200), sub: String((c.tipo === "local" ? c.endereco : c.linha2) || "").slice(0, 200) }, soVer, toast });
+  } catch (e) { console.error(e); toast("Não foi possível abrir o mapa agora."); }
+  finally { abrindoCaminho = false; }
 }
 // Nome da rua a partir das coordenadas (só quem envia consulta; quem recebe já vê pronto).
 async function enderecoDe(la, lo) {
@@ -4179,14 +4201,20 @@ async function enderecoDe(la, lo) {
     return [rua, a.suburb || a.neighbourhood || a.quarter, a.city || a.town || a.village].filter(Boolean).join(" · ");
   } catch { return ""; }
 }
-async function coordDe(texto) {
-  try {
-    const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 6000);
-    const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=br&q=${encodeURIComponent(texto)}`, { signal: ctrl.signal });
-    clearTimeout(t);
-    const x = (await r.json())?.[0];
-    return x ? { lat: Number(Number(x.lat).toFixed(6)), lng: Number(Number(x.lon).toFixed(6)) } : null;
-  } catch { return null; }
+// Ponto de um endereço. O serviço de mapas não conhece toda rua com número: tenta do mais exato ao mais geral e, nos
+// gerais, devolve a precisão (o cartão diz "Ponto aproximado"). tentativas = [[texto, precisão em metros]...].
+async function coordDe(tentativas) {
+  const fim = Date.now() + 9000;
+  for (const [texto, precisao] of typeof tentativas === "string" ? [[tentativas, 0]] : tentativas) {
+    if (!texto || Date.now() > fim) continue;
+    const ctrl = new AbortController(), t = setTimeout(() => ctrl.abort(), Math.min(5000, fim - Date.now()));
+    try {
+      const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=br&q=${encodeURIComponent(texto)}`, { signal: ctrl.signal });
+      const x = r.ok ? (await r.json())?.[0] : null, lat = Number(Number(x?.lat).toFixed(6)), lng = Number(Number(x?.lon).toFixed(6));
+      if (x && coordOk(lat, lng)) return precisao ? { lat, lng, precisao } : { lat, lng };
+    } catch { if (navigator.onLine === false) return null; } finally { clearTimeout(t); }
+  }
+  return null;
 }
 // ---------- cartão de Pix ----------
 // cartao { tipo: "pix", chave, tipoChave, nome, cidade, valor?, descricao? }: quem recebe manda a chave Pix na conversa;
@@ -4258,8 +4286,10 @@ function cartaoPix(c, minha) {
 }
 const dicaChave = (tk) => (tk?.outra ? " (se é o celular, escreva com o DDD entre parênteses)" : "");
 // A chave guardada na conta: undefined = ainda não li, null = não tem. "Não tem" só vale quando veio do servidor.
-let pixConta, pixCerto = false;
+let pixConta, pixCerto = false, endConta, endCerto = false; // endConta: o endereço salvo, lido junto
 function guardarPixLido(s) {
+  const e = s?.data?.()?.endereco;
+  if (e?.rua || e?.bairro) { endConta = e; endCerto = true; } else if (!s?.metadata?.fromCache) { endConta = null; endCerto = true; }
   const p = s?.data?.()?.pix, tem = !!(p && typeof p === "object" && p.chave);
   pixConta = tem ? p : null;
   if (!s?.metadata?.fromCache) pixCerto = true;
@@ -4380,7 +4410,11 @@ function confirmarEnvioLocal(titulo, cartao, rotuloBotao) {
   const conv = ativa?.id; // a conversa em que a pessoa pediu para enviar
   const { corpo, fechar } = abrirGaveta(titulo);
   const prev = elm("div", "lc-previa"); prev.appendChild(cartaoLocal(cartao, true));
-  const enviar = elm("button", "pv-btn pri"); enviar.type = "button"; enviar.append(usar("enviar", "i s"), document.createTextNode(rotuloBotao));
+  corpo.append(prev, botaoEnviarLocal(conv, cartao, rotuloBotao, fechar));
+  return { corpo, prev };
+}
+function botaoEnviarLocal(conv, cartao, rotulo, fechar) {
+  const enviar = elm("button", "pv-btn pri"); enviar.type = "button"; enviar.append(usar("enviar", "i s"), document.createTextNode(rotulo));
   enviar.addEventListener("click", async () => {
     if (!conv || ativa?.id !== conv) { fechar(); return; }
     enviar.disabled = true;
@@ -4389,12 +4423,11 @@ function confirmarEnvioLocal(titulo, cartao, rotuloBotao) {
       fechar();
     } catch (e) { console.error(e); enviar.disabled = false; toast(e?.code === "limite-diario" ? e.message : "Não foi possível enviar agora."); }
   });
-  corpo.append(prev, enviar);
-  return { corpo, prev };
+  return enviar;
 }
 // ---------- Enviar localização (como no WhatsApp): mapa, tempo real, localização atual, lugares e busca ----------
 let mapaVivoMod = null;
-const carregarMapaVivo = () => (mapaVivoMod ||= import("./mapa-vivo.js?v=3").catch((e) => { mapaVivoMod = null; throw e; }));
+const carregarMapaVivo = () => (mapaVivoMod ||= import("./mapa-vivo.js?v=4").catch((e) => { mapaVivoMod = null; throw e; }));
 async function abrirEnviarLocalizacao() {
   if (!ativa) return;
   const conv = ativa.id, nomeConv = String(ativa.nome || "A pessoa").split(" ")[0];
@@ -4500,13 +4533,14 @@ async function abrirEnviarLocalizacao() {
 }
 // Cartão da localização em tempo real: mapa que se atualiza, "Ao vivo · termina em", Ver ao vivo e Parar (só quem enviou).
 const vivosOuvindo = new Map();
-function cartaoLocalVivo(c, minha) {
+// Só aparece como ativo depois que o SERVIDOR confirma: a cópia do aparelho podia mostrar "Ao vivo" de algo já encerrado.
+function cartaoLocalVivo(c, minha, enviadoEm = 0) {
   const box = elm("div", "lc lv-cartao");
   const id = /^[A-Za-z0-9]{10,40}$/.test(String(c.id || "")) ? c.id : "";
   const mapaBox = elm("div", "lv-c-mapa");
   const tx = elm("div", "lc-tx");
   const ic = elm("span", "lc-ic lv-pulso"); ic.appendChild(usar("local", "i"));
-  const t2 = elm("div"); const tit = elm("b", null, minha ? "Você está compartilhando a localização" : "Localização em tempo real"); const sub = elm("span", null, "Carregando..."); t2.append(tit, sub);
+  const t2 = elm("div"); const tit = elm("b", null, "Localização em tempo real"); const sub = elm("span", null, "Conferindo…"); t2.append(tit, sub);
   tx.append(ic, t2);
   const acoes = elm("div", "lc-acoes");
   const ver = elm("button"); ver.type = "button"; ver.append(usar("local", "i s"), document.createTextNode("Ver ao vivo"));
@@ -4515,53 +4549,61 @@ function cartaoLocalVivo(c, minha) {
   let parar = null;
   if (minha) { parar = elm("button", "lv-parar"); parar.type = "button"; parar.append(usar("fechar", "i s"), document.createTextNode("Parar")); acoes.appendChild(parar); }
   box.append(mapaBox, tx, acoes);
-  let ultimo = null, mapaDe = "";
-  const pintar = (d) => {
-    ultimo = d;
-    if (!d) { sub.textContent = "Compartilhamento indisponível"; box.classList.add("acabou"); ver.disabled = true; if (parar) parar.hidden = true; return; }
-    const fim = vivoEncerrado(d);
-    box.classList.toggle("acabou", fim);
-    sub.textContent = vivoRestante(d);
-    box.classList.toggle("sem-sinal", !fim && /^Sem sinal/.test(sub.textContent));
-    if (fim) {
-      tit.textContent = minha ? (d.parado ? "Você parou de compartilhar" : "O tempo do compartilhamento acabou") : "Localização em tempo real encerrada";
-      rotVer("Ver o último lugar");
-      if (parar) parar.hidden = true;
-    }
+  // O prazo dela já passou (hora do envio + minutos): nem espera a resposta para dizer que acabou.
+  const prazo = enviadoEm > 0 && Number(c.minutos) > 0 ? enviadoEm + Math.min(480, Number(c.minutos)) * 60000 : 0;
+  let ultimo = null, certo = false, mapaDe = "";
+  const estado = (cls) => { ["acabou", "sem-sinal", "conferindo"].forEach((k) => box.classList.toggle(k, k === cls)); acoes.hidden = cls === "conferindo"; };
+  const encerradaTit = (d) => (minha ? (d?.parado ? "Você parou de compartilhar" : "O tempo do compartilhamento acabou") : "Localização em tempo real encerrada");
+  const pintar = (d, seguro = true) => {
+    ultimo = d; certo = seguro;
+    if (!d) { tit.textContent = "Localização em tempo real encerrada"; sub.textContent = "O lugar não está mais disponível"; estado("acabou"); acoes.hidden = true; return; }
     const ponto = d.lat + "," + d.lng;
     if (ponto !== mapaDe) { mapaDe = ponto; mapaBox.replaceChildren(mapaEstatico(d.lat, d.lng, 16)); }
+    if (vivoEncerrado(d)) { estado("acabou"); tit.textContent = encerradaTit(d); sub.textContent = vivoRestante(d); rotVer("Ver o último lugar"); if (parar) parar.hidden = true; return; }
+    if (!seguro) { estado("conferindo"); tit.textContent = "Localização em tempo real"; sub.textContent = navigator.onLine === false ? "Sem internet para conferir" : "Conferindo…"; return; }
+    const sem = vivoSemSinal(d);
+    estado(sem >= 15 ? "acabou" : sem ? "sem-sinal" : "");
+    tit.textContent = sem ? (minha ? "Sua localização parou de atualizar" : "Última localização recebida") : minha ? "Você está compartilhando a localização" : "Localização em tempo real";
+    sub.textContent = vivoRestante(d);
+    rotVer(sem ? "Ver o último lugar" : "Ver ao vivo");
+    if (parar) parar.hidden = false;
   };
-  if (id) {
+  if (!id) pintar(null);
+  else {
+    if (prazo && prazo + 60000 < Date.now()) { estado("acabou"); tit.textContent = encerradaTit(null); sub.textContent = vivoRestante({ ate: prazo }); rotVer("Ver o último lugar"); if (parar) parar.hidden = true; }
+    else estado("conferindo");
     if (!vivosOuvindo.has(id)) {
-      const v = { ouvintes: new Set(), ultimo: null, parar: null };
+      const v = { ouvintes: new Set(), ultimo: undefined, certo: false, parar: null };
       vivosOuvindo.set(id, v);
-      v.parar = ouvirLocalVivo(fb, id, (d) => {
-        v.ultimo = d; v.ouvintes.forEach((f) => { if (f(d) === false) v.ouvintes.delete(f); });
-        // Encerrado não muda mais, e cartão que saiu da tela não precisa de escuta.
-        if (vivosOuvindo.get(id) === v && !v.ouvintes.size) { vivosOuvindo.delete(id); setTimeout(() => v.parar?.()); }
+      v.parar = ouvirLocalVivo(fb, id, (d, info) => {
+        v.ultimo = d; v.certo = info.certo; v.ouvintes.forEach((f) => { if (f(d, info.certo) === false) v.ouvintes.delete(f); });
+        // Cartão que saiu da tela não precisa de escuta; encerrado não muda mais.
+        if (!v.ouvintes.size && vivosOuvindo.get(id) === v) vivosOuvindo.delete(id);
+        if (!v.ouvintes.size || (info.certo && vivoEncerrado(d))) setTimeout(() => { v.parar?.(); v.parar = null; });
       });
     }
     const v = vivosOuvindo.get(id);
     let jaEsteve = false;
-    v.ouvintes.add((d) => { if (box.isConnected) jaEsteve = true; else if (jaEsteve) return false; pintar(d); return true; });
-    if (v.ultimo !== null) pintar(v.ultimo);
+    v.ouvintes.add((d, seguro) => { if (box.isConnected) jaEsteve = true; else if (jaEsteve) return false; pintar(d, seguro); return true; });
+    if (v.ultimo !== undefined) pintar(v.ultimo, v.certo);
     // Atualiza o "termina em" a cada 30 s.
-    const relogio = setInterval(() => { if (!box.isConnected) { clearInterval(relogio); return; } if (ultimo) pintar(ultimo); }, 30000);
-  } else pintar(null);
+    const relogio = setInterval(() => { if (!box.isConnected) { clearInterval(relogio); return; } if (ultimo) pintar(ultimo, certo); }, 30000);
+  }
   ver.addEventListener("click", (e) => { e.stopPropagation(); if (id) abrirVivoNoMapa(id, minha); });
   parar?.addEventListener("click", async (e) => { e.stopPropagation(); try { await semPrender(pararCompartilhar(fb, eu.uid, id), 2500); toast("Você parou de compartilhar"); } catch { toast("Não foi possível parar agora."); } });
   return box;
 }
 async function abrirVivoNoMapa(id, minha) {
   document.querySelector(".lv-tela")?.remove();
+  const quem = ativa?.nome || "Localização";
   const tela = elm("div", "lv-tela lv-ao-vivo"); tela.setAttribute("role", "dialog"); tela.setAttribute("aria-modal", "true"); tela.setAttribute("aria-label", "Localização em tempo real");
   const topo = elm("div", "lv-topo");
   const voltar = elm("button", "lv-bt"); voltar.type = "button"; voltar.dataset.fechar = ""; voltar.setAttribute("aria-label", "Voltar"); voltar.appendChild(usar("voltar", "i"));
-  const tit = elm("div", "lv-vivo-tit"); const nome = elm("strong", null, minha ? "Você" : ativa?.nome || "Localização"); const sub = elm("small", null, ""); tit.append(nome, sub);
+  const tit = elm("div", "lv-vivo-tit"); const nome = elm("strong", null, minha ? "Você" : quem); const sub = elm("small", null, ""); tit.append(nome, sub);
   topo.append(voltar, tit);
   const mapaEl = elm("div", "lv-mapa");
   const rodape = elm("div", "lv-rodape");
-  const rota = elm("a", "pv-btn"); rota.target = "_blank"; rota.rel = "noopener"; rota.append(usar("rota", "i s"), document.createTextNode("Como chegar"));
+  const rota = elm("button", "pv-btn"); rota.type = "button"; rota.disabled = true; rota.append(usar("rota", "i s"), document.createTextNode("Como chegar"));
   rodape.appendChild(rota);
   let btParar = null;
   if (minha) {
@@ -4571,19 +4613,33 @@ async function abrirVivoNoMapa(id, minha) {
   }
   tela.append(topo, mapaEl, rodape);
   document.body.appendChild(tela);
-  let mapa = null, parar = null, primeiro = true;
-  const relogio = setInterval(() => { if (tela._d) sub.textContent = vivoRestante(tela._d); if (!tela.isConnected) clearInterval(relogio); }, 30000);
+  let mapa = null, parar = null, primeiro = true, caminho = null;
+  const texto = (d, certo = tela._certo) => {
+    const fim = vivoEncerrado(d);
+    sub.textContent = !fim && !certo ? "Conferindo…" : vivoRestante(d) + (!fim && d.precisao ? ` · precisão de ${Math.round(d.precisao)} m` : "");
+    sub.classList.toggle("fim", fim || !certo || vivoSemSinal(d) > 0);
+  };
+  const relogio = setInterval(() => { if (!tela.isConnected) { clearInterval(relogio); return; } if (tela._d) texto(tela._d); }, 30000);
   const fechar = () => { clearInterval(relogio); parar?.(); tela.remove(); try { mapa?.destruir(); } catch {} };
   voltar.addEventListener("click", fechar);
-  try { const mv = await carregarMapaVivo(); mapa = await mv.criarMapa(mapaEl, { zoom: 16 }); } catch {}
+  tela.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); fechar(); } }); // é por aqui que o voltar do celular fecha
+  // O caminho abre por cima desta tela e acompanha a pessoa: o destino anda junto com ela.
+  rota.addEventListener("click", async () => {
+    const d = tela._d; if (!d || caminho || rota.disabled) return;
+    rota.disabled = true;
+    try { const { abrirPercurso } = await import("./percurso.js?v=1"); if (tela.isConnected) caminho = abrirPercurso({ destino: { lat: d.lat, lng: d.lng, nome: `Até ${nomeCurto(quem)}`, sub: vivoRestante(d) }, toast, aoFechar: () => { caminho = null; } }); }
+    catch { toast("Não foi possível abrir o mapa agora."); }
+    rota.disabled = false;
+  });
+  try { const mv = await carregarMapaVivo(); mapa = await mv.criarMapa(mapaEl, { zoom: 16 }); } catch { mapaEl.classList.add("lv-sem"); }
   if (!tela.isConnected) { clearInterval(relogio); try { mapa?.destruir(); } catch {} return; } // fechou enquanto o mapa vinha
-  parar = ouvirLocalVivo(fb, id, (d) => {
-    if (!d) { sub.textContent = "Indisponível"; return; }
-    tela._d = d; if (btParar) btParar.hidden = vivoEncerrado(d);
-    sub.textContent = vivoRestante(d) + (!vivoEncerrado(d) && d.precisao ? ` · precisão de ${Math.round(d.precisao)} m` : "");
-    rota.href = `https://www.google.com/maps/dir/?api=1&destination=${d.lat},${d.lng}`;
-    if (!mapa) return;
+  parar = ouvirLocalVivo(fb, id, (d, info) => {
+    if (!d) { sub.textContent = "Indisponível"; rota.disabled = true; if (btParar) btParar.hidden = true; return; }
+    tela._d = d; tela._certo = info.certo; if (btParar) btParar.hidden = !info.certo || vivoEncerrado(d);
+    texto(d); rota.disabled = false;
     const p = { lat: d.lat, lng: d.lng };
+    caminho?.moverDestino(p, vivoRestante(d));
+    if (!mapa) return;
     if (primeiro) { mapa.marcar("vivo", "veiculo", p, { veiculo: "pessoa", classe: vivoEncerrado(d) ? "livre" : "" }); mapa.irPara(p, 17); primeiro = false; }
     else mapa.mover("vivo", p, { ms: 1500 });
   });
@@ -4675,28 +4731,84 @@ function cartaoPresente(c, minha) {
   }).catch(() => { st.textContent = ""; });
   return box;
 }
+// Enviar endereço (23/12/2026): abre na hora, com o endereço salvo pronto para ir; sem endereço salvo (ou para mandar
+// outro), busca ali mesmo. Antes esperava o servidor calada (até 10 s) e mandava quem não tem endereço para Configurações.
+const cidadeUfDe = (e) => (/\/[A-Z]{2}$/.test(String(e.cidade || "").trim()) ? String(e.cidade).trim() : [e.cidade, e.uf].filter(Boolean).join("/")); // cadastro antigo já tem a UF junto
+function cartaoDoEndereco(e) {
+  const rua = [[e.rua, e.numero].filter(Boolean).join(", "), e.complemento].filter(Boolean).join(" · ");
+  return { tipo: "endereco", endereco: [rua, e.bairro].filter(Boolean).join(" · ").slice(0, 200), linha2: [cidadeUfDe(e), e.cep ? `CEP ${String(e.cep).replace(/^(\d{5})(\d{3})$/, "$1-$2")}` : "", e.referencia ? `Ref.: ${e.referencia}` : ""].filter(Boolean).join(" · ").slice(0, 120) };
+}
+// O ponto do endereço salvo fica guardado na conta: só procura de novo se o endereço mudou.
+async function pontoDoSalvo(e) {
+  const cid = cidadeUfDe(e).replace("/", ", "), de = [e.rua, e.numero, e.bairro, cid].filter(Boolean).join(", ").slice(0, 300), g = e.ponto;
+  if (g && g.de === de && coordOk(g.lat, g.lng)) return { lat: g.lat, lng: g.lng, ...(g.precisao ? { precisao: g.precisao } : {}) };
+  const junta = (...x) => x.filter(Boolean).join(", ");
+  const p = await coordDe([[de, 0], [e.rua && junta(junta(e.rua, e.numero), cid), 0], [e.rua && junta(e.rua, cid), 300], [e.bairro && junta(e.bairro, cid), 1500]]);
+  if (p) { e.ponto = { ...p, de }; if (endConta) endConta.ponto = e.ponto; fb.setDoc(fb.doc(fb.db, "usuarios", eu.uid), { endereco: { ponto: e.ponto } }, { merge: true }).catch(() => {}); }
+  return p;
+}
 async function usarMeuEndereco() {
-  const conv = ativa?.id;
-  try {
-    const e = (await comPrazo(fb.getDoc(fb.doc(fb.db, "usuarios", eu.uid)), 10000)).data()?.endereco;
-    if (!conv || ativa?.id !== conv) return;
-    if (!e?.rua && !e?.bairro) { abrirOpcoes("Você ainda não tem um endereço salvo", [{ rotulo: "Cadastrar meu endereço", sub: "Fica guardado na sua conta", icone: "casa", cor: "#f59e0b", acao: () => irParaTopo("configuracoes.html#endereco") }]); return; }
-    const cidadeUf = /\/[A-Z]{2}$/.test(String(e.cidade || "").trim()) ? e.cidade : [e.cidade, e.uf].filter(Boolean).join("/"); // cadastro antigo já tem a UF junto
-    const rua = [[e.rua, e.numero].filter(Boolean).join(", "), e.complemento].filter(Boolean).join(" · ");
-    const cartao = { tipo: "endereco", endereco: [rua, e.bairro].filter(Boolean).join(" · ").slice(0, 200), linha2: [cidadeUf, e.cep ? `CEP ${String(e.cep).replace(/^(\d{5})(\d{3})$/, "$1-$2")}` : "", e.referencia ? `Ref.: ${e.referencia}` : ""].filter(Boolean).join(" · ").slice(0, 120) };
-    const { prev } = confirmarEnvioLocal("Enviar endereço", cartao, "Enviar endereço");
-    const c = await coordDe([e.rua, e.numero, e.bairro, cidadeUf.replace("/", ", ")].filter(Boolean).join(", "));
-    if (c && prev.isConnected) { Object.assign(cartao, c); prev.replaceChildren(cartaoLocal(cartao, true)); }
-  } catch { toast("Não foi possível ler o seu endereço agora."); }
+  const conv = ativa?.id; if (!conv) return;
+  const { corpo, fechar } = abrirGaveta("Enviar endereço");
+  const viva = () => corpo.isConnected && ativa?.id === conv;
+  let vez = 0;
+  const cadastrar = () => linhaOpcao({ rotulo: endConta ? "Mudar o endereço salvo" : "Salvar meu endereço na conta", sub: "Nas Configurações", icone: "casa", cor: "#f59e0b", acao: () => irParaTopo("configuracoes.html#endereco") }, fechar);
+  const outras = (...ls) => { const g = elm("div", "op-lista"); g.append(...ls); return g; };
+  const op = (rotulo, sub, icone, cor, fn) => { const b = linhaOpcao({ rotulo, sub, icone, cor, acao: () => {} }, () => {}); const n = b.cloneNode(true); n.addEventListener("click", fn); return n; };
+  const aqui = () => op("Onde estou agora", "Manda a sua localização", "local", "#22c55e", () => { fechar(); depoisDoMenu(abrirEnviarLocalizacao); });
+  function mostrar(cartao, ponto, salvo) {
+    const n = ++vez, prev = elm("div", "lc-previa"); prev.appendChild(cartaoLocal(cartao, true));
+    corpo.replaceChildren(prev, botaoEnviarLocal(conv, cartao, "Enviar endereço", fechar), outras(op("Enviar outro endereço", "Buscar por rua e cidade", "lupa", "#2f9bff", buscarOutro), aqui(), ...(salvo ? [cadastrar()] : [])));
+    ponto?.then((p) => { if (p && n === vez && viva()) { Object.assign(cartao, p); prev.replaceChildren(cartaoLocal(cartao, true)); } }).catch(() => {});
+  }
+  function buscarOutro() {
+    const n = ++vez;
+    const campo = elm("input", "lv-busca en-busca"); campo.type = "search"; campo.placeholder = "Rua, número e cidade"; campo.maxLength = 160; campo.setAttribute("aria-label", "Endereço"); campo.autocomplete = "street-address";
+    const lista = elm("div", "en-achados"), dica = elm("p", "lv-nota", "Digite o endereço e escolha na lista.");
+    corpo.replaceChildren(campo, dica, lista, outras(aqui(), ...(endConta ? [op("Usar o meu endereço salvo", cartaoDoEndereco(endConta).endereco, "casa", "#f59e0b", salvo)] : [cadastrar()])));
+    if (matchMedia("(pointer: fine)").matches || endConta) campo.focus({ preventScroll: true });
+    let tm = 0, v = 0;
+    campo.addEventListener("input", () => {
+      clearTimeout(tm); const q = campo.value.trim().replace(/\s+/g, " "), meu = ++v;
+      if (q.length < 4) { lista.replaceChildren(); dica.textContent = "Digite o endereço e escolha na lista."; return; }
+      // Rua que o mapa não conhece também vai: do jeito que foi escrita.
+      const assim = () => { const b = op(`Enviar “${q.slice(0, 80)}”`, "Do jeito que você escreveu, sem o ponto no mapa", "enviar", "#8d9ba3", () => mostrar({ tipo: "endereco", endereco: q.slice(0, 200) }, coordDe([[q, 0]]))); return b; };
+      tm = setTimeout(async () => {
+        dica.textContent = "Procurando…";
+        let r = []; try { r = await (await carregarMapaVivo()).buscarEndereco(q); } catch {}
+        if (meu !== v || n !== vez || !viva()) return;
+        // O número que a pessoa digitou não se perde quando o mapa só conhece a rua.
+        const num = /(?:,|\s)\s*(\d{1,5})(?=\s*(?:,|$|-|\s[^\d]))/.exec(q)?.[1] || "";
+        dica.textContent = r.length ? "Escolha o endereço:" : navigator.onLine === false ? "Sem internet para procurar no mapa." : "O mapa não achou esse endereço.";
+        lista.replaceChildren(...r.slice(0, 5).map((p) => {
+          const nome = num && !new RegExp(`\\b${num}\\b`).test(p.nome) ? `${p.nome}, ${num}` : p.nome;
+          return op(nome, p.sub, "local", "#e5484d", () => mostrar({ tipo: "endereco", endereco: nome.slice(0, 200), linha2: String(p.sub || "").slice(0, 120), lat: p.lat, lng: p.lng, ...(nome !== p.nome ? { precisao: 300 } : {}) }));
+        }), assim());
+      }, 450);
+    });
+  }
+  const salvo = () => mostrar(cartaoDoEndereco(endConta), pontoDoSalvo(endConta), true);
+  if (endConta) salvo();
+  else if (endCerto) buscarOutro();
+  else { corpo.replaceChildren(elm("p", "lv-nota", "Abrindo o seu endereço…"), outras(op("Enviar outro endereço", "Buscar por rua e cidade", "lupa", "#2f9bff", buscarOutro), aqui())); }
+  // Relê por trás: endereço novo ou mudado em outro aparelho.
+  const antes = JSON.stringify(endConta ? cartaoDoEndereco(endConta) : null), inicio = vez;
+  try { guardarPixLido(await comPrazo(fb.getDoc(fb.doc(fb.db, "usuarios", eu.uid)), 6000)); } catch {}
+  if (!viva() || vez !== inicio || corpo.querySelector(".en-busca")?.value) return; // já escolheu outra coisa
+  const agora = JSON.stringify(endConta ? cartaoDoEndereco(endConta) : null);
+  if (agora !== antes || !vez) { if (endConta) salvo(); else buscarOutro(); }
 }
 
 $("inputArquivo").addEventListener("change", async () => {
-  const arquivo = $("inputArquivo").files?.[0];
-  if (!arquivo) return;
-  const conv = ativa?.id, pronto = await conferirAnexo(arquivo);
+  const max = 10, todos = [...($("inputArquivo").files || [])], arqs = todos.slice(0, max);
+  if (!arqs.length) return;
+  const conv = ativa?.id;
+  // A leitura de todos começa já (no Android a permissão de ler pode acabar logo), na ordem em que foram escolhidos.
+  const prontos = (await Promise.all(arqs.map((a) => conferirAnexo(a).catch(() => null)))).filter(Boolean);
   $("inputArquivo").value = "";
-  if (!pronto || !conv || ativa?.id !== conv) return; // recusado (já avisou) ou trocou de conversa enquanto a foto era lida
-  porAnexo([pronto]);
+  if (todos.length > max) toast(`Vão até ${max} por vez: entraram as ${max} primeiras.`);
+  if (!prontos.length || !conv || ativa?.id !== conv) return; // recusado (já avisou) ou trocou de conversa enquanto a foto era lida
+  porAnexo(prontos);
 });
 // PDF, Word, Excel... Quem ainda não aceitou a solicitação não recebe arquivos (o servidor também recusa).
 function semArquivos(conv = ativa) {
@@ -7048,6 +7160,7 @@ async function iniciar() {
     try {
       storageFns = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js");
       $("inputArquivo").accept = "image/*,video/*";
+      if (typeof (window.HFNativo || window.top?.HFNativo)?.camera === "function") $("inputCamera").accept = "image/*,video/*"; // câmera do app: foto e vídeo na mesma tela
       $("btnAnexar").setAttribute("aria-label", "Anexar foto ou vídeo");
     } catch { storageFns = null; }
   });

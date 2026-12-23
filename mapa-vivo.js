@@ -119,11 +119,11 @@ export async function criarMapa(alvo, { centro = { lat: -27.5954, lng: -48.548 }
     },
     posicao(nome) { const p = marcas.get(nome)?.getLatLng(); return p ? { lat: p.lat, lng: p.lng } : null; },
     // Linha da rota (com uma borda por baixo, como nos apps de mapa).
-    desenharRota(pontos, { cor } = {}) {
+    desenharRota(pontos, { cor, reta = false } = {}) {
       api.tirarRota();
       if (!Array.isArray(pontos) || pontos.length < 2) return;
-      rotaFundo = L.polyline(pontos, { color: escuro() ? "#001a24" : "#ffffff", weight: 9, opacity: .9, lineCap: "round", interactive: false }).addTo(map);
-      rota = L.polyline(pontos, { color: cor || "#00adee", weight: 5, opacity: 1, lineCap: "round", interactive: false, className: "mv-rota" }).addTo(map);
+      if (!reta) rotaFundo = L.polyline(pontos, { color: escuro() ? "#001a24" : "#ffffff", weight: 9, opacity: .9, lineCap: "round", interactive: false }).addTo(map);
+      rota = L.polyline(pontos, { color: cor || "#00adee", weight: 5, opacity: 1, lineCap: "round", interactive: false, className: "mv-rota", ...(reta ? { dashArray: "2 11" } : {}) }).addTo(map);
     },
     tirarRota() { if (rota) map.removeLayer(rota); if (rotaFundo) map.removeLayer(rotaFundo); rota = rotaFundo = null; },
     // Enquadra os pontos deixando espaço para o painel de baixo.
@@ -198,6 +198,72 @@ export async function buscarRota(a, b, veiculo = "carro") {
     cacheRotas.set(chave, res);
   }
   return res;
+}
+
+// ---------- Percurso com o passo a passo (Como chegar do chat, 23/12/2026) ----------
+// { pontos, km, min, real, passos: [{ texto, m, lat, lng, virar }] }. Modos: carro | moto | pe | bike.
+// Carro: OSRM; se ele falhar, e para a pé e bicicleta, o servidor do FOSSGIS (OpenStreetMap). Com o Mapbox, ele.
+const RUMO_OSRM = { left: "à esquerda", right: "à direita", "slight left": "levemente à esquerda", "slight right": "levemente à direita", "sharp left": "bem à esquerda", "sharp right": "bem à direita", straight: "em frente", uturn: "retorno" };
+export function textoDoPasso(p) {
+  const m = p?.maneuver || {}, rua = String(p?.name || p?.ref || "").slice(0, 80), mod = m.modifier || "", r = RUMO_OSRM[mod] || "em frente";
+  const em = rua ? ` na ${rua}` : "", por = rua ? ` pela ${rua}` : "";
+  if (m.type === "depart") return rua ? `Comece pela ${rua}` : "Comece o caminho";
+  if (m.type === "arrive") return "Você chegou";
+  if (["roundabout", "rotary"].includes(m.type)) return `Na rotatória, pegue a ${m.exit ? m.exit + "ª" : "próxima"} saída${rua ? ` para a ${rua}` : ""}`;
+  if (["exit roundabout", "exit rotary"].includes(m.type)) return `Saia da rotatória${em}`;
+  if (mod === "uturn") return `Faça o retorno${em}`;
+  if (m.type === "merge") return `Entre na via${rua ? `: ${rua}` : ""}`;
+  if (m.type === "on ramp") return `Pegue o acesso ${mod && mod !== "straight" ? r : "em frente"}${rua ? ` para a ${rua}` : ""}`;
+  if (m.type === "off ramp") return `Pegue a saída ${mod && mod !== "straight" ? r : "em frente"}${rua ? ` para a ${rua}` : ""}`;
+  if (m.type === "fork") return `Mantenha-se ${r}${em}`;
+  if (mod === "straight" || !mod || (m.type === "new name" && /slight/.test(mod))) return `Siga em frente${por}`;
+  return `${/slight/.test(mod) ? "Siga" : "Vire"} ${r}${em}`;
+}
+const cachePerc = new Map();
+export async function buscarPercurso(a, b, modo = "carro") {
+  const chave = `${a.lat.toFixed(4)},${a.lng.toFixed(4)}>${b.lat.toFixed(4)},${b.lng.toFixed(4)}:${modo}`;
+  if (cachePerc.has(chave)) return cachePerc.get(chave);
+  const trecho = `${a.lng},${a.lat};${b.lng},${b.lat}?overview=full&geometries=geojson&steps=true`;
+  const urls = usaMapbox()
+    ? [`https://api.mapbox.com/directions/v5/mapbox/${modo === "pe" ? "walking" : modo === "bike" ? "cycling" : "driving-traffic"}/${trecho}&language=pt&access_token=${encodeURIComponent(MAPA.mapboxToken)}`]
+    : modo === "pe" ? [`https://routing.openstreetmap.de/routed-foot/route/v1/driving/${trecho}`]
+    : modo === "bike" ? [`https://routing.openstreetmap.de/routed-bike/route/v1/driving/${trecho}`]
+    : [`https://router.project-osrm.org/route/v1/driving/${trecho}`, `https://routing.openstreetmap.de/routed-car/route/v1/driving/${trecho}`];
+  for (const u of urls) {
+    try {
+      const j = await buscarJson(u, 8000), r = j?.routes?.[0], c = r?.geometry?.coordinates;
+      if (!Array.isArray(c) || c.length < 2 || !Number.isFinite(r.distance)) continue;
+      const passos = (r.legs || []).flatMap((l) => l.steps || []).map((s) => ({
+        texto: s.maneuver?.instruction ? String(s.maneuver.instruction).slice(0, 160) : textoDoPasso(s), m: Number(s.distance) || 0,
+        lat: Number(s.maneuver?.location?.[1]), lng: Number(s.maneuver?.location?.[0]), virar: s.maneuver?.type === "arrive" ? "fim" : /left/.test(s.maneuver?.modifier || "") ? "esq" : /right/.test(s.maneuver?.modifier || "") ? "dir" : "reto"
+      })).filter((s) => Number.isFinite(s.lat) && Number.isFinite(s.lng));
+      const res = { pontos: c.map(([lo, la]) => [la, lo]), km: r.distance / 1000, min: r.duration / 60 * (modo === "moto" ? .85 : 1), real: true, passos };
+      if (cachePerc.size > 40) cachePerc.clear();
+      cachePerc.set(chave, res);
+      return res;
+    } catch { /* tenta o próximo */ }
+  }
+  const km = metrosEntre(a, b) / 1000;
+  return { pontos: [[a.lat, a.lng], [b.lat, b.lng]], km, min: 0, real: false, passos: [] };
+}
+export function metrosEntre(a, b) {
+  const r = Math.PI / 180, x = Math.sin((b.lat - a.lat) * r / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin((b.lng - a.lng) * r / 2) ** 2;
+  return 12742000 * Math.asin(Math.min(1, Math.sqrt(x)));
+}
+// Onde a pessoa está na linha do percurso: { m (distância até a linha), i (trecho), falta (metros até o fim) }.
+export function naLinha(pontos, p) {
+  const kx = 111320 * Math.cos(p.lat * Math.PI / 180), ky = 110540;
+  let melhor = { m: Infinity, i: 0, t: 0 };
+  const cx = (q) => (q[1] - p.lng) * kx, cy = (q) => (q[0] - p.lat) * ky;
+  for (let i = 0; i < pontos.length - 1; i++) {
+    const ax = cx(pontos[i]), ay = cy(pontos[i]), dx = cx(pontos[i + 1]) - ax, dy = cy(pontos[i + 1]) - ay, l2 = dx * dx + dy * dy;
+    const t = l2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0, m = Math.hypot(ax + t * dx, ay + t * dy);
+    if (m < melhor.m) melhor = { m, i, t, x: ax + t * dx, y: ay + t * dy };
+  }
+  const comp = (i) => Math.hypot(cx(pontos[i + 1]) - cx(pontos[i]), cy(pontos[i + 1]) - cy(pontos[i]));
+  let falta = comp(melhor.i) * (1 - melhor.t);
+  for (let i = melhor.i + 1; i < pontos.length - 1; i++) falta += comp(i);
+  return { m: melhor.m, i: melhor.i, falta, ponto: [p.lat + melhor.y / ky, p.lng + melhor.x / kx] };
 }
 
 // Busca de endereço: [{ nome, sub, lat, lng }]. `perto` dá preferência ao que está perto da pessoa.
