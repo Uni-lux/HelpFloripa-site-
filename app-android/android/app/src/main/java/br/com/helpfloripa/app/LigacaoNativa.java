@@ -181,7 +181,15 @@ public final class LigacaoNativa {
         return l;
     }
 
-    private static boolean naTela() { return MainActivity.naFrente || EmLigacaoActivity.naFrente; }
+    private static boolean naTela() { return MainActivity.naFrente || EmLigacaoActivity.naFrente || RetornoActivity.aberta; }
+
+    /** Ligar sem a página do Mensagens no meio (Ligar de novo, Ligar de volta): ela escreve o cartão no chat assim que aparecer. */
+    static LigacaoNativa ligarSemPagina(Context ctx, String para, String conv, String nome, String foto, boolean video) {
+        final Context c = ctx.getApplicationContext();
+        return ligar(c, para, conv, nome, foto, video, (id, status, seg) -> {
+            if (!"erro".equals(status) && !"cruzada".equals(status)) ChamadaNativaPlugin.guardarPendente(c, id, conv, video ? "video" : "audio", status, seg);
+        });
+    }
 
     /** Deixa prontos o motor (a biblioteca de vídeo leva um instante para abrir) e a conexão com o banco. */
     static void aquecer(Context ctx) {

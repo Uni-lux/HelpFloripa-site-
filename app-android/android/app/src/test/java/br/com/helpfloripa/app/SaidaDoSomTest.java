@@ -41,4 +41,9 @@ public class SaidaDoSomTest {
         float maior = 0; for (float g = .25f; g < .47f; g += .001f) maior = Math.max(maior, Math.abs(ChamadaActivity.balanco(g, .25f, .47f)));
         assertTrue(maior > .7f && maior <= 1);
     }
+    /** Arrastar para desligar: mais da metade do caminho; toque ou arrasto curto, não. */
+    @org.junit.Test public void arrastarParaDesligar() {
+        org.junit.Assert.assertFalse(EstiloLigacao.desliga(0, 300)); org.junit.Assert.assertFalse(EstiloLigacao.desliga(150, 300));
+        org.junit.Assert.assertTrue(EstiloLigacao.desliga(170, 300)); org.junit.Assert.assertFalse(EstiloLigacao.desliga(50, 0));
+    }
 }

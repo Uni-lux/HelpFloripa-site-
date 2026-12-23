@@ -229,11 +229,7 @@ public class EmLigacaoActivity extends Activity implements LigacaoNativa.Ouvinte
     }
     private void ligarDeNovo() {
         final android.content.Context c = getApplicationContext();
-        final String conv = l.conv, modo = l.video ? "video" : "audio";
-        LigacaoNativa nova = LigacaoNativa.ligar(c, l.outro, conv, l.nome, l.foto, l.video, (id, status, seg) -> {
-            // O cartão desta ligação no chat é escrito pela página do Mensagens, assim que ela aparecer.
-            if (!"erro".equals(status) && !"cruzada".equals(status)) ChamadaNativaPlugin.guardarPendente(c, id, conv, modo, status, seg);
-        });
+        LigacaoNativa nova = LigacaoNativa.ligarSemPagina(c, l.outro, l.conv, l.nome, l.foto, l.video);
         if (nova == null) { avisar("Não foi possível ligar agora"); return; }
         if (!isFinishing() && nova != l) recreate();
     }
@@ -345,8 +341,8 @@ public class EmLigacaoActivity extends Activity implements LigacaoNativa.Ouvinte
         for (EstiloLigacao.Botao b : new EstiloLigacao.Botao[]{bAlto, bCam, bVirar, bMic, bFim}) b.setEnabled(!acabou);
         raiz.post(() -> arrumar(true));
 
-        if (Build.VERSION.SDK_INT >= 26 && (podePip() != pipLigado || pipLigado && l.mic != pipMic)) {
-            pipLigado = podePip(); pipMic = l.mic;
+        if (Build.VERSION.SDK_INT >= 26 && (podePip() != pipLigado || pipLigado && (l.mic != pipMic || l.cam != pipCam))) {
+            pipLigado = podePip(); pipMic = l.mic; pipCam = l.cam;
             try { setPictureInPictureParams(pipLigado ? JanelaPip.params(this, true) : new PictureInPictureParams.Builder().build()); } catch (Exception ignored) {}
             if (!pipLigado && Build.VERSION.SDK_INT >= 31) try { setPictureInPictureParams(new PictureInPictureParams.Builder().setAutoEnterEnabled(false).build()); } catch (Exception ignored) {}
         }
@@ -356,14 +352,14 @@ public class EmLigacaoActivity extends Activity implements LigacaoNativa.Ouvinte
             h.postDelayed(() -> { LigacaoNativa n = LigacaoNativa.atual(); if (n == null || n == l || n.terminou()) finish(); else recreate(); }, emPip ? 300 : oferece ? 15000 : 1500);
         }
     }
-    private boolean pipMic = true;
+    private boolean pipMic = true, pipCam = true;
     private boolean leitorDeTela() {
         android.view.accessibility.AccessibilityManager m = getSystemService(android.view.accessibility.AccessibilityManager.class);
         return m != null && m.isTouchExplorationEnabled();
     }
 
     // ---------- janelinha, fundo e volta ----------
-    private boolean podePip() { return l != null && l.comVideo() && !l.terminou() && JanelaPip.existe(this); }
+    private boolean podePip() { return l != null && (l.comVideo() || emPip) && !l.terminou() && JanelaPip.existe(this); }
     private boolean entrarPip() {
         if (!podePip()) return false;
         try { return enterPictureInPictureMode(JanelaPip.params(this, true)); } catch (Exception x) { return false; }

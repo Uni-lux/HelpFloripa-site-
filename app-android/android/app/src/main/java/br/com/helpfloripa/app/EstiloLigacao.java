@@ -154,5 +154,7 @@ final class EstiloLigacao {
             p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(px(2)); p.setColor(ondas ? 0xB300ADEE : 0x40FFFFFF); k.drawCircle(x, y, r + px(1), p);
         }
     }
+    /** Arrastar o Encerrar da ligação minimizada: mais da metade do caminho desliga. */
+    static boolean desliga(float andou, float curso) { return curso > 0 && andou >= curso * .55f; }
     static String primeiro(String nome) { return Notificador.primeiro(nome); }
 }

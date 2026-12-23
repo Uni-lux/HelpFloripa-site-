@@ -29,7 +29,7 @@ import androidx.core.graphics.drawable.IconCompat;
 public class LigacaoServico extends Service {
     static final String CANAL = "hf_em_ligacao";
     static final int ID = 7310;
-    static final String ACAO_ENCERRAR = "hf.ligacao.ENCERRAR", ACAO_MIC = "hf.ligacao.MIC";
+    static final String ACAO_ENCERRAR = "hf.ligacao.ENCERRAR", ACAO_MIC = "hf.ligacao.MIC", ACAO_CAM = "hf.ligacao.CAM";
 
     /** Liga (ou atualiza) a notificação da ligação. Devolve false se o Android não deixou. */
     static boolean ligar(Context ctx, String nome, String foto, boolean video, long desde, String situacao) {
@@ -88,6 +88,13 @@ public class LigacaoServico extends Service {
         if (intent != null && ACAO_MIC.equals(intent.getAction())) { // botão da janelinha
             LigacaoNativa n = LigacaoNativa.atual();
             if (n != null && !n.terminou()) n.alternarMic(); else pararAqui(startId);
+            return START_NOT_STICKY;
+        }
+        if (intent != null && ACAO_CAM.equals(intent.getAction())) {
+            LigacaoNativa n = LigacaoNativa.atual();
+            if (n == null || n.terminou()) pararAqui(startId);
+            // Sem a permissão da câmera: volta para a tela da ligação, que pede.
+            else if (n.alternarCamera() == 1) try { startActivity(new Intent(this, EmLigacaoActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP)); } catch (Exception ignored) {}
             return START_NOT_STICKY;
         }
         if (intent == null) { pararAqui(startId); return START_NOT_STICKY; } // o Android recriou o serviço sem a ligação
