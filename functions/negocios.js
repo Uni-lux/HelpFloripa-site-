@@ -393,6 +393,17 @@ async function podeCriar(db, uid, programa) {
   if (u.get("verificado") !== true) throw erro("failed-precondition", "Para anunciar, a conta precisa ser verificada (selo azul).");
   if (b.exists && (b.get("ate") == null || ms(b.get("ate")) > Date.now())) throw erro("permission-denied", "Você não pode anunciar neste programa no momento.");
 }
+const ESCONDIDO = "Este perfil está escondido no momento e não pode ser editado.";
+// Grava só se nada mudou enquanto a função conferia: a equipe pode esconder o item bem nesse meio (sem isto, o conteúdo
+// voltaria para dentro do esqueleto, à vista de todos).
+async function gravarSe(db, ref, doc, existia, texto) {
+  await db.runTransaction(async (tx) => {
+    const s = await tx.get(ref);
+    if (s.get("guardado") === true) throw erro("failed-precondition", texto);
+    if (s.exists !== existia) throw erro("aborted", "Isto mudou em outro lugar. Recarregue a página e tente de novo.");
+    tx.set(ref, doc, { merge: true });
+  });
+}
 const tamanho = (d) => Buffer.byteLength(JSON.stringify(d), "utf8");
 function caber(d, texto) { if (tamanho(d) > LIMITE_DOC - 20000) throw erro("invalid-argument", texto); }
 
@@ -404,17 +415,22 @@ async function salvarNegocio(db, auth, d, parcial) {
   const ref = db.doc(`negocios/${uid}_${tipo}`);
   const atual = await ref.get();
   const velho = atual.exists ? atual.data() : null;
-  if (velho?.guardado === true) throw erro("failed-precondition", "Este perfil está escondido no momento e não pode ser editado.");
+  if (velho?.guardado === true) throw erro("failed-precondition", ESCONDIDO);
   if (velho && velho.donoId !== uid) throw erro("permission-denied", "Esse perfil não é seu.");
   if (parcial && !velho) throw erro("not-found", "Perfil não encontrado.");
-  if (!velho) await podeCriar(db, uid, tipo);
+  if (!velho) {
+    await podeCriar(db, uid, tipo);
+    // Escondido pela equipe e apagado depois: não nasce outro no lugar.
+    const g = await db.doc(`guardados/negocios_${ref.id}`).get();
+    if (g.exists && g.get("porEquipe") === true) throw erro("failed-precondition", "Este perfil foi escondido pela equipe do Help Floripa. Se achar que foi um engano, fale com a gente pelo Suporte.");
+  }
   const x = { uid, antigas: fotosAntigas(velho) };
   const campos = limparNegocio(parcial ? d.campos : d.dados, tipo, x, { parcial });
   if (parcial && !Object.keys(campos).length) return { id: ref.id };
   const doc = { ...campos, atualizadoEm: FieldValue.serverTimestamp() };
   if (!velho) Object.assign(doc, { donoId: uid, tipo, criadoEm: FieldValue.serverTimestamp() });
   caber({ ...(velho || {}), ...campos }, "Fotos demais para um perfil. Remova algumas fotos e tente de novo.");
-  await ref.set(doc, { merge: true });
+  await gravarSe(db, ref, doc, !!velho, ESCONDIDO);
   return { id: ref.id, criado: !velho };
 }
 
@@ -448,7 +464,7 @@ async function salvarAnuncio(db, auth, d, parcial) {
   const doc = { ...campos, atualizadoEm: FieldValue.serverTimestamp() };
   if (!velho) Object.assign(doc, { donoId: uid, tipo: "imovel", criadoEm: FieldValue.serverTimestamp() });
   caber({ ...(velho || {}), ...campos }, "Fotos pesadas demais. Remova uma foto e tente de novo.");
-  await ref.set(doc, { merge: true });
+  await gravarSe(db, ref, doc, !!velho, "Este anúncio está escondido no momento e não pode ser editado.");
   return { id: ref.id, criado: !velho };
 }
 

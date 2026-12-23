@@ -4536,16 +4536,23 @@ chat da equipe).
   mexe na data). Caixa: só responde quem pode ver a publicação/flash agora, sem bloqueio e que não é o autor; **50 respostas por dia** (número meu); a resposta guarda só o `uid` (nome e foto
   vêm do perfil público, `comPerfilDeQuemRespondeu`); `caixa_autoria` só nasce junto com a resposta anônima. Contadores novos `anu` e `cx` no `ritmo` (`comRitmoNovo`). O site antigo sem
   contador vale até 06/01/2027. Nos testes com `HF_ESTRITO=1`, o `setDoc` do testes-regras põe o contador sozinho. `t-flash-atividade` (lugar) já falhava antes.
-- **ONDE PARAMOS (23/12/2026, leia primeiro; substitui as notas de fim de chat de 19, 20 e 22/12):** PRs até o #369 mesclados. Deploy dos
-  #360, #362, #363, #367 e #368 CONFIRMADO por ele em 23/12 ("Deploy complete"). Aberto: o PR dos limites da Comunidade e do item 6 (Caixa de perguntas).
+- **Varredura das regras, item 7: item escondido pela equipe (23/12/2026, PR depois do #370, MUDA REGRAS e as funções negocios e moderacao — não publicadas; 9 partes, 1454
+  testes; sem app novo):** perfil de negócio escondido pela equipe não se apaga (o id é fixo, `uid_tipo`, e a pessoa criava outro no lugar); o guardado da equipe fica mesmo sem o
+  perfil e a função `negocios` recusa criar por cima. `gravarSe` (functions/negocios.js): grava em transação, senão uma edição no mesmo instante devolvia o conteúdo para dentro do
+  esqueleto. **Gravação nova do servidor num item que pode ser escondido = conferir `guardado` DENTRO da transação.** Publicação fora do ar não recebe comentário, estrela, salvar
+  nem republicar (`pubNoAr`); perfil de negócio fora do ar não abre conversa direta (vira solicitação). Suspensão renovada: o prazo antigo do guardado não vale. A suspensão agora
+  esconde também os anúncios da Comunidade; sanção tirada com a conta desativada pela pessoa passa os guardados para o motivo "conta" (ficavam presos). O dono continua podendo
+  apagar publicação, anúncio de imóvel e da Comunidade escondidos (decisão antiga).
+- **ONDE PARAMOS (23/12/2026, leia primeiro; substitui as notas de fim de chat de 19, 20 e 22/12):** PRs até o #370 mesclados. Deploy dos
+  #360, #362, #363, #367 e #368 CONFIRMADO por ele em 23/12 ("Deploy complete"). #369 e #370: ele respondeu "Pronto". Aberto: o PR do item 7.
   **1. Perguntar logo de cara:**
-  (a) O deploy dos itens 5 e 6 (Comunidade e Caixa de perguntas) terminou? Comando no topo do `_regras/LEIA-ME.md`.
+  (a) O deploy do item 7 (regras + funções negocios e moderacao) terminou? Comando no topo do `_regras/LEIA-ME.md`.
   (b) **Como foi o APK do #365 no celular?** (https://github.com/Uni-lux/HelpFloripa-site-/actions/runs/51225276172). O mais importante: as fotos chegam na publicação
   (3 fotos) e no flash (2)? Também: vídeo segurando o botão, "Só texto", desistir no meio, "Como chegar" numa vitrine.
   **2. Sem resultado de teste num celular de verdade** (se ele relatar problema, começar por aqui): ligações (alto-falante, toque, "ativo" depois de desligar, vídeo com o
   celular bloqueado e sem "Não perturbe": causa NÃO reproduzida, só hipóteses corrigidas no #363), galeria e câmera do app, "Compartilhar" de outros apps, gravação de
   áudio e localização com a tela apagada. As telas nativas rodam no Android virtual daqui; a página dentro do app não.
-  **3. Próximo trabalho, quando ele pedir:** itens 7 e 8 da `_regras/REGRAS-PENDENTES.md` (o próximo é o 7, Item escondido pela equipe; um item por PR) ou a etapa 2 do roteiro (1º ponto:
+  **3. Próximo trabalho, quando ele pedir:** item 8 da `_regras/REGRAS-PENDENTES.md` (Diário: data e nome da publicação; é o último) ou a etapa 2 do roteiro (1º ponto:
   Solicitações de mensagem, com duas contas). Itens nativos combinados: todos programados. Ideias não combinadas: links do site abrindo no app, digital/rosto, widget, iPhone.
   **4. Depende dele:** segredos do TURN (`TURN_LIGADO`; sem ele parte das ligações no 4G falha), App Check do app quando estiver na Play (`APP_CHECK_APP`), declarações no
   Play Console (ligação, microfone, câmera, localização e acesso a fotos e vídeos), confirmar os deploys de `entrar` e `emailConta`, DMARC para quarantine.

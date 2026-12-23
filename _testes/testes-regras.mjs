@@ -2249,6 +2249,63 @@ if (!SEM_DESAP) {
   await t("comunidade: o guardado não sai com o item ainda lá", () => assertFails(deleteDoc(doc(ctx("gd_dono"), "guardados", "comunidade_gdCm1"))));
   await t("comunidade: o dono apaga o item escondido (esqueleto + guardado)", async () => { const db = ctx("gd_dono"), b = writeBatch(db); b.delete(doc(db, "comunidade", "gdCm1")); b.delete(doc(db, "guardados", "comunidade_gdCm1")); await assertSucceeds(b.commit()); });
 
+  // Item escondido pela equipe (23/12/2026): não some para nascer de novo, e fora do ar ninguém interage.
+  {
+    const dono = ctx("gd_dono"), junto = (db, col, id) => { const b = writeBatch(db); b.delete(doc(db, col, id)); b.delete(doc(db, "guardados", `${col}_${id}`)); return b.commit(); };
+    await esconderSrv("negocios", "gd_dono_servicos", "donoId", negG, "moderacao");
+    await t("escondido: o dono não apaga o perfil que a equipe escondeu", () => assertFails(deleteDoc(doc(dono, "negocios", "gd_dono_servicos"))));
+    await t("escondido: nem o perfil junto com o guardado", () => assertFails(junto(dono, "negocios", "gd_dono_servicos")));
+    await semRegras((db) => deleteDoc(doc(db, "negocios", "gd_dono_servicos")));
+    await t("escondido: sem o perfil, o guardado da equipe continua (é ele que impede criar de novo)", () => assertFails(deleteDoc(doc(dono, "guardados", "negocios_gd_dono_servicos"))));
+    await semRegras(async (db) => { await deleteDoc(doc(db, "guardados", "negocios_gd_dono_servicos")); await setDoc(doc(db, "negocios", "gd_dono_servicos"), { ...negG, ocultoAte: SEM, ocultoPelaEquipe: true }); });
+    await t("escondido: o dono não apaga o perfil escondido do jeito antigo", () => assertFails(deleteDoc(doc(dono, "negocios", "gd_dono_servicos"))));
+    await semRegras((db) => setDoc(doc(db, "negocios", "gd_dono_servicos"), negG));
+    await esconderSrv("negocios", "gd_dono_servicos", "donoId", negG, "conta");
+    await t("escondido: o que a própria pessoa escondeu ela apaga (junto com o guardado)", () => assertSucceeds(junto(dono, "negocios", "gd_dono_servicos")));
+    await semRegras((db) => setDoc(doc(db, "negocios", "gd_dono_servicos"), negG));
+    await t("no ar: o dono apaga o próprio perfil", () => assertSucceeds(deleteDoc(doc(dono, "negocios", "gd_dono_servicos"))));
+
+    // Suspensão que acabou, mas foi renovada: o prazo antigo do guardado não vale.
+    await esconderSrv("diario", "gdPost1", "autorId", postG, "sancao", { ate: Timestamp.fromMillis(Date.now() - 1000) });
+    await semRegras((db) => setDoc(doc(db, "sancoes", "gd_dono"), { tipo: "suspensao", ate: futuro }));
+    await t("sanção: renovada, a pessoa não devolve pelo prazo antigo", () => assertFails(devolver("gd_dono", "diario", "gdPost1", postG)));
+    await semRegras((db) => deleteDoc(doc(db, "sancoes", "gd_dono")));
+    await t("sanção: sem nenhuma ativa, devolve", () => assertSucceeds(devolver("gd_dono", "diario", "gdPost1", postG)));
+
+    // Interações com a publicação: valem no ar e param quando ela sai do ar.
+    const o = ctx("gd_outro"), ids = { curtidas: "gdPost1_gd_outro", salvamentos: "gdPost1_gd_outro", republicacoes: "gdPost1_gd_outro", comentarios: "gdCom1", stories: "gdFl1" };
+    await semRegras((db) => setDoc(doc(db, "usuarios", "gd_outro"), { uid: "gd_outro", nome: "Outro", criadoEm: antigo, aceiteTermos: true }));
+    const base = { postId: "gdPost1", uid: "gd_outro", postAutorId: "gd_dono" };
+    const fazer = {
+      curtidas: () => setDoc(doc(o, "curtidas", ids.curtidas), { ...base, nota: 5, srv: true, criadoEm: serverTimestamp() }),
+      salvamentos: () => setDoc(doc(o, "salvamentos", ids.salvamentos), { ...base, criadoEm: serverTimestamp() }),
+      republicacoes: () => setDoc(doc(o, "republicacoes", ids.republicacoes), { ...base, nome: "Outro", criadoEm: serverTimestamp() }),
+      comentarios: async () => {
+        await semRegras((db) => setDoc(doc(db, "ritmo", "gd_outro"), { inicio: Timestamp.now(), msg: 0, pub: 0, com: 0, parc: 0 }));
+        const b = writeBatch(o);
+        b.set(doc(o, "ritmo", "gd_outro"), { com: increment(1), ultimaEm: serverTimestamp(), ultimoTipo: "com", ultimoItem: ids.comentarios, itemEm: serverTimestamp() }, { merge: true });
+        b.set(doc(o, "comentarios", ids.comentarios), { postId: "gdPost1", postAutorId: "gd_dono", autorId: "gd_outro", nome: "Outro", foto: "", texto: "oi", criadoEm: serverTimestamp() });
+        return b.commit();
+      },
+    };
+    for (const c of Object.keys(fazer)) await t(`no ar: ${c} funciona`, () => assertSucceeds(fazer[c]()));
+    await semRegras(async (db) => { for (const c of Object.keys(fazer)) await deleteDoc(doc(db, c, ids[c])); });
+    await esconderSrv("diario", "gdPost1", "autorId", postG, "moderacao");
+    for (const c of Object.keys(fazer)) await t(`escondido: ${c} é recusado`, () => assertFails(fazer[c]()));
+    await semRegras(async (db) => { await setDoc(doc(db, "diario", "gdPost1"), postG); await deleteDoc(doc(db, "guardados", "diario_gdPost1")); });
+
+    // Conversa: o perfil fora do ar não abre a porta dos negócios (cai na escolha do perfil pessoal: solicitação).
+    const conv = ["gd_dono", "gd_outro"].sort().join("_");
+    const abrir = (mais = {}) => setDoc(doc(o, "conversas", conv), { ...mais, participantes: ["gd_dono", "gd_outro"].sort(), criadoEm: serverTimestamp(), atualizadoEm: serverTimestamp(), ultimaMensagem: "", contexto: { tipo: "servicos", titulo: "Oficina" } });
+    await semRegras((db) => setDoc(doc(db, "negocios", "gd_dono_servicos"), negG));
+    await t("conversa: perfil no ar, a mensagem do negócio chega direto", () => assertSucceeds(abrir()));
+    await semRegras((db) => deleteDoc(doc(db, "conversas", conv)));
+    await esconderSrv("negocios", "gd_dono_servicos", "donoId", negG, "moderacao");
+    await t("conversa: perfil fora do ar não fura as solicitações", () => assertFails(abrir()));
+    await t("conversa: perfil fora do ar, a solicitação continua chegando", () => assertSucceeds(abrir({ pedido: { de: "gd_outro", status: "pendente", em: serverTimestamp() } })));
+    await semRegras(async (db) => { await deleteDoc(doc(db, "negocios", "gd_dono_servicos")); await deleteDoc(doc(db, "guardados", "negocios_gd_dono_servicos")); });
+  }
+
   // Agendadas: só o autor lê; na hora, o autor publica no Diário com o mesmo id e apaga a agendada.
   const quando = Timestamp.fromMillis(Date.now() + 3 * 3600e3);
   const pAg = { autorId: "ag_eu", nome: "Ag", fotoPerfil: "", texto: "Sai amanhã", mediaUrl: "", mediaTipo: "" };

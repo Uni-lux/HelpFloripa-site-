@@ -102,10 +102,21 @@ async function devolverDe(db, uid, motivos) {
   for (const g of s.docs) if (motivos.includes(g.get("motivo"))) { await devolver(db, g.get("colecao"), g.get("docId")); n++; }
   return n;
 }
+// A sanção saiu, mas a própria pessoa tinha desativado a conta: o que estava escondido passa a ser "da conta" e volta
+// quando ela reativar (antes ficava preso à sanção que não existe mais).
+async function passarParaConta(db, uid, ate) {
+  const s = await db.collection("guardados").where("dono", "==", uid).where("motivo", "==", "sancao").get();
+  for (const g of s.docs) await db.runTransaction(async (tx) => {
+    const ref = db.doc(`${g.get("colecao")}/${g.get("docId")}`), item = await tx.get(ref);
+    tx.update(g.ref, { motivo: "conta", porEquipe: false, ate: ate ? Timestamp.fromMillis(ate) : null });
+    if (item.exists) tx.update(ref, { ocultoPelaEquipe: false });
+  }).catch((e) => console.warn("moderacao: guardado não passou para a conta", g.id, e?.message || e));
+}
 async function conteudoDe(db, uid) {
-  const [neg, an, posts] = await Promise.all([
-    db.collection("negocios").where("donoId", "==", uid).get(), db.collection("anuncios").where("donoId", "==", uid).get(), db.collection("diario").where("autorId", "==", uid).get()]);
-  return [["negocios", neg], ["anuncios", an], ["diario", posts]].flatMap(([col, x]) => x.docs.map((d) => [col, d.id]));
+  const [neg, an, posts, com] = await Promise.all([
+    db.collection("negocios").where("donoId", "==", uid).get(), db.collection("anuncios").where("donoId", "==", uid).get(), db.collection("diario").where("autorId", "==", uid).get(),
+    db.collection("comunidade").where("donoId", "==", uid).get()]);
+  return [["negocios", neg], ["anuncios", an], ["diario", posts], ["comunidade", com]].flatMap(([col, x]) => x.docs.map((d) => [col, d.id]));
 }
 
 // ---------- sanções ----------
@@ -152,7 +163,7 @@ async function tirarSancao(db, eu, d) {
   if (!u.desativacao && !u.exclusao) { // se a própria pessoa desativou, continua escondido
     await devolverDe(db, d.uid, ["sancao"]);
     await db.doc(`perfis_publicos/${d.uid}`).update({ desativadaAte: null }).catch(() => {});
-  }
+  } else await passarParaConta(db, d.uid, u.exclusao ? null : ms(u.desativacao?.ate) || null);
   return { ok: true };
 }
 
