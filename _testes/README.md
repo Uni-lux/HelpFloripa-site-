@@ -153,6 +153,7 @@ Capturas de tela, Excel baixados e logs ficam em `saida/` (fora do git).
 | `corretor-paginas.mjs` | Falsos alarmes do corretor nas 960 frases certas das páginas do site (automáticas e sugestões); `VER=1`, `MAX_AUTO`, `MAX_SUG`. |
 | `t-corretor-tela.mjs` | Corretor na tela: "Corrigir e formatar" do Diário com o dicionário (sugestões desligadas, não encontradas, + dicionário) e o "Corrigir · N" do Mensagens. |
 | `t-notas.mjs` | Notas: modelo, tarefas no cartão e no modo Ver, prazo sugerido pelo texto, corretor, Enter continua a lista, pastas, fixar, busca, conta (outro aparelho), lixeira com Desfazer. |
+| `t-ligacao-limite.mjs` | Limite de ligações sem resposta (conta, servidor e aviso na tela) e a limpeza dos dados da conexão no fim. Precisa de `FUNCOES=1`. |
 | `t-ligacao-arrastar.mjs` | Arrastar para atender/recusar com toque real (CDP), "remover animações" ligado e o dedo começando fora da bola. |
 | `t-flash-lote.mjs` | Flash: mencionar várias pessoas de uma vez (na lista, sem @ na foto), oculta com olho cortado, @ escrito sublinhado, até 10 negócios (na tela / na lista / oculto) gravados em `toques`, aviso ao dono do negócio, ocultos só para quem criou, limite de 5 hashtags e Público padrão sem números de alcance. |
 | `t-solicitacoes.mjs` | Solicitações de mensagem (desconhecido vira solicitação, aceitar/recusar, "Só quem eu sigo"), Quem pode mandar mensagem (pessoal e negócios), aba Negócios só para quem tem, Chamadas sem "Nova chamada" no topo, filtros alinhados e atalhos dos negócios no perfil. |

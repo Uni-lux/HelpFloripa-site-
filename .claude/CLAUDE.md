@@ -4515,18 +4515,23 @@ chat da equipe).
   Publicação não terminada = o "+" vai direto ao formulário. Câmera com temporizador 3/10 s; no Flash fotografa em 9:16. **O editor do Flash (figurinhas, texto,
   filtros) e o formulário de publicar continuam os do site, de propósito:** refazer em Java daria dois modelos. Com o app, a câmera de dentro do criador também
   é a nativa (os filtros entram depois da foto). Testes `t-como-chegar`, `t-criar-nativo`, `CriarTest.java` e, num Android, `CriarNoAparelhoTest.java`.
-- **ONDE PARAMOS (23/12/2026, leia primeiro; substitui as notas de fim de chat de 19, 20 e 22/12):** PRs até o #365 mesclados e o site no ar com ele. Nenhum
-  pedido dele em aberto.
+- **Varredura das regras, item 4: Ligações (23/12/2026, PR depois do #366, MUDA REGRAS — não publicadas; 9 partes, 1368 testes; deploy de `ligacao`, `pushChamada`,
+  `pushChamadaPerdida` e `apagarConta`; sem app novo):** só liga quem tem e-mail confirmado e não está suspenso; pelo chat da equipe, só quem ainda é da equipe. **Limite de
+  ligações SEM RESPOSTA** (`functions/limite-ligacoes.js`, documento `servidor_ligacoes/{quemLiga}`: 12 para a mesma pessoa em 15 min, 40 no total em 1 h; atendida zera): o
+  servidor conta, a regra `podeLigarAgora` recusa e o site diz quanto falta (`motivoRecusa`); passou por app modificado = o servidor grava "perdida" sem tocar nem avisar.
+  Números escolhidos por mim. Quem ligou não grava recusada/ocupada, quem recebe não grava cancelada; atender só até 3 min; oferta/resposta com o tipo certo. No fim da ligação o
+  servidor apaga oferta, resposta e `candidatos` (tinham o IP dos dois): **não ler esses campos numa chamada terminada**. Ligações de antes de publicar continuam com eles. No app nativo a recusa
+  aparece como "Não foi possível ligar agora". Testes: vários seguidos ligando de Bruno para Ana batem no limite; rodar o seed entre eles. `t-ligacao-limite.mjs`.
+- **ONDE PARAMOS (23/12/2026, leia primeiro; substitui as notas de fim de chat de 19, 20 e 22/12):** PRs até o #366 mesclados. Deploy dos
+  #360, #362 e #363 CONFIRMADO por ele em 23/12 ("Deploy complete"). Aberto: o PR do item 4 (Ligações, nota acima): mesclar e publicar.
   **1. Perguntar logo de cara:**
-  (a) **O deploy dos PRs #360, #362 e #363 terminou todo?** Olhando de fora em 23/12, `arquivos` e `pushReacao` existem no servidor; a versão das outras seis
-  (`help`, `horaCerta`, `conferirArquivoEnviado`, `suporte`, `planos`, `notifAcao`) e as **regras** (9 partes, 1345 testes) não dá para conferir daqui. O comando único
-  está no topo do `_regras/LEIA-ME.md`. **Prazo: `horaCerta` nova no ar antes de 06/01/2027** (fim do contador antigo, item 3 da varredura das regras).
+  (a) O deploy do item 4 (Ligações) terminou? Comando no topo do `_regras/LEIA-ME.md`.
   (b) **Como foi o APK do #365 no celular?** (https://github.com/Uni-lux/HelpFloripa-site-/actions/runs/51225276172). O mais importante: as fotos chegam na publicação
   (3 fotos) e no flash (2)? Também: vídeo segurando o botão, "Só texto", desistir no meio, "Como chegar" numa vitrine.
   **2. Sem resultado de teste num celular de verdade** (se ele relatar problema, começar por aqui): ligações (alto-falante, toque, "ativo" depois de desligar, vídeo com o
   celular bloqueado e sem "Não perturbe": causa NÃO reproduzida, só hipóteses corrigidas no #363), galeria e câmera do app, "Compartilhar" de outros apps, gravação de
   áudio e localização com a tela apagada. As telas nativas rodam no Android virtual daqui; a página dentro do app não.
-  **3. Próximo trabalho, quando ele pedir:** itens 4 a 9 da `_regras/REGRAS-PENDENTES.md` (o próximo é o 4, Ligações; um item por PR) ou a etapa 2 do roteiro (1º ponto:
+  **3. Próximo trabalho, quando ele pedir:** itens 5 a 9 da `_regras/REGRAS-PENDENTES.md` (o próximo é o 5, Comunidade; um item por PR) ou a etapa 2 do roteiro (1º ponto:
   Solicitações de mensagem, com duas contas). Itens nativos combinados: todos programados. Ideias não combinadas: links do site abrindo no app, digital/rosto, widget, iPhone.
   **4. Depende dele:** segredos do TURN (`TURN_LIGADO`; sem ele parte das ligações no 4G falha), App Check do app quando estiver na Play (`APP_CHECK_APP`), declarações no
   Play Console (ligação, microfone, câmera, localização e acesso a fotos e vídeos), confirmar os deploys de `entrar` e `emailConta`, DMARC para quarantine.
