@@ -14,6 +14,7 @@ import { docRapido, docsRapido } from "./rapido.js?v=1";
 import { ligarDeslizarFlash, camadaAberta } from "./deslizar-flash.js?v=15";
 import { ligarPuxar } from "./puxar-atualizar.js?v=14";
 import { ligarQuadro, casca } from "./quadro-rede.js?v=4";
+import { nativaLigada, podeTestarNativa, ligarNativa } from "./msgs-nativa.js?v=1";
 import { textoDoFlash, guardarParaAbrir } from "./flash-direto.js?v=1";
 ligarQuadro(); // dentro da rede (rede.html): os itens da barra trocam de aba sem recarregar
 ligarDeslizarFlash(); // deslizar para o lado na lista de conversas troca de aba da barra de baixo
@@ -1714,6 +1715,7 @@ function renderizarListaLeve() {
 const LINHAS_POR_VEZ = 60;
 let linhasAMostra = LINHAS_POR_VEZ, qualLista = "", fimDaLista = null;
 function renderizarLista() {
+  avisarNativa();
   if (modo === "chamadas") { pintarModos(); return; }
   const lista = $("listaConversas");
   const termo = semAcento($("buscaConversas").value.trim().replace(/^@/, ""));
@@ -2268,6 +2270,8 @@ function fecharConversa({ historico = true } = {}) {
   $("chatPane").hidden = true;
   $("chatVazio").hidden = false;
   renderizarLista();
+  // Conversa aberta por uma notificação (página sozinha): com a lista do app ligada, a lista é a da rede.
+  if (window.top === window && nativaLigada()) { location.replace("rede.html?aba=mensagens"); return; }
   if (historico) history.pushState({}, "", "mensagens.html");
 }
 
@@ -6223,6 +6227,7 @@ $("cfgIrPix").addEventListener("click", () => abrirConfigPagamento());
 let resumoPush = "", resumoAtend = "";
 // Só o estado de agora, curto e à direita. O que se explica pelo nome não leva texto (pedido dele, 23/12/2026).
 function pintarResumosConfig() {
+  $("cfgNativaLinha").hidden = !podeTestarNativa(eu?.uid); $("cfgNativa").checked = nativaLigada();
   const por = (id, t) => { $(id).textContent = t || ""; };
   por("resNotif", resumoPush);
   por("resApar", { claro: "Claro", escuro: "Escuro" }[config.tema] || "Automático");
@@ -6881,7 +6886,44 @@ function fecharMinhasNotas({ historico = true } = {}) {
 }
 $("btnFecharNotas").addEventListener("click", () => fecharMinhasNotas());
 // a página das notas grava no aparelho: a prévia da lista acompanha
-addEventListener("storage", (e) => { if (e.key === `hf-notas-${eu?.uid}`) { const it = $("convNotas"); if (it) it.replaceWith(itemNotas()); } });
+addEventListener("storage", (e) => { if (e.key === `hf-notas-${eu?.uid}`) { avisarNativa(); const it = $("convNotas"); if (it) it.replaceWith(itemNotas()); } });
+
+// ======================================================
+// Lista desenhada pelo app do Android (msgs-nativa.js / MsgLista.java, 23/12/2026)
+// ======================================================
+function avisarNativa() { try { casca()?.msgMudou?.(); } catch {} }
+// A lista está à mostra, sem conversa, painel nem janela por cima? Só aí a do app aparece.
+window.__hfMsgLivre = () => !!eu && !ativa && !recebido && !document.querySelector(".painel.aberto") && !minhasNotasAbertas() && !camadaAberta() && $("menuMsg").hidden;
+window.__hfMsgBarra = () => window.__hfMostrarTopoLista?.(true);
+// O que só esta página sabe, para a lista do app mostrar igual.
+window.__hfEstadoNativa = () => {
+  if (!eu) return null;
+  const novos = itensSuporte.filter((i) => i.naoLida), n = resumoNotas(), ras = {}, etq = {};
+  for (const [id, t] of Object.entries(rascunhos())) ras[id] = String(t).replace(/\s+/g, " ").trim().slice(0, 120);
+  for (const [u, x] of notasClientes) if (x?.etiquetas?.length) etq[u] = x.etiquetas.slice(0, 3).map(String);
+  return {
+    temNegocio: temNegocio === true, digitando: config.mostrarDigitando !== false, atalhoNotas: config.atalhoNotas !== false,
+    rascunhos: ras, etiquetas: etq, previasOcultas: previasOcultas(),
+    notas: { linha: n.linha.slice(0, 120), em: n.ult?.em || 0, tarefas: n.tarefas, atrasadas: n.atrasadas },
+    suporte: { n: novos.length, texto: novos.length ? `${TEXTO_EQUIPE(novos[0])}: ${novos[0].tipo === "aviso" ? novos[0].titulo : novos[0].detalhe}`.replace(/^./, (c) => c.toUpperCase()).slice(0, 120) : "" }
+  };
+};
+// Toques na lista do app que abrem algo daqui.
+window.__hfDaNativa = (o) => {
+  if (!eu) return;
+  if (o.acao === "conversa") abrirConversa(o.conversa);
+  else if (o.acao === "ligar") ligarPara(o.conversa, o.modo);
+  else if (o.acao === "nova") abrirPainel("painelNova");
+  else if (o.acao === "config") abrirPainel("painelConfig");
+  else if (o.acao === "suporte") $("btnSuporte").click();
+  else if (o.acao === "notas") abrirMinhasNotas();
+  else if (o.acao === "tirarNotas") { config.atalhoNotas = false; salvarConfig(); renderizarLista(); }
+};
+addEventListener("hf:aba-de-novo", () => { try { casca()?.msgTopo?.(); } catch {} });
+$("cfgNativa").addEventListener("change", (e) => {
+  ligarNativa(e.target.checked); try { casca()?.msgConferir?.(); } catch {}
+  toast(e.target.checked ? "Ligada. Volte para a lista para ver." : "Desligada: a lista de antes está de volta.");
+});
 
 // ======================================================
 // Ajuda e suporte sem sair das mensagens
@@ -6899,7 +6941,7 @@ $("btnSuporte").addEventListener("click", () => abrirSuporte(itensSuporte.find((
 // numa faixa no topo da lista (conta oficial, com selo) e no número do botão de suporte.
 let itensSuporte = [];
 function pintarFaixaSuporte(itens) {
-  itensSuporte = itens;
+  itensSuporte = itens; avisarNativa();
   const novos = itens.filter((i) => i.naoLida);
   const b = $("badgeSuporte");
   b.hidden = !novos.length; b.textContent = novos.length > 9 ? "9+" : String(novos.length);
@@ -7150,6 +7192,7 @@ document.querySelectorAll("[data-ir-filtro]").forEach((b) => b.addEventListener(
     // Vindo da aba Chamadas a lista de conversas não é desenhada: volta antes para a aba de conversas.
     if (modo === "chamadas") { let m = "pessoal"; try { if (localStorage.getItem("hf-chat-modo") === "negocios" && temNegocio !== false) m = "negocios"; } catch {} trocarModo(m); }
     pill?.click();
+    try { casca()?.msgFiltrar?.(f); } catch {}
   });
 }));
 

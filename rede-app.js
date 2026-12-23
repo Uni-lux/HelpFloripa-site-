@@ -12,6 +12,7 @@
 import { guardarSaida } from "./confirmar.js?v=21";
 import { criarMini } from "./chamada-mini.js?v=4";
 import { ligarSemInternet } from "./sem-internet.js?v=9";
+import { ligarMsgsNativa } from "./msgs-nativa.js?v=1";
 import "./app-barras.js?v=1"; // app do Android: barras do celular no tema do site (14/12/2026)
 // App do Android (Play Store): tocar numa notificação abre a página dela. A casca é a janela de cima, então ouve aqui.
 ligarSemInternet(); // a rede (casca de cima) mostra "Sem internet" e "Nova versão" (16/12/2026)
@@ -105,6 +106,7 @@ function carregou(id) {
     w.addEventListener("keydown", () => dispatchEvent(new Event("keydown")), { capture: true });
   } catch {}
   visivel(id, QUADRO_DE[atual] === id);
+  if (id === "mensagens") { msgs?.preparar(); msgs?.conferir(); setTimeout(() => msgs?.preparar(), 2500); }
   // As outras abas só começam a carregar depois que a 1ª mostrou conteúdo (o Diário avisa por conteudoPronto) ou 10 s:
   // antes elas baixavam junto e a internet do celular era dividida entre as 4.
   if (!S.pronto) { S.pronto = true; Promise.race([conteudo, new Promise((ok) => setTimeout(ok, id === "feed" ? 10000 : 1500))]).then(() => setTimeout(carregarOutros, 1200)); }
@@ -150,6 +152,7 @@ function ir(k, { historico = true } = {}) {
   atual = k;
   try { if (f.dataset.carregou) document.title = f.contentWindow.document.title || "Help Floripa"; } catch {}
   if (historico) marcarHistorico(k);
+  msgs?.conferir();
 }
 
 // ---------- quadro por cima das abas ----------
@@ -164,6 +167,7 @@ function porCima(w, sim) {
   if (n) cimas.set(id, n); else cimas.delete(id);
   quadros[id].classList.toggle("por-cima", n > 0);
   visivel(id, n > 0 || QUADRO_DE[atual] === id);
+  msgs?.conferir();
 }
 
 // ---------- flash aberto de dentro do Mensagens (como o Instagram) ----------
@@ -324,6 +328,7 @@ function pintarDeslize(a, p) {
   if (t1) { const o = lim(t0 ? (p - 0.45) / 0.4 : p); for (const f of t1.children) f.style.opacity = o; }
   de.style.transform = `translate3d(${s * p * w}px,0,0)`;
   para.style.transform = `translate3d(${-s * (1 - p) * w}px,0,0)`;
+  if (de === quadros.mensagens) msgs?.lado(s * p); else if (para === quadros.mensagens) msgs?.lado(-s * (1 - p));
 }
 function comecar(k, lado) {
   const alvo = vizinho(k, lado);
@@ -376,13 +381,26 @@ function terminar(vai, v = 0) {
     for (const b of [bDe, bPara, a.tDe, a.tPara]) if (b) b.style.visibility = "";
     copia?.remove();
     for (const t of a.topos) t?.remove();
+    msgs?.lado(null);
   };
   requestAnimationFrame(passo);
 }
 
-// Mensagens: UM modelo só (22/12/2026, pedido do dono). Houve uma 2ª lista de conversas desenhada pelo app (ConversasActivity):
-// o toque na aba abria uma tela e o gesto mostrava outra. Ficou a do site, que já está carregada na rede e tem Notas,
-// Chamadas, Configurações e a barra de baixo.
+// Mensagens no app do Android: a lista desenhada pelo app fica por cima do quadro do Mensagens (msgs-nativa.js). Um modelo só em
+// todo caminho; em 22/12/2026 houve uma lista nativa em outra tela, e o toque mostrava uma e o gesto a outra: não voltar a isso.
+const msgs = ligarMsgsNativa({
+  quadro: () => quadros.mensagens,
+  naAba: () => atual === "mensagens",
+  livre: () => !cimas.size && !document.querySelector(".hfm, .hf-flash-espera"),
+  escuro: () => escuroAgora(),
+  comecar: (lado) => (atual === "mensagens" ? comecar("mensagens", lado) : false),
+  mover, terminar,
+});
+S.msgMudou = () => msgs.mudou();
+S.msgFiltrar = (f) => msgs.filtrar(f);
+S.msgTopo = () => msgs.topo();
+S.msgConferir = () => { msgs.preparar(); msgs.conferir(); };
+
 // No app: deixa o Firebase do celular pronto um pouco depois de a rede abrir (as ligações nativas usam).
 if (window.Capacitor?.isNativePlatform?.()) conteudo.then(() => setTimeout(() => {
   for (const q of Object.values(quadros)) {

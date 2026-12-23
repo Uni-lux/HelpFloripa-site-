@@ -1,18 +1,18 @@
 # Regras do Firestore — publicação
 
-> **Para publicar (23/12/2026, o aviso da mensagem chega na hora).** Duas funções, sem regra (PR #377, já mesclado):
+> **Publicado em 23/12/2026, segundo o dono (era: para publicar, o aviso da mensagem chega na hora).** Duas funções, sem regra (PR #377, já mesclado):
 > 1. `cd ~/hf && git fetch origin && git reset --hard origin/main && cd functions && npm install && cd ..`
 > 2. `FUNCTIONS_DISCOVERY_TIMEOUT=120 npx firebase-tools@latest deploy --only functions:ligacao,functions:conferirMensagem --project helpfloripa-61e0d`
 
-> **Para publicar (23/12/2026, chamadas novas: a 1ª ligação toca mais rápido).** Uma função, sem regra. Depois de mesclar o PR das chamadas:
+> **Publicado em 23/12/2026, segundo o dono (era: para publicar, chamadas novas: a 1ª ligação toca mais rápido).** Uma função, sem regra. Depois de mesclar o PR das chamadas:
 > 1. `cd ~/hf && git fetch origin && git reset --hard origin/main && cd functions && npm install && cd ..`
 > 2. `FUNCTIONS_DISCOVERY_TIMEOUT=120 npx firebase-tools@latest deploy --only functions:ligacao --project helpfloripa-61e0d`
 
-> **Para publicar (23/12/2026, vídeo do chat até 200 MB).** Só as regras do Storage, depois de mesclar o PR da câmera:
+> **Publicado em 23/12/2026, segundo o dono (era: para publicar, vídeo do chat até 200 MB).** Só as regras do Storage, depois de mesclar o PR da câmera:
 > 1. `cd ~/hf && git fetch origin && git reset --hard origin/main`
 > 2. `npx firebase-tools@latest deploy --only storage --project helpfloripa-61e0d`
 
-> **Para publicar (23/12/2026, varredura das regras, item 8: Diário, o último; 9 partes, 1474 testes).** Regras + 5 funções, sem índice e sem app
+> **Publicado em 23/12/2026, segundo o dono (era: para publicar, varredura das regras, item 8: Diário, o último; 9 partes, 1474 testes).** Regras + 5 funções, sem índice e sem app
 > novo. **Só depois de mesclar o PR** (o site novo manda o nome do perfil público). No Cloud Shell:
 > 1. `cd ~/hf && git fetch origin && git reset --hard origin/main && cd functions && npm install && cd ..`
 > 2. `FUNCTIONS_DISCOVERY_TIMEOUT=120 npx firebase-tools@latest deploy --only functions:horaCerta,functions:perfil,functions:planos,functions:roubos,functions:suporte,firestore:rules --project helpfloripa-61e0d`

@@ -77,6 +77,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(LocalVivoPlugin.class);
         registerPlugin(RecebidoPlugin.class);
         registerPlugin(CriarPlugin.class);
+        registerPlugin(MensagensPlugin.class);
         // Abertura do sistema só com o fundo preto/branco (styles.xml); depois entra a nossa (Abertura.java).
         SplashScreen abertSistema = SplashScreen.installSplashScreen(this);
         // Abertura animada só para quem NÃO está entrado (vai para o login/cadastro) e nunca ao vir de uma notificação
@@ -163,6 +164,11 @@ public class MainActivity extends BridgeActivity {
     /** Para o site: a janelinha está ligada nas configurações (senão mostra o atalho para ligar). */
     static boolean pipPermitida() { MainActivity a = viva != null ? viva.get() : null; return a == null || JanelaPip.permitida(a); }
     static void abrirAjustePip() { MainActivity a = viva != null ? viva.get() : null; if (a != null) a.runOnUiThread(() -> JanelaPip.abrirAjuste(a)); }
+
+    @Override
+    public void onStart() { super.onStart(); MensagensPlugin.frente(true); }
+    @Override
+    public void onStop() { super.onStop(); MensagensPlugin.frente(false); }
 
     @Override
     public void onPause() { super.onPause(); naFrente = false; JanelaNoApp.conferir(); }
@@ -260,6 +266,7 @@ public class MainActivity extends BridgeActivity {
             @Override
             public void handleOnBackPressed() {
                 if (sairTelaCheia()) return;
+                if (MensagensPlugin.voltar()) return;
                 WebView w = getBridge() != null ? getBridge().getWebView() : null;
                 if (w != null && w.canGoBack()) w.goBack();
                 else moveTaskToBack(true);
@@ -315,6 +322,12 @@ public class MainActivity extends BridgeActivity {
             }
         });
         getBridge().setWebViewClient(new BridgeWebViewClient(getBridge()) {
+            @Override
+            public void onPageStarted(WebView view, String url, android.graphics.Bitmap icone) {
+                super.onPageStarted(view, url, icone);
+                MensagensPlugin.paginaNova();
+            }
+
             @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
@@ -434,6 +447,10 @@ public class MainActivity extends BridgeActivity {
         public void camera(boolean frente, int maxMb) {
             if (escolha != null) escolha.camera(frente, maxMb);
         }
+
+        /** Deslize entre as abas: posição da tela de Mensagens do app, em larguras (-1 … 1). */
+        @JavascriptInterface
+        public void msgLado(double f) { MensagensPlugin.lado((float) f); }
 
         @JavascriptInterface
         public String versao() {

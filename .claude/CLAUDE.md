@@ -4597,14 +4597,19 @@ chat da equipe).
   Perfil e nas Configurações; no Mensagens tudo abre num painel daqui (`abrirConta("editar"|"endereco"|"avisos"|"")`, iframe `#quadroConta`). Teste `t-conta-mensagens.mjs` (pagina | mensagens | rede).
   **Padrão das listas de configuração (pedido dele, 23/12/2026, com print riscado): "detalhe fica dentro da opção, informações compactadas".** Linha = nome curto + estado à direita (`.val`), SEM
   explicação embaixo; a explicação vai ao abrir (`data-nota` em `data-escolha`/`data-chave`, `abrirOpcoes(titulo, ops, nota)`) ou na Ajuda. Vale também para as telas nativas (etapas 3 e 4).
-  **Próximas:** 3) aba Mensagens nativa (lista e conversa); 4) aba Perfil e Configurações nativas.
-- **ONDE PARAMOS (23/12/2026, leia primeiro; substitui as notas de fim de chat de 19, 20 e 22/12):** PRs até o #377 mesclados. Deploy dos
-  #360, #362, #363, #367 e #368 CONFIRMADO por ele em 23/12 ("Deploy complete"). #369, #370 e #371 (item 7): ele respondeu "Pronto". Aberto: o PR do item 8.
+  **Etapa 3, parte 1 (23/12/2026): a LISTA nativa** (conversas, Negócios, Chamadas, seleção), DENTRO da MainActivity e por cima da página, acima da barra de baixo, que continua a da página:
+  toque, gesto e voltar mostram a mesma (era o defeito da de 22/12). `MensagensPlugin` (ponte), `MsgLista` (tela), `MsgDados` (Firestore do app), `MsgTextos` (contas, testadas), `MsgVisual`,
+  `MsgGaveta`, `IconesMsg` (GERADO do mensagens.html: `scripts/arte/gerar-icones-app.py`). Página: `msgs-nativa.js` (na casca) decide quando aparece; o quadro responde `__hfMsgLivre`, `__hfEstadoNativa`
+  (rascunhos, Notas, suporte, etiquetas) e `__hfDaNativa`. **`MSGS_NATIVA = "teste"`** (msgs-nativa.js): só a equipe, com a chave em Configurações do Mensagens → Escrita e atalhos; `true` = todos. Só virar `true`
+  com a conversa pronta. Janela nova no quadro do Mensagens que não esteja em CAMADAS (deslizar-flash.js) ficaria atrás da lista. **Mudou a lista do site, mudar a do app.** Testes: `t-msgs-nativa.mjs` e, no Android
+  virtual com o emulador do Firebase, `MensagensNoAparelhoTest` (`dados-msgs.mjs` depois do seed).
+  **Próximas:** 3, parte 2) a conversa nativa (texto, foto, áudio, reações, responder, cartões); 4) aba Perfil e Configurações nativas.
+- **ONDE PARAMOS (23/12/2026, leia primeiro; substitui as notas de fim de chat de 19, 20 e 22/12):** PRs até o #379 mesclados. Deploys dos PRs
+  #360 a #377 (regras, Storage e funções): ele disse "Deu certo" em 23/12; nada pendente de publicar.
   **1. Perguntar logo de cara:**
-  (000) Etapa 1 do nativo: publicou `ligacao` e `conferirMensagem`? No celular (APK do #377), a foto da pessoa aparece na notificação? As mensagens chegam mais rápido?
+  (000) No celular (APK do #377), a foto da pessoa aparece na notificação? As mensagens chegam mais rápido? Arquivar dentro da conversa ficou certo?
   (00) Chamadas: o dono testou o #375 em 23/12 e "tudo passou". Falta ele testar o PR seguinte (botões na janelinha, arrastar para desligar, Ligar de volta direto).
-  (0) PR #373 (câmera, mesclado; foto até 100 MB aprovada): publicou o `storage`? No celular: foto e vídeo com filtro, vídeo com som, e a câmera de frente ficaram bons?
-  (a) O deploy do item 8 (regras + 5 funções) terminou? Comando no topo do `_regras/LEIA-ME.md`.
+  (0) PR #373 (câmera). No celular: foto e vídeo com filtro, vídeo com som, e a câmera de frente ficaram bons?
   (b) **Como foi o APK do #365 no celular?** (https://github.com/Uni-lux/HelpFloripa-site-/actions/runs/51225276172). O mais importante: as fotos chegam na publicação
   (3 fotos) e no flash (2)? Também: vídeo segurando o botão, "Só texto", desistir no meio, "Como chegar" numa vitrine.
   **2. Sem resultado de teste num celular de verdade** (se ele relatar problema, começar por aqui): ligações (alto-falante, toque, "ativo" depois de desligar, vídeo com o

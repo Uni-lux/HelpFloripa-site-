@@ -91,7 +91,7 @@ public class HFNotifPlugin extends Plugin {
         if (!logado && sp.getBoolean("logado", false)) Recebido.limpar(getContext(), 0);
         sp.edit().putBoolean("logado", logado).putString("uid", logado && uid != null ? uid : "").apply();
         if (!logado) Notificador.esquecerTudo(getContext());
-        Notificador.esquecerListaAntiga(getContext());
+        if (!logado) MensagensPlugin.sair(getContext());
         call.resolve();
     }
     /** O aviso é para quem está entrado agora neste celular? (sem saber = mostra, como antes) */

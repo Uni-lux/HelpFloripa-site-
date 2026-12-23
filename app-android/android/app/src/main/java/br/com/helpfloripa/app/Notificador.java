@@ -315,15 +315,6 @@ public final class Notificador {
         if (fs != null) for (java.io.File f : fs) { try { f.delete(); } catch (Exception ignored) {} }
     }
 
-    /** O que a versão com a lista de conversas nativa (tirada em 22/12/2026) deixou no celular: fotos e escolhas. */
-    static void esquecerListaAntiga(Context ctx) {
-        try {
-            ctx.getSharedPreferences("hf_lista_conversas", Context.MODE_PRIVATE).edit().clear().apply();
-            java.io.File[] fs = new java.io.File(ctx.getCacheDir(), "fotos-lista").listFiles();
-            if (fs != null) for (java.io.File f : fs) f.delete();
-        } catch (Exception ignored) {}
-    }
-
     /** Configurações do Mensagens → "Mostrar o texto na notificação" (deste celular). Desligado = "Nova mensagem". */
     static void mostrarTexto(Context ctx, boolean sim) {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("mostrar_texto", sim).apply();
