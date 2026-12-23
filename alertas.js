@@ -7,6 +7,7 @@
 // Perdidos (18/11/2026): a aba "pets" tem Pets | Pessoas (?quem=pessoas); desaparecidos/{id} com boletim e conferência.
 // Parâmetros: ?aba=sos|pets|roubos|veiculos, ?sos=novo|ID, ?pet=ID, ?achado=ID, ?ocorrencia=ID, ?consultar=X, #config.
 // =====================================================
+import { sosPerto } from "./sos-perto.js?v=1";
 import { gravarNaRede } from "./gravar-rede.js?v=1";
 import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem, montarBarraRede, escondido } from "./rede.js?v=232";
 import { confirmarHF } from "./confirmar.js?v=18";
@@ -125,16 +126,40 @@ function abaSos() {
   const col = fb.collection(fb.db, "sos");
   listar(meus, fb.query(col, fb.where("uid", "==", eu.uid), fb.limit(10)), (s) => sosVivo(s), "Nenhum pedido de ajuda aberto.");
   listar(doSocial, fb.query(col, fb.where("avisados", "array-contains", eu.uid), fb.limit(20)), (s) => sosVivo(s), "Ninguém do seu Social pediu ajuda.");
-  if (cfg.sosArea && perto()) listar(area, fb.query(col, fb.where("publico", "==", true), fb.where("status", "in", ["aberto", "atendido"]), fb.where("geo4", "in", perto()), fb.limit(50)),
-    (s) => sosVivo(s) && s.uid !== eu.uid && !escondido(s.uid) && (distKm(pos, s) ?? 0) <= cfg.raio, "Nenhum pedido de ajuda perto agora.");
+  if (cfg.sosArea && perto()) listarPerto(area);
   else if (!perto()) area.appendChild(vazio("Ative a localização para ver os pedidos de ajuda perto de você."));
+}
+// "Perto de você" pelo servidor (23/12/2026, função "help" ação "perto"): ele confere bloqueio e suspensão. Relê de 20 em 20 s com
+// a tela à mostra e ao voltar para ela. Falhou de vez em quando = fica a última lista, sem dizer que não há ninguém.
+const PERTO_MS = 20000;
+function listarPerto(area) {
+  const lista = h("div", "ent-lista"); lista.id = "alPerto"; lista.appendChild(vazio("Procurando...")); area.appendChild(lista);
+  let vistos = null, parado = false, lendo = false, rel = 0;
+  const pintar = (itens) => {
+    if (vistos && itens.some((x) => !vistos.has(x.id))) avisarSom("novo");
+    vistos = new Set(itens.map((x) => x.id));
+    lista.replaceChildren(...(itens.length ? itens.map(linhaSos) : [vazio("Nenhum pedido de ajuda perto agora.")]));
+  };
+  const ler = async () => {
+    clearTimeout(rel);
+    if (parado || lendo) return;
+    if (document.hidden) return; // o visibilitychange chama de novo
+    lendo = true;
+    try { const itens = await sosPerto(pos, cfg.raio); if (!parado) pintar(itens); }
+    catch (e) { if (!parado && !vistos) lista.replaceChildren(e?.motivo ? vazio(e.message) : vazioRede("Sem conexão: não deu para carregar.", pintarAba)); }
+    finally { lendo = false; if (!parado) rel = setTimeout(ler, PERTO_MS); }
+  };
+  const voltou = () => { if (!document.hidden) ler(); };
+  document.addEventListener("visibilitychange", voltou);
+  paradas.push(() => { parado = true; clearTimeout(rel); document.removeEventListener("visibilitychange", voltou); });
+  ler();
 }
 function linhaSos(s) {
   const t = TIPOS_SOS[s.tipo] || TIPOS_SOS.outro;
   const b = h("button", "ent-item al-item sos-" + s.status); b.type = "button"; b.dataset.sos = s.id;
   const lin = h("div", "lin");
   const tx = h("span", "pr-tx");
-  tx.append(h("b", null, t[0]), h("small", null, `${s.uid === eu.uid ? "Você" : s.nome || "Alguém"} · ${dataCurta(s.criadoEm)}${pos ? " · " + km(distKm(pos, s)) : ""}`));
+  tx.append(h("b", null, t[0]), h("small", null, `${s.uid === eu.uid ? "Você" : s.nome || "Alguém"} · ${dataCurta(s.criadoEm)}${pos ? " · " + km(s.km ?? distKm(pos, s)) : ""}`));
   const st = STATUS_SOS[s.status] || ["", ""];
   const [icn, cor] = iconeSos(s.tipo);
   lin.append(iconeEl(icn, { cor, tam: 20, fundo: true }), tx, h("span", "ent-etq " + st[1], s.status === "atendido" && s.ajudanteNome ? `${s.ajudanteNome.split(" ")[0]} está ajudando` : st[0]));

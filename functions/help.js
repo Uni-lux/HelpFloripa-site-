@@ -12,12 +12,13 @@
 //   desistir   { id }   quem aceitou libera o pedido para outra pessoa
 //   encerrar   { id, status: resolvido|cancelado }   quem pediu (os dois) ou quem ajuda (só resolvido)
 //   escalar    { id, manual? }  ninguém do Social aceitou: avisa quem está perto (publico) e a equipe (chamado urgente)
+//   perto      { lat, lng, raio } → { itens }   pedidos abertos perto (23/12/2026): sem o uid, o sobrenome nem o ponto exato
 //   local      { conv, minutos, lat, lng, precisao?, rumo? } → { id }   começar a compartilhar a localização ao vivo
 // Emergência não se bloqueia por sanção: só pede e-mail confirmado (como antes).
 // =====================================================
 import { HttpsError } from "firebase-functions/v2/https";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
-import { TIPOS_SOS, geohash, sosVivo } from "./alertas-base.js";
+import { TIPOS_SOS, RAIOS_ALERTA, geohash, vizinhos, distKm, sosVivo } from "./alertas-base.js";
 import { acaoSuporte } from "./suporte.js";
 
 const erro = (codigo, texto) => new HttpsError(codigo, texto);
@@ -37,6 +38,10 @@ function exigirEmail(auth) {
 async function bloqueio(db, a, b) {
   const [x, y] = await Promise.all([db.doc(`bloqueios/${a}_${b}`).get(), db.doc(`bloqueios/${b}_${a}`).get()]);
   return x.exists || y.exists;
+}
+async function suspensa(db, uid) {
+  const sc = await db.doc(`sancoes/${uid}`).get();
+  return sc.exists && (sc.get("tipo") === "banimento" || ms(sc.get("ate")) > Date.now());
 }
 function ponto(d) {
   const lat = num(d.lat), lng = num(d.lng);
@@ -111,6 +116,49 @@ async function enviar(db, auth, d) {
   return { ok: true, id: ref.id, avisados, publico, suporteId };
 }
 
+// ---------- quem está perto (23/12/2026) ----------
+// Antes o aparelho lia a coleção por região, e a regra de uma LISTA não consegue conferir bloqueio. Aqui o servidor confere
+// tudo e manda só o que o cartão mostra; o pedido inteiro abre um a um (a regra confere de novo).
+export const CELULAS_DIA = 40, POR_MINUTO = 30; // regiões diferentes por dia (ninguém varre o país) e pedidos por minuto
+const CELULA_KM = 19; // altura de uma célula do geohash de 4 letras
+const usoPerto = new Map(); // por cópia da função
+const primeiro = (v) => txt(v, 80).split(" ")[0];
+// As 9 células em volta cobrem ~19 km; no raio de 25 km entram também as de cima e de baixo.
+export function celulasDoRaio(p, raio) {
+  const d = Math.max(0, raio - CELULA_KM) / 111;
+  return [...new Set([0, d, -d].flatMap((x) => vizinhos(Math.max(-89, Math.min(89, p.lat + x)), p.lng, 4)))];
+}
+async function perto(db, auth, d) {
+  exigirEmail(auth);
+  const uid = auth.uid, p = ponto(d), raio = RAIOS_ALERTA.includes(Number(d.raio)) ? Number(d.raio) : 10;
+  const minuto = Math.floor(Date.now() / 60000), uso = usoPerto.get(uid);
+  if (usoPerto.size > 5000) usoPerto.clear();
+  usoPerto.set(uid, uso?.minuto === minuto ? { minuto, n: uso.n + 1 } : { minuto, n: 1 });
+  if (usoPerto.get(uid).n > POR_MINUTO) throw erro("resource-exhausted", "Espere um minuto para atualizar de novo.");
+  if (await suspensa(db, uid)) throw erro("permission-denied", "Sua conta está suspensa no momento, por isso não é possível ver os pedidos de ajuda.");
+  const refLim = db.doc(`servidor_limites/${uid}`), dia = diaBR(), celula = geohash(p.lat, p.lng, 4);
+  const listaDe = (l) => (l?.dia === dia && Array.isArray(l.helpCel) ? l.helpCel : []);
+  if (!listaDe((await refLim.get()).data()).includes(celula)) await db.runTransaction(async (tx) => {
+    const l = (await tx.get(refLim)).data() || {}, cel = listaDe(l);
+    if (cel.includes(celula)) return;
+    if (cel.length >= CELULAS_DIA) throw erro("resource-exhausted", "Você já consultou muitas regiões hoje. Tente de novo amanhã.");
+    if (l.dia === dia) tx.set(refLim, { helpCel: [...cel, celula] }, { merge: true }); else tx.set(refLim, { dia, helpCel: [celula] });
+  });
+  const q = await db.collection("sos").where("publico", "==", true).where("status", "in", ["aberto", "atendido"]).where("geo4", "in", celulasDoRaio(p, raio)).limit(300).get();
+  const achados = q.docs.map((x) => ({ id: x.id, ...x.data(), km: distKm(p, x.data()) }))
+    .filter((s) => s.uid !== uid && s.km != null && s.km <= raio && sosVivo(s)).sort((a, b) => a.km - b.km).slice(0, 50);
+  const donos = [...new Set(achados.map((s) => s.uid))];
+  const blq = donos.length ? await db.getAll(...donos.flatMap((o) => [db.doc(`bloqueios/${uid}_${o}`), db.doc(`bloqueios/${o}_${uid}`)])) : [];
+  const fora = new Set(donos.filter((_, i) => blq[i * 2].exists || blq[i * 2 + 1].exists));
+  return {
+    ok: true,
+    itens: achados.filter((s) => !fora.has(s.uid)).map((s) => ({
+      id: s.id, tipo: s.tipo, texto: txt(s.texto, 300), nome: primeiro(s.nome), status: s.status, ajudanteNome: primeiro(s.ajudanteNome),
+      km: Math.round(s.km * 10) / 10, em: ms(s.criadoEm)
+    }))
+  };
+}
+
 // ---------- quem ajuda ----------
 async function lerSos(tx, db, id) {
   if (!idOk(id)) throw erro("invalid-argument", "Pedido inválido.");
@@ -122,8 +170,7 @@ async function aceitar(db, auth, d) {
   exigirEmail(auth);
   const uid = auth.uid;
   // Pedir ajuda não se bloqueia por sanção, mas IR AO ENCONTRO de quem pediu sim: vê o lugar exato e abre a conversa.
-  const sc = await db.doc(`sancoes/${uid}`).get();
-  if (sc.exists && (sc.get("tipo") === "banimento" || ms(sc.get("ate")) > Date.now())) throw erro("permission-denied", "Sua conta está suspensa no momento, por isso não é possível aceitar pedidos de ajuda.");
+  if (await suspensa(db, uid)) throw erro("permission-denied", "Sua conta está suspensa no momento, por isso não é possível aceitar pedidos de ajuda.");
   const u = await db.doc(`usuarios/${uid}`).get();
   let dono = "";
   await db.runTransaction(async (tx) => {
@@ -224,7 +271,7 @@ async function local(db, auth, d) {
 }
 
 // ---------- entrada ----------
-const ACOES = { enviar, aceitar, desistir, encerrar, escalar, local };
+const ACOES = { enviar, aceitar, desistir, encerrar, escalar, local, perto };
 export async function acaoHelp(db, auth, d = {}) {
   const fn = ACOES[d?.acao];
   if (!fn) throw erro("invalid-argument", "Ação desconhecida.");
