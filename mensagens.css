@@ -1841,7 +1841,7 @@ html:has(> body.com-barra), body.com-barra { overflow-x: clip; }
 #painelConfig .cfg-perfil { border-bottom: 0; padding: 18px 18px 6px; }
 .cfg-inicio h3 { margin: 20px 20px 8px; font-size: 13px; font-weight: 700; color: var(--muted); }
 .cfg-grupo { margin: 0 14px; border-radius: 16px; overflow: hidden; background: var(--panel-2); border: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
-.cfg-ir { display: flex; align-items: center; gap: 13px; width: 100%; min-height: 60px; padding: 9px 12px 9px 13px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; text-decoration: none; cursor: pointer; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+.cfg-ir { display: flex; align-items: center; gap: 13px; width: 100%; min-height: 54px; padding: 9px 12px 9px 13px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; text-decoration: none; cursor: pointer; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 .cfg-ir[hidden] { display: none; }
 .cfg-ir + .cfg-ir { box-shadow: inset 0 1px 0 color-mix(in srgb, var(--line) 55%, transparent); }
 .cfg-ir:active { background: var(--hover); }
@@ -2013,3 +2013,7 @@ html:has(> body.com-barra), body.com-barra { overflow-x: clip; }
 /* perdidas novas: o número fica no canto do telefone da aba e some ao tocar nela (pedido do dono, 23/12/2026) */
 .modo-ic { position: relative; display: inline-flex; }
 .modos .modo-ic .modo-n { position: absolute; right: 70%; bottom: 72%; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; font-size: 10px; }
+
+/* Configurações: estado à direita, sem explicação embaixo do nome (23/12/2026) */
+.cfg-ir .val, .cfg-linha .val { flex: none; max-width: 45%; color: var(--muted); font-size: 13.5px; text-align: right; }
+.cfg-linha .txt small:empty, .cfg-msg-op small:empty { display: none; }

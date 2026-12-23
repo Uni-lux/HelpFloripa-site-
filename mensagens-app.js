@@ -44,7 +44,7 @@ import { abrirQueixa } from "./queixas.js?v=45";
 import { corrigirTexto, carregarLexico } from "./corretor.js?v=15";
 import { iconeEl, iconeSos, iconePresente, iconeMimo } from "./icones-hf.js?v=4";
 import { MIMOS } from "./presentes-base.js?v=2";
-import { garantirConversa, semMensagem, aceitaAoEscrever, solicitacaoParaMim, decidirSolicitacao, MSG_PESSOAL, MSG_NEGOCIOS, prefMensagens, esquecerPrefMensagens } from "./conversa-acesso.js?v=5";
+import { garantirConversa, semMensagem, aceitaAoEscrever, solicitacaoParaMim, decidirSolicitacao, MSG_PESSOAL, MSG_NEGOCIOS, prefMensagens, esquecerPrefMensagens } from "./conversa-acesso.js?v=6";
 import { ouvirItensEquipe, linkEquipe, seloOficial, TEXTO_EQUIPE } from "./avisos-equipe.js?v=3";
 import { escolherApagar, editarTextoHF, verEdicoesHF, janelaHF, horaCurta, noPrazo, tempoRestante, podeMexer } from "./msg-acoes.js?v=2";
 import { EM_BREVE } from "./em-breve.js?v=4";
@@ -91,6 +91,7 @@ function aplicarConfig() {
     });
   });
   document.querySelectorAll("[data-cfg-bool]").forEach((inp) => { inp.checked = !!config[inp.dataset.cfgBool]; });
+  document.querySelectorAll("#painelConfig [data-chave]").forEach((b) => { b.querySelector(".val").textContent = config[b.dataset.chave] ? "Ligado" : "Desligado"; });
 }
 function salvarConfig() {
   try { localStorage.setItem(CHAVE_CONFIG, JSON.stringify(config)); } catch {}
@@ -3656,7 +3657,7 @@ const maiusc = (t) => String(t).charAt(0).toUpperCase() + String(t).slice(1);
 let vitrineMod = null;
 function carregarVitrine() {
   if (!document.querySelector("link[data-vitrine]")) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "vitrine.css?v=46"; l.dataset.vitrine = ""; document.head.appendChild(l); }
-  return (vitrineMod ||= import("./vitrine.js?v=145"));
+  return (vitrineMod ||= import("./vitrine.js?v=146"));
 }
 function usarCartaoNaConversa(uid, cartao) {
   document.querySelectorAll(".vt-modal").forEach((m) => m.remove());
@@ -6219,20 +6220,16 @@ function abrirPagConfig(k) {
 document.querySelectorAll("#painelConfig [data-cfg-pag]").forEach((b) => b.addEventListener("click", () => abrirPagConfig(b.dataset.cfgPag)));
 $("cfgIrPix").addEventListener("click", () => abrirConfigPagamento());
 // O valor de agora embaixo de cada item (como nas configurações dos celulares).
-let resumoPush = "", resumoQuemManda = "", resumoAtend = "";
+let resumoPush = "", resumoAtend = "";
+// Só o estado de agora, curto e à direita. O que se explica pelo nome não leva texto (pedido dele, 23/12/2026).
 function pintarResumosConfig() {
-  const por = (id, t) => { if (t) $(id).textContent = t; };
-  const TEMA = { sistema: "Tema automático", claro: "Tema claro", escuro: "Tema escuro" }, FONTE = { pequena: "texto pequeno", media: "texto médio", grande: "texto grande" };
+  const por = (id, t) => { $(id).textContent = t || ""; };
   por("resNotif", resumoPush);
-  por("resQuem", resumoQuemManda);
-  por("resApar", `${TEMA[config.tema] || TEMA.sistema} · ${FONTE[config.fonte] || FONTE.media}`);
-  por("resPriv", `${config.mostrarOnline !== false ? "Online visível" : "Online escondido"} · leitura ${config.confirmacaoLeitura !== false ? "ligada" : "desligada"}`);
-  const nr = lerRespostas().length;
-  por("resConv", `Corretor ${config.corretor !== false ? "ligado" : "desligado"} · ${nr ? `${nr} ${nr === 1 ? "resposta rápida" : "respostas rápidas"}` : "sem respostas rápidas"}`);
+  por("resApar", { claro: "Claro", escuro: "Escuro" }[config.tema] || "Automático");
   por("resAtend", resumoAtend);
-  const vivas = conversas.filter((c) => !conversaOculta(c)), conta = (n, zero) => (n ? `${n} ${n === 1 ? "conversa" : "conversas"}` : zero);
-  por("resArq", conta(vivas.filter((c) => conversaArquivada(c) && !restritos.has(c.outroId)).length, "Nenhuma conversa arquivada"));
-  por("resRest", conta(vivas.filter((c) => restritos.has(c.outroId)).length, "Ninguém restrito"));
+  const vivas = conversas.filter((c) => !conversaOculta(c));
+  por("resArq", vivas.filter((c) => conversaArquivada(c) && !restritos.has(c.outroId)).length);
+  por("resRest", vivas.filter((c) => restritos.has(c.outroId)).length);
 }
 
 // Busca no Firebase só quem combina com o que foi digitado (pessoas.js).
@@ -6398,13 +6395,19 @@ $("veuFundo").addEventListener("input", () => {
   config.veu = Number($("veuFundo").value);
   salvarConfig();
 });
+// Online e leitura: a linha mostra só "Ligado"; a explicação aparece ao abrir (igual às Configurações gerais).
+document.querySelectorAll("#painelConfig [data-chave]").forEach((b) => b.addEventListener("click", (e) => {
+  const c = b.querySelector("input"); if (e.target === c) return;
+  const por = (v) => () => { if (c.checked === v) return; c.checked = v; b.querySelector(".val").textContent = v ? "Ligado" : "Desligado"; c.dispatchEvent(new Event("change")); };
+  abrirOpcoes(b.querySelector(".txt").textContent, [{ rotulo: "Ligado", icone: "check", marcado: c.checked, acao: por(true) }, { rotulo: "Desligado", icone: "fechar", marcado: !c.checked, acao: por(false) }], b.dataset.nota);
+}));
 document.querySelectorAll("[data-cfg-bool]").forEach((inp) => {
   inp.addEventListener("change", () => {
     config[inp.dataset.cfgBool] = inp.checked;
     salvarConfig();
     if (inp.dataset.cfgBool === "mostrarOnline" || inp.dataset.cfgBool === "confirmacaoLeitura") {
       fb.setDoc(fb.doc(fb.db, "usuarios", eu.uid), { privacidade: { mostrarOnline: config.mostrarOnline !== false, confirmacaoLeitura: config.confirmacaoLeitura !== false } }, { merge: true })
-        .then(() => toast("Salvo em todos os seus aparelhos")).catch(() => toast("Não foi possível salvar na sua conta."));
+        .then(() => toast("Salvo")).catch(() => toast("Não foi possível salvar na sua conta."));
     }
     if (inp.dataset.cfgBool === "mostrarOnline") { marcarPresenca(); atualizarStatusTopo(); }
     if (inp.dataset.cfgBool === "mostrarDigitando") { renderizarLista(); atualizarStatusTopo(); }
@@ -6419,10 +6422,10 @@ document.querySelectorAll("[data-cfg-bool]").forEach((inp) => {
 // dizia que não havia notificações.
 const pluginAndroid = () => { try { const C = top.Capacitor; return C?.isNativePlatform?.() ? C.Plugins?.HFNotif || null : null; } catch { return null; } };
 const TX_PUSH = {
-  ligado: ["Ligadas. Você recebe avisos mesmo com o Help Floripa fechado.", "Ligadas"],
-  desligado: ["Desligadas. Ligue para saber das mensagens com o Help Floripa fechado.", "Desligadas neste aparelho"],
-  instalar: ["No iPhone: instale o Help Floripa na tela de início para receber.", "Instale o app para receber"],
-  indisponivel: ["Este navegador não recebe avisos com o site fechado.", "Só com o site aberto"]
+  ligado: ["Ligadas", "Ligadas"],
+  desligado: ["Desligadas", "Desligadas"],
+  instalar: ["No iPhone, instale na tela de início", ""],
+  indisponivel: ["Só com o site aberto", ""]
 };
 let dadosPush = {}, vezNotif = 0;
 function pintarStatusNotificacao() {
@@ -6436,8 +6439,8 @@ function pintarStatusNotificacao() {
     const bloq = P && est?.permitidas === false; // desligadas no Android depois de dar a permissão
     const e = bloq ? "bloqueado" : !push ? "" : push.estadoPush(eu.uid, conta || {});
     const semConta = !conta && (e === "desligado" || !e); // sem ler a conta não dá para dizer "desligadas"
-    const [longo, curto] = semConta ? [falhou ? "Não deu para conferir agora. Veja sua internet." : "Conferindo…", ""]
-      : e === "bloqueado" ? [P ? "Bloqueadas nos ajustes do Android." : "Bloqueadas. Libere nas configurações do site no navegador.", "Bloqueadas"] : TX_PUSH[e] || TX_PUSH.indisponivel;
+    const [longo, curto] = semConta ? [falhou ? "Sem conexão" : "Conferindo…", ""]
+      : e === "bloqueado" ? [P ? "Bloqueadas nos ajustes do Android" : "Bloqueadas no navegador", "Bloqueadas"] : TX_PUSH[e] || TX_PUSH.indisponivel;
     $("notifStatus").textContent = longo;
     $("cfgPush").checked = e === "ligado"; $("cfgPush").disabled = !conta || !["ligado", "desligado"].includes(e);
     const ajustes = !!(P && est?.ajustes);
@@ -6445,15 +6448,15 @@ function pintarStatusNotificacao() {
     $("cfgSomMsg").hidden = $("cfgSomLig").hidden = !ajustes;
     $("cfgTelaCheia").hidden = !est;
     $("cfgNaoPerturbe").hidden = !est?.naoPerturbe;
-    if (est) $("cfgTelaCheiaTx").textContent = est.telaCheia === false ? "Desligada. Toque para o Android deixar tocar com o celular bloqueado." : "Ligada. Aparece mesmo com o celular bloqueado.";
-    if (curto) { resumoPush = curto + (est?.telaCheia === false ? " · ligação sem tela cheia" : ""); pintarResumosConfig(); }
+    if (est) $("cfgTelaCheiaTx").textContent = est.telaCheia === false ? "Desligada · toque para ligar" : "Ligada";
+    if (e && !semConta) { resumoPush = curto; pintarResumosConfig(); }
   };
   const daConta = (x) => { if (!x) return; conta = x.data() || {}; if (vez === vezNotif) dadosPush = conta; pintar(); };
   P?.estado?.().then((r) => { est = r; pintar(); }).catch(() => {});
   P?.pip?.().then((r) => {
     if (vez !== vezNotif) return;
     $("cfgJanelinha").hidden = !r?.existe;
-    $("cfgJanelinhaTx").textContent = r?.permitida === false ? "Desligada. Toque para o vídeo continuar por cima dos outros apps." : "Ligada. O vídeo continua por cima dos outros apps.";
+    $("cfgJanelinhaTx").textContent = r?.permitida === false ? "Desligada · toque para ligar" : "Ligada";
   }).catch(() => {});
   import("./push.js?v=19").then((m) => { push = m; pintar(); }).catch(() => { falhou = true; pintar(); });
   setTimeout(() => { if (!conta) { falhou = true; pintar(); } }, 8000);
@@ -6545,7 +6548,7 @@ async function pintarConfigAtendimento() {
   const sec = $("secaoAtend");
   sec.classList.add("carregando");
   definirStatusAtend("", "Carregando...");
-  $("atendTempo").textContent = "Carregando o atendimento salvo...";
+  $("atendTempo").textContent = "Carregando...";
   let semServidor = false;
   const vezAt = ++vezLerAtend;
   try { await lerAtendimentoDoServidor(); }
@@ -6555,7 +6558,7 @@ async function pintarConfigAtendimento() {
   definirStatusAtend("", "As mudanças são salvas sozinhas.");
   const a = atendimentoParaEditar();
   const sem = semanaDe(a);
-  resumoAtend = ausenteAgora(a) ? "Você está ausente" : sem ? "Horário definido" : "Sem horário definido";
+  resumoAtend = ausenteAgora(a) ? "Ausente" : sem ? "Com horário" : "";
   pintarResumosConfig();
   $("atendHorarioLig").checked = !!sem;
   if (sem) semanaEdit = sem.map((f) => (f ? { ...f } : null));
@@ -6569,8 +6572,8 @@ async function pintarConfigAtendimento() {
   $("atendVolta").value = ausenteAgora(a) ? dataInput(a.volta) : "";
   $("atendMensagem").value = a.mensagem || "";
   $("atendTempo").textContent = semServidor
-    ? "Sem conexão com o servidor agora: mostrando a última cópia deste aparelho. Confira antes de salvar."
-    : respostaDoPerfil(meuPerfil) ? `Seu tempo médio de resposta: ${tempoTxt(respostaDoPerfil(meuPerfil).media)} (aparece nas conversas de negócio).` : "Todos que conversam com você veem isso no topo da conversa. O tempo médio de resposta aparece depois de 3 respostas.";
+    ? "Sem conexão: confira antes de salvar"
+    : respostaDoPerfil(meuPerfil) ? `Você responde em ${tempoTxt(respostaDoPerfil(meuPerfil).media)}, em média` : "Aparece no topo da conversa";
   pintarDiasAtend();
 }
 // Uma linha por dia (segunda primeiro): liga/desliga e horário de início e fim.
@@ -7018,7 +7021,7 @@ function lerRespostas() {
 function gravarRespostas(lista) { try { localStorage.setItem("hf-chat-respostas-" + eu.uid, JSON.stringify(lista.slice(0, 20))); } catch {} }
 function pintarRespostas() {
   const lista = lerRespostas();
-  $("rrResumo").textContent = lista.length ? `${lista.length} ${lista.length === 1 ? "resposta salva" : "respostas salvas"} · use no menu ⋮ da conversa.` : "Textos prontos para responder com um toque (no menu ⋮ da conversa).";
+  $("rrResumo").textContent = lista.length ? `${lista.length} ${lista.length === 1 ? "resposta salva" : "respostas salvas"}` : "Ficam no menu ⋮ da conversa";
   const box = $("rrLista");
   box.replaceChildren();
   if (!lista.length) { const v = document.createElement("div"); v.className = "vazio"; v.textContent = "Nenhuma resposta ainda. Escreva abaixo e toque em Adicionar."; box.appendChild(v); return; }
@@ -7067,7 +7070,7 @@ function abrirRespostasRapidas() {
 // Contas bloqueadas: lista com desbloquear.
 async function pintarBloqueados() {
   const uids = [...bloqueios.meus];
-  $("blqResumo").textContent = uids.length ? `${uids.length} ${uids.length === 1 ? "conta bloqueada" : "contas bloqueadas"}` : "Ninguém bloqueado.";
+  $("blqResumo").textContent = uids.length ? `${uids.length} ${uids.length === 1 ? "conta bloqueada" : "contas bloqueadas"}` : "Ninguém bloqueado";
   const box = $("blqBox");
   if (box.hidden) return;
   box.replaceChildren();
@@ -7126,11 +7129,9 @@ async function pintarQuemManda() {
   grupo($("cfgMsgPessoal"), MSG_PESSOAL, "msgPessoal");
   $("cfgMsgNegBox").hidden = temNegocio !== true;
   if (temNegocio) grupo($("cfgMsgNegocios"), MSG_NEGOCIOS, "msgNegocios");
-  const rot = (l, v) => ((l.find(([k]) => k === v) || [])[1] || "").replace(" (recomendado)", "");
-  resumoQuemManda = rot(MSG_PESSOAL, pref.msgPessoal) + (temNegocio && rot(MSG_NEGOCIOS, pref.msgNegocios) ? ` · negócios: ${rot(MSG_NEGOCIOS, pref.msgNegocios).toLowerCase()}` : "");
   pintarResumosConfig();
   const n = conversas.filter((c) => c.pedido && !conversaOculta(c)).length;
-  $("cfgSolResumo").textContent = n ? `${n} ${n === 1 ? "solicitação esperando" : "solicitações esperando"}` : "Nenhuma solicitação esperando.";
+  $("cfgSolResumo").textContent = n || "";
 }
 
 // Atalhos para as conversas restritas e arquivadas.

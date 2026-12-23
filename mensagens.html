@@ -54,7 +54,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="mensagens.css?v=59" />
+  <link rel="stylesheet" href="mensagens.css?v=60" />
   <script type="module" src="firebase.js"></script>
   <script type="module" src="auth-guard.js"></script>
 </head>
@@ -375,17 +375,18 @@
         <div class="cfg-grupo">
           <button type="button" class="cfg-ir" data-cfg-pag="notificacoes">
             <span class="ic"><svg class="i"><use href="#i-sino"/></svg></span>
-            <span class="txt"><b>Notificações e ligações</b><small id="resNotif">Avisos, sons e ligações</small></span>
+            <span class="txt"><b>Notificações e ligações</b></span>
+            <span class="val" id="resNotif"></span>
             <svg class="i s seta" aria-hidden="true"><use href="#i-voltar"/></svg>
           </button>
           <button type="button" class="cfg-ir" data-cfg-pag="quem">
             <span class="ic"><svg class="i"><use href="#i-chat"/></svg></span>
-            <span class="txt"><b>Quem pode mandar mensagem</b><small id="resQuem">Mensagens diretas e solicitações</small></span>
+            <span class="txt"><b>Quem pode mandar mensagem</b></span>
             <svg class="i s seta" aria-hidden="true"><use href="#i-voltar"/></svg>
           </button>
           <button type="button" class="cfg-ir" data-cfg-pag="privacidade">
             <span class="ic"><svg class="i"><use href="#i-cadeado"/></svg></span>
-            <span class="txt"><b>Privacidade</b><small id="resPriv">Online, leitura e bloqueados</small></span>
+            <span class="txt"><b>Privacidade</b></span>
             <svg class="i s seta" aria-hidden="true"><use href="#i-voltar"/></svg>
           </button>
         </div>
@@ -393,22 +394,24 @@
         <div class="cfg-grupo">
           <button type="button" class="cfg-ir" data-cfg-pag="aparencia">
             <span class="ic"><svg class="i"><use href="#i-imagem"/></svg></span>
-            <span class="txt"><b>Aparência</b><small id="resApar">Tema, papel de parede e texto</small></span>
+            <span class="txt"><b>Aparência</b></span>
+            <span class="val" id="resApar"></span>
             <svg class="i s seta" aria-hidden="true"><use href="#i-voltar"/></svg>
           </button>
           <button type="button" class="cfg-ir" data-cfg-pag="conversas">
             <span class="ic"><svg class="i"><use href="#i-lapis"/></svg></span>
-            <span class="txt"><b>Escrita e atalhos</b><small id="resConv">Enter, corretor, respostas rápidas</small></span>
+            <span class="txt"><b>Escrita e atalhos</b></span>
             <svg class="i s seta" aria-hidden="true"><use href="#i-voltar"/></svg>
           </button>
           <button type="button" class="cfg-ir" data-cfg-pag="atendimento" id="cfgIrAtend" hidden>
             <span class="ic"><svg class="i"><use href="#i-relogio"/></svg></span>
-            <span class="txt"><b>Atendimento do negócio</b><small id="resAtend">Horário, almoço e ausência</small></span>
+            <span class="txt"><b>Atendimento do negócio</b></span>
+            <span class="val" id="resAtend"></span>
             <svg class="i s seta" aria-hidden="true"><use href="#i-voltar"/></svg>
           </button>
           <button type="button" class="cfg-ir" id="cfgIrPix">
             <span class="ic"><svg class="i"><use href="#i-pix"/></svg></span>
-            <span class="txt"><b>Chave Pix</b><small>Para mandar o cartão de Pix na conversa</small></span>
+            <span class="txt"><b>Chave Pix</b></span>
             <svg class="i s seta" aria-hidden="true"><use href="#i-voltar"/></svg>
           </button>
         </div>
@@ -416,17 +419,20 @@
         <div class="cfg-grupo">
           <button type="button" class="cfg-ir" data-ir-filtro="solicitacoes">
             <span class="ic"><svg class="i"><use href="#i-chat"/></svg></span>
-            <span class="txt"><b>Solicitações de mensagem</b><small id="cfgSolResumo">Mensagens de quem você não segue</small></span>
+            <span class="txt"><b>Solicitações de mensagem</b></span>
+            <span class="val" id="cfgSolResumo"></span>
             <svg class="i s seta" aria-hidden="true"><use href="#i-voltar"/></svg>
           </button>
           <button type="button" class="cfg-ir" data-ir-filtro="arquivadas">
             <span class="ic"><svg class="i"><use href="#i-arquivo"/></svg></span>
-            <span class="txt"><b>Arquivadas</b><small id="resArq">Voltam quando chega mensagem nova</small></span>
+            <span class="txt"><b>Arquivadas</b></span>
+            <span class="val" id="resArq"></span>
             <svg class="i s seta" aria-hidden="true"><use href="#i-voltar"/></svg>
           </button>
           <button type="button" class="cfg-ir" data-ir-filtro="restritas">
             <span class="ic"><svg class="i"><use href="#i-restringir"/></svg></span>
-            <span class="txt"><b>Restritas</b><small id="resRest">De quem você restringiu, sem avisos</small></span>
+            <span class="txt"><b>Restritas</b></span>
+            <span class="val" id="resRest"></span>
             <svg class="i s seta" aria-hidden="true"><use href="#i-voltar"/></svg>
           </button>
         </div>
@@ -434,17 +440,17 @@
         <div class="cfg-grupo">
           <button type="button" class="cfg-ir" data-conta="">
             <span class="ic"><svg class="i"><use href="#i-config"/></svg></span>
-            <span class="txt"><b>Configurações da conta</b><small>Endereço, senha, e-mail e privacidade</small></span>
+            <span class="txt"><b>Configurações da conta</b></span>
             <svg class="i s seta" aria-hidden="true"><use href="#i-voltar"/></svg>
           </button>
           <button type="button" class="cfg-ir" data-cfg-pag="dicas">
             <span class="ic"><svg class="i"><use href="#i-alerta"/></svg></span>
-            <span class="txt"><b>Dicas de segurança</b><small>Como não cair em golpe nas conversas</small></span>
+            <span class="txt"><b>Dicas de segurança</b></span>
             <svg class="i s seta" aria-hidden="true"><use href="#i-voltar"/></svg>
           </button>
           <a class="cfg-ir" href="suporte.html" data-suporte>
             <span class="ic"><svg class="i"><use href="#i-suporte"/></svg></span>
-            <span class="txt"><b>Ajuda e suporte</b><small>Fale com a equipe do Help Floripa</small></span>
+            <span class="txt"><b>Ajuda e suporte</b></span>
             <svg class="i s seta" aria-hidden="true"><use href="#i-voltar"/></svg>
           </a>
         </div>
@@ -459,66 +465,67 @@
         </label>
         <button type="button" class="btn-sec cfg-abrir-ajuste" id="btnNotifAjuste" hidden>Abrir os ajustes do Android</button>
         <label class="cfg-linha">
-          <div class="txt">Mostrar o texto na notificação<small>Desligado, o aviso diz só "Nova mensagem" (bom para quem divide o celular).</small></div>
+          <div class="txt">Mostrar o texto na notificação</div>
           <span class="switch"><input type="checkbox" data-cfg-bool="previaNotificacao" /><span></span></span>
         </label>
         <label class="cfg-linha" id="linhaSons">
-          <div class="txt">Sons<small>Toque curto ao receber mensagens.</small></div>
+          <div class="txt">Sons</div>
           <span class="switch"><input type="checkbox" data-cfg-bool="sons" /><span></span></span>
         </label>
         <label class="cfg-linha" id="linhaVibrar">
-          <div class="txt">Vibrar<small>O celular vibra quando chega mensagem.</small></div>
+          <div class="txt">Vibrar</div>
           <span class="switch"><input type="checkbox" data-cfg-bool="vibrar" /><span></span></span>
         </label>
         <button type="button" class="cfg-linha cfg-link" id="cfgSomMsg" hidden>
-          <span class="txt">Som e vibração das mensagens<small id="cfgSomMsgTx">Escolha o toque nos ajustes do Android.</small></span>
+          <span class="txt">Som e vibração das mensagens</span>
           <svg class="i s seta" aria-hidden="true"><use href="#i-voltar"/></svg>
         </button>
         <button type="button" class="cfg-linha cfg-link" id="cfgSomLig" hidden>
-          <span class="txt">Toque das ligações<small id="cfgSomLigTx">Escolha o toque nos ajustes do Android.</small></span>
+          <span class="txt">Toque das ligações</span>
           <svg class="i s seta" aria-hidden="true"><use href="#i-voltar"/></svg>
         </button>
         <button type="button" class="cfg-linha cfg-link" id="cfgNaoPerturbe" hidden>
-          <span class="txt">“Não perturbe” está ligado<small>Com a lua ligada o celular não toca nem aparece a ligação. Desligue, ou toque aqui e deixe as ligações ignorarem o “Não perturbe”.</small></span>
+          <span class="txt">“Não perturbe” está ligado<small>As ligações não tocam. Toque para permitir.</small></span>
           <svg class="i s seta" aria-hidden="true"><use href="#i-voltar"/></svg>
         </button>
         <button type="button" class="cfg-linha cfg-link" id="cfgTelaCheia" hidden>
-          <span class="txt">Ligação em tela cheia<small id="cfgTelaCheiaTx">Aparece mesmo com o celular bloqueado.</small></span>
+          <span class="txt">Ligação em tela cheia<small id="cfgTelaCheiaTx">Ligada</small></span>
           <svg class="i s seta" aria-hidden="true"><use href="#i-voltar"/></svg>
         </button>
         <button type="button" class="cfg-linha cfg-link" id="cfgJanelinha" hidden>
-          <span class="txt">Janelinha da chamada de vídeo<small id="cfgJanelinhaTx">O vídeo continua por cima dos outros apps.</small></span>
+          <span class="txt">Janelinha da chamada de vídeo<small id="cfgJanelinhaTx">Ligada</small></span>
           <svg class="i s seta" aria-hidden="true"><use href="#i-voltar"/></svg>
         </button>
         <button type="button" class="cfg-linha cfg-link" data-conta="avisos">
-          <span class="txt">Escolher o que avisa<small>Mensagens, ligações, seguidores e outros avisos.</small></span>
+          <span class="txt">Escolher o que avisa</span>
           <svg class="i s seta" aria-hidden="true"><use href="#i-voltar"/></svg>
         </button>
       </div>
       <div class="cfg-secao cfg-pag" data-pag="quem" id="cfgQuemManda" hidden>
-        <p class="cfg-nota">Pessoal: as mensagens para você. Quem não puder mandar direto envia uma <b>solicitação</b>, que você aceita ou recusa (a pessoa não sabe que você viu até aceitar). Conversas que já existem continuam como estão.</p>
+        <h4 class="cfg-sub-tit">Pessoal</h4>
         <div class="cfg-msg-grupo" id="cfgMsgPessoal" role="radiogroup" aria-label="Mensagens pessoais"></div>
         <div id="cfgMsgNegBox" hidden>
           <h4 class="cfg-sub-tit">Seus negócios</h4>
-          <p class="cfg-nota">Vale para quem fala com você por um perfil de negócio (Freelances, Delivery, Lojinha, Imóveis, Saúde e Automotivo). Negócios são sempre públicos: todos podem ver e encontrar.</p>
           <div class="cfg-msg-grupo" id="cfgMsgNegocios" role="radiogroup" aria-label="Mensagens dos negócios"></div>
         </div>
       </div>
       <div class="cfg-secao cfg-pag" data-pag="privacidade" hidden>
-        <label class="cfg-linha">
-          <div class="txt">Mostrar quando estou online<small>Se desligar, você também não verá o status dos outros.</small></div>
-          <span class="switch"><input type="checkbox" data-cfg-bool="mostrarOnline" /><span></span></span>
-        </label>
-        <label class="cfg-linha">
-          <div class="txt">Confirmação de leitura<small>Se desligar, ninguém vê quando você leu e você também não vê a leitura dos outros.</small></div>
-          <span class="switch"><input type="checkbox" data-cfg-bool="confirmacaoLeitura" /><span></span></span>
-        </label>
+        <button type="button" class="cfg-linha cfg-link" data-chave="mostrarOnline" data-nota="Desligado, você também não vê quem está online.">
+          <span class="txt">Status online</span><span class="val"></span>
+          <svg class="i s seta" aria-hidden="true"><use href="#i-voltar"/></svg>
+          <input type="checkbox" data-cfg-bool="mostrarOnline" hidden />
+        </button>
+        <button type="button" class="cfg-linha cfg-link" data-chave="confirmacaoLeitura" data-nota="Desligada, ninguém vê quando você leu e você também não vê quem leu.">
+          <span class="txt">Confirmação de leitura</span><span class="val"></span>
+          <svg class="i s seta" aria-hidden="true"><use href="#i-voltar"/></svg>
+          <input type="checkbox" data-cfg-bool="confirmacaoLeitura" hidden />
+        </button>
         <label class="cfg-linha">
           <div class="txt">Mostrar que estou digitando</div>
           <span class="switch"><input type="checkbox" data-cfg-bool="mostrarDigitando" /><span></span></span>
         </label>
         <button type="button" class="cfg-linha cfg-link" id="btnBloqueados" aria-expanded="false" aria-controls="blqBox">
-          <div class="txt">Contas bloqueadas<small id="blqResumo">Ninguém bloqueado.</small></div>
+          <div class="txt">Contas bloqueadas<small id="blqResumo">Ninguém bloqueado</small></div>
           <svg class="i s"><use href="#i-seta-baixo"/></svg>
         </button>
         <div class="cfg-sub" id="blqBox" hidden></div>
@@ -556,25 +563,24 @@
           <button type="button" data-valor="grande">Grande</button>
         </div>
       <div class="cfg-rodape">
-        As preferências de aparência, sons e respostas rápidas ficam salvas neste aparelho. Online e confirmação de leitura valem para a sua conta.
         <button type="button" class="btn-sec" id="btnRestaurar">Restaurar padrões deste aparelho</button>
       </div>
       </div>
       <div class="cfg-secao cfg-pag" data-pag="conversas" hidden>
         <label class="cfg-linha">
-          <div class="txt">Enter envia a mensagem<small>Com isso desligado, Enter pula linha e você envia pelo botão.</small></div>
+          <div class="txt">Enter envia a mensagem</div>
           <span class="switch"><input type="checkbox" data-cfg-bool="enterEnvia" /><span></span></span>
         </label>
         <label class="cfg-linha">
-          <div class="txt">Sugerir correções ao escrever<small>Aparece “Corrigir” acima do campo quando o corretor acha acentos, abreviações ou erros comuns. Funciona no seu aparelho.</small></div>
+          <div class="txt">Sugerir correções ao escrever</div>
           <span class="switch"><input type="checkbox" data-cfg-bool="corretor" /><span></span></span>
         </label>
         <label class="cfg-linha">
-          <div class="txt">Atalho para as Notas<small>Mostra “Notas” no alto das suas conversas, para anotar rápido. Só você vê.</small></div>
+          <div class="txt">Atalho para as Notas</div>
           <span class="switch"><input type="checkbox" data-cfg-bool="atalhoNotas" /><span></span></span>
         </label>
         <div class="cfg-linha">
-          <div class="txt">Respostas rápidas<small id="rrResumo">Textos prontos para responder com um toque (no menu ⋮ da conversa).</small></div>
+          <div class="txt">Respostas rápidas<small id="rrResumo">Ficam no menu ⋮ da conversa</small></div>
           <button type="button" class="btn-sec" id="btnRespostas" aria-expanded="false" aria-controls="rrBox">Gerenciar</button>
         </div>
         <div class="cfg-sub" id="rrBox" hidden>
@@ -587,22 +593,22 @@
       </div>
       <div class="cfg-pag" data-pag="atendimento" hidden>
       <div class="cfg-secao" id="secaoAtend" hidden>
-        <p class="atend-info" id="atendTempo">Todos que conversam com você veem isso no topo da conversa.</p>
+        <p class="atend-info" id="atendTempo">Aparece no topo da conversa</p>
         <label class="cfg-linha">
-          <div class="txt">Horário de atendimento<small>Um horário para cada dia. Fora dele, quem escreve vê quando você volta.</small></div>
+          <div class="txt">Horário de atendimento</div>
           <span class="switch"><input type="checkbox" id="atendHorarioLig" /><span></span></span>
         </label>
         <div id="atendHorario" class="atend-bloco" hidden>
           <div class="atend-semana" id="atendSemana" role="group" aria-label="Horário de cada dia"></div>
-          <button type="button" class="atend-copiar" id="atendCopiar">Usar o horário do primeiro dia aberto em todos os dias abertos</button>
+          <button type="button" class="atend-copiar" id="atendCopiar">Copiar o primeiro dia para os outros</button>
           <label class="cfg-linha atend-sub">
-            <div class="txt">Pausa para almoço<small>Durante a pausa, aparece "volta às..." para quem escreve.</small></div>
+            <div class="txt">Pausa para almoço</div>
             <span class="switch"><input type="checkbox" id="atendAlmocoLig" /><span></span></span>
           </label>
           <div class="horas" id="atendAlmoco" hidden>das <input type="time" id="atendAlmocoIni" value="12:00" aria-label="Início do almoço" /> às <input type="time" id="atendAlmocoFim" value="13:00" aria-label="Fim do almoço" /></div>
         </div>
         <label class="cfg-linha">
-          <div class="txt">Estou ausente<small>Férias, folga ou viagem: aparece para todos que conversam com você.</small></div>
+          <div class="txt">Estou ausente</div>
           <span class="switch"><input type="checkbox" id="atendAusente" /><span></span></span>
         </label>
         <div id="atendAusencia" class="atend-bloco" hidden>
@@ -665,6 +671,6 @@
     <img id="visualizadorImg" alt="Imagem da conversa" />
   </div>
 
-  <script type="module" src="mensagens-app.js?v=174"></script>
+  <script type="module" src="mensagens-app.js?v=175"></script>
 </body>
 </html>

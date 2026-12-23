@@ -10,30 +10,31 @@ import {
   $, pintarAvatar, toast, erroAmigavel, abrirFolha, fecharFolha, abrirLista, config, salvarConfig, aplicarTema,
   fb, authFns, eu, refUsuario, dados, perfis, meusBloqueios, restritos, obterPerfil, linhaPessoa,
   desbloquear, alternarRestricao, marcarPresenca, iniciarRede, montarBarraRede, pintarBarraRede, ouvirAvisos, salvarPrivacidadeConta, confirmarHF, abrirOpcoes, pilha
-} from "./rede.js?v=240";
+} from "./rede.js?v=241";
 import { MOTIVOS_DESATIVAR, desativarConta, pedirExclusao, reautenticar, provedor } from "./conta.js?v=23";
-import { ligarEditarPerfil, abrirEditar } from "./editar-perfil.js?v=2";
+import { ligarEditarPerfil, abrirEditar } from "./editar-perfil.js?v=3";
 import { camposEndereco, textoCidade } from "./endereco.js?v=1";
 import { salvarPerfil, emailDaConta } from "./funcoes.js?v=9";
 import { senhaForte, primeiroProblema, ligarSenhaForte } from "./senha-forte.js?v=1";
-import { montarArmazenamento, resumoLinha, CSS_ARMAZENAMENTO } from "./dados-aparelho.js?v=5";
-import { lerModoDuo, montarModoDuo, valorDuo, textoModoDuo, salvarModoDuo } from "./duo-modo.js?v=13";
+import { montarArmazenamento, resumoLinha, CSS_ARMAZENAMENTO } from "./dados-aparelho.js?v=6";
+import { lerModoDuo, montarModoDuo, valorDuo, salvarModoDuo } from "./duo-modo.js?v=13";
 
 function pintarConfig() {
   pintarAvatar($("cfgAvatar"), dados.fotoPerfil, dados.nome);
   $("cfgNome").textContent = dados.nome || "Você";
   $("cfgEmail").textContent = [dados.nickname && "@" + dados.nickname, dados.email || eu?.email].filter(Boolean).join(" · ");
-  $("cfgVerificacaoTxt").textContent = dados.verificado ? "Seu perfil é verificado" : (dados.solicitacaoVerificacao ? "Solicitação em análise" : "Solicite o selo de perfil verificado");
-  $("cfgNotifTxt").textContent = $("cfgNotifTxt2").textContent = TEXTO_PUSH[estadoPush(eu.uid, dados)] || "";
-  $("cfgBloqueadosTxt").textContent = meusBloqueios.size ? `${meusBloqueios.size} ${meusBloqueios.size === 1 ? "conta" : "contas"}` : "Ninguém bloqueado";
-  $("cfgRestritosTxt").textContent = restritos.size ? `${restritos.size} ${restritos.size === 1 ? "conta" : "contas"}` : "Ninguém restrito";
+  $("cfgVerificacaoTxt").textContent = dados.verificado ? "Verificado" : (dados.solicitacaoVerificacao ? "Em análise" : "");
+  const estPush = estadoPush(eu.uid, dados);
+  $("cfgNotifTxt").textContent = { ligado: "Ligadas", desligado: "Desligadas", bloqueado: "Bloqueadas" }[estPush] || "";
+  $("cfgNotifTxt2").textContent = TEXTO_PUSH[estPush] || "";
+  $("cfgBloqueadosTxt").textContent = meusBloqueios.size || "";
+  $("cfgRestritosTxt").textContent = restritos.size || "";
   document.querySelectorAll("#cfgSocialVis [data-valor]").forEach((b) => b.classList.toggle("on", b.dataset.valor === (dados.socialVisibilidade || "todos")));
   const modoDuo = lerModoDuo(dados.duoCapa);
   document.querySelectorAll("#cfgDuoCapa [data-valor]").forEach((b) => b.classList.toggle("on", b.dataset.valor === modoDuo.estilo));
   $("cfgDuoClique").checked = modoDuo.clique;
   $("cfgDuoCliqueLinha").hidden = !["gaveta", "bolinha"].includes(modoDuo.estilo);
-  $("cfgDuoTxt").textContent = textoModoDuo(dados.duoCapa);
-  $("cfgEnderecoTxt").textContent = resumoEndereco(dados.endereco) || "Privado: não aparece para outros usuários";
+  $("cfgEnderecoTxt").textContent = resumoEndereco(dados.endereco) || "Privado";
   document.querySelectorAll("#cfgTema [data-valor]").forEach((b) => b.classList.toggle("on", b.dataset.valor === config.tema));
   $("cfgOnline").checked = config.mostrarOnline !== false;
   $("cfgSons").checked = config.sons !== false;
@@ -42,16 +43,12 @@ function pintarConfig() {
   // Gênero (privado: ninguém vê; só decide se a pessoa está no público de uma publicação com filtro de gênero)
   const gen = ["f", "m", "o"].includes(dados.genero) ? dados.genero : "";
   document.querySelectorAll("#cfgGenero [data-valor]").forEach((b) => b.classList.toggle("on", b.dataset.valor === gen));
-  $("cfgGeneroTxt").textContent = "Privado: só serve para o público das publicações";
   // Diário e Flash
   const qc = dados.diarioConfig?.quemComenta || "todos";
   document.querySelectorAll("#cfgComenta [data-valor]").forEach((b) => b.classList.toggle("on", b.dataset.valor === qc));
   $("cfgPermiteFlash").checked = (permiteFlash ?? dados.permiteFlash) !== false;
   const pm = permiteMarcar || dados.permiteMarcar || "todos";
   document.querySelectorAll("#cfgMarcar [data-valor]").forEach((b) => b.classList.toggle("on", b.dataset.valor === pm));
-  $("cfgMarcarTxt").textContent = { todos: "Qualquer pessoa pode marcar e mencionar você", seguindo: "Só quem você segue pode marcar e mencionar você", ninguem: "Ninguém pode marcar ou mencionar você" }[pm];
-  const fc = dados.flashConfig || {};
-  $("cfgFlashTxt").textContent = [fc.publico === "amigos" ? "Só Amigos próximos" : "Todos que seguem você", Array.isArray(fc.ocultarDe) && fc.ocultarDe.length ? `oculto de ${fc.ocultarDe.length}` : "", fc.respostas === "ninguem" ? "respostas desligadas" : fc.respostas === "seguindo" ? "respostas de quem você segue" : ""].filter(Boolean).join(" · ");
   pintarResumos();
 }
 // ---------- menu e páginas (23/12/2026): mesmo estilo das Configurações do Mensagens ----------
@@ -81,15 +78,19 @@ document.querySelector(".topo [data-voltar]").addEventListener("click", (e) => {
 // Escolha entre várias opções: a linha mostra o valor de agora e abre a lista (antes eram botões espremidos lado a lado).
 document.querySelectorAll("[data-escolha]").forEach((b) => b.addEventListener("click", () => {
   const box = $(b.dataset.escolha);
-  abrirOpcoes(b.querySelector("b").textContent, [...box.querySelectorAll("[data-valor]")].map((o) => ({ rotulo: o.textContent, sub: o.dataset.sub, marcado: o.classList.contains("on"), fn: () => o.click() })));
+  abrirOpcoes(b.querySelector("b").textContent, [...box.querySelectorAll("[data-valor]")].map((o) => ({ rotulo: o.textContent, sub: o.dataset.sub, marcado: o.classList.contains("on"), fn: () => o.click() })), b.dataset.nota);
+}));
+// Liga/desliga que muda algo além do nome: a lista mostra só "Ligado"; a explicação aparece ao abrir.
+document.querySelectorAll("[data-chave]").forEach((b) => b.addEventListener("click", () => {
+  const c = $(b.dataset.chave);
+  const por = (v) => () => { if (c.checked === v) return; c.checked = v; c.dispatchEvent(new Event("change")); pintarResumos(); };
+  abrirOpcoes(b.querySelector("b").textContent, [{ rotulo: "Ligado", marcado: c.checked, fn: por(true) }, { rotulo: "Desligado", marcado: !c.checked, fn: por(false) }], b.dataset.nota);
 }));
 function pintarResumos() {
+  document.querySelectorAll("[data-val-chave]").forEach((v) => { v.textContent = $(v.dataset.valChave).checked ? "Ligado" : "Desligado"; });
   document.querySelectorAll("[data-val]").forEach((v) => { v.textContent = $(v.dataset.val).querySelector(".on")?.textContent || ""; });
   const val = (id) => $(id).querySelector(".on")?.textContent || "";
-  $("resTema").textContent = { Claro: "Tema claro", Escuro: "Tema escuro" }[val("cfgTema")] || "Tema automático";
-  $("resPriv").textContent = `${config.mostrarOnline !== false ? "Online visível" : "Online escondido"} · leitura ${config.confirmacaoLeitura !== false ? "ligada" : "desligada"}`;
-  $("resConta").textContent = [dados.verificado ? "Verificado" : "", dados.endereco?.cidade ? "Endereço salvo" : "Sem endereço salvo"].filter(Boolean).join(" · ");
-  $("resPub").textContent = `Comentários: ${val("cfgComenta").toLowerCase() || "todos"}`;
+  $("resTema").textContent = val("cfgTema") || "Automático";
 }
 
 // ---------- dentro do Mensagens ----------
@@ -159,11 +160,11 @@ document.querySelectorAll("#cfgComenta [data-valor]").forEach((b) => b.addEventL
   try { await fb.setDoc(refUsuario, { diarioConfig: { quemComenta: v } }, { merge: true }); toast("Salvo: vale para as próximas publicações"); }
   catch (e) { toast("Não foi possível salvar: " + erroAmigavel(e)); }
 }));
-$("cfgFlash").addEventListener("click", () => import("./stories.js?v=211").then((m) => {
+$("cfgFlash").addEventListener("click", () => import("./stories.js?v=212").then((m) => {
   m.abrirConfigFlash();
   const f = $("folhaLista"); const volta = () => { f?.removeEventListener("fechada", volta); setTimeout(pintarConfig, 60); }; f?.addEventListener("fechada", volta);
 }));
-$("cfgInsights").addEventListener("click", () => import("./insights.js?v=203").then((m) => m.abrirInsights()));
+$("cfgInsights").addEventListener("click", () => import("./insights.js?v=204").then((m) => m.abrirInsights()));
 $("cfgGosto").addEventListener("click", async () => {
   if (!await confirmarHF({ titulo: "Recomeçar o seu Principais?", texto: "O Diário esquece o que aprendeu sobre o seu gosto neste aparelho e volta a mostrar o que está em alta.", ok: "Recomeçar", icone: "alerta", cor: "normal" })) return;
   try { localStorage.removeItem("hf-gosto"); } catch {}
@@ -171,7 +172,7 @@ $("cfgGosto").addEventListener("click", async () => {
 });
 
 // Verificação: tela completa (verificacao.js) com situação, requisitos e o pedido em passos.
-function solicitarVerificacao() { import("./verificacao.js?v=197").then((m) => m.abrirVerificacao({ aoMudar: pintarConfig })); }
+function solicitarVerificacao() { import("./verificacao.js?v=198").then((m) => m.abrirVerificacao({ aoMudar: pintarConfig })); }
 
 async function abrirContas(tipo) {
   const bloqueados = tipo === "bloqueados";
@@ -205,7 +206,7 @@ $("cfgTema").addEventListener("click", (e) => {
 });
 // Online e leitura valem para a conta inteira (todos os aparelhos).
 async function salvarPrivacidade() {
-  try { await salvarPrivacidadeConta(); toast("Salvo em todos os seus aparelhos"); }
+  try { await salvarPrivacidadeConta(); toast("Salvo"); }
   catch (e) { toast("Não foi possível salvar: " + erroAmigavel(e)); }
 }
 $("cfgOnline").addEventListener("change", () => { config.mostrarOnline = $("cfgOnline").checked; marcarPresenca(); salvarPrivacidade(); });
@@ -218,7 +219,7 @@ $("cfgProtegido").addEventListener("change", async () => {
   try {
     await salvarPerfil({ protegido: valor });
     perfis.delete(eu.uid);
-    toast(valor ? "Proteção ligada: suas fotos aparecem com o @ de quem vê" : "Proteção desligada");
+    toast(valor ? "Proteção ligada" : "Proteção desligada");
   } catch (err) { dados.protegido = antes; pintarConfig(); toast("Não foi possível salvar: " + erroAmigavel(err)); }
 });
 $("cfgBloqueados").addEventListener("click", () => abrirContas("bloqueados"));
@@ -246,7 +247,7 @@ async function mudarDuo(valor) {
   try {
     await salvarModoDuo(fb, eu.uid, valor);
     perfis.delete(eu.uid);
-    toast("Pronto: " + textoModoDuo(valor));
+    toast("Salvo");
   } catch (err) { dados.duoCapa = antes; pintarConfig(); toast("Não foi possível salvar: " + erroAmigavel(err)); }
 }
 $("cfgDuoCapa").addEventListener("click", (e) => {
@@ -261,7 +262,7 @@ $("cfgDuoClique").addEventListener("change", (e) => mudarDuo(montarModoDuo(lerMo
 function resumoEndereco(e) {
   if (!e || !(e.rua || e.cidade)) return "";
   const local = [e.bairro, textoCidade(e)].filter(Boolean).join(" · ");
-  return `Cadastrado${local ? ": " + local : ""}`;
+  return local || "Cadastrado";
 }
 // Campos do endereço (componente comum: Estado, Cidade do IBGE, CEP que preenche o resto...).
 let endCampos = null;
@@ -338,10 +339,9 @@ function pintarPush() {
   $("pushAviso").hidden = !aviso; $("pushAvisoTxt").textContent = aviso;
   const pref = dados.pushPref || {};
   const box = $("pushCats");
-  box.replaceChildren(...CATEGORIAS_PUSH.map(([k, nome, desc]) => {
+  box.replaceChildren(...CATEGORIAS_PUSH.map(([k, nome]) => {
     const l = document.createElement("label"); l.className = "cfg-item";
     const tx = document.createElement("span"); tx.className = "txt"; tx.textContent = nome;
-    const sm = document.createElement("small"); sm.textContent = desc; tx.appendChild(sm);
     const sw = document.createElement("span"); sw.className = "switch";
     const inp = document.createElement("input"); inp.type = "checkbox"; inp.checked = pref[k] !== false; inp.dataset.cat = k;
     inp.addEventListener("change", async () => {
@@ -354,7 +354,7 @@ function pintarPush() {
   }));
   box.classList.toggle("off", !ligado);
   const n = (dados.pushTokens || []).length;
-  $("pushAparelhos").textContent = n ? `Ligadas em ${n} ${n === 1 ? "aparelho" : "aparelhos"} (${(dados.pushTokens || []).map((x) => x.app).filter(Boolean).slice(0, 5).join(", ")}). As escolhas acima valem para todos.` : "Ligue em cada aparelho em que você quer receber (celular, computador).";
+  $("pushAparelhos").textContent = n > 1 ? `Vale para os seus ${n} aparelhos` : "";
   $("pushTeste").disabled = !ligado;
   pintarTelaCheia();
   pintarConfig();

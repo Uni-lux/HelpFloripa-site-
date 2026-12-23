@@ -45,10 +45,10 @@
       document.documentElement.dataset.theme = escuro ? "dark" : "light";
     })();
   </script>
-  <link rel="stylesheet" href="rede.css?v=138" />
+  <link rel="stylesheet" href="rede.css?v=139" />
   <script type="module" src="firebase.js"></script>
   <script type="module" src="auth-guard.js"></script>
-  <script type="module" src="configuracoes.js?v=271"></script>
+  <script type="module" src="configuracoes.js?v=272"></script>
 </head>
 <body>
   <header class="topo topo-app">
@@ -65,36 +65,36 @@
         <button type="button" class="cfgv-perfil" id="cfgEditar" aria-label="Editar perfil"><span class="avatar" id="cfgAvatar"></span><span class="txt"><b id="cfgNome"></b><small id="cfgEmail"></small><em>Editar perfil</em></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
         <h3>Sua conta</h3>
         <div class="cfgv-grupo">
-          <button type="button" class="cfgv-ir" data-ir="conta"><span class="ic"><svg class="i"><use href="#i-pessoa"/></svg></span><span class="txt"><b>Dados da conta</b><small id="resConta">Endereço, gênero e selo de verificado</small></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
-          <button type="button" class="cfgv-ir" data-ir="seguranca"><span class="ic"><svg class="i"><use href="#i-chave"/></svg></span><span class="txt"><b>Senha e e-mail</b><small id="resSeg">Como você entra na conta</small></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
-          <button type="button" class="cfgv-ir" data-ir="privacidade"><span class="ic"><svg class="i"><use href="#i-cadeado"/></svg></span><span class="txt"><b>Privacidade</b><small id="resPriv">Online, leitura e quem vê suas conexões</small></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
+          <button type="button" class="cfgv-ir" data-ir="conta"><span class="ic"><svg class="i"><use href="#i-pessoa"/></svg></span><span class="txt"><b>Dados da conta</b></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
+          <button type="button" class="cfgv-ir" data-ir="seguranca"><span class="ic"><svg class="i"><use href="#i-chave"/></svg></span><span class="txt"><b>Senha e e-mail</b></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
+          <button type="button" class="cfgv-ir" data-ir="privacidade"><span class="ic"><svg class="i"><use href="#i-cadeado"/></svg></span><span class="txt"><b>Privacidade</b></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
         </div>
         <h3>No app</h3>
         <div class="cfgv-grupo">
-          <button type="button" class="cfgv-ir" data-ir="notificacoes"><span class="ic"><svg class="i"><use href="#i-sino"/></svg></span><span class="txt"><b>Notificações</b><small id="cfgNotifTxt"></small></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
-          <button type="button" class="cfgv-ir" data-ir="aparencia"><span class="ic"><svg class="i"><use href="#i-lua"/></svg></span><span class="txt"><b>Aparência</b><small id="resTema">Tema claro ou escuro</small></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
-          <button type="button" class="cfgv-ir" data-ir="publicacoes"><span class="ic"><svg class="i"><use href="#i-grade"/></svg></span><span class="txt"><b>Publicações e Flash</b><small id="resPub">Quem comenta, marca e compartilha</small></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
-          <button type="button" class="cfgv-ir" id="cfgArmazenamento"><span class="ic"><svg class="i"><use href="#i-salvo"/></svg></span><span class="txt"><b>Armazenamento e dados</b><small id="cfgArmTxt">Guarda o app no aparelho para usar sem internet</small></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
+          <button type="button" class="cfgv-ir" data-ir="notificacoes"><span class="ic"><svg class="i"><use href="#i-sino"/></svg></span><span class="txt"><b>Notificações</b></span><span class="val" id="cfgNotifTxt"></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
+          <button type="button" class="cfgv-ir" data-ir="aparencia"><span class="ic"><svg class="i"><use href="#i-lua"/></svg></span><span class="txt"><b>Aparência</b></span><span class="val" id="resTema"></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
+          <button type="button" class="cfgv-ir" data-ir="publicacoes"><span class="ic"><svg class="i"><use href="#i-grade"/></svg></span><span class="txt"><b>Publicações e Flash</b></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
+          <button type="button" class="cfgv-ir" id="cfgArmazenamento"><span class="ic"><svg class="i"><use href="#i-salvo"/></svg></span><span class="txt"><b>Armazenamento e dados</b></span><span class="val" id="cfgArmTxt"></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
         </div>
         <h3>Proteção e mobilidade</h3>
         <div class="cfgv-grupo">
-          <a class="cfgv-ir" href="alertas.html#config"><span class="ic"><svg class="i"><use href="#i-alerta"/></svg></span><span class="txt"><b>Help e alertas</b><small>Distância e o que aparece perto de você</small></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></a>
-          <a class="cfgv-ir" href="alertas.html?aba=pets"><span class="ic"><svg class="i"><use href="#i-coracao"/></svg></span><span class="txt"><b>RG dos meus pets</b><small>Para ele ser encontrado se sumir</small></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></a>
-          <a class="cfgv-ir" href="presentes.html"><span class="ic"><svg class="i"><use href="#i-estrela"/></svg></span><span class="txt"><b>Presentes</b><small>Quem pode me enviar presentes</small></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></a>
-          <a class="cfgv-ir" href="entregador.html"><span class="ic"><svg class="i"><use href="#i-pin"/></svg></span><span class="txt"><b>Entregador ou motorista</b><small>Seu cadastro para entregas e corridas</small></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></a>
+          <a class="cfgv-ir" href="alertas.html#config"><span class="ic"><svg class="i"><use href="#i-alerta"/></svg></span><span class="txt"><b>Help e alertas</b></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></a>
+          <a class="cfgv-ir" href="alertas.html?aba=pets"><span class="ic"><svg class="i"><use href="#i-coracao"/></svg></span><span class="txt"><b>RG dos meus pets</b></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></a>
+          <a class="cfgv-ir" href="presentes.html"><span class="ic"><svg class="i"><use href="#i-estrela"/></svg></span><span class="txt"><b>Presentes</b></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></a>
+          <a class="cfgv-ir" href="entregador.html"><span class="ic"><svg class="i"><use href="#i-pin"/></svg></span><span class="txt"><b>Entregador ou motorista</b></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></a>
         </div>
         <h3>Seus lugares</h3>
         <div class="cfgv-grupo">
-          <a class="cfgv-ir" href="negocios.html"><span class="ic"><svg class="i"><use href="#i-maleta"/></svg></span><span class="txt"><b>Meus negócios</b><small>Freelances, delivery, lojinha, imóveis, saúde e automotivo</small></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></a>
-          <a class="cfgv-ir" href="social.html"><span class="ic"><svg class="i"><use href="#i-teia"/></svg></span><span class="txt"><b>Meu diário</b><small>Momentos, duo, família e amigos</small></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></a>
-          <a class="cfgv-ir" href="reclamacoes.html"><span class="ic"><svg class="i"><use href="#i-alerta"/></svg></span><span class="txt"><b>Reclamações</b><small>As que você fez e as dos seus negócios</small></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></a>
-          <a class="cfgv-ir" href="admin.html" id="cfgEquipe" hidden><span class="ic"><svg class="i"><use href="#i-cadeado"/></svg></span><span class="txt"><b>Painel da equipe</b><small>Só aparece para quem é da equipe</small></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></a>
+          <a class="cfgv-ir" href="negocios.html"><span class="ic"><svg class="i"><use href="#i-maleta"/></svg></span><span class="txt"><b>Meus negócios</b></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></a>
+          <a class="cfgv-ir" href="social.html"><span class="ic"><svg class="i"><use href="#i-teia"/></svg></span><span class="txt"><b>Meu diário</b></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></a>
+          <a class="cfgv-ir" href="reclamacoes.html"><span class="ic"><svg class="i"><use href="#i-alerta"/></svg></span><span class="txt"><b>Reclamações</b></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></a>
+          <a class="cfgv-ir" href="admin.html" id="cfgEquipe" hidden><span class="ic"><svg class="i"><use href="#i-cadeado"/></svg></span><span class="txt"><b>Painel da equipe</b></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></a>
         </div>
         <h3>Ajuda</h3>
         <div class="cfgv-grupo">
-          <a class="cfgv-ir" href="suporte.html"><span class="ic"><svg class="i"><use href="#i-envelope"/></svg></span><span class="txt"><b>Falar com o suporte</b><small>Abra um chamado e acompanhe a resposta</small></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></a>
-          <a class="cfgv-ir" href="ajuda.html"><span class="ic"><svg class="i"><use href="#i-ajuda"/></svg></span><span class="txt"><b>Central de ajuda</b><small>Respostas para as dúvidas mais comuns</small></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></a>
-          <button type="button" class="cfgv-ir" data-ir="termos"><span class="ic"><svg class="i"><use href="#i-doc"/></svg></span><span class="txt"><b>Termos e privacidade</b><small>Regras de uso e o que fazemos com seus dados</small></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
+          <a class="cfgv-ir" href="suporte.html"><span class="ic"><svg class="i"><use href="#i-envelope"/></svg></span><span class="txt"><b>Falar com o suporte</b></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></a>
+          <a class="cfgv-ir" href="ajuda.html"><span class="ic"><svg class="i"><use href="#i-ajuda"/></svg></span><span class="txt"><b>Central de ajuda</b></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></a>
+          <button type="button" class="cfgv-ir" data-ir="termos"><span class="ic"><svg class="i"><use href="#i-doc"/></svg></span><span class="txt"><b>Termos e privacidade</b></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
         </div>
         <div class="cfgv-fim">
           <button type="button" class="cfgv-sair" id="cfgSair"><svg class="i s"><use href="#i-sair"/></svg>Sair da conta</button>
@@ -104,72 +104,74 @@
 
       <section class="cfgv-pag" data-pag="conta" hidden>
         <div class="cfgv-grupo">
-          <button type="button" class="cfgv-ir" id="cfgEndereco"><span class="ic"><svg class="i"><use href="#i-pin"/></svg></span><span class="txt"><b>Endereço</b><small id="cfgEnderecoTxt">Privado: não aparece para outros usuários</small></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
-          <button type="button" class="cfgv-ir" data-escolha="cfgGenero"><span class="ic"><svg class="i"><use href="#i-pessoa"/></svg></span><span class="txt"><b>Gênero</b><small id="cfgGeneroTxt">Privado e opcional</small></span><span class="val" data-val="cfgGenero"></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
+          <button type="button" class="cfgv-ir" id="cfgEndereco"><span class="ic"><svg class="i"><use href="#i-pin"/></svg></span><span class="txt"><b>Endereço</b><small id="cfgEnderecoTxt"></small></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
+          <button type="button" class="cfgv-ir" data-escolha="cfgGenero" data-nota="Privado. Só serve para quem escolhe o público de uma publicação."><span class="ic"><svg class="i"><use href="#i-pessoa"/></svg></span><span class="txt"><b>Gênero</b></span><span class="val" data-val="cfgGenero"></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
           <div class="segmentado" id="cfgGenero" hidden><button type="button" data-valor="f">Feminino</button><button type="button" data-valor="m">Masculino</button><button type="button" data-valor="o">Outro</button><button type="button" data-valor="">Prefiro não dizer</button></div>
-          <button type="button" class="cfgv-ir" id="cfgVerificacao"><span class="ic"><svg class="i"><use href="#i-selo"/></svg></span><span class="txt"><b>Verificação do perfil</b><small id="cfgVerificacaoTxt">Solicite o selo de perfil verificado</small></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
+          <button type="button" class="cfgv-ir" id="cfgVerificacao"><span class="ic"><svg class="i"><use href="#i-selo"/></svg></span><span class="txt"><b>Verificação do perfil</b><small id="cfgVerificacaoTxt"></small></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
         </div>
         <div class="cfgv-grupo">
-          <button type="button" class="cfgv-ir" id="cfgBaixarDados"><span class="ic"><svg class="i"><use href="#i-doc"/></svg></span><span class="txt"><b>Baixar meus dados</b><small>Uma cópia de tudo o que está na sua conta (LGPD)</small></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
+          <button type="button" class="cfgv-ir" id="cfgBaixarDados"><span class="ic"><svg class="i"><use href="#i-doc"/></svg></span><span class="txt"><b>Baixar meus dados</b></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
         </div>
-        <p class="cfgv-nota">Nome, @usuário, foto, bio, cidade e telefone ficam em Editar perfil.</p>
       </section>
       <section class="cfgv-pag" data-pag="seguranca" hidden>
         <div class="cfgv-grupo">
-          <button type="button" class="cfgv-ir" id="cfgSenha"><span class="ic"><svg class="i"><use href="#i-chave"/></svg></span><span class="txt"><b>Alterar senha</b><small id="cfgSenhaTxt">Troque a senha da sua conta</small></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
-          <button type="button" class="cfgv-ir" id="cfgEmailTrocar"><span class="ic"><svg class="i"><use href="#i-envelope"/></svg></span><span class="txt"><b>Alterar e-mail</b><small id="cfgEmailTxt">Confirmação pelo novo e-mail</small></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
+          <button type="button" class="cfgv-ir" id="cfgSenha"><span class="ic"><svg class="i"><use href="#i-chave"/></svg></span><span class="txt"><b>Alterar senha</b></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
+          <button type="button" class="cfgv-ir" id="cfgEmailTrocar"><span class="ic"><svg class="i"><use href="#i-envelope"/></svg></span><span class="txt"><b>Alterar e-mail</b></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
         </div>
         <p class="cfgv-nota">O Help Floripa nunca pede a sua senha por mensagem, ligação ou e-mail.</p>
       </section>
       <section class="cfgv-pag" data-pag="privacidade" hidden>
         <h3>Nas conversas</h3>
         <div class="cfgv-grupo">
-          <label class="cfgv-ir"><span class="ic"><svg class="i"><use href="#i-olho"/></svg></span><span class="txt"><b>Mostrar quando estou online</b><small>Se desligar, você também não vê quem está online</small></span><span class="switch"><input type="checkbox" id="cfgOnline" /><span></span></span></label>
-          <label class="cfgv-ir"><span class="ic"><svg class="i"><use href="#i-check"/></svg></span><span class="txt"><b>Confirmação de leitura</b><small>Se desligar, ninguém vê quando você leu e você também não vê</small></span><span class="switch"><input type="checkbox" id="cfgLeitura" /><span></span></span></label>
+          <button type="button" class="cfgv-ir" data-chave="cfgOnline" data-nota="Desligado, você também não vê quem está online."><span class="ic"><svg class="i"><use href="#i-olho"/></svg></span><span class="txt"><b>Status online</b></span><span class="val" data-val-chave="cfgOnline"></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
+          <input type="checkbox" id="cfgOnline" hidden />
+          <button type="button" class="cfgv-ir" data-chave="cfgLeitura" data-nota="Desligada, ninguém vê quando você leu e você também não vê quem leu."><span class="ic"><svg class="i"><use href="#i-check"/></svg></span><span class="txt"><b>Confirmação de leitura</b></span><span class="val" data-val-chave="cfgLeitura"></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
+          <input type="checkbox" id="cfgLeitura" hidden />
         </div>
         <h3>No perfil</h3>
         <div class="cfgv-grupo">
-          <button type="button" class="cfgv-ir" data-escolha="cfgSocialVis"><span class="ic"><svg class="i"><use href="#i-teia"/></svg></span><span class="txt"><b>Quem vê suas conexões</b><small>Quem não estiver liberado não vê a lista</small></span><span class="val" data-val="cfgSocialVis"></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
+          <button type="button" class="cfgv-ir" data-escolha="cfgSocialVis"><span class="ic"><svg class="i"><use href="#i-teia"/></svg></span><span class="txt"><b>Quem vê suas conexões</b></span><span class="val" data-val="cfgSocialVis"></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
           <div class="segmentado" id="cfgSocialVis" hidden><button type="button" data-valor="todos">Todos</button><button type="button" data-valor="seguidores" data-sub="Quem segue você">Seguidores</button><button type="button" data-valor="amigos" data-sub="Vocês se seguem">Amigos</button><button type="button" data-valor="ocultar">Ninguém</button></div>
-          <button type="button" class="cfgv-ir" data-escolha="cfgDuoCapa"><span class="ic"><svg class="i"><use href="#i-rosa"/></svg></span><span class="txt"><b>Seu duo no perfil</b><small id="cfgDuoTxt"></small></span><span class="val" data-val="cfgDuoCapa"></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
+          <button type="button" class="cfgv-ir" data-escolha="cfgDuoCapa"><span class="ic"><svg class="i"><use href="#i-rosa"/></svg></span><span class="txt"><b>Seu duo no perfil</b></span><span class="val" data-val="cfgDuoCapa"></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
           <div class="segmentado" id="cfgDuoCapa" hidden><button type="button" data-valor="gaveta" data-sub="Cartão ao tocar na rosinha">Prévia</button><button type="button" data-valor="bolinha" data-sub="A foto do duo">Bolinha</button><button type="button" data-valor="rosa">Só a rosinha</button><button type="button" data-valor="ocultar">Não mostrar</button></div>
-          <label class="cfgv-ir" id="cfgDuoCliqueLinha"><span class="ic"><svg class="i"><use href="#i-pessoa"/></svg></span><span class="txt"><b>Tocar abre o perfil do duo</b><small>Na prévia e na bolinha</small></span><span class="switch"><input type="checkbox" id="cfgDuoClique" /><span></span></span></label>
-          <label class="cfgv-ir"><span class="ic"><svg class="i"><use href="#i-cadeado"/></svg></span><span class="txt"><b>Proteger minhas fotos e publicações</b><small>No app, o print sai preto. No navegador, não dá para imprimir nem salvar, e a foto leva o @ de quem vê</small></span><span class="switch"><input type="checkbox" id="cfgProtegido" /><span></span></span></label>
+          <label class="cfgv-ir" id="cfgDuoCliqueLinha"><span class="ic"><svg class="i"><use href="#i-pessoa"/></svg></span><span class="txt"><b>Tocar abre o perfil do duo</b></span><span class="switch"><input type="checkbox" id="cfgDuoClique" /><span></span></span></label>
+          <button type="button" class="cfgv-ir" data-chave="cfgProtegido" data-nota="No app, o print sai preto. No navegador, dificulta imprimir e salvar. A foto leva o @ de quem vê."><span class="ic"><svg class="i"><use href="#i-cadeado"/></svg></span><span class="txt"><b>Proteger publicações</b></span><span class="val" data-val-chave="cfgProtegido"></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
+          <input type="checkbox" id="cfgProtegido" hidden />
         </div>
         <h3>Contas</h3>
         <div class="cfgv-grupo">
-          <button type="button" class="cfgv-ir" id="cfgBloqueados"><span class="ic"><svg class="i"><use href="#i-bloquear"/></svg></span><span class="txt"><b>Contas bloqueadas</b><small id="cfgBloqueadosTxt">Ninguém bloqueado</small></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
-          <button type="button" class="cfgv-ir" id="cfgRestritos"><span class="ic"><svg class="i"><use href="#i-restringir"/></svg></span><span class="txt"><b>Contas restritas</b><small id="cfgRestritosTxt">Ninguém restrito</small></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
+          <button type="button" class="cfgv-ir" id="cfgBloqueados"><span class="ic"><svg class="i"><use href="#i-bloquear"/></svg></span><span class="txt"><b>Contas bloqueadas</b></span><span class="val" id="cfgBloqueadosTxt"></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
+          <button type="button" class="cfgv-ir" id="cfgRestritos"><span class="ic"><svg class="i"><use href="#i-restringir"/></svg></span><span class="txt"><b>Contas restritas</b></span><span class="val" id="cfgRestritosTxt"></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
         </div>
       </section>
       <section class="cfgv-pag" data-pag="notificacoes" hidden>
         <div class="cfgv-grupo">
-          <button type="button" class="cfgv-ir" id="cfgNotifNavegador"><span class="ic"><svg class="i"><use href="#i-sino"/></svg></span><span class="txt"><b>Notificações no celular</b><small id="cfgNotifTxt2">O que avisar e como</small></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
-          <label class="cfgv-ir" id="linhaSonsCfg"><span class="ic"><svg class="i"><use href="#i-som"/></svg></span><span class="txt"><b>Sons</b><small>Toque curto com o site aberto</small></span><span class="switch"><input type="checkbox" id="cfgSons" /><span></span></span></label>
-          <button type="button" class="cfgv-ir" id="cfgAjusteAndroid" hidden><span class="ic"><svg class="i"><use href="#i-som"/></svg></span><span class="txt"><b>Sons e vibração</b><small>Escolha nos ajustes do Android</small></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
+          <button type="button" class="cfgv-ir" id="cfgNotifNavegador"><span class="ic"><svg class="i"><use href="#i-sino"/></svg></span><span class="txt"><b>Notificações no celular</b><small id="cfgNotifTxt2"></small></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
+          <label class="cfgv-ir" id="linhaSonsCfg"><span class="ic"><svg class="i"><use href="#i-som"/></svg></span><span class="txt"><b>Sons</b></span><span class="switch"><input type="checkbox" id="cfgSons" /><span></span></span></label>
+          <button type="button" class="cfgv-ir" id="cfgAjusteAndroid" hidden><span class="ic"><svg class="i"><use href="#i-som"/></svg></span><span class="txt"><b>Sons e vibração</b></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
         </div>
-        <p class="cfgv-nota">Os avisos da equipe e do suporte chegam sempre no sino.</p>
       </section>
       <section class="cfgv-pag" data-pag="aparencia" hidden>
         <div class="cfgv-grupo">
-          <button type="button" class="cfgv-ir" data-escolha="cfgTema"><span class="ic"><svg class="i"><use href="#i-lua"/></svg></span><span class="txt"><b>Tema</b><small>Vale também para as mensagens</small></span><span class="val" data-val="cfgTema"></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
+          <button type="button" class="cfgv-ir" data-escolha="cfgTema"><span class="ic"><svg class="i"><use href="#i-lua"/></svg></span><span class="txt"><b>Tema</b></span><span class="val" data-val="cfgTema"></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
           <div class="segmentado" id="cfgTema" hidden><button type="button" data-valor="sistema" data-sub="Segue o celular">Automático</button><button type="button" data-valor="claro">Claro</button><button type="button" data-valor="escuro">Escuro</button></div>
         </div>
       </section>
       <section class="cfgv-pag" data-pag="publicacoes" hidden>
         <h3>Quem pode</h3>
         <div class="cfgv-grupo">
-          <button type="button" class="cfgv-ir" data-escolha="cfgComenta"><span class="ic"><svg class="i"><use href="#i-chat"/></svg></span><span class="txt"><b>Comentar nas suas publicações</b><small>Vale para as próximas</small></span><span class="val" data-val="cfgComenta"></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
+          <button type="button" class="cfgv-ir" data-escolha="cfgComenta" data-nota="Vale para as próximas publicações."><span class="ic"><svg class="i"><use href="#i-chat"/></svg></span><span class="txt"><b>Comentar nas suas publicações</b></span><span class="val" data-val="cfgComenta"></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
           <div class="segmentado" id="cfgComenta" hidden><button type="button" data-valor="todos">Todos</button><button type="button" data-valor="seguidores" data-sub="Quem segue você">Seguidores</button><button type="button" data-valor="mutuos" data-sub="Vocês se seguem">Mútuos</button><button type="button" data-valor="ninguem">Ninguém</button></div>
-          <button type="button" class="cfgv-ir" data-escolha="cfgMarcar"><span class="ic"><svg class="i"><use href="#i-pessoa-mais"/></svg></span><span class="txt"><b>Marcar e mencionar você</b><small id="cfgMarcarTxt">Nas publicações e nos flashes</small></span><span class="val" data-val="cfgMarcar"></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
+          <button type="button" class="cfgv-ir" data-escolha="cfgMarcar"><span class="ic"><svg class="i"><use href="#i-pessoa-mais"/></svg></span><span class="txt"><b>Marcar e mencionar você</b></span><span class="val" data-val="cfgMarcar"></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
           <div class="segmentado" id="cfgMarcar" hidden><button type="button" data-valor="todos">Todos</button><button type="button" data-valor="seguindo">Quem eu sigo</button><button type="button" data-valor="ninguem">Ninguém</button></div>
-          <label class="cfgv-ir"><span class="ic"><svg class="i"><use href="#i-compartilhar"/></svg></span><span class="txt"><b>Compartilhar no Flash</b><small>Outras pessoas podem pôr suas publicações no flash delas, com o seu nome</small></span><span class="switch"><input type="checkbox" id="cfgPermiteFlash" /><span></span></span></label>
+          <button type="button" class="cfgv-ir" data-chave="cfgPermiteFlash" data-nota="Outras pessoas podem pôr suas publicações no flash delas, com o seu nome."><span class="ic"><svg class="i"><use href="#i-compartilhar"/></svg></span><span class="txt"><b>Compartilhar no Flash</b></span><span class="val" data-val-chave="cfgPermiteFlash"></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
+          <input type="checkbox" id="cfgPermiteFlash" hidden />
         </div>
         <h3>Flash e Diário</h3>
         <div class="cfgv-grupo">
-          <button type="button" class="cfgv-ir" id="cfgFlash"><span class="ic"><svg class="i"><use href="#i-raio"/></svg></span><span class="txt"><b>Configurações do Flash</b><small id="cfgFlashTxt">Quem vê, onde publicar, respostas e câmera</small></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
-          <button type="button" class="cfgv-ir" id="cfgInsights"><span class="ic"><svg class="i"><use href="#i-graf"/></svg></span><span class="txt"><b>Estatísticas do perfil</b><small>Alcance, interações e melhores publicações</small></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
-          <button type="button" class="cfgv-ir" id="cfgGosto"><span class="ic"><svg class="i"><use href="#i-estrela"/></svg></span><span class="txt"><b>Recomeçar o seu Principais</b><small>Apaga o que o Diário aprendeu sobre o seu gosto neste aparelho</small></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
+          <button type="button" class="cfgv-ir" id="cfgFlash"><span class="ic"><svg class="i"><use href="#i-raio"/></svg></span><span class="txt"><b>Configurações do Flash</b></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
+          <button type="button" class="cfgv-ir" id="cfgInsights"><span class="ic"><svg class="i"><use href="#i-graf"/></svg></span><span class="txt"><b>Estatísticas do perfil</b></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
+          <button type="button" class="cfgv-ir" id="cfgGosto"><span class="ic"><svg class="i"><use href="#i-estrela"/></svg></span><span class="txt"><b>Recomeçar o seu Principais</b></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
         </div>
       </section>
       <section class="cfgv-pag" data-pag="termos" hidden>
@@ -181,8 +183,8 @@
       </section>
       <section class="cfgv-pag" data-pag="encerrar" hidden>
         <div class="cfgv-grupo">
-          <button type="button" class="cfgv-ir" id="cfgDesativar"><span class="ic"><svg class="i"><use href="#i-olho-off"/></svg></span><span class="txt"><b>Desativar conta</b><small>Uma pausa: tudo fica guardado e você volta quando quiser</small></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
-          <button type="button" class="cfgv-ir perigo" id="cfgExcluir"><span class="ic"><svg class="i"><use href="#i-lixo"/></svg></span><span class="txt"><b>Excluir minha conta</b><small>Você tem 30 dias para mudar de ideia</small></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
+          <button type="button" class="cfgv-ir" id="cfgDesativar"><span class="ic"><svg class="i"><use href="#i-olho-off"/></svg></span><span class="txt"><b>Desativar conta</b></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
+          <button type="button" class="cfgv-ir perigo" id="cfgExcluir"><span class="ic"><svg class="i"><use href="#i-lixo"/></svg></span><span class="txt"><b>Excluir minha conta</b></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
         </div>
       </section>
     </div>
@@ -194,7 +196,7 @@
       <div class="folha-corpo pad">
         <div class="end-aviso"><svg class="i"><use href="#i-cadeado"/></svg><span><strong>Seu endereço é privado.</strong> Ele fica guardado na parte protegida da sua conta, que só você e a equipe do Help Floripa (para atendimento e segurança) conseguem ler. Não aparece no perfil, na busca, no social nem nas conversas, a não ser que você mesmo envie.</span></div>
         <div id="endCampos"></div>
-        <label class="end-perfil"><input type="checkbox" id="endUsarPerfil" /><span>Usar esta cidade no meu perfil<small>Só a cidade e o estado aparecem no perfil; rua, número e bairro continuam privados.</small></span></label>
+        <label class="end-perfil"><input type="checkbox" id="endUsarPerfil" /><span>Usar esta cidade no meu perfil<small>Rua, número e bairro continuam privados</small></span></label>
       </div>
       <div class="folha-rodape">
         <button type="button" class="btn sec" id="endRemover" style="margin-right:auto">Remover</button>
@@ -234,7 +236,7 @@
         <div class="end-aviso" id="pushAviso" hidden><svg class="i"><use href="#i-alerta"/></svg><span id="pushAvisoTxt"></span></div>
         <label class="cfg-item push-este"><svg class="i"><use href="#i-sino"/></svg><span class="txt">Neste aparelho<small id="pushEsteTxt"></small></span><span class="switch"><input type="checkbox" id="pushEste" /><span></span></span></label>
         <h3 class="push-h">O que avisar</h3>
-        <button type="button" class="cfg-item" id="pushTelaCheia" hidden><svg class="i"><use href="#i-alerta"/></svg><span class="txt">Ligações em tela cheia<small>Não permitido no Android · toque para permitir que a ligação apareça com o celular bloqueado</small></span></button>
+        <button type="button" class="cfg-item" id="pushTelaCheia" hidden><svg class="i"><use href="#i-alerta"/></svg><span class="txt">Ligações em tela cheia<small>Toque para permitir no Android</small></span></button>
         <div id="pushCats"></div>
         <p class="push-nota" id="pushAparelhos"></p>
       </div>
