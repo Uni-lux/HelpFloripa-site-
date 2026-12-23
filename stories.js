@@ -14,15 +14,15 @@ import {
   meusSeguindo, meusSeguindoPronto, escondido, silenciado, alternarSilenciar, obterPerfil, abrirOpcoes, abrirLista, linhaPessoa, pessoasEmPilha,
   salvarImagem, mandarMensagem, ganchos, confirmarHF, nomeCidade, blocoEnquete, refUsuario, podeMarcar, registrarEnquete, blocoCaixa,
   fotosDoPost, urlSegura, lerResumosEstrelas, escolherLocal as escolherLugar, CORES_FIG, temaFig, comMencoes, uidsMencionados,
-  responderNoChat, cartaoRespostaCaixa, fecharFolha, ajudaPublico, votosDaEnquete
+  responderNoChat, cartaoRespostaCaixa, comPerfilDeQuemRespondeu, fecharFolha, ajudaPublico, votosDaEnquete
 , proteger, ehProtegido, ligarStorage, publicacaoGuardada, abrirCompositor, abrirCompositorCom
-} from "./rede.js?v=232";
+} from "./rede.js?v=233";
 import { FILTROS, semFiltro, aplicarFiltro, imagemFiltrada, FiltroGL } from "./filtros-foto.js?v=3";
 import { lerPlano, nivelPlano } from "./planos-base.js?v=17";
 import { combinaPublico, leitorDe, temPublico, resumoPublico, publicoParaGravar } from "./publico-alvo.js?v=1";
 import { escolherPublico } from "./publico-tela.js?v=7";
 import { lerLocal } from "./local-escolhido.js?v=3";
-import { comRitmo } from "./ritmo.js?v=6";
+import { comRitmo } from "./ritmo.js?v=7";
 import { lerFlashesVisiveis, privacidadeDoFlash } from "./flash-privado.js?v=1";
 import { flashesDoNegocio, avisarFlashNegocio } from "./flash-negocio.js?v=27";
 import { minhaPosicao } from "./perto.js?v=3";
@@ -5409,7 +5409,7 @@ async function verQuemViu(sInicial, aoFechar, flashes, aoTrocar, { aoApagar = nu
     try {
       const x = await fb.getDocs(fb.query(fb.collection(fb.db, "caixa_respostas"), fb.where("autorId", "==", eu.uid), fb.where("alvo", "==", alvo), fb.limit(200)));
       if (minha !== vez) return;
-      const lista = x.docs.map((d) => ({ id: d.id, ...d.data() })).filter((r) => !r.uid || !escondido(r.uid)).sort((a, b) => ms(b.criadoEm) - ms(a.criadoEm));
+      const lista = (await comPerfilDeQuemRespondeu(x.docs.map((d) => ({ id: d.id, ...d.data() })))).filter((r) => !r.uid || !escondido(r.uid)).sort((a, b) => ms(b.criadoEm) - ms(a.criadoEm));
       const topo = el("div", "vv-enq-topo" + temaFig(c.cor));
       topo.append(el("small", null, c.anonima ? "PERGUNTAS · ANÔNIMAS" : "CAIXA DE PERGUNTAS"), el("strong", null, c.pergunta), el("span", null, `${lista.length} ${lista.length === 1 ? "resposta" : "respostas"}`));
       if (!lista.length) { conteudo.replaceChildren(topo, el("div", "lista-vazia", "Ainda sem respostas. Quando alguém responder, aparece aqui.")); return; }

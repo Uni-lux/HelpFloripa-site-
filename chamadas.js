@@ -458,7 +458,7 @@ function escolherResposta(tela) {
 }
 async function mandarResposta(conv, eu, texto) {
   const fb = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
-  const { comRitmo } = await import("./ritmo.js?v=6");
+  const { comRitmo } = await import("./ritmo.js?v=7");
   const f = { ...fb, db: db() };
   const ref = doc(db(), "conversas", conv);
   // Ligação do chat da equipe (equipe_dm) não tem conversa do site: antes a tela dizia "mensagem enviada" sem enviar nada.
