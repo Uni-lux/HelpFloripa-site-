@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Só no app de teste: tela vazia para os testes no aparelho e o Firebase de mentira do computador (10.0.2.2). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:networkSecurityConfig="@xml/rede_teste">
+        <activity android:name=".TelaTeste" android:exported="false" android:theme="@style/AppTheme.NoActionBar" android:windowSoftInputMode="adjustResize" />
+    </application>
+</manifest>

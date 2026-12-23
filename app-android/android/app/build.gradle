@@ -39,6 +39,12 @@ android {
         sourceSets.debug.manifest.srcFile 'src/galeria/AndroidManifest.xml'
         sourceSets.release.manifest.srcFile 'src/galeria/AndroidManifest.xml'
     }
+    // -PnoAparelho: tela vazia e Firebase do computador para os testes no aparelho (MensagensNoAparelhoTest). Nunca vai no app.
+    if (project.hasProperty('noAparelho')) {
+        sourceSets.debug.manifest.srcFile 'src/noAparelho/AndroidManifest.xml'
+        sourceSets.debug.java.srcDirs += 'src/noAparelho/java'
+        sourceSets.debug.res.srcDirs += 'src/noAparelho/res'
+    }
     buildTypes {
         // APK de teste com a mesma chave: assim cada versão nova instala por cima da anterior (sem desinstalar).
         debug {
