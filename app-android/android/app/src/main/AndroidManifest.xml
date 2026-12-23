@@ -108,6 +108,14 @@
             android:excludeFromRecents="true"
             android:showWhenLocked="true"
             android:turnScreenOn="true" />
+        <!-- "Ligar de volta" da chamada perdida (RetornoActivity, 23/12/2026): sem tela, vai direto para a ligação. -->
+        <activity
+            android:name=".RetornoActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.NoDisplay"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:noHistory="true" />
         <!-- Ligação nativa em andamento (EmLigacaoActivity + LigacaoNativa, 21/12/2026). -->
         <activity
             android:name=".EmLigacaoActivity"

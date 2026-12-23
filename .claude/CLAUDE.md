@@ -4579,10 +4579,15 @@ chat da equipe).
   arrastava o endereço (quadro cinza): `sem-menu-imagem.js`. (6) Ligação que começa e acaba no mesmo instante fechava o app: em serviço de 1º
   plano, contar o pedido como entregue (`noCaminho`) só DEPOIS do startForeground. Testes `t-segurar-link.mjs`, `LigacaoNoAparelhoTest` (vivaVozChamando, minimizar). Android virtual COM a janelinha: imagem
   `system-images;android-33;default` (a "atd" não tem SystemUI), bem mais lenta.
+- **Ligação minimizada com botões, arrastar para desligar e "Ligar de volta" direto (23/12/2026, prints do dono: "tudo passou" no #375; PR depois
+  do #375, sem regra nem função nova; só APK novo):** janelinha do vídeo (a do Android, `JanelaPip`, e a do app, `JanelaNoApp`) com Microfone · Encerrar ·
+  Câmera. Pílula da voz = foto · tempo · Microfone · Encerrar (sem setinha, "simples e profissional", pedido dele): o Encerrar só desliga ARRASTANDO para a esquerda (`EstiloLigacao.desliga`, 55% do caminho); um toque mostra a dica; o leitor de tela
+  desliga com o toque. **Ligar de volta** na notificação de chamada perdida = `RetornoActivity` (sem tela) → tela da ligação, sem passar pelo Mensagens; sem
+  permissão, outra conta ou ligação nativa desligada = pela página, como antes. Ligar sem a página: `LigacaoNativa.ligarSemPagina`.
 - **ONDE PARAMOS (23/12/2026, leia primeiro; substitui as notas de fim de chat de 19, 20 e 22/12):** PRs até o #371 mesclados. Deploy dos
   #360, #362, #363, #367 e #368 CONFIRMADO por ele em 23/12 ("Deploy complete"). #369, #370 e #371 (item 7): ele respondeu "Pronto". Aberto: o PR do item 8.
   **1. Perguntar logo de cara:**
-  (00) PR das chamadas novas: publicou `functions:ligacao` e instalou o APK novo nos DOIS celulares? Tocou, saiu som e a câmera ficou boa?
+  (00) Chamadas: o dono testou o #375 em 23/12 e "tudo passou". Falta ele testar o PR seguinte (botões na janelinha, arrastar para desligar, Ligar de volta direto).
   (0) PR #373 (câmera, mesclado; foto até 100 MB aprovada): publicou o `storage`? No celular: foto e vídeo com filtro, vídeo com som, e a câmera de frente ficaram bons?
   (a) O deploy do item 8 (regras + 5 funções) terminou? Comando no topo do `_regras/LEIA-ME.md`.
   (b) **Como foi o APK do #365 no celular?** (https://github.com/Uni-lux/HelpFloripa-site-/actions/runs/51225276172). O mais importante: as fotos chegam na publicação

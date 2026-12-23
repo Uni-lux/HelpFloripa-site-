@@ -18,8 +18,9 @@ import android.widget.TextView;
 
 /**
  * Ligação minimizada DENTRO do app (23/12/2026, relato do dono: minimizando, a ligação continuava mas não ficava nada na tela).
- *   Voz: uma pílula com a foto, o tempo e o Encerrar. Vídeo: uma janelinha com a imagem da outra pessoa, para quando o Android não
- *   abre a dele (celular sem janelinha, desligada nos ajustes, ou fechada no X).
+ *   Voz: uma pílula com a foto, o tempo, o Microfone e o Encerrar, que se ARRASTA para a esquerda (um toque sem querer não derruba a ligação).
+ *   Vídeo: uma janelinha com a imagem da outra pessoa e Microfone · Encerrar · Câmera, para quando o Android não abre a dele
+ *   (celular sem janelinha, desligada nos ajustes, ou fechada no X).
  * Fica por cima do site em qualquer página, arrasta e gruda no lado mais perto; tocar volta para a ligação. Aparece sempre que
  * há ligação, o app está na frente e nem a tela da ligação nem a janelinha do Android estão à vista.
  */
@@ -47,7 +48,7 @@ final class JanelaNoApp implements LigacaoNativa.Ouvinte {
 
     private final MainActivity a; private final LigacaoNativa l; private final EstiloLigacao e; private final boolean video;
     private final FrameLayout raiz, caixa;
-    private TextView tempo; private TelaVideo tela; private ImageView foto; private boolean comImagem;
+    private TextView tempo; private ImageView bMic, bCam; private View trilho; private TelaVideo tela; private ImageView foto; private boolean comImagem;
     private final Runnable relogio = new Runnable() { @Override public void run() { pintar(); H.postDelayed(this, 1000); } };
 
     private JanelaNoApp(MainActivity a, LigacaoNativa l) {
@@ -57,7 +58,7 @@ final class JanelaNoApp implements LigacaoNativa.Ouvinte {
         caixa.setContentDescription("Voltar para a ligação com " + l.nome);
         if (video) montarVideo(); else montarVoz();
         caixa.setVisibility(View.INVISIBLE); // aparece já no lugar
-        raiz.addView(caixa, video ? new FrameLayout.LayoutParams(e.px(112), e.px(172), Gravity.TOP | Gravity.LEFT) : new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.LEFT));
+        raiz.addView(caixa, video ? new FrameLayout.LayoutParams(e.px(138), e.px(206), Gravity.TOP | Gravity.LEFT) : new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.LEFT));
         caixa.setOnTouchListener(this::arrastar);
         caixa.setOnClickListener(v -> abrir()); // leitor de tela
         raiz.addOnLayoutChangeListener(MUDOU);
@@ -72,10 +73,18 @@ final class JanelaNoApp implements LigacaoNativa.Ouvinte {
         LinearLayout p = new LinearLayout(a); p.setGravity(Gravity.CENTER_VERTICAL); p.setPadding(e.px(6), e.px(6), e.px(6), e.px(6));
         GradientDrawable f = EstiloLigacao.redondo(0xF20C151B, e.px(28)); f.setStroke(e.px(1), 0x6600ADEE); caixa.setBackground(f);
         foto = new ImageView(a); p.addView(foto, new LinearLayout.LayoutParams(e.px(42), e.px(42)));
-        tempo = e.texto("", 15.5f, Color.WHITE, true); tempo.setPadding(e.px(10), 0, e.px(12), 0); tempo.setMinWidth(e.px(66));
+        tempo = e.texto("", 15.5f, Color.WHITE, true); tempo.setGravity(Gravity.CENTER); tempo.setPadding(e.px(10), 0, e.px(10), 0); tempo.setMinWidth(e.px(66));
         p.addView(tempo);
-        p.addView(encerrar(42), new LinearLayout.LayoutParams(e.px(42), e.px(42)));
+        bMic = botao(42); bMic.setOnClickListener(x -> l.alternarMic());
+        LinearLayout.LayoutParams lm = new LinearLayout.LayoutParams(e.px(42), e.px(42)); lm.rightMargin = e.px(8); p.addView(bMic, lm);
+        View fim = encerrar(42); fim.setOnTouchListener(this::desligarArrastando);
+        p.addView(fim, new LinearLayout.LayoutParams(e.px(42), e.px(42)));
+        trilho = new View(a); trilho.setBackground(EstiloLigacao.redondo(0xFF8E2A2E, e.px(21))); trilho.setVisibility(View.INVISIBLE);
+        FrameLayout.LayoutParams lt = new FrameLayout.LayoutParams(e.px(42), e.px(42), Gravity.END | Gravity.CENTER_VERTICAL); lt.rightMargin = e.px(6);
+        caixa.addView(trilho, lt);
         caixa.addView(p);
+        // Encostada na borda direita: o gesto de voltar do Android não rouba o arrasto.
+        if (android.os.Build.VERSION.SDK_INT >= 29) caixa.addOnLayoutChangeListener((v, x, y, r, b, x2, y2, r2, b2) -> v.setSystemGestureExclusionRects(java.util.Collections.singletonList(new android.graphics.Rect(0, 0, r - x, b - y))));
     }
     private void montarVideo() {
         GradientDrawable f = EstiloLigacao.redondo(0xFF0C151B, e.px(18)); caixa.setBackground(f);
@@ -86,12 +95,30 @@ final class JanelaNoApp implements LigacaoNativa.Ouvinte {
         tempo = e.texto("", 12, Color.WHITE, true); tempo.setPadding(e.px(8), e.px(4), e.px(8), e.px(4)); tempo.setBackground(EstiloLigacao.redondo(0x8C000000, e.px(12)));
         FrameLayout.LayoutParams lt = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL); lt.topMargin = e.px(7);
         caixa.addView(tempo, lt);
-        FrameLayout.LayoutParams le = new FrameLayout.LayoutParams(e.px(40), e.px(40), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL); le.bottomMargin = e.px(8);
-        caixa.addView(encerrar(40), le);
+        LinearLayout bs = new LinearLayout(a); bs.setClickable(true); // toque entre os botões não abre a tela
+        bMic = botao(38); bMic.setOnClickListener(x -> l.alternarMic());
+        bCam = botao(38); bCam.setOnClickListener(x -> camera());
+        View[] tres = {bMic, encerrar(38), bCam};
+        for (int i = 0; i < 3; i++) { LinearLayout.LayoutParams lb = new LinearLayout.LayoutParams(e.px(38), e.px(38)); if (i > 0) lb.leftMargin = e.px(5); bs.addView(tres[i], lb); }
+        FrameLayout.LayoutParams le = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL); le.bottomMargin = e.px(8);
+        caixa.addView(bs, le);
     }
+    private ImageView botao(int lado) { ImageView v = new ImageView(a); int m = e.px(lado * .24f); v.setPadding(m, m, m, m); return v; }
+    /** Ligado = vidro escuro; desligado = branco com o risco vermelho, para ver de longe. */
+    private void estado(ImageView v, boolean ligado, int sim, int nao, String oQue) {
+        String d = (ligado ? "Desligar " : "Ligar ") + oQue;
+        if (d.contentEquals(v.getContentDescription() == null ? "" : v.getContentDescription())) return;
+        v.setContentDescription(d); v.setImageResource(ligado ? sim : nao); v.setColorFilter(ligado ? Color.WHITE : EstiloLigacao.VERMELHO);
+        v.setBackground(EstiloLigacao.comToque(EstiloLigacao.redondo(ligado ? (video ? 0x8C000000 : 0x24FFFFFF) : Color.WHITE, e.px(21)), e.px(21)));
+    }
+    private void camera() {
+        int r = l.alternarCamera();
+        if (r == 1) abrir(); // falta a permissão: quem pede é a tela da ligação
+        else if (r == 2) avisar("Não deu para ligar a câmera nesta ligação");
+    }
+    private void avisar(String t) { try { android.widget.Toast.makeText(a, t, android.widget.Toast.LENGTH_SHORT).show(); } catch (Exception ignored) {} }
     private View encerrar(int lado) {
-        ImageView v = new ImageView(a); v.setImageResource(R.drawable.ic_lig_recusar); v.setColorFilter(Color.WHITE);
-        int m = e.px(lado * .24f); v.setPadding(m, m, m, m);
+        ImageView v = botao(lado); v.setImageResource(R.drawable.ic_lig_recusar); v.setColorFilter(Color.WHITE);
         v.setBackground(EstiloLigacao.comToque(EstiloLigacao.redondo(EstiloLigacao.VERMELHO, e.px(lado / 2f)), e.px(lado / 2f)));
         v.setContentDescription("Encerrar a ligação"); v.setOnClickListener(x -> l.encerrar());
         return v;
@@ -105,10 +132,46 @@ final class JanelaNoApp implements LigacaoNativa.Ouvinte {
         String t = l.fase == LigacaoNativa.Fase.CONECTADA ? EmLigacaoActivity.tempo(Math.max(0, (System.currentTimeMillis() - l.inicio) / 1000))
             : l.fase == LigacaoNativa.Fase.CHAMANDO ? "Chamando" : l.fase == LigacaoNativa.Fase.RECONECTANDO ? "Sem sinal" : "Conectando";
         if (!t.contentEquals(tempo.getText())) tempo.setText(t);
+        estado(bMic, l.mic, R.drawable.ic_lig_mic, R.drawable.ic_lig_mic_off, "o microfone");
         if (tela == null) return;
+        estado(bCam, l.cam, R.drawable.ic_lig_video, R.drawable.ic_lig_video_off, "a câmera");
         boolean img = l.temVideoRemoto();
         if (img != comImagem) { comImagem = img; tela.limpar(); l.telas(null, img ? tela : null); }
         tela.setVisibility(img ? View.VISIBLE : View.INVISIBLE); foto.setVisibility(img ? View.GONE : View.VISIBLE);
+    }
+
+    // ---------- arrastar para desligar (voz) ----------
+    private float fx0; private int vezFim; private boolean passou;
+    /** O botão corre por cima do tempo até a foto; mais da metade do caminho desliga, menos volta. */
+    private boolean desligarArrastando(View v, MotionEvent m) {
+        float curso = v.getLeft() - foto.getLeft();
+        switch (m.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN: vezFim++; passou = false; fx0 = m.getRawX() - v.getTranslationX(); return true;
+            case MotionEvent.ACTION_MOVE:
+                correr(v, Math.max(-curso, Math.min(0, m.getRawX() - fx0)));
+                boolean ja = EstiloLigacao.desliga(-v.getTranslationX(), curso);
+                if (ja != passou) { passou = ja; v.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY); }
+                return true;
+            case MotionEvent.ACTION_UP:
+                if (EstiloLigacao.desliga(-v.getTranslationX(), curso)) { correr(v, -curso); l.encerrar(); return true; }
+                if (v.getTranslationX() > -e.px(8)) { avisar("Arraste para a esquerda para desligar"); correr(v, -e.px(26)); } // só um toque: mostra o caminho
+                voltarFim(v, v.getTranslationX(), SystemClock.uptimeMillis(), ++vezFim); return true;
+            case MotionEvent.ACTION_CANCEL: voltarFim(v, v.getTranslationX(), SystemClock.uptimeMillis(), ++vezFim); return true;
+        }
+        return true;
+    }
+    private void correr(View v, float x) {
+        v.setTranslationX(x);
+        float curso = Math.max(1, v.getLeft() - foto.getLeft()), t = Math.min(1, -x / curso);
+        trilho.setVisibility(x < 0 ? View.VISIBLE : View.INVISIBLE);
+        FrameLayout.LayoutParams p = (FrameLayout.LayoutParams) trilho.getLayoutParams(); p.width = Math.round(v.getWidth() - x); trilho.setLayoutParams(p);
+        tempo.setAlpha(1 - t); bMic.setAlpha(Math.max(0, 1 - t * 2.5f)); // some antes de o vermelho passar por cima
+    }
+    private void voltarFim(View v, float de, long t0, int vez) {
+        if (vez != vezFim || caixa.getParent() == null) return;
+        float t = Math.min(1, (SystemClock.uptimeMillis() - t0) / 220f), s = 1 - (1 - t) * (1 - t);
+        correr(v, t < 1 ? de * (1 - s) : 0);
+        if (t < 1) H.postDelayed(() -> voltarFim(v, de, t0, vez), 16);
     }
 
     // ---------- lugar ----------

@@ -473,7 +473,7 @@ public final class Notificador {
             .setNumber(quantas)
             .addExtras(ex)
             .setContentIntent(abrir(ctx, url, cod, null))
-            .addAction(video ? R.drawable.ic_lig_video : R.drawable.ic_lig_atender, "Ligar de volta", abrir(ctx, url + "&ligar=" + (video ? "video" : "audio"), cod + 1, null))
+            .addAction(video ? R.drawable.ic_lig_video : R.drawable.ic_lig_atender, "Ligar de volta", RetornoActivity.botao(ctx, d, tag, cod + 1))
             .addAction(R.drawable.ic_lig_mensagem, "Mensagem", abrir(ctx, url, cod + 2, null));
         // Não tocou por causa da lua: diz o motivo e leva ao ajuste em que as ligações passam a tocar mesmo com ela ligada.
         if (Toque.caladoPelaLua(ctx)) {
