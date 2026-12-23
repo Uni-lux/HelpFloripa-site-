@@ -17,12 +17,12 @@ import { editarImagem, dataUrlParaBlob } from "./editor-imagem.js?v=7";
 import { conferirEmail, emailPendente, MSG_EMAIL, midiaSegura } from "./seguranca.js?v=8";
 import { ouvirReclamacoes, TEXTO_RECLAMACAO, linkReclamacao } from "./avisos-reclamacoes.js?v=18";
 import { ouvirItensEquipe, TEXTO_EQUIPE, linkEquipe } from "./avisos-equipe.js?v=3";
-import "./painel-avisos.js?v=73";
+import "./painel-avisos.js?v=74";
 import { docComValidade, docsComValidade, docsPorIds, esquecer } from "./leituras.js?v=9";
 import { docRapido } from "./rapido.js?v=1";
 import { resumoPublico, temPublico } from "./publico-alvo.js?v=1";
 import { avisoLocal } from "./aviso-local.js?v=1";
-import { contarNovas, marcarEntregue } from "./mensagens-novas.js?v=3";
+import { contarNovas, marcarEntregue } from "./mensagens-novas.js?v=4";
 import { sincronizarMensagens } from "./sincronia-msgs.js?v=6"; // mensagens baixadas em segundo plano (WhatsApp)
 import { escolherPublico } from "./publico-tela.js?v=7";
 import { avisoPlano } from "./planos-base.js?v=17";
@@ -31,7 +31,7 @@ import { fontesDoSino, ouvirFonte } from "./sino-fontes.js?v=2";
 import { casca } from "./quadro-rede.js?v=4";
 import { palavrasBusca } from "./pessoas.js?v=11"; // o sino abre o painel de notificações na própria página
 import { registrarGosto, PESO } from "./gosto.js?v=2";
-import { confirmarHF } from "./confirmar.js?v=18";
+import { confirmarHF } from "./confirmar.js?v=19";
 import { seletorDuracao, fimEscolhido, fimDaEnquete, encerrada, faltaTexto, dataCurta, resumoResultado, guardarInfoEnquete, enquetesEncerradas, textoEnqueteFim, linhaChave, MAX_PUB_MIN, lerContasEnquete, resultadoFinal, sortearFatia, pedacoDaEnquete } from "./enquetes.js?v=7";
 import { definirLeitor, proteger, ehProtegido } from "./protecao.js?v=4";
 import "./sem-menu-imagem.js?v=10"; // segurar a foto não abre o menu de baixar/compartilhar
@@ -1722,7 +1722,7 @@ export async function verRespostasCaixa(item, alvo, aoMudar) {
       acao("chat", "Responder", () => responderNoChat(r.uid, cartaoRespostaCaixa(item.caixa, r, alvo)));
     }
     // Pôr a resposta no seu flash (como no Instagram): pergunta + resposta, sem o nome de quem respondeu.
-    acao("raio", "No flash", () => import("./stories.js?v=208").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
+    acao("raio", "No flash", () => import("./stories.js?v=209").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
     acao("lixo", "Apagar", async () => {
       if (!(await confirmarHF({ titulo: "Apagar esta resposta?", texto: "Ela some da sua caixa de perguntas.", ok: "Apagar", icone: "lixo" }))) return;
       try { await fb.deleteDoc(fb.doc(fb.db, "caixa_respostas", r.id)); todas = todas.filter((x) => x.id !== r.id); pintarNums(); pintarLista(); aoMudar?.(); } catch (e) { toast("Não foi possível apagar: " + erroAmigavel(e)); }
@@ -2558,7 +2558,7 @@ export const linkPublicacao = (post) => `${location.origin}${location.pathname.r
 // Compartilhar: no seu flash (como no Instagram), pelo Mensagens ou o link (outros apps).
 export async function compartilharPublicacao(post) {
   abrirOpcoes("Compartilhar", [
-    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", sub: "Com o crédito e o link para a publicação", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=208").then((m) => m.compartilharNoFlash(post)); } },
+    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", sub: "Com o crédito e o link para a publicação", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=209").then((m) => m.compartilharNoFlash(post)); } },
     { rotulo: "Enviar pelo Mensagens", sub: "Para quem você conversa ou segue", icone: "enviar", fn: () => enviarParaAmigos(post) },
     { rotulo: "Compartilhar link", sub: "WhatsApp, Instagram e outros apps", icone: "compartilhar", fn: () => compartilharLink(post) }
   ]);
@@ -2830,7 +2830,7 @@ export function comMencoes(alvo, texto, abrirPerfil = null) {
 
 // Denunciar um comentário (denuncias.js, carregado só quando precisa).
 async function abrirDenunciaComentario(c) {
-  const { abrirDenuncia } = await import("./denuncias.js?v=19");
+  const { abrirDenuncia } = await import("./denuncias.js?v=20");
   const p = await obterPerfil(c.autorId);
   abrirDenuncia({ fb, eu, tipo: "comentario", alvoId: c.autorId, itemId: c.id, trecho: c.texto || "", nomeAlvo: p.nome || c.nome || "",
     aoBloquear: () => bloquear(c.autorId, p.nome || c.nome) });

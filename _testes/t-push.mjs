@@ -7,7 +7,8 @@ import { quer, limite, montarAviso, resumoMensagem, corpoFcm } from "../function
 initializeApp({ projectId: "demo-hf" }); const db = getFirestore();
 let falhas = 0; const ok = (c, t) => { console.log((c ? "  ✔ " : "  ✘ ") + t); if (!c) falhas++; };
 const agora = Date.now(), ts = (m) => Timestamp.fromMillis(m), criados = [];
-const pôr = async (c, id, d) => { await db.doc(`${c}/${id}`).set(d); criados.push(`${c}/${id}`); };
+const pôr = async (c, id, d) => { if (c.startsWith("conversas/")) await db.doc(`servidor_eventos/msg_${c.split("/")[1]}_${id}`).delete().catch(() => {}); // o aviso de cada mensagem sai uma vez só
+  await db.doc(`${c}/${id}`).set(d); criados.push(`${c}/${id}`); };
 const esperar = async (f, ms = 15000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { const r = await f(); if (r) return r; await new Promise((x) => setTimeout(x, 300)); } return null; };
 const avisosPara = async (uid, desde) => (await db.collection("push_teste").where("uid", "==", uid).get()).docs.map((d) => d.data()).filter((x) => x.em >= desde);
 

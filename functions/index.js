@@ -205,7 +205,17 @@ export const conferirMensagem = onDocumentCreated({ region: REGIAO, document: "c
     });
   })());
   // 3) Notificação com o app fechado para a outra pessoa (Etapa B).
-  tarefas.push((async () => {
+  tarefas.push(avisarMensagemUmaVez(conv, ev.params.msg, m));
+  const r = await Promise.allSettled(tarefas);
+  r.filter((x) => x.status === "rejected").forEach((x) => logger.warn("conferirMensagem", x.reason?.message || x.reason));
+});
+// O aviso da mensagem sai uma vez só: quem chega primeiro (o aparelho de quem mandou, pela função "ligacao", ou o gatilho do
+// banco) marca servidor_eventos/msg_{conversa}_{id}. Falhou ao avisar = tira a marca e o outro caminho ainda pode avisar.
+async function avisarMensagemUmaVez(conv, msgId, m) {
+  const marca = db.doc(`servidor_eventos/msg_${conv}_${msgId}`);
+  try { await marca.create({ em: FieldValue.serverTimestamp(), expiraEm: Timestamp.fromMillis(Date.now() + 86400000) }); }
+  catch (e) { if (e?.code === 6) return false; } // já avisada; outro erro do banco não pode calar o aviso
+  try {
     const c = await db.doc(`conversas/${conv}`).get();
     const para = (c.get("participantes") || []).find((u) => u !== m.remetenteId);
     if (!para) return;
@@ -215,11 +225,10 @@ export const conferirMensagem = onDocumentCreated({ region: REGIAO, document: "c
     const ped = c.get("pedido");
     if (ped && ped.status !== "aceito") return;
     if (m.apagada) return;
-    await avisarPush(para, "mensagem", { nome: await nomeDe(m.remetenteId), mensagem: m, conversa: conv, uid: m.remetenteId, msgId: ev.params.msg });
-  })());
-  const r = await Promise.allSettled(tarefas);
-  r.filter((x) => x.status === "rejected").forEach((x) => logger.warn("conferirMensagem", x.reason?.message || x.reason));
-});
+    await avisarPush(para, "mensagem", { nome: await nomeDe(m.remetenteId), mensagem: m, conversa: conv, uid: m.remetenteId, msgId });
+    return true;
+  } catch (e) { await marca.delete().catch(() => {}); throw e; }
+}
 
 // =====================================================
 // Etapa B: notificações com o app fechado (Firebase Cloud Messaging). Passo a passo: _regras/PUSH-LEIA-ME.md
@@ -408,6 +417,16 @@ export const ligacao = chamavel("ligacao", { region: REGIAO, maxInstances: 20, c
   if (acao === "token") {
     try { return { ok: true, token: await getAuth().createCustomToken(req.auth.uid) }; }
     catch (e) { logger.warn("ligacao token", e?.message || e); throw new HttpsError("unavailable", "Não foi possível agora."); }
+  }
+  // Aviso da mensagem que ESTA conta acabou de mandar (até 5 min), sem esperar o gatilho do banco.
+  if (acao === "mensagem") {
+    const { conversa, msg } = req.data;
+    if (typeof conversa !== "string" || !/^[A-Za-z0-9_-]{3,300}$/.test(conversa) || !conversa.split("_").includes(req.auth.uid) || typeof msg !== "string" || !/^[A-Za-z0-9_-]{1,200}$/.test(msg)) throw new HttpsError("invalid-argument", "Pedido inválido.");
+    const sm = await db.doc(`conversas/${conversa}/mensagens/${msg}`).get(), m = sm.data();
+    if (!sm.exists || m.remetenteId !== req.auth.uid) throw new HttpsError("permission-denied", "Mensagem não encontrada.");
+    if (Date.now() - msDe(m.criadoEm) > 300000) return { ok: true, avisou: false };
+    try { return { ok: true, avisou: await avisarMensagemUmaVez(conversa, msg, m) }; }
+    catch (e) { logger.warn("aviso mensagem", e?.message || e); throw new HttpsError("unavailable", "Não foi possível avisar agora."); }
   }
   if (acao !== "avisar" || typeof id !== "string" || !/^[A-Za-z0-9]{1,40}$/.test(id)) throw new HttpsError("invalid-argument", "Pedido inválido.");
   const s = await db.doc(`chamadas/${id}`).get();

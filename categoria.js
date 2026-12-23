@@ -7,14 +7,14 @@
 // =====================================================
 import { fontesDoSino, lerFonte } from "./sino-fontes.js?v=2";
 import { fotoSegura } from "./seguranca.js?v=8";
-import { contarNovas, marcarEntregue } from "./mensagens-novas.js?v=3";
+import { contarNovas, marcarEntregue } from "./mensagens-novas.js?v=4";
 import { sincronizarMensagens } from "./sincronia-msgs.js?v=6"; // mensagens baixadas em segundo plano (WhatsApp)
-import { definirPerfilMenu, definirBadgeMensagens } from "./menu.js?v=53";
+import { definirPerfilMenu, definirBadgeMensagens } from "./menu.js?v=54";
 import { buscarReclamacoes } from "./avisos-reclamacoes.js?v=18";
 import { avisoPlano } from "./planos-base.js?v=17";
 import { ouvirItensEquipe } from "./avisos-equipe.js?v=3";
 import { enquetesEncerradas } from "./enquetes.js?v=7";
-import "./painel-avisos.js?v=73"; // o sino abre o painel de notificações na própria página
+import "./painel-avisos.js?v=74"; // o sino abre o painel de notificações na própria página
 import "./chat-gaveta.js?v=5";
 import "./sem-menu-imagem.js?v=10"; // segurar a foto não abre o menu de baixar/compartilhar
 import "./fotos-suaves.js?v=1"; // fotos entram suaves

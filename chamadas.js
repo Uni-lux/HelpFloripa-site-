@@ -1394,6 +1394,8 @@ export function aquecerLigacao(forcar = false) {
   funcaoLigacao("aquecer").catch(() => {});
   try { pluginNativa()?.aquecer?.()?.catch?.(() => {}); } catch {} // motor da ligação e banco do app já prontos
 }
+// Mensagem do chat que acabou de sair: pede o aviso no celular da outra pessoa (o servidor confere que ela é de quem pede).
+export const avisarMensagemJa = (conversa, msg) => funcaoLigacao("mensagem", { conversa, msg }).catch(() => {});
 // Atender pelo id (ligacao.html): não espera a escuta das chamadas; a escuta, quando chegar, vê que é a mesma e não toca.
 export async function atenderPorId(id) {
   const eu = auth()?.currentUser?.uid;

@@ -156,7 +156,7 @@ import("./voltar.js?v=25").then((m) => m.ligarVoltar()).catch((e) => console.war
 // Capa dos vídeos (no lugar da capa cinza com ▶ do celular): capas-videos.js.
 import("./capas-videos.js?v=3").catch((e) => console.warn("[Capas]", e?.message || e));
 // "Voltar" que tiraria a pessoa do site pergunta antes ("Sair do Help Floripa?").
-import("./confirmar.js?v=18").then((m) => m.guardarSaida()).catch((e) => console.warn("[Saída]", e?.message || e));
+import("./confirmar.js?v=19").then((m) => m.guardarSaida()).catch((e) => console.warn("[Saída]", e?.message || e));
 
 // Aviso temporário de manutenção (liga e desliga no próprio manutencao.js).
 // Service worker (sw.js): guarda no aparelho as páginas, os arquivos com ?v= (não mudam) e as fotos já vistas; sem
@@ -217,18 +217,18 @@ onAuthStateChanged(auth, async (u) => {
   // Página da ligação (ligacao.html, aberta pelo "Atender" da notificação do app): só a chamada. Nada de janelas por
   // cima (avisos, convite das notificações, "complete sua cidade") nem leituras que disputam a internet com a ligação.
   if (pagina === "ligacao.html") {
-    import("./chamadas.js?v=43").then((m) => m.ouvirChamadas(u.uid)).catch((e) => console.warn("[Chamadas]", e?.message || e));
+    import("./chamadas.js?v=44").then((m) => m.ouvirChamadas(u.uid)).catch((e) => console.warn("[Chamadas]", e?.message || e));
     return;
   }
   avisosDaEquipe(u);
   // Ligações de voz e vídeo: a tela de chamada aparece em qualquer página quando alguém liga (chamadas.js).
-  import("./chamadas.js?v=43").then((m) => m.ouvirChamadas(u.uid)).catch((e) => console.warn("[Chamadas]", e?.message || e));
+  import("./chamadas.js?v=44").then((m) => m.ouvirChamadas(u.uid)).catch((e) => console.warn("[Chamadas]", e?.message || e));
   // Presença ("online agora"): a cada 4 min com a página à vista (presenca.js; respeita quem escondeu).
   import("./presenca.js?v=2").then((m) => m.ligarPresenca(db, u.uid)).catch((e) => console.warn("[Presença]", e?.message || e));
   // App do Android (Play Store): tocar numa notificação abre a página dela (push.js; só existe dentro do app).
-  try { if ((window.top || window).Capacitor?.isNativePlatform?.()) import("./push.js?v=17").then((m) => m.ligarToqueApp()).catch(() => {}); } catch {}
+  try { if ((window.top || window).Capacitor?.isNativePlatform?.()) import("./push.js?v=18").then((m) => m.ligarToqueApp()).catch(() => {}); } catch {}
   // Número no ícone do app (push.js): abrir qualquer página tira o número e as notificações já vistas.
-  if (window.top === window) import("./push.js?v=17").then(async (m) => m.ligarContador({ ...(await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js")), db }, u.uid, null)).catch(() => {});
+  if (window.top === window) import("./push.js?v=18").then(async (m) => m.ligarContador({ ...(await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js")), db }, u.uid, null)).catch(() => {});
   // Bloqueio de print (protecao.js) que ficou ligado da página anterior: desliga ao abrir uma página nova no app.
   try {
     const st = window.__hfTela;
@@ -279,7 +279,7 @@ onAuthStateChanged(auth, async (u) => {
       await gu.devolverVencidos(fbx, u.uid).catch(() => {});
     }).catch(() => {});
     // Notificações com o app fechado (push.js): o endereço do aparelho pode mudar; renova 1×/dia se estiver ligado.
-    import("./push.js?v=17").then(async (m) => {
+    import("./push.js?v=18").then(async (m) => {
       const fbp = { ...(await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js")), db };
       m.ligarContador(fbp, u.uid, d); // número no ícone do app: abrir zera
       await m.renovarPush(fbp, u.uid, d);

@@ -18,9 +18,10 @@ import { textoDoFlash, guardarParaAbrir } from "./flash-direto.js?v=1";
 ligarQuadro(); // dentro da rede (rede.html): os itens da barra trocam de aba sem recarregar
 ligarDeslizarFlash(); // deslizar para o lado na lista de conversas troca de aba da barra de baixo
 import { conferirEmail, emailPendente, MSG_EMAIL, midiaSegura, mostrarAvisoEmail } from "./seguranca.js?v=8";
-import { confirmarHF } from "./confirmar.js?v=18";
+import { confirmarHF } from "./confirmar.js?v=19";
 import { relogioDe, ufDe } from "./fuso.js?v=1";
-import { textoChamada, descreverChamada, duracaoTexto, aquecerLigacao } from "./chamadas.js?v=43";
+import { textoChamada, descreverChamada, duracaoTexto, aquecerLigacao, avisarMensagemJa } from "./chamadas.js?v=44";
+import { arquivadaPara } from "./mensagens-novas.js?v=4";
 import { avaliarNegocio, avaliarCliente, estrelas, whatsAvaliacao, TIPOS_NEGOCIO, lerResumos, media, notaTexto } from "./avaliacoes.js?v=34";
 import { buscarPessoas } from "./pessoas.js?v=11";
 import { docComValidade, docsComValidade, docsPorIds } from "./leituras.js?v=9";
@@ -39,7 +40,7 @@ import { sincronizarMensagens } from "./sincronia-msgs.js?v=6"; // mensagens bai
 import { EMOJI_CATS, buscarEmojis, listaDa, emojisRecentes, usarEmoji, soEmojis, tonsDe, comTom, guardarTom } from "./emojis.js?v=2";
 import { NOME_FIG, ehFigurinha, minhasFigurinhas, guardarFigurinha, atualizarFigurinha, apagarFigurinha, usarFigurinha, jaGuardada, pacoteHelp, paraDataUrl, prepararArquivo, criarFigurinha } from "./figurinhas.js?v=2";
 import { editarImagem, dataUrlParaBlob } from "./editor-imagem.js?v=7";
-import { abrirQueixa } from "./queixas.js?v=42";
+import { abrirQueixa } from "./queixas.js?v=43";
 import { corrigirTexto, carregarLexico } from "./corretor.js?v=15";
 import { iconeEl, iconeSos, iconePresente, iconeMimo } from "./icones-hf.js?v=4";
 import { MIMOS } from "./presentes-base.js?v=2";
@@ -1439,7 +1440,7 @@ function pintarPillsAssunto() {
   });
 }
 
-const conversaArquivada = (c) => !!c.dados?.arquivadaPara?.[eu?.uid];
+const conversaArquivada = (c) => arquivadaPara(c.dados, eu?.uid);
 function conversaOculta(c) {
   const t = ms(c.dados?.ocultaPara?.[eu?.uid]);
   return !!t && ms(c.dados?.atualizadoEm) <= t;
@@ -1517,17 +1518,26 @@ async function marcarConversa(c, campo, ligar) {
     toast(campo === "fixadaPara" ? (ligar ? "Conversa fixada no topo" : "Conversa desafixada") : (ligar ? "Avisos silenciados para esta conversa" : "Avisos reativados"));
   } catch (e) { console.error(e); toast("Não foi possível alterar agora."); }
 }
+// Fecha a conversa pelo mesmo caminho da seta: sem deixar um passo no histórico (o "voltar" do celular reabria a arquivada).
+function voltarParaLista() { const passo = history.state?.conversa; fecharConversa({ historico: !passo }); if (passo) history.back(); }
+const gravarArquivo = (id, arquivar) => semEsperar(fb.setDoc(refConversa(id), { arquivadaPara: { [eu.uid]: arquivar ? fb.serverTimestamp() : null } }, { merge: true }));
+// Última arquivada tirada do filtro "Arquivadas": volta para a lista (ficava numa tela vazia).
+function sairDasArquivadas() { if (filtro === "arquivadas" && !conversas.some((c) => conversaArquivada(c) && !conversaOculta(c))) document.querySelector('.pill[data-filtro="todas"]')?.click(); }
 async function arquivarConversa(c, arquivar) {
+  // Arquivar com a conversa aberta fecha e volta para a lista, como nos outros mensageiros (23/12/2026: ela continuava aberta e
+  // parecia que nada tinha acontecido). No toque do aviso dá para desfazer.
+  if (arquivar && ativa?.id === c.id) voltarParaLista();
   try {
-    await semEsperar(fb.setDoc(refConversa(c.id), { arquivadaPara: { [eu.uid]: arquivar ? fb.serverTimestamp() : null } }, { merge: true }));
-    toast(arquivar ? "Conversa arquivada" : "Conversa desarquivada");
+    await gravarArquivo(c.id, arquivar);
+    if (!arquivar) { sairDasArquivadas(); toast("Conversa desarquivada"); return; }
+    toast("Conversa arquivada · toque para desfazer", () => gravarArquivo(c.id, false).then(() => toast("Conversa de volta à lista")).catch(() => toast("Não foi possível desfazer agora.")));
   } catch (e) { console.error(e); toast("Não foi possível arquivar agora."); }
 }
 async function apagarConversaParaMim(c) {
   if (!(await confirmarHF({ titulo: `Apagar a conversa com ${c.nome}?`, ok: "Apagar", icone: "lixo", texto: `Ela some da sua lista e as mensagens antigas ficam ocultas só para você. A outra pessoa continua vendo.` }))) return;
   try {
     await semEsperar(fb.setDoc(refConversa(c.id), { ocultaPara: { [eu.uid]: fb.serverTimestamp() }, arquivadaPara: { [eu.uid]: null } }, { merge: true }));
-    if (ativa?.id === c.id) fecharConversa();
+    if (ativa?.id === c.id) depoisDoMenu(voltarParaLista);
     toast("Conversa apagada");
   } catch (e) { console.error(e); toast("Não foi possível apagar agora."); }
 }
@@ -1635,6 +1645,7 @@ $("selArquivar").addEventListener("click", async () => {
   const arquivar = filtro !== "arquivadas";
   const r = await Promise.allSettled(lista.map((c) => semEsperar(fb.setDoc(refConversa(c.id), { arquivadaPara: { [eu.uid]: arquivar ? fb.serverTimestamp() : null } }, { merge: true }))));
   avisarLote(r, arquivar ? "arquivada" : "desarquivada");
+  if (!arquivar) sairDasArquivadas();
 });
 $("selApagar").addEventListener("click", async () => {
   const lista = conversas.filter((c) => selecionadas.has(c.id));
@@ -2049,6 +2060,7 @@ function ouvirConversas() {
       if (nova && !restritos.has(c.outroId) && !bloqueado(c.outroId) && !c.dados.silenciadaPara?.[eu.uid] && (ativa?.id !== c.id || escondida())) {
         notificar(c.nome, c.dados.ultimaMensagem || "Nova mensagem", () => abrirConversa(c.id), `mensagens.html?conversa=${encodeURIComponent(c.id)}`);
       }
+      if (agora !== antes) mudouEm.set(c.id, Date.now());
       ultimaAtualizacaoVista.set(c.id, agora);
       if (c.naoLida && contadas++ < 40) contarNaoLidas(c);
       marcarEntregue(c);
@@ -2504,6 +2516,19 @@ async function conferirConversa() {
   if (ativa?.id === id && atras()) window.__hfReconectar("conversa atrasada");
 }
 setInterval(conferirConversa, 30000);
+// App do Android (23/12/2026): a notificação de uma mensagem chegou ao celular (push.js, na janela de cima) e a lista não
+// mudou = a conexão do banco está presa (rede do celular trocou, app voltou do fundo). Religa na hora, em vez de esperar o
+// Firebase perceber, o que leva minutos.
+const mudouEm = new Map(); // conversa -> quando a lista recebeu a última novidade (relógio daqui)
+let abertaEm = Date.now();
+window.__hfChegouMsg = (conv) => {
+  if (!eu || typeof window.__hfReconectar !== "function") return;
+  const t = Date.now();
+  setTimeout(() => {
+    if ((mudouEm.get(conv) || 0) > t - 20000 || Date.now() - abertaEm < 15000) return;
+    window.__hfReconectar("a notificação chegou antes da mensagem");
+  }, 2000);
+};
 // App do Android (20/12/2026, relato do dono: em outra aba do app a notificação de mensagem não aparecia). O app agora
 // mostra a notificação sempre, menos da conversa que está aberta e à vista aqui: avisamos qual é (HFNotif.conversa).
 let conversaAvisada = null;
@@ -3388,7 +3413,7 @@ async function guardarNasNotas(m) {
 }
 async function denunciarMensagem(m) {
   if (!ativa) return;
-  const { abrirDenuncia } = await import("./denuncias.js?v=19");
+  const { abrirDenuncia } = await import("./denuncias.js?v=20");
   const outro = ativa.outroId;
   // Contexto para a equipe: até 5 mensagens antes e 5 depois (só os ids; o painel lê do servidor).
   const salvas = mensagens.filter((x) => !x.pendente);
@@ -3631,7 +3656,7 @@ const maiusc = (t) => String(t).charAt(0).toUpperCase() + String(t).slice(1);
 let vitrineMod = null;
 function carregarVitrine() {
   if (!document.querySelector("link[data-vitrine]")) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "vitrine.css?v=46"; l.dataset.vitrine = ""; document.head.appendChild(l); }
-  return (vitrineMod ||= import("./vitrine.js?v=142"));
+  return (vitrineMod ||= import("./vitrine.js?v=143"));
 }
 function usarCartaoNaConversa(uid, cartao) {
   document.querySelectorAll(".vt-modal").forEach((m) => m.remove());
@@ -5178,7 +5203,8 @@ async function publicarMensagem(conversaId, dados, idFixo = "", contexto = null)
   // O resumo da conversa vai no MESMO envio da mensagem (22/12/2026; as regras conferem): se ela não pode sair (limite do
   // dia, bloqueio), a outra pessoa não recebe "mensagem nova" de uma mensagem que não existe.
   const envio = comRitmo(fb, eu.uid, "msg", (lote) => {
-    lote.set(idFixo ? fb.doc(ref, "mensagens", idFixo) : fb.doc(fb.collection(ref, "mensagens")), dados);
+    const refMsg = idFixo ? fb.doc(ref, "mensagens", idFixo) : fb.doc(fb.collection(ref, "mensagens"));
+    lote.set(refMsg, dados);
     lote.set(ref, {
       ultimaMensagem: resumo,
       ultimaMensagemRemetenteId: eu.uid,
@@ -5189,8 +5215,12 @@ async function publicarMensagem(conversaId, dados, idFixo = "", contexto = null)
       ...(contexto ? { contexto } : {}),
       falaram: { [eu.uid]: true } // "já escreveu nesta conversa": libera avaliação e reclamação
     }, { merge: true });
+    return refMsg.id;
   });
   ultimoDigitando = 0;
+  // O aviso no celular da outra pessoa sai já (23/12/2026): sem isto ele espera o gatilho do banco, que leva alguns segundos
+  // quando o servidor estava parado. O gatilho continua de reserva e o aviso sai uma vez só.
+  if (!window.__hfSemAquecer) envio.then((mid) => mid && avisarMensagemJa(conversaId, mid)).catch(() => {});
   await envio;
   if (esperandoDesde) registrarTempoResposta(esperandoDesde);
 }
@@ -5693,13 +5723,13 @@ async function fazerLigacao(modo) {
   if (!ativa?.outroId) return;
   if (bloqueios.meus.has(ativa.outroId) || bloqueios.deles?.has?.(ativa.outroId)) { toast("Não é possível ligar para esta pessoa."); return; }
   const conv = ativa.id;
-  const { ligar } = await import("./chamadas.js?v=43");
+  const { ligar } = await import("./chamadas.js?v=44");
   const r = await ligar({ para: ativa.outroId, nome: ativa.nome, foto: ativa.foto, conv, tipo: modo });
   if (r.status === "erro") { toast(r.erro); return; }
   if (r.status === "cruzada") return; // a pessoa ligou ao mesmo tempo: vale a ligação dela, e o cartão também
   try {
     await publicarCartaoChamada(conv, { modo, resultado: r.status, duracao: r.duracaoSeg || 0 }, r.idNativa);
-    if (r.idNativa) (await import("./chamadas.js?v=43")).nativaCartaoFeito(r.idNativa);
+    if (r.idNativa) (await import("./chamadas.js?v=44")).nativaCartaoFeito(r.idNativa);
   } catch (e) { console.warn("[Chamada] cartão", e); }
 }
 // Um cartão por ligação: o id da mensagem é o da chamada. O app guarda o resultado até a página confirmar que escreveu; se ela
@@ -5712,7 +5742,7 @@ async function publicarCartaoChamada(conv, { modo, resultado, duracao }, idChama
 // Ligação feita pelo app que terminou com outra página aberta: o cartão que faltou entra agora.
 async function cartoesDeLigacoesNativas() {
   if (window.top !== window && !window.__hfShell && !window.parent?.__hfShell) return;
-  const { cartoesPendentesNativa } = await import("./chamadas.js?v=43");
+  const { cartoesPendentesNativa } = await import("./chamadas.js?v=44");
   await cartoesPendentesNativa(eu?.uid, (p) => publicarCartaoChamada(p.conv, { modo: p.modo === "video" ? "video" : "audio", resultado: String(p.status || "encerrada"), duracao: Number(p.duracaoSeg) || 0 }, p.id));
 }
 $("btnLigar").addEventListener("click", () => fazerLigacao("audio"));
@@ -6423,7 +6453,7 @@ function pintarStatusNotificacao() {
     $("cfgJanelinha").hidden = !r?.existe;
     $("cfgJanelinhaTx").textContent = r?.permitida === false ? "Desligada. Toque para o vídeo continuar por cima dos outros apps." : "Ligada. O vídeo continua por cima dos outros apps.";
   }).catch(() => {});
-  import("./push.js?v=17").then((m) => { push = m; pintar(); }).catch(() => { falhou = true; pintar(); });
+  import("./push.js?v=18").then((m) => { push = m; pintar(); }).catch(() => { falhou = true; pintar(); });
   setTimeout(() => { if (!conta) { falhou = true; pintar(); } }, 8000);
   docRapido(fb, fb.doc(fb.db, "usuarios", eu.uid), daConta).then(daConta).catch(() => { falhou = true; pintar(); });
 }
@@ -6431,7 +6461,7 @@ $("cfgPush").addEventListener("change", async () => {
   const quer = $("cfgPush").checked;
   $("cfgPush").disabled = true; vezNotif++; // uma conferência no meio não desfaz a escolha
   try {
-    const push = await import("./push.js?v=17");
+    const push = await import("./push.js?v=18");
     const e = quer ? await push.ativarPush(fb, eu.uid, dadosPush) : await push.desativarPush(fb, eu.uid, dadosPush);
     toast(e === "ligado" ? "Notificações ligadas neste aparelho" : e === "bloqueado" ? "O aparelho está bloqueando as notificações." : quer ? "As notificações não foram ligadas." : "Notificações desligadas neste aparelho");
   } catch (x) { console.warn("Notificações:", x?.message || x); toast("Não foi possível mudar agora. Tente de novo."); }
@@ -6469,7 +6499,7 @@ function marcarPresenca() {
 // Sair da conta (fim das configurações), com confirmação
 // ======================================================
 // A mesma janela "Sair da conta?" do menu e das configurações do perfil (confirmar.js).
-$("btnSairConta").addEventListener("click", () => import("./confirmar.js?v=18").then((m) => m.sairDaConta({ antes: () => { try { sessionStorage.removeItem(CHAVE_AVAL); } catch {} } })));
+$("btnSairConta").addEventListener("click", () => import("./confirmar.js?v=19").then((m) => m.sairDaConta({ antes: () => { try { sessionStorage.removeItem(CHAVE_AVAL); } catch {} } })));
 
 // ======================================================
 // Atendimento do negócio (configurações)
