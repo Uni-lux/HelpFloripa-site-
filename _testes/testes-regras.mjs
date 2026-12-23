@@ -1541,9 +1541,64 @@ await t("ligação: encerrada não volta a tocar", () => assertFails(updateDoc(d
 await t("ligação: reconexão depois de encerrada é recusada", () => assertFails(updateDoc(doc(ctx("lg1"), "chamadas", "c1"), { reoferta: { type: "offer", sdp: "v=0 w" } })));
 await t("ligação: candidato depois de encerrada é recusado", () => assertFails(addDoc(collection(ctx("lg1"), "chamadas", "c1", "candidatos"), { de: "lg1", c: { candidate: "x", sdpMid: "0", sdpMLineIndex: 0 }, em: serverTimestamp() })));
 await semRegras((db) => setDoc(doc(db, "equipe_dm", "lg5_lg6"), { participantes: ["lg5", "lg6"] }));
+await semRegras((db) => Promise.all(["lg5", "lg6"].map((u) => setDoc(doc(db, "admins", u), { papel: "suporte" }))));
 await t("ligação: conversa individual da equipe também liga", () => assertSucceeds(setDoc(doc(ctx("lg5"), "chamadas", "c8"), chamadaNova({ de: "lg5", para: "lg6", conv: "lg5_lg6", tipo: "audio" }))));
 await t("ligação: status desconhecido é recusado", () => assertFails(updateDoc(doc(ctx("lg5"), "chamadas", "c8"), { status: "sumiu", fimEm: serverTimestamp(), encerradaPor: "lg5" })));
 await t("ligação: ocupado (já em outra ligação) é aceito", () => assertSucceeds(updateDoc(doc(ctx("lg6"), "chamadas", "c8"), { status: "ocupada", fimEm: serverTimestamp(), encerradaPor: "lg6" })));
+// Varredura das regras, item 4 (23/12/2026).
+{
+  const FIM = (st, por) => ({ status: st, fimEm: serverTimestamp(), encerradaPor: por });
+  const ANS = { type: "answer", sdp: "v=0" };
+  const por = (id, x = {}) => semRegras((db) => setDoc(doc(db, "chamadas", id), { ...chamadaNova(), criadoEm: Timestamp.now(), ...x }));
+  const cand = (c) => ({ de: "lg1", c: { candidate: "candidate:1 1 udp 1 127.0.0.1 5000 typ host", sdpMid: "0", sdpMLineIndex: 0, ...c }, em: serverTimestamp() });
+  const min = (n) => Timestamp.fromMillis(Date.now() - n * 60000);
+  await semRegras((db) => Promise.all([
+    ...["lgs_lg2", "lge_lg2", "lga_lg2", "lgb_lg2", "lgc_lg2"].map((c) => { const [a, b] = c.split("_").sort(); return setDoc(doc(db, "conversas", a + "_" + b), { participantes: [a, b] }); }),
+    setDoc(doc(db, "sancoes", "lgs"), { tipo: "banimento" }),
+    setDoc(doc(db, "equipe_dm", "lg8_lg9"), { participantes: ["lg8", "lg9"] }), setDoc(doc(db, "admins", "lg8"), { papel: "suporte" }),
+    setDoc(doc(db, "servidor_ligacoes", "lga"), { travas: { lg2: min(-10) } }),
+    setDoc(doc(db, "servidor_ligacoes", "lgb"), { ate: min(-10) }),
+    setDoc(doc(db, "servidor_ligacoes", "lgc"), { ate: min(10), travas: { lg2: min(10), lg7: min(-10) } })
+  ]));
+  const de = (u) => chamadaNova({ de: u, conv: [u, "lg2"].sort().join("_") });
+  await t("ligação: conta suspensa ou banida não liga", () => assertFails(setDoc(doc(ctx("lgs"), "chamadas", "n1"), de("lgs"))));
+  await t("ligação: sem e-mail confirmado não liga", () => assertFails(setDoc(doc(env.authenticatedContext("lge", { email_verified: false }).firestore(), "chamadas", "n2"), de("lge"))));
+  await t("ligação: quem saiu da equipe não liga pelo chat da equipe", () => assertFails(setDoc(doc(ctx("lg9"), "chamadas", "n3"), chamadaNova({ de: "lg9", para: "lg8", conv: "lg8_lg9" }))));
+  await t("ligação: ligou demais para a mesma pessoa, espera", () => assertFails(setDoc(doc(ctx("lga"), "chamadas", "n4"), de("lga"))));
+  await t("ligação: ligou demais no geral, espera", () => assertFails(setDoc(doc(ctx("lgb"), "chamadas", "n5"), de("lgb"))));
+  await t("ligação: a espera que já passou não prende", () => assertSucceeds(setDoc(doc(ctx("lgc"), "chamadas", "n6"), de("lgc"))));
+  await t("ligação: a espera só o servidor grava, a pessoa lê a sua", async () => {
+    await assertSucceeds(getDoc(doc(ctx("lga"), "servidor_ligacoes", "lga")));
+    await assertSucceeds(getDoc(doc(ctx("lg1"), "servidor_ligacoes", "lg1")));
+    await assertFails(getDoc(doc(ctx("lg2"), "servidor_ligacoes", "lga")));
+    await assertFails(setDoc(doc(ctx("lga"), "servidor_ligacoes", "lga"), {}));
+    await assertFails(deleteDoc(doc(ctx("lga"), "servidor_ligacoes", "lga")));
+  });
+  await t("ligação: a oferta é uma oferta de verdade", async () => {
+    await assertFails(setDoc(doc(ctx("lg1"), "chamadas", "n7"), chamadaNova({ oferta: { type: "x".repeat(500000), sdp: "v=0" } })));
+    await assertFails(setDoc(doc(ctx("lg1"), "chamadas", "n7"), chamadaNova({ oferta: { type: "answer", sdp: "v=0" } })));
+    await assertFails(setDoc(doc(ctx("lg1"), "chamadas", "n7"), chamadaNova({ oferta: { type: "offer", sdp: "" } })));
+  });
+  for (const st of ["recusada", "ocupada"]) { await por("p" + st); await t(`ligação: quem ligou não escreve "${st}" no lugar da outra pessoa`, () => assertFails(updateDoc(doc(ctx("lg1"), "chamadas", "p" + st), FIM(st, "lg1")))); }
+  await por("pcan"); await t("ligação: quem recebe não cancela no lugar de quem ligou", () => assertFails(updateDoc(doc(ctx("lg2"), "chamadas", "pcan"), FIM("cancelada", "lg2"))));
+  for (const st of ["cancelada", "perdida", "encerrada"]) { await por("q" + st); await t(`ligação: quem ligou termina com "${st}"`, () => assertSucceeds(updateDoc(doc(ctx("lg1"), "chamadas", "q" + st), FIM(st, "lg1")))); }
+  for (const st of ["recusada", "ocupada", "perdida", "encerrada"]) { await por("r" + st); await t(`ligação: quem recebe termina com "${st}"`, () => assertSucceeds(updateDoc(doc(ctx("lg2"), "chamadas", "r" + st), FIM(st, "lg2")))); }
+  await por("s1", { criadoEm: min(5) });
+  await t("ligação: não dá para atender uma chamada velha", () => assertFails(updateDoc(doc(ctx("lg2"), "chamadas", "s1"), { status: "aceita", resposta: ANS, aceitaEm: serverTimestamp() })));
+  await t("ligação: chamada velha ainda pode ser encerrada", () => assertSucceeds(updateDoc(doc(ctx("lg1"), "chamadas", "s1"), FIM("perdida", "lg1"))));
+  await por("s2"); await t("ligação: a resposta é uma resposta de verdade", () => assertFails(updateDoc(doc(ctx("lg2"), "chamadas", "s2"), { status: "aceita", resposta: { type: "offer", sdp: "v=0" }, aceitaEm: serverTimestamp() })));
+  await por("s3", { criadoEm: min(60 * 30), status: "aceita" });
+  await t("ligação: esquecida aberta há mais de um dia não recebe mais nada", async () => {
+    await assertFails(updateDoc(doc(ctx("lg1"), "chamadas", "s3"), { reoferta: OF }));
+    await assertFails(addDoc(collection(ctx("lg1"), "chamadas", "s3", "candidatos"), cand()));
+  });
+  await por("s4");
+  await t("ligação: caminho com campos gigantes é recusado", async () => {
+    await assertFails(addDoc(collection(ctx("lg1"), "chamadas", "s4", "candidatos"), cand({ sdpMid: "x".repeat(200000) })));
+    await assertFails(addDoc(collection(ctx("lg1"), "chamadas", "s4", "candidatos"), cand({ sdpMLineIndex: "x".repeat(200000) })));
+    await assertSucceeds(addDoc(collection(ctx("lg1"), "chamadas", "s4", "candidatos"), cand({ sdpMid: null, sdpMLineIndex: null })));
+  });
+}
 await t("ligação: ninguém apaga", () => assertFails(deleteDoc(doc(ctx("lg1"), "chamadas", "c1"))));
 
 // Arquivo do Flash: depois de 24 h só o autor lê (como no Instagram); o que está num destaque continua visível.

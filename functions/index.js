@@ -230,6 +230,7 @@ export const conferirMensagem = onDocumentCreated({ region: REGIAO, document: "c
 import { onDocumentUpdated } from "firebase-functions/v2/firestore";
 import { getMessaging } from "firebase-admin/messaging";
 import { quer, limite, montarAviso, JANELA, corpoFcm, corpoAndroid, corpoAndroidNativo, separarTokens, TOKEN_MORTO, NAO_CONTA } from "./push.js";
+import { somarLigacao, atendeuLigacao } from "./limite-ligacoes.js";
 import { assinar, conferir as conferirTk, validarPedido, urlAcao, origemOk, novaChave, REACAO, reacaoNova } from "./notif-acao.js";
 
 const nomes = new Map();
@@ -340,11 +341,39 @@ const tarefa = (nome, f) => async (ev) => { try { await f(ev); } catch (e) { log
 // O aviso da ligação sai UMA vez: quem liga chama a função "ligacao" na hora (sem esperar o gatilho do banco, que leva
 // alguns segundos a mais) e o gatilho pushChamada fica de reserva (app antigo, função fora do ar). Quem chegar primeiro
 // cria servidor_eventos/ligacao_{id} (TTL de 1 dia) e manda; o outro vê que já existe e não manda de novo.
+// Limite de ligações sem resposta (limite-ligacoes.js). Uma conta por quem liga; a mesma chamada só conta uma vez.
+async function mexerLigacoes(de, conta) {
+  const ref = db.doc(`servidor_ligacoes/${de}`);
+  return db.runTransaction(async (t) => {
+    const s = await t.get(ref), d = s.exists ? s.data() : {}, ms = (x) => (typeof x?.toMillis === "function" ? x.toMillis() : 0);
+    const r = conta({ recentes: d.recentes, travas: Object.fromEntries(Object.entries(d.travas || {}).map(([u, v]) => [u, ms(v)])), ate: ms(d.ate) });
+    if (r.mudou) t.set(ref, { recentes: r.recentes, travas: Object.fromEntries(Object.entries(r.travas).map(([u, v]) => [u, Timestamp.fromMillis(v)])), ate: r.ate ? Timestamp.fromMillis(r.ate) : null });
+    return r;
+  });
+}
+async function ligacaoDemais(id, c) {
+  try { return (await mexerLigacoes(c.de, (d) => somarLigacao(d, { id, para: c.para }, Date.now()))).excesso; }
+  catch (e) {
+    logger.warn("ligacaoDemais", id, e?.message || e);
+    // 10 = muitas gravações ao mesmo tempo no documento de quem liga: só acontece com muitas chamadas juntas. Outro erro
+    // não pode calar uma ligação de verdade.
+    return e?.code === 10;
+  }
+}
 async function avisarLigacaoUmaVez(id, c) {
   if (!c || c.status !== "chamando" || !c.para || !c.de) return false;
   try { await db.doc(`servidor_eventos/ligacao_${id}`).create({ em: FieldValue.serverTimestamp(), expiraEm: Timestamp.fromMillis(Date.now() + 864e5) }); }
   catch (e) { if (e?.code === 6 || /already exists/i.test(String(e?.message || ""))) return false; throw e; }
-  await avisarPush(c.para, "chamada", { nome: await nomeDe(c.de), modo: c.tipo, conversa: c.conv, id, uid: c.de });
+  const [nome, demais] = await Promise.all([nomeDe(c.de), ligacaoDemais(id, c)]);
+  if (demais) {
+    // "perdida": é o fim que o site e o app de quem liga já entendem (a tela fecha na hora).
+    await db.runTransaction(async (t) => {
+      const ref = db.doc(`chamadas/${id}`), s = await t.get(ref);
+      if (s.exists && s.get("status") === "chamando") t.update(ref, { status: "perdida", fimEm: FieldValue.serverTimestamp(), encerradaPor: "servidor" });
+    }).catch((e) => logger.warn("ligacao demais", id, e?.message || e));
+    return false;
+  }
+  await avisarPush(c.para, "chamada", { nome, modo: c.tipo, conversa: c.conv, id, uid: c.de });
   // No emulador os gatilhos rodam um de cada vez (a espera seguraria os outros avisos); lá o processo continua vivo e
   // a espera corre por fora. No servidor de verdade cada gatilho roda separado e a função espera até o fim.
   if (EMULADOR) expirarLigacao(id); else await expirarLigacao(id);
@@ -387,9 +416,24 @@ export const ligacao = chamavel("ligacao", { region: REGIAO, maxInstances: 20, c
   try { return { ok: true, avisou: await avisarLigacaoUmaVez(id, s.data()) }; }
   catch (e) { logger.warn("ligacao", e?.message || e); throw new HttpsError("unavailable", "Não foi possível avisar agora."); }
 });
+async function limparConexao(ref) {
+  const tirar = FieldValue.delete();
+  await ref.update({ oferta: tirar, resposta: tirar, reoferta: tirar, reresposta: tirar });
+  const cs = await ref.collection("candidatos").limit(400).get();
+  if (cs.empty) return;
+  const lote = db.batch(); cs.forEach((c) => lote.delete(c.ref)); await lote.commit();
+}
 export const pushChamadaPerdida = onDocumentUpdated({ ...OPC, document: "chamadas/{id}" }, tarefa("pushChamadaPerdida", async (ev) => {
   const a = ev.data?.before.data(), d = ev.data?.after.data();
-  if (!a || !d || a.status !== "chamando" || d.status === "chamando") return;
+  if (!a || !d) return;
+  // Acabou: os dados da conexão (que têm o endereço de internet dos dois) não servem para mais nada e saem do banco. Fica
+  // só o registro: quem, quando, voz ou vídeo e o resultado.
+  if (!["chamando", "aceita"].includes(d.status) && (d.oferta || d.resposta || d.reoferta || d.reresposta)) {
+    await limparConexao(ev.data.after.ref).catch((e) => logger.warn("limparConexao", ev.params.id, e?.message || e));
+  }
+  if (a.status !== "chamando" || d.status === "chamando") return;
+  if (d.status === "aceita") await mexerLigacoes(d.de, (x) => atendeuLigacao(x, d.para, Date.now())).catch((e) => logger.warn("atendeu", e?.message || e));
+  else if (["perdida", "cancelada", "ocupada"].includes(d.status) && await ligacaoDemais(ev.params.id, d)) return; // passou do limite: nem "ligação perdida"
   if (["perdida", "cancelada", "ocupada"].includes(d.status)) {
     await avisarPush(d.para, "chamada_perdida", { nome: await nomeDe(d.de), modo: d.tipo, conversa: d.conv, id: ev.params.id, uid: d.de, status: d.status });
     return;

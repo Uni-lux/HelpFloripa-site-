@@ -1102,6 +1102,19 @@ async function ligarPeloApp(eu, { para, nome, foto, conv, tipo }) {
     return null;
   } finally { marcarOcupado(false); comum().saindo = null; }
 }
+// O banco recusou a chamada: se foi o limite de ligações sem resposta (o servidor conta), diz quanto falta.
+async function motivoRecusa(eu, para) {
+  const padrao = "Não foi possível ligar para esta pessoa agora.";
+  try {
+    const s = await Promise.race([getDoc(doc(db(), "servidor_ligacoes", eu)), new Promise((_, nao) => setTimeout(nao, 3000))]);
+    if (!s.exists()) return padrao;
+    const d = s.data(), falta = (x) => (typeof x?.toMillis === "function" ? x.toMillis() - Date.now() : 0);
+    const geral = falta(d.ate), dela = falta(d.travas?.[para]), ms = Math.max(geral, dela);
+    if (ms <= 0) return padrao;
+    const min = Math.max(1, Math.ceil(ms / 60000));
+    return `${geral >= dela ? "Você fez muitas ligações sem resposta." : "Você já ligou muitas vezes para esta pessoa."} Tente de novo em ${min} min ou mande uma mensagem.`;
+  } catch { return padrao; }
+}
 // ligar({ para, nome, foto, conv, tipo }) → resolve com { status, duracaoSeg } quando a chamada acaba.
 export function ligar({ para, nome, foto, conv, tipo = "audio" }) {
   return new Promise(async (resolver) => {
@@ -1170,7 +1183,7 @@ export function ligar({ para, nome, foto, conv, tipo = "audio" }) {
       if (fim) return;
       fim = true; finalizarLocal(ctx);
       if (e?.code === "sem-resposta") updateDoc(ctx.ref, { status: "cancelada", fimEm: serverTimestamp(), encerradaPor: eu }).catch(() => {});
-      return resolver({ status: "erro", erro: e?.code === "permission-denied" ? "Não foi possível ligar para esta pessoa agora." : e?.code === "sem-resposta" ? "A internet está fraca demais para ligar. Tente de novo." : "Não foi possível ligar agora." });
+      return resolver({ status: "erro", erro: e?.code === "permission-denied" ? await motivoRecusa(eu, para) : e?.code === "sem-resposta" ? "A internet está fraca demais para ligar. Tente de novo." : "Não foi possível ligar agora." });
     }
     // Cancelou enquanto a chamada era criada: antes ela ficava "chamando" e a outra pessoa via tocar por 45 s.
     if (fim) { if (ctx.fimPendente) updateDoc(ctx.ref, { status: ctx.fimPendente, fimEm: serverTimestamp(), encerradaPor: eu }).catch(() => {}); return; }

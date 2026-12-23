@@ -7,19 +7,19 @@ Hoje a maior parte da validação pesada fica nas Cloud Functions, e as regras d
 funções são `perfil`, `negocios`, `pedidos`, `planos`, `moderacao`, `avaliacoes`, `suporte`, `presentes`, `help`,
 `verificacao`, `corrida`, `roubos` e `horaCerta`. Assim o arquivo cabe com folga no limite de 256.000 bytes compilados.
 
-**Falta publicar (22/12/2026):** as mudanças de regras do PR #360 (Help e pets, limite diário) e dos arquivos no chat e nas Notas (1345 testes). Os
-arquivos dependem também das funções `arquivos`, `conferirArquivoEnviado`, `suporte` e `planos`, publicadas **juntas** e antes.
+**Falta publicar (23/12/2026):** os itens 4 (Ligações) e 9 (lista do Help), juntos: regras com 1368 testes + 5 funções (comando no topo do `LEIA-ME.md`). Os itens 1 a 3 e os
+arquivos do chat estão no ar desde 23/12/2026.
 
 ## Ainda aberto (varredura de 22/12/2026: um item por vez, um PR por item)
 - [x] 1. Conversa do chat: resumo, hora, assunto, mensagem fixada, edição e reações (**publicado em 22/12/2026**)
-- [x] 2. Help e pets: conversas de serviço, quem vê e quem ajuda, dados do pet (feito, **falta publicar**)
-- [x] 3. Limite diário: cada item precisa da sua soma, e o resumo da conversa vai junto com a mensagem (feito, **falta publicar**; as versões antigas do site valem até 06/01/2027, a regra fecha sozinha)
-- [ ] 4. Ligações
+- [x] 2. Help e pets: conversas de serviço, quem vê e quem ajuda, dados do pet (**publicado em 23/12/2026**)
+- [x] 3. Limite diário: cada item precisa da sua soma, e o resumo da conversa vai junto com a mensagem (**publicado em 23/12/2026**; as versões antigas do site valem até 06/01/2027, a regra fecha sozinha)
+- [x] 4. Ligações: quem pode ligar, limite sem resposta, quem escreve cada resultado e dados da conexão (feito, **falta publicar**)
 - [ ] 5. Comunidade: data e fotos
 - [ ] 6. Caixa de perguntas
 - [ ] 7. Item escondido pela equipe
 - [ ] 8. Diário: data e nome da publicação
-- [x] 9. Lista "perto de você" do Help pelo servidor (pedido dele em 22/12/2026)
+- [x] 9. Lista "perto de você" do Help pelo servidor (PR #367, **falta publicar**)
 
 Os detalhes de cada um não ficam aqui antes de corrigidos: este repositório é público.
 

@@ -934,9 +934,16 @@ service cloud.firestore {
     // A chamada guarda a "campainha" (oferta/resposta do WebRTC) e o resultado; áudio e vídeo nunca passam por aqui.
     match /chamadas/{id} {
       function daChamada() { return logado() && (request.auth.uid == resource.data.de || request.auth.uid == resource.data.para); }
-      function sdpOk(x) { return x is map && x.keys().hasOnly(['type', 'sdp']) && x.type is string && x.sdp is string && x.sdp.size() <= 30000; }
+      function sdpOk(x, tipo) { return x is map && x.keys().hasOnly(['type', 'sdp']) && x.type == tipo && x.sdp is string && x.sdp.size() > 0 && x.sdp.size() <= 30000; }
+      // Limite de ligações sem resposta: quem conta é o servidor (functions/limite-ligacoes.js), aqui só se respeita a espera.
+      function podeLigarAgora(para) {
+        let c = /databases/$(database)/documents/servidor_ligacoes/$(request.auth.uid);
+        return !exists(c)
+            || ((get(c).data.get('ate', null) == null || get(c).data.ate <= request.time)
+                && (!(para in get(c).data.get('travas', {})) || get(c).data.travas[para] <= request.time));
+      }
       allow get, list: if daChamada();
-      allow create: if logado()
+      allow create: if logado() && emailOk()
                     && request.resource.data.keys().hasOnly(['de', 'para', 'conv', 'tipo', 'status', 'oferta', 'criadoEm'])
                     && request.resource.data.de == request.auth.uid
                     && request.resource.data.para is string && request.resource.data.para != request.auth.uid
@@ -944,32 +951,38 @@ service cloud.firestore {
                          ? request.auth.uid + '_' + request.resource.data.para : request.resource.data.para + '_' + request.auth.uid)
                     // conversa do site ou conversa individual do chat da equipe (equipe_dm)
                     && (exists(/databases/$(database)/documents/conversas/$(request.resource.data.conv))
-                        || exists(/databases/$(database)/documents/equipe_dm/$(request.resource.data.conv)))
+                        || (admin() && exists(/databases/$(database)/documents/equipe_dm/$(request.resource.data.conv))))
                     && !bloqueioEntre(request.auth.uid, request.resource.data.para)
                     // solicitação de mensagem ainda não aceita: ninguém liga (12/11/2026)
                     && (!exists(/databases/$(database)/documents/conversas/$(request.resource.data.conv))
                         || get(/databases/$(database)/documents/conversas/$(request.resource.data.conv)).data.get('pedido', null) == null
                         || get(/databases/$(database)/documents/conversas/$(request.resource.data.conv)).data.pedido.status == 'aceito')
+                    && podeLigarAgora(request.resource.data.para)
                     && request.resource.data.tipo in ['audio', 'video']
                     && request.resource.data.status == 'chamando'
-                    && sdpOk(request.resource.data.oferta)
+                    && sdpOk(request.resource.data.oferta, 'offer')
                     && request.resource.data.criadoEm == request.time;
-      // Quem recebe atende (com a resposta) enquanto toca.
+      // Quem recebe atende (com a resposta) enquanto toca (toca 45 s; 3 min dão folga para internet lenta).
       allow update: if daChamada() && request.auth.uid == resource.data.para
                     && resource.data.status == 'chamando'
+                    && request.time < resource.data.criadoEm + duration.value(3, 'm')
                     && mudou().hasOnly(['status', 'resposta', 'aceitaEm'])
                     && request.resource.data.status == 'aceita'
-                    && sdpOk(request.resource.data.resposta)
+                    && sdpOk(request.resource.data.resposta, 'answer')
                     && request.resource.data.aceitaEm == request.time;
       // Reconectar no meio da ligação (troca de rede, 19/12/2026): quem ligou manda uma oferta nova, quem recebeu responde.
       allow update: if daChamada() && resource.data.status == 'aceita'
-                    && ((request.auth.uid == resource.data.de && mudou().hasOnly(['reoferta']) && sdpOk(request.resource.data.reoferta))
-                        || (request.auth.uid == resource.data.para && mudou().hasOnly(['reresposta']) && sdpOk(request.resource.data.reresposta)));
+                    && request.time < resource.data.criadoEm + duration.value(1, 'd')
+                    && ((request.auth.uid == resource.data.de && mudou().hasOnly(['reoferta']) && sdpOk(request.resource.data.reoferta, 'offer'))
+                        || (request.auth.uid == resource.data.para && mudou().hasOnly(['reresposta']) && sdpOk(request.resource.data.reresposta, 'answer')));
       // Qualquer um dos dois termina: recusar, cancelar, perder (não atendeu), ocupado (já estava em outra ligação, 19/12/2026) ou encerrar.
+      // Cada um só escreve o que é seu: quem ligou não diz que a outra pessoa recusou, quem recebe não cancela por quem ligou.
       allow update: if daChamada()
                     && resource.data.status in ['chamando', 'aceita']
                     && mudou().hasOnly(['status', 'fimEm', 'encerradaPor'])
-                    && request.resource.data.status in ['recusada', 'cancelada', 'perdida', 'encerrada', 'ocupada']
+                    && (request.resource.data.status in ['perdida', 'encerrada']
+                        || (request.auth.uid == resource.data.de && request.resource.data.status == 'cancelada')
+                        || (request.auth.uid == resource.data.para && request.resource.data.status in ['recusada', 'ocupada']))
                     && request.resource.data.encerradaPor == request.auth.uid
                     && request.resource.data.fimEm == request.time;
       allow delete: if false;
@@ -978,13 +991,22 @@ service cloud.firestore {
         allow read: if logado() && request.auth.uid in [chamada().de, chamada().para];
         allow create: if logado() && request.auth.uid in [chamada().de, chamada().para]
                       && chamada().status in ['chamando', 'aceita']
+                      && request.time < chamada().criadoEm + duration.value(1, 'd')
                       && request.resource.data.keys().hasOnly(['de', 'c', 'em'])
                       && request.resource.data.de == request.auth.uid
                       && request.resource.data.c is map && request.resource.data.c.keys().hasOnly(['candidate', 'sdpMid', 'sdpMLineIndex'])
                       && request.resource.data.c.candidate is string && request.resource.data.c.candidate.size() <= 1000
+                      && valorTextoAte(request.resource.data.c.get('sdpMid', null), 100)
+                      && (request.resource.data.c.get('sdpMLineIndex', null) == null || request.resource.data.c.sdpMLineIndex is int)
                       && request.resource.data.em == request.time;
         allow update, delete: if false;
       }
+    }
+
+    // Limite de ligações sem resposta: só o servidor grava; a pessoa lê o seu (o site explica por que não deu para ligar).
+    match /servidor_ligacoes/{uid} {
+      allow get: if logado() && uid == request.auth.uid;
+      allow list, write: if false;
     }
 
     match /conversas/{conversaId} {

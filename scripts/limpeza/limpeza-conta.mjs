@@ -121,6 +121,7 @@ export function criarLimpeza({ db, auth, FieldValue, pegarBucket = async () => n
     await apagar("momentos", col("momentos").where("uid", "==", uid)); // Salão (momentos e lembranças)
     await apagar("veiculos", col("veiculos").where("donoId", "==", uid)); // veículos (placa) e o índice dos à venda
     await apagar("veiculos_venda", col("veiculos_venda").where("donoId", "==", uid));
+    if (!simular) await col("servidor_ligacoes").doc(uid).delete().catch(() => {}); // limite de ligações sem resposta
     if (!simular) await col("servidor_limites").doc(uid).delete().catch(() => {}); // contadores do dia (função "roubos")
     if (!simular) await col("servidor_arquivos").doc(uid).delete().catch(() => {}); // envios de arquivos do dia (conferir-arquivo.js)
     await apagar("documentos", col("documentos").where("uid", "==", uid)); // arquivos das conversas e das Notas (functions/arquivos.js)
