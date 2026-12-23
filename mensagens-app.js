@@ -18,9 +18,9 @@ import { textoDoFlash, guardarParaAbrir } from "./flash-direto.js?v=1";
 ligarQuadro(); // dentro da rede (rede.html): os itens da barra trocam de aba sem recarregar
 ligarDeslizarFlash(); // deslizar para o lado na lista de conversas troca de aba da barra de baixo
 import { conferirEmail, emailPendente, MSG_EMAIL, midiaSegura, mostrarAvisoEmail } from "./seguranca.js?v=8";
-import { confirmarHF } from "./confirmar.js?v=17";
+import { confirmarHF } from "./confirmar.js?v=18";
 import { relogioDe, ufDe } from "./fuso.js?v=1";
-import { textoChamada, descreverChamada, duracaoTexto, aquecerLigacao } from "./chamadas.js?v=38";
+import { textoChamada, descreverChamada, duracaoTexto, aquecerLigacao } from "./chamadas.js?v=39";
 import { avaliarNegocio, avaliarCliente, estrelas, whatsAvaliacao, TIPOS_NEGOCIO, lerResumos, media, notaTexto } from "./avaliacoes.js?v=34";
 import { buscarPessoas } from "./pessoas.js?v=11";
 import { docComValidade, docsComValidade, docsPorIds } from "./leituras.js?v=9";
@@ -32,14 +32,14 @@ import { enviarEmSegundoPlano } from "./envio-fundo.js?v=2";
 import { comRitmo, prepararRitmo } from "./ritmo.js?v=6";
 import { criarPlayerAudio, pararAudio } from "./audio-ondas.js?v=7";
 import { avisoLocal } from "./aviso-local.js?v=1";
-import { pegarDaUrl, receberNaPagina, resumoRecebido } from "./recebido.js?v=2";
+import { pegarDaUrl, receberNaPagina, resumoRecebido } from "./recebido.js?v=3";
 import { ACEITA_DOCS, TIPOS_TEXTO, cartaoDoc, comoDocumento, enviarArquivo, linkDocOk, problemaDoc } from "./documentos.js?v=1";
 import { lerLista, guardarLista, apagarListas, lerConversa, guardarConversa, juntar, somar, maisRecente, FOLGA_MS, CHEIO_MS } from "./cache-msgs.js?v=6";
 import { sincronizarMensagens } from "./sincronia-msgs.js?v=6"; // mensagens baixadas em segundo plano (WhatsApp)
 import { EMOJI_CATS, buscarEmojis, listaDa, emojisRecentes, usarEmoji, soEmojis, tonsDe, comTom, guardarTom } from "./emojis.js?v=2";
 import { NOME_FIG, ehFigurinha, minhasFigurinhas, guardarFigurinha, atualizarFigurinha, apagarFigurinha, usarFigurinha, jaGuardada, pacoteHelp, paraDataUrl, prepararArquivo, criarFigurinha } from "./figurinhas.js?v=2";
 import { editarImagem, dataUrlParaBlob } from "./editor-imagem.js?v=7";
-import { abrirQueixa } from "./queixas.js?v=41";
+import { abrirQueixa } from "./queixas.js?v=42";
 import { corrigirTexto, carregarLexico } from "./corretor.js?v=15";
 import { iconeEl, iconeSos, iconePresente, iconeMimo } from "./icones-hf.js?v=4";
 import { MIMOS } from "./presentes-base.js?v=2";
@@ -3387,7 +3387,7 @@ async function guardarNasNotas(m) {
 }
 async function denunciarMensagem(m) {
   if (!ativa) return;
-  const { abrirDenuncia } = await import("./denuncias.js?v=18");
+  const { abrirDenuncia } = await import("./denuncias.js?v=19");
   const outro = ativa.outroId;
   // Contexto para a equipe: até 5 mensagens antes e 5 depois (só os ids; o painel lê do servidor).
   const salvas = mensagens.filter((x) => !x.pendente);
@@ -3629,8 +3629,8 @@ const maiusc = (t) => String(t).charAt(0).toUpperCase() + String(t).slice(1);
 // volta para esta conversa como cartão, sem sair do chat.
 let vitrineMod = null;
 function carregarVitrine() {
-  if (!document.querySelector("link[data-vitrine]")) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "vitrine.css?v=45"; l.dataset.vitrine = ""; document.head.appendChild(l); }
-  return (vitrineMod ||= import("./vitrine.js?v=138"));
+  if (!document.querySelector("link[data-vitrine]")) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "vitrine.css?v=46"; l.dataset.vitrine = ""; document.head.appendChild(l); }
+  return (vitrineMod ||= import("./vitrine.js?v=139"));
 }
 function usarCartaoNaConversa(uid, cartao) {
   document.querySelectorAll(".vt-modal").forEach((m) => m.remove());
@@ -4184,7 +4184,7 @@ async function abrirCaminho(c, minha, soVer) {
       if (!p) { abrirOpcoes("Não achamos esse endereço no mapa", [{ rotulo: "Procurar no Google Maps", sub: "Abre fora do Help Floripa", icone: "rota", cor: "#22c55e", acao: () => window.open(linkRota(c), "_blank", "noopener") }]); return; }
       lat = p.lat; lng = p.lng;
     }
-    const { abrirPercurso } = await import("./percurso.js?v=1");
+    const { abrirPercurso } = await import("./percurso.js?v=2");
     const nome = c.tipo === "local" ? (minha ? "Minha localização" : `Localização de ${nomeCurto(ativa?.nome || "") || "quem enviou"}`) : String(c.endereco || "Endereço");
     abrirPercurso({ destino: { lat, lng, nome: nome.slice(0, 200), sub: String((c.tipo === "local" ? c.endereco : c.linha2) || "").slice(0, 200) }, soVer, toast });
   } catch (e) { console.error(e); toast("Não foi possível abrir o mapa agora."); }
@@ -4627,7 +4627,7 @@ async function abrirVivoNoMapa(id, minha) {
   rota.addEventListener("click", async () => {
     const d = tela._d; if (!d || caminho || rota.disabled) return;
     rota.disabled = true;
-    try { const { abrirPercurso } = await import("./percurso.js?v=1"); if (tela.isConnected) caminho = abrirPercurso({ destino: { lat: d.lat, lng: d.lng, nome: `Até ${nomeCurto(quem)}`, sub: vivoRestante(d) }, toast, aoFechar: () => { caminho = null; } }); }
+    try { const { abrirPercurso } = await import("./percurso.js?v=2"); if (tela.isConnected) caminho = abrirPercurso({ destino: { lat: d.lat, lng: d.lng, nome: `Até ${nomeCurto(quem)}`, sub: vivoRestante(d) }, toast, aoFechar: () => { caminho = null; } }); }
     catch { toast("Não foi possível abrir o mapa agora."); }
     rota.disabled = false;
   });
@@ -5671,19 +5671,19 @@ async function fazerLigacao(modo) {
   if (!ativa?.outroId) return;
   if (bloqueios.meus.has(ativa.outroId) || bloqueios.deles?.has?.(ativa.outroId)) { toast("Não é possível ligar para esta pessoa."); return; }
   const conv = ativa.id;
-  const { ligar } = await import("./chamadas.js?v=38");
+  const { ligar } = await import("./chamadas.js?v=39");
   const r = await ligar({ para: ativa.outroId, nome: ativa.nome, foto: ativa.foto, conv, tipo: modo });
   if (r.status === "erro") { toast(r.erro); return; }
   if (r.status === "cruzada") return; // a pessoa ligou ao mesmo tempo: vale a ligação dela, e o cartão também
   try {
     await publicarMensagem(conv, { remetenteId: eu.uid, texto: "", criadoEm: fb.serverTimestamp(), tipoArquivo: "cartao", cartao: { tipo: "chamada", modo, resultado: r.status, duracao: r.duracaoSeg || 0 } });
-    if (r.idNativa) (await import("./chamadas.js?v=38")).nativaCartaoFeito(r.idNativa);
+    if (r.idNativa) (await import("./chamadas.js?v=39")).nativaCartaoFeito(r.idNativa);
   } catch (e) { console.warn("[Chamada] cartão", e); }
 }
 // Ligação feita pelo app que terminou com outra página aberta: o cartão que faltou entra agora.
 async function cartoesDeLigacoesNativas() {
   if (window.top !== window && !window.__hfShell && !window.parent?.__hfShell) return;
-  const { cartoesPendentesNativa } = await import("./chamadas.js?v=38");
+  const { cartoesPendentesNativa } = await import("./chamadas.js?v=39");
   await cartoesPendentesNativa(eu?.uid, (p) => publicarMensagem(p.conv, { remetenteId: eu.uid, texto: "", criadoEm: fb.serverTimestamp(), tipoArquivo: "cartao",
     cartao: { tipo: "chamada", modo: p.modo === "video" ? "video" : "audio", resultado: String(p.status || "encerrada"), duracao: Number(p.duracaoSeg) || 0 } }));
 }
@@ -6461,7 +6461,7 @@ document.addEventListener("visibilitychange", marcarPresenca);
 // Sair da conta (fim das configurações), com confirmação
 // ======================================================
 // A mesma janela "Sair da conta?" do menu e das configurações do perfil (confirmar.js).
-$("btnSairConta").addEventListener("click", () => import("./confirmar.js?v=17").then((m) => m.sairDaConta({ antes: () => { try { sessionStorage.removeItem(CHAVE_AVAL); } catch {} } })));
+$("btnSairConta").addEventListener("click", () => import("./confirmar.js?v=18").then((m) => m.sairDaConta({ antes: () => { try { sessionStorage.removeItem(CHAVE_AVAL); } catch {} } })));
 
 // ======================================================
 // Atendimento do negócio (configurações)

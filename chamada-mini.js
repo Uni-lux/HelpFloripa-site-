@@ -8,7 +8,7 @@
 // mais perto. Tamanho e lugar ficam guardados na aba (hf-lig-mini).
 // =====================================================
 const CSS = `
-.hfm { position: fixed; z-index: 7000; top: calc(env(safe-area-inset-top, 0px) + 74px); left: 50%; transform: translateX(-50%);
+.hfm { position: fixed; z-index: 9610; top: calc(env(safe-area-inset-top, 0px) + 74px); left: 50%; transform: translateX(-50%);
   display: flex; align-items: center; gap: 8px; width: max-content; max-width: min(360px, calc(100vw - 20px)); padding: 5px;
   border-radius: 999px; background: rgba(12, 20, 26, .94); color: #fff; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
   border: 1px solid rgba(255, 255, 255, .10); box-shadow: 0 10px 28px rgba(0, 0, 0, .45);

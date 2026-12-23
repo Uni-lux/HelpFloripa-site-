@@ -12,8 +12,9 @@ import {
   $, el, icone, ms, toast, pintarAvatar, urlSegura, nomeCidade, fb, eu, dados, meusSeguindo, escondido, silenciado, ganchos,
   obterPerfil, linhaPessoa, botaoSeguir, fotosDoPost, lerResumosEstrelas, minhaRede, jaVisto, definirOrigem, origemAtual, pilha,
   abrirCompositor, protegerSe
-} from "./rede.js?v=231";
-import { flashesCarregados, mapaDoLugar, abrirFlashPorId } from "./stories.js?v=202";
+} from "./rede.js?v=232";
+import { flashesCarregados, mapaDoLugar, abrirFlashPorId } from "./stories.js?v=203";
+import { comoChegar } from "./como-chegar.js?v=1";
 import { afinidade } from "./gosto.js?v=2";
 import { buscarNoServidor } from "./busca.js?v=1";
 import { postsDoEstado, pesoRegiao, RECENTES_PAIS } from "./regiao.js?v=10";
@@ -21,7 +22,7 @@ import { buscarPessoas, pessoasRecentes, semAcento } from "./pessoas.js?v=11";
 import { docsComValidade, docsPorIds } from "./leituras.js?v=9";
 import { ordenarJusto, dadosNegocio } from "./relevancia.js?v=5";
 import { lerResumos, media } from "./avaliacoes.js?v=34";
-import { CATEGORIAS, CORES_TIPO, NOMES_TIPO, PAGINA_TIPO, nomeCategoria, nomeCat, categoriasDe } from "./vitrine.js?v=138";
+import { CATEGORIAS, CORES_TIPO, NOMES_TIPO, PAGINA_TIPO, nomeCategoria, nomeCat, categoriasDe } from "./vitrine.js?v=139";
 import { fimDaEnquete, faltaTexto } from "./enquetes.js?v=7";
 import { minhaPosicao, comDistancia, textoDistancia, pedirLocalizacao, rotuloPosicao, distanciaKm } from "./perto.js?v=3";
 import { semPausados, corDoPlano, lerPlano, classePlano, planosDosDonos, nivelPlano } from "./planos-base.js?v=17";
@@ -638,7 +639,7 @@ export async function abrirTopico({ tag = "", local = null } = {}, { daUrl = fal
   const pub = el("button", "tp-bt pri"); pub.type = "button"; pub.append(icone("criar", "i s"), document.createTextNode(ehLugar ? "Publicar aqui" : "Publicar com " + nome));
   pub.addEventListener("click", () => abrirCompositor({ aoPublicar: ganchos.aoPublicar, ...(ehLugar ? { local } : { texto: `\n\n#${tag}` }) }));
   acoes.appendChild(pub);
-  if (ehLugar) { const ir = el("a", "tp-bt"); ir.href = `https://www.google.com/maps/dir/?api=1&destination=${local.lat},${local.lng}`; ir.target = "_blank"; ir.rel = "noopener"; ir.append(icone("bussola", "i s"), document.createTextNode("Como chegar")); acoes.appendChild(ir); }
+  if (ehLugar) { const ir = el("a", "tp-bt"); ir.href = `https://www.google.com/maps/dir/?api=1&destination=${local.lat},${local.lng}`; ir.target = "_blank"; ir.rel = "noopener"; ir.append(icone("bussola", "i s"), document.createTextNode("Como chegar")); comoChegar(ir, { lat: local.lat, lng: local.lng, nome, sub: String(local.nome).split(",").slice(1).join(",").trim(), toast }); acoes.appendChild(ir); }
   hero.appendChild(acoes);
   rolagem.appendChild(hero);
   // flashes de agora com o assunto (os que já estão na página)
@@ -971,7 +972,7 @@ function tilePost(p, r, grande) {
   a.addEventListener("click", (e) => {
     if (!cartaoPost || e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault();
     // Vídeo abre nos Reels (tela cheia, deslizando para os próximos), como no Instagram.
-    if (tipo === "videos") { import("./reels.js?v=149").then((m) => m.abrirReels({ lista: postsDestaque, oculto: postOculto, comecarEm: p.id })).catch(() => abrirVisor(p)); return; }
+    if (tipo === "videos") { import("./reels.js?v=150").then((m) => m.abrirReels({ lista: postsDestaque, oculto: postOculto, comecarEm: p.id })).catch(() => abrirVisor(p)); return; }
     abrirVisor(p);
   });
   a.setAttribute("aria-label", `Publicação de ${p.nome || "alguém"}`);

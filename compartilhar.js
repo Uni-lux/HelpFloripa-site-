@@ -3,7 +3,7 @@
 // Android e escolhe onde colocar: uma conversa, o Diário ou o Flash. Só mostra e encaminha; quem recebe é a página
 // escolhida (?recebido=ID, recebido.js), com tudo pronto para a pessoa conferir e enviar.
 // =====================================================
-import { infoRecebido, apagarRecebido, idRecebido, resumoRecebido } from "./recebido.js?v=2";
+import { infoRecebido, apagarRecebido, idRecebido, resumoRecebido } from "./recebido.js?v=3";
 import { cartaoOp, grupoOps } from "./cartoes-op.js?v=2";
 import { lerLista } from "./cache-msgs.js?v=6";
 

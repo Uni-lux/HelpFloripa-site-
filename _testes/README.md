@@ -50,6 +50,8 @@ Capturas de tela, Excel baixados e logs ficam em `saida/` (fora do git).
 | `t-config-travada.mjs` | Configurações do Mensagens não travam: `editar`, `aba` (com `app` depois = dentro do app) e `silenciar` ("Mensagem" na chamada não recusa). |
 | `t-percurso.mjs` | Chat: "Como chegar" dentro do app, cartão da localização ao vivo e "Enviar endereço" (partes `caminho`, `vivo`, `endereco`, juntas). |
 | `medir-chat.mjs` | Cada tipo de mensagem no envio completo (mensagem + resumo + limite diário) contra as regras; `--folga` mede quanto falta para o limite de 1.000 expressões. |
+| `t-como-chegar.mjs` | "Como chegar" dentro do site nas Vitrines, no Explorar e a CSP das páginas (partes `vitrine`, `achar`, `explorar`, `csp`, juntas). |
+| `t-criar-nativo.mjs` | Começo nativo da publicação e do flash com o app de mentira (partes `diario`, `flash`, `perfil`, `site`, juntas; `video` pede `STORAGE=1`). |
 | `t-compartilhar.mjs` | "Compartilhar" de outros apps (app de mentira): página de escolha, conversa, Diário, Flash e login; as partes `video` e `videosRede` pedem `STORAGE=1`. |
 | `t-atend.mjs` | Dias do atendimento (horário por dia): salvar, recarregar, mudar em outro aparelho. |
 | `t-aval.mjs` | Negócio avalia o cliente pelo cartão do chat, motivo real quando não dá, e cliente com vínculo no Social avaliando o negócio. |

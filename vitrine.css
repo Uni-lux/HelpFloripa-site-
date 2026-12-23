@@ -163,7 +163,7 @@
 .vt-item .tx strong { display: block; }
 .vt-item .tx small { color: var(--vt-muted); }
 .vt-item .pr { font-weight: 900; color: var(--vc); white-space: nowrap; }
-.vt-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 9100; padding: 12px 18px; border-radius: 12px; background: var(--vt-text); color: var(--vt-card); font-weight: 700; font-family: inherit; }
+.vt-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 9100; padding: 12px 18px; border-radius: 12px; background: rgba(14, 19, 24, .96); color: #fff; font-weight: 700; font-family: inherit; }
 
 @media (max-width: 640px) {
   .vt-grade { grid-template-columns: 1fr; }
@@ -667,7 +667,7 @@ a.vt-dono strong { color: var(--vt-text); font-weight: 750; text-decoration: und
 .vd-cupom small { display: none; }
 .vd-cupom svg { width: 14px; height: 14px; color: var(--vt-muted); }
 .vd-links { display: flex; flex-wrap: wrap; gap: 8px; }
-.vd-link { flex: none; display: inline-flex; align-items: center; gap: 7px; padding: 9px 14px; border-radius: 999px; border: 1px solid var(--vt-line); background: var(--vt-card-2);
+.vd-link { flex: none; font: inherit; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; gap: 7px; padding: 9px 14px; border-radius: 999px; border: 1px solid var(--vt-line); background: var(--vt-card-2);
   color: var(--vt-text); font-size: 13px; font-weight: 700; text-decoration: none; cursor: pointer; }
 .vd-link:hover { border-color: var(--vc); color: var(--vc); }
 .vd-link svg { color: var(--vc); }

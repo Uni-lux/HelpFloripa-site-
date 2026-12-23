@@ -107,6 +107,9 @@ As do app não precisam dela.
 ## O que muda no app em relação ao site
 - Login, Mensagens, ligações, Flash, câmera, localização, pagamentos com Pix e todo o resto funcionam como no site.
 - Notificações: pelo Android (veja acima), não pelo navegador.
+- **Publicar e Flash começam pelo app (23/12/2026, precisa do app NOVO instalado):** o "+" do Diário abre a galeria do app e o "Seu
+  flash" abre a câmera, com a barra Publicação · Flash · Texto · Enquete. Conferir no celular: 3 fotos numa publicação, 2 fotos num
+  flash, um vídeo segurando o botão, "Só texto", "Rascunhos" e desistir (voltar).
 - **Galeria e câmera do Help Floripa (23/12/2026, precisa do app NOVO instalado):** os campos de foto e vídeo do site abrem a
   galeria do app (`GaleriaActivity`: álbuns, fotos/vídeos, ordem dos toques, prévia ao segurar) e a câmera do app
   (`CameraActivity`: foto, vídeo segurando o botão, virar, flash, zoom, foco). Na 1ª vez o Android pergunta se o app pode ver as

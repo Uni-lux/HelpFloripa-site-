@@ -8,20 +8,21 @@
 // Parâmetros: ?aba=sos|pets|roubos|veiculos, ?sos=novo|ID, ?pet=ID, ?achado=ID, ?ocorrencia=ID, ?consultar=X, #config.
 // =====================================================
 import { gravarNaRede } from "./gravar-rede.js?v=1";
-import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem, montarBarraRede, escondido } from "./rede.js?v=231";
-import { confirmarHF } from "./confirmar.js?v=17";
+import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem, montarBarraRede, escondido } from "./rede.js?v=232";
+import { confirmarHF } from "./confirmar.js?v=18";
+import { comoChegar } from "./como-chegar.js?v=1";
 import { minhaPosicao } from "./perto.js?v=3";
 import {
   TIPOS_SOS, EMERGENCIAS, STATUS_SOS, sosVivo, TIPOS_OCORRENCIA, OBJETOS, normalizarId, identificadorOk, DICAS_OCORRENCIA,
   ESPECIES, CORES_PET, PORTES, PORTES_ESPECIE, nomePorte, STATUS_PET, rgPet, semelhanca, textoSemelhanca, AVISO_AUTOMATICO, MOSTRAR_A_PARTIR,
   distKm, geohash, vizinhos, RAIOS_ALERTA
 } from "./alertas-base.js?v=3";
-import { h, ic, botao, ms, dataCurta, avatar, lerGps, garantirConversa, irPara, abrirTela, avisarSom, semResposta, vazioRede } from "./entregas-comum.js?v=32";
+import { h, ic, botao, ms, dataCurta, avatar, lerGps, garantirConversa, irPara, abrirTela, avisarSom, semResposta, vazioRede } from "./entregas-comum.js?v=33";
 import { iconeEl, iconeSos, iconeEspecie } from "./icones-hf.js?v=4";
 import { cartaoOp, grupoOps } from "./cartoes-op.js?v=2";
-import { abrirCadastroPet } from "./pet-cadastro.js?v=17";
+import { abrirCadastroPet } from "./pet-cadastro.js?v=18";
 import { TIPOS_VEICULO, STATUS_VEICULO, MARCAS, CORES_VEICULO, normalizarPlaca, placaOk, placaMercosul, placaAntiga, formasPlaca, formatarPlaca, hashPlaca, imeiOk, semelhancaVeiculo, textoSemelhancaVeiculo, PARECIDO_A_PARTIR, nomeVeiculo } from "./veiculos-base.js?v=1";
-import { lerHelp, avisadosDe, textoHelp, textoTudoBem, blocoAvisarFora, numeroLigar, TIPOS_RAPIDO, abrirConfigHelp } from "./help-rede.js?v=14";
+import { lerHelp, avisadosDe, textoHelp, textoTudoBem, blocoAvisarFora, numeroLigar, TIPOS_RAPIDO, abrirConfigHelp } from "./help-rede.js?v=15";
 import { EM_BREVE } from "./em-breve.js?v=4";
 import { acaoRoubos, chamarFuncao } from "./funcoes.js?v=9";
 
@@ -415,6 +416,7 @@ async function abrirSos(id) {
       if (ajudo) acoes.append(botao("Resolvido", "ent-btn ok", () => mudar("encerrar", { status: "resolvido" }, "Obrigado por ajudar!")),
         botao("Não vou conseguir ir", "ent-btn sec", () => mudar("desistir", {}, "Pedido liberado para outra pessoa")));
       const rota = h("a", "ent-btn sec"); rota.href = `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}`; rota.target = "_blank"; rota.rel = "noopener"; rota.textContent = "Como chegar"; rota.style.textDecoration = "none";
+      comoChegar(rota, { lat: s.lat, lng: s.lng, nome: `Até ${(s.nome || "a pessoa").split(" ")[0]}`, sub: "Pedido de Help", toast });
       acoes.append(rota, botao(`Conversar com ${(s.nome || "a pessoa").split(" ")[0]}`, "ent-btn sec", () => conversar(s.uid, { tipo: "sos", id: s.id })));
     }
     const tels = h("div", "al-tels"); pintarEmergencias(tels);
@@ -725,7 +727,7 @@ async function abrirPessoa(id) {
       try {
         const ps = await fb.getDocs(fb.query(fb.collection(fb.db, "desaparecidos", id, "pistas"), fb.limit(50)));
         const l = ps.docs.map((x) => x.data()).sort((a, b) => ms(b.criadoEm) - ms(a.criadoEm));
-        lp.replaceChildren(...(l.length ? l.map((p) => { const it = h("div", "ent-item"); it.append(h("b", null, p.anonimo ? "Pista anônima" : p.nome || "Alguém"), h("small", null, dataCurta(p.criadoEm)), h("span", null, p.texto)); if (Number.isFinite(p.lat)) { const a = h("a", "ent-btn sec", "Ver no mapa"); a.href = `https://www.google.com/maps?q=${p.lat},${p.lng}`; a.target = "_blank"; a.rel = "noopener"; it.appendChild(a); } return it; }) : [vazio("Nenhuma pista ainda.")]));
+        lp.replaceChildren(...(l.length ? l.map((p) => { const it = h("div", "ent-item"); it.append(h("b", null, p.anonimo ? "Pista anônima" : p.nome || "Alguém"), h("small", null, dataCurta(p.criadoEm)), h("span", null, p.texto)); if (Number.isFinite(p.lat)) { const a = h("a", "ent-btn sec", "Ver no mapa"); a.href = `https://www.google.com/maps?q=${p.lat},${p.lng}`; a.target = "_blank"; a.rel = "noopener"; comoChegar(a, { lat: p.lat, lng: p.lng, nome: "Onde viram", sub: "ponto aproximado", soVer: true, toast }); it.appendChild(a); } return it; }) : [vazio("Nenhuma pista ainda.")]));
       } catch { lp.replaceChildren(vazio("Não foi possível ler as pistas.")); }
       return;
     }

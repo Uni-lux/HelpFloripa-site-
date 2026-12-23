@@ -11,7 +11,7 @@
 // =====================================================
 import { collection, doc, setDoc, updateDoc, getDoc, onSnapshot, addDoc, query, where, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { TURN_LIGADO, REGIAO_FUNCOES, LIGACAO_NATIVA } from "./servidor.js?v=8";
-import { criarMini } from "./chamada-mini.js?v=3";
+import { criarMini } from "./chamada-mini.js?v=4";
 
 // Servidores que ajudam os aparelhos a se acharem (grátis). O TURN vem do servidor (servidoresIce).
 export const ICE = {
@@ -104,7 +104,7 @@ const ICONE_SAIDA = { alto: "alto", fone: "tel", bluetooth: "bluetooth", fio: "f
 // desliga a câmera; embaixo um cartão com Câmera · Silenciar · Virar · Encerrar. Minimizar vira uma pílula no alto
 // (chamada-mini.js) e a pessoa continua usando o site; tocar na pílula volta para a ligação.
 const CSS = `
-.hfl { position: fixed; inset: 0; z-index: 6000; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; color: #fff; background: #03070a; font-family: inherit; overflow: hidden; -webkit-tap-highlight-color: transparent; }
+.hfl { position: fixed; inset: 0; z-index: 9600; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; color: #fff; background: #03070a; font-family: inherit; overflow: hidden; -webkit-tap-highlight-color: transparent; }
 .hfl.minimizada { display: none; }
 .hfl-fundo { position: absolute; inset: -40px; background: var(--foto, radial-gradient(120% 80% at 50% 20%, #0a4a63 0%, #04141c 55%, #020508 100%)) center / cover; filter: blur(36px) brightness(.42) saturate(1.2); transform: scale(1.12); }
 .hfl::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(90% 60% at 50% 0%, rgba(0, 173, 238, .16), transparent 70%); }

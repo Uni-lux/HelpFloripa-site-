@@ -34,7 +34,8 @@ final class TelaMidia {
         VIRAR = "M4,12 A8,8 0 0,1 18,6.7 M20,12 A8,8 0 0,1 6,17.3 M18.5,3 V7 H14.5 M5.5,21 V17 H9.5",
         RAIO = "M13,3 L6,13.5 H11.5 L11,21 L18,10.5 H12.5 Z", RAIO_OFF = "M13,3 L6,13.5 H11.5 L11,21 L18,10.5 H12.5 Z M4,4 L20,20",
         RAIO_AUTO = "M11,3 L4,13.5 H9.5 L9,21 L14.5,12.5 M15.5,11 L18,4 L20.5,11 M16.4,8.6 H19.6",
-        GALERIA = "M4,5 H20 V19 H4 Z M4,16 L9,11 L13,15 L16,12.5 L20,16 M15.5,8 A1.2,1.2 0 1,0 15.5,10.4 A1.2,1.2 0 1,0 15.5,8", TOCAR = "M8,5 L19,12 L8,19 Z";
+        GALERIA = "M4,5 H20 V19 H4 Z M4,16 L9,11 L13,15 L16,12.5 L20,16 M15.5,8 A1.2,1.2 0 1,0 15.5,10.4 A1.2,1.2 0 1,0 15.5,8", TOCAR = "M8,5 L19,12 L8,19 Z",
+        RELOGIO = "M12,6 A7.5,7.5 0 1,0 12,21 A7.5,7.5 0 1,0 12,6 M12,10 V13.8 L14.6,15.4 M10,3 H14";
 
     static int dp(Activity a, float v) { return Math.round(v * a.getResources().getDisplayMetrics().density); }
 
