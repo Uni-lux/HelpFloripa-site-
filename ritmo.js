@@ -1,25 +1,27 @@
 // =====================================================
-// Limite diário (anti-spam): mensagens, publicações, comentários, propostas de parceria e flashes.
+// Limite diário (anti-spam): mensagens, publicações, comentários, propostas de parceria, flashes, anúncios da Comunidade e
+// respostas em caixas de perguntas.
 // ritmo/{uid} = janela de 24 h a partir da primeira ação, com um contador por tipo.
 // Cada envio grava o item e soma 1 no contador NA MESMA operação; as regras do
 // Firestore recusam o item sem essa soma ou acima do limite.
 // ultimoItem (22/12/2026): QUAL item foi contado (mensagem = "conversa/id", o resto = id): cada
 // item precisa da sua soma. Versões antigas do site, sem o campo, valem até a data escrita em firestore.rules (ritmoOk).
 // =====================================================
-export const LIMITES = { msg: 500, pub: 20, com: 200, parc: 3, flash: 50, sup: 5 };
-const NOMES = { msg: "mensagens", pub: "publicações", com: "comentários", parc: "propostas de parceria", flash: "flashes", sup: "chamados no suporte" };
+export const LIMITES = { msg: 500, pub: 20, com: 200, parc: 3, flash: 50, sup: 5, anu: 10, cx: 50 };
+const NOMES = { msg: "mensagens", pub: "publicações", com: "comentários", parc: "propostas de parceria", flash: "flashes", sup: "chamados no suporte", anu: "anúncios novos na Comunidade", cx: "respostas em caixas de perguntas" };
 const DIA = 86400000;
 // Onde fica o item de cada tipo: o 1º que entra no lote nessa coleção é o contado.
-const ITEM = { msg: /^conversas\/([^/]+)\/mensagens\/([^/]+)$/, pub: /^diario\/([^/]+)$/, com: /^comentarios\/([^/]+)$/, parc: /^parcerias\/([^/]+)$/, flash: /^stories\/([^/]+)$/ };
+const ITEM = { msg: /^conversas\/([^/]+)\/mensagens\/([^/]+)$/, pub: /^diario\/([^/]+)$/, com: /^comentarios\/([^/]+)$/, parc: /^parcerias\/([^/]+)$/, flash: /^stories\/([^/]+)$/, anu: /^comunidade\/([^/]+)$/, cx: /^caixa_respostas\/([^/]+)$/ };
 let semItem = false; // as regras do ar ainda não conhecem ultimoItem (site publicado antes delas)
-let estado = null; // { uid, inicio (ms), msg, pub, com, parc, flash }
+const ZERO = { msg: 0, pub: 0, com: 0, parc: 0, flash: 0, sup: 0, anu: 0, cx: 0 };
+let estado = null; // { uid, inicio (ms), msg, pub, com, parc, flash, sup, anu, cx }
 
 async function ler(fb, uid) {
   try {
     const s = await fb.getDoc(fb.doc(fb.db, "ritmo", uid));
     const d = s.exists() ? s.data() : {};
-    estado = { uid, inicio: d.inicio?.toMillis?.() ?? 0, msg: d.msg || 0, pub: d.pub || 0, com: d.com || 0, parc: d.parc || 0, flash: d.flash || 0, sup: d.sup || 0 };
-  } catch { estado = { uid, inicio: 0, msg: 0, pub: 0, com: 0, parc: 0, flash: 0, sup: 0 }; }
+    estado = { uid, inicio: d.inicio?.toMillis?.() ?? 0, ...Object.fromEntries(Object.keys(ZERO).map((k) => [k, d[k] || 0])) };
+  } catch { estado = { uid, inicio: 0, ...ZERO }; }
 }
 
 export class LimiteDiario extends Error {
@@ -34,7 +36,7 @@ export async function comRitmo(fb, uid, tipo, escrever) {
   // Internet ruim: não espera essa leitura para sempre (a mensagem demorava ~10 s para aparecer). Sem ela, tenta como
   // janela nova; se as regras recusarem, relê e tenta do outro jeito (abaixo).
   if (!estado || estado.uid !== uid) await Promise.race([ler(fb, uid), new Promise((r) => setTimeout(r, 2500))]);
-  if (!estado || estado.uid !== uid) estado = { uid, inicio: 0, msg: 0, pub: 0, com: 0, parc: 0, flash: 0, sup: 0 };
+  if (!estado || estado.uid !== uid) estado = { uid, inicio: 0, ...ZERO };
   const ref = fb.doc(fb.db, "ritmo", uid);
   let nova = !estado.inicio || Date.now() - estado.inicio >= DIA;
   let comItem = !semItem, trocouJanela = false;
@@ -46,12 +48,12 @@ export async function comRitmo(fb, uid, tipo, escrever) {
     lote.set = (r, ...resto) => { const m = !item && ITEM[tipo]?.exec(r?.path || ""); if (m) item = m.slice(1).join("/"); return por(r, ...resto); };
     const resultado = escrever(lote);
     const qual = comItem && item ? { ultimoItem: item, itemEm: fb.serverTimestamp() } : {};
-    // "flash" e "sup" só vão quando são essa ação (as regras de antes não conhecem os campos e recusariam as outras ações).
-    if (nova) lote.set(ref, { inicio: fb.serverTimestamp(), msg: tipo === "msg" ? 1 : 0, pub: tipo === "pub" ? 1 : 0, com: tipo === "com" ? 1 : 0, parc: tipo === "parc" ? 1 : 0, ...(tipo === "flash" ? { flash: 1 } : {}), ...(tipo === "sup" ? { sup: 1 } : {}), ultimaEm: fb.serverTimestamp(), ultimoTipo: tipo, ...qual });
+    // "flash", "sup", "anu" e "cx" só vão quando são essa ação (as regras de antes não conhecem os campos e recusariam as outras ações).
+    if (nova) lote.set(ref, { inicio: fb.serverTimestamp(), msg: tipo === "msg" ? 1 : 0, pub: tipo === "pub" ? 1 : 0, com: tipo === "com" ? 1 : 0, parc: tipo === "parc" ? 1 : 0, ...(["flash", "sup", "anu", "cx"].includes(tipo) ? { [tipo]: 1 } : {}), ultimaEm: fb.serverTimestamp(), ultimoTipo: tipo, ...qual });
     else lote.set(ref, { [tipo]: fb.increment(1), ultimaEm: fb.serverTimestamp(), ultimoTipo: tipo, ...qual }, { merge: true });
     try {
       await lote.commit();
-      if (nova) estado = { uid, inicio: Date.now(), msg: 0, pub: 0, com: 0, parc: 0, flash: 0, sup: 0 };
+      if (nova) estado = { uid, inicio: Date.now(), ...ZERO };
       estado[tipo]++;
       if (!comItem) semItem = true;
       return resultado;
@@ -66,5 +68,17 @@ export async function comRitmo(fb, uid, tipo, escrever) {
       else if (!trocouJanela) { nova = !nova; trocouJanela = true; }
       else throw e;
     }
+  }
+}
+
+// Tipos novos (anu e cx): se as regras no ar ainda não conhecem o contador, grava sozinho, como antes. Depois da data do ritmoOk
+// as regras recusam essa segunda tentativa.
+export async function comRitmoNovo(fb, uid, tipo, escrever) {
+  try { return await comRitmo(fb, uid, tipo, escrever); }
+  catch (e) {
+    if (e?.code !== "permission-denied") throw e;
+    const lote = fb.writeBatch(fb.db), r = escrever(lote);
+    await lote.commit();
+    return r;
   }
 }

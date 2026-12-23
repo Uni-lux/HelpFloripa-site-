@@ -1,24 +1,33 @@
-function an(u) { return u is string && u.matches('^[A-Za-z0-9]{10,40}$'); }
-function cB(d) {
+function cB(a) {
+let s = get(Dq('documentos', R)).data;
+return s.uid == Uq() && s.conversaId == v && s.tipo == 'arquivo'
+&& s.url == a.get('arquivoUrl', '-') && s.nome == a.get('nomeArquivo', '-');
+}
+function M() {
+let e = get(Dq('conversas', v)).data.participantes;
+return e[0] == Uq() ? e[1] : e[0];
+}
+function ao(u) { return u is string && u.matches('^[A-Za-z0-9]{10,40}$'); }
+function cD(d) {
 let uL = Uq();
 let l = d.get('tipo', '');
-return 'status' in d ? cC(d)
-: l == 'pix' ? cD(d)
+return 'status' in d ? cE(d)
+: l == 'pix' ? cF(d)
 : l == 'chamada' ? d.keys().hasOnly(['tipo', 'modo', 'resultado', 'duracao'])
 && d.get('modo', '') in ['audio', 'video'] && d.get('resultado', '') is string && d.resultado.matches('^[a-z]{1,12}$')
 && d.get('duracao', 0) is number && d.get('duracao', 0) >= 0 && d.get('duracao', 0) <= 86400
 : l in ['local', 'endereco'] ? d.keys().hasOnly(['tipo', 'lat', 'lng', 'precisao', 'endereco', 'linha2'])
 && d.get('lat', 0) is number && d.get('lng', 0) is number && d.get('precisao', 0) is number
 && f(d.get('endereco', ''), 200) && f(d.get('linha2', ''), 200)
-: l == 'local_vivo' ? d.keys().hasOnly(['tipo', 'id', 'minutos']) && an(d.get('id', ''))
+: l == 'local_vivo' ? d.keys().hasOnly(['tipo', 'id', 'minutos']) && ao(d.get('id', ''))
 && get(Dq('locais_vivos', d.id)).data.uid == uL
 && get(Dq('locais_vivos', d.id)).data.conv == v
-: l == 'sos' ? cE(d)
-: l == 'pet' ? cF(d)
-: l == 'presente' ? cG(d)
-: l == 'entrega' ? cH(d)
+: l == 'sos' ? cG(d)
+: l == 'pet' ? cH(d)
+: l == 'presente' ? cI(d)
+: l == 'entrega' ? cJ(d)
 : l == 'flash' ? d.keys().hasOnly(['tipo', 'acao', 'flashId', 'autorId', 'nome', 'emoji', 'texto', 'original', 'negocioId', 'negocioNome'])
-&& d.get('acao', '') is string && d.acao.matches('^[a-z]{1,12}$') && an(d.get('flashId', ''))
+&& d.get('acao', '') is string && d.acao.matches('^[a-z]{1,12}$') && ao(d.get('flashId', ''))
 && f(d.get('nome', ''), 80) && f(d.get('texto', ''), 500) && f(d.get('negocioNome', ''), 80)
 && get(Dq('stories', d.flashId)).data.autorId == d.get('autorId', '-')
 : l == 'caixa' ? d.keys().hasOnly(['tipo', 'pergunta', 'resposta', 'cor', 'itemTipo', 'itemId', 'autorId'])
@@ -34,7 +43,7 @@ return 'status' in d ? cC(d)
 && d.get('link', '') is string
 && d.link.matches('^(servicos|delivery|shopping|imoveis|saude|automotivo|comunidade|usuarios)[.]html[?][A-Za-z0-9=&%._-]{1,200}$');
 }
-function cC(d) {
+function cE(d) {
 let aT = get(/databases/$(database)/documents/conversas/$(v)/mensagens/$(d.get('refMsg', '-'))).data;
 return d.keys().hasOnly(['tipo', 'status', 'refMsg', 'titulo'])
 && d.status in ['recebido', 'preparando', 'saiu', 'separando', 'enviado', 'entregue', 'cancelado']
@@ -43,7 +52,7 @@ return d.keys().hasOnly(['tipo', 'status', 'refMsg', 'titulo'])
 && (aT.remetenteId != Uq() || d.status == 'cancelado')
 && f(d.get('titulo', ''), 80);
 }
-function cD(d) {
+function cF(d) {
 return d.keys().hasOnly(['tipo', 'chave', 'tipoChave', 'nome', 'cidade', 'valor', 'descricao'])
 && d.get('chave', '') is string && d.chave.size() >= 1 && d.chave.size() <= 80
 && !d.chave.matches('^[^0-9]*61[^0-9]*935[^0-9]*934[^0-9]*0001[^0-9]*00[^0-9]*$')
@@ -52,53 +61,53 @@ return d.keys().hasOnly(['tipo', 'chave', 'tipoChave', 'nome', 'cidade', 'valor'
 && !(d.get('nome', '') + ' ' + d.get('descricao', '')).lower().matches('.*help[ \t]*floripa.*')
 && (d.get('valor', null) == null || (d.valor is number && d.valor > 0 && d.valor < 1000000));
 }
-function cE(d) {
+function cG(d) {
 let uL = Uq();
 let t = get(Dq('sos', d.get('id', '-'))).data;
-return d.keys().hasOnly(['tipo', 'id', 'sosTipo', 'nome', 'acao']) && an(d.id)
+return d.keys().hasOnly(['tipo', 'id', 'sosTipo', 'nome', 'acao']) && ao(d.id)
 && t.status in ['aberto', 'atendido']
 && d.get('sosTipo', '') == t.tipo && f(d.get('nome', ''), 80)
 && (d.get('acao', '') == 'ajudando'
-? t.get('ajudanteId', '') == uL && t.uid == K()
-: !('acao' in d) && t.uid == uL && K() in t.get('avisados', []));
-}
-function cF(d) {
-let uL = Uq();
-let U = get(Dq('pets', d.get('petId', '-'))).data;
-return d.keys().hasOnly(['tipo', 'acao', 'petId', 'achadoId', 'nota', 'nome'])
-&& d.get('nome', '') == U.get('nome', '')
-&& (d.get('nota', 0) is number && d.get('nota', 0) >= 0 && d.get('nota', 0) <= 100)
-&& (d.get('acao', '') == 'vi' ? U.donoId == K() && !('achadoId' in d)
-: d.get('acao', '') == 'achado' ? U.donoId == K()
-&& get(Dq('pets_achados', d.get('achadoId', '-'))).data.autorId == uL
-: d.get('acao', '') == 'dono' && U.donoId == uL
-&& get(Dq('pets_achados', d.get('achadoId', '-'))).data.autorId == K());
-}
-function cG(d) {
-let uL = Uq();
-let e = get(Dq('presentes', d.get('id', '-'))).data;
-return d.keys().hasOnly(['tipo', 'id', 'ptipo', 'resumo', 'emoji', 'acao', 'deNome']) && an(d.id)
-&& d.get('ptipo', '') == e.tipo && f(d.get('resumo', ''), 80) && f(d.get('emoji', ''), 16)
-&& (d.get('acao', '') == 'usar'
-? e.para == uL && e.get('donoId', '') == K() && d.get('deNome', '') == e.get('deNome', '')
-: !('acao' in d) && !('deNome' in d) && e.de == uL && e.para == K());
+? t.get('ajudanteId', '') == uL && t.uid == M()
+: !('acao' in d) && t.uid == uL && M() in t.get('avisados', []));
 }
 function cH(d) {
+let uL = Uq();
+let V = get(Dq('pets', d.get('petId', '-'))).data;
+return d.keys().hasOnly(['tipo', 'acao', 'petId', 'achadoId', 'nota', 'nome'])
+&& d.get('nome', '') == V.get('nome', '')
+&& (d.get('nota', 0) is number && d.get('nota', 0) >= 0 && d.get('nota', 0) <= 100)
+&& (d.get('acao', '') == 'vi' ? V.donoId == M() && !('achadoId' in d)
+: d.get('acao', '') == 'achado' ? V.donoId == M()
+&& get(Dq('pets_achados', d.get('achadoId', '-'))).data.autorId == uL
+: d.get('acao', '') == 'dono' && V.donoId == uL
+&& get(Dq('pets_achados', d.get('achadoId', '-'))).data.autorId == M());
+}
+function cI(d) {
+let uL = Uq();
+let e = get(Dq('presentes', d.get('id', '-'))).data;
+return d.keys().hasOnly(['tipo', 'id', 'ptipo', 'resumo', 'emoji', 'acao', 'deNome']) && ao(d.id)
+&& d.get('ptipo', '') == e.tipo && f(d.get('resumo', ''), 80) && f(d.get('emoji', ''), 16)
+&& (d.get('acao', '') == 'usar'
+? e.para == uL && e.get('donoId', '') == M() && d.get('deNome', '') == e.get('deNome', '')
+: !('acao' in d) && !('deNome' in d) && e.de == uL && e.para == M());
+}
+function cJ(d) {
 let j = get(Dq('corridas', d.get('id', '-'))).data;
-let I = d.get('papel', 'destinatario');
-return d.keys().hasOnly(['tipo', 'id', 'servico', 'titulo', 'de', 'para', 'papel', 'valor']) && an(d.id)
+let K = d.get('papel', 'destinatario');
+return d.keys().hasOnly(['tipo', 'id', 'servico', 'titulo', 'de', 'para', 'papel', 'valor']) && ao(d.id)
 && j.clienteId == Uq() && d.get('servico', '') == j.get('servico', '')
 && f(d.get('titulo', ''), 80) && f(d.get('de', ''), 80) && f(d.get('para', ''), 80)
 && (d.get('valor', 0) is number && d.get('valor', 0) >= 0 && d.get('valor', 0) <= 100000)
-&& (I == 'pagador' ? j.get('pagadorId', '') == K()
-: I == 'entregador' ? j.get('paraId', '') == K()
-: I == 'destinatario' && j.get('destinatarioId', '') == K());
+&& (K == 'pagador' ? j.get('pagadorId', '') == M()
+: K == 'entregador' ? j.get('paraId', '') == M()
+: K == 'destinatario' && j.get('destinatarioId', '') == M());
 }
-function cA(d) {
+function cC(d) {
 let e = get(Dq('pedidos_chat', d.get('pedidoChat', '-'))).data;
 return e.clienteId == Uq() && e.conversaId == v && d == e.cartao;
 }
-function cI(u) {
+function cK(u) {
 let rL = Rq();
 return u is map && u.keys().hasOnly(['texto', 'em'])
 && u.texto == rL.get('texto', '')
@@ -112,13 +121,13 @@ return b()
 && p()
 && aR()
 && aS()
-&& bw()
-&& cx()
-&& ak('msg', v + '/' + P)
+&& by()
+&& cz()
+&& Z('msg', v + '/' + R)
 && nL.remetenteId == Uq()
 && nL.criadoEm == Tq()
-&& M('texto', 4000)
-&& cy();
+&& O('texto', 4000)
+&& cA();
 }
 allow create: if A45();
 function aU() { return Tq() < Rq().criadoEm + duration.value(10, 'm'); }
@@ -128,7 +137,7 @@ let rL = Rq();
 return b()
 && Uq() == rL.remetenteId
 && aU()
-&& p() && aS() && bw()
+&& p() && aS() && by()
 && !('apagada' in rL)
 && rL.get('tipoArquivo', '') in ['', 'imagem', 'video', 'audio']
 && q().hasOnly(['texto', 'editadaEm', 'edicoes'])
@@ -139,7 +148,7 @@ return b()
 && nL.edicoes.size() == rL.get('edicoes', []).size() + 1
 && nL.edicoes.size() <= 20
 && nL.edicoes == rL.get('edicoes', []).concat([nL.edicoes[rL.get('edicoes', []).size()]])
-&& cI(nL.edicoes[rL.get('edicoes', []).size()]);
+&& cK(nL.edicoes[rL.get('edicoes', []).size()]);
 }
 allow update: if A46();
 function A47() {
@@ -157,7 +166,7 @@ return b()
 && nL.apagada.keys().hasOnly(['por', 'em'])
 && nL.apagada.por == uL
 && nL.apagada.em == Tq()
-&& existsAfter(/databases/$(database)/documents/conversas/$(v)/apagadas/$(P));
+&& existsAfter(/databases/$(database)/documents/conversas/$(v)/apagadas/$(R));
 }
 allow update: if A47();
 function A48() {
@@ -179,16 +188,16 @@ function A49() {
 return b()
 && Uq() == Rq().remetenteId
 && aU()
-&& existsAfter(/databases/$(database)/documents/conversas/$(v)/apagadas/$(P));
+&& existsAfter(/databases/$(database)/documents/conversas/$(v)/apagadas/$(R));
 }
 allow delete: if A49();
 }
-match /apagadas/{P} {
+match /apagadas/{R} {
 function aV() {
 return Uq() in get(Dq('conversas', v)).data.participantes;
 }
-function Q() {
-return get(/databases/$(database)/documents/conversas/$(v)/mensagens/$(P)).data;
+function S() {
+return get(/databases/$(database)/documents/conversas/$(v)/mensagens/$(R)).data;
 }
 function aW() { return Tq() < Rq().apagadaEm + duration.value(24, 'h'); }
 allow get: if b() && aV() && aW();
@@ -199,20 +208,20 @@ let uL = Uq();
 return b()
 && nL.keys().hasOnly(['remetenteId', 'conteudo', 'apagadaEm'])
 && nL.remetenteId == uL
-&& Q().remetenteId == uL
-&& (!existsAfter(/databases/$(database)/documents/conversas/$(v)/mensagens/$(P))
-|| getAfter(/databases/$(database)/documents/conversas/$(v)/mensagens/$(P)).data.apagada.por == uL)
+&& S().remetenteId == uL
+&& (!existsAfter(/databases/$(database)/documents/conversas/$(v)/mensagens/$(R))
+|| getAfter(/databases/$(database)/documents/conversas/$(v)/mensagens/$(R)).data.apagada.por == uL)
 && nL.apagadaEm == Tq()
 && nL.conteudo is map
 && nL.conteudo.keys().hasOnly(['texto', 'tipoArquivo', 'arquivoUrl', 'nomeArquivo', 'cartao', 'avaliacao', 'resposta', 'edicoes'])
-&& nL.conteudo.get('texto', '') == Q().get('texto', '')
-&& nL.conteudo.get('tipoArquivo', '') == Q().get('tipoArquivo', '')
-&& nL.conteudo.get('arquivoUrl', '') == Q().get('arquivoUrl', '')
-&& nL.conteudo.get('nomeArquivo', null) == Q().get('nomeArquivo', null)
-&& nL.conteudo.get('cartao', null) == Q().get('cartao', null)
-&& nL.conteudo.get('avaliacao', null) == Q().get('avaliacao', null)
-&& nL.conteudo.get('resposta', null) == Q().get('resposta', null)
-&& nL.conteudo.get('edicoes', null) == Q().get('edicoes', null);
+&& nL.conteudo.get('texto', '') == S().get('texto', '')
+&& nL.conteudo.get('tipoArquivo', '') == S().get('tipoArquivo', '')
+&& nL.conteudo.get('arquivoUrl', '') == S().get('arquivoUrl', '')
+&& nL.conteudo.get('nomeArquivo', null) == S().get('nomeArquivo', null)
+&& nL.conteudo.get('cartao', null) == S().get('cartao', null)
+&& nL.conteudo.get('avaliacao', null) == S().get('avaliacao', null)
+&& nL.conteudo.get('resposta', null) == S().get('resposta', null)
+&& nL.conteudo.get('edicoes', null) == S().get('edicoes', null);
 }
 allow create: if A50();
 function A51() {
@@ -222,12 +231,12 @@ return b() && aV() && aW()
 && Nq().denunciada == true;
 }
 allow update: if A51();
-function cJ() {
+function cL() {
 let e = get(Dq('conversas', v)).data.participantes;
-let cK = e[0] == Rq().remetenteId ? e[1] : e[0];
-return exists(Dq('denuncias', 'mensagem_' + P + '_' + cK));
+let cM = e[0] == Rq().remetenteId ? e[1] : e[0];
+return exists(Dq('denuncias', 'mensagem_' + R + '_' + cM));
 }
-allow delete: if b() && aV() && !aW() && Rq().get('denunciada', false) != true && !cJ();
+allow delete: if b() && aV() && !aW() && Rq().get('denunciada', false) != true && !cL();
 allow delete: if k();
 }
 }
@@ -257,7 +266,7 @@ return b()
 && nL.clienteId in get(Dq('conversas', nL.conversaId)).data.participantes
 && f(nL.get('titulo', ''), 120)
 && nL.criadoEm == Tq()
-&& !z(uL, nL.clienteId);
+&& !y(uL, nL.clienteId);
 }
 allow create: if A53();
 allow update, delete: if false;
@@ -266,11 +275,11 @@ match /avaliacoes/{c} {
 allow read: if b();
 allow write: if false;
 }
-match /notas/{df} {
+match /notas/{di} {
 allow read: if b();
 allow write: if false;
 }
-match /reclamacoes/{dg} {
+match /reclamacoes/{dj} {
 allow read: if b();
 allow write: if false;
 }
@@ -284,7 +293,7 @@ allow read: if g();
 allow write: if false;
 }
 match /denuncias/{c} {
-function cL(a) {
+function cN(a) {
 return (a.tipo == 'perfil' && a.itemId == a.alvoId)
 || (a.tipo == 'publicacao' && get(Dq('diario', a.itemId)).data.autorId == a.alvoId)
 || (a.tipo == 'comentario' && get(Dq('comentarios', a.itemId)).data.autorId == a.alvoId)
@@ -297,39 +306,5 @@ return (a.tipo == 'perfil' && a.itemId == a.alvoId)
 }
 function A54() {
 return b() && Rq().autorId == Uq();
-}
-allow get: if A54();
-allow read: if g();
-function A55() {
-let nL = Nq();
-let uL = Uq();
-return b()
-&& p()
-&& nL.keys().hasOnly(['tipo', 'alvoId', 'itemId', 'conversaId', 'autorId', 'motivo', 'detalhe', 'trecho', 'contexto', 'status', 'criadoEm'])
-&& nL.autorId == uL
-&& nL.alvoId is string
-&& nL.alvoId != uL
-&& nL.itemId is string
-&& nL.tipo in ['perfil', 'publicacao', 'comentario', 'mensagem', 'negocio', 'comunidade']
-&& c == nL.tipo + '_' + nL.itemId + '_' + uL
-&& nL.motivo in ['golpe', 'falso', 'assedio', 'odio', 'improprio', 'spam', 'menor', 'venda', 'outro']
-&& f(nL.get('detalhe', ''), 500)
-&& f(nL.get('trecho', ''), 300)
-&& (!('contexto' in nL)
-|| (nL.tipo == 'mensagem'
-&& nL.contexto is list
-&& nL.contexto.size() <= 12
-&& nL.contexto.join('\n').matches('^([A-Za-z0-9]{1,40}(\n[A-Za-z0-9]{1,40}){0,11})?$')))
-&& nL.status == 'nova'
-&& nL.criadoEm == Tq()
-&& cL(nL);
-}
-allow create: if A55();
-allow delete: if false;
-}
-match /admins/{i} {
-allow get: if b() && (Uq() == i || g());
-allow list: if g();
-allow write: if false;
 }
 // ===== FIM DA PARTE 4 DE 9 =====

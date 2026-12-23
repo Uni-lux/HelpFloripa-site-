@@ -789,8 +789,6 @@ service cloud.firestore {
             && localOk()
             && textoAte('bairro', 60)
             && geoOk(d.get('geo', null))
-            // A data que ordena a lista e conta os 60 dias é sempre a do servidor.
-            && d.get('atualizadoEm', null) == request.time
             // Anúncio antigo com foto de fora: só dá para concluir (ou trocar as fotos).
             && (fotosOk(d.get('fotos', null), d.donoId)
                 || (resource != null && d.status == 'concluido' && d.fotos == resource.data.get('fotos', null)))
@@ -807,10 +805,22 @@ service cloud.firestore {
             && (d.categoria == 'quarto' || !texto.matches('(?i)(?s).*([Rr] *[$]|\\b[0-9]+ ?(reais|real|conto|contos|pila|pilas)\\b).*'))
             && dataOuNulo('ocultoAte');
       }
+      // A data que ordena a lista e conta os 60 dias é sempre a do servidor, e o anúncio volta ao topo no máximo uma vez a
+      // cada 24 h (o resto das edições deixa a data como estava). Data antiga no futuro (de antes da regra) pode ser acertada.
+      function dataDoTopoOk() {
+        let antes = resource.data.get('atualizadoEm', null);
+        let agora = request.resource.data.get('atualizadoEm', null);
+        return agora == request.time
+          ? (ritmoAntigoVale() || !(antes is timestamp) || antes > request.time || antes < request.time - duration.value(24, 'h'))
+          : (antes is timestamp && agora == antes && antes <= request.time);
+      }
       allow get: if logado() && podeAbrir('donoId');
       allow list: if logado();
       allow create: if logado() && emailOk()
                     && request.resource.data.donoId == request.auth.uid
+                    && request.resource.data.get('atualizadoEm', null) == request.time
+                    // até 10 anúncios novos por dia (site antigo, sem o contador, até a data do ritmoOk)
+                    && (ritmoAntigoVale() || ritmoOk('anu', id))
                     && request.resource.data.keys().hasOnly(camposComunidade())
                     && !('ocultoPelaEquipe' in request.resource.data)
                     && !banidoDoPrograma(request.auth.uid, 'comunidade')
@@ -822,6 +832,7 @@ service cloud.firestore {
                     && request.resource.data.donoId == resource.data.donoId
                     && request.resource.data.criadoEm == resource.data.criadoEm
                     && gravou().hasOnly(camposComunidade())
+                    && dataDoTopoOk()
                     && travaModeracao()
                     && !banidoDoPrograma(request.auth.uid, 'comunidade')
                     && comunidadeOk();
@@ -2201,11 +2212,11 @@ service cloud.firestore {
     // =====================================================
     // LIMITE DIÁRIO (anti-spam): ritmo/{uid}
     // Janela de 24 h a partir da primeira ação. Por janela: até 500 mensagens,
-    // 20 publicações, 200 comentários, 3 propostas e 50 flashes. Cada ação soma exatamente 1 no seu tipo.
+    // 20 publicações, 200 comentários, 3 propostas, 50 flashes, 10 anúncios da Comunidade (anu) e 50 respostas em caixas (cx). Cada ação soma exatamente 1 no seu tipo.
     // =====================================================
     match /ritmo/{uid} {
       function limite(t) {
-        return t == 'msg' ? 500 : (t == 'pub' ? 20 : (t == 'parc' ? 3 : (t == 'flash' ? 50 : (t == 'sup' ? 5 : 200))));
+        return t == 'msg' ? 500 : (t == 'pub' ? 20 : (t == 'parc' ? 3 : (t == 'flash' ? 50 : (t == 'sup' ? 5 : (t == 'anu' ? 10 : (t == 'cx' ? 50 : 200))))));
       }
       function janelaNova() {
         return resource == null || resource.data.inicio < request.time - duration.value(1, 'd');
@@ -2220,9 +2231,9 @@ service cloud.firestore {
       allow read: if admin();
       allow create, update: if logado()
                     && request.auth.uid == uid
-                    && request.resource.data.keys().hasOnly(['inicio', 'msg', 'pub', 'com', 'parc', 'flash', 'sup', 'ultimaEm', 'ultimoTipo', 'ultimoItem', 'itemEm'])
+                    && request.resource.data.keys().hasOnly(['inicio', 'msg', 'pub', 'com', 'parc', 'flash', 'sup', 'anu', 'cx', 'ultimaEm', 'ultimoTipo', 'ultimoItem', 'itemEm'])
                     && valorTextoAte(request.resource.data.get('ultimoItem', ''), 200)
-                    && request.resource.data.ultimoTipo in ['msg', 'pub', 'com', 'parc', 'flash', 'sup']
+                    && request.resource.data.ultimoTipo in ['msg', 'pub', 'com', 'parc', 'flash', 'sup', 'anu', 'cx']
                     && request.resource.data.ultimaEm == request.time
                     && request.resource.data.inicio == (janelaNova() ? request.time : resource.data.inicio)
                     && contaOk('msg', request.resource.data.ultimoTipo)
@@ -2231,6 +2242,8 @@ service cloud.firestore {
                     && contaOk('parc', request.resource.data.ultimoTipo)
                     && contaOk('flash', request.resource.data.ultimoTipo)
                     && contaOk('sup', request.resource.data.ultimoTipo)
+                    && contaOk('anu', request.resource.data.ultimoTipo)
+                    && contaOk('cx', request.resource.data.ultimoTipo)
                     && request.resource.data.get(request.resource.data.ultimoTipo, 0) <= limite(request.resource.data.ultimoTipo);
       allow delete: if false;
     }
@@ -2544,7 +2557,7 @@ service cloud.firestore {
 
     // ===================================================
     // CAIXA DE PERGUNTAS: caixa_respostas/{id} = { alvo, tipo, itemId, autorId (dono da publicação/flash),
-    //   uid, nome, foto (só se NÃO for anônima), texto (até 300), anonima, criadoEm }.
+    //   uid (só se NÃO for anônima), texto (até 300), anonima, criadoEm }.
     // Anônima: sem uid/nome/foto; quem respondeu fica em caixa_autoria/{id} (só a moderação lê).
     // O dono lê e apaga as respostas; quem respondeu (não anônima) lê e apaga a sua.
     // ===================================================
@@ -2553,6 +2566,13 @@ service cloud.firestore {
         return get(d.tipo == 'd'
           ? /databases/$(database)/documents/diario/$(d.itemId)
           : /databases/$(database)/documents/stories/$(d.itemId)).data;
+      }
+      // A caixa ainda está aberta para quem responde: publicação no ar, ou flash que a pessoa pode ver agora
+      // (26 h ou destacado; Amigos próximos só quem está na lista; nunca quem foi ocultado).
+      function caixaAberta(d, item) {
+        return d.tipo == 'd' ? abertoAgora(item)
+          : ((item.criadoEm > request.time - duration.value(26, 'h') || item.get('destacado', false) == true)
+              && (item.get('publico', 'todos') == 'amigos' ? request.auth.uid in item.get('lista', []) : !(request.auth.uid in item.get('ocultoPara', []))));
       }
       function respostaOk() {
         let d = request.resource.data;
@@ -2565,12 +2585,19 @@ service cloud.firestore {
             && d.texto is string && d.texto.size() >= 1 && d.texto.size() <= 300
             && d.criadoEm == request.time
             && 'caixa' in item && d.autorId == item.autorId
+            && d.autorId != request.auth.uid
+            && caixaAberta(d, item)
+            && !bloqueioEntre(request.auth.uid, d.autorId)
             && d.anonima == item.caixa.anonima
             && (d.anonima
                 ? (!d.keys().hasAny(['uid', 'nome', 'foto']) && existsAfter(autoria) && getAfter(autoria).data.uid == request.auth.uid)
-                : (d.uid == request.auth.uid && textoAte('nome', 80) && textoAte('foto', 2000)));
+                // O nome e a foto vêm do perfil público (o site lê pelo uid): gravados aqui só pelo site antigo, até a data do ritmoOk.
+                : (d.uid == request.auth.uid && (!d.keys().hasAny(['nome', 'foto'])
+                    || (ritmoAntigoVale() && textoAte('nome', 80) && textoAte('foto', 2000)))));
       }
-      allow create: if logado() && emailOk() && !sancionado(request.auth.uid) && respostaOk();
+      // Até 50 respostas por dia, somando todas as caixas (site antigo, sem o contador, até a data do ritmoOk).
+      allow create: if logado() && emailOk() && !sancionado(request.auth.uid) && respostaOk()
+                    && (ritmoAntigoVale() || ritmoOk('cx', id));
       allow read, delete: if logado() && (resource.data.autorId == request.auth.uid
                                        || resource.data.get('uid', '') == request.auth.uid
                                        || podeModerar());
@@ -2582,7 +2609,9 @@ service cloud.firestore {
                     && request.resource.data.keys().hasOnly(['uid', 'criadoEm'])
                     && request.resource.data.uid == request.auth.uid
                     && request.resource.data.criadoEm == request.time
-                    && existsAfter(/databases/$(database)/documents/caixa_respostas/$(id));
+                    // só junto com a resposta anônima que está nascendo agora
+                    && !exists(/databases/$(database)/documents/caixa_respostas/$(id))
+                    && getAfter(/databases/$(database)/documents/caixa_respostas/$(id)).data.anonima == true;
       allow update: if false;
     }
 

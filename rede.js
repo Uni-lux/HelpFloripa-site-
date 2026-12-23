@@ -11,14 +11,14 @@
 import { gravarNaRede } from "./gravar-rede.js?v=1";
 import { montarBarra, marcarBarra } from "./barra-rede.js?v=21";
 import { pedirLocalizacao, posicaoDe, rotuloPosicao } from "./perto.js?v=3";
-import { comRitmo } from "./ritmo.js?v=6";
+import { comRitmo, comRitmoNovo } from "./ritmo.js?v=7";
 import { garantirConversa, idConversa, decidirSolicitacao, aceitaAoEscrever } from "./conversa-acesso.js?v=5";
 import { editarImagem, dataUrlParaBlob } from "./editor-imagem.js?v=7";
 import { conferirEmail, emailPendente, MSG_EMAIL, midiaSegura } from "./seguranca.js?v=8";
 import { ouvirReclamacoes, TEXTO_RECLAMACAO, linkReclamacao } from "./avisos-reclamacoes.js?v=18";
 import { ouvirItensEquipe, TEXTO_EQUIPE, linkEquipe } from "./avisos-equipe.js?v=3";
 import "./painel-avisos.js?v=73";
-import { docComValidade, docsComValidade, esquecer } from "./leituras.js?v=9";
+import { docComValidade, docsComValidade, docsPorIds, esquecer } from "./leituras.js?v=9";
 import { docRapido } from "./rapido.js?v=1";
 import { resumoPublico, temPublico } from "./publico-alvo.js?v=1";
 import { avisoLocal } from "./aviso-local.js?v=1";
@@ -1595,7 +1595,7 @@ export function blocoEnquete(item, { tipo = "d", escura = false } = {}) {
 }
 // ---------- caixa de perguntas (publicação ou flash) ----------
 // item.caixa = { pergunta, anonima }. Quem vê escreve e envia; o autor vê as respostas (anônimas sem nome).
-// caixa_respostas/{id}: { alvo, tipo, itemId, autorId, uid?, nome?, foto?, texto, anonima, criadoEm };
+// caixa_respostas/{id}: { alvo, tipo, itemId, autorId, uid?, texto, anonima, criadoEm };
 // anônima: quem respondeu só fica em caixa_autoria/{id} (só a moderação lê).
 export function blocoCaixa(item, { tipo = "d", escura = false } = {}) {
   const c = item?.caixa;
@@ -1636,25 +1636,18 @@ export function blocoCaixa(item, { tipo = "d", escura = false } = {}) {
     if (await precisaEmail()) return;
     env.disabled = true;
     try {
-      await gravarNaRede(async () => {
+      // Só o uid (o nome e a foto vêm do perfil de quem respondeu); anônima: nem ele, fica em caixa_autoria para a moderação.
       const r = fb.doc(fb.collection(fb.db, "caixa_respostas"));
-      const base = { alvo, tipo, itemId: item.id, autorId: item.autorId, texto, anonima: !!c.anonima, criadoEm: fb.serverTimestamp() };
-      if (c.anonima) {
-        const lote = fb.writeBatch(fb.db);
-        lote.set(r, base);
-        lote.set(fb.doc(fb.db, "caixa_autoria", r.id), { uid: eu.uid, criadoEm: fb.serverTimestamp() });
-        await lote.commit();
-      } else {
-        const foto = urlSegura(dados.fotoPerfil).startsWith("https://") ? dados.fotoPerfil : "";
-        await fb.setDoc(r, { ...base, uid: eu.uid, nome: String(dados.nome || "Usuário").slice(0, 80), ...(foto ? { foto } : {}) });
-      }
-      }, toast);
+      await gravarNaRede(() => comRitmoNovo(fb, eu.uid, "cx", (lote) => {
+        lote.set(r, { alvo, tipo, itemId: item.id, autorId: item.autorId, texto, anonima: !!c.anonima, criadoEm: fb.serverTimestamp(), ...(c.anonima ? {} : { uid: eu.uid }) });
+        if (c.anonima) lote.set(fb.doc(fb.db, "caixa_autoria", r.id), { uid: eu.uid, criadoEm: fb.serverTimestamp() });
+      }), toast);
       campo.value = ""; ajustar();
       box.classList.add("enviada");
       nota.textContent = c.anonima ? "Resposta enviada sem o seu nome ✓ Pode mandar outra." : "Resposta enviada ✓ Pode mandar outra.";
       navigator.vibrate?.(8);
     } catch (err) {
-      toast(err?.code === "permission-denied" ? "A caixa de perguntas começa a funcionar quando as regras novas forem publicadas." : "Não foi possível enviar: " + erroAmigavel(err));
+      toast(err?.code === "permission-denied" ? "Esta caixa de perguntas não está mais recebendo respostas." : err?.code === "limite-diario" ? err.message : "Não foi possível enviar: " + erroAmigavel(err));
     } finally { env.disabled = !campo.value.trim(); }
   });
   box.append(form, nota);
@@ -1718,7 +1711,7 @@ export async function verRespostasCaixa(item, alvo, aoMudar) {
       acao("chat", "Responder", () => responderNoChat(r.uid, cartaoRespostaCaixa(item.caixa, r, alvo)));
     }
     // Pôr a resposta no seu flash (como no Instagram): pergunta + resposta, sem o nome de quem respondeu.
-    acao("raio", "No flash", () => import("./stories.js?v=203").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
+    acao("raio", "No flash", () => import("./stories.js?v=204").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
     acao("lixo", "Apagar", async () => {
       if (!(await confirmarHF({ titulo: "Apagar esta resposta?", texto: "Ela some da sua caixa de perguntas.", ok: "Apagar", icone: "lixo" }))) return;
       try { await fb.deleteDoc(fb.doc(fb.db, "caixa_respostas", r.id)); todas = todas.filter((x) => x.id !== r.id); pintarNums(); pintarLista(); aoMudar?.(); } catch (e) { toast("Não foi possível apagar: " + erroAmigavel(e)); }
@@ -1739,11 +1732,17 @@ export async function verRespostasCaixa(item, alvo, aoMudar) {
   busca.addEventListener("input", pintarLista);
   try {
     const s = await fb.getDocs(fb.query(fb.collection(fb.db, "caixa_respostas"), fb.where("autorId", "==", eu.uid), fb.where("alvo", "==", alvo), fb.limit(200)));
-    todas = s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((r) => !r.uid || !escondido(r.uid)).sort((a, b) => ms(b.criadoEm) - ms(a.criadoEm));
+    todas = (await comPerfilDeQuemRespondeu(s.docs.map((d) => ({ id: d.id, ...d.data() })))).filter((r) => !r.uid || !escondido(r.uid)).sort((a, b) => ms(b.criadoEm) - ms(a.criadoEm));
     if (!todas.length) { pintarNums(); corpo.replaceChildren(topo, el("div", "lista-vazia", "Ainda sem respostas. Quando alguém responder, aparece aqui e nas suas notificações.")); return; }
     pintarNums(); pintarLista();
     corpo.replaceChildren(topo, filtros, busca, lista);
   } catch (err) { corpo.replaceChildren(topo, el("div", "lista-vazia", "Não foi possível carregar: " + erroAmigavel(err))); }
+}
+// Nome e foto de quem respondeu: sempre os do perfil público (o que veio gravado na resposta não vale). Em lote.
+export async function comPerfilDeQuemRespondeu(lista) {
+  const uids = [...new Set(lista.filter((r) => !r.anonima && r.uid).map((r) => r.uid))];
+  const ps = uids.length ? await docsPorIds(fb, "perfis_publicos", uids, 30 * 60000).catch(() => new Map()) : new Map();
+  return lista.map((r) => { const p = (r.uid && ps.get(r.uid)) || {}; return { ...r, nome: r.anonima ? "" : p.nome || "Usuário", foto: p.fotoPerfil || "" }; });
 }
 const semAcentoCx = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
@@ -2548,7 +2547,7 @@ export const linkPublicacao = (post) => `${location.origin}${location.pathname.r
 // Compartilhar: no seu flash (como no Instagram), pelo Mensagens ou o link (outros apps).
 export async function compartilharPublicacao(post) {
   abrirOpcoes("Compartilhar", [
-    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", sub: "Com o crédito e o link para a publicação", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=203").then((m) => m.compartilharNoFlash(post)); } },
+    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", sub: "Com o crédito e o link para a publicação", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=204").then((m) => m.compartilharNoFlash(post)); } },
     { rotulo: "Enviar pelo Mensagens", sub: "Para quem você conversa ou segue", icone: "enviar", fn: () => enviarParaAmigos(post) },
     { rotulo: "Compartilhar link", sub: "WhatsApp, Instagram e outros apps", icone: "compartilhar", fn: () => compartilharLink(post) }
   ]);
@@ -3823,7 +3822,7 @@ async function publicarDiario(ctx, feito, andar) {
   if (agenda) {
     const guardada = { autorId: eu.uid, nome: dados.nome || "Usuário", fotoPerfil: foto, texto, mediaUrl, mediaTipo, ...(midias ? { midias } : {}), ...extras, ...regiao };
     delete guardada.agendadoPara;
-    const { agendar } = await import("./agendadas.js?v=4");
+    const { agendar } = await import("./agendadas.js?v=5");
     let aRef;
     try { aRef = await agendar(fb, eu.uid, guardada, agenda); }
     catch (e) {

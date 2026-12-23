@@ -1,6 +1,6 @@
 # Regras do Firestore — publicação
 
-> **Para publicar (23/12/2026, varredura das regras, item 5: Comunidade; 9 partes, 1410 testes).** Só regras: sem função, sem índice e
+> **Para publicar (23/12/2026, varredura das regras, itens 5 e 6: Comunidade, com os limites, e Caixa de perguntas; 9 partes, 1435 testes).** Só regras: sem função, sem índice e
 > sem app novo. No Cloud Shell, depois de mesclar o PR:
 > 1. `cd ~/hf && git fetch origin && git reset --hard origin/main`
 > 2. `npx firebase-tools@latest deploy --only firestore:rules --project helpfloripa-61e0d`

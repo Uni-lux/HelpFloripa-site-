@@ -3,14 +3,14 @@
 import { initializeTestEnvironment, assertSucceeds, assertFails } from "@firebase/rules-unit-testing";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { doc, setDoc, updateDoc, getDoc, getDocs, collection, query, where, writeBatch as loteSdk, Timestamp, serverTimestamp, increment, deleteField, deleteDoc, orderBy, limit, addDoc, documentId, getCountFromServer } from "firebase/firestore";
+import { doc, setDoc as setDocSdk, updateDoc, getDoc, getDocs, collection, query, where, writeBatch as loteSdk, Timestamp, serverTimestamp, increment, deleteField, deleteDoc, orderBy, limit, addDoc, documentId, getCountFromServer } from "firebase/firestore";
 
 const arquivo = process.argv[2] || new URL("../firestore.rules", import.meta.url).pathname;
 // Limite diário (ritmoOk): as regras aceitam o contador antigo (sem ultimoItem) até 06/01/2027. Aqui a data é trocada para os
 // testes não dependerem do dia: o normal roda "antes da data"; HF_ESTRITO=1 roda "depois", com o contador novo em todos os envios.
 const ESTRITO = process.env.HF_ESTRITO === "1";
 const comData = (txt, ano) => { const n = txt.replace(/timestamp\.date\(2027, ?1, ?6\)/g, `timestamp.date(${ano}, 1, 6)`); if (n === txt) throw new Error("não achei a data do ritmoOk nas regras"); return n; };
-const ITENS = [[/^conversas\/([^/]+)\/mensagens\/([^/]+)$/, "msg"], [/^diario\/([^/]+)$/, "pub"], [/^comentarios\/([^/]+)$/, "com"], [/^parcerias\/([^/]+)$/, "parc"], [/^stories\/([^/]+)$/, "flash"]];
+const ITENS = [[/^conversas\/([^/]+)\/mensagens\/([^/]+)$/, "msg"], [/^diario\/([^/]+)$/, "pub"], [/^comentarios\/([^/]+)$/, "com"], [/^parcerias\/([^/]+)$/, "parc"], [/^stories\/([^/]+)$/, "flash"], [/^comunidade\/([^/]+)$/, "anu"], [/^caixa_respostas\/([^/]+)$/, "cx"]];
 function writeBatch(db) {
   const b = loteSdk(db);
   if (!ESTRITO) return b;
@@ -37,7 +37,19 @@ async function t(nome, fn) {
   catch (e) { falhou++; resultados.push(["FALHOU", nome, e.message.split("\n")[0].slice(0, 200)]); }
 }
 const antigo = Timestamp.fromMillis(Date.now() - 10 * 864e5);
-const ctx = (uid, verificado = true) => env.authenticatedContext(uid, { email: `${uid}@t.com`, email_verified: verificado }).firestore();
+const uidDe = new WeakMap();
+const ctx = (uid, verificado = true) => { const f = env.authenticatedContext(uid, { email: `${uid}@t.com`, email_verified: verificado }).firestore(); uidDe.set(f, uid); if (f._delegate) uidDe.set(f._delegate, uid); return f; };
+// Contador do dia (janela nova) para um item de Comunidade ou de caixa de perguntas.
+const contaDoDia = (tipo, item) => ({ inicio: serverTimestamp(), msg: 0, pub: 0, com: 0, parc: 0, [tipo]: 1, ultimaEm: serverTimestamp(), ultimoTipo: tipo, ultimoItem: item, itemEm: serverTimestamp() });
+// HF_ESTRITO: anúncio da Comunidade e resposta de caixa só entram com o contador; aqui ele vai junto, como o site faz.
+async function setDoc(ref, dados, ...op) {
+  const uid = ESTRITO && uidDe.get(ref.firestore), m = uid && /^(comunidade|caixa_respostas)\/([^/]+)$/.exec(ref.path);
+  if (!m) return setDocSdk(ref, dados, ...op);
+  await semRegras((db) => deleteDoc(doc(db, "ritmo", uid)));
+  const b = loteSdk(ref.firestore);
+  b.set(ref, dados, ...op); b.set(doc(ref.firestore, "ritmo", uid), contaDoDia(m[1] === "comunidade" ? "anu" : "cx", m[2]));
+  return b.commit();
+}
 async function semRegras(fn) { await env.withSecurityRulesDisabled(async (c) => fn(c.firestore())); }
 
 // ---------- dados base ----------
@@ -977,13 +989,13 @@ await t("anônima: todos leem a contagem", () => assertSucceeds(getDoc(doc(ctx("
 await t("caixa: publicação com caixa de perguntas", () => assertSucceeds(publicar2("bia", { caixa: { pergunta: "Me pergunte", anonima: true } })));
 await t("caixa: sem dizer se é anônima é recusada", () => assertFails(publicar2("bia", { caixa: { pergunta: "Me pergunte" } })));
 await t("caixa: no flash", () => assertSucceeds(criarFlash(doc(ctx("ana"), "stories", "sCaixa"), { autorId: "ana", nome: "Ana", tipo: "imagem", midia: fotoS, caixa: { pergunta: "Pergunte", anonima: false, x: 0.5, y: 0.5 }, criadoEm: serverTimestamp() })));
-const resp = (quem, item, extra = {}) => setDoc(doc(collection(ctx(quem), "caixa_respostas")), { alvo: `d_${item}`, tipo: "d", itemId: item, autorId: "dono", uid: quem, nome: quem, texto: "Oi, tudo bem?", anonima: false, criadoEm: serverTimestamp(), ...extra });
+const resp = (quem, item, extra = {}) => setDoc(doc(collection(ctx(quem), "caixa_respostas")), { alvo: `d_${item}`, tipo: "d", itemId: item, autorId: "dono", uid: quem, ...(ESTRITO ? {} : { nome: quem }), texto: "Oi, tudo bem?", anonima: false, criadoEm: serverTimestamp(), ...extra });
 await t("caixa: responde com nome", () => assertSucceeds(resp("bia", "pCaixa")));
 await t("caixa: responde em nome de outra pessoa é recusado", () => assertFails(resp("bia", "pCaixa", { uid: "ana" })));
 await t("caixa: dono errado é recusado", () => assertFails(resp("bia", "pCaixa", { autorId: "ana" })));
 await t("caixa: texto de mais de 300 letras é recusado", () => assertFails(resp("bia", "pCaixa", { texto: "x".repeat(301) })));
 await t("caixa: dizer anônima numa caixa que não é é recusado", () => assertFails(resp("bia", "pCaixa", { anonima: true })));
-const respAnon = (quem, comNome = false, autoriaDe = quem) => { const db = ctx(quem); const b = writeBatch(db); const r = doc(collection(db, "caixa_respostas")); b.set(r, { alvo: "d_pCaixaA", tipo: "d", itemId: "pCaixaA", autorId: "dono", texto: "Pergunta secreta", anonima: true, ...(comNome ? { uid: quem } : {}), criadoEm: serverTimestamp() }); b.set(doc(db, "caixa_autoria", r.id), { uid: autoriaDe, criadoEm: serverTimestamp() }); return b.commit().then(() => r.id); };
+const respAnon = async (quem, comNome = false, autoriaDe = quem) => { const db = ctx(quem); const b = writeBatch(db); const r = doc(collection(db, "caixa_respostas")); b.set(r, { alvo: "d_pCaixaA", tipo: "d", itemId: "pCaixaA", autorId: "dono", texto: "Pergunta secreta", anonima: true, ...(comNome ? { uid: quem } : {}), criadoEm: serverTimestamp() }); b.set(doc(db, "caixa_autoria", r.id), { uid: autoriaDe, criadoEm: serverTimestamp() }); if (ESTRITO) { await semRegras((x) => deleteDoc(doc(x, "ritmo", quem))); b.set(doc(db, "ritmo", quem), contaDoDia("cx", r.id)); } return b.commit().then(() => r.id); };
 let idAnon = "";
 await t("caixa anônima: responde sem nome (autoria só para a moderação)", async () => { idAnon = await respAnon("edu"); });
 await t("caixa anônima: com uid junto é recusada", () => assertFails(respAnon("edu", true)));
@@ -994,6 +1006,64 @@ await t("caixa: outra pessoa não lista as respostas do dono", () => assertFails
 await t("caixa anônima: o dono não lê a autoria", () => assertFails(getDoc(doc(ctx("dono"), "caixa_autoria", idAnon))));
 await t("caixa anônima: a moderação lê a autoria", () => assertSucceeds(getDoc(doc(ctx("mod"), "caixa_autoria", idAnon))));
 await t("caixa: o dono apaga uma resposta", () => assertSucceeds(deleteDoc(doc(ctx("dono"), "caixa_respostas", idAnon))));
+// Varredura das regras, item 6: quem pode responder, com que nome e quantas vezes.
+{
+  const h = (n) => Timestamp.fromMillis(Date.now() - n * 3600e3), caixa = { pergunta: "Pergunte", anonima: false }, caixaA = { pergunta: "Pergunte", anonima: true };
+  const pf = (extra) => ({ autorId: "cxd", nome: "Dona", tipo: "imagem", midia: fotoS, caixa, criadoEm: h(1), restrito: false, ...extra });
+  await semRegras(async (db) => {
+    for (const u of ["cxd", "cxr", "cxb", "cxo"]) await setDoc(doc(db, "perfis_publicos", u), { uid: u, nome: "Nome " + u });
+    await setDoc(doc(db, "diario", "cxPost"), { autorId: "cxd", texto: "x", caixa, criadoEm: h(1) });
+    await setDoc(doc(db, "diario", "cxEsc"), { autorId: "cxd", texto: "x", caixa, criadoEm: h(1), ocultoAte: Timestamp.fromMillis(Date.now() + 9e9) });
+    await setDoc(doc(db, "diario", "cxAnon"), { autorId: "cxd", texto: "x", caixa: caixaA, criadoEm: h(1) });
+    await setDoc(doc(db, "stories", "cxAr"), pf()); await setDoc(doc(db, "stories", "cxVelho"), pf({ criadoEm: h(40) }));
+    await setDoc(doc(db, "stories", "cxDest"), pf({ criadoEm: h(400), destacado: true }));
+    await setDoc(doc(db, "stories", "cxAmigos"), pf({ publico: "amigos", restrito: true, lista: ["cxr"] }));
+    await setDoc(doc(db, "stories", "cxOculto"), pf({ restrito: true, ocultoPara: ["cxo"] }));
+    await setDoc(doc(db, "bloqueios", "cxd_cxb"), { bloqueadorId: "cxd", bloqueadoId: "cxb" });
+  });
+  const base = (tipo, item, quem, anonima) => ({ alvo: `${tipo}_${item}`, tipo, itemId: item, autorId: "cxd", texto: "Oi", anonima, criadoEm: serverTimestamp(), ...(anonima ? {} : { uid: quem }) });
+  const env1 = (quem, tipo, item, extra = {}) => setDoc(doc(collection(ctx(quem), "caixa_respostas")), { ...base(tipo, item, quem, false), ...extra });
+  const envA = async (quem, { id, extra } = {}) => {
+    if (ESTRITO) await semRegras((x) => deleteDoc(doc(x, "ritmo", quem)));
+    const db = ctx(quem), b = loteSdk(db), r = id ? doc(db, "caixa_respostas", id) : doc(collection(db, "caixa_respostas"));
+    b.set(r, base("d", "cxAnon", quem, true)); b.set(doc(db, "caixa_autoria", r.id), { uid: quem, criadoEm: serverTimestamp() });
+    if (ESTRITO) b.set(doc(db, "ritmo", quem), contaDoDia("cx", r.id)); extra?.(b, db);
+    await b.commit(); return r.id;
+  };
+  await t("caixa: resposta só com o uid passa", () => assertSucceeds(env1("cxr", "d", "cxPost")));
+  await t("caixa: o próprio autor não responde a sua", () => assertFails(env1("cxd", "d", "cxPost")));
+  await t("caixa: quem foi bloqueado não responde", () => assertFails(env1("cxb", "d", "cxPost")));
+  await t("caixa anônima: quem foi bloqueado também não", () => assertFails(envA("cxb")));
+  await t("caixa anônima: quem não foi, sim", () => assertSucceeds(envA("cxr")));
+  await t("caixa: publicação escondida não recebe resposta", () => assertFails(env1("cxr", "d", "cxEsc")));
+  await t("caixa: flash no ar recebe", () => assertSucceeds(env1("cxr", "f", "cxAr")));
+  await t("caixa: flash que saiu do ar não recebe", () => assertFails(env1("cxr", "f", "cxVelho")));
+  await t("caixa: flash num destaque recebe", () => assertSucceeds(env1("cxr", "f", "cxDest")));
+  await t("caixa: Amigos próximos, quem está na lista responde", () => assertSucceeds(env1("cxr", "f", "cxAmigos")));
+  await t("caixa: Amigos próximos, quem está fora não", () => assertFails(env1("cxo", "f", "cxAmigos")));
+  await t("caixa: quem foi ocultado do flash não responde", () => assertFails(env1("cxo", "f", "cxOculto")));
+  await t("caixa: os outros respondem esse flash", () => assertSucceeds(env1("cxr", "f", "cxOculto")));
+  await t(ESTRITO ? "caixa: nome escrito pelo aparelho é recusado" : "caixa: o site antigo ainda manda o nome", () => (ESTRITO ? assertFails : assertSucceeds)(env1("cxr", "d", "cxPost", { nome: "Outro Nome" })));
+  if (ESTRITO) await t("caixa: foto escrita pelo aparelho é recusada", () => assertFails(env1("cxr", "d", "cxPost", { foto: "https://exemplo.com/x.jpg" })));
+  let idCom = "";
+  await semRegras(async (db) => { idCom = "cxComNome"; await setDoc(doc(db, "caixa_respostas", idCom), { ...base("d", "cxPost", "cxr", false) }); await setDoc(doc(db, "caixa_respostas", "cxSemDono"), { ...base("d", "cxAnon", "cxr", true) }); });
+  const autoria = (id) => setDoc(doc(ctx("cxo"), "caixa_autoria", id), { uid: "cxo", criadoEm: serverTimestamp() });
+  await t("caixa: ninguém se põe como autor de uma resposta que já existe", () => assertFails(autoria("cxSemDono")));
+  await t("caixa: nem de uma resposta com nome", () => assertFails(autoria(idCom)));
+  const conta = async (n, item, extra) => {
+    await semRegras((db) => setDoc(doc(db, "ritmo", "cxr"), { inicio: Timestamp.now(), msg: 0, pub: 0, com: 0, parc: 0, cx: n }));
+    const db = ctx("cxr"), b = loteSdk(db), r = doc(collection(db, "caixa_respostas"));
+    b.set(r, base("d", "cxPost", "cxr", false)); extra?.(b, db);
+    b.set(doc(db, "ritmo", "cxr"), { cx: increment(1), ultimaEm: serverTimestamp(), ultimoTipo: "cx", ultimoItem: r.id, itemEm: serverTimestamp() }, { merge: true });
+    return b.commit();
+  };
+  await t("caixa limite: a 50ª resposta do dia passa", () => assertSucceeds(conta(49)));
+  await t("caixa limite: a 51ª é recusada", () => assertFails(conta(50)));
+  if (ESTRITO) {
+    await t("caixa limite: sem o contador é recusada", () => assertFails(setDocSdk(doc(collection(ctx("cxr"), "caixa_respostas")), base("d", "cxPost", "cxr", false))));
+    await t("caixa limite: duas respostas com uma soma só é recusado", () => assertFails(conta(1, "", (b, db) => b.set(doc(collection(db, "caixa_respostas")), base("d", "cxPost", "cxr", false)))));
+  }
+}
 // Flash: figurinha com link para um negócio e repostar quando foi mencionado.
 await semRegras(async (db) => {
   await setDoc(doc(db, "negocios", "dono_servicos"), { donoId: "dono", tipo: "servicos", nome: "Reparos", criadoEm: antigo }, { merge: true });
@@ -1442,8 +1512,8 @@ await t("comunidade: achados e perdidos", () => assertSucceeds(setDoc(doc(ctx("a
 await t("comunidade: categoria estranha é recusada", () => assertFails(setDoc(doc(ctx("ana"), "comunidade", "c6"), com("ana", { categoria: "venda" }))));
 await t("comunidade: em nome de outra pessoa é recusado", () => assertFails(setDoc(doc(ctx("dono"), "comunidade", "c6"), com("ana"))));
 await t("comunidade: banido do programa não anuncia", () => assertFails(setDoc(doc(ctx("bia"), "comunidade", "c7"), com("bia"))));
-await t("comunidade: dono marca como concluído", () => assertSucceeds(updateDoc(doc(ctx("ana"), "comunidade", "c1"), { status: "concluido", atualizadoEm: serverTimestamp() })));
-await t("comunidade: dono não troca o texto para venda", () => assertFails(updateDoc(doc(ctx("ana"), "comunidade", "c2"), { titulo: "Vendo tudo", atualizadoEm: serverTimestamp() })));
+await t("comunidade: dono marca como concluído", () => assertSucceeds(updateDoc(doc(ctx("ana"), "comunidade", "c1"), { status: "concluido" })));
+await t("comunidade: dono não troca o texto para venda", () => assertFails(updateDoc(doc(ctx("ana"), "comunidade", "c2"), { titulo: "Vendo tudo" })));
 await t("comunidade: outra pessoa não edita", () => assertFails(updateDoc(doc(ctx("dono"), "comunidade", "c2"), { status: "concluido" })));
 // Varredura das regras, item 5: data e fotos do anúncio.
 {
@@ -1457,7 +1527,30 @@ await t("comunidade: outra pessoa não edita", () => assertFails(updateDoc(doc(c
   await t("comunidade data: a do servidor passa", () => assertSucceeds(novo("it5a")));
   await t("comunidade data: editar pondo data no futuro é recusado", () => assertFails(muda("it5a", { atualizadoEm: futuro })));
   await t("comunidade data: editar com data de texto é recusado", () => assertFails(muda("it5a", { atualizadoEm: "2099-01-01" })));
-  await t("comunidade data: renovar com a hora do servidor passa", () => assertSucceeds(muda("it5a", { status: "disponivel", atualizadoEm: serverTimestamp() })));
+  // Volta ao topo no máximo uma vez a cada 24 h (o site antigo, que mandava a data sempre, vale até a data do ritmoOk).
+  const deHoras = (h) => Timestamp.fromMillis(Date.now() - h * 3600e3), nasce = (id, h) => semRegras((db) => setDoc(doc(db, "comunidade", id), { ...com("ana"), criadoEm: deHoras(90), atualizadoEm: deHoras(h) }));
+  await nasce("it5d2", 2); await nasce("it5d25", 25);
+  await t("comunidade topo: reservar sem mexer na data passa", () => assertSucceeds(muda("it5d2", { status: "reservado" })));
+  await t("comunidade topo: voltar a disponível sem mexer na data passa", () => assertSucceeds(muda("it5d2", { status: "disponivel" })));
+  await t(ESTRITO ? "comunidade topo: subir 2 h depois é recusado" : "comunidade topo: site antigo ainda sobe a qualquer hora", () => (ESTRITO ? assertFails : assertSucceeds)(muda("it5d2", { status: "disponivel", atualizadoEm: serverTimestamp() })));
+  await t("comunidade topo: subir depois de 24 h passa", () => assertSucceeds(muda("it5d25", { atualizadoEm: serverTimestamp() })));
+  await t("comunidade topo: pôr uma data de ontem é recusado", () => assertFails(muda("it5d25", { atualizadoEm: deHoras(25) })));
+  // 10 anúncios novos por dia
+  const comConta = async (n, id, item, extra) => {
+    await semRegras((db) => setDoc(doc(db, "ritmo", "ana"), { inicio: Timestamp.now(), msg: 1, pub: 0, com: 0, parc: 0, anu: n }));
+    const db = ctx("ana"), b = loteSdk(db);
+    b.set(doc(db, "comunidade", id), com("ana")); extra?.(b, db);
+    b.set(doc(db, "ritmo", "ana"), { anu: increment(1), ultimaEm: serverTimestamp(), ultimoTipo: "anu", ultimoItem: item, itemEm: serverTimestamp() }, { merge: true });
+    return b.commit();
+  };
+  await t("comunidade limite: o 10º anúncio do dia passa", () => assertSucceeds(comConta(9, "it5l10", "it5l10")));
+  await t("comunidade limite: o 11º é recusado", () => assertFails(comConta(10, "it5l11", "it5l11")));
+  if (ESTRITO) {
+    await t("comunidade limite: sem o contador é recusado", () => assertFails(setDocSdk(doc(ctx("ana"), "comunidade", "it5l12"), com("ana"))));
+    await t("comunidade limite: dois anúncios com uma soma só é recusado", () => assertFails(comConta(1, "it5l13", "it5l13", (b, db) => b.set(doc(db, "comunidade", "it5l14"), com("ana")))));
+  }
+  await t("comunidade limite: zerar o contador é recusado", () => assertFails(updateDoc(doc(ctx("ana"), "ritmo", "ana"), { anu: 0, ultimaEm: serverTimestamp(), ultimoTipo: "msg", msg: increment(1) })));
+  await semRegras((db) => deleteDoc(doc(db, "ritmo", "ana")));
   await semRegras((db) => setDoc(doc(db, "comunidade", "it5v"), { ...com("ana"), criadoEm: passado, atualizadoEm: futuro }));
   await t("comunidade data: anúncio antigo com data no futuro não muda mantendo ela", () => assertFails(muda("it5v", { status: "reservado" })));
   await t("comunidade data: e volta ao normal com a hora do servidor", () => assertSucceeds(muda("it5v", { status: "reservado", atualizadoEm: serverTimestamp() })));
@@ -1469,16 +1562,16 @@ await t("comunidade: outra pessoa não edita", () => assertFails(updateDoc(doc(c
     ["que não é texto", [123]], ["que é um mapa", [{ url: JPG }]], ["vazia", [""]], ["cinco fotos", [JPG, JPG, JPG, JPG, JPG]], ["fotos em texto", JPG]
   ]) {
     await t(`comunidade fotos: ${nome} é recusada`, () => assertFails(novo("it5f", { fotos })));
-    await t(`comunidade fotos: ${nome} é recusada também ao editar`, () => assertFails(muda("it5a", { fotos, atualizadoEm: serverTimestamp() })));
+    await t(`comunidade fotos: ${nome} é recusada também ao editar`, () => assertFails(muda("it5a", { fotos })));
   }
   await t("comunidade fotos: quatro do Storage passam", () => assertSucceeds(novo("it5s", { fotos: [0, 1, 2, 3].map(minha) })));
   await t("comunidade fotos: dentro do documento e do Storage juntas passam", () => assertSucceeds(novo("it5m", { fotos: [JPG, minha(1)] })));
   await t("comunidade fotos: quatro fotos grandes no documento passam", () => assertSucceeds(novo("it5g", { fotos: [1, 2, 3, 4].map(() => "data:image/jpeg;base64," + "Ab9/".repeat(55000)) })));
-  await t("comunidade fotos: tirar uma foto passa", () => assertSucceeds(muda("it5s", { fotos: [minha(0), minha(2)], atualizadoEm: serverTimestamp() })));
+  await t("comunidade fotos: tirar uma foto passa", () => assertSucceeds(muda("it5s", { fotos: [minha(0), minha(2)] })));
   await t("comunidade: quarto com TUDO junto (4 fotos, busca, lugar) cabe", () => assertSucceeds(novo("it5q", { categoria: "quarto", tipoItem: "", titulo: "Vaga perto da UFSC", descricao: "x".repeat(1000), fotos: [0, 1, 2, 3].map(minha), geo: { lat: -27.6, lng: -48.5 }, busca: Array.from({ length: 100 }, (_, i) => "p" + i), quarto: { vaga: "compartilhado", rateio: 600, contasInclusas: true, mobiliado: true, vagas: 2, para: "mulheres", disponivelEm: "2027-01-10", regras: "Sem fumar" } })));
   await semRegras((db) => setDoc(doc(db, "comunidade", "it5h"), { ...com("ana"), fotos: ["https://exemplo.com/antiga.jpg"] }));
-  await t("comunidade fotos: anúncio antigo com foto de fora ainda pode ser concluído", () => assertSucceeds(muda("it5h", { status: "concluido", atualizadoEm: serverTimestamp() })));
-  await t("comunidade fotos: mas não volta ao ar com ela", () => assertFails(muda("it5h", { status: "disponivel", atualizadoEm: serverTimestamp() })));
+  await t("comunidade fotos: anúncio antigo com foto de fora ainda pode ser concluído", () => assertSucceeds(muda("it5h", { status: "concluido" })));
+  await t("comunidade fotos: mas não volta ao ar com ela", () => assertFails(muda("it5h", { status: "disponivel" })));
 }
 await t("comunidade: moderação esconde", () => assertSucceeds(updateDoc(doc(ctx("mod"), "comunidade", "c2"), { ocultoAte: Timestamp.fromMillis(Date.now() + 9e9), ocultoPelaEquipe: true })));
 await t("comunidade: escondido pela equipe, o dono não mostra de novo", () => assertFails(updateDoc(doc(ctx("ana"), "comunidade", "c2"), { ocultoAte: null })));

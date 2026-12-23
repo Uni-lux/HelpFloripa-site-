@@ -7,6 +7,7 @@
 // Anúncio: comunidade/{id}. Link direto: comunidade.html?item=ID · ?novo=1 · ?meus=1
 // =====================================================
 import { gravarNaRede } from "./gravar-rede.js?v=1";
+import { comRitmoNovo } from "./ritmo.js?v=7"; // até 10 anúncios novos por dia
 import { valorBR } from "./valor-br.js?v=1"; // vírgula ou ponto nos centavos
 import { confirmarHF } from "./confirmar.js?v=18";
 import { temStorage, subirFoto } from "./armazenamento.js?v=2";
@@ -43,6 +44,7 @@ export const REGRAS = [
   "Quarto compartilhado: só a divisão das despesas entre moradores. Aluguel com lucro vai em Imóveis.",
   "Não é permitido: remédios, armas, animais silvestres, bebida alcoólica, cigarro, produtos ilegais e alimentos abertos ou vencidos.",
   "Adoção de animais é responsável e sem cobrança. Animal não é mercadoria.",
+  "Até 10 anúncios novos por dia. Cada anúncio volta ao topo da lista no máximo uma vez a cada 24 horas.",
   "Quem descumpre tem o anúncio removido e pode ser banido da Comunidade e ter a conta suspensa ou banida."
 ];
 const DICAS_SEGURANCA = ["Combine a entrega em lugar público e movimentado.", "Desconfie de quem pede \"taxa\", Pix ou frete adiantado: é golpe.", "Não passe documentos nem dados do cartão.", "Na dúvida, toque em Denunciar."];
@@ -325,10 +327,24 @@ async function abrirItem(a) {
   ct.appendChild(acoes);
   cx.appendChild(ct);
 }
+// Grava a mudança do anúncio. Volta ao topo (data nova) no máximo uma vez a cada 24 h; antes disso, muda sem mexer na data.
+// Recusou = tenta do outro jeito (relógio do aparelho errado ou as regras de antes, que pediam a data em toda mudança).
+async function salvarAnuncio(a, campos, sobe = true) {
+  const data = () => ({ atualizadoEm: fb.serverTimestamp() }), ref = fb.doc(fb.db, "comunidade", a.id);
+  let subiu = sobe && Date.now() - ms(a.atualizadoEm) > 24 * 3600e3;
+  try { await fb.updateDoc(ref, { ...campos, ...(subiu ? data() : {}) }); }
+  catch (e) {
+    if (e?.code !== "permission-denied") throw e;
+    subiu = !subiu;
+    await fb.updateDoc(ref, { ...campos, ...(subiu ? data() : {}) });
+  }
+  if (subiu) a.atualizadoEm = { toMillis: () => Date.now() };
+  return subiu;
+}
 async function mudarStatus(a, status, sair) {
   try {
-    await fb.updateDoc(fb.doc(fb.db, "comunidade", a.id), { status, atualizadoEm: fb.serverTimestamp() });
-    Object.assign(a, { status, atualizadoEm: { toMillis: () => Date.now() } });
+    await salvarAnuncio(a, { status }, status === "disponivel" || vencido(a));
+    a.status = status;
     sair(); pintar(); pintarMeus();
     toast(status === "concluido" ? "Que bom! O anúncio saiu da lista." : status === "reservado" ? "Marcado como reservado" : "Anúncio atualizado");
   } catch { toast("Não foi possível atualizar agora."); }
@@ -500,11 +516,12 @@ function abrirForm(a = null, catInicial = "doacao") {
     env.disabled = true; env.textContent = "Publicando...";
     try {
       const lo = local.ler();
+      let subiu = true;
       const dados = {
         donoId: eu.uid, categoria: k, titulo: titulo.slice(0, 80), descricao: descricao.slice(0, 1000),
         fotos: k === "pedido" ? [] : d.fotos.slice(0, 4), status: a?.status || "disponivel",
         uf: lo.uf, cidade: lo.cidade, cidadeIbge: lo.cidadeIbge, bairro: String(lo.bairro || "").slice(0, 60),
-        aceiteRegras: true, atualizadoEm: fb.serverTimestamp()
+        aceiteRegras: true
       };
       if (k === "doacao" || k === "troca" || k === "pedido") Object.assign(dados, { tipoItem: d.tipoItem, ...(k !== "pedido" ? { estado: d.estado || "usado", entrega: d.entrega || "combinar" } : {}) });
       if (k === "quarto") {
@@ -521,20 +538,21 @@ function abrirForm(a = null, catInicial = "doacao") {
         // Campos que deixaram de valer (trocou de categoria não pode; mas limpa o que sobrou).
         // Só atualiza: mandar o criadoEm de volta quebrava ao editar logo depois de publicar (a data da tela não é a do banco).
         const sobras = Object.fromEntries(["tipoItem", "estado", "entrega", "quarto", "achado"].filter((c) => !(c in dados)).map((c) => [c, fb.deleteField()]));
-        await gravarNaRede(() => fb.updateDoc(fb.doc(fb.db, "comunidade", a.id), { ...dados, ...sobras }), toast);
-        Object.assign(a, dados, { atualizadoEm: { toMillis: () => Date.now() } });
+        subiu = await gravarNaRede(() => salvarAnuncio(a, { ...dados, ...sobras }), toast);
+        Object.assign(a, dados);
       } else {
-        const ref = await gravarNaRede(() => fb.addDoc(fb.collection(fb.db, "comunidade"), { ...dados, criadoEm: fb.serverTimestamp() }), toast);
+        const ref = fb.doc(fb.collection(fb.db, "comunidade"));
+        await gravarNaRede(() => comRitmoNovo(fb, eu.uid, "anu", (lote) => { lote.set(ref, { ...dados, criadoEm: fb.serverTimestamp(), atualizadoEm: fb.serverTimestamp() }); }), toast);
         const novo = { id: ref.id, ...dados, criadoEm: { toMillis: () => Date.now() }, atualizadoEm: { toMillis: () => Date.now() } };
         if (posEu) await comDistancia([novo], posEu);
         todos.unshift(novo);
       }
       if (!a && voltarMural) { location.href = "mural.html?publicado=1"; return; }
       sair(); pintar(); pintarMeus();
-      toast(a ? "Anúncio atualizado" : "Publicado! Quem tiver interesse chama você no chat.");
+      toast(a ? (subiu ? "Anúncio atualizado" : "Anúncio atualizado. Ele volta ao topo no máximo uma vez a cada 24 horas.") : "Publicado! Quem tiver interesse chama você no chat.");
     } catch (err) {
       env.disabled = false; env.textContent = a ? "Salvar" : "Publicar";
-      toast(err?.code === "permission-denied" ? (banimento ? "Você está banido(a) da Comunidade." : "A Comunidade começa a funcionar quando a atualização do sistema for publicada. Se já foi, confira se não tem venda ou preço no texto.") : err?.message || "Não foi possível publicar agora.");
+      toast(err?.code === "permission-denied" ? (banimento ? "Você está banido(a) da Comunidade." : "Não foi possível publicar. Confira se não tem venda ou preço no texto e tente de novo.") : err?.message || "Não foi possível publicar agora.");
     }
   });
 }

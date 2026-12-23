@@ -4531,16 +4531,21 @@ chat da equipe).
   `atualizadoEm` é SEMPRE a hora do servidor (criar e editar: toda gravação do dono em `comunidade` precisa mandar `serverTimestamp()`); `fotosOk`: até 4, `data:` JPEG/PNG/WebP ou o
   Storage deste site em `comunidade/{dono}/` (o nome do bucket está escrito na regra: trocou de bucket = mudar lá). Editar logo depois de publicar dava erro (mandava de volta o
   `criadoEm` da tela): agora é `updateDoc`. Teste `t-comunidade-editar.mjs`; `t-mural.mjs` está velho.
-- **ONDE PARAMOS (23/12/2026, leia primeiro; substitui as notas de fim de chat de 19, 20 e 22/12):** PRs até o #368 mesclados. Deploy dos
-  #360, #362, #363, #367 e #368 CONFIRMADO por ele em 23/12 ("Deploy complete"). Aberto: o PR do item 5 (Comunidade).
+- **Limites da Comunidade e item 6: Caixa de perguntas (23/12/2026, PR depois do #369, MUDA REGRAS — não publicadas; 9 partes, 1435 testes; sem função nem app novo):** aprovado por
+  ele: **10 anúncios novos por dia** e **volta ao topo no máximo 1x a cada 24 h** (`dataDoTopoOk`; `salvarAnuncio` só manda `atualizadoEm` quando pode subir; editar ou reservar não
+  mexe na data). Caixa: só responde quem pode ver a publicação/flash agora, sem bloqueio e que não é o autor; **50 respostas por dia** (número meu); a resposta guarda só o `uid` (nome e foto
+  vêm do perfil público, `comPerfilDeQuemRespondeu`); `caixa_autoria` só nasce junto com a resposta anônima. Contadores novos `anu` e `cx` no `ritmo` (`comRitmoNovo`). O site antigo sem
+  contador vale até 06/01/2027. Nos testes com `HF_ESTRITO=1`, o `setDoc` do testes-regras põe o contador sozinho. `t-flash-atividade` (lugar) já falhava antes.
+- **ONDE PARAMOS (23/12/2026, leia primeiro; substitui as notas de fim de chat de 19, 20 e 22/12):** PRs até o #369 mesclados. Deploy dos
+  #360, #362, #363, #367 e #368 CONFIRMADO por ele em 23/12 ("Deploy complete"). Aberto: o PR dos limites da Comunidade e do item 6 (Caixa de perguntas).
   **1. Perguntar logo de cara:**
-  (a) O deploy do item 5 (Comunidade) terminou? Comando no topo do `_regras/LEIA-ME.md`.
+  (a) O deploy dos itens 5 e 6 (Comunidade e Caixa de perguntas) terminou? Comando no topo do `_regras/LEIA-ME.md`.
   (b) **Como foi o APK do #365 no celular?** (https://github.com/Uni-lux/HelpFloripa-site-/actions/runs/51225276172). O mais importante: as fotos chegam na publicação
   (3 fotos) e no flash (2)? Também: vídeo segurando o botão, "Só texto", desistir no meio, "Como chegar" numa vitrine.
   **2. Sem resultado de teste num celular de verdade** (se ele relatar problema, começar por aqui): ligações (alto-falante, toque, "ativo" depois de desligar, vídeo com o
   celular bloqueado e sem "Não perturbe": causa NÃO reproduzida, só hipóteses corrigidas no #363), galeria e câmera do app, "Compartilhar" de outros apps, gravação de
   áudio e localização com a tela apagada. As telas nativas rodam no Android virtual daqui; a página dentro do app não.
-  **3. Próximo trabalho, quando ele pedir:** itens 6 a 8 da `_regras/REGRAS-PENDENTES.md` (o próximo é o 6, Caixa de perguntas; um item por PR) ou a etapa 2 do roteiro (1º ponto:
+  **3. Próximo trabalho, quando ele pedir:** itens 7 e 8 da `_regras/REGRAS-PENDENTES.md` (o próximo é o 7, Item escondido pela equipe; um item por PR) ou a etapa 2 do roteiro (1º ponto:
   Solicitações de mensagem, com duas contas). Itens nativos combinados: todos programados. Ideias não combinadas: links do site abrindo no app, digital/rosto, widget, iPhone.
   **4. Depende dele:** segredos do TURN (`TURN_LIGADO`; sem ele parte das ligações no 4G falha), App Check do app quando estiver na Play (`APP_CHECK_APP`), declarações no
   Play Console (ligação, microfone, câmera, localização e acesso a fotos e vídeos), confirmar os deploys de `entrar` e `emailConta`, DMARC para quarantine.
