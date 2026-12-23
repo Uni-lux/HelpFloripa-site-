@@ -1,5 +1,9 @@
 # Regras do Firestore — publicação
 
+> **Para publicar (23/12/2026, chamadas novas: a 1ª ligação toca mais rápido).** Uma função, sem regra. Depois de mesclar o PR das chamadas:
+> 1. `cd ~/hf && git fetch origin && git reset --hard origin/main && cd functions && npm install && cd ..`
+> 2. `FUNCTIONS_DISCOVERY_TIMEOUT=120 npx firebase-tools@latest deploy --only functions:ligacao --project helpfloripa-61e0d`
+
 > **Para publicar (23/12/2026, vídeo do chat até 200 MB).** Só as regras do Storage, depois de mesclar o PR da câmera:
 > 1. `cd ~/hf && git fetch origin && git reset --hard origin/main`
 > 2. `npx firebase-tools@latest deploy --only storage --project helpfloripa-61e0d`

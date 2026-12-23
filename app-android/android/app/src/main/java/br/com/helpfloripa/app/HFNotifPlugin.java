@@ -66,7 +66,7 @@ public class HFNotifPlugin extends Plugin {
     @PluginMethod
     public void limpar(PluginCall call) {
         String tag = call.getString("tag");
-        if (tag != null && tag.startsWith("chamada-")) Telefonia.paginaCuida(tag.substring(8)); // a página está mostrando esta ligação
+        if (tag != null && tag.startsWith("chamada-")) Chamadas.paginaCuida(tag.substring(8)); // a página está mostrando esta ligação
         Notificador.tirar(getContext(), tag);
         call.resolve();
     }
@@ -106,62 +106,20 @@ public class HFNotifPlugin extends Plugin {
     @PluginMethod
     public void limparVistas(PluginCall call) { Notificador.limparVistas(getContext()); call.resolve(); }
 
-    /**
-     * Toque de ligação com o app aberto (chamadas.js, 20/12/2026): o mesmo toque de chamada do celular, em repetição, com
-     * vibração. Antes o site tocava um bipe que parecia o "chamando…" de quem liga. {tocar: true|false}.
-     */
-    private static android.media.Ringtone toque;
-    private static android.os.Vibrator vib;
+    /** Toque de ligação da página (celular sem a ligação do app): o mesmo toque do celular (Toque). {tocar: true|false}. */
+    private static final android.os.Handler LIMITE = new android.os.Handler(android.os.Looper.getMainLooper());
+    private static boolean toqueDaPagina;
+    private static final Runnable PARAR = HFNotifPlugin::pararToque;
     @PluginMethod
     public void toque(PluginCall call) {
-        boolean tocar = Boolean.TRUE.equals(call.getBoolean("tocar", false));
         pararToque();
-        if (tocar) tocarToque(getContext());
+        if (Boolean.TRUE.equals(call.getBoolean("tocar", false))) { toqueDaPagina = true; Toque.tocar(getContext()); LIMITE.postDelayed(PARAR, 50000); }
         call.resolve();
     }
-    static void tocarToque(android.content.Context ctx) { tocarToque(ctx, true); }
-    /** O toque nunca passa do tempo de uma ligação, aconteça o que acontecer com a tela. */
-    private static final android.os.Handler LIMITE = new android.os.Handler(android.os.Looper.getMainLooper());
-    private static final Runnable PARAR = HFNotifPlugin::pararToque;
-    static synchronized boolean tocando() { return toque != null || vib != null; }
-    static synchronized void tocarToque(android.content.Context ctx, boolean vibrar) {
-        pararToque();
-        LIMITE.postDelayed(PARAR, 50000);
-        {
-            try {
-                android.media.AudioManager am = ctx.getSystemService(android.media.AudioManager.class);
-                int modo = am != null ? am.getRingerMode() : android.media.AudioManager.RINGER_MODE_NORMAL;
-                // "Não perturbe" ligado (só alarmes ou silêncio total): a tela aparece, mas sem som nem vibração.
-                android.app.NotificationManager nm = ctx.getSystemService(android.app.NotificationManager.class);
-                int filtro = nm != null ? nm.getCurrentInterruptionFilter() : android.app.NotificationManager.INTERRUPTION_FILTER_ALL;
-                if (filtro == android.app.NotificationManager.INTERRUPTION_FILTER_NONE || filtro == android.app.NotificationManager.INTERRUPTION_FILTER_ALARMS) modo = android.media.AudioManager.RINGER_MODE_SILENT;
-                if (modo == android.media.AudioManager.RINGER_MODE_NORMAL) {
-                    toque = android.media.RingtoneManager.getRingtone(ctx, Toque.som(ctx));
-                    if (toque != null) {
-                        toque.setAudioAttributes(new android.media.AudioAttributes.Builder()
-                            .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
-                            .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
-                        if (Build.VERSION.SDK_INT >= 28) toque.setLooping(true);
-                        toque.play();
-                    }
-                }
-                if (vibrar && modo != android.media.AudioManager.RINGER_MODE_SILENT) {
-                    vib = ctx.getSystemService(android.os.Vibrator.class);
-                    long[] ritmo = { 0, 800, 1000 };
-                    if (vib != null && vib.hasVibrator()) {
-                        if (Build.VERSION.SDK_INT >= 26) vib.vibrate(android.os.VibrationEffect.createWaveform(ritmo, 0));
-                        else vib.vibrate(ritmo, 0);
-                    }
-                }
-            } catch (Exception ignored) {}
-        }
-    }
-    static synchronized void pararToque() {
+    static void pararToque() {
         LIMITE.removeCallbacks(PARAR);
-        Toque.daNotificacao = false;
-        try { if (toque != null) toque.stop(); } catch (Exception ignored) {}
-        try { if (vib != null) vib.cancel(); } catch (Exception ignored) {}
-        toque = null; vib = null;
+        if (!toqueDaPagina) return; // o toque do TocandoServico não é da página
+        toqueDaPagina = false; Toque.parar();
     }
 
     @Override

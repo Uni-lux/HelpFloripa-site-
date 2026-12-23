@@ -28,22 +28,27 @@ public class ChamadaNativaPlugin extends Plugin {
         r.put("disponivel", disp);
         r.put("uid", disp ? LigacaoNativa.uid(getContext()) : "");
         r.put("emLigacao", LigacaoNativa.ocupado());
+        r.put("mic", LigacaoNativa.permitido(getContext(), android.Manifest.permission.RECORD_AUDIO));
+        r.put("cam", LigacaoNativa.permitido(getContext(), android.Manifest.permission.CAMERA));
         call.resolve(r);
     }
 
-    /** Chave do site (servidor.js LIGACAO_SISTEMA): liga/desliga a ligação no sistema do celular sem app novo. */
+    /** Chaves do site (TURN e App Check). */
     @PluginMethod
     public void config(PluginCall call) {
-        Telefonia.configurar(getContext(), call.getBoolean("sistema", true));
+        Chamadas.sairDoSistema(getContext());
         // TURN (22/12/2026): só quando o site manda "turn" (app novo + chave TURN_LIGADO); sem o campo fica como estava.
         Boolean turn = call.getBoolean("turn", null);
         if (turn != null) Turn.configurar(getContext(), turn);
         else Turn.aquecer(getContext());
         Boolean ac = call.getBoolean("appCheck", null);
         if (ac != null) AppCheckNativo.configurar(getContext(), ac);
-        JSObject r = new JSObject(); r.put("sistema", Telefonia.ligada(getContext()) && Telefonia.existe(getContext()));
-        call.resolve(r);
+        call.resolve();
     }
+
+    /** A pessoa abriu uma conversa ou tocou em ligar: motor da ligação e banco do app prontos (a 1ª ligação saía mais devagar). */
+    @PluginMethod
+    public void aquecer(PluginCall call) { LigacaoNativa.aquecer(getContext()); call.resolve(); }
 
     @PluginMethod
     public void entrar(PluginCall call) {
@@ -105,22 +110,22 @@ public class ChamadaNativaPlugin extends Plugin {
                 r.put("id", lid);
                 // O cartão da ligação no chat é escrito pela página que ligou. Se ela fechou no meio (a pessoa foi para
                 // outra página), fica guardado aqui e a próxima página do Mensagens escreve (pendentes / feito).
-                if (!"erro".equals(status) && !"cruzada".equals(status) && !lid.isEmpty()) guardarPendente(lid, conv, call.getString("tipo", "audio"), status, seg);
+                if (!"erro".equals(status) && !"cruzada".equals(status) && !lid.isEmpty()) guardarPendente(getContext(), lid, conv, call.getString("tipo", "audio"), status, seg);
                 try { call.resolve(r); getBridge().releaseCall(call); } catch (Exception ignored) {} // a página pode ter fechado
             });
         if (l == null) { getBridge().releaseCall(call); call.reject("indisponivel"); }
     }
 
     private static final String PREFS = "hf_lig_nativa";
-    private synchronized void guardarPendente(String id, String conv, String modo, String status, long seg) {
+    static synchronized void guardarPendente(android.content.Context ctx, String id, String conv, String modo, String status, long seg) {
         try {
-            android.content.SharedPreferences sp = getContext().getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE);
+            android.content.SharedPreferences sp = ctx.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE);
             org.json.JSONArray a = new org.json.JSONArray(sp.getString("pendentes", "[]")), novo = new org.json.JSONArray();
             long agora = System.currentTimeMillis();
             for (int i = 0; i < a.length(); i++) { org.json.JSONObject o = a.getJSONObject(i); if (agora - o.optLong("em") < 7L * 86400000L && !id.equals(o.optString("id"))) novo.put(o); }
             org.json.JSONObject o = new org.json.JSONObject();
             o.put("id", id); o.put("conv", conv); o.put("modo", modo); o.put("status", status); o.put("duracaoSeg", seg); o.put("em", agora);
-            o.put("uid", LigacaoNativa.uid(getContext()));
+            o.put("uid", LigacaoNativa.uid(ctx));
             novo.put(o);
             while (novo.length() > 20) novo.remove(0);
             sp.edit().putString("pendentes", novo.toString()).apply();
@@ -136,14 +141,14 @@ public class ChamadaNativaPlugin extends Plugin {
     }
 
     @PluginMethod
-    public synchronized void feito(PluginCall call) {
+    public void feito(PluginCall call) {
         String id = call.getString("id", "");
-        try {
+        synchronized (ChamadaNativaPlugin.class) { try {
             android.content.SharedPreferences sp = getContext().getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE);
             org.json.JSONArray a = new org.json.JSONArray(sp.getString("pendentes", "[]")), novo = new org.json.JSONArray();
             for (int i = 0; i < a.length(); i++) if (!id.equals(a.getJSONObject(i).optString("id"))) novo.put(a.getJSONObject(i));
             sp.edit().putString("pendentes", novo.toString()).apply();
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) {} }
         call.resolve();
     }
 
@@ -153,26 +158,9 @@ public class ChamadaNativaPlugin extends Plugin {
         if (id == null || id.isEmpty() || !LigacaoNativa.pronto(getContext(), null)) { call.reject("indisponivel"); return; }
         Map<String, String> d = new HashMap<>();
         for (String k : new String[]{"chamada", "de", "conversa", "modo", "nome", "foto"}) d.put(k, call.getString(k, ""));
-        Telefonia.paginaCuida(id);
-        if (LigacaoNativa.ocupado()) { LigacaoNativa.chegouOutra(getContext(), d); call.resolve(); return; }
-        // A tela toca sozinha (não veio pela notificação). Se a notificação dessa ligação já está tocando, ela some e a
-        // tela toca no lugar (antes as duas tocavam juntas).
-        if (ChamadaActivity.mostrando(id)) { call.resolve(); return; }
-        // "Mensagem" na tela de chamada abriu a conversa: a ligação segue só na notificação, sem a tela voltar por cima.
-        if (Telefonia.silenciada(id)) { call.resolve(); return; }
-        // App no fundo (a página continua viva e viu a ligação): o Android não deixa abrir tela daqui. Antes a notificação
-        // que tocava era tirada e a tela não abria: a ligação ficava muda e sem como atender. Garante que algo toque.
-        if (!MainActivity.naFrente) {
-            if (!Telefonia.jaTocando(getContext(), id) && !Telefonia.recebida(getContext(), d)) { try { Notificador.chamada(getContext(), d); } catch (Exception ignored) {} }
-            call.resolve(); return;
-        }
-        Notificador.tirar(getContext(), "chamada-" + id);
-        d.put("tocar", "1");
-        // Pelo sistema do celular: ele chama a tela (ConexaoServico.mostrarTela). Sem ele, a tela abre direto.
-        if (Telefonia.recebida(getContext(), d)) { call.resolve(); return; }
-        try {
-            getActivity().startActivity(ChamadaActivity.intent(getContext(), d));
-            call.resolve();
-        } catch (Exception e) { call.reject("tela"); }
+        Chamadas.paginaCuida(id);
+        // Quem toca, mostra a tela e responde "Ocupado" é o TocandoServico, com o app na frente ou no fundo.
+        TocandoServico.tocar(getContext(), d);
+        call.resolve();
     }
 }

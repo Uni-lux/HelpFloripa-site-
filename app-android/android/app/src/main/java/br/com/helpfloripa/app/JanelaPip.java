@@ -55,7 +55,13 @@ final class JanelaPip {
         if (autoEntrar) {
             Intent fim = new Intent(c, LigacaoServico.class).setAction(LigacaoServico.ACAO_ENCERRAR);
             PendingIntent pf = PendingIntent.getService(c, 7311, fim, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-            b.setActions(Collections.singletonList(new RemoteAction(Icon.createWithResource(c, R.drawable.ic_lig_recusar), "Encerrar", "Encerrar a ligação", pf)));
+RemoteAction encerrar = new RemoteAction(Icon.createWithResource(c, R.drawable.ic_lig_recusar), "Encerrar", "Encerrar a ligação", pf);
+            LigacaoNativa l = LigacaoNativa.atual();
+            if (l != null && !l.terminou()) { // na ligação do app, também dá para calar o microfone sem abrir a tela
+                PendingIntent pm = PendingIntent.getService(c, 7312, new Intent(c, LigacaoServico.class).setAction(LigacaoServico.ACAO_MIC), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                String t = l.mic ? "Silenciar" : "Ligar o microfone";
+                b.setActions(java.util.Arrays.asList(new RemoteAction(Icon.createWithResource(c, l.mic ? R.drawable.ic_lig_mic : R.drawable.ic_lig_mic_off), t, t, pm), encerrar));
+            } else b.setActions(Collections.singletonList(encerrar));
         }
         if (Build.VERSION.SDK_INT >= 31) { b.setAutoEnterEnabled(autoEntrar); b.setSeamlessResizeEnabled(true); }
         return b.build();

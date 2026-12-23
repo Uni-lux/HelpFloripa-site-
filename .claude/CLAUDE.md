@@ -4557,10 +4557,22 @@ chat da equipe).
   depois da foto. **Áudio:** o microfone acompanha o dedo; a barra aparece antes de o microfone abrir; na gavetinha dá para arrastar a partir de qualquer ponto, também do Enviar e da pausa.
   **Anexar sem cores** (ele aprovou: "muito melhor"); Help continua vermelho. Android virtual: `ANDROID_I_WANT_MY_TCG=yes`, `cmd media.camera set-watchdog 0` (senão a câmera cai) e só um uso por vez
   (`--ei tipo 1` foto, `2` vídeo): foto + vídeo juntos não respondem aqui, nem sem filtro. Testes `CameraTest.java`, `t-gravar-audio`.
+- **Chamadas refeitas, voz e vídeo (23/12/2026, prints do dono, PR depois do #373, sem regra nova; deploy de `functions:ligacao`; APK novo):** (1) **As ligações SAÍRAM do Telecom do Android
+  ("Ligação no sistema do celular" acima vale só como história; NÃO voltar):** o sistema avisa TODOS os apps que o telefone toca e um app de propaganda ("Despertador · Número privado") abria por cima.
+  Perdeu-se atender pelo botão do fone/carro. `Telefonia.java`/`ConexaoServico.java` apagados; `LIGACAO_SISTEMA = false` conserta também o APK antigo. (2) **Quem toca é UM só:** `TocandoServico.java`
+  (serviço em 1º plano: toque, vibração, notificação e tela; 46 s). Não tocar em outro lugar: passar por `TocandoServico.tocar/parar/silenciar` e `Chamadas.resolvida`. `Toque.java` toca pelo app no volume do
+  toque. (3) Telas novas `ChamadaActivity` (bloqueado = deslizar, desbloqueado = tocar, "Atender sem câmera") e `EmLigacaoActivity` (peças em `EstiloLigacao`, vídeo em `TelaVideo`: quadro arrasta e troca de
+  lugar, lista de saídas do som, Ligar de novo); ícones `ic_lig_*`, também nas notificações. (4) **Ligação que saía sozinha:** a chamada nasce em TRANSAÇÃO (gravação comum fica na fila sem internet e sai
+  depois), não liga com a página escondida e `&ligar=` só vale 25 s (`&em=` = hora do toque). (5) Cartão da ligação com id fixo `cham_<id>` (saía repetido). (6) **Online falso:** só o `presenca.js` manda o sinal
+  (a cada 2 min, com a tela à vista e a pessoa mexendo há menos de 5 min); online = 4 min em todo lugar. (7) 1ª ligação mais rápida: `aquecer` prepara função, banco e motor ao abrir a conversa. (8) **Aba Chamadas
+  simples, desenho aprovado por ele riscando o resto: NÃO recolocar fileira de rostos nem filtros.** Uma linha por pessoa em cada dia; "Ver só as perdidas" e "Limpar" no ⋯; o número das
+  perdidas novas fica SÓ no canto do telefone da aba e some ao tocar nela. Testes `t-ligacao-fantasma.mjs`
+  (ligar | cartao | online), `t-registro-chamadas`, `SaidaDoSomTest`, `LigacaoNoAparelhoTest` (Android virtual: `setprop ro.hw_timeout_multiplier 20` e `stop; start`, senão o sistema reinicia sozinho).
 - **ONDE PARAMOS (23/12/2026, leia primeiro; substitui as notas de fim de chat de 19, 20 e 22/12):** PRs até o #371 mesclados. Deploy dos
   #360, #362, #363, #367 e #368 CONFIRMADO por ele em 23/12 ("Deploy complete"). #369, #370 e #371 (item 7): ele respondeu "Pronto". Aberto: o PR do item 8.
   **1. Perguntar logo de cara:**
-  (0) PR da câmera (depois do #372): publicou o `storage`? No celular: foto e vídeo com filtro, vídeo com som, e a câmera de frente ficaram bons?
+  (00) PR das chamadas novas: publicou `functions:ligacao` e instalou o APK novo nos DOIS celulares? Tocou, saiu som e a câmera ficou boa?
+  (0) PR #373 (câmera, mesclado; foto até 100 MB aprovada): publicou o `storage`? No celular: foto e vídeo com filtro, vídeo com som, e a câmera de frente ficaram bons?
   (a) O deploy do item 8 (regras + 5 funções) terminou? Comando no topo do `_regras/LEIA-ME.md`.
   (b) **Como foi o APK do #365 no celular?** (https://github.com/Uni-lux/HelpFloripa-site-/actions/runs/51225276172). O mais importante: as fotos chegam na publicação
   (3 fotos) e no flash (2)? Também: vídeo segurando o botão, "Só texto", desistir no meio, "Como chegar" numa vitrine.

@@ -79,7 +79,7 @@ await ana.click('.modos [data-modo="chamadas"]');
 ok(await esperar(async () => (await ana.locator(".rc-item").count()) >= 1), "aba Chamadas carregou");
 const linhas = await ana.locator(".rc-item").count();
 ok(linhas === 1, `3 ligações com o Bruno numa linha só (${linhas})`);
-ok(/\(3\)|3 chamadas/.test(await ana.textContent(".rc-item")), "a linha mostra as 3 chamadas");
+ok((await ana.textContent(".rc-item .rc-qtd")) === "3", "a linha mostra as 3 chamadas");
 await ana.click(".rc-item");
 ok(await esperar(async () => await ana.locator(".rcd-nums").isVisible(), 4000), "histórico com os números");
 const nums = (await ana.locator(".rcd-num b").allTextContents()).join(",");

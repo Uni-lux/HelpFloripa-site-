@@ -39,19 +39,15 @@ public class HFMensageiro extends MessagingService {
                     if (!(MainActivity.naFrente && d.get("conversa") != null && d.get("conversa").equals(MainActivity.conversaAberta))) Notificador.aviso(this, d);
                     break;
                 case "chamada":
-                    // Na frente, a tela de chamada do site já toca; fechado ou no fundo, toca aqui, em tela cheia.
-                    // Já numa ligação pelo app: quem ligou vê "Ocupado".
-                    if (LigacaoNativa.ocupado()) { LigacaoNativa.chegouOutra(this, d); break; }
-                    // Numa ligação feita pela página: ela mesma responde "Ocupado". Antes o toque de chamada saía no ouvido.
-                    if (LigacaoServico.ligado()) break;
-                    // A tela de chamada do app já está tocando (veio pela escuta do site): nada de 2º toque.
-                    // Pelo sistema do celular (Telefonia: fone/carro atendem, ligação do chip põe em espera); sem ele, como antes.
-                    // A página no fundo pode ter visto a ligação antes deste aviso: já tocando, não recomeça o toque.
-                    if (MainActivity.naFrente) { Telefonia.conferirPagina(this, d); break; }
-                    if (!Telefonia.jaTocando(this, d.get("chamada")) && !ChamadaActivity.mostrando(d.get("chamada")) && !Telefonia.recebida(this, d)) Notificador.chamada(this, d);
+                    // Numa ligação feita pela página: ela mesma responde "Ocupado".
+                    if (!LigacaoNativa.ocupado() && LigacaoServico.ligado()) break;
+                    // Quem toca é sempre o app (TocandoServico), aberto ou fechado. Só no celular em que quem atende é a página
+                    // (sem a ligação do app), com ela na frente, a página toca primeiro.
+                    if (MainActivity.naFrente && !LigacaoNativa.pronto(this, d.get("u"))) Chamadas.conferirPagina(this, d);
+                    else TocandoServico.tocar(this, d);
                     break;
                 case "chamada_fim":
-                    Notificador.fimDaChamada(this, d);
+                    Chamadas.acabouLa(this, d.get("chamada"));
                     break;
                 case "chamada_perdida":
                     Notificador.chamadaPerdida(this, d);

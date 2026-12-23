@@ -20,7 +20,7 @@ ligarDeslizarFlash(); // deslizar para o lado na lista de conversas troca de aba
 import { conferirEmail, emailPendente, MSG_EMAIL, midiaSegura, mostrarAvisoEmail } from "./seguranca.js?v=8";
 import { confirmarHF } from "./confirmar.js?v=18";
 import { relogioDe, ufDe } from "./fuso.js?v=1";
-import { textoChamada, descreverChamada, duracaoTexto, aquecerLigacao } from "./chamadas.js?v=41";
+import { textoChamada, descreverChamada, duracaoTexto, aquecerLigacao } from "./chamadas.js?v=42";
 import { avaliarNegocio, avaliarCliente, estrelas, whatsAvaliacao, TIPOS_NEGOCIO, lerResumos, media, notaTexto } from "./avaliacoes.js?v=34";
 import { buscarPessoas } from "./pessoas.js?v=11";
 import { docComValidade, docsComValidade, docsPorIds } from "./leituras.js?v=9";
@@ -1071,7 +1071,7 @@ addEventListener("hf:gaveta", reconferirNegocio);
 document.addEventListener("visibilitychange", reconferirNegocio);
 function trocarModo(novo) {
   if (novo === modo) return;
-  modo = novo; vistoVisita = null;
+  modo = novo; vistoVisita = null; soPerdidas = false;
   window.__hfMostrarTopoLista?.(true);
   document.body.classList.toggle("modo-chamadas", modo === "chamadas");
   pintarFab();
@@ -1653,6 +1653,7 @@ function pintarModos() {
     const bd = b.querySelector(".modo-n");
     bd.hidden = !n || b.dataset.modo === modo;
     bd.textContent = n > 99 ? "99+" : String(n);
+    if (b.dataset.modo === "chamadas") b.setAttribute("aria-label", bd.hidden ? "Chamadas" : `Chamadas, ${n} ${n === 1 ? "perdida nova" : "perdidas novas"}`);
   });
 }
 document.querySelectorAll(".modos [data-modo]").forEach((b) => b.addEventListener("click", () => trocarModo(b.dataset.modo)));
@@ -1662,7 +1663,7 @@ document.querySelectorAll(".modos [data-modo]").forEach((b) => b.addEventListene
 // à vista), relida de 2 em 2 min enquanto a lista aparece. Na lista de conversas entram só os SEUS contatos (as pessoas das
 // suas conversas e quem você segue); em "Nova conversa", todos os online (os contatos primeiro). Quem escondeu o online
 // (ultimoAcesso null, Configurações) não aparece, e quem escondeu o próprio não vê o dos outros (como no WhatsApp).
-const ONLINE_MS = 10 * 60000;
+const ONLINE_MS = 4 * 60000; // o mesmo do presenca.js
 let onlineTodos = [], onlineEm = 0, onlineLendo = null, seguindoChat = null;
 const onlineSet = () => new Set(onlineTodos.filter((p) => Date.now() - ms(p.ultimoAcesso) < ONLINE_MS).map((p) => p.uid));
 function lerOnline(forcar = false) {
@@ -2553,7 +2554,7 @@ function atualizarStatusTopo() {
     return;
   }
   const ultimo = paraData(perfilOutroAtual.ultimoAcesso);
-  if (ultimo && Date.now() - ultimo.getTime() < 9 * MINUTO) {
+  if (ultimo && Date.now() - ultimo.getTime() < ONLINE_MS) {
     statusTopo(el, "online", "online", "online");
     timerDigitando = setTimeout(atualizarStatusTopo, 30000);
   } else {
@@ -3630,7 +3631,7 @@ const maiusc = (t) => String(t).charAt(0).toUpperCase() + String(t).slice(1);
 let vitrineMod = null;
 function carregarVitrine() {
   if (!document.querySelector("link[data-vitrine]")) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "vitrine.css?v=46"; l.dataset.vitrine = ""; document.head.appendChild(l); }
-  return (vitrineMod ||= import("./vitrine.js?v=141"));
+  return (vitrineMod ||= import("./vitrine.js?v=142"));
 }
 function usarCartaoNaConversa(uid, cartao) {
   document.querySelectorAll(".vt-modal").forEach((m) => m.remove());
@@ -5692,21 +5693,27 @@ async function fazerLigacao(modo) {
   if (!ativa?.outroId) return;
   if (bloqueios.meus.has(ativa.outroId) || bloqueios.deles?.has?.(ativa.outroId)) { toast("Não é possível ligar para esta pessoa."); return; }
   const conv = ativa.id;
-  const { ligar } = await import("./chamadas.js?v=41");
+  const { ligar } = await import("./chamadas.js?v=42");
   const r = await ligar({ para: ativa.outroId, nome: ativa.nome, foto: ativa.foto, conv, tipo: modo });
   if (r.status === "erro") { toast(r.erro); return; }
   if (r.status === "cruzada") return; // a pessoa ligou ao mesmo tempo: vale a ligação dela, e o cartão também
   try {
-    await publicarMensagem(conv, { remetenteId: eu.uid, texto: "", criadoEm: fb.serverTimestamp(), tipoArquivo: "cartao", cartao: { tipo: "chamada", modo, resultado: r.status, duracao: r.duracaoSeg || 0 } });
-    if (r.idNativa) (await import("./chamadas.js?v=41")).nativaCartaoFeito(r.idNativa);
+    await publicarCartaoChamada(conv, { modo, resultado: r.status, duracao: r.duracaoSeg || 0 }, r.idNativa);
+    if (r.idNativa) (await import("./chamadas.js?v=42")).nativaCartaoFeito(r.idNativa);
   } catch (e) { console.warn("[Chamada] cartão", e); }
+}
+// Um cartão por ligação: o id da mensagem é o da chamada. O app guarda o resultado até a página confirmar que escreveu; se ela
+// caía no meio, o mesmo cartão entrava de novo horas depois (23/12/2026: "Chamada de vídeo · 2 min 06 s" às 00:45 e às 10:00).
+async function publicarCartaoChamada(conv, { modo, resultado, duracao }, idChamada) {
+  const idMsg = idChamada ? "cham_" + idChamada : "";
+  if (idMsg && (await fb.getDocFromServer(fb.doc(refConversa(conv), "mensagens", idMsg)).catch(() => null))?.exists()) return;
+  await publicarMensagem(conv, { remetenteId: eu.uid, texto: "", criadoEm: fb.serverTimestamp(), tipoArquivo: "cartao", cartao: { tipo: "chamada", modo, resultado, duracao } }, idMsg);
 }
 // Ligação feita pelo app que terminou com outra página aberta: o cartão que faltou entra agora.
 async function cartoesDeLigacoesNativas() {
   if (window.top !== window && !window.__hfShell && !window.parent?.__hfShell) return;
-  const { cartoesPendentesNativa } = await import("./chamadas.js?v=41");
-  await cartoesPendentesNativa(eu?.uid, (p) => publicarMensagem(p.conv, { remetenteId: eu.uid, texto: "", criadoEm: fb.serverTimestamp(), tipoArquivo: "cartao",
-    cartao: { tipo: "chamada", modo: p.modo === "video" ? "video" : "audio", resultado: String(p.status || "encerrada"), duracao: Number(p.duracaoSeg) || 0 } }));
+  const { cartoesPendentesNativa } = await import("./chamadas.js?v=42");
+  await cartoesPendentesNativa(eu?.uid, (p) => publicarCartaoChamada(p.conv, { modo: p.modo === "video" ? "video" : "audio", resultado: String(p.status || "encerrada"), duracao: Number(p.duracaoSeg) || 0 }, p.id));
 }
 $("btnLigar").addEventListener("click", () => fazerLigacao("audio"));
 $("btnVideo").addEventListener("click", () => fazerLigacao("video"));
@@ -5716,11 +5723,10 @@ $("btnVideo").addEventListener("click", () => fazerLigacao("video"));
 // Tela (09/11/2026): Nova chamada, filtros Todas · Perdidas · Recebidas · Feitas com contagem, busca por nome, ligações
 // seguidas da mesma pessoa juntas numa linha ("Ana (3)"), e tocar na linha abre o histórico com aquela pessoa
 // (Mensagem · Voz · Vídeo, cada ligação com hora e duração e o tempo total em ligação).
-let chamadasLidas = null, filtroChamadas = "todas", buscaChamadas = "";
+let chamadasLidas = null, soPerdidas = false, buscaChamadas = "";
 const chaveCham = () => `hf-chamadas-${eu?.uid}`;
 const lerCfgCham = () => { try { return JSON.parse(localStorage.getItem(chaveCham()) || "{}"); } catch { return {}; } };
 const gravarCfgCham = (x) => { try { localStorage.setItem(chaveCham(), JSON.stringify({ ...lerCfgCham(), ...x })); } catch {} };
-const FILTROS_CHAM = [["todas", "Todas"], ["perdidas", "Perdidas"], ["recebidas", "Recebidas"], ["feitas", "Feitas"]];
 // Duração pela sinalização (aceitaEm → fimEm): a mesma para os dois lados.
 function situacaoChamada(c) {
   const saiu = c.de === eu.uid, falou = !!c.aceitaEm;
@@ -5876,36 +5882,20 @@ async function renderizarChamadas(ler = true) {
   const extras = await completarNomes(todas);
   if (modo !== "chamadas" || minha !== geracaoCham) return;
   const quem = (c) => { const p = pessoaDaChamada(c), x = extras.get(p.uid) || {}; return { ...p, nome: p.nome || x.nome || "Usuário", foto: p.foto || x.fotoPerfil || "" }; };
-  // Número na pílula Perdidas = só as perdidas NOVAS (desde a última vez que a aba foi aberta), como um aviso: some
-  // depois de ver (antes ficava o total de perdidas para sempre).
-  const conta = { todas: todas.length, perdidas: 0, recebidas: 0, feitas: 0, novas: 0 };
-  todas.forEach((c) => { const s = situacaoChamada(c); if (s.perdida) { conta.perdidas++; if (novaPerdida(c, visto)) conta.novas++; } if (s.saiu) conta.feitas++; else conta.recebidas++; });
-  const passa = (c) => { const s = situacaoChamada(c); return filtroChamadas === "perdidas" ? s.perdida : filtroChamadas === "recebidas" ? !s.saiu : filtroChamadas === "feitas" ? s.saiu : true; };
   const termo = semAcentoCham(buscaChamadas.trim());
-  const itens = todas.filter(passa).filter((c) => !termo || semAcentoCham(quem(c).nome).includes(termo));
+  const itens = todas.filter((c) => !soPerdidas || situacaoChamada(c).perdida).filter((c) => !termo || semAcentoCham(quem(c).nome).includes(termo));
 
-  // Topo: só os filtros com contagem (12/11/2026: "Nova chamada" saiu daqui, o botão flutuante do telefone já faz isso;
-  // "Limpar registro" foi para o fim da lista).
-  const limpar = todas.length ? elm("button", "rc-limpar rc-limpar-fim") : null;
-  if (limpar) {
-    limpar.type = "button"; limpar.setAttribute("aria-label", "Limpar o registro de chamadas");
-    limpar.append(usar("lixo", "i s"), document.createTextNode("Limpar registro de chamadas"));
-    limpar.addEventListener("click", async () => {
+  // Desenho (23/12/2026, o dono riscou a fileira de rostos e os filtros: "simples, mas elegante"; NÃO recolocar): Recentes com o
+  // resumo da semana e ⋯ (só as perdidas, limpar) · por dia, uma linha para cada pessoa. A lista de antes juntava meses numa linha só ("35 chamadas") e escondia o que aconteceu.
+  const mais = () => abrirOpcoes("Chamadas", [
+    soPerdidas ? { rotulo: "Ver todas as chamadas", icone: "telefone", acao: () => mostrarPerdidas(false) } : { rotulo: "Ver só as perdidas", icone: "telefone", acao: () => mostrarPerdidas(true) },
+    { rotulo: "Limpar o registro", sub: "Só neste aparelho", icone: "lixo", perigo: true, acao: async () => {
       if (!(await confirmarHF({ titulo: "Limpar o registro de chamadas?", texto: "As ligações somem desta lista só neste aparelho. Os cartões das ligações nas conversas continuam.", ok: "Limpar", icone: "lixo" }))) return;
       gravarCfgCham({ limpo: Date.now() }); renderizarChamadas();
-    });
-  }
-  const filtros = elm("div", "rc-filtros"); filtros.setAttribute("role", "tablist"); filtros.setAttribute("aria-label", "Filtrar chamadas");
-  FILTROS_CHAM.forEach(([k, rot]) => {
-    const b = elm("button", "pill" + (filtroChamadas === k ? " on" : "") + (k === "perdidas" ? " perd" : "")); b.type = "button";
-    b.setAttribute("role", "tab"); b.setAttribute("aria-selected", filtroChamadas === k ? "true" : "false");
-    b.append(document.createTextNode(rot));
-    if (k === "perdidas" && conta.novas) { b.appendChild(elm("span", "rc-num", String(conta.novas))); b.title = `${conta.novas} ${conta.novas === 1 ? "nova" : "novas"} de ${conta.perdidas}`; }
-    else if (k !== "todas") b.title = `${conta[k]} ${conta[k] === 1 ? "chamada" : "chamadas"}`;
-    b.addEventListener("click", () => { filtroChamadas = k; renderizarChamadas(false); conferirPerdidas(); });
-    filtros.appendChild(b);
-  });
-  const nos = [filtros];
+    } }
+  ]);
+  const nos = [];
+  if (todas.length) nos.push(cabRecentes(todas, mais));
   if (!todas.length && chamIncerta) {
     // Sem resposta do servidor e nada guardado: não dá para dizer que não há chamadas.
     const vazio = elm("div", "rc-vazio"); const ic = elm("span", "rc-vazio-ic"); ic.appendChild(usar("telefone", "i"));
@@ -5914,62 +5904,61 @@ async function renderizarChamadas(ler = true) {
     nos.push(vazio);
   } else if (!itens.length) {
     const vazio = elm("div", "rc-vazio");
-    const ic = elm("span", "rc-vazio-ic"); ic.appendChild(usar(filtroChamadas === "perdidas" ? "check" : "telefone", "i"));
-    const tit = termo ? "Ninguém com esse nome" : { perdidas: "Nenhuma chamada perdida", recebidas: "Nenhuma chamada recebida", feitas: "Você ainda não ligou" }[filtroChamadas] || "Nenhuma chamada ainda";
+    const ic = elm("span", "rc-vazio-ic"); ic.appendChild(usar(soPerdidas ? "check" : "telefone", "i"));
+    const tit = termo ? "Ninguém com esse nome" : soPerdidas ? "Nenhuma chamada perdida" : "Nenhuma chamada ainda";
     vazio.append(ic, elm("strong", null, tit), elm("span", null, termo ? "Confira o nome ou limpe a busca." : "Ligações de voz e vídeo com quem você conversa aparecem aqui."));
-    if (!termo && filtroChamadas === "todas") { const b = elm("button", "rc-nova"); b.type = "button"; b.append(usar("telefone", "i s"), document.createTextNode("Fazer uma chamada")); b.addEventListener("click", abrirNovaChamada); vazio.appendChild(b); }
+    if (!termo && !soPerdidas) { const b = elm("button", "rc-nova"); b.type = "button"; b.append(usar("telefone", "i s"), document.createTextNode("Fazer uma chamada")); b.addEventListener("click", abrirNovaChamada); vazio.appendChild(b); }
     nos.push(vazio);
   }
-  // Uma linha por pessoa (pedido do dono, 09/11/2026): todas as ligações com ela viram uma só, na posição da mais
-  // recente, com quantas foram ("(13)"), como foi a última e um resumo (quantas perdidas). Tocar abre o histórico.
-  const porPessoa = new Map();
+  const grupos = new Map();
   for (const c of itens) {
-    const uid = outroDa(c);
-    if (!porPessoa.has(uid)) porPessoa.set(uid, { uid, lista: [] });
-    porPessoa.get(uid).lista.push(c);
+    const dia = diaDaChamada(ms(c.criadoEm)), k = dia + "|" + outroDa(c);
+    if (!grupos.has(k)) grupos.set(k, { dia, lista: [] });
+    grupos.get(k).lista.push(c);
   }
   let ultimoDia = "";
-  for (const g of porPessoa.values()) {
-    const c = g.lista[0], sit = situacaoChamada(c), p = quem(c);
-    const dia = diaDaChamada(ms(c.criadoEm));
-    if (dia !== ultimoDia) { nos.push(elm("div", "rc-dia", dia)); ultimoDia = dia; }
-    const perdidas = g.lista.filter((x) => situacaoChamada(x).perdida);
-    const novas = perdidas.filter((x) => novaPerdida(x, visto)).length;
-    const item = elm("div", "rc-item" + (sit.perdida ? " perdida" : "") + (novas ? " nova" : ""));
-    item.tabIndex = 0; item.setAttribute("role", "button");
-    const av = elm("div", "avatar"); pintarAvatar(av, p.foto, p.nome);
-    const tx = elm("div", "rc-tx");
-    // Linha 1: nome e sobrenome. Linha 2: seta + ícone, situação (cor própria), hora e duração numa pílula.
-    // Linha 3 (várias ligações): "13 chamadas" e "2 perdidas" em etiquetas pequenas.
-    const nome = elm("b", "rc-nome"); nome.title = p.nome; nome.append(elm("span", "rc-nm", nomeCurto(p.nome)));
-    const linha = elm("small", "rc-linha");
-    const tipoIc = usar(c.tipo === "video" ? "videochamada" : "telefone", "i rc-tipo");
-    const sitTx = sit.perdida ? "Perdida" : sit.direcao === "Feita" ? (sit.falou ? "Feita" : sit.estado) : (sit.falou ? "Recebida" : sit.estado);
-    const cls = sit.perdida ? "perdida" : sit.saiu ? "saiu" : "entrou";
-    linha.append(setaChamada(sit), tipoIc, elm("span", "rc-sit " + cls, sitTx), elm("span", "rc-ponto", "·"), elm("span", "rc-hora", hora(new Date(ms(c.criadoEm)))));
-    // Duração em formato de cronômetro ("1:05", "0:18", "1:03:20"): "1 min 05 s" era cortado pelo botão de ligar.
-    if (sit.falou && sit.dur) { const d = elm("span", "rc-dur"); d.title = duracaoTexto(sit.dur); d.append(usar("relogio", "i"), document.createTextNode(cronometro(sit.dur))); linha.appendChild(d); }
-    const partes = [sitTx, hora(new Date(ms(c.criadoEm)))]; if (sit.falou && sit.dur) partes.push(duracaoTexto(sit.dur));
-    tx.append(nome, linha);
-    if (g.lista.length > 1) {
-      const res = elm("span", "rc-resumo");
-      res.appendChild(elm("span", "rc-etq", `${g.lista.length} chamadas`));
-      if (perdidas.length) res.appendChild(elm("span", "rc-etq perd", `${perdidas.length} ${perdidas.length === 1 ? "perdida" : "perdidas"}`));
-      tx.appendChild(res);
-    }
-    item.setAttribute("aria-label", `${p.nome}, ${g.lista.length} ${g.lista.length === 1 ? "chamada" : "chamadas"}; a última: ${partes.join(", ")}. Ver histórico`);
-    const lado = elm("div", "rc-lado");
-    if (novas) lado.appendChild(elm("span", "rc-novas", String(novas)));
-    lado.appendChild(botaoLigar(c.tipo, p.nome, p.conv?.id || c.conv, p.uid));
-    item.append(av, tx, lado);
-    const abrir = () => abrirDetalheChamadas(p);
-    item.addEventListener("click", abrir);
-    item.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); abrir(); } });
-    nos.push(item);
+  for (const g of grupos.values()) {
+    if (g.dia !== ultimoDia) { nos.push(elm("div", "rc-dia", g.dia)); ultimoDia = g.dia; }
+    nos.push(linhaChamada(g.lista, quem(g.lista[0]), visto));
   }
-  if (limpar && itens.length) nos.push(limpar);
   lista.replaceChildren(...nos);
 }
+// Uma pessoa num dia: seta (de onde veio), hora e como foi a última; quantas foram e quantas perdeu. Tocar abre o histórico.
+function linhaChamada(lista, p, visto) {
+  const c = lista[0], sit = situacaoChamada(c), quando = hora(new Date(ms(c.criadoEm)));
+  const perdidas = lista.filter((x) => situacaoChamada(x).perdida), novas = perdidas.filter((x) => novaPerdida(x, visto)).length;
+  const item = elm("div", "rc-item" + (sit.perdida ? " perdida" : "") + (novas ? " nova" : ""));
+  item.tabIndex = 0; item.setAttribute("role", "button");
+  const av = elm("div", "avatar"); pintarAvatar(av, p.foto, p.nome);
+  const tx = elm("div", "rc-tx"), nome = elm("b", "rc-nome"); nome.title = p.nome; nome.append(elm("span", "rc-nm", nomeCurto(p.nome)));
+  if (lista.length > 1) { const q = elm("span", "rc-qtd", String(lista.length)); q.title = `${lista.length} chamadas`; nome.appendChild(q); }
+  const estado = sit.falou && sit.dur ? duracaoTexto(sit.dur) : sit.perdida ? "Perdida" : sit.falou ? (sit.saiu ? "Feita" : "Recebida") : sit.estado;
+  const linha = elm("small", "rc-linha");
+  linha.append(setaChamada(sit), elm("span", "rc-hora", quando), elm("span", "rc-ponto", "·"), elm("span", "rc-sit" + (sit.perdida ? " perdida" : ""), estado));
+  const outras = sit.perdida ? perdidas.length - 1 : perdidas.length;
+  if (outras > 0) linha.append(elm("span", "rc-ponto", "·"), elm("span", "rc-sit perdida", sit.perdida ? `mais ${outras}` : `${outras} ${outras === 1 ? "perdida" : "perdidas"}`));
+  tx.append(nome, linha);
+  item.setAttribute("aria-label", `${p.nome}, ${lista.length} ${lista.length === 1 ? "chamada" : "chamadas"}; a última: ${c.tipo === "video" ? "vídeo" : "voz"}, ${quando}, ${estado}${perdidas.length ? `; ${perdidas.length} ${perdidas.length === 1 ? "perdida" : "perdidas"}` : ""}. Ver histórico`);
+  const lado = elm("div", "rc-lado");
+  lado.appendChild(botaoLigar(c.tipo, p.nome, p.conv?.id || c.conv, p.uid));
+  item.append(av, tx, lado);
+  const abrir = () => abrirDetalheChamadas(p);
+  item.addEventListener("click", abrir);
+  item.addEventListener("keydown", (e) => { if (e.target === item && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); abrir(); } });
+  return item;
+}
+const mostrarPerdidas = (sim) => { soPerdidas = sim; renderizarChamadas(false); conferirPerdidas(); };
+function cabRecentes(todas, mais) {
+  const semana = todas.filter((c) => ms(c.criadoEm) > Date.now() - 7 * 86400000), seg = semana.reduce((t, c) => t + situacaoChamada(c).dur, 0);
+  const cab = elm("div", "rc-cab"), tx = elm("div", "rc-cab-tx");
+  tx.append(elm("strong", null, soPerdidas ? "Perdidas" : "Recentes"));
+  if (soPerdidas) { const v = elm("button", "rc-voltar-todas", "Ver todas as chamadas"); v.type = "button"; v.addEventListener("click", () => mostrarPerdidas(false)); tx.append(v); }
+  else if (semana.length) tx.append(elm("small", null, `Nesta semana: ${semana.length} ${semana.length === 1 ? "chamada" : "chamadas"}${seg >= 60 ? ` · ${duracaoCurta(seg)} de conversa` : ""}`));
+  const b = elm("button", "rc-mais"); b.type = "button"; b.setAttribute("aria-label", "Opções das chamadas"); b.appendChild(usar("mais", "i")); b.addEventListener("click", mais);
+  cab.append(tx, b);
+  return cab;
+}
+const duracaoCurta = (seg) => { const m = Math.round(seg / 60), h = Math.floor(m / 60); return h ? `${h} h${m % 60 ? ` ${m % 60} min` : ""}` : `${m} min`; };
 const semAcentoCham = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 // Histórico com uma pessoa: Mensagem · Voz · Vídeo, totais e cada ligação (dia, hora, tipo, situação e duração).
 function abrirDetalheChamadas(p) {
@@ -6169,7 +6158,7 @@ $("btnNovaConversa").addEventListener("click", () => (modo === "chamadas" ? abri
 function pintarFab() {
   const b = $("btnNovaConversa"); if (!b) return;
   const ch = modo === "chamadas";
-  b.querySelector("use")?.setAttribute("href", ch ? "#i-telefone" : "#i-mais-novo");
+  b.querySelector("use")?.setAttribute("href", ch ? "#i-telefone-mais" : "#i-mais-novo");
   b.setAttribute("aria-label", ch ? "Nova chamada" : "Nova conversa"); b.title = b.getAttribute("aria-label");
 }
 $("btnConfig").addEventListener("click", () => abrirPainel("painelConfig"));
@@ -6474,9 +6463,7 @@ function marcarPresenca() {
   const valor = config.mostrarOnline ? fb.serverTimestamp() : null;
   fb.setDoc(ref, { uid: eu.uid, ultimoAcesso: valor }, { merge: true }).catch(() => {});
 }
-// A cada 4 minutos (gravar todo minuto gastava a cota grátis do Firebase).
-setInterval(marcarPresenca, 4 * 60000);
-document.addEventListener("visibilitychange", marcarPresenca);
+// O sinal de tempos em tempos é um só para todas as páginas (presenca.js). Aqui, só ao ligar/desligar "Mostrar quando estou online".
 
 // ======================================================
 // Sair da conta (fim das configurações), com confirmação
@@ -7203,15 +7190,16 @@ async function iniciar() {
 
     atualizarBotaoEnviar();
     prepararRitmo(fb, eu.uid);
-    marcarPresenca();
     conferirTemNegocio();
     ouvirConversas();
     ligarPuxarConversas();
     if (!chamadasLidas) setTimeout(() => { if (!chamadasLidas) lerChamadas().catch(() => {}); }, 5000); // 1ª vez neste aparelho: a aba Chamadas já abre pronta
     ouvirItensEquipe(fb, fb.db, eu.uid, pintarFaixaSuporte);
     setTimeout(completarAtendimento, 4000);
-    setTimeout(() => cartoesDeLigacoesNativas().catch(() => {}), 6000);
-    document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(() => cartoesDeLigacoesNativas().catch(() => {}), 2000); });
+    // (2ª passada: "Ligar de novo" na tela do app acaba e volta para cá na mesma hora; o cartão só é escrito 15 s depois do fim)
+    const cartoes = (t) => setTimeout(() => cartoesDeLigacoesNativas().catch(() => {}), t);
+    cartoes(6000);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) { cartoes(2000); cartoes(18000); } });
     carregarNotasClientes(); // etiquetas dos clientes (para quem tem negócio)
     $("carregandoApp").hidden = true;
 
@@ -7220,11 +7208,14 @@ async function iniciar() {
     // A lista fica no histórico, então "voltar" na conversa retorna para ela.
     const inicial = new URLSearchParams(location.search).get("conversa");
     // "Retornar" da notificação de chamada perdida (app do Android): abre a conversa e já liga de volta.
-    const ligarQ = new URLSearchParams(location.search).get("ligar");
+    // Só com o toque de AGORA ("em" = hora do toque, posta pelo app) e a página à vista. O pedido sai do endereço antes de tudo:
+    // antes, com a internet lenta ou o app indo para o fundo, a página carregava muito depois e ligava sozinha (23/12/2026).
+    const qLig = new URLSearchParams(location.search), ligarQ = qLig.get("ligar"), tocouEm = Number(qLig.get("em")) || 0;
+    if (ligarQ) { qLig.delete("ligar"); qLig.delete("em"); history.replaceState(history.state, "", location.pathname + (qLig.toString() ? "?" + qLig : "")); }
     if (inicial && (ligarQ === "audio" || ligarQ === "video")) {
-      const t0 = Date.now();
-      const tentar = () => { if (ativa?.id === inicial && !$("btnLigar").hidden) fazerLigacao(ligarQ); else if (Date.now() - t0 < 8000) setTimeout(tentar, 250); };
-      setTimeout(tentar, 400);
+      const vale = () => !document.hidden && Math.abs(Date.now() - tocouEm) < 25000;
+      const tentar = () => { if (!vale()) return; if (ativa?.id === inicial && !$("btnLigar").hidden) fazerLigacao(ligarQ); else setTimeout(tentar, 250); };
+      if (vale()) setTimeout(tentar, 400); else setTimeout(() => toast("Toque no telefone ou na câmera, no alto, para ligar de volta."), 900);
     }
     if (new URLSearchParams(location.search).has("notas")) { history.replaceState({}, "", "mensagens.html"); abrirMinhasNotas(); }
     else if (!inicial) retomarPainel();

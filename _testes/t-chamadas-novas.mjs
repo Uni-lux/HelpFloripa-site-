@@ -16,14 +16,13 @@ const erros = [];
 const abrir = async (nav) => { const p = await entrar(nav.ctx, "bruno", "mensagens.html"); p.on("pageerror", (e) => erros.push(e.message)); await p.waitForSelector(".conv-item", { timeout: 20000 }); await p.waitForTimeout(3000); return p; };
 const aba = ".modos [data-modo='chamadas']";
 const numAba = (p) => p.locator(aba + " .modo-n").evaluate((e) => e.hidden ? "" : e.textContent);
-const numPerd = (p) => p.locator(".rc-filtros .pill.perd").evaluate((e) => e.querySelector(".rc-num")?.textContent || "");
 const entrarAba = async (p) => { await p.locator(aba).click(); await p.waitForSelector(".rc-item", { timeout: 10000 }); await p.waitForTimeout(800); };
 
 const A = await navegador({ mobile: true }); let p = await abrir(A);
 ok(await numAba(p) === "", "perdidas de semanas atrás: a aba não mostra número (aparelho novo)");
 await entrarAba(p);
-ok(await numPerd(p) === "" && await p.locator(".rc-item.nova").count() === 0, "e dentro da aba também não contam como novas");
-ok(/2 perdidas/.test(await p.textContent(".rc-item")), "mas continuam no registro (2 perdidas)");
+ok(await numAba(p) === "" && await p.locator(".rc-item.nova").count() === 0, "e dentro da aba também não contam como novas");
+ok(await p.locator(".rc-item.perdida").count() >= 1, "mas continuam no registro (2 perdidas)");
 await p.close();
 
 await ch({ criadoEm: em(H) }); await ch({ criadoEm: em(2 * H) }); await ch({ criadoEm: em(3 * H), de: U.bruno, para: U.ana });
@@ -32,16 +31,16 @@ p = await abrir(A);
 ok(await numAba(p) === "2", "2 perdidas novas aparecem na aba sem precisar abrir (a que está tocando e a que ele fez não contam): " + await numAba(p));
 await tocando.update({ status: "recusada", encerradaPor: U.bruno }); await p.waitForSelector(".hfl", { state: "detached", timeout: 10000 });
 await entrarAba(p);
-ok(await numPerd(p) === "2", "número na pílula Perdidas");
-for (const f of ["Perdidas", "Feitas", "Todas"]) { await p.locator(".rc-filtros .pill", { hasText: f }).click(); await p.waitForTimeout(500); }
-ok(await numPerd(p) === "2" && await p.locator(".rc-novas").textContent() === "2", "trocar de filtro não apaga os números");
+ok(await numAba(p) === "" && await p.locator(".rc-item.nova").count() >= 1, "tocou na aba: o número some e a perdida nova fica destacada");
+for (const t of [".op-lin >> text=Ver só as perdidas", ".rc-voltar-todas"]) { if (t.startsWith(".op")) { await p.locator(".rc-mais").click(); await p.waitForSelector(".pv-fundo.on .op-lin"); } await p.locator(t).click(); await p.waitForTimeout(900); }
+ok(await p.locator(".rc-item.nova").count() >= 1, "trocar de filtro não apaga o destaque");
 await p.locator("#buscaConversas").fill("ana"); await p.waitForTimeout(900);
-ok(await numPerd(p) === "2", "buscar também não");
+ok(await p.locator(".rc-item.nova").count() >= 1, "buscar também não");
 await p.locator("#buscaConversas").fill(""); await p.waitForTimeout(500);
 await p.locator(".modos [data-modo]").first().click(); await p.waitForTimeout(500);
 ok(await numAba(p) === "", "saiu da aba: já viu, o número some");
 await entrarAba(p);
-ok(await numPerd(p) === "" && await p.locator(".rc-item.nova").count() === 0, "e na próxima visita também");
+ok(await numAba(p) === "" && await p.locator(".rc-item.nova").count() === 0, "e na próxima visita também");
 ok(Date.now() - (await conta.get()).get("chamadasVisto") < 1.1 * H, "o \"já vi\" ficou na conta");
 
 const B = await navegador({ mobile: true }); let q = await abrir(B);

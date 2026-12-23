@@ -12,8 +12,8 @@ import {
   $, el, icone, ms, toast, pintarAvatar, urlSegura, nomeCidade, fb, eu, dados, meusSeguindo, escondido, silenciado, ganchos,
   obterPerfil, linhaPessoa, botaoSeguir, fotosDoPost, lerResumosEstrelas, minhaRede, jaVisto, definirOrigem, origemAtual, pilha,
   abrirCompositor, protegerSe
-} from "./rede.js?v=235";
-import { flashesCarregados, mapaDoLugar, abrirFlashPorId } from "./stories.js?v=206";
+} from "./rede.js?v=236";
+import { flashesCarregados, mapaDoLugar, abrirFlashPorId } from "./stories.js?v=207";
 import { comoChegar } from "./como-chegar.js?v=1";
 import { afinidade } from "./gosto.js?v=2";
 import { buscarNoServidor } from "./busca.js?v=1";
@@ -22,7 +22,7 @@ import { buscarPessoas, pessoasRecentes, semAcento } from "./pessoas.js?v=11";
 import { docsComValidade, docsPorIds } from "./leituras.js?v=9";
 import { ordenarJusto, dadosNegocio } from "./relevancia.js?v=5";
 import { lerResumos, media } from "./avaliacoes.js?v=34";
-import { CATEGORIAS, CORES_TIPO, NOMES_TIPO, PAGINA_TIPO, nomeCategoria, nomeCat, categoriasDe } from "./vitrine.js?v=141";
+import { CATEGORIAS, CORES_TIPO, NOMES_TIPO, PAGINA_TIPO, nomeCategoria, nomeCat, categoriasDe } from "./vitrine.js?v=142";
 import { fimDaEnquete, faltaTexto } from "./enquetes.js?v=7";
 import { minhaPosicao, comDistancia, textoDistancia, pedirLocalizacao, rotuloPosicao, distanciaKm } from "./perto.js?v=3";
 import { semPausados, corDoPlano, lerPlano, classePlano, planosDosDonos, nivelPlano } from "./planos-base.js?v=17";
@@ -837,7 +837,7 @@ async function pintarNegocios() {
 // Com 3 ou mais: cartões que deslizam (capa, foto, nome, motivo com a foto de quem liga vocês e Seguir).
 // Com 1 ou 2: linhas largas (um cartão sozinho no canto ficava feio).
 const CHAVE_DISPENSADOS = "hf-sug-dispensados";
-const ONLINE_MS = 10 * 60000;
+const ONLINE_MS = 4 * 60000; // o mesmo do presenca.js
 const estaOn = (p) => !!p?.ultimoAcesso && Date.now() - ms(p.ultimoAcesso) < ONLINE_MS;
 let sugP = null, sugEm = 0;
 function listaSugestoes() {
@@ -972,7 +972,7 @@ function tilePost(p, r, grande) {
   a.addEventListener("click", (e) => {
     if (!cartaoPost || e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault();
     // Vídeo abre nos Reels (tela cheia, deslizando para os próximos), como no Instagram.
-    if (tipo === "videos") { import("./reels.js?v=153").then((m) => m.abrirReels({ lista: postsDestaque, oculto: postOculto, comecarEm: p.id })).catch(() => abrirVisor(p)); return; }
+    if (tipo === "videos") { import("./reels.js?v=154").then((m) => m.abrirReels({ lista: postsDestaque, oculto: postOculto, comecarEm: p.id })).catch(() => abrirVisor(p)); return; }
     abrirVisor(p);
   });
   a.setAttribute("aria-label", `Publicação de ${p.nome || "alguém"}`);

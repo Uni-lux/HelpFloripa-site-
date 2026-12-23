@@ -46,7 +46,8 @@ import org.json.JSONObject;
  */
 public final class Notificador {
     static final String SITE = "https://helpfloripa.com.br/";
-    static final String CANAL_MSG = "hf_mensagens", CANAL_LIG = "hf_ligacoes", CANAL_LIG_HF = "hf_ligacoes_hf", CANAL_GERAL = "hf_avisos";
+    static final String CANAL_MSG = "hf_mensagens", CANAL_LIG = "hf_ligacoes", CANAL_LIG_HF = "hf_ligacoes_hf", CANAL_GERAL = "hf_avisos",
+        CANAL_TELA = "hf_ligacao_tela";
     static final String GRUPO_MSG = "hf_conversas";
     static final int CIANO = 0xFF00ADEE;
     private static final String PREFS = "hf_notif";
@@ -65,14 +66,6 @@ public final class Notificador {
         } catch (Exception ignored) {}
         return Toque.doCelular(ctx) != null ? CANAL_LIG : CANAL_LIG_HF;
     }
-    /** As ligações têm som neste celular? (a pessoa pode ter deixado mudo nos ajustes: respeita) */
-    static boolean canalComSom(Context ctx) {
-        try {
-            NotificationChannel c = ctx.getSystemService(NotificationManager.class).getNotificationChannel(canalLigacao(ctx));
-            return c != null && c.getImportance() >= NotificationManager.IMPORTANCE_DEFAULT && c.getSound() != null;
-        } catch (Exception e) { return false; }
-    }
-
     static void criarCanais(Context ctx) {
         if (pastaFotos == null) pastaFotos = new java.io.File(ctx.getCacheDir(), "fotos-notif");
         if (Build.VERSION.SDK_INT < 26) return;
@@ -97,10 +90,17 @@ public final class Notificador {
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
         lig.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
         lig.setBypassDnd(false);
+        lig.setDescription("Som e vibração das ligações chegando");
+        // A ligação na tela (TocandoServico): sem som próprio, porque o toque é do serviço (o som e a vibração são os do canal acima).
+        NotificationChannel tela = new NotificationChannel(CANAL_TELA, "Ligação na tela", NotificationManager.IMPORTANCE_HIGH);
+        tela.setDescription("Mostra quem está ligando, com Atender e Recusar. Desligado, a ligação não aparece.");
+        tela.setSound(null, null); tela.enableVibration(false);
+        tela.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
         NotificationChannel geral = new NotificationChannel(CANAL_GERAL, "Avisos", NotificationManager.IMPORTANCE_DEFAULT);
         geral.setDescription("Seguidores, publicações, social, suporte e avisos da equipe");
         nm.createNotificationChannel(msg);
         nm.createNotificationChannel(lig);
+        nm.createNotificationChannel(tela);
         nm.deleteNotificationChannel(CANAL_LIG_HF.equals(idLig) ? CANAL_LIG : CANAL_LIG_HF); // só um "Ligações" nos ajustes
         nm.createNotificationChannel(geral);
     }
@@ -389,81 +389,56 @@ public final class Notificador {
     }
 
     // ---------- ligação ----------
-    static void chamada(Context ctx, Map<String, String> d) {
-        Turn.aquecer(ctx); // ligação chegando: a credencial do TURN (se ligado) já vai sendo buscada enquanto toca
+    /** Notificação da ligação chegando (TocandoServico). "canal" com som = quem toca é ela mesma. */
+    static Notification montarChamada(Context ctx, Map<String, String> d, String canal, boolean muda) {
         criarCanais(ctx);
-        String id = d.get("chamada"), conv = d.get("conversa");
-        // Os avisos podem chegar fora de ordem: o "acabou" antes do "está ligando". Uma ligação que já acabou não toca.
-        if (id != null && Telefonia.acabadas.contains(id)) return;
+        String id = valor(d.get("chamada"), "");
         boolean video = "video".equals(d.get("modo"));
         String nome = nomeDaLigacao(d);
-        // A ligação aparece NA HORA: com a foto guardada ou as iniciais; a foto nova entra logo depois, sem tocar de novo.
         Bitmap guardada = fotoGuardada(d.get("foto"));
         Bitmap bmp = guardada != null ? guardada : iniciais(nome);
-        if (guardada == null && d.get("foto") != null && !d.get("foto").isEmpty() && !"1".equals(d.get("_semFoto"))) {
-            final Map<String, String> copia = new HashMap<>(d);
-            new Thread(() -> {
-                foto(copia.get("foto"), nome); // baixa e guarda
-                if (fotoGuardada(copia.get("foto")) == null) return; // não baixou: fica com as iniciais
-                if (!ativa(ctx, "chamada-" + copia.get("chamada"))) return;
-                copia.put("_semFoto", "1"); copia.put("_atualizar", "1");
-                chamada(ctx, copia);
-            }).start();
-        }
         Person quem = new Person.Builder().setName(nome).setKey(valor(d.get("de"), id)).setIcon(IconCompat.createWithBitmap(bmp)).setImportant(true).build();
-        String tag = "chamada-" + id;
-        int cod = id(tag);
-        String base = "mensagens.html?conversa=" + (conv == null ? "" : conv);
-        // Atender pela notificação: passa pela tela de ligação do app (ChamadaActivity com "atenderJa"), que atende pelo
-        // motor nativo na hora; sem ele, ela mesma abre o site (ligacao.html), como antes.
+        int cod = id("chamada-" + id);
+        // Atender pela notificação passa pela tela de ligação (ChamadaActivity com "atenderJa"), que atende na hora.
         Map<String, String> dj = new HashMap<>(d); dj.put("atenderJa", "1");
         Intent ij = ChamadaActivity.intent(ctx, dj); ij.setAction("hf.ATENDERJA." + id);
         PendingIntent atender = PendingIntent.getActivity(ctx, cod + 1, ij, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        // Tela cheia (celular bloqueado) e o toque na notificação: a tela de ligação do próprio app (ChamadaActivity), que
-        // aparece na hora, sem carregar o site nem a abertura animada.
-        PendingIntent tela = PendingIntent.getActivity(ctx, cod + 2, ChamadaActivity.intent(ctx, d),
-            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent tela = PendingIntent.getActivity(ctx, cod + 2, ChamadaActivity.intent(ctx, d), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         PendingIntent recusar = acao(ctx, "recusar", d, cod + 3, false);
-        NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, canalLigacao(ctx))
-            .setSmallIcon(R.drawable.ic_stat_hf)
+        NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, canal)
+            .setSmallIcon(video ? R.drawable.ic_lig_video : R.drawable.ic_lig_atender)
             .setColor(CIANO)
             .setLargeIcon(bmp)
             .setContentTitle(nome)
-            .setContentText(video ? "Chamada de vídeo do Help Floripa" : "Chamada de voz do Help Floripa")
+            .setContentText(video ? "Chamada de vídeo · Help Floripa" : "Chamada de voz · Help Floripa")
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setOngoing(true)
-            .setAutoCancel(false)
-            .setTimeoutAfter(45000)
-            .setFullScreenIntent(tela, true)
+            .setOngoing(true).setAutoCancel(false)
             .setContentIntent(tela)
             .addPerson(quem)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+            // A tela cheia fica sempre ligada (o Android exige para este estilo); silenciada, não abre de novo por ser a mesma.
+            .setFullScreenIntent(tela, true)
             .setStyle(NotificationCompat.CallStyle.forIncomingCall(quem, recusar, atender).setIsVideo(video));
-        if ("1".equals(d.get("_atualizar"))) b.setOnlyAlertOnce(true); // só trocou a foto: não recomeça o toque
-        // Silenciada uma vez, continua silenciada (a foto que chega depois redesenhava a notificação com o toque de volta).
-        boolean muda = "1".equals(d.get("_silenciar")) || Telefonia.silenciada(id);
+        if ("1".equals(d.get("_atualizar")) || muda) b.setOnlyAlertOnce(true); // só trocou a foto ou calou: não toca de novo
         if (muda) b.setSilent(true);
         Notification n = b.build();
-        if (!muda) n.flags |= Notification.FLAG_INSISTENT; // o toque repete até atender, recusar ou a ligação parar
-        mostrar(ctx, tag, n);
-        if ("1".equals(d.get("_atualizar"))) return;
+        if (!muda && !CANAL_TELA.equals(canal)) n.flags |= Notification.FLAG_INSISTENT; // o toque do canal repete
+        return n;
+    }
+    /** Reserva: o Android não deixou o serviço começar. A notificação toca pelo canal, com prazo. */
+    static void chamadaSemServico(Context ctx, Map<String, String> d) {
+        if (d == null) return;
+        String id = d.get("chamada");
+        if (Chamadas.acabou(id)) return;
+        mostrar(ctx, "chamada-" + id, montarChamada(ctx, d, canalLigacao(ctx), Chamadas.silenciada(id)));
         Toque.acenderTela(ctx);
         Toque.garantir(ctx, id);
     }
+    static void cancelar(Context ctx, String tag) { try { NotificationManagerCompat.from(ctx).cancel(tag, id(tag)); } catch (Exception ignored) {} }
 
-    /** "Mensagem" ou silenciar: a ligação continua na notificação, sem som, para ainda atender ou recusar. */
-    static void silenciarChamada(Context ctx, Map<String, String> d) {
-        Map<String, String> s = new HashMap<>(d);
-        s.remove("tocar"); s.remove("atenderJa");
-        if (s.get("u") == null || s.get("u").isEmpty()) s.put("u", LigacaoNativa.uid(ctx));
-        s.put("_atualizar", "1"); s.put("_silenciar", "1"); s.put("_semFoto", "1");
-        Telefonia.silenciar(d.get("chamada"));
-        HFNotifPlugin.pararToque();
-        try { chamada(ctx, s); } catch (Exception ignored) {}
-    }
-
-    /** A notificação com esta marca ainda está na tela (não recoloca uma ligação que já acabou). */
+    /** A notificação com esta marca ainda está na tela. */
     static boolean ativa(Context ctx, String tag) {
         try {
             NotificationManager nm = ctx.getSystemService(NotificationManager.class);
@@ -472,34 +447,34 @@ public final class Notificador {
         return false;
     }
 
-    static void fimDaChamada(Context ctx, Map<String, String> d) {
-        String id = d.get("chamada");
-        if (id == null) return;
-        NotificationManagerCompat.from(ctx).cancel("chamada-" + id, id("chamada-" + id));
-        ChamadaActivity.fechar(id); HFNotifPlugin.pararToque();
-        // Parou de tocar (outro aparelho atendeu, desistiram): sai do sistema do celular — só se ainda tocava aqui.
-        Telefonia.marcarAcabada(id);
-        Telefonia.fimSeTocando(id, "perdida".equals(d.get("tipo")) || "chamada_perdida".equals(d.get("tipo")) ? "perdida" : "cancelada");
-    }
-
     static void chamadaPerdida(Context ctx, Map<String, String> d) {
         criarCanais(ctx);
-        fimDaChamada(ctx, d);
+        Chamadas.acabouLa(ctx, d.get("chamada"));
         String id = d.get("chamada"), conv = d.get("conversa");
+        boolean video = "video".equals(d.get("modo"));
         String nome = nomeDaLigacao(d);
+        // Uma por pessoa, com a conta: três ligações seguidas viravam três notificações iguais.
+        String tag = "perdida-" + valor(d.get("de"), id);
+        int cod = id(tag), quantas = 1;
+        try {
+            for (android.service.notification.StatusBarNotification n : ctx.getSystemService(NotificationManager.class).getActiveNotifications())
+                if (tag.equals(n.getTag())) quantas = n.getNotification().extras.getInt("hf_quantas", 1) + 1;
+        } catch (Exception ignored) {}
         Bitmap bmp = foto(d.get("foto"), nome);
-        String tag = "perdida-" + id;
-        int cod = id(tag);
         String url = "mensagens.html?conversa=" + (conv == null ? "" : conv);
+        android.os.Bundle ex = new android.os.Bundle(); ex.putInt("hf_quantas", quantas);
         NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CANAL_MSG)
-            .setSmallIcon(R.drawable.ic_stat_hf).setColor(CIANO).setLargeIcon(bmp)
-            .setContentTitle("Chamada perdida")
-            .setContentText(nome + ("video".equals(d.get("modo")) ? " · chamada de vídeo" : " · chamada de voz"))
+            .setSmallIcon(R.drawable.ic_lig_perdida).setColor(0xFFE5484D).setLargeIcon(bmp)
+            .setContentTitle(nome)
+            .setContentText(quantas > 1 ? quantas + " chamadas perdidas" : video ? "Chamada de vídeo perdida" : "Chamada de voz perdida")
             .setCategory(NotificationCompat.CATEGORY_MISSED_CALL)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
+            .setNumber(quantas)
+            .addExtras(ex)
             .setContentIntent(abrir(ctx, url, cod, null))
-            .addAction(R.drawable.ic_stat_hf, "Retornar", abrir(ctx, url + "&ligar=" + ("video".equals(d.get("modo")) ? "video" : "audio"), cod + 1, null))
-            .addAction(R.drawable.ic_stat_hf, "Mensagem", abrir(ctx, url, cod + 2, null));
+            .addAction(video ? R.drawable.ic_lig_video : R.drawable.ic_lig_atender, "Ligar de volta", abrir(ctx, url + "&ligar=" + (video ? "video" : "audio"), cod + 1, null))
+            .addAction(R.drawable.ic_lig_mensagem, "Mensagem", abrir(ctx, url, cod + 2, null));
         mostrar(ctx, tag, b.build());
     }
 
@@ -529,7 +504,7 @@ public final class Notificador {
     static void tirar(Context ctx, String tag) {
         if (tag == null) return;
         NotificationManagerCompat.from(ctx).cancel(tag, id(tag));
-        if (tag.startsWith("chamada-") && Toque.daNotificacao) HFNotifPlugin.pararToque();
+        if (tag.startsWith("chamada-")) { TocandoServico.parar(ctx, tag.substring(8)); return; }
         if (tag.startsWith("conv-")) { esquecer(ctx, tag.substring(5)); resumoDoGrupo(ctx); }
     }
 

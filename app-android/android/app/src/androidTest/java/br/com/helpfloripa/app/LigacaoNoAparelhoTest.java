@@ -1,0 +1,143 @@
+package br.com.helpfloripa.app;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+import android.app.Instrumentation;
+import android.app.NotificationManager;
+import android.content.Context;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.service.notification.StatusBarNotification;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
+import java.util.HashMap;
+import java.util.Map;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+/**
+ * Telas e toque das ligações num Android de verdade ou virtual (sem internet nem conta: o motor é de mentira).
+ * Uso: ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=br.com.helpfloripa.app.LigacaoNoAparelhoTest
+ * As fotos das telas ficam em files/telas do app.
+ */
+@RunWith(AndroidJUnit4.class)
+public class LigacaoNoAparelhoTest {
+    private final Instrumentation ins = InstrumentationRegistry.getInstrumentation();
+    private static final long LENTO = 5000; // o Android virtual sem aceleração demora a desenhar
+    private Context c;
+
+    @Before public void antes() throws Exception {
+        c = ins.getTargetContext();
+        for (String p : new String[]{"android.permission.POST_NOTIFICATIONS", "android.permission.RECORD_AUDIO", "android.permission.CAMERA"})
+            try { ins.getUiAutomation().grantRuntimePermission(c.getPackageName(), p); } catch (Exception ignored) {}
+        por("atual", null, null);
+    }
+    @After public void depois() throws Exception { por("atual", null, null); Chamadas.resolvida(c, "t1"); Chamadas.resolvida(c, "t2"); Thread.sleep(500); }
+
+    private static void por(String campo, Object em, Object v) throws Exception { Field f = LigacaoNativa.class.getDeclaredField(campo); f.setAccessible(true); f.set(em, v); }
+    private static Map<String, String> chegando(String id, String modo) {
+        Map<String, String> d = new HashMap<>();
+        d.put("chamada", id); d.put("de", "x"); d.put("conversa", "x_y"); d.put("modo", modo); d.put("nome", "Suelane Maria"); d.put("u", "y");
+        return d;
+    }
+    private void foto(String nome) throws Exception {
+        Bitmap b = null;
+        for (int i = 0; b == null && i < 4; i++) { b = ins.getUiAutomation().takeScreenshot(); if (b == null) Thread.sleep(700); }
+        if (b == null) return;
+        File p = new File(c.getExternalFilesDir(null), "telas"); p.mkdirs();
+        try (FileOutputStream o = new FileOutputStream(new File(p, nome + ".png"))) { b.compress(Bitmap.CompressFormat.PNG, 100, o); }
+    }
+    private StatusBarNotification notificacao(int id) {
+        for (StatusBarNotification n : c.getSystemService(NotificationManager.class).getActiveNotifications()) if (n.getId() == id) return n;
+        return null;
+    }
+    private void esperar(java.util.concurrent.Callable<Boolean> f, String o) throws Exception {
+        for (int i = 0; i < 100; i++) { if (f.call()) return; Thread.sleep(200); }
+        throw new AssertionError(o);
+    }
+
+    @Test public void tocaUmaVezEPara() throws Exception {
+        TocandoServico.tocar(c, chegando("t1", "video"));
+        esperar(() -> notificacao(TocandoServico.ID) != null, "a notificação da ligação aparece");
+        esperar(Toque::tocando, "toca");
+        TocandoServico.tocar(c, chegando("t1", "video")); // aviso repetido
+        assertTrue(TocandoServico.tocando("t1"));
+        TocandoServico.silenciar(c, "t1");
+        esperar(() -> !Toque.tocando(), "silenciar cala");
+        Thread.sleep(800);
+        assertTrue("mas a notificação continua, para ainda atender", notificacao(TocandoServico.ID) != null);
+        Chamadas.resolvida(c, "t1");
+        esperar(() -> notificacao(TocandoServico.ID) == null, "acabou: a notificação sai");
+        TocandoServico.tocar(c, chegando("t1", "video")); // aviso atrasado
+        Thread.sleep(800);
+        assertFalse("ligação que acabou não volta a tocar", Toque.tocando());
+        // Começou e acabou no mesmo instante: o app não pode cair (serviço pedido e nunca mostrado).
+        TocandoServico.tocar(c, chegando("t2", "audio")); Chamadas.resolvida(c, "t2");
+        Thread.sleep(2500);
+        assertEquals(null, notificacao(TocandoServico.ID));
+        assertFalse(Toque.tocando());
+    }
+
+    @Test public void telaRecebida() throws Exception {
+        for (String modo : new String[]{"video", "audio"}) {
+            c.startActivity(ChamadaActivity.intent(c, chegando("t" + modo, modo)));
+            esperar(() -> ChamadaActivity.mostrando("t" + modo), "a tela abre");
+            Thread.sleep(LENTO); foto("recebida-" + modo);
+            ChamadaActivity.fechar("t" + modo); Thread.sleep(700);
+        }
+    }
+
+    @Test public void telaEmLigacao() throws Exception {
+        Constructor<?> k = LigacaoNativa.class.getDeclaredConstructors()[0]; k.setAccessible(true);
+        LigacaoNativa l = (LigacaoNativa) k.newInstance(c, "e1", "y", "x", "x_y", "Suelane Maria", "", false, true);
+        por("atual", null, l);
+        c.startActivity(new Intent(c, EmLigacaoActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        esperar(() -> EmLigacaoActivity.naFrente, "a tela abre");
+        Thread.sleep(LENTO); foto("chamando");
+        l.inicio = System.currentTimeMillis() - 125000; l.fase = LigacaoNativa.Fase.CONECTADA;
+        Thread.sleep(LENTO); foto("conectada");
+        l.mic = false; l.saida = "alto"; l.outroMic = false; l.aviso = "Suelane silenciou o microfone"; l.qualidade = 1; l.cam = true;
+        Thread.sleep(LENTO); foto("mudo-alto-avisos");
+        l.inicio = 0; l.aviso = "Sem resposta"; l.fase = LigacaoNativa.Fase.FIM; l.fim = "perdida"; l.cam = false; por("terminou", l, true);
+        Thread.sleep(LENTO); foto("sem-resposta");
+    }
+
+    /** O vídeo aparece de verdade (tela cheia e quadro pequeno) e troca de tamanho sem sumir: vídeo preto foi o defeito mais comum. */
+    @Test public void videoAparece() throws Exception {
+        org.webrtc.PeerConnectionFactory.initialize(org.webrtc.PeerConnectionFactory.InitializationOptions.builder(c).createInitializationOptions());
+        Constructor<?> k = LigacaoNativa.class.getDeclaredConstructors()[0]; k.setAccessible(true);
+        LigacaoNativa l = (LigacaoNativa) k.newInstance(c, "v1", "y", "x", "x_y", "Suelane Maria", "", true, true);
+        por("atual", null, l);
+        android.app.Activity a = ins.startActivitySync(new Intent(c, EmLigacaoActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        final TelaVideo[] t = new TelaVideo[2];
+        ins.runOnMainSync(() -> {
+            android.widget.FrameLayout f = new android.widget.FrameLayout(a); f.setElevation(60);
+            t[0] = new TelaVideo(a, LigacaoNativa.contextoEgl()); t[1] = new TelaVideo(a, LigacaoNativa.contextoEgl()); t[1].cantos(30);
+            f.addView(t[0], new android.widget.FrameLayout.LayoutParams(-1, -1)); f.addView(t[1], new android.widget.FrameLayout.LayoutParams(220, 320));
+            a.addContentView(f, new android.view.ViewGroup.LayoutParams(-1, -1));
+        });
+        // Azul na tela cheia, vermelho no quadro (Y, U, V), quadros em pé (rotação 90) como os da câmera do celular.
+        for (int i = 0; i < 40; i++) { quadro(t[0], 41, 240, 110); quadro(t[1], 82, 90, 240); Thread.sleep(120); }
+        Thread.sleep(LENTO); foto("video");
+        Bitmap b = ins.getUiAutomation().takeScreenshot();
+        int grande = b.getPixel(b.getWidth() / 2, b.getHeight() / 2), peq = b.getPixel(110, 160);
+        assertTrue("azul na tela cheia: " + Integer.toHexString(grande), android.graphics.Color.blue(grande) > 150 && android.graphics.Color.red(grande) < 90);
+        assertTrue("vermelho no quadro: " + Integer.toHexString(peq), android.graphics.Color.red(peq) > 150 && android.graphics.Color.blue(peq) < 90);
+        ins.runOnMainSync(() -> { t[0].soltar(); t[1].soltar(); a.finish(); });
+        Thread.sleep(1000);
+    }
+    private static void quadro(TelaVideo t, int y, int u, int v) {
+        org.webrtc.JavaI420Buffer b = org.webrtc.JavaI420Buffer.allocate(320, 240);
+        cheio(b.getDataY(), y); cheio(b.getDataU(), u); cheio(b.getDataV(), v);
+        org.webrtc.VideoFrame f = new org.webrtc.VideoFrame(b, 90, System.nanoTime());
+        t.onFrame(f); f.release();
+    }
+    private static void cheio(java.nio.ByteBuffer b, int v) { for (int i = 0; i < b.capacity(); i++) b.put(i, (byte) v); }
+}
