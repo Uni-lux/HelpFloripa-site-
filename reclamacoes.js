@@ -12,8 +12,8 @@
 // =====================================================
 import { fotoSegura, conferirEmail, emailPendente, MSG_EMAIL } from "./seguranca.js?v=8";
 import { estrelas } from "./avaliacoes.js?v=34";
-import { abrirQueixa, responderQueixa, resolverQueixa, semResposta, MOTIVOS, PRAZO_DIAS } from "./queixas.js?v=42";
-import { NOMES_TIPO, PAGINA_TIPO } from "./vitrine.js?v=142";
+import { abrirQueixa, responderQueixa, resolverQueixa, semResposta, MOTIVOS, PRAZO_DIAS } from "./queixas.js?v=43";
+import { NOMES_TIPO, PAGINA_TIPO } from "./vitrine.js?v=143";
 import { docsComValidade, docsPorIds } from "./leituras.js?v=9";
 import { chamarFuncao } from "./funcoes.js?v=9";
 import { lerLocal, noLocal, aoMudarLocal } from "./local-escolhido.js?v=3";

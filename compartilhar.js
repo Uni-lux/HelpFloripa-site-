@@ -6,6 +6,7 @@
 import { infoRecebido, apagarRecebido, idRecebido, resumoRecebido } from "./recebido.js?v=3";
 import { cartaoOp, grupoOps } from "./cartoes-op.js?v=2";
 import { lerLista } from "./cache-msgs.js?v=6";
+import { arquivadaPara } from "./mensagens-novas.js?v=4";
 
 const el = (t, c, txt) => { const e = document.createElement(t); if (c) e.className = c; if (txt != null) e.textContent = txt; return e; };
 const corpo = document.getElementById("cpCorpo");
@@ -38,7 +39,7 @@ function recentes(uid) {
   const g = lerLista("msgs", uid, Hora);
   const fora = new Set([...(g?.restritos || []), ...(g?.meus || []), ...(g?.deles || [])]);
   return (g?.itens || []).filter((c) => c?.id && c.nome && c.outroId !== uid && !c.pedido && !fora.has(c.outroId)
-    && !c.dados?.arquivadaPara?.[uid] && !(ms(c.dados?.ocultaPara?.[uid]) && ms(c.dados?.atualizadoEm) <= ms(c.dados.ocultaPara[uid]))).slice(0, 10);
+    && !arquivadaPara(c.dados, uid) && !(ms(c.dados?.ocultaPara?.[uid]) && ms(c.dados?.atualizadoEm) <= ms(c.dados.ocultaPara[uid]))).slice(0, 10);
 }
 function pessoa(c, aoTocar) {
   const b = el("button", "cp-pessoa"); b.type = "button"; b.setAttribute("aria-label", `Enviar para ${c.nome}`);

@@ -114,6 +114,8 @@ public final class Notificador {
         if (pastaFotos == null) return null;
         return new java.io.File(pastaFotos, chaveFoto(url) + ".png"); // (pelo hashCode, dois endereços podiam trocar de foto)
     }
+    /** Qual foto está na mão: "" enquanto só há as iniciais (quando ela baixar, o atalho da conversa é refeito). */
+    static String marcaFoto(Map<String, String> d) { return fotoGuardada(d.get("foto")) == null ? "" : chaveFoto(d.get("foto")); }
     /** Só o que já está guardado (sem internet); null se ainda não foi baixada. */
     private static String chaveFoto(String url) {
         try {
@@ -306,6 +308,7 @@ public final class Notificador {
     static void esquecerTudo(Context ctx) {
         try { NotificationManagerCompat.from(ctx).cancelAll(); } catch (Exception ignored) {}
         esquecerConversas(ctx);
+        Pessoas.esquecer(ctx);
         memFotos.evictAll();
         EscolhaMidia.limpar(ctx, 0); // fotos tiradas ou escolhidas
         java.io.File[] fs = new java.io.File(ctx.getCacheDir(), "fotos-notif").listFiles();
@@ -364,6 +367,7 @@ public final class Notificador {
         }
         String badge = d.get("badge");
         if (badge != null) try { b.setNumber(Integer.parseInt(badge)); } catch (Exception ignored) {}
+        Pessoas.ligar(ctx, b, conv, quem, bmp, marcaFoto(d));
         mostrar(ctx, tag, b.build());
         resumoDoGrupo(ctx);
     }
@@ -501,7 +505,18 @@ public final class Notificador {
             .setStyle(new NotificationCompat.BigTextStyle().bigText(texto))
             .setAutoCancel(true)
             .setContentIntent(abrir(ctx, d.get("url"), id(tag), null));
-        if (d.get("de") != null) b.setLargeIcon(foto(d.get("foto"), titulo));
+        if (d.get("de") != null) {
+            Bitmap f = foto(d.get("foto"), titulo);
+            b.setLargeIcon(f);
+            // Reação: no modelo da conversa (foto da pessoa no lugar do ícone), como a mensagem.
+            if (reacao && Pessoas.conversaOk(d.get("conversa"))) {
+                String nome = valor(d.get("nome"), titulo);
+                Person quem = new Person.Builder().setName(nome).setKey(d.get("de")).setIcon(IconCompat.createWithBitmap(f)).build();
+                b.setStyle(new NotificationCompat.MessagingStyle(new Person.Builder().setName("Você").setKey("eu").build())
+                    .addMessage(texto, System.currentTimeMillis(), quem)).setCategory(NotificationCompat.CATEGORY_MESSAGE);
+                Pessoas.ligar(ctx, b, d.get("conversa"), quem, f, marcaFoto(d));
+            }
+        }
         mostrar(ctx, tag, b.build());
     }
 

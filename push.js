@@ -92,6 +92,12 @@ export function ligarToqueApp() {
     if (!/^[a-z0-9-]+\.html([?#].*)?$/i.test(url)) return;
     try { w.location.href = new URL(url, w.location.origin + "/").href; } catch {}
   })?.catch?.(() => {});
+  // Chegou mensagem ao celular: o Mensagens (aqui ou num quadro da rede.html) confere se ela já está na tela.
+  P.addListener("pushNotificationReceived", (n) => {
+    const d = n?.data || {};
+    if (d.tipo !== "mensagem" || !d.conversa) return;
+    [w, ...[...w.document.querySelectorAll("iframe")].map((f) => f.contentWindow)].forEach((j) => { try { j.__hfChegouMsg?.(String(d.conversa)); } catch {} });
+  })?.catch?.(() => {});
 }
 
 // ---------- número no ícone do app (19/12/2026, pedido do dono: "como no WhatsApp e no Instagram") ----------
