@@ -2017,3 +2017,12 @@ html:has(> body.com-barra), body.com-barra { overflow-x: clip; }
 /* Configurações: estado à direita, sem explicação embaixo do nome (23/12/2026) */
 .cfg-ir .val, .cfg-linha .val { flex: none; max-width: 45%; color: var(--muted); font-size: 13.5px; text-align: right; }
 .cfg-linha .txt small:empty, .cfg-msg-op small:empty { display: none; }
+
+/* Tema claro: os seus balões no azul da Help Floripa com letra branca, como no escuro (24/12/2026, pedido dele: o azul bem clarinho
+   lembrava os avisos do WhatsApp). Cartões, figurinhas, emojis soltos e apagadas não têm balão azul: ficam como estavam. */
+:root[data-theme="light"] { --bubble-me: linear-gradient(170deg, #0b7cb3 0%, #096896 100%); --bubble-me-text: #ffffff; }
+:root[data-theme="light"] .minha .bolha:not(.cartao-msg, .figurinha-msg, .so-emoji, .apagada) { --read: #3ee89e; --hf-audio-cor: #ffffff; --hf-audio-play: #ffffff; --hf-audio-mic: #7fe0ff; }
+:root[data-theme="light"] .minha .bolha:not(.cartao-msg, .figurinha-msg, .so-emoji, .apagada) .texto a { color: #fff; }
+:root[data-theme="light"] .minha .bolha:is(.figurinha-msg, .so-emoji) { color: var(--text); }
+:root[data-theme="light"] .minha .bolha.apagada { color: var(--muted); }
+:root[data-theme="light"] .minha .bolha .citacao span { color: #3d4f5b; opacity: 1; }

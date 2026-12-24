@@ -11,7 +11,7 @@ import { lerComGuardado, CAMPO_DONO } from "./guardar.js?v=1";
 import { cartaoDoc, linkDocOk } from "./documentos.js?v=1";
 import { chamarFuncao } from "./funcoes.js?v=9";
 import { confirmarHF } from "./confirmar.js?v=21";
-import { criarPlayerAudio } from "./audio-ondas.js?v=7";
+import { criarPlayerAudio } from "./audio-ondas.js?v=8";
 
 const TITULOS = { perfil: "Perfil denunciado", publicacao: "Publicação denunciada", comentario: "Comentário denunciado", mensagem: "Mensagem denunciada", negocio: "Negócio denunciado", comunidade: "Anúncio da Comunidade denunciado" };
 const CAT_COMUNIDADE = { doacao: "Doação", troca: "Troca", pedido: "Pedido de ajuda", quarto: "Quarto compartilhado", achados: "Achados e perdidos" };

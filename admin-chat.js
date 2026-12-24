@@ -13,7 +13,7 @@
 import { C, D, h, ms, toast, avatar, relativo, editarTarefa, nomeEquipe, PAPEIS, modal, registrar } from "./admin-base.js?v=56";
 import { CANAIS, GERAL, canalPorId, convCanal, ehCanal, idCanal, podeEscrever, silenciado, STATUS, protocolosDoTexto } from "./equipe-canais.js?v=2";
 import { PRIORIDADES as PRIO_SUP, prioridadeChamado, situacaoPrazo } from "./suporte-fila.js?v=2";
-import { criarPlayerAudio, pararAudio } from "./audio-ondas.js?v=7";
+import { criarPlayerAudio, pararAudio } from "./audio-ondas.js?v=8";
 import { escolherApagar, editarTextoHF, verEdicoesHF, janelaHF, horaCurta, noPrazo, tempoRestante, podeMexer } from "./msg-acoes.js?v=2";
 import { limparTexto, ehTrava, AVISO_TRAVA } from "./anti-trava.js?v=1";
 

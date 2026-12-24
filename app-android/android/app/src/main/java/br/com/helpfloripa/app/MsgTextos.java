@@ -118,5 +118,6 @@ final class MsgTextos {
         int m = Math.round(seg / 60f), h = m / 60;
         return h > 0 ? h + " h" + (m % 60 > 0 ? " " + m % 60 + " min" : "") : m + " min";
     }
+    static String relogio(long ms) { long s = Math.max(0, ms) / 1000; return s / 60 + ":" + String.format(Locale.ROOT, "%02d", s % 60); }
     static String n(long q) { return q > 99 ? "99+" : String.valueOf(q); }
 }

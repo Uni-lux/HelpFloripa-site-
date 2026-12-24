@@ -332,6 +332,7 @@ export function criarPlayerAudio({ chave, fonte, duracao = 0, carregarJa = false
   // Toque longo (menu da mensagem) não deve disparar dentro do player.
   box.addEventListener("touchstart", (e) => e.stopPropagation(), { passive: true });
 
+  box.addEventListener("hf:medir", prepararOnda); // o app mostra este áudio na tela dele (conversa-nativa.js)
   if (carregarJa) {
     // Calcula a onda quando o player aparece na tela (não baixa nada antes disso).
     const io = "IntersectionObserver" in window ? new IntersectionObserver((ents) => { if (ents.some((x) => x.isIntersecting)) { io.disconnect(); prepararOnda(); } }) : null;

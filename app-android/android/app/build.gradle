@@ -64,6 +64,7 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     // Seletor de fotos (EscolhaMidia.java): a mesma versão que o Capacitor já põe no app.
+    implementation "androidx.recyclerview:recyclerview:1.4.0" // conversa do Mensagens (MsgConversa.java)
     implementation "androidx.activity:activity:${rootProject.ext.androidxActivityVersion}"
     implementation project(':capacitor-android')
     // Notificações desenhadas pelo app (HFMensageiro/Notificador): a mesma versão do plugin de notificações.
