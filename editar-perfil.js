@@ -6,7 +6,7 @@
 import {
   $, urlSegura, pintarAvatar, nomeCidade, toast, erroAmigavel, abrirFolha, fecharFolha, ligarFolha, abrirOpcoes, confirmarHF,
   fb, authFns, eu, refUsuario, dados, perfis, salvarImagem, editarImagem, atualizarMinhasPublicacoes
-} from "./rede.js?v=241";
+} from "./rede.js?v=242";
 import { camposEndereco } from "./endereco.js?v=1";
 import { salvarPerfil } from "./funcoes.js?v=9";
 import { lerLinks, gravarLinks, montarEditorLinks, TIPOS_LINK } from "./links-perfil.js?v=4";

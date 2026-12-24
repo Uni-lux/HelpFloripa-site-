@@ -9,13 +9,13 @@
 // Guardadas NO APARELHO na hora (localStorage hf-notas-<uid>, funciona sem internet) e copiadas para a conta em
 // notas/{uid}/itens/{id} (regra própria: só o dono). Sem a regra publicada, ficam só no aparelho e a página avisa.
 // =====================================================
-import { $, toast, fb, eu, dados, iniciarRede, montarBarraRede } from "./rede.js?v=241";
+import { $, toast, fb, eu, dados, iniciarRede, montarBarraRede } from "./rede.js?v=242";
 import { confirmarHF } from "./confirmar.js?v=21";
 import { ACEITA_DOCS, cartaoDoc, linkDocOk } from "./documentos.js?v=1";
 import { apagarAnexos, enviarPendentes as subirAnexos, lerPendente, MAX_ANEXOS, novoIdAnexo, prepararAnexo } from "./notas-anexos.js?v=1";
 import { pegarDaUrl, receberNaPagina } from "./recebido.js?v=3";
 import { midiaSegura } from "./seguranca.js?v=8";
-import { criarPlayerAudio } from "./audio-ondas.js?v=7";
+import { criarPlayerAudio } from "./audio-ondas.js?v=8";
 
 const PASTAS_PADRAO = ["Pessoal", "Ideias", "Estratégias", "Trabalho"];
 const CORES = [["", "Padrão"], ["azul", "Azul"], ["verde", "Verde"], ["amarelo", "Amarelo"], ["laranja", "Laranja"], ["rosa", "Rosa"], ["roxo", "Roxo"]];

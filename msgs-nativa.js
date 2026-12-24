@@ -1,7 +1,7 @@
 // Mensagens desenhado pelo app do Android (MensagensPlugin.java / MsgLista.java, 23/12/2026), visto pela casca da rede.
 // A tela do app fica POR CIMA do quadro do Mensagens e acima da barra de baixo, que continua a da página: um modelo só, seja
 // tocando, deslizando ou voltando. Aqui se decide quando ela aparece: aba Mensagens, com o quadro na lista (sem conversa, painel ou
-// janela aberta). Conversa, Configurações, Notas e Suporte abrem na página, como sempre, e a tela volta quando elas fecham.
+// janela aberta) ou numa conversa (conversa-nativa.js). Configurações, Notas, Suporte e as gavetas abrem na página, e a tela volta depois.
 // Sem o app novo, sem a conta pronta no app ou com a chave desligada: nada muda (a lista da página).
 import { camadaAberta } from "./deslizar-flash.js?v=15";
 
@@ -20,7 +20,8 @@ export const ligarNativa = (sim) => { try { if (sim) localStorage.setItem(CHAVE,
 /** Na casca. op: { quadro() → iframe do Mensagens (ou undefined), naAba(), livre() (nada da casca por cima), escuro(), comecar, mover, terminar } */
 export function ligarMsgsNativa(op) {
   const P = cap();
-  let pronta = false, visivel = false, arrastando = false, uidPronto = "", temaPronto = null, preparando = null, falhouEm = 0, observado = null;
+  // visivel: "" | "lista" | "c:ID" (o que o app desenha agora). previsto: o app já trocou de tela no toque, a página ainda vai chegar lá.
+  let pronta = false, visivel = "", convApp = false, previsto = null, arrastando = false, uidPronto = "", temaPronto = null, preparando = null, falhouEm = 0, observado = null;
   const w = () => { try { const j = op.quadro()?.contentWindow; return j && /mensagens\.html$/.test(j.location.pathname) ? j : null; } catch { return null; } };
   const pagina = () => { try { return w()?.__hfEstadoNativa?.() || null; } catch { return null; } };
   const quer = () => !!P && nativaLigada();
@@ -36,7 +37,8 @@ export function ligarMsgsNativa(op) {
         if (!(await j.__hfNativaPronta())) throw new Error("conta");
         const r = await P.preparar({ uid, escuro, base: alturaBarra(), pagina: pagina() || undefined });
         if (!r?.ok) throw new Error("tela");
-        pronta = true; uidPronto = uid; temaPronto = escuro; mudou();
+        convApp = r.conversa === true; // app com a conversa (um app mais antigo só tem a lista)
+        pronta = true; if (convApp) j.__hfConversaApp?.({ acao: "tudo", conv: String(j.__hfMsgModo?.() || "").slice(2) }); uidPronto = uid; temaPronto = escuro; mudou();
       } catch (e) { falhouEm = Date.now(); if (uidPronto !== uid) pronta = false; }
       finally { preparando = null; }
       conferir();
@@ -44,18 +46,24 @@ export function ligarMsgsNativa(op) {
     return preparando;
   }
   // O quadro está na lista, sem nada aberto por cima?
+  const modo = () => { try { const m = w()?.__hfMsgModo?.() ?? (listaLivre() ? "lista" : ""); return m.startsWith("c:") && !convApp ? "" : m; } catch { return ""; } };
   const listaLivre = () => { try { const j = w(); return !!j?.__hfMsgLivre?.(); } catch { return false; } };
   const alturaBarra = () => { try { const j = w(), b = j.document.getElementById("barraRede"); const r = b?.getBoundingClientRect(); return r?.height && innerHeight ? r.height / innerHeight : 0; } catch { return 0; } };
   function conferir() {
     if (!P) return;
-    if (!quer()) { if (pronta) { pronta = false; visivel = false; P.desligar().catch(() => {}); } return; }
+    if (!quer()) { if (pronta) { pronta = convApp = false; visivel = ""; P.desligar().catch(() => {}); } return; }
     if (arrastando) return;
     if (op.naAba()) observar();
-    const sim = pronta && op.naAba() && op.livre() && !camadaAberta() && listaLivre();
+    const sim = pronta && op.naAba() && op.livre() && !camadaAberta() ? modo() : "";
+    if (previsto) {
+      if (sim === previsto.m || Date.now() > previsto.ate) previsto = null;
+      else if (sim === "lista" || sim.startsWith("c:")) return; // a página ainda está trocando: a tela do app já está no lugar certo
+    }
     if (sim === visivel) { if (!pronta) preparar(); return; }
     visivel = sim;
-    if (sim) { mudou(); try { w().__hfMsgBarra?.(); } catch {} P.mostrar({ base: alturaBarra() }).catch(() => { visivel = false; pronta = false; }); } else P.esconder().catch(() => {});
+    if (sim) { mudou(); if (sim === "lista") try { w().__hfMsgBarra?.(); } catch {} P.mostrar({ base: sim === "lista" ? alturaBarra() : 0, conversa: sim.slice(2) && sim !== "lista" ? sim.slice(2) : "" }).catch(() => { visivel = ""; pronta = false; }); } else P.esconder().catch(() => {});
   }
+  const prever = (m) => { previsto = { m, ate: Date.now() + 5000 }; visivel = m; setTimeout(conferir, 5100); };
   // Conversa, painel ou janela abrindo/fechando dentro do quadro (ou uma janela da casca).
   const olho = new MutationObserver(() => conferir());
   olho.observe(document.body, { childList: true });
@@ -64,7 +72,7 @@ export function ligarMsgsNativa(op) {
     observado = j.document;
     new j.MutationObserver(() => conferir()).observe(j.document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["class", "hidden", "open"] });
   }
-  addEventListener("resize", () => { if (visivel) P.mostrar({ base: alturaBarra() }).catch(() => {}); });
+  addEventListener("resize", () => { if (visivel === "lista") P.mostrar({ base: alturaBarra(), conversa: "" }).catch(() => {}); });
 
   // O que só a página sabe (rascunhos, Notas, suporte, etiquetas): vai junto quando muda.
   let ultimo = "", marcado = 0;
@@ -86,17 +94,25 @@ export function ligarMsgsNativa(op) {
     if (o.acao === "arrasto") { if (vezArrasto) op.mover((Number(o.p) || 0) * innerWidth); return; }
     if (o.acao === "arrastoFim") { if (vezArrasto) op.terminar(o.vai === true, Number(o.v) || 0); vezArrasto = false; return; }
     if (o.conversa != null && !/^[A-Za-z0-9_-]{1,160}$/.test(String(o.conversa))) return;
+    if (o.acao === "naConversa") { // da conversa do app
+      if (o.c?.acao === "voltar" && o.lista) prever("lista"); // o app já mostrou a lista
+      try { w()?.__hfConversaApp?.(o.c); } catch (e) { console.warn("[Conversa do app]", e); }
+      return;
+    }
+    if (o.acao === "conversa" && convApp && o.jaAberta) prever("c:" + o.conversa);
     try { w()?.__hfDaNativa?.(o); } catch (e) { console.warn("[Mensagens do app]", e); }
     conferir();
   };
   // No deslize a tela anda junto com o quadro do Mensagens. f = posição em larguras; null = acabou.
   function lado(f) {
     if (!pronta || !window.HFNativo?.msgLado) return;
-    if (f === null) { if (arrastando) { arrastando = false; visivel = null; conferir(); } return; } // null = diz de novo à tela onde ela fica
+    if (f === null) { if (arrastando) { arrastando = false; visivel = "?"; conferir(); } return; } // null = diz de novo à tela onde ela fica
     if (!arrastando) { if (!op.livre() || !listaLivre()) return; arrastando = true; mudou(); }
     window.HFNativo.msgLado(f);
   }
   addEventListener("storage", (e) => { if (e.key === CHAVE || e.key === "hf-chat-config") setTimeout(() => { falhouEm = 0; if (quer()) preparar(); conferir(); }, 60); });
   matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => setTimeout(preparar, 60));
-  return { conferir, preparar, mudou, lado, topo: () => { if (visivel) P.topo().catch(() => {}); return visivel; }, filtrar: (f) => { if (pronta) P.filtrar({ filtro: f }).catch(() => {}); }, visivel: () => visivel };
+  return { conferir, preparar, mudou, lado, topo: () => { if (visivel === "lista") P.topo().catch(() => {}); return !!visivel; }, filtrar: (f) => { if (pronta) P.filtrar({ filtro: f }).catch(() => {}); }, visivel: () => visivel,
+    // Para a conversa (conversa-nativa.js, no quadro do Mensagens).
+    app: { cobre: () => pronta && convApp && !!visivel, conversaLigada: () => pronta && convApp, conversaAMostra: (id) => pronta && convApp && visivel === "c:" + id, conversa: (o) => { if (pronta && convApp) P.conversa({ m: o }).catch(() => {}); }, midia: (o) => P.midia(o) } };
 }

@@ -12,7 +12,7 @@
 import { guardarSaida } from "./confirmar.js?v=21";
 import { criarMini } from "./chamada-mini.js?v=4";
 import { ligarSemInternet } from "./sem-internet.js?v=9";
-import { ligarMsgsNativa } from "./msgs-nativa.js?v=1";
+import { ligarMsgsNativa } from "./msgs-nativa.js?v=2";
 import "./app-barras.js?v=1"; // app do Android: barras do celular no tema do site (14/12/2026)
 // App do Android (Play Store): tocar numa notificação abre a página dela. A casca é a janela de cima, então ouve aqui.
 ligarSemInternet(); // a rede (casca de cima) mostra "Sem internet" e "Nova versão" (16/12/2026)
@@ -396,6 +396,7 @@ const msgs = ligarMsgsNativa({
   comecar: (lado) => (atual === "mensagens" ? comecar("mensagens", lado) : false),
   mover, terminar,
 });
+S.msgApp = msgs.app;
 S.msgMudou = () => msgs.mudou();
 S.msgFiltrar = (f) => msgs.filtrar(f);
 S.msgTopo = () => msgs.topo();

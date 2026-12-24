@@ -4603,10 +4603,17 @@ chat da equipe).
   (rascunhos, Notas, suporte, etiquetas) e `__hfDaNativa`. **`MSGS_NATIVA = "teste"`** (msgs-nativa.js): só a equipe, com a chave em Configurações do Mensagens → Escrita e atalhos; `true` = todos. Só virar `true`
   com a conversa pronta. Janela nova no quadro do Mensagens que não esteja em CAMADAS (deslizar-flash.js) ficaria atrás da lista. **Mudou a lista do site, mudar a do app.** Testes: `t-msgs-nativa.mjs` e, no Android
   virtual com o emulador do Firebase, `MensagensNoAparelhoTest` (`dados-msgs.mjs` depois do seed).
-  **Próximas:** 3, parte 2) a conversa nativa (texto, foto, áudio, reações, responder, cartões); 4) aba Perfil e Configurações nativas.
-- **ONDE PARAMOS (23/12/2026, leia primeiro; substitui as notas de fim de chat de 19, 20 e 22/12):** PRs até o #379 mesclados. Deploys dos PRs
+  **Etapa 3, parte 2 (24/12/2026): a CONVERSA nativa.** A página continua o cérebro: abre a mesma conversa por baixo (lê, envia, marca lida, limites, solicitação) e `conversa-nativa.js` manda ao app só o retrato
+  do que mudou; o app desenha (`MsgConversa`, `MsgLinha`, `MsgAudio`, `MsgFoto`, `MsgGravacao`, `MsgMenu`, `MsgAvisos`) e devolve toques (`__hfConversaApp`). **Cartão novo no site não precisa de código no app:**
+  `retratar()` copia o DOM do cartão e `MsgCartao` desenha; o toque aperta o botão de verdade. Menu, pergunta e aviso do Mensagens: usar as funções de sempre (`abrirOpcoes`, `confirmarHF`, `toast`), que já vão para o app;
+  gaveta própria nova (Pix, localização, prévia...) precisa estar em CAMADAS: a tela do app sai da frente enquanto ela está aberta. A mesma chave liga lista e conversa ("Mensagens do app (em teste)"). Testes:
+  `t-conversa-nativa.mjs [claro]` (grava `saida/conversa-modelo*.json`) e, no Android virtual com esses arquivos em files/ do app, `ConversaNoAparelhoTest`. Não testado num celular.
+  **Balões no tema claro (pedido dele, 24/12/2026):** os seus em azul da marca com letra branca, igual ao escuro, no app e no site; NÃO voltar ao azul clarinho ("parecia os avisos do WhatsApp").
+  **Próxima:** 4) aba Perfil e Configurações nativas.
+- **ONDE PARAMOS (24/12/2026, leia primeiro; substitui as notas de fim de chat de 19, 20 e 22/12):** PRs até o #380 mesclados, mais o da conversa nativa. Deploys dos PRs
   #360 a #377 (regras, Storage e funções): ele disse "Deu certo" em 23/12; nada pendente de publicar.
   **1. Perguntar logo de cara:**
+  (0000) Ligou "Mensagens do app (em teste)" (Configurações do Mensagens → Escrita e atalhos)? Lista e conversa ficaram boas? Só então pôr `MSGS_NATIVA = true` (todos).
   (000) No celular (APK do #377), a foto da pessoa aparece na notificação? As mensagens chegam mais rápido? Arquivar dentro da conversa ficou certo?
   (00) Chamadas: o dono testou o #375 em 23/12 e "tudo passou". Falta ele testar o PR seguinte (botões na janelinha, arrastar para desligar, Ligar de volta direto).
   (0) PR #373 (câmera). No celular: foto e vídeo com filtro, vídeo com som, e a câmera de frente ficaram bons?

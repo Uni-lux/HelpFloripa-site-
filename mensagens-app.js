@@ -14,12 +14,13 @@ import { docRapido, docsRapido } from "./rapido.js?v=1";
 import { ligarDeslizarFlash, camadaAberta } from "./deslizar-flash.js?v=15";
 import { ligarPuxar } from "./puxar-atualizar.js?v=14";
 import { ligarQuadro, casca } from "./quadro-rede.js?v=4";
-import { nativaLigada, podeTestarNativa, ligarNativa } from "./msgs-nativa.js?v=1";
+import { nativaLigada, podeTestarNativa, ligarNativa } from "./msgs-nativa.js?v=2";
+import { ligarConversaNativa } from "./conversa-nativa.js?v=1";
 import { textoDoFlash, guardarParaAbrir } from "./flash-direto.js?v=1";
 ligarQuadro(); // dentro da rede (rede.html): os itens da barra trocam de aba sem recarregar
 ligarDeslizarFlash(); // deslizar para o lado na lista de conversas troca de aba da barra de baixo
 import { conferirEmail, emailPendente, MSG_EMAIL, midiaSegura, mostrarAvisoEmail } from "./seguranca.js?v=8";
-import { confirmarHF } from "./confirmar.js?v=21";
+import { confirmarHF as confirmarNaPagina } from "./confirmar.js?v=21";
 import { relogioDe, ufDe } from "./fuso.js?v=1";
 import { textoChamada, descreverChamada, duracaoTexto, aquecerLigacao, avisarMensagemJa } from "./chamadas.js?v=44";
 import { arquivadaPara } from "./mensagens-novas.js?v=4";
@@ -32,7 +33,7 @@ import { copiarTexto } from "./copiar.js?v=1";
 import { semPausados, lerPlano, nivelPlano } from "./planos-base.js?v=17";
 import { enviarEmSegundoPlano } from "./envio-fundo.js?v=2";
 import { comRitmo, prepararRitmo } from "./ritmo.js?v=7";
-import { criarPlayerAudio, pararAudio } from "./audio-ondas.js?v=7";
+import { criarPlayerAudio, pararAudio } from "./audio-ondas.js?v=8";
 import { avisoLocal } from "./aviso-local.js?v=1";
 import { pegarDaUrl, receberNaPagina, resumoRecebido } from "./recebido.js?v=3";
 import { ACEITA_DOCS, TIPOS_TEXTO, cartaoDoc, comoDocumento, enviarArquivo, linkDocOk, problemaDoc } from "./documentos.js?v=1";
@@ -47,7 +48,7 @@ import { iconeEl, iconeSos, iconePresente, iconeMimo } from "./icones-hf.js?v=4"
 import { MIMOS } from "./presentes-base.js?v=2";
 import { garantirConversa, semMensagem, aceitaAoEscrever, solicitacaoParaMim, decidirSolicitacao, MSG_PESSOAL, MSG_NEGOCIOS, prefMensagens, esquecerPrefMensagens } from "./conversa-acesso.js?v=6";
 import { ouvirItensEquipe, linkEquipe, seloOficial, TEXTO_EQUIPE } from "./avisos-equipe.js?v=3";
-import { escolherApagar, editarTextoHF, verEdicoesHF, janelaHF, horaCurta, noPrazo, tempoRestante, podeMexer } from "./msg-acoes.js?v=2";
+import { escolherApagar as escolherApagarNaPagina, editarTextoHF as editarNaPagina, verEdicoesHF, janelaHF, horaCurta, noPrazo, tempoRestante, podeMexer } from "./msg-acoes.js?v=2";
 import { EM_BREVE } from "./em-breve.js?v=4";
 import { limparTexto, ehTrava, arquivoPerigoso, AVISO_TRAVA, AVISO_ARQUIVO } from "./anti-trava.js?v=1";
 // ======================================================
@@ -64,6 +65,14 @@ try { config = { ...CONFIG_PADRAO, ...JSON.parse(localStorage.getItem(CHAVE_CONF
 // A Ponte saiu da lista (09/11/2026: o dono não tem autorização da imagem): quem estava com ela vai para o Pontilhado.
 if (config.fundo === "ponte") config.fundo = CONFIG_PADRAO.fundo;
 
+// Conversa desenhada pelo app do Android (conversa-nativa.js): os mesmos menus, perguntas e avisos, mostrados por ele.
+let app = null;
+const noApp = () => !!app?.noApp();
+const confirmarHF = (o) => (noApp() ? app.perguntar(o) : confirmarNaPagina(o));
+const editarTextoHF = (o) => (noApp() ? app.escrever(o) : editarNaPagina(o));
+const escolherApagar = (o) => (!noApp() ? escolherApagarNaPagina(o) : new Promise((ok) => app.menu({ titulo: "Apagar mensagem?",
+  nota: o.podeTodos ? "Para todos: fica o aviso de que você apagou, e os dois ainda abrem a mensagem por 24 horas." : o.prazoPassou ? "Já passaram 10 minutos do envio: agora só dá para apagar para você." : "Some só da sua tela.",
+  secoes: [["", [o.podeTodos && { rotulo: "Apagar para todos", icone: "lixo", perigo: true, acao: () => ok("todos") }, { rotulo: "Apagar para mim", icone: "lixo", perigo: !o.podeTodos, acao: () => ok("mim") }].filter(Boolean)]] })));
 const temaEscuroSistema = window.matchMedia ? matchMedia("(prefers-color-scheme: dark)") : null;
 function aplicarConfig() {
   const escuro = config.tema === "escuro" || (config.tema === "sistema" && !!temaEscuroSistema?.matches);
@@ -919,6 +928,7 @@ function previaLista(texto) {
 }
 
 function toast(texto, aoClicar) {
+  if (app?.cobre()) { app.aviso(texto, aoClicar); return; }
   document.querySelectorAll(".toast").forEach((t) => t.remove());
   const t = document.createElement("div");
   t.className = "toast";
@@ -2248,6 +2258,7 @@ async function abrirConversa(id, { historico = true } = {}) {
   carregarCartaoPendente(id);
   porRecebido();
   ajustarAltura();
+  app?.abriu();
   ouvirConversaAtiva();
   ouvirPresenca();
   if (porCriar.has(id)) renderizarMensagens(0); else ouvirMensagens(); // conversa que só nasce com a 1ª mensagem: nada para ler
@@ -2802,6 +2813,7 @@ function pilulaReacoes(m) {
   const unicos = [...new Set(lista.map(([, e]) => e))].slice(0, 3);
   b.append(...unicos.map((e) => { const s = document.createElement("span"); s.className = "mr-e"; s.textContent = e; return s; }));
   if (lista.length > 1) { const n = document.createElement("span"); n.className = "mr-n"; n.textContent = String(lista.length); b.appendChild(n); }
+  b._ver = () => app.menu({ titulo: "Reações", secoes: [["", lista.map(([u, em]) => ({ rotulo: `${em}  ${u === eu.uid ? "Você" : (ativa?.nome || "Contato")}`, sub: u === eu.uid ? "Toque para tirar" : "", acao: () => { if (u === eu.uid) reagirMensagem(m, em); } }))]] });
   b.setAttribute("aria-label", "Reações: " + lista.map(([u, e]) => `${u === eu.uid ? "você" : (ativa?.nome || "contato")} ${e}`).join(", "));
   b.addEventListener("click", (e) => {
     e.stopPropagation();
@@ -3277,6 +3289,7 @@ function ligarDeslizarResponder(bolha, msgAtual) {
 }
 
 async function irParaMensagem(id) {
+  if (noApp()) app.rolar(id);
   const achar = () => id && document.querySelector(`.linha-msg[data-id="${CSS.escape(id)}"]`);
   let linha = achar();
   // Mensagem antiga que ainda não foi carregada (antes dizia que ela "não está mais disponível").
@@ -3287,10 +3300,12 @@ async function irParaMensagem(id) {
     catch (e) { console.warn(e); if (ativa?.id === conv) toast("Não deu para buscar a mensagem agora. Confira a internet e tente de novo."); return; }
     if (ativa?.id !== conv) return;
     document.querySelectorAll(".toast").forEach((t) => t.remove());
+    if (noApp()) app.aviso("");
     linha = achar();
   }
   if (!linha) { toast("Essa mensagem não está mais disponível."); return; }
   linha.scrollIntoView({ behavior: "smooth", block: "center" });
+  if (noApp()) app.rolar(id);
   const b = linha.querySelector(".bolha");
   b.classList.remove("destaque");
   void b.offsetWidth;
@@ -3346,6 +3361,7 @@ function abrirMenuMensagem(m, x, y) {
     const ops = [];
     if (noPrazo(m.apagada.em)) ops.push({ rotulo: "Ver mensagem apagada", icone: "olho", acao: () => verApagada(m) });
     ops.push({ rotulo: "Apagar para mim", icone: "lixo", perigo: true, acao: () => perguntarApagar(m) });
+    if (noApp()) return app.menu({ secoes: [["", ops]] });
     return montarMenu(menu, ops, x, y);
   }
   // Reações rápidas em cima do menu (a sua fica marcada; tocar de novo tira).
@@ -3366,13 +3382,14 @@ function abrirMenuMensagem(m, x, y) {
     !m.pendente && { rotulo: fixadaAqui ? "Desafixar" : "Fixar no topo", icone: "pin", acao: () => fixarMensagem(fixadaAqui ? null : m) },
   ].filter(Boolean);
   if (m.texto) opcoes.push({ rotulo: "Copiar texto", icone: "copiar", acao: () => copiar(m.texto) });
-  if (m.tipoArquivo === "imagem" && urlSegura(m.arquivoUrl)) opcoes.push({ rotulo: "Ver foto", icone: "imagem", acao: () => abrirVisualizador(m.arquivoUrl, !minha) });
+  if (m.tipoArquivo === "imagem" && urlSegura(m.arquivoUrl)) opcoes.push({ rotulo: "Ver foto", icone: "imagem", acao: () => (noApp() ? app.foto(m.id) : abrirVisualizador(m.arquivoUrl, !minha)) });
   if (m.tipoArquivo === "arquivo" && linkDocOk(m.arquivoUrl)) opcoes.push({ rotulo: "Baixar arquivo", icone: "baixar", acao: () => document.querySelector(`.linha-msg[data-id="${CSS.escape(m.id)}"] .hf-doc`)?._baixar() });
   if (!m.pendente && podeGuardar(m)) opcoes.push({ rotulo: "Guardar nas Notas", icone: "nota", acao: () => guardarNasNotas(m) });
   if (minha && !m.pendente && podeEditar(m) && podeMexer(m.criadoEm)) opcoes.push({ rotulo: "Editar", icone: "lapis", acao: () => editarMensagem(m) });
   if (m.editadaEm && Array.isArray(m.edicoes) && m.edicoes.length) opcoes.push({ rotulo: "Ver original", icone: "relogio", acao: () => verEdicoesHF({ atual: m.texto || "", editadaEm: m.editadaEm, edicoes: m.edicoes }) });
   if (!m.pendente) opcoes.push({ rotulo: "Apagar", icone: "lixo", perigo: true, acao: () => perguntarApagar(m) });
   if (!minha) opcoes.push({ rotulo: "Denunciar", icone: "alerta", perigo: true, acao: () => denunciarMensagem(m) });
+  if (noApp()) return app.menu({ reacoes: m.pendente ? [] : REACOES_MSG.map((e) => ({ e, eu: m.reacoes?.[eu.uid] === e ? 1 : 0 })), reagir: (e) => reagirMensagem(m, e), secoes: [["", opcoes]] });
   montarMenu(menu, opcoes, x, y);
 }
 function montarMenu(menu, opcoes, x, y) {
@@ -3613,6 +3630,7 @@ function linhaOpcao(op, fechar, classe = "") {
   return b;
 }
 function abrirOpcoes(titulo, ops, nota = "") {
+  if (noApp()) return app.menu({ titulo, nota, secoes: [["", ops]] });
   const { corpo, fechar } = abrirGaveta(titulo);
   const l = elm("div", "op-lista"); l.append(...ops.map((o) => linhaOpcao(o, fechar))); corpo.appendChild(l);
   if (nota) corpo.appendChild(elm("p", "px-aviso", nota));
@@ -3858,6 +3876,7 @@ function opcoesConversa() {
 function abrirMenuConversa() {
   if (!ativa) return;
   const { atalhos, grupos } = opcoesConversa();
+  if (noApp()) return app.menu({ titulo: ativa.nome || "Conversa", atalhos, secoes: grupos });
   if (innerWidth <= 820) {
     fecharPainelEmoji(); // o painel de emojis ficava aberto por baixo
     const { corpo, fechar } = abrirGaveta(ativa.nome || "Conversa");
@@ -4064,6 +4083,7 @@ function limparApagadasVencidas(conv) {
 // ======================================================
 function responder(m) {
   respondendo = m;
+  if (noApp()) app.focar();
   $("respostaQuem").textContent = m.remetenteId === eu.uid ? "Você" : (ativa?.nome || "Contato");
   $("respostaTexto").textContent = resumoMensagem(m);
   $("barraResposta").hidden = false;
@@ -4102,10 +4122,14 @@ async function abrirAnexar() {
   if (!ativa) return;
   fecharPainelEmoji();
   const conv = ativa.id;
-  const { corpo, fechar } = abrirGaveta("Anexar");
+  // No app do Android a gaveta é desenhada por ele (e a galeria, a câmera e os arquivos são os do app).
+  const doApp = noApp(), secs = [["Enviar", []], ["Pagar e pedir", []], ["Negócios", []], ["", []]];
+  let menuApp = null, vezSec = 0;
+  const { corpo, fechar } = doApp ? { corpo: { appendChild() {}, isConnected: true }, fechar() {} } : abrirGaveta("Anexar");
   const nome1 = String(ativa.nome || "").split(" ")[0];
   const secao = (titulo, cls) => { const s = elm("div", "pv-sec"), g = elm("div", cls); s.append(elm("h4", null, titulo), g); corpo.appendChild(s); return [s, g]; };
   const op = (grade, icone, rot, cor, fn, dica) => {
+    if (doApp) { secs[vezSec][1].push({ rotulo: rot, icone, acao: fn }); return; }
     const b = elm("button", "ax-op"); b.type = "button"; b.style.setProperty("--ax", cor);
     if (dica) { b.title = dica; b.setAttribute("aria-label", `${rot}: ${dica}`); }
     const ic = elm("span", "ax-ic"); ic.appendChild(usar(icone, "i"));
@@ -4114,24 +4138,25 @@ async function abrirAnexar() {
     grade.appendChild(b);
   };
   const [, enviar] = secao("Enviar", "ax-grade");
-  op(enviar, "imagem", "Galeria", "#8b5cf6", () => $("inputArquivo").click(), storageFns ? "fotos e vídeos" : "fotos");
-  op(enviar, "camera", "Câmera", "#ec4899", () => $("inputCamera").click(), $("inputCamera").accept.includes("video") ? "foto ou vídeo" : "tirar foto");
-  op(enviar, "nota", "Arquivo", "#0b8fd6", escolherDocumento, TIPOS_TEXTO);
+  op(enviar, "imagem", "Galeria", "#8b5cf6", doApp ? () => midiaDoApp("galeria") : () => $("inputArquivo").click(), storageFns ? "fotos e vídeos" : "fotos");
+  op(enviar, "camera", "Câmera", "#ec4899", doApp ? () => midiaDoApp("camera") : () => $("inputCamera").click(), $("inputCamera").accept.includes("video") ? "foto ou vídeo" : "tirar foto");
+  op(enviar, "nota", "Arquivo", "#0b8fd6", doApp ? () => midiaDoApp("arquivo") : escolherDocumento, TIPOS_TEXTO);
   op(enviar, "local", "Localização", "#22c55e", abrirEnviarLocalizacao, "atual ou em tempo real");
   op(enviar, "casa", "Endereço", "#f59e0b", usarMeuEndereco, "o seu, salvo");
   // Entregas e corridas (entregas.html): enviar algo para esta pessoa (ela acompanha e recebe o PIN) ou pedir um carro.
   const outro = ativa.equipe ? "" : ativa.outroId || "";
-  const [, pagar] = secao("Pagar e pedir", "ax-grade");
+  const [, pagar] = secao("Pagar e pedir", "ax-grade"); vezSec = 1;
   op(pagar, "pix", "Pix", "#32bcad", abrirCartaoPix, "cobrar ou receber");
   if (outro) op(pagar, "presente", "Presente", "#e5487f", () => irParaTopo(`presentes.html?para=${encodeURIComponent(outro)}`), `para ${nome1 || "a pessoa"}`);
   if (!EM_BREVE.corridas) op(pagar, "pacote", "Entrega", "#f5b301", () => irParaTopo(`entregas.html?modo=entrega${outro ? `&para=${encodeURIComponent(outro)}&conversa=${encodeURIComponent(conv)}` : ""}`), outro ? `enviar para ${nome1 || "a pessoa"}` : "enviar algo");
   if (!EM_BREVE.corridas) op(pagar, "carro", "Corrida", "#00adee", () => irParaTopo("entregas.html?modo=corrida"), "pedir um carro");
   // Negócios: os da pessoa (para pedir sem sair daqui) e os meus (para mandar o cartão). Só aparece se um dos dois tem.
   const [sec, linhas] = secao("Negócios", "op-lista"); sec.hidden = true;
-  const linha = (o, antes) => { const l = linhaOpcao(o, fechar, "ax-op"); if (antes) linhas.prepend(l); else linhas.appendChild(l); sec.hidden = false; };
+  const linha = (o, antes) => { if (doApp) { if (antes) secs[2][1].unshift(o); else secs[2][1].push(o); menuApp?.acrescentar(); return; } const l = linhaOpcao(o, fechar, "ax-op"); if (antes) linhas.prepend(l); else linhas.appendChild(l); sec.hidden = false; };
   const ajuda = elm("div", "op-lista");
   ajuda.appendChild(linhaOpcao({ rotulo: "Help", sub: "Pedir ajuda numa emergência", icone: "alerta", cor: "#e5484d", acao: () => irParaTopo("alertas.html?sos=novo") }, fechar, "ax-op"));
   corpo.appendChild(ajuda);
+  if (doApp) { secs[3][1].push({ rotulo: "Help", sub: "Pedir ajuda numa emergência", icone: "alerta", cor: "#e5484d", acao: () => irParaTopo("alertas.html?sos=novo") }); menuApp = app.menu({ titulo: "Anexar", grade: 2, secoes: secs }); }
   // A pessoa é entregador/motorista no Help Floripa: chamar direto.
   if (outro && !EM_BREVE.corridas) fb.getDoc(fb.doc(fb.db, "entregadores", outro)).then((d) => {
     if (!d.exists() || d.data().status !== "ativo" || !corpo.isConnected) return;
@@ -4846,6 +4871,19 @@ function semArquivos(conv = ativa) {
   const p = conv?.dados?.pedido;
   return !!conv && (porCriar.has(conv.id) || (!!p && p.status !== "aceito"));
 }
+// Galeria, câmera e arquivos escolhidos nas telas do app: chegam por recebido.js e entram em cima do campo, como sempre.
+async function midiaDoApp(tipo) {
+  const conv = ativa?.id; if (!conv) return;
+  if (tipo === "arquivo" && semArquivos()) { toast(AVISO_SEM_ARQUIVOS); return; }
+  try {
+    const id = await app.midia({ tipo, video: !!storageFns });
+    if (!id) return;
+    const r = await receberNaPagina(id, toast); if (!r) return;
+    const prontos = []; let soma = 0;
+    for (const a of r.arquivos) { const x = await conferirAnexo(a, soma); if (x) { prontos.push(x); soma += a.size; } }
+    if (prontos.length && ativa?.id === conv) porAnexo(prontos);
+  } catch (e) { console.warn(e); toast("Não deu para abrir agora. Tente de novo."); }
+}
 const AVISO_SEM_ARQUIVOS = "Você poderá enviar arquivos quando a pessoa aceitar a sua solicitação de mensagem.";
 $("inputDocumento").accept = ACEITA_DOCS;
 function escolherDocumento() { if (semArquivos()) { toast(AVISO_SEM_ARQUIVOS); return; } $("inputDocumento").click(); }
@@ -5384,6 +5422,7 @@ function pintarGravacao() {
   $("gravacaoDica").hidden = m !== "segurando";
   $("btnEnviar").classList.toggle("gravando", m === "segurando");
   atualizarBotaoEnviar();
+  app?.gravacao();
 }
 
 function amostrar() {
@@ -5648,6 +5687,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden && gra
 // ======================================================
 let achados = [], achadoAtual = -1;
 function abrirBuscaChat() {
+  if (noApp()) { app.buscar(); return; }
   $("buscaChat").hidden = false;
   $("buscaChatInput").focus();
 }
@@ -6894,6 +6934,12 @@ addEventListener("storage", (e) => { if (e.key === `hf-notas-${eu?.uid}`) { avis
 function avisarNativa() { try { casca()?.msgMudou?.(); } catch {} }
 // A lista está à mostra, sem conversa, painel nem janela por cima? Só aí a do app aparece.
 window.__hfMsgLivre = () => !!eu && !ativa && !recebido && !document.querySelector(".painel.aberto") && !minhasNotasAbertas() && !camadaAberta() && $("menuMsg").hidden;
+// Lista, conversa ou nada: o que o app do Android desenha agora ("" = algo desta página está por cima: gaveta, painel, foto).
+window.__hfMsgModo = () => {
+  if (window.__hfMsgLivre()) return "lista";
+  const livre = !!eu && !!ativa && !$("chatPane").hidden && !document.querySelector(".painel.aberto") && !minhasNotasAbertas() && !camadaAberta() && $("menuMsg").hidden && $("buscaChat").hidden && $("visualizador").hidden && painelE.hidden;
+  return livre ? "c:" + ativa.id : "";
+};
 window.__hfMsgBarra = () => window.__hfMostrarTopoLista?.(true);
 // O que só esta página sabe, para a lista do app mostrar igual.
 window.__hfEstadoNativa = () => {
@@ -6919,6 +6965,39 @@ window.__hfDaNativa = (o) => {
   else if (o.acao === "notas") abrirMinhasNotas();
   else if (o.acao === "tirarNotas") { config.atalhoNotas = false; salvarConfig(); renderizarLista(); }
 };
+// Conversa do app: o que ela precisa daqui (conversa-nativa.js).
+app = ligarConversaNativa({
+  $, casca, eu: () => eu, ativa: () => ativa, mensagens: () => mensagens, meuPerfil: () => meuPerfil, temMais: () => temMaisMsgs, enterEnvia: () => config.enterEnvia,
+  hora: (m) => hora(paraData(m.criadoEm) || new Date()), dia: (m) => rotuloDia(paraData(m.criadoEm) || new Date()), statusCheck, reacoesDe, ehFigurinha, urlSegura, soEmojis, limparTexto,
+  protege: outroProtege, marca: () => { const n = meuPerfil.nickname ? "@" + meuPerfil.nickname : meuPerfil.nome || ""; const d = new Date(); return `${n} · ${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`; },
+  enviar: () => { ultimoEnviado = null; ajustarAltura(); if ($("texto").value.trim() || anexo || cartaoPendente) enviar(); },
+  responder, reagir: reagirMensagem, verReacoes: (m) => pilulaReacoes(m)?._ver(), menuMensagem: (m) => abrirMenuMensagem(m, 0, 0), figurinha: (m) => abrirFigurinhaRecebida(urlSegura(m.arquivoUrl), m.remetenteId === eu.uid),
+  verEdicoes: (m) => verEdicoesHF({ atual: m.texto || "", editadaEm: m.editadaEm, edicoes: m.edicoes }), ouviu: (m) => { if (m.remetenteId !== eu.uid) marcarOuvido(m.id); },
+  irPara: irParaMensagem, anteriores: carregarAnteriores, perfil: verPerfil, previa: abrirPreviaPerfil, opcoes: abrirMenuConversa, anexar: abrirAnexar, ligar: fazerLigacao,
+  atendimento: abrirGavetaAtendimento, desafixar: () => fixarMensagem(null), fixada: () => { const id = ativa?.dados?.mensagemFixada?.id; if (id) irParaMensagem(id); },
+  link: (u) => { try { const x = new URL(u); if (x.origin === location.origin) irPara(x.href); } catch {} },
+  voltar: () => $("btnFecharConversa").click(),
+  figurinhas: async () => { const [minhas, pacote] = await Promise.all([minhasFigurinhas(eu.uid), pacoteHelp()]); return { minhas: minhas.filter((x) => !x.pacote), favoritas: minhas.filter((x) => x.fav), recentes: minhas.filter((x) => x.usadoEm).sort((a, b) => b.usadoEm - a.usadoEm).slice(0, 15), pacote }; },
+  mandarFig: (it) => enviarFigurinha(it.url, !it.id || it.pacote), criarFig: () => { abrirPainelEmoji("figurinhas"); abrirMenuCriar(); },
+  menuFig: async (it) => { const g = it.id ? it : await usarFigurinhaSemUso(it.url); return app.menu({ titulo: it.texto || "Figurinha", secoes: [["", [
+    { rotulo: "Enviar", icone: "enviar", acao: () => enviarFigurinha(it.url, !it.id || it.pacote) },
+    { rotulo: g?.fav ? "Tirar das favoritas" : "Adicionar às favoritas", icone: "estrela-c", acao: async () => { const x = g || await guardarFigurinha(eu.uid, it.url, { pacote: true }); await atualizarFigurinha(x.id, { fav: !x.fav }); toast(x.fav ? "Tirada das favoritas" : "Adicionada às favoritas"); } },
+    { rotulo: "Editar (salva uma nova)", icone: "lapis", acao: () => editarFigurinha(it.url) },
+    it.id && !it.pacote && { rotulo: "Remover das suas figurinhas", icone: "lixo", perigo: true, acao: async () => { await apagarFigurinha(it.id); toast("Figurinha removida"); } }
+  ].filter(Boolean)]] }); },
+  grav: () => ({ modo: grav.modo || (grav.pedindo && grav.toque?.mostrar ? "segurando" : ""), tempo: relogio(grav.modo === "pausado" && grav.previa && !grav.previa.paused ? grav.previa.currentTime * 1000 : tempoGravado()), niveis: grav.niveis, ouvindo: !!grav.previa && !grav.previa.paused }),
+  // Os mesmos passos dos botões daqui; o dedo é acompanhado pelo app.
+  gravar: (v) => {
+    if (v === "segurar") { if (grav.modo || grav.pedindo || !podeGravar()) return; const t = grav.toque = { id: "app", x: 0, y: 0, em: Date.now() }; iniciarGravacao("segurando"); setTimeout(() => { if (grav.toque === t && grav.pedindo) { t.mostrar = true; pintarGravacao(); } }, 160); return; }
+    if (v === "soltar") { grav.toque = null; if (grav.pedindo) pintarGravacao(); if (grav.modo === "segurando") pararGravacao(true); return; }
+    if (v === "soltou") { grav.toque = null; if (grav.pedindo) pintarGravacao(); if (grav.modo === "segurando") { grav.modo = "travado"; pintarGravacao(); } return; } // toque curto: segue gravando, travado
+    if (v === "travar") { grav.toque = null; if (grav.modo === "segurando") { grav.modo = "travado"; vibrar(20); pintarGravacao(); } return; }
+    if (v === "cancelar") { grav.toque = null; if (grav.pedindo) { grav.cancelou = true; pintarGravacao(); } else pararGravacao(false); return; }
+    if (v === "voltar") { document.querySelector(".composer").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); return; }
+    if (v === "pausa") pausarOuContinuar(); else if (v === "ouvir") ouvirPrevia(); else if (v === "enviar") pararGravacao(true);
+  }
+});
+{ const cp = $("texto"), foco = cp.focus; cp.focus = (o) => { if (!noApp()) foco.call(cp, o); }; } // com a tela do app por cima, quem tem o teclado é ela
 addEventListener("hf:aba-de-novo", () => { try { casca()?.msgTopo?.(); } catch {} });
 $("cfgNativa").addEventListener("change", (e) => {
   ligarNativa(e.target.checked); try { casca()?.msgConferir?.(); } catch {}
