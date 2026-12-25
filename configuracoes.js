@@ -12,7 +12,7 @@ import {
   fb, authFns, eu, refUsuario, dados, perfis, meusBloqueios, restritos, obterPerfil, linhaPessoa,
   desbloquear, alternarRestricao, marcarPresenca, iniciarRede, montarBarraRede, pintarBarraRede, ouvirAvisos, salvarPrivacidadeConta, confirmarHF, abrirOpcoes, pilha
 } from "./rede.js?v=247";
-import { MOTIVOS_DESATIVAR, desativarConta, pedirExclusao, reautenticar, provedor } from "./conta.js?v=24";
+import { MOTIVOS_DESATIVAR, desativarConta, pedirExclusao, reautenticar, provedor } from "./conta.js?v=25";
 import { ligarEditarPerfil, abrirEditar } from "./editar-perfil.js?v=9";
 import { camposEndereco, textoCidade } from "./endereco.js?v=1";
 import { salvarPerfil, emailDaConta } from "./funcoes.js?v=9";

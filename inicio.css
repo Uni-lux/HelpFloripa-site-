@@ -299,3 +299,9 @@ body[data-classe="inicio"] { --classe: #00adee; --classe-2: #7de3ff; --classe-in
 /* Anel da foto pela cor do plano (borda do cartão: planos-base.js) */
 .mini.hf-pl-gratis .av { box-shadow: 0 0 0 2px #00adee; }
 .mini.hf-pl-plus .av, .mini.hf-pl-pro .av, .mini.hf-pl-premium .av { box-shadow: 0 0 0 2.5px var(--hf-pl); }
+
+/* ---------- compacto no celular, no estilo do app (25/12/2026) ---------- */
+#trilhoComunidade { grid-auto-columns: 176px; }
+.banner-pontos button { position: relative; }
+.banner-pontos button::after { content: ""; position: absolute; inset: -12px -3px; }
+@media (max-width: 520px) { .selos { gap: 8px; } }

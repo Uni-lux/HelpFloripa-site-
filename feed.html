@@ -17,7 +17,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
   <!-- Só mostra a página depois de confirmar o login (auth-guard.js; sem conta vai para o login) -->
   <style>html.hf-auth-checking { visibility: hidden; }</style>
-  <script>document.documentElement.classList.add("hf-auth-checking");</script>
+  <script>document.documentElement.classList.add("hf-auth-checking", "hf-base-rede");</script>
   <meta name="description" content="O diário do Help Floripa: trabalhos, novidades e dicas de quem você segue, de todo o Brasil." />
   <meta name="theme-color" content="#000000" />
   <link rel="manifest" href="manifest.webmanifest" />
@@ -39,10 +39,10 @@
       document.documentElement.dataset.theme = escuro ? "dark" : "light";
     })();
   </script>
-  <link rel="stylesheet" href="rede.css?v=141" />
+  <link rel="stylesheet" href="rede.css?v=142" />
   <script type="module" src="firebase.js"></script>
   <script type="module" src="auth-guard.js"></script>
-  <script type="module" src="feed.js?v=300"></script>
+  <script type="module" src="feed.js?v=301"></script>
 </head>
 <body>
   <header class="topo">

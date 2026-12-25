@@ -199,6 +199,6 @@ export async function reautenticar(authFns, usuario, opcoes) {
     await authFns.reauthenticateWithCredential(usuario, authFns.EmailAuthProvider.credential(usuario.email, senha));
     return true;
   }
-  if (p === "google.com") { await authFns.reauthenticateWithPopup(usuario, new authFns.GoogleAuthProvider()); return true; }
+  if (p === "google.com") { await authFns.reauthenticateWithPopup(usuario, new authFns.GoogleAuthProvider(), authFns.browserPopupRedirectResolver); return true; }
   return true;
 }

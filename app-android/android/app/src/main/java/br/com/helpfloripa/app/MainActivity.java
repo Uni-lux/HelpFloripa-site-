@@ -82,11 +82,13 @@ public class MainActivity extends BridgeActivity {
         // Abertura do sistema só com o fundo preto/branco (styles.xml); depois entra a nossa (Abertura.java).
         SplashScreen abertSistema = SplashScreen.installSplashScreen(this);
         // Abertura animada só para quem NÃO está entrado (vai para o login/cadastro) e nunca ao vir de uma notificação
-        // ou ligação (20/12/2026, pedido do dono). Entrado: fica só o fundo do sistema até a página aparecer (máx. 2,5 s).
+        // ou ligação (20/12/2026, pedido do dono). Entrado: a marca parada até a página APARECER (25/12/2026: antes era só o
+        // fundo, e a tela ficava preta enquanto a página conferia a conta). Ligação chegando: só o fundo, sem nada na frente.
         final boolean semAnimacao = getSharedPreferences(PREFS_SESSAO, MODE_PRIVATE).getBoolean("logado", false)
             || (getIntent() != null && (getIntent().hasExtra(EXTRA_URL) || getIntent().hasExtra(EXTRA_CHAMADA)));
         final long t0 = android.os.SystemClock.uptimeMillis();
-        if (semAnimacao) abertSistema.setKeepOnScreenCondition(() -> !carregou && android.os.SystemClock.uptimeMillis() - t0 < 2500);
+        final boolean ligacao = getIntent() != null && getIntent().hasExtra(EXTRA_CHAMADA);
+        if (ligacao) abertSistema.setKeepOnScreenCondition(() -> !carregou && android.os.SystemClock.uptimeMillis() - t0 < 2500);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         recuarDasBarras();
@@ -95,7 +97,11 @@ public class MainActivity extends BridgeActivity {
         ligarErros();
         ligarTelaCheia();
         // Abertura animada: só na 1ª vez (não ao girar a tela nem quando o app volta do fundo).
-        if (savedInstanceState == null && !semAnimacao) abertura = Abertura.mostrar(this, BarrasPlugin.fundo(getWindow()));
+        if (savedInstanceState == null && !ligacao) {
+            abertura = Abertura.mostrar(this, BarrasPlugin.fundo(getWindow()), semAnimacao);
+            if (semAnimacao) esperarPagina(0);
+        }
+        Abertura.prepararSistema(this, getSharedPreferences(PREFS_SESSAO, MODE_PRIVATE).getBoolean("logado", false));
         // Reserva: window.HFNativo (o Android só entrega numa página carregada depois; o plugin acima vale desde a 1ª).
         getBridge().getWebView().addJavascriptInterface(new PonteHelpFloripa(), "HFNativo");
         Notificador.criarCanais(this);
@@ -303,11 +309,31 @@ public class MainActivity extends BridgeActivity {
      *   tratar, o app inteiro FECHAVA; agora o app reabre a tela no mesmo lugar.
      */
     private Abertura abertura;
+    /**
+     * Marca parada (já entrado): sai quando a página está À VISTA, e não só carregada. As páginas começam escondidas até a
+     * conta ser confirmada (auth-guard.js, html.hf-auth-checking) e a rede mostra "Carregando..." até a 1ª aba.
+     */
+    private static final String A_VISTA = "(function(){try{return location.href.indexOf('http')===0&&!!document.body&&document.body.childElementCount>0"
+        + "&&!document.documentElement.classList.contains('hf-auth-checking')&&!document.getElementById('carregandoRede')}catch(e){return true}})()";
+    private void esperarPagina(int vez) {
+        final Abertura a = abertura;
+        if (a == null || vez > 80 || isFinishing() || isDestroyed()) return; // depois de 8 s ela sai sozinha
+        getWindow().getDecorView().postDelayed(() -> {
+            if (abertura != a) return;
+            WebView w = getBridge() == null ? null : getBridge().getWebView();
+            if (w == null) return;
+            w.evaluateJavascript(A_VISTA, (r) -> {
+                if (!"true".equals(r)) { esperarPagina(vez + 1); return; }
+                abertura = null;
+                getWindow().getDecorView().postDelayed(a::pronto, 60);
+            });
+        }, 100);
+    }
 
     /** Site carregado (ou a tela sem internet): a abertura pode sair. */
     private void siteCarregou() {
         carregou = true;
-        if (abertura == null) return;
+        if (abertura == null || abertura.parada()) return; // a parada espera a página aparecer (esperarPagina)
         Abertura a = abertura;
         abertura = null;
         // Um instante para a página pintar o 1º quadro antes de a abertura sumir.

@@ -14,13 +14,16 @@ import { docComValidade, docsComValidade, docsPorIds, buscarDeNovo } from "./lei
 import { ligarPuxar } from "./puxar-atualizar.js?v=14";
 import { fundoSuave } from "./fotos-suaves.js?v=1";
 import { prepararAoTocar, escolherVitrine } from "./deslizar-flash.js?v=15";
+import { ligarTopoQueSome } from "./barra-rede.js?v=22"; // topo e barra de baixo acompanham o dedo, como na rede
+import { ligarQuadro } from "./quadro-rede.js?v=4"; // a barra leva direto para a rede (rede.html)
+ligarTopoQueSome(); ligarQuadro();
 // Dedo parado numa classe ou num cartão: a vitrine começa a carregar por trás (quando o toque termina, ela já está pronta).
 prepararAoTocar(escolherVitrine);
 import { ordenarJusto, relevancia, dadosNegocio } from "./relevancia.js?v=5";
 import { lerPlano, nivelPlano, seloPlano, semPausados, mostraSelo, corDoPlano, planosDosDonos } from "./planos-base.js?v=17";
 import { minhaPosicao, comDistancia, textoDistancia, pedirLocalizacao, rotuloPosicao, esquecerPosicao, posicaoGuardada } from "./perto.js?v=3";
 import { lerLocal, salvarLocal, rotuloLocal, noLocal, escolherLocal, atualizarPeloGps, aoMudarLocal } from "./local-escolhido.js?v=3";
-import { CATEGORIAS, FINALIDADE, NOMES_TIPO, PAGINA_TIPO, moeda, nomeCategoria, nomeCat } from "./vitrine.js?v=150";
+import { CATEGORIAS, FINALIDADE, NOMES_TIPO, PAGINA_TIPO, moeda, nomeCategoria, nomeCat } from "./vitrine.js?v=151";
 import { lerComunidade, cartaoComunidade, filtrosComunidade } from "./comunidade-cartao.js?v=4";
 import { lerPorLocal, quandoVisivel } from "./por-local.js?v=2";
 import { NOME_UF } from "./endereco.js?v=1";
@@ -346,7 +349,7 @@ async function secaoSaude(fs, db, u) {
   const { loc, rotulo } = await localSecoes(fs, db, u);
   const { lista, nivel } = await lerPorLocal({ ...fs, db }, docsComValidade, { colecao: "negocios", filtros: [["tipo", "saude"]], chave: "saude", loc, limite: 24, minimo: 8, noAr: (n) => n.nome && n.oculto !== true && !oculto(n) });
   const final = await semPausados({ ...fs, db }, lista);
-  if (loc.uf) $("t-secSaude").textContent = `Saúde ${tituloNivel(nivel, rotulo, loc.uf)}`;
+  $("t-secSaude").textContent = `Saúde ${tituloNivel(nivel, rotulo, loc.uf)}`;
   const resumos = await lerResumos({ ...fs, db }, final.slice(0, 24).map((n) => "neg_" + n.id));
   // Ordem justa (mesma regra das vitrines): 1 espaço pago a cada 5, o 1º de um Premium quando houver.
   const planos = await planosDosDonos({ ...fs, db }, final.map((n) => n.donoId), docsPorIds);
@@ -373,7 +376,7 @@ async function montarPerto(fs, db, u, negocios, imoveis, nota) {
     bt.hidden = pos?.origem === "gps";
     if (!pos) { sub.textContent = "Ative a localização para ver quem atende perto de você."; preencher("trilhoPerto", []); bt.hidden = false; return; }
     const nome = await rotuloPosicao(pos);
-    sub.textContent = pos.origem === "gps" ? `Do mais perto ao mais longe de onde você está${nome ? ` · ${nome}` : ""}` : `${pos.escolhida ? "Pela cidade escolhida" : "Pela cidade do seu perfil"}${nome ? ` · ${nome}` : ""}. Use a localização para ver mais exato.`;
+    sub.textContent = pos.origem === "gps" ? `Do mais perto ao mais longe de onde você está${nome ? ` · ${nome}` : ""}` : `${pos.escolhida ? "Pela cidade escolhida" : "Pela cidade do seu perfil"}${nome ? ` · ${nome}` : ""}`;
     const itens = await comDistancia([...negocios.filter((n) => n.tipo !== "imoveis"), ...imoveis.map((a) => ({ ...a, tipo: "imoveis", _anuncio: true }))], pos);
     // Planos: o "mais perto no Perto de você" que o Pro e o Premium prometem (e um pouco para o Plus), com o selo.
     const comKm = itens.filter((x) => Number.isFinite(x._km));
@@ -382,9 +385,10 @@ async function montarPerto(fs, db, u, negocios, imoveis, nota) {
     // Plus conta 10% mais perto (o mesmo bônus das vitrines), Pro 40% e Premium 50% (o maior destaque no Perto de você).
     const peso = (x) => (x._nivel >= 3 ? 0.5 : x._nivel === 2 ? 0.6 : x._nivel === 1 ? 0.9 : 1);
     const perto = comKm.sort((a, b) => (a._km + 0.5) * peso(a) - (b._km + 0.5) * peso(b)); // +0,5 km: na mesma cidade (0 km) o plano também conta
+    // "Perto" é até 60 km (100 km quando há poucos): mais longe que isso não é perto de ninguém.
     const raio = perto.filter((x) => x._km <= 60);
-    const lista = (raio.length >= 4 ? raio : perto).slice(0, 24);
-    if (!lista.length) { sub.textContent = "Ainda não tem ninguém cadastrado perto de você."; }
+    const lista = (raio.length >= 4 ? raio : perto.filter((x) => x._km <= 100)).slice(0, 24);
+    if (!lista.length) sub.textContent = `Ainda não tem ninguém a menos de 100 km${nome ? ` de ${nome}` : " de você"}.`;
     filtroTipos("secPerto", lista, (l) => preencher("trilhoPerto", l.slice(0, 16).map((x) => seloDistancia(x._anuncio ? cartaoImovel(x) : cartaoNegocio(x, nota(x)), x))));
   };
   // Puxar para atualizar chama esta função de novo: o botão é ligado uma vez só (com a posição/desenho mais recentes).
@@ -464,9 +468,9 @@ async function carregar(fs, db, u) {
       $("t-secNovos").textContent = temNovo ? `Chegaram agora em ${nomeLocal}` : "Chegaram agora no Brasil";
     }
     cidadesEmDestaque(lista);
-    // "Mais bem avaliados" sempre aparece: sem notas ainda, mostra todos e convida a avaliar.
-    if (!comNota.length) $("secTop").querySelector(".secao-cab p").textContent = "Ainda sem notas por aqui. Depois do atendimento, avalie quem te atendeu.";
-    filtroTipos("secTop", localPrimeiro(comNota.length ? comNota : lista).slice(0, 40), (l) => revezar("trilhoTop", l, { criar: (n) => cartaoNegocio(n, nota(n)), peso: pesoRel(), tempo: tempoNota, ordem: justoLocal(l), nivel: nivelN }));
+    // "Mais bem avaliados" só com nota de verdade: sem nenhuma, a seção não aparece (repetia os "Chegaram agora").
+    $("secTop").hidden = !comNota.length;
+    if (comNota.length) filtroTipos("secTop", localPrimeiro(comNota).slice(0, 40), (l) => revezar("trilhoTop", l, { criar: (n) => cartaoNegocio(n, nota(n)), peso: pesoRel(), tempo: tempoNota, ordem: justoLocal(l), nivel: nivelN }));
     const agora = Date.now(), DIA = 86400000;
     const novos = localPrimeiro([...lista].filter((n) => n.tipo !== "imoveis").sort((a, b) => ms(b.atualizadoEm) - ms(a.atualizadoEm))).slice(0, 30);
     // Mais novos pesam mais (fator da relevância); a nota e o plano também contam, como nas vitrines.

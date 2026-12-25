@@ -24,6 +24,23 @@ CIANO = (0, 173, 238)
 APP_RES = F("app-android", "android", "app", "src", "main", "res")
 
 
+def marca_abertura():
+    """Ícone da abertura do Android 12+ (288 dp, ponte com 160 dp no meio): claro e escuro. O mesmo tamanho da Abertura.java."""
+    for pasta, cor in (("drawable-nodpi", (11, 27, 42)), ("drawable-night-nodpi", (255, 255, 255))):
+        lado, larg = 1152, 640
+        alt = round(larg * EST.height / EST.width)
+        q = Image.new("RGBA", (lado, lado), (0, 0, 0, 0))
+        grad = Image.new("RGBA", (larg, alt))
+        for x in range(larg):
+            k = x / larg
+            grad.paste(tuple(round(a + (b - a) * k) for a, b in zip((0, 173, 238), (0, 135, 194))) + (255,), (x, 0, x + 1, alt))
+        for m, tinta in ((EST, Image.new("RGBA", (larg, alt), cor + (255,))), (OND, grad)):
+            t = tinta.copy(); t.putalpha(m.resize((larg, alt), Image.LANCZOS).getchannel("A"))
+            q.alpha_composite(t, ((lado - larg) // 2, (lado - alt) // 2))
+        os.makedirs(os.path.join(APP_RES, pasta), exist_ok=True)
+        q.save(os.path.join(APP_RES, pasta, "abertura_marca.png"), optimize=True)
+
+
 def fonte(peso, tam):
     tt = TTFont(F(f"fonte-marca-sora-{peso}.woff2"))
     tt.flavor = None
@@ -181,6 +198,7 @@ def main():
         icone(tf, .58).save(os.path.join(APP_RES, f"mipmap-{pasta}", "ic_launcher_foreground.png"))
     EST.save(os.path.join(APP_RES, "drawable-nodpi", "abertura_ponte.png"))
     OND.save(os.path.join(APP_RES, "drawable-nodpi", "abertura_ondas.png"))
+    marca_abertura()
     print("pronto")
 
 

@@ -34,7 +34,7 @@ const A = await navegador({ mobile: true });
 const p = await entrar(A.ctx, "ana", "index.html");
 const cdp = await A.ctx.newCDPSession(p);
 const t = (type, pts) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: pts.map(([x, y], i) => ({ x, y, id: i })) });
-async function puxar(dist = 300, x = 195, y = 300) {
+async function puxar(dist = 300, x = 195, y = 150) {
   await t("touchStart", [[x, y]]);
   for (let k = 1; k <= 14; k++) { await t("touchMove", [[x, y + (dist * k) / 14]]); await p.waitForTimeout(16); }
   const op = await p.evaluate(() => Number(getComputedStyle(document.querySelector(".pa-ind") || document.body).opacity || 0));

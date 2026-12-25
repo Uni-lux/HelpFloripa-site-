@@ -20,7 +20,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
   <!-- Só mostra a página depois de confirmar o login (auth-guard.js; sem conta vai para o login) -->
   <style>html.hf-auth-checking { visibility: hidden; }</style>
-  <script>document.documentElement.classList.add("hf-auth-checking");</script>
+  <script>document.documentElement.classList.add("hf-auth-checking", "hf-base-rede");</script>
   <meta name="description" content="Seu perfil na Help Floripa." />
   <meta name="theme-color" content="#000000" />
   <link rel="manifest" href="manifest.webmanifest" />
@@ -31,8 +31,8 @@
   <link rel="icon" href="favicon.ico?v=3" />
   <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png?v=3" />
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=3" />
-  <link rel="stylesheet" href="vitrine.css?v=46" />
-  <link rel="stylesheet" href="rede.css?v=141" />
+  <link rel="stylesheet" href="vitrine.css?v=47" />
+  <link rel="stylesheet" href="rede.css?v=142" />
   <title>Meu Perfil | Help Floripa</title>
   <script>
     // Tema compartilhado com a página de mensagens; aplicado antes de desenhar.
@@ -56,7 +56,7 @@
   </header>
 
   <main class="pagina pg-perfil">
-    <div class="estado" id="estadoCarregando"><div class="spinner"></div>Carregando o perfil...</div>
+    <div class="sk-perfil" id="estadoCarregando" role="status" aria-label="Carregando o perfil"><i class="c"></i><i class="a"></i><i class="l"></i><i class="l"></i><div class="g"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
     <div class="estado erro" id="estadoErro" hidden></div>
 
     <div id="conteudo" hidden>
@@ -206,6 +206,6 @@
     </div>
   </div>
 
-  <script type="module" src="usuarios-app.js?v=167"></script>
+  <script type="module" src="usuarios-app.js?v=168"></script>
 </body>
 </html>

@@ -98,6 +98,7 @@ public class HFNotifPlugin extends Plugin {
         // passa pelo login e continua de onde parou.
         if (!logado && sp.getBoolean("logado", false)) Recebido.limpar(getContext(), 0);
         sp.edit().putBoolean("logado", logado).putString("uid", logado && uid != null ? uid : "").apply();
+        Abertura.prepararSistema(getActivity(), logado); // a próxima abertura já vem com a marca (entrado) ou com a animação
         if (!logado) Notificador.esquecerTudo(getContext());
         if (!logado) MensagensPlugin.sair(getContext());
         call.resolve();

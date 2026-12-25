@@ -1,5 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getAuth, initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, disableNetwork, enableNetwork, getDoc, doc, getDocs, collection, query, where, limit, updateDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check.js";
 
@@ -35,6 +35,8 @@ const firebaseConfig = {
   appId: "1:1011152435942:web:4746d789487866c9861927"
 };
 
+import { contaNaHora } from "./conta-na-hora.js?v=1";
+
 const app = initializeApp(firebaseConfig);
 let appCheck = null;
 if (CHAVE_APP_CHECK) {
@@ -43,7 +45,7 @@ if (CHAVE_APP_CHECK) {
     window.firebaseAppCheck = appCheck; // documentos.js manda a prova junto com o arquivo
   } catch (e) { console.warn("[Firebase] App Check não iniciou:", e); }
 }
-const auth = getAuth(app);
+const auth = contaNaHora({ initializeAuth, getAuth, indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence }, app); // sem esperar a internet para abrir
 // Cache no aparelho (IndexedDB): ao trocar de página, o Firebase retoma as consultas e cobra só o
 // que mudou (até 30 min), em vez de ler tudo de novo. Vale para várias abas abertas ao mesmo tempo.
 let db;

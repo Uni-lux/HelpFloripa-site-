@@ -35,7 +35,7 @@ await p.locator("#secPerto").scrollIntoViewIfNeeded(); await p.screenshot({ path
 await p.evaluate(() => { localStorage.setItem("hf-busca-local", "{}"); localStorage.setItem("hf-local-manual", "1"); });
 await p.goto(BASE + "servicos.html"); await p.waitForTimeout(4000);
 await p.evaluate(() => document.querySelector(".hfman-x")?.click());
-ok((await p.locator(".cv-onde").allTextContents()).some((x) => /\d|cidade/.test(x)), "vitrine: distância nos cartões");
+{ const o = await p.locator(".cv-onde").allTextContents(); ok(o.length > 0 && o.every((x) => x.trim() && !(parseInt((x.match(/(\d+) km/) || [])[1]) > 300)), "vitrine: lugar em cada cartão, sem distância de outro estado"); }
 await p.locator(".vt-ordem button, .vt-ordem [role=tab]", { hasText: "Mais perto" }).first().click(); await p.waitForTimeout(800);
 const ordem = await p.locator("#vtGrade .vt-cv .nm").allTextContents();
 ok(ordem.length && ordem[ordem.length - 1] === "Edu Pinturas", "Mais perto: São Paulo por último: " + ordem.join(", "));

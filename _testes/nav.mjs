@@ -15,13 +15,13 @@ export const USUARIOS = JSON.parse(readFileSync(new URL("saida/seed.json", impor
 export function firebasePatch() {
   let s = readFileSync(join(SITE, "firebase.js"), "utf8");
   s = s.replace('projectId: "helpfloripa-61e0d"', 'projectId: "demo-hf"').replace(/apiKey: "[^"]+"/, 'apiKey: "fake-api-key"');
-  s = s.replace("import { getAuth, onAuthStateChanged }", "import { getAuth, onAuthStateChanged, connectAuthEmulator, signInWithEmailAndPassword }");
+  s = s.replace("onAuthStateChanged } from", "onAuthStateChanged, connectAuthEmulator, signInWithEmailAndPassword } from");
   s = s.replace("import { getFirestore,", "import { connectFirestoreEmulator, getFirestore,");
   // App Check (reCAPTCHA) fica fora dos testes: o Google não é alcançável daqui e o emulador não confere a prova.
   s = s.replace(/const CHAVE_APP_CHECK = "[^"]*";/, 'const CHAVE_APP_CHECK = "";');
-  s = s.replace("const auth = getAuth(app);", 'const auth = getAuth(app); connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true }); window.__login = (e, p) => signInWithEmailAndPassword(auth, e, p);');
+  s = s.replace(/const auth = contaNaHora\(.*?, app\);/, '$& connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true }); window.__login = (e, p) => signInWithEmailAndPassword(auth, e, p);');
   s = s.replace("window.firebaseApp = app;", `connectFirestoreEmulator(db, "127.0.0.1", ${FS});\nwindow.firebaseApp = app;`);
-  if (!s.includes("connectFirestoreEmulator(db")) throw new Error("patch do firebase.js falhou");
+  if (!s.includes("connectAuthEmulator(auth") || !s.includes("connectFirestoreEmulator(db")) throw new Error("patch do firebase.js falhou");
   // STORAGE=1: liga a chave USAR_STORAGE e aponta o Storage para o emulador (porta 9199; a CSP do servidor-csp.mjs libera).
   // Sem STORAGE=1 os testes seguem sem o Storage (fotos dentro dos documentos), como antes de ele ser ligado.
   if (process.env.STORAGE !== "1") s = s.replace("const USAR_STORAGE = true;", "const USAR_STORAGE = false;");

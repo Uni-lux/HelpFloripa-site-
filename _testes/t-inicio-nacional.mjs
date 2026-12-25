@@ -37,7 +37,7 @@ console.log("chip:", await p.textContent("#localTexto"), "| top:", await p.textC
 console.log("perto:", await p.textContent("#pertoSub"));
 console.log("cidades:", await p.evaluate(() => document.getElementById("secCidades").hidden ? "escondida" : [...document.querySelectorAll("#cidadesChips strong")].map((s) => s.textContent).join(", ")));
 await p.screenshot({ path: "saida/ini-2.png" });
-await p.evaluate(() => document.querySelector(".faixa-seg").scrollIntoView({ block: "center" })); await p.waitForTimeout(300);
+await p.evaluate(() => document.querySelector(".linhas a[href='seguranca.html']").scrollIntoView({ block: "center" })); await p.waitForTimeout(300);
 await p.screenshot({ path: "saida/ini-seg.png" });
 // a vitrine usa o mesmo lugar
 await p.goto(BASE + "servicos.html"); await p.waitForTimeout(4000);

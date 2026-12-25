@@ -3842,11 +3842,11 @@ body.modo-lugar .fab-criar { display: none; }
    Abas da rede (Diário, Explorar, Comunidade, Perfil) com as MESMAS cores do Mensagens (10/11/2026, pedido dele:
    "a cor de fundo do chat nas abas das redes sociais, para deixar padrão"). Só nas páginas com a barra de baixo.
    ===================================================================================================== */
-:root[data-theme="dark"]:has(#barraRede) {
+:root[data-theme="dark"]:is(:has(#barraRede), .hf-base-rede) {
   --bg: #0b1014; --panel: #10181d; --panel-2: #152027; --hover: #1a262e; --line: #22313a;
   --text: #e9eef1; --muted: #8b9ba6; --input: #1a262e; --tile: #152027;
 }
-:root[data-theme="light"]:has(#barraRede) {
+:root[data-theme="light"]:is(:has(#barraRede), .hf-base-rede) {
   --bg: #eef2f5; --panel: #ffffff; --panel-2: #f5f7f9; --hover: #f0f3f5; --line: #e2e8ec; --text: #0f1b22; --muted: #637684;
 }
 
@@ -4001,14 +4001,14 @@ body.aba-explorar .marca-ponte { visibility: hidden; pointer-events: none; }
    Preto do X nas abas da rede (12/11/2026, pedido dele: "tudo escuro, aquele preto do X, com linhas brancas elegantes nas
    bordas e no ativo da barra de baixo"). Só no tema escuro e só nas páginas com a barra de baixo.
    ===================================================================================================== */
-:root[data-theme="dark"]:has(#barraRede) { --bg: #000000; --panel: #000000; --panel-2: #0e0f10; --hover: #141618; --line: rgba(255, 255, 255, .16); --text: #f2f4f5; --muted: #8b9399; --input: #0e0f10; --tile: #0e0f10; }
+:root[data-theme="dark"]:is(:has(#barraRede), .hf-base-rede) { --bg: #000000; --panel: #000000; --panel-2: #0e0f10; --hover: #141618; --line: rgba(255, 255, 255, .16); --text: #f2f4f5; --muted: #8b9399; --input: #0e0f10; --tile: #0e0f10; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]):has(#barraRede) { --bg: #000000; --panel: #000000; --panel-2: #0e0f10; --hover: #141618; --line: rgba(255, 255, 255, .16); --text: #f2f4f5; --muted: #8b9399; --input: #0e0f10; --tile: #0e0f10; } }
-:root[data-theme="dark"]:has(#barraRede) body { background: #000; }
+:root[data-theme="dark"]:is(:has(#barraRede), .hf-base-rede) body { background: #000; }
 :root[data-theme="dark"] .barra-rede { background: rgba(0, 0, 0, .9); border: 1px solid rgba(255, 255, 255, .2); box-shadow: 0 10px 30px rgba(0, 0, 0, .6); }
 :root[data-theme="dark"] .barra-rede [aria-current="page"], :root[data-theme="dark"] .barra-rede [aria-current="page"]:hover {
   color: #fff; background: rgba(255, 255, 255, .04); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .78); }
 :root[data-theme="dark"] .barra-rede [aria-current="page"] .mini-av { box-shadow: 0 0 0 2px #fff; }
-:root[data-theme="dark"]:has(#barraRede) .topo { background: #000; border-bottom: 1px solid rgba(255, 255, 255, .12); -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root[data-theme="dark"]:is(:has(#barraRede), .hf-base-rede) .topo { background: #000; border-bottom: 1px solid rgba(255, 255, 255, .12); -webkit-backdrop-filter: none; backdrop-filter: none; }
 :root[data-theme="dark"] .fab-hf .tc-ic { background: rgba(0, 0, 0, .85); border: 1px solid rgba(255, 255, 255, .55); box-shadow: 0 8px 22px rgba(0, 0, 0, .7); }
 /* Barra de baixo no jeito do X (12/11/2026, pedido dele): de ponta a ponta, só ícones (o nome fica para o leitor de tela),
    linha fina em cima e uma linha curta sobre o item ativo. Preta no tema escuro, branca no claro. */
@@ -4049,8 +4049,8 @@ body.aba-explorar .topo .topo-exp-busca input { font-size: 15.5px; }
    através delas; a barra vai até o fim da tela (por baixo da faixa de gestos do Android, viewport-fit=cover). */
 .barra-rede, :root[data-theme="dark"] .barra-rede { background: rgba(255, 255, 255, .94); -webkit-backdrop-filter: saturate(1.8) blur(18px); backdrop-filter: saturate(1.8) blur(18px); }
 :root[data-theme="dark"] .barra-rede { background: #000; }
-:root:has(#barraRede) .topo, :root[data-theme="dark"]:has(#barraRede) .topo { background: rgba(255, 255, 255, .94); -webkit-backdrop-filter: saturate(1.8) blur(18px); backdrop-filter: saturate(1.8) blur(18px); }
-:root[data-theme="dark"]:has(#barraRede) .topo { background: #000; }
+:root:is(:has(#barraRede), .hf-base-rede) .topo, :root[data-theme="dark"]:is(:has(#barraRede), .hf-base-rede) .topo { background: rgba(255, 255, 255, .94); -webkit-backdrop-filter: saturate(1.8) blur(18px); backdrop-filter: saturate(1.8) blur(18px); }
+:root[data-theme="dark"]:is(:has(#barraRede), .hf-base-rede) .topo { background: #000; }
 
 /* Fileira do Flash só com o "Seu flash" (13/11/2026): baixinha, numa linha (foto 44 px + "Criar um flash"). */
 .stories.so-meu { padding: 2px 2px 10px; }
@@ -4691,3 +4691,13 @@ html.app-cobre body > .topo *, html.app-cobre body > .pagina * { pointer-events:
 .pf2 .pf-corpo:not(.sem-destaques) .pf-acoes:has(> .pf-salao) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 36px 36px; }
 .pf2 .pf-acoes > .btn.icone.pf-salao { display: grid; place-items: center; gap: 0; width: 36px; min-width: 0; padding: 0; box-sizing: border-box; }
 .pf2 .pf-corpo.sem-destaques .pf-salao { display: none !important; }
+
+/* Perfil carregando: o desenho da página no lugar da rodinha (25/12/2026) */
+.sk-perfil { padding: 0 6px; }
+.sk-perfil i { display: block; background: var(--panel-2); border-radius: 10px; }
+.sk-perfil .c { height: 34vw; max-height: 200px; border-radius: 16px; }
+.sk-perfil .a { width: 92px; height: 92px; margin: -46px 0 14px 14px; border-radius: 50%; border: 4px solid var(--bg); }
+.sk-perfil .l { height: 14px; margin: 0 0 10px 14px; width: 46%; }
+.sk-perfil .l + .l { width: 30%; }
+.sk-perfil .g { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; margin-top: 22px; }
+.sk-perfil .g i { aspect-ratio: 4 / 5; border-radius: 4px; }
