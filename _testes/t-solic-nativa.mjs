@@ -44,6 +44,7 @@ await new Promise((r) => setTimeout(r, 2000));
 let d = await dados(); ok(!d.lidoEm?.[A] && !d.vistoEm?.[A], "quem mandou não fica sabendo que foi vista");
 await a.da({ acao: "enviar", t: "não pode sair" }); await new Promise((r) => setTimeout(r, 900));
 ok((await ref.collection("mensagens").get()).size === 1, "nada sai antes de aceitar");
+ok((await a.avisos()).some((x) => /Aceite a solicitação/.test(x)) && (await dados()).pedido.status === "pendente", "e o app diz por quê, sem aceitar sozinho");
 await a.da({ acao: "pedido", v: "recusar" });
 ok(await esperar(async () => /Recusar a solicitação/.test((await a.perg())?.t)), "recusar pergunta antes, na tela do app");
 await a.da({ acao: "resposta", id: (await a.perg()).perg, v: null }); await new Promise((r) => setTimeout(r, 500));
@@ -51,8 +52,8 @@ ok((await dados()).pedido.status === "pendente", "Cancelar não recusa");
 await a.da({ acao: "pedido", v: "recusar" }); await new Promise((r) => setTimeout(r, 400));
 await a.da({ acao: "resposta", id: (await a.perg()).perg, v: true });
 ok(await esperar(async () => (await dados()).pedido.status === "recusado" && !!(await dados()).ocultaPara?.[A]) && await esperar(() => a.p.evaluate(() => window.__n.visivel === "lista")), "recusada: some e volta para a lista");
-ok((await a.avisos()).some((x) => /recusada/.test(x)), "com o aviso do app");
-await a.toca();
+ok(await esperar(async () => (await a.avisos()).some((x) => /recusada/.test(x)), 5000), "com o aviso do app");
+await new Promise((r) => setTimeout(r, 1500)); await a.toca(); // pelo perfil ou por um link: na lista ela não aparece mais
 ok(await esperar(async () => (await a.rod()).ped?.t === "Você recusou esta solicitação" && (await a.rod()).ped.r === 0), "aberta de novo: diz que recusou e só oferece aceitar ou bloquear");
 await a.da({ acao: "pedido", v: "aceitar" });
 ok(await esperar(async () => (await a.rod()).campo === 1 && (await a.topo()).liga === 1), "aceitou: o campo e a ligação aparecem na hora");
@@ -66,7 +67,7 @@ ok(await esperar(async () => /Solicitação enviada/.test((await e.rod()).aviso)
 await ref.set({ pedido: { status: "recusado" } }, { merge: true });
 ok(await esperar(async () => /não aceitou sua solicitação/.test((await e.rod()).bloq?.t) && !(await e.rod()).campo), "recusada na hora: o campo sai e o motivo aparece");
 
-await db.recursiveDelete(ref); await nasce(E); await a.toca();
+await db.recursiveDelete(ref); await nasce(E); await new Promise((r) => setTimeout(r, 1500)); await a.toca();
 await esperar(async () => (await a.rod()).ped?.r === 1); await a.da({ acao: "pedido", v: "bloquear" });
 ok(await esperar(async () => /^Bloquear /.test((await a.perg())?.t)), "bloquear também pergunta antes");
 await a.da({ acao: "resposta", id: (await a.perg()).perg, v: true });

@@ -63,7 +63,7 @@ if (P.includes("1")) {
   await f.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
   ok(await esperar(() => f.locator("#btnNotifAjuste").isVisible()) && await f.locator("#cfgPush").isDisabled(), "desligadas no Android: explica e oferece os ajustes");
   await f.evaluate(() => { history.back(); }); await f.waitForTimeout(500);
-  let e = await pag(f); ok(e.aberto && e.menu && !e.pags && e.tit === "Configurações", "voltar do celular: da página para o menu");
+  let e = await pag(f); ok(e.aberto && e.menu && !e.pags && e.tit === "Configurações das mensagens", "voltar do celular: da página para o menu");
   ok(/Bloqueadas/.test(await f.locator("#resNotif").textContent()), "o menu mostra o resumo atualizado");
   await f.evaluate(() => { history.back(); }); await f.waitForTimeout(500);
   e = await pag(f); ok(!e.aberto && await p.evaluate(() => window.__hfShell.atual) === "mensagens", "voltar de novo: do menu para as conversas");

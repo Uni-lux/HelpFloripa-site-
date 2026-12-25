@@ -43,10 +43,10 @@ if (parte === "editar") {
     await m.locator('[data-conta="editar"]').click(); await esperar(async () => F("configuracoes"));
     ok(await esperar(() => F("configuracoes").locator("#folhaEditar.aberta").isVisible(), 15000), "Editar perfil abre ali mesmo"); await w(600);
     if (modo === "X") await F("configuracoes").locator("#folhaEditar [data-fechar]").first().click(); else await p.evaluate(() => history.back());
-    await igual({ aba: "mensagens", pag: "mensagens.html", cfg: true, tit: "Configurações" }, `fechar (${modo}) volta para as Configurações`);
+    await igual({ aba: "mensagens", pag: "mensagens.html", cfg: true, tit: "Configurações das mensagens" }, `fechar (${modo}) volta para as Configurações`);
   }
   await m.locator('[data-cfg-pag="privacidade"]').click(); await w(300);
-  await seta(); await igual({ aba: "mensagens", cfg: true, tit: "Configurações" }, "uma página e a seta: volta ao menu");
+  await seta(); await igual({ aba: "mensagens", cfg: true, tit: "Configurações das mensagens" }, "uma página e a seta: volta ao menu");
   await seta(); await igual({ aba: "mensagens", cfg: false, pag: "mensagens.html" }, "a seta fecha com UM toque e fica no Mensagens");
 }
 if (parte === "aba") {
@@ -58,6 +58,6 @@ if (parte === "aba") {
   await m.locator("#btnConfig").click(); await w(300); await p.evaluate(() => window.__hfShell.ir("perfil")); await w(300); await p.evaluate(() => window.__hfShell.ir("mensagens")); await w(300);
   await p.evaluate(() => history.back());
   await igual({ aba: "mensagens", cfg: false }, "voltar do celular: fecha o painel sem trocar de aba");
-  await m.locator("#btnConfig").click(); await w(300); await igual({ aba: "mensagens", cfg: true, tit: "Configurações" }, "abre de novo normal");
+  await m.locator("#btnConfig").click(); await w(300); await igual({ aba: "mensagens", cfg: true, tit: "Configurações das mensagens" }, "abre de novo normal");
 }
 await A.browser.close();

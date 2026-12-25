@@ -54,7 +54,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="mensagens.css?v=63" />
+  <link rel="stylesheet" href="mensagens.css?v=64" />
   <script type="module" src="firebase.js"></script>
   <script type="module" src="auth-guard.js"></script>
 </head>
@@ -356,7 +356,7 @@
   <section class="painel painel-fixo" id="painelConfig" aria-label="Configurações">
     <div class="painel-top">
       <button type="button" class="icon-btn" data-fechar-painel aria-label="Voltar"><svg class="i"><use href="#i-voltar"/></svg></button>
-      <h2 id="cfgTitulo">Configurações</h2>
+      <h2 id="cfgTitulo">Configurações das mensagens</h2>
     </div>
     <div class="painel-corpo">
       <div id="cfgInicio" class="cfg-inicio">
@@ -365,7 +365,7 @@
           <div class="avatar lg" id="cfgAvatar"></div>
           <span class="cam"><svg class="i s"><use href="#i-camera"/></svg></span>
         </button>
-        <div class="tx"><strong id="cfgNome">Você</strong><small id="cfgNick"></small>
+        <div class="tx"><strong><span id="cfgNome">Você</span><button type="button" class="cfg-selo" id="cfgSelo" hidden aria-label="Perfil verificado"><svg class="i selo-v"><use href="#i-selo"/></svg></button></strong><small id="cfgNick"></small>
           <span class="cfg-perfil-acoes"><button type="button" class="btn-sec" id="cfgFotoBt">Trocar foto</button><button type="button" class="btn-sec" data-conta="editar">Editar perfil</button></span>
         </div>
         <input type="file" id="cfgArquivoFoto" accept="image/*" hidden />
@@ -383,6 +383,12 @@
           <button type="button" class="cfg-ir" data-cfg-pag="quem">
             <span class="ic"><svg class="i"><use href="#i-chat"/></svg></span>
             <span class="txt"><b>Quem pode mandar mensagem</b></span>
+            <svg class="i s seta" aria-hidden="true"><use href="#i-voltar"/></svg>
+          </button>
+          <button type="button" class="cfg-ir" data-cfg-pag="ligar">
+            <span class="ic"><svg class="i"><use href="#i-telefone"/></svg></span>
+            <span class="txt"><b>Quem pode me ligar</b></span>
+            <span class="val" id="resLigar"></span>
             <svg class="i s seta" aria-hidden="true"><use href="#i-voltar"/></svg>
           </button>
           <button type="button" class="cfg-ir" data-cfg-pag="privacidade">
@@ -509,6 +515,9 @@
           <h4 class="cfg-sub-tit">Seus negócios</h4>
           <div class="cfg-msg-grupo" id="cfgMsgNegocios" role="radiogroup" aria-label="Mensagens dos negócios"></div>
         </div>
+      </div>
+      <div class="cfg-secao cfg-pag" data-pag="ligar" hidden>
+        <div class="cfg-msg-grupo" id="cfgLigacoes" role="radiogroup" aria-label="Quem pode me ligar"></div>
       </div>
       <div class="cfg-secao cfg-pag" data-pag="privacidade" hidden>
         <button type="button" class="cfg-linha cfg-link" data-chave="mostrarOnline" data-nota="Desligado, você também não vê quem está online.">
@@ -680,6 +689,6 @@
     <button type="button" class="icon-btn vz-lado dir" id="visualizadorDepois" aria-label="Próxima" hidden><svg class="i"><use href="#i-voltar"/></svg></button>
   </div>
 
-  <script type="module" src="mensagens-app.js?v=180"></script>
+  <script type="module" src="mensagens-app.js?v=181"></script>
 </body>
 </html>

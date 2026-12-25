@@ -4635,8 +4635,12 @@ chat da equipe).
   e ⋯ no topo (⋯ = Configurações, Modelo da galeria, Arquivo do Flash, Compartilhar; menu com `abrirMenu`, que no app é o dele). Saíram, NÃO voltar: cartão azul do topo, "Conexões em destaque", "Em exposição" (virou **Fixar no topo** da galeria), barra dos limites, lembretes do duo, etiquetas em
   cima das fotos e filtros de grupo vazio. Help · Rede de Help · Pets · Presentes = 4 atalhos redondos; gavetas Presentes e Seus pets em listas, sem botões grandes. No app só o SEU (`"social.html": "social"` em telas-nativas.js); o de outra pessoa fica na página. **Tela nova no app não pede APK** (o app aceita qualquer nome).
   Testes `t-social-nativo.mjs [360] [claro]` (precisa de `dados-diario.mjs`) e `PerfilNoAparelhoTest#diario`. O Firebase de teste trava com 4 abas abertas: soltar as outras.
+  **Configurações das mensagens + etapa 2 do roteiro (25/12/2026, print do dono; MUDA REGRAS — não publicadas; 9 partes, 1483 testes; APK novo só pela lista de solicitações):** título "Configurações das mensagens", selo de verificado ao lado do nome (só
+  aparece em quem é verificado) e **Quem pode me ligar** (`pref_publicas.ligacoes` todos | seguindo | ninguem; `aceitaLigacao` em conversa-acesso.js; `ligar()` avisa na hora "não recebe ligações suas"; entre colegas pelo chat da equipe não vale: `equipe: true`). **A criação de
+  `chamadas` usa 10 consultas no pior caso, o máximo do Firestore (exists + get do mesmo documento contam 2): não acrescentar outra.** Por isso "Quem eu sigo" vale só para quem ela segue, sem as conexões. Etapa 2 conferida com duas contas no emulador: tudo passou; achados: a lista do app
+  mostrava como solicitação um chat só aberto, e enviar no instante em que a tela do app ainda carregava aceitava a solicitação sem perguntar. Testes `t-quem-liga.mjs`, `t-solic-nativa.mjs`.
 - **ONDE PARAMOS (24/12/2026, leia primeiro; substitui as notas de fim de chat de 19, 20 e 22/12):** As 4 etapas das telas nativas estão prontas.
-  Nada para publicar: `ligacao` e `conferirMensagem` publicadas por ele em 25/12.
+  Falta ele publicar as REGRAS do "Quem pode me ligar" (`deploy --only firestore:rules`); funções em dia.
   **1. Perguntar logo de cara:**
   (0000) A entrada sem travar no Mensagens (PR #383) e o Perfil/Configurações do app (PR seguinte) ficaram bons? Pode ligar para todos (`MSGS_NATIVA = true`; liga os dois)?
   (000) No celular (APK do #377), a foto da pessoa aparece na notificação? As mensagens chegam mais rápido? Arquivar dentro da conversa ficou certo?
