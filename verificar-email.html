@@ -32,7 +32,7 @@
       document.documentElement.dataset.theme = escuro ? "dark" : "light";
     })();
   </script>
-  <link rel="stylesheet" href="acesso.css?v=16" />
+  <link rel="stylesheet" href="acesso.css?v=17" />
   <script type="module" src="firebase.js"></script>
   <script type="module" src="auth-guard.js"></script>
   <script type="module" src="verificar.js?v=19"></script>
@@ -60,7 +60,7 @@
       </header>
       <main class="acesso-conteudo">
         <div class="cartao-acesso pg-login pg-verif">
-          <span class="acesso-icone ok envelope" id="iconeVerif" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M4 7l8 6 8-6"/></svg></span><h1 id="titulo" tabindex="-1">Confirme seu e-mail</h1>
+          <div class="titulo-ic"><span class="acesso-icone ok envelope" id="iconeVerif" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M4 7l8 6 8-6"/></svg></span><h1 id="titulo" tabindex="-1">Confirme seu e-mail</h1></div>
           <div id="modoEspera">
             <p class="sub">Enviamos um link de confirmação para</p>
             <p class="email-chip" id="emailUsuario">...</p>

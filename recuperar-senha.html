@@ -43,7 +43,7 @@
       document.documentElement.dataset.theme = escuro ? "dark" : "light";
     })();
   </script>
-  <link rel="stylesheet" href="acesso.css?v=16" />
+  <link rel="stylesheet" href="acesso.css?v=17" />
   <script type="module" src="firebase.js"></script>
   <script type="module" src="recuperar-senha.js?v=15"></script>
 </head>
@@ -80,7 +80,7 @@
             </form>
           </section>
           <section id="etapaEnviado" hidden>
-            <span class="acesso-icone ok envelope" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M4 7l8 6 8-6"/></svg></span><h1>Verifique seu e-mail</h1>
+            <div class="titulo-ic"><span class="acesso-icone ok envelope" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M4 7l8 6 8-6"/></svg></span><h1>Verifique seu e-mail</h1></div>
             <p class="sub">Se houver uma conta com este e-mail, você vai receber um link para criar uma senha nova.</p>
             <p class="email-chip" id="emailEnviado"></p>
             <a class="botao principal" id="abrirEmail" href="#" target="_blank" rel="noopener" hidden>Abrir o Gmail</a>

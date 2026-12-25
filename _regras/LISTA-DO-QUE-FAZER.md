@@ -79,7 +79,8 @@ Antes da publicação só dava erro ou "falta publicar". Agora dá para conferir
 ## Etapa 3 — Decisões (você responde, eu aplico)
 - [ ] Confirmar o que eu escolhi: preços do **Pro R$ 39,90** e **Premium R$ 59,90**; descontos **10/15/20%** em
       3/6/12 meses; "retrato" como nome da foto dos dois no Social.
-- [x] Foto da ponte sem autorização: tirada do site inteiro (25/12/2026).
+- [ ] Foto da ponte sem autorização: ficou só no Início, por enquanto (25/12/2026). Trocar antes de abrir ao público.
+- [ ] Idade mínima: manter 16 ou liberar 13 a 15 com conta ligada à do responsável (ECA Digital)?
 - [ ] "Social" nos textos do Help, presentes e notificações: trocar por "Meu diário"?
 - [ ] Login com Google/Facebook: continua só e-mail e senha (como no documento)?
 - [ ] Área de atuação: todo o Brasil ou começar por Florianópolis?

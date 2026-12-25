@@ -42,6 +42,9 @@ for (const f of ["cadastre-se", "recuperar-senha", "conta-acao"]) {
 }
 const { readdirSync, readFileSync, existsSync } = await import("node:fs");
 const raiz = new URL("..", import.meta.url).pathname;
-ok("a foto da ponte não existe mais no site", !existsSync(raiz + "ponte-help.webp") && !readdirSync(raiz).filter((x) => /\.(html|css|js)$/.test(x)).some((x) => /ponte-help/.test(readFileSync(raiz + x, "utf8"))));
+const comFoto = readdirSync(raiz).filter((x) => /\.(html|css|js)$/.test(x) && /ponte-help/.test(readFileSync(raiz + x, "utf8")));
+ok("a foto da ponte só no Início", existsSync(raiz + "ponte-help.webp") && comFoto.join() === "index.html", comFoto.join());
+const icone = await p.goto(BASE + "conta-acao.html").then(() => p.waitForTimeout(700)).then(() => p.evaluate(() => { const i = document.getElementById("resIcone").getBoundingClientRect(), h = document.getElementById("resTitulo").getBoundingClientRect(); return { lado: i.right < h.left, dif: Math.abs((i.top + i.bottom) / 2 - (h.top + h.bottom) / 2) }; }));
+ok("ícone na linha do título", icone.lado && icone.dif < 3, JSON.stringify(icone));
 ok("sem erro de JavaScript", !erros.length, erros.join("\n"));
 await browser.close(); console.log(`${bom} ok, ${ruim} falhas`); process.exit(ruim ? 1 : 0);

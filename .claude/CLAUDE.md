@@ -4650,9 +4650,11 @@ chat da equipe).
   Social não avalia, prazo de 30/11). Privacidade agora cita verificação, ligações (IP), Resend e mapas (advogado precisa ler). "Mais escolhido" no Pro virou "Recomendado" (não há assinantes).
   Automotivo em todos os textos, rodapés, 404 e filtro das Reclamações. Celular: cartões das institucionais com o ícone ao lado e o cartão inteiro tocável (fim do info.css). **Mudou função no site =
   conferir a Ajuda.** Teste `t-area1.mjs`. `t-seo` falha itens antigos.
-  **Foto da ponte APAGADA do site inteiro (pedido dele: não tem direitos; NÃO voltar):** no Início e na 404 agora é a ponte do logo, desenhada (máscaras). **Entrar, criar conta, senha, confirmar e-mail, link do
+  **Foto da ponte SÓ no topo do Início, "por enquanto" (dono, 25/12/2026: não tem os direitos; não usar em outro lugar).** **Entrar, criar conta, senha, confirmar e-mail, link do
   e-mail e 404 no estilo do app:** barra com voltar + marca pequena (`.marca-topo`), título numa linha só, sem ícone ao lado, segundo caminho como link (não botão), campos de 48 px. Telas do site ainda não nativas: Início e vitrines,
   Diário/Explorar/Comunidade/Flash, perfil dos outros, sino, negócios, Notas, Suporte, corridas/Help/presentes.
+  **Data de nascimento:** listas Dia · Mês · Ano em qualquer ordem + calendário (`#nascimento` escondido); o calendário do site perdia a troca de mês/ano feita depois do dia (`levarDia` em campos.js). Ele pediu para liberar
+  menores de 16 "como nas outras": NÃO feito, aguardando resposta: o ECA Digital (Lei 15.211/2025, em vigor desde 17/03/2026) exige conta vinculada à de um responsável até 16 anos. Teste `t-nascimento.mjs`.
 - **ONDE PARAMOS (24/12/2026, leia primeiro; substitui as notas de fim de chat de 19, 20 e 22/12):** As 4 etapas das telas nativas estão prontas.
   Regras e `functions:apagarConta` publicadas por ele em 25/12/2026. Estamos na etapa 4 do roteiro: área 1 feita, a próxima é a 2 (Início e vitrines). Etapa 3 = decisões dele.
   **1. Perguntar logo de cara:**
