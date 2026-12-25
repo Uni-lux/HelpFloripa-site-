@@ -1,5 +1,5 @@
 // Código da página (saiu de dentro do HTML para ficar guardado no aparelho pelo service worker: a página abre mais rápido).
-import { ligarTelaNativa } from "./tela-nativa.js?v=1";
+import { ligarTelaNativa } from "./tela-nativa.js?v=2";
 import { ligarPuxar } from "./puxar-atualizar.js?v=14";
 import {
   $, ms, paraData, LIMITE_DOC, el, icone, iniciais, urlSegura, pintarAvatar, pintarCapa, nomeCidade, numero, tempoRelativo, dataCompleta,
@@ -10,20 +10,20 @@ import {
   barraInteracao, montarComentarios, abrirCompositor, montarBarraRede, pintarBarraRede, ouvirAvisos, editarImagem, conferirEmail,
   fotosDoPost, carrosselFotos, idsSalvos, listaColecoes, gravarColecoes, novaColecao, escolherColecao, alternarSalvo, contadorEstrelas, silenciado, alternarSilenciar, marcarVista, definirOrigem, lerResumosEstrelas, contarComentarios, blocoEnquete, blocoCaixa, atualizarMinhasPublicacoes, apagarFlashesDaPublicacao
 , protegerSe, proteger, ehProtegido
-} from "./rede.js?v=247";
-import { ligarEditarPerfil, abrirEditar, abrirOpcoesFoto, escolherImagem, voltarDepoisDeEditar } from "./editar-perfil.js?v=9";
+} from "./rede.js?v=248";
+import { ligarEditarPerfil, abrirEditar, abrirOpcoesFoto, escolherImagem, voltarDepoisDeEditar } from "./editar-perfil.js?v=10";
 import { buscarPessoas } from "./pessoas.js?v=11";
-import { abrirDenuncia } from "./denuncias.js?v=25";
+import { abrirDenuncia } from "./denuncias.js?v=26";
 import { camposEndereco, textoCidade } from "./endereco.js?v=1";
 import { salvarPerfil } from "./funcoes.js?v=9";
 import { avaliarNegocio, avaliarCliente, lerResumo, estrelas, pintarEstrelas } from "./avaliacoes.js?v=34";
 import { lerLinks, pintarLinks, pintarProfissao, esquecerLinks } from "./links-perfil.js?v=4";
-import { abrirDetalhe as abrirPerfilNegocio, prepararConversa } from "./vitrine.js?v=151";
-import { anelNegocio, esquecerFlashesNegocio } from "./flash-negocio.js?v=29";
+import { abrirDetalhe as abrirPerfilNegocio, prepararConversa } from "./vitrine.js?v=152";
+import { anelNegocio, esquecerFlashesNegocio } from "./flash-negocio.js?v=30";
 import { semPausados } from "./planos-base.js?v=17";
-import { novaPublicacao, definirAoPublicarDiario, anelNoPerfil, novoFlash, novoFlashComVideo, voltarAoFlash, novoDestaque, abrirArquivo, editarDestaquePorId } from "./stories.js?v=218";
+import { novaPublicacao, definirAoPublicarDiario, anelNoPerfil, novoFlash, novoFlashComVideo, voltarAoFlash, novoDestaque, abrirArquivo, editarDestaquePorId } from "./stories.js?v=219";
 window.__hfFlashComVideo = (arq) => novoFlashComVideo(arq);
-import { abrirVerificacao, explicarSelo } from "./verificacao.js?v=204";
+import { abrirVerificacao, explicarSelo } from "./verificacao.js?v=205";
 import { completarGuardados, apagarComGuardado, motivoTexto } from "./guardar.js?v=1";
 import { partesDoTexto, rodapeHashtags } from "./texto-pub.js?v=3";
 import { lerModoDuo } from "./duo-modo.js?v=13";
@@ -249,7 +249,7 @@ async function personalizarPerfil() {
 }
 
 function abrirInsightsPerfil() {
-  import("./insights.js?v=210").then((m) => m.abrirInsights()).catch((e) => toast("Não foi possível abrir as estatísticas: " + erroAmigavel(e)));
+  import("./insights.js?v=211").then((m) => m.abrirInsights()).catch((e) => toast("Não foi possível abrir as estatísticas: " + erroAmigavel(e)));
 }
 
 // ======================================================
@@ -480,7 +480,7 @@ function desenharGrade(container, posts, { proprio, autor, vazio, salvo }) {
     if (url && post.mediaTipo === "video") {
       tile.classList.add("video");
       const v = document.createElement("video");
-      v.src = url; v.muted = true; v.playsInline = true; v.preload = "metadata";
+      v.muted = true; v.playsInline = true; v.preload = "none"; v.src = url; // só a capa (capas-videos.js): com "metadata" o vídeo baixava duas vezes
       tile.appendChild(v);
       const m = el("span", "selo-video"); m.appendChild(icone("play", "i xs")); tile.appendChild(m);
     } else if (url) {
@@ -760,7 +760,7 @@ function opcoesPublicacao(post, art, i) {
           if (post.guardado) { toast(`${motivoTexto(post)}: enquanto isso não dá para editar.`); return; }
           editarPublicacao(post, () => { const novo = itemFeed(post, i); art.replaceWith(novo); feedPerfil.obs?.observe(novo); renderizarGrade($("gradePosts"), meusPosts, { proprio: true, autor: dados, uid: eu.uid, barra: $("abasMeuPerfil") }); });
         } },
-        { rotulo: "Estatísticas", icone: "estrela", fn: () => import("./estatisticas-post.js?v=213").then((m) => m.abrirEstatisticas(post)) },
+        { rotulo: "Estatísticas", icone: "estrela", fn: () => import("./estatisticas-post.js?v=214").then((m) => m.abrirEstatisticas(post)) },
         { rotulo: "Comentários", icone: "chat", fn: () => abrirPost(lista, i, opcoes) },
         { rotulo: "Copiar link", icone: "link", fn: async () => { try { await navigator.clipboard.writeText(linkPub(post.id)); toast("Link da publicação copiado"); } catch { toast("Não foi possível copiar."); } } },
         { rotulo: "Apagar", icone: "lixo", perigo: true, fn: async () => { if (await apagarPublicacao(post)) { art.remove(); lista.splice(lista.indexOf(post), 1); if (!lista.length) fecharFolha("folhaFeed"); } } }
@@ -880,7 +880,7 @@ function mostrarPost() {
     ja.addEventListener("click", () => publicarAgoraPost(post, ja, () => { fecharFolha("folhaPost"); }));
     a.appendChild(ja); extra.appendChild(a);
   }
-  if (proprio) { const st = el("button", "btn sec mini"); st.type = "button"; st.append(icone("estrela", "i xs"), document.createTextNode("Estatísticas")); st.addEventListener("click", () => import("./estatisticas-post.js?v=213").then((m) => m.abrirEstatisticas(post))); extra.appendChild(st); }
+  if (proprio) { const st = el("button", "btn sec mini"); st.type = "button"; st.append(icone("estrela", "i xs"), document.createTextNode("Estatísticas")); st.addEventListener("click", () => import("./estatisticas-post.js?v=214").then((m) => m.abrirEstatisticas(post))); extra.appendChild(st); }
   extra.hidden = !extra.children.length;
   if (!proprio) marcarVista({ ...post, autorId: post.autorId || autor?.uid });
   $("postAnterior").disabled = indice <= 0;
@@ -1262,16 +1262,18 @@ async function abrirPerfilPublico(uid) {
     return;
   }
 
-  const [c1, c2, inv, posts, vins] = await Promise.allSettled([
-    contarRelacoes("alvoId", uid), contarRelacoes("seguidorId", uid),
-    fb.getDoc(fb.doc(fb.db, "relacoes", `${uid}_${eu.uid}`)), buscarPosts(uid), buscarVinculos(uid)
+  // Seguir e Mensagem aparecem assim que dá; as publicações (o mais demorado) entram depois. Antes ficava só o ⋯ e "0" em tudo até vir a última.
+  const cab = ppCab, trocou = () => ppCab !== cab; // abriu outro perfil no meio
+  for (const k of ["posts", "seguidores", "seguindo"]) cab.stat(k).querySelector(".num").textContent = "–";
+  const resto = Promise.allSettled([buscarPosts(uid), buscarVinculos(uid)]);
+  const [c1, c2, inv] = await Promise.allSettled([
+    contarRelacoes("alvoId", uid), contarRelacoes("seguidorId", uid), fb.getDoc(fb.doc(fb.db, "relacoes", `${uid}_${eu.uid}`))
   ]);
-  await meusSeguindoPronto;
+  await meusSeguindoPronto; if (trocou()) return;
   const meSegue = inv.status === "fulfilled" && inv.value.exists();
-  const lista = posts.status === "fulfilled" ? posts.value : [];
   ppContagem.seguidores = c1.status === "fulfilled" ? c1.value : 0;
   ppContagem.seguindo = c2.status === "fulfilled" ? c2.value : 0;
-  preencherCabecalho(ppCab, p, { posts: lista.length, ...ppContagem });
+  preencherCabecalho(ppCab, p, { ...ppContagem }); cab.stat("posts").querySelector(".num").textContent = "–";
   prefPublicas(uid).then((pref) => { if (ppCab) aplicarPref(ppCab, pref); });
   const acoes = ppCab.el("acoes");
   acoes.replaceChildren();
@@ -1284,14 +1286,17 @@ async function abrirPerfilPublico(uid) {
   // Como nas redes sociais: Seguir · Mensagem · ⋯ (Social, compartilhar, bloquear... ficam no ⋯)
   acoes.append(bSeguir, bMsg, botaoOpcoesPerfil(uid, { ...p, comSocial: (p.socialVisibilidade || "todos") !== "ocultar" }));
   salaoAqui(ppCab, uid, p.nome);
+  ppCab.stat("seguidores").addEventListener("click", () => abrirListaRelacoes(uid, "seguidores"));
+  ppCab.stat("seguindo").addEventListener("click", () => abrirListaRelacoes(uid, "seguindo"));
+  const [posts, vins] = await resto; if (trocou()) return;
+  const lista = posts.status === "fulfilled" ? posts.value : [];
+  cab.stat("posts").querySelector(".num").textContent = numero(lista.length);
   // O duo na capa segue a escolha do dono: clicável, só a foto ou oculto.
   desenharDuoCapa(ppCab, uid, p, vins.status === "fulfilled" ? vins.value : []);
   // Atalhos dos negócios: só se a pessoa deixou aparecer no perfil (pref_publicas.negociosNoPerfil; padrão sim).
   Promise.all([buscarNegocios(uid).then((lista) => semPausados(fb, lista)), atalhosNoPerfil(uid)])
     .then(([lista, mostra]) => renderizarNegocios(ppCab.el("negocios"), mostra ? lista : [], { proprio: false, dono: { ...p, uid } })).catch(() => {});
   ppCab.stat("posts").addEventListener("click", () => $("ppGrade").scrollIntoView({ behavior: "smooth" }));
-  ppCab.stat("seguidores").addEventListener("click", () => abrirListaRelacoes(uid, "seguidores"));
-  ppCab.stat("seguindo").addEventListener("click", () => abrirListaRelacoes(uid, "seguindo"));
   renderizarGrade($("ppGrade"), lista, { proprio: false, autor: { ...p, uid }, uid });
 }
 
@@ -1404,6 +1409,7 @@ function botaoSocial(uid) {
 // Duo (Akai Ito): uma rosinha no canto da foto de perfil. O dono escolhe (Social → "Seu duo no perfil" ou Configurações):
 // gaveta (prévia do perfil do duo saindo da rosinha), bolinha (a fotinho, como antes), só a rosinha ou nada; na gaveta e na
 // bolinha também se tocar abre o perfil do duo (duo-modo.js).
+let adiantou = false; // as fotos da prévia do meu duo já foram pedidas nesta página
 function desenharDuoCapa(cab, uid, dono, vinculos = []) {
   const linha = cab.raiz.querySelector(".pf-avatar-wrap");
   const faixa = cab.raiz.querySelector(".pf-linha-av") || linha.parentElement;
@@ -1443,6 +1449,7 @@ function desenharDuoCapa(cab, uid, dono, vinculos = []) {
     // (duo-cartao.js) com os dois, o fio, desde quando, a frase, quem é, as fotos, os números e as ações.
     btn.setAttribute("aria-haspopup", "dialog");
     obterPerfil(duo.outro).then((o) => btn.setAttribute("aria-label", `${papel}: ${o.nome || "Usuário"}`));
+    if (proprio && !adiantou) { adiantou = true; setTimeout(() => import("./duo-cartao.js?v=15").then((m) => m.adiantarFotosDuo(fb, eu.uid, duo.outro, fotosDoPost)).catch(() => {}), 3000); } // depois do resto da página
     // 17/11/2026 (pedido dele, com o desenho): a rosinha abre a GAVETINHA (prévia compacta ao lado da foto); o cartão
     // grande fica no botão de dentro dela. A gavetinha abre na hora (sem esperar o import) e engole o toque de fora.
     let abrindo = false;
@@ -1452,7 +1459,7 @@ function desenharDuoCapa(cab, uid, dono, vinculos = []) {
       abrindo = true;
       btn.classList.add("ativa"); btn.setAttribute("aria-expanded", "true"); navigator.vibrate?.(6);
       try {
-        const [{ abrirPreviaDuo }, perfil] = await Promise.all([import("./duo-cartao.js?v=14"), obterPerfil(duo.outro).catch(() => null)]);
+        const [{ abrirPreviaDuo }, perfil] = await Promise.all([import("./duo-cartao.js?v=15"), obterPerfil(duo.outro).catch(() => null)]);
         const fimCartao = () => { btn.classList.remove("ativa"); btn.setAttribute("aria-expanded", "false"); };
         abrirPreviaDuo({
           fb, eu: eu.uid, dono: { uid, nome: dono.nome, fotoPerfil: dono.fotoPerfil },

@@ -186,23 +186,40 @@ export function quadroDoVideo(fonte, seg = 0.5, { max = 720, qualidade = 0.82, l
 // Capa para mostrar: a do link ou, nos vídeos antigos, um quadro tirado no aparelho (guardado; 2 por vez).
 const capasFeitas = new Map();
 let fila = Promise.resolve(), naFila = 0;
+// As capas tiradas aqui ficam no aparelho (IndexedDB, as 200 mais recentes): antes valiam só enquanto o app estava aberto, e a cada vez o vídeo era
+// baixado de novo só para mostrar o quadradinho (25/12/2026, relato do dono). Saem ao sair da conta (confirmar.js).
+const MAX_CAPAS = 200;
+let bancoP = null;
+const banco = () => (bancoP ||= new Promise((ok) => {
+  try {
+    const r = indexedDB.open("hf-capas", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("capas").createIndex("em", "em");
+    r.onsuccess = () => ok(r.result); r.onerror = r.onblocked = () => ok(null);
+  } catch { ok(null); }
+}));
+const noBanco = async (modo, fn) => { const b = await banco(); if (!b) return null; return new Promise((ok) => { try { const t = b.transaction("capas", modo), r = fn(t.objectStore("capas")); t.oncomplete = () => ok(r?.result ?? null); t.onerror = t.onabort = () => ok(null); } catch { ok(null); } }); };
+const lerCapa = (k) => noBanco("readonly", (s) => s.get(k)).then((x) => (typeof x?.foto === "string" && x.foto.startsWith("data:image/jpeg") ? x.foto : ""));
+function guardarCapa(k, foto) {
+  return noBanco("readwrite", (s) => {
+    s.put({ foto, em: Date.now() }, k);
+    const n = s.count(); n.onsuccess = () => { let sobra = n.result - MAX_CAPAS; if (sobra > 0) s.index("em").openCursor().onsuccess = (e) => { const c = e.target.result; if (c && sobra-- > 0) { c.delete(); c.continue(); } }; };
+  });
+}
+export function apagarCapas() { capasFeitas.clear(); return noBanco("readwrite", (s) => { s.clear(); }); }
 export function miniaturaVideo(url) {
   const c = capaDe(url); if (c) return Promise.resolve(c);
   const chave = String(url || "").split("#")[0]; if (!chave) return Promise.resolve("");
   if (capasFeitas.has(chave)) return capasFeitas.get(chave);
-  let salvo = "";
-  try { salvo = sessionStorage.getItem("hf-capa:" + chave.slice(-80)) || ""; } catch {}
-  if (salvo) { const p = Promise.resolve(salvo); capasFeitas.set(chave, p); return p; }
-  const tr = trechoDe(url);
-  const p = new Promise((ok) => {
-    const vez = () => quadroDoVideo(chave, tr ? tr.ini + 0.4 : 0.5, { max: 480, qualidade: 0.75 }).then((r) => {
+  const tr = trechoDe(url), guardada = chave.slice(-200);
+  const p = lerCapa(guardada).then((salvo) => salvo || new Promise((ok) => {
+    const vez = () => quadroDoVideo(chave, tr ? tr.ini + 0.4 : 0.5, { max: 480, qualidade: 0.75, limite: 20000 }).then((r) => {
       naFila--;
-      if (r) try { sessionStorage.setItem("hf-capa:" + chave.slice(-80), r); } catch {}
+      if (r) guardarCapa(guardada, r); else capasFeitas.delete(chave); // não deu agora (internet lenta): tenta de novo na próxima
       ok(r);
     });
     naFila++;
     if (naFila <= 2) vez(); else fila = fila.then(() => new Promise((f) => vez().then(f)));
-  });
+  }));
   capasFeitas.set(chave, p);
   return p;
 }
@@ -216,7 +233,9 @@ export function pintarCapa(alvo, url) {
   const por = (c) => { if (!c) return; if (ehVid) alvo.poster = c; else { alvo.style.backgroundImage = `url("${c}")`; alvo.classList.add("com-capa"); } };
   if (ehVid && !pronta) alvo.poster = VAZIO;
   if (pronta) { por(pronta); return; }
-  const ir = () => miniaturaVideo(url).then(por).catch(() => {});
+  // Sem capa mesmo assim e com o vídeo sem carregar nada (preload "none", a grade do perfil): carrega o começo dele, como antes.
+  const semCapa = () => { if (ehVid && alvo.preload === "none") { alvo.addEventListener("loadeddata", () => alvo.removeAttribute("poster"), { once: true }); alvo.preload = "metadata"; } };
+  const ir = () => miniaturaVideo(url).then((c) => (c ? por(c) : semCapa())).catch(() => {});
   if (typeof IntersectionObserver === "undefined") { ir(); return; }
   const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); ir(); } }, { rootMargin: "300px" });
   io.observe(alvo);

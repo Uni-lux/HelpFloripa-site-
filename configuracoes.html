@@ -45,10 +45,10 @@
       document.documentElement.dataset.theme = escuro ? "dark" : "light";
     })();
   </script>
-  <link rel="stylesheet" href="rede.css?v=142" />
+  <link rel="stylesheet" href="rede.css?v=143" />
   <script type="module" src="firebase.js"></script>
   <script type="module" src="auth-guard.js"></script>
-  <script type="module" src="configuracoes.js?v=280"></script>
+  <script type="module" src="configuracoes.js?v=281"></script>
 </head>
 <body>
   <header class="topo topo-app">
@@ -62,7 +62,7 @@
     <div class="estado" id="cfgCarregando"><div class="spinner"></div>Carregando...</div>
     <div id="cfgConteudo" hidden>
       <section class="cfgv-inicio" id="cfgvInicio">
-        <button type="button" class="cfgv-perfil" id="cfgEditar" aria-label="Editar perfil"><span class="avatar" id="cfgAvatar"></span><span class="txt"><b id="cfgNome"></b><small id="cfgEmail"></small><em>Editar perfil</em></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
+        <button type="button" class="cfgv-perfil" id="cfgEditar" aria-label="Editar perfil"><span class="avatar" id="cfgAvatar"></span><span class="txt"><b class="nm"><span id="cfgNome"></span><svg class="i cfg-selo" id="cfgSelo" hidden role="img" aria-label="Perfil verificado"><use href="#i-selo"/></svg></b><small id="cfgEmail"></small><em>Editar perfil</em></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
         <h3>Sua conta</h3>
         <div class="cfgv-grupo">
           <button type="button" class="cfgv-ir" data-ir="conta"><span class="ic"><svg class="i"><use href="#i-pessoa"/></svg></span><span class="txt"><b>Dados da conta</b></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
