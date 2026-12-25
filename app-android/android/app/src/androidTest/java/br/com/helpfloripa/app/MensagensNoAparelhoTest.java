@@ -97,6 +97,7 @@ public class MensagensNoAparelhoTest {
     @Test public void lista() throws Exception {
         montar(true, true);
         esperar(() -> tem("Fixadas") && tem("Notas") && tem("Solicitações de mensagem"), "fixadas, Notas e solicitações");
+        esperar(() -> tem("Guilherme Rocha quer conversar com você"), "só a solicitação que tem mensagem (chat só aberto não conta)");
         esperar(() -> tem("Eduardo Lima") && tem("Mensagem de voz") && tem("Chamada de voz perdida"), "as prévias");
         assertFalse("arquivada não aparece", tem("Helena"));
         assertFalse("negócio fica na outra aba", tem("Bruno Reparos"));

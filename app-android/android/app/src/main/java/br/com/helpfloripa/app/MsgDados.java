@@ -223,7 +223,8 @@ final class MsgDados {
             if (MsgTextos.TIPO.containsKey(t)) { c.tipo = t; c.tituloCtx = tit.trim(); }
         }
         Object ped = m.get("pedido");
-        if (ped instanceof Map) c.pedidoParaMim = "pendente".equals(((Map<?, ?>) ped).get("status")) && !uid.equals(((Map<?, ?>) ped).get("de"));
+        // Chat só aberto, sem mensagem, não é solicitação (conversa-acesso.js solicitacaoParaMim).
+        if (ped instanceof Map && !(c.remetente.isEmpty() && c.ultima.trim().isEmpty())) c.pedidoParaMim = "pendente".equals(((Map<?, ?>) ped).get("status")) && !uid.equals(((Map<?, ?>) ped).get("de"));
         return c;
     }
     /** Classificação que a pessoa escolheu: vale enquanto o assunto da conversa for o mesmo (mensagens-app.js assuntoDe). */

@@ -92,8 +92,10 @@ await pb.locator(".modos [data-modo=pessoal]").click(); await pb.waitForTimeout(
 await pb.locator("#btnConfig").click(); await pb.locator('[data-cfg-pag="quem"]').click(); await pb.waitForTimeout(1200);
 ok(await pb.locator("#cfgMsgNegBox").isVisible() && await pb.locator("#cfgMsgNegocios .cfg-msg-op").count() === 2, "com negócio: escolha separada para os negócios");
 await pb.goto(pb.url().replace(/mensagens\.html.*/, "usuarios.html")); await pb.waitForTimeout(3500);
-ok(await pb.locator(".neg-visib").isVisible(), "perfil do dono: botão para esconder os atalhos dos negócios");
-await pb.locator(".neg-visib").click(); await pb.waitForTimeout(1500);
+await pb.locator("#meuPerfilMais").click(); await pb.locator("#opcoesCorpo button", { hasText: "O que aparece no perfil" }).click(); await pb.waitForTimeout(500);
+const visib = pb.locator("#opcoesCorpo button", { hasText: /neg[óo]cios/i }).first();
+ok(await visib.isVisible(), "perfil do dono: ⋯ → O que aparece: esconder os atalhos dos negócios");
+await visib.click(); await pb.waitForTimeout(1500);
 ok((await db.doc(`pref_publicas/${U.bruno}`).get()).data()?.negociosNoPerfil === false, "esconder grava negociosNoPerfil = false");
 await pb.screenshot({ path: "saida/sol-perfil-bruno.png" });
 await pa.goto(pa.url().replace(/mensagens\.html.*/, `usuarios.html?perfil=${U.bruno}`)); await pa.waitForTimeout(3500);
