@@ -4672,6 +4672,10 @@ html:has(> body.com-barra), body.com-barra { overflow-x: clip; }
 .cfgv-perfil .avatar { flex: none; width: 60px; height: 60px; font-size: 20px; }
 .cfgv-perfil .txt { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .cfgv-perfil b { font-size: 17px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cfgv-perfil b.nm { display: flex; align-items: center; gap: 6px; }
+.cfgv-perfil b.nm span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cfgv-perfil .cfg-selo { flex: none; width: 17px; height: 17px; color: var(--accent); }
+.cfgv-perfil .cfg-selo[hidden] { display: none; }
 .cfgv-perfil small { color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cfgv-perfil em { font-style: normal; font-size: 13px; font-weight: 650; color: var(--accent); margin-top: 3px; }
 .cfgv-nota { margin: 9px 6px 0; color: var(--muted); font-size: 12.5px; line-height: 1.45; }

@@ -64,6 +64,15 @@ export function ligarTelaNativa(op) {
   addEventListener("scroll", () => { if (!cobre() || Date.now() < doApp) return; clearTimeout(rolou); rolou = setTimeout(() => { if (cobre()) manda({ rolar: n1(scrollY) }); }, 90); }, { passive: true });
   const juntoDoApp = (y) => { if (!Number.isFinite(y)) return; doApp = Date.now() + 250; scrollTo({ top: Math.max(0, y), behavior: "instant" }); };
 
+  // A cada toque o app dá também um toque de verdade, sem efeito, no meio desta página (TelasPlugin.gesto: libera a galeria e o som). Ele não pode apertar
+  // nada: em 25/12/2026, no Meu diário, "Conexões" abria o perfil de quem estava no meio da lista. Vale também para a janela que o toque acabou de abrir.
+  let pediu = -9999;
+  const noMeio = (e) => Math.abs(e.clientX - innerWidth / 2) < 8 && Math.abs(e.clientY - innerHeight / 2) < 8;
+  addEventListener("click", (e) => {
+    if (!e.isTrusted || e.target?.closest?.("#barraRede")) return;
+    if (document.documentElement.classList.contains("app-cobre") || (performance.now() - pediu < 700 && e.detail && noMeio(e))) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
+
   // ---------- menus, perguntas e avisos do app ----------
   let menuAgora = null, vezMenu = 0, perg = null, avisoFn = null;
   // Abrir a galeria pede um toque de verdade na página: o app dá um toque sem efeito antes (TelasPlugin.gesto) e aqui se espera ele chegar.
@@ -93,6 +102,7 @@ export function ligarTelaNativa(op) {
   const achar = (o) => { const l = o.b === "topo" ? cliqueTopo : feitos.get(o.b)?.clic, el = l?.[o.n]; return el?.isConnected ? el : null; };
   window.__hfTelaDoApp = async (o) => {
     if (!o || typeof o !== "object") return;
+    pediu = performance.now();
     switch (o.acao) {
       case "toque": case "segurar": {
         const el = achar(o); if (!el || camadaAberta()) return mudou();

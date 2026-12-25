@@ -4665,6 +4665,12 @@ chat da equipe).
   **Página lenta para abrir (tela preta, "Carregando o perfil"): `conta-na-hora.js`.** Toda página e cada aba da rede esperava o Google responder se a conta existe (accounts:lookup) e, no celular, baixar a parte de login com Google; agora abre com a conta do aparelho e confere 2,5 s depois
   (conta bloqueada sai). Com o servidor 4 s atrasado, Perfil 4,9 → 0,95 s. **Não voltar ao `getAuth`.** Abertura do app já entrado: `Abertura` parada (ponte + nome) até a página estar à vista (`esperarPagina`), e `Abertura.prepararSistema` põe a ponte na
   abertura do Android 12+. Teste `t-area2.mjs`.
+- **Navegar no app sem piscar (25/12/2026, 6 prints do dono, sem regra, função nem app novo):** (1) "Conexões" abria o perfil de alguém: a cada toque o app dá um toque de verdade no meio da página
+  (`TelasPlugin.gesto`) e o Meu diário (`main.pg`) não tinha a proteção. Agora ela vai junto do `cobrir` (telas-nativas.js) para qualquer página e a tela-nativa.js engole esse toque. (2) A barra de baixo mora em cada página e sumia na
+  troca: `segurarBarra` (rede-app.js) deixa uma cópia até a nova aparecer; **página nova com barra = pôr o nome em `COM_BARRA`**. (3) Selo ao lado do nome nas Configurações. (4) Capa dos vídeos antigos fica no aparelho
+  (IndexedDB `hf-capas`, 200; some ao sair da conta) e a grade do perfil não baixa mais o vídeo inteiro (`preload="none"`). (5) Fotos da prévia do duo: anotadas em `hf-duo-fotos-<uid>` e pedidas antes do toque (`adiantarFotosDuo`).
+  (6) Perfil de outra pessoa: Seguir e Mensagem aparecem antes das publicações. "O Perfil aparece por um instante nas Configurações" NÃO foi reproduzido; causa provável = o item 1 com a página ainda carregando: perguntar a ele. Teste
+  `t-app-navegacao.mjs` (diario | config | duo com STORAGE=1). `t-rede` falha 2 itens também no código de antes.
 - **ONDE PARAMOS (25/12/2026, fim do chat; leia primeiro):** etapa 4 do roteiro (revisão por área). Áreas 1 (acesso e institucionais) e 2 (Início e vitrines)
   prontas e no ar (PRs #389 a #391). **PRÓXIMA: área 3, Meus negócios e planos** (`negocios.html/js/css`, gaveta `planos.js`), no mesmo estilo: compacto, linhas
   curtas, detalhe dentro da opção, sem explicação longa, com referência nas grandes plataformas. Regras e `functions:apagarConta` publicadas em 25/12: nada esperando publicação.
@@ -4677,6 +4683,7 @@ chat da equipe).
   Tela nova no app = `ligarTelaNativa` + `TELAS` (telas-nativas.js): não pede APK novo.
   **Início e vitrines ANTIGOS guardados (pedido dele, pode querer voltar):** `_guardado/inicio-vitrines-antes-25-12-2026/` (fotos, páginas, LEIA-ME e `voltar.py`, testado). Não reverter o PR #391.
   **1. Perguntar logo de cara:**
+  (000000) Toque em Conexões, barra de baixo, selo, vídeos e fotos do duo (PR depois do #392): ficou certo no celular? O Perfil ainda aparece rapidinho nas Configurações?
   (00000) APK do PR #391 (https://github.com/Uni-lux/HelpFloripa-site-/actions/runs/51853558356): a ponte aparece ao abrir, no lugar da tela preta? Do Início para o Diário e o Perfil ficou
   mais rápido? O Início e as vitrines ficaram bons?
   (0000) As telas do app estão ligadas para todos desde 25/12/2026: ficou bom em outros celulares?

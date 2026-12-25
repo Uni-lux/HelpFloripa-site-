@@ -21,7 +21,7 @@ const cap = () => { try { return window.top.Capacitor?.isNativePlatform?.() ? wi
 export function ligarTelasNativas(op) {
   const P = PERFIL_NATIVO ? cap() : null, NOME = "perfil";
   const tem = {}; // telas que o app já tem para mostrar
-  let pronta = false, chegou = 0, visivel = "", arrastando = false, preparando = null, tentou = false, folgaAte = 0, coberto = null, base = 0, pendente = null, vigia = 0, falhouEm = 0;
+  let pronta = false, chegou = 0, visivel = "", arrastando = false, preparando = null, tentou = false, folgaAte = 0, coberto = null, semDesenho = 0, base = 0, pendente = null, vigia = 0, falhouEm = 0;
   const ligada = () => !!P && nativaLigada();
   const ler = (k) => { try { return localStorage.getItem(k) || ""; } catch { return ""; } }, por = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
   const w = () => { try { const j = op.quadro()?.contentWindow; return j && daTela(j.location) ? j : null; } catch { return null; } };
@@ -51,11 +51,16 @@ export function ligarTelasNativas(op) {
   const modo = () => {
     try {
       if (chegando()) { chegou ||= Date.now(); const t = TELAS[arq(op.quadro().contentWindow.location)] || NOME; return tem[t] ? t : tem[visivel] && Date.now() - chegou < 9000 ? visivel : ""; }
-      chegou = 0; const t = w()?.__hfTelaModo?.() || ""; return tem[t] ? t : "";
+      chegou = 0; const t = w()?.__hfTelaModo?.() || ""; if (!t || tem[t]) { semDesenho = 0; return t; }
+      // Pronta, mas o 1º desenho dela ainda vem a caminho: fica a de antes (aparecia a página por um instante).
+      semDesenho ||= Date.now(); if (tem[visivel] && Date.now() - semDesenho < 1500) { setTimeout(conferir, 120); return visivel; }
+      return "";
     } catch { return ""; }
   };
   // Com a tela do app por cima a página não se desenha (e não recebe toques), mas continua medida e viva por baixo.
-  function cobrir(sim) { try { const d = w()?.document.documentElement || null; if (coberto && coberto !== d) coberto = null; if (d && (sim || coberto)) d.classList.toggle("app-cobre", sim); coberto = sim ? d : null; } catch {} }
+  // O estilo vai junto daqui: cada página tem o seu CSS, e a que não tinha a regra (o Meu diário) recebia os toques por baixo.
+  const COBRE = "html.app-cobre body>:is(header,main,.topo,.pagina,.toast){opacity:0!important;transition:none!important}html.app-cobre body>:is(header,main,.topo,.pagina,.toast),html.app-cobre body>:is(header,main,.topo,.pagina) *{pointer-events:none!important}";
+  function cobrir(sim) { try { const d = w()?.document.documentElement || null; if (sim && d && !d.querySelector("#hfCobre")) { const e = d.ownerDocument.createElement("style"); e.id = "hfCobre"; e.textContent = COBRE; d.appendChild(e); } if (coberto && coberto !== d) coberto = null; if (d && (sim || coberto)) d.classList.toggle("app-cobre", sim); coberto = sim ? d : null; } catch {} }
   function conferir() {
     if (!P) return;
     if (!ligada()) { if (pronta) { esquecer(); P.desligar().catch(() => {}); } return; }
@@ -71,6 +76,7 @@ export function ligarTelasNativas(op) {
   function vigiar() {
     if (vigia) return; let n = 0;
     vigia = setInterval(() => {
+      if (visivel && !arrastando) cobrir(true); // um toque enquanto a página nova carrega também não pode acertar nela
       if (chegando() && ++n < 500) return;
       clearInterval(vigia); vigia = 0; const o = pendente; pendente = null;
       try { w()?.__hfTelaTudo?.(); } catch {}

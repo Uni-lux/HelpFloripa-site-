@@ -136,11 +136,12 @@ function css() {
 }
 
 // Fotos do duo: as do Salão (momentos com foto que quem vê pode ver) e as do Diário (sem público escolhido, no ar).
-async function lerFotos(fb, eu, uid, rel, fotosDoPost) {
-  const [mom, diario] = await Promise.all([
-    lerMomentos(fb, eu, uid, rel, { limite: 12 }).catch(() => []),
+async function lerFotos(fb, eu, uid, relP, fotosDoPost) {
+  let certo = true;
+  const [mom, diario] = await Promise.all([ // as duas ao mesmo tempo (o Diário não depende de quem segue quem)
+    Promise.resolve(relP).then((rel) => lerMomentos(fb, eu, uid, rel, { limite: 12 })).catch(() => { certo = false; return []; }),
     fb.getDocs(fb.query(fb.collection(fb.db, "diario"), fb.where("autorId", "==", uid), fb.orderBy("criadoEm", "desc"), fb.limit(12)))
-      .then((s) => s.docs.map((d) => ({ id: d.id, ...d.data() }))).catch(() => [])
+      .then((s) => { if (s.metadata?.fromCache) certo = false; return s.docs.map((d) => ({ id: d.id, ...d.data() })); }).catch(() => { certo = false; return []; })
   ]);
   const agora = Date.now();
   const doSalao = mom.filter((m) => fotoOk(m.foto)).map((m) => ({ tipo: "salao", id: m.id, foto: fotoOk(m.foto), em: ms(m.criadoEm) }));
@@ -148,7 +149,28 @@ async function lerFotos(fb, eu, uid, rel, fotosDoPost) {
     .map((p) => { const f = (fotosDoPost ? fotosDoPost(p) : [p.mediaUrl]).map(fotoSeg).filter(Boolean); return f.length ? { tipo: "diario", id: p.id, foto: f[0], em: ms(p.criadoEm) } : null; })
     .filter(Boolean);
   // o Salão primeiro (escolhidas a dedo), depois as publicações mais recentes
-  return [...doSalao, ...doDiario];
+  const lista = [...doSalao, ...doDiario]; lista.certo = certo; return lista;
+}
+// As fotos da prévia aparecem na hora (25/12/2026, relato do dono: demoravam). As 4 últimas ficam anotadas no aparelho, por conta (só o link), e a lista nova
+// entra por trás; no seu perfil, `adiantarFotosDuo` já busca antes do toque. Lidas há menos de 5 min nesta página: não lê de novo.
+const VALE_FOTOS = 5 * 60000, lidas = new Map();
+const chaveFotos = (eu) => "hf-duo-fotos-" + eu;
+function guardadasDuo(eu, uid) {
+  try { const x = JSON.parse(localStorage.getItem(chaveFotos(eu)) || "{}")[uid]; return Array.isArray(x?.l) ? { em: x.em || 0, l: x.l.filter((f) => f && fotoSeg(f.foto) && !f.foto.startsWith("data:") && /^[A-Za-z0-9_-]{1,128}$/.test(f.id)).slice(0, 4) } : null; } catch { return null; }
+}
+function fotosDoDuo(fb, eu, uid, fotosDoPost) {
+  const k = eu + "|" + uid, j = lidas.get(k); if (j && Date.now() - j.em < VALE_FOTOS) return j.p;
+  const p = lerFotos(fb, eu, uid, relacaoCom(fb, eu, uid).catch(() => ({ euSigo: false, meSegue: false })), fotosDoPost).then((l) => {
+    if (!l.certo) { lidas.delete(k); return l; }
+    try { const t = Object.entries(JSON.parse(localStorage.getItem(chaveFotos(eu)) || "{}")).filter(([u]) => u !== uid).slice(-9); localStorage.setItem(chaveFotos(eu), JSON.stringify(Object.fromEntries([...t, [uid, { em: Date.now(), l: l.slice(0, 4).filter((f) => !f.foto.startsWith("data:")) }]]))); } catch {}
+    return l;
+  });
+  lidas.set(k, { em: Date.now(), p }); p.catch(() => lidas.delete(k)); return p;
+}
+export function adiantarFotosDuo(fb, eu, uid, fotosDoPost) {
+  const g = guardadasDuo(eu, uid), baixar = (l) => l.slice(0, 4).forEach((f) => { const i = new Image(); i.src = f.foto; });
+  if (g && Date.now() - g.em < 6 * VALE_FOTOS) { baixar(g.l); return; } // recente: só deixa as imagens prontas
+  fotosDoDuo(fb, eu, uid, fotosDoPost).then(baixar).catch(() => {});
 }
 function contar(fb, q) { return fb.getCountFromServer(q).then((r) => r.data().count).catch(() => null); }
 
@@ -430,10 +452,9 @@ export function abrirPreviaDuo(op) {
     const novo = avatar(p.fotoPerfil, nm); av.replaceWith(novo); av = novo;
     c.setAttribute("aria-label", `${v.papel || "Duo"}: ${nm}`);
   });
-  const relP = relacaoCom(fb, eu, v.outro).catch(() => ({ euSigo: false, meSegue: false }));
   void pnum; void nMom; void nCon; void nSeg;
-  relP.then((rel) => lerFotos(fb, eu, v.outro, rel, op.fotosDoPost)).catch(() => []).then((lista) => {
-    grade.classList.remove("carregando");
+  const pintarFotos = (lista) => {
+    grade.classList.remove("carregando", "vazia");
     const quatro = lista.slice(0, 4);
     if (!quatro.length) {
       grade.classList.add("vazia");
@@ -445,7 +466,7 @@ export function abrirPreviaDuo(op) {
       const f = quatro[i];
       if (!f) return el("span", "dp-ft vaga");
       const b = el("button", "dp-ft"); b.type = "button"; b.setAttribute("aria-label", f.tipo === "diario" ? "Ver a publicação" : "Ver no cartão do duo");
-      const im = el("img"); im.alt = ""; im.loading = "lazy"; im.decoding = "async"; b.appendChild(im);
+      const im = el("img"); im.alt = ""; im.decoding = "async"; b.appendChild(im);
       im.addEventListener("error", () => im.remove()); im.src = f.foto; // foto que não abre: fica só o quadro, sem o ícone quebrado
       b.addEventListener("click", () => sair(() => (f.tipo === "diario" && op.abrirPost ? op.abrirPost(f.id) : abrirCartaoDuo({ ...op, aoFechar: op.aoFecharCartao }))));
       return b;
@@ -453,6 +474,9 @@ export function abrirPreviaDuo(op) {
     // o tamanho mudou: se passar do fim da tela, sobe
     const alto2 = c.offsetHeight, max2 = (window.visualViewport?.height || innerHeight) - 10;
     if (c.getBoundingClientRect().top + alto2 > max2) c.style.top = Math.max(10, max2 - alto2) + "px";
-  });
+  };
+  const guardadas = guardadasDuo(eu, v.outro)?.l || [], ids = (l) => l.slice(0, 4).map((f) => f.tipo + f.id + f.foto).join();
+  if (guardadas.length) pintarFotos(guardadas);
+  fotosDoDuo(fb, eu, v.outro, op.fotosDoPost).catch(() => []).then((l) => { if (saiu || (guardadas.length && (ids(l) === ids(guardadas) || (!l.length && !l.certo)))) return; pintarFotos(l); });
   return { fechar: sair };
 }
