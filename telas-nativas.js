@@ -1,5 +1,5 @@
 // Telas da rede desenhadas pelo app do Android (TelasPlugin.java / TelaRetrato.java, 25/12/2026), vistas pela casca (rede-app.js): as páginas
-// do quadro do Perfil que chamam ligarTelaNativa (o seu Perfil e as Configurações).
+// do quadro do Perfil que chamam ligarTelaNativa (o seu Perfil, as Configurações e o Meu diário).
 // Mesmo combinado do Mensagens (msgs-nativa.js): a tela do app fica POR CIMA do quadro e acima da barra de baixo, que continua a da página;
 // tocar, deslizar e voltar mostram sempre a mesma. O desenho vem da própria página (tela-nativa.js): um modelo só.
 // O app guarda a última cópia do seu Perfil: ele abre na hora, e a página assume quando termina de carregar.
@@ -10,8 +10,10 @@ import { nativaLigada } from "./msgs-nativa.js?v=4";
 const PERFIL_NATIVO = true;
 
 // Página do quadro → nome da tela.
-const TELAS = { "usuarios.html": "perfil", "configuracoes.html": "config" };
+const TELAS = { "usuarios.html": "perfil", "configuracoes.html": "config", "social.html": "social" };
 const arq = (l) => l.pathname.split("/").pop();
+// Com endereço comprido é outra coisa (o perfil ou o diário de outra pessoa): fica na página. A aba do Meu diário não conta.
+const daTela = (l) => !!TELAS[arq(l)] && (!l.search || (arq(l) === "social.html" && l.search === "?aba=conexoes"));
 
 const cap = () => { try { return window.top.Capacitor?.isNativePlatform?.() ? window.top.Capacitor.Plugins?.TelasNativas || null : null; } catch { return null; } };
 
@@ -22,14 +24,14 @@ export function ligarTelasNativas(op) {
   let pronta = false, chegou = 0, visivel = "", arrastando = false, preparando = null, tentou = false, folgaAte = 0, coberto = null, base = 0, pendente = null, vigia = 0, falhouEm = 0;
   const ligada = () => !!P && nativaLigada();
   const ler = (k) => { try { return localStorage.getItem(k) || ""; } catch { return ""; } }, por = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
-  const w = () => { try { const j = op.quadro()?.contentWindow; return j && TELAS[arq(j.location)] && !j.location.search ? j : null; } catch { return null; } };
+  const w = () => { try { const j = op.quadro()?.contentWindow; return j && daTela(j.location) ? j : null; } catch { return null; } };
   const esquecer = () => { pronta = false; visivel = ""; for (const k of Object.keys(tem)) delete tem[k]; cobrir(false); };
   // O quadro ainda está carregando a página da tela? (outra página nele: não)
   const chegando = () => {
     try {
       const q = op.quadro(); if (!q) return true;
       const j = q.contentWindow, l = j.location; if (l.href === "about:blank") return /usuarios\.html$/.test(q.getAttribute("src") || "");
-      if (!TELAS[arq(l)] || l.search) return false;
+      if (!daTela(l)) return false;
       return j.__hfTelaPronta !== true && !j.document.querySelector("#estadoErro:not([hidden])");
     } catch { return false; }
   };
@@ -83,7 +85,7 @@ export function ligarTelasNativas(op) {
     if (o.acao === "arrastoComecou") { if (visivel !== NOME) return; vezArrasto = op.comecar(o.lado) === true; return; }
     if (o.acao === "arrasto") { if (vezArrasto) op.mover((Number(o.p) || 0) * innerWidth); return; }
     if (o.acao === "arrastoFim") { if (vezArrasto) op.terminar(o.vai === true, Number(o.v) || 0); vezArrasto = false; return; }
-    if (chegando()) { if (o.acao === "puxar") P.receber({ m: { tela: visivel || NOME, puxou: 1 } }).catch(() => {}); else if (o.acao === "toque" && o.nome && modo() === NOME && arq(op.quadro()?.contentWindow?.location || { pathname: "" }) !== "configuracoes.html") pendente = { ...o, em: Date.now() }; vigiar(); return; }
+    if (chegando()) { if (o.acao === "puxar") P.receber({ m: { tela: visivel || NOME, puxou: 1 } }).catch(() => {}); else if (o.acao === "toque" && o.nome && modo() === NOME && !["configuracoes.html", "social.html"].includes(arq(op.quadro()?.contentWindow?.location || { pathname: "" }))) pendente = { ...o, em: Date.now() }; vigiar(); return; }
     try { w()?.__hfTelaDoApp?.(o); } catch (e) { console.warn("[Telas do app]", e); }
   };
   // No deslize a tela anda junto com o quadro. f = posição em larguras; null = acabou.

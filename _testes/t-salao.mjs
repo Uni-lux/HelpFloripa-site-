@@ -27,7 +27,7 @@ p.on("pageerror", (e) => erros.push(e.message));
 await p.waitForSelector("#painelSalao:not([hidden])", { timeout: 25000 }); await p.waitForTimeout(2500);
 ok(await p.locator("#abaSalao[aria-selected=true]").count() === 1 && await p.locator("#painelConexoes[hidden]").count() === 1, "abre na aba Salão");
 ok(await p.locator("#dqf a[href*='destaque=dq_salao']").count() === 1, "destaque do Flash no Salão");
-ok(await p.locator("#slNovo .sl-add").count() === 1 && await p.locator("#slNovo .sl-med").count() === 2, "barra do dono: quanto cabe (fotos, exposição) + Adicionar");
+ok(await p.locator("#secExpo, #slNovo, .sl-cab").count() === 0 && await p.locator("#dqf a.novo").count() === 1, "sem títulos nem barras soltas; destaques com Novo");
 
 // "+" do topo: escolher o que adicionar
 await p.locator("#btnAdd").click(); await p.waitForTimeout(400);
@@ -46,7 +46,7 @@ await p.locator(".folha.aberta").screenshot({ path: "saida/salao-editor.png" });
 await p.locator("#edmSalvar").click(); await p.waitForTimeout(1800);
 let ms = (await db.collection("momentos").where("uid", "==", ids.ana).get()).docs.map((d) => d.data());
 ok(ms.length === 1 && ms[0].fixado === true && ms[0].categoria === "viagem" && ms[0].data === "2024-07-12" && ms[0].foto.startsWith("data:image/jpeg"), "momento gravado (exposição, viagem, data, foto)");
-ok(await p.locator("#expo .expo-card").count() === 1 && (await p.locator("#expo").textContent()).includes("Gramado"), "Em exposição");
+ok(await p.locator("#galeria .g-tile").first().getAttribute("aria-label") === "Viagem a Gramado" && await p.locator("#galeria .g-tile .g-fix").count() === 1, "fixada no topo da galeria");
 ok(await p.locator("#galeria .g-tile:not(.novo)").count() === 1, "na galeria");
 // lembrança só para seguidores e um momento "só eu"
 await p.locator("#btnAdd").click(); await p.waitForTimeout(300); await p.locator("#crFoto").click(); await p.waitForTimeout(400);
@@ -56,7 +56,7 @@ await p.locator('#edmCats button[data-cat="trabalho"]').click();
 await p.locator('#edmVer button[data-v="seguidores"]').click();
 await p.evaluate(() => { const d = document.querySelector("#edmData"); d.value = "2019-03-01"; d.dispatchEvent(new Event("change", { bubbles: true })); });
 await p.locator("#edmSalvar").click(); await p.waitForTimeout(1500);
-await p.locator("#slNovoFoto").click(); await p.waitForTimeout(300); await p.locator("#crFoto").click(); await p.waitForTimeout(400);
+await p.locator("#btnAdd").click(); await p.waitForTimeout(300); await p.locator("#crFoto").click(); await p.waitForTimeout(400);
 await p.locator("#edmArquivo").setInputFiles("saida/retrato.jpg"); await p.waitForTimeout(1000);
 await p.locator("#edmTitulo").fill("Só minha");
 await p.locator('#edmVer button[data-v="eu"]').click();
@@ -66,8 +66,8 @@ ok(ms.length === 3 && ms.some((m) => m.categoria === "trabalho" && m.ver === "se
 ok(await p.locator("#galeria .g-tranca").count() === 2, "cadeado na foto que não é para todos");
 ok(await p.locator("#stMom").textContent() === "3", "número de momentos no topo");
 // visor
-await p.locator("#expo .expo-card").first().click(); await p.waitForTimeout(500);
-ok(await p.locator(".mv .mv-slide").count() === 1 && (await p.locator(".mv").textContent()).includes("Primeira viagem"), "visor em tela cheia com a história");
+await p.locator("#galeria .g-tile").first().click(); await p.waitForTimeout(500);
+ok(await p.locator(".mv .mv-slide").count() === 3 && (await p.locator(".mv").textContent()).includes("Primeira viagem"), "visor em tela cheia com a história");
 await p.screenshot({ path: "saida/salao-visor.png" });
 await p.goBack(); await p.waitForTimeout(500);
 ok(await p.locator(".mv").count() === 0, "voltar do celular fecha o visor");
@@ -90,9 +90,9 @@ const B = await navegador({ mobile: true });
 const q = await entrar(B.ctx, "bruno", `social.html?uid=${ids.ana}`);
 q.on("pageerror", (e) => erros.push(e.message));
 await q.waitForSelector("#painelSalao:not([hidden])", { timeout: 25000 }); await q.waitForTimeout(2500);
-const t = await q.locator("#painelSalao").textContent();
+const t = (await q.locator("#galeria .g-tile").evaluateAll((l) => l.map((x) => x.getAttribute("aria-label")))).join(" ");
 ok(t.includes("Gramado") && !t.includes("Primeiro emprego") && !t.includes("Só minha"), "visitante vê só o \"todos\"");
-ok(await q.locator("#slNovo:not([hidden]), #galNovo, .mv-acoes").count() === 0, "visitante sem botões de editar");
+ok(await q.locator("#btnAdd:not([hidden]), #galNovo, .mv-acoes").count() === 0, "visitante sem botões de editar");
 ok(await q.locator("#stMom").textContent() === "1", "visitante: 1 momento");
 await q.goto(BASE + `usuarios.html?perfil=${ids.ana}`); await q.waitForTimeout(3500);
 await q.waitForSelector("#ppCabecalho .pf-salao", { timeout: 15000 }).catch(() => {}); await q.screenshot({ path: "saida/salao-visita.png" });

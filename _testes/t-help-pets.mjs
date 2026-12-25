@@ -45,8 +45,8 @@ await p.waitForSelector("#folhaPerfil.aberta", { timeout: 10000 }).catch(() => {
 ok((await p.locator("#ppCabecalho .pf-nome").textContent()).includes("Bruno"), "Ver perfil abre o perfil do duo");
 
 // 2) Configurações do Social em lista
-await p.goto(BASE + "social.html?aba=conexoes"); await p.waitForSelector("#btnConfig", { timeout: 25000 }); await p.waitForTimeout(1500);
-await p.locator("#btnConfig").tap(); await p.waitForTimeout(500);
+await p.goto(BASE + "social.html?aba=conexoes"); await p.waitForSelector("#btnMais:not([hidden])", { timeout: 25000 }); await p.waitForTimeout(1500);
+await p.locator("#btnMais").tap(); await p.waitForTimeout(300); await p.locator("#btnConfig").tap(); await p.waitForTimeout(500);
 ok(await p.locator(".folha.aberta .cfg-row").count() >= 6 && await p.locator(".folha.aberta .dm-grade").count() === 0, "configurações em lista (sem os modelos grandes no meio)");
 await p.screenshot({ path: "saida/social-config.png" });
 await p.locator("#cfgPrivacidade").tap(); await p.waitForTimeout(300);
@@ -58,7 +58,7 @@ await p.locator(".folha-fundo.empilhada [data-fechar]").tap(); await p.waitForTi
 await p.locator(".folha.aberta [data-fechar]").first().tap(); await p.waitForTimeout(300);
 
 // 3) cuidado: Help + pets
-ok(await p.locator("#cdSos .hlp-pedir").count() === 1 && await p.locator("#cdPets").count() === 1 && await p.locator("#cdPresentes").count() === 1, "Help + Pets + Presentes no Social");
+ok(await p.locator("#cdHelpPedir").count() === 1 && await p.locator("#cdPets").count() === 1 && await p.locator("#cdPresentes").count() === 1, "Help + Pets + Presentes no Social");
 await p.locator("#cdPets").tap(); await p.waitForTimeout(400);
 await p.locator("#petsNovo").tap(); await p.waitForSelector(".pc-fundo #pcNome");
 await p.locator("#pcNome").fill("Thor"); await p.locator("#pcIdade").fill("3 anos");
@@ -69,9 +69,9 @@ await p.locator("#pcSalvar").tap(); await p.waitForTimeout(1500);
 const pets = (await db.collection("pets").where("donoId", "==", ids.ana).get()).docs.map((d) => d.data());
 const thor = pets.find((x) => x.nome === "Thor");
 ok(thor && thor.idade === "3 anos" && thor.raca === "Shih-tzu" && thor.cores.includes("caramelo") && thor.porte === "M", "pet gravado com idade, raça, cor e porte");
-ok((await p.locator("#cdPets small").textContent()).includes("com RG"), "Social mostra o pet");
+ok(await p.locator("#hsAvw .pet-bol").count() === 1, "Social mostra o pet ao lado da foto");
 await p.locator("#cdPets").tap(); await p.waitForTimeout(400);
-ok(await p.locator('.pet-card').count() >= 1 && (await p.locator(".pet-card .pet-rg").first().textContent()).startsWith("HF-PET-"), "lista dos pets com o RG");
+ok(await p.locator(".pet-l").count() >= 1 && /alertas\.html\?pet=/.test(await p.locator(".pet-l a").first().getAttribute("href")) && await p.locator(".pet-l .pet-ed").count() >= 1, "lista dos pets: tocar abre o RG, lápis edita");
 await p.locator(".folha.aberta [data-fechar]").first().tap(); await p.waitForTimeout(300);
 
 // 4) Rede de Help
@@ -90,7 +90,7 @@ await p.screenshot({ path: "saida/help-rede.png" });
 await p.locator("#hpSalvar").tap(); await p.waitForTimeout(1200);
 const conta = (await db.doc(`usuarios/${ids.ana}`).get()).data();
 ok(conta.help?.contatos?.[0]?.tel === "48999990000" && conta.help.ligar === "190" && Array.isArray(conta.help.social) && conta.help.msg === "Tenho asma." && conta.help.contatos[0].rel === "Mãe" && conta.help.ficha?.sangue === "O+" && conta.help.ficha?.alergias === "dipirona", "rede salva na conta (contatos, ligar, social escolhido, recado)");
-ok((await p.locator("#cdSos small").textContent()).includes("1 contato"), "resumo da rede no Social");
+ok((await p.locator("#cdHelpRede").getAttribute("aria-label")).includes("1 contato"), "resumo da rede no Social");
 
 // 5) Help rápido
 await p.goto(BASE + "alertas.html?sos=rapido"); await p.waitForSelector(".al-rapido", { timeout: 25000 });

@@ -85,7 +85,7 @@ pb.on("pageerror", (e) => erros.push("bruno: " + e.message));
 await pb.waitForSelector("#folhaPerfil .pf-salao:not([hidden])", { timeout: 20000 }).catch(() => {}); await pb.waitForTimeout(1500);
 ok(await pb.locator("#folhaPerfil .com-flash").count() >= 1, "visitante vê o anel do flash no ar");
 await pb.goto(BASE + `social.html?uid=${U.ana}`); await pb.waitForSelector("#dqf a", { timeout: 20000 }); await pb.waitForTimeout(800);
-ok(await pb.locator("#dqf a.novo").count() === 0 && await pb.locator("#dqfArquivo[hidden]").count() === 1 && await pb.locator("#dqf a", { hasText: "Viagens 2026" }).count() === 1, "visitante vê o destaque no Salão (sem Novo/Arquivo)");
+ok(await pb.locator("#dqf a.novo").count() === 0 && await pb.locator("#dqfArquivo").count() === 0 && await pb.locator("#dqf a", { hasText: "Viagens 2026" }).count() === 1, "visitante vê o destaque no Salão (sem Novo/Arquivo)");
 await pb.locator("#dqf a", { hasText: "Viagens 2026" }).tap();
 await pb.waitForSelector(".story-visor", { timeout: 10000 }); await pb.waitForTimeout(800);
 ok((await pb.locator(".story-nome strong").textContent()) === "Viagens 2026" && await pb.locator(".story-barra").count() === 3, "visitante abre o destaque: nome no topo e os 3 flashes");

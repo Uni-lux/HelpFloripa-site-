@@ -56,9 +56,9 @@ for (const [pg, tit] of [["social.html", "Meu diário"], ["configuracoes.html", 
   if (pg === "social.html") {
     ok(await p.locator("#duo:not([hidden]) .ak-linha").count() === 1, "Social: cartão do duo (Akai Ito) no Salão");
     await p.locator("#abaConexoes").click(); await p.waitForTimeout(300);
-    const ceu = await p.evaluate(() => ({ destaques: document.querySelectorAll("#destaques .dest:not(.novo)").length, cartoes: document.querySelectorAll("#rede .pessoa").length,
+    const ceu = await p.evaluate(() => ({ atalhos: document.querySelectorAll("#secCuidado .cd-i").length, cartoes: document.querySelectorAll("#rede .pessoa").length,
       filtros: document.querySelectorAll("#filtros button").length }));
-    ok(ceu.destaques === 3 && ceu.cartoes === 3 && ceu.filtros === 5, `Social: 3 destaques, 3 cartões e 5 filtros (${JSON.stringify(ceu)})`);
+    ok(ceu.atalhos === 4 && ceu.cartoes === 3 && ceu.filtros === 4, `Social: 4 atalhos, 3 pessoas e 4 filtros (só os grupos que têm alguém) (${JSON.stringify(ceu)})`);
     await p.locator('#filtros button[data-cat="familia"]').click(); await p.waitForTimeout(300);
     ok(await p.locator("#rede .pessoa").count() === 1 && await p.locator("#duo").isHidden(), "Social: filtro Família mostra só o grupo");
     await p.locator('#filtros button:not([data-cat])').click(); await p.waitForTimeout(300);
