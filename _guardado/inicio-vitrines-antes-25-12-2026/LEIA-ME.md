@@ -3,7 +3,7 @@
 Guardado a pedido do dono, para poder voltar se ele quiser. A versão nova entrou no PR #391; a antiga é o commit `abb793da`.
 Esta pasta começa com `_`: não vai para o site.
 
-- `fotos/` — como cada página era, no celular (360 px, escuro e claro) e no computador.
+- `fotos/` — celular (360 px) no tema escuro, as 7 páginas; tema claro e computador, só Início e Freelances.
 - `paginas/` — o HTML antigo das 7 páginas (index, servicos, delivery, shopping, imoveis, saude, automotivo).
 - `estilos-e-codigo/` — o CSS e o JS da época, só para consulta.
 - `voltar.py` — põe o desenho antigo de volta na página pedida, com o código de hoje:
