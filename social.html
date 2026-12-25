@@ -569,7 +569,7 @@
     import { ESTILOS_DUO, lerModoDuo, montarModoDuo, valorDuo, textoModoDuo, salvarModoDuo, duoDaConta } from "./duo-modo.js?v=13";
     import { iconeEl, iconeEspecie } from "./icones-hf.js?v=4";
     import { QUEM_PODE } from "./presentes-base.js?v=2";
-    import { CATEGORIAS, catDe, VER_MOMENTO, MAX_MOMENTOS, LIMITES_SALAO, contarSalao, MODELOS_GALERIA, modeloGaleria, DESENHO_MODELO, quando, ordenar, relacaoCom, lerMomentos, lerDestaquesFlash, fotoOk, reduzirFotoSalao } from "./salao-base.js?v=3";
+    import { CATEGORIAS, catDe, VER_MOMENTO, MAX_MOMENTOS, LIMITES_SALAO, contarSalao, MODELOS_GALERIA, modeloGaleria, DESENHO_MODELO, quando, ordenar, relacaoCom, lerMomentos, lerDestaquesFlash, fotoOk, reduzirFotoSalao } from "./salao-base.js?v=4";
     const $ = (id) => document.getElementById(id);
     // Duo inclui namorado(a) e cônjuge: é a pessoa ligada pelo Akai Ito.
     const TIPOS = {
@@ -1113,7 +1113,7 @@
 
     // ---------- Akai Ito (16/11/2026: uma linha compacta que abre o cartão do duo, duo-cartao.js) ----------
     function abrirDuo(c) {
-      import("./duo-cartao.js?v=11").then(({ abrirCartaoDuo }) => abrirCartaoDuo({
+      import("./duo-cartao.js?v=12").then(({ abrirCartaoDuo }) => abrirCartaoDuo({
         fb, eu: eu.uid, dono: { uid: donoId, nome: dono.nome, fotoPerfil: dono.fotoPerfil },
         vinculo: { ...c, papel: TIPOS[c.tipo]?.[0] || "Duo" }, perfil: c.perfil, podeAbrir: proprio || clicavel, toast,
         retrato: c.retrato ? lerRetrato(c) : null,

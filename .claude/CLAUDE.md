@@ -4630,6 +4630,7 @@ chat da equipe).
   navegador não abre). `abrirOpcoes`, `confirmarHF` e `toast` já vão para o app; folhas e formulários abrem na página, com a tela do app saindo da frente. Só `::before/::after` com `position: absolute` são desenhados; sombra com borrão não é. O Perfil abre pela última cópia
   guardada no celular (apagada ao sair da conta). Mesma chave de teste do Mensagens, agora "Telas do app (em teste)"; `PERFIL_NATIVO = false` desliga. Continuam na página: perfil de OUTRA pessoa, Editar perfil, listas e as Configurações do Mensagens. Testes: `t-perfil-nativo.mjs [360] [claro]`,
   `t-perfil-copia.mjs` e, no Android virtual, `PerfilNoAparelhoTest` (com os modelos de `360`). Não testado num celular.
+  **Meu diário no perfil = só um ícone (livro) ao lado do ⋯ (pedido dele, 25/12/2026: "compactado"; NÃO voltar ao cartão com fotos)**: `salaoNoPerfil` em salao-base.js; no perfil dos outros só aparece se há momento ou destaque para ver.
 - **ONDE PARAMOS (24/12/2026, leia primeiro; substitui as notas de fim de chat de 19, 20 e 22/12):** As 4 etapas das telas nativas estão prontas.
   Nada para publicar: `ligacao` e `conferirMensagem` publicadas por ele em 25/12.
   **1. Perguntar logo de cara:**

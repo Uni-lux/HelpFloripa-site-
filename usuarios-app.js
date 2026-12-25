@@ -27,7 +27,7 @@ import { abrirVerificacao, explicarSelo } from "./verificacao.js?v=201";
 import { completarGuardados, apagarComGuardado, motivoTexto } from "./guardar.js?v=1";
 import { partesDoTexto, rodapeHashtags } from "./texto-pub.js?v=3";
 import { lerModoDuo } from "./duo-modo.js?v=13";
-import { salaoNoPerfil } from "./salao-base.js?v=3";
+import { salaoNoPerfil } from "./salao-base.js?v=4";
 import { textoOffline, ehErroOffline } from "./sem-internet.js?v=9";
 
 // ======================================================
@@ -167,9 +167,6 @@ function renderizarMeuPerfil() {
     segurarFoto(meuCab.raiz.querySelector(".pf-avatar-wrap"), () => ({ uid: eu.uid, p: dados, proprio: true }));
     anelNoPerfil(meuCab.el("avatar"), eu.uid);
     voltarAoFlash(); // voltou de um link aberto de dentro de um flash
-    // Salão (16/11/2026, ideia dele): os destaques do Flash, os momentos e as lembranças moram no Social;
-    // aqui fica o cartão com a prévia que leva até lá.
-    salaoAqui(meuCab, eu.uid, dados.nome);
     // Ações
     const acoes = meuCab.el("acoes");
     const bEditar = document.createElement("button");
@@ -188,6 +185,7 @@ function renderizarMeuPerfil() {
     bMais.appendChild(icone("pontos", "i s"));
     bMais.addEventListener("click", menuMeuPerfil);
     acoes.append(bEditar, bComp, bMais);
+    salaoAqui(meuCab, eu.uid, dados.nome); // o ícone do Meu diário, antes do ⋯
     // Estatísticas
     meuCab.stat("posts").addEventListener("click", () => $("painelPosts").scrollIntoView({ behavior: "smooth", block: "start" }));
     meuCab.stat("seguidores").addEventListener("click", () => abrirListaRelacoes(eu.uid, "seguidores"));
@@ -1221,7 +1219,6 @@ async function abrirPerfilPublico(uid) {
   pintarLinksPerfil(ppCab, uid);
   anelNoPerfil(ppCab.el("avatar"), uid);
   voltarAoFlash();
-  salaoAqui(ppCab, uid, p.nome);
   segurarFoto(ppCab.raiz.querySelector(".pf-avatar-wrap"), () => ({ uid, p, proprio: false }));
   // Topo do perfil de outra pessoa (como nos apps): voltar · @nome (e o selo) · compartilhar.
   const tp = $("tPerfilPublico"); tp.replaceChildren();
@@ -1286,6 +1283,7 @@ async function abrirPerfilPublico(uid) {
   bMsg.addEventListener("click", () => iniciarConversa(uid));
   // Como nas redes sociais: Seguir · Mensagem · ⋯ (Social, compartilhar, bloquear... ficam no ⋯)
   acoes.append(bSeguir, bMsg, botaoOpcoesPerfil(uid, { ...p, comSocial: (p.socialVisibilidade || "todos") !== "ocultar" }));
+  salaoAqui(ppCab, uid, p.nome);
   // O duo na capa segue a escolha do dono: clicável, só a foto ou oculto.
   desenharDuoCapa(ppCab, uid, p, vins.status === "fulfilled" ? vins.value : []);
   // Atalhos dos negócios: só se a pessoa deixou aparecer no perfil (pref_publicas.negociosNoPerfil; padrão sim).
@@ -1454,7 +1452,7 @@ function desenharDuoCapa(cab, uid, dono, vinculos = []) {
       abrindo = true;
       btn.classList.add("ativa"); btn.setAttribute("aria-expanded", "true"); navigator.vibrate?.(6);
       try {
-        const [{ abrirPreviaDuo }, perfil] = await Promise.all([import("./duo-cartao.js?v=11"), obterPerfil(duo.outro).catch(() => null)]);
+        const [{ abrirPreviaDuo }, perfil] = await Promise.all([import("./duo-cartao.js?v=12"), obterPerfil(duo.outro).catch(() => null)]);
         const fimCartao = () => { btn.classList.remove("ativa"); btn.setAttribute("aria-expanded", "false"); };
         abrirPreviaDuo({
           fb, eu: eu.uid, dono: { uid, nome: dono.nome, fotoPerfil: dono.fotoPerfil },
