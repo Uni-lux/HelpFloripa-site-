@@ -5,7 +5,7 @@ import { navegador, entrar, USUARIOS as U } from "./nav.mjs";
 const ok = (c, t) => { console.log(c ? "  ✔" : "  ✘", t); if (!c) process.exitCode = 1; };
 const esperar = async (fn, ms = 15000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await fn().catch(() => false)) return true; await new Promise((r) => setTimeout(r, 120)); } return false; };
 const app = ({ uid, ligada, conta }) => {
-  if (ligada) localStorage.setItem("hf-msgs-nativa", "1"); else localStorage.removeItem("hf-msgs-nativa");
+  if (ligada) localStorage.setItem("hf-msgs-nativa", "1"); else localStorage.setItem("hf-msgs-nativa", "0");
   if (window.top !== window) { window.HFNativo = window.top.HFNativo; return; }
   const N = window.__n = { preparar: [], estado: [], mostrar: [], esconder: 0, lado: [], filtrar: [], topo: 0, desligar: 0, visivel: false };
   window.HFNativo = { msgLado: (f) => N.lado.push(f) };
@@ -101,15 +101,16 @@ async function abrir(cfg) {
   await new Promise((r) => setTimeout(r, 1500));
   ok(!(await n(() => window.__n.preparar.length + window.__n.mostrar.length)), "chave desligada: a lista da página, como antes");
   await m().evaluate(() => document.getElementById("btnConfig").click());
-  ok(await m().evaluate(() => document.getElementById("cfgNativaLinha").hidden), "quem não é da equipe não vê a chave do teste");
+  ok(await m().evaluate(() => document.getElementById("cfgNativaLinha").hidden), "a chave do teste não aparece mais");
   await m().evaluate((u) => { localStorage.setItem("hf-equipe-" + u, JSON.stringify({ eh: true })); document.querySelector('[data-cfg-pag="conversas"]').click(); }, U.ana);
   await m().evaluate(() => { document.querySelector("#painelConfig [data-fechar-painel]").click(); });
   await new Promise((r) => setTimeout(r, 500));
-  ok(await m().evaluate(() => !document.getElementById("cfgNativaLinha").hidden), "a equipe vê");
-  await m().evaluate(() => document.getElementById("cfgNativa").click());
+  ok(await m().evaluate(() => document.getElementById("cfgNativaLinha").hidden), "nem para a equipe (ligado para todos)");
+  const chave = (v) => m().evaluate((v) => (v ? localStorage.removeItem("hf-msgs-nativa") : localStorage.setItem("hf-msgs-nativa", "0")), v);
   await m().evaluate(() => document.querySelector("#painelConfig [data-fechar-painel]").click());
-  ok(await vis(true), "ligou: a lista do app aparece na hora");
-  await m().evaluate(() => document.getElementById("cfgNativa").click());
+  await chave(true);
+  ok(await vis(true), "sem nada guardado: ligada para todos");
+  await chave(false);
   ok(await vis(false) && await n(() => window.__n.desligar) === 1, "desligou: volta a de antes");
   await A.ctx.close().catch(() => {});
   const b = await abrir({ ligada: true, conta: "outra" });

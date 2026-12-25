@@ -186,7 +186,7 @@ export function guardarSaida() {
     aberta = true;
     const sair = await confirmarHF({
       titulo: painel ? "Sair do painel?" : "Sair do Help Floripa?",
-      texto: painel ? "Você vai sair do painel da equipe. Quer mesmo sair?" : "Você vai sair do site. Quer mesmo sair?",
+      texto: painel ? "Você vai sair do painel da equipe. Quer mesmo sair?" : "Você pode voltar quando quiser.",
       ok: "Sair", cancelar: "Ficar", icone: "porta", semVoltar: true
     });
     aberta = false;

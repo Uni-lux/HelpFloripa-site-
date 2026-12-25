@@ -341,7 +341,7 @@
   <script type="module" src="auth-guard.js"></script>
   <script type="module">
     // Barra inferior, menu lateral e contadores (os mesmos das outras páginas da rede).
-    import { iniciarRede, montarBarraRede, pintarBarraRede, ouvirAvisos } from "./rede.js?v=246";
+    import { iniciarRede, montarBarraRede, pintarBarraRede, ouvirAvisos } from "./rede.js?v=247";
     iniciarRede().then(() => { montarBarraRede(""); pintarBarraRede(); ouvirAvisos({ notificarNovos: false }); }).catch(() => {});
   </script>
 </head>
@@ -422,7 +422,7 @@
     import { gravarNaRede } from "./gravar-rede.js?v=1";
     import { fotoSegura } from "./seguranca.js?v=8";
     import { proteger } from "./protecao.js?v=5";
-    import { confirmarHF } from "./confirmar.js?v=23";
+    import { confirmarHF } from "./confirmar.js?v=24";
     import { ESTILOS_DUO, lerModoDuo, montarModoDuo, valorDuo, textoModoDuo, salvarModoDuo, duoDaConta } from "./duo-modo.js?v=13";
     import { iconeEl, iconeEspecie } from "./icones-hf.js?v=4";
     import { QUEM_PODE } from "./presentes-base.js?v=2";
@@ -750,7 +750,7 @@
       return aceitas().map((c) => ({ uid: c.outro, nome: c.perfil.nome || "Usuário", foto: urlSegura(c.perfil.fotoPerfil) || "", papel: TIPOS[c.tipo]?.[0] || nomeGrupo(c.cat) }));
     }
     function abrirRedeHelp() {
-      import("./help-rede.js?v=20").then(({ abrirConfigHelp }) => abrirConfigHelp({ fb, uid: eu.uid, dados: conta || (conta = {}), social: socialDoHelp(), toast, aoSalvar: () => desenharCuidado() }))
+      import("./help-rede.js?v=21").then(({ abrirConfigHelp }) => abrirConfigHelp({ fb, uid: eu.uid, dados: conta || (conta = {}), social: socialDoHelp(), toast, aoSalvar: () => desenharCuidado() }))
         .catch(() => toast("Não foi possível abrir agora."));
     }
     function desenharCuidado() {
@@ -763,7 +763,7 @@
       const pedir = ata("a", "cdHelpPedir", "help", "Pedir ajuda"); pedir.classList.add("help"); pedir.href = "alertas.html?sos=novo";
       const rede = ata("b", "cdHelpRede", "escudo", "Rede de Help", () => abrirRedeHelp());
       box.replaceChildren(pedir, rede, ata("b", "cdPets", "pata", "Pets", () => abrirMeusPets()), ata("b", "cdPresentes", "presente", "Presentes", () => abrirPresentes()));
-      import("./help-rede.js?v=20").then(({ lerHelp, resumoHelp }) => {
+      import("./help-rede.js?v=21").then(({ lerHelp, resumoHelp }) => {
         const h = lerHelp(conta || {}), n = aceitas().length;
         rede.title = n || h.contatos.length ? resumoHelp(h, n) : "Escolha quem recebe quando você pedir ajuda"; rede.setAttribute("aria-label", "Rede de Help. " + rede.title);
         if (h.rapido) { segurarHelp(pedir); pedir.title = "Toque para pedir ajuda. Segure 1 segundo para o Help rápido."; pedir.setAttribute("aria-label", pedir.title); }
@@ -807,7 +807,7 @@
       });
     }
     function editarPetAqui(p) {
-      import("./pet-cadastro.js?v=23").then(({ abrirCadastroPet }) => abrirCadastroPet({
+      import("./pet-cadastro.js?v=24").then(({ abrirCadastroPet }) => abrirCadastroPet({
         fb, uid: eu.uid, dados: { ...dono, ...(conta || {}) }, pet: p, toast,
         aoSalvar: (novo) => { const l = (pets.get(eu.uid) || []).filter((x) => x.id !== novo.id); l.unshift(novo); pets.set(eu.uid, l); desenharTudo(); }
       })).catch(() => toast("Não foi possível abrir agora."));

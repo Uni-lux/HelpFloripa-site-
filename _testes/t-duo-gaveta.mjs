@@ -55,7 +55,7 @@ ok(await p.locator("#filtros button.on[data-cat=amizade]").count() === 1 && awai
 await p.locator("#filtros button[data-cat=amizade]").tap(); await p.waitForTimeout(300);
 await p.locator("#rede .pessoa .pe-pes button.msg").first().tap();
 ok(await p.waitForURL(/mensagens\.html\?conversa=/, { timeout: 15000 }).then(() => true).catch(() => false), "Mensagem abre a conversa no Mensagens (sem gaveta no celular)");
-await p.goBack(); await p.waitForSelector("#conteudo:not([hidden])", { timeout: 20000 }); await p.waitForTimeout(800);
+await p.goto(BASE + "social.html"); await p.waitForSelector("#conteudo:not([hidden])", { timeout: 20000 }); await p.waitForTimeout(800);
 const larguraOk = await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 ok(larguraOk, "Social sem rolagem para o lado");
 await p.locator("#conteudo").screenshot({ path: "saida/social-tema.png" });

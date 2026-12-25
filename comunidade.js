@@ -9,7 +9,7 @@
 import { gravarNaRede } from "./gravar-rede.js?v=1";
 import { comRitmoNovo } from "./ritmo.js?v=8"; // até 10 anúncios novos por dia
 import { valorBR } from "./valor-br.js?v=1"; // vírgula ou ponto nos centavos
-import { confirmarHF } from "./confirmar.js?v=23";
+import { confirmarHF } from "./confirmar.js?v=24";
 import { temStorage, subirFoto } from "./armazenamento.js?v=2";
 import { termosBusca, buscarNoServidor, combina } from "./busca.js?v=1";
 import { fotoSegura, conferirEmail, emailPendente, mostrarAvisoEmail, MSG_EMAIL } from "./seguranca.js?v=8";
@@ -20,7 +20,7 @@ import { lerLocal, rotuloLocal, escolherLocal, aoMudarLocal, atualizarPeloGps } 
 import { lerPorLocal } from "./por-local.js?v=2";
 import { completarGuardados, lerComGuardado, motivoTexto } from "./guardar.js?v=1";
 import { montarBarra, pintarAvatarBarra } from "./barra-rede.js?v=22";
-import { prepararConversa } from "./vitrine.js?v=149";
+import { prepararConversa } from "./vitrine.js?v=150";
 
 export const CATEGORIAS_COM = {
   doacao: { nome: "Doação", plural: "Doações", cor: "#e5487f", ic: "presente", acao: "Quero receber", dica: "Dê de graça o que você não usa mais" },
@@ -312,7 +312,7 @@ async function abrirItem(a) {
     den.append(icone("alerta"), document.createTextNode("Denunciar venda, golpe ou anúncio proibido"));
     den.addEventListener("click", async () => {
       if (!eu) { location.href = "login.html"; return; }
-      const { abrirDenuncia } = await import("./denuncias.js?v=24");
+      const { abrirDenuncia } = await import("./denuncias.js?v=25");
       abrirDenuncia({ fb, eu, tipo: "comunidade", alvoId: a.donoId, itemId: a.id, trecho: [a.titulo, a.descricao].filter(Boolean).join(" · "), nomeAlvo: a.titulo, podeBloquear: false });
     });
     acoes.appendChild(den);

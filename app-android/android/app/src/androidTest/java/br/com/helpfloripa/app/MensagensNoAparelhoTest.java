@@ -99,6 +99,7 @@ public class MensagensNoAparelhoTest {
         esperar(() -> tem("Fixadas") && tem("Notas") && tem("Solicitações de mensagem"), "fixadas, Notas e solicitações");
         esperar(() -> tem("Guilherme Rocha quer conversar com você"), "só a solicitação que tem mensagem (chat só aberto não conta)");
         esperar(() -> tem("Eduardo Lima") && tem("Mensagem de voz") && tem("Chamada de voz perdida"), "as prévias");
+        esperar(() -> tem("Você: "), "quem mandou a última fui eu"); // Daniela e Eduardo (dados-msgs.mjs)
         assertFalse("arquivada não aparece", tem("Helena"));
         assertFalse("negócio fica na outra aba", tem("Bruno Reparos"));
         foto("msg-1-escuro");
