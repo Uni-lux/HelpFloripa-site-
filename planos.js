@@ -413,7 +413,7 @@ export async function abrirPlanos(op) {
       const b = el("button", "pl-card"); b.type = "button"; b.dataset.plano = k; b.style.setProperty("--c", P.cor); b.setAttribute("aria-pressed", "false");
       const pv = el("div", "pv", reais(P.preco)); pv.appendChild(el("span", null, "por mês"));
       b.append(el("b", null, P.nome), pv, el("small", null, P.frase));
-      if (k === "pro") b.appendChild(el("span", "tag", "Mais escolhido"));
+      if (k === "pro") b.appendChild(el("span", "tag", "Recomendado"));
       if (k === atual) b.appendChild(el("span", "atual", `${plano.teste ? "Em teste grátis" : "Seu plano atual"} · ${textoFalta(diasRestantes(plano))}`));
       b.addEventListener("click", () => { escolhido = k; pintarSel(); });
       cards.appendChild(b);

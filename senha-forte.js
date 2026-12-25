@@ -68,7 +68,7 @@ export function conferirSenha(senha, dados = {}) {
   const comum = COMUNS.some((c) => plano.includes(c));
   return [
     { id: "tamanho", texto: "Pelo menos 8 caracteres, com letra maiúscula e minúscula", ok: v.length >= 8 && /[a-zà-ÿ]/.test(v) && /[A-ZÀ-Þ]/.test(v) },
-    { id: "numero", texto: "Pelo menos 1 número e 1 símbolo (ex.: ! ? @ # $ * -)", ok: /\d/.test(v) && /[^\p{L}\d\s]/u.test(v) },
+    { id: "numero", texto: "Pelo menos 1 número e 1 símbolo (ex.:\u00a0!\u00a0?\u00a0@\u00a0#\u00a0$)", ok: /\d/.test(v) && /[^\p{L}\d\s]/u.test(v) },
     { id: "sequencia", texto: "Sem sequências ou repetições, como abc, 123 ou 111", ok: !!v && !temSequencia(v) },
     { id: "nome", texto: "Sem o seu nome, sobrenome ou @usuário", ok: !!v && !temNome },
     { id: "contato", texto: "Sem o seu e-mail ou celular", ok: !!v && !temEmail && !temTel },

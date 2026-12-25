@@ -4,7 +4,7 @@
 // - @usuário reservado na mesma transação que cria o perfil.
 // =====================================================
 import { $, destinoSeguro, mensagemErro, aviso, firebasePronto } from "./acesso.js?v=10";
-import { senhaForte, primeiroProblema, ligarSenhaForte } from "./senha-forte.js?v=1";
+import { senhaForte, primeiroProblema, ligarSenhaForte } from "./senha-forte.js?v=2";
 import { camposEndereco } from "./endereco.js?v=1";
 import { salvarPerfil, emailDaConta } from "./funcoes.js?v=9";
 

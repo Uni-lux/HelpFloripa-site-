@@ -442,3 +442,41 @@ html.limpo, html.leitura { --topo: 56px; }
 html.limpo .pagina, html.leitura .pagina { padding-top: 16px; }
 html.leitura .hero.hero-info { padding-top: 18px; padding-bottom: 18px; min-height: 0; }
 html.leitura .hero .lead { font-size: 15px; }
+
+/* ===== Celular compacto (25/12/2026, pedido do dono: "informações compactadas"): ícone ao lado do texto em vez de em cima,
+   números baixos, menos espaço entre os blocos. No computador nada muda. ===== */
+@media (max-width: 600px) {
+  .cards-info { gap: 8px; }
+  .card-info { position: relative; padding: 13px 14px 13px 60px; gap: 3px; border-radius: 16px; min-height: 60px; align-content: center; }
+  .card-info .ic { position: absolute; left: 14px; top: 13px; width: 34px; height: 34px; border-radius: 11px; }
+  .card-info .ic svg { width: 18px; height: 18px; }
+  .card-info strong { font-size: 15px; }
+  .card-info p { font-size: 13.5px; line-height: 1.42; }
+  .card-info a.link { min-height: 32px; margin-bottom: -6px; justify-self: start; }
+  /* o cartão inteiro leva ao link dele */
+  .card-info a.link::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+  .card-info p a { position: relative; z-index: 1; }
+  .faixa-numeros { gap: 8px; margin-top: 10px; }
+  .faixa-numeros div { padding: 10px 13px; border-radius: 14px; gap: 0; align-content: start; }
+  .faixa-numeros b { font-size: 20px; }
+  .faixa-numeros span { font-size: 12px; line-height: 1.3; }
+  .bloco { padding: 15px 16px; border-radius: 16px; }
+  .topicos { gap: 8px; }
+  .topico { padding: 11px 12px; gap: 3px; border-radius: 15px; }
+  .topico .ic { width: 32px; height: 32px; border-radius: 10px; }
+  .topico strong { font-size: 14px; line-height: 1.25; }
+  .faq summary { padding: 12px 14px; }
+  .plano-mini { padding: 16px; border-radius: 18px; gap: 8px; }
+  .mais-recursos { gap: 8px; }
+  .mais-recursos a { padding: 12px 13px; border-radius: 15px; }
+  .passos { gap: 8px; }
+  .passo { padding: 13px 40px 13px 60px; gap: 3px; border-radius: 16px; min-height: 60px; align-content: center; }
+  .passo .ic { position: absolute; left: 14px; top: 13px; width: 34px; height: 34px; border-radius: 11px; }
+  .passo::after { font-size: 20px; right: 14px; top: 13px; }
+  .secao { margin-top: 26px; }
+  .secao-sub { margin-bottom: 11px; }
+}
+
+/* Sem palavra sozinha na última linha. */
+p, li, small { text-wrap: pretty; }
+h1, h2, h3 { text-wrap: balance; }

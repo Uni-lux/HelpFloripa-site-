@@ -9,7 +9,7 @@
 // e o "continuar" só leva a páginas do próprio site.
 // =====================================================
 import { $, mensagemErro, firebasePronto } from "./acesso.js?v=10";
-import { senhaForte, primeiroProblema, ligarSenhaForte } from "./senha-forte.js?v=1";
+import { senhaForte, primeiroProblema, ligarSenhaForte } from "./senha-forte.js?v=2";
 
 const q = new URLSearchParams(location.search);
 const modo = q.get("mode") || "", codigo = q.get("oobCode") || "";

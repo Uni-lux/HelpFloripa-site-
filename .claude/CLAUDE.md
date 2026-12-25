@@ -4645,8 +4645,16 @@ chat da equipe).
   sempre o PERFIL (o duo abria o cartão sozinho); o cartão do duo fica na linha Akai Ito e no ⋯. (3) **Curtidas das fotos do Meu diário** no lugar dos seguidores: `momentos_curtidas/{foto}_{uid}` {momentoId, uid, autorId, em} (só quem pode ver a foto, uma vez, nunca a própria; número para todos que
   veem, nomes só para o dono: `quemCurtiu`); estrela, como no Flash. Não avisa no sino. (4) Lista de conversas diz quem mandou a última: "Você: …" (`previaMinha` em mensagens-app.js = `MsgTextos.minha` no app; sem ✓, que continua fora). (5) "Sair do Help Floripa?" não arma mais no meio de outra aba da
   rede. Teste `t-curtidas-conversa.mjs` (precisa de `dados-perfil.mjs` e `dados-diario.mjs`).
+- **Etapa 4, área 1: páginas de acesso e institucionais (25/12/2026, PR depois do #388, sem regra nem função nova; só site):** ele publicou as regras do #388 e a
+  `apagarConta` em 25/12. Textos conferidos com o código: Ajuda, Termos e Privacidade diziam coisas que não existem mais (login pelo Google, aviso amarelo, nota pelas publicações, quem é do
+  Social não avalia, prazo de 30/11). Privacidade agora cita verificação, ligações (IP), Resend e mapas (advogado precisa ler). "Mais escolhido" no Pro virou "Recomendado" (não há assinantes).
+  Automotivo em todos os textos, rodapés, 404 e filtro das Reclamações. Celular: cartões das institucionais com o ícone ao lado e o cartão inteiro tocável (fim do info.css). **Mudou função no site =
+  conferir a Ajuda.** Teste `t-area1.mjs`. `t-seo` falha itens antigos.
+  **Foto da ponte APAGADA do site inteiro (pedido dele: não tem direitos; NÃO voltar):** no Início e na 404 agora é a ponte do logo, desenhada (máscaras). **Entrar, criar conta, senha, confirmar e-mail, link do
+  e-mail e 404 no estilo do app:** barra com voltar + marca pequena (`.marca-topo`), título numa linha só, sem ícone ao lado, segundo caminho como link (não botão), campos de 48 px. Telas do site ainda não nativas: Início e vitrines,
+  Diário/Explorar/Comunidade/Flash, perfil dos outros, sino, negócios, Notas, Suporte, corridas/Help/presentes.
 - **ONDE PARAMOS (24/12/2026, leia primeiro; substitui as notas de fim de chat de 19, 20 e 22/12):** As 4 etapas das telas nativas estão prontas.
-  Falta ele publicar as REGRAS ("Quem pode me ligar" e as curtidas do Meu diário) e `functions:apagarConta`.
+  Regras e `functions:apagarConta` publicadas por ele em 25/12/2026. Estamos na etapa 4 do roteiro: área 1 feita, a próxima é a 2 (Início e vitrines). Etapa 3 = decisões dele.
   **1. Perguntar logo de cara:**
   (0000) As telas do app estão ligadas para todos desde 25/12/2026: ficou bom em outros celulares?
   (000) No celular (APK do #377), a foto da pessoa aparece na notificação? As mensagens chegam mais rápido? Arquivar dentro da conversa ficou certo?

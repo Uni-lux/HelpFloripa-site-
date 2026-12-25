@@ -88,8 +88,7 @@
 
 .page-home .hero {
   align-items: center;
-  background: linear-gradient(rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0.6)),
-    url("ponte-help.png") center/cover no-repeat;
+  background: linear-gradient(rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0.6));
   border-radius: 15px;
   box-shadow: 0 0 20px rgba(0, 173, 238, 0.5);
   color: #00adee;

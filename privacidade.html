@@ -46,7 +46,7 @@
     })();
   </script>
   <link rel="stylesheet" href="categoria.css?v=26" />
-  <link rel="stylesheet" href="info.css?v=13" />
+  <link rel="stylesheet" href="info.css?v=14" />
   <script type="module" src="firebase.js"></script>
   <script type="module" src="categoria.js?v=137"></script>
 </head>
@@ -96,7 +96,7 @@
         <span class="selo-classe"><b><svg class="i xs" aria-hidden="true"><use href="#i-cadeado"/></svg></b>Privacidade e LGPD</span>
         <h1 id="tituloPagina">Política de <span>Privacidade</span></h1>
         <p class="lead">Quais dados o Help Floripa usa, para quê, quem pode ver e como você controla tudo isso.</p>
-        <span class="atualizado">Última atualização: 4 de outubro de 2026</span>
+        <span class="atualizado">Última atualização: 25 de dezembro de 2026</span>
       </div>
     </section>
     <div class="doc">
@@ -133,10 +133,11 @@
         <section class="clausula" id="c2" aria-labelledby="h2">
           <h2 id="h2"><span class="n">2.</span>Quais dados coletamos</h2>
           <ul>
-            <li><strong>Conta:</strong> nome, e-mail, foto, nome de usuário (@), bio e cidade. Com login pelo Google, recebemos nome, e-mail e foto da sua conta Google.</li>
+            <li><strong>Conta:</strong> nome, e-mail, foto, nome de usuário (@), bio e cidade.</li>
             <li><strong>Perfis de negócio e anúncios:</strong> nome do negócio, categoria, descrição, fotos, preços, horários, cardápio, produtos, estoque, WhatsApp e dados dos imóveis.</li>
-            <li><strong>Uso social:</strong> publicações, curtidas, quem você segue, conexões, bloqueios e restrições.</li>
-            <li><strong>Mensagens:</strong> textos, fotos, áudios, orçamentos e pedidos enviados no chat.</li>
+            <li><strong>Verificação do perfil</strong> (se você pedir o selo): nome legal, documento, foto do documento e selfie. As duas fotos são apagadas assim que a equipe decide.</li>
+            <li><strong>Uso social:</strong> publicações, fotos do Meu diário, curtidas, quem você segue, conexões, bloqueios e restrições.</li>
+            <li><strong>Mensagens e ligações:</strong> textos, fotos, vídeos, áudios, arquivos, orçamentos e pedidos enviados no chat, e o registro das ligações (com quem, quando e quanto durou). O som e a imagem das ligações não são gravados.</li>
             <li><strong>Avaliações e reclamações:</strong> nota, comentário, motivo e relato da reclamação, foto anexada (se houver), respostas e datas. Para aplicar os limites contra abusos, guardamos também a data de criação da conta e quantas reclamações você abriu nos últimos 30 dias.</li>
             <li><strong>Denúncias:</strong> quando você denuncia algo, guardamos o motivo, o que você escreveu, um trecho do conteúdo denunciado e a data. Só a equipe do Help Floripa vê; a pessoa denunciada não é avisada nem sabe quem denunciou.</li>
             <li><strong>Endereço</strong>, se você decidir salvar nas configurações.</li>
@@ -159,7 +160,7 @@
               <tr><td>Saída e destino quando você toca em <strong>Como chegar</strong></td><td>Vão só para o serviço de mapas e rotas (OpenStreetMap) desenhar o caminho; o Help Floripa não guarda</td></tr>
               <tr><td>Corridas e entregas (saída, destino, valor, quem leva e, durante o pedido, a posição de quem leva)</td><td>Quem pede, quem leva e quem recebe/paga. O PIN só quem pede e quem recebe. O telefone e as instruções de quem recebe, só quem leva, depois de aceitar</td></tr>
               <tr><td>Cadastro de entregador ou motorista (veículo, placa, categoria da CNH) e posição aproximada (~100 m) enquanto está online</td><td>Usuários logados (para mostrar quem está perto e a placa na corrida)</td></tr>
-              <tr><td>Pedido de ajuda (SOS): tipo, recado e onde você está enquanto o pedido estiver aberto</td><td>Seu Social e, se você deixar, quem usa o Help Floripa perto (até 3 horas ou até você encerrar)</td></tr>
+              <tr><td>Pedido de ajuda (Help): tipo, recado e onde você está enquanto o pedido estiver aberto</td><td>Seu Social e, se você deixar, quem usa o Help Floripa perto (até 3 horas ou até você encerrar)</td></tr>
               <tr><td>Ocorrências de roubo/furto e pistas (anônimas ou não), com o ponto aproximado (~100 m)</td><td>Usuários logados veem a ocorrência sem o seu nome quando anônima; as pistas, só quem registrou. Quem registrou, só a moderação</td></tr>
               <tr><td>RG do pet e avisos de animal encontrado (foto, características, microchip, onde sumiu ou foi encontrado)</td><td>Usuários logados, se você deixar o pet visível nas buscas</td></tr>
               <tr><td>Presentes (quem deu, quem recebeu, o que foi e a mensagem)</td><td>Só quem deu e quem recebeu. O endereço de entrega de um presente vai só para a loja</td></tr>
@@ -193,8 +194,11 @@
           <h2 id="h5"><span class="n">5.</span>Com quem compartilhamos</h2>
           <ul>
             <li><strong>Outros usuários</strong>, conforme a tabela acima e o que você escolher publicar.</li>
-            <li><strong>Google Firebase</strong> (autenticação e banco de dados), que guarda os dados da plataforma.</li>
+            <li><strong>Google Firebase</strong> (login, banco de dados, arquivos e notificações), que guarda os dados da plataforma.</li>
             <li><strong>GitHub Pages</strong>, que hospeda os arquivos do site.</li>
+            <li><strong>Resend</strong>, que envia os e-mails da conta (confirmação, senha nova e troca de e-mail).</li>
+            <li><strong>OpenStreetMap e serviços de rota</strong>, quando você usa mapas, busca um endereço ou toca em Como chegar.</li>
+            <li><strong>Nas ligações</strong>, os dois aparelhos se conectam direto sempre que dá, com a ajuda de servidores do Google e da Cloudflare: eles e a outra pessoa podem ver o endereço de internet (IP) do seu aparelho.</li>
             <li><strong>ViaCEP</strong>, quando você consulta um CEP (só o CEP é enviado).</li>
             <li><strong>WhatsApp</strong>, apenas quando você toca em um botão de WhatsApp: a conversa acontece no aplicativo, sob as regras dele.</li>
             <li>Autoridades, quando houver obrigação legal ou ordem judicial.</li>
@@ -263,9 +267,9 @@
   <footer class="rodape-home">
     <div>
       <div class="marca-rodape">HELP <span>FLORIPA</span></div>
-      <p>Tudo o que você precisa perto de você, em um só lugar: freelances, delivery, compras, imóveis, saúde e Comunidade, em todo o Brasil.</p>
+      <p>Tudo o que você precisa perto de você, em um só lugar: freelances, delivery, compras, imóveis, saúde, automotivo e Comunidade, em todo o Brasil.</p>
     </div>
-    <div><h4>Explorar</h4><nav aria-label="Explorar"><a href="servicos.html">Freelances</a><a href="delivery.html">Delivery</a><a href="shopping.html">Shopping</a><a href="imoveis.html">Imóveis</a><a href="saude.html">Saúde</a><a href="comunidade.html">Comunidade</a></nav></div>
+    <div><h4>Explorar</h4><nav aria-label="Explorar"><a href="servicos.html">Freelances</a><a href="delivery.html">Delivery</a><a href="shopping.html">Shopping</a><a href="imoveis.html">Imóveis</a><a href="saude.html">Saúde</a><a href="automotivo.html">Automotivo</a><a href="comunidade.html">Comunidade</a></nav></div>
     <div><h4>Para você</h4><nav aria-label="Para você"><a href="usuarios.html">Meu perfil</a><a href="mensagens.html">Mensagens</a><a href="negocios.html">Anunciar</a><a href="profissionais.html">Para profissionais</a><a href="clientes.html">Para clientes</a><a href="reclamacoes.html">Reclamações</a></nav></div>
     <div><h4>Help Floripa</h4><nav aria-label="Institucional"><a href="sobre.html">Sobre</a><a href="ajuda.html">Ajuda</a><a href="contato.html">Contato</a><a href="socios-parcerias.html">Sócios e parcerias</a><a href="seguranca.html">Central de Segurança</a><a href="diretrizes.html">Diretrizes da Comunidade</a><a href="como-ordenamos.html">Como ordenamos os resultados</a><a href="termos.html">Termos de Uso</a><a href="privacidade.html">Privacidade</a><a href="https://www.instagram.com/help_floripa" target="_blank" rel="noopener noreferrer">Instagram</a></nav></div>
     <div class="fim"><span>&copy; 2025–2026 Help Floripa · Todos os direitos reservados</span><span>CNPJ 61.935.934/0001-00</span></div>
