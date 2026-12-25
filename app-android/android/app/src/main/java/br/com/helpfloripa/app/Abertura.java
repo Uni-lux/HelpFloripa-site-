@@ -34,6 +34,10 @@ import android.widget.FrameLayout;
  *   depois        um brilho suave passa pelo nome e pela ponte a cada 3,4 s enquanto o site carrega.
  * Quando o site termina de carregar (e passou pelo menos 3 s), tudo some junto em 650 ms.
  *
+ * Quem já está entrado (25/12/2026, pedido do dono: "como o TikTok ou o Instagram") vê a versão PARADA: a ponte no meio,
+ * no mesmo lugar e tamanho da abertura do sistema (abertura_marca.png), e o nome embaixo. Sem tempo mínimo: sai assim que a
+ * página aparece.
+ *
  * Tudo é desenhado quadro a quadro pelo Choreographer, com o tempo lido do relógio (SystemClock). As animações do
  * Android (ValueAnimator, ViewPropertyAnimator) ficam paradas quando a pessoa desliga as animações nas opções do celular;
  * o desenho por quadro não depende disso, então a abertura anima do mesmo jeito.
@@ -47,7 +51,11 @@ final class Abertura extends View implements Choreographer.FrameCallback {
     private static final long MAXIMO = 9000;   // site demorando: sai assim mesmo
     private static final long SAIDA = 650;
 
+    private static final long MAXIMO_PARADA = 8000;
+    private static final long SAIDA_PARADA = 220;
+
     private final Activity act;
+    private final boolean parada;
     private final boolean escuro;
     private final int fundo, corPonte, corTexto;
     private final Bitmap ponte, ondas;
@@ -64,8 +72,9 @@ final class Abertura extends View implements Choreographer.FrameCallback {
     private boolean pronto = false, acabou = false;
     private Runnable aoTerminar;
 
-    private Abertura(Activity act) {
+    Abertura(Activity act, boolean parada) {
         super(act);
+        this.parada = parada;
         this.act = act;
         dp = act.getResources().getDisplayMetrics().density;
         escuro = (act.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
@@ -96,8 +105,8 @@ final class Abertura extends View implements Choreographer.FrameCallback {
     }
 
     /** Põe a abertura por cima de tudo (também atrás das barras do celular, que ficam na mesma cor). */
-    static Abertura mostrar(Activity act, BarrasPlugin.DuasCores barras) {
-        Abertura a = new Abertura(act);
+    static Abertura mostrar(Activity act, BarrasPlugin.DuasCores barras, boolean parada) {
+        Abertura a = new Abertura(act, parada);
         ativa = true;
         barras.cima = a.fundo;
         barras.baixo = a.fundo;
@@ -111,6 +120,7 @@ final class Abertura extends View implements Choreographer.FrameCallback {
 
     /** O site terminou de carregar: sai assim que completar o tempo mínimo. */
     void pronto() { pronto = true; }
+    boolean parada() { return parada; }
 
     void aoTerminar(Runnable r) { aoTerminar = r; }
 
@@ -120,8 +130,8 @@ final class Abertura extends View implements Choreographer.FrameCallback {
         long agora = SystemClock.uptimeMillis();
         if (inicio == 0) inicio = agora;
         long t = agora - inicio;
-        if (saiu == 0 && ((pronto && t >= MINIMO) || t >= MAXIMO)) saiu = agora;
-        if (saiu != 0 && agora - saiu >= SAIDA) { terminar(); return; }
+        if (saiu == 0 && ((pronto && (parada || t >= MINIMO)) || t >= (parada ? MAXIMO_PARADA : MAXIMO))) saiu = agora;
+        if (saiu != 0 && agora - saiu >= (parada ? SAIDA_PARADA : SAIDA)) { terminar(); return; }
         invalidate();
         Choreographer.getInstance().postFrameCallback(this);
     }
@@ -174,10 +184,11 @@ final class Abertura extends View implements Choreographer.FrameCallback {
     protected void onDraw(Canvas c) {
         long agora = SystemClock.uptimeMillis();
         long t = inicio == 0 ? 0 : agora - inicio;
-        float sai = saiu == 0 ? 0 : macio((agora - saiu) / (float) SAIDA);
+        float sai = saiu == 0 ? 0 : macio((agora - saiu) / (float) (parada ? SAIDA_PARADA : SAIDA));
         int w = getWidth(), h = getHeight();
         c.drawColor(Color.argb(Math.round(255 * (1 - sai)), Color.red(fundo), Color.green(fundo), Color.blue(fundo)));
         if (ponte == null || ondas == null) return;
+        if (parada) { desenharParada(c, w, h, t, 1 - sai); return; }
 
         // Medidas: nome em cima, ponte embaixo, o conjunto no meio da tela.
         float pw = Math.min(w * 0.56f, 230 * dp);
@@ -252,6 +263,43 @@ final class Abertura extends View implements Choreographer.FrameCallback {
             c.restoreToCount(camO);
         }
         c.restore();
+    }
+
+    /** Largura da ponte parada: a mesma do ícone da abertura do sistema (cabe no círculo de 192 dp do Android 12+). */
+    static final int LARGURA_PARADA = 160;
+
+    private void desenharParada(Canvas c, int w, int h, long t, float vis) {
+        float pw = LARGURA_PARADA * dp, ph = pw * ponte.getHeight() / ponte.getWidth();
+        r.set((w - pw) / 2f, (h - ph) / 2f, (w + pw) / 2f, (h + ph) / 2f);
+        int a = Math.round(255 * vis);
+        pinta.setAlpha(a);
+        c.drawBitmap(ponte, null, r, pinta);
+        int cam = c.saveLayer(r, null);
+        base.setAlpha(a);
+        c.drawBitmap(ondas, null, r, base);
+        pOndas.setShader(new LinearGradient(r.left, 0, r.right, 0, Color.parseColor("#00ADEE"), Color.parseColor("#0087C2"), Shader.TileMode.CLAMP));
+        pOndas.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_IN));
+        c.drawRect(r, pOndas);
+        c.restoreToCount(cam);
+        // O nome embaixo, entrando suave (a abertura do sistema mostra só a ponte).
+        float tam = 17 * dp, esp = tam * ESPACO, total = 0;
+        pHelp.setTextSize(tam); pFloripa.setTextSize(tam);
+        for (int i = 0; i < NOME.length(); i++) total += (NOME.charAt(i) == ' ' ? tam * 0.45f : (i < 5 ? pHelp : pFloripa).measureText(NOME, i, i + 1)) + (i < NOME.length() - 1 ? esp : 0);
+        float x = (w - total) / 2f, y = h - Math.max(56 * dp, h * 0.075f);
+        int an = Math.round(255 * vis * limite(t / 260f));
+        for (int i = 0; i < NOME.length(); i++) {
+            if (NOME.charAt(i) == ' ') { x += tam * 0.45f + esp; continue; }
+            Paint p = i < 5 ? pHelp : pFloripa;
+            p.setAlpha(an);
+            c.drawText(NOME, i, i + 1, x, y, p);
+            x += p.measureText(NOME, i, i + 1) + esp;
+        }
+    }
+
+    /** Android 12+: na próxima vez, a abertura do SISTEMA já vem com a ponte (entrado) ou só com o fundo (animação). */
+    static void prepararSistema(Activity act, boolean logado) {
+        if (act == null || android.os.Build.VERSION.SDK_INT < 31) return;
+        try { act.getSplashScreen().setSplashScreenTheme(logado ? R.style.AppTheme_NoActionBarLaunch_Marca : R.style.AppTheme_NoActionBarLaunch); } catch (Exception ignored) { }
     }
 
     @Override

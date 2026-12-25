@@ -26,6 +26,11 @@
         <item name="android:windowBackground">@color/abertura_fundo</item>
     </style>
 
+    <!-- Já entrado (25/12/2026): a abertura do sistema mostra a ponte desde o primeiro instante (Abertura.prepararSistema). -->
+    <style name="AppTheme.NoActionBarLaunch.Marca">
+        <item name="windowSplashScreenAnimatedIcon">@drawable/abertura_marca</item>
+    </style>
+
     <!-- Tela de ligação recebida (ChamadaActivity, 20/12/2026): escura, sem barra de título, abre sem animação. -->
     <style name="AppTheme.Chamada" parent="Theme.AppCompat.NoActionBar">
         <item name="android:windowBackground">@android:color/black</item>

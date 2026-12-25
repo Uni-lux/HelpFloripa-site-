@@ -191,14 +191,6 @@ svg.i.xs { width: 14px; height: 14px; }
 .confianca ul { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
 .confianca li { position: relative; padding-left: 22px; font-size: 13.5px; }
 .confianca li > svg:first-child { position: absolute; left: 0; top: .22em; color: var(--ok); }
-.exemplo-nota { padding: 16px; border-radius: 18px; background: var(--panel-2); border: 1px solid var(--line); display: grid; gap: 7px; }
-.exemplo-nota .topo-nota { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
-.exemplo-nota .num { font-size: 38px; font-weight: 900; line-height: 1; }
-.exemplo-nota .est { color: var(--gold); letter-spacing: 2px; font-size: 15px; }
-.exemplo-nota small { color: var(--muted); font-size: 12px; display: block; }
-.barra-ex { display: grid; grid-template-columns: 26px 1fr 26px; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); }
-.barra-ex i { height: 7px; border-radius: 99px; background: var(--line); overflow: hidden; }
-.barra-ex i b { display: block; height: 100%; background: var(--gold); border-radius: inherit; }
 
 /* ---------- chamada para anunciar ---------- */
 .cta-strip {
@@ -349,4 +341,24 @@ html { -webkit-tap-highlight-color: transparent; }
 @media (max-width: 340px) {
   .marca strong { font-size: 16px; }
   .marca small { font-size: 7px; letter-spacing: .18em; }
+}
+
+/* ---------- compacto no celular, no estilo do app (25/12/2026) ---------- */
+.confianca { grid-template-columns: 1fr; }
+@media (max-width: 720px) {
+  .passos { gap: 0; border: 1px solid var(--line); border-radius: 18px; background: var(--panel); overflow: hidden; }
+  .passo { grid-template-columns: 38px minmax(0, 1fr); column-gap: 12px; row-gap: 1px; padding: 12px 14px; border: 0; border-radius: 0; background: none; }
+  .passo + .passo { border-top: 1px solid var(--line); }
+  .passo::after { content: none; }
+  .passo .ic { grid-row: 1 / 3; width: 38px; height: 38px; border-radius: 12px; }
+  .passo strong { align-self: end; font-size: 14.5px; }
+  .passo p { font-size: 13px; line-height: 1.4; }
+  .confianca { padding: 16px; border-radius: 18px; }
+  .confianca h3 { font-size: 16px; }
+  .confianca p, .confianca li { font-size: 13px; }
+  .cta-strip .cta { flex-wrap: nowrap; }
+  .cta-strip a { width: auto; flex: 1 1 auto; padding: 11px 10px; font-size: 14px; gap: 6px; }
+}
+@media (max-width: 400px) {
+  body.pg-compacta .classes-painel .classe-link { padding: 9px 3px; gap: 4px; font-size: 11.5px; letter-spacing: -.1px; }
 }

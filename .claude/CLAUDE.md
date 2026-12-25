@@ -4653,10 +4653,18 @@ chat da equipe).
   **Foto da ponte SÓ no topo do Início, "por enquanto" (dono, 25/12/2026: não tem os direitos; não usar em outro lugar).** **Entrar, criar conta, senha, confirmar e-mail, link do
   e-mail e 404 no estilo do app:** barra com voltar + marca pequena (`.marca-topo`), título numa linha só, sem ícone ao lado, segundo caminho como link (não botão), campos de 48 px. Telas do site ainda não nativas: Início e vitrines,
   Diário/Explorar/Comunidade/Flash, perfil dos outros, sino, negócios, Notas, Suporte, corridas/Help/presentes.
-  **Data de nascimento:** listas Dia · Mês · Ano em qualquer ordem + calendário (`#nascimento` escondido); o calendário do site perdia a troca de mês/ano feita depois do dia (`levarDia` em campos.js). Ele pediu para liberar
-  menores de 16 "como nas outras": NÃO feito, aguardando resposta: o ECA Digital (Lei 15.211/2025, em vigor desde 17/03/2026) exige conta vinculada à de um responsável até 16 anos. Teste `t-nascimento.mjs`.
+  **Data de nascimento:** listas Dia · Mês · Ano em qualquer ordem + calendário (`#nascimento` escondido); o calendário do site perdia a troca de mês/ano feita depois do dia (`levarDia` em campos.js). Teste `t-nascimento.mjs`. **Idade mínima: fica
+  16 (decidido por ele em 25/12/2026)**; menores exigiriam conta ligada à de um responsável (ECA Digital, Lei 15.211/2025).
+- **Área 2: Início e as 6 vitrines refeitos no estilo do app (25/12/2026, pedido dele com referência nas grandes plataformas; PR depois do #390, sem regra nem função nova; APK novo só pela abertura):** isto SUBSTITUI o "não
+  mexer no topo das vitrines" de 28/10. `vitrines-app.css` entra por último nas 7 páginas (`body.vt-app`): busca no topo, classes em abas, lugar e filtros numa linha, categorias em ícones redondos (`.chip`), linhas `.lin` no fim ("Como funciona" recolhido)
+  e barra de baixo `#barraRede.barra-inicio` (Início · Diário · Anunciar · Mensagens · Perfil, HTML fixo na página; leva direto para a rede.html). **Ele mandou voltar no Início: cartões das classes COM FOTO e, no computador, o painel com
+  o texto ao lado da foto: não tirar.** O lugar fica na linha da saudação ("Boa noite, Ana · Todo o Brasil"), não em cima da foto. CNPJ na última linha do rodapé, pequeno: precisa ficar (Decreto 7.962/2013, art. 2º; pede também o ENDEREÇO, que não mostramos: advogado).
+  Corrigido: "Perto de você" ia até 2.600 km (agora 100; distância no cartão só até 300), nota 4,8 de exemplo tirada, "Mais bem avaliados" só com nota de verdade, "Nada encontrado com esse filtro" sem filtro no Shopping.
+  **Página lenta para abrir (tela preta, "Carregando o perfil"): `conta-na-hora.js`.** Toda página e cada aba da rede esperava o Google responder se a conta existe (accounts:lookup) e, no celular, baixar a parte de login com Google; agora abre com a conta do aparelho e confere 2,5 s depois
+  (conta bloqueada sai). Com o servidor 4 s atrasado, Perfil 4,9 → 0,95 s. **Não voltar ao `getAuth`.** Abertura do app já entrado: `Abertura` parada (ponte + nome) até a página estar à vista (`esperarPagina`), e `Abertura.prepararSistema` põe a ponte na
+  abertura do Android 12+. Teste `t-area2.mjs`.
 - **ONDE PARAMOS (24/12/2026, leia primeiro; substitui as notas de fim de chat de 19, 20 e 22/12):** As 4 etapas das telas nativas estão prontas.
-  Regras e `functions:apagarConta` publicadas por ele em 25/12/2026. Estamos na etapa 4 do roteiro: área 1 feita, a próxima é a 2 (Início e vitrines). Etapa 3 = decisões dele.
+  Regras e `functions:apagarConta` publicadas por ele em 25/12/2026. Estamos na etapa 4 do roteiro: áreas 1 e 2 feitas, a próxima é a 3 (Meus negócios e planos). Etapa 3 = decisões dele.
   **1. Perguntar logo de cara:**
   (0000) As telas do app estão ligadas para todos desde 25/12/2026: ficou bom em outros celulares?
   (000) No celular (APK do #377), a foto da pessoa aparece na notificação? As mensagens chegam mais rápido? Arquivar dentro da conversa ficou certo?

@@ -80,7 +80,8 @@ Antes da publicação só dava erro ou "falta publicar". Agora dá para conferir
 - [ ] Confirmar o que eu escolhi: preços do **Pro R$ 39,90** e **Premium R$ 59,90**; descontos **10/15/20%** em
       3/6/12 meses; "retrato" como nome da foto dos dois no Social.
 - [ ] Foto da ponte sem autorização: ficou só no Início, por enquanto (25/12/2026). Trocar antes de abrir ao público.
-- [ ] Idade mínima: manter 16 ou liberar 13 a 15 com conta ligada à do responsável (ECA Digital)?
+- [x] Idade mínima: fica 16 (25/12/2026).
+- [ ] Endereço da empresa no site: a lei do comércio eletrônico (Decreto 7.962/2013) pede CNPJ e endereço. Perguntar ao advogado qual pode aparecer, sem mostrar o da sua casa.
 - [ ] "Social" nos textos do Help, presentes e notificações: trocar por "Meu diário"?
 - [ ] Login com Google/Facebook: continua só e-mail e senha (como no documento)?
 - [ ] Área de atuação: todo o Brasil ou começar por Florianópolis?
@@ -93,8 +94,8 @@ Antes da publicação só dava erro ou "falta publicar". Agora dá para conferir
 Para cada área: você manda os prints do que incomoda **de uma vez**, eu corrijo num PR, você confere e marca.
 Ordem sugerida (do que o público vê primeiro para o interno):
 1. [ ] Páginas de acesso e institucionais — revisadas pelo Claude em 25/12/2026 (`t-area1.mjs`); falta você olhar
-2. [ ] **(PRÓXIMA)** Início e as 6 vitrines (Freelances, Delivery, Shopping, Imóveis, Saúde, Automotivo)
-3. [ ] Meus negócios e planos
+2. [x] (25/12/2026) Início e as 6 vitrines (Freelances, Delivery, Shopping, Imóveis, Saúde, Automotivo)
+3. [ ] **(PRÓXIMA)** Meus negócios e planos
 4. [ ] Mensagens (conversas, chamadas, notas, figurinhas)
 5. [ ] Perfil e Meu diário (Social)
 6. [ ] Notificações e sino

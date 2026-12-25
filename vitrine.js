@@ -20,6 +20,11 @@ import { docComValidade, docsComValidade, docsPorIds, esquecer } from "./leitura
 import { anelNegocio, esquecerFlashesNegocio } from "./flash-negocio.js?v=29";
 import { ligarPuxar } from "./puxar-atualizar.js?v=14";
 import { prepararAoTocar, escolherVitrine } from "./deslizar-flash.js?v=15";
+import { ligarTopoQueSome } from "./barra-rede.js?v=22"; // topo e barra de baixo acompanham o dedo, como na rede
+import { ligarQuadro } from "./quadro-rede.js?v=4"; // a barra leva direto para a rede (rede.html)
+ligarTopoQueSome(); ligarQuadro();
+// A classe desta página fica à vista nas abas (Saúde e Automotivo começavam fora da tela).
+{ const a = document.querySelector(".classes [aria-current=page]"), n = a?.closest(".classes"); if (n) n.scrollLeft = a.offsetLeft - (n.clientWidth - a.offsetWidth) / 2; }
 import { fundoSuave } from "./fotos-suaves.js?v=1"; // fotos dos cartões entram suaves (o brilho fica até a foto chegar)
 import { camposEndereco, textoCidade, cidadesDe, NOME_UF, semAcento, cidadePorCodigo } from "./endereco.js?v=1";
 import { comoChegar } from "./como-chegar.js?v=7";
@@ -148,12 +153,12 @@ export const CARACT_IMOVEL = { piscina: "Piscina", churrasqueira: "Churrasqueira
 export const CONDICOES_IMOVEL = { caucao: "Caução", fiador: "Fiador", seguro: "Seguro-fiança", semFiador: "Sem fiador", financiamento: "Aceita financiamento", fgts: "Aceita FGTS", permuta: "Aceita permuta", pets: "Aceita pets" };
 export const ANUNCIANTE = { proprietario: "Proprietário(a)", corretor: "Corretor(a)", imobiliaria: "Imobiliária" };
 const TEXTOS = {
-  servicos: { titulo: "Profissionais da <span>comunidade</span>", sub: "Autônomos que atendem na sua cidade e em todo o Brasil.", criar: "Criar meu perfil de freelancer", vazio: "Nenhum profissional por aqui ainda", img: "servicos.webp" },
-  delivery: { titulo: "Cardápios da <span>vizinhança</span>", sub: "Peça direto com quem faz, sem intermediário.", criar: "Cadastrar meu delivery", vazio: "Nenhum delivery cadastrado ainda", img: "lanchonetes.webp" },
+  servicos: { titulo: "Profissionais da <span>comunidade</span>", sub: "Autônomos de todo o Brasil.", criar: "Criar meu perfil de freelancer", vazio: "Nenhum profissional por aqui ainda", img: "servicos.webp" },
+  delivery: { titulo: "Cardápios da <span>vizinhança</span>", sub: "Direto com quem faz.", criar: "Cadastrar meu delivery", vazio: "Nenhum delivery cadastrado ainda", img: "lanchonetes.webp" },
   lojinha: { titulo: "Lojinhas <span>locais</span>", sub: "Produtos de quem vende perto de você.", criar: "Abrir minha lojinha", vazio: "Nenhuma lojinha aberta ainda", img: "shopping.webp" },
-  imoveis: { titulo: "Imóveis <span>anunciados</span>", sub: "Aluguel, venda e temporada direto com o anunciante.", criar: "Anunciar imóvel", vazio: "Nenhum imóvel anunciado ainda", img: "imoveis.webp" },
-  saude: { titulo: "Profissionais de <span>saúde</span>", sub: "Médicos, enfermagem, psicólogos, veterinários e mais, com o registro do conselho à vista.", criar: "Criar meu perfil de saúde", vazio: "Nenhum profissional de saúde por aqui ainda", img: "saude.svg" },
-  automotivo: { titulo: "Oficinas e serviços <span>automotivos</span>", sub: "Mecânica, elétrica, funilaria, pneus, lava-jato, guincho e peças.", criar: "Criar meu perfil no Automotivo", vazio: "Ninguém do Automotivo por aqui ainda", img: "automotivo.svg" }
+  imoveis: { titulo: "Imóveis <span>anunciados</span>", sub: "Direto com o anunciante.", criar: "Anunciar imóvel", vazio: "Nenhum imóvel anunciado ainda", img: "imoveis.webp" },
+  saude: { titulo: "Profissionais de <span>saúde</span>", sub: "Com o registro do conselho à vista.", criar: "Criar meu perfil de saúde", vazio: "Nenhum profissional de saúde por aqui ainda", img: "saude.svg" },
+  automotivo: { titulo: "Oficinas e serviços <span>automotivos</span>", sub: "Peça o orçamento pelo chat.", criar: "Criar meu perfil no Automotivo", vazio: "Ninguém do Automotivo por aqui ainda", img: "automotivo.svg" }
 };
 const MODOS = { domicilio: "Vai até você", local: "No local", online: "Online" };
 const TEXTO_CONTATO = { servicos: "Pedir orçamento", delivery: "Fazer pedido", lojinha: "Falar com a loja", imoveis: "Tenho interesse", saude: "Agendar consulta", automotivo: "Pedir orçamento" };
@@ -1832,15 +1837,6 @@ function montarSecao() {
   const sec = el("section", "vitrine");
   sec.dataset.tipo = TIPO;
   sec.id = "vitrine";
-  const cab = el("div", "vt-cabeca");
-  const t = el("div");
-  const h = el("h2");
-  h.innerHTML = TEXTOS[TIPO].titulo;
-  t.append(h, el("p", null, TEXTOS[TIPO].sub));
-  const criar = el("a", "vt-criar");
-  criar.href = `negocios.html?tipo=${TIPO}`;
-  criar.append(icone("mais"), document.createTextNode(TEXTOS[TIPO].criar));
-  cab.append(t, criar);
   const cont = el("div", "vt-contagem");
   cont.id = "vtContagem";
   const grade = el("div", "vt-grade");
@@ -1849,7 +1845,7 @@ function montarSecao() {
   for (let i = 0; i < 6; i++) { const sk = el("div", "vt-esqueleto"); sk.setAttribute("aria-hidden", "true"); sk.append(el("i", "sk-capa"), el("i", "sk-av"), el("i", "sk-l1"), el("i", "sk-l2"), el("i", "sk-l3")); grade.appendChild(sk); }
   const dest = el("div", "vt-destaques");
   dest.id = "vtDestaques";
-  sec.append(cab, dest, cont, grade);
+  sec.append(dest, cont, grade);
   const cta = main.querySelector(".cta-strip");
   const lugar = document.getElementById("vitrineAqui");
   if (lugar) lugar.replaceWith(sec);
@@ -1941,7 +1937,8 @@ aoMudarLocal(() => aplicarLocal());
 // Posição da pessoa (GPS guardado no aparelho ou o centro da cidade do perfil) e a distância de cada item.
 let posEu = null, rotuloEu = "";
 const kmDe = (n) => (Number.isFinite(n?._km) ? n._km : Infinity);
-const distDe = (n) => (posEu && Number.isFinite(n?._km) ? textoDistancia(n._km, n._aprox) : "");
+// Longe demais (outro estado) o número não ajuda: o cartão já diz a cidade.
+const distDe = (n) => (posEu && Number.isFinite(n?._km) && n._km <= 300 ? textoDistancia(n._km, n._aprox) : "");
 function seloDist(f, n) {
   const t = distDe(n);
   if (!t) return;
@@ -2339,6 +2336,9 @@ const NOME_LISTA = { servicos: ["profissional", "profissionais"], delivery: ["re
 const quantos = (n) => `${n} ${NOME_LISTA[TIPO]?.[n === 1 ? 0 : 1] || (n === 1 ? "item" : "itens")}`;
 const recenteMs = (x) => tsMs(x.criadoEm || x.atualizadoEm);
 // Fileiras que toda vitrine ganha antes das categorias: Vistos por você, Parecido com (o último visto), Em promoção,
+// "Perto de você" é até 100 km: antes entrava quem estava a 2.600 km quando não havia ninguém por perto.
+const PERTO_KM = 100;
+const ehPerto = (x) => kmDe(x) <= PERTO_KM;
 // Perto de você e Chegaram agora. `idDe`/`catsDe` dizem como achar o item e a categoria dele.
 function fileirasDaPagina(lista, { tile, tipoVistos, idDe, catsDe, nomeDe, fotoDe, promo = true }) {
   const out = [];
@@ -2357,7 +2357,7 @@ function fileirasDaPagina(lista, { tile, tipoVistos, idDe, catsDe, nomeDe, fotoD
     if (comPromo.length) out.push(carrossel("Em promoção", comPromo.slice(0, 10).map(tile), "top-cat", { sub: "Cupons e ofertas de quem anuncia aqui." }));
   }
   if (posEu) {
-    const perto = lista.filter((x) => Number.isFinite(kmDe(x))).sort((a, b) => kmDe(a) - kmDe(b)).slice(0, 10);
+    const perto = lista.filter(ehPerto).sort((a, b) => kmDe(a) - kmDe(b)).slice(0, 10);
     if (perto.length >= 2) out.push(carrossel("Perto de você", perto.map(tile), "top-cat", { sub: posEu.origem === "gps" ? `Os mais perto de ${rotuloEu || "você"}.` : `Pela sua cidade: ${rotuloEu || rotuloLocal()}.`, mais: async () => { await mudarOrdemPagina("perto"); } }));
   }
   const mes = Date.now() - 30 * 864e5;
@@ -2449,7 +2449,7 @@ function bolhasProfissionais(lista) {
     ["online", "Online agora", justo(lista.filter(onlineAgora))],
     ["destaques", "Destaques", justo(lista)],
     ["novos", "Novos", [...lista].sort(ORDENS_SERV.novos[1])],
-    ["perto", "Perto de você", lista.filter((n) => Number.isFinite(kmDe(n))).sort(ORDENS_SERV.perto[1])]
+    ["perto", "Perto de você", lista.filter(ehPerto).sort(ORDENS_SERV.perto[1])]
   ].filter(([, , l]) => l.length);
   if (!abas.length) return null;
   if (!abas.some(([k]) => k === abaBolhas)) abaBolhas = abas[0][0];
@@ -2629,7 +2629,7 @@ function secaoDestaquesServ(lista) {
     return { el: s, cands, item: cands[0], criar: (n) => cartaoTop(n, cat), desde: Date.now(), vezes: new Map([[cands[0].id, 1]]) };
   });
   const sec = carrossel("Destaques de cada categoria", slots.map((s) => s.el), "top-cat");
-  sec.querySelector(".vt-car-topo").insertAdjacentElement("afterend", el("p", "vt-car-sub", "Os mais bem avaliados de cada área, revezando o tempo todo."));
+  sec.querySelector(".vt-car-topo").insertAdjacentElement("afterend", el("p", "vt-car-sub", "Os mais bem avaliados de cada área"));
   girar(sec.querySelector(".vt-trilho"), slots, pesoJusto);
   return sec;
 }
@@ -2858,7 +2858,7 @@ function secaoDestaquesImoveis(lista) {
     return { el: s, cands: pool, item: a, criar: cartaoImovelMini, desde: Date.now(), vezes };
   });
   const sec = carrossel("Imóveis em destaque", slots.map((s) => s.el), "top-imo");
-  sec.querySelector(".vt-car-topo").insertAdjacentElement("afterend", el("p", "vt-car-sub", "Anunciantes mais bem avaliados e imóveis novos, revezando o tempo todo."));
+  sec.querySelector(".vt-car-topo").insertAdjacentElement("afterend", el("p", "vt-car-sub", "Bem avaliados e novos"));
   girar(sec.querySelector(".vt-trilho"), slots, peso);
   return sec;
 }
@@ -2957,6 +2957,9 @@ function renderizar() {
       const b = el("button", "vt-criar", "Tentar de novo"); b.type = "button"; b.addEventListener("click", () => { b.disabled = true; b.textContent = "Carregando..."; atualizarVitrine(); });
       v.append(document.createElement("br"), b); grade.appendChild(v); return;
     }
+    if (todos.length && !filtrando) { // há lojas, mas nenhuma pôs produto ainda (não é filtro da pessoa)
+      v.append(el("strong", null, "Nenhum produto anunciado ainda"), "As lojas ainda estão montando as vitrines."); grade.appendChild(v); return;
+    }
     v.append(el("strong", null, todos.length ? "Nada encontrado com esse filtro" : TEXTOS[TIPO].vazio), todos.length ? (filtrosLigados() ? "Tire algum filtro ou tente outra categoria." : "Tente outra categoria ou palavra.") : "Seja o primeiro: crie seu perfil de negócio pelo seu perfil.");
     if (todos.length && filtrosLigados()) { const l = el("button", "vt-criar"); l.type = "button"; l.textContent = "Limpar filtros"; l.addEventListener("click", () => { filtrosX = FILTROS_VAZIO(); guardarFiltros(); pintarFiltrosAtivos(); renderizar(); }); v.append(document.createElement("br"), l); }
     if (!todos.length) { const a = el("a", "vt-criar"); a.href = `negocios.html?tipo=${TIPO}`; a.append(icone("mais"), document.createTextNode(TEXTOS[TIPO].criar)); v.append(document.createElement("br"), a); }
@@ -2990,7 +2993,7 @@ function renderizar() {
       const promo = emEstoque.filter((p) => Number(p.i.precoAntigo) > Number(p.i.preco) && Number(p.i.preco) > 0).slice(0, 10);
       if (promo.length) dest.appendChild(carrossel("Em promoção", promo.map(tileP), "top-cat", { sub: "Produtos com preço baixado pelas lojas." }));
       if (posEu) {
-        const perto = emEstoque.filter((p) => Number.isFinite(kmDe(p.n))).sort((a, b) => kmDe(a.n) - kmDe(b.n)).slice(0, 10);
+        const perto = emEstoque.filter((p) => ehPerto(p.n)).sort((a, b) => kmDe(a.n) - kmDe(b.n)).slice(0, 10);
         if (perto.length >= 2) dest.appendChild(carrossel("Perto de você", perto.map(tileP), "top-cat", { sub: "Das lojas mais perto de você.", mais: () => mudarOrdemPagina("perto") }));
       }
     }
@@ -3043,7 +3046,7 @@ function renderizar() {
     if (!filtrando) dest.append(...fileirasDaPagina(lista, { tile: cartaoSaude, tipoVistos: "saude", idDe: idNegocio, catsDe: (n) => [n.saude?.profissao || n.categoria], nomeDe: (n) => n.nome || "Profissional", fotoDe: (x) => avatar(x.foto, x.nome, "vt-avatar"), promo: false }));
     const online = lista.filter((n) => (n.saude?.modalidades || []).includes("online"));
     if (!filtrando && online.length >= 2) dest.appendChild(carrossel("Atendem online", justo(online).slice(0, 10).map(cartaoSaude), "online"));
-    grade.appendChild(barraLista(titulo("Todos os profissionais de saúde"), lista.length, ORDENS_SAUDE, ordemSaude, (k) => { ordemSaude = k; garantirPosicao(k).then(renderizar); }));
+    grade.appendChild(barraLista(titulo("Todos os profissionais"), lista.length, ORDENS_SAUDE, ordemSaude, (k) => { ordemSaude = k; garantirPosicao(k).then(renderizar); }));
     mostrarItens(grade, ordenarPor(ORDENS_SAUDE, ordemSaude, lista), {
       filtrando, reordenar: ehJusta(ORDENS_SAUDE, ordemSaude) && justo, tile: cartaoSaude, linha: linhaSaude,
       grupos: (n) => chaveCat(n, n.categoria || n.saude?.profissao || "outros"), nomeGrupo: (g) => (g.startsWith("c:") ? g.slice(2) : CATEGORIAS.saude[g] || "Outros")
@@ -3108,7 +3111,8 @@ function chipsDinamicos() {
   const outros = chips.querySelector('[data-filter="outros"]');
   new Map(novos).forEach((rotulo, f) => {
     if (existentes.has(f)) return;
-    const b = el("button", "chip", rotulo);
+    const b = el("button", "chip"); // categoria que veio de quem anuncia: ícone genérico em cima do nome, como as outras
+    b.innerHTML = '<svg class="i s" aria-hidden="true"><use href="#i-outros"/></svg>'; b.append(rotulo);
     b.type = "button"; b.dataset.filter = f; b.dataset.dyn = "1";
     b.addEventListener("click", () => chips.querySelectorAll(".chip").forEach((c) => c.classList.toggle("active", c === b)));
     chips.insertBefore(b, outros || null);

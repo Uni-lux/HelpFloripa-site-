@@ -1,0 +1,172 @@
+/* =====================================================================================================
+   Início e as 6 vitrines no estilo do app (25/12/2026, pedido do dono: "no estilo que estamos trabalhando na rede social",
+   com as grandes plataformas como referência). Entra por último, depois de categoria.css, inicio.css e vitrine.css.
+   Regras do desenho: fundo do tema, linhas finas, uma cor só por página (a da classe) nos detalhes, busca no topo,
+   categorias em ícones, cartões pequenos em fileiras e a mesma barra de baixo da rede.
+   ===================================================================================================== */
+.vt-app { --borda: 14px; padding-bottom: calc(64px + var(--sab, env(safe-area-inset-bottom, 0px))); overflow-x: clip; }
+.vt-app .pagina { padding: 0 var(--borda) 12px; }
+.vt-app .rodape { margin-top: 0; padding: 18px var(--borda) 22px; border-top: 0; }
+.vt-app .rodape small { width: 100%; font-size: 11px; opacity: .8; }
+:root[data-theme="light"] .vt-app { --bg: #fff; background: #fff; }
+
+/* ---------- topo ---------- */
+.vt-app .topo { gap: 4px; padding-left: 6px; padding-right: 6px; will-change: transform; }
+.vt-app .topo-vt .marca { flex: none; display: none; }
+.vt-app .topo-vt .busca { flex: 1; min-width: 0; max-width: none; height: 40px; margin: 0; padding: 0 12px; gap: 8px; border-radius: 12px; background: var(--panel-2); border: 1px solid transparent; box-shadow: none; }
+.vt-app .topo-vt .busca:focus-within { border-color: var(--classe); }
+.vt-app .topo-vt .busca input { padding: 0; height: 38px; font-size: 15px; }
+@media (min-width: 760px) { .vt-app .topo-vt .marca { display: grid; padding: 0 14px 0 6px; } .vt-app .topo-vt .busca { max-width: 640px; margin: 0 auto; } }
+
+/* ---------- barra de baixo ---------- */
+.barra-inicio { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1100; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); box-sizing: border-box; padding-bottom: var(--sab, env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--line); background: var(--bar-fundo, #fff); will-change: transform; }
+:root[data-theme="dark"] .barra-inicio { --bar-fundo: #000; border-top-color: rgba(255, 255, 255, .14); }
+.barra-inicio a { position: relative; min-width: 0; height: 54px; display: grid; place-items: center; align-content: center; color: var(--muted); text-decoration: none; }
+.barra-inicio a > span:not(.mini-av):not(.b-mais) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.barra-inicio .bi { width: 26px; height: 26px; }
+.barra-inicio [aria-current="page"] { color: var(--text); }
+.barra-inicio [aria-current="page"] .bi { stroke-width: 2.5; }
+.barra-inicio [aria-current="page"]::before { content: ""; position: absolute; top: 0; left: 50%; width: 24px; height: 2px; margin-left: -12px; border-radius: 0 0 2px 2px; background: var(--text); }
+.barra-inicio .mini-av { width: 28px; height: 28px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; font-size: 10px; font-weight: 800; color: #fff; background: linear-gradient(135deg, #0a4a63, #00adee); }
+.barra-inicio .mini-av img { width: 100%; height: 100%; object-fit: cover; }
+.barra-inicio .b-mais { width: 42px; height: 30px; border-radius: 10px; display: grid; place-items: center; color: var(--bg); background: var(--text); }
+.barra-inicio .b-mais svg { width: 20px; height: 20px; stroke-width: 2.4; }
+.barra-inicio .ponto-badge { top: 7px; right: calc(50% - 20px); }
+.barra-inicio a:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+
+/* ---------- vitrines: abas das classes ---------- */
+.vt-app .classes { width: auto; margin: 0 calc(-1 * var(--borda)); padding: 0 6px; gap: 0; border-bottom: 1px solid var(--line); scroll-padding: 0 40px; }
+.vt-app .classe-link { flex: 1 0 auto; gap: 6px; padding: 12px 11px; border: 0; border-radius: 0; background: none !important; color: var(--muted); font-size: 14px; font-weight: 700; position: relative; }
+.vt-app .classe-link svg { display: none; }
+.vt-app .classe-link[aria-current="page"] { color: var(--text); font-weight: 800; }
+.vt-app .classe-link[aria-current="page"]::after { content: ""; position: absolute; left: 11px; right: 11px; bottom: -1px; height: 3px; border-radius: 3px 3px 0 0; background: var(--c); }
+
+/* ---------- lugar, filtros e categorias em ícones ---------- */
+.vt-app .filtros { position: static; margin: 0 calc(-1 * var(--borda)); padding: 6px var(--borda) 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; row-gap: 6px; }
+.vt-app .filtros .vt-local-btn { flex: 0 1 auto; margin-right: auto; height: 40px; padding: 0; border: 0; background: none; font-size: 14px; font-weight: 750; }
+.vt-app .filtros .vt-local-btn svg:last-child { margin-left: 0; }
+.vt-app .filtros .vt-filtros-btn { height: 34px; padding: 0 12px; font-size: 13px; background: none; }
+.vt-app .filter-chips { gap: 4px; margin: 0 calc(-1 * var(--borda)); padding: 2px 8px 10px; scroll-padding: 0 8px; }
+.vt-app .filter-chips .chip { width: 76px; flex-direction: column; justify-content: flex-start; gap: 6px; padding: 4px 2px; border: 0; border-radius: 14px; background: none; color: var(--muted); font-size: 11.5px; font-weight: 650; letter-spacing: -.1px; line-height: 1.2; text-align: center; white-space: normal; overflow-wrap: break-word; }
+.vt-app .filter-chips .chip svg { width: 54px; height: 54px; padding: 15px; border-radius: 50%; background: var(--panel-2); color: var(--text); border: 1.5px solid transparent; box-sizing: border-box; stroke-width: 1.7; }
+.vt-app .filter-chips .chip.active { color: var(--text); font-weight: 800; }
+.vt-app .filter-chips .chip.active svg { color: var(--classe); border-color: var(--classe); }
+
+/* ---------- vitrines: conteúdo ---------- */
+.vt-app .vitrine { margin-top: 6px; }
+.vt-app .fl-aba { height: 32px; padding: 0 12px; background: none; font-weight: 700; }
+.vt-app .fl-aba.on { background: var(--text); border-color: var(--text); color: var(--bg); }
+.vt-app .fl-bolhas { margin-bottom: 18px; }
+.vt-app .vt-carrossel { margin-bottom: 20px; }
+.vt-app .vt-carrossel .vt-car-topo { margin-bottom: 10px; align-items: center; }
+.vt-app .vt-carrossel .vt-car-topo h3, .vt-app .vt-titulo-lista { font-size: 17px; font-weight: 800; }
+.vt-app .vt-car-sub { font-size: 12.5px; }
+.vt-app .vt-ordem { background: none; border: 0; padding: 0; gap: 6px; }
+.vt-app .vt-ordem button { padding: 7px 12px; border: 1px solid var(--line); }
+.vt-app .vt-ordem button[aria-pressed="true"] { background: var(--text); border-color: var(--text); color: var(--bg); }
+.vt-app .vt-modos-ver { background: none; border: 0; padding: 0; }
+.vt-app .vt-modos-ver button { width: 30px; height: 30px; }
+.vt-app .vt-modos-ver button[aria-pressed="true"] { background: var(--panel-2); color: var(--text); }
+@media (max-width: 720px) {
+  .vt-app .vt-lista-topo > :first-child { flex: 1 1 0; min-width: 0; }
+  .vt-app .vt-carrossel.top-cat .vt-slot, .vt-app .vt-carrossel.top-cat .vt-trilho > article, .vt-app .vt-carrossel.top-imo .vt-slot { width: 43vw; }
+}
+.vt-app .vt-vazio { padding: 34px 18px; border: 0; }
+.vt-app .aviso-saude { margin: 0 0 14px; padding: 10px 12px; border-radius: 12px; font-size: 12.5px; }
+.vt-app .mob { margin: 12px 0 2px; padding: 0; border: 0; background: none; }
+.vt-app .mob-cab h2 { font-size: 17px; font-weight: 800; }
+.vt-app .mob-cab p { margin-bottom: 10px; font-size: 12.5px; }
+.vt-app .mob-op { padding: 10px 4px; border-radius: 14px; background: none; }
+.vt-app .mob-ic { width: 36px; height: 36px; border-radius: 50%; background: var(--panel-2); color: var(--text); }
+.vt-app .mob-op strong { font-size: 13px; line-height: 1.2; }
+.vt-app .mob-op small { font-size: 11px; line-height: 1.25; }
+
+/* ---------- linhas (como nas configurações) ---------- */
+.linhas { margin: 22px calc(-1 * var(--borda)) 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.lin { display: flex; align-items: center; gap: 14px; padding: 11px var(--borda); min-height: 56px; box-sizing: border-box; color: var(--text); text-decoration: none; cursor: pointer; list-style: none; }
+.lin::-webkit-details-marker { display: none; }
+.linhas > * + * { border-top: 1px solid var(--line); }
+.lin > svg:first-child { width: 22px; height: 22px; color: var(--muted); }
+.lin-tx { flex: 1; min-width: 0; display: grid; }
+.lin-tx strong { font-size: 14.5px; font-weight: 700; }
+.lin-tx small { color: var(--muted); font-size: 12.5px; }
+.lin-ir { color: var(--muted); }
+.lin-det[open] > .lin .lin-ir { transform: rotate(90deg); }
+.lin-det > :not(summary) { margin-left: var(--borda); margin-right: var(--borda); }
+.lin-det > :last-child { margin-bottom: 16px; }
+.lin:focus-visible { outline: 2px solid var(--classe); outline-offset: -2px; }
+@media (hover: hover) and (pointer: fine) { .lin:hover { background: var(--hover); } }
+
+/* ---------- início ---------- */
+/* Celular: a foto com o título por cima; embaixo, a saudação e o lugar numa linha só (como o "Entregar em" dos apps) e a
+   busca. Computador: o painel de sempre, texto de um lado e a foto do outro (dono, 25/12/2026). */
+.vt-app .hh-texto .ola { font-size: 13px; letter-spacing: 0; text-transform: none; color: var(--muted); gap: 6px; font-weight: 650; min-width: 0; }
+.vt-app .hh-texto .ola svg { width: 16px; height: 16px; filter: none; }
+.hh-linha { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.vt-app .local-chip { min-width: 0; min-height: 36px; padding: 0; gap: 4px; border: 0; border-radius: 8px; background: none; color: var(--text); font-size: 13px; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.vt-app .local-chip .lc-seta { color: var(--muted); opacity: 1; }
+.vt-app .busca-geral .busca { box-shadow: none; padding: 3px; border-radius: 14px; border-color: transparent; }
+.vt-app .busca-geral .busca button { background: none; color: var(--text); padding: 10px 12px; }
+.vt-app .busca-geral .busca button svg { color: var(--text); }
+@media (max-width: 899px) {
+  .vt-app .hero-home { display: block; margin: 0 calc(-1 * var(--borda)); border: 0; border-radius: 0; box-shadow: none; background: none; }
+  .vt-app .hh-foto { height: 168px; }
+  .vt-app .hh-foto img { width: 100%; height: 100%; aspect-ratio: auto; object-position: 60% 42%; }
+  .vt-app .hh-foto::after { background: linear-gradient(180deg, rgba(0, 0, 0, 0) 35%, rgba(0, 6, 14, .86)); }
+  .vt-app .hh-texto { display: block; margin: 0; padding: 0 var(--borda); }
+  .vt-app .hh-texto h1 { position: absolute; left: var(--borda); right: var(--borda); top: 168px; transform: translateY(calc(-100% - 12px)); color: #fff; font-size: clamp(20px, 5.8vw, 34px); letter-spacing: -.4px; line-height: 1.15; }
+  .vt-app .hh-texto { position: static; }
+  .hh-linha { min-height: 40px; }
+}
+@media (min-width: 900px) {
+  .vt-app .hero-home { margin-top: 14px; box-shadow: none; border-radius: 22px; border-color: var(--line); background: var(--panel-2); }
+  .vt-app .hh-foto::after { background: linear-gradient(90deg, var(--panel-2) 0%, transparent 35%); }
+  .vt-app .hh-texto { padding: 34px; gap: 14px; }
+  .vt-app .hh-texto h1 { font-size: 40px; }
+  .vt-app .hh-linha { order: -1; justify-content: flex-start; gap: 18px; }
+  .vt-app .busca-geral .busca { background: var(--panel); border-color: var(--line); }
+}
+.vt-app .buscas-pop { margin: 8px 0 0; padding: 2px 0; }
+@media (max-width: 899px) { .vt-app .buscas-pop { margin: 8px calc(-1 * var(--borda)) 0; padding: 2px var(--borda); } }
+.vt-app .classes-grade { gap: 10px; margin-top: 14px; }
+.vt-app .mob-faixa { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 8px 0 0; }
+.vt-app .mob-chip { padding: 0 6px; border-color: var(--line); background: none; font-size: 13px; gap: 6px; }
+.vt-app .mob-chip .i { color: var(--muted); }
+.vt-app .banner { margin-top: 16px; border: 0; border-radius: 16px; }
+.vt-app .banner-trilho img { aspect-ratio: 2 / 1; }
+.vt-app .slide-txt { padding: 12% 16px 14px; }
+.vt-app .slide-txt strong { font-size: clamp(15px, 4.2vw, 28px); }
+.vt-app .secao-home { margin-top: 24px; }
+.vt-app .secao-cab { margin-bottom: 10px; }
+.vt-app .secao-cab h2 { font-size: 17px; }
+.vt-app .secao-cab p { font-size: 12.5px; }
+.vt-app .trilho { margin: 0 calc(-1 * var(--borda)); padding: 0 var(--borda) 2px; scroll-padding: 0 var(--borda); gap: 10px; grid-auto-columns: minmax(156px, 190px); }
+.vt-app .mini { border: 0; border-radius: 0; background: none; overflow: visible; }
+.vt-app .mini .capa { aspect-ratio: 1.25; border-radius: 14px; }
+.vt-app .mini .capa::after { border-radius: 14px; }
+.vt-app .mini:not(.imovel) .capa::after { background: none; }
+.vt-app .mini .av { left: 8px; bottom: -12px; width: 36px; height: 36px; font-size: 12px; }
+.vt-app .mini .tag { top: 8px; left: 8px; padding: 3px 8px; font-size: 10.5px; }
+.vt-app .mini .tx { padding: 17px 2px 0; gap: 1px; }
+.vt-app .mini.imovel .tx { padding-top: 7px; }
+.vt-app .mini .preco { left: 10px; bottom: 8px; font-size: 16px; }
+.vt-app .mini.esqueleto { height: 190px; } .vt-app .mini.esqueleto .sk-capa { height: 124px; border-radius: 14px; } .vt-app .mini.esqueleto .sk-av { top: 100px; } .vt-app .mini.esqueleto .sk-l1 { top: 146px; } .vt-app .mini.esqueleto .sk-l2 { top: 166px; }
+.vt-app .hm-filtro { margin: 0 calc(-1 * var(--borda)) 10px; padding: 2px var(--borda); }
+.vt-app .hm-filtro button { height: 32px; padding: 0 12px; background: none; }
+.vt-app .hm-filtro button.on { background: var(--text); }
+.vt-app .perto-loc { height: 32px; border-color: var(--line); background: none; color: var(--text); }
+.vt-app .anuncie { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; border: 0; background: none; border-radius: 0; }
+.vt-app .anuncie a { display: grid; grid-template-columns: 1fr; justify-items: center; gap: 6px; padding: 12px 4px; border: 1px solid var(--line) !important; border-radius: 14px; background: none; text-align: center; }
+.vt-app .anuncie a svg { color: var(--muted); }
+.vt-app .anuncie strong { font-size: 12.5px; font-weight: 700; }
+.vt-app .cm-ver-tudo { padding: 8px 0; }
+@media (min-width: 760px) {
+  .vt-app { --borda: 20px; }
+  .vt-app .anuncie { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .vt-app .linhas { margin-left: 0; margin-right: 0; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+  .vt-app .mob-faixa { max-width: 560px; }
+  .vt-app .banner-trilho img { aspect-ratio: 3.2 / 1; }
+}
+@media (max-width: 640px) { .vt-app .vt-trilho, .vt-app .fl-bolhas-trilho, .vt-app .fl-bolhas-abas { margin-left: calc(-1 * var(--borda)); margin-right: calc(-1 * var(--borda)); padding-left: var(--borda); padding-right: var(--borda); scroll-padding: 0 var(--borda); } }
+@media (max-width: 400px) { .vt-app .classe-card .conta { right: 8px; padding: 4px 8px; font-size: 10px; } }

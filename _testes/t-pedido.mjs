@@ -85,7 +85,7 @@ ok(avs.length === 1 && /^Pedido #[A-Z0-9]{6}/.test(avs[0].avaliacao.titulo), "En
   await db.collection(`conversas/${conv}/mensagens`).add({ ...orig, cartao: { ...orig.cartao, pedido: ped }, criadoEm: Timestamp.now() });
   const ped2 = { ...ped, total: 1 };
   await db.collection(`conversas/${conv}/mensagens`).add({ ...orig, cartao: { ...orig.cartao, pedido: ped2 }, criadoEm: Timestamp.fromMillis(Date.now() + 1000) });
-  await b.reload(); await b.waitForSelector(".pedido-pro", { timeout: 20000 }); await b.waitForTimeout(3000);
+  await b.reload(); await b.waitForFunction(() => document.querySelectorAll(".pedido-pro .pd-alerta:not([hidden])").length >= 2, null, { timeout: 20000 }).catch(() => {});
   const cs = b.locator(".pedido-pro");
   const n = await cs.count();
   const a1 = await cs.nth(n - 2).locator(".pd-alerta").textContent(), a2 = await cs.nth(n - 1).locator(".pd-alerta").textContent();
