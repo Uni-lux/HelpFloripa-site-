@@ -2101,3 +2101,4 @@ html.app-cobre .sidebar > *:not(#barraRede), html.app-cobre .chat { opacity: 0 !
 .cfg-selo { flex: none; display: grid; place-items: center; width: 28px; height: 28px; margin: -4px 0; padding: 0; border: 0; background: none; cursor: pointer; }
 .cfg-selo[hidden] { display: none; }
 #painelConfig .cfg-ir .val:empty { display: none; }
+.conv-previa .pv-voce { flex: none; }

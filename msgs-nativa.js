@@ -5,16 +5,16 @@
 // Sem o app novo, sem a conta pronta no app ou com a chave desligada: nada muda (a lista da página).
 import { camadaAberta } from "./deslizar-flash.js?v=15";
 
-// "teste" = só quem é da equipe e liga a chave em Configurações do Mensagens → Escrita e atalhos; true = todo mundo no app;
+// 25/12/2026: ligado para todo mundo, com o sim do dono. "teste" = só quem é da equipe e liga a chave em Configurações do Mensagens → Escrita e atalhos; true = todo mundo no app;
 // false = a lista da página, como antes. Vale sem app novo.
-const MSGS_NATIVA = "teste";
+const MSGS_NATIVA = true;
 
 const CHAVE = "hf-msgs-nativa";
 const cap = () => { try { return window.top.Capacitor?.isNativePlatform?.() ? window.top.Capacitor.Plugins?.MensagensNativas || null : null; } catch { return null; } };
 export const temMsgsNativa = () => !!cap() && MSGS_NATIVA !== false;
 /** Em teste, só quem é da equipe vê a chave (Configurações do Mensagens → Escrita e atalhos). */
 export const podeTestarNativa = (uid) => { if (!temMsgsNativa() || MSGS_NATIVA !== "teste") return false; try { return !!JSON.parse(localStorage.getItem("hf-equipe-" + uid) || "null")?.eh; } catch { return false; } };
-export const nativaLigada = () => { if (!temMsgsNativa()) return false; if (MSGS_NATIVA === true) return true; try { return localStorage.getItem(CHAVE) === "1"; } catch { return false; } };
+export const nativaLigada = () => { if (!temMsgsNativa()) return false; try { const v = localStorage.getItem(CHAVE); return MSGS_NATIVA === true ? v !== "0" : v === "1"; } catch { return MSGS_NATIVA === true; } };
 export const ligarNativa = (sim) => { try { if (sim) localStorage.setItem(CHAVE, "1"); else localStorage.removeItem(CHAVE); } catch {} };
 
 /** Na casca. op: { quadro() → iframe do Mensagens (ou undefined), naAba(), livre() (nada da casca por cima), escuro(), comecar, mover, terminar } */
@@ -159,7 +159,7 @@ export function ligarMsgsNativa(op) {
   addEventListener("storage", (e) => { if (e.key === CHAVE || e.key === "hf-chat-config") setTimeout(() => { falhouEm = 0; if (quer()) preparar(); conferir(); }, 60); });
   if (op.naAba()) setTimeout(preparar, 0); // abrindo já em Mensagens
   matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => setTimeout(preparar, 60));
-  return { conferir, preparar, mudou, lado, topo: () => { if (visivel === "lista") P.topo().catch(() => {}); return !!visivel; }, filtrar: (f) => { if (pronta) P.filtrar({ filtro: f }).catch(() => {}); }, visivel: () => visivel,
+  return { conferir, preparar, mudou, lado, ligada: quer, chegando, topo: () => { if (visivel === "lista") P.topo().catch(() => {}); return !!visivel; }, filtrar: (f) => { if (pronta) P.filtrar({ filtro: f }).catch(() => {}); }, visivel: () => visivel,
     // Para a conversa (conversa-nativa.js, no quadro do Mensagens).
     app: { cobre: () => pronta && convApp && !!visivel, conversaLigada: () => pronta && convApp, conversaAMostra: (id) => pronta && convApp && visivel === "c:" + id, conversa: (o) => { if (pronta && convApp) P.conversa({ m: o }).catch(() => {}); }, midia: (o) => P.midia(o) } };
 }

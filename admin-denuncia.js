@@ -6,11 +6,11 @@
 //   abrir uma mensagem por vez, sem listar a conversa): a equipe vê o que foi dito de verdade.
 // - publicação, comentário, perfil e negócio: o conteúdo completo, com foto.
 // =====================================================
-import { C, D, h, toast, dataHora, abrirFicha, TIPOS_NEG } from "./admin-base.js?v=57";
+import { C, D, h, toast, dataHora, abrirFicha, TIPOS_NEG } from "./admin-base.js?v=59";
 import { lerComGuardado, CAMPO_DONO } from "./guardar.js?v=1";
 import { cartaoDoc, linkDocOk } from "./documentos.js?v=1";
 import { chamarFuncao } from "./funcoes.js?v=9";
-import { confirmarHF } from "./confirmar.js?v=22";
+import { confirmarHF } from "./confirmar.js?v=24";
 import { criarPlayerAudio } from "./audio-ondas.js?v=8";
 
 const TITULOS = { perfil: "Perfil denunciado", publicacao: "Publicação denunciada", comentario: "Comentário denunciado", mensagem: "Mensagem denunciada", negocio: "Negócio denunciado", comunidade: "Anúncio da Comunidade denunciado" };

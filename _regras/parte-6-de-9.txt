@@ -1,4 +1,4 @@
-function a4() {
+function a5() {
 let tL = Tq();
 let a = Nq();
 let h = Rq();
@@ -18,7 +18,7 @@ return h.autorId == Uq()
 && a.edicoes[h.get('edicoes', []).size()].texto == h.get('texto', '')
 && a.edicoes[h.get('edicoes', []).size()].em == h.get('editadaEm', h.em);
 }
-function a5(c) {
+function a6(c) {
 let uL = Uq();
 let tL = Tq();
 let a = Nq();
@@ -34,20 +34,20 @@ return h.autorId == uL
 }
 match /equipe_chat/{c} {
 allow read: if g();
-allow create: if g() && a1('equipe');
-allow update: if g() && a2();
-allow update: if g() && (a4() || a5(c));
+allow create: if g() && a2('equipe');
+allow update: if g() && a3();
+allow update: if g() && (a5() || a6(c));
 allow delete: if false;
 }
-function bH(ai) {
-return ai.matches('^(avisos|seguranca|moderacao|pagamentos|negocios|conta|comercial)$')
-&& (ai != 'avisos' || K() == 'dono');
+function bJ(aj) {
+return aj.matches('^(avisos|seguranca|moderacao|pagamentos|negocios|conta|comercial)$')
+&& (aj != 'avisos' || K() == 'dono');
 }
-match /equipe_canais/{ai} {
+match /equipe_canais/{aj} {
 allow read: if g();
-function A74() {
+function A78() {
 let nL = Nq();
-return g() && bH(ai)
+return g() && bJ(aj)
 && nL.keys().hasOnly(['ultimaEm', 'ultimaTexto', 'ultimoAutor', 'ultimoNome', 'mencoes'])
 && nL.ultimoAutor == Uq()
 && nL.ultimaEm == Tq()
@@ -55,31 +55,31 @@ return g() && bH(ai)
 && f(nL.get('ultimoNome', ''), 80)
 && (!('mencoes' in nL) || (nL.mencoes is list && nL.mencoes.size() <= 10));
 }
-allow create, update: if A74();
+allow create, update: if A78();
 allow delete: if false;
 match /mensagens/{c} {
 allow read: if g();
-allow create: if g() && bH(ai) && a1('canal-' + ai);
-allow update: if g() && a2();
-allow update: if g() && (a4() || a5(c));
+allow create: if g() && bJ(aj) && a2('canal-' + aj);
+allow update: if g() && a3();
+allow update: if g() && (a5() || a6(c));
 allow delete: if false;
 }
 }
 match /equipe_dm/{I} {
-function cZ() {
+function c2() {
 return g() && I.split('_').size() == 2 && Uq() in I.split('_')
 && exists(Dq('admins', I.split('_')[0]))
 && exists(Dq('admins', I.split('_')[1]));
 }
-function A75() {
+function A79() {
 return g() && Uq() in Rq().participantes;
 }
-allow read: if A75();
-function A76() {
+allow read: if A79();
+function A80() {
 let nL = Nq();
 let rL = Rq();
 let uL = Uq();
-return cZ()
+return c2()
 && nL.keys().hasOnly(['participantes', 'ultimaEm', 'ultimaTexto', 'ultimoAutor', 'lidoEm'])
 && nL.participantes == I.split('_')
 && f(nL.get('ultimaTexto', ''), 140)
@@ -89,68 +89,68 @@ return cZ()
 && (!nL.diff(resource == null ? {} : rL).affectedKeys().hasAny(['ultimaEm', 'ultimaTexto', 'ultimoAutor'])
 || (nL.get('ultimoAutor', null) == uL && nL.get('ultimaEm', null) == Tq()));
 }
-allow create, update: if A76();
+allow create, update: if A80();
 allow delete: if false;
 match /mensagens/{c} {
 allow read: if g() && Uq() in I.split('_');
-allow create: if g() && I.split('_').size() == 2 && Uq() in I.split('_') && a1(I);
-allow update: if g() && Uq() in I.split('_') && a2();
-allow update: if g() && Uq() in I.split('_') && (a4() || a5(c));
+allow create: if g() && I.split('_').size() == 2 && Uq() in I.split('_') && a2(I);
+allow update: if g() && Uq() in I.split('_') && a3();
+allow update: if g() && Uq() in I.split('_') && (a5() || a6(c));
 allow delete: if false;
 }
 }
 match /equipe_apagadas/{c} {
-function c0(j, X) {
+function c3(j, X) {
 return j.get('tipoArquivo', null) == X.get('tipoArquivo', null) && j.get('nomeArquivo', null) == X.get('nomeArquivo', null)
 && j.get('tamanho', null) == X.get('tamanho', null) && j.get('miniatura', null) == X.get('miniatura', null)
 && j.get('duracao', null) == X.get('duracao', null) && j.get('resposta', null) == X.get('resposta', null)
 && j.get('mencoes', null) == X.get('mencoes', null) && j.get('edicoes', null) == X.get('edicoes', null);
 }
-function a6(j) { return j == 'equipe' || j.matches('^canal-[a-z]+$') || Uq() in j.split('_'); }
-function at(j) {
+function a7(j) { return j == 'equipe' || j.matches('^canal-[a-z]+$') || Uq() in j.split('_'); }
+function au(j) {
 return j == 'equipe' ? Dq('equipe_chat', c)
 : j.matches('^canal-[a-z]+$') ? /databases/$(database)/documents/equipe_canais/$(j.split('-')[1])/mensagens/$(c)
 : /databases/$(database)/documents/equipe_dm/$(j)/mensagens/$(c);
 }
-function A77() {
+function A81() {
 let rL = Rq();
-return g() && a6(rL.conversa) && Tq() < rL.apagadaEm + duration.value(24, 'h');
+return g() && a7(rL.conversa) && Tq() < rL.apagadaEm + duration.value(24, 'h');
 }
-allow get: if A77();
-function A78() {
+allow get: if A81();
+function A82() {
 let nL = Nq();
 let uL = Uq();
 return g()
 && nL.keys().hasOnly(['autorId', 'conversa', 'conteudo', 'apagadaEm'])
 && nL.autorId == uL
 && nL.conversa is string
-&& a6(nL.conversa)
-&& get(at(nL.conversa)).data.autorId == uL
-&& getAfter(at(nL.conversa)).data.apagada.por == uL
+&& a7(nL.conversa)
+&& get(au(nL.conversa)).data.autorId == uL
+&& getAfter(au(nL.conversa)).data.apagada.por == uL
 && nL.apagadaEm == Tq()
 && nL.conteudo is map
 && nL.conteudo.keys().hasOnly(['texto', 'tipoArquivo', 'anexo', 'nomeArquivo', 'tamanho', 'miniatura', 'duracao', 'resposta', 'mencoes', 'edicoes'])
-&& nL.conteudo.get('texto', '') == get(at(nL.conversa)).data.get('texto', '')
-&& nL.conteudo.get('anexo', '') == get(at(nL.conversa)).data.get('anexo', '')
-&& c0(nL.conteudo, get(at(nL.conversa)).data);
+&& nL.conteudo.get('texto', '') == get(au(nL.conversa)).data.get('texto', '')
+&& nL.conteudo.get('anexo', '') == get(au(nL.conversa)).data.get('anexo', '')
+&& c3(nL.conteudo, get(au(nL.conversa)).data);
 }
-allow create: if A78();
+allow create: if A82();
 allow update: if false;
-function A79() {
+function A83() {
 let rL = Rq();
-return g() && a6(rL.conversa) && Tq() >= rL.apagadaEm + duration.value(24, 'h');
+return g() && a7(rL.conversa) && Tq() >= rL.apagadaEm + duration.value(24, 'h');
 }
-allow delete: if A79();
+allow delete: if A83();
 }
 match /equipe_anexos/{c} {
-function A80() {
+function A84() {
 let rL = Rq();
 return g()
 && (rL.conversa == 'equipe' || rL.conversa.matches('^canal-[a-z]+$')
 || Uq() in rL.conversa.split('_'));
 }
-allow read: if A80();
-function A81() {
+allow read: if A84();
+function A85() {
 let nL = Nq();
 let uL = Uq();
 return g()
@@ -165,26 +165,26 @@ return g()
 && nL.dados.size() <= 950000
 && nL.dados.matches('^data:[a-z]+/[-+.a-z0-9]{1,80}(;[^,]{0,80})?,.*');
 }
-allow create: if A81();
+allow create: if A85();
 allow update, delete: if false;
 }
 match /equipe_info/{c} {
 allow read: if g();
-function A82() {
+function A86() {
 let nL = Nq();
 return g()
 && c == 'grupo'
 && nL.keys().hasOnly(['foto', 'por', 'em'])
 && (nL.foto == null
-|| (nL.foto is string && nL.foto.size() <= 250000 && aP(nL.foto)))
+|| (nL.foto is string && nL.foto.size() <= 250000 && aQ(nL.foto)))
 && nL.por == Uq()
 && nL.em == Tq();
 }
-allow create, update: if A82();
+allow create, update: if A86();
 allow delete: if false;
 }
 match /equipe_tarefas/{c} {
-function bI() {
+function bK() {
 let rL = Rq();
 let tL = Tq();
 let a = Nq();
@@ -205,29 +205,29 @@ return a.keys().hasOnly(['titulo', 'descricao', 'status', 'prioridade', 'respons
 && a.atualizadoEm == tL;
 }
 allow read: if g();
-function A83() {
+function A87() {
 let nL = Nq();
-return g() && bI()
+return g() && bK()
 && nL.criadoPor == Uq()
 && nL.criadoEm == Tq();
 }
-allow create: if A83();
-function A84() {
+allow create: if A87();
+function A88() {
 let nL = Nq();
 let rL = Rq();
-return g() && bI()
+return g() && bK()
 && nL.criadoPor == rL.criadoPor
 && nL.criadoEm == rL.criadoEm;
 }
-allow update: if A84();
-function A85() {
+allow update: if A88();
+function A89() {
 return g() && (Rq().criadoPor == Uq() || K() == 'dono');
 }
-allow delete: if A85();
+allow delete: if A89();
 }
 match /notas_internas/{c} {
 allow read: if g();
-function A86() {
+function A90() {
 let nL = Nq();
 return g()
 && nL.keys().hasOnly(['alvo', 'texto', 'autorId', 'autorNome', 'em'])
@@ -237,16 +237,16 @@ return g()
 && nL.texto is string && nL.texto.size() >= 1 && nL.texto.size() <= 2000
 && nL.em == Tq();
 }
-allow create: if A86();
+allow create: if A90();
 allow update: if false;
-function A87() {
+function A91() {
 return g() && (Rq().autorId == Uq() || K() == 'dono');
 }
-allow delete: if A87();
+allow delete: if A91();
 }
 match /admin_log/{c} {
-allow read: if aL() || (g() && Rq().acao == 'cobrar_reclamacao');
-function A88() {
+allow read: if aM() || (g() && Rq().acao == 'cobrar_reclamacao');
+function A92() {
 let nL = Nq();
 return g()
 && nL.keys().hasOnly(['acao', 'alvo', 'detalhe', 'ref', 'por', 'porNome', 'em'])
@@ -257,7 +257,7 @@ return g()
 && nL.acao is string && nL.acao.size() <= 60
 && f(nL.get('detalhe', ''), 1000);
 }
-allow create: if A88();
+allow create: if A92();
 allow update, delete: if false;
 }
 match /estatisticas/{c} {
@@ -269,22 +269,22 @@ allow read: if g();
 allow write: if false;
 }
 match /ritmo/{i} {
-function c1(l) {
+function c4(l) {
 return l == 'msg' ? 500 : (l == 'pub' ? 20 : (l == 'parc' ? 3 : (l == 'flash' ? 50 : (l == 'sup' ? 5 : (l == 'anu' ? 10 : (l == 'cx' ? 50 : 200))))));
 }
-function a7() {
+function a8() {
 return resource == null || Rq().inicio < Tq() - duration.value(1, 'd');
 }
 function Y(B, l) {
 let rL = Rq();
 let u = Nq().get(B, 0);
 return u is int
-&& u == (B == l ? (a7() ? 1 : rL.get(B, 0) + 1)
-: (a7() ? 0 : rL.get(B, 0)));
+&& u == (B == l ? (a8() ? 1 : rL.get(B, 0) + 1)
+: (a8() ? 0 : rL.get(B, 0)));
 }
 allow get: if b() && Uq() == i;
 allow read: if g();
-function A89() {
+function A93() {
 let nL = Nq();
 let tL = Tq();
 return b()
@@ -293,7 +293,7 @@ return b()
 && f(nL.get('ultimoItem', ''), 200)
 && nL.ultimoTipo in ['msg', 'pub', 'com', 'parc', 'flash', 'sup', 'anu', 'cx']
 && nL.ultimaEm == tL
-&& nL.inicio == (a7() ? tL : Rq().inicio)
+&& nL.inicio == (a8() ? tL : Rq().inicio)
 && Y('msg', nL.ultimoTipo)
 && Y('pub', nL.ultimoTipo)
 && Y('com', nL.ultimoTipo)
@@ -302,15 +302,15 @@ return b()
 && Y('sup', nL.ultimoTipo)
 && Y('anu', nL.ultimoTipo)
 && Y('cx', nL.ultimoTipo)
-&& nL.get(nL.ultimoTipo, 0) <= c1(nL.ultimoTipo);
+&& nL.get(nL.ultimoTipo, 0) <= c4(nL.ultimoTipo);
 }
-allow create, update: if A89();
+allow create, update: if A93();
 allow delete: if false;
 }
 match /exclusoes/{i} {
 allow get: if b() && Uq() == i;
 allow read: if g();
-function A90() {
+function A94() {
 let nL = Nq();
 return b()
 && Uq() == i
@@ -318,92 +318,92 @@ return b()
 && nL.pedidaEm == Tq()
 && f(nL.get('motivo', ''), 300);
 }
-allow create: if A90();
+allow create: if A94();
 allow update: if false;
 allow delete: if b() && Uq() == i;
 }
 match /curtidas/{c} {
 allow read: if b();
-function bJ(a) {
+function bL(a) {
 return a.nota is int && a.nota >= 1 && a.nota <= 5;
 }
-function A91() {
+function A95() {
 let nL = Nq();
 let uL = Uq();
 return b()
-&& q()
+&& p()
 && nL.keys().hasOnly(['postId', 'uid', 'postAutorId', 'nota', 'criadoEm', 'origem', 'srv'])
 && nL.srv == true
 && (!('origem' in nL) || nL.origem in ['principais', 'seguindo', 'amigos', 'perfil', 'link', 'tag', 'salvos'])
 && nL.uid == uL
 && c == nL.postId + '_' + uL
-&& aB(nL.postId, nL.postAutorId)
-&& bJ(nL)
-&& !y(uL, nL.postAutorId)
+&& aC(nL.postId, nL.postAutorId)
+&& bL(nL)
+&& !z(uL, nL.postAutorId)
 && nL.criadoEm == Tq();
 }
-allow create: if A91();
-function A92() {
+allow create: if A95();
+function A96() {
 let nL = Nq();
 return b()
-&& q()
+&& p()
 && Rq().uid == Uq()
-&& p().hasOnly(['nota', 'atualizadoEm', 'srv'])
+&& r().hasOnly(['nota', 'atualizadoEm', 'srv'])
 && nL.get('srv', false) == true
-&& bJ(nL)
+&& bL(nL)
 && nL.atualizadoEm == Tq();
 }
-allow update: if A92();
-function A93() {
+allow update: if A96();
+function A97() {
 return b() && Rq().uid == Uq();
 }
-allow delete: if A93();
+allow delete: if A97();
 }
 match /salvamentos/{c} {
-function A94() {
+function A98() {
 let nL = Nq();
 let uL = Uq();
 return b()
 && nL.keys().hasOnly(['postId', 'uid', 'postAutorId', 'criadoEm'])
 && nL.uid == uL
 && c == nL.postId + '_' + uL
-&& aB(nL.postId, nL.postAutorId)
+&& aC(nL.postId, nL.postAutorId)
 && nL.criadoEm == Tq();
 }
-allow create: if A94();
-function A95() {
+allow create: if A98();
+function A99() {
 let rL = Rq();
 let uL = Uq();
 return b() && (rL.uid == uL || rL.postAutorId == uL);
 }
-allow read: if A95();
-function A96() {
+allow read: if A99();
+function A100() {
 return b() && Rq().uid == Uq();
 }
-allow delete: if A96();
+allow delete: if A100();
 allow update: if false;
 }
 match /republicacoes/{c} {
 allow read: if b();
-function A97() {
+function A101() {
 let nL = Nq();
 let uL = Uq();
-return b() && q()
+return b() && p()
 && nL.keys().hasOnly(['postId', 'uid', 'postAutorId', 'nome', 'criadoEm'])
 && nL.uid == uL
 && nL.postId is string && nL.postId.size() <= 64
 && c == nL.postId + '_' + uL
 && nL.postAutorId != uL
-&& am(nL.get('nome', ''), '')
-&& aB(nL.postId, nL.postAutorId)
-&& !y(uL, nL.postAutorId)
+&& an(nL.get('nome', ''), '')
+&& aC(nL.postId, nL.postAutorId)
+&& !z(uL, nL.postAutorId)
 && nL.criadoEm == Tq();
 }
-allow create: if A97();
-function A98() {
+allow create: if A101();
+function A102() {
 return b() && (Rq().uid == Uq() || k());
 }
-allow delete: if A98();
+allow delete: if A102();
 allow update: if false;
 }
 // ===== FIM DA PARTE 6 DE 9 =====

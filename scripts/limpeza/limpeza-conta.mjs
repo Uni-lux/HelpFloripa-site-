@@ -119,6 +119,7 @@ export function criarLimpeza({ db, auth, FieldValue, pegarBucket = async () => n
     for (const v of vins.docs) if (!simular) await col("vinculos_retrato").doc(v.id).delete().catch(() => {});
     await apagar("vinculos", col("vinculos").where("participantes", "array-contains", uid));
     await apagar("momentos", col("momentos").where("uid", "==", uid)); // Salão (momentos e lembranças)
+    for (const c of ["uid", "autorId"]) await apagar("momentos_curtidas", col("momentos_curtidas").where(c, "==", uid)); // curtidas dadas e recebidas
     await apagar("veiculos", col("veiculos").where("donoId", "==", uid)); // veículos (placa) e o índice dos à venda
     await apagar("veiculos_venda", col("veiculos_venda").where("donoId", "==", uid));
     if (!simular) await col("servidor_ligacoes").doc(uid).delete().catch(() => {}); // limite de ligações sem resposta

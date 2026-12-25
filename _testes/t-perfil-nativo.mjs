@@ -117,7 +117,7 @@ await tocar("Voltar"); ok(await esperar(async () => /Dados da conta/.test((await
 ok(await tocar("Privacidade") && await esperar(async () => /Status online/.test((await tudo()).map(textos).join(" "))), "outro assunto"); await tocar("Voltar"); await espera(600);
 await tocar("Voltar"); ok(await esperar(async () => await tela() === "perfil", 25000), "e do menu, ao Perfil"); await esperar(() => !!q()); await esperar(() => q().evaluate(() => window.__hfTelaPronta === true), 20000); await espera(800);
 // chave desligada
-await q().evaluate(() => { localStorage.removeItem("hf-msgs-nativa"); }); ok(await vis(false), "chave desligada: a página, como antes");
+await q().evaluate(() => { localStorage.setItem("hf-msgs-nativa", "0"); }); ok(await vis(false), "chave desligada: a página, como antes");
 ok(await q().evaluate(() => getComputedStyle(document.querySelector(".pagina")).opacity === "1"), "e ela aparece");
 ok(!erros.length, "nenhum erro na página" + (erros.length ? ": " + erros[0] : ""));
 process.exit();

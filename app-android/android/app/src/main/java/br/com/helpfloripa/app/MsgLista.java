@@ -595,7 +595,7 @@ final class MsgLista extends FrameLayout {
 
     private final class Linha {
         final LinearLayout raiz = v.fila(Gravity.CENTER_VERTICAL), meta = v.fila(Gravity.CENTER_VERTICAL);
-        final ImageView foto = new ImageView(a), selo, pin, mudo, pv, tipoIc, marca;
+        final ImageView foto = new ImageView(a), selo, pin, mudo, pv, pv2, tipoIc, marca;
         final ImageView acao;
         final View bola = new View(a);
         final TextView nome = v.umaLinha(v.txt(15.5f, v.texto, true)), tipo = v.umaLinha(v.txt(12, v.sub, true)), hora = v.txt(11.5f, v.sub, true),
@@ -622,16 +622,16 @@ final class MsgLista extends FrameLayout {
             lg.addRule(android.widget.RelativeLayout.START_OF, hora.getId()); lg.addRule(android.widget.RelativeLayout.ALIGN_PARENT_START); lg.addRule(android.widget.RelativeLayout.CENTER_VERTICAL);
             // Dentro da caixa que ocupa o que sobra, o grupo fica do tamanho dele (selo e alfinete colados no nome).
             FrameLayout cg = new FrameLayout(a); cg.addView(g, new LayoutParams(-2, -2, Gravity.START | Gravity.CENTER_VERTICAL)); l1.addView(cg, lg);
-            pv = v.icone("check", v.sub, 16); ((LinearLayout.LayoutParams) pv.getLayoutParams()).rightMargin = v.px(4);
-            l2.addView(pv); l2.addView(antes); l2.addView(previa, MsgVisual.lp(0, -2, 1)); l2.addView(badge, v.lpm(-2, v.px(22), 8, 0, 0, 0));
+            for (ImageView i : new ImageView[]{pv = v.icone("check", v.sub, 16), pv2 = v.icone("check", v.sub, 16)}) ((LinearLayout.LayoutParams) i.getLayoutParams()).rightMargin = v.px(4);
+            l2.addView(pv); l2.addView(antes); l2.addView(pv2); l2.addView(previa, MsgVisual.lp(0, -2, 1)); l2.addView(badge, v.lpm(-2, v.px(22), 8, 0, 0, 0));
             l2.setMinimumHeight(v.px(22));
             m.addView(l1); m.addView(l2, v.lpm(-1, -2, 0, 3, 0, 0)); m.addView(meta, v.lpm(-1, -2, 0, 4, 0, 0));
             raiz.addView(m, v.lpm(0, -2, 12, 0, 0, 0)); ((LinearLayout.LayoutParams) m.getLayoutParams()).weight = 1;
             acao = v.botao("telefone", "", MsgVisual.AZUL, 46, 22, null); acao.setFocusable(false); raiz.addView(acao);
         }
         private void limpar() {
-            for (View x : new View[]{bola, tipoIc, marca, selo, pin, mudo, tipo, pv, antes, badge, meta, acao}) x.setVisibility(GONE);
-            nome.setTextColor(v.texto); hora.setTextColor(v.sub); previa.setTextColor(v.sub); previa.setTypeface(null, 0); foto.setScaleX(1); foto.setScaleY(1);
+            for (View x : new View[]{bola, tipoIc, marca, selo, pin, mudo, tipo, pv, pv2, antes, badge, meta, acao}) x.setVisibility(GONE);
+            nome.setTextColor(v.texto); hora.setTextColor(v.sub); previa.setTextColor(v.sub); previa.setTypeface(null, 0); foto.setScaleX(1); foto.setScaleY(1); antes.setTypeface(null, android.graphics.Typeface.BOLD);
             fundo(0);
         }
         private void fundo(int cor) { GradientDrawable g = v.forma(cor, 16); raiz.setBackground(v.tocavel(g, 16)); }
@@ -665,13 +665,18 @@ final class MsgLista extends FrameLayout {
                 boolean sumiu = c.atualizado > 0 && String.valueOf(c.atualizado).equals(dados.daPagina("previasOcultas", c.id));
                 MsgTextos.Previa r = MsgTextos.previa(c.ultima);
                 if (sumiu) { r = new MsgTextos.Previa(); r.texto = "Você apagou a última mensagem"; }
-                String ic = r.icone; int cor = "perdida".equals(r.tom) ? v.perigo : nl ? v.texto : v.sub;
+                String ic = r.icone, tx = r.texto; int cor = "perdida".equals(r.tom) ? v.perigo : nl ? v.texto : v.sub;
                 if (c.minhaUltima && !c.ultima.isEmpty() && !MsgTextos.ehLigacao(c.ultima)) {
                     boolean lida = dados.leitura && c.lidoOutro >= c.atualizado; // só o que importa: saindo (relógio) ou já vista (olho)
                     estado = c.saindo ? "Enviando" : lida ? "Vista" : "";
                     if (!estado.isEmpty()) { mostra(pv, true); pv.setImageDrawable(new IconeMsg(c.saindo ? "relogio" : "olho-visto", v.sub, 2.1f)); }
+                    if (!sumiu) { // quem mandou fui eu: "Você: " antes (e o ícone do tipo depois dele)
+                        String[] m = MsgTextos.minha(tx); tx = m[1];
+                        if (!m[0].isEmpty()) { mostra(antes, true); antes.setText(m[0]); antes.setTextColor(v.sub); antes.setTypeface(null, android.graphics.Typeface.NORMAL); estado = estado.isEmpty() ? "Você" : "Você, " + estado; }
+                    }
+                    if (!ic.isEmpty()) { mostra(pv2, true); pv2.setImageDrawable(new IconeMsg(ic, cor)); }
                 } else if (!ic.isEmpty()) { mostra(pv, true); pv.setImageDrawable(new IconeMsg(ic, cor)); }
-                previa.setText(r.texto); previa.setTextColor(cor);
+                previa.setText(tx); previa.setTextColor(cor);
                 if ("nova".equals(r.tom) || "apagada".equals(r.tom)) previa.setTypeface(null, android.graphics.Typeface.ITALIC); else if (nl) previa.setTypeface(null, android.graphics.Typeface.BOLD);
             }
             if (nl) {

@@ -178,15 +178,15 @@ export function guardarSaida() {
     history.pushState({ hfGuarda: true, ...(history.state?.cfgPag ? { cfgPag: history.state.cfgPag } : {}) }, "", location.href);
   };
   // Com uma janela aberta por cima (voltar.js), espera ela fechar para marcar a página.
-  // Também espera a tela da publicação (Explorar/link) e os Reels, que têm o próprio passo no histórico.
-  const primeiraInteracao = () => { if (history.state?.hfCamadas || history.state?.hfVisorExp || history.state?.hfTopico || history.state?.hfReels) return; removeEventListener("pointerdown", primeiraInteracao, true); removeEventListener("keydown", primeiraInteracao, true); armar(); };
+  // Também espera a tela da publicação (Explorar/link), os Reels e outra aba da rede (hfPasso), que têm o próprio passo no histórico.
+  const primeiraInteracao = () => { if (history.state?.hfPasso || history.state?.hfCamadas || history.state?.hfVisorExp || history.state?.hfTopico || history.state?.hfReels) return; removeEventListener("pointerdown", primeiraInteracao, true); removeEventListener("keydown", primeiraInteracao, true); armar(); };
   if (!jaProtegida) { addEventListener("pointerdown", primeiraInteracao, true); addEventListener("keydown", primeiraInteracao, true); }
   addEventListener("popstate", async (e) => {
     if (saindo || aberta || !e.state?.hfBase) return;
     aberta = true;
     const sair = await confirmarHF({
       titulo: painel ? "Sair do painel?" : "Sair do Help Floripa?",
-      texto: painel ? "Você vai sair do painel da equipe. Quer mesmo sair?" : "Você vai sair do site. Quer mesmo sair?",
+      texto: painel ? "Você vai sair do painel da equipe. Quer mesmo sair?" : "Você pode voltar quando quiser.",
       ok: "Sair", cancelar: "Ficar", icone: "porta", semVoltar: true
     });
     aberta = false;

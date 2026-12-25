@@ -688,6 +688,29 @@ service cloud.firestore {
       allow delete: if logado() && (resource.data.uid == request.auth.uid || podeModerar());
     }
 
+    // Curtidas das fotos do Meu diário (25/12/2026): momentos_curtidas/{momentoId}_{uid} { momentoId, uid, autorId, em }.
+    // Só curte quem pode ver a foto agora, uma vez. Lê quem curtiu, o dono da foto e quem pode ver a foto (a contagem: busca por momentoId).
+    match /momentos_curtidas/{id} {
+      function segue2(a, b) { return exists(/databases/$(database)/documents/relacoes/$(a + '_' + b)); }
+      function veFoto(m) {
+        return !bloqueioEntre(request.auth.uid, m.uid)
+          && (m.ver == 'todos'
+              || (m.ver in ['seguidores', 'amigos'] && segue2(request.auth.uid, m.uid) && (m.ver == 'seguidores' || segue2(m.uid, request.auth.uid))));
+      }
+      function foto(mid) { return get(/databases/$(database)/documents/momentos/$(mid)).data; }
+      allow get: if logado() && (resource == null || resource.data.uid == request.auth.uid || resource.data.autorId == request.auth.uid);
+      allow list: if logado() && (resource.data.uid == request.auth.uid || resource.data.autorId == request.auth.uid || veFoto(foto(resource.data.momentoId)));
+      allow create: if logado() && emailOk()
+                    && request.resource.data.keys().hasOnly(['momentoId', 'uid', 'autorId', 'em'])
+                    && request.resource.data.uid == request.auth.uid && request.resource.data.autorId != request.auth.uid
+                    && request.resource.data.momentoId is string && id == request.resource.data.momentoId + '_' + request.auth.uid
+                    && request.resource.data.em == request.time
+                    && foto(request.resource.data.momentoId).uid == request.resource.data.autorId
+                    && veFoto(foto(request.resource.data.momentoId));
+      allow update: if false;
+      allow delete: if logado() && (resource.data.uid == request.auth.uid || resource.data.autorId == request.auth.uid);
+    }
+
     // Retrato dos dois no Social (foto JPEG reduzida no documento, ou o link do Storage).
     // Lê quem pode ver o vínculo; grava só um dos dois, com o vínculo aceito; apaga um dos dois (o id é uidA_uidB).
     match /vinculos_retrato/{id} {

@@ -6,8 +6,8 @@
 // A posição vai para o pedido a cada poucos segundos: é ela que move o carrinho no mapa de quem pediu.
 // Parâmetros: ?convite=NICK (quem convidou), ?pedido=ID (abrir um chamado vindo do Mensagens).
 // =====================================================
-import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede } from "./rede.js?v=245";
-import { confirmarHF } from "./confirmar.js?v=22";
+import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede } from "./rede.js?v=247";
+import { confirmarHF } from "./confirmar.js?v=24";
 import { ligar } from "./chamadas.js?v=46";
 import { criarMapa, buscarRota, linkNavegar } from "./mapa-vivo.js?v=4";
 import {
@@ -15,7 +15,7 @@ import {
   textoStatus, passo, expirada, distanciaKm, kmPelaRua, minutosAte, geohash, vizinhos, noBrasil, reais, textoKm, textoMin,
   normalizarPlaca, placaOk, formatarPlaca, cnhServe, fazCorrida, notaPedido
 } from "./corridas-base.js?v=1";
-import { h, ic, icExtra, veicIcone, botao, ms, hora, dataCurta, textoVeiculo, avatar, avisarSom, garantirConversa, irPara, abrirTela, semResposta, vazioRede, lerEnderecos, comEnderecos, acaoCorrida } from "./entregas-comum.js?v=39";
+import { h, ic, icExtra, veicIcone, botao, ms, hora, dataCurta, textoVeiculo, avatar, avisarSom, garantirConversa, irPara, abrirTela, semResposta, vazioRede, lerEnderecos, comEnderecos, acaoCorrida } from "./entregas-comum.js?v=41";
 import { EM_BREVE, pararComEmBreve } from "./em-breve.js?v=4";
 if (EM_BREVE.corridas) await pararComEmBreve("Seja entregador", "Pedir corrida e enviar entregas pelo Help Floripa chega na próxima atualização.");
 
@@ -67,7 +67,7 @@ async function telaCadastro(editar = false) {
   // Conta verificada (selo) é obrigatória para levar pessoas e encomendas.
   if (!dados.verificado && !cad) {
     const n = h("div", "ent-nota alerta"); n.append(ic("alerta"), h("span", null, "Para fazer entregas e corridas, sua conta precisa ser verificada (documento com foto e selfie). A equipe confere e libera."));
-    frag.append(n, botao("Verificar minha conta", "ent-btn", async () => { const m = await import("./verificacao.js?v=202"); m.abrirVerificacao({ aoMudar: () => location.reload() }); }));
+    frag.append(n, botao("Verificar minha conta", "ent-btn", async () => { const m = await import("./verificacao.js?v=204"); m.abrirVerificacao({ aoMudar: () => location.reload() }); }));
     frag.appendChild(botao("Pedir uma entrega", "ent-btn sec", () => irPara("entregas.html")));
     p.replaceChildren(frag);
     return;
@@ -586,7 +586,7 @@ function telaFim(c) {
 }
 
 async function conversar(uid, corridaId = "") {
-  try { const id = await garantirConversa(fb, eu.uid, uid, corridaId, true); const m = await import("./chat-gaveta.js?v=5"); m.abrirChat(`mensagens.html?conversa=${encodeURIComponent(id)}`); }
+  try { const id = await garantirConversa(fb, eu.uid, uid, corridaId, true); const m = await import("./chat-gaveta.js?v=6"); m.abrirChat(`mensagens.html?conversa=${encodeURIComponent(id)}`); }
   catch (e) { toast("Não foi possível abrir a conversa: " + erroAmigavel(e)); }
 }
 async function ligarPara(uid, nome, corridaId = "") {
