@@ -6,6 +6,7 @@
 import { $, destinoSeguro, mensagemErro, aviso, firebasePronto } from "./acesso.js?v=10";
 import { senhaForte, primeiroProblema, ligarSenhaForte } from "./senha-forte.js?v=2";
 import { camposEndereco } from "./endereco.js?v=1";
+import { abrirData } from "./campos.js?v=4";
 import { salvarPerfil, emailDaConta } from "./funcoes.js?v=9";
 
 const IDADE_MIN = 16;
@@ -33,8 +34,45 @@ const regrasSenha = ligarSenhaForte({ campo: $("senha"), lista: $("senhaRegras")
 ["nome", "nick", "email", "telefone", "nascimento"].forEach((id) => $(id).addEventListener("input", () => { if ($("senha").value) regrasSenha.atualizar(); }));
 
 // ---------- data de nascimento ----------
-const limite = new Date(); limite.setFullYear(limite.getFullYear() - IDADE_MIN);
-$("nascimento").max = limite.toISOString().slice(0, 10);
+// Dia, Mês e Ano em qualquer ordem, como nas grandes redes; o botão abre o calendário do site. Os dois mudam o mesmo
+// campo (#nascimento, escondido). Qualquer data pode ser escolhida: a idade mínima é conferida no "Continuar".
+const nasc = $("nascimento"), partesNasc = [$("nascDia"), $("nascMes"), $("nascAno")];
+{
+  const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+  const [dia, mes, ano] = partesNasc, h = new Date(), dois = (n) => String(n).padStart(2, "0");
+  const opcao = (s, v, t) => { const o = document.createElement("option"); o.value = v; o.textContent = t; s.appendChild(o); };
+  MESES.forEach((m, i) => opcao(mes, dois(i + 1), m));
+  for (let a = h.getFullYear(); a >= h.getFullYear() - 110; a--) opcao(ano, String(a), String(a));
+  nasc.min = `${h.getFullYear() - 110}-01-01`;
+  nasc.max = `${h.getFullYear()}-${dois(h.getMonth() + 1)}-${dois(h.getDate())}`;
+  nasc.dataset.comecar = `${h.getFullYear() - 25}-01-01`; // sem data ainda: o calendário abre na escolha do ano
+  // Só os dias que o mês tem (sem o ano, fevereiro vai até 29). O dia que deixou de existir volta a "Dia".
+  const pintarDias = () => {
+    const n = mes.value ? new Date(Number(ano.value) || 2000, Number(mes.value), 0).getDate() : 31, era = dia.value;
+    if (dia.options.length === n + 1) return;
+    dia.length = 1; for (let d = 1; d <= n; d++) opcao(dia, dois(d), String(d));
+    dia.value = Number(era) <= n ? era : "";
+  };
+  const cor = () => partesNasc.forEach((s) => s.classList.toggle("vazio", !s.value));
+  partesNasc.forEach((s) => s.addEventListener("change", () => {
+    pintarDias(); cor();
+    const v = partesNasc.every((x) => x.value) ? `${ano.value}-${mes.value}-${dia.value}` : "";
+    if (nasc.value !== v) { nasc.value = v; nasc.dispatchEvent(new Event("input", { bubbles: true })); }
+  }));
+  const doCampo = () => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(nasc.value); if (m) { ano.value = m[1]; mes.value = m[2]; pintarDias(); dia.value = m[3]; cor(); } };
+  nasc.addEventListener("change", doCampo);
+  $("nascCal").addEventListener("click", () => abrirData(nasc));
+  pintarDias(); cor();
+}
+// Onde pôr o foco quando falta a data: a parte vazia.
+const focoNasc = () => partesNasc.find((s) => !s.value) || partesNasc[0];
+const problemaNasc = () => {
+  const i = idade(nasc.value);
+  if (!nasc.value) return ["Escolha o dia, o mês e o ano da sua data de nascimento.", focoNasc()];
+  if (i === null || i < 0) return ["Informe uma data de nascimento válida.", focoNasc()];
+  if (i < IDADE_MIN) return [`Para criar uma conta é preciso ter ${IDADE_MIN} anos ou mais.`, focoNasc()];
+  return null;
+};
 function idade(s) {
   const n = new Date(s + "T00:00:00");
   if (isNaN(n.getTime())) return null;
@@ -106,9 +144,7 @@ function problemaNoPasso(n) {
     if (/[<>{}\\]/.test(nome)) return ["O nome não pode ter sinais como < > { }.", $("nome")];
     if (nickVerificando) return ["Espere um instante: estamos conferindo o @usuário.", $("nick")];
     if (nick.length < 3 || !nickLivre) return ["Escolha um @usuário válido e disponível.", $("nick")];
-    const i = idade($("nascimento").value);
-    if (i === null || i < 0) return ["Informe uma data de nascimento válida.", $("nascimento")];
-    if (i < IDADE_MIN) return [`É preciso ter ${IDADE_MIN} anos ou mais para criar uma conta.`, $("nascimento")];
+    const pn = problemaNasc(); if (pn) return pn;
   }
   if (n === 2) {
     const email = $("email").value.trim();
@@ -176,15 +212,13 @@ window.addEventListener("beforeunload", (e) => { if (comecou() && !podeSair) { e
     const erro = (t, foco) => { if (foco && passoDe(foco) !== passo) irPasso(passoDe(foco)); aviso("avisoCadastro", t, "erro"); foco?.focus(); };
     for (const n of [1, 2]) { const p = problemaNoPasso(n); if (p) { irPasso(n); aviso("avisoCadastro", p[0], "erro"); p[1]?.focus(); return; } }
     const nome = $("nome").value.trim(), nick = normalizar($("nick").value), email = $("email").value.trim().toLowerCase();
-    const telefone = $("telefone").value.trim(), senha = $("senha").value, nasc = $("nascimento").value;
+    const telefone = $("telefone").value.trim(), senha = $("senha").value;
     // Nome completo (17/11/2026, pedido dele): pelo menos nome e sobrenome; para os outros aparecem só os dois.
     if (!nomeCompletoOk(nome)) return erro("Escreva o seu nome completo (nome e sobrenome).", $("nome"));
     if (nick.length < 3 || !nickLivre) return erro("Escolha um @usuário válido e disponível.", $("nick"));
     if (!email) return erro("Informe seu e-mail.", $("email"));
     if (telefone.replace(/\D/g, "").length < 10) return erro("Informe um telefone com DDD.", $("telefone"));
-    const i = idade(nasc);
-    if (i === null || i < 0) return erro("Informe uma data de nascimento válida.", $("nascimento"));
-    if (i < IDADE_MIN) return erro(`É preciso ter ${IDADE_MIN} anos ou mais para criar uma conta.`, $("nascimento"));
+    const pn = problemaNasc(); if (pn) return erro(...pn);
     if (!senhaForte(senha, dadosSenha())) { regrasSenha.mostrarFaltas(); return erro(primeiroProblema(senha, dadosSenha()), $("senha")); }
     if (senha !== $("confirmar").value) return erro("As senhas não são iguais.", $("confirmar"));
     const erroLocal = local.validar();
@@ -205,7 +239,7 @@ window.addEventListener("beforeunload", (e) => { if (comecou() && !podeSair) { e
       // A conta (parte privada) é gravada aqui; o perfil público e a reserva do @ são feitos pelo servidor
       // (functions/perfil.js), que recusa se o @ acabou de ser escolhido por outra pessoa.
       await F.setDoc(F.doc(db, "usuarios", user.uid), {
-        uid: user.uid, nome, nickname: nick, dataNascimento: nasc, ...(["f", "m", "o"].includes(document.getElementById("genero")?.value) ? { genero: document.getElementById("genero").value } : {}), telefone, email, cidade, uf, cidadeIbge,
+        uid: user.uid, nome, nickname: nick, dataNascimento: nasc.value, ...(["f", "m", "o"].includes(document.getElementById("genero")?.value) ? { genero: document.getElementById("genero").value } : {}), telefone, email, cidade, uf, cidadeIbge,
         fotoPerfil: "", fotoCapa: "", tipoUsuario: "usuario", aceiteTermos: true, criadoEm: F.serverTimestamp()
       });
       try { await salvarPerfil({ nome, nickname: nick, cidade, uf, cidadeIbge, fotoPerfil: "" }); }

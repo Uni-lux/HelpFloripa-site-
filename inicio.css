@@ -12,15 +12,12 @@ body[data-classe="inicio"] { --classe: #00adee; --classe-2: #7de3ff; --classe-in
   border: 1px solid color-mix(in srgb, var(--classe) 22%, var(--line));
   box-shadow: 0 24px 60px rgba(0, 0, 0, .22), 0 0 0 1px rgba(255, 255, 255, .02) inset;
 }
-/* Sem foto (25/12/2026: a da ponte não tinha autorização): a ponte do logo do Help Floripa num céu de noite. */
-.hh-foto { position: relative; margin: 0; height: 168px; overflow: hidden; color: #fff;
-  background: radial-gradient(60% 90% at 50% 78%, rgba(0, 173, 238, .42), transparent 70%), linear-gradient(180deg, #020a12, #06263b 78%, #04324a); }
-.hh-ponte { position: absolute; left: 50%; top: 10px; width: min(186px, 50%); aspect-ratio: 1150 / 603; transform: translateX(-50%); }
-.hh-ponte i { position: absolute; inset: 0; }
-.hh-ponte .est { background: linear-gradient(180deg, #fff, #bfeaff); -webkit-mask: url("logo-ponte-estrutura.webp?v=3") center / contain no-repeat; mask: url("logo-ponte-estrutura.webp?v=3") center / contain no-repeat; }
-.hh-ponte .ond { background: linear-gradient(90deg, #00adee, #0087c2); -webkit-mask: url("logo-ponte-ondas.webp?v=3") center / contain no-repeat; mask: url("logo-ponte-ondas.webp?v=3") center / contain no-repeat; }
-.hh-foto::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 62%, var(--panel) 100%); pointer-events: none; }
-.hh-foto figcaption { position: absolute; left: 14px; right: 14px; bottom: 22px; justify-content: center; z-index: 1; display: flex; }
+/* A foto da ponte fica SÓ aqui, por enquanto (dono, 25/12/2026: não tem os direitos dela). Não usar em outra página. */
+.hh-foto { position: relative; margin: 0; background: #041a3a; overflow: hidden; }
+.hh-foto img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; transform-origin: 50% 60%; animation: hh-zoom 22s ease-in-out infinite alternate; }
+.hh-foto::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, .05) 40%, var(--panel) 100%); pointer-events: none; }
+@keyframes hh-zoom { from { transform: scale(1); } to { transform: scale(1.08); } }
+.hh-foto figcaption { position: absolute; left: 14px; right: 14px; bottom: 34px; z-index: 1; display: flex; }
 /* "Você está em ...": escolhe a cidade (vale para o site todo), como o "Entregar em" dos apps de entrega */
 .local-chip {
   display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 8px 12px 8px 10px; border-radius: 999px; cursor: pointer; font: inherit;
@@ -76,8 +73,7 @@ body[data-classe="inicio"] { --classe: #00adee; --classe-2: #7de3ff; --classe-in
 @media (min-width: 900px) {
   .hero-home { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
   .hh-foto { order: 2; }
-  .hh-foto { height: auto; min-height: 100%; }
-  .hh-ponte { width: min(420px, 78%); top: 50%; transform: translate(-50%, -58%); }
+  .hh-foto img { height: 100%; min-height: 100%; aspect-ratio: auto; }
   .hh-foto::after { background: linear-gradient(90deg, var(--panel) 0%, transparent 35%); }
   .hh-texto { padding: 36px 34px; margin-top: 0; gap: 16px; }
 }

@@ -150,7 +150,7 @@ if (appCheck || window.__hfTesteAppCheck)
   import("./app-check-vigia.js?v=7").then((m) => m.vigiarAppCheck(appCheck, { db, exigido: APP_CHECK_EXIGIDO })).catch((e) => console.warn("[App Check]", e?.message || e));
 
 // Listas (<select>) e horários no visual do site, no lugar das janelas do celular (campos.js).
-import("./campos.js?v=3").then((m) => m.ligarCampos()).catch((e) => console.warn("[Campos]", e?.message || e));
+import("./campos.js?v=4").then((m) => m.ligarCampos()).catch((e) => console.warn("[Campos]", e?.message || e));
 // "Voltar" fecha a janela que está aberta por cima, em vez de sair da página (voltar.js).
 import("./voltar.js?v=25").then((m) => m.ligarVoltar()).catch((e) => console.warn("[Voltar]", e?.message || e));
 // Capa dos vídeos (no lugar da capa cinza com ▶ do celular): capas-videos.js.

@@ -71,6 +71,7 @@ const CSS = `
 /* calendário */
 .hfc-cal { flex: none; padding: 0 14px; }
 .hfc-dia-visor { padding: 0 6px 10px; font-size: 22px; font-weight: 800; letter-spacing: -.01em; }
+.hfc-dia-visor.falta { color: #f5a524; }
 .hfc-dia-visor small { display: block; font-size: 12.5px; font-weight: 700; color: var(--muted, #8c9ca7); letter-spacing: 0; }
 .hfc-mes { display: flex; align-items: center; gap: 6px; padding: 0 0 6px; }
 .hfc-mes-tit { flex: 1; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 10px; border: 0; border-radius: 12px; background: none; color: inherit; font: inherit; font-size: 15.5px; font-weight: 800; cursor: pointer; text-align: left; }
@@ -293,8 +294,9 @@ export function abrirData(input) {
   const dentro = (d) => (!min || d >= min) && (!max || d <= max);
   let escolhido = lerDia(input.value);
   // Começa no dia escolhido; sem valor, em hoje (ou no limite mais perto, se hoje não pode).
-  let base = escolhido || (dentro(hoje) ? hoje : min && hoje < min ? min : max || hoje);
-  let ano = base.getFullYear(), mes = base.getMonth(), modo = "dias"; // dias | anos | meses
+  const comecar = lerDia(input.dataset.comecar); // nascimento: abre na escolha do ano
+  let base = escolhido || comecar || (dentro(hoje) ? hoje : min && hoje < min ? min : max || hoje);
+  let ano = base.getFullYear(), mes = base.getMonth(), modo = !escolhido && comecar ? "anos" : "dias"; // dias | anos | meses
   const { cx, fechar } = painel(tituloDe(input, "Escolha a data"));
   const caixa = document.createElement("div"); caixa.className = "hfc-cal";
   const visor = document.createElement("div"); visor.className = "hfc-dia-visor"; visor.setAttribute("aria-live", "polite");
@@ -307,11 +309,20 @@ export function abrirData(input) {
   caixa.append(visor, topo, corpo);
   cx.appendChild(caixa);
   const pintarVisor = () => {
-    visor.innerHTML = "";
+    visor.innerHTML = ""; visor.classList.remove("falta");
     const sm = document.createElement("small"); sm.textContent = escolhido ? maiuscula(SEMANA[escolhido.getDay()]) + (SEMANA[escolhido.getDay()].endsWith("o") ? "" : "-feira") : "Nenhuma data escolhida";
     visor.append(sm, document.createTextNode(escolhido ? `${escolhido.getDate()} de ${MESES[escolhido.getMonth()]} de ${escolhido.getFullYear()}` : "Toque num dia"));
   };
   const mesPode = (a, m) => (!min || new Date(a, m + 1, 0) >= min) && (!max || new Date(a, m, 1) <= max);
+  // Dia, mês e ano em qualquer ordem (25/12/2026): trocar o mês ou o ano leva junto o dia já escolhido. Antes a data
+  // antiga continuava valendo e o "Pronto" gravava ela.
+  let diaPedido = escolhido?.getDate(); // 31 de janeiro → 28 de fevereiro → 31 de março
+  const levarDia = () => {
+    if (!escolhido) return;
+    let d = new Date(ano, mes, Math.min(diaPedido, new Date(ano, mes + 1, 0).getDate()));
+    if (max && d > max) d = new Date(max); if (min && d < min) d = new Date(min);
+    escolhido = d; ano = d.getFullYear(); mes = d.getMonth(); pintarVisor();
+  };
   function pintar() {
     corpo.replaceChildren();
     tit.classList.toggle("aberto", modo !== "dias");
@@ -324,7 +335,7 @@ export function abrirData(input) {
       const a0 = min ? min.getFullYear() : hoje.getFullYear() - 100, a1 = max ? max.getFullYear() : hoje.getFullYear() + 10;
       for (let a = a1; a >= a0; a--) {
         const b = document.createElement("button"); b.type = "button"; b.textContent = a; b.classList.toggle("on", a === ano);
-        b.addEventListener("click", () => { ano = a; modo = "meses"; pintar(); });
+        b.addEventListener("click", () => { ano = a; if (!mesPode(ano, mes)) mes = min && ano === min.getFullYear() ? min.getMonth() : max.getMonth(); levarDia(); modo = "meses"; pintar(); });
         g.appendChild(b);
       }
       corpo.appendChild(g);
@@ -336,7 +347,7 @@ export function abrirData(input) {
       MESES.forEach((nome, m) => {
         const b = document.createElement("button"); b.type = "button"; b.textContent = nome.slice(0, 3); b.setAttribute("aria-label", nome);
         b.classList.toggle("on", m === mes); b.disabled = !mesPode(ano, m);
-        b.addEventListener("click", () => { mes = m; modo = "dias"; pintar(); });
+        b.addEventListener("click", () => { mes = m; levarDia(); modo = "dias"; pintar(); });
         g.appendChild(b);
       });
       corpo.appendChild(g);
@@ -354,12 +365,12 @@ export function abrirData(input) {
       b.disabled = !dentro(dt);
       b.classList.toggle("hoje", +dt === +hoje);
       b.classList.toggle("on", !!escolhido && +dt === +escolhido);
-      b.addEventListener("click", () => { escolhido = dt; pintarVisor(); pintar(); });
+      b.addEventListener("click", () => { escolhido = dt; diaPedido = d; pintarVisor(); pintar(); });
       dias.appendChild(b);
     }
     corpo.append(sem, dias);
   }
-  const mudarMes = (n) => { const d = new Date(ano, mes + n, 1); ano = d.getFullYear(); mes = d.getMonth(); pintar(); };
+  const mudarMes = (n) => { const d = new Date(ano, mes + n, 1); ano = d.getFullYear(); mes = d.getMonth(); levarDia(); pintar(); };
   ant.addEventListener("click", () => mudarMes(-1));
   prox.addEventListener("click", () => mudarMes(1));
   tit.addEventListener("click", () => { modo = modo === "dias" ? "anos" : "dias"; pintar(); });
@@ -373,7 +384,7 @@ export function abrirData(input) {
     const d = new Date(hoje); d.setDate(d.getDate() + n);
     if (!dentro(d)) return;
     const b = document.createElement("button"); b.type = "button"; b.textContent = rot;
-    b.addEventListener("click", () => { escolhido = d; ano = d.getFullYear(); mes = d.getMonth(); modo = "dias"; pintarVisor(); pintar(); });
+    b.addEventListener("click", () => { escolhido = d; diaPedido = d.getDate(); ano = d.getFullYear(); mes = d.getMonth(); modo = "dias"; pintarVisor(); pintar(); });
     at.appendChild(b);
   });
   if (at.children.length > 1) caixa.appendChild(at);
@@ -384,7 +395,8 @@ export function abrirData(input) {
   const comHora = input.type === "datetime-local";
   if (comHora) pronto.textContent = "Escolher horário";
   pronto.addEventListener("click", () => {
-    if (!escolhido) { fechar(); return; }
+    // Sem o dia, o "Pronto" não some com o que a pessoa já escolheu: mostra os dias e diz o que falta.
+    if (!escolhido) { modo = "dias"; pintar(); visor.lastChild.textContent = "Falta tocar no dia"; visor.classList.add("falta"); return; }
     const v = isoDia(escolhido);
     if (!comHora) {
       if (input.value !== v) { input.value = v; disparar(input); }

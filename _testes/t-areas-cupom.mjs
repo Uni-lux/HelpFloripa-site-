@@ -111,9 +111,9 @@ await a.screenshot({ path: "saida/cupom-chat.png" });
 // ---------- 3) data de nascimento no cadastro: escolhe o ano ----------
 const c = await ctx.newPage();
 await c.goto(BASE + "cadastre-se.html"); await c.waitForTimeout(2500);
-await c.click("#nascimento"); await c.waitForTimeout(500);
-ok(await c.locator(".hfc .hfc-dias").count() === 1, "nascimento abre o calendário do site");
-await c.locator(".hfc-mes-tit").click(); await c.locator(".hfc-grade button", { hasText: "2000" }).click();
+await c.click("#nascCal"); await c.waitForTimeout(500);
+ok(await c.locator(".hfc .hfc-grade").count() === 1, "nascimento abre o calendário do site na escolha do ano");
+await c.locator(".hfc-grade button", { hasText: "2000" }).click();
 await c.locator(".hfc-grade button[aria-label=maio]").click(); await c.locator(".hfc-dias button", { hasText: /^15$/ }).click();
 await c.screenshot({ path: "saida/cal-nascimento.png" });
 await c.locator(".hfc-rodape .pri").click(); await c.waitForTimeout(300);
