@@ -8,9 +8,9 @@
 // ?conversa=ID, ?entregador=UID (chamar uma pessoa específica).
 // =====================================================
 import { copiarTexto } from "./copiar.js?v=1";
-import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem } from "./rede.js?v=242";
+import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem } from "./rede.js?v=243";
 import { confirmarHF } from "./confirmar.js?v=21";
-import { ligar } from "./chamadas.js?v=44";
+import { ligar } from "./chamadas.js?v=45";
 import { criarMapa, buscarRota, buscarEndereco, enderecoDoPonto } from "./mapa-vivo.js?v=4";
 import {
   SERVICOS, VEICULOS, MODALIDADES, TAMANHOS, PAGAMENTOS, ATIVAS, NOMES_ETAPA, ELOGIOS, MOTIVOS_CANCELAR, RAIOS, VALOR_MIN, VALOR_MAX,

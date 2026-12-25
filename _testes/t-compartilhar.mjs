@@ -83,7 +83,7 @@ const chat = async () => {
   await p.waitForSelector("#barraAnexo:not([hidden])"); await pos(1200);
   const antes = await p.locator("#msgs img").count();
   await p.locator("#btnEnviar").click();
-  await p.waitForSelector(".hf-envio.ok", { timeout: 30000 });
+  await p.waitForFunction(() => !document.querySelector(".env-anel") && /Enviada|Visto/.test(document.querySelector(".msg-visto")?.textContent || ""), null, { timeout: 30000 });
   await p.waitForFunction((n) => document.querySelectorAll("#msgs img").length >= n + 3, antes, { timeout: 15000 });
   ok(await p.locator("#msgs", { hasText: "Legenda das fotos" }).count() === 1 && await p.locator("#barraAnexo").isHidden(), "enviou as 3, com o texto na primeira");
   await p.goBack(); await pos(600);
@@ -161,10 +161,11 @@ const videoNoChat = async () => {
   ok(await p.evaluate(() => window.__lidos) >= 4, "vídeo lido em pedaços");
   const antes = await p.locator("#msgs video").count();
   await p.locator("#btnEnviar").click();
-  await p.waitForSelector(".hf-envio.ok", { timeout: 40000 });
+  await p.waitForFunction(() => !document.querySelector(".env-anel") && /Enviada|Visto/.test(document.querySelector(".msg-visto")?.textContent || ""), null, { timeout: 40000 });
   await p.waitForFunction((n) => document.querySelectorAll("#msgs video").length > n, antes, { timeout: 15000 });
-  const url = await p.locator("#msgs video").last().evaluate((v) => v.currentSrc || v.src);
-  const r = await fetch(url.replace(/#.*/, "")), b = Buffer.from(await r.arrayBuffer());
+  const { initializeApp } = await import("firebase-admin/app"), { getFirestore } = await import("firebase-admin/firestore"); process.env.FIRESTORE_EMULATOR_HOST ||= "127.0.0.1:8085";
+  const lv = (await getFirestore(initializeApp({ projectId: "demo-hf" }, "video")).collection(`conversas/${U.conv}/mensagens`).where("tipoArquivo", "==", "video").get()).docs.sort((x, y) => x.data().criadoEm.toMillis() - y.data().criadoEm.toMillis());
+  const r = await fetch(lv.at(-1).data().arquivoUrl.replace(/#.*/, "")), b = Buffer.from(await r.arrayBuffer());
   ok(b.equals(grande), "o vídeo chegou inteiro, byte por byte");
   semErro(p, "vídeo"); await browser.close();
 };

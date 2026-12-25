@@ -2,27 +2,27 @@
 import { ehVideo as ehVideoArq, tipoVideo, subirVideo, erroVideo } from "./video-arquivo.js?v=6";
 import { TIPOS_SOS, STATUS_SOS, sosVivo, ESPECIES as ESPECIES_PET, textoSemelhanca } from "./alertas-base.js?v=3";
 import { gravarNativo, temGravadorNativo } from "./gravador-nativo.js?v=1";
-import { DURACOES as DURACOES_VIVO, temLocalNativo, compartilharAoVivo, pararCompartilhar, ouvirLocalVivo, encerrado as vivoEncerrado, semSinalMin as vivoSemSinal, textoRestante as vivoRestante } from "./local-vivo.js?v=12";
+import { DURACOES as DURACOES_VIVO, temLocalNativo, ativosDoAparelho, compartilharAoVivo, pararCompartilhar, ouvirLocalVivo, encerrado as vivoEncerrado, semSinalMin as vivoSemSinal, textoRestante as vivoRestante } from "./local-vivo.js?v=12";
 import { resumoPresente, emojiPresente, STATUS_PRESENTE, TIPOS_PRESENTE, proximoPasso } from "./presentes-base.js?v=2";
 import { textoStatus as statusEntrega, passo as passoEntrega, NOMES_ETAPA as ETAPAS_ENTREGA, expirada as entregaExpirada, reais as reaisEnt } from "./corridas-base.js?v=1";
 import "./sem-menu-imagem.js?v=10";
 import "./fotos-suaves.js?v=1";
-import { definirLeitor, proteger, marcar } from "./protecao.js?v=4";
+import { definirLeitor, proteger, marcar } from "./protecao.js?v=5";
 import { respostaDoPerfil } from "./servidor.js?v=8";
 import { salvarPerfil } from "./funcoes.js?v=9";
 import { docRapido, docsRapido } from "./rapido.js?v=1";
 import { ligarDeslizarFlash, camadaAberta } from "./deslizar-flash.js?v=15";
 import { ligarPuxar } from "./puxar-atualizar.js?v=14";
 import { ligarQuadro, casca } from "./quadro-rede.js?v=4";
-import { nativaLigada, podeTestarNativa, ligarNativa } from "./msgs-nativa.js?v=2";
-import { ligarConversaNativa } from "./conversa-nativa.js?v=1";
+import { nativaLigada, podeTestarNativa, ligarNativa } from "./msgs-nativa.js?v=3";
+import { ligarConversaNativa } from "./conversa-nativa.js?v=2";
 import { textoDoFlash, guardarParaAbrir } from "./flash-direto.js?v=1";
 ligarQuadro(); // dentro da rede (rede.html): os itens da barra trocam de aba sem recarregar
 ligarDeslizarFlash(); // deslizar para o lado na lista de conversas troca de aba da barra de baixo
 import { conferirEmail, emailPendente, MSG_EMAIL, midiaSegura, mostrarAvisoEmail } from "./seguranca.js?v=8";
 import { confirmarHF as confirmarNaPagina } from "./confirmar.js?v=21";
 import { relogioDe, ufDe } from "./fuso.js?v=1";
-import { textoChamada, descreverChamada, duracaoTexto, aquecerLigacao, avisarMensagemJa } from "./chamadas.js?v=44";
+import { textoChamada, descreverChamada, duracaoTexto, aquecerLigacao, avisarMensagemJa } from "./chamadas.js?v=45";
 import { arquivadaPara } from "./mensagens-novas.js?v=4";
 import { avaliarNegocio, avaliarCliente, estrelas, whatsAvaliacao, TIPOS_NEGOCIO, lerResumos, media, notaTexto } from "./avaliacoes.js?v=34";
 import { buscarPessoas } from "./pessoas.js?v=11";
@@ -31,8 +31,9 @@ import { codigoPix, tipoChavePix } from "./pix.js?v=3";
 import { valorBR } from "./valor-br.js?v=1"; // "50,00" e "50.00" são cinquenta reais
 import { copiarTexto } from "./copiar.js?v=1";
 import { semPausados, lerPlano, nivelPlano } from "./planos-base.js?v=17";
-import { enviarEmSegundoPlano } from "./envio-fundo.js?v=2";
-import { comRitmo, prepararRitmo } from "./ritmo.js?v=7";
+import { acompanharEnvio } from "./envio-fundo.js?v=3";
+import { agrupar, haQuanto, anotarLeitura, vistaEm, juntarTentativas } from "./chat-midia.js?v=1";
+import { comRitmo, prepararRitmo } from "./ritmo.js?v=8";
 import { criarPlayerAudio, pararAudio } from "./audio-ondas.js?v=8";
 import { avisoLocal } from "./aviso-local.js?v=1";
 import { pegarDaUrl, receberNaPagina, resumoRecebido } from "./recebido.js?v=3";
@@ -1912,17 +1913,12 @@ function renderizarLista() {
       const t = document.createElement("span"); t.textContent = lerRascunho(c.id).replace(/\s+/g, " ").slice(0, 120);
       previa.append(r, t);
     } else {
-      if (c.dados.ultimaMensagemRemetenteId === eu.uid && c.dados.ultimaMensagem && !/^(🎥|📞) /u.test(c.dados.ultimaMensagem)) { // ligação não tem tique
-        const quandoUlt = ms(c.dados.atualizadoEm);
-        const lida = verLeituraDosOutros() && ms(c.dados.lidoEm?.[c.outroId]) >= quandoUlt;
-        // ✓✓ cinza também aqui fora (antes só dentro da conversa): o aparelho da outra pessoa recebeu (entregueEm, gravado
-        // pelo app/site dela ou pela notificação que chegou com o app fechado) ou ela abriu a conversa depois.
-        const entregue = lida || ms(c.dados.entregueEm?.[c.outroId]) >= quandoUlt || ms(c.dados.vistoEm?.[c.outroId]) >= quandoUlt;
+      if (c.dados.ultimaMensagemRemetenteId === eu.uid && c.dados.ultimaMensagem && !/^(🎥|📞) /u.test(c.dados.ultimaMensagem)) { // ligação já diz o resultado
+        // Só o que importa: saindo (relógio) ou já vista (olho).
+        const lida = !c.saindo && verLeituraDosOutros() && ms(c.dados.lidoEm?.[c.outroId]) >= ms(c.dados.atualizadoEm);
         const chk = document.createElement("span");
-        chk.className = "check" + (lida ? " lida" : "");
-        chk.title = c.saindo ? "Enviando" : lida ? "Lida" : entregue ? "Entregue" : "Enviada";
-        if (c.saindo) chk.className = "check";
-        chk.appendChild(icone(c.saindo ? "relogio" : entregue ? "check2" : "check"));
+        chk.className = "check"; chk.title = c.saindo ? "Enviando" : lida ? "Vista" : "";
+        if (c.saindo || lida) chk.appendChild(icone(c.saindo ? "relogio" : "olho-visto")); else chk.hidden = true;
         previa.appendChild(chk);
       }
       const pv = previaOculta(c) ? { txt: "Você apagou a última mensagem" } : previaLista(c.dados.ultimaMensagem);
@@ -2499,6 +2495,7 @@ function ouvirConversaAtiva() {
     if (!ativa || ativa.id !== id || !s.exists()) return;
     if (window.__hfTesteEscutaPresa) return; // testes (t-conexao-presa): finge a escuta pendurada
     ativa.dados = s.data({ serverTimestamps: "estimate" });
+    anotarLeitura(eu.uid, id, ms(ativa.dados.lidoEm?.[ativa.outroId]));
     if (porCriar.has(id) && !criando.has(id) && !s.metadata.hasPendingWrites) conversaNasceu(id); // a outra pessoa escreveu primeiro
     pintarAssuntoTopo();
     aplicarBloqueio();
@@ -2650,7 +2647,7 @@ async function ouvirMensagens() {
   if (guardada && primeiraRender && !mensagens.length) {
     brutas = guardada.msgs;
     temMaisMsgs = guardada.temMais;
-    mensagens = filtrar(guardada.msgs, apagadaEm0);
+    mensagens = comSaindo(filtrar(guardada.msgs, apagadaEm0));
     if (mensagens.length) renderizarMensagens(false);
   }
   const soNovas = !!guardada && Date.now() - guardada.cheioEm < CHEIO_MS;
@@ -2681,10 +2678,10 @@ async function ouvirMensagens() {
     }
     brutas = todas;
     const antes = voltarAoPonto != null ? Infinity : mensagens.length, tinha = new Set(mensagens.map((m) => m.id));
-    mensagens = filtrar(todas, ms(ativa.dados?.ocultaPara?.[eu.uid]));
+    mensagens = comSaindo(filtrar(todas, ms(ativa.dados?.ocultaPara?.[eu.uid])));
     limparApagadasVencidas(id);
     // a 1ª resposta do servidor traz o que chegou enquanto a conversa estava fechada: sem som
-    const chegouDoOutro = !primeiraRender && !primeiroDoServidor && mensagens.length > antes && mensagens[mensagens.length - 1]?.remetenteId !== eu.uid;
+    const chegouDoOutro = !primeiraRender && !primeiroDoServidor && mensagens.length > antes && mensagens.findLast((m) => !m._envio)?.remetenteId !== eu.uid;
     if (!snap.metadata.fromCache) primeiroDoServidor = false;
     renderizarMensagens(chegouDoOutro ? mensagens.filter((m) => m.remetenteId !== eu.uid && !tinha.has(m.id)).length || 1 : 0);
     if (!incompleta || navigator.onLine === false) voltarAoPonto = null;
@@ -2739,29 +2736,58 @@ function irParaFim(suave = false) {
   $("irFimQtd").textContent = "";
 }
 
-function statusCheck(m) {
-  if (m.pendente) return { icone: "relogio", lida: false, rotulo: "Enviando" };
-  const quando = ms(m.criadoEm);
-  const lida = verLeituraDosOutros() && ms(ativa?.dados?.lidoEm?.[ativa.outroId]) >= quando;
-  if (lida) return { icone: "check2", lida: true, rotulo: "Lida" };
-  // Entregue (✓✓ cinza): o aparelho da outra pessoa recebeu (conversas.entregueEm.{outro}, gravado pelo app dela) ou ela
-  // esteve no site depois do envio (presença, para quem ainda está com a versão antiga ou sem a regra nova).
-  const entregue = ms(ativa?.dados?.entregueEm?.[ativa?.outroId]) >= quando || ms(ativa?.dados?.vistoEm?.[ativa?.outroId]) >= quando
-    || ms(perfilOutroAtual?.ultimoAcesso) >= quando;
-  return entregue ? { icone: "check2", lida: false, rotulo: "Entregue" } : { icone: "check", lida: false, rotulo: "Enviada" };
+// Sem ✓ nos balões (24/12/2026, pedido do dono, no jeito do Instagram): uma linha só, embaixo da última que eu mandei: "Enviando…",
+// "Enviada" ou "Visto há 5 min". A hora de cada uma fica em "Dados da mensagem". Se a outra pessoa já respondeu, não aparece nada.
+const textoErroEnvio = (m) => (m._envio.tentar ? m._envio.erro.replace(/\.?\s*(Tente de novo|Tente novamente)[^.]*\.?$/i, "").replace(/\.$/, "") + " · Toque para tentar de novo" : m._envio.erro + " · Toque para descartar");
+function marcasDeLeitura() {
+  const r = new Map(), minhas = [];
+  for (let i = mensagens.length - 1; i >= 0; i--) {
+    const m = mensagens[i];
+    if (m.remetenteId !== eu.uid) break;
+    if (m._envio?.erro) r.set(cabecaDe(m.id), { t: textoErroEnvio(m), tom: "erro", id: m.id });
+    else if (m.cartao?.tipo !== "chamada" && !m.apagada) minhas.push(m); // a ligação já diz o resultado nela
+  }
+  if (!minhas.length) return r;
+  const por = (m, x) => { const k = cabecaDe(m.id); if (!r.has(k)) r.set(k, x); };
+  const lido = verLeituraDosOutros() ? ms(ativa?.dados?.lidoEm?.[ativa.outroId]) : 0;
+  const v = minhas.findIndex((m) => !m.pendente && ms(m.criadoEm) <= lido);
+  if (v !== 0) {
+    const saem = minhas.filter((m) => m._envio);
+    if (saem.length) { const p = Math.round(saem.reduce((q, m) => q + m._envio.p, 0) / saem.length * 100); por(minhas[0], { t: `Enviando…${saem.length > 1 ? ` faltam ${saem.length}` : p ? ` ${p}%` : ""}`, tom: "indo" }); }
+    else por(minhas[0], minhas[0].pendente ? { t: "Enviando…", tom: "indo" } : { t: "Enviada", tom: "" });
+  }
+  if (v >= 0) por(minhas[v], { t: "Visto " + haQuanto(lido), tom: "visto" });
+  return r;
 }
 
 function atualizarChecks() {
+  if (!ativa || !eu) return;
   pintarOuvidos();
-  document.querySelectorAll(".linha-msg.minha").forEach((linha) => {
-    const m = mensagens.find((x) => x.id === linha.dataset.id);
-    const alvo = linha.querySelector(".meta .check");
-    if (!m || !alvo) return;
-    const st = statusCheck(m);
-    alvo.className = "check" + (st.lida ? " lida" : "");
-    alvo.setAttribute("aria-label", st.rotulo);
-    alvo.replaceChildren(icone(st.icone));
+  const marcas = marcasDeLeitura();
+  document.querySelectorAll("#msgs > .linha-msg").forEach((linha) => {
+    const x = marcas.get(linha.dataset.id); let v = linha.querySelector(":scope > .msg-visto");
+    linha.classList.toggle("com-visto", !!x);
+    if (!x) { v?.remove(); return; }
+    if (!v) { v = document.createElement("button"); v.type = "button"; linha.appendChild(v); v.addEventListener("click", (e) => { e.stopPropagation(); const m = mensagens.find((q) => q.id === v.dataset.m); if (m?._envio?.erro) (m._envio.tentar || m._envio.cancelar)(); else abrirDados(mensagens.find((q) => q.id === linha.dataset.id)); }); }
+    const cls = "msg-visto " + x.tom; if (v.className !== cls) { v.className = cls; }
+    v.dataset.m = x.id || "";
+    if (v.textContent !== x.t) { v.replaceChildren(...(x.tom === "visto" ? [icone("olho-visto", "i")] : []), document.createTextNode(x.t)); }
   });
+}
+setInterval(() => { if (ativa && !escondida()) { atualizarChecks(); app?.mudou(); } }, 30000); // "há 4 min" → "há 5 min"
+
+// "Dados da mensagem": quando saiu e quando foi vista (com a confirmação de leitura ligada dos dois lados).
+function abrirDados(m) {
+  if (!m) return;
+  const minha = m.remetenteId === eu.uid, t = ms(m.criadoEm), quando = (x) => `${rotuloDia(new Date(x))}, ${hora(new Date(x))}`;
+  const ops = [{ rotulo: minha ? "Enviada" : "Recebida", sub: m.pendente ? "Ainda enviando" : quando(t), icone: "enviar", acao() {} }];
+  if (minha && !m.pendente) {
+    const v = verLeituraDosOutros() ? vistaEm(eu.uid, ativa.id, t, ms(ativa.dados?.lidoEm?.[ativa.outroId])) : null;
+    ops.push({ rotulo: "Visualizada", icone: "olho-visto", acao() {}, sub: v ? (v.exata ? "" : "Até ") + quando(v.em) : verLeituraDosOutros() ? "Ainda não" : "Sua confirmação de leitura está desligada" });
+    if (m.tipoArquivo === "audio") ops.push({ rotulo: "Ouvida", icone: "mic", acao() {}, sub: verLeituraDosOutros() && (ativa.dados?.ouvidos?.[ativa.outroId] || []).includes(m.id) ? "Sim" : "Ainda não" });
+  }
+  if (ms(m.editadaEm)) ops.push({ rotulo: "Editada", icone: "lapis", acao() {}, sub: quando(ms(m.editadaEm)) });
+  abrirOpcoes("Dados da mensagem", ops);
 }
 
 // A conversa é desenhada aos poucos: cada mensagem guarda o seu elemento e só é refeita quando
@@ -2769,6 +2795,25 @@ function atualizarChecks() {
 // o foco, o teclado do celular não fecha e os cartões não voltam a "Carregando...").
 const nosConversa = new Map(); // chave -> { assinatura, el }
 function limparNosConversa() { nosConversa.clear(); }
+// ---------- o que está saindo (24/12/2026, pedido do dono: "como no WhatsApp") ----------
+// Foto, vídeo, áudio e arquivo aparecem na conversa na hora, com o andamento em cima deles. São mensagens só daqui (_envio) até o banco
+// ter a de verdade, que entra no lugar pelo mesmo id.
+const saindo = new Map();     // conversa → [mensagens]
+const midiaLocal = new Map(); // id → { url (blob:), blob, mini } — continua depois de enviada: a foto não pisca nem baixa de novo
+const comSaindo = (lista) => {
+  const l = ativa && saindo.get(ativa.id);
+  if (!l?.length) return lista;
+  const ids = new Set(lista.map((m) => m.id));
+  return lista.concat(l.filter((m) => !ids.has(m.id)));
+};
+const fonteDe = (m) => midiaLocal.get(m.id)?.url || urlSegura(m.arquivoUrl);
+function pintarSaindo(conv) {
+  if (ativa?.id !== conv) return;
+  mensagens = comSaindo(mensagens.filter((m) => !m._envio));
+  renderizarMensagens(0); app?.mudou();
+}
+let grupos = { cabeca: new Map(), de: new Map() };
+const cabecaDe = (id) => grupos.de.get(id) || id;
 function noFixo(chave, criar) {
   let n = nosConversa.get(chave);
   if (!n) { n = { el: criar() }; nosConversa.set(chave, n); }
@@ -2778,7 +2823,8 @@ function assinaturaMsg(m, data, primeira) {
   const original = m.resposta?.id ? mensagens.find((x) => x.id === m.resposta.id) : null;
   return JSON.stringify([primeira, hora(data), m.texto || "", m.arquivoUrl || "", m.tipoArquivo || "", m.cartao || null, m.avaliacao || null,
     m.resposta || null, original ? resumoMensagem(original) : "", ativa?.nome || "", ms(m.apagada?.em) || (m.apagada ? 1 : 0), ms(m.editadaEm),
-    m.apagada ? noPrazo(m.apagada.em) : 0, m.conferencia ? (m.conferencia.ok ? 1 : 2) : 0, m.cartao?.pedido ? statusAtual(m.id) : "", m.apagada ? "" : textoReacoes(m)]);
+    m.apagada ? noPrazo(m.apagada.em) : 0, m.conferencia ? (m.conferencia.ok ? 1 : 2) : 0, m.cartao?.pedido ? statusAtual(m.id) : "", m.apagada ? "" : textoReacoes(m), m._envio ? m._envio.erro || 1 : 0,
+    (grupos.cabeca.get(m.id) || []).slice(1).map((x) => [x.id, x.arquivoUrl, x._envio ? x._envio.erro || 1 : 0, textoReacoes(x)])]);
 }
 // ---------- reações nas mensagens (como no WhatsApp): reacoes.{uid} = emoji ----------
 const REACOES_MSG = ["❤️", "👍", "😂", "😮", "😢", "🙏", "🔥", "👏"];
@@ -2862,7 +2908,9 @@ function renderizarMensagens(chegouDoOutro) {
   }
 
   let diaAnterior = null;
+  grupos = agrupar(mensagens, { ms, ehFigurinha, mostra: (m) => !!fonteDe(m) || !!m._envio });
   mensagens.forEach((m, i) => {
+    if (cabecaDe(m.id) !== m.id) return; // está no álbum da primeira
     const data = paraData(m.criadoEm) || new Date();
     if (!diaAnterior || !mesmoDia(data, diaAnterior)) {
       const chaveDia = `dia:${data.getFullYear()}-${data.getMonth()}-${data.getDate()}`;
@@ -2879,7 +2927,7 @@ function renderizarMensagens(chegouDoOutro) {
     let n = nosConversa.get(chave);
     if (!n || n.assinatura !== ass) {
       const antiga = n?.el;
-      n = { assinatura: ass, el: linhaSegura(m, data, !agrupada), audio: m.tipoArquivo === "audio" ? m.arquivoUrl : "" };
+      n = { assinatura: ass, el: linhaSegura(m, data, !agrupada), audio: m.tipoArquivo === "audio" ? m.id : "" };
       // Reação ou edição refaz a mensagem: o áudio que está tocando segue no mesmo player (antes ficava sem botão de pausar).
       if (n.audio && antiga && nosConversa.get(chave).audio === n.audio) {
         const a = antiga.querySelector(".hf-audio"), b = n.el.querySelector(".hf-audio");
@@ -3005,7 +3053,7 @@ function criarLinhaMensagem(m, data, primeira) {
     bolha.appendChild(cartaoLocal(m.cartao, m.remetenteId === eu.uid));
   } else if (m.tipoArquivo === "cartao" && m.cartao?.tipo === "chamada") {
     bolha.classList.add("cartao-msg", "chamada-msg");
-    bolha.appendChild(cartaoChamada(m.cartao, m.remetenteId === eu.uid));
+    bolha.appendChild(cartaoChamada(m.cartao, m.remetenteId === eu.uid, m));
   } else if (m.tipoArquivo === "cartao" && m.cartao?.tipo === "sos") {
     bolha.classList.add("cartao-msg", "sos-msg");
     bolha.appendChild(cartaoSos(m.cartao, m.remetenteId === eu.uid));
@@ -3093,14 +3141,24 @@ function criarLinhaMensagem(m, data, primeira) {
     }
   }
 
-  const url = m.tipoArquivo === "cartao" ? "" : urlSegura(m.arquivoUrl);
-  if (url) {
+  const url = m.tipoArquivo === "cartao" ? "" : fonteDe(m), grupo = grupos.cabeca.get(m.id);
+  if (grupo) data = paraData(grupo.at(-1).criadoEm) || data;
+  if (grupo && m.tipoArquivo === "arquivo") {
+    bolha.classList.add("doc-msg", "docs");
+    grupo.forEach((x) => { const d = x._envio ? docSaindo(x) : cartaoArquivo(x, minha); d.dataset.mid = x.id; bolha.appendChild(d); });
+  } else if (m._envio && m.tipoArquivo === "arquivo") {
+    bolha.classList.add("doc-msg"); bolha.appendChild(docSaindo(m));
+  } else if (grupo) {
+    bolha.classList.add("midia", "album"); if (!m.texto) bolha.classList.add("so-midia");
+    bolha.appendChild(criarAlbum(grupo, minha));
+    if (!minha) protegerBolha(bolha);
+  } else if (url) {
     bolha.classList.add("midia");
     if (!m.texto) bolha.classList.add("so-midia");
     if (m.tipoArquivo === "video") {
       const v = document.createElement("video");
-      v.src = url; v.controls = true; v.playsInline = true; v.preload = "metadata";
-      bolha.appendChild(v);
+      v.src = url; v.controls = !m._envio; v.playsInline = true; v.preload = "metadata";
+      bolha.appendChild(v); if (m._envio) bolha.appendChild(anelEnvio(m));
       if (!minha) protegerBolha(bolha);
     } else if (m.tipoArquivo === "arquivo") {
       bolha.classList.remove("midia", "so-midia"); bolha.classList.add("doc-msg");
@@ -3125,7 +3183,7 @@ function criarLinhaMensagem(m, data, primeira) {
       img.alt = "Foto enviada";
       img.loading = "lazy";
       img.addEventListener("click", (e) => { e.stopPropagation(); abrirVisualizador(url, !minha); });
-      bolha.appendChild(img);
+      bolha.appendChild(img); if (m._envio) bolha.appendChild(anelEnvio(m));
       if (!minha) protegerBolha(bolha);
     }
   }
@@ -3154,16 +3212,6 @@ function criarLinhaMensagem(m, data, primeira) {
     meta.appendChild(ed);
   }
   meta.appendChild(document.createTextNode(hora(data)));
-  // Cartão da ligação sem ✓/✓✓ (como no WhatsApp): o resultado já está escrito nele. Ficava em "enviada" até a próxima mensagem, porque
-  // o aparelho da outra pessoa só avisa "entregue" quando chega uma notificação de mensagem, e a ligação não manda essa.
-  if (minha && m.cartao?.tipo !== "chamada") {
-    const st = statusCheck(m);
-    const chk = document.createElement("span");
-    chk.className = "check" + (st.lida ? " lida" : "");
-    chk.setAttribute("aria-label", st.rotulo);
-    chk.appendChild(icone(st.icone));
-    meta.appendChild(chk);
-  }
   if (m.texto && bolha.querySelector(".texto")) bolha.querySelector(".texto").appendChild(meta);
   else bolha.appendChild(meta);
 
@@ -3174,6 +3222,37 @@ function criarLinhaMensagem(m, data, primeira) {
   // Toque duplo no balão = ❤️ (de novo tira), como no Instagram.
   bolha.addEventListener("dblclick", (e) => { if (e.target.closest("a, button, audio, video, input")) return; e.preventDefault(); window.getSelection?.()?.removeAllRanges?.(); reagirMensagem(mensagens.find((x) => x.id === m.id) || m, "❤️"); });
   return linha;
+}
+
+// Fotos e vídeos seguidos num quadro só: até 4 à vista; no último, "+N". Tocar abre naquela, e dali passa para as outras.
+function criarAlbum(grupo, minha) {
+  const box = document.createElement("div"), n = Math.min(4, grupo.length); box.className = "album-grade n" + n;
+  grupo.slice(0, n).forEach((x, i) => {
+    const b = document.createElement("div"), video = x.tipoArquivo === "video", url = fonteDe(x); b.className = "album-item"; b.dataset.mid = x.id; b.tabIndex = 0; b.setAttribute("role", "button");
+    b.setAttribute("aria-label", `${video ? "Vídeo" : "Foto"} ${i + 1} de ${grupo.length}`);
+    const e = document.createElement(video ? "video" : "img");
+    if (video) { e.preload = "metadata"; e.muted = true; e.playsInline = true; } else { e.className = "foto"; e.loading = "lazy"; e.decoding = "async"; e.alt = ""; }
+    e.src = url; b.appendChild(e);
+    if (video && !x._envio) b.appendChild(icone("play", "i album-play"));
+    if (i === n - 1 && grupo.length > n && !x._envio) { const m = document.createElement("span"); m.className = "album-mais"; m.textContent = "+" + (grupo.length - n + 1); b.appendChild(m); }
+    if (x._envio) b.appendChild(anelEnvio(x));
+    const abrir = (ev) => { ev.stopPropagation(); if (!x._envio) abrirVisualizador(url, !minha, grupo.filter((q) => !q._envio), x.id); };
+    b.addEventListener("click", abrir); b.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); abrir(ev); } });
+    box.appendChild(b);
+  });
+  return box;
+}
+// Andamento em cima da foto ou do vídeo que está subindo; tocar cancela. Não foi: vira a seta de tentar de novo.
+function anelEnvio(m) {
+  const b = document.createElement("button"), erro = !!m._envio.erro; b.type = "button"; b.className = "env-anel" + (erro ? " erro" : ""); b.dataset.env = m.id;
+  b.style.setProperty("--p", m._envio.p); b.setAttribute("aria-label", erro ? "Não foi enviado. Tentar de novo" : "Cancelar envio"); b.appendChild(icone(erro ? "enviar" : "fechar", "i"));
+  b.addEventListener("click", (e) => { e.stopPropagation(); if (m._envio.erro) (m._envio.tentar || m._envio.cancelar)(); else m._envio.cancelar(); });
+  return b;
+}
+function docSaindo(m) {
+  const d = document.createElement("div"); d.className = "doc-saindo";
+  const tx = document.createElement("div"), b = document.createElement("b"), s = document.createElement("small"); b.textContent = m.nomeArquivo || "Arquivo"; s.textContent = m._envio.erro ? "Não foi enviado" : "Enviando…";
+  tx.append(b, s); d.append(icone("nota", "i"), tx, anelEnvio(m)); return d;
 }
 
 // "Fulano apagou esta mensagem · 14:32" no lugar da mensagem (+ "Ver mensagem apagada" por 24 h).
@@ -3203,7 +3282,9 @@ function montarApagada(bolha, m, data) {
 function ligarMenuBolha(bolha, m) {
   // O elemento é reaproveitado entre atualizações: o menu usa sempre a versão atual da mensagem
   // (ex.: depois de "Enviando", já aparece "Apagar").
-  const msgAtual = () => mensagens.find((x) => x.id === m.id) || m;
+  let tocada = "";
+  const msgAtual = () => mensagens.find((x) => x.id === (tocada || m.id)) || m;
+  ["pointerdown", "contextmenu", "focusin"].forEach((ev) => bolha.addEventListener(ev, (e) => { tocada = e.target.closest?.("[data-mid]")?.dataset.mid || ""; }, true));
   const btnOp = document.createElement("button");
   btnOp.type = "button";
   btnOp.className = "btn-opcoes";
@@ -3290,7 +3371,7 @@ function ligarDeslizarResponder(bolha, msgAtual) {
 
 async function irParaMensagem(id) {
   if (noApp()) app.rolar(id);
-  const achar = () => id && document.querySelector(`.linha-msg[data-id="${CSS.escape(id)}"]`);
+  const achar = () => id && document.querySelector(`.linha-msg[data-id="${CSS.escape(cabecaDe(id))}"]`);
   let linha = achar();
   // Mensagem antiga que ainda não foi carregada (antes dizia que ela "não está mais disponível").
   if (!linha && id && temMaisMsgs && ativa) {
@@ -3377,16 +3458,21 @@ function abrirMenuMensagem(m, x, y) {
     });
     menu.appendChild(barra);
   }
+  if (m._envio) {
+    const ops = [m._envio.erro && m._envio.tentar && { rotulo: "Tentar de novo", icone: "enviar", acao: () => m._envio.tentar() }, { rotulo: m._envio.erro ? "Descartar" : "Cancelar envio", icone: "lixo", perigo: true, acao: () => m._envio.cancelar() }].filter(Boolean);
+    return noApp() ? app.menu({ secoes: [["", ops]] }) : montarMenu(menu, ops, x, y);
+  }
   const opcoes = [
     { rotulo: "Responder", icone: "responder", acao: () => responder(m) },
     !m.pendente && { rotulo: fixadaAqui ? "Desafixar" : "Fixar no topo", icone: "pin", acao: () => fixarMensagem(fixadaAqui ? null : m) },
   ].filter(Boolean);
   if (m.texto) opcoes.push({ rotulo: "Copiar texto", icone: "copiar", acao: () => copiar(m.texto) });
   if (m.tipoArquivo === "imagem" && urlSegura(m.arquivoUrl)) opcoes.push({ rotulo: "Ver foto", icone: "imagem", acao: () => (noApp() ? app.foto(m.id) : abrirVisualizador(m.arquivoUrl, !minha)) });
-  if (m.tipoArquivo === "arquivo" && linkDocOk(m.arquivoUrl)) opcoes.push({ rotulo: "Baixar arquivo", icone: "baixar", acao: () => document.querySelector(`.linha-msg[data-id="${CSS.escape(m.id)}"] .hf-doc`)?._baixar() });
+  if (m.tipoArquivo === "arquivo" && linkDocOk(m.arquivoUrl)) opcoes.push({ rotulo: "Baixar arquivo", icone: "baixar", acao: () => (document.querySelector(`.hf-doc[data-mid="${CSS.escape(m.id)}"]`) || document.querySelector(`.linha-msg[data-id="${CSS.escape(m.id)}"] .hf-doc`))?._baixar() });
   if (!m.pendente && podeGuardar(m)) opcoes.push({ rotulo: "Guardar nas Notas", icone: "nota", acao: () => guardarNasNotas(m) });
   if (minha && !m.pendente && podeEditar(m) && podeMexer(m.criadoEm)) opcoes.push({ rotulo: "Editar", icone: "lapis", acao: () => editarMensagem(m) });
   if (m.editadaEm && Array.isArray(m.edicoes) && m.edicoes.length) opcoes.push({ rotulo: "Ver original", icone: "relogio", acao: () => verEdicoesHF({ atual: m.texto || "", editadaEm: m.editadaEm, edicoes: m.edicoes }) });
+  if (!m.pendente) opcoes.push({ rotulo: "Dados da mensagem", icone: "info", acao: () => abrirDados(m) });
   if (!m.pendente) opcoes.push({ rotulo: "Apagar", icone: "lixo", perigo: true, acao: () => perguntarApagar(m) });
   if (!minha) opcoes.push({ rotulo: "Denunciar", icone: "alerta", perigo: true, acao: () => denunciarMensagem(m) });
   if (noApp()) return app.menu({ reacoes: m.pendente ? [] : REACOES_MSG.map((e) => ({ e, eu: m.reacoes?.[eu.uid] === e ? 1 : 0 })), reagir: (e) => reagirMensagem(m, e), secoes: [["", opcoes]] });
@@ -4608,15 +4694,25 @@ function cartaoLocalVivo(c, minha, enviadoEm = 0) {
   // O prazo dela já passou (hora do envio + minutos): nem espera a resposta para dizer que acabou.
   const prazo = enviadoEm > 0 && Number(c.minutos) > 0 ? enviadoEm + Math.min(480, Number(c.minutos)) * 60000 : 0;
   let ultimo = null, certo = false, mapaDe = "";
-  const estado = (cls) => { ["acabou", "sem-sinal", "conferindo"].forEach((k) => box.classList.toggle(k, k === cls)); acoes.hidden = cls === "conferindo"; };
+  const estado = (cls) => { ["acabou", "sem-sinal"].forEach((k) => box.classList.toggle(k, k === cls)); };
+  const horaDe = (t) => new Date(t).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
   const encerradaTit = (d) => (minha ? (d?.parado ? "Você parou de compartilhar" : "O tempo do compartilhamento acabou") : "Localização em tempo real encerrada");
+  // Enquanto o servidor não responde: diz até que horas vale, que é certo, e os botões já funcionam (24/12/2026, relato do dono: ficava
+  // em "Conferindo…" a cada oscilação da internet). No aparelho de quem manda, ele mesmo sabe se ainda está mandando.
+  const espera = () => {
+    const mando = minha && ativosDoAparelho(eu.uid).some((x) => x.id === id), fim = ms(ultimo?.ate) || prazo;
+    estado(""); box.classList.toggle("neutro", !mando);
+    tit.textContent = mando ? "Você está compartilhando a localização" : "Localização em tempo real";
+    sub.textContent = fim ? (mando ? "Ao vivo · " : "") + `até ${horaDe(fim)}`.replace(/^a/, mando ? "a" : "A") : "Toque para ver no mapa";
+    if (parar) parar.hidden = !mando;
+  };
   const pintar = (d, seguro = true) => {
-    ultimo = d; certo = seguro;
+    ultimo = d; certo = seguro; box.classList.remove("neutro");
     if (!d) { tit.textContent = "Localização em tempo real encerrada"; sub.textContent = "O lugar não está mais disponível"; estado("acabou"); acoes.hidden = true; return; }
     const ponto = d.lat + "," + d.lng;
     if (ponto !== mapaDe) { mapaDe = ponto; mapaBox.replaceChildren(mapaEstatico(d.lat, d.lng, 16)); }
     if (vivoEncerrado(d)) { estado("acabou"); tit.textContent = encerradaTit(d); sub.textContent = vivoRestante(d); rotVer("Ver o último lugar"); if (parar) parar.hidden = true; return; }
-    if (!seguro) { estado("conferindo"); tit.textContent = "Localização em tempo real"; sub.textContent = navigator.onLine === false ? "Sem internet para conferir" : "Conferindo…"; return; }
+    if (!seguro) { espera(); return; }
     const sem = vivoSemSinal(d);
     estado(sem >= 15 ? "acabou" : sem ? "sem-sinal" : "");
     tit.textContent = sem ? (minha ? "Sua localização parou de atualizar" : "Última localização recebida") : minha ? "Você está compartilhando a localização" : "Localização em tempo real";
@@ -4627,15 +4723,16 @@ function cartaoLocalVivo(c, minha, enviadoEm = 0) {
   if (!id) pintar(null);
   else {
     if (prazo && prazo + 60000 < Date.now()) { estado("acabou"); tit.textContent = encerradaTit(null); sub.textContent = vivoRestante({ ate: prazo }); rotVer("Ver o último lugar"); if (parar) parar.hidden = true; }
-    else estado("conferindo");
+    else espera();
     if (!vivosOuvindo.has(id)) {
       const v = { ouvintes: new Set(), ultimo: undefined, certo: false, parar: null };
       vivosOuvindo.set(id, v);
       v.parar = ouvirLocalVivo(fb, id, (d, info) => {
-        v.ultimo = d; v.certo = info.certo; v.ouvintes.forEach((f) => { if (f(d, info.certo) === false) v.ouvintes.delete(f); });
+        // Depois da 1ª resposta do servidor continua valendo: a conexão que oscila não volta o cartão para trás.
+        v.ultimo = d; v.certo = v.certo || info.certo; v.ouvintes.forEach((f) => { if (f(d, v.certo) === false) v.ouvintes.delete(f); });
         // Cartão que saiu da tela não precisa de escuta; encerrado não muda mais.
         if (!v.ouvintes.size && vivosOuvindo.get(id) === v) vivosOuvindo.delete(id);
-        if (!v.ouvintes.size || (info.certo && vivoEncerrado(d))) setTimeout(() => { v.parar?.(); v.parar = null; });
+        if (!v.ouvintes.size || (v.certo && vivoEncerrado(d))) setTimeout(() => { v.parar?.(); v.parar = null; });
       });
     }
     const v = vivosOuvindo.get(id);
@@ -4672,7 +4769,7 @@ async function abrirVivoNoMapa(id, minha) {
   let mapa = null, parar = null, primeiro = true, caminho = null;
   const texto = (d, certo = tela._certo) => {
     const fim = vivoEncerrado(d);
-    sub.textContent = !fim && !certo ? "Conferindo…" : vivoRestante(d) + (!fim && d.precisao ? ` · precisão de ${Math.round(d.precisao)} m` : "");
+    sub.textContent = !fim && !certo ? "Último lugar recebido" : vivoRestante(d) + (!fim && d.precisao ? ` · precisão de ${Math.round(d.precisao)} m` : "");
     sub.classList.toggle("fim", fim || !certo || vivoSemSinal(d) > 0);
   };
   const relogio = setInterval(() => { if (!tela.isConnected) { clearInterval(relogio); return; } if (tela._d) texto(tela._d); }, 30000);
@@ -4691,7 +4788,7 @@ async function abrirVivoNoMapa(id, minha) {
   if (!tela.isConnected) { clearInterval(relogio); try { mapa?.destruir(); } catch {} return; } // fechou enquanto o mapa vinha
   parar = ouvirLocalVivo(fb, id, (d, info) => {
     if (!d) { sub.textContent = "Indisponível"; rota.disabled = true; if (btParar) btParar.hidden = true; return; }
-    tela._d = d; tela._certo = info.certo; if (btParar) btParar.hidden = !info.certo || vivoEncerrado(d);
+    tela._d = d; tela._certo = tela._certo || info.certo; if (btParar) btParar.hidden = !info.certo || vivoEncerrado(d);
     texto(d); rota.disabled = false;
     const p = { lat: d.lat, lng: d.lng };
     caminho?.moverDestino(p, vivoRestante(d));
@@ -4888,11 +4985,13 @@ const AVISO_SEM_ARQUIVOS = "Você poderá enviar arquivos quando a pessoa aceita
 $("inputDocumento").accept = ACEITA_DOCS;
 function escolherDocumento() { if (semArquivos()) { toast(AVISO_SEM_ARQUIVOS); return; } $("inputDocumento").click(); }
 $("inputDocumento").addEventListener("change", async () => {
-  const arquivo = $("inputDocumento").files?.[0], conv = ativa?.id;
-  if (!arquivo) return;
-  const pronto = await conferirAnexo(arquivo);
+  const todos = [...($("inputDocumento").files || [])], conv = ativa?.id, prontos = [];
+  if (!todos.length) return;
+  if (todos.length > 10) toast("São até 10 arquivos por vez: vão os 10 primeiros.");
+  let soma = 0;
+  for (const a of todos.slice(0, 10)) { const p = await conferirAnexo(a, soma); if (p) { prontos.push(p); soma += p.arquivo.size; } }
   $("inputDocumento").value = "";
-  if (pronto && conv && ativa?.id === conv) porAnexo([pronto]);
+  if (prontos.length && conv && ativa?.id === conv) porAnexo(prontos);
 });
 // Vídeo: 200 MB, igual ao Diário e ao Flash (storage.rules). Foto: ela é reduzida antes de ir, então o limite é só o que o celular abre.
 const MAX_VIDEO_CHAT = 200 * 1024 * 1024, MAX_FOTO_CHAT = 100 * 1024 * 1024;
@@ -5158,73 +5257,79 @@ function devolverTexto(conversaId, texto, resposta) {
     ajustarAltura();
   } else if (texto) { const r = lerRascunho(conversaId); gravarRascunho(conversaId, r ? `${texto}\n${r}` : texto); renderizarLista(); }
 }
-// Foto, vídeo e áudio sobem por trás (envio-fundo.js, a mesma barrinha do Diário): dá para continuar escrevendo, trocar de
-// conversa ou voltar para a lista; se não for, "Tentar de novo" sem perder o que a pessoa escolheu ou gravou.
-function enviarMidia(titulo, conversaId, dados, subir, miniatura = "") {
-  const id = fb.doc(fb.collection(fb.db, "conversas", conversaId, "mensagens")).id; // o mesmo nas tentativas: nunca duplica
-  let url = "", recusado = null;
-  enviarEmSegundoPlano(async (andar) => {
-    if (recusado) throw recusado; // o servidor não aceitou este arquivo: repetir só gastaria as tentativas do dia
-    try {
-      andar(0.15);
-      await criarSeNova(conversaId); // a pasta do arquivo só aceita quem já está na conversa
-      if (!url) {
-        const r = await subir((f, texto) => andar(0.15 + 0.7 * f, texto), id);
-        url = r?.url || r;
-        if (r?.nome) dados = { ...dados, nomeArquivo: r.nome }; // o nome limpo que o servidor guardou (as regras comparam)
-      }
-      andar(0.9);
-      await semPrender(publicarMensagem(conversaId, { ...dados, arquivoUrl: url }, id), 8000);
-    } catch (e) {
-      console.error("Erro ao enviar:", e);
-      if (e?.definitivo) recusado = e;
-      throw e?.message && (!e.code || e.code === "limite-diario") ? e : new Error("Confira a internet e tente de novo.");
-    }
-  }, { titulo, miniatura, sucesso: "Enviado", noAr: "Já está na conversa", dica: "Pode continuar conversando", falha: "Não foi enviado",
-    aoTerminar: () => { if (miniatura) URL.revokeObjectURL(miniatura); } });
+// Foto, vídeo, áudio e arquivo: aparecem na conversa na hora (saindo) e sobem um depois do outro, na ordem. Dá para continuar escrevendo,
+// trocar de conversa ou sair do app (envio-fundo.js: notificação com o andamento). Não foi: fica na conversa com "Tentar de novo".
+let filaEnvio = Promise.resolve(), acomp = null, lote = { total: 0, feitos: 0, vivos: new Set() };
+function andouLote() {
+  if (!acomp) return;
+  const agora = [...lote.vivos], p = agora.reduce((q, n) => q + n.m._envio.p, 0);
+  acomp.andar((lote.feitos + p) / Math.max(1, lote.total), lote.total > 1 ? `${Math.min(lote.total, lote.feitos + 1)} de ${lote.total}` : "");
+}
+const NOME_TIPO = { imagem: "foto", video: "vídeo", audio: "áudio", arquivo: "arquivo" };
+/** itens: [{ dados (sem criadoEm), blob, mini?, subir(aoAndar, id) → url | {url, nome} }] */
+function mandarMidias(conv, itens) {
+  const l = saindo.get(conv) || []; saindo.set(conv, l);
+  const nome = nomeCurto(conversas.find((c) => c.id === conv)?.nome || (ativa?.id === conv ? ativa.nome : "") || "");
+  if (!lote.vivos.size) { lote = { total: 0, feitos: 0, vivos: new Set() }; }
+  lote.total += itens.length;
+  const oque = itens.length > 1 ? `${itens.length} ${itens.every((i) => i.dados.tipoArquivo === "arquivo") ? "arquivos" : itens.every((i) => i.dados.tipoArquivo === "imagem") ? "fotos" : itens.every((i) => i.dados.tipoArquivo === "video") ? "vídeos" : "itens"}` : NOME_TIPO[itens[0].dados.tipoArquivo];
+  acomp ||= acompanharEnvio({ titulo: `Enviando ${oque}${nome ? ` para ${nome}` : ""}`, url: `mensagens.html?conversa=${encodeURIComponent(conv)}` });
+  const novos = itens.map((x, i) => {
+    const id = fb.doc(fb.collection(fb.db, "conversas", conv, "mensagens")).id; // o mesmo nas tentativas: nunca duplica
+    midiaLocal.set(id, { url: URL.createObjectURL(x.blob), blob: x.blob });
+    const n = { x, conv, nome, r: null, m: { ...x.dados, id, criadoEm: fb.Timestamp.fromMillis(Date.now() + i), arquivoUrl: "", pendente: true, _envio: { p: 0, erro: "", tentar: null, cancelar: () => cancelarEnvio(n) } } };
+    return n;
+  });
+  l.push(...novos.map((n) => n.m)); pintarSaindo(conv); irParaFim(false);
+  novos.forEach(enfileirar);
+}
+function enfileirar(n) { n.m._envio.erro = ""; lote.vivos.add(n); filaEnvio = filaEnvio.then(() => rodarEnvio(n)).catch((e) => console.error(e)); }
+function tirarSaindo(n) { const l = (saindo.get(n.conv) || []).filter((m) => m !== n.m); if (l.length) saindo.set(n.conv, l); else saindo.delete(n.conv); }
+function acabouDoLote(n, ok) {
+  lote.vivos.delete(n); if (ok) lote.feitos++;
+  if (lote.vivos.size) { andouLote(); return; }
+  const faltou = [...saindo.values()].flat().some((m) => m._envio.erro);
+  acomp?.fim(!faltou, `Não foi enviado${n.nome ? ` para ${n.nome}` : ""}`); acomp = null; lote = { total: 0, feitos: 0, vivos: new Set() };
+}
+function cancelarEnvio(n) { if (n.foi) { toast("Este já foi enviado."); return; } n.cancelou = true; tirarSaindo(n); lote.total = Math.max(0, lote.total - 1); acabouDoLote(n, false); pintarSaindo(n.conv); }
+async function rodarEnvio(n) {
+  if (n.cancelou) return;
+  const env = n.m._envio, id = n.m.id;
+  const andar = (f) => {
+    env.p = Math.max(env.p, Math.min(.99, f)); andouLote();
+    if (ativa?.id !== n.conv) return;
+    document.querySelector(`[data-env="${CSS.escape(id)}"]`)?.style.setProperty("--p", env.p); atualizarChecks(); app?.progresso(id, env.p);
+  };
+  try {
+    env.p = 0; andar(.04);
+    await criarSeNova(n.conv); // a pasta do arquivo só aceita quem já está na conversa
+    n.r ||= await n.x.subir((f) => andar(.05 + .85 * f), id);
+    if (n.cancelou) return;
+    n.foi = true; andar(.95);
+    const dados = { ...n.x.dados, criadoEm: fb.serverTimestamp(), arquivoUrl: n.r.url || n.r, ...(n.r.nome ? { nomeArquivo: n.r.nome } : {}) }; // o nome limpo que o servidor guardou (as regras comparam)
+    // Recusada no mesmo instante de outra gravação da conversa (lida, digitando...): espera um pouco e tenta mais uma vez antes de dizer que falhou.
+    await semPrender(publicarMensagem(n.conv, dados, id).catch(async (e) => { if (e?.code !== "permission-denied") throw e; await new Promise((r) => setTimeout(r, 1300)); return publicarMensagem(n.conv, dados, id); }), 12000);
+    tirarSaindo(n); acabouDoLote(n, true); pintarSaindo(n.conv);
+    // Guarda só as últimas: o resto volta a vir do endereço de verdade quando a conversa for redesenhada.
+    for (const k of [...midiaLocal.keys()].slice(0, -40)) { if ([...saindo.values()].flat().some((m) => m.id === k) || mensagens.some((m) => m.id === k)) continue; URL.revokeObjectURL(midiaLocal.get(k).url); midiaLocal.delete(k); }
+  } catch (e) {
+    console.error("Erro ao enviar:", e); n.foi = false;
+    if (e?.code === "permission-denied") relerBloqueios(true);
+    env.erro = e?.message && (!e.code || e.code === "limite-diario") ? e.message : "Não foi enviado";
+    // Recusado pelo servidor (arquivo perigoso): repetir só gastaria as tentativas do dia.
+    env.tentar = e?.definitivo ? null : () => { lote.total++; acomp ||= acompanharEnvio({ titulo: `Enviando ${NOME_TIPO[n.m.tipoArquivo]}${n.nome ? ` para ${n.nome}` : ""}`, url: `mensagens.html?conversa=${encodeURIComponent(n.conv)}` }); enfileirar(n); pintarSaindo(n.conv); };
+    acabouDoLote(n, false); pintarSaindo(n.conv);
+    if (ativa?.id !== n.conv || escondida()) toast(`Não foi enviado${n.nome ? ` para ${n.nome}` : ""}. Abra a conversa para tentar de novo.`);
+  }
 }
 // id = o da mensagem (o servidor guarda o arquivo examinado com ele).
 const subirAnexo = (conversaId, arquivo, tipo, aoAndar, id) => (tipo === "arquivo" ? enviarArquivo(arquivo, { id, destino: "chat", conversaId }, aoAndar) : tipo === "video"
   ? subirVideo(storageFns, `mensagens/${conversaId}/${eu.uid}/${Date.now()}`, arquivo, aoAndar).catch((e) => { throw new Error(erroVideo(e)); })
   : prepararImagem(arquivo, conversaId));
 function enviarAnexo(conversaId, dados, lista) {
-  const nome = (a) => a.name.slice(0, 120);
-  if (lista.length === 1) {
-    const { arquivo, tipo } = lista[0], foto = tipo === "imagem";
-    enviarMidia(tipo === "arquivo" ? "Enviando arquivo" : foto ? "Enviando foto" : "Enviando vídeo", conversaId, { ...dados, tipoArquivo: tipo, nomeArquivo: nome(arquivo) },
-      (aoAndar, id) => subirAnexo(conversaId, arquivo, tipo, aoAndar, id), foto ? URL.createObjectURL(arquivo) : "");
-    return;
-  }
-  // Vários: uma barrinha só, um depois do outro (chegam na ordem). O texto e a resposta vão com o primeiro. "Tentar de novo"
-  // continua do que faltou, sem repetir os que já foram.
-  const ids = lista.map(() => fb.doc(fb.collection(fb.db, "conversas", conversaId, "mensagens")).id), urls = [], n = lista.length;
-  let feitos = 0, pulados = 0, recusado = null;
-  const foto = lista.find((x) => x.tipo === "imagem"), miniatura = foto ? URL.createObjectURL(foto.arquivo) : "";
-  enviarEmSegundoPlano(async (andar) => {
-    if (recusado) throw recusado;
-    try {
-      await criarSeNova(conversaId);
-      while (feitos < n) {
-        const i = feitos, { arquivo, tipo } = lista[i], andou = (f) => andar((i + f) / n, `${i + 1} de ${n}`);
-        andou(0.05);
-        try { urls[i] ||= await subirAnexo(conversaId, arquivo, tipo, (f) => andou(0.05 + 0.85 * f), ids[i]); }
-        catch (e) {
-          // Um arquivo recusado não segura os outros.
-          if (!e.definitivo) throw e;
-          feitos++; pulados++; toast(`${nome(arquivo)}: ${e.message}`);
-          if (pulados === n) { recusado = e; throw e; }
-          continue;
-        }
-        const d = i > pulados ? { remetenteId: dados.remetenteId, texto: "", criadoEm: fb.serverTimestamp() } : dados;
-        await semPrender(publicarMensagem(conversaId, { ...d, tipoArquivo: tipo, nomeArquivo: urls[i].nome || nome(arquivo), arquivoUrl: urls[i].url || urls[i] }, ids[i]), 8000);
-        feitos++;
-      }
-    } catch (e) {
-      console.error("Erro ao enviar:", e);
-      throw e?.message && (!e.code || e.code === "limite-diario") ? e : new Error("Confira a internet e tente de novo.");
-    }
-  }, { titulo: `Enviando ${resumoRecebido(lista.map((x) => x.arquivo))}`, miniatura, numero: n, sucesso: "Enviado", noAr: "Já está na conversa", dica: "Pode continuar conversando", falha: "Não foi tudo enviado",
-    aoTerminar: () => { if (miniatura) URL.revokeObjectURL(miniatura); } });
+  // O texto e a resposta vão com o primeiro.
+  mandarMidias(conversaId, lista.map(({ arquivo, tipo }, i) => ({ blob: arquivo, dados: { ...(i ? { remetenteId: dados.remetenteId, texto: "" } : dados), tipoArquivo: tipo, nomeArquivo: arquivo.name.slice(0, 120) },
+    subir: (aoAndar, id) => subirAnexo(conversaId, arquivo, tipo, aoAndar, id) })));
 }
 
 // O tempo médio de resposta é calculado pelo servidor (functions/seguranca-chat.js → perfis_publicos.respostaServ).
@@ -5245,8 +5350,8 @@ async function publicarMensagem(conversaId, dados, idFixo = "", contexto = null)
   const resumo = resumoMensagem(dados).slice(0, 120);
   // O resumo da conversa vai no MESMO envio da mensagem (22/12/2026; as regras conferem): se ela não pode sair (limite do
   // dia, bloqueio), a outra pessoa não recebe "mensagem nova" de uma mensagem que não existe.
+  const refMsg = idFixo ? fb.doc(ref, "mensagens", idFixo) : fb.doc(fb.collection(ref, "mensagens")); // o mesmo id em todas as tentativas: nunca sai repetida
   const envio = comRitmo(fb, eu.uid, "msg", (lote) => {
-    const refMsg = idFixo ? fb.doc(ref, "mensagens", idFixo) : fb.doc(fb.collection(ref, "mensagens"));
     lote.set(refMsg, dados);
     lote.set(ref, {
       ultimaMensagem: resumo,
@@ -5528,7 +5633,7 @@ async function terminarGravacao(conversaId, tipo) {
   if (longo < MIN_AUDIO_MS) { toast("Segure o microfone para gravar e solte para enviar."); return; }
   const blob = new Blob(partes, { type: tipo });
   const ext = tipo.includes("ogg") ? "ogg" : tipo.includes("mp4") ? "m4a" : "webm";
-  enviarMidia("Enviando áudio", conversaId, { remetenteId: eu.uid, texto: "", criadoEm: fb.serverTimestamp(), tipoArquivo: "audio", nomeArquivo: "audio" }, async () => {
+  mandarMidias(conversaId, [{ blob, dados: { remetenteId: eu.uid, texto: "", tipoArquivo: "audio", nomeArquivo: "audio" }, subir: async () => {
     if (storageFns) {
       try { return await enviarParaStorage(blob, ext, conversaId); }
       catch (e) { if (blob.size > 640000) throw e; console.warn("Storage indisponível, o áudio vai na mensagem:", e); }
@@ -5541,7 +5646,7 @@ async function terminarGravacao(conversaId, tipo) {
     });
     if (url.length > 900000) throw new Error("Áudio longo demais. Grave até 2 minutos.");
     return url;
-  });
+  } }]);
 }
 
 function pararGravacao(enviarAudio) {
@@ -5768,26 +5873,32 @@ async function fazerLigacao(modo) {
   if (!ativa?.outroId) return;
   if (bloqueios.meus.has(ativa.outroId) || bloqueios.deles?.has?.(ativa.outroId)) { toast("Não é possível ligar para esta pessoa."); return; }
   const conv = ativa.id;
-  const { ligar } = await import("./chamadas.js?v=44");
+  const { ligar } = await import("./chamadas.js?v=45");
   const r = await ligar({ para: ativa.outroId, nome: ativa.nome, foto: ativa.foto, conv, tipo: modo });
   if (r.status === "erro") { toast(r.erro); return; }
   if (r.status === "cruzada") return; // a pessoa ligou ao mesmo tempo: vale a ligação dela, e o cartão também
   try {
     await publicarCartaoChamada(conv, { modo, resultado: r.status, duracao: r.duracaoSeg || 0 }, r.idNativa);
-    if (r.idNativa) (await import("./chamadas.js?v=44")).nativaCartaoFeito(r.idNativa);
+    if (r.idNativa) (await import("./chamadas.js?v=45")).nativaCartaoFeito(r.idNativa);
   } catch (e) { console.warn("[Chamada] cartão", e); }
 }
 // Um cartão por ligação: o id da mensagem é o da chamada. O app guarda o resultado até a página confirmar que escreveu; se ela
 // caía no meio, o mesmo cartão entrava de novo horas depois (23/12/2026: "Chamada de vídeo · 2 min 06 s" às 00:45 e às 10:00).
 async function publicarCartaoChamada(conv, { modo, resultado, duracao }, idChamada) {
   const idMsg = idChamada ? "cham_" + idChamada : "";
-  if (idMsg && (await fb.getDocFromServer(fb.doc(refConversa(conv), "mensagens", idMsg)).catch(() => null))?.exists()) return;
+  if (idMsg) {
+    // Já está aqui, na tela ou na cópia do aparelho.
+    const ref = fb.doc(refConversa(conv), "mensagens", idMsg);
+    if (brutas.some((m) => m.id === idMsg) || (await fb.getDocFromCache(ref).catch(() => null))?.exists()) return;
+    // Sem resposta do servidor NÃO é "não existe": fica pendente e a próxima passada confere.
+    if ((await comPrazo(fb.getDocFromServer(ref), 10000)).exists()) return;
+  }
   await publicarMensagem(conv, { remetenteId: eu.uid, texto: "", criadoEm: fb.serverTimestamp(), tipoArquivo: "cartao", cartao: { tipo: "chamada", modo, resultado, duracao } }, idMsg);
 }
 // Ligação feita pelo app que terminou com outra página aberta: o cartão que faltou entra agora.
 async function cartoesDeLigacoesNativas() {
   if (window.top !== window && !window.__hfShell && !window.parent?.__hfShell) return;
-  const { cartoesPendentesNativa } = await import("./chamadas.js?v=44");
+  const { cartoesPendentesNativa } = await import("./chamadas.js?v=45");
   await cartoesPendentesNativa(eu?.uid, (p) => publicarCartaoChamada(p.conv, { modo: p.modo === "video" ? "video" : "audio", resultado: String(p.status || "encerrada"), duracao: Number(p.duracaoSeg) || 0 }, p.id));
 }
 $("btnLigar").addEventListener("click", () => fazerLigacao("audio"));
@@ -6006,18 +6117,16 @@ function linhaChamada(lista, p, visto) {
   item.tabIndex = 0; item.setAttribute("role", "button");
   const av = elm("div", "avatar"); pintarAvatar(av, p.foto, p.nome);
   const tx = elm("div", "rc-tx"), nome = elm("b", "rc-nome"); nome.title = p.nome; nome.append(elm("span", "rc-nm", nomeCurto(p.nome)));
-  if (lista.length > 1) { const q = elm("span", "rc-qtd", String(lista.length)); q.title = `${lista.length} chamadas`; nome.appendChild(q); }
   const estado = sit.falou && sit.dur ? duracaoTexto(sit.dur) : sit.perdida ? "Perdida" : sit.falou ? (sit.saiu ? "Feita" : "Recebida") : sit.estado;
   const linha = elm("small", "rc-linha");
-  linha.append(setaChamada(sit), elm("span", "rc-hora", quando), elm("span", "rc-ponto", "·"), elm("span", "rc-sit" + (sit.perdida ? " perdida" : ""), estado));
-  const outras = sit.perdida ? perdidas.length - 1 : perdidas.length;
-  if (outras > 0) linha.append(elm("span", "rc-ponto", "·"), elm("span", "rc-sit perdida", sit.perdida ? `mais ${outras}` : `${outras} ${outras === 1 ? "perdida" : "perdidas"}`));
+  linha.append(setaChamada(sit), elm("span", "rc-hora", quando), elm("span", "rc-ponto", "·"), lista.length > 1 ? elm("span", "rc-sit", `${lista.length} chamadas`) : elm("span", "rc-sit" + (sit.perdida ? " perdida" : ""), estado));
+  if (lista.length > 1 && perdidas.length) linha.append(elm("span", "rc-ponto", "·"), elm("span", "rc-sit perdida", `${perdidas.length} ${perdidas.length === 1 ? "perdida" : "perdidas"}`));
   tx.append(nome, linha);
   item.setAttribute("aria-label", `${p.nome}, ${lista.length} ${lista.length === 1 ? "chamada" : "chamadas"}; a última: ${c.tipo === "video" ? "vídeo" : "voz"}, ${quando}, ${estado}${perdidas.length ? `; ${perdidas.length} ${perdidas.length === 1 ? "perdida" : "perdidas"}` : ""}. Ver histórico`);
   const lado = elm("div", "rc-lado");
   lado.appendChild(botaoLigar(c.tipo, p.nome, p.conv?.id || c.conv, p.uid));
   item.append(av, tx, lado);
-  const abrir = () => abrirDetalheChamadas(p);
+  const abrir = () => abrirDetalheChamadas(p, diaDaChamada(ms(c.criadoEm)));
   item.addEventListener("click", abrir);
   item.addEventListener("keydown", (e) => { if (e.target === item && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); abrir(); } });
   return item;
@@ -6036,16 +6145,17 @@ function cabRecentes(todas, mais) {
 const duracaoCurta = (seg) => { const m = Math.round(seg / 60), h = Math.floor(m / 60); return h ? `${h} h${m % 60 ? ` ${m % 60} min` : ""}` : `${m} min`; };
 const semAcentoCham = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 // Histórico com uma pessoa: Mensagem · Voz · Vídeo, totais e cada ligação (dia, hora, tipo, situação e duração).
-function abrirDetalheChamadas(p) {
+function abrirDetalheChamadas(p, diaTocado = "") {
   const { corpo, fechar } = abrirGaveta("Histórico de chamadas");
   corpo.classList.add("rcd");
   const minhas = chamadasVisiveis().filter((c) => outroDa(c) === p.uid);
   const convId = p.conv?.id || minhas[0]?.conv;
-  // Cabeçalho: foto grande, nome e quando foi a última ligação.
+  // Cabeçalho: foto grande, nome, quantas ligações e quanto tempo de conversa.
   const cab = elm("div", "rcd-cab");
   const av = elm("div", "avatar"); pintarAvatar(av, p.foto, p.nome);
-  const ultima = minhas[0] ? `Última: ${diaDaChamada(ms(minhas[0].criadoEm)).toLowerCase()} às ${hora(new Date(ms(minhas[0].criadoEm)))}` : "";
-  cab.append(av, elm("strong", null, nomeCurto(p.nome)), elm("small", null, ultima));
+  const seg = minhas.reduce((t, c) => t + situacaoChamada(c).dur, 0);
+  const quantas = (n) => `${n} ${n === 1 ? "chamada" : "chamadas"}`;
+  cab.append(av, elm("strong", null, nomeCurto(p.nome)), elm("small", null, quantas(minhas.length) + (seg >= 60 ? ` · ${duracaoCurta(seg)} de conversa` : "")));
   const acoes = elm("div", "rcd-acoes");
   const acao = (icone, rot, fn, off) => { const b = elm("button", "rcd-acao"); b.type = "button"; b.disabled = !!off; const ic = elm("span"); ic.appendChild(usar(icone, "i")); b.append(ic, elm("b", null, rot)); b.addEventListener("click", () => { fechar(); setTimeout(fn, 220); }); acoes.appendChild(b); };
   const sem = !convId || bloqueado(p.uid);
@@ -6054,31 +6164,27 @@ function abrirDetalheChamadas(p) {
   acao("videochamada", "Vídeo", () => ligarPara(convId, "video"), sem);
   corpo.append(cab, acoes);
   if (sem && convId) corpo.appendChild(elm("p", "rcd-aviso", "Não é possível ligar para esta pessoa."));
-  // Números: total, feitas, recebidas, perdidas e o tempo em ligação.
-  const sits = minhas.map(situacaoChamada);
-  const tot = sits.reduce((t, s) => t + s.dur, 0);
-  const numeros = elm("div", "rcd-nums");
-  [[minhas.length, minhas.length === 1 ? "Chamada" : "Chamadas", ""], [sits.filter((s) => s.saiu).length, "Feitas", "saiu"], [sits.filter((s) => !s.saiu && !s.perdida).length, "Recebidas", "entrou"], [sits.filter((s) => s.perdida).length, "Perdidas", "perdida"]]
-    .forEach(([n, rot, cls]) => { const d = elm("div", "rcd-num " + cls); d.append(elm("b", null, String(n)), elm("span", null, rot)); numeros.appendChild(d); });
-  corpo.appendChild(numeros);
-  if (tot) { const t = elm("div", "rcd-total"); t.append(usar("relogio", "i s"), document.createTextNode(`${duracaoTexto(tot)} em ligação`)); corpo.appendChild(t); }
-  // Cada ligação, por dia, num cartão.
-  let ultimo = "", cartao = null;
-  const box = elm("div", "rcd-lista");
-  minhas.forEach((c, i) => {
-    const dia = diaDaChamada(ms(c.criadoEm));
-    if (dia !== ultimo) { box.appendChild(elm("div", "rcd-dia", dia)); cartao = elm("div", "rcd-cartao"); box.appendChild(cartao); ultimo = dia; }
-    const s = sits[i];
-    const tom = s.perdida ? "perdida" : s.saiu ? "saiu" : "entrou";
-    const l = elm("div", "rcd-item " + tom);
-    const ic = elm("span", "rcd-ic"); ic.appendChild(usar(c.tipo === "video" ? "videochamada" : "telefone", "i")); ic.appendChild(setaChamada(s));
-    const t = elm("div", "rcd-t");
-    const tipo = c.tipo === "video" ? "vídeo" : "voz";
-    const titulo = s.perdida ? `Chamada de ${tipo} perdida` : `Chamada de ${tipo} ${s.saiu ? "feita" : "recebida"}`;
-    t.append(elm("b", null, titulo), elm("small", null, s.falou ? hora(new Date(ms(c.criadoEm))) : `${hora(new Date(ms(c.criadoEm)))} · ${s.estado}`));
-    l.append(ic, t, elm("span", "rcd-dur", s.falou ? s.estado : ""));
-    cartao.appendChild(l);
-  });
+  // Um bloco por dia, com o resumo dele; o dia tocado já vem aberto (24/12/2026, pedido do dono). Tentativas iguais seguidas = uma linha.
+  const box = elm("div", "rcd-lista"), dias = new Map();
+  for (const c of minhas) { const d = diaDaChamada(ms(c.criadoEm)); if (!dias.has(d)) dias.set(d, []); dias.get(d).push(c); }
+  if (!dias.has(diaTocado)) diaTocado = [...dias.keys()][0];
+  for (const [dia, l] of dias) {
+    const s0 = l.reduce((t, c) => t + situacaoChamada(c).dur, 0), perd = l.filter((c) => situacaoChamada(c).perdida).length;
+    const bloco = elm("details", "rcd-bloco"), top = elm("summary"), tt = elm("div");
+    bloco.open = dia === diaTocado;
+    tt.append(elm("b", null, dia), elm("small", null, quantas(l.length) + (s0 ? ` · ${duracaoTexto(s0)}` : "") + (perd ? ` · ${perd} ${perd === 1 ? "perdida" : "perdidas"}` : "")));
+    top.append(tt, usar("seta-baixo", "i s")); bloco.appendChild(top);
+    for (const { c, s, n, ate } of juntarTentativas(l, situacaoChamada)) {
+      const li = elm("div", "rcd-item " + (s.perdida ? "perdida" : s.saiu ? "saiu" : "entrou"));
+      const ic = elm("span", "rcd-ic"); ic.appendChild(usar(c.tipo === "video" ? "videochamada" : "telefone", "i"));
+      const t = elm("div", "rcd-t"), sub = elm("small"); sub.append(setaChamada(s), document.createTextNode(s.perdida ? "Perdida" : `${s.saiu ? "Feita" : "Recebida"} · ${s.estado}`));
+      t.append(elm("b", null, (c.tipo === "video" ? "Vídeo" : "Voz") + (n > 1 ? ` (${n})` : "")), sub);
+      const h1 = hora(new Date(ms(ate.criadoEm))), h2 = hora(new Date(ms(c.criadoEm)));
+      li.append(ic, t, elm("span", "rcd-dur", h1 === h2 ? h2 : `${h1} – ${h2}`));
+      bloco.appendChild(li);
+    }
+    box.appendChild(bloco);
+  }
   corpo.appendChild(box);
   const tirar = elm("button", "pv-btn perigo rcd-tirar"); tirar.type = "button"; tirar.append(usar("lixo", "i s"), document.createTextNode("Tirar do registro"));
   tirar.addEventListener("click", async () => {
@@ -6119,13 +6225,16 @@ function abrirNovaChamada() {
 }
 // Cartão da ligação na conversa (neutro dos dois lados, como os outros cartões): ícone, tipo, quem ligou e a situação
 // (duração, Cancelada, Sem resposta, Perdida) e o botão para ligar de volta (em destaque quando é perdida).
-function cartaoChamada(c, minha) {
+function cartaoChamada(c, minha, m = null) {
+  // O cartão pode entrar depois da ligação (app no fundo, internet ocupada): aí diz a hora em que ela aconteceu.
+  const real = m?.id?.startsWith("cham_") ? ms((chamadasLidas || []).find((x) => "cham_" + x.id === m.id)?.criadoEm) : 0;
+  const atrasou = real && ms(m.criadoEm) - real - (Number(c.duracao) || 0) * 1000 > 3 * MINUTO ? ` às ${hora(new Date(real))}` : "";
   const d = descreverChamada({ modo: c.modo, resultado: c.resultado, duracao: c.duracao, saiu: minha });
   const box = elm("div", "lig " + d.tom); // "lig" (não "lg": .avatar.lg é o avatar grande)
   const cab = elm("div", "lg-cab");
   const ic = elm("span", "lg-ic"); ic.appendChild(usar(c.modo === "video" ? "videochamada" : "telefone", "i"));
   const tx = elm("div", "lg-tx");
-  const lin = elm("small"); lin.append(setaChamada({ saiu: minha, perdida: d.perdida }), document.createTextNode(d.perdida ? "Você não atendeu" : !minha && d.estado === "Você recusou" ? d.estado : `${minha ? "Você ligou" : "Ligou para você"} · ${d.estado}`));
+  const lin = elm("small"); lin.append(setaChamada({ saiu: minha, perdida: d.perdida }), document.createTextNode(d.perdida ? "Você não atendeu" : !minha && d.estado === "Você recusou" ? d.estado : `${minha ? "Você ligou" : "Ligou para você"}${atrasou} · ${d.estado}`));
   tx.append(elm("b", null, d.titulo), lin);
   cab.append(ic, tx);
   const de_novo = elm("button", "lg-bt"); de_novo.type = "button";
@@ -6156,10 +6265,17 @@ function protecaoConversa() {
 // ======================================================
 // Visualizador de fotos
 // ======================================================
-function abrirVisualizador(url, doOutro = false) {
-  const segura = urlSegura(url);
+let albumAberto = null; // { lista, i, doOutro }
+/** grupo e id: aberta de um álbum, com as setas e o arrastar para o lado passando para as outras. */
+function abrirVisualizador(url, doOutro = false, grupo = null, id = "") {
+  const daqui = /^blob:/.test(url) && [...midiaLocal.values()].some((x) => x.url === url), segura = daqui ? url : urlSegura(url);
   if (!segura) return;
-  $("visualizadorImg").src = segura;
+  albumAberto = grupo ? { lista: grupo, i: Math.max(0, grupo.findIndex((m) => m.id === id)), doOutro } : null;
+  const video = grupo?.[albumAberto.i]?.tipoArquivo === "video", v = $("visualizadorVideo");
+  $("visualizadorImg").hidden = video; v.hidden = !video; v.pause();
+  if (video) { v.src = segura; $("visualizadorImg").removeAttribute("src"); v.play().catch(() => {}); } else { v.removeAttribute("src"); $("visualizadorImg").src = segura; }
+  $("visualizadorN").textContent = grupo ? `${albumAberto.i + 1} de ${grupo.length}` : "";
+  $("visualizadorAntes").hidden = !grupo || !albumAberto.i; $("visualizadorDepois").hidden = !grupo || albumAberto.i >= grupo.length - 1;
   $("visualizadorBaixar").href = segura;
   // Foto de quem protege o conteúdo: marca d'água com o seu @ e sem o botão de baixar.
   const prot = doOutro && outroProtege();
@@ -6168,8 +6284,15 @@ function abrirVisualizador(url, doOutro = false) {
   $("visualizador").hidden = false;
   $("visualizadorFechar").focus();
 }
+const passarAlbum = (d) => { const a = albumAberto, m = a?.lista[a.i + d]; if (m) abrirVisualizador(fonteDe(m), a.doOutro, a.lista, m.id); };
+$("visualizadorAntes").addEventListener("click", (e) => { e.stopPropagation(); passarAlbum(-1); });
+$("visualizadorDepois").addEventListener("click", (e) => { e.stopPropagation(); passarAlbum(1); });
+{ let x0 = 0, y0 = 0; const z = $("visualizador");
+  z.addEventListener("touchstart", (e) => { x0 = e.touches.length === 1 ? e.touches[0].clientX : NaN; y0 = e.touches[0].clientY; }, { passive: true });
+  z.addEventListener("touchend", (e) => { const t = e.changedTouches[0], dx = t.clientX - x0; if (Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(t.clientY - y0)) passarAlbum(dx < 0 ? 1 : -1); }, { passive: true });
+  z.addEventListener("keydown", (e) => { if (e.key === "ArrowLeft") passarAlbum(-1); else if (e.key === "ArrowRight") passarAlbum(1); }); }
 function fecharVisualizador() {
-  $("visualizador").hidden = true;
+  $("visualizador").hidden = true; albumAberto = null; $("visualizadorVideo").pause(); $("visualizadorVideo").removeAttribute("src");
   $("visualizadorImg").removeAttribute("src");
   // Foto fechada: a proteção dela sai (senão Ctrl+P ficaria bloqueado na conversa de quem não protege).
   proteger($("visualizador"), { midias: [$("visualizador")], ativo: false });
@@ -6968,7 +7091,9 @@ window.__hfDaNativa = (o) => {
 // Conversa do app: o que ela precisa daqui (conversa-nativa.js).
 app = ligarConversaNativa({
   $, casca, eu: () => eu, ativa: () => ativa, mensagens: () => mensagens, meuPerfil: () => meuPerfil, temMais: () => temMaisMsgs, enterEnvia: () => config.enterEnvia,
-  hora: (m) => hora(paraData(m.criadoEm) || new Date()), dia: (m) => rotuloDia(paraData(m.criadoEm) || new Date()), statusCheck, reacoesDe, ehFigurinha, urlSegura, soEmojis, limparTexto,
+  hora: (m) => hora(paraData(m.criadoEm) || new Date()), dia: (m) => rotuloDia(paraData(m.criadoEm) || new Date()), reacoesDe, ehFigurinha, urlSegura, soEmojis, limparTexto, marcas: marcasDeLeitura, grupo: (id) => grupos.cabeca.get(id), noGrupo: (id) => cabecaDe(id) !== id, local: (id) => midiaLocal.get(id), dados: abrirDados, emojis: () => emojisRecentes(eu.uid), catsEmoji: () => EMOJI_CATS.map(([id, nome, ic]) => [nome, ic, listaDa(id).map(comTom).join(" ")]), buscarEmoji: (t) => buscarEmojis(t).slice(0, 120), tons: tonsDe, guardarTom,
+  // O app viu mensagem nova nesta conversa; se a página não tem, a conexão dela parou.
+  viu: (em) => setTimeout(() => { if (ativa && ms(ativa.dados?.atualizadoEm) < em - 1000) window.__hfReconectar?.(); }, 1500), usouEmoji: (e) => usarEmoji(eu.uid, e),
   protege: outroProtege, marca: () => { const n = meuPerfil.nickname ? "@" + meuPerfil.nickname : meuPerfil.nome || ""; const d = new Date(); return `${n} · ${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`; },
   enviar: () => { ultimoEnviado = null; ajustarAltura(); if ($("texto").value.trim() || anexo || cartaoPendente) enviar(); },
   responder, reagir: reagirMensagem, verReacoes: (m) => pilulaReacoes(m)?._ver(), menuMensagem: (m) => abrirMenuMensagem(m, 0, 0), figurinha: (m) => abrirFigurinhaRecebida(urlSegura(m.arquivoUrl), m.remetenteId === eu.uid),
@@ -7382,7 +7507,7 @@ async function iniciar() {
     setTimeout(completarAtendimento, 4000);
     // (2ª passada: "Ligar de novo" na tela do app acaba e volta para cá na mesma hora; o cartão só é escrito 15 s depois do fim)
     const cartoes = (t) => setTimeout(() => cartoesDeLigacoesNativas().catch(() => {}), t);
-    cartoes(6000);
+    cartoes(6000); cartoes(22000);
     document.addEventListener("visibilitychange", () => { if (!document.hidden) { cartoes(2000); cartoes(18000); } });
     carregarNotasClientes(); // etiquetas dos clientes (para quem tem negócio)
     $("carregandoApp").hidden = true;

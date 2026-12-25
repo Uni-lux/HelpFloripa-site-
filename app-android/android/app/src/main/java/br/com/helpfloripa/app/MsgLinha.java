@@ -31,11 +31,11 @@ import org.json.JSONObject;
 final class MsgLinha extends LinearLayout {
     interface Acoes {
         void segurou(JSONObject m); void duplo(JSONObject m); void responder(JSONObject m); void midia(JSONObject m); void citacao(String id); void reacoes(JSONObject m);
-        void editada(JSONObject m); void link(String u); void cartao(JSONObject m, int n); void pedirArquivo(String id, MsgAudio.Dado d); MsgAudio.Pedido audio(); String[] pessoa(boolean eu); float fonte(); void proporcao(String url, float ar);
+        void editada(JSONObject m); void segurouPeca(String id); void envio(String id); void visto(String id); void album(JSONObject m, int i); float progresso(String id); void link(String u); void cartao(JSONObject m, int n); void pedirArquivo(String id, MsgAudio.Dado d); MsgAudio.Pedido audio(); String[] pessoa(boolean eu); float fonte(); void proporcao(String url, float ar);
     }
     private final MsgVisual v; private final Acoes a; private final String k; private JSONObject m = new JSONObject();
     private final TextView dia; private final FrameLayout area; private final LinearLayout bolha; private final TextView reac; private final ImageView seta;
-    private LinearLayout cit; private TextView citQ, citT; private FrameLayout quadro; private ImageView foto; private TextoMeta tm; private MsgAudio audio; private MsgCartao cartao; private Meta metaFoto;
+    private LinearLayout cit; private TextView citQ, citT; private FrameLayout quadro; private ImageView foto; private TextoMeta tm; private MsgAudio audio; private MsgCartao cartao; private Meta metaFoto; private Anel anel; private Album album; private final TextView visto;
     private final GestureDetector gesto; private final int folga; private float x0, y0; private boolean arrasta, avisou, segurou;
     final int largura;
 
@@ -50,14 +50,27 @@ final class MsgLinha extends LinearLayout {
         bolha = v.coluna(); area.addView(bolha, new FrameLayout.LayoutParams(-2, -2));
         reac = v.txt(14, v.sub, true); reac.setGravity(Gravity.CENTER); reac.setPadding(v.px(8), 0, v.px(8), 0); reac.setOnClickListener(x -> a.reacoes(m)); reac.setMinWidth(v.px(32));
         addView(reac, new LayoutParams(-2, v.px(26)));
+        visto = v.txt(12, v.sub, true); visto.setGravity(Gravity.CENTER_VERTICAL | Gravity.END); visto.setPadding(v.px(12), v.px(4), v.px(6), v.px(2)); visto.setCompoundDrawablePadding(v.px(4)); visto.setOnClickListener(x -> { JSONArray q = m.optJSONArray("vi"); a.visto(q == null || q.optString(2).isEmpty() ? m.optString("id") : q.optString(2)); });
+        LayoutParams lv = new LayoutParams(-2, -2); lv.gravity = Gravity.END; addView(visto, lv);
         gesto = new GestureDetector(v.c, new GestureDetector.SimpleOnGestureListener() {
-            @Override public void onLongPress(MotionEvent e) { if (arrasta || !noBalao(e)) return; segurou = true; performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); a.segurou(m); }
-            @Override public boolean onDoubleTap(MotionEvent e) { if (!noBalao(e) || "foto".equals(k) || "video".equals(k) || "cartao".equals(k)) return false; performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); a.duplo(m); return true; }
+            @Override public void onLongPress(MotionEvent e) { if (arrasta || !noBalao(e)) return; segurou = true; performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); String p = peca(e); if (p.isEmpty()) a.segurou(m); else a.segurouPeca(p); }
+            @Override public boolean onDoubleTap(MotionEvent e) { if (!noBalao(e) || "foto".equals(k) || "video".equals(k) || "album".equals(k) || "cartao".equals(k)) return false; performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); a.duplo(m); return true; }
         });
         ViewGroup.LayoutParams l = new ViewGroup.LayoutParams(-1, -2); setLayoutParams(l);
     }
     static GradientDrawable chip(MsgVisual v) { return v.forma(v.escuro ? 0xEB0E0F10 : 0xEBFFFFFF, 14); }
     private boolean noBalao(MotionEvent e) { float x = e.getX(), y = e.getY() - area.getTop(); return y >= bolha.getTop() && y <= bolha.getBottom() && x >= area.getLeft() + bolha.getLeft() && x <= area.getLeft() + bolha.getRight(); }
+
+    /** No álbum ou no cartão de vários arquivos: em cima de qual o dedo está ("" = a própria mensagem). */
+    private String peca(MotionEvent e) {
+        float x = e.getX() - area.getLeft() - bolha.getLeft(), y = e.getY() - area.getTop() - bolha.getTop();
+        if (album != null) { int i = album.em(x - album.getLeft(), y - album.getTop()); JSONArray g = m.optJSONArray("g"); return i < 0 || g == null || g.optJSONObject(i) == null ? "" : g.optJSONObject(i).optString("id"); }
+        JSONArray l = cartao == null ? null : m.optJSONArray("mi"); float css = l == null ? 0 : y / v.dp;
+        for (int i = 0; l != null && i < l.length(); i++) { JSONArray q = l.optJSONArray(i); if (css >= q.optDouble(0) && css <= q.optDouble(1)) return q.optString(2); }
+        return "";
+    }
+    /** Andamento do que está saindo (sem refazer a linha). */
+    void progresso() { if (anel != null) anel.p(a.progresso(m.optString("id"))); if (album != null) album.progresso(); }
 
     void por(JSONObject o, boolean achada, boolean atual) {
         m = o; boolean eu = o.optInt("eu") == 1; bolha.animate().cancel(); bolha.setTranslationX(0); seta.setAlpha(0f); arrasta = false;
@@ -65,7 +78,7 @@ final class MsgLinha extends LinearLayout {
         ((LayoutParams) area.getLayoutParams()).topMargin = v.px(o.optInt("nd") == 1 ? 4 : o.optInt("p") == 1 ? 10 : 2);
         ((FrameLayout.LayoutParams) bolha.getLayoutParams()).gravity = eu ? Gravity.END : Gravity.START;
         int corT = eu ? 0xFFFFFFFF : (v.escuro ? 0xFFE9EFF3 : 0xFF0F1B22), emo = o.optInt("em");
-        boolean limpo = "cartao".equals(k) || "fig".equals(k) || emo > 0, midia = "foto".equals(k) || "video".equals(k), temTexto = !o.optString("t").isEmpty();
+        boolean limpo = "cartao".equals(k) || "fig".equals(k) || emo > 0, midia = "foto".equals(k) || "video".equals(k) || "album".equals(k), temTexto = !o.optString("t").isEmpty();
         bolha.setBackground(limpo ? null : fundo(eu, o.optInt("p") == 1)); if (achada) bolha.setForeground(contorno(atual)); else bolha.setForeground(null);
         int e = limpo ? 0 : midia ? v.px(4) : v.px(12), c = limpo ? 0 : midia ? v.px(4) : v.px(7); bolha.setPadding(e, c, limpo ? 0 : midia ? v.px(4) : v.px(11), c);
         int max = Math.round((largura - v.px(20)) * .84f) - (limpo ? 0 : midia ? v.px(8) : v.px(23));
@@ -82,6 +95,7 @@ final class MsgLinha extends LinearLayout {
             case "cartao": if (cartao == null) bolha.addView(cartao = new MsgCartao(v.c)); cartao.por(o.optJSONObject("c") == null ? new JSONObject() : o.optJSONObject("c"), n -> a.cartao(m, n)); break;
             case "audio": if (audio == null) bolha.addView(audio = new MsgAudio(v), new LayoutParams(Math.min(v.px(286), max), -2)); { String[] q = a.pessoa(eu); audio.por(o, q[0], q[1], a.audio(), corT); } break;
             case "foto": case "video": case "fig": imagem(o, max); break;
+            case "album": if (album == null) { quadro = new FrameLayout(v.c); album = new Album(); quadro.addView(album); quadro.setClipToOutline(true); quadro.setOutlineProvider(contornoFoto()); bolha.addView(quadro, new LayoutParams(-2, -2)); } album.por(o.optJSONArray("g"), Math.min(v.px(262), Math.min(max, Math.round(largura * .68f)))); break;
         }
         Meta meta;
         if (midia && !temTexto) { if (metaFoto == null) { metaFoto = new Meta(v); metaFoto.setBackground(v.forma(0x80000000, 11)); metaFoto.setPadding(v.px(7), v.px(2), v.px(7), v.px(2)); FrameLayout.LayoutParams lm = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END); lm.setMargins(0, 0, v.px(6), v.px(6)); quadro.addView(metaFoto, lm); } metaFoto.setVisibility(VISIBLE); metaFoto.por(o, 0xFFFFFFFF, 0xFF5FF5B4, () -> a.editada(m)); if (tm != null) tm.setVisibility(GONE); }
@@ -101,6 +115,11 @@ final class MsgLinha extends LinearLayout {
             StringBuilder s = new StringBuilder(); JSONArray es = re.optJSONArray("e"); for (int q = 0; es != null && q < es.length(); q++) s.append(es.optString(q)); if (re.optInt("n") > 1) s.append(' ').append(re.optInt("n"));
             reac.setText(s); GradientDrawable g = v.forma(re.optInt("eu") == 1 ? (v.escuro ? 0xFF0A2733 : 0xFFD2EFFC) : v.escuro ? 0xFF16181A : 0xFFFFFFFF, 13); g.setStroke(v.px(1), v.linha); reac.setBackground(g); reac.setContentDescription("Reações " + s);
             LayoutParams lr = (LayoutParams) reac.getLayoutParams(); lr.gravity = eu ? Gravity.END : Gravity.START; lr.setMargins(v.px(12), -v.px(9), v.px(12), 0);
+        }
+        JSONArray vi = o.optJSONArray("vi"); visto.setVisibility(vi == null ? GONE : VISIBLE);
+        if (vi != null) {
+            int tom = vi.optInt(1); visto.setText(vi.optString(0)); visto.setTextColor(tom == 2 ? v.perigo : v.sub);
+            Drawable d = null; if (tom == 1) { d = new IconeMsg("olho-visto", v.sub, 2.1f); d.setBounds(0, 0, v.px(14), v.px(14)); } visto.setCompoundDrawables(d, null, null, null);
         }
         bolha.setContentDescription(null);
         androidx.core.view.ViewCompat.replaceAccessibilityAction(bolha, androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK, "opções da mensagem", (x, y) -> { a.segurou(m); return true; });
@@ -124,17 +143,70 @@ final class MsgLinha extends LinearLayout {
     private void imagem(JSONObject o, int max) {
         if (quadro == null) {
             quadro = new FrameLayout(v.c); quadro.setOnClickListener(x -> { if (!segurou) a.midia(m); });
-            foto = new ImageView(v.c) { @Override protected void onDraw(Canvas c) { super.onDraw(c); MsgFoto.marca(c, getWidth(), getHeight(), m.optString("pr"), v.dp); } };
+            foto = new ImageView(v.c);
             quadro.addView(foto, new FrameLayout.LayoutParams(-1, -1));
             if ("video".equals(k)) { ImageView pl = new ImageView(v.c); pl.setImageDrawable(new IconeMsg("play", 0xFFFFFFFF)); int p = v.px(14); pl.setPadding(p, p, p, p); pl.setBackground(v.forma(0x99000000, 28)); quadro.addView(pl, new FrameLayout.LayoutParams(v.px(56), v.px(56), Gravity.CENTER)); }
-            if (!"fig".equals(k)) { quadro.setClipToOutline(true); quadro.setOutlineProvider(new android.view.ViewOutlineProvider() { @Override public void getOutline(View w, android.graphics.Outline q) { q.setRoundRect(0, 0, w.getWidth(), w.getHeight(), v.px(14)); } }); foto.setScaleType(ImageView.ScaleType.CENTER_CROP); foto.setBackgroundColor(v.escuro ? 0xFF14191D : 0xFFDDE5EA); } else foto.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            if (!"fig".equals(k)) { quadro.setClipToOutline(true); quadro.setOutlineProvider(contornoFoto()); foto.setScaleType(ImageView.ScaleType.CENTER_CROP); foto.setBackgroundColor(v.escuro ? 0xFF14191D : 0xFFDDE5EA); } else foto.setScaleType(ImageView.ScaleType.FIT_CENTER);
             bolha.addView(quadro);
         }
+        int ev = o.optInt("ev"); if (ev > 0 && anel == null) { anel = new Anel(v); anel.setOnClickListener(x -> a.envio(m.optString("id"))); quadro.addView(anel, new FrameLayout.LayoutParams(v.px(56), v.px(56), Gravity.CENTER)); }
+        if (anel != null) { anel.setVisibility(ev > 0 ? VISIBLE : GONE); anel.por(ev == 2, a.progresso(o.optString("id"))); }
         quadro.setContentDescription("video".equals(k) ? "Vídeo. Tocar para ver" : "fig".equals(k) ? "Figurinha" : "Foto. Tocar para ver");
         String id = o.optString("id"), u = o.optString("u"); medir(o, max, (float) o.optDouble("ar", 0));
         if (!id.equals(mostrando)) { foto.setImageDrawable(null); mostrando = id; }
+        if (!o.optString("mi").isEmpty()) { carregar(id, o.optString("mi"), max, false); return; } // a minha, que acabou de sair: já está aqui
         if ("video".equals(k)) { String q = u.contains("#capa=") ? android.net.Uri.decode(u.substring(u.indexOf("#capa=") + 6)) : ""; if (!q.isEmpty()) carregar(id, q, max, false); return; }
         if ("#".equals(u)) a.pedirArquivo(id, d -> { if (id.equals(mostrando)) carregar(id, d, max, true); }); else carregar(id, u, max, true);
+    }
+    private android.view.ViewOutlineProvider contornoFoto() { return new android.view.ViewOutlineProvider() { @Override public void getOutline(View w, android.graphics.Outline q) { q.setRoundRect(0, 0, w.getWidth(), w.getHeight(), v.px(14)); } }; }
+    /** A imagem que representa a peça: a cópia daqui, a capa do vídeo ou a própria foto. */
+    static String miniatura(JSONObject o) {
+        String mi = o.optString("mi"), u = o.optString("u"); if (!mi.isEmpty()) return mi;
+        if (!"video".equals(o.optString("k"))) return u;
+        return u.contains("#capa=") ? android.net.Uri.decode(u.substring(u.indexOf("#capa=") + 6)) : "";
+    }
+    /** Fotos e vídeos seguidos num quadro só: 2 lado a lado, 1 + 2 ou 2 × 2 com "+N". */
+    private final class Album extends ViewGroup {
+        private final FrameLayout[] cel = new FrameLayout[4]; private final ImageView[] img = new ImageView[4], pl = new ImageView[4]; private final Anel[] an = new Anel[4]; private final TextView mais; private JSONArray g = new JSONArray(); private int n; private final String[] tem = new String[4];
+        Album() {
+            super(v.c); mais = v.txt(25, 0xFFFFFFFF, true); mais.setGravity(Gravity.CENTER); mais.setBackgroundColor(0x8C000000);
+            for (int i = 0; i < 4; i++) {
+                final int q = i; FrameLayout c = cel[i] = new FrameLayout(v.c); c.setBackgroundColor(v.escuro ? 0xFF14191D : 0xFFDDE5EA); img[i] = new ImageView(v.c); img[i].setScaleType(ImageView.ScaleType.CENTER_CROP); c.addView(img[i], new FrameLayout.LayoutParams(-1, -1));
+                pl[i] = new ImageView(v.c); pl[i].setImageDrawable(new IconeMsg("play", 0xFFFFFFFF)); int p = v.px(10); pl[i].setPadding(p, p, p, p); pl[i].setBackground(v.forma(0x99000000, 20)); c.addView(pl[i], new FrameLayout.LayoutParams(v.px(40), v.px(40), Gravity.CENTER));
+                if (i == 3) c.addView(mais, new FrameLayout.LayoutParams(-1, -1));
+                an[i] = new Anel(v); an[i].setOnClickListener(x -> a.envio(g.optJSONObject(q).optString("id"))); c.addView(an[i], new FrameLayout.LayoutParams(v.px(46), v.px(46), Gravity.CENTER));
+                c.setOnClickListener(x -> { if (!segurou) a.album(m, q); }); addView(c);
+            }
+        }
+        void por(JSONArray l, int w) {
+            g = l == null ? new JSONArray() : l; n = Math.min(4, g.length()); setLayoutParams(new FrameLayout.LayoutParams(w, n == 2 ? Math.round(w * .62f) : w));
+            for (int i = 0; i < 4; i++) {
+                cel[i].setVisibility(i < n ? VISIBLE : GONE); if (i >= n) continue; JSONObject o = g.optJSONObject(i); final int q = i; String id = o.optString("id"), u = miniatura(o); int ev = o.optInt("ev");
+                if (!id.equals(tem[i])) { tem[i] = id; img[i].setImageDrawable(null); }
+                boolean video = "video".equals(o.optString("k")); pl[i].setVisibility(video && ev == 0 && !(i == 3 && g.length() > 4) ? VISIBLE : GONE); an[i].setVisibility(ev > 0 ? VISIBLE : GONE); an[i].por(ev == 2, a.progresso(id)); if (i == 3) { mais.setVisibility(g.length() > 4 && ev == 0 ? VISIBLE : GONE); mais.setText("+" + (g.length() - 3)); }
+                cel[i].setContentDescription((video ? "Vídeo " : "Foto ") + (i + 1) + " de " + g.length());
+                MsgMidia.Pronto p = b -> { if (b != null && id.equals(tem[q])) img[q].setImageBitmap(b); };
+                if ("#".equals(u)) a.pedirArquivo(id, d -> { Bitmap b = MsgMidia.imagem(v.c, d, v.px(260), p); if (b != null) p.ok(b); }); else { Bitmap b = MsgMidia.imagem(v.c, u, v.px(260), p); if (b != null) p.ok(b); }
+            }
+            requestLayout();
+        }
+        void progresso() { for (int i = 0; i < n; i++) an[i].p(a.progresso(g.optJSONObject(i).optString("id"))); }
+        int em(float x, float y) { for (int i = 0; i < n; i++) if (x >= cel[i].getLeft() && x <= cel[i].getRight() && y >= cel[i].getTop() && y <= cel[i].getBottom()) return i; return -1; }
+        private int[] caixa(int i, int w, int h) { int e = v.px(3), mw = (w - e) / 2, mh = (h - e) / 2; if (n == 2) return new int[]{i * (mw + e), 0, i == 0 ? mw : w, h}; if (n == 3) return i == 0 ? new int[]{0, 0, mw, h} : new int[]{mw + e, i == 1 ? 0 : mh + e, w, i == 1 ? mh : h}; int c = i % 2, r = i / 2; return new int[]{c * (mw + e), r * (mh + e), c == 0 ? mw : w, r == 0 ? mh : h}; }
+        @Override protected void onMeasure(int ws, int hs) { int w = MeasureSpec.getSize(ws), h = MeasureSpec.getSize(hs); for (int i = 0; i < n; i++) { int[] q = caixa(i, w, h); cel[i].measure(MeasureSpec.makeMeasureSpec(q[2] - q[0], MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(q[3] - q[1], MeasureSpec.EXACTLY)); } setMeasuredDimension(w, h); }
+        @Override protected void onLayout(boolean z, int l, int t, int r, int b) { for (int i = 0; i < n; i++) { int[] q = caixa(i, r - l, b - t); cel[i].layout(q[0], q[1], q[2], q[3]); } }
+    }
+    /** Andamento por cima do que está saindo: tocar cancela; não foi = tentar de novo. */
+    static final class Anel extends View {
+        private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG); private final MsgVisual v; private float f; private boolean erro; private final Drawable x, de;
+        Anel(MsgVisual v) { super(v.c); this.v = v; x = new IconeMsg("fechar", 0xFFFFFFFF, 2.2f); de = new IconeMsg("enviar", 0xFFFFFFFF, 2.2f); }
+        void por(boolean e, float q) { erro = e; setContentDescription(e ? "Não foi enviado. Tentar de novo" : "Cancelar envio"); p(q); }
+        void p(float q) { f = q; invalidate(); }
+        @Override protected void onDraw(Canvas c) {
+            float w = getWidth(), m = w / 2, r = m - v.dp * 3; p.setStyle(android.graphics.Paint.Style.FILL); p.setColor(erro ? 0xFFE5484D : 0xB8000000); c.drawCircle(m, m, r, p);
+            if (!erro) { p.setStyle(android.graphics.Paint.Style.STROKE); p.setStrokeWidth(v.dp * 3); p.setStrokeCap(android.graphics.Paint.Cap.ROUND); p.setColor(0xFFFFFFFF); float q = r - v.dp * 3; c.drawArc(m - q, m - q, m + q, m + q, -90, Math.max(8, 360 * f), false, p); }
+            Drawable d = erro ? de : x; int t = Math.round(w * .2f), n = Math.round(m); d.setBounds(n - t, n - t, n + t, n + t); d.draw(c);
+        }
     }
     private void medir(JSONObject o, int max, float ar) {
         LayoutParams l = (LayoutParams) quadro.getLayoutParams(); int w, h;

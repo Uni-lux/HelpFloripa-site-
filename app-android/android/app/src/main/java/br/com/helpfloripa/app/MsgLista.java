@@ -217,7 +217,7 @@ final class MsgLista extends FrameLayout {
             if (c.pedidoParaMim) { if (!dados.bloqueado(c.outro)) pedidos.add(c); continue; }
             if (!r && !"pessoal".equals(c.tipo)) tipos.add(c.tipo);
             if (c.arquivada()) { arq++; if (c.naoLida()) arqNl++; continue; }
-            if (c.naoLida() && !r) { total++; porModo["negocios".equals(dados.modo(c)) ? 1 : 0]++; }
+            if (c.naoLida() && !dados.lendoAgora(c) && !r) { total++; porModo["negocios".equals(dados.modo(c)) ? 1 : 0]++; }
         }
         numero(contador, total);
         JSONObject sup = dados.pagina.optJSONObject("suporte");
@@ -467,14 +467,14 @@ final class MsgLista extends FrameLayout {
     private void historico(MsgDados.Chamada da) {
         String outro = da.outro; long agora = System.currentTimeMillis();
         MsgGaveta g = new MsgGaveta(a, v, null);
-        List<MsgDados.Chamada> l = new ArrayList<>(); int perd = 0, feitas = 0, seg = 0;
-        for (MsgDados.Chamada c : dados.chamadasVisiveis()) if (c.outro.equals(outro)) { l.add(c); MsgTextos.Situacao s = c.sit(); if (s.perdida) perd++; if (s.saiu) feitas++; seg += s.seg; }
+        List<MsgDados.Chamada> l = new ArrayList<>(); int seg = 0;
+        for (MsgDados.Chamada c : dados.chamadasVisiveis()) if (c.outro.equals(outro)) { l.add(c); seg += c.sit().seg; }
         MsgDados.Perfil p = dados.perfil(outro);
         ImageView foto = new ImageView(a); FotosLista.pintar(a, foto, p.foto, p.nome);
         LinearLayout.LayoutParams lf = v.lpm(v.px(78), v.px(78), 0, 6, 0, 8); lf.gravity = Gravity.CENTER_HORIZONTAL; g.corpo.addView(foto, lf);
         TextView nm = v.txt(20, v.texto, true); nm.setText(dados.nome(outro)); nm.setGravity(Gravity.CENTER); g.corpo.addView(nm, MsgVisual.lp(-1, -2));
         TextView r = v.txt(13.5f, v.sub, false); r.setGravity(Gravity.CENTER);
-        r.setText(l.size() + (l.size() == 1 ? " chamada" : " chamadas") + (feitas > 0 ? " · " + feitas + (feitas == 1 ? " feita" : " feitas") : "") + (perd > 0 ? " · " + perd + (perd == 1 ? " perdida" : " perdidas") : "") + (seg >= 60 ? " · " + MsgTextos.duracaoCurta(seg) : ""));
+        r.setText(quantas(l.size()) + (seg >= 60 ? " · " + MsgTextos.duracaoCurta(seg) + " de conversa" : ""));
         g.corpo.addView(r, v.lpm(-1, -2, 16, 6, 16, 14));
         LinearLayout ac = v.fila(Gravity.CENTER); ac.setPadding(v.px(14), 0, v.px(14), v.px(6));
         MsgDados.Conv conv = dados.conversaDe(outro, da.conv); String idc = conv != null ? conv.id : da.conv;
@@ -487,20 +487,31 @@ final class MsgLista extends FrameLayout {
             LinearLayout.LayoutParams lb = MsgVisual.lp(0, -2, 1); lb.setMargins(v.px(4), 0, v.px(4), 0); ac.addView(b, lb);
         }
         g.corpo.addView(ac);
-        String dia = "";
-        for (MsgDados.Chamada c : l) {
-            String d = MsgTextos.diaDaChamada(c.em, agora);
-            if (!d.equals(dia)) { TextView t = v.txt(12, v.sub, true); t.setText(d.substring(0, 1).toUpperCase() + d.substring(1)); t.setPadding(v.px(20), v.px(14), v.px(20), v.px(4)); g.corpo.addView(t); dia = d; }
-            MsgTextos.Situacao s = c.sit();
-            LinearLayout f = v.fila(Gravity.CENTER_VERTICAL); f.setPadding(v.px(20), v.px(9), v.px(20), v.px(9));
-            f.addView(v.icone(c.video ? "videochamada" : "telefone", s.perdida ? v.perigo : v.sub, 20));
-            f.addView(v.icone(s.saiu ? "seta-saiu" : "seta-entrou", s.perdida ? v.perigo : MsgVisual.VERDE, 15), v.lpm(v.px(15), v.px(15), 10, 0, 6, 0));
-            TextView t = v.txt(15, s.perdida ? v.perigo : v.texto, false); t.setText(s.perdida ? "Perdida" : s.saiu ? "Feita" : "Recebida"); f.addView(t, MsgVisual.lp(0, -2, 1));
-            TextView q = v.txt(13.5f, v.sub, false); q.setText(MsgTextos.hora(c.em) + (s.perdida ? "" : " · " + s.estado)); f.addView(q);
-            g.corpo.addView(f);
-        }
+        // Um bloco por dia, com o resumo; o dia tocado já vem aberto. Tentativas iguais seguidas = uma linha (o mesmo do site).
+        java.util.Map<String, List<MsgDados.Chamada>> dias = new java.util.LinkedHashMap<>();
+        for (MsgDados.Chamada c : l) dias.computeIfAbsent(MsgTextos.diaDaChamada(c.em, agora), k -> new ArrayList<>()).add(c);
+        String tocado = MsgTextos.diaDaChamada(da.em, agora);
+        for (java.util.Map.Entry<String, List<MsgDados.Chamada>> d : dias.entrySet()) g.corpo.addView(blocoDoDia(d.getKey(), d.getValue(), d.getKey().equals(tocado)), v.lpm(-1, -2, 16, 8, 16, 0));
         g.linha("lixo", "Tirar do registro", null, 0, true, () -> dados.tirarChamadasDe(outro));
         g.abrir();
+    }
+
+    private static String quantas(int n) { return n + (n == 1 ? " chamada" : " chamadas"); }
+    private View blocoDoDia(String dia, List<MsgDados.Chamada> l, boolean aberto) {
+        LinearLayout bloco = v.coluna(); android.graphics.drawable.GradientDrawable fd = v.forma(0, 16); fd.setStroke(v.px(1), v.linha); bloco.setBackground(fd); int seg = 0, perd = 0; for (MsgDados.Chamada c : l) { MsgTextos.Situacao s = c.sit(); seg += s.seg; if (s.perdida) perd++; }
+        LinearLayout top = v.fila(Gravity.CENTER_VERTICAL); top.setPadding(v.px(14), v.px(10), v.px(12), v.px(10)); top.setBackground(v.tocavel(null, 16)); LinearLayout tx = v.coluna(); TextView t1 = v.txt(15, v.texto, true); t1.setText(dia.substring(0, 1).toUpperCase() + dia.substring(1)); TextView t2 = v.txt(13, v.sub, false); t2.setText(quantas(l.size()) + (seg > 0 ? " · " + MsgTextos.duracao(seg) : "") + (perd > 0 ? " · " + perd + (perd == 1 ? " perdida" : " perdidas") : "")); tx.addView(t1); tx.addView(t2, v.lpm(-2, -2, 0, 2, 0, 0)); top.addView(tx, MsgVisual.lp(0, -2, 1)); ImageView st = v.icone("seta-baixo", v.sub, 20); top.addView(st); bloco.addView(top);
+        LinearLayout corpo = v.coluna(); bloco.addView(corpo); corpo.setVisibility(aberto ? VISIBLE : GONE); st.setRotation(aberto ? 180 : 0); top.setContentDescription(t1.getText() + ", " + t2.getText());
+        top.setOnClickListener(x -> { boolean a1 = corpo.getVisibility() != VISIBLE; corpo.setVisibility(a1 ? VISIBLE : GONE); st.animate().rotation(a1 ? 180 : 0).setDuration(160); });
+        for (int i = 0; i < l.size(); ) {
+            MsgDados.Chamada c = l.get(i), pri = c; MsgTextos.Situacao s = c.sit(); int n = 1;
+            while (!s.falou && i + n < l.size()) { MsgDados.Chamada q = l.get(i + n); MsgTextos.Situacao z = q.sit(); if (z.falou || q.video != c.video || z.saiu != s.saiu || !z.estado.equals(s.estado)) break; pri = q; n++; }
+            i += n;
+            View fio = new View(a); fio.setBackgroundColor(v.linha); corpo.addView(fio, MsgVisual.lp(-1, Math.max(1, v.px(1) / 2)));
+            LinearLayout f = v.fila(Gravity.CENTER_VERTICAL); f.setPadding(v.px(14), v.px(9), v.px(14), v.px(9)); f.addView(v.icone(c.video ? "videochamada" : "telefone", s.perdida ? v.perigo : v.texto, 20));
+            LinearLayout q = v.coluna(); TextView nt = v.txt(15, s.perdida ? v.perigo : v.texto, true); nt.setText((c.video ? "Vídeo" : "Voz") + (n > 1 ? " (" + n + ")" : "")); q.addView(nt); LinearLayout l2 = v.fila(Gravity.CENTER_VERTICAL); l2.addView(v.icone(s.saiu ? "seta-saiu" : "seta-entrou", s.perdida ? v.perigo : MsgVisual.VERDE, 13)); TextView es = v.txt(13, v.sub, false); es.setText(s.perdida ? "Perdida" : (s.saiu ? "Feita · " : "Recebida · ") + s.estado); l2.addView(es, v.lpm(-2, -2, 4, 0, 0, 0)); q.addView(l2, v.lpm(-2, -2, 0, 2, 0, 0)); LinearLayout.LayoutParams lq = v.lpm(0, -2, 13, 0, 8, 0); lq.weight = 1; f.addView(q, lq);
+            String h1 = MsgTextos.hora(pri.em), h2 = MsgTextos.hora(c.em); TextView hr = v.txt(13, v.sub, false); hr.setText(h1.equals(h2) ? h2 : h1 + " – " + h2); f.addView(hr); corpo.addView(f);
+        }
+        return bloco;
     }
 
     // ---------- linhas ----------
@@ -629,7 +640,7 @@ final class MsgLista extends FrameLayout {
         void conversa(MsgDados.Conv c) {
             limpar();
             MsgDados.Perfil p = dados.perfil(c.outro);
-            boolean nl = c.naoLida(), sel = !marcadas.isEmpty(), on = marcadas.contains(c.id);
+            boolean nl = c.naoLida() && !dados.lendoAgora(c), sel = !marcadas.isEmpty(), on = marcadas.contains(c.id);
             nome.setText(dados.nome(c.outro)); FotosLista.pintar(a, foto, p.foto, p.nome);
             mostra(selo, p.verificado); mostra(pin, c.fixada); mostra(mudo, c.silenciada);
             String[] t = MsgTextos.TIPO.get(c.tipo);
@@ -656,9 +667,9 @@ final class MsgLista extends FrameLayout {
                 if (sumiu) { r = new MsgTextos.Previa(); r.texto = "Você apagou a última mensagem"; }
                 String ic = r.icone; int cor = "perdida".equals(r.tom) ? v.perigo : nl ? v.texto : v.sub;
                 if (c.minhaUltima && !c.ultima.isEmpty() && !MsgTextos.ehLigacao(c.ultima)) {
-                    boolean lida = dados.leitura && c.lidoOutro >= c.atualizado, ent = lida || c.entregueOutro >= c.atualizado || c.vistoOutro >= c.atualizado;
-                    estado = c.saindo ? "Enviando" : lida ? "Lida" : ent ? "Entregue" : "Enviada";
-                    mostra(pv, true); pv.setImageDrawable(new IconeMsg(c.saindo ? "relogio" : ent ? "check2" : "check", lida && !c.saindo ? v.lida : v.sub, 2.1f));
+                    boolean lida = dados.leitura && c.lidoOutro >= c.atualizado; // só o que importa: saindo (relógio) ou já vista (olho)
+                    estado = c.saindo ? "Enviando" : lida ? "Vista" : "";
+                    if (!estado.isEmpty()) { mostra(pv, true); pv.setImageDrawable(new IconeMsg(c.saindo ? "relogio" : "olho-visto", v.sub, 2.1f)); }
                 } else if (!ic.isEmpty()) { mostra(pv, true); pv.setImageDrawable(new IconeMsg(ic, cor)); }
                 previa.setText(r.texto); previa.setTextColor(cor);
                 if ("nova".equals(r.tom) || "apagada".equals(r.tom)) previa.setTypeface(null, android.graphics.Typeface.ITALIC); else if (nl) previa.setTypeface(null, android.graphics.Typeface.BOLD);
@@ -694,10 +705,9 @@ final class MsgLista extends FrameLayout {
             for (MsgDados.Chamada x : g.l) if (x.sit().perdida) { perd++; nova |= x.em > vistoVisita; }
             nome.setText(dados.nome(c.outro)); if (s.perdida) nome.setTextColor(v.perigo);
             FotosLista.pintar(a, foto, p.foto, p.nome); hora.setText("");
-            if (g.l.size() > 1) { mostra(tipo, true); tipo.setText("(" + g.l.size() + ")"); tipo.setTextColor(v.sub); }
             mostra(pv, true); pv.setImageDrawable(new IconeMsg(s.saiu ? "seta-saiu" : "seta-entrou", s.perdida ? v.perigo : MsgVisual.VERDE, 2.3f));
-            String est = s.falou ? s.estado : s.perdida ? "Perdida" : s.estado; int outras = s.perdida ? perd - 1 : perd;
-            previa.setText(MsgTextos.hora(c.em) + " · " + est + (outras > 0 ? s.perdida ? " · mais " + outras : " · " + outras + (outras == 1 ? " perdida" : " perdidas") : ""));
+            String est = s.falou ? s.estado : s.perdida ? "Perdida" : s.estado; int n = g.l.size();
+            previa.setText(MsgTextos.hora(c.em) + " · " + (n == 1 ? est : n + " chamadas" + (perd > 0 ? " · " + perd + (perd == 1 ? " perdida" : " perdidas") : "")));
             if (nova) fundo(v.naoLida);
             mostra(acao, true); acao.setImageDrawable(new IconeMsg(c.video ? "videochamada" : "telefone", MsgVisual.AZUL));
             acao.setContentDescription((c.video ? "Chamada de vídeo para " : "Chamada de voz para ") + nome.getText());

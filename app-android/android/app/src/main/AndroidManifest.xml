@@ -48,6 +48,8 @@
              fundo (LigacaoServico). -->
         <!-- Mensagem de voz travada: continua gravando com a tela apagada (GravadorPlugin). -->
         <service android:name=".GravacaoServico" android:exported="false" android:foregroundServiceType="microphone" />
+        <!-- Fotos, vídeos e arquivos sendo enviados: notificação com o andamento (24/12/2026). -->
+        <service android:name=".EnvioServico" android:exported="false" android:foregroundServiceType="dataSync" />
         <!-- Localização em tempo real do chat: continua até o fim do tempo escolhido (LocalVivoPlugin). -->
         <service android:name=".LocalVivoServico" android:exported="false" android:foregroundServiceType="location" />
         <service android:name=".LigacaoServico" android:exported="false" android:foregroundServiceType="microphone|camera|phoneCall" />
@@ -174,6 +176,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_PHONE_CALL" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <!-- Exigida pelo Android para o serviço do tipo "ligação" (TocandoServico/LigacaoServico). As ligações NÃO entram no telefone. -->
     <uses-permission android:name="android.permission.MANAGE_OWN_CALLS" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />

@@ -13,13 +13,13 @@ const arq = (name, buffer, mimeType = "application/pdf") => ({ name, buffer: Buf
 // O link é o de verdade do Storage; no teste ele cai no emulador.
 async function abrir(quem, pagina, op = {}) {
   const { browser, ctx } = await navegador({ mobile: true, camera: true, ...op });
-  await ctx.route("https://firebasestorage.googleapis.com/**", async (r) => { try { const x = await fetch(r.request().url().replace("https://firebasestorage.googleapis.com", "http://127.0.0.1:9199")); await r.fulfill({ status: x.status, headers: { "content-type": x.headers.get("content-type") || "", "access-control-allow-origin": "*" }, body: Buffer.from(await x.arrayBuffer()) }); } catch { await r.abort().catch(() => {}); } });
+  await ctx.route("https://firebasestorage.googleapis.com/**", async (r) => { try { const x = await fetch(r.request().url().replace("https://firebasestorage.googleapis.com", "http://127.0.0.1:9199")); await r.fulfill({ status: x.status, headers: { "content-type": x.headers.get("content-type") || "", "access-control-allow-origin": "*", ...(x.headers.get("content-disposition") ? { "content-disposition": x.headers.get("content-disposition") } : {}) }, body: Buffer.from(await x.arrayBuffer()) }); } catch { await r.abort().catch(() => {}); } });
   if (op.antes) await op.antes(ctx);
   const p = await entrar(ctx, quem, pagina); p.erros = []; p.on("pageerror", (e) => p.erros.push(e.message));
   return { browser, ctx, p };
 }
 const semErro = (p, t) => ok(!p.erros.length, `${t}: sem erro na página ${p.erros.join(" | ")}`);
-const aviso = (p, re) => p.waitForFunction((s) => [...document.querySelectorAll(".toast, .hf-envio")].some((e) => new RegExp(s, "i").test(e.textContent)), re.source, { timeout: 25000 }).then(() => true, () => false);
+const aviso = (p, re) => p.waitForFunction((s) => [...document.querySelectorAll(".toast, .hf-envio, .msg-visto.erro")].some((e) => new RegExp(s, "i").test(e.textContent)), re.source, { timeout: 25000 }).then(() => true, () => false);
 const zerar = () => db.doc(`servidor_limites/${U.ana}`).set({ arqN: 0, arqMb: 0, arqRuins: 0 }, { merge: true });
 
 const chat = async () => {
@@ -37,7 +37,7 @@ const chat = async () => {
   await p.waitForSelector(".linha-msg.minha .hf-doc", { timeout: 25000 });
   ok(/Contrato de serviço\.pdf/.test(await p.locator(".minha .hf-doc").last().textContent()) && /PDF · 1 KB/.test(await p.locator(".minha .hf-doc small").last().textContent()), "chega na conversa com nome, tipo e tamanho");
   await p.waitForTimeout(600); await p.screenshot({ path: "saida/arq-2-chat.png" });
-  await p.waitForSelector(".hf-envio.ok", { timeout: 8000 }).catch(() => {});
+  await p.waitForFunction(() => [...document.querySelectorAll(".msg-visto")].some((e) => /Enviada|Visto/.test(e.textContent)), null, { timeout: 12000 }).catch(() => {});
   const m = (await db.collection(`conversas/${conv}/mensagens`).where("tipoArquivo", "==", "arquivo").get()).docs.at(-1);
   ok(m && (await db.doc(`documentos/${m.id}`).get()).exists, "a mensagem usa o id do arquivo examinado");
   // recusas
@@ -49,7 +49,7 @@ const chat = async () => {
   ok(await aviso(p, /programa \(JavaScript\) dentro/), "PDF com programa: o servidor recusa e a tela diz por quê");
   await p.waitForTimeout(300); await p.screenshot({ path: "saida/arq-3-recusado.png" });
   const ruins = async () => (await db.doc(`servidor_limites/${U.ana}`).get()).get("arqRuins"), antes = await ruins();
-  await p.locator(".hf-envio.erro .ev-bt", { hasText: "Tentar" }).click(); await p.waitForTimeout(700); ok(await ruins() === antes, "tentar de novo um recusado não gasta as tentativas"); await p.locator(".hf-envio.erro .ev-bt.sec").click();
+  await p.locator(".msg-visto.erro").click(); await p.waitForTimeout(700); ok(await ruins() === antes && await p.locator(".doc-saindo").count() === 0, "um recusado não oferece tentar de novo: tocar descarta, sem gastar as tentativas");
   semErro(p, "quem envia"); await browser.close();
   // quem recebe
   const b = await abrir("bruno", `mensagens.html?conversa=${conv}`), q = b.p;

@@ -29,6 +29,7 @@ const corta = (t, n) => { const s = String(t || "").replace(/\s+/g, " ").trim();
 export function resumoMensagem(m) {
   if (m?.apagada) return "";
   if (m?.texto) return corta(m.texto, 140);
+  if (m?.nomeArquivo === "figurinha.webp") return "Figurinha";
   if (m?.tipoArquivo === "imagem") return "📷 Foto";
   if (m?.tipoArquivo === "video") return "🎬 Vídeo";
   if (m?.tipoArquivo === "audio") return "🎤 Mensagem de voz";
@@ -40,6 +41,10 @@ export function resumoMensagem(m) {
   if (c?.tipo === "publicacao") return "Enviou uma publicação";
   if (c?.tipo === "local" || c?.tipo === "endereco") return "📍 Localização";
   if (c?.tipo === "pix") return "Cartão de Pix";
+  const NOMES = { local_vivo: "📍 Localização em tempo real", sos: "🆘 Pedido de Help", pet: "🐾 Aviso sobre um pet", presente: "🎁 Presente", entrega: "📦 Entrega", caixa: "💬 Caixa de perguntas" };
+  if (NOMES[c?.tipo]) return NOMES[c.tipo];
+  if (m?.tipoArquivo === "avaliacao") return "⭐ Pedido de avaliação";
+  if (c?.status) return "🛍️ Seu pedido mudou de situação";
   if (c?.titulo) return corta(c.titulo, 100);
   return "Nova mensagem";
 }

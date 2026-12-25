@@ -7,7 +7,7 @@
 // Anúncio: comunidade/{id}. Link direto: comunidade.html?item=ID · ?novo=1 · ?meus=1
 // =====================================================
 import { gravarNaRede } from "./gravar-rede.js?v=1";
-import { comRitmoNovo } from "./ritmo.js?v=7"; // até 10 anúncios novos por dia
+import { comRitmoNovo } from "./ritmo.js?v=8"; // até 10 anúncios novos por dia
 import { valorBR } from "./valor-br.js?v=1"; // vírgula ou ponto nos centavos
 import { confirmarHF } from "./confirmar.js?v=21";
 import { temStorage, subirFoto } from "./armazenamento.js?v=2";

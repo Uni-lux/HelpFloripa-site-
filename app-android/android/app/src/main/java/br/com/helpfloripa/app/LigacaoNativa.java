@@ -160,8 +160,7 @@ public final class LigacaoNativa {
             Notificador.nomeDaLigacao(d), d.get("foto"), "video".equals(d.get("modo")), false);
         if (semCamera) l.cam = false;
         atual = l;
-        l.abrirTela();
-        l.receber();
+        l.abrirTela(l::receber);
         return true;
     }
 
@@ -176,8 +175,7 @@ public final class LigacaoNativa {
         LigacaoNativa l = new LigacaoNativa(c, id, eu, para, conv, nome, foto, video, true);
         l.aoFim = fim;
         atual = l;
-        l.abrirTela();
-        l.chamar();
+        l.abrirTela(l::chamar);
         return l;
     }
 
@@ -252,6 +250,11 @@ public final class LigacaoNativa {
     /** Desisti da minha porque a dela vale: nunca vira "cancelada" (avisaria "chamada perdida" no meio da conversa). */
     private boolean desistiCruzada;
 
+    // A tela primeiro, já com a foto e o nome; o motor (que ocupa o celular por um instante) só depois que ela apareceu. Antes ele
+    // começava junto e segurava a tela: ficava tudo escuro até ele terminar (24/12/2026, relato do dono).
+    private Runnable depoisDaTela;
+    void telaApareceu() { Runnable r = depoisDaTela; depoisDaTela = null; if (r != null && !terminou) r.run(); }
+    private void abrirTela(Runnable depois) { depoisDaTela = depois; H.postDelayed(this::telaApareceu, 900); abrirTela(); }
     private void abrirTela() {
         Intent i = new Intent(ctx, EmLigacaoActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         try { ctx.startActivity(i); } catch (Exception e) { Log.w(TAG, "tela", e); }

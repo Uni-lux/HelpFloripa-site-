@@ -88,11 +88,11 @@ if (faz(10)) {
   // vídeo só vai pelo armazenamento: recusado, a barrinha oferece "Tentar de novo" e ele não se perde nem duplica
   await p.locator("#inputArquivo").setInputFiles({ name: "festa.mp4", mimeType: "video/mp4", buffer: Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from("ftypmp42"), Buffer.alloc(3000)]) });
   await p.waitForSelector("#barraAnexo:not([hidden])"); await p.locator("#texto").fill(LEG); await p.locator("#btnEnviar").tap();
-  await p.locator(".hf-envio.erro", { hasText: "Não foi enviado" }).waitFor();
+  await p.locator(".msg-visto.erro", { hasText: "tentar de novo" }).last().waitFor();
   await p.screenshot({ path: "saida/chat-envio-erro.png" });
   await A.ctx.unroute(/127\.0\.0\.1:9199\/v0/); await espera(300);
   await p.getByText("Tentar de novo").last().tap(); await espera(3500);
-  const nv = (await msgs(AB, "texto", LEG)).length; ok(nv === 1, `10) vídeo recusado: “Tentar de novo” manda, com a legenda, uma vez só (${nv}; ${(await p.locator(".hf-envio").allInnerTexts()).join(" / ").replace(/\s+/g, " ")})`);
+  const nv = (await msgs(AB, "texto", LEG)).length; ok(nv === 1, `10) vídeo recusado: “Tentar de novo” manda, com a legenda, uma vez só (${nv}; ${(await p.locator(".msg-visto").allInnerTexts()).join(" / ").replace(/\s+/g, " ")})`);
   await sair();
 }
 if (faz(4)) {

@@ -214,6 +214,8 @@ function ajustarPosicao(m, n = 0) {
 export function marcar(m, ativo = true) {
   if (!m) return;
   instalar();
+  // No app o print já sai preto: a marca com o @ é só para o navegador, que não deixa bloquear o print (24/12/2026, pedido do dono).
+  if (ehAppNativo()) ativo = false;
   if (!document.documentElement.style.getPropertyValue("--hf-marca")) pintarMarca();
   const tem = m.querySelector(":scope > .hf-marca");
   if (!ativo) { tem?.remove(); m.classList.remove("hf-prot-midia"); return; }

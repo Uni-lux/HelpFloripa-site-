@@ -4609,11 +4609,21 @@ chat da equipe).
   gaveta própria nova (Pix, localização, prévia...) precisa estar em CAMADAS: a tela do app sai da frente enquanto ela está aberta. A mesma chave liga lista e conversa ("Mensagens do app (em teste)"). Testes:
   `t-conversa-nativa.mjs [claro]` (grava `saida/conversa-modelo*.json`) e, no Android virtual com esses arquivos em files/ do app, `ConversaNoAparelhoTest`. Não testado num celular.
   **Balões no tema claro (pedido dele, 24/12/2026):** os seus em azul da marca com letra branca, igual ao escuro, no app e no site; NÃO voltar ao azul clarinho ("parecia os avisos do WhatsApp").
+  **Etapa 3, parte 3 (24/12/2026, 23 prints do dono testando o app: "ficou perfeito", com estes acertos; PR seguinte ao #381; deploy de `ligacao` e `conferirMensagem`; APK novo):** `chat-midia.js` (contas puras: álbum, "há 5 min",
+  hora em que cada uma foi vista, tentativas juntas). (1) **Sem ✓ nos balões e sem "entregue" (NÃO voltar):** uma linha só, embaixo da última minha: Enviando… / Enviada / olhinho "Visto há 5 min" (`marcasDeLeitura`); na lista, relógio ou
+  olho. "Dados da mensagem" no menu (hora em que foi vista: o banco só guarda a última leitura, por isso cada aparelho anota em `hf-leituras-<uid>`; "Até 10:00" = não viu acontecer). (2) **Envio dentro da conversa** (`mandarMidias`, `saindo`,
+  `midiaLocal`): a mensagem aparece na hora com o andamento, um de cada vez, cancelar e tentar de novo; a barrinha do alto só no Diário e no Flash. **Teste que esperava `.hf-envio` no chat: usar `.msg-visto`.** No app, notificação com o andamento
+  (`HFNotif.envio` → `EnvioServico`, tipo dataSync: declarar na Play). (3) Fotos/vídeos seguidos (5 min, mesma pessoa) = álbum desenhado na tela, sem mudar o banco; arquivos seguidos = um balão; até 10 arquivos por vez. (4) Áudio: não ouvido ciano, ouvido apagado, o meu
+  ouvido verde. (5) Emojis e figurinhas nativos no lugar do teclado (`MsgEmojis`; lista, busca e recentes vêm da página). (6) **Número que não zerava:** o app também grava a leitura (`MsgDados.lendo`) e acorda a página parada. (7) Localização ao vivo não diz mais
+  "Conferindo". (8) Cartão de ligação que entra atrasado diz a hora dela (a de 21:47 era a ligação das 21:42). (9) **Registro:** uma linha por pessoa por dia; histórico com um bloco por dia (quantas, tempo) e cada ligação com tipo, lado, hora e duração. (10) No app não há marca
+  d'água: a conversa protegida inteira sai preta no print (`TelaSeguraPlugin.pedir`); a marca fica só no navegador. (11) Foto da notificação redonda em todos (ícone do atalho não "adaptável"). (12) Mensagem na ligação e toque na notificação vão direto à conversa, sem recarregar
+  (`MensagensPlugin.abrirDireto`). (13) A tela da ligação aparece antes de o motor começar (`abrirTela(depois)`). **Número no ícone:** o app já manda; depende do launcher do celular (nos Tecno/Infinix não há jeito documentado). Recusa esporádica de gravação no emulador sob carga é do emulador
+  (`t-limite-expressoes.mjs` prova a folga). Testes `t-envio-chat.mjs` (album | doc | leitura | ligacao | gps), `ConversaNoAparelhoTest`.
   **Próxima:** 4) aba Perfil e Configurações nativas.
-- **ONDE PARAMOS (24/12/2026, leia primeiro; substitui as notas de fim de chat de 19, 20 e 22/12):** PRs até o #380 mesclados, mais o da conversa nativa. Deploys dos PRs
-  #360 a #377 (regras, Storage e funções): ele disse "Deu certo" em 23/12; nada pendente de publicar.
+- **ONDE PARAMOS (24/12/2026, leia primeiro; substitui as notas de fim de chat de 19, 20 e 22/12):** PRs até o dos acertos do Mensagens (24/12) mesclados. Falta ele publicar `functions:ligacao,functions:conferirMensagem`
+  (textos das notificações); o resto dos deploys até o #377 está no ar.
   **1. Perguntar logo de cara:**
-  (0000) Ligou "Mensagens do app (em teste)" (Configurações do Mensagens → Escrita e atalhos)? Lista e conversa ficaram boas? Só então pôr `MSGS_NATIVA = true` (todos).
+  (0000) Ele testou o app 82 e gostou ("ficou perfeito"); os acertos dos 23 prints ficaram bons no app novo? Pode ligar para todos (`MSGS_NATIVA = true`)?
   (000) No celular (APK do #377), a foto da pessoa aparece na notificação? As mensagens chegam mais rápido? Arquivar dentro da conversa ficou certo?
   (00) Chamadas: o dono testou o #375 em 23/12 e "tudo passou". Falta ele testar o PR seguinte (botões na janelinha, arrastar para desligar, Ligar de volta direto).
   (0) PR #373 (câmera). No celular: foto e vídeo com filtro, vídeo com som, e a câmera de frente ficaram bons?

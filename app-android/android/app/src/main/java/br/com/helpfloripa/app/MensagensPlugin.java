@@ -29,8 +29,8 @@ public class MensagensPlugin extends Plugin implements MsgLista.Acoes {
     private MsgLista tela;
     private MsgDados dados;
     private boolean visivel, escuro, noAr = true;
-    private MsgConversa conversa; private MsgVisual visual; private boolean naConversa, pelaLista; private MsgAvisos avisos;
-    private MsgGaveta menu, pergunta; private int menuId; private MsgMenu.Figurinhas figs;
+    private MsgConversa conversa; private MsgVisual visual; private boolean naConversa, pelaLista, pronta; private MsgAvisos avisos;
+    private MsgGaveta menu, pergunta; private int menuId;
 
     @Override public void load() { atual = this; }
     private void ui(Runnable r) { if (getActivity() != null) getActivity().runOnUiThread(r); }
@@ -53,11 +53,12 @@ public class MensagensPlugin extends Plugin implements MsgLista.Acoes {
                     ((ViewGroup) getActivity().findViewById(android.R.id.content)).addView(tela, new FrameLayout.LayoutParams(-1, -1, Gravity.TOP));
                     conversa = new MsgConversa(getActivity(), visual, saida); conversa.setVisibility(View.GONE);
                     ViewGroup raiz = getActivity().findViewById(android.R.id.content); raiz.addView(conversa, new FrameLayout.LayoutParams(-1, -1));
-                    avisos = new MsgAvisos(visual, raiz, () -> pagina(o("acao", "naConversa", "c", o("acao", "avisoToque"))), v -> pagina(o("acao", "naConversa", "c", o("acao", "envio", "v", v))));
+                    avisos = new MsgAvisos(visual, raiz, () -> pagina(o("acao", "naConversa", "c", o("acao", "avisoToque"))));
                     margem(base); // o 1º deslize já mostra a tela, antes do "mostrar"
                     if (visivel) aparecer();
                 }
                 if (noAr) dados.ligar();
+                pronta = true;
                 call.resolve(new JSObject().put("ok", true).put("conversa", true));
             } catch (Exception x) { call.reject("falhou", x); }
         });
@@ -83,13 +84,13 @@ public class MensagensPlugin extends Plugin implements MsgLista.Acoes {
         boolean ja = naConversa && conversa.getVisibility() == View.VISIBLE; naConversa = true; if (daLista) pelaLista = true;
         conversa.animate().cancel(); conversa.setAlpha(1); conversa.setVisibility(View.VISIBLE); conversa.apareceu();
         if (!ja && daLista) { conversa.setTranslationX(conversa.getWidth() * .28f); conversa.setAlpha(.2f); conversa.animate().translationX(0).alpha(1).setDuration(170); } else conversa.setTranslationX(0);
+        dados.lendo(id, (c0, em) -> pagina(o("acao", "naConversa", "c", o("acao", "viu", "conv", c0, "em", em))));
     }
-    private void fecharConversa() { if (conversa == null) return; conversa.sumiu(); conversa.setVisibility(View.GONE); conversa.setTranslationX(0); fecharJanelas(); }
-    private void fecharJanelas() { if (menu != null) menu.fechar(); if (pergunta != null) pergunta.fechar(); if (figs != null) figs.g.fechar(); menu = pergunta = null; figs = null; }
+    private void fecharConversa() { if (conversa == null) return; if (dados != null) dados.lendo("", null); conversa.sumiu(); conversa.setVisibility(View.GONE); conversa.setTranslationX(0); fecharJanelas(); }
+    private void fecharJanelas() { if (menu != null) menu.fechar(); if (pergunta != null) pergunta.fechar(); menu = pergunta = null; }
     /** O que a página mandou para a conversa, menus e avisos. */
     private void receber(JSONObject m) {
         if (m.has("aviso")) { avisos.aviso(m.optString("aviso"), m.optString("b")); return; }
-        if (m.has("envio")) { avisos.envio(m.optJSONObject("envio")); return; }
         if (m.has("copiar")) { ((android.content.ClipboardManager) getContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("Help Floripa", m.optString("copiar"))); return; }
         if (m.has("abrir")) { saida.abrir(m.optString("abrir")); return; }
         if (m.has("menu")) {
@@ -99,12 +100,17 @@ public class MensagensPlugin extends Plugin implements MsgLista.Acoes {
             conversa.recolher(); menuId = id; menu = new MsgGaveta(getActivity(), visual, m.optString("t")); MsgMenu.encher(menu, visual, m, r); menu.abrir(); return;
         }
         if (m.has("perg")) { int id = m.optInt("perg"); pergunta = MsgMenu.perguntar(getActivity(), visual, m, v -> pagina(o("acao", "naConversa", "c", o("acao", "resposta", "id", id, "v", v == null ? JSONObject.NULL : v)))); return; }
-        if (m.has("figs")) { String c = conversa.conversa(); figs = new MsgMenu.Figurinhas(getActivity(), visual, m.optJSONArray("figs"), n -> daConversa("mandarFig", c, n), n -> daConversa("menuFig", c, n), () -> daConversa("criarFig", c, 0)); return; }
-        if (m.has("figU")) { if (figs != null) figs.chegou(m.optInt("figU"), m.optString("d")); return; }
+        if (m.has("emo") || m.has("emoB") || m.has("emoT") || m.has("figs") || m.has("figU")) { conversa.receberEmojis(m); return; }
         conversa.receber(m);
     }
-    private void daConversa(String acao, String conv, Object n) { pagina(o("acao", "naConversa", "c", o("acao", acao, "conv", conv, "n", n))); }
     private final MsgConversa.Saida saida = new MsgConversa.Saida() {
+        /** Direto pelo app, sem esperar a página (que também abria a tela com atraso). */
+        @Override public boolean ligar(String conv, boolean video) {
+            MsgDados.Conv c = null; for (MsgDados.Conv x : dados.conversas) if (x.id.equals(conv)) c = x;
+            if (c == null || dados.bloqueado(c.outro)) return false; MsgDados.Perfil p = dados.perfil(c.outro);
+            try { return LigacaoNativa.ligarSemPagina(getActivity(), c.outro, conv, p.nome, p.foto, video) != null; } catch (Exception e) { return false; }
+        }
+        @Override public void seguro(boolean sim) { TelaSeguraPlugin.pedir(getActivity(), "conversa", sim); }
         @Override public void pagina(JSONObject o) { MensagensPlugin.this.pagina(o("acao", "naConversa", "c", o)); }
         @Override public void voltar() { if (!voltarDaConversa()) pagina(o("acao", "voltar", "conv", conversa.conversa())); }
         @Override public void aviso(String t) { avisos.aviso(t, ""); }
@@ -116,7 +122,7 @@ public class MensagensPlugin extends Plugin implements MsgLista.Acoes {
     };
     /** Voltar da conversa aberta pela lista: a lista já está pronta embaixo, aparece na hora; a página fecha a dela em seguida. */
     private boolean voltarDaConversa() {
-        if (!naConversa || !pelaLista) return false; String c = conversa.conversa(); naConversa = pelaLista = false;
+        if (!naConversa || !pelaLista) return false; String c = conversa.conversa(); naConversa = pelaLista = false; dados.lendo("", null);
         pagina(o("acao", "naConversa", "lista", true, "c", o("acao", "voltar", "conv", c)));
         aparecer(); conversa.sumiu(); fecharJanelas(); conversa.animate().translationX(conversa.getWidth() * .3f).alpha(0).setDuration(140).withEndAction(() -> { if (!naConversa) { conversa.setVisibility(View.GONE); conversa.setTranslationX(0); conversa.setAlpha(1); } }); return true;
     }
@@ -126,7 +132,7 @@ public class MensagensPlugin extends Plugin implements MsgLista.Acoes {
     private boolean abrirMidia(PluginCall call, String t, boolean sistema) {
         android.content.Context c = getContext(); int tipo = Boolean.TRUE.equals(call.getBoolean("video", false)) ? EscolhaMidia.FOTOS_E_VIDEOS : EscolhaMidia.FOTOS; android.content.Intent i;
         boolean gal = GaleriaActivity.existe(c) && (GaleriaActivity.acesso(c, tipo) > 0 || !GaleriaActivity.recusou(c));
-        if ("arquivo".equals(t)) i = new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT).addCategory(android.content.Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(android.content.Intent.EXTRA_MIME_TYPES, new String[]{"application/pdf", "text/plain", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.openxmlformats-officedocument.presentationml.presentation"});
+        if ("arquivo".equals(t)) i = new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT).addCategory(android.content.Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(android.content.Intent.EXTRA_MIME_TYPES, new String[]{"application/pdf", "text/plain", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.openxmlformats-officedocument.presentationml.presentation"}).putExtra(android.content.Intent.EXTRA_ALLOW_MULTIPLE, true);
         else if ("camera".equals(t) && !sistema && c.getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_CAMERA_ANY)) i = new android.content.Intent(c, CameraActivity.class).putExtra(CameraActivity.TIPO, tipo).putExtra(CameraActivity.MB, 195).putExtra(CameraActivity.GALERIA, gal);
         else if (gal && !sistema) i = new android.content.Intent(c, GaleriaActivity.class).putExtra(GaleriaActivity.TIPO, tipo).putExtra(GaleriaActivity.QUANTAS, 10);
         else i = new android.content.Intent(android.content.Intent.ACTION_GET_CONTENT).addCategory(android.content.Intent.CATEGORY_OPENABLE).setType(tipo == EscolhaMidia.FOTOS ? "image/*" : "*/*").putExtra(android.content.Intent.EXTRA_MIME_TYPES, tipo == EscolhaMidia.FOTOS ? new String[]{"image/*"} : new String[]{"image/*", "video/*"}).putExtra(android.content.Intent.EXTRA_ALLOW_MULTIPLE, true);
@@ -172,11 +178,16 @@ public class MensagensPlugin extends Plugin implements MsgLista.Acoes {
     /** Botão "voltar" do celular. */
     static boolean voltar() { MensagensPlugin p = atual; if (p == null || !p.visivel || p.tela == null) return false; if (p.naConversa) return p.conversa.voltar() || p.voltarDaConversa(); return p.tela.voltar(); }
     /** Página nova carregando (saiu da rede, recarregou): a tela some; a rede a chama de novo quando estiver pronta. */
-    static void paginaNova() { MensagensPlugin p = atual; if (p != null) p.sumir(); }
+    static void paginaNova() { MensagensPlugin p = atual; if (p != null) { p.pronta = false; p.sumir(); } }
+    /** Abre uma conversa sem recarregar a página (botão da ligação, notificação de envio): a do app aparece já e a página vai atrás. false = não deu. */
+    static boolean abrirDireto(String conv) {
+        MensagensPlugin p = atual; if (p == null || !p.pronta || p.tela == null || p.dados == null || !Pessoas.conversaOk(conv)) return false;
+        p.ui(() -> { if (p.tela == null) return; if (p.visivel) p.abrirConversa(conv, true); p.pagina(o("acao", "conversa", "conversa", conv, "jaAberta", p.visivel, "deFora", true)); }); return true;
+    }
     /** App na frente / atrás: não fica ouvindo o banco à toa. */
     static void frente(boolean sim) {
         MensagensPlugin p = atual; if (p == null) return;
-        p.noAr = sim;
+        p.noAr = sim; if (p.dados != null) p.dados.frente(sim);
         if (p.dados == null) return;
         if (!sim) { p.dados.parar(); if (p.conversa != null) p.conversa.guardar(); MsgAudio.Toca.parar(p.getContext()); } else { p.dados.ligar(); if (p.visivel && p.tela != null) p.tela.apareceu(); }
     }

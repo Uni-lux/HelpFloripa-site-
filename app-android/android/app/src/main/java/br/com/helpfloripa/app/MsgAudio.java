@@ -75,7 +75,7 @@ final class MsgAudio extends LinearLayout {
 
     private final MsgVisual v; private JSONObject item = new JSONObject(); private Pedido pedido; private boolean meu;
     private final FrameLayout av; private final ImageView foto, mic, play; private final TextView tempo, vel; private final Onda onda;
-    private int cor, corPlay;
+    private int cor, corPlay, apagada;
 
     MsgAudio(MsgVisual v) {
         super(v.c); this.v = v; setGravity(Gravity.CENTER_VERTICAL);
@@ -89,9 +89,10 @@ final class MsgAudio extends LinearLayout {
         addView(av, MsgVisual.lp(v.px(50), v.px(50))); addView(play, MsgVisual.lp(v.px(38), v.px(38))); addView(meio, MsgVisual.lp(0, -2, 1));
     }
     void por(JSONObject o, String url, String nome, Pedido p, int corTexto) {
-        item = o; pedido = p; meu = o.optInt("eu") == 1; cor = meu ? 0xFFFFFFFF : MsgVisual.AZUL; corPlay = meu ? 0xFFFFFFFF : (corTexto & 0xFFFFFF) | 0xB2000000;
+        item = o; pedido = p; meu = o.optInt("eu") == 1; // Não ouvido chama a atenção (ciano); ouvido fica apagado. No meu, verde depois que a outra pessoa ouviu.
+        boolean novo = o.optInt("no") == 1, ouviu = o.optInt("ou") == 1; cor = meu ? (ouviu ? 0xFF3EE89E : 0xFFFFFFFF) : novo ? MsgVisual.AZUL : v.sub; corPlay = meu ? 0xFFFFFFFF : novo ? MsgVisual.AZUL : (corTexto & 0xFFFFFF) | 0xB2000000; apagada = novo ? 0x9900ADEE : (corTexto & 0xFFFFFF) | 0x52000000;
         FotosLista.pintar(v.c, foto, url, nome);
-        int cm = o.optInt("ou") == 1 ? (meu ? 0xFF3EE89E : v.lida) : o.optInt("no") == 1 ? MsgVisual.AZUL : (corTexto & 0xFFFFFF) | 0x8C000000;
+        int cm = meu && ouviu ? 0xFF3EE89E : novo ? MsgVisual.AZUL : (corTexto & 0xFFFFFF) | 0x8C000000;
         mic.setImageDrawable(new IconeMsg("mic", cm, 2.4f)); ((FrameLayout.LayoutParams) mic.getLayoutParams()).gravity = Gravity.BOTTOM | (meu ? Gravity.START : Gravity.END);
         tempo.setTextColor((corTexto & 0xFFFFFF) | 0xCC000000); vel.setTextColor(corTexto); vel.setBackground(v.tocavel(v.forma((corTexto & 0xFFFFFF) | 0x2E000000, 14), 14));
         View a = getChildAt(0); if ((a == av) == meu) { removeView(av); if (meu) addView(av); else addView(av, 0); } // a minha foto à direita
@@ -116,7 +117,7 @@ final class MsgAudio extends LinearLayout {
         private float f() { Float q; return arr >= 0 ? arr : ativo() ? Toca.fracao() : (q = Toca.POS.get(item.optString("id"))) != null ? q : 0; }
         @Override protected void onDraw(Canvas c) {
             float m = v.px(8), w = getWidth() - 2 * m, h = getHeight(), passo = w / Math.max(1, b.length), larg = Math.min(passo * .62f, v.dp * 3), f = f();
-            for (int i = 0; i < b.length; i++) { float x = m + i * passo, a = h * (.18f + b[i] * .82f); boolean on = (i + .5f) / b.length <= f; p.setColor(on ? cor : (tempo.getCurrentTextColor() & 0xFFFFFF) | 0x52000000); c.drawRoundRect(x, (h - a) / 2, x + larg, (h + a) / 2, larg / 2, larg / 2, p); }
+            for (int i = 0; i < b.length; i++) { float x = m + i * passo, a = h * (.18f + b[i] * .82f); boolean on = (i + .5f) / b.length <= f; p.setColor(on ? cor : apagada); c.drawRoundRect(x, (h - a) / 2, x + larg, (h + a) / 2, larg / 2, larg / 2, p); }
             p.setColor(cor); c.drawCircle(m + w * f, h / 2, v.dp * (arr >= 0 ? 8.5f : 6.5f), p);
             if (ativo() && Toca.tocando()) { escrever(); postInvalidateOnAnimation(); }
         }

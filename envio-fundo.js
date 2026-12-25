@@ -41,6 +41,21 @@ const el = (t, c, txt) => { const e = document.createElement(t); if (c) e.classN
 addEventListener("beforeunload", (e) => { if (ativos.size) { e.preventDefault(); e.returnValue = ""; } });
 export const enviando = () => ativos.size > 0;
 
+// No app do Android o andamento aparece também numa notificação (24/12/2026, pedido do dono), e o envio segue com o app no fundo.
+const doApp = () => { try { const n = window.top.Capacitor?.Plugins?.HFNotif; return n?.envio ? n : null; } catch { return null; } };
+let vezAvisos = 0;
+/** Só acompanha, sem barrinha (o chat mostra o andamento na própria mensagem). → { andar(0–1, "3 de 10"), fim(certo, "Não foi enviado") } */
+export function acompanharEnvio({ titulo, url = "" }) {
+  const marca = {}, id = `e${Date.now().toString(36)}${++vezAvisos}`; ativos.add(marca);
+  let em = 0, ult = -1;
+  const manda = (o) => { try { doApp()?.envio({ id, titulo, url, ...o })?.catch?.(() => {}); } catch {} };
+  manda({ estado: "andando", p: 0, texto: "" });
+  return {
+    andar(f, texto = "") { const p = Math.round(Math.max(0, Math.min(1, f)) * 100); if (p === ult || Date.now() - em < 700) return; ult = p; em = Date.now(); manda({ estado: "andando", p, texto }); },
+    fim(certo, falha = "Não foi enviado") { ativos.delete(marca); manda({ estado: certo ? "ok" : "erro", titulo: certo ? titulo : falha, texto: certo ? "" : "Toque para tentar de novo" }); }
+  };
+}
+
 // Começa um envio. `trabalho(andar)` faz o serviço e chama andar(fração 0–1, "texto"); devolve o que publicou.
 // Opções: titulo, miniatura (link/data: de uma foto), numero (quantos itens), aoTerminar(resultado), sucesso (texto).
 export function enviarEmSegundoPlano(trabalho, { titulo = "Publicando", miniatura = "", numero = 0, aoTerminar = null, sucesso = "Publicado!",
@@ -55,24 +70,24 @@ export function enviarEmSegundoPlano(trabalho, { titulo = "Publicando", miniatur
   item.append(mini, txt, pct, barra);
   lugar().appendChild(item);
   const marca = {}; ativos.add(marca);
-  let ultimo = 0;
+  let ultimo = 0, fora = null;
   const andar = (f, texto) => {
     const v = Math.max(ultimo, Math.min(0.99, Number(f) || 0)); ultimo = v;
-    pct.textContent = Math.round(v * 100) + "%"; fio.style.width = (v * 100).toFixed(1) + "%";
+    pct.textContent = Math.round(v * 100) + "%"; fio.style.width = (v * 100).toFixed(1) + "%"; fora?.andar(v, texto || "");
     if (texto) sub.textContent = texto;
   };
   const rodar = async () => {
     item.classList.remove("erro"); item.querySelectorAll(".ev-bt").forEach((b) => b.remove()); pct.hidden = false;
-    forte.textContent = titulo + "…"; sub.textContent = dica; ativos.add(marca);
+    forte.textContent = titulo + "…"; sub.textContent = dica; ativos.add(marca); fora = acompanharEnvio({ titulo });
     try {
       const r = await trabalho(andar);
-      ativos.delete(marca);
+      ativos.delete(marca); fora.fim(true);
       ultimo = 1; pct.textContent = "✓"; fio.style.width = "100%"; item.classList.add("ok");
       forte.textContent = sucesso; sub.textContent = noAr;
       try { aoTerminar?.(r); } catch (e) { console.warn(e); }
       setTimeout(() => { item.style.transition = "opacity .3s"; item.style.opacity = "0"; setTimeout(() => item.remove(), 320); }, 2200);
     } catch (e) {
-      ativos.delete(marca);
+      ativos.delete(marca); fora.fim(false, falha);
       console.warn(e);
       item.classList.add("erro"); pct.hidden = true;
       forte.textContent = falha; sub.textContent = String(e?.message || "Tente de novo").slice(0, 140);

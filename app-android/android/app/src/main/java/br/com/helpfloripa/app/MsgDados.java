@@ -165,8 +165,26 @@ final class MsgDados {
             conversas.clear(); conversas.addAll(l);
             // Vazio vindo só da cópia não quer dizer que não há conversas.
             if (!cache || !l.isEmpty()) { carregou = true; semServidor = false; }
+            conferirLida();
             avisar();
         });
+    }
+
+    // ---------- conversa aberta = lida (24/12/2026, print do dono: o número não zerava) ----------
+    // Quem marca é a página; com a conexão dela parada, a marca não saía e a lista continuava com o número. O app confere e marca também.
+    interface Viu { void ok(String conv, long em); }
+    private String lendo = ""; private Viu viu; private boolean naFrente = true; private String tentou = "";
+    private final Runnable marca = this::marcarLida;
+    void lendo(String conv, Viu v) { lendo = conv; viu = v; h.removeCallbacks(marca); conferirLida(); avisar(); }
+    void frente(boolean sim) { naFrente = sim; if (sim) conferirLida(); }
+    boolean lendoAgora(Conv c) { return naFrente && c.id.equals(lendo); }
+    private Conv daId(String id) { for (Conv c : conversas) if (c.id.equals(id)) return c; return null; }
+    private void conferirLida() { if (lendo.isEmpty() || !naFrente) return; Conv c = daId(lendo); if (c == null || !c.naoLida()) return; h.removeCallbacks(marca); h.postDelayed(marca, 1200); }
+    private void marcarLida() {
+        Conv c = daId(lendo); if (c == null || !naFrente || !c.naoLida()) return; String k = c.id + ":" + c.atualizado; if (k.equals(tentou)) return; tentou = k;
+        // Sem a confirmação de leitura (ou contato restrito), a marca é a que só esta pessoa usa, como no site.
+        db.collection("conversas").document(c.id).set(campo(leitura && !restritos.contains(c.outro) ? "lidoEm" : "vistoEm", FieldValue.serverTimestamp()), SetOptions.merge());
+        if (viu != null) viu.ok(c.id, c.atualizado);
     }
 
     static long ms(Object o) {

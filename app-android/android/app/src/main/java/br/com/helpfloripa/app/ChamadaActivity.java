@@ -283,7 +283,8 @@ public class ChamadaActivity extends Activity {
     }
     private void abrirConversa() {
         if (terminou) return;
-        startActivity(MainActivity.abrirPagina(this, "mensagens.html?conversa=" + conversa() + "&silenciar=" + id)
+        if (MainActivity.aberta() != null && MensagensPlugin.abrirDireto(conversa())) startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP)); // direto na conversa
+        else startActivity(MainActivity.abrirPagina(this, "mensagens.html?conversa=" + conversa() + "&silenciar=" + id)
             .setAction("hf.MSG." + id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP));
         sair();
     }

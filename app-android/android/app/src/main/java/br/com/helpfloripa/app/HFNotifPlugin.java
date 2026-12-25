@@ -41,6 +41,14 @@ public class HFNotifPlugin extends Plugin {
             Boolean.TRUE.equals(call.getBoolean("video", false)), desde, corta(call.getString("situacao", ""), 60)));
         call.resolve(r);
     }
+    /** Andamento do que está sendo enviado (envio-fundo.js): {id, estado: andando|ok|erro, titulo, texto, url, p 0–100}. */
+    @PluginMethod
+    public void envio(PluginCall call) {
+        String id = corta(call.getString("id", ""), 40), u = call.getString("url", ""), url = u != null && u.matches("^mensagens\\.html\\?conversa=[A-Za-z0-9_-]{1,160}$") ? u : "";
+        String estado = call.getString("estado", ""), titulo = corta(call.getString("titulo", ""), 90), texto = corta(call.getString("texto", ""), 90); int p = call.getInt("p", 0);
+        if (getActivity() != null) getActivity().runOnUiThread(() -> EnvioServico.mudou(getContext(), id, estado, titulo, texto, url, p));
+        call.resolve();
+    }
     /** A janelinha flutuante está ligada para o app nas configurações do celular (Xiaomi/Samsung às vezes desligam). */
     @PluginMethod
     public void pip(PluginCall call) {
