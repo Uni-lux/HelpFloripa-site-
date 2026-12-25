@@ -5,7 +5,9 @@ Site estático (HTML/JS puro, sem build) publicado em helpfloripa.com.br pelo Gi
 
 ## Regras fixas do dono do projeto
 - Falar em **português**. Visual profissional e caprichado.
-- Trabalhar na branch indicada pela sessão, commit + push e **um PR por etapa**. Ele faz o merge.
+- Trabalhar na branch indicada pela sessão, commit + push e **um PR por etapa**. **O Claude faz o merge do próprio PR** (pedido dele em 23 e 25/12/2026,
+  vale para todos os chats): só depois de os testes e a conferência do GitHub passarem (PR só de notas não roda teste nenhum: mesclar direto), sem perguntar. Continuam só com ELE: publicar regras, publicar
+  funções, abrir o site ao público e PRs que outros chats abriram.
 - **Sempre terminar a resposta com o link do PR** (abrir o PR assim que o trabalho estiver pronto e mandar o link no final).
 - **NUNCA** publicar, compartilhar ou commitar chave de conta de serviço do Firebase.
 - Não mudar o bloqueio/liberação do site sem ele pedir.
@@ -4663,9 +4665,20 @@ chat da equipe).
   **Página lenta para abrir (tela preta, "Carregando o perfil"): `conta-na-hora.js`.** Toda página e cada aba da rede esperava o Google responder se a conta existe (accounts:lookup) e, no celular, baixar a parte de login com Google; agora abre com a conta do aparelho e confere 2,5 s depois
   (conta bloqueada sai). Com o servidor 4 s atrasado, Perfil 4,9 → 0,95 s. **Não voltar ao `getAuth`.** Abertura do app já entrado: `Abertura` parada (ponte + nome) até a página estar à vista (`esperarPagina`), e `Abertura.prepararSistema` põe a ponte na
   abertura do Android 12+. Teste `t-area2.mjs`.
-- **ONDE PARAMOS (24/12/2026, leia primeiro; substitui as notas de fim de chat de 19, 20 e 22/12):** As 4 etapas das telas nativas estão prontas.
-  Regras e `functions:apagarConta` publicadas por ele em 25/12/2026. Estamos na etapa 4 do roteiro: áreas 1 e 2 feitas, a próxima é a 3 (Meus negócios e planos). Etapa 3 = decisões dele.
+- **ONDE PARAMOS (25/12/2026, fim do chat; leia primeiro):** etapa 4 do roteiro (revisão por área). Áreas 1 (acesso e institucionais) e 2 (Início e vitrines)
+  prontas e no ar (PRs #389 a #391). **PRÓXIMA: área 3, Meus negócios e planos** (`negocios.html/js/css`, gaveta `planos.js`), no mesmo estilo: compacto, linhas
+  curtas, detalhe dentro da opção, sem explicação longa, com referência nas grandes plataformas. Regras e `functions:apagarConta` publicadas em 25/12: nada esperando publicação.
+  **O que já é NATIVO no app (desenhado pelo Android):** abertura com a ponte; ligações de voz e vídeo (tocando, em andamento, minimizada, janelinha) e todas as notificações;
+  câmera e galeria; gravação de áudio; receber "Compartilhar" de outros apps; localização ao vivo com a tela apagada; atalhos do ícone; **Mensagens** (lista, aba Chamadas,
+  conversa, emojis e figurinhas); **o seu Perfil**; **Configurações da conta**; **o seu Meu diário e Conexões**.
+  **No estilo do app, mas ainda página:** entrar/criar conta/senha, institucionais, Início, as 6 vitrines, Configurações das mensagens e Editar perfil.
+  **FALTAM (página, ainda sem revisão):** Meus negócios e planos (próxima) · Notificações · corridas/entregas, presentes, Help e pets · Comunidade · Diário, Flash e Vídeos · Explorar ·
+  perfil e Meu diário de OUTRA pessoa · Notas e Suporte · painel da equipe. O editor do Flash e o formulário de publicar ficam na página de propósito.
+  Tela nova no app = `ligarTelaNativa` + `TELAS` (telas-nativas.js): não pede APK novo.
+  **Início e vitrines ANTIGOS guardados (pedido dele, pode querer voltar):** `_guardado/inicio-vitrines-antes-25-12-2026/` (fotos, páginas, LEIA-ME e `voltar.py`, testado). Não reverter o PR #391.
   **1. Perguntar logo de cara:**
+  (00000) APK do PR #391 (https://github.com/Uni-lux/HelpFloripa-site-/actions/runs/51853558356): a ponte aparece ao abrir, no lugar da tela preta? Do Início para o Diário e o Perfil ficou
+  mais rápido? O Início e as vitrines ficaram bons?
   (0000) As telas do app estão ligadas para todos desde 25/12/2026: ficou bom em outros celulares?
   (000) No celular (APK do #377), a foto da pessoa aparece na notificação? As mensagens chegam mais rápido? Arquivar dentro da conversa ficou certo?
   (00) Chamadas: o dono testou o #375 em 23/12 e "tudo passou". Falta ele testar o PR seguinte (botões na janelinha, arrastar para desligar, Ligar de volta direto).
@@ -4675,8 +4688,7 @@ chat da equipe).
   **2. Sem resultado de teste num celular de verdade** (se ele relatar problema, começar por aqui): ligações (alto-falante, toque, "ativo" depois de desligar, vídeo com o
   celular bloqueado e sem "Não perturbe": causa NÃO reproduzida, só hipóteses corrigidas no #363), galeria e câmera do app, "Compartilhar" de outros apps, gravação de
   áudio e localização com a tela apagada. As telas nativas rodam no Android virtual daqui; a página dentro do app não.
-  **3. Próximo trabalho, quando ele pedir:** a varredura das regras acabou (8 itens); agora é a etapa 2 do roteiro (1º ponto:
-  Solicitações de mensagem, com duas contas). Itens nativos combinados: todos programados. Ideias não combinadas: links do site abrindo no app, digital/rosto, widget, iPhone.
+  **3. Próximo trabalho:** a área 3 (acima); as varreduras das regras e a etapa 2 do roteiro já foram feitas. Itens nativos combinados: todos programados. Ideias não combinadas: links do site abrindo no app, digital/rosto, widget, iPhone.
   **4. Depende dele:** segredos do TURN (`TURN_LIGADO`; sem ele parte das ligações no 4G falha), App Check do app quando estiver na Play (`APP_CHECK_APP`), declarações no
   Play Console (ligação, microfone, câmera, localização e acesso a fotos e vídeos), confirmar os deploys de `entrar` e `emailConta`, DMARC para quarantine.
   **5. Não refazer/não propor:** editor do Flash e formulário de publicar em Java (dois modelos), páginas de acesso numa coluna só no
