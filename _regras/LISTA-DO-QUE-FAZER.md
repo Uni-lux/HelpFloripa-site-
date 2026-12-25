@@ -61,11 +61,12 @@ Legenda: **(você)** = só o dono faz · **(eu)** = o Claude faz · **(juntos)**
 - [x] **(eu)** Aba Chamadas: perdidas antigas contando como novas (22/12/2026).
 
 ## Etapa 2 — Conferir o que está no ar (juntos, com duas contas)
+**Conferida pelo Claude com duas contas no ambiente de teste em 25/12/2026: tudo passou.** Falta só a vida real, no celular.
 Antes da publicação só dava erro ou "falta publicar". Agora dá para conferir de verdade. Mandar o que falhar.
 
 | Sistema | Como conferir |
 |---|---|
-| Solicitações de mensagem **(PRÓXIMO)** | Uma conta nova manda mensagem para você: deve cair em "Solicitações". Testar aceitar e recusar. |
+| Solicitações de mensagem | Uma conta nova manda mensagem para você: deve cair em "Solicitações". Testar aceitar e recusar. |
 | Notas | Criar uma nota no celular e abrir no computador. |
 | Help, pets (RG + achados), roubos e veículos | Help de teste com outra conta do Social. Pet perdido × achado parecido. |
 | Presentes e localização em tempo real | Mandar mimo, vale, produto e localização ao vivo para outra conta. |
@@ -78,7 +79,7 @@ Antes da publicação só dava erro ou "falta publicar". Agora dá para conferir
 ## Etapa 3 — Decisões (você responde, eu aplico)
 - [ ] Confirmar o que eu escolhi: preços do **Pro R$ 39,90** e **Premium R$ 59,90**; descontos **10/15/20%** em
       3/6/12 meses; "retrato" como nome da foto dos dois no Social.
-- [ ] Foto da ponte (`ponte-help.webp`, sem autorização) ainda no Início, no login e na 404: tirar também?
+- [x] Foto da ponte sem autorização: tirada do site inteiro (25/12/2026).
 - [ ] "Social" nos textos do Help, presentes e notificações: trocar por "Meu diário"?
 - [ ] Login com Google/Facebook: continua só e-mail e senha (como no documento)?
 - [ ] Área de atuação: todo o Brasil ou começar por Florianópolis?
@@ -90,8 +91,8 @@ Antes da publicação só dava erro ou "falta publicar". Agora dá para conferir
 ## Etapa 4 — Revisão por área (juntos; uma rodada só, celular 360 px, claro e escuro)
 Para cada área: você manda os prints do que incomoda **de uma vez**, eu corrijo num PR, você confere e marca.
 Ordem sugerida (do que o público vê primeiro para o interno):
-1. [ ] Páginas de acesso e institucionais (login, cadastro, ajuda, termos...)
-2. [ ] Início e as 6 vitrines (Freelances, Delivery, Shopping, Imóveis, Saúde, Automotivo)
+1. [ ] Páginas de acesso e institucionais — revisadas pelo Claude em 25/12/2026 (`t-area1.mjs`); falta você olhar
+2. [ ] **(PRÓXIMA)** Início e as 6 vitrines (Freelances, Delivery, Shopping, Imóveis, Saúde, Automotivo)
 3. [ ] Meus negócios e planos
 4. [ ] Mensagens (conversas, chamadas, notas, figurinhas)
 5. [ ] Perfil e Meu diário (Social)

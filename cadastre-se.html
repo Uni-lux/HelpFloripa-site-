@@ -44,9 +44,9 @@
       document.documentElement.dataset.theme = escuro ? "dark" : "light";
     })();
   </script>
-  <link rel="stylesheet" href="acesso.css?v=15" />
+  <link rel="stylesheet" href="acesso.css?v=16" />
   <script type="module" src="firebase.js"></script>
-  <script type="module" src="cadastro.js?v=22"></script>
+  <script type="module" src="cadastro.js?v=23"></script>
 </head>
 <body>
   <div class="acesso">
@@ -54,10 +54,10 @@
       <a class="marca-hf na-coluna" href="index.html" aria-label="Help Floripa - Início"><span class="mh-ponte" aria-hidden="true"><i class="est"></i><i class="ond"></i></span><span class="mh-txt"><span class="mh-nome">HELP <b>FLORIPA</b></span></span></a>
       <div>
         <h2>Uma conta para <span>tudo</span></h2>
-        <p>Contrate profissionais, peça delivery, compre em lojas locais, encontre imóveis e anuncie o seu trabalho. Tudo grátis.</p>
+        <p>Contrate profissionais, peça delivery, compre em lojas locais, encontre imóveis e anuncie o seu trabalho.</p>
         <ul>
           <li><span class="ic"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.3-3.6 4.2-5.3 7.5-5.3s6.2 1.7 7.5 5.3"/></svg></span>Perfil social com publicações e seguidores</li>
-          <li><span class="ic"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="7" width="17" height="12.5" rx="2"/><path d="M9 7V5.5A1.5 1.5 0 0110.5 4h3A1.5 1.5 0 0115 5.5V7M3.5 12.5h17"/></svg></span>Perfis de negócio: freelances, delivery, loja e imóveis</li>
+          <li><span class="ic"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="7" width="17" height="12.5" rx="2"/><path d="M9 7V5.5A1.5 1.5 0 0110.5 4h3A1.5 1.5 0 0115 5.5V7M3.5 12.5h17"/></svg></span>Perfis de negócio de 6 tipos</li>
           <li><span class="ic"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12.5V4.5h8l9 9-8 8z"/><circle cx="8" cy="9" r="1.5"/></svg></span>Grátis para criar e usar a conta</li>
           <li><span class="ic"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7.5 3v5.5c0 4.5-3.2 8-7.5 9.5-4.3-1.5-7.5-5-7.5-9.5V6z"/><path d="M8.8 12l2.2 2.2 4.2-4.4"/></svg></span>Seus dados protegidos (LGPD)</li>
         </ul>
@@ -67,24 +67,23 @@
     <div class="acesso-lado">
       <header class="acesso-topo">
         <a class="voltar" id="cancelar" href="index.html" aria-label="Voltar"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+        <a class="marca-topo" href="index.html" aria-label="Help Floripa - Início"><span class="mh-ponte" aria-hidden="true"><i class="est"></i><i class="ond"></i></span><span class="mt-nome">HELP <b>FLORIPA</b></span></a><span class="topo-vao" aria-hidden="true"></span>
       </header>
       <main class="acesso-conteudo">
         <div class="cartao-acesso pg-login pg-cadastro">
-          <a class="marca-hf no-cartao" href="index.html" aria-label="Help Floripa - Início"><span class="mh-ponte" aria-hidden="true"><i class="est"></i><i class="ond"></i></span><span class="mh-txt"><span class="mh-nome">HELP <b>FLORIPA</b></span></span></a>
           <h1>Criar sua conta</h1>
-          <p class="sub">Grátis, em 3 passos rápidos.</p>
-          <div class="cad-progresso" aria-hidden="true"><span class="on"></span><span></span><span></span></div>
+                    <div class="cad-progresso" aria-hidden="true"><span class="on"></span><span></span><span></span></div>
           <p class="cad-passo-nome" id="passoNome" aria-live="polite">Passo 1 de 3 · Sobre você</p>
           <form class="form" id="formCadastro" novalidate>
             <fieldset class="cad-passo" data-passo="1">
               <legend class="sr">Sobre você</legend>
-              <div class="campo com-ic"><label for="nome">Nome completo</label><div class="caixa-ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/></svg><input id="nome" autocomplete="name" maxlength="80" placeholder="Nome e sobrenome" required /></div><small class="ajuda">No perfil aparece o nome inteiro; nas publicações, só o nome e o sobrenome.</small></div>
+              <div class="campo com-ic"><label for="nome">Nome completo</label><div class="caixa-ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/></svg><input id="nome" autocomplete="name" maxlength="80" placeholder="Nome e sobrenome" required /></div></div>
               <div class="campo com-ic">
                 <label for="nick">Nome de usuário</label>
                 <div class="caixa-ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.6"/><path d="M15.6 12v1.4a2.6 2.6 0 005.2 0V12a8.8 8.8 0 10-3.6 7.1"/></svg><input id="nick" maxlength="20" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="seunome" required /></div>
-                <span class="ajuda" id="nickStatus">Mínimo de 3 caracteres, sem espaços. Aparece como @usuário.</span>
+                <span class="ajuda" id="nickStatus">Mínimo de 3 caracteres, sem espaços.</span>
               </div>
-              <div class="campo com-ic"><label for="nascimento">Data de nascimento</label><div class="caixa-ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><input type="date" id="nascimento" required /></div><span class="ajuda">É preciso ter 16 anos ou mais. Não aparece no perfil.</span></div>
+              <div class="campo com-ic"><label for="nascimento">Data de nascimento</label><div class="caixa-ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><input type="date" id="nascimento" required /></div><span class="ajuda">16 anos ou mais. Não aparece no perfil.</span></div>
               <div class="campo com-ic">
                 <span class="rotulo" id="rGenero">Gênero <em>(opcional)</em></span>
                 <input type="hidden" id="genero" value="" />
@@ -94,7 +93,7 @@
                   <button type="button" role="radio" data-genero="o" aria-checked="false">Outro</button>
                   <button type="button" role="radio" data-genero="" aria-checked="true">Prefiro não dizer</button>
                 </div>
-                <span class="ajuda">Privado. Só serve para o público das publicações.</span>
+                <span class="ajuda">Privado, só para o público das publicações.</span>
               </div>
             </fieldset>
             <fieldset class="cad-passo" data-passo="2" hidden>
@@ -123,8 +122,7 @@
               <button type="submit" class="botao principal" id="criar" hidden>Criar minha conta</button>
             </div>
           </form>
-          <div class="divisor">Já tem uma conta?</div>
-          <a class="botao contorno" id="linkLogin" href="login.html">Entrar</a>
+          <p class="acesso-ajuda">Já tem uma conta? <a id="linkLogin" href="login.html">Entrar</a></p>
           <footer class="acesso-rodape"><nav class="links-acesso" aria-label="Links"><a href="ajuda.html">Ajuda</a><a href="termos.html">Termos</a><a href="privacidade.html">Privacidade</a></nav><small>© <span data-ano>2026</span> Help Floripa</small></footer>
           <div class="modal" id="modalSair" hidden role="dialog" aria-modal="true" aria-labelledby="tSair">
             <div class="caixa">

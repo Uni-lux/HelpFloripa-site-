@@ -25,7 +25,6 @@ svg.i.s { width: 16px; height: 16px; }
 .acesso-marca {
   position: relative; isolation: isolate; overflow: hidden; color: #fff; padding: 40px clamp(28px, 4vw, 56px);
   display: flex; flex-direction: column; justify-content: space-between; gap: 30px;
-  background: #06121a url("ponte-help.webp") center / cover no-repeat;
 }
 .acesso-marca::before { content: ""; position: absolute; inset: 0; z-index: -1; background: radial-gradient(120% 80% at 0% 100%, rgba(0, 173, 238, .55), transparent 60%), linear-gradient(180deg, rgba(3, 8, 12, .45), rgba(3, 8, 12, .88)); }
 .acesso-marca .logo { color: #fff; text-decoration: none; line-height: 1; }
@@ -264,7 +263,7 @@ html { -webkit-tap-highlight-color: transparent; }
   display: grid; justify-items: center; gap: 6px; padding-bottom: env(safe-area-inset-bottom); }
 .links-acesso { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0; }
 .links-acesso a { color: var(--muted); font-weight: 600; font-size: 12.5px; padding: 8px 4px; }
-.links-acesso a + a::before { content: "·"; margin-right: 8px; color: color-mix(in srgb, var(--muted) 60%, transparent); font-weight: 400; }
+.links-acesso { column-gap: 12px; }
 .links-acesso a:hover { color: var(--text); text-decoration: none; }
 .acesso-rodape small { font-size: 11.5px; color: color-mix(in srgb, var(--muted) 80%, transparent); }
 /* Tema claro: fundo branco de verdade (no escuro já é preto puro) e campos num cinza bem claro. */
@@ -437,3 +436,55 @@ html { -webkit-tap-highlight-color: transparent; }
 .titulo-ic .acao-roda { flex: none; width: 30px; height: 30px; margin: 0 !important; }
 .titulo-ic + .sub { margin-top: 4px; }
 @media (max-width: 380px) { .titulo-ic { gap: 10px; } .titulo-ic .acesso-icone, .titulo-ic .acao-icone { width: 42px; height: 42px; border-radius: 13px; } }
+
+/* =====================================================
+   Estilo do app (25/12/2026, pedido do dono): barra do alto com voltar e a marca pequena, título numa linha só,
+   campos e botões mais baixos, sem brilho em volta e o segundo caminho como link, não como botão.
+   ===================================================== */
+.marca-topo { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; color: var(--text); text-decoration: none !important; }
+.marca-topo .mh-ponte { position: relative; display: block; width: 42px; height: 22px; }
+.marca-topo .mh-ponte i { position: absolute; inset: 0; }
+.marca-topo .est { background: currentColor; -webkit-mask: url("logo-ponte-estrutura.webp?v=3") center / contain no-repeat; mask: url("logo-ponte-estrutura.webp?v=3") center / contain no-repeat; }
+.marca-topo .ond { background: linear-gradient(90deg, #00adee, #0087c2); -webkit-mask: url("logo-ponte-ondas.webp?v=3") center / contain no-repeat; mask: url("logo-ponte-ondas.webp?v=3") center / contain no-repeat; }
+.mt-nome { font-family: "HF Marca", var(--font); font-weight: 700; font-size: 14.5px; letter-spacing: 1.8px; white-space: nowrap; }
+.mt-nome b { color: var(--accent); font-weight: 700; }
+.acesso-topo:has(.marca-topo) .voltar { background: none; }
+@media (min-width: 901px) { .acesso:not(.uma-tela) .marca-topo, .acesso:not(.uma-tela) .topo-vao { display: none; } }
+.cartao-acesso h1 { text-wrap: balance; }
+.pg-login h1 { font-size: 23px; letter-spacing: -.4px; }
+.pg-login .sub { font-size: 14.5px; text-wrap: balance; }
+.form, .cad-passo, .cad-local, .pg-acao .form { gap: 12px; }
+.campo { gap: 5px; }
+.caixa-ic input, .cad-local input, .cad-local select { height: 48px; border-radius: 13px; }
+.caixa-ic input { padding-left: 44px !important; }
+.caixa-ic > svg.i { left: 14px; width: 18px; height: 18px; }
+.botao.principal, .botao.contorno { height: 48px; border-radius: 13px; font-size: 15.5px; box-shadow: none; }
+.cad-pilulas button { min-height: 44px; border-radius: 12px; }
+.acesso-ajuda { margin-top: 16px; }
+.acesso-ajuda.junto { margin-top: 4px; }
+.acesso-ajuda a { display: inline-block; padding: 6px 4px; margin: 0; }
+.acesso-icone { width: 52px; height: 52px; border-radius: 16px; margin-bottom: 10px; }
+.acesso-icone svg { width: 25px; height: 25px; }
+.pg-acao .acao-icone { width: 52px; height: 52px; border-radius: 16px; margin-bottom: 10px; }
+.pg-acao .acao-icone svg { width: 26px; height: 26px; }
+.passos-acesso { gap: 9px; padding: 12px; }
+.acesso-rodape { margin-top: 24px; padding-top: 12px; gap: 2px; }
+@media (max-width: 900px) {
+  .acesso-topo:has(.marca-topo) { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; position: sticky; top: 0; z-index: 5; min-height: 52px; padding: env(safe-area-inset-top) 6px 0;
+    background: var(--bg); border-bottom: 1px solid color-mix(in srgb, var(--text) 9%, transparent); }
+  .acesso-lado:has(.marca-topo)::before { display: none; }
+  .acesso-conteudo { padding: 0 18px 24px; }
+  .pg-login { padding-top: 22px; }
+  .marca-hf.no-cartao { margin-bottom: 20px; gap: 8px; }
+  .marca-hf.no-cartao .mh-ponte { width: 138px; height: 72px; }
+  .marca-hf .mh-nome { font-size: 21px; }
+  .pg-login:has(#formLogin) { padding-top: 30px; }
+  .pg-login .sub { margin-bottom: 18px; }
+  .pg-login .divisor { margin: 18px 0 11px; }
+  .cad-progresso { margin-top: 12px; }
+  .cad-passo-nome { margin-bottom: 14px; }
+}
+
+/* Sem palavra sozinha na última linha. */
+p, li, small { text-wrap: pretty; }
+h1, h2, h3 { text-wrap: balance; }

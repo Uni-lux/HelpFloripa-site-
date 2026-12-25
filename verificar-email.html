@@ -32,7 +32,7 @@
       document.documentElement.dataset.theme = escuro ? "dark" : "light";
     })();
   </script>
-  <link rel="stylesheet" href="acesso.css?v=15" />
+  <link rel="stylesheet" href="acesso.css?v=16" />
   <script type="module" src="firebase.js"></script>
   <script type="module" src="auth-guard.js"></script>
   <script type="module" src="verificar.js?v=19"></script>
@@ -56,11 +56,11 @@
     <div class="acesso-lado">
       <header class="acesso-topo">
         <a class="voltar" href="index.html" aria-label="Voltar"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+        <a class="marca-topo" href="index.html" aria-label="Help Floripa - Início"><span class="mh-ponte" aria-hidden="true"><i class="est"></i><i class="ond"></i></span><span class="mt-nome">HELP <b>FLORIPA</b></span></a><span class="topo-vao" aria-hidden="true"></span>
       </header>
       <main class="acesso-conteudo">
         <div class="cartao-acesso pg-login pg-verif">
-          <a class="marca-hf no-cartao" href="index.html" aria-label="Help Floripa - Início"><span class="mh-ponte" aria-hidden="true"><i class="est"></i><i class="ond"></i></span><span class="mh-txt"><span class="mh-nome">HELP <b>FLORIPA</b></span></span></a>
-          <div class="titulo-ic"><span class="acesso-icone ok envelope" id="iconeVerif" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M4 7l8 6 8-6"/></svg></span><h1 id="titulo" tabindex="-1">Confirme seu e-mail</h1></div>
+          <span class="acesso-icone ok envelope" id="iconeVerif" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M4 7l8 6 8-6"/></svg></span><h1 id="titulo" tabindex="-1">Confirme seu e-mail</h1>
           <div id="modoEspera">
             <p class="sub">Enviamos um link de confirmação para</p>
             <p class="email-chip" id="emailUsuario">...</p>

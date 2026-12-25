@@ -745,10 +745,9 @@ a.cm-ver { text-decoration: none; }
   background-size: 22px 22px;
 }
 :root[data-fundo="liso"] .chat::before { background-image: none; }
-:root { --papel: url("ponte-help.webp"); }
-:root[data-fundo="ponte"] .chat { background: url("ponte-help.webp") center / cover no-repeat, var(--chat-bg); }
+:root { --papel: none; }
 :root[data-fundo="foto"] .chat { background: var(--papel) center / cover no-repeat, var(--chat-bg); }
-:root[data-fundo="ponte"] .chat::before, :root[data-fundo="foto"] .chat::before { background: var(--veu-cor); opacity: var(--veu, .55); }
+:root[data-fundo="foto"] .chat::before { background: var(--veu-cor); opacity: var(--veu, .55); }
 .fundo-op.foto { display: grid; place-items: center; color: #fff; background: #37464f center / cover no-repeat; }
 .fundo-op.foto svg { margin-bottom: 12px; }
 .cfg-veu { display: flex; align-items: center; gap: 12px; padding: 4px 0 10px; }

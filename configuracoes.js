@@ -16,7 +16,7 @@ import { MOTIVOS_DESATIVAR, desativarConta, pedirExclusao, reautenticar, provedo
 import { ligarEditarPerfil, abrirEditar } from "./editar-perfil.js?v=9";
 import { camposEndereco, textoCidade } from "./endereco.js?v=1";
 import { salvarPerfil, emailDaConta } from "./funcoes.js?v=9";
-import { senhaForte, primeiroProblema, ligarSenhaForte } from "./senha-forte.js?v=1";
+import { senhaForte, primeiroProblema, ligarSenhaForte } from "./senha-forte.js?v=2";
 import { montarArmazenamento, resumoLinha, CSS_ARMAZENAMENTO } from "./dados-aparelho.js?v=6";
 import { lerModoDuo, montarModoDuo, valorDuo, salvarModoDuo } from "./duo-modo.js?v=13";
 

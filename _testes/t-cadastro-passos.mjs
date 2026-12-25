@@ -23,7 +23,7 @@ await p.addInitScript(() => { try { localStorage.setItem("hf-chat-config", JSON.
 await p.goto(BASE + "cadastre-se.html"); await p.waitForSelector("#cadLocal select", { state: "attached" }); await p.waitForTimeout(600);
 
 console.log("Passo 1 · Sobre você");
-ok(await visivel(p, ".marca-hf.no-cartao") && (await p.textContent("h1")).trim() === "Criar sua conta", "logo da ponte e título");
+ok(await visivel(p, ".marca-topo") && (await p.textContent("h1")).trim() === "Criar sua conta", "logo da ponte e título");
 ok(await p.locator(".cad-progresso span.on").count() === 1 && /Passo 1 de 3/.test(await p.textContent("#passoNome")), "progresso: passo 1 de 3");
 ok(await passoAtual(p) === 1 && !(await visivel(p, "#email")) && !(await visivel(p, "#senha")), "só os campos do passo 1 à mostra");
 ok(!(await visivel(p, "select#genero")) && await p.locator("[data-genero]").count() === 4, "gênero em botões (sem a lista do celular)");
