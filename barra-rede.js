@@ -108,6 +108,7 @@ export function ligarTopoQueSome() {
     anim = requestAnimationFrame(passo);
   };
   addEventListener("scroll", () => {
+    if (raiz.classList.contains("app-cobre")) { ultimo = Math.max(0, scrollY); return; } // quem rola é a tela do app (tela-nativa.js)
     H = pecas().t?.offsetHeight || 0;
     const y = Math.max(0, scrollY), d = y - ultimo;
     ultimo = y;

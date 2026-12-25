@@ -4624,11 +4624,16 @@ chat da equipe).
   "Travando" ao entrar: a página mandava a conversa vazia no meio (`carregando()`) e desenhava até 600 mensagens; agora mostra 80 (`naTela`, `desdeMs`, `maisDoAparelho`) e as outras entram ao rolar, sem ir ao servidor (`maisNoServidor` ≠
   `temMaisMsgs`). No app: últimas conversas prontas na memória (`COPIAS`), arquivo fora da linha da tela, lista só refeita se algo mudou, papel de parede em um desenho repetido. Mensagem enviada antes de a página abrir a conversa espera (`esperando`) em vez de
   se perder. Testes `t-abrir-conversa.mjs`, `ConversaNoAparelhoTest#entrarNaConversa`.
-  **Próxima:** 4) aba Perfil e Configurações nativas.
-- **ONDE PARAMOS (24/12/2026, leia primeiro; substitui as notas de fim de chat de 19, 20 e 22/12):** PRs até o dos acertos do Mensagens (24/12) mesclados. Falta ele publicar `functions:ligacao,functions:conferirMensagem`
-  (textos das notificações); o resto dos deploys até o #377 está no ar.
+  **Etapa 4 (25/12/2026): seu PERFIL e as CONFIGURAÇÕES da conta no app, sem segundo modelo.** A página continua montando tudo; `retrato.js` (saiu do conversa-nativa.js; `retratar(el, {rico: true})`) vira cada bloco dela numa lista
+  de desenho e o app desenha com rolagem, puxar, segurar, deslizar e menus dele (`TelaRetrato`, `TelasPlugin`, peça comum `MsgCartao`). **O que mudar na página muda no app sem APK novo.** Página nova no app = `ligarTelaNativa({nome, topo, blocos, pronta})`
+  (tela-nativa.js) + o nome em `TELAS` (telas-nativas.js) + `window.__hfTelaPronta = true` no fim da carga; elemento que se segura: `el._hfSegurar = fn`; botão que abre a galeria: `_hfGesto`/`gesto: true` (o app dá um toque sem efeito na página, senão o
+  navegador não abre). `abrirOpcoes`, `confirmarHF` e `toast` já vão para o app; folhas e formulários abrem na página, com a tela do app saindo da frente. Só `::before/::after` com `position: absolute` são desenhados; sombra com borrão não é. O Perfil abre pela última cópia
+  guardada no celular (apagada ao sair da conta). Mesma chave de teste do Mensagens, agora "Telas do app (em teste)"; `PERFIL_NATIVO = false` desliga. Continuam na página: perfil de OUTRA pessoa, Editar perfil, listas e as Configurações do Mensagens. Testes: `t-perfil-nativo.mjs [360] [claro]`,
+  `t-perfil-copia.mjs` e, no Android virtual, `PerfilNoAparelhoTest` (com os modelos de `360`). Não testado num celular.
+- **ONDE PARAMOS (24/12/2026, leia primeiro; substitui as notas de fim de chat de 19, 20 e 22/12):** As 4 etapas das telas nativas estão prontas.
+  Nada para publicar: `ligacao` e `conferirMensagem` publicadas por ele em 25/12.
   **1. Perguntar logo de cara:**
-  (0000) Ele testou o app 82 e gostou ("ficou perfeito"); os acertos dos 23 prints (app 83) e a entrada sem travar (PR #383) ficaram bons? Pode ligar para todos (`MSGS_NATIVA = true`)?
+  (0000) A entrada sem travar no Mensagens (PR #383) e o Perfil/Configurações do app (PR seguinte) ficaram bons? Pode ligar para todos (`MSGS_NATIVA = true`; liga os dois)?
   (000) No celular (APK do #377), a foto da pessoa aparece na notificação? As mensagens chegam mais rápido? Arquivar dentro da conversa ficou certo?
   (00) Chamadas: o dono testou o #375 em 23/12 e "tudo passou". Falta ele testar o PR seguinte (botões na janelinha, arrastar para desligar, Ligar de volta direto).
   (0) PR #373 (câmera). No celular: foto e vídeo com filtro, vídeo com som, e a câmera de frente ficaram bons?

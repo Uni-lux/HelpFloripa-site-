@@ -67,6 +67,7 @@ function css() {
 // soOk: um botão só (aviso no lugar do alert() do navegador; use avisoHF).
 // troca: { de, para, rotDe?, rotPara? } mostra o que sai e o que entra (riscado → destacado) e empilha os botões.
 export function confirmarHF({ titulo, texto = "", ok = "Confirmar", cancelar = "Cancelar", icone = "sair", aoConfirmar = null, textoAguarde = "Aguarde...", cor = "perigo", soOk = false, semVoltar = false, troca = null } = {}) {
+  if (!aoConfirmar && !troca && window.__hfTelaApp?.cobre()) return window.__hfTelaApp.perguntar({ titulo, texto, ok, cancelar, cor, soOk });
   css();
   return new Promise((resolver) => {
     const anterior = document.activeElement;

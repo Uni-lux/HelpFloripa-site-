@@ -9,10 +9,11 @@
 //   link para outra aba troca de aba. Login e saída mexem na página inteira.
 // API para os quadros: window.__hfShell (quadro-rede.js e deslizar-flash.js usam).
 // =====================================================
-import { guardarSaida } from "./confirmar.js?v=21";
+import { guardarSaida } from "./confirmar.js?v=22";
 import { criarMini } from "./chamada-mini.js?v=4";
 import { ligarSemInternet } from "./sem-internet.js?v=9";
 import { ligarMsgsNativa } from "./msgs-nativa.js?v=4";
+import { ligarTelasNativas } from "./telas-nativas.js?v=1";
 import "./app-barras.js?v=1"; // app do Android: barras do celular no tema do site (14/12/2026)
 // App do Android (Play Store): tocar numa notificação abre a página dela. A casca é a janela de cima, então ouve aqui.
 ligarSemInternet(); // a rede (casca de cima) mostra "Sem internet" e "Nova versão" (16/12/2026)
@@ -106,6 +107,7 @@ function carregou(id) {
     w.addEventListener("keydown", () => dispatchEvent(new Event("keydown")), { capture: true });
   } catch {}
   visivel(id, QUADRO_DE[atual] === id);
+  if (id === "perfil") telas?.conferir();
   if (id === "mensagens") { msgs?.preparar(); msgs?.conferir(); setTimeout(() => msgs?.preparar(), 2500); }
   // As outras abas só começam a carregar depois que a 1ª mostrou conteúdo (o Diário avisa por conteudoPronto) ou 10 s:
   // antes elas baixavam junto e a internet do celular era dividida entre as 4.
@@ -150,7 +152,7 @@ function ir(k, { historico = true } = {}) {
   }
   visivel(id, true);
   atual = k;
-  msgs?.conferir(); // antes do resto: a tela do app entra junto com a troca
+  msgs?.conferir(); telas?.conferir(); // antes do resto: a tela do app entra junto com a troca
   try { if (f.dataset.carregou) document.title = f.contentWindow.document.title || "Help Floripa"; } catch {}
   if (historico) marcarHistorico(k);
 }
@@ -167,7 +169,7 @@ function porCima(w, sim) {
   if (n) cimas.set(id, n); else cimas.delete(id);
   quadros[id].classList.toggle("por-cima", n > 0);
   visivel(id, n > 0 || QUADRO_DE[atual] === id);
-  msgs?.conferir();
+  msgs?.conferir(); telas?.conferir();
 }
 
 // ---------- flash aberto de dentro do Mensagens (como o Instagram) ----------
@@ -329,6 +331,7 @@ function pintarDeslize(a, p) {
   de.style.transform = `translate3d(${s * p * w}px,0,0)`;
   para.style.transform = `translate3d(${-s * (1 - p) * w}px,0,0)`;
   if (de === quadros.mensagens) msgs?.lado(s * p); else if (para === quadros.mensagens) msgs?.lado(-s * (1 - p));
+  if (de === quadros.perfil) telas?.lado(s * p); else if (para === quadros.perfil) telas?.lado(-s * (1 - p));
 }
 function comecar(k, lado) {
   const alvo = vizinho(k, lado);
@@ -381,7 +384,7 @@ function terminar(vai, v = 0) {
     for (const b of [bDe, bPara, a.tDe, a.tPara]) if (b) b.style.visibility = "";
     copia?.remove();
     for (const t of a.topos) t?.remove();
-    msgs?.lado(null);
+    msgs?.lado(null); telas?.lado(null);
   };
   requestAnimationFrame(passo);
 }
@@ -396,13 +399,23 @@ const msgs = ligarMsgsNativa({
   comecar: (lado) => (atual === "mensagens" ? comecar("mensagens", lado) : false),
   mover, terminar, ir: (k) => ir(k),
 });
+// Perfil no app: mesmo jeito, com o desenho vindo da própria página (telas-nativas.js).
+const telas = ligarTelasNativas({
+  quadro: () => quadros.perfil,
+  naAba: () => atual === "perfil",
+  livre: () => !cimas.size && !document.querySelector(".hfm, .hf-flash-espera"),
+  escuro: () => escuroAgora(),
+  comecar: (lado) => (atual === "perfil" ? comecar("perfil", lado) : false),
+  mover, terminar,
+});
+S.telaApp = telas.app;
 S.msgApp = msgs.app;
 S.msgMudou = () => msgs.mudou();
 S.msgFiltrar = (f) => msgs.filtrar(f);
 S.msgTopo = () => msgs.topo();
 S.msgConferir = () => { msgs.preparar(); msgs.conferir(); };
 
-conteudo.then(() => setTimeout(() => msgs.preparar(), 900)); // a tela do Mensagens fica pronta antes do 1º toque na aba
+conteudo.then(() => setTimeout(() => { msgs.preparar(); telas.preparar(); }, 900)); // a tela do Mensagens fica pronta antes do 1º toque na aba
 
 // No app: deixa o Firebase do celular pronto um pouco depois de a rede abrir (as ligações nativas usam).
 if (window.Capacitor?.isNativePlatform?.()) conteudo.then(() => setTimeout(() => {
