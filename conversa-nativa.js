@@ -201,6 +201,8 @@ export function ligarConversaNativa(c) {
   function montar() {
     const a = c.ativa(); if (!a || !ligada()) return;
     if (conv !== a.id) { conv = a.id; zerar(); doApp = ""; }
+    // As mensagens ainda não chegaram: o app está com a cópia dele. Mandar a conversa vazia trocava a tela e trocava de novo (25/12/2026).
+    if (c.carregando()) { mudou(300); return; }
     const L = $("msgs").clientWidth; if (L !== larg) { larg = L; cartoes.clear(); enviados.clear(); }
     const linhas = new Map([...$("msgs").querySelectorAll(":scope > .linha-msg")].map((e) => [e.dataset.id, e]));
     const o = { id: conv }, itens = [], ids = []; let dAnt = ""; marcas = c.marcas();

@@ -4619,11 +4619,16 @@ chat da equipe).
   d'água: a conversa protegida inteira sai preta no print (`TelaSeguraPlugin.pedir`); a marca fica só no navegador. (11) Foto da notificação redonda em todos (ícone do atalho não "adaptável"). (12) Mensagem na ligação e toque na notificação vão direto à conversa, sem recarregar
   (`MensagensPlugin.abrirDireto`). (13) A tela da ligação aparece antes de o motor começar (`abrirTela(depois)`). **Número no ícone:** o app já manda; depende do launcher do celular (nos Tecno/Infinix não há jeito documentado). Recusa esporádica de gravação no emulador sob carga é do emulador
   (`t-limite-expressoes.mjs` prova a folga). Testes `t-envio-chat.mjs` (album | doc | leitura | ligacao | gps), `ConversaNoAparelhoTest`.
+  **Uma tela só e entrada sem travar (25/12/2026, relato dele no app 83, PR #383; só site + APK novo):** "carrega um e depois o outro por cima": a lista do app esperava a página do Mensagens carregar. Agora entra com a conta da
+  última vez (`hf-msgs-uid`; o app recusa se for outra), o que a pessoa toca antes fica em `pendente` e a página não se desenha enquanto o app está por cima (`html.app-cobre`, por opacidade: com visibility o retrato dos cartões sai vazio).
+  "Travando" ao entrar: a página mandava a conversa vazia no meio (`carregando()`) e desenhava até 600 mensagens; agora mostra 80 (`naTela`, `desdeMs`, `maisDoAparelho`) e as outras entram ao rolar, sem ir ao servidor (`maisNoServidor` ≠
+  `temMaisMsgs`). No app: últimas conversas prontas na memória (`COPIAS`), arquivo fora da linha da tela, lista só refeita se algo mudou, papel de parede em um desenho repetido. Mensagem enviada antes de a página abrir a conversa espera (`esperando`) em vez de
+  se perder. Testes `t-abrir-conversa.mjs`, `ConversaNoAparelhoTest#entrarNaConversa`.
   **Próxima:** 4) aba Perfil e Configurações nativas.
 - **ONDE PARAMOS (24/12/2026, leia primeiro; substitui as notas de fim de chat de 19, 20 e 22/12):** PRs até o dos acertos do Mensagens (24/12) mesclados. Falta ele publicar `functions:ligacao,functions:conferirMensagem`
   (textos das notificações); o resto dos deploys até o #377 está no ar.
   **1. Perguntar logo de cara:**
-  (0000) Ele testou o app 82 e gostou ("ficou perfeito"); os acertos dos 23 prints ficaram bons no app novo? Pode ligar para todos (`MSGS_NATIVA = true`)?
+  (0000) Ele testou o app 82 e gostou ("ficou perfeito"); os acertos dos 23 prints (app 83) e a entrada sem travar (PR #383) ficaram bons? Pode ligar para todos (`MSGS_NATIVA = true`)?
   (000) No celular (APK do #377), a foto da pessoa aparece na notificação? As mensagens chegam mais rápido? Arquivar dentro da conversa ficou certo?
   (00) Chamadas: o dono testou o #375 em 23/12 e "tudo passou". Falta ele testar o PR seguinte (botões na janelinha, arrastar para desligar, Ligar de volta direto).
   (0) PR #373 (câmera). No celular: foto e vídeo com filtro, vídeo com som, e a câmera de frente ficaram bons?

@@ -43,7 +43,7 @@ public class MensagensPlugin extends Plugin implements MsgLista.Acoes {
         ui(() -> {
             try {
                 if (tela != null && (escuro != e || !dados.uid.equals(uid))) desmontar(!dados.uid.equals(uid));
-                if (dados == null) dados = new MsgDados(getContext(), uid, () -> { if (tela != null && tela.getVisibility() == View.VISIBLE) tela.pintar(); });
+                if (dados == null) dados = new MsgDados(getContext(), uid, () -> { if (tela != null && tela.getVisibility() == View.VISIBLE) { tela.pintar(); if (!naConversa) adiantar(); } });
                 if (p != null) dados.deixar(p);
                 if (tela == null) {
                     escuro = e;
@@ -83,9 +83,15 @@ public class MensagensPlugin extends Plugin implements MsgLista.Acoes {
         conversa.abrir(id, p == null || p.nome.isEmpty() ? "" : MsgTextos.nomeCurto(p.nome), p == null ? "" : p.foto, p != null && p.verificado);
         boolean ja = naConversa && conversa.getVisibility() == View.VISIBLE; naConversa = true; if (daLista) pelaLista = true;
         conversa.animate().cancel(); conversa.setAlpha(1); conversa.setVisibility(View.VISIBLE); conversa.apareceu();
-        if (!ja && daLista) { conversa.setTranslationX(conversa.getWidth() * .28f); conversa.setAlpha(.2f); conversa.animate().translationX(0).alpha(1).setDuration(170); } else conversa.setTranslationX(0);
+        if (!ja && daLista) {
+            // O deslize começa depois do 1º quadro desenhado: junto com a montagem das mensagens, ele saía aos pulos.
+            conversa.setTranslationX(tela.getWidth() * .28f); conversa.setAlpha(0);
+            conversa.postOnAnimation(() -> conversa.postOnAnimation(() -> { if (!naConversa) return; conversa.animate().translationX(0).alpha(1).setDuration(170).withLayer().withEndAction(this::soConversa); }));
+        } else { conversa.setTranslationX(0); soConversa(); }
         dados.lendo(id, (c0, em) -> pagina(o("acao", "naConversa", "c", o("acao", "viu", "conv", c0, "em", em))));
     }
+    /** A lista não se redesenha à toa atrás da conversa. */
+    private void soConversa() { if (naConversa && tela != null && conversa.getVisibility() == View.VISIBLE) tela.setVisibility(View.INVISIBLE); }
     private void fecharConversa() { if (conversa == null) return; if (dados != null) dados.lendo("", null); conversa.sumiu(); conversa.setVisibility(View.GONE); conversa.setTranslationX(0); fecharJanelas(); }
     private void fecharJanelas() { if (menu != null) menu.fechar(); if (pergunta != null) pergunta.fechar(); menu = pergunta = null; }
     /** O que a página mandou para a conversa, menus e avisos. */
@@ -124,7 +130,7 @@ public class MensagensPlugin extends Plugin implements MsgLista.Acoes {
     private boolean voltarDaConversa() {
         if (!naConversa || !pelaLista) return false; String c = conversa.conversa(); naConversa = pelaLista = false; dados.lendo("", null);
         pagina(o("acao", "naConversa", "lista", true, "c", o("acao", "voltar", "conv", c)));
-        aparecer(); conversa.sumiu(); fecharJanelas(); conversa.animate().translationX(conversa.getWidth() * .3f).alpha(0).setDuration(140).withEndAction(() -> { if (!naConversa) { conversa.setVisibility(View.GONE); conversa.setTranslationX(0); conversa.setAlpha(1); } }); return true;
+        aparecer(); conversa.sumiu(); fecharJanelas(); conversa.animate().translationX(conversa.getWidth() * .3f).alpha(0).setDuration(140).withLayer().withEndAction(() -> { if (!naConversa) { conversa.setVisibility(View.GONE); conversa.setTranslationX(0); conversa.setAlpha(1); } }); return true;
     }
 
     // ---------- galeria, câmera e arquivos ----------
@@ -160,7 +166,8 @@ public class MensagensPlugin extends Plugin implements MsgLista.Acoes {
         FrameLayout.LayoutParams l = (FrameLayout.LayoutParams) tela.getLayoutParams();
         if (l.bottomMargin != m) { l.bottomMargin = m; tela.setLayoutParams(l); }
     }
-    private void aparecer() { tela.setTranslationX(0); tela.setVisibility(View.VISIBLE); tela.pintar(); }
+    private void aparecer() { tela.setTranslationX(0); tela.setVisibility(View.VISIBLE); tela.pintar(); adiantar(); }
+    private void adiantar() { if (dados == null) return; java.util.List<String> l = new java.util.ArrayList<>(); for (MsgDados.Conv c : dados.conversas) { if (l.size() == 14) break; if (!c.oculta() && !c.arquivada()) l.add(c.id); } MsgConversa.adiantar(getContext(), l); }
     private void sumir() {
         if (!visivel && (tela == null || tela.getVisibility() != View.VISIBLE)) return;
         visivel = false; if (avisos != null) avisos.noAr(false); if (naConversa) { naConversa = false; fecharConversa(); }

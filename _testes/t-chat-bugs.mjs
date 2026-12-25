@@ -98,7 +98,7 @@ if (faz(10)) {
 if (faz(4)) {
   await abrir("Xavier"); await espera(1500);
   const cargas = [];
-  for (let k = 0; k < 2; k++) { const b = p.locator(".msgs-anteriores"); if (!(await b.count())) break; await b.scrollIntoViewIfNeeded(); await b.tap(); await espera(2500); cargas.push(await p.locator(".linha-msg").count()); }
+  for (let k = 0; k < 5; k++) { const b = p.locator(".msgs-anteriores"); if (!(await b.count())) break; await b.scrollIntoViewIfNeeded(); await b.tap(); await espera(2500); cargas.push(await p.locator(".linha-msg").count()); }
   ok(cargas.at(-1) >= 420, `4) carregar anteriores traz tudo (${cargas.join(" → ")})`);
   // conversa guardada com 400 mensagens: tocar em "anteriores" não pode diminuir
   await sair(); await espera(900);
@@ -106,7 +106,7 @@ if (faz(4)) {
   await abrir("Xavier"); await espera(1500);
   const a = await p.locator(".linha-msg").count(); await p.locator(".msgs-anteriores").scrollIntoViewIfNeeded(); await p.locator(".msgs-anteriores").tap(); await espera(3000);
   const b = await p.locator(".linha-msg").count();
-  ok(a >= 400 && b > a, `4) com ${a} guardadas, "carregar anteriores" mostra mais (${b})`);
+  ok(a >= 80 && b > a, `4) com ${a} guardadas, "carregar anteriores" mostra mais (${b})`);
   await sair();
 }
 if (faz(6)) {

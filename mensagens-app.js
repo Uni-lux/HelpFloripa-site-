@@ -14,8 +14,8 @@ import { docRapido, docsRapido } from "./rapido.js?v=1";
 import { ligarDeslizarFlash, camadaAberta } from "./deslizar-flash.js?v=15";
 import { ligarPuxar } from "./puxar-atualizar.js?v=14";
 import { ligarQuadro, casca } from "./quadro-rede.js?v=4";
-import { nativaLigada, podeTestarNativa, ligarNativa } from "./msgs-nativa.js?v=3";
-import { ligarConversaNativa } from "./conversa-nativa.js?v=2";
+import { nativaLigada, podeTestarNativa, ligarNativa } from "./msgs-nativa.js?v=4";
+import { ligarConversaNativa } from "./conversa-nativa.js?v=3";
 import { textoDoFlash, guardarParaAbrir } from "./flash-direto.js?v=1";
 ligarQuadro(); // dentro da rede (rede.html): os itens da barra trocam de aba sem recarregar
 ligarDeslizarFlash(); // deslizar para o lado na lista de conversas troca de aba da barra de baixo
@@ -2222,7 +2222,7 @@ async function abrirConversa(id, { historico = true } = {}) {
   if (!restritos.has(c.outroId) && !conversaArquivada(c)) trocarModo(modoDe(c));
   mensagens = [];
   limparNosConversa();
-  limiteMsgs = MSGS_INICIAIS; temMaisMsgs = false; voltarAoPonto = null; brutas = []; aoCarregarMsgs = null;
+  limiteMsgs = MSGS_INICIAIS; temMaisMsgs = false; voltarAoPonto = null; brutas = []; aoCarregarMsgs = null; desdeMs = null; maisNoServidor = false;
   perfilOutroAtual = {}; // não herda o status da conversa anterior
   protecaoConversa();
   $("faixaAtend").classList.remove("aberta");
@@ -2240,7 +2240,7 @@ async function abrirConversa(id, { historico = true } = {}) {
   window.__hfMedirTela?.(); // confere se o campo de mensagem cabe na tela (app instalado)
   const status = document.createElement("div");
   status.className = "msgs-status";
-  status.textContent = "Carregando mensagens...";
+  status.textContent = "Carregando mensagens..."; status.dataset.carregando = "1"; abriuEm = Date.now();
   $("msgs").replaceChildren(status);
   renderizarLista();
 
@@ -2608,10 +2608,33 @@ function atualizarStatusTopo() {
 const MSGS_INICIAIS = 150;
 let limiteMsgs = MSGS_INICIAIS, temMaisMsgs = false, voltarAoPonto = null;
 let brutas = [];            // tudo o que foi lido da conversa aberta (também o que está oculto para mim)
+// Conversa comprida (o aparelho guarda até 600): na tela só as últimas; as outras entram ao rolar para cima, sem ir ao servidor.
+// Desenhar todas a cada abertura travava a entrada na conversa (25/12/2026). Vale pela hora da 1ª mostrada, para nada sair quando chega uma nova.
+const NA_TELA = 80;
+let desdeMs = null, maisNoServidor = false, abriuEm = 0;
+function naTela(lista) {
+  if (desdeMs === null && lista.length) desdeMs = lista.length > NA_TELA + 40 ? ms(lista[lista.length - NA_TELA].criadoEm) : 0;
+  const r = desdeMs ? lista.filter((m) => m.pendente || m._envio || ms(m.criadoEm) >= desdeMs) : lista;
+  temMaisMsgs = maisNoServidor || r.length < lista.length;
+  return r;
+}
+const visiveis = (lista) => { const apagada = ms(ativa?.dados?.ocultaPara?.[eu.uid]), id = ativa?.id; return lista.filter((m) => (!apagada || ms(m.criadoEm) > apagada || m.pendente) && !ocultaParaMim(id, m.id)); };
+// Mostra mais das que já estão no aparelho. false = não há mais aqui.
+function maisDoAparelho(ate) {
+  const antigas = desdeMs ? visiveis(brutas).filter((m) => !m.pendente && ms(m.criadoEm) < desdeMs) : [];
+  if (!antigas.length) return false;
+  desdeMs = ate !== undefined ? Math.min(desdeMs, ate) : antigas.length > 200 ? ms(antigas[antigas.length - 200].criadoEm) : 0;
+  mensagens = comSaindo(naTela(visiveis(brutas)));
+  renderizarMensagens(0); voltarAoPonto = null;
+  aoCarregarMsgs?.(); aoCarregarMsgs = null;
+  return true;
+}
 let aoCarregarMsgs = null;  // avisa quando a leitura pedida chegou do servidor (irParaMensagem)
 function carregarAnteriores() {
   const caixa = $("msgs");
   voltarAoPonto = caixa.scrollHeight - caixa.scrollTop; // mantém a mesma mensagem na tela
+  if (maisDoAparelho()) return;
+  desdeMs = 0;
   // A cópia do aparelho guarda até 600: pedir só "150 + 200" mostrava MENOS do que já estava na tela.
   limiteMsgs = Math.max(limiteMsgs, brutas.length) + 200;
   pararMensagens?.();
@@ -2621,13 +2644,15 @@ function carregarAnteriores() {
 async function carregarAte(id) {
   const conv = ativa?.id;
   if (!conv || !temMaisMsgs) return false;
+  const aqui = brutas.find((m) => m.id === id);
+  if (aqui && desdeMs) { voltarAoPonto = 0; if (maisDoAparelho(ms(aqui.criadoEm) - 1)) return true; }
   const s = await fb.getDoc(refMsg(id));
   const quando = s.exists() ? s.data().criadoEm : null;
   if (!quando || ocultaParaMim(conv, id) || ms(quando) <= ms(ativa?.dados?.ocultaPara?.[eu.uid])) return false;
   const n = (await fb.getCountFromServer(fb.query(fb.collection(fb.db, "conversas", conv, "mensagens"), fb.where("criadoEm", ">=", quando)))).data().count;
   if (ativa?.id !== conv || n > 3000) return false;
   const chegou = new Promise((r) => { aoCarregarMsgs = r; });
-  voltarAoPonto = 0;
+  voltarAoPonto = 0; desdeMs = 0;
   limiteMsgs = Math.max(limiteMsgs, brutas.length, n) + 20;
   pararMensagens?.();
   ouvirMensagens();
@@ -2646,8 +2671,8 @@ async function ouvirMensagens() {
   const antesDaLeitura = guardada ? guardada.msgs : limiteMsgs === MSGS_INICIAIS ? [] : brutas;
   if (guardada && primeiraRender && !mensagens.length) {
     brutas = guardada.msgs;
-    temMaisMsgs = guardada.temMais;
-    mensagens = comSaindo(filtrar(guardada.msgs, apagadaEm0));
+    maisNoServidor = guardada.temMais;
+    mensagens = comSaindo(naTela(filtrar(guardada.msgs, apagadaEm0)));
     if (mensagens.length) renderizarMensagens(false);
   }
   const soNovas = !!guardada && Date.now() - guardada.cheioEm < CHEIO_MS;
@@ -2669,7 +2694,7 @@ async function ouvirMensagens() {
     // mensagens que já estavam na tela ficam (antes as últimas sumiam até a internet voltar).
     const incompleta = primeiroDoServidor && snap.metadata.fromCache;
     let todas = incompleta ? somar(antesDaLeitura, doServidor) : soNovas ? juntar(guardada.msgs, doServidor, corte) : doServidor;
-    if (!soNovas && !incompleta) temMaisMsgs = snap.size >= limiteMsgs;
+    if (!soNovas && !incompleta) maisNoServidor = snap.size >= limiteMsgs;
     // Leitura completa (últimas N): cada mensagem nova empurrava a mais antiga para fora. A conversa ficava com o mesmo
     // tamanho (sem som nem contagem de novas) e a tela andava enquanto a pessoa lia mais acima. As já carregadas ficam.
     if (!soNovas && !incompleta && !primeiroDoServidor && doServidor.length >= limiteMsgs) {
@@ -2678,7 +2703,7 @@ async function ouvirMensagens() {
     }
     brutas = todas;
     const antes = voltarAoPonto != null ? Infinity : mensagens.length, tinha = new Set(mensagens.map((m) => m.id));
-    mensagens = comSaindo(filtrar(todas, ms(ativa.dados?.ocultaPara?.[eu.uid])));
+    mensagens = comSaindo(naTela(filtrar(todas, ms(ativa.dados?.ocultaPara?.[eu.uid]))));
     limparApagadasVencidas(id);
     // a 1ª resposta do servidor traz o que chegou enquanto a conversa estava fechada: sem som
     const chegouDoOutro = !primeiraRender && !primeiroDoServidor && mensagens.length > antes && mensagens.findLast((m) => !m._envio)?.remetenteId !== eu.uid;
@@ -2688,7 +2713,7 @@ async function ouvirMensagens() {
     if (!incompleta) { aoCarregarMsgs?.(); aoCarregarMsgs = null; }
     if (chegouDoOutro && !escondida() && !restritos.has(ativa.outroId) && !ativa.dados?.silenciadaPara?.[eu.uid] && !emLigacao().emChamada) tocarSom();
     marcarComoLida();
-    if (!snap.metadata.fromCache && limiteMsgs === MSGS_INICIAIS) guardarConversa(dono, id, todas, { cheio: !soNovas, temMais: temMaisMsgs });
+    if (!snap.metadata.fromCache && limiteMsgs === MSGS_INICIAIS) guardarConversa(dono, id, todas, { cheio: !soNovas, temMais: maisNoServidor });
   }, (erro) => {
     console.error("Erro no chat:", erro);
     if (mensagens.length) { toast("Sem conexão: mostrando as mensagens guardadas no aparelho."); return; }
@@ -2843,7 +2868,7 @@ async function reagirMensagem(m, emoji) {
   try {
     await fb.updateDoc(refMsg(m.id), { ["reacoes." + eu.uid]: tirar ? fb.deleteField() : emoji });
     // Mensagem antiga fica fora da escuta: guarda na cópia do aparelho, senão a reação sumia ao reabrir a conversa.
-    if (ativa?.id === conv && limiteMsgs === MSGS_INICIAIS && brutas.length) guardarConversa(eu.uid, conv, brutas, { temMais: temMaisMsgs });
+    if (ativa?.id === conv && limiteMsgs === MSGS_INICIAIS && brutas.length) guardarConversa(eu.uid, conv, brutas, { temMais: maisNoServidor });
   }
   catch (e) {
     atual.reacoes = antes; renderizarMensagens(false);
@@ -2889,7 +2914,7 @@ function renderizarMensagens(chegouDoOutro) {
 
   if (temMaisMsgs) {
     // Refeito a cada carga de mensagens anteriores (o botão volta ao texto normal).
-    const chaveMais = "fixo:mais:" + limiteMsgs;
+    const chaveMais = "fixo:mais:" + limiteMsgs + ":" + desdeMs;
     usar(chaveMais, noFixo(chaveMais, () => {
       const b = document.createElement("button");
       b.type = "button"; b.className = "msgs-anteriores"; b.textContent = "Carregar mensagens anteriores";
@@ -7056,6 +7081,7 @@ addEventListener("storage", (e) => { if (e.key === `hf-notas-${eu?.uid}`) { avis
 // ======================================================
 function avisarNativa() { try { casca()?.msgMudou?.(); } catch {} }
 // A lista está à mostra, sem conversa, painel nem janela por cima? Só aí a do app aparece.
+window.__hfMsgPronta = () => !!eu; // a casca espera isto para passar o que foi tocado no app
 window.__hfMsgLivre = () => !!eu && !ativa && !recebido && !document.querySelector(".painel.aberto") && !minhasNotasAbertas() && !camadaAberta() && $("menuMsg").hidden;
 // Lista, conversa ou nada: o que o app do Android desenha agora ("" = algo desta página está por cima: gaveta, painel, foto).
 window.__hfMsgModo = () => {
@@ -7090,7 +7116,7 @@ window.__hfDaNativa = (o) => {
 };
 // Conversa do app: o que ela precisa daqui (conversa-nativa.js).
 app = ligarConversaNativa({
-  $, casca, eu: () => eu, ativa: () => ativa, mensagens: () => mensagens, meuPerfil: () => meuPerfil, temMais: () => temMaisMsgs, enterEnvia: () => config.enterEnvia,
+  $, casca, eu: () => eu, ativa: () => ativa, mensagens: () => mensagens, meuPerfil: () => meuPerfil, temMais: () => temMaisMsgs, carregando: () => $("msgs").firstElementChild?.dataset.carregando === "1" && !porCriar.has(ativa?.id) && Date.now() - abriuEm < 6000, enterEnvia: () => config.enterEnvia,
   hora: (m) => hora(paraData(m.criadoEm) || new Date()), dia: (m) => rotuloDia(paraData(m.criadoEm) || new Date()), reacoesDe, ehFigurinha, urlSegura, soEmojis, limparTexto, marcas: marcasDeLeitura, grupo: (id) => grupos.cabeca.get(id), noGrupo: (id) => cabecaDe(id) !== id, local: (id) => midiaLocal.get(id), dados: abrirDados, emojis: () => emojisRecentes(eu.uid), catsEmoji: () => EMOJI_CATS.map(([id, nome, ic]) => [nome, ic, listaDa(id).map(comTom).join(" ")]), buscarEmoji: (t) => buscarEmojis(t).slice(0, 120), tons: tonsDe, guardarTom,
   // O app viu mensagem nova nesta conversa; se a página não tem, a conexão dela parou.
   viu: (em) => setTimeout(() => { if (ativa && ms(ativa.dados?.atualizadoEm) < em - 1000) window.__hfReconectar?.(); }, 1500), usouEmoji: (e) => usarEmoji(eu.uid, e),
