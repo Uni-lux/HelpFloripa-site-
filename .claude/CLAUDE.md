@@ -6,7 +6,7 @@ Site estático (HTML/JS puro, sem build) publicado em helpfloripa.com.br pelo Gi
 ## Regras fixas do dono do projeto
 - Falar em **português**. Visual profissional e caprichado.
 - Trabalhar na branch indicada pela sessão, commit + push e **um PR por etapa**. **O Claude faz o merge do próprio PR** (pedido dele em 23 e 25/12/2026,
-  vale para todos os chats): só depois de os testes e a conferência do GitHub passarem, sem perguntar. Continuam só com ELE: publicar regras, publicar
+  vale para todos os chats): só depois de os testes e a conferência do GitHub passarem (PR só de notas não roda teste nenhum: mesclar direto), sem perguntar. Continuam só com ELE: publicar regras, publicar
   funções, abrir o site ao público e PRs que outros chats abriram.
 - **Sempre terminar a resposta com o link do PR** (abrir o PR assim que o trabalho estiver pronto e mandar o link no final).
 - **NUNCA** publicar, compartilhar ou commitar chave de conta de serviço do Firebase.
