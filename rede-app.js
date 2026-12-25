@@ -12,7 +12,7 @@
 import { guardarSaida } from "./confirmar.js?v=21";
 import { criarMini } from "./chamada-mini.js?v=4";
 import { ligarSemInternet } from "./sem-internet.js?v=9";
-import { ligarMsgsNativa } from "./msgs-nativa.js?v=3";
+import { ligarMsgsNativa } from "./msgs-nativa.js?v=4";
 import "./app-barras.js?v=1"; // app do Android: barras do celular no tema do site (14/12/2026)
 // App do Android (Play Store): tocar numa notificação abre a página dela. A casca é a janela de cima, então ouve aqui.
 ligarSemInternet(); // a rede (casca de cima) mostra "Sem internet" e "Nova versão" (16/12/2026)
@@ -150,9 +150,9 @@ function ir(k, { historico = true } = {}) {
   }
   visivel(id, true);
   atual = k;
+  msgs?.conferir(); // antes do resto: a tela do app entra junto com a troca
   try { if (f.dataset.carregou) document.title = f.contentWindow.document.title || "Help Floripa"; } catch {}
   if (historico) marcarHistorico(k);
-  msgs?.conferir();
 }
 
 // ---------- quadro por cima das abas ----------
@@ -401,6 +401,8 @@ S.msgMudou = () => msgs.mudou();
 S.msgFiltrar = (f) => msgs.filtrar(f);
 S.msgTopo = () => msgs.topo();
 S.msgConferir = () => { msgs.preparar(); msgs.conferir(); };
+
+conteudo.then(() => setTimeout(() => msgs.preparar(), 900)); // a tela do Mensagens fica pronta antes do 1º toque na aba
 
 // No app: deixa o Firebase do celular pronto um pouco depois de a rede abrir (as ligações nativas usam).
 if (window.Capacitor?.isNativePlatform?.()) conteudo.then(() => setTimeout(() => {

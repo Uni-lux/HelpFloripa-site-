@@ -2089,3 +2089,8 @@ html:has(> body.com-barra), body.com-barra { overflow-x: clip; }
 .rcd .rcd-t small { display: flex; align-items: center; gap: 4px; }
 .rcd .rcd-t small .rc-seta { position: static; }
 .rcd .rcd-dur { font-weight: 500; color: var(--muted); font-size: 13px; white-space: nowrap; }
+
+/* ---------- com a tela do app do Android por cima (msgs-nativa.js, 25/12/2026) ----------
+   A página continua viva (lê, envia, mede os cartões), mas não desenha: era a "outra tela" que aparecia na troca, e pesava no celular.
+   Opacidade, e não visibility: o retrato dos cartões (conversa-nativa.js) pula o que está com visibility. */
+html.app-cobre .sidebar > *:not(#barraRede), html.app-cobre .chat { opacity: 0 !important; transition: none !important; }

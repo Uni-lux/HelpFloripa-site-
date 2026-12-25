@@ -115,6 +115,29 @@ public class ConversaNoAparelhoTest {
         Thread.sleep(800); foto("novo-3-emojis"); toque("😃", 60); assertEquals("entra no campo", "😃", v.campo.getText().toString()); toque("Apagar", 60); assertEquals("apaga inteiro", 0, v.campo.length());
         boolean[] r = {false}; ins.runOnMainSync(() -> r[0] = v.voltar()); assertTrue("voltar fecha só o painel", r[0] && !v.painel.aberto());
     }
+    /** 25/12/2026: entrar em cada conversa travava, e a tela trocava por cima do que já estava. */
+    @Test public void entrarNaConversa() throws Exception {
+        montar(false); String um = modelo.optString("conv"); long[] ms = new long[1];
+        // outra conversa, que a página ainda não abriu: escreve e envia já
+        ins.runOnMainSync(() -> { v.abrir("outra_conversa", "Carla", "", false); v.campo.setText("Oi, Carla"); }); Thread.sleep(400); toque("Enviar", 60);
+        esperar(() -> tem("Oi, Carla ¦"), "aparece na hora"); assertEquals("o campo ficou livre", "", v.campo.getText().toString()); assertTrue("e espera a página", !pediu("enviar", "t", "Oi, Carla"));
+        // voltou antes de a página abrir: a mensagem não se perde
+        ins.runOnMainSync(() -> { v.sumiu(); long t0 = SystemClock.elapsedRealtime(); v.abrir(um, "Bruno Reparos", "", true); ms[0] = SystemClock.elapsedRealtime() - t0; });
+        esperar(() -> tem("Combinado! Até sexta"), "de volta à 1ª: mostra o que já tinha, sem a página"); assertTrue("sem sobra da outra", !tem("Oi, Carla")); System.out.println("abrir: " + ms[0] + " ms"); android.util.Log.i("HF_TESTE", "abrir: " + ms[0] + " ms");
+        ins.runOnMainSync(() -> v.abrir("outra_conversa", "Carla", "", false)); Thread.sleep(500); assertEquals("volta para o campo", "Oi, Carla", v.campo.getText().toString());
+        toque("Enviar", 60); assertTrue("ainda esperando", !pediu("enviar", "t", "Oi, Carla"));
+        String topo = "{\"nome\":\"Carla\",\"liga\":1,\"rod\":{\"campo\":1},\"fonte\":15,\"st\":\"%s\"}";
+        ins.runOnMainSync(() -> { try { v.receber(new JSONObject("{\"id\":\"outra_conversa\",\"topo\":" + String.format(topo, "") + ",\"ordem\":[\"c1\"],\"itens\":[{\"id\":\"c1\",\"eu\":0,\"p\":1,\"dia\":\"Hoje\",\"h\":\"09:00\",\"k\":\"texto\",\"t\":\"Bom dia\"}]}")); } catch (Exception e) { throw new RuntimeException(e); } });
+        assertTrue("a página abriu: a mensagem sai", pediu("enviar", "t", "Oi, Carla"));
+        // só o topo mudou (visto, digitando): as linhas não são refeitas
+        esperar(() -> tem("Bom dia"), "mensagens"); Thread.sleep(600); int[] refez = {0}; androidx.recyclerview.widget.RecyclerView[] r = {null}; ins.runOnMainSync(() -> { r[0] = lista(v); r[0].getAdapter().registerAdapterDataObserver(new androidx.recyclerview.widget.RecyclerView.AdapterDataObserver() { @Override public void onChanged() { refez[0]++; } @Override public void onItemRangeChanged(int a, int b) { refez[0]++; } @Override public void onItemRangeInserted(int a, int b) { refez[0]++; } @Override public void onItemRangeRemoved(int a, int b) { refez[0]++; } }); });
+        ins.runOnMainSync(() -> { try { v.receber(new JSONObject("{\"id\":\"outra_conversa\",\"topo\":" + String.format(topo, "online") + "}")); v.receber(new JSONObject("{\"id\":\"outra_conversa\",\"itens\":[{\"id\":\"c1\",\"eu\":0,\"p\":1,\"dia\":\"Hoje\",\"h\":\"09:00\",\"k\":\"texto\",\"t\":\"Bom dia\"}]}")); } catch (Exception e) { throw new RuntimeException(e); } });
+        assertTrue(tem("online")); assertEquals("nada foi refeito", 0, refez[0]); foto("entrar-outra");
+        // saiu e voltou na mesma: a página confirma de novo antes de enviar
+        ins.runOnMainSync(() -> { pediu.clear(); v.sumiu(); v.abrir("outra_conversa", "Carla", "", false); v.apareceu(); }); assertTrue("pede a conversa à página", pediu("tudo", null, null));
+    }
+    private static androidx.recyclerview.widget.RecyclerView lista(View x) { if (x instanceof androidx.recyclerview.widget.RecyclerView) return (androidx.recyclerview.widget.RecyclerView) x; if (x instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) x).getChildCount(); i++) { androidx.recyclerview.widget.RecyclerView r = lista(((ViewGroup) x).getChildAt(i)); if (r != null) return r; } return null; }
+
     @Test public void envioNaNotificacao() throws Exception {
         android.app.NotificationManager nm = c.getSystemService(android.app.NotificationManager.class); java.util.function.Supplier<String> ns = () -> { StringBuilder b = new StringBuilder(); for (android.service.notification.StatusBarNotification n : nm.getActiveNotifications()) if ("hf_envio".equals(n.getNotification().getChannelId())) b.append(n.getNotification().extras.getString("android.title")).append(' ').append(n.getNotification().extras.getString("android.text")).append(" | "); return b.toString(); };
         java.util.function.BiConsumer<String, Integer> m = (e, p) -> ins.runOnMainSync(() -> EnvioServico.mudou(c, "t1", e, "erro".equals(e) ? "Não foi enviado para Ana" : "Enviando 3 fotos para Ana", "2 de 3", "", p));

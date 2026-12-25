@@ -49,7 +49,7 @@ import org.json.JSONObject;
  */
 final class MsgConversa extends FrameLayout implements MsgLinha.Acoes {
     interface Saida { boolean ligar(String conv, boolean video); void seguro(boolean sim); void pagina(JSONObject o); void voltar(); void aviso(String t); void abrir(String url); void baixar(String url); }
-    private static final class Item { String id, tipo, txt; JSONObject o; Item(String id, String tipo, JSONObject o) { this.id = id; this.tipo = tipo; this.o = o; txt = o == null ? "" : o.toString(); } }
+    private static final class Item { String id, tipo, txt; JSONObject o; Item(String id, String tipo, JSONObject o) { this.id = id; this.tipo = tipo; this.o = o; } String txt() { if (txt == null) txt = o == null ? "" : o.toString(); return txt; } }
 
     private final Activity a; private final MsgVisual v; private final Saida s;
     private String conv = ""; private JSONObject topo = new JSONObject(); private boolean veio, topoVeio;
@@ -104,7 +104,7 @@ final class MsgConversa extends FrameLayout implements MsgLinha.Acoes {
         caixa = v.fila(Gravity.BOTTOM); GradientDrawable gc = v.forma(v.escuro ? 0xFF16181A : 0xFFFFFFFF, 23); gc.setStroke(v.px(1), v.linha); caixa.setBackground(gc); caixa.setPadding(v.px(3), 0, v.px(4), 0);
         caixa.addView(bEmoji = v.botao("emoji", "Emojis e figurinhas", v.sub, 44, 23, x -> emojis()));
         campo = new EditText(a); vestir(campo, "Mensagem", 16); campo.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | InputType.TYPE_TEXT_FLAG_AUTO_CORRECT); campo.setMaxLines(6); campo.setMinHeight(v.px(46)); campo.setPadding(v.px(2), v.px(11), v.px(2), v.px(11)); campo.setFilters(new InputFilter[]{new InputFilter.LengthFilter(4000)}); campo.setContentDescription(null);
-        campo.addTextChangedListener(new Mudou() { @Override public void afterTextChanged(Editable e) { pintarEnviar(); if (mudando) return; removeCallbacks(mandaTexto); postDelayed(mandaTexto, 180); } });
+        campo.addTextChangedListener(new Mudou() { @Override public void afterTextChanged(Editable e) { pintarEnviar(); if (mudando) return; if (!veio) escreveu = true; removeCallbacks(mandaTexto); postDelayed(mandaTexto, 180); } });
         campo.setOnKeyListener((x, k, e) -> { if (k == KeyEvent.KEYCODE_ENTER && e.getAction() == KeyEvent.ACTION_DOWN && !e.isShiftPressed() && topo.optInt("enter") == 1 && (e.getFlags() & KeyEvent.FLAG_SOFT_KEYBOARD) == 0) { enviar(); return true; } return false; });
         caixa.addView(campo, MsgVisual.lp(0, -2, 1)); caixa.addView(v.botao("clipe", "Anexar", v.sub, 44, 23, x -> { recolher(); mandarTexto(); manda("anexar"); }));
         compor.addView(caixa, MsgVisual.lp(0, -2, 1)); enviar = new ImageView(a); enviar.setPadding(v.px(12), v.px(12), v.px(12), v.px(12)); LinearLayout.LayoutParams le = MsgVisual.lp(v.px(46), v.px(46)); le.leftMargin = v.px(6); compor.addView(enviar, le);
@@ -138,26 +138,45 @@ final class MsgConversa extends FrameLayout implements MsgLinha.Acoes {
     /** Abre na hora com a cópia do celular; a página completa em seguida. */
     void abrir(String id, String n, String f, boolean verificado) {
         if (id.equals(conv)) return;
-        guardar(); fecharBusca(); painel.fechar(); progresso.clear(); MsgAudio.Toca.parar(a); grava.sumir(); conv = id; veio = topoVeio = false; dados.clear(); medidos.clear(); ordem = new ArrayList<>(); minhas.clear(); pedidos.clear(); novas = 0; grudado = true; rolarAte = ""; pedindoAntigas = false; naPagina = ""; chaveRodape = "";
-        JSONObject t = new JSONObject();
-        try {
-            JSONObject g = new JSONObject(new String(Files.readAllBytes(arquivo(id).toPath()), StandardCharsets.UTF_8)); JSONArray l = g.optJSONArray("itens");
-            for (int i = 0; l != null && i < l.length(); i++) { JSONObject o = l.getJSONObject(i); o.remove("st"); o.remove("vi"); dados.put(o.getString("id"), o); ordem.add(o.getString("id")); }
-            t = g.optJSONObject("topo"); if (t == null) t = new JSONObject();
-        } catch (Exception ignored) {}
+        semPagina(); guardar(); fecharBusca(); painel.fechar(); progresso.clear(); MsgAudio.Toca.parar(a); grava.sumir(); conv = id; veio = topoVeio = false; dados.clear(); medidos.clear(); ordem = new ArrayList<>(); minhas.clear(); pedidos.clear(); novas = 0; grudado = true; rolarAte = ""; pedindoAntigas = false; naPagina = ""; chaveRodape = "";
+        escreveu = false; JSONObject t = new JSONObject(); Copia g = COPIAS.get(id); if (g == null) g = ler(a, id);
+        if (g != null) { for (JSONObject o : g.itens) { String k = o.optString("id"); dados.put(k, o); ordem.add(k); } try { t = new JSONObject(g.topo); } catch (Exception ignored) {} }
         try { if (n != null && !n.isEmpty()) { t.put("nome", n).put("foto", f == null ? "" : f).put("selo", verificado ? 1 : 0); } t.put("st", "").put("sc", "").put("mais", 0).put("aviso", ""); if (!t.has("rod")) t.put("rod", new JSONObject().put("campo", 1)); else { JSONObject r = t.getJSONObject("rod"); for (String k : new String[]{"resp", "cartao", "anexo", "cor"}) r.remove(k); } } catch (Exception ignored) {}
-        topo = t; por(""); recolher(); refazer(); pintarTopo(); lista.scrollToPosition(Math.max(0, itens.size() - 1)); lista.post(() -> irFim(false));
+        topo = t; String q = volta.remove(id); por(q == null ? "" : q); escreveu = q != null; recolher(); refazer(); pintarTopo(); lista.scrollToPosition(Math.max(0, itens.size() - 1)); lista.post(() -> irFim(false));
     }
-    private File arquivo(String id) { return new File(new File(a.getCacheDir(), "msgs-conversas"), FotosLista.chave(id)); }
+    // As últimas conversas ficam prontas na memória: ler e abrir o arquivo no toque segurava a tela na hora de entrar (25/12/2026).
+    private static final class Copia { String topo = "{}"; final List<JSONObject> itens = new ArrayList<>(); }
+    private static final LruCache<String, Copia> COPIAS = new LruCache<>(24); private static volatile int geracao; private static final java.util.Set<String> TENTADAS = java.util.Collections.synchronizedSet(new java.util.HashSet<>());
+    private static final java.util.concurrent.ExecutorService DISCO = java.util.concurrent.Executors.newSingleThreadExecutor();
+    private static File arquivo(Context c, String id) { return new File(new File(c.getCacheDir(), "msgs-conversas"), FotosLista.chave(id)); }
+    private static Copia ler(Context c, String id) {
+        try {
+            JSONObject g = new JSONObject(new String(Files.readAllBytes(arquivo(c, id).toPath()), StandardCharsets.UTF_8)); JSONArray l = g.optJSONArray("itens"); Copia r = new Copia();
+            for (int i = 0; l != null && i < l.length(); i++) r.itens.add(limpo(l.getJSONObject(i)));
+            JSONObject t = g.optJSONObject("topo"); if (t != null) r.topo = t.toString(); return r;
+        } catch (Exception e) { return null; }
+    }
+    private static JSONObject limpo(JSONObject o) { o.remove("st"); o.remove("vi"); return o; }
+    /** Com a lista à mostra: as primeiras conversas já ficam prontas para o toque. */
+    static void adiantar(Context c0, List<String> ids) {
+        Context c = c0.getApplicationContext(); int g = geracao;
+        for (String id : ids) if (COPIAS.get(id) == null && TENTADAS.add(id)) DISCO.execute(() -> { if (g != geracao || COPIAS.get(id) != null) return; Copia r = ler(c, id); if (r != null && g == geracao) COPIAS.put(id, r); });
+    }
+    static void esquecer() { geracao++; TENTADAS.clear(); COPIAS.evictAll(); }
+    private int guardou; private final List<String> esperando = new ArrayList<>(); private final Map<String, String> volta = new HashMap<>(); private boolean escreveu; // enviadas (ou escritas) antes de a página abrir esta conversa
     private final Runnable guarda = this::guardar;
     void guardar() {
         removeCallbacks(guarda); if (conv.isEmpty() || !veio) return;
-        try {
-            JSONArray l = new JSONArray(); int n = ordem.size(); for (int i = Math.max(0, n - 60); i < n; i++) { JSONObject o = dados.get(ordem.get(i)); if (o != null && o.optInt("pe") == 0) l.put(o); }
-            byte[] b = new JSONObject().put("topo", topo).put("itens", l).toString().getBytes(StandardCharsets.UTF_8); File f = arquivo(conv);
+        // Os textos saem aqui (os objetos continuam em uso na tela); o resto vai por fora. Nada mudou desde a última vez = nada a fazer.
+        List<String> tx = new ArrayList<>(); int n = itens.size(); for (int i = Math.max(0, n - 60); i < n; i++) { Item x = itens.get(i); if (x.o != null && x.o.optInt("pe") == 0) tx.add(x.o.toString()); }
+        String tt = topo.toString(), id = conv; int marca = (tx.hashCode() * 31 + tt.hashCode()) * 31 + id.hashCode(); if (marca == guardou) return; guardou = marca; int g = geracao; Context c = a.getApplicationContext();
+        DISCO.execute(() -> { try {
+            Copia r = new Copia(); r.topo = tt; for (String x : tx) r.itens.add(limpo(new JSONObject(x))); if (g != geracao) return; COPIAS.put(id, r);
+            byte[] b = ("{\"topo\":" + tt + ",\"itens\":[" + String.join(",", tx) + "]}").getBytes(StandardCharsets.UTF_8); File f = arquivo(c, id);
             f.getParentFile().mkdirs(); File t = new File(f.getPath() + ".tmp"); try (FileOutputStream o = new FileOutputStream(t)) { o.write(b); } t.renameTo(f);
             File[] fs = f.getParentFile().listFiles(); if (fs != null && fs.length > 40) { File velho = fs[0]; for (File x : fs) if (x.lastModified() < velho.lastModified()) velho = x; velho.delete(); }
-        } catch (Exception ignored) {}
+            if (g != geracao) f.delete(); // saiu da conta no meio
+        } catch (Exception ignored) {} });
     }
     void receberEmojis(JSONObject o) { painel.receber(o); }
     /** O que a página mandou. */
@@ -173,19 +192,23 @@ final class MsgConversa extends FrameLayout implements MsgLinha.Acoes {
         if (o.has("arq")) { String id = o.optString("arq"), d = o.optString("d"); if (!d.isEmpty()) arquivos.put(id, d); List<MsgAudio.Dado> l = pedidos.remove(id); if (l != null) for (MsgAudio.Dado x : l) x.ok(d); }
     }
     private void retrato(JSONObject o) {
-        JSONArray l = o.optJSONArray("itens"); boolean chegou = false; int quantas = 0; String ultima = ordem.isEmpty() ? "" : ordem.get(ordem.size() - 1);
+        JSONArray l = o.optJSONArray("itens"); boolean chegou = false, mudou = false; int quantas = 0; String ultima = ordem.isEmpty() ? "" : ordem.get(ordem.size() - 1);
         for (int i = 0; l != null && i < l.length(); i++) {
-            JSONObject m = l.optJSONObject(i); if (m == null) continue; String id = m.optString("id"); boolean nova = !dados.containsKey(id); dados.put(id, m);
+            JSONObject m = l.optJSONObject(i); if (m == null) continue; String id = m.optString("id"); JSONObject tem = dados.get(id); boolean nova = tem == null;
+            if (nova) dados.put(id, m); else if (!tem.toString().equals(m.toString())) { dados.put(id, m); mudou = true; }
             if (nova && m.optInt("eu") == 1) for (int j = 0; j < minhas.size(); j++) if (minhas.get(j).optString("t").equals(m.optString("t"))) { minhas.remove(j); chegou = true; break; }
             if (nova && veio && m.optInt("eu") == 0) quantas++;
         }
         JSONArray od = o.optJSONArray("ordem");
         if (od != null) { List<String> n = new ArrayList<>(); for (int i = 0; i < od.length(); i++) n.add(od.optString(i)); if (pedindoAntigas) quantas = 0; else if (n.indexOf(ultima) == n.size() - 1) quantas = 0; ordem = n; pedindoAntigas = false; }
-        JSONObject t = o.optJSONObject("topo");
+        JSONObject t = o.optJSONObject("topo"); String fixos = topo.optString("cripto") + topo.optInt("mais") + topo.optString("aviso") + topoVeio;
+        if (t != null && !veio && escreveu) t.remove("texto"); // já estava escrevendo: vale o que está aqui
         if (t != null) { boolean mudouFonte = t.optDouble("fonte") != topo.optDouble("fonte"); topo = t; topoVeio = true; if (t.has("texto")) { por(t.optString("texto")); t.remove("texto"); if (campo.length() > 0) minhas.clear(); } pintarTopo(); if (mudouFonte) lista.setAdapter(ad); }
         boolean falta = false; for (String id : ordem) if (!dados.containsKey(id)) { falta = true; break; }
         if (falta) { manda("tudo"); return; }
-        boolean primeira = !veio; veio = true; refazer();
+        boolean primeira = !veio; veio = true;
+        if (primeira || od != null || mudou || chegou || !fixos.equals(topo.optString("cripto") + topo.optInt("mais") + topo.optString("aviso") + topoVeio)) refazer(); // só o topo mudou (visto, digitando): a lista fica quieta
+        if (primeira) { for (String x : esperando) manda("enviar", "t", x); esperando.clear(); if (escreveu) { naPagina = null; mandarTexto(); } escreveu = false; }
         if (grudado || primeira && rolarAte.isEmpty() || chegou) irFim(false); else if (quantas > 0) { novas += quantas; pintarDescer(); }
         if (!rolarAte.isEmpty() && dados.containsKey(rolarAte)) { String r = rolarAte; rolarAte = ""; lista.post(() -> irPara(r)); }
         if (busca.getVisibility() == VISIBLE && od != null) { procurar(false); continuarBusca(); }
@@ -201,7 +224,7 @@ final class MsgConversa extends FrameLayout implements MsgLinha.Acoes {
         DiffUtil.calculateDiff(new DiffUtil.Callback() {
             @Override public int getOldListSize() { return v0.size(); } @Override public int getNewListSize() { return n.size(); }
             @Override public boolean areItemsTheSame(int x, int y) { return v0.get(x).id.equals(n.get(y).id); }
-            @Override public boolean areContentsTheSame(int x, int y) { Item p = v0.get(x), q = n.get(y); return p.o == q.o && p.tipo.equals(q.tipo) || p.tipo.equals(q.tipo) && p.txt.equals(q.txt); }
+            @Override public boolean areContentsTheSame(int x, int y) { Item p = v0.get(x), q = n.get(y); return p.o == q.o && p.tipo.equals(q.tipo) || p.tipo.equals(q.tipo) && p.txt().equals(q.txt()); }
         }, false).dispatchUpdatesTo(ad);
         String av = topo.optString("aviso"); vazio.setText(!av.isEmpty() ? av : ordem.isEmpty() && minhas.isEmpty() ? (topoVeio ? "Nenhuma mensagem ainda. Diga olá!" : "Carregando mensagens…") : ""); vazio.setVisibility(vazio.length() > 0 && ordem.isEmpty() && minhas.isEmpty() ? VISIBLE : GONE);
     }
@@ -242,27 +265,34 @@ final class MsgConversa extends FrameLayout implements MsgLinha.Acoes {
 
     // ---------- escrever e enviar ----------
     private void por(String t) { mudando = true; naPagina = t; if (!t.contentEquals(campo.getText())) { campo.setText(t); campo.setSelection(campo.length()); } mudando = false; pintarEnviar(); }
-    private void mandarTexto() { removeCallbacks(mandaTexto); String t = campo.getText().toString(); if (t.equals(naPagina)) return; naPagina = t; manda("texto", "t", t); }
+    /** A página não chegou a abrir esta conversa: o que foi enviado volta para o campo, em vez de se perder. */
+    private void semPagina() {
+        if (esperando.isEmpty()) return; String q = String.join("\n", esperando); esperando.clear(); minhas.clear(); if (campo.length() > 0) q += "\n" + campo.getText();
+        volta.put(conv, q); por(q); escreveu = true;
+    }
+    private void mandarTexto() { removeCallbacks(mandaTexto); if (!veio) return; String t = campo.getText().toString(); if (t.equals(naPagina)) return; naPagina = t; manda("texto", "t", t); }
     private boolean temAnexo() { JSONObject r = topo.optJSONObject("rod"); return r != null && (r.has("anexo") || r.has("cartao")); }
     private boolean podeGravar() { return campo.getText().toString().trim().isEmpty() && !temAnexo() && podeEscrever(); }
     private void pintarEnviar() { if (grava != null) grava.pintar(podeGravar()); }
     private long enviouEm;
     private void enviar() {
         String t = campo.getText().toString().trim(); if (t.isEmpty() && !temAnexo()) return; enviouEm = android.os.SystemClock.elapsedRealtime(); removeCallbacks(mandaTexto);
-        if (!t.isEmpty() && !temAnexo() && veio) { // aparece já; troca pela de verdade quando a página devolver
+        boolean espera = !veio && !t.isEmpty() && !temAnexo() && !conv.isEmpty();
+        if (!t.isEmpty() && !temAnexo()) { // aparece já; troca pela de verdade quando a página devolver
             JSONObject o = new JSONObject(); JSONObject r = topo.optJSONObject("rod"), q = r == null ? null : r.optJSONObject("resp");
             try { o.put("id", "local:" + System.nanoTime()).put("eu", 1).put("p", 1).put("k", "texto").put("t", t).put("h", MsgTextos.hora(System.currentTimeMillis())).put("st", "relogio").put("rot", "Enviando").put("pe", 1).put("dia", "Hoje"); if (q != null) o.put("r", new JSONObject().put("id", "").put("q", q.optString("q")).put("t", q.optString("t"))); } catch (Exception ignored) {}
-            minhas.add(o); postDelayed(() -> { if (minhas.remove(o)) refazer(); }, 12000); refazer(); irFim(false);
+            minhas.add(o); postDelayed(() -> { if (!minhas.contains(o)) return; if (espera && esperando.contains(t)) { semPagina(); s.aviso("Sem conexão: a mensagem não foi enviada."); } else minhas.remove(o); refazer(); }, espera ? 30000 : 12000); refazer(); irFim(false);
         }
-        por(""); manda("enviar", "t", t);
+        por(""); volta.remove(conv); if (espera) esperando.add(t); else manda("enviar", "t", t);
     }
     boolean recemEnviou() { return android.os.SystemClock.elapsedRealtime() - enviouEm < 500; } // um 2º toque logo depois de enviar não começa a gravar
     private void teclado(View e) { e.post(() -> { InputMethodManager im = (InputMethodManager) a.getSystemService(Context.INPUT_METHOD_SERVICE); if (im != null) im.showSoftInput(e, 0); }); }
     void recolher() { campo.clearFocus(); buscaT.clearFocus(); InputMethodManager im = (InputMethodManager) a.getSystemService(Context.INPUT_METHOD_SERVICE); if (im != null) im.hideSoftInputFromWindow(getWindowToken(), 0); }
     /** "Voltar" do celular: true = foi daqui. */
     boolean voltar() { if (painel.voltar()) return true; if (busca.getVisibility() == VISIBLE) { fecharBusca(); return true; } if (grava.ligada()) { manda("gravar", "v", "voltar"); return true; } return false; }
-    void sumiu() { s.seguro(false); painel.fechar(); MsgAudio.Toca.parar(a); mandarTexto(); recolher(); guardar(); }
-    void apareceu() { s.seguro(topo.optInt("prot") == 1); if (grudado) irFim(false); }
+    void sumiu() { s.seguro(false); painel.fechar(); MsgAudio.Toca.parar(a); mandarTexto(); semPagina(); recolher(); guardar(); veio = false; }
+    void apareceu() { if (!veio && !conv.isEmpty()) manda("tudo"); // a página diz de novo que está nesta conversa
+        s.seguro(topo.optInt("prot") == 1); if (grudado) irFim(false); }
 
     // ---------- rolagem ----------
     private boolean noFim() { return !lista.canScrollVertically(1); }
@@ -344,7 +374,7 @@ final class MsgConversa extends FrameLayout implements MsgLinha.Acoes {
         private final List<String> tipos = new ArrayList<>();
         Adaptador() { setStateRestorationPolicy(StateRestorationPolicy.PREVENT_WHEN_EMPTY); }
         @Override public int getItemCount() { return itens.size(); }
-        @Override public int getItemViewType(int p) { String t = itens.get(p).tipo; int i = tipos.indexOf(t); if (i < 0) { tipos.add(t); i = tipos.size() - 1; } return i; }
+        @Override public int getItemViewType(int p) { String t = itens.get(p).tipo; int i = tipos.indexOf(t); if (i < 0) { tipos.add(t); i = tipos.size() - 1; lista.getRecycledViewPool().setMaxRecycledViews(i, "texto".equals(t) ? 24 : 8); } return i; } // trocar de conversa reaproveita as linhas
         @Override public RecyclerView.ViewHolder onCreateViewHolder(ViewGroup pai, int t) {
             String k = tipos.get(t); View x;
             if ("cripto".equals(k) || "mais".equals(k)) { TextView q = v.txt(12.5f, "mais".equals(k) ? v.sub : v.texto, false); q.setGravity(Gravity.CENTER); q.setLineSpacing(0, 1.2f); q.setPadding(v.px(12), v.px(8), v.px(12), v.px(8)); q.setBackground(v.forma("mais".equals(k) ? 0 : v.escuro ? 0xFF332C14 : 0xFFFDF3D6, 8)); RecyclerView.LayoutParams l = new RecyclerView.LayoutParams(-1, -2); l.setMargins(v.px(22), v.px(6), v.px(22), v.px(8)); q.setLayoutParams(l); x = q; }
@@ -361,13 +391,17 @@ final class MsgConversa extends FrameLayout implements MsgLinha.Acoes {
     /** Papel de parede: cor, degradê, pontilhado ou a foto da pessoa. */
     private final class Papel extends Drawable {
         private int cor = v.escuro ? 0xFF0B1216 : 0xFFE9EEF1; private JSONArray g; private String tipo = "padrao"; private Bitmap foto; private float veu = .55f; private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-        void por(int c, JSONArray dg, String t) { cor = c == 0 ? (v.escuro ? 0xFF0B1216 : 0xFFE9EEF1) : c; g = dg; tipo = t; if (!"foto".equals(t)) foto = null; invalidateSelf(); }
+        private String chave = "";
+        void por(int c, JSONArray dg, String t) { String k = c + "|" + dg + "|" + t; if (k.equals(chave)) return; chave = k; cor = c == 0 ? (v.escuro ? 0xFF0B1216 : 0xFFE9EEF1) : c; g = dg; tipo = t; if (!"foto".equals(t)) foto = null; invalidateSelf(); }
         void foto(String u, float f) { veu = f; MsgMidia.Pronto q = b -> { foto = b; invalidateSelf(); }; Bitmap b = MsgMidia.imagem(a, u, 1600, q); if (b != null) q.ok(b); }
         @Override public void draw(Canvas c) {
             RectF r = new RectF(getBounds()); p.setShader(null); p.setColor(cor); c.drawRect(r, p); if (g != null && g.length() > 2) { p.setColor(0xFFFFFFFF); p.setShader(MsgCartao.degrade(r, g)); c.drawRect(r, p); p.setShader(null); }
             if ("foto".equals(tipo)) { if (foto != null) { float k = Math.max(r.width() / foto.getWidth(), r.height() / foto.getHeight()), w = foto.getWidth() * k, h = foto.getHeight() * k; p.setColor(0xFFFFFFFF); c.drawBitmap(foto, (Rect) null, new RectF(r.centerX() - w / 2, r.centerY() - h / 2, r.centerX() + w / 2, r.centerY() + h / 2), p); } p.setColor(Math.round(255 * veu) << 24 | (v.escuro ? 0x060B0F : 0xEEF3F6)); c.drawRect(r, p); return; }
-            if ("liso".equals(tipo)) return; p.setColor(v.escuro ? 0x09FFFFFF : 0x0D003C5A); float q = 22 * v.dp; for (float y = q / 2; y < r.height(); y += q) for (float x = q / 2; x < r.width(); x += q) c.drawCircle(x, y, 1.25f * v.dp, p);
+            if ("liso".equals(tipo)) return; p.setColor(v.escuro ? 0x09FFFFFF : 0x0D003C5A); float q = 22 * v.dp; // um quadradinho só, repetido: eram mais de 600 círculos a cada quadro desenhado
+            if (pontos == null) { int k = Math.max(4, Math.round(q)); Bitmap b = Bitmap.createBitmap(k, k, Bitmap.Config.ARGB_8888); new Canvas(b).drawCircle(k / 2f, k / 2f, 1.25f * v.dp, p); pontos = new Paint(); pontos.setShader(new android.graphics.BitmapShader(b, android.graphics.Shader.TileMode.REPEAT, android.graphics.Shader.TileMode.REPEAT)); }
+            c.drawRect(r, pontos);
         }
+        private Paint pontos;
         @Override public void setAlpha(int x) {} @Override public void setColorFilter(android.graphics.ColorFilter f) {} @Override public int getOpacity() { return android.graphics.PixelFormat.OPAQUE; }
     }
 }

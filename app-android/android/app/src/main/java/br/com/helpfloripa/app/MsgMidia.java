@@ -131,7 +131,7 @@ final class MsgMidia {
         catch (Exception | OutOfMemoryError e) { return null; }
     }
     static void apagarTudo(Context c) {
-        geracao++; MEM.evictAll(); FALHOU.clear();
+        geracao++; MsgConversa.esquecer(); MEM.evictAll(); FALHOU.clear();
         for (String n : new String[]{"msgs-midia", "msgs-conversas"}) { File[] fs = new File(c.getCacheDir(), n).listFiles(); if (fs != null) for (File f : fs) f.delete(); }
     }
 }
