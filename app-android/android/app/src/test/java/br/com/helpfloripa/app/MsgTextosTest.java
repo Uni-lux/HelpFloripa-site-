@@ -19,6 +19,11 @@ public class MsgTextosTest {
         assertEquals("Ontem", MsgTextos.quando(em(2025, 12, 31, 10, 0), em(2026, 1, 1, 8, 0))); assertEquals("", MsgTextos.quando(0, agora));
     }
     private static void previa(String t, String ic, String tx, String tom) { MsgTextos.Previa p = MsgTextos.previa(t); assertEquals(t, ic, p.icone); assertEquals(t, tx, p.texto); assertEquals(t, tom, p.tom); }
+    private static void minha(String t, String a, String x) { String[] m = MsgTextos.minha(t); assertEquals(t, a, m[0]); assertEquals(t, x, m[1]); }
+    @Test public void quemMandou() {
+        minha("oi", "Você: ", "oi"); minha("Foto", "Você: ", "Foto"); minha("Respondeu ao seu flash: kkk", "", "Você respondeu ao flash: kkk"); minha("Reagiu ao seu flash: 🔥", "", "Você reagiu ao flash: 🔥");
+        minha("Repostou seu flash", "", "Você repostou o flash"); minha("Mencionou você no flash", "", "Você mencionou no flash"); minha("Respondeu tudo", "Você: ", "Respondeu tudo");
+    }
     @Test public void previas() {
         previa("Foto", "imagem", "Foto", ""); previa("Foto nova da casa", "", "Foto nova da casa", ""); previa("📞 Chamada de voz perdida", "telefone", "Chamada de voz perdida", "perdida");
         previa("Mensagem de voz (0:12)", "mic", "Mensagem de voz (0:12)", ""); previa("Pix: R$ 50,00", "pix", "Pix: R$ 50,00", ""); previa("Pixinguinha", "", "Pixinguinha", "");

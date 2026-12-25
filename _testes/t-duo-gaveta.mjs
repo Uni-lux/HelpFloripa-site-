@@ -43,8 +43,8 @@ ok(await p.locator(".folha.aberta #duoModos").count() === 1 && await p.locator("
 await p.locator(".folha-fundo.empilhada [data-fechar]").click(); await p.waitForTimeout(300);
 await p.locator(".folha.aberta [data-fechar]").click(); await p.waitForTimeout(500);
 ok(await p.locator("#hero .hs-stats .hs-stat").count() === 3 && await p.locator(".ceu, .orbita, #radar").count() === 0, "Social no modelo novo: cartão do perfil com 3 números (sem radar, gótico ou coração)");
-await p.waitForFunction(() => document.getElementById("stSeg").textContent !== "–", null, { timeout: 8000 }).catch(() => {});
-ok(/^\d+$/.test(await p.locator("#stCon").textContent()) && /^\d+$/.test(await p.locator("#stSeg").textContent()) && /^\d+$/.test(await p.locator("#stMom").textContent()), "números reais: momentos, conexões e seguidores");
+await p.waitForFunction(() => document.getElementById("stCurt").textContent !== "–", null, { timeout: 8000 }).catch(() => {});
+ok(/^\d+$/.test(await p.locator("#stCon").textContent()) && /^\d+$/.test(await p.locator("#stCurt").textContent()) && /^\d+$/.test(await p.locator("#stMom").textContent()), "números reais: momentos, conexões e curtidas");
 ok(await p.locator("#secDest, .hero-social").count() === 0 && (await p.locator("#hero").boundingBox()).height < 100, "topo numa linha e sem repetir as pessoas em destaque");
 ok(await p.locator("#rede .pessoa").count() >= 3 && await p.locator("#rede .pessoa .pe-pes button.msg").count() >= 3, "cartões das conexões com Ver perfil e Mensagem");
 const tema = await p.evaluate(() => ({ fonte: getComputedStyle(document.querySelector("#titulo")).fontFamily, ceu: !!document.querySelector(".ceu") }));
@@ -54,8 +54,8 @@ await p.locator("#filtros button[data-cat=amizade]").tap(); await p.waitForTimeo
 ok(await p.locator("#filtros button.on[data-cat=amizade]").count() === 1 && await p.locator("#rede .pessoa").count() === 1 && await p.locator("#rede .pessoa[data-cat=amizade]").count() === 1, "filtro Amizades mostra só o grupo");
 await p.locator("#filtros button[data-cat=amizade]").tap(); await p.waitForTimeout(300);
 await p.locator("#rede .pessoa .pe-pes button.msg").first().tap();
-ok(await p.waitForSelector(".hfc.aberto, .hfc-fundo.on", { timeout: 10000 }).then(() => true).catch(() => false), "Mensagem abre a conversa na gaveta");
-await p.keyboard.press("Escape"); await p.waitForTimeout(500);
+ok(await p.waitForURL(/mensagens\.html\?conversa=/, { timeout: 15000 }).then(() => true).catch(() => false), "Mensagem abre a conversa no Mensagens (sem gaveta no celular)");
+await p.goBack(); await p.waitForSelector("#conteudo:not([hidden])", { timeout: 20000 }); await p.waitForTimeout(800);
 const larguraOk = await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 ok(larguraOk, "Social sem rolagem para o lado");
 await p.locator("#conteudo").screenshot({ path: "saida/social-tema.png" });

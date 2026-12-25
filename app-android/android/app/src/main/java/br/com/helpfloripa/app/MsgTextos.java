@@ -84,6 +84,13 @@ final class MsgTextos {
         for (String[] m : TIPOS_PREVIA) if (java.util.regex.Pattern.compile("^" + m[0]).matcher(s).find()) { r.icone = m[1]; if ("bloquear".equals(m[1])) r.tom = "apagada"; return r; }
         return r;
     }
+    /** Quem mandou a última fui eu: {"Você: ", texto} ou, nos resumos escritos para quem recebe, {"", "Você respondeu ao flash…"} (mensagens-app.js previaMinha). */
+    static String[] minha(String t) {
+        if (t.startsWith("Respondeu ao seu flash") || t.startsWith("Reagiu ao seu flash")) return new String[]{"", "Você r" + t.substring(1).replaceFirst("ao seu flash", "ao flash")};
+        if (t.matches("(?s)Repostou (o )?seu flash.*")) return new String[]{"", t.replaceFirst("Repostou (o )?seu flash", "Você repostou o flash")};
+        if (t.startsWith("Mencionou você ")) return new String[]{"", "Você mencionou " + t.substring(15)};
+        return new String[]{"Você: ", t};
+    }
     /** A última mensagem é uma ligação: não leva ✓. */
     static boolean ehLigacao(String ultima) { return ultima != null && (ultima.startsWith("📞 ") || ultima.startsWith("🎥 ")); }
 

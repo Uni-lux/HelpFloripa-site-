@@ -105,6 +105,7 @@ if (faz(8)) {
   ok(r === "unavailable" && d.ultimaMensagem !== "" , `8) internet falhou ao conferir a conversa: avisa e não apaga o resumo dela (${r}, “${d.ultimaMensagem}”)`);
 }
 if (faz(9)) {
+  await p.setViewportSize({ width: 1200, height: 820 }); // a gaveta só existe no computador
   await p.goto(BASE + "ajuda.html"); await p.waitForTimeout(1500);
   await p.evaluate(async (u) => { const m = await import("./chat-gaveta.js?v=99"); window.__abrir = () => m.abrirChat(u); window.__abrir(); }, `mensagens.html?conversa=${AX}`);
   const g = p.frameLocator(".hfc iframe"); await g.locator("body.chat-aberto .linha-msg").first().waitFor({ timeout: 15000 });

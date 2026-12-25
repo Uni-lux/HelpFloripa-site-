@@ -49,6 +49,7 @@ await pb.goto(BASE + "notificacoes.html"); await pb.waitForTimeout(5000);
 ok(!(await pb.locator("#listaAvisos").textContent()).includes("enviou 3 mensagens"), "mensagens NÃO vêm para as notificações (ficam no número do Mensagens)");
 
 // ---------- 3) gaveta fechada não marca como lida ----------
+await pb.setViewportSize({ width: 1200, height: 820 }); // a gaveta só existe no computador
 await pb.goto(BASE + "index.html"); await pb.waitForFunction(() => typeof window.hfAbrirChat === "function", null, { timeout: 30000 }); await pb.waitForTimeout(1500);
 await pb.evaluate((c) => window.hfAbrirChat(`mensagens.html?conversa=${c}`), conv);
 await pb.waitForTimeout(5000);

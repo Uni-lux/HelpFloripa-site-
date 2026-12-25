@@ -9,11 +9,11 @@
 //   link para outra aba troca de aba. Login e saída mexem na página inteira.
 // API para os quadros: window.__hfShell (quadro-rede.js e deslizar-flash.js usam).
 // =====================================================
-import { guardarSaida } from "./confirmar.js?v=22";
+import { guardarSaida } from "./confirmar.js?v=23";
 import { criarMini } from "./chamada-mini.js?v=4";
 import { ligarSemInternet } from "./sem-internet.js?v=9";
-import { ligarMsgsNativa } from "./msgs-nativa.js?v=4";
-import { ligarTelasNativas } from "./telas-nativas.js?v=2";
+import { ligarMsgsNativa } from "./msgs-nativa.js?v=5";
+import { ligarTelasNativas } from "./telas-nativas.js?v=3";
 import "./app-barras.js?v=1"; // app do Android: barras do celular no tema do site (14/12/2026)
 // App do Android (Play Store): tocar numa notificação abre a página dela. A casca é a janela de cima, então ouve aqui.
 ligarSemInternet(); // a rede (casca de cima) mostra "Sem internet" e "Nova versão" (16/12/2026)
@@ -49,6 +49,7 @@ function abaDaUrl(u) {
 function emCasa(id) {
   try { const l = quadros[id]?.contentWindow?.location; return !!l && nomeArq(l) === PAGINA[id] && (id === "feed" || !l.search); } catch { return false; }
 }
+const noMensagens = () => { try { return nomeArq(quadros.mensagens?.contentWindow?.location) === "mensagens.html"; } catch { return false; } };
 function visivel(id, sim) {
   try { const w = quadros[id]?.contentWindow; if (!w) return; w.__hfGavetaAberta = sim; w.dispatchEvent(new Event("hf:gaveta")); } catch {}
 }
@@ -133,12 +134,13 @@ function marcarHistorico(k) {
 }
 
 // Mostra a aba k.
-function ir(k, { historico = true } = {}) {
+// manter: fica na conversa que já está aberta no quadro do Mensagens (tocar na aba volta para a lista).
+function ir(k, { historico = true, manter = false } = {}) {
   if (!ABAS.includes(k)) return;
   const id = QUADRO_DE[k];
   const novo = !quadros[id];
   const f = quadro(id, k);
-  if (!novo && f.dataset.carregou && !emCasa(id)) {
+  if (!novo && f.dataset.carregou && !emCasa(id) && !(manter && noMensagens())) {
     // O quadro estava numa vitrine/perfil de outra pessoa: volta para a página da aba.
     f.src = PAGINA[id] + (k === "explorar" ? "?aba=explorar" : "");
   } else if (id === "feed" && f.dataset.carregou) {
@@ -221,6 +223,22 @@ async function abrirFlash(id, texto, { repostar = false } = {}) {
 function avisar(m) {
   const t = document.createElement("div"); t.className = "hf-aviso-rede"; t.setAttribute("role", "status"); t.textContent = m;
   document.body.appendChild(t); setTimeout(() => t.classList.add("sai"), 2600); setTimeout(() => t.remove(), 3000);
+}
+
+// ---------- conversa pedida por outra aba (25/12/2026, print do dono) ----------
+// "Mensagem" no Meu diário, no cartão do duo, no Help...: abre a conversa na aba Mensagens (no app, a tela dele). Antes era uma
+// gaveta por cima, com dois títulos "Mensagens".
+function abrirConversa(id) {
+  if (!/^[A-Za-z0-9_-]{1,160}$/.test(String(id || ""))) return false;
+  ir("mensagens", { manter: true });
+  if (msgs.ligada() && msgs.chegando()) { window.__hfMsgNativa({ acao: "conversa", conversa: id }); return true; } // a página ainda carrega: o app já mostra a conversa
+  const t0 = Date.now();
+  const passo = () => {
+    let w = null; try { const j = noMensagens() && quadros.mensagens.contentWindow; if (j && j.__hfMsgPronta?.()) w = j; } catch {}
+    if (w) { w.__hfDaNativa({ acao: "conversa", conversa: id }); msgs.conferir(); return; }
+    if (atual === "mensagens" && Date.now() - t0 < 25000) setTimeout(passo, 80); // trocou de aba enquanto esperava: desiste
+  };
+  passo(); return true;
 }
 
 // ---------- deslizar entre abas (chamado de dentro do quadro) ----------
@@ -397,7 +415,7 @@ const msgs = ligarMsgsNativa({
   livre: () => !cimas.size && !document.querySelector(".hfm, .hf-flash-espera"),
   escuro: () => escuroAgora(),
   comecar: (lado) => (atual === "mensagens" ? comecar("mensagens", lado) : false),
-  mover, terminar, ir: (k) => ir(k),
+  mover, terminar, ir: (k) => ir(k, { manter: true }),
 });
 // Perfil no app: mesmo jeito, com o desenho vindo da própria página (telas-nativas.js).
 const telas = ligarTelasNativas({
@@ -441,7 +459,7 @@ Object.assign(S, {
   },
   vizinho, comecar, mover, terminar,
   nomeDe: (k) => NOMES[k] || "",
-  porCima, abrirFlash,
+  porCima, abrirFlash, abrirConversa,
   // Ligação minimizada: a pílula fica AQUI, na página de cima, por cima de todas as abas (chamadas.js minimizar).
   chamadaMini: (dados) => criarMini(document, dados),
 });

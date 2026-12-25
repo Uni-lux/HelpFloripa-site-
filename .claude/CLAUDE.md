@@ -4639,10 +4639,16 @@ chat da equipe).
   aparece em quem é verificado) e **Quem pode me ligar** (`pref_publicas.ligacoes` todos | seguindo | ninguem; `aceitaLigacao` em conversa-acesso.js; `ligar()` avisa na hora "não recebe ligações suas"; entre colegas pelo chat da equipe não vale: `equipe: true`). **A criação de
   `chamadas` usa 10 consultas no pior caso, o máximo do Firestore (exists + get do mesmo documento contam 2): não acrescentar outra.** Por isso "Quem eu sigo" vale só para quem ela segue, sem as conexões. Etapa 2 conferida com duas contas no emulador: tudo passou; achados: a lista do app
   mostrava como solicitação um chat só aberto, e enviar no instante em que a tela do app ainda carregava aceitava a solicitação sem perguntar. Testes `t-quem-liga.mjs`, `t-solic-nativa.mjs`.
+  **Telas do app ligadas para TODOS + 4 prints dele (25/12/2026, PR depois do #387; MUDA REGRAS — não publicadas; 9 partes, 1491 testes; deploy de `functions:apagarConta`; APK novo):** `MSGS_NATIVA = true` (com o sim dele: "pode ligar tudo"); para
+  voltar atrás, `false`. Num aparelho só: `localStorage hf-msgs-nativa = "0"`. (1) **Sem gaveta do chat no celular e na rede** ("MENSAGENS" aparecia duas vezes): `abrirChat` (chat-gaveta.js) abre a aba Mensagens já na conversa (`__hfShell.abrirConversa(id)`) ou, fora da
+  rede, `mensagens.html?conversa=ID&volta=1`; a gaveta ficou só no computador (> 820 px). **`garantirConversa` do conversa-acesso.js devolve um OBJETO (`{ id }`)**; a do entregas-comum.js devolve o id: usar a errada dava "Conversa não encontrada". (2) Tocar numa conexão abre
+  sempre o PERFIL (o duo abria o cartão sozinho); o cartão do duo fica na linha Akai Ito e no ⋯. (3) **Curtidas das fotos do Meu diário** no lugar dos seguidores: `momentos_curtidas/{foto}_{uid}` {momentoId, uid, autorId, em} (só quem pode ver a foto, uma vez, nunca a própria; número para todos que
+  veem, nomes só para o dono: `quemCurtiu`); estrela, como no Flash. Não avisa no sino. (4) Lista de conversas diz quem mandou a última: "Você: …" (`previaMinha` em mensagens-app.js = `MsgTextos.minha` no app; sem ✓, que continua fora). (5) "Sair do Help Floripa?" não arma mais no meio de outra aba da
+  rede. Teste `t-curtidas-conversa.mjs` (precisa de `dados-perfil.mjs` e `dados-diario.mjs`).
 - **ONDE PARAMOS (24/12/2026, leia primeiro; substitui as notas de fim de chat de 19, 20 e 22/12):** As 4 etapas das telas nativas estão prontas.
-  Falta ele publicar as REGRAS do "Quem pode me ligar" (`deploy --only firestore:rules`); funções em dia.
+  Falta ele publicar as REGRAS ("Quem pode me ligar" e as curtidas do Meu diário) e `functions:apagarConta`.
   **1. Perguntar logo de cara:**
-  (0000) A entrada sem travar no Mensagens (PR #383) e o Perfil/Configurações do app (PR seguinte) ficaram bons? Pode ligar para todos (`MSGS_NATIVA = true`; liga os dois)?
+  (0000) As telas do app estão ligadas para todos desde 25/12/2026: ficou bom em outros celulares?
   (000) No celular (APK do #377), a foto da pessoa aparece na notificação? As mensagens chegam mais rápido? Arquivar dentro da conversa ficou certo?
   (00) Chamadas: o dono testou o #375 em 23/12 e "tudo passou". Falta ele testar o PR seguinte (botões na janelinha, arrastar para desligar, Ligar de volta direto).
   (0) PR #373 (câmera). No celular: foto e vídeo com filtro, vídeo com som, e a câmera de frente ficaram bons?

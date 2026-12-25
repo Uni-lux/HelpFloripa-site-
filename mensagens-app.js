@@ -14,13 +14,13 @@ import { docRapido, docsRapido } from "./rapido.js?v=1";
 import { ligarDeslizarFlash, camadaAberta } from "./deslizar-flash.js?v=15";
 import { ligarPuxar } from "./puxar-atualizar.js?v=14";
 import { ligarQuadro, casca } from "./quadro-rede.js?v=4";
-import { nativaLigada, podeTestarNativa, ligarNativa } from "./msgs-nativa.js?v=4";
+import { nativaLigada, podeTestarNativa, ligarNativa } from "./msgs-nativa.js?v=5";
 import { ligarConversaNativa } from "./conversa-nativa.js?v=5";
 import { textoDoFlash, guardarParaAbrir } from "./flash-direto.js?v=1";
 ligarQuadro(); // dentro da rede (rede.html): os itens da barra trocam de aba sem recarregar
 ligarDeslizarFlash(); // deslizar para o lado na lista de conversas troca de aba da barra de baixo
 import { conferirEmail, emailPendente, MSG_EMAIL, midiaSegura, mostrarAvisoEmail } from "./seguranca.js?v=8";
-import { confirmarHF as confirmarNaPagina } from "./confirmar.js?v=22";
+import { confirmarHF as confirmarNaPagina } from "./confirmar.js?v=23";
 import { relogioDe, ufDe } from "./fuso.js?v=1";
 import { textoChamada, descreverChamada, duracaoTexto, aquecerLigacao, avisarMensagemJa } from "./chamadas.js?v=46";
 import { arquivadaPara } from "./mensagens-novas.js?v=4";
@@ -43,7 +43,7 @@ import { sincronizarMensagens } from "./sincronia-msgs.js?v=6"; // mensagens bai
 import { EMOJI_CATS, buscarEmojis, listaDa, emojisRecentes, usarEmoji, soEmojis, tonsDe, comTom, guardarTom } from "./emojis.js?v=2";
 import { NOME_FIG, ehFigurinha, minhasFigurinhas, guardarFigurinha, atualizarFigurinha, apagarFigurinha, usarFigurinha, jaGuardada, pacoteHelp, paraDataUrl, prepararArquivo, criarFigurinha } from "./figurinhas.js?v=2";
 import { editarImagem, dataUrlParaBlob } from "./editor-imagem.js?v=7";
-import { abrirQueixa } from "./queixas.js?v=46";
+import { abrirQueixa } from "./queixas.js?v=47";
 import { corrigirTexto, carregarLexico } from "./corretor.js?v=15";
 import { iconeEl, iconeSos, iconePresente, iconeMimo } from "./icones-hf.js?v=4";
 import { MIMOS } from "./presentes-base.js?v=2";
@@ -917,6 +917,15 @@ const PREVIAS_TIPO = [
 ];
 // O nome vem da mensagem: limpo como os textos (letras que invertem a escrita escondiam a extensão de verdade).
 const nomeDoc = (m) => limparTexto(String(m?.nomeArquivo || "")).replace(/[\p{C}]/gu, "").trim() || "Arquivo";
+// Quem mandou a última (25/12/2026, pedido do dono): a sua começa com "Você:". Os resumos escritos para quem recebe ("Respondeu ao
+// seu flash") mudam de lado. Igual no app: MsgTextos.minha.
+function previaMinha(txt) {
+  const t = String(txt || "");
+  if (/^(Respondeu|Reagiu) ao seu flash/.test(t)) return ["", "Você " + t[0].toLowerCase() + t.slice(1).replace("ao seu flash", "ao flash")];
+  if (/^Repostou (o )?seu flash/.test(t)) return ["", t.replace(/^Repostou (o )?seu flash/, "Você repostou o flash")];
+  if (/^Mencionou você /.test(t)) return ["", t.replace(/^Mencionou você /, "Você mencionou ")];
+  return ["Você:", t];
+}
 function previaLista(texto) {
   const t = String(limparTexto(texto) || "").trim();
   if (!t) return { ic: null, txt: "Nova conversa", cls: "pv-nova" };
@@ -1921,7 +1930,11 @@ function renderizarLista() {
         if (c.saindo || lida) chk.appendChild(icone(c.saindo ? "relogio" : "olho-visto")); else chk.hidden = true;
         previa.appendChild(chk);
       }
-      const pv = previaOculta(c) ? { txt: "Você apagou a última mensagem" } : previaLista(c.dados.ultimaMensagem);
+      const oculta = previaOculta(c), pv = oculta ? { txt: "Você apagou a última mensagem" } : previaLista(c.dados.ultimaMensagem);
+      if (!oculta && c.dados.ultimaMensagemRemetenteId === eu.uid && c.dados.ultimaMensagem && !/^(🎥|📞) /u.test(c.dados.ultimaMensagem)) {
+        const [antes, resto] = previaMinha(pv.txt); pv.txt = resto;
+        if (antes) { const v = document.createElement("span"); v.className = "pv-voce"; v.textContent = antes; previa.appendChild(v); }
+      }
       if (pv.ic) { const ic = icone(pv.ic, "i xs pv-ic"); if (pv.cls) ic.classList.add(pv.cls); previa.appendChild(ic); }
       const t = document.createElement("span");
       t.textContent = pv.txt;
@@ -2183,7 +2196,7 @@ async function abrirConversa(id, { historico = true } = {}) {
   // Abriu a conversa: a notificação dela sai do celular (app do Android, Notificador.java).
   try { top.Capacitor?.Plugins?.HFNotif?.limpar?.({ tag: "conv-" + id }); } catch {}
   if (!id) return;
-  if (ativa?.id === id) { document.body.classList.add("chat-aberto"); return; }
+  if (ativa?.id === id) { document.body.classList.add("chat-aberto"); if (sessionStorage.getItem("hf-cartao-pendente")) carregarCartaoPendente(id); return; }
   soltarRecebido(); // antes de tirar o anexo e de guardar o rascunho
   pararOuvintes();
   fecharBuscaChat();
@@ -3553,7 +3566,7 @@ async function guardarNasNotas(m) {
 }
 async function denunciarMensagem(m) {
   if (!ativa) return;
-  const { abrirDenuncia } = await import("./denuncias.js?v=23");
+  const { abrirDenuncia } = await import("./denuncias.js?v=24");
   const outro = ativa.outroId;
   // Contexto para a equipe: até 5 mensagens antes e 5 depois (só os ids; o painel lê do servidor).
   const salvas = mensagens.filter((x) => !x.pendente);
@@ -3797,7 +3810,7 @@ const maiusc = (t) => String(t).charAt(0).toUpperCase() + String(t).slice(1);
 let vitrineMod = null;
 function carregarVitrine() {
   if (!document.querySelector("link[data-vitrine]")) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "vitrine.css?v=46"; l.dataset.vitrine = ""; document.head.appendChild(l); }
-  return (vitrineMod ||= import("./vitrine.js?v=148"));
+  return (vitrineMod ||= import("./vitrine.js?v=149"));
 }
 function usarCartaoNaConversa(uid, cartao) {
   document.querySelectorAll(".vt-modal").forEach((m) => m.remove());
@@ -6705,7 +6718,7 @@ function marcarPresenca() {
 // Sair da conta (fim das configurações), com confirmação
 // ======================================================
 // A mesma janela "Sair da conta?" do menu e das configurações do perfil (confirmar.js).
-$("btnSairConta").addEventListener("click", () => import("./confirmar.js?v=22").then((m) => m.sairDaConta({ antes: () => { try { sessionStorage.removeItem(CHAVE_AVAL); } catch {} } })));
+$("btnSairConta").addEventListener("click", () => import("./confirmar.js?v=23").then((m) => m.sairDaConta({ antes: () => { try { sessionStorage.removeItem(CHAVE_AVAL); } catch {} } })));
 
 // ======================================================
 // Atendimento do negócio (configurações)

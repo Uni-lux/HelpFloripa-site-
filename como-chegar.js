@@ -6,7 +6,7 @@
 //   comoChegar(a, { endereco: "Rua X, 10, Bairro, Cidade", geo, perto, nome, sub, toast })
 //     → procura o endereço; `geo` = ponto guardado (aproximado) e `perto` = centro da cidade, para conferir o achado e de reserva
 // =====================================================
-import { confirmarHF } from "./confirmar.js?v=22";
+import { confirmarHF } from "./confirmar.js?v=23";
 const num = (v) => (v == null || v === "" ? NaN : Number(v));
 const ponto = (p) => { const lat = num(p?.lat), lng = num(p?.lng); return Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 85 && Math.abs(lng) <= 180 ? { lat, lng } : null; };
 const achados = new Map(); // endereço → ponto (enquanto a página está aberta)

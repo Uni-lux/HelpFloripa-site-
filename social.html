@@ -299,6 +299,8 @@
     .cfg-grupo h4 { margin: 0 4px 8px; font-size: 11.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
     .cfg-lista { border-radius: 16px; border: 1px solid var(--line); background: var(--panel-2); overflow: hidden; }
     .cfg-row { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 54px; padding: 0 12px 0 14px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+    .cfg-row .curt-f { flex: none; width: 40px; height: 40px; border-radius: 8px; object-fit: cover; } .curt-l .avatar { width: 38px; height: 38px; flex: none; font-size: 13px; } .curt-l .cfg-nm b { display: flex; align-items: center; gap: 4px; } .curt-l { padding-top: 7px; padding-bottom: 7px; }
+    .folha-fundo:has(.curt-l), .foto-grande ~ .folha-fundo { z-index: 5700; }
     .cfg-row + .cfg-row { border-top: 1px solid var(--line); }
     .cfg-row > .i:first-child { width: 20px; height: 20px; color: var(--muted); flex: none; }
     .cfg-nm { flex: 1; min-width: 0; font-size: 14.5px; font-weight: 650; }
@@ -334,12 +336,12 @@
     a.cfg-row { text-decoration: none; padding-top: 8px; padding-bottom: 8px; }
     .cfg-row.vazio { color: var(--muted); font-size: 13px; cursor: default; }
 </style>
-  <link rel="stylesheet" href="salao.css?v=3" />
+  <link rel="stylesheet" href="salao.css?v=4" />
   <script type="module" src="firebase.js"></script>
   <script type="module" src="auth-guard.js"></script>
   <script type="module">
     // Barra inferior, menu lateral e contadores (os mesmos das outras páginas da rede).
-    import { iniciarRede, montarBarraRede, pintarBarraRede, ouvirAvisos } from "./rede.js?v=245";
+    import { iniciarRede, montarBarraRede, pintarBarraRede, ouvirAvisos } from "./rede.js?v=246";
     iniciarRede().then(() => { montarBarraRede(""); pintarBarraRede(); ouvirAvisos({ notificarNovos: false }); }).catch(() => {});
   </script>
 </head>
@@ -388,7 +390,7 @@
     <div id="conteudo" hidden>
       <section class="hs" id="hero" aria-label="Perfil">
         <a class="hs-avw" id="hsAvw"><div class="avatar hs-av" id="hsAv"></div></a>
-        <div class="hs-stats"><button type="button" class="hs-stat" data-ir="salao"><b id="stMom">–</b><span>momentos</span></button><button type="button" class="hs-stat" data-ir="conexoes"><b id="stCon">0</b><span>conexões</span></button><div class="hs-stat"><b id="stSeg">–</b><span>seguidores</span></div></div>
+        <div class="hs-stats"><button type="button" class="hs-stat" data-ir="salao"><b id="stMom">–</b><span>momentos</span></button><button type="button" class="hs-stat" data-ir="conexoes"><b id="stCon">0</b><span>conexões</span></button><button type="button" class="hs-stat" id="btCurt"><b id="stCurt">–</b><span>curtidas</span></button></div>
       </section>
       <nav class="abas-social" id="abasSocial" role="tablist" aria-label="Diário e conexões">
         <button type="button" role="tab" data-aba="salao" aria-selected="true" aria-controls="painelSalao" id="abaSalao">Diário</button>
@@ -420,7 +422,7 @@
     import { gravarNaRede } from "./gravar-rede.js?v=1";
     import { fotoSegura } from "./seguranca.js?v=8";
     import { proteger } from "./protecao.js?v=5";
-    import { confirmarHF } from "./confirmar.js?v=22";
+    import { confirmarHF } from "./confirmar.js?v=23";
     import { ESTILOS_DUO, lerModoDuo, montarModoDuo, valorDuo, textoModoDuo, salvarModoDuo, duoDaConta } from "./duo-modo.js?v=13";
     import { iconeEl, iconeEspecie } from "./icones-hf.js?v=4";
     import { QUEM_PODE } from "./presentes-base.js?v=2";
@@ -624,6 +626,7 @@
       if (!proprio) return clicavel ? () => irPerfil(c.outro) : null;
       return () => abrirMenu(c.perfil.nome || "Usuário", [
         !c.pendente && { rotulo: "Ver perfil", icone: "perfil", fn: () => irPerfil(c.outro) },
+        !c.pendente && c.cat === "duo" && { rotulo: "Cartão do duo", icone: "rosa", fn: () => abrirDuo(c) },
         !c.pendente && { rotulo: "Memória de vocês", icone: "lapis", fn: () => abrirMemoria(c) },
         !c.pendente && { rotulo: "Enviar um presente", icone: "presente", fn: () => irPresente(c.outro) },
         { rotulo: c.pendente ? (c.de === eu.uid ? "Cancelar pedido" : "Recusar pedido") : "Desfazer vínculo", icone: "lixo", perigo: true, fn: async () => {
@@ -664,7 +667,7 @@
       av.querySelector(".pet-bol")?.remove();
       const pb = petBolha(donoId); if (pb) av.appendChild(pb);
       $("heroSelo").toggleAttribute("hidden", !dono.verificado);
-      $("stCon").textContent = socialOculto ? "–" : String(aceitas().length);
+      $("stCon").textContent = socialOculto ? "–" : String(aceitas().length); $("stCon").nextElementSibling.textContent = !socialOculto && aceitas().length === 1 ? "conexão" : "conexões";
     }
     async function compartilhar() {
       const url = location.origin + location.pathname + `?uid=${encodeURIComponent(donoId)}`;
@@ -682,12 +685,63 @@
       { rotulo: "Enviar um presente", icone: "presente", fn: () => irPresente(donoId) },
       { rotulo: "Compartilhar", icone: "compartilhar", fn: compartilhar }
     ]));
-    // seguidores e seguindo (só a contagem, 2 leituras)
-    async function contarRede() {
-      const n = (campo) => fb.getCountFromServer(fb.query(fb.collection(fb.db, "relacoes"), fb.where("tipo", "==", "seguir"), fb.where(campo, "==", donoId))).then((r) => String(r.data().count)).catch(() => "–");
-      const seg = await n("alvoId");
-      $("stSeg").textContent = seg;
+    // ---------- curtidas das fotos (25/12/2026, print do dono: no lugar dos seguidores, que já estão no Perfil) ----------
+    // momentos_curtidas/{foto}_{quem}: contagem por foto (a soma vai no topo) e as que eu já dei. curt = null: ainda não deu para ler.
+    let curt = null, minhasCurt = new Set();
+    const curtCol = () => fb.collection(fb.db, "momentos_curtidas");
+    const nCurt = (m) => curt?.get(m.id) || 0;
+    const frCurt = (n) => `${n} ${n === 1 ? "curtida" : "curtidas"}`;
+    function pintarCurtidas() {
+      const total = curt ? fotosDe(momentos).reduce((s, m) => s + nCurt(m), 0) : null;
+      $("stCurt").textContent = total == null ? "–" : total.toLocaleString("pt-BR"); $("stCurt").nextElementSibling.textContent = total === 1 ? "curtida" : "curtidas";
+      $("btCurt").disabled = !proprio;
     }
+    async function lerCurtidas() {
+      const fotos = fotosDe(momentos);
+      try {
+        const [ns, meu] = await Promise.all([
+          Promise.all(fotos.map((m) => fb.getCountFromServer(fb.query(curtCol(), fb.where("momentoId", "==", m.id), ...(proprio ? [fb.where("autorId", "==", eu.uid)] : []))).then((r) => [m.id, r.data().count]))),
+          proprio ? null : fb.getDocs(fb.query(curtCol(), fb.where("uid", "==", eu.uid), fb.where("autorId", "==", donoId)))
+        ]);
+        curt = new Map(ns); minhasCurt = new Set((meu?.docs || []).map((d) => d.data().momentoId));
+      } catch (e) { console.warn("[Curtidas]", e?.code || e); return; }
+      desenharSalao();
+    }
+    let curtindo = false;
+    async function curtir(m, pintar) {
+      if (curtindo) return; curtindo = true;
+      const sim = !minhasCurt.has(m.id), antes = nCurt(m);
+      const por = (s, n) => { if (s) minhasCurt.add(m.id); else minhasCurt.delete(m.id); (curt ||= new Map()).set(m.id, Math.max(0, n)); pintar(); };
+      por(sim, antes + (sim ? 1 : -1));
+      try {
+        const ref = fb.doc(fb.db, "momentos_curtidas", `${m.id}_${eu.uid}`);
+        await gravarNaRede(() => sim ? fb.setDoc(ref, { momentoId: m.id, uid: eu.uid, autorId: donoId, em: fb.serverTimestamp() }) : fb.deleteDoc(ref), toast);
+      } catch (e) { por(!sim, antes); toast(e?.semRede ? e.message : "Não foi possível curtir agora."); }
+      curtindo = false; desenharSalao();
+    }
+    // Quem curtiu: só o dono vê. "m" = uma foto; sem ela, todas.
+    function quemCurtiu(m) {
+      abrirFolha("Curtidas", async (corpo, sair) => {
+        const aviso = el("p", "nota", "Carregando…"); corpo.appendChild(aviso);
+        try {
+          const s = await fb.getDocs(fb.query(curtCol(), fb.where("autorId", "==", eu.uid), ...(m ? [fb.where("momentoId", "==", m.id)] : []), fb.limit(300)));
+          if (s.empty && s.metadata.fromCache) throw new Error("sem conexão");
+          const l = s.docs.map((d) => d.data()).filter((x) => m || momentos.some((y) => y.id === x.momentoId)).sort((a, b) => (b.em?.toMillis?.() || 0) - (a.em?.toMillis?.() || 0)).slice(0, 100);
+          if (!l.length) { aviso.textContent = "Ninguém curtiu ainda."; return; }
+          const { docsPorIds } = await import("./leituras.js?v=9"), ps = await docsPorIds(fb, "perfis_publicos", l.map((x) => x.uid), 6e5);
+          aviso.remove(); const lista = listaCfg(corpo);
+          l.forEach((x) => {
+            const p = ps.get(x.uid) || {}, foto = momentos.find((y) => y.id === x.momentoId);
+            const a = linhaCfg("b", novoAvatar(p.fotoPerfil, p.nome), p.nome || "Usuário", [foto?.titulo, haQuanto(x.em)].filter(Boolean).join(" · "), { fn: () => { sair(); irPerfil(x.uid); } }); a.classList.add("curt-l");
+            if (p.verificado) a.querySelector(".cfg-nm b").appendChild(icone("selo", "i selo-v"));
+            if (foto && !m) { const i = el("img", "curt-f"); i.src = fotoOk(foto.foto); i.alt = ""; a.lastChild.replaceWith(i); }
+            lista.appendChild(a);
+          });
+        } catch (e) { aviso.textContent = "Não deu para carregar as curtidas agora."; console.warn("[Curtidas]", e?.code || e); }
+      });
+    }
+    const haQuanto = (t) => { const d = Date.now() - (t?.toMillis?.() || Date.now()); return d < 6e4 ? "agora" : d < 36e5 ? `há ${Math.floor(d / 6e4)} min` : d < 864e5 ? `há ${Math.floor(d / 36e5)} h` : d < 6048e5 ? `há ${Math.floor(d / 864e5)} d` : new Date(t.toMillis()).toLocaleDateString("pt-BR", { day: "numeric", month: "short" }).replace(".", ""); };
+    $("btCurt").addEventListener("click", () => { if (proprio) quemCurtiu(null); });
 
     const corDe = (cat) => ({ duo: "#ff4d6d", familia: "#f5b301", amizade: "#00adee", trabalho: "#2fbf71" }[cat] || "#00adee");
 
@@ -696,7 +750,7 @@
       return aceitas().map((c) => ({ uid: c.outro, nome: c.perfil.nome || "Usuário", foto: urlSegura(c.perfil.fotoPerfil) || "", papel: TIPOS[c.tipo]?.[0] || nomeGrupo(c.cat) }));
     }
     function abrirRedeHelp() {
-      import("./help-rede.js?v=19").then(({ abrirConfigHelp }) => abrirConfigHelp({ fb, uid: eu.uid, dados: conta || (conta = {}), social: socialDoHelp(), toast, aoSalvar: () => desenharCuidado() }))
+      import("./help-rede.js?v=20").then(({ abrirConfigHelp }) => abrirConfigHelp({ fb, uid: eu.uid, dados: conta || (conta = {}), social: socialDoHelp(), toast, aoSalvar: () => desenharCuidado() }))
         .catch(() => toast("Não foi possível abrir agora."));
     }
     function desenharCuidado() {
@@ -709,7 +763,7 @@
       const pedir = ata("a", "cdHelpPedir", "help", "Pedir ajuda"); pedir.classList.add("help"); pedir.href = "alertas.html?sos=novo";
       const rede = ata("b", "cdHelpRede", "escudo", "Rede de Help", () => abrirRedeHelp());
       box.replaceChildren(pedir, rede, ata("b", "cdPets", "pata", "Pets", () => abrirMeusPets()), ata("b", "cdPresentes", "presente", "Presentes", () => abrirPresentes()));
-      import("./help-rede.js?v=19").then(({ lerHelp, resumoHelp }) => {
+      import("./help-rede.js?v=20").then(({ lerHelp, resumoHelp }) => {
         const h = lerHelp(conta || {}), n = aceitas().length;
         rede.title = n || h.contatos.length ? resumoHelp(h, n) : "Escolha quem recebe quando você pedir ajuda"; rede.setAttribute("aria-label", "Rede de Help. " + rede.title);
         if (h.rapido) { segurarHelp(pedir); pedir.title = "Toque para pedir ajuda. Segure 1 segundo para o Help rápido."; pedir.setAttribute("aria-label", pedir.title); }
@@ -753,7 +807,7 @@
       });
     }
     function editarPetAqui(p) {
-      import("./pet-cadastro.js?v=22").then(({ abrirCadastroPet }) => abrirCadastroPet({
+      import("./pet-cadastro.js?v=23").then(({ abrirCadastroPet }) => abrirCadastroPet({
         fb, uid: eu.uid, dados: { ...dono, ...(conta || {}) }, pet: p, toast,
         aoSalvar: (novo) => { const l = (pets.get(eu.uid) || []).filter((x) => x.id !== novo.id); l.unshift(novo); pets.set(eu.uid, l); desenharTudo(); }
       })).catch(() => toast("Não foi possível abrir agora."));
@@ -818,10 +872,10 @@
       b.disabled = true;
       try {
         const { garantirConversa } = await import("./conversa-acesso.js?v=7");
-        const id = await garantirConversa(fb, eu.uid, c.outro);
-        const m = await import("./chat-gaveta.js?v=5");
+        const { id } = await garantirConversa(fb, eu.uid, c.outro, { soAbrir: true });
+        const m = await import("./chat-gaveta.js?v=6");
         m.abrirChat(`mensagens.html?conversa=${encodeURIComponent(id)}`);
-      } catch (e) { toast(e?.message && e.name === "ConversaFechada" ? e.message : "Não foi possível abrir a conversa."); }
+      } catch (e) { toast(e?.code === "conversa-fechada" ? e.message : "Não foi possível abrir a conversa."); }
       b.disabled = false;
     }
     // "visto há" das conexões (16/11/2026): online (bolinha verde) ou há quanto tempo esteve no site
@@ -857,7 +911,7 @@
         const art = el("article", "pessoa" + (c.pendente ? " pend" : "")); art.dataset.cat = c.cat; art.dataset.id = c.id; art.style.setProperty("--cor", corDe(c.cat));
         const abre = proprio || clicavel;
         const corpoBt = el(abre && !c.pendente ? "button" : "div", "pe-corpo");
-        if (abre && !c.pendente) { corpoBt.type = "button"; corpoBt.setAttribute("aria-label", `Ver o perfil de ${p.nome || "Usuário"}`); corpoBt.addEventListener("click", () => (c.cat === "duo" ? abrirDuo(c) : irPerfil(c.outro))); }
+        if (abre && !c.pendente) { corpoBt.type = "button"; corpoBt.setAttribute("aria-label", `Ver o perfil de ${p.nome || "Usuário"}`); corpoBt.addEventListener("click", () => irPerfil(c.outro)); }
         const av = el("div", "pe-av"); av.appendChild(novoAvatar(p.fotoPerfil, p.nome)); if (on) av.appendChild(el("i", "on"));
         const pb = petBolha(c.outro); if (pb) av.appendChild(pb);
         const nome = el("div", "pe-nome"); const b = el("b"); b.appendChild(el("span", null, p.nome || "Usuário"));
@@ -884,7 +938,7 @@
 
     // ---------- Akai Ito (16/11/2026: uma linha compacta que abre o cartão do duo, duo-cartao.js) ----------
     function abrirDuo(c) {
-      import("./duo-cartao.js?v=13").then(({ abrirCartaoDuo }) => abrirCartaoDuo({
+      import("./duo-cartao.js?v=14").then(({ abrirCartaoDuo }) => abrirCartaoDuo({
         fb, eu: eu.uid, dono: { uid: donoId, nome: dono.nome, fotoPerfil: dono.fotoPerfil },
         vinculo: { ...c, papel: TIPOS[c.tipo]?.[0] || "Duo" }, perfil: c.perfil, podeAbrir: proprio || clicavel, toast,
         retrato: c.retrato ? lerRetrato(c) : null,
@@ -1263,7 +1317,7 @@
     function protegerFoto(bloco, midia) { if (!proprio && dono?.protegido === true) proteger(bloco, { midias: [midia] }); }
     function desenharSalao() {
       const fotos = fotosDe(momentos);
-      $("stMom").textContent = String(fotos.length);
+      $("stMom").textContent = String(fotos.length); $("stMom").nextElementSibling.textContent = fotos.length === 1 ? "momento" : "momentos"; pintarCurtidas();
       // destaques do Flash (a fileira redonda, em cima). Segurar um edita; o Arquivo fica no ⋯.
       $("secDqf").hidden = !dqs.length;
       $("dqf").replaceChildren(...dqs.map((d) => {
@@ -1312,6 +1366,7 @@
         protegerFoto(t, quadro);
         if (m.fixado) { const f = el("span", "g-fix"); f.title = "Fixada no topo"; f.appendChild(icone("fixar", "")); t.appendChild(f); }
         if (proprio && m.ver !== "todos") { const tr = el("span", "g-tranca"); tr.title = VER_MOMENTO[m.ver]?.[0] || ""; tr.appendChild(icone("tranca", "")); t.appendChild(tr); }
+        if (nCurt(m)) { const s = el("span", "g-curt"); s.title = frCurt(nCurt(m)); s.append(icone("estrela-c", ""), document.createTextNode(String(nCurt(m)))); t.appendChild(s); }
         if (["revista", "polaroid", "filme"].includes(modeloGal) && (m.titulo || m.data)) t.appendChild(el("span", "g-leg", m.titulo || dataMomento(m)));
         g.appendChild(t);
       });
@@ -1359,6 +1414,11 @@
           m.com.slice(0, 4).forEach((u) => { const p = conexoes.find((x) => x.outro === u)?.perfil || (u === donoId ? dono : null); if (p) { pilha.appendChild(novoAvatar(p.fotoPerfil, p.nome)); nomes.push(primeiroNome(p.nome)); } });
           if (nomes.length) { c.append(pilha, el("span", null, "com " + (nomes.length > 2 ? `${nomes.slice(0, 2).join(", ")} e mais ${m.com.length - 2}` : nomes.join(" e ")))); info.appendChild(c); }
         }
+        if (fotoOk(m.foto)) { // curtir (quem visita) ou ver quem curtiu (o dono)
+          const bc = botao("mv-curtir", null, () => (proprio ? quemCurtiu(m) : curtir(m, pintarBc))), tx = el("span"); bc.append(icone("estrela-c", ""), tx);
+          const pintarBc = () => { const n = nCurt(m), on = minhasCurt.has(m.id); tx.textContent = n ? frCurt(n) : proprio ? "0 curtidas" : "Curtir"; bc.classList.toggle("on", proprio ? n > 0 : on); if (!proprio) { bc.setAttribute("aria-pressed", String(on)); bc.setAttribute("aria-label", (on ? "Tirar a curtida" : "Curtir") + (n ? `, ${frCurt(n)}` : "")); } };
+          pintarBc(); info.appendChild(bc);
+        }
         if (proprio) {
           const ac = el("div", "mv-acoes");
           const fix = botao(m.fixado ? "on" : "", null, async () => { await fixarMomento(m, !m.fixado); fix.classList.toggle("on", !!m.fixado); fix.lastChild.textContent = m.fixado ? "Fixada" : "Fixar"; });
@@ -1390,7 +1450,9 @@
     }
     async function apagarMomento(m) {
       if (!(await confirmarHF({ titulo: "Apagar do diário?", texto: "Este momento sai do seu diário para sempre.", ok: "Apagar", icone: "lixo" }))) return false;
-      try { await fb.deleteDoc(fb.doc(fb.db, "momentos", m.id)); momentos = momentos.filter((x) => x.id !== m.id); desenharSalao(); toast("Apagado"); return true; }
+      try {
+        await fb.getDocs(fb.query(curtCol(), fb.where("autorId", "==", eu.uid), fb.where("momentoId", "==", m.id))).then((s) => Promise.all(s.docs.map((d) => fb.deleteDoc(d.ref)))).catch(() => {}); // as curtidas vão junto
+        await fb.deleteDoc(fb.doc(fb.db, "momentos", m.id)); momentos = momentos.filter((x) => x.id !== m.id); desenharSalao(); toast("Apagado"); return true; }
       catch { toast("Não foi possível apagar."); return false; }
     }
 
@@ -1617,7 +1679,7 @@
           desenharTudo();
           irAba(new URLSearchParams(location.search).get("aba") === "conexoes" ? "conexoes" : "salao", false);
           if (proprio && ["#duoModos", "#privacidade", "#config"].includes(location.hash)) abrirConfig(location.hash === "#duoModos" ? "duoModos" : "");
-          contarRede();
+          lerCurtidas();
           ligarApp();
           carregarPets().then(() => { if (pets.size) desenharTudo(); });
         } catch (e) {

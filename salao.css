@@ -57,6 +57,13 @@
 .mv-com .pilha { display: flex; }
 .mv-com .pilha .avatar { width: 24px; height: 24px; font-size: 9px; box-shadow: 0 0 0 2px #000; }
 .mv-com .pilha .avatar + .avatar { margin-left: -7px; }
+.mv-curtir { justify-self: start; align-self: flex-start; display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 14px; border: 1px solid rgba(255, 255, 255, .16); border-radius: 20px; background: rgba(255, 255, 255, .06); color: #fff; font: 700 13.5px/1 var(--font); cursor: pointer; }
+.mv-curtir svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linejoin: round; }
+.mv-curtir.on svg { fill: #ffd166; stroke: #ffd166; }
+.g-tile .g-curt { position: absolute; left: 6px; bottom: 6px; display: inline-flex; align-items: center; gap: 3px; height: 20px; padding: 0 7px 0 5px; border-radius: 10px; background: rgba(0, 0, 0, .55); color: #fff; font: 700 11px/1 var(--font); }
+.g-tile .g-curt svg { width: 11px; height: 11px; fill: #ffd166; stroke: none; }
+.galeria.mg-polaroid .g-tile .g-curt { left: 14px; bottom: 42px; }
+.galeria.mg-revista .g-tile .g-curt, .galeria.mg-filme .g-tile .g-curt { bottom: auto; top: 6px; }
 .mv-acoes { display: flex; gap: 8px; margin-top: 4px; }
 .mv-acoes button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 38px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, .16); background: rgba(255, 255, 255, .06); color: #fff; font-size: 12.5px; font-weight: 750; cursor: pointer; }
 .mv-acoes button svg { width: 15px; height: 15px; }

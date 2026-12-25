@@ -1,7 +1,7 @@
 // =====================================================
 // Gaveta de mensagens: nas páginas do site (início, vitrines, ajuda...), o link
 // "Mensagens" abre as conversas por cima da página atual, sem sair dela.
-// No celular ocupa a tela; no computador fica à direita. O "voltar" fecha.
+// Só no computador (à direita). No celular e na rede abre o Mensagens de verdade. O "voltar" fecha.
 // Ctrl/Cmd + clique continua abrindo a página de mensagens normalmente.
 // =====================================================
 const CSS = `
@@ -51,7 +51,18 @@ function montar() {
 function avisarQuadro() {
   try { const w = quadro?.contentWindow; if (!w) return; w.__hfGavetaAberta = aberta; w.dispatchEvent(new Event("hf:gaveta")); } catch {}
 }
+// Na rede e no celular não há gaveta (25/12/2026, print do dono: aparecia "Mensagens" duas vezes): abre a conversa na aba ou na
+// página do Mensagens, e o voltar traz de volta. A gaveta fica só no computador.
+const rede = () => { try { return window.parent !== window && window.parent === window.top ? window.top.__hfShell || null : null; } catch { return null; } };
+export const semGaveta = () => !!rede()?.abrirConversa || matchMedia("(max-width: 820px)").matches;
 export function abrirChat(url = "mensagens.html") {
+  if (semGaveta()) {
+    const q = new URLSearchParams(url.split("?")[1] || ""), c = q.get("conversa"), S = rede();
+    if (S?.abrirConversa && c && S.abrirConversa(c)) return;
+    if (S?.abrirConversa && !q.toString()) { S.ir("mensagens"); return; }
+    if (c) { q.set("volta", "1"); url = "mensagens.html?" + q; }
+    window.__hfNavegando = true; location.href = url; return;
+  }
   if (!gaveta) montar();
   // Mesmo link de novo, mas lá dentro a pessoa já saiu daquela conversa: abre a conversa pedida (antes mostrava a lista).
   const conv = new URLSearchParams(url.split("?")[1] || "").get("conversa");

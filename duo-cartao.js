@@ -203,7 +203,7 @@ export async function abrirCartaoDuo(op) {
   const bio = el("p", "dc-bio"); bio.hidden = true;
 
   const fotosCab = el("div", "dc-fotos-cab"); fotosCab.append(el("span", null, "Fotos"));
-  const verSalao = el("a", null, "Ver o salão"); verSalao.href = `social.html?uid=${encodeURIComponent(v.outro)}`; verSalao.hidden = true; fotosCab.appendChild(verSalao);
+  const verSalao = el("a", null, "Ver o diário"); verSalao.href = `social.html?uid=${encodeURIComponent(v.outro)}`; verSalao.hidden = true; fotosCab.appendChild(verSalao);
   const fotos = el("div", "dc-fotos q3"); fotos.append(...Array.from({ length: 3 }, () => el("span", "dc-ft vazio")));
 
   const nums = el("div", "dc-nums");
@@ -218,9 +218,8 @@ export async function abrirCartaoDuo(op) {
     try {
       const { garantirConversa } = await import("./conversa-acesso.js?v=7");
       const { id } = await garantirConversa(fb, eu, v.outro, { soAbrir: true });
-      sair();
-      const m = await import("./chat-gaveta.js?v=5");
-      m.abrirChat(`mensagens.html?conversa=${encodeURIComponent(id)}`);
+      const m = await import("./chat-gaveta.js?v=6"), url = `mensagens.html?conversa=${encodeURIComponent(id)}`;
+      if (m.semGaveta()) { m.abrirChat(url); sair(); } else { sair(); m.abrirChat(url); } // trocando de página, o passo do cartão no histórico não pode desfazer a troca
     } catch (e) { msg.disabled = false; const t = e?.name === "ConversaFechada" ? e.message : "Não foi possível abrir a conversa."; op.toast ? op.toast(t) : alert(t); }
   });
   const pres = btn("", IC.presente, "", () => { location.href = `presentes.html?para=${encodeURIComponent(v.outro)}`; }, "Enviar um presente");
@@ -258,9 +257,11 @@ export async function abrirCartaoDuo(op) {
   fotos.className = "dc-fotos q" + mostrar.length;
   fotos.replaceChildren(...mostrar.map((f, i) => {
     const b = el("button", "dc-ft"); b.type = "button";
-    b.setAttribute("aria-label", f.tipo === "salao" ? "Abrir o salão" : "Abrir a publicação");
-    const im = el("img"); im.src = f.foto; im.alt = ""; im.loading = "lazy"; im.decoding = "async"; b.appendChild(im);
-    if (f.tipo === "salao" && i === 0) b.appendChild(el("span", "tag", "Salão"));
+    b.setAttribute("aria-label", f.tipo === "salao" ? "Abrir o diário" : "Abrir a publicação");
+    const im = el("img"); im.alt = ""; im.loading = "lazy"; im.decoding = "async"; b.appendChild(im);
+    // Foto que não abre (apagada, link que caiu): sai da grade, em vez do quadro vazio com o ícone quebrado.
+    im.addEventListener("error", () => { b.remove(); const n = fotos.children.length; if (n) fotos.className = "dc-fotos q" + n; else { fotos.remove(); fotosCab.hidden = true; } }); im.src = f.foto;
+    if (f.tipo === "salao" && i === 0) b.appendChild(el("span", "tag", "Diário"));
     if (i === mostrar.length - 1 && lista.length > mostrar.length) b.appendChild(el("span", "mais", "+" + (lista.length - mostrar.length)));
     b.addEventListener("click", () => {
       const ultima = i === mostrar.length - 1 && lista.length > mostrar.length;
@@ -444,7 +445,8 @@ export function abrirPreviaDuo(op) {
       const f = quatro[i];
       if (!f) return el("span", "dp-ft vaga");
       const b = el("button", "dp-ft"); b.type = "button"; b.setAttribute("aria-label", f.tipo === "diario" ? "Ver a publicação" : "Ver no cartão do duo");
-      const im = el("img"); im.src = f.foto; im.alt = ""; im.loading = "lazy"; im.decoding = "async"; b.appendChild(im);
+      const im = el("img"); im.alt = ""; im.loading = "lazy"; im.decoding = "async"; b.appendChild(im);
+      im.addEventListener("error", () => im.remove()); im.src = f.foto; // foto que não abre: fica só o quadro, sem o ícone quebrado
       b.addEventListener("click", () => sair(() => (f.tipo === "diario" && op.abrirPost ? op.abrirPost(f.id) : abrirCartaoDuo({ ...op, aoFechar: op.aoFecharCartao }))));
       return b;
     }));

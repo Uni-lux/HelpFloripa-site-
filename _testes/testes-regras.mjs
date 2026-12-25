@@ -2622,6 +2622,17 @@ if (!SEM_DESAP) {
   await t("salão: não muda a data de criação", () => assertFails(updateDoc(doc(ctx("slo"), "momentos", "m1"), { criadoEm: antigo, atualizadoEm: serverTimestamp() })));
   await t("salão: outra pessoa não edita", () => assertFails(updateDoc(doc(ctx("slf"), "momentos", "m1"), { titulo: "x", atualizadoEm: serverTimestamp() })));
   await t("salão: outra pessoa não apaga", () => assertFails(deleteDoc(doc(ctx("slf"), "momentos", "m1"))));
+  // Curtidas das fotos (25/12/2026)
+  const cur = (m, u, x = {}) => ({ momentoId: m, uid: u, autorId: "slo", em: serverTimestamp(), ...x }), curt = (u, m, x, id) => setDoc(doc(ctx(u), "momentos_curtidas", id || `${m}_${u}`), cur(m, u, x));
+  await t("curtida: quem vê a foto curte", async () => { await assertSucceeds(curt("slx", "m1")); await assertSucceeds(curt("slv", "m2")); await assertSucceeds(curt("slf", "m3")); });
+  await t("curtida: quem não vê a foto não curte", async () => { await assertFails(curt("slx", "m2")); await assertFails(curt("slv", "m3")); await assertFails(curt("slf", "m4")); await assertFails(curt("slx", "naoexiste")); });
+  await t("curtida: bloqueado não curte", () => assertFails(curt("slb", "m1")));
+  await t("curtida: nem a própria, nem no nome de outra pessoa, nem duas vezes", async () => { await assertFails(curt("slo", "m1")); await assertFails(setDoc(doc(ctx("slf"), "momentos_curtidas", "m1_slx2"), cur("m1", "slx2"))); await assertFails(curt("slx", "m1")); await assertFails(curt("slf", "m1", {}, "m1_slf_2")); });
+  await t("curtida: dono, data e campos conferidos", async () => { await assertFails(curt("slf", "m1", { autorId: "slv" })); await assertFails(curt("slf", "m1", { em: antigo })); await assertFails(curt("slf", "m1", { nota: 5 })); });
+  const cq = (u, ...w) => getDocs(query(collection(ctx(u), "momentos_curtidas"), ...w.map(([a, b]) => where(a, "==", b))));
+  await t("curtida: conta por foto quem pode ver a foto", async () => { await assertSucceeds(cq("slf", ["momentoId", "m1"])); await assertSucceeds(cq("slf", ["momentoId", "m3"])); await assertFails(cq("slx", ["momentoId", "m2"])); await assertFails(cq("slb", ["momentoId", "m1"])); });
+  await t("curtida: o dono vê as que recebeu, cada um as que deu, ninguém as dos outros", async () => { await assertSucceeds(cq("slo", ["autorId", "slo"])); await assertSucceeds(cq("slo", ["autorId", "slo"], ["momentoId", "m1"])); await assertSucceeds(cq("slx", ["uid", "slx"], ["autorId", "slo"])); await assertFails(cq("slx", ["autorId", "slo"])); await assertFails(cq("slf", ["uid", "slx"])); });
+  await t("curtida: tira quem deu ou o dono, os outros não", async () => { await assertFails(deleteDoc(doc(ctx("slf"), "momentos_curtidas", "m1_slx"))); await assertSucceeds(deleteDoc(doc(ctx("slx"), "momentos_curtidas", "m1_slx"))); await assertSucceeds(deleteDoc(doc(ctx("slo"), "momentos_curtidas", "m2_slv"))); });
   await t("salão: dono apaga", () => assertSucceeds(deleteDoc(doc(ctx("slo"), "momentos", "m4"))));
 }
 

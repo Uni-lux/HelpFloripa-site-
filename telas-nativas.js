@@ -4,7 +4,7 @@
 // tocar, deslizar e voltar mostram sempre a mesma. O desenho vem da própria página (tela-nativa.js): um modelo só.
 // O app guarda a última cópia do seu Perfil: ele abre na hora, e a página assume quando termina de carregar.
 import { camadaAberta } from "./deslizar-flash.js?v=15";
-import { nativaLigada } from "./msgs-nativa.js?v=4";
+import { nativaLigada } from "./msgs-nativa.js?v=5";
 
 // false = o Perfil e as Configurações da página, como antes (vale sem app novo); true = junto com o Mensagens do app.
 const PERFIL_NATIVO = true;
