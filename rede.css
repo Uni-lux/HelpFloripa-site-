@@ -4687,3 +4687,7 @@ html:has(> body.com-barra), body.com-barra { overflow-x: clip; }
 /* Tela desenhada pelo app do Android por cima (tela-nativa.js): a página fica medida e viva embaixo, sem aparecer nem receber toques. */
 html.app-cobre body > .topo, html.app-cobre body > .pagina, html.app-cobre .toast { opacity: 0 !important; transition: none !important; pointer-events: none !important; }
 html.app-cobre body > .topo *, html.app-cobre body > .pagina * { pointer-events: none !important; }
+/* Meu diário no perfil: um ícone igual ao ⋯ (salao-base.js) */
+.pf2 .pf-corpo:not(.sem-destaques) .pf-acoes:has(> .pf-salao) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 36px 36px; }
+.pf2 .pf-acoes > .btn.icone.pf-salao { display: grid; place-items: center; gap: 0; width: 36px; min-width: 0; padding: 0; box-sizing: border-box; }
+.pf2 .pf-corpo.sem-destaques .pf-salao { display: none !important; }

@@ -53,7 +53,7 @@ const marc = await Promise.all(velhos.map((id) => db.doc(`stories/${id}`).get().
 ok(marc.every(Boolean), "os flashes do destaque ficam marcados como destacados (visíveis depois das 24 h)");
 await p.waitForTimeout(600);
 await p.goto(BASE + "usuarios.html"); await p.waitForSelector("#meuPerfil .pf-salao:not([hidden])", { timeout: 15000 }).catch(() => {}); await p.waitForTimeout(800);
-ok((await p.locator("#meuPerfil .pf-salao").textContent()).includes("1 destaque") && await p.locator("#meuPerfil .pf-salao .ps-fotos i.dq img").count() === 1, "perfil: cartão do Salão com o destaque e a capa");
+ok(await p.locator("#meuPerfil .pf-salao").getAttribute("href") === "social.html", "perfil: o ícone do Meu diário leva aos destaques");
 await p.goto(BASE + "social.html"); await p.waitForSelector("#dqf a", { timeout: 15000 }); await p.waitForTimeout(500);
 ok(await p.locator("#dqf a", { hasText: "Viagem" }).locator("img").count() === 1, "Salão: o destaque 'Viagem' aparece com a capa");
 await p.screenshot({ path: "saida/fd-perfil.png" });

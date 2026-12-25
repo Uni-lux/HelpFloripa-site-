@@ -108,64 +108,26 @@ export function reduzirFotoSalao(arquivo, limite = LIMITE_FOTO) {
   });
 }
 
-// ---------- cartão do Salão no perfil (no lugar da fileira de destaques) ----------
-let estilo = false;
-function css() {
-  if (estilo) return; estilo = true;
-  const s = document.createElement("style");
-  s.textContent = `.pf-salao{display:grid;gap:10px;width:100%;margin:14px 0 2px;padding:12px;border-radius:18px;border:1px solid var(--line);background:linear-gradient(135deg,color-mix(in srgb,var(--accent,#00adee) 9%,var(--panel-2,transparent)),var(--panel-2,transparent) 60%);color:var(--text);text-align:left;text-decoration:none;font:inherit;cursor:pointer;box-sizing:border-box}
-.pf-salao[hidden],.pf-corpo.sem-destaques .pf-salao{display:none}
-.pf-salao .ps-cab{display:flex;align-items:center;gap:10px;min-width:0}
-.pf-salao .ps-ic{flex:none;width:34px;height:34px;border-radius:11px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,#00adee,#6d5bd0)}
-.pf-salao .ps-ic svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-.pf-salao .ps-tx{flex:1;min-width:0;display:grid;gap:1px}
-.pf-salao .ps-tx b{font-size:14px;font-weight:800}
-.pf-salao .ps-tx small{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pf-salao .ps-seta{flex:none;color:var(--muted);font-size:20px;line-height:1}
-.pf-salao .ps-fotos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-.pf-salao .ps-fotos i{position:relative;aspect-ratio:1;border-radius:12px;overflow:hidden;background:color-mix(in srgb,var(--text) 7%,transparent)}
-.pf-salao .ps-fotos i.dq{border-radius:50%;box-shadow:0 0 0 2px var(--panel,#fff),0 0 0 3.5px color-mix(in srgb,var(--accent,#00adee) 70%,transparent)}
-.pf-salao .ps-fotos img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.pf-salao .ps-fotos i.mais{display:grid;place-items:center;font-size:13px;font-weight:800;color:var(--muted)}`;
-  document.head.appendChild(s);
-}
-const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
-const ICONE_SALAO = '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 15.5l5-5 4 4 3-3 6 6"/><circle cx="15.5" cy="8.5" r="1.6"/>';
+// ---------- botão do Meu diário no perfil (25/12/2026, pedido do dono: "compactado, apenas um ícone") ----------
+// Um ícone na fileira de botões, igual ao ⋯ (antes era um cartão com fotos, que ocupava meia tela e lia as fotos dos momentos).
+const ICONE_DIARIO = '<path d="M12 6.6C10 5.1 7 4.5 3.5 4.8v13.3C7 17.8 10 18.4 12 19.9c2-1.5 5-2.1 8.5-1.8V4.8C17 4.5 14 5.1 12 6.6z"/><path d="M12 6.6v13.3"/>';
 
-// Monta (ou atualiza) o cartão dentro do .pf-corpo. "nome" = primeiro nome de quem é o perfil.
+/** Põe (ou atualiza) o botão dentro do .pf-corpo. "nome" = primeiro nome de quem é o perfil. No perfil dos outros só aparece se há algo para ver. */
 export async function salaoNoPerfil(fb, corpo, eu, uid, nome) {
-  if (!corpo || !uid || !fb) return;
-  css();
-  let a = corpo.querySelector(".pf-salao");
-  if (!a) { a = document.createElement("a"); a.className = "pf-salao"; a.hidden = true; corpo.appendChild(a); }
-  a.href = eu === uid ? "social.html" : `social.html?uid=${encodeURIComponent(uid)}`;
-  const rel = await relacaoCom(fb, eu, uid);
-  const [lista, total, dqs] = await Promise.all([lerMomentos(fb, eu, uid, rel, { limite: 4 }), contarMomentos(fb, eu, uid, rel), lerDestaquesFlash(fb, uid)]);
-  if (!a.isConnected) return;
-  const meu = eu === uid;
-  const fotos = lista.map((m) => fotoOk(m.foto)).filter(Boolean);
-  if (!total && !dqs.length && !meu) { a.hidden = true; return; }
-  const partes = [];
-  if (total) partes.push(`${total} ${total === 1 ? "momento" : "momentos"}`);
-  if (dqs.length) partes.push(`${dqs.length} ${dqs.length === 1 ? "destaque" : "destaques"} do Flash`);
-  a.innerHTML = "";
-  const cab = document.createElement("span"); cab.className = "ps-cab";
-  const ic = document.createElement("span"); ic.className = "ps-ic"; ic.innerHTML = svg(ICONE_SALAO);
-  const tx = document.createElement("span"); tx.className = "ps-tx";
-  const b = document.createElement("b"); b.textContent = meu ? "Meu diário" : `Diário de ${nome || "Usuário"}`;
-  const sm = document.createElement("small"); sm.textContent = partes.join(" · ") || (meu ? "Monte o seu: fotos favoritas e destaques do Flash" : "");
-  tx.append(b, sm);
-  const seta = document.createElement("span"); seta.className = "ps-seta"; seta.textContent = "›"; seta.setAttribute("aria-hidden", "true");
-  cab.append(ic, tx, seta);
-  a.appendChild(cab);
-  const capas = [...fotos.map((u) => ["", u]), ...dqs.filter((d) => /^data:image\/jpeg;base64,/.test(d.capaMini || "")).map((d) => ["dq", d.capaMini])].slice(0, 4);
-  if (capas.length) {
-    const g = document.createElement("span"); g.className = "ps-fotos";
-    capas.forEach(([cls, u]) => { const i = document.createElement("i"); if (cls) i.className = cls; const im = document.createElement("img"); im.src = u; im.alt = ""; im.loading = "lazy"; i.appendChild(im); g.appendChild(i); });
-    const resto = total + dqs.length - capas.length;
-    if (capas.length === 4 && resto > 0) { const ult = g.lastChild; ult.classList.add("mais"); ult.replaceChildren(document.createTextNode("+" + (resto + 1))); }
-    a.appendChild(g);
+  const acoes = corpo?.querySelector(".pf-acoes"); if (!acoes || !uid || !fb) return;
+  const meu = eu === uid; let ha = meu;
+  if (!meu) {
+    const rel = await relacaoCom(fb, eu, uid);
+    const [total, dqs] = await Promise.all([contarMomentos(fb, eu, uid, rel), lerDestaquesFlash(fb, uid)]);
+    ha = total > 0 || dqs.length > 0;
   }
-  a.setAttribute("aria-label", b.textContent + (partes.length ? ": " + partes.join(", ") : ""));
-  a.hidden = false;
+  if (!acoes.isConnected) return;
+  let a = acoes.querySelector(".pf-salao");
+  if (!ha) { a?.remove(); return; }
+  if (!a) {
+    a = document.createElement("a"); a.className = "btn sec icone pf-salao"; a.innerHTML = `<svg class="i s" viewBox="0 0 24 24" aria-hidden="true">${ICONE_DIARIO}</svg>`;
+    acoes.insertBefore(a, acoes.lastElementChild); // antes do ⋯
+  }
+  a.href = meu ? "social.html" : `social.html?uid=${encodeURIComponent(uid)}`;
+  a.title = meu ? "Meu diário" : `Diário de ${nome || "Usuário"}`; a.setAttribute("aria-label", a.title);
 }
