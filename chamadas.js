@@ -1106,9 +1106,18 @@ async function ligarPeloApp(eu, { para, nome, foto, conv, tipo }) {
     return null;
   } finally { marcarOcupado(false); comum().saindo = null; }
 }
+// Quem pode me ligar (escolha da outra pessoa, 25/12/2026). Demorou = segue: as regras do banco conferem de novo.
+const naoRecebe = (nome) => `${nome ? nomeCurto(nome) : "Esta pessoa"} não recebe ligações suas. Mande uma mensagem.`;
+async function recebeLigacao(eu, para, fresco = false) {
+  try {
+    const m = await import("./conversa-acesso.js?v=7");
+    return await Promise.race([m.aceitaLigacao({ db: db(), doc, getDoc }, eu, para, fresco), new Promise((ok) => setTimeout(() => ok(true), 2000))]);
+  } catch { return true; }
+}
 // O banco recusou a chamada: se foi o limite de ligações sem resposta (o servidor conta), diz quanto falta.
-async function motivoRecusa(eu, para) {
+async function motivoRecusa(eu, para, nome) {
   const padrao = "Não foi possível ligar para esta pessoa agora.";
+  if (!(await recebeLigacao(eu, para, true))) return naoRecebe(nome);
   try {
     const s = await Promise.race([getDoc(doc(db(), "servidor_ligacoes", eu)), new Promise((_, nao) => setTimeout(nao, 3000))]);
     if (!s.exists()) return padrao;
@@ -1120,8 +1129,9 @@ async function motivoRecusa(eu, para) {
   } catch { return padrao; }
 }
 const telaEscondida = () => document.visibilityState === "hidden" && !window.__hfTesteFundo;
+// equipe = pelo chat da equipe do site (a escolha "Quem pode me ligar" não vale entre colegas).
 // ligar({ para, nome, foto, conv, tipo }) → resolve com { status, duracaoSeg } quando a chamada acaba.
-export function ligar({ para, nome, foto, conv, tipo = "audio" }) {
+export function ligar({ para, nome, foto, conv, tipo = "audio", equipe = false }) {
   return new Promise(async (resolver) => {
     const eu = auth()?.currentUser?.uid;
     if (!eu || !db()) return resolver({ status: "erro", erro: "Entre na sua conta para ligar." });
@@ -1130,6 +1140,7 @@ export function ligar({ para, nome, foto, conv, tipo = "audio" }) {
     if (navigator.onLine === false) return resolver({ status: "erro", erro: "Sem internet. Conecte-se para ligar." });
     // Ligação só sai com a página à vista: um pedido que ficou esperando com o app no fundo não liga sozinho depois.
     if (telaEscondida()) return resolver({ status: "erro", erro: "Abra o app para ligar." });
+    if (!equipe && !(await recebeLigacao(eu, para))) return resolver({ status: "erro", erro: naoRecebe(nome) });
     // App do Android com a ligação nativa: a tela, o som e a conexão são do celular; aqui só espera o fim (o cartão da
     // ligação no chat sai com o resultado, igual).
     // Dois toques em "Ligar" abriam dois pedidos: o segundo voltava "ocupado" e apagava a marca da ligação que estava saindo.
@@ -1193,7 +1204,7 @@ export function ligar({ para, nome, foto, conv, tipo = "audio" }) {
       console.warn("[Chamada]", e?.code || e);
       if (fim) return;
       fim = true; finalizarLocal(ctx);
-      return resolver({ status: "erro", erro: e?.code === "permission-denied" ? await motivoRecusa(eu, para) : e?.code === "sem-resposta" ? "A internet está fraca demais para ligar. Tente de novo." : "Não foi possível ligar agora." });
+      return resolver({ status: "erro", erro: e?.code === "permission-denied" ? await motivoRecusa(eu, para, nome) : e?.code === "sem-resposta" ? "A internet está fraca demais para ligar. Tente de novo." : "Não foi possível ligar agora." });
     }
     // Cancelou enquanto a chamada era criada: antes ela ficava "chamando" e a outra pessoa via tocar por 45 s.
     if (fim) { if (ctx.fimPendente) updateDoc(ctx.ref, { status: ctx.fimPendente, fimEm: serverTimestamp(), encerradaPor: eu }).catch(() => {}); return; }

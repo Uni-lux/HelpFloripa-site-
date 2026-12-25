@@ -15,14 +15,14 @@ import { ligarDeslizarFlash, camadaAberta } from "./deslizar-flash.js?v=15";
 import { ligarPuxar } from "./puxar-atualizar.js?v=14";
 import { ligarQuadro, casca } from "./quadro-rede.js?v=4";
 import { nativaLigada, podeTestarNativa, ligarNativa } from "./msgs-nativa.js?v=4";
-import { ligarConversaNativa } from "./conversa-nativa.js?v=4";
+import { ligarConversaNativa } from "./conversa-nativa.js?v=5";
 import { textoDoFlash, guardarParaAbrir } from "./flash-direto.js?v=1";
 ligarQuadro(); // dentro da rede (rede.html): os itens da barra trocam de aba sem recarregar
 ligarDeslizarFlash(); // deslizar para o lado na lista de conversas troca de aba da barra de baixo
 import { conferirEmail, emailPendente, MSG_EMAIL, midiaSegura, mostrarAvisoEmail } from "./seguranca.js?v=8";
 import { confirmarHF as confirmarNaPagina } from "./confirmar.js?v=22";
 import { relogioDe, ufDe } from "./fuso.js?v=1";
-import { textoChamada, descreverChamada, duracaoTexto, aquecerLigacao, avisarMensagemJa } from "./chamadas.js?v=45";
+import { textoChamada, descreverChamada, duracaoTexto, aquecerLigacao, avisarMensagemJa } from "./chamadas.js?v=46";
 import { arquivadaPara } from "./mensagens-novas.js?v=4";
 import { avaliarNegocio, avaliarCliente, estrelas, whatsAvaliacao, TIPOS_NEGOCIO, lerResumos, media, notaTexto } from "./avaliacoes.js?v=34";
 import { buscarPessoas } from "./pessoas.js?v=11";
@@ -47,7 +47,7 @@ import { abrirQueixa } from "./queixas.js?v=46";
 import { corrigirTexto, carregarLexico } from "./corretor.js?v=15";
 import { iconeEl, iconeSos, iconePresente, iconeMimo } from "./icones-hf.js?v=4";
 import { MIMOS } from "./presentes-base.js?v=2";
-import { garantirConversa, semMensagem, aceitaAoEscrever, solicitacaoParaMim, decidirSolicitacao, MSG_PESSOAL, MSG_NEGOCIOS, prefMensagens, esquecerPrefMensagens } from "./conversa-acesso.js?v=6";
+import { garantirConversa, semMensagem, aceitaAoEscrever, solicitacaoParaMim, decidirSolicitacao, MSG_PESSOAL, MSG_NEGOCIOS, LIGACOES, prefMensagens, esquecerPrefMensagens } from "./conversa-acesso.js?v=7";
 import { ouvirItensEquipe, linkEquipe, seloOficial, TEXTO_EQUIPE } from "./avisos-equipe.js?v=3";
 import { escolherApagar as escolherApagarNaPagina, editarTextoHF as editarNaPagina, verEdicoesHF, janelaHF, horaCurta, noPrazo, tempoRestante, podeMexer } from "./msg-acoes.js?v=2";
 import { EM_BREVE } from "./em-breve.js?v=4";
@@ -2405,6 +2405,9 @@ async function alternarBloqueio() {
       toast(`${nome} desbloqueado`);
     } else {
       if (!(await confirmarHF({ titulo: `Bloquear ${nome}?`, texto: "Vocês deixam de se seguir e ninguém consegue enviar mensagens nesta conversa. A pessoa não é avisada.", ok: "Bloquear", icone: "bloquear" }))) return;
+      // Solicitação pendente: recusa ANTES. Com o bloqueio feito, as regras não deixam mais mexer na conversa e ela ficava pendente.
+      const c = ativa;
+      if (c?.outroId === uid && solicitacaoParaMim(c.dados, eu.uid)) await semEsperar(decidirSolicitacao(fb, eu.uid, c.id, false)).catch((e) => console.warn("Solicitação:", e?.code || e));
       // Sem internet o bloqueio vale já neste aparelho e vai quando ela voltar (antes a tela não dizia nada).
       await semEsperar(fb.setDoc(ref, { bloqueadorId: eu.uid, bloqueadoId: uid, criadoEm: fb.serverTimestamp() }));
       bloqueios.meus.add(uid);
@@ -2420,7 +2423,7 @@ async function alternarBloqueio() {
     toast("Não foi possível alterar o bloqueio.");
   }
 }
-$("barraBloqueioBtn").addEventListener("click", alternarBloqueio);
+$("barraBloqueioBtn").addEventListener("click", () => alternarBloqueio());
 // Solicitação de mensagem: Aceitar (vira conversa normal), Recusar (some da lista; quem pediu não escreve mais) e Bloquear.
 async function decidirPedido(aceitar) {
   if (!ativa) return;
@@ -2441,7 +2444,11 @@ async function decidirPedido(aceitar) {
 }
 $("pedidoAceitar").addEventListener("click", () => decidirPedido(true));
 $("pedidoRecusar").addEventListener("click", () => decidirPedido(false));
-$("pedidoBloquear").addEventListener("click", async () => { await alternarBloqueio(); if (ativa && bloqueios.meus.has(ativa.outroId)) { decidirSolicitacao(fb, eu.uid, ativa.id, false).catch(() => {}); fecharConversa(); } });
+$("pedidoBloquear").addEventListener("click", async () => {
+  const c = ativa; if (!c) return;
+  await alternarBloqueio();
+  if (ativa?.id === c.id && bloqueios.meus.has(c.outroId)) fecharConversa();
+});
 
 async function alternarRestricao() {
   if (!ativa) return;
@@ -3790,7 +3797,7 @@ const maiusc = (t) => String(t).charAt(0).toUpperCase() + String(t).slice(1);
 let vitrineMod = null;
 function carregarVitrine() {
   if (!document.querySelector("link[data-vitrine]")) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "vitrine.css?v=46"; l.dataset.vitrine = ""; document.head.appendChild(l); }
-  return (vitrineMod ||= import("./vitrine.js?v=147"));
+  return (vitrineMod ||= import("./vitrine.js?v=148"));
 }
 function usarCartaoNaConversa(uid, cartao) {
   document.querySelectorAll(".vt-modal").forEach((m) => m.remove());
@@ -5898,13 +5905,13 @@ async function fazerLigacao(modo) {
   if (!ativa?.outroId) return;
   if (bloqueios.meus.has(ativa.outroId) || bloqueios.deles?.has?.(ativa.outroId)) { toast("Não é possível ligar para esta pessoa."); return; }
   const conv = ativa.id;
-  const { ligar } = await import("./chamadas.js?v=45");
+  const { ligar } = await import("./chamadas.js?v=46");
   const r = await ligar({ para: ativa.outroId, nome: ativa.nome, foto: ativa.foto, conv, tipo: modo });
   if (r.status === "erro") { toast(r.erro); return; }
   if (r.status === "cruzada") return; // a pessoa ligou ao mesmo tempo: vale a ligação dela, e o cartão também
   try {
     await publicarCartaoChamada(conv, { modo, resultado: r.status, duracao: r.duracaoSeg || 0 }, r.idNativa);
-    if (r.idNativa) (await import("./chamadas.js?v=45")).nativaCartaoFeito(r.idNativa);
+    if (r.idNativa) (await import("./chamadas.js?v=46")).nativaCartaoFeito(r.idNativa);
   } catch (e) { console.warn("[Chamada] cartão", e); }
 }
 // Um cartão por ligação: o id da mensagem é o da chamada. O app guarda o resultado até a página confirmar que escreveu; se ela
@@ -5923,7 +5930,7 @@ async function publicarCartaoChamada(conv, { modo, resultado, duracao }, idChama
 // Ligação feita pelo app que terminou com outra página aberta: o cartão que faltou entra agora.
 async function cartoesDeLigacoesNativas() {
   if (window.top !== window && !window.__hfShell && !window.parent?.__hfShell) return;
-  const { cartoesPendentesNativa } = await import("./chamadas.js?v=45");
+  const { cartoesPendentesNativa } = await import("./chamadas.js?v=46");
   await cartoesPendentesNativa(eu?.uid, (p) => publicarCartaoChamada(p.conv, { modo: p.modo === "video" ? "video" : "audio", resultado: String(p.status || "encerrada"), duracao: Number(p.duracaoSeg) || 0 }, p.id));
 }
 $("btnLigar").addEventListener("click", () => fazerLigacao("audio"));
@@ -6390,7 +6397,7 @@ $("btnConfig").addEventListener("click", () => abrirPainel("painelConfig"));
 
 // ---------- Configurações em páginas (22/12/2026): o menu com o resumo de cada parte e uma página para cada assunto ----------
 // Cada página é um passo no histórico (state.cfgPag): o voltar do celular e a seta vão da página para o menu e dele para as conversas.
-const PAGS_CONFIG = { notificacoes: "Notificações e ligações", quem: "Quem pode mandar mensagem", privacidade: "Privacidade", aparencia: "Aparência", conversas: "Escrita e atalhos", atendimento: "Atendimento do negócio", dicas: "Dicas de segurança" };
+const PAGS_CONFIG = { notificacoes: "Notificações e ligações", quem: "Quem pode mandar mensagem", ligar: "Quem pode me ligar", privacidade: "Privacidade", aparencia: "Aparência", conversas: "Escrita e atalhos", atendimento: "Atendimento do negócio", dicas: "Dicas de segurança" };
 let pagConfig = "", rolagemConfig = 0;
 function mostrarPagConfig(k) {
   k = PAGS_CONFIG[k] ? k : "";
@@ -6398,7 +6405,7 @@ function mostrarPagConfig(k) {
   if (!pagConfig && k) rolagemConfig = corpo.scrollTop;
   const voltou = pagConfig && !k;
   pagConfig = k;
-  $("cfgTitulo").textContent = PAGS_CONFIG[k] || "Configurações";
+  $("cfgTitulo").textContent = PAGS_CONFIG[k] || "Configurações das mensagens";
   $("cfgInicio").hidden = !!k;
   document.querySelectorAll("#painelConfig .cfg-pag").forEach((x) => { x.hidden = x.dataset.pag !== k; });
   corpo.scrollTop = voltou ? rolagemConfig : 0;
@@ -6412,12 +6419,13 @@ function abrirPagConfig(k) {
 document.querySelectorAll("#painelConfig [data-cfg-pag]").forEach((b) => b.addEventListener("click", () => abrirPagConfig(b.dataset.cfgPag)));
 $("cfgIrPix").addEventListener("click", () => abrirConfigPagamento());
 // O valor de agora embaixo de cada item (como nas configurações dos celulares).
-let resumoPush = "", resumoAtend = "";
+let resumoPush = "", resumoAtend = "", resumoLigar = "";
 // Só o estado de agora, curto e à direita. O que se explica pelo nome não leva texto (pedido dele, 23/12/2026).
 function pintarResumosConfig() {
   $("cfgNativaLinha").hidden = !podeTestarNativa(eu?.uid); $("cfgNativa").checked = nativaLigada();
   const por = (id, t) => { $(id).textContent = t || ""; };
   por("resNotif", resumoPush);
+  por("resLigar", resumoLigar);
   por("resApar", { claro: "Claro", escuro: "Escuro" }[config.tema] || "Automático");
   por("resAtend", resumoAtend);
   const vivas = conversas.filter((c) => !conversaOculta(c));
@@ -7208,6 +7216,8 @@ window.__hfFecharConta = (soTela = false) => {
 };
 window.__hfPassoDaConta = () => { if (history.state?.painel !== "painelConta") return; try { casca()?.segurarAba?.(); } catch {} history.back(); };
 window.__hfIrDaConta = (url) => { if (/^suporte\.html/.test(url)) abrirSuporte(url); else irPara(url); };
+// Selo de verificado ao lado do seu nome; tocar explica.
+$("cfgSelo").addEventListener("click", () => confirmarHF({ titulo: "Perfil verificado", texto: "A equipe do Help Floripa conferiu seus documentos e confirmou que este perfil é seu.", ok: "Entendi", soOk: true, icone: "selo", cor: "normal" }));
 // Salvou o perfil: o nome, o @ e a foto daqui mudam na hora.
 window.__hfContaMudou = ({ nome, nickname, fotoPerfil } = {}) => {
   Object.assign(meuPerfil, { nome, nickname, fotoPerfil }); perfis.delete(eu.uid);
@@ -7399,6 +7409,8 @@ async function pintarQuemManda() {
     }));
   };
   grupo($("cfgMsgPessoal"), MSG_PESSOAL, "msgPessoal");
+  grupo($("cfgLigacoes"), LIGACOES, "ligacoes");
+  resumoLigar = { todos: "Todos", seguindo: "Quem eu sigo", ninguem: "Ninguém" }[pref.ligacoes];
   $("cfgMsgNegBox").hidden = temNegocio !== true;
   if (temNegocio) grupo($("cfgMsgNegocios"), MSG_NEGOCIOS, "msgNegocios");
   pintarResumosConfig();
@@ -7519,7 +7531,7 @@ async function iniciar() {
     setTimeout(conferirPerdidas, 1500); // o número da aba Chamadas não disputa com a lista de conversas
     const meuNome = meuPerfil.nome || eu.displayName || "Você";
     pintarAvatar($("cfgAvatar"), meuPerfil.fotoPerfil || eu.photoURL, meuNome);
-    $("cfgNome").textContent = meuNome;
+    $("cfgNome").textContent = meuNome; $("cfgSelo").hidden = !meuPerfil.verificado;
     $("cfgNick").textContent = meuPerfil.nickname ? `@${meuPerfil.nickname}` : (eu.email || "");
     pintarAvatar($("barraAvatar"), meuPerfil.fotoPerfil || eu.photoURL, meuNome);
 

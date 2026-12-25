@@ -216,7 +216,8 @@ export function ligarConversaNativa(c) {
     switch (o.acao) {
       case "tudo": zerar(); papel = ""; montar(); break; // a tela do app foi refeita
       case "texto": doApp = String(o.t || "").slice(0, 4000); if ($("texto").value !== doApp) { $("texto").value = doApp; $("texto").dispatchEvent(new Event("input")); } break;
-      case "enviar": doApp = ""; $("texto").value = String(o.t || "").slice(0, 4000); c.enviar(); mudou(0); break;
+      // Solicitação ainda não aceita: o campo do app pode aparecer por um instante, com a cópia dele. Enviar aceitava sem perguntar.
+      case "enviar": if (vis("barraPedido")) { aviso("Aceite a solicitação para responder."); topo = ""; mudou(0); break; } doApp = ""; $("texto").value = String(o.t || "").slice(0, 4000); c.enviar(); mudou(0); break;
       case "responder": if (m) c.responder(m); break;
       case "semResposta": clica("cancelarResposta"); break;
       case "semCartao": clica("cancelarCartao"); break;

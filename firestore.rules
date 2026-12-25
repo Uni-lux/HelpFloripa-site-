@@ -984,6 +984,19 @@ service cloud.firestore {
             || ((get(c).data.get('ate', null) == null || get(c).data.ate <= request.time)
                 && (!(para in get(c).data.get('travas', {})) || get(c).data.travas[para] <= request.time));
       }
+      // Quem pode me ligar (25/12/2026): a escolha de quem recebe; "seguindo" = só quem ela segue.
+      // Atenção: cada gravação faz no máximo 10 consultas (exists e get do mesmo documento contam 2). O pior caso aqui usa 10:
+      // não acrescentar consulta (só quem já teve suspensão vencida e liga para quem escolheu "seguindo" passa do limite).
+      function recebeDe(para) {
+        let p = /databases/$(database)/documents/pref_publicas/$(para);
+        let q = exists(p) ? get(p).data.get('ligacoes', 'todos') : 'todos';
+        return q == 'todos' || (q == 'seguindo' && exists(/databases/$(database)/documents/relacoes/$(para + '_' + request.auth.uid)));
+      }
+      // Conversa que existe e, se nasceu como solicitação, já aceita (12/11/2026).
+      function conversaAceita(conv) {
+        let d = get(/databases/$(database)/documents/conversas/$(conv)).data;
+        return d.get('pedido', null) == null || d.pedido.status == 'aceito';
+      }
       allow get, list: if daChamada();
       allow create: if logado() && emailOk()
                     && request.resource.data.keys().hasOnly(['de', 'para', 'conv', 'tipo', 'status', 'oferta', 'criadoEm'])
@@ -991,14 +1004,10 @@ service cloud.firestore {
                     && request.resource.data.para is string && request.resource.data.para != request.auth.uid
                     && request.resource.data.conv == (request.auth.uid < request.resource.data.para
                          ? request.auth.uid + '_' + request.resource.data.para : request.resource.data.para + '_' + request.auth.uid)
-                    // conversa do site ou conversa individual do chat da equipe (equipe_dm)
-                    && (exists(/databases/$(database)/documents/conversas/$(request.resource.data.conv))
-                        || (admin() && exists(/databases/$(database)/documents/equipe_dm/$(request.resource.data.conv))))
                     && !bloqueioEntre(request.auth.uid, request.resource.data.para)
-                    // solicitação de mensagem ainda não aceita: ninguém liga (12/11/2026)
-                    && (!exists(/databases/$(database)/documents/conversas/$(request.resource.data.conv))
-                        || get(/databases/$(database)/documents/conversas/$(request.resource.data.conv)).data.get('pedido', null) == null
-                        || get(/databases/$(database)/documents/conversas/$(request.resource.data.conv)).data.pedido.status == 'aceito')
+                    // conversa individual do chat da equipe (entre colegas a escolha não vale) ou conversa do site
+                    && ((admin() && exists(/databases/$(database)/documents/equipe_dm/$(request.resource.data.conv)))
+                        || (conversaAceita(request.resource.data.conv) && recebeDe(request.resource.data.para)))
                     && podeLigarAgora(request.resource.data.para)
                     && request.resource.data.tipo in ['audio', 'video']
                     && request.resource.data.status == 'chamando'
@@ -2640,7 +2649,7 @@ service cloud.firestore {
     match /pref_publicas/{uid} {
       allow read: if logado();
       allow create, update: if logado() && uid == request.auth.uid
-                    && request.resource.data.keys().hasOnly(['permiteMarcar', 'permiteFlash', 'presentes', 'atualizadoEm', 'msgPessoal', 'msgNegocios', 'negociosNoPerfil', 'perfil', 'pronomes', 'profissao', 'redes', 'salaoModelo'])
+                    && request.resource.data.keys().hasOnly(['permiteMarcar', 'permiteFlash', 'presentes', 'atualizadoEm', 'msgPessoal', 'msgNegocios', 'ligacoes', 'negociosNoPerfil', 'perfil', 'pronomes', 'profissao', 'redes', 'salaoModelo'])
                     // modelo da galeria do Salão (16/11/2026)
                     && request.resource.data.get('salaoModelo', 'mosaico') in ['mosaico', 'grade', 'revista', 'polaroid', 'filme']
                     // quais redes a pessoa tem no perfil (14/11/2026; só os nomes, os valores ficam em contatos_perfil)
@@ -2652,6 +2661,7 @@ service cloud.firestore {
                     // quem pode mandar mensagem (pessoal e negócios) e se os atalhos dos negócios aparecem no perfil
                     && request.resource.data.get('msgPessoal', 'seguindo') in ['todos', 'seguindo', 'fechado']
                     && request.resource.data.get('msgNegocios', 'todos') in ['todos', 'pedidos']
+                    && request.resource.data.get('ligacoes', 'todos') in ['todos', 'seguindo', 'ninguem']
                     && request.resource.data.get('negociosNoPerfil', true) is bool
                     // o que aparece no perfil para quem visita (12/11/2026): cidade, avaliação e destaques do Flash
                     && (!('perfil' in request.resource.data) || (request.resource.data.perfil is map

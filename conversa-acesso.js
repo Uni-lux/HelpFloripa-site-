@@ -7,6 +7,7 @@
 //                "fechado"  → só quem você segue e os seus vínculos; os outros não conseguem nem pedir
 //   msgNegocios: "todos"    → (padrão) negócios são públicos: qualquer cliente fala direto com o seu negócio
 //                "pedidos"  → quem ainda não conversou com você envia uma solicitação
+//   ligacoes:    "todos" (padrão, quem já conversa com você) | "seguindo" (só quem você segue) | "ninguem" (25/12/2026)
 // A conversa que nasce como solicitação leva conversas/{id}.pedido {de, status: pendente|aceito|recusado, em}. As regras
 // conferem tudo (quem pode criar com ou sem pedido, só quem recebeu decide, quem pediu não escreve depois de recusado e
 // quem recebeu só escreve depois de aceitar). Com as regras de antes (sem "pedido"), a conversa é criada direto.
@@ -21,7 +22,12 @@ export const MSG_NEGOCIOS = [
   ["todos", "Todos os clientes (recomendado)", ""],
   ["pedidos", "Novos contatos enviam solicitação", "Pode atrasar clientes"]
 ];
-export const PADRAO_MSG = { msgPessoal: "seguindo", msgNegocios: "todos" };
+export const LIGACOES = [
+  ["todos", "Todos com quem converso", ""],
+  ["seguindo", "Quem eu sigo", ""],
+  ["ninguem", "Ninguém", "Você continua podendo ligar"]
+];
+export const PADRAO_MSG = { msgPessoal: "seguindo", msgNegocios: "todos", ligacoes: "todos" };
 const TIPOS_NEG = ["servicos", "delivery", "lojinha", "imoveis", "saude", "automotivo"];
 
 export const idConversa = (a, b) => [a, b].sort().join("_");
@@ -46,6 +52,7 @@ export async function prefMensagens(fb, uid, fresco = false) {
       const x = d.data();
       if (MSG_PESSOAL.some(([k]) => k === x.msgPessoal)) p.msgPessoal = x.msgPessoal;
       if (MSG_NEGOCIOS.some(([k]) => k === x.msgNegocios)) p.msgNegocios = x.msgNegocios;
+      if (LIGACOES.some(([k]) => k === x.ligacoes)) p.ligacoes = x.ligacoes;
     }
   } catch {}
   cachePref.set(uid, { p, em: Date.now() });
@@ -54,6 +61,13 @@ export async function prefMensagens(fb, uid, fresco = false) {
 export function esquecerPrefMensagens(uid) { cachePref.delete(uid); }
 
 const existe = (fb, ...cam) => fb.getDoc(fb.doc(fb.db, ...cam)).then((d) => d.exists() ? d.data() : null).catch(() => null);
+
+// "outro" recebe ligação de "eu"? (as regras conferem de novo; se a leitura falhar, quem decide são elas)
+export async function aceitaLigacao(fb, eu, outro, fresco = false) {
+  const { ligacoes } = await prefMensagens(fb, outro, fresco);
+  if (ligacoes !== "seguindo") return ligacoes !== "ninguem";
+  return !!(await existe(fb, "relacoes", `${outro}_${eu}`));
+}
 
 // Como a mensagem de "eu" chega em "outro": { via: "direto" | "pedido" | "fechado", negocio: bool }.
 // negocio = a conversa é sobre um negócio DELE (contexto do tipo e ele tem esse perfil): vale a escolha dos negócios.
@@ -120,7 +134,12 @@ export async function decidirSolicitacao(fb, eu, conversaId, aceitar) {
   const ref = fb.doc(fb.db, "conversas", conversaId);
   const mud = { "pedido.status": aceitar ? "aceito" : "recusado", "pedido.decididoEm": fb.serverTimestamp() };
   if (!aceitar) mud[`ocultaPara.${eu}`] = fb.serverTimestamp();
-  await fb.updateDoc(ref, mud);
+  try { await fb.updateDoc(ref, mud); }
+  catch (e) {
+    // Já decidida do mesmo jeito (envio repetido pela internet, outro aparelho): vale como feito.
+    const d = e?.code === "permission-denied" ? await fb.getDoc(ref).catch(() => null) : null;
+    if (d?.data()?.pedido?.status !== (aceitar ? "aceito" : "recusado")) throw e;
+  }
 }
 
 // Texto curto para a tela de quem vai escrever.

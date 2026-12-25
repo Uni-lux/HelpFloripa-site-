@@ -1691,6 +1691,23 @@ await t("ligação: ocupado (já em outra ligação) é aceito", () => assertSuc
     setDoc(doc(db, "servidor_ligacoes", "lgc"), { ate: min(10), travas: { lg2: min(10), lg7: min(-10) } })
   ]));
   const de = (u) => chamadaNova({ de: u, conv: [u, "lg2"].sort().join("_") });
+  // Quem pode me ligar (pref_publicas.ligacoes, 25/12/2026)
+  const quer = (v) => semRegras((db) => setDoc(doc(db, "pref_publicas", "lg2"), v ? { ligacoes: v } : { msgPessoal: "todos" }));
+  const liga = (id) => setDoc(doc(ctx("lg1"), "chamadas", id), chamadaNova());
+  await quer("ninguem"); await t("quem pode me ligar: Ninguém recusa", () => assertFails(liga("ql1")));
+  await t("quem pode me ligar: quem escolheu Ninguém continua ligando", () => assertSucceeds(setDoc(doc(ctx("lg2"), "chamadas", "ql2"), chamadaNova({ de: "lg2", para: "lg1" }))));
+  await quer("seguindo"); await t("quem pode me ligar: Quem eu sigo recusa quem não é seguido", () => assertFails(liga("ql3")));
+  await semRegras((db) => setDoc(doc(db, "relacoes", "lg1_lg2"), { seguidorId: "lg1", seguidoId: "lg2" }));
+  await t("quem pode me ligar: seguir a pessoa não basta, é ela que precisa seguir", () => assertFails(liga("ql4")));
+  // pior caso de consultas: quem liga já tem a conta das ligações (servidor_ligacoes) e a conversa nasceu como solicitação aceita
+  await semRegras((db) => Promise.all([setDoc(doc(db, "servidor_ligacoes", "lg1"), { ate: min(10), travas: { lg2: min(10) } }), setDoc(doc(db, "conversas", "lg1_lg2"), { participantes: ["lg1", "lg2"], pedido: { de: "lg1", status: "aceito" } }), setDoc(doc(db, "relacoes", "lg2_lg1"), { seguidorId: "lg2", seguidoId: "lg1" })]));
+  await t("quem pode me ligar: seguido liga", () => assertSucceeds(liga("ql7")));
+  await quer(""); await t("quem pode me ligar: sem escolha, liga", () => assertSucceeds(liga("ql8")));
+  await semRegras((db) => Promise.all([deleteDoc(doc(db, "servidor_ligacoes", "lg1")), setDoc(doc(db, "conversas", "lg1_lg2"), { participantes: ["lg1", "lg2"] }), deleteDoc(doc(db, "pref_publicas", "lg2")), deleteDoc(doc(db, "relacoes", "lg1_lg2")), deleteDoc(doc(db, "relacoes", "lg2_lg1")), setDoc(doc(db, "pref_publicas", "lg9b"), { ligacoes: "ninguem" }), setDoc(doc(db, "equipe_dm", "lg8_lg9b"), {}), setDoc(doc(db, "admins", "lg9b"), { papel: "suporte" })]));
+  await t("quem pode me ligar: entre colegas da equipe sempre liga", () => assertSucceeds(setDoc(doc(ctx("lg8"), "chamadas", "ql9"), chamadaNova({ de: "lg8", para: "lg9b", conv: "lg8_lg9b" }))));
+  await t("quem pode me ligar: a pessoa grava a própria escolha", () => assertSucceeds(setDoc(doc(ctx("lg2"), "pref_publicas", "lg2"), { ligacoes: "seguindo", atualizadoEm: serverTimestamp() }, { merge: true })));
+  await t("quem pode me ligar: valor estranho ou de outra pessoa é recusado", async () => { await assertFails(setDoc(doc(ctx("lg2"), "pref_publicas", "lg2"), { ligacoes: "x" }, { merge: true })); await assertFails(setDoc(doc(ctx("lg1"), "pref_publicas", "lg2"), { ligacoes: "ninguem" }, { merge: true })); });
+  await semRegras((db) => deleteDoc(doc(db, "pref_publicas", "lg2")));
   await t("ligação: conta suspensa ou banida não liga", () => assertFails(setDoc(doc(ctx("lgs"), "chamadas", "n1"), de("lgs"))));
   await t("ligação: sem e-mail confirmado não liga", () => assertFails(setDoc(doc(env.authenticatedContext("lge", { email_verified: false }).firestore(), "chamadas", "n2"), de("lge"))));
   await t("ligação: quem saiu da equipe não liga pelo chat da equipe", () => assertFails(setDoc(doc(ctx("lg9"), "chamadas", "n3"), chamadaNova({ de: "lg9", para: "lg8", conv: "lg8_lg9" }))));

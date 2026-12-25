@@ -2094,3 +2094,10 @@ html:has(> body.com-barra), body.com-barra { overflow-x: clip; }
    A página continua viva (lê, envia, mede os cartões), mas não desenha: era a "outra tela" que aparecia na troca, e pesava no celular.
    Opacidade, e não visibility: o retrato dos cartões (conversa-nativa.js) pula o que está com visibility. */
 html.app-cobre .sidebar > *:not(#barraRede), html.app-cobre .chat { opacity: 0 !important; transition: none !important; }
+
+/* Selo de verificado ao lado do nome nas Configurações das mensagens (25/12/2026) */
+#painelConfig .cfg-perfil .tx > strong { display: flex; align-items: center; gap: 4px; min-width: 0; }
+#painelConfig .cfg-perfil .tx > strong > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cfg-selo { flex: none; display: grid; place-items: center; width: 28px; height: 28px; margin: -4px 0; padding: 0; border: 0; background: none; cursor: pointer; }
+.cfg-selo[hidden] { display: none; }
+#painelConfig .cfg-ir .val:empty { display: none; }

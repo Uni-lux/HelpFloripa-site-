@@ -18,6 +18,8 @@ await conv("dani", { ultimaMensagem: "Combinado, obrigada!", ultimaMensagemRemet
 await conv("edu", { ultimaMensagem: "Mensagem de voz (0:12)", ultimaMensagemRemetenteId: U.ana, entregueEm: { [U.edu]: ha(50) } }, 60, { silenciadaPara: { [U.ana]: true } });
 await conv("fabi", { ultimaMensagem: "📞 Chamada de voz perdida", ultimaMensagemRemetenteId: U.fabi, lidoEm: { [U.ana]: ha(5) } }, 1500);
 await nova("gui", ["Oi! Vi seu perfil"], 90, { pedido: { de: U.gui, status: "pendente", em: ha(90) } });
+// Chat que alguém só abriu (versões antigas), sem mensagem: não é solicitação.
+await db.doc("perfis_publicos/iris-so-abriu").set({ nome: "Iris Campos" }); await db.doc(`conversas/${id("iris-so-abriu")}`).set({ participantes: [U.ana, "iris-so-abriu"].sort(), ultimaMensagem: "", atualizadoEm: ha(2), pedido: { de: "iris-so-abriu", status: "pendente", em: ha(2) } });
 await conv("hele", { ultimaMensagem: "Até mais", ultimaMensagemRemetenteId: U.hele, lidoEm: { [U.ana]: ha(1) } }, 3000, { arquivadaPara: { [U.ana]: ha(2000) } });
 const cham = (k, saiu, tipo, status, min, seg = 0) => db.collection("chamadas").add({ de: saiu ? U.ana : U[k], para: saiu ? U[k] : U.ana, conv: id(U[k]), tipo, status, criadoEm: ha(min), ...(seg ? { aceitaEm: ha(min - .1), fimEm: Timestamp.fromMillis(Date.now() - (min - .1) * 60000 + seg * 1000) } : {}) });
 for (const d of (await db.collection("chamadas").get()).docs) await d.ref.delete();
