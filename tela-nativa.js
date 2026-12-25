@@ -1,0 +1,120 @@
+// Uma página da rede desenhada pelo app do Android (TelaRetrato.java, 25/12/2026; o Perfil e as Configurações). A página continua sendo quem lê, grava e
+// monta tudo; daqui sai o desenho dela em blocos (retrato.js) e o app rola, toca, segura e puxa com as peças dele, por cima da página.
+// Um modelo só: o que muda na página muda no app sem versão nova.
+//   página → app: casca().telaApp.manda({ tela, w, fundo, topo, ordem, b }) só com o que mudou; menu, pergunta, aviso, rolar, topo, fim.
+//   app → página: window.__hfTelaDoApp({ acao: "toque" | "segurar" | "puxar" | "menu" | "resposta" | "aviso", ... }) (telas-nativas.js, na casca).
+// Janela, folha ou visor aberto na página: a tela do app sai da frente e volta quando fecha.
+import { retratar, rgb, n1 } from "./retrato.js?v=1";
+import { camadaAberta } from "./deslizar-flash.js?v=15";
+import { casca } from "./quadro-rede.js?v=4";
+
+/** op: { nome, topo() → elemento fixo de cima, blocos() → elementos na ordem da página, pronta(), atualizar() } */
+export function ligarTelaNativa(op) {
+  const canal = () => { try { return casca()?.telaApp || null; } catch { return null; } };
+  if (!canal()) return null;
+  const cobre = () => { try { return !!canal()?.cobre(op.nome); } catch { return false; } };
+  const manda = (o) => { try { canal()?.manda({ tela: op.nome, ...o }); } catch (e) { console.warn("[Tela do app]", e); } };
+
+  // ---------- desenho ----------
+  let ids = new WeakMap(), vez = 0, feitos = new Map(), sujos = new Set(), ordem = "", topo = "", cliqueTopo = [], fundo = "", larg = 0, marcado = 0;
+  const id = (el) => { let i = ids.get(el); if (!i) ids.set(el, i = "b" + ++vez); return i; };
+  const zerar = () => { feitos = new Map(); sujos = new Set(); ordem = topo = fundo = ""; };
+  const mudou = (t = 50) => { if (marcado || !canal()?.ligada()) return; marcado = setTimeout(() => { marcado = 0; try { montar(); } catch (e) { console.warn("[Tela do app]", e); } }, t); };
+  function montar() {
+    if (!canal()?.ligada() || !op.pronta() || !innerWidth) return;
+    if (canal().andando()) { mudou(200); return; } // no deslize a casca esconde o topo da página (usa uma cópia): o desenho sairia sem ele
+    if (larg !== innerWidth) { larg = innerWidth; zerar(); }
+    const m = {}, b = {}, vivos = new Set(), linhas = [], y0 = scrollY;
+    const cor = fundoDaPagina(); if (cor !== fundo) { fundo = cor; m.fundo = cor; m.escuro = document.documentElement.dataset.theme === "dark"; }
+    const h = op.topo?.();
+    if (h) { const r = retratar(h, { rico: true }), t = JSON.stringify([r?.w, r?.h, r?.l]); cliqueTopo = r?.clic || []; if (r && t !== topo) { topo = t; m.topo = { w: r.w, h: r.h, l: r.l }; } }
+    for (const el of op.blocos()) {
+      const r = el.getBoundingClientRect(); if (r.width < 1 || r.height < 1) continue;
+      const i = id(el); vivos.add(i);
+      let f = feitos.get(i);
+      if (!f || sujos.has(i) || Math.abs(f.w - r.width) > .5 || Math.abs(f.h - r.height) > .5) {
+        const n = retratar(el, { rico: true }); if (!n) continue;
+        const t = JSON.stringify(n.l); if (!f || f.t !== t || f.w !== n.w || f.h !== n.h) b[i] = { w: n.w, h: n.h, l: n.l };
+        feitos.set(i, f = { w: n.w, h: n.h, t, clic: n.clic, el });
+      }
+      const y = n1(r.top + y0), x = n1(r.left), u = linhas.at(-1);
+      if (u && y < u[0] + u[1] - 2) { u[2].push([x, n1(y - u[0]), i]); u[1] = Math.max(u[1], n1(y - u[0] + r.height)); } else linhas.push([y, n1(r.height), [[x, 0, i]]]);
+    }
+    for (const i of feitos.keys()) if (!vivos.has(i)) feitos.delete(i);
+    sujos.clear();
+    const o = JSON.stringify(linhas); if (o !== ordem) { ordem = o; m.ordem = linhas; }
+    if (Object.keys(b).length) m.b = b;
+    if (Object.keys(m).length) { m.w = innerWidth; m.fim = Math.ceil(document.documentElement.scrollHeight); manda(m); }
+    canal()?.conferir();
+  }
+  const fundoDaPagina = () => { for (const e of [document.body, document.documentElement]) { const c = rgb(getComputedStyle(e).backgroundColor); if (c >>> 24) return c; } return 0xff000000 | 0; };
+
+  const sujar = (alvo) => { const e = alvo?.nodeType === 1 ? alvo : alvo?.parentElement; if (!e) return; for (let x = e; x && x !== document.body; x = x.parentElement) { const i = ids.get(x); if (i) { sujos.add(i); break; } } };
+  new MutationObserver((ms) => { for (const m of ms) sujar(m.target); canal()?.conferir(); mudou(); }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["class", "hidden", "style", "src", "poster", "aria-selected", "aria-pressed", "open", "disabled"] });
+  addEventListener("load", (e) => { if (e.target?.localName === "img") { sujar(e.target); mudou(); } }, true); // a foto que chegou pode mudar o tamanho
+  // Chave que mudou (sem atributo novo) e animação que terminou: o desenho certo é o do fim.
+  for (const t of ["change", "transitionend"]) addEventListener(t, (e) => { sujar(e.target); mudou(t === "change" ? 260 : 60); }, true);
+  addEventListener("resize", () => mudou());
+  document.fonts?.ready.then(() => { zerar(); mudou(); });
+  new MutationObserver(() => { zerar(); mudou(); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  addEventListener("hf:aba-de-novo", () => { if (cobre()) manda({ topoJa: 1 }); });
+
+  // A página rolou sozinha (ex.: tocar em "publicações"): o app acompanha. Rolagem pedida pelo app não volta para ele.
+  let doApp = 0, rolou = 0;
+  addEventListener("scroll", () => { if (!cobre() || Date.now() < doApp) return; clearTimeout(rolou); rolou = setTimeout(() => { if (cobre()) manda({ rolar: n1(scrollY) }); }, 90); }, { passive: true });
+  const juntoDoApp = (y) => { if (!Number.isFinite(y)) return; doApp = Date.now() + 250; scrollTo({ top: Math.max(0, y), behavior: "instant" }); };
+
+  // ---------- menus, perguntas e avisos do app ----------
+  let menuAgora = null, vezMenu = 0, perg = null, avisoFn = null;
+  // Abrir a galeria pede um toque de verdade na página: o app dá um toque sem efeito antes (TelasPlugin.gesto) e aqui se espera ele chegar.
+  const comGesto = async () => { for (let i = 0; i < 12; i++) { if (navigator.userActivation?.isActive !== false) return true; await new Promise((r) => setTimeout(r, 25)); } return false; };
+  window.__hfTelaApp = {
+    cobre,
+    menu(titulo, ops, nota = "") {
+      const l = ops.filter(Boolean); menuAgora = { id: ++vezMenu, l, titulo, nota };
+      manda({ menu: vezMenu, t: titulo, nota, s: [{ t: "", l: l.map((o, n) => ({ n, r: o.rotulo, s: o.sub || "", p: o.perigo ? 1 : 0, ...("marcado" in o ? { m: o.marcado ? 1 : 0 } : { i: o.icone || "" }) })) }], ic: icones(l) });
+    },
+    perguntar: (o) => new Promise((ok) => { perg?.ok(false); perg = { id: ++vezMenu, ok }; manda({ perg: vezMenu, t: o.titulo, x: o.texto || "", b: o.ok || "OK", n: o.soOk ? "" : o.cancelar || "Cancelar", p: o.cor === "normal" ? 0 : 1 }); }),
+    aviso(t, fn) { avisoFn = fn || null; manda({ aviso: String(t ?? ""), b: fn ? "Abrir" : "" }); }
+  };
+  // Os ícones do menu vêm do próprio HTML (o app não precisa ter o desenho).
+  function icones(l) { const r = {}; for (const o of l) { const k = o.icone; if (!k || r[k] || !document.getElementById("i-" + k)) continue; const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("class", "i"); s.innerHTML = `<use href="#i-${k}"/>`; s.style.cssText = "position:fixed;left:0;top:0;width:24px;height:24px;visibility:visible"; const cx = document.createElement("div"); cx.style.cssText = "position:fixed;left:-99px;top:0;width:24px;height:24px"; cx.appendChild(s); document.documentElement.appendChild(cx); const d = retratar(cx, { rico: true }); cx.remove(); const p = d?.l.find((x) => x[0] === "p"); if (p) r[k] = [p[5], p[6], p[7].map((q) => [q[0], q[1] ? 1 : 0, q[2] ? 1 : 0, q[3]])]; } return r; }
+
+  // ---------- o que a pessoa faz na tela do app ----------
+  const externo = (a) => { try { const u = new URL(a.href, location.href); return u.origin !== location.origin && /^(https?|tel|mailto):$/.test(u.protocol) ? u.href : ""; } catch { return ""; } };
+  function apertar(el) {
+    const a = el.closest("a[href]"), fora = a && externo(a);
+    const fim = (e) => { if (!e.defaultPrevented && fora) { e.preventDefault(); manda({ abrir: fora }); } }; // site de fora, telefone, e-mail: o celular abre
+    window.addEventListener("click", fim, { once: true });
+    if (!el.closest(".pf-avatar-wrap")) document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })); // fecha o que fecha "tocando fora"
+    el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, view: window }));
+    window.removeEventListener("click", fim);
+  }
+  const achar = (o) => { const l = o.b === "topo" ? cliqueTopo : feitos.get(o.b)?.clic, el = l?.[o.n]; return el?.isConnected ? el : null; };
+  window.__hfTelaDoApp = async (o) => {
+    if (!o || typeof o !== "object") return;
+    switch (o.acao) {
+      case "toque": case "segurar": {
+        const el = achar(o); if (!el || camadaAberta()) return mudou();
+        if (o.nome && o.nome !== (el.getAttribute("aria-label") || el.textContent || "").trim().slice(0, 80)) return mudou(); // toque guardado antes de a página chegar: só no mesmo botão
+        juntoDoApp(o.y);
+        if (el._hfGesto && !(await comGesto())) { canal()?.folga(8000); return; } // não chegou o toque: a página aparece para a pessoa tocar nela
+        if (o.acao === "segurar") el._hfSegurar?.(); else apertar(el);
+        return mudou();
+      }
+      case "puxar": try { await op.atualizar?.(); } catch {} manda({ puxou: 1 }); return mudou();
+      case "menu": {
+        const m = menuAgora; if (!m || m.id !== o.id) return; menuAgora = null; const x = m.l[o.n]; if (!x) return;
+        if (x.gesto && !(await comGesto())) { canal()?.folga(8000); op.menuDaPagina?.(m.titulo, m.l, m.nota); return; }
+        await x.fn(); return mudou();
+      }
+      case "resposta": if (perg && perg.id === o.id) { const p = perg; perg = null; p.ok(o.v === true); } return;
+      case "aviso": { const f = avisoFn; avisoFn = null; f?.(); return; }
+    }
+  };
+  // A casca pergunta: dá para mostrar a tela do app agora?
+  window.__hfTelaModo = () => (op.pronta() && !camadaAberta() ? op.nome : "");
+  window.__hfTelaTudo = () => { zerar(); mudou(0); };
+  mudou(0);
+  return { mudou, /** outra parte da página (menu → assunto): desenha já e vai para o ponto y sem rolar */ ir(y = 0) { doApp = Date.now() + 400; if (marcado) { clearTimeout(marcado); marcado = 0; } try { montar(); } catch (e) { console.warn("[Tela do app]", e); } manda({ ir: n1(y) }); } };
+}

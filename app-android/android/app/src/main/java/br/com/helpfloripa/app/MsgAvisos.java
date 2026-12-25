@@ -17,5 +17,6 @@ final class MsgAvisos {
     void aviso(String x, String acao) { aviso.removeCallbacks(some); if (x.isEmpty()) { some.run(); return; } aviso.setText(acao.isEmpty() ? x : x + "  ·  " + acao); aviso.setVisibility(View.VISIBLE); aviso.postDelayed(some, 4500); }
     /** Com a página na frente quem mostra os avisos é ela. */
     void noAr(boolean sim) { if (!sim) some.run(); }
+    void porCima() { aviso.bringToFront(); }
     void tirar() { if (aviso.getParent() != null) ((ViewGroup) aviso.getParent()).removeView(aviso); }
 }

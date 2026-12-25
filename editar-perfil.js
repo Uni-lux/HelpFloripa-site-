@@ -6,7 +6,7 @@
 import {
   $, urlSegura, pintarAvatar, nomeCidade, toast, erroAmigavel, abrirFolha, fecharFolha, ligarFolha, abrirOpcoes, confirmarHF,
   fb, authFns, eu, refUsuario, dados, perfis, salvarImagem, editarImagem, atualizarMinhasPublicacoes
-} from "./rede.js?v=243";
+} from "./rede.js?v=244";
 import { camposEndereco } from "./endereco.js?v=1";
 import { salvarPerfil } from "./funcoes.js?v=9";
 import { lerLinks, gravarLinks, montarEditorLinks, TIPOS_LINK } from "./links-perfil.js?v=4";
@@ -125,8 +125,8 @@ let salvarDireto = false;
 export function abrirOpcoesFoto(direto) {
   const tem = !!urlSegura(direto ? dados.fotoPerfil : edRascunho?.fotoPerfil);
   abrirOpcoes("Foto de perfil", [
-    matchMedia("(pointer: coarse)").matches && { rotulo: "Tirar foto", sub: "Com a câmera do celular", icone: "camera", fn: () => { salvarDireto = !!direto; $("edCameraFoto").click(); } },
-    { rotulo: "Escolher da galeria", sub: "Depois você ajusta o recorte", icone: "imagem", fn: () => escolherImagem("foto", direto) },
+    matchMedia("(pointer: coarse)").matches && { rotulo: "Tirar foto", sub: "Com a câmera do celular", icone: "camera", gesto: true, fn: () => { salvarDireto = !!direto; $("edCameraFoto").click(); } },
+    { rotulo: "Escolher da galeria", sub: "Depois você ajusta o recorte", icone: "imagem", gesto: true, fn: () => escolherImagem("foto", direto) },
     tem && { rotulo: "Remover foto", icone: "lixo", perigo: true, fn: () => removerFoto(direto) }
   ]);
 }

@@ -78,6 +78,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(RecebidoPlugin.class);
         registerPlugin(CriarPlugin.class);
         registerPlugin(MensagensPlugin.class);
+        registerPlugin(TelasPlugin.class);
         // Abertura do sistema só com o fundo preto/branco (styles.xml); depois entra a nossa (Abertura.java).
         SplashScreen abertSistema = SplashScreen.installSplashScreen(this);
         // Abertura animada só para quem NÃO está entrado (vai para o login/cadastro) e nunca ao vir de uma notificação
@@ -328,7 +329,7 @@ public class MainActivity extends BridgeActivity {
             @Override
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap icone) {
                 super.onPageStarted(view, url, icone);
-                MensagensPlugin.paginaNova(); EnvioServico.paginaNova(MainActivity.this);
+                MensagensPlugin.paginaNova(); TelasPlugin.paginaNova(); EnvioServico.paginaNova(MainActivity.this);
             }
 
             @Override
@@ -453,6 +454,10 @@ public class MainActivity extends BridgeActivity {
         /** Deslize entre as abas: posição da tela de Mensagens do app, em larguras (-1 … 1). */
         @JavascriptInterface
         public void msgLado(double f) { MensagensPlugin.lado((float) f); }
+
+        /** O mesmo para as do quadro do Perfil. */
+        @JavascriptInterface
+        public void telaLado(String tela, double f) { TelasPlugin.lado(tela, (float) f); }
 
         @JavascriptInterface
         public String versao() {

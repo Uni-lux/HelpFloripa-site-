@@ -5,87 +5,8 @@
 // Cartões (pedido, Pix, mapa, presente, Help...) vão como uma lista de desenho tirada do cartão de verdade (retratar): o app repete na
 // mesma medida e o toque num botão de lá aperta o botão daqui. Cartão novo do site aparece no app sem mudar o app.
 
-const rgb = (t) => {
-  if (!t || t === "transparent") return 0;
-  let m = /^rgba?\(([^)]+)\)/.exec(t), r, g, b, a = 1;
-  if (m) { const p = m[1].split(/[\s,/]+/).filter(Boolean).map(parseFloat); [r, g, b] = p; if (p.length > 3) a = p[3]; }
-  else if ((m = /^color\(srgb ([^)]+)\)/.exec(t))) { const p = m[1].split(/[\s/]+/).filter(Boolean).map(parseFloat); [r, g, b] = p.slice(0, 3).map((x) => x * 255); if (p.length > 3) a = p[3]; }
-  else return 0;
-  const c = (x) => Math.max(0, Math.min(255, Math.round(x)));
-  return ((c(a * 255) << 24) | (c(r) << 16) | (c(g) << 8) | c(b)) | 0;
-};
-const n1 = (x) => Math.round(x * 10) / 10;
-const partir = (t) => { const r = []; let n = 0, a = ""; for (const ch of t) { if (ch === "(") n++; if (ch === ")") n--; if (ch === "," && !n) { r.push(a.trim()); a = ""; } else a += ch; } if (a.trim()) r.push(a.trim()); return r; };
-const degrade = (t) => {
-  const i = t.indexOf("linear-gradient("); if (i < 0) return null;
-  let n = 0, f = i + 15; for (; f < t.length; f++) { if (t[f] === "(") n++; if (t[f] === ")" && !--n) break; }
-  const p = partir(t.slice(i + 16, f)); let ang = 180;
-  if (/deg$/.test(p[0])) ang = parseFloat(p.shift()); else if (/^to /.test(p[0])) { const d = p.shift(); ang = { "to right": 90, "to left": 270, "to top": 0 }[d] ?? (d.includes("right") ? 135 : d.includes("left") ? 225 : 180); }
-  const cores = p.map((x) => rgb(/^(rgba?|color)\([^)]*\)/.exec(x)?.[0])); return cores.length > 1 ? [ang, ...cores] : null;
-};
-
-/** O cartão como lista de desenho (px do site = dp do app). ["r" fundo] ["i" imagem] ["s" ícone] ["t" texto] ["c"/"f" recorte] ["b" botão]. */
-export function retratar(raiz) {
-  const R = raiz.getBoundingClientRect(); if (!R.width) return null;
-  const l = [], clic = [];
-  const X = (r) => [n1(r.left - R.left), n1(r.top - R.top), n1(r.width), n1(r.height)];
-  const raio = (cs, r) => { const k = (v) => { const x = parseFloat(v) || 0; return n1(Math.min(/%/.test(v) ? r.width * x / 100 : x, r.width / 2, r.height / 2)); }; const q = [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius].map(k); return q.every((x) => x === q[0]) ? q[0] : q; };
-  const texto = (no, cs, op) => {
-    const bruto = no.data; if (!bruto.trim()) return;
-    const linhas = [], rg = document.createRange(), re = /\S+\s*/g; let m;
-    const muda = (t) => (cs.textTransform === "uppercase" ? t.toUpperCase() : cs.textTransform === "capitalize" ? t.replace(/(^|\s)\S/g, (x) => x.toUpperCase()) : t);
-    while ((m = re.exec(bruto))) {
-      const p = m[0], ini = m.index; rg.setStart(no, ini); rg.setEnd(no, ini + p.trimEnd().length);
-      const rs = [...rg.getClientRects()].filter((r) => r.width > 0); if (!rs.length) continue;
-      if (rs.length > 1) { // palavra comprida quebrada: letra a letra
-        for (let k = 0; k < p.trimEnd().length; k++) { rg.setStart(no, ini + k); rg.setEnd(no, ini + k + 1); const r = rg.getBoundingClientRect(); if (!r.width) continue; const u = linhas.at(-1); if (u && Math.abs(u.top - r.top) < 3) { u.t += p[k]; u.right = r.right; } else linhas.push({ top: r.top, left: r.left, right: r.right, h: r.height, t: p[k] }); }
-        continue;
-      }
-      const r = rs[0], u = linhas.at(-1);
-      if (u && Math.abs(u.top - r.top) < 3) { u.t += " " + p.trimEnd(); u.right = r.right; } else linhas.push({ top: r.top, left: r.left, right: r.right, h: r.height, t: p.trimEnd() });
-    }
-    const cor = rgb(cs.color), peso = Number(cs.fontWeight) || 400, tam = n1(parseFloat(cs.fontSize));
-    const cx = no.parentElement, corta = cs.textOverflow === "ellipsis" && cs.overflowX !== "visible" ? cx.getBoundingClientRect() : null;
-    const est = (cs.fontStyle === "italic" ? 1 : 0) | (/line-through/.test(cs.textDecorationLine) ? 2 : 0) | (/underline/.test(cs.textDecorationLine) ? 4 : 0);
-    // Texto cortado em N linhas (line-clamp): a última que aparece ganha "…".
-    const cl = Number(cs.webkitLineClamp) || 0; const lin = cl && linhas.length > cl ? linhas.slice(0, cl) : linhas; if (cl && linhas.length > cl) lin[cl - 1].t += "…";
-    for (const x of lin) { const w = (corta ? Math.min(x.right, corta.right) : x.right) - x.left; if (w > 0) l.push(["t", n1(x.left - R.left), n1(x.top - R.top), n1(w), n1(x.h), muda(x.t), tam, peso >= 600 ? 1 : 0, cor, est, n1(op)]); }
-  };
-  const andar = (el, op) => {
-    const cs = getComputedStyle(el);
-    if (cs.display === "none") return;
-    op *= Number(cs.opacity); if (op < .03) return;
-    const r = el.getBoundingClientRect(), vis = cs.visibility !== "hidden", tag = el.localName;
-    const cont = cs.display === "contents";
-    if (vis && !cont && r.width > .5 && r.height > .5) {
-      const cor = rgb(cs.backgroundColor), g = cs.backgroundImage !== "none" ? degrade(cs.backgroundImage) : null;
-      const lados = ["Top", "Right", "Bottom", "Left"].map((k) => [cs["border" + k + "Style"] === "none" ? 0 : parseFloat(cs["border" + k + "Width"]) || 0, rgb(cs["border" + k + "Color"])]);
-      const igual = lados.every((x) => x[0] === lados[0][0] && x[1] === lados[0][1]);
-      const bw = igual && lados[0][1] ? lados[0][0] : 0;
-      if (cor || g || bw) l.push(["r", ...X(r), raio(cs, r), cor, g || 0, bw, bw ? lados[0][1] : 0, /dash|dot/.test(cs.borderTopStyle) ? 1 : 0, n1(op)]);
-      if (!igual) lados.forEach(([w, c], i) => { if (!w || !c) return; const b = i === 0 ? [r.left, r.top, r.width, w] : i === 2 ? [r.left, r.bottom - w, r.width, w] : i === 1 ? [r.right - w, r.top, w, r.height] : [r.left, r.top, w, r.height]; l.push(["r", ...X({ left: b[0], top: b[1], width: b[2], height: b[3] }), 0, c, 0, 0, 0, 0, n1(op)]); });
-      const u = /url\("([^"]+)"\)/.exec(cs.backgroundImage)?.[1];
-      if (u) l.push(["i", ...X(r), raio(cs, r), endereco(u), 1, n1(op)]);
-      if (tag === "img" && el.currentSrc + el.src) l.push(["i", ...X(r), raio(cs, r), endereco(el.currentSrc || el.src), cs.objectFit === "contain" ? 0 : 1, n1(op)]);
-      if (tag === "video") l.push(["r", ...X(r), raio(cs, r), 0xff000000 | 0, 0, 0, 0, 0, 1]);
-      if (tag === "svg") {
-        const cor2 = rgb(cs.color), nome = el.querySelector("use")?.getAttribute("href")?.replace(/^#i-/, "");
-        if (nome) l.push(["s", ...X(r), nome, cor2, n1(op)]);
-        else { const vb = el.viewBox?.baseVal, ps = [...el.querySelectorAll("path")].map((p) => { const c = getComputedStyle(p); return [p.getAttribute("d"), c.fill === "none" ? 0 : rgb(c.fill), c.stroke === "none" ? 0 : rgb(c.stroke), parseFloat(c.strokeWidth) || 1.8]; }); if (ps.length && vb?.width) l.push(["p", ...X(r), vb.width, vb.height, ps, n1(op)]); }
-        return;
-      }
-      const aperta = el.matches("button, a[href], summary, [role=button], input[type=checkbox]") || (cs.cursor === "pointer" && el !== raiz && getComputedStyle(el.parentElement).cursor !== "pointer");
-      if (aperta && !el.disabled) { l.push(["b", ...X(r), raio(cs, r), clic.length, (el.getAttribute("aria-label") || el.textContent || "").trim().slice(0, 80)]); clic.push(el); }
-    }
-    const recorta = !cont && el !== raiz && /hidden|clip/.test(cs.overflowX + cs.overflowY) && el.children.length > 0;
-    if (recorta) l.push(["c", ...X(r), raio(cs, r)]);
-    for (const f of el.childNodes) { if (f.nodeType === 3) { if (vis) texto(f, cs, op); } else if (f.nodeType === 1 && !/^(script|style|canvas|audio|template)$/.test(f.localName)) andar(f, op); }
-    if (recorta) l.push(["f"]);
-  };
-  andar(raiz, 1);
-  return { w: n1(R.width), h: n1(R.height), l, clic };
-}
-const endereco = (u) => { try { return u.startsWith("data:") ? (u.length < 60000 ? u : "") : new URL(u, location.href).href; } catch { return ""; } };
+import { retratar, rgb, n1, degrade, endereco } from "./retrato.js?v=1"; // o desenho do cartão
+export { retratar };
 
 /** c: o que a conversa sabe (mensagens-app.js). Devolve { noApp, menu, perguntar, escrever, aviso, rolar, mudou, abriu }. */
 export function ligarConversaNativa(c) {

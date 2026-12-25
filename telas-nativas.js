@@ -1,0 +1,105 @@
+// Telas da rede desenhadas pelo app do Android (TelasPlugin.java / TelaRetrato.java, 25/12/2026), vistas pela casca (rede-app.js): as páginas
+// do quadro do Perfil que chamam ligarTelaNativa (o seu Perfil e as Configurações).
+// Mesmo combinado do Mensagens (msgs-nativa.js): a tela do app fica POR CIMA do quadro e acima da barra de baixo, que continua a da página;
+// tocar, deslizar e voltar mostram sempre a mesma. O desenho vem da própria página (tela-nativa.js): um modelo só.
+// O app guarda a última cópia do seu Perfil: ele abre na hora, e a página assume quando termina de carregar.
+import { camadaAberta } from "./deslizar-flash.js?v=15";
+import { nativaLigada } from "./msgs-nativa.js?v=4";
+
+// false = o Perfil e as Configurações da página, como antes (vale sem app novo); true = junto com o Mensagens do app.
+const PERFIL_NATIVO = true;
+
+// Página do quadro → nome da tela.
+const TELAS = { "usuarios.html": "perfil", "configuracoes.html": "config" };
+const arq = (l) => l.pathname.split("/").pop();
+
+const cap = () => { try { return window.top.Capacitor?.isNativePlatform?.() ? window.top.Capacitor.Plugins?.TelasNativas || null : null; } catch { return null; } };
+
+/** op: { quadro() → iframe do Perfil, naAba(), livre(), escuro(), comecar(lado), mover(dx), terminar(vai, v) } */
+export function ligarTelasNativas(op) {
+  const P = PERFIL_NATIVO ? cap() : null, NOME = "perfil";
+  const tem = {}; // telas que o app já tem para mostrar
+  let pronta = false, chegou = 0, visivel = "", arrastando = false, preparando = null, tentou = false, folgaAte = 0, coberto = null, base = 0, pendente = null, vigia = 0, falhouEm = 0;
+  const ligada = () => !!P && nativaLigada();
+  const ler = (k) => { try { return localStorage.getItem(k) || ""; } catch { return ""; } }, por = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+  const w = () => { try { const j = op.quadro()?.contentWindow; return j && TELAS[arq(j.location)] && !j.location.search ? j : null; } catch { return null; } };
+  const esquecer = () => { pronta = false; visivel = ""; for (const k of Object.keys(tem)) delete tem[k]; cobrir(false); };
+  // O quadro ainda está carregando a página da tela? (outra página nele: não)
+  const chegando = () => {
+    try {
+      const q = op.quadro(); if (!q) return true;
+      const j = q.contentWindow, l = j.location; if (l.href === "about:blank") return /usuarios\.html$/.test(q.getAttribute("src") || "");
+      if (!TELAS[arq(l)] || l.search) return false;
+      return j.__hfTelaPronta !== true && !j.document.querySelector("#estadoErro:not([hidden])");
+    } catch { return false; }
+  };
+  const alturaBarra = () => { try { const r = w()?.document.getElementById("barraRede")?.getBoundingClientRect(); if (r?.height && innerHeight) { const x = r.height / innerHeight; por("hf-msgs-base", String(x)); return x; } } catch {} return Math.min(.3, Number(ler("hf-msgs-base")) || 0); };
+
+  function preparar() {
+    if (!ligada() || preparando || pronta || Date.now() - falhouEm < 60000) return preparando;
+    const uid = w()?.firebaseAuth?.currentUser?.uid || ler("hf-msgs-uid"); if (!uid) return null;
+    return (preparando = (async () => {
+      try { const r = await P.preparar({ uid, escuro: op.escuro(), base: base = alturaBarra(), tela: NOME }); if (r?.ok) { pronta = true; tem[NOME] ||= r.copia === true; } }
+      catch { falhouEm = Date.now(); } finally { preparando = null; }
+      if (pronta) { try { w()?.__hfTelaTudo?.(); } catch {} }
+      conferir();
+    })());
+  }
+  // Enquanto a página carrega: a tela dela que o app já tem ou, indo do Perfil para as Configurações, a que estava (sem piscar); por até 9 s.
+  const modo = () => {
+    try {
+      if (chegando()) { chegou ||= Date.now(); const t = TELAS[arq(op.quadro().contentWindow.location)] || NOME; return tem[t] ? t : tem[visivel] && Date.now() - chegou < 9000 ? visivel : ""; }
+      chegou = 0; const t = w()?.__hfTelaModo?.() || ""; return tem[t] ? t : "";
+    } catch { return ""; }
+  };
+  // Com a tela do app por cima a página não se desenha (e não recebe toques), mas continua medida e viva por baixo.
+  function cobrir(sim) { try { const d = w()?.document.documentElement || null; if (coberto && coberto !== d) coberto = null; if (d && (sim || coberto)) d.classList.toggle("app-cobre", sim); coberto = sim ? d : null; } catch {} }
+  function conferir() {
+    if (!P) return;
+    if (!ligada()) { if (pronta) { esquecer(); P.desligar().catch(() => {}); } return; }
+    if (arrastando) return;
+    const sim = pronta && op.naAba() && op.livre() && !camadaAberta() && Date.now() > folgaAte ? modo() : "";
+    if (!pronta) preparar();
+    if (sim && chegando()) vigiar();
+    if (sim === visivel) { cobrir(!!sim); return; }
+    visivel = sim; cobrir(!!sim);
+    if (sim) { try { w()?.__hfMostrarTopo?.(); } catch {} base = alturaBarra(); P.mostrar({ tela: sim, base }).catch(() => { esquecer(); }); } else P.esconder().catch(() => {});
+  }
+  // A página chegou: assume, e recebe o que a pessoa já tocou na cópia.
+  function vigiar() {
+    if (vigia) return; let n = 0;
+    vigia = setInterval(() => {
+      if (chegando() && ++n < 500) return;
+      clearInterval(vigia); vigia = 0; const o = pendente; pendente = null;
+      try { w()?.__hfTelaTudo?.(); } catch {}
+      if (o && Date.now() - o.em < 15000) setTimeout(() => { try { w()?.__hfTelaDoApp?.(o); } catch {} }, 150);
+      conferir();
+    }, 120);
+  }
+  // Pedidos da tela do app.
+  let vezArrasto = false, telaArrasto = "";
+  window.__hfTelasApp = (o) => {
+    if (!o || typeof o !== "object") return;
+    if (o.acao === "arrastoComecou") { if (visivel !== NOME) return; vezArrasto = op.comecar(o.lado) === true; return; }
+    if (o.acao === "arrasto") { if (vezArrasto) op.mover((Number(o.p) || 0) * innerWidth); return; }
+    if (o.acao === "arrastoFim") { if (vezArrasto) op.terminar(o.vai === true, Number(o.v) || 0); vezArrasto = false; return; }
+    if (chegando()) { if (o.acao === "puxar") P.receber({ m: { tela: visivel || NOME, puxou: 1 } }).catch(() => {}); else if (o.acao === "toque" && o.nome && modo() === NOME && arq(op.quadro()?.contentWindow?.location || { pathname: "" }) !== "configuracoes.html") pendente = { ...o, em: Date.now() }; vigiar(); return; }
+    try { w()?.__hfTelaDoApp?.(o); } catch (e) { console.warn("[Telas do app]", e); }
+  };
+  // No deslize a tela anda junto com o quadro. f = posição em larguras; null = acabou.
+  function lado(f) {
+    if (!pronta || !window.HFNativo?.telaLado) return;
+    if (f === null) { if (arrastando) { arrastando = false; visivel = "?"; conferir(); } return; }
+    if (!arrastando) { telaArrasto = op.livre() ? modo() : ""; if (!telaArrasto) return; arrastando = true; cobrir(true); }
+    window.HFNativo.telaLado(telaArrasto, f);
+  }
+  addEventListener("resize", () => { if (visivel) P.mostrar({ tela: visivel, base: base = alturaBarra() }).catch(() => {}); });
+  addEventListener("storage", (e) => { if (e.key === "hf-msgs-nativa") setTimeout(() => { falhouEm = 0; conferir(); }, 60); });
+  new MutationObserver(() => conferir()).observe(document.body, { childList: true });
+  return { conferir, preparar, lado, visivel: () => visivel,
+    app: P && {
+      ligada: () => ligada() && pronta, andando: () => arrastando || !!document.body.classList.contains("girando"), conferir, cobre: (t) => pronta && !!visivel && visivel === t,
+      manda: (o) => { if (!pronta) return; P.receber({ m: o }).catch(() => {}); if (o.b && !tem[o.tela]) { tem[o.tela] = true; setTimeout(conferir, 0); } },
+      folga: (ms) => { folgaAte = Date.now() + ms; conferir(); setTimeout(conferir, ms + 50); }
+    } };
+}

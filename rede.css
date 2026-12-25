@@ -4684,3 +4684,6 @@ html:has(> body.com-barra), body.com-barra { overflow-x: clip; }
 .op-escolha[aria-pressed="true"] .op-bola { border: 6px solid var(--accent); }
 :root.embutido[data-theme="dark"] { --bg: #000000; --panel: #000000; --panel-2: #0e0f10; --hover: #141618; --line: rgba(255, 255, 255, .16); --text: #f2f4f5; --muted: #8b9399; --input: #0e0f10; --tile: #0e0f10; }
 :root.embutido[data-theme="dark"] body, :root.embutido[data-theme="dark"] .topo { background: #000; }
+/* Tela desenhada pelo app do Android por cima (tela-nativa.js): a página fica medida e viva embaixo, sem aparecer nem receber toques. */
+html.app-cobre body > .topo, html.app-cobre body > .pagina, html.app-cobre .toast { opacity: 0 !important; transition: none !important; pointer-events: none !important; }
+html.app-cobre body > .topo *, html.app-cobre body > .pagina * { pointer-events: none !important; }

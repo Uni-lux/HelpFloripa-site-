@@ -210,7 +210,7 @@ public class MensagensPlugin extends Plugin implements MsgLista.Acoes {
         });
     }
     static void sair(android.content.Context c) {
-        MensagensPlugin p = atual;
+        TelasPlugin.sair(c); MensagensPlugin p = atual;
         if (p != null) p.ui(() -> { p.visivel = false; p.desmontar(true); });
         MsgDados.esquecer(c); MsgMidia.apagarTudo(c);
     }

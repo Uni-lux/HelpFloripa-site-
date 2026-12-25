@@ -1,4 +1,5 @@
 // Código da página (saiu de dentro do HTML para ficar guardado no aparelho pelo service worker: a página abre mais rápido).
+import { ligarTelaNativa } from "./tela-nativa.js?v=1";
 import { ligarPuxar } from "./puxar-atualizar.js?v=14";
 import {
   $, ms, paraData, LIMITE_DOC, el, icone, iniciais, urlSegura, pintarAvatar, pintarCapa, nomeCidade, numero, tempoRelativo, dataCompleta,
@@ -9,20 +10,20 @@ import {
   barraInteracao, montarComentarios, abrirCompositor, montarBarraRede, pintarBarraRede, ouvirAvisos, editarImagem, conferirEmail,
   fotosDoPost, carrosselFotos, idsSalvos, listaColecoes, gravarColecoes, novaColecao, escolherColecao, alternarSalvo, contadorEstrelas, silenciado, alternarSilenciar, marcarVista, definirOrigem, lerResumosEstrelas, contarComentarios, blocoEnquete, blocoCaixa, atualizarMinhasPublicacoes, apagarFlashesDaPublicacao
 , protegerSe, proteger, ehProtegido
-} from "./rede.js?v=243";
-import { ligarEditarPerfil, abrirEditar, abrirOpcoesFoto, escolherImagem, voltarDepoisDeEditar } from "./editar-perfil.js?v=5";
+} from "./rede.js?v=244";
+import { ligarEditarPerfil, abrirEditar, abrirOpcoesFoto, escolherImagem, voltarDepoisDeEditar } from "./editar-perfil.js?v=6";
 import { buscarPessoas } from "./pessoas.js?v=11";
-import { abrirDenuncia } from "./denuncias.js?v=22";
+import { abrirDenuncia } from "./denuncias.js?v=23";
 import { camposEndereco, textoCidade } from "./endereco.js?v=1";
 import { salvarPerfil } from "./funcoes.js?v=9";
 import { avaliarNegocio, avaliarCliente, lerResumo, estrelas, pintarEstrelas } from "./avaliacoes.js?v=34";
 import { lerLinks, pintarLinks, pintarProfissao, esquecerLinks } from "./links-perfil.js?v=4";
-import { abrirDetalhe as abrirPerfilNegocio, prepararConversa } from "./vitrine.js?v=146";
+import { abrirDetalhe as abrirPerfilNegocio, prepararConversa } from "./vitrine.js?v=147";
 import { anelNegocio, esquecerFlashesNegocio } from "./flash-negocio.js?v=29";
 import { semPausados } from "./planos-base.js?v=17";
-import { novaPublicacao, definirAoPublicarDiario, anelNoPerfil, novoFlash, novoFlashComVideo, voltarAoFlash, novoDestaque, abrirArquivo, editarDestaquePorId } from "./stories.js?v=214";
+import { novaPublicacao, definirAoPublicarDiario, anelNoPerfil, novoFlash, novoFlashComVideo, voltarAoFlash, novoDestaque, abrirArquivo, editarDestaquePorId } from "./stories.js?v=215";
 window.__hfFlashComVideo = (arq) => novoFlashComVideo(arq);
-import { abrirVerificacao, explicarSelo } from "./verificacao.js?v=200";
+import { abrirVerificacao, explicarSelo } from "./verificacao.js?v=201";
 import { completarGuardados, apagarComGuardado, motivoTexto } from "./guardar.js?v=1";
 import { partesDoTexto, rodapeHashtags } from "./texto-pub.js?v=3";
 import { lerModoDuo } from "./duo-modo.js?v=13";
@@ -159,6 +160,7 @@ function renderizarMeuPerfil() {
     btnCapa.className = "pf-editar-capa so-icone";
     btnCapa.setAttribute("aria-label", "Trocar a capa"); btnCapa.title = "Trocar a capa";
     btnCapa.append(icone("camera", "i xs"));
+    btnCapa._hfGesto = true; // abrir a galeria pede um toque de verdade (tela-nativa.js)
     btnCapa.addEventListener("click", () => escolherImagem("capa", true));
     meuCab.el("capa").appendChild(btnCapa);
     // Sem o "+" na foto (13/11/2026, pedido dele): o novo flash fica no Diário e na foto grande (tocar e segurar).
@@ -249,7 +251,7 @@ async function personalizarPerfil() {
 }
 
 function abrirInsightsPerfil() {
-  import("./insights.js?v=206").then((m) => m.abrirInsights()).catch((e) => toast("Não foi possível abrir as estatísticas: " + erroAmigavel(e)));
+  import("./insights.js?v=207").then((m) => m.abrirInsights()).catch((e) => toast("Não foi possível abrir as estatísticas: " + erroAmigavel(e)));
 }
 
 // ======================================================
@@ -258,6 +260,7 @@ function abrirInsightsPerfil() {
 function segurarFoto(wrap, dadosFoto) {
   if (wrap._segurar) return;
   wrap._segurar = true;
+  wrap._hfSegurar = () => abrirFotoGrande(dadosFoto()); // tela do app
   let tempo = null, x0 = 0, y0 = 0;
   const parar = () => { clearTimeout(tempo); tempo = null; wrap.classList.remove("segurando"); };
   wrap.addEventListener("pointerdown", (e) => {
@@ -560,6 +563,7 @@ function desenharGrade(container, posts, { proprio, autor, vazio, salvo }) {
 // Publicações do perfil (14/11/2026, pedido dele): tocar abre a lista rolando para baixo; segurar abre a prévia grande.
 // ======================================================
 function segurarTile(tile, fn) {
+  tile._hfSegurar = fn; // tela do app
   let tempo = null, x0 = 0, y0 = 0;
   const parar = () => { clearTimeout(tempo); tempo = null; tile.classList.remove("segurando"); };
   tile.addEventListener("pointerdown", (e) => {
@@ -758,7 +762,7 @@ function opcoesPublicacao(post, art, i) {
           if (post.guardado) { toast(`${motivoTexto(post)}: enquanto isso não dá para editar.`); return; }
           editarPublicacao(post, () => { const novo = itemFeed(post, i); art.replaceWith(novo); feedPerfil.obs?.observe(novo); renderizarGrade($("gradePosts"), meusPosts, { proprio: true, autor: dados, uid: eu.uid, barra: $("abasMeuPerfil") }); });
         } },
-        { rotulo: "Estatísticas", icone: "estrela", fn: () => import("./estatisticas-post.js?v=209").then((m) => m.abrirEstatisticas(post)) },
+        { rotulo: "Estatísticas", icone: "estrela", fn: () => import("./estatisticas-post.js?v=210").then((m) => m.abrirEstatisticas(post)) },
         { rotulo: "Comentários", icone: "chat", fn: () => abrirPost(lista, i, opcoes) },
         { rotulo: "Copiar link", icone: "link", fn: async () => { try { await navigator.clipboard.writeText(linkPub(post.id)); toast("Link da publicação copiado"); } catch { toast("Não foi possível copiar."); } } },
         { rotulo: "Apagar", icone: "lixo", perigo: true, fn: async () => { if (await apagarPublicacao(post)) { art.remove(); lista.splice(lista.indexOf(post), 1); if (!lista.length) fecharFolha("folhaFeed"); } } }
@@ -878,7 +882,7 @@ function mostrarPost() {
     ja.addEventListener("click", () => publicarAgoraPost(post, ja, () => { fecharFolha("folhaPost"); }));
     a.appendChild(ja); extra.appendChild(a);
   }
-  if (proprio) { const st = el("button", "btn sec mini"); st.type = "button"; st.append(icone("estrela", "i xs"), document.createTextNode("Estatísticas")); st.addEventListener("click", () => import("./estatisticas-post.js?v=209").then((m) => m.abrirEstatisticas(post))); extra.appendChild(st); }
+  if (proprio) { const st = el("button", "btn sec mini"); st.type = "button"; st.append(icone("estrela", "i xs"), document.createTextNode("Estatísticas")); st.addEventListener("click", () => import("./estatisticas-post.js?v=210").then((m) => m.abrirEstatisticas(post))); extra.appendChild(st); }
   extra.hidden = !extra.children.length;
   if (!proprio) marcarVista({ ...post, autorId: post.autorId || autor?.uid });
   $("postAnterior").disabled = indice <= 0;
@@ -1750,6 +1754,15 @@ async function abrirPerfilDoLink(uid) {
   catch (e) { console.warn("Perfil do link:", e); if (!fp.classList.contains("aberta")) { mostrarMeuPerfil(); toast("Não foi possível abrir este perfil agora."); } }
 }
 
+// O perfil em pedaços, na ordem da página: cabeçalho, abas, "Compartilhe…", e a grade quadradinho por quadradinho.
+let meusPostsP = null;
+function blocosDaTela() {
+  const l = [], por = (x) => { if (x && !x.hidden && x.getClientRects().length) l.push(x); };
+  por(document.querySelector("#meuPerfil > .pf2")); por($("abasMeuPerfil")); por($("btnCompor"));
+  for (const g of [$("gradePosts"), $("gradeSalvos")]) { if (g.hidden) continue; for (const x of g.children) { if (x.classList.contains("sv-grade")) for (const y of x.children) por(y); else por(x); } }
+  por($("notaSalvos"));
+  return l;
+}
 async function iniciar() {
   try { await iniciarRede({ sincronizar: true }); }
   catch (e) { mostrarErro(textoOffline(e, e.message || "Não foi possível carregar seu perfil agora.")); if (ehErroOffline(e)) addEventListener("online", () => location.reload(), { once: true }); return; }
@@ -1770,9 +1783,20 @@ async function iniciar() {
   ouvirAvisos();
   carregarMeusNegocios();
   atualizarContagens();
-  carregarMeusPosts();
+  meusPostsP = carregarMeusPosts();
   // Puxar para atualizar (como no Instagram): números, negócios (com o anel do flash) e publicações de novo do servidor.
-  ligarPuxar({ aoAtualizar: () => { esquecerFlashesNegocio(); repubCache.clear(); esquecerLinks(eu.uid); return Promise.all([carregarMeusNegocios(), atualizarContagens(), carregarMeusPosts()]); } });
+  const atualizar = () => { esquecerFlashesNegocio(); repubCache.clear(); esquecerLinks(eu.uid); return Promise.all([carregarMeusNegocios(), atualizarContagens(), carregarMeusPosts()]); };
+  ligarPuxar({ aoAtualizar: atualizar });
+  // No app do Android o seu perfil é desenhado pelo app, a partir desta página (tela-nativa.js).
+  if (!location.search) {
+    const posts = Promise.race([meusPostsP || Promise.resolve(), new Promise((ok) => setTimeout(ok, 6000))]).catch(() => {});
+    let prontoP = false;
+    const tela = ligarTelaNativa({
+      nome: "perfil", topo: () => document.querySelector("header.topo"), blocos: blocosDaTela, pronta: () => prontoP && !$("conteudo").hidden, atualizar,
+      menuDaPagina: (titulo, ops, nota) => abrirOpcoes(titulo, ops, nota),
+    });
+    if (tela) posts.then(() => { prontoP = true; window.__hfTelaPronta = true; tela.mudou(0); });
+  }
 
   const params = new URLSearchParams(location.search);
   // Links antigos de negócio agora vão para a página Meus negócios.

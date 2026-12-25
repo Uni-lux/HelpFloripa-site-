@@ -25,6 +25,12 @@ final class IconeMsg extends Drawable {
         p.setStrokeCap(Paint.Cap.ROUND); p.setStrokeJoin(Paint.Join.ROUND);
         preparar(nome);
     }
+    /** Ícone que veio da página (menus do Perfil): [[desenho, cheio, traço], ...] no quadro de 24. */
+    static void guardar(String nome, org.json.JSONArray ps) {
+        if (ps == null || FEITOS.containsKey(nome)) return; StringBuilder b = new StringBuilder();
+        for (int i = 0; i < ps.length(); i++) { org.json.JSONArray q = ps.optJSONArray(i); if (q == null) continue; boolean ch = q.optInt(1) == 1, tr = q.optInt(2) == 1; if (b.length() > 0) b.append('|'); b.append(ch && tr ? "+" : ch ? "#" : "").append(q.optString(0).replace("|", " ")); }
+        IconesMsg.TODOS.put(nome, b.toString());
+    }
     private static void preparar(String nome) {
         if (FEITOS.containsKey(nome)) return;
         String d = IconesMsg.TODOS.get(nome);
