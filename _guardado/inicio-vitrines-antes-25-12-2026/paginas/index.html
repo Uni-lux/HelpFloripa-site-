@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <!-- Segurança: só carrega recursos de origens conhecidas e não deixa outro site embutir esta página -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com https://www.google.com https://www.recaptcha.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://firebasestorage.googleapis.com https://lh3.googleusercontent.com https://images.unsplash.com https://upload.wikimedia.org https://randomuser.me https://www.gstatic.com https://www.google.com; media-src 'self' data: blob: https://firebasestorage.googleapis.com; connect-src 'self' https://southamerica-east1-helpfloripa-61e0d.cloudfunctions.net https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://viacep.com.br https://www.google.com https://www.gstatic.com; frame-src 'self' https://helpfloripa-61e0d.firebaseapp.com https://accounts.google.com https://www.google.com https://www.recaptcha.net; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self' https://formsubmit.co; upgrade-insecure-requests" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <script>if (window.top !== window.self) { var hfRede = false; try { hfRede = window.top.location.origin === window.location.origin && window.parent === window.top && !!window.top.__hfShell; } catch (e) {} if (!hfRede) { document.documentElement.style.display = "none"; try { window.top.location.replace(window.self.location.href); } catch (e) {} } }</script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
+  <meta name="description" content="Freelances, delivery, lojas, imóveis e saúde perto de você, em um só lugar. Avaliações de clientes reais e conversa direta com quem oferece, em todo o Brasil." />
+  <meta name="theme-color" content="#000000" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Help Floripa" />
+  <title>Help Floripa | Tudo que você precisa em um só lugar</title>
+  <!-- SEO: início (endereço oficial, prévia ao compartilhar e nome do site no Google) -->
+  <link rel="canonical" href="https://helpfloripa.com.br/" />
+  <meta property="og:site_name" content="Help Floripa" />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="pt_BR" />
+  <meta property="og:url" content="https://helpfloripa.com.br/" />
+  <meta property="og:title" content="Help Floripa | Tudo que você precisa em um só lugar" />
+  <meta property="og:description" content="Freelances, delivery, lojas, imóveis e saúde perto de você, em um só lugar. Avaliações de clientes reais e conversa direta com quem oferece, em todo o Brasil." />
+  <meta property="og:image" content="https://helpfloripa.com.br/compartilhar.png?v=3" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Help Floripa — Tudo que você precisa em um só lugar" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="application-name" content="Help Floripa" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://helpfloripa.com.br/#site","name":"Help Floripa","alternateName":["HelpFloripa","Help Floripa — Tudo que você precisa em um só lugar"],"url":"https://helpfloripa.com.br/","inLanguage":"pt-BR","publisher":{"@id":"https://helpfloripa.com.br/#org"}},{"@type":"Organization","@id":"https://helpfloripa.com.br/#org","name":"Help Floripa","url":"https://helpfloripa.com.br/","logo":"https://helpfloripa.com.br/icone-512.png?v=3","image":"https://helpfloripa.com.br/compartilhar.png?v=3","slogan":"Tudo que você precisa em um só lugar.","description":"Plataforma que conecta quem precisa a profissionais autônomos e pequenos negócios: freelances, delivery, lojas, imóveis e saúde, com avaliações de clientes reais.","foundingLocation":{"@type":"Place","name":"Florianópolis, SC"},"areaServed":{"@type":"Country","name":"Brasil"},"sameAs":["https://www.instagram.com/help_floripa"],"contactPoint":{"@type":"ContactPoint","contactType":"customer support","url":"https://helpfloripa.com.br/contato.html","availableLanguage":"Portuguese"}}]}</script>
+  <!-- SEO: fim -->
+  <link rel="icon" type="image/png" sizes="96x96" href="favicon-96x96.png?v=3" />
+  <link rel="icon" type="image/png" sizes="48x48" href="favicon-48x48.png?v=3" />
+  <link rel="icon" href="favicon.ico?v=3" />
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png?v=3" />
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=3" />
+  <link rel="icon" type="image/png" sizes="192x192" href="android-chrome-192x192.png?v=3" />
+
+  <!-- Só mostra a página depois de confirmar o login -->
+  <style>html.hf-auth-checking { visibility: hidden; }</style>
+  <script>
+    document.documentElement.classList.add("hf-auth-checking");
+    // Tema claro/escuro: o mesmo escolhido no perfil, nas mensagens e no menu.
+    (function () {
+      var c = {};
+      try { c = JSON.parse(localStorage.getItem("hf-chat-config") || "{}"); } catch (e) {}
+      var tema = c.tema || "sistema";
+      var escuro = tema === "escuro" || (tema === "sistema" && window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches);
+      document.documentElement.dataset.theme = escuro ? "dark" : "light";
+      document.querySelector('meta[name="theme-color"]').content = escuro ? "#000000" : "#ffffff";
+    })();
+  </script>
+  <link rel="stylesheet" href="categoria.css?v=26" />
+  <link rel="stylesheet" href="inicio.css?v=21" />
+  <script type="module" src="firebase.js"></script>
+  <script type="module" src="auth-guard.js"></script>
+  <script type="module" src="categoria.js?v=137"></script>
+  <script type="module" src="inicio.js?v=154"></script>
+</head>
+<body data-classe="inicio">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-sino" viewBox="0 0 24 24"><path d="M18 9.5a6 6 0 00-12 0c0 6.5-2.5 8-2.5 8h17S18 16 18 9.5z"/><path d="M10.2 20.5a2 2 0 003.6 0"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M20.5 11.6c0 4.3-3.8 7.6-8.5 7.6-1.2 0-2.3-.2-3.3-.6L4 20l1.2-3.6c-1.1-1.3-1.7-3-1.7-4.8C3.5 7.4 7.3 4 12 4s8.5 3.4 8.5 7.6z"/></symbol>
+    <symbol id="i-sol" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6L6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4"/></symbol>
+    <symbol id="i-lua" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0113 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></symbol>
+    <symbol id="i-maleta" viewBox="0 0 24 24"><rect x="3.5" y="7" width="17" height="12.5" rx="2"/><path d="M9 7V5.5A1.5 1.5 0 0110.5 4h3A1.5 1.5 0 0115 5.5V7M3.5 12.5h17"/></symbol>
+    <symbol id="i-feed" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/></symbol>
+    <symbol id="i-alerta" viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 10v4.5M12 17.5h.01"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-delivery" viewBox="0 0 24 24"><path d="M3 10h18M4 10a8 8 0 0116 0M2 14h20M4 14l1 6h14l1-6"/></symbol>
+    <symbol id="i-escudo" viewBox="0 0 24 24"><path d="M12 3l7.5 3v5.5c0 4.5-3.2 8-7.5 9.5-4.3-1.5-7.5-5-7.5-9.5V6z"/><path d="M8.8 12l2.2 2.2 4.2-4.4"/></symbol>
+    <symbol id="i-estrela" viewBox="0 0 24 24"><path d="M12 3.8l2.5 5.2 5.7.8-4.1 4 1 5.6L12 16.7l-5.1 2.7 1-5.6-4.1-4 5.7-.8z"/></symbol>
+    <symbol id="i-grupo" viewBox="0 0 24 24"><circle cx="9" cy="9" r="3.2"/><circle cx="17" cy="10" r="2.5"/><path d="M3.5 19c.8-3 3-4.5 5.5-4.5s4.7 1.5 5.5 4.5M15 15c2.6-.4 4.6.8 5.5 3.5"/></symbol>
+    <symbol id="i-saude" viewBox="0 0 24 24"><path d="M9.5 3.5h5v6h6v5h-6v6h-5v-6h-6v-5h6z"/></symbol>
+    <symbol id="i-automotivo" viewBox="0 0 24 24"><path d="M5 13l1.6-4.4A2 2 0 018.5 7.3h7a2 2 0 011.9 1.3L19 13"/><rect x="3.5" y="13" width="17" height="4.5" rx="1.5"/><path d="M6.5 17.5v1.5M17.5 17.5v1.5M7 15.2h1.5M15.5 15.2H17"/></symbol>
+    <symbol id="i-comunidade" viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.6-7 10-7 10z"/><path d="M9 11.5h6"/></symbol>
+    <symbol id="i-imoveis" viewBox="0 0 24 24"><path d="M4 11.5L12 4l8 7.5M6 10v9.5h12V10M10 19.5v-5h4v5"/></symbol>
+    <symbol id="i-lojinha" viewBox="0 0 24 24"><path d="M6 8h12l-1 12H7L6 8zM9 8V6a3 3 0 016 0v2"/></symbol>
+    <symbol id="i-lupa" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></symbol>
+    <symbol id="i-mais" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></symbol>
+    <symbol id="i-parceria" viewBox="0 0 24 24"><path d="M3 11l4-4 4 2 3-2 7 5-4 4M8 13l3 3M11 11l4 4M14 9l4 4"/></symbol>
+    <symbol id="i-perfil" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.3-3.6 4.2-5.3 7.5-5.3s6.2 1.7 7.5 5.3"/></symbol>
+    <symbol id="i-servicos" viewBox="0 0 24 24"><rect x="3.5" y="7" width="17" height="12.5" rx="2"/><path d="M9 7V5.5A1.5 1.5 0 0110.5 4h3A1.5 1.5 0 0115 5.5V7M3.5 12.5h17"/></symbol>
+    <symbol id="i-seta" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  </svg>
+
+  <header class="topo">
+    <button type="button" class="icone-btn" id="btnMenu" aria-label="Abrir menu" aria-controls="gaveta" aria-expanded="false"><svg class="i" aria-hidden="true"><use href="#i-menu"/></svg></button>
+    <span class="topo-espaco" aria-hidden="true"></span>
+    <a href="index.html" class="marca" aria-label="Help Floripa - Início" aria-current="page"><strong>HELP <span>FLORIPA</span></strong><small>TUDO EM UM SÓ LUGAR</small></a>
+    <a href="notificacoes.html" class="icone-btn" aria-label="Notificações" title="Notificações"><svg class="i" aria-hidden="true"><use href="#i-sino"/></svg><b class="ponto-badge" id="badgeAvisos" hidden></b></a>
+    <a href="usuarios.html" class="icone-btn" aria-label="Meu perfil"><span class="topo-avatar" id="topoAvatar"><svg class="i xs" aria-hidden="true"><use href="#i-perfil"/></svg></span></a>
+  </header>
+
+  <main class="pagina">
+    <section class="hero-home" aria-labelledby="tituloPagina">
+      <figure class="hh-foto">
+        <img src="ponte-help.webp" srcset="ponte-help-800.webp 800w, ponte-help.webp 1536w" sizes="(max-width: 800px) 100vw, 1100px" alt="Ponte Hercílio Luz iluminada à noite, em Florianópolis, onde o Help Floripa nasceu" width="1536" height="1024" fetchpriority="high" />
+        <figcaption><button type="button" class="local-chip" id="localBtn" aria-haspopup="dialog"><svg class="i xs" aria-hidden="true"><use href="#i-pin"/></svg><span class="lc-rot">Você está em</span><b id="localTexto">Todo o Brasil</b><svg class="i xs lc-seta" aria-hidden="true"><use href="#i-seta"/></svg></button></figcaption>
+      </figure>
+      <div class="hh-texto">
+        <p class="ola"><svg class="i s" id="iconeHora" aria-hidden="true"><use href="#i-sol"/></svg><span id="saudacao">Olá</span></p>
+        <h1 id="tituloPagina">Tudo o que você precisa perto de você, <span>num só lugar.</span></h1>
+        <nav class="atalhos" aria-label="Atalhos">
+          <a href="negocios.html" class="anunciar"><svg class="i s" aria-hidden="true"><use href="#i-mais"/></svg>Anunciar</a>
+          <a href="mensagens.html" class="mensagens"><svg class="i s" aria-hidden="true"><use href="#i-chat"/></svg>Mensagens<b class="ponto-badge" id="atalhoBadgeMensagens" hidden></b></a>
+          <a href="feed.html" class="diario"><svg class="i s" aria-hidden="true"><use href="#i-feed"/></svg>Diário</a>
+          <a href="reclamacoes.html" class="reclamacoes"><svg class="i s" aria-hidden="true"><use href="#i-alerta"/></svg>Reclamações</a>
+        </nav>
+        <form class="busca-geral" id="buscaGeral" role="search" data-classe="servicos">
+          <div class="busca">
+            <label class="sr" for="classeBusca">Buscar em</label>
+            <select id="classeBusca">
+              <option value="servicos">Freelances</option>
+              <option value="delivery">Delivery</option>
+              <option value="lojinha">Shopping</option>
+              <option value="imoveis">Imóveis</option>
+              <option value="saude">Saúde</option>
+              <option value="automotivo">Automotivo</option>
+              <option value="comunidade">Comunidade</option>
+            </select>
+            <label class="sr" for="campoBusca">O que você procura?</label>
+            <input type="search" id="campoBusca" placeholder="O que você procura?" autocomplete="off" enterkeyhint="search" />
+            <button type="submit" aria-label="Buscar"><svg class="i s" aria-hidden="true"><use href="#i-lupa"/></svg></button>
+          </div>
+        </form>
+        <div class="buscas-pop" id="buscasPop" aria-label="Buscas populares"></div>
+      </div>
+    </section>
+
+    <nav class="classes-grade" aria-label="Classes do Help Floripa">
+      <a class="classe-card servicos" href="servicos.html" style="--img: url('servicos-480.webp')">
+        <span class="conta" id="conta-servicos">&nbsp;</span>
+        <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-maleta"/></svg></span>
+        <span class="cc-tx"><strong>Freelances</strong><small>Profissionais avaliados.</small></span>
+        <span class="cc-seta" aria-hidden="true"><svg class="i xs"><use href="#i-seta"/></svg></span>
+      </a>
+      <a class="classe-card delivery" href="delivery.html" style="--img: url('lanchonetes-480.webp')">
+        <span class="conta" id="conta-delivery">&nbsp;</span>
+        <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-delivery"/></svg></span>
+        <span class="cc-tx"><strong>Delivery</strong><small>Comida boa, perto de você.</small></span>
+        <span class="cc-seta" aria-hidden="true"><svg class="i xs"><use href="#i-seta"/></svg></span>
+      </a>
+      <a class="classe-card lojinha" href="shopping.html" style="--img: url('shopping-480.webp')">
+        <span class="conta" id="conta-lojinha">&nbsp;</span>
+        <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-lojinha"/></svg></span>
+        <span class="cc-tx"><strong>Shopping</strong><small>Lojas sem sair de casa.</small></span>
+        <span class="cc-seta" aria-hidden="true"><svg class="i xs"><use href="#i-seta"/></svg></span>
+      </a>
+      <a class="classe-card imoveis" href="imoveis.html" style="--img: url('imoveis-480.webp')">
+        <span class="conta" id="conta-imoveis">&nbsp;</span>
+        <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-imoveis"/></svg></span>
+        <span class="cc-tx"><strong>Imóveis</strong><small>Seu próximo lar.</small></span>
+        <span class="cc-seta" aria-hidden="true"><svg class="i xs"><use href="#i-seta"/></svg></span>
+      </a>
+      <a class="classe-card saude" href="saude.html" style="--img: url('saude.svg')">
+        <span class="conta" id="conta-saude">&nbsp;</span>
+        <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-saude"/></svg></span>
+        <span class="cc-tx"><strong>Saúde</strong><small>Médicos, enfermagem, psicólogos e veterinários.</small></span>
+        <span class="cc-seta" aria-hidden="true"><svg class="i xs"><use href="#i-seta"/></svg></span>
+      </a>
+      <a class="classe-card automotivo" href="automotivo.html" style="--img: url('automotivo.svg')">
+        <span class="conta" id="conta-automotivo">&nbsp;</span>
+        <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-automotivo"/></svg></span>
+        <span class="cc-tx"><strong>Automotivo</strong><small>Oficinas, guincho, corridas e entregas.</small></span>
+        <span class="cc-seta" aria-hidden="true"><svg class="i xs"><use href="#i-seta"/></svg></span>
+      </a>
+    </nav>
+
+    <!-- Corridas, entregas e presentes: atalhos logo abaixo das classes -->
+    <nav class="mob-faixa" aria-label="Corridas, entregas e presentes">
+      <a class="mob-chip corrida" href="entregas.html?modo=corrida"><svg class="i s" aria-hidden="true"><use href="#i-automotivo"/></svg>Pedir corrida</a>
+      <a class="mob-chip entrega" href="entregas.html?modo=entrega"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg>Enviar entrega</a>
+      <a class="mob-chip presente" href="presentes.html"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="9" width="17" height="11.5" rx="1.5"/><path d="M2.5 9h19v-1a1 1 0 00-1-1h-17a1 1 0 00-1 1zM12 7v13.5M12 7c-1.5-3-5-3.5-5-1.2C7 7 9.5 7 12 7zM12 7c1.5-3 5-3.5 5-1.2C17 7 14.5 7 12 7z"/></svg>Enviar presente</a>
+    </nav>
+
+    <section class="banner" aria-label="Anúncios do Help Floripa" aria-roledescription="carrossel">
+      <div class="banner-trilho" id="bannerTrilho">
+        <a href="negocios.html" class="slide s1" aria-label="Crie seu perfil de serviços ou delivery">
+          <img src="propaganda1.webp" srcset="propaganda1-800.webp 800w, propaganda1.webp 1537w" sizes="(max-width: 800px) 100vw, 1100px" alt="" width="1537" height="1023" loading="lazy" />
+          <span class="slide-txt"><strong>Os melhores <em>profissionais</em> e <em>lanchonetes</em> perto de você</strong><small>Mostre seu trabalho ou seu cardápio para clientes de todo o Brasil.</small><b class="slide-cta">Criar meu perfil<svg class="i xs" aria-hidden="true"><use href="#i-seta"/></svg></b></span>
+        </a>
+        <a href="negocios.html" class="slide s2" aria-label="Abra sua lojinha ou anuncie seu imóvel: 30 dias grátis na primeira assinatura">
+          <img src="propaganda2.webp" srcset="propaganda2-800.webp 800w, propaganda2.webp 1537w" sizes="(max-width: 800px) 100vw, 1100px" alt="" width="1537" height="1023" loading="lazy" />
+          <span class="slide-txt"><strong>Produtos de qualidade e imóveis para <em>vender</em> ou <em>alugar</em></strong><small>Abra sua lojinha ou anuncie seu imóvel. Primeira assinatura com 30 dias grátis.</small><b class="slide-cta">+30 dias grátis<svg class="i xs" aria-hidden="true"><use href="#i-seta"/></svg></b></span>
+        </a>
+        <a href="negocios.html" class="slide s3" aria-label="Cadastre-se agora e crie seu perfil de negócio">
+          <img src="propaganda3.webp" srcset="propaganda3-800.webp 800w, propaganda3.webp 1536w" sizes="(max-width: 800px) 100vw, 1100px" alt="Cadastre-se agora! Lanchonetes, produtos, profissionais e imóveis da sua região." width="1536" height="1024" loading="lazy" />
+        </a>
+      </div>
+      <button type="button" class="seta ant" id="bannerAnt" aria-label="Anúncio anterior"><svg class="i s" aria-hidden="true"><use href="#i-seta"/></svg></button>
+      <button type="button" class="seta prox" id="bannerProx" aria-label="Próximo anúncio"><svg class="i s" aria-hidden="true"><use href="#i-seta"/></svg></button>
+      <div class="banner-pontos" id="bannerPontos"></div>
+    </section>
+
+    <section class="secao-home carrossel" id="secPerto" aria-labelledby="t-secPerto">
+      <div class="secao-cab">
+        <div><h2 id="t-secPerto">Perto de você</h2><p id="pertoSub">Profissionais, delivery, lojas, imóveis, saúde e automotivo da sua região.</p></div>
+        <div class="setas"><button type="button" class="ant" aria-label="Anteriores"><svg class="i xs" aria-hidden="true"><use href="#i-seta"/></svg></button><button type="button" class="prox" aria-label="Próximos"><svg class="i xs" aria-hidden="true"><use href="#i-seta"/></svg></button></div>
+      </div>
+      <button type="button" class="perto-loc" id="pertoLoc" hidden><svg class="i xs" aria-hidden="true"><use href="#i-pin"/></svg><span>Usar minha localização</span></button>
+      <div class="trilho" id="trilhoPerto"></div>
+    </section>
+
+    <section class="secao-home carrossel" id="secTop" aria-labelledby="t-secTop">
+      <div class="secao-cab">
+        <div><h2 id="t-secTop">Mais bem avaliados</h2><p>As melhores notas dadas por clientes depois do atendimento.</p></div>
+        <div class="setas"><button type="button" class="ant" aria-label="Anteriores"><svg class="i xs" aria-hidden="true"><use href="#i-seta"/></svg></button><button type="button" class="prox" aria-label="Próximos"><svg class="i xs" aria-hidden="true"><use href="#i-seta"/></svg></button></div>
+      </div>
+      <div class="trilho" id="trilhoTop"></div>
+    </section>
+
+    <section class="secao-home carrossel" id="secNovos" aria-labelledby="t-secNovos">
+      <div class="secao-cab">
+        <div><h2 id="t-secNovos">Chegaram agora</h2><p>Negócios novos e atualizados, da sua cidade primeiro.</p></div>
+        <div class="setas"><button type="button" class="ant" aria-label="Anteriores"><svg class="i xs" aria-hidden="true"><use href="#i-seta"/></svg></button><button type="button" class="prox" aria-label="Próximos"><svg class="i xs" aria-hidden="true"><use href="#i-seta"/></svg></button></div>
+      </div>
+      <div class="trilho" id="trilhoNovos"></div>
+    </section>
+
+    <section class="secao-home carrossel" id="secSaude" aria-labelledby="t-secSaude">
+      <div class="secao-cab">
+        <div><h2 id="t-secSaude">Saúde perto de você</h2><p>Profissionais de saúde com registro no conselho. Em emergência, ligue 192.</p></div>
+        <div class="setas"><button type="button" class="ant" aria-label="Anteriores"><svg class="i xs" aria-hidden="true"><use href="#i-seta"/></svg></button><button type="button" class="prox" aria-label="Próximos"><svg class="i xs" aria-hidden="true"><use href="#i-seta"/></svg></button></div>
+      </div>
+      <div class="trilho" id="trilhoSaude"></div>
+    </section>
+
+    <section class="secao-home" id="secCidades" aria-labelledby="t-secCidades" hidden>
+      <div class="secao-cab"><div><h2 id="t-secCidades">Cidades em destaque</h2><p>Onde mais tem gente anunciando agora. Toque para ver a cidade.</p></div></div>
+      <div class="cidades-chips" id="cidadesChips"></div>
+    </section>
+
+    <section class="secao-home carrossel" id="secImoveis" aria-labelledby="t-secImoveis">
+      <div class="secao-cab">
+        <div><h2 id="t-secImoveis">Imóveis em destaque</h2><p>Aluguel, venda e temporada direto com o anunciante.</p></div>
+        <div class="setas"><button type="button" class="ant" aria-label="Anteriores"><svg class="i xs" aria-hidden="true"><use href="#i-seta"/></svg></button><button type="button" class="prox" aria-label="Próximos"><svg class="i xs" aria-hidden="true"><use href="#i-seta"/></svg></button></div>
+      </div>
+      <div class="trilho" id="trilhoImoveis"></div>
+    </section>
+
+    <section class="secao-home carrossel" id="secComunidade" aria-labelledby="t-secComunidade">
+      <div class="secao-cab">
+        <div><h2 id="t-secComunidade">Na Comunidade</h2><p>Doações, trocas, achados e perdidos e quartos para dividir, de graça entre vizinhos.</p><span class="cm-aviso-venda">⚠️ Proibido vender ou cobrar</span></div>
+        <div class="setas"><button type="button" class="ant" aria-label="Anteriores"><svg class="i xs" aria-hidden="true"><use href="#i-seta"/></svg></button><button type="button" class="prox" aria-label="Próximos"><svg class="i xs" aria-hidden="true"><use href="#i-seta"/></svg></button></div>
+      </div>
+      <div id="filtrosComunidade"></div>
+      <div class="trilho" id="trilhoComunidade"></div>
+      <a class="cm-ver-tudo" href="comunidade.html">Ver tudo na Comunidade ›</a>
+    </section>
+
+    <section class="secao-home" aria-labelledby="tAnuncie">
+      <div class="secao-cab"><div><h2 id="tAnuncie">Venda e anuncie no Help Floripa</h2><p>Crie seu perfil de negócio em poucos minutos. Sem comissão e com 30 dias grátis na primeira assinatura.</p></div></div>
+      <div class="anuncie">
+        <a class="servicos" href="negocios.html?tipo=servicos">
+          <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-servicos"/></svg></span>
+          <strong>Trabalhar como freelancer</strong>
+          <p>Portfólio, preços, horários e pedidos de orçamento.</p>
+          <span class="ir">Criar perfil<svg class="i xs" aria-hidden="true"><use href="#i-seta"/></svg></span>
+        </a>
+        <a class="delivery" href="negocios.html?tipo=delivery">
+          <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-delivery"/></svg></span>
+          <strong>Cadastrar delivery</strong>
+          <p>Cardápio com fotos, taxa, horário e pedidos prontos.</p>
+          <span class="ir">Criar perfil<svg class="i xs" aria-hidden="true"><use href="#i-seta"/></svg></span>
+        </a>
+        <a class="lojinha" href="negocios.html?tipo=lojinha">
+          <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-lojinha"/></svg></span>
+          <strong>Abrir lojinha</strong>
+          <p>Produtos com fotos, categorias próprias e estoque.</p>
+          <span class="ir">Criar perfil<svg class="i xs" aria-hidden="true"><use href="#i-seta"/></svg></span>
+        </a>
+        <a class="imoveis" href="negocios.html?tipo=imoveis">
+          <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-imoveis"/></svg></span>
+          <strong>Anunciar imóvel</strong>
+          <p>Fotos, características e condições.</p>
+          <span class="ir">Criar perfil<svg class="i xs" aria-hidden="true"><use href="#i-seta"/></svg></span>
+        </a>
+        <a class="saude" href="negocios.html?tipo=saude">
+          <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-saude"/></svg></span>
+          <strong>Atender pela Saúde</strong>
+          <p>Registro no conselho, convênios e pedidos de agendamento.</p>
+          <span class="ir">Criar perfil<svg class="i xs" aria-hidden="true"><use href="#i-seta"/></svg></span>
+        </a>
+        <a class="automotivo" href="negocios.html?tipo=automotivo">
+          <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-automotivo"/></svg></span>
+          <strong>Anunciar no Automotivo</strong>
+          <p>Oficina, peças, guincho ou lava-jato com serviços e preços.</p>
+          <span class="ir">Criar perfil<svg class="i xs" aria-hidden="true"><use href="#i-seta"/></svg></span>
+        </a>
+      </div>
+    </section>
+
+    <section class="secao" aria-labelledby="tituloComo">
+      <h2 class="secao-titulo" id="tituloComo">Como funciona</h2>
+      <p class="secao-sub">Do primeiro contato à avaliação, tudo dentro do Help Floripa.</p>
+      <ol class="passos">
+        <li class="passo"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-lupa"/></svg></span><strong>Encontre</strong><p>Busque por classe, categoria ou nome e compare fotos, preços e notas.</p></li>
+        <li class="passo"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg></span><strong>Converse</strong><p>Peça orçamento, envie o carrinho ou agende pelo chat, com tudo registrado.</p></li>
+        <li class="passo"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg></span><strong>Combine direto</strong><p>Valor, entrega, visita ou horário: você acerta direto com quem oferece.</p></li>
+        <li class="passo"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-estrela"/></svg></span><strong>Avalie</strong><p>Uma nota por cliente em cada negócio. Sua avaliação ajuda toda a comunidade a escolher melhor.</p></li>
+      </ol>
+      <div class="selos">
+        <div><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-escudo"/></svg></span><span><strong>Contas confirmadas</strong><small>E-mail verificado para anunciar e conversar</small></span></div>
+        <div><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-estrela"/></svg></span><span><strong>Notas de verdade</strong><small>Só avalia quem foi atendido</small></span></div>
+        <div><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg></span><span><strong>Conversa direta</strong><small>Sem intermediário e sem comissão</small></span></div>
+        <div><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-grupo"/></svg></span><span><strong>Em todo o Brasil</strong><small>Nasceu em Floripa e chega a cada cidade do país</small></span></div>
+      </div>
+    </section>
+
+    <a class="faixa-seg" href="seguranca.html">
+      <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-escudo"/></svg></span>
+      <span class="tx"><strong>Negocie com segurança</strong><small>Nunca pague adiantado para quem você não conhece e desconfie de preço bom demais. Veja as dicas da Central de Segurança.</small></span>
+      <svg class="i xs" aria-hidden="true"><use href="#i-seta"/></svg>
+    </a>
+
+    <div class="cta-strip">
+      <div>
+        <h3>Quer crescer junto com o Help Floripa?</h3>
+        <p>Crie seu perfil e ganhe 30 dias grátis na primeira assinatura de um plano, ou fale com a gente sobre parcerias.</p>
+      </div>
+      <div class="cta">
+        <a href="negocios.html"><svg class="i s" aria-hidden="true"><use href="#i-mais"/></svg>Anunciar no Help Floripa</a>
+        <a class="sec" href="socios-parcerias.html"><svg class="i s" aria-hidden="true"><use href="#i-parceria"/></svg>Parcerias</a>
+      </div>
+    </div>
+  </main>
+
+  <footer class="rodape-home">
+    <div>
+      <div class="marca-rodape">HELP <span>FLORIPA</span></div>
+      <p>Tudo o que você precisa perto de você, em um só lugar: freelances, delivery, compras, imóveis, saúde, automotivo e Comunidade, em todo o Brasil.</p>
+    </div>
+    <div><h4>Explorar</h4><nav aria-label="Explorar"><a href="servicos.html">Freelances</a><a href="delivery.html">Delivery</a><a href="shopping.html">Shopping</a><a href="imoveis.html">Imóveis</a><a href="saude.html">Saúde</a><a href="automotivo.html">Automotivo</a><a href="comunidade.html">Comunidade</a></nav></div>
+    <div><h4>Para você</h4><nav aria-label="Para você"><a href="usuarios.html">Meu perfil</a><a href="mensagens.html">Mensagens</a><a href="social.html">Meu diário</a><a href="negocios.html">Anunciar</a><a href="profissionais.html">Para profissionais</a><a href="clientes.html">Para clientes</a><a href="reclamacoes.html">Reclamações</a></nav></div>
+    <div><h4>Help Floripa</h4><nav aria-label="Institucional"><a href="sobre.html">Sobre</a><a href="ajuda.html">Ajuda</a><a href="contato.html">Contato</a><a href="socios-parcerias.html">Sócios e parcerias</a><a href="seguranca.html">Central de Segurança</a><a href="diretrizes.html">Diretrizes da Comunidade</a><a href="como-ordenamos.html">Como ordenamos os resultados</a><a href="termos.html">Termos de Uso</a><a href="privacidade.html">Privacidade</a><a href="https://www.instagram.com/help_floripa" target="_blank" rel="noopener noreferrer">Instagram</a></nav></div>
+    <div class="fim"><span>&copy; 2025–2026 Help Floripa · Todos os direitos reservados</span><span>CNPJ 61.935.934/0001-00</span></div>
+  </footer>
+</body>
+</html>
