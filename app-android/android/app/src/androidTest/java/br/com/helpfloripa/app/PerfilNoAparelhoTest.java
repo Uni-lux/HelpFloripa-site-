@@ -72,4 +72,12 @@ public class PerfilNoAparelhoTest {
         float w = v.getWidth(), h = v.getHeight(); arrastar(w * .5f, h * .8f, 0, -h * .6f); double[] r = {0}; ins.runOnMainSync(() -> { r[0] = v.rolagem(); v.irPara(0); }); assertTrue("rolou", r[0] > 40); Thread.sleep(400); ins.runOnMainSync(() -> r[0] = v.rolagem()); assertTrue("outra parte começa do alto", r[0] < 1);
         montar("config-modelo-claro.json"); foto("perfil-5-config-claro");
     }
+    /** Meu diário e Conexões: saida/diario-modelo*.json e conexoes-modelo*.json (t-social-nativo.mjs). */
+    @Test public void diario() throws Exception {
+        montar("diario-modelo.json"); foto("diario-1"); toque("Mais opções", 60); toque("Conexões", 60); assertTrue("toques " + pediu, pediu.contains("toque:Mais opções") && pediu.contains("toque:Conexões"));
+        toque("Destaque Viagens", 900); assertTrue("segurar o destaque " + pediu, pediu.contains("segurar:Destaque Viagens"));
+        arrastar(v.getWidth() * .5f, v.getHeight() * .8f, 0, -v.getHeight() * .6f); foto("diario-2-rolado");
+        montar("conexoes-modelo.json"); foto("diario-3-conexoes"); toque("Pets", 60); assertTrue("pets " + pediu, pediu.contains("toque:Pets"));
+        montar("diario-modelo-claro.json"); foto("diario-4-claro"); montar("conexoes-modelo-claro.json"); foto("diario-5-conexoes-claro");
+    }
 }

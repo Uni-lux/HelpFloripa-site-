@@ -35,14 +35,14 @@ ok(!(await p.locator("text=Conectados pelo fio vermelho").count()), "sem a frase
 ok(await p.locator("#duo .ak-tx small").count() === 1, "linha do duo com uma frase");
 ok(await p.locator("#rede .pessoa .pet-bol").count() >= 1 && await p.locator("#hsAvw .pet-bol").count() === 1, "pets ao lado das pessoas (Thor do Bruno na lista, Mia da Ana no topo)");
 ok(await p.locator("#hsAvw .pet-bol").count() === 1, "seu pet (mesmo fora das buscas) ao lado da sua foto");
-ok(await p.locator("#cuidado .hlp").count() === 1 && await p.locator("#cuidado .cd2").count() === 2, "Cuidado e proteção: Help, Pets e Presentes");
+ok(await p.locator("#secCuidado .cd-i").count() === 4, "atalhos: Pedir ajuda, Rede de Help, Pets e Presentes");
 await p.locator("#abaConexoes").click(); await p.waitForTimeout(300);
 ok(await p.locator(`#rede .pessoa[data-id="${pf.join("_")}"] .aceitar`).count() === 1, "pedido recebido com Aceitar no cartão (aba Conexões)");
 await p.locator("#abaSalao").click(); await p.waitForTimeout(300);
 
 // Configurar abre a gaveta (não rola a página)
 const y0 = await p.evaluate(() => scrollY);
-await p.locator("#btnConfig").click(); await p.waitForTimeout(600);
+await p.locator("#btnMais").click(); await p.waitForTimeout(300); await p.locator("#btnConfig").click(); await p.waitForTimeout(600);
 ok(await p.locator(".folha.aberta .cfg-row").count() >= 6 && await p.locator(".folha.aberta #cfgPrivacidade").count() === 1, "Configurar abre a lista de ajustes");
 ok(await p.locator(".folha.aberta #cfgPresentes").count() === 1 && await p.locator(".folha.aberta #cfgSos").count() === 1 && await p.locator(".folha.aberta #cfgPets").count() === 1, "lista com presentes, Help e pets");
 ok(await p.evaluate(() => scrollY) === y0, "a página não rolou");
@@ -78,7 +78,7 @@ await p.locator("#akAbrir").click(); ok(await p.waitForSelector(".dc-hero.com-re
 ok((await p.locator(".dc-desde").textContent()).includes("Juntos desde"), "data em que se conheceram + tempo juntos");
 await p.keyboard.press("Escape"); await p.waitForTimeout(400);
 ok((await p.locator("#duo .ak-tx small").textContent()).includes("Lagoa"), "frase de vocês na linha do duo");
-ok(await p.locator("#duo .ak-todo").count() === 0 && (await p.locator("#duo .ak-rot2").textContent()).includes("desde"), "memória completa: sem os lembretes e com o \"desde\"");
+ok((await p.locator("#duo").boundingBox()).height < 90 && await p.locator("#duo button").count() === 2, "duo numa linha só, com o lápis");
 await p.locator("#duo").screenshot({ path: "saida/social-duo.png" });
 
 // Adicionar pessoa sem sair da página
@@ -106,8 +106,8 @@ const q = await entrar(B.ctx, "bruno", `social.html?uid=${ids.ana}`);
 await q.waitForSelector("#duo:not([hidden]) .ak-linha", { timeout: 25000 }); await q.waitForTimeout(2500);
 ok((await q.locator("#duo .ak-tx small").textContent()).includes("Lagoa"), "visitante vê a frase");
 await q.locator("#akAbrir").click(); ok(await q.waitForSelector(".dc-hero.com-retrato", { timeout: 8000 }).then(() => true).catch(() => false), "visitante vê o retrato no cartão do duo"); await q.keyboard.press("Escape"); await q.waitForTimeout(400);
-ok(await q.locator("#akEditar, #btnConfig, #secCuidado:not([hidden])").count() === 0, "visitante não tem Editar, Configurar nem Cuidado");
-ok(await q.locator("#hsAcoes button[aria-label='Enviar um presente']").count() === 1, "visitante pode mandar um presente");
+ok(await q.locator("#akEditar, #btnAdd:not([hidden]), #secCuidado:not([hidden])").count() === 0, "visitante não tem Editar, Configurar nem Cuidado");
+await q.locator("#btnMais").click(); await q.waitForTimeout(300); ok(await q.locator(".folha.aberta .linha", { hasText: "Enviar um presente" }).count() === 1 && await q.locator("#btnConfig").count() === 0, "visitante pode mandar um presente (⋯)"); await q.keyboard.press("Escape");
 await q.screenshot({ path: "saida/social-visitante.png", fullPage: true });
 await B.browser.close();
 await db.doc(`vinculos/${pf.join("_")}`).delete();

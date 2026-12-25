@@ -64,75 +64,19 @@
     .icone-btn.vazio { pointer-events: none; }
     .avatar { width: 48px; height: 48px; border-radius: 50%; overflow: hidden; background: linear-gradient(135deg, #0a4a63, #00adee); color: #fff; display: grid; place-items: center; font-weight: 750; flex-shrink: 0; }
     .avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
-
-    /* topo */
+/* topo */
     .topo { position: sticky; top: 0; z-index: 1200; display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; gap: 4px;
       height: calc(54px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 6px 0; background: var(--panel); border-bottom: 1px solid var(--line); }
     :root[data-theme="dark"] .topo { background: #000; border-bottom-color: rgba(255, 255, 255, .12); }
-    .topo-tit { margin: 0; min-width: 0; display: grid; justify-items: center; line-height: 1.15; }
-    .topo-tit span { font-size: 16.5px; font-weight: 800; letter-spacing: -.2px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .topo-tit small { font-size: 12px; font-weight: 600; color: var(--muted); }
-    .topo-tit small:empty { display: none; }
-
-    .pg { width: min(760px, 100%); margin: 0 auto; padding: 0 0 calc(40px + env(safe-area-inset-bottom)); }
+.pg { width: min(760px, 100%); margin: 0 auto; padding: 0 0 calc(40px + env(safe-area-inset-bottom)); }
     #conteudo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; }
     .estado { padding: 80px 20px; text-align: center; color: var(--muted); }
     .estado strong { display: block; color: var(--text); font-size: 18px; margin-bottom: 6px; }
-
-    /* ---------- cartão do perfil, destaques, filtros e conexões (modelo dele, 16/11) ---------- */
+/* ---------- cartão do perfil, destaques, filtros e conexões (modelo dele, 16/11) ---------- */
     :root { --head: "Manrope", var(--font); }
-    h1, h2, h3, .hs-stats b, .ceu-total { font-family: var(--head); }
-    .hero-social { position: relative; overflow: hidden; margin: 10px 10px 0; padding: 18px; border-radius: 22px; isolation: isolate;
-      border: 1px solid color-mix(in srgb, var(--accent) 36%, var(--line));
-      background: linear-gradient(115deg, color-mix(in srgb, var(--accent) 15%, var(--panel)) 0%, var(--panel) 56%, color-mix(in srgb, #a65a9a 9%, var(--panel)) 100%); }
-    .hero-social::before { content: ""; position: absolute; z-index: -1; width: 320px; height: 320px; right: -110px; top: -190px; border-radius: 50%; pointer-events: none;
-      border: 1px solid color-mix(in srgb, var(--accent) 20%, transparent); box-shadow: 0 0 0 24px color-mix(in srgb, var(--accent) 5%, transparent), 0 0 0 54px color-mix(in srgb, var(--accent) 3%, transparent); }
-    @media (min-width: 700px) { .hero-social { margin: 14px 14px 0; padding: 22px; } }
-    .hs-topo { display: flex; align-items: center; gap: 14px; min-width: 0; }
-    .hs-av { width: 72px; height: 72px; border-radius: 22px; font-size: 24px; border: 2px solid color-mix(in srgb, var(--accent) 75%, #fff); box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 12%, transparent); }
-    .hs-info { min-width: 0; flex: 1; }
-    .hs-info h2 { margin: 0; display: flex; align-items: center; gap: 6px; font-size: 20px; font-weight: 800; letter-spacing: -.5px; line-height: 1.2; }
-    .hs-info h2 span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .selo-v { width: 17px; height: 17px; flex: none; color: #1d9bf0; fill: currentColor; stroke: none; }
-    .hs-nick { margin-top: 3px; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .hs-bio { margin: 8px 0 0; font-size: 13px; line-height: 1.45; color: color-mix(in srgb, var(--text) 78%, var(--muted)); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-    .hs-bio:empty { display: none; }
-    .hs-acoes { display: flex; gap: 8px; margin-top: 14px; }
-    .hs-acoes button, .hs-acoes a { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 12px; border-radius: 11px; text-decoration: none;
-      border: 1px solid var(--line); background: color-mix(in srgb, var(--text) 5%, transparent); color: var(--text); font-size: 12.5px; font-weight: 700; cursor: pointer; }
-    @media (hover: hover) { .hs-acoes button:hover, .hs-acoes a:hover { background: var(--hover); } }
-    .hs-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
-    .hs-stat { display: grid; gap: 2px; justify-items: center; padding: 0 4px; border: 0; background: none; color: inherit; font: inherit; }
-    button.hs-stat { cursor: pointer; min-height: 44px; align-content: center; }
-    .hs-stat + .hs-stat { border-left: 1px solid var(--line); }
-    .hs-stat b { font-size: 19px; font-weight: 800; line-height: 1.2; }
-    .hs-stat span { font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
-    .sec-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 16px 10px; }
-    .sec-cab h3 { margin: 0; font-size: 16.5px; font-weight: 800; letter-spacing: -.3px; }
-    .sec-cab p { margin: 3px 0 0; font-size: 12px; color: var(--muted); }
-    .sec-cab button { border: 0; background: none; color: var(--accent); font-size: 12.5px; font-weight: 700; cursor: pointer; padding: 6px 0; white-space: nowrap; }
-    .destaques { display: flex; gap: 12px; overflow-x: auto; padding: 2px 16px 6px; scrollbar-width: none; scroll-padding: 16px; }
-    .destaques::-webkit-scrollbar { display: none; }
-    .dest { flex: none; width: 72px; display: grid; justify-items: center; gap: 2px; padding: 0; border: 0; background: none; color: var(--text); text-align: center; cursor: pointer; }
-    .dest[disabled] { cursor: default; }
-    .dest .anel { width: 62px; height: 62px; margin-bottom: 5px; padding: 3px; border-radius: 20px; background: linear-gradient(140deg, var(--cor), color-mix(in srgb, var(--cor) 40%, #6b4fb0)); }
-    .dest .anel .avatar { width: 100%; height: 100%; border-radius: 17px; font-size: 16px; box-shadow: 0 0 0 3px var(--bg); }
-    .dest strong { max-width: 72px; font-size: 11.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .dest small { max-width: 72px; font-size: 10px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .dest.pend { opacity: .55; }
-    .dest.novo .anel { background: none; border: 1.5px dashed color-mix(in srgb, var(--accent) 70%, transparent); display: grid; place-items: center; color: var(--accent); padding: 0; }
-    .dest.novo .anel svg { width: 24px; height: 24px; }
-    @media (hover: hover) { .dest:not([disabled]):hover .anel { transform: translateY(-2px); } }
-    .dest .anel { transition: transform .15s; }
-    .controles { display: flex; align-items: center; gap: 8px; padding: 0 16px; }
-    .chips { flex: 1; min-width: 0; display: flex; gap: 7px; overflow-x: auto; scrollbar-width: none; }
-    .chips::-webkit-scrollbar { display: none; }
-    .chips button { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--muted);
-      font-size: 12px; font-weight: 750; white-space: nowrap; cursor: pointer; }
-    .chips button i { width: 7px; height: 7px; border-radius: 50%; background: var(--cor); }
-    .chips button b { font-size: 11.5px; font-weight: 800; color: var(--text); opacity: .7; }
-    .chips button.on { color: var(--text); border-color: color-mix(in srgb, var(--cor, var(--accent)) 60%, transparent); background: color-mix(in srgb, var(--cor, var(--accent)) 13%, var(--panel)); }
-    .ordem { flex: none; max-width: 120px; height: 34px; padding: 0 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font-size: 12px; font-weight: 650; }
+    h1, h2, h3, .ceu-total { font-family: var(--head); }
+.selo-v { width: 17px; height: 17px; flex: none; color: #1d9bf0; fill: currentColor; stroke: none; }
+.ordem { flex: none; max-width: 120px; height: 34px; padding: 0 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font-size: 12px; font-weight: 650; }
     .rede { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 12px 12px 0; }
     @media (max-width: 380px) { .rede { grid-template-columns: minmax(0, 1fr); } }
     .pessoa { position: relative; min-width: 0; display: flex; flex-direction: column; padding: 13px 12px 12px; border-radius: 17px; border: 1px solid var(--line); background: var(--panel); transition: transform .15s, border-color .15s; }
@@ -140,19 +84,14 @@
     @media (hover: hover) { .pessoa:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--cor) 45%, var(--line)); } }
     .pessoa.pend { opacity: .85; border-style: dashed; }
     .pessoa.pend::before { background: repeating-linear-gradient(90deg, var(--cor) 0 5px, transparent 5px 9px); }
-    .pe-topo { display: flex; align-items: center; gap: 9px; min-width: 0; }
-    .pe-av { position: relative; flex: none; }
+.pe-av { position: relative; flex: none; }
     .pe-av .avatar { width: 40px; height: 40px; font-size: 14px; box-shadow: 0 0 0 2px var(--panel), 0 0 0 3.5px var(--cor); }
     .pe-av .on { position: absolute; right: -1px; bottom: -1px; width: 11px; height: 11px; border-radius: 50%; background: #40d6a0; box-shadow: 0 0 0 2.5px var(--panel); }
     .pe-nome { min-width: 0; flex: 1; }
     .pe-nome b { display: flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 800; line-height: 1.25; }
     .pe-nome b span { min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
     .pe-nome small { display: block; margin-top: 2px; font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .pe-texto { margin: 10px 0 0; min-height: 31px; font-size: 11.5px; line-height: 1.4; color: color-mix(in srgb, var(--text) 70%, var(--muted)); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-    .pe-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 9px; }
-    .pe-tag { padding: 3px 8px; border-radius: 7px; font-size: 10px; font-weight: 700; color: color-mix(in srgb, var(--cor) 78%, var(--text)); background: color-mix(in srgb, var(--cor) 13%, transparent); }
-    .pe-tag.neutra { color: var(--muted); background: var(--panel-2); }
-    .pe-pes { display: flex; gap: 6px; margin-top: auto; padding-top: 12px; }
+.pe-pes { display: flex; gap: 6px; margin-top: auto; padding-top: 12px; }
     .pe-pes button { flex: 1; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 34px; padding: 0 6px; border-radius: 10px; font-size: 11.5px; font-weight: 750; cursor: pointer;
       border: 1px solid var(--line); background: var(--panel-2); color: var(--text); white-space: nowrap; }
     .pe-pes button svg { width: 15px; height: 15px; }
@@ -160,12 +99,9 @@
     .pessoa > button.mais { display: grid; place-items: center; cursor: pointer; position: absolute; right: 8px; top: 9px; flex: none; width: 28px; height: 28px; padding: 0; border: 0; background: none; color: var(--muted); }
     .pessoa.com-mais .pe-nome { padding-right: 18px; }
     .pe-pes button[disabled] { opacity: .45; cursor: default; }
-    .vazio-rede { grid-column: 1 / -1; padding: 30px 16px; text-align: center; color: var(--muted); font-size: 13.5px; border: 1px dashed var(--line); border-radius: 17px; }
-    .vazio-rede a { color: var(--accent); font-weight: 700; }
-    .ceu-total { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.ceu-total { display: flex; align-items: center; justify-content: center; gap: 8px; }
     .nota { margin: 0 16px; text-align: center; color: var(--muted); font-size: 13px; }
-
-    /* ---------- Akai Ito (duo), 7ª versão (16/11/2026, pedido dele): cartão organizado, sem "conectados pelo fio vermelho",
+/* ---------- Akai Ito (duo), 7ª versão (16/11/2026, pedido dele): cartão organizado, sem "conectados pelo fio vermelho",
        frase de vocês (ou uma da lenda), data em que se conheceram, tempo juntos e o retrato dos dois. ---------- */
     .akai { position: relative; margin: 0 14px; padding: 16px 16px 14px; border-radius: 22px; overflow: hidden; color: #fff; isolation: isolate;
       background: radial-gradient(120% 80% at 50% 0%, rgba(255, 77, 109, .24), transparent 62%), linear-gradient(172deg, #1c0811 0%, #0d0509 58%, #08060a 100%);
@@ -207,8 +143,7 @@
     .ak-vazio { width: 100%; margin-top: 14px; display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 14px; border: 1px dashed rgba(255, 77, 109, .5); background: rgba(255, 77, 109, .06);
       color: #ffd9e1; font-size: 12.5px; font-weight: 650; line-height: 1.4; text-align: left; cursor: pointer; }
     .ak-vazio svg { flex: none; width: 20px; height: 20px; color: #ff4d6d; }
-
-    /* ---------- pet ao lado do dono (RG do pet: só os que a pessoa deixou visíveis) ---------- */
+/* ---------- pet ao lado do dono (RG do pet: só os que a pessoa deixou visíveis) ---------- */
     .pet-bol { position: absolute; left: -7px; bottom: -5px; z-index: 3; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; overflow: visible; display: grid; place-items: center; cursor: pointer;
       background: var(--panel-2); box-shadow: 0 0 0 2px var(--panel); }
     .pet-bol > img, .pet-bol > .hf-ic { width: 100%; height: 100%; border-radius: 50%; overflow: hidden; }
@@ -217,32 +152,16 @@
     .pet-bol.perdido { box-shadow: 0 0 0 2px var(--panel), 0 0 0 3.5px #e5484d; }
     .pet-bol b { position: absolute; right: -6px; top: -5px; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 99px; background: var(--text); color: var(--panel); font-size: 9px; font-weight: 800; line-height: 15px; text-align: center; }
     .akai .pet-bol { width: 26px; height: 26px; left: -6px; bottom: -4px; background: #1b0c12; box-shadow: 0 0 0 2px #14060c; }
-    .hs-avw { position: relative; flex: none; }
-    .hs-avw .pet-bol { left: auto; right: -7px; bottom: -6px; width: 28px; height: 28px; }
-    .dest .anel { position: relative; }
-    .dest .pet-bol { left: -6px; bottom: -6px; width: 22px; height: 22px; box-shadow: 0 0 0 2px var(--bg); }
-
-    /* ---------- retrato no cartão da conexão ---------- */
-    .pe-foto { display: block; width: calc(100% + 24px); margin: -13px -12px 11px; height: 92px; padding: 0; border: 0; border-radius: 16px 16px 0 0; overflow: hidden; background: var(--panel-2); cursor: zoom-in; }
-    .pe-foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
-    .pessoa.com-foto::before { display: none; }
+/* ---------- retrato no cartão da conexão ---------- */
+.pessoa.com-foto::before { display: none; }
     .pessoa.com-foto > button.mais { top: 6px; right: 6px; border-radius: 50%; background: rgba(0, 0, 0, .45); color: #fff; }
-    .pe-texto.frase { font-style: italic; }
-    .pe-pes button.ic { flex: 0 0 34px; padding: 0; }
+.pe-pes button.ic { flex: 0 0 34px; padding: 0; }
     .pessoa { container-type: inline-size; }
     .pe-pes button { overflow: hidden; }
     @container (max-width: 210px) { .pe-pes .msg span { display: none; } }
     .pe-pes button.aceitar { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
-
-    /* ---------- Cuidado e proteção (SOS, pets, presentes) ---------- */
-    .cd-grade { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 0 14px; }
-    .cd { min-width: 0; display: grid; align-content: start; gap: 4px; padding: 12px 10px; border-radius: 16px; border: 1px solid var(--line); background: var(--panel); color: var(--text); text-decoration: none; text-align: left; }
-    .cd .hf-ic { margin-bottom: 4px; }
-    .cd strong { font: 800 13px/1.2 var(--head); }
-    .cd small { font-size: 11px; line-height: 1.35; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-    @media (hover: hover) { .cd:hover { border-color: color-mix(in srgb, var(--c, var(--accent)) 50%, var(--line)); } }
-
-    /* ---------- gavetas: Configurações, Adicionar, Memória ---------- */
+/* ---------- Cuidado e proteção (SOS, pets, presentes) ---------- */
+/* ---------- gavetas: Configurações, Adicionar, Memória ---------- */
     .folha.grande { width: min(560px, 100%); max-height: 92vh; }
     .cfg-sec { padding: 14px 18px 16px; display: grid; gap: 10px; }
     .cfg-sec + .cfg-sec { border-top: 1px solid var(--line); }
@@ -348,8 +267,7 @@
     .chave input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
     .dm-atual { margin: 0; padding: 10px 12px; border-radius: 12px; border: 1px dashed var(--line); color: var(--muted); font-size: 12.5px; line-height: 1.45; }
     @media (prefers-reduced-motion: reduce) { .dm-gav, .dm-bol, .dm-rosa.pulsa, .dm-dedo { animation: none; } .dm-dedo { display: none; } }
-
-    /* ---------- folhas ---------- */
+/* ---------- folhas ---------- */
     .folha-fundo { position: fixed; inset: 0; z-index: 5000; background: var(--overlay); display: grid; place-items: end center; animation: fundoEntra .18s ease; }
     .folha-fundo > .folha { animation: folhaSobe .26s cubic-bezier(.2, .9, .2, 1); }
     @keyframes fundoEntra { from { opacity: 0; } }
@@ -400,55 +318,14 @@
     .cfg-duo .dm-op small { -webkit-line-clamp: 1; display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
     /* ---------- Social sem cores sobrando (17/11/2026, pedido dele: "tá cheio de cores"): uma cor de destaque só;
        o rosa fica só no duo (Akai Ito). Anéis, etiquetas, filtros e ícones em tons neutros. ---------- */
-    #painelConexoes .dest .anel { background: color-mix(in srgb, var(--text) 16%, transparent); padding: 2px; }
-    #painelConexoes .dest[data-cat="duo"] .anel { background: var(--duo); }
-    #painelConexoes .dest.novo .anel { background: none; border: 1.5px dashed color-mix(in srgb, var(--text) 30%, transparent); color: var(--text); }
-    #painelConexoes .pessoa .pe-av .avatar { box-shadow: none; }
+#painelConexoes .pessoa .pe-av .avatar { box-shadow: none; }
     #painelConexoes .pessoa[data-cat="duo"] .pe-av .avatar { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--duo); }
-    #painelConexoes .pe-papel { color: var(--muted); background: var(--panel-2); font-weight: 650; }
-    #painelConexoes .pessoa[data-cat="duo"] .pe-papel { color: var(--duo); background: color-mix(in srgb, var(--duo) 12%, transparent); }
-    #painelConexoes .pessoa .pe-pes button.msg { background: var(--panel-2); color: var(--text); border: 0; }
-    #painelConexoes .chips button i { display: none; }
-    #painelConexoes .chips button { background: none; }
-    #painelConexoes .chips button.on { color: var(--panel); background: var(--text); border-color: var(--text); }
-    #painelConexoes .chips button.on b { color: var(--panel); opacity: .75; }
-    #painelConexoes .pe-visto.on { color: var(--muted); font-weight: 600; }
-    .pet-bol { box-shadow: 0 0 0 2px var(--panel); }
+#painelConexoes .pessoa .pe-pes button.msg { background: var(--panel-2); color: var(--text); border: 0; }
+.pet-bol { box-shadow: 0 0 0 2px var(--panel); }
     /* Help (antigo SOS) + Pets + Presentes */
     #secCuidado #cuidado { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 0 14px; }
-    .hlp { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; padding: 12px 12px 12px 14px; border-radius: 16px; border: 1px solid var(--line); background: var(--panel); }
-    .hlp-tx { min-width: 0; display: grid; gap: 3px; }
-    .hlp-tx strong { display: flex; align-items: center; gap: 7px; font: 800 15px/1.2 var(--head, inherit); }
-    .hlp-tx strong .i { width: 18px; height: 18px; }
-    .hlp-tx small { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .hlp-pedir { position: relative; overflow: hidden; display: inline-flex; align-items: center; height: 38px; padding: 0 14px; border-radius: 11px; background: #e5484d; color: #fff; font-size: 13px; font-weight: 800; text-decoration: none; white-space: nowrap; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
-    .hlp-pedir::after { content: ""; position: absolute; inset: 0; background: rgba(255, 255, 255, .28); transform: scaleX(0); transform-origin: left; }
-    .hlp-pedir.segurando::after { transform: scaleX(1); transition: transform 1.2s linear; }
-    .hlp-rede { height: 38px; padding: 0 12px; border-radius: 11px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); font-size: 13px; font-weight: 700; cursor: pointer; }
-    .cd2-linha { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .cd2 { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 10px; align-items: center; padding: 11px 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
-    .cd2 .i { grid-row: span 2; width: 20px; height: 20px; color: var(--muted); }
-    .cd2 strong { font-size: 13.5px; }
-    .cd2 small { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    @media (hover: hover) { .cd2:hover, .hlp-rede:hover { background: var(--hover); } }
-    @media (max-width: 360px) { .hlp { grid-template-columns: minmax(0, 1fr) auto; } .hlp-tx { grid-column: 1 / -1; } .hlp-pedir { justify-content: center; } }
-    /* Seus pets */
-    .pets-vazio { display: grid; justify-items: center; gap: 6px; padding: 26px 24px 10px; text-align: center; }
-    .pets-vazio .i { width: 34px; height: 34px; color: var(--muted); margin-bottom: 4px; }
-    .pets-vazio strong { font-size: 16px; }
-    .pets-vazio small { font-size: 13px; line-height: 1.45; color: var(--muted); }
-    .pet-card { display: grid; grid-template-columns: 58px minmax(0, 1fr) auto; grid-template-areas: "f t s" "a a a"; gap: 10px 12px; align-items: center; margin: 12px 16px 0; padding: 12px; border-radius: 16px; border: 1px solid var(--line); background: var(--panel-2); }
-    .pet-foto { grid-area: f; width: 58px; height: 58px; border-radius: 16px; overflow: hidden; display: grid; place-items: center; background: var(--panel); }
-    .pet-foto img { width: 100%; height: 100%; object-fit: cover; }
-    .pet-tx { grid-area: t; min-width: 0; display: grid; gap: 2px; }
-    .pet-tx strong { font-size: 15px; }
-    .pet-tx small { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .pet-rg { font: 700 10.5px/1.4 var(--mono); letter-spacing: .5px; color: var(--muted); }
-    .pet-st { grid-area: s; align-self: start; padding: 4px 9px; border-radius: 99px; font-size: 11px; font-weight: 750; color: var(--muted); background: var(--panel); }
-    .pet-st.perdido { color: #fff; background: #e5484d; }
-    .pet-acoes { grid-area: a; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .pet-acoes a, .pet-acoes button { height: 38px; display: grid; place-items: center; border-radius: 11px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font: inherit; font-size: 13px; font-weight: 700; text-decoration: none; cursor: pointer; }
-    .folha-pe { display: grid; gap: 8px; }
+/* Seus pets */
+.folha-pe { display: grid; gap: 8px; }
     .folha-pe .btn { width: 100%; justify-content: center; }
     /* Presentes */
     .cfg-row .avatar { width: 34px; height: 34px; font-size: 12px; flex: none; }
@@ -456,13 +333,8 @@
     .cfg-nm small { display: block; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     a.cfg-row { text-decoration: none; padding-top: 8px; padding-bottom: 8px; }
     .cfg-row.vazio { color: var(--muted); font-size: 13px; cursor: default; }
-    .pr-fila { display: flex; gap: 14px; overflow-x: auto; scrollbar-width: none; padding: 2px 4px 4px; }
-    .pr-fila::-webkit-scrollbar { display: none; }
-    .pr-p { flex: none; width: 58px; display: grid; justify-items: center; gap: 5px; color: var(--text); text-decoration: none; font-size: 11.5px; font-weight: 650; }
-    .pr-p .avatar { width: 52px; height: 52px; font-size: 16px; }
-    .pr-p span { max-width: 58px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  </style>
-  <link rel="stylesheet" href="salao.css?v=2" />
+</style>
+  <link rel="stylesheet" href="salao.css?v=3" />
   <script type="module" src="firebase.js"></script>
   <script type="module" src="auth-guard.js"></script>
   <script type="module">
@@ -498,70 +370,53 @@
     <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.6"/><path d="M6 6l3.4 3.4M18 6l-3.4 3.4M6 18l3.4-3.4M18 18l-3.4-3.4"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
     <symbol id="i-tel" viewBox="0 0 24 24"><path d="M5 4.5h3.5l1.6 4-2.2 1.4a11 11 0 005.2 5.2l1.4-2.2 4 1.6V18a2 2 0 01-2 2A15.5 15.5 0 013 6.5a2 2 0 012-2z"/></symbol>
+    <symbol id="i-fixar" viewBox="0 0 24 24"><path d="M9 3.5h6l-.8 6 3.3 3.3v1.7H6.5v-1.7l3.3-3.3z"/><path d="M12 14.5v6"/></symbol>
+    <symbol id="i-grade" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.6"/><rect x="13" y="4" width="7" height="7" rx="1.6"/><rect x="4" y="13" width="7" height="7" rx="1.6"/><rect x="13" y="13" width="7" height="7" rx="1.6"/></symbol>
     <symbol id="i-lupa" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></symbol>
     <symbol id="i-selo" viewBox="0 0 24 24"><path d="M12 2.5l2.4 1.8 3-.2.9 2.9 2.5 1.7-1 2.8 1 2.8-2.5 1.7-.9 2.9-3-.2L12 21.5l-2.4-1.8-3 .2-.9-2.9-2.5-1.7 1-2.8-1-2.8 2.5-1.7.9-2.9 3 .2z" fill="currentColor" stroke="none"/><path d="M8.3 12.2l2.5 2.5 5-5.2" stroke="#fff" stroke-width="2.2"/></symbol>
   </svg>
 
   <header class="topo topo-app">
     <a class="icone-btn" href="usuarios.html" id="btnVoltar" aria-label="Voltar ao perfil"><svg class="i"><use href="#i-voltar"/></svg></a>
-    <h1 class="topo-tit"><span id="titulo">Meu diário</span><small id="tituloSub"></small></h1>
-    <button class="icone-btn" type="button" id="btnAdd" aria-label="Adicionar pessoa ao meu social" title="Adicionar pessoa" hidden><svg class="i"><use href="#i-mais"/></svg></button>
-    <span class="icone-btn vazio" id="btnAddEspaco" aria-hidden="true"></span>
+    <h1 class="topo-tit"><span id="titulo">Meu diário</span><small><b id="tituloSub"></b><svg class="i selo-v" id="heroSelo" hidden aria-label="Perfil verificado"><use href="#i-selo"/></svg></small></h1>
+    <div class="topo-dir"><button class="icone-btn" type="button" id="btnAdd" aria-label="Adicionar" title="Adicionar" hidden><svg class="i"><use href="#i-mais"/></svg></button>
+      <button class="icone-btn" type="button" id="btnMais" aria-label="Mais opções" title="Mais opções" hidden><svg class="i"><use href="#i-pontos"/></svg></button></div>
   </header>
 
   <main class="pg">
     <div class="estado" id="estado">Carregando...</div>
     <div id="conteudo" hidden>
-      <section class="hero-social" id="hero" aria-label="Perfil">
-        <div class="hs-topo"><div class="hs-avw" id="hsAvw"><div class="avatar hs-av" id="hsAv"></div></div>
-          <div class="hs-info"><h2><span id="heroNome"></span><svg class="i selo-v" id="heroSelo" hidden aria-label="Perfil verificado"><use href="#i-selo"/></svg></h2><div class="hs-nick" id="heroNick"></div><p class="hs-bio" id="heroBio" hidden></p></div>
-        <div class="hs-acoes" id="hsAcoes"></div></div>
-        <div class="hs-stats"><button type="button" class="hs-stat" data-ir="salao"><b id="stMom">–</b><span>Momentos</span></button><button type="button" class="hs-stat" data-ir="conexoes"><b id="stCon">0</b><span>Conexões</span></button><div class="hs-stat"><b id="stSeg">–</b><span>Seguidores</span></div></div>
+      <section class="hs" id="hero" aria-label="Perfil">
+        <a class="hs-avw" id="hsAvw"><div class="avatar hs-av" id="hsAv"></div></a>
+        <div class="hs-stats"><button type="button" class="hs-stat" data-ir="salao"><b id="stMom">–</b><span>momentos</span></button><button type="button" class="hs-stat" data-ir="conexoes"><b id="stCon">0</b><span>conexões</span></button><div class="hs-stat"><b id="stSeg">–</b><span>seguidores</span></div></div>
       </section>
       <nav class="abas-social" id="abasSocial" role="tablist" aria-label="Diário e conexões">
-        <button type="button" role="tab" data-aba="salao" aria-selected="true" aria-controls="painelSalao" id="abaSalao"><svg class="i s"><use href="#i-salao"/></svg>Diário</button>
-        <button type="button" role="tab" data-aba="conexoes" aria-selected="false" aria-controls="painelConexoes" id="abaConexoes"><svg class="i s"><use href="#i-teia"/></svg>Conexões <b id="nConAba">0</b></button>
+        <button type="button" role="tab" data-aba="salao" aria-selected="true" aria-controls="painelSalao" id="abaSalao">Diário</button>
+        <button type="button" role="tab" data-aba="conexoes" aria-selected="false" aria-controls="painelConexoes" id="abaConexoes">Conexões</button>
       </nav>
       <div class="painel-aba" id="painelSalao" role="tabpanel" aria-labelledby="abaSalao">
-        <div class="sl-novo" id="slNovo" hidden></div>
+        <section id="secDqf" hidden aria-label="Destaques do Flash"><div class="dqf" id="dqf"></div></section>
         <section class="akai" id="duo" hidden aria-label="Duo"></section>
-        <section id="secExpo" hidden aria-label="Em exposição">
-          <div class="sl-cab"><div><h3>Em exposição</h3><p id="expoSub">Os momentos favoritos, escolhidos a dedo.</p></div></div>
-          <div class="expo" id="expo"></div>
-        </section>
         <section id="secGaleria" hidden aria-label="Galeria">
-          <div class="sl-cab"><div><h3>Galeria <small id="galSub"></small></h3></div><button type="button" class="sl-acao sl-modelo" id="galModelo" hidden><svg class="i s"><use href="#i-salao"/></svg><span>Modelo</span></button></div>
-          <nav class="gal-chips" id="galChips" aria-label="Filtrar a galeria"></nav>
+          <nav class="chips" id="galChips" aria-label="Filtrar a galeria"></nav>
           <div class="galeria" id="galeria"></div>
           <button type="button" class="btn sec gal-mais" id="galMais" hidden></button>
-        </section>
-        <section id="secDqf" hidden aria-label="Destaques do Flash">
-          <div class="sl-cab"><div><h3>Destaques do Flash</h3><p id="dqfSub">Os flashes que ficaram para sempre.</p></div><a class="sl-acao" id="dqfArquivo" href="usuarios.html?acao=arquivo" hidden>Arquivo</a></div>
-          <div class="dqf" id="dqf"></div>
         </section>
         <div class="sl-vazio" id="slVazio" hidden></div>
       </div>
       <div class="painel-aba" id="painelConexoes" role="tabpanel" aria-labelledby="abaConexoes" hidden>
-      <p class="nota" id="notaOculto" hidden>Esta pessoa preferiu não mostrar as conexões.</p>
-      <section id="secDest" hidden aria-label="Conexões em destaque">
-        <div class="sec-cab"><div><h3>Conexões em destaque</h3><p>Atalhos para quem está mais perto de você.</p></div><button type="button" id="btnTodas">Ver todas</button></div>
-        <div class="destaques" id="destaques"></div>
-      </section>
-      <section id="secCuidado" hidden aria-label="Cuidado e proteção">
-        <div class="cd-grade" id="cuidado"></div>
-      </section>
-      <section aria-label="Sua rede de conexões" id="secRede">
-        <div class="sec-cab"><div><h3 id="redeTit">Sua rede <small id="redeSub"></small></h3></div></div>
-        <div class="controles"><nav class="chips" id="filtros" aria-label="Mostrar um grupo"></nav>
-</div>
-        <div class="rede" id="rede"></div>
-      </section>
-      <p class="nota" id="nota" hidden></p>
+        <p class="nota" id="notaOculto" hidden>Esta pessoa preferiu não mostrar as conexões.</p>
+        <section class="cd" id="secCuidado" hidden aria-label="Help, pets e presentes"></section>
+        <section aria-label="Conexões" id="secRede">
+          <nav class="chips" id="filtros" aria-label="Mostrar um grupo"></nav>
+          <div class="rede" id="rede"></div>
+        </section>
       </div>
     </div>
   </main>
 
   <script type="module">
+    import { ligarTelaNativa } from "./tela-nativa.js?v=1";
     import { gravarNaRede } from "./gravar-rede.js?v=1";
     import { fotoSegura } from "./seguranca.js?v=8";
     import { proteger } from "./protecao.js?v=5";
@@ -617,8 +472,8 @@
     const svgEl = (tag, attrs) => { const e = document.createElementNS("http://www.w3.org/2000/svg", tag); Object.entries(attrs).forEach(([k, v]) => e.setAttribute(k, v)); return e; };
     const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
     const botao = (cls, txt, fn) => { const b = el("button", cls, txt); b.type = "button"; if (fn) b.addEventListener("click", fn); return b; };
-    function toast(t) { document.querySelectorAll(".toast").forEach((x) => x.remove()); const d = el("div", "toast", String(t ?? "").replace(/(R\$|\d)\s+(?=\S)/g, "$1 ")); document.body.appendChild(d); setTimeout(() => d.remove(), 3500); }
-    function estado(titulo, texto) { $("conteudo").hidden = true; $("estado").hidden = false; $("estado").replaceChildren(el("strong", null, titulo), texto || ""); }
+    function toast(t) { if (window.__hfTelaApp?.cobre()) { window.__hfTelaApp.aviso(t); return; } document.querySelectorAll(".toast").forEach((x) => x.remove()); const d = el("div", "toast", String(t ?? "").replace(/(R\$|\d)\s+(?=\S)/g, "$1 ")); document.body.appendChild(d); setTimeout(() => d.remove(), 3500); }
+    function estado(titulo, texto) { window.__hfTelaPronta = true; $("conteudo").hidden = true; $("estado").hidden = false; $("estado").replaceChildren(el("strong", null, titulo), texto || ""); }
     const irPerfil = (uid) => { location.href = `usuarios.html?perfil=${encodeURIComponent(uid)}`; };
     const irPresente = (uid) => { location.href = `presentes.html?para=${encodeURIComponent(uid)}`; };
 
@@ -638,6 +493,7 @@
       return [tA, tM].filter(Boolean).join(" e ");
     }
 
+    let telaApp = null;
     let fb, eu, dono, donoId, proprio = false, clicavel = false;
     let conexoes = [];
     let filtro = "todos", ordem = "recentes";
@@ -678,6 +534,19 @@
       document.body.appendChild(fundo);
       fechar.focus({ preventScroll: true });
       return { fundo, corpo, sair };
+    }
+    // Menu curto (25/12/2026): no app do Android é o menu dele; na página, a gaveta. ops: { rotulo, sub, icone, perigo, id, fn }
+    function abrirMenu(titulo, ops) {
+      const l = ops.filter(Boolean);
+      if (window.__hfTelaApp?.cobre()) { window.__hfTelaApp.menu(titulo, l); return; }
+      menuDaPagina(titulo, l);
+    }
+    function menuDaPagina(titulo, l) {
+      abrirFolha(titulo, (corpo, sair) => l.forEach((o) => {
+        const b = botao("linha" + (o.perigo ? " perigo" : ""), null, () => { sair(); o.fn(); }); if (o.id) b.id = o.id;
+        const tx = el("span", "tx"); tx.appendChild(el("strong", null, o.rotulo)); if (o.sub) tx.appendChild(el("small", null, o.sub));
+        b.append(icone(o.icone, "i"), tx); corpo.appendChild(b);
+      }));
     }
     function verFoto(url) {
       const d = el("div", "foto-grande"); d.setAttribute("role", "dialog"); d.setAttribute("aria-label", "Retrato"); d.tabIndex = -1;
@@ -752,24 +621,19 @@
 
     // ---------- ações de cada conexão ----------
     function acaoPessoa(c) {
-      if (proprio) {
-        return () => abrirFolha(c.perfil.nome || "Usuário", (corpo, sair) => {
-          const linha = (ic, txt, sub, fn, cls = "linha") => { const b = botao(cls, null, fn); const tx = el("span", "tx"); tx.append(el("strong", null, txt)); if (sub) tx.appendChild(el("small", null, sub)); b.append(icone(ic, "i"), tx); corpo.appendChild(b); return b; };
-          if (!c.pendente) {
-            linha("perfil", "Ver perfil", "", () => irPerfil(c.outro));
-            linha("lapis", "Memória de vocês", "Data em que se conheceram, frase e retrato", () => { sair(); abrirMemoria(c); });
-            linha("presente", "Enviar um presente", "Mimo, Pix, produto ou vale", () => irPresente(c.outro));
-          }
-          linha("lixo", c.pendente ? (c.de === eu.uid ? "Cancelar pedido" : "Recusar pedido") : "Desfazer vínculo", "", async () => {
-            if (!c.pendente && !(await confirmarHF({ titulo: "Desfazer o vínculo?", texto: `Você e ${c.perfil.nome || "esta pessoa"} deixam de aparecer como vínculo no Social.`, ok: "Desfazer", icone: "lixo" }))) return;
-            try {
-              if (c.retrato) await fb.deleteDoc(fb.doc(fb.db, "vinculos_retrato", c.id)).catch(() => {});
-              await fb.deleteDoc(fb.doc(fb.db, "vinculos", c.id)); conexoes = conexoes.filter((x) => x.id !== c.id); sair(); desenharTudo(); toast("Pronto");
-            } catch { toast("Não foi possível desfazer."); }
-          }, "linha perigo");
-        });
-      }
-      return clicavel ? () => irPerfil(c.outro) : null;
+      if (!proprio) return clicavel ? () => irPerfil(c.outro) : null;
+      return () => abrirMenu(c.perfil.nome || "Usuário", [
+        !c.pendente && { rotulo: "Ver perfil", icone: "perfil", fn: () => irPerfil(c.outro) },
+        !c.pendente && { rotulo: "Memória de vocês", icone: "lapis", fn: () => abrirMemoria(c) },
+        !c.pendente && { rotulo: "Enviar um presente", icone: "presente", fn: () => irPresente(c.outro) },
+        { rotulo: c.pendente ? (c.de === eu.uid ? "Cancelar pedido" : "Recusar pedido") : "Desfazer vínculo", icone: "lixo", perigo: true, fn: async () => {
+          if (!c.pendente && !(await confirmarHF({ titulo: "Desfazer o vínculo?", texto: `Você e ${c.perfil.nome || "esta pessoa"} deixam de aparecer como vínculo no Social.`, ok: "Desfazer", icone: "lixo" }))) return;
+          try {
+            if (c.retrato) await fb.deleteDoc(fb.doc(fb.db, "vinculos_retrato", c.id)).catch(() => {});
+            await fb.deleteDoc(fb.doc(fb.db, "vinculos", c.id)); conexoes = conexoes.filter((x) => x.id !== c.id); desenharTudo(); toast("Pronto");
+          } catch { toast("Não foi possível desfazer."); }
+        } }
+      ]);
     }
     const temDuo = (ignorar) => conexoes.some((c) => !c.pendente && c.id !== ignorar && TIPOS_DUO.includes(c.tipo));
     async function responderPedido(c, aceitar, b) {
@@ -780,28 +644,6 @@
         else { await fb.deleteDoc(fb.doc(fb.db, "vinculos", c.id)); conexoes = conexoes.filter((x) => x.id !== c.id); toast("Pedido recusado"); }
         desenharTudo();
       } catch { toast("Não foi possível responder."); if (b) b.disabled = false; }
-    }
-
-    function listaDeNomes() {
-      const lista = aceitas();
-      abrirFolha(`${lista.length} ${lista.length === 1 ? "conexão" : "conexões"}`, (corpo) => {
-        if (!lista.length) { corpo.appendChild(el("p", "nota", "Nenhuma conexão ainda.")); return; }
-        GRUPOS.forEach((g) => {
-          const doGrupo = lista.filter((c) => c.cat === g.cat);
-          if (!doGrupo.length) return;
-          const t = el("div", "grupo-t", `${g.nome} · ${doGrupo.length}`);
-          t.dataset.cat = g.cat;
-          corpo.appendChild(t);
-          doGrupo.forEach((c) => {
-            const b = el("button", "linha"); b.type = "button"; b.dataset.cat = c.cat;
-            const tx = el("span", "tx");
-            tx.append(el("strong", null, c.perfil.nome || "Usuário"), el("small", null, TIPOS[c.tipo]?.[0] || ""));
-            b.append(novoAvatar(c.perfil.fotoPerfil, c.perfil.nome), tx);
-            if (proprio || clicavel) { b.addEventListener("click", () => irPerfil(c.outro)); b.appendChild(icone("avancar")); } else b.disabled = true;
-            corpo.appendChild(b);
-          });
-        });
-      });
     }
 
     function escolherFiltro(cat) {
@@ -815,32 +657,31 @@
     const msAceito = (c) => c.aceitoEm?.toMillis?.() ?? 0;
     const msConheceram = (c) => deISO(c.conheceram)?.getTime() ?? msAceito(c);
 
-    // ---------- cartão do perfil (números reais) ----------
+    // ---------- topo: foto e números (25/12/2026: igual ao do Perfil; nome e @ ficam na barra de cima) ----------
     function desenharHero() {
       pintarAvatar($("hsAv"), dono.fotoPerfil, dono.nome);
-      $("hsAvw").querySelector(".pet-bol")?.remove();
-      const pb = petBolha(donoId); if (pb) $("hsAvw").appendChild(pb);
-      $("heroNome").textContent = dono.nome || "Usuário";
+      const av = $("hsAvw"); av.href = $("btnVoltar").href; av.setAttribute("aria-label", proprio ? "Ver o seu perfil" : `Ver o perfil de ${dono.nome || "Usuário"}`);
+      av.querySelector(".pet-bol")?.remove();
+      const pb = petBolha(donoId); if (pb) av.appendChild(pb);
       $("heroSelo").toggleAttribute("hidden", !dono.verificado);
-      $("heroNick").textContent = [dono.nickname ? "@" + dono.nickname : "", cidadeDe(dono)].filter(Boolean).join(" · ");
-      $("heroBio").textContent = dono.bio || "";
       $("stCon").textContent = socialOculto ? "–" : String(aceitas().length);
-      const box = $("hsAcoes"); box.replaceChildren();
-      const compartilhar = async () => {
-        const url = location.href.split("#")[0];
-        try { if (navigator.share) { await navigator.share({ title: `Diário de ${primeiroNome(dono.nome)} | Ponte`, url }); return; } } catch (e) { if (e?.name === "AbortError") return; }
-        try { await navigator.clipboard.writeText(url); toast("Link copiado"); } catch { toast("Não foi possível copiar o link."); }
-      };
-      // 16/11/2026: ações em ícones no canto do cartão (o topo ficou numa linha só)
-      const ic = (tag, nomeIc, rotulo, fn) => { const b = tag === "a" ? el("a") : botao("", null, fn); b.setAttribute("aria-label", rotulo); b.title = rotulo; b.appendChild(icone(nomeIc)); return b; };
-      if (proprio) {
-        const cfg = ic("b", "ajustes", "Configurar o social", () => abrirConfig()); cfg.id = "btnConfig";
-        box.append(cfg, ic("b", "compartilhar", "Compartilhar", compartilhar));
-      } else {
-        const ver = ic("a", "perfil", "Ver perfil"); ver.href = `usuarios.html?perfil=${encodeURIComponent(donoId)}`;
-        box.append(ver, ic("b", "presente", "Enviar um presente", () => irPresente(donoId)), ic("b", "compartilhar", "Compartilhar", compartilhar));
-      }
     }
+    async function compartilhar() {
+      const url = location.origin + location.pathname + `?uid=${encodeURIComponent(donoId)}`;
+      try { if (navigator.share) { await navigator.share({ title: `Diário de ${primeiroNome(dono.nome)} | Ponte`, url }); return; } } catch (e) { if (e?.name === "AbortError") return; }
+      try { await navigator.clipboard.writeText(url); toast("Link copiado"); } catch { toast("Não foi possível copiar o link."); }
+    }
+    // ⋯ da barra de cima: o que não precisa ficar à mostra
+    $("btnMais").addEventListener("click", () => abrirMenu(proprio ? "Meu diário" : `Diário de ${primeiroNome(dono.nome)}`, proprio ? [
+      { rotulo: "Configurações", icone: "ajustes", id: "btnConfig", fn: () => abrirConfig() },
+      fotosDe(momentos).length && { rotulo: "Modelo da galeria", icone: "grade", id: "galModelo", fn: abrirModelos },
+      { rotulo: "Arquivo do Flash", icone: "salao", id: "dqfArquivo", fn: () => { location.href = "usuarios.html?acao=arquivo"; } },
+      { rotulo: "Compartilhar", icone: "compartilhar", fn: compartilhar }
+    ] : [
+      { rotulo: "Ver perfil", icone: "perfil", fn: () => irPerfil(donoId) },
+      { rotulo: "Enviar um presente", icone: "presente", fn: () => irPresente(donoId) },
+      { rotulo: "Compartilhar", icone: "compartilhar", fn: compartilhar }
+    ]));
     // seguidores e seguindo (só a contagem, 2 leituras)
     async function contarRede() {
       const n = (campo) => fb.getCountFromServer(fb.query(fb.collection(fb.db, "relacoes"), fb.where("tipo", "==", "seguir"), fb.where(campo, "==", donoId))).then((r) => String(r.data().count)).catch(() => "–");
@@ -848,30 +689,9 @@
       $("stSeg").textContent = seg;
     }
 
-    // ---------- conexões em destaque (fileira) ----------
-    function desenharDestaques() {
-      const lista = aceitas().sort((a, b) => Number(b.cat === "duo") - Number(a.cat === "duo") || msAceito(b) - msAceito(a)).slice(0, 12);
-      $("secDest").hidden = socialOculto || (!lista.length && !proprio);
-      const box = $("destaques"); box.replaceChildren();
-      if (proprio) {
-        const a = botao("dest novo", null, () => abrirAdicionar());
-        const an = el("span", "anel"); an.appendChild(icone("mais", "i"));
-        a.append(an, el("strong", null, "Adicionar"), el("small", null, "Nova conexão"));
-        box.appendChild(a);
-      }
-      lista.forEach((c) => {
-        const b = el("button", "dest"); b.type = "button"; b.dataset.cat = c.cat; b.style.setProperty("--cor", corDe(c.cat));
-        const an = el("span", "anel"); an.appendChild(novoAvatar(c.perfil.fotoPerfil, c.perfil.nome));
-        const pb = petBolha(c.outro); if (pb) an.appendChild(pb);
-        b.append(an, el("strong", null, primeiroNome(c.perfil.nome)), el("small", null, online(c.perfil) ? "Online" : (TIPOS[c.tipo]?.[0] || "")));
-        if (proprio || clicavel) b.addEventListener("click", () => irPerfil(c.outro)); else b.disabled = true;
-        box.appendChild(b);
-      });
-      $("btnTodas").onclick = listaDeNomes;
-    }
     const corDe = (cat) => ({ duo: "#ff4d6d", familia: "#f5b301", amizade: "#00adee", trabalho: "#2fbf71" }[cat] || "#00adee");
 
-    // ---------- Cuidado e proteção (17/11/2026): Help (antigo SOS) com a rede, pets e presentes — sem cores sobrando ----------
+    // ---------- Help (com a rede), pets e presentes: quatro atalhos numa linha (25/12/2026) ----------
     function socialDoHelp() {
       return aceitas().map((c) => ({ uid: c.outro, nome: c.perfil.nome || "Usuário", foto: urlSegura(c.perfil.fotoPerfil) || "", papel: TIPOS[c.tipo]?.[0] || nomeGrupo(c.cat) }));
     }
@@ -880,36 +700,25 @@
         .catch(() => toast("Não foi possível abrir agora."));
     }
     function desenharCuidado() {
-      $("secCuidado").hidden = !proprio;
+      const box = $("secCuidado"); box.hidden = !proprio;
       if (!proprio) return;
-      const meus = pets.get(eu.uid) || [];
-      const box = $("cuidado"); box.replaceChildren();
-      // Help: o cartão principal (pedir ajuda + a rede)
-      const help = el("div", "hlp"); help.id = "cdSos";
-      const tx = el("div", "hlp-tx");
-      const titulo = el("strong"); titulo.append(icone("help", "i"), document.createTextNode("Help"));
-      const sub = el("small", null, "Carregando a sua rede...");
-      tx.append(titulo, sub);
-      const pedir = el("a", "hlp-pedir"); pedir.href = "alertas.html?sos=novo"; pedir.id = "cdHelpPedir"; pedir.textContent = "Pedir ajuda";
-      const rede = botao("hlp-rede", "Rede", () => abrirRedeHelp()); rede.id = "cdHelpRede";
-      help.append(tx, pedir, rede);
+      const ata = (tag, id, ic, nome, fn) => {
+        const b = tag === "a" ? el("a", "cd-i") : botao("cd-i", null, fn); b.id = id;
+        const q = el("span", "cd-ic"); q.appendChild(icone(ic, "i")); b.append(q, el("span", "cd-nm", nome)); return b;
+      };
+      const pedir = ata("a", "cdHelpPedir", "help", "Pedir ajuda"); pedir.classList.add("help"); pedir.href = "alertas.html?sos=novo";
+      const rede = ata("b", "cdHelpRede", "escudo", "Rede de Help", () => abrirRedeHelp());
+      box.replaceChildren(pedir, rede, ata("b", "cdPets", "pata", "Pets", () => abrirMeusPets()), ata("b", "cdPresentes", "presente", "Presentes", () => abrirPresentes()));
       import("./help-rede.js?v=19").then(({ lerHelp, resumoHelp }) => {
-        const h = lerHelp(conta || {});
-        const n = aceitas().length;
-        sub.textContent = n || h.contatos.length ? resumoHelp(h, n) : "Monte a sua rede: quem recebe quando você pedir ajuda";
+        const h = lerHelp(conta || {}), n = aceitas().length;
+        rede.title = n || h.contatos.length ? resumoHelp(h, n) : "Escolha quem recebe quando você pedir ajuda"; rede.setAttribute("aria-label", "Rede de Help. " + rede.title);
         if (h.rapido) { segurarHelp(pedir); pedir.title = "Toque para pedir ajuda. Segure 1 segundo para o Help rápido."; pedir.setAttribute("aria-label", pedir.title); }
-      }).catch(() => { sub.textContent = "Sua rede de proteção"; });
-      const tile = (id, ic, tit, val, fn) => { const b = botao("cd2", null, fn); b.id = id; b.append(icone(ic, "i"), el("strong", null, tit), el("small", null, val)); return b; };
-      const linha = el("div", "cd2-linha");
-      linha.append(
-        tile("cdPets", "pata", "Pets", meus.length ? `${meus.length} com RG` : "Cadastrar RG", () => abrirMeusPets()),
-        tile("cdPresentes", "presente", "Presentes", "Enviar e receber", () => abrirPresentes())
-      );
-      box.append(help, linha);
+      }).catch(() => {});
     }
     // Segurar "Pedir ajuda" 1,2 s = Help rápido (a página de alertas conta 5 s para cancelar antes de enviar).
     function segurarHelp(a) {
       if (a._seg) return; a._seg = true;
+      a._hfSegurar = () => { location.href = "alertas.html?sos=rapido"; }; // no app
       let t = null;
       const parar = () => { clearTimeout(t); t = null; a.classList.remove("segurando"); };
       a.addEventListener("pointerdown", () => { a.classList.add("segurando"); t = setTimeout(() => { t = null; a._foi = true; navigator.vibrate?.([30, 40, 30]); location.href = "alertas.html?sos=rapido"; }, 1200); });
@@ -918,32 +727,30 @@
       a.addEventListener("click", (e) => { if (a._foi) { e.preventDefault(); a._foi = false; } });
     }
     // ---------- Seus pets: lista e cadastro aqui mesmo (pet-cadastro.js) ----------
+    // Linha de uma gaveta: ícone ou foto, nome (e uma frase curta) e a seta
+    function linhaCfg(tag, antes, nome, sub, op = {}) {
+      const a = tag === "a" ? el("a", "cfg-row") : botao("cfg-row", null, op.fn); if (op.href) a.href = op.href; if (op.id) a.id = op.id;
+      const tx = el("span", "cfg-nm"); tx.appendChild(el("b", null, nome)); if (sub) tx.appendChild(el("small", null, sub));
+      a.append(typeof antes === "string" ? icone(antes, "i") : antes, tx); if (op.val) a.appendChild(el("span", "cfg-val", op.val)); a.appendChild(icone("avancar", "i s cfg-seta"));
+      return a;
+    }
+    const listaCfg = (corpo, titulo) => { const g = el("section", "cfg-grupo"); if (titulo) g.appendChild(el("h4", null, titulo)); const l = el("div", "cfg-lista"); g.appendChild(l); corpo.appendChild(g); return l; };
     function abrirMeusPets() {
       const meus = pets.get(eu.uid) || [];
-      abrirFolha("Seus pets", (corpo, sair, pe) => {
-        if (!meus.length) {
-          const v = el("div", "pets-vazio");
-          v.append(icone("pata", "i"), el("strong", null, "Cadastre o RG do seu pet"), el("small", null, "Se ele sumir, quem encontrar um animal parecido é avisado de que pode ser o seu, e o QR do RG leva até você."));
-          corpo.appendChild(v);
-        }
+      abrirFolha("Seus pets", (corpo, sair) => {
+        const l = listaCfg(corpo);
         meus.forEach((p) => {
-          const card = el("div", "pet-card"); card.dataset.pet = p.id;
-          const f = el("div", "pet-foto"); const u = urlSegura(p.foto);
-          if (u) { const i = el("img"); i.src = u; i.alt = ""; f.appendChild(i); } else { const [ic, cor] = iconeEspecie(p.especie); f.appendChild(iconeEl(ic, { cor, tam: 26 })); }
-          const tx = el("div", "pet-tx");
-          tx.append(el("strong", null, p.nome || "Pet"), el("small", null, [p.raca, p.idade].filter(Boolean).join(" · ") || "Sem raça informada"), el("span", "pet-rg", "HF-PET-" + String(p.id).replace(/[^A-Za-z0-9]/g, "").slice(0, 6).toUpperCase()));
-          const st = el("span", "pet-st" + (p.status === "perdido" ? " perdido" : ""), p.status === "perdido" ? "Perdido" : "Em casa");
-          const acoes = el("div", "pet-acoes");
-          const ver = el("a", null, "Ver RG"); ver.href = `alertas.html?pet=${encodeURIComponent(p.id)}`;
-          const ed = botao("", "Editar", () => { sair(); editarPetAqui(p); });
-          acoes.append(ver, ed);
-          card.append(f, tx, st, acoes);
-          corpo.appendChild(card);
+          const f = el("span", "pet-foto"); const u = urlSegura(p.foto);
+          if (u) { const i = el("img"); i.src = u; i.alt = ""; f.appendChild(i); } else { const [ic] = iconeEspecie(p.especie); f.appendChild(iconeEl(ic, { cor: "currentColor", tam: 20 })); }
+          const lin = el("div", "pet-l"); lin.dataset.pet = p.id;
+          const ver = linhaCfg("a", f, p.nome || "Pet", [p.raca, p.idade].filter(Boolean).join(" · ") || "Ver o RG", { href: `alertas.html?pet=${encodeURIComponent(p.id)}` });
+          ver.lastChild.remove(); if (p.status === "perdido") ver.appendChild(el("span", "pet-st", "Perdido"));
+          const ed = botao("pet-ed", null, () => { sair(); editarPetAqui(p); }); ed.setAttribute("aria-label", `Editar ${p.nome || "o pet"}`); ed.title = "Editar"; ed.appendChild(icone("lapis", "i s"));
+          lin.append(ver, ed); l.appendChild(lin);
         });
-        const novo = botao("btn pri pets-novo", meus.length ? "Cadastrar outro pet" : "Cadastrar meu pet", () => { sair(); editarPetAqui(null); }); novo.id = "petsNovo";
-        const alertas = el("a", "btn sec", "Pets perdidos perto"); alertas.href = "alertas.html?aba=pets";
-        pe.append(novo, alertas);
-      }, { pe: true });
+        l.append(linhaCfg("b", "mais", meus.length ? "Cadastrar outro pet" : "Cadastrar meu pet", meus.length ? "" : "Se ele sumir, quem encontrar avisa você", { id: "petsNovo", fn: () => { sair(); editarPetAqui(null); } }),
+          linhaCfg("a", "pata", "Pets perdidos perto", "", { href: "alertas.html?aba=pets" }));
+      });
     }
     function editarPetAqui(p) {
       import("./pet-cadastro.js?v=22").then(({ abrirCadastroPet }) => abrirCadastroPet({
@@ -972,63 +779,39 @@
       return l.sort((a, b) => a.falta - b.falta).slice(0, 5);
     }
     function abrirPresentes() {
-      abrirFolha("Presentes", async (corpo, sair, pe) => {
-        const grupo = (t) => { const g = el("section", "cfg-grupo"); g.appendChild(el("h4", null, t)); const l = el("div", "cfg-lista"); g.appendChild(l); corpo.appendChild(g); return l; };
-        // datas
+      abrirFolha("Presentes", async (corpo) => {
+        const espera = el("div"); corpo.appendChild(espera); // os que esperam a sua resposta: só aparecem se houver
+        const fila = el("div", "pr-fila"); corpo.appendChild(fila);
+        aceitas().slice(0, 12).forEach((c) => { const a = el("a", "pr-p"); a.href = `presentes.html?para=${encodeURIComponent(c.outro)}`; a.setAttribute("aria-label", `Enviar um presente para ${c.perfil.nome || "Usuário"}`); a.append(novoAvatar(c.perfil.fotoPerfil, c.perfil.nome), el("span", null, primeiroNome(c.perfil.nome))); fila.appendChild(a); });
+        const outra = el("a", "pr-p novo"); outra.href = "presentes.html?aba=enviar"; outra.setAttribute("aria-label", "Enviar um presente para outra pessoa"); const q = el("span", "avatar"); q.appendChild(icone("mais", "i")); outra.append(q, el("span", null, fila.children.length ? "Outra" : "Enviar")); fila.appendChild(outra);
         const datas = datasEspeciais();
         if (datas.length) {
-          const l = grupo("Datas para lembrar");
-          datas.forEach((d) => {
-            const a = el("a", "cfg-row pr-data"); a.href = `presentes.html?para=${encodeURIComponent(d.c.outro)}&ocasiao=${d.ocasiao}`;
-            const tx = el("span", "cfg-nm"); tx.append(el("b", null, d.texto), el("small", null, `com ${primeiroNome(d.c.perfil.nome)} · ${d.falta === 0 ? "hoje" : d.falta === 1 ? "amanhã" : `em ${d.falta} dias`}`));
-            a.append(novoAvatar(d.c.perfil.fotoPerfil, d.c.perfil.nome), tx, el("span", "cfg-val", "Presentear"), icone("avancar", "i s cfg-seta"));
-            l.appendChild(a);
-          });
+          const l = listaCfg(corpo, "Datas para lembrar");
+          datas.forEach((d) => { const a = linhaCfg("a", novoAvatar(d.c.perfil.fotoPerfil, d.c.perfil.nome), d.texto, `com ${primeiroNome(d.c.perfil.nome)}`, { href: `presentes.html?para=${encodeURIComponent(d.c.outro)}&ocasiao=${d.ocasiao}`, val: d.falta === 0 ? "Hoje" : d.falta === 1 ? "Amanhã" : `Em ${d.falta} dias` }); a.classList.add("pr-data"); l.appendChild(a); });
         }
-        // esperando resposta
-        const lEsp = grupo("Esperando você"); lEsp.appendChild(el("div", "cfg-row vazio", "Carregando..."));
-        // enviar para
-        const lista = aceitas().slice(0, 12);
-        if (lista.length) {
-          const g = el("section", "cfg-grupo"); g.appendChild(el("h4", null, "Enviar para"));
-          const fila = el("div", "pr-fila");
-          lista.forEach((c) => { const a = el("a", "pr-p"); a.href = `presentes.html?para=${encodeURIComponent(c.outro)}`; a.append(novoAvatar(c.perfil.fotoPerfil, c.perfil.nome), el("span", null, primeiroNome(c.perfil.nome))); fila.appendChild(a); });
-          g.appendChild(fila); corpo.appendChild(g);
-        }
-        const todos = el("a", "btn pri", "Enviar um presente"); todos.href = "presentes.html?aba=enviar";
-        const hist = el("a", "btn sec", "Meus presentes"); hist.href = "presentes.html";
-        pe.append(todos, hist);
+        listaCfg(corpo).appendChild(linhaCfg("a", "presente", "Meus presentes", "", { href: "presentes.html" }));
         try {
           const snap = await fb.getDocs(fb.query(fb.collection(fb.db, "presentes"), fb.where("para", "==", eu.uid), fb.limit(40)));
-          if (snap.empty && snap.metadata.fromCache) { lEsp.replaceChildren(el("div", "cfg-row vazio", "Sem conexão: não deu para carregar.")); return; }
+          if (snap.empty && snap.metadata.fromCache) throw new Error("sem conexão");
           const pend = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((x) => x.status === "pendente");
-          lEsp.replaceChildren();
-          if (!pend.length) lEsp.appendChild(el("div", "cfg-row vazio", "Nenhum presente esperando resposta."));
-          pend.slice(0, 6).forEach((x) => {
-            const a = el("a", "cfg-row"); a.href = `presentes.html?id=${encodeURIComponent(x.id)}`;
-            const tx = el("span", "cfg-nm"); tx.append(el("b", null, x.deNome ? `De ${primeiroNome(x.deNome)}` : "Presente"), el("small", null, x.mensagem ? `“${x.mensagem.slice(0, 60)}”` : "Toque para aceitar ou recusar"));
-            a.append(icone("presente", "i"), tx, el("span", "cfg-val", "Responder"), icone("avancar", "i s cfg-seta"));
-            lEsp.appendChild(a);
-          });
-        } catch { lEsp.replaceChildren(el("div", "cfg-row vazio", "Os presentes ainda estão sendo liberados.")); }
-      }, { pe: true });
+          if (!pend.length) return;
+          const l = listaCfg(espera, "Esperando você");
+          pend.slice(0, 6).forEach((x) => l.appendChild(linhaCfg("a", "presente", x.deNome ? `De ${primeiroNome(x.deNome)}` : "Presente", x.mensagem ? `“${x.mensagem.slice(0, 60)}”` : "", { href: `presentes.html?id=${encodeURIComponent(x.id)}`, val: "Responder" })));
+        } catch { espera.appendChild(el("p", "nota", "Não deu para ver se há presentes esperando você.")); }
+      });
     }
 
-    // ---------- filtros com contagem + ordenação ----------
+    // ---------- filtros: só os grupos que têm alguém ----------
     function desenharControles() {
       const box = $("filtros"); box.replaceChildren();
-      const chip = (cat, nome, n) => {
-        const b = el("button", filtro === cat ? "on" : ""); b.type = "button";
-        if (cat !== "todos") { b.dataset.cat = cat; b.style.setProperty("--cor", corDe(cat)); b.appendChild(el("i")); }
-        b.append(document.createTextNode(nome), el("b", null, String(n)));
-        b.setAttribute("aria-pressed", String(filtro === cat));
-        b.addEventListener("click", () => escolherFiltro(cat));
-        box.appendChild(b);
-      };
-      chip("todos", "Todas", conexoes.filter((c) => proprio || !c.pendente).length);
-      GRUPOS.forEach((g) => chip(g.cat, g.nome, conexoes.filter((c) => c.cat === g.cat && (proprio || !c.pendente)).length));
+      const vale = conexoes.filter((c) => proprio || !c.pendente), tem = GRUPOS.map((g) => [g.cat, g.nome, vale.filter((c) => c.cat === g.cat).length]).filter((g) => g[2]);
+      if (filtro !== "todos" && !tem.some((g) => g[0] === filtro)) filtro = "todos";
+      box.hidden = tem.length < 2; if (box.hidden) return;
+      [["todos", "Todas", vale.length], ...tem].forEach(([cat, nome, n]) => {
+        const b = botao(filtro === cat ? "on" : "", null, () => escolherFiltro(cat)); if (cat !== "todos") b.dataset.cat = cat;
+        b.append(document.createTextNode(nome), el("b", null, String(n))); b.setAttribute("aria-pressed", String(filtro === cat)); box.appendChild(b);
+      });
     }
-
 
     // ---------- cartões das conexões ----------
     async function abrirConversa(c, b) {
@@ -1040,16 +823,6 @@
         m.abrirChat(`mensagens.html?conversa=${encodeURIComponent(id)}`);
       } catch (e) { toast(e?.message && e.name === "ConversaFechada" ? e.message : "Não foi possível abrir a conversa."); }
       b.disabled = false;
-    }
-    function textoCartao(c) {
-      const p = c.perfil;
-      if (c.pendente) return [c.de === eu.uid ? "Pedido enviado. Aguardando a resposta." : `Quer entrar no seu social como ${(TIPOS[INVERSO[c.tipo]]?.[0] || "conexão").toLowerCase()}.`, ""];
-      if (c.frase) return [c.frase, "frase"];
-      const d = deISO(c.conheceram);
-      if (d) return [`Se conheceram em ${dataLonga(d)} · há ${tempoDesde(d)}.`, ""];
-      if (p.bio) return [p.bio, ""];
-      const desde = c.aceitoEm?.toDate?.();
-      return [desde ? `No social desde ${mesAno(desde)}.` : "Uma conexão da rede.", ""];
     }
     // "visto há" das conexões (16/11/2026): online (bolinha verde) ou há quanto tempo esteve no site
     const msAcesso = (p) => p.ultimoAcesso?.toMillis?.() ?? 0;
@@ -1073,11 +846,10 @@
         : ordem === "ativos" ? Number(a.pendente) - Number(b.pendente) || msAceito(b) - msAceito(a)
         : ordem === "tempo" ? Number(a.pendente) - Number(b.pendente) || msConheceram(a) - msConheceram(b)
         : Number(recebido(b)) - Number(recebido(a)) || Number(a.pendente) - Number(b.pendente) || Number(online(b.perfil)) - Number(online(a.perfil)) || msAcesso(b.perfil) - msAcesso(a.perfil));
-      $("redeSub").textContent = `${lista.length} ${lista.length === 1 ? "pessoa" : "pessoas"}`;
       if (!lista.length) {
-        const v = el("div", "vazio-rede");
-        v.append(document.createTextNode(filtro === "todos" ? (proprio ? "Você ainda não tem conexões. " : "Ainda sem conexões por aqui.") : `Nenhuma conexão em ${nomeGrupo(filtro)}. `));
-        if (proprio) { const a = el("a", null, "Adicionar pessoa"); a.href = "#"; a.addEventListener("click", (e) => { e.preventDefault(); abrirAdicionar(); }); v.appendChild(a); }
+        const v = el("div", "sl-vazio");
+        v.append(icone("teia", "i"), el("h4", null, proprio ? "Suas conexões ficam aqui" : "Ainda sem conexões"));
+        if (proprio) v.append(el("p", null, "Duo, família, amigos e colegas."), botao("btn pri", "Adicionar pessoa", () => abrirAdicionar()));
         box.appendChild(v); return;
       }
       lista.forEach((c) => {
@@ -1091,10 +863,9 @@
         const nome = el("div", "pe-nome"); const b = el("b"); b.appendChild(el("span", null, p.nome || "Usuário"));
         if (p.verificado) b.appendChild(icone("selo", "i selo-v"));
         const sub = el("small");
-        sub.appendChild(el("span", "pe-papel", TIPOS[c.tipo]?.[0] || nomeGrupo(c.cat)));
-        const extra = c.pendente ? (rec ? "Quer entrar no seu social" : "Aguardando resposta") : vistoHa(p);
+        const extra = c.pendente ? (rec ? "quer entrar no seu social" : "aguardando resposta") : vistoHa(p) || cidadeDe(p);
+        sub.appendChild(el("span", "pe-papel", (TIPOS[c.tipo]?.[0] || nomeGrupo(c.cat)) + (extra ? " · " : "")));
         if (extra) sub.appendChild(el("span", "pe-visto" + (extra === "online" ? " on" : ""), extra));
-        else if (cidadeDe(p)) sub.appendChild(el("span", "pe-visto", cidadeDe(p)));
         nome.append(b, sub);
         corpoBt.append(av, nome);
         const pes = el("div", "pe-pes");
@@ -1135,22 +906,12 @@
       const rot = el("span", "ak-rot2"); rot.textContent = "Akai Ito" + (c.tipo !== "duo" ? " · " + (TIPOS[c.tipo]?.[0] || "") : "");
       const d = deISO(c.conheceram), desde = c.aceitoEm?.toDate?.();
       const quem = (proprio ? "Você" : primeiroNome(dono.nome)) + " & " + primeiroNome(c.perfil.nome);
-      const quando = d || desde ? ` · desde ${mesAno(d || desde)}` : "";
-      rot.textContent += quando;
-      tx.append(rot, el("b", null, quem), el("small", null, `“${fraseDe(c)}”`));
+      tx.append(rot, el("b", null, quem), el("small", null, c.frase || !(d || desde) ? `“${fraseDe(c)}”` : `Desde ${mesAno(d || desde)}`));
       linha.append(par, tx, icone("avancar", "i ak-seta"));
       box.appendChild(linha);
       if (proprio) {
         const ed = botao("ak-edit2", null, () => abrirMemoria(c)); ed.id = "akEditar"; ed.setAttribute("aria-label", "Editar a memória de vocês"); ed.title = "Editar"; ed.appendChild(icone("lapis"));
         box.appendChild(ed);
-        const faltam = [];
-        if (!d) faltam.push(["calendario", "Data em que se conheceram"]);
-        if (!c.retrato) faltam.push(["foto", "Retrato dos dois"]);
-        if (faltam.length) {
-          const t = el("div", "ak-todo"); t.id = "akMemoria";
-          faltam.forEach(([ic, txt]) => { const b = botao("", null, () => abrirMemoria(c)); b.append(icone(ic === "calendario" ? "lapis" : "foto"), el("span", null, txt)); t.appendChild(b); });
-          box.appendChild(t);
-        }
       }
     }
 
@@ -1477,12 +1238,11 @@
 
     // =====================================================================================
     // SALÃO (16/11/2026, ideia dele): a galeria onde a pessoa apresenta a vida dela.
-    // Destaques do Flash, Em exposição (fixados), o duo e a Galeria (a Linha da vida saiu em 16/11/2026, pedido dele).
+    // Destaques do Flash, o duo e a Galeria (as fixadas primeiro). Em exposição e Linha da vida saíram a pedido dele.
     // =====================================================================================
     let momentos = [], dqs = [], rel = { euSigo: false, meSegue: false }, socialOculto = false;
     let catGal = "todas", galTudo = false, aba = "salao", modeloGal = "mosaico";
     const GAL_INICIO = 11; // 1 grande (2×2) + 7 pequenas fecham a grade de 3 colunas
-    const estrela = (cls) => { const s = icone("estrela-c", cls || "i s"); return s; };
     const catIc = (k, tam = 14, fundo = false) => { const [, ic, cor] = catDe(k); return iconeEl(ic, { cor, tam, fundo }); };
     const fotosDe = (l) => l.filter((m) => fotoOk(m.foto));
     const dataMomento = (m) => { const d = deISO(m.data); return d ? dataLonga(d) : ""; };
@@ -1493,7 +1253,7 @@
       document.querySelectorAll("#abasSocial [data-aba]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.aba === aba)));
       $("painelSalao").hidden = aba !== "salao"; $("painelConexoes").hidden = aba !== "conexoes";
       try { const u = new URL(location.href); if (aba === "conexoes") u.searchParams.set("aba", "conexoes"); else u.searchParams.delete("aba"); history.replaceState(history.state, "", u.pathname + u.search + u.hash); } catch {}
-      if (rolar) { const t = $("abasSocial"); if (t.getBoundingClientRect().top < 60) t.scrollIntoView({ block: "start" }); }
+      if (rolar && scrollY > 0) scrollTo({ top: Math.min(scrollY, $("hero").offsetHeight), behavior: "instant" });
     }
     document.querySelectorAll("#abasSocial [data-aba]").forEach((b) => b.addEventListener("click", () => irAba(b.dataset.aba)));
     document.querySelectorAll(".hs-stat[data-ir]").forEach((b) => b.addEventListener("click", () => irAba(b.dataset.ir)));
@@ -1504,19 +1264,8 @@
     function desenharSalao() {
       const fotos = fotosDe(momentos);
       $("stMom").textContent = String(fotos.length);
-      // barra do dono (16/11/2026: uma linha só com quanto cabe e o "Adicionar"; o "+" do topo também abre)
-      const novo = $("slNovo"); novo.hidden = !proprio; novo.replaceChildren();
-      if (proprio) {
-        const n = contarSalao(momentos);
-        const medidor = (k, nome, cor) => { const d = el("span", "sl-med"); d.style.setProperty("--c", cor); d.style.setProperty("--p", Math.min(100, Math.round((n[k] / LIMITES_SALAO[k]) * 100)) + "%"); d.append(el("b", null, `${n[k]}/${LIMITES_SALAO[k]}`), el("small", null, nome), el("i")); d.title = `${nome}: ${n[k]} de ${LIMITES_SALAO[k]}`; return d; };
-        const meds = el("div", "sl-meds"); meds.append(medidor("fotos", "Fotos na galeria", "#00adee"), medidor("exposicao", "Em exposição", "#f5b301"));
-        const add = botao("sl-add", null, () => abrirCriar()); add.id = "slNovoFoto"; add.append(icone("mais", "i"), el("span", null, "Adicionar"));
-        novo.append(meds, add);
-      }
-      // destaques do Flash
+      // destaques do Flash (a fileira redonda, em cima). Segurar um edita; o Arquivo fica no ⋯.
       $("secDqf").hidden = !dqs.length;
-      $("dqfArquivo").hidden = !proprio;
-      $("dqfSub").textContent = proprio ? "Os flashes que ficaram para sempre. Segure um para editar." : "Os flashes que ficaram para sempre.";
       $("dqf").replaceChildren(...dqs.map((d) => {
         const a = el("a"); a.href = `feed.html?destaque=${encodeURIComponent(d.id)}`; a.setAttribute("aria-label", `Destaque ${d.nome}`);
         const c = el("span", "capa"); const dentro = el("span");
@@ -1530,25 +1279,10 @@
           ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => a.addEventListener(ev, () => { if (t !== "foi") clearTimeout(t); }));
           a.addEventListener("click", (e) => { if (t === "foi") { e.preventDefault(); t = null; } });
           a.addEventListener("contextmenu", (e) => { e.preventDefault(); editar(); });
-          a.title = "Tocar abre · segurar edita";
+          a.title = "Tocar abre · segurar edita"; a._hfSegurar = editar;
         }
         return a;
       }), ...(proprio ? [(() => { const a = el("a", "novo"); a.href = "usuarios.html?acao=destaque"; const c = el("span", "capa"); const s = el("span"); s.appendChild(icone("mais", "i")); c.appendChild(s); a.append(c, el("strong", null, "Novo")); return a; })()] : []));
-      // em exposição
-      const expo = fotos.filter((m) => m.fixado).slice(0, 8);
-      $("secExpo").hidden = !expo.length;
-      const ex = $("expo"); ex.replaceChildren(); ex.classList.toggle("um", expo.length === 1);
-      expo.forEach((m) => {
-        const b = botao("expo-card", null, () => abrirVisorMomentos(expo, expo.indexOf(m)));
-        b.setAttribute("aria-label", m.titulo || catDe(m.categoria)[0]);
-        const i = el("img"); i.src = fotoOk(m.foto); i.alt = ""; i.loading = "lazy";
-        const topo = el("span", "ex-topo"); const cat = el("span", "ex-cat"); cat.append(catIc(m.categoria, 13), document.createTextNode(catDe(m.categoria)[0]));
-        const fix = el("span", "ex-fix"); fix.appendChild(estrela("")); fix.title = "Em exposição";
-        topo.append(cat, fix);
-        const pe = el("span", "ex-pe"); if (m.titulo) pe.appendChild(el("b", null, m.titulo)); const meta = metaMomento(m); if (meta) pe.appendChild(el("small", null, meta));
-        b.append(i, topo, pe); ex.appendChild(b);
-        protegerFoto(b, b);
-      });
       // galeria (16/11/2026: modelos escolhidos pelo dono e limite de fotos)
       $("secGaleria").hidden = !fotos.length && !proprio;
       const contas = {}; fotos.forEach((m) => { contas[m.categoria] = (contas[m.categoria] || 0) + 1; });
@@ -1556,17 +1290,12 @@
       const chips = $("galChips"); chips.replaceChildren(); chips.hidden = Object.keys(contas).length < 2;
       const chip = (k, nome, n) => {
         const b = botao(k === catGal ? "on" : "", null, () => { catGal = k; galTudo = false; desenharSalao(); });
-        if (k === "todas") b.classList.add("so-texto"); else { b.style.setProperty("--cor", catDe(k)[2]); b.appendChild(catIc(k, 13)); }
         b.append(document.createTextNode(nome), el("b", null, String(n))); b.setAttribute("aria-pressed", String(k === catGal));
         chips.appendChild(b);
       };
       chip("todas", "Tudo", fotos.length);
       Object.keys(CATEGORIAS).filter((k) => contas[k]).forEach((k) => chip(k, catDe(k)[0], contas[k]));
       const daCat = fotos.filter((m) => catGal === "todas" || m.categoria === catGal);
-      $("galSub").textContent = proprio ? `${fotos.length}/${LIMITES_SALAO.fotos}` : fotos.length ? String(fotos.length) : "";
-      $("galModelo").hidden = !proprio || !fotos.length;
-      $("galModelo").onclick = abrirModelos;
-      $("galModelo").lastChild.textContent = MODELOS_GALERIA[modeloGal].nome;
       const g = $("galeria"); g.replaceChildren();
       g.className = "galeria mg-" + modeloGal;
       const inicio = { mosaico: 11, grade: 9, revista: 7, polaroid: 6, filme: 99 }[modeloGal];
@@ -1581,8 +1310,7 @@
         const quadro = el("span", "g-img");
         const im = el("img"); im.src = fotoOk(m.foto); im.alt = ""; im.loading = "lazy"; quadro.appendChild(im); t.appendChild(quadro);
         protegerFoto(t, quadro);
-        const c = el("span", "g-cat"); c.appendChild(catIc(m.categoria, 12)); t.appendChild(c);
-        if (m.fixado) { const f = el("span", "g-fix"); f.appendChild(estrela("")); t.appendChild(f); }
+        if (m.fixado) { const f = el("span", "g-fix"); f.title = "Fixada no topo"; f.appendChild(icone("fixar", "")); t.appendChild(f); }
         if (proprio && m.ver !== "todos") { const tr = el("span", "g-tranca"); tr.title = VER_MOMENTO[m.ver]?.[0] || ""; tr.appendChild(icone("tranca", "")); t.appendChild(tr); }
         if (["revista", "polaroid", "filme"].includes(modeloGal) && (m.titulo || m.data)) t.appendChild(el("span", "g-leg", m.titulo || dataMomento(m)));
         g.appendChild(t);
@@ -1595,15 +1323,12 @@
       $("slVazio").hidden = !vazio;
       if (vazio) {
         const s = $("slVazio"); s.replaceChildren();
-        const ic = el("div", "sv-ic"); ic.appendChild(icone("salao", "i"));
-        s.append(ic, el("h4", null, proprio ? "Monte o seu diário" : `O diário de ${primeiroNome(dono.nome)} ainda está vazio`),
-          el("p", null, proprio ? `Suas ${LIMITES_SALAO.fotos} fotos favoritas, com a história de cada uma, e os destaques do Flash. Você escolhe quem vê cada foto.` : "Quando tiver momentos e lembranças para mostrar, eles aparecem aqui."));
+        s.append(icone("foto", "i"), el("h4", null, proprio ? "Suas fotos favoritas" : "Diário ainda vazio"));
         if (proprio) {
-          $("secGaleria").hidden = true; $("slNovo").hidden = true;
-          const bs = el("div", "sv-bts");
-          const b1 = botao("btn pri", null, () => abrirEditorMomento(null, "foto")); b1.id = "slVazioFoto"; b1.append(icone("foto", "i s"), document.createTextNode("Primeira foto"));
-          bs.append(b1); s.appendChild(bs);
-        }
+          $("secGaleria").hidden = true;
+          const b1 = botao("btn pri", "Adicionar foto", () => abrirEditorMomento(null, "foto")); b1.id = "slVazioFoto";
+          s.append(el("p", null, "Você escolhe quem vê cada uma."), b1);
+        } else s.appendChild(el("p", null, `Os momentos de ${primeiroNome(dono.nome)} aparecem aqui.`));
       }
     }
 
@@ -1636,8 +1361,8 @@
         }
         if (proprio) {
           const ac = el("div", "mv-acoes");
-          const fix = botao(m.fixado ? "on" : "", null, async () => { await fixarMomento(m, !m.fixado); fix.classList.toggle("on", !!m.fixado); fix.lastChild.textContent = m.fixado ? "Em exposição" : "Expor"; });
-          fix.append(icone("estrela-c"), el("span", null, m.fixado ? "Em exposição" : "Expor"));
+          const fix = botao(m.fixado ? "on" : "", null, async () => { await fixarMomento(m, !m.fixado); fix.classList.toggle("on", !!m.fixado); fix.lastChild.textContent = m.fixado ? "Fixada" : "Fixar"; });
+          fix.append(icone("fixar"), el("span", null, m.fixado ? "Fixada" : "Fixar"));
           if (!fotoOk(m.foto)) fix.hidden = true;
           const ed = botao("", null, () => { sair(); abrirEditorMomento(m); }); ed.append(icone("lapis"), el("span", null, "Editar"));
           const ap = botao("perigo", null, async () => { if (await apagarMomento(m)) sair(); }); ap.setAttribute("aria-label", "Apagar"); ap.appendChild(icone("lixo"));
@@ -1659,8 +1384,8 @@
     }
     async function fixarMomento(m, sim) {
       const fixos = momentos.filter((x) => x.fixado && fotoOk(x.foto)).length;
-      if (sim && fixos >= LIMITES_SALAO.exposicao) { toast(`Até ${LIMITES_SALAO.exposicao} momentos em exposição. Tire um para pôr outro.`); return; }
-      try { await fb.updateDoc(fb.doc(fb.db, "momentos", m.id), { fixado: sim, atualizadoEm: fb.serverTimestamp() }); m.fixado = sim; momentos = ordenar(momentos); desenharSalao(); toast(sim ? "Em exposição no seu diário" : "Saiu da exposição"); }
+      if (sim && fixos >= LIMITES_SALAO.exposicao) { toast(`Até ${LIMITES_SALAO.exposicao} fotos fixadas. Tire uma para fixar outra.`); return; }
+      try { await fb.updateDoc(fb.doc(fb.db, "momentos", m.id), { fixado: sim, atualizadoEm: fb.serverTimestamp() }); m.fixado = sim; momentos = ordenar(momentos); desenharSalao(); toast(sim ? "Fixada no topo" : "Não está mais fixada"); }
       catch { toast("Não foi possível mudar."); }
     }
     async function apagarMomento(m) {
@@ -1718,7 +1443,7 @@
         const com = el("div", "ed-com"); com.id = "edmCom";
         pessoas.slice(0, 40).forEach((c) => { const b = botao(d.com.includes(c.outro) ? "on" : "", null, () => { const i = d.com.indexOf(c.outro); if (i >= 0) d.com.splice(i, 1); else if (d.com.length < 10) d.com.push(c.outro); else { toast("Até 10 pessoas."); return; } b.classList.toggle("on", d.com.includes(c.outro)); }); b.append(novoAvatar(c.perfil.fotoPerfil, c.perfil.nome), el("span", null, primeiroNome(c.perfil.nome))); com.appendChild(b); });
         // exposição
-        const fixL = el("label", "ed-fix"); const fixTx = el("span", "tx"); fixTx.append(el("strong", null, "Pôr em exposição"), el("small", null, `Aparece grande no topo do seu diário (até ${LIMITES_SALAO.exposicao}).`));
+        const fixL = el("label", "ed-fix"); const fixTx = el("span", "tx"); fixTx.append(el("strong", null, "Fixar no topo"), el("small", null, `Aparece primeiro na galeria (até ${LIMITES_SALAO.exposicao})`));
         const ch = el("span", "chave"); const fixIn = el("input"); fixIn.type = "checkbox"; fixIn.id = "edmFixar"; fixIn.checked = d.fixado; fixIn.addEventListener("change", () => (d.fixado = fixIn.checked)); ch.append(fixIn, el("span"));
         fixL.append(fixTx, ch);
         f.append(seg, ret, arq, tirar, lTit, lTx, duas, lCat, cats, lVer, ver, verTx, lCom, com, fixL);
@@ -1779,18 +1504,26 @@
 
     // "+" do topo: o que adicionar
     function abrirCriar() {
-      abrirFolha("Adicionar", (corpo, sair) => {
-        const op = (ic, cor, tit, sub, fn, id) => { const b = botao("linha", null, () => { sair(); fn(); }); if (id) b.id = id; const tx = el("span", "tx"); tx.append(el("strong", null, tit), el("small", null, sub)); b.append(iconeEl(ic, { cor, tam: 18, fundo: true }), tx); corpo.appendChild(b); };
-        const n = contarSalao(momentos), resta = (k) => LIMITES_SALAO[k] - n[k];
-        op("foto", "#00adee", "Momento com foto", resta("fotos") > 0 ? `Uma foto que marcou · cabem mais ${resta("fotos")}` : `Galeria cheia (${LIMITES_SALAO.fotos} fotos)`, () => abrirEditorMomento(null, "foto"), "crFoto");
-        op("estrela", "#f5b301", "Destaque do Flash", "Junte flashes que ficam no diário para sempre", () => { location.href = "usuarios.html?acao=destaque"; }, "crDq");
-        op("pessoas", "#2fbf71", "Pessoa ao seu social", "Duo, família, amigos e colegas", () => abrirAdicionar(), "crPessoa");
+      const resta = LIMITES_SALAO.fotos - contarSalao(momentos).fotos;
+      abrirMenu("Adicionar", [
+        { rotulo: "Foto", sub: resta > 0 ? `Cabem mais ${resta}` : `Galeria cheia (${LIMITES_SALAO.fotos} fotos)`, icone: "foto", id: "crFoto", fn: () => abrirEditorMomento(null, "foto") },
+        { rotulo: "Destaque do Flash", icone: "estrela-c", id: "crDq", fn: () => { location.href = "usuarios.html?acao=destaque"; } },
+        { rotulo: "Pessoa", sub: "Duo, família, amigos e colegas", icone: "teia", id: "crPessoa", fn: () => abrirAdicionar() }
+      ]);
+    }
+
+    // No app do Android (só o seu): o app desenha esta mesma página com a rolagem, os toques e os menus dele (tela-nativa.js).
+    function ligarApp() {
+      if (!proprio || telaApp) return;
+      telaApp = ligarTelaNativa({
+        nome: "social", topo: () => document.querySelector("header.topo"), pronta: () => !$("conteudo").hidden, menuDaPagina, atualizar: () => location.reload(),
+        blocos: () => [$("hero"), $("abasSocial"), ...(aba === "salao" ? [$("secDqf"), $("duo"), $("secGaleria"), $("slVazio")] : [$("secCuidado"), $("filtros").parentElement])].filter((x) => x && !x.hidden)
       });
+      window.__hfTelaPronta = true;
     }
 
     function desenharTudo() {
-      desenharHero(); desenharDuo(); desenharSalao(); desenharDestaques(); desenharCuidado(); desenharControles(); desenharRede();
-      $("nConAba").textContent = socialOculto ? "–" : String(aceitas().length);
+      desenharHero(); desenharDuo(); desenharSalao(); desenharCuidado(); desenharControles(); desenharRede();
       if (proprio) desenharModosDuo();
     }
 
@@ -1817,6 +1550,15 @@
             ]);
             if (b1 || b2) { estado("Social indisponível", "Não é possível ver este social."); return; }
           }
+          // No seu, tudo é pedido de uma vez (25/12/2026: antes era uma leitura depois da outra). Quem falhar dá erro só onde é usado.
+          const lerSalao = () => Promise.all([lerMomentos(fb, eu.uid, donoId, rel, { limite: MAX_MOMENTOS }), lerDestaquesFlash(fb, donoId)]);
+          const lerPref = () => fb.getDoc(fb.doc(fb.db, "pref_publicas", donoId)).then((d) => d.data()?.salaoModelo).catch(() => "");
+          let salaoP = null, vincP = null; const prefP = lerPref();
+          if (proprio) {
+            rel = await relacaoCom(fb, eu.uid, donoId);
+            salaoP = lerSalao(); vincP = fb.getDocs(fb.query(fb.collection(fb.db, "vinculos"), fb.where("participantes", "array-contains", donoId), fb.limit(60)));
+            salaoP.catch(() => {}); vincP.catch(() => {});
+          }
           const [s, c] = await Promise.all([
             fb.getDoc(fb.doc(fb.db, "perfis_publicos", donoId)),
             proprio ? fb.getDoc(fb.doc(fb.db, "usuarios", eu.uid)).then((d) => (d.exists() ? d.data() : {})).catch(() => ({})) : null
@@ -1825,18 +1567,18 @@
           conta = c;
           $("titulo").textContent = proprio ? "Meu diário" : `Diário de ${primeiroNome(dono.nome)}`;
           $("tituloSub").textContent = dono.nickname ? "@" + dono.nickname : "";
-          $("btnAdd").hidden = !proprio; $("btnAddEspaco").hidden = proprio;
+          $("btnAdd").hidden = !proprio; $("btnMais").hidden = false;
           document.title = `${$("titulo").textContent} | Help Floripa`;
           // "Ninguém", "Seguidores" e "Amigos" escondem as conexões de quem não passa (as regras conferem);
           // o Salão segue o "quem vê" de cada momento.
-          rel = await relacaoCom(fb, eu.uid, donoId);
+          if (!proprio) rel = await relacaoCom(fb, eu.uid, donoId);
           clicavel = await podeAbrirPerfis();
           socialOculto = !proprio && !clicavel;
-          const salaoP = Promise.all([lerMomentos(fb, eu.uid, donoId, rel, { limite: MAX_MOMENTOS }), lerDestaquesFlash(fb, donoId)]);
+          salaoP ||= lerSalao();
           // Seu social: tudo (pedidos também). De outra pessoa: só aceitos e públicos, buscando por de/para.
           let brutos = [];
           if (proprio) {
-            const snap = await fb.getDocs(fb.query(fb.collection(fb.db, "vinculos"), fb.where("participantes", "array-contains", donoId), fb.limit(60)));
+            const snap = await vincP;
             // Sem internet a busca vem vazia da cópia: não dizer que a pessoa não tem conexões.
             if (snap.empty && snap.metadata.fromCache) throw new Error("sem conexão");
             brutos = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
@@ -1870,13 +1612,13 @@
             }[dono.socialVisibilidade] || "Esta pessoa preferiu não mostrar as conexões.";
           }
           if (proprio) modoDuo = valorDuo(duoDaConta(conta?.duoCapa, dono.duoCapa));
-          modeloGal = modeloGaleria((proprio && conta?.salaoModelo) || (await fb.getDoc(fb.doc(fb.db, "pref_publicas", donoId)).then((d) => d.data()?.salaoModelo).catch(() => "")));
-          if (socialOculto) { ["secDest", "secRede"].forEach((x) => ($(x).hidden = true)); $("notaOculto").hidden = false; }
+          modeloGal = modeloGaleria((proprio && conta?.salaoModelo) || (await prefP));
+          if (socialOculto) { $("secRede").hidden = true; $("notaOculto").hidden = false; }
           desenharTudo();
-          if (socialOculto) $("secDest").hidden = true;
           irAba(new URLSearchParams(location.search).get("aba") === "conexoes" ? "conexoes" : "salao", false);
           if (proprio && ["#duoModos", "#privacidade", "#config"].includes(location.hash)) abrirConfig(location.hash === "#duoModos" ? "duoModos" : "");
           contarRede();
+          ligarApp();
           carregarPets().then(() => { if (pets.size) desenharTudo(); });
         } catch (e) {
           console.error(e);

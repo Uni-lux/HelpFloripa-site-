@@ -4631,6 +4631,10 @@ chat da equipe).
   guardada no celular (apagada ao sair da conta). Mesma chave de teste do Mensagens, agora "Telas do app (em teste)"; `PERFIL_NATIVO = false` desliga. Continuam na página: perfil de OUTRA pessoa, Editar perfil, listas e as Configurações do Mensagens. Testes: `t-perfil-nativo.mjs [360] [claro]`,
   `t-perfil-copia.mjs` e, no Android virtual, `PerfilNoAparelhoTest` (com os modelos de `360`). Não testado num celular.
   **Meu diário no perfil = só um ícone (livro) ao lado do ⋯ (pedido dele, 25/12/2026: "compactado"; NÃO voltar ao cartão com fotos)**: `salaoNoPerfil` em salao-base.js; no perfil dos outros só aparece se há momento ou destaque para ver.
+  **Meu diário e Conexões compactos, também no app (25/12/2026, pedido dele com 4 prints: "compactada e profissional, siga o exemplo das grandes plataformas"; sem regra, função nem app novo):** social.html com foto + números numa linha (nome e @ na barra de cima), +
+  e ⋯ no topo (⋯ = Configurações, Modelo da galeria, Arquivo do Flash, Compartilhar; menu com `abrirMenu`, que no app é o dele). Saíram, NÃO voltar: cartão azul do topo, "Conexões em destaque", "Em exposição" (virou **Fixar no topo** da galeria), barra dos limites, lembretes do duo, etiquetas em
+  cima das fotos e filtros de grupo vazio. Help · Rede de Help · Pets · Presentes = 4 atalhos redondos; gavetas Presentes e Seus pets em listas, sem botões grandes. No app só o SEU (`"social.html": "social"` em telas-nativas.js); o de outra pessoa fica na página. **Tela nova no app não pede APK** (o app aceita qualquer nome).
+  Testes `t-social-nativo.mjs [360] [claro]` (precisa de `dados-diario.mjs`) e `PerfilNoAparelhoTest#diario`. O Firebase de teste trava com 4 abas abertas: soltar as outras.
 - **ONDE PARAMOS (24/12/2026, leia primeiro; substitui as notas de fim de chat de 19, 20 e 22/12):** As 4 etapas das telas nativas estão prontas.
   Nada para publicar: `ligacao` e `conferirMensagem` publicadas por ele em 25/12.
   **1. Perguntar logo de cara:**

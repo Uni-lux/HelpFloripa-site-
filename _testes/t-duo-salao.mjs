@@ -63,19 +63,18 @@ ok((await p.locator("#ppCabecalho .pf-nome").textContent().catch(() => "")).incl
 // 2) Social e Salão
 await p.goto(BASE + "social.html"); await p.waitForSelector("#duo:not([hidden])", { timeout: 25000 }); await p.waitForTimeout(2000);
 const heroH = (await p.locator("#hero").boundingBox()).height;
-ok(heroH < 175, "topo do Social compacto (" + Math.round(heroH) + " px)");
-ok(await p.locator("#hsAcoes button").count() === 2, "Configurar e Compartilhar em ícones");
+ok(heroH < 100, "topo do Social compacto (" + Math.round(heroH) + " px)");
 ok(await p.locator("#duo.compacto .ak-linha").count() === 1, "Akai Ito numa linha");
-ok(await p.locator("#slNovo .sl-med").count() === 2 && /6\/24/.test(await p.locator("#slNovo").textContent()), "barra do dono: fotos 6/24 e exposição");
+ok(/Adicionar · 18/.test(await p.locator("#galNovo").textContent()), "o quadro de adicionar diz quantas cabem");
 ok(await p.locator("#galeria.mg-mosaico .g-tile.grande").count() === 1, "galeria no modelo Mosaico (padrão)");
 ok(await p.locator("#secVida, #vida").count() === 0 && await p.locator("#ordem").count() === 0, "sem a Linha da vida e sem o seletor de ordem");
 ok(await p.evaluate(() => getComputedStyle(document.getElementById("abasSocial")).position) === "static", "abas não ficam grudadas por cima das fotos");
 await p.screenshot({ path: "saida/salao-topo.png", fullPage: true });
-await p.locator("#galModelo").tap(); await p.waitForSelector("#mgEscolha button");
+await p.locator("#btnMais").tap(); await p.waitForTimeout(300); await p.locator("#galModelo").tap(); await p.waitForSelector("#mgEscolha button");
 ok(await p.locator("#mgEscolha button").count() === 5, "5 modelos de galeria");
 await p.screenshot({ path: "saida/salao-modelos.png" });
 for (const m of ["polaroid", "revista", "filme", "grade"]) {
-  if (!(await p.locator("#mgEscolha").count())) { await p.locator("#galModelo").tap(); await p.waitForSelector("#mgEscolha button"); }
+  if (!(await p.locator("#mgEscolha").count())) { await p.locator("#btnMais").tap(); await p.waitForTimeout(300); await p.locator("#galModelo").tap(); await p.waitForSelector("#mgEscolha button"); }
   await p.locator(`#mgEscolha button[data-modelo=${m}]`).tap(); await p.waitForTimeout(700);
   ok(await p.locator(`#galeria.mg-${m}`).count() === 1, "modelo " + m);
   await p.locator("#secGaleria").screenshot({ path: `saida/salao-${m}.png` });
@@ -85,8 +84,8 @@ const pref = (await db.doc(`pref_publicas/${ids.ana}`).get()).data() || {};
 ok(pref.salaoModelo === "grade", "modelo público (quem visita vê igual)");
 // limite: 24 fotos
 for (let i = 6; i < 24; i++) await db.doc(`momentos/ana_f${i}`).set({ uid: ids.ana, tipo: "foto", titulo: "", texto: "", data: "", local: "", categoria: "outro", foto: jpeg(cores[i % 6]), fixado: false, ver: "todos", com: [], criadoEm: Timestamp.now(), atualizadoEm: Timestamp.now() });
-await p.reload(); await p.waitForSelector("#slNovo:not([hidden])", { timeout: 25000 }); await p.waitForTimeout(1500);
-ok(/24\/24/.test(await p.locator("#slNovo").textContent()) && await p.locator("#galNovo").count() === 0, "galeria cheia: 24/24 e sem o \"Adicionar\"");
+await p.reload(); await p.waitForSelector("#galeria .g-tile", { timeout: 25000 }); await p.waitForTimeout(1500);
+ok(await p.locator("#stMom").textContent() === "24" && await p.locator("#galNovo").count() === 0, "galeria cheia: 24/24 e sem o \"Adicionar\"");
 await p.locator("#btnAdd").tap(); await p.waitForSelector("#crFoto");
 ok(/cheia/.test(await p.locator("#crFoto").textContent()), "\"+\" avisa que a galeria está cheia");
 await p.locator("#crFoto").tap(); await p.waitForTimeout(500);
@@ -104,7 +103,7 @@ ok(linhas >= 3 && alt < 80, `conexões em lista compacta (${linhas} linhas, ${Ma
 const primeiro = await p.locator("#rede .pessoa").first().locator(".pe-visto").textContent();
 ok(primeiro === "online", "quem está online vem primeiro (" + primeiro + ")");
 ok(await p.locator("#rede .pe-visto", { hasText: /visto há/ }).count() >= 1, "os outros com \"visto há\"");
-ok(await p.locator("#cuidado #cdSos").count() === 1 && await p.locator("#cuidado .cd2").count() === 2 && (await p.locator("#cuidado .cd2").first().boundingBox()).height < 90, "Cuidado e proteção: cartão Help + Pets e Presentes");
+ok(await p.locator("#secCuidado .cd-i").count() === 4 && (await p.locator("#secCuidado").boundingBox()).height < 90, "Help, rede, pets e presentes em 4 atalhos");
 await p.screenshot({ path: "saida/social-conexoes.png", fullPage: true });
 ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "Social sem rolagem para o lado");
 
