@@ -134,11 +134,16 @@ public class MensagensNoAparelhoTest {
         esperar(() -> achar(l, "Chamadas, 2 perdidas novas") != null, "o número no telefone da aba");
         foto("msg-4-claro");
         toque("Chamadas", 60);
-        esperar(() -> tem("Recentes") && tem("Fabiana Costa") && tem("mais 1") && tem("12 min"), "registro de chamadas");
+        esperar(() -> tem("Recentes") && tem("Fabiana Costa") && tem(" chamadas · ") && tem("12 min"), "registro de chamadas");
         foto("msg-5-chamadas");
         toque("Chamada de vídeo para Eduardo", 60);
         assertEquals("ligar Eduardo Lima true", pediu.get(pediu.size() - 1));
-        toque("Eduardo Lima", 60); foto("msg-6-historico");
+        toque("Eduardo Lima", 60);
+        // O histórico é uma janela por cima: confere o que está mesmo na tela.
+        esperar(() -> { android.view.accessibility.AccessibilityNodeInfo r = ins.getUiAutomation().getRootInActiveWindow(); return r != null && !r.findAccessibilityNodeInfosByText("Tirar do registro").isEmpty(); }, "abre o histórico com a pessoa");
+        foto("msg-6-historico");
+        MsgDados.Conv[] nl = {null}; ins.runOnMainSync(() -> { for (MsgDados.Conv x : d.conversas) if (x.naoLida()) nl[0] = x; d.lendo(nl[0].id, null); assertTrue("abriu: sai do número na hora", d.lendoAgora(nl[0])); }); String idl = nl[0].id;
+        esperar(() -> { boolean[] r = {false}; ins.runOnMainSync(() -> { for (MsgDados.Conv x : d.conversas) if (x.id.equals(idl)) r[0] = !x.naoLida(); }); return r[0]; }, "e o app grava a leitura mesmo sem a página");
         ins.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK); Thread.sleep(800);
         toque("Pessoal", 60); toque("Chamadas", 60);
         esperar(() -> tem("Recentes"), "volta às chamadas"); ins.runOnMainSync(() -> assertEquals(0, d.perdidasNovas()));

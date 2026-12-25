@@ -2,6 +2,7 @@
 // no canto e voltar do celular fechando só a foto. Uso: node seed.mjs | tail -1 > saida/seed-ids.json && node t-chat-ouvido.mjs
 process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8085";
 import { initializeApp } from "firebase-admin/app"; import { getFirestore, FieldValue, Timestamp } from "firebase-admin/firestore";
+// Precisa de saida/print-alto.jpg (qualquer foto em pé).
 import { readFileSync } from "node:fs";
 import { navegador, entrar, USUARIOS as U } from "./nav.mjs";
 const ok = (c, t) => { console.log(c ? "  ✔" : "  ✘", t); if (!c) process.exitCode = 1; };
@@ -27,11 +28,14 @@ await A.ctx.addInitScript(() => { try { localStorage.setItem("hf-chat-config", J
 const p = await entrar(A.ctx, "ana", `mensagens.html?conversa=${CONV}`);
 const erros = []; p.on("pageerror", (e) => erros.push(e.message));
 await p.waitForSelector("body.chat-aberto"); await p.waitForTimeout(3000);
-const chk = () => p.locator(`.linha-msg[data-id="${tA.id}"] .meta .check`).getAttribute("aria-label");
-ok(await chk() === "Enviada", "texto ainda não entregue: um tracinho (" + await chk() + ")");
+const chk = () => p.locator(`.linha-msg[data-id="${tA.id}"] .msg-visto`).textContent();
+ok(await chk() === "Enviada", "ainda não vista: Enviada (" + await chk() + ")");
 await db.doc(`conversas/${CONV}`).set({ entregueEm: { [U.bruno]: FieldValue.serverTimestamp() } }, { merge: true });
-await p.waitForTimeout(1500);
-ok(await chk() === "Entregue", "chegou no aparelho dela: ✓✓ cinza (" + await chk() + ")");
+await p.waitForTimeout(1200);
+ok(await chk() === "Enviada" && await p.locator(".bolha .check").count() === 0, "chegou no aparelho dela: não muda nada (sem “entregue” e sem ✓)");
+await db.doc(`conversas/${CONV}`).set({ lidoEm: { [U.bruno]: FieldValue.serverTimestamp() } }, { merge: true });
+await p.waitForTimeout(1200);
+ok(await chk() === "Visto agora", "viu: Visto agora (" + await chk() + ")");
 const novo = p.locator(`.linha-msg[data-id="${aB.id}"] .bolha`);
 ok(await novo.evaluate((b) => b.classList.contains("audio-novo")), "áudio recebido e não ouvido: microfone azul");
 // alinhamento: play na altura da onda e a bolinha sem encostar no play

@@ -206,6 +206,9 @@ public class MainActivity extends BridgeActivity {
         }
         if (url == null || url.isEmpty() || !url.matches("^[a-z0-9-]+\\.html(\\?[A-Za-z0-9_=&%.-]*)?$")) return;
         i.removeExtra(EXTRA_URL);
+        // Só abrir uma conversa, com o Mensagens já pronto: vai direto nela, sem recarregar a página (era o que mostrava a lista antes e
+        // derrubaria um envio no meio).
+        if (carregou && url.matches("^mensagens\\.html\\?conversa=[A-Za-z0-9_-]{3,300}$") && MensagensPlugin.abrirDireto(url.substring(url.indexOf('=') + 1))) return;
         // "Ligar de volta": a hora do toque vai junto. A página só liga se for agora mesmo (mensagens-app.js); antes, com a internet
         // lenta, ela carregava depois e ligava sozinha.
         if (url.contains("&ligar=")) url += "&em=" + System.currentTimeMillis();
@@ -325,7 +328,7 @@ public class MainActivity extends BridgeActivity {
             @Override
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap icone) {
                 super.onPageStarted(view, url, icone);
-                MensagensPlugin.paginaNova();
+                MensagensPlugin.paginaNova(); EnvioServico.paginaNova(MainActivity.this);
             }
 
             @Override
@@ -431,8 +434,7 @@ public class MainActivity extends BridgeActivity {
         @JavascriptInterface
         public void telaSegura(final boolean ligar) {
             runOnUiThread(() -> {
-                if (ligar) getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-                else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+                TelaSeguraPlugin.pedir(MainActivity.this, "pagina", ligar);
             });
         }
 

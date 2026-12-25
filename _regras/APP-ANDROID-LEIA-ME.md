@@ -175,3 +175,6 @@ app de verdade (e um dia dar para **Exigir** o App Check), o app manda a prova d
 O motor das ligações nativas já sabe usar o TURN (o mesmo do site, função `credenciaisTurn`). Ele liga junto com o do
 site: quando os segredos `CF_TURN_KEY_ID`/`CF_TURN_TOKEN` estiverem no lugar e a função publicada (`TURN-LEIA-ME.md`),
 o Claude muda `TURN_LIGADO = true` no `servidor.js` e o app passa a usar também (guarda a credencial por ~4 h).
+- **PLAY STORE – serviço "sincronização de dados" (24/12/2026):** a notificação "Enviando 3 fotos para Ana · 45%" usa o tipo `dataSync`. No
+  Play Console → Conteúdo do app → **Serviços em primeiro plano**, marque "Sincronização de dados → Transferência de arquivos (envio)" e explique:
+  "Envia as fotos, vídeos e arquivos que a pessoa mandou na conversa, com o andamento à vista e o app em segundo plano".

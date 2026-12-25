@@ -15,12 +15,19 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 @CapacitorPlugin(name = "TelaSegura")
 public class TelaSeguraPlugin extends Plugin {
 
+    // Quem está pedindo o bloqueio agora: a página (conteúdo protegido à vista) e a conversa desenhada pelo app. Só sai com os dois fora.
+    private static final java.util.Set<String> PEDIDOS = new java.util.HashSet<>();
+    static void pedir(android.app.Activity a, String quem, boolean sim) {
+        if (a == null) return;
+        if (sim) PEDIDOS.add(quem); else PEDIDOS.remove(quem);
+        if (!PEDIDOS.isEmpty()) a.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE); else a.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+    }
+
     @PluginMethod
     public void ligar(PluginCall call) {
         final boolean ligar = Boolean.TRUE.equals(call.getBoolean("ligar", false));
         getActivity().runOnUiThread(() -> {
-            if (ligar) getActivity().getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-            else getActivity().getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+            pedir(getActivity(), "pagina", ligar);
             call.resolve();
         });
     }

@@ -78,6 +78,7 @@ public class EmLigacaoActivity extends Activity implements LigacaoNativa.Ouvinte
         setVolumeControlStream(android.media.AudioManager.STREAM_VOICE_CALL); // os botões de volume mexem na ligação
         montar();
         l.ouvir(this);
+        raiz.post(() -> raiz.postOnAnimation(() -> h.post(() -> { if (l != null) l.telaApareceu(); })));
         h.post(relogio);
         final String url = l.foto, quem = l.nome;
         Bitmap g = Notificador.fotoGuardada(url);
@@ -224,6 +225,8 @@ public class EmLigacaoActivity extends Activity implements LigacaoNativa.Ouvinte
     private void avisar(String t) { try { android.widget.Toast.makeText(this, t, android.widget.Toast.LENGTH_SHORT).show(); } catch (Exception ignored) {} }
 
     private void abrirConversa(String mais) {
+        // Com o app já aberto: direto na conversa, sem recarregar o Mensagens antes.
+        if (mais.isEmpty() && MainActivity.aberta() != null && MensagensPlugin.abrirDireto(l.conv)) { startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP)); return; }
         startActivity(MainActivity.abrirPagina(this, "mensagens.html?conversa=" + l.conv + mais).setAction("hf.MSG." + l.id + mais)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP));
     }

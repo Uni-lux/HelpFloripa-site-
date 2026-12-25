@@ -1,7 +1,6 @@
 package br.com.helpfloripa.app;
 
 import android.app.Activity;
-import android.graphics.Bitmap;
 import android.text.InputFilter;
 import android.text.InputType;
 import android.util.TypedValue;
@@ -12,14 +11,10 @@ import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import androidx.recyclerview.widget.GridLayoutManager;
-import androidx.recyclerview.widget.RecyclerView;
-import java.util.ArrayList;
-import java.util.List;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/** Menus, perguntas e figurinhas da conversa, na gaveta do app; o conteúdo vem da página (conversa-nativa.js). */
+/** Menus e perguntas da conversa, na gaveta do app; o conteúdo vem da página (conversa-nativa.js). */
 final class MsgMenu {
     interface Resp { void ok(Object v); }
     private MsgMenu() {}
@@ -64,26 +59,5 @@ final class MsgMenu {
         EditText ed = e;
         g.botoes(o.optString("n"), o.optString("b", "OK"), o.optInt("p") == 1, () -> { if (ed == null) um.ok(true); else { String t = ed.getText().toString().trim(); um.ok(t.isEmpty() && o.optInt("vazio") == 0 ? null : t); } });
         g.d.setOnDismissListener(x -> um.ok(ed == null ? false : null)); g.abrir(); if (ed != null) ed.requestFocus(); return g;
-    }
-
-    /** Figurinhas: as do pacote por endereço; as da pessoa chegam uma a uma da página. */
-    static final class Figurinhas {
-        final MsgGaveta g; private final MsgVisual v; private final List<Object> itens = new ArrayList<>(); private final List<String> urls = new ArrayList<>(); private final RecyclerView grade; private final Resp mandar, menu;
-        Figurinhas(Activity a, MsgVisual v, JSONArray secs, Resp mandar, Resp menu, Runnable criar) {
-            this.v = v; this.mandar = mandar; this.menu = menu; g = new MsgGaveta(a, v, "Figurinhas"); g.linha("adicionar", "Criar figurinha", "De uma foto ou importada do WhatsApp", null, 0, false, criar);
-            for (int i = 0; i < secs.length(); i++) { JSONObject s = secs.optJSONObject(i); itens.add(s.optString("t")); JSONArray l = s.optJSONArray("l"); for (int j = 0; l != null && j < l.length(); j++) { itens.add(urls.size()); urls.add(l.optJSONObject(j).optString("u")); } }
-            grade = new RecyclerView(a); GridLayoutManager m = new GridLayoutManager(a, 4); m.setSpanSizeLookup(new GridLayoutManager.SpanSizeLookup() { @Override public int getSpanSize(int p) { return itens.get(p) instanceof String ? 4 : 1; } }); grade.setLayoutManager(m); grade.setPadding(v.px(10), 0, v.px(10), v.px(10)); grade.setClipToPadding(false); grade.setItemAnimator(null); grade.setOverScrollMode(View.OVER_SCROLL_NEVER);
-            grade.setAdapter(new RecyclerView.Adapter<RecyclerView.ViewHolder>() {
-                @Override public int getItemCount() { return itens.size(); } @Override public int getItemViewType(int p) { return itens.get(p) instanceof String ? 0 : 1; }
-                @Override public RecyclerView.ViewHolder onCreateViewHolder(android.view.ViewGroup x, int t) { View w; if (t == 0) { TextView q = v.txt(12.5f, v.sub, true); q.setPadding(v.px(10), v.px(12), 0, v.px(6)); w = q; w.setLayoutParams(new RecyclerView.LayoutParams(-1, -2)); } else { ImageView i = new ImageView(v.c); int q = v.px(7); i.setPadding(q, q, q, q); i.setBackground(v.tocavel(null, 14)); w = i; w.setLayoutParams(new RecyclerView.LayoutParams(-1, v.px(84))); } return new RecyclerView.ViewHolder(w) {}; }
-                @Override public void onBindViewHolder(RecyclerView.ViewHolder h, int p) {
-                    if (itens.get(p) instanceof String) { ((TextView) h.itemView).setText((String) itens.get(p)); return; } int n = (Integer) itens.get(p); ImageView i = (ImageView) h.itemView; i.setImageDrawable(null); i.setTag(n); i.setContentDescription("Figurinha"); String u = urls.get(n);
-                    if (!u.isEmpty()) { MsgMidia.Pronto q = b -> { if (b != null && Integer.valueOf(n).equals(i.getTag())) i.setImageBitmap(b); }; Bitmap b = MsgMidia.imagem(v.c, u, v.px(110), q); if (b != null) q.ok(b); }
-                    i.setOnClickListener(x -> { g.fechar(); mandar.ok(n); }); i.setOnLongClickListener(x -> { g.fechar(); menu.ok(n); return true; });
-                }
-            });
-            g.comLista(grade); g.abrir();
-        }
-        void chegou(int n, String d) { if (n < 0 || n >= urls.size()) return; urls.set(n, d); for (int i = 0; i < itens.size(); i++) if (Integer.valueOf(n).equals(itens.get(i))) { grade.getAdapter().notifyItemChanged(i); return; } }
     }
 }

@@ -40,6 +40,7 @@ public class ConversaNoAparelhoTest {
         modelo = new JSONObject(new String(Files.readAllBytes(new File(c.getFilesDir(), claro ? "conversa-modelo-claro.json" : "conversa-modelo.json").toPath()), StandardCharsets.UTF_8));
         ins.runOnMainSync(() -> {
             v = new MsgConversa(t, new MsgVisual(t, !claro), new MsgConversa.Saida() {
+                @Override public boolean ligar(String q, boolean video) { return false; } @Override public void seguro(boolean sim) {}
                 @Override public void pagina(JSONObject o) { pediu.add(o); if ("arquivo".equals(o.optString("acao"))) try { v.receber(new JSONObject().put("arq", o.optString("m")).put("d", modelo.getJSONObject("arquivos").getString(o.optString("m")))); } catch (Exception ignored) {} }
                 @Override public void voltar() { pediu.add(new JSONObject()); } @Override public void aviso(String x) {} @Override public void abrir(String u) { try { pediu.add(new JSONObject().put("acao", "abrir").put("u", u)); } catch (Exception ignored) {} } @Override public void baixar(String u) {}
             });
@@ -71,7 +72,7 @@ public class ConversaNoAparelhoTest {
         // digitar e enviar
         ins.runOnMainSync(() -> v.campo.setText("Mensagem do app")); esperar(() -> pediu("texto", "t", "Mensagem do app"), "o texto vai para a página");
         toque("Enviar", 60); assertTrue("enviou", pediu("enviar", "t", "Mensagem do app")); assertTrue("já aparece na conversa", tem("Mensagem do app") && v.campo.length() == 0);
-        ins.runOnMainSync(() -> { try { v.receber(new JSONObject("{\"id\":\"" + modelo.optString("conv") + "\",\"ordem\":" + ordemMais("z1") + ",\"itens\":[{\"id\":\"z1\",\"eu\":1,\"p\":1,\"dia\":\"Hoje\",\"h\":\"10:00\",\"st\":\"check\",\"k\":\"texto\",\"t\":\"Mensagem do app\"}]}")); } catch (Exception e) { throw new RuntimeException(e); } });
+        ins.runOnMainSync(() -> { try { v.receber(new JSONObject("{\"id\":\"" + modelo.optString("conv") + "\",\"ordem\":" + ordemMais("z1") + ",\"itens\":[{\"id\":\"z1\",\"eu\":1,\"p\":1,\"dia\":\"Hoje\",\"h\":\"10:00\",\"k\":\"texto\",\"t\":\"Mensagem do app\"}]}")); } catch (Exception e) { throw new RuntimeException(e); } });
         Thread.sleep(600); String x = textos(); assertEquals("uma vez só", x.indexOf("Mensagem do app"), x.lastIndexOf("Mensagem do app"));
         // rolar para cima: cartões, foto, áudio
         float w = v.getWidth(), h = v.getHeight(); arrastar(w * .7f, h * .3f, 0, h * .45f, true); foto("conv-2-cartoes"); arrastar(w * .7f, h * .3f, 0, h * .45f, true); Thread.sleep(600); foto("conv-3-pix");
@@ -98,5 +99,31 @@ public class ConversaNoAparelhoTest {
         ins.runOnMainSync(() -> { try { g[0] = new MsgGaveta(t, vv, ""); MsgMenu.encher(g[0], vv, new JSONObject("{\"re\":[{\"e\":\"❤️\",\"eu\":1},{\"e\":\"👍\"},{\"e\":\"😂\"},{\"e\":\"😮\"}],\"s\":[{\"t\":\"\",\"l\":[{\"r\":\"Responder\",\"i\":\"responder\",\"n\":0},{\"r\":\"Editar\",\"i\":\"lapis\",\"n\":1},{\"r\":\"Apagar\",\"i\":\"lixo\",\"p\":1,\"n\":2}]}]}"), x -> n[0] = (Integer) x); g[0].abrir(); } catch (Exception e) { throw new RuntimeException(e); } }); Thread.sleep(5000); foto("conv-11-menu");
         ins.runOnMainSync(() -> g[0].fechar());
     }
+    @Test public void albumEmojisEVisto() throws Exception {
+        montar(false); toqueSe("Ir para a última"); assertTrue("Visto embaixo da última", tem("Visto há"));
+        // saindo: andamento por cima; acabou: some
+        String mini = modelo.getJSONObject("arquivos").getString("m05"); JSONArray g = new JSONArray(); for (int i = 0; i < 5; i++) g.put(new JSONObject().put("id", "z" + i).put("k", i == 1 ? "video" : "foto").put("u", "").put("h", "10:00").put("mi", mini).put("ev", i == 0 ? 0 : 1));
+        JSONObject al = new JSONObject().put("id", "z0").put("eu", 1).put("p", 1).put("dia", "Hoje").put("h", "10:00").put("k", "album").put("g", g).put("vi", new JSONArray().put("Enviando… faltam 4").put(0).put(""));
+        por(al, "z0"); ins.runOnMainSync(() -> { try { v.receber(new JSONObject("{\"prog\":\"z1\",\"p\":60}")); } catch (Exception ignored) {} }); foto("novo-1-saindo");
+        toque("Cancelar envio", 60); assertTrue("cancelar é daquela", pediu("envio", "m", "z3"));
+        for (int i = 0; i < 5; i++) g.getJSONObject(i).put("ev", 0); por(new JSONObject(al.toString()).put("vi", new JSONArray().put("Visto há 5 min").put(1).put("")), null); foto("novo-2-album"); assertTrue("+2", tem("+2"));
+        float[] p = onde("Foto 3 de 5"); long t0 = SystemClock.uptimeMillis(); ev(t0, MotionEvent.ACTION_DOWN, p[0], p[1]); Thread.sleep(900); ev(t0, MotionEvent.ACTION_UP, p[0], p[1]); Thread.sleep(400); assertTrue("segurar a 3ª é o menu dela", pediu("segurar", "m", "z2"));
+        toque("Visto há 5", 60); assertTrue("tocar no Visto abre os dados", pediu("visto", "m", "z0"));
+        // emojis no lugar do teclado
+        toque("Emojis e figurinhas", 60); esperar(() -> pediu("emojis", null, null), "pede a lista");
+        ins.runOnMainSync(() -> { try { StringBuilder b = new StringBuilder(); for (String e : "😀 😃 😄 😁 😆 🥹 😅 😂 🤣 🥲 😊 😇 🙂 🙃 😉 😌 😍 🥰 😘 😗 😋 😛 😝 😜 🤪 🤨 🧐 🤓 😎 🥸 🤩 🥳 😏 😒 😞 😔 😟 😕 🙁 😣".split(" ")) b.append(e).append(' '); v.receberEmojis(new JSONObject().put("emo", new JSONArray().put("😂").put("❤️").put("👍")).put("cats", new JSONArray().put(new JSONArray().put("Smileys e pessoas").put("😀").put(b.toString())).put(new JSONArray().put("Animais e natureza").put("🐶").put("🐶 🐱 🐭 🐹 🐰 🦊 🐻 🐼")))); } catch (Exception e) { throw new RuntimeException(e); } });
+        Thread.sleep(800); foto("novo-3-emojis"); toque("😃", 60); assertEquals("entra no campo", "😃", v.campo.getText().toString()); toque("Apagar", 60); assertEquals("apaga inteiro", 0, v.campo.length());
+        boolean[] r = {false}; ins.runOnMainSync(() -> r[0] = v.voltar()); assertTrue("voltar fecha só o painel", r[0] && !v.painel.aberto());
+    }
+    @Test public void envioNaNotificacao() throws Exception {
+        android.app.NotificationManager nm = c.getSystemService(android.app.NotificationManager.class); java.util.function.Supplier<String> ns = () -> { StringBuilder b = new StringBuilder(); for (android.service.notification.StatusBarNotification n : nm.getActiveNotifications()) if ("hf_envio".equals(n.getNotification().getChannelId())) b.append(n.getNotification().extras.getString("android.title")).append(' ').append(n.getNotification().extras.getString("android.text")).append(" | "); return b.toString(); };
+        java.util.function.BiConsumer<String, Integer> m = (e, p) -> ins.runOnMainSync(() -> EnvioServico.mudou(c, "t1", e, "erro".equals(e) ? "Não foi enviado para Ana" : "Enviando 3 fotos para Ana", "2 de 3", "", p));
+        m.accept("andando", 0); m.accept("andando", 45); esperar(() -> ns.get().contains("Enviando 3 fotos para Ana 2 de 3 · 45%"), "notificação com o andamento: " + ns.get()); ins.getUiAutomation().executeShellCommand("cmd statusbar expand-notifications").close(); Thread.sleep(2500); foto("novo-4-notificacao"); ins.getUiAutomation().executeShellCommand("cmd statusbar collapse").close();
+        m.accept("ok", 100); esperar(() -> ns.get().isEmpty(), "terminou: some");
+        for (int i = 0; i < 12; i++) { m.accept("andando", i); m.accept("ok", 100); } Thread.sleep(3000); assertEquals("começar e acabar no mesmo instante não derruba o app nem deixa notificação", "", ns.get());
+        m.accept("andando", 5); m.accept("erro", 0); esperar(() -> ns.get().startsWith("Não foi enviado para Ana"), "não foi: fica o aviso"); nm.cancelAll();
+    }
+    private void toqueSe(String s) throws Exception { if (achar(v, s) != null) toque(s, 60); }
+    private void por(JSONObject m, String novo) throws Exception { JSONObject o = new JSONObject().put("id", modelo.optString("conv")).put("itens", new JSONArray().put(m)); if (novo != null) o.put("ordem", new JSONArray(ordemMais(novo))); ins.runOnMainSync(() -> v.receber(o)); Thread.sleep(700); }
     private void grav(String j) throws Exception { ins.runOnMainSync(() -> { try { v.receber(new JSONObject().put("grav", new JSONObject(j))); } catch (Exception e) { throw new RuntimeException(e); } }); Thread.sleep(200); }
 }

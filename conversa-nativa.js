@@ -120,34 +120,61 @@ export function ligarConversaNativa(c) {
     for (const x of bolha.querySelector(".texto")?.childNodes || []) { if (x.classList?.contains("meta")) break; const t = x.textContent; if (x.localName === "a") r.push([n, t.length, x.href]); n += t.length; }
     return r;
   }
+  const TIPO_MIDIA = { imagem: "foto", video: "video" };
+  // Foto ou vídeo que está subindo (ou acabou de subir) só existe na página: o app recebe uma cópia pequena até ter o endereço.
+  function meu(m) {
+    const x = c.local(m.id); if (!x) return {};
+    if (x.mini === undefined && (m.tipoArquivo === "imagem" || m.tipoArquivo === "video")) { x.mini = ""; copiaPequena(x.url, m.tipoArquivo === "video").then((r) => { x.mini = r.d; x.ar = r.ar; mudou(0); }).catch(() => {}); }
+    return { mini: x.mini || "", ar: x.ar || 0 };
+  }
+  async function copiaPequena(u, video) {
+    const e = document.createElement(video ? "video" : "img");
+    await new Promise((ok, nao) => { e[video ? "onseeked" : "onload"] = ok; e.onerror = nao; if (video) { e.muted = true; e.preload = "auto"; e.onloadeddata = () => { e.currentTime = Math.min(.1, (e.duration || 1) / 2); }; } e.src = u; setTimeout(nao, 9000); });
+    const w = e.videoWidth || e.naturalWidth, h = e.videoHeight || e.naturalHeight, k = Math.min(1, 520 / Math.max(w, h)), cv = document.createElement("canvas"); cv.width = Math.max(1, Math.round(w * k)); cv.height = Math.max(1, Math.round(h * k));
+    cv.getContext("2d").drawImage(e, 0, 0, cv.width, cv.height); if (video) e.removeAttribute("src");
+    return { d: cv.toDataURL("image/jpeg", .72), ar: Math.round(w / h * 1000) / 1000 };
+  }
+  /** Uma foto ou vídeo do álbum. */
+  const peca = (m, minha) => { const l = meu(m), u = c.urlSegura(m.arquivoUrl), x = { id: m.id, k: TIPO_MIDIA[m.tipoArquivo], u: u ? (u.startsWith("data:") ? "#" : u) : "", h: c.hora(m) }; if (l.mini) x.mi = l.mini; if (m._envio) { x.ev = m._envio.erro ? 2 : 1; } if (!minha && c.protege()) x.pr = c.marca(); return x; };
   function item(m, el, dia, novoDia) {
-    const bolha = el.querySelector(".bolha"), minha = m.remetenteId === c.eu().uid, st = minha ? c.statusCheck(m) : null;
-    const o = { id: m.id, eu: minha ? 1 : 0, p: el.classList.contains("primeira") ? 1 : 0, dia, h: c.hora(m) };
+    const bolha = el.querySelector(".bolha"), minha = m.remetenteId === c.eu().uid, gr = c.grupo(m.id);
+    const o = { id: m.id, eu: minha ? 1 : 0, p: el.classList.contains("primeira") ? 1 : 0, dia, h: c.hora(gr ? gr.at(-1) : m) };
     if (novoDia) o.nd = 1;
-    if (st && m.cartao?.tipo !== "chamada") { o.st = st.icone; if (st.lida) o.li = 1; o.rot = st.rotulo; }
+    const vi = marcas.get(m.id); if (vi) o.vi = [vi.t, { visto: 1, erro: 2 }[vi.tom] || 0, vi.id || ""];
     if (m.pendente) o.pe = 1;
-    const re = c.reacoesDe(m); if (re.length) o.re = { e: [...new Set(re.map((x) => x[1]))].slice(0, 3), n: re.length, eu: re.some((x) => x[0] === c.eu().uid) ? 1 : 0 };
-    const tipo = m.apagada ? "" : m.tipoArquivo || "", fig = !m.apagada && c.ehFigurinha(m), url = bolha.classList.contains("cartao-msg") ? "" : c.urlSegura(m.arquivoUrl);
+    if (m._envio) o.ev = m._envio.erro ? 2 : 1;
+    const re = (gr || [m]).flatMap((x) => c.reacoesDe(x)); if (re.length) o.re = { e: [...new Set(re.map((x) => x[1]))].slice(0, 3), n: re.length, eu: re.some((x) => x[0] === c.eu().uid) ? 1 : 0 };
+    const local = c.local(m.id);
+    if (gr && gr[0].tipoArquivo !== "arquivo") { o.k = "album"; o.g = gr.map((x) => peca(x, minha)); texto(o, m, bolha); return o; }
+    const tipo = m.apagada ? "" : m.tipoArquivo || "", fig = !m.apagada && c.ehFigurinha(m), url = bolha.classList.contains("cartao-msg") ? "" : c.urlSegura(m.arquivoUrl) || (local ? "#" : "");
     const midia = fig ? "fig" : { imagem: "foto", video: "video", audio: "audio" }[tipo];
     if (m.apagada || bolha.classList.contains("cartao-msg") || bolha.classList.contains("status-msg") || (!midia && tipo) || (midia && !url)) {
       let q = cartoes.get(m.id);
       if (!q || sujas.has(m.id)) { const r = retratar(bolha); if (r) { q = r; cartoes.set(m.id, q); } }
-      if (q) { o.k = "cartao"; o.c = { w: q.w, h: q.h, l: q.l }; return o; }
+      if (q) {
+        o.k = "cartao"; o.c = { w: q.w, h: q.h, l: q.l };
+        if (gr) { const R = bolha.getBoundingClientRect(); o.mi = [...bolha.querySelectorAll("[data-mid]")].map((x) => { const r = x.getBoundingClientRect(); return [Math.round(r.top - R.top), Math.round(r.bottom - R.top), x.dataset.mid]; }); } // segurar: qual arquivo
+        return o;
+      }
     }
     o.k = midia && url ? midia : "texto";
-    if (o.k !== "texto") o.u = url.startsWith("data:") ? "#" : url;
-    if (o.k === "foto") { const i = bolha.querySelector("img.foto"); if (i?.naturalWidth) o.ar = Math.round(i.naturalWidth / i.naturalHeight * 1000) / 1000; }
+    if (o.k !== "texto") o.u = url.startsWith("data:") || local && o.k === "audio" ? "#" : url;
+    if (local && (o.k === "foto" || o.k === "video")) { const l = meu(m); if (l.mini) o.mi = l.mini; if (l.ar) o.ar = l.ar; if (o.u === "#") o.u = ""; }
+    if (o.k === "foto") { const i = bolha.querySelector("img.foto"); if (i?.naturalWidth && !o.ar) o.ar = Math.round(i.naturalWidth / i.naturalHeight * 1000) / 1000; }
     if ((o.k === "foto" || o.k === "video") && !minha && c.protege()) o.pr = c.marca();
     if (o.k === "audio") {
       o.on = [...bolha.querySelectorAll(".hf-audio-onda i")].map((i) => String.fromCharCode(48 + Math.max(0, Math.min(40, Math.round(((parseFloat(i.style.height) || 40) - 18) / 82 * 40))))).join("");
       o.du = bolha.querySelector(".hf-audio-tempo")?.textContent || ""; if (bolha.classList.contains("audio-ouvido")) o.ou = 1; if (bolha.classList.contains("audio-novo")) o.no = 1;
     }
+    texto(o, m, bolha); return o;
+  }
+  function texto(o, m, bolha) {
     const t = c.limparTexto(m.texto || "");
     if (t) { o.t = t; const n = o.k === "texto" && !m.resposta ? c.soEmojis(t) : 0; if (n) o.em = n; const l = links(bolha); if (l.length) o.lk = l; }
     if (m.editadaEm) o.ed = 1;
     const cit = bolha.querySelector(":scope > .citacao"); if (cit) o.r = { id: m.resposta?.id || "", q: cit.querySelector("strong").textContent, t: cit.querySelector("span").textContent.slice(0, 200) };
-    return o;
   }
+  let marcas = new Map(), progFoi = {};
   function rodape() {
     const r = {};
     if (vis("barraBloqueio")) r.bloq = { t: tx("barraBloqueioTxt"), b: vis("barraBloqueioBtn") ? 1 : 0 };
@@ -176,8 +203,9 @@ export function ligarConversaNativa(c) {
     if (conv !== a.id) { conv = a.id; zerar(); doApp = ""; }
     const L = $("msgs").clientWidth; if (L !== larg) { larg = L; cartoes.clear(); enviados.clear(); }
     const linhas = new Map([...$("msgs").querySelectorAll(":scope > .linha-msg")].map((e) => [e.dataset.id, e]));
-    const o = { id: conv }, itens = [], ids = []; let dAnt = "";
+    const o = { id: conv }, itens = [], ids = []; let dAnt = ""; marcas = c.marcas();
     for (const m of c.mensagens()) {
+      if (c.noGrupo(m.id)) continue; // está no álbum da primeira
       const el = linhas.get(m.id); if (!el) continue;
       const dia = c.dia(m); let x;
       try { x = item(m, el, dia, dia !== dAnt); } catch (e) { console.warn("[Conversa do app]", m.id, e); x = { id: m.id, eu: 0, p: 1, dia, h: "", k: "texto", t: "Não foi possível mostrar esta mensagem." }; }
@@ -191,7 +219,7 @@ export function ligarConversaNativa(c) {
     const status = $("msgs").querySelector(".msgs-status");
     const t = {
       nome: tx("topNome"), foto: a.foto || "", selo: $("topSelo").hasAttribute("hidden") ? 0 : 1, st: tx("topStatus"), sc: $("topStatus").className, tp: as && !as.hidden ? as.textContent.trim() : "", tc: as ? rgb(getComputedStyle(as).color) : 0,
-      liga: vis("btnLigar") ? 1 : 0, minha: p.fotoPerfil || "", meu: p.nome || "",
+      liga: vis("btnLigar") ? 1 : 0, minha: p.fotoPerfil || "", meu: p.nome || "", prot: c.protege() ? 1 : 0,
       at: vis("faixaAtend") ? { t: fa.textContent.replace(/\s+/g, " ").trim(), c: rgb(getComputedStyle(fa.querySelector(".ponto") || fa).backgroundColor) } : 0,
       fix: vis("faixaFixada") ? tx("fixadaTexto") : "", mais: c.temMais() ? 1 : 0, aviso: ids.length ? "" : status?.textContent || "",
       cripto: $("msgs").querySelector(".aviso-cripto")?.textContent || "", fonte: parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--msg-size")) || 15,
@@ -234,7 +262,7 @@ export function ligarConversaNativa(c) {
   }
 
   // ---------- figurinhas (as suas ficam neste aparelho, na página) ----------
-  let figs = [];
+  let figs = [], emojiFoi = false;
   async function figurinhas() {
     try {
       const f = await c.figurinhas(), secs = []; figs = [];
@@ -244,16 +272,6 @@ export function ligarConversaNativa(c) {
       agora.forEach((it, i) => { if (it.url.startsWith("data:")) manda({ figU: i, d: it.url }); });
     } catch (e) { console.warn(e); aviso("Não deu para abrir as figurinhas agora."); }
   }
-  // ---------- barrinha de envio (envio-fundo.js): foto, vídeo e áudio subindo ----------
-  let envAnt = "0", envEl = null;
-  function envio() {
-    if (!canal()) return;
-    const l = [...document.querySelectorAll(".hf-envio")], e = l.find((x) => x.classList.contains("erro")) || l.at(-1); envEl = e || null;
-    const o = e ? { t: e.querySelector("strong").textContent, s: e.querySelector("small").textContent, p: Math.round(parseFloat(e.querySelector(".ev-barra i").style.width) || 0), k: e.classList.contains("erro") ? 2 : e.classList.contains("ok") ? 1 : 0, n: l.length } : 0;
-    const s = JSON.stringify(o); if (s !== envAnt) { envAnt = s; manda({ envio: o }); }
-  }
-  const olhoEnvio = new MutationObserver(envio); let caixaEnvio = null;
-  new MutationObserver(() => { const k = document.querySelector(".hf-envios"); if (k && k !== caixaEnvio) { caixaEnvio = k; olhoEnvio.disconnect(); olhoEnvio.observe(k, { subtree: true, childList: true, attributes: true, characterData: true }); envio(); } }).observe(document.body, { childList: true });
   // Copiar (Pix, endereço...) por um botão tocado no app: o navegador recusa sem o toque nele; quem copia é o app.
   try { const cb = navigator.clipboard, w = cb?.writeText?.bind(cb); if (w) cb.writeText = (t) => (noApp() ? Promise.resolve(manda({ copiar: String(t) })) : w(t)); } catch {}
 
@@ -269,7 +287,6 @@ export function ligarConversaNativa(c) {
     const a = c.ativa(); if (!o || typeof o !== "object") return;
     if (o.acao === "menu") { const m = menuAgora; menuAgora = null; if (m?.id === o.id) { if (o.re) m.reagir?.(String(o.re)); else m.fns[o.n]?.(); } return; }
     if (o.acao === "resposta") { if (perg?.id === o.id) { const p = perg; perg = null; p.ok(o.v ?? null); } return; }
-    if (o.acao === "envio") { envEl?.querySelectorAll(".ev-bt")[o.v ? 0 : 1]?.click(); return; }
     if (o.acao === "avisoToque") { avisoFn?.(); avisoFn = null; return; }
     if (!a || a.id !== o.conv) return;
     const m = o.m != null ? da(o.m) : null, clica = (id) => $(id).click();
@@ -289,7 +306,15 @@ export function ligarConversaNativa(c) {
       case "figurinha": if (m) c.figurinha(m); break;
       case "medir": if (m) document.querySelector(`#msgs .linha-msg[data-id="${CSS.escape(m.id)}"] .hf-audio`)?.dispatchEvent(new Event("hf:medir")); break;
       case "ouviu": if (m) c.ouviu(m); break;
-      case "arquivo": if (m) manda({ arq: m.id, d: String(m.arquivoUrl || "") }); break;
+      case "arquivo": if (m) { const x = c.local(m.id); if (x) { const f = new FileReader(); f.onload = () => manda({ arq: m.id, d: String(f.result || "") }); f.readAsDataURL(x.blob); } else manda({ arq: m.id, d: String(m.arquivoUrl || "") }); } break;
+      case "envio": if (m?._envio) { if (m._envio.erro && m._envio.tentar) m._envio.tentar(); else m._envio.cancelar(); } break;
+      case "visto": if (m) { if (m._envio?.erro) (m._envio.tentar || m._envio.cancelar)(); else c.dados(m); } break;
+      case "emojis": manda({ emo: c.emojis(), ...(emojiFoi ? {} : { cats: c.catsEmoji() }) }); emojiFoi = true; break;
+      case "buscarEmoji": manda({ emoB: c.buscarEmoji(String(o.t || "").slice(0, 40)), t: String(o.t || "") }); break;
+      case "tonsEmoji": manda({ emoT: c.tons(String(o.e || "").slice(0, 32)), e: String(o.e || "") }); break;
+      case "tomEmoji": c.guardarTom(String(o.e || "").slice(0, 32), Number(o.n) || 0); emojiFoi = false; break;
+      case "viu": if (a?.id === o.conv) c.viu(Number(o.em) || 0); break;
+      case "usouEmoji": c.usouEmoji(String(o.e || "").slice(0, 32)); break;
       case "irPara": if (o.alvo) c.irPara(String(o.alvo)); break;
       case "anteriores": if (c.temMais()) c.anteriores(); break;
       case "link": c.link(String(o.u || "")); break;
@@ -313,5 +338,5 @@ export function ligarConversaNativa(c) {
       case "voltar": c.voltar(); break;
     }
   };
-  return { noApp, cobre, ligada, buscar: () => manda({ buscar: 1 }), menu, perguntar, escrever, aviso, midia, gravacao, mudou, rolar: (id) => manda({ rolar: id }), abriu: () => { conv = ""; mudou(0); }, focar: () => manda({ focar: 1 }), foto: (id) => manda({ foto: id }) };
+  return { progresso: (id, p) => { const x = Math.round(p * 100); if (noApp() && x !== progFoi[id]) { progFoi = { [id]: x }; manda({ prog: id, p: x }); } }, noApp, cobre, ligada, buscar: () => manda({ buscar: 1 }), menu, perguntar, escrever, aviso, midia, gravacao, mudou, rolar: (id) => manda({ rolar: id }), abriu: () => { conv = ""; mudou(0); }, focar: () => manda({ focar: 1 }), foto: (id) => manda({ foto: id }) };
 }

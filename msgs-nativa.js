@@ -99,6 +99,7 @@ export function ligarMsgsNativa(op) {
       try { w()?.__hfConversaApp?.(o.c); } catch (e) { console.warn("[Conversa do app]", e); }
       return;
     }
+    if (o.deFora) op.ir?.("mensagens");
     if (o.acao === "conversa" && convApp && o.jaAberta) prever("c:" + o.conversa);
     try { w()?.__hfDaNativa?.(o); } catch (e) { console.warn("[Mensagens do app]", e); }
     conferir();

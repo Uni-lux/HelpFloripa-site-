@@ -54,7 +54,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="mensagens.css?v=61" />
+  <link rel="stylesheet" href="mensagens.css?v=62" />
   <script type="module" src="firebase.js"></script>
   <script type="module" src="auth-guard.js"></script>
 </head>
@@ -120,6 +120,7 @@
     <symbol id="i-copiar" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 012-2h9"/></symbol>
     <symbol id="i-lapis" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></symbol>
     <symbol id="i-olho" viewBox="0 0 24 24"><path d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7z"/><circle cx="12" cy="12" r="2.8"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.500"/><path d="M12 11v5M12 7.800v.2"/></symbol>
     <symbol id="i-lixo" viewBox="0 0 24 24"><path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"/></symbol>
     <symbol id="i-arquivo" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="4.5" rx="1.2"/><path d="M5 9v9.5A1.5 1.5 0 006.5 20h11a1.5 1.5 0 001.5-1.5V9M10 13h4"/></symbol>
     <symbol id="i-estrela" viewBox="0 0 24 24"><path d="M12 3.8l2.5 5.2 5.7.8-4.1 4 1 5.6L12 16.7l-5.1 2.7 1-5.6-4.1-4 5.7-.8z"/></symbol>
@@ -293,7 +294,7 @@
             <div class="caixa-texto" id="caixaTexto">
               <button type="button" class="icon-btn" id="btnEmoji" aria-label="Emojis e figurinhas" title="Emojis e figurinhas" aria-expanded="false"><svg class="i"><use href="#i-emoji"/></svg></button>
               <input type="file" id="inputArquivo" accept="image/*" multiple data-max="10" hidden />
-              <input type="file" id="inputDocumento" data-arquivos hidden />
+              <input type="file" id="inputDocumento" data-arquivos multiple data-max="10" hidden />
               <input type="file" id="inputCamera" accept="image/*" capture="environment" data-max-mb="195" hidden />
               <input type="file" id="inputFigurinha" accept="image/*" hidden />
               <input type="file" id="inputFigCamera" accept="image/*" capture="user" hidden />
@@ -673,8 +674,12 @@
     <a class="icon-btn" id="visualizadorBaixar" aria-label="Baixar imagem" download="imagem.jpg"><svg class="i"><use href="#i-baixar"/></svg></a>
     <button type="button" class="icon-btn" id="visualizadorFechar" aria-label="Fechar"><svg class="i"><use href="#i-fechar"/></svg></button>
     <img id="visualizadorImg" alt="Imagem da conversa" />
+    <video id="visualizadorVideo" controls playsinline hidden></video>
+    <span class="vz-n" id="visualizadorN"></span>
+    <button type="button" class="icon-btn vz-lado" id="visualizadorAntes" aria-label="Anterior" hidden><svg class="i"><use href="#i-voltar"/></svg></button>
+    <button type="button" class="icon-btn vz-lado dir" id="visualizadorDepois" aria-label="Próxima" hidden><svg class="i"><use href="#i-voltar"/></svg></button>
   </div>
 
-  <script type="module" src="mensagens-app.js?v=177"></script>
+  <script type="module" src="mensagens-app.js?v=178"></script>
 </body>
 </html>

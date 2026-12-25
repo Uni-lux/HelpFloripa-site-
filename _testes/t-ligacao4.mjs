@@ -79,14 +79,10 @@ await ana.click('.modos [data-modo="chamadas"]');
 ok(await esperar(async () => (await ana.locator(".rc-item").count()) >= 1), "aba Chamadas carregou");
 const linhas = await ana.locator(".rc-item").count();
 ok(linhas === 1, `3 ligações com o Bruno numa linha só (${linhas})`);
-ok((await ana.textContent(".rc-item .rc-qtd")) === "3", "a linha mostra as 3 chamadas");
+ok(/3 chamadas/.test(await ana.textContent(".rc-item")), "a linha mostra as 3 chamadas");
 await ana.click(".rc-item");
-ok(await esperar(async () => await ana.locator(".rcd-nums").isVisible(), 4000), "histórico com os números");
-const nums = (await ana.locator(".rcd-num b").allTextContents()).join(",");
-ok(nums === "3,0,3,0" || nums === "3,0,1,2", "números do histórico: " + nums);
-ok((await ana.locator(".rcd-cartao .rcd-item").count()) === 3, "as 3 ligações no cartão do dia");
+ok(await esperar(async () => /^Hoje3 chamadas/.test((await ana.textContent(".rcd-bloco")).trim()), 4000), "histórico: o bloco de hoje com as 3 chamadas");
 await ana.waitForTimeout(700);
-console.log("   rótulos:", (await ana.locator(".rcd-num span").allTextContents()).join(","), await ana.evaluate(() => { const e = document.querySelector(".rcd-num span"); const c = getComputedStyle(e); return c.display + " " + e.getBoundingClientRect().height + " / " + document.querySelector(".rcd-nums").offsetHeight + " corpo " + getComputedStyle(document.querySelector(".rcd")).display + " rows " + getComputedStyle(document.querySelector(".rcd")).gridTemplateRows; }));
 await ana.screenshot({ path: "saida/lig4-historico.png" });
 await ana.click(".pv-x"); await ana.waitForTimeout(400);
 

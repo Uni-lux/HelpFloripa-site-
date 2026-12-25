@@ -103,6 +103,7 @@ if (!so || [1, 2, 3, 4, 5, 6, 7, 8, 9].some(faz)) {
     ok(await n() === a - 1, `9) o título conta o mesmo que o número da lista, sem as arquivadas (${a} → ${await n()})`);
   }
   if (faz(4)) {
+    await refC.set({ arquivadaPara: { [U.ana]: null } }, { merge: true }); await espera(900); // a parte 9 arquivou
     await abrir(); await p.evaluate(() => window.__semNet = 1); await sair();
     await A.ctx.setOffline(true); await espera(500);
     await abrir(); await p.locator("#texto").fill("escrita sem internet"); await p.locator("#btnEnviar").tap(); await espera(800); await sair();

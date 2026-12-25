@@ -1982,10 +1982,9 @@ html:has(> body.com-barra), body.com-barra { overflow-x: clip; }
 .bolha.doc-msg .hf-doc { margin: 1px 0 3px; }
 .doc-ruim { padding: 10px 12px; border-radius: 12px; font-size: 13px; line-height: 1.4; background: color-mix(in srgb, #e5484d 14%, transparent); }
 /* Localização ao vivo: neutra enquanto confere, compacta depois de encerrada; busca de endereço na gaveta (23/12/2026) */
-.lv-cartao.conferindo .lv-pulso, .lv-cartao.acabou .lv-pulso { background: color-mix(in srgb, var(--muted) 30%, transparent) !important; color: inherit !important; }
-.lv-cartao.conferindo .lv-pulso::after { display: none; }
-.lv-cartao.conferindo .lv-c-mapa { filter: grayscale(.8); opacity: .7; }
-.lv-cartao.conferindo .lc-tx span { color: inherit; opacity: .75; font-weight: 500; }
+.lv-cartao.neutro .lv-pulso, .lv-cartao.acabou .lv-pulso { background: color-mix(in srgb, var(--muted) 30%, transparent) !important; color: inherit !important; }
+.lv-cartao.neutro .lv-pulso::after { display: none; }
+.lv-cartao.neutro .lc-tx span { color: inherit; opacity: .75; font-weight: 500; }
 .lv-cartao.acabou .lc-tx span { color: inherit; opacity: .75; font-weight: 500; }
 .lv-cartao.acabou .lc-mapa { height: 84px; }
 .lv-cartao .lc-acoes[hidden], .lv-cartao .lc-acoes [hidden] { display: none; }
@@ -2026,3 +2025,67 @@ html:has(> body.com-barra), body.com-barra { overflow-x: clip; }
 :root[data-theme="light"] .minha .bolha:is(.figurinha-msg, .so-emoji) { color: var(--text); }
 :root[data-theme="light"] .minha .bolha.apagada { color: var(--muted); }
 :root[data-theme="light"] .minha .bolha .citacao span { color: #3d4f5b; opacity: 1; }
+
+/* ---------- 24/12/2026: leitura no jeito do Instagram, álbum, envio dentro da conversa, áudio novo × ouvido, registro por dia ---------- */
+.linha-msg { flex-wrap: wrap; }
+.bolha .meta .check { display: none; }
+.msg-visto { flex: 0 0 100%; display: flex; align-items: center; justify-content: flex-end; gap: 4px; padding: 4px 6px 2px; border: 0; background: none; color: var(--muted); font: 500 12px/1.3 var(--font); cursor: pointer; animation: vistoEntra .2s ease-out; }
+.msg-visto svg { width: 14px; height: 14px; }
+.msg-visto.erro { color: #ef4444; font-weight: 600; text-align: right; }
+:root[data-theme="light"] .msg-visto.erro { color: #d02f2f; }
+@keyframes vistoEntra { from { opacity: 0; transform: translateY(-3px); } }
+.linha-msg.com-reacao .msg-visto { padding-top: 17px; }
+.linha-msg.com-visto.com-reacao { margin-bottom: 2px; }
+.linha-msg.com-visto.com-reacao .msg-reacoes { bottom: 9px; }
+.conv-previa .check { color: var(--muted); }
+.conv-previa .check[hidden] { display: none; }
+
+.album-grade { display: grid; gap: 3px; width: min(270px, 68vw); aspect-ratio: 1; grid-template: 1fr 1fr / 1fr 1fr; border-radius: 15px; overflow: hidden; }
+.album-grade.n2 { aspect-ratio: 2 / 1.25; grid-template: 1fr / 1fr 1fr; }
+.album-grade.n3 > :first-child { grid-row: span 2; }
+.album-item { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: var(--panel-2); cursor: pointer; }
+.bolha .album-item img.foto, .bolha .album-item video { position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; aspect-ratio: auto; object-fit: cover; border-radius: 0; display: block; }
+.album-play { position: absolute; left: 50%; top: 50%; width: 40px; height: 40px; margin: -20px; padding: 9px; border-radius: 50%; background: rgba(0, 0, 0, .55); color: #fff; pointer-events: none; }
+.album-mais { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0, 0, 0, .55); color: #fff; font-size: 26px; font-weight: 700; }
+.env-anel { --p: 0; position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; margin: -25px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; color: #fff; cursor: pointer;
+  background: radial-gradient(circle, rgba(0, 0, 0, .72) 62%, transparent 63%), conic-gradient(#fff calc(max(.04, var(--p)) * 1turn), rgba(0, 0, 0, .45) 0); }
+.env-anel svg { width: 20px; height: 20px; }
+.env-anel.erro { background: #e5484d; }
+.album-item .env-anel { width: 42px; height: 42px; margin: -21px; }
+.bolha:has(> .env-anel) video, .bolha:has(> .env-anel) img.foto { filter: brightness(.8); }
+.doc-saindo { display: flex; align-items: center; gap: 10px; padding: 8px 4px; min-width: 210px; }
+.doc-saindo > div { flex: 1; min-width: 0; display: grid; }
+.doc-saindo b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.doc-saindo small { font-size: 12px; opacity: .75; }
+.doc-saindo .env-anel { position: relative; left: auto; top: auto; margin: 0; width: 38px; height: 38px; flex: none; }
+.bolha.docs > .hf-doc + .hf-doc, .bolha.docs > .doc-saindo + * { margin-top: 4px; }
+
+.visualizador video { max-width: 100vw; max-height: 100dvh; }
+.visualizador [hidden] { display: none !important; }
+.vz-n { position: absolute; left: 18px; top: calc(var(--sat, env(safe-area-inset-top, 0px)) + 20px); color: #fff; font-weight: 600; font-size: 15px; }
+.visualizador .icon-btn.vz-lado { top: 50%; margin-top: -22px; left: 10px; right: auto; }
+.visualizador .icon-btn.vz-lado.dir { left: auto; right: 10px; transform: scaleX(-1); }
+
+/* Áudio que ninguém ouviu ainda chama a atenção; ouvido fica apagado. No meu, verde quando a outra pessoa ouviu. */
+.bolha.audio-novo .hf-audio.wa { --hf-audio-play: #00adee; }
+.bolha.audio-novo .hf-audio.wa .hf-audio-onda i { background: color-mix(in srgb, #00adee 60%, transparent); }
+.outra .bolha:not(.audio-novo) .hf-audio.wa { --hf-audio-cor: #8a99a3; }
+.outra .bolha:not(.audio-novo) .hf-audio.wa .hf-audio-mic { color: #8a99a3; }
+.bolha.audio-ouvido .hf-audio.wa { --hf-audio-cor: #3ee89e; }
+
+.rcd .rcd-cab small { font-size: 14px; }
+.rcd-lista { display: grid; gap: 8px; }
+.rcd-bloco { border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+.rcd-bloco summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 56px; padding: 9px 14px; cursor: pointer; list-style: none; }
+.rcd-bloco summary::-webkit-details-marker { display: none; }
+.rcd-bloco summary div { display: grid; gap: 2px; min-width: 0; }
+.rcd-bloco summary b { font-size: 15px; } .rcd-bloco summary b::first-letter { text-transform: uppercase; }
+.rcd-bloco summary small { color: var(--muted); font-size: 13px; }
+.rcd-bloco summary svg { flex: none; color: var(--muted); transition: transform .18s; }
+.rcd-bloco[open] summary svg { transform: rotate(180deg); }
+.rcd-bloco .rcd-item { border-top: 1px solid var(--line); }
+.rcd .rcd-bloco .rcd-item .rcd-ic { color: var(--text); background: var(--panel-2); }
+.rcd .rcd-bloco .rcd-item.perdida .rcd-ic, .rcd .rcd-bloco .rcd-item.perdida b { color: #ef4444; }
+.rcd .rcd-t small { display: flex; align-items: center; gap: 4px; }
+.rcd .rcd-t small .rc-seta { position: static; }
+.rcd .rcd-dur { font-weight: 500; color: var(--muted); font-size: 13px; white-space: nowrap; }

@@ -43,9 +43,9 @@ export async function comRitmo(fb, uid, tipo, escrever) {
   for (let tentativa = 0; tentativa < 3; tentativa++) {
     if (!nova && estado[tipo] >= LIMITES[tipo]) throw new LimiteDiario(tipo);
     const lote = fb.writeBatch(fb.db);
-    let item = "";
+    let item = "", refItem = null;
     const por = lote.set.bind(lote);
-    lote.set = (r, ...resto) => { const m = !item && ITEM[tipo]?.exec(r?.path || ""); if (m) item = m.slice(1).join("/"); return por(r, ...resto); };
+    lote.set = (r, ...resto) => { const m = !item && ITEM[tipo]?.exec(r?.path || ""); if (m) { item = m.slice(1).join("/"); refItem = r; } return por(r, ...resto); };
     const resultado = escrever(lote);
     const qual = comItem && item ? { ultimoItem: item, itemEm: fb.serverTimestamp() } : {};
     // "flash", "sup", "anu" e "cx" só vão quando são essa ação (as regras de antes não conhecem os campos e recusariam as outras ações).
@@ -58,7 +58,12 @@ export async function comRitmo(fb, uid, tipo, escrever) {
       if (!comItem) semItem = true;
       return resultado;
     } catch (e) {
-      if (e?.code !== "permission-denied" || tentativa > 1) throw e;
+      if (e?.code !== "permission-denied") throw e;
+      // Internet que cai logo depois de o banco gravar: o Firebase manda a mesma gravação de novo e, como o item já existe, ela volta
+      // "recusada". Antes isso virava outra tentativa com outro id e a mensagem saía DUAS vezes (24/12/2026).
+      const jaFoi = refItem && fb.getDocFromServer ? await Promise.race([fb.getDocFromServer(refItem).then((s) => s.exists(), () => false), new Promise((r) => setTimeout(() => r(false), 4000))]) : false;
+      if (jaFoi) { await ler(fb, uid); return resultado; }
+      if (tentativa > 1) throw e;
       // O relógio do aparelho ou outra aba pode ter mudado a janela: relê e tenta com a janela certa. Se ela já estava
       // certa, as regras podem ser as de antes (sem ultimoItem); por último, a outra janela.
       await ler(fb, uid);

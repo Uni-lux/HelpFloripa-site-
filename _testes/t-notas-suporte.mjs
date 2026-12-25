@@ -102,7 +102,7 @@ if (P("ligacao")) {
   ok(await lig.locator(".meta .check").count() === 0, "conversa: cartão da ligação sem tique");
   await p.fill("#texto", "Oi depois da ligação"); await p.click("#btnEnviar");
   const msg = p.locator(".linha-msg.minha", { hasText: "Oi depois da ligação" }).last(); await msg.waitFor();
-  ok(await msg.locator(".meta .check").count() === 1, "mensagem comum continua com o tique");
+  ok(await msg.locator(".msg-visto").count() === 1, "mensagem comum diz se foi enviada ou vista");
   await p.waitForTimeout(600); await p.screenshot({ path: "saida/ligacao-depois.png" });
   for (const d of (await col.where("texto", "==", "Oi depois da ligação").get()).docs) await d.ref.delete();
   await col.doc("ligT").delete(); await refC.set(antes); await p.close();

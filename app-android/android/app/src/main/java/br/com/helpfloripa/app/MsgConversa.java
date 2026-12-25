@@ -48,7 +48,7 @@ import org.json.JSONObject;
  * rolagem, balões, teclado, resposta, gravação e pesquisa. Abre com a última cópia guardada no celular, sem esperar a página.
  */
 final class MsgConversa extends FrameLayout implements MsgLinha.Acoes {
-    interface Saida { void pagina(JSONObject o); void voltar(); void aviso(String t); void abrir(String url); void baixar(String url); }
+    interface Saida { boolean ligar(String conv, boolean video); void seguro(boolean sim); void pagina(JSONObject o); void voltar(); void aviso(String t); void abrir(String url); void baixar(String url); }
     private static final class Item { String id, tipo, txt; JSONObject o; Item(String id, String tipo, JSONObject o) { this.id = id; this.tipo = tipo; this.o = o; txt = o == null ? "" : o.toString(); } }
 
     private final Activity a; private final MsgVisual v; private final Saida s;
@@ -58,7 +58,7 @@ final class MsgConversa extends FrameLayout implements MsgLinha.Acoes {
 
     private final ImageView foto, bVideo, bLigar, descer; private final TextView nome, status, tipoN, atendT, fixT, diaSolto, novasN; private final ImageView selo; private final LinearLayout cab, atend, fix, rodape; private final RecyclerView lista; private final LinearLayoutManager lm; private final Adaptador ad = new Adaptador(); private final Papel papel; private final TextView vazio;
     // campo
-    final EditText campo; private final LinearLayout extras, compor, caixa; private final ImageView enviar; private final MsgGravacao grava; private boolean mudando; private String naPagina = ""; private final Runnable mandaTexto = this::mandarTexto;
+    final EditText campo; private final LinearLayout extras, compor, caixa; private final ImageView enviar, bEmoji; final MsgEmojis painel; private final MsgGravacao grava; private boolean mudando; private String naPagina = ""; private final Runnable mandaTexto = this::mandarTexto;
     // pesquisa
     private final LinearLayout busca; private final EditText buscaT; private final TextView buscaN; private final List<String> achados = new ArrayList<>(); private int achado = -1, procurando; private String termo = "";
     private final java.util.Set<String> medidos = new java.util.HashSet<>();
@@ -78,7 +78,7 @@ final class MsgConversa extends FrameLayout implements MsgLinha.Acoes {
         nome.setMaxWidth(a.getResources().getDisplayMetrics().widthPixels - v.px(44 + 40 + 40 * 2 + 36 + 43));
         quem.setContentDescription("Ver perfil"); quem.setOnClickListener(x -> manda("perfil")); quem.setOnLongClickListener(x -> { manda("previa"); return true; });
         cab.addView(quem, MsgVisual.lp(0, -1, 1));
-        bVideo = v.botao("videochamada", "Chamada de vídeo", v.texto, 40, 23, x -> manda("ligar", "modo", "video")); bLigar = v.botao("telefone", "Ligar", v.texto, 40, 22, x -> manda("ligar", "modo", "audio")); cab.addView(bVideo); cab.addView(bLigar);
+        bVideo = v.botao("videochamada", "Chamada de vídeo", v.texto, 40, 23, x -> ligar(true)); bLigar = v.botao("telefone", "Ligar", v.texto, 40, 22, x -> ligar(false)); cab.addView(bVideo); cab.addView(bLigar);
         cab.addView(v.botao("mais", "Mais opções", v.texto, 36, 22, x -> manda("opcoes")));
         alto.addView(cab, new LayoutParams(-1, v.px(58)));
         busca = v.fila(Gravity.CENTER_VERTICAL); busca.setPadding(v.px(2), 0, v.px(4), 0); busca.setBackgroundColor(v.escuro ? 0xFF000000 : 0xFFFFFFFF); busca.setClickable(true); busca.setVisibility(GONE);
@@ -102,13 +102,18 @@ final class MsgConversa extends FrameLayout implements MsgLinha.Acoes {
         rodape = v.coluna(); rodape.setBackgroundColor(v.escuro ? 0xFF000000 : 0xFFFFFFFF); rodape.setPadding(v.px(8), v.px(7), v.px(8), v.px(7)); extras = v.coluna(); rodape.addView(extras, MsgVisual.lp(-1, -2));
         compor = v.fila(Gravity.BOTTOM); compor.setClipChildren(false); rodape.setClipChildren(false); rodape.setClipToPadding(false); col.setClipChildren(false);
         caixa = v.fila(Gravity.BOTTOM); GradientDrawable gc = v.forma(v.escuro ? 0xFF16181A : 0xFFFFFFFF, 23); gc.setStroke(v.px(1), v.linha); caixa.setBackground(gc); caixa.setPadding(v.px(3), 0, v.px(4), 0);
-        caixa.addView(v.botao("figurinha", "Figurinhas", v.sub, 44, 23, x -> { recolher(); manda("figurinhas"); }));
+        caixa.addView(bEmoji = v.botao("emoji", "Emojis e figurinhas", v.sub, 44, 23, x -> emojis()));
         campo = new EditText(a); vestir(campo, "Mensagem", 16); campo.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | InputType.TYPE_TEXT_FLAG_AUTO_CORRECT); campo.setMaxLines(6); campo.setMinHeight(v.px(46)); campo.setPadding(v.px(2), v.px(11), v.px(2), v.px(11)); campo.setFilters(new InputFilter[]{new InputFilter.LengthFilter(4000)}); campo.setContentDescription(null);
         campo.addTextChangedListener(new Mudou() { @Override public void afterTextChanged(Editable e) { pintarEnviar(); if (mudando) return; removeCallbacks(mandaTexto); postDelayed(mandaTexto, 180); } });
         campo.setOnKeyListener((x, k, e) -> { if (k == KeyEvent.KEYCODE_ENTER && e.getAction() == KeyEvent.ACTION_DOWN && !e.isShiftPressed() && topo.optInt("enter") == 1 && (e.getFlags() & KeyEvent.FLAG_SOFT_KEYBOARD) == 0) { enviar(); return true; } return false; });
         caixa.addView(campo, MsgVisual.lp(0, -2, 1)); caixa.addView(v.botao("clipe", "Anexar", v.sub, 44, 23, x -> { recolher(); mandarTexto(); manda("anexar"); }));
         compor.addView(caixa, MsgVisual.lp(0, -2, 1)); enviar = new ImageView(a); enviar.setPadding(v.px(12), v.px(12), v.px(12), v.px(12)); LinearLayout.LayoutParams le = MsgVisual.lp(v.px(46), v.px(46)); le.leftMargin = v.px(6); compor.addView(enviar, le);
         rodape.addView(compor, MsgVisual.lp(-1, -2)); col.addView(rodape, MsgVisual.lp(-1, -2));
+        painel = new MsgEmojis(a, v, campo, this::recolher, new MsgEmojis.Saida() {
+            @Override public void manda(String acao, Object... kv) { MsgConversa.this.manda(acao, kv); }
+            @Override public void mudou(boolean aberto) { bEmoji.setImageDrawable(aberto ? androidx.core.content.ContextCompat.getDrawable(a, R.drawable.ic_teclado).mutate() : new IconeMsg("emoji", v.sub)); if (aberto) bEmoji.getDrawable().setTint(v.sub); bEmoji.setContentDescription(aberto ? "Teclado" : "Emojis e figurinhas"); if (grudado) lista.post(() -> irFim(false)); }
+        }); col.addView(painel, MsgVisual.lp(-1, 0));
+        campo.setOnClickListener(x -> painel.fechar()); campo.setOnFocusChangeListener((x, tem) -> { if (tem) painel.fechar(); });
         grava = new MsgGravacao(this, v, compor, caixa, enviar, p -> manda("gravar", "v", p), this::podeGravar, this::enviar);
         pintarEnviar();
         lista.addOnScrollListener(new RecyclerView.OnScrollListener() {
@@ -122,17 +127,22 @@ final class MsgConversa extends FrameLayout implements MsgLinha.Acoes {
     private abstract static class Mudou implements TextWatcher { public void beforeTextChanged(CharSequence s, int x, int b, int c) {} public void onTextChanged(CharSequence s, int x, int b, int c) {} }
     private void vestir(EditText e, String dica, float sp) { e.setHint(dica); e.setHintTextColor(v.sub); e.setTextColor(v.texto); e.setTextSize(TypedValue.COMPLEX_UNIT_DIP, sp); e.setBackground(null); e.setPadding(v.px(6), 0, v.px(4), 0); e.setIncludeFontPadding(false); e.setGravity(Gravity.CENTER_VERTICAL); }
 
+    // O painel de emojis fica do tamanho do teclado, que encolhe a tela quando abre.
+    @Override protected void onSizeChanged(int w, int h0, int ow, int oh) { super.onSizeChanged(w, h0, ow, oh); if (w == ow && oh - h0 > v.px(140)) { painel.teclado(oh - h0); if (campo.hasFocus()) post(painel::fechar); } }
+    private void emojis() { if (painel.aberto()) { painel.fechar(); campo.requestFocus(); teclado(campo); } else painel.abrir(); }
+    private void ligar(boolean video) { recolher(); if (!s.ligar(conv, video)) manda("ligar", "modo", video ? "video" : "audio"); }
+
     // ---------- de/para a página ----------
     private void manda(String acao, Object... kv) { JSONObject o = new JSONObject(); try { o.put("acao", acao).put("conv", conv); for (int i = 0; i < kv.length; i += 2) o.put((String) kv[i], kv[i + 1]); } catch (Exception ignored) {} s.pagina(o); }
     String conversa() { return conv; }
     /** Abre na hora com a cópia do celular; a página completa em seguida. */
     void abrir(String id, String n, String f, boolean verificado) {
         if (id.equals(conv)) return;
-        guardar(); fecharBusca(); MsgAudio.Toca.parar(a); grava.sumir(); conv = id; veio = topoVeio = false; dados.clear(); medidos.clear(); ordem = new ArrayList<>(); minhas.clear(); pedidos.clear(); novas = 0; grudado = true; rolarAte = ""; pedindoAntigas = false; naPagina = ""; chaveRodape = "";
+        guardar(); fecharBusca(); painel.fechar(); progresso.clear(); MsgAudio.Toca.parar(a); grava.sumir(); conv = id; veio = topoVeio = false; dados.clear(); medidos.clear(); ordem = new ArrayList<>(); minhas.clear(); pedidos.clear(); novas = 0; grudado = true; rolarAte = ""; pedindoAntigas = false; naPagina = ""; chaveRodape = "";
         JSONObject t = new JSONObject();
         try {
             JSONObject g = new JSONObject(new String(Files.readAllBytes(arquivo(id).toPath()), StandardCharsets.UTF_8)); JSONArray l = g.optJSONArray("itens");
-            for (int i = 0; l != null && i < l.length(); i++) { JSONObject o = l.getJSONObject(i); dados.put(o.getString("id"), o); ordem.add(o.getString("id")); }
+            for (int i = 0; l != null && i < l.length(); i++) { JSONObject o = l.getJSONObject(i); o.remove("st"); o.remove("vi"); dados.put(o.getString("id"), o); ordem.add(o.getString("id")); }
             t = g.optJSONObject("topo"); if (t == null) t = new JSONObject();
         } catch (Exception ignored) {}
         try { if (n != null && !n.isEmpty()) { t.put("nome", n).put("foto", f == null ? "" : f).put("selo", verificado ? 1 : 0); } t.put("st", "").put("sc", "").put("mais", 0).put("aviso", ""); if (!t.has("rod")) t.put("rod", new JSONObject().put("campo", 1)); else { JSONObject r = t.getJSONObject("rod"); for (String k : new String[]{"resp", "cartao", "anexo", "cor"}) r.remove(k); } } catch (Exception ignored) {}
@@ -149,9 +159,11 @@ final class MsgConversa extends FrameLayout implements MsgLinha.Acoes {
             File[] fs = f.getParentFile().listFiles(); if (fs != null && fs.length > 40) { File velho = fs[0]; for (File x : fs) if (x.lastModified() < velho.lastModified()) velho = x; velho.delete(); }
         } catch (Exception ignored) {}
     }
+    void receberEmojis(JSONObject o) { painel.receber(o); }
     /** O que a página mandou. */
     void receber(JSONObject o) {
         if (o.has("id") && (o.has("topo") || o.has("ordem") || o.has("itens"))) { if (!conv.equals(o.optString("id"))) return; retrato(o); return; }
+        if (o.has("prog")) { progresso.put(o.optString("prog"), o.optInt("p") / 100f); for (int i = 0; i < lista.getChildCount(); i++) if (lista.getChildAt(i) instanceof MsgLinha) ((MsgLinha) lista.getChildAt(i)).progresso(); return; }
         if (o.has("grav")) { grava.por(o.optJSONObject("grav")); return; }
         if (o.has("rolar")) { irPara(o.optString("rolar")); return; }
         if (o.has("focar")) { campo.requestFocus(); teclado(campo); return; }
@@ -195,6 +207,7 @@ final class MsgConversa extends FrameLayout implements MsgLinha.Acoes {
     }
 
     private void pintarTopo() {
+        if (getVisibility() == VISIBLE) s.seguro(topo.optInt("prot") == 1);
         String n = topo.optString("nome"); nome.setText(n); FotosLista.pintar(a, foto, topo.optString("foto"), n); selo.setVisibility(topo.optInt("selo") == 1 ? VISIBLE : GONE);
         String tp = topo.optString("tp"), st = topo.optString("st"); tipoN.setText(tp.isEmpty() ? "" : st.isEmpty() ? tp : tp + "  ·  "); tipoN.setVisibility(tp.isEmpty() ? GONE : VISIBLE); if (topo.optInt("tc") != 0) tipoN.setTextColor(topo.optInt("tc"));
         String c = topo.optString("sc"); status.setText(st); status.setTextColor(c.contains("online") || c.contains("digitando") ? MsgVisual.VERDE : v.sub); ((View) status.getParent()).setVisibility(st.isEmpty() && tp.isEmpty() ? GONE : VISIBLE);
@@ -247,9 +260,9 @@ final class MsgConversa extends FrameLayout implements MsgLinha.Acoes {
     private void teclado(View e) { e.post(() -> { InputMethodManager im = (InputMethodManager) a.getSystemService(Context.INPUT_METHOD_SERVICE); if (im != null) im.showSoftInput(e, 0); }); }
     void recolher() { campo.clearFocus(); buscaT.clearFocus(); InputMethodManager im = (InputMethodManager) a.getSystemService(Context.INPUT_METHOD_SERVICE); if (im != null) im.hideSoftInputFromWindow(getWindowToken(), 0); }
     /** "Voltar" do celular: true = foi daqui. */
-    boolean voltar() { if (busca.getVisibility() == VISIBLE) { fecharBusca(); return true; } if (grava.ligada()) { manda("gravar", "v", "voltar"); return true; } return false; }
-    void sumiu() { MsgAudio.Toca.parar(a); mandarTexto(); recolher(); guardar(); }
-    void apareceu() { if (grudado) irFim(false); }
+    boolean voltar() { if (painel.voltar()) return true; if (busca.getVisibility() == VISIBLE) { fecharBusca(); return true; } if (grava.ligada()) { manda("gravar", "v", "voltar"); return true; } return false; }
+    void sumiu() { s.seguro(false); painel.fechar(); MsgAudio.Toca.parar(a); mandarTexto(); recolher(); guardar(); }
+    void apareceu() { s.seguro(topo.optInt("prot") == 1); if (grudado) irFim(false); }
 
     // ---------- rolagem ----------
     private boolean noFim() { return !lista.canScrollVertically(1); }
@@ -295,6 +308,15 @@ final class MsgConversa extends FrameLayout implements MsgLinha.Acoes {
     // ---------- toques numa mensagem ----------
     private boolean local(JSONObject m) { return m.optString("id").startsWith("local:"); }
     @Override public void segurou(JSONObject m) { if (!local(m)) manda("segurar", "m", m.optString("id")); }
+    private final Map<String, Float> progresso = new HashMap<>();
+    @Override public void segurouPeca(String id) { manda("segurar", "m", id); }
+    @Override public void envio(String id) { manda("envio", "m", id); }
+    @Override public void visto(String id) { if (!id.startsWith("local:")) manda("visto", "m", id); }
+    @Override public float progresso(String id) { Float f = progresso.get(id); return f == null ? 0 : f; }
+    @Override public void album(JSONObject m, int i) { JSONArray g = m.optJSONArray("g"); List<JSONObject> l = new ArrayList<>(); int p = 0; for (int j = 0; g != null && j < g.length(); j++) { if (g.optJSONObject(j).optInt("ev") > 0) continue; if (j <= i) p = l.size(); l.add(g.optJSONObject(j)); } if (!l.isEmpty() && g.optJSONObject(i).optInt("ev") == 0) verMidia(m, l, p); }
+    private void verMidia(JSONObject m, List<JSONObject> l, int i) {
+        MsgAudio.Toca.parar(a); MsgFoto.abrir(a, v, l, i, m.optInt("eu") == 1 ? "Você" : topo.optString("nome"), m.optString("dia"), (o, d) -> { String u = o.optString("u"); if ("#".equals(u) || u.isEmpty()) pedirArquivo(o.optString("id"), d); else d.ok(u); }, s::baixar);
+    }
     @Override public void duplo(JSONObject m) { if (!local(m) && m.optInt("pe") == 0) manda("reagir", "m", m.optString("id")); }
     @Override public void responder(JSONObject m) { if (podeEscrever()) manda("responder", "m", m.optString("id")); }
     @Override public void citacao(String id) { if (id.isEmpty()) return; if (dados.containsKey(id)) irPara(id); else { rolarAte = id; manda("irPara", "alvo", id); } }
@@ -308,8 +330,7 @@ final class MsgConversa extends FrameLayout implements MsgLinha.Acoes {
     @Override public void pedirArquivo(String id, MsgAudio.Dado d) { String q = arquivos.get(id); if (q != null) { d.ok(q); return; } List<MsgAudio.Dado> l = pedidos.get(id); if (l != null) { l.add(d); return; } l = new ArrayList<>(); l.add(d); pedidos.put(id, l); manda("arquivo", "m", id); }
     @Override public void midia(JSONObject m) {
         String k = m.optString("k"), u = m.optString("u"); if (local(m)) return; if ("fig".equals(k)) { manda("figurinha", "m", m.optString("id")); return; }
-        MsgAudio.Dado f = q -> { if (q.isEmpty()) return; MsgFoto.abrir(a, v, q.startsWith("data:") ? q : q.contains("#") ? q.substring(0, q.indexOf('#')) : q, m.optInt("eu") == 1 ? "Você" : topo.optString("nome"), m.optString("dia") + ", " + m.optString("h"), m.optString("pr"), "video".equals(k), () -> s.baixar(q)); };
-        MsgAudio.Toca.parar(a); if ("#".equals(u)) pedirArquivo(m.optString("id"), f); else f.ok(u);
+        if (m.optInt("ev") == 0) verMidia(m, java.util.Collections.singletonList(m), 0);
     }
     private final MsgAudio.Pedido audio = new MsgAudio.Pedido() {
         @Override public void url(JSONObject i, MsgAudio.Dado d) { if ("#".equals(i.optString("u"))) pedirArquivo(i.optString("id"), d); else d.ok(i.optString("u")); }

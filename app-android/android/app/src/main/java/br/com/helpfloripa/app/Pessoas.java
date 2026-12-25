@@ -4,9 +4,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
-import android.graphics.Canvas;
-import android.graphics.Paint;
-import android.graphics.RectF;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.Person;
 import androidx.core.content.LocusIdCompat;
@@ -37,14 +34,15 @@ final class Pessoas {
             if (nome.isEmpty()) nome = "Conversa";
             // O Android limita quantas vezes por dia um app no fundo mexe nos atalhos: só quando o nome ou a foto mudam.
             SharedPreferences sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-            String marca = nome + "|" + (marcaFoto == null ? "" : marcaFoto);
+            String marca = "r2|" + nome + "|" + (marcaFoto == null ? "" : marcaFoto);
             if (!marca.equals(sp.getString(id, null)) || !existe(ctx, id)) {
                 Intent i = new Intent(ctx, AtalhoActivity.class).setAction(Intent.ACTION_VIEW)
                     .putExtra("destino", "conversa").putExtra("conversa", conv);
                 ShortcutInfoCompat s = new ShortcutInfoCompat.Builder(ctx, id)
                     .setShortLabel(nome).setLongLabel(nome).setPerson(quem).setLongLived(true)
                     .setLocusId(new LocusIdCompat(id))
-                    .setIcon(IconCompat.createWithAdaptiveBitmap(adaptar(foto))).setIntent(i).build();
+                    // Já redonda: a "adaptável" era recortada no formato dos ícones do celular e saía quadrada em alguns (24/12/2026).
+                    .setIcon(IconCompat.createWithBitmap(foto)).setIntent(i).build();
                 if (ShortcutManagerCompat.pushDynamicShortcut(ctx, s)) sp.edit().putString(id, marca).apply();
             }
             b.setShortcutId(id).setLocusId(new LocusIdCompat(id));
@@ -55,17 +53,6 @@ final class Pessoas {
         for (ShortcutInfoCompat s : ShortcutManagerCompat.getShortcuts(ctx, ShortcutManagerCompat.FLAG_MATCH_DYNAMIC | ShortcutManagerCompat.FLAG_MATCH_CACHED))
             if (id.equals(s.getId())) return true;
         return false;
-    }
-
-    /** O Android recorta o ícone (círculo, quadrado redondo...) e só mostra o miolo: a foto fica inteira nele. */
-    static Bitmap adaptar(Bitmap foto) {
-        int lado = 324, miolo = 220; // 108 e 72 (a parte que aparece), com um fio de sobra
-        Bitmap out = Bitmap.createBitmap(lado, lado, Bitmap.Config.ARGB_8888);
-        Canvas c = new Canvas(out);
-        c.drawColor(0xFF0B1B2A);
-        float m = (lado - miolo) / 2f;
-        c.drawBitmap(foto, null, new RectF(m, m, m + miolo, m + miolo), new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG));
-        return out;
     }
 
     /** Saiu da conta: nomes e fotos das conversas não ficam no celular. */

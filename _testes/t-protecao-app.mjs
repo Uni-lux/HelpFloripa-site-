@@ -99,11 +99,11 @@ await R2.browser.close();
 // 3c) Explorar e Meu diário (Salão) também protegem.
 await pb.goto(BASE + "feed.html?aba=explorar");
 await pb.waitForFunction(() => !!document.querySelector(".exp-tile.hf-prot .hf-marca"), null, { timeout: 25000 }).catch(() => {});
-ok(await pb.evaluate(() => !!document.querySelector(".exp-tile.hf-prot .hf-marca")), "Explorar: a foto da Ana na grade tem a marca d'água");
+ok(await pb.evaluate(() => !!document.querySelector(".exp-tile.hf-prot") && !document.querySelector(".hf-marca")), "Explorar: a foto da Ana na grade está protegida e, no app, sem marca d'água (o print já sai preto)");
 await db.doc("momentos/papp_m").set({ uid: U.ana, tipo: "foto", foto: "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAAoACgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDFooor7E+RCiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooA//9k=", titulo: "Praia", categoria: "outro", ver: "todos", fixado: true, criadoEm: ts(3), data: "" });
 await pb.goto(BASE + `social.html?uid=${U.ana}`);
 await pb.waitForFunction(() => !!document.querySelector("#galeria .g-tile.hf-prot .hf-marca, #expo .hf-prot .hf-marca"), null, { timeout: 20000 }).catch(() => {});
-ok(await pb.evaluate(() => !!document.querySelector("#galeria .g-tile.hf-prot .hf-marca, #expo .hf-prot .hf-marca")), "Meu diário da Ana: foto com a marca d'água");
+ok(await pb.evaluate(() => !!document.querySelector("#galeria .g-tile.hf-prot, #expo .hf-prot") && !document.querySelector(".hf-marca")), "Meu diário da Ana: foto protegida, sem marca d'água no app");
 ok(await pb.evaluate(() => [...document.querySelectorAll("#galeria .hf-marca, #expo .hf-marca")].every((m) => getComputedStyle(m.parentElement).position !== "static")), "Meu diário: a marca fica dentro da foto (o quadro da foto é posicionado)");
 await db.doc("momentos/papp_m").delete();
 

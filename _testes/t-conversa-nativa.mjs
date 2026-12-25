@@ -13,6 +13,7 @@ const conv = db.doc("conversas/" + U.conv), ms = conv.collection("mensagens"), h
 await Promise.all([db.recursiveDelete(ms), db.recursiveDelete(conv.collection("apagadas"))]);
 await conv.set({ participantes: [U.ana, U.bruno].sort(), ultimaMensagem: "oi", ultimaMensagemRemetenteId: U.bruno, atualizadoEm: ha(3), lidoEm: { [U.ana]: ha(1), [U.bruno]: ha(1) }, contexto: { tipo: "servicos", titulo: "Bruno Reparos" }, pedido: null, mensagemFixada: null }, { merge: true });
 const A = U.ana, B = U.bruno, foto = readFileSync("saida/conv-foto.txt", "utf8"), audio = readFileSync("saida/conv-audio.txt", "utf8");
+const F2 = [["g1", 57.9], ["g2", 57.8], ["g3", 57.7]]; // com a m05, viram um álbum
 const M = [
   ["m01", B, 1600, { texto: "Oi, Ana! Vi seu pedido de orçamento." }], ["m02", A, 1595, { texto: "Oi, Bruno!" }], ["m03", A, 1594, { texto: "Preciso trocar o piso da cozinha, são uns 12 m². Você consegue vir ver nesta semana? Moro perto da Lagoa e estou em casa depois das 18h." }],
   ["m04", B, 60, { texto: "Consigo sim. O modelo é este: https://helpfloripa.com.br/servicos.html e https://example.com/piso", resposta: { id: "m03", texto: "Preciso trocar", remetenteId: A } }],
@@ -25,17 +26,18 @@ const M = [
 ];
 for (const [id, de, min, d] of M) await ms.doc(id).set({ remetenteId: de, criadoEm: ha(min), ...(d.apagada ? {} : { texto: "" }), ...d });
 await conv.set({ mensagemFixada: { id: "m13", texto: "Fechado então, sexta às 19h", por: B, em: ha(11) } }, { merge: true });
+for (const [id, min] of F2) await ms.doc(id).set({ remetenteId: B, criadoEm: ha(min), texto: "", tipoArquivo: "imagem", arquivoUrl: foto, nomeArquivo: "foto" });
 
 const app = ({ uid, claro }) => {
   localStorage.setItem("hf-msgs-nativa", "1"); if (!localStorage.getItem("hf-chat-config")) localStorage.setItem("hf-chat-config", JSON.stringify({ tema: claro ? "claro" : "escuro" }));
   if (window.top !== window) return;
-  const N = window.__n = { mostrar: [], m: [], midia: [], visivel: "" }, nada = async () => ({});
+  const N = window.__n = { mostrar: [], m: [], midia: [], envio: [], visivel: "" }, nada = async () => ({});
   window.HFNativo = { msgLado() {} };
   window.Capacitor = { isNativePlatform: () => true, Plugins: {
     ChamadaNativa: { estado: async () => ({ disponivel: true, uid }), entrar: async () => ({ uid }), sair: nada, config: nada, pendentes: async () => ({ lista: [] }), feito: nada },
     MensagensNativas: { preparar: async () => ({ ok: true, conversa: true }), estado: nada, filtrar: nada, topo: nada, desligar: async () => { N.visivel = ""; }, mostrar: async (o) => { N.mostrar.push(o); N.visivel = o.conversa ? "c:" + o.conversa : "lista"; }, esconder: async () => { N.visivel = ""; },
       conversa: async (o) => { N.m.push(JSON.parse(JSON.stringify(o.m))); }, midia: async (o) => { N.midia.push(o); return { cancelado: true }; } },
-    HFNotif: { toque: nada, limpar: nada, conversa: nada, sessao: nada, estado: async () => ({ nativo: 2, telaCheia: true }), emLigacao: nada, addListener: () => ({ remove() {} }) }
+    HFNotif: { envio: async (o) => { N.envio.push(o); }, toque: nada, limpar: nada, conversa: nada, sessao: nada, estado: async () => ({ nativo: 2, telaCheia: true }), emLigacao: nada, addListener: () => ({ remove() {} }) }
   } };
 };
 const N = await navegador({ mobile: true, rede: true }), erros = [];
@@ -61,9 +63,9 @@ const e = await estado(), i = e.itens;
 writeFileSync(`saida/conversa-modelo${claro ? "-claro" : ""}.json`, JSON.stringify({ conv: U.conv, m: await todas(), arquivos: { m05: foto, m06: audio } }));
 ok(e.topo.nome && e.topo.liga === 1 && e.topo.rod.campo === 1 && e.topo.tp, `topo: ${e.topo.nome} · ${e.topo.tp}`);
 ok(e.topo.fix === "Fechado então, sexta às 19h", "mensagem fixada");
-ok(i.m01.k === "texto" && !i.m01.eu && i.m01.nd && i.m02.eu && i.m02.li === 1 && i.m02.st === "check2", "texto, dia e ✓✓ lida");
+ok(i.m01.k === "texto" && !i.m01.eu && i.m01.nd && i.m02.eu && !i.m02.st && i.m14.vi?.[0] === "Visto há 1 min" && i.m14.vi[1] === 1 && !i.m02.vi, "texto, dia e só a última com Visto: " + i.m14.vi);
 ok(i.m04.r?.id === "m03" && i.m04.lk?.length === 2 && i.m04.t.substr(i.m04.lk[1][0], i.m04.lk[1][1]) === "https://example.com/piso", "citação e links no lugar certo");
-ok(i.m05.k === "foto" && i.m05.u === "#" && i.m05.ar === .75, "foto de dentro da mensagem não vai no retrato (é pedida depois)");
+ok(i.m05.k === "album" && i.m05.g.length === 4 && i.m05.g[0].u === "#" && !e.ordem.includes("g2"), "4 fotos seguidas = um álbum; foto de dentro da mensagem não vai no retrato (é pedida depois)");
 ok(i.m06.k === "audio" && i.m06.on.length === 34, "áudio com onda");
 await da({ acao: "medir", m: "m06" }); ok(await esperar(async () => (await estado()).itens.m06.du === "0:05", 8000), "duração e onda quando o app mostra o áudio");
 const tx = (c) => c.l.filter((x) => x[0] === "t").map((x) => x[5]).join(" "), bts = (c) => c.l.filter((x) => x[0] === "b");
@@ -80,6 +82,7 @@ await da({ acao: "enviar", t: "Resposta pelo app" });
 ok(await esperar(async () => { const s = await ms.where("texto", "==", "Resposta pelo app").get(); return s.size === 1 && s.docs[0].data().resposta?.id === "m13"; }), "enviar grava uma vez, com a resposta");
 ok(await esperar(async () => { const x = await estado(); return Object.values(x.itens).some((q) => q.t === "Resposta pelo app" && !q.pe) && !x.topo.rod.resp; }), "e volta para o app como enviada, sem a barra");
 await da({ acao: "enviar", t: "ok" }); await da({ acao: "enviar", t: "ok" }); ok(await esperar(async () => (await ms.where("texto", "==", "ok").get()).size === 2), "duas iguais seguidas vão as duas");
+await new Promise((r) => setTimeout(r, 2500)); { const n = (await ms.where("texto", "==", "ok").get()).size; ok(n === 2, "e continuam duas (nada repetido): " + n); }
 await da({ acao: "reagir", m: "m01" }); ok(await esperar(async () => (await ms.doc("m01").get()).data().reacoes?.[A] === "❤️"), "toque duplo reage");
 await da({ acao: "segurar", m: "m14" }); let mn = await ultima("menu"); const op = (r) => mn.s.flatMap((x) => x.l).find((x) => x.r === r);
 ok(mn.re.length === 8 && op("Editar") && op("Apagar")?.p === 1 && !op("Denunciar"), "segurar: reações e opções da minha mensagem");
@@ -94,6 +97,12 @@ await da({ acao: "menu", id: mn.menu, n: mn.at.find((x) => x.k === "Pesquisar").
 await da({ acao: "anexar" }); mn = await ultima("menu"); ok(["Galeria", "Câmera", "Arquivo", "Localização", "Pix", "Help"].every((x) => op(x)), "anexar: " + mn.s.flatMap((x) => x.l).map((x) => x.r).join(", "));
 await da({ acao: "menu", id: mn.menu, n: op("Galeria").n }); ok(await esperar(() => p.evaluate(() => window.__n.midia.at(-1)?.tipo === "galeria")), "a galeria é a do app");
 await da({ acao: "figurinhas" }); ok(await esperar(async () => (await ultima("figs"))?.figs?.some((x) => x.l.length >= 10)), "figurinhas chegam ao app");
+await da({ acao: "emojis" }); const em = await ultima("emo"); ok(em?.cats?.length >= 8 && em.cats[0][2].split(" ").length > 100, "emojis chegam ao app por categoria");
+await da({ acao: "buscarEmoji", t: "cafe" }); ok((await ultima("emoB")).emoB.includes("☕"), "busca em português"); await da({ acao: "tonsEmoji", e: "👍" }); ok((await ultima("emoT")).emoT.length === 6, "tons de pele");
+await da({ acao: "segurar", m: "g2" }); mn = await ultima("menu"); ok(op("Dados da mensagem") && op("Responder"), "segurar uma foto do álbum: o menu é dela"); await da({ acao: "menu", id: mn.menu, n: op("Dados da mensagem").n }); ok((await ultima("menu")).t === "Dados da mensagem", "dados da mensagem no app");
+await m().setInputFiles("#inputArquivo", ["saida/fotos-pub/env0.jpg", "saida/fotos-pub/env1.jpg"]); await esperar(async () => !!(await estado()).topo.rod?.anexo); await da({ acao: "enviar", t: "" });
+ok(await esperar(async () => (await todas()).some((x) => (x.itens || []).some((q) => q.k === "album" && q.g.some((z) => z.ev === 1)))), "2 fotos: o álbum aparece no app já saindo"); ok(await esperar(async () => Object.values((await estado()).itens).some((q) => q.k === "album" && q.g.length === 2 && q.g.every((z) => !z.ev && z.mi))), "e termina, com a cópia pequena de cada uma");
+ok(await esperar(() => p.evaluate(() => window.__n.envio.at(-1)?.estado === "ok")) && (await p.evaluate(() => window.__n.envio)).at(-1)?.estado === "ok" && (await p.evaluate(() => window.__n.envio))[0].titulo.startsWith("Enviando 2 fotos para"), "notificação de envio: " + (await p.evaluate(() => window.__n.envio.map((x) => x.estado + " " + x.p).join(", "))));
 const pix = bts(i.m07.c).find((x) => /copiar/i.test(x[7])); await da({ acao: "cartao", m: "m07", n: pix[6] }); ok(await esperar(async () => !!(await ultima("copiar"))?.copiar), "botão do cartão: copia pelo app");
 await ms.add({ remetenteId: B, texto: "Chegou agora", criadoEm: Timestamp.now() }); ok(await esperar(async () => Object.values((await estado()).itens).some((x) => x.t === "Chegou agora")), "mensagem nova chega");
 // abre uma gaveta da página por cima e volta
