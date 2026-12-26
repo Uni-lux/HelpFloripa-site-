@@ -4770,3 +4770,49 @@ html.app-cobre body > .topo *, html.app-cobre body > .pagina * { pointer-events:
 .pub-ferr.ativo .ic { background: none; color: var(--accent); }
 .interacoes:not(.reel-lado) .acao:first-child { justify-content: flex-start; padding-left: 9px; }
 .interacoes:not(.reel-lado) .acao:last-child { justify-content: flex-end; padding-right: 10px; }
+/* Nova publicação refeita (26/12/2026): tipos em pílula clara (como a galeria e a câmera do app), a foto, o vídeo ou a enquete antes do texto,
+   cores neutras e só o Publicar em azul. */
+#folhaPublicar .folha-corpo { display: flex; flex-direction: column; gap: 10px; padding-top: 12px; padding-bottom: 16px; }
+#folhaPublicar .folha-corpo > * { flex: none; margin: 0; order: 5; }
+#folhaPublicar .folha-corpo > .pub-autor { order: 0; }
+#folhaPublicar .folha-corpo > .pub-tipos { order: 1; }
+#folhaPublicar .folha-corpo > .pub-recuperado { order: 2; }
+#folhaPublicar .folha-corpo > .pub-modelos, #folhaPublicar .folha-corpo > .pub-add { order: 7; }
+#folhaPublicar:is([data-tipo="foto"], [data-tipo="video"], [data-tipo="enquete"], [data-tipo="caixa"]) .folha-corpo > :is(.pub-previa, .pub-enquete) { order: 3; }
+.pub-tipos { gap: 2px; padding: 0; border-radius: 0; background: none; }
+.pub-tipo { border-radius: 14px; color: var(--muted); }
+.pub-tipo.ativo { background: var(--text); color: var(--bg); box-shadow: none; }
+:root:not([data-theme="dark"]) .pub-tipo.ativo { color: #fff; }
+@media (max-width: 480px) { .pub-tipo { min-height: 52px; padding: 4px 0; font-size: 11.5px; letter-spacing: -.01em; } .pub-tipo span { overflow: visible; } }
+.pub-fmt { border-color: var(--line); background: none; color: var(--text); }
+.pub-enquete { padding: 12px; border-color: var(--line); background: none; border-radius: 18px; }
+.pe-cab { color: var(--text); }
+.pe-tirar { min-height: 32px; padding: 0 6px; }
+.pub-enquete .enq-chave { padding: 8px 2px; border: 0; background: none; }
+.pub-modelo.ativo { border-color: var(--text); background: none; box-shadow: none; }
+.pub-modelo.ativo span { color: var(--text); }
+.pub-ver-previa { color: var(--text); }
+.pub-escolher { border-width: 1px; }
+.pub-escolher .ic { border: 0; background: none; width: 44px; height: 36px; }
+.pub-ferr.ativo { border-color: transparent; background: none; color: var(--accent); }
+#folhaPublicar .folha-rodape { justify-content: stretch; }
+#folhaPublicar .folha-rodape .btn { flex: 1; }
+/* Ferramentas da publicação */
+#folhaLista .linha-local .ll-ic { color: var(--text); background: var(--panel-2); }
+.ag-caixa { display: grid; gap: 12px; padding: 14px 16px 18px; }
+.ag-linha { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 10px; }
+.ag-campo { display: grid; gap: 5px; min-width: 0; font-size: 12.5px; font-weight: 700; color: var(--muted); }
+.ag-campo input { width: 100%; min-width: 0; height: 46px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--input); color: var(--text); font: inherit; font-size: 15.5px; font-weight: 600; }
+:root[data-theme="dark"] .ag-campo input { color-scheme: dark; }
+.ag-caixa .pub-dica { margin: 0; }
+.ag-caixa .btn { width: 100%; }
+.pub-ajustes { padding: 6px 16px 18px; gap: 0; }
+.pub-ajustes .pa-sec { padding: 12px 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; }
+.pub-ajustes .pa-chip[aria-pressed="true"] { background: var(--text); border-color: var(--text); color: var(--bg); }
+.pub-ajustes .enq-chave { padding: 2px 0; border: 0; background: none; }
+.pub-ajustes .enq-chave strong { font-size: 14.5px; }
+.pub-regras-box { padding: 12px 0 0; }
+.pub-regras-box summary { min-height: 32px; display: flex; align-items: center; cursor: pointer; color: var(--muted); font-size: 13.5px; font-weight: 700; list-style: none; }
+.pub-regras-box summary::after { content: "+"; margin-left: auto; font-size: 18px; }
+.pub-regras-box[open] summary::after { content: "–"; }
+.pub-regras-box ul { margin-top: 4px; }

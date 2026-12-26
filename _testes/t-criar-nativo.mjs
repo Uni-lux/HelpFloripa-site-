@@ -31,26 +31,24 @@ const mais = (p) => p.locator("#btnComporFeed").click();
 const espera = (p, f, t = 9000) => p.waitForFunction(f, null, { timeout: t }).then(() => true, () => false);
 const fecharPub = async (p) => { await p.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith("hf-pub-auto-")) localStorage.removeItem(k); }); };
 
+const trocar = (p) => p.evaluate(() => window.__hfAbrirFlash()); // galeria do Flash; lá a pessoa ainda pode trocar para Publicação, Texto ou Enquete
 const diario = async () => {
   const { browser, p } = await abrir("feed.html");
   await p.waitForSelector("#btnComporFeed", { timeout: 20000 }); await espera(p, () => !!window.__hfAbrirFlash, 20000);
-  await mais(p); await p.waitForTimeout(900);
-  ok(await p.evaluate(() => window.__pedidos.length === 1 && window.__pedidos[0].modo === "diario" && !window.__pedidos[0].camera), "“+” abre a galeria do app em Publicação");
-  ok(await p.locator("#folhaPublicar.aberta").count() === 0, "desistir não abre o formulário");
-  await responder(p, { cancelado: true, espera: 700 }); await mais(p); await mais(p); await p.waitForTimeout(1000);
-  ok(await p.evaluate(() => window.__pedidos.length) === 2, "dois toques seguidos abrem uma vez só");
-  await responder(p, { modo: "enquete" }); await mais(p);
-  await p.waitForSelector("#folhaPublicar.aberta #pubEnquete:not([hidden])", { timeout: 9000 });
-  ok(await p.locator('.pub-tipo.ativo[data-tipo="enquete"]').count() === 1, "“Enquete” na barra abre o formulário na enquete");
+  await mais(p);
+  ok(await p.waitForSelector("#folhaPublicar.aberta", { timeout: 5000 }).then(() => true, () => false) && await p.evaluate(() => window.__pedidos.length === 0), "“+” abre o formulário, sem a galeria do app");
+  ok(await p.locator('.pub-tipo.ativo[data-tipo="texto"]').count() === 1, "começa em Texto");
   await p.locator("#folhaPublicar [data-fechar]").first().click(); await p.waitForTimeout(700);
-  await responder(p, { modo: "diario", quais: [0, 1] }); await mais(p);
+  await responder(p, { modo: "enquete" }); await trocar(p);
+  await p.waitForSelector("#folhaPublicar.aberta #pubEnquete:not([hidden])", { timeout: 9000 });
+  ok(await p.locator('.pub-tipo.ativo[data-tipo="enquete"]').count() === 1, "“Enquete” na galeria do Flash abre o formulário na enquete");
+  await p.locator("#folhaPublicar [data-fechar]").first().click(); await p.waitForTimeout(700);
+  await responder(p, { modo: "diario", quais: [0, 1] }); await trocar(p);
   await p.waitForSelector(".hfe-fundo", { timeout: 15000 });
   for (let i = 0; i < 2; i++) { await p.waitForSelector(".hfe-btn.pri:enabled", { timeout: 15000 }); await p.waitForTimeout(400); await p.locator(".hfe-btn.pri").last().click(); await p.waitForTimeout(900); }
   ok(await espera(p, () => document.querySelectorAll("#pubPrevia img").length >= 2) && await p.locator('.pub-tipo.ativo[data-tipo="foto"]').count() === 1, "2 fotos da galeria do app entram na publicação");
   ok(await p.evaluate(() => window.__apagou === true), "a cópia sai do celular depois de lida");
-  await p.screenshot({ path: "saida/criar-publicar.png" });
   await p.locator("#pubTexto").fill("Ainda escrevendo"); await p.waitForTimeout(900);
-  // Publicação não terminada: o "+" continua dela, sem passar pela galeria.
   await p.reload(); await espera(p, () => !!window.__hfAbrirFlash, 20000); await mais(p);
   await p.waitForSelector("#folhaPublicar.aberta", { timeout: 9000 });
   ok(await p.evaluate(() => window.__pedidos.length) === 0 && (await p.locator("#pubTexto").inputValue()) === "Ainda escrevendo", "publicação não terminada: o “+” volta para ela");
@@ -78,22 +76,22 @@ const flash = async () => {
 };
 const perfil = async () => {
   const { browser, p } = await abrir("usuarios.html"); await p.waitForSelector("#btnCompor", { state: "attached", timeout: 20000 }); await p.waitForTimeout(2500);
-  await responder(p, { modo: "texto" }); await p.evaluate(() => document.getElementById("btnCompor").click());
-  ok(await p.waitForSelector("#folhaPublicar.aberta", { timeout: 9000 }).then(() => true, () => false) && await p.evaluate(() => window.__pedidos.length === 1), "Perfil: publicar também começa pelo app");
+  await p.evaluate(() => document.getElementById("btnCompor").click());
+  ok(await p.waitForSelector("#folhaPublicar.aberta", { timeout: 9000 }).then(() => true, () => false) && await p.evaluate(() => window.__pedidos.length === 0), "Perfil: publicar também abre o formulário direto");
   semErro(p, "perfil"); await browser.close();
 };
 const site = async () => {
   // Sem permissão, erro do app ou arquivo ilegível: nunca fica travado.
   const { browser, p } = await abrir("feed.html", { camera: true }); await espera(p, () => !!window.__hfAbrirFlash, 20000);
-  await responder(p, { modo: "site", pedido: "diario" }); await mais(p);
+  await responder(p, { modo: "site", pedido: "diario" }); await trocar(p);
   ok(await p.waitForSelector("#folhaPublicar.aberta", { timeout: 9000 }).then(() => true, () => false), "sem a galeria: abre o formulário do site");
   await p.locator("#folhaPublicar [data-fechar]").first().click(); await p.waitForTimeout(600);
-  await responder(p, { falha: true }); await mais(p);
+  await responder(p, { falha: true }); await trocar(p);
   ok(await p.waitForSelector("#folhaPublicar.aberta", { timeout: 9000 }).then(() => true, () => false), "app falhou: abre o formulário do site");
   await p.locator("#folhaPublicar [data-fechar]").first().click(); await p.waitForTimeout(600);
-  await responder(p, { erro: "leitura" }); await mais(p);
+  await responder(p, { erro: "leitura" }); await trocar(p);
   ok(await espera(p, () => /Não deu para abrir o que você escolheu/.test(document.body.textContent)), "arquivo que não abre: avisa");
-  await responder(p, { modo: "javascript:alert(1)" }); await mais(p); await p.waitForTimeout(700);
+  await responder(p, { modo: "javascript:alert(1)" }); await trocar(p); await p.waitForTimeout(700);
   ok(await p.locator("#folhaPublicar.aberta").count() === 0, "resposta desconhecida é ignorada");
   await responder(p, { modo: "site", pedido: "flash" }); await p.evaluate(() => window.__hfAbrirFlash());
   ok(await p.waitForSelector(".flash-criar", { timeout: 9000 }).then(() => true, () => false), "sem câmera do app: o criador do site abre");
@@ -107,7 +105,7 @@ const video = async () => {
   if (!existsSync(W)) execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc=size=320x568:rate=15:duration=3", "-c:v", "libvpx", W]);
   const itens = [{ nome: "v.webm", mime: "video/webm", b64: readFileSync(W).toString("base64") }];
   const a = await abrir("feed.html", { itens }); await espera(a.p, () => !!window.__hfAbrirFlash, 20000);
-  await responder(a.p, { modo: "diario", quais: [0] }); await mais(a.p);
+  await responder(a.p, { modo: "diario", quais: [0] }); await trocar(a.p);
   ok(await a.p.waitForSelector("#folhaPublicar.aberta #pubPrevia:not([hidden]) video", { timeout: 25000 }).then(() => true, () => false), "vídeo gravado no app entra na publicação"); await fecharPub(a.p); semErro(a.p, "vídeo Diário"); await a.browser.close();
   const b = await abrir("feed.html?novoFlash=1", { itens, fila: [{ modo: "flash", quais: [0] }] });
   ok(await b.p.waitForSelector(".flash-criar video", { timeout: 25000 }).then(() => true, () => false), "vídeo gravado no app entra no flash"); semErro(b.p, "vídeo Flash"); await b.browser.close();

@@ -4676,6 +4676,9 @@ chat da equipe).
   só com ícone e número ao lado (nome só para o leitor de tela, `.rot`; não vale para os Vídeos, `.reel-lado`); sem nota = só as estrelas; menus ⋯, Compartilhar e filtro sem explicação; comentário num campo só
   (`.cf-campo`: foto, áudio, figurinha dentro; o enviar redondo aparece quando há o que publicar); "Enviar para" lê os perfis em lote; Nova publicação sem o selo "Publicando no Diário", sem dica e sem moldura.
   Teste `t-diario-enxuto.mjs [360|390|pc] [claro]`.
+  **Publicar (pedido dele com prints, 26/12/2026): o "+" abre SEMPRE o formulário; a galeria só ao tocar em "Escolher as fotos/o vídeo" ou Imagem** (o começo nativo do `criar-nativo.js` ficou só no Flash).
+  Tipos em pílula clara (preta no tema claro), a foto/vídeo/enquete/pergunta antes do texto (`#folhaPublicar[data-tipo]`, `order` no rede.css), cores neutras, Ajustes com o detalhe fechado, Agendar com dia e hora do site,
+  modelos de texto só no tipo Texto. Teste `STORAGE=1 t-publicar.mjs [claro]` (os 5 tipos e as 8 ferramentas até a gravação).
 - **ONDE PARAMOS (25/12/2026, fim do chat; leia primeiro):** etapa 4 do roteiro (revisão por área). Áreas 1 (acesso e institucionais) e 2 (Início e vitrines)
   prontas e no ar (PRs #389 a #391). **PRÓXIMA (26/12/2026, pedido dele): a REDE SOCIAL, começando pelo Diário; ver o item "Rede social primeiro". Depois: área 3, Meus negócios e planos** (`negocios.html/js/css`, gaveta `planos.js`), no mesmo estilo: compacto, linhas
   curtas, detalhe dentro da opção, sem explicação longa, com referência nas grandes plataformas. Regras e `functions:apagarConta` publicadas em 25/12: nada esperando publicação.

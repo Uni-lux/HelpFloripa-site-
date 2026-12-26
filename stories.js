@@ -16,7 +16,7 @@ import {
   fotosDoPost, urlSegura, lerResumosEstrelas, escolherLocal as escolherLugar, CORES_FIG, temaFig, comMencoes, uidsMencionados,
   responderNoChat, cartaoRespostaCaixa, comPerfilDeQuemRespondeu, fecharFolha, ajudaPublico, votosDaEnquete
 , proteger, ehProtegido, ligarStorage, publicacaoGuardada, abrirCompositor, abrirCompositorCom
-} from "./rede.js?v=249";
+} from "./rede.js?v=250";
 import { FILTROS, semFiltro, aplicarFiltro, imagemFiltrada, FiltroGL } from "./filtros-foto.js?v=3";
 import { lerPlano, nivelPlano } from "./planos-base.js?v=17";
 import { combinaPublico, leitorDe, temPublico, resumoPublico, publicoParaGravar } from "./publico-alvo.js?v=1";
@@ -773,11 +773,11 @@ export function novoFlash(aoPublicar) {
   if (criarPronto() && configFlash().modoInicial !== "texto") { criarPeloApp("flash", aoPublicar || null); return; }
   depoisDePublicar = aoPublicar || null; abrirCriador();
 }
-// O "+" do Diário e do perfil. No app do Android começa pela galeria do app; uma publicação não terminada continua de onde parou.
+// O "+" do Diário e do perfil abre SEMPRE o formulário (26/12/2026, pedido do dono): a galeria só aparece quando a pessoa toca para escolher
+// foto ou vídeo. (Na galeria do Flash, do app, ainda dá para trocar para Publicação, Texto ou Enquete.)
 let aoPublicarDiario = null;
 export const definirAoPublicarDiario = (fn) => { aoPublicarDiario = fn; };
 export function novaPublicacao() {
-  if (criarPronto() && !publicacaoGuardada()) { criarPeloApp("diario", null); return; }
   abrirCompositor({ aoPublicar: aoPublicarDiario });
 }
 // Começo nativo (criar-nativo.js): a galeria ou a câmera do app; a pessoa pode trocar lá entre publicação, flash, texto e

@@ -1727,7 +1727,7 @@ export async function verRespostasCaixa(item, alvo, aoMudar) {
       acao("chat", "Responder", () => responderNoChat(r.uid, cartaoRespostaCaixa(item.caixa, r, alvo)));
     }
     // Pôr a resposta no seu flash (como no Instagram): pergunta + resposta, sem o nome de quem respondeu.
-    acao("raio", "No flash", () => import("./stories.js?v=220").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
+    acao("raio", "No flash", () => import("./stories.js?v=221").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
     acao("lixo", "Apagar", async () => {
       if (!(await confirmarHF({ titulo: "Apagar esta resposta?", texto: "Ela some da sua caixa de perguntas.", ok: "Apagar", icone: "lixo" }))) return;
       try { await fb.deleteDoc(fb.doc(fb.db, "caixa_respostas", r.id)); todas = todas.filter((x) => x.id !== r.id); pintarNums(); pintarLista(); aoMudar?.(); } catch (e) { toast("Não foi possível apagar: " + erroAmigavel(e)); }
@@ -2566,7 +2566,7 @@ export const linkPublicacao = (post) => `${location.origin}${location.pathname.r
 // Compartilhar: no seu flash (como no Instagram), pelo Mensagens ou o link (outros apps).
 export async function compartilharPublicacao(post) {
   abrirOpcoes("Compartilhar", [
-    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=220").then((m) => m.compartilharNoFlash(post)); } },
+    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=221").then((m) => m.compartilharNoFlash(post)); } },
     { rotulo: "Enviar pelo Mensagens", icone: "enviar", fn: () => enviarParaAmigos(post) },
     { rotulo: "Compartilhar link", icone: "compartilhar", fn: () => compartilharLink(post) }
   ]);
@@ -2956,7 +2956,8 @@ function postDoCompositor() {
 function pintarModelos() {
   const box = $("pubModelosBox"); if (!box) return;
   const p = postDoCompositor();
-  const lista = modelosDe(p);
+  // Foto ou vídeo ainda não escolhidos, enquete ainda sem pergunta: os modelos de texto (Citação...) não valem aqui.
+  const lista = pubTipo !== "texto" && !p.mediaUrl && !p.enquete ? [] : modelosDe(p);
   box.hidden = !lista.length;
   if (!lista.length) { $("pubModelos").replaceChildren(); return; }
   const atual = layoutDe(p);
@@ -3098,6 +3099,7 @@ function pintarTipo() {
   $("pubTipos").querySelectorAll(".pub-tipo").forEach((b) => { const on = b.dataset.tipo === pubTipo; b.classList.toggle("ativo", on); b.setAttribute("aria-selected", String(on)); });
   $("pubTipoVideo").hidden = !storageFns;
   const t = TIPOS_PUB[pubTipo];
+  $("folhaPublicar").dataset.tipo = pubTipo; // a ordem do formulário muda com o tipo (rede.css): a foto, o vídeo ou a enquete vêm antes do texto
   $("pubTipoDica").textContent = t.dica;
   $("pubTexto").placeholder = t.ph;
   $("pubFoto").hidden = !t.fotos; $("pubVideo").hidden = pubTipo !== "video";
@@ -3141,8 +3143,8 @@ function abrirAjustesPub() {
   pubAjustes ||= AJUSTES_PADRAO();
   const corpo = abrirLista(`Ajustes · ${TIPOS_PUB[pubTipo].nome}`);
   const w = el("div", "pub-ajustes");
-  const sec = (titulo, sub) => { const s = el("section", "pa-sec"); s.append(el("strong", null, titulo)); if (sub) s.appendChild(el("p", "pa-sub", sub)); w.appendChild(s); return s; };
-  const qc = sec("Quem pode comentar", "Vale só para esta publicação. O padrão da conta fica em Configurações → Diário e Flash.");
+  const sec = (titulo, sub) => { const s = el("section", "pa-sec"); if (titulo) s.append(el("strong", null, titulo)); if (sub) s.appendChild(el("p", "pa-sub", sub)); w.appendChild(s); return s; };
+  const qc = sec("Quem pode comentar");
   const chips = el("div", "pa-chips");
   [["todos", "Todos"], ["seguidores", "Seguidores"], ["mutuos", "Quem eu sigo de volta"], ["ninguem", "Ninguém"]].forEach(([v, n]) => {
     const b = el("button", "pa-chip", n); b.type = "button"; b.setAttribute("aria-pressed", String(pubAjustes.quemComenta === v));
@@ -3150,20 +3152,20 @@ function abrirAjustesPub() {
     chips.appendChild(b);
   });
   qc.appendChild(chips);
-  const ve = sec("Estrelas");
+  const ve = sec("");
   ve.appendChild(linhaChave(pubAjustes, "ocultarNotas", { titulo: "Ocultar o número de estrelas", sub: "Quem vê só dá a própria nota. Você continua vendo a média e quem deu." }));
   ve.addEventListener("change", () => pintarTipo());
   if (pubTipo === "enquete" && pubEnquete) {
-    const se = sec("Enquete", "O prazo fica no quadro da enquete, no formulário.");
+    const se = sec("");
     se.appendChild(linhaChave(pubEnquete, "anonima", { titulo: "Votação anônima", sub: "Ninguém vê quem votou, nem você" }));
     se.addEventListener("change", () => pintarEnqueteCompositor());
   }
   if (pubTipo === "caixa" && pubCaixa) {
-    const sc = sec("Caixa de perguntas");
+    const sc = sec("");
     sc.appendChild(linhaChave(pubCaixa, "anonima", { titulo: "Respostas anônimas", sub: "Você não vê quem respondeu" }));
     sc.addEventListener("change", () => pintarCaixaCompositor());
   }
-  const regras = sec("Regras deste tipo");
+  const regras = el("details", "pub-regras-box"); regras.appendChild(el("summary", null, `O que cabe em ${TIPOS_PUB[pubTipo].nome}`)); w.appendChild(regras);
   const ul = el("ul", "pub-regras");
   ({
     texto: ["Texto obrigatório, até 1.000 letras.", "Uma imagem casada com o texto (aí até 500 letras).", "Sem enquete, caixa de perguntas ou vídeo junto."],
@@ -3258,7 +3260,7 @@ function pintarCaixaCompositor() {
   cab.appendChild(tirar);
   const perg = el("input", "pe-pergunta"); perg.type = "text"; perg.maxLength = 120; perg.placeholder = "Ex.: Me faça uma pergunta"; perg.value = pubCaixa.pergunta; perg.setAttribute("aria-label", "Texto da caixa de perguntas");
   perg.addEventListener("input", () => { pubCaixa.pergunta = perg.value; });
-  box.replaceChildren(cab, perg, el("small", "pe-dica", "Quem vê escreve a resposta numa caixa de texto. As respostas chegam só para você."),
+  box.replaceChildren(cab, perg, el("small", "pe-dica", "Só você vê as respostas."),
     linhaChave(pubCaixa, "anonima", { titulo: "Respostas anônimas", sub: "Você não vê quem respondeu" }));
 }
 function caixaDoCompositor() {
@@ -3440,16 +3442,19 @@ function escolherAgenda() {
   const corpo = abrirLista("Agendar publicação");
   const minimo = new Date(Date.now() + 10 * 60000), maximo = new Date(Date.now() + 59 * 864e5);
   const iso = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-  const campo = el("input", "busca-enviar"); campo.type = "datetime-local"; campo.min = iso(minimo); campo.max = iso(maximo);
-  campo.value = iso(pubAgenda || new Date(Date.now() + 3600e3)); campo.setAttribute("aria-label", "Data e hora da publicação");
+  const atual = iso(pubAgenda || new Date(Date.now() + 3600e3));
+  const campo = (tipo, rotulo, valor) => { const l = el("label", "ag-campo"), i = el("input"); i.type = tipo; i.value = valor; i.setAttribute("aria-label", rotulo); l.append(el("span", null, rotulo), i); l.campo = i; return l; };
+  const dia = campo("date", "Dia", atual.slice(0, 10)), hora = campo("time", "Hora", atual.slice(11));
+  dia.campo.min = iso(minimo).slice(0, 10); dia.campo.max = iso(maximo).slice(0, 10);
   const ok = el("button", "btn pri", "Agendar"); ok.type = "button";
-  const nota = el("p", "pub-dica", "A publicação aparece para todos na hora escolhida. Até lá, só você vê (no seu perfil, marcada como agendada).");
+  const nota = el("p", "pub-dica", "Até lá, só você vê, no seu perfil.");
+  const caixa = el("div", "ag-caixa"), linha = el("div", "ag-linha"); linha.append(dia, hora);
   ok.addEventListener("click", () => {
-    const d = new Date(campo.value);
+    const d = new Date(`${dia.campo.value}T${hora.campo.value}`);
     if (!(d > minimo - 60000 && d < maximo)) { toast("Escolha de 10 minutos a 59 dias a partir de agora."); return; }
     pubAgenda = d; pintarExtras(); fecharFolha("folhaLista");
   });
-  corpo.append(campo, nota, ok);
+  caixa.append(linha, nota, ok); corpo.appendChild(caixa);
 }
 // Rascunhos: rascunhos/{uid}/itens (texto e fotos; só você vê).
 async function salvarRascunho() {
@@ -3483,7 +3488,7 @@ async function abrirRascunhos() {
     if (s.empty && s.metadata.fromCache) { corpo.replaceChildren(el("div", "lista-vazia", "Sem conexão: não deu para carregar os rascunhos.")); return; }
     const itens = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => ms(b.atualizadoEm) - ms(a.atualizadoEm));
     corpo.replaceChildren();
-    if (!itens.length) { corpo.appendChild(el("div", "lista-vazia", "Nenhum rascunho. Use \"Salvar rascunho\" para guardar uma publicação e terminar depois.")); return; }
+    if (!itens.length) { corpo.appendChild(el("div", "lista-vazia", "Nenhum rascunho ainda.")); return; }
     itens.forEach((r) => {
       const l = el("div", "rascunho");
       const th = el("div", "th"); if (r.fotos?.[0]) th.style.backgroundImage = `url("${r.fotos[0]}")`; else th.appendChild(icone("rascunho", "i"));
@@ -3519,7 +3524,7 @@ function mostrarPreviaPublicacao() {
       const v = pubTipo === "video";
       const b = el("button", "pub-escolher"); b.type = "button"; b.id = "pubEscolher";
       const ic = el("span", "ic"); ic.append(icone(v ? "reels" : "imagem"));
-      b.append(ic, el("strong", null, v ? "Escolher o vídeo" : "Escolher as fotos"), el("small", null, v ? "Até 5 minutos" : "De 1 a 4 fotos · toque para abrir a galeria"));
+      b.append(ic, el("strong", null, v ? "Escolher o vídeo" : "Escolher as fotos"), el("small", null, v ? "Até 5 minutos" : "De 1 a 4 fotos"));
       b.addEventListener("click", () => $(v ? "pubArquivoVideo" : "pubArquivoFoto").click());
       box.classList.add("vazia");
       box.append(b);

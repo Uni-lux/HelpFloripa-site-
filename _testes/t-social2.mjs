@@ -39,7 +39,7 @@ ok((await pa.locator("#pubTexto").inputValue()) === "Ideia para depois", "rascun
 await pa.locator("#pubTexto").fill("Promoção de amanhã #oferta");
 await pa.locator("#pubAgendar").tap(); await pa.waitForTimeout(500);
 const quando = new Date(Date.now() + 2 * 3600e3); const iso = new Date(quando.getTime() - quando.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-await pa.locator("#listaCorpo input[type=datetime-local]").fill(iso);
+await pa.locator("#listaCorpo input[type=date]").fill(iso.slice(0, 10)); await pa.locator("#listaCorpo input[type=time]").fill(iso.slice(11));
 await pa.locator("#listaCorpo button", { hasText: "Agendar" }).tap(); await pa.waitForTimeout(300);
 ok((await pa.locator("#pubEnviar").textContent()) === "Agendar" && (await pa.locator("#pubAgenda").textContent()).includes("Agendada"), "compor: agendado (botão vira Agendar)");
 await pa.locator("#pubEnviar").tap(); await pa.waitForTimeout(2500);
