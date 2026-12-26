@@ -11,10 +11,10 @@ import { fotoSegura } from "./seguranca.js?v=8";
 import { enfeitarSelect } from "./escolha.js?v=5";
 import { estrelas, lerResumos, media } from "./avaliacoes.js?v=34";
 import { docComValidade, docsComValidade, docsPorIds, buscarDeNovo } from "./leituras.js?v=9";
-import { ligarPuxar } from "./puxar-atualizar.js?v=16";
+import { ligarPuxar } from "./puxar-atualizar.js?v=17";
 import { fundoSuave } from "./fotos-suaves.js?v=1";
-import { prepararAoTocar, escolherVitrine } from "./deslizar-flash.js?v=17";
-import { ligarTopoQueSome } from "./barra-rede.js?v=24"; // topo e barra de baixo acompanham o dedo, como na rede
+import { prepararAoTocar, escolherVitrine } from "./deslizar-flash.js?v=18";
+import { ligarTopoQueSome } from "./barra-rede.js?v=25"; // topo e barra de baixo acompanham o dedo, como na rede
 import { ligarQuadro } from "./quadro-rede.js?v=4"; // a barra leva direto para a rede (rede.html)
 ligarTopoQueSome(); ligarQuadro();
 // Dedo parado numa classe ou num cartão: a vitrine começa a carregar por trás (quando o toque termina, ela já está pronta).
@@ -23,7 +23,7 @@ import { ordenarJusto, relevancia, dadosNegocio } from "./relevancia.js?v=5";
 import { lerPlano, nivelPlano, seloPlano, semPausados, mostraSelo, corDoPlano, planosDosDonos } from "./planos-base.js?v=17";
 import { minhaPosicao, comDistancia, textoDistancia, pedirLocalizacao, rotuloPosicao, esquecerPosicao, posicaoGuardada } from "./perto.js?v=3";
 import { lerLocal, salvarLocal, rotuloLocal, noLocal, escolherLocal, atualizarPeloGps, aoMudarLocal } from "./local-escolhido.js?v=3";
-import { CATEGORIAS, FINALIDADE, NOMES_TIPO, PAGINA_TIPO, moeda, nomeCategoria, nomeCat } from "./vitrine.js?v=155";
+import { CATEGORIAS, FINALIDADE, NOMES_TIPO, PAGINA_TIPO, moeda, nomeCategoria, nomeCat } from "./vitrine.js?v=156";
 import { lerComunidade, cartaoComunidade, filtrosComunidade } from "./comunidade-cartao.js?v=4";
 import { lerPorLocal, quandoVisivel } from "./por-local.js?v=2";
 import { NOME_UF } from "./endereco.js?v=1";

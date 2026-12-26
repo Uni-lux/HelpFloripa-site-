@@ -32,7 +32,8 @@ ok(await pa.locator("#pubPrevia .pub-foto").count() === 3 && await pa.locator(".
 await pa.screenshot({ path: "saida/diario-compor.png" });
 await pa.locator("#pubEnviar").click();
 await pa.waitForFunction(() => !document.getElementById("folhaPublicar")?.classList.contains("aberta"), null, { timeout: 30000 }).catch(() => {});
-const snap = await db.collection("diario").where("autorId", "==", U.ana).get();
+// O envio segue em segundo plano (envio-fundo.js): espera ele terminar.
+let snap; for (let i = 0; i < 40; i++) { snap = await db.collection("diario").where("autorId", "==", U.ana).get(); if (snap.docs.some((d) => d.data().texto === "Obra pronta: antes e depois")) break; await pa.waitForTimeout(300); }
 console.log("posts da Ana logo depois de publicar:", snap.size);
 const pub = snap.docs.map((d) => ({ id: d.id, ...d.data() })).find((p) => p.texto === "Obra pronta: antes e depois");
 if (process.argv[2] === "ar") {
@@ -60,7 +61,7 @@ pb.setDefaultTimeout(4000);
 await duplo(); ok(await pb.waitForSelector(".post-card .coracao-pulo", { timeout: 3000 }).then(() => true, () => false), "toque duplo: o coração aparece na foto"); await pb.screenshot({ path: "saida/diario-coracao.png" });
 await pb.waitForTimeout(1800); let e1 = await estado(); ok(e1.on === "true" && e1.n === "1" && await gravada() === 5, "curtiu: coração cheio, 1, e gravou " + JSON.stringify(e1));
 await duplo(); await pb.waitForTimeout(1500); e1 = await estado(); ok(e1.on === "true" && e1.n === "1", "toque duplo de novo não tira");
-await cur.tap(); await pb.waitForTimeout(1500); ok(await cur.getAttribute("aria-pressed") === "false" && await cur.locator(".n").count() === 0 && await gravada() === undefined, "tocar no coração tira a curtida");
+await cur.tap(); await pb.waitForTimeout(1500); ok(await cur.getAttribute("aria-pressed") === "false" && await cur.locator(".n").count() === 0 && await gravada() === undefined, "tocar no coração tira a curtida " + JSON.stringify([await estado(), await gravada()]));
 for (let k = 0; k < 5; k++) await cur.tap(); await pb.waitForTimeout(3000); e1 = await estado(); ok(e1.on === "true" && e1.n === "1" && await gravada() === 5, "5 toques seguidos: vale o último " + JSON.stringify(e1));
 pb.setDefaultTimeout(30000);
 // Barra da publicação (estilo Instagram): comentar, enviar, compartilhar e salvar.
@@ -95,7 +96,7 @@ ok(await pa.locator(".post-card", { hasText: "(Trindade)" }).count() === 1, "edi
 await pa.goto(new URL("usuarios.html", pa.url()).href); await pa.waitForSelector("#gradePosts .tile", { timeout: 30000 }); await pa.waitForTimeout(1000);
 ok(await pa.locator("#gradePosts .tile[data-fotos='3'] .marca-fotos").count() === 1, "perfil: miniatura com a marca de várias fotos");
 await pa.locator("#gradePosts .tile[data-fotos='3']").tap(); await pa.waitForTimeout(1200);
-ok(await pa.locator("#postMidia .carrossel.varias img").count() === 3, "perfil: publicação abre com as 3 fotos");
-ok(await pa.locator("#postSocial .interacoes .acao").count() === 6, "perfil: publicação aberta tem curtir, comentar, salvar, republicar, compartilhar e enviar");
+ok(await pa.locator("#folhaFeed.aberta .pfd-item >> nth=0").locator(".carrossel.varias img").count() === 3, "perfil: publicação abre com as 3 fotos");
+ok(await pa.locator("#folhaFeed.aberta .pfd-item >> nth=0").locator(".interacoes .acao").count() === 6, "perfil: publicação aberta tem curtir, comentar, salvar, republicar, compartilhar e enviar");
 await pa.screenshot({ path: "saida/diario-perfil.png" });
 await A.browser.close(); await B.browser.close();

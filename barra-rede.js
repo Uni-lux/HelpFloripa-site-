@@ -4,7 +4,7 @@
 // tem o rede.css (que já traz o mesmo estilo).
 // =====================================================
 import { ligarQuadro, casca } from "./quadro-rede.js?v=4";
-import { ligarDeslizarFlash } from "./deslizar-flash.js?v=17";
+import { ligarDeslizarFlash } from "./deslizar-flash.js?v=18";
 export const ITENS_BARRA = [
   ["diario", "feed.html", "feed", "Diário"],
   ["explorar", "feed.html?aba=explorar", "bussola", "Explorar"],
@@ -156,6 +156,11 @@ export function montarBarra(ativo) {
 export function marcarBarra(ativo) {
   casca()?.marcou(ativo, window); // dentro da rede (rede.html): a casca acompanha a troca Diário ↔ Explorar
   document.querySelectorAll("#barraRede [data-barra]").forEach((a) => (a.dataset.barra === ativo ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
+}
+// A foto fica anotada no aparelho: a barra do Início e a da casca da rede já nascem com ela (sai junto com a conta: confirmar.js).
+export function anotarAvatarBarra(foto, nome) {
+  const n = String(nome || "").trim().split(/\s+/).map((p) => p[0] || "").slice(0, 2).join("").toUpperCase();
+  try { localStorage.setItem("hf-barra-av", JSON.stringify({ f: /^https:/.test(foto || "") ? foto : "", n })); } catch {}
 }
 // Foto (ou iniciais) do perfil no item Perfil, para páginas sem o rede.js.
 export function pintarAvatarBarra(foto, nome) {

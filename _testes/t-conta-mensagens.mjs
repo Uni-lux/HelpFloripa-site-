@@ -23,7 +23,14 @@ if (faz("pagina")) {
     if (k === "conta") await p.goBack(); else await p.click(".topo [data-voltar]");
     ok(await ate(() => p.locator("#cfgvInicio").isVisible()), `voltar da página ${k} cai no menu`);
   }
-  await p.click('[data-ir="conta"]'); await p.click('[data-escolha="cfgGenero"]');
+  await p.click('[data-ir="conta"]');
+  ok(/ana/.test(await p.textContent("#cfgMeuEmailTxt")), "e-mail da conta em Dados da conta");
+  await p.click("#cfgCelular"); await p.waitForSelector("#folhaCelular.aberta"); await p.fill("#celNumero", "489912"); await p.click("#celSalvar"); await espera(300);
+  ok(await p.locator("#folhaCelular.aberta").count() === 1, "número incompleto não salva");
+  await p.fill("#celNumero", "48991234567"); await p.screenshot({ path: "saida/conta-celular.png" }); await p.click("#celSalvar");
+  ok(await ate(async () => (await conta(U.ana)).telefone === "(48) 99123-4567") && await ate(async () => (await p.textContent("#cfgCelularTxt")) === "(48) 99123-4567"), "celular salvo e à mostra");
+  await p.click("#cfgNasc"); ok(await ate(() => p.locator("#folhaNasc.aberta, .hf-confirma-fundo").first().isVisible()), "nascimento abre"); await p.keyboard.press("Escape"); await espera(600);
+  await p.click('[data-escolha="cfgGenero"]');
   await p.waitForSelector("#folhaOpcoes.aberta"); await espera(300); await p.screenshot({ path: "saida/conta-genero.png" });
   await p.locator("#opcoesCorpo button", { hasText: "Feminino" }).click();
   ok(await ate(async () => (await conta(U.ana)).genero === "f"), "gênero gravado pela lista");

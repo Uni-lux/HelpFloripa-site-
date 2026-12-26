@@ -38,8 +38,8 @@
   <link rel="stylesheet" href="vitrines-app.css?v=2" />
   <script type="module" src="firebase.js"></script>
   <script type="module" src="auth-guard.js"></script>
-  <script type="module" src="categoria.js?v=141"></script>
-  <script type="module" src="vitrine.js?tipo=automotivo&v=151"></script>
+  <script type="module" src="categoria.js?v=142"></script>
+  <script type="module" src="vitrine.js?tipo=automotivo&v=152"></script>
 </head>
 <body data-classe="automotivo" class="vt-app com-barra pg-compacta">
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -192,5 +192,6 @@
     <a href="mensagens.html" data-barra="mensagens"><svg class="i bi" aria-hidden="true"><use href="#i-chat"/></svg><span>Mensagens</span><b class="ponto-badge" id="atalhoBadgeMensagens" hidden></b></a>
     <a href="usuarios.html" data-barra="perfil"><span class="mini-av" id="topoAvatar" aria-hidden="true"><svg class="i xs" aria-hidden="true"><use href="#i-perfil"/></svg></span><span>Meu perfil</span></a>
   </nav>
+  <script>try{var o=JSON.parse(localStorage.getItem("hf-barra-av")||"null"),a=document.getElementById("topoAvatar");if(o&&a){if(/^https:\/\/firebasestorage\.googleapis\.com\//.test(o.f||"")){var i=document.createElement("img");i.src=o.f;i.alt="";a.replaceChildren(i)}else if(o.n)a.textContent=String(o.n).slice(0,2)}}catch(x){}</script>
 </body>
 </html>

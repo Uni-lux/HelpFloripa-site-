@@ -158,14 +158,14 @@ import("./voltar.js?v=25").then((m) => m.ligarVoltar()).catch((e) => console.war
 // Capa dos vídeos (no lugar da capa cinza com ▶ do celular): capas-videos.js.
 import("./capas-videos.js?v=4").catch((e) => console.warn("[Capas]", e?.message || e));
 // "Voltar" que tiraria a pessoa do site pergunta antes ("Sair do Help Floripa?").
-import("./confirmar.js?v=25").then((m) => m.guardarSaida()).catch((e) => console.warn("[Saída]", e?.message || e));
+import("./confirmar.js?v=26").then((m) => m.guardarSaida()).catch((e) => console.warn("[Saída]", e?.message || e));
 
 // Aviso temporário de manutenção (liga e desliga no próprio manutencao.js).
 // Service worker (sw.js): guarda no aparelho as páginas, os arquivos com ?v= (não mudam) e as fotos já vistas; sem
 // internet abre o que já foi baixado (14/12/2026).
 if ("serviceWorker" in navigator && (location.protocol === "https:" || /^(127\.0\.0\.1|localhost)$/.test(location.hostname)))
   navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch((e) => console.warn("[App]", e?.message || e));
-import("./sem-menu-imagem.js?v=10").catch(() => {});
+import("./sem-menu-imagem.js?v=11").catch(() => {});
 // Sem internet: pílula "mostrando o que já foi baixado" e as páginas principais guardadas no aparelho (sem-internet.js).
 import("./sem-internet.js?v=9").then((m) => m.ligarSemInternet()).catch(() => {});
 import("./fotos-suaves.js?v=1").catch(() => {}); // fotos entram suaves (brilho até chegar, depois desfocada → nítida)

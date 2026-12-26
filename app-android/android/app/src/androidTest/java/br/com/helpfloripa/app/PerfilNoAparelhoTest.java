@@ -66,6 +66,25 @@ public class PerfilNoAparelhoTest {
         ins.runOnMainSync(() -> v.rolarPara(0)); Thread.sleep(1500); ins.runOnMainSync(() -> r[0] = v.rolagem()); assertTrue("volta ao começo " + r[0], r[0] < 2);
         JSONObject[] k = {null}; ins.runOnMainSync(() -> k[0] = v.copia()); assertTrue("cópia para a próxima vez", k[0].getJSONArray("ordem").length() > 2 && k[0].has("topo"));
     }
+    /** Janela da página por cima da tela do app (TelasPlugin.vidro): a página transparente deixa ver a tela parada atrás e recebe os toques. */
+    @Test public void vidro() throws Exception {
+        montar("perfil-modelo.json"); android.widget.FrameLayout[] w = {null}; List<String> toques = new ArrayList<>();
+        ins.runOnMainSync(() -> {
+            android.widget.FrameLayout f = new android.widget.FrameLayout(t); ((ViewGroup) v.getParent()).removeView(v);
+            // No lugar da página, uma janela comum transparente (o WebView do Android virtual cai sem placa de vídeo).
+            w[0] = new android.widget.FrameLayout(t); w[0].setOnClickListener((x) -> toques.add("pagina")); android.view.View verm = new android.view.View(t); verm.setBackgroundColor(0xffff0000);
+            w[0].addView(verm, new android.widget.FrameLayout.LayoutParams(-1, 500, android.view.Gravity.BOTTOM));
+            f.addView(w[0], -1, -1); f.addView(v, -1, -1); f.setFitsSystemWindows(true); t.setContentView(f);
+        });
+        Thread.sleep(1500); foto("vidro-0"); Bitmap a = ins.getUiAutomation().takeScreenshot().copy(Bitmap.Config.ARGB_8888, false);
+        ins.runOnMainSync(() -> v.setTranslationZ(-1)); Thread.sleep(2500); foto("vidro-1"); Bitmap b = ins.getUiAutomation().takeScreenshot().copy(Bitmap.Config.ARGB_8888, false);
+        int W = a.getWidth(), H = a.getHeight(), dif = 0; for (int x = 5; x < W; x += 9) for (int q = H / 8; q < H / 2; q += 9) if (a.getPixel(x, q) != b.getPixel(x, q)) dif++;
+        assertTrue("a tela do app não mudou nem um ponto por trás: " + dif, dif == 0);
+        assertTrue("a janela da página está por cima: " + Integer.toHexString(b.getPixel(W / 2, H * 8 / 10)), b.getPixel(W / 2, H * 8 / 10) == 0xffff0000);
+        int antes = pediu.size(); long t0 = SystemClock.uptimeMillis(); ev(t0, MotionEvent.ACTION_DOWN, W / 2f, H * .3f); Thread.sleep(60); ev(t0, MotionEvent.ACTION_UP, W / 2f, H * .3f); Thread.sleep(2500);
+        assertTrue("os toques vão para a página " + toques, toques.size() == 1 && pediu.size() == antes);
+        ins.runOnMainSync(() -> v.setTranslationZ(0)); Thread.sleep(800); foto("vidro-2");
+    }
     @Test public void claro() throws Exception { montar("perfil-modelo-claro.json"); foto("perfil-3-claro"); }
     @Test public void configuracoes() throws Exception {
         montar("config-modelo.json"); foto("perfil-4-config"); toque("Aparência", 60); assertTrue("item " + pediu, pediu.toString().contains("toque:Aparência"));

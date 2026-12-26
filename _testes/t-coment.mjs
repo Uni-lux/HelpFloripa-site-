@@ -41,11 +41,16 @@ await pa.screenshot({ path: "saida/coment-quem-reagiu.png" });
 await pa.keyboard.press("Escape"); await pa.waitForTimeout(400);
 ok(await pa.locator(".selo-autor").count() >= 1, "selo \"Autor\" na resposta do dono");
 // reagir com emoji (abre a escolha)
-await pa.locator(".fio-coment.fixado .coment-reagir").first().click();
+await pa.locator(".fio-coment.fixado .coment-reagir").first().click({ delay: 600 });
 await pa.waitForSelector(".reacao-pop", { timeout: 3000 });
 await pa.screenshot({ path: "saida/coment-reacao.png" });
 await pa.locator(".reacao-pop button", { hasText: "😂" }).click(); await pa.waitForTimeout(1200);
-ok((await pa.locator(".fio-coment.fixado .coment-reagir").first().textContent()).includes("😂") && (await pa.locator(".fio-coment.fixado .coment-reacoes").first().textContent()).includes("😂"), "reagiu com 😂");
+ok((await pa.locator(".fio-coment.fixado .coment-reagir").first().textContent()).includes("😂") && (await pa.locator(".fio-coment.fixado .coment-emos").first().textContent()).includes("😂"), "reagiu com 😂");
+// um toque no coração: tira e curte
+const cor = pa.locator(".fio-coment.fixado .coment-reagir").first();
+await cor.tap(); await pa.waitForTimeout(900); ok((await cor.getAttribute("aria-pressed")) === "false", "um toque tira a reação");
+await cor.tap(); await pa.waitForTimeout(900); ok(await cor.evaluate((x) => x.classList.contains("ativo")) && (await db.doc(`curtidas_comentarios/k1_${U.ana}`).get()).data()?.reacao === "❤️", "um toque no coração curte");
+await cor.click({ delay: 600 }); await pa.locator(".reacao-pop button", { hasText: "😂" }).click(); await pa.waitForTimeout(900);
 const rDoc = (await db.doc(`curtidas_comentarios/k1_${U.ana}`).get()).data();
 ok(rDoc?.reacao === "😂" && rDoc?.comentarioAutorId === U.edu, "reação gravada (com o autor do comentário, para o aviso): " + rDoc?.reacao);
 // enviar para amigos
