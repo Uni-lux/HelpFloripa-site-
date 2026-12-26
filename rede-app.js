@@ -235,6 +235,7 @@ function porCima(w, sim) {
   const n = Math.max(0, (cimas.get(id) || 0) + (sim ? 1 : -1));
   if (n) cimas.set(id, n); else cimas.delete(id);
   quadros[id].classList.toggle("por-cima", n > 0);
+  quadros[id].style.zIndex = sim && pagina?.f.style.zIndex ? "30" : ""; // ligação que chega com uma página aberta de dentro do perfil: fica na frente dela
   visivel(id, n > 0 || QUADRO_DE[atual] === id);
   msgs?.conferir(); telas?.conferir(); diario?.conferir();
 }
