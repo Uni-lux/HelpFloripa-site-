@@ -51,6 +51,7 @@ final class Criar {
                 t.setOnClickListener(v -> { if (!x[0].equals(this.modo)) ao.para(x[0]); }); abas.addView(t);
             }
             rola.addView(abas, new android.widget.FrameLayout.LayoutParams(-1, -2)); addView(rola, new LayoutParams(-1, -2)); pintar(modo);
+            if (FLASH.equals(modo)) { rola.setVisibility(GONE); atalhos.setPadding(0, TelaMidia.dp(a, 8), 0, TelaMidia.dp(a, 8)); } // quem abriu o Flash já escolheu: sem "Publicação · Flash · Texto · Enquete" (print do dono, 26/12/2026)
         }
         private TextView atalho(String t, String m) {
             TextView v = TelaMidia.texto(tela, t, 13.5f, TelaMidia.TEXTO, true); v.setGravity(Gravity.CENTER); v.setMinHeight(TelaMidia.dp(tela, 40)); v.setPadding(TelaMidia.dp(tela, 16), 0, TelaMidia.dp(tela, 16), 0);

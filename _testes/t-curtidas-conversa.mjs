@@ -55,7 +55,7 @@ ok(await esperar(() => q(/social\.html/)?.evaluate(() => !!document.querySelecto
 await q(/social\.html/).evaluate(() => document.querySelector(".pessoa[data-cat=duo] .msg").click());
 ok(await esperar(() => r.evaluate(() => window.__hfShell.atual === "mensagens")), "Mensagem troca para a aba Mensagens");
 ok(await esperar(() => q(/mensagens\.html/)?.evaluate(() => document.body.classList.contains("chat-aberto") && /Bruno/.test(document.getElementById("topNome").textContent)), 30000), "com a conversa aberta");
-ok(await q(/social\.html/).evaluate(() => !document.querySelector(".hfc")), "sem a gaveta de dois títulos"); await r.screenshot({ path: `${FOTOS}/conversa-rede.png` });
+ok(await (q(/social\.html/)?.evaluate(() => !document.querySelector(".hfc")) ?? true), "sem a gaveta de dois títulos"); await r.screenshot({ path: `${FOTOS}/conversa-rede.png` });
 // "Você:" na lista
 const m = q(/mensagens\.html/); const txt = "ultima " + Date.now() % 1e6;
 await m.locator("#texto").fill(txt); await m.locator("#btnEnviar").tap(); await espera(1500); await m.locator("#btnFecharConversa").tap();

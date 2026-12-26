@@ -3,17 +3,17 @@
 // Conta, endereço, aparência, privacidade, notificações,
 // contas bloqueadas e restritas, sair e excluir a conta.
 // =====================================================
-import { ligarTelaNativa } from "./tela-nativa.js?v=8";
+import { ligarTelaNativa } from "./tela-nativa.js?v=9";
 import { gravarNaRede } from "./gravar-rede.js?v=1";
-import { avisoHF } from "./confirmar.js?v=26";
+import { avisoHF } from "./confirmar.js?v=27";
 import { CATEGORIAS_PUSH, pushDisponivel, precisaInstalar, estadoPush, ativarPush, desativarPush, salvarPrefPush, enviarTeste, ehApp, telaCheiaLiberada, abrirAjusteTelaCheia, abrirAjusteSom } from "./push.js?v=19";
 import {
   $, pintarAvatar, toast, erroAmigavel, abrirFolha, fecharFolha, abrirLista, config, salvarConfig, aplicarTema,
   fb, authFns, eu, refUsuario, dados, perfis, meusBloqueios, restritos, obterPerfil, linhaPessoa,
   desbloquear, alternarRestricao, marcarPresenca, iniciarRede, montarBarraRede, pintarBarraRede, ouvirAvisos, salvarPrivacidadeConta, confirmarHF, abrirOpcoes, pilha
-} from "./rede.js?v=259";
+} from "./rede.js?v=260";
 import { MOTIVOS_DESATIVAR, desativarConta, pedirExclusao, reautenticar, provedor } from "./conta.js?v=25";
-import { ligarEditarPerfil, abrirEditar, formatarTel } from "./editar-perfil.js?v=21";
+import { ligarEditarPerfil, abrirEditar, formatarTel } from "./editar-perfil.js?v=22";
 import { camposEndereco, textoCidade } from "./endereco.js?v=1";
 import { salvarPerfil, emailDaConta } from "./funcoes.js?v=9";
 import { senhaForte, primeiroProblema, ligarSenhaForte } from "./senha-forte.js?v=2";
@@ -167,11 +167,11 @@ document.querySelectorAll("#cfgComenta [data-valor]").forEach((b) => b.addEventL
   try { await fb.setDoc(refUsuario, { diarioConfig: { quemComenta: v } }, { merge: true }); toast("Salvo: vale para as próximas publicações"); }
   catch (e) { toast("Não foi possível salvar: " + erroAmigavel(e)); }
 }));
-$("cfgFlash").addEventListener("click", () => import("./stories.js?v=230").then((m) => {
+$("cfgFlash").addEventListener("click", () => import("./stories.js?v=231").then((m) => {
   m.abrirConfigFlash();
   const f = $("folhaLista"); const volta = () => { f?.removeEventListener("fechada", volta); setTimeout(pintarConfig, 60); }; f?.addEventListener("fechada", volta);
 }));
-$("cfgInsights").addEventListener("click", () => import("./insights.js?v=222").then((m) => m.abrirInsights()));
+$("cfgInsights").addEventListener("click", () => import("./insights.js?v=223").then((m) => m.abrirInsights()));
 $("cfgGosto").addEventListener("click", async () => {
   if (!await confirmarHF({ titulo: "Recomeçar o seu Para você?", texto: "O Diário esquece o que aprendeu sobre o seu gosto neste aparelho e volta a mostrar o que está em alta.", ok: "Recomeçar", icone: "alerta", cor: "normal" })) return;
   try { localStorage.removeItem("hf-gosto"); } catch {}
@@ -179,7 +179,7 @@ $("cfgGosto").addEventListener("click", async () => {
 });
 
 // Verificação: tela completa (verificacao.js) com situação, requisitos e o pedido em passos.
-function solicitarVerificacao() { import("./verificacao.js?v=216").then((m) => m.abrirVerificacao({ aoMudar: pintarConfig })); }
+function solicitarVerificacao() { import("./verificacao.js?v=217").then((m) => m.abrirVerificacao({ aoMudar: pintarConfig })); }
 
 async function abrirContas(tipo) {
   const bloqueados = tipo === "bloqueados";
@@ -490,7 +490,7 @@ $("emailSalvar").addEventListener("click", async () => {
 });
 
 // A mesma janela "Sair da conta?" do menu e das mensagens.
-$("cfgSair").addEventListener("click", () => import("./confirmar.js?v=26").then((m) => m.sairDaConta()));
+$("cfgSair").addEventListener("click", () => import("./confirmar.js?v=27").then((m) => m.sairDaConta()));
 
 // ---------- baixar meus dados (LGPD) ----------
 // Relatório para ler (HTML, abre em qualquer navegador e salva em PDF) ou arquivo técnico (JSON).

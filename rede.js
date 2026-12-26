@@ -9,7 +9,7 @@
 // - Barra inferior, avisos (notificações) e presença online.
 // =====================================================
 import { gravarNaRede } from "./gravar-rede.js?v=1";
-import { montarBarra, marcarBarra, anotarAvatarBarra } from "./barra-rede.js?v=27";
+import { montarBarra, marcarBarra, anotarAvatarBarra } from "./barra-rede.js?v=28";
 import { pedirLocalizacao, posicaoDe, rotuloPosicao } from "./perto.js?v=3";
 import { comRitmo, comRitmoNovo } from "./ritmo.js?v=8";
 import { garantirConversa, idConversa, decidirSolicitacao, aceitaAoEscrever } from "./conversa-acesso.js?v=7";
@@ -17,7 +17,7 @@ import { editarImagem, dataUrlParaBlob } from "./editor-imagem.js?v=7";
 import { conferirEmail, emailPendente, MSG_EMAIL, midiaSegura } from "./seguranca.js?v=8";
 import { ouvirReclamacoes, TEXTO_RECLAMACAO, linkReclamacao } from "./avisos-reclamacoes.js?v=18";
 import { ouvirItensEquipe, TEXTO_EQUIPE, linkEquipe } from "./avisos-equipe.js?v=3";
-import "./painel-avisos.js?v=80";
+import "./painel-avisos.js?v=81";
 import { pintarVideoDaCapa } from "./capa-perfil.js?v=1";
 import { docComValidade, docsComValidade, docsPorIds, esquecer } from "./leituras.js?v=9";
 import { docRapido } from "./rapido.js?v=1";
@@ -29,16 +29,16 @@ import { escolherPublico } from "./publico-tela.js?v=7";
 import { avisoPlano } from "./planos-base.js?v=17";
 import { lerReacoesFlash } from "./flash-avisos.js?v=4";
 import { fontesDoSino, ouvirFonte } from "./sino-fontes.js?v=2";
-import { casca } from "./quadro-rede.js?v=4";
+import { casca } from "./quadro-rede.js?v=5";
 import { palavrasBusca } from "./pessoas.js?v=11"; // o sino abre o painel de notificações na própria página
 import { registrarGosto, PESO } from "./gosto.js?v=2";
-import { confirmarHF } from "./confirmar.js?v=26";
+import { confirmarHF } from "./confirmar.js?v=27";
 import { seletorDuracao, fimEscolhido, fimDaEnquete, encerrada, faltaTexto, dataCurta, resumoResultado, guardarInfoEnquete, enquetesEncerradas, textoEnqueteFim, linhaChave, MAX_PUB_MIN, lerContasEnquete, resultadoFinal, sortearFatia, pedacoDaEnquete } from "./enquetes.js?v=7";
 import { definirLeitor, proteger, ehProtegido } from "./protecao.js?v=5";
 import "./sem-menu-imagem.js?v=11"; // segurar a foto não abre o menu de baixar/compartilhar
 import "./fotos-suaves.js?v=1"; // fotos entram suaves
 import { formatarTexto, organizarHashtags, hashtagsDe, limparTitulo, partesDoTexto, MAX_TITULO, MAX_TAGS, MAX_TAG_LEN } from "./texto-pub.js?v=3";
-import { modelosDe, layoutDe, desenhoModelo, abrirVisorFotos } from "./pub-modelos.js?v=2";
+import { modelosDe, layoutDe, desenhoModelo, abrirVisorFotos } from "./pub-modelos.js?v=3";
 import { criarPlayerAudio } from "./audio-ondas.js?v=8";
 import { ehVideo as ehVideoArq, naMemoria, duracaoVideo, subirVideo, erroVideo, partesDoVideo, MAX_PARTES, PARTE_S, comCapa, quadroDoVideo, capaValida } from "./video-arquivo.js?v=7";
 import { enviarEmSegundoPlano } from "./envio-fundo.js?v=3";
@@ -407,7 +407,12 @@ export async function alternarSilenciar(uid, nome = "") {
 }
 // Ganchos que cada página pode trocar.
 export const ganchos = {
-  abrirPerfil: (uid) => { if (uid) window.__hfNavegando = true; if (uid) location.href = uid === eu?.uid ? "usuarios.html" : `usuarios.html?perfil=${encodeURIComponent(uid)}`; },
+  // Na rede, o perfil abre por cima e esta página (comentários, rolagem, flash) fica como está; fora dela, troca de página.
+  async abrirPerfil(uid, { aoFechar } = {}) {
+    if (!uid) return; const S = casca();
+    if (uid !== eu?.uid && S?.abrirPerfil) { try { if (await S.abrirPerfil(uid, window, { aoFechar })) return; } catch {} }
+    window.__hfNavegando = true; location.href = uid === eu?.uid ? "usuarios.html" : `usuarios.html?perfil=${encodeURIComponent(uid)}`;
+  },
   aposSeguir: () => {},
   aposBloqueio: () => {}
 };
@@ -441,7 +446,7 @@ export { proteger, ehProtegido };
 const vigiaTela = "IntersectionObserver" in window ? new IntersectionObserver((itens) => itens.forEach((i) => {
   if (!i.isIntersecting) return;
   vigiaTela.unobserve(i.target); const fn = i.target.__aoAparecer; delete i.target.__aoAparecer; fn?.();
-}), { rootMargin: "400px 0px" }) : null;
+}), { rootMargin: "900px 0px" }) : null;
 export function quandoVisivel(elemento, fn) {
   if (!vigiaTela) { fn(); return; }
   elemento.__aoAparecer = fn;
@@ -1447,7 +1452,7 @@ export function blocoEnquete(item, { tipo = "d", escura = false } = {}) {
       : meu === null ? (acabou ? `Resposta certa: ${"ABCD"[e.certa]}` : "Toque na resposta que você acha certa (uma chance)")
       : meu === e.certa ? `Você acertou!${temContas && total ? ` · ${acertos}% acertaram` : ""}`
       : `Não foi dessa vez · a certa era a ${"ABCD"[e.certa]}${temContas && total ? ` · ${acertos}% acertaram` : ""}`;
-    else rodTx.textContent = !pronto || (precisaContas() && !temContas && lendo) ? "Carregando..."
+    else rodTx.textContent = (!pronto && (souAutor || acabou)) /* quem só vai votar já lê o convite, sem "Carregando" */ || (precisaContas() && !temContas && lendo) ? "Carregando..."
       : acabou ? `Resultado final${temContas ? " · " + votos.slice(0, -3) : ""}`
       : meu !== null && !mostrar ? `Voto registrado${anon ? " (anônimo)" : ""} · o resultado sai ${fim ? "em " + dataCurta(fim) : "no fim"} e você recebe uma notificação`
       : souAutor && temContas && !total ? "Nenhum voto ainda · você vê os votos chegando"
@@ -1640,7 +1645,7 @@ export async function verRespostasCaixa(item, alvo, aoMudar) {
       acao("chat", "Responder", () => responderNoChat(r.uid, cartaoRespostaCaixa(item.caixa, r, alvo)));
     }
     // Pôr a resposta no seu flash (como no Instagram): pergunta + resposta, sem o nome de quem respondeu.
-    acao("raio", "No flash", () => import("./stories.js?v=230").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
+    acao("raio", "No flash", () => import("./stories.js?v=231").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
     acao("lixo", "Apagar", async () => {
       if (!(await confirmarHF({ titulo: "Apagar esta resposta?", texto: "Ela some da sua caixa de perguntas.", ok: "Apagar", icone: "lixo" }))) return;
       try { await fb.deleteDoc(fb.doc(fb.db, "caixa_respostas", r.id)); todas = todas.filter((x) => x.id !== r.id); pintarNums(); pintarLista(); aoMudar?.(); } catch (e) { toast("Não foi possível apagar: " + erroAmigavel(e)); }
@@ -2476,7 +2481,7 @@ export function abrirComentarios(post, { aoMudar } = {}) {
   const f = criarFolha("folhaComentarios", { titulo: "Comentários", corpoClasse: "folha-corpo pad" });
   const corpo = $("c_folhaComentarios");
   corpo.replaceChildren();
-  const area = el("div");
+  const area = el("div"); f._post = post;
   corpo.append(area);
   // O número vai no título; o teclado só abre quando a pessoa toca no campo.
   const tit = f.querySelector("h2"), n0 = el("small", "coment-total"); tit?.querySelector(".coment-total")?.remove(); tit?.append(n0);
@@ -2489,7 +2494,7 @@ export const linkPublicacao = (post) => `${location.origin}${location.pathname.r
 // Compartilhar: no seu flash (como no Instagram), pelo Mensagens ou o link (outros apps).
 export async function compartilharPublicacao(post) {
   abrirOpcoes("Compartilhar", [
-    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=230").then((m) => m.compartilharNoFlash(post)); } },
+    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=231").then((m) => m.compartilharNoFlash(post)); } },
     { rotulo: "Enviar pelo Mensagens", icone: "enviar", fn: () => enviarParaAmigos(post) },
     { rotulo: "Compartilhar link", icone: "compartilhar", fn: () => compartilharLink(post) }
   ]);
@@ -2761,7 +2766,7 @@ export function comMencoes(alvo, texto, abrirPerfil = null) {
 
 // Denunciar um comentário (denuncias.js, carregado só quando precisa).
 async function abrirDenunciaComentario(c) {
-  const { abrirDenuncia } = await import("./denuncias.js?v=27");
+  const { abrirDenuncia } = await import("./denuncias.js?v=28");
   const p = await obterPerfil(c.autorId);
   abrirDenuncia({ fb, eu, tipo: "comentario", alvoId: c.autorId, itemId: c.id, trecho: c.texto || "", nomeAlvo: p.nome || c.nome || "",
     aoBloquear: () => bloquear(c.autorId, p.nome || c.nome) });

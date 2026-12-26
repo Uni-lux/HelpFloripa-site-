@@ -150,7 +150,8 @@ public class TelasPlugin extends Plugin implements TelaRetrato.Acoes {
     private void abrir(String u) { Uri x = Uri.parse(u); String e = x.getScheme() == null ? "" : x.getScheme(); if (!e.matches("https?|tel|mailto")) return; try { getActivity().startActivity(new Intent(Intent.ACTION_VIEW, x)); } catch (RuntimeException q) { avisos.aviso("Nenhum aplicativo abre este link.", ""); } }
     private void pagina(JSONObject o) { getBridge().getWebView().evaluateJavascript("window.__hfTelasApp&&window.__hfTelasApp(" + o.toString().replace("\u2028", "\\u2028").replace("\u2029", "\\u2029") + ")", null); }
     private static JSONObject o(Object... kv) { JSONObject o = new JSONObject(); try { for (int i = 0; i < kv.length; i += 2) o.put((String) kv[i], kv[i + 1]); } catch (Exception ignored) {} return o; }
-    @Override public void botao(String acao, String b, int n, String nome, double y) { gesto(); pagina(o("acao", acao, "b", b, "n", n, "nome", nome, "y", y)); }
+    @Override public void botao(String acao, String b, int n, String nome, double y) { botaoEm(acao, b, n, nome, y, null); }
+    @Override public void botaoEm(String acao, String b, int n, String nome, double y, float[] q) { gesto(); if (q == null) pagina(o("acao", acao, "b", b, "n", n, "nome", nome, "y", y)); else pagina(o("acao", acao, "b", b, "n", n, "nome", nome, "y", y, "fx", q[0], "fy", q[1])); }
     @Override public void puxar() { pagina(o("acao", "puxar")); }
     @Override public void rolou(double y) { pagina(o("acao", "rolou", "y", y)); }
     @Override public void duplo(String b, int n) { pagina(o("acao", "duplo", "b", b, "n", n)); }

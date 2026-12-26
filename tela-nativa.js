@@ -4,9 +4,9 @@
 //   página → app: casca().telaApp.manda({ tela, w, fundo, topo, ordem, b }) só com o que mudou; menu, pergunta, aviso, rolar, topo, fim.
 //   app → página: window.__hfTelaDoApp({ acao: "toque" | "segurar" | "puxar" | "menu" | "resposta" | "aviso", ... }) (telas-nativas.js, na casca).
 // Janela, folha ou visor aberto na página: a tela do app sai da frente e volta quando fecha.
-import { retratar, rgb, n1 } from "./retrato.js?v=4";
-import { camadaAberta, camadaSolta } from "./deslizar-flash.js?v=20";
-import { casca } from "./quadro-rede.js?v=4";
+import { retratar, rgb, n1 } from "./retrato.js?v=5";
+import { camadaAberta, camadaSolta } from "./deslizar-flash.js?v=21";
+import { casca } from "./quadro-rede.js?v=5";
 
 /** op: { nome, topo() → elemento fixo de cima (ou lista deles, um embaixo do outro), blocos() → elementos na ordem da página, pronta(), atualizar(),
  *  flut() → elementos soltos por cima (o "+", pílulas), some: true = o de cima some ao descer e volta ao subir, segue: true = a página acompanha a rolagem } */
@@ -103,12 +103,15 @@ export function ligarTelaNativa(op) {
 
   // ---------- o que a pessoa faz na tela do app ----------
   const externo = (a) => { try { const u = new URL(a.href, location.href); return u.origin !== location.origin && /^(https?|tel|mailto):$/.test(u.protocol) ? u.href : ""; } catch { return ""; } };
-  function apertar(el) {
+  function apertar(el, fx, fy) {
     const a = el.closest("a[href]"), fora = a && externo(a);
     const fim = (e) => { if (!e.defaultPrevented && fora) { e.preventDefault(); manda({ abrir: fora }); } }; // site de fora, telefone, e-mail: o celular abre
     window.addEventListener("click", fim, { once: true });
     if (!el.closest(".pf-avatar-wrap")) document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })); // fecha o que fecha "tocando fora"
-    el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, view: window }));
+    // No mesmo ponto em que o dedo tocou lá (fatia da pizza, foto da grade).
+    const r = el.getBoundingClientRect(), noPonto = Number.isFinite(fx) && Number.isFinite(fy), x = r.left + r.width * (noPonto ? fx : .5), y = r.top + r.height * (noPonto ? fy : .5);
+    let alvo = el; if (noPonto && el.matches(".md-grade, .md-mosaico")) alvo = [...el.querySelectorAll(".md-cel")].find((c) => { const q = c.getBoundingClientRect(); return x >= q.left && x < q.right && y >= q.top && y < q.bottom; }) || el;
+    alvo.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, view: window, clientX: x, clientY: y }));
     window.removeEventListener("click", fim);
   }
   const achar = (o) => { const l = o.b === "topo" ? cliqueTopo : feitos.get(o.b)?.clic || cliqueFlut[o.b], el = l?.[o.n]; return el?.isConnected ? el : null; };
@@ -121,7 +124,7 @@ export function ligarTelaNativa(op) {
         if (o.nome && o.nome !== (el.getAttribute("aria-label") || el.textContent || "").trim().slice(0, 80)) return mudou(); // toque guardado antes de a página chegar: só no mesmo botão
         juntoDoApp(o.y);
         if (el._hfGesto && !(await comGesto())) { canal()?.folga(8000); return; } // não chegou o toque: a página aparece para a pessoa tocar nela
-        if (o.acao === "segurar") el._hfSegurar?.(); else apertar(el);
+        if (o.acao === "segurar") el._hfSegurar?.(); else apertar(el, o.fx, o.fy);
         return mudou();
       }
       // A página anda junto por baixo: contam a vista, o que carrega ao aparecer e a rolagem guardada.

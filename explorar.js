@@ -11,10 +11,10 @@
 import {
   $, el, icone, ms, toast, pintarAvatar, urlSegura, nomeCidade, fb, eu, dados, meusSeguindo, escondido, silenciado, ganchos,
   obterPerfil, linhaPessoa, botaoSeguir, fotosDoPost, lerResumosEstrelas, minhaRede, jaVisto, definirOrigem, origemAtual, pilha,
-  abrirCompositor, protegerSe
-} from "./rede.js?v=259";
-import { flashesCarregados, mapaDoLugar, abrirFlashPorId } from "./stories.js?v=230";
-import { comoChegar } from "./como-chegar.js?v=9";
+  abrirCompositor, protegerSe, criarFolha, abrirFolha
+} from "./rede.js?v=260";
+import { flashesCarregados, mapaDoLugar, abrirFlashPorId } from "./stories.js?v=231";
+import { comoChegar } from "./como-chegar.js?v=10";
 import { afinidade } from "./gosto.js?v=2";
 import { buscarNoServidor } from "./busca.js?v=1";
 import { postsDoEstado, pesoRegiao, RECENTES_PAIS } from "./regiao.js?v=10";
@@ -22,7 +22,7 @@ import { buscarPessoas, pessoasRecentes, semAcento } from "./pessoas.js?v=11";
 import { docsComValidade, docsPorIds } from "./leituras.js?v=9";
 import { ordenarJusto, dadosNegocio } from "./relevancia.js?v=5";
 import { lerResumos, media } from "./avaliacoes.js?v=34";
-import { CATEGORIAS, CORES_TIPO, NOMES_TIPO, PAGINA_TIPO, nomeCategoria, nomeCat, categoriasDe } from "./vitrine.js?v=158";
+import { CATEGORIAS, CORES_TIPO, NOMES_TIPO, PAGINA_TIPO, nomeCategoria, nomeCat, categoriasDe } from "./vitrine.js?v=159";
 import { fimDaEnquete, faltaTexto } from "./enquetes.js?v=7";
 import { minhaPosicao, comDistancia, textoDistancia, pedirLocalizacao, rotuloPosicao, distanciaKm } from "./perto.js?v=3";
 import { semPausados, corDoPlano, lerPlano, classePlano, planosDosDonos, nivelPlano } from "./planos-base.js?v=17";
@@ -859,7 +859,7 @@ function listaSugestoes() {
     };
     return [...cand.values()].map((p) => ({ p, m: motivo(p), segueVoce: seguidores.has(p.uid) }))
       .sort((a, b) => b.m.peso - a.m.peso || (b.p.fotoPerfil ? 1 : 0) - (a.p.fotoPerfil ? 1 : 0) || ms(b.p.ultimoAcesso) - ms(a.p.ultimoAcesso))
-      .slice(0, 24);
+      .slice(0, 40);
   })().catch((e) => { sugP = null; throw e; }));
 }
 function cartaoSugestao(s, linha, aoTirar) {
@@ -890,7 +890,7 @@ function cartaoSugestao(s, linha, aoTirar) {
   } else {
     const capa = el("div", "sug-capa");
     const capaUrl = urlSegura(p.fotoCapa);
-    if (capaUrl) capa.style.backgroundImage = `url("${capaUrl}")`; else capa.classList.add("vazia");
+    if (capaUrl) capa.style.backgroundImage = `url("${capaUrl}")`; else { capa.classList.add("vazia"); capa.dataset.tom = String([...String(p.uid || "")].reduce((h, x) => (h * 31 + x.charCodeAt(0)) >>> 0, 7) % 5); }
     c.append(capa, x, foto, nome, nick, mot, seg);
   }
   return c;
@@ -900,17 +900,30 @@ export async function montarSugestoes(alvo, { max = 12, aoEsvaziar = null } = {}
   const fora = new Set(lerLocal(CHAVE_DISPENSADOS, []));
   const sug = (await listaSugestoes()).filter((s) => !fora.has(s.p.uid) && !meusSeguindo.has(s.p.uid) && !escondido(s.p.uid)).slice(0, max);
   if (!sug.length) { alvo.replaceChildren(); return 0; }
-  const linha = sug.length < 3;
+  const linha = sug.length < 2; // sozinho, um cartão no canto ficava estranho
   alvo.classList.toggle("sug-poucas", linha);
-  alvo.classList.toggle("sug-trilho", !linha);
+  alvo.classList.toggle("sug-trilho", !linha); alvo.classList.toggle("so-duas", sug.length === 2);
   const tirar = (c, uid) => {
-    gravarLocal(CHAVE_DISPENSADOS, [uid, ...lerLocal(CHAVE_DISPENSADOS, []).filter((u) => u !== uid)].slice(0, 200));
+    dispensar(uid);
     c.classList.add("saindo");
     setTimeout(() => { c.remove(); if (!alvo.children.length) aoEsvaziar?.(); }, 200);
   };
   alvo.replaceChildren(...sug.map((s) => cartaoSugestao(s, linha, tirar)));
   return sug.length;
 }
+// "Ver todos": a lista inteira numa folha (como no Instagram).
+export function abrirSugestoes() {
+  const f = criarFolha("folhaSugestoes", { titulo: "Sugestões para você", corpoClasse: "folha-corpo" }), corpo = f.querySelector(".folha-corpo");
+  const nada = () => corpo.replaceChildren(el("div", "lista-vazia", "Nenhuma sugestão nova agora."));
+  corpo.classList.add("sug-lista"); corpo.replaceChildren(el("div", "lista-vazia", "Carregando…")); abrirFolha("folhaSugestoes");
+  listaSugestoes().then((todas) => {
+    const fora = new Set(lerLocal(CHAVE_DISPENSADOS, [])), sug = todas.filter((s) => !fora.has(s.p.uid) && !meusSeguindo.has(s.p.uid) && !escondido(s.p.uid));
+    if (!sug.length) return nada();
+    const tirar = (c, uid) => { dispensar(uid); c.remove(); if (!corpo.children.length) nada(); };
+    corpo.replaceChildren(...sug.map((s) => cartaoSugestao(s, true, tirar)));
+  }).catch(() => corpo.replaceChildren(el("div", "lista-vazia", "Não deu para carregar agora. Tente de novo.")));
+}
+const dispensar = (uid) => gravarLocal(CHAVE_DISPENSADOS, [uid, ...lerLocal(CHAVE_DISPENSADOS, []).filter((u) => u !== uid)].slice(0, 200));
 async function pintarSugestoes() {
   const n = await montarSugestoes($("exploraSugestoes"), { max: 16, aoEsvaziar: () => { $("secSugestoes").hidden = true; } });
   $("secSugestoes").hidden = !n;
@@ -966,7 +979,7 @@ function tilePost(p, r, grande) {
   a.addEventListener("click", (e) => {
     if (!cartaoPost || e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault();
     // Vídeo abre nos Reels (tela cheia, deslizando para os próximos), como no Instagram.
-    if (tipo === "videos") { import("./reels.js?v=177").then((m) => m.abrirReels({ lista: postsDestaque, oculto: postOculto, comecarEm: p.id })).catch(() => abrirVisor(p)); return; }
+    if (tipo === "videos") { import("./reels.js?v=178").then((m) => m.abrirReels({ lista: postsDestaque, oculto: postOculto, comecarEm: p.id })).catch(() => abrirVisor(p)); return; }
     abrirVisor(p);
   });
   a.setAttribute("aria-label", `Publicação de ${p.nome || "alguém"}`);
