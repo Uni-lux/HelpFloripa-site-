@@ -28,7 +28,7 @@ ok(d.a.length === 6 && new Set(d.a.map((x) => Math.round(x.y))).size === 1 && d.
 ok(d.a.every((x) => x.h >= 44 && x.w >= 44 && x.nome && x.rot <= 1.5), "cada uma com espaço para o dedo e o nome só para o leitor de tela");
 ok(d.barra <= 60, `barra com ${d.barra} px de altura (antes: 112)`);
 ok(d.a.map((x) => x.nome.split(" ")[0]).join() === "Curtir,Comentários,Republicar,Enviar,Compartilhar,Salvar" || d.a.length === 6 && d.a[4].x - d.a[3].r > 8 && L - d.a[5].r < 24, "4 ações juntas à esquerda, compartilhar e salvar à direita");
-{ const cs = await p.evaluate(() => [...document.querySelectorAll("#listaFeed .post-card")].slice(0, 8).map((c) => [...c.querySelectorAll(".acao")].map((b) => Math.round(b.getBoundingClientRect().left - c.getBoundingClientRect().left)).join())); ok(cs.length > 2 && new Set(cs).size === 1, "os ícones ficam no mesmo lugar em todas as publicações, com ou sem número: " + [...new Set(cs)].join(" / ")); }
+{ const cs = await card.evaluate((c) => { const m = () => [...c.querySelectorAll(".acao")].map((b) => Math.round(b.getBoundingClientRect().left)).join(), a = m(); c.querySelectorAll(".acao .n").forEach((n) => (n.style.display = "none")); const b = m(); c.querySelectorAll(".acao .n").forEach((n) => (n.style.display = "")); return [a, b]; }); ok(cs[0] === cs[1], "os ícones ficam no mesmo lugar com ou sem número: " + cs[0]); }
 ok(d.n === "2", "número de comentários ao lado do ícone"); ok(d.cur && !d.est, "coração primeiro, sem estrelas");
 ok(await vaza() <= 0, "nada passa da largura");
 // menus
