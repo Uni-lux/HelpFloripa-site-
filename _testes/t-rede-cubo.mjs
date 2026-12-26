@@ -43,9 +43,9 @@ const cdp = await A.ctx.newCDPSession(p);
 const toque = (type, pts) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: pts.map(([x, y], i) => ({ x, y, id: i })) });
 const W = await p.evaluate(() => innerWidth);
 await p.evaluate(() => window.__hfShell.ir("comunidade")); await p.waitForTimeout(900);
-// barra de baixo igual no item atual (azul com fundinho), sem o "hover" preso
+// barra de baixo: o ícone da aba atual fica cheio
 const est = await p.evaluate(() => { const d = document.querySelector('.hf-quadro[data-id="mural"]').contentDocument; const a = d.querySelector("#barraRede [aria-current=page]"); const cs = getComputedStyle(a); return { cor: cs.color, fundo: cs.backgroundColor }; });
-ok(est.fundo !== "rgba(0, 0, 0, 0)", `item atual da barra com o fundinho (${est.cor} · ${est.fundo})`);
+ok(await p.evaluate(() => { const d = document.querySelector('.hf-quadro[data-id="mural"]').contentDocument, v = (s) => getComputedStyle(d.querySelector(s)).getPropertyValue("--cheio").trim(); return v("#barraRede [aria-current=page]") === "currentColor" && !v("#barraRede a:not([aria-current])"); }), "o ícone da aba atual fica cheio");
 
 // 3) Flash: deslizar para a próxima pessoa gira em cubo
 await p.evaluate(() => window.__hfShell.ir("diario")); await p.waitForTimeout(1500);

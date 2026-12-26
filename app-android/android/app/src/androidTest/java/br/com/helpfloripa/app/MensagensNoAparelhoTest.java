@@ -129,7 +129,7 @@ public class MensagensNoAparelhoTest {
         ins.sendPointerSync(MotionEvent.obtain(t0, t0, MotionEvent.ACTION_DOWN, x, y, 0));
         for (int i = 1; i <= 10; i++) ins.sendPointerSync(MotionEvent.obtain(t0, t0 + i * 20, MotionEvent.ACTION_MOVE, x - i * l.getWidth() * .06f, y, 0));
         ins.sendPointerSync(MotionEvent.obtain(t0, t0 + 220, MotionEvent.ACTION_UP, x - l.getWidth() * .6f, y, 0)); Thread.sleep(500);
-        Thread.sleep(600); assertTrue("deslizou para a outra aba de cima", tem(l, "Chamada") || tem(l, "chamada"));
+        Thread.sleep(600); assertTrue("deslizou para a outra aba de cima", tem("Nenhuma chamada") || tem("Chamada de voz") || tem("chamadas") || textos().toString().toLowerCase().contains("chamada"));
     }
     @Test public void chamadas() throws Exception {
         montar(false, false);

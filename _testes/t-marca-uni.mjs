@@ -28,9 +28,9 @@ ok(!d.gear && d.sino, "Diário: sem engrenagem, com o sino");
 ok(d.fab, "Diário: + do lado");
 await p.screenshot({ path: "saida/mp-diario.png" });
 const ab = () => feed.evaluate(() => { const w = document.getElementById("abasDiario"), r = w.getBoundingClientRect(); return { nomes: [...w.children].map((b) => b.textContent).join(), on: w.querySelector("[aria-selected=true]")?.textContent, h: Math.min(...[...w.children].map((b) => b.offsetHeight)), cabe: w.scrollWidth <= w.clientWidth, baixo: r.bottom, anel: document.querySelector(".story-circ.meu .anel")?.offsetWidth }; });
-let q = await ab(); ok(q.nomes === "Para você,Seguindo,Amigos,Vídeos,Textos" && q.on === "Para você" && q.h >= 44 && q.cabe, "5 abas em texto, inteiras na tela: " + JSON.stringify(q)); ok(q.anel === 68, "bolinha do seu flash sempre com 68 px (" + q.anel + ")");
+let q = await ab(); ok(q.nomes === "Para você,Seguindo,Amigos,Textos,Vídeos" && q.on === "Para você" && q.h >= 44 && q.cabe, "5 abas em texto, inteiras na tela: " + JSON.stringify(q)); ok(q.anel === 68, "bolinha do seu flash sempre com 68 px (" + q.anel + ")");
 for (const n of ["seguindo", "amigos", "textos", "principais"]) { await feed.locator(`#abasDiario [data-dia="${n}"]`).click(); await p.waitForTimeout(1500); q = await ab(); ok(await feed.locator(`#abasDiario [data-dia="${n}"][aria-selected=true]`).count() === 1, "aba " + q.on); }
-await feed.evaluate(() => scrollTo(0, 900)); await p.waitForTimeout(600); ok((await ab()).baixo <= 1, "rolando para baixo, as abas somem com o topo");
+await feed.evaluate(() => { document.getElementById("listaFeed").style.minHeight = "2400px"; scrollTo(0, 900); }); await p.waitForTimeout(600); ok((await ab()).baixo <= 1, "rolando para baixo, as abas somem com o topo");
 await feed.locator("#marcaTopo").click(); await p.waitForTimeout(900);
 ok(await feed.evaluate(() => scrollY) < 5, "tocar no nome sobe para o começo");
 await p.locator('#barraRede [data-barra="explorar"], [data-barra="explorar"]').first().click().catch(async () => { await feed.locator('[data-barra="explorar"]').click(); });

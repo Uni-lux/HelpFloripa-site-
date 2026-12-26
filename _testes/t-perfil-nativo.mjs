@@ -26,6 +26,8 @@ const app = ({ uid, claro, copia }) => {
 const erros = [];
 const A = await navegador({ mobile: true, rede: true });
 await A.ctx.addInitScript(app, { uid: U.ana, claro: CLARO });
+// O Firebase de teste trava com as 4 abas da rede abertas: Comunidade e Mensagens ficam vazias aqui.
+await A.ctx.route(/\/(mural|mensagens)\.html/, (r) => r.fulfill({ contentType: "text/html", body: "<title>x</title>" }));
 const p = await entrar(A.ctx, "ana", "feed.html"); if (process.argv.includes("360")) await p.setViewportSize({ width: 360, height: 760 }); // a largura do Android virtual (PerfilNoAparelhoTest)
 p.on("pageerror", (e) => erros.push(e.message));
 const n = (f, a) => p.evaluate(f, a), q = () => p.frame({ url: /usuarios\.html/ });
