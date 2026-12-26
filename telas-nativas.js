@@ -102,7 +102,7 @@ export function ligarTelasNativas(op) {
   // A janela ainda está sumindo (animação dela): a tela do app só volta para a frente depois.
   function fecharVidro() {
     if (saindo) return;
-    saindo = setTimeout(() => { saindo = 0; if (!vidro || camada()) return; vidro = false; const vez = ++troca; P.vidro({ sim: false }).then(() => doisQuadros(() => { if (!vidro && vez === troca) transparente(false); }), () => transparente(false)); conferir(); }, 240);
+    saindo = setTimeout(() => { saindo = 0; if (!vidro || camada()) return; vidro = false; const vez = ++troca; P.vidro({ sim: false }).then(() => { if (mudouTam && visivel && !vidro) P.mostrar({ tela: visivel, base: base = alturaBarra() }).catch(() => {}); mudouTam = false; doisQuadros(() => { if (!vidro && vez === troca) transparente(false); }); }, () => transparente(false)); conferir(); }, 240);
   }
   function largarVidro() { clearTimeout(saindo); saindo = 0; if (!vidro) return; vidro = false; troca++; transparente(false); }
   // A página chegou: assume, e recebe o que a pessoa já tocou na cópia.
@@ -140,7 +140,10 @@ export function ligarTelasNativas(op) {
     if (!arrastando) { telaArrasto = op.livre() ? modo() : ""; if (!telaArrasto) return; arrastando = true; naFrente = eu; cobrir(true); }
     window.HFNativo.telaLado(telaArrasto, f);
   }
-  addEventListener("resize", () => { if (visivel && P) P.mostrar({ tela: visivel, base: base = alturaBarra() }).catch(() => {}); });
+  // Com uma janela da página por cima (vidro), "mostrar" traria a tela do app para a frente dela: o teclado abria (a página muda de tamanho) e o Diário cobria
+  // o formulário de publicar (prints do dono, 26/12/2026). Fica para quando a janela fechar.
+  let mudouTam = false;
+  addEventListener("resize", () => { if (vidro || saindo) { mudouTam = true; return; } if (visivel && P) P.mostrar({ tela: visivel, base: base = alturaBarra() }).catch(() => {}); });
   addEventListener("storage", (e) => { if (e.key === "hf-msgs-nativa") setTimeout(() => { falhouEm = 0; conferir(); }, 60); });
   new MutationObserver(() => conferir()).observe(document.body, { childList: true });
   return { conferir, preparar, lado, visivel: () => visivel, doApp, dono: () => naFrente === eu,

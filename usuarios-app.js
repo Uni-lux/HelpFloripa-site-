@@ -10,8 +10,8 @@ import {
   barraInteracao, montarComentarios, abrirCompositor, montarBarraRede, pintarBarraRede, ouvirAvisos, editarImagem, conferirEmail,
   fotosDoPost, carrosselFotos, idsSalvos, listaColecoes, gravarColecoes, novaColecao, escolherColecao, alternarSalvo, coracaoNaFoto, abrirQuemCurtiu, silenciado, alternarSilenciar, marcarVista, definirOrigem, lerResumosEstrelas, contarComentarios, blocoEnquete, blocoCaixa, atualizarMinhasPublicacoes, apagarFlashesDaPublicacao
 , protegerSe, proteger, ehProtegido
-} from "./rede.js?v=260";
-import { ligarEditarPerfil, abrirEditar, abrirOpcoesFoto, abrirOpcoesCapa, voltarDepoisDeEditar } from "./editar-perfil.js?v=22";
+} from "./rede.js?v=261";
+import { ligarEditarPerfil, abrirEditar, abrirOpcoesFoto, abrirOpcoesCapa, voltarDepoisDeEditar } from "./editar-perfil.js?v=23";
 import { buscarPessoas } from "./pessoas.js?v=11";
 import { abrirDenuncia } from "./denuncias.js?v=28";
 import { camposEndereco, textoCidade } from "./endereco.js?v=1";
@@ -21,14 +21,14 @@ import { lerLinks, pintarLinks, pintarProfissao, esquecerLinks } from "./links-p
 import { abrirDetalhe as abrirPerfilNegocio, prepararConversa } from "./vitrine.js?v=159";
 import { anelNegocio, esquecerFlashesNegocio } from "./flash-negocio.js?v=31";
 import { semPausados } from "./planos-base.js?v=17";
-import { novaPublicacao, definirAoPublicarDiario, anelNoPerfil, novoFlash, novoFlashComVideo, voltarAoFlash, novoDestaque, abrirArquivo, editarDestaquePorId } from "./stories.js?v=231";
+import { novaPublicacao, definirAoPublicarDiario, anelNoPerfil, novoFlash, novoFlashComVideo, voltarAoFlash, novoDestaque, abrirArquivo, editarDestaquePorId } from "./stories.js?v=232";
 window.__hfFlashComVideo = (arq) => novoFlashComVideo(arq);
-import { abrirVerificacao, explicarSelo } from "./verificacao.js?v=217";
+import { abrirVerificacao, explicarSelo } from "./verificacao.js?v=218";
 import { completarGuardados, apagarComGuardado, motivoTexto } from "./guardar.js?v=1";
 import { partesDoTexto, rodapeHashtags } from "./texto-pub.js?v=3";
 import { casca } from "./quadro-rede.js?v=5";
-import { abrirComentarios, nomeCurto, adiantarNumeros } from "./rede.js?v=260";
-import { corpoDaPublicacao } from "./corpo-post.js?v=4";
+import { abrirComentarios, nomeCurto, adiantarNumeros } from "./rede.js?v=261";
+import { corpoDaPublicacao } from "./corpo-post.js?v=5";
 import { lerModoDuo } from "./duo-modo.js?v=13";
 import { salaoNoPerfil } from "./salao-base.js?v=4";
 import { textoOffline, ehErroOffline } from "./sem-internet.js?v=9";
@@ -264,7 +264,7 @@ async function personalizarPerfil() {
 }
 
 function abrirInsightsPerfil() {
-  import("./insights.js?v=223").then((m) => m.abrirInsights()).catch((e) => toast("Não foi possível abrir as estatísticas: " + erroAmigavel(e)));
+  import("./insights.js?v=224").then((m) => m.abrirInsights()).catch((e) => toast("Não foi possível abrir as estatísticas: " + erroAmigavel(e)));
 }
 
 // ======================================================
@@ -743,7 +743,7 @@ function opcoesPublicacao(post, art, i) {
           editarPublicacao(post, () => { const novo = itemFeed(post, i); art.replaceWith(novo); feedPerfil.obs?.observe(novo); renderizarGrade($("gradePosts"), meusPosts, { proprio: true, autor: dados, uid: eu.uid, barra: $("abasMeuPerfil") }); });
         } },
         { rotulo: "Quem curtiu", icone: "curtir", fn: () => abrirQuemCurtiu(post) },
-        { rotulo: "Estatísticas", icone: "graf", fn: () => import("./estatisticas-post.js?v=226").then((m) => m.abrirEstatisticas(post)) },
+        { rotulo: "Estatísticas", icone: "graf", fn: () => import("./estatisticas-post.js?v=227").then((m) => m.abrirEstatisticas(post)) },
         { rotulo: "Comentários", icone: "chat", fn: () => abrirComentarios(post) },
         { rotulo: "Copiar link", icone: "link", fn: async () => { try { await navigator.clipboard.writeText(linkPub(post.id)); toast("Link da publicação copiado"); } catch { toast("Não foi possível copiar."); } } },
         { rotulo: "Apagar", icone: "lixo", perigo: true, fn: async () => { if (await apagarPublicacao(post)) { art.remove(); lista.splice(lista.indexOf(post), 1); if (!lista.length) fecharFolha("folhaFeed"); } } }

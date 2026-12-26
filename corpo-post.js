@@ -7,7 +7,7 @@
 //     preguica = lista comprida: vídeo sem capa só começa a baixar quando quem chamou mudar o preload
 //   No cartão ficam: _midia, _video, _casada, _texto (toque duplo, proteção).
 // =====================================================
-import { el, icone, urlSegura, fotosDoPost, carrosselFotos, coracaoNaFoto, pessoasEmPilha, blocoCasado, blocoEnquete, blocoCaixa, comMencoes } from "./rede.js?v=260";
+import { el, icone, urlSegura, fotosDoPost, carrosselFotos, coracaoNaFoto, pessoasEmPilha, blocoCasado, blocoEnquete, blocoCaixa, comMencoes } from "./rede.js?v=261";
 import { capaDe } from "./video-arquivo.js?v=7";
 import { limparTexto } from "./anti-trava.js?v=1";
 import { partesDoTexto, rodapeHashtags } from "./texto-pub.js?v=3";
