@@ -236,7 +236,4 @@ public class MensagensPlugin extends Plugin implements MsgLista.Acoes {
         try { l = LigacaoNativa.ligarSemPagina(getActivity(), outro, conv, nome, foto, video); } catch (Exception ignored) {}
         if (l == null) pagina(o("acao", "ligar", "conversa", conv, "modo", video ? "video" : "audio"));
     }
-    @Override public boolean arrastoComecou(int lado) { pagina(o("acao", "arrastoComecou", "lado", lado > 0 ? "dir" : "esq")); return true; }
-    @Override public void arrasto(float dx) { pagina(o("acao", "arrasto", "p", dx / (double) Math.max(1, tela.getWidth()))); }
-    @Override public void arrastoFim(boolean vai, float v) { pagina(o("acao", "arrastoFim", "vai", vai, "v", (double) v / getActivity().getResources().getDisplayMetrics().density)); }
 }

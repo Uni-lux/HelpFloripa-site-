@@ -31,7 +31,8 @@ await p.waitForTimeout(900);
 ok(!(await p.content()).includes(id), "puxar pouco e soltar não atualiza");
 ok((await puxar(40, 330, 330, -260)) === 0, "deslizar para o lado não puxa");
 await p.waitForTimeout(900);
-await p.evaluate(() => window.__hfTrocarAba?.("diario")); await p.waitForTimeout(1200);
+await p.evaluate(() => { window.__hfTrocarAba?.("diario"); document.querySelector("#abasDiario [data-dia=principais]").click(); }); // o gesto para o lado foi para Seguindo
+ await p.waitForTimeout(1200);
 await p.evaluate(() => scrollTo(0, 0));
 ok((await puxar(300)) > 0.9, "puxar até o ponto: círculo inteiro");
 const girou = await p.waitForFunction(() => { const s = document.querySelector(".pa-ind svg"); return s && /rotate\((?!0deg)/.test(s.style.transform); }, null, { timeout: 2000 }).then(() => true).catch(() => false);

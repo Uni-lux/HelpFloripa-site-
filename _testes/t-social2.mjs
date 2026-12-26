@@ -43,8 +43,8 @@ await pa.locator("#listaCorpo input[type=date]").fill(iso.slice(0, 10)); await p
 await pa.locator("#listaCorpo button", { hasText: "Agendar" }).tap(); await pa.waitForTimeout(300);
 ok((await pa.locator("#pubEnviar").textContent()) === "Agendar" && (await pa.locator("#pubAgenda").textContent()).includes("Agendada"), "compor: agendado (botão vira Agendar)");
 await pa.locator("#pubEnviar").tap(); await pa.waitForTimeout(2500);
-const agendada = (await db.collection("diario").where("autorId", "==", U.ana).get()).docs.map((d) => d.data()).find((p) => p.texto.startsWith("Promoção"));
-ok(agendada?.agendadoPara && agendada.agendadoPara.toMillis() > Date.now(), "gravou agendada");
+const agendada = (await db.collection("agendadas").where("autorId", "==", U.ana).get()).docs.map((d) => d.data()).find((p) => String(p.dados?.texto).startsWith("Promoção"));
+ok(agendada?.quando?.toMillis() > Date.now(), "gravou agendada");
 ok((await db.collection(`rascunhos/${U.ana}/itens`).get()).size === 0, "rascunho usado foi apagado ao publicar");
 // 4) Flash da Ana: um de foto (com legenda) e um de texto
 await pa.locator(".story-circ").first().tap();

@@ -45,7 +45,7 @@ await feed.locator("#barraRede [data-barra=explorar]").tap();
 await p.waitForTimeout(800);
 ok(/aba=explorar/.test(p.url()) && await feed.evaluate(() => !document.getElementById("painelExplorar").hidden), "Explorar troca dentro do Diário e o endereço acompanha");
 
-// deslize do Explorar para a Comunidade: a Comunidade aparece de verdade ao lado
+// o dedo para o lado não troca a barra de baixo (só as abas de cima; o Explorar não tem)
 const cdp = await A.ctx.newCDPSession(p);
 const toque = (type, pts) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: pts.map(([x, y], i) => ({ x, y, id: i })) });
 const y = await feed.evaluate(() => {
@@ -56,13 +56,11 @@ const y = await feed.evaluate(() => {
   return 560;
 });
 await toque("touchStart", [[330, y]]);
-for (let k = 1; k <= 8; k++) { await toque("touchMove", [[330 - k * 15, y + 1]]); await p.waitForTimeout(20); }
-const meio = await p.evaluate(() => { const m = document.querySelector('.hf-quadro[data-id="mural"]'); return { cls: m.className, tr: m.style.transform }; });
-ok(/movendo/.test(meio.cls) && /translate3d\(\d+/.test(meio.tr), `durante o deslize a Comunidade aparece ao lado (${meio.tr})`);
-for (let k = 9; k <= 16; k++) { await toque("touchMove", [[330 - k * 15, y + 1]]); await p.waitForTimeout(20); }
-await toque("touchEnd", []);
-await p.waitForTimeout(700);
-ok(await ativo() === "mural" && /aba=comunidade/.test(p.url()), "soltou: Comunidade");
+for (let k = 1; k <= 16; k++) { await toque("touchMove", [[330 - k * 15, y + 1]]); await p.waitForTimeout(20); }
+await toque("touchEnd", []); await p.waitForTimeout(700);
+ok(await ativo() === "feed" && /aba=explorar/.test(p.url()), "deslizar no Explorar não troca de aba");
+await feed.locator("#barraRede [data-barra=comunidade]").evaluate((a) => a.click()); await p.waitForTimeout(900);
+ok(await ativo() === "mural" && /aba=comunidade/.test(p.url()), "tocar na barra: Comunidade");
 await p.screenshot({ path: "saida/rede-comunidade.png" });
 
 // voltar: volta para o Diário (o passo de quando saiu dele)

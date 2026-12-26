@@ -37,27 +37,27 @@ public class TelasPlugin extends Plugin implements TelaRetrato.Acoes {
     private static TelasPlugin atual;
     private static final ExecutorService DISCO = Executors.newSingleThreadExecutor();
     private static volatile int geracao;
-    private static final String PERFIL = "perfil";
+    private static final String PERFIL = "perfil", DIARIO = "diario";
     private final java.util.Map<String, TelaRetrato> telas = new java.util.HashMap<>(); private TelaRetrato tela; /* a que aparece */ private MsgVisual visual; private MsgAvisos avisos; private MsgGaveta menu, pergunta; private String uid = ""; private boolean visivel;
 
     @Override public void load() { atual = this; }
     private void ui(Runnable r) { if (getActivity() != null) getActivity().runOnUiThread(r); }
 
     @PluginMethod public void preparar(PluginCall call) {
-        String u = call.getString("uid", ""); if (u == null || !u.matches("[A-Za-z0-9_-]{1,128}")) { call.reject("conta"); return; }
+        String pedida = call.getString("tela", PERFIL), nome = PERFIL.equals(pedida) || DIARIO.equals(pedida) ? pedida : PERFIL; String u = call.getString("uid", ""); if (u == null || !u.matches("[A-Za-z0-9_-]{1,128}")) { call.reject("conta"); return; }
         boolean escuro = Boolean.TRUE.equals(call.getBoolean("escuro", false)); double base = call.getDouble("base", 0d); Context c = getContext().getApplicationContext(); int ger = geracao;
         DISCO.execute(() -> {
-            JSONObject o = null; try { File f = arquivo(c, u, escuro); if (f.length() > 0 && f.length() < 6 << 20) o = new JSONObject(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8)); } catch (Exception | OutOfMemoryError ignored) {}
+            JSONObject o = null; try { File f = arquivo(c, nome, u, escuro); if (f.length() > 0 && f.length() < 6 << 20) o = new JSONObject(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8)); } catch (Exception | OutOfMemoryError ignored) {}
             JSONObject copia = o;
             ui(() -> {
                 if (ger != geracao) { call.reject("saiu"); return; }
                 if (!uid.isEmpty() && !uid.equals(u)) desmontar();
                 if (avisos == null) { uid = u; visual = new MsgVisual(getActivity(), escuro); ViewGroup raiz = getActivity().findViewById(android.R.id.content); avisos = new MsgAvisos(visual, raiz, () -> pagina(o("acao", "aviso"))); }
-                altura = base; TelaRetrato p = de(PERFIL);
+                altura = base; TelaRetrato p = de(nome);
                 // A cópia só serve na mesma largura (celular deitado, tela dividida: espera a página).
                 float larg = getBridge().getWebView().getWidth() / getActivity().getResources().getDisplayMetrics().density;
                 if (p.vazia() && copia != null && Math.abs(copia.optDouble("w") - larg) < 1.5) p.receber(copia);
-                call.resolve(new JSObject().put("ok", true).put("copia", !p.vazia()));
+                call.resolve(new JSObject().put("ok", true).put("copia", !p.vazia()).put("v", 2)); // 2 = rolagem avisada, dois toques, uma foto por vez, vídeo e o de cima que some (Diário)
             });
         });
     }
@@ -76,7 +76,7 @@ public class TelasPlugin extends Plugin implements TelaRetrato.Acoes {
             if (m.has("menu")) { abrirMenu(m); return; }
             if (m.has("perg")) { int id = m.optInt("perg"); pergunta = MsgMenu.perguntar(getActivity(), visual, m, v -> { gesto(); pagina(o("acao", "resposta", "id", id, "v", Boolean.TRUE.equals(v))); }); return; }
             if (m.has("escuro") && m.optBoolean("escuro") != visual.escuro) { visual = new MsgVisual(getActivity(), m.optBoolean("escuro")); }
-            String nome = m.optString("tela"); if (!nome.matches("[a-z]{1,20}")) return; de(nome).receber(m); if (nome.equals(PERFIL) && (m.has("b") || m.has("ordem") || m.has("topo"))) guardar();
+            String nome = m.optString("tela"); if (!nome.matches("[a-z]{1,20}")) return; de(nome).receber(m); if ((nome.equals(PERFIL) || nome.equals(DIARIO)) && (m.has("b") || m.has("ordem") || m.has("topo"))) guardar(nome);
         });
     }
     private void abrirMenu(JSONObject m) {
@@ -90,25 +90,28 @@ public class TelasPlugin extends Plugin implements TelaRetrato.Acoes {
         ui(() -> {
             TelaRetrato x = telas.get(nome); if (x == null || x.vazia()) { call.reject("sem tela"); return; }
             altura = base; margem(x, base); if (tela != x) { fecharJanelas(); if (tela != null) tela.setVisibility(View.GONE); } tela = x;
-            visivel = true; avisos.noAr(true); x.setTranslationX(0); x.setVisibility(View.VISIBLE); call.resolve();
+            visivel = true; avisos.noAr(true); x.setTranslationX(0); x.transparente(false); x.setVisibility(View.VISIBLE); call.resolve();
         });
     }
+    /** No dedo para o lado (abas de cima, Flash) quem se mexe é a página, igual por baixo. */
+    @PluginMethod public void transparente(PluginCall call) { boolean s = Boolean.TRUE.equals(call.getBoolean("sim", false)); ui(() -> { if (tela != null) tela.transparente(s); }); call.resolve(); }
     @PluginMethod public void esconder(PluginCall call) { ui(this::sumir); call.resolve(); }
     @PluginMethod public void desligar(PluginCall call) { ui(this::desmontar); call.resolve(); }
 
     private void margem(TelaRetrato tela, double base) { int m = (int) Math.round(Math.max(0, Math.min(.3, base)) * getBridge().getWebView().getHeight()); FrameLayout.LayoutParams l = (FrameLayout.LayoutParams) tela.getLayoutParams(); if (l.bottomMargin != m) { l.bottomMargin = m; tela.setLayoutParams(l); } }
     private void sumir() { visivel = false; if (avisos != null) avisos.noAr(false); fecharJanelas(); for (TelaRetrato x : telas.values()) { x.setVisibility(View.GONE); x.setTranslationX(0); } }
     private void fecharJanelas() { if (menu != null) menu.fechar(); if (pergunta != null) pergunta.fechar(); menu = pergunta = null; }
-    private void desmontar() { sumir(); for (TelaRetrato x : telas.values()) { x.removeCallbacks(grava); if (x.getParent() != null) ((ViewGroup) x.getParent()).removeView(x); } telas.clear(); if (avisos != null) avisos.tirar(); tela = null; avisos = null; uid = ""; }
+    private void desmontar() { sumir(); for (TelaRetrato x : telas.values()) { for (Runnable r : gravas.values()) x.removeCallbacks(r); if (x.getParent() != null) ((ViewGroup) x.getParent()).removeView(x); } telas.clear(); if (avisos != null) avisos.tirar(); tela = null; avisos = null; uid = ""; }
 
     // ---------- cópia no aparelho ----------
     private static File pasta(Context c) { return new File(c.getCacheDir(), "telas"); }
-    private static File arquivo(Context c, String u, boolean escuro) { return new File(pasta(c), PERFIL + "-" + FotosLista.chave(u) + (escuro ? "-e" : "-c") + ".json"); }
-    private final Runnable grava = () -> {
-        TelaRetrato p = telas.get(PERFIL); if (p == null || p.vazia()) return; JSONObject x = p.copia(); if (x == null) return; Context c = getContext().getApplicationContext(); File f = arquivo(c, uid, !p.claro()); int ger = geracao; String s = x.toString();
+    private static File arquivo(Context c, String nome, String u, boolean escuro) { return new File(pasta(c), nome + "-" + FotosLista.chave(u) + (escuro ? "-e" : "-c") + ".json"); }
+    private void gravar(String nome) {
+        TelaRetrato p = telas.get(nome); if (p == null || p.vazia()) return; JSONObject x = p.copia(); if (x == null) return; Context c = getContext().getApplicationContext(); File f = arquivo(c, nome, uid, !p.claro()); int ger = geracao; String s = x.toString();
         DISCO.execute(() -> { if (ger != geracao) return; try { pasta(c).mkdirs(); File t = new File(pasta(c), f.getName() + ".tmp"); Files.write(t.toPath(), s.getBytes(StandardCharsets.UTF_8)); if (!t.renameTo(f)) t.delete(); } catch (Exception | OutOfMemoryError ignored) {} });
-    };
-    private void guardar() { TelaRetrato p = de(PERFIL); p.removeCallbacks(grava); p.postDelayed(grava, 2500); }
+    }
+    private final java.util.Map<String, Runnable> gravas = new java.util.HashMap<>();
+    private void guardar(String nome) { TelaRetrato p = de(nome); Runnable r = gravas.get(nome); if (r == null) gravas.put(nome, r = () -> gravar(nome)); p.removeCallbacks(r); p.postDelayed(r, 2500); }
 
     // ---------- da MainActivity ----------
     static void paginaNova() { TelasPlugin p = atual; if (p != null) p.sumir(); }
@@ -132,7 +135,10 @@ public class TelasPlugin extends Plugin implements TelaRetrato.Acoes {
     private static JSONObject o(Object... kv) { JSONObject o = new JSONObject(); try { for (int i = 0; i < kv.length; i += 2) o.put((String) kv[i], kv[i + 1]); } catch (Exception ignored) {} return o; }
     @Override public void botao(String acao, String b, int n, String nome, double y) { gesto(); pagina(o("acao", acao, "b", b, "n", n, "nome", nome, "y", y)); }
     @Override public void puxar() { pagina(o("acao", "puxar")); }
-    @Override public void arrastoComecou(int lado) { pagina(o("acao", "arrastoComecou", "lado", lado > 0 ? "dir" : "esq")); }
+    @Override public void rolou(double y) { pagina(o("acao", "rolou", "y", y)); }
+    @Override public void duplo(String b, int n) { pagina(o("acao", "duplo", "b", b, "n", n)); }
+    @Override public void trilho(String b, int n, float x) { pagina(o("acao", "trilho", "b", b, "n", n, "x", (double) x)); }
+    @Override public void arrastoComecou(int lado) { pagina(o("acao", "arrastoComecou", "lado", lado > 0 ? "dir" : "esq", "y", tela == null ? 0 : tela.rolagem())); }
     @Override public void arrasto(float dx) { pagina(o("acao", "arrasto", "p", dx / (double) Math.max(1, tela.getWidth()))); }
     @Override public void arrastoFim(boolean vai, float v) { pagina(o("acao", "arrastoFim", "vai", vai, "v", (double) v / getActivity().getResources().getDisplayMetrics().density)); }
 }

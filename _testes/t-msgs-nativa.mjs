@@ -69,19 +69,9 @@ async function abrir(cfg) {
   await m().evaluate(() => document.querySelector('[data-ir-filtro="arquivadas"]').click());
   ok(await vis(true) && await esperar(() => n(() => window.__n.filtrar.at(-1) === "arquivadas")), "Configurações → Arquivadas abre o filtro na lista do app");
 
-  // Deslizar
-  await n(() => { window.__n.lado = []; window.__hfMsgNativa({ acao: "arrastoComecou", lado: "esq" }); window.__hfMsgNativa({ acao: "arrasto", p: -.5 }); });
-  ok(await n(() => window.__n.lado.at(-1) === -.5), "deslizar: a tela do app anda junto com a página");
-  await n(() => window.__hfMsgNativa({ acao: "arrastoFim", vai: false, v: 0 }));
-  ok(await esperar(() => n(() => window.__n.lado.some((x) => Math.abs(x) < .001))) && await vis(true), "soltar no começo: volta para o lugar");
-  ok(await n(() => window.__hfShell.atual) === "mensagens", "e continua em Mensagens");
-  await new Promise((r) => setTimeout(r, 600));
+  // O dedo para o lado troca Pessoal | Negócios | Chamadas dentro da lista do app: a barra de baixo não se mexe (nem com um app antigo, que ainda avisa aqui)
   await n(() => { window.__hfMsgNativa({ acao: "arrastoComecou", lado: "esq" }); window.__hfMsgNativa({ acao: "arrasto", p: -.6 }); window.__hfMsgNativa({ acao: "arrastoFim", vai: true, v: -1 }); });
-  ok(await esperar(() => n(() => window.__hfShell.atual === "perfil")) && await vis(false), "deslizar até o fim: vai para o Perfil e a tela sai");
-  await n(() => { window.__n.lado = []; window.__hfShell.comecar("perfil", "dir"); window.__hfShell.mover(innerWidth * .5); });
-  ok(Math.abs(await n(() => window.__n.lado.at(-1)) + .5) < .01, "voltando do Perfil com o dedo, ela entra pela esquerda");
-  await n(() => window.__hfShell.terminar(true, 1));
-  await new Promise((r) => setTimeout(r, 700));
+  await new Promise((r) => setTimeout(r, 700)); ok(await n(() => window.__hfShell.atual) === "mensagens", "deslizar não troca a aba de baixo");
   ok(await vis(true), "e fica");
 
   // Janela da casca por cima

@@ -5,7 +5,7 @@
 // Cartões (pedido, Pix, mapa, presente, Help...) vão como uma lista de desenho tirada do cartão de verdade (retratar): o app repete na
 // mesma medida e o toque num botão de lá aperta o botão daqui. Cartão novo do site aparece no app sem mudar o app.
 
-import { retratar, rgb, n1, degrade, endereco } from "./retrato.js?v=1"; // o desenho do cartão
+import { retratar, rgb, n1, degrade, endereco } from "./retrato.js?v=3"; // o desenho do cartão
 export { retratar };
 
 /** c: o que a conversa sabe (mensagens-app.js). Devolve { noApp, menu, perguntar, escrever, aviso, rolar, mudou, abriu }. */

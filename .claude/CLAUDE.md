@@ -4687,18 +4687,27 @@ chat da equipe).
   seu flash"). O texto da notificação do celular depende do deploy de `functions:pushEstrelas`. Hall da fama sem "Melhor média". Testes `t-diario`, `t-feed`, `t-coment`.
   **Barra da publicação (print dele, 26/12/2026: "organize essa parte de baixo"):** curtir · comentar · republicar · enviar juntos à esquerda, compartilhar · salvar à direita; cada
   ícone sempre no mesmo lugar, com ou sem número (não voltar ao `space-between`).
+- **Diário no app, gestos nas abas de cima e ícones da barra (26/12/2026, pedidos dele; PR depois do #397; sem regra nem função nova; APK novo):** (1) **Diário desenhado pelo app** a partir do
+  feed.html (`ligarDiarioNoApp`; `QUADROS.feed` em telas-nativas.js, que exige `v: 2` do app: com APK antigo continua a página). Peças novas da tela do app: a página acompanha a rolagem (`segue`), o de cima some ao
+  descer (`some`), "+" e pílulas soltos (`flut`), dois toques (`el._hfDuplo`), uma foto por vez (`el._hfPagina`), vídeo tocando na tela (`el._hfToca` → `VideoDiario.java`). Explorar e tudo que abre por cima continuam sendo
+  a página. (2) **O dedo para o lado troca as abas DE CIMA** (Diário: Para você · Seguindo · Amigos · Textos · Vídeos; Perfil; Mensagens), nunca mais a barra de baixo (pedido dele: fica perto do dedo e é fácil tocar sem
+  querer; NÃO voltar). Na 1ª aba do Diário, para a direita continua abrindo o Flash. Página com abas em cima = acrescentar em `DE_CIMA` (deslizar-flash.js). (3) Ícones novos: publicação, lupa e pessoas; o da aba aberta fica cheio
+  (`--cheio/--miolo/--grosso`). (4) **Trocar entre tela do app e página sem piscar:** a página só se apaga depois que a tela do app aparece, e vice-versa (`doisQuadros`); a letra do app usa a linha de base e a largura do
+  WebView (o duo "dava um leve aumento"). (5) Sair das Configurações por outra aba já deixa o Perfil pronto por trás (`voltarParaCasa`). (6) "Painel da equipe" vem no primeiro desenho (cópia `hf-equipe-<uid>`). Testes
+  `t-diario-nativo` [360|claro|antigo], `t-troca-config`, `t-deslizar-flash`, `DiarioNoAparelhoTest`. O Firebase de teste trava com 4 abas abertas: os testes da rede soltam as que não usam.
 - **ONDE PARAMOS (25/12/2026, fim do chat; leia primeiro):** etapa 4 do roteiro (revisão por área). Áreas 1 (acesso e institucionais) e 2 (Início e vitrines)
-  prontas e no ar (PRs #389 a #391). **PRÓXIMA (26/12/2026, pedido dele): a REDE SOCIAL, começando pelo Diário; ver o item "Rede social primeiro". Depois: área 3, Meus negócios e planos** (`negocios.html/js/css`, gaveta `planos.js`), no mesmo estilo: compacto, linhas
+  prontas e no ar (PRs #389 a #391). **PRÓXIMA (26/12/2026, pedido dele): a REDE SOCIAL. O Diário está pronto (também no app); falta Explorar → Comunidade → perfil e Meu diário de outra pessoa → Notificações → Flash e Vídeos. Depois: área 3, Meus negócios e planos** (`negocios.html/js/css`, gaveta `planos.js`), no mesmo estilo: compacto, linhas
   curtas, detalhe dentro da opção, sem explicação longa, com referência nas grandes plataformas. Regras e `functions:apagarConta` publicadas em 25/12: nada esperando publicação.
   **O que já é NATIVO no app (desenhado pelo Android):** abertura com a ponte; ligações de voz e vídeo (tocando, em andamento, minimizada, janelinha) e todas as notificações;
   câmera e galeria; gravação de áudio; receber "Compartilhar" de outros apps; localização ao vivo com a tela apagada; atalhos do ícone; **Mensagens** (lista, aba Chamadas,
-  conversa, emojis e figurinhas); **o seu Perfil**; **Configurações da conta**; **o seu Meu diário e Conexões**.
+  conversa, emojis e figurinhas); **o Diário**; **o seu Perfil**; **Configurações da conta**; **o seu Meu diário e Conexões**.
   **No estilo do app, mas ainda página:** entrar/criar conta/senha, institucionais, Início, as 6 vitrines, Configurações das mensagens e Editar perfil.
-  **FALTAM (página, ainda sem revisão):** Meus negócios e planos (próxima) · Notificações · corridas/entregas, presentes, Help e pets · Comunidade · Diário, Flash e Vídeos · Explorar ·
+  **FALTAM (página, ainda sem revisão):** Meus negócios e planos (próxima) · Notificações · corridas/entregas, presentes, Help e pets · Comunidade · Flash e Vídeos · Explorar ·
   perfil e Meu diário de OUTRA pessoa · Notas e Suporte · painel da equipe. O editor do Flash e o formulário de publicar ficam na página de propósito.
   Tela nova no app = `ligarTelaNativa` + `TELAS` (telas-nativas.js): não pede APK novo.
   **Início e vitrines ANTIGOS guardados (pedido dele, pode querer voltar):** `_guardado/inicio-vitrines-antes-25-12-2026/` (fotos, páginas, LEIA-ME e `voltar.py`, testado). Não reverter o PR #391.
   **1. Perguntar logo de cara:**
+  (0000000) APK do PR #398: o Diário no app ficou bom (rolar, vídeo, dois toques)? O duo ainda pisca? O gesto nas abas de cima agradou? E o gato com a lua ao lado de "Uni" (mandei só a prévia): quer?
   (000000) Toque em Conexões, barra de baixo, selo, vídeos e fotos do duo (PR depois do #392): ficou certo no celular? O Perfil ainda aparece rapidinho nas Configurações?
   (00000) APK do PR #391 (https://github.com/Uni-lux/HelpFloripa-site-/actions/runs/51853558356): a ponte aparece ao abrir, no lugar da tela preta? Do Início para o Diário e o Perfil ficou
   mais rápido? O Início e as vitrines ficaram bons?

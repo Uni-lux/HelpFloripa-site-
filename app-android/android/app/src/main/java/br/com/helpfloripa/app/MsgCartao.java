@@ -38,14 +38,17 @@ import org.json.JSONObject;
  * (retrato.js): as mesmas medidas (1 px do site = 1 dp), cores e botões. Tocar num botão avisa a página pelo número.
  */
 final class MsgCartao extends View {
-    interface Toque { void botao(int n); default void segurar(int n) {} }
+    interface Toque { void botao(int n); default void segurar(int n) {} /** dois toques rápidos (curtir) */ default void duplo(int n) {} /** a fileira que anda uma foto por vez parou em x */ default void trilho(int n, float x) {} /** um toque no vídeo */ default void video() {} }
     private JSONArray l = new JSONArray();
     private float w = 1, h = 1; private final float dp;
     private Toque toque;
     private int apertado = -1;
     private static final class Bt { RectF r; float raio; int n; String nome; boolean segura, marcado; Faixa f; }
     /** Fileira que rola para o lado. */
-    private static final class Faixa { RectF r; float larg, desl; }
+    private static final class Faixa { RectF r; float larg, desl; boolean pagina; int n; }
+    /** Área em que dois toques rápidos curtem. */
+    private static final class Duplo { RectF r; int n; }
+    private final List<Duplo> duplos = new ArrayList<>(); private JSONArray video; private boolean buraco;
     private final List<Faixa> faixas = new ArrayList<>(); private Faixa rolando;
     private final List<Bt> botoes = new ArrayList<>();
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
@@ -61,20 +64,26 @@ final class MsgCartao extends View {
     void por(JSONObject c, Toque t) {
         toque = t; w = (float) c.optDouble("w", 1); h = (float) c.optDouble("h", 1); l = c.optJSONArray("l"); if (l == null) l = new JSONArray();
         List<Faixa> antes = new ArrayList<>(faixas); faixas.clear(); Faixa dentro = null;
-        botoes.clear(); StringBuilder fala = new StringBuilder();
+        botoes.clear(); duplos.clear(); video = null; StringBuilder fala = new StringBuilder();
         for (int i = 0; i < l.length(); i++) {
             JSONArray x = l.optJSONArray(i); if (x == null) continue;
             if ("b".equals(x.optString(0))) { Bt b = new Bt(); b.r = caixa(x); JSONArray q = x.optJSONArray(5); b.raio = q != null ? (float) q.optDouble(0) : f(x, 5); b.n = x.optInt(6); b.nome = x.optString(7); b.segura = x.optInt(8) == 1; b.marcado = x.optInt(9) == 1; b.f = dentro; botoes.add(b); }
             else if ("h".equals(x.optString(0))) {
-                dentro = new Faixa(); dentro.r = caixa(x); dentro.larg = f(x, 5); dentro.desl = f(x, 6); int k = faixas.size();
+                dentro = new Faixa(); dentro.r = caixa(x); dentro.larg = f(x, 5); dentro.desl = f(x, 6); dentro.pagina = x.optInt(7) == 1; dentro.n = x.optInt(8); int k = faixas.size();
                 if (k < antes.size() && Math.abs(antes.get(k).larg - dentro.larg) < 1) dentro.desl = antes.get(k).desl; // continua onde a pessoa deixou
                 faixas.add(dentro);
             } else if ("j".equals(x.optString(0))) dentro = null;
+            else if ("d".equals(x.optString(0))) { Duplo d = new Duplo(); d.r = caixa(x); d.n = x.optInt(6); duplos.add(d); }
+            else if ("v".equals(x.optString(0)) && video == null) video = x;
             else if ("t".equals(x.optString(0))) fala.append(x.optString(5)).append(' ');
         }
         setContentDescription(fala.toString().trim());
         ajuda.invalidateRoot(); requestLayout(); invalidate();
     }
+    /** ["v", x, y, w, h, cantos, endereço, sem som?, cobre?] ou null. */
+    JSONArray video() { return video; }
+    /** O vídeo que está por baixo já tem imagem: o cartão abre um buraco no lugar dele. */
+    void buraco(boolean sim) { if (buraco == sim) return; buraco = sim; setLayerType(sim ? LAYER_TYPE_HARDWARE : LAYER_TYPE_NONE, null); invalidate(); }
     private static float f(JSONArray x, int i) { return (float) x.optDouble(i, 0); }
     private static RectF caixa(JSONArray x) { return new RectF(f(x, 1), f(x, 2), f(x, 1) + f(x, 3), f(x, 2) + f(x, 4)); }
     @Override protected void onMeasure(int a, int b) { setMeasuredDimension(Math.round(w * dp), Math.round(h * dp)); }
@@ -116,6 +125,7 @@ final class MsgCartao extends View {
                     case "i": foto(c, x); break;
                     case "s": { RectF r = caixa(x); String k = x.optString(5) + x.optInt(6); IconeMsg ic = icones.get(k); if (ic == null) icones.put(k, ic = new IconeMsg(x.optString(5), com(x.optInt(6), f(x, 7)))); c.save(); c.translate(r.left, r.top); c.scale(r.width() / 240f, r.height() / 240f); ic.setBounds(0, 0, 240, 240); ic.draw(c); c.restore(); break; }
                     case "p": desenho(c, x); break;
+                    case "v": if (buraco) { p.reset(); p.setAntiAlias(true); p.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR)); c.drawPath(redondo(caixa(x), x.opt(5)), p); p.setXfermode(null); } break;
                     case "t": texto(c, x); break;
                     case "c": c.save(); pilha++; c.clipPath(redondo(caixa(x), x.opt(5))); break;
                     case "h": { Faixa q = faixas.get(faixa++); c.save(); pilha++; c.clipRect(q.r); c.translate(-q.desl, 0); break; }
@@ -126,7 +136,17 @@ final class MsgCartao extends View {
             } catch (RuntimeException ignored) {} // um pedaço estranho não derruba o cartão
         }
         while (pilha-- > 0) c.restore();
+        pulo(c);
         c.restore();
+    }
+    // ---------- coração que pula na foto (dois toques) ----------
+    private static final Path CORACAO = PathParser.createPathFromPathData("M12 20.7 4.3 13.2a5.1 5.1 0 0 1 7.2-7.2l.5.5.5-.5a5.1 5.1 0 0 1 7.2 7.2z");
+    private long puloEm; private RectF puloR;
+    private void pular(RectF r) { puloR = r; puloEm = android.os.SystemClock.uptimeMillis(); invalidate(); }
+    private void pulo(Canvas c) { // pelo relógio: vale com as animações do celular desligadas
+        if (puloR == null) return; float t = (android.os.SystemClock.uptimeMillis() - puloEm) / 760f; if (t >= 1) { puloR = null; return; }
+        float k = t < .22f ? 1.18f * t / .22f : t < .36f ? 1.18f - .18f * (t - .22f) / .14f : 1, a = t < .7f ? 1 : 1 - (t - .7f) / .3f, tam = Math.min(104, Math.min(puloR.width(), puloR.height()) * .42f) * k;
+        c.save(); c.translate(puloR.centerX() - tam / 2, puloR.centerY() - tam / 2); c.scale(tam / 24, tam / 24); p.reset(); p.setAntiAlias(true); p.setColor(0xFFFF3B5C); p.setAlpha(Math.round(255 * a)); c.drawPath(CORACAO, p); c.restore(); postInvalidateOnAnimation();
     }
     private void fundo(Canvas c, JSONArray x) {
         RectF r = caixa(x); float op = x.isNull(11) ? 1 : f(x, 11); JSONArray g = x.optJSONArray(7); JSONObject gr = x.optJSONObject(7);
@@ -157,7 +177,8 @@ final class MsgCartao extends View {
         for (int i = 0; i < ps.length(); i++) {
             JSONArray q = ps.optJSONArray(i); String d = q.optString(0); Path t = tracos.get(d);
             if (t == null) { try { t = PathParser.createPathFromPathData(d); } catch (RuntimeException e) { t = new Path(); } tracos.put(d, t); }
-            p.reset(); p.setAntiAlias(true);
+            p.reset(); p.setAntiAlias(true); JSONArray g = q.optJSONArray(4), gc = g == null ? null : g.optJSONArray(4), gp = g == null ? null : g.optJSONArray(5);
+            if (gc != null && gp != null && gc.length() > 1 && gc.length() == gp.length()) { int[] cs = new int[gc.length()]; float[] on = new float[cs.length]; for (int k = 0; k < cs.length; k++) { cs[k] = com(gc.optInt(k), op); on[k] = (float) gp.optDouble(k); } p.setShader(new LinearGradient(f(g, 0), f(g, 1), f(g, 2), f(g, 3), cs, on, Shader.TileMode.CLAMP)); }
             if (q.optInt(1) != 0) { p.setColor(com(q.optInt(1), op)); c.drawPath(t, p); }
             if (q.optInt(2) != 0) { p.setStyle(Paint.Style.STROKE); p.setStrokeCap(Paint.Cap.ROUND); p.setStrokeJoin(Paint.Join.ROUND); p.setStrokeWidth(f(q, 3)); p.setColor(com(q.optInt(2), op)); c.drawPath(t, p); }
         }
@@ -175,45 +196,66 @@ final class MsgCartao extends View {
         // A letra do WebView e a do app podem diferir por uma fração: aperta até 6%; mais que isso é texto cortado na página ("…").
         float k = tem > larg || tem > 0 && larg / tem < 1.09f ? larg / tem : 1; // e estica um pouco: valores alinhados à direita terminam juntos
         if (k < .94f && x.optInt(14) == 0) { t = TextUtils.ellipsize(t, tp, larg + .5f, TextUtils.TruncateAt.END).toString(); k = 1; }
-        Paint.FontMetrics m = tp.getFontMetrics(); float y = f(x, 2) + (f(x, 4) - (m.descent - m.ascent)) / 2 - m.ascent;
-        if (k < 1) { c.save(); c.translate(f(x, 1), 0); c.scale(k, 1); c.drawText(t, 0, y, tp); c.restore(); } else c.drawText(t, f(x, 1), y, tp);
+        // A linha de base como o WebView calcula (subida da letra e posição em pontos inteiros do vidro): ao trocar da tela do app para a página o texto não anda.
+        Paint.FontMetrics m = tp.getFontMetrics(); float sobe = Math.round(-m.ascent * dp), y = Math.abs((sobe + Math.round(m.descent * dp)) / dp - f(x, 4)) < .8f ? Math.round(f(x, 2) * dp + sobe) / dp : f(x, 2) + (f(x, 4) - (m.descent - m.ascent)) / 2 - m.ascent;
+        if (Math.abs(k - 1) > .0005f) { c.save(); c.translate(f(x, 1), 0); c.scale(k, 1); c.drawText(t, 0, y, tp); c.restore(); } else c.drawText(t, f(x, 1), y, tp);
     }
 
     private static Typeface sora;
     private static Typeface marca(Context c) { if (sora == null) { try { sora = androidx.core.content.res.ResourcesCompat.getFont(c, R.font.marca_sora); } catch (RuntimeException ignored) {} if (sora == null) sora = Typeface.DEFAULT; } return sora; }
 
     // ---------- toque ----------
-    private float x0, y0, desl0; private boolean segurou; private Bt alvo; private VelocityTracker vel; private OverScroller anda;
+    private float x0, y0, desl0; private boolean segurou, andou; private Bt alvo; private VelocityTracker vel; private OverScroller anda;
     private final Runnable segurar = () -> { Bt b = alvo; if (b == null || apertado != b.n || toque == null) return; segurou = true; soltar(); performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); toque.segurar(b.n); };
     private Bt em(float x, float y) { // o de dentro ganha
         Bt r = null; float a = x / dp, h = y / dp;
         for (Bt b : botoes) if (b.f == null ? b.r.contains(a, h) : b.f.r.contains(a, h) && b.r.contains(a + b.f.desl, h)) r = b;
         return r;
     }
+    private Duplo duploEm(float x, float y) { Duplo r = null; for (Duplo d : duplos) if (d.r.contains(x / dp, y / dp)) r = d; return r; }
+    // Um toque só vale depois de 280 ms quando ali também se toca duas vezes (foto que abre): botão pequeno por cima responde na hora.
+    private Runnable espera; private long duploEm0; private float dx0, dy0;
+    private boolean espalha(Bt b, Duplo d) { return b == null || b.r.width() * b.r.height() > d.r.width() * d.r.height() * .3f / Math.max(1, Math.round(d.r.width() / Math.max(1, b.r.width()))); }
+    /** Soltou sem arrastar em cima de uma área de dois toques: true = cuidou. */
+    private boolean toqueNoDuplo(float x, float y, int n, long agora) {
+        Duplo d = duploEm(x, y); if (d == null || toque == null) return false; Bt b = null; for (Bt q : botoes) if (q.n == n) b = q; if (!espalha(b, d)) return false;
+        if (agora - duploEm0 < 320 && Math.hypot(x - dx0, y - dy0) < 60 * dp) { duploEm0 = 0; if (espera != null) removeCallbacks(espera); espera = null; performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY); pular(d.r); toque.duplo(d.n); return true; }
+        duploEm0 = agora; dx0 = x; dy0 = y; boolean noVideo = video != null && caixa(video).contains(x / dp, y / dp);
+        espera = () -> { espera = null; if (n >= 0) { playSoundEffect(android.view.SoundEffectConstants.CLICK); toque.botao(n); } else if (noVideo) toque.video(); }; postDelayed(espera, 290); return true;
+    }
+    @Override protected void onDetachedFromWindow() { super.onDetachedFromWindow(); if (espera != null) removeCallbacks(espera); espera = null; }
     private Faixa faixaEm(float x, float y) { for (Faixa f : faixas) if (f.r.contains(x / dp, y / dp)) return f; return null; }
     /** Há uma fileira aqui que ainda anda para esse lado? (o dedo para o lado é dela, não da troca de aba) */
     boolean rolaPara(float x, float y, int lado) { Faixa f = faixaEm(x, y); return f != null && (lado > 0 ? f.desl > 1 : f.desl < f.larg - f.r.width() - 1); }
     private void por(Faixa f, float v) { f.desl = Math.max(0, Math.min(Math.max(0, f.larg - f.r.width()), v)); invalidate(); }
-    @Override public void computeScroll() { if (anda != null && rolando != null && anda.computeScrollOffset()) { por(rolando, anda.getCurrX() / dp); postInvalidateOnAnimation(); } }
+    @Override public void computeScroll() { if (anda != null && rolando != null && anda.computeScrollOffset()) { por(rolando, anda.getCurrX() / dp); postInvalidateOnAnimation(); if (anda.isFinished()) parou(); } }
+    /** Uma foto por vez: encaixa na mais perto (ou na do lado do empurrão). */
+    private void encaixar(float v) {
+        Faixa q = rolando; float w = q.r.width(), fim = Math.max(0, q.larg - w), i = q.desl / w; int de = Math.round(desl0 / w), k = Math.abs(v) > 350 * dp ? de + (v < 0 ? 1 : -1) : Math.abs(i - de) > .22f ? de + (i > de ? 1 : -1) : de; /* um quarto da foto já passa */ k = Math.max(de - 1, Math.min(de + 1, k)); float alvo = Math.max(0, Math.min(fim, k * w));
+        if (anda == null) anda = new OverScroller(getContext()); anda.startScroll(Math.round(q.desl * dp), 0, Math.round((alvo - q.desl) * dp), 0, 230); if (Math.abs(alvo - q.desl) < .5f) parou(); postInvalidateOnAnimation();
+    }
+    private void parou() { if (rolando != null && rolando.pagina && toque != null && Math.abs(rolando.desl - desl0) > 1) toque.trilho(rolando.n, rolando.desl); }
     @Override public boolean onTouchEvent(MotionEvent e) {
         float folga = ViewConfiguration.get(getContext()).getScaledTouchSlop();
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN: {
-                Bt b = em(e.getX(), e.getY()); Faixa q = faixaEm(e.getX(), e.getY()); if (anda != null) anda.abortAnimation(); if (b == null && q == null) return false;
-                x0 = e.getX(); y0 = e.getY(); segurou = false; alvo = b; rolando = q; if (q != null) { desl0 = q.desl; vel = VelocityTracker.obtain(); vel.addMovement(e); }
+                Bt b = em(e.getX(), e.getY()); Faixa q = faixaEm(e.getX(), e.getY()); if (anda != null) anda.abortAnimation(); if (b == null && q == null && duploEm(e.getX(), e.getY()) == null) return false;
+                x0 = e.getX(); y0 = e.getY(); segurou = false; andou = false; alvo = b; rolando = q; if (q != null) { desl0 = q.desl; vel = VelocityTracker.obtain(); vel.addMovement(e); }
                 if (b != null) { apertado = b.n; invalidate(); if (b.segura) postDelayed(segurar, 430); } return true;
             }
             case MotionEvent.ACTION_MOVE: {
                 if (vel != null) vel.addMovement(e); float dx = e.getX() - x0, dy = e.getY() - y0;
-                if (Math.hypot(dx, dy) > folga) { boolean ainda = apertado >= 0; soltar(); if (rolando != null && (ainda || alvo == null) && Math.abs(dx) > Math.abs(dy) && getParent() != null) getParent().requestDisallowInterceptTouchEvent(true); }
+                if (Math.hypot(dx, dy) > folga) { andou = true; boolean ainda = apertado >= 0; soltar(); if (rolando != null && (ainda || alvo == null) && Math.abs(dx) > Math.abs(dy) && getParent() != null) getParent().requestDisallowInterceptTouchEvent(true); }
                 if (rolando != null && apertado < 0 && Math.abs(dx) > folga / 2) por(rolando, desl0 - dx / dp); return true;
             }
             case MotionEvent.ACTION_UP: {
-                int n = apertado; soltar(); if (n >= 0 && !segurou && toque != null) { playSoundEffect(android.view.SoundEffectConstants.CLICK); toque.botao(n); }
+                int n = apertado; soltar(); if (!andou && !segurou && toqueNoDuplo(e.getX(), e.getY(), n, e.getEventTime())) { if (rolando != null && rolando.pagina) encaixar(0); }
+                else if (n >= 0 && !segurou && toque != null) { playSoundEffect(android.view.SoundEffectConstants.CLICK); toque.botao(n); }
+                else if (vel != null && rolando != null && n < 0 && rolando.pagina) { vel.addMovement(e); vel.computeCurrentVelocity(1000); encaixar(andou ? vel.getXVelocity() : 0); }
                 else if (vel != null && rolando != null && n < 0) { vel.addMovement(e); vel.computeCurrentVelocity(1000); if (anda == null) anda = new OverScroller(getContext()); anda.fling(Math.round(rolando.desl * dp), 0, Math.round(-vel.getXVelocity()), 0, 0, Math.round(Math.max(0, rolando.larg - rolando.r.width()) * dp), 0, 0); postInvalidateOnAnimation(); }
                 if (vel != null) { vel.recycle(); vel = null; } return true;
             }
-            case MotionEvent.ACTION_CANCEL: soltar(); if (vel != null) { vel.recycle(); vel = null; } return true;
+            case MotionEvent.ACTION_CANCEL: soltar(); if (rolando != null && rolando.pagina) encaixar(0); if (vel != null) { vel.recycle(); vel = null; } return true;
         }
         return false;
     }

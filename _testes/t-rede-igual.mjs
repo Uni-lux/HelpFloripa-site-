@@ -34,22 +34,5 @@ for (const [k] of ABAS) {
   ok(m.topoAlt === m0.topoAlt, `${k}: topo da mesma altura (${m.topoAlt} px)`);
   if (m.fab != null && k !== "explorar") ok(Math.abs(m.fab - m0.fab) <= 1, `${k}: "+" no mesmo lugar do Mensagens (${m.fab} × ${m0.fab})`);
 }
-// deslize entre vizinhas: topo e barra parados (cópias por cima dos quadros) nos dois sentidos
-const pares = [["diario", "esq"], ["explorar", "esq"], ["comunidade", "esq"], ["mensagens", "esq"], ["perfil", "dir"], ["mensagens", "dir"], ["comunidade", "dir"]];
-for (const [k, lado] of pares) {
-  await p.evaluate((k) => window.__hfShell.ir(k), k); await p.waitForTimeout(900);
-  const r = await p.evaluate(([k, lado]) => {
-    const S = window.__hfShell, alvo = S.vizinho(k, lado);
-    if (!S.comecar(k, lado)) return { alvo, ok: false };
-    S.mover(lado === "esq" ? -innerWidth / 2 : innerWidth / 2);
-    const fixos = [...document.body.children].filter((e) => e.getAttribute("aria-hidden") === "true" && getComputedStyle(e).position === "fixed");
-    const topos = fixos.filter((e) => e.getBoundingClientRect().top < 5).length, barras = fixos.filter((e) => e.getBoundingClientRect().top > 300).length;
-    S.terminar(false);
-    return { alvo, ok: true, topos, barras };
-  }, [k, lado]);
-  await p.waitForTimeout(500);
-  if (!r.alvo || r.alvo === k || (k === "diario" && r.alvo === "explorar") || (k === "explorar" && r.alvo === "diario")) continue;
-  ok(r.ok && r.topos === 2 && r.barras === 1, `${k} → ${r.alvo}: os dois topos e a barra ficam parados no deslize (${r.topos} topos, ${r.barras} barra)`);
-}
 ok(!erros.length, "sem erros" + (erros.length ? ": " + erros[0] : ""));
 process.exit(process.exitCode || 0);

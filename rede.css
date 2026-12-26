@@ -4735,3 +4735,8 @@ body:not(.aba-explorar):not(.modo-lugar):has(#abasDiario) .topo { border-bottom-
 .interacoes:not(.reel-lado) .acao .i { width: 23px; height: 23px; }
 @media (max-width: 375px) { .interacoes:not(.reel-lado) .acao { min-width: 58px; } }
 @media (max-width: 700px) { #listaFeed > .post-card .post-cab, .visor-exp .ve-lista > .post-card .post-cab { padding-top: 14px; } }
+
+/* Ícones da barra (26/12/2026, pedido do dono): o da aba aberta fica cheio; a lupa engrossa. */
+.barra-rede [aria-current="page"] { --cheio: currentColor; --miolo: #fff; --grosso: 2.9; }
+:root[data-theme="dark"] .barra-rede [aria-current="page"] { --miolo: #000; }
+.barra-rede .bi, .barra-rede [aria-current="page"] .bi, .barra-rede a > svg.i, .barra-rede [aria-current="page"] > svg.i { stroke-width: 1.8; }

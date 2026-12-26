@@ -45,7 +45,7 @@ async function rodar(mobile) {
   // ---- flash ----
   A("flash: 'Seu flash' na fileira", await p.locator(".story-circ.meu").count() === 1);
   // ---- filtros ----
-  A("abas: Para você, Seguindo, Amigos, Vídeos e Textos", (await p.locator("#abasDiario button").allTextContents()).join() === "Para você,Seguindo,Amigos,Vídeos,Textos");
+  A("abas: Para você, Seguindo, Amigos, Vídeos e Textos", (await p.locator("#abasDiario button").allTextContents()).join() === "Para você,Seguindo,Amigos,Textos,Vídeos");
   await p.locator('#abasDiario [data-dia="amigos"]').click(); await p.waitForTimeout(2000);
   A("filtro: Amigos mostra quem você segue e segue você", (await p.locator(".post-card").allTextContents()).some((x) => x.includes("Bruno")));
   await p.locator('#abasDiario [data-dia="principais"]').click(); await p.waitForTimeout(2000);

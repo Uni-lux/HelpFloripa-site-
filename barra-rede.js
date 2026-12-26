@@ -4,7 +4,7 @@
 // tem o rede.css (que já traz o mesmo estilo).
 // =====================================================
 import { ligarQuadro, casca } from "./quadro-rede.js?v=4";
-import { ligarDeslizarFlash } from "./deslizar-flash.js?v=15";
+import { ligarDeslizarFlash } from "./deslizar-flash.js?v=17";
 export const ITENS_BARRA = [
   ["diario", "feed.html", "feed", "Diário"],
   ["explorar", "feed.html?aba=explorar", "bussola", "Explorar"],
@@ -13,10 +13,10 @@ export const ITENS_BARRA = [
   ["perfil", "usuarios.html", null, "Perfil"]
 ];
 const ICONES = {
-  feed: '<rect x="4" y="4" width="16" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/>',
-  bussola: '<circle cx="12" cy="12" r="8.5"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
-  comunidade: '<path d="M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.6-7 10-7 10z"/><path d="M9 11.5h6"/>',
-  chat: '<path d="M20.5 11.6c0 4.3-3.8 7.6-8.5 7.6-1.2 0-2.3-.2-3.3-.6L4 20l1.2-3.6c-1.1-1.3-1.7-3-1.7-4.8C3.5 7.4 7.3 4 12 4s8.5 3.4 8.5 7.6z"/>'
+  feed: '<rect x="3.5" y="3.5" width="17" height="17" rx="5" style="fill:var(--cheio,none)"/><g style="stroke:var(--miolo,currentColor)"><path d="M8 8.4h.01" stroke-width="2.6"/><path d="M11.4 8.4H16M8 12.3h8M8 16h5"/></g>',
+  bussola: '<g style="stroke-width:var(--grosso)"><circle cx="10.8" cy="10.8" r="7"/><path d="M16 16l4.5 4.5"/></g>',
+  comunidade: '<circle cx="9" cy="8" r="3.6" style="fill:var(--cheio,none)"/><path d="M2.8 19.6c.3-3.6 2.7-5.8 6.2-5.8s5.9 2.2 6.2 5.8z" style="fill:var(--cheio,none)"/><path d="M15.6 4.7a3.5 3.5 0 0 1 0 6.6M17.6 14.3c2.2.7 3.5 2.6 3.7 5.3"/>',
+  chat: '<path d="M20.5 11.6c0 4.3-3.8 7.6-8.5 7.6-1.2 0-2.3-.2-3.3-.6L4 20l1.2-3.6c-1.1-1.3-1.7-3-1.7-4.8C3.5 7.4 7.3 4 12 4s8.5 3.4 8.5 7.6z" style="fill:var(--cheio,none)"/>'
 };
 const CSS = `
 body.com-barra { padding-bottom: calc(92px + var(--sab, env(safe-area-inset-bottom, 0px))); } 
@@ -67,6 +67,10 @@ body.com-barra .toast { bottom: calc(72px + var(--sab, env(safe-area-inset-botto
 .barra-rede { grid-template-columns: repeat(5, minmax(0, 1fr)); padding-left: 0; padding-right: 0; box-sizing: border-box; }
 .barra-rede a, .barra-rede button { min-width: 0; }
 html:has(> body.com-barra), body.com-barra { overflow-x: clip; }
+/* Ícones da barra (26/12/2026, pedido do dono): o da aba aberta fica cheio; a lupa engrossa. */
+.barra-rede [aria-current="page"] { --cheio: currentColor; --miolo: #fff; --grosso: 2.9; }
+:root[data-theme="dark"] .barra-rede [aria-current="page"] { --miolo: #000; }
+.barra-rede .bi, .barra-rede [aria-current="page"] .bi, .barra-rede a > svg.i, .barra-rede [aria-current="page"] > svg.i { stroke-width: 1.8; }
 `;
 function estilo() {
   if (document.getElementById("hf-barra-css") || document.querySelector('link[href*="rede.c' + 'ss"]')) return;

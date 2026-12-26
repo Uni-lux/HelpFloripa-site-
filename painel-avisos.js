@@ -18,7 +18,7 @@ import { docsComValidade, docsPorIds, esquecer } from "./leituras.js?v=9";
 import { lerReacoesFlash, textoFlash } from "./flash-avisos.js?v=4";
 import { fontesDoSino, lerFonte } from "./sino-fontes.js?v=2";
 import { criarLista, svg, toastNt, categoriaLigada, categoriaDe } from "./avisos-lista.js?v=30";
-import { ligarPuxar } from "./puxar-atualizar.js?v=14";
+import { ligarPuxar } from "./puxar-atualizar.js?v=16";
 import { haNovidade } from "./novidades.js?v=1";
 
 const ms = (ts) => ts?.toMillis?.() ?? (typeof ts === "number" ? ts : 0);

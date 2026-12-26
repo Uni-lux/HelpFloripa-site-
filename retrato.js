@@ -3,7 +3,8 @@
 //   retratar(el)                → cartões da conversa
 //   retratar(el, { rico: true }) → telas inteiras (tela-nativa.js): ícones do próprio HTML, degradês com paradas, redondos e em leque, anéis
 //                                  (box-shadow sem borrão), ::before/::after posicionados, letra da marca, fileiras que rolam para o lado
-//                                  ["h" …] … ["j"], capa de vídeo e botões que também se seguram (el._hfSegurar).
+//                                  ["h" …] … ["j"] (el._hfPagina: uma foto por vez), capa de vídeo, botões que também se seguram
+//                                  (el._hfSegurar), ["d"] dois toques (el._hfDuplo) e ["v"] vídeo que toca no app (el._hfToca).
 
 export const rgb = (t) => {
   if (!t || t === "transparent") return 0;
@@ -81,6 +82,12 @@ function caminho(p) {
   return "";
 }
 const FORMAS = "path, circle, ellipse, line, polyline, polygon, rect";
+// Degradê de um desenho (fill/stroke="url(#id)", em medidas do desenho): [x1, y1, x2, y2, [cores], [paradas]]. App antigo usa só a 1ª cor.
+function degradeSvg(svg, v) {
+  const id = /^url\("?#([^")]+)"?\)/.exec(v || "")?.[1], g = id && (svg.querySelector("#" + CSS.escape(id)) || svg.ownerDocument.getElementById(id)); if (!g || g.localName !== "linearGradient") return null;
+  const n = (k) => parseFloat(g.getAttribute(k)) || 0, st = [...g.querySelectorAll("stop")]; if (st.length < 2 || g.getAttribute("gradientUnits") !== "userSpaceOnUse") return st.length ? [0, 0, 1, 0, [corDe(getComputedStyle(st[0]).stopColor)], [0]] : null;
+  return [n("x1"), n("y1"), n("x2"), n("y2"), st.map((s) => corDe(getComputedStyle(s).stopColor)), st.map((s) => { const o = s.getAttribute("offset") || "0"; return /%/.test(o) ? parseFloat(o) / 100 : parseFloat(o) || 0; })];
+}
 // Símbolo do HTML (<use href="#i-x">): os desenhos dele com as cores que o <svg> lhe dá.
 function simbolo(svg, cs) {
   const id = svg.querySelector("use")?.getAttribute("href")?.slice(1), sim = id && svg.ownerDocument.getElementById(id); if (!sim) return null;
@@ -100,7 +107,7 @@ function corDe(v) {
 /** O cartão como lista de desenho (px do site = dp do app). ["r" fundo] ["i" imagem] ["s" ícone] ["t" texto] ["c"/"f" recorte] ["b" botão]. */
 export function retratar(raiz, { rico = false } = {}) {
   const R = raiz.getBoundingClientRect(); if (!R.width) return null;
-  const l = [], clic = [];
+  const l = [], clic = [], dup = [], tril = [];
   let sx = 0; // quanto a fileira que rola para o lado já andou (modo rico): lá dentro as medidas são do conteúdo
   const X = (r) => [n1(r.left - R.left + sx), n1(r.top - R.top), n1(r.width), n1(r.height)];
   const raio = (cs, r) => { const k = (v) => { const x = parseFloat(v) || 0; return n1(Math.min(/%/.test(v) ? r.width * x / 100 : x, r.width / 2, r.height / 2)); }; const q = [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius].map(k); return q.every((x) => x === q[0]) ? q[0] : q; };
@@ -119,6 +126,8 @@ export function retratar(raiz, { rico = false } = {}) {
       const r = rs[0], u = linhas.at(-1);
       if (u && Math.abs(u.top - r.top) < 3) { u.t += " " + p.trimEnd(); u.right = r.right; } else linhas.push({ top: r.top, left: r.left, right: r.right, h: r.height, t: p.trimEnd() });
     }
+    // Primeira letra maiúscula pelo CSS (::first-letter), só no começo do bloco.
+    if (rico && linhas.length && !/^inline$|contents/.test(cs.display) && getComputedStyle(no.parentElement, "::first-letter").textTransform === "uppercase" && !no.previousSibling) linhas[0].t = linhas[0].t.charAt(0).toUpperCase() + linhas[0].t.slice(1);
     const cor = rgb(cs.color), peso = Number(cs.fontWeight) || 400, tam = n1(parseFloat(cs.fontSize));
     const cx = no.parentElement, corta = cs.textOverflow === "ellipsis" && cs.overflowX !== "visible" ? cx.getBoundingClientRect() : null;
     const marca = rico && /HF Marca|Sora/.test(cs.fontFamily.split(",")[0]), esp = rico ? parseFloat(cs.letterSpacing) || 0 : 0, extra = rico ? [marca ? 1 : 0, n1(esp * 10) / 10, peso >= 600 ? peso : 0] : null;
@@ -155,22 +164,28 @@ export function retratar(raiz, { rico = false } = {}) {
     if (kx <= .01 || k <= .01) return;
     const cx = r.left + parseFloat(pai.borderLeftWidth) + x + w / 2 + dx, cy = r.top + parseFloat(pai.borderTopWidth) + y + h / 2 + dy; w *= kx; h *= k;
     if (w > .5 && h > .5) caixa(cs, { left: cx - w / 2, top: cy - h / 2, right: cx + w / 2, bottom: cy + h / 2, width: w, height: h }, o);
+    // Texto do próprio ::before/::after (as aspas do cartão de texto).
+    const tx = /^"(.{1,12})"$/.exec(cs.content)?.[1]; if (tx && tx.trim() && w > .5) { const peso = Number(cs.fontWeight) || 400; l.push(["t", n1(cx - w / 2 - R.left + sx), n1(cy - h / 2 - R.top), n1(w), n1(h), tx, n1(parseFloat(cs.fontSize)), peso >= 600 ? 1 : 0, rgb(cs.color), 0, n1(o), 0, 0, peso >= 600 ? peso : 0, 1]); }
   };
   const andar = (el, op) => {
     const cs = getComputedStyle(el);
     if (cs.display === "none") return;
     if (!rico || el !== raiz) op *= Number(cs.opacity); if (op < .03) return; // a tela do app por cima deixa a página transparente
     const r = el.getBoundingClientRect(), vis = cs.visibility !== "hidden", tag = el.localName;
+    // Texto só para o leitor de tela (caixa de 1 px): não se desenha.
+    if (rico && r.width <= 1.5 && r.height <= 1.5 && cs.position === "absolute" && /hidden|clip/.test(cs.overflowX + cs.overflowY)) return;
     const cont = cs.display === "contents";
     if (rico && vis && !cont && r.width > .5 && r.height > .5) {
       if (tag === "svg") {
-        const s = el.querySelector("use") ? simbolo(el, cs) : { vb: (el.getAttribute("viewBox") || "0 0 24 24").split(/[\s,]+/).map(Number), ps: [...el.querySelectorAll(FORMAS)].map((p) => { const c = getComputedStyle(p); return [caminho(p), c.fill === "none" ? 0 : rgb(c.fill), c.stroke === "none" ? 0 : rgb(c.stroke), parseFloat(c.strokeWidth) || 1.8]; }) };
+        const s = el.querySelector("use") ? simbolo(el, cs) : { vb: (el.getAttribute("viewBox") || "0 0 24 24").split(/[\s,]+/).map(Number), ps: [...el.querySelectorAll(FORMAS)].filter((p) => !p.closest("defs")).map((p) => { const c = getComputedStyle(p), gf = degradeSvg(el, c.fill), gs = degradeSvg(el, c.stroke), r = [caminho(p), c.fill === "none" ? 0 : gf ? gf[4][0] : rgb(c.fill), c.stroke === "none" ? 0 : gs ? gs[4][0] : rgb(c.stroke), parseFloat(c.strokeWidth) || 1.8]; if (gf || gs) r.push(gf || gs); return r; }) };
         if (s?.ps.length) l.push(["p", ...X(r), s.vb[2], s.vb[3], s.ps, n1(op)]);
         return;
       }
       caixa(cs, r, op);
       if (tag === "img") { const e = endereco(el.currentSrc || el.src, 260000); if (e) l.push(["i", ...X(r), raio(cs, r), e, cs.objectFit === "contain" ? 0 : 1, n1(op)]); }
-      if (tag === "video") { l.push(["r", ...X(r), raio(cs, r), 0xff10161a | 0, 0, 0, 0, 0, 1]); const e = endereco(el.poster || "", 260000); if (e) l.push(["i", ...X(r), raio(cs, r), e, 1, n1(op)]); }
+      if (tag === "video") { l.push(["r", ...X(r), raio(cs, r), 0xff10161a | 0, 0, 0, 0, 0, 1]); const e = endereco(el.poster || "", 260000); if (e) l.push(["i", ...X(r), raio(cs, r), e, 1, n1(op)]); 
+        // Vídeo que toca na própria tela do app (Diário): o endereço e se está sem som. App antigo ignora e mostra só a capa.
+        if (el._hfToca) { const u = endereco((el.currentSrc || el.src || "").split("#")[0]); if (u && !sx) l.push(["v", ...X(r), raio(cs, r), u, el.muted ? 1 : 0, cs.objectFit === "contain" ? 0 : 1]); } }
     } else if (vis && !cont && r.width > .5 && r.height > .5) {
       const cor = rgb(cs.backgroundColor), g = cs.backgroundImage !== "none" ? degrade(cs.backgroundImage) : null;
       const lados = ["Top", "Right", "Bottom", "Left"].map((k) => [cs["border" + k + "Style"] === "none" ? 0 : parseFloat(cs["border" + k + "Width"]) || 0, rgb(cs["border" + k + "Color"])]);
@@ -194,11 +209,13 @@ export function retratar(raiz, { rico = false } = {}) {
       const aperta = segura || el.matches("button, a[href], summary, [role=button], input[type=checkbox]") || (cs.cursor === "pointer" && el !== raiz && getComputedStyle(el.parentElement).cursor !== "pointer");
       if (aperta && !el.disabled) { l.push(["b", ...X(r), raio(cs, r), clic.length, (el.getAttribute("aria-label") || el.textContent || "").trim().slice(0, 80)]); if (rico && (segura || el.getAttribute("aria-selected") || el.getAttribute("aria-pressed"))) l.at(-1).push(segura ? 1 : 0, el.getAttribute("aria-selected") === "true" || el.getAttribute("aria-pressed") === "true" ? 1 : 0); clic.push(el); }
     }
+    // Dois toques rápidos ali (curtir): el._hfDuplo().
+    if (rico && vis && !cont && typeof el._hfDuplo === "function" && r.width > .5) { l.push(["d", ...X(r), raio(cs, r), dup.length]); dup.push(el); }
     if (rico && !cont) postico(el, "::before", r, op);
     // Fileira que rola para o lado: vai inteira, o app rola.
     const rola = rico && !cont && /auto|scroll/.test(cs.overflowX) && el.scrollWidth > el.clientWidth + 2 && !sx;
     if (rola) {
-      l.push(["h", ...X(r), n1(el.scrollWidth), n1(el.scrollLeft)]); const antes = sx; sx = el.scrollLeft || 1e-9;
+      l.push(["h", ...X(r), n1(el.scrollWidth), n1(el.scrollLeft), el._hfPagina ? 1 : 0, tril.length]); tril.push(el); const antes = sx; sx = el.scrollLeft || 1e-9;
       for (const f of el.children) andar(f, op);
       sx = antes; l.push(["j"]); return;
     }
@@ -212,7 +229,7 @@ export function retratar(raiz, { rico = false } = {}) {
     if (recorta) l.push(["f"]);
   };
   andar(raiz, 1);
-  return { w: n1(R.width), h: n1(R.height), l, clic };
+  return { w: n1(R.width), h: n1(R.height), l, clic, dup, tril };
 }
 export const endereco = (u, max = 60000) => { try { return !u ? "" : u.startsWith("data:") ? (u.length < max ? u : "") : new URL(u, location.href).href; } catch { return ""; } };
 

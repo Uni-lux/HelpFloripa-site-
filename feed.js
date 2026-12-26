@@ -8,7 +8,8 @@
 // Abas do topo: Diário (publicações com foto ou vídeo) | Registros (textos, enquetes e caixas de perguntas). O Explorar e a
 // Comunidade ficam na barra de baixo (barra-rede.js); o Explorar abre aqui mesmo, sem recarregar.
 // =====================================================
-import { ligarPuxar } from "./puxar-atualizar.js?v=14";
+import { ligarPuxar } from "./puxar-atualizar.js?v=16";
+import { ligarTelaNativa } from "./tela-nativa.js?v=5";
 import { textoCidade } from "./endereco.js?v=1";
 import {
   $, el, icone, ms, paraData, pintarAvatar, urlSegura, nomeCidade, tempoRelativo, toast, erroAmigavel,
@@ -16,15 +17,15 @@ import {
   barraInteracao, abrirCompositor, abrirCompositorCom, ligarStorage, avisarPublicacaoGuardada, abrirOpcoes, compartilharPerfil, botaoSeguir, montarBarraRede, marcarBarra, pintarBarraRede, ouvirAvisos, lerOrdenado,
   editarPublicacao, bloquear, comMencoes, fotosDoPost, carrosselFotos, coracaoNaFoto, abrirQuemCurtiu, estaSalvo, alternarSalvo, escolherColecao, lerResumosEstrelas, contarComentarios,
   silenciado, alternarSilenciar, marcarVista, definirOrigem, jaVisto, confirmarHF, blocoEnquete, blocoCaixa, editarPublicoDoPost, apagarFlashesDaPublicacao, protegerSe, minhasRecentes
-} from "./rede.js?v=254";
+} from "./rede.js?v=256";
 import { limparTexto } from "./anti-trava.js?v=1";
 import { afinidade, sincronizarGosto, registrarGosto, PESO } from "./gosto.js?v=2";
 import { comoChegar } from "./como-chegar.js?v=8";
 import { pegarDaUrl, receberNaPagina } from "./recebido.js?v=3";
-import { montarStories, atualizarBarraFlash, abrirFlashPorId, abrirDestaquePorId, abrirFlashesDoNegocio, repostarFlash, voltarAoFlash, novoFlash, novoFlashComVideo, novoFlashComArquivos, novaPublicacao, definirAoPublicarDiario } from "./stories.js?v=225";
+import { montarStories, atualizarBarraFlash, abrirFlashPorId, abrirDestaquePorId, abrirFlashesDoNegocio, repostarFlash, voltarAoFlash, novoFlash, novoFlashComVideo, novoFlashComArquivos, novaPublicacao, definirAoPublicarDiario } from "./stories.js?v=227";
 import { abrirDenuncia } from "./denuncias.js?v=26";
 import { pessoasRecentes } from "./pessoas.js?v=11";
-import { recarregarExplorar, abrirExplorar, definirCartao, abrirPublicacao, abrirTopico, montarSugestoes } from "./explorar.js?v=250";
+import { recarregarExplorar, abrirExplorar, definirCartao, abrirPublicacao, abrirTopico, montarSugestoes } from "./explorar.js?v=252";
 import { docsComValidade, docsPorIds, buscarDeNovo } from "./leituras.js?v=9";
 import { lerLocal } from "./local-escolhido.js?v=3";
 import { distanciaKm, minhaPosicao } from "./perto.js?v=3";
@@ -99,14 +100,14 @@ const temMidia = (p) => !!(p.mediaUrl || (p.midias || []).length);
 // Abas do Diário em texto, embaixo da marca (26/12/2026, pedido dele com print do TikTok; antes "Principais ▾" + ícones).
 // Cada aba = [chave, nome, filtro (de quem), tipo]. "Vídeos" não filtra: abre a tela cheia (reels.js) e a aba de antes continua.
 // "Textos" = textos, enquetes e perguntas (tudo o que é de escrever).
-const ABAS_DIARIO = [["principais", "Para você"], ["seguindo", "Seguindo"], ["amigos", "Amigos"], ["reels", "Vídeos"], ["textos", "Textos"]];
+const ABAS_DIARIO = [["principais", "Para você"], ["seguindo", "Seguindo"], ["amigos", "Amigos"], ["textos", "Textos"], ["reels", "Vídeos"]]; // Vídeos por último: abre em tela cheia, e o gesto para o lado passa por todas
 let tipoFeed = "tudo"; // tudo | textos (links antigos ?aba=registros abrem o Diário normal)
 // Tipo da publicação (diario.tipo; nas antigas, pelo conteúdo).
 const tipoDe = (p) => p.tipo || (p.enquete?.pergunta ? "enquete" : p.caixa?.pergunta ? "caixa" : p.mediaTipo === "video" && temMidia(p) ? "video" : temMidia(p) ? "foto" : "texto");
 const doTipo = (p) => tipoFeed === "tudo" || ["texto", "enquete", "caixa"].includes(tipoDe(p));
 const daAba = (p) => p._emDia ? tipoFeed === "tudo" && !tagAtual && !localAtual : !!(tagAtual || localAtual) || doTipo(p);
 // Reels: os vídeos já lidos + os mais novos do servidor, com as mesmas regras do Diário (silenciados, público...).
-const verReels = (comecarEm = null) => import("./reels.js?v=172").then((m) => m.abrirReels({ lista: todosPosts, oculto: postOculto, comecarEm, aoNovo: () => compor("video") }));
+const verReels = (comecarEm = null) => import("./reels.js?v=174").then((m) => m.abrirReels({ lista: todosPosts, oculto: postOculto, comecarEm, aoNovo: () => compor("video") }));
 // Veio do "Compartilhar" de outro app (compartilhar.html): lido uma vez e tirado do endereço.
 const recebidoId = pegarDaUrl();
 definirAoPublicarDiario((post) => ganchos.aoPublicar?.(post));
@@ -152,20 +153,6 @@ document.body.classList.toggle("aba-explorar", abaDaUrl() === "explorar");
 $("marcaTopo")?.addEventListener("click", () => { if (aba === "diario") scrollTo({ top: 0, behavior: "smooth" }); });
 // Cada aba (Diário / Explorar) volta para onde estava rolada.
 const scrollDaAba = { diario: 0, explorar: 0 };
-// Deslizar entre Diário e Explorar (deslizar-flash.js): a outra aba aparece DE VERDADE ao lado, na rolagem em que
-// estava, e anda junto com o dedo (antes aparecia um painel com o ícone e o nome). Devolve { atual, el, fim, cancelar }.
-window.__hfPreviaAba = (k) => {
-  if (!eu || k === aba || !ABAS.includes(k)) return null;
-  const atual = $(aba === "explorar" ? "painelExplorar" : "painelFeed"), el = $(k === "explorar" ? "painelExplorar" : "painelFeed");
-  const r = atual.getBoundingClientRect();
-  if (!r.width) return null;
-  if (k === "explorar") abrirExplorar(); else if (!$("listaFeed").children.length) carregarFeed({ forcar: false });
-  const topo = r.top + scrollY - (scrollDaAba[k] || 0);
-  Object.assign(el.style, { position: "fixed", top: topo + "px", left: r.left + "px", width: r.width + "px", zIndex: "1", margin: "0" });
-  el.hidden = false;
-  const limpar = () => { for (const p of ["position", "top", "left", "width", "zIndex", "margin", "transform"]) el.style[p] = ""; el.classList.remove("df-anima", "df-movendo"); };
-  return { atual, el, fim: limpar, cancelar: () => { limpar(); el.hidden = true; } };
-};
 addEventListener("popstate", () => { const a = history.state?.hfAbaFeed || abaDaUrl(); if (a !== aba && eu) trocarAba(a); });
 // Dentro da rede (rede.html): a casca troca entre Diário e Explorar sem recarregar (antes de terminar de abrir, guarda o pedido).
 let abaPedida = null;
@@ -522,6 +509,7 @@ async function conferirNovasPublicacoes() {
 // O que está na tela vale por alguns minutos: voltar do Explorar (ou deslizar entre as abas) não lê tudo de novo.
 const MANTER_FEED = 4 * 60000;
 let feedCarregado = null; // { chave, em }
+let telaApp = null; // o Diário desenhado pelo app do Android (tela-nativa.js); null no navegador
 const chaveFeed = () => `${filtro}|${tagAtual}|${localAtual ? localAtual.lat + "," + localAtual.lng : ""}`;
 const feedAtual = () => !!feedCarregado && feedCarregado.chave === chaveFeed() && Date.now() - feedCarregado.em < MANTER_FEED && !!$("listaFeed").children.length;
 // Última lista do Principais guardada no aparelho (só os ids; as publicações vêm do cache do Firebase): o Diário abre com
@@ -710,7 +698,8 @@ const vigiaVista = "IntersectionObserver" in window ? new IntersectionObserver((
 // Vídeo curto: toca sozinho, sem som e em repetição, quando aparece; tocar liga o som.
 const vigiaVideo = "IntersectionObserver" in window ? new IntersectionObserver((es) => es.forEach((e) => {
   const v = e.target;
-  if (e.isIntersecting && e.intersectionRatio >= 0.6) v.play().catch(() => {}); else v.pause();
+  // Com o Diário desenhado pelo app quem toca o vídeo é ele (senão baixaria duas vezes).
+  if (e.isIntersecting && e.intersectionRatio >= 0.6 && !telaApp?.cobre()) v.play().catch(() => {}); else v.pause();
 }), { threshold: [0, 0.6] }) : null;
 // Tem duo aceito? (vínculo duo/namoro/casamento). Uma consulta por pessoa, guardada 30 min no aparelho.
 const TIPOS_DUO_FEED = ["duo", "namoro", "casamento"];
@@ -779,7 +768,7 @@ function cartaoPost(post) {
     { rotulo: "Salvar em uma coleção", icone: "fotos", fn: () => escolherColecao(post) },
     { rotulo: "Compartilhar perfil", icone: "compartilhar", fn: () => compartilharPerfil(post.autorId, post.nome) },
     post.autorId === eu.uid && { rotulo: "Quem curtiu", icone: "curtir", fn: () => abrirQuemCurtiu(post) },
-    post.autorId === eu.uid && { rotulo: "Estatísticas", icone: "graf", fn: () => import("./estatisticas-post.js?v=220").then((m) => m.abrirEstatisticas(post)) },
+    post.autorId === eu.uid && { rotulo: "Estatísticas", icone: "graf", fn: () => import("./estatisticas-post.js?v=222").then((m) => m.abrirEstatisticas(post)) },
     post.autorId === eu.uid && { rotulo: "Editar publicação", icone: "lapis", fn: () => editarPublicacao(post, () => c.replaceWith(cartaoPost(post))) },
     post.autorId === eu.uid && { rotulo: "Público da publicação", sub: temPublico(post) ? resumoPublico(post.publico) : "", icone: "pessoa-mais", fn: () => editarPublicoDoPost(post, () => c.replaceWith(cartaoPost(post))) },
     post.autorId !== eu.uid && { rotulo: silenciado(post.autorId) ? `Mostrar ${nome.textContent} de novo` : `Silenciar ${nome.textContent}`, icone: "restringir",
@@ -851,18 +840,19 @@ function cartaoPost(post) {
       img.addEventListener("load", () => { const p = img.naturalWidth / Math.max(1, img.naturalHeight); m.style.setProperty("--prop", String(Math.min(1.91, Math.max(0.8, p)))); m.classList.toggle("alta", p < 0.8); }, { once: true });
       m.appendChild(car);
     }
-    m.title = "Toque duas vezes para curtir";
+    m.title = "Toque duas vezes para curtir"; m._hfDuplo = () => toqueDuplo(m, barra);
     c.appendChild(m);
   } else if (url) {
     const m = el("div", "post-midia-f" + (layout && layout !== "normal" ? " vd-" + layout : ""));
     const v = document.createElement("video"); v.src = url; v.muted = true; v.loop = true; v.playsInline = true; v.preload = "metadata";
     const som = el("button", "video-som"); som.type = "button"; som.setAttribute("aria-label", "Ligar o som"); som.appendChild(icone("mudo", "i s"));
-    som.addEventListener("click", (e) => { e.stopPropagation(); v.muted = !v.muted; som.replaceChildren(icone(v.muted ? "mudo" : "som", "i s")); som.setAttribute("aria-label", v.muted ? "Ligar o som" : "Desligar o som"); if (v.paused) v.play().catch(() => {}); });
+    som.addEventListener("click", (e) => { e.stopPropagation(); v.muted = !v.muted; som.replaceChildren(icone(v.muted ? "mudo" : "som", "i s")); som.setAttribute("aria-label", v.muted ? "Ligar o som" : "Desligar o som"); if (v.paused && !telaApp?.cobre()) v.play().catch(() => {}); });
     // Abrir nos Reels (tela cheia), como no Instagram.
     const ir = el("button", "video-reels"); ir.type = "button"; ir.setAttribute("aria-label", "Abrir em Vídeos"); ir.appendChild(icone("reels", "i s"));
     ir.addEventListener("click", (e) => { e.stopPropagation(); v.pause(); verReels(post.id); });
     m.appendChild(ir);
     v.addEventListener("click", () => (v.paused ? v.play() : v.pause()));
+    v._hfToca = true; m._hfDuplo = () => toqueDuplo(m, barra);
     m.classList.add("video"); m.append(v, som); vigiaVideo?.observe(v);
     c._video = m;
     c.appendChild(m);
@@ -884,8 +874,8 @@ function cartaoPost(post) {
   }
   if (tags.length) c.appendChild(etiquetasTags(tags));
   // Publicação só de texto: toque duplo no texto curte (como na foto).
-  if (c._texto) toqueDuploEm(c._texto, () => toqueDuplo(c._texto, barra, true));
-  if (c._casada) toqueDuploEm(c._casada, () => toqueDuplo(c._casada, barra));
+  if (c._texto) { toqueDuploEm(c._texto, () => toqueDuplo(c._texto, barra, true)); c._texto._hfDuplo = () => toqueDuplo(c._texto, barra, true); }
+  if (c._casada) { toqueDuploEm(c._casada, () => toqueDuplo(c._casada, barra)); c._casada._hfDuplo = () => toqueDuplo(c._casada, barra); }
   c.appendChild(barra);
   // Autor com "Proteger minhas fotos e publicações": some ao imprimir e as fotos ganham a marca d'água com o seu @.
   if (!post._previa) protegerSe(post.autorId, c, () => [c._midia, c._video, c._casada?.querySelector("img")?.parentElement].filter(Boolean));
@@ -952,6 +942,33 @@ async function pintarLateral() {
     if (!sug.length) box.appendChild(el("div", "lista-vazia", "Você já segue todo mundo por aqui."));
     sug.forEach((p) => box.appendChild(linhaPessoa({ uid: p.uid, nome: p.nome, foto: p.fotoPerfil, sub: p.nickname ? "@" + p.nickname : textoCidade({ cidade: nomeCidade(p.cidade), uf: p.uf }) })));
   } catch {}
+}
+
+// ---------- Diário no app do Android (26/12/2026) ----------
+// O app desenha o Diário a partir desta página, que continua montando e gravando tudo. O Explorar, a página de um lugar ou # e tudo
+// o que abre por cima (Flash, Vídeos, comentários, publicar) continuam sendo a página.
+function blocosDoDiario() {
+  const l = [], por = (x) => { if (x && !x.hidden && x.getClientRects().length) l.push(x); };
+  por($("storiesFeed"));
+  for (const x of $("listaFeed").children) por(x);
+  por($("maisFeed"));
+  return l;
+}
+function ligarDiarioNoApp() {
+  if (location.search && !/^\?aba=/.test(location.search)) return;
+  let pronto = false;
+  telaApp = ligarTelaNativa({
+    nome: "diario", some: true, segue: true,
+    topo: () => [document.querySelector("header.topo"), $("abasDiario")],
+    blocos: blocosDoDiario,
+    flut: () => [$("btnComporFeed"), document.querySelector(".hf-novas.on"), document.querySelector(".pub-guardada.dentro")].filter(Boolean),
+    pronta: () => pronto && aba === "diario" && !tagAtual && !localAtual,
+    atualizar: () => Promise.all([atualizarDiario(), atualizarBarraFlash()]),
+    menuDaPagina: (titulo, ops, nota) => abrirOpcoes(titulo, ops, nota),
+  });
+  // O app entrou por cima: vídeo que já tocava aqui para (quem toca é ele).
+  if (telaApp) new MutationObserver(() => { if (telaApp.cobre()) document.querySelectorAll("#listaFeed video").forEach((v) => { if (!v.paused) v.pause(); }); }).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+  if (telaApp) Promise.race([primeirasPublicacoes, new Promise((ok) => setTimeout(ok, 9000))]).then(() => { pronto = true; window.__hfTelaPronta = true; telaApp.mudou(0); });
 }
 
 // ---------- início ----------
@@ -1044,6 +1061,7 @@ async function pintarLateral() {
   montarStories($("storiesFeed"), { esperar: primeirasPublicacoes }).catch((e) => console.warn("Flash:", e));
   // Puxar para atualizar (como no Instagram): no Diário lê de novo as publicações e a fileira do Flash; no Explorar, tudo.
   ligarPuxar({ aoAtualizar: () => (aba === "explorar" ? recarregarExplorar() : Promise.all([atualizarDiario(), atualizarBarraFlash()])) });
+  ligarDiarioNoApp();
   conferirDeTempos(conferirNovasPublicacoes, 120000);
   await seguindo;
   prepararLeitor();
