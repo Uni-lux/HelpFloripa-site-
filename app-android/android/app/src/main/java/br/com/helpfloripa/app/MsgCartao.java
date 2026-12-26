@@ -177,7 +177,8 @@ final class MsgCartao extends View {
         for (int i = 0; i < ps.length(); i++) {
             JSONArray q = ps.optJSONArray(i); String d = q.optString(0); Path t = tracos.get(d);
             if (t == null) { try { t = PathParser.createPathFromPathData(d); } catch (RuntimeException e) { t = new Path(); } tracos.put(d, t); }
-            p.reset(); p.setAntiAlias(true);
+            p.reset(); p.setAntiAlias(true); JSONArray g = q.optJSONArray(4), gc = g == null ? null : g.optJSONArray(4), gp = g == null ? null : g.optJSONArray(5);
+            if (gc != null && gp != null && gc.length() > 1 && gc.length() == gp.length()) { int[] cs = new int[gc.length()]; float[] on = new float[cs.length]; for (int k = 0; k < cs.length; k++) { cs[k] = com(gc.optInt(k), op); on[k] = (float) gp.optDouble(k); } p.setShader(new LinearGradient(f(g, 0), f(g, 1), f(g, 2), f(g, 3), cs, on, Shader.TileMode.CLAMP)); }
             if (q.optInt(1) != 0) { p.setColor(com(q.optInt(1), op)); c.drawPath(t, p); }
             if (q.optInt(2) != 0) { p.setStyle(Paint.Style.STROKE); p.setStrokeCap(Paint.Cap.ROUND); p.setStrokeJoin(Paint.Join.ROUND); p.setStrokeWidth(f(q, 3)); p.setColor(com(q.optInt(2), op)); c.drawPath(t, p); }
         }
@@ -216,9 +217,8 @@ final class MsgCartao extends View {
     private Runnable espera; private long duploEm0; private float dx0, dy0;
     private boolean espalha(Bt b, Duplo d) { return b == null || b.r.width() * b.r.height() > d.r.width() * d.r.height() * .3f / Math.max(1, Math.round(d.r.width() / Math.max(1, b.r.width()))); }
     /** Soltou sem arrastar em cima de uma área de dois toques: true = cuidou. */
-    private boolean toqueNoDuplo(float x, float y, int n) {
+    private boolean toqueNoDuplo(float x, float y, int n, long agora) {
         Duplo d = duploEm(x, y); if (d == null || toque == null) return false; Bt b = null; for (Bt q : botoes) if (q.n == n) b = q; if (!espalha(b, d)) return false;
-        long agora = android.os.SystemClock.uptimeMillis();
         if (agora - duploEm0 < 320 && Math.hypot(x - dx0, y - dy0) < 60 * dp) { duploEm0 = 0; if (espera != null) removeCallbacks(espera); espera = null; performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY); pular(d.r); toque.duplo(d.n); return true; }
         duploEm0 = agora; dx0 = x; dy0 = y; boolean noVideo = video != null && caixa(video).contains(x / dp, y / dp);
         espera = () -> { espera = null; if (n >= 0) { playSoundEffect(android.view.SoundEffectConstants.CLICK); toque.botao(n); } else if (noVideo) toque.video(); }; postDelayed(espera, 290); return true;
@@ -231,10 +231,10 @@ final class MsgCartao extends View {
     @Override public void computeScroll() { if (anda != null && rolando != null && anda.computeScrollOffset()) { por(rolando, anda.getCurrX() / dp); postInvalidateOnAnimation(); if (anda.isFinished()) parou(); } }
     /** Uma foto por vez: encaixa na mais perto (ou na do lado do empurrão). */
     private void encaixar(float v) {
-        Faixa q = rolando; float w = q.r.width(), fim = Math.max(0, q.larg - w), i = q.desl / w; int de = Math.round(desl0 / w), k = Math.abs(v) > 350 * dp ? de + (v < 0 ? 1 : -1) : Math.round(i); k = Math.max(de - 1, Math.min(de + 1, k)); float alvo = Math.max(0, Math.min(fim, k * w));
+        Faixa q = rolando; float w = q.r.width(), fim = Math.max(0, q.larg - w), i = q.desl / w; int de = Math.round(desl0 / w), k = Math.abs(v) > 350 * dp ? de + (v < 0 ? 1 : -1) : Math.abs(i - de) > .22f ? de + (i > de ? 1 : -1) : de; /* um quarto da foto já passa */ k = Math.max(de - 1, Math.min(de + 1, k)); float alvo = Math.max(0, Math.min(fim, k * w));
         if (anda == null) anda = new OverScroller(getContext()); anda.startScroll(Math.round(q.desl * dp), 0, Math.round((alvo - q.desl) * dp), 0, 230); if (Math.abs(alvo - q.desl) < .5f) parou(); postInvalidateOnAnimation();
     }
-    private void parou() { if (rolando != null && rolando.pagina && toque != null) toque.trilho(rolando.n, rolando.desl); }
+    private void parou() { if (rolando != null && rolando.pagina && toque != null && Math.abs(rolando.desl - desl0) > 1) toque.trilho(rolando.n, rolando.desl); }
     @Override public boolean onTouchEvent(MotionEvent e) {
         float folga = ViewConfiguration.get(getContext()).getScaledTouchSlop();
         switch (e.getActionMasked()) {
@@ -249,7 +249,7 @@ final class MsgCartao extends View {
                 if (rolando != null && apertado < 0 && Math.abs(dx) > folga / 2) por(rolando, desl0 - dx / dp); return true;
             }
             case MotionEvent.ACTION_UP: {
-                int n = apertado; soltar(); if (!andou && !segurou && toqueNoDuplo(e.getX(), e.getY(), n)) { if (rolando != null && rolando.pagina) encaixar(0); }
+                int n = apertado; soltar(); if (!andou && !segurou && toqueNoDuplo(e.getX(), e.getY(), n, e.getEventTime())) { if (rolando != null && rolando.pagina) encaixar(0); }
                 else if (n >= 0 && !segurou && toque != null) { playSoundEffect(android.view.SoundEffectConstants.CLICK); toque.botao(n); }
                 else if (vel != null && rolando != null && n < 0 && rolando.pagina) { vel.addMovement(e); vel.computeCurrentVelocity(1000); encaixar(andou ? vel.getXVelocity() : 0); }
                 else if (vel != null && rolando != null && n < 0) { vel.addMovement(e); vel.computeCurrentVelocity(1000); if (anda == null) anda = new OverScroller(getContext()); anda.fling(Math.round(rolando.desl * dp), 0, Math.round(-vel.getXVelocity()), 0, 0, Math.round(Math.max(0, rolando.larg - rolando.r.width()) * dp), 0, 0); postInvalidateOnAnimation(); }

@@ -3,7 +3,7 @@
 // Conta, endereço, aparência, privacidade, notificações,
 // contas bloqueadas e restritas, sair e excluir a conta.
 // =====================================================
-import { ligarTelaNativa } from "./tela-nativa.js?v=4";
+import { ligarTelaNativa } from "./tela-nativa.js?v=5";
 import { gravarNaRede } from "./gravar-rede.js?v=1";
 import { avisoHF } from "./confirmar.js?v=25";
 import { CATEGORIAS_PUSH, pushDisponivel, precisaInstalar, estadoPush, ativarPush, desativarPush, salvarPrefPush, enviarTeste, ehApp, telaCheiaLiberada, abrirAjusteTelaCheia, abrirAjusteSom } from "./push.js?v=19";

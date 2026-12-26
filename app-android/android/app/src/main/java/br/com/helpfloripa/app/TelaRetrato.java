@@ -50,7 +50,7 @@ final class TelaRetrato extends FrameLayout {
         puxa.addView(lista, new ViewGroup.LayoutParams(-1, -1)); puxa.setColorSchemeColors(MsgVisual.AZUL); puxa.setOnRefreshListener(() -> { acoes.puxar(); puxa.postDelayed(() -> puxa.setRefreshing(false), 12000); });
         addView(puxa, new LayoutParams(-1, -1)); topo = new MsgCartao(c); addView(topo, new LayoutParams(-1, -2));
         lista.addOnScrollListener(new RecyclerView.OnScrollListener() {
-            @Override public void onScrolled(RecyclerView r, int dx, int dy) { if (dy != 0) { moverTopo(dy); avisarRolagem(false); } escolherVideo(false); }
+            @Override public void onScrolled(RecyclerView r, int dx, int dy) { moverTopo(dy); if (dy != 0) avisarRolagem(false); escolherVideo(false); }
             @Override public void onScrollStateChanged(RecyclerView r, int e) { if (e != RecyclerView.SCROLL_STATE_IDLE) return; avisarRolagem(true); escolherVideo(true); if (some && desl > 0 && desl < topo.getHeight()) subirTopo(desl > topo.getHeight() / 2f && rolagem() > topoH ? topo.getHeight() : 0); }
         });
     }

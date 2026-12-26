@@ -15,7 +15,7 @@ import { ligarDeslizarFlash, camadaAberta } from "./deslizar-flash.js?v=17";
 import { ligarPuxar } from "./puxar-atualizar.js?v=16";
 import { ligarQuadro, casca } from "./quadro-rede.js?v=4";
 import { nativaLigada, podeTestarNativa, ligarNativa } from "./msgs-nativa.js?v=7";
-import { ligarConversaNativa } from "./conversa-nativa.js?v=6";
+import { ligarConversaNativa } from "./conversa-nativa.js?v=7";
 import { textoDoFlash, guardarParaAbrir } from "./flash-direto.js?v=1";
 ligarQuadro(); // dentro da rede (rede.html): os itens da barra trocam de aba sem recarregar
 ligarDeslizarFlash(); // deslizar para o lado na lista de conversas troca de aba da barra de baixo

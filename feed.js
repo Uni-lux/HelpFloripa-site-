@@ -9,7 +9,7 @@
 // Comunidade ficam na barra de baixo (barra-rede.js); o Explorar abre aqui mesmo, sem recarregar.
 // =====================================================
 import { ligarPuxar } from "./puxar-atualizar.js?v=16";
-import { ligarTelaNativa } from "./tela-nativa.js?v=4";
+import { ligarTelaNativa } from "./tela-nativa.js?v=5";
 import { textoCidade } from "./endereco.js?v=1";
 import {
   $, el, icone, ms, paraData, pintarAvatar, urlSegura, nomeCidade, tempoRelativo, toast, erroAmigavel,

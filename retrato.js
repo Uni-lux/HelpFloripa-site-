@@ -82,6 +82,12 @@ function caminho(p) {
   return "";
 }
 const FORMAS = "path, circle, ellipse, line, polyline, polygon, rect";
+// Degradê de um desenho (fill/stroke="url(#id)", em medidas do desenho): [x1, y1, x2, y2, [cores], [paradas]]. App antigo usa só a 1ª cor.
+function degradeSvg(svg, v) {
+  const id = /^url\("?#([^")]+)"?\)/.exec(v || "")?.[1], g = id && (svg.querySelector("#" + CSS.escape(id)) || svg.ownerDocument.getElementById(id)); if (!g || g.localName !== "linearGradient") return null;
+  const n = (k) => parseFloat(g.getAttribute(k)) || 0, st = [...g.querySelectorAll("stop")]; if (st.length < 2 || g.getAttribute("gradientUnits") !== "userSpaceOnUse") return st.length ? [0, 0, 1, 0, [corDe(getComputedStyle(st[0]).stopColor)], [0]] : null;
+  return [n("x1"), n("y1"), n("x2"), n("y2"), st.map((s) => corDe(getComputedStyle(s).stopColor)), st.map((s) => { const o = s.getAttribute("offset") || "0"; return /%/.test(o) ? parseFloat(o) / 100 : parseFloat(o) || 0; })];
+}
 // Símbolo do HTML (<use href="#i-x">): os desenhos dele com as cores que o <svg> lhe dá.
 function simbolo(svg, cs) {
   const id = svg.querySelector("use")?.getAttribute("href")?.slice(1), sim = id && svg.ownerDocument.getElementById(id); if (!sim) return null;
@@ -120,6 +126,8 @@ export function retratar(raiz, { rico = false } = {}) {
       const r = rs[0], u = linhas.at(-1);
       if (u && Math.abs(u.top - r.top) < 3) { u.t += " " + p.trimEnd(); u.right = r.right; } else linhas.push({ top: r.top, left: r.left, right: r.right, h: r.height, t: p.trimEnd() });
     }
+    // Primeira letra maiúscula pelo CSS (::first-letter), só no começo do bloco.
+    if (rico && linhas.length && !/^inline$|contents/.test(cs.display) && getComputedStyle(no.parentElement, "::first-letter").textTransform === "uppercase" && !no.previousSibling) linhas[0].t = linhas[0].t.charAt(0).toUpperCase() + linhas[0].t.slice(1);
     const cor = rgb(cs.color), peso = Number(cs.fontWeight) || 400, tam = n1(parseFloat(cs.fontSize));
     const cx = no.parentElement, corta = cs.textOverflow === "ellipsis" && cs.overflowX !== "visible" ? cx.getBoundingClientRect() : null;
     const marca = rico && /HF Marca|Sora/.test(cs.fontFamily.split(",")[0]), esp = rico ? parseFloat(cs.letterSpacing) || 0 : 0, extra = rico ? [marca ? 1 : 0, n1(esp * 10) / 10, peso >= 600 ? peso : 0] : null;
@@ -156,16 +164,20 @@ export function retratar(raiz, { rico = false } = {}) {
     if (kx <= .01 || k <= .01) return;
     const cx = r.left + parseFloat(pai.borderLeftWidth) + x + w / 2 + dx, cy = r.top + parseFloat(pai.borderTopWidth) + y + h / 2 + dy; w *= kx; h *= k;
     if (w > .5 && h > .5) caixa(cs, { left: cx - w / 2, top: cy - h / 2, right: cx + w / 2, bottom: cy + h / 2, width: w, height: h }, o);
+    // Texto do próprio ::before/::after (as aspas do cartão de texto).
+    const tx = /^"(.{1,12})"$/.exec(cs.content)?.[1]; if (tx && tx.trim() && w > .5) { const peso = Number(cs.fontWeight) || 400; l.push(["t", n1(cx - w / 2 - R.left + sx), n1(cy - h / 2 - R.top), n1(w), n1(h), tx, n1(parseFloat(cs.fontSize)), peso >= 600 ? 1 : 0, rgb(cs.color), 0, n1(o), 0, 0, peso >= 600 ? peso : 0, 1]); }
   };
   const andar = (el, op) => {
     const cs = getComputedStyle(el);
     if (cs.display === "none") return;
     if (!rico || el !== raiz) op *= Number(cs.opacity); if (op < .03) return; // a tela do app por cima deixa a página transparente
     const r = el.getBoundingClientRect(), vis = cs.visibility !== "hidden", tag = el.localName;
+    // Texto só para o leitor de tela (caixa de 1 px): não se desenha.
+    if (rico && r.width <= 1.5 && r.height <= 1.5 && cs.position === "absolute" && /hidden|clip/.test(cs.overflowX + cs.overflowY)) return;
     const cont = cs.display === "contents";
     if (rico && vis && !cont && r.width > .5 && r.height > .5) {
       if (tag === "svg") {
-        const s = el.querySelector("use") ? simbolo(el, cs) : { vb: (el.getAttribute("viewBox") || "0 0 24 24").split(/[\s,]+/).map(Number), ps: [...el.querySelectorAll(FORMAS)].map((p) => { const c = getComputedStyle(p); return [caminho(p), c.fill === "none" ? 0 : rgb(c.fill), c.stroke === "none" ? 0 : rgb(c.stroke), parseFloat(c.strokeWidth) || 1.8]; }) };
+        const s = el.querySelector("use") ? simbolo(el, cs) : { vb: (el.getAttribute("viewBox") || "0 0 24 24").split(/[\s,]+/).map(Number), ps: [...el.querySelectorAll(FORMAS)].filter((p) => !p.closest("defs")).map((p) => { const c = getComputedStyle(p), gf = degradeSvg(el, c.fill), gs = degradeSvg(el, c.stroke), r = [caminho(p), c.fill === "none" ? 0 : gf ? gf[4][0] : rgb(c.fill), c.stroke === "none" ? 0 : gs ? gs[4][0] : rgb(c.stroke), parseFloat(c.strokeWidth) || 1.8]; if (gf || gs) r.push(gf || gs); return r; }) };
         if (s?.ps.length) l.push(["p", ...X(r), s.vb[2], s.vb[3], s.ps, n1(op)]);
         return;
       }

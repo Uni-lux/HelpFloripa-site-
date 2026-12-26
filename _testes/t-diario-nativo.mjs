@@ -18,7 +18,7 @@ const app = ({ uid, claro, v }) => {
     MensagensNativas: { preparar: async () => { throw new Error("fora do teste"); }, esconder: async () => {}, mostrar: async () => {}, estado: async () => {}, desligar: async () => {} },
     TelasNativas: {
       preparar: async () => ({ ok: true, copia: false, v }), transparente: async ({ sim }) => { N.transp = sim; },
-      receber: async ({ m }) => { m = JSON.parse(JSON.stringify(m)); N.m.push(m); const t = T[m.tela] ||= { b: {}, ordem: [] }; Object.assign(t.b, m.b || {}); for (const k of ["ordem", "topo", "fundo", "w", "flut", "some", "segue"]) if (k in m) t[k] = m[k]; },
+      receber: async ({ m }) => { m = JSON.parse(JSON.stringify(m)); N.m.push(m); const t = T[m.tela] ||= { b: {}, ordem: [] }; if (!("aviso" in m)) Object.assign(t.b, m.b || {}); for (const k of ["ordem", "topo", "fundo", "w", "flut", "some", "segue"]) if (k in m) t[k] = m[k]; },
       mostrar: async (o) => { N.mostrar.push(o); N.visivel = o.tela; N.transp = false; }, esconder: async () => { N.visivel = ""; }, desligar: async () => { N.visivel = ""; }
     }
   } };
@@ -65,6 +65,7 @@ const T = await n(() => window.__n.T.diario); ok(T.some === 1 && T.segue === 1, 
 ok(T.flut?.length === 1 && T.flut[0].l.some((x) => x[0] === "b") && T.flut[0].x > 200, "o + vai solto, por cima");
 ok(await q().evaluate(() => getComputedStyle(document.querySelector("main")).opacity === "0" && getComputedStyle(document.getElementById("barraRede")).opacity === "1"), "a página não aparece por baixo; a barra continua");
 const m = { w: T.w, fundo: T.fundo, topo: T.topo, ordem: T.ordem, b: T.b, flut: T.flut, some: 1, segue: 1, escuro: !CLARO }; fs.writeFileSync(`saida/feed-modelo${CLARO ? "-claro" : ""}.json`, JSON.stringify(m));
+ok(l1.every((r) => !r.l.some((x) => x[0] === "t" && /^(Curtir|Comentar|Republicar|Enviar|Compartilhar|Salvar)$/.test(x[5]))), "os nomes escondidos dos botões não aparecem desenhados"); ok(await esperar(async () => /Toque para votar/.test((await tudo()).map(textos).join(" ¦ "))), "a primeira letra sai maiúscula");
 const kb = Math.round(JSON.stringify(m).length / 1024); ok(kb < 3000, `tamanho do desenho: ${kb} KB`);
 await espera(1200); const ant = await n(() => window.__n.m.length); await espera(2500); ok(await n((a) => window.__n.m.length - a <= 1, ant), "parado, a página não fica mandando nada");
 
