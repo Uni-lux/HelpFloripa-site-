@@ -10,7 +10,7 @@ public class CriarTest {
         for (String m : new String[] { null, "", "texto", "rascunhos", "../x" }) assertEquals("diario", Criar.modoValido(m));
     }
     @Test public void limites() {
-        assertNull(Criar.porQueNao("diario", 3, 0, false)); assertNotNull(Criar.porQueNao("diario", 4, 0, false));
+        assertNull(Criar.porQueNao("diario", 19, 0, false)); assertNotNull(Criar.porQueNao("diario", 20, 0, false));
         assertNull(Criar.porQueNao("flash", 9, 0, false)); assertNotNull(Criar.porQueNao("flash", 10, 0, false));
         assertNull(Criar.porQueNao("flash", 0, 0, true));
     }

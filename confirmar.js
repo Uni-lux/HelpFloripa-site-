@@ -131,7 +131,8 @@ async function limparAparelho() {
   await espera(Promise.all([
     uid ? import("./cache-msgs.js?v=6").then((m) => m.apagarTudo(uid)) : null,
     window.caches?.delete("hf-fotos-1"),
-    import("./video-arquivo.js?v=7").then((m) => m.apagarCapas())
+    import("./video-arquivo.js?v=7").then((m) => m.apagarCapas()),
+    import("./fotos-guardadas.js?v=1").then((m) => m.apagarFotosPub())
   ]), 3000);
   if (uid) try { localStorage.removeItem("hf-rascunhos-" + uid); localStorage.removeItem("hf-barra-av"); localStorage.removeItem("hf-previa-oculta-" + uid); localStorage.removeItem("hf-duo-fotos-" + uid); localStorage.removeItem("hf-pf-extra-" + uid); } catch {}
   // Antes de sair: este aparelho deixa de receber as notificações desta conta.

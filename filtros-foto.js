@@ -25,6 +25,15 @@ export const FILTROS = [
 ];
 export const filtroPorId = (id) => FILTROS.find((f) => f.id === id) || FILTROS[0];
 export const semFiltro = (f) => !f || f.id === "original";
+/** Filtro com força (0 a 1) + ajustes do editor (editor-imagem.js, de -100 a 100) num conjunto só. null = nada a fazer. */
+export function combinar(f, forca = 1, aj = {}) {
+  const t = semFiltro(f) ? 0 : Math.max(0, Math.min(1, forca)), v = (k) => (Number(aj[k]) || 0) / 100;
+  if (!t && !Object.values(aj).some(Boolean)) return null;
+  const n = (k) => (f?.[k] || 0) * t, um = (k) => 1 + ((f?.[k] ?? 1) - 1) * t, cor = (c) => (c && t ? [c[0], c[1], c[2], c[3] * t] : undefined), calor = v("calor"), ct = v("contraste"), st = v("cor");
+  return { id: "feito", beleza: n("beleza"), nitidez: n("nitidez") + Math.max(0, v("nitidez")) * 1.2, brilho: n("brilho"), exp: (1 + n("exp")) * (1 + v("brilho") * .45) - 1, temp: n("temp") + calor * .18,
+    cont: um("cont") * (1 + ct * (ct > 0 ? .45 : .4)), sat: um("sat") * (1 + st), desbotado: n("desbotado") + Math.max(0, v("desbotar")) * .22, sombras: cor(f?.sombras), luzes: cor(f?.luzes),
+    vinheta: Math.min(.9, n("vinheta") + Math.max(0, v("vinheta")) * .7), mono: f?.mono ? t : 0, alta: v("realces"), baixa: v("sombras") };
+}
 
 // Cópia desfocada (redução e ampliação em 2 passos: macio e igual em todo navegador).
 function desfocar(fonte, w, h, fator) {
@@ -54,7 +63,7 @@ export function aplicarFiltro(canvas, f) {
   const [sr, sg, sb, sa] = f.sombras || [0, 0, 0, 0];
   const [lr, lg, lb, la] = f.luzes || [0, 0, 0, 0];
   const vin = f.vinheta || 0, cx = w / 2, cy = h / 2, raio2 = cx * cx + cy * cy;
-  const mono = !!f.mono;
+  const mono = Number(f.mono) || 0, alta = f.alta || 0, baixa = f.baixa || 0;
   for (let y = 0, i = 0; y < h; y++) {
     const dy = (y - cy) * (y - cy);
     for (let x = 0; x < w; x++, i += 4) {
@@ -92,7 +101,10 @@ export function aplicarFiltro(canvas, f) {
       r *= exp * (1 + temp); gr *= exp * (1 + temp * 0.15); b *= exp * (1 - temp);
       if (cont !== 1) { r = (r - 128) * cont + 128; gr = (gr - 128) * cont + 128; b = (b - 128) * cont + 128; }
       let lum = 0.299 * r + 0.587 * gr + 0.114 * b;
-      if (mono) { r = gr = b = lum; }
+      if (baixa || alta) { // sombras e realces (editor)
+        const t = Math.min(1, Math.max(0, lum / 255)), k = 1 + baixa * .9 * (1 - t) * (1 - t), m = alta * 64 * t * t; r = r * k + m; gr = gr * k + m; b = b * k + m; lum = lum * k + m;
+      }
+      if (mono) { r += (lum - r) * mono; gr += (lum - gr) * mono; b += (lum - b) * mono; }
       else if (sat !== 1) { r = lum + (r - lum) * sat; gr = lum + (gr - lum) * sat; b = lum + (b - lum) * sat; }
       // 5) desbotado e tons de cinema
       if (desb) { r = desb + r * (1 - desb / 255); gr = desb + gr * (1 - desb / 255); b = desb + b * (1 - desb / 255); }
@@ -119,7 +131,7 @@ const VS = `attribute vec2 p; varying vec2 v; varying vec2 qv; uniform vec4 rec;
 void main(){ vec2 q = p * 0.5 + 0.5; qv = p * 0.5; v = rec.xy + vec2(esp > 0.5 ? 1.0 - q.x : q.x, 1.0 - q.y) * rec.zw; gl_Position = vec4(p, 0.0, 1.0); }`;
 const FS = `precision mediump float;
 varying vec2 v; varying vec2 qv; uniform sampler2D t; uniform vec2 texel; uniform vec2 raio;
-uniform float beleza, nit, brilho, expo, temp, cont, sat, desb, vin, mono;
+uniform float beleza, nit, brilho, expo, temp, cont, sat, desb, vin, mono, alta, baixa;
 uniform vec4 somb, luz;
 vec3 px(vec2 o){ return texture2D(t, v + o).rgb; }
 void main(){
@@ -154,7 +166,9 @@ void main(){
   c *= expo * vec3(1.0 + temp, 1.0 + temp * 0.15, 1.0 - temp);
   c = (c - 0.5) * cont + 0.5;
   float l = dot(c, vec3(0.299, 0.587, 0.114));
-  c = mono > 0.5 ? vec3(l) : mix(vec3(l), c, sat);
+  float t0 = clamp(l, 0.0, 1.0), k0 = 1.0 + baixa * 0.9 * (1.0 - t0) * (1.0 - t0), m0 = alta * 0.25 * t0 * t0;
+  c = c * k0 + m0; l = l * k0 + m0;
+  c = mono > 0.0 ? mix(c, vec3(l), mono) : mix(vec3(l), c, sat);
   c = desb + c * (1.0 - desb);
   float tt = clamp(l, 0.0, 1.0);
   c += (somb.rgb - c) * somb.a * (1.0 - tt) * (1.0 - tt) + (luz.rgb - c) * luz.a * tt * tt;
@@ -177,7 +191,7 @@ export class FiltroGL {
     [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T].forEach((k) => gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE));
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     this.gl = gl; this.u = {};
-    ["rec", "esp", "texel", "raio", "beleza", "nit", "brilho", "expo", "temp", "cont", "sat", "desb", "vin", "mono", "somb", "luz"].forEach((n) => { this.u[n] = gl.getUniformLocation(pr, n); });
+    ["rec", "esp", "texel", "raio", "beleza", "nit", "brilho", "expo", "temp", "cont", "sat", "desb", "vin", "mono", "alta", "baixa", "somb", "luz"].forEach((n) => { this.u[n] = gl.getUniformLocation(pr, n); });
   }
   // Desenha a fonte (foto, vídeo ou canvas) com o filtro. recorte = parte da fonte (em px); espelho = selfie.
   desenhar(fonte, f, largura, altura, { recorte = null, espelho = false } = {}) {
@@ -198,7 +212,7 @@ export class FiltroGL {
     const g = semFiltro(f) ? {} : f;
     gl.uniform1f(u.beleza, g.beleza || 0); gl.uniform1f(u.nit, g.nitidez || 0); gl.uniform1f(u.brilho, g.brilho || 0);
     gl.uniform1f(u.expo, 1 + (g.exp || 0)); gl.uniform1f(u.temp, g.temp || 0); gl.uniform1f(u.cont, g.cont ?? 1); gl.uniform1f(u.sat, g.sat ?? 1);
-    gl.uniform1f(u.desb, g.desbotado || 0); gl.uniform1f(u.vin, g.vinheta || 0); gl.uniform1f(u.mono, g.mono ? 1 : 0);
+    gl.uniform1f(u.desb, g.desbotado || 0); gl.uniform1f(u.vin, g.vinheta || 0); gl.uniform1f(u.mono, Number(g.mono) || 0); gl.uniform1f(u.alta, g.alta || 0); gl.uniform1f(u.baixa, g.baixa || 0);
     const cor = (a) => (a ? [a[0] / 255, a[1] / 255, a[2] / 255, a[3]] : [0, 0, 0, 0]);
     gl.uniform4f(u.somb, ...cor(g.sombras)); gl.uniform4f(u.luz, ...cor(g.luzes));
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);

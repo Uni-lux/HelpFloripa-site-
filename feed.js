@@ -17,14 +17,14 @@ import {
   barraInteracao, abrirCompositor, abrirCompositorCom, ligarStorage, avisarPublicacaoGuardada, abrirOpcoes, compartilharPerfil, botaoSeguir, montarBarraRede, marcarBarra, pintarBarraRede, ouvirAvisos, lerOrdenado,
   editarPublicacao, bloquear, abrirQuemCurtiu, estaSalvo, alternarSalvo, escolherColecao, lerResumosEstrelas, contarComentarios,
   silenciado, alternarSilenciar, marcarVista, definirOrigem, jaVisto, confirmarHF, editarPublicoDoPost, apagarFlashesDaPublicacao, protegerSe, minhasRecentes, adiantarNumeros
-} from "./rede.js?v=261";
+} from "./rede.js?v=262";
 import { afinidade, sincronizarGosto, registrarGosto, PESO } from "./gosto.js?v=2";
-import { comoChegar } from "./como-chegar.js?v=10";
+import { comoChegar } from "./como-chegar.js?v=11";
 import { pegarDaUrl, receberNaPagina } from "./recebido.js?v=3";
-import { montarStories, atualizarBarraFlash, abrirFlashPorId, abrirDestaquePorId, abrirFlashesDoNegocio, repostarFlash, voltarAoFlash, novoFlash, novoFlashComVideo, novoFlashComArquivos, novaPublicacao, definirAoPublicarDiario } from "./stories.js?v=232";
-import { abrirDenuncia } from "./denuncias.js?v=28";
+import { montarStories, atualizarBarraFlash, abrirFlashPorId, abrirDestaquePorId, abrirFlashesDoNegocio, repostarFlash, voltarAoFlash, novoFlash, novoFlashComVideo, novoFlashComArquivos, novaPublicacao, definirAoPublicarDiario } from "./stories.js?v=233";
+import { abrirDenuncia } from "./denuncias.js?v=29";
 import { pessoasRecentes } from "./pessoas.js?v=11";
-import { recarregarExplorar, abrirExplorar, definirCartao, abrirPublicacao, abrirTopico, montarSugestoes, abrirSugestoes } from "./explorar.js?v=257";
+import { recarregarExplorar, abrirExplorar, definirCartao, abrirPublicacao, abrirTopico, montarSugestoes, abrirSugestoes } from "./explorar.js?v=258";
 import { docsComValidade, docsPorIds, buscarDeNovo } from "./leituras.js?v=9";
 import { lerLocal } from "./local-escolhido.js?v=3";
 import { distanciaKm, minhaPosicao } from "./perto.js?v=3";
@@ -33,7 +33,7 @@ import { postsDoEstado, pesoRegiao, RECENTES_PAIS } from "./regiao.js?v=10";
 import { lerRanking, juntarRanking, fatorTaxa } from "./ranking-diario.js?v=1";
 import { comDescoberta, sorteioFixo, janela } from "./relevancia.js?v=5";
 import { maisNovo, marcoOu, haNovidade, pilulaNovidades, conferirDeTempos } from "./novidades.js?v=1";
-import { corpoDaPublicacao } from "./corpo-post.js?v=5";
+import { corpoDaPublicacao } from "./corpo-post.js?v=6";
 
 const POR_VEZ = 10;
 // Publicação de conta desativada (conta.js): escondida até ocultoAte.
@@ -105,7 +105,7 @@ const tipoDe = (p) => p.tipo || (p.enquete?.pergunta ? "enquete" : p.caixa?.perg
 const doTipo = (p) => tipoFeed === "tudo" || ["texto", "enquete", "caixa"].includes(tipoDe(p));
 const daAba = (p) => p._emDia ? tipoFeed === "tudo" && !tagAtual && !localAtual : !!(tagAtual || localAtual) || doTipo(p);
 // Reels: os vídeos já lidos + os mais novos do servidor, com as mesmas regras do Diário (silenciados, público...).
-const verReels = (comecarEm = null) => import("./reels.js?v=179").then((m) => m.abrirReels({ lista: todosPosts, oculto: postOculto, comecarEm, aoNovo: () => compor("video") }));
+const verReels = (comecarEm = null) => import("./reels.js?v=180").then((m) => m.abrirReels({ lista: todosPosts, oculto: postOculto, comecarEm, aoNovo: () => compor("video") }));
 // Veio do "Compartilhar" de outro app (compartilhar.html): lido uma vez e tirado do endereço.
 const recebidoId = pegarDaUrl();
 definirAoPublicarDiario((post) => ganchos.aoPublicar?.(post));
@@ -767,7 +767,7 @@ function cartaoPost(post) {
     { rotulo: "Salvar em uma coleção", icone: "fotos", fn: () => escolherColecao(post) },
     { rotulo: "Compartilhar perfil", icone: "compartilhar", fn: () => compartilharPerfil(post.autorId, post.nome) },
     post.autorId === eu.uid && { rotulo: "Quem curtiu", icone: "curtir", fn: () => abrirQuemCurtiu(post) },
-    post.autorId === eu.uid && { rotulo: "Estatísticas", icone: "graf", fn: () => import("./estatisticas-post.js?v=227").then((m) => m.abrirEstatisticas(post)) },
+    post.autorId === eu.uid && { rotulo: "Estatísticas", icone: "graf", fn: () => import("./estatisticas-post.js?v=228").then((m) => m.abrirEstatisticas(post)) },
     post.autorId === eu.uid && { rotulo: "Editar publicação", icone: "lapis", fn: () => editarPublicacao(post, () => c.replaceWith(cartaoPost(post))) },
     post.autorId === eu.uid && { rotulo: "Público da publicação", sub: temPublico(post) ? resumoPublico(post.publico) : "", icone: "pessoa-mais", fn: () => editarPublicoDoPost(post, () => c.replaceWith(cartaoPost(post))) },
     post.autorId !== eu.uid && { rotulo: silenciado(post.autorId) ? `Mostrar ${nome.textContent} de novo` : `Silenciar ${nome.textContent}`, icone: "restringir",
@@ -840,7 +840,7 @@ async function pintarLateral() {
 // o que abre por cima (Flash, Vídeos, comentários, publicar) continuam sendo a página.
 function blocosDoDiario() {
   const l = [], por = (x) => { if (x && !x.hidden && x.getClientRects().length) l.push(x); };
-  por($("storiesFeed")); por($("abasDiario"));
+  por($("storiesFeed"));
   for (const x of $("listaFeed").children) por(x);
   por($("maisFeed"));
   return l;
@@ -850,7 +850,7 @@ function ligarDiarioNoApp() {
   let pronto = false;
   telaApp = ligarTelaNativa({
     nome: "diario", some: true, segue: true,
-    topo: () => document.querySelector("header.topo"),
+    topo: () => [document.querySelector("header.topo"), $("abasDiario")], // abas embaixo da marca (26/12/2026: embaixo do flash foi testado e o dono mandou voltar)
     blocos: blocosDoDiario,
     flut: () => [$("btnComporFeed"), document.querySelector(".hf-novas.on"), document.querySelector(".pub-guardada.dentro")].filter(Boolean),
     pronta: () => pronto && aba === "diario" && !tagAtual && !localAtual,

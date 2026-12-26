@@ -35,13 +35,13 @@ const diario = async () => {
   await abrirForm(p);
   await p.locator('.pub-tipo[data-tipo="foto"]').click();
   let fc = await tocar(p, "#pubEscolher");
-  ok(await avisos(p) === "[[4,false]]", "Diário, Foto vazia: cabem 4");
+  ok(await avisos(p) === "[[20,false]]", "Diário, Foto vazia: cabem 20");
   await fc.setFiles(fotos.slice(0, 1)); await enquadrar(p, 1);
   fc = await tocar(p, ".pub-foto-mais");
-  ok(await avisos(p) === "[[3,false]]", "já tem 1: cabem 3");
-  await fc.setFiles(fotos.slice(1, 3)); await enquadrar(p, 2); await enquadrar(p, 3);
+  ok(await avisos(p) === "[[19,false]]", "já tem 1: cabem 19");
+  await fc.setFiles(fotos.slice(1, 3)); await enquadrar(p, 3);
   await tocar(p, ".pub-foto-mais");
-  ok(await avisos(p) === "[[1,false]]", "já tem 3: cabe 1");
+  ok(await avisos(p) === "[[17,false]]", "já tem 3: cabem 17");
 
   // Texto com imagem: uma só; desistir de "Trocar imagem" não faz a próxima foto trocar a que estava.
   for (let i = 0; i < 3; i++) await p.locator("#pubPrevia .pub-foto .icone-btn").first().click();

@@ -123,4 +123,15 @@ public class DiarioNoAparelhoTest {
         JSONObject m = new JSONObject().put("b", new JSONObject().put(bar, novo)); Bitmap x = Bitmap.createBitmap(v.getWidth(), v.getHeight(), Bitmap.Config.ARGB_8888); ins.runOnMainSync(() -> { v.receber(m); v.measure(View.MeasureSpec.makeMeasureSpec(v.getWidth(), View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(v.getHeight(), View.MeasureSpec.EXACTLY)); v.layout(v.getLeft(), v.getTop(), v.getRight(), v.getBottom()); SystemClock.sleep(150); v.draw(new android.graphics.Canvas(x)); });
         try (FileOutputStream f = new FileOutputStream(new File(new File(c.getExternalFilesDir(null), "telas"), "modelo-voa.png"))) { x.compress(Bitmap.CompressFormat.PNG, 100, f); }
     }
+    /** Publicação com 20 fotos: abre só as de perto e continua certa ao deslizar. */
+    @Test public void vinte() throws Exception {
+        montar("modelos-app.json"); JSONObject b = modelo.getJSONObject("b"); JSONArray o = modelo.getJSONArray("ordem"); String id = null;
+        for (java.util.Iterator<String> i = b.keys(); i.hasNext(); ) { String k = i.next(); JSONArray l = b.getJSONObject(k).getJSONArray("l"); for (int j = 0; j < l.length(); j++) if ("t".equals(l.getJSONArray(j).optString(0)) && "1/20".equals(l.getJSONArray(j).optString(5))) id = k; }
+        assertTrue("tem a de 20", id != null); for (int i = 0; i < o.length(); i++) if (o.getJSONArray(i).getJSONArray(2).getJSONArray(0).getString(2).equals(id)) { final double alvo = o.getJSONArray(i).getDouble(0) - 70; ins.runOnMainSync(() -> v.irPara(alvo)); }
+        Thread.sleep(2500); List<MsgCartao> l = new ArrayList<>(); MsgCartao[] k = {null}; ins.runOnMainSync(() -> { cartoes(v, l); for (MsgCartao x : l) { JSONArray q = desenho(x); for (int j = 0; q != null && j < q.length(); j++) if (q.optJSONArray(j) != null && "h".equals(q.optJSONArray(j).optString(0)) && q.optJSONArray(j).optDouble(5) > 5000) k[0] = x; } });
+        assertTrue("cartão das 20", k[0] != null); foto("vinte-1"); int[] n = {0}; ins.runOnMainSync(() -> n[0] = k[0].fotosAbertas()); assertTrue("abertas no começo: " + n[0], n[0] >= 1 && n[0] <= 5);
+        int[] p = new int[2]; ins.runOnMainSync(() -> k[0].getLocationOnScreen(p)); float y = p[1] + k[0].getHeight() * .45f, w = v.getWidth();
+        for (int i = 0; i < 4; i++) { arrastar(w * .85f, y, -w * .7f, 0); Thread.sleep(900); }
+        Thread.sleep(1200); foto("vinte-5"); ins.runOnMainSync(() -> n[0] = k[0].fotosAbertas()); assertTrue("abertas depois de deslizar: " + n[0], n[0] >= 3 && n[0] <= 7);
+    }
 }

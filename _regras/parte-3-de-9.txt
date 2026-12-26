@@ -256,10 +256,10 @@ return a.participantes == h.participantes
 && V(n, a, h, 'arquivadaPara') && V(n, a, h, 'ocultaPara')
 && V(n, a, h, 'fixadaPara') && V(n, a, h, 'silenciadaPara')
 && (!('falaram' in n) || (aV(n, a, h, 'falaram') && a.falaram[uL] == true))
-&& (!('contexto' in n) || bB())
+&& (!('contexto' in n) || bA())
 && (!('mensagemFixada' in n) || a.mensagemFixada == null || cA(a.mensagemFixada));
 }
-function bB() {
+function bA() {
 let j = Nq().get('contexto', null);
 return j == null
 || (j is map && j.keys().hasOnly(['tipo', 'titulo'])
@@ -295,20 +295,20 @@ function cI() {
 let uL = Uq();
 let a = Nq();
 let D = a.participantes[0] == uL ? a.participantes[1] : a.participantes[0];
-let bC = Dq('pref_publicas', D);
+let bB = Dq('pref_publicas', D);
 let aK = a.get('contexto', null);
 let x = Dq('negocios', D + '_' + (aK == null ? '' : aK.tipo));
 let am = aK != null && aK.tipo != 'comunidade' && exists(x) && ay(get(x).data);
-let bD = exists(bC) ? get(bC).data.get(am ? 'msgNegocios' : 'msgPessoal', am ? 'todos' : 'seguindo') : (am ? 'todos' : 'seguindo');
+let bC = exists(bB) ? get(bB).data.get(am ? 'msgNegocios' : 'msgPessoal', am ? 'todos' : 'seguindo') : (am ? 'todos' : 'seguindo');
 let ad = Dq('vinculos', v);
 let e = a.get('pedido', null);
 return ('servico' in a)
 ? (e == null && cF(a.servico, a.participantes, D))
 : e == null
-? (bD == 'todos'
+? (bC == 'todos'
 || exists(Dq('relacoes', D + '_' + uL))
 || (exists(ad) && get(ad).data.status == 'aceito'))
-: (bD != 'fechado' && e is map && e.keys().hasOnly(['de', 'status', 'em'])
+: (bC != 'fechado' && e is map && e.keys().hasOnly(['de', 'status', 'em'])
 && e.de == uL && e.status == 'pendente' && e.em == Tq());
 }
 function cD() {
@@ -347,7 +347,7 @@ return b()
 nL.participantes[1])
 && p()
 && nL.keys().hasOnly(['participantes', 'ultimaMensagem', 'atualizadoEm', 'contexto', 'criadoEm', 'pedido', 'servico'])
-&& bB()
+&& bA()
 && cI()
 && nL.get('ultimaMensagem', '') == ''
 && nL.get('atualizadoEm', tL) == tL
@@ -372,7 +372,7 @@ function aX() {
 let e = get(Dq('conversas', v)).data.participantes;
 return !z(e[0], e[1]);
 }
-function bE() {
+function bD() {
 let G = get(Dq('conversas', v)).data.get('pedido', null);
 return G == null || G.status == 'aceito' || (G.status == 'pendente' && G.de == Uq());
 }

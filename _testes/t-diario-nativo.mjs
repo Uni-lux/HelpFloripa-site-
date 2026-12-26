@@ -59,7 +59,7 @@ if (ANTIGO) {
 ok(await vis("diario", 25000), "o Diário aparece desenhado pelo app");
 await espera(2500);
 const l1 = await tudo(), t1 = l1.map(textos).join(" ¦ ");
-ok(/Para você/.test(t1) && /Seguindo/.test(t1) && /Textos/.test(t1) && l1[0].h < 80 && !/Seguindo/.test(textos(l1[0])) && l1.findIndex((r) => /Seguindo/.test(textos(r))) > l1.findIndex((r) => /Seu flash|Criar/.test(textos(r))), "as abas ficam embaixo do flash, fora do topo");
+ok(/Para você/.test(t1) && /Seguindo/.test(t1) && /Textos/.test(t1) && l1[0].h > 80, "o topo leva a marca e as abas juntas");
 ok(/Seu flash|Criar/.test(t1) && /Só um texto para o Diário no app/.test(t1) && /Qual prefere\?/.test(t1), "Flash, texto e enquete no desenho");
 const T = await n(() => window.__n.T.diario); ok(T.some === 1 && T.segue === 1, "o topo some ao descer e a página acompanha");
 ok(T.flut?.length === 1 && T.flut[0].l.some((x) => x[0] === "b") && T.flut[0].x > 200, "o + vai solto, por cima");

@@ -9,7 +9,7 @@
 //   link para outra aba troca de aba. Login e saída mexem na página inteira.
 // API para os quadros: window.__hfShell (quadro-rede.js e deslizar-flash.js usam).
 // =====================================================
-import { guardarSaida } from "./confirmar.js?v=27";
+import { guardarSaida } from "./confirmar.js?v=28";
 import { criarMini } from "./chamada-mini.js?v=4";
 import { ligarSemInternet } from "./sem-internet.js?v=9";
 import { ligarMsgsNativa } from "./msgs-nativa.js?v=11";

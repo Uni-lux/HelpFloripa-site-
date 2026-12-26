@@ -105,13 +105,13 @@ const chat = async () => {
   await browser.close();
 };
 
-const enquadrar = async (p, n) => { for (let i = 1; i <= n; i++) { await p.locator(".hfe-btn.pri").click({ timeout: 15000 }); await p.waitForFunction((k) => document.querySelectorAll("#pubPrevia .pub-foto").length === k, i, { timeout: 15000 }); } };
+const enquadrar = async (p, n) => { await p.locator(".hfe-btn.pri").click({ timeout: 15000 }); await p.waitForFunction((k) => document.querySelectorAll("#pubPrevia .pub-foto").length === k, n, { timeout: 15000 }); }; // um editor para todas
 const diario = async () => {
   let { browser, p } = await abrir(F(6), "Reforma pronta");
   await op(p, "Diário").click({ timeout: 20000 });
   await p.waitForSelector("#folhaPublicar.aberta", { timeout: 25000 });
-  await enquadrar(p, 4);
-  ok((await p.locator("#pubTexto").inputValue()) === "Reforma pronta" && await p.locator('.pub-tipo.ativo[data-tipo="foto"]').count() === 1, "Diário: 4 das 6 fotos e o texto, no tipo Foto");
+  await enquadrar(p, 6);
+  ok((await p.locator("#pubTexto").inputValue()) === "Reforma pronta" && await p.locator('.pub-tipo.ativo[data-tipo="foto"]').count() === 1, "Diário: as 6 fotos e o texto, no tipo Foto");
   await p.screenshot({ path: "saida/compartilhar-4.png" });
   await p.waitForTimeout(900); semErro(p, "Diário fotos");
   // Ficou uma publicação não terminada: compartilhar de novo pergunta.
@@ -122,7 +122,7 @@ const diario = async () => {
   ok(/não terminada/.test(await cx.textContent()), "já havia uma publicação: pergunta antes");
   await cx.locator("button", { hasText: "Começar a nova" }).click();
   await p.locator(".hfe-btn.pri").waitFor({ timeout: 20000 });
-  await enquadrar(p, 4); ok(true, "a de antes foi para os Rascunhos e a nova começou");
+  await enquadrar(p, 6); ok(true, "a de antes foi para os Rascunhos e a nova começou");
   semErro(p, "Diário de novo"); await browser.close();
 
   ({ browser, p } = await abrir([], "Casa nova\nhttps://exemplo.com/x " + "a".repeat(1200), { pagina: `feed.html?recebido=${ID}`, quem: "bruno" }));

@@ -74,9 +74,9 @@ try {
   await p.click("#btnComporFeed"); await p.waitForSelector("#folhaPublicar.aberta"); await p.waitForTimeout(400);
   await p.click("#pubTipoFoto"); await p.waitForTimeout(300);
   await p.setInputFiles("#pubArquivoFoto", [0, 1, 2, 3, 4, 5].map(FOTO));
-  for (let i = 0; i < 4; i++) { await p.waitForSelector(".hfe-btn.pri", { timeout: 15000 }); await p.waitForTimeout(500); await p.click(".hfe-btn.pri"); await p.waitForTimeout(700); }
+  { await p.waitForSelector(".hfe-btn.pri", { timeout: 15000 }); await p.waitForTimeout(500); await p.click(".hfe-btn.pri"); await p.waitForTimeout(700); }
   await p.waitForTimeout(800);
-  ok(await p.locator("#pubPrevia .pub-foto").count() === 4, "Diário: de 6 fotos escolhidas juntas entram 4 (o limite)");
+  ok(await p.locator("#pubPrevia .pub-foto").count() === 6, "Diário: 6 fotos escolhidas juntas entram de uma vez");
   await p.locator("#folhaPublicar [data-fechar]").first().click().catch(() => {});
   await p.waitForTimeout(600);
   const sair = p.locator("#folhaOpcoes.aberta button, .hf-confirma-fundo button", { hasText: "Descartar" });

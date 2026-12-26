@@ -5,7 +5,7 @@
 // =====================================================
 import { gravarNaRede } from "./gravar-rede.js?v=1";
 import { ESPECIES, CORES_PET, PORTES_ESPECIE, nomePorte, rgPet, normalizarId, geohash } from "./alertas-base.js?v=3";
-import { confirmarHF } from "./confirmar.js?v=27";
+import { confirmarHF } from "./confirmar.js?v=28";
 import { iconeEl, iconeEspecie } from "./icones-hf.js?v=4";
 
 const COR_HEX = { preto: "#1b1b1b", branco: "#f5f5f0", marrom: "#6b4226", caramelo: "#c98a3c", cinza: "#8a8f96", dourado: "#d9a53b", creme: "#efe0bf", tigrado: "linear-gradient(135deg,#8a5a2b 0 30%,#2b1b10 30% 45%,#8a5a2b 45% 70%,#2b1b10 70%)", malhado: "radial-gradient(circle at 30% 30%,#222 0 22%,#f3f3f3 23%)", tricolor: "conic-gradient(#1b1b1b 0 33%,#c98a3c 0 66%,#f5f5f0 0)", laranja: "#e98a2b", rajado: "repeating-linear-gradient(45deg,#9a9a9a 0 4px,#4a4a4a 4px 8px)" };
@@ -206,7 +206,7 @@ export function abrirCadastroPet(op) {
   // Recorte quadrado (a foto aparece redonda/quadrada no RG, nos alertas e nos avisos): a pessoa enquadra o rosto do pet.
   async function recortar(arq) {
     try {
-      const { editarImagem } = await import("./editor-imagem.js?v=7");
+      const { editarImagem } = await import("./editor-imagem.js?v=8");
       const d = await editarImagem(arq, { titulo: "Foto do pet", dica: "Deixe o rosto do pet no meio do quadrado. Arraste e use dois dedos para aproximar.", proporcao: 1, larguraSaida: 720, qualidade: 0.82, limiteBytes: 240000 });
       if (d) { st.foto = d; pintarFoto(); pintarResumo(); }
     } catch { try { st.foto = await reduzirFoto(arq); pintarFoto(); pintarResumo(); } catch { toast?.("Não foi possível usar essa foto."); } }

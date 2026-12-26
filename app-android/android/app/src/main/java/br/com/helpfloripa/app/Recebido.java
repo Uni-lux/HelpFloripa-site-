@@ -32,7 +32,7 @@ import org.json.JSONObject;
  * poderia apontar para um arquivo nosso), só foto, vídeo e documento da lista, com limite de tamanho e de quantidade, e texto cortado.
  */
 final class Recebido {
-    static final int MAX_ITENS = 10, MAX_TEXTO = 4000;
+    static final int MAX_ITENS = 10, MAX_NOSSOS = 20 /* escolhidas dentro do app: 20 fotos por publicação */, MAX_TEXTO = 4000;
     static final long MAX_FOTO = 60L << 20, MAX_VIDEO = 200L << 20, MAX_DOC = 20L << 20;
     private static final String OF = "application/vnd.openxmlformats-officedocument.";
     private static final String PASTA = "recebido";
@@ -131,7 +131,7 @@ final class Recebido {
         ContentResolver cr = c.getContentResolver();
         for (Uri u : uris) {
             if (parar.agora()) break;
-            if (itens.length() >= MAX_ITENS) { r.foraTamanho++; continue; }
+            if (itens.length() >= (nossos ? MAX_NOSSOS : MAX_ITENS)) { r.foraTamanho++; continue; }
             if (nossos ? !"content".equals(u.getScheme()) : !aceita(u.getScheme(), u.getAuthority(), c.getPackageName())) { r.foraErro++; continue; }
             int n = itens.length();
             File f = new File(dir, String.valueOf(n));

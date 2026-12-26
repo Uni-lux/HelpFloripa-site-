@@ -23,13 +23,13 @@ final class Criar {
     static boolean comFoto(String m) { return DIARIO.equals(m) || FLASH.equals(m); }
     /** O pedido vem da página: só os dois começos que existem. */
     static String modoValido(String m) { return FLASH.equals(m) ? FLASH : DIARIO; }
-    /** Quantas fotos cabem: 4 no Diário; 10 no Flash (cada uma vira um flash). Vídeo vai sempre sozinho. */
-    static int limite(String m) { return FLASH.equals(m) ? 10 : 4; }
+    /** Quantas fotos cabem: 20 no Diário (26/12/2026; eram 4); 10 no Flash (cada uma vira um flash). Vídeo vai sempre sozinho. */
+    static int limite(String m) { return FLASH.equals(m) ? 10 : 20; }
 
     /** Marcar mais este item? null = pode; senão, o aviso. */
     static String porQueNao(String modo, int fotos, int videos, boolean ehVideo) {
         if (videos > 0 || (ehVideo && fotos > 0)) return "O vídeo vai sozinho. Tire o que já marcou para trocar.";
-        if (!ehVideo && fotos >= limite(modo)) return FLASH.equals(modo) ? "Até 10 fotos: cada uma vira um flash" : "Até 4 fotos por publicação";
+        if (!ehVideo && fotos >= limite(modo)) return FLASH.equals(modo) ? "Até 10 fotos: cada uma vira um flash" : "Até 20 fotos por publicação";
         return null;
     }
 

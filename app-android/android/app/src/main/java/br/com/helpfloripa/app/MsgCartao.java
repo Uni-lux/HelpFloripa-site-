@@ -57,7 +57,7 @@ final class MsgCartao extends View {
     private final Map<String, Path> tracos = new HashMap<>();
     // As fotos deste cartão ficam com ele enquanto está na tela. Só na memória comum, uma expulsava a outra e o cartão se redesenhava sem parar (vídeo do
     // dono, 26/12/2026: a publicação em baralho, com 4 fotos, piscava).
-    private final Map<String, Bitmap> fotos = new HashMap<>(); private int pedidos;
+    private final Map<String, Bitmap> fotos = new HashMap<>(); private int pedidos; private Faixa naFaixa;
     private final Ajuda ajuda;
 
     MsgCartao(Context c) {
@@ -134,8 +134,8 @@ final class MsgCartao extends View {
                     case "v": if (buraco) { p.reset(); p.setAntiAlias(true); p.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR)); c.drawPath(redondo(caixa(x), x.opt(5)), p); p.setXfermode(null); } break;
                     case "t": texto(c, x); break;
                     case "c": c.save(); pilha++; c.clipPath(redondo(caixa(x), x.opt(5))); break;
-                    case "h": { Faixa q = faixas.get(faixa++); c.save(); pilha++; c.clipRect(q.r); c.translate(-q.desl, 0); break; }
-                    case "j": if (pilha > 0) { c.restore(); pilha--; } break;
+                    case "h": { Faixa q = faixas.get(faixa++); naFaixa = q.pagina ? q : null; c.save(); pilha++; c.clipRect(q.r); c.translate(-q.desl, 0); break; }
+                    case "j": naFaixa = null; if (pilha > 0) { c.restore(); pilha--; } break;
                     // inclinado (["q", eixo x, eixo y, graus] … ["z"]) e recortado numa forma (["k", x, y, w, h, [pontos]] … ["z"])
                     case "q": c.save(); pilha++; c.rotate(f(x, 3), f(x, 1), f(x, 2)); break;
                     case "k": { c.save(); pilha++; JSONArray q = x.optJSONArray(5); if (q != null && q.length() > 5) { Path t = new Path(); for (int k = 0; k + 1 < q.length(); k += 2) { float a = f(x, 1) + f(q, k), b = f(x, 2) + f(q, k + 1); if (k == 0) t.moveTo(a, b); else t.lineTo(a, b); } t.close(); c.clipPath(t); } break; }
@@ -187,7 +187,10 @@ final class MsgCartao extends View {
         }
     }
     private void foto(Canvas c, JSONArray x) {
-        RectF r = caixa(x); String ch = chave(x); Bitmap b = fotos.get(ch);
+        RectF r = caixa(x); String ch = chave(x);
+        // Publicação com várias fotos (até 20): só a que aparece e as duas de cada lado ficam abertas.
+        if (naFaixa != null && naFaixa.r.width() > 1) { float longe = Math.abs(r.left - naFaixa.r.left - naFaixa.desl) / naFaixa.r.width(); if (longe > 2.5f) { fotos.remove(ch); return; } if (longe >= 1.02f) { if (!fotos.containsKey(ch)) pedirFoto(x, ch); return; } }
+        Bitmap b = fotos.get(ch);
         if (b == null) { b = pedirFoto(x, ch); if (b == null) return; }
         boolean cobre = x.optInt(7, 1) == 1; float k = cobre ? Math.max(r.width() / b.getWidth(), r.height() / b.getHeight()) : Math.min(r.width() / b.getWidth(), r.height() / b.getHeight());
         float bw = b.getWidth() * k, bh = b.getHeight() * k; RectF d = new RectF(r.centerX() - bw / 2, r.centerY() - bh / 2, r.centerX() + bw / 2, r.centerY() + bh / 2);
@@ -203,8 +206,10 @@ final class MsgCartao extends View {
     private boolean usaFoto(String ch) { for (int i = 0; i < l.length(); i++) { JSONArray x = l.optJSONArray(i); if (x != null && "i".equals(x.optString(0)) && ch.equals(chave(x))) return true; } return false; }
     /** Quantas vezes este cartão pediu foto (teste: parado, não pode crescer). */
     int pedidosDeFoto() { return pedidos; }
+    /** Quantas fotos estão abertas (teste: com 20 na publicação, só as de perto). */
+    int fotosAbertas() { return fotos.size(); }
     /** Antes de aparecer: as fotos já vão sendo abertas. */
-    void adiantar() { for (int i = 0; i < l.length(); i++) { JSONArray x = l.optJSONArray(i); if (x == null || !"i".equals(x.optString(0))) continue; String ch = chave(x); if (!fotos.containsKey(ch)) pedirFoto(x, ch); } }
+    void adiantar() { int na = -1; for (int i = 0; i < l.length(); i++) { JSONArray x = l.optJSONArray(i); if (x == null) continue; if ("h".equals(x.optString(0))) na = 0; else if ("j".equals(x.optString(0))) na = -1; if (!"i".equals(x.optString(0)) || (na >= 0 && na++ > 1)) continue; String ch = chave(x); if (!fotos.containsKey(ch)) pedirFoto(x, ch); } }
     private void desenho(Canvas c, JSONArray x) {
         RectF r = caixa(x); JSONArray ps = x.optJSONArray(7); if (ps == null) return;
         float op = f(x, 8);

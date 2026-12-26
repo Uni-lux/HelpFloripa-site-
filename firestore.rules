@@ -2745,7 +2745,7 @@ service cloud.firestore {
       allow create, update: if logado() && uid == request.auth.uid
                     && request.resource.data.keys().hasOnly(['texto', 'fotos', 'atualizadoEm'])
                     && valorTextoAte(request.resource.data.get('texto', ''), 1000)
-                    && (!('fotos' in request.resource.data) || (request.resource.data.fotos is list && request.resource.data.fotos.size() <= 4));
+                    && (!('fotos' in request.resource.data) || (request.resource.data.fotos is list && request.resource.data.fotos.size() <= 20));
     }
 
     // ===================================================
@@ -2988,11 +2988,11 @@ service cloud.firestore {
             && (!('mediaTipo' in d) || d.mediaTipo in ['', 'image', 'video'])
             && (!('mediaUrl' in d) || d.mediaUrl == ''
                 || fotoPubOk(d.mediaUrl, d.autorId))
-            // Várias fotos (2 a 4): a primeira é a mesma de mediaUrl; cada uma do próprio site.
+            // Várias fotos (2 a 20; eram 4 até 26/12/2026): a primeira é a mesma de mediaUrl; cada uma do próprio site.
             && (!('midias' in d)
-                || (d.midias is list && d.midias.size() >= 2 && d.midias.size() <= 4
+                || (d.midias is list && d.midias.size() >= 2 && d.midias.size() <= 20
                     && d.get('mediaTipo', '') == 'image' && d.midias[0] == d.get('mediaUrl', '')
-                    && d.midias.join(' ').matches('^(' + FOTO_PUB(d.autorId) + ')( (' + FOTO_PUB(d.autorId) + ')){1,3}$')));
+                    && d.midias.join(' ').matches('^(' + FOTO_PUB(d.autorId) + '( |$))+$')));
       }
       // Hashtags (até 10, minúsculas, sem #) e pessoas marcadas (até 10 uids): uma expressão cada (join).
       function tagsOk(d) {
@@ -3039,7 +3039,7 @@ service cloud.firestore {
       }
       // Tipo da publicação e o que cada um aceita (sem 'tipo' = publicação antiga, vale como antes):
       //   texto: texto obrigatório; pode ter UMA imagem "casada" (estilo 'casada', texto até 500); sem enquete/caixa/vídeo
-      //   foto: 1 a 4 fotos (mediaUrl + midias), legenda opcional; sem enquete/caixa/vídeo
+      //   foto: 1 a 20 fotos (mediaUrl + midias), legenda opcional; sem enquete/caixa/vídeo
       //   video: um vídeo (mediaTipo 'video'), legenda opcional
       //   enquete / caixa: a enquete ou a caixa de perguntas, com no máximo uma imagem (sem midias e sem vídeo)
       function tipoOk(d) {
