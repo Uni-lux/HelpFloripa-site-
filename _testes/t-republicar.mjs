@@ -32,7 +32,7 @@ ok(so.includes("Dica rápida") && so.includes("Melhor dia?") && !so.includes("Ob
 await p.locator('#abasDiario [data-dia="principais"]').click(); await p.waitForTimeout(400);
 const card = p.locator(".post-card", { hasText: "Obra entregue hoje" }).first();
 const acoes = await card.locator(".acoes-post .acao").evaluateAll((bs) => bs.map((b) => b.className.replace("acao ", "").trim()));
-ok(acoes.join(",") === "curtir,comentar,salvar,republicar,compartilhar,enviar", "ações: " + acoes.join(" · ") + " (Curtir primeiro, Enviar por último)");
+ok(acoes.join(",") === "curtir,comentar,republicar,enviar,compartilhar,salvar", "ações: " + acoes.join(" · ") + " (Curtir primeiro, Salvar por último)");
 for (const w of [360, 390]) {
   await p.setViewportSize({ width: w, height: 800 }); await p.waitForTimeout(300);
   const ruins = await card.locator(".acoes-post .acao").evaluateAll((bs) => bs.filter((b) => { const r = b.getBoundingClientRect(); return r.width < 44 || r.height < 44 || r.left < 0 || r.right > innerWidth || !b.getAttribute("aria-label"); }).map((b) => b.className));
