@@ -2,15 +2,15 @@
 // Reels: vídeos curtos do Diário em tela cheia, deslizando para cima (como no Instagram).
 // - Abre pelo ícone de vídeo do filtro do Diário (feed.js) e pelo link feed.html?reels=1.
 // - Fonte: os vídeos já lidos no Diário + os mais recentes do servidor (diario.mediaTipo == "video").
-// - Cada vídeo: toca sozinho quando aparece (sem som até a pessoa ligar), toque = pausa, toque duplo = 5 estrelas,
-//   estrelas, comentar, salvar, republicar, compartilhar e enviar (as mesmas do Diário), autor com Seguir e legenda.
+// - Cada vídeo: toca sozinho quando aparece (sem som até a pessoa ligar), toque = pausa, toque duplo = curtir,
+//   curtir, comentar, salvar, republicar, compartilhar e enviar (as mesmas do Diário), autor com Seguir e legenda.
 // - Publicação de vídeo precisa do Storage (firebase.js USAR_STORAGE): sem ele não existem vídeos novos.
 // =====================================================
 import { ligarPuxar } from "./puxar-atualizar.js?v=14";
 import {
   el, icone, ms, pintarAvatar, obterPerfil, barraInteracao, botaoSeguir, comMencoes, marcarVista, definirOrigem, origemAtual, pessoasEmPilha,
-  contadorEstrelas, ganchos, eu, fb, toast, urlSegura, escondido, tempoRelativo, paraData, meusSeguindo, storageFns, protegerSe
-} from "./rede.js?v=251";
+  coracaoNaFoto, ganchos, eu, fb, toast, urlSegura, escondido, tempoRelativo, paraData, meusSeguindo, storageFns, protegerSe
+} from "./rede.js?v=252";
 
 let aberto = null;
 let somLigado = false;
@@ -112,15 +112,15 @@ function reel(post) {
   v.setAttribute("controlslist", "nodownload");
   protegerSe(post.autorId, r, [r]); // quem protege o conteúdo: marca d'água com o seu @ (protecao.js)
   const barra = barraInteracao(post);
-  // Toque = pausa/continua; toque duplo = 5 estrelas (como no Diário).
+  // Toque = pausa/continua; toque duplo = curtir (como no Diário).
   let ult = 0, tSimples = null;
   v.addEventListener("click", () => {
     const agora = Date.now();
-    if (agora - ult < 300) { clearTimeout(tSimples); ult = 0; if (barra.estrelas?.darNota) contadorEstrelas(r, (n) => barra.estrelas.darNota(n)); return; }
+    if (agora - ult < 300) { clearTimeout(tSimples); ult = 0; if (barra.curtir) coracaoNaFoto(r, () => barra.curtir.curtir()); return; }
     ult = agora;
     tSimples = setTimeout(() => { if (v.paused) { v.play().catch(() => {}); r.classList.remove("parado"); } else { v.pause(); r.classList.add("parado"); } }, 300);
   });
-  // Autor, legenda e as estrelas embaixo; as ações numa coluna à direita.
+  // Autor e legenda embaixo; as ações numa coluna à direita.
   const info = el("div", "reel-info");
   const quem = el("div", "reel-quem");
   const av = el("button", "avatar"); av.type = "button"; av.setAttribute("aria-label", "Ver perfil");
@@ -151,7 +151,6 @@ function reel(post) {
   const prog = el("div", "reel-prog"); const enche = el("i"); prog.appendChild(enche);
   v.addEventListener("timeupdate", () => { if (v.duration) enche.style.width = (v.currentTime / v.duration) * 100 + "%"; });
   r.appendChild(prog);
-  const topoEst = barra.querySelector(".int-topo"); if (topoEst) info.appendChild(topoEst);
   barra.classList.add("reel-lado");
   r.append(info, barra);
   return r;

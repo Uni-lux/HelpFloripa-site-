@@ -139,7 +139,7 @@ export async function anelNegocio(fbx, euX, alvo, n, opcoes = {}) {
   pintar();
   if (!alvo._fnLigado) {
     alvo._fnLigado = true;
-    // Abre no visor COMPLETO do Flash (enquete/teste, perguntas, contagem, link, lugar, # e @, estrela e responder),
+    // Abre no visor COMPLETO do Flash (enquete/teste, perguntas, contagem, link, lugar, # e @, curtir e responder),
     // com o negócio no topo e o botão para a vitrine. Onde ele já está carregado (Diário, perfis), abre aqui; nas
     // vitrines, abre o Diário com o flash do negócio e o "voltar" traz de volta (o visor leve fica só de reserva).
     const abrir = (e) => {

@@ -1,6 +1,6 @@
 // =====================================================
 // Notificações agrupadas, como nas redes sociais (painel do sino e notificacoes.html):
-// - estrelas na mesma publicação viram uma linha só ("Ana, Bruno e mais 3 deram estrelas");
+// - curtidas na mesma publicação viram uma linha só ("Ana, Bruno e mais 3 curtiram");
 // - seguidores do mesmo período também ("Ana e mais 4 começaram a seguir você");
 // - as linhas ficam em Novas, Hoje, Ontem, Últimos 7 dias, Últimos 30 dias e Anteriores.
 // Sem dependências.
@@ -50,8 +50,7 @@ export function nomesDoGrupo(l) {
 }
 export function textoDoGrupo(l) {
   if (l.tipo === "curtida") {
-    const m = l.grupo.reduce((s, x) => s + (Number(x.nota) || 0), 0) / l.grupo.length;
-    return `deram estrelas na sua publicação · média ${m.toFixed(1).replace(".", ",")}`;
+    return "curtiram a sua publicação";
   }
   if (l.tipo === "seguidor") return "começaram a seguir você";
   return "";

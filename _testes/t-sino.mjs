@@ -31,7 +31,7 @@ await p.waitForSelector(".pa .nt2-item", { timeout: 15000 });
 await p.waitForTimeout(800);
 const linhas = await p.evaluate(() => [...document.querySelectorAll(".pa .nt2-item .nt2-frase")].map((t) => t.textContent.replace(/\s+/g, " ").trim()));
 console.log("  linhas:", JSON.stringify(linhas.slice(0, 8)));
-ok(linhas.some((l) => /e mais 1 deram estrelas na sua publicação · média 4,7/.test(l)), "estrelas na mesma publicação viram uma linha (média 4,7)");
+ok(linhas.some((l) => /e mais 1 curtiram a sua publicação/.test(l)), "curtidas na mesma publicação viram uma linha");
 ok(linhas.some((l) => /começaram a seguir você/.test(l)), "seguidores agrupados");
 ok(!linhas.some((l) => /avaliou seu negócio/.test(l)), "avaliação boa do negócio NÃO vem para o sino (fica no Meus negócios)");
 ok(linhas.some((l) => /Plano Pro vence em 3 dias/.test(l)), "plano perto de vencer");
@@ -81,7 +81,7 @@ ok(pref && pref.seguidores === false, "preferência gravada: " + JSON.stringify(
 // página de notificações (mesma lista, e o item removido continua removido)
 await p.goto(BASE + "notificacoes.html"); await p.waitForTimeout(5000);
 const pag = await p.evaluate(() => [...document.querySelectorAll("#listaAvisos .nt2-frase")].map((t) => t.textContent.replace(/\s+/g, " ").trim()));
-ok(pag.some((l) => /deram estrelas na sua publicação/.test(l)) && pag.some((l) => /Plano Pro vence em/.test(l)), "página: agrupado e plano");
+ok(pag.some((l) => /curtiram a sua publicação/.test(l)) && pag.some((l) => /Plano Pro vence em/.test(l)), "página: agrupado e plano");
 ok(!pag.some((l) => /Fabiana Rocha/.test(l)) && !pag.some((l) => /começaram a seguir/.test(l)), "página respeita removida e preferência");
 await p.screenshot({ path: "saida/sino-pagina.png" });
 // religa

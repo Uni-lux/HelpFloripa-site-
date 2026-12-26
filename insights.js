@@ -2,7 +2,7 @@
 // Estatísticas do perfil (como o painel do Instagram e do TikTok) — só a própria pessoa vê.
 // Período: 7, 30 ou 90 dias. Tudo calculado a partir do que já existe no Firebase:
 // - alcance: diario/{id}/vistas (uma por conta, com a origem e a hora)
-// - interações: curtidas (estrelas), comentarios e salvamentos com postAutorId = você
+// - interações: curtidas, comentarios e salvamentos com postAutorId = você
 // - seguidores: relacoes (tipo seguir, alvoId = você) com a data
 // - público: cidades de quem viu (perfis públicos), seguidores × não seguidores, horários e dias
 // Sem as regras novas publicadas, alcance e salvos aparecem como "—".
@@ -10,14 +10,14 @@
 import {
   $, el, icone, fb, eu, dados, numero, toast, erroAmigavel, criarFolha, abrirFolha, fotosDoPost, ms, paraData,
   tempoRelativo, obterPerfil, nomeCidade, ganchos
-} from "./rede.js?v=251";
-import { secaoGrafico, secaoHoras } from "./estatisticas-post.js?v=217";
+} from "./rede.js?v=252";
+import { secaoGrafico, secaoHoras } from "./estatisticas-post.js?v=218";
 import { lerStats, listaDias, somarPeriodo } from "./estat-negocio.js?v=2";
 import { lerPlano, nivelPlano } from "./planos-base.js?v=17";
 
 const DIA = 864e5;
 const PERIODOS = [[7, "7 dias"], [30, "30 dias"], [90, "90 dias"]];
-const ORIGENS = { principais: "Principais", seguindo: "Quem segue você", amigos: "Amigos", perfil: "Seu perfil", link: "Link compartilhado", tag: "Hashtags", salvos: "Salvos" };
+const ORIGENS = { principais: "Para você", seguindo: "Quem segue você", amigos: "Amigos", perfil: "Seu perfil", link: "Link compartilhado", tag: "Hashtags", salvos: "Salvos" };
 const fmtPct = (v) => `${Math.round(v * 100)}%`;
 const lerTodos = (q) => fb.getDocs(q).then((s) => s.docs.map((d) => ({ id: d.id, ...d.data() }))).catch(() => null);
 
@@ -104,8 +104,7 @@ function montar(corpo, D, dias, trocarPeriodo) {
   // ---------- interações em detalhe ----------
   const det = el("div", "ins-linha3");
   const mini = (ic, rot, n, sub) => { const b = el("div", "ins-mini"); b.append(icone(ic, "i s"), el("strong", null, n), el("span", null, rot)); if (sub) b.append(el("small", null, sub)); det.appendChild(b); };
-  const media = curP.length ? curP.reduce((a, c) => a + (Number(c.nota) || 0), 0) / curP.length : 0;
-  mini("estrela", "Estrelas", numero(curP.length), curP.length ? `média ${media.toFixed(1).replace(".", ",")}` : "");
+  mini("curtir", "Curtidas", numero(curP.length));
   mini("chat", "Comentários", numero(comP.length));
   mini("salvo", "Salvos", salP == null ? "—" : numero(salP.length));
   corpo.appendChild(det);
@@ -115,7 +114,7 @@ function montar(corpo, D, dias, trocarPeriodo) {
   const novosT = D.seguidores.map(t).filter((x) => no(x));
   if (novosT.length) corpo.appendChild(secaoGrafico("Novos seguidores", "somados no período", novosT, ini));
   const interT = [...curP, ...comP, ...(salP || [])].map(t).filter(Boolean);
-  if (interT.length) corpo.appendChild(secaoGrafico("Interações no período", "estrelas, comentários e salvos", interT, ini));
+  if (interT.length) corpo.appendChild(secaoGrafico("Interações no período", "curtidas, comentários e salvos", interT, ini));
 
   // ---------- melhores publicações ----------
   const pont = new Map();
@@ -134,7 +133,7 @@ function montar(corpo, D, dias, trocarPeriodo) {
       nums.append(el("b", null, alcPost.has(p.id) ? numero(alcPost.get(p.id)) : "—"), el("small", null, "alcance"));
       const n2 = el("span", "nums"); n2.append(el("b", null, numero(pont.get(p.id) || 0)), el("small", null, "pontos"));
       l.append(el("span", "pos", String(i + 1)), th, tx, nums, n2);
-      l.title = "Pontos: estrela 1, comentário 2, salvo 2";
+      l.title = "Pontos: curtida 1, comentário 2, salvo 2";
       l.addEventListener("click", () => { location.href = `feed.html?post=${encodeURIComponent(p.id)}`; });
       s.appendChild(l);
     });

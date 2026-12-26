@@ -68,11 +68,10 @@ async function rodar(mobile) {
   const vm = card.locator(".ver-mais");
   if (await vm.count()) { await vm.click(); A("publicação: 'ver mais' abre o texto inteiro", await card.locator(".post-texto.curto").count() === 0); }
   A("publicação: carrossel com 3 fotos", await card.locator(".carrossel img").count() === 3);
-  // estrelas
-  const est = card.locator(".interacoes .int-topo button, .interacoes .int-topo [role=radio], .interacoes .int-topo .estrela").nth(3);
-  if (await est.count()) { await est.click().catch(() => {}); await p.waitForTimeout(1500); }
+  // curtir
+  await card.locator(".interacoes .acao.curtir").click(); await p.waitForTimeout(1500);
   const nota = (await db.doc(`curtidas/auFotos_${U.ana}`).get()).data();
-  A("estrelas: dar nota grava (curtidas)" + (mobile ? "" : " (de novo na mesma estrela: tira a nota)"), mobile ? !!nota && Number(nota.nota) >= 1 : !nota || !Number(nota.nota));
+  A("curtir: o coração grava" + (mobile ? "" : " (de novo: tira)"), mobile ? Number(nota?.nota) === 5 : !nota);
   // comentar
   await card.locator(".acoes-post .acao.comentar").click(); await p.waitForTimeout(800);
   A("comentar: abre os comentários", await p.locator(".folha.aberta textarea, .folha.aberta input[type=text]").count() >= 1);

@@ -45,10 +45,10 @@
       document.documentElement.dataset.theme = escuro ? "dark" : "light";
     })();
   </script>
-  <link rel="stylesheet" href="rede.css?v=146" />
+  <link rel="stylesheet" href="rede.css?v=147" />
   <script type="module" src="firebase.js"></script>
   <script type="module" src="auth-guard.js"></script>
-  <script type="module" src="configuracoes.js?v=284"></script>
+  <script type="module" src="configuracoes.js?v=285"></script>
 </head>
 <body>
   <header class="topo topo-app">
@@ -171,7 +171,7 @@
         <div class="cfgv-grupo">
           <button type="button" class="cfgv-ir" id="cfgFlash"><span class="ic"><svg class="i"><use href="#i-raio"/></svg></span><span class="txt"><b>Configurações do Flash</b></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
           <button type="button" class="cfgv-ir" id="cfgInsights"><span class="ic"><svg class="i"><use href="#i-graf"/></svg></span><span class="txt"><b>Estatísticas do perfil</b></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
-          <button type="button" class="cfgv-ir" id="cfgGosto"><span class="ic"><svg class="i"><use href="#i-estrela"/></svg></span><span class="txt"><b>Recomeçar o seu Principais</b></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
+          <button type="button" class="cfgv-ir" id="cfgGosto"><span class="ic"><svg class="i"><use href="#i-estrela"/></svg></span><span class="txt"><b>Recomeçar o seu Para você</b></span><svg class="i s seta" aria-hidden="true"><use href="#i-avancar"/></svg></button>
         </div>
       </section>
       <section class="cfgv-pag" data-pag="termos" hidden>
@@ -231,7 +231,7 @@
       <div class="folha-corpo pad">
         <div class="push-topo">
           <div class="push-ic"><svg class="i"><use href="#i-sino"/></svg></div>
-          <div><strong id="pushTitulo">Saiba na hora, mesmo com o app fechado</strong><span id="pushSub">Mensagens, ligações, seguidores e estrelas chegam como notificação do celular.</span></div>
+          <div><strong id="pushTitulo">Saiba na hora, mesmo com o app fechado</strong><span id="pushSub">Mensagens, ligações, seguidores e curtidas chegam como notificação do celular.</span></div>
         </div>
         <div class="end-aviso" id="pushAviso" hidden><svg class="i"><use href="#i-alerta"/></svg><span id="pushAvisoTxt"></span></div>
         <label class="cfg-item push-este"><svg class="i"><use href="#i-sino"/></svg><span class="txt">Neste aparelho<small id="pushEsteTxt"></small></span><span class="switch"><input type="checkbox" id="pushEste" /><span></span></span></label>
@@ -316,7 +316,7 @@
         <div class="conta-explica">
           <strong>O que é apagado</strong>
           <ul>
-            <li>Perfil, @usuário, fotos, publicações, comentários e estrelas;</li>
+            <li>Perfil, @usuário, fotos, publicações, comentários e curtidas;</li>
             <li>quem você segue e seus seguidores, conexões do Social e bloqueios;</li>
             <li>perfis de negócio e anúncios;</li>
             <li>as mensagens que você enviou e sua conta de login (o e-mail fica livre para uma conta nova).</li>

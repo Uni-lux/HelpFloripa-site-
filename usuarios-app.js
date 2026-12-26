@@ -8,22 +8,22 @@ import {
   obterPerfil, lerOrdenado, editarPublicacao, comMencoes, salvarImagem, iniciarRede, meusSeguindoPronto, carregarMeusSeguindo, alternarSeguir, botaoSeguir, linhaPessoa, pessoasEmPilha, blocoCasado,
   removerSeguidor, bloquear, desbloquear, alternarRestricao, compartilharPerfil,
   barraInteracao, montarComentarios, abrirCompositor, montarBarraRede, pintarBarraRede, ouvirAvisos, editarImagem, conferirEmail,
-  fotosDoPost, carrosselFotos, idsSalvos, listaColecoes, gravarColecoes, novaColecao, escolherColecao, alternarSalvo, contadorEstrelas, silenciado, alternarSilenciar, marcarVista, definirOrigem, lerResumosEstrelas, contarComentarios, blocoEnquete, blocoCaixa, atualizarMinhasPublicacoes, apagarFlashesDaPublicacao
+  fotosDoPost, carrosselFotos, idsSalvos, listaColecoes, gravarColecoes, novaColecao, escolherColecao, alternarSalvo, coracaoNaFoto, abrirQuemCurtiu, silenciado, alternarSilenciar, marcarVista, definirOrigem, lerResumosEstrelas, contarComentarios, blocoEnquete, blocoCaixa, atualizarMinhasPublicacoes, apagarFlashesDaPublicacao
 , protegerSe, proteger, ehProtegido
-} from "./rede.js?v=251";
-import { ligarEditarPerfil, abrirEditar, abrirOpcoesFoto, escolherImagem, voltarDepoisDeEditar } from "./editar-perfil.js?v=13";
+} from "./rede.js?v=252";
+import { ligarEditarPerfil, abrirEditar, abrirOpcoesFoto, escolherImagem, voltarDepoisDeEditar } from "./editar-perfil.js?v=14";
 import { buscarPessoas } from "./pessoas.js?v=11";
 import { abrirDenuncia } from "./denuncias.js?v=26";
 import { camposEndereco, textoCidade } from "./endereco.js?v=1";
 import { salvarPerfil } from "./funcoes.js?v=9";
 import { avaliarNegocio, avaliarCliente, lerResumo, estrelas, pintarEstrelas } from "./avaliacoes.js?v=34";
 import { lerLinks, pintarLinks, pintarProfissao, esquecerLinks } from "./links-perfil.js?v=4";
-import { abrirDetalhe as abrirPerfilNegocio, prepararConversa } from "./vitrine.js?v=152";
-import { anelNegocio, esquecerFlashesNegocio } from "./flash-negocio.js?v=30";
+import { abrirDetalhe as abrirPerfilNegocio, prepararConversa } from "./vitrine.js?v=153";
+import { anelNegocio, esquecerFlashesNegocio } from "./flash-negocio.js?v=31";
 import { semPausados } from "./planos-base.js?v=17";
-import { novaPublicacao, definirAoPublicarDiario, anelNoPerfil, novoFlash, novoFlashComVideo, voltarAoFlash, novoDestaque, abrirArquivo, editarDestaquePorId } from "./stories.js?v=222";
+import { novaPublicacao, definirAoPublicarDiario, anelNoPerfil, novoFlash, novoFlashComVideo, voltarAoFlash, novoDestaque, abrirArquivo, editarDestaquePorId } from "./stories.js?v=223";
 window.__hfFlashComVideo = (arq) => novoFlashComVideo(arq);
-import { abrirVerificacao, explicarSelo } from "./verificacao.js?v=208";
+import { abrirVerificacao, explicarSelo } from "./verificacao.js?v=209";
 import { completarGuardados, apagarComGuardado, motivoTexto } from "./guardar.js?v=1";
 import { partesDoTexto, rodapeHashtags } from "./texto-pub.js?v=3";
 import { lerModoDuo } from "./duo-modo.js?v=13";
@@ -249,7 +249,7 @@ async function personalizarPerfil() {
 }
 
 function abrirInsightsPerfil() {
-  import("./insights.js?v=214").then((m) => m.abrirInsights()).catch((e) => toast("Não foi possível abrir as estatísticas: " + erroAmigavel(e)));
+  import("./insights.js?v=215").then((m) => m.abrirInsights()).catch((e) => toast("Não foi possível abrir as estatísticas: " + erroAmigavel(e)));
 }
 
 // ======================================================
@@ -642,7 +642,7 @@ function abrirPreviaPub(post, { autor, abrir }) {
   document.body.appendChild(tela);
 }
 
-// Lista das publicações (folha em tela cheia): cada uma com quem publicou, a mídia, o texto e a barra de estrelas e ações.
+// Lista das publicações (folha em tela cheia): cada uma com quem publicou, a mídia, o texto e a barra de ações.
 let feedPerfil = null;
 function abrirFeedPerfil(lista, indice, opcoes) {
   const corpo = $("feedLista");
@@ -653,7 +653,7 @@ function abrirFeedPerfil(lista, indice, opcoes) {
   $("feedSub").textContent = opcoes.proprio ? "Suas publicações" : q0.nome ? q0.nome : "";
   const itens = lista.map((p, i) => itemFeed(p, i));
   corpo.append(...itens);
-  // A barra de estrelas e a vista só quando a publicação aparece (não lê tudo de uma vez).
+  // A barra de ações e a vista só quando a publicação aparece (não lê tudo de uma vez).
   feedPerfil.obs = new IntersectionObserver((ents) => ents.forEach((e) => {
     const it = e.target;
     if (e.isIntersecting) { it._ligar?.(); }
@@ -682,7 +682,7 @@ function itemFeed(post, i) {
   const url = urlSegura(post.mediaUrl);
   const casada = post.estilo === "casada" && url && post.mediaTipo !== "video";
   let barra = null;
-  const darCinco = async (alvo) => { if (!barra?.estrelas?.darNota) return; await contadorEstrelas(alvo, (nota) => barra.estrelas.darNota(nota)); };
+  const darCinco = async (alvo) => { if (barra?.curtir) await coracaoNaFoto(alvo, () => barra.curtir.curtir()); };
   if (post.titulo) art.appendChild(el("h3", "pfd-titulo", post.titulo));
   // As #hashtags saem do texto e ficam pequenas no rodapé da publicação (como no Diário).
   const { corpo, tags } = partesDoTexto(post.texto || "");
@@ -695,7 +695,7 @@ function itemFeed(post, i) {
   if (corpo && !casada && !repete) {
     const t = el("p", "pfd-texto" + (url ? "" : " so-texto"));
     comMencoes(t, corpo);
-    if (!url) { let ult = 0; t.addEventListener("click", (e) => { if (e.target.closest("a, button")) return; const ag = Date.now(); if (ag - ult < 320) { ult = 0; barra?.estrelas?.pular?.(); barra?.estrelas?.darNota?.(5); } else ult = ag; }); }
+    if (!url) { let ult = 0; t.addEventListener("click", (e) => { if (e.target.closest("a, button")) return; const ag = Date.now(); if (ag - ult < 320) { ult = 0; barra?.curtir?.pular(); barra?.curtir?.curtir(); } else ult = ag; }); }
     art.appendChild(t);
   }
   const extra = el("div", "pfd-extras");
@@ -760,7 +760,8 @@ function opcoesPublicacao(post, art, i) {
           if (post.guardado) { toast(`${motivoTexto(post)}: enquanto isso não dá para editar.`); return; }
           editarPublicacao(post, () => { const novo = itemFeed(post, i); art.replaceWith(novo); feedPerfil.obs?.observe(novo); renderizarGrade($("gradePosts"), meusPosts, { proprio: true, autor: dados, uid: eu.uid, barra: $("abasMeuPerfil") }); });
         } },
-        { rotulo: "Estatísticas", icone: "estrela", fn: () => import("./estatisticas-post.js?v=217").then((m) => m.abrirEstatisticas(post)) },
+        { rotulo: "Quem curtiu", icone: "curtir", fn: () => abrirQuemCurtiu(post) },
+        { rotulo: "Estatísticas", icone: "graf", fn: () => import("./estatisticas-post.js?v=218").then((m) => m.abrirEstatisticas(post)) },
         { rotulo: "Comentários", icone: "chat", fn: () => abrirPost(lista, i, opcoes) },
         { rotulo: "Copiar link", icone: "link", fn: async () => { try { await navigator.clipboard.writeText(linkPub(post.id)); toast("Link da publicação copiado"); } catch { toast("Não foi possível copiar."); } } },
         { rotulo: "Apagar", icone: "lixo", perigo: true, fn: async () => { if (await apagarPublicacao(post)) { art.remove(); lista.splice(lista.indexOf(post), 1); if (!lista.length) fecharFolha("folhaFeed"); } } }
@@ -854,7 +855,7 @@ function mostrarPost() {
     v.src = url; v.controls = true; v.playsInline = true;
     midia.appendChild(v);
   } else if (url) {
-    // Uma ou várias fotos (deslizar); toque duplo dá 5 estrelas.
+    // Uma ou várias fotos (deslizar); toque duplo curte.
     midia.appendChild(carrosselFotos(fotosDoPost(post), { alt: "Imagem da publicação", aoToqueDuplo: () => toqueDuploPost(midia) }));
   }
   pintarAvatar($("postAvatar"), autor?.fotoPerfil || post.fotoPerfil, autor?.nome || post.nome);
@@ -880,7 +881,7 @@ function mostrarPost() {
     ja.addEventListener("click", () => publicarAgoraPost(post, ja, () => { fecharFolha("folhaPost"); }));
     a.appendChild(ja); extra.appendChild(a);
   }
-  if (proprio) { const st = el("button", "btn sec mini"); st.type = "button"; st.append(icone("estrela", "i xs"), document.createTextNode("Estatísticas")); st.addEventListener("click", () => import("./estatisticas-post.js?v=217").then((m) => m.abrirEstatisticas(post))); extra.appendChild(st); }
+  if (proprio) { const st = el("button", "btn sec mini"); st.type = "button"; st.append(icone("estrela", "i xs"), document.createTextNode("Estatísticas")); st.addEventListener("click", () => import("./estatisticas-post.js?v=218").then((m) => m.abrirEstatisticas(post))); extra.appendChild(st); }
   extra.hidden = !extra.children.length;
   if (!proprio) marcarVista({ ...post, autorId: post.autorId || autor?.uid });
   $("postAnterior").disabled = indice <= 0;
@@ -888,18 +889,18 @@ function mostrarPost() {
   pintarSocialPost({ ...post, autorId: post.autorId || autor?.uid });
 }
 let barraPost = null;
-// Toque duplo na foto ou no texto: 5 estrelas na hora (como no Diário).
+// Toque duplo na foto ou no texto: curte na hora (como no Diário).
 async function toqueDuploPost(alvo, simples = false) {
-  if (!barraPost?.estrelas?.darNota) return;
-  if (simples) { barraPost.estrelas.pular?.(); await barraPost.estrelas.darNota(5); return; }
-  await contadorEstrelas(alvo, (nota) => barraPost.estrelas.darNota(nota));
+  if (!barraPost?.curtir) return;
+  if (simples) { barraPost.curtir.pular(); await barraPost.curtir.curtir(); return; }
+  await coracaoNaFoto(alvo, () => barraPost.curtir.curtir());
 }
-// Texto da publicação aberta: dois toques também dão as estrelas (links continuam com um toque).
+// Texto da publicação aberta: dois toques também curtem (links continuam com um toque).
 { let ult = 0; $("postTexto").addEventListener("click", (e) => { if (e.target.closest("a, button, .enquete") || !$("postMidia").hidden) return; const ag = Date.now(); if (ag - ult < 320) { ult = 0; toqueDuploPost($("postTexto"), true); } else ult = ag; }); }
 function pintarSocialPost(post) {
   const box = $("postSocial");
   box.replaceChildren();
-  if (post._agendada) return; // ainda não está no Diário: sem estrelas nem comentários
+  if (post._agendada) return; // ainda não está no Diário: sem curtidas nem comentários
   const lista = el("div");
   const barra = barraPost = barraInteracao(post, { aoComentar: () => lista.querySelector("textarea")?.focus() });
   box.append(barra, lista);

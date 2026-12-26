@@ -2178,13 +2178,13 @@ export function publicacoes(el) {
   const linhaF = h("div", "ad-acoes"); linhaF.style.marginBottom = "12px"; linhaF.append(fil, busca);
   // Recalcular o resumo das estrelas (diario_notas) a partir das notas: corrige publicações de antes do
   // resumo e qualquer diferença. Feito pelo servidor (moderacao → recalcularEstrelas), que grava o registro.
-  if (pode("moderar")) linhaF.append(btn("Recalcular estrelas", "mini", async (b) => {
-    if (!(await confirmarHF({ titulo: "Recalcular as estrelas?", texto: "Refaz o resumo das estrelas de todas as publicações e a contagem das enquetes dos comentários. Lê todas as notas e votos.", ok: "Recalcular", icone: "recarregar", cor: "normal" }))) return;
+  if (pode("moderar")) linhaF.append(btn("Recalcular curtidas", "mini", async (b) => {
+    if (!(await confirmarHF({ titulo: "Recalcular as curtidas?", texto: "Refaz a contagem das curtidas de todas as publicações e a contagem das enquetes dos comentários. Lê todas as curtidas e votos.", ok: "Recalcular", icone: "recarregar", cor: "normal" }))) return;
     b.textContent = "Recalculando…";
     try {
       const r = await fnMod("recalcularEstrelas", {});
-      toast(`Estrelas recalculadas: ${r.publicacoes} publicação(ões), ${r.notas} nota(s). Enquetes de comentários: ${r.enquetesComentarios ?? 0}.`);
-    } finally { b.textContent = "Recalcular estrelas"; }
+      toast(`Curtidas recalculadas: ${r.publicacoes} publicação(ões), ${r.notas} curtida(s). Enquetes de comentários: ${r.enquetesComentarios ?? 0}.`);
+    } finally { b.textContent = "Recalcular curtidas"; }
   }));
   // Etapa D: fotos antigas (data:image dentro dos documentos) → Storage, pela função migrarFotos (só os donos).
   if (pode("dono")) linhaF.append(btn("Passar fotos para o Storage", "mini", (b) => migrarFotosStorage(b)));

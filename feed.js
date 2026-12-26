@@ -1,7 +1,7 @@
 // =====================================================
 // Diário (feed.html)
 // - Aba Diário: flashes (24 h) e publicações (Principais ou Amigos), com
-//   estrelas, comentários, enviar, compartilhar e salvar.
+//   curtir, comentários, enviar, compartilhar e salvar.
 // - Aba Explorar (explorar.js): busca completa, em alta, enquetes abertas,
 //   sugestões, negócios e destaques.
 // Links: feed.html?aba=explorar · ?publicar=1 (?aba=registros, antigo, abre o Diário)
@@ -14,17 +14,17 @@ import {
   $, el, icone, ms, paraData, pintarAvatar, urlSegura, nomeCidade, tempoRelativo, toast, erroAmigavel,
   fb, eu, dados, meusSeguindo, escondido, ganchos, obterPerfil, nomeCurto, iniciarRede, carregarMeusSeguindo, linhaPessoa, pessoasEmPilha, blocoCasado,
   barraInteracao, abrirCompositor, abrirCompositorCom, ligarStorage, avisarPublicacaoGuardada, abrirOpcoes, compartilharPerfil, botaoSeguir, montarBarraRede, marcarBarra, pintarBarraRede, ouvirAvisos, lerOrdenado,
-  editarPublicacao, bloquear, comMencoes, fotosDoPost, carrosselFotos, contadorEstrelas, estaSalvo, alternarSalvo, escolherColecao, lerResumosEstrelas, contarComentarios,
+  editarPublicacao, bloquear, comMencoes, fotosDoPost, carrosselFotos, coracaoNaFoto, abrirQuemCurtiu, estaSalvo, alternarSalvo, escolherColecao, lerResumosEstrelas, contarComentarios,
   silenciado, alternarSilenciar, marcarVista, definirOrigem, jaVisto, confirmarHF, blocoEnquete, blocoCaixa, editarPublicoDoPost, apagarFlashesDaPublicacao, protegerSe, minhasRecentes
-} from "./rede.js?v=251";
+} from "./rede.js?v=252";
 import { limparTexto } from "./anti-trava.js?v=1";
 import { afinidade, sincronizarGosto, registrarGosto, PESO } from "./gosto.js?v=2";
 import { comoChegar } from "./como-chegar.js?v=8";
 import { pegarDaUrl, receberNaPagina } from "./recebido.js?v=3";
-import { montarStories, atualizarBarraFlash, abrirFlashPorId, abrirDestaquePorId, abrirFlashesDoNegocio, repostarFlash, voltarAoFlash, novoFlash, novoFlashComVideo, novoFlashComArquivos, novaPublicacao, definirAoPublicarDiario } from "./stories.js?v=222";
+import { montarStories, atualizarBarraFlash, abrirFlashPorId, abrirDestaquePorId, abrirFlashesDoNegocio, repostarFlash, voltarAoFlash, novoFlash, novoFlashComVideo, novoFlashComArquivos, novaPublicacao, definirAoPublicarDiario } from "./stories.js?v=223";
 import { abrirDenuncia } from "./denuncias.js?v=26";
 import { pessoasRecentes } from "./pessoas.js?v=11";
-import { recarregarExplorar, abrirExplorar, definirCartao, abrirPublicacao, abrirTopico, montarSugestoes } from "./explorar.js?v=247";
+import { recarregarExplorar, abrirExplorar, definirCartao, abrirPublicacao, abrirTopico, montarSugestoes } from "./explorar.js?v=248";
 import { docsComValidade, docsPorIds, buscarDeNovo } from "./leituras.js?v=9";
 import { lerLocal } from "./local-escolhido.js?v=3";
 import { distanciaKm, minhaPosicao } from "./perto.js?v=3";
@@ -34,7 +34,7 @@ import { lerRanking, juntarRanking, fatorTaxa } from "./ranking-diario.js?v=1";
 import { comDescoberta, sorteioFixo, janela } from "./relevancia.js?v=5";
 import { maisNovo, marcoOu, haNovidade, pilulaNovidades, conferirDeTempos } from "./novidades.js?v=1";
 import { partesDoTexto, rodapeHashtags } from "./texto-pub.js?v=3";
-import { layoutDe, blocoFotos, abrirVisorFotos, tomDestaque } from "./pub-modelos.js?v=1";
+import { layoutDe, blocoFotos, abrirVisorFotos, tomDestaque } from "./pub-modelos.js?v=2";
 
 const POR_VEZ = 10;
 // Publicação de conta desativada (conta.js): escondida até ocultoAte.
@@ -85,7 +85,7 @@ async function buscarLocal(l) {
     .filter((p) => p.local && (p.local.nome === l.nome || distanciaKm(l, p.local) <= 3));
 }
 // Filtro do Diário: Principais (o que tem a ver com você + quem você segue, pelo engajamento) ou Amigos.
-const FILTROS = { principais: "Principais", seguindo: "Seguindo", amigos: "Amigos" };
+const FILTROS = { principais: "Para você", seguindo: "Seguindo", amigos: "Amigos" };
 let aba = "diario", filtro = "principais";
 let marcoFeed = null, pilula = null; // a mais nova da tela e a pílula "Novas publicações" (atualizarDiario)
 let posts = [], todosPosts = [], mostrados = 0, sugNaLista = false; // sugNaLista: o bloco de sugestões já entrou nesta lista
@@ -106,7 +106,7 @@ const tipoDe = (p) => p.tipo || (p.enquete?.pergunta ? "enquete" : p.caixa?.perg
 const doTipo = (p) => tipoFeed === "tudo" || ["texto", "enquete", "caixa"].includes(tipoDe(p));
 const daAba = (p) => p._emDia ? tipoFeed === "tudo" && !tagAtual && !localAtual : !!(tagAtual || localAtual) || doTipo(p);
 // Reels: os vídeos já lidos + os mais novos do servidor, com as mesmas regras do Diário (silenciados, público...).
-const verReels = (comecarEm = null) => import("./reels.js?v=169").then((m) => m.abrirReels({ lista: todosPosts, oculto: postOculto, comecarEm, aoNovo: () => compor("video") }));
+const verReels = (comecarEm = null) => import("./reels.js?v=170").then((m) => m.abrirReels({ lista: todosPosts, oculto: postOculto, comecarEm, aoNovo: () => compor("video") }));
 // Veio do "Compartilhar" de outro app (compartilhar.html): lido uma vez e tirado do endereço.
 const recebidoId = pegarDaUrl();
 definirAoPublicarDiario((post) => ganchos.aoPublicar?.(post));
@@ -302,7 +302,7 @@ async function buscarAmigos() {
 }
 // Principais (como Instagram e TikTok): junta as publicações recentes de todo mundo com as de quem você
 // segue e dá uma nota a cada uma:
-//   engajamento (estrelas, média, comentários) × gosto (autores e hashtags com que você interage) ×
+//   engajamento (curtidas, comentários) × gosto (autores e hashtags com que você interage) ×
 //   quem você segue (empurrão) × já vista (desce) ÷ idade (as novas sobem).
 // Depois espalha os autores (nunca dois seguidos do mesmo) e mistura um pouco para o Diário não ficar parado.
 // Justo para todos (relevancia.js): a mistura é fixa por pessoa e muda a cada 3 h (recarregar não embaralha); 1 a cada
@@ -341,7 +341,7 @@ async function buscarRepublicados() {
 // Ranking do servidor (ranking-diario.js): o que sobrou das listas, para o "Ver mais" antes das mais antigas.
 let restoRanking = [];
 const RECENTES_COM_RANKING = 20;
-// Publicações do ranking, com os números do servidor (_srv): estrelas, comentários e quem viu.
+// Publicações do ranking, com os números do servidor (_srv): curtidas, comentários e quem viu.
 async function postsDoRanking(itens) {
   if (!itens.length) return [];
   const docs = await docsPorIds(fb, "diario", itens.map((x) => x.id), DIARIO_VALIDADE);
@@ -398,7 +398,7 @@ async function ordenarPrincipais(bruto, { marcador = true } = {}) {
   bruto.forEach((p) => { const x = unicos.get(p.id); if (!x) unicos.set(p.id, p); else { if (p._repost && !x._repost) x._repost = p._repost; if (p._srv && !x._srv) x._srv = p._srv; } });
   const lista = [...unicos.values()].filter((p) => !escondido(p.autorId) && !postOculto(p));
   const regiao = regiaoLeitor();
-  // Estrelas: as do ranking já vêm do servidor; só as outras são lidas.
+  // Curtidas: as do ranking já vêm do servidor; só as outras são lidas.
   const lidos = await lerResumosEstrelas(lista.filter((p) => !p._srv).map((p) => p.id));
   const resumos = new Map(lidos);
   lista.forEach((p) => { if (p._srv) resumos.set(p.id, { total: p._srv.total, soma: p._srv.soma }); });
@@ -406,7 +406,7 @@ async function ordenarPrincipais(bruto, { marcador = true } = {}) {
   const sigo = (p) => meusSeguindo.has(p.autorId) || !!p._repost;
   const minha = (p) => p.autorId === eu.uid;
   const gosto = new Map(lista.map((p) => [p.id, afinidade(p)]));
-  const eng = (p) => { const r = resumos.get(p.id) || { total: 0, soma: 0 }; return r.total + Math.max(0, r.soma - 3 * r.total) * 0.4; };
+  const eng = (p) => { const r = resumos.get(p.id) || { total: 0 }; return 1.8 * r.total; };
   const pre = (p) => (1 + eng(p)) * (1 + gosto.get(p.id)) * (sigo(p) ? 1.8 : 1);
   // Comentários: conta só para as 20 mais promissoras (contagem guardada no aparelho por alguns minutos).
   // (As do ranking do servidor já trazem os comentários.)
@@ -414,7 +414,7 @@ async function ordenarPrincipais(bruto, { marcador = true } = {}) {
   const com = new Map(await Promise.all(ordem1.map(async (p) => [p.id, await contarComentarios(p.id).catch(() => 0)])));
   lista.forEach((p) => { if (p._srv) com.set(p.id, p._srv.comentarios); });
   // Nota de cada publicação (03/11/2026: as novas não ficam mais embaixo das antigas).
-  // - Engajamento conta com retorno decrescente (log): 30 estrelas não valem 30× uma publicação nova sem nenhuma.
+  // - Engajamento conta com retorno decrescente (log): 30 curtidas não valem 30× uma publicação nova sem nenhuma.
   //   Antes contava cheio e a idade pesava pouco (expoente 1,1 para quem você segue): uma publicação de 2 dias muito
   //   curtida ficava acima das que acabaram de sair.
   // - Frescor: até 24 h, o que você ainda não viu ganha até ×3,5 (some aos poucos, mais forte nas primeiras horas).
@@ -432,7 +432,7 @@ async function ordenarPrincipais(bruto, { marcador = true } = {}) {
     const frescor = !visto && horas < 24 ? 1 + 2.5 * Math.pow(1 - horas / 24, 2) : 1;
     return base * (visto ? 0.3 : 1) * frescor * (0.9 + 0.2 * sorteioFixo(eu.uid + ":" + janela() + ":" + p.id)) / Math.pow(horas + 2, sigo(p) ? 1.2 : 1.3);
   };
-  // Descoberta: de quem você não segue, com pouco alcance ainda (até 3 notas e até 1 comentário) e que você não viu.
+  // Descoberta: de quem você não segue, com pouco alcance ainda (até 3 curtidas e até 1 comentário) e que você não viu.
   const descoberta = (p) => !sigo(p) && !minha(p) && !jaVisto(p.id) && (resumos.get(p.id)?.total || 0) <= 3 && (com.get(p.id) || 0) <= 1;
   // Anti-spam: cada publicação a mais da MESMA pessoa vale menos (1ª ×1, 2ª ×0,55, 3ª ×0,3) e só as POR_AUTOR melhores
   // de cada pessoa entram (por leitura; "Ver mais" traz as outras). Quem posta 30 seguidas não ocupa o Diário inteiro.
@@ -500,7 +500,7 @@ async function buscarTodos(continuar = false) {
   return s.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) }));
 }
 // Puxar para atualizar esperto (como o Instagram): primeiro pergunta ao servidor se saiu alguma publicação depois da mais
-// nova da tela (1 leitura); sem novidade, a lista fica (as estrelas e a ordem só são refeitas se ela tiver mais de 10 min).
+// nova da tela (1 leitura); sem novidade, a lista fica (as curtidas e a ordem só são refeitas se ela tiver mais de 10 min).
 async function atualizarDiario() {
   const velho = !feedCarregado || feedCarregado.chave !== chaveFeed() || Date.now() - feedCarregado.em > 10 * 60000 || !todosPosts.length;
   if (velho || (await haNovidade(fb, fb.db, "diario", [], "criadoEm", marcoFeed))) await carregarFeed({ forcar: true });
@@ -778,7 +778,8 @@ function cartaoPost(post) {
       : { rotulo: "Salvar publicação", icone: "salvo", fn: () => alternarSalvo(post) },
     { rotulo: "Salvar em uma coleção", icone: "fotos", fn: () => escolherColecao(post) },
     { rotulo: "Compartilhar perfil", icone: "compartilhar", fn: () => compartilharPerfil(post.autorId, post.nome) },
-    post.autorId === eu.uid && { rotulo: "Estatísticas", icone: "estrela", fn: () => import("./estatisticas-post.js?v=217").then((m) => m.abrirEstatisticas(post)) },
+    post.autorId === eu.uid && { rotulo: "Quem curtiu", icone: "curtir", fn: () => abrirQuemCurtiu(post) },
+    post.autorId === eu.uid && { rotulo: "Estatísticas", icone: "graf", fn: () => import("./estatisticas-post.js?v=218").then((m) => m.abrirEstatisticas(post)) },
     post.autorId === eu.uid && { rotulo: "Editar publicação", icone: "lapis", fn: () => editarPublicacao(post, () => c.replaceWith(cartaoPost(post))) },
     post.autorId === eu.uid && { rotulo: "Público da publicação", sub: temPublico(post) ? resumoPublico(post.publico) : "", icone: "pessoa-mais", fn: () => editarPublicoDoPost(post, () => c.replaceWith(cartaoPost(post))) },
     post.autorId !== eu.uid && { rotulo: silenciado(post.autorId) ? `Mostrar ${nome.textContent} de novo` : `Silenciar ${nome.textContent}`, icone: "restringir",
@@ -837,7 +838,7 @@ function cartaoPost(post) {
   if (casada) { /* já desenhado acima */ }
   else if (fotos.length && post.mediaTipo !== "video") {
     // A foto aparece no recorte escolhido ao publicar (4:5, 1:1 ou 16:9), sem cortar de novo. Fotos antigas
-    // fora dessas medidas ficam entre 4:5 e 1,91:1. Toque duplo: contagem de estrelas. Modelos: grade, mosaico,
+    // fora dessas medidas ficam entre 4:5 e 1,91:1. Toque duplo: curtir. Modelos: grade, mosaico,
     // baralho, pizza e polaroid (pub-modelos.js); tocar numa foto deles abre em tela cheia.
     const alt = post.titulo || (post.texto ? post.texto.slice(0, 80) : "Publicação");
     const modelo = blocoFotos(fotos, { layout, alt, titulo: post.titulo, aoToqueDuplo: () => toqueDuplo(c._midia, barra), abrirFoto: (i) => abrirVisorFotos(fotos, i, carrosselFotos) });
@@ -850,7 +851,7 @@ function cartaoPost(post) {
       img.addEventListener("load", () => { const p = img.naturalWidth / Math.max(1, img.naturalHeight); m.style.setProperty("--prop", String(Math.min(1.91, Math.max(0.8, p)))); m.classList.toggle("alta", p < 0.8); }, { once: true });
       m.appendChild(car);
     }
-    m.title = "Toque duas vezes para dar estrelas";
+    m.title = "Toque duas vezes para curtir";
     c.appendChild(m);
   } else if (url) {
     const m = el("div", "post-midia-f" + (layout && layout !== "normal" ? " vd-" + layout : ""));
@@ -878,11 +879,11 @@ function cartaoPost(post) {
     const t = descricaoPost(corpo, "post-texto" + (soTexto ? " so-texto" : "") + (estilo && estilo !== "simples" ? " " + estilo : "") + (estilo === "simples" ? " simples" : ""), estilo === "citacao" ? 7 : estilo === "destaque" ? 8 : 4);
     if (estilo === "destaque") { const [a, b] = tomDestaque(post.id); t.style.setProperty("--d1", a); t.style.setProperty("--d2", b); t.classList.toggle("menor", corpo.length > 140); }
     c.appendChild(t);
-    // Sem foto/vídeo (texto, enquete ou caixa), o texto também aceita o toque duplo (as estrelas da barra acendem).
+    // Sem foto/vídeo (texto, enquete ou caixa), o texto também aceita o toque duplo (o coração da barra acende).
     if (!url) c._texto = t;
   }
   if (tags.length) c.appendChild(etiquetasTags(tags));
-  // Publicação só de texto: toque duplo no texto dá as 5 estrelas (como na foto).
+  // Publicação só de texto: toque duplo no texto curte (como na foto).
   if (c._texto) toqueDuploEm(c._texto, () => toqueDuplo(c._texto, barra, true));
   if (c._casada) toqueDuploEm(c._casada, () => toqueDuplo(c._casada, barra));
   c.appendChild(barra);
@@ -929,12 +930,11 @@ function toqueDuploEm(alvo, fn) {
     ultimo = agora;
   });
 }
-// Toque duplo: 5 estrelas na hora (vale também na própria publicação). Para dar menos, use as estrelas da barra.
-// Na publicação só de texto (simples) as estrelas não voam por cima: só as da barra acendem.
+// Toque duplo: curte na hora (nunca tira). Na publicação só de texto (simples) só o coração da barra pula.
 async function toqueDuplo(m, barra, simples = false) {
-  if (!barra.estrelas?.darNota) return;
-  if (simples) { barra.estrelas.pular?.(); await barra.estrelas.darNota(5); return; }
-  await contadorEstrelas(m, (nota) => barra.estrelas.darNota(nota));
+  if (!barra.curtir) return;
+  if (simples) { barra.curtir.pular(); await barra.curtir.curtir(); return; }
+  await coracaoNaFoto(m, () => barra.curtir.curtir());
 }
 
 // ---------- lateral (computador) ----------

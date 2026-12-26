@@ -113,7 +113,7 @@ await cardB.scrollIntoViewIfNeeded(); await pb.waitForTimeout(7500); // vistas v
 ok((await cardB.locator(".post-com").textContent()).includes("Bruno"), "post mostra \"com Bruno\"");
 ok(await cardB.locator(".post-tags a.tag-chip").count() === 2, "hashtags viram etiquetas (link) no fim");
 ok((await db.doc(`diario/${p1.id}/vistas/${U.bruno}`).get()).exists, "alcance: a vista do Bruno foi contada");
-await cardB.locator(".estrela").nth(3).tap(); await pb.waitForTimeout(1500);
+await cardB.locator(".acao.curtir").tap(); await pb.waitForTimeout(1500);
 await cardB.locator(".interacoes .acao.salvar").tap(); await pb.waitForTimeout(1200);
 ok(await pb.locator(".story-circ.novo").count() === 1, "flash da Ana aparece com o anel colorido (2 pedaços)");
 await pb.locator("#storiesFeed").screenshot({ path: "saida/flash-barra.png" });
@@ -183,7 +183,7 @@ await pa.locator("#postExtras button", { hasText: "Estatísticas" }).tap();
 await pa.waitForSelector("#folhaEstat.aberta .estat-card", { timeout: 10000 }); await pa.waitForTimeout(1500);
 const cards = await pa.locator(".estat-card").allTextContents();
 ok(cards[0].includes("1") && cards[1].includes("1") && cards[3].includes("1"), "estatísticas: alcance 1, estrelas 1, salvos 1 → " + cards.map((c) => c.replace(/\s+/g, " ").slice(0, 22)).join(" | "));
-ok((await pa.locator("#folhaEstat").textContent()).includes("Principais"), "estatísticas: de onde vieram (Principais)");
+ok((await pa.locator("#folhaEstat").textContent()).includes("Para você"), "estatísticas: de onde vieram (Para você)");
 ok(await pa.locator("#folhaEstat .estat-cab").count() === 1 && await pa.locator("#folhaEstat .estat-graf svg").count() >= 1, "estatísticas: cabeçalho e gráfico no tempo");
 await pa.screenshot({ path: "saida/estatisticas.png" });
 // notificação da marcação para o Bruno

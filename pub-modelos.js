@@ -36,7 +36,7 @@ export const modelosDe = (p) => { const g = grupoModelo(p); if (!g) return []; r
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
 const img = (src, alt, i) => { const m = document.createElement("img"); m.src = src; m.alt = alt; m.loading = i ? "lazy" : "eager"; m.decoding = "async"; m.draggable = false; return m; };
 
-// Um toque espera um instante para ver se vem o segundo (toque duplo = estrelas).
+// Um toque espera um instante para ver se vem o segundo (toque duplo = curtir).
 function toques(alvo, { aoToque, aoToqueDuplo }) {
   let ultimo = 0, timer = null;
   alvo.addEventListener("click", (e) => {

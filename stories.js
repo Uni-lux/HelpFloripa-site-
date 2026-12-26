@@ -16,7 +16,7 @@ import {
   fotosDoPost, urlSegura, lerResumosEstrelas, escolherLocal as escolherLugar, CORES_FIG, temaFig, comMencoes, uidsMencionados,
   responderNoChat, cartaoRespostaCaixa, comPerfilDeQuemRespondeu, fecharFolha, ajudaPublico, votosDaEnquete
 , proteger, ehProtegido, ligarStorage, publicacaoGuardada, abrirCompositor, abrirCompositorCom
-} from "./rede.js?v=251";
+} from "./rede.js?v=252";
 import { FILTROS, semFiltro, aplicarFiltro, imagemFiltrada, FiltroGL } from "./filtros-foto.js?v=3";
 import { lerPlano, nivelPlano } from "./planos-base.js?v=17";
 import { combinaPublico, leitorDe, temPublico, resumoPublico, publicoParaGravar } from "./publico-alvo.js?v=1";
@@ -24,7 +24,7 @@ import { escolherPublico } from "./publico-tela.js?v=7";
 import { lerLocal } from "./local-escolhido.js?v=3";
 import { comRitmo } from "./ritmo.js?v=8";
 import { lerFlashesVisiveis, privacidadeDoFlash } from "./flash-privado.js?v=1";
-import { flashesDoNegocio, avisarFlashNegocio } from "./flash-negocio.js?v=30";
+import { flashesDoNegocio, avisarFlashNegocio } from "./flash-negocio.js?v=31";
 import { minhaPosicao } from "./perto.js?v=3";
 import { lerFlashTexto, pegarGuardado } from "./flash-direto.js?v=1";
 import { criarPronto, criarNativo } from "./criar-nativo.js?v=1";
@@ -41,10 +41,10 @@ const TEMPO_FOTO = 5000;
 // (no máximo 15 s). Vídeo: o tempo dele (até 1 min).
 const tempoDoFlash = (s) => Math.min(15000, TEMPO_FOTO + (s.enquete || s.caixa || s.contagem || s.postDe || s.link ? 5000 : 0) + (String(s.texto || "").length > 80 ? 3000 : 0));
 const REACOES = ["🔥", "😍", "😂", "😮", "👏", "💯"];
-// Estrela (curtir o flash, como o coração do Instagram): stories/{id}/reacoes/{uid} {curtiu, emoji, em}. O autor vê
-// quem deu a estrela e quem reagiu na lista de visualizações. Guardada também no aparelho (não lê de novo a cada flash).
+// Curtir o flash (coração): stories/{id}/reacoes/{uid} {curtiu, emoji, em}. O autor vê
+// quem curtiu e quem reagiu na lista de visualizações. Guardada também no aparelho (não lê de novo a cada flash).
 // Guardados no aparelho POR CONTA (antes era um só para o aparelho: entrar com outra conta mostrava os flashes
-// como já vistos e as estrelas como já dadas).
+// como já vistos e as curtidas como já dadas).
 function conjuntoDaConta(base, max) {
   let dono, set = new Set();
   const atual = () => {
@@ -381,7 +381,7 @@ async function completarLista(x) {
   else porAutor.set(x.autorId, nova);
 }
 // Flash no perfil de um negócio, no visor COMPLETO (o mesmo do Diário: enquete/teste, perguntas, contagem, link, lugar,
-// # e @, estrela, responder e reações). n = { id, nome, foto, tipo }. Antes o perfil do negócio tinha um visor à parte
+// # e @, curtir, responder e reações). n = { id, nome, foto, tipo }. Antes o perfil do negócio tinha um visor à parte
 // (flash-negocio.js) que só mostrava a foto: as figurinhas não apareciam.
 export async function abrirFlashesDoNegocio(n, { comecarEm = null, aoFechar = null, lista = null, aoVitrine = null } = {}) {
   if (!n?.id) return;
@@ -518,18 +518,15 @@ async function resultadoParaCartao(post) {
 const FONTE = "system-ui, -apple-system, Segoe UI, Roboto, sans-serif";
 const AZUL = "#00adee", AZUL_ESC = "#0089bd", TINTA = "#0f1b22", CINZA = "#51636d", CINZA2 = "#6b7c86";
 const quando = (t) => { const d = new Date(ms(t) || Date.now()); return d.toLocaleDateString("pt-BR", { day: "numeric", month: "short" }).replace(".", "").replace(" de ", " de "); };
-// Ícones desenhados (os mesmos do site): barras da enquete, balão da caixa de perguntas, estrela.
+// Ícones desenhados (os mesmos do site): barras da enquete, balão da caixa de perguntas, coração.
 function iconeEnquete(ctx, x, y) { [26, 20, 14].forEach((w, i) => { ctx.beginPath(); ctx.roundRect(x, y + 6 + i * 9, w, 5, 3); ctx.fill(); }); }
 function iconeBalao(ctx, x, y) {
   ctx.beginPath(); ctx.roundRect(x, y + 4, 28, 21, 7); ctx.fill();
   ctx.beginPath(); ctx.moveTo(x + 7, y + 23); ctx.lineTo(x + 5, y + 31); ctx.lineTo(x + 14, y + 24); ctx.fill();
   ctx.save(); ctx.fillStyle = "#fff"; ctx.font = `900 17px ${FONTE}`; ctx.textAlign = "center"; ctx.fillText("?", x + 14, y + 21); ctx.restore();
 }
-function estrela(ctx, cx, cy, r, cor) {
-  ctx.fillStyle = cor; ctx.beginPath();
-  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; ctx[i ? "lineTo" : "moveTo"](cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); }
-  ctx.closePath(); ctx.fill();
-}
+const CORACAO = "M12 20.500S3.500 15.700 3.500 9.500A4.800 4.800 0 0 1 12 6.400a4.800 4.800 0 0 1 8.500 3.100c0 6.200-8.500 11-8.500 11z"; // o mesmo desenho do i-curtir (24 × 24)
+function coracao(ctx, x, y, t, cor) { ctx.save(); ctx.translate(x, y); ctx.scale(t / 24, t / 24); ctx.fillStyle = cor; ctx.fill(new Path2D(CORACAO)); ctx.restore(); }
 // Caixa azul-clara com o selo (ENQUETE / CAIXA DE PERGUNTAS), o prazo à direita e a pergunta: cabeçalho comum dos blocos.
 function caixaBloco(ctx, x, y, w, h, selo, desenhaIcone, prazo, acabou) {
   ctx.fillStyle = "#eef8fd"; ctx.strokeStyle = "#cdeaf8"; ctx.lineWidth = 3;
@@ -551,7 +548,7 @@ async function imagemDaPublicacao(post) {
   const cx = !e && post.caixa?.pergunta ? post.caixa : null;
   const fotos = fotosDoPost(post).filter(Boolean), foto = fotos[0];
   const tempo = (p, ms = 3000) => Promise.race([p, new Promise((ok) => setTimeout(() => ok(null), ms))]);
-  // Tudo ao mesmo tempo: foto, rosto de quem publicou, resultado da enquete e as estrelas.
+  // Tudo ao mesmo tempo: foto, rosto de quem publicou, resultado da enquete e as curtidas.
   // Pessoas marcadas: até 3 fotinhas empilhadas e "com Ana e mais 2 pessoas" (como no Diário).
   const marcados = [...new Set((post.marcados || []).filter(Boolean))].slice(0, 10);
   const [im, av, res, notas, marc] = await Promise.all([
@@ -727,13 +724,11 @@ async function imagemDaPublicacao(post) {
     ctx.fillText(rodape, ex + 28, yy + 34);
     y += blocoH + 8;
   }
-  // Estrelas da publicação (só quando já tem notas)
+  // Curtidas da publicação (só quando já tem)
   if (temNotas) {
-    const media = notas.soma / notas.total;
-    for (let i = 0; i < 5; i++) estrela(ctx, X + pad + 18 + i * 42, y + 26, 17, i < Math.round(media) ? "#f5b301" : "#d6e3ea");
+    coracao(ctx, X + pad, y + 4, 44, "#ff3b5c");
     ctx.fillStyle = TINTA; ctx.font = `800 30px ${FONTE}`;
-    const txt = `${media.toFixed(1).replace(".", ",")} · ${notas.total} ${notas.total === 1 ? "nota" : "notas"}`;
-    ctx.fillText(txt, X + pad + 230, y + 37);
+    ctx.fillText(`${notas.total} ${notas.total === 1 ? "curtida" : "curtidas"}`, X + pad + 56, y + 37);
   }
   ctx.restore();
   return c.toDataURL("image/jpeg", 0.9);
@@ -4304,7 +4299,7 @@ function abrirVisor(uidInicial, { so = false, aoFechar = null, comecarEm = null,
     x.addEventListener("keydown", (e) => { if (e.key === "Enter") x.click(); });
   });
   // Enviar o flash para alguém (vai como cartão no Mensagens)
-  // Fica embaixo (como no Instagram), não no topo: ao lado da resposta e da estrela, ou no rodapé do seu flash.
+  // Fica embaixo (como no Instagram), não no topo: ao lado da resposta e do coração, ou no rodapé do seu flash.
   const bEnv = el("button", "story-btn story-env-flash"); bEnv.type = "button"; bEnv.setAttribute("aria-label", "Enviar este flash"); bEnv.title = "Enviar"; bEnv.appendChild(icone("enviar", "i s"));
   ["pointerdown", "pointerup"].forEach((ev) => bEnv.addEventListener(ev, (e) => e.stopPropagation()));
   topo.append(quem, bSom, bMais, bX);
@@ -4383,11 +4378,11 @@ function abrirVisor(uidInicial, { so = false, aoFechar = null, comecarEm = null,
   const form = el("form", "story-responder");
   const campo = el("input"); campo.type = "text"; campo.maxLength = 300; campo.setAttribute("aria-label", "Responder");
   const bEnviar = el("button", "story-env"); bEnviar.type = "submit"; bEnviar.setAttribute("aria-label", "Enviar"); bEnviar.appendChild(icone("enviar", "i s"));
-  // Estrela: curtir o flash (antes era um raio que mandava uma reação pelo Mensagens).
-  const bEstrela = el("button", "story-raio story-estrela"); bEstrela.type = "button"; bEstrela.setAttribute("aria-label", "Dar uma estrela");
-  // Estrela própria (o ícone do site é sempre cheio): só o contorno quando apagada, cheia e dourada quando dada.
-  bEstrela.innerHTML = '<svg class="i est-curtir" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.8l2.5 5.2 5.7.8-4.1 4 1 5.6L12 16.7l-5.1 2.7 1-5.6-4.1-4 5.7-.8z"/></svg>';
-  form.append(campo, bEnviar, bEstrela);
+  // Curtir o flash.
+  const bCurtir = el("button", "story-raio story-estrela"); bCurtir.type = "button"; bCurtir.setAttribute("aria-label", "Curtir");
+  // Só o contorno; cheio e vermelho quando curtido.
+  bCurtir.innerHTML = '<svg class="i est-curtir" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.500S3.500 15.700 3.500 9.500A4.800 4.800 0 0 1 12 6.400a4.800 4.800 0 0 1 8.500 3.100c0 6.200-8.500 11-8.500 11z"/></svg>';
+  form.append(campo, bEnviar, bCurtir);
   const bandeja = el("div", "story-bandeja"); bandeja.setAttribute("aria-label", "Reações rápidas");
   REACOES.forEach((r) => { const b = el("button", null, r); b.type = "button"; b.setAttribute("aria-label", "Reagir com " + r); b.addEventListener("pointerdown", (e) => e.preventDefault()); b.addEventListener("click", () => reagir(r, b)); bandeja.appendChild(b); });
 
@@ -4405,32 +4400,32 @@ function abrirVisor(uidInicial, { so = false, aoFechar = null, comecarEm = null,
     if (s) gravarReacao(s, { emoji: r }).catch(() => {});
     if (await enviarResposta("reacao", { emoji: r }, `Reagiu ao seu flash: ${r}`)) toast("Reação enviada");
   }
-  const pintarEstrela = () => {
+  const pintarCurtir = () => {
     const s = atual(), on = !!s && curtidos.has(s.id);
-    bEstrela.classList.toggle("on", on); bEstrela.setAttribute("aria-pressed", String(on));
-    bEstrela.setAttribute("aria-label", on ? "Tirar a estrela" : "Dar uma estrela");
+    bCurtir.classList.toggle("on", on); bCurtir.setAttribute("aria-pressed", String(on));
+    bCurtir.setAttribute("aria-label", on ? "Descurtir" : "Curtir");
   };
-  function estrelaVoa() {
-    const e = el("span", "story-estrela-voa"); e.appendChild(icone("estrela", "i"));
+  function coracaoVoa() {
+    const e = el("span", "story-estrela-voa"); e.appendChild(icone("curtir-c", "i"));
     caixa.appendChild(e); setTimeout(() => e.remove(), 900);
   }
-  // Sem as regras novas a estrela vai pelo Mensagens: uma vez por flash (tirar e dar de novo não manda outra).
-  const estrelaAvisada = new Set();
+  // Sem as regras novas a curtida vai pelo Mensagens: uma vez por flash (tirar e dar de novo não manda outra).
+  const curtidaAvisada = new Set();
   async function curtir() {
     const s = atual(); if (!s || s.autorId === eu.uid) return;
     const vai = !curtidos.has(s.id);
     if (vai) curtidos.add(s.id); else curtidos.delete(s.id);
-    guardarCurtidos(); pintarEstrela();
-    if (vai) { estrelaVoa(); navigator.vibrate?.(10); }
+    guardarCurtidos(); pintarCurtir();
+    if (vai) { coracaoVoa(); navigator.vibrate?.(10); }
     try { await gravarReacao(s, { curtiu: vai }); }
     catch (e) {
-      // Regras antigas (sem reacoes): a estrela vai como reação pelo Mensagens, para o autor saber.
+      // Regras antigas (sem reacoes): a curtida vai como reação pelo Mensagens, para o autor saber.
       if (e?.code === "permission-denied") {
-        if (vai && !estrelaAvisada.has(s.id)) { estrelaAvisada.add(s.id); enviarResposta("reacao", { emoji: "⭐" }, "Deu uma estrela no seu flash ⭐"); }
+        if (vai && !curtidaAvisada.has(s.id)) { curtidaAvisada.add(s.id); enviarResposta("reacao", { emoji: "⭐" }, "Curtiu o seu flash"); }
         return;
       }
       if (vai) curtidos.delete(s.id); else curtidos.add(s.id);
-      guardarCurtidos(); pintarEstrela(); toast("Não foi possível: " + erroAmigavel(e));
+      guardarCurtidos(); pintarCurtir(); toast("Não foi possível: " + erroAmigavel(e));
     }
   }
   function voarEmoji(r, origem) {
@@ -4445,7 +4440,7 @@ function abrirVisor(uidInicial, { so = false, aoFechar = null, comecarEm = null,
       setTimeout(() => e.remove(), 1700 + k * 70);
     }
   }
-  bEstrela.addEventListener("click", (e) => { e.stopPropagation(); curtir(); });
+  bCurtir.addEventListener("click", (e) => { e.stopPropagation(); curtir(); });
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const t = campo.value.trim(); if (!t) return;
@@ -4615,9 +4610,9 @@ function abrirVisor(uidInicial, { so = false, aoFechar = null, comecarEm = null,
     comMencoes(legenda, s.texto || "", irParaPerfil); legenda.hidden = !s.texto;
     legenda.querySelectorAll("a").forEach((a) => { ["pointerdown", "pointerup"].forEach((ev) => a.addEventListener(ev, (e) => e.stopPropagation())); a.addEventListener("click", () => pausar(true)); });
     rodape.replaceChildren();
-    form.appendChild(bEstrela); pintarEstrela();
-    // Sem o campo de responder (respostas desligadas), a estrela fica sozinha no rodapé.
-    const estrelaSozinha = () => { const w = el("div", "story-so-estrela"); w.append(bEstrela, bEnv); rodape.appendChild(w); };
+    form.appendChild(bCurtir); pintarCurtir();
+    // Sem o campo de responder (respostas desligadas), o coração fica sozinho no rodapé.
+    const curtirSozinho = () => { const w = el("div", "story-so-estrela"); w.append(bCurtir, bEnv); rodape.appendChild(w); };
     if (!form.contains(bEnv)) form.appendChild(bEnv);
     // Enquete por cima do flash, no lugar escolhido (quem vê vota; o autor vê o resultado).
     caixa.querySelector(".story-enq")?.remove();
@@ -4883,10 +4878,10 @@ function abrirVisor(uidInicial, { so = false, aoFechar = null, comecarEm = null,
       const linhaMeu = el("div", "story-meu-rodape"); linhaMeu.append(v, acoesMeu);
       rodape.appendChild(linhaMeu);
       // Quantas pessoas viram e as 3 últimas fotos.
-      // Estrelas que o flash recebeu (só o autor lê).
+      // Curtidas que o flash recebeu (só o autor lê).
       const est = el("span", "story-vistos-est"); est.hidden = true; v.insertBefore(est, rostos);
       fb.getDocs(fb.query(fb.collection(fb.db, "stories", s.id, "reacoes"), fb.where("curtiu", "==", true), fb.limit(300))).then((x) => {
-        if (!x.size) return; est.replaceChildren(icone("estrela", "i xs"), document.createTextNode(String(x.size))); est.hidden = false;
+        if (!x.size) return; est.replaceChildren(icone("curtir-c", "i xs"), document.createTextNode(String(x.size))); est.hidden = false;
       }).catch(() => {});
       fb.getDocs(fb.query(fb.collection(fb.db, "stories", s.id, "vistos"), fb.limit(300))).then((x) => {
         v.children[1].textContent = x.size ? `Visto por ${x.size}` : "Ninguém viu ainda";
@@ -4897,10 +4892,10 @@ function abrirVisor(uidInicial, { so = false, aoFechar = null, comecarEm = null,
       }).catch(() => {});
     } else {
       // Respostas: conforme a escolha do autor (todos, só quem ele segue, ninguém).
-      if (s.respostas === "ninguem") { rodape.appendChild(el("p", "story-sem-resposta", "Respostas desativadas")); estrelaSozinha(); }
+      if (s.respostas === "ninguem") { rodape.appendChild(el("p", "story-sem-resposta", "Respostas desativadas")); curtirSozinho(); }
       else if (s.respostas === "seguindo") {
         rodape.append(bandeja, form); form.hidden = true; bandeja.hidden = true;
-        autorMeSegue(s.autorId).then((ok) => { if (atual() !== s) return; form.hidden = !ok; bandeja.hidden = !ok; if (!ok) { rodape.appendChild(el("p", "story-sem-resposta", "Só quem essa pessoa segue pode responder")); estrelaSozinha(); } });
+        autorMeSegue(s.autorId).then((ok) => { if (atual() !== s) return; form.hidden = !ok; bandeja.hidden = !ok; if (!ok) { rodape.appendChild(el("p", "story-sem-resposta", "Só quem essa pessoa segue pode responder")); curtirSozinho(); } });
       } else { rodape.append(bandeja, form); form.hidden = false; bandeja.hidden = false; }
     }
     bSom.hidden = s.tipo !== "video";
@@ -5067,7 +5062,7 @@ function abrirVisor(uidInicial, { so = false, aoFechar = null, comecarEm = null,
         } catch (e) { toast("Não foi possível: " + erroAmigavel(e)); }
       } },
       meu && { rotulo: destaque ? "Pôr em outro destaque" : "Destacar no Salão", sub: "O destaque fica no seu Salão para sempre", icone: "destaque", fn: () => setTimeout(() => { pausar(true); adicionarAoDestaque(s, () => { if (document.querySelector(".story-visor")) document.body.classList.add("travado"); pausar(false); }); }, 260) },
-      meu && ativo(s) && { rotulo: "Visualizações", sub: "Quem viu, deu estrela ou reagiu", icone: "olho", fn: () => setTimeout(() => { pausar(true); verQuemViu(s, () => pausar(false), mapa.get(eu.uid), irPara, { aoApagar: tirarDaLista }); }, 260) },
+      meu && ativo(s) && { rotulo: "Visualizações", sub: "Quem viu, curtiu ou reagiu", icone: "olho", fn: () => setTimeout(() => { pausar(true); verQuemViu(s, () => pausar(false), mapa.get(eu.uid), irPara, { aoApagar: tirarDaLista }); }, 260) },
       meu && s.tipo !== "video" && { rotulo: "Salvar foto", sub: "Guarda o flash no aparelho", icone: "imagem", fn: () => salvarFotoFlash(s) },
       { rotulo: "Compartilhar", sub: meu ? "Manda o link do flash (fica 24 h)" : "Manda o link do flash", icone: "compartilhar", fn: () => compartilharLinkFlash(s) },
       meu && { rotulo: "Configurações do Flash", sub: "Quem vê, respostas, amigos próximos", icone: "config", fn: () => setTimeout(() => { pausar(true); abrirConfigFlash(); const f = $("folhaLista"); const v = () => { f?.removeEventListener("fechada", v); if (document.querySelector(".story-visor")) document.body.classList.add("travado"); pausar(false); }; f?.addEventListener("fechada", v); }, 260) },
@@ -5188,7 +5183,7 @@ function abrirVisor(uidInicial, { so = false, aoFechar = null, comecarEm = null,
   caixa.addEventListener("touchcancel", (e) => { if (x0 == null) return; x0 = null; eixo = null; tirarFace(); voltarLugar(true); if (pausouArrasto) { pausouArrasto = false; pausar(false); } }, { passive: true });
   mostrar();
 }
-// Visualizações (só o autor): quem viu, quem deu a estrela e quem reagiu (o emoji no canto da foto), com filtros.
+// Visualizações (só o autor): quem viu, quem curtiu e quem reagiu (o emoji no canto da foto), com filtros.
 // Em cima, a fita dos seus flashes no ar (miniatura + quantas pessoas viram) para trocar de flash sem sair da folha.
 // Em cada pessoa, o "⋯" abre as ações ali mesmo: mandar mensagem, ver o perfil e ocultar os seus flashes dela.
 async function verQuemViu(sInicial, aoFechar, flashes, aoTrocar, { aoApagar = null, aba: abaInicial = "vistos" } = {}) {
@@ -5272,18 +5267,18 @@ async function verQuemViu(sInicial, aoFechar, flashes, aoTrocar, { aoApagar = nu
       reac.forEach((x, uid) => { if (!pessoas.has(uid)) pessoas.set(uid, { uid, quando: ms(x.em) }); });
       const lista = [...pessoas.values()].filter((x) => x.uid !== eu.uid && !escondido(x.uid)).map((x) => ({ ...x, curtiu: !!reac.get(x.uid)?.curtiu, emoji: reac.get(x.uid)?.emoji || "" }));
       const quando = el("p", "vv-quando", `Publicado ${tempoRelativo(new Date(ms(s.criadoEm) || Date.now()))} · ${restaTexto(s)}`);
-      if (!lista.length) { conteudo.replaceChildren(quando, el("div", "lista-vazia", "Ninguém viu ainda. Quem vir aparece aqui, com a estrela e as reações.")); return; }
+      if (!lista.length) { conteudo.replaceChildren(quando, el("div", "lista-vazia", "Ninguém viu ainda. Quem vir aparece aqui, com as curtidas e as reações.")); return; }
       const nEst = lista.filter((x) => x.curtiu).length, nReac = lista.filter((x) => x.emoji).length;
       const peso = (x) => (x.curtiu ? 2 : 0) + (x.emoji ? 1 : 0);
       lista.sort((a, b) => peso(b) - peso(a) || b.quando - a.quando);
-      // Resumo e filtros: Todos · Estrelas · Reações
+      // Resumo e filtros: Todos · Curtidas · Reações
       const resumo = el("div", "vv-resumo");
       const num = (ic, n, rot) => { const b = el("span", "vv-num"); b.append(icone(ic, "i s"), el("strong", null, String(n)), el("small", null, rot)); return b; };
-      resumo.append(num("olho", lista.length, lista.length === 1 ? "visualização" : "visualizações"), num("estrela", nEst, nEst === 1 ? "estrela" : "estrelas"), num("coracao", nReac, nReac === 1 ? "reação" : "reações"));
+      resumo.append(num("olho", lista.length, lista.length === 1 ? "visualização" : "visualizações"), num("curtir", nEst, nEst === 1 ? "curtida" : "curtidas"), num("chat", nReac, nReac === 1 ? "reação" : "reações"));
       const filtros = el("div", "vv-filtros"); filtros.setAttribute("role", "tablist");
       const box = el("div", "vv-lista");
       let filtro = "todos";
-      const FILT = [["todos", "Todos", lista.length], ["estrelas", "Estrelas", nEst], ["reacoes", "Reações", nReac]];
+      const FILT = [["todos", "Todos", lista.length], ["estrelas", "Curtidas", nEst], ["reacoes", "Reações", nReac]];
       const pintarFiltros = () => filtros.replaceChildren(...FILT.filter(([k, , n]) => k === "todos" || n).map(([k, nome, n]) => {
         const b = el("button", null, `${nome} · ${n}`); b.type = "button"; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(k === filtro));
         b.addEventListener("click", () => { filtro = k; pintarFiltros(); desenhar(); });
@@ -5301,8 +5296,8 @@ async function verQuemViu(sInicial, aoFechar, flashes, aoTrocar, { aoApagar = nu
           const l = el("div", "vv-pessoa");
           const av = el("div", "avatar"); pintarAvatar(av, p.fotoPerfil, nome);
           const fotoBox = el("div", "vv-foto"); fotoBox.appendChild(av);
-          // Estrela e reação viram selos na foto (a estrela embaixo, o emoji em cima).
-          if (x.curtiu) { const e = el("span", "vv-est"); e.appendChild(icone("estrela", "i xs")); e.title = "Deu uma estrela"; fotoBox.appendChild(e); }
+          // Curtida e reação viram selos na foto (o coração embaixo, o emoji em cima).
+          if (x.curtiu) { const e = el("span", "vv-est"); e.appendChild(icone("curtir-c", "i xs")); e.title = "Curtiu"; fotoBox.appendChild(e); }
           if (x.emoji) fotoBox.appendChild(el("span", "vv-emoji", x.emoji));
           const tx = el("div", "vv-tx");
           const sub = [p.nickname ? "@" + p.nickname : "", x.quando ? tempoRelativo(new Date(x.quando)) : ""].filter(Boolean).join(" · ");

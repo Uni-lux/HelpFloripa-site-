@@ -70,7 +70,7 @@ export function montarAviso(tipo, x) {
     case "seguidor":
       return { categoria: "seguidores", titulo: "Novo seguidor", texto: `${nome} começou a seguir você`, url: `usuarios.html?perfil=${encodeURIComponent(x.uid)}`, tag: "seguidores" };
     case "curtida":
-      return { categoria: "publicacoes", titulo: "Estrelas na sua publicação", texto: `${nome} deu ${x.nota} ${x.nota === 1 ? "estrela" : "estrelas"} na sua publicação`, url: `feed.html?post=${encodeURIComponent(x.postId)}`, tag: "estrelas-" + x.postId };
+      return { categoria: "publicacoes", titulo: "Curtida na sua publicação", texto: `${nome} curtiu a sua publicação`, url: `feed.html?post=${encodeURIComponent(x.postId)}`, tag: "estrelas-" + x.postId };
     case "comentario":
       return { categoria: "publicacoes", titulo: `${nome} comentou`, texto: corta(x.texto, 140) || "Comentou na sua publicação", url: `feed.html?post=${encodeURIComponent(x.postId)}`, tag: "coment-" + x.postId };
     case "resposta":

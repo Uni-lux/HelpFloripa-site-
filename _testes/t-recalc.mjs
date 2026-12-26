@@ -1,4 +1,4 @@
-// Painel → Publicações → "Recalcular estrelas": monta diario_notas a partir das notas (publicações de antes).
+// Painel → Publicações → "Recalcular curtidas": monta diario_notas a partir das notas (publicações de antes).
 process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8085";
 import { initializeApp } from "firebase-admin/app"; import { getFirestore, Timestamp } from "firebase-admin/firestore";
 import { navegador, entrar, USUARIOS as U } from "./nav.mjs";
@@ -10,8 +10,8 @@ await db.doc("diario_notas/velho").set({ total: 1, soma: 3, n1: 0, n2: 0, n3: 1,
 const { browser, ctx } = await navegador({ mobile: false });
 const p = await entrar(ctx, "dani", "admin.html#publicacoes");
 p.on("dialog", (d) => d.accept());
-await p.waitForSelector("button:has-text('Recalcular estrelas')", { timeout: 40000 });
-await p.locator("button:has-text('Recalcular estrelas')").click();
+await p.waitForSelector("button:has-text('Recalcular curtidas')", { timeout: 40000 });
+await p.locator("button:has-text('Recalcular curtidas')").click();
 await p.locator(".hf-confirma .sim").click(); // janela do site (confirmarHF), não a do navegador
 await p.waitForTimeout(4000);
 const r = (await db.doc("diario_notas/velho").get()).data();

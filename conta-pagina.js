@@ -70,7 +70,7 @@ const destino = destinoSeguro("index.html");
   } else {
     $("titulo").textContent = "O prazo para recuperar terminou";
     $("sub").textContent = "Os 30 dias se passaram. Confirme para concluir a exclusão agora.";
-    detalhe("Serão apagados seu perfil, publicações, comentários, estrelas, quem você segue e seus seguidores, negócios, anúncios e as mensagens que você enviou. Avaliações e reclamações que você fez continuam contando, mas sem seu nome.");
+    detalhe("Serão apagados seu perfil, publicações, comentários, curtidas, quem você segue e seus seguidores, negócios, anúncios e as mensagens que você enviou. Avaliações e reclamações que você fez continuam contando, mas sem seu nome.");
     b.textContent = "Concluir exclusão";
     b.style.background = "var(--danger)";
   }

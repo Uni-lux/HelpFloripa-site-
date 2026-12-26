@@ -17,7 +17,7 @@ if (process.env.CLARO !== "1") await p.emulateMedia({ colorScheme: "dark" }); //
 const erros = []; p.on("pageerror", (e) => erros.push(e.message));
 const card = p.locator(".post-card", { hasText: "Trilha da Lagoinha" }).first();
 await card.waitFor({ timeout: 30000 }); await card.scrollIntoViewIfNeeded(); await p.waitForTimeout(800);
-await card.locator(".acoes-post .acao").first().tap();
+await card.locator(".acoes-post .acao.comentar").first().tap();
 await p.waitForSelector("#folhaComentarios.aberta .fio-coment", { timeout: 10000 }); await p.waitForTimeout(600);
 const F = "#folhaComentarios";
 ok(await p.locator(`${F} .coment-ferr .cf-bt`).count() === 4, "ferramentas: Foto, Áudio, Figurinha e Enquete (autor)");

@@ -336,12 +336,12 @@
     a.cfg-row { text-decoration: none; padding-top: 8px; padding-bottom: 8px; }
     .cfg-row.vazio { color: var(--muted); font-size: 13px; cursor: default; }
 </style>
-  <link rel="stylesheet" href="salao.css?v=4" />
+  <link rel="stylesheet" href="salao.css?v=5" />
   <script type="module" src="firebase.js"></script>
   <script type="module" src="auth-guard.js"></script>
   <script type="module">
     // Barra inferior, menu lateral e contadores (os mesmos das outras páginas da rede).
-    import { iniciarRede, montarBarraRede, pintarBarraRede, ouvirAvisos } from "./rede.js?v=251";
+    import { iniciarRede, montarBarraRede, pintarBarraRede, ouvirAvisos } from "./rede.js?v=252";
     iniciarRede().then(() => { montarBarraRede(""); pintarBarraRede(); ouvirAvisos({ notificarNovos: false }); }).catch(() => {});
   </script>
 </head>
@@ -364,6 +364,7 @@
     <symbol id="i-foto" viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="14" rx="2.5"/><circle cx="12" cy="12.5" r="3.5"/><path d="M8.5 5.5l1.2-2h4.6l1.2 2"/></symbol>
     <symbol id="i-presente" viewBox="0 0 24 24"><rect x="3.5" y="9" width="17" height="11.5" rx="1.5"/><path d="M2.5 9h19M12 9v11.5M12 9c-1.6-3.6-6-4.2-6-1.6C6 9 9.5 9 12 9zM12 9c1.6-3.6 6-4.2 6-1.6C18 9 14.5 9 12 9z"/></symbol>
     <symbol id="i-salao" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 15.5l5-5 4 4 3-3 6 6"/><circle cx="15.5" cy="8.5" r="1.6"/></symbol>
+    <symbol id="i-curtir-c" viewBox="0 0 24 24"><path d="M12 20.500S3.500 15.700 3.500 9.500A4.800 4.800 0 0 1 12 6.400a4.800 4.800 0 0 1 8.500 3.100c0 6.200-8.500 11-8.500 11z"/></symbol>
     <symbol id="i-estrela-c" viewBox="0 0 24 24"><path d="M12 3.2l2.6 5.5 6 .7-4.5 4.1 1.2 5.9L12 16.5l-5.3 2.9 1.2-5.9L3.4 9.4l6-.7z"/></symbol>
     <symbol id="i-tranca" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8.5 10.5V7.5a3.5 3.5 0 017 0v3"/></symbol>
     <symbol id="i-escudo" viewBox="0 0 24 24"><path d="M12 3l7.5 3v5.5c0 4.6-3.2 8.3-7.5 9.5-4.3-1.2-7.5-4.9-7.5-9.5V6z"/><path d="M9 12l2.2 2.2L15.5 10"/></symbol>
@@ -1366,7 +1367,7 @@
         protegerFoto(t, quadro);
         if (m.fixado) { const f = el("span", "g-fix"); f.title = "Fixada no topo"; f.appendChild(icone("fixar", "")); t.appendChild(f); }
         if (proprio && m.ver !== "todos") { const tr = el("span", "g-tranca"); tr.title = VER_MOMENTO[m.ver]?.[0] || ""; tr.appendChild(icone("tranca", "")); t.appendChild(tr); }
-        if (nCurt(m)) { const s = el("span", "g-curt"); s.title = frCurt(nCurt(m)); s.append(icone("estrela-c", ""), document.createTextNode(String(nCurt(m)))); t.appendChild(s); }
+        if (nCurt(m)) { const s = el("span", "g-curt"); s.title = frCurt(nCurt(m)); s.append(icone("curtir-c", ""), document.createTextNode(String(nCurt(m)))); t.appendChild(s); }
         if (["revista", "polaroid", "filme"].includes(modeloGal) && (m.titulo || m.data)) t.appendChild(el("span", "g-leg", m.titulo || dataMomento(m)));
         g.appendChild(t);
       });
@@ -1415,7 +1416,7 @@
           if (nomes.length) { c.append(pilha, el("span", null, "com " + (nomes.length > 2 ? `${nomes.slice(0, 2).join(", ")} e mais ${m.com.length - 2}` : nomes.join(" e ")))); info.appendChild(c); }
         }
         if (fotoOk(m.foto)) { // curtir (quem visita) ou ver quem curtiu (o dono)
-          const bc = botao("mv-curtir", null, () => (proprio ? quemCurtiu(m) : curtir(m, pintarBc))), tx = el("span"); bc.append(icone("estrela-c", ""), tx);
+          const bc = botao("mv-curtir", null, () => (proprio ? quemCurtiu(m) : curtir(m, pintarBc))), tx = el("span"); bc.append(icone("curtir-c", ""), tx);
           const pintarBc = () => { const n = nCurt(m), on = minhasCurt.has(m.id); tx.textContent = n ? frCurt(n) : proprio ? "0 curtidas" : "Curtir"; bc.classList.toggle("on", proprio ? n > 0 : on); if (!proprio) { bc.setAttribute("aria-pressed", String(on)); bc.setAttribute("aria-label", (on ? "Tirar a curtida" : "Curtir") + (n ? `, ${frCurt(n)}` : "")); } };
           pintarBc(); info.appendChild(bc);
         }

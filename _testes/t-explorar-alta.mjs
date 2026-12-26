@@ -1,5 +1,5 @@
 // Explorar (10/11/2026, pedido do dono): Top 20 "Em alta" (hashtags e lugares só das publicações: os flashes não contam), Hall da fama
-// (estrelas dos últimos 7 dias, coroa/prata/bronze), página da #hashtag / do lugar dentro do Explorar e busca de lugares.
+// (curtidas dos últimos 7 dias, coroa/prata/bronze), página da #hashtag / do lugar dentro do Explorar e busca de lugares.
 // Uso: node seed.mjs && node t-explorar-alta.mjs
 process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8085";
 import { initializeApp } from "firebase-admin/app"; import { getFirestore, Timestamp } from "firebase-admin/firestore";
@@ -53,7 +53,7 @@ await p.locator('#exploraTags .alta-tipos button[aria-label="Tudo"]').click(); a
 const esc = await p.locator("#exploraTags .esc-seg button").allTextContents();
 ok(esc[0] === "Brasil" && esc.length >= 2, "filtro compacto Brasil / estado / cidade: " + esc.join(" · "));
 ok((await p.locator("#exploraTags .alta-item .alta-mov").count()) > 0, "cada assunto mostra quanto subiu ou caiu");
-ok(await p.locator("#exploraTags .alta-est").first().evaluate((e) => getComputedStyle(e).color) === "rgb(245, 183, 0)", "estrelas em dourado");
+ok(await p.locator("#exploraTags .alta-est .i").first().evaluate((e) => getComputedStyle(e).color) === "rgb(255, 59, 92)", "curtidas com o coração");
 await p.locator("#exploraTags .esc-seg button").nth(1).click(); await p.waitForTimeout(300);
 ok(await p.locator("#exploraTags .esc-seg button").nth(1).getAttribute("aria-selected") === "true", "troca para o estado");
 await p.locator("#exploraTags .esc-seg button").first().click(); await p.waitForTimeout(300);
@@ -62,7 +62,7 @@ await p.screenshot({ path: "saida/ea-01-em-alta.png" });
 // Hall da fama
 await p.waitForSelector("#secHall:not([hidden]) .hall-lider", { timeout: 15000 });
 const primeiro = await p.locator(".hall-lider .hl-quem strong").textContent();
-ok(/Bruno/.test(primeiro) && await p.locator(".hall-lider .hl-coroa").count() === 1 && await p.locator(".hall-lider .hl-num").count() === 4, "1º do Hall da fama no cartão do líder, com coroa e números: " + primeiro);
+ok(/Bruno/.test(primeiro) && await p.locator(".hall-lider .hl-coroa").count() === 1 && await p.locator(".hall-lider .hl-num").count() === 2, "1º do Hall da fama no cartão do líder, com coroa e números: " + primeiro);
 ok(await p.locator(".hall-linha.p2").count() === 1 && await p.locator(".hall-linha.p3").count() === 1 && await p.locator(".hall-linha .hall-barra i").count() >= 2, "2º e 3º em linhas com barra");
 await p.locator("#secHall").scrollIntoViewIfNeeded(); await p.waitForTimeout(300);
 await p.screenshot({ path: "saida/ea-02-hall.png" });
