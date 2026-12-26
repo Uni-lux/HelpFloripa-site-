@@ -66,6 +66,20 @@ public class DiarioNoAparelhoTest {
     /** Leva a peça para o meio da tela. */
     private float[] trazer(String tipo) throws Exception { for (int i = 0; i < 12; i++) { float[][] r = {null}; ins.runOnMainSync(() -> r[0] = peca(v, tipo)); if (r[0] != null && r[0][1] > v.getHeight() * .25f && r[0][1] < v.getHeight() * .75f) return r[0]; arrastar(v.getWidth() * .5f, v.getHeight() * .7f, 0, -v.getHeight() * .25f); Thread.sleep(700); } throw new AssertionError("não achou " + tipo); }
 
+    private void dois(long t0, int acao, float x, float y, float d) {
+        MotionEvent.PointerProperties[] pp = {new MotionEvent.PointerProperties(), new MotionEvent.PointerProperties()}; MotionEvent.PointerCoords[] pc = {new MotionEvent.PointerCoords(), new MotionEvent.PointerCoords()};
+        for (int i = 0; i < 2; i++) { pp[i].id = i; pp[i].toolType = MotionEvent.TOOL_TYPE_FINGER; pc[i].x = x + (i == 0 ? -d : d); pc[i].y = y; pc[i].pressure = pc[i].size = 1; }
+        ins.sendPointerSync(MotionEvent.obtain(t0, SystemClock.uptimeMillis(), acao, acao == MotionEvent.ACTION_DOWN || acao == MotionEvent.ACTION_UP ? 1 : 2, pp, pc, 0, 0, 1, 1, 0, 0, android.view.InputDevice.SOURCE_TOUCHSCREEN, 0));
+    }
+    private ZoomFoto zoomAberto() { ViewGroup raiz = t.findViewById(android.R.id.content); for (int i = 0; i < raiz.getChildCount(); i++) if (raiz.getChildAt(i) instanceof ZoomFoto) return (ZoomFoto) raiz.getChildAt(i); return null; }
+    /** Dois dedos numa foto: cresce por cima de tudo, a lista não anda, e volta quando solta. */
+    @Test public void zoom() throws Exception {
+        montar("feed-modelo.json"); float[] p = trazer("d"); double r = rolagem(); int antes = pediu.size(), D = MotionEvent.ACTION_POINTER_DOWN | 1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT, U = MotionEvent.ACTION_POINTER_UP | 1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT; float w = v.getWidth(); long t0 = SystemClock.uptimeMillis();
+        dois(t0, MotionEvent.ACTION_DOWN, p[0], p[1], w * .1f); dois(t0, D, p[0], p[1], w * .1f); for (int i = 1; i <= 6; i++) dois(t0, MotionEvent.ACTION_MOVE, p[0], p[1] + i * 6, w * (.1f + i * .025f));
+        float[] k = {0}; ins.runOnMainSync(() -> { ZoomFoto z = zoomAberto(); k[0] = z == null ? -1 : z.escala(); }); foto("feed-7-zoom"); assertTrue("a foto cresceu " + k[0], k[0] > 2.3f && k[0] < 2.7f);
+        dois(t0, U, p[0], p[1], w * .25f); dois(t0, MotionEvent.ACTION_UP, p[0], p[1], w * .25f); Thread.sleep(1500); boolean[] foi = {false}; ins.runOnMainSync(() -> foi[0] = zoomAberto() == null);
+        assertTrue("voltou para o lugar", foi[0]); assertTrue("a lista não andou", Math.abs(rolagem() - r) < 1); assertTrue("não abriu nem curtiu nada " + pediu, pediu.size() == antes);
+    }
     @Test public void escuro() throws Exception {
         montar("feed-modelo.json"); foto("feed-1"); double r0 = rolagem(); assertTrue("começa no alto " + r0, r0 < 1);
         toque("Criar uma publicação", 60); assertTrue("+ " + pediu, pediu.contains("toque:Criar uma publicação"));

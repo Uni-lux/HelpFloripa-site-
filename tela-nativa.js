@@ -4,8 +4,8 @@
 //   página → app: casca().telaApp.manda({ tela, w, fundo, topo, ordem, b }) só com o que mudou; menu, pergunta, aviso, rolar, topo, fim.
 //   app → página: window.__hfTelaDoApp({ acao: "toque" | "segurar" | "puxar" | "menu" | "resposta" | "aviso", ... }) (telas-nativas.js, na casca).
 // Janela, folha ou visor aberto na página: a tela do app sai da frente e volta quando fecha.
-import { retratar, rgb, n1 } from "./retrato.js?v=3";
-import { camadaAberta } from "./deslizar-flash.js?v=17";
+import { retratar, rgb, n1 } from "./retrato.js?v=4";
+import { camadaAberta, camadaSolta } from "./deslizar-flash.js?v=18";
 import { casca } from "./quadro-rede.js?v=4";
 
 /** op: { nome, topo() → elemento fixo de cima (ou lista deles, um embaixo do outro), blocos() → elementos na ordem da página, pronta(), atualizar(),
@@ -58,7 +58,8 @@ export function ligarTelaNativa(op) {
     for (const el of els) { const r = el && el.offsetHeight ? retratar(el, { rico: true }) : null; if (!r) continue; for (const x of r.l) { if (typeof x[2] === "number") x[2] = n1(x[2] + h); if (x[0] === "b") x[6] += clic.length; l.push(x); } clic.push(...r.clic); w = Math.max(w, r.w); h = n1(h + r.h); }
     return { w, h, l, clic };
   }
-  const fundoDaPagina = () => { for (const e of [document.body, document.documentElement]) { const c = rgb(getComputedStyle(e).backgroundColor); if (c >>> 24) return c; } return 0xff000000 | 0; };
+  const fundoDaPagina = () => { if (document.documentElement.classList.contains("app-vidro") && fundo) return fundo; // janela por cima da tela do app: o fundo está transparente
+    for (const e of [document.body, document.documentElement]) { const c = rgb(getComputedStyle(e).backgroundColor); if (c >>> 24) return c; } return 0xff000000 | 0; };
 
   const sujar = (alvo) => { const e = alvo?.nodeType === 1 ? alvo : alvo?.parentElement; if (!e) return; for (let x = e; x && x !== document.body; x = x.parentElement) { const i = ids.get(x); if (i) { sujos.add(i); break; } } };
   new MutationObserver((ms) => { for (const m of ms) sujar(m.target); canal()?.conferir(); mudou(); }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["class", "hidden", "style", "src", "poster", "aria-selected", "aria-pressed", "open", "disabled"] });
@@ -81,7 +82,7 @@ export function ligarTelaNativa(op) {
   const noMeio = (e) => Math.abs(e.clientX - innerWidth / 2) < 8 && Math.abs(e.clientY - innerHeight / 2) < 8;
   addEventListener("click", (e) => {
     if (!e.isTrusted || e.target?.closest?.("#barraRede")) return;
-    if (document.documentElement.classList.contains("app-cobre") || (performance.now() - pediu < 700 && e.detail && noMeio(e))) { e.preventDefault(); e.stopImmediatePropagation(); }
+    const raiz = document.documentElement.classList; if ((raiz.contains("app-cobre") && !raiz.contains("app-vidro")) || (performance.now() - pediu < 700 && e.detail && noMeio(e))) { e.preventDefault(); e.stopImmediatePropagation(); }
   }, true);
 
   // ---------- menus, perguntas e avisos do app ----------
@@ -139,6 +140,8 @@ export function ligarTelaNativa(op) {
   };
   // A casca pergunta: dá para mostrar a tela do app agora?
   window.__hfTelaModo = () => (op.pronta() && !camadaAberta() ? op.nome : "");
+  // Com uma janela aberta por cima: a tela do app pode continuar parada por baixo dela? (sem trocar uma pela outra)
+  window.__hfTelaCamada = () => (op.pronta() && camadaAberta() && camadaSolta() ? op.nome : "");
   window.__hfTelaTudo = () => { zerar(); mudou(0); };
   window.__hfTelaJa = () => { if (marcado) { clearTimeout(marcado); marcado = 0; } montar(); };
   mudou(0);

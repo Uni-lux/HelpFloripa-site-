@@ -3,8 +3,8 @@
 // Mesmo combinado do Mensagens (msgs-nativa.js): a tela do app fica POR CIMA do quadro e acima da barra de baixo, que continua a da página;
 // tocar, deslizar e voltar mostram sempre a mesma. O desenho vem da própria página (tela-nativa.js): um modelo só.
 // O app guarda a última cópia do seu Perfil: ele abre na hora, e a página assume quando termina de carregar.
-import { camadaAberta } from "./deslizar-flash.js?v=17";
-import { nativaLigada } from "./msgs-nativa.js?v=7";
+import { camadaAberta } from "./deslizar-flash.js?v=18";
+import { nativaLigada } from "./msgs-nativa.js?v=8";
 
 // false = o Perfil e as Configurações da página, como antes (vale sem app novo); true = junto com o Mensagens do app.
 const PERFIL_NATIVO = true;
@@ -26,12 +26,13 @@ export function ligarTelasNativas(op) {
   // Com endereço comprido é outra coisa (o perfil ou o diário de outra pessoa): fica na página. A aba do Meu diário não conta.
   const daTela = (l) => !!TELAS[arq(l)] && (!l.search || (arq(l) === "social.html" && l.search === "?aba=conexoes") || (op.id === "feed" && /^\?aba=(diario|explorar|registros)$/.test(l.search)));
   let P = PERFIL_NATIVO ? cap() : null;
+  let versao = 1, vidro = false, saindo = 0;
   const tem = {}; // telas que o app já tem para mostrar
   let pronta = false, chegou = 0, visivel = "", arrastando = false, preparando = null, tentou = false, folgaAte = 0, coberto = null, semDesenho = 0, base = 0, pendente = null, vigia = 0, falhouEm = 0;
   const ligada = () => !!P && nativaLigada();
   const ler = (k) => { try { return localStorage.getItem(k) || ""; } catch { return ""; } }, por = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
   const w = () => { try { const j = op.quadro()?.contentWindow; return j && daTela(j.location) ? j : null; } catch { return null; } };
-  const esquecer = () => { pronta = false; visivel = ""; for (const k of Object.keys(tem)) delete tem[k]; cobrir(false); };
+  const esquecer = () => { largarVidro(); pronta = false; visivel = ""; for (const k of Object.keys(tem)) delete tem[k]; cobrir(false); };
   // O quadro ainda está carregando a página da tela? (outra página nele: não)
   const chegando = () => {
     try {
@@ -47,7 +48,7 @@ export function ligarTelasNativas(op) {
     if (!ligada() || preparando || pronta || Date.now() - falhouEm < 60000) return preparando;
     const uid = w()?.firebaseAuth?.currentUser?.uid || ler("hf-msgs-uid"); if (!uid) return null;
     return (preparando = (async () => {
-      try { const r = await P.preparar({ uid, escuro: op.escuro(), base: base = alturaBarra(), tela: NOME }); if (r?.ok && (Number(r.v) || 1) < VERSAO_APP[op.id]) { P = null; return; } if (r?.ok) { pronta = true; tem[NOME] ||= r.copia === true; } }
+      try { const r = await P.preparar({ uid, escuro: op.escuro(), base: base = alturaBarra(), tela: NOME }); if (r?.ok && (Number(r.v) || 1) < VERSAO_APP[op.id]) { P = null; return; } if (r?.ok) { versao = Number(r.v) || 1; pronta = true; tem[NOME] ||= r.copia === true; } }
       catch { falhouEm = Date.now(); } finally { preparando = null; }
       if (pronta) { try { w()?.__hfTelaTudo?.(); } catch {} }
       conferir();
@@ -65,7 +66,7 @@ export function ligarTelasNativas(op) {
   };
   // Com a tela do app por cima a página não se desenha (e não recebe toques), mas continua medida e viva por baixo.
   // O estilo vai junto daqui: cada página tem o seu CSS, e a que não tinha a regra (o Meu diário) recebia os toques por baixo.
-  const COBRE = "html.app-cobre body>:is(header,main,.topo,.pagina,.toast){opacity:0!important;transition:none!important}html.app-cobre body>:is(header,main,.topo,.pagina,.toast),html.app-cobre body>:is(header,main,.topo,.pagina) *{pointer-events:none!important}";
+  const COBRE = "html.app-cobre body>:is(header,main,.topo,.pagina,.toast){opacity:0!important;transition:none!important}html.app-cobre body>:is(header,main,.topo,.pagina,.toast),html.app-cobre body>:is(header,main,.topo,.pagina) *{pointer-events:none!important}html.app-vidro,html.app-vidro body{background:transparent!important}html.app-vidro{color-scheme:normal!important}/* esquema diferente do da casca = o navegador pinta um fundo no quadro */html.app-vidro.app-cobre body>.toast{opacity:1!important}";
   function cobrir(sim) { try { const d = w()?.document.documentElement || null; if (sim && d && !d.querySelector("#hfCobre")) { const e = d.ownerDocument.createElement("style"); e.id = "hfCobre"; e.textContent = COBRE; d.appendChild(e); } if (coberto && coberto !== d) coberto = null; if (d && (sim || coberto)) d.classList.toggle("app-cobre", sim); coberto = sim ? d : null; } catch {} }
   // Troca sem piscar (print do dono, 26/12/2026: abrir o duo dava "uma piscada rápida"): a página só se apaga DEPOIS que a tela do app está à vista, e a
   // tela do app só sai depois que a página voltou a se desenhar. Antes, por um instante, não havia nenhuma das duas.
@@ -78,10 +79,32 @@ export function ligarTelasNativas(op) {
     const sim = pronta && op.naAba() && op.livre() && !camadaAberta() && Date.now() > folgaAte ? modo() : "";
     if (!pronta) preparar();
     if (sim && chegando()) vigiar();
+    // Janela, comentários, duo... abertos na página: a tela do app não sai, fica parada por baixo dela (26/12/2026, vídeo do dono: na troca as letras
+    // "pulavam"). Precisa do app com a versão 3 desta peça; nos outros, a troca de antes.
+    if (!sim && visivel && versao >= 3 && !entrando && pronta && op.naAba() && op.livre() && !camadaAberta() && Date.now() > folgaAte && camada() === visivel) { abrirVidro(); return; }
+    if (vidro) { if (sim && sim === visivel) { fecharVidro(); return; } largarVidro(); }
     if (sim === visivel) { if (!entrando) cobrir(!!sim); return; }
     visivel = sim; const vez = ++troca; entrando = !!sim; if (!sim) cobrir(false);
     if (sim) { try { w()?.__hfMostrarTopo?.(); } catch {} base = alturaBarra(); naFrente = eu; P.mostrar({ tela: sim, base }).then(() => doisQuadros(() => { if (vez === troca) { entrando = false; cobrir(true); } }), () => { entrando = false; esquecer(); }); } else if (naFrente === eu) doisQuadros(() => { if (vez === troca && naFrente === eu) { naFrente = null; P.esconder().catch(() => {}); } });
   }
+  const camada = () => { try { return w()?.__hfTelaCamada?.() || ""; } catch { return ""; } };
+  // Só a janela se desenha na página; o resto fica transparente e mostra a tela do app, que passa para trás.
+  let docVidro = null;
+  function transparente(sim) {
+    try { if (sim) docVidro = w()?.document.documentElement || null; docVidro?.classList.toggle("app-vidro", sim); if (!sim) docVidro = null; } catch { docVidro = null; }
+    document.documentElement.classList.toggle("app-vidro", sim);
+  }
+  function abrirVidro() {
+    clearTimeout(saindo); saindo = 0; if (vidro) return;
+    vidro = true; const vez = ++troca; cobrir(true); transparente(true);
+    doisQuadros(() => { if (vidro && vez === troca) P.vidro({ sim: true }).catch(() => { versao = 2; largarVidro(); conferir(); }); });
+  }
+  // A janela ainda está sumindo (animação dela): a tela do app só volta para a frente depois.
+  function fecharVidro() {
+    if (saindo) return;
+    saindo = setTimeout(() => { saindo = 0; if (!vidro || camada()) return; vidro = false; const vez = ++troca; P.vidro({ sim: false }).then(() => doisQuadros(() => { if (!vidro && vez === troca) transparente(false); }), () => transparente(false)); conferir(); }, 240);
+  }
+  function largarVidro() { clearTimeout(saindo); saindo = 0; if (!vidro) return; vidro = false; troca++; transparente(false); }
   // A página chegou: assume, e recebe o que a pessoa já tocou na cópia.
   function vigiar() {
     if (vigia) return; let n = 0;
@@ -122,7 +145,7 @@ export function ligarTelasNativas(op) {
   new MutationObserver(() => conferir()).observe(document.body, { childList: true });
   return { conferir, preparar, lado, visivel: () => visivel, doApp, dono: () => naFrente === eu,
     app: P && {
-      ligada: () => ligada() && pronta, andando: () => arrastando || !!document.body.classList.contains("girando"), conferir, cobre: (t) => pronta && !!visivel && visivel === t,
+      ligada: () => ligada() && pronta, andando: () => arrastando || !!document.body.classList.contains("girando"), conferir, cobre: (t) => pronta && !vidro && !!visivel && visivel === t,
       manda: (o) => { if (!pronta) return; P.receber({ m: o }).catch(() => {}); if (o.b && !tem[o.tela]) { tem[o.tela] = true; setTimeout(conferir, 0); } },
       folga: (ms) => { folgaAte = Date.now() + ms; conferir(); setTimeout(conferir, ms + 50); }
     } };

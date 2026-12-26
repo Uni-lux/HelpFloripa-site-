@@ -8,24 +8,23 @@
 // Abas do topo: Diário (publicações com foto ou vídeo) | Registros (textos, enquetes e caixas de perguntas). O Explorar e a
 // Comunidade ficam na barra de baixo (barra-rede.js); o Explorar abre aqui mesmo, sem recarregar.
 // =====================================================
-import { ligarPuxar } from "./puxar-atualizar.js?v=16";
-import { ligarTelaNativa } from "./tela-nativa.js?v=5";
+import { ligarPuxar } from "./puxar-atualizar.js?v=17";
+import { ligarTelaNativa } from "./tela-nativa.js?v=6";
 import { textoCidade } from "./endereco.js?v=1";
 import {
   $, el, icone, ms, paraData, pintarAvatar, urlSegura, nomeCidade, tempoRelativo, toast, erroAmigavel,
-  fb, eu, dados, meusSeguindo, escondido, ganchos, obterPerfil, nomeCurto, iniciarRede, carregarMeusSeguindo, linhaPessoa, pessoasEmPilha, blocoCasado,
+  fb, eu, dados, meusSeguindo, escondido, ganchos, obterPerfil, nomeCurto, iniciarRede, carregarMeusSeguindo, linhaPessoa, 
   barraInteracao, abrirCompositor, abrirCompositorCom, ligarStorage, avisarPublicacaoGuardada, abrirOpcoes, compartilharPerfil, botaoSeguir, montarBarraRede, marcarBarra, pintarBarraRede, ouvirAvisos, lerOrdenado,
-  editarPublicacao, bloquear, comMencoes, fotosDoPost, carrosselFotos, coracaoNaFoto, abrirQuemCurtiu, estaSalvo, alternarSalvo, escolherColecao, lerResumosEstrelas, contarComentarios,
-  silenciado, alternarSilenciar, marcarVista, definirOrigem, jaVisto, confirmarHF, blocoEnquete, blocoCaixa, editarPublicoDoPost, apagarFlashesDaPublicacao, protegerSe, minhasRecentes
-} from "./rede.js?v=256";
-import { limparTexto } from "./anti-trava.js?v=1";
+  editarPublicacao, bloquear, abrirQuemCurtiu, estaSalvo, alternarSalvo, escolherColecao, lerResumosEstrelas, contarComentarios,
+  silenciado, alternarSilenciar, marcarVista, definirOrigem, jaVisto, confirmarHF, editarPublicoDoPost, apagarFlashesDaPublicacao, protegerSe, minhasRecentes, adiantarNumeros
+} from "./rede.js?v=257";
 import { afinidade, sincronizarGosto, registrarGosto, PESO } from "./gosto.js?v=2";
-import { comoChegar } from "./como-chegar.js?v=8";
+import { comoChegar } from "./como-chegar.js?v=9";
 import { pegarDaUrl, receberNaPagina } from "./recebido.js?v=3";
-import { montarStories, atualizarBarraFlash, abrirFlashPorId, abrirDestaquePorId, abrirFlashesDoNegocio, repostarFlash, voltarAoFlash, novoFlash, novoFlashComVideo, novoFlashComArquivos, novaPublicacao, definirAoPublicarDiario } from "./stories.js?v=227";
-import { abrirDenuncia } from "./denuncias.js?v=26";
+import { montarStories, atualizarBarraFlash, abrirFlashPorId, abrirDestaquePorId, abrirFlashesDoNegocio, repostarFlash, voltarAoFlash, novoFlash, novoFlashComVideo, novoFlashComArquivos, novaPublicacao, definirAoPublicarDiario } from "./stories.js?v=228";
+import { abrirDenuncia } from "./denuncias.js?v=27";
 import { pessoasRecentes } from "./pessoas.js?v=11";
-import { recarregarExplorar, abrirExplorar, definirCartao, abrirPublicacao, abrirTopico, montarSugestoes } from "./explorar.js?v=252";
+import { recarregarExplorar, abrirExplorar, definirCartao, abrirPublicacao, abrirTopico, montarSugestoes } from "./explorar.js?v=253";
 import { docsComValidade, docsPorIds, buscarDeNovo } from "./leituras.js?v=9";
 import { lerLocal } from "./local-escolhido.js?v=3";
 import { distanciaKm, minhaPosicao } from "./perto.js?v=3";
@@ -34,8 +33,7 @@ import { postsDoEstado, pesoRegiao, RECENTES_PAIS } from "./regiao.js?v=10";
 import { lerRanking, juntarRanking, fatorTaxa } from "./ranking-diario.js?v=1";
 import { comDescoberta, sorteioFixo, janela } from "./relevancia.js?v=5";
 import { maisNovo, marcoOu, haNovidade, pilulaNovidades, conferirDeTempos } from "./novidades.js?v=1";
-import { partesDoTexto, rodapeHashtags } from "./texto-pub.js?v=3";
-import { layoutDe, blocoFotos, abrirVisorFotos, tomDestaque } from "./pub-modelos.js?v=2";
+import { corpoDaPublicacao } from "./corpo-post.js?v=1";
 
 const POR_VEZ = 10;
 // Publicação de conta desativada (conta.js): escondida até ocultoAte.
@@ -107,7 +105,7 @@ const tipoDe = (p) => p.tipo || (p.enquete?.pergunta ? "enquete" : p.caixa?.perg
 const doTipo = (p) => tipoFeed === "tudo" || ["texto", "enquete", "caixa"].includes(tipoDe(p));
 const daAba = (p) => p._emDia ? tipoFeed === "tudo" && !tagAtual && !localAtual : !!(tagAtual || localAtual) || doTipo(p);
 // Reels: os vídeos já lidos + os mais novos do servidor, com as mesmas regras do Diário (silenciados, público...).
-const verReels = (comecarEm = null) => import("./reels.js?v=174").then((m) => m.abrirReels({ lista: todosPosts, oculto: postOculto, comecarEm, aoNovo: () => compor("video") }));
+const verReels = (comecarEm = null) => import("./reels.js?v=175").then((m) => m.abrirReels({ lista: todosPosts, oculto: postOculto, comecarEm, aoNovo: () => compor("video") }));
 // Veio do "Compartilhar" de outro app (compartilhar.html): lido uma vez e tirado do endereço.
 const recebidoId = pegarDaUrl();
 definirAoPublicarDiario((post) => ganchos.aoPublicar?.(post));
@@ -627,6 +625,7 @@ function mostrarFiltrados() {
 }
 function mostrarMais() {
   const lista = $("listaFeed");
+  adiantarNumeros(posts.slice(mostrados, mostrados + POR_VEZ * 2)); // os números destas e das próximas, juntos
   posts.slice(mostrados, mostrados + POR_VEZ).forEach((p, i) => {
     lista.appendChild(p._emDia ? cartaoEmDia(p) : cartaoPost(p));
     // Sugestões para você no meio do Diário (como no Instagram): depois da 4ª publicação, uma vez por lista.
@@ -768,7 +767,7 @@ function cartaoPost(post) {
     { rotulo: "Salvar em uma coleção", icone: "fotos", fn: () => escolherColecao(post) },
     { rotulo: "Compartilhar perfil", icone: "compartilhar", fn: () => compartilharPerfil(post.autorId, post.nome) },
     post.autorId === eu.uid && { rotulo: "Quem curtiu", icone: "curtir", fn: () => abrirQuemCurtiu(post) },
-    post.autorId === eu.uid && { rotulo: "Estatísticas", icone: "graf", fn: () => import("./estatisticas-post.js?v=222").then((m) => m.abrirEstatisticas(post)) },
+    post.autorId === eu.uid && { rotulo: "Estatísticas", icone: "graf", fn: () => import("./estatisticas-post.js?v=223").then((m) => m.abrirEstatisticas(post)) },
     post.autorId === eu.uid && { rotulo: "Editar publicação", icone: "lapis", fn: () => editarPublicacao(post, () => c.replaceWith(cartaoPost(post))) },
     post.autorId === eu.uid && { rotulo: "Público da publicação", sub: temPublico(post) ? resumoPublico(post.publico) : "", icone: "pessoa-mais", fn: () => editarPublicoDoPost(post, () => c.replaceWith(cartaoPost(post))) },
     post.autorId !== eu.uid && { rotulo: silenciado(post.autorId) ? `Mostrar ${nome.textContent} de novo` : `Silenciar ${nome.textContent}`, icone: "restringir",
@@ -811,120 +810,12 @@ function cartaoPost(post) {
     if (p.verificado) selo.style.display = "";
     if (p.nickname) { nick.textContent = "@" + p.nickname; nick.hidden = false; l2.hidden = false; }
   });
-  const url = urlSegura(post.mediaUrl);
-  // Título em cima (opcional, até 90 letras), logo abaixo de quem publicou.
-  if (post.titulo) c.appendChild(el("h3", "post-titulo", limparTexto(post.titulo)));
-  // Pessoas marcadas: fotinhas empilhadas + "com Ana e mais 2" (vale para todos os tipos de publicação).
-  if (Array.isArray(post.marcados) && post.marcados.length) c.appendChild(pessoasEmPilha(post.marcados, { classe: "post-com" }));
-  const layout = layoutDe(post);
-  // Descrição + #hashtags (sempre no fim, em etiquetas). Publicações antigas com hashtags no meio também ficam assim.
-  const { corpo, tags } = partesDoTexto(post.texto);
   const barra = barraInteracao(post);
-  // Texto com imagem casada: um cartão só (em cima, ao lado ou com o texto por cima da imagem).
-  const casada = post.estilo === "casada" && url && post.mediaTipo !== "video";
-  if (casada) { c._casada = blocoCasado(corpo, url, { layout, verMais: true }); c.appendChild(c._casada); }
-  const fotos = casada ? [] : fotosDoPost(post);
-  if (casada) { /* já desenhado acima */ }
-  else if (fotos.length && post.mediaTipo !== "video") {
-    // A foto aparece no recorte escolhido ao publicar (4:5, 1:1 ou 16:9), sem cortar de novo. Fotos antigas
-    // fora dessas medidas ficam entre 4:5 e 1,91:1. Toque duplo: curtir. Modelos: grade, mosaico,
-    // baralho, pizza e polaroid (pub-modelos.js); tocar numa foto deles abre em tela cheia.
-    const alt = post.titulo || (post.texto ? post.texto.slice(0, 80) : "Publicação");
-    const modelo = blocoFotos(fotos, { layout, alt, titulo: post.titulo, aoToqueDuplo: () => toqueDuplo(c._midia, barra), abrirFoto: (i) => abrirVisorFotos(fotos, i, carrosselFotos) });
-    const m = el("div", "post-midia-f" + (fotos.length > 1 ? " varias" : "") + (modelo ? " modelo mod-" + layout : ""));
-    c._midia = m;
-    if (modelo) m.appendChild(modelo);
-    else {
-      const car = carrosselFotos(fotos, { alt, aoToqueDuplo: () => toqueDuplo(m, barra) });
-      const img = car.querySelector("img"); img.loading = "lazy";
-      img.addEventListener("load", () => { const p = img.naturalWidth / Math.max(1, img.naturalHeight); m.style.setProperty("--prop", String(Math.min(1.91, Math.max(0.8, p)))); m.classList.toggle("alta", p < 0.8); }, { once: true });
-      m.appendChild(car);
-    }
-    m.title = "Toque duas vezes para curtir"; m._hfDuplo = () => toqueDuplo(m, barra);
-    c.appendChild(m);
-  } else if (url) {
-    const m = el("div", "post-midia-f" + (layout && layout !== "normal" ? " vd-" + layout : ""));
-    const v = document.createElement("video"); v.src = url; v.muted = true; v.loop = true; v.playsInline = true; v.preload = "metadata";
-    const som = el("button", "video-som"); som.type = "button"; som.setAttribute("aria-label", "Ligar o som"); som.appendChild(icone("mudo", "i s"));
-    som.addEventListener("click", (e) => { e.stopPropagation(); v.muted = !v.muted; som.replaceChildren(icone(v.muted ? "mudo" : "som", "i s")); som.setAttribute("aria-label", v.muted ? "Ligar o som" : "Desligar o som"); if (v.paused && !telaApp?.cobre()) v.play().catch(() => {}); });
-    // Abrir nos Reels (tela cheia), como no Instagram.
-    const ir = el("button", "video-reels"); ir.type = "button"; ir.setAttribute("aria-label", "Abrir em Vídeos"); ir.appendChild(icone("reels", "i s"));
-    ir.addEventListener("click", (e) => { e.stopPropagation(); v.pause(); verReels(post.id); });
-    m.appendChild(ir);
-    v.addEventListener("click", () => (v.paused ? v.play() : v.pause()));
-    v._hfToca = true; m._hfDuplo = () => toqueDuplo(m, barra);
-    m.classList.add("video"); m.append(v, som); vigiaVideo?.observe(v);
-    c._video = m;
-    c.appendChild(m);
-  }
-  const enq = blocoEnquete(post);
-  if (enq) { if (layout === "cartoes" || layout === "duelo") enq.classList.add("enq-" + layout); c.appendChild(enq); }
-  const cx = blocoCaixa(post);
-  if (cx) c.appendChild(cx);
-  if (corpo && !casada) {
-    // Só texto (sem foto, enquete ou caixa de perguntas): citação, simples ou destaque (cartão colorido).
-    const soTexto = !url && !post.enquete?.pergunta && !post.caixa?.pergunta;
-    let estilo = soTexto ? (post.layout ? layout : (corpo.length <= 500 ? "citacao" : "simples")) : "";
-    if (estilo === "destaque" && corpo.length > 320) estilo = "citacao";
-    const t = descricaoPost(corpo, "post-texto" + (soTexto ? " so-texto" : "") + (estilo && estilo !== "simples" ? " " + estilo : "") + (estilo === "simples" ? " simples" : ""), estilo === "citacao" ? 7 : estilo === "destaque" ? 8 : 4);
-    if (estilo === "destaque") { const [a, b] = tomDestaque(post.id); t.style.setProperty("--d1", a); t.style.setProperty("--d2", b); t.classList.toggle("menor", corpo.length > 140); }
-    c.appendChild(t);
-    // Sem foto/vídeo (texto, enquete ou caixa), o texto também aceita o toque duplo (o coração da barra acende).
-    if (!url) c._texto = t;
-  }
-  if (tags.length) c.appendChild(etiquetasTags(tags));
-  // Publicação só de texto: toque duplo no texto curte (como na foto).
-  if (c._texto) { toqueDuploEm(c._texto, () => toqueDuplo(c._texto, barra, true)); c._texto._hfDuplo = () => toqueDuplo(c._texto, barra, true); }
-  if (c._casada) { toqueDuploEm(c._casada, () => toqueDuplo(c._casada, barra)); c._casada._hfDuplo = () => toqueDuplo(c._casada, barra); }
+  corpoDaPublicacao(c, post, { barra, observar: vigiaVideo, coberto: () => telaApp?.cobre(), verVideos: verReels });
   c.appendChild(barra);
   // Autor com "Proteger minhas fotos e publicações": some ao imprimir e as fotos ganham a marca d'água com o seu @.
   if (!post._previa) protegerSe(post.autorId, c, () => [c._midia, c._video, c._casada?.querySelector("img")?.parentElement].filter(Boolean));
   return c;
-}
-// Descrição com "ver mais / ver menos": só aparece se o texto passar das linhas (medido depois de desenhar).
-function descricaoPost(texto, classe, linhas = 4) {
-  const p = el("div", classe);
-  const sp = comMencoes(el("span", "pt-c"), texto);
-  p.style.setProperty("--linhas", linhas);
-  p.appendChild(sp);
-  const longo = texto.length > 180 || texto.split("\n").length > linhas;
-  if (!longo) return p;
-  p.classList.add("curto");
-  const vm = el("button", "ver-mais", "ver mais"); vm.type = "button"; vm.setAttribute("aria-expanded", "false");
-  vm.addEventListener("click", (e) => {
-    e.stopPropagation();
-    const abrir = p.classList.contains("curto");
-    p.classList.toggle("curto", !abrir); vm.textContent = abrir ? "ver menos" : "ver mais"; vm.setAttribute("aria-expanded", String(abrir));
-    if (!abrir) p.closest(".post-card")?.scrollIntoView?.({ block: "nearest" });
-  });
-  p.appendChild(vm);
-  // Cabe inteiro? Some o botão. Só mede com a publicação À VISTA: escondida (aba da rede escondida, lista montada antes de
-  // aparecer) a altura é 0, tudo parecia caber e o "ver mais" sumia de textos longos (10/11/2026).
-  const conferir = () => {
-    if (!p.isConnected || !sp.clientHeight) return false;
-    if (p.classList.contains("curto") && sp.scrollHeight <= sp.clientHeight + 2) { p.classList.remove("curto"); vm.remove(); }
-    return true;
-  };
-  if (typeof ResizeObserver === "function") { const ro = new ResizeObserver(() => { if (conferir()) ro.disconnect(); }); ro.observe(sp); }
-  else requestAnimationFrame(() => { if (!conferir()) setTimeout(conferir, 400); });
-  return p;
-}
-function etiquetasTags(tags) { return rodapeHashtags(tags); }
-// Dois toques rápidos no elemento (links e "ver mais" continuam funcionando com um toque).
-function toqueDuploEm(alvo, fn) {
-  let ultimo = 0;
-  alvo.addEventListener("click", (e) => {
-    if (e.target.closest("a, button, .enquete")) return;
-    const agora = Date.now();
-    if (agora - ultimo < 320) { ultimo = 0; window.getSelection?.()?.removeAllRanges?.(); fn(); return; }
-    ultimo = agora;
-  });
-}
-// Toque duplo: curte na hora (nunca tira). Na publicação só de texto (simples) só o coração da barra pula.
-async function toqueDuplo(m, barra, simples = false) {
-  if (!barra.curtir) return;
-  if (simples) { barra.curtir.pular(); await barra.curtir.curtir(); return; }
-  await coracaoNaFoto(m, () => barra.curtir.curtir());
 }
 
 // ---------- lateral (computador) ----------
@@ -949,7 +840,7 @@ async function pintarLateral() {
 // o que abre por cima (Flash, Vídeos, comentários, publicar) continuam sendo a página.
 function blocosDoDiario() {
   const l = [], por = (x) => { if (x && !x.hidden && x.getClientRects().length) l.push(x); };
-  por($("storiesFeed"));
+  por($("storiesFeed")); por($("abasDiario"));
   for (const x of $("listaFeed").children) por(x);
   por($("maisFeed"));
   return l;
@@ -959,7 +850,7 @@ function ligarDiarioNoApp() {
   let pronto = false;
   telaApp = ligarTelaNativa({
     nome: "diario", some: true, segue: true,
-    topo: () => [document.querySelector("header.topo"), $("abasDiario")],
+    topo: () => document.querySelector("header.topo"),
     blocos: blocosDoDiario,
     flut: () => [$("btnComporFeed"), document.querySelector(".hf-novas.on"), document.querySelector(".pub-guardada.dentro")].filter(Boolean),
     pronta: () => pronto && aba === "diario" && !tagAtual && !localAtual,

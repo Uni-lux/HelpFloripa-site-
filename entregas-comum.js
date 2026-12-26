@@ -114,7 +114,7 @@ export function abrirTela(titulo, { busca = false, placeholder = "" } = {}) {
     if (mexeu && !f.dataset.semPerguntar) {
       perguntando = true;
       let ok = true;
-      try { const { confirmarHF } = await import("./confirmar.js?v=25"); ok = await confirmarHF({ titulo: "Sair sem salvar?", texto: "O que você escreveu nesta tela não será guardado.", ok: "Sair sem salvar", cancelar: "Continuar", icone: "alerta" }); } catch {}
+      try { const { confirmarHF } = await import("./confirmar.js?v=26"); ok = await confirmarHF({ titulo: "Sair sem salvar?", texto: "O que você escreveu nesta tela não será guardado.", ok: "Sair sem salvar", cancelar: "Continuar", icone: "alerta" }); } catch {}
       perguntando = false;
       if (!ok) return;
     }

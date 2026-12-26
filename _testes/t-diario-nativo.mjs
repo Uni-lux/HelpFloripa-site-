@@ -1,7 +1,7 @@
 // Diário desenhado pelo app do Android (tela-nativa.js, telas-nativas.js + TelaRetrato.java, 26/12/2026): o desenho que a página manda, quando a tela
 // aparece e o que os toques de lá fazem aqui. App de mentira; a tela de verdade é o DiarioNoAparelhoTest (usa saida/feed-modelo*.json).
 // Uso: ./emulador.sh && node servidor-csp.mjs && node seed.mjs && node t-diario-nativo.mjs [360] [claro] [antigo]
-import fs from "fs";
+import fs from "fs"; import { execSync } from "child_process";
 import { navegador, entrar, USUARIOS as U } from "./nav.mjs";
 import { initializeApp } from "firebase-admin/app"; import { getFirestore, Timestamp } from "firebase-admin/firestore";
 initializeApp({ projectId: "demo-hf" }); const db = getFirestore();
@@ -17,7 +17,7 @@ const app = ({ uid, claro, v }) => {
   window.Capacitor = { isNativePlatform: () => true, Plugins: {
     MensagensNativas: { preparar: async () => { throw new Error("fora do teste"); }, esconder: async () => {}, mostrar: async () => {}, estado: async () => {}, desligar: async () => {} },
     TelasNativas: {
-      preparar: async () => ({ ok: true, copia: false, v }), transparente: async ({ sim }) => { N.transp = sim; },
+      preparar: async () => ({ ok: true, copia: false, v }), transparente: async ({ sim }) => { N.transp = sim; }, vidro: async ({ sim }) => { N.vidro = sim; },
       receber: async ({ m }) => { m = JSON.parse(JSON.stringify(m)); N.m.push(m); const t = T[m.tela] ||= { b: {}, ordem: [] }; if (!("aviso" in m)) Object.assign(t.b, m.b || {}); for (const k of ["ordem", "topo", "fundo", "w", "flut", "some", "segue"]) if (k in m) t[k] = m[k]; },
       mostrar: async (o) => { N.mostrar.push(o); N.visivel = o.tela; N.transp = false; }, esconder: async () => { N.visivel = ""; }, desligar: async () => { N.visivel = ""; }
     }
@@ -35,7 +35,7 @@ for (const id of ["dnfotos", "dntexto"]) await db.doc(`curtidas/${id}_${U.ana}`)
 
 const erros = [];
 const A = await navegador({ mobile: true, rede: true });
-await A.ctx.addInitScript(app, { uid: U.ana, claro: CLARO, v: ANTIGO ? undefined : 2 });
+await A.ctx.addInitScript(app, { uid: U.ana, claro: CLARO, v: ANTIGO ? undefined : tem("v2") ? 2 : 3 });
 // O Firebase de teste trava com as 4 abas da rede abertas: aqui só o Diário (e o Perfil, no fim).
 await A.ctx.route(/\/(mural|mensagens)\.html/, (r) => r.fulfill({ contentType: "text/html", body: "<title>x</title>" }));
 let comPerfil = ANTIGO; await A.ctx.route(/\/usuarios\.html/, (r) => (comPerfil ? r.fallback() : r.fulfill({ contentType: "text/html", body: "<title>x</title>" })));
@@ -59,7 +59,7 @@ if (ANTIGO) {
 ok(await vis("diario", 25000), "o Diário aparece desenhado pelo app");
 await espera(2500);
 const l1 = await tudo(), t1 = l1.map(textos).join(" ¦ ");
-ok(/Para você/.test(t1) && /Seguindo/.test(t1) && /Textos/.test(t1) && l1[0].h > 80, "o topo leva a marca e as abas juntas");
+ok(/Para você/.test(t1) && /Seguindo/.test(t1) && /Textos/.test(t1) && l1[0].h < 80 && !/Seguindo/.test(textos(l1[0])) && l1.findIndex((r) => /Seguindo/.test(textos(r))) > l1.findIndex((r) => /Seu flash|Criar/.test(textos(r))), "as abas ficam embaixo do flash, fora do topo");
 ok(/Seu flash|Criar/.test(t1) && /Só um texto para o Diário no app/.test(t1) && /Qual prefere\?/.test(t1), "Flash, texto e enquete no desenho");
 const T = await n(() => window.__n.T.diario); ok(T.some === 1 && T.segue === 1, "o topo some ao descer e a página acompanha");
 ok(T.flut?.length === 1 && T.flut[0].l.some((x) => x[0] === "b") && T.flut[0].x > 200, "o + vai solto, por cima");
@@ -86,10 +86,20 @@ ok(await q().evaluate(() => !document.getElementById("barraRede").style.transfor
 const rm = await n(() => window.__n.m.length); await espera(700); ok(await n((a) => !window.__n.m.slice(a).some((x) => "rolar" in x), rm), "sem devolver a rolagem para o app");
 await manda({ acao: "rolou", y: 0 }); await espera(300);
 
-ok(await tocar("Comentar", tx.i) && await vis(""), "comentários abrem na página e a tela sai da frente");
+if (tem("v2")) ok(await tocar("Comentar", tx.i) && await vis(""), "app de antes: comentários abrem na página e a tela sai da frente");
+else {
+  ok(await tocar("Comentar", tx.i) && await esperar(() => n(() => window.__n.vidro === true)), "comentários abrem por cima e a tela do app fica parada atrás"); await espera(700);
+  ok(await n(() => window.__n.visivel === "diario"), "sem trocar uma pela outra");
+  // Fundo transparente de verdade: o ponto fora da janela não tem cor própria da página (só o véu da janela).
+  await p.screenshot({ omitBackground: true, path: "saida/vidro.png" });
+  const al = JSON.parse(execSync(`python3 -c "from PIL import Image; i=Image.open('saida/vidro.png').convert('RGBA'); w,h=i.size; print([i.getpixel((w//2,20))[3], i.getpixel((w//2,h-60))[3]])"`).toString());
+  ok(al[0] < 230 && al[1] > 250, "a página fica transparente fora da janela " + al);
+  await q().click("#folhaComentarios .cf-campo textarea"); ok(await q().evaluate(() => document.activeElement?.closest("#folhaComentarios") !== null), "os toques chegam na janela");
+}
 await esperar(() => q().evaluate(() => !!document.querySelector(".folha.aberta"))); await espera(500); await q().evaluate(() => document.querySelector(".folha.aberta [data-fechar]").click()); ok(await vis("diario"), "fechou, a tela volta");
-ok(await tocar("Criar uma publicação") && await vis("") && await esperar(() => q().evaluate(() => !!document.querySelector("#folhaPublicar.aberta"))), "o + abre o formulário");
-await espera(500); await q().evaluate(() => document.querySelector("#folhaPublicar [data-fechar]").click()); await vis("diario");
+await espera(600); ok(await n(() => !window.__n.vidro) && await q().evaluate(() => !document.documentElement.classList.contains("app-vidro") && document.documentElement.classList.contains("app-cobre")), "fechou: a tela volta para a frente");
+ok(await tocar("Criar uma publicação") && await vis(tem("v2") ? "" : "diario") && await esperar(() => q().evaluate(() => !!document.querySelector("#folhaPublicar.aberta"))), "o + abre o formulário");
+await espera(500); await q().evaluate(() => document.querySelector("#folhaPublicar [data-fechar]").click()); await vis("diario"); await espera(900);
 ok(await tocar("Textos") && await esperar(async () => { const r = (await tudo()).map(textos).join(" "); return r.includes("Só um texto") && !r.includes("Três fotos"); }), "a aba Textos muda a lista no app");
 await tocar("Para você"); await esperar(async () => (await tudo()).map(textos).join(" ").includes("praia") || !!(await cartao("Três fotos")));
 

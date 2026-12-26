@@ -9,7 +9,7 @@
 // - Barra inferior, avisos (notificações) e presença online.
 // =====================================================
 import { gravarNaRede } from "./gravar-rede.js?v=1";
-import { montarBarra, marcarBarra } from "./barra-rede.js?v=24";
+import { montarBarra, marcarBarra, anotarAvatarBarra } from "./barra-rede.js?v=25";
 import { pedirLocalizacao, posicaoDe, rotuloPosicao } from "./perto.js?v=3";
 import { comRitmo, comRitmoNovo } from "./ritmo.js?v=8";
 import { garantirConversa, idConversa, decidirSolicitacao, aceitaAoEscrever } from "./conversa-acesso.js?v=7";
@@ -17,7 +17,7 @@ import { editarImagem, dataUrlParaBlob } from "./editor-imagem.js?v=7";
 import { conferirEmail, emailPendente, MSG_EMAIL, midiaSegura } from "./seguranca.js?v=8";
 import { ouvirReclamacoes, TEXTO_RECLAMACAO, linkReclamacao } from "./avisos-reclamacoes.js?v=18";
 import { ouvirItensEquipe, TEXTO_EQUIPE, linkEquipe } from "./avisos-equipe.js?v=3";
-import "./painel-avisos.js?v=77";
+import "./painel-avisos.js?v=78";
 import { docComValidade, docsComValidade, docsPorIds, esquecer } from "./leituras.js?v=9";
 import { docRapido } from "./rapido.js?v=1";
 import { resumoPublico, temPublico } from "./publico-alvo.js?v=1";
@@ -31,10 +31,10 @@ import { fontesDoSino, ouvirFonte } from "./sino-fontes.js?v=2";
 import { casca } from "./quadro-rede.js?v=4";
 import { palavrasBusca } from "./pessoas.js?v=11"; // o sino abre o painel de notificações na própria página
 import { registrarGosto, PESO } from "./gosto.js?v=2";
-import { confirmarHF } from "./confirmar.js?v=25";
+import { confirmarHF } from "./confirmar.js?v=26";
 import { seletorDuracao, fimEscolhido, fimDaEnquete, encerrada, faltaTexto, dataCurta, resumoResultado, guardarInfoEnquete, enquetesEncerradas, textoEnqueteFim, linhaChave, MAX_PUB_MIN, lerContasEnquete, resultadoFinal, sortearFatia, pedacoDaEnquete } from "./enquetes.js?v=7";
 import { definirLeitor, proteger, ehProtegido } from "./protecao.js?v=5";
-import "./sem-menu-imagem.js?v=10"; // segurar a foto não abre o menu de baixar/compartilhar
+import "./sem-menu-imagem.js?v=11"; // segurar a foto não abre o menu de baixar/compartilhar
 import "./fotos-suaves.js?v=1"; // fotos entram suaves
 import { formatarTexto, organizarHashtags, hashtagsDe, limparTitulo, partesDoTexto, MAX_TITULO, MAX_TAGS, MAX_TAG_LEN } from "./texto-pub.js?v=3";
 import { modelosDe, layoutDe, desenhoModelo, abrirVisorFotos } from "./pub-modelos.js?v=2";
@@ -49,6 +49,7 @@ const SIMBOLOS = `<symbol id="i-casa" viewBox="0 0 24 24"><path d="M4 10.5L12 4l
 <symbol id="i-fio" viewBox="0 0 24 24"><path d="M3 15c3-6 6 4 9-2s6 4 9-2"/><circle cx="12" cy="13" r="1.6" fill="currentColor"/></symbol>
 <symbol id="i-curtir" viewBox="0 0 24 24"><path d="M12 20.500S3.500 15.700 3.500 9.500A4.800 4.800 0 0 1 12 6.400a4.800 4.800 0 0 1 8.500 3.100c0 6.200-8.500 11-8.500 11z"/></symbol>
 <symbol id="i-curtir-c" viewBox="0 0 24 24"><path d="M12 20.500S3.500 15.700 3.500 9.500A4.800 4.800 0 0 1 12 6.400a4.800 4.800 0 0 1 8.500 3.100c0 6.200-8.500 11-8.500 11z" fill="currentColor"/></symbol>
+<symbol id="i-fone" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.6"/><path d="M10.5 18.5h3"/></symbol>
 <symbol id="i-coracao" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.4-7.5-10A4.3 4.3 0 0112 7.3 4.3 4.3 0 0119.5 10c0 5.6-7.5 10-7.5 10z"/></symbol>
 <symbol id="i-bloquear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/></symbol>
 <symbol id="i-restringir" viewBox="0 0 24 24"><path d="M12 3.5l7 3v5.2c0 4.2-2.9 7.6-7 8.8-4.1-1.2-7-4.6-7-8.8V6.5z"/><path d="M9 12h6"/></symbol>
@@ -828,13 +829,16 @@ function contador(k) {
   const c = contadores[k];
   return c && Date.now() - c.em < CONT_VALIDADE ? c.v : undefined;
 }
+// O último número conhecido (até 3 dias): aparece já no primeiro desenho; o de agora entra por trás.
+const CONT_VELHO = 3 * 86400000;
+const contadorVelho = (k) => { contador(k); return contadores[k]?.v; };
 let gravandoCont = 0;
 function guardarContador(k, v) {
   contador(k); contadores[k] = { v, em: Date.now() };
   clearTimeout(gravandoCont);
   gravandoCont = setTimeout(() => {
     const agora = Date.now();
-    contadores = Object.fromEntries(Object.entries(contadores).filter(([, c]) => agora - c.em < CONT_VALIDADE).slice(-400));
+    contadores = Object.fromEntries(Object.entries(contadores).filter(([, c]) => agora - c.em < CONT_VELHO).sort((a, b) => a[1].em - b[1].em).slice(-600));
     try { localStorage.setItem(CONTADORES, JSON.stringify(contadores)); } catch {}
   }, 300);
 }
@@ -900,6 +904,30 @@ export async function lerResumosEstrelas(ids) {
   }));
   return r;
 }
+// Curtidas (com a sua), comentários e republicações de várias publicações DE UMA VEZ, antes de elas aparecerem (26/12/2026, relato do dono: "vou
+// descendo e as curtidas vão surgindo devagarinho"; cada barra lia os próprios números quando chegava perto da tela).
+const adiantando = new Map(); // postId → promessa
+const SEMPRE_COM_RESUMO = Date.UTC(2026, 11, 11); // publicação de depois disso sem diario_notas = nenhuma curtida (quem conta é o servidor)
+export function adiantarNumeros(posts) {
+  const lista = posts.filter((p) => p?.id && !p._previa && !adiantando.has(p.id) && !(cacheEstrelas.has(p.id) && cacheNComent.has(p.id) && contasRepub.has(p.id)));
+  if (!lista.length) return Promise.resolve();
+  const ids = lista.map((p) => p.id);
+  const curtidas = Promise.all([
+    lerResumosEstrelas(ids),
+    docsPorIds(fb, "curtidas", ids.map((id) => `${id}_${eu.uid}`), 30 * 60000).catch(() => null)
+  ]).then(([res, minhas]) => Promise.all(lista.map(async (p) => {
+    let r = res.get(p.id); const nova = (p.criadoEm?.toMillis?.() || 0) > SEMPRE_COM_RESUMO;
+    if (!r) { if (!nova) return; r = comEsperado(p.id, { ...resumoDe({}), comResumo: true }); guardarContador("r:" + p.id, r); }
+    if (!minhas || cacheEstrelas.has(p.id)) return;
+    const m = minhas.get(`${p.id}_${eu.uid}`), minha = Number(m?.nota ?? m?.data?.()?.nota) || 0;
+    cacheEstrelas.set(p.id, { media: r.media, n: r.total, dist: r.dist, comResumo: r.comResumo, minha }); guardarContador("m:" + p.id, minha);
+  }))).catch(() => {});
+  const tudo = Promise.all(ids.map((id) => {
+    const um = Promise.all([curtidas, contarComentarios(id), contarRepublicacoes(id).catch(() => 0)]).finally(() => { if (adiantando.get(id) === um) adiantando.delete(id); });
+    adiantando.set(id, um); return um;
+  }));
+  return tudo.then(() => {}, () => {});
+}
 export async function infoEstrelas(postId, { recarregar = false } = {}) {
   if (!recarregar && cacheEstrelas.has(postId)) return cacheEstrelas.get(postId);
   const guardado = recarregar ? undefined : contador("r:" + postId);
@@ -910,7 +938,7 @@ export async function infoEstrelas(postId, { recarregar = false } = {}) {
     (recarregar ? fb.getDoc(ref) : docComValidade(fb, ["curtidas", ref.id], 30 * 60000)).then((s) => (s.exists() ? Number(s.data().nota) || 0 : 0)).catch(() => 0)
   ]);
   const r = { media: res.media, n: res.total, dist: res.dist, comResumo: res.comResumo, minha };
-  cacheEstrelas.set(postId, r);
+  cacheEstrelas.set(postId, r); guardarContador("m:" + postId, minha);
   return r;
 }
 // De onde a pessoa está vendo (estatísticas do autor): principais, seguindo, amigos, perfil, link, tag, salvos.
@@ -1074,7 +1102,13 @@ export function botaoCurtir(post, botao) {
   };
   pintar();
   // Na sua publicação o número vem sempre do servidor (nos outros vale a cópia de até 5 min): é você que quer ver chegar.
-  quandoVisivel(b, () => infoEstrelas(post.id, { recarregar: meu && !post._previa }).then((i) => { if (!gravando && on === salvo) receber(i); }).catch(() => {}));
+  // O último número conhecido já entra no primeiro desenho; se a página pediu todos juntos (adiantarNumeros), o de agora vem dali.
+  const chegou = (i) => { if (!gravando && on === salvo) receber(i); };
+  const antes = cacheEstrelas.get(post.id) || (contadorVelho("r:" + post.id) && { n: contadorVelho("r:" + post.id).total, minha: contadorVelho("m:" + post.id) || 0 });
+  if (antes) { chegou(antes); lido = cacheEstrelas.has(post.id); }
+  const juntos = adiantando.get(post.id);
+  if (juntos) juntos.then(() => infoEstrelas(post.id)).then(chegou).catch(() => {});
+  else quandoVisivel(b, () => infoEstrelas(post.id, { recarregar: meu && !post._previa }).then(chegou).catch(() => {}));
   b.addEventListener("click", (e) => {
     if (meu && e.target.closest?.(".n")) { abrirQuemCurtiu(post); return; }
     const quer = !on; if (quer) b.pular(); mudar(quer);
@@ -1600,7 +1634,7 @@ export async function verRespostasCaixa(item, alvo, aoMudar) {
       acao("chat", "Responder", () => responderNoChat(r.uid, cartaoRespostaCaixa(item.caixa, r, alvo)));
     }
     // Pôr a resposta no seu flash (como no Instagram): pergunta + resposta, sem o nome de quem respondeu.
-    acao("raio", "No flash", () => import("./stories.js?v=227").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
+    acao("raio", "No flash", () => import("./stories.js?v=228").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
     acao("lixo", "Apagar", async () => {
       if (!(await confirmarHF({ titulo: "Apagar esta resposta?", texto: "Ela some da sua caixa de perguntas.", ok: "Apagar", icone: "lixo" }))) return;
       try { await fb.deleteDoc(fb.doc(fb.db, "caixa_respostas", r.id)); todas = todas.filter((x) => x.id !== r.id); pintarNums(); pintarLista(); aoMudar?.(); } catch (e) { toast("Não foi possível apagar: " + erroAmigavel(e)); }
@@ -1728,7 +1762,7 @@ export async function contarRepublicacoes(postId) {
   if (c && Date.now() - c.em < 5 * 60000) return c.n;
   const s = await fb.getCountFromServer(fb.query(fb.collection(fb.db, "republicacoes"), fb.where("postId", "==", postId)));
   const n = s.data().count;
-  contasRepub.set(postId, { n, em: Date.now() });
+  contasRepub.set(postId, { n, em: Date.now() }); guardarContador("p:" + postId, n);
   return n;
 }
 export async function alternarRepublicar(post) {
@@ -1808,7 +1842,11 @@ export function barraInteracao(post, { aoComentar } = {}) {
     bM.lastChild.textContent = "Comentar"; bM.contar(n);
     bM.setAttribute("aria-label", n ? `Comentários (${n})` : "Comentar");
   };
-  quandoVisivel(barra, () => { contarComentarios(post.id).then(pintarN); contarRepublicacoes(post.id).then((n) => pintarRepub(n)).catch(() => {}); });
+  if (contadorVelho("c:" + post.id)) pintarN(contadorVelho("c:" + post.id));
+  if (contadorVelho("p:" + post.id)) pintarRepub(contadorVelho("p:" + post.id));
+  const numeros = () => { contarComentarios(post.id).then(pintarN); contarRepublicacoes(post.id).then((n) => pintarRepub(n)).catch(() => {}); };
+  const juntos = adiantando.get(post.id);
+  if (juntos) juntos.then(numeros, numeros); else quandoVisivel(barra, numeros);
   bR.addEventListener("click", async () => {
     if (meu) { verQuemRepublicou(post); return; }
     bR.classList.add("pulo"); setTimeout(() => bR.classList.remove("pulo"), 400);
@@ -2089,7 +2127,7 @@ export function montarComentarios(alvo, post, { aoMudar } = {}) {
     const q = quemComentaDe(post);
     if (dono) {
       const b = el("button", "coment-quem"); b.type = "button";
-      b.append(icone("chat", "i xs"), el("span", null, "Quem pode comentar: "), el("strong", null, QUEM_COMENTA[q].replace(" (comentários desativados)", "")), icone("avancar", "i xs"));
+      b.append(el("span", null, { todos: "Todos podem comentar", seguidores: "Só seguidores podem comentar", mutuos: "Só quem você segue de volta comenta", ninguem: "Comentários desativados" }[q]), icone("avancar", "i xs"));
       b.addEventListener("click", () => abrirOpcoes("Quem pode comentar", Object.entries(QUEM_COMENTA).map(([k, rot]) => ({
         rotulo: rot + (k === q ? "  ✓" : ""), icone: k === "ninguem" ? "bloquear" : k === "todos" ? "teia" : "pessoa-mais",
         sub: k === "mutuos" ? "Quem segue você e você segue de volta" : k === "ninguem" ? "Ninguém comenta; os comentários ficam escondidos" : "",
@@ -2158,33 +2196,30 @@ export function montarComentarios(alvo, post, { aoMudar } = {}) {
     });
   };
 
+  // A reação aparece na hora; se o servidor recusar, volta como estava.
+  const reagindo = new Set();
   async function reagir(c, emoji, pintarReacao) {
+    if (reagindo.has(c.id)) return;
+    reagindo.add(c.id);
     const ref = fb.doc(fb.db, "curtidas_comentarios", `${c.id}_${eu.uid}`);
-    const r = reacoes.get(c.id) || { n: 0, eu: null, por: new Map(), quem: [] };
-    if (!r.quem) r.quem = [];
-    const antes = r.eu;
-    const tirar = antes === emoji;
+    const antes = reacoes.get(c.id)?.eu || null, nova = antes === emoji ? null : emoji;
+    const por = (e) => {
+      const r = reacoes.get(c.id) || { n: 0, eu: null, por: new Map(), quem: [] };
+      if (r.eu) { r.por.set(r.eu, Math.max(0, (r.por.get(r.eu) || 1) - 1)); r.n = Math.max(0, r.n - 1); }
+      if (e) { r.por.set(e, (r.por.get(e) || 0) + 1); r.n++; }
+      r.eu = e;
+      r.quem = (r.quem || []).filter((q) => q.uid !== eu.uid);
+      if (e) r.quem.unshift({ uid: eu.uid, e, em: Date.now() });
+      reacoes.set(c.id, r); pintarReacao();
+    };
     try {
-      if (tirar) await fb.deleteDoc(ref);
-      else {
-        if (await precisaEmail()) return;
-        try {
-          if (antes) await fb.updateDoc(ref, { reacao: emoji });
-          else await fb.setDoc(ref, { comentarioId: c.id, uid: eu.uid, reacao: emoji, comentarioAutorId: c.autorId, criadoEm: fb.serverTimestamp() });
-        } catch (e) {
-          // Regras de antes: só curtida (sem emoji).
-          if (e?.code !== "permission-denied" || antes) throw e;
-          await fb.setDoc(ref, { comentarioId: c.id, uid: eu.uid, criadoEm: fb.serverTimestamp() });
-          emoji = "❤️"; toast("Por enquanto conta como curtida. Os outros emojis chegam quando as regras novas forem publicadas.");
-        }
-      }
-      if (antes) { r.por.set(antes, Math.max(0, (r.por.get(antes) || 1) - 1)); r.n--; }
-      if (!tirar) { r.por.set(emoji, (r.por.get(emoji) || 0) + 1); r.n++; r.eu = emoji; } else r.eu = null;
-      r.quem = r.quem.filter((q) => q.uid !== eu.uid);
-      if (!tirar) r.quem.unshift({ uid: eu.uid, e: emoji, em: Date.now() });
-      reacoes.set(c.id, r);
-      pintarReacao();
-    } catch (e) { toast("Não foi possível reagir: " + erroAmigavel(e)); }
+      if (nova && await precisaEmail()) return;
+      por(nova);
+      if (!nova) await fb.deleteDoc(ref);
+      else if (antes) await fb.updateDoc(ref, { reacao: nova });
+      else await fb.setDoc(ref, { comentarioId: c.id, uid: eu.uid, reacao: nova, comentarioAutorId: c.autorId, criadoEm: fb.serverTimestamp() });
+    } catch (e) { por(antes); toast("Não foi possível reagir: " + erroAmigavel(e)); }
+    finally { reagindo.delete(c.id); }
   }
 
   // Quem reagiu: cada pessoa com o emoji que escolheu; filtro por emoji (Todas · ❤️ 3 · 😂 1 ...).
@@ -2249,35 +2284,50 @@ export function montarComentarios(alvo, post, { aoMudar } = {}) {
     topo.appendChild(el("span", "coment-quando", tempoRelativo(paraData(c.criadoEm)) + (c.editadoEm ? " · editado" : "")));
     if (c.oculto) topo.appendChild(el("span", "etiqueta", meu && !dono ? "Oculto pelo autor" : "Oculto"));
     obterPerfil(c.autorId).then((p) => { if ((p.desativadaAte?.toMillis?.() ?? 0) > Date.now()) { linha.remove(); return; } if (p.nome) { nm.textContent = nomeCurto(p.nome); nm.title = p.nome; } if (p.nome || p.fotoPerfil) pintarAvatar(av, p.fotoPerfil || c.foto, p.nome || c.nome); });
-    const mais = el("button", "icone-btn coment-mais"); mais.type = "button"; mais.setAttribute("aria-label", "Opções do comentário"); mais.appendChild(icone("pontos", "i xs"));
-    topo.appendChild(mais);
+    const mais = el("button", "coment-mais"); mais.type = "button"; mais.setAttribute("aria-label", "Opções do comentário"); mais.appendChild(icone("pontos", "i xs"));
     const texto = comMencoes(el("p", "coment-texto"), c.texto);
     if (!c.texto) texto.hidden = true;
     const extra = conteudoComentario(c);
     const acoes = el("div", "coment-acoes");
+    // Coração à direita (um toque), com o número embaixo (toque = quem reagiu); os outros emojis aparecem na linha de baixo.
+    const lado = el("div", "coment-lado");
     const bReagir = el("button", "coment-reagir"); bReagir.type = "button";
-    const resumo = el("button", "coment-reacoes"); resumo.type = "button"; resumo.setAttribute("aria-label", "Reações");
+    const resumo = el("button", "coment-reacoes"); resumo.type = "button"; resumo.setAttribute("aria-label", "Ver quem reagiu");
+    const emos = el("button", "coment-emos"); emos.type = "button"; emos.setAttribute("aria-label", "Ver as reações");
     const pintarReacao = () => {
       const r = reacoes.get(c.id) || { n: 0, eu: null, por: new Map() };
-      bReagir.textContent = r.eu ? `${r.eu} Reagiu` : "Reagir";
-      bReagir.classList.toggle("ativo", !!r.eu);
-      const top = [...r.por.entries()].filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).slice(0, 3);
-      resumo.hidden = !r.n;
-      resumo.replaceChildren(el("span", "emojis", top.map(([e]) => e).join("")), el("span", "n", numero(r.n)));
+      bReagir.replaceChildren(r.eu && r.eu !== "❤️" ? el("span", "emo", r.eu) : icone("coracao", "i"));
+      bReagir.classList.toggle("ativo", r.eu === "❤️");
+      bReagir.setAttribute("aria-pressed", String(!!r.eu));
+      bReagir.setAttribute("aria-label", r.eu ? `Tirar a reação ${r.eu}` : "Curtir o comentário (segure para ver outras reações)");
+      const top = [...r.por.entries()].filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([e]) => e);
+      resumo.hidden = !r.n; resumo.textContent = numero(r.n);
+      emos.hidden = !top.some((e) => e !== "❤️"); emos.replaceChildren(...top.map((e) => el("span", null, e)));
     };
+    lado.append(bReagir, resumo);
     pintarReacao();
-    // Toque: escolher o emoji (ou tirar a reação); segurar / clique direito também abre a escolha.
+    // Toque: curtir (ou tirar a reação); segurar / clique direito: escolher o emoji.
     let segurar = null, abriu = false;
     bReagir.addEventListener("pointerdown", () => { abriu = false; segurar = setTimeout(() => { abriu = true; navigator.vibrate?.(12); seletorReacao(c, bReagir, pintarReacao); }, 420); });
     ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => bReagir.addEventListener(ev, () => clearTimeout(segurar)));
     bReagir.addEventListener("contextmenu", (e) => { e.preventDefault(); abriu = true; seletorReacao(c, bReagir, pintarReacao); });
-    bReagir.addEventListener("click", () => { if (abriu) { abriu = false; return; } const r = reacoes.get(c.id); if (r?.eu) reagir(c, r.eu, pintarReacao); else seletorReacao(c, bReagir, pintarReacao); });
+    bReagir.addEventListener("click", () => { if (abriu) { abriu = false; return; } const r = reacoes.get(c.id); reagir(c, r?.eu || "❤️", pintarReacao); });
     resumo.addEventListener("click", () => quemReagiu(c));
-    acoes.appendChild(bReagir);
+    emos.addEventListener("click", () => quemReagiu(c));
     if (!form.hidden || dono) { const b = el("button", "coment-responder", "Responder"); b.type = "button"; b.addEventListener("click", () => { respondendo = c; respTx.textContent = `Respondendo a ${nm.textContent}`; resp.hidden = false; tx.placeholder = `Responder a ${nm.textContent}...`; tx.focus(); }); acoes.appendChild(b); }
-    acoes.appendChild(resumo);
+    acoes.append(mais, emos);
+    // Segurar o comentário abre as opções dele, como nos apps.
+    let seg = null, segX = 0, segY = 0;
+    const engolir = (x) => { x.stopPropagation(); x.preventDefault(); };
+    linha.addEventListener("pointerdown", (e) => {
+      if (e.pointerType === "mouse" || e.target.closest("button, a, textarea, input, .hf-audio, .coment-enq")) return;
+      segX = e.clientX; segY = e.clientY; clearTimeout(seg);
+      seg = setTimeout(() => { navigator.vibrate?.(12); linha.addEventListener("click", engolir, true); setTimeout(() => linha.removeEventListener("click", engolir, true), 900); menu(); }, 480);
+    });
+    linha.addEventListener("pointermove", (e) => { if (Math.hypot(e.clientX - segX, e.clientY - segY) > 10) clearTimeout(seg); });
+    ["pointerup", "pointercancel", "pointerleave"].forEach((ev) => linha.addEventListener(ev, () => clearTimeout(seg)));
     // Menu ⋯: o que cada um pode fazer.
-    mais.addEventListener("click", () => abrirOpcoes("Comentário", [
+    const menu = () => abrirOpcoes("Comentário", [
       dono && !c.respostaA && { rotulo: fixo ? "Tirar do topo" : "Fixar no topo", icone: "tacha", fn: async () => {
         const novo = fixo ? "" : c.id;
         try { await fb.updateDoc(fb.doc(fb.db, "diario", post.id), { comentarioFixo: novo }); post.comentarioFixo = novo; toast(novo ? "Comentário fixado no topo" : "Comentário tirado do topo"); pintar(); }
@@ -2297,7 +2347,8 @@ export function montarComentarios(alvo, post, { aoMudar } = {}) {
           toast("Comentário apagado"); pintar();
         } catch (e) { toast("Não foi possível apagar: " + erroAmigavel(e)); }
       } }
-    ]));
+    ]);
+    mais.addEventListener("click", menu);
     function editar() {
       const ed = el("textarea", "editar"); ed.maxLength = 500; ed.value = c.texto;
       const ok = el("button", "btn pri mini", "Salvar"); ok.type = "button";
@@ -2319,7 +2370,7 @@ export function montarComentarios(alvo, post, { aoMudar } = {}) {
     col.append(topo, texto);
     if (extra) col.appendChild(extra);
     col.appendChild(acoes);
-    linha.append(av, col);
+    linha.append(av, col, lado);
     return linha;
   }
   // Foto, áudio, figurinha ou enquete do comentário.
@@ -2421,9 +2472,10 @@ export function abrirComentarios(post, { aoMudar } = {}) {
   corpo.replaceChildren();
   const area = el("div");
   corpo.append(area);
-  const c = montarComentarios(area, post, { aoMudar });
+  // O número vai no título; o teclado só abre quando a pessoa toca no campo.
+  const tit = f.querySelector("h2"), n0 = el("small", "coment-total"); tit?.querySelector(".coment-total")?.remove(); tit?.append(n0);
+  montarComentarios(area, post, { aoMudar: (n) => { n0.textContent = n ? numero(n) : ""; aoMudar?.(n); } });
   abrirFolha("folhaComentarios");
-  setTimeout(() => c.focar(), 160);
   return f;
 }
 
@@ -2431,7 +2483,7 @@ export const linkPublicacao = (post) => `${location.origin}${location.pathname.r
 // Compartilhar: no seu flash (como no Instagram), pelo Mensagens ou o link (outros apps).
 export async function compartilharPublicacao(post) {
   abrirOpcoes("Compartilhar", [
-    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=227").then((m) => m.compartilharNoFlash(post)); } },
+    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=228").then((m) => m.compartilharNoFlash(post)); } },
     { rotulo: "Enviar pelo Mensagens", icone: "enviar", fn: () => enviarParaAmigos(post) },
     { rotulo: "Compartilhar link", icone: "compartilhar", fn: () => compartilharLink(post) }
   ]);
@@ -2703,7 +2755,7 @@ export function comMencoes(alvo, texto, abrirPerfil = null) {
 
 // Denunciar um comentário (denuncias.js, carregado só quando precisa).
 async function abrirDenunciaComentario(c) {
-  const { abrirDenuncia } = await import("./denuncias.js?v=26");
+  const { abrirDenuncia } = await import("./denuncias.js?v=27");
   const p = await obterPerfil(c.autorId);
   abrirDenuncia({ fb, eu, tipo: "comentario", alvoId: c.autorId, itemId: c.id, trecho: c.texto || "", nomeAlvo: p.nome || c.nome || "",
     aoBloquear: () => bloquear(c.autorId, p.nome || c.nome) });
@@ -3765,6 +3817,7 @@ export { marcarBarra };
 export function pintarBarraRede() {
   const av = $("barraAvatar");
   if (av) pintarAvatar(av, dados.fotoPerfil, dados.nome);
+  if (dados.nome) anotarAvatarBarra(dados.fotoPerfil, dados.nome);
 }
 
 // =====================================================

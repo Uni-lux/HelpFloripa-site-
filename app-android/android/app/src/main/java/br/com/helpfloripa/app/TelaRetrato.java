@@ -2,6 +2,8 @@ package br.com.helpfloripa.app;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.RectF;
 import android.view.MotionEvent;
 import android.view.VelocityTracker;
 import android.view.View;
@@ -65,7 +67,7 @@ final class TelaRetrato extends FrameLayout {
         if (!segue || getVisibility() != VISIBLE) return; long t = android.os.SystemClock.uptimeMillis(); if (!fim && t - rolouEm < 160) return; double y = rolagem(); if (Math.abs(y - rolouY) < 1) return; rolouEm = t; rolouY = y; acoes.rolou(y);
     }
     // ---------- vídeo: um por vez, o que está mais à vista ----------
-    private boolean aVista() { return isShown() && hasWindowFocus() && getAlpha() > .5f; }
+    private boolean aVista() { return !parada && isShown() && hasWindowFocus() && getAlpha() > .5f; }
     private void escolherVideo(boolean trocar) {
         VideoDiario v = null; float melhor = .6f;
         if (aVista()) for (int i = 0; i < lista.getChildCount(); i++) { View f = lista.getChildAt(i); if (!(f instanceof Faixa) || ((Faixa) f).video == null) continue; VideoDiario x = ((Faixa) f).video; float a = f.getTop() + x.getTop(), h = Math.max(1, x.getHeight()), d = (Math.min(lista.getHeight(), a + h) - Math.max(0, a)) / h; if (d >= melhor) { melhor = d; v = x; } }
@@ -74,6 +76,8 @@ final class TelaRetrato extends FrameLayout {
     @Override protected void onVisibilityChanged(View v, int q) { super.onVisibilityChanged(v, q); if (lista != null) post(() -> escolherVideo(true)); }
     @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); post(() -> escolherVideo(true)); }
     /** No gesto do Diário a página faz o movimento: a tela fica invisível, mas continua com o dedo. */
+    /** Uma janela da página está por cima (TelasPlugin.vidro): os vídeos param. */
+    private boolean parada; void parada(boolean sim) { if (parada == sim) return; parada = sim; post(() -> escolherVideo(true)); }
     void transparente(boolean sim) { setAlpha(sim ? 0 : 1); post(() -> escolherVideo(true)); }
     private void flutuar(JSONArray a) {
         Set<String> vivos = new HashSet<>();
@@ -181,6 +185,29 @@ final class TelaRetrato extends FrameLayout {
     private boolean fileira(MotionEvent e, int lado) {
         View f = lista.findChildViewUnder(e.getX(), e.getY() - puxa.getTop()); if (!(f instanceof Faixa)) return false;
         for (MsgCartao k : ((Faixa) f).partes) { float x = e.getX() - k.getLeft(), y = e.getY() - puxa.getTop() - f.getTop() - k.getTop(); if (k.getVisibility() == VISIBLE && x >= 0 && y >= 0 && x < k.getWidth() && y < k.getHeight() && k.rolaPara(x, y, lado)) return true; }
+        return false;
+    }
+    private ZoomFoto zoom;
+    /** Dois dedos numa foto: ela cresce por cima de tudo (ZoomFoto); a lista e a troca de aba ficam paradas. */
+    @Override public boolean dispatchTouchEvent(MotionEvent e) {
+        int q = e.getActionMasked();
+        if (zoom != null) {
+            if (q == MotionEvent.ACTION_MOVE && e.getPointerCount() > 1) { int[] o = noVidro(); zoom.mover(ZoomFoto.dist(e), (e.getX(0) + e.getX(1)) / 2 + o[0], (e.getY(0) + e.getY(1)) / 2 + o[1]); }
+            else if (q == MotionEvent.ACTION_POINTER_UP || q == MotionEvent.ACTION_CANCEL || q == MotionEvent.ACTION_UP) zoom.soltar();
+            if (q == MotionEvent.ACTION_UP || q == MotionEvent.ACTION_CANCEL) zoom = null; if (q != MotionEvent.ACTION_DOWN) return true; zoom = null;
+        }
+        if (q == MotionEvent.ACTION_POINTER_DOWN && e.getPointerCount() == 2 && lado == 0 && abrirZoom(e)) { MotionEvent c = MotionEvent.obtain(e); c.setAction(MotionEvent.ACTION_CANCEL); super.dispatchTouchEvent(c); c.recycle(); return true; }
+        return super.dispatchTouchEvent(e);
+    }
+    /** Canto desta tela dentro da raiz da janela, onde o zoom é desenhado. */
+    private int[] noVidro() { int[] a = new int[2], b = new int[2]; getLocationInWindow(a); getRootView().findViewById(android.R.id.content).getLocationInWindow(b); return new int[]{a[0] - b[0], a[1] - b[1]}; }
+    private boolean abrirZoom(MotionEvent e) {
+        float cx = (e.getX(0) + e.getX(1)) / 2, cy = (e.getY(0) + e.getY(1)) / 2, ly = cy - puxa.getTop(); View f = lista.findChildViewUnder(cx, ly); if (!(f instanceof Faixa)) return false;
+        for (MsgCartao k : ((Faixa) f).partes) {
+            if (k.getVisibility() != VISIBLE) continue; float ox = k.getLeft(), oy = puxa.getTop() + f.getTop() + k.getTop(); RectF r = k.fotoEm(cx - ox, cy - oy); if (r == null) continue;
+            Bitmap b = k.pedaco(r); if (b == null) return false; int[] o = noVidro(); r.offset(ox + o[0], oy + o[1]);
+            zoom = ZoomFoto.abrir(getRootView().findViewById(android.R.id.content), b, r, ZoomFoto.dist(e), cx + o[0], cy + o[1]); return true;
+        }
         return false;
     }
     @Override public boolean onInterceptTouchEvent(MotionEvent e) {

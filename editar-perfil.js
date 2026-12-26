@@ -6,7 +6,7 @@
 import {
   $, urlSegura, pintarAvatar, nomeCidade, toast, erroAmigavel, abrirFolha, fecharFolha, ligarFolha, abrirOpcoes, confirmarHF,
   fb, authFns, eu, refUsuario, dados, perfis, salvarImagem, editarImagem, atualizarMinhasPublicacoes
-} from "./rede.js?v=256";
+} from "./rede.js?v=257";
 import { camposEndereco } from "./endereco.js?v=1";
 import { salvarPerfil } from "./funcoes.js?v=9";
 import { lerLinks, gravarLinks, montarEditorLinks, TIPOS_LINK } from "./links-perfil.js?v=4";
@@ -87,7 +87,7 @@ let g = {};
 export function ligarEditarPerfil(ganchos) { g = ganchos || {}; }
 
 // Telefone no padrão do site: (48) 99999-9999 (tira o +55 do cadastro antigo).
-function formatarTel(v) {
+export function formatarTel(v) {
   const d = String(v || "").replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "").slice(0, 11);
   if (!d) return "";
   return d.length <= 2 ? `(${d}` : d.length <= 6 ? `(${d.slice(0, 2)}) ${d.slice(2)}` : d.length <= 10 ? `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}` : `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;

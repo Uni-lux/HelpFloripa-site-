@@ -9,14 +9,14 @@ import { fontesDoSino, lerFonte } from "./sino-fontes.js?v=2";
 import { fotoSegura } from "./seguranca.js?v=8";
 import { contarNovas, marcarEntregue } from "./mensagens-novas.js?v=4";
 import { sincronizarMensagens } from "./sincronia-msgs.js?v=6"; // mensagens baixadas em segundo plano (WhatsApp)
-import { definirPerfilMenu, definirBadgeMensagens } from "./menu.js?v=61";
+import { definirPerfilMenu, definirBadgeMensagens } from "./menu.js?v=62";
 import { buscarReclamacoes } from "./avisos-reclamacoes.js?v=18";
 import { avisoPlano } from "./planos-base.js?v=17";
 import { ouvirItensEquipe } from "./avisos-equipe.js?v=3";
 import { enquetesEncerradas } from "./enquetes.js?v=7";
-import "./painel-avisos.js?v=77"; // o sino abre o painel de notificações na própria página
+import "./painel-avisos.js?v=78"; // o sino abre o painel de notificações na própria página
 import "./chat-gaveta.js?v=6";
-import "./sem-menu-imagem.js?v=10"; // segurar a foto não abre o menu de baixar/compartilhar
+import "./sem-menu-imagem.js?v=11"; // segurar a foto não abre o menu de baixar/compartilhar
 import "./fotos-suaves.js?v=1"; // fotos entram suaves
 import { docComValidade } from "./leituras.js?v=9"; // "Mensagens" abre as conversas por cima da página, sem sair dela
 
@@ -126,8 +126,10 @@ async function iniciarTopo() {
       const av = $("topoAvatar");
       if (av) {
         const url = fotoSegura(p.fotoPerfil || u.photoURL);
-        av.replaceChildren();
-        if (url) { const img = document.createElement("img"); img.src = url; img.alt = ""; img.onerror = () => { av.textContent = iniciais(p.nome || u.displayName); }; av.appendChild(img); }
+        const ja = av.querySelector("img"); // a barra já nasce com a foto anotada (hf-barra-av): a mesma foto não pisca
+        try { localStorage.setItem("hf-barra-av", JSON.stringify({ f: /^https:/.test(url || "") ? url : "", n: iniciais(p.nome || u.displayName || "") })); } catch {}
+        if (url && ja?.src === url) { /* a mesma */ }
+        else if (av.replaceChildren(), url) { const img = document.createElement("img"); img.src = url; img.alt = ""; img.onerror = () => { av.textContent = iniciais(p.nome || u.displayName); }; av.appendChild(img); }
         else av.textContent = iniciais(p.nome || u.displayName || u.email);
       }
     } catch {}

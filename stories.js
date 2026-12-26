@@ -16,7 +16,7 @@ import {
   fotosDoPost, urlSegura, lerResumosEstrelas, escolherLocal as escolherLugar, CORES_FIG, temaFig, comMencoes, uidsMencionados,
   responderNoChat, cartaoRespostaCaixa, comPerfilDeQuemRespondeu, fecharFolha, ajudaPublico, votosDaEnquete
 , proteger, ehProtegido, ligarStorage, publicacaoGuardada, abrirCompositor, abrirCompositorCom
-} from "./rede.js?v=256";
+} from "./rede.js?v=257";
 import { FILTROS, semFiltro, aplicarFiltro, imagemFiltrada, FiltroGL } from "./filtros-foto.js?v=3";
 import { lerPlano, nivelPlano } from "./planos-base.js?v=17";
 import { combinaPublico, leitorDe, temPublico, resumoPublico, publicoParaGravar } from "./publico-alvo.js?v=1";
@@ -28,7 +28,7 @@ import { flashesDoNegocio, avisarFlashNegocio } from "./flash-negocio.js?v=31";
 import { minhaPosicao } from "./perto.js?v=3";
 import { lerFlashTexto, pegarGuardado } from "./flash-direto.js?v=1";
 import { criarPronto, criarNativo } from "./criar-nativo.js?v=1";
-import { comoChegar } from "./como-chegar.js?v=8";
+import { comoChegar } from "./como-chegar.js?v=9";
 import { ehVideo, naMemoria, duracaoVideo, subirVideo, erroVideo, partesDoVideo, comTrecho, ligarTrecho, trechoDe, MAX_PARTES, PARTE_S, comCapa, quadroDoVideo, capaValida } from "./video-arquivo.js?v=7";
 import { enviarEmSegundoPlano } from "./envio-fundo.js?v=3";
 import { arquivoPerigoso, AVISO_ARQUIVO } from "./anti-trava.js?v=1";
@@ -282,7 +282,7 @@ function circulo({ uid, nome, foto, nomeReal, meu = false, lista = [] }) {
   // Encostou o dedo no anel: o 1º flash dele já começa a baixar (antes de soltar o toque).
   b.addEventListener("pointerdown", () => { const l = porAutor.get(uid) || []; adiantar(l.find((x) => !vistosLocal.has(x.id)) || l[0]); }, { passive: true });
   b.addEventListener("click", async (e) => {
-    if (meu && (!tem || e.target.closest(".mais"))) { abrirCriador(); return; }
+    if (meu && (!tem || e.target.closest(".mais"))) { novoFlash(); return; } // o mesmo começo do gesto (câmera do app)
     // Anel vindo do aparelho (sem as fotos ainda): espera a leitura do servidor.
     // Anel guardado no aparelho (sem as fotos ainda): abre JÁ; o visor baixa cada flash na hora de mostrar (carregarFlash).
     if (meu) { abrirVisor(eu.uid); return; }
@@ -4105,7 +4105,7 @@ export function abrirConfigFlash() {
     const k0 = cartao("raio", "#ff8a00", "Seus flashes agora", ativos == null ? "Carregando..." : ativos.length ? `${ativos.length} ${ativos.length === 1 ? "flash no ar" : "flashes no ar"} · somem 24 h depois de publicados` : "Nenhum flash no ar agora.");
     const acoes0 = el("div", "cfg2-acoes");
     if (ativos?.length) { const v = el("button", "btn sec mini", "Ver e quem viu"); v.type = "button"; v.addEventListener("click", () => { fecharLista(); porAutor.set(eu.uid, ativos); abrirVisor(eu.uid, { so: true }); }); acoes0.appendChild(v); }
-    const nv = el("button", "btn pri mini", "Novo flash"); nv.type = "button"; nv.addEventListener("click", () => { fecharLista(); abrirCriador(); }); acoes0.appendChild(nv);
+    const nv = el("button", "btn pri mini", "Novo flash"); nv.type = "button"; nv.addEventListener("click", () => { fecharLista(); novoFlash(); }); acoes0.appendChild(nv);
     k0.appendChild(acoes0);
 
     // 2) Quem vê
@@ -5066,7 +5066,7 @@ function abrirVisor(uidInicial, { so = false, aoFechar = null, comecarEm = null,
       meu && s.tipo !== "video" && { rotulo: "Salvar foto", sub: "Guarda o flash no aparelho", icone: "imagem", fn: () => salvarFotoFlash(s) },
       { rotulo: "Compartilhar", sub: meu ? "Manda o link do flash (fica 24 h)" : "Manda o link do flash", icone: "compartilhar", fn: () => compartilharLinkFlash(s) },
       meu && { rotulo: "Configurações do Flash", sub: "Quem vê, respostas, amigos próximos", icone: "config", fn: () => setTimeout(() => { pausar(true); abrirConfigFlash(); const f = $("folhaLista"); const v = () => { f?.removeEventListener("fechada", v); if (document.querySelector(".story-visor")) document.body.classList.add("travado"); pausar(false); }; f?.addEventListener("fechada", v); }, 260) },
-      meu && { rotulo: "Novo flash", icone: "camera", fn: () => { fechar(); abrirCriador(); } },
+      meu && { rotulo: "Novo flash", icone: "camera", fn: () => { fechar(); novoFlash(); } },
       !meu && { rotulo: "Ver perfil", icone: "olho", fn: () => irParaPerfil(s.autorId) },
       !meu && { rotulo: silenciado(s.autorId) ? "Mostrar os flashes de novo" : "Silenciar esta pessoa", sub: "Continua seguindo, mas não vê os flashes e as publicações dela", icone: "restringir", fn: async () => { await alternarSilenciar(s.autorId, nome.textContent); fechar(); carregar(); } }
     ]);

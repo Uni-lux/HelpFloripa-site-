@@ -1,6 +1,6 @@
 // Código da página (saiu de dentro do HTML para ficar guardado no aparelho pelo service worker: a página abre mais rápido).
-import { ligarTelaNativa } from "./tela-nativa.js?v=5";
-import { ligarPuxar } from "./puxar-atualizar.js?v=16";
+import { ligarTelaNativa } from "./tela-nativa.js?v=6";
+import { ligarPuxar } from "./puxar-atualizar.js?v=17";
 import {
   $, ms, paraData, LIMITE_DOC, el, icone, iniciais, urlSegura, pintarAvatar, pintarCapa, nomeCidade, numero, tempoRelativo, dataCompleta,
   toast, erroAmigavel, notificar, abrirFolha, fecharFolha, pilha, abrirOpcoes, abrirLista, confirmarHF,
@@ -10,22 +10,24 @@ import {
   barraInteracao, montarComentarios, abrirCompositor, montarBarraRede, pintarBarraRede, ouvirAvisos, editarImagem, conferirEmail,
   fotosDoPost, carrosselFotos, idsSalvos, listaColecoes, gravarColecoes, novaColecao, escolherColecao, alternarSalvo, coracaoNaFoto, abrirQuemCurtiu, silenciado, alternarSilenciar, marcarVista, definirOrigem, lerResumosEstrelas, contarComentarios, blocoEnquete, blocoCaixa, atualizarMinhasPublicacoes, apagarFlashesDaPublicacao
 , protegerSe, proteger, ehProtegido
-} from "./rede.js?v=256";
-import { ligarEditarPerfil, abrirEditar, abrirOpcoesFoto, escolherImagem, voltarDepoisDeEditar } from "./editar-perfil.js?v=18";
+} from "./rede.js?v=257";
+import { ligarEditarPerfil, abrirEditar, abrirOpcoesFoto, escolherImagem, voltarDepoisDeEditar } from "./editar-perfil.js?v=19";
 import { buscarPessoas } from "./pessoas.js?v=11";
-import { abrirDenuncia } from "./denuncias.js?v=26";
+import { abrirDenuncia } from "./denuncias.js?v=27";
 import { camposEndereco, textoCidade } from "./endereco.js?v=1";
 import { salvarPerfil } from "./funcoes.js?v=9";
 import { avaliarNegocio, avaliarCliente, lerResumo, estrelas, pintarEstrelas } from "./avaliacoes.js?v=34";
 import { lerLinks, pintarLinks, pintarProfissao, esquecerLinks } from "./links-perfil.js?v=4";
-import { abrirDetalhe as abrirPerfilNegocio, prepararConversa } from "./vitrine.js?v=155";
+import { abrirDetalhe as abrirPerfilNegocio, prepararConversa } from "./vitrine.js?v=156";
 import { anelNegocio, esquecerFlashesNegocio } from "./flash-negocio.js?v=31";
 import { semPausados } from "./planos-base.js?v=17";
-import { novaPublicacao, definirAoPublicarDiario, anelNoPerfil, novoFlash, novoFlashComVideo, voltarAoFlash, novoDestaque, abrirArquivo, editarDestaquePorId } from "./stories.js?v=227";
+import { novaPublicacao, definirAoPublicarDiario, anelNoPerfil, novoFlash, novoFlashComVideo, voltarAoFlash, novoDestaque, abrirArquivo, editarDestaquePorId } from "./stories.js?v=228";
 window.__hfFlashComVideo = (arq) => novoFlashComVideo(arq);
-import { abrirVerificacao, explicarSelo } from "./verificacao.js?v=213";
+import { abrirVerificacao, explicarSelo } from "./verificacao.js?v=214";
 import { completarGuardados, apagarComGuardado, motivoTexto } from "./guardar.js?v=1";
 import { partesDoTexto, rodapeHashtags } from "./texto-pub.js?v=3";
+import { abrirComentarios, nomeCurto, adiantarNumeros } from "./rede.js?v=257";
+import { corpoDaPublicacao } from "./corpo-post.js?v=1";
 import { lerModoDuo } from "./duo-modo.js?v=13";
 import { salaoNoPerfil } from "./salao-base.js?v=4";
 import { textoOffline, ehErroOffline } from "./sem-internet.js?v=9";
@@ -249,7 +251,7 @@ async function personalizarPerfil() {
 }
 
 function abrirInsightsPerfil() {
-  import("./insights.js?v=219").then((m) => m.abrirInsights()).catch((e) => toast("Não foi possível abrir as estatísticas: " + erroAmigavel(e)));
+  import("./insights.js?v=220").then((m) => m.abrirInsights()).catch((e) => toast("Não foi possível abrir as estatísticas: " + erroAmigavel(e)));
 }
 
 // ======================================================
@@ -275,8 +277,8 @@ function segurarFoto(wrap, dadosFoto) {
 function abrirFotoGrande({ uid, p, proprio }) {
   document.querySelector(".foto-grande")?.remove();
   const tela = el("div", "foto-grande"); tela.setAttribute("role", "dialog"); tela.setAttribute("aria-modal", "true"); tela.setAttribute("aria-label", `Foto de ${p.nome || "perfil"}`);
-  const fechar = () => { tela.classList.add("saindo"); document.removeEventListener("keydown", tecla); setTimeout(() => tela.remove(), 200); };
-  const tecla = (e) => { if (e.key === "Escape") fechar(); };
+  const fechar = () => { tela.classList.add("saindo"); document.removeEventListener("keydown", tecla, true); setTimeout(() => tela.remove(), 200); };
+  const tecla = (e) => { if (e.key === "Escape") { e.stopImmediatePropagation(); fechar(); } };
   const bX = el("button", "fg-fechar"); bX.type = "button"; bX.setAttribute("aria-label", "Fechar"); bX.appendChild(icone("fechar", "i"));
   bX.addEventListener("click", fechar);
   const centro = el("div", "fg-centro");
@@ -311,7 +313,7 @@ function abrirFotoGrande({ uid, p, proprio }) {
   if (!proprio) protegerSe(uid, foto, foto);
   tela.append(bX, centro, barra);
   tela.addEventListener("click", (e) => { if (e.target === tela || e.target === centro) fechar(); });
-  document.addEventListener("keydown", tecla);
+  document.addEventListener("keydown", tecla, true); // antes da folha de trás: Esc fecha só a prévia
   document.body.appendChild(tela);
 }
 
@@ -584,28 +586,6 @@ function quemPublicou(post, autor) {
   return post._marcacao || !autor ? { uid: post.autorId, nome: post.nome, foto: post.fotoPerfil } : { uid: autor.uid || post.autorId, nome: autor.nome || post.nome, foto: autor.fotoPerfil || post.fotoPerfil };
 }
 // Conteúdo da publicação (mídia, texto ou modelo de enquete/caixa) para a prévia.
-function miolo(post) {
-  const url = urlSegura(post.mediaUrl);
-  if (url && post.mediaTipo === "video") {
-    const v = document.createElement("video"); v.src = url; v.muted = true; v.autoplay = true; v.loop = true; v.playsInline = true; return v;
-  }
-  if (url) { const i = document.createElement("img"); i.src = url; i.alt = post.texto ? post.texto.slice(0, 80) : "Publicação"; return i; }
-  const c = el("div", "ppv-texto");
-  if (post.enquete?.pergunta) {
-    c.classList.add("enq");
-    c.append(el("span", "ppv-selo", post.caixa ? "Perguntas" : "Enquete"), el("strong", null, post.enquete.pergunta));
-    (post.enquete.opcoes || []).slice(0, 4).forEach((o) => c.appendChild(el("span", "ppv-op", String(o))));
-  } else if (post.caixa?.pergunta) {
-    c.classList.add("enq");
-    c.append(el("span", "ppv-selo", "Caixa de perguntas"), el("strong", null, post.caixa.pergunta), el("span", "ppv-op campo", "Escreva sua resposta…"));
-  } else {
-    if (post.titulo) c.appendChild(el("strong", "ppv-tit", post.titulo));
-    const { corpo, tags } = partesDoTexto(post.texto);
-    c.append(el("b", "ppv-aspas", "“"), el("p", null, corpo.slice(0, 600)));
-    if (tags.length) c.appendChild(rodapeHashtags(tags, { classe: "na-previa" }));
-  }
-  return c;
-}
 function abrirPreviaPub(post, { autor, abrir }) {
   document.querySelector(".pp-previa")?.remove();
   const q = quemPublicou(post, autor);
@@ -616,17 +596,13 @@ function abrirPreviaPub(post, { autor, abrir }) {
   const tx = el("div", "ppv-quem"); tx.append(el("strong", null, q.nome || "Usuário"), el("small", null, tempoRelativo(paraData(post.criadoEm))));
   const bX = el("button", "ppv-x"); bX.type = "button"; bX.dataset.fechar = ""; bX.setAttribute("aria-label", "Fechar"); bX.appendChild(icone("fechar", "i s"));
   cab.append(av, tx, bX);
-  const midia = el("div", "ppv-midia"); midia.appendChild(miolo(post));
-  if (urlSegura(post.mediaUrl)) protegerSe(q.uid, cartao, midia);
-  const n = fotosDoPost(post).length; if (urlSegura(post.mediaUrl) && n > 1) midia.appendChild(el("span", "ppv-n", `1/${n}`));
-  cartao.append(cab, midia);
-  if (urlSegura(post.mediaUrl) && post.texto) {
-    const { corpo, tags } = partesDoTexto(post.texto);
-    if (corpo) cartao.appendChild(el("p", "ppv-legenda", corpo));
-    if (tags.length) cartao.appendChild(rodapeHashtags(tags, { classe: "na-previa" }));
-  }
-  const fechar = () => { tela.classList.add("saindo"); document.removeEventListener("keydown", tecla); setTimeout(() => tela.remove(), 180); };
-  const tecla = (e) => { if (e.key === "Escape") fechar(); };
+  // O mesmo desenho da publicação (corpo-post.js), sem a barra; o vídeo toca sozinho, sem som.
+  const corpoP = el("div", "post-card ppv-corpo");
+  corpoDaPublicacao(corpoP, post, { observar: { observe: (v) => { v.preload = "auto"; v.play().catch(() => {}); } } });
+  protegerSe(q.uid, cartao, () => [corpoP._midia, corpoP._video, corpoP._casada?.querySelector("img")?.parentElement].filter(Boolean));
+  cartao.append(cab, corpoP);
+  const fechar = () => { tela.classList.add("saindo"); document.removeEventListener("keydown", tecla, true); setTimeout(() => tela.remove(), 180); };
+  const tecla = (e) => { if (e.key === "Escape") { e.stopImmediatePropagation(); fechar(); } };
   const salvo = () => idsSalvos().includes(post.id);
   const acoes = el("div", "ppv-acoes");
   const acao = (ic, rot, fn) => { const b = el("button", "ppv-acao"); b.type = "button"; b.append(icone(ic, "i s"), el("span", null, rot)); b.addEventListener("click", fn); acoes.appendChild(b); return b; };
@@ -638,7 +614,7 @@ function abrirPreviaPub(post, { autor, abrir }) {
   tela.append(cartao, acoes);
   bX.addEventListener("click", fechar);
   tela.addEventListener("click", (e) => { if (e.target === tela) fechar(); });
-  document.addEventListener("keydown", tecla);
+  document.addEventListener("keydown", tecla, true); // antes da folha de trás: Esc fecha só a prévia
   document.body.appendChild(tela);
 }
 
@@ -647,69 +623,62 @@ let feedPerfil = null;
 function abrirFeedPerfil(lista, indice, opcoes) {
   const corpo = $("feedLista");
   feedPerfil?.obs?.disconnect();
-  feedPerfil = { lista, opcoes, obs: null };
+  feedPerfil?.videos?.disconnect();
+  feedPerfil = { lista, opcoes, obs: null, videos: new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting && e.intersectionRatio >= .6) e.target.play().catch(() => {}); else e.target.pause(); }), { threshold: [0, .6] }) };
   corpo.replaceChildren();
   const q0 = quemPublicou(lista[indice] || {}, opcoes.autor);
   $("feedSub").textContent = opcoes.proprio ? "Suas publicações" : q0.nome ? q0.nome : "";
+  adiantarNumeros(lista.slice(Math.max(0, indice - 3), indice + 12).filter((p) => !p._agendada)); // os números juntos, antes de aparecer
   const itens = lista.map((p, i) => itemFeed(p, i));
   corpo.append(...itens);
   // A barra de ações e a vista só quando a publicação aparece (não lê tudo de uma vez).
   feedPerfil.obs = new IntersectionObserver((ents) => ents.forEach((e) => {
     const it = e.target;
-    if (e.isIntersecting) { it._ligar?.(); }
+    if (e.isIntersecting) { it._ligar?.(); it.querySelectorAll("video[preload=none]").forEach((v) => { if (!v.poster) v.preload = "metadata"; }); }
     else it.querySelector("video")?.pause();
   }), { root: corpo.closest(".folha-corpo"), rootMargin: "300px 0px" });
   itens.forEach((it) => feedPerfil.obs.observe(it));
   abrirFolha("folhaFeed");
-  requestAnimationFrame(() => { const alvo = itens[indice]; const c = corpo.closest(".folha-corpo"); if (alvo && c) c.scrollTop = alvo.offsetTop - corpo.offsetTop; });
+  // Abre na publicação tocada e fica nela enquanto as fotos e as barras de cima chegam (1,5 s, ou até a pessoa mexer).
+  const c = corpo.closest(".folha-corpo"), alvo = itens[indice];
+  if (!alvo || !c) return;
+  const parar = () => { ro.disconnect(); ["touchstart", "wheel", "keydown", "pointerdown"].forEach((t) => c.removeEventListener(t, parar)); };
+  const naTocada = () => { c.scrollTop += alvo.getBoundingClientRect().top - c.getBoundingClientRect().top - c.clientTop; };
+  const ro = new ResizeObserver(naTocada);
+  itens.slice(0, indice + 1).forEach((x) => ro.observe(x));
+  ["touchstart", "wheel", "keydown", "pointerdown"].forEach((t) => c.addEventListener(t, parar, { passive: true }));
+  requestAnimationFrame(naTocada); setTimeout(parar, 1500);
 }
 function itemFeed(post, i) {
-  const { lista, opcoes } = feedPerfil;
+  const { opcoes } = feedPerfil;
   const proprio = opcoes.proprio && !post._marcacao;
   const q = quemPublicou(post, opcoes.autor);
-  const art = el("article", "pfd-item");
-  const cab = el("div", "pfd-cab");
-  const av = el("div", "avatar"); pintarAvatar(av, q.foto, q.nome);
-  const tx = el("div", "pfd-quem");
-  const nm = el("strong", null, q.nome || "Usuário");
-  const sub = el("small", null, tempoRelativo(paraData(post.criadoEm)) + (post.local?.nome ? ` · ${post.local.nome}` : "") + (post.editadoEm ? " · editada" : ""));
-  tx.append(nm, sub);
-  if (post._marcacao) obterPerfil(post.autorId).then((pp) => { if (pp.nome) nm.textContent = pp.nome; if (pp.fotoPerfil || pp.nome) pintarAvatar(av, pp.fotoPerfil, pp.nome); }).catch(() => {});
-  const mais = el("button", "icone-btn pfd-mais"); mais.type = "button"; mais.setAttribute("aria-label", "Opções da publicação"); mais.appendChild(icone("pontos", "i"));
-  cab.append(av, tx, mais);
-  if (q.uid && q.uid !== eu.uid) { const ir = () => abrirPerfilPublico(q.uid); av.addEventListener("click", ir); nm.addEventListener("click", ir); av.style.cursor = nm.style.cursor = "pointer"; }
+  // O mesmo cartão do Diário (classe post-card e corpo-post.js): a publicação aparece aqui do jeito que foi postada.
+  const art = el("article", "post-card pfd-item");
+  const cab = el("div", "post-cab");
+  const av = el("div", "avatar"), avW = el("span", "pc-av"); pintarAvatar(av, q.foto, q.nome); avW.appendChild(av);
+  const tx = el("div", "quem"), l1 = el("div", "pc-l1"), l2 = el("div", "pc-l2");
+  const nm = el("button", "pc-nome", nomeCurto(q.nome) || "Usuário"); nm.type = "button";
+  const selo = icone("selo", "i pc-selo"); selo.style.display = "none";
+  l1.append(nm, selo, el("small", "pc-tempo", "· " + tempoRelativo(paraData(post.criadoEm)) + (post.editadoEm ? " · editada" : "")));
+  const nick = el("span", "pc-nick"); l2.appendChild(nick);
+  if (post.local?.nome) { const lb = el("a", "local-post"); if (Number.isFinite(post.local.lat)) lb.href = `feed.html?local=${post.local.lat},${post.local.lng}&n=${encodeURIComponent(post.local.nome)}`; lb.append(icone("local", "i xs"), el("span", null, post.local.nome)); l2.appendChild(lb); }
+  tx.append(l1, l2);
+  if (q.uid) obterPerfil(q.uid).then((pp) => { if (pp.nome) nm.textContent = nomeCurto(pp.nome); if (post._marcacao && (pp.fotoPerfil || pp.nome)) pintarAvatar(av, pp.fotoPerfil, pp.nome); if (pp.verificado) selo.style.display = ""; if (pp.nickname) nick.textContent = "@" + pp.nickname; }).catch(() => {});
+  const mais = el("button", "icone-btn pfd-mais"); mais.type = "button"; mais.setAttribute("aria-label", "Opções da publicação"); mais.appendChild(icone("pontos", "i s"));
+  cab.append(avW, tx, mais);
+  if (q.uid && q.uid !== eu.uid) { const ir = () => abrirPerfilPublico(q.uid); av.addEventListener("click", ir); nm.addEventListener("click", ir); av.style.cursor = "pointer"; }
   art.appendChild(cab);
-  const url = urlSegura(post.mediaUrl);
-  const casada = post.estilo === "casada" && url && post.mediaTipo !== "video";
   let barra = null;
-  const darCinco = async (alvo) => { if (barra?.curtir) await coracaoNaFoto(alvo, () => barra.curtir.curtir()); };
-  if (post.titulo) art.appendChild(el("h3", "pfd-titulo", post.titulo));
-  // As #hashtags saem do texto e ficam pequenas no rodapé da publicação (como no Diário).
-  const { corpo, tags } = partesDoTexto(post.texto || "");
-  let mProt = null;
-  if (casada) { const m = el("div", "pfd-casada"); m.appendChild(blocoCasado(corpo, url, { verMais: true })); art.appendChild(m); mProt = m.querySelector("img")?.parentElement; }
-  else if (url && post.mediaTipo === "video") { const m = el("div", "post-midia pfd-midia"); const v = document.createElement("video"); v.src = url; v.controls = true; v.playsInline = true; v.preload = "metadata"; v.setAttribute("controlslist", "nodownload"); m.appendChild(v); art.appendChild(m); mProt = m; }
-  else if (url) { const m = el("div", "post-midia pfd-midia"); m.appendChild(carrosselFotos(fotosDoPost(post), { alt: "Imagem da publicação", aoToqueDuplo: () => darCinco(m) })); art.appendChild(m); mProt = m; }
-  protegerSe(q.uid, art, mProt ? [mProt] : []);
-  const repete = post.texto && [post.enquete?.pergunta, post.caixa?.pergunta].includes(post.texto.trim());
-  if (corpo && !casada && !repete) {
-    const t = el("p", "pfd-texto" + (url ? "" : " so-texto"));
-    comMencoes(t, corpo);
-    if (!url) { let ult = 0; t.addEventListener("click", (e) => { if (e.target.closest("a, button")) return; const ag = Date.now(); if (ag - ult < 320) { ult = 0; barra?.curtir?.pular(); barra?.curtir?.curtir(); } else ult = ag; }); }
-    art.appendChild(t);
-  }
-  const extra = el("div", "pfd-extras");
-  const enq = blocoEnquete(post); if (enq) extra.appendChild(enq);
-  const cx = blocoCaixa(post); if (cx) extra.appendChild(cx);
-  if (Array.isArray(post.marcados) && post.marcados.length) extra.appendChild(pessoasEmPilha(post.marcados, { classe: "post-com", aoPerfil: () => fecharFolha("folhaFeed") }));
-  if (extra.children.length) art.appendChild(extra);
-  if (tags.length) art.appendChild(rodapeTags(tags));
+  const curtir = { get curtir() { return barra?.curtir; } }; // a barra só nasce quando a publicação chega perto da tela
+  corpoDaPublicacao(art, post, { preguica: true, barra: curtir, observar: feedPerfil.videos, aoPerfil: () => fecharFolha("folhaFeed") });
+  protegerSe(q.uid, art, () => [art._midia, art._video, art._casada?.querySelector("img")?.parentElement].filter(Boolean));
   const social = el("div", "pfd-social"); art.appendChild(social);
   let ligado = false;
   art._ligar = () => {
     if (ligado || post._agendada) return; ligado = true;
     const p2 = { ...post, autorId: post.autorId || q.uid };
-    barra = barraInteracao(p2, { aoComentar: () => abrirPost(lista, i, opcoes) });
+    barra = barraInteracao(p2, { aoComentar: () => abrirComentarios(p2, { aoMudar: (n) => barra.atualizarComentarios(n) }) });
     social.appendChild(barra);
     if (!proprio) marcarVista(p2);
   };
@@ -761,13 +730,13 @@ function opcoesPublicacao(post, art, i) {
           editarPublicacao(post, () => { const novo = itemFeed(post, i); art.replaceWith(novo); feedPerfil.obs?.observe(novo); renderizarGrade($("gradePosts"), meusPosts, { proprio: true, autor: dados, uid: eu.uid, barra: $("abasMeuPerfil") }); });
         } },
         { rotulo: "Quem curtiu", icone: "curtir", fn: () => abrirQuemCurtiu(post) },
-        { rotulo: "Estatísticas", icone: "graf", fn: () => import("./estatisticas-post.js?v=222").then((m) => m.abrirEstatisticas(post)) },
-        { rotulo: "Comentários", icone: "chat", fn: () => abrirPost(lista, i, opcoes) },
+        { rotulo: "Estatísticas", icone: "graf", fn: () => import("./estatisticas-post.js?v=223").then((m) => m.abrirEstatisticas(post)) },
+        { rotulo: "Comentários", icone: "chat", fn: () => abrirComentarios(post) },
         { rotulo: "Copiar link", icone: "link", fn: async () => { try { await navigator.clipboard.writeText(linkPub(post.id)); toast("Link da publicação copiado"); } catch { toast("Não foi possível copiar."); } } },
         { rotulo: "Apagar", icone: "lixo", perigo: true, fn: async () => { if (await apagarPublicacao(post)) { art.remove(); lista.splice(lista.indexOf(post), 1); if (!lista.length) fecharFolha("folhaFeed"); } } }
       ]
     : [
-        { rotulo: "Comentários", icone: "chat", fn: () => abrirPost(lista, i, opcoes) },
+        { rotulo: "Comentários", icone: "chat", fn: () => abrirComentarios(post) },
         { rotulo: "Compartilhar", icone: "compartilhar", fn: () => compartilharPub(post, q.nome) },
         { rotulo: "Copiar link", icone: "link", fn: async () => { try { await navigator.clipboard.writeText(linkPub(post.id)); toast("Link da publicação copiado"); } catch { toast("Não foi possível copiar."); } } },
         { rotulo: "Denunciar", icone: "alerta", perigo: true, fn: () => denunciarPublicacao(post, opcoes.autor) }
@@ -797,7 +766,7 @@ function denunciarPublicacao(post, autor) {
   const autorId = post.autorId || autor?.uid;
   const nomeA = (post._marcacao ? post.nome : autor?.nome) || post.nome || "";
   abrirDenuncia({ fb, eu, tipo: "publicacao", alvoId: autorId, itemId: post.id, trecho: post.texto || "", nomeAlvo: nomeA,
-    aoBloquear: async () => { if (await bloquear(autorId, nomeA)) { fecharFolha("folhaPost"); fecharFolha("folhaFeed"); abrirPerfilPublico(autorId); } } });
+    aoBloquear: async () => { if (await bloquear(autorId, nomeA)) { fecharFolha("folhaFeed"); abrirPerfilPublico(autorId); } } });
 }
 $("folhaFeed")?.addEventListener("fechada", () => { feedPerfil?.obs?.disconnect(); $("feedLista").querySelectorAll("video").forEach((v) => v.pause()); });
 
@@ -825,104 +794,6 @@ async function carregarMeusPosts() {
   renderizarGrade($("gradePosts"), meusPosts, { proprio: true, autor: dados, uid: eu.uid, barra: $("abasMeuPerfil") });
   renderizarMeuPerfil();
 }
-
-// ---------- ver publicação ----------
-let postCtx = null;
-function abrirPost(lista, indice, opcoes) {
-  postCtx = { lista, indice, ...opcoes };
-  mostrarPost();
-  abrirFolha("folhaPost");
-}
-function mostrarPost() {
-  const { lista, indice } = postCtx;
-  const post = lista[indice];
-  // Marcação (publicação de outra pessoa no seu perfil): sem editar/apagar e com o autor verdadeiro.
-  const proprio = postCtx.proprio && !post._marcacao;
-  const autor = post._marcacao ? null : postCtx.autor;
-  if (post._marcacao) obterPerfil(post.autorId).then((pp) => { if (postCtx.lista[postCtx.indice] !== post) return; if (pp.nome) $("postNome").textContent = pp.nome; pintarAvatar($("postAvatar"), pp.fotoPerfil || post.fotoPerfil, pp.nome || post.nome); }).catch(() => {});
-  const midia = $("postMidia");
-  midia.replaceChildren();
-  const url = urlSegura(post.mediaUrl);
-  midia.hidden = !url;
-  const casada = post.estilo === "casada" && url && post.mediaTipo !== "video";
-  if (casada) {
-    // Texto com imagem casada: o cartão inteiro no lugar da foto + texto.
-    const { corpo: cp, tags: tg } = partesDoTexto(post.texto || "");
-    midia.appendChild(blocoCasado(cp, url, { verMais: true }));
-    if (tg.length) midia.appendChild(rodapeTags(tg));
-  } else if (url && post.mediaTipo === "video") {
-    const v = document.createElement("video");
-    v.src = url; v.controls = true; v.playsInline = true;
-    midia.appendChild(v);
-  } else if (url) {
-    // Uma ou várias fotos (deslizar); toque duplo curte.
-    midia.appendChild(carrosselFotos(fotosDoPost(post), { alt: "Imagem da publicação", aoToqueDuplo: () => toqueDuploPost(midia) }));
-  }
-  pintarAvatar($("postAvatar"), autor?.fotoPerfil || post.fotoPerfil, autor?.nome || post.nome);
-  $("postNome").textContent = autor?.nome || post.nome || "Usuário";
-  $("postData").textContent = dataCompleta(paraData(post.criadoEm));
-  comMencoes($("postTexto"), casada ? "" : post.texto || "");
-  $("postTexto").hidden = !post.texto || casada;
-  $("postApagar").hidden = !proprio;
-  $("postEditar").hidden = !proprio;
-  $("postDenunciar").hidden = proprio;
-  $("postData").textContent = dataCompleta(paraData(post.criadoEm)) + (post.editadoEm ? " · editada" : "");
-  // Pessoas marcadas, agendamento e estatísticas (do autor).
-  const extra = $("postExtras"); extra.replaceChildren();
-  const enq = blocoEnquete(post);
-  if (enq) extra.appendChild(enq);
-  const cx = blocoCaixa(post);
-  if (cx) extra.appendChild(cx);
-  if (Array.isArray(post.marcados) && post.marcados.length) extra.appendChild(pessoasEmPilha(post.marcados, { classe: "post-com", aoPerfil: () => fecharFolha("folhaPost") }));
-  const agenda = post.agendadoPara?.toMillis?.() ?? 0;
-  if (proprio && agenda > Date.now()) {
-    const a = el("div", "aviso-agendada"); a.append(icone("relogio", "i xs"), document.createTextNode(`Agendada para ${new Date(agenda).toLocaleString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}. Só você vê até lá.`));
-    const ja = el("button", "btn pri mini", "Publicar agora"); ja.type = "button";
-    ja.addEventListener("click", () => publicarAgoraPost(post, ja, () => { fecharFolha("folhaPost"); }));
-    a.appendChild(ja); extra.appendChild(a);
-  }
-  if (proprio) { const st = el("button", "btn sec mini"); st.type = "button"; st.append(icone("estrela", "i xs"), document.createTextNode("Estatísticas")); st.addEventListener("click", () => import("./estatisticas-post.js?v=222").then((m) => m.abrirEstatisticas(post))); extra.appendChild(st); }
-  extra.hidden = !extra.children.length;
-  if (!proprio) marcarVista({ ...post, autorId: post.autorId || autor?.uid });
-  $("postAnterior").disabled = indice <= 0;
-  $("postProximo").disabled = indice >= lista.length - 1;
-  pintarSocialPost({ ...post, autorId: post.autorId || autor?.uid });
-}
-let barraPost = null;
-// Toque duplo na foto ou no texto: curte na hora (como no Diário).
-async function toqueDuploPost(alvo, simples = false) {
-  if (!barraPost?.curtir) return;
-  if (simples) { barraPost.curtir.pular(); await barraPost.curtir.curtir(); return; }
-  await coracaoNaFoto(alvo, () => barraPost.curtir.curtir());
-}
-// Texto da publicação aberta: dois toques também curtem (links continuam com um toque).
-{ let ult = 0; $("postTexto").addEventListener("click", (e) => { if (e.target.closest("a, button, .enquete") || !$("postMidia").hidden) return; const ag = Date.now(); if (ag - ult < 320) { ult = 0; toqueDuploPost($("postTexto"), true); } else ult = ag; }); }
-function pintarSocialPost(post) {
-  const box = $("postSocial");
-  box.replaceChildren();
-  if (post._agendada) return; // ainda não está no Diário: sem curtidas nem comentários
-  const lista = el("div");
-  const barra = barraPost = barraInteracao(post, { aoComentar: () => lista.querySelector("textarea")?.focus() });
-  box.append(barra, lista);
-  montarComentarios(lista, post, { aoMudar: (n) => barra.atualizarComentarios(n) });
-}
-$("postAnterior").addEventListener("click", () => { if (postCtx.indice > 0) { postCtx.indice--; mostrarPost(); } });
-$("postProximo").addEventListener("click", () => { if (postCtx.indice < postCtx.lista.length - 1) { postCtx.indice++; mostrarPost(); } });
-$("folhaPost").addEventListener("fechada", () => $("postMidia").querySelector("video")?.pause());
-$("postApagar").addEventListener("click", async () => {
-  if (await apagarPublicacao(postCtx.lista[postCtx.indice])) fecharFolha("folhaPost");
-});
-
-$("postEditar").addEventListener("click", () => {
-  const post = postCtx.lista[postCtx.indice];
-  if (post._agendada) { toast("Para mudar uma publicação agendada, apague e agende de novo (ou publique agora e edite)."); return; }
-  if (post.guardado) { toast(`${motivoTexto(post)}: enquanto isso não dá para editar.`); return; }
-  editarPublicacao(post, () => { mostrarPost(); if (postCtx.proprio) renderizarGrade($("gradePosts"), meusPosts, { proprio: true, autor: dados, uid: eu.uid, barra: $("abasMeuPerfil") }); });
-});
-$("postDenunciar").addEventListener("click", () => {
-  const post = postCtx.lista[postCtx.indice];
-  denunciarPublicacao(post, post._marcacao ? null : postCtx.autor);
-});
 
 // ---------- Salvos (só você vê): coleções em cima, filtros e a grade com quem publicou ----------
 let salvosVista = { colecao: "", tipo: "tudo" };
@@ -1062,7 +933,7 @@ async function abrirPostPorLink(id) {
     const post = { id: s.id, ...s.data() };
     if (escondido(post.autorId) || ((post.ocultoAte?.toMillis?.() ?? 0) > Date.now() && post.autorId !== eu.uid)) { toast("Essa publicação não está disponível."); return; }
     const autor = post.autorId === eu.uid ? dados : { uid: post.autorId, ...(await obterPerfil(post.autorId).catch(() => ({}))) };
-    abrirPost([post], 0, { proprio: post.autorId === eu.uid, autor });
+    abrirFeedPerfil([post], 0, { proprio: post.autorId === eu.uid, autor });
   } catch (e) { toast(e?.code === "permission-denied" ? "Essa publicação não está disponível." : "Não foi possível abrir a publicação: " + erroAmigavel(e)); }
 }
 

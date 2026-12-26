@@ -9,11 +9,11 @@
 //   link para outra aba troca de aba. Login e saída mexem na página inteira.
 // API para os quadros: window.__hfShell (quadro-rede.js e deslizar-flash.js usam).
 // =====================================================
-import { guardarSaida } from "./confirmar.js?v=25";
+import { guardarSaida } from "./confirmar.js?v=26";
 import { criarMini } from "./chamada-mini.js?v=4";
 import { ligarSemInternet } from "./sem-internet.js?v=9";
-import { ligarMsgsNativa } from "./msgs-nativa.js?v=7";
-import { ligarTelasNativas } from "./telas-nativas.js?v=6";
+import { ligarMsgsNativa } from "./msgs-nativa.js?v=8";
+import { ligarTelasNativas } from "./telas-nativas.js?v=7";
 import "./app-barras.js?v=1"; // app do Android: barras do celular no tema do site (14/12/2026)
 // App do Android (Play Store): tocar numa notificação abre a página dela. A casca é a janela de cima, então ouve aqui.
 ligarSemInternet(); // a rede (casca de cima) mostra "Sem internet" e "Nova versão" (16/12/2026)
@@ -124,6 +124,30 @@ function segurarBarra(id) {
   }, 50) };
 }
 
+// Barra da própria casca (rede.html): à vista enquanto a aba de agora ainda não tem a dela.
+const casa = document.getElementById("barraCasca"); let olhando = 0, viuBarra = 0;
+casa?.addEventListener("click", (e) => { e.preventDefault(); const k = e.target.closest("[data-aba]")?.dataset.aba; if (k) ir(k); });
+function faltaBarra() {
+  const f = quadros[QUADRO_DE[atual]]; if (!f || cimas.size || barraFixa) return false;
+  let d = null; try { d = f.contentDocument; } catch {}
+  if (!d?.body || f.contentWindow.location.href === "about:blank") return true;
+  const n = d.getElementById("barraRede");
+  if (n) {
+    if (d.querySelector(".folha.aberta, .story-visor, .flash-criar, .reels")) return false;
+    const cs = f.contentWindow.getComputedStyle(n), r = n.getBoundingClientRect(); if (!r.height || cs.position !== "fixed") return d.readyState !== "complete"; // o estilo da página ainda não chegou
+    const av = d.getElementById("barraAvatar"), im = av?.querySelector("img"); viuBarra ||= Date.now();
+    return Date.now() - viuBarra < 1500 && !!av && !(im ? im.complete : av.textContent.trim()); // espera a fotinho dela, senão piscava
+  }
+  return COM_BARRA.test(nomeArq(d.location)) && !d.documentElement.classList.contains("embutido");
+}
+function conferirBarra() {
+  if (!casa) return;
+  casa.querySelectorAll("[data-aba]").forEach((a) => a.classList.toggle("ativa", a.dataset.aba === atual));
+  if (olhando) return; viuBarra = 0; const t0 = Date.now();
+  const olhar = () => { const falta = faltaBarra() && Date.now() - t0 < 15000; casa.hidden = !falta; if (!falta) { clearInterval(olhando); olhando = 0; } return falta; };
+  if (olhar()) olhando = setInterval(olhar, 50);
+}
+
 // Cada carga de página dentro de um quadro.
 function carregou(id) {
   const f = quadros[id];
@@ -192,6 +216,7 @@ function ir(k, { historico = true, manter = false } = {}) {
   if (atual && QUADRO_DE[atual] !== id) voltarParaCasa(QUADRO_DE[atual]);
   atual = k;
   if (barraFixa && barraFixa.id !== id) soltarBarra();
+  conferirBarra();
   msgs?.conferir(); telas?.conferir(); diario?.conferir(); // antes do resto: a tela do app entra junto com a troca
   try { if (f.dataset.carregou) document.title = f.contentWindow.document.title || "Help Floripa"; } catch {}
   if (historico) marcarHistorico(k);

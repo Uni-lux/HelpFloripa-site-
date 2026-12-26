@@ -130,7 +130,7 @@ export function retratar(raiz, { rico = false } = {}) {
     if (rico && linhas.length && !/^inline$|contents/.test(cs.display) && getComputedStyle(no.parentElement, "::first-letter").textTransform === "uppercase" && !no.previousSibling) linhas[0].t = linhas[0].t.charAt(0).toUpperCase() + linhas[0].t.slice(1);
     const cor = rgb(cs.color), peso = Number(cs.fontWeight) || 400, tam = n1(parseFloat(cs.fontSize));
     const cx = no.parentElement, corta = cs.textOverflow === "ellipsis" && cs.overflowX !== "visible" ? cx.getBoundingClientRect() : null;
-    const marca = rico && /HF Marca|Sora/.test(cs.fontFamily.split(",")[0]), esp = rico ? parseFloat(cs.letterSpacing) || 0 : 0, extra = rico ? [marca ? 1 : 0, n1(esp * 10) / 10, peso >= 600 ? peso : 0] : null;
+    const marca = rico && /HF Marca|Sora/.test(cs.fontFamily.split(",")[0]), esp = rico ? parseFloat(cs.letterSpacing) || 0 : 0, extra = rico ? [marca ? 1 : 0, n1(esp * 10) / 10, peso >= 500 ? peso : 0] : null;
     const est = (cs.fontStyle === "italic" ? 1 : 0) | (/line-through/.test(cs.textDecorationLine) ? 2 : 0) | (/underline/.test(cs.textDecorationLine) ? 4 : 0);
     // Texto cortado em N linhas (line-clamp): a última que aparece ganha "…".
     const cl = Number(cs.webkitLineClamp) || 0; const lin = cl && linhas.length > cl ? linhas.slice(0, cl) : linhas; if (cl && linhas.length > cl) lin[cl - 1].t += "…";

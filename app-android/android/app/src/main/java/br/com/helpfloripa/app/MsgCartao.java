@@ -119,6 +119,7 @@ final class MsgCartao extends View {
         c.save(); c.scale(dp, dp); int pilha = 0, faixa = 0;
         for (int i = 0; i < l.length(); i++) {
             JSONArray x = l.optJSONArray(i); if (x == null) continue;
+            if (soFoto && !"icfhj".contains(x.optString(0))) continue; // no zoom vai só a foto, sem o "1/3" nem os botões por cima
             try {
                 switch (x.optString(0)) {
                     case "r": fundo(c, x); break;
@@ -211,6 +212,27 @@ final class MsgCartao extends View {
         Bt r = null; float a = x / dp, h = y / dp;
         for (Bt b : botoes) if (b.f == null ? b.r.contains(a, h) : b.f.r.contains(a, h) && b.r.contains(a + b.f.desl, h)) r = b;
         return r;
+    }
+    // ---------- zoom com dois dedos (ZoomFoto) ----------
+    /** A foto neste ponto do cartão (px): onde ela aparece agora, em px do cartão; null = nenhuma grande aqui, ou é vídeo. */
+    RectF fotoEm(float x, float y) {
+        float a = x / dp, h = y / dp; Faixa d = null; int f = 0; RectF r = null;
+        for (int i = 0; i < l.length(); i++) {
+            JSONArray q = l.optJSONArray(i); if (q == null) continue; String t = q.optString(0);
+            if ("h".equals(t)) d = faixas.get(f++); else if ("j".equals(t)) d = null;
+            else if ("i".equals(t) || "v".equals(t)) {
+                RectF b = caixa(q); if (d != null) { b.offset(-d.desl, 0); if (!d.r.contains(a, h)) continue; }
+                if (b.width() < 120 || b.height() < 120 || !b.contains(a, h)) continue; r = "v".equals(t) ? null : new RectF(b.left * dp, b.top * dp, b.right * dp, b.bottom * dp);
+            }
+        }
+        return r;
+    }
+    private boolean soFoto;
+    /** O pedaço do cartão onde está a foto, desenhado com mais pontos do que a tela tem (dá para aproximar sem borrar). */
+    Bitmap pedaco(RectF r) {
+        float k = Math.min(2, 2400f / Math.max(1, Math.max(r.width(), r.height())));
+        for (; k > .4f; k /= 2) try { Bitmap b = Bitmap.createBitmap(Math.max(1, Math.round(r.width() * k)), Math.max(1, Math.round(r.height() * k)), Bitmap.Config.ARGB_8888); Canvas c = new Canvas(b); c.scale(k, k); c.translate(-r.left, -r.top); soFoto = true; try { onDraw(c); } finally { soFoto = false; } return b; } catch (OutOfMemoryError e) { continue; }
+        return null;
     }
     private Duplo duploEm(float x, float y) { Duplo r = null; for (Duplo d : duplos) if (d.r.contains(x / dp, y / dp)) r = d; return r; }
     // Um toque só vale depois de 280 ms quando ali também se toca duas vezes (foto que abre): botão pequeno por cima responde na hora.

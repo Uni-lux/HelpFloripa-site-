@@ -3,17 +3,17 @@
 // Conta, endereço, aparência, privacidade, notificações,
 // contas bloqueadas e restritas, sair e excluir a conta.
 // =====================================================
-import { ligarTelaNativa } from "./tela-nativa.js?v=5";
+import { ligarTelaNativa } from "./tela-nativa.js?v=6";
 import { gravarNaRede } from "./gravar-rede.js?v=1";
-import { avisoHF } from "./confirmar.js?v=25";
+import { avisoHF } from "./confirmar.js?v=26";
 import { CATEGORIAS_PUSH, pushDisponivel, precisaInstalar, estadoPush, ativarPush, desativarPush, salvarPrefPush, enviarTeste, ehApp, telaCheiaLiberada, abrirAjusteTelaCheia, abrirAjusteSom } from "./push.js?v=19";
 import {
   $, pintarAvatar, toast, erroAmigavel, abrirFolha, fecharFolha, abrirLista, config, salvarConfig, aplicarTema,
   fb, authFns, eu, refUsuario, dados, perfis, meusBloqueios, restritos, obterPerfil, linhaPessoa,
   desbloquear, alternarRestricao, marcarPresenca, iniciarRede, montarBarraRede, pintarBarraRede, ouvirAvisos, salvarPrivacidadeConta, confirmarHF, abrirOpcoes, pilha
-} from "./rede.js?v=256";
+} from "./rede.js?v=257";
 import { MOTIVOS_DESATIVAR, desativarConta, pedirExclusao, reautenticar, provedor } from "./conta.js?v=25";
-import { ligarEditarPerfil, abrirEditar } from "./editar-perfil.js?v=18";
+import { ligarEditarPerfil, abrirEditar, formatarTel } from "./editar-perfil.js?v=19";
 import { camposEndereco, textoCidade } from "./endereco.js?v=1";
 import { salvarPerfil, emailDaConta } from "./funcoes.js?v=9";
 import { senhaForte, primeiroProblema, ligarSenhaForte } from "./senha-forte.js?v=2";
@@ -36,6 +36,9 @@ function pintarConfig() {
   document.querySelectorAll("#cfgDuoCapa [data-valor]").forEach((b) => b.classList.toggle("on", b.dataset.valor === modoDuo.estilo));
   $("cfgDuoClique").checked = modoDuo.clique;
   $("cfgDuoCliqueLinha").hidden = !["gaveta", "bolinha"].includes(modoDuo.estilo);
+  $("cfgCelularTxt").textContent = formatarTel(dados.telefone) || "Adicionar";
+  $("cfgMeuEmailTxt").textContent = eu?.email || dados.email || "";
+  $("cfgNascTxt").textContent = /^\d{4}-\d{2}-\d{2}$/.test(dados.dataNascimento || "") ? dados.dataNascimento.split("-").reverse().join("/") : "Adicionar";
   $("cfgEnderecoTxt").textContent = resumoEndereco(dados.endereco) || "Privado";
   document.querySelectorAll("#cfgTema [data-valor]").forEach((b) => b.classList.toggle("on", b.dataset.valor === config.tema));
   $("cfgOnline").checked = config.mostrarOnline !== false;
@@ -164,11 +167,11 @@ document.querySelectorAll("#cfgComenta [data-valor]").forEach((b) => b.addEventL
   try { await fb.setDoc(refUsuario, { diarioConfig: { quemComenta: v } }, { merge: true }); toast("Salvo: vale para as próximas publicações"); }
   catch (e) { toast("Não foi possível salvar: " + erroAmigavel(e)); }
 }));
-$("cfgFlash").addEventListener("click", () => import("./stories.js?v=227").then((m) => {
+$("cfgFlash").addEventListener("click", () => import("./stories.js?v=228").then((m) => {
   m.abrirConfigFlash();
   const f = $("folhaLista"); const volta = () => { f?.removeEventListener("fechada", volta); setTimeout(pintarConfig, 60); }; f?.addEventListener("fechada", volta);
 }));
-$("cfgInsights").addEventListener("click", () => import("./insights.js?v=219").then((m) => m.abrirInsights()));
+$("cfgInsights").addEventListener("click", () => import("./insights.js?v=220").then((m) => m.abrirInsights()));
 $("cfgGosto").addEventListener("click", async () => {
   if (!await confirmarHF({ titulo: "Recomeçar o seu Para você?", texto: "O Diário esquece o que aprendeu sobre o seu gosto neste aparelho e volta a mostrar o que está em alta.", ok: "Recomeçar", icone: "alerta", cor: "normal" })) return;
   try { localStorage.removeItem("hf-gosto"); } catch {}
@@ -176,7 +179,7 @@ $("cfgGosto").addEventListener("click", async () => {
 });
 
 // Verificação: tela completa (verificacao.js) com situação, requisitos e o pedido em passos.
-function solicitarVerificacao() { import("./verificacao.js?v=213").then((m) => m.abrirVerificacao({ aoMudar: pintarConfig })); }
+function solicitarVerificacao() { import("./verificacao.js?v=214").then((m) => m.abrirVerificacao({ aoMudar: pintarConfig })); }
 
 async function abrirContas(tipo) {
   const bloqueados = tipo === "bloqueados";
@@ -396,6 +399,33 @@ $("pushTeste").addEventListener("click", async () => {
   catch (e) { toast(e?.code === "functions/not-found" || e?.code === "functions/internal" || e?.code === "functions/unavailable" ? "O envio ainda não está ligado no servidor." : "Não foi possível enviar: " + (e?.message || erroAmigavel(e))); }
   finally { b.textContent = antes; b.disabled = false; }
 });
+// ---------- celular, e-mail e nascimento (Dados da conta) ----------
+$("cfgCelular").addEventListener("click", () => { $("celNumero").value = formatarTel(dados.telefone); abrirFolha("folhaCelular"); });
+$("celNumero").addEventListener("input", () => { $("celNumero").value = formatarTel($("celNumero").value); });
+async function salvarDado(botao, folha, campos) {
+  const b = $(botao); b.disabled = true;
+  try { await gravarNaRede(() => fb.setDoc(refUsuario, campos, { merge: true }), toast); Object.assign(dados, campos); pintarConfig(); fecharFolha(folha); toast("Salvo"); }
+  catch (e) { toast(e?.semRede ? e.message : "Não foi possível salvar: " + erroAmigavel(e)); }
+  finally { b.disabled = false; }
+}
+$("celSalvar").addEventListener("click", () => {
+  const telefone = formatarTel($("celNumero").value), n = telefone.replace(/\D/g, "").length;
+  if (n < 10) { toast("Confira o número: DDD + número, como (48) 99999-9999."); $("celNumero").focus(); return; }
+  salvarDado("celSalvar", "folhaCelular", { telefone });
+});
+$("cfgMeuEmail").addEventListener("click", () => irPag("seguranca"));
+// A data só se preenche uma vez (conta antiga sem ela): a idade decide a verificação e quem vê cada publicação.
+$("cfgNasc").addEventListener("click", () => {
+  if (dados.dataNascimento) { avisoHF({ titulo: "Data de nascimento", texto: "Ela fica só para você. Se estiver errada, abra um chamado no Suporte para corrigir.", icone: "info" }); return; }
+  const d = new Date(); d.setFullYear(d.getFullYear() - 16); $("nascData").max = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; $("nascData").min = "1910-01-01";
+  $("nascData").value = ""; abrirFolha("folhaNasc");
+});
+$("nascSalvar").addEventListener("click", () => {
+  const v = $("nascData").value;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v) || v > $("nascData").max || v < $("nascData").min) { toast("Escolha a sua data de nascimento (a partir de 16 anos)."); return; }
+  salvarDado("nascSalvar", "folhaNasc", { dataNascimento: v });
+});
+
 // ---------- senha e e-mail ----------
 const erroSenha = (e) => (e?.texto ? e.texto : e?.code === "auth/wrong-password" || e?.code === "auth/invalid-credential" ? "Senha atual incorreta."
   : e?.code === "auth/weak-password" ? "A nova senha é fraca. Siga os requisitos da lista embaixo do campo."
@@ -460,7 +490,7 @@ $("emailSalvar").addEventListener("click", async () => {
 });
 
 // A mesma janela "Sair da conta?" do menu e das mensagens.
-$("cfgSair").addEventListener("click", () => import("./confirmar.js?v=25").then((m) => m.sairDaConta()));
+$("cfgSair").addEventListener("click", () => import("./confirmar.js?v=26").then((m) => m.sairDaConta()));
 
 // ---------- baixar meus dados (LGPD) ----------
 // Relatório para ler (HTML, abre em qualquer navegador e salva em PDF) ou arquivo técnico (JSON).
