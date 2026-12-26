@@ -51,10 +51,6 @@ final class MsgLista extends FrameLayout {
         void notas();
         void tirarNotas();
         void ligar(String conv, String outro, String nome, String foto, boolean video);
-        /** Dedo para o lado: -1 = próxima aba, 1 = anterior. false = não há aba para lá. */
-        boolean arrastoComecou(int lado);
-        void arrasto(float dx);
-        void arrastoFim(boolean vai, float pxPorMs);
     }
     private static final String LINHA_NOTAS = "\u0001notas", LINHA_PEDIDOS = "\u0001pedidos", CAB_CHAMADAS = "\u0001chamadas";
     private final Activity a;
@@ -721,7 +717,11 @@ final class MsgLista extends FrameLayout {
         }
     }
 
-    // ---------- dedo para o lado = trocar de aba (junto com a página, rede-app.js) ----------
+    // ---------- dedo para o lado = as abas de cima: Pessoal | Negócios | Chamadas (26/12/2026; a barra de baixo troca só no toque) ----------
+    private String vizinha(int lado) { List<String> l = dados.temNegocio() ? Arrays.asList("pessoal", "negocios", "chamadas") : Arrays.asList("pessoal", "chamadas"); int i = l.indexOf(modo) - lado; return i >= 0 && i < l.size() ? l.get(i) : null; }
+    private void andar(float dx) { lista.setTranslationX(dx); lista.setAlpha(1 - .45f * Math.min(1, Math.abs(dx) / Math.max(1, getWidth()))); }
+    /** Pelo relógio: vale com as animações do celular desligadas. */
+    private void levar(float de, float ate, int ms, Runnable fim) { final long t0 = android.os.SystemClock.uptimeMillis(); post(new Runnable() { @Override public void run() { float t = Math.min(1, (android.os.SystemClock.uptimeMillis() - t0) / (float) ms); andar(de + (ate - de) * (1 - (1 - t) * (1 - t))); if (t < 1) postOnAnimation(this); else if (fim != null) fim.run(); } }); }
     private float x0, y0; private int lado; private boolean solto; private VelocityTracker vel;
     @Override public boolean onInterceptTouchEvent(MotionEvent e) {
         switch (e.getActionMasked()) {
@@ -741,7 +741,7 @@ final class MsgLista extends FrameLayout {
                 if (Math.abs(dy) > v.px(10) && Math.abs(dy) >= Math.abs(dx)) { solto = true; break; }
                 if (Math.abs(dx) > v.px(12) && Math.abs(dx) > Math.abs(dy) * 1.4f) {
                     lado = dx > 0 ? 1 : -1;
-                    if (!acoes.arrastoComecou(lado)) { lado = 0; solto = true; break; }
+                    if (vizinha(lado) == null) { lado = 0; solto = true; break; }
                     x0 = e.getRawX(); recolherTeclado();
                     return true;
                 }
@@ -753,11 +753,12 @@ final class MsgLista extends FrameLayout {
         MotionEvent t = MotionEvent.obtain(e); t.setLocation(e.getRawX(), e.getRawY()); vel.addMovement(t); t.recycle(); // a tela anda junto: conta pelo vidro
         float dx = e.getRawX() - x0; dx = lado > 0 ? Math.max(0, dx) : Math.min(0, dx);
         int q = e.getActionMasked();
-        if (q == MotionEvent.ACTION_MOVE) acoes.arrasto(dx);
+        if (q == MotionEvent.ACTION_MOVE) andar(dx);
         else if (q == MotionEvent.ACTION_UP || q == MotionEvent.ACTION_CANCEL) {
             vel.computeCurrentVelocity(1); float vx = vel.getXVelocity();
             boolean vai = q == MotionEvent.ACTION_UP && (Math.abs(dx) > getWidth() / 3f && vx * lado > -.2f || vx * lado > .45f * v.dp && Math.abs(dx) > v.px(30));
-            lado = 0; acoes.arrastoFim(vai, vx);
+            String id = vizinha(lado); int s = lado; lado = 0;
+            if (vai && id != null) levar(dx, s * getWidth(), 150, () -> { trocar(id); levar(-s * getWidth() * .35f, 0, 200, null); }); else levar(dx, 0, 200, null);
         }
         return true;
     }

@@ -12,8 +12,8 @@
 import { guardarSaida } from "./confirmar.js?v=25";
 import { criarMini } from "./chamada-mini.js?v=4";
 import { ligarSemInternet } from "./sem-internet.js?v=9";
-import { ligarMsgsNativa } from "./msgs-nativa.js?v=5";
-import { ligarTelasNativas } from "./telas-nativas.js?v=4";
+import { ligarMsgsNativa } from "./msgs-nativa.js?v=7";
+import { ligarTelasNativas } from "./telas-nativas.js?v=6";
 import "./app-barras.js?v=1"; // app do Android: barras do celular no tema do site (14/12/2026)
 // App do Android (Play Store): tocar numa notificação abre a página dela. A casca é a janela de cima, então ouve aqui.
 ligarSemInternet(); // a rede (casca de cima) mostra "Sem internet" e "Nova versão" (16/12/2026)
@@ -48,6 +48,14 @@ function abaDaUrl(u) {
 // O quadro está na página dele (e não numa vitrine, perfil de outra pessoa...)?
 function emCasa(id) {
   try { const l = quadros[id]?.contentWindow?.location; return !!l && nomeArq(l) === PAGINA[id] && (id === "feed" || !l.search); } catch { return false; }
+}
+// Saiu para outra aba com as Configurações (ou outra página) abertas no quadro: elas fecham já, por trás, e a volta encontra a página da aba pronta.
+// Antes só recarregava na volta: as Configurações apareciam e depois viravam o Perfil (relato do dono, 26/12/2026).
+function voltarParaCasa(id) {
+  if (id === "mensagens" || !quadros[id]?.dataset.carregou || emCasa(id)) return;
+  setTimeout(() => {
+    try { const w = quadros[id].contentWindow; if (QUADRO_DE[atual] === id || cimas.has(id) || w.__hfEmChamada || emCasa(id)) return; w.location.replace(PAGINA[id]); } catch {}
+  }, 420);
 }
 const noMensagens = () => { try { return nomeArq(quadros.mensagens?.contentWindow?.location) === "mensagens.html"; } catch { return false; } };
 function visivel(id, sim) {
@@ -96,7 +104,7 @@ const COM_BARRA = /^(feed|mural|mensagens|usuarios|configuracoes|social|alertas|
 let barraFixa = null;
 function soltarBarra() { if (!barraFixa) return; clearInterval(barraFixa.t); barraFixa.c.remove(); barraFixa = null; }
 function segurarBarra(id) {
-  if (QUADRO_DE[atual] !== id || arraste || cimas.size) return;
+  if (QUADRO_DE[atual] !== id || cimas.size) return;
   const b = barraDe(quadros[id]); if (!b) return; // sem barra: se já há uma cópia (a página passou direto), ela continua
   const r = b.getBoundingClientRect(), velho = b.ownerDocument;
   if (!r.height || r.top > innerHeight - 8 || velho.defaultView.getComputedStyle(b).visibility !== "visible" || velho.querySelector(".folha.aberta")) return;
@@ -107,7 +115,7 @@ function segurarBarra(id) {
   const t0 = Date.now(); let viu = 0;
   barraFixa = { id, c, t: setInterval(() => {
     let d = null; try { d = quadros[id].contentDocument; } catch {}
-    if (!d || QUADRO_DE[atual] !== id || arraste || cimas.size || Date.now() - t0 > 12000) return soltarBarra();
+    if (!d || QUADRO_DE[atual] !== id || cimas.size || Date.now() - t0 > 12000) return soltarBarra();
     if (d === velho || !d.body) return;
     if (!COM_BARRA.test(nomeArq(d.location)) || d.querySelector(".folha.aberta") || d.documentElement.classList.contains("embutido")) return soltarBarra();
     const n = d.getElementById("barraRede"); if (!n || !n.getBoundingClientRect().height || d.defaultView.getComputedStyle(n).visibility !== "visible") return;
@@ -136,6 +144,7 @@ function carregou(id) {
   } catch {}
   visivel(id, QUADRO_DE[atual] === id);
   if (id === "perfil") telas?.conferir();
+  if (id === "feed") diario?.conferir();
   if (id === "mensagens") { msgs?.preparar(); msgs?.conferir(); setTimeout(() => msgs?.preparar(), 2500); }
   // As outras abas só começam a carregar depois que a 1ª mostrou conteúdo (o Diário avisa por conteudoPronto) ou 10 s:
   // antes elas baixavam junto e a internet do celular era dividida entre as 4.
@@ -180,9 +189,10 @@ function ir(k, { historico = true, manter = false } = {}) {
     if (qid !== id) visivel(qid, false);
   }
   visivel(id, true);
+  if (atual && QUADRO_DE[atual] !== id) voltarParaCasa(QUADRO_DE[atual]);
   atual = k;
   if (barraFixa && barraFixa.id !== id) soltarBarra();
-  msgs?.conferir(); telas?.conferir(); // antes do resto: a tela do app entra junto com a troca
+  msgs?.conferir(); telas?.conferir(); diario?.conferir(); // antes do resto: a tela do app entra junto com a troca
   try { if (f.dataset.carregou) document.title = f.contentWindow.document.title || "Help Floripa"; } catch {}
   if (historico) marcarHistorico(k);
 }
@@ -199,7 +209,7 @@ function porCima(w, sim) {
   if (n) cimas.set(id, n); else cimas.delete(id);
   quadros[id].classList.toggle("por-cima", n > 0);
   visivel(id, n > 0 || QUADRO_DE[atual] === id);
-  msgs?.conferir(); telas?.conferir();
+  msgs?.conferir(); telas?.conferir(); diario?.conferir();
 }
 
 // ---------- flash aberto de dentro do Mensagens (como o Instagram) ----------
@@ -269,16 +279,7 @@ function abrirConversa(id) {
   passo(); return true;
 }
 
-// ---------- deslizar entre abas (chamado de dentro do quadro) ----------
-// As duas abas andam juntas com o dedo (1:1), com uma sombra na beirada. A barra de baixo fica PARADA (como nos apps):
-// uma cópia dela fica por cima dos quadros enquanto eles andam e o item acende quando passa da metade. Ao soltar, a
-// animação termina na velocidade do dedo (04/11/2026; antes a barra ia embora junto com a página).
-let arraste = null;
-function vizinho(k, lado) {
-  const i = ABAS.indexOf(k);
-  const j = lado === "dir" ? i - 1 : i + 1;
-  return j >= 0 && j < ABAS.length ? ABAS[j] : null;
-}
+// ---------- cópia da barra de baixo (segura o lugar enquanto a página do quadro troca) ----------
 const barraDe = (q) => { try { return q.contentDocument?.getElementById("barraRede") || null; } catch { return null; } };
 // Cópia da barra com o estilo já calculado (a de dentro do quadro seria cortada na beirada dele).
 const CORES = new Set(["color", "stroke", "fill", "-webkit-text-fill-color", "caret-color", "text-decoration-color", "text-emphasis-color", "outline-color", "column-rule-color", "-webkit-text-stroke-color"]);
@@ -329,6 +330,7 @@ function copiaDaBarra(b) {
     const at = b.querySelector("[aria-current='page']");
     c._fundoAtivo = at ? w.getComputedStyle(at).backgroundColor : "transparent";
     trazerDesenhos(c, b.ownerDocument);
+    c.querySelectorAll("[data-barra]").forEach((a) => encher(a, a.getAttribute("aria-current") === "page"));
     document.body.appendChild(c);
     return c;
   } catch { return null; }
@@ -337,105 +339,8 @@ function copiaDaBarra(b) {
 // da aba que entra aparece por cima dela aos poucos (os topos do Diário, Comunidade e Perfil são iguais, então a troca
 // não se vê). Os ícones <use href="#..."> apontam para o desenho que está DENTRO do quadro: a cópia leva o desenho junto.
 // O Mensagens não tem header.topo: o topo dele é a .side-top (mesma altura), que também fica parada no deslize.
-const topoDe = (q) => { try { const h = q.contentDocument?.querySelector("header.topo") || q.contentDocument?.querySelector(".sidebar .side-top"); return h && h.getBoundingClientRect().height ? h : null; } catch { return null; } };
-function copiaDoTopo(h) {
-  const c = copiaDaBarra(h);
-  if (!c) return null;
-  const doc = h.ownerDocument;
-  // Topo sem fundo próprio (o do Mensagens): a cópia leva o fundo da página, senão o topo de baixo aparece através dela.
-  const cs = c.style.backgroundColor;
-  if (!cs || cs === "transparent" || /rgba\(.*,\s*0\)$/.test(cs)) {
-    const w = doc.defaultView; let fundo = "";
-    for (const el of [h.parentElement, doc.body, doc.documentElement]) { const b = el && w.getComputedStyle(el).backgroundColor; if (b && !/rgba\(.*,\s*0\)$/.test(b) && b !== "transparent") { fundo = b; break; } }
-    c.style.backgroundColor = fundo || "#000";
-  }
-  c.style.zIndex = "19";
-  return c;
-}
-function acenderNaCopia(c, k) {
-  if (!c) return;
-  c.querySelectorAll("[data-barra]").forEach((a) => {
-    const on = a.dataset.barra === k;
-    a.style.color = on ? c._corAtiva : c._corNormal;
-    a.style.backgroundColor = on ? c._fundoAtivo : "transparent";
-    const av = a.querySelector(".mini-av");
-    if (av) av.style.boxShadow = on ? `0 0 0 2px ${c._corAtiva}` : "none";
-  });
-}
-// Transição das abas: deslize reto (a aba que sai vai para o lado e a vizinha entra junto, sem giro).
-// O cubo ficou só no Flash (trocar de pessoa). Feita em JavaScript (quadro a quadro), então funciona mesmo com as
-// animações do celular desligadas (que desligam as transições do CSS).
-function pintarDeslize(a, p) {
-  const { de, para, lado } = a, w = W(), s = lado === "esq" ? -1 : 1;
-  const [t0, t1] = a.topos || [];
-  // Um topo some e depois o outro aparece (cruzados, os dois textos ficavam um em cima do outro no meio do caminho).
-  // O de quem sai fica por cima e some inteiro; o de quem entra fica embaixo, com o fundo já no lugar, e só o que está
-  // dentro dele aparece aos poucos (o topo nunca fica vazio nem transparente).
-  const lim = (x) => String(Math.min(1, Math.max(0, x)));
-  if (t0) t0.style.opacity = t1 ? lim(1 - p / 0.45) : lim(1 - p);
-  if (t1) { const o = lim(t0 ? (p - 0.45) / 0.4 : p); for (const f of t1.children) f.style.opacity = o; }
-  de.style.transform = `translate3d(${s * p * w}px,0,0)`;
-  para.style.transform = `translate3d(${-s * (1 - p) * w}px,0,0)`;
-  if (de === quadros.mensagens) msgs?.lado(s * p); else if (para === quadros.mensagens) msgs?.lado(-s * (1 - p));
-  if (de === quadros.perfil) telas?.lado(s * p); else if (para === quadros.perfil) telas?.lado(-s * (1 - p));
-}
-function comecar(k, lado) {
-  const alvo = vizinho(k, lado);
-  if (!alvo || QUADRO_DE[alvo] === QUADRO_DE[k] || arraste) return false;
-  soltarBarra();
-  const de = quadros[QUADRO_DE[k]], para = quadro(QUADRO_DE[alvo], alvo);
-  // Explorar fica no quadro do Diário: já deixa o feed no Explorar antes de aparecer.
-  if (alvo === "explorar" || alvo === "diario") { try { para.contentWindow.__hfTrocarAba?.(alvo); } catch {} }
-  for (const q of [de, para]) { q.classList.remove("anima"); q.classList.add("movendo"); }
-  para.classList.add("entra");
-  const bDe = barraDe(de), bPara = barraDe(para);
-  const copia = bDe ? copiaDaBarra(bDe) : null;
-  if (copia) { bDe.style.visibility = "hidden"; if (bPara) bPara.style.visibility = "hidden"; }
-  const tDe = topoDe(de), tPara = topoDe(para);
-  const topos = [tDe && copiaDoTopo(tDe), tPara && copiaDoTopo(tPara)];
-  if (topos[0]) tDe.style.visibility = "hidden";
-  if (topos[0]) topos[0].style.zIndex = "20";
-  if (topos[1]) { tPara.style.visibility = "hidden"; topos[1].style.zIndex = "19"; }
-  arraste = { de, para, lado, alvo, k, p: 0, bDe, bPara, copia, aceso: false, tDe, tPara, topos };
-  document.body.classList.add("girando");
-  pintarDeslize(arraste, 0);
-  return true;
-}
-function mover(dx) {
-  if (!arraste || arraste.fim) return;
-  const d = arraste.lado === "dir" ? Math.max(0, dx) : Math.min(0, dx);
-  arraste.p = Math.min(1, Math.abs(d) / W());
-  pintarDeslize(arraste, arraste.p);
-  const aceso = arraste.p > 0.5;
-  if (aceso !== arraste.aceso) { arraste.aceso = aceso; acenderNaCopia(arraste.copia, aceso ? arraste.alvo : arraste.k); }
-}
-function terminar(vai, v = 0) {
-  if (!arraste || arraste.fim) return;
-  const a = arraste; a.fim = true;
-  const { de, para, alvo, k, bDe, bPara, copia } = a;
-  const p0 = a.p, p1 = vai ? 1 : 0;
-  // Duração pelo que falta girar e pela velocidade do dedo (deslize rápido termina rápido), entre 160 e 360 ms.
-  const falta = Math.abs(p1 - p0) * W();
-  const dur = Math.round(Math.min(360, Math.max(160, falta / Math.max(Math.abs(v), 1))));
-  acenderNaCopia(copia, vai ? alvo : k);
-  if (vai) { try { if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(8); } catch {} }
-  const t0 = performance.now(), suave = (t) => 1 - Math.pow(1 - t, 3);
-  const passo = (agora) => {
-    const t = Math.min(1, (agora - t0) / dur);
-    pintarDeslize(a, p0 + (p1 - p0) * suave(t));
-    if (t < 1) { requestAnimationFrame(passo); return; }
-    for (const q of [de, para]) { q.classList.remove("anima", "movendo", "entra"); q.style.transform = ""; q.style.transformOrigin = ""; q.style.opacity = ""; }
-    arraste = null;
-    document.body.classList.remove("girando");
-    if (vai) ir(alvo);
-    for (const b of [bDe, bPara, a.tDe, a.tPara]) if (b) b.style.visibility = "";
-    copia?.remove();
-    for (const t of a.topos) t?.remove();
-    msgs?.lado(null); telas?.lado(null);
-  };
-  requestAnimationFrame(passo);
-}
-
+// O ícone da aba aberta é cheio (as mesmas variáveis do CSS da barra).
+function encher(a, on) { for (const [k, v] of [["--cheio", "currentColor"], ["--miolo", escuroAgora() ? "#000" : "#fff"], ["--grosso", "2.9"]]) if (on) a.style.setProperty(k, v); else a.style.removeProperty(k); }
 // Mensagens no app do Android: a lista desenhada pelo app fica por cima do quadro do Mensagens (msgs-nativa.js). Um modelo só em
 // todo caminho; em 22/12/2026 houve uma lista nativa em outra tela, e o toque mostrava uma e o gesto a outra: não voltar a isso.
 const msgs = ligarMsgsNativa({
@@ -443,26 +348,38 @@ const msgs = ligarMsgsNativa({
   naAba: () => atual === "mensagens",
   livre: () => !cimas.size && !document.querySelector(".hfm, .hf-flash-espera"),
   escuro: () => escuroAgora(),
-  comecar: (lado) => (atual === "mensagens" ? comecar("mensagens", lado) : false),
-  mover, terminar, ir: (k) => ir(k, { manter: true }),
+  comecar: () => false, mover: () => {}, terminar: () => {}, // o gesto troca Pessoal | Negócios | Chamadas e quem faz é a própria lista do app (MsgLista)
+  ir: (k) => ir(k, { manter: true }),
 });
 // Perfil no app: mesmo jeito, com o desenho vindo da própria página (telas-nativas.js).
+const nasAbasDeCima = (id, aba) => ({ // o dedo para o lado troca as abas de cima, dentro da própria página (deslizar-flash.js)
+  comecar: (lado) => { try { return atual === aba && quadros[id].contentWindow.__hfGestoApp?.comecar(lado) === true; } catch { return false; } },
+  mover: (dx) => { try { quadros[id].contentWindow.__hfGestoApp?.mover(dx); } catch {} },
+  terminar: (vai, v) => { try { quadros[id].contentWindow.__hfGestoApp?.terminar(vai, v); } catch {} },
+});
 const telas = ligarTelasNativas({
-  quadro: () => quadros.perfil,
+  id: "perfil", quadro: () => quadros.perfil,
   naAba: () => atual === "perfil",
   livre: () => !cimas.size && !document.querySelector(".hfm, .hf-flash-espera"),
-  escuro: () => escuroAgora(),
-  comecar: (lado) => (atual === "perfil" ? comecar("perfil", lado) : false),
-  mover, terminar,
+  escuro: () => escuroAgora(), ...nasAbasDeCima("perfil", "perfil"),
+});
+// Diário no app (26/12/2026). O Explorar fica no mesmo quadro e continua sendo a página.
+const diario = ligarTelasNativas({
+  id: "feed", quadro: () => quadros.feed,
+  naAba: () => atual === "diario",
+  livre: () => !cimas.size && !document.querySelector(".hfm, .hf-flash-espera"),
+  escuro: () => escuroAgora(), ...nasAbasDeCima("feed", "diario"),
 });
 S.telaApp = telas.app;
+S.telaAppDe = (w) => { try { return w === quadros.feed?.contentWindow ? diario.app : telas.app; } catch { return telas.app; } };
+window.__hfTelasApp = (o) => (diario.dono() ? diario : telas).doApp(o);
 S.msgApp = msgs.app;
 S.msgMudou = () => msgs.mudou();
 S.msgFiltrar = (f) => msgs.filtrar(f);
 S.msgTopo = () => msgs.topo();
 S.msgConferir = () => { msgs.preparar(); msgs.conferir(); };
 
-conteudo.then(() => setTimeout(() => { msgs.preparar(); telas.preparar(); }, 900)); // a tela do Mensagens fica pronta antes do 1º toque na aba
+conteudo.then(() => setTimeout(() => { msgs.preparar(); telas.preparar(); diario.preparar(); }, 900)); // a tela do Mensagens fica pronta antes do 1º toque na aba
 
 // No app: deixa o Firebase do celular pronto um pouco depois de a rede abrir (as ligações nativas usam).
 if (window.Capacitor?.isNativePlatform?.()) conteudo.then(() => setTimeout(() => {
@@ -486,7 +403,6 @@ Object.assign(S, {
     if (quadros[id]?.contentWindow === w && emCasa(id)) return "aqui";
     return k;
   },
-  vizinho, comecar, mover, terminar,
   nomeDe: (k) => NOMES[k] || "",
   porCima, abrirFlash, abrirConversa,
   // Ligação minimizada: a pílula fica AQUI, na página de cima, por cima de todas as abas (chamadas.js minimizar).

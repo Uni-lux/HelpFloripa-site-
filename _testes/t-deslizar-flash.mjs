@@ -114,7 +114,9 @@ const yl = await yLivre(300, 230);
 await t2("touchStart", [[300, yl]]);
 for (let k = 1; k <= 10; k++) { await t2("touchMove", [[300 - k * 7, yl + 1]]); await q.waitForTimeout(40); }
 await q.waitForTimeout(200); await t2("touchEnd", []); await q.waitForTimeout(500);
-ok((await atual()).includes("Diário") && (await q.evaluate(() => getComputedStyle(document.querySelector("main.pagina")).transform)) === "none", "arrasto curto e lento: a página volta para o lugar");
+const cima = (f = "#abasDiario") => q.evaluate((f) => { const b = document.querySelector(f + " [aria-selected=true]"); return b ? (b.getAttribute("aria-label") || b.textContent).trim() : ""; }, f);
+const virou = async (nome, f) => { for (let k = 0; k < 30; k++) { if ((await cima(f)).startsWith(nome)) return true; await q.waitForTimeout(150); } return false; };
+ok(await cima() === "Para você" && (await q.evaluate(() => getComputedStyle(document.querySelector("#listaFeed")).transform)) === "none", "arrasto curto e lento: a lista volta para o lugar");
 // deslize rápido e curto (70 px em ~50 ms) já troca
 await q.evaluate(async (y) => { // toques sintéticos na velocidade de um deslize de verdade (~1,4 px/ms)
   const alvo = document.elementFromPoint(300, y);
@@ -124,20 +126,17 @@ await q.evaluate(async (y) => { // toques sintéticos na velocidade de um desliz
   for (let k = 1; k <= 5; k++) { await new Promise((r) => setTimeout(r, 10)); ev("touchmove", 300 - k * 14); }
   ev("touchend", null);
 }, yl);
-ok(await esperar("Explorar") && /aba=explorar/.test(q.url()), "deslize rápido para a esquerda: Diário → Explorar");
-await q.waitForTimeout(1500);
-await lado("dir"); ok(await esperar("Diário") && (await q.locator(".flash-criar").count()) === 0, "Explorar → para a direita volta ao Diário (sem abrir o Flash)");
-await q.waitForTimeout(1000);
-await lado("esq"); await esperar("Explorar"); await q.waitForTimeout(1500);
-await lado("esq"); ok(await esperar("Comunidade") && /mural\.html/.test(q.url()), "Explorar → Comunidade (mural)");
-await q.waitForTimeout(2500);
-await lado("esq"); ok(await esperar("Mensagens") && /mensagens\.html/.test(q.url()), "Comunidade → Mensagens");
-await q.waitForTimeout(2500);
-await lado("esq"); ok(await esperar("Perfil") && /usuarios\.html/.test(q.url()), "Mensagens → Perfil");
-await q.waitForTimeout(3000);
-await lado("esq"); await q.waitForTimeout(1200); ok(/usuarios\.html/.test(q.url()), "Perfil é a última: para a esquerda não faz nada");
-await lado("dir"); ok(await esperar("Mensagens") && /mensagens\.html/.test(q.url()), "Perfil → para a direita volta para Mensagens");
-await q.waitForTimeout(2500);
+ok(await virou("Seguindo"), "deslize rápido para a esquerda: Para você → Seguindo"); await q.waitForTimeout(700);
+await lado("esq"); ok(await virou("Amigos"), "Seguindo → Amigos"); await q.waitForTimeout(700);
+await lado("esq"); ok(await virou("Textos"), "Amigos → Textos"); await q.waitForTimeout(700);
+await lado("esq"); ok(await q.waitForSelector(".reels", { timeout: 5000 }).then(() => true, () => false), "Textos → Vídeos abre em tela cheia"); await q.keyboard.press("Escape"); await q.waitForTimeout(900);
+await lado("dir"); ok(await virou("Amigos") && (await q.locator(".flash-criar").count()) === 0, "para a direita volta uma aba, sem abrir o Flash");
+ok((await atual()).includes("Diário") && /feed\.html$/.test(q.url()), "a barra de baixo não mudou");
+await q.waitForTimeout(500); await q.goto("http://127.0.0.1:5057/feed.html?aba=explorar"); await q.waitForTimeout(3000); await lado("esq"); await q.waitForTimeout(700);
+ok(/aba=explorar/.test(q.url()) && (await atual()).includes("Explorar") && await q.evaluate(() => getComputedStyle(document.querySelector("main")).transform === "none"), "Explorar não tem abas em cima: deslizar não faz nada");
+await q.goto("http://127.0.0.1:5057/mensagens.html"); await q.waitForTimeout(3000); await lado("esq"); ok(await virou("Chamadas", ".modos") && /mensagens\.html/.test(q.url()), "Mensagens: Pessoal → Chamadas");
+await q.goto("http://127.0.0.1:5057/usuarios.html"); await q.waitForTimeout(4000); await lado("esq"); ok(await virou("Vídeos", "#abasMeuPerfil") && /usuarios\.html/.test(q.url()), "Perfil: Publicações → Vídeos");
+await q.waitForTimeout(500);
 // conversa aberta: sem gesto, e o campo de mensagem aparece inteiro na tela
 // conversa aberta pelo link (o mesmo caminho do "Responder" da caixa de perguntas)
 await q.goto(`http://127.0.0.1:5057/mensagens.html?conversa=${CONV}&volta=1`);

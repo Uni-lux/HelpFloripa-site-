@@ -3,7 +3,8 @@
 //   retratar(el)                → cartões da conversa
 //   retratar(el, { rico: true }) → telas inteiras (tela-nativa.js): ícones do próprio HTML, degradês com paradas, redondos e em leque, anéis
 //                                  (box-shadow sem borrão), ::before/::after posicionados, letra da marca, fileiras que rolam para o lado
-//                                  ["h" …] … ["j"], capa de vídeo e botões que também se seguram (el._hfSegurar).
+//                                  ["h" …] … ["j"] (el._hfPagina: uma foto por vez), capa de vídeo, botões que também se seguram
+//                                  (el._hfSegurar), ["d"] dois toques (el._hfDuplo) e ["v"] vídeo que toca no app (el._hfToca).
 
 export const rgb = (t) => {
   if (!t || t === "transparent") return 0;
@@ -100,7 +101,7 @@ function corDe(v) {
 /** O cartão como lista de desenho (px do site = dp do app). ["r" fundo] ["i" imagem] ["s" ícone] ["t" texto] ["c"/"f" recorte] ["b" botão]. */
 export function retratar(raiz, { rico = false } = {}) {
   const R = raiz.getBoundingClientRect(); if (!R.width) return null;
-  const l = [], clic = [];
+  const l = [], clic = [], dup = [], tril = [];
   let sx = 0; // quanto a fileira que rola para o lado já andou (modo rico): lá dentro as medidas são do conteúdo
   const X = (r) => [n1(r.left - R.left + sx), n1(r.top - R.top), n1(r.width), n1(r.height)];
   const raio = (cs, r) => { const k = (v) => { const x = parseFloat(v) || 0; return n1(Math.min(/%/.test(v) ? r.width * x / 100 : x, r.width / 2, r.height / 2)); }; const q = [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius].map(k); return q.every((x) => x === q[0]) ? q[0] : q; };
@@ -170,7 +171,9 @@ export function retratar(raiz, { rico = false } = {}) {
       }
       caixa(cs, r, op);
       if (tag === "img") { const e = endereco(el.currentSrc || el.src, 260000); if (e) l.push(["i", ...X(r), raio(cs, r), e, cs.objectFit === "contain" ? 0 : 1, n1(op)]); }
-      if (tag === "video") { l.push(["r", ...X(r), raio(cs, r), 0xff10161a | 0, 0, 0, 0, 0, 1]); const e = endereco(el.poster || "", 260000); if (e) l.push(["i", ...X(r), raio(cs, r), e, 1, n1(op)]); }
+      if (tag === "video") { l.push(["r", ...X(r), raio(cs, r), 0xff10161a | 0, 0, 0, 0, 0, 1]); const e = endereco(el.poster || "", 260000); if (e) l.push(["i", ...X(r), raio(cs, r), e, 1, n1(op)]); 
+        // Vídeo que toca na própria tela do app (Diário): o endereço e se está sem som. App antigo ignora e mostra só a capa.
+        if (el._hfToca) { const u = endereco((el.currentSrc || el.src || "").split("#")[0]); if (u && !sx) l.push(["v", ...X(r), raio(cs, r), u, el.muted ? 1 : 0, cs.objectFit === "contain" ? 0 : 1]); } }
     } else if (vis && !cont && r.width > .5 && r.height > .5) {
       const cor = rgb(cs.backgroundColor), g = cs.backgroundImage !== "none" ? degrade(cs.backgroundImage) : null;
       const lados = ["Top", "Right", "Bottom", "Left"].map((k) => [cs["border" + k + "Style"] === "none" ? 0 : parseFloat(cs["border" + k + "Width"]) || 0, rgb(cs["border" + k + "Color"])]);
@@ -194,11 +197,13 @@ export function retratar(raiz, { rico = false } = {}) {
       const aperta = segura || el.matches("button, a[href], summary, [role=button], input[type=checkbox]") || (cs.cursor === "pointer" && el !== raiz && getComputedStyle(el.parentElement).cursor !== "pointer");
       if (aperta && !el.disabled) { l.push(["b", ...X(r), raio(cs, r), clic.length, (el.getAttribute("aria-label") || el.textContent || "").trim().slice(0, 80)]); if (rico && (segura || el.getAttribute("aria-selected") || el.getAttribute("aria-pressed"))) l.at(-1).push(segura ? 1 : 0, el.getAttribute("aria-selected") === "true" || el.getAttribute("aria-pressed") === "true" ? 1 : 0); clic.push(el); }
     }
+    // Dois toques rápidos ali (curtir): el._hfDuplo().
+    if (rico && vis && !cont && typeof el._hfDuplo === "function" && r.width > .5) { l.push(["d", ...X(r), raio(cs, r), dup.length]); dup.push(el); }
     if (rico && !cont) postico(el, "::before", r, op);
     // Fileira que rola para o lado: vai inteira, o app rola.
     const rola = rico && !cont && /auto|scroll/.test(cs.overflowX) && el.scrollWidth > el.clientWidth + 2 && !sx;
     if (rola) {
-      l.push(["h", ...X(r), n1(el.scrollWidth), n1(el.scrollLeft)]); const antes = sx; sx = el.scrollLeft || 1e-9;
+      l.push(["h", ...X(r), n1(el.scrollWidth), n1(el.scrollLeft), el._hfPagina ? 1 : 0, tril.length]); tril.push(el); const antes = sx; sx = el.scrollLeft || 1e-9;
       for (const f of el.children) andar(f, op);
       sx = antes; l.push(["j"]); return;
     }
@@ -212,7 +217,7 @@ export function retratar(raiz, { rico = false } = {}) {
     if (recorta) l.push(["f"]);
   };
   andar(raiz, 1);
-  return { w: n1(R.width), h: n1(R.height), l, clic };
+  return { w: n1(R.width), h: n1(R.height), l, clic, dup, tril };
 }
 export const endereco = (u, max = 60000) => { try { return !u ? "" : u.startsWith("data:") ? (u.length < max ? u : "") : new URL(u, location.href).href; } catch { return ""; } };
 

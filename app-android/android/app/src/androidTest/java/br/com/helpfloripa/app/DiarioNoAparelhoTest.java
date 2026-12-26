@@ -1,0 +1,93 @@
+package br.com.helpfloripa.app;
+
+import static org.junit.Assert.assertTrue;
+import android.app.Instrumentation;
+import android.content.Context;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.os.SystemClock;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+/** O Diário do app com o desenho que a página manda de verdade: saida/feed-modelo*.json (t-diario-nativo.mjs 360) em files/ do app. Fotos em files/telas. */
+@RunWith(AndroidJUnit4.class)
+public class DiarioNoAparelhoTest {
+    private final Instrumentation ins = InstrumentationRegistry.getInstrumentation();
+    private Context c; private android.app.Activity t; private TelaRetrato v; private JSONObject modelo; private final List<String> pediu = new ArrayList<>(); private double y, rolou = -1; private int vezes;
+
+    @Before public void antes() { c = ins.getTargetContext(); try (android.os.ParcelFileDescriptor x = ins.getUiAutomation().executeShellCommand("am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS")) {} catch (Exception ignored) {} t = ins.startActivitySync(new Intent().setClassName(c, "br.com.helpfloripa.app.TelaTeste").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+    private void montar(String arq) throws Exception {
+        modelo = new JSONObject(new String(Files.readAllBytes(new File(c.getFilesDir(), arq).toPath()), StandardCharsets.UTF_8));
+        ins.runOnMainSync(() -> {
+            v = new TelaRetrato(t, new TelaRetrato.Acoes() {
+                @Override public void botao(String a, String b, int n, String nome, double q) { pediu.add(a + ":" + nome); y = q; }
+                @Override public void puxar() { pediu.add("puxar"); } @Override public void rolou(double q) { rolou = q; vezes++; } @Override public void duplo(String b, int n) { pediu.add("duplo:" + b); } @Override public void trilho(String b, int n, float x) { pediu.add("trilho:" + Math.round(x)); } @Override public void arrastoComecou(int l) { pediu.add("arrasto" + l); } @Override public void arrasto(float d) {} @Override public void arrastoFim(boolean s, float x) { pediu.add("fim" + s); }
+            });
+            v.setFitsSystemWindows(true); t.setContentView(v); v.receber(modelo);
+        });
+        Thread.sleep(3500);
+    }
+    private void foto(String nome) throws Exception { Thread.sleep(900); Bitmap b = ins.getUiAutomation().takeScreenshot(); if (b == null) return; File p = new File(c.getExternalFilesDir(null), "telas"); p.mkdirs(); try (FileOutputStream o = new FileOutputStream(new File(p, nome + ".png"))) { b.compress(Bitmap.CompressFormat.PNG, 100, o); } }
+    private void ev(long t0, int a, float x, float q) { ins.sendPointerSync(MotionEvent.obtain(t0, SystemClock.uptimeMillis(), a, x, q, 0)); }
+    /** O centro do botão com este nome, na tela. */
+    private float[] onde(String nome) throws Exception { float[][] r = {null}; ins.runOnMainSync(() -> r[0] = achar(v, nome)); assertTrue("achou " + nome, r[0] != null); return r[0]; }
+    private float[] achar(View x, String nome) {
+        if (!x.isShown()) return null; if (x instanceof ViewGroup) { for (int i = 0; i < ((ViewGroup) x).getChildCount(); i++) { float[] r = achar(((ViewGroup) x).getChildAt(i), nome); if (r != null) return r; } return null; }
+        if (!(x instanceof MsgCartao)) return null; JSONArray l = desenho((MsgCartao) x); float d = t.getResources().getDisplayMetrics().density; int[] p = new int[2]; x.getLocationOnScreen(p);
+        for (int i = 0; l != null && i < l.length(); i++) { JSONArray q = l.optJSONArray(i); if ("b".equals(q.optString(0)) && q.optString(7).startsWith(nome)) return new float[]{p[0] + (float) (q.optDouble(1) + q.optDouble(3) / 2) * d, p[1] + (float) (q.optDouble(2) + q.optDouble(4) / 2) * d}; } return null;
+    }
+    private JSONArray desenho(MsgCartao k) { Object g = k.getTag(); return g instanceof JSONObject ? ((JSONObject) g).optJSONArray("l") : modelo.optJSONObject("topo").optJSONArray("l"); }
+    private void toque(String nome, long ms) throws Exception { float[] p = onde(nome); long t0 = SystemClock.uptimeMillis(); ev(t0, MotionEvent.ACTION_DOWN, p[0], p[1]); Thread.sleep(ms); ev(t0, MotionEvent.ACTION_UP, p[0], p[1]); Thread.sleep(500); }
+    private void arrastar(float x, float q, float dx, float dy) throws Exception { long t0 = SystemClock.uptimeMillis(); ev(t0, MotionEvent.ACTION_DOWN, x, q); for (int i = 1; i <= 10; i++) { ev(t0, MotionEvent.ACTION_MOVE, x + dx * i / 10, q + dy * i / 10); Thread.sleep(12); } ev(t0, MotionEvent.ACTION_UP, x + dx, q + dy); Thread.sleep(900); }
+
+    private MsgCartao topo() { for (int i = 0; i < v.getChildCount(); i++) if (v.getChildAt(i) instanceof MsgCartao) return (MsgCartao) v.getChildAt(i); return null; }
+    private double rolagem() { double[] r = {0}; ins.runOnMainSync(() -> r[0] = v.rolagem()); return r[0]; }
+    /** Centro, na tela, da peça deste tipo ("h" com uma foto por vez, "d", "v"). */
+    private float[] peca(View x, String tipo) {
+        if (!x.isShown()) return null; if (x instanceof ViewGroup) { for (int i = 0; i < ((ViewGroup) x).getChildCount(); i++) { float[] r = peca(((ViewGroup) x).getChildAt(i), tipo); if (r != null) return r; } return null; }
+        if (!(x instanceof MsgCartao) || !(x.getTag() instanceof JSONObject)) return null; JSONArray l = desenho((MsgCartao) x); float d = t.getResources().getDisplayMetrics().density; int[] p = new int[2]; x.getLocationOnScreen(p);
+        for (int i = 0; i < l.length(); i++) { JSONArray q = l.optJSONArray(i); if (tipo.equals(q.optString(0)) && (!"h".equals(tipo) || q.optInt(7) == 1)) return new float[]{p[0] + (float) (q.optDouble(1) + q.optDouble(3) / 2) * d, p[1] + (float) (q.optDouble(2) + q.optDouble(4) / 2) * d}; } return null;
+    }
+    private void doisToques(float[] p) throws Exception { for (int i = 0; i < 2; i++) { long t0 = SystemClock.uptimeMillis(); ev(t0, MotionEvent.ACTION_DOWN, p[0], p[1]); ev(t0, MotionEvent.ACTION_UP, p[0], p[1]); } }
+    /** Leva a peça para o meio da tela. */
+    private float[] trazer(String tipo) throws Exception { for (int i = 0; i < 12; i++) { float[][] r = {null}; ins.runOnMainSync(() -> r[0] = peca(v, tipo)); if (r[0] != null && r[0][1] > v.getHeight() * .25f && r[0][1] < v.getHeight() * .75f) return r[0]; arrastar(v.getWidth() * .5f, v.getHeight() * .7f, 0, -v.getHeight() * .25f); Thread.sleep(700); } throw new AssertionError("não achou " + tipo); }
+
+    @Test public void escuro() throws Exception {
+        montar("feed-modelo.json"); foto("feed-1"); double r0 = rolagem(); assertTrue("começa no alto " + r0, r0 < 1);
+        toque("Criar uma publicação", 60); assertTrue("+ " + pediu, pediu.contains("toque:Criar uma publicação"));
+        toque("Seguindo", 60); assertTrue("abas " + pediu, pediu.contains("toque:Seguindo"));
+        float[] p = trazer("h"); foto("feed-2-fotos"); double r = rolagem(); assertTrue("avisou a página: " + rolou + " de " + r, Math.abs(rolou - r) < 2);
+        assertTrue("o de cima sumiu", topo().getTranslationY() < -topo().getHeight() * .9f);
+        p = trazer("h"); arrastar(p[0] + 100, p[1], -v.getWidth() * .35f, 0); Thread.sleep(700); assertTrue("uma foto por vez " + pediu, pediu.toString().contains("trilho:3") || pediu.toString().contains("trilho:4")); assertTrue("sem trocar de aba " + pediu, !pediu.toString().contains("arrasto-1")); foto("feed-3-foto2");
+        doisToques(p); Thread.sleep(250); foto("feed-4-coracao"); assertTrue("dois toques " + pediu, pediu.toString().contains("duplo:"));
+        int n = pediu.size(); toque("Comentar", 60); assertTrue("comentar " + pediu, pediu.toString().contains("toque:Coment"));
+        arrastar(v.getWidth() * .5f, v.getHeight() * .4f, 0, v.getHeight() * .12f); Thread.sleep(500); assertTrue("subiu um pouco: o de cima volta", topo().getTranslationY() > -1);
+        ins.runOnMainSync(() -> v.rolarPara(0)); Thread.sleep(1500); assertTrue("volta ao começo", rolagem() < 2);
+        arrastar(v.getWidth() * .5f, v.getHeight() * .45f, 0, v.getHeight() * .45f); assertTrue("puxar " + pediu, pediu.contains("puxar"));
+        JSONObject[] k = {null}; ins.runOnMainSync(() -> k[0] = v.copia()); assertTrue("cópia para a próxima vez", k[0].getJSONArray("ordem").length() > 2 && k[0].optInt("some") == 1);
+    }
+    @Test public void claro() throws Exception { montar("feed-modelo-claro.json"); foto("feed-5-claro"); }
+    /** Vídeo tocando no lugar dele: files/video.mp4 no lugar da 1ª foto. */
+    @Test public void video() throws Exception {
+        montar("feed-modelo.json"); String arq = "file://" + new File(c.getFilesDir(), "video.mp4").getPath(); JSONObject b = modelo.getJSONObject("b"); String alvo = null;
+        for (java.util.Iterator<String> i = b.keys(); i.hasNext(); ) { String q = i.next(); JSONArray l = b.getJSONObject(q).getJSONArray("l"); for (int j = 0; j < l.length(); j++) if ("d".equals(l.getJSONArray(j).optString(0)) && l.getJSONArray(j).optDouble(4) > 200) { JSONArray d = l.getJSONArray(j), x = new JSONArray().put("v").put(d.get(1)).put(d.get(2)).put(d.get(3)).put(d.get(4)).put(0).put(arq).put(1).put(1), novo = new JSONArray(); for (int g = 0; g < l.length(); g++) { String s = l.getJSONArray(g).optString(0); if (!"h".equals(s) && !"j".equals(s) && !"i".equals(s)) novo.put(l.getJSONArray(g)); } novo.put(x); b.getJSONObject(q).put("l", novo); alvo = q; break; } if (alvo != null) break; }
+        assertTrue(alvo != null); JSONObject m = new JSONObject().put("b", new JSONObject().put(alvo, b.getJSONObject(alvo))); ins.runOnMainSync(() -> v.receber(m));
+        trazer("v"); boolean[] viu = {false}; for (int i = 0; i < 40 && !viu[0]; i++) { Thread.sleep(500); ins.runOnMainSync(() -> viu[0] = tocando(v)); } foto("feed-6-video"); assertTrue("o vídeo toca", viu[0]);
+        ins.runOnMainSync(() -> v.setVisibility(View.GONE)); Thread.sleep(500); ins.runOnMainSync(() -> viu[0] = tocando(v)); assertTrue("escondido, para", !viu[0]);
+    }
+    private boolean tocando(View x) { if (x instanceof VideoDiario) return ((VideoDiario) x).aparece(); if (x instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) x).getChildCount(); i++) if (tocando(((ViewGroup) x).getChildAt(i))) return true; return false; }
+}

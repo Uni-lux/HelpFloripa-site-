@@ -3,7 +3,7 @@
 // Conta, endereço, aparência, privacidade, notificações,
 // contas bloqueadas e restritas, sair e excluir a conta.
 // =====================================================
-import { ligarTelaNativa } from "./tela-nativa.js?v=2";
+import { ligarTelaNativa } from "./tela-nativa.js?v=4";
 import { gravarNaRede } from "./gravar-rede.js?v=1";
 import { avisoHF } from "./confirmar.js?v=25";
 import { CATEGORIAS_PUSH, pushDisponivel, precisaInstalar, estadoPush, ativarPush, desativarPush, salvarPrefPush, enviarTeste, ehApp, telaCheiaLiberada, abrirAjusteTelaCheia, abrirAjusteSom } from "./push.js?v=19";
@@ -11,9 +11,9 @@ import {
   $, pintarAvatar, toast, erroAmigavel, abrirFolha, fecharFolha, abrirLista, config, salvarConfig, aplicarTema,
   fb, authFns, eu, refUsuario, dados, perfis, meusBloqueios, restritos, obterPerfil, linhaPessoa,
   desbloquear, alternarRestricao, marcarPresenca, iniciarRede, montarBarraRede, pintarBarraRede, ouvirAvisos, salvarPrivacidadeConta, confirmarHF, abrirOpcoes, pilha
-} from "./rede.js?v=254";
+} from "./rede.js?v=256";
 import { MOTIVOS_DESATIVAR, desativarConta, pedirExclusao, reautenticar, provedor } from "./conta.js?v=25";
-import { ligarEditarPerfil, abrirEditar } from "./editar-perfil.js?v=16";
+import { ligarEditarPerfil, abrirEditar } from "./editar-perfil.js?v=18";
 import { camposEndereco, textoCidade } from "./endereco.js?v=1";
 import { salvarPerfil, emailDaConta } from "./funcoes.js?v=9";
 import { senhaForte, primeiroProblema, ligarSenhaForte } from "./senha-forte.js?v=2";
@@ -164,11 +164,11 @@ document.querySelectorAll("#cfgComenta [data-valor]").forEach((b) => b.addEventL
   try { await fb.setDoc(refUsuario, { diarioConfig: { quemComenta: v } }, { merge: true }); toast("Salvo: vale para as próximas publicações"); }
   catch (e) { toast("Não foi possível salvar: " + erroAmigavel(e)); }
 }));
-$("cfgFlash").addEventListener("click", () => import("./stories.js?v=225").then((m) => {
+$("cfgFlash").addEventListener("click", () => import("./stories.js?v=227").then((m) => {
   m.abrirConfigFlash();
   const f = $("folhaLista"); const volta = () => { f?.removeEventListener("fechada", volta); setTimeout(pintarConfig, 60); }; f?.addEventListener("fechada", volta);
 }));
-$("cfgInsights").addEventListener("click", () => import("./insights.js?v=217").then((m) => m.abrirInsights()));
+$("cfgInsights").addEventListener("click", () => import("./insights.js?v=219").then((m) => m.abrirInsights()));
 $("cfgGosto").addEventListener("click", async () => {
   if (!await confirmarHF({ titulo: "Recomeçar o seu Para você?", texto: "O Diário esquece o que aprendeu sobre o seu gosto neste aparelho e volta a mostrar o que está em alta.", ok: "Recomeçar", icone: "alerta", cor: "normal" })) return;
   try { localStorage.removeItem("hf-gosto"); } catch {}
@@ -176,7 +176,7 @@ $("cfgGosto").addEventListener("click", async () => {
 });
 
 // Verificação: tela completa (verificacao.js) com situação, requisitos e o pedido em passos.
-function solicitarVerificacao() { import("./verificacao.js?v=211").then((m) => m.abrirVerificacao({ aoMudar: pintarConfig })); }
+function solicitarVerificacao() { import("./verificacao.js?v=213").then((m) => m.abrirVerificacao({ aoMudar: pintarConfig })); }
 
 async function abrirContas(tipo) {
   const bloqueados = tipo === "bloqueados";
@@ -565,6 +565,11 @@ $("excConfirmar").addEventListener("click", async () => {
   else if (h === "editar") abrirEditar();
   else if (h) irPag(h === "diario" ? "publicacoes" : h); // com o menu por trás: a seta volta para ele
   else mostrarPag(history.state?.cfgPag || "");
+  // Atalho do painel: só para quem está na equipe (as regras protegem o painel de qualquer forma). O que já se sabe deste aparelho (a mesma cópia do menu)
+  // vale antes de desenhar: ele entrava depois e empurrava o resto da lista a cada vez que a página abria.
+  const chEq = "hf-equipe-" + eu.uid, lerEq = () => { try { return JSON.parse(localStorage.getItem(chEq) || "null"); } catch { return null; } };
+  $("cfgEquipe").hidden = lerEq()?.eh !== true;
+  fb.getDoc(fb.doc(fb.db, "admins", eu.uid)).then((s) => { const eh = s.exists(); if (!eh && s.metadata.fromCache) return; $("cfgEquipe").hidden = !eh; try { const g = lerEq(); if (eh || g) localStorage.setItem(chEq, JSON.stringify({ ...(g || {}), eh, ehEm: Date.now() })); } catch {} }).catch(() => {});
   if (!embutido && !location.search) {
     telaApp = ligarTelaNativa({
       nome: "config", topo: () => document.querySelector("header.topo"), pronta: () => !$("cfgConteudo").hidden, menuDaPagina: (t, ops, nota) => abrirOpcoes(t, ops, nota),
@@ -573,6 +578,4 @@ $("excConfirmar").addEventListener("click", async () => {
     window.__hfTelaPronta = true;
   }
   if (ehApp()) { $("linhaSonsCfg").hidden = true; $("cfgAjusteAndroid").hidden = false; } // no app, o som é o da notificação do Android
-  // Atalho do painel: só aparece para quem está na equipe (as regras do Firestore protegem o painel de qualquer forma).
-  fb.getDoc(fb.doc(fb.db, "admins", eu.uid)).then((s) => { if (s.exists()) $("cfgEquipe").hidden = false; }).catch(() => {});
 })();

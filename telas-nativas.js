@@ -3,23 +3,29 @@
 // Mesmo combinado do Mensagens (msgs-nativa.js): a tela do app fica POR CIMA do quadro e acima da barra de baixo, que continua a da página;
 // tocar, deslizar e voltar mostram sempre a mesma. O desenho vem da própria página (tela-nativa.js): um modelo só.
 // O app guarda a última cópia do seu Perfil: ele abre na hora, e a página assume quando termina de carregar.
-import { camadaAberta } from "./deslizar-flash.js?v=15";
-import { nativaLigada } from "./msgs-nativa.js?v=5";
+import { camadaAberta } from "./deslizar-flash.js?v=17";
+import { nativaLigada } from "./msgs-nativa.js?v=7";
 
 // false = o Perfil e as Configurações da página, como antes (vale sem app novo); true = junto com o Mensagens do app.
 const PERFIL_NATIVO = true;
 
-// Página do quadro → nome da tela.
-const TELAS = { "usuarios.html": "perfil", "configuracoes.html": "config", "social.html": "social" };
+// Quadro → páginas dele que o app desenha (página → nome da tela; a 1ª é a da aba).
+const QUADROS = {
+  perfil: { "usuarios.html": "perfil", "configuracoes.html": "config", "social.html": "social" },
+  feed: { "feed.html": "diario" }, // 26/12/2026: precisa do app com TelaRetrato versão 2 (rolagem avisada, dois toques, vídeo)
+};
+const VERSAO_APP = { perfil: 1, feed: 2 };
 const arq = (l) => l.pathname.split("/").pop();
-// Com endereço comprido é outra coisa (o perfil ou o diário de outra pessoa): fica na página. A aba do Meu diário não conta.
-const daTela = (l) => !!TELAS[arq(l)] && (!l.search || (arq(l) === "social.html" && l.search === "?aba=conexoes"));
+let naFrente = null; // qual quadro está com a tela do app à vista (o app mostra uma por vez)
 
 const cap = () => { try { return window.top.Capacitor?.isNativePlatform?.() ? window.top.Capacitor.Plugins?.TelasNativas || null : null; } catch { return null; } };
 
-/** op: { quadro() → iframe do Perfil, naAba(), livre(), escuro(), comecar(lado), mover(dx), terminar(vai, v) } */
+/** op: { id: "perfil" | "feed", quadro() → iframe, naAba(), livre(), escuro(), comecar(lado), mover(dx), terminar(vai, v) } */
 export function ligarTelasNativas(op) {
-  const P = PERFIL_NATIVO ? cap() : null, NOME = "perfil";
+  const TELAS = QUADROS[op.id], PAG = Object.keys(TELAS)[0], NOME = TELAS[PAG], eu = {};
+  // Com endereço comprido é outra coisa (o perfil ou o diário de outra pessoa): fica na página. A aba do Meu diário não conta.
+  const daTela = (l) => !!TELAS[arq(l)] && (!l.search || (arq(l) === "social.html" && l.search === "?aba=conexoes") || (op.id === "feed" && /^\?aba=(diario|explorar|registros)$/.test(l.search)));
+  let P = PERFIL_NATIVO ? cap() : null;
   const tem = {}; // telas que o app já tem para mostrar
   let pronta = false, chegou = 0, visivel = "", arrastando = false, preparando = null, tentou = false, folgaAte = 0, coberto = null, semDesenho = 0, base = 0, pendente = null, vigia = 0, falhouEm = 0;
   const ligada = () => !!P && nativaLigada();
@@ -30,7 +36,7 @@ export function ligarTelasNativas(op) {
   const chegando = () => {
     try {
       const q = op.quadro(); if (!q) return true;
-      const j = q.contentWindow, l = j.location; if (l.href === "about:blank") return /usuarios\.html$/.test(q.getAttribute("src") || "");
+      const j = q.contentWindow, l = j.location; if (l.href === "about:blank") return (q.getAttribute("src") || "").split("?")[0].endsWith(PAG);
       if (!daTela(l)) return false;
       return j.__hfTelaPronta !== true && !j.document.querySelector("#estadoErro:not([hidden])");
     } catch { return false; }
@@ -41,7 +47,7 @@ export function ligarTelasNativas(op) {
     if (!ligada() || preparando || pronta || Date.now() - falhouEm < 60000) return preparando;
     const uid = w()?.firebaseAuth?.currentUser?.uid || ler("hf-msgs-uid"); if (!uid) return null;
     return (preparando = (async () => {
-      try { const r = await P.preparar({ uid, escuro: op.escuro(), base: base = alturaBarra(), tela: NOME }); if (r?.ok) { pronta = true; tem[NOME] ||= r.copia === true; } }
+      try { const r = await P.preparar({ uid, escuro: op.escuro(), base: base = alturaBarra(), tela: NOME }); if (r?.ok && (Number(r.v) || 1) < VERSAO_APP[op.id]) { P = null; return; } if (r?.ok) { pronta = true; tem[NOME] ||= r.copia === true; } }
       catch { falhouEm = Date.now(); } finally { preparando = null; }
       if (pronta) { try { w()?.__hfTelaTudo?.(); } catch {} }
       conferir();
@@ -61,6 +67,10 @@ export function ligarTelasNativas(op) {
   // O estilo vai junto daqui: cada página tem o seu CSS, e a que não tinha a regra (o Meu diário) recebia os toques por baixo.
   const COBRE = "html.app-cobre body>:is(header,main,.topo,.pagina,.toast){opacity:0!important;transition:none!important}html.app-cobre body>:is(header,main,.topo,.pagina,.toast),html.app-cobre body>:is(header,main,.topo,.pagina) *{pointer-events:none!important}";
   function cobrir(sim) { try { const d = w()?.document.documentElement || null; if (sim && d && !d.querySelector("#hfCobre")) { const e = d.ownerDocument.createElement("style"); e.id = "hfCobre"; e.textContent = COBRE; d.appendChild(e); } if (coberto && coberto !== d) coberto = null; if (d && (sim || coberto)) d.classList.toggle("app-cobre", sim); coberto = sim ? d : null; } catch {} }
+  // Troca sem piscar (print do dono, 26/12/2026: abrir o duo dava "uma piscada rápida"): a página só se apaga DEPOIS que a tela do app está à vista, e a
+  // tela do app só sai depois que a página voltou a se desenhar. Antes, por um instante, não havia nenhuma das duas.
+  let troca = 0, entrando = false;
+  const doisQuadros = (fn) => { let foi = false; const vai = () => { if (!foi) { foi = true; fn(); } }; requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(vai, 16))); setTimeout(vai, 160); };
   function conferir() {
     if (!P) return;
     if (!ligada()) { if (pronta) { esquecer(); P.desligar().catch(() => {}); } return; }
@@ -68,9 +78,9 @@ export function ligarTelasNativas(op) {
     const sim = pronta && op.naAba() && op.livre() && !camadaAberta() && Date.now() > folgaAte ? modo() : "";
     if (!pronta) preparar();
     if (sim && chegando()) vigiar();
-    if (sim === visivel) { cobrir(!!sim); return; }
-    visivel = sim; cobrir(!!sim);
-    if (sim) { try { w()?.__hfMostrarTopo?.(); } catch {} base = alturaBarra(); P.mostrar({ tela: sim, base }).catch(() => { esquecer(); }); } else P.esconder().catch(() => {});
+    if (sim === visivel) { if (!entrando) cobrir(!!sim); return; }
+    visivel = sim; const vez = ++troca; entrando = !!sim; if (!sim) cobrir(false);
+    if (sim) { try { w()?.__hfMostrarTopo?.(); } catch {} base = alturaBarra(); naFrente = eu; P.mostrar({ tela: sim, base }).then(() => doisQuadros(() => { if (vez === troca) { entrando = false; cobrir(true); } }), () => { entrando = false; esquecer(); }); } else if (naFrente === eu) doisQuadros(() => { if (vez === troca && naFrente === eu) { naFrente = null; P.esconder().catch(() => {}); } });
   }
   // A página chegou: assume, e recebe o que a pessoa já tocou na cópia.
   function vigiar() {
@@ -85,12 +95,18 @@ export function ligarTelasNativas(op) {
     }, 120);
   }
   // Pedidos da tela do app.
-  let vezArrasto = false, telaArrasto = "";
-  window.__hfTelasApp = (o) => {
+  let vezArrasto = false, telaArrasto = "", solta = 0;
+  const doApp = (o) => {
     if (!o || typeof o !== "object") return;
-    if (o.acao === "arrastoComecou") { if (visivel !== NOME) return; vezArrasto = op.comecar(o.lado) === true; return; }
-    if (o.acao === "arrasto") { if (vezArrasto) op.mover((Number(o.p) || 0) * innerWidth); return; }
-    if (o.acao === "arrastoFim") { if (vezArrasto) op.terminar(o.vai === true, Number(o.v) || 0); vezArrasto = false; return; }
+    // O dedo para o lado troca as abas de cima (e, no Diário, abre o Flash) dentro da própria página: a tela do app fica transparente e a página, igual por
+    // baixo, faz o gesto dela.
+    if (/^arrasto/.test(o.acao)) {
+      if (o.acao === "arrastoComecou") { if (visivel !== NOME || chegando()) return; clearTimeout(solta); arrastando = true; cobrir(false); try { w()?.__hfTelaDoApp?.({ acao: "rolou", y: o.y }); } catch {} vezArrasto = op.comecar(o.lado) === true; if (vezArrasto) P.transparente({ sim: true }).catch(() => {}); else { arrastando = false; cobrir(true); } return; }
+      if (!vezArrasto) return;
+      if (o.acao === "arrasto") op.mover((Number(o.p) || 0) * innerWidth);
+      else if (o.acao === "arrastoFim") { vezArrasto = false; op.terminar(o.vai === true, Number(o.v) || 0); solta = setTimeout(() => { arrastando = false; /* o desenho novo vai antes de a tela voltar */ try { w()?.__hfTelaJa?.(); } catch {} visivel = "?"; conferir(); }, 480); }
+      return;
+    }
     if (chegando()) { if (o.acao === "puxar") P.receber({ m: { tela: visivel || NOME, puxou: 1 } }).catch(() => {}); else if (o.acao === "toque" && o.nome && modo() === NOME && !["configuracoes.html", "social.html"].includes(arq(op.quadro()?.contentWindow?.location || { pathname: "" }))) pendente = { ...o, em: Date.now() }; vigiar(); return; }
     try { w()?.__hfTelaDoApp?.(o); } catch (e) { console.warn("[Telas do app]", e); }
   };
@@ -98,13 +114,13 @@ export function ligarTelasNativas(op) {
   function lado(f) {
     if (!pronta || !window.HFNativo?.telaLado) return;
     if (f === null) { if (arrastando) { arrastando = false; visivel = "?"; conferir(); } return; }
-    if (!arrastando) { telaArrasto = op.livre() ? modo() : ""; if (!telaArrasto) return; arrastando = true; cobrir(true); }
+    if (!arrastando) { telaArrasto = op.livre() ? modo() : ""; if (!telaArrasto) return; arrastando = true; naFrente = eu; cobrir(true); }
     window.HFNativo.telaLado(telaArrasto, f);
   }
-  addEventListener("resize", () => { if (visivel) P.mostrar({ tela: visivel, base: base = alturaBarra() }).catch(() => {}); });
+  addEventListener("resize", () => { if (visivel && P) P.mostrar({ tela: visivel, base: base = alturaBarra() }).catch(() => {}); });
   addEventListener("storage", (e) => { if (e.key === "hf-msgs-nativa") setTimeout(() => { falhouEm = 0; conferir(); }, 60); });
   new MutationObserver(() => conferir()).observe(document.body, { childList: true });
-  return { conferir, preparar, lado, visivel: () => visivel,
+  return { conferir, preparar, lado, visivel: () => visivel, doApp, dono: () => naFrente === eu,
     app: P && {
       ligada: () => ligada() && pronta, andando: () => arrastando || !!document.body.classList.contains("girando"), conferir, cobre: (t) => pronta && !!visivel && visivel === t,
       manda: (o) => { if (!pronta) return; P.receber({ m: o }).catch(() => {}); if (o.b && !tem[o.tela]) { tem[o.tela] = true; setTimeout(conferir, 0); } },

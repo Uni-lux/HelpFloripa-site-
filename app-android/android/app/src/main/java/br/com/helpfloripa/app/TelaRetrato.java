@@ -30,6 +30,9 @@ final class TelaRetrato extends FrameLayout {
         /** o que a pessoa fez: "toque" ou "segurar" no botão n do bloco b, com a página rolada em y (px do site) */
         void botao(String acao, String b, int n, String nome, double y);
         void puxar();
+        /** a página anda junto por baixo */ default void rolou(double y) {}
+        default void duplo(String b, int n) {}
+        default void trilho(String b, int n, float x) {}
         void arrastoComecou(int lado); void arrasto(float dx); void arrastoFim(boolean vai, float pxPorMs);
     }
     private static final class Linha { double y, h, antes; List<double[]> onde = new ArrayList<>(); List<String> ids = new ArrayList<>(); }
@@ -37,6 +40,8 @@ final class TelaRetrato extends FrameLayout {
     private final MsgCartao topo; private final RecyclerView lista; private final LinearLayoutManager lm; private final SwipeRefreshLayout puxa; private final Ada ada = new Ada();
     private List<Linha> linhas = new ArrayList<>(); private final Map<String, JSONObject> blocos = new HashMap<>();
     private JSONArray ordem = new JSONArray(); private JSONObject oTopo; private int fundo = 0; private boolean escuro; private double topoH, larg;
+    private boolean some, segue; private float desl; private final Map<String, MsgCartao> soltos = new HashMap<>(); // o "+" e as pílulas, por cima
+    private long rolouEm; private double rolouY = -1; private VideoDiario tocando;
 
     TelaRetrato(Context c, Acoes acoes) {
         super(c); this.acoes = acoes; dp = c.getResources().getDisplayMetrics().density; setClickable(true);
@@ -44,6 +49,39 @@ final class TelaRetrato extends FrameLayout {
         ada.setHasStableIds(true); lista.setAdapter(ada); lista.setClipToPadding(false); lista.setPadding(0, 0, 0, Math.round(16 * dp)); lista.setItemViewCacheSize(4); lista.getRecycledViewPool().setMaxRecycledViews(0, 12);
         puxa.addView(lista, new ViewGroup.LayoutParams(-1, -1)); puxa.setColorSchemeColors(MsgVisual.AZUL); puxa.setOnRefreshListener(() -> { acoes.puxar(); puxa.postDelayed(() -> puxa.setRefreshing(false), 12000); });
         addView(puxa, new LayoutParams(-1, -1)); topo = new MsgCartao(c); addView(topo, new LayoutParams(-1, -2));
+        lista.addOnScrollListener(new RecyclerView.OnScrollListener() {
+            @Override public void onScrolled(RecyclerView r, int dx, int dy) { if (dy != 0) { moverTopo(dy); avisarRolagem(false); } escolherVideo(false); }
+            @Override public void onScrollStateChanged(RecyclerView r, int e) { if (e != RecyclerView.SCROLL_STATE_IDLE) return; avisarRolagem(true); escolherVideo(true); if (some && desl > 0 && desl < topo.getHeight()) subirTopo(desl > topo.getHeight() / 2f && rolagem() > topoH ? topo.getHeight() : 0); }
+        });
+    }
+    // ---------- o de cima some ao descer e volta ao subir (Diário) ----------
+    private void moverTopo(int dy) { if (!some) return; topo.animate().cancel(); desl = Math.max(0, Math.min(topo.getHeight(), desl + dy)); desl = Math.min(desl, (float) (rolagem() * dp)); topo.setTranslationY(-desl); }
+    private void subirTopo(float alvo) {
+        final float de = desl; final long t0 = android.os.SystemClock.uptimeMillis();
+        post(new Runnable() { @Override public void run() { if (lista.getScrollState() != RecyclerView.SCROLL_STATE_IDLE) return; float t = Math.min(1, (android.os.SystemClock.uptimeMillis() - t0) / 180f); desl = de + (alvo - de) * (1 - (1 - t) * (1 - t)); topo.setTranslationY(-desl); if (t < 1) postOnAnimation(this); } });
+    }
+    private double recuo() { return some ? topoH : 0; } // com o de cima solto, a lista passa por baixo dele
+    private void avisarRolagem(boolean fim) {
+        if (!segue || getVisibility() != VISIBLE) return; long t = android.os.SystemClock.uptimeMillis(); if (!fim && t - rolouEm < 160) return; double y = rolagem(); if (Math.abs(y - rolouY) < 1) return; rolouEm = t; rolouY = y; acoes.rolou(y);
+    }
+    // ---------- vídeo: um por vez, o que está mais à vista ----------
+    private boolean aVista() { return isShown() && hasWindowFocus() && getAlpha() > .5f; }
+    private void escolherVideo(boolean trocar) {
+        VideoDiario v = null; float melhor = .6f;
+        if (aVista()) for (int i = 0; i < lista.getChildCount(); i++) { View f = lista.getChildAt(i); if (!(f instanceof Faixa) || ((Faixa) f).video == null) continue; VideoDiario x = ((Faixa) f).video; float a = f.getTop() + x.getTop(), h = Math.max(1, x.getHeight()), d = (Math.min(lista.getHeight(), a + h) - Math.max(0, a)) / h; if (d >= melhor) { melhor = d; v = x; } }
+        if (v == tocando || v != null && !trocar) return; if (tocando != null) tocando.tocar(false); tocando = v; if (v != null) v.tocar(true);
+    }
+    @Override protected void onVisibilityChanged(View v, int q) { super.onVisibilityChanged(v, q); if (lista != null) post(() -> escolherVideo(true)); }
+    @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); post(() -> escolherVideo(true)); }
+    /** No gesto do Diário a página faz o movimento: a tela fica invisível, mas continua com o dedo. */
+    void transparente(boolean sim) { setAlpha(sim ? 0 : 1); post(() -> escolherVideo(true)); }
+    private void flutuar(JSONArray a) {
+        Set<String> vivos = new HashSet<>();
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject x = a.optJSONObject(i); if (x == null) continue; String k = x.optString("id"); vivos.add(k); MsgCartao v = soltos.get(k); if (v == null) { soltos.put(k, v = new MsgCartao(getContext())); addView(v, new LayoutParams(-2, -2)); }
+            v.setTag(x); v.por(x, toque(k, v)); LayoutParams l = (LayoutParams) v.getLayoutParams(); l.leftMargin = px((float) x.optDouble("x")); l.topMargin = px((float) x.optDouble("y")); v.setLayoutParams(l);
+        }
+        for (java.util.Iterator<Map.Entry<String, MsgCartao>> i = soltos.entrySet().iterator(); i.hasNext(); ) { Map.Entry<String, MsgCartao> e = i.next(); if (!vivos.contains(e.getKey())) { removeView(e.getValue()); i.remove(); } }
     }
     boolean vazia() { return linhas.isEmpty(); }
     boolean claro() { return !escuro; }
@@ -53,16 +91,20 @@ final class TelaRetrato extends FrameLayout {
         if (m.has("puxou")) puxa.setRefreshing(false);
         if (m.has("fundo")) { fundo = m.optInt("fundo"); escuro = m.optBoolean("escuro"); setBackgroundColor(fundo | 0xFF000000); puxa.setProgressBackgroundColorSchemeColor(escuro ? 0xFF1B1F22 : 0xFFFFFFFF); }
         if (m.has("w")) larg = m.optDouble("w");
-        JSONObject t = m.optJSONObject("topo");
+        if (m.has("segue")) segue = true;
+        if (m.has("some") && !some) { some = true; topoH = -1; }
+        JSONObject t = m.optJSONObject("topo"); if (t == null && topoH < 0) t = oTopo;
         if (t != null) {
-            oTopo = t; double h = t.optDouble("h"); topo.por(t, toque("topo", topo)); topo.setBackgroundColor(fundo | 0xFF000000);
-            if (h != topoH) { topoH = h; LayoutParams l = (LayoutParams) puxa.getLayoutParams(); l.topMargin = (int) Math.round(h * dp); puxa.setLayoutParams(l); if (!m.has("ordem") && ordem.length() > 0) arrumar(ordem); }
+            oTopo = t; double h = t.optDouble("h"); topo.por(t, toque("topo", topo)); topo.setBackgroundColor(fundo | 0xFF000000); topo.setTranslationY(-desl);
+            if (h != topoH) { topoH = h; int alt = (int) Math.round(h * dp); if (some) { lista.setPadding(0, alt, 0, px(16)); puxa.setProgressViewOffset(false, alt - px(28), alt + px(44)); } LayoutParams l = (LayoutParams) puxa.getLayoutParams(); l.topMargin = some ? 0 : alt; puxa.setLayoutParams(l); if (!m.has("ordem") && ordem.length() > 0) arrumar(ordem); }
         }
         JSONObject b = m.optJSONObject("b"); Set<String> novos = new HashSet<>();
         if (b != null) for (java.util.Iterator<String> i = b.keys(); i.hasNext(); ) { String k = i.next(); JSONObject x = b.optJSONObject(k); if (x != null) { blocos.put(k, x); novos.add(k); } }
         JSONArray o = m.optJSONArray("ordem");
         if (o != null) arrumar(o);
         else if (!novos.isEmpty()) for (int i = 0; i < linhas.size(); i++) for (String k : linhas.get(i).ids) if (novos.contains(k)) { ada.notifyItemChanged(i); break; }
+        JSONArray fl = m.optJSONArray("flut"); if (fl != null) flutuar(fl);
+        if (o != null || !novos.isEmpty()) lista.post(() -> escolherVideo(true));
         if (m.has("ir")) irPara(m.optDouble("ir"));
         if (m.has("rolar")) rolarPara(m.optDouble("rolar"));
         if (m.has("topoJa")) aoTopo();
@@ -81,27 +123,41 @@ final class TelaRetrato extends FrameLayout {
         return new MsgCartao.Toque() {
             @Override public void botao(int n) { acoes.botao("toque", b, n, v.nome(n), rolagem()); }
             @Override public void segurar(int n) { acoes.botao("segurar", b, n, v.nome(n), rolagem()); }
+            @Override public void duplo(int n) { acoes.duplo(b, n); }
+            @Override public void trilho(int n, float x) { acoes.trilho(b, n, x); }
+            @Override public void video() { if (tocando != null && tocando.getParent() == v.getParent()) tocando.alternar(); }
         };
     }
 
     // ---------- rolagem, nas medidas da página ----------
-    double rolagem() { int i = lm.findFirstVisibleItemPosition(); View v = i < 0 ? null : lm.findViewByPosition(i); if (v == null || i >= linhas.size()) return 0; Linha x = linhas.get(i); return Math.max(0, x.y - x.antes - topoH - v.getTop() / (double) dp); }
+    double rolagem() { int i = lm.findFirstVisibleItemPosition(); View v = i < 0 ? null : lm.findViewByPosition(i); if (v == null || i >= linhas.size()) return 0; Linha x = linhas.get(i); return Math.max(0, x.y - x.antes - topoH - v.getTop() / (double) dp + recuo()); }
     void rolarPara(double y) { lista.smoothScrollBy(0, (int) Math.round((y - rolagem()) * dp)); }
     /** Sem rolar: outra parte da página entrou no lugar. */
     void irPara(double y) { int k = 0; for (int i = 0; i < linhas.size(); i++) if (linhas.get(i).y - linhas.get(i).antes - topoH <= y) k = i; if (linhas.isEmpty()) return; lista.stopScroll(); lm.scrollToPositionWithOffset(k, -(int) Math.round((y - (linhas.get(k).y - linhas.get(k).antes - topoH)) * dp)); }
     void aoTopo() { if (rolagem() > getHeight() * 4 / dp) lista.scrollToPosition(Math.min(8, linhas.size() - 1)); lista.post(() -> lista.smoothScrollToPosition(0)); }
 
     private final class Faixa extends ViewGroup {
-        Linha l; final List<MsgCartao> partes = new ArrayList<>();
+        Linha l; final List<MsgCartao> partes = new ArrayList<>(); VideoDiario video; MsgCartao dono;
         Faixa(Context c) { super(c); }
         void por(Linha x) {
             l = x;
             while (partes.size() < x.ids.size()) { MsgCartao k = new MsgCartao(getContext()); partes.add(k); addView(k); }
             for (int i = 0; i < partes.size(); i++) { MsgCartao k = partes.get(i); JSONObject b = i < x.ids.size() ? blocos.get(x.ids.get(i)) : null; k.setVisibility(b == null ? GONE : VISIBLE); if (b != null && k.getTag() != b) { k.setTag(b); k.por(b, toque(x.ids.get(i), k)); } }
-            requestLayout();
+            porVideo(); requestLayout();
         }
+        private void porVideo() {
+            MsgCartao k = null; for (MsgCartao x : partes) if (x.getVisibility() == VISIBLE && x.video() != null) { k = x; break; }
+            JSONArray q = k == null ? null : k.video(); String u = q == null ? "" : q.optString(6);
+            if (video != null && !video.url.equals(u)) { if (tocando == video) tocando = null; video.soltar(); removeView(video); video = null; if (dono != null) dono.buraco(false); }
+            dono = k; for (MsgCartao x : partes) if (x != k) x.buraco(false);
+            if (!u.matches("(https?|file)://.*")) return;
+            if (video == null) { video = new VideoDiario(getContext(), u, q.optInt(8, 1) == 1, () -> { if (dono != null) dono.buraco(video != null && video.aparece()); }); addView(video, 0); }
+            video.som(q.optInt(7, 1) == 1); k.buraco(video.aparece());
+        }
+        @Override protected void onDetachedFromWindow() { super.onDetachedFromWindow(); if (video != null) { if (tocando == video) tocando = null; video.soltar(); } }
         @Override protected void onMeasure(int a, int b) { for (MsgCartao k : partes) if (k.getVisibility() != GONE) k.measure(0, 0); setMeasuredDimension(MeasureSpec.getSize(a), l == null ? 0 : (int) Math.round((l.antes + l.h) * dp)); }
-        @Override protected void onLayout(boolean m, int e, int t, int d, int b) { for (int i = 0; i < partes.size(); i++) { MsgCartao k = partes.get(i); if (k.getVisibility() == GONE || l == null || i >= l.onde.size()) continue; int x = (int) Math.round(l.onde.get(i)[0] * dp), y = (int) Math.round((l.antes + l.onde.get(i)[1]) * dp); k.layout(x, y, x + k.getMeasuredWidth(), y + k.getMeasuredHeight()); } }
+        @Override protected void onLayout(boolean m, int e, int t, int d, int b) { for (int i = 0; i < partes.size(); i++) { MsgCartao k = partes.get(i); if (k.getVisibility() == GONE || l == null || i >= l.onde.size()) continue; int x = (int) Math.round(l.onde.get(i)[0] * dp), y = (int) Math.round((l.antes + l.onde.get(i)[1]) * dp); k.layout(x, y, x + k.getMeasuredWidth(), y + k.getMeasuredHeight()); }
+            JSONArray q = dono == null || video == null ? null : dono.video(); if (q != null) { int x = dono.getLeft() + px((float) q.optDouble(1)), y = dono.getTop() + px((float) q.optDouble(2)), w = px((float) q.optDouble(3)), h = px((float) q.optDouble(4)); video.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY)); video.layout(x, y, x + w, y + h); } }
     }
     private final class Ada extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         @Override public RecyclerView.ViewHolder onCreateViewHolder(ViewGroup p, int t) { Faixa f = new Faixa(getContext()); f.setLayoutParams(new RecyclerView.LayoutParams(-1, -2)); return new RecyclerView.ViewHolder(f) {}; }
@@ -115,7 +171,7 @@ final class TelaRetrato extends FrameLayout {
         try {
             JSONArray o = new JSONArray(); JSONObject b = new JSONObject();
             for (int i = 0; i < Math.min(12, linhas.size()); i++) { o.put(ordem.optJSONArray(i)); for (String k : linhas.get(i).ids) if (blocos.get(k) != null) b.put(k, blocos.get(k)); }
-            return new JSONObject().put("w", larg).put("fundo", fundo).put("escuro", escuro).put("topo", oTopo).put("ordem", o).put("b", b);
+            return new JSONObject().put("w", larg).put("fundo", fundo).put("escuro", escuro).put("topo", oTopo).put("some", some ? 1 : null).put("segue", segue ? 1 : null).put("ordem", o).put("b", b);
         } catch (org.json.JSONException e) { return null; }
     }
 

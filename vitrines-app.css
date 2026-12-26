@@ -170,3 +170,8 @@
 }
 @media (max-width: 640px) { .vt-app .vt-trilho, .vt-app .fl-bolhas-trilho, .vt-app .fl-bolhas-abas { margin-left: calc(-1 * var(--borda)); margin-right: calc(-1 * var(--borda)); padding-left: var(--borda); padding-right: var(--borda); scroll-padding: 0 var(--borda); } }
 @media (max-width: 400px) { .vt-app .classe-card .conta { right: 8px; padding: 4px 8px; font-size: 10px; } }
+
+/* Ícones da barra (26/12/2026, pedido do dono): o da aba aberta fica cheio; a lupa engrossa. */
+.barra-rede [aria-current="page"] { --cheio: currentColor; --miolo: #fff; --grosso: 2.9; }
+:root[data-theme="dark"] .barra-rede [aria-current="page"] { --miolo: #000; }
+.barra-rede .bi, .barra-rede [aria-current="page"] .bi, .barra-rede a > svg.i, .barra-rede [aria-current="page"] > svg.i { stroke-width: 1.8; }

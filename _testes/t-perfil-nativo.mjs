@@ -16,6 +16,7 @@ const app = ({ uid, claro, copia }) => {
   window.Capacitor = { isNativePlatform: () => true, Plugins: {
     MensagensNativas: { preparar: async () => { throw new Error("fora do teste"); }, esconder: async () => {}, mostrar: async () => {}, estado: async () => {}, desligar: async () => {} },
     TelasNativas: {
+      transparente: async ({ sim }) => { N.transp = sim; },
       preparar: async (o) => { N.preparar.push(o); return { ok: true, copia: !!copia }; },
       receber: async ({ m }) => { m = JSON.parse(JSON.stringify(m)); N.m.push(m); Object.assign(N.b, m.b || {}); if (m.ordem) N.ordem = m.ordem; if (m.topo) N.topo = m.topo; if (m.fundo) N.fundo = m.fundo; if ("w" in m) N.w = m.w; },
       mostrar: async (o) => { N.mostrar.push(o); N.visivel = true; }, esconder: async () => { N.visivel = false; }, desligar: async () => { N.visivel = false; }
@@ -96,13 +97,12 @@ await q().evaluate(() => window.dispatchEvent(new CustomEvent("hf:aba-de-novo"))
 { let abriu = false; p.on("filechooser", () => { abriu = true; }); ok(await tocar("Trocar a capa") && await esperar(() => abriu), "Trocar a capa abre a galeria"); abriu = false; await vis(true);
   await q().evaluate(() => Object.defineProperty(navigator, "userActivation", { value: { isActive: false }, configurable: true })); ok(await tocar("Trocar a capa") && await vis(false) && !abriu, "capa sem toque de verdade: a página aparece para a pessoa tocar");
   ok(await vis(true, 11000), "e depois a tela do app volta"); }
-// deslizar
-await n(() => { window.__n.lado = []; window.__hfTelasApp({ acao: "arrastoComecou", lado: "dir" }); window.__hfTelasApp({ acao: "arrasto", p: .5 }); });
-ok(await n(() => Math.abs(window.__n.lado.at(-1) - .5) < .01), "deslizar: a tela anda junto");
-await n(() => window.__hfTelasApp({ acao: "arrastoFim", vai: true, v: 1 }));
-ok(await esperar(() => n(() => window.__hfShell.atual === "mensagens")) && await vis(false), "e troca para Mensagens"); await espera(500);
-await n(() => { window.__n.lado = []; window.__hfShell.comecar("mensagens", "esq"); window.__hfShell.mover(-innerWidth * .4); }); ok(await n(() => Math.abs(window.__n.lado.at(-1) - .6) < .01), "voltando, ela entra pela direita");
-await n(() => window.__hfShell.terminar(true, 1)); ok(await vis(true), "e fica");
+// deslizar: as abas de cima do Perfil
+const abaP = () => q().evaluate(() => document.querySelector("#abasMeuPerfil [aria-selected=true]").getAttribute("aria-label"));
+const gesto = async (lado, vai) => { await n(([lado]) => { window.__hfTelasApp({ acao: "arrastoComecou", lado, y: 0 }); window.__hfTelasApp({ acao: "arrasto", p: lado === "esq" ? -.5 : .5 }); }, [lado]); const t = await n(() => window.__n.transp); await n((vai) => window.__hfTelasApp({ acao: "arrastoFim", vai, v: 0 }), vai); await espera(1300); return t; };
+const a0 = await abaP(); ok(await gesto("esq", true) === true && await abaP() !== a0 && await vis(true), `deslizar troca a aba de cima (${a0} → ${await abaP()}) e a tela do app volta`);
+ok(await n(() => window.__hfShell.atual) === "perfil", "sem sair do Perfil"); await gesto("dir", true); ok(await abaP() === a0, "e volta");
+await gesto("esq", false); ok(await abaP() === a0 && await vis(true), "desistir deixa como estava");
 await n(() => { const d = document.createElement("div"); d.className = "hf-confirma-fundo"; d.id = "xx"; document.body.appendChild(d); }); ok(await vis(false), "pergunta da casca não fica escondida atrás"); await n(() => document.getElementById("xx").remove()); ok(await vis(true), "e volta");
 // outra página no quadro
 const tela = () => n(() => (window.__n.visivel ? window.__n.mostrar.at(-1).tela : "")), conf = () => p.frame({ url: /configuracoes\.html/ });

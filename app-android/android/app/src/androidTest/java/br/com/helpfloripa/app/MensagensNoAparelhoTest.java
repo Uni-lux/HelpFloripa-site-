@@ -61,7 +61,7 @@ public class MensagensNoAparelhoTest {
                 public void conversa(String id) { pediu.add("conversa " + id); } public void nova() { pediu.add("nova"); } public void configuracoes() { pediu.add("config"); }
                 public void suporte() { pediu.add("suporte"); } public void notas() { pediu.add("notas"); } public void tirarNotas() {}
                 public void ligar(String conv, String o, String n, String f, boolean v) { pediu.add("ligar " + n + " " + v); }
-                public boolean arrastoComecou(int lado) { pediu.add("arrasto " + lado); return true; } public void arrasto(float dx) {} public void arrastoFim(boolean vai, float v) { pediu.add("fim " + vai); }
+                
             });
             t.setContentView(l); d.ligar();
         });
@@ -129,7 +129,7 @@ public class MensagensNoAparelhoTest {
         ins.sendPointerSync(MotionEvent.obtain(t0, t0, MotionEvent.ACTION_DOWN, x, y, 0));
         for (int i = 1; i <= 10; i++) ins.sendPointerSync(MotionEvent.obtain(t0, t0 + i * 20, MotionEvent.ACTION_MOVE, x - i * l.getWidth() * .06f, y, 0));
         ins.sendPointerSync(MotionEvent.obtain(t0, t0 + 220, MotionEvent.ACTION_UP, x - l.getWidth() * .6f, y, 0)); Thread.sleep(500);
-        assertTrue("deslizou: " + pediu, pediu.contains("arrasto -1") && pediu.contains("fim true"));
+        Thread.sleep(600); assertTrue("deslizou para a outra aba de cima", tem(l, "Chamada") || tem(l, "chamada"));
     }
     @Test public void chamadas() throws Exception {
         montar(false, false);

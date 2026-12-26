@@ -58,6 +58,7 @@ const CSS = `
 .df-painel.df-anima { transition: width .22s cubic-bezier(.2,.8,.2,1) !important; }
 html.df-puxando, html.df-puxando body { overscroll-behavior-x: none; }
 html.df-puxando body { overflow-x: hidden; }
+[role="tab"].df-vai { color: var(--text, #fff) !important; }
 /* resposta ao toque na barra de baixo */
 #barraRede a { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 #barraRede a:active > :first-child { transform: scale(.86); transition: transform .08s; }
@@ -137,33 +138,28 @@ function abas() {
   const i = links.findIndex((a) => a.getAttribute("aria-current") === "page");
   return { links, i };
 }
-const nomeDe = (a) => (a?.querySelector("span:last-child")?.textContent || a?.textContent || "").replace(/\d+$/, "").trim();
-const mesmaPagina = (a) => { try { return new URL(a.href, location.href).pathname === location.pathname; } catch { return false; } };
-
-function destino(lado) {
-  const { links, i } = abas();
-  if (i < 0) return null;
-  // Dentro da rede numa página só (rede.html): a casca sabe a ordem das abas e mostra a vizinha de verdade.
-  const S = casca();
-  if (S) {
-    const k = S.atual;
-    if (lado === "dir" && k === "diario") return typeof window.__hfAbrirFlash === "function" ? { flash: true, nome: "Novo flash", dica: "Solte para abrir a câmera", ir: () => window.__hfAbrirFlash() } : null;
-    const viz = S.vizinho(k, lado);
-    if (!viz) return null;
-    // Diário ↔ Explorar ficam no mesmo quadro (o feed troca por dentro).
-    if (["diario", "explorar"].includes(viz) && ["diario", "explorar"].includes(k)) return { nome: S.nomeDe(viz), k: viz, aqui: true, ir: () => S.ir(viz) };
-    return { cruzado: true, k: viz, nome: S.nomeDe(viz) };
+// O dedo para o lado troca as abas DE CIMA da página (26/12/2026, pedido do dono: a barra de baixo já fica perto do dedo; o gesto fica para as de cima, que
+// pedem esticar a mão). A barra de baixo troca só no toque. [fileira de abas, o que anda com o dedo]
+const DE_CIMA = [["#abasDiario", ["#listaFeed"]], ["#abasMeuPerfil", ["#gradePosts", "#gradeSalvos"]], [".modos", ["#listaConversas"]]];
+const aVista = (x) => !!x && !x.hidden && x.getClientRects().length > 0;
+function deCima() {
+  for (const [f, corpos] of DE_CIMA) {
+    const fila = document.querySelector(f); if (!aVista(fila)) continue;
+    const abas = [...fila.querySelectorAll("[role=tab]")].filter(aVista), i = abas.findIndex((b) => b.getAttribute("aria-selected") === "true");
+    if (i >= 0 && abas.length > 1) return { abas, i, corpo: () => corpos.map((c) => document.querySelector(c)).find(aVista) || null };
   }
-  if (lado === "dir") {
-    if (i === 0) return typeof window.__hfAbrirFlash === "function" ? { flash: true, nome: "Novo flash", dica: "Solte para abrir a câmera", ir: () => window.__hfAbrirFlash() } : null;
-    const a = links[i - 1];
-    return { nome: nomeDe(a), a, aqui: mesmaPagina(a), ir: () => a.click() };
-  }
-  if (i >= links.length - 1) return null;
-  const a = links[i + 1];
-  return { nome: nomeDe(a), a, aqui: mesmaPagina(a), ir: () => a.click() };
+  return null;
 }
-const conteudo = () => document.querySelector("main.pagina") || document.querySelector(".app") || document.querySelector("main");
+// → para onde o gesto leva, { nada: true } (última aba: estica e volta) ou null (página sem abas em cima: não há gesto).
+function destino(lado) {
+  const c = deCima(); if (!c) return null;
+  const b = c.abas[c.i + (lado === "esq" ? 1 : -1)];
+  if (b) return { cima: true, aba: b, nome: (b.getAttribute("aria-label") || b.textContent).trim(), ir: () => b.click() };
+  // Na primeira aba do Diário, para a direita: a câmera do Flash.
+  if (lado === "dir" && typeof window.__hfAbrirFlash === "function") return { flash: true, nome: "Novo flash", dica: "Solte para abrir a câmera", ir: () => window.__hfAbrirFlash() };
+  return { nada: true };
+}
+const conteudo = () => deCima()?.corpo() || document.querySelector("main.pagina") || document.querySelector(".app") || document.querySelector("main");
 
 export function ligarDeslizarFlash() {
   if (ligado || (window.top !== window && !casca())) return;
@@ -174,7 +170,7 @@ export function ligarDeslizarFlash() {
   // Tocar num item da barra já prepara a página dele.
   if (!casca()) document.addEventListener("touchstart", (e) => { const a = e.target.closest?.("#barraRede a"); if (a) preparar(a.href); }, { passive: true, capture: true });
 
-  let ini = null, lado = "", alvo = null, mover = null, painel = null, previa = null, pronto = false, pontos = [];
+  let ini = null, lado = "", alvo = null, mover = null, painel = null, pronto = false, pontos = [];
   const W = () => innerWidth;
 
   const zerar = () => { ini = null; lado = ""; alvo = null; pronto = false; pontos = []; };
@@ -192,78 +188,64 @@ export function ligarDeslizarFlash() {
     document.body.appendChild(painel);
   }
 
+  // A aba de cima para onde vai acende quando já dá para soltar.
+  const acender = (sim) => { document.querySelectorAll(".df-vai").forEach((x) => x.classList.remove("df-vai")); if (sim) alvo?.aba?.classList.add("df-vai"); };
+  const avisar = (agora) => { if (agora === pronto) return; pronto = agora; acender(agora); painel?.classList.toggle("pronto", agora); if (agora && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(10); };
   function seguir(dx) {
     if (!mover) return;
-    if (!alvo) { // sem aba para esse lado: estica um pouco
-      const d = Math.sign(dx) * Math.min(44, Math.abs(dx) * 0.22);
-      mover.style.transform = `translate3d(${d}px,0,0)`;
-      return;
-    }
+    if (alvo?.nada) { mover.style.transform = `translate3d(${Math.sign(dx) * Math.min(44, Math.abs(dx) * 0.22)}px,0,0)`; return; } // última aba: estica um pouco
     const d = lado === "dir" ? Math.max(0, dx) : Math.min(0, dx);
     mover.style.transform = `translate3d(${d}px,0,0)`;
-    if (previa) {
-      // A outra aba de verdade entra pelo lado, colada na que sai (sem painel, sem sombra).
-      previa.el.style.transform = `translate3d(${(lado === "dir" ? -W() : W()) + d}px,0,0)`;
-      const ok = Math.abs(d) >= W() * 0.33;
-      if (ok !== pronto) { pronto = ok; if (ok && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(10); }
-      return;
-    }
-    const largura = Math.abs(d);
-    painel.style.width = largura + "px";
-    const p = Math.min(1, largura / (W() * 0.33));
-    const miolo = painel.firstChild;
-    miolo.style.opacity = String(Math.min(1, p * 1.4));
-    miolo.style.transform = `scale(${0.86 + 0.14 * p})`;
-    const agora = p >= 1;
-    if (agora !== pronto) { pronto = agora; painel.classList.toggle("pronto", agora); if (agora && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(10); }
+    const p = Math.min(1, Math.abs(d) / (W() * 0.33));
+    if (painel) { painel.style.width = Math.abs(d) + "px"; const m = painel.firstChild; m.style.opacity = String(Math.min(1, p * 1.4)); m.style.transform = `scale(${0.86 + 0.14 * p})`; }
+    else mover.style.opacity = String(1 - 0.45 * Math.min(1, Math.abs(d) / W()));
+    avisar(p >= 1);
   }
 
   function voltarAoLugar() {
-    const m = mover, pn = painel, pv = previa;
-    painel = null; previa = null;
-    if (pv) {
-      for (const x of [m, pv.el]) x.classList.add("df-anima");
-      m.style.transform = "translate3d(0,0,0)"; pv.el.style.transform = `translate3d(${lado === "dir" ? -W() : W()}px,0,0)`;
-      setTimeout(() => { pv.cancelar(); limparEstilo(m); }, 230);
-      return;
-    }
+    const m = mover, pn = painel; painel = null; acender(false);
     if (!m) { pn?.remove(); return; }
-    m.classList.add("df-anima"); m.style.transform = "translate3d(0,0,0)";
+    m.classList.add("df-anima"); m.style.transform = "translate3d(0,0,0)"; m.style.opacity = "1";
     if (pn) { pn.classList.add("df-anima"); pn.style.width = "0px"; }
     setTimeout(() => { limparEstilo(m); pn?.remove(); }, 240);
   }
 
   function concluir() {
-    const m = mover, pn = painel, a = alvo, l = lado, pv = previa;
-    painel = null; previa = null;
-    if (pv) {
-      for (const x of [m, pv.el]) x.classList.add("df-anima");
-      m.style.transform = `translate3d(${l === "dir" ? W() : -W()}px,0,0)`; pv.el.style.transform = "translate3d(0,0,0)";
-      setTimeout(() => { a.ir(); pv.fim(); limparEstilo(m); }, 220);
-      return;
-    }
-    if (a.flash) { painel = pn; voltarAoLugar(); setTimeout(() => a.ir(), 60); return; }
-    const fim = l === "dir" ? W() : -W();
-    m.classList.add("df-anima"); m.style.transform = `translate3d(${fim}px,0,0)`;
-    pn.classList.add("df-anima"); pn.style.width = W() + "px";
-    pn.firstChild.style.opacity = "1"; pn.firstChild.style.transform = "scale(1)";
+    const m = mover, a = alvo, l = lado;
+    if (a.flash) { voltarAoLugar(); setTimeout(() => a.ir(), 60); return; }
+    m.classList.add("df-anima"); m.style.transform = `translate3d(${l === "dir" ? W() : -W()}px,0,0)`; m.style.opacity = "0";
     setTimeout(() => {
-      a.ir();
-      if (!a.aqui) return; // outra página: fica coberto até ela abrir
-      // mesma página (Diário ↔ Explorar): o conteúdo novo entra pelo outro lado
-      m.classList.remove("df-anima");
-      m.style.transform = `translate3d(${l === "dir" ? -W() * 0.35 : W() * 0.35}px,0,0)`; m.style.opacity = "0.4";
-      pn.remove();
-      requestAnimationFrame(() => requestAnimationFrame(() => {
-        m.classList.add("df-anima"); m.style.transform = "translate3d(0,0,0)"; m.style.opacity = "1";
-        setTimeout(() => limparEstilo(m), 240);
-      }));
-    }, 200);
+      acender(false); limparEstilo(m); a.ir();
+      // O conteúdo novo entra pelo outro lado (no Perfil a lista pode ser outra).
+      const n = conteudo() || m;
+      n.classList.add("df-movendo"); n.style.transform = `translate3d(${(l === "dir" ? -1 : 1) * W() * 0.35}px,0,0)`; n.style.opacity = "0.3";
+      requestAnimationFrame(() => requestAnimationFrame(() => { n.classList.add("df-anima"); n.style.transform = "translate3d(0,0,0)"; n.style.opacity = "1"; setTimeout(() => limparEstilo(n), 240); }));
+    }, 170);
   }
 
   // Voltou para esta página pela memória do navegador: tudo no lugar.
   addEventListener("pageshow", () => { document.documentElement.classList.remove("df-puxando"); limparEstilo(conteudo()); document.querySelectorAll(".df-painel").forEach((x) => x.remove()); painel = null; });
 
+  // Segura a página e a que entra (a outra aba de verdade ou o painel com o nome).
+  function agarrar() {
+    mover = alvo?.flash ? document.querySelector("main.pagina") || conteudo() : conteudo();
+    if (!mover) return false;
+    document.documentElement.classList.add("df-puxando");
+    mover.classList.remove("df-anima"); mover.classList.add("df-movendo");
+    document.querySelectorAll(".df-painel").forEach((x) => x.remove()); painel = null;
+    if (alvo?.flash) montarPainel();
+    return true;
+  }
+  // O dedo está na tela do app (Diário desenhado pelo Android, telas-nativas.js): o gesto é o mesmo, com as medidas vindas de lá.
+  window.__hfGestoApp = {
+    comecar(l) {
+      zerar(); if (abas().i < 0 || camadaAberta()) return false;
+      lado = l === "dir" ? "dir" : "esq"; alvo = destino(lado); if (!alvo || !agarrar()) { zerar(); return false; }
+      return true;
+    },
+    mover(dx) { if (lado) seguir(dx); },
+    terminar(vai) { if (!lado) return; document.documentElement.classList.remove("df-puxando"); if (vai && alvo && !alvo.nada) concluir(); else voltarAoLugar(); zerar(); }
+  };
   document.addEventListener("touchstart", (e) => {
     zerar();
     if (e.touches.length !== 1) return;
@@ -289,38 +271,11 @@ export function ligarDeslizarFlash() {
       lado = dx > 0 ? "dir" : "esq";
       if (podeRolar(ini.rolam, lado) || ini.rolam.some((x, k) => Math.abs(x.scrollLeft - ini.esq0[k]) > 2)) { zerar(); return; }
       alvo = destino(lado);
-      if (alvo?.cruzado) {
-        // Outra aba da rede: a casca arrasta as duas abas juntas (a vizinha aparece de verdade, já carregada).
-        // A posição vem da tela inteira (screenX): o quadro anda junto com o dedo.
-        if (!casca().comecar(casca().atual, lado)) { zerar(); return; }
-        ini.cruzado = true; ini.sx = t.screenX - Math.sign(dx) * 2;
-        pontos = [[t.screenX, performance.now()]];
-        document.documentElement.classList.add("df-puxando");
-        if (e.cancelable) e.preventDefault();
-        return;
-      }
-      mover = conteudo();
-      const kAlvo = alvo?.k || alvo?.a?.dataset?.barra;
-      if (alvo?.aqui && kAlvo && typeof window.__hfPreviaAba === "function") {
-        previa = window.__hfPreviaAba(kAlvo);
-        if (previa) { mover = previa.atual; previa.el.classList.add("df-movendo"); }
-      }
-      if (!mover) { zerar(); return; }
+      if (!alvo) { zerar(); return; }
+      if (!agarrar()) { zerar(); return; }
       ini.x = t.clientX - Math.sign(dx) * 2; // começa a seguir daqui (sem pulo)
-      document.documentElement.classList.add("df-puxando");
-      mover.classList.remove("df-anima"); mover.classList.add("df-movendo");
-      document.querySelectorAll(".df-painel").forEach((x) => x.remove()); painel = null;
-      if (alvo && !previa) { montarPainel(); if (alvo.a && !alvo.aqui) preparar(alvo.a.href); }
     }
     if (e.cancelable) e.preventDefault();
-    if (ini.cruzado) {
-      const d = t.screenX - ini.sx;
-      pontos.push([t.screenX, performance.now()]); if (pontos.length > 6) pontos.shift();
-      casca().mover(d);
-      const agora = Math.abs(d) >= W() * 0.33 && Math.sign(d) === (lado === "dir" ? 1 : -1);
-      if (agora !== pronto) { pronto = agora; if (agora && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(10); }
-      return;
-    }
     pontos.push([t.clientX, performance.now()]); if (pontos.length > 6) pontos.shift();
     seguir(t.clientX - ini.x);
   }, { passive: false, capture: true });
@@ -331,12 +286,11 @@ export function ligarDeslizarFlash() {
     // velocidade dos últimos ~120 ms (px/ms)
     let v = 0;
     if (pontos.length > 1) { const [x1, t1] = pontos[pontos.length - 1]; const [x0, t0] = pontos.find(([, tt]) => t1 - tt < 120) || pontos[0]; v = t1 > t0 ? (x1 - x0) / (t1 - t0) : 0; }
-    const dx = pontos.length ? pontos[pontos.length - 1][0] - (ini.cruzado ? ini.sx : ini.x) : 0;
+    const dx = pontos.length ? pontos[pontos.length - 1][0] - ini.x : 0;
     const certoLado = (lado === "dir" && dx > 0) || (lado === "esq" && dx < 0);
     const rapido = Math.abs(v) > 0.45 && Math.sign(v) === Math.sign(dx) && Math.abs(dx) > 30;
-    const vai = !cancelou && tinha && a && certoLado && (pronto || rapido);
+    const vai = !cancelou && tinha && a && !a.nada && certoLado && (pronto || rapido);
     document.documentElement.classList.remove("df-puxando");
-    if (ini.cruzado) { casca()?.terminar(!!vai, v); zerar(); return; }
     if (tinha) { if (vai) concluir(); else voltarAoLugar(); }
     zerar();
   };

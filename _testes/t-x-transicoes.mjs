@@ -29,36 +29,9 @@ ok(await f.evaluate(() => !!document.querySelector("#folhaPublicar.aberta")), "t
 await f.evaluate(() => document.querySelector("#folhaPublicar [data-fechar], #folhaPublicar .fechar")?.click()); await p.waitForTimeout(500);
 await f.evaluate(() => document.querySelector(".hf-confirma-fundo [data-acao='descartar'], .hf-confirma-fundo button")?.click()).catch(() => {});
 await p.waitForTimeout(400);
-// Diário → Explorar: a aba Explorar de verdade aparece ao lado (sem o painel com ícone)
-const y = 520;
-await toque("touchStart", [[W - 40, y]]);
-let meio;
-for (let k = 1; k <= 14; k++) {
-  await toque("touchMove", [[W - 40 - k * 16, y + 1]]); await p.waitForTimeout(18);
-  if (k === 9) meio = await feed().evaluate(() => { const e = document.getElementById("painelExplorar"); return { painel: !!document.querySelector(".df-painel"), visivel: !e.hidden, pos: e.style.position, tr: e.style.transform, x: e.getBoundingClientRect().left }; });
-  if (k === 9) await p.screenshot({ path: "saida/x-meio-explorar.png" });
-}
-await toque("touchEnd", []); await p.waitForTimeout(700);
-ok(meio && !meio.painel && meio.visivel && meio.pos === "fixed" && meio.x > 0 && meio.x < W, `no meio do deslize o Explorar de verdade está ao lado (x=${meio && Math.round(meio.x)})`);
-ok(/aba=explorar/.test(p.url()), "Diário → Explorar");
-const depois = await feed().evaluate(() => { const e = document.getElementById("painelExplorar"); return { fixo: e.style.position, d: document.getElementById("painelFeed").hidden }; });
-ok(depois.fixo === "" && depois.d, "no fim o Explorar volta ao lugar normal e o Diário some");
-await p.screenshot({ path: "saida/x-explorar.png" });
+await p.evaluate(() => window.__hfShell.ir("explorar")); await p.waitForTimeout(1500);
 const cls = await feed().evaluate(() => { const g = document.querySelector("#exploraConteudo .atalhos-classes"); const t = [...g.children].map((x) => x.getBoundingClientRect()); return { cols: getComputedStyle(g).gridTemplateColumns.split(" ").length, todas: t.every((r) => r.right <= innerWidth && r.left >= 0), cor: getComputedStyle(g.querySelector(".ic")).backgroundColor }; });
 ok(cls.cols === 3 && cls.todas, "classes de negócio em grade 3 × 2, todas à vista");
 ok(!/0, 173, 238|255, 122, 26/.test(cls.cor), `ícones das classes sem cor (${cls.cor})`);
-// Explorar → Comunidade: o topo fica parado (cópia na casca). Começa no título "Perto de você" (o carrossel embaixo rola).
-const y2 = 345;
-await toque("touchStart", [[W - 40, y2]]);
-let m2;
-for (let k = 1; k <= 14; k++) {
-  await toque("touchMove", [[W - 40 - k * 16, y2 + 1]]); await p.waitForTimeout(18);
-  if (k === 9) { m2 = await p.evaluate(() => { const t = [...document.body.children].filter((x) => x.tagName === "HEADER"); return { n: t.length, x: t.map((x) => Math.round(x.getBoundingClientRect().left)), op: t.map((x) => x.style.opacity) }; }); await p.screenshot({ path: "saida/x-meio-comunidade.png" }); }
-}
-await toque("touchEnd", []); await p.waitForTimeout(700);
-ok(m2?.n === 2 && m2.x.every((x) => x === 0), `topo parado durante o deslize (${JSON.stringify(m2)})`);
-ok(await ativo() === "mural", "Explorar → Comunidade");
-ok(await p.evaluate(() => ![...document.body.children].some((x) => x.tagName === "HEADER")), "as cópias do topo somem no fim");
-ok(await p.evaluate(() => getComputedStyle(document.querySelector(".hf-quadro.ativo").contentDocument.querySelector("header.topo")).visibility) === "visible", "o topo da aba nova aparece");
 ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
 await A.browser.close();
