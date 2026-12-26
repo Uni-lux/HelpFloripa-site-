@@ -5,8 +5,9 @@
 // =====================================================
 import {
   $, urlSegura, pintarAvatar, nomeCidade, toast, erroAmigavel, abrirFolha, fecharFolha, ligarFolha, abrirOpcoes, confirmarHF,
-  fb, authFns, eu, refUsuario, dados, perfis, salvarImagem, editarImagem, atualizarMinhasPublicacoes
-} from "./rede.js?v=257";
+  fb, authFns, eu, refUsuario, dados, perfis, salvarImagem, editarImagem, atualizarMinhasPublicacoes, pintarCapa, ligarStorage
+} from "./rede.js?v=258";
+import { montarCapa, capaComVideo } from "./capa-perfil.js?v=1";
 import { camposEndereco } from "./endereco.js?v=1";
 import { salvarPerfil } from "./funcoes.js?v=9";
 import { lerLinks, gravarLinks, montarEditorLinks, TIPOS_LINK } from "./links-perfil.js?v=4";
@@ -29,6 +30,8 @@ const HTML = `
         <input type="file" id="edArquivoFoto" accept="image/*" hidden />
         <input type="file" id="edCameraFoto" accept="image/*" capture="user" hidden />
         <input type="file" id="edArquivoCapa" accept="image/*" hidden />
+        <input type="file" id="edFotosCapa" accept="image/*" multiple data-max="4" hidden />
+        <input type="file" id="edVideoCapa" accept="video/*" data-max-mb="60" hidden />
 
         <div class="campo"><label for="edNome">Nome completo</label><input id="edNome" maxlength="50" autocomplete="name" placeholder="Nome e sobrenome" /></div>
         <div class="campo">
@@ -136,6 +139,56 @@ async function removerFoto(direto) {
   try { await guardarImagem("fotoPerfil", ""); toast("Foto de perfil removida"); }
   catch (e) { console.error(e); toast("Não foi possível remover a foto: " + erroAmigavel(e)); }
 }
+// Capa: uma foto, de 2 a 4 fotos num modelo ou um vídeo curto (capa-perfil.js).
+export function abrirOpcoesCapa(direto) {
+  const tem = !!urlSegura(direto ? dados.fotoCapa : edRascunho?.fotoCapa), abrir = (id) => () => { salvarDireto = !!direto; $(id).click(); };
+  abrirOpcoes("Capa do perfil", [
+    { rotulo: "Uma foto", icone: "imagem", gesto: true, fn: abrir("edArquivoCapa") },
+    { rotulo: "De 2 a 4 fotos", icone: "fotos", gesto: true, fn: abrir("edFotosCapa") },
+    window.firebaseStorage && { rotulo: "Vídeo curto", icone: "video", gesto: true, fn: abrir("edVideoCapa") },
+    tem && { rotulo: "Remover capa", icone: "lixo", perigo: true, fn: () => removerCapa(direto) }
+  ]);
+}
+async function removerCapa(direto) {
+  if (!direto) { edRascunho.fotoCapa = ""; pintarEditor(); return; }
+  if (!(await confirmarHF({ titulo: "Remover a capa?", texto: "Dá para pôr outra quando quiser.", ok: "Remover capa", cancelar: "Voltar", icone: "lixo" }))) return;
+  try { await guardarImagem("fotoCapa", ""); toast("Capa removida"); }
+  catch (e) { console.error(e); toast("Não foi possível remover a capa: " + erroAmigavel(e)); }
+}
+async function usarCapa(valor, direto) {
+  if (!direto) { edRascunho.fotoCapa = valor; pintarEditor(); return; }
+  if (valor.startsWith("data:")) { toast("Salvando..."); valor = await salvarImagem(valor, `fotosCapa/${eu.uid}.jpg`); }
+  await guardarImagem("fotoCapa", valor); toast("Capa atualizada");
+}
+async function fotosDaCapa(input) {
+  const arqs = [...(input.files || [])], direto = salvarDireto; input.value = "";
+  if (!arqs.length) return;
+  if (arqs.length === 1) { toast("Escolha de 2 a 4 fotos. Para uma só, use “Uma foto”."); return; }
+  try {
+    if (arqs.length > 4) toast("Entraram as 4 primeiras fotos.");
+    const d = await montarCapa(arqs, opcoesCapa()); if (d) await usarCapa(d, direto);
+  } catch (e) { console.error(e); toast("Não foi possível salvar a capa: " + erroAmigavel(e)); }
+}
+let subindoCapa = false;
+async function videoDaCapaNovo(input) {
+  const f = input.files?.[0], direto = salvarDireto; input.value = "";
+  if (!f || subindoCapa) return;
+  if (f.size > 60 * 1048576) { toast("Esse vídeo passa de 60 MB. Escolha um mais curto."); return; }
+  subindoCapa = true;
+  let V;
+  try {
+    V = await import("./video-arquivo.js?v=7");
+    const arq = await V.naMemoria(f);
+    const q = await (await import("./capa-video.js?v=1")).escolherCapa(arq, { titulo: "Onde a capa começa" }); if (!q) return;
+    const st = await ligarStorage(); if (!st) throw new Error("sem internet para enviar o vídeo");
+    toast("Enviando o vídeo...");
+    const foto = await salvarImagem(q.data, `fotosCapa/${eu.uid}.jpg`);
+    const link = capaComVideo(foto, await V.subirVideo(st, `diario/${eu.uid}/capa_${Date.now().toString(36)}`, arq, (x) => toast(`Enviando o vídeo... ${Math.round(x * 100)}%`)), q.t);
+    if (!link) throw new Error("o envio não terminou");
+    await usarCapa(link, direto);
+  } catch (e) { console.error(e); toast("Não foi possível usar o vídeo: " + (e?.code && V ? V.erroVideo(e) : erroAmigavel(e))); }
+  finally { subindoCapa = false; }
+}
 // O perfil público primeiro: se o servidor recusar, a conta não fica diferente dele.
 async function guardarImagem(campo, url) {
   await salvarPerfil({ [campo]: url });
@@ -173,6 +226,8 @@ async function aoEscolherImagem(tipo, input) {
 $("edArquivoFoto").addEventListener("change", () => aoEscolherImagem("foto", $("edArquivoFoto")));
 $("edCameraFoto").addEventListener("change", () => aoEscolherImagem("foto", $("edCameraFoto")));
 $("edArquivoCapa").addEventListener("change", () => aoEscolherImagem("capa", $("edArquivoCapa")));
+$("edFotosCapa").addEventListener("change", () => fotosDaCapa($("edFotosCapa")));
+$("edVideoCapa").addEventListener("change", () => videoDaCapaNovo($("edVideoCapa")));
 
 // ======================================================
 // Editar perfil
@@ -221,9 +276,7 @@ $("edPronomes").addEventListener("change", () => { const o = $("edPronomes").val
 function pintarEditor() {
   pintarAvatar($("edAvatar"), edRascunho.fotoPerfil, $("edNome").value || dados.nome);
   const capa = $("edCapa");
-  capa.querySelector("img")?.remove();
-  const u = urlSegura(edRascunho.fotoCapa);
-  if (u) { const img = document.createElement("img"); img.src = u; img.alt = ""; capa.prepend(img); }
+  pintarCapa(capa, edRascunho.fotoCapa);
   $("edRemoverFoto").hidden = !edRascunho.fotoPerfil;
 }
 function mostrarStatusNick(texto, classe = "") {
@@ -232,7 +285,7 @@ function mostrarStatusNick(texto, classe = "") {
   s.className = classe;
 }
 $("edTrocarFoto").addEventListener("click", () => abrirOpcoesFoto(false));
-$("edTrocarCapa").addEventListener("click", () => escolherImagem("capa", false));
+$("edTrocarCapa").addEventListener("click", () => abrirOpcoesCapa(false));
 $("edRemoverFoto").addEventListener("click", () => { edRascunho.fotoPerfil = ""; pintarEditor(); });
 $("edBio").addEventListener("input", () => { $("edBioCont").textContent = `${$("edBio").value.length}/280`; });
 $("edUsuario").addEventListener("input", () => {

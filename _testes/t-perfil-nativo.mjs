@@ -97,9 +97,12 @@ ok(await esperar(() => tocar("Insta teste")) && await esperar(() => n(() => wind
 await n(() => window.__hfTelasApp({ acao: "puxar" })); ok(await esperar(() => n(() => window.__n.m.some((m) => m.puxou)), 15000), "puxar para atualizar termina");
 await q().evaluate(() => window.dispatchEvent(new CustomEvent("hf:aba-de-novo"))); ok(await esperar(() => n(() => window.__n.m.some((m) => m.topoJa))), "tocar de novo na aba sobe");
 // abrir a galeria pede um toque de verdade: se ele não chegar à página, ela aparece por uns segundos para a pessoa tocar nela
-{ let abriu = false; p.on("filechooser", () => { abriu = true; }); ok(await tocar("Trocar a capa") && await esperar(() => abriu), "Trocar a capa abre a galeria"); abriu = false; await vis(true);
-  await q().evaluate(() => Object.defineProperty(navigator, "userActivation", { value: { isActive: false }, configurable: true })); ok(await tocar("Trocar a capa") && await vis(false) && !abriu, "capa sem toque de verdade: a página aparece para a pessoa tocar");
-  ok(await vis(true, 11000), "e depois a tela do app volta"); }
+{ let abriu = false; p.on("filechooser", () => { abriu = true; });
+  const uma = async () => { const antes = await n(() => window.__n.m.filter((m) => m.menu).length); if (!(await tocar("Trocar a capa"))) return false; let m; if (!(await esperar(async () => (m = await n((k) => window.__n.m.filter((x) => x.menu)[k], antes))))) return false;
+    const ls = m.s[0].l; await n(([id, i]) => window.__hfTelasApp({ acao: "menu", id, n: i }), [m.menu, ls.findIndex((x) => x.r === "Uma foto")]); return ls.map((x) => x.r).join(); };
+  const r1 = await uma(); ok(/Uma foto,De 2 a 4 fotos/.test(r1) && await esperar(() => abriu), "Trocar a capa: as opções no menu do app e a galeria abre (" + r1 + ")"); abriu = false; await vis(true);
+  await q().evaluate(() => Object.defineProperty(navigator, "userActivation", { value: { isActive: false }, configurable: true })); ok(await uma() && await vis(false) && !abriu, "capa sem toque de verdade: a página aparece para a pessoa tocar");
+  await p.keyboard.press("Escape"); await q().evaluate(() => document.querySelector(".folha.aberta [data-fechar]")?.click()); ok(await vis(true, 11000), "fechou as opções: a tela do app volta"); }
 // deslizar: as abas de cima do Perfil
 const abaP = () => q().evaluate(() => document.querySelector("#abasMeuPerfil [aria-selected=true]").getAttribute("aria-label"));
 const gesto = async (lado, vai) => { await n(([lado]) => { window.__hfTelasApp({ acao: "arrastoComecou", lado, y: 0 }); window.__hfTelasApp({ acao: "arrasto", p: lado === "esq" ? -.5 : .5 }); }, [lado]); const t = await n(() => window.__n.transp); await n((vai) => window.__hfTelasApp({ acao: "arrastoFim", vai, v: 0 }), vai); await espera(1300); return t; };
