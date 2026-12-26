@@ -39,7 +39,7 @@ allow update: if g() && a3();
 allow update: if g() && (a5() || a6(c));
 allow delete: if false;
 }
-function bJ(aj) {
+function bI(aj) {
 return aj.matches('^(avisos|seguranca|moderacao|pagamentos|negocios|conta|comercial)$')
 && (aj != 'avisos' || K() == 'dono');
 }
@@ -47,7 +47,7 @@ match /equipe_canais/{aj} {
 allow read: if g();
 function A78() {
 let nL = Nq();
-return g() && bJ(aj)
+return g() && bI(aj)
 && nL.keys().hasOnly(['ultimaEm', 'ultimaTexto', 'ultimoAutor', 'ultimoNome', 'mencoes'])
 && nL.ultimoAutor == Uq()
 && nL.ultimaEm == Tq()
@@ -59,7 +59,7 @@ allow create, update: if A78();
 allow delete: if false;
 match /mensagens/{c} {
 allow read: if g();
-allow create: if g() && bJ(aj) && a2('canal-' + aj);
+allow create: if g() && bI(aj) && a2('canal-' + aj);
 allow update: if g() && a3();
 allow update: if g() && (a5() || a6(c));
 allow delete: if false;
@@ -184,7 +184,7 @@ allow create, update: if A86();
 allow delete: if false;
 }
 match /equipe_tarefas/{c} {
-function bK() {
+function bJ() {
 let rL = Rq();
 let tL = Tq();
 let a = Nq();
@@ -207,7 +207,7 @@ return a.keys().hasOnly(['titulo', 'descricao', 'status', 'prioridade', 'respons
 allow read: if g();
 function A87() {
 let nL = Nq();
-return g() && bK()
+return g() && bJ()
 && nL.criadoPor == Uq()
 && nL.criadoEm == Tq();
 }
@@ -215,7 +215,7 @@ allow create: if A87();
 function A88() {
 let nL = Nq();
 let rL = Rq();
-return g() && bK()
+return g() && bJ()
 && nL.criadoPor == rL.criadoPor
 && nL.criadoEm == rL.criadoEm;
 }
@@ -324,7 +324,7 @@ allow delete: if b() && Uq() == i;
 }
 match /curtidas/{c} {
 allow read: if b();
-function bL(a) {
+function bK(a) {
 return a.nota is int && a.nota >= 1 && a.nota <= 5;
 }
 function A95() {
@@ -338,7 +338,7 @@ return b()
 && nL.uid == uL
 && c == nL.postId + '_' + uL
 && aC(nL.postId, nL.postAutorId)
-&& bL(nL)
+&& bK(nL)
 && !z(uL, nL.postAutorId)
 && nL.criadoEm == Tq();
 }
@@ -350,7 +350,7 @@ return b()
 && Rq().uid == Uq()
 && r().hasOnly(['nota', 'atualizadoEm', 'srv'])
 && nL.get('srv', false) == true
-&& bL(nL)
+&& bK(nL)
 && nL.atualizadoEm == Tq();
 }
 allow update: if A96();

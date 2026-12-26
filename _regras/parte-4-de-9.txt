@@ -1,11 +1,11 @@
 function ar(m) {
-let bF = /databases/$(database)/documents/conversas/$(v)/mensagens/$(m.id);
+let bE = /databases/$(database)/documents/conversas/$(v)/mensagens/$(m.id);
 return m is map
 && m.keys().hasOnly(['id', 'texto', 'remetenteId'])
 && m.id is string
 && f(m.get('texto', ''), 200)
-&& exists(bF)
-&& get(bF).data.remetenteId == m.remetenteId;
+&& exists(bE)
+&& get(bE).data.remetenteId == m.remetenteId;
 }
 function cK() {
 let a = Nq();
@@ -150,7 +150,7 @@ return b()
 && p()
 && aW()
 && aX()
-&& bE()
+&& bD()
 && cJ()
 && aa('msg', v + '/' + R)
 && nL.remetenteId == Uq()
@@ -166,7 +166,7 @@ let rL = Rq();
 return b()
 && Uq() == rL.remetenteId
 && aZ()
-&& p() && aX() && bE()
+&& p() && aX() && bD()
 && !('apagada' in rL)
 && rL.get('tipoArquivo', '') in ['', 'imagem', 'video', 'audio']
 && r().hasOnly(['texto', 'editadaEm', 'edicoes'])

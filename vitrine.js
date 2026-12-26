@@ -8,14 +8,14 @@
 // =====================================================
 
 import { valorBR } from "./valor-br.js?v=1"; // vírgula ou ponto nos centavos
-import { confirmarHF } from "./confirmar.js?v=27";
+import { confirmarHF } from "./confirmar.js?v=28";
 import { respostaDoPerfil } from "./servidor.js?v=8";
 import { relogioDe } from "./fuso.js?v=1";
 import { garantirConversa } from "./conversa-acesso.js?v=7";
 import { buscarNoServidor } from "./busca.js?v=1";
 import { fotoSegura, conferirEmail, emailPendente, mostrarAvisoEmail, MSG_EMAIL } from "./seguranca.js?v=8";
 import { estrelas, pintarEstrelas, lerResumo, lerResumos, abrirDetalhamento, media, avaliarNegocio } from "./avaliacoes.js?v=34";
-import { abrirQueixa } from "./queixas.js?v=51";
+import { abrirQueixa } from "./queixas.js?v=52";
 import { docComValidade, docsComValidade, docsPorIds, esquecer } from "./leituras.js?v=9";
 import { anelNegocio, esquecerFlashesNegocio } from "./flash-negocio.js?v=31";
 import { ligarPuxar } from "./puxar-atualizar.js?v=20";
@@ -27,7 +27,7 @@ ligarTopoQueSome(); ligarQuadro();
 { const a = document.querySelector(".classes [aria-current=page]"), n = a?.closest(".classes"); if (n) n.scrollLeft = a.offsetLeft - (n.clientWidth - a.offsetWidth) / 2; }
 import { fundoSuave } from "./fotos-suaves.js?v=1"; // fotos dos cartões entram suaves (o brilho fica até a foto chegar)
 import { camposEndereco, textoCidade, cidadesDe, NOME_UF, semAcento, cidadePorCodigo } from "./endereco.js?v=1";
-import { comoChegar } from "./como-chegar.js?v=10";
+import { comoChegar } from "./como-chegar.js?v=11";
 import { posicaoDe, minhaPosicao, comDistancia, textoDistancia, pedirLocalizacao, rotuloPosicao, esquecerPosicao, posicaoGuardada } from "./perto.js?v=3";
 import { lerLocal, salvarLocal, marcarManual, escolherLocal, atualizarPeloGps, aoMudarLocal, escolhaManual } from "./local-escolhido.js?v=3";
 import { lerPlano, nivelPlano, seloPlano, nomePlano, negocioPausado, mostraSelo, classePlano, LIMITES_GRATIS, guardarPlano } from "./planos-base.js?v=17";
@@ -1551,7 +1551,7 @@ export function abrirDetalhe(n, opcoes = {}) {
     // Golpe ou perfil falso não precisa de conversa: vai para a equipe analisar.
     const bD = el("button", "vd-denunciar", "Denunciar golpe ou perfil falso"); bD.type = "button";
     bD.addEventListener("click", async () => {
-      const { abrirDenuncia } = await import("./denuncias.js?v=28");
+      const { abrirDenuncia } = await import("./denuncias.js?v=29");
       abrirDenuncia({ fb: fbx, eu: euX, tipo: "negocio", alvoId: n.donoId, itemId: idNegocio(n), trecho: [n.nome, n.descricao].filter(Boolean).join(" · "), nomeAlvo: n.nome || "", podeBloquear: false });
     });
     conf.append(bA, bR, el("small", null, "Só avalia ou reclama quem conversou com o negócio pelo chat."), bD);

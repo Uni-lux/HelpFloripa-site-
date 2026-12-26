@@ -3,7 +3,7 @@
 // (diario.layout). Usado no cartão do Diário/Explorar/tela da publicação e na prévia do formulário de publicar.
 // Sem dependências: quem chama passa o carrossel e o que fazer nos toques.
 //   texto: citação · simples · destaque (cartão colorido)      texto + imagem: em cima · ao lado · no fundo
-//   1 foto: normal · polaroid      2 a 4 fotos: carrossel · grade · mosaico · baralho · pizza
+//   1 foto: normal · polaroid      2 a 20 fotos: carrossel · grade · mosaico · baralho · pizza (até 6 fatias)
 //   enquete: lista · cartões · duelo (2 opções)                 vídeo: normal · cinema (16:9) · vertical (9:16)
 // =====================================================
 export const MODELOS = {
@@ -14,6 +14,9 @@ export const MODELOS = {
   enquete: [["lista", "Lista", "Uma opção embaixo da outra"], ["cartoes", "Cartões", "Opções em quadrados"], ["duelo", "Duelo", "Duas opções frente a frente"]],
   video: [["normal", "Normal", "Do jeito que foi gravado"], ["cinema", "Cinema", "Tela larga 16:9"], ["vertical", "Vertical", "Em pé, 9:16"]]
 };
+const MAX_PIZZA = 6; // mais que isso, a fatia fica fina demais
+// Quantas fotos aparecem na grade e no mosaico; a última leva o "+N".
+const QUANTAS = { grade: 9, mosaico: 5 };
 // Qual lista de modelos vale para a publicação (ou para o que está no formulário).
 export function grupoModelo(p) {
   const fotos = Array.isArray(p.midias) && p.midias.length > 1 ? p.midias.length : (p.mediaUrl && p.mediaTipo !== "video" ? 1 : 0);
@@ -28,10 +31,10 @@ export function grupoModelo(p) {
 // O modelo escolhido, se vale para o grupo (senão o primeiro). Duelo só com 2 opções.
 export function layoutDe(p) {
   const g = grupoModelo(p); if (!g) return "";
-  const ok = MODELOS[g].some(([k]) => k === p.layout) && !(p.layout === "duelo" && p.enquete?.opcoes?.length !== 2);
+  const ok = MODELOS[g].some(([k]) => k === p.layout) && !(p.layout === "duelo" && p.enquete?.opcoes?.length !== 2) && !(p.layout === "pizza" && p.midias?.length > MAX_PIZZA);
   return ok ? p.layout : MODELOS[g][0][0];
 }
-export const modelosDe = (p) => { const g = grupoModelo(p); if (!g) return []; return MODELOS[g].filter(([k]) => !(k === "duelo" && p.enquete?.opcoes?.length !== 2)); };
+export const modelosDe = (p) => { const g = grupoModelo(p); if (!g) return []; return MODELOS[g].filter(([k]) => !(k === "duelo" && p.enquete?.opcoes?.length !== 2) && !(k === "pizza" && p.midias?.length > MAX_PIZZA)); };
 
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
 const botao = (w, nome) => { w.setAttribute("role", "button"); w.setAttribute("aria-label", nome); return w; }; // tocável também no app e no leitor de tela
@@ -52,7 +55,7 @@ function toques(alvo, { aoToque, aoToqueDuplo }) {
 // Fotos no modelo escolhido. op: { layout, carrosselFotos, alt, titulo, aoToqueDuplo, abrirFoto(i) }
 export function blocoFotos(fotos, op = {}) {
   const n = fotos.length, alt = op.alt || "Foto da publicação";
-  const lay = n > 1 ? (["grade", "mosaico", "baralho", "pizza"].includes(op.layout) ? op.layout : "carrossel") : (op.layout === "polaroid" ? "polaroid" : "normal");
+  const lay = n > 1 ? (["grade", "mosaico", "baralho", "pizza"].includes(op.layout) && !(op.layout === "pizza" && n > MAX_PIZZA) ? op.layout : "carrossel") : (op.layout === "polaroid" ? "polaroid" : "normal");
   if (lay === "carrossel" || lay === "normal") return null; // o cartão usa o carrossel de sempre
   const abrir = (i) => op.abrirFoto?.(i);
   if (lay === "polaroid") {
@@ -64,8 +67,8 @@ export function blocoFotos(fotos, op = {}) {
     return w;
   }
   if (lay === "grade" || lay === "mosaico") {
-    const w = botao(el("div", `md-${lay} n${n}`), `Abrir as ${n} fotos`);
-    fotos.forEach((u, i) => { const c = el("div", "md-cel"); c.dataset.i = i; c.appendChild(img(u, `${alt} (${i + 1} de ${n})`, i)); w.appendChild(c); });
+    const q = Math.min(n, QUANTAS[lay]), w = botao(el("div", `md-${lay} n${q}`), `Abrir as ${n} fotos`);
+    fotos.slice(0, q).forEach((u, i) => { const c = el("div", "md-cel"); c.dataset.i = i; c.appendChild(img(u, `${alt} (${i + 1} de ${n})`, i)); if (i === q - 1 && n > q) c.appendChild(el("span", "md-mais", `+${n - q}`)); w.appendChild(c); });
     toques(w, { aoToque: (e) => { const c = e.target.closest(".md-cel"); if (c) abrir(Number(c.dataset.i)); }, aoToqueDuplo: op.aoToqueDuplo });
     return w;
   }
@@ -77,7 +80,7 @@ export function blocoFotos(fotos, op = {}) {
     const dica = el("span", "md-dica", "Toque para passar"); w.appendChild(dica);
     let topo = 0;
     const pintar = () => {
-      cartas.forEach((c, i) => { const p = (i - topo + n) % n; c.style.setProperty("--p", p); c.style.setProperty("--r", p ? (p % 2 ? 6 : -5) + "deg" : "0deg"); c.style.zIndex = String(n - p); c.classList.toggle("em-cima", p === 0); });
+      cartas.forEach((c, i) => { const p = (i - topo + n) % n; c.style.setProperty("--p", Math.min(p, 4)); c.hidden = p > 4; /* muitas: só as 5 de cima */ c.style.setProperty("--r", p ? (p % 2 ? 6 : -5) + "deg" : "0deg"); c.style.zIndex = String(n - p); c.classList.toggle("em-cima", p === 0); });
       cont.textContent = `${topo + 1}/${n}`;
     };
     pintar();

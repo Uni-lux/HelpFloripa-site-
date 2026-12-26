@@ -20,12 +20,20 @@ const app = () => {
       mostrar: async (o) => { N.visivel = o.tela; }, esconder: async () => { N.visivel = ""; }, desligar: async () => { N.visivel = ""; } } } };
 };
 const F = fs.readdirSync("saida/modelos-fotos").sort().map((f) => "data:image/jpeg;base64," + fs.readFileSync("saida/modelos-fotos/" + f).toString("base64"));
+// 20 fotinhas diferentes (cabem no documento).
+import { execSync } from "child_process"; fs.mkdirSync("saida/modelos-vinte", { recursive: true });
+execSync(`python3 -c "
+from PIL import Image, ImageDraw
+for i in range(20):
+    im=Image.new('RGB',(400,500),(12*i,200-9*i,120)); ImageDraw.Draw(im).rectangle([20,20,20+18*i,60],fill=(255,255,255)); im.save('saida/modelos-vinte/%02d.jpg'%i,quality=80)"`);
+const V = Array.from({ length: 20 }, (_, i) => "data:image/jpeg;base64," + fs.readFileSync(`saida/modelos-vinte/${String(i).padStart(2, "0")}.jpg`).toString("base64"));
 const agora = Date.now(), fim = Timestamp.fromMillis(agora + 864e5);
 const fotos = (n) => ({ mediaUrl: F[0], mediaTipo: "imagem", midias: F.slice(0, n) }), uma = { mediaUrl: F[1], mediaTipo: "imagem" };
 const enq = (n) => ({ pergunta: "Qual você prefere?", opcoes: ["Praia", "Serra", "Cidade", "Campo"].slice(0, n), fimEm: fim });
 const M = [
   ["baralho", { ...fotos(4), layout: "baralho", texto: "Baralho #viagem" }], ["pizza4", { ...fotos(4), layout: "pizza", texto: "Pizza" }], ["pizza3", { ...fotos(3), layout: "pizza" }],
   ["grade", { ...fotos(4), layout: "grade" }], ["mosaico", { ...fotos(3), layout: "mosaico" }], ["carrossel", { ...fotos(3), layout: "carrossel" }],
+  ["vinte", { mediaUrl: V[0], mediaTipo: "imagem", midias: V, layout: "carrossel", texto: "Vinte" }],
   ["polaroid", { ...uma, layout: "polaroid", titulo: "Pôr do sol" }], ["normal", { ...uma, texto: "Uma foto só" }],
   ["topo", { ...uma, estilo: "casada", layout: "topo", texto: "Texto com a imagem em cima" }], ["lado", { ...uma, estilo: "casada", layout: "lado", texto: "Imagem do lado do texto, com umas linhas a mais para ver como quebra" }], ["fundo", { ...uma, estilo: "casada", layout: "fundo", texto: "Texto por cima da imagem" }],
   ["citacao", { layout: "citacao", texto: "Uma citação curta" }], ["simples", { layout: "simples", texto: "Texto corrido, simples" }], ["destaque", { layout: "destaque", texto: "Cartão colorido" }],

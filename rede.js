@@ -13,7 +13,8 @@ import { montarBarra, marcarBarra, anotarAvatarBarra } from "./barra-rede.js?v=2
 import { pedirLocalizacao, posicaoDe, rotuloPosicao } from "./perto.js?v=3";
 import { comRitmo, comRitmoNovo } from "./ritmo.js?v=8";
 import { garantirConversa, idConversa, decidirSolicitacao, aceitaAoEscrever } from "./conversa-acesso.js?v=7";
-import { editarImagem, dataUrlParaBlob } from "./editor-imagem.js?v=7";
+import { editarImagem, editarFotos, ligarOrdem, dataUrlParaBlob } from "./editor-imagem.js?v=8";
+import { guardarFotosPub, lerFotosPub, apagarFotosPub } from "./fotos-guardadas.js?v=1";
 import { conferirEmail, emailPendente, MSG_EMAIL, midiaSegura } from "./seguranca.js?v=8";
 import { ouvirReclamacoes, TEXTO_RECLAMACAO, linkReclamacao } from "./avisos-reclamacoes.js?v=18";
 import { ouvirItensEquipe, TEXTO_EQUIPE, linkEquipe } from "./avisos-equipe.js?v=3";
@@ -32,13 +33,13 @@ import { fontesDoSino, ouvirFonte } from "./sino-fontes.js?v=2";
 import { casca } from "./quadro-rede.js?v=5";
 import { palavrasBusca } from "./pessoas.js?v=11"; // o sino abre o painel de notificações na própria página
 import { registrarGosto, PESO } from "./gosto.js?v=2";
-import { confirmarHF } from "./confirmar.js?v=27";
+import { confirmarHF } from "./confirmar.js?v=28";
 import { seletorDuracao, fimEscolhido, fimDaEnquete, encerrada, faltaTexto, dataCurta, resumoResultado, guardarInfoEnquete, enquetesEncerradas, textoEnqueteFim, linhaChave, MAX_PUB_MIN, lerContasEnquete, resultadoFinal, sortearFatia, pedacoDaEnquete } from "./enquetes.js?v=7";
 import { definirLeitor, proteger, ehProtegido } from "./protecao.js?v=5";
 import "./sem-menu-imagem.js?v=11"; // segurar a foto não abre o menu de baixar/compartilhar
 import "./fotos-suaves.js?v=1"; // fotos entram suaves
 import { formatarTexto, organizarHashtags, hashtagsDe, limparTitulo, partesDoTexto, MAX_TITULO, MAX_TAGS, MAX_TAG_LEN } from "./texto-pub.js?v=3";
-import { modelosDe, layoutDe, desenhoModelo, abrirVisorFotos } from "./pub-modelos.js?v=3";
+import { modelosDe, layoutDe, desenhoModelo, abrirVisorFotos } from "./pub-modelos.js?v=4";
 import { criarPlayerAudio } from "./audio-ondas.js?v=8";
 import { ehVideo as ehVideoArq, naMemoria, duracaoVideo, subirVideo, erroVideo, partesDoVideo, MAX_PARTES, PARTE_S, comCapa, quadroDoVideo, capaValida } from "./video-arquivo.js?v=7";
 import { enviarEmSegundoPlano } from "./envio-fundo.js?v=3";
@@ -1234,7 +1235,7 @@ export function coracaoNaFoto(alvo, curtir) {
 }
 
 // ---------- várias fotos numa publicação ----------
-// midias: lista de fotos (2 a 4); mediaUrl continua sendo a primeira (telas antigas mostram ela).
+// midias: lista de fotos (2 a 20); mediaUrl continua sendo a primeira (telas antigas mostram ela).
 export function fotosDoPost(post) {
   if (post.mediaTipo === "video") return [];
   const lista = Array.isArray(post.midias) && post.midias.length > 1 ? post.midias : [post.mediaUrl];
@@ -1257,7 +1258,7 @@ export function carrosselFotos(urls, { alt = "Foto da publicação", aoToque, ao
     const esq = seta(-1), dir = seta(1);
     box.append(cont, pontos, esq, dir);
     const atual = () => Math.round(trilho.scrollLeft / Math.max(1, trilho.clientWidth));
-    const pintar = () => { const i = Math.min(urls.length - 1, atual()); cont.textContent = `${i + 1}/${urls.length}`; ps.forEach((p, k) => p.classList.toggle("on", k === i)); esq.hidden = i === 0; dir.hidden = i === urls.length - 1; };
+    const pintar = () => { const i = Math.min(urls.length - 1, atual()); cont.textContent = `${i + 1}/${urls.length}`; ps.forEach((p, k) => { p.classList.toggle("on", k === i); if (ps.length > 7) { const de = Math.min(ps.length - 7, Math.max(0, i - 3)), ate = de + 6; p.hidden = k < de || k > ate; p.classList.toggle("p", (k === de && de > 0) || (k === ate && ate < ps.length - 1)); } }); esq.hidden = i === 0; dir.hidden = i === urls.length - 1; };
     trilho.addEventListener("scroll", () => requestAnimationFrame(pintar), { passive: true });
     pintar();
     box.indice = atual;
@@ -1645,7 +1646,7 @@ export async function verRespostasCaixa(item, alvo, aoMudar) {
       acao("chat", "Responder", () => responderNoChat(r.uid, cartaoRespostaCaixa(item.caixa, r, alvo)));
     }
     // Pôr a resposta no seu flash (como no Instagram): pergunta + resposta, sem o nome de quem respondeu.
-    acao("raio", "No flash", () => import("./stories.js?v=232").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
+    acao("raio", "No flash", () => import("./stories.js?v=233").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
     acao("lixo", "Apagar", async () => {
       if (!(await confirmarHF({ titulo: "Apagar esta resposta?", texto: "Ela some da sua caixa de perguntas.", ok: "Apagar", icone: "lixo" }))) return;
       try { await fb.deleteDoc(fb.doc(fb.db, "caixa_respostas", r.id)); todas = todas.filter((x) => x.id !== r.id); pintarNums(); pintarLista(); aoMudar?.(); } catch (e) { toast("Não foi possível apagar: " + erroAmigavel(e)); }
@@ -2494,7 +2495,7 @@ export const linkPublicacao = (post) => `${location.origin}${location.pathname.r
 // Compartilhar: no seu flash (como no Instagram), pelo Mensagens ou o link (outros apps).
 export async function compartilharPublicacao(post) {
   abrirOpcoes("Compartilhar", [
-    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=232").then((m) => m.compartilharNoFlash(post)); } },
+    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=233").then((m) => m.compartilharNoFlash(post)); } },
     { rotulo: "Enviar pelo Mensagens", icone: "enviar", fn: () => enviarParaAmigos(post) },
     { rotulo: "Compartilhar link", icone: "compartilhar", fn: () => compartilharLink(post) }
   ]);
@@ -2635,7 +2636,7 @@ export function abrirCompositor({ aoPublicar, inicio = "", texto = "", local = n
       <div class="pub-add">
         <span class="pub-add-tit">Adicionar à publicação</span>
         <div class="pub-ferr-grade">
-          <button type="button" class="pub-ferr" id="pubFoto" aria-label="Adicionar foto (até 4)" title="Foto (até 4)"><span class="ic"><svg class="i"><use href="#i-imagem"/></svg></span><span>Foto</span></button>
+          <button type="button" class="pub-ferr" id="pubFoto" aria-label="Adicionar foto" title="Foto"><span class="ic"><svg class="i"><use href="#i-imagem"/></svg></span><span>Foto</span></button>
           <button type="button" class="pub-ferr" id="pubVideo" aria-label="Adicionar vídeo (até 5 min)" title="Vídeo (até 5 min)"><span class="ic"><svg class="i"><use href="#i-video"/></svg></span><span>Vídeo</span></button>
           <button type="button" class="pub-ferr" id="pubMarcar" aria-label="Marcar pessoas" title="Marcar pessoas"><span class="ic"><svg class="i"><use href="#i-pessoa-mais"/></svg></span><span>Marcar</span></button>
           <button type="button" class="pub-ferr" id="pubHashtag" aria-label="Adicionar hashtag" title="Hashtag"><span class="ic"><svg class="i"><use href="#i-hashtag"/></svg></span><span>Hashtag</span></button>
@@ -2672,6 +2673,7 @@ export function abrirCompositor({ aoPublicar, inicio = "", texto = "", local = n
 // "Compartilhar" de outro app (app do Android, recebido.js): o formulário abre com as fotos, o vídeo ou o texto que vieram.
 export async function abrirCompositorCom({ texto = "", arquivos = [] }, { aoPublicar } = {}) {
   abrirCompositor({ aoPublicar });
+  await fotosVindo;
   if (temConteudo()) {
     // Havia uma publicação não terminada: nada dela se perde nem se mistura sem a pessoa decidir.
     const some = !!(pubEnquete || pubCaixa); // enquete e perguntas não cabem num rascunho
@@ -2766,7 +2768,7 @@ export function comMencoes(alvo, texto, abrirPerfil = null) {
 
 // Denunciar um comentário (denuncias.js, carregado só quando precisa).
 async function abrirDenunciaComentario(c) {
-  const { abrirDenuncia } = await import("./denuncias.js?v=28");
+  const { abrirDenuncia } = await import("./denuncias.js?v=29");
   const p = await obterPerfil(c.autorId);
   abrirDenuncia({ fb, eu, tipo: "comentario", alvoId: c.autorId, itemId: c.id, trecho: c.texto || "", nomeAlvo: p.nome || c.nome || "",
     aoBloquear: () => bloquear(c.autorId, p.nome || c.nome) });
@@ -2854,13 +2856,13 @@ let pubMarcados = [], pubAgenda = null, pubRascunhoId = null, pubEnquete = null,
 // ---------- Tipos de publicação ----------
 // Cada tipo tem as suas regras (firestore.rules → tipoOk) e as suas ferramentas no formulário:
 //   texto: texto obrigatório (até 1.000); UMA imagem opcional, "casada" com o texto (estilo 'casada', até 500 letras)
-//   foto: de 1 a 4 fotos, legenda opcional · video: um vídeo de até 5 min (precisa do Storage), também nos Reels
+//   foto: de 1 a 20 fotos, legenda opcional · video: um vídeo de até 5 min (precisa do Storage), também nos Reels
 //   enquete / caixa: a enquete ou a caixa de perguntas, com uma imagem opcional
 // Ajustes de todos: quem pode comentar e ocultar o número de curtidas; enquete: prazo e votação anônima;
 // caixa: respostas anônimas. diario.tipo não muda depois de publicar.
 export const TIPOS_PUB = {
   texto: { nome: "Texto", fotos: 1, ph: "Escreva o seu texto. Use #hashtags e @nome...", dica: "Até 1.000 letras. Pode ter uma imagem, que fica casada com o texto (aí até 500 letras)." },
-  foto: { nome: "Foto", fotos: 4, ph: "Escreva uma legenda...", dica: "De 1 a 4 fotos, com legenda. Arraste para ver todas." },
+  foto: { nome: "Foto", fotos: 20, ph: "Escreva uma legenda...", dica: "De 1 a 20 fotos, com legenda. Arraste para ver todas." },
   video: { nome: "Vídeo", fotos: 0, ph: "Escreva uma legenda...", dica: "Um vídeo de até 5 minutos. Aparece no Diário e em Vídeos." },
   enquete: { nome: "Enquete", fotos: 1, ph: "Conte mais sobre a enquete (opcional)...", dica: "De 2 a 4 opções, com prazo. Votação anônima se quiser. Pode ter uma imagem." },
   caixa: { nome: "Perguntas", fotos: 1, ph: "Conte mais (opcional)...", dica: "As pessoas escrevem a resposta e só você vê. Respostas anônimas se quiser." }
@@ -2925,7 +2927,7 @@ function verPrevia() {
 // Tudo o que a pessoa escreve vai sendo guardado no aparelho; se ela sair do app, trocar de aba ou o celular fechar a
 // página, a publicação volta na próxima vez que abrir o formulário (e o Diário avisa que tem uma publicação guardada).
 const chaveAuto = () => `hf-pub-auto-${eu?.uid || ""}`;
-let tAuto = 0;
+let tAuto = 0, fotosAuto = "", fotosVindo = null; // fotosVindo: as do rascunho automático ainda estão sendo lidas do aparelho
 function temConteudo() {
   return !!($("pubTexto")?.value.trim() || $("pubTitulo")?.value.trim() || pubMidia || (pubEnquete && (String(pubEnquete.pergunta || "").trim() || (pubEnquete.opcoes || []).some((o) => String(o || "").trim())))
     || (pubCaixa && String(pubCaixa.pergunta || "").trim() && pubCaixa.pergunta !== "Me faça uma pergunta"));
@@ -2940,21 +2942,23 @@ function estadoAuto() {
 function guardarAutomatico(ja = false) {
   clearTimeout(tAuto);
   const fazer = () => {
+    if (fotosVindo) return;
     if (!$("folhaPublicar")?.classList.contains("aberta") || !eu?.uid) return;
     if (!temConteudo()) { esquecerAutomatico(); return; }
-    const e = estadoAuto();
-    try { localStorage.setItem(chaveAuto(), JSON.stringify(e)); }
-    catch { try { localStorage.setItem(chaveAuto(), JSON.stringify({ ...e, fotos: [], semFotos: e.fotos.length })); } catch {} }
+    const { fotos, ...e } = estadoAuto();
+    try { localStorage.setItem(chaveAuto(), JSON.stringify({ ...e, fotos: [], nFotos: fotos.length })); } catch {}
+    // As fotos vão para o banco do aparelho, só quando mudam (20 fotos a cada letra pesaria).
+    const marca = fotos.map((f) => f.length + f.slice(-24)).join(); if (marca !== fotosAuto) { fotosAuto = marca; if (fotos.length) guardarFotosPub(eu.uid, fotos); else apagarFotosPub(eu.uid); }
   };
   if (ja) fazer(); else tAuto = setTimeout(fazer, 600);
 }
-function esquecerAutomatico() { clearTimeout(tAuto); try { localStorage.removeItem(chaveAuto()); } catch {} }
+function esquecerAutomatico() { clearTimeout(tAuto); try { localStorage.removeItem(chaveAuto()); } catch {} if (fotosAuto) { fotosAuto = ""; apagarFotosPub(eu?.uid || "x"); } }
 export function publicacaoGuardada() {
-  try { const e = JSON.parse(localStorage.getItem(chaveAuto()) || "null"); return e && (e.texto?.trim() || e.titulo?.trim() || e.fotos?.length || e.enquete?.pergunta || e.semFotos) && Date.now() - (e.em || 0) < 30 * 864e5 ? e : null; } catch { return null; }
+  try { const e = JSON.parse(localStorage.getItem(chaveAuto()) || "null"); return e && (e.texto?.trim() || e.titulo?.trim() || e.fotos?.length || e.nFotos || e.enquete?.pergunta || e.semFotos) && Date.now() - (e.em || 0) < 30 * 864e5 ? e : null; } catch { return null; }
 }
 function resumoGuardada(e) {
   const t = (e.titulo || e.texto || e.enquete?.pergunta || "").replace(/\s+/g, " ").trim();
-  return t ? `“${t.slice(0, 60)}${t.length > 60 ? "…" : ""}”` : e.fotos?.length ? `${e.fotos.length} foto(s)` : "sem texto";
+  return t ? `“${t.slice(0, 60)}${t.length > 60 ? "…" : ""}”` : e.fotos?.length || e.nFotos ? `${e.fotos?.length || e.nFotos} foto(s)` : "sem texto";
 }
 // Abre o formulário vazio e há uma publicação guardada no aparelho: volta com ela e avisa.
 function recuperarAutomatico() {
@@ -2965,6 +2969,15 @@ function recuperarAutomatico() {
   $("pubTitulo").value = e.titulo || ""; $("pubTituloCont").textContent = `${$("pubTitulo").value.length}/${MAX_TITULO}`;
   $("pubTexto").value = e.texto || "";
   if (e.fotos?.length) pubMidia = { tipo: "image", fotos: e.fotos.slice(0, maxFotosPub()) };
+  else if (e.nFotos) { // as fotos estão no banco do aparelho: chegam logo depois
+    fotosAuto = "lendo";
+    fotosVindo = lerFotosPub(eu.uid).then((l) => {
+      fotosVindo = null;
+      if (pubMidia || !$("folhaPublicar")?.classList.contains("aberta") || !publicacaoGuardada()) return;
+      if (!l.length) { toast("As fotos desta publicação não ficaram guardadas. Escolha de novo."); return; }
+      pubMidia = { tipo: "image", fotos: l.slice(0, maxFotosPub()) }; mostrarPreviaPublicacao(); pintarTipo(); fotosAuto = ""; guardarAutomatico(true);
+    });
+  }
   if (e.tipo === "enquete" && e.enquete) { pubEnquete = { ...pubEnquete, ...e.enquete, duracao: pubEnquete?.duracao || { dur: 1440 } }; pintarEnqueteCompositor(); }
   if (e.tipo === "caixa" && e.caixa) { pubCaixa = { ...e.caixa }; pintarCaixaCompositor(); }
   if (e.local) pubLocal = e.local;
@@ -3097,7 +3110,7 @@ function abrirAjustesPub() {
   const ul = el("ul", "pub-regras");
   ({
     texto: ["Texto obrigatório, até 1.000 letras.", "Uma imagem casada com o texto (aí até 500 letras).", "Sem enquete, caixa de perguntas ou vídeo junto."],
-    foto: ["De 1 a 4 fotos (retrato 4:5, quadrado ou paisagem).", "Legenda opcional, até 1.000 letras.", "Sem enquete, caixa de perguntas ou vídeo junto."],
+    foto: ["De 1 a 20 fotos (retrato 4:5, quadrado ou paisagem).", "Legenda opcional, até 1.000 letras.", "Sem enquete, caixa de perguntas ou vídeo junto."],
     video: ["Um vídeo de até 5 minutos e 200 MB.", "Legenda opcional. Aparece também em Vídeos."],
     enquete: ["Pergunta e de 2 a 4 opções.", "Prazo de 1 hora a 7 dias.", "Uma imagem opcional; sem caixa de perguntas junto.", "Uma pessoa, um voto (não dá para mudar)."],
     caixa: ["Uma pergunta para as pessoas responderem.", "As respostas chegam só para você.", "Uma imagem opcional; sem enquete junto."]
@@ -3318,7 +3331,7 @@ function limparPublicacao() {
   $("pubTexto").value = ""; $("pubTitulo").value = ""; $("pubTituloCont").textContent = `0/${MAX_TITULO}`;
   pubLayout = ""; salvoComo = ""; esquecerAutomatico(); $("pubRecuperado").hidden = true; $("pubDesfazerFmt").hidden = true; textoAntesFmt = null;
   if (pubMidia?.previa?.startsWith("blob:")) URL.revokeObjectURL(pubMidia.previa);
-  pubMidia = null;
+  pubMidia = null; edicoes.clear();
   pubMarcados = []; pubAgenda = null; pubLocal = null; pubPublico = null; pubRascunhoId = null; pubEnquete = null; pintarEnqueteCompositor(); pubCaixa = null; pintarCaixaCompositor();
   pubTipo = "texto"; pubAjustes = null; $("pubTexto").maxLength = 1000; pintarTipo();
   $("pubPrevia").hidden = true;
@@ -3391,7 +3404,13 @@ async function salvarRascunho() {
   if (!texto && !fotos.length && !$("pubTitulo").value.trim()) { toast("Escreva algo ou adicione uma foto para salvar o rascunho."); return false; }
   const b = $("pubSalvarRascunho"); b.disabled = true;
   try {
-    const cabem = fotos.length ? await caberNoDocumento(fotos, 860000) : [];
+    // Não cabem juntas no rascunho: sobem para o Storage e ele guarda os links (as fotos continuam com a mesma qualidade).
+    let cabem = fotos;
+    if (fotos.reduce((a, f) => a + f.length, 0) > 860000) {
+      if (!storageFns) await noMaximo(ligarStorage(), 8000);
+      if (storageFns && window.firebaseStorage) { const agora = Date.now(); cabem = await Promise.all(fotos.map((f, i) => (/^https:/.test(f) ? f : salvarImagem(f, `diario/${eu.uid}/${agora}-r${i}.jpg`)))); }
+      cabem = await caberNoDocumento(cabem, 860000);
+    }
     const ref = pubRascunhoId ? fb.doc(fb.db, "rascunhos", eu.uid, "itens", pubRascunhoId) : fb.doc(fb.collection(fb.db, "rascunhos", eu.uid, "itens"));
     // O título vai junto no texto do rascunho (primeira linha) — sem campo novo nas regras.
     const titulo = limparTitulo($("pubTitulo").value);
@@ -3438,7 +3457,28 @@ async function abrirRascunhos() {
     });
   } catch (e) { corpo.replaceChildren(el("div", "lista-vazia", e?.code === "permission-denied" ? "Rascunhos começam a funcionar quando as regras novas forem publicadas." : "Não foi possível abrir: " + erroAmigavel(e))); }
 }
-export const MAX_FOTOS = 4;
+export const MAX_FOTOS = 20; // 26/12/2026, pedido do dono (eram 4)
+// Original e edição de cada foto do formulário (imagem pronta → { arquivo, estado }): abrir de novo continua de onde parou, sem perder qualidade.
+const edicoes = new Map();
+const opcoesEditor = () => ({
+  titulo: "Editar foto", formatos: [{ rotulo: "4:5", proporcao: 4 / 5 }, { rotulo: "1:1", proporcao: 1 }, { rotulo: "16:9", proporcao: 16 / 9 }, { rotulo: "Original", proporcao: 0 }],
+  formato: pubMidia?.fotos?.map((u) => edicoes.get(u)?.estado?.prop).find((p) => p !== undefined), larguraSaida: 1080, qualidade: 0.82, limiteBytes: LIMITE_DOC
+});
+function depoisDasFotos() {
+  // Texto longo + imagem: o cartão casado vai até 500 letras.
+  if (pubTipo === "texto" && $("pubTexto").value.length > 500) toast("Com imagem, o texto vai até 500 letras. Encurte o texto ou mude para Foto.");
+  $("pubTexto").maxLength = Math.max(limiteTexto(), $("pubTexto").value.length);
+  mostrarPreviaPublicacao(); pintarTipo(); guardarAutomatico();
+}
+// Tocou numa foto do formulário: o editor abre com todas, naquela.
+async function editarFotosPub(i) {
+  const fotos = pubMidia?.fotos; if (!fotos?.length) return;
+  try {
+    const itens = await Promise.all(fotos.map(async (u) => edicoes.get(u) || { arquivo: u.startsWith("data:") ? dataUrlParaBlob(u) : await (await fetch(u)).blob() }));
+    const r = await editarFotos(itens, { ...opcoesEditor(), comecar: i }); if (!r || !pubMidia) return;
+    edicoes.clear(); pubMidia.fotos = r.map((x) => { edicoes.set(x.dataUrl, { arquivo: x.arquivo, estado: x.estado }); return x.dataUrl; }); depoisDasFotos();
+  } catch (e) { toast("Não deu para abrir a foto: " + erroAmigavel(e)); }
+}
 function mostrarPreviaPublicacao() {
   // Foto ou vídeo escolhido: a publicação passa a ser do Diário.
   pintarDestino();
@@ -3452,7 +3492,7 @@ function mostrarPreviaPublicacao() {
       const v = pubTipo === "video";
       const b = el("button", "pub-escolher"); b.type = "button"; b.id = "pubEscolher";
       const ic = el("span", "ic"); ic.append(icone(v ? "reels" : "imagem"));
-      b.append(ic, el("strong", null, v ? "Escolher o vídeo" : "Escolher as fotos"), el("small", null, v ? "Até 5 minutos" : "De 1 a 4 fotos"));
+      b.append(ic, el("strong", null, v ? "Escolher o vídeo" : "Escolher as fotos"), el("small", null, v ? "Até 5 minutos" : "Até 20 fotos"));
       b.addEventListener("click", () => $(v ? "pubArquivoVideo" : "pubArquivoFoto").click());
       box.classList.add("vazia");
       box.append(b);
@@ -3475,14 +3515,17 @@ function mostrarPreviaPublicacao() {
     return;
   }
   if (pubMidia.tipo === "image") {
-    // Até 4 fotos: miniaturas com "x" em cada uma e o quadrado de adicionar mais.
-    pubMidia.fotos.forEach((f, i) => {
-      const it = el("div", "pub-foto");
-      const im = document.createElement("img"); im.src = f; im.alt = `Foto ${i + 1}`;
+    // Miniaturas: tocar edita, segurar e arrastar muda a ordem, "x" tira; e o quadrado de adicionar mais.
+    const ordem = pubMidia.fotos.map((u) => ({ u }));
+    ordem.forEach((o, i) => {
+      const f = o.u, it = el("div", "pub-foto"), ab = el("button", "pub-foto-abrir"); ab.type = "button"; ab.setAttribute("aria-label", `Editar a foto ${i + 1}`);
+      const im = document.createElement("img"); im.src = f; im.alt = ""; im.decoding = "async"; im.draggable = false; ab.appendChild(im);
+      ab.addEventListener("click", () => { if (!it._levou) editarFotosPub(i); });
       const x = el("button", "icone-btn"); x.type = "button"; x.setAttribute("aria-label", `Tirar a foto ${i + 1}`);
       x.appendChild(icone("fechar", "i s"));
       x.addEventListener("click", () => { pubMidia.fotos.splice(i, 1); if (!pubMidia.fotos.length) pubMidia = null; mostrarPreviaPublicacao(); pintarTipo(); });
-      it.append(im, x);
+      it.append(ab, x);
+      ligarOrdem(it, box, ordem, o, () => { pubMidia.fotos = ordem.map((q) => q.u); mostrarPreviaPublicacao(); guardarAutomatico(); });
       if (pubMidia.fotos.length > 1) it.appendChild(el("span", "pub-foto-n", String(i + 1)));
       box.appendChild(it);
     });
@@ -3608,31 +3651,22 @@ function ligarCompositor() {
     try {
       // Cópia na memória na hora: cada foto espera a sua vez no enquadramento e, no Android, a permissão de ler pode acabar antes.
       arquivos = await Promise.all(arquivos.map((a) => a.arrayBuffer().then((b) => new File([b], a.name || "foto.jpg", { type: a.type, lastModified: a.lastModified })).catch(() => a)));
-      for (const a of arquivos) await prepararFotoPub(a);
+      await prepararFotosPub(arquivos);
     } finally { preparandoFoto = Math.max(0, preparandoFoto - 1); }
   });
-  async function prepararFotoPub(arquivo) {
-    // Num tipo com uma imagem só, escolher outra troca a que estava.
-    if (pubMidia?.tipo === "image" && pubTipo !== "texto" && maxFotosPub() > 1 && pubMidia.fotos.length >= maxFotosPub()) { toast(`No máximo ${maxFotosPub()} fotos por publicação.`); return; }
-    if (await arquivoPerigoso(arquivo)) { toast(AVISO_ARQUIVO); return; }
+  // Todas juntas no editor (editor-imagem.js); as que já estavam no formulário ficam de fora: tocar nelas edita.
+  async function prepararFotosPub(arquivos) {
+    const bons = []; for (const a of arquivos) { if (await arquivoPerigoso(a)) toast(AVISO_ARQUIVO); else bons.push(a); }
+    if (!bons.length) { trocandoImagem = false; return; }
     try {
-      const dataUrl = await editarImagem(arquivo, {
-        titulo: "Enquadrar publicação",
-        dica: "Escolha o formato e arraste a foto. A borda branca é o que aparece na publicação; deixe o principal dentro da margem segura (tracejada). Nos formatos quadrado e paisagem, o pontilhado azul mostra o recorte da miniatura no seu perfil.",
-        formatos: [{ rotulo: "Retrato 4:5", proporcao: 4 / 5 }, { rotulo: "Quadrado 1:1", proporcao: 1 }, { rotulo: "Paisagem 16:9", proporcao: 16 / 9 }],
-        miniatura: 4 / 5, larguraSaida: 1080, qualidade: 0.8, limiteBytes: LIMITE_DOC
-      });
-      if (!dataUrl) { trocandoImagem = false; return; }
-      // No Texto, uma 2ª imagem muda para Foto (até 4); "Trocar imagem" troca a que estava.
-      if (pubTipo === "texto" && pubMidia?.tipo === "image" && pubMidia.fotos.length && !trocandoImagem) { mudarTipo("foto", { abrir: false }); toast("Mudou para Foto: até 4 fotos, com legenda."); }
+      const r = await editarFotos(bons, opcoesEditor()); if (!r) { trocandoImagem = false; return; }
+      // No Texto, uma 2ª imagem muda para Foto; "Trocar imagem" troca a que estava.
+      if (pubTipo === "texto" && pubMidia?.tipo === "image" && pubMidia.fotos.length && !trocandoImagem) { mudarTipo("foto", { abrir: false }); toast(`Mudou para Foto: até ${maxFotosPub()} fotos, com legenda.`); }
       trocandoImagem = false;
       if (pubMidia?.tipo !== "image" || maxFotosPub() === 1) pubMidia = { tipo: "image", fotos: [] };
-      if (pubMidia.fotos.length >= maxFotosPub()) { toast(`No máximo ${maxFotosPub()} fotos por publicação.`); return; }
-      pubMidia.fotos.push(dataUrl);
-      // Texto longo + imagem: o cartão casado vai até 500 letras.
-      if (pubTipo === "texto" && $("pubTexto").value.length > 500) toast("Com imagem, o texto vai até 500 letras. Encurte o texto ou mude para Foto.");
-      $("pubTexto").maxLength = Math.max(limiteTexto(), $("pubTexto").value.length);
-      mostrarPreviaPublicacao(); pintarTipo();
+      for (const x of r.slice(0, Math.max(0, maxFotosPub() - pubMidia.fotos.length))) { edicoes.set(x.dataUrl, { arquivo: x.arquivo, estado: x.estado }); pubMidia.fotos.push(x.dataUrl); }
+      if (r.ruins) toast(r.ruins === 1 ? "Uma foto não abriu e ficou de fora." : `${r.ruins} fotos não abriram e ficaram de fora.`);
+      depoisDasFotos();
     } catch (e) { toast(erroAmigavel(e)); }
   }
   $("pubArquivoVideo").addEventListener("change", async () => {
@@ -3729,9 +3763,13 @@ async function publicarDiario(ctx, feito, andar) {
       if (fotos.length > 1 && !(storageFns && window.firebaseStorage)) fotos = await caberNoDocumento(fotos);
       const agora = Date.now();
       feito.urls = feito.urls || [];
+      const comArq = !!(storageFns && window.firebaseStorage);
       for (let i = feito.urls.length; i < fotos.length; i++) {
         andar(i / fotos.length * 0.9, fotos.length > 1 ? `Enviando a foto ${i + 1} de ${fotos.length}` : "Enviando a foto");
-        feito.urls.push(await salvarImagem(fotos[i], `diario/${eu.uid}/${agora}-${i}.jpg`));
+        const u = /^https:/.test(fotos[i]) ? fotos[i] : await salvarImagem(fotos[i], `diario/${eu.uid}/${agora}-${i}.jpg`); // link = rascunho, que já subiu
+        // O envio falhou e a foto voltaria para dentro do documento: com várias não cabe. Tentar de novo continua desta.
+        if (comArq && fotos.length > 1 && u.startsWith("data:")) throw amigavel(`A foto ${i + 1} não subiu. Confira a internet e tente de novo.`);
+        feito.urls.push(u);
       }
       mediaUrl = feito.urls[0]; mediaTipo = "image";
       if (feito.urls.length > 1) midias = feito.urls.slice();
@@ -3799,6 +3837,7 @@ async function publicarDiario(ctx, feito, andar) {
   if (!ref) {
     // Regras antigas no servidor: publica sem os campos novos.
     if (!midias && !Object.keys(extras).length && !Object.keys(regiao).length) throw Object.assign(new Error("sem permissão"), { code: "permission-denied" });
+    if (midias?.length > 4) throw amigavel("Mais de 4 fotos começam a funcionar quando as regras novas forem publicadas. Publique com até 4 por enquanto.");
     if (enquete) throw amigavel("Enquetes começam a funcionar quando as regras novas forem publicadas. Tire a enquete para publicar agora.");
     if (caixa) throw amigavel("A caixa de perguntas começa a funcionar quando as regras novas forem publicadas. Tire a caixa para publicar agora.");
     // Sem a regra o público iria para todos: não publica (a pessoa escolheu quem vê).

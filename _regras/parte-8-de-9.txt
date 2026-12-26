@@ -5,7 +5,7 @@ let nL = Nq();
 return b() && i == Uq()
 && nL.keys().hasOnly(['texto', 'fotos', 'atualizadoEm'])
 && f(nL.get('texto', ''), 1000)
-&& (!('fotos' in nL) || (nL.fotos is list && nL.fotos.size() <= 4));
+&& (!('fotos' in nL) || (nL.fotos is list && nL.fotos.size() <= 20));
 }
 allow create, update: if A121();
 }
@@ -19,7 +19,7 @@ allow write: if false;
 }
 match /comentarios/{c} {
 allow read: if b();
-function bR(a) {
+function bQ(a) {
 return a.texto is string && a.texto.size() <= 500 && (a.texto.size() >= 1 || 'midia' in a || 'enquete' in a);
 }
 function c_(a) {
@@ -63,7 +63,7 @@ return b()
 && p()
 && nL.keys().hasOnly(['postId', 'postAutorId', 'autorId', 'nome', 'foto', 'texto', 'respostaA', 'respostaAutorId', 'midia', 'enquete', 'criadoEm'])
 && nL.autorId == uL
-&& bR(nL)
+&& bQ(nL)
 && c_(nL) && da(nL)
 && an(nL.get('nome', ''), nL.get('foto', ''))
 && aC(nL.postId, nL.postAutorId)
@@ -102,7 +102,7 @@ return b()
 (rL.autorId == uL
 && rL.get('oculto', false) != true
 && r().hasOnly(['texto', 'editadoEm'])
-&& bR(nL)
+&& bQ(nL)
 && nL.editadoEm == Tq())
 ||
 (rL.postAutorId == uL
@@ -189,7 +189,7 @@ allow write: if false;
 }
 match /curtidas_comentarios/{c} {
 allow read: if b();
-function bS(a) { return !('reacao' in a) || a.reacao in ['❤️', '👍', '😂', '😮', '😢', '👏']; }
+function bR(a) { return !('reacao' in a) || a.reacao in ['❤️', '👍', '😂', '😮', '😢', '👏']; }
 function A130() {
 let nL = Nq();
 let uL = Uq();
@@ -201,7 +201,7 @@ return b()
 && nL.uid == uL
 && c == nL.comentarioId + '_' + uL
 && exists(Dq('comentarios', nL.comentarioId))
-&& bS(nL)
+&& bR(nL)
 && nL.criadoEm == Tq();
 }
 allow create: if A130();
@@ -209,7 +209,7 @@ function A131() {
 return b()
 && Rq().uid == Uq()
 && r().hasOnly(['reacao'])
-&& bS(Nq());
+&& bR(Nq());
 }
 allow update: if A131();
 function A132() {
@@ -220,7 +220,7 @@ allow delete: if A132();
 match /diario/{L} {
 allow get: if b() && az('autorId');
 allow list: if b();
-function bT() {
+function bS() {
 let a = Nq();
 return T('texto', 1000)
 && (!('titulo' in a) || (a.titulo is string && a.titulo.size() >= 1 && a.titulo.size() <= 90))
@@ -229,9 +229,9 @@ return T('texto', 1000)
 && (!('mediaUrl' in a) || a.mediaUrl == ''
 || df(a.mediaUrl, a.autorId))
 && (!('midias' in a)
-|| (a.midias is list && a.midias.size() >= 2 && a.midias.size() <= 4
+|| (a.midias is list && a.midias.size() >= 2 && a.midias.size() <= 20
 && a.get('mediaTipo', '') == 'image' && a.midias[0] == a.get('mediaUrl', '')
-&& a.midias.join(' ').matches('^(' + a9(a.autorId) + ')( (' + a9(a.autorId) + ')){1,3}$')));
+&& a.midias.join(' ').matches('^(' + bT(a.autorId) + '( |$))+$')));
 }
 function bU(a) {
 return !('tags' in a) || (a.tags is list && a.tags.size() <= 10
@@ -265,22 +265,22 @@ return e == null
 && (!('nome' in e.perto) || (e.perto.nome is string && e.perto.nome.size() <= 60))))
 && (!('seguidores' in e) || e.seguidores in ['todos', 'seguidores', 'novos']));
 }
-function a9(i) {
+function bT(i) {
 return '(data:image/(jpeg|png|webp);base64,|https://firebasestorage[.]googleapis[.]com/v0/b/helpfloripa-61e0d[.]firebasestorage[.]app/o/diario%2F' + i + '%2F)[^ ]*';
 }
 function df(U, i) {
-return U is string && U.matches('^' + a9(i) + '$');
+return U is string && U.matches('^' + bT(i) + '$');
 }
 function dh(a) {
 let l = a.get('tipo', '');
-let a_ = a.get('mediaUrl', '') != '';
+let a9 = a.get('mediaUrl', '') != '';
 let aL = a.get('mediaTipo', '') == 'video';
-let ba = ('enquete' in a) || ('caixa' in a);
+let a_ = ('enquete' in a) || ('caixa' in a);
 return (l == '' && !('estilo' in a))
-|| (l == 'texto' && a.get('texto', '').size() >= 1 && !ba && !aL && !('midias' in a)
-&& (a_ ? (a.get('estilo', '') == 'casada' && a.texto.size() <= 500) : !('estilo' in a)))
-|| (l == 'foto' && a_ && !aL && !ba && !('estilo' in a))
-|| (l == 'video' && a_ && aL && !ba && !('midias' in a) && !('estilo' in a))
+|| (l == 'texto' && a.get('texto', '').size() >= 1 && !a_ && !aL && !('midias' in a)
+&& (a9 ? (a.get('estilo', '') == 'casada' && a.texto.size() <= 500) : !('estilo' in a)))
+|| (l == 'foto' && a9 && !aL && !a_ && !('estilo' in a))
+|| (l == 'video' && a9 && aL && !a_ && !('midias' in a) && !('estilo' in a))
 || (l in ['enquete', 'caixa'] && (l == 'enquete') == ('enquete' in a) && (l == 'caixa') == ('caixa' in a)
 && !aL && !('midias' in a) && !('estilo' in a));
 }
@@ -296,13 +296,13 @@ return p()
 && (!('autorUf' in a) || (a.autorUf is string && a.autorUf.matches('^[A-Z]{2}$')))
 && (!('autorIbge' in a) || (a.autorIbge is int && a.autorIbge > 1000000 && a.autorIbge < 6000000))
 && bW(a) && ap(a)
-&& (!('caixa' in a) || bh(a.caixa))
-&& (!('enquete' in a) || be(a.enquete, tL, 10090))
+&& (!('caixa' in a) || bg(a.caixa))
+&& (!('enquete' in a) || bd(a.enquete, tL, 10090))
 && aa('pub', L)
 && a.criadoEm == tL
 && an(a.get('nome', ''), a.get('fotoPerfil', ''))
 && !exists(Dq('diario_notas', L))
-&& bT()
+&& bS()
 && bU(a) && bV(a);
 }
 allow create: if di(Nq(), L);
@@ -314,7 +314,7 @@ return b() && !aB()
 && p()
 && rL.autorId == Uq()
 && nL.autorId == rL.autorId
-&& bl().hasOnly(['texto', 'nome', 'fotoPerfil', 'comentariosOcultos', 'ocultoAte', 'editadoEm', 'quemComenta', 'comentarioFixo', 'tags', 'marcados', 'agendadoPara', 'local', 'publico', 'ocultarNotas', 'titulo', 'layout'])
+&& bk().hasOnly(['texto', 'nome', 'fotoPerfil', 'comentariosOcultos', 'ocultoAte', 'editadoEm', 'quemComenta', 'comentarioFixo', 'tags', 'marcados', 'agendadoPara', 'local', 'publico', 'ocultarNotas', 'titulo', 'layout'])
 && (!('ocultarNotas' in nL) || nL.ocultarNotas is bool)
 && (nL.get('estilo', '') != 'casada' || nL.texto.size() <= 500)
 && bW(nL) && ap(nL)
@@ -326,11 +326,11 @@ return b() && !aB()
 && (!('comentarioFixo' in nL) || nL.comentarioFixo == null
 || (nL.comentarioFixo is string && nL.comentarioFixo.size() <= 40))
 && ao('ocultoAte')
-&& bk()
+&& bj()
 && (!r().hasAny(['texto']) || nL.get('editadoEm', null) == tL)
 && (!r().hasAny(['editadoEm']) || nL.editadoEm == tL)
 && (!('comentariosOcultos' in nL) || nL.comentariosOcultos is bool)
-&& bT();
+&& bS();
 }
 allow update: if A133();
 allow update: if b() && (aD('diario', L, 'autorId') || aE('diario', L));

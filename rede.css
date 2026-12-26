@@ -843,6 +843,8 @@ html, body { overflow-x: clip; }
 .car-pontos { position: absolute; left: 0; right: 0; bottom: 10px; display: flex; justify-content: center; gap: 5px; pointer-events: none; }
 .car-pontos i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,.5); transition: background .2s, transform .2s; }
 .car-pontos i.on { background: #fff; transform: scale(1.25); }
+.car-pontos i.p { transform: scale(.6); }
+.car-pontos i[hidden] { display: none; }
 .car-seta { position: absolute; top: 50%; transform: translateY(-50%); width: 34px; height: 34px; border-radius: 50%; border: 0; background: rgba(255,255,255,.88); color: #0f1b22; display: grid; place-items: center; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
 .car-seta.esq { left: 8px; } .car-seta.dir { right: 8px; }
 .car-seta[hidden] { display: none; }
@@ -854,7 +856,9 @@ html, body { overflow-x: clip; }
 .car-trilho { touch-action: manipulation; }
 .pub-previa.varias, .pub-previa:has(.pub-foto) { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
 .pub-previa .pub-foto { position: relative; aspect-ratio: 4 / 5; border-radius: 12px; overflow: hidden; background: #000; }
-.pub-previa .pub-foto img { width: 100%; height: 100%; object-fit: cover; display: block; max-height: none; }
+.pub-foto-abrir { display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: pointer; touch-action: pan-y; }
+.pub-previa .pub-foto.leva { z-index: 3; transform: translate(var(--dx, 0), var(--dy, 0)) scale(1.06); box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+.pub-previa .pub-foto img { pointer-events: none; width: 100%; height: 100%; object-fit: cover; display: block; max-height: none; }
 .pub-previa .pub-foto .icone-btn { position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; min-width: 0; background: rgba(0,0,0,.6); color: #fff; border-radius: 50%; }
 .pub-foto-n { position: absolute; left: 6px; bottom: 6px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,.6); color: #fff; font-size: 11px; font-weight: 800; }
 .pub-foto-mais { aspect-ratio: 4 / 5; border-radius: 12px; border: 1.5px dashed var(--line); background: transparent; color: var(--muted); display: grid; place-content: center; justify-items: center; gap: 4px; font: inherit; font-size: 12px; font-weight: 750; cursor: pointer; }
@@ -3238,11 +3242,19 @@ body.modo-lugar #storiesFeed, body.modo-lugar #abasDiario { display: none !impor
 .md-grade.n3 .md-cel:first-child { grid-column: 1 / -1; aspect-ratio: 16 / 9; }
 .md-grade.n4 { grid-template-columns: 1fr 1fr; }
 .md-grade.n4 .md-cel { aspect-ratio: 1; }
+.md-grade:is(.n5, .n6, .n7, .n8, .n9) { grid-template-columns: repeat(3, 1fr); }
+.md-grade:is(.n5, .n6, .n7, .n8, .n9) .md-cel { aspect-ratio: 1; }
+.md-grade.n5 { grid-template-columns: repeat(6, 1fr); } .md-grade.n5 .md-cel { grid-column: span 2; } .md-grade.n5 .md-cel:nth-child(-n+2) { grid-column: span 3; }
+.md-grade.n7 .md-cel:first-child { grid-column: 1 / -1; aspect-ratio: 16 / 9; }
+.md-grade.n8 { grid-template-columns: repeat(6, 1fr); } .md-grade.n8 .md-cel { grid-column: span 2; } .md-grade.n8 .md-cel:nth-child(-n+2) { grid-column: span 3; }
+.md-mais { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0,0,0,.5); color: #fff; font-size: 24px; font-weight: 700; }
+.md-carta[hidden] { display: none; }
 .md-mosaico { width: 100%; grid-template-columns: 2fr 1fr; aspect-ratio: 1; }
 .md-mosaico .md-cel:first-child { grid-row: 1 / -1; }
 .md-mosaico.n2 { grid-template-columns: 3fr 2fr; aspect-ratio: 5 / 4; }
 .md-mosaico.n3 { grid-template-rows: 1fr 1fr; }
 .md-mosaico.n4 { grid-template-rows: 1fr 1fr 1fr; }
+.md-mosaico.n5 { grid-template-rows: repeat(4, 1fr); aspect-ratio: 4 / 5; }
 .md-baralho { position: relative; width: 100%; aspect-ratio: 1; margin: 6px 0 4px; overflow: hidden; cursor: pointer; isolation: isolate;
   background: radial-gradient(70% 60% at 50% 40%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%); }
 .md-carta { position: absolute; left: 50%; top: 50%; width: 72%; aspect-ratio: 4 / 5; border-radius: 16px; overflow: hidden; background: #000;
@@ -4785,11 +4797,6 @@ body:not(.aba-explorar):not(.modo-lugar):has(#abasDiario) .topo { border-bottom-
 .reacao-pop button.eu { background: color-mix(in srgb, var(--text) 16%, transparent); }
 @media (hover: hover) and (pointer: fine) { .coment-lado button:hover { color: var(--text); } }
 
-/* Abas do Diário embaixo da fileira do Flash (26/12/2026, pedido do dono): rolam junto com a página */
-.abas-dia { position: static; z-index: auto; margin-top: 0; margin-bottom: 0; }
-#storiesFeed { margin-top: -14px; margin-bottom: 0; padding-bottom: 8px; }
-#storiesFeed:not([hidden]) { padding-top: 10px; }
-@media (max-width: 700px) { #storiesFeed { background: var(--panel); } }
 
 /* ==========================================================================
    A publicação com um desenho só (corpo-post.js, 26/12/2026): Diário, tela da publicação, lista do perfil e prévia ao segurar.

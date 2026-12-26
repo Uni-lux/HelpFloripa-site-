@@ -594,7 +594,11 @@ await t("diário: recusa local fora do Brasil", () => assertFails(publicar("ana"
 await t("diário: recusa local com campo a mais", () => assertFails(publicar("ana", { local: { nome: "Centro", lat: -27.5, lng: -48.5, endereco: "Rua X, 10" } })));
 await semRegras(async (db) => { const { deleteDoc: dd } = await import("firebase/firestore"); for (const u of ["edu", "nova", "dono"]) await dd(doc(db, "ritmo", u)); });
 await t("diário: publica com 3 fotos", () => assertSucceeds(publicar("edu", { mediaUrl: fP(4), mediaTipo: "image", midias: [fP(4), fP(5), fP(6)] })));
-await t("diário: recusa 5 fotos", () => assertFails(publicar("dono", { mediaUrl: fP(4), mediaTipo: "image", midias: [fP(4), fP(5), fP(6), fP(7), fP(8)] })));
+const fotosN = (n) => ({ mediaUrl: fP(4), mediaTipo: "image", midias: Array.from({ length: n }, (_, i) => fP(4 + i)) });
+await t("diário: 20 fotos", () => assertSucceeds(publicar("nova", fotosN(20))));
+await t("diário: recusa 21 fotos", () => assertFails(publicar("dono", fotosN(21))) /* o mesmo com 20 passa, logo acima */);
+await t("diário: 20 fotos com uma de outro site no meio: recusa", () => assertFails(publicar("dono", { ...fotosN(20), midias: fotosN(20).midias.map((u, i) => (i === 11 ? "https://exemplo.com/a.jpg" : u)) })));
+await t("diário: duas fotos coladas numa só com espaço: recusa", () => assertFails(publicar("dono", { ...fotosN(3), midias: [fP(4), fP(5) + " https://exemplo.com/a.jpg", fP(6)] })));
 await t("diário: recusa foto de outro site no meio", () => assertFails(publicar("dono", { mediaUrl: fP(4), mediaTipo: "image", midias: [fP(4), "https://exemplo.com/a.jpg"] })));
 await t("diário: a primeira tem que ser a mesma da capa (mediaUrl)", () => assertFails(publicar("dono", { mediaUrl: fP(4), mediaTipo: "image", midias: [fP(9), fP(5)] })));
 await t("diário: uma foto só continua igual (sem midias)", () => assertSucceeds(publicar("dono", { mediaUrl: fP(4), mediaTipo: "image" })));
@@ -751,7 +755,7 @@ await t("público: o autor muda o público depois", () => assertSucceeds(updateD
 await t("público: o autor tira o público (volta para todos)", () => assertSucceeds(updateDoc(doc(ctx("bia"), "diario", "pPub"), { publico: null })));
 await t("público: outra pessoa não muda", () => assertFails(updateDoc(doc(ctx("edu"), "diario", "pPub"), { publico: { genero: "m" } })));
 await t("público: publicação com TUDO junto (fotos, enquete, local, marcados, hashtags, região e público) cabe", () => assertSucceeds(publicar2("edu", { ...EDU_PUB,
-  texto: "x".repeat(900), mediaUrl: fP(10), mediaTipo: "image", midias: [fP(10), fP(10), fP(10), fP(10)],
+  texto: "x".repeat(900), mediaUrl: fP(10), mediaTipo: "image", midias: Array(20).fill(fP(10)),
   tags: Array.from({ length: 10 }, (_, i) => "tag" + i), marcados: Array.from({ length: 10 }, (_, i) => "usuario" + i),
   local: { nome: "Jurerê, Florianópolis", lat: -27.44, lng: -48.5 }, autorUf: "SC", autorIbge: 4205407,
   enquete: { pergunta: "Qual?", opcoes: ["A", "B", "C", "D"], fimEm: Timestamp.fromMillis(Date.now() + 864e5) },

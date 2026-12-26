@@ -25,7 +25,7 @@ allow delete: if A105();
 allow update: if false;
 }
 match /stories/{c} {
-function bM() {
+function bL() {
 let t = get(/databases/$(database)/documents/stories/$(c)).data;
 return t.autorId == request.auth.uid
 || (t.criadoEm > request.time - duration.value(26, 'h') || t.get('destacado', false) == true)
@@ -53,7 +53,7 @@ match /vistos/{i} {
 allow create: if b() && i == request.auth.uid
 && request.resource.data.keys().hasOnly(['criadoEm'])
 && request.resource.data.criadoEm == request.time
-&& bM();
+&& bL();
 allow read: if b() && (i == request.auth.uid
 || get(/databases/$(database)/documents/stories/$(c)).data.autorId == request.auth.uid);
 allow update, delete: if false;
@@ -65,7 +65,7 @@ allow create, update: if b() && i == request.auth.uid
 && (!('curtiu' in request.resource.data) || request.resource.data.curtiu is bool)
 && (!('emoji' in request.resource.data) || request.resource.data.emoji in ['🔥', '😍', '😂', '😮', '👏', '💯', '⭐'])
 && get(/databases/$(database)/documents/stories/$(c)).data.autorId != request.auth.uid
-&& bM();
+&& bL();
 allow read: if b() && (i == request.auth.uid
 || get(/databases/$(database)/documents/stories/$(c)).data.autorId == request.auth.uid);
 allow delete: if b() && i == request.auth.uid;
@@ -94,7 +94,7 @@ return b() && (Rq().autorId == Uq() || k());
 allow delete: if A107();
 }
 match /destaques/{c} {
-function bN(a) {
+function bM(a) {
 return a.keys().hasOnly(['uid', 'nome', 'ids', 'capa', 'capaMini', 'criadoEm', 'atualizadoEm'])
 && a.nome is string && a.nome.size() >= 1 && a.nome.size() <= 30
 && a.ids is list && a.ids.size() >= 1 && a.ids.size() <= 100
@@ -104,7 +104,7 @@ return a.keys().hasOnly(['uid', 'nome', 'ids', 'capa', 'capaMini', 'criadoEm', '
 && (!('capa' in a) || (a.capa is string && a.capa.size() <= 64 && a.capa in a.ids))
 && (!('capaMini' in a) || (a.capaMini is string && a.capaMini.size() <= 30000 && a.capaMini.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$')));
 }
-function bO(a, E) {
+function bN(a, E) {
 return !('capa' in a) || a.capa == E
 || get(Dq('stories', a.capa)).data.autorId == Uq();
 }
@@ -112,8 +112,8 @@ allow read: if b();
 function A108() {
 let nL = Nq();
 return b() && p() && nL.uid == Uq()
-&& nL.criadoEm == Tq() && bN(nL)
-&& bO(nL, '');
+&& nL.criadoEm == Tq() && bM(nL)
+&& bN(nL, '');
 }
 allow create: if A108();
 function A109() {
@@ -121,8 +121,8 @@ let nL = Nq();
 let rL = Rq();
 let uL = Uq();
 return b() && rL.uid == uL && nL.uid == uL
-&& nL.criadoEm == rL.criadoEm && bN(nL)
-&& bO(nL, rL.get('capa', ''));
+&& nL.criadoEm == rL.criadoEm && bM(nL)
+&& bN(nL, rL.get('capa', ''));
 }
 allow update: if A109();
 function A110() {
@@ -130,7 +130,7 @@ return b() && (Rq().uid == Uq() || k());
 }
 allow delete: if A110();
 }
-function bP(a) {
+function bO(a) {
 return a.srv == true && (!('fatia' in a) || (a.fatia is int && a.fatia >= 0 && a.fatia < 10));
 }
 match /enquete_votos/{c} {
@@ -159,7 +159,7 @@ return a.keys().hasOnly(['alvo', 'tipo', 'itemId', 'uid', 'opcao', 'fatia', 'fim
 && o.get('anonima', false) == false
 && (!('fimEm' in o) || Tq() < o.fimEm)
 && (!('fimEm' in a) || ('fimEm' in o && a.fimEm == o.fimEm))
-&& bP(a);
+&& bO(a);
 }
 function A112() {
 return b() && c6() && Nq().criadoEm == Tq() && !ae(Uq());
@@ -186,7 +186,7 @@ return a.keys().hasOnly(['alvo', 'tipo', 'itemId', 'uid', 'opcao', 'fatia', 'fim
 && o.get('anonima', false) == true
 && (!('fimEm' in o) || tL < o.fimEm)
 && (!('fimEm' in a) || ('fimEm' in o && a.fimEm == o.fimEm))
-&& bP(a);
+&& bO(a);
 }
 allow get: if b() && c.matches('.*_' + Uq());
 function A113() {
@@ -216,7 +216,7 @@ function ar() {
 let uL = Uq();
 let a = Nq();
 let A = c8(a);
-let bQ = Dq('caixa_autoria', c);
+let bP = Dq('caixa_autoria', c);
 return a.keys().hasOnly(['alvo', 'tipo', 'itemId', 'autorId', 'uid', 'nome', 'foto', 'texto', 'anonima', 'criadoEm'])
 && a.tipo in ['d', 'f']
 && a.itemId is string && a.itemId.matches('^[A-Za-z0-9]{1,64}$')
@@ -229,7 +229,7 @@ return a.keys().hasOnly(['alvo', 'tipo', 'itemId', 'autorId', 'uid', 'nome', 'fo
 && !z(uL, a.autorId)
 && a.anonima == A.caixa.anonima
 && (a.anonima
-? (!a.keys().hasAny(['uid', 'nome', 'foto']) && existsAfter(bQ) && getAfter(bQ).data.uid == uL)
+? (!a.keys().hasAny(['uid', 'nome', 'foto']) && existsAfter(bP) && getAfter(bP).data.uid == uL)
 : (a.uid == uL && (!a.keys().hasAny(['nome', 'foto'])
 || (ab() && T('nome', 80) && T('foto', 2000)))));
 }

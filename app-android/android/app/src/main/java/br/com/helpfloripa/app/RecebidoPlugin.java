@@ -48,7 +48,7 @@ public class RecebidoPlugin extends Plugin {
         File d = pasta(call);
         int i = call.getInt("i", -1), tam = call.getInt("tam", 0);
         double pos = call.getDouble("pos", 0.0);
-        if (d == null || i < 0 || i >= Recebido.MAX_ITENS || pos < 0 || tam <= 0 || tam > MAX_PEDACO) { call.reject("nao-existe", "nao-existe"); return; }
+        if (d == null || i < 0 || i >= Recebido.MAX_NOSSOS || pos < 0 || tam <= 0 || tam > MAX_PEDACO) { call.reject("nao-existe", "nao-existe"); return; }
         try (RandomAccessFile f = new RandomAccessFile(new File(d, String.valueOf(i)), "r")) {
             long resta = f.length() - (long) pos;
             byte[] b = new byte[(int) Math.max(0, Math.min(tam, resta))];

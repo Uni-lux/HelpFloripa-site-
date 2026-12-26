@@ -45,7 +45,7 @@ const diario = async () => {
   await p.locator("#folhaPublicar [data-fechar]").first().click(); await p.waitForTimeout(700);
   await responder(p, { modo: "diario", quais: [0, 1] }); await trocar(p);
   await p.waitForSelector(".hfe-fundo", { timeout: 15000 });
-  for (let i = 0; i < 2; i++) { await p.waitForSelector(".hfe-btn.pri:enabled", { timeout: 15000 }); await p.waitForTimeout(400); await p.locator(".hfe-btn.pri").last().click(); await p.waitForTimeout(900); }
+  { await p.waitForSelector(".hfe-btn.pri:enabled", { timeout: 15000 }); await p.waitForTimeout(400); await p.locator(".hfe-btn.pri").last().click(); await p.waitForTimeout(900); }
   ok(await espera(p, () => document.querySelectorAll("#pubPrevia img").length >= 2) && await p.locator('.pub-tipo.ativo[data-tipo="foto"]').count() === 1, "2 fotos da galeria do app entram na publicação");
   ok(await p.evaluate(() => window.__apagou === true), "a cópia sai do celular depois de lida");
   await p.locator("#pubTexto").fill("Ainda escrevendo"); await p.waitForTimeout(900);
