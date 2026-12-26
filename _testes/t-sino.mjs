@@ -26,7 +26,7 @@ p.on("pageerror", (e) => erros.push(e.message));
 await p.evaluate((u) => { localStorage.removeItem("hf-sino-" + u); localStorage.removeItem("hf-notif-" + u); }, U.ana); await p.reload(); await p.waitForTimeout(4000);
 const n = Number(await p.textContent("#badgeAvisos").catch(() => "0"));
 ok(n >= 6, `número do sino conta as novas (estrelas, seguidores, reclamações e plano): ${n}`);
-await p.tap('.topo a[href="notificacoes.html"]');
+await p.evaluate(() => document.querySelector('.topo a[href="notificacoes.html"]').click()); // o topo do Sobre fica escondido
 await p.waitForSelector(".pa .nt2-item", { timeout: 15000 });
 await p.waitForTimeout(800);
 const linhas = await p.evaluate(() => [...document.querySelectorAll(".pa .nt2-item .nt2-frase")].map((t) => t.textContent.replace(/\s+/g, " ").trim()));

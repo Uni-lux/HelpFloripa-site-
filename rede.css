@@ -4722,3 +4722,16 @@ body:not(.aba-explorar):not(.modo-lugar):has(#abasDiario) .topo { border-bottom-
 .alta-est .i, .hall-est .i, .hl-num b .i, .exp-nota .i { color: var(--curtir); }
 .exp-nota { color: #fff; }
 .hl-nums { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+/* =====================================================
+   Barra da publicação organizada (print do dono, 26/12/2026): 4 ações juntas à esquerda, compartilhar e salvar à direita. Cada uma começa sempre
+   no mesmo lugar, com ou sem número, alinhada com a foto e o texto; e há um respiro antes da próxima publicação.
+   ===================================================== */
+.interacoes:not(.reel-lado) .acoes-post { justify-content: flex-start; padding: 6px 4px 10px; }
+.interacoes:not(.reel-lado) .acao { flex: 0 0 auto; justify-content: flex-start; min-width: 62px; padding: 0 8px 0 10px; }
+.interacoes:not(.reel-lado) .acao.compartilhar { margin-left: auto; }
+.interacoes:not(.reel-lado) .acao:is(.compartilhar, .salvar) { min-width: 44px; padding: 0; justify-content: center; }
+.interacoes:not(.reel-lado) .acao .ic .n { letter-spacing: -.01em; }
+.interacoes:not(.reel-lado) .acao .i { width: 23px; height: 23px; }
+@media (max-width: 375px) { .interacoes:not(.reel-lado) .acao { min-width: 58px; } }
+@media (max-width: 700px) { #listaFeed > .post-card .post-cab, .visor-exp .ve-lista > .post-card .post-cab { padding-top: 14px; } }

@@ -4685,6 +4685,8 @@ chat da equipe).
   **Coração no lugar das estrelas na rede social ("Faça", 26/12/2026); estrelas SÓ nos negócios.** Um toque curte, outro tira; toque duplo na foto curte (coração grande, nunca tira). `botaoCurtir`/`barra.curtir` no rede.js, `coracaoNaFoto`, `abrirQuemCurtiu` (só o
   autor: tocar no número ou ⋯ → Quem curtiu). Sem regra nova: curtir grava nota 5 em `curtidas`, descurtir apaga, e as notas antigas de 1 a 5 contam todas como 1 curtida (vale o `total` do `diario_notas`). No Flash a curtida continua em `reacoes.curtiu` (o cartão "⭐" antigo aparece como "Curtiu o
   seu flash"). O texto da notificação do celular depende do deploy de `functions:pushEstrelas`. Hall da fama sem "Melhor média". Testes `t-diario`, `t-feed`, `t-coment`.
+  **Barra da publicação (print dele, 26/12/2026: "organize essa parte de baixo"):** curtir · comentar · republicar · enviar juntos à esquerda, compartilhar · salvar à direita; cada
+  ícone sempre no mesmo lugar, com ou sem número (não voltar ao `space-between`).
 - **ONDE PARAMOS (25/12/2026, fim do chat; leia primeiro):** etapa 4 do roteiro (revisão por área). Áreas 1 (acesso e institucionais) e 2 (Início e vitrines)
   prontas e no ar (PRs #389 a #391). **PRÓXIMA (26/12/2026, pedido dele): a REDE SOCIAL, começando pelo Diário; ver o item "Rede social primeiro". Depois: área 3, Meus negócios e planos** (`negocios.html/js/css`, gaveta `planos.js`), no mesmo estilo: compacto, linhas
   curtas, detalhe dentro da opção, sem explicação longa, com referência nas grandes plataformas. Regras e `functions:apagarConta` publicadas em 25/12: nada esperando publicação.

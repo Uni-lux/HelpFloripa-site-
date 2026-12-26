@@ -64,7 +64,7 @@ await cur.tap(); await pb.waitForTimeout(1500); ok(await cur.getAttribute("aria-
 for (let k = 0; k < 5; k++) await cur.tap(); await pb.waitForTimeout(3000); e1 = await estado(); ok(e1.on === "true" && e1.n === "1" && await gravada() === 5, "5 toques seguidos: vale o último " + JSON.stringify(e1));
 pb.setDefaultTimeout(30000);
 // Barra da publicação (estilo Instagram): comentar, enviar, compartilhar e salvar.
-ok(await card.locator(".interacoes .acoes-post .acao").count() === 6 && (await card.locator(".interacoes .acoes-post .rot").allTextContents()).join("|") === "Curtir|Comentar|Salvar|Republicar|Compartilhar|Enviar", "publicação: Comentar · Salvar · Republicar · Compartilhar · Enviar (ícone com o nome), embaixo da foto");
+ok(await card.locator(".interacoes .acoes-post .acao").count() === 6 && (await card.locator(".interacoes .acoes-post .rot").allTextContents()).join("|") === "Curtir|Comentar|Republicar|Enviar|Compartilhar|Salvar", "publicação: Comentar · Salvar · Republicar · Compartilhar · Enviar (ícone com o nome), embaixo da foto");
 await card.locator(".interacoes .acao.salvar").tap(); await pb.waitForTimeout(800);
 ok(await card.locator(".interacoes .acao.salvar.on[aria-pressed=true]").count() === 1, "salvar: o ícone fica preenchido");
 await card.screenshot({ path: "saida/diario-barra.png" });
