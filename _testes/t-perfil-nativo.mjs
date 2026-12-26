@@ -45,6 +45,7 @@ await espera(2500);
 const base = await n(() => window.__n.mostrar.at(-1).base); ok(base > .04 && base < .12, `acima da barra de baixo (${(base * 100).toFixed(1)}%)`);
 const l1 = await tudo(), t1 = l1.map(textos).join(" ¦ ");
 ok(/Ana/.test(t1) && /publicaç/.test(t1) && /seguidores/.test(t1) && /Editar perfil/.test(t1) && /Compartilhar/.test(t1), "nome, números e botões no desenho");
+{ await esperar(() => n(() => window.__n.ordem.some((l) => l[2].length === 3)), 12000); }
 ok((await n(() => window.__n.ordem.some((l) => l[2].length === 3))), "a grade vai de 3 em 3");
 ok(await q().evaluate(() => getComputedStyle(document.querySelector(".pagina")).opacity === "0" && document.getElementById("barraRede").getBoundingClientRect().height > 40 && getComputedStyle(document.getElementById("barraRede")).opacity === "1"), "a página não se desenha por baixo; a barra de baixo continua");
 const modelo = await n(() => { const N = window.__n; return { w: N.w, fundo: N.fundo, topo: N.topo, ordem: N.ordem, b: N.b }; }); modelo.escuro = !CLARO;
