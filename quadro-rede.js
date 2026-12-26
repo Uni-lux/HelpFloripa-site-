@@ -66,6 +66,8 @@ export function ligarQuadro() {
     if (d === "aqui" && a.closest("#barraRede") && ehAAtual(a)) { e.preventDefault(); subirAoTopo(); return; }
     if (d === "aqui") { if (a.target === "_top" || a.target === "_parent") { e.preventDefault(); location.href = a.href; } return; }
     if (d) { e.preventDefault(); S.ir(d); return; }
+    // Perfil de outra pessoa: por cima desta página, que fica como está (rede-app.js abrirPerfil).
+    try { const u = new URL(a.href, location.href), p = u.searchParams.get("perfil"); if (u.origin === location.origin && u.pathname.endsWith("/usuarios.html") && p && S.abrirPerfil) { e.preventDefault(); S.abrirPerfil(p, window).then((ok) => { if (!ok) location.href = a.href; }); return; } } catch {}
     // Página que não é aba: abre neste quadro (o "_top" das gavetas tiraria a pessoa da rede).
     if (a.target === "_top" || a.target === "_parent") {
       let u; try { u = new URL(a.href, location.href); } catch { return; }

@@ -34,6 +34,7 @@ export function layoutDe(p) {
 export const modelosDe = (p) => { const g = grupoModelo(p); if (!g) return []; return MODELOS[g].filter(([k]) => !(k === "duelo" && p.enquete?.opcoes?.length !== 2)); };
 
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+const botao = (w, nome) => { w.setAttribute("role", "button"); w.setAttribute("aria-label", nome); return w; }; // tocável também no app e no leitor de tela
 const img = (src, alt, i) => { const m = document.createElement("img"); m.src = src; m.alt = alt; m.loading = i ? "lazy" : "eager"; m.decoding = "async"; m.draggable = false; return m; };
 
 // Um toque espera um instante para ver se vem o segundo (toque duplo = curtir).
@@ -55,7 +56,7 @@ export function blocoFotos(fotos, op = {}) {
   if (lay === "carrossel" || lay === "normal") return null; // o cartão usa o carrossel de sempre
   const abrir = (i) => op.abrirFoto?.(i);
   if (lay === "polaroid") {
-    const w = el("figure", "md-polaroid");
+    const w = botao(el("figure", "md-polaroid"), "Abrir a foto");
     const q = el("div", "md-pol-foto"); q.appendChild(img(fotos[0], alt, 0));
     w.appendChild(q);
     if (op.titulo) w.appendChild(el("figcaption", null, op.titulo));
@@ -63,7 +64,7 @@ export function blocoFotos(fotos, op = {}) {
     return w;
   }
   if (lay === "grade" || lay === "mosaico") {
-    const w = el("div", `md-${lay} n${n}`);
+    const w = botao(el("div", `md-${lay} n${n}`), `Abrir as ${n} fotos`);
     fotos.forEach((u, i) => { const c = el("div", "md-cel"); c.dataset.i = i; c.appendChild(img(u, `${alt} (${i + 1} de ${n})`, i)); w.appendChild(c); });
     toques(w, { aoToque: (e) => { const c = e.target.closest(".md-cel"); if (c) abrir(Number(c.dataset.i)); }, aoToqueDuplo: op.aoToqueDuplo });
     return w;
@@ -80,17 +81,20 @@ export function blocoFotos(fotos, op = {}) {
       cont.textContent = `${topo + 1}/${n}`;
     };
     pintar();
+    // No app do Android quem anima a carta é ele (MsgCartao.voar): aqui só muda a ordem.
+    w._hfMonte = { cima: ".em-cima", canto: 16, id: fotos[0].slice(-60) + n, passos: 0 };
     const passar = () => {
+      if (document.documentElement.classList.contains("app-cobre")) { dica.remove(); w._hfMonte.passos++; topo = (topo + 1) % n; pintar(); return; }
       const c = cartas[topo]; c.classList.add("voa");
       dica.remove();
-      setTimeout(() => { c.classList.remove("voa"); topo = (topo + 1) % n; pintar(); }, 260);
+      setTimeout(() => { c.classList.remove("voa"); w._hfMonte.passos++; topo = (topo + 1) % n; pintar(); }, 260);
     };
     toques(w, { aoToque: passar, aoToqueDuplo: op.aoToqueDuplo });
     w.indice = () => topo;
     return w;
   }
   // Pizza: cada foto é uma fatia de um círculo; tocar numa fatia abre a foto.
-  const w = el("div", `md-pizza n${n}`);
+  const w = botao(el("div", `md-pizza n${n}`), `Abrir as ${n} fotos`);
   const passo = 360 / n;
   fotos.forEach((u, i) => {
     const f = el("div", "md-fatia"); f.dataset.i = i;

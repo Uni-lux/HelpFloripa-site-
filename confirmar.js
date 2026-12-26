@@ -133,7 +133,7 @@ async function limparAparelho() {
     window.caches?.delete("hf-fotos-1"),
     import("./video-arquivo.js?v=7").then((m) => m.apagarCapas())
   ]), 3000);
-  if (uid) try { localStorage.removeItem("hf-rascunhos-" + uid); localStorage.removeItem("hf-barra-av"); localStorage.removeItem("hf-previa-oculta-" + uid); localStorage.removeItem("hf-duo-fotos-" + uid); } catch {}
+  if (uid) try { localStorage.removeItem("hf-rascunhos-" + uid); localStorage.removeItem("hf-barra-av"); localStorage.removeItem("hf-previa-oculta-" + uid); localStorage.removeItem("hf-duo-fotos-" + uid); localStorage.removeItem("hf-pf-extra-" + uid); } catch {}
   // Antes de sair: este aparelho deixa de receber as notificações desta conta.
   if (uid) await espera(import("./push.js?v=19").then((m) => m.largarAparelho(uid)), 3000);
   const enviado = await espera(import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js").then((f) => f.waitForPendingWrites(window.firebaseDb)), 2500);

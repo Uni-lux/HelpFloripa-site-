@@ -3249,6 +3249,7 @@ body.modo-lugar #storiesFeed, body.modo-lugar #abasDiario { display: none !impor
   border: 4px solid #fff; box-shadow: 0 10px 28px rgba(0,0,0,.45);
   transform: translate(-50%, -50%) translateX(calc(var(--p, 0) * 6%)) rotate(var(--r, 0deg)) scale(calc(1 - var(--p, 0) * .05));
   transition: transform .3s cubic-bezier(.2,.8,.2,1), opacity .25s; }
+html.app-cobre .md-carta { transition: none; }
 .md-carta:not(.em-cima) { filter: brightness(.8); }
 .md-carta img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .md-carta.voa { transform: translate(-50%, -50%) translateX(-130%) rotate(-24deg); opacity: 0; }
@@ -4895,3 +4896,35 @@ body:not(.aba-explorar):not(.modo-lugar):has(#abasDiario) .topo { border-bottom-
 .flash-criar.no-app .flash-palco > .flash-camada * { pointer-events: none !important; }
 .flash-criar.no-app.video-app .flash-palco > .flash-midia { opacity: 1 !important; }
 .flash-criar.no-app .fl-folha { position: fixed; inset: 0; }
+
+/* Sugestões para você (26/12/2026, print do dono): sem caixa em volta, capa maior, motivo em uma linha simples e "Ver todos". */
+.feed-sug { margin: 0; padding: 16px 0 18px; border: 0; border-radius: 0; border-bottom: 1px solid var(--line); background: none; }
+.feed-sug-topo { padding: 0 14px 12px; }
+.feed-sug-topo strong { font-size: 16px; }
+.feed-sug-topo button { min-height: 36px; padding: 0 2px; font-size: 14px; font-weight: 700; }
+.feed-sug .sug-trilho { gap: 10px; padding: 0 14px; }
+.sug-cartao { flex: 0 0 176px; padding: 0 12px 12px; border-radius: 18px; }
+.feed-sug .sug-cartao { background: var(--panel); }
+:root[data-theme="dark"] .sug-cartao { background: #0e1113; border-color: rgba(255, 255, 255, .1); }
+.sug-trilho.so-duas .sug-cartao { flex: 1 1 0; min-width: 0; }
+.sug-capa { height: 96px; }
+.sug-capa.vazia { background: linear-gradient(135deg, #1d3a4d, #0f2230); }
+.sug-capa.vazia[data-tom="1"] { background: linear-gradient(135deg, #3a2f4f, #1b1730); }
+.sug-capa.vazia[data-tom="2"] { background: linear-gradient(135deg, #1f4a45, #102825); }
+.sug-capa.vazia[data-tom="3"] { background: linear-gradient(135deg, #4d3328, #281a14); }
+.sug-capa.vazia[data-tom="4"] { background: linear-gradient(135deg, #37414a, #1a2026); }
+.sug-cartao .sug-foto { margin-top: -42px; }
+.sug-cartao .sug-foto .avatar { width: 80px; height: 80px; font-size: 25px; box-shadow: 0 0 0 4px var(--panel); }
+:root[data-theme="dark"] .sug-cartao .sug-foto .avatar { box-shadow: 0 0 0 4px #0e1113; }
+.sug-cartao .sug-nome { margin-top: 10px; font-size: 15px; }
+.sug-motivo, .sug-motivo.segue, .sug-motivo.rede, .sug-motivo.online { margin: 6px 0 12px; padding: 0; background: none; color: var(--muted); font-size: 12px; font-weight: 500; }
+.sug-motivo.online { color: #2fbf71; }
+.sug-motivo > .i { margin-left: 0; }
+.sug-cartao .btn { min-height: 38px; border-radius: 10px; font-size: 14px; }
+.sug-cartao .sug-tirar { top: 8px; right: 8px; width: 30px; height: 30px; }
+.sug-lista { display: block; padding: 4px 8px 16px; }
+.sug-lista .sug-linha { padding: 10px 8px; border: 0; border-radius: 12px; background: none; }
+.sug-lista .sug-motivo { margin: 2px 0 0; }
+.sug-lista .sug-linha .btn { min-height: 34px; padding: 0 16px; border-radius: 9px; }
+
+@media (max-width: 700px) { #listaFeed > .feed-sug { margin: 0 -10px; } }

@@ -4,7 +4,8 @@
 //   retratar(el, { rico: true }) → telas inteiras (tela-nativa.js): ícones do próprio HTML, degradês com paradas, redondos e em leque, anéis
 //                                  (box-shadow sem borrão), ::before/::after posicionados, letra da marca, fileiras que rolam para o lado
 //                                  ["h" …] … ["j"] (el._hfPagina: uma foto por vez), capa de vídeo, botões que também se seguram
-//                                  (el._hfSegurar), ["d"] dois toques (el._hfDuplo) e ["v"] vídeo que toca no app (el._hfToca).
+//                                  (el._hfSegurar), inclinação ["q" …] … ["z"], recorte em polígono ["k" …] … ["z"], ordem do z-index,
+//                                  escurecido (brightness), a carta que voa ["a"] (el._hfMonte), ["d"] dois toques (el._hfDuplo) e ["v"] vídeo que toca no app (el._hfToca).
 
 export const rgb = (t) => {
   if (!t || t === "transparent") return 0;
@@ -54,7 +55,9 @@ export function degradeRico(t, w, h) {
   const cab = COR.test(p[0]) ? "" : p.shift(), pos = /at (\S+)(?: (\S+))?/.exec(cab);
   const uni = (v, d) => { if (v === undefined) return d / 2; return { left: 0, top: 0, center: d / 2, right: d, bottom: d }[v] ?? (/%$/.test(v) ? d * parseFloat(v) / 100 : parseFloat(v) || 0); };
   const x = uni(pos?.[1], w), y = uni(pos?.[2], h);
-  if (m[1] === "conic") { const q = paradas(p, 0); return q && { t: "c", a: parseFloat(/from (-?[\d.]+)deg/.exec(cab)?.[1]) || 0, g: [n1(x), n1(y)], ...q }; }
+  if (m[1] === "conic") { const q = paradas(p, 0), fim = q?.s.at(-1);
+    if (q && t.trim().startsWith("repeating") && fim > .01 && fim < .99) { const c0 = q.c, s0 = q.s; q.c = []; q.s = []; for (let k = 0; k * fim < .999; k++) s0.forEach((v, i) => { q.c.push(c0[i]); q.s.push(Math.min(1, Math.round((v + k * fim) * 1000) / 1000)); }); }
+    return q && { t: "c", a: parseFloat(/from (-?[\d.]+)deg/.exec(cab)?.[1]) || 0, g: [n1(x), n1(y)], ...q }; }
   const tam = cab.split(" at ")[0].replace(/ellipse|circle/, "").trim().split(/\s+/).filter((v) => /^[\d.]+(%|px)$/.test(v));
   let rx, ry;
   if (tam.length) { rx = uni(tam[0], w); ry = tam[1] ? uni(tam[1], h) : rx; }
@@ -97,6 +100,7 @@ function simbolo(svg, cs) {
   const ps = [...sim.querySelectorAll(FORMAS)].map((p) => [caminho(p), tinta(herda(p, "fill", "fill"), cs.fill), tinta(herda(p, "stroke", "stroke"), cs.stroke), parseFloat(herda(p, "stroke-width", "strokeWidth") ?? cs.strokeWidth) || 1.8]).filter((x) => x[0] && (x[1] || x[2]));
   return ps.length ? { vb, ps } : null;
 }
+const largura = (t, cs) => { tela2d ||= document.createElement("canvas").getContext("2d"); tela2d.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`; return tela2d.measureText(cs.textTransform === "uppercase" ? t.toUpperCase() : t).width; };
 const cores = new Map(); let tela2d = null;
 function corDe(v) {
   if (/^(rgba?|color)\(/.test(v)) return rgb(v);
@@ -165,16 +169,28 @@ export function retratar(raiz, { rico = false } = {}) {
     const cx = r.left + parseFloat(pai.borderLeftWidth) + x + w / 2 + dx, cy = r.top + parseFloat(pai.borderTopWidth) + y + h / 2 + dy; w *= kx; h *= k;
     if (w > .5 && h > .5) caixa(cs, { left: cx - w / 2, top: cy - h / 2, right: cx + w / 2, bottom: cy + h / 2, width: w, height: h }, o);
     // Texto do próprio ::before/::after (as aspas do cartão de texto).
-    const tx = /^"(.{1,12})"$/.exec(cs.content)?.[1]; if (tx && tx.trim() && w > .5) { const peso = Number(cs.fontWeight) || 400; l.push(["t", n1(cx - w / 2 - R.left + sx), n1(cy - h / 2 - R.top), n1(w), n1(h), tx, n1(parseFloat(cs.fontSize)), peso >= 600 ? 1 : 0, rgb(cs.color), 0, n1(o), 0, 0, peso >= 600 ? peso : 0, 1]); }
+    const tx = /^"(.{1,12})"$/.exec(cs.content)?.[1]; if (tx && tx.trim() && w > .5) { const peso = Number(cs.fontWeight) || 400, meio = cs.textAlign === "center" || (/grid|flex/.test(cs.display) && /center/.test(cs.justifyContent + cs.justifyItems + cs.placeItems)), lt = meio ? Math.min(w, largura(tx, cs)) : w; l.push(["t", n1(cx - lt / 2 - R.left + sx), n1(cy - h / 2 - R.top), n1(lt), n1(h), tx, n1(parseFloat(cs.fontSize)), peso >= 600 ? 1 : 0, rgb(cs.color), 0, n1(o), 0, 0, peso >= 600 ? peso : 0, 1]); }
   };
+  let reto = null; // elemento que está sendo desenhado sem a inclinação dele
   const andar = (el, op) => {
     const cs = getComputedStyle(el);
     if (cs.display === "none") return;
+    // Inclinado (carta do baralho, polaroid): mede reto e o app gira. Medido inclinado, viraria um retângulo maior e torto no lugar errado.
+    const mt = rico && el !== raiz && el !== reto && /^matrix\(/.test(cs.transform) ? cs.transform.slice(7, -1).split(",").map(Number) : null;
+    if (mt && Math.abs(mt[1]) > .004 && typeof el.animate === "function") {
+      const k = Math.hypot(mt[0], mt[1]), eixo = cs.transformOrigin.split(" ").map(parseFloat), t = `matrix(${k}, 0, 0, ${k}, ${mt[4]}, ${mt[5]})`;
+      const an = el.animate([{ transform: t }, { transform: t }], { duration: 1e6 }); an.pause(); an.currentTime = 1; const antes = reto; reto = el;
+      try { const q = el.getBoundingClientRect(); l.push(["q", n1(q.left + k * eixo[0] - R.left + sx), n1(q.top + k * eixo[1] - R.top), n1(Math.atan2(mt[1], mt[0]) * 180 / Math.PI)]); andar(el, op); l.push(["z"]); } finally { reto = antes; an.cancel(); }
+      return;
+    }
     if (!rico || el !== raiz) op *= Number(cs.opacity); if (op < .03) return; // a tela do app por cima deixa a página transparente
     const r = el.getBoundingClientRect(), vis = cs.visibility !== "hidden", tag = el.localName;
     // Texto só para o leitor de tela (caixa de 1 px): não se desenha.
     if (rico && r.width <= 1.5 && r.height <= 1.5 && cs.position === "absolute" && /hidden|clip/.test(cs.overflowX + cs.overflowY)) return;
     const cont = cs.display === "contents";
+    // Recortado numa forma (fatia da pizza).
+    const forma = rico && !cont && /^polygon\(/.test(cs.clipPath) ? cs.clipPath.slice(8, -1).split(",").flatMap((p) => p.trim().split(/\s+/).slice(-2).map((v, i) => n1(/%$/.test(v) ? parseFloat(v) / 100 * (i ? r.height : r.width) : parseFloat(v) || 0))) : null;
+    if (forma) l.push(["k", ...X(r), forma]);
     if (rico && vis && !cont && r.width > .5 && r.height > .5) {
       if (tag === "svg") {
         const s = el.querySelector("use") ? simbolo(el, cs) : { vb: (el.getAttribute("viewBox") || "0 0 24 24").split(/[\s,]+/).map(Number), ps: [...el.querySelectorAll(FORMAS)].filter((p) => !p.closest("defs")).map((p) => { const c = getComputedStyle(p), gf = degradeSvg(el, c.fill), gs = degradeSvg(el, c.stroke), r = [caminho(p), c.fill === "none" ? 0 : gf ? gf[4][0] : rgb(c.fill), c.stroke === "none" ? 0 : gs ? gs[4][0] : rgb(c.stroke), parseFloat(c.strokeWidth) || 1.8]; if (gf || gs) r.push(gf || gs); return r; }) };
@@ -183,6 +199,10 @@ export function retratar(raiz, { rico = false } = {}) {
       }
       caixa(cs, r, op);
       if (tag === "img") { const e = endereco(el.currentSrc || el.src, 260000); if (e) l.push(["i", ...X(r), raio(cs, r), e, cs.objectFit === "contain" ? 0 : 1, n1(op)]); }
+      if ((tag === "textarea" || (tag === "input" && /^(text|search|email|tel|url|number)$/.test(el.type))) && (el.value || el.placeholder)) { // o que está escrito no campo, ou a dica dele
+        const pc = el.value ? cs : getComputedStyle(el, "::placeholder"), e = parseFloat(cs.paddingLeft) + parseFloat(cs.borderLeftWidth), d = parseFloat(cs.paddingRight) + parseFloat(cs.borderRightWidth), alt = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.3, topo = tag === "textarea" ? parseFloat(cs.paddingTop) + parseFloat(cs.borderTopWidth) : (r.height - alt) / 2, tx = (el.value || el.placeholder).split("\n")[0], w = r.width - e - d, lt = largura(tx, cs), peso = Number(cs.fontWeight) || 400;
+        if (w > 8) l.push(["t", n1(r.left + e - R.left + sx), n1(r.top + topo - R.top), n1(Math.min(w, lt)), n1(alt), tx, n1(parseFloat(cs.fontSize)), peso >= 600 ? 1 : 0, rgb(pc.color), 0, n1(op * (Number(pc.opacity) || 1)), 0, 0, peso >= 500 ? peso : 0, lt > w + 1 ? 0 : 1]);
+      }
       if (tag === "video") { l.push(["r", ...X(r), raio(cs, r), 0xff10161a | 0, 0, 0, 0, 0, 1]); const e = endereco(el.poster || "", 260000); if (e) l.push(["i", ...X(r), raio(cs, r), e, 1, n1(op)]); 
         // Vídeo que toca na própria tela do app (Diário): o endereço e se está sem som. App antigo ignora e mostra só a capa.
         if (el._hfToca) { const u = endereco((el.currentSrc || el.src || "").split("#")[0]); if (u && !sx) l.push(["v", ...X(r), raio(cs, r), u, el.muted ? 1 : 0, cs.objectFit === "contain" ? 0 : 1]); } }
@@ -224,9 +244,15 @@ export function retratar(raiz, { rico = false } = {}) {
       const [t, d, b, e] = ["Top", "Right", "Bottom", "Left"].map((k) => parseFloat(cs["border" + k + "Width"]) || 0), rd = raio(cs, r), m = Math.max(t, d, b, e), tira = (x) => n1(Math.max(0, x - m));
       l.push(["c", ...X({ left: r.left + e, top: r.top + t, width: r.width - e - d, height: r.height - t - b }), Array.isArray(rd) ? rd.map(tira) : tira(rd)]);
     } else if (recorta) l.push(["c", ...X(r), raio(cs, r)]);
-    for (const f of el.childNodes) { if (f.nodeType === 3) { if (vis) texto(f, cs, op); } else if (f.nodeType === 1 && !/^(script|style|canvas|audio|template)$/.test(f.localName)) andar(f, op); }
+    // A ordem de cima para baixo é a do z-index (baralho), não a da página.
+    let filhos = el.childNodes;
+    if (rico && el.children.length > 1) { const z = [...filhos].map((f) => { if (f.nodeType !== 1) return 0; const c = getComputedStyle(f); return c.position === "static" ? 0 : parseInt(c.zIndex) || 0; }); if (z.some((x) => x)) filhos = [...filhos].map((f, i) => [f, z[i], i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map((x) => x[0]); }
+    for (const f of filhos) { if (f.nodeType === 3) { if (vis) texto(f, cs, op); } else if (f.nodeType === 1 && !/^(script|style|canvas|audio|template)$/.test(f.localName)) andar(f, op); }
     if (rico && !cont) postico(el, "::after", r, op);
     if (recorta) l.push(["f"]);
+    const esc = rico && !cont ? /brightness\(([\d.]+)\)/.exec(cs.filter)?.[1] : null; if (esc && esc < 1) l.push(["r", ...X(r), raio(cs, r), Math.round((1 - esc) * 255) << 24, 0, 0, 0, 0, n1(op)]);
+    if (forma) l.push(["z"]);
+    if (rico && el._hfMonte) { const c = el.querySelector(el._hfMonte.cima)?.getBoundingClientRect(); if (c) l.push(["a", ...X(c), el._hfMonte.canto, el._hfMonte.id, el._hfMonte.passos]); }
   };
   andar(raiz, 1);
   return { w: n1(R.width), h: n1(R.height), l, clic, dup, tril };

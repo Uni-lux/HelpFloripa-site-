@@ -104,4 +104,23 @@ public class DiarioNoAparelhoTest {
         ins.runOnMainSync(() -> v.setVisibility(View.GONE)); Thread.sleep(500); ins.runOnMainSync(() -> viu[0] = tocando(v)); assertTrue("escondido, para", !viu[0]);
     }
     private boolean tocando(View x) { if (x instanceof VideoDiario) return ((VideoDiario) x).aparece(); if (x instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) x).getChildCount(); i++) if (tocando(((ViewGroup) x).getChildAt(i))) return true; return false; }
+
+    private void cartoes(View x, List<MsgCartao> l) { if (x instanceof MsgCartao) l.add((MsgCartao) x); else if (x instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) x).getChildCount(); i++) cartoes(((ViewGroup) x).getChildAt(i), l); }
+    private int pedidos() { int[] r = {0}; ins.runOnMainSync(() -> { List<MsgCartao> l = new ArrayList<>(); cartoes(v, l); for (MsgCartao k : l) r[0] += k.pedidosDeFoto(); }); return r[0]; }
+    /** Todos os modelos (saida/modelos-app.json, t-modelos-app.mjs): nada pisca parado, e a carta do baralho voa. */
+    @Test public void modelos() throws Exception {
+        montar("modelos-app.json"); JSONArray o = modelo.getJSONArray("ordem"); float d = t.getResources().getDisplayMetrics().density; int n = 0; double ult = -999;
+        for (int i = 0; i < o.length(); i++) {
+            double y0 = o.getJSONArray(i).getDouble(0), h = o.getJSONArray(i).getDouble(1); if (h < 150) continue; final double alvo = Math.max(0, y0 - 110); if (alvo - ult < 380) continue; ult = alvo;
+            ins.runOnMainSync(() -> v.irPara(alvo)); foto("modelo-" + (n < 10 ? "0" : "") + n++);
+        }
+        ins.runOnMainSync(() -> v.irPara(0)); Thread.sleep(1500);
+        String bar = null; JSONObject b = modelo.getJSONObject("b"); for (java.util.Iterator<String> i = b.keys(); i.hasNext(); ) { String k = i.next(); JSONArray l = b.getJSONObject(k).getJSONArray("l"); for (int j = 0; j < l.length(); j++) if ("a".equals(l.getJSONArray(j).optString(0))) bar = k; }
+        for (int i = 0; i < o.length(); i++) if (o.getJSONArray(i).getJSONArray(2).getJSONArray(0).getString(2).equals(bar)) { final double alvo = o.getJSONArray(i).getDouble(0) - 100; ins.runOnMainSync(() -> v.irPara(alvo)); }
+        Thread.sleep(1500); int a = pedidos(); for (int i = 0; i < 6; i++) { ins.runOnMainSync(() -> { List<MsgCartao> l = new ArrayList<>(); cartoes(v, l); for (MsgCartao k : l) k.invalidate(); }); Thread.sleep(250); } int q = pedidos(); android.util.Log.i("HFFlash", "pedidos " + a + " " + q);
+        assertTrue("parado não pede foto de novo: " + a + " " + q, a == q);
+        JSONObject novo = new JSONObject(b.getJSONObject(bar).toString()); JSONArray l = novo.getJSONArray("l"); for (int j = 0; j < l.length(); j++) if ("a".equals(l.getJSONArray(j).optString(0))) l.getJSONArray(j).put(7, l.getJSONArray(j).getInt(7) + 1);
+        JSONObject m = new JSONObject().put("b", new JSONObject().put(bar, novo)); Bitmap x = Bitmap.createBitmap(v.getWidth(), v.getHeight(), Bitmap.Config.ARGB_8888); ins.runOnMainSync(() -> { v.receber(m); v.measure(View.MeasureSpec.makeMeasureSpec(v.getWidth(), View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(v.getHeight(), View.MeasureSpec.EXACTLY)); v.layout(v.getLeft(), v.getTop(), v.getRight(), v.getBottom()); SystemClock.sleep(150); v.draw(new android.graphics.Canvas(x)); });
+        try (FileOutputStream f = new FileOutputStream(new File(new File(c.getExternalFilesDir(null), "telas"), "modelo-voa.png"))) { x.compress(Bitmap.CompressFormat.PNG, 100, f); }
+    }
 }

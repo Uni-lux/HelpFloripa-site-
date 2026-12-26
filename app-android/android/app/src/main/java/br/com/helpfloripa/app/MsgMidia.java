@@ -32,7 +32,7 @@ final class MsgMidia {
     private MsgMidia() {}
     interface Pronto { void ok(Bitmap b); }
     interface Arquivo { void ok(File f); }
-    private static final LruCache<String, Bitmap> MEM = new LruCache<String, Bitmap>((int) Math.min(48L << 20, Runtime.getRuntime().maxMemory() / 6)) {
+    private static final LruCache<String, Bitmap> MEM = new LruCache<String, Bitmap>((int) Math.max(48L << 20, Math.min(128L << 20, Runtime.getRuntime().maxMemory() / 3))) {
         @Override protected int sizeOf(String k, Bitmap b) { return b.getByteCount(); }
     };
     private static final ExecutorService FILA = Executors.newFixedThreadPool(4);
@@ -116,8 +116,9 @@ final class MsgMidia {
         if (o.outWidth <= 0 || o.outHeight <= 0 || (long) o.outWidth * o.outHeight > 210_000_000L || Math.max(o.outWidth, o.outHeight) > 20000) return null; // imagem-bomba
         int s = 1; while (Math.max(o.outWidth, o.outHeight) / (s * 2) >= lado) s *= 2;
         BitmapFactory.Options d = new BitmapFactory.Options(); d.inSampleSize = s;
+        int maior = Math.max(o.outWidth, o.outHeight) / s; if (maior > lado * 1.1f) { d.inScaled = true; d.inDensity = maior; d.inTargetDensity = lado; } // no tamanho pedido: antes sobrava até 4x de memória
         Bitmap b = BitmapFactory.decodeFile(f.getPath(), d);
-        if (b == null) return null;
+        if (b == null) return null; b.setDensity(Bitmap.DENSITY_NONE);
         try { // foto em pé gravada deitada
             int g = new ExifInterface(f.getPath()).getRotationDegrees();
             if (g != 0) { Matrix m = new Matrix(); m.postRotate(g); b = Bitmap.createBitmap(b, 0, 0, b.getWidth(), b.getHeight(), m, true); }

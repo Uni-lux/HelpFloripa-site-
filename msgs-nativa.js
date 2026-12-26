@@ -3,7 +3,7 @@
 // tocando, deslizando ou voltando. Aqui se decide quando ela aparece: aba Mensagens, com o quadro na lista (sem conversa, painel ou
 // janela aberta) ou numa conversa (conversa-nativa.js). Configurações, Notas, Suporte e as gavetas abrem na página, e a tela volta depois.
 // Sem o app novo, sem a conta pronta no app ou com a chave desligada: nada muda (a lista da página).
-import { camadaAberta } from "./deslizar-flash.js?v=20";
+import { camadaAberta } from "./deslizar-flash.js?v=21";
 
 // 25/12/2026: ligado para todo mundo, com o sim do dono. "teste" = só quem é da equipe e liga a chave em Configurações do Mensagens → Escrita e atalhos; true = todo mundo no app;
 // false = a lista da página, como antes. Vale sem app novo.

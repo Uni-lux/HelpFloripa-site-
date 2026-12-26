@@ -31,6 +31,7 @@ final class TelaRetrato extends FrameLayout {
     interface Acoes {
         /** o que a pessoa fez: "toque" ou "segurar" no botão n do bloco b, com a página rolada em y (px do site) */
         void botao(String acao, String b, int n, String nome, double y);
+        /** com o ponto do dedo dentro do botão (0 a 1) */ default void botaoEm(String acao, String b, int n, String nome, double y, float[] onde) { botao(acao, b, n, nome, y); }
         void puxar();
         /** a página anda junto por baixo */ default void rolou(double y) {}
         default void duplo(String b, int n) {}
@@ -53,7 +54,7 @@ final class TelaRetrato extends FrameLayout {
         addView(puxa, new LayoutParams(-1, -1)); topo = new MsgCartao(c); addView(topo, new LayoutParams(-1, -2));
         lista.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override public void onScrolled(RecyclerView r, int dx, int dy) { moverTopo(dy); if (dy != 0) avisarRolagem(false); escolherVideo(false); }
-            @Override public void onScrollStateChanged(RecyclerView r, int e) { if (e != RecyclerView.SCROLL_STATE_IDLE) return; avisarRolagem(true); escolherVideo(true); if (some && desl > 0 && desl < topo.getHeight()) subirTopo(desl > topo.getHeight() / 2f && rolagem() > topoH ? topo.getHeight() : 0); }
+            @Override public void onScrollStateChanged(RecyclerView r, int e) { if (e != RecyclerView.SCROLL_STATE_IDLE) return; adiantar(); avisarRolagem(true); escolherVideo(true); if (some && desl > 0 && desl < topo.getHeight()) subirTopo(desl > topo.getHeight() / 2f && rolagem() > topoH ? topo.getHeight() : 0); }
         });
     }
     // ---------- o de cima some ao descer e volta ao subir (Diário) ----------
@@ -66,6 +67,12 @@ final class TelaRetrato extends FrameLayout {
     private void avisarRolagem(boolean fim) {
         if (!segue || getVisibility() != VISIBLE) return; long t = android.os.SystemClock.uptimeMillis(); if (!fim && t - rolouEm < 160) return; double y = rolagem(); if (Math.abs(y - rolouY) < 1) return; rolouEm = t; rolouY = y; acoes.rolou(y);
     }
+    /** As fotos das próximas publicações já descem para o celular, antes de a pessoa chegar nelas. */
+    private void adiantar() {
+        int u = lm.findLastVisibleItemPosition(); if (u < 0) return;
+        for (int i = u + 1; i < Math.min(linhas.size(), u + 7); i++) for (String k : linhas.get(i).ids) { JSONObject b = blocos.get(k); JSONArray l = b == null ? null : b.optJSONArray("l"); for (int j = 0; l != null && j < l.length(); j++) { JSONArray x = l.optJSONArray(j); String e = x != null && "i".equals(x.optString(0)) ? x.optString(6) : ""; if (e.startsWith("https://") && adiantadas.put(e, 1) == null) MsgMidia.arquivo(getContext(), e, f -> {}); } }
+    }
+    private final android.util.LruCache<String, Integer> adiantadas = new android.util.LruCache<>(300);
     // ---------- vídeo: um por vez, o que está mais à vista ----------
     private boolean aVista() { return !parada && isShown() && hasWindowFocus() && getAlpha() > .5f; }
     private void escolherVideo(boolean trocar) {
@@ -108,7 +115,7 @@ final class TelaRetrato extends FrameLayout {
         if (o != null) arrumar(o);
         else if (!novos.isEmpty()) for (int i = 0; i < linhas.size(); i++) for (String k : linhas.get(i).ids) if (novos.contains(k)) { ada.notifyItemChanged(i); break; }
         JSONArray fl = m.optJSONArray("flut"); if (fl != null) flutuar(fl);
-        if (o != null || !novos.isEmpty()) lista.post(() -> escolherVideo(true));
+        if (o != null || !novos.isEmpty()) lista.post(() -> { escolherVideo(true); adiantar(); });
         if (m.has("ir")) irPara(m.optDouble("ir"));
         if (m.has("rolar")) rolarPara(m.optDouble("rolar"));
         if (m.has("topoJa")) aoTopo();
@@ -125,7 +132,7 @@ final class TelaRetrato extends FrameLayout {
     }
     private MsgCartao.Toque toque(String b, MsgCartao v) {
         return new MsgCartao.Toque() {
-            @Override public void botao(int n) { acoes.botao("toque", b, n, v.nome(n), rolagem()); }
+            @Override public void botao(int n) { acoes.botaoEm("toque", b, n, v.nome(n), rolagem(), v.onde(n)); }
             @Override public void segurar(int n) { acoes.botao("segurar", b, n, v.nome(n), rolagem()); }
             @Override public void duplo(int n) { acoes.duplo(b, n); }
             @Override public void trilho(int n, float x) { acoes.trilho(b, n, x); }
@@ -146,7 +153,7 @@ final class TelaRetrato extends FrameLayout {
         void por(Linha x) {
             l = x;
             while (partes.size() < x.ids.size()) { MsgCartao k = new MsgCartao(getContext()); partes.add(k); addView(k); }
-            for (int i = 0; i < partes.size(); i++) { MsgCartao k = partes.get(i); JSONObject b = i < x.ids.size() ? blocos.get(x.ids.get(i)) : null; k.setVisibility(b == null ? GONE : VISIBLE); if (b != null && k.getTag() != b) { k.setTag(b); k.por(b, toque(x.ids.get(i), k)); } }
+            for (int i = 0; i < partes.size(); i++) { MsgCartao k = partes.get(i); JSONObject b = i < x.ids.size() ? blocos.get(x.ids.get(i)) : null; k.setVisibility(b == null ? GONE : VISIBLE); if (b != null && k.getTag() != b) { k.setTag(b); k.por(b, toque(x.ids.get(i), k)); } if (b != null) k.adiantar(); }
             porVideo(); requestLayout();
         }
         private void porVideo() {

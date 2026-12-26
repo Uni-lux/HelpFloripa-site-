@@ -1,6 +1,6 @@
 // Código da página (saiu de dentro do HTML para ficar guardado no aparelho pelo service worker: a página abre mais rápido).
-import { ligarTelaNativa } from "./tela-nativa.js?v=8";
-import { ligarPuxar } from "./puxar-atualizar.js?v=19";
+import { ligarTelaNativa } from "./tela-nativa.js?v=9";
+import { ligarPuxar } from "./puxar-atualizar.js?v=20";
 import {
   $, ms, paraData, LIMITE_DOC, el, icone, iniciais, urlSegura, pintarAvatar, pintarCapa, nomeCidade, numero, tempoRelativo, dataCompleta,
   toast, erroAmigavel, notificar, abrirFolha, fecharFolha, pilha, abrirOpcoes, abrirLista, confirmarHF,
@@ -10,24 +10,25 @@ import {
   barraInteracao, montarComentarios, abrirCompositor, montarBarraRede, pintarBarraRede, ouvirAvisos, editarImagem, conferirEmail,
   fotosDoPost, carrosselFotos, idsSalvos, listaColecoes, gravarColecoes, novaColecao, escolherColecao, alternarSalvo, coracaoNaFoto, abrirQuemCurtiu, silenciado, alternarSilenciar, marcarVista, definirOrigem, lerResumosEstrelas, contarComentarios, blocoEnquete, blocoCaixa, atualizarMinhasPublicacoes, apagarFlashesDaPublicacao
 , protegerSe, proteger, ehProtegido
-} from "./rede.js?v=259";
-import { ligarEditarPerfil, abrirEditar, abrirOpcoesFoto, abrirOpcoesCapa, voltarDepoisDeEditar } from "./editar-perfil.js?v=21";
+} from "./rede.js?v=260";
+import { ligarEditarPerfil, abrirEditar, abrirOpcoesFoto, abrirOpcoesCapa, voltarDepoisDeEditar } from "./editar-perfil.js?v=22";
 import { buscarPessoas } from "./pessoas.js?v=11";
-import { abrirDenuncia } from "./denuncias.js?v=27";
+import { abrirDenuncia } from "./denuncias.js?v=28";
 import { camposEndereco, textoCidade } from "./endereco.js?v=1";
 import { salvarPerfil } from "./funcoes.js?v=9";
 import { avaliarNegocio, avaliarCliente, lerResumo, estrelas, pintarEstrelas } from "./avaliacoes.js?v=34";
 import { lerLinks, pintarLinks, pintarProfissao, esquecerLinks } from "./links-perfil.js?v=4";
-import { abrirDetalhe as abrirPerfilNegocio, prepararConversa } from "./vitrine.js?v=158";
+import { abrirDetalhe as abrirPerfilNegocio, prepararConversa } from "./vitrine.js?v=159";
 import { anelNegocio, esquecerFlashesNegocio } from "./flash-negocio.js?v=31";
 import { semPausados } from "./planos-base.js?v=17";
-import { novaPublicacao, definirAoPublicarDiario, anelNoPerfil, novoFlash, novoFlashComVideo, voltarAoFlash, novoDestaque, abrirArquivo, editarDestaquePorId } from "./stories.js?v=230";
+import { novaPublicacao, definirAoPublicarDiario, anelNoPerfil, novoFlash, novoFlashComVideo, voltarAoFlash, novoDestaque, abrirArquivo, editarDestaquePorId } from "./stories.js?v=231";
 window.__hfFlashComVideo = (arq) => novoFlashComVideo(arq);
-import { abrirVerificacao, explicarSelo } from "./verificacao.js?v=216";
+import { abrirVerificacao, explicarSelo } from "./verificacao.js?v=217";
 import { completarGuardados, apagarComGuardado, motivoTexto } from "./guardar.js?v=1";
 import { partesDoTexto, rodapeHashtags } from "./texto-pub.js?v=3";
-import { abrirComentarios, nomeCurto, adiantarNumeros } from "./rede.js?v=259";
-import { corpoDaPublicacao } from "./corpo-post.js?v=3";
+import { casca } from "./quadro-rede.js?v=5";
+import { abrirComentarios, nomeCurto, adiantarNumeros } from "./rede.js?v=260";
+import { corpoDaPublicacao } from "./corpo-post.js?v=4";
 import { lerModoDuo } from "./duo-modo.js?v=13";
 import { salaoNoPerfil } from "./salao-base.js?v=4";
 import { textoOffline, ehErroOffline } from "./sem-internet.js?v=9";
@@ -55,6 +56,18 @@ const cachePref = new Map();
 function prefPublicas(uid) {
   if (!cachePref.has(uid)) cachePref.set(uid, fb.getDoc(fb.doc(fb.db, "pref_publicas", uid)).then((d) => (d.exists() ? d.data() : {})).catch(() => ({})));
   return cachePref.get(uid);
+}
+// O que vem depois do nome (profissão, pronomes, redes) fica no aparelho: aparece junto com o resto e o servidor só corrige (26/12/2026, print do dono:
+// a profissão e o LinkedIn chegavam atrasados). Sai ao sair da conta (confirmar.js).
+const CAMPOS_PREF = ["pronomes", "profissao", "perfil", "negociosNoPerfil", "redes"];
+const lerExtras = () => { try { const x = JSON.parse(localStorage.getItem("hf-pf-extra-" + eu.uid) || "{}"); return x && typeof x === "object" ? x : {}; } catch { return {}; } };
+function guardarExtra(uid, o) { try { const t = lerExtras(), x = { ...t[uid], ...o, em: Date.now() }; delete t[uid]; const l = Object.entries(t).slice(-29); l.push([uid, x]); localStorage.setItem("hf-pf-extra-" + eu.uid, JSON.stringify(Object.fromEntries(l))); } catch {} }
+const soPref = (p) => Object.fromEntries(CAMPOS_PREF.filter((k) => p?.[k] !== undefined).map((k) => [k, p[k]]));
+function pintarCopia(h, uid) {
+  if (h._copiaDe === uid) return; h._copiaDe = uid; const x = lerExtras()[uid]; if (!x) return;
+  h._linkedin = x.links?.linkedin || null; h._linksTx = JSON.stringify(x.links || {});
+  if (x.pref) aplicarPref(h, x.pref);
+  if (x.links && h.el("links")) pintarLinks(h.el("links"), x.links, { proprio: h === meuCab });
 }
 const mostraNoPerfil = (pref, k) => k === "negocios" ? pref?.negociosNoPerfil !== false : pref?.perfil?.[k] !== false;
 async function salvarPref(campos) {
@@ -139,11 +152,12 @@ function preencherCabecalho(h, p, { posts = 0, seguidores = 0, seguindo = 0 } = 
 function pintarLinksPerfil(h, uid, { proprio = false } = {}) {
   const alvo = h?.el("links");
   if (!alvo) return;
-  h._linkedin = null;
+  pintarCopia(h, uid);
   // pref_publicas.redes diz quais redes a pessoa tem: lê só essas (sem o campo, tenta todas).
   prefPublicas(uid).then((pref) => lerLinks(fb, uid, { proprio, dados: proprio ? dados : null, redes: pref?.redes }))
     .then((l) => {
-      if (h.el("links") !== alvo) return;
+      if (h.el("links") !== alvo) return; const tx = JSON.stringify(l); h._linksOk = true;
+      if (tx === h._linksTx && h.el("prof")?.childNodes.length) return; h._linksTx = tx; guardarExtra(uid, { links: l });
       pintarLinks(alvo, l, { proprio });
       h._linkedin = l.linkedin || null;
       pintarProfissao(h.el("prof"), h._prof || "", h._linkedin, { proprio });
@@ -198,7 +212,7 @@ function renderizarMeuPerfil() {
   // Sem bio ou sem links o perfil fica limpo, como nas outras redes (adiciona-se em Editar perfil).
   // Estatísticas, selo e o resto ficam no ⋯ e no ícone ao lado dos números (antes eram cartões grandes aqui).
   meuCab.el("extra").replaceChildren();
-  prefPublicas(eu.uid).then((pref) => aplicarPref(meuCab, pref));
+  prefPublicas(eu.uid).then((pref) => { guardarExtra(eu.uid, { pref: soPref(pref) }); aplicarPref(meuCab, pref); });
   desenharDuoCapa(meuCab, eu.uid, dados, meusVinculos);
   renderizarNegocios(meuCab.el("negocios"), meusNegocios, { proprio: true, dono: dados });
   pintarAvatar($("comporAvatar"), dados.fotoPerfil, dados.nome);
@@ -250,7 +264,7 @@ async function personalizarPerfil() {
 }
 
 function abrirInsightsPerfil() {
-  import("./insights.js?v=222").then((m) => m.abrirInsights()).catch((e) => toast("Não foi possível abrir as estatísticas: " + erroAmigavel(e)));
+  import("./insights.js?v=223").then((m) => m.abrirInsights()).catch((e) => toast("Não foi possível abrir as estatísticas: " + erroAmigavel(e)));
 }
 
 // ======================================================
@@ -729,7 +743,7 @@ function opcoesPublicacao(post, art, i) {
           editarPublicacao(post, () => { const novo = itemFeed(post, i); art.replaceWith(novo); feedPerfil.obs?.observe(novo); renderizarGrade($("gradePosts"), meusPosts, { proprio: true, autor: dados, uid: eu.uid, barra: $("abasMeuPerfil") }); });
         } },
         { rotulo: "Quem curtiu", icone: "curtir", fn: () => abrirQuemCurtiu(post) },
-        { rotulo: "Estatísticas", icone: "graf", fn: () => import("./estatisticas-post.js?v=225").then((m) => m.abrirEstatisticas(post)) },
+        { rotulo: "Estatísticas", icone: "graf", fn: () => import("./estatisticas-post.js?v=226").then((m) => m.abrirEstatisticas(post)) },
         { rotulo: "Comentários", icone: "chat", fn: () => abrirComentarios(post) },
         { rotulo: "Copiar link", icone: "link", fn: async () => { try { await navigator.clipboard.writeText(linkPub(post.id)); toast("Link da publicação copiado"); } catch { toast("Não foi possível copiar."); } } },
         { rotulo: "Apagar", icone: "lixo", perigo: true, fn: async () => { if (await apagarPublicacao(post)) { art.remove(); lista.splice(lista.indexOf(post), 1); if (!lista.length) fecharFolha("folhaFeed"); } } }
@@ -1075,8 +1089,38 @@ async function avaliarPorLink(pid) {
 // Perfil de outra pessoa
 // ======================================================
 let ppCab = null, ppMeSegue = false;
+// De dentro do perfil de alguém (comentários de uma publicação) para outra pessoa: fechar volta para o primeiro, com os comentários abertos.
+const antesDele = [];
+let ppUid = "";
+async function outroPerfil(uid) {
+  const fp = $("folhaPerfil"), com = $("folhaComentarios");
+  if (!uid || uid === eu.uid || !fp?.classList.contains("aberta") || uid === ppUid) return abrirPerfilPublico(uid);
+  if (antesDele.length < 6) antesDele.push({ uid: ppUid, post: com?.classList.contains("aberta") ? com._post : null });
+  for (const id of pilha.slice().reverse()) if (id !== "folhaPerfil") fecharFolha(id);
+  await abrirPerfilPublico(uid); fp.querySelector(".folha-corpo")?.scrollTo?.(0, 0);
+}
+// Fechou: volta para quem estava antes. _voltou avisa quem mais ouve o fechamento que a tela continua aberta.
+$("folhaPerfil")?.addEventListener("fechada", () => {
+  const fp = $("folhaPerfil"), x = antesDele.pop(); fp._voltou = !!x;
+  if (x) setTimeout(() => { abrirPerfilPublico(x.uid); if (x.post) abrirComentarios(x.post); }, 0); else ppUid = "";
+});
+// Por cima de outra aba da rede (rede-app.js abrirPerfil).
+window.__hfPerfilCima = {
+  pronta: false,
+  async abrir(uid, aoFechar) {
+    const fp = $("folhaPerfil"), raiz = document.documentElement.classList; antesDele.length = 0;
+    for (const id of pilha.slice().reverse()) fecharFolha(id);
+    raiz.add("hf-outro-perfil");
+    const ouvir = () => { if (fp._voltou) return; fp.removeEventListener("fechada", ouvir); raiz.remove("hf-outro-perfil"); aoFechar(); };
+    fp.addEventListener("fechada", ouvir);
+    await Promise.race([abrirPerfilPublico(uid), new Promise((ok) => { fp._aberta = ok; }), new Promise((ok) => setTimeout(ok, 1500))]);
+    // Indo daqui para outra página (vitrine, diário dela...), o "voltar" acha este perfil de novo.
+    setTimeout(() => { if (ppUid === uid && fp.classList.contains("aberta") && history.state?.hfCamadas) history.replaceState(history.state, "", `usuarios.html?perfil=${encodeURIComponent(uid)}`); }, 80);
+  },
+  fechar() { antesDele.length = 0; for (const id of pilha.slice().reverse()) fecharFolha(id); },
+};
 async function abrirPerfilPublico(uid) {
-  definirOrigem("perfil");
+  definirOrigem("perfil"); ppUid = uid;
   if (!uid) return;
   if (uid === eu.uid) { $("folhaPerfil")._ficaAqui = true; pilha.slice().forEach(fecharFolha); mostrarMeuPerfil(); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
   esquecerLinks(uid); // seguir/deixar de seguir muda o que dá para ver
@@ -1085,7 +1129,7 @@ async function abrirPerfilPublico(uid) {
   $("ppGrade").replaceChildren(); if ($("ppGrade").previousElementSibling?.classList.contains("abas-perfil")) $("ppGrade").previousElementSibling.remove();
   abaDaGrade.delete($("ppGrade"));
   perfis.delete(uid);
-  const pedidoPerfil = obterPerfil(uid);
+  const pedidoPerfil = obterPerfil(uid); prefPublicas(uid).then((pref) => lerLinks(fb, uid, { redes: pref?.redes })).catch(() => {}); // já vão vindo junto com o nome
   // As publicações e os números já vão sendo buscados junto com o nome e a foto (antes esperavam por eles).
   const cedo = bloqueadoPor.has(uid) || meusBloqueios.has(uid) ? null : { posts: postsDePerfil(uid), vins: buscarVinculos(uid).catch(() => []), segs: contarRelacoes("alvoId", uid).catch(() => 0), sigs: contarRelacoes("seguidorId", uid).catch(() => 0), inv: fb.getDoc(fb.doc(fb.db, "relacoes", `${uid}_${eu.uid}`)).then((d) => d.exists()).catch(() => false) };
   // Nome e foto demorando: a tela abre assim mesmo, com o desenho do perfil (antes nada acontecia ao tocar).
@@ -1096,7 +1140,11 @@ async function abrirPerfilPublico(uid) {
   $("ppCabecalho").classList.remove("carregando");
   if (!p.uid) p.uid = uid; // a proteção de conteúdo do cabeçalho precisa de quem é
   preencherCabecalho(ppCab, p);
-  prefPublicas(uid).then((pref) => { if (ppCab) aplicarPref(ppCab, pref); });
+  prefPublicas(uid).then(async (pref) => {
+    // Quem tem LinkedIn: a profissão espera um instante para sair já com o ícone dele (sem cópia no aparelho).
+    if (pref?.redes?.includes?.("linkedin") && !cab._linkedin) for (let i = 0; i < 10 && !cab._linksOk; i++) await new Promise((ok) => setTimeout(ok, 60));
+    guardarExtra(uid, { pref: soPref(pref) }); if (!trocou()) aplicarPref(cab, pref);
+  });
   pintarLinksPerfil(ppCab, uid);
   anelNoPerfil(ppCab.el("avatar"), uid);
   voltarAoFlash();
@@ -1643,12 +1691,14 @@ async function abrirPerfilDoLink(uid) {
   const fp = $("folhaPerfil");
   if (doSite) fp.dataset.semVoltar = "1";
   else history.replaceState(history.state, "", "usuarios.html"); // antes do passo da folha: fechar cai no seu perfil
-  fp.addEventListener("fechada", () => {
+  fp.addEventListener("fechada", function fim() {
+    if (fp._voltou) return; fp.removeEventListener("fechada", fim);
+    try { casca()?.perfilFechou?.(); } catch {}
     delete fp.dataset.semVoltar;
     if (doSite && !fp._ficaAqui) { history.back(); return; }
     history.replaceState(history.state, "", "usuarios.html");
     mostrarMeuPerfil();
-  }, { once: true });
+  });
   try { await Promise.race([abrirPerfilPublico(uid), new Promise((ok) => { fp._aberta = ok; })]); }
   catch (e) { console.warn("Perfil do link:", e); if (!fp.classList.contains("aberta")) { mostrarMeuPerfil(); toast("Não foi possível abrir este perfil agora."); } }
 }
@@ -1665,7 +1715,7 @@ function blocosDaTela() {
 async function iniciar() {
   try { await iniciarRede({ sincronizar: true }); }
   catch (e) { mostrarErro(textoOffline(e, e.message || "Não foi possível carregar seu perfil agora.")); if (ehErroOffline(e)) addEventListener("online", () => location.reload(), { once: true }); return; }
-  ganchos.abrirPerfil = (uid) => abrirPerfilPublico(uid);
+  ganchos.abrirPerfil = outroPerfil; window.__hfPerfilCima.pronta = true;
   ganchos.aposSeguir = () => atualizarContagens();
   ganchos.aoPublicar = () => carregarMeusPosts();
   montarBarraRede("perfil");
@@ -1691,7 +1741,7 @@ async function iniciar() {
     const posts = Promise.race([meusPostsP || Promise.resolve(), new Promise((ok) => setTimeout(ok, 6000))]).catch(() => {});
     let prontoP = false;
     const tela = ligarTelaNativa({
-      nome: "perfil", topo: () => document.querySelector("header.topo"), blocos: blocosDaTela, pronta: () => prontoP && !$("conteudo").hidden, atualizar,
+      nome: "perfil", topo: () => document.querySelector("header.topo"), blocos: blocosDaTela, pronta: () => prontoP && !$("conteudo").hidden && !document.documentElement.classList.contains("hf-outro-perfil"), atualizar,
       menuDaPagina: (titulo, ops, nota) => abrirOpcoes(titulo, ops, nota),
     });
     if (tela) posts.then(() => { prontoP = true; window.__hfTelaPronta = true; tela.mudou(0); });

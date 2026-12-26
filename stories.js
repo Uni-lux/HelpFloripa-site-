@@ -16,7 +16,7 @@ import {
   fotosDoPost, urlSegura, lerResumosEstrelas, escolherLocal as escolherLugar, CORES_FIG, temaFig, comMencoes, uidsMencionados,
   responderNoChat, cartaoRespostaCaixa, comPerfilDeQuemRespondeu, fecharFolha, ajudaPublico, votosDaEnquete
 , proteger, ehProtegido, ligarStorage, publicacaoGuardada, abrirCompositor, abrirCompositorCom
-} from "./rede.js?v=259";
+} from "./rede.js?v=260";
 import { FILTROS, semFiltro, aplicarFiltro, imagemFiltrada, FiltroGL } from "./filtros-foto.js?v=3";
 import { lerPlano, nivelPlano } from "./planos-base.js?v=17";
 import { combinaPublico, leitorDe, temPublico, resumoPublico, publicoParaGravar } from "./publico-alvo.js?v=1";
@@ -28,8 +28,8 @@ import { flashesDoNegocio, avisarFlashNegocio } from "./flash-negocio.js?v=31";
 import { minhaPosicao } from "./perto.js?v=3";
 import { lerFlashTexto, pegarGuardado } from "./flash-direto.js?v=1";
 import { criarPronto, criarNativo } from "./criar-nativo.js?v=1";
-import { flashPronto, ligarFlashNativo } from "./flash-nativo.js?v=1";
-import { comoChegar } from "./como-chegar.js?v=9";
+import { flashPronto, ligarFlashNativo } from "./flash-nativo.js?v=2";
+import { comoChegar } from "./como-chegar.js?v=10";
 import { ehVideo, naMemoria, duracaoVideo, subirVideo, erroVideo, partesDoVideo, comTrecho, ligarTrecho, trechoDe, MAX_PARTES, PARTE_S, comCapa, quadroDoVideo, capaValida } from "./video-arquivo.js?v=7";
 import { enviarEmSegundoPlano } from "./envio-fundo.js?v=3";
 import { arquivoPerigoso, AVISO_ARQUIVO } from "./anti-trava.js?v=1";
@@ -4403,7 +4403,7 @@ function abrirVisor(uidInicial, { so = false, aoFechar = null, comecarEm = null,
     if (!uid) return;
     const s = atual();
     if (!/usuarios\.html$/.test(location.pathname)) {
-      const navegar = () => { pausar(true); if (!lista) lembrarFlash(s); ganchos.abrirPerfil(uid); };
+      const navegar = () => { pausar(true); if (!lista) lembrarFlash(s); ganchos.abrirPerfil(uid, { aoFechar: () => { try { sessionStorage.removeItem(CHAVE_VOLTA); } catch {} pausar(false); } }); };
       // Veio de uma lista por cima do flash (Mencionados, Visualizações...): fecha a lista e espera o passo dela sair
       // do histórico antes de trocar de página, para o "voltar" cair direto no flash.
       if (document.getElementById("folhaLista")?.classList.contains("aberta")) fecharFolha("folhaLista");

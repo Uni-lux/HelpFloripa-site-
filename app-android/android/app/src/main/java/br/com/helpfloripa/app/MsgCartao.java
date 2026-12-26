@@ -55,6 +55,9 @@ final class MsgCartao extends View {
     private final TextPaint tp = new TextPaint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
     private final Map<String, IconeMsg> icones = new HashMap<>();
     private final Map<String, Path> tracos = new HashMap<>();
+    // As fotos deste cartão ficam com ele enquanto está na tela. Só na memória comum, uma expulsava a outra e o cartão se redesenhava sem parar (vídeo do
+    // dono, 26/12/2026: a publicação em baralho, com 4 fotos, piscava).
+    private final Map<String, Bitmap> fotos = new HashMap<>(); private int pedidos;
     private final Ajuda ajuda;
 
     MsgCartao(Context c) {
@@ -62,9 +65,10 @@ final class MsgCartao extends View {
         ajuda = new Ajuda(); ViewCompat.setAccessibilityDelegate(this, ajuda);
     }
     void por(JSONObject c, Toque t) {
-        toque = t; w = (float) c.optDouble("w", 1); h = (float) c.optDouble("h", 1); l = c.optJSONArray("l"); if (l == null) l = new JSONArray();
+        JSONArray velho = l; JSONArray monte = null; toque = t; w = (float) c.optDouble("w", 1); h = (float) c.optDouble("h", 1); l = c.optJSONArray("l"); if (l == null) l = new JSONArray();
         List<Faixa> antes = new ArrayList<>(faixas); faixas.clear(); Faixa dentro = null;
-        botoes.clear(); duplos.clear(); video = null; StringBuilder fala = new StringBuilder();
+        for (int i = 0; i < l.length(); i++) if (l.optJSONArray(i) != null && "a".equals(l.optJSONArray(i).optString(0))) monte = l.optJSONArray(i);
+        passarCarta(velho, monte); botoes.clear(); duplos.clear(); video = null; StringBuilder fala = new StringBuilder();
         for (int i = 0; i < l.length(); i++) {
             JSONArray x = l.optJSONArray(i); if (x == null) continue;
             if ("b".equals(x.optString(0))) { Bt b = new Bt(); b.r = caixa(x); JSONArray q = x.optJSONArray(5); b.raio = q != null ? (float) q.optDouble(0) : f(x, 5); b.n = x.optInt(6); b.nome = x.optString(7); b.segura = x.optInt(8) == 1; b.marcado = x.optInt(9) == 1; b.f = dentro; botoes.add(b); }
@@ -78,6 +82,7 @@ final class MsgCartao extends View {
             else if ("t".equals(x.optString(0))) fala.append(x.optString(5)).append(' ');
         }
         setContentDescription(fala.toString().trim());
+        java.util.Set<String> usa = new java.util.HashSet<>(); for (int i = 0; i < l.length(); i++) { JSONArray x = l.optJSONArray(i); if (x != null && "i".equals(x.optString(0))) usa.add(chave(x)); } fotos.keySet().retainAll(usa);
         ajuda.invalidateRoot(); requestLayout(); invalidate();
     }
     /** ["v", x, y, w, h, cantos, endereço, sem som?, cobre?] ou null. */
@@ -119,7 +124,7 @@ final class MsgCartao extends View {
         c.save(); c.scale(dp, dp); int pilha = 0, faixa = 0;
         for (int i = 0; i < l.length(); i++) {
             JSONArray x = l.optJSONArray(i); if (x == null) continue;
-            if (soFoto && !"icfhj".contains(x.optString(0))) continue; // no zoom vai só a foto, sem o "1/3" nem os botões por cima
+            if (soFoto && !"icfhjqkz".contains(x.optString(0))) continue; // no zoom vai só a foto, sem o "1/3" nem os botões por cima
             try {
                 switch (x.optString(0)) {
                     case "r": fundo(c, x); break;
@@ -131,14 +136,33 @@ final class MsgCartao extends View {
                     case "c": c.save(); pilha++; c.clipPath(redondo(caixa(x), x.opt(5))); break;
                     case "h": { Faixa q = faixas.get(faixa++); c.save(); pilha++; c.clipRect(q.r); c.translate(-q.desl, 0); break; }
                     case "j": if (pilha > 0) { c.restore(); pilha--; } break;
+                    // inclinado (["q", eixo x, eixo y, graus] … ["z"]) e recortado numa forma (["k", x, y, w, h, [pontos]] … ["z"])
+                    case "q": c.save(); pilha++; c.rotate(f(x, 3), f(x, 1), f(x, 2)); break;
+                    case "k": { c.save(); pilha++; JSONArray q = x.optJSONArray(5); if (q != null && q.length() > 5) { Path t = new Path(); for (int k = 0; k + 1 < q.length(); k += 2) { float a = f(x, 1) + f(q, k), b = f(x, 2) + f(q, k + 1); if (k == 0) t.moveTo(a, b); else t.lineTo(a, b); } t.close(); c.clipPath(t); } break; }
+                    case "z": if (pilha > 0) { c.restore(); pilha--; } break;
                     case "f": if (pilha > 0) { c.restore(); pilha--; } break;
                     case "b": if (x.optInt(6) == apertado) { p.reset(); p.setAntiAlias(true); p.setColor(0x22808080); c.drawPath(redondo(caixa(x), x.opt(5)), p); } break;
                 }
             } catch (RuntimeException ignored) {} // um pedaço estranho não derruba o cartão
         }
         while (pilha-- > 0) c.restore();
-        pulo(c);
+        if (!soFoto) { voar(c); pulo(c); }
         c.restore();
+    }
+    // ---------- baralho: a carta de cima voa e a próxima já está embaixo ----------
+    // ["a", x, y, w, h, cantos, qual baralho, quantas já passaram]. O desenho novo chega pronto; aqui só a carta antiga sai, pelo relógio.
+    private Bitmap carta; private RectF cartaR; private float cartaRaio; private long cartaEm;
+    private void passarCarta(JSONArray velho, JSONArray m) {
+        if (m == null) { carta = null; return; }
+        JSONArray v = null; for (int i = 0; i < velho.length(); i++) if (velho.optJSONArray(i) != null && "a".equals(velho.optJSONArray(i).optString(0))) v = velho.optJSONArray(i);
+        if (v == null || !v.optString(6).equals(m.optString(6))) { carta = null; return; } if (v.optInt(7) + 1 != m.optInt(7)) return;
+        RectF r = caixa(v), px = new RectF(r.left * dp, r.top * dp, r.right * dp, r.bottom * dp); JSONArray novo = l; l = velho; Bitmap b; try { b = pedaco(px, 1); } finally { l = novo; }
+        if (b == null) return; carta = b; cartaR = r; cartaRaio = f(v, 5); cartaEm = android.os.SystemClock.uptimeMillis();
+    }
+    private void voar(Canvas c) {
+        if (carta == null) return; float t = (android.os.SystemClock.uptimeMillis() - cartaEm) / 300f; if (t >= 1) { carta = null; return; }
+        float a = t < .45f ? 1 : 1 - (t - .45f) / .55f, k = t * t; c.save(); c.translate(-cartaR.width() * 1.25f * k, 0); c.rotate(-22 * k, cartaR.centerX(), cartaR.bottom);
+        p.reset(); p.setAntiAlias(true); p.setColor(0xFFFFFFFF); p.setAlpha(Math.round(255 * a)); c.drawRoundRect(cartaR, cartaRaio, cartaRaio, p); p.setFilterBitmap(true); c.drawBitmap(carta, null, cartaR, p); c.restore(); postInvalidateOnAnimation();
     }
     // ---------- coração que pula na foto (dois toques) ----------
     private static final Path CORACAO = PathParser.createPathFromPathData("M12 20.7 4.3 13.2a5.1 5.1 0 0 1 7.2-7.2l.5.5.5-.5a5.1 5.1 0 0 1 7.2 7.2z");
@@ -163,14 +187,24 @@ final class MsgCartao extends View {
         }
     }
     private void foto(Canvas c, JSONArray x) {
-        RectF r = caixa(x); String u = x.optString(6);
-        Bitmap b = MsgMidia.imagem(getContext(), u, (int) Math.min(1400, Math.max(200, Math.max(r.width(), r.height()) * dp * 1.2f)), k -> { if (k != null) invalidate(); });
-        if (b == null) return;
+        RectF r = caixa(x); String ch = chave(x); Bitmap b = fotos.get(ch);
+        if (b == null) { b = pedirFoto(x, ch); if (b == null) return; }
         boolean cobre = x.optInt(7, 1) == 1; float k = cobre ? Math.max(r.width() / b.getWidth(), r.height() / b.getHeight()) : Math.min(r.width() / b.getWidth(), r.height() / b.getHeight());
         float bw = b.getWidth() * k, bh = b.getHeight() * k; RectF d = new RectF(r.centerX() - bw / 2, r.centerY() - bh / 2, r.centerX() + bw / 2, r.centerY() + bh / 2);
         p.reset(); p.setAntiAlias(true); p.setFilterBitmap(true); p.setAlpha(Math.round(255 * (x.isNull(8) ? 1 : f(x, 8))));
         c.save(); c.clipPath(redondo(r, x.opt(5))); c.drawBitmap(b, (Rect) null, d, p); c.restore();
     }
+    private int lado(JSONArray x) { return (int) Math.min(1400, Math.max(200, Math.max(f(x, 3), f(x, 4)) * dp * 1.2f)); }
+    private String chave(JSONArray x) { return lado(x) + "|" + x.optString(6); }
+    private Bitmap pedirFoto(JSONArray x, String ch) {
+        pedidos++; Bitmap b = MsgMidia.imagem(getContext(), x.optString(6), lado(x), k -> { if (k == null || !usaFoto(ch)) return; fotos.put(ch, k); invalidate(); });
+        if (b != null) fotos.put(ch, b); return b;
+    }
+    private boolean usaFoto(String ch) { for (int i = 0; i < l.length(); i++) { JSONArray x = l.optJSONArray(i); if (x != null && "i".equals(x.optString(0)) && ch.equals(chave(x))) return true; } return false; }
+    /** Quantas vezes este cartão pediu foto (teste: parado, não pode crescer). */
+    int pedidosDeFoto() { return pedidos; }
+    /** Antes de aparecer: as fotos já vão sendo abertas. */
+    void adiantar() { for (int i = 0; i < l.length(); i++) { JSONArray x = l.optJSONArray(i); if (x == null || !"i".equals(x.optString(0))) continue; String ch = chave(x); if (!fotos.containsKey(ch)) pedirFoto(x, ch); } }
     private void desenho(Canvas c, JSONArray x) {
         RectF r = caixa(x); JSONArray ps = x.optJSONArray(7); if (ps == null) return;
         float op = f(x, 8);
@@ -206,6 +240,9 @@ final class MsgCartao extends View {
     private static Typeface marca(Context c) { if (sora == null) { try { sora = androidx.core.content.res.ResourcesCompat.getFont(c, R.font.marca_sora); } catch (RuntimeException ignored) {} if (sora == null) sora = Typeface.DEFAULT; } return sora; }
 
     // ---------- toque ----------
+    private float ultX = -1, ultY = -1;
+    /** Onde o dedo tocou dentro do botão n, de 0 a 1 (a página refaz o toque no mesmo ponto: fatia da pizza); null = pelo leitor de tela. */
+    float[] onde(int n) { if (ultX < 0) return null; for (Bt b : botoes) if (b.n == n) { float a = ultX / dp + (b.f == null ? 0 : b.f.desl) - b.r.left, q = ultY / dp - b.r.top; return new float[]{Math.max(0, Math.min(1, a / Math.max(1, b.r.width()))), Math.max(0, Math.min(1, q / Math.max(1, b.r.height())))}; } return null; }
     private float x0, y0, desl0; private boolean segurou, andou; private Bt alvo; private VelocityTracker vel; private OverScroller anda;
     private final Runnable segurar = () -> { Bt b = alvo; if (b == null || apertado != b.n || toque == null) return; segurou = true; soltar(); performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); toque.segurar(b.n); };
     private Bt em(float x, float y) { // o de dentro ganha
@@ -229,8 +266,9 @@ final class MsgCartao extends View {
     }
     private boolean soFoto;
     /** O pedaço do cartão onde está a foto, desenhado com mais pontos do que a tela tem (dá para aproximar sem borrar). */
-    Bitmap pedaco(RectF r) {
-        float k = Math.min(2, 2400f / Math.max(1, Math.max(r.width(), r.height())));
+    Bitmap pedaco(RectF r) { return pedaco(r, 2); }
+    private Bitmap pedaco(RectF r, float max) {
+        float k = Math.min(max, 2400f / Math.max(1, Math.max(r.width(), r.height())));
         for (; k > .4f; k /= 2) try { Bitmap b = Bitmap.createBitmap(Math.max(1, Math.round(r.width() * k)), Math.max(1, Math.round(r.height() * k)), Bitmap.Config.ARGB_8888); Canvas c = new Canvas(b); c.scale(k, k); c.translate(-r.left, -r.top); soFoto = true; try { onDraw(c); } finally { soFoto = false; } return b; } catch (OutOfMemoryError e) { continue; }
         return null;
     }
@@ -245,7 +283,7 @@ final class MsgCartao extends View {
         duploEm0 = agora; dx0 = x; dy0 = y; boolean noVideo = video != null && caixa(video).contains(x / dp, y / dp);
         espera = () -> { espera = null; if (n >= 0) { playSoundEffect(android.view.SoundEffectConstants.CLICK); toque.botao(n); } else if (noVideo) toque.video(); }; postDelayed(espera, 290); return true;
     }
-    @Override protected void onDetachedFromWindow() { super.onDetachedFromWindow(); if (espera != null) removeCallbacks(espera); espera = null; }
+    @Override protected void onDetachedFromWindow() { super.onDetachedFromWindow(); fotos.clear(); carta = null; if (espera != null) removeCallbacks(espera); espera = null; }
     private Faixa faixaEm(float x, float y) { for (Faixa f : faixas) if (f.r.contains(x / dp, y / dp)) return f; return null; }
     /** Há uma fileira aqui que ainda anda para esse lado? (o dedo para o lado é dela, não da troca de aba) */
     boolean rolaPara(float x, float y, int lado) { Faixa f = faixaEm(x, y); return f != null && (lado > 0 ? f.desl > 1 : f.desl < f.larg - f.r.width() - 1); }
@@ -262,7 +300,7 @@ final class MsgCartao extends View {
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN: {
                 Bt b = em(e.getX(), e.getY()); Faixa q = faixaEm(e.getX(), e.getY()); if (anda != null) anda.abortAnimation(); if (b == null && q == null && duploEm(e.getX(), e.getY()) == null) return false;
-                x0 = e.getX(); y0 = e.getY(); segurou = false; andou = false; alvo = b; rolando = q; if (q != null) { desl0 = q.desl; vel = VelocityTracker.obtain(); vel.addMovement(e); }
+                x0 = ultX = e.getX(); y0 = ultY = e.getY(); segurou = false; andou = false; alvo = b; rolando = q; if (q != null) { desl0 = q.desl; vel = VelocityTracker.obtain(); vel.addMovement(e); }
                 if (b != null) { apertado = b.n; invalidate(); if (b.segura) postDelayed(segurar, 430); } return true;
             }
             case MotionEvent.ACTION_MOVE: {
@@ -295,6 +333,6 @@ final class MsgCartao extends View {
             float an = b == null || b.f == null ? 0 : b.f.desl; if (b != null) r.set(Math.round((b.r.left - an) * dp), Math.round(b.r.top * dp), Math.max(1, Math.round((b.r.right - an) * dp)), Math.max(1, Math.round(b.r.bottom * dp)));
             n.setContentDescription(b == null || b.nome.isEmpty() ? "Abrir" : b.nome); n.setBoundsInParent(r); n.setClassName("android.widget.Button"); if (b != null) { n.setSelected(b.marcado); if (b.segura) n.addAction(AccessibilityNodeInfoCompat.ACTION_LONG_CLICK); } n.addAction(AccessibilityNodeInfoCompat.ACTION_CLICK);
         }
-        @Override protected boolean onPerformActionForVirtualView(int i, int a, android.os.Bundle x) { if (a == AccessibilityNodeInfoCompat.ACTION_LONG_CLICK && i < botoes.size() && botoes.get(i).segura && toque != null) { toque.segurar(botoes.get(i).n); return true; } if (a != AccessibilityNodeInfoCompat.ACTION_CLICK || i >= botoes.size() || toque == null) return false; toque.botao(botoes.get(i).n); sendEventForVirtualView(i, AccessibilityEvent.TYPE_VIEW_CLICKED); return true; }
+        @Override protected boolean onPerformActionForVirtualView(int i, int a, android.os.Bundle x) { ultX = -1; if (a == AccessibilityNodeInfoCompat.ACTION_LONG_CLICK && i < botoes.size() && botoes.get(i).segura && toque != null) { toque.segurar(botoes.get(i).n); return true; } if (a != AccessibilityNodeInfoCompat.ACTION_CLICK || i >= botoes.size() || toque == null) return false; toque.botao(botoes.get(i).n); sendEventForVirtualView(i, AccessibilityEvent.TYPE_VIEW_CLICKED); return true; }
     }
 }

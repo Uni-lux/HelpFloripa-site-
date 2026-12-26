@@ -9,11 +9,11 @@
 //   link para outra aba troca de aba. Login e saída mexem na página inteira.
 // API para os quadros: window.__hfShell (quadro-rede.js e deslizar-flash.js usam).
 // =====================================================
-import { guardarSaida } from "./confirmar.js?v=26";
+import { guardarSaida } from "./confirmar.js?v=27";
 import { criarMini } from "./chamada-mini.js?v=4";
 import { ligarSemInternet } from "./sem-internet.js?v=9";
-import { ligarMsgsNativa } from "./msgs-nativa.js?v=10";
-import { ligarTelasNativas } from "./telas-nativas.js?v=9";
+import { ligarMsgsNativa } from "./msgs-nativa.js?v=11";
+import { ligarTelasNativas } from "./telas-nativas.js?v=10";
 import "./app-barras.js?v=1"; // app do Android: barras do celular no tema do site (14/12/2026)
 // App do Android (Play Store): tocar numa notificação abre a página dela. A casca é a janela de cima, então ouve aqui.
 ligarSemInternet(); // a rede (casca de cima) mostra "Sem internet" e "Nova versão" (16/12/2026)
@@ -167,6 +167,7 @@ function carregou(id) {
     w.addEventListener("pagehide", () => { try { segurarBarra(id); } catch {} });
   } catch {}
   visivel(id, QUADRO_DE[atual] === id);
+  if (id === "perfil" && perfilCima && emCasa("perfil")) descerPerfil(); // voltou de uma página aberta de dentro do perfil por cima
   if (id === "perfil") telas?.conferir();
   if (id === "feed") diario?.conferir();
   if (id === "mensagens") { msgs?.preparar(); msgs?.conferir(); setTimeout(() => msgs?.preparar(), 2500); }
@@ -252,12 +253,47 @@ function janelaDoFeed(espera) {
     passo();
   });
 }
+// ---------- perfil de outra pessoa por cima (26/12/2026, pedido do dono: voltar cai nos comentários) ----------
+// Tocar em alguém (comentário, curtidas, Diário, Comunidade, conversa) trocava a página do quadro: ao voltar ela recarregava do começo e os comentários
+// tinham fechado. Agora quem abre é o quadro do Perfil, que já está carregado, por cima; fechar mostra a página de antes como estava.
+let perfilCima = null; // { w, fechou }
+const janelaDoPerfil = () => { try { const w = quadros.perfil?.contentWindow; return w && emCasa("perfil") && w.__hfPerfilCima?.pronta ? w : null; } catch { return null; } };
+function descerPerfil() {
+  const c = perfilCima; if (!c) return; perfilCima = null;
+  porCima(c.w, false); visivel(QUADRO_DE[atual], true); if (QUADRO_DE[atual] !== "perfil") visivel("perfil", false);
+  try { c.aoFechar?.(); } catch {}
+}
+async function abrirPerfil(uid, w, { aoFechar = null } = {}) {
+  if (!/^[\w-]{1,128}$/.test(String(uid || "")) || QUADRO_DE[atual] === "perfil" || perfilCima || w === quadros.perfil?.contentWindow) return false;
+  if (!quadros.perfil) quadro("perfil", "perfil");
+  const ate = Date.now() + (quadros.perfil.dataset.carregou ? 1200 : 5000); let j = janelaDoPerfil();
+  if (!j) mostrarEspera(true, "Abrindo o perfil");
+  while (!j && Date.now() < ate) { await new Promise((ok) => setTimeout(ok, 60)); j = janelaDoPerfil(); }
+  mostrarEspera(false);
+  if (!j || perfilCima || QUADRO_DE[atual] === "perfil") return false;
+  const eu = perfilCima = { w: j, aoFechar };
+  try { await j.__hfPerfilCima.abrir(uid, () => { if (perfilCima === eu) descerPerfil(); }); }
+  catch (e) { console.warn("[Rede] perfil", e); if (perfilCima === eu) perfilCima = null; return false; }
+  if (perfilCima !== eu) return true;
+  visivel(QUADRO_DE[atual], false); porCima(j, true);
+  return true;
+}
+// Ir para outra aba ou conversa com o perfil por cima: ele fecha antes (o passo dele no histórico sai primeiro).
+function semPerfil(fn) {
+  const c = perfilCima; if (!c) return fn();
+  const noLugar = janelaDoPerfil() === c.w || (() => { try { return !!c.w.__hfPerfilCima; } catch { return false; } })();
+  if (!noLugar) { descerPerfil(); fn(); voltarParaCasa("perfil"); return true; } // de lá abriu outra página (vitrine, diário...)
+  let feito = false; const segue = () => { if (feito) return; feito = true; try { c.w.removeEventListener("popstate", segue); } catch {} setTimeout(fn, 0); };
+  try { c.w.addEventListener("popstate", segue); c.w.__hfPerfilCima.fechar(); } catch {}
+  if (perfilCima === c) descerPerfil(); setTimeout(segue, 400); return true;
+}
+
 let espera = null;
-function mostrarEspera(sim) {
+function mostrarEspera(sim, texto = "Abrindo o flash") {
   if (!sim) { clearTimeout(espera?.t); espera?.el?.remove(); espera = null; return; }
   if (espera) return;
   espera = { t: setTimeout(() => {
-    const e = document.createElement("div"); e.className = "hf-flash-espera"; e.setAttribute("role", "status"); e.setAttribute("aria-label", "Abrindo o flash");
+    const e = document.createElement("div"); e.className = "hf-flash-espera"; e.setAttribute("role", "status"); e.setAttribute("aria-label", texto);
     e.innerHTML = "<span></span>"; document.body.appendChild(e); if (espera) espera.el = e;
   }, 140) };
 }
@@ -415,7 +451,7 @@ if (window.Capacitor?.isNativePlatform?.()) conteudo.then(() => setTimeout(() =>
 
 Object.assign(S, {
   ABAS, NOMES,
-  ir: (k) => ir(k),
+  ir: (k) => { semPerfil(() => ir(k)); },
   // O feed trocou entre Diário e Explorar por dentro (barra-rede.js marcarBarra).
   marcou(k, w) { if (!ABAS.includes(k) || quadros[QUADRO_DE[k]]?.contentWindow !== w || QUADRO_DE[atual] !== QUADRO_DE[k]) return; if (k !== atual) { atual = k; marcarHistorico(k); } },
   // Link clicado dentro de um quadro: "aqui" (deixa o quadro seguir), uma aba (troca) ou null (o quadro abre a página).
@@ -429,7 +465,7 @@ Object.assign(S, {
     return k;
   },
   nomeDe: (k) => NOMES[k] || "",
-  porCima, abrirFlash, abrirConversa,
+  porCima, abrirFlash, abrirPerfil, perfilFechou: descerPerfil, abrirConversa: (id) => (perfilCima ? semPerfil(() => abrirConversa(id)) : abrirConversa(id)),
   // Ligação minimizada: a pílula fica AQUI, na página de cima, por cima de todas as abas (chamadas.js minimizar).
   chamadaMini: (dados) => criarMini(document, dados),
 });
@@ -472,6 +508,7 @@ let segura = 0;
 S.segurarAba = () => { segura = Date.now() + 700; };
 addEventListener("popstate", () => {
   const k = history.state?.hfAba;
+  if (perfilCima && k && k !== atual) descerPerfil();
   if (!k || k === atual) return; // passo sem aba (proteção de saída): fica onde está
   let ficou = Date.now() < segura;
   if (!ficou && QUADRO_DE[atual] === "mensagens") { try { ficou = !!quadros.mensagens?.contentWindow.__hfFecharPainelRede?.(); } catch {} }

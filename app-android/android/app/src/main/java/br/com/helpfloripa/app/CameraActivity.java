@@ -126,7 +126,7 @@ public class CameraActivity extends ComponentActivity {
         if (gravacao != null || tirando) return;
         pararContagem();
         if (!Criar.comFoto(m)) { criar = m; sair(Criar.SEM_MIDIA); return; }
-        criar = m; barra.pintar(m); emPe = !Criar.DIARIO.equals(m); arrumar(); ligar();
+        criar = m; if (barra != null) barra.pintar(m); emPe = !Criar.DIARIO.equals(m); arrumar(); ligar();
     }
     private void avisar(String t) { Toast.makeText(this, t, Toast.LENGTH_SHORT).show(); }
 
@@ -362,6 +362,12 @@ public class CameraActivity extends ComponentActivity {
         pe = new FrameLayout(this); cena.addView(pe, new FrameLayout.LayoutParams(-1, dp(56), Gravity.BOTTOM));
         abas = new LinearLayout(this); abas.setGravity(Gravity.CENTER); abaFoto = aba("Foto", false); abaVideo = aba("Vídeo", true); abas.addView(abaFoto); abas.addView(abaVideo); if (!(podeFoto && podeVideo)) abas.setVisibility(View.GONE);
         if (criar == null) pe.addView(abas, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+        else if (Criar.FLASH.equals(criar)) { // Flash: uma fileira só, Texto · Foto · Vídeo; os rascunhos ficam no alto
+            TextView tx = TelaMidia.texto(this, "Texto", 14.5f, TelaMidia.TEXTO, true); tx.setPadding(dp(18), dp(9), dp(18), dp(9)); tx.setMinHeight(dp(40)); tx.setGravity(Gravity.CENTER); tx.setBackground(TelaMidia.toque(null, dp(20))); tx.setOnClickListener(x -> trocarModo(Criar.FLASH_TEXTO)); abas.addView(tx, 0); abas.setVisibility(View.VISIBLE);
+            pe.addView(abas, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+            int ras = getIntent().getIntExtra(Criar.RASCUNHOS, 0);
+            if (ras > 0) { TextView r = TelaMidia.texto(this, "Rascunhos · " + ras, 13.5f, TelaMidia.TEXTO, true); r.setGravity(Gravity.CENTER); r.setPadding(dp(14), 0, dp(14), 0); r.setBackground(TelaMidia.toque(TelaMidia.forma(0x59000000, dp(18)), dp(18))); r.setOnClickListener(x -> trocarModo(Criar.ABRIR_RASCUNHOS)); topo.addView(r, new FrameLayout.LayoutParams(-2, dp(36), Gravity.CENTER)); atalhos = r; }
+        }
         else { LinearLayout.LayoutParams lb = new LinearLayout.LayoutParams(-2, -2); lb.bottomMargin = dp(6); base.addView(abas, lb); barra = new Criar.Barra(this, criar, getIntent().getIntExtra(Criar.RASCUNHOS, 0), this::trocarModo); atalhos = barra.tirarAtalhos(); pe.addView(barra, new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER)); base.addView(atalhos, 0, new LinearLayout.LayoutParams(-1, -2)); ((LinearLayout) atalhos).setPadding(0, 0, 0, dp(8)); }
         setContentView(raiz); TelaMidia.preparar(this, raiz);
         // A imagem vai por baixo das barras do Android (e do recorte da câmera da frente); os botões ficam fora delas.
@@ -419,8 +425,9 @@ public class CameraActivity extends ComponentActivity {
         boolean conta = faltam > 0; contagem.setVisibility(conta ? View.VISIBLE : View.GONE); if (conta) contagem.setText(String.valueOf(faltam));
         bTempo.setImageDrawable(TelaMidia.relogio(temporizador)); bTempo.setContentDescription(temporizador > 0 ? "Temporizador: " + temporizador + " segundos" : "Temporizador desligado"); acender(bTempo, temporizador > 0);
         bFormato.setVisibility(modoVideo ? View.GONE : View.VISIBLE); bFormato.setText(emPe ? "9:16" : "3:4"); bFormato.setContentDescription("Formato " + (emPe ? "9 por 16, tela cheia" : "3 por 4")); acender(bGrade, linhas.getVisibility() == View.VISIBLE); acender(bFiltros, filtro > 0 || fita.getVisibility() == View.VISIBLE);
+        if (barra == null && atalhos != null) atalhos.setVisibility(g || conta ? View.GONE : View.VISIBLE);
         if (barra != null) { barra.setVisibility(g ? View.INVISIBLE : View.VISIBLE); atalhos.setVisibility(!g && !conta && fita.getVisibility() != View.VISIBLE && Criar.FLASH.equals(criar) ? View.VISIBLE : View.GONE); }
-        abas.setAlpha(g ? 0 : 1); if (bVirar.getVisibility() == View.VISIBLE) bVirar.setAlpha(g ? .3f : 1); bGaleria.setAlpha(g ? .3f : 1);
+        abas.setVisibility(g ? View.INVISIBLE : podeFoto && podeVideo || Criar.FLASH.equals(criar) ? View.VISIBLE : View.GONE); if (bVirar.getVisibility() == View.VISIBLE) bVirar.setAlpha(g ? .3f : 1); bGaleria.setAlpha(g ? .3f : 1);
         for (TextView a : new TextView[] { abaFoto, abaVideo }) { boolean on = (a == abaVideo) == modoVideo; a.setSelected(on); a.setTextColor(on ? 0xFF000000 : TelaMidia.TEXTO); a.setBackground(on ? TelaMidia.forma(TelaMidia.TEXTO, dp(20)) : TelaMidia.toque(null, dp(20))); }
         dica.setText(conta ? "Toque para cancelar" : g ? (gravandoToque ? "Solte para parar" : "Toque para parar") : modoVideo ? "Toque para gravar" : podeVideo ? "Toque para foto, segure para vídeo" : "Toque para tirar a foto");
         dica.setVisibility(g || conta || !dicaVista && fita.getVisibility() != View.VISIBLE ? View.VISIBLE : View.GONE);
