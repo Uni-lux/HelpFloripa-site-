@@ -16,6 +16,11 @@ const CAMADAS = [
 ].map((x) => x + ":not([data-sem-voltar])").join(", ");
 const pilha = [];
 let saindo = false, ligado = false;
+// A janela perguntou em vez de fechar ("Sair da publicação?"): ela continua com o passo dela, que volta por history.go(1), e a pergunta fica sem passo. Criar
+// passo novo aqui não serve: sem um toque na página o Android (e o Chrome) pula esse passo, e o "voltar" seguinte saía da página inteira ("Confirmar
+// navegação", print do dono, 26/12/2026).
+const perguntas = new Set();
+let perguntando = 0;
 
 // Estado novo sem as marcas da proteção de saída (confirmar.js): voltar até aqui não pergunta "Sair?".
 const estado = (n) => { const s = { ...(history.state || {}), hfCamadas: n }; delete s.hfBase; delete s.hfGuarda; return s; };
@@ -59,9 +64,10 @@ function fechar(c) {
 
 function conferir() {
   // Camadas que sumiram (removidas ou sem a classe "aberta").
+  for (const c of [...perguntas]) if (!c.isConnected || !c.matches(CAMADAS)) perguntas.delete(c);
   for (const c of [...pilha]) if (!c.isConnected || !c.matches(CAMADAS)) fechou(c);
   // Camadas novas, na ordem em que aparecem na página.
-  document.querySelectorAll(CAMADAS).forEach((c) => { if (!pilha.includes(c) && !pilha.some((p) => p.contains(c))) abriu(c); });
+  document.querySelectorAll(CAMADAS).forEach((c) => { if (perguntando && !pilha.includes(c)) perguntas.add(c); else if (!pilha.includes(c) && !perguntas.has(c) && !pilha.some((p) => p.contains(c))) abriu(c); });
 }
 
 // Para a página de fora (Mensagens) fechar a janela de cima desta, se o "voltar" chegar lá primeiro.
@@ -87,8 +93,17 @@ export function ligarVoltar() {
     .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
   addEventListener("popstate", () => {
     const quer = nivel();
+    // Passo de uma janela que já fechou (voltou para a frente depois da pergunta): desfaz.
+    if (quer > pilha.length) { desfazer(); return; }
+    // Com a pergunta aberta, voltar fecha só ela.
+    const p = pilha.length > quer && [...perguntas].filter((c) => c.isConnected && c.matches(CAMADAS)).pop();
+    if (p) { perguntas.delete(p); fechar(p); history.go(pilha.length - quer); return; }
     // Voltou: fecha as de cima até ficar igual ao passo do histórico.
-    while (pilha.length > quer) fechar(pilha.pop());
+    while (pilha.length > quer) {
+      const c = pilha.pop(); clearTimeout(perguntando); perguntando = setTimeout(() => { perguntando = 0; }, 400); fechar(c);
+      if (c.isConnected && c.matches(CAMADAS)) { pilha.push(c); conferir(); history.go(pilha.length - quer); return; }
+      clearTimeout(perguntando); perguntando = 0;
+    }
   });
   addEventListener("beforeunload", () => { saindo = true; });
   addEventListener("pagehide", () => { saindo = true; });

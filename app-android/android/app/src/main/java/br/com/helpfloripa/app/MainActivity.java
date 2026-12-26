@@ -265,6 +265,12 @@ public class MainActivity extends BridgeActivity {
         ViewCompat.requestApplyInsets(decor);
     }
 
+    private static boolean mesmaPagina(WebView w) {
+        android.webkit.WebBackForwardList l = w.copyBackForwardList(); int i = l.getCurrentIndex(); if (i < 1) return false;
+        String a = l.getItemAtIndex(i).getUrl(), b = l.getItemAtIndex(i - 1).getUrl();
+        return a != null && b != null && a.split("[?#]")[0].equals(b.split("[?#]")[0]);
+    }
+
     /**
      * Botão/gesto "voltar" do Android (14/12/2026, relato do dono: "os botões de voltar não funcionam"). O Capacitor não
      * trata o voltar sozinho (sem o plugin App o Android FECHAVA o app no 1º voltar). Agora o voltar vai para o
@@ -280,7 +286,9 @@ public class MainActivity extends BridgeActivity {
                 if (FlashPlugin.voltar()) return;
                 if (MensagensPlugin.voltar()) return;
                 WebView w = getBridge() != null ? getBridge().getWebView() : null;
-                if (w != null && w.canGoBack()) w.goBack();
+                // Um passo de cada vez dentro da mesma página: goBack() pula os passos criados sem toque nela e podia sair da página com uma janela aberta.
+                if (w != null && mesmaPagina(w)) w.goBackOrForward(-1);
+                else if (w != null && w.canGoBack()) w.goBack();
                 else moveTaskToBack(true);
             }
         });
