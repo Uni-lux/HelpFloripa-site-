@@ -316,7 +316,7 @@ export async function editarFotos(arquivos, op = {}) {
     let fim = false, gerando = false, inicio = "";
     const fechar = (r) => { if (fim) return; fim = true; removeEventListener("resize", medir); document.removeEventListener("keydown", teclas); clearTimeout(tMini); clearTimeout(tMexe); cancelAnimationFrame(pedido); document.body.style.overflow = travado; fotos.forEach((x) => { x.base = x.feita = null; }); fundo.remove(); resolve(r); };
     async function cancelar() {
-      if (gerando) return; if (retrato() !== inicio) { const { confirmarHF } = await import("./confirmar.js?v=28"); if (!await confirmarHF({ titulo: "Descartar as edições?", texto: "O que você mudou nesta edição se perde.", ok: "Descartar", cancelar: "Continuar editando", icone: "lixo" })) return; } fechar(null);
+      if (gerando) return; if (retrato() !== inicio) { const { confirmarHF } = await import("./confirmar.js?v=29"); if (!await confirmarHF({ titulo: "Descartar as edições?", texto: "O que você mudou nesta edição se perde.", ok: "Descartar", cancelar: "Continuar editando", icone: "lixo" })) return; } fechar(null);
     }
     async function concluir() {
       if (gerando) return; gerando = true; btOk.disabled = true; caixa.inert = true; const antes = btOk.textContent, r = [], l = [...fotos]; let ruins = 0;

@@ -57,7 +57,7 @@ public class TelasPlugin extends Plugin implements TelaRetrato.Acoes {
                 // A cópia só serve na mesma largura (celular deitado, tela dividida: espera a página).
                 float larg = getBridge().getWebView().getWidth() / getActivity().getResources().getDisplayMetrics().density;
                 if (p.vazia() && copia != null && Math.abs(copia.optDouble("w") - larg) < 1.5) p.receber(copia);
-                call.resolve(new JSObject().put("ok", true).put("copia", !p.vazia()).put("v", 3)); // 3 = a tela fica parada por trás das janelas da página (vidro); 2 = rolagem avisada, dois toques, uma foto por vez, vídeo e o de cima que some (Diário)
+                call.resolve(new JSObject().put("ok", true).put("copia", !p.vazia()).put("v", 4)); // 4 = a lista anda entre as abas de cima e o baralho segue o dedo; 3 = a tela fica parada por trás das janelas da página (vidro); 2 = rolagem avisada, dois toques, uma foto por vez, vídeo e o de cima que some (Diário)
             });
         });
     }
@@ -156,6 +156,8 @@ public class TelasPlugin extends Plugin implements TelaRetrato.Acoes {
     @Override public void rolou(double y) { pagina(o("acao", "rolou", "y", y)); }
     @Override public void duplo(String b, int n) { pagina(o("acao", "duplo", "b", b, "n", n)); }
     @Override public void trilho(String b, int n, float x) { pagina(o("acao", "trilho", "b", b, "n", n, "x", (double) x)); }
+    @Override public void baralho(String b, int n, int topo) { pagina(o("acao", "monte", "b", b, "n", n, "topo", topo)); }
+    @Override public void aba(int lado, double y) { pagina(o("acao", "aba", "lado", lado > 0 ? "dir" : "esq", "y", y)); }
     @Override public void arrastoComecou(int lado) { pagina(o("acao", "arrastoComecou", "lado", lado > 0 ? "dir" : "esq", "y", tela == null ? 0 : tela.rolagem())); }
     @Override public void arrasto(float dx) { pagina(o("acao", "arrasto", "p", dx / (double) Math.max(1, tela.getWidth()))); }
     @Override public void arrastoFim(boolean vai, float v) { pagina(o("acao", "arrastoFim", "vai", vai, "v", (double) v / getActivity().getResources().getDisplayMetrics().density)); }

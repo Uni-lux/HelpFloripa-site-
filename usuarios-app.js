@@ -1,6 +1,6 @@
 // Código da página (saiu de dentro do HTML para ficar guardado no aparelho pelo service worker: a página abre mais rápido).
-import { ligarTelaNativa } from "./tela-nativa.js?v=9";
-import { ligarPuxar } from "./puxar-atualizar.js?v=20";
+import { ligarTelaNativa } from "./tela-nativa.js?v=10";
+import { ligarPuxar } from "./puxar-atualizar.js?v=21";
 import {
   $, ms, paraData, LIMITE_DOC, el, icone, iniciais, urlSegura, pintarAvatar, pintarCapa, nomeCidade, numero, tempoRelativo, dataCompleta,
   toast, erroAmigavel, notificar, abrirFolha, fecharFolha, pilha, abrirOpcoes, abrirLista, confirmarHF,
@@ -10,25 +10,25 @@ import {
   barraInteracao, montarComentarios, abrirCompositor, montarBarraRede, pintarBarraRede, ouvirAvisos, editarImagem, conferirEmail,
   fotosDoPost, carrosselFotos, idsSalvos, listaColecoes, gravarColecoes, novaColecao, escolherColecao, alternarSalvo, coracaoNaFoto, abrirQuemCurtiu, silenciado, alternarSilenciar, marcarVista, definirOrigem, lerResumosEstrelas, contarComentarios, blocoEnquete, blocoCaixa, atualizarMinhasPublicacoes, apagarFlashesDaPublicacao
 , protegerSe, proteger, ehProtegido
-} from "./rede.js?v=262";
-import { ligarEditarPerfil, abrirEditar, abrirOpcoesFoto, abrirOpcoesCapa, voltarDepoisDeEditar } from "./editar-perfil.js?v=24";
+} from "./rede.js?v=263";
+import { ligarEditarPerfil, abrirEditar, abrirOpcoesFoto, abrirOpcoesCapa, voltarDepoisDeEditar } from "./editar-perfil.js?v=25";
 import { buscarPessoas } from "./pessoas.js?v=11";
-import { abrirDenuncia } from "./denuncias.js?v=29";
+import { abrirDenuncia } from "./denuncias.js?v=30";
 import { camposEndereco, textoCidade } from "./endereco.js?v=1";
 import { salvarPerfil } from "./funcoes.js?v=9";
 import { avaliarNegocio, avaliarCliente, lerResumo, estrelas, pintarEstrelas } from "./avaliacoes.js?v=34";
 import { lerLinks, pintarLinks, pintarProfissao, esquecerLinks } from "./links-perfil.js?v=4";
-import { abrirDetalhe as abrirPerfilNegocio, prepararConversa } from "./vitrine.js?v=160";
+import { abrirDetalhe as abrirPerfilNegocio, prepararConversa } from "./vitrine.js?v=161";
 import { anelNegocio, esquecerFlashesNegocio } from "./flash-negocio.js?v=31";
 import { semPausados } from "./planos-base.js?v=17";
-import { novaPublicacao, definirAoPublicarDiario, anelNoPerfil, novoFlash, novoFlashComVideo, voltarAoFlash, novoDestaque, abrirArquivo, editarDestaquePorId } from "./stories.js?v=233";
+import { novaPublicacao, definirAoPublicarDiario, anelNoPerfil, novoFlash, novoFlashComVideo, voltarAoFlash, novoDestaque, abrirArquivo, editarDestaquePorId } from "./stories.js?v=234";
 window.__hfFlashComVideo = (arq) => novoFlashComVideo(arq);
-import { abrirVerificacao, explicarSelo } from "./verificacao.js?v=219";
+import { abrirVerificacao, explicarSelo } from "./verificacao.js?v=220";
 import { completarGuardados, apagarComGuardado, motivoTexto } from "./guardar.js?v=1";
 import { partesDoTexto, rodapeHashtags } from "./texto-pub.js?v=3";
-import { casca } from "./quadro-rede.js?v=5";
-import { abrirComentarios, nomeCurto, adiantarNumeros } from "./rede.js?v=262";
-import { corpoDaPublicacao } from "./corpo-post.js?v=6";
+import { casca, irPagina, abrirPorCima } from "./quadro-rede.js?v=6";
+import { abrirComentarios, nomeCurto, adiantarNumeros } from "./rede.js?v=263";
+import { corpoDaPublicacao } from "./corpo-post.js?v=7";
 import { lerModoDuo } from "./duo-modo.js?v=13";
 import { salaoNoPerfil } from "./salao-base.js?v=4";
 import { textoOffline, ehErroOffline } from "./sem-internet.js?v=9";
@@ -264,7 +264,7 @@ async function personalizarPerfil() {
 }
 
 function abrirInsightsPerfil() {
-  import("./insights.js?v=225").then((m) => m.abrirInsights()).catch((e) => toast("Não foi possível abrir as estatísticas: " + erroAmigavel(e)));
+  import("./insights.js?v=226").then((m) => m.abrirInsights()).catch((e) => toast("Não foi possível abrir as estatísticas: " + erroAmigavel(e)));
 }
 
 // ======================================================
@@ -314,7 +314,7 @@ function abrirFotoGrande({ uid, p, proprio }) {
        ["link", "Copiar link", copiar], ["lapis", "Editar perfil", () => { fechar(); abrirEditar(); }]]
     : [["chat", "Mensagem", () => { fechar(); iniciarConversa(uid); }], ["compartilhar", "Compartilhar perfil", () => compartilharPerfil(uid, p.nome)], ["link", "Copiar link", copiar],
        temFlash ? ["raio", "Ver flash", () => { fechar(); $("ppCabecalho").querySelector(".pf-anel .avatar")?.click(); }]
-                : ["teia", "Diário", () => { location.href = `social.html?uid=${encodeURIComponent(uid)}`; }]];
+                : ["teia", "Diário", () => { irPagina(`social.html?uid=${encodeURIComponent(uid)}`); }]];
   const barra = el("div", "fg-acoes");
   ops.forEach(([ic, rot, fn]) => {
     const b = el("button", "fg-acao"); b.type = "button";
@@ -743,7 +743,7 @@ function opcoesPublicacao(post, art, i) {
           editarPublicacao(post, () => { const novo = itemFeed(post, i); art.replaceWith(novo); feedPerfil.obs?.observe(novo); renderizarGrade($("gradePosts"), meusPosts, { proprio: true, autor: dados, uid: eu.uid, barra: $("abasMeuPerfil") }); });
         } },
         { rotulo: "Quem curtiu", icone: "curtir", fn: () => abrirQuemCurtiu(post) },
-        { rotulo: "Estatísticas", icone: "graf", fn: () => import("./estatisticas-post.js?v=228").then((m) => m.abrirEstatisticas(post)) },
+        { rotulo: "Estatísticas", icone: "graf", fn: () => import("./estatisticas-post.js?v=229").then((m) => m.abrirEstatisticas(post)) },
         { rotulo: "Comentários", icone: "chat", fn: () => abrirComentarios(post) },
         { rotulo: "Copiar link", icone: "link", fn: async () => { try { await navigator.clipboard.writeText(linkPub(post.id)); toast("Link da publicação copiado"); } catch { toast("Não foi possível copiar."); } } },
         { rotulo: "Apagar", icone: "lixo", perigo: true, fn: async () => { if (await apagarPublicacao(post)) { art.remove(); lista.splice(lista.indexOf(post), 1); if (!lista.length) fecharFolha("folhaFeed"); } } }
@@ -1253,8 +1253,8 @@ function botaoOpcoesPerfil(uid, p) {
     const bloq = meusBloqueios.has(uid);
     abrirOpcoes(p.nome || "Opções", [
       !bloq && !bloqueadoPor.has(uid) && { rotulo: "Adicionar ao meu social", sub: "Duo, família, amigos", icone: "fio", fn: () => abrirNovoVinculo({ uid, ...p }) },
-      p.comSocial && !bloq && { rotulo: "Ver o diário", sub: "Momentos, duo, família e amigos", icone: "teia", fn: () => { location.href = `social.html?uid=${encodeURIComponent(uid)}`; } },
-      !bloq && !bloqueadoPor.has(uid) && { rotulo: "Enviar um presente", sub: "Mimo, lanche, roupa, dinheiro ou corrida", icone: "coracao", fn: () => { try { (window.top || window).location.href = `presentes.html?para=${encodeURIComponent(uid)}`; } catch { location.href = `presentes.html?para=${encodeURIComponent(uid)}`; } } },
+      p.comSocial && !bloq && { rotulo: "Ver o diário", sub: "Momentos, duo, família e amigos", icone: "teia", fn: () => { irPagina(`social.html?uid=${encodeURIComponent(uid)}`); } },
+      !bloq && !bloqueadoPor.has(uid) && { rotulo: "Enviar um presente", sub: "Mimo, lanche, roupa, dinheiro ou corrida", icone: "coracao", fn: () => { if (abrirPorCima(`presentes.html?para=${encodeURIComponent(uid)}`)) return; try { (window.top || window).location.href = `presentes.html?para=${encodeURIComponent(uid)}`; } catch { location.href = `presentes.html?para=${encodeURIComponent(uid)}`; } } },
       { rotulo: "Compartilhar perfil", icone: "compartilhar", fn: () => compartilharPerfil(uid, p.nome) },
       !bloq && ppMeSegue && { rotulo: "Remover seguidor", sub: "Deixa de seguir você, sem aviso", icone: "pessoa-menos", fn: async () => { if (await removerSeguidor(uid, p.nome)) { ppMeSegue = false; abrirPerfilPublico(uid); } } },
       !bloq && { rotulo: silenciado(uid) ? "Mostrar no meu Diário de novo" : "Silenciar", sub: silenciado(uid) ? "As publicações e flashes voltam a aparecer" : "Continua seguindo, mas as publicações e flashes somem do seu Diário", icone: "restringir", fn: () => alternarSilenciar(uid, p.nome) },

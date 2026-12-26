@@ -43,6 +43,7 @@
     .hf-quadro.ativo { z-index: 1; }
     /* Quadro por cima da aba atual (ligação que chegou, flash aberto do Mensagens): rede-app.js porCima */
     .hf-quadro.por-cima { visibility: visible; z-index: 20; }
+    .hf-quadro.pagina-cima { z-index: 15; background: var(--fundo-pagina, transparent); } /* loja, presente, notificações... por cima da aba (abrirPagina) */
     .hf-flash-espera { position: fixed; inset: 0; z-index: 30; background: #000; display: grid; place-items: center; }
     .hf-flash-espera span { width: 34px; height: 34px; border-radius: 50%; border: 3px solid rgba(255, 255, 255, .25); border-top-color: #fff; animation: hfGira .8s linear infinite; }
     @keyframes hfGira { to { transform: rotate(360deg); } }
@@ -71,6 +72,6 @@
   <nav id="barraCasca" aria-label="Abas"><a href="rede.html?aba=diario" data-aba="diario" aria-label="Diário"><svg class="i bi" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5" style="fill:var(--cheio,none)"/><g style="stroke:var(--miolo,currentColor)"><path d="M8 8.4h.01" stroke-width="2.6"/><path d="M11.4 8.4H16M8 12.3h8M8 16h5"/></g></svg></a><a href="rede.html?aba=explorar" data-aba="explorar" aria-label="Explorar"><svg class="i bi" viewBox="0 0 24 24" aria-hidden="true"><g style="stroke-width:var(--grosso)"><circle cx="10.8" cy="10.8" r="7"/><path d="M16 16l4.5 4.5"/></g></svg></a><a href="rede.html?aba=comunidade" data-aba="comunidade" aria-label="Comunidade"><svg class="i bi" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.6" style="fill:var(--cheio,none)"/><path d="M2.8 19.6c.3-3.6 2.7-5.8 6.2-5.8s5.9 2.2 6.2 5.8z" style="fill:var(--cheio,none)"/><path d="M15.6 4.7a3.5 3.5 0 0 1 0 6.6M17.6 14.3c2.2.7 3.5 2.6 3.7 5.3"/></svg></a><a href="rede.html?aba=mensagens" data-aba="mensagens" aria-label="Mensagens"><svg class="i bi" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 11.6c0 4.3-3.8 7.6-8.5 7.6-1.2 0-2.3-.2-3.3-.6L4 20l1.2-3.6c-1.1-1.3-1.7-3-1.7-4.8C3.5 7.4 7.3 4 12 4s8.5 3.4 8.5 7.6z" style="fill:var(--cheio,none)"/></svg></a><a href="rede.html?aba=perfil" data-aba="perfil" aria-label="Perfil"><span class="mini-av" id="cascaAvatar"></span></a></nav>
   <script>try{var k=new URLSearchParams(location.search).get("aba")||"diario",e=document.querySelector('#barraCasca [data-aba="'+(/^[a-z]+$/.test(k)?k:"diario")+'"]')||document.querySelector("#barraCasca a");e.classList.add("ativa");var o=JSON.parse(localStorage.getItem("hf-barra-av")||"null"),a=document.getElementById("cascaAvatar");if(o&&a){if(/^https:\/\/firebasestorage\.googleapis\.com\//.test(o.f||"")){var i=document.createElement("img");i.src=o.f;i.alt="";a.replaceChildren(i)}else if(o.n)a.textContent=String(o.n).slice(0,2)}}catch(x){}</script>
   <div class="hf-carregando" id="carregandoRede">Carregando...</div>
-  <script type="module" src="rede-app.js?v=72"></script>
+  <script type="module" src="rede-app.js?v=74"></script>
 </body>
 </html>

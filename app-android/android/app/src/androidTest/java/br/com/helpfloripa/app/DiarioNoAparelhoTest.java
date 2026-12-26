@@ -1,5 +1,6 @@
 package br.com.helpfloripa.app;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import android.app.Instrumentation;
 import android.content.Context;
@@ -35,7 +36,7 @@ public class DiarioNoAparelhoTest {
         ins.runOnMainSync(() -> {
             v = new TelaRetrato(t, new TelaRetrato.Acoes() {
                 @Override public void botao(String a, String b, int n, String nome, double q) { pediu.add(a + ":" + nome); y = q; }
-                @Override public void puxar() { pediu.add("puxar"); } @Override public void rolou(double q) { rolou = q; vezes++; } @Override public void duplo(String b, int n) { pediu.add("duplo:" + b); } @Override public void trilho(String b, int n, float x) { pediu.add("trilho:" + Math.round(x)); } @Override public void arrastoComecou(int l) { pediu.add("arrasto" + l); } @Override public void arrasto(float d) {} @Override public void arrastoFim(boolean s, float x) { pediu.add("fim" + s); }
+                @Override public void puxar() { pediu.add("puxar"); } @Override public void rolou(double q) { rolou = q; vezes++; } @Override public void duplo(String b, int n) { pediu.add("duplo:" + b); } @Override public void trilho(String b, int n, float x) { pediu.add("trilho:" + Math.round(x)); } @Override public void baralho(String b, int n, int k) { pediu.add("baralho:" + k); } @Override public void aba(int l, double q) { pediu.add("aba" + l); } @Override public void arrastoComecou(int l) { pediu.add("arrasto" + l); } @Override public void arrasto(float d) {} @Override public void arrastoFim(boolean s, float x) { pediu.add("fim" + s); }
             });
             v.setFitsSystemWindows(true); t.setContentView(v); v.receber(modelo);
         });
@@ -74,7 +75,7 @@ public class DiarioNoAparelhoTest {
     private ZoomFoto zoomAberto() { ViewGroup raiz = t.findViewById(android.R.id.content); for (int i = 0; i < raiz.getChildCount(); i++) if (raiz.getChildAt(i) instanceof ZoomFoto) return (ZoomFoto) raiz.getChildAt(i); return null; }
     /** Dois dedos numa foto: cresce por cima de tudo, a lista não anda, e volta quando solta. */
     @Test public void zoom() throws Exception {
-        montar("feed-modelo.json"); float[] p = trazer("d"); double r = rolagem(); int antes = pediu.size(), D = MotionEvent.ACTION_POINTER_DOWN | 1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT, U = MotionEvent.ACTION_POINTER_UP | 1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT; float w = v.getWidth(); long t0 = SystemClock.uptimeMillis();
+        montar("feed-modelo.json"); float[] p = trazer("h"); double r = rolagem(); int antes = pediu.size(), D = MotionEvent.ACTION_POINTER_DOWN | 1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT, U = MotionEvent.ACTION_POINTER_UP | 1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT; float w = v.getWidth(); long t0 = SystemClock.uptimeMillis();
         dois(t0, MotionEvent.ACTION_DOWN, p[0], p[1], w * .1f); dois(t0, D, p[0], p[1], w * .1f); for (int i = 1; i <= 6; i++) dois(t0, MotionEvent.ACTION_MOVE, p[0], p[1] + i * 6, w * (.1f + i * .025f));
         float[] k = {0}; ins.runOnMainSync(() -> { ZoomFoto z = zoomAberto(); k[0] = z == null ? -1 : z.escala(); }); foto("feed-7-zoom"); assertTrue("a foto cresceu " + k[0], k[0] > 2.3f && k[0] < 2.7f);
         dois(t0, U, p[0], p[1], w * .25f); dois(t0, MotionEvent.ACTION_UP, p[0], p[1], w * .25f); Thread.sleep(1500); boolean[] foi = {false}; ins.runOnMainSync(() -> foi[0] = zoomAberto() == null);
@@ -123,6 +124,33 @@ public class DiarioNoAparelhoTest {
         JSONObject m = new JSONObject().put("b", new JSONObject().put(bar, novo)); Bitmap x = Bitmap.createBitmap(v.getWidth(), v.getHeight(), Bitmap.Config.ARGB_8888); ins.runOnMainSync(() -> { v.receber(m); v.measure(View.MeasureSpec.makeMeasureSpec(v.getWidth(), View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(v.getHeight(), View.MeasureSpec.EXACTLY)); v.layout(v.getLeft(), v.getTop(), v.getRight(), v.getBottom()); SystemClock.sleep(150); v.draw(new android.graphics.Canvas(x)); });
         try (FileOutputStream f = new FileOutputStream(new File(new File(c.getExternalFilesDir(null), "telas"), "modelo-voa.png"))) { x.compress(Bitmap.CompressFormat.PNG, 100, f); }
     }
+    private MsgBaralho baralho() throws Exception { java.lang.reflect.Field f = MsgCartao.class.getDeclaredField("baralho"); f.setAccessible(true); MsgBaralho[] r = {null}; ins.runOnMainSync(() -> r[0] = achar(v, f)); return r[0]; }
+    private MsgBaralho achar(View x, java.lang.reflect.Field f) { try { if (x instanceof ViewGroup) { for (int i = 0; i < ((ViewGroup) x).getChildCount(); i++) { MsgBaralho m = achar(((ViewGroup) x).getChildAt(i), f); if (m != null) return m; } return null; } return x instanceof MsgCartao && x.isShown() ? (MsgBaralho) f.get(x) : null; } catch (IllegalAccessException e) { return null; } }
+    /** Baralho: a carta segue o dedo, passa, volta e estica; tocar também passa; o dedo ali não troca de aba nem rola a lista. */
+    @Test public void baralhoDedo() throws Exception {
+        montar("modelos-app.json"); JSONArray o = modelo.getJSONArray("ordem"); for (int i = 0; i < o.length(); i++) { JSONArray l = modelo.getJSONObject("b").getJSONObject(o.getJSONArray(i).getJSONArray(2).getJSONArray(0).getString(2)).getJSONArray("l"); for (int j = 0; j < l.length(); j++) if ("m".equals(l.getJSONArray(j).optString(0))) { double alvo = o.getJSONArray(i).getDouble(0) - 120; ins.runOnMainSync(() -> v.irPara(alvo)); } }
+        Thread.sleep(2500); float[] p = trazer("m"); MsgBaralho b = baralho(); assertTrue(b != null && b.topo == 0); double r = rolagem(); float w = v.getWidth(); pediu.clear(); foto("baralho-1");
+        long t0 = SystemClock.uptimeMillis(); ev(t0, MotionEvent.ACTION_DOWN, p[0] + w * .2f, p[1]); for (int i = 1; i <= 8; i++) { ev(t0, MotionEvent.ACTION_MOVE, p[0] + w * (.2f - .05f * i), p[1]); Thread.sleep(30); }
+        float t = b.t; assertTrue("segue o dedo " + t, t > .2f && t < .9f); foto("baralho-2-dedo"); ev(t0, MotionEvent.ACTION_UP, p[0] - w * .2f, p[1]); Thread.sleep(1200); assertEquals("passou", 1, b.topo); foto("baralho-3");
+        arrastar(p[0] - w * .2f, p[1], w * .45f, 0); Thread.sleep(600); assertEquals("voltou", 0, b.topo);
+        arrastar(p[0] - w * .2f, p[1], w * .45f, 0); Thread.sleep(600); assertEquals("antes da primeira vem a última", 3, b.topo);
+        t0 = SystemClock.uptimeMillis(); ev(t0, MotionEvent.ACTION_DOWN, p[0], p[1]); Thread.sleep(40); ev(t0, MotionEvent.ACTION_UP, p[0], p[1]); Thread.sleep(1700); assertEquals("tocar passa", 0, b.topo);
+        assertTrue("avisou a página " + pediu, pediu.toString().equals("[baralho:1, baralho:0, baralho:3, baralho:0]")); assertTrue("a lista não andou", Math.abs(rolagem() - r) < 1);
+        // A página manda o mesmo desenho de novo: a carta em que a pessoa está fica.
+        arrastar(p[0] + w * .2f, p[1], -w * .45f, 0); Thread.sleep(600); JSONObject m = new JSONObject().put("b", modelo.getJSONObject("b")); ins.runOnMainSync(() -> v.receber(m)); Thread.sleep(500); assertEquals(1, baralho().topo);
+    }
+    /** O dedo para o lado leva a lista (o Flash em cima fica) e a outra aba entra pelo outro lado. */
+    @Test public void abas() throws Exception {
+        montar("feed-modelo.json"); ins.runOnMainSync(() -> { try { v.receber(new JSONObject().put("lados", new JSONObject().put("e", "aba").put("d", "").put("n", 1))); } catch (Exception e) { throw new RuntimeException(e); } });
+        float w = v.getWidth(), y = v.getHeight() * .62f; View lista = lista(v); View[] k = new View[2]; ins.runOnMainSync(() -> { k[0] = ((ViewGroup) lista).getChildAt(0); k[1] = ((ViewGroup) lista).getChildAt(1); }); float[] x = new float[2]; pediu.clear();
+        long t0 = SystemClock.uptimeMillis(); ev(t0, MotionEvent.ACTION_DOWN, w * .8f, y); for (int i = 1; i <= 8; i++) { ev(t0, MotionEvent.ACTION_MOVE, w * (.8f - .06f * i), y); Thread.sleep(30); }
+        ins.runOnMainSync(() -> { x[0] = k[0].getTranslationX(); x[1] = k[1].getTranslationX(); }); assertTrue("as publicações seguem o dedo " + x[1], x[1] < -w * .25f); assertEquals("o Flash fica", 0, x[0], .1f); foto("abas-1-dedo");
+        ev(t0, MotionEvent.ACTION_UP, w * .32f, y); Thread.sleep(60); assertTrue(pediu + "", pediu.contains("aba-1") && !pediu.toString().contains("arrasto")); Thread.sleep(500);
+        ins.runOnMainSync(() -> { try { v.receber(new JSONObject(modelo.toString()).put("ir", 0).put("entrou", 1)); } catch (Exception e) { throw new RuntimeException(e); } }); Thread.sleep(1200);
+        ins.runOnMainSync(() -> { for (int i = 0; i < ((ViewGroup) lista).getChildCount(); i++) { View q = ((ViewGroup) lista).getChildAt(i); x[0] = Math.max(x[0], Math.abs(q.getTranslationX())); x[1] = q.getAlpha(); } }); assertEquals("tudo no lugar", 0, x[0], .1f); assertEquals(1, x[1], .01f); foto("abas-2");
+        pediu.clear(); arrastar(w * .3f, y, w * .4f, 0); assertTrue("para o Flash, quem faz é a página " + pediu, pediu.contains("arrasto1"));
+    }
+    private View lista(View x) { if (x instanceof androidx.recyclerview.widget.RecyclerView) return x; if (x instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) x).getChildCount(); i++) { View r = lista(((ViewGroup) x).getChildAt(i)); if (r != null) return r; } return null; }
     /** Publicação com 20 fotos: abre só as de perto e continua certa ao deslizar. */
     @Test public void vinte() throws Exception {
         montar("modelos-app.json"); JSONObject b = modelo.getJSONObject("b"); JSONArray o = modelo.getJSONArray("ordem"); String id = null;

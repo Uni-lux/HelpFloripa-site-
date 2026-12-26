@@ -4,11 +4,12 @@
 // reclamações, suporte e o plano. Os dados chegam em tempo real por rede.js (ouvirAvisos) e são
 // desenhados pela lista comum com o painel do sino (avisos-lista.js).
 // =====================================================
+import { irPagina } from "./quadro-rede.js?v=6";
 import {
   $, el, icone, pintarAvatar, urlSegura, tempoRelativo, toast, erroAmigavel,
   fb, eu, dados, refUsuario, ganchos, iniciarRede, carregarMeusSeguindo, botaoSeguir, montarBarraRede, pintarBarraRede,
   ouvirAvisos, aoMudarAvisos, atualizarAvisos, avisosVistosEm, marcarAvisosVistos, rotuloVinculo, abrirComentarios, abrirResultadoEnquete, verRespostasCaixa
-} from "./rede.js?v=262";
+} from "./rede.js?v=263";
 import { TEXTO_RECLAMACAO, linkReclamacao } from "./avisos-reclamacoes.js?v=18";
 import { TEXTO_EQUIPE, linkEquipe, seloOficial, fotoSuporte } from "./avisos-equipe.js?v=3";
 import { textoEnqueteFim, resumoResultado } from "./enquetes.js?v=7";
@@ -17,7 +18,7 @@ import { textoMensagens } from "./mensagens-novas.js?v=4";
 import { criarLista } from "./avisos-lista.js?v=30";
 import { docsPorIds } from "./leituras.js?v=9";
 import { textoFlash } from "./flash-avisos.js?v=4";
-import { ligarPuxar } from "./puxar-atualizar.js?v=20";
+import { ligarPuxar } from "./puxar-atualizar.js?v=21";
 import { pilulaNovidades } from "./novidades.js?v=1";
 
 let vistoAntes = 0, ultimo = null, abriuPedida = false;
@@ -88,11 +89,11 @@ async function abrirItem(i) {
       verRespostasCaixa({ id: s.id, ...s.data() }, i.alvo);
       return;
     }
-    if (i.tipo === "mensagem") { location.href = `mensagens.html?conversa=${encodeURIComponent(i.id)}`; return; }
-    if (i.oficial) { location.href = linkEquipe(i); return; }
-    if (i.tipo.startsWith("reclamacao") || i.tipo === "avaliacao") { location.href = linkReclamacao(i, eu.uid); return; }
-    if (i.tipo === "plano") { location.href = "negocios.html?planos=1"; return; }
-    if (i.tipo === "flash") { location.href = `feed.html?flash=${encodeURIComponent(i.flashId)}`; return; }
+    if (i.tipo === "mensagem") { irPagina(`mensagens.html?conversa=${encodeURIComponent(i.id)}`); return; }
+    if (i.oficial) { irPagina(linkEquipe(i)); return; }
+    if (i.tipo.startsWith("reclamacao") || i.tipo === "avaliacao") { irPagina(linkReclamacao(i, eu.uid)); return; }
+    if (i.tipo === "plano") { irPagina("negocios.html?planos=1"); return; }
+    if (i.tipo === "flash") { irPagina(`feed.html?flash=${encodeURIComponent(i.flashId)}`); return; }
     if (i.tipo === "reacao") {
       const c = await fb.getDoc(fb.doc(fb.db, "comentarios", i.comentarioId)).catch(() => null);
       const p = c?.exists() ? await obterPost(c.data().postId) : null;

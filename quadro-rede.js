@@ -25,6 +25,11 @@ export function subirAoTopo() {
 }
 const ehAAtual = (a) => a.getAttribute("aria-current") === "page" || a.classList.contains("ativo");
 
+/** Abre outra página do site por cima da aba (o voltar traz esta de volta como estava). false = não deu: siga com location.href. */
+export function abrirPorCima(url, opc) { try { return !!casca()?.abrirPagina?.(url, window, opc); } catch { return false; } }
+/** Vai para uma página: por cima da aba, na rede; no lugar desta, fora dela. */
+export function irPagina(url, opc) { if (abrirPorCima(url, opc)) return true; window.__hfNavegando = true; location.href = url; return false; }
+window.__hfIrPagina = irPagina; // páginas com o código dentro do HTML (social.html)
 let ligado = false;
 export function ligarQuadro() {
   if (ligado) return;
@@ -68,6 +73,8 @@ export function ligarQuadro() {
     if (d) { e.preventDefault(); S.ir(d); return; }
     // Perfil de outra pessoa: por cima desta página, que fica como está (rede-app.js abrirPerfil).
     try { const u = new URL(a.href, location.href), p = u.searchParams.get("perfil"); if (u.origin === location.origin && u.pathname.endsWith("/usuarios.html") && p && S.abrirPerfil) { e.preventDefault(); S.abrirPerfil(p, window).then((ok) => { if (!ok) location.href = a.href; }); return; } } catch {}
+    // Outra página do site: por cima desta, que fica como está (rede-app.js abrirPagina).
+    if (abrirPorCima(a.href)) { e.preventDefault(); return; }
     // Página que não é aba: abre neste quadro (o "_top" das gavetas tiraria a pessoa da rede).
     if (a.target === "_top" || a.target === "_parent") {
       let u; try { u = new URL(a.href, location.href); } catch { return; }
