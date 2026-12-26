@@ -101,7 +101,7 @@ ok((await f.evaluate(() => window.__avisos)).some((t) => /enquete saiu/.test(t))
 const icones = await f.evaluate(() => ({ lapis: getComputedStyle(document.querySelector("#btnComporFeed .tc-ic")).backgroundImage, foto: getComputedStyle(document.querySelector("#pubEscolher .ic")).backgroundImage }));
 ok(!/gradient/.test(icones.lapis) && !/gradient/.test(icones.foto), "lápis e ícone de foto sem o azul");
 await p.keyboard.press("Escape"); await p.waitForTimeout(500);
-const tipos = await f.evaluate(() => [...document.querySelectorAll("#tiposFeed button")].map((b) => b.title || b.getAttribute("aria-label")).join(","));
+const tipos = await f.evaluate(() => [...document.querySelectorAll("#abasDiario button")].map((b) => b.textContent).join(","));
 ok(/Vídeos/.test(tipos) && !/Reels/.test(tipos), `filtro sem o nome “Reels” (${tipos})`);
 await p.screenshot({ path: "saida/rede-cubo.png" });
 for (let k = 0; k < 6; k++) await db.doc(`diario/cubo${k}`).delete();

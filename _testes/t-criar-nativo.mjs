@@ -87,8 +87,8 @@ const site = async () => {
   ok(await p.waitForSelector("#folhaPublicar.aberta", { timeout: 9000 }).then(() => true, () => false), "sem a galeria: abre o formulário do site");
   await p.locator("#folhaPublicar [data-fechar]").first().click(); await p.waitForTimeout(600);
   await responder(p, { falha: true }); await trocar(p);
-  ok(await p.waitForSelector("#folhaPublicar.aberta", { timeout: 9000 }).then(() => true, () => false), "app falhou: abre o formulário do site");
-  await p.locator("#folhaPublicar [data-fechar]").first().click(); await p.waitForTimeout(600);
+  ok(await p.waitForSelector(".flash-criar", { timeout: 9000 }).then(() => true, () => false), "app falhou: abre o criador do site");
+  await p.locator(".flash-criar [aria-label='Fechar']").first().click(); await p.waitForTimeout(600);
   await responder(p, { erro: "leitura" }); await trocar(p);
   ok(await espera(p, () => /Não deu para abrir o que você escolheu/.test(document.body.textContent)), "arquivo que não abre: avisa");
   await responder(p, { modo: "javascript:alert(1)" }); await trocar(p); await p.waitForTimeout(700);

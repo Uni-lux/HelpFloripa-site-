@@ -29,7 +29,7 @@ await pb.evaluate(([edu]) => localStorage.setItem("hf-gosto", JSON.stringify({ a
 await pb.evaluate(() => localStorage.removeItem("hf-filtro-diario"));
 await pb.reload();
 await pb.waitForSelector(".post-card", { timeout: 30000 }); await pb.waitForTimeout(2500);
-ok((await pb.locator("#filtroAtual").textContent()) === "Principais", "Diário abre em Principais");
+ok((await pb.locator("#abasDiario [aria-selected=true]").textContent()) === "Para você", "Diário abre em Principais");
 const ordem = await pb.locator("#listaFeed > .post-card, #listaFeed > .feed-em-dia").evaluateAll((cs) => cs.map((c) => c.classList.contains("feed-em-dia") ? "[EM DIA]" : (c.querySelector(".post-texto")?.textContent || "").trim()));
 console.log("    ordem:", ordem.join(" | "));
 const i = (t) => ordem.findIndex((x) => x.startsWith(t));
@@ -38,14 +38,10 @@ ok(i("[EM DIA]") === 2, "novidades de quem ele segue primeiro, depois \"Você es
 ok(i("Bolo") === i("[EM DIA]") + 1, "gosto: nas sugestões, a do autor/hashtag que ele curte vem primeiro (sem seguir)");
 const primeiraAna = Math.min(i("Novidade da Ana"), i("Outra da Ana")), primeiraFabi = Math.min(i("Pintura"), i("Muro"));
 ok(primeiraAna >= 0 && primeiraAna < primeiraFabi, "quem ele segue vem antes de quem ele não segue (mesmo engajamento)");
-await pb.locator("#filtroFeedBtn").tap(); await pb.waitForTimeout(400);
-const opcoes = await pb.locator("#opcoesCorpo button").allTextContents();
-ok(opcoes.length === 3 && opcoes[0].includes("Principais") && opcoes[1].includes("Seguindo") && opcoes[2].includes("Amigos"), "filtros: Principais, Seguindo e Amigos → " + opcoes.map((o) => o.replace(/\s+/g, " ").slice(0, 30)).join(" / "));
-await pb.screenshot({ path: "saida/filtros-diario.png" });
-await pb.locator("#opcoesCorpo button", { hasText: "Amigos" }).tap(); await pb.waitForTimeout(2500);
+await pb.locator('#abasDiario [data-dia="amigos"]').tap(); await pb.waitForTimeout(2500);
 ok((await pb.locator("#listaFeed").textContent()).includes("Seus amigos ainda não publicaram"), "Amigos: sem amigos (Ana não segue o Bruno de volta)");
 // Interagir conta no gosto: salvar a publicação da Fabi dá pontos para ela e fica no aparelho.
-await pb.locator("#filtroFeedBtn").tap(); await pb.locator("#opcoesCorpo button", { hasText: "Principais" }).tap(); await pb.waitForTimeout(2500);
+await pb.locator('#abasDiario [data-dia="principais"]').tap(); await pb.waitForTimeout(2500);
 await pb.locator(".post-card", { hasText: "Pintura da sala" }).locator(".acao.salvar").tap(); await pb.waitForTimeout(1200);
 const g = await pb.evaluate(() => JSON.parse(localStorage.getItem("hf-gosto") || "{}"));
 ok((g.a?.[U.fabi]?.v || 0) >= 3, "salvar soma no gosto do autor → " + JSON.stringify(g.a?.[U.fabi]));

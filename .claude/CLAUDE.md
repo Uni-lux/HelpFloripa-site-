@@ -4679,6 +4679,9 @@ chat da equipe).
   **Publicar (pedido dele com prints, 26/12/2026): o "+" abre SEMPRE o formulário; a galeria só ao tocar em "Escolher as fotos/o vídeo" ou Imagem** (o começo nativo do `criar-nativo.js` ficou só no Flash).
   Tipos em pílula clara (preta no tema claro), a foto/vídeo/enquete/pergunta antes do texto (`#folhaPublicar[data-tipo]`, `order` no rede.css), cores neutras, Ajustes com o detalhe fechado, Agendar com dia e hora do site,
   modelos de texto só no tipo Texto. Teste `STORAGE=1 t-publicar.mjs [claro]` (os 5 tipos e as 8 ferramentas até a gravação).
+  **Marca da rede social = "Uni" (26/12/2026, ele propôs: "Uni com o U da Uni-lux com a estrela"; no lugar da ponte):** SVG dentro do feed.html (`.marca-uni`: U laranja com a estrela, "ni" na cor do texto; o desenho é o da foto da Uni-lux
+  no GitHub). **Abas do Diário em texto, embaixo da marca (print dele do TikTok):** Para você · Seguindo · Amigos · Vídeos · Textos (`ABAS_DIARIO`, `#abasDiario [data-dia]` no feed.js); saíram "Principais ▾" e os ícones, NÃO voltar. A faixa some e volta com o
+  topo. A bolinha do seu flash tem sempre o mesmo tamanho (a fileira baixinha `so-meu` saiu). Teste `t-marca-uni.mjs`.
 - **ONDE PARAMOS (25/12/2026, fim do chat; leia primeiro):** etapa 4 do roteiro (revisão por área). Áreas 1 (acesso e institucionais) e 2 (Início e vitrines)
   prontas e no ar (PRs #389 a #391). **PRÓXIMA (26/12/2026, pedido dele): a REDE SOCIAL, começando pelo Diário; ver o item "Rede social primeiro". Depois: área 3, Meus negócios e planos** (`negocios.html/js/css`, gaveta `planos.js`), no mesmo estilo: compacto, linhas
   curtas, detalhe dentro da opção, sem explicação longa, com referência nas grandes plataformas. Regras e `functions:apagarConta` publicadas em 25/12: nada esperando publicação.

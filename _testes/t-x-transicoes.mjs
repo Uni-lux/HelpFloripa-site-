@@ -19,10 +19,10 @@ const W = await p.evaluate(() => innerWidth);
 const f = feed();
 const info = await f.evaluate(() => {
   const fab = document.getElementById("btnComporFeed");
-  return { fab: fab.classList.contains("fab-hf"), lapis: !!document.querySelector(".topo #btnComporFeed"), ponte: !!document.querySelector(".topo .marca-ponte .marca-diare") };
+  return { fab: fab.classList.contains("fab-hf"), lapis: !!document.querySelector(".topo #btnComporFeed"), ponte: !!document.querySelector(".topo .marca-uni svg") };
 });
 ok(info.fab && !info.lapis, "o + fica do lado (como no X), fora do topo");
-ok(info.ponte, "topo com o símbolo da ponte");
+ok(info.ponte, "topo com a marca Uni");
 await p.screenshot({ path: "saida/x-diario.png" });
 await f.locator("#btnComporFeed").tap(); await p.waitForTimeout(600);
 ok(await f.evaluate(() => !!document.querySelector("#folhaPublicar.aberta")), "tocar no + abre a nova publicação");

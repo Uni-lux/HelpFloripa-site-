@@ -34,7 +34,7 @@ try {
   // Diário no filtro "Seguindo" (a Ana não segue a si mesma: antes a publicação dela não aparecia aqui).
   await p.evaluate(() => localStorage.setItem("hf-filtro-diario", "seguindo"));
   await p.reload(); await p.waitForSelector("#btnComporFeed", { timeout: 30000 }); await p.waitForTimeout(2000);
-  ok((await p.locator("#filtroAtual").textContent()).trim() === "Seguindo", "Diário no filtro Seguindo");
+  ok((await p.locator("#abasDiario [aria-selected=true]").textContent()).trim() === "Seguindo", "Diário no filtro Seguindo");
 
   // ---------- 1) Diário: vídeo com capa, em segundo plano ----------
   await p.click("#btnComporFeed"); await p.waitForSelector("#folhaPublicar.aberta"); await p.waitForTimeout(400);

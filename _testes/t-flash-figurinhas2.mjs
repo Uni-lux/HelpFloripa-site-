@@ -76,7 +76,7 @@ await p.goto("http://127.0.0.1:5057/feed.html?local=-27.6602,-48.5203&n=" + enco
 await p.waitForSelector("#feedLugar", { timeout: 15000 }); await p.waitForTimeout(2500);
 ok((await p.textContent("#feedLugar h2")).includes("Tapera da Base, Florianópolis"), "lugar: nome inteiro no cabeçalho");
 ok(/publicaç/.test(await p.textContent("#feedLugar .fl-qtd")), "lugar: quantas publicações → " + (await p.textContent("#feedLugar .fl-qtd")));
-ok(await p.locator("#storiesFeed").isHidden() && await p.locator("#filtroFeed").isHidden(), "lugar: sem a fileira do Flash e sem a linha de filtros apertada");
+ok(await p.locator("#storiesFeed").isHidden() && await p.locator("#abasDiario").isHidden(), "lugar: sem a fileira do Flash e sem a linha de filtros apertada");
 ok(await p.locator("#feedLugar .fl-bt", { hasText: "Como chegar" }).count() === 1 && await p.locator("#feedLugar .fl-bt", { hasText: "Publicar aqui" }).count() === 1, "lugar: Como chegar e Publicar aqui");
 await p.screenshot({ path: "saida/fg2-lugar.png" });
 await p.locator("#feedLugar .fl-voltar").tap(); await p.waitForTimeout(1500);
