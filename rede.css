@@ -4824,3 +4824,16 @@ body:not(.aba-explorar):not(.modo-lugar):has(#abasDiario) .topo { border-bottom-
 .ppv-corpo .post-midia-f video, .ppv-corpo .post-midia-f .car-trilho img, .ppv-corpo .casada-foto img { max-height: calc(100dvh - 300px); }
 .ppv-corpo .video-som { bottom: 10px; }
 @media (max-width: 700px) { .folha-feed .folha-corpo, .folha.folha-feed > * { border-left: 0; border-right: 0; } }
+
+/* Capa: ícone de foto quando está vazia e vídeo curto por cima da foto (capa-perfil.js) */
+.capa-vazia { position: absolute; inset: 0; display: grid; place-items: center; color: var(--text); opacity: .28; pointer-events: none; }
+.capa-vazia .i { width: 38px; height: 38px; }
+.pf2 .capa-vazia { inset: 0 0 24px; }
+.pf-capa > video, .ed-capa > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+/* Perfil de outra pessoa chegando: o desenho do perfil no lugar de uma tela parada */
+#ppCabecalho.carregando .pf-nome, #ppCabecalho.carregando .avatar, .pp-esq { background: var(--panel-2); color: transparent; animation: ppEsq 1.1s ease-in-out infinite alternate; }
+#ppCabecalho.carregando .pf-nome { width: 170px; height: 22px; border-radius: 8px; }
+#ppCabecalho.carregando .pf-stats { opacity: .35; }
+#ppCabecalho.carregando .capa-vazia { display: none; }
+.pp-esq { aspect-ratio: 4 / 5; border-radius: 10px; pointer-events: none; }
+@keyframes ppEsq { from { opacity: 1; } to { opacity: .55; } }
