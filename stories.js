@@ -16,7 +16,7 @@ import {
   fotosDoPost, urlSegura, lerResumosEstrelas, escolherLocal as escolherLugar, CORES_FIG, temaFig, comMencoes, uidsMencionados,
   responderNoChat, cartaoRespostaCaixa, comPerfilDeQuemRespondeu, fecharFolha, ajudaPublico, votosDaEnquete
 , proteger, ehProtegido, ligarStorage, publicacaoGuardada, abrirCompositor, abrirCompositorCom
-} from "./rede.js?v=258";
+} from "./rede.js?v=259";
 import { FILTROS, semFiltro, aplicarFiltro, imagemFiltrada, FiltroGL } from "./filtros-foto.js?v=3";
 import { lerPlano, nivelPlano } from "./planos-base.js?v=17";
 import { combinaPublico, leitorDe, temPublico, resumoPublico, publicoParaGravar } from "./publico-alvo.js?v=1";
@@ -28,6 +28,7 @@ import { flashesDoNegocio, avisarFlashNegocio } from "./flash-negocio.js?v=31";
 import { minhaPosicao } from "./perto.js?v=3";
 import { lerFlashTexto, pegarGuardado } from "./flash-direto.js?v=1";
 import { criarPronto, criarNativo } from "./criar-nativo.js?v=1";
+import { flashPronto, ligarFlashNativo } from "./flash-nativo.js?v=1";
 import { comoChegar } from "./como-chegar.js?v=9";
 import { ehVideo, naMemoria, duracaoVideo, subirVideo, erroVideo, partesDoVideo, comTrecho, ligarTrecho, trechoDe, MAX_PARTES, PARTE_S, comCapa, quadroDoVideo, capaValida } from "./video-arquivo.js?v=7";
 import { enviarEmSegundoPlano } from "./envio-fundo.js?v=3";
@@ -1192,19 +1193,23 @@ function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTex
   const bX = el("button", "flash-ferr-btn"); bX.type = "button"; bX.setAttribute("aria-label", "Fechar"); bX.appendChild(icone("fechar", "i s"));
   const ferramentas = el("div", "flash-ferr");
   // Configurações do Flash (engrenagem) ao lado do X; o selo mostra quando vai só para os Amigos próximos.
-  const bCfg = el("button", "flash-ferr-btn"); bCfg.type = "button"; bCfg.setAttribute("aria-label", "Configurações do Flash"); bCfg.title = "Configurações"; bCfg.appendChild(icone("config", "i s"));
+  // "Quem vê" (26/12/2026, estilo novo): público, Amigos próximos, onde publicar e configurações ficam num painel só, aberto pela pílula de baixo
+  // (antes eram 4 botões no alto do cartão).
+  const linhaQuem = (cls, ic, nome) => { const b = el("button", "fq-linha" + (cls ? " " + cls : "")); b.type = "button"; const tx = el("span", "tx"); b._sub = el("small"); tx.append(el("strong", null, nome), b._sub); b.append(typeof ic === "string" ? icone(ic, "i s") : ic, tx, el("i", "ok")); return b; };
+  const bCfg = linhaQuem("fq-cfg", "config", "Configurações do Flash"); bCfg.setAttribute("aria-label", "Configurações do Flash");
   // Amigos próximos (como no Instagram, escolhido em cada flash): estrela verde acesa = só para a sua lista.
   // Começa como está nas Configurações do Flash.
   // Todo flash começa para todos (como no Instagram); a estrela verde escolhe os Amigos próximos só para este.
   let paraAmigos = false;
-  const bAmigos = el("button", "flash-ferr-btn flash-amigos"); bAmigos.type = "button";
-  bAmigos.innerHTML = '<svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.8l2.5 5.2 5.7.8-4.1 4 1 5.6L12 16.7l-5.1 2.7 1-5.6-4.1-4 5.7-.8z" fill="currentColor"/></svg>';
+  const bAmigos = linhaQuem("flash-amigos", (() => { const x = document.createElement("template"); x.innerHTML = '<svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.8l2.5 5.2 5.7.8-4.1 4 1 5.6L12 16.7l-5.1 2.7 1-5.6-4.1-4 5.7-.8z" fill="currentColor"/></svg>'; return x.content.firstChild; })(), "Amigos próximos");
+  const bTodos = linhaQuem("fq-todos", "comunidade", "Todos"); bTodos.addEventListener("click", () => { if (paraAmigos) bAmigos.click(); });
   const pintarAmigos = () => {
     bAmigos.classList.toggle("on", paraAmigos); bAmigos.setAttribute("aria-pressed", String(paraAmigos));
     bAmigos.setAttribute("aria-label", paraAmigos ? "Só para os Amigos próximos (toque para todos)" : "Para todos que seguem você (toque para os Amigos próximos)");
-    bAmigos.title = paraAmigos ? "Amigos próximos" : "Todos";
+    const na = configFlash().amigos.length; bAmigos._sub.textContent = na ? `${na} ${na === 1 ? "pessoa" : "pessoas"}` : "Escolher pessoas";
+    bTodos.classList.toggle("on", !paraAmigos); bTodos.setAttribute("aria-pressed", String(!paraAmigos)); bTodos._sub.textContent = "Quem segue você";
+    pintarQuem();
     publicar.classList.toggle("amigos", paraAmigos);
-    publicar.firstChild.textContent = paraAmigos ? "Amigos próximos" : "Compartilhar";
     if (!meusNeg.length) dica.textContent = dicaPadrao();
   };
   bAmigos.addEventListener("click", async () => {
@@ -1220,10 +1225,10 @@ function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTex
   // Público deste flash (idade, gênero, lugar, seguidores), como no Diário: a página "Público" em tela cheia.
   // Começa com o público padrão das Configurações do Flash (se tiver); dá para mudar em cada flash.
   let alvo = configFlash().alvo || null;
-  const bAlvo = el("button", "flash-ferr-btn flash-alvo"); bAlvo.type = "button"; bAlvo.appendChild(icone("alvo", "i s"));
+  const bAlvo = linhaQuem("flash-alvo", "alvo", "Público");
   const pintarAlvo = () => {
     const tem = !!alvo; bAlvo.classList.toggle("on", tem);
-    bAlvo.title = tem ? "Público: " + resumoPublico(alvo) : "Público: todos";
+    bAlvo._sub.textContent = tem ? resumoPublico(alvo) : "Idade, gênero e lugar"; pintarQuem();
     bAlvo.setAttribute("aria-label", tem ? `Público deste flash: ${resumoPublico(alvo)} (toque para mudar)` : "Público deste flash: todos (toque para escolher)");
   };
   bAlvo.addEventListener("click", async () => {
@@ -1234,8 +1239,21 @@ function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTex
     document.body.classList.add("travado");
     toast(alvo ? `Este flash vai para: ${resumoPublico(alvo)}` : "Este flash vai para todos que seguem você");
   });
+  const bQuem = el("button", "flash-quemve"); bQuem.type = "button";
+  function pintarQuem() {
+    const t = paraAmigos ? "Amigos" : alvo ? "Público" : "Todos";
+    bQuem.className = "flash-quemve" + (paraAmigos ? " amigos" : ""); bQuem.setAttribute("aria-label", `Quem vê este flash: ${paraAmigos ? "Amigos próximos" : alvo ? resumoPublico(alvo) : "todos que seguem você"}`);
+    bQuem.replaceChildren(icone(paraAmigos ? "estrela" : alvo ? "alvo" : "comunidade", "i xs"), el("span", null, t));
+  }
+  bQuem.addEventListener("click", () => {
+    palco.querySelector(".flash-figs")?.remove(); pintarAmigos(); pintarAlvo();
+    const pn = el("div", "flash-figs fl-folha flash-quem"), cab = el("div", "fe-cab"), ok = el("button", "fe-pronto", "Pronto"); ok.type = "button"; ok.addEventListener("click", () => pn.remove());
+    cab.append(el("strong", "figs-tit", "Quem vê"), el("span", "esp"), ok);
+    const l = el("div", "fq-lista"); l.append(bTodos, bAmigos, bAlvo); if (meusNeg.length) { l.append(bOnde); resumoDestino(); } l.append(bCfg);
+    pn.append(cab, l); palco.appendChild(pn);
+  });
+  const esq = el("div", "flash-esq"); esq.append(bX);
   pintarAlvo();
-  const esq = el("div", "flash-esq"); esq.append(bX, bCfg, bAmigos, bAlvo);
   topo.append(esq, ferramentas);
   const lixo = el("div", "flash-lixo"); lixo.appendChild(icone("lixo", "i s")); lixo.setAttribute("aria-hidden", "true");
   // Desenho do pincel: fica entre a foto e os textos (e sai igual na foto publicada).
@@ -1247,25 +1265,24 @@ function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTex
   const mTexto = el("button", null, "Aa  Texto"); mTexto.type = "button"; mTexto.setAttribute("role", "tab");
   modos.append(mFoto, mTexto);
   const publicar = el("button", "flash-publicar"); publicar.type = "button";
-  const raioPub = el("b"); raioPub.appendChild(icone("raio", "i s"));
-  publicar.append(el("span", null, "Compartilhar"), raioPub);
-  const linhaBaixo = el("div", "flash-linha"); linhaBaixo.append(modos, publicar);
+  publicar.append(el("span", null, "Compartilhar"));
+  const linhaBaixo = el("div", "flash-linha"); linhaBaixo.append(modos, bQuem, publicar);
   const dica = el("small", "flash-dica", "Fica 24 horas para quem segue você · você vê quem viu");
   const dicaPadrao = () => (paraAmigos ? "Fica 24 horas só para os seus Amigos próximos" : "Fica 24 horas para quem segue você") + (alvo ? ` · público: ${resumoPublico(alvo)}` : " · você vê quem viu");
   // "Publicar em": seu perfil e/ou os seus perfis de negócio (um, alguns ou todos). Só aparece se você tem negócio.
   // Fica num botão da barra de cima (e nas figurinhas), para não ocupar o espaço embaixo do cartão.
   const dest = { perfil: true, negocios: new Set() };
   let meusNeg = [];
-  const bOnde = el("button", "flash-ferr-btn flash-onde"); bOnde.type = "button"; bOnde.title = "Publicar em"; bOnde.setAttribute("aria-label", "Onde publicar");
+  const bOnde = linhaQuem("flash-onde", "loja", "Publicar em");
   const contaOnde = el("b", "flash-onde-n");
-  bOnde.append(icone("loja", "i s"), contaOnde);
+  bOnde.appendChild(contaOnde);
   const resumoDestino = () => {
     const nomes = meusNeg.filter((n) => dest.negocios.has(n.id)).map((n) => n.nome);
     const onde = [dest.perfil ? "no seu perfil" : "", ...nomes].filter(Boolean);
     const total = onde.length;
     contaOnde.textContent = String(total); contaOnde.hidden = total < 2 && dest.perfil;
     bOnde.classList.toggle("on", !!dest.negocios.size);
-    bOnde.setAttribute("aria-label", `Onde publicar: ${onde.join(", ")}`);
+    bOnde.setAttribute("aria-label", `Onde publicar: ${onde.join(", ")}`); bOnde._sub.textContent = onde.join(", ").replace("no seu perfil", "Seu perfil");
     dica.textContent = !meusNeg.length ? dicaPadrao()
       : `Fica 24 h ${total > 1 ? "em " + onde.slice(0, -1).join(", ") + " e " + onde.slice(-1) : onde[0] === "no seu perfil" ? "no seu perfil" : "no perfil de " + onde[0]} · toque para mudar`;
     dica.classList.toggle("clicavel", !!meusNeg.length);
@@ -1304,6 +1321,7 @@ function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTex
     };
     pintarL();
   }
+  palco.addEventListener("click", (e) => { if (e.target.classList?.contains("fl-folha")) e.target.remove(); }); // tocar fora da folha de baixo
   bOnde.addEventListener("click", escolherDestinos);
   dica.addEventListener("click", () => { if (meusNeg.length) escolherDestinos(); });
   // Flash nos perfis de negócio faz parte dos planos: sem plano ativo, publica só no seu perfil.
@@ -1372,7 +1390,7 @@ function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTex
   bArroba.append(el("span", "arr", "@"), contaArroba);
   bArroba.addEventListener("pointerdown", (e) => e.preventDefault());
   const bPincel = el("button", "flash-ferr-btn"); bPincel.type = "button"; bPincel.setAttribute("aria-label", "Desenhar"); bPincel.title = "Desenhar"; bPincel.appendChild(icone("pincel", "i s"));
-  const bFiltros = el("button", "flash-ferr-btn", "✨"); bFiltros.type = "button"; bFiltros.setAttribute("aria-label", "Filtros"); bFiltros.title = "Filtros";
+  const bFiltros = el("button", "flash-ferr-btn"); bFiltros.innerHTML = '<svg class="i s" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8.5" r="4.7"/><circle cx="8" cy="15.300" r="4.7"/><circle cx="16" cy="15.300" r="4.7"/></svg>'; bFiltros.type = "button"; bFiltros.setAttribute("aria-label", "Filtros"); bFiltros.title = "Filtros";
   // Foto (ou câmera) dentro de uma caixa: o filtro de cor vai na caixa e a "pele suave" é uma cópia desfocada por cima.
   const fotoBox = el("div", "flash-fotobox");
   // Câmera do próprio app (como Instagram e TikTok)
@@ -1430,12 +1448,11 @@ function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTex
       bLetra.style.font = L.css.replace("1em", "15px");
       if (!area.isConnected) palco.appendChild(area);
       ferramentas.append(bLetra, bFundo, bFig, bArroba, bPincel, bImagens);
-      if (meusNeg.length) ferramentas.append(bOnde);
-      if (document.activeElement !== area) setTimeout(() => area.focus(), 60);
+      if (document.activeElement !== area) setTimeout(() => { if (!fundo.classList.contains("no-app")) area.focus(); }, 60); // no app o teclado é o do editor dele
     } else if (cam) {
       midiaBox.appendChild(camBox);
       pintarFiltroNaTela();
-      pintarTira();
+      pintarFiltros();
       camUI.prepend(tiraFiltros);
       palco.append(camUI, contagemCam);
       const temLanterna = !virada && !!cam.stream.getVideoTracks()[0]?.getCapabilities?.().torch;
@@ -1446,17 +1463,17 @@ function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTex
       if (foto) {
         midiaBox.appendChild(fotoBox); posicionar(); pintarFiltroNaTela();
         ferramentas.append(bAa, bFig, bArroba, bPincel, bFiltros, bImagens);
-        if (meusNeg.length) ferramentas.prepend(bOnde);
         bFiltros.classList.toggle("on", filtrosAbertos);
-        if (filtrosAbertos) { pintarTira(); palco.appendChild(tiraFiltros); }
+        if (filtrosAbertos) { pintarFiltros(); palco.appendChild(tiraFiltros); }
       } else {
-        midiaBox.appendChild(video.el); ferramentas.append(bArroba, bTrocar); if (meusNeg.length) ferramentas.prepend(bOnde);
+        midiaBox.appendChild(video.el); ferramentas.append(bArroba, bTrocar);
         // As partes (vídeo longo) ficam na fileira de baixo, fora do cartão (antes um aviso cobria a legenda).
       }
       palco.appendChild(legenda);
     } else {
       palco.appendChild(escolher);
     }
+    fundo.classList.toggle("com-midia", modo === "foto" && !!(foto || video));
     palco.classList.toggle("com-camera", !!cam && modo === "foto");
     palco.classList.toggle("com-filtros", filtrosAbertos && !!foto && !cam);
     publicar.disabled = !prontoParaPublicar();
@@ -1538,7 +1555,7 @@ function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTex
   const digitandoAqui = () => { const a = document.activeElement; return !!a && fundo.contains(a) && (a.tagName === "TEXTAREA" || (a.tagName === "INPUT" && !/^(range|checkbox|radio|button|submit)$/.test(a.type))); };
   let alturaFixa = 0, larguraFixa = 0, vhMax = 0;
   function medirCartao() {
-    if (!fundo.isConnected) return;
+    if (!fundo.isConnected || fundo.classList.contains("no-app")) return; // no app o cartão tem o lugar e o tamanho que ele manda
     const vh = window.visualViewport?.height || innerHeight;
     if (innerWidth !== larguraFixa) vhMax = 0;
     // Tela bem mais baixa que a maior já vista nesta largura = teclado aberto (mesmo no instante em que o foco
@@ -1746,7 +1763,7 @@ function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTex
   }
   function abrirImagens() {
     palco.querySelector(".flash-figs")?.remove();
-    const pn = el("div", "flash-figs flash-imagens");
+    const pn = el("div", "flash-figs fl-folha flash-imagens");
     const cab = el("div", "fe-cab"); const ok = el("button", "fe-pronto", "Fechar"); ok.type = "button";
     cab.append(el("strong", "figs-tit", "Fotos"), el("span", "esp"), ok);
     ok.addEventListener("click", () => pn.remove());
@@ -1881,6 +1898,16 @@ function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTex
       else t.y = Math.min(0.95, (r.bottom + 14 - pr.top) / pr.height);
     }
   }
+  // Foi para a lixeira.
+  function apagarFig(t) { t.el.remove(); textos.splice(textos.indexOf(t), 1); vibrar(12); pintarArroba(); renomearUltimo(`Apagar ${nomeFig(t)}`); avisarHist(`${nomeFig(t, true)} ${/^(foto|enquete|caixa|menção|localização|hashtag|figurinha|contagem)/.test(nomeFig(t)) ? "apagada" : "apagado"} · toque em ↶ para desfazer`, true); }
+  // Um toque parado: abre a edição, troca o estilo ou o tamanho.
+  function tocarFig(t) {
+    if (t.enq) editarEnquete(t); else if (t.cx) editarCaixa(t); else if (t.ct) editarContagem(t); else if (t.lk) escolherNegocio(t);
+    else if (t.ft) { if (t.estilo !== 3) t.estilo = ((t.estilo || 0) + 1) % 3; /* 3 = figurinha pronta (resposta): só vem para a frente */ camada.appendChild(t.el); textos.push(textos.splice(textos.indexOf(t), 1)[0]); t.el.replaceChildren(); pintarTexto(t); }
+    else if (t.fig) { t.estilo = (t.estilo + 1) % EST_FIG.length; pintarTexto(t); }
+    else if (t.emoji) { t.tam = t.tam >= 0.26 ? 0.1 : +(t.tam + 0.06).toFixed(3); pintarTexto(t); }
+    else editarTexto(t);
+  }
   const vibrar = (ms = 8) => { try { navigator.vibrate?.(ms); } catch {} };
   function soltarGesto(ev) {
     if (!gesto.t || !gesto.pts.has(ev.pointerId)) return;
@@ -1889,7 +1916,7 @@ function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTex
     const t = gesto.t, mexeu = gesto.mexeu, foiDois = gesto.dois, noLixo = gesto.noLixo;
     if (gesto.quadro) { cancelAnimationFrame(gesto.quadro); gesto.quadro = 0; moverFig(t); }
     zerarGesto();
-    if (noLixo && ev.type === "pointerup") { t.el.remove(); textos.splice(textos.indexOf(t), 1); vibrar(12); pintarArroba(); renomearUltimo(`Apagar ${nomeFig(t)}`); avisarHist(`${nomeFig(t, true)} ${/^(foto|enquete|caixa|menção|localização|hashtag|figurinha|contagem)/.test(nomeFig(t)) ? "apagada" : "apagado"} · toque em ↶ para desfazer`, true); return; }
+    if (noLixo && ev.type === "pointerup") { apagarFig(t); return; }
     if (mexeu) { limitar(t, medidas().W, medidas().H); afastarDosBotoes(t); moverFig(t); }
     if (mexeu || foiDois || ev.type !== "pointerup") return;
     // toque parado. O painel que abre agora fica embaixo do dedo e o "click" deste mesmo toque caía nele (na figurinha de
@@ -1897,11 +1924,7 @@ function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTex
     const engolir = (e) => { e.stopPropagation(); e.preventDefault(); };
     window.addEventListener("click", engolir, { capture: true, once: true });
     setTimeout(() => window.removeEventListener("click", engolir, true), 450);
-    if (t.enq) editarEnquete(t); else if (t.cx) editarCaixa(t); else if (t.ct) editarContagem(t); else if (t.lk) escolherNegocio(t);
-    else if (t.ft) { if (t.estilo !== 3) t.estilo = ((t.estilo || 0) + 1) % 3; /* 3 = figurinha pronta (resposta): só vem para a frente */ camada.appendChild(t.el); textos.push(textos.splice(textos.indexOf(t), 1)[0]); t.el.replaceChildren(); pintarTexto(t); }
-    else if (t.fig) { t.estilo = (t.estilo + 1) % EST_FIG.length; pintarTexto(t); }
-    else if (t.emoji) { t.tam = t.tam >= 0.26 ? 0.1 : +(t.tam + 0.06).toFixed(3); pintarTexto(t); }
-    else editarTexto(t);
+    tocarFig(t);
   }
   // 2º dedo em qualquer lugar do cartão enquanto uma figurinha está segura: entra no gesto (não mexe na foto de fundo).
   palco.addEventListener("pointerdown", (ev) => {
@@ -2006,7 +2029,7 @@ function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTex
   // Painel de figurinhas: Horário, Data e Localização (a do perfil; dá para mudar).
   function abrirFigurinhas() {
     palco.querySelector(".flash-figs")?.remove();
-    const pn = el("div", "flash-figs");
+    const pn = el("div", "flash-figs fl-folha");
     const cab = el("div", "fe-cab"); const ok = el("button", "fe-pronto", "Fechar"); ok.type = "button";
     cab.append(el("strong", "figs-tit", "Figurinhas"), el("span", "esp"), ok);
     const grade = el("div", "figs-grade");
@@ -2764,8 +2787,17 @@ function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTex
 
   // Janela de escrever (por cima do cartão). Em cima: alinhamento, fundo atrás do texto e Pronto; na lateral, a régua
   // do tamanho; embaixo (logo acima do teclado), as letras com o nome de cada uma e as cores.
+  // O texto ficou pronto (daqui ou do teclado do app): novo, mudado ou, vazio, apagado.
+  function concluirTexto(t, tmp, escrito) {
+      const texto = limparSpam(escrito, 6).trim();
+      if (texto && contarHashtags(texto) + hashtagsFora(t) > MAX_HASHTAGS) { toast(`Até ${MAX_HASHTAGS} hashtags por flash (somando figurinhas, textos e legenda).`); return; }
+      if (t && !texto) { marcar(`Apagar ${nomeFig(t)}`); t.el.remove(); textos.splice(textos.indexOf(t), 1); return; }
+      if (!texto) return;
+      tmp.texto = texto;
+      if (!t) criarTexto(tmp); else { marcar(`Editar ${nomeFig(t)}`); Object.assign(t, tmp); pintarTexto(t); }
+      pintarArroba();
+  }
   function editarTexto(t) {
-    const novo = !t;
     const tmp = t ? { alinha: "center", ...t } : { texto: "", x: 0.5, y: 0.42, tam: 0.075, letra: 0, cor: "#ffffff", destaque: false, alinha: "center" };
     const ed = el("div", "flash-edtxt");
     const cab = el("div", "fe-cab");
@@ -2811,16 +2843,7 @@ function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTex
     // Fundo: sem → cor cheia → escuro transparente → sem.
     bDe.addEventListener("click", () => { if (tmp.destaque) { tmp.destaque = false; tmp.vidro = true; } else if (tmp.vidro) tmp.vidro = false; else tmp.destaque = true; pintarEd(); });
     tam.addEventListener("input", () => { tmp.tam = Number(tam.value); pintarEd(); });
-    const concluir = () => {
-      const texto = limparSpam(campo.value, 6).trim();
-      ed.remove();
-      if (texto && contarHashtags(texto) + hashtagsFora(t) > MAX_HASHTAGS) { toast(`Até ${MAX_HASHTAGS} hashtags por flash (somando figurinhas, textos e legenda).`); return; }
-      if (t && !texto) { marcar(`Apagar ${nomeFig(t)}`); t.el.remove(); textos.splice(textos.indexOf(t), 1); return; }
-      if (!texto) return;
-      tmp.texto = texto;
-      if (novo) criarTexto(tmp); else { marcar(`Editar ${nomeFig(t)}`); Object.assign(t, tmp); pintarTexto(t); }
-      pintarArroba();
-    };
+    const concluir = () => { ed.remove(); concluirTexto(t, tmp, campo.value); };
     ok.addEventListener("click", concluir);
     // Tocar fora do texto (na parte escura) também conclui, como nos outros apps.
     ed.addEventListener("click", (e) => { if (e.target === ed) concluir(); });
@@ -2960,7 +2983,7 @@ function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTex
     g.drawImage(fonte, (fw - lado) / 2, (fh - lado) / 2, lado, lado, 0, 0, 96, 96);
     return c;
   }
-  function pintarTira() {
+  function pintarFiltros() {
     amostraBase = pegarAmostra() || amostraBase;
     tiraFiltros.replaceChildren(...FILTROS.map((f) => {
       const b = el("button", "flash-filtro" + (f.id === filtro.id ? " on" : "")); b.type = "button"; b.setAttribute("role", "option"); b.setAttribute("aria-selected", String(f.id === filtro.id));
@@ -3026,7 +3049,7 @@ function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTex
       }, 4000);
       modo = "foto"; pintar();
       // Quando o primeiro quadro chega: amostras reais nas bolinhas dos filtros.
-      camVideo.addEventListener("loadeddata", () => { if (cam) pintarTira(); }, { once: true });
+      camVideo.addEventListener("loadeddata", () => { if (cam) pintarFiltros(); }, { once: true });
     } catch (e) {
       cam = null; palco.classList.remove("abrindo-cam");
       if (e?.name === "NotAllowedError") { try { localStorage.removeItem("hf-cam-ok"); } catch {} }
@@ -3333,8 +3356,9 @@ function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTex
       } catch (e) { toast("Não foi possível abrir: " + erroAmigavel(e)); }
   }
 
+  let nativo = null;
   const fechar = () => {
-    soltarZoom();
+    soltarZoom(); nativo?.fechar();
     pararCamera();
     window.removeEventListener("pointermove", moverGesto, true); window.removeEventListener("pointerup", soltarGesto, true); window.removeEventListener("pointercancel", soltarGesto, true);
     try { video?.el.pause(); } catch {}
@@ -3604,6 +3628,17 @@ function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTex
         sublinharArrobas(g, l, esq, y, px);
       });
   }
+  // Uma figurinha sozinha, com o MESMO desenho da foto publicada, num recorte transparente (flash-nativo.js: o app mostra e mexe nela).
+  function recorteDaFig(t, OW) {
+    const m = document.createElement("canvas").getContext("2d"), px = Math.round(t.tam * OW); let w, h;
+    if (t.ft) { w = t.tam * OW; h = t.estilo === 2 ? w : w * (t.img.naturalHeight / t.img.naturalWidth); }
+    else if (t.fig) { m.font = `${t.fig === "hora" ? 800 : 750} ${px}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`; w = px * (MED_FIG.padE + MED_FIG.chip + MED_FIG.gap + MED_FIG.padD) + m.measureText(rotuloFig(t)).width; h = px * MED_FIG.alt; }
+    else { m.font = LETRAS[t.letra].css.replace("1em", px + "px"); const ls = quebrarLinhas(m, t.texto, OW * 0.88); w = Math.max(...ls.map((l) => m.measureText(l).width)) + (t.destaque || t.vidro ? px * 0.7 : 0); h = ls.length * px * 1.22 + px * 0.1; }
+    const folga = Math.ceil(t.ft ? (t.estilo === 3 ? 0 : w * 0.09) : px * 0.75), W = Math.ceil(w + folga * 2), H = Math.ceil(h + folga * 2);
+    const c = document.createElement("canvas"); c.width = Math.max(1, W); c.height = Math.max(1, H); const g = c.getContext("2d"), OH = OW * 16 / 9;
+    g.translate(W / 2 - OW / 2, H / 2 - OH / 2); desenharUma(g, { ...t, x: 0.5, y: 0.5, rot: 0 }, OW, OH);
+    return { url: c.toDataURL("image/webp", 0.92), w: W / OW, h: H / OW, tw: w / OW, th: h / OW };
+  }
   function desenharFoto() {
     const OW = 1080, OH = 1920;
     const { W } = medidas(), k = OW / W;
@@ -3756,6 +3791,21 @@ function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTex
     }
   });
   pintar();
+  // App do Android (26/12/2026, pedido do dono: "deixe o flash nativo também"): o editor é desenhado pelo app por cima desta tela; aqui continuam as regras,
+  // os painéis e a imagem final.
+  if (flashPronto()) nativo = ligarFlashNativo({
+    fundo, palco, camada, textos, tracos, doOriginal, tira, area, legenda, LETRAS, FUNDOS, CORES, FILTROS, retratoDe: (t) => t.el, recorteDaFig, escalavel, giraEsse, interativa, LIMITE_TAM, LIMITE_K, corTexto, tipoFig,
+    b: { x: bX, fig: bFig, arroba: bArroba, fotos: bImagens, quem: bQuem, publicar, salvar: bSalvaRasc, trocar: bTrocar, fundo: bFundo, letra: bLetra, texto: mTexto, foto: mFoto, galeria: bGal, camera: bCam, rasc: () => palco.querySelector(".flash-rasc") },
+    get modo() { return modo; }, get img() { return img; }, get foto() { return foto; }, get video() { return video; }, get lote() { return lote; }, get iLote() { return iLote; }, get z() { return z; }, get enviando() { return enviando; },
+    get pos() { const { W } = medidas(); return [ox / (W || 1), oy / (W || 1)]; }, get fixa() { return fotoFixa; }, get filtro() { return FILTROS.indexOf(filtro); }, get fundoI() { return fundoI; }, get letraI() { return letraI; }, get temConteudo() { return temConteudo(); },
+    get hist() { const u = historico[historico.length - 1], f = refeitos[refeitos.length - 1]; return { d: u ? u.rotulo : "", r: f ? f.rotulo : "" }; },
+    foto_(z2, x, y) { const { W } = medidas(); z = Math.min(5, Math.max(1, z2)); ox = x * W; oy = y * W; posicionar(); },
+    mexeu(t, o) { marcar(`${o.f || o.r !== undefined ? "Ajustar" : "Mover"} ${nomeFig(t)}`); t.x = o.x; t.y = o.y; if (o.f) { if (escalavel(t)) t.k = Math.round(Math.min(LIMITE_K[1], Math.max(LIMITE_K[0], (t.k || 1) * o.f)) * 100) / 100; else { const [a, b2] = LIMITE_TAM(t); t.tam = Math.min(b2, Math.max(a, t.tam * o.f)); } } if (o.r !== undefined && giraEsse(t)) t.rot = o.r; pintarTexto(t); const { W, H } = medidas(); limitar(t, W, H); moverFig(t); },
+    tocar: tocarFig, apagar(t) { marcar(`Apagar ${nomeFig(t)}`); apagarFig(t); }, concluirTexto, desfazer, refazer, escolherFiltro, filtrada: () => fotoFiltrada.get(filtro.id),
+    traco(x) { marcar(x.modo === "borracha" ? "Apagar parte do desenho" : "Desenhar"); tracos.push(x); pintarDesenho(); }, tirarTraco() { tracos.pop(); pintarDesenho(); },
+    sugerirPessoas, async mencionar(p) { if (figMencoes().some((t) => t.uid === p.uid)) { toast(`@${p.nickname} já está mencionado (figurinha).`); return false; } if (!nickUid.has(p.nickname) && !(await podeEsta(p))) return false; nickUid.set(p.nickname, p.uid); lembrarM(p.uid); return true; },
+    redimensionou: () => { aoRedimensionar(); pintarDesenho(); }
+  });
   // Pílula "Rascunhos" no alto do cartão enquanto ele está vazio.
   const bRasc = el("button", "flash-rasc"); bRasc.type = "button"; bRasc.hidden = true;
   palco.appendChild(bRasc);

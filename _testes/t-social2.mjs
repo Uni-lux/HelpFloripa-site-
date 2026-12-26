@@ -168,7 +168,7 @@ ok(/1/.test(await pa.locator(".story-vistos-est").textContent().catch(() => ""))
 await pa.locator(".story-vistos").tap(); await pa.waitForSelector(".vv-pessoa", { timeout: 8000 }); await pa.waitForTimeout(500);
 const vv = pa.locator(".vv-pessoa", { hasText: "Bruno" }).first();
 ok(await vv.locator(".vv-est").count() === 1 && (await vv.locator(".vv-emoji").textContent()) === "🔥", "Visualizações: Bruno com a estrela e o 🔥 na foto");
-ok((await pa.locator(".vv-filtros").textContent()).includes("Estrelas · 1") && (await pa.locator(".vv-filtros").textContent()).includes("Reações · 1"), "Visualizações: filtros Estrelas e Reações");
+ok((await pa.locator(".vv-filtros").textContent()).includes("Curtidas · 1") && (await pa.locator(".vv-filtros").textContent()).includes("Reações · 1"), "Visualizações: filtros Curtidas e Reações");
 await pa.screenshot({ path: "saida/flash-visualizacoes.png" });
 await vv.locator(".vv-opcoes").tap(); await pa.locator("#folhaOpcoes.aberta button", { hasText: "Enviar mensagem" }).tap(); await pa.waitForTimeout(300); await pa.locator(".vv-escrever input").fill("Obrigada pela estrela!"); await pa.locator(".vv-escrever button").tap(); await pa.waitForTimeout(2000);
 ok(await pa.locator(".vv-enviado").count() === 1, "Visualizações: mandar mensagem a quem viu");

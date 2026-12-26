@@ -102,7 +102,7 @@ await p.locator(".flash-figs .fv-perg").focus();
 await comTeclado(".flash-figs", "Caixa de perguntas");
 await p.locator(".flash-figs .fe-pronto").tap(); await p.waitForTimeout(300);
 // configurações: ícones sem cor
-await p.locator(".flash-ferr-btn[aria-label='Configurações do Flash']").tap(); await p.waitForSelector(".cfg2-ic", { timeout: 5000 });
+await p.locator(".flash-quemve").tap(); await p.waitForTimeout(250); await p.locator(".fq-cfg").tap(); await p.waitForSelector(".cfg2-ic", { timeout: 5000 });
 const cores = await p.locator(".cfg2-ic").evaluateAll((l) => [...new Set(l.map((e) => getComputedStyle(e).backgroundImage + "|" + getComputedStyle(e).color))]);
 ok(cores.length === 1 && cores[0].startsWith("none"), "Configurações do Flash: ícones sem cor, todos iguais → " + cores[0]);
 await p.screenshot({ path: "saida/ft-config.png" });

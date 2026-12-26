@@ -90,11 +90,11 @@ await p.waitForSelector(".flash-criar", { timeout: 8000 }); await p.waitForTimeo
 await p.locator(".flash-modos button", { hasText: "Foto" }).tap(); await p.waitForTimeout(300);
 const [fc] = await Promise.all([p.waitForEvent("filechooser"), p.locator(".flash-esc-btn", { hasText: "Galeria" }).click()]);
 await fc.setFiles("saida/foto-fa.png"); await p.waitForTimeout(1200);
-await p.locator(".flash-amigos").tap(); await p.waitForTimeout(400);
+await p.locator(".flash-quemve").tap(); await p.waitForTimeout(250); await p.locator(".flash-amigos").tap(); await p.waitForTimeout(400);
 const t = await p.locator(".toast").boundingBox().catch(() => null);
 const col = await p.evaluate(() => { const r = document.querySelector(".flash-ferr").getBoundingClientRect(); return r.bottom; });
 ok(t && t.y > col, `aviso aparece embaixo, sem cobrir a coluna de botões (aviso em ${Math.round(t?.y)}, botões até ${Math.round(col)})`);
-await p.locator(".flash-amigos").tap(); await p.waitForTimeout(300);
+await p.locator(".flash-quemve").tap(); await p.waitForTimeout(250); await p.locator(".flash-amigos").tap(); await p.waitForTimeout(300);
 await p.locator(".flash-ferr-btn[aria-label='Escrever na foto']").tap(); await p.waitForTimeout(300);
 await p.keyboard.type("Oi @brunoreparos tudo bem");
 await p.locator(".flash-edtxt .fe-pronto").tap(); await p.waitForTimeout(400);

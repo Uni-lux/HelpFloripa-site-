@@ -31,7 +31,7 @@ await p.screenshot({ path: "saida/ct-editor.png" });
 await p.locator(".flash-fig-viva .fe-pronto").tap(); await p.waitForTimeout(500);
 ok(await p.locator(".flash-camada .flash-ct .ctg-tit").textContent() === "Lançamento da loja", "a contagem fica no cartão do flash");
 // público: só mulheres
-await p.locator(".flash-alvo").tap(); await p.waitForSelector(".pa-pagina .pa-opcao", { timeout: 6000 });
+await p.locator(".flash-quemve").tap(); await p.waitForTimeout(250); await p.locator(".flash-alvo").tap(); await p.waitForSelector(".pa-pagina .pa-opcao", { timeout: 6000 });
 await p.locator(".pa-opcao", { hasText: "Personalizado" }).click();
 await p.locator(".pa-chip", { hasText: "Mulheres" }).click();
 await p.locator(".pa-pagina .pa-ok").click(); await p.waitForTimeout(400);

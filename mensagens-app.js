@@ -11,10 +11,10 @@ import { definirLeitor, proteger, marcar } from "./protecao.js?v=5";
 import { respostaDoPerfil } from "./servidor.js?v=8";
 import { salvarPerfil } from "./funcoes.js?v=9";
 import { docRapido, docsRapido } from "./rapido.js?v=1";
-import { ligarDeslizarFlash, camadaAberta } from "./deslizar-flash.js?v=19";
-import { ligarPuxar } from "./puxar-atualizar.js?v=18";
+import { ligarDeslizarFlash, camadaAberta } from "./deslizar-flash.js?v=20";
+import { ligarPuxar } from "./puxar-atualizar.js?v=19";
 import { ligarQuadro, casca } from "./quadro-rede.js?v=4";
-import { nativaLigada, podeTestarNativa, ligarNativa } from "./msgs-nativa.js?v=9";
+import { nativaLigada, podeTestarNativa, ligarNativa } from "./msgs-nativa.js?v=10";
 import { ligarConversaNativa } from "./conversa-nativa.js?v=8";
 import { textoDoFlash, guardarParaAbrir } from "./flash-direto.js?v=1";
 ligarQuadro(); // dentro da rede (rede.html): os itens da barra trocam de aba sem recarregar
@@ -3811,7 +3811,7 @@ const maiusc = (t) => String(t).charAt(0).toUpperCase() + String(t).slice(1);
 let vitrineMod = null;
 function carregarVitrine() {
   if (!document.querySelector("link[data-vitrine]")) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "vitrine.css?v=47"; l.dataset.vitrine = ""; document.head.appendChild(l); }
-  return (vitrineMod ||= import("./vitrine.js?v=157"));
+  return (vitrineMod ||= import("./vitrine.js?v=158"));
 }
 function usarCartaoNaConversa(uid, cartao) {
   document.querySelectorAll(".vt-modal").forEach((m) => m.remove());

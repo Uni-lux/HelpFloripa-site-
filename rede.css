@@ -1632,9 +1632,6 @@ body:has(.story-visor, .flash-criar) .toast { bottom: calc(92px + var(--sab, env
 /* ---------- Flash: enquete, menção e configurações ---------- */
 .flash-esq { display: flex; align-items: center; gap: 8px; }
 /* Amigos próximos (por flash): estrela apagada = todos; verde = só a sua lista */
-.flash-ferr-btn.flash-amigos { color: rgba(255,255,255,.85); }
-.flash-ferr-btn.flash-amigos.on { background: #2fbf71; color: #fff; box-shadow: 0 0 0 2px rgba(255,255,255,.85); }
-.flash-ferr-btn.flash-amigos.on .i { color: #fff; }
 /* botão de publicar: o nome numa linha só */
 .flash-publicar span { white-space: nowrap; }
 .flash-publicar.amigos { font-size: 14px; padding: 0 16px;  background: linear-gradient(135deg, #36d07f, #1f9d5b); color: #fff; box-shadow: 0 10px 30px -10px rgba(47,191,113,.85); }
@@ -2074,9 +2071,6 @@ body:has(.story-visor, .flash-criar) .toast { bottom: calc(92px + var(--sab, env
 .rel-busca-campo { display: block; width: calc(100% - 32px); margin: 4px 16px 10px; height: 40px; box-sizing: border-box; border-radius: 12px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); padding: 0 12px; font: inherit; font-size: 14.5px; }
 
 /* ---------- Flash: publicar no seu perfil e/ou nos perfis de negócio (botão na barra de cima) ---------- */
-.flash-onde { position: relative; }
-.flash-onde.on { background: #ffd60a !important; color: #111 !important; }
-.flash-onde.on .i { color: #111 !important; stroke: #111; }
 .flash-onde-n { position: absolute; right: -2px; top: -2px; min-width: 18px; height: 18px; padding: 0 4px; box-sizing: border-box; border-radius: 999px; background: #ff3d7f; color: #fff; font-size: 11px; font-weight: 850; display: grid; place-items: center; border: 2px solid #000; }
 .flash-onde-n[hidden] { display: none; }
 .flash-dest-item .ok { flex: none; margin-left: auto; width: 22px; height: 22px; border-radius: 50%; border: 2px solid rgba(255,255,255,.5); box-sizing: border-box; }
@@ -3082,8 +3076,6 @@ body:has(.story-visor, .flash-criar) .toast { width: max-content; max-width: min
 @media (max-width: 380px) { .ctg-campo input { font-size: 14px; } }
 .ctg.tema-escuro .ctg-campo input { background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.2); color: #fff; }
 /* criador: botão do público */
-.flash-alvo.on { background: #00adee !important; color: #fff !important; }
-.flash-alvo.on .i { color: #fff !important; stroke: #fff; }
 
 /* avisos (toasts) organizados: largura certa, quebra equilibrada, sem palavra solta (02/11/2026) */
 .toast { width: max-content; max-width: min(calc(100% - 32px), 440px); box-sizing: border-box; text-align: center; line-height: 1.35; text-wrap: balance; overflow-wrap: break-word; animation: hfToastEntra .22s ease-out; }
@@ -4837,3 +4829,69 @@ body:not(.aba-explorar):not(.modo-lugar):has(#abasDiario) .topo { border-bottom-
 #ppCabecalho.carregando .capa-vazia { display: none; }
 .pp-esq { aspect-ratio: 4 / 5; border-radius: 10px; pointer-events: none; }
 @keyframes ppEsq { from { opacity: 1; } to { opacity: .55; } }
+
+/* ---------- criador do Flash no estilo novo (26/12/2026): neutro, compacto, uma pílula "Quem vê" no lugar dos botões do alto ---------- */
+.flash-ferr { gap: 6px; }
+.flash-ferr-btn { background: rgba(0,0,0,.36); }
+.flash-ferr-btn.on, .flash-ferr-btn.flash-arroba.on { background: #fff; color: #111; }
+.flash-ferr-btn.on .i { color: #111; }
+.flash-publicar, .flash-publicar.amigos { flex: 0 1 auto; margin-left: auto; height: 46px; padding: 0 24px; font-size: 15px; font-weight: 700; background: #fff; color: #0b0d0f; box-shadow: none; }
+.flash-publicar:disabled { background: rgba(255,255,255,.14); color: rgba(255,255,255,.45); }
+.flash-publicar.enviando { background: rgba(255,255,255,.85); color: #0b0d0f; }
+.flash-modos { background: none; padding: 0; gap: 0; }
+.flash-modos button { font-weight: 600; min-height: 44px; }
+.flash-modos button[aria-selected="true"] { background: rgba(255,255,255,.14); color: #fff; }
+.flash-criar.com-midia .flash-modos { display: none; }
+.flash-quemve { flex: none; display: inline-flex; align-items: center; gap: 7px; height: 46px; padding: 0 16px; border: 0; border-radius: 999px; background: rgba(255,255,255,.12); color: #fff; font: inherit; font-size: 14.5px; font-weight: 600; cursor: pointer; }
+.flash-quemve .i { width: 18px; height: 18px; }
+.flash-quemve.amigos .i { color: #35d07f; fill: currentColor; }
+.flash-criar:not(.com-midia) .flash-quemve span { display: none; }
+.flash-criar:not(.com-midia) .flash-quemve { width: 44px; height: 44px; padding: 0; justify-content: center; }
+.flash-dica { display: none; }
+.flash-hist { top: 10px; background: rgba(0,0,0,.36); border-color: transparent; }
+.flash-legenda { border-radius: 14px; background: rgba(0,0,0,.36); font-weight: 450; }
+.flash-moldura { background: none; box-shadow: none; padding: 0; }
+/* Folha de baixo (Figurinhas, Fotos, Quem vê) */
+.flash-figs.fl-folha { grid-template-rows: 1fr auto auto; background: rgba(0,0,0,.35); -webkit-backdrop-filter: none; backdrop-filter: none; align-content: end; }
+.fl-folha > * { background: #15181b; color: #fff; }
+.fl-folha > .fe-cab { grid-row: 2; border-radius: 20px 20px 0 0; padding: 12px 10px 6px 14px; }
+.fl-folha > :nth-child(n+2) { grid-row: 3; min-height: 0; }
+.fl-folha > :nth-child(3) { grid-row: 4; }
+.fl-folha > :last-child { padding-bottom: 16px; }
+.fl-folha .figs-tit { padding: 0; font-size: 16px; font-weight: 700; }
+.fl-folha .fe-pronto { height: 36px; padding: 0 14px; background: rgba(255,255,255,.12); color: #fff; font-size: 13.5px; font-weight: 600; }
+.fl-folha .figs-grade { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 6px 8px 10px; justify-content: stretch; }
+.fl-folha .figs-grade > :is(.fe-linha-local, .fig-emojis) { grid-column: 1 / -1; max-width: none; padding: 4px 8px; }
+.fl-folha .fig-pilula { display: grid; justify-items: center; align-content: start; gap: 6px; min-height: 78px; padding: 10px 2px 6px; border-radius: 14px; background: none; box-shadow: none; color: #fff; font-size: 12.5px; font-weight: 550; letter-spacing: 0; text-transform: none; text-align: center; line-height: 1.2; }
+.fl-folha .fig-pilula .i { width: 24px; height: 24px; color: #fff; }
+.fl-folha .fig-pilula small { font-size: 11px; font-weight: 450; color: #98a3ab; }
+.fl-folha .figs-dica { display: none; }
+.fl-folha .figs-sec { margin: 4px 6px 8px; text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 600; color: #98a3ab; }
+.fl-folha .fm-modelos { padding: 0 6px; gap: 8px; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.fl-folha .fm-modelo { border: 0; background: none; padding: 4px 0; }
+.fl-folha .fm-modelo small { display: none; }
+@media (hover: hover) and (pointer: fine) { .fl-folha .fig-pilula:hover, .fq-linha:hover { background: rgba(255,255,255,.07); } }
+.fq-lista { display: grid; padding: 2px 8px 12px; }
+.fq-linha { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto auto; align-items: center; gap: 14px; min-height: 56px; padding: 6px 8px; border: 0; border-radius: 12px; background: none; color: #fff; font: inherit; text-align: left; cursor: pointer; }
+.fq-linha .i { width: 22px; height: 22px; }
+.fq-linha .tx { display: grid; min-width: 0; }
+.fq-linha strong { font-size: 15px; font-weight: 550; }
+.fq-linha small { font-size: 13px; color: #98a3ab; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fq-linha small:empty { display: none; }
+.fq-linha .ok { display: none; }
+.fq-linha:is(.fq-todos, .flash-amigos) .ok { display: block; order: 9; width: 22px; height: 22px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35); box-sizing: border-box; }
+.fq-linha:is(.fq-todos, .flash-amigos).on .ok { border: 7px solid #fff; }
+.fq-linha.flash-amigos .i { color: #35d07f; }
+.fq-linha .flash-onde-n { position: static; background: rgba(255,255,255,.16); }
+@media (min-width: 700px) { .flash-figs.fl-folha { justify-items: center; } .fl-folha > * { width: 100%; box-sizing: border-box; } }
+.flash-escolher .ic { background: rgba(255,255,255,.12) !important; box-shadow: none !important; color: #fff !important; animation: none !important; }
+.fl-folha .fm-prev i { background: rgba(255,255,255,.34); }
+/* Editor desenhado pelo app (flash-nativo.js): aqui só aparecem o vídeo e os painéis */
+.flash-criar.no-app { animation: none; }
+.flash-criar.no-app.transp { background: transparent; }
+.flash-criar.no-app .flash-moldura { position: static; }
+.flash-criar.no-app .flash-palco { position: fixed; aspect-ratio: auto; border-radius: 0; background: none !important; box-shadow: none; max-width: none; }
+.flash-criar.no-app .flash-baixo, .flash-criar.no-app .flash-palco > :not(.flash-figs, .flash-edtxt, .flash-pincel, .fe-arroba) { opacity: 0 !important; pointer-events: none !important; }
+.flash-criar.no-app .flash-palco > .flash-camada * { pointer-events: none !important; }
+.flash-criar.no-app.video-app .flash-palco > .flash-midia { opacity: 1 !important; }
+.flash-criar.no-app .fl-folha { position: fixed; inset: 0; }

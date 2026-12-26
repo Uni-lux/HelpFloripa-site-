@@ -109,6 +109,9 @@ public class TelasPlugin extends Plugin implements TelaRetrato.Acoes {
         WebView w = getBridge().getWebView(); w.setBackgroundColor(transparente || visual == null ? android.graphics.Color.TRANSPARENT : visual.escuro ? 0xff000000 : 0xffffffff);
         ViewGroup raiz = getActivity().findViewById(android.R.id.content); for (android.view.ViewParent p = w.getParent(); p instanceof View && p != raiz; p = p.getParent()) if (((View) p).getBackground() != null) ((View) p).setBackground(null);
     }
+    /** O editor do Flash (FlashPlugin) também aparece por trás da página quando ela abre um painel. */
+    static void semFundo() { TelasPlugin p = atual; if (p != null) p.fundoDaPagina(true); }
+    static void fundoDeVolta() { TelasPlugin p = atual; if (p != null && !p.visivel) p.fundoDaPagina(false); }
     @PluginMethod public void esconder(PluginCall call) { ui(this::sumir); call.resolve(); }
     @PluginMethod public void desligar(PluginCall call) { ui(this::desmontar); call.resolve(); }
 

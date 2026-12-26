@@ -68,7 +68,7 @@ const C = await navegador({ mobile: true });
 const c = await entrar(C.ctx, "ana", "feed.html");
 await c.waitForTimeout(3500);
 await c.locator(".story-circ").first().locator(".mais").tap(); await c.waitForSelector(".flash-criar", { timeout: 8000 }); await c.waitForTimeout(500);
-await c.locator(".flash-ferr-btn[aria-label='Configurações do Flash']").tap(); await c.waitForSelector(".cfg2-card", { timeout: 6000 }); await c.waitForTimeout(500);
+await c.locator(".flash-quemve").tap(); await c.waitForTimeout(250); await c.locator(".fq-cfg").tap(); await c.waitForSelector(".cfg2-card", { timeout: 6000 }); await c.waitForTimeout(500);
 ok(await c.locator(".cfg2-card h3", { hasText: "Criar flash" }).count() === 1, "configurações têm o cartão “Criar flash”");
 await c.locator(".cfg2-op", { hasText: "Começar em Texto" }).click(); await c.waitForTimeout(1000);
 const cfg = (await db.doc(`usuarios/${U.ana}`).get()).data().flashConfig;

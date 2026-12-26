@@ -63,7 +63,7 @@ ok(/nome/.test(av), `sem nome, avisa (“${av}”)`);
 
 // 5) Público: regiões
 await p.locator(".flash-fig-viva .fv-perg").fill("Feira"); await p.locator(".flash-fig-viva .fe-pronto").tap(); await p.waitForTimeout(400);
-await p.locator(".flash-alvo").tap(); await p.waitForSelector(".pa-pagina .pa-opcao", { timeout: 6000 });
+await p.locator(".flash-quemve").tap(); await p.waitForTimeout(250); await p.locator(".flash-alvo").tap(); await p.waitForSelector(".pa-pagina .pa-opcao", { timeout: 6000 });
 await p.locator(".pa-opcao", { hasText: "Personalizado" }).click();
 await p.locator(".pa-aba", { hasText: "Estados" }).click();
 const regs = await p.locator(".pa-regiao").allTextContents();
