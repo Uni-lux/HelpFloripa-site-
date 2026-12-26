@@ -9,11 +9,11 @@
 //   link para outra aba troca de aba. Login e saída mexem na página inteira.
 // API para os quadros: window.__hfShell (quadro-rede.js e deslizar-flash.js usam).
 // =====================================================
-import { guardarSaida } from "./confirmar.js?v=28";
+import { guardarSaida } from "./confirmar.js?v=29";
 import { criarMini } from "./chamada-mini.js?v=4";
 import { ligarSemInternet } from "./sem-internet.js?v=9";
-import { ligarMsgsNativa } from "./msgs-nativa.js?v=11";
-import { ligarTelasNativas } from "./telas-nativas.js?v=11";
+import { ligarMsgsNativa } from "./msgs-nativa.js?v=12";
+import { ligarTelasNativas } from "./telas-nativas.js?v=12";
 import "./app-barras.js?v=1"; // app do Android: barras do celular no tema do site (14/12/2026)
 // App do Android (Play Store): tocar numa notificação abre a página dela. A casca é a janela de cima, então ouve aqui.
 ligarSemInternet(); // a rede (casca de cima) mostra "Sem internet" e "Nova versão" (16/12/2026)
@@ -166,7 +166,8 @@ function carregou(id) {
     w.addEventListener("keydown", () => dispatchEvent(new Event("keydown")), { capture: true });
     w.addEventListener("pagehide", () => { try { segurarBarra(id); } catch {} });
   } catch {}
-  visivel(id, QUADRO_DE[atual] === id);
+  if (!emCasa(id)) guiar(w);
+  visivel(id, QUADRO_DE[atual] === id && !pagina);
   if (id === "perfil" && perfilCima && emCasa("perfil")) descerPerfil(); // voltou de uma página aberta de dentro do perfil por cima
   if (id === "perfil") telas?.conferir();
   if (id === "feed") diario?.conferir();
@@ -187,7 +188,7 @@ function carregarOutros() {
 function marcarHistorico(k) {
   const url = `rede.html?aba=${k}`;
   const st = { ...(history.state || {}), hfAba: k };
-  delete st.hfCamadas;
+  delete st.hfCamadas; delete st.hfPagina;
   // Saindo da aba em que a rede abriu entra UM passo (o "voltar" traz de volta para ela, como no Instagram);
   // entre as outras abas, só troca o endereço.
   if (k !== primeira && !history.state?.hfPasso) { delete st.hfBase; delete st.hfGuarda; history.pushState({ ...st, hfPasso: true }, "", url); }
@@ -260,7 +261,7 @@ let perfilCima = null; // { w, fechou }
 const janelaDoPerfil = () => { try { const w = quadros.perfil?.contentWindow; return w && emCasa("perfil") && w.__hfPerfilCima?.pronta ? w : null; } catch { return null; } };
 function descerPerfil() {
   const c = perfilCima; if (!c) return; perfilCima = null;
-  porCima(c.w, false); visivel(QUADRO_DE[atual], true); if (QUADRO_DE[atual] !== "perfil") visivel("perfil", false);
+  porCima(c.w, false); visivel(QUADRO_DE[atual], !pagina); if (QUADRO_DE[atual] !== "perfil") visivel("perfil", false);
   try { c.aoFechar?.(); } catch {}
 }
 async function abrirPerfil(uid, w, { aoFechar = null } = {}) {
@@ -288,14 +289,79 @@ function semPerfil(fn) {
   if (perfilCima === c) descerPerfil(); setTimeout(segue, 400); return true;
 }
 
+// ---------- qualquer outra página, por cima da aba (27/12/2026, pedido do dono) ----------
+// Loja, presente, corrida, Help, notificações, o diário de alguém...: a página abria NO LUGAR da aba, e o "voltar" recarregava a aba inteira (da conversa,
+// passava pela lista do Mensagens antes). Agora ela abre num quadro só dela, por cima; a de baixo fica como estava e o voltar só tira a de cima.
+// O passo no histórico é da casca (hfPagina); o que a pessoa abrir lá dentro volta lá dentro primeiro.
+let pagina = null, vezPagina = 0; // { n, f, aoFechar, mostrou }
+const NAO_SOBE = /^(login|cadastre-se|conta|verificar-email|recuperar-senha|conta-acao|admin|rede|configuracoes|mural|comunidade|offline|404)\.html$/;
+const CONTA = /^(login|cadastre-se|conta|verificar-email)\.html$/;
+function abrirPagina(href, w, { aoFechar = null } = {}) {
+  let u; try { u = new URL(href, w.location.href); } catch { return false; }
+  const p = nomeArq(u), q = u.searchParams; if (u.origin !== location.origin || !/^[\w-]+\.html$/.test(p)) return false;
+  const c = p === "mensagens.html" && !q.get("volta") ? q.get("conversa") : ""; if (c && w !== quadros.mensagens?.contentWindow && /^[\w-]+$/.test(c)) return S.abrirConversa(c) !== false;
+  if (!Object.values(quadros).some((f) => f.contentWindow === w)) return false; // já está na de cima: segue nela
+  if (pagina) return true;
+  if (NAO_SOBE.test(p) || abaDaUrl(u) || (p === "usuarios.html" && !q.get("perfil")) || (p === "social.html" && !q.get("uid")) || (p === "mensagens.html" && !q.get("conversa"))) return false;
+  if (p === nomeArq(w.location) && u.search === w.location.search) return false; // só mudou o #
+  const f = document.createElement("iframe"), n = ++vezPagina, eu = pagina = { n, f, aoFechar, mostrou: false };
+  f.className = "hf-quadro pagina-cima"; f.dataset.id = "pagina"; f.title = "Página"; if (perfilCima) f.style.zIndex = "25";
+  f.setAttribute("allow", "camera; microphone; geolocation; clipboard-read; clipboard-write; fullscreen; autoplay; web-share"); f.setAttribute("allowfullscreen", "");
+  history.pushState({ ...(history.state || {}), hfPagina: n, hfBase: false, hfGuarda: false }, "", location.href);
+  f.src = u.href; f.addEventListener("load", () => carregouPagina(eu)); document.body.appendChild(f); mostrarEspera(true, "Abrindo", 420);
+  // Aparece quando já tem o que mostrar (a proteção de login deixa a página invisível até conferir).
+  const t0 = Date.now(), olhar = () => {
+    if (pagina !== eu || eu.mostrou) return; let ok = Date.now() - t0 > 5000;
+    try { const d = f.contentDocument; ok ||= f.contentWindow.location.href !== "about:blank" && d.readyState !== "loading" && !!d.body?.firstElementChild && f.contentWindow.getComputedStyle(d.documentElement).visibility !== "hidden" && f.contentWindow.getComputedStyle(d.documentElement).display !== "none"; } catch { ok = true; }
+    if (!ok) { setTimeout(olhar, 40); return; }
+    eu.mostrou = true; mostrarEspera(false); pintarInsets(f.contentWindow); f.classList.add("por-cima"); cimas.set("pagina", 1);
+    visivel(QUADRO_DE[atual], false); if (perfilCima) visivel("perfil", false); soltarBarra(); msgs?.conferir(); telas?.conferir(); diario?.conferir();
+  };
+  olhar(); return true;
+}
+function carregouPagina(eu) {
+  if (pagina !== eu) return; let w, l; try { w = eu.f.contentWindow; l = w.location; } catch { return; }
+  const p = nomeArq(l); if (CONTA.test(p)) { location.href = l.href; return; }
+  const k = p === "rede.html" ? new URLSearchParams(l.search).get("aba") || "diario" : abaDaUrl(l); if (k) { S.ir(k); return; } // foi parar numa aba
+  pintarInsets(w); guiar(w); document.title = w.document.title || "Help Floripa";
+  try { w.addEventListener("pointerdown", () => dispatchEvent(new Event("pointerdown")), { capture: true }); w.addEventListener("keydown", () => dispatchEvent(new Event("keydown")), { capture: true }); } catch {}
+  // Página que já nasce com uma tela aberta (presente para Fulano, corrida...): fechou sem mexer em nada, volta de vez, sem parar na página de trás dela.
+  if (eu.viu) return; eu.viu = true; let janela = false, mexeu = false; const tem = () => { try { return !!w.history.state?.hfCamadas; } catch { return false; } };
+  w.addEventListener("click", (e) => { if (!e.target.closest?.("[data-fechar]")) mexeu = true; }, true); w.addEventListener("input", () => { mexeu = true; }, true);
+  let vezes = 0; const olho = setInterval(() => { if (pagina !== eu || mexeu || janela || ++vezes > 40) return clearInterval(olho); janela = tem(); }, 100);
+  w.addEventListener("popstate", () => { if (janela && !mexeu && !tem()) setTimeout(() => { if (pagina === eu && !mexeu && !tem()) { janela = false; history.back(); } }, 0); });
+}
+// Página que não conhece a rede (vitrine, Início...): link para uma aba troca de aba em vez de abrir a rede dentro dela mesma.
+function guiar(w) {
+  try {
+    w.document.addEventListener("click", (e) => {
+      if (e.defaultPrevented || e.button > 0 || e.metaKey || e.ctrlKey) return; const a = e.target.closest?.("a[href]"); if (!a || a.target === "_blank" || a.hasAttribute("download")) return;
+      let u; try { u = new URL(a.href); } catch { return; } if (u.origin !== location.origin) return;
+      const k = nomeArq(u) === "rede.html" && !u.searchParams.get("item") && !u.searchParams.get("novo") ? u.searchParams.get("aba") || "diario" : abaDaUrl(u); if (!ABAS.includes(k)) return;
+      e.preventDefault(); S.ir(k);
+    });
+  } catch {}
+}
+function descerPagina() {
+  const p = pagina; if (!p) return; pagina = null; mostrarEspera(false); cimas.delete("pagina"); p.f.classList.remove("por-cima");
+  visivel(perfilCima ? "perfil" : QUADRO_DE[atual], true); msgs?.conferir(); telas?.conferir(); diario?.conferir(); conferirBarra();
+  try { document.title = quadros[QUADRO_DE[atual]].contentDocument.title || "Help Floripa"; } catch {}
+  setTimeout(() => p.f.remove(), 1500); try { p.aoFechar?.(); } catch {}
+}
+// Trocar de aba com ela aberta: sai da frente já, e os passos dela saem do histórico antes.
+function semPagina(fn) {
+  const p = pagina; if (!p) return fn(); descerPagina(); let i = 0;
+  const passo = () => { if (history.state?.hfPagina !== p.n || ++i > 12) { fn(); return; } history.back(); setTimeout(passo, 70); }; passo(); return true;
+}
+
 let espera = null;
-function mostrarEspera(sim, texto = "Abrindo o flash") {
+function mostrarEspera(sim, texto = "Abrindo o flash", depois = 140) {
   if (!sim) { clearTimeout(espera?.t); espera?.el?.remove(); espera = null; return; }
   if (espera) return;
   espera = { t: setTimeout(() => {
     const e = document.createElement("div"); e.className = "hf-flash-espera"; e.setAttribute("role", "status"); e.setAttribute("aria-label", texto);
     e.innerHTML = "<span></span>"; document.body.appendChild(e); if (espera) espera.el = e;
-  }, 140) };
+  }, depois) };
 }
 async function abrirFlash(id, texto, { repostar = false } = {}) {
   if (!/^[A-Za-z0-9]{1,64}$/.test(String(id || ""))) return false;
@@ -432,7 +498,7 @@ const diario = ligarTelasNativas({
   escuro: () => escuroAgora(), ...nasAbasDeCima("feed", "diario"),
 });
 S.telaApp = telas.app;
-S.telaAppDe = (w) => { try { return w === quadros.feed?.contentWindow ? diario.app : telas.app; } catch { return telas.app; } };
+S.telaAppDe = (w) => { try { return w === pagina?.f.contentWindow ? null : w === quadros.feed?.contentWindow ? diario.app : telas.app; } catch { return telas.app; } };
 window.__hfTelasApp = (o) => (diario.dono() ? diario : telas).doApp(o);
 S.msgApp = msgs.app;
 S.msgMudou = () => msgs.mudou();
@@ -451,7 +517,7 @@ if (window.Capacitor?.isNativePlatform?.()) conteudo.then(() => setTimeout(() =>
 
 Object.assign(S, {
   ABAS, NOMES,
-  ir: (k) => { semPerfil(() => ir(k)); },
+  ir: (k) => { semPagina(() => semPerfil(() => ir(k))); },
   // O feed trocou entre Diário e Explorar por dentro (barra-rede.js marcarBarra).
   marcou(k, w) { if (!ABAS.includes(k) || quadros[QUADRO_DE[k]]?.contentWindow !== w || QUADRO_DE[atual] !== QUADRO_DE[k]) return; if (k !== atual) { atual = k; marcarHistorico(k); } },
   // Link clicado dentro de um quadro: "aqui" (deixa o quadro seguir), uma aba (troca) ou null (o quadro abre a página).
@@ -465,7 +531,7 @@ Object.assign(S, {
     return k;
   },
   nomeDe: (k) => NOMES[k] || "",
-  porCima, abrirFlash, abrirPerfil, perfilFechou: descerPerfil, abrirConversa: (id) => (perfilCima ? semPerfil(() => abrirConversa(id)) : abrirConversa(id)),
+  porCima, abrirFlash, abrirPerfil, perfilFechou: descerPerfil, abrirPagina, abrirConversa: (id) => (perfilCima || pagina ? (semPagina(() => semPerfil(() => abrirConversa(id))), true) : abrirConversa(id)),
   // Ligação minimizada: a pílula fica AQUI, na página de cima, por cima de todas as abas (chamadas.js minimizar).
   chamadaMini: (dados) => criarMini(document, dados),
 });
@@ -507,6 +573,7 @@ S.sino = (() => {
 let segura = 0;
 S.segurarAba = () => { segura = Date.now() + 700; };
 addEventListener("popstate", () => {
+  if (pagina && history.state?.hfPagina !== pagina.n) descerPagina();
   const k = history.state?.hfAba;
   if (perfilCima && k && k !== atual) descerPerfil();
   if (!k || k === atual) return; // passo sem aba (proteção de saída): fica onde está

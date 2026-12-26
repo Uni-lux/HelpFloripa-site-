@@ -11,7 +11,7 @@
 // Não atrapalha: começa a 24 px das bordas (o "voltar" do celular usa as bordas), ignora campos, vídeos e
 // janelas abertas; carrossel só fica com o gesto se ainda pode rolar para aquele lado.
 
-import { casca } from "./quadro-rede.js?v=5";
+import { casca } from "./quadro-rede.js?v=6";
 
 const CAMADAS = [
   ".folha.aberta", ".story-visor", ".flash-criar", ".visor-exp", ".reels", "div.hfc", ".hf-confirma-fundo",
@@ -126,7 +126,7 @@ export function escolherVitrine(u) {
 function examinar(n) {
   const rolam = [];
   for (let x = n; x && x !== document.body && x.nodeType === 1; x = x.parentElement) {
-    if (x.matches?.("[data-sem-deslizar], #barraRede")) return null;
+    if (x.matches?.("[data-sem-deslizar], #barraRede, .carrossel.varias .car-trilho")) return null; // várias fotos: o dedo é delas, também na primeira e na última
     if (/^(INPUT|TEXTAREA|SELECT|VIDEO|CANVAS|AUDIO|IFRAME)$/.test(x.tagName) || x.isContentEditable) return null;
     if (x.scrollWidth > x.clientWidth + 4) {
       const ox = getComputedStyle(x).overflowX;
@@ -163,6 +163,14 @@ function destino(lado) {
   if (lado === "dir" && typeof window.__hfAbrirFlash === "function") return { flash: true, nome: "Novo flash", dica: "Solte para abrir a câmera", ir: () => window.__hfAbrirFlash() };
   return { nada: true };
 }
+// Para a tela do app (tela-nativa.js): o que há de cada lado e onde começa o que muda. "aba" = o app anda com a lista; "abre" = abre por cima; "nada" = estica;
+// "" = quem faz o gesto é a página (a câmera do Flash).
+export function ladosDeCima() {
+  const c = deCima(); if (!c) return null;
+  const um = (l) => { const d = destino(l); return !d || d.flash ? "" : d.nada ? "nada" : "abre" in d.aba.dataset ? "abre" : "aba"; };
+  return { esq: um("esq"), dir: um("dir"), corpo: c.corpo() };
+}
+export function irParaOLado(lado) { const d = destino(lado === "dir" ? "dir" : "esq"); if (!d?.cima) return false; d.ir(); return true; }
 const conteudo = () => deCima()?.corpo() || document.querySelector("main.pagina") || document.querySelector(".app") || document.querySelector("main");
 
 export function ligarDeslizarFlash() {

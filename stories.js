@@ -8,6 +8,7 @@
 // - stories/{id}/vistos/{uid}: quem viu (só o autor lista).
 // - Responder e reagir vão como mensagem para a conversa com o autor (Mensagens), sem regra nova.
 // =====================================================
+import { irPagina } from "./quadro-rede.js?v=6";
 import { gravarNaRede } from "./gravar-rede.js?v=1";
 import {
   $, el, icone, ms, pintarAvatar, toast, erroAmigavel, tempoRelativo, fb, eu, dados, storageFns,
@@ -16,7 +17,7 @@ import {
   fotosDoPost, urlSegura, lerResumosEstrelas, escolherLocal as escolherLugar, CORES_FIG, temaFig, comMencoes, uidsMencionados,
   responderNoChat, cartaoRespostaCaixa, comPerfilDeQuemRespondeu, fecharFolha, ajudaPublico, votosDaEnquete
 , proteger, ehProtegido, ligarStorage, publicacaoGuardada, abrirCompositor, abrirCompositorCom
-} from "./rede.js?v=262";
+} from "./rede.js?v=263";
 import { FILTROS, semFiltro, aplicarFiltro, imagemFiltrada, FiltroGL } from "./filtros-foto.js?v=4";
 import { lerPlano, nivelPlano } from "./planos-base.js?v=17";
 import { combinaPublico, leitorDe, temPublico, resumoPublico, publicoParaGravar } from "./publico-alvo.js?v=1";
@@ -28,8 +29,8 @@ import { flashesDoNegocio, avisarFlashNegocio } from "./flash-negocio.js?v=31";
 import { minhaPosicao } from "./perto.js?v=3";
 import { lerFlashTexto, pegarGuardado } from "./flash-direto.js?v=1";
 import { criarPronto, criarNativo } from "./criar-nativo.js?v=1";
-import { flashPronto, ligarFlashNativo } from "./flash-nativo.js?v=2";
-import { comoChegar } from "./como-chegar.js?v=11";
+import { flashPronto, ligarFlashNativo } from "./flash-nativo.js?v=3";
+import { comoChegar } from "./como-chegar.js?v=12";
 import { ehVideo, naMemoria, duracaoVideo, subirVideo, erroVideo, partesDoVideo, comTrecho, ligarTrecho, trechoDe, MAX_PARTES, PARTE_S, comCapa, quadroDoVideo, capaValida } from "./video-arquivo.js?v=7";
 import { enviarEmSegundoPlano } from "./envio-fundo.js?v=3";
 import { arquivoPerigoso, AVISO_ARQUIVO } from "./anti-trava.js?v=1";
@@ -4345,7 +4346,7 @@ function abrirVisor(uidInicial, { so = false, aoFechar = null, comecarEm = null,
     x.classList.add("story-vai-perfil"); x.setAttribute("role", "link"); x.tabIndex = 0;
     ["pointerdown", "pointerup"].forEach((ev) => x.addEventListener(ev, (e) => e.stopPropagation()));
     // No perfil de um negócio, a foto e o nome são do negócio: abrem o perfil dele.
-    x.addEventListener("click", (e) => { e.stopPropagation(); if (negocio?.id && PAGINA_NEGOCIO[negocio.tipo]) { location.href = linkNegocio({ negocioId: negocio.id, tipo: negocio.tipo }); return; } const s = atual(); if (s?.autorId) irParaPerfil(s.autorId); });
+    x.addEventListener("click", (e) => { e.stopPropagation(); if (negocio?.id && PAGINA_NEGOCIO[negocio.tipo]) { pausar(true); irPagina(linkNegocio({ negocioId: negocio.id, tipo: negocio.tipo }), { aoFechar: () => pausar(false) }); return; } const s = atual(); if (s?.autorId) irParaPerfil(s.autorId); });
     x.addEventListener("keydown", (e) => { if (e.key === "Enter") x.click(); });
   });
   // Enviar o flash para alguém (vai como cartão no Mensagens)
@@ -4792,7 +4793,7 @@ function abrirVisor(uidInicial, { so = false, aoFechar = null, comecarEm = null,
       cta.addEventListener("click", (e) => {
         e.stopPropagation();
         if (aoVitrine) { fechar(); setTimeout(() => aoVitrine(), 80); return; }
-        pausar(true); location.href = linkNegocio({ negocioId: negocio.id, tipo: negocio.tipo });
+        pausar(true); irPagina(linkNegocio({ negocioId: negocio.id, tipo: negocio.tipo }), { aoFechar: () => pausar(false) });
       });
       rodape.prepend(cta);
     }

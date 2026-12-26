@@ -36,6 +36,8 @@ final class TelaRetrato extends FrameLayout {
         /** a página anda junto por baixo */ default void rolou(double y) {}
         default void duplo(String b, int n) {}
         default void trilho(String b, int n, float x) {}
+        /** baralho: a carta topo ficou em cima */ default void baralho(String b, int n, int topo) {}
+        /** o dedo levou a lista para o lado: abre a aba que está ali ("entrou" vem quando ela já está na tela) */ default void aba(int lado, double y) {}
         void arrastoComecou(int lado); void arrasto(float dx); void arrastoFim(boolean vai, float pxPorMs);
     }
     private static final class Linha { double y, h, antes; List<double[]> onde = new ArrayList<>(); List<String> ids = new ArrayList<>(); }
@@ -51,6 +53,8 @@ final class TelaRetrato extends FrameLayout {
         puxa = new SwipeRefreshLayout(c); lista = new RecyclerView(c); lm = new LinearLayoutManager(c); lista.setLayoutManager(lm); lista.setItemAnimator(null); lista.setOverScrollMode(OVER_SCROLL_NEVER);
         ada.setHasStableIds(true); lista.setAdapter(ada); lista.setClipToPadding(false); lista.setPadding(0, 0, 0, Math.round(16 * dp)); lista.setItemViewCacheSize(4); lista.getRecycledViewPool().setMaxRecycledViews(0, 12);
         puxa.addView(lista, new ViewGroup.LayoutParams(-1, -1)); puxa.setColorSchemeColors(MsgVisual.AZUL); puxa.setOnRefreshListener(() -> { acoes.puxar(); puxa.postDelayed(() -> puxa.setRefreshing(false), 12000); });
+        // Linha que entra na tela no meio do movimento (a lista foi trocada) já nasce no lugar certo.
+        lista.getViewTreeObserver().addOnPreDrawListener(() -> { if (desvio != 0) desviar(desvio); return true; });
         addView(puxa, new LayoutParams(-1, -1)); topo = new MsgCartao(c); addView(topo, new LayoutParams(-1, -2));
         lista.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override public void onScrolled(RecyclerView r, int dx, int dy) { moverTopo(dy); if (dy != 0) avisarRolagem(false); escolherVideo(false); }
@@ -70,7 +74,7 @@ final class TelaRetrato extends FrameLayout {
     /** As fotos das próximas publicações já descem para o celular, antes de a pessoa chegar nelas. */
     private void adiantar() {
         int u = lm.findLastVisibleItemPosition(); if (u < 0) return;
-        for (int i = u + 1; i < Math.min(linhas.size(), u + 7); i++) for (String k : linhas.get(i).ids) { JSONObject b = blocos.get(k); JSONArray l = b == null ? null : b.optJSONArray("l"); for (int j = 0; l != null && j < l.length(); j++) { JSONArray x = l.optJSONArray(j); String e = x != null && "i".equals(x.optString(0)) ? x.optString(6) : ""; if (e.startsWith("https://") && adiantadas.put(e, 1) == null) MsgMidia.arquivo(getContext(), e, f -> {}); } }
+        for (int i = u + 1; i < Math.min(linhas.size(), u + 7); i++) for (String k : linhas.get(i).ids) { JSONObject b = blocos.get(k); JSONArray l = b == null ? null : b.optJSONArray("l"); for (int j = 0; l != null && j < l.length(); j++) { JSONArray x = l.optJSONArray(j); if (x != null && "m".equals(x.optString(0))) { JSONArray fs = x.optJSONArray(14); for (int q = 0; fs != null && q < Math.min(3, fs.length()); q++) if (fs.optString(q).startsWith("https://") && adiantadas.put(fs.optString(q), 1) == null) MsgMidia.arquivo(getContext(), fs.optString(q), f -> {}); } String e = x != null && "i".equals(x.optString(0)) ? x.optString(6) : ""; if (e.startsWith("https://") && adiantadas.put(e, 1) == null) MsgMidia.arquivo(getContext(), e, f -> {}); } }
     }
     private final android.util.LruCache<String, Integer> adiantadas = new android.util.LruCache<>(300);
     // ---------- vídeo: um por vez, o que está mais à vista ----------
@@ -116,7 +120,9 @@ final class TelaRetrato extends FrameLayout {
         else if (!novos.isEmpty()) for (int i = 0; i < linhas.size(); i++) for (String k : linhas.get(i).ids) if (novos.contains(k)) { ada.notifyItemChanged(i); break; }
         JSONArray fl = m.optJSONArray("flut"); if (fl != null) flutuar(fl);
         if (o != null || !novos.isEmpty()) lista.post(() -> { escolherVideo(true); adiantar(); });
-        if (m.has("ir")) irPara(m.optDouble("ir"));
+        if (m.has("lados")) lados = m.optJSONObject("lados");
+        if (m.has("ir")) { irPara(m.optDouble("ir")); if (desl > 0) { desl = 0; topo.setTranslationY(0); } }
+        if (m.has("entrou")) entrar();
         if (m.has("rolar")) rolarPara(m.optDouble("rolar"));
         if (m.has("topoJa")) aoTopo();
     }
@@ -136,6 +142,7 @@ final class TelaRetrato extends FrameLayout {
             @Override public void segurar(int n) { acoes.botao("segurar", b, n, v.nome(n), rolagem()); }
             @Override public void duplo(int n) { acoes.duplo(b, n); }
             @Override public void trilho(int n, float x) { acoes.trilho(b, n, x); }
+            @Override public void baralho(int n, int topo) { acoes.baralho(b, n, topo); }
             @Override public void video() { if (tocando != null && tocando.getParent() == v.getParent()) tocando.alternar(); }
         };
     }
@@ -172,7 +179,7 @@ final class TelaRetrato extends FrameLayout {
     }
     private final class Ada extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         @Override public RecyclerView.ViewHolder onCreateViewHolder(ViewGroup p, int t) { Faixa f = new Faixa(getContext()); f.setLayoutParams(new RecyclerView.LayoutParams(-1, -2)); return new RecyclerView.ViewHolder(f) {}; }
-        @Override public void onBindViewHolder(RecyclerView.ViewHolder h, int i) { ((Faixa) h.itemView).por(linhas.get(i)); }
+        @Override public void onBindViewHolder(RecyclerView.ViewHolder h, int i) { ((Faixa) h.itemView).por(linhas.get(i)); h.itemView.setTranslationX(0); h.itemView.setAlpha(1); }
         @Override public int getItemCount() { return linhas.size(); }
         @Override public long getItemId(int i) { List<String> k = linhas.get(i).ids; long r = 7; String s = k.isEmpty() ? "" + i : k.get(0); for (int j = 0; j < s.length(); j++) r = r * 131 + s.charAt(j); return r; }
     }
@@ -186,7 +193,26 @@ final class TelaRetrato extends FrameLayout {
         } catch (org.json.JSONException e) { return null; }
     }
 
-    // ---------- dedo para o lado = trocar de aba (junto com a página, rede-app.js) ----------
+    // ---------- entre as abas de cima: quem anda é a lista daqui (27/12/2026) ----------
+    // Antes a página fazia o movimento e as duas telas se trocavam no começo e no fim do gesto (os "lags" do vídeo). O que fica acima das abas não anda.
+    private JSONObject lados; private boolean meu, abre; private float desvio; private int esperando; private long moveEm; private float moveDe, movePara; private int moveMs; private Runnable noFim;
+    private String doLado(int q) { return lados == null ? "" : lados.optString(q > 0 ? "d" : "e"); }
+    private void desviar(float x) {
+        desvio = x; int de = lados == null ? 0 : lados.optInt("n"); float a = 1 - .5f * Math.min(1, Math.abs(x) / Math.max(1, getWidth()));
+        for (int i = 0; i < lista.getChildCount(); i++) { View k = lista.getChildAt(i); boolean anda = x != 0 && lista.getChildAdapterPosition(k) >= de; k.setTranslationX(anda ? x : 0); k.setAlpha(anda ? a : 1); }
+    }
+    /** Pelo relógio: vale com as animações do celular desligadas. */
+    private void levar(float para, int ms, Runnable fim) { moveDe = desvio; movePara = para; moveMs = ms; moveEm = android.os.SystemClock.uptimeMillis(); noFim = fim; postOnAnimation(passo); }
+    private final Runnable passo = new Runnable() { @Override public void run() {
+        removeCallbacks(this); float t = Math.min(1, (android.os.SystemClock.uptimeMillis() - moveEm) / (float) Math.max(1, moveMs)); desviar(moveDe + (movePara - moveDe) * (1 - (1 - t) * (1 - t))); if (t < 1) { postOnAnimation(this); return; } Runnable f = noFim; noFim = null; if (f != null) f.run();
+    } };
+    private boolean chegou; private final Runnable demorou = this::entrar;
+    private void sair(int q) { esperando = q; chegou = false; removeCallbacks(demorou); postDelayed(demorou, 1500); acoes.aba(q, rolagem()); levar(q * getWidth(), 170, () -> { if (chegou) vir(); }); }
+    /** O conteúdo da outra aba já está na lista: entra pelo outro lado. */
+    private void entrar() { if (esperando == 0) return; if (noFim != null) { chegou = true; return; } vir(); }
+    private void vir() { int q = esperando; esperando = 0; removeCallbacks(demorou); desviar(-q * getWidth() * .4f); levar(0, 220, null); }
+
+    // ---------- dedo para o lado = trocar de aba (o Flash continua junto com a página, rede-app.js) ----------
     private float x0, y0; private int lado; private boolean solto; private VelocityTracker vel;
     private int px(float v) { return Math.round(v * dp); }
     private boolean fileira(MotionEvent e, int lado) {
@@ -230,7 +256,7 @@ final class TelaRetrato extends FrameLayout {
                 if (Math.abs(dx) > px(8) && Math.abs(dx) > Math.abs(dy) * 1.4f) {
                     int q = dx > 0 ? 1 : -1; if (fileira(e, q)) { solto = true; break; }
                     if (Math.abs(dx) < px(12)) break;
-                    lado = q; acoes.arrastoComecou(q); x0 = e.getRawX(); return true;
+                    if (esperando != 0) { solto = true; break; } String oque = doLado(q); meu = !oque.isEmpty(); abre = "abre".equals(oque); lado = q; removeCallbacks(passo); noFim = null; if (!meu) acoes.arrastoComecou(q); x0 = e.getRawX(); return true;
                 }
         }
         return false;
@@ -239,6 +265,11 @@ final class TelaRetrato extends FrameLayout {
         if (lado == 0) return super.onTouchEvent(e);
         MotionEvent t = MotionEvent.obtain(e); t.setLocation(e.getRawX(), e.getRawY()); vel.addMovement(t); t.recycle(); // a tela anda junto: conta pelo vidro
         float dx = e.getRawX() - x0; dx = lado > 0 ? Math.max(0, dx) : Math.min(0, dx); int q = e.getActionMasked();
+        if (meu) {
+            boolean troca = "aba".equals(doLado(lado)); if (q == MotionEvent.ACTION_MOVE) { desviar(troca ? dx : Math.signum(dx) * Math.min(px(abre ? 90 : 44), Math.abs(dx) * (abre ? .45f : .22f))); return true; } if (q != MotionEvent.ACTION_UP && q != MotionEvent.ACTION_CANCEL) return true;
+            vel.computeCurrentVelocity(1); float vx = vel.getXVelocity(); int l = lado; lado = 0; boolean vai = (troca || abre) && q == MotionEvent.ACTION_UP && (Math.abs(dx) > getWidth() / 3.5f && vx * l > -.2f || vx * l > .45f * dp && Math.abs(dx) > px(30));
+            if (vai && troca) sair(l); else { levar(0, 200, null); if (vai) acoes.aba(l, rolagem()); } return true;
+        }
         if (q == MotionEvent.ACTION_MOVE) acoes.arrasto(dx);
         else if (q == MotionEvent.ACTION_UP || q == MotionEvent.ACTION_CANCEL) {
             vel.computeCurrentVelocity(1); float vx = vel.getXVelocity();

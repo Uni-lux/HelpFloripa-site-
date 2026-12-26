@@ -8,23 +8,23 @@
 // Abas do topo: Diário (publicações com foto ou vídeo) | Registros (textos, enquetes e caixas de perguntas). O Explorar e a
 // Comunidade ficam na barra de baixo (barra-rede.js); o Explorar abre aqui mesmo, sem recarregar.
 // =====================================================
-import { ligarPuxar } from "./puxar-atualizar.js?v=20";
-import { ligarTelaNativa } from "./tela-nativa.js?v=9";
+import { ligarPuxar } from "./puxar-atualizar.js?v=21";
+import { ligarTelaNativa } from "./tela-nativa.js?v=10";
 import { textoCidade } from "./endereco.js?v=1";
 import {
   $, el, icone, ms, paraData, pintarAvatar, urlSegura, nomeCidade, tempoRelativo, toast, erroAmigavel,
   fb, eu, dados, meusSeguindo, escondido, ganchos, obterPerfil, nomeCurto, iniciarRede, carregarMeusSeguindo, linhaPessoa, 
   barraInteracao, abrirCompositor, abrirCompositorCom, ligarStorage, avisarPublicacaoGuardada, abrirOpcoes, compartilharPerfil, botaoSeguir, montarBarraRede, marcarBarra, pintarBarraRede, ouvirAvisos, lerOrdenado,
   editarPublicacao, bloquear, abrirQuemCurtiu, estaSalvo, alternarSalvo, escolherColecao, lerResumosEstrelas, contarComentarios,
-  silenciado, alternarSilenciar, marcarVista, definirOrigem, jaVisto, confirmarHF, editarPublicoDoPost, apagarFlashesDaPublicacao, protegerSe, minhasRecentes, adiantarNumeros
-} from "./rede.js?v=262";
+  silenciado, alternarSilenciar, marcarVista, definirOrigem, jaVisto, confirmarHF, editarPublicoDoPost, apagarFlashesDaPublicacao, protegerSe, minhasRecentes, adiantarNumeros, mexeuNaPub, mexidaDepoisDe
+} from "./rede.js?v=263";
 import { afinidade, sincronizarGosto, registrarGosto, PESO } from "./gosto.js?v=2";
-import { comoChegar } from "./como-chegar.js?v=11";
+import { comoChegar } from "./como-chegar.js?v=12";
 import { pegarDaUrl, receberNaPagina } from "./recebido.js?v=3";
-import { montarStories, atualizarBarraFlash, abrirFlashPorId, abrirDestaquePorId, abrirFlashesDoNegocio, repostarFlash, voltarAoFlash, novoFlash, novoFlashComVideo, novoFlashComArquivos, novaPublicacao, definirAoPublicarDiario } from "./stories.js?v=233";
-import { abrirDenuncia } from "./denuncias.js?v=29";
+import { montarStories, atualizarBarraFlash, abrirFlashPorId, abrirDestaquePorId, abrirFlashesDoNegocio, repostarFlash, voltarAoFlash, novoFlash, novoFlashComVideo, novoFlashComArquivos, novaPublicacao, definirAoPublicarDiario } from "./stories.js?v=234";
+import { abrirDenuncia } from "./denuncias.js?v=30";
 import { pessoasRecentes } from "./pessoas.js?v=11";
-import { recarregarExplorar, abrirExplorar, definirCartao, abrirPublicacao, abrirTopico, montarSugestoes, abrirSugestoes } from "./explorar.js?v=258";
+import { recarregarExplorar, abrirExplorar, definirCartao, abrirPublicacao, abrirTopico, montarSugestoes, abrirSugestoes } from "./explorar.js?v=259";
 import { docsComValidade, docsPorIds, buscarDeNovo } from "./leituras.js?v=9";
 import { lerLocal } from "./local-escolhido.js?v=3";
 import { distanciaKm, minhaPosicao } from "./perto.js?v=3";
@@ -33,7 +33,7 @@ import { postsDoEstado, pesoRegiao, RECENTES_PAIS } from "./regiao.js?v=10";
 import { lerRanking, juntarRanking, fatorTaxa } from "./ranking-diario.js?v=1";
 import { comDescoberta, sorteioFixo, janela } from "./relevancia.js?v=5";
 import { maisNovo, marcoOu, haNovidade, pilulaNovidades, conferirDeTempos } from "./novidades.js?v=1";
-import { corpoDaPublicacao } from "./corpo-post.js?v=6";
+import { corpoDaPublicacao } from "./corpo-post.js?v=7";
 
 const POR_VEZ = 10;
 // Publicação de conta desativada (conta.js): escondida até ocultoAte.
@@ -105,7 +105,7 @@ const tipoDe = (p) => p.tipo || (p.enquete?.pergunta ? "enquete" : p.caixa?.perg
 const doTipo = (p) => tipoFeed === "tudo" || ["texto", "enquete", "caixa"].includes(tipoDe(p));
 const daAba = (p) => p._emDia ? tipoFeed === "tudo" && !tagAtual && !localAtual : !!(tagAtual || localAtual) || doTipo(p);
 // Reels: os vídeos já lidos + os mais novos do servidor, com as mesmas regras do Diário (silenciados, público...).
-const verReels = (comecarEm = null) => import("./reels.js?v=180").then((m) => m.abrirReels({ lista: todosPosts, oculto: postOculto, comecarEm, aoNovo: () => compor("video") }));
+const verReels = (comecarEm = null) => import("./reels.js?v=181").then((m) => m.abrirReels({ lista: todosPosts, oculto: postOculto, comecarEm, aoNovo: () => compor("video") }));
 // Veio do "Compartilhar" de outro app (compartilhar.html): lido uma vez e tirado do endereço.
 const recebidoId = pegarDaUrl();
 definirAoPublicarDiario((post) => ganchos.aoPublicar?.(post));
@@ -114,7 +114,7 @@ const abaDiario = () => (tipoFeed === "textos" ? "textos" : filtro);
 function pintarAbasDiario() {
   const w = $("abasDiario"), atual = abaDiario();
   if (!w.children.length) w.append(...ABAS_DIARIO.map(([k, nome]) => {
-    const b = el("button"); b.type = "button"; b.dataset.dia = k; b.appendChild(el("span", null, nome));
+    const b = el("button"); b.type = "button"; b.dataset.dia = k; if (k === "reels") b.dataset.abre = ""; b.appendChild(el("span", null, nome));
     b.setAttribute("role", "tab"); b.addEventListener("click", () => escolherAbaDiario(k));
     return b;
   }));
@@ -126,10 +126,49 @@ function pintarAbasDiario() {
 function escolherAbaDiario(k) {
   if (k === "reels") { verReels(); return; }
   if (k === abaDiario()) { scrollTo({ top: 0, behavior: "smooth" }); return; }
-  if (scrollY > 80) scrollTo({ top: 0, behavior: "instant" });
-  const tipo = k === "textos" ? "textos" : "tudo", f = k === "textos" ? "principais" : k, mudou = f !== filtro;
-  tipoFeed = tipo;
-  if (mudou) mudarFiltro(f, k !== "textos"); else { pintarAbasDiario(); mostrarFiltrados(); }
+  guardarAba(); esperaTroca = 0;
+  const f = k === "textos" ? "principais" : k, mudou = f !== filtro;
+  tipoFeed = k === "textos" ? "textos" : "tudo";
+  if (voltarAba(k)) return;
+  if (!mudou) { pintarAbasDiario(); mostrarFiltrados(); chegou(); return; }
+  // "Para você" e "Textos" são a mesma leitura: uma já lida serve para a outra.
+  const irma = prontas.get(k === "textos" ? "principais" : k === "principais" ? "textos" : "");
+  if (irma && valeAinda(irma) && Date.now() - irma.feedCarregado.em < MANTER_FEED) { filtro = f; geracaoFeed++; pintarFiltro(); todosPosts = irma.todosPosts; feedCarregado = irma.feedCarregado; marcoFeed = irma.marcoFeed; mostrarFiltrados(); chegou(); return; }
+  mudarFiltro(f, k !== "textos");
+}
+// ---------- cada aba já vista fica pronta (27/12/2026, print do dono: "dando lags quando passo de uma para outra") ----------
+// Antes, trocar jogava fora os cartões, lia tudo de novo e montava até duas vezes. Agora eles saem da página inteiros e voltam do mesmo jeito, na mesma
+// rolagem; passados 4 min a lista é relida por trás, sem apagar o que está na tela.
+const prontas = new Map(); // aba → { k, no, posts, todosPosts, ... }
+let aGuardar = null, esperaTroca = null; // aGuardar: ainda na tela, até o conteúdo da outra chegar
+function guardarAba() {
+  if (tagAtual || localAtual || !feedCarregado || feedCarregado.chave !== chaveFeed() || !$("listaFeed").querySelector(".post-card, .feed-vazio")) return;
+  aGuardar = { k: abaDiario(), no: null, em: Date.now(), y: scrollY, posts, todosPosts, mostrados, sugNaLista, feedCarregado, marcoFeed, mais: $("maisFeed").hidden, sigo: meusSeguindo.size };
+}
+const valeAinda = (g) => Date.now() - g.feedCarregado.em < 30 * 60000 && g.sigo === meusSeguindo.size;
+/** Tira da tela o que está nela (guardando, se é uma aba pronta). */
+function limparLista() {
+  const lista = $("listaFeed"), g = aGuardar; aGuardar = null;
+  if (g) { g.no = document.createDocumentFragment(); g.no.append(...lista.childNodes); prontas.set(g.k, g); } else lista.replaceChildren();
+}
+function esquecerAbas() { prontas.clear(); aGuardar = null; }
+function tirarDasAbas(id) { for (const g of prontas.values()) { g.posts = g.posts.filter((p) => p.id !== id); g.todosPosts = g.todosPosts.filter((p) => p.id !== id); g.no.querySelectorAll(".post-card").forEach((c) => { if (c.dataset.id === id) c.remove(); }); } }
+function voltarAba(k) {
+  const naTela = aGuardar?.k === k, g = naTela ? aGuardar : prontas.get(k); if (!g) return false;
+  if (!valeAinda(g)) { if (naTela) aGuardar = null; prontas.delete(k); return false; }
+  if (naTela) aGuardar = null; else { prontas.delete(k); limparLista(); $("listaFeed").append(g.no); }
+  geracaoFeed++; filtro = k === "textos" ? "principais" : k; if (k !== "textos") try { localStorage.setItem("hf-filtro-diario", filtro); } catch {}
+  ({ posts, todosPosts, mostrados, sugNaLista, feedCarregado, marcoFeed } = g); $("maisFeed").hidden = g.mais; pintarFiltro();
+  // Mexeu na mesma publicação em outra aba (curtiu, comentou...): só esse cartão é refeito.
+  for (const c of [...$("listaFeed").querySelectorAll(".post-card")]) if (escondido(c._post.autorId) || postOculto(c._post)) c.remove(); else if (mexidaDepoisDe(c._post.id, g.em)) c.replaceWith(cartaoPost(c._post));
+  esperaTroca = g.y; chegou();
+  if (!feedAtual()) carregarFeed({ porTras: true });
+  return true;
+}
+/** O conteúdo da aba escolhida está na página: rolagem dela e, no app, o desenho vai agora. */
+function chegou() {
+  if (esperaTroca === null) return; const y = esperaTroca; esperaTroca = null;
+  scrollTo({ top: y, behavior: "instant" }); window.__hfMostrarTopo?.(); telaApp?.ir(y);
 }
 function trocarAba(nova, { passo = false } = {}) {
   // Diário ↔ Explorar é um passo no histórico: o "voltar" volta para o anterior.
@@ -488,7 +527,7 @@ async function buscarTodos(continuar = false) {
 // nova da tela (1 leitura); sem novidade, a lista fica (as curtidas e a ordem só são refeitas se ela tiver mais de 10 min).
 async function atualizarDiario() {
   const velho = !feedCarregado || feedCarregado.chave !== chaveFeed() || Date.now() - feedCarregado.em > 10 * 60000 || !todosPosts.length;
-  if (velho || (await haNovidade(fb, fb.db, "diario", [], "criadoEm", marcoFeed))) await carregarFeed({ forcar: true });
+  if (velho || (await haNovidade(fb, fb.db, "diario", [], "criadoEm", marcoFeed))) await carregarFeed({ novo: true });
   pilula?.esconder();
 }
 // "Novas publicações ↑": de 2 em 2 min (só com a página à vista) confere se quem você segue publicou depois da mais nova
@@ -500,7 +539,7 @@ async function conferirNovasPublicacoes() {
   const boas = (Array.isArray(novas) ? novas : []).filter((p) => p.autorId !== eu.uid && !escondido(p.autorId) && !postOculto(p) && !((p.agendadoPara?.toMillis?.() ?? 0) > Date.now()));
   if (!boas.length) return;
   const rostos = [...new Map(boas.map((p) => [p.autorId, { foto: p.fotoPerfil, nome: p.nome }])).values()];
-  pilula ||= pilulaNovidades({ aoTocar: () => { buscarDeNovo(); return carregarFeed({ forcar: true }); } });
+  pilula ||= pilulaNovidades({ aoTocar: () => { buscarDeNovo(); return carregarFeed({ novo: true }); } });
   pilula.mostrar({ texto: "Novas publicações", fotos: rostos });
 }
 
@@ -530,27 +569,33 @@ let geracaoFeed = 0;
 // disputavam a mesma internet e nada aparecia.
 let primeirasProntas;
 const primeirasPublicacoes = new Promise((ok) => { primeirasProntas = ok; setTimeout(ok, 5000); });
-async function carregarFeed({ forcar = true } = {}) {
+/** porTras: o que está na tela fica até a lista nova chegar; novo: números e cartões refeitos (puxar para atualizar). */
+async function carregarFeed({ forcar = true, porTras = false, novo = false } = {}) {
   if (!forcar && feedAtual()) return;
+  if (!porTras && feedCarregado?.chave === chaveFeed()) esquecerAbas(); // atualizou a aba em que está: as outras também releem ao voltar
+  if (porTras && !$("listaFeed").querySelector(".post-card")) porTras = false;
   const lista = $("listaFeed");
   const g = ++geracaoFeed;
   const principal = !localAtual && !tagAtual && filtro === "principais";
   const temCopia = !localAtual && !tagAtual; // Principais, Seguindo e Amigos guardam a última lista no aparelho
   let copia = [];
-  if (temCopia && (!lista.children.length || lista.querySelector(".esqueleto-post") || feedCarregado?.chave !== chaveFeed())) copia = (await postsDoAparelho().catch(() => [])).filter(doTipo);
+  if (porTras) copia = posts.slice(0, mostrados);
+  else if (temCopia && (!lista.children.length || lista.querySelector(".esqueleto-post") || feedCarregado?.chave !== chaveFeed())) copia = (await postsDoAparelho().catch(() => [])).filter(doTipo);
   if (g !== geracaoFeed) return;
-  const comCopia = copia.length >= (principal ? 2 : 1);
-  if (comCopia) {
+  const comCopia = porTras || copia.length >= (principal ? 2 : 1);
+  if (porTras) { /* fica como está */ }
+  else if (comCopia) {
     posts = copia; todosPosts = copia.slice(); mostrados = 0; sugNaLista = true; // cópia rápida: sem sugestões (entram com a lista completa)
-    lista.replaceChildren(); mostrarMais(); $("maisFeed").hidden = true;
+    limparLista(); mostrarMais(); $("maisFeed").hidden = true;
   } else {
-    lista.replaceChildren(el("div", "esqueleto-post"), el("div", "esqueleto-post"));
+    limparLista(); lista.append(el("div", "esqueleto-post"), el("div", "esqueleto-post"));
     $("maisFeed").hidden = true;
   }
+  chegou();
   let y0 = scrollY;
   let mostrouRapida = false;
   try {
-    maisTodos = false; maisPrincipais = false;
+    maisTodos = false; if (filtro === "principais") maisPrincipais = false;
     // Sem nada guardado no aparelho: PRIMEIRO só as 4 mais novas (leitura pequena, sozinha na conexão) e elas aparecem;
     // SÓ DEPOIS a lista completa (dezenas de publicações com as fotos dentro, que no 4G levava quase 1 minuto e deixava a
     // tela no esqueleto; medido em 04/11/2026). A lista completa entra por trás.
@@ -604,14 +649,22 @@ async function carregarFeed({ forcar = true } = {}) {
     $("maisFeed").hidden = mostrados >= posts.length && !temMaisPrincipais();
     return;
   }
-  mostrarFiltrados();
+  mostrarFiltrados(!novo);
+}
+// Cartões que já estavam na tela servem de novo se a publicação é a mesma: a lista do servidor chega e nada pisca nem é montado duas vezes.
+let velhos = new Map();
+const cara = (p) => JSON.stringify([p.texto, p.titulo, p.layout, p.nome, p.tipo, p.mediaUrl?.length, p.midias?.length, ms(p.editadoEm || 0), p._repost?.uid, p._repost?.outros, p.publico]);
+function cartaoDe(p) {
+  const v = velhos.get(p.id); if (v && v._cara === cara(p)) { velhos.delete(p.id); return v; }
+  const c = cartaoPost(p); c._feito = Date.now(); c._cara = cara(p); return c;
 }
 // Aplica o filtro de tipo (Tudo, Fotos e vídeos, Textos, Enquetes) no que já foi lido, sem ler de novo.
-function mostrarFiltrados() {
+function mostrarFiltrados(reusar = false) {
   const lista = $("listaFeed");
+  velhos = new Map(reusar && !aGuardar ? [...lista.querySelectorAll(".post-card")].filter((c) => Date.now() - (c._feito || 0) < 20 * 60000).map((c) => [c._post.id, c]) : []);
   posts = todosPosts.filter(daAba);
   mostrados = 0; sugNaLista = false;
-  lista.replaceChildren();
+  limparLista();
   if (!posts.length) {
     lista.appendChild(localAtual ? vazio(`Nada publicado em ${localAtual.nome} ainda`, "Adicione o local na sua publicação para começar.", "Publicar agora", () => compor()) : tagAtual ? vazio(`Nada com #${tagAtual} ainda`, "Use a hashtag na sua publicação para começar.", "Publicar agora", () => compor())
       : tipoFeed !== "tudo" && todosPosts.length ? vazio("Nenhum texto ou enquete por aqui ainda", "Escreva o primeiro ou volte para ver tudo.", "Ver tudo", () => escolherAbaDiario("principais"))
@@ -621,13 +674,13 @@ function mostrarFiltrados() {
     $("maisFeed").hidden = !temMaisPrincipais();
     return;
   }
-  mostrarMais();
+  mostrarMais(); velhos.clear();
 }
 function mostrarMais() {
   const lista = $("listaFeed");
   adiantarNumeros(posts.slice(mostrados, mostrados + POR_VEZ * 2)); // os números destas e das próximas, juntos
   posts.slice(mostrados, mostrados + POR_VEZ).forEach((p, i) => {
-    lista.appendChild(p._emDia ? cartaoEmDia(p) : cartaoPost(p));
+    lista.appendChild(p._emDia ? cartaoEmDia(p) : cartaoDe(p));
     // Sugestões para você no meio do Diário (como no Instagram): depois da 4ª publicação, uma vez por lista.
     if (!p._emDia && podeSugerir() && posts.slice(0, mostrados + i + 1).filter((x) => !x._emDia).length >= SUG_DEPOIS) lista.appendChild(blocoSugestoes());
   });
@@ -767,18 +820,18 @@ function cartaoPost(post) {
     { rotulo: "Salvar em uma coleção", icone: "fotos", fn: () => escolherColecao(post) },
     { rotulo: "Compartilhar perfil", icone: "compartilhar", fn: () => compartilharPerfil(post.autorId, post.nome) },
     post.autorId === eu.uid && { rotulo: "Quem curtiu", icone: "curtir", fn: () => abrirQuemCurtiu(post) },
-    post.autorId === eu.uid && { rotulo: "Estatísticas", icone: "graf", fn: () => import("./estatisticas-post.js?v=228").then((m) => m.abrirEstatisticas(post)) },
-    post.autorId === eu.uid && { rotulo: "Editar publicação", icone: "lapis", fn: () => editarPublicacao(post, () => c.replaceWith(cartaoPost(post))) },
+    post.autorId === eu.uid && { rotulo: "Estatísticas", icone: "graf", fn: () => import("./estatisticas-post.js?v=229").then((m) => m.abrirEstatisticas(post)) },
+    post.autorId === eu.uid && { rotulo: "Editar publicação", icone: "lapis", fn: () => editarPublicacao(post, () => { mexeuNaPub(post.id); c.replaceWith(cartaoPost(post)); }) },
     post.autorId === eu.uid && { rotulo: "Público da publicação", sub: temPublico(post) ? resumoPublico(post.publico) : "", icone: "pessoa-mais", fn: () => editarPublicoDoPost(post, () => c.replaceWith(cartaoPost(post))) },
     post.autorId !== eu.uid && { rotulo: silenciado(post.autorId) ? `Mostrar ${nome.textContent} de novo` : `Silenciar ${nome.textContent}`, icone: "restringir",
-      fn: async () => { await alternarSilenciar(post.autorId, nome.textContent); if (silenciado(post.autorId)) { posts = posts.filter((x) => x.autorId !== post.autorId); document.querySelectorAll(".post-card").forEach((x) => { if (x.dataset.autor === post.autorId) x.remove(); }); } } },
+      fn: async () => { await alternarSilenciar(post.autorId, nome.textContent); if (silenciado(post.autorId)) { esquecerAbas(); posts = posts.filter((x) => x.autorId !== post.autorId); document.querySelectorAll(".post-card").forEach((x) => { if (x.dataset.autor === post.autorId) x.remove(); }); } } },
     post.autorId !== eu.uid && { rotulo: "Denunciar publicação", icone: "alerta", perigo: true,
       fn: () => abrirDenuncia({ fb, eu, tipo: "publicacao", alvoId: post.autorId, itemId: post.id, trecho: post.texto || "", nomeAlvo: nome.textContent,
         aoBloquear: async () => { if (await bloquear(post.autorId, nome.textContent)) { posts = posts.filter((x) => x.autorId !== post.autorId); carregarFeed(); } } }) },
     post.autorId === eu.uid && { rotulo: "Apagar publicação", icone: "lixo", perigo: true, fn: async () => {
       if (!await confirmarHF({ titulo: "Apagar esta publicação?", texto: "Ela some do seu perfil e do Diário. Não dá para desfazer.", ok: "Apagar", icone: "lixo" })) return;
       try {
-        await fb.deleteDoc(fb.doc(fb.db, "diario", post.id)); c.remove(); posts = posts.filter((x) => x.id !== post.id);
+        await fb.deleteDoc(fb.doc(fb.db, "diario", post.id)); c.remove(); posts = posts.filter((x) => x.id !== post.id); tirarDasAbas(post.id);
         const n = await apagarFlashesDaPublicacao(post.id);
         toast(n ? `Publicação apagada (e o flash dela também)` : "Publicação apagada");
       }
@@ -849,7 +902,7 @@ function ligarDiarioNoApp() {
   if (location.search && !/^\?aba=/.test(location.search)) return;
   let pronto = false;
   telaApp = ligarTelaNativa({
-    nome: "diario", some: true, segue: true,
+    nome: "diario", some: true, segue: true, avisaTroca: true, guardado: (x) => [...prontas.values()].some((g) => g.no?.contains(x)),
     topo: () => [document.querySelector("header.topo"), $("abasDiario")], // abas embaixo da marca (26/12/2026: embaixo do flash foi testado e o dono mandou voltar)
     blocos: blocosDoDiario,
     flut: () => [$("btnComporFeed"), document.querySelector(".hf-novas.on"), document.querySelector(".pub-guardada.dentro")].filter(Boolean),
@@ -929,7 +982,7 @@ function ligarDiarioNoApp() {
   // Depois de publicar: vai para a aba onde a publicação aparece (com foto = Diário; texto/enquete/pergunta = Registros).
   // Depois de publicar: volta para o Diário (no filtro em que a publicação aparece).
   ganchos.aoPublicar = (post) => {
-    feedCarregado = null;
+    feedCarregado = null; esquecerAbas();
     // Terminou de enviar em segundo plano e a pessoa está rolando o Diário: a publicação entra no topo da lista, sem
     // recarregar e sem tirar a pessoa de onde ela está (antes a lista era trocada inteira).
     const lista = $("listaFeed");

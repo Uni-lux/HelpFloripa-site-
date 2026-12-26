@@ -5,7 +5,7 @@
 //                                  (box-shadow sem borrão), ::before/::after posicionados, letra da marca, fileiras que rolam para o lado
 //                                  ["h" …] … ["j"] (el._hfPagina: uma foto por vez), capa de vídeo, botões que também se seguram
 //                                  (el._hfSegurar), inclinação ["q" …] … ["z"], recorte em polígono ["k" …] … ["z"], ordem do z-index,
-//                                  escurecido (brightness), a carta que voa ["a"] (el._hfMonte), ["d"] dois toques (el._hfDuplo) e ["v"] vídeo que toca no app (el._hfToca).
+//                                  escurecido (brightness), a carta que voa ["a"] ou o baralho inteiro ["m"] (el._hfMonte), ["d"] dois toques (el._hfDuplo) e ["v"] vídeo que toca no app (el._hfToca).
 
 export const rgb = (t) => {
   if (!t || t === "transparent") return 0;
@@ -109,9 +109,9 @@ function corDe(v) {
 }
 
 /** O cartão como lista de desenho (px do site = dp do app). ["r" fundo] ["i" imagem] ["s" ícone] ["t" texto] ["c"/"f" recorte] ["b" botão]. */
-export function retratar(raiz, { rico = false } = {}) {
+export function retratar(raiz, { rico = false, monte = false } = {}) {
   const R = raiz.getBoundingClientRect(); if (!R.width) return null;
-  const l = [], clic = [], dup = [], tril = [];
+  const l = [], clic = [], dup = [], tril = [], mon = [];
   let sx = 0; // quanto a fileira que rola para o lado já andou (modo rico): lá dentro as medidas são do conteúdo
   const X = (r) => [n1(r.left - R.left + sx), n1(r.top - R.top), n1(r.width), n1(r.height)];
   const raio = (cs, r) => { const k = (v) => { const x = parseFloat(v) || 0; return n1(Math.min(/%/.test(v) ? r.width * x / 100 : x, r.width / 2, r.height / 2)); }; const q = [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius].map(k); return q.every((x) => x === q[0]) ? q[0] : q; };
@@ -247,15 +247,17 @@ export function retratar(raiz, { rico = false } = {}) {
     // A ordem de cima para baixo é a do z-index (baralho), não a da página.
     let filhos = el.childNodes;
     if (rico && el.children.length > 1) { const z = [...filhos].map((f) => { if (f.nodeType !== 1) return 0; const c = getComputedStyle(f); return c.position === "static" ? 0 : parseInt(c.zIndex) || 0; }); if (z.some((x) => x)) filhos = [...filhos].map((f, i) => [f, z[i], i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map((x) => x[0]); }
-    for (const f of filhos) { if (f.nodeType === 3) { if (vis) texto(f, cs, op); } else if (f.nodeType === 1 && !/^(script|style|canvas|audio|template)$/.test(f.localName)) andar(f, op); }
+    // Baralho: o app novo recebe as fotos e cuida das cartas (dedo e animação); o antigo recebe o desenho parado, carta por carta.
+    const cartas = rico && monte && el._hfMonte; if (cartas) { const c = el.querySelector(cartas.cima), w = c.offsetWidth, h = c.offsetHeight; l.push(["m", ...X(r), n1((r.width - w) / 2), n1((r.height - h) / 2), w, h, cartas.canto, parseFloat(getComputedStyle(c).borderTopWidth) || 0, cartas.id, cartas.topo(), mon.length, cartas.fotos.map((u) => endereco(u, 260000))]); mon.push(el); }
+    for (const f of filhos) { if (cartas && f.nodeType === 1 && f.matches(".md-carta, .md-cont")) continue; if (f.nodeType === 3) { if (vis) texto(f, cs, op); } else if (f.nodeType === 1 && !/^(script|style|canvas|audio|template)$/.test(f.localName)) andar(f, op); }
     if (rico && !cont) postico(el, "::after", r, op);
     if (recorta) l.push(["f"]);
     const esc = rico && !cont ? /brightness\(([\d.]+)\)/.exec(cs.filter)?.[1] : null; if (esc && esc < 1) l.push(["r", ...X(r), raio(cs, r), Math.round((1 - esc) * 255) << 24, 0, 0, 0, 0, n1(op)]);
     if (forma) l.push(["z"]);
-    if (rico && el._hfMonte) { const c = el.querySelector(el._hfMonte.cima)?.getBoundingClientRect(); if (c) l.push(["a", ...X(c), el._hfMonte.canto, el._hfMonte.id, el._hfMonte.passos]); }
+    if (rico && el._hfMonte && !monte) { const c = el.querySelector(el._hfMonte.cima)?.getBoundingClientRect(); if (c) l.push(["a", ...X(c), el._hfMonte.canto, el._hfMonte.id, el._hfMonte.passos]); }
   };
   andar(raiz, 1);
-  return { w: n1(R.width), h: n1(R.height), l, clic, dup, tril };
+  return { w: n1(R.width), h: n1(R.height), l, clic, dup, tril, mon };
 }
 export const endereco = (u, max = 60000) => { try { return !u ? "" : u.startsWith("data:") ? (u.length < max ? u : "") : new URL(u, location.href).href; } catch { return ""; } };
 

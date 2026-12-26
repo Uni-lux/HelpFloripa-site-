@@ -73,26 +73,55 @@ export function blocoFotos(fotos, op = {}) {
     return w;
   }
   if (lay === "baralho") {
-    // Cartas empilhadas: tocar manda a de cima para trás (com a carta voando); a contagem mostra qual está em cima.
-    const w = el("div", "md-baralho"); w.setAttribute("aria-label", `${n} fotos empilhadas · toque para passar`);
+    // Cartas empilhadas: a de cima acompanha o dedo (para a esquerda passa, para a direita volta a anterior); tocar também passa.
+    // 27/12/2026 (print do dono: "passando muito rápido"): a carta sai devagar e as de baixo sobem junto. Tudo pelo relógio (vale com as animações desligadas).
+    const w = el("div", "md-baralho"); w.setAttribute("aria-label", `${n} fotos empilhadas · toque ou deslize para passar`);
+    w.dataset.semDeslizar = ""; // o dedo para o lado aqui é das fotos, não da troca de aba
     const cartas = fotos.map((u, i) => { const c = el("div", "md-carta"); c.appendChild(img(u, `${alt} (${i + 1} de ${n})`, i)); w.appendChild(c); return c; });
     const cont = el("span", "md-cont"); w.appendChild(cont);
-    const dica = el("span", "md-dica", "Toque para passar"); w.appendChild(dica);
-    let topo = 0;
+    const dica = el("span", "md-dica", "Deslize para passar"); w.appendChild(dica);
+    let topo = 0, t = 0, quadro = 0, meta = 0; // t: quanto a carta já andou (0 parada · 1 passou · -1 voltou a anterior)
+    const giro = (k) => (k ? (k % 2 ? 6 : -5) : 0);
     const pintar = () => {
-      cartas.forEach((c, i) => { const p = (i - topo + n) % n; c.style.setProperty("--p", Math.min(p, 4)); c.hidden = p > 4; /* muitas: só as 5 de cima */ c.style.setProperty("--r", p ? (p % 2 ? 6 : -5) + "deg" : "0deg"); c.style.zIndex = String(n - p); c.classList.toggle("em-cima", p === 0); });
-      cont.textContent = `${topo + 1}/${n}`;
+      const u = Math.abs(t), volta = t < 0;
+      cartas.forEach((c, i) => {
+        const p = (i - topo + n) % n, solta = volta ? p === n - 1 : p === 0 && u > 0, d = Math.max(0, volta ? p + u : p - u), b = Math.floor(d), g = giro(b) + (giro(b + 1) - giro(b)) * (d - b);
+        const e = volta ? 1 - u : u; // a carta na mão: 0 = no lugar, 1 = já saiu
+        c.hidden = !solta && d > 4.99; // muitas: só as de cima
+        c.style.setProperty("--p", solta ? 0 : d.toFixed(3)); c.style.setProperty("--r", (solta ? -16 * e : g).toFixed(2) + "deg"); c.style.setProperty("--x", solta ? (-135 * e).toFixed(1) + "%" : "0%");
+        c.style.setProperty("--b", solta ? 1 : (1 - 0.2 * Math.min(1, d)).toFixed(3)); c.style.opacity = solta ? (e > 0.7 ? Math.max(0, 1 - (e - 0.7) / 0.3) : 1).toFixed(2) : d > 4 ? (5 - d).toFixed(2) : "";
+        c.style.zIndex = String(solta ? n + 1 : n - p); c.classList.toggle("em-cima", volta ? solta : p === 0);
+      });
+      const k = (topo + (u > 0.5 ? (volta ? -1 : 1) : 0) + n) % n; if (cont.textContent !== `${k + 1}/${n}`) cont.textContent = `${k + 1}/${n}`;
+    };
+    const acabar = () => { cancelAnimationFrame(quadro); quadro = 0; if (meta) { topo = (topo + meta + n) % n; w._hfMonte.passos++; dica.remove(); } meta = 0; t = 0; pintar(); };
+    // Leva a carta de onde está até o fim (para = 1 ou -1) ou de volta ao lugar (0).
+    const levar = (para, ms) => {
+      if (quadro) cancelAnimationFrame(quadro); meta = para; const de = t, t0 = performance.now(), solta = de !== 0;
+      const passo = (agora) => { const k = Math.min(1, Math.max(0, (agora - t0) / ms)), e = solta ? 1 - (1 - k) ** 3 : k < 0.5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2; t = de + (para - de) * e; if (k >= 1) acabar(); else { pintar(); quadro = requestAnimationFrame(passo); } };
+      quadro = requestAnimationFrame(passo);
     };
     pintar();
-    // No app do Android quem anima a carta é ele (MsgCartao.voar): aqui só muda a ordem.
-    w._hfMonte = { cima: ".em-cima", canto: 16, id: fotos[0].slice(-60) + n, passos: 0 };
-    const passar = () => {
-      if (document.documentElement.classList.contains("app-cobre")) { dica.remove(); w._hfMonte.passos++; topo = (topo + 1) % n; pintar(); return; }
-      const c = cartas[topo]; c.classList.add("voa");
-      dica.remove();
-      setTimeout(() => { c.classList.remove("voa"); w._hfMonte.passos++; topo = (topo + 1) % n; pintar(); }, 260);
-    };
+    // No app do Android quem desenha, anima e segue o dedo é ele (MsgBaralho.java); aqui só muda qual está em cima (ir). App antigo: passa sem animação.
+    w._hfMonte = { cima: ".em-cima", canto: 16, id: fotos[0].slice(-60) + n, passos: 0, fotos, topo: () => topo, ir(k) { if (quadro) acabar(); if (Number.isInteger(k) && k >= 0 && k < n && k !== topo) { topo = k; w._hfMonte.passos++; dica.remove(); pintar(); } } };
+    const passar = () => { if (quadro) acabar(); if (document.documentElement.classList.contains("app-cobre")) { w._hfMonte.ir((topo + 1) % n); return; } levar(1, 620); };
     toques(w, { aoToque: passar, aoToqueDuplo: op.aoToqueDuplo });
+    let ini = null, arrastou = 0;
+    w.addEventListener("pointerdown", (e) => { if (e.isPrimary && e.button === 0) ini = { x: e.clientX, y: e.clientY, id: e.pointerId, vai: false, ult: [[e.clientX, e.timeStamp]] }; });
+    w.addEventListener("pointermove", (e) => {
+      if (!ini || e.pointerId !== ini.id) return; const dx = e.clientX - ini.x, dy = e.clientY - ini.y;
+      if (!ini.vai) { if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) { ini = null; return; } if (Math.abs(dx) < 8 || Math.abs(dx) <= Math.abs(dy)) return; if (quadro) acabar(); ini.vai = true; ini.x = e.clientX; try { w.setPointerCapture(e.pointerId); } catch {} return; }
+      ini.ult.push([e.clientX, e.timeStamp]); if (ini.ult.length > 6) ini.ult.shift();
+      t = Math.max(-1, Math.min(1, -dx / (cartas[0].offsetWidth * 1.15 || 1))); pintar();
+    });
+    const solta = (e, foi) => {
+      const q = ini; if (!q || e.pointerId !== q.id) return; ini = null; if (!q.vai) return; arrastou = performance.now();
+      const [x1, t1] = q.ult.at(-1), [x0, t0] = q.ult[0], v = t1 > t0 ? (x1 - x0) / (t1 - t0) : 0, lado = Math.sign(t);
+      const vai = foi && lado && (Math.abs(t) > 0.25 || (Math.abs(v) > 0.4 && Math.sign(-v) === lado));
+      levar(vai ? lado : 0, vai ? 200 + 300 * (1 - Math.abs(t)) : 260);
+    };
+    w.addEventListener("pointerup", (e) => solta(e, true)); w.addEventListener("pointercancel", (e) => solta(e, false));
+    w.addEventListener("click", (e) => { if (performance.now() - arrastou < 350) { e.stopImmediatePropagation(); e.preventDefault(); } }, true); // o fim do arrasto não é um toque
     w.indice = () => topo;
     return w;
   }

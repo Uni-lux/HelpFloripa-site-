@@ -3,8 +3,8 @@
 // Mesmo combinado do Mensagens (msgs-nativa.js): a tela do app fica POR CIMA do quadro e acima da barra de baixo, que continua a da página;
 // tocar, deslizar e voltar mostram sempre a mesma. O desenho vem da própria página (tela-nativa.js): um modelo só.
 // O app guarda a última cópia do seu Perfil: ele abre na hora, e a página assume quando termina de carregar.
-import { camadaAberta } from "./deslizar-flash.js?v=21";
-import { nativaLigada } from "./msgs-nativa.js?v=11";
+import { camadaAberta } from "./deslizar-flash.js?v=22";
+import { nativaLigada } from "./msgs-nativa.js?v=12";
 
 // false = o Perfil e as Configurações da página, como antes (vale sem app novo); true = junto com o Mensagens do app.
 const PERFIL_NATIVO = true;
@@ -148,7 +148,7 @@ export function ligarTelasNativas(op) {
   new MutationObserver(() => conferir()).observe(document.body, { childList: true });
   return { conferir, preparar, lado, visivel: () => visivel, doApp, dono: () => naFrente === eu,
     app: P && {
-      ligada: () => ligada() && pronta, andando: () => arrastando || !!document.body.classList.contains("girando"), conferir, cobre: (t) => pronta && !vidro && !!visivel && visivel === t,
+      ligada: () => ligada() && pronta, v: () => versao, /* 4 = o app anda com a lista entre as abas e cuida do baralho */ andando: () => arrastando || !!document.body.classList.contains("girando"), conferir, cobre: (t) => pronta && !vidro && !!visivel && visivel === t,
       manda: (o) => { if (!pronta) return; P.receber({ m: o }).catch(() => {}); if (o.b && !tem[o.tela]) { tem[o.tela] = true; setTimeout(conferir, 0); } },
       folga: (ms) => { folgaAte = Date.now() + ms; conferir(); setTimeout(conferir, ms + 50); }
     } };

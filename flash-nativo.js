@@ -4,8 +4,8 @@
 //   página → app: receber({ m }) com o que mudou: e (estado), foto, itens, im (figurinhas desenhadas aqui), ca (enquete, perguntas...: retrato.js), tr (pincel)
 //   app → página: top.__hfFlashDoApp({ acao, ... })
 // Os painéis (figurinhas, menções, quem vê...) abrem na página, transparente, com o editor do app parado atrás ("vidro", como nas telas-nativas.js).
-import { retratar } from "./retrato.js?v=5";
-import { camadasAbertas } from "./deslizar-flash.js?v=21";
+import { retratar } from "./retrato.js?v=6";
+import { camadasAbertas } from "./deslizar-flash.js?v=22";
 
 const plugin = () => {
   try {

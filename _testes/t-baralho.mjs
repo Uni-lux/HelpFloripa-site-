@@ -1,0 +1,30 @@
+// Publicação em baralho no navegador (27/12/2026): a carta segue o dedo, passa devagar, volta, e o gesto ali não troca de aba; várias fotos em fileira também não.
+// Uso: ./emulador.sh && node servidor-csp.mjs && node seed.mjs && node t-baralho.mjs   (usa saida/modelos-fotos)
+import fs from "fs"; import { navegador, entrar, USUARIOS as U } from "./nav.mjs";
+import { initializeApp } from "firebase-admin/app"; import { getFirestore, Timestamp } from "firebase-admin/firestore";
+process.env.FIRESTORE_EMULATOR_HOST ||= "127.0.0.1:8085"; initializeApp({ projectId: "demo-hf" }); const db = getFirestore();
+const ok = (c, t) => { console.log(c ? "  ✔" : "  ✘", t); if (!c) process.exitCode = 1; }, espera = (ms) => new Promise((r) => setTimeout(r, ms));
+const F = fs.readdirSync("saida/modelos-fotos").sort().slice(0, 4).map((f) => "data:image/jpeg;base64," + fs.readFileSync("saida/modelos-fotos/" + f).toString("base64"));
+const cria = (id, o, min) => db.doc("diario/" + id).set({ autorId: "bargente", nome: "Gente", fotoPerfil: "", texto: "", mediaTipo: "imagem", mediaUrl: F[0], midias: F, criadoEm: Timestamp.fromMillis(Date.now() - min * 60000), ...o });
+for (const d of (await db.collection("diario").get()).docs) await d.ref.delete();
+await cria("barA", { layout: "baralho" }, 2); await cria("barC", { layout: "carrossel" }, 3); await cria("bar2", { layout: "baralho", midias: F.slice(0, 2) }, 4); await db.doc(`curtidas/barA_${U.ana}`).delete();
+const A = await navegador({ mobile: true }), p = await entrar(A.ctx, "ana", "feed.html"), erros = []; await p.emulateMedia({ reducedMotion: "reduce" }); p.on("pageerror", (e) => erros.push(e.message));
+const B = '[data-id="barA"] .md-baralho'; await p.waitForSelector(B, { timeout: 30000 }); await espera(2500);
+const cdp = await A.ctx.newCDPSession(p), toque = (type, x, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+const meio = async (s) => { await p.locator(s).scrollIntoViewIfNeeded(); await p.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); scrollBy(0, r.top + r.height / 2 - innerHeight / 2); }, s); await espera(300); const r = await p.locator(s).boundingBox(); return [r.x + r.width / 2, r.y + r.height / 2]; };
+const conta = (s = B) => p.evaluate((s) => document.querySelector(s + " .md-cont").textContent, s), cima = () => p.evaluate((s) => { const c = document.querySelector(s + " .em-cima"), m = new DOMMatrix(getComputedStyle(c).transform); return { alt: c.querySelector("img").alt, x: Math.round(m.e + c.offsetWidth / 2) }; }, B);
+const arrastar = async (x, y, dx, dy = 0, n = 10, solta = true) => { await toque("touchStart", x, y); for (let i = 1; i <= n; i++) { await toque("touchMove", x + dx * i / n, y + dy * i / n); await espera(16); } if (solta) await toque("touchEnd"); };
+let [x, y] = await meio(B); ok(await conta() === "1/4", "começa na primeira");
+await arrastar(x + 60, y, -110, 0, 10, false); const k = await cima(); ok(k.x < -60 && k.x > -130 && k.alt.includes("1 de 4"), "a carta segue o dedo (" + k.x + " px)"); await p.screenshot({ path: "saida/baralho-dedo.png" }); await toque("touchEnd"); await espera(700); ok(await conta() === "2/4", "soltou: passou para a 2ª");
+await arrastar(x - 50, y, 120); await espera(700); ok(await conta() === "1/4", "para a direita, volta"); await arrastar(x - 50, y, 120); await espera(700); ok(await conta() === "4/4", "antes da 1ª vem a última");
+await arrastar(x, y, -24, 0, 12); await espera(500); ok(await conta() === "4/4" && Math.abs((await cima()).x) < 2, "puxou pouco: volta ao lugar");
+// Devagar: no meio do toque a carta ainda está à vista (antes sumia em 0,26 s), também com as animações do celular desligadas.
+const q = await p.evaluate(async (s) => { const w = document.querySelector(s); w.click(); await new Promise((r) => setTimeout(r, 310)); const t0 = performance.now(), l = []; while (performance.now() - t0 < 900) { const c = [...w.querySelectorAll(".md-carta")].sort((a, b) => b.style.zIndex - a.style.zIndex)[0]; l.push([Math.round(performance.now() - t0), parseFloat(c.style.getPropertyValue("--x")) || 0]); await new Promise(requestAnimationFrame); } return l; }, B);
+const anda = q.filter(([, v]) => v < -1 && v > -134); ok(anda.length > 12 && anda.at(-1)[0] - anda[0][0] > 380, `tocar: a carta sai aos poucos (${anda.at(-1)[0] - anda[0][0]} ms, ${anda.length} quadros)`); ok(await conta() === "1/4", "e dá a volta");
+await p.evaluate((s) => { const w = document.querySelector(s); w.click(); w.click(); }, B); await espera(900); ok(await conta() === "1/4" && await p.evaluate(() => document.querySelector('[data-id="barA"] .curtir').getAttribute("aria-pressed")) === "true", "dois toques curtem e a carta fica");
+const s0 = await p.evaluate(() => scrollY); await arrastar(x, y, 4, 160); await espera(600); ok(await p.evaluate(() => scrollY) < s0 - 80 && await conta() === "1/4", "para cima e para baixo, a página rola");
+const sel = () => p.evaluate(() => document.querySelector("#abasDiario [aria-selected=true]").dataset.dia); ok(await sel() === "principais", "e a aba não trocou");
+[x, y] = await meio('[data-id="bar2"] .md-baralho'); await arrastar(x + 60, y, -140); await espera(700); ok(await conta('[data-id="bar2"] .md-baralho') === "2/2", "com 2 fotos também"); await arrastar(x - 60, y, 140); await espera(700); ok(await conta('[data-id="bar2"] .md-baralho') === "1/2", "e volta");
+[x, y] = await meio('[data-id="barC"] .car-trilho'); await arrastar(x - 80, y, 180); await espera(900); ok(await sel() === "principais" && !(await p.evaluate(() => !!document.querySelector(".flash-criar"))), "fileira de fotos: na primeira, para a direita não abre o Flash nem troca de aba");
+await arrastar(x + 100, y, -220); await espera(900); ok(await p.evaluate(() => document.querySelector('[data-id="barC"] .car-cont').textContent) === "2/4", "e o dedo passa a foto");
+ok(!erros.length, "sem erro na página " + erros.slice(0, 2)); await A.browser.close(); process.exit();

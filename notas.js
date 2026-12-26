@@ -9,8 +9,8 @@
 // Guardadas NO APARELHO na hora (localStorage hf-notas-<uid>, funciona sem internet) e copiadas para a conta em
 // notas/{uid}/itens/{id} (regra própria: só o dono). Sem a regra publicada, ficam só no aparelho e a página avisa.
 // =====================================================
-import { $, toast, fb, eu, dados, iniciarRede, montarBarraRede } from "./rede.js?v=262";
-import { confirmarHF } from "./confirmar.js?v=28";
+import { $, toast, fb, eu, dados, iniciarRede, montarBarraRede } from "./rede.js?v=263";
+import { confirmarHF } from "./confirmar.js?v=29";
 import { ACEITA_DOCS, cartaoDoc, linkDocOk } from "./documentos.js?v=1";
 import { apagarAnexos, enviarPendentes as subirAnexos, lerPendente, MAX_ANEXOS, novoIdAnexo, prepararAnexo } from "./notas-anexos.js?v=1";
 import { pegarDaUrl, receberNaPagina } from "./recebido.js?v=3";

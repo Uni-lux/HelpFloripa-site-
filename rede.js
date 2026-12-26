@@ -9,16 +9,16 @@
 // - Barra inferior, avisos (notificações) e presença online.
 // =====================================================
 import { gravarNaRede } from "./gravar-rede.js?v=1";
-import { montarBarra, marcarBarra, anotarAvatarBarra } from "./barra-rede.js?v=28";
+import { montarBarra, marcarBarra, anotarAvatarBarra } from "./barra-rede.js?v=29";
 import { pedirLocalizacao, posicaoDe, rotuloPosicao } from "./perto.js?v=3";
 import { comRitmo, comRitmoNovo } from "./ritmo.js?v=8";
 import { garantirConversa, idConversa, decidirSolicitacao, aceitaAoEscrever } from "./conversa-acesso.js?v=7";
-import { editarImagem, editarFotos, ligarOrdem, dataUrlParaBlob } from "./editor-imagem.js?v=8";
+import { editarImagem, editarFotos, ligarOrdem, dataUrlParaBlob } from "./editor-imagem.js?v=9";
 import { guardarFotosPub, lerFotosPub, apagarFotosPub } from "./fotos-guardadas.js?v=1";
 import { conferirEmail, emailPendente, MSG_EMAIL, midiaSegura } from "./seguranca.js?v=8";
 import { ouvirReclamacoes, TEXTO_RECLAMACAO, linkReclamacao } from "./avisos-reclamacoes.js?v=18";
 import { ouvirItensEquipe, TEXTO_EQUIPE, linkEquipe } from "./avisos-equipe.js?v=3";
-import "./painel-avisos.js?v=81";
+import "./painel-avisos.js?v=82";
 import { pintarVideoDaCapa } from "./capa-perfil.js?v=1";
 import { docComValidade, docsComValidade, docsPorIds, esquecer } from "./leituras.js?v=9";
 import { docRapido } from "./rapido.js?v=1";
@@ -30,16 +30,16 @@ import { escolherPublico } from "./publico-tela.js?v=7";
 import { avisoPlano } from "./planos-base.js?v=17";
 import { lerReacoesFlash } from "./flash-avisos.js?v=4";
 import { fontesDoSino, ouvirFonte } from "./sino-fontes.js?v=2";
-import { casca } from "./quadro-rede.js?v=5";
+import { casca, irPagina } from "./quadro-rede.js?v=6";
 import { palavrasBusca } from "./pessoas.js?v=11"; // o sino abre o painel de notificações na própria página
 import { registrarGosto, PESO } from "./gosto.js?v=2";
-import { confirmarHF } from "./confirmar.js?v=28";
+import { confirmarHF } from "./confirmar.js?v=29";
 import { seletorDuracao, fimEscolhido, fimDaEnquete, encerrada, faltaTexto, dataCurta, resumoResultado, guardarInfoEnquete, enquetesEncerradas, textoEnqueteFim, linhaChave, MAX_PUB_MIN, lerContasEnquete, resultadoFinal, sortearFatia, pedacoDaEnquete } from "./enquetes.js?v=7";
 import { definirLeitor, proteger, ehProtegido } from "./protecao.js?v=5";
 import "./sem-menu-imagem.js?v=11"; // segurar a foto não abre o menu de baixar/compartilhar
 import "./fotos-suaves.js?v=1"; // fotos entram suaves
 import { formatarTexto, organizarHashtags, hashtagsDe, limparTitulo, partesDoTexto, MAX_TITULO, MAX_TAGS, MAX_TAG_LEN } from "./texto-pub.js?v=3";
-import { modelosDe, layoutDe, desenhoModelo, abrirVisorFotos } from "./pub-modelos.js?v=4";
+import { modelosDe, layoutDe, desenhoModelo, abrirVisorFotos } from "./pub-modelos.js?v=5";
 import { criarPlayerAudio } from "./audio-ondas.js?v=8";
 import { ehVideo as ehVideoArq, naMemoria, duracaoVideo, subirVideo, erroVideo, partesDoVideo, MAX_PARTES, PARTE_S, comCapa, quadroDoVideo, capaValida } from "./video-arquivo.js?v=7";
 import { enviarEmSegundoPlano } from "./envio-fundo.js?v=3";
@@ -1039,7 +1039,12 @@ addEventListener("hf:gaveta", () => { if (window.__hfGavetaAberta === false) { e
 // Dá, troca ou tira (nota 0) as estrelas. Desde 09/12/2026 o servidor sobe o resumo (diario_notas) sozinho
 // (functions/contadores.js): o aparelho grava só a nota, com srv: true. Com as regras de antes (srv recusado),
 // grava a nota e o resumo juntos, como era.
+// Publicações em que você mexeu agora há pouco (curtir, comentar, salvar, republicar): o mesmo cartão guardado em outra aba do Diário é refeito.
+const mexidas = new Map();
+export const mexeuNaPub = (id) => { mexidas.set(id, Date.now()); };
+export const mexidaDepoisDe = (id, t) => (mexidas.get(id) || 0) > t;
 export async function darEstrelas(post, nota) {
+  mexeuNaPub(post.id);
   const ref = fb.doc(fb.db, "curtidas", `${post.id}_${eu.uid}`);
   if (nota && await precisaEmail()) return infoEstrelas(post.id);
   const velha = await fb.getDoc(ref).catch(() => null);
@@ -1120,7 +1125,7 @@ export function botaoCurtir(post, botao) {
   if (antes) { chegou(antes); lido = cacheEstrelas.has(post.id); }
   const juntos = adiantando.get(post.id);
   if (juntos) juntos.then(() => infoEstrelas(post.id)).then(chegou).catch(() => {});
-  else quandoVisivel(b, () => infoEstrelas(post.id, { recarregar: meu && !post._previa }).then(chegou).catch(() => {}));
+  if (!juntos || (meu && !post._previa)) quandoVisivel(b, () => infoEstrelas(post.id, { recarregar: meu && !post._previa }).then(chegou).catch(() => {}));
   b.addEventListener("click", (e) => {
     if (meu && e.target.closest?.(".n")) { abrirQuemCurtiu(post); return; }
     const quer = !on; if (quer) b.pular(); mudar(quer);
@@ -1339,6 +1344,7 @@ export function escolherColecao(post, aoMudar) {
   pintar();
 }
 export async function alternarSalvo(post) {
+  mexeuNaPub(post.id);
   const ja = estaSalvo(post.id);
   salvos = ja ? listaSalvos().filter((x) => x !== post.id) : [...listaSalvos(), post.id];
   try {
@@ -1646,7 +1652,7 @@ export async function verRespostasCaixa(item, alvo, aoMudar) {
       acao("chat", "Responder", () => responderNoChat(r.uid, cartaoRespostaCaixa(item.caixa, r, alvo)));
     }
     // Pôr a resposta no seu flash (como no Instagram): pergunta + resposta, sem o nome de quem respondeu.
-    acao("raio", "No flash", () => import("./stories.js?v=233").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
+    acao("raio", "No flash", () => import("./stories.js?v=234").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
     acao("lixo", "Apagar", async () => {
       if (!(await confirmarHF({ titulo: "Apagar esta resposta?", texto: "Ela some da sua caixa de perguntas.", ok: "Apagar", icone: "lixo" }))) return;
       try { await fb.deleteDoc(fb.doc(fb.db, "caixa_respostas", r.id)); todas = todas.filter((x) => x.id !== r.id); pintarNums(); pintarLista(); aoMudar?.(); } catch (e) { toast("Não foi possível apagar: " + erroAmigavel(e)); }
@@ -1709,7 +1715,7 @@ export function abrirResultadoEnquete(x) {
   const acoes = el("div", "er-acoes");
   if (x.itemTipo === "d") {
     const ver = el("button", "btn pri"); ver.type = "button"; ver.textContent = "Ver publicação";
-    ver.addEventListener("click", () => { location.href = `feed.html?post=${encodeURIComponent(x.itemId)}`; });
+    ver.addEventListener("click", () => { irPagina(`feed.html?post=${encodeURIComponent(x.itemId)}`); });
     acoes.appendChild(ver);
   } else acoes.appendChild(el("small", "er-nota", "Era uma enquete de flash, que já saiu do ar."));
   if (!x.souAutor && x.uid) { const pf = el("button", "btn sec"); pf.type = "button"; pf.textContent = "Ver perfil"; pf.addEventListener("click", () => ganchos.abrirPerfil(x.uid)); acoes.appendChild(pf); }
@@ -1778,6 +1784,7 @@ export async function contarRepublicacoes(postId) {
   return n;
 }
 export async function alternarRepublicar(post) {
+  mexeuNaPub(post.id);
   if (!post?.id || post.autorId === eu.uid) return false;
   await carregarMeusRepublicados();
   const ref = fb.doc(fb.db, "republicacoes", `${post.id}_${eu.uid}`);
@@ -2172,6 +2179,7 @@ export function montarComentarios(alvo, post, { aoMudar } = {}) {
     let itens = [];
     try { itens = await listarComentarios(post.id); } catch { lista.replaceChildren(el("div", "lista-vazia", "Não foi possível carregar os comentários.")); return; }
     await completarOcultos(itens, dono);
+    if (cacheNComent.get(post.id) !== itens.length) mexeuNaPub(post.id);
     cacheNComent.set(post.id, itens.length); guardarContador("c:" + post.id, itens.length);
     const fechados = quemComentaDe(post) === "ninguem" && !dono;
     const visiveis = itens.filter((c) => dono || c.autorId === eu.uid || !c.oculto);
@@ -2495,7 +2503,7 @@ export const linkPublicacao = (post) => `${location.origin}${location.pathname.r
 // Compartilhar: no seu flash (como no Instagram), pelo Mensagens ou o link (outros apps).
 export async function compartilharPublicacao(post) {
   abrirOpcoes("Compartilhar", [
-    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=233").then((m) => m.compartilharNoFlash(post)); } },
+    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=234").then((m) => m.compartilharNoFlash(post)); } },
     { rotulo: "Enviar pelo Mensagens", icone: "enviar", fn: () => enviarParaAmigos(post) },
     { rotulo: "Compartilhar link", icone: "compartilhar", fn: () => compartilharLink(post) }
   ]);
@@ -2558,7 +2566,7 @@ export function irParaPagina(url) {
   const abertas = pilha.slice();
   const antes = history.state?.hfCamadas || 0;
   abertas.forEach((f) => fecharFolha(f));
-  const ir = () => { window.__hfNavegando = true; location.href = url; };
+  const ir = () => irPagina(url);
   if (!abertas.length || antes <= 1) { ir(); return; }
   let feito = false;
   const seguir = () => { if (feito) return; feito = true; removeEventListener("popstate", seguir); setTimeout(ir, 0); };
@@ -2768,7 +2776,7 @@ export function comMencoes(alvo, texto, abrirPerfil = null) {
 
 // Denunciar um comentário (denuncias.js, carregado só quando precisa).
 async function abrirDenunciaComentario(c) {
-  const { abrirDenuncia } = await import("./denuncias.js?v=29");
+  const { abrirDenuncia } = await import("./denuncias.js?v=30");
   const p = await obterPerfil(c.autorId);
   abrirDenuncia({ fb, eu, tipo: "comentario", alvoId: c.autorId, itemId: c.id, trecho: c.texto || "", nomeAlvo: p.nome || c.nome || "",
     aoBloquear: () => bloquear(c.autorId, p.nome || c.nome) });
@@ -3971,30 +3979,30 @@ function ligarAvisos({ notificarNovos = true } = {}) {
   ouvir("curtidas", async (snap, novos) => {
     const l = await Promise.all(snap.docs.filter((d) => Number(d.data().nota) > 0).map(async (d) => ({ id: d.id, uid: d.data().uid, postId: d.data().postId, nota: Number(d.data().nota), quando: Math.max(ms(d.data().criadoEm), ms(d.data().atualizadoEm)), ...(await perfilDe(d.data().uid)) })));
     avisos.curtidas = l.filter((x) => ok(x.uid));
-    if (novos && notificarNovos) avisos.curtidas.filter((x) => novos.has(x.id)).forEach((x) => notificar("Nova curtida", `${x.nome} curtiu a sua publicação`, () => { location.href = "notificacoes.html"; }));
+    if (novos && notificarNovos) avisos.curtidas.filter((x) => novos.has(x.id)).forEach((x) => notificar("Nova curtida", `${x.nome} curtiu a sua publicação`, () => { irPagina("notificacoes.html"); }));
   });
   // Comentários nas minhas publicações
   ouvir("comentarios", async (snap, novos) => {
     avisos.comentarios = snap.docs.map((d) => { const c = d.data({ serverTimestamps: "estimate" }); return { id: d.id, uid: c.autorId, postId: c.postId, texto: c.texto, nome: c.nome || "Usuário", foto: c.foto || "", quando: ms(c.criadoEm) }; }).filter((x) => ok(x.uid));
-    if (novos && notificarNovos) avisos.comentarios.filter((x) => novos.has(x.id)).forEach((x) => notificar("Novo comentário", `${x.nome}: ${x.texto}`, () => { location.href = "notificacoes.html"; }));
+    if (novos && notificarNovos) avisos.comentarios.filter((x) => novos.has(x.id)).forEach((x) => notificar("Novo comentário", `${x.nome}: ${x.texto}`, () => { irPagina("notificacoes.html"); }));
   });
   // (Reações nos seus comentários saíram do sino: aparecem no próprio comentário.)
   // Publicações em que me marcaram
   ouvir("marcacoes", async (snap, novos) => {
     const l = snap.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) })).filter((p) => (p.agendadoPara?.toMillis?.() ?? 0) <= Date.now());
     avisos.marcacoes = (await Promise.all(l.map(async (p) => ({ id: p.id, uid: p.autorId, postId: p.id, quando: ms(p.criadoEm), ...(await perfilDe(p.autorId)) })))).filter((x) => ok(x.uid));
-    if (novos && notificarNovos) avisos.marcacoes.filter((x) => novos.has(x.id)).forEach((x) => notificar("Marcaram você", `${x.nome} marcou você numa publicação`, () => { location.href = "notificacoes.html"; }));
+    if (novos && notificarNovos) avisos.marcacoes.filter((x) => novos.has(x.id)).forEach((x) => notificar("Marcaram você", `${x.nome} marcou você numa publicação`, () => { irPagina("notificacoes.html"); }));
   });
   // Quem republicou as minhas publicações
   ouvir("republicacoes", async (snap, novos) => {
     const l = await Promise.all(snap.docs.map(async (d) => { const r = d.data({ serverTimestamps: "estimate" }); return { id: d.id, uid: r.uid, postId: r.postId, quando: ms(r.criadoEm), ...(await perfilDe(r.uid)) }; }));
     avisos.republicacoes = l.filter((x) => ok(x.uid));
-    if (novos && notificarNovos) avisos.republicacoes.filter((x) => novos.has(x.id)).forEach((x) => notificar("Republicaram você", `${x.nome} republicou sua publicação`, () => { location.href = "notificacoes.html"; }));
+    if (novos && notificarNovos) avisos.republicacoes.filter((x) => novos.has(x.id)).forEach((x) => notificar("Republicaram você", `${x.nome} republicou sua publicação`, () => { irPagina("notificacoes.html"); }));
   });
   // Respostas aos meus comentários (em qualquer publicação)
   ouvir("respostas", async (snap, novos) => {
     avisos.respostas = snap.docs.map((d) => { const c = d.data({ serverTimestamps: "estimate" }); return { id: d.id, uid: c.autorId, postId: c.postId, texto: c.texto, nome: c.nome || "Usuário", foto: c.foto || "", quando: ms(c.criadoEm) }; }).filter((x) => ok(x.uid));
-    if (novos && notificarNovos) avisos.respostas.filter((x) => novos.has(x.id)).forEach((x) => notificar("Nova resposta", `${x.nome}: ${x.texto}`, () => { location.href = "notificacoes.html"; }));
+    if (novos && notificarNovos) avisos.respostas.filter((x) => novos.has(x.id)).forEach((x) => notificar("Nova resposta", `${x.nome}: ${x.texto}`, () => { irPagina("notificacoes.html"); }));
   });
   // Pedidos do social (recebidos) e pedidos aceitos (enviados por mim)
   ouvirQ(fb.query(fb.collection(fb.db, "vinculos"), fb.where("participantes", "array-contains", eu.uid), fb.limit(60)), async (snap, novos) => {
@@ -4006,7 +4014,7 @@ function ligarAvisos({ notificarNovos = true } = {}) {
       id: v.id, uid: v.outro, pendente: v.pendente, tipoParaMim: v.pendente ? v.tipoPara : v.tipoDe,
       quando: ms(v.pendente ? v.criadoEm : v.aceitoEm), ...(await perfilDe(v.outro))
     })));
-    if (novos && notificarNovos) avisos.vinculos.filter((x) => novos.has(x.id) && x.pendente).forEach((x) => notificar("Novo pedido no social", `${x.nome} quer adicionar você como ${rotuloVinculo(x.tipoParaMim).toLowerCase()}`, () => { location.href = "notificacoes.html"; }));
+    if (novos && notificarNovos) avisos.vinculos.filter((x) => novos.has(x.id) && x.pendente).forEach((x) => notificar("Novo pedido no social", `${x.nome} quer adicionar você como ${rotuloVinculo(x.tipoParaMim).toLowerCase()}`, () => { irPagina("notificacoes.html"); }));
   });
   // Reclamações: recebidas, respondidas e resolvidas.
   // Só avisa o que acontecer DEPOIS que a página abriu e ainda não foi visto, uma vez cada.
@@ -4022,7 +4030,7 @@ function ligarAvisos({ notificarNovos = true } = {}) {
       .forEach((x) => {
         recAvisadas.add(x.id + ":" + x.quando);
         notificar(x.tipo === "avaliacao" ? "Nova avaliação" : x.tipo === "reclamacao" ? "Nova reclamação" : x.tipo === "reclamacao-resp" ? "Reclamação respondida" : "Reclamação resolvida",
-          `${x.nome} ${TEXTO_RECLAMACAO[x.tipo](x)}`, () => { location.href = linkReclamacao(x, eu.uid); });
+          `${x.nome} ${TEXTO_RECLAMACAO[x.tipo](x)}`, () => { irPagina(linkReclamacao(x, eu.uid)); });
       });
     avisar();
   });
@@ -4035,7 +4043,7 @@ function ligarAvisos({ notificarNovos = true } = {}) {
   const equipeAvisadas = new Set();
   ouvirItensEquipe(fb, fb.db, eu.uid, (itens) => {
     if (!primeiraEquipe && notificarNovos) itens.filter((x) => x.naoLida && x.quando > avisosVistosEm && !equipeAvisadas.has(x.id + ":" + x.quando)).forEach((x) => {
-      notificar(x.tipo === "aviso" ? "Aviso da equipe Help Floripa" : "Suporte Help Floripa", x.tipo === "aviso" ? x.titulo : `${TEXTO_EQUIPE(x)}: ${x.detalhe}`, () => { location.href = linkEquipe(x); });
+      notificar(x.tipo === "aviso" ? "Aviso da equipe Help Floripa" : "Suporte Help Floripa", x.tipo === "aviso" ? x.titulo : `${TEXTO_EQUIPE(x)}: ${x.detalhe}`, () => { irPagina(linkEquipe(x)); });
     });
     itens.forEach((x) => equipeAvisadas.add(x.id + ":" + x.quando));
     primeiraEquipe = false;
@@ -4051,7 +4059,7 @@ function ligarAvisos({ notificarNovos = true } = {}) {
     if (notificarNovos) avisos.enquetes.filter((x) => x.quando > avisosVistosEm && !enqAvisadas.has(x.id)).forEach((x) => {
       enqAvisadas.add(x.id);
       const t = textoEnqueteFim(x);
-      notificar(x.souAutor ? "Sua enquete terminou" : "Enquete encerrada", t.detalhe, () => { location.href = `notificacoes.html?enquete=${encodeURIComponent(x.alvo)}`; });
+      notificar(x.souAutor ? "Sua enquete terminou" : "Enquete encerrada", t.detalhe, () => { irPagina(`notificacoes.html?enquete=${encodeURIComponent(x.alvo)}`); });
     });
     avisos.enquetes.forEach((x) => enqAvisadas.add(x.id));
     try { localStorage.setItem("hf-enq-avisadas", JSON.stringify([...enqAvisadas].slice(-200))); } catch {}
@@ -4087,7 +4095,7 @@ function ligarAvisos({ notificarNovos = true } = {}) {
     if (minhaVez !== vezConv) return; // já chegou uma lista mais nova
     lista.forEach((c) => {
       const antes = vistas.get(c.id);
-      if (!semAviso && notificarNovos && c.naoLida && !c.silenciada && (antes === undefined || c.quando > antes)) notificar(`Mensagem de ${c.nome}`, c.ultimaMensagem, () => { location.href = `mensagens.html?conversa=${encodeURIComponent(c.id)}`; }, `mensagens.html?conversa=${encodeURIComponent(c.id)}`);
+      if (!semAviso && notificarNovos && c.naoLida && !c.silenciada && (antes === undefined || c.quando > antes)) notificar(`Mensagem de ${c.nome}`, c.ultimaMensagem, () => { irPagina(`mensagens.html?conversa=${encodeURIComponent(c.id)}`); }, `mensagens.html?conversa=${encodeURIComponent(c.id)}`);
       vistas.set(c.id, c.quando);
     });
     sincronizarMensagens(fb, fb.db, eu.uid, lista.filter((c) => ok(c.uid)).map((c) => ({ id: c.id, quando: c.quando })));

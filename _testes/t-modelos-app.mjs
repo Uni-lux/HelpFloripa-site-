@@ -8,14 +8,15 @@ initializeApp({ projectId: "demo-hf" }); const db = getFirestore();
 const ok = (c, t) => { console.log(c ? "  ✔" : "  ✘", t); if (!c) process.exitCode = 1; };
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 const esperar = async (fn, ms = 12000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await Promise.resolve().then(fn).catch(() => false)) return true; await espera(100); } return false; };
-const app = () => {
+const ANTIGO = process.argv.includes("antigo"); // app de antes (versão 3): o baralho vai carta por carta
+const app = (V) => {
   localStorage.setItem("hf-msgs-nativa", "1"); localStorage.setItem("hf-chat-config", JSON.stringify({ tema: "escuro" }));
   if (window.top !== window) { window.HFNativo = window.top.HFNativo; return; }
   const T = {}, N = window.__n = { T, n: 0, visivel: "" };
   window.HFNativo = { telaLado: () => {}, msgLado: () => {} };
   window.Capacitor = { isNativePlatform: () => true, Plugins: {
     MensagensNativas: { preparar: async () => { throw new Error("fora do teste"); }, esconder: async () => {}, mostrar: async () => {}, estado: async () => {}, desligar: async () => {} },
-    TelasNativas: { preparar: async () => ({ ok: true, copia: false, v: 3 }), transparente: async () => {}, vidro: async () => {},
+    TelasNativas: { preparar: async () => ({ ok: true, copia: false, v: V }), transparente: async () => {}, vidro: async () => {},
       receber: async ({ m }) => { m = JSON.parse(JSON.stringify(m)); N.n++; const t = T[m.tela] ||= { b: {}, ordem: [] }; if (!("aviso" in m)) Object.assign(t.b, m.b || {}); for (const k of ["ordem", "topo", "fundo", "w", "flut", "some", "segue"]) if (k in m) t[k] = m[k]; },
       mostrar: async (o) => { N.visivel = o.tela; }, esconder: async () => { N.visivel = ""; }, desligar: async () => { N.visivel = ""; } } } };
 };
@@ -42,7 +43,7 @@ const M = [
 ];
 for (const d of (await db.collection("diario").get()).docs) await d.ref.delete();
 let i = 0; for (const [id, o] of M) { await db.doc("diario/md" + id).set({ autorId: "mdautor" + Math.floor(i / 2), nome: "Pessoa " + Math.floor(i / 2), fotoPerfil: "", texto: "", mediaUrl: "", mediaTipo: "", criadoEm: Timestamp.fromMillis(agora - ++i * 60000), ...o }); }
-const A = await navegador({ mobile: true, rede: true }); await A.ctx.addInitScript(app);
+const A = await navegador({ mobile: true, rede: true }); await A.ctx.addInitScript(app, ANTIGO ? 3 : 4);
 await A.ctx.route(/\/(mural|mensagens|usuarios)\.html/, (r) => r.fulfill({ contentType: "text/html", body: "<title>x</title>" }));
 const p = await entrar(A.ctx, "ana", "feed.html"); await p.setViewportSize({ width: 360, height: 760 }); const erros = []; p.on("pageerror", (e) => erros.push(e.message));
 const n = (f, a) => p.evaluate(f, a), q = () => p.frame({ url: /feed\.html/ });
@@ -51,18 +52,26 @@ await q().evaluate(async () => { for (let i = 0; i < 6; i++) { document.getEleme
 await espera(2500);
 const T = () => n(() => window.__n.T.diario);
 ok((await q().evaluate(() => document.querySelectorAll("#listaFeed .post-card[data-id^='md']").length)) === M.length, "os " + M.length + " modelos no Diário");
-const m = await T(); fs.writeFileSync("saida/modelos-app.json", JSON.stringify({ ...m, some: 1, segue: 1, escuro: true }));
+const m = await T(); if (!ANTIGO) fs.writeFileSync("saida/modelos-app.json", JSON.stringify({ ...m, some: 1, segue: 1, escuro: true }));
 const vivos = new Set(m.ordem.flatMap((l) => l[2].map((x) => x[2])));
 const todos = Object.entries(m.b).filter(([k]) => vivos.has(k)).map(([k, x]) => ({ k, ...x })), so = (f) => todos.filter(f), tipos = (x, t) => x.l.filter((y) => y[0] === t);
-const bar = so((x) => tipos(x, "a").length)[0]; ok(bar && tipos(bar, "q").length === 3 && tipos(bar, "q").length === tipos(bar, "z").length, "baralho: 3 cartas inclinadas e uma reta");
-const ult = (x) => x.l.filter((y) => y[0] === "i" && y[3] > 120).at(-1)?.[6]; ok(bar && ult(bar) === F[0], "a carta de cima é desenhada por último (a 1ª foto)");
+const ult = (x) => x.l.filter((y) => y[0] === "i" && y[3] > 120).at(-1)?.[6], bar = so((x) => tipos(x, ANTIGO ? "a" : "m").length)[0];
+if (!ANTIGO) { const m0 = tipos(bar, "m")[0]; ok(m0 && m0[14].length === 4 && m0[14][0] === F[0] && m0[12] === 0 && Math.abs(m0[7] / m0[3] - .72) < .01 && !bar.l.some((x) => x[0] === "q" || (x[0] === "t" && /^\d\/4$/.test(x[5]))), "baralho: as 4 fotos vão para o app, que desenha as cartas e o 1/4"); }
+if (ANTIGO) ok(bar && tipos(bar, "q").length === 3 && tipos(bar, "q").length === tipos(bar, "z").length, "baralho: 3 cartas inclinadas e uma reta");
+if (ANTIGO) ok(bar && ult(bar) === F[0], "a carta de cima é desenhada por último (a 1ª foto)");
 const pz = so((x) => tipos(x, "k").length).sort((a, b) => tipos(b, "k").length - tipos(a, "k").length); ok(pz.length === 2 && tipos(pz[0], "k").length === 4 && tipos(pz[1], "k").length === 3, "pizza: 4 e 3 fatias recortadas");
 ok(so((x) => tipos(x, "q").length === 1).length === 1, "polaroid inclinada");
 ok(todos.every((x) => tipos(x, "q").length + tipos(x, "k").length === tipos(x, "z").length && tipos(x, "c").length === tipos(x, "f").length), "tudo o que abre fecha");
 const manda = (o) => n((o) => window.__hfTelasApp(o), o), bt = (x, f = () => true) => tipos(x, "b").filter(f).find((y) => y[3] > 200 && y[4] > 200);
-const b = bt(bar); await manda({ acao: "toque", b: bar.k, n: b[6], nome: b[7], y: 0, fx: .5, fy: .5 });
+if (!ANTIGO) {
+  const textoDe = (x) => x.l.filter((y) => y[0] === "t").map((y) => y[5]).join(" "); await manda({ acao: "monte", b: bar.k, n: tipos(bar, "m")[0][13], topo: 2 }); await espera(900);
+  ok(await q().evaluate(() => document.querySelector(".md-baralho .md-cont").textContent === "3/4" && document.querySelector(".md-carta.em-cima img").alt.includes("3 de 4") && !document.querySelector(".md-dica")), "passou no app: a página acompanha (3/4)");
+  ok(tipos((await T()).b[bar.k], "m")[0][12] === 2 && !textoDe((await T()).b[bar.k]).includes("Deslize"), "e a dica sai do desenho"); const de2 = await n(() => window.__n.n); await manda({ acao: "monte", b: bar.k, n: tipos(bar, "m")[0][13], topo: 1 }); await espera(900); ok((await n(() => window.__n.n)) === de2, "depois disso, passar não manda nada de volta"); await manda({ acao: "monte", b: bar.k, n: tipos(bar, "m")[0][13], topo: 2 }); await espera(400);
+  const b = bt(bar); await manda({ acao: "toque", b: bar.k, n: b[6], nome: b[7], y: 0, fx: .5, fy: .5 }); ok(await esperar(async () => tipos((await T()).b[bar.k], "m")[0][12] === 3, 5000), "pelo leitor de tela também passa");
+}
+if (ANTIGO) { const b = bt(bar); await manda({ acao: "toque", b: bar.k, n: b[6], nome: b[7], y: 0, fx: .5, fy: .5 });
 ok(await esperar(async () => { const x = (await T()).b[bar.k]; return ult(x) === F[1] && tipos(x, "a")[0][7] === 1 && x.l.some((y) => y[0] === "t" && y[5] === "2/4"); }, 5000), "tocar passa: a 2ª foto fica em cima, 2/4");
-const y = tipos((await T()).b[bar.k], "q").map((x) => x[3]); ok(y.every((a) => Math.abs(Math.abs(a) - 5.5) < .6), "sem quadro no meio da animação (" + y + ")");
+const y = tipos((await T()).b[bar.k], "q").map((x) => x[3]); ok(y.every((a) => Math.abs(Math.abs(a) - 5.5) < .6), "sem quadro no meio da animação (" + y + ")"); }
 const f = pz[0], bf = bt(f); await manda({ acao: "toque", b: f.k, n: bf[6], nome: bf[7], y: 0, fx: .25, fy: .75 }); // 3ª fatia (embaixo, à esquerda)
 ok(await esperar(() => q().evaluate(() => { const t = document.querySelector(".md-visor .car-trilho"); return t && Math.round(t.scrollLeft / t.clientWidth) === 2; }), 4000), "pizza: tocar na 3ª fatia abre a 3ª foto");
 await q().evaluate(() => document.querySelector(".md-visor-x")?.click()); await espera(900);
