@@ -25,9 +25,7 @@ await A.ctx.grantPermissions(["geolocation"]); await A.ctx.setGeolocation({ lati
 const erros = [];
 const p = await entrar(A.ctx, "ana", "feed.html");
 p.on("pageerror", (e) => erros.push(e.message));
-await p.waitForSelector("#marcaTopo .marca-diare", { timeout: 25000 });
-const marca = await p.locator("#marcaTopo .marca-diare").evaluate((e) => ({ t: e.textContent, f: getComputedStyle(e).fontFamily }));
-ok(marca.t === "ponte" && /HF Marca/.test(marca.f) && !/Cursiva/.test(marca.f), `marca "ponte" na letra do site, sem a cursiva (${marca.f})`);
+await p.waitForSelector("#marcaTopo svg", { timeout: 25000 });
 
 // ---------- Presentes ----------
 await p.goto(BASE + "presentes.html"); await p.waitForSelector(".pr-aba small", { timeout: 20000 }); await p.waitForTimeout(1500);

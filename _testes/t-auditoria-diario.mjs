@@ -33,7 +33,7 @@ async function rodar(mobile) {
   const fecharFolhas = async () => { for (let i = 0; i < 3 && await p.locator(".folha.aberta").count(); i++) { await p.locator(".folha.aberta [data-fechar]").last().click().catch(() => {}); await p.waitForTimeout(300); } };
   // ---- topo ----
   A("topo: casinha leva ao Início", (await p.locator(".topo a.icone-btn").first().getAttribute("href")) === "index.html");
-  A("topo: só o nome Ponte", (await p.locator(".topo .marca-ponte .marca-diare").count()) === 1 && (await p.locator(".topo .marca").count()) === 0);
+  A("topo: só a marca Uni", (await p.locator(".topo .marca-uni svg").count()) === 1 && (await p.locator(".topo .marca").count()) === 0);
   A("topo: sino leva às notificações", (await p.locator('.topo a[href="notificacoes.html"]').count()) === 1);
   A("topo: sem engrenagem no Diário (só no Perfil)", (await p.locator('.topo a[href="configuracoes.html"]').count()) === 0);
   await p.locator("#btnComporFeed").click(); await p.waitForTimeout(500);
@@ -45,16 +45,15 @@ async function rodar(mobile) {
   // ---- flash ----
   A("flash: 'Seu flash' na fileira", await p.locator(".story-circ.meu").count() === 1);
   // ---- filtros ----
-  await p.locator("#filtroFeedBtn").click(); await p.waitForTimeout(300);
-  A("filtro: Principais ▾ abre Principais e Amigos", await p.locator("#opcoesCorpo button", { hasText: "Amigos" }).count() === 1);
-  await p.locator("#opcoesCorpo button", { hasText: "Amigos" }).click(); await p.waitForTimeout(2000);
+  A("abas: Para você, Seguindo, Amigos, Vídeos e Textos", (await p.locator("#abasDiario button").allTextContents()).join() === "Para você,Seguindo,Amigos,Vídeos,Textos");
+  await p.locator('#abasDiario [data-dia="amigos"]').click(); await p.waitForTimeout(2000);
   A("filtro: Amigos mostra quem você segue e segue você", (await p.locator(".post-card").allTextContents()).some((x) => x.includes("Bruno")));
-  await p.locator("#filtroFeedBtn").click(); await p.locator("#opcoesCorpo button", { hasText: "Principais" }).click(); await p.waitForTimeout(2000);
-  for (const [k, nome] of [["textos", "Textos e enquetes"], ["tudo", "Tudo"]]) {
-    await p.locator(`#tiposFeed [data-tipo="${k}"]`).click(); await p.waitForTimeout(400);
-    A(`filtro ${nome}: aceso e com publicações`, await p.locator(`#tiposFeed [data-tipo="${k}"][aria-selected="true"]`).count() === 1 && await p.locator(".post-card").count() > 0);
+  await p.locator('#abasDiario [data-dia="principais"]').click(); await p.waitForTimeout(2000);
+  for (const [k, nome] of [["textos", "Textos e enquetes"], ["principais", "Para você"]]) {
+    await p.locator(`#abasDiario [data-dia="${k}"]`).click(); await p.waitForTimeout(400);
+    A(`filtro ${nome}: aceso e com publicações`, await p.locator(`#abasDiario [data-dia="${k}"][aria-selected="true"]`).count() === 1 && await p.locator(".post-card").count() > 0);
   }
-  await p.locator('#tiposFeed [data-tipo="reels"]').click(); await p.waitForSelector(".reels", { timeout: 8000 }).catch(() => {});
+  await p.locator('#abasDiario [data-dia="reels"]').click(); await p.waitForSelector(".reels", { timeout: 8000 }).catch(() => {});
   A("filtro Reels: abre os vídeos em tela cheia", await p.locator(".reels").count() === 1);
   await p.locator(".reels-btn[aria-label^='Voltar']").click(); await p.waitForTimeout(500);
   // ---- publicação com fotos ----
@@ -111,7 +110,7 @@ async function rodar(mobile) {
   // tocar na hashtag
   await p.goto(BASE + "feed.html"); await p.waitForSelector(".post-card", { timeout: 30000 }); await p.waitForTimeout(2000);
   await p.locator('.post-texto a[href*="tag=reforma"]').first().click(); await p.waitForTimeout(2500);
-  A("hashtag: abre o Diário só com #reforma", /tag=reforma/.test(p.url()) && (await p.locator("#filtroAtual").textContent()).includes("#reforma"));
+  A("hashtag: abre o Diário só com #reforma", /tag=reforma/.test(p.url()) && (await p.locator("#abasDiario [aria-selected=true]").textContent()).includes("#reforma"));
   // enquete e caixa
   await p.goto(BASE + "feed.html"); await p.waitForSelector(".post-card", { timeout: 30000 }); await p.waitForTimeout(2000);
   const enq = p.locator(".post-card", { hasText: "Qual cor para a fachada?" }).first();

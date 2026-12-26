@@ -24,7 +24,7 @@ await p.waitForSelector(".post-card", { timeout: 30000 }); await p.waitForTimeou
 
 // ---------- 1) topo compacto ----------
 ok(await p.locator("#feedIntro, .compor-box, #comporAtalhos").count() === 0, "sem o cartão 'Diário', a caixa de publicar e os atalhos");
-const alt = await p.locator("#filtroFeed").evaluate((e) => e.getBoundingClientRect().height);
+const alt = await p.locator("#abasDiario").evaluate((e) => e.getBoundingClientRect().height);
 ok(alt <= 56, "linha do filtro fina: " + Math.round(alt) + " px");
 const largura = await p.evaluate(() => document.documentElement.scrollWidth);
 ok(largura <= 390, "nada passa da largura da tela: " + largura);
@@ -37,18 +37,16 @@ await p.locator(".folha.aberta [data-fechar]").first().click().catch(() => {});
 await p.waitForTimeout(400);
 
 // ---------- 2) filtro de tipo por ícones ----------
-await p.locator('#tiposFeed [data-tipo="textos"]').click(); await p.waitForTimeout(400);
+await p.locator('#abasDiario [data-dia="textos"]').click(); await p.waitForTimeout(400);
 const txt = await p.locator(".post-card").allTextContents();
 ok(txt.some((t) => t.includes("limpe as calhas")) && !txt.some((t) => t.includes("Telhado novo")), "ícone Textos mostra só textos");
 await p.screenshot({ path: "saida/dc-filtro.png" });
 // O ícone de vídeo (no lugar do de fotos) abre os Reels; voltar fecha.
-await p.locator('#tiposFeed [data-tipo="reels"]').click(); await p.waitForSelector(".reels", { timeout: 8000 }).catch(() => {});
+await p.locator('#abasDiario [data-dia="reels"]').click(); await p.waitForSelector(".reels", { timeout: 8000 }).catch(() => {});
 ok(await p.locator(".reels").count() === 1, "ícone Reels abre os vídeos em tela cheia");
 await p.locator(".reels-btn[aria-label^='Voltar']").click(); await p.waitForTimeout(500);
-await p.locator('#tiposFeed [data-tipo="tudo"]').click(); await p.waitForTimeout(300);
-await p.locator("#filtroFeedBtn").tap(); await p.waitForTimeout(400);
-ok(await p.locator("#opcoesCorpo button", { hasText: "Amigos" }).count() === 1, "'Principais ▾' abre Principais/Amigos");
-await p.locator("#opcoesCorpo button", { hasText: "Principais" }).tap(); await p.waitForTimeout(1500);
+await p.locator('#abasDiario [data-dia="principais"]').click(); await p.waitForTimeout(300);
+ok(await p.locator("#abasDiario button").count() === 5, "as 5 abas do Diário");
 
 // ---------- 3) Flash → Ver publicação ----------
 await p.goto(BASE + `feed.html?flash=${flash.id}`); await p.waitForTimeout(4000);

@@ -39,7 +39,7 @@ await p.locator(".feed-em-dia").scrollIntoViewIfNeeded(); await p.screenshot({ p
 
 // ---------- Seguindo ----------
 await p.locator(".feed-em-dia .fed-link").tap(); await p.waitForTimeout(2500);
-ok((await p.locator("#filtroAtual").textContent()).trim() === "Seguindo", "“Ver as anteriores” troca para o filtro Seguindo");
+ok((await p.locator("#abasDiario [aria-selected=true]").textContent()).trim() === "Seguindo", "“Ver as anteriores” troca para o filtro Seguindo");
 l = (await cards()).filter((x) => x !== "?");
 ok(!l.includes("EMDIA") && !l.some((x) => /^sD/.test(x)), "Seguindo: só quem você segue, sem o aviso");
 const esperado = ids.filter((x) => /^s[AE]/.test(x)).sort((a, b) => {
@@ -51,7 +51,7 @@ ok(l.length === 28 && l.join() === esperado.join(), `“Ver mais” traz as anti
 await p.screenshot({ path: "saida/seguindo.png" });
 // o filtro fica guardado
 await p.reload(); await p.waitForSelector(".post-card", { timeout: 30000 }); await p.waitForTimeout(1000);
-ok((await p.locator("#filtroAtual").textContent()).trim() === "Seguindo", "o Seguindo fica escolhido ao voltar");
+ok((await p.locator("#abasDiario [aria-selected=true]").textContent()).trim() === "Seguindo", "o Seguindo fica escolhido ao voltar");
 await p.evaluate(() => localStorage.removeItem("hf-filtro-diario"));
 await B.browser.close();
 for (const id of ids) await db.doc(`diario/${id}`).delete();

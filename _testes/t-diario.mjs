@@ -82,7 +82,7 @@ await card.screenshot({ path: "saida/diario-barra.png" });
 await pb.goto(new URL("usuarios.html", pb.url()).href); await pb.waitForSelector("#abaSalvos", { timeout: 30000 }); await pb.waitForTimeout(1200);
 await pb.locator("#abaSalvos").tap(); await pb.waitForTimeout(2000);
 ok(await pb.locator("#gradeSalvos .tile").count() === 1, "Perfil → Salvos: mostra a publicação salva");
-ok(await pb.locator("#filtroFeed").count() === 0, "(perfil não tem o filtro do Diário)");
+ok(await pb.locator("#abasDiario").count() === 0, "(perfil não tem o filtro do Diário)");
 // 3) Ana: quem deu estrelas + editar legenda
 await pa.reload(); await pa.waitForSelector(".filtro-feed", { timeout: 30000 }); await pa.waitForTimeout(1500);
 const meu = pa.locator(".post-card", { hasText: "Obra pronta" }).first();

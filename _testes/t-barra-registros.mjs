@@ -27,10 +27,10 @@ ok(d.some((t) => t.includes("Trabalho de hoje com foto")) && d.some((t) => t.inc
 await p.goto(BASE + "feed.html?aba=registros");
 const r = await textos();
 ok(r.some((t) => t.includes("Dica rápida")) && r.some((t) => t.includes("Trabalho de hoje")) && p.url().endsWith("feed.html"), "link antigo ?aba=registros abre o Diário (com tudo)");
-await p.locator('#tiposFeed [data-tipo="textos"]').click(); await p.waitForTimeout(400);
+await p.locator('#abasDiario [data-dia="textos"]').click(); await p.waitForTimeout(400);
 const so = await p.$$eval(".post-card", (cs) => cs.map((c) => c.textContent));
 ok(so.some((t) => t.includes("Dica rápida")) && !so.some((t) => t.includes("Trabalho de hoje")), "filtro Textos: só os textos");
-await p.locator('#tiposFeed [data-tipo="tudo"]').click();
+await p.locator('#abasDiario [data-dia="principais"]').click();
 await p.evaluate(() => { window.__semRecarregar = 1; });
 await p.locator("#barraRede [data-barra=explorar]").click(); await p.waitForTimeout(1200);
 ok(await p.locator("#painelExplorar").isVisible() && await p.evaluate(() => window.__semRecarregar === 1), "Explorar da barra abre no próprio Diário (sem recarregar)");

@@ -41,9 +41,9 @@ for (const tema of ["claro", "escuro"]) {
   await p.waitForTimeout(400);
   await p.screenshot({ path: `saida/cab-${tema}.png` });
   if (tema === "claro") {
-    const tipos = await p.$$eval("#tiposFeed button", (bs) => bs.map((b) => b.title));
-    ok(tipos.length === 3 && tipos.includes("Textos e enquetes"), "filtros: Tudo, Vídeos e Textos e enquetes (" + tipos.join(", ") + ")");
-    await p.click('#tiposFeed [data-tipo="textos"]'); await p.waitForTimeout(800);
+    const tipos = await p.$$eval("#abasDiario button", (bs) => bs.map((b) => b.textContent));
+    ok(tipos.length === 5 && tipos.includes("Textos"), "abas do Diário (" + tipos.join(", ") + ")");
+    await p.click('#abasDiario [data-dia="textos"]'); await p.waitForTimeout(800);
     const ids = await p.$$eval(".post-card", (cs) => cs.map((c) => c._post?.id));
     ok(ids.includes("cab_enq") && ids.includes("cab_local"), "Textos e enquetes mostra os dois tipos");
     await p.screenshot({ path: "saida/cab-topo.png" });

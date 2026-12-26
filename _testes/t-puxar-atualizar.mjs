@@ -50,7 +50,7 @@ ok(await p.evaluate(() => !document.querySelector("main").style.transform), "Exp
 
 // Vídeos (sem Storage não há vídeo novo: lê de novo e mostra a tela de vazio, sem erro)
 await p.evaluate(() => window.__hfTrocarAba?.("diario")); await p.waitForTimeout(1000);
-await p.locator('#tiposFeed [data-tipo="reels"], #tiposFeed button').nth(1).tap().catch(() => {});
+await p.locator('#abasDiario [data-dia="reels"]').first().tap().catch(() => {});
 await p.waitForSelector(".reels", { timeout: 8000 }).catch(() => {});
 await p.waitForTimeout(1500);
 ok((await puxar(300, 195, 400)) > 0.9, "Vídeos: puxar mostra o círculo (claro sobre o vídeo)");

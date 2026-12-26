@@ -57,7 +57,7 @@ ok(await p.locator(".visor-exp .post-card", { hasText: "Teste público paHomens"
 
 // ---------- Reels ----------
 await p.goto(BASE + "feed.html"); await p.waitForSelector(".post-card", { timeout: 30000 }); await p.waitForTimeout(1500);
-await p.locator('#tiposFeed [data-tipo="reels"]').click();
+await p.locator('#abasDiario [data-dia="reels"]').click();
 await p.waitForSelector(".reels .reel", { timeout: 10000 }); await p.waitForTimeout(1500);
 ok(await p.locator(".reels .reel").count() === 2, "Reels: os 2 vídeos (o 'só para homens' não aparece)");
 const tocando = await p.locator(".reels .reel video").first().evaluate((v) => !v.paused && v.readyState >= 2);

@@ -16,15 +16,15 @@ import {
   barraInteracao, abrirCompositor, abrirCompositorCom, ligarStorage, avisarPublicacaoGuardada, abrirOpcoes, compartilharPerfil, botaoSeguir, montarBarraRede, marcarBarra, pintarBarraRede, ouvirAvisos, lerOrdenado,
   editarPublicacao, bloquear, comMencoes, fotosDoPost, carrosselFotos, contadorEstrelas, estaSalvo, alternarSalvo, escolherColecao, lerResumosEstrelas, contarComentarios,
   silenciado, alternarSilenciar, marcarVista, definirOrigem, jaVisto, confirmarHF, blocoEnquete, blocoCaixa, editarPublicoDoPost, apagarFlashesDaPublicacao, protegerSe, minhasRecentes
-} from "./rede.js?v=250";
+} from "./rede.js?v=251";
 import { limparTexto } from "./anti-trava.js?v=1";
 import { afinidade, sincronizarGosto, registrarGosto, PESO } from "./gosto.js?v=2";
 import { comoChegar } from "./como-chegar.js?v=8";
 import { pegarDaUrl, receberNaPagina } from "./recebido.js?v=3";
-import { montarStories, atualizarBarraFlash, abrirFlashPorId, abrirDestaquePorId, abrirFlashesDoNegocio, repostarFlash, voltarAoFlash, novoFlash, novoFlashComVideo, novoFlashComArquivos, novaPublicacao, definirAoPublicarDiario } from "./stories.js?v=221";
+import { montarStories, atualizarBarraFlash, abrirFlashPorId, abrirDestaquePorId, abrirFlashesDoNegocio, repostarFlash, voltarAoFlash, novoFlash, novoFlashComVideo, novoFlashComArquivos, novaPublicacao, definirAoPublicarDiario } from "./stories.js?v=222";
 import { abrirDenuncia } from "./denuncias.js?v=26";
 import { pessoasRecentes } from "./pessoas.js?v=11";
-import { recarregarExplorar, abrirExplorar, definirCartao, abrirPublicacao, abrirTopico, montarSugestoes } from "./explorar.js?v=246";
+import { recarregarExplorar, abrirExplorar, definirCartao, abrirPublicacao, abrirTopico, montarSugestoes } from "./explorar.js?v=247";
 import { docsComValidade, docsPorIds, buscarDeNovo } from "./leituras.js?v=9";
 import { lerLocal } from "./local-escolhido.js?v=3";
 import { distanciaKm, minhaPosicao } from "./perto.js?v=3";
@@ -96,34 +96,41 @@ const ABAS = ["diario", "explorar"];
 const urlAba = (a) => (a === "diario" ? "feed.html" : `feed.html?aba=${a}`);
 const abaDaUrl = () => { const a = new URLSearchParams(location.search).get("aba"); return a === "pessoas" ? "explorar" : a === "explorar" ? "explorar" : "diario"; };
 const temMidia = (p) => !!(p.mediaUrl || (p.midias || []).length);
-// Tipo de publicação (filtro do topo): tudo, fotos e vídeos, textos, enquetes e perguntas. Filtra o que já foi lido.
-// Botões só com ícone numa linha fina (como a grade do perfil das redes sociais), com o nome no title/aria-label.
-// "Reels" não filtra a lista: abre os vídeos em tela cheia (reels.js).
-// Textos, enquetes e perguntas numa classe só (17/11/2026, pedido dele): são todos publicações de escrever.
-const TIPOS_FEED = [["tudo", "Tudo", "grade"], ["reels", "Vídeos", "reels"], ["textos", "Textos e enquetes", "registros"]];
-let tipoFeed = "tudo"; // "fotos" (antigo) virou Reels // links antigos ?aba=registros abrem o Diário normal (textos e enquetes estão nele)
+// Abas do Diário em texto, embaixo da marca (26/12/2026, pedido dele com print do TikTok; antes "Principais ▾" + ícones).
+// Cada aba = [chave, nome, filtro (de quem), tipo]. "Vídeos" não filtra: abre a tela cheia (reels.js) e a aba de antes continua.
+// "Textos" = textos, enquetes e perguntas (tudo o que é de escrever).
+const ABAS_DIARIO = [["principais", "Para você"], ["seguindo", "Seguindo"], ["amigos", "Amigos"], ["reels", "Vídeos"], ["textos", "Textos"]];
+let tipoFeed = "tudo"; // tudo | textos (links antigos ?aba=registros abrem o Diário normal)
 // Tipo da publicação (diario.tipo; nas antigas, pelo conteúdo).
 const tipoDe = (p) => p.tipo || (p.enquete?.pergunta ? "enquete" : p.caixa?.pergunta ? "caixa" : p.mediaTipo === "video" && temMidia(p) ? "video" : temMidia(p) ? "foto" : "texto");
-const doTipo = (p) => tipoFeed === "tudo" || (tipoFeed === "fotos" ? ["foto", "video"].includes(tipoDe(p)) : ["texto", "enquete", "caixa"].includes(tipoDe(p)));
+const doTipo = (p) => tipoFeed === "tudo" || ["texto", "enquete", "caixa"].includes(tipoDe(p));
 const daAba = (p) => p._emDia ? tipoFeed === "tudo" && !tagAtual && !localAtual : !!(tagAtual || localAtual) || doTipo(p);
 // Reels: os vídeos já lidos + os mais novos do servidor, com as mesmas regras do Diário (silenciados, público...).
-const verReels = (comecarEm = null) => import("./reels.js?v=168").then((m) => m.abrirReels({ lista: todosPosts, oculto: postOculto, comecarEm, aoNovo: () => compor("video") }));
+const verReels = (comecarEm = null) => import("./reels.js?v=169").then((m) => m.abrirReels({ lista: todosPosts, oculto: postOculto, comecarEm, aoNovo: () => compor("video") }));
 // Veio do "Compartilhar" de outro app (compartilhar.html): lido uma vez e tirado do endereço.
 const recebidoId = pegarDaUrl();
 definirAoPublicarDiario((post) => ganchos.aoPublicar?.(post));
 const compor = (inicio = "") => (inicio ? abrirCompositor({ aoPublicar: ganchos.aoPublicar, inicio }) : novaPublicacao());
-function pintarTipos() {
-  const w = $("tiposFeed"); if (!w) return;
-  w.replaceChildren(...TIPOS_FEED.map(([k, nome, ic]) => {
-    const b = el("button"); b.type = "button"; b.setAttribute("role", "tab"); b.dataset.tipo = k;
-    b.title = nome; b.setAttribute("aria-label", nome); b.appendChild(icone(ic, "i s"));
-    b.setAttribute("aria-selected", String(k === tipoFeed));
-    b.addEventListener("click", () => {
-      if (k === "reels") { verReels(); return; }
-      if (tipoFeed === k) return; tipoFeed = k; pintarTipos(); mostrarFiltrados();
-    });
+const abaDiario = () => (tipoFeed === "textos" ? "textos" : filtro);
+function pintarAbasDiario() {
+  const w = $("abasDiario"), atual = abaDiario();
+  if (!w.children.length) w.append(...ABAS_DIARIO.map(([k, nome]) => {
+    const b = el("button"); b.type = "button"; b.dataset.dia = k; b.appendChild(el("span", null, nome));
+    b.setAttribute("role", "tab"); b.addEventListener("click", () => escolherAbaDiario(k));
     return b;
   }));
+  let ativa = null;
+  for (const b of w.children) { const on = b.dataset.dia === atual; b.setAttribute("aria-selected", String(on)); if (on) ativa = b; }
+  // A aba escolhida fica inteira à vista (na tela estreita a fileira rola para o lado).
+  if (ativa && w.scrollWidth > w.clientWidth) w.scrollTo({ left: ativa.offsetLeft - (w.clientWidth - ativa.offsetWidth) / 2, behavior: "smooth" });
+}
+function escolherAbaDiario(k) {
+  if (k === "reels") { verReels(); return; }
+  if (k === abaDiario()) { scrollTo({ top: 0, behavior: "smooth" }); return; }
+  if (scrollY > 80) scrollTo({ top: 0, behavior: "instant" });
+  const tipo = k === "textos" ? "textos" : "tudo", f = k === "textos" ? "principais" : k, mudou = f !== filtro;
+  tipoFeed = tipo;
+  if (mudou) mudarFiltro(f, k !== "textos"); else { pintarAbasDiario(); mostrarFiltrados(); }
 }
 function trocarAba(nova, { passo = false } = {}) {
   // Diário ↔ Explorar é um passo no histórico: o "voltar" volta para o anterior.
@@ -159,7 +166,6 @@ window.__hfPreviaAba = (k) => {
   const limpar = () => { for (const p of ["position", "top", "left", "width", "zIndex", "margin", "transform"]) el.style[p] = ""; el.classList.remove("df-anima", "df-movendo"); };
   return { atual, el, fim: limpar, cancelar: () => { limpar(); el.hidden = true; } };
 };
-pintarTipos();
 addEventListener("popstate", () => { const a = history.state?.hfAbaFeed || abaDaUrl(); if (a !== aba && eu) trocarAba(a); });
 // Dentro da rede (rede.html): a casca troca entre Diário e Explorar sem recarregar (antes de terminar de abrir, guarda o pedido).
 let abaPedida = null;
@@ -178,8 +184,7 @@ document.addEventListener("click", (e) => {
   if (alvo !== aba) trocarAba(alvo, { passo: !document.documentElement.classList.contains("na-rede") }); else scrollTo({ top: 0, behavior: "smooth" });
 });
 function pintarFiltro() {
-  $("filtroAtual").textContent = localAtual ? "📍 " + localAtual.nome : tagAtual ? "#" + tagAtual : FILTROS[filtro];
-  $("filtroFeedBtn").classList.toggle("com-tag", !!(tagAtual || localAtual));
+  pintarAbasDiario();
   definirOrigem(tagAtual || localAtual ? "tag" : filtro);
   pintarCabLugar();
 }
@@ -217,14 +222,7 @@ function pintarCabLugar(qtd) {
   }
   if (qtd !== undefined) cab.querySelector(".fl-qtd").textContent = qtd ? `${qtd} ${qtd === 1 ? "publicação" : "publicações"}` : "Nenhuma publicação ainda";
 }
-$("filtroFeedBtn").addEventListener("click", () => abrirOpcoes("Mostrar no Diário", [
-  tagAtual && { rotulo: `Sair de #${tagAtual}`, sub: "Voltar para o Diário", icone: "fechar", fn: () => { tagAtual = ""; history.replaceState(history.state, "", "feed.html"); pintarFiltro(); carregarFeed(); } },
-  localAtual && { rotulo: `Sair de ${localAtual.nome}`, sub: "Voltar para o Diário", icone: "fechar", fn: () => { localAtual = null; history.replaceState(history.state, "", "feed.html"); pintarFiltro(); carregarFeed(); } },
-  { rotulo: "Principais" + (filtro === "principais" ? "  ✓" : ""), sub: "Escolhidas para você", icone: "estrela", fn: () => mudarFiltro("principais") },
-  { rotulo: "Seguindo" + (filtro === "seguindo" ? "  ✓" : ""), sub: "As mais novas de quem você segue", icone: "pessoa", fn: () => mudarFiltro("seguindo") },
-  { rotulo: "Amigos" + (filtro === "amigos" ? "  ✓" : ""), sub: "Conexões e quem segue você de volta", icone: "coracao", fn: () => mudarFiltro("amigos") }
-]));
-function mudarFiltro(f) { filtro = f; tagAtual = ""; localAtual = null; if (/tag=|local=/.test(location.search)) history.replaceState(history.state, "", "feed.html"); try { localStorage.setItem("hf-filtro-diario", f); } catch {} pintarFiltro(); carregarFeed(); }
+function mudarFiltro(f, guardar = true) { filtro = f; tagAtual = ""; localAtual = null; if (/tag=|local=/.test(location.search)) history.replaceState(history.state, "", "feed.html"); if (guardar) try { localStorage.setItem("hf-filtro-diario", f); } catch {} pintarFiltro(); carregarFeed(); }
 // ("Quem eu sigo" entrou nos Principais.)
 try { const f = localStorage.getItem("hf-filtro-diario"); if (FILTROS[f]) filtro = f; } catch {}
 pintarFiltro();
@@ -629,12 +627,11 @@ function mostrarFiltrados() {
   mostrados = 0; sugNaLista = false;
   lista.replaceChildren();
   if (!posts.length) {
-    const nomeTipo = TIPOS_FEED.find((t) => t[0] === tipoFeed)?.[1].toLowerCase();
     lista.appendChild(localAtual ? vazio(`Nada publicado em ${localAtual.nome} ainda`, "Adicione o local na sua publicação para começar.", "Publicar agora", () => compor()) : tagAtual ? vazio(`Nada com #${tagAtual} ainda`, "Use a hashtag na sua publicação para começar.", "Publicar agora", () => compor())
-      : tipoFeed !== "tudo" && todosPosts.length ? vazio(`Nenhuma publicação de ${nomeTipo} por aqui ainda`, "Mude o filtro para ver tudo ou publique a primeira.", "Ver tudo", () => { tipoFeed = "tudo"; pintarTipos(); mostrarFiltrados(); })
+      : tipoFeed !== "tudo" && todosPosts.length ? vazio("Nenhum texto ou enquete por aqui ainda", "Escreva o primeiro ou volte para ver tudo.", "Ver tudo", () => escolherAbaDiario("principais"))
       : filtro === "principais" ? vazio("Nada publicado por aqui ainda", "Compartilhe uma foto do seu trabalho, um texto ou faça uma enquete.", "Publicar agora", () => compor())
       : filtro === "seguindo" ? vazio(meusSeguindo.size ? "Quem você segue ainda não publicou" : "Você ainda não segue ninguém", meusSeguindo.size ? "As publicações de quem você segue aparecem aqui, das mais novas para as mais antigas." : "Siga pessoas e negócios para ver aqui o que eles publicam, em ordem de data.", "Abrir o Explorar", () => trocarAba("explorar"))
-      : vazio("Seus amigos ainda não publicaram", "Amigos são seus vínculos do Social e quem vocês se seguem.", "Ver as principais", () => mudarFiltro("principais")));
+      : vazio("Seus amigos ainda não publicaram", "Amigos são seus vínculos do Social e quem vocês se seguem.", "Ver Para você", () => mudarFiltro("principais")));
     $("maisFeed").hidden = !temMaisPrincipais();
     return;
   }
@@ -673,7 +670,7 @@ function cartaoEmDia(m) {
   c.dataset.emDia = "1";
   const ic = el("span", "fed-ic"); ic.append(icone("check"));
   const ver = el("button", "fed-link", "Ver as anteriores de quem você segue"); ver.type = "button";
-  ver.addEventListener("click", () => { mudarFiltro("seguindo"); scrollTo({ top: 0, behavior: "smooth" }); });
+  ver.addEventListener("click", () => escolherAbaDiario("seguindo"));
   c.append(ic, el("strong", null, "Você está em dia"),
     el("span", null, m._novidades ? "Você viu as novidades de quem você segue dos últimos 3 dias." : "Nada novo de quem você segue nos últimos 3 dias."),
     ver, el("div", "fed-sug", "Sugestões para você"));
@@ -781,7 +778,7 @@ function cartaoPost(post) {
       : { rotulo: "Salvar publicação", icone: "salvo", fn: () => alternarSalvo(post) },
     { rotulo: "Salvar em uma coleção", icone: "fotos", fn: () => escolherColecao(post) },
     { rotulo: "Compartilhar perfil", icone: "compartilhar", fn: () => compartilharPerfil(post.autorId, post.nome) },
-    post.autorId === eu.uid && { rotulo: "Estatísticas", icone: "estrela", fn: () => import("./estatisticas-post.js?v=216").then((m) => m.abrirEstatisticas(post)) },
+    post.autorId === eu.uid && { rotulo: "Estatísticas", icone: "estrela", fn: () => import("./estatisticas-post.js?v=217").then((m) => m.abrirEstatisticas(post)) },
     post.autorId === eu.uid && { rotulo: "Editar publicação", icone: "lapis", fn: () => editarPublicacao(post, () => c.replaceWith(cartaoPost(post))) },
     post.autorId === eu.uid && { rotulo: "Público da publicação", sub: temPublico(post) ? resumoPublico(post.publico) : "", icone: "pessoa-mais", fn: () => editarPublicoDoPost(post, () => c.replaceWith(cartaoPost(post))) },
     post.autorId !== eu.uid && { rotulo: silenciado(post.autorId) ? `Mostrar ${nome.textContent} de novo` : `Silenciar ${nome.textContent}`, icone: "restringir",
@@ -1032,7 +1029,7 @@ async function pintarLateral() {
       if (!lista.querySelector(`.post-card[data-id="${post.id}"]`)) { posts.unshift(post); todosPosts.unshift(post); mostrados++; lista.prepend(cartaoPost(post)); }
       return;
     }
-    if (post && !doTipo(post)) { tipoFeed = "tudo"; pintarTipos(); }
+    if (post && !doTipo(post)) { tipoFeed = "tudo"; pintarAbasDiario(); }
     if (aba !== "diario") trocarAba("diario"); else carregarFeed();
   };
   montarBarraRede(abaDaUrl() === "explorar" ? "explorar" : "diario");
