@@ -31,6 +31,8 @@ export function camadaAberta() {
   }
   return false;
 }
+/** As janelas abertas agora (flash-nativo.js: o que está por cima do criador do Flash). */
+export const camadasAbertas = () => [...document.querySelectorAll(CAMADAS)];
 // Todas as janelas abertas estão fora do conteúdo da página? (telas-nativas.js: o conteúdo pode sumir por baixo delas)
 export const camadaSolta = () => ![...document.querySelectorAll(CAMADAS)].some((x) => x.closest("main, .pagina, body > header"));
 const BORDA = 24, TRAVA = 12;

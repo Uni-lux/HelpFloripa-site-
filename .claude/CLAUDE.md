@@ -4705,7 +4705,13 @@ chat da equipe).
   **Capa do perfil e perfil de outra pessoa rápido (26/12/2026, PR depois do #399; sem regra, função nem APK novo):** capa vazia = ícone de foto no meio; trocar a capa abre opções: Uma foto · De 2 a 4 fotos (`montarCapa` em capa-perfil.js: modelos `MODELOS_CAPA`, vira UMA imagem) · Vídeo curto (60 MB; escolhe onde
   começa; toca 15 s sem som, com a capa à vista) · Remover. O vídeo vai no fim do link da capa (`#video=pasta~token~segundo`, até 600 letras; o servidor já aceita) e sobe em `diario/{uid}/capa_*`. No app o vídeo toca do começo. `abrirPerfilPublico`: tudo é pedido junto com o nome; publicações em três tempos (`postsDePerfil`:
   cópia do aparelho, 12 mais novas, todas); nunca "0" antes da resposta. Testes `STORAGE=1 t-capa-modelos`, `t-perfil-rapido`.
-  **Pedidos que faltam:** Flash nativo no estilo novo; depois Explorar.
+  **Editor do Flash no app, estilo novo (26/12/2026, pedido dele: "deixe o flash nativo também"; PR depois do #400; sem regra nem função nova; APK novo). SUBSTITUI o "o editor do Flash fica na página de propósito" das notas acima:** o app desenha o cartão, as figurinhas,
+  o texto, o pincel, os filtros e cuida dos dedos e do teclado (`EditorFlash.java` tela, `EditorPalco.java` cartão e gestos, `EditorContas.java` contas testadas, `FlashPlugin.java`); a página (stories.js) continua com as regras, os painéis e a imagem final, e manda cada figurinha já desenhada (`recorteDaFig`: o
+  MESMO desenho da foto publicada; enquete, perguntas e contagem vão pelo retrato.js). `flash-nativo.js` liga os dois: página → app `receber({m})`, app → página `top.__hfFlashDoApp({acao})`; painel aberto = página transparente por cima do editor parado (`vidro`). App antigo ou erro ao abrir = o editor da página, como antes.
+  **Mudou letra, cor, filtro ou limite de figurinha no stories.js: conferir `EditorFlash.letra`, `Filtro.java` e `EditorContas.limitar`** (se a quantidade ou o nome dos filtros não bater, o app recusa e fica a página). Vídeo toca na página, por um buraco no editor. No navegador e no app: os 4 botões do alto viraram a pílula "Quem vê"
+  (Todos, Amigos próximos, Público, Publicar em, Configurações), Figurinhas/Fotos em folha de baixo com ícones neutros, Compartilhar branco. Testes `t-flash-nativo.mjs` (foto | texto | painel | falha | lote | video com STORAGE=1; uma por vez) e `FlashNoAparelhoTest` (compilar com `-PnoAparelho`). Não testado num celular.
+  Bug achado: desde 16/12 os filtros do criador no navegador estavam vazios (duas funções `pintarTira` no mesmo lugar: a de baixo valia; a dos filtros agora é `pintarFiltros`).
+  **Pedido que falta:** Explorar.
 - **ONDE PARAMOS (25/12/2026, fim do chat; leia primeiro):** etapa 4 do roteiro (revisão por área). Áreas 1 (acesso e institucionais) e 2 (Início e vitrines)
   prontas e no ar (PRs #389 a #391). **PRÓXIMA (26/12/2026, pedido dele): a REDE SOCIAL. O Diário está pronto (também no app); falta Explorar → Comunidade → perfil e Meu diário de outra pessoa → Notificações → Flash e Vídeos. Depois: área 3, Meus negócios e planos** (`negocios.html/js/css`, gaveta `planos.js`), no mesmo estilo: compacto, linhas
   curtas, detalhe dentro da opção, sem explicação longa, com referência nas grandes plataformas. Regras e `functions:apagarConta` publicadas em 25/12: nada esperando publicação.
@@ -4714,10 +4720,11 @@ chat da equipe).
   conversa, emojis e figurinhas); **o Diário**; **o seu Perfil**; **Configurações da conta**; **o seu Meu diário e Conexões**.
   **No estilo do app, mas ainda página:** entrar/criar conta/senha, institucionais, Início, as 6 vitrines, Configurações das mensagens e Editar perfil.
   **FALTAM (página, ainda sem revisão):** Meus negócios e planos (próxima) · Notificações · corridas/entregas, presentes, Help e pets · Comunidade · Flash e Vídeos · Explorar ·
-  perfil e Meu diário de OUTRA pessoa · Notas e Suporte · painel da equipe. O editor do Flash e o formulário de publicar ficam na página de propósito.
+  perfil e Meu diário de OUTRA pessoa · Notas e Suporte · painel da equipe. O formulário de publicar fica na página de propósito.
   Tela nova no app = `ligarTelaNativa` + `TELAS` (telas-nativas.js): não pede APK novo.
   **Início e vitrines ANTIGOS guardados (pedido dele, pode querer voltar):** `_guardado/inicio-vitrines-antes-25-12-2026/` (fotos, páginas, LEIA-ME e `voltar.py`, testado). Não reverter o PR #391.
   **1. Perguntar logo de cara:**
+  (00000000) Editor do Flash do app (PR depois do #400): arrastar, pinça, texto com o teclado, pincel e publicar ficaram bons no celular? A imagem publicada saiu igual à da tela?
   (0000000) APK do PR #398: o Diário no app ficou bom (rolar, vídeo, dois toques)? O duo ainda pisca? O gesto nas abas de cima agradou? E o gato com a lua ao lado de "Uni" (mandei só a prévia): quer?
   (000000) Toque em Conexões, barra de baixo, selo, vídeos e fotos do duo (PR depois do #392): ficou certo no celular? O Perfil ainda aparece rapidinho nas Configurações?
   (00000) APK do PR #391 (https://github.com/Uni-lux/HelpFloripa-site-/actions/runs/51853558356): a ponte aparece ao abrir, no lugar da tela preta? Do Início para o Diário e o Perfil ficou
@@ -4734,7 +4741,7 @@ chat da equipe).
   **3. Próximo trabalho:** a área 3 (acima); as varreduras das regras e a etapa 2 do roteiro já foram feitas. Itens nativos combinados: todos programados. Ideias não combinadas: links do site abrindo no app, digital/rosto, widget, iPhone.
   **4. Depende dele:** segredos do TURN (`TURN_LIGADO`; sem ele parte das ligações no 4G falha), App Check do app quando estiver na Play (`APP_CHECK_APP`), declarações no
   Play Console (ligação, microfone, câmera, localização e acesso a fotos e vídeos), confirmar os deploys de `entrar` e `emailConta`, DMARC para quarantine.
-  **5. Não refazer/não propor:** editor do Flash e formulário de publicar em Java (dois modelos), páginas de acesso numa coluna só no
+  **5. Não refazer/não propor:** formulário de publicar em Java (dois modelos), páginas de acesso numa coluna só no
   computador (ele escolheu duas colunas). As outras 39 páginas recebem a proteção contra embutir só na etapa 7.
   **Limite conhecido:** o link da cidade no perfil ainda abre o Google Maps. PRs abertos de outros chats: #286 (tem código; conferir se ainda vale), #272, #270, #119 e
   #105 (só notas, podem ser fechados por ele).

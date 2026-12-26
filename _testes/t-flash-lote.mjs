@@ -129,7 +129,7 @@ await nb.browser.close();
 await p.goto(p.url().replace(/feed\.html.*/, "feed.html")); await p.waitForTimeout(2500);
 await p.locator(".story-circ").first().locator(".mais").tap();
 await p.waitForSelector(".flash-criar", { timeout: 8000 }); await p.waitForTimeout(600);
-await p.locator(".flash-ferr-btn[aria-label='Configurações do Flash']").tap(); await p.waitForTimeout(800);
+await p.locator(".flash-quemve").tap(); await p.waitForTimeout(250); await p.locator(".fq-cfg").tap(); await p.waitForTimeout(800);
 const linhaPub = p.locator("#folhaLista .cfg2-linha", { hasText: "Público padrão" });
 ok(await linhaPub.count() === 1, "Configurações do Flash: “Público padrão”");
 await linhaPub.tap(); await p.waitForTimeout(800);
@@ -147,7 +147,7 @@ ok(JSON.stringify(cfg.alvo?.ufs) === '["SC"]', `público padrão gravado (${JSON
 await p.goto(p.url().replace(/feed\.html.*/, "feed.html")); await p.waitForTimeout(2500);
 await p.locator(".story-circ").first().locator(".mais").tap();
 await p.waitForSelector(".flash-criar", { timeout: 8000 }); await p.waitForTimeout(600);
-ok(await p.evaluate(() => document.querySelector(".flash-alvo")?.classList.contains("on")), "flash novo já começa com o público padrão");
+ok(await p.evaluate(() => document.querySelector(".flash-quemve")?.textContent.includes("Público")), "flash novo já começa com o público padrão");
 
 ok(!erros.length, "sem erros na página" + (erros.length ? ": " + erros.join(" | ") : ""));
 await browser.close();

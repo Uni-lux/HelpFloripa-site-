@@ -73,8 +73,8 @@ const [fc] = await Promise.all([p.waitForEvent("filechooser", { timeout: 8000 })
 await fc.setFiles("saida/foto-fv.png"); await p.waitForSelector(".flash-fotobox", { timeout: 8000 }); await p.waitForTimeout(600);
 const ferr = await p.evaluate(() => { const pal = document.querySelector(".flash-palco").getBoundingClientRect(); return [...document.querySelectorAll(".flash-topo .flash-ferr-btn")].map((b) => b.getBoundingClientRect()).every((b) => b.right <= pal.right + 1 && b.left >= pal.left - 1); });
 ok(ferr, "todas as ferramentas cabem no cartão (coluna à direita)");
-await p.locator(".flash-amigos").tap(); await p.waitForTimeout(300);
-ok(await p.locator(".flash-amigos.on").count() === 1 && (await p.locator(".flash-publicar").textContent()).includes("Amigos próximos"), "estrela dos Amigos próximos acende e o botão vira 'Amigos próximos'");
+await p.locator(".flash-quemve").tap(); await p.waitForTimeout(250); await p.locator(".flash-amigos").tap(); await p.waitForTimeout(300);
+ok(await p.locator(".flash-amigos.on").count() === 1 && (await p.locator(".flash-quemve").textContent()).includes("Amigos"), "Amigos próximos marcado e a pílula vira 'Amigos'");
 // texto perto da borda direita: não quebra letra por letra
 await p.locator(".flash-ferr-btn[aria-label='Escrever na foto']").tap();
 await p.locator(".fe-campo").fill("Isso tá ficando bom?");

@@ -17,8 +17,8 @@ async function novoFlash(escolher) {
   await pb.waitForFunction(() => document.querySelector(".flash-cam")?.videoWidth > 0, null, { timeout: 8000 });
   await pb.locator(".flash-disparo").tap();
   await pb.waitForSelector(".flash-fotobox canvas.flash-foto", { timeout: 8000 });
-  await pb.waitForSelector(".flash-ferr .flash-onde", { timeout: 8000 });
-  await pb.locator(".flash-ferr .flash-onde").tap();
+  await pb.waitForTimeout(2500); await pb.locator(".flash-quemve").tap(); await pb.waitForSelector(".flash-quem .flash-onde", { timeout: 8000 });
+  await pb.locator(".flash-quem .flash-onde").tap();
   await pb.waitForSelector(".flash-figs .flash-dest-item", { timeout: 5000 });
   await escolher();
   await pb.locator(".flash-figs .fe-pronto").tap();
