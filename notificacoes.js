@@ -1,6 +1,6 @@
 // =====================================================
 // Avisos da rede social (notificacoes.html)
-// Seguidores, estrelas, comentários, respostas, pedidos do social, mensagens, enquetes, avaliações,
+// Seguidores, curtidas, comentários, respostas, pedidos do social, mensagens, enquetes, avaliações,
 // reclamações, suporte e o plano. Os dados chegam em tempo real por rede.js (ouvirAvisos) e são
 // desenhados pela lista comum com o painel do sino (avisos-lista.js).
 // =====================================================
@@ -8,15 +8,15 @@ import {
   $, el, icone, pintarAvatar, urlSegura, tempoRelativo, toast, erroAmigavel,
   fb, eu, dados, refUsuario, ganchos, iniciarRede, carregarMeusSeguindo, botaoSeguir, montarBarraRede, pintarBarraRede,
   ouvirAvisos, aoMudarAvisos, atualizarAvisos, avisosVistosEm, marcarAvisosVistos, rotuloVinculo, abrirComentarios, abrirResultadoEnquete, verRespostasCaixa
-} from "./rede.js?v=251";
+} from "./rede.js?v=254";
 import { TEXTO_RECLAMACAO, linkReclamacao } from "./avisos-reclamacoes.js?v=18";
 import { TEXTO_EQUIPE, linkEquipe, seloOficial, fotoSuporte } from "./avisos-equipe.js?v=3";
 import { textoEnqueteFim, resumoResultado } from "./enquetes.js?v=7";
 import { textoPlano } from "./planos-base.js?v=17";
 import { textoMensagens } from "./mensagens-novas.js?v=4";
-import { criarLista } from "./avisos-lista.js?v=29";
+import { criarLista } from "./avisos-lista.js?v=30";
 import { docsPorIds } from "./leituras.js?v=9";
-import { textoFlash } from "./flash-avisos.js?v=3";
+import { textoFlash } from "./flash-avisos.js?v=4";
 import { ligarPuxar } from "./puxar-atualizar.js?v=14";
 import { pilulaNovidades } from "./novidades.js?v=1";
 
@@ -48,7 +48,7 @@ async function responderVinculo(v, aceitar) {
 function itens(a) {
   return [
     ...a.seguidores.map((x) => ({ tipo: "seguidor", ...x, docId: x.id, id: "s_" + x.id, texto: "começou a seguir você" })),
-    ...a.curtidas.map((x) => ({ tipo: "curtida", ...x, docId: x.id, id: "c_" + x.id, texto: `deu ${x.nota} ${x.nota === 1 ? "estrela" : "estrelas"} na sua publicação` })),
+    ...a.curtidas.map((x) => ({ tipo: "curtida", ...x, docId: x.id, id: "c_" + x.id, texto: "curtiu a sua publicação" })),
     ...a.comentarios.map((x) => ({ tipo: "comentario", ...x, docId: x.id, id: "m_" + x.id, texto: "comentou na sua publicação", detalhe: x.texto })),
     ...a.respostas.filter((x) => !a.comentarios.some((c) => c.id === x.id)).map((x) => ({ tipo: "resposta", ...x, docId: x.id, id: "r_" + x.id, texto: "respondeu seu comentário", detalhe: x.texto })),
     ...(a.marcacoes || []).map((x) => ({ tipo: "marcacao", ...x, docId: x.id, id: "k_" + x.id, texto: "marcou você numa publicação" })),

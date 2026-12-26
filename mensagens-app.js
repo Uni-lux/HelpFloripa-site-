@@ -1172,7 +1172,7 @@ function lerPublicacao(id) {
   if (!postsLidos.has(id)) postsLidos.set(id, docComValidade(fb, ["diario", id], 10 * 60000).then((s) => (s.exists() ? { id, ...s.data() } : null)).catch((e) => (e?.code === "permission-denied" ? null : undefined)));
   return postsLidos.get(id);
 }
-// Resumo das estrelas da publicação (diario_notas), lido uma vez por publicação.
+// Resumo das curtidas da publicação (diario_notas), lido uma vez por publicação.
 const notasLidas = new Map();
 function lerNotas(id) {
   if (!notasLidas.has(id)) notasLidas.set(id, docComValidade(fb, ["diario_notas", id], 10 * 60000).then((s) => (s.exists() ? s.data() : null)).catch(() => null));
@@ -1182,6 +1182,7 @@ const SVG_PC = {
   diario: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/></svg>',
   seta: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
   play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>',
+  curtir: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.500S3.500 15.700 3.500 9.500A4.800 4.800 0 0 1 12 6.400a4.800 4.800 0 0 1 8.500 3.100c0 6.200-8.500 11-8.500 11z" fill="currentColor"/></svg>',
   estrela: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2l2.7 5.5 6 .9-4.4 4.2 1 6-5.3-2.8-5.3 2.8 1-6-4.4-4.2 6-.9z"/></svg>',
   enquete: '<svg viewBox="0 0 24 24" aria-hidden="true" style="width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2.4"><path d="M5 6h9M5 12h14M5 18h6"/></svg>',
   sumiu: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 6.1A9.7 9.7 0 0112 6c5 0 8.5 4.2 9.5 6-.5.9-1.6 2.5-3.2 3.8M6.4 7.6C4.6 8.9 3.2 10.8 2.5 12c1 1.8 4.5 6 9.5 6 1.5 0 2.9-.4 4.1-1"/></svg>'
@@ -1260,8 +1261,8 @@ function cartaoPublicacao(c) {
     }).catch(() => {});
     lerNotas(id).then((r) => {
       if (!r?.total) return;
-      const b = document.createElement("b"); b.innerHTML = SVG_PC.estrela; b.append((r.soma / r.total).toFixed(1).replace(".", ","));
-      info.replaceChildren(b, document.createTextNode(`${r.total} ${r.total === 1 ? "nota" : "notas"}`));
+      const b = document.createElement("b"); b.innerHTML = SVG_PC.curtir; b.append(String(r.total));
+      info.replaceChildren(b, document.createTextNode(r.total === 1 ? "curtida" : "curtidas"));
     });
   });
   return a;
@@ -1322,7 +1323,7 @@ function rotuloFlash(c, meu) {
   switch (c.acao) {
     case "resposta": return meu ? `Você respondeu ao flash de ${quem}` : "Respondeu ao seu flash";
     case "reacao":
-      if (c.emoji === "⭐") return meu ? `Você deu uma estrela no flash de ${quem}` : "Deu uma estrela no seu flash";
+      if (c.emoji === "⭐") return meu ? `Você curtiu o flash de ${quem}` : "Curtiu o seu flash";
       return meu ? `Você reagiu ao flash de ${quem}` : "Reagiu ao seu flash";
     case "mencao": return meu ? "Você mencionou no seu flash" : "Mencionou você no flash";
     case "repost": return meu ? "Você repostou o flash" : "Repostou o seu flash";
@@ -3810,7 +3811,7 @@ const maiusc = (t) => String(t).charAt(0).toUpperCase() + String(t).slice(1);
 let vitrineMod = null;
 function carregarVitrine() {
   if (!document.querySelector("link[data-vitrine]")) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "vitrine.css?v=47"; l.dataset.vitrine = ""; document.head.appendChild(l); }
-  return (vitrineMod ||= import("./vitrine.js?v=152"));
+  return (vitrineMod ||= import("./vitrine.js?v=153"));
 }
 function usarCartaoNaConversa(uid, cartao) {
   document.querySelectorAll(".vt-modal").forEach((m) => m.remove());

@@ -62,7 +62,7 @@ await p.waitForSelector(".reels .reel", { timeout: 10000 }); await p.waitForTime
 ok(await p.locator(".reels .reel").count() === 2, "Reels: os 2 vídeos (o 'só para homens' não aparece)");
 const tocando = await p.locator(".reels .reel video").first().evaluate((v) => !v.paused && v.readyState >= 2);
 ok(tocando, "Reels: o primeiro vídeo toca sozinho");
-ok(await p.locator(".reels .reel").first().locator(".reel-lado .acao").count() === 5 && await p.locator(".reels .reel").first().locator(".reel-info .int-topo").count() === 1, "Reels: ações na lateral e estrelas embaixo");
+ok(await p.locator(".reels .reel").first().locator(".reel-lado .acao").count() === 6 && await p.locator(".reels .reel").first().locator(".reel-lado .acao.curtir").count() === 1, "Vídeos: ações na lateral, com o coração");
 ok((await p.locator(".reels .reel").first().locator(".reel-legenda").textContent()).includes("Antes e depois"), "Reels: legenda do vídeo");
 await p.screenshot({ path: "saida/reels.png" });
 await p.locator(".reels .reel").first().locator("video").click(); await p.waitForTimeout(700);

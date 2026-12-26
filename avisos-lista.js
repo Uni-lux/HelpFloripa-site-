@@ -3,7 +3,7 @@
 // - barra: "Todas | Não lidas", filtros por categoria com ícone e número, marcar tudo como lido e preferências;
 // - "Pedidos do social" separados no topo (como as solicitações para seguir);
 // - seções Novas / Hoje / Ontem / Últimos 7 dias / Últimos 30 dias / Anteriores, com agrupamento
-//   (estrelas na mesma publicação, seguidores) — avisos-agrupar.js;
+//   (curtidas na mesma publicação, seguidores) — avisos-agrupar.js;
 // - cada linha: foto(s) com o ícone do tipo, frase, etiqueta do tipo + tempo, prévia, botões de ação
 //   (Responder, Ver publicação, Seguir de volta, Aceitar/Recusar, Renovar...), miniatura e menu ⋯
 //   (marcar como lida/não lida, remover, desativar a categoria);
@@ -15,7 +15,7 @@
 import { fotoSegura } from "./seguranca.js?v=8";
 import { seloOficial, SUPORTE } from "./avisos-equipe.js?v=3";
 import { PLANOS } from "./planos-base.js?v=17";
-import { agrupar, secoes, nomesDoGrupo, textoDoGrupo } from "./avisos-agrupar.js?v=1";
+import { agrupar, secoes, nomesDoGrupo, textoDoGrupo } from "./avisos-agrupar.js?v=2";
 
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
 const iniciais = (n) => { const p = String(n || "?").trim().split(/\s+/); return ((p[0]?.[0] || "?") + (p.length > 1 ? p[p.length - 1][0] : "")).toUpperCase(); };
@@ -30,6 +30,7 @@ const ICONES = {
   tudo: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
   pessoa: '<circle cx="10" cy="8.5" r="3.8"/><path d="M3.5 20c1-3.4 3.6-5.3 6.5-5.3s5.5 1.9 6.5 5.3M18.5 8v6M15.5 11h6"/>',
   republicar: '<path d="M17 3.5l3 3-3 3"/><path d="M4 11.5v-1a4 4 0 014-4h12"/><path d="M7 20.5l-3-3 3-3"/><path d="M20 12.5v1a4 4 0 01-4 4H4"/>',
+  curtir: '<path d="M12 20.500S3.500 15.700 3.500 9.500A4.800 4.800 0 0 1 12 6.400a4.800 4.800 0 0 1 8.500 3.100c0 6.200-8.500 11-8.500 11z"/>',
   estrela: '<path d="M12 3.8l2.5 5.2 5.7.8-4.1 4 1 5.6L12 16.7l-5.1 2.7 1-5.6-4.1-4 5.7-.8z"/>',
   chat: '<path d="M20.5 11.6c0 4.3-3.8 7.6-8.5 7.6-1.2 0-2.3-.2-3.3-.6L4 20l1.2-3.6c-1.1-1.3-1.7-3-1.7-4.8C3.5 7.4 7.3 4 12 4s8.5 3.4 8.5 7.6z"/>',
   fio: '<path d="M3 15c3-6 6 4 9-2s6 4 9-2"/><circle cx="12" cy="13" r="1.6" fill="currentColor"/>',
@@ -64,7 +65,7 @@ export const TIPOS = {
   mensagem: { cor: "#1fa855", ic: "envelope", cat: "mensagens", rot: "Mensagem" },
   seguidor: { cor: "#00adee", ic: "pessoa", cat: "seguidores", rot: "Seguidor" },
   social: { cor: "#e0457b", ic: "fio", cat: "social", rot: "Social" },
-  curtida: { cor: "#f5b700", ic: "estrela", cat: "publicacoes", rot: "Estrelas" },
+  curtida: { cor: "#ff3b5c", ic: "curtir", cat: "publicacoes", rot: "Curtida" },
   comentario: { cor: "#7c5cff", ic: "chat", cat: "publicacoes", rot: "Comentário" },
   resposta: { cor: "#7c5cff", ic: "chat", cat: "publicacoes", rot: "Resposta" },
   reacao: { cor: "#e0457b", ic: "coracao", cat: "publicacoes", rot: "Reação" },
@@ -84,7 +85,7 @@ export const TIPOS = {
 // Categorias: filtro em cima e preferência (Suporte não se desliga: são avisos oficiais).
 // Mensagens não entram no sino desde 02/11/2026: ficam com o número no ícone do Mensagens (como nos apps grandes).
 export const CATEGORIAS = [
-  ["publicacoes", "Publicações", "estrela", "Estrelas, comentários, respostas, marcações, republicações e contagens regressivas."],
+  ["publicacoes", "Publicações", "curtir", "Curtidas, comentários, respostas, marcações, republicações e contagens regressivas."],
   ["seguidores", "Seguidores", "pessoa", "Quando alguém começa a seguir você."],
   ["enquetes", "Enquetes", "enquete", "Resultado das enquetes que você criou ou em que votou."],
   ["social", "Social", "fio", "Pedidos e vínculos aceitos no seu social."],
@@ -479,7 +480,7 @@ export function criarLista({ raiz, uid, ganchos = {} }) {
     }
     if (!l.length) {
       lista.appendChild(soNaoLidas ? vazio("Tudo lido", "Você está em dia com as notificações.", ["Ver todas", () => { soNaoLidas = false; pintar(); }])
-        : vazio("Nada por aqui ainda", cat === "tudo" ? "Mensagens, seguidores, estrelas, comentários, avaliações, avisos do suporte e do seu plano aparecem aqui." : "Nenhuma notificação desta categoria."));
+        : vazio("Nada por aqui ainda", cat === "tudo" ? "Seguidores, curtidas, comentários, avaliações, avisos do suporte e do seu plano aparecem aqui." : "Nenhuma notificação desta categoria."));
       return;
     }
     // Pedidos do social pendentes ficam juntos no topo (como as solicitações para seguir).

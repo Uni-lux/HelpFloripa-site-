@@ -39,10 +39,10 @@
       document.documentElement.dataset.theme = escuro ? "dark" : "light";
     })();
   </script>
-  <link rel="stylesheet" href="rede.css?v=146" />
+  <link rel="stylesheet" href="rede.css?v=148" />
   <script type="module" src="firebase.js"></script>
   <script type="module" src="auth-guard.js"></script>
-  <script type="module" src="feed.js?v=305"></script>
+  <script type="module" src="feed.js?v=308"></script>
 </head>
 <body>
   <header class="topo">
@@ -80,7 +80,7 @@
               <div class="exp-alta-corpo" id="exploraTags"></div>
             </section>
             <section class="exp-sec exp-hall" id="secHall" hidden>
-              <div class="exp-tit"><h2 class="titulo-sec"><span class="exp-tit-ic coroa" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M3 18l1.6-10 4.9 4.2L12 5l2.5 7.2L19.4 8 21 18z"/><rect x="3" y="19" width="18" height="2.4" rx="1.2" fill="currentColor"/></svg></span>Hall da fama</h2><small>Quem mais brilhou com as estrelas da comunidade</small></div>
+              <div class="exp-tit"><h2 class="titulo-sec"><span class="exp-tit-ic coroa" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M3 18l1.6-10 4.9 4.2L12 5l2.5 7.2L19.4 8 21 18z"/><rect x="3" y="19" width="18" height="2.4" rx="1.2" fill="currentColor"/></svg></span>Hall da fama</h2><small>Quem recebeu mais curtidas</small></div>
               <div id="exploraHall"></div>
             </section>
             <section class="exp-sec" id="secEnquetes" hidden>
@@ -88,7 +88,7 @@
               <div class="exp-trilho" id="exploraEnquetes"></div>
             </section>
             <section class="exp-sec" id="secDestaques" hidden>
-              <div class="exp-tit"><h2 class="titulo-sec">Destaques para você</h2><small>As publicações com mais estrelas e comentários</small></div>
+              <div class="exp-tit"><h2 class="titulo-sec">Destaques para você</h2><small>As publicações mais curtidas e comentadas</small></div>
               <div class="filtros-grade exp-filtros" id="filtrosDestaque" role="tablist" aria-label="Mostrar nos destaques"></div>
               <div class="exp-grade" id="exploraGrade"></div>
               <div style="text-align:center"><button type="button" class="btn sec exp-mais" id="maisDestaques" hidden>Ver mais</button></div>

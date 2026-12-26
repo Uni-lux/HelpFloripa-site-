@@ -1,10 +1,10 @@
 // =====================================================
 // Estatísticas da publicação (só o autor), como no Instagram:
 // - cabeçalho com a publicação e quando saiu
-// - números principais (alcance, estrelas, comentários, salvos e taxa de engajamento),
+// - números principais (alcance, curtidas, comentários, salvos e taxa de engajamento),
 //   cada um comparado com a média das suas últimas publicações
 // - evolução no tempo (alcance e interações, em gráficos separados), horários em que mais viram,
-//   distribuição das estrelas, de onde veio o alcance e seguidores × não seguidores
+//   de onde veio o alcance e seguidores × não seguidores
 // - dicas automáticas tiradas desses números
 // Dados: diario/{id}/vistas (uma por conta, com origem), curtidas (nota, origem, data),
 // comentarios, salvamentos (só a contagem). Sem as regras novas, alcance e salvos ficam "—".
@@ -12,9 +12,9 @@
 import {
   $, el, icone, fb, eu, numero, toast, erroAmigavel, criarFolha, abrirFolha, infoEstrelas, contarComentarios,
   lerResumosEstrelas, fotosDoPost, ms, paraData, dataCompleta, tempoRelativo
-} from "./rede.js?v=251";
+} from "./rede.js?v=254";
 
-const ORIGENS = [["principais", "Principais"], ["seguindo", "Quem segue você"], ["amigos", "Amigos"], ["perfil", "Seu perfil"], ["link", "Link compartilhado"], ["tag", "Hashtags"], ["salvos", "Salvos"]];
+const ORIGENS = [["principais", "Para você"], ["seguindo", "Quem segue você"], ["amigos", "Amigos"], ["perfil", "Seu perfil"], ["link", "Link compartilhado"], ["tag", "Hashtags"], ["salvos", "Salvos"]];
 const contar = (q) => fb.getCountFromServer(q).then((s) => s.data().count).catch(() => null);
 const pct = (v) => `${Math.round(v * 100)}%`;
 const fmt1 = (v) => v.toFixed(1).replace(".", ",");
@@ -97,10 +97,10 @@ export async function abrirEstatisticas(post) {
       cards.appendChild(c);
     };
     card("olho", "Alcance", alcance == null ? "—" : numero(alcance), "contas que viram", compara(alcance, media?.alcance));
-    card("estrela", "Estrelas", numero(est.n), est.n ? `média ${fmt1(est.media)} de 5` : "ninguém deu ainda", compara(est.n, media?.estrelas));
+    card("curtir", "Curtidas", numero(est.n), est.n ? "" : "ninguém curtiu ainda", compara(est.n, media?.estrelas));
     card("chat", "Comentários", numero(coment), "", compara(coment, media?.comentarios));
     card("salvo", "Salvos", salvos == null ? "—" : numero(salvos), "só você vê quantos");
-    // Até 100%: porcentagem; acima disso (a mesma conta deu estrela, comentou e salvou), "x por conta".
+    // Até 100%: porcentagem; acima disso (a mesma conta curtiu, comentou e salvou), "x por conta".
     const valorTaxa = taxa == null ? "—" : taxa <= 1 ? pct(taxa) : `${fmt1(taxa)}×`;
     card("coracao", "Engajamento", valorTaxa, taxa == null ? "interações ÷ alcance" : `${numero(inter)} ${inter === 1 ? "interação" : "interações"} de ${numero(alcance)} ${alcance === 1 ? "conta" : "contas"}`);
     corpo.appendChild(cards);
@@ -110,14 +110,14 @@ export async function abrirEstatisticas(post) {
     // ---------- dicas ----------
     const dicas = [];
     const origemTop = vistas?.length ? ORIGENS.map(([k, r]) => [r, vistas.filter((v) => v.origem === k).length]).sort((a, b) => b[1] - a[1])[0] : null;
-    if (media?.estrelas && est.n >= media.estrelas * 1.5 && est.n >= 3) dicas.push(`Esta publicação está indo ${fmt1(est.n / media.estrelas)}× melhor que a sua média em estrelas.`);
+    if (media?.estrelas && est.n >= media.estrelas * 1.5 && est.n >= 3) dicas.push(`Esta publicação está indo ${fmt1(est.n / media.estrelas)}× melhor que a sua média de curtidas.`);
     if (origemTop && origemTop[1]) dicas.push(`A maior parte do alcance veio de “${origemTop[0]}” (${pct(origemTop[1] / vistas.length)}).`);
     const horas = vistas?.length ? horasMaisVistas(vistas) : null;
     if (horas) dicas.push(`Quem viu, viu mais por volta das ${horas}h. Publicar perto desse horário costuma dar mais alcance.`);
     if (taxa != null && alcance >= 10) dicas.push(taxa >= 0.15 ? "Ótima taxa de engajamento: quem vê, interage." : "Dica: termine o texto com uma pergunta para puxar comentários.");
     if (dicas.length) {
       const d = el("div", "estat-dicas"); d.appendChild(el("h3", null, "Destaques"));
-      dicas.slice(0, 3).forEach((t) => { const l = el("p"); l.append(icone("estrela", "i xs"), document.createTextNode(t)); d.appendChild(l); });
+      dicas.slice(0, 3).forEach((t) => { const l = el("p"); l.append(icone("graf", "i xs"), document.createTextNode(t)); d.appendChild(l); });
       corpo.appendChild(d);
     }
 
@@ -126,7 +126,7 @@ export async function abrirEstatisticas(post) {
     const quando = (x) => ms(x.criadoEm) || 0;
     if (vistas?.length) corpo.appendChild(secaoGrafico("Alcance ao longo do tempo", "contas que viram, somadas", vistas.map(quando), inicio));
     const tempos = [...notas.map(quando), ...coms.map(quando)].filter(Boolean);
-    if (tempos.length) corpo.appendChild(secaoGrafico("Interações ao longo do tempo", "estrelas e comentários, somados", tempos, inicio));
+    if (tempos.length) corpo.appendChild(secaoGrafico("Interações ao longo do tempo", "curtidas e comentários, somados", tempos, inicio));
     if (vistas?.length >= 3) corpo.appendChild(secaoHoras(vistas));
 
     // ---------- barras ----------
@@ -142,7 +142,6 @@ export async function abrirEstatisticas(post) {
       });
       corpo.appendChild(s);
     };
-    if (est.n) secao("Distribuição das estrelas", [5, 4, 3, 2, 1].map((k) => [`${k} ${k === 1 ? "estrela" : "estrelas"}`, est.dist?.[k - 1] || 0]), est.n, "#f5b301");
     const ordenar = (l) => l.sort((a, b) => b[1] - a[1]);
     if (vistas) secao("De onde veio o alcance", ordenar(ORIGENS.map(([k, r]) => [r, vistas.filter((v) => v.origem === k).length])), vistas.length);
     if (vistas?.length) {
@@ -150,9 +149,9 @@ export async function abrirEstatisticas(post) {
       secao("Quem viu", [["Seus seguidores", deSeg], ["Quem não segue você", vistas.length - deSeg]], vistas.length);
     }
     const somaE = ORIGENS.reduce((a, [k]) => a + notas.filter((n) => n.origem === k).length, 0);
-    secao("De onde vieram as estrelas", ordenar([...ORIGENS.map(([k, r]) => [r, notas.filter((n) => n.origem === k).length]), ["Antes desta atualização", Math.max(0, est.n - somaE)]]), est.n);
+    secao("De onde vieram as curtidas", ordenar([...ORIGENS.map(([k, r]) => [r, notas.filter((n) => n.origem === k).length]), ["Antes desta atualização", Math.max(0, est.n - somaE)]]), est.n);
     const deSegE = notas.filter((n) => seguidores.has(n.uid)).length, deForaE = notas.filter((n) => n.uid !== eu.uid && !seguidores.has(n.uid)).length;
-    secao("Quem deu estrelas", [["Seus seguidores", deSegE], ["Quem não segue você", deForaE], ["Você", notas.some((n) => n.uid === eu.uid) ? 1 : 0]], notas.length);
+    secao("Quem curtiu", [["Seus seguidores", deSegE], ["Quem não segue você", deForaE], ["Você", notas.some((n) => n.uid === eu.uid) ? 1 : 0]], notas.length);
     corpo.appendChild(el("p", "pub-dica", "Alcance: cada conta conta uma vez, quando a publicação fica na tela por pelo menos 1 segundo. Você não entra na conta."));
   } catch (e) { corpo.replaceChildren(el("div", "lista-vazia", "Não foi possível calcular: " + erroAmigavel(e))); toast("Não foi possível calcular as estatísticas."); }
 }

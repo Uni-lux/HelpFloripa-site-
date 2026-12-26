@@ -1,7 +1,7 @@
 // Tipos de publicação (Texto · Foto · Vídeo · Enquete · Perguntas), cada um com as suas regras e ajustes.
 // - Texto com UMA imagem = cartão "casado" (diario.tipo texto + estilo casada), também na aba Textos do perfil.
 // - No Texto, uma 2ª imagem muda para Foto; trocar de tipo tira o que não cabe (enquete ↔ caixa, fotos a mais).
-// - Ajustes: quem pode comentar e ocultar o número de estrelas (gravados na publicação); outra pessoa não vê o número.
+// - Ajustes: quem pode comentar e ocultar o número de curtidas (gravados na publicação); outra pessoa não vê o número.
 // - Hashtag põe "#" no texto. Marcados aparecem com as fotinhas empilhadas (até 3 e +N).
 // Uso: node t-tipos-pub.mjs (rodar seed.mjs antes; precisa das regras do repositório)
 process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8085";
@@ -37,7 +37,7 @@ await foto(fotos[0]);
 ok(await p.locator("#pubPrevia .casada .casada-foto img").count() === 1 && (await p.locator("#pubPrevia .casada-texto").textContent()).includes("bom planejamento"), "prévia do texto com imagem casada");
 ok((await p.locator("#pubCont").textContent()).endsWith("/500"), "com imagem, o contador vai até 500: " + await p.locator("#pubCont").textContent());
 await p.screenshot({ path: "saida/tp-casada-form.png" });
-// Ajustes: quem comenta e ocultar estrelas
+// Ajustes: quem comenta e ocultar curtidas
 await p.locator("#pubAjustes").click(); await p.waitForSelector("#folhaLista.aberta .pub-ajustes");
 ok((await p.locator("#tLista").textContent()).includes("Texto") && await p.locator(".pub-regras li").count() >= 3, "Ajustes mostram as regras do tipo Texto");
 await p.locator(".pub-ajustes .pa-chip", { hasText: "Seguidores" }).click();
@@ -106,11 +106,11 @@ await p.locator(".toast", { hasText: "500 letras" }).first().waitFor({ timeout: 
 ok((await p.locator(".toast").allTextContents()).join(" ").replace(/\u00a0/g, " ").includes("500 letras") && await p.locator("#folhaPublicar.aberta").count() === 1, "Texto com imagem e mais de 500 letras avisa e não publica");
 await p.locator("#folhaPublicar [data-fechar]").first().click(); await p.waitForTimeout(400);
 
-// ---------- 6) quem vê: estrelas ocultas, marcados empilhados, perfil ----------
+// ---------- 6) quem vê: curtidas ocultas, marcados empilhados, perfil ----------
 const B = await navegador({ mobile: true });
 const pb = await entrar(B.ctx, "bruno", `feed.html?post=${casada.id}`);
 await pb.waitForSelector(".visor-exp .post-card .casada", { timeout: 20000 }); await pb.waitForTimeout(1200);
-ok(await pb.locator(".visor-exp .post-card").first().locator(".int-topo.sem-notas").count() === 1, "outra pessoa não vê o número de estrelas (ocultado)");
+ok(await pb.locator(".visor-exp .post-card").first().locator(".acao.curtir .n").count() === 0, "outra pessoa não vê o número de curtidas (ocultado)");
 await pb.goto(BASE + `feed.html?post=${pf.id}`); await pb.waitForSelector(".visor-exp .post-card .pilha-pessoas", { timeout: 20000 }); await pb.waitForTimeout(1500);
 const pil = pb.locator(".visor-exp .post-card").first().locator(".pilha-pessoas");
 ok(await pil.locator(".pilha-rostos .avatar").count() === 3 && (await pil.locator(".pilha-mais").textContent()) === "+1" && /e mais 3 pessoas/.test(await pil.textContent()), "4 marcados: 3 fotinhas + '+1' e 'com X e mais 3 pessoas': " + await pil.textContent());

@@ -7,9 +7,9 @@
 // Perdidos (18/11/2026): a aba "pets" tem Pets | Pessoas (?quem=pessoas); desaparecidos/{id} com boletim e conferência.
 // Parâmetros: ?aba=sos|pets|roubos|veiculos, ?sos=novo|ID, ?pet=ID, ?achado=ID, ?ocorrencia=ID, ?consultar=X, #config.
 // =====================================================
-import { sosPerto } from "./sos-perto.js?v=20";
+import { sosPerto } from "./sos-perto.js?v=23";
 import { gravarNaRede } from "./gravar-rede.js?v=1";
-import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem, montarBarraRede, escondido } from "./rede.js?v=251";
+import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem, montarBarraRede, escondido } from "./rede.js?v=254";
 import { confirmarHF } from "./confirmar.js?v=25";
 import { comoChegar } from "./como-chegar.js?v=8";
 import { minhaPosicao } from "./perto.js?v=3";

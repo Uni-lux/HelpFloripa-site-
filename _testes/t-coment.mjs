@@ -27,7 +27,7 @@ const A = await navegador({ mobile: true }), B = await navegador({ mobile: true 
 const pa = await entrar(A.ctx, "ana", "feed.html");
 const card = pa.locator(".post-card", { hasText: "Reforma do banheiro" }).first();
 await card.waitFor({ timeout: 30000 }); await card.scrollIntoViewIfNeeded(); await pa.waitForTimeout(1000);
-await card.locator(".acoes-post .acao").first().tap();
+await card.locator(".acoes-post .acao.comentar").first().tap();
 await pa.waitForSelector("#folhaComentarios.aberta .fio-coment", { timeout: 10000 }); await pa.waitForTimeout(800);
 const ordem = await pa.locator("#c_folhaComentarios .fio-coment > .comentario .coment-texto").allTextContents();
 ok(ordem[0] === "Primeiro!" && ordem[1] === "Comentário famoso" && ordem[2] === "Comentário sem engajamento", "ordem: fixado (primeiro) → mais engajamento → resto → " + ordem.join(" | "));
@@ -82,14 +82,14 @@ await pb.screenshot({ path: "saida/coment-dono.png" });
 // Ana (não segue o Bruno) não vê o campo
 await pa.keyboard.press("Escape"); await pa.reload(); await pa.waitForTimeout(3000);
 const card2 = pa.locator(".post-card", { hasText: "Reforma do banheiro" }).first(); await card2.scrollIntoViewIfNeeded(); await pa.waitForTimeout(800);
-await card2.locator(".acoes-post .acao").first().tap(); await pa.waitForTimeout(2500);
+await card2.locator(".acoes-post .acao.comentar").first().tap(); await pa.waitForTimeout(2500);
 ok(await pa.locator("#folhaComentarios .novo-comentario").isHidden() && (await pa.locator("#folhaComentarios .coment-aviso").textContent()).includes("seguidores"), "quem não segue vê \"Só seguidores podem comentar\"");
 ok(!(await pa.locator("#folhaComentarios").textContent()).includes("sem engajamento"), "comentário oculto some para os outros");
 // quem deu estrelas: primeiro quem o dono segue (Fabi), depois a rede (Hele, seguida pela Fabi), depois o resto
 await pb.keyboard.press("Escape"); await pb.waitForTimeout(500);
-await pb.locator(".visor-exp .post-card .estrelas-txt").first().tap();
-await pb.waitForSelector("#folhaEstrelas.aberta .est-quem .linha", { timeout: 10000 }); await pb.waitForTimeout(2500);
-const quem = await pb.locator("#folhaEstrelas .est-quem .linha").allTextContents();
+await pb.locator(".visor-exp .post-card .acao.curtir .n").first().tap();
+await pb.waitForSelector("#folhaCurtidas.aberta .est-quem .linha", { timeout: 10000 }); await pb.waitForTimeout(2500);
+const quem = await pb.locator("#folhaCurtidas .est-quem .linha").allTextContents();
 ok(quem.length === 4 && quem[0].includes("Fabi") && quem[0].includes("Você segue") && quem[1].includes("Hele") && quem[1].includes("Seguido por"), "quem deu: 1º quem você segue, 2º sua rede → " + quem.map((t) => t.replace(/\s+/g, " ").slice(0, 40)).join(" | "));
 await pb.screenshot({ path: "saida/coment-quem.png" });
 // Mensagens: a publicação aparece como no Instagram (quem publicou, a foto e a legenda) e leva até ela.

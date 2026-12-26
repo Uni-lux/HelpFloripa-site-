@@ -139,7 +139,7 @@ export function relatorioHTML({ dados, nomes }, uid) {
     ["comunidade", "Seus anúncios na Comunidade", "Doações, trocas, pedidos, quartos e achados e perdidos.", () => (dados.comunidade || []).map((a) => cartao(a.titulo || "Anúncio", quando(a), tabela(a))).join("")],
     ["publicacoes", "Suas publicações", "Tudo o que você publicou no Diário.", () => dados.publicacoes.sort((a, b) => (b.criadoEm?.toMillis?.() || 0) - (a.criadoEm?.toMillis?.() || 0)).map((p) => cartao(resumo(p.texto || p.enquete?.pergunta) || "Publicação", quando(p), tabela(p))).join("")],
     ["comentarios", "Seus comentários", "", () => dados.comentarios.map((c) => cartao(resumo(c.texto) || "Comentário", quando(c), tabela(c))).join("")],
-    ["estrelas", "Estrelas que você deu", "", () => linhasSimples(dados.estrelasDadas, (x) => `${"★".repeat(Math.max(0, Math.min(5, Number(x.nota) || 0)))} <span class="cinza">para a publicação de</span> ${esc(quem(x.postAutorId))}`)],
+    ["estrelas", "Curtidas que você deu", "", () => linhasSimples(dados.estrelasDadas, (x) => `<span class="cinza">Publicação de</span> ${esc(quem(x.postAutorId))}`)],
     ["seguindo", "Quem você segue", "", () => linhasSimples(dados.seguindo, (x) => esc(quem(x.alvoId)))],
     ["seguidores", "Quem segue você", "", () => linhasSimples(dados.seguidores, (x) => esc(quem(x.seguidorId)))],
     ["conexoes", "Vínculos do Social", "", () => linhasSimples(dados.conexoes, (x) => `${esc(quem((x.participantes || []).find((u) => u !== uid)))} <span class="cinza">· ${esc(VALORES.tipo[x.tipo] || "Vínculo")} · ${esc(VALORES.status[x.status] || x.status || "")}</span>`)],

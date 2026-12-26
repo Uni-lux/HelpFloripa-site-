@@ -17,7 +17,7 @@ import { fotoSegura, conferirEmail, emailPendente, mostrarAvisoEmail, MSG_EMAIL 
 import { estrelas, pintarEstrelas, lerResumo, lerResumos, abrirDetalhamento, media, avaliarNegocio } from "./avaliacoes.js?v=34";
 import { abrirQueixa } from "./queixas.js?v=49";
 import { docComValidade, docsComValidade, docsPorIds, esquecer } from "./leituras.js?v=9";
-import { anelNegocio, esquecerFlashesNegocio } from "./flash-negocio.js?v=30";
+import { anelNegocio, esquecerFlashesNegocio } from "./flash-negocio.js?v=31";
 import { ligarPuxar } from "./puxar-atualizar.js?v=14";
 import { prepararAoTocar, escolherVitrine } from "./deslizar-flash.js?v=15";
 import { ligarTopoQueSome } from "./barra-rede.js?v=22"; // topo e barra de baixo acompanham o dedo, como na rede

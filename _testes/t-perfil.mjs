@@ -61,7 +61,7 @@ ok((await pa.locator(".foto-grande .fg-rot").allTextContents())[0] === "Mensagem
 await pa.locator(".foto-grande .fg-fechar").click(); await pa.waitForTimeout(400);
 await pa.locator("#ppCabecalho .pf-acoes > .btn.icone").tap(); await pa.waitForTimeout(500);
 ok((await pa.locator("#opcoesCorpo").textContent()).includes("Ver o diário"), "⋯: tem \"Ver o diário\"");
-// Toque duplo no texto: só as estrelas da barra (sem estrelas por cima do texto)
+// Toque duplo no texto: só o coração da barra (nada por cima do texto)
 const pb = await entrar(B.ctx, "bruno", "feed.html?aba=registros");
 await pb.waitForSelector(".post-card", { timeout: 30000 });
 const card = pb.locator(".post-card", { hasText: "Qual vocês preferem" }).first();
@@ -69,9 +69,9 @@ await card.waitFor({ timeout: 20000 }); await card.scrollIntoViewIfNeeded(); awa
 const tb = await card.locator(".post-texto").boundingBox();
 await pb.touchscreen.tap(tb.x + 20, tb.y + tb.height / 2); await pb.waitForTimeout(90); await pb.touchscreen.tap(tb.x + 20, tb.y + tb.height / 2);
 await pb.waitForTimeout(250);
-ok(await card.locator(".contagem").count() === 0 && await card.locator(".estrelas-linha.pulo").count() === 1, "toque duplo no texto: sem estrelas por cima, as da barra acendem");
+ok(await card.locator(".coracao-pulo").count() === 0 && await card.locator(".acao.curtir.on").count() === 1, "toque duplo no texto: nada por cima, o coração da barra acende");
 await pb.waitForTimeout(1500);
-ok((await card.locator(".estrelas-txt").textContent()).includes("5,0"), "e dá as 5 estrelas");
+ok((await card.locator(".acao.curtir .n").textContent()) === "1", "e conta 1 curtida");
 // Voto único
 await card.locator(".enquete .enq-op", { hasText: "Verde" }).tap(); await pb.waitForTimeout(1500);
 await card.locator(".enquete .enq-op", { hasText: "Azul" }).tap({ force: true }); await pb.waitForTimeout(1200);

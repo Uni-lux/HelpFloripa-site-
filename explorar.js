@@ -12,8 +12,8 @@ import {
   $, el, icone, ms, toast, pintarAvatar, urlSegura, nomeCidade, fb, eu, dados, meusSeguindo, escondido, silenciado, ganchos,
   obterPerfil, linhaPessoa, botaoSeguir, fotosDoPost, lerResumosEstrelas, minhaRede, jaVisto, definirOrigem, origemAtual, pilha,
   abrirCompositor, protegerSe
-} from "./rede.js?v=251";
-import { flashesCarregados, mapaDoLugar, abrirFlashPorId } from "./stories.js?v=222";
+} from "./rede.js?v=254";
+import { flashesCarregados, mapaDoLugar, abrirFlashPorId } from "./stories.js?v=225";
 import { comoChegar } from "./como-chegar.js?v=8";
 import { afinidade } from "./gosto.js?v=2";
 import { buscarNoServidor } from "./busca.js?v=1";
@@ -22,7 +22,7 @@ import { buscarPessoas, pessoasRecentes, semAcento } from "./pessoas.js?v=11";
 import { docsComValidade, docsPorIds } from "./leituras.js?v=9";
 import { ordenarJusto, dadosNegocio } from "./relevancia.js?v=5";
 import { lerResumos, media } from "./avaliacoes.js?v=34";
-import { CATEGORIAS, CORES_TIPO, NOMES_TIPO, PAGINA_TIPO, nomeCategoria, nomeCat, categoriasDe } from "./vitrine.js?v=152";
+import { CATEGORIAS, CORES_TIPO, NOMES_TIPO, PAGINA_TIPO, nomeCategoria, nomeCat, categoriasDe } from "./vitrine.js?v=153";
 import { fimDaEnquete, faltaTexto } from "./enquetes.js?v=7";
 import { minhaPosicao, comDistancia, textoDistancia, pedirLocalizacao, rotuloPosicao, distanciaKm } from "./perto.js?v=3";
 import { semPausados, corDoPlano, lerPlano, classePlano, planosDosDonos, nivelPlano } from "./planos-base.js?v=17";
@@ -305,7 +305,7 @@ export async function abrirExplorar() {
   const lista = await postsRecentes();
   pintarAlta(lista);
   pintarEnquetes(lista);
-  // Com as estrelas lidas, o Em alta conta também o engajamento de cada publicação.
+  // Com as curtidas lidas, o Em alta conta também o engajamento de cada publicação.
   lerResumosEstrelas(lista.map((p) => p.id)).then((r) => { resumosPosts = r; postsDestaque = lista; pintarAlta(lista); pintarDestaques(); pintarHall(lista); }).catch(() => {});
   pintarNegocios().catch((e) => console.warn("Explorar (negócios):", e));
   pintarComunidade().catch((e) => console.warn("Explorar (comunidade):", e));
@@ -315,7 +315,7 @@ export async function abrirExplorar() {
 // ---------- Em alta: Top 20 de assuntos do Help Floripa (10/11/2026, revisto no mesmo dia) ----------
 // Só as hashtags e os lugares das PUBLICAÇÕES (as mesmas que o Explorar já leu). As # e os lugares dos flashes aparecem no
 // Flash e na página do assunto ("Nos flashes agora"), mas não entram na contagem.
-// Nota de cada assunto: cada publicação vale pela recência (meia-vida ~2 dias), pela sua região e pelas estrelas que recebeu;
+// Nota de cada assunto: cada publicação vale pela recência (meia-vida ~2 dias), pela sua região e pelas curtidas que recebeu;
 // de cada pessoa só as 2 melhores publicações contam cheio (as outras ¼: repetir a mesma # não põe ninguém no topo);
 // mais pessoas usando = nota maior, assunto de uma pessoa só vale menos. "Subindo" = mais uso nas últimas 24 h do que no dia
 // anterior; "Novo" = apareceu nas últimas 24 h e já tem 2 pessoas. Hashtags iguais sem acento e lugares a menos de 800 m
@@ -366,8 +366,8 @@ function contarAssuntos(lista, agora = Date.now()) {
     let x = m.get(k);
     if (!x) { x = { ...base, k, n: 0, hoje: 0, ontem: 0, notas: 0, primeiro: agora, porAutor: new Map(), formas: new Map(), capa: "", capaW: -1 }; m.set(k, x); }
     const idade = Math.max(0, agora - (ms(p.criadoEm) || agora));
-    const r = resumosPosts.get(p.id) || { total: 0, soma: 0 };
-    const eng = 1 + 0.45 * Math.log1p(r.total + Math.max(0, r.soma - 3 * r.total) * 0.5);
+    const r = resumosPosts.get(p.id) || { total: 0 };
+    const eng = 1 + 0.45 * Math.log1p(2 * r.total);
     const w = pesoRegiao(p, reg) * eng / (1 + idade / (2 * DIA));
     (x.porAutor.get(p.autorId) || x.porAutor.set(p.autorId, []).get(p.autorId)).push(w);
     x.n++; x.notas += r.total;
@@ -409,7 +409,7 @@ const posicaoEmAlta = (k, local) => {
 let listaAlta = [];
 export function atualizarAlta() { if (listaAlta.length) pintarAlta(listaAlta); }
 // Lista: posição com luz (1º, 2º, 3º), quanto subiu ou caiu desde ontem (mesma conta feita só com as publicações de até
-// 24 h atrás), tendência (Subindo / Caindo pelo uso de hoje × ontem), estrelas em dourado e "Ver o Top 20 / 100".
+// 24 h atrás), tendência (Subindo / Caindo pelo uso de hoje × ontem), curtidas e "Ver o Top 20 / 100".
 function pintarAlta(lista) {
   listaAlta = lista;
   assuntos = contarAssuntos(lista);
@@ -453,7 +453,7 @@ function pintarAlta(lista) {
     if (x.capa) { ic.classList.add("foto"); ic.style.backgroundImage = `url("${x.capa}")`; const sl = el("span", "alta-ic-selo"); sl.appendChild(icone(x.tipo === "tag" ? "hashtag" : "local", "i xs")); ic.appendChild(sl); }
     else ic.appendChild(icone(x.tipo === "tag" ? "hashtag" : "local", "i s"));
     const meta = el("small"); meta.appendChild(document.createTextNode(metaAssunto(x)));
-    if (x.notas) { const e = el("span", "alta-est"); e.append(icone("estrela", "i xs"), document.createTextNode(numeroCurto(x.notas))); meta.append(document.createTextNode(" · "), e); }
+    if (x.notas) { const e = el("span", "alta-est"); e.append(icone("curtir-c", "i xs"), document.createTextNode(numeroCurto(x.notas))); meta.append(document.createTextNode(" · "), e); }
     const tx = el("span", "alta-tx"); tx.append(el("strong", null, nomeAssunto(x)), meta);
     b.append(col, ic, tx);
     if (caindo) b.appendChild(el("span", "alta-tend cai", "Caindo"));
@@ -471,16 +471,15 @@ function pintarAlta(lista) {
     mais.addEventListener("click", () => { altaVer = prox || 5; pintarAlta(lista); if (!prox) sec.scrollIntoView({ block: "start", behavior: "smooth" }); });
     corpo.push(mais);
   }
-  corpo.push(el("p", "alta-nota", "Pelas hashtags e lugares das publicações dos últimos dias: conta quantas pessoas usam, as estrelas que receberam e se está crescendo. As setas comparam com a posição de 24 horas atrás. Os flashes não entram na contagem."));
+  corpo.push(el("p", "alta-nota", "Pelas hashtags e lugares das publicações dos últimos dias: conta quantas pessoas usam, as curtidas que receberam e se está crescendo. As setas comparam com a posição de 24 horas atrás. Os flashes não entram na contagem."));
   $("exploraTags").replaceChildren(...corpo);
 }
 
 // ---------- Hall da fama (10/11/2026, revisto no mesmo dia) ----------
-// Abas: Semana (soma das estrelas nos últimos 7 dias), Hoje (últimas 24 h) e Melhor média (média com pelo menos 5 notas,
-// puxada para 3,5 enquanto há poucas notas: 2 notas 5 não passam na frente de 40 notas 4,8). De cada pessoa contam só as
-// 5 publicações com mais estrelas (publicar sem parar não compra lugar). 1º com coroa, 2º prata, 3º bronze, do 4º ao 10º em
-// lista com a melhor publicação ao lado, e "Você está em Nº · faltam N estrelas para o Nº". Só quem recebeu estrelas.
-const ABAS_HALL = [["semana", "Semana"], ["hoje", "Hoje"], ["media", "Melhor média"]];
+// Abas: Semana (curtidas dos últimos 7 dias) e Hoje (últimas 24 h). De cada pessoa contam só as 5 publicações mais curtidas
+// (publicar sem parar não compra lugar). 1º com coroa, 2º prata, 3º bronze, do 4º ao 10º em lista com a melhor publicação ao
+// lado, e "Você está em Nº · faltam N curtidas para o Nº". Só quem recebeu curtidas.
+const ABAS_HALL = [["semana", "Semana"], ["hoje", "Hoje"]];
 let abaHall = "semana", listaHall = [];
 const perfisHall = new Map();
 const perfilHall = (u) => (perfisHall.has(u) ? perfisHall.get(u) : (perfisHall.set(u, obterPerfil(u).catch(() => ({}))), perfisHall.get(u)));
@@ -490,20 +489,19 @@ function rankingHall(lista, aba) {
     if (ms(p.criadoEm) < desde || escondido(p.autorId)) return;
     const r = resumosPosts.get(p.id);
     const x = por.get(p.autorId) || { uid: p.autorId, nome: p.nome, foto: p.fotoPerfil, itens: [] };
-    x.itens.push({ p, soma: r?.soma || 0, total: r?.total || 0 });
+    x.itens.push({ p, total: r?.total || 0 });
     por.set(p.autorId, x);
   });
   const lst = [...por.values()].map((x) => {
-    const melhores = x.itens.sort((a, b) => b.soma - a.soma).slice(0, 5);
-    const soma = melhores.reduce((s, i) => s + i.soma, 0), total = melhores.reduce((s, i) => s + i.total, 0);
+    const melhores = x.itens.sort((a, b) => b.total - a.total).slice(0, 5);
+    const total = melhores.reduce((s, i) => s + i.total, 0);
     const capa = melhores.find((i) => fotosDoPost(i.p)[0]);
-    return { ...x, soma, total, posts: x.itens.length, media: total ? soma / total : 0, bayes: (soma + 3.5 * 8) / (total + 8), melhor: melhores[0]?.p, capa: capa ? fotosDoPost(capa.p)[0] : "" };
+    return { ...x, total, posts: x.itens.length, melhor: melhores[0]?.p, capa: capa ? fotosDoPost(capa.p)[0] : "" };
   }).filter((x) => x.total > 0);
-  return aba === "media" ? lst.filter((x) => x.total >= 5).sort((a, b) => b.bayes - a.bayes || b.total - a.total)
-    : lst.sort((a, b) => b.soma - a.soma || b.media - a.media || b.posts - a.posts);
+  return lst.sort((a, b) => b.total - a.total || a.posts - b.posts);
 }
 // Visual (10/11/2026, pedido dele "profissional e elegante, como no X"): cartão do líder (coroa discreta, foto, @, números e a
-// melhor publicação), do 2º ao 10º em linhas com barra proporcional ao líder e estrela dourada; filtro Brasil/estado/cidade.
+// melhor publicação), do 2º ao 10º em linhas com barra proporcional ao líder; filtro Brasil/estado/cidade.
 async function pintarHall(lista = listaHall) {
   listaHall = lista;
   const sec = $("secHall"); if (!sec) return;
@@ -518,11 +516,8 @@ async function pintarHall(lista = listaHall) {
   const perfis = new Map(await Promise.all(top.map((x) => perfilHall(x.uid).then((pp) => [x.uid, pp || {}]))));
   const nomeDe = (x) => perfis.get(x.uid)?.nome || x.nome || "Usuário";
   const nickDe = (x) => perfis.get(x.uid)?.nickname || "";
-  const virg = (n) => n.toFixed(1).replace(".", ",");
-  const ehMedia = abaHall === "media";
-  const valor = (x) => (ehMedia ? virg(x.media) : numeroCurto(x.soma));
-  const medida = (x) => (ehMedia ? x.bayes : x.soma);
-  const estrela = (x) => { const e = el("span", "hall-est"); e.append(icone("estrela", "i xs"), document.createTextNode(valor(x))); return e; };
+  const valor = (x) => numeroCurto(x.total);
+  const curtidas = (x) => { const e = el("span", "hall-est"); e.append(icone("curtir-c", "i xs"), document.createTextNode(valor(x))); return e; };
   const COROA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18l1.6-10 4.9 4.2L12 5l2.5 7.2L19.4 8 21 18z" fill="currentColor"/></svg>';
   const tabs = el("div", "alta-abas hall-abas"); tabs.setAttribute("role", "tablist");
   abas.forEach(([k, nome]) => {
@@ -533,38 +528,38 @@ async function pintarHall(lista = listaHall) {
   const filtros = el("div", "alta-filtros hall-filtros"); filtros.append(seletorEscopo(), tabs);
   const corpo = [filtros];
   if (!top.length) {
-    corpo.push(el("p", "alta-vazio", `Ninguém recebeu estrelas ${escopoAlta === "cidade" ? "em " + (r.cidade || "sua cidade") : "em " + r.uf} neste período.`));
+    corpo.push(el("p", "alta-vazio", `Ninguém recebeu curtidas ${escopoAlta === "cidade" ? "em " + (r.cidade || "sua cidade") : "em " + r.uf} neste período.`));
     $("exploraHall").replaceChildren(...corpo); return;
   }
   // Líder
   const l = top[0], ppl = perfis.get(l.uid) || {};
   const lider = el("button", "hall-lider"); lider.type = "button";
-  lider.setAttribute("aria-label", `1º lugar: ${nomeDe(l)}, ${valor(l)} ${ehMedia ? "de média" : "estrelas"}`);
+  lider.setAttribute("aria-label", `1º lugar: ${nomeDe(l)}, ${valor(l)} curtidas`);
   const faixa = el("span", "hl-faixa"); const cr = el("span", "hl-coroa"); cr.innerHTML = COROA;
-  faixa.append(cr, el("span", null, ehMedia ? "Melhor média" : abaHall === "hoje" ? "Destaque de hoje" : "Destaque da semana"), el("span", "hl-pos", "1º"));
+  faixa.append(cr, el("span", null, abaHall === "hoje" ? "Destaque de hoje" : "Destaque da semana"), el("span", "hl-pos", "1º"));
   const av = el("div", "avatar hl-av"); pintarAvatar(av, ppl.fotoPerfil || l.foto, nomeDe(l));
   const quem = el("span", "hl-quem"); quem.append(el("strong", null, nomeDe(l)), el("small", null, nickDe(l) ? "@" + nickDe(l) : plural(l.posts, "publicação", "publicações")));
   const linha = el("span", "hl-topo"); linha.append(av, quem);
   if (l.capa) { const t = el("span", "hl-capa"); t.style.backgroundImage = `url("${l.capa}")`; linha.appendChild(t); }
   const nums = el("span", "hl-nums");
-  const num = (v, n, est) => { const c = el("span", "hl-num"); const b = el("b"); if (est) b.appendChild(icone("estrela", "i xs")); b.appendChild(document.createTextNode(v)); c.append(b, el("small", null, n)); return c; };
-  nums.append(num(numeroCurto(l.soma), "estrelas", true), num(virg(l.media), "média"), num(String(l.total), l.total === 1 ? "nota" : "notas"), num(String(l.posts), l.posts === 1 ? "publicação" : "publicações"));
+  const num = (v, n, est) => { const c = el("span", "hl-num"); const b = el("b"); if (est) b.appendChild(icone("curtir-c", "i xs")); b.appendChild(document.createTextNode(v)); c.append(b, el("small", null, n)); return c; };
+  nums.append(num(numeroCurto(l.total), l.total === 1 ? "curtida" : "curtidas", true), num(String(l.posts), l.posts === 1 ? "publicação" : "publicações"));
   lider.append(faixa, linha, nums);
   lider.addEventListener("click", () => ganchos.abrirPerfil(l.uid));
   corpo.push(lider);
   // 2º ao 10º
   if (top.length > 1) {
     const resto = el("ol", "hall-resto"); resto.start = 2;
-    const maior = medida(l) || 1;
+    const maior = l.total || 1;
     top.slice(1).forEach((x, k) => {
       const pp = perfis.get(x.uid) || {}, pos = k + 2;
       const li = el("li"); const b = el("button", "hall-linha" + (pos <= 3 ? " p" + pos : "") + (x.uid === eu.uid ? " eu" : "")); b.type = "button";
-      b.setAttribute("aria-label", `${pos}º lugar: ${nomeDe(x)}, ${valor(x)} ${ehMedia ? "de média" : "estrelas"}`);
+      b.setAttribute("aria-label", `${pos}º lugar: ${nomeDe(x)}, ${valor(x)} curtidas`);
       const a = el("div", "avatar"); pintarAvatar(a, pp.fotoPerfil || x.foto, nomeDe(x));
       const tx = el("span", "hall-tx");
-      tx.append(el("strong", null, nomeDe(x)), el("small", null, [nickDe(x) ? "@" + nickDe(x) : "", ehMedia ? plural(x.total, "nota", "notas") : `média ${virg(x.media)}`].filter(Boolean).join(" · ")));
-      const barra = el("span", "hall-barra"); const f = el("i"); f.style.width = Math.max(6, Math.round((medida(x) / maior) * 100)) + "%"; barra.appendChild(f); tx.appendChild(barra);
-      b.append(el("span", "hall-n", String(pos)), a, tx, estrela(x));
+      tx.append(el("strong", null, nomeDe(x)), el("small", null, nickDe(x) ? "@" + nickDe(x) : plural(x.posts, "publicação", "publicações")));
+      const barra = el("span", "hall-barra"); const f = el("i"); f.style.width = Math.max(6, Math.round((x.total / maior) * 100)) + "%"; barra.appendChild(f); tx.appendChild(barra);
+      b.append(el("span", "hall-n", String(pos)), a, tx, curtidas(x));
       b.addEventListener("click", () => ganchos.abrirPerfil(x.uid));
       li.appendChild(b); resto.appendChild(li);
     });
@@ -572,12 +567,11 @@ async function pintarHall(lista = listaHall) {
   }
   const minha = ranking.findIndex((x) => x.uid === eu.uid);
   if (minha === 0) corpo.push(el("p", "hall-voce lider", "Você está em 1º lugar."));
-  else if (minha > 0 && !ehMedia) {
-    const falta = ranking[minha - 1].soma - ranking[minha].soma + 1;
-    corpo.push(el("p", "hall-voce", `Você está em ${minha + 1}º · faltam ${plural(falta, "estrela", "estrelas")} para o ${minha}º.`));
-  } else if (minha > 0) corpo.push(el("p", "hall-voce", `Você está em ${minha + 1}º na melhor média.`));
-  corpo.push(el("p", "alta-nota", ehMedia ? "Média das notas com pelo menos 5 notas recebidas nos últimos 7 dias; quem tem poucas notas fica perto de 3,5 até ter mais."
-    : `Pela soma das estrelas recebidas nas publicações ${abaHall === "hoje" ? "das últimas 24 horas" : "dos últimos 7 dias"}. De cada pessoa contam as 5 publicações com mais estrelas.`));
+  else if (minha > 0) {
+    const falta = ranking[minha - 1].total - ranking[minha].total + 1;
+    corpo.push(el("p", "hall-voce", `Você está em ${minha + 1}º · faltam ${plural(falta, "curtida", "curtidas")} para o ${minha}º.`));
+  }
+  corpo.push(el("p", "alta-nota", `Pelas curtidas recebidas nas publicações ${abaHall === "hoje" ? "das últimas 24 horas" : "dos últimos 7 dias"}. De cada pessoa contam as 5 mais curtidas.`));
   $("exploraHall").replaceChildren(...corpo);
 }
 const numeroCurto = (n) => (n >= 1e4 ? (n / 1e3).toFixed(1).replace(".", ",").replace(",0", "") + " mil" : n.toLocaleString("pt-BR"));
@@ -705,7 +699,7 @@ export async function abrirTopico({ tag = "", local = null } = {}, { daUrl = fal
     rel.appendChild(chips);
   }
   const agora = Date.now();
-  const notaP = (p) => { const rr = resumosPosts.get(p.id) || { total: 0, soma: 0 }; return (1 + rr.soma) / Math.pow(1 + Math.max(0, agora - ms(p.criadoEm)) / DIA, 0.6); };
+  const notaP = (p) => { const rr = resumosPosts.get(p.id) || { total: 0 }; return (1 + 5 * rr.total) / Math.pow(1 + Math.max(0, agora - ms(p.criadoEm)) / DIA, 0.6); };
   let aba = "principais", mostrar = 18;
   const pintar = () => {
     abas.replaceChildren(...[["principais", "Principais"], ["recentes", "Recentes"]].map(([kk, nm]) => { const b = el("button", null, nm); b.type = "button"; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(aba === kk)); b.addEventListener("click", () => { aba = kk; mostrar = 18; pintar(); }); return b; }));
@@ -949,9 +943,9 @@ async function pintarPostsPerto(lista) {
 function pintarDestaques() {
   const agora = Date.now();
   const nota = (p) => {
-    const r = resumosPosts.get(p.id) || { total: 0, soma: 0 };
+    const r = resumosPosts.get(p.id) || { total: 0 };
     const horas = Math.max(0, (agora - (ms(p.criadoEm) || agora)) / HORA);
-    return (1 + r.total + Math.max(0, r.soma - 3 * r.total) * 0.4) * (1 + afinidade(p)) * pesoRegiao(p, regiaoEu()) / Math.pow(horas + 6, 0.8);
+    return (1 + 1.8 * r.total) * (1 + afinidade(p)) * pesoRegiao(p, regiaoEu()) / Math.pow(horas + 6, 0.8);
   };
   const base = postsDestaque.filter((p) => p.autorId !== eu.uid && (tipoPost(p) !== "textos" || String(p.texto || p.enquete?.pergunta || "").trim().length >= 8));
   const conta = Object.fromEntries(FILTROS_DEST.map(([id]) => [id, id === "tudo" ? base.length : base.filter((p) => tipoPost(p) === id).length]));
@@ -972,7 +966,7 @@ function tilePost(p, r, grande) {
   a.addEventListener("click", (e) => {
     if (!cartaoPost || e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault();
     // Vídeo abre nos Reels (tela cheia, deslizando para os próximos), como no Instagram.
-    if (tipo === "videos") { import("./reels.js?v=169").then((m) => m.abrirReels({ lista: postsDestaque, oculto: postOculto, comecarEm: p.id })).catch(() => abrirVisor(p)); return; }
+    if (tipo === "videos") { import("./reels.js?v=172").then((m) => m.abrirReels({ lista: postsDestaque, oculto: postOculto, comecarEm: p.id })).catch(() => abrirVisor(p)); return; }
     abrirVisor(p);
   });
   a.setAttribute("aria-label", `Publicação de ${p.nome || "alguém"}`);
@@ -992,7 +986,7 @@ function tilePost(p, r, grande) {
   }
   // Quem protege o conteúdo (protecao.js): marca d'água com o @ de quem vê e fora da impressão.
   if (tipo !== "textos" || a.classList.contains("casada-tile")) protegerSe(p.autorId, a, [a]);
-  if (r?.total) { const nt = el("span", "exp-nota"); nt.append(icone("estrela", "i"), document.createTextNode((r.soma / r.total).toFixed(1).replace(".", ","))); a.appendChild(nt); }
+  if (r?.total) { const nt = el("span", "exp-nota"); nt.append(icone("curtir-c", "i"), document.createTextNode(numeroCurto(r.total))); a.appendChild(nt); }
   if (grande && tipo !== "textos") a.appendChild(el("span", "exp-quem", p.nome || ""));
   return a;
 }
@@ -1037,7 +1031,7 @@ function parecida(origem) {
     if (p.autorId === origem.autorId) s += 1.5;
     s += afinidade(p) * 1.5;
     const r = resumosPosts.get(p.id);
-    if (r?.total) s += Math.log1p(r.total) * 0.8 + Math.max(0, r.soma / r.total - 3) * 0.4;
+    if (r?.total) s += Math.log1p(r.total) * 0.8 + 0.8;
     s += 2 / (1 + Math.max(0, agora - ms(p.criadoEm)) / DIA);
     if (jaVisto(p.id)) s *= 0.5;
     return s * (0.9 + Math.random() * 0.2);

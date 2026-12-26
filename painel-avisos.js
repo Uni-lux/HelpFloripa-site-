@@ -1,7 +1,7 @@
 // =====================================================
 // Painel de notificações (gaveta lateral)
 // O sino do topo abre este painel na própria página, em vez de sair para notificacoes.html.
-// Carrega os avisos (mensagens, seguidores, pedidos do social, estrelas, comentários, respostas,
+// Carrega os avisos (mensagens, seguidores, pedidos do social, curtidas, comentários, respostas,
 // reações, marcações, enquetes, caixa de perguntas, avaliações, reclamações, suporte e o plano) e
 // desenha com a lista comum (avisos-lista.js): filtros, "Não lidas", pedidos no topo, agrupamento,
 // seções por período, botões de ação, menu ⋯ e preferências. Ao abrir, os avisos contam como vistos.
@@ -15,9 +15,9 @@ import { buscarItensEquipe, TEXTO_EQUIPE, linkEquipe } from "./avisos-equipe.js?
 import { enquetesEncerradas, textoEnqueteFim } from "./enquetes.js?v=7";
 import { avisoPlano, textoPlano } from "./planos-base.js?v=17";
 import { docsComValidade, docsPorIds, esquecer } from "./leituras.js?v=9";
-import { lerReacoesFlash, textoFlash } from "./flash-avisos.js?v=3";
+import { lerReacoesFlash, textoFlash } from "./flash-avisos.js?v=4";
 import { fontesDoSino, lerFonte } from "./sino-fontes.js?v=2";
-import { criarLista, svg, toastNt, categoriaLigada, categoriaDe } from "./avisos-lista.js?v=29";
+import { criarLista, svg, toastNt, categoriaLigada, categoriaDe } from "./avisos-lista.js?v=30";
 import { ligarPuxar } from "./puxar-atualizar.js?v=14";
 import { haNovidade } from "./novidades.js?v=1";
 
@@ -34,7 +34,7 @@ function texto(i) {
     case "social":
       if (i.pendente) return `quer adicionar você como ${(VINCULOS[i.tipoParaMim] || "vínculo").toLowerCase()}`;
       return i.aceitoPorMim ? `agora está no seu social: ${VINCULOS[i.tipoParaMim] || "vínculo"}` : `aceitou seu pedido: ${VINCULOS[i.tipoParaMim] || "vínculo"}`;
-    case "curtida": return `deu ${i.nota} ${i.nota === 1 ? "estrela" : "estrelas"} na sua publicação`;
+    case "curtida": return "curtiu a sua publicação";
     case "comentario": return "comentou na sua publicação";
     case "resposta": return "respondeu seu comentário";
     case "reacao": return `reagiu com ${i.reacao || "❤️"} ao seu comentário`;
@@ -209,7 +209,7 @@ function destino(i) {
   if (i.tipo === "flash") return `feed.html?flash=${encodeURIComponent(i.flashId)}`;
   if (i.grupo && i.tipo === "seguidor") return "notificacoes.html";
   if (i.tipo === "seguidor" || i.tipo === "social") return `usuarios.html?perfil=${encodeURIComponent(i.uid)}`;
-  // Estrelas, comentários, respostas e marcações: abre a própria publicação.
+  // Curtidas, comentários, respostas e marcações: abre a própria publicação.
   if (i.postId && ["curtida", "comentario", "resposta", "marcacao", "republicacao"].includes(i.tipo)) return `feed.html?post=${encodeURIComponent(i.postId)}`;
   if (i.tipo === "enquete") return `notificacoes.html?enquete=${encodeURIComponent(i.alvo)}`;
   return "notificacoes.html"; // reações e caixa de perguntas abrem na página de notificações

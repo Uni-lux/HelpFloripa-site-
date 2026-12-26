@@ -1,5 +1,5 @@
-// Diário: várias fotos (publicar e ver), toque duplo = 5 estrelas, quem deu estrelas, salvar e Salvos,
-// editar legenda. Ana publica; Bruno vê, dá estrelas com toque duplo e salva.
+// Diário: várias fotos (publicar e ver), coração (toque duplo e botão), quem curtiu, salvar e Salvos,
+// editar legenda. Ana publica; Bruno vê, curte com toque duplo e salva.
 process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8085";
 import { initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
@@ -42,9 +42,9 @@ if (process.argv[2] === "ar") {
   await A.browser.close(); await B.browser.close(); process.exit(0);
 }
 ok(pub && Array.isArray(pub.midias) && pub.midias.length === 3 && pub.midias[0] === pub.mediaUrl, "publicou com 3 fotos (midias) · tamanho do documento: " + (pub ? Math.round(JSON.stringify(pub).length / 1024) + " KB" : "-"));
-// 2) Bruno vê o carrossel, desliza, dá 5 estrelas com toque duplo e salva
+// 2) Bruno vê o carrossel, desliza, curte com toque duplo e salva
 const pb = await entrar(B.ctx, "bruno", "feed.html");
-await pb.waitForSelector(".filtro-feed", { timeout: 30000 });
+await pb.waitForSelector("#abasDiario button", { timeout: 30000 });
 const card = pb.locator(".post-card", { hasText: "Obra pronta" }).first();
 await card.waitFor({ timeout: 20000 }); await card.scrollIntoViewIfNeeded(); await pb.waitForTimeout(1200);
 ok(await card.locator(".carrossel.varias img").count() === 3 && (await card.locator(".car-cont").textContent()) === "1/3", "feed: carrossel com 3 fotos e \"1/3\"");
@@ -52,30 +52,19 @@ await card.locator(".car-trilho").evaluate((t) => t.scrollTo({ left: t.clientWid
 await pb.waitForTimeout(400);
 ok((await card.locator(".car-cont").textContent()) === "2/3", "feed: deslizar mostra \"2/3\"");
 await pb.screenshot({ path: "saida/diario-carrossel.png" });
-// Toque duplo = 5 estrelas na hora (estrelas surgindo pela foto, sem ficar tocando).
+// Toque duplo = curtir na hora, com um coração grande no meio; de novo não tira. O coração da barra tira e põe.
 const box = await card.locator(".car-trilho").boundingBox();
-const meio = [box.x + box.width / 2, box.y + box.height / 2];
-await pb.touchscreen.tap(...meio); await pb.waitForTimeout(90); await pb.touchscreen.tap(...meio);
-await pb.waitForSelector(".post-card .contagem", { timeout: 3000 });
-await pb.waitForTimeout(500);
-await pb.screenshot({ path: "saida/diario-estrelas-surgindo.png" });
-ok(await card.locator(".contagem .est-voa").count() === 5, "toque duplo: 5 estrelas surgem espalhadas pela foto");
-await pb.waitForTimeout(1800);
-const tDbl = await card.locator(".estrelas-txt").textContent();
-ok(tDbl.includes("5,0") && tDbl.includes("1 nota") && await card.locator(".estrelas-linha .estrela.on.minha").count() === 5 && await card.locator(".estrelas-linha .estrela svg").count() === 5, "toque duplo = 5 estrelas de uma vez (ícones de verdade) → " + tDbl);
-// Arrastar na fileira de estrelas: solta na 3ª = 3 estrelas.
-const linha = card.locator(".estrelas-linha"); const lb = await linha.boundingBox();
-const e3 = await card.locator(".estrelas-linha .estrela").nth(2).boundingBox();
-await pb.mouse.move(lb.x + 4, lb.y + lb.height / 2); await pb.mouse.down();
-await pb.mouse.move(e3.x + e3.width / 2, lb.y + lb.height / 2, { steps: 6 }); await pb.mouse.up();
-await pb.mouse.move(2, 2); await pb.waitForTimeout(1800);
-const tArr = await card.locator(".estrelas-txt").textContent();
-ok(tArr.includes("3,0") && await card.locator(".estrelas-linha .estrela.on.minha").count() === 3, "arrastar pela fileira e soltar na 3ª = 3 estrelas → " + tArr);
-await pb.touchscreen.tap(...meio); await pb.waitForTimeout(90); await pb.touchscreen.tap(...meio);
-await pb.waitForTimeout(2200);
-ok((await card.locator(".estrelas-txt").textContent()).includes("5,0"), "toque duplo de novo volta para 5");
+const meio = [box.x + box.width / 2, box.y + box.height / 2], duplo = async () => { await pb.touchscreen.tap(...meio); await pb.waitForTimeout(90); await pb.touchscreen.tap(...meio); };
+const cur = card.locator(".acao.curtir"), estado = async () => ({ on: await cur.getAttribute("aria-pressed"), n: await cur.locator(".n").textContent().catch(() => "") }), gravada = async () => (await db.doc(`curtidas/${pub.id}_${U.bruno}`).get()).data()?.nota;
+pb.setDefaultTimeout(4000);
+await duplo(); ok(await pb.waitForSelector(".post-card .coracao-pulo", { timeout: 3000 }).then(() => true, () => false), "toque duplo: o coração aparece na foto"); await pb.screenshot({ path: "saida/diario-coracao.png" });
+await pb.waitForTimeout(1800); let e1 = await estado(); ok(e1.on === "true" && e1.n === "1" && await gravada() === 5, "curtiu: coração cheio, 1, e gravou " + JSON.stringify(e1));
+await duplo(); await pb.waitForTimeout(1500); e1 = await estado(); ok(e1.on === "true" && e1.n === "1", "toque duplo de novo não tira");
+await cur.tap(); await pb.waitForTimeout(1500); ok(await cur.getAttribute("aria-pressed") === "false" && await cur.locator(".n").count() === 0 && await gravada() === undefined, "tocar no coração tira a curtida");
+for (let k = 0; k < 5; k++) await cur.tap(); await pb.waitForTimeout(3000); e1 = await estado(); ok(e1.on === "true" && e1.n === "1" && await gravada() === 5, "5 toques seguidos: vale o último " + JSON.stringify(e1));
+pb.setDefaultTimeout(30000);
 // Barra da publicação (estilo Instagram): comentar, enviar, compartilhar e salvar.
-ok(await card.locator(".interacoes .acoes-post .acao").count() === 5 && (await card.locator(".interacoes .acoes-post .rot").allTextContents()).join("|") === "Comentar|Salvar|Republicar|Compartilhar|Enviar", "publicação: Comentar · Salvar · Republicar · Compartilhar · Enviar (ícone com o nome), embaixo da foto");
+ok(await card.locator(".interacoes .acoes-post .acao").count() === 6 && (await card.locator(".interacoes .acoes-post .rot").allTextContents()).join("|") === "Curtir|Comentar|Republicar|Enviar|Compartilhar|Salvar", "publicação: Comentar · Salvar · Republicar · Compartilhar · Enviar (ícone com o nome), embaixo da foto");
 await card.locator(".interacoes .acao.salvar").tap(); await pb.waitForTimeout(800);
 ok(await card.locator(".interacoes .acao.salvar.on[aria-pressed=true]").count() === 1, "salvar: o ícone fica preenchido");
 await card.screenshot({ path: "saida/diario-barra.png" });
@@ -83,28 +72,20 @@ await pb.goto(new URL("usuarios.html", pb.url()).href); await pb.waitForSelector
 await pb.locator("#abaSalvos").tap(); await pb.waitForTimeout(2000);
 ok(await pb.locator("#gradeSalvos .tile").count() === 1, "Perfil → Salvos: mostra a publicação salva");
 ok(await pb.locator("#abasDiario").count() === 0, "(perfil não tem o filtro do Diário)");
-// 3) Ana: quem deu estrelas + editar legenda
-await pa.reload(); await pa.waitForSelector(".filtro-feed", { timeout: 30000 }); await pa.waitForTimeout(1500);
+// 3) Ana: quem curtiu + editar legenda
+await pa.reload(); await pa.waitForSelector("#abasDiario button", { timeout: 30000 }); await pa.waitForTimeout(1500);
 const meu = pa.locator(".post-card", { hasText: "Obra pronta" }).first();
 await meu.scrollIntoViewIfNeeded(); await pa.waitForTimeout(1500);
-await meu.locator(".estrelas-txt").tap();
-await pa.waitForSelector("#folhaEstrelas.aberta", { timeout: 8000 }).catch(() => {});
-await pa.waitForTimeout(1500);
-const quem = await pa.locator("#c_folhaEstrelas").textContent();
-ok(quem.includes("Bruno") && quem.includes("5 estrelas") && await pa.locator(".est-barra").count() === 5 && await pa.locator(".est-chips button").count() === 6, "resumo do dono: barras, filtro por estrela e quem deu → " + quem.replace(/\s+/g, " ").slice(0, 80));
-await pa.locator(".est-barra").nth(1).tap(); await pa.waitForTimeout(1000); // 4 estrelas: ninguém
-ok((await pa.locator(".est-quem").textContent()).includes("Ninguém deu 4 estrelas"), "filtro 4★: ninguém");
-await pa.locator(".est-chips button", { hasText: "Todas" }).tap(); await pa.waitForTimeout(800);
+await meu.locator(".acao.curtir .n").tap();
+await pa.waitForSelector("#folhaCurtidas.aberta .linha", { timeout: 8000 }).catch(() => {}); await pa.waitForTimeout(1200);
+const quem = await pa.locator("#folhaCurtidas").textContent();
+ok(quem.includes("1 curtida") && quem.includes("Bruno") && await pa.locator("#folhaCurtidas .est-quem .linha").count() === 1, "tocar no número da sua publicação: quem curtiu → " + quem.replace(/\s+/g, " ").slice(0, 80));
 await pa.screenshot({ path: "saida/diario-quem.png" });
-await pa.keyboard.press("Escape"); await pa.waitForTimeout(300);
-// "Se curtir": Ana dá 3 estrelas na própria publicação (entra na média; não vira aviso para ela)
-await meu.locator(".estrela").nth(2).tap(); await pa.waitForTimeout(1500);
-const tProprio = await meu.locator(".estrelas-txt").textContent();
-ok(tProprio.includes("4,0") && tProprio.includes("2 notas") && await meu.locator(".estrelas-linha .estrela.on.minha").count() === 3, "se curtir: dá estrelas na própria publicação → " + tProprio);
+await pa.keyboard.press("Escape"); await pa.waitForTimeout(500);
+await meu.locator(".acao.curtir .i").tap(); await pa.waitForTimeout(2000);
+ok(await meu.locator(".acao.curtir.on .n").textContent() === "2", "dá para curtir a própria publicação");
 const rs = (await db.doc(`diario_notas/${pub.id}`).get()).data();
-ok(rs.total === 2 && rs.soma === 8 && rs.n5 === 1 && rs.n3 === 1, "resumo: " + JSON.stringify(rs));
-const mim = await db.doc(`curtidas/${pub.id}_${U.ana}`).get();
-ok(mim.exists && mim.data().nota === 3, "se curtir: nota gravada");
+ok(rs.total === 2 && rs.n5 === 2, "contagem do servidor: " + JSON.stringify(rs));
 await meu.locator(".post-cab .icone-btn").tap();
 await pa.locator("#opcoesCorpo button", { hasText: "Editar publicação" }).tap();
 await pa.locator("#edPostTexto").fill("Obra pronta: antes e depois (Trindade)");
@@ -115,6 +96,6 @@ await pa.goto(new URL("usuarios.html", pa.url()).href); await pa.waitForSelector
 ok(await pa.locator("#gradePosts .tile[data-fotos='3'] .marca-fotos").count() === 1, "perfil: miniatura com a marca de várias fotos");
 await pa.locator("#gradePosts .tile[data-fotos='3']").tap(); await pa.waitForTimeout(1200);
 ok(await pa.locator("#postMidia .carrossel.varias img").count() === 3, "perfil: publicação abre com as 3 fotos");
-ok(await pa.locator("#postSocial .interacoes .acao").count() === 5, "perfil: publicação aberta tem comentar, salvar, republicar, compartilhar e enviar");
+ok(await pa.locator("#postSocial .interacoes .acao").count() === 6, "perfil: publicação aberta tem curtir, comentar, salvar, republicar, compartilhar e enviar");
 await pa.screenshot({ path: "saida/diario-perfil.png" });
 await A.browser.close(); await B.browser.close();

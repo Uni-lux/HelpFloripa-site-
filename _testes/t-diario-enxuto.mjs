@@ -22,12 +22,14 @@ const C = `.post-card[data-id="${id}"]`, card = p.locator(C).first(), F = ".folh
 await card.waitFor({ timeout: 25000 }); await card.scrollIntoViewIfNeeded(); await p.waitForFunction((c) => document.querySelector(c + " .acao.comentar .n")?.textContent === "2", C, { timeout: 15000 }).catch(() => {});
 const vaza = () => p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 const d = await card.evaluate((c) => { const r = c.getBoundingClientRect(), a = [...c.querySelectorAll(".acao")].map((b) => { const x = b.getBoundingClientRect(); return { x: x.left, r: x.right, y: x.top, w: x.width, h: x.height, nome: b.getAttribute("aria-label"), rot: b.querySelector(".rot").getBoundingClientRect().width }; });
-  return { l: r.left, w: r.width, a, barra: c.querySelector(".interacoes").offsetHeight, n: c.querySelector(".acao.comentar .n")?.textContent, qtd: (c.querySelector(".estrelas-txt .qtd")?.offsetWidth ? "visivel" : "none"), est: c.querySelectorAll(".int-topo .estrela").length }; });
+  return { l: r.left, w: r.width, a, barra: c.querySelector(".interacoes").offsetHeight, n: c.querySelector(".acao.comentar .n")?.textContent, est: c.querySelectorAll(".estrela").length, cur: c.querySelector(".acoes-post .acao")?.classList.contains("curtir") }; });
 ok(PC ? d.w > 400 : Math.abs(d.l) < 1.5 && Math.abs(d.w - L) < 3, `publicação ${PC ? "em cartão no computador" : "de ponta a ponta"} (${Math.round(d.w)} px)`);
-ok(d.a.length === 5 && new Set(d.a.map((x) => Math.round(x.y))).size === 1 && d.a.every((x, i) => !i || x.x >= d.a[i - 1].r - 1), "5 ações numa linha, sem encostar");
-ok(d.a.every((x) => x.h >= 44 && x.w >= 44 && x.nome && x.rot <= 1.5), "cada uma com 44 px para o dedo e o nome só para o leitor de tela");
-ok(d.barra <= 92, `barra com ${d.barra} px de altura (antes: 112)`);
-ok(d.n === "2", "número de comentários ao lado do ícone"); ok(d.qtd === "none" && d.est === 5, "sem nota: só as estrelas, sem texto");
+ok(d.a.length === 6 && new Set(d.a.map((x) => Math.round(x.y))).size === 1 && d.a.every((x, i) => !i || x.x >= d.a[i - 1].r - 1), "6 ações numa linha, sem encostar");
+ok(d.a.every((x) => x.h >= 44 && x.w >= 44 && x.nome && x.rot <= 1.5), "cada uma com espaço para o dedo e o nome só para o leitor de tela");
+ok(d.barra <= 60, `barra com ${d.barra} px de altura (antes: 112)`);
+ok(d.a.map((x) => x.nome.split(" ")[0]).join() === "Curtir,Comentários,Republicar,Enviar,Compartilhar,Salvar" || d.a.length === 6 && d.a[4].x - d.a[3].r > 8 && L - d.a[5].r < 24, "4 ações juntas à esquerda, compartilhar e salvar à direita");
+{ const cs = await card.evaluate((c) => { const m = () => [...c.querySelectorAll(".acao")].map((b) => Math.round(b.getBoundingClientRect().left)).join(), a = m(); c.querySelectorAll(".acao .n").forEach((n) => (n.style.display = "none")); const b = m(); c.querySelectorAll(".acao .n").forEach((n) => (n.style.display = "")); return [a, b]; }); ok(cs[0] === cs[1], "os ícones ficam no mesmo lugar com ou sem número: " + cs[0]); }
+ok(d.n === "2", "número de comentários ao lado do ícone"); ok(d.cur && !d.est, "coração primeiro, sem estrelas");
 ok(await vaza() <= 0, "nada passa da largura");
 // menus
 const menu = async (sel) => { await p.evaluate((s) => document.querySelector(s).click(), sel); await p.waitForSelector("#folhaOpcoes.aberta"); await p.waitForTimeout(400); const r = await p.locator("#opcoesCorpo button").evaluateAll((l) => l.map((b) => [b.querySelector("span").firstChild.textContent, b.querySelector("small")?.textContent || ""])); await p.keyboard.press("Escape"); await p.waitForTimeout(500); return r; };

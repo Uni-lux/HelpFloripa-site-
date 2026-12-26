@@ -4,7 +4,7 @@
 // configuracoes.html e negocios.html.
 // - Ícones, tema, utilitários, painéis (folhas), estado da conta.
 // - Seguir, bloquear, restringir, lista de pessoas.
-// - Estrelas (1 a 5) e comentários das publicações.
+// - Curtidas (coração) e comentários das publicações.
 // - Nova publicação (foto ou texto).
 // - Barra inferior, avisos (notificações) e presença online.
 // =====================================================
@@ -17,7 +17,7 @@ import { editarImagem, dataUrlParaBlob } from "./editor-imagem.js?v=7";
 import { conferirEmail, emailPendente, MSG_EMAIL, midiaSegura } from "./seguranca.js?v=8";
 import { ouvirReclamacoes, TEXTO_RECLAMACAO, linkReclamacao } from "./avisos-reclamacoes.js?v=18";
 import { ouvirItensEquipe, TEXTO_EQUIPE, linkEquipe } from "./avisos-equipe.js?v=3";
-import "./painel-avisos.js?v=74";
+import "./painel-avisos.js?v=75";
 import { docComValidade, docsComValidade, docsPorIds, esquecer } from "./leituras.js?v=9";
 import { docRapido } from "./rapido.js?v=1";
 import { resumoPublico, temPublico } from "./publico-alvo.js?v=1";
@@ -26,7 +26,7 @@ import { contarNovas, marcarEntregue } from "./mensagens-novas.js?v=4";
 import { sincronizarMensagens } from "./sincronia-msgs.js?v=6"; // mensagens baixadas em segundo plano (WhatsApp)
 import { escolherPublico } from "./publico-tela.js?v=7";
 import { avisoPlano } from "./planos-base.js?v=17";
-import { lerReacoesFlash } from "./flash-avisos.js?v=3";
+import { lerReacoesFlash } from "./flash-avisos.js?v=4";
 import { fontesDoSino, ouvirFonte } from "./sino-fontes.js?v=2";
 import { casca } from "./quadro-rede.js?v=4";
 import { palavrasBusca } from "./pessoas.js?v=11"; // o sino abre o painel de notificações na própria página
@@ -37,7 +37,7 @@ import { definirLeitor, proteger, ehProtegido } from "./protecao.js?v=5";
 import "./sem-menu-imagem.js?v=10"; // segurar a foto não abre o menu de baixar/compartilhar
 import "./fotos-suaves.js?v=1"; // fotos entram suaves
 import { formatarTexto, organizarHashtags, hashtagsDe, limparTitulo, partesDoTexto, MAX_TITULO, MAX_TAGS, MAX_TAG_LEN } from "./texto-pub.js?v=3";
-import { modelosDe, layoutDe, desenhoModelo, abrirVisorFotos } from "./pub-modelos.js?v=1";
+import { modelosDe, layoutDe, desenhoModelo, abrirVisorFotos } from "./pub-modelos.js?v=2";
 import { criarPlayerAudio } from "./audio-ondas.js?v=8";
 import { ehVideo as ehVideoArq, naMemoria, duracaoVideo, subirVideo, erroVideo, partesDoVideo, MAX_PARTES, PARTE_S, comCapa, quadroDoVideo, capaValida } from "./video-arquivo.js?v=7";
 import { enviarEmSegundoPlano } from "./envio-fundo.js?v=3";
@@ -47,6 +47,8 @@ import { limparTexto, ehTrava, AVISO_TRAVA, arquivoPerigoso, AVISO_ARQUIVO } fro
 // ---------- ícones ----------
 const SIMBOLOS = `<symbol id="i-casa" viewBox="0 0 24 24"><path d="M4 10.5L12 4l8 6.5V19a1.5 1.5 0 01-1.5 1.5H15v-6h-6v6H5.5A1.5 1.5 0 014 19z"/></symbol>
 <symbol id="i-fio" viewBox="0 0 24 24"><path d="M3 15c3-6 6 4 9-2s6 4 9-2"/><circle cx="12" cy="13" r="1.6" fill="currentColor"/></symbol>
+<symbol id="i-curtir" viewBox="0 0 24 24"><path d="M12 20.500S3.500 15.700 3.500 9.500A4.800 4.800 0 0 1 12 6.400a4.800 4.800 0 0 1 8.500 3.100c0 6.200-8.500 11-8.500 11z"/></symbol>
+<symbol id="i-curtir-c" viewBox="0 0 24 24"><path d="M12 20.500S3.500 15.700 3.500 9.500A4.800 4.800 0 0 1 12 6.400a4.800 4.800 0 0 1 8.500 3.100c0 6.200-8.500 11-8.500 11z" fill="currentColor"/></symbol>
 <symbol id="i-coracao" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.4-7.5-10A4.3 4.3 0 0112 7.3 4.3 4.3 0 0119.5 10c0 5.6-7.5 10-7.5 10z"/></symbol>
 <symbol id="i-bloquear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/></symbol>
 <symbol id="i-restringir" viewBox="0 0 24 24"><path d="M12 3.5l7 3v5.2c0 4.2-2.9 7.6-7 8.8-4.1-1.2-7-4.6-7-8.8V6.5z"/><path d="M9 12h6"/></symbol>
@@ -808,7 +810,8 @@ export async function compartilharPerfil(uid, nome) {
 }
 
 // =====================================================
-// Estrelas e comentários das publicações
+// Curtidas e comentários das publicações. Desde 26/12/2026 a rede social usa CORAÇÃO (um toque; estrelas só nos negócios):
+// curtir grava nota 5 e descurtir apaga; as notas de 1 a 5 de antes valem todas como uma curtida (o que conta é o total).
 // curtidas/{postId}_{uid}        { postId, uid, postAutorId, nota (1 a 5), criadoEm, atualizadoEm? }
 // comentarios/{auto}             { postId, postAutorId, autorId, nome, foto, texto, respostaA?, respostaAutorId?, criadoEm, editadoEm?, oculto? }
 // comentarios_ocultos/{id}       { dados (o comentário inteiro), autorId, postAutorId, por, em } — oculto vira esqueleto
@@ -841,7 +844,7 @@ async function precisaEmail() {
   toast(MSG_EMAIL);
   return true;
 }
-// ---------- estrelas das publicações ----------
+// ---------- curtidas das publicações ----------
 // diario_notas/{postId} = { total, soma, n1..n5 }: o resumo muda junto com cada nota (mesma gravação) e as
 // regras conferem a conta. Uma leitura mostra a média e a distribuição, com 10 ou 1 milhão de notas.
 // Publicação sem resumo (de antes): conta no servidor quantas notas de cada (5 contagens, sem ler as notas).
@@ -1026,7 +1029,7 @@ export async function darEstrelas(post, nota) {
   catch (e) { if (e?.code !== "permission-denied" || jaSrv) throw e; await antigo(); }
   // O resumo vem do servidor um instante depois: guarda a conta já com a nota nova para a tela não voltar atrás.
   ajustarResumoLocal(post.id, antes, nota);
-  if (nota > antes) registrarGosto(post, PESO.estrela(nota), eu.uid);
+  if (nota && !antes) registrarGosto(post, PESO.estrela(nota), eu.uid);
   return infoEstrelas(post.id, { recarregar: true });
 }
 export async function contarComentarios(postId, { recarregar = false } = {}) {
@@ -1038,212 +1041,110 @@ export async function contarComentarios(postId, { recarregar = false } = {}) {
   return n;
 }
 
-// Cinco estrelas clicáveis: toque na 3ª = 3 estrelas; toque de novo na mesma = tira.
-export function seletorEstrelas(post, { aoMudar } = {}) {
-  const proprio = post.autorId === eu.uid;
-  const box = el("div", "estrelas-post" + (proprio ? " proprio-post" : ""));
-  // Todo mundo dá estrelas, inclusive na própria publicação ("se curtir"). As estrelas mostram a SUA nota;
-  // ao lado, a média e quantas notas — tocar abre o resumo (quantas de 5 a 1 estrela).
-  const linha = el("div", "estrelas-linha"); linha.setAttribute("role", "group");
-  linha.setAttribute("aria-label", "Dar estrelas");
-  const bots = [1, 2, 3, 4, 5].map((n) => {
-    const b = el("button", "estrela"); b.appendChild(icone("estrela", "i")); b.type = "button";
-    b.setAttribute("aria-label", `${n} ${n === 1 ? "estrela" : "estrelas"}`);
-    linha.appendChild(b);
-    return b;
-  });
-  const txt = el("button", "estrelas-txt", ""); txt.type = "button";
-  box.append(linha, txt);
-  let info = { media: 0, n: 0, dist: [0, 0, 0, 0, 0], minha: 0 };
-  const pintar = (i, previa = 0) => {
-    info = i;
-    const alvo = previa || i.minha;
-    bots.forEach((b, k) => {
-      b.classList.toggle("on", k < alvo);
-      b.classList.toggle("minha", !previa && k < i.minha);
-      b.setAttribute("aria-pressed", i.minha === k + 1 ? "true" : "false");
-    });
-    // A sua nota já entra na conta: nunca "Sem notas" com nota dada.
-    const n = Math.max(i.n, i.minha ? 1 : 0), med = i.n ? i.media : i.minha;
-    txt.replaceChildren();
-    if (n) {
-      txt.append(el("b", "med", med.toFixed(1).replace(".", ",")), (() => { const m = el("span", "est-m"); m.appendChild(icone("estrela", "i")); return m; })(), el("span", "qtd", `${numero(n)} ${n === 1 ? "nota" : "notas"}`), icone("avancar", "i xs"));
-      txt.setAttribute("aria-label", `Média ${med.toFixed(1).replace(".", ",")} de 5, ${n} ${n === 1 ? "nota" : "notas"}${i.minha ? `, a sua: ${i.minha}` : ""}. Ver o resumo das estrelas`);
-    } else {
-      txt.append(el("span", "qtd vazio", "Sem notas ainda"));
-      txt.setAttribute("aria-label", "Sem notas ainda. Ver o resumo das estrelas");
-    }
+// Curtir (coração): um toque curte, outro tira. Muda na tela na hora e grava por trás; tocar várias vezes seguidas grava só o
+// que ficou por último. Na sua publicação, tocar no número abre quem curtiu.
+export const ehCurtida = (i) => (i?.minha || 0) > 0;
+export function botaoCurtir(post, botao) {
+  const meu = post.autorId === eu.uid;
+  const b = botao("curtir", "Curtir", "Curtir", "acao curtir");
+  const usos = b.querySelector("svg use");
+  let on = false, n = 0, salvo = false, gravando = false, lido = false;
+  const pintar = () => {
+    b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on));
+    usos?.setAttribute("href", on ? "#i-curtir-c" : "#i-curtir");
+    // Ajustes → "Ocultar o número de curtidas": só o autor vê quantas.
+    b.contar(post.ocultarNotas && !meu ? 0 : n);
+    b.setAttribute("aria-label", (on ? "Descurtir" : "Curtir") + (n && !(post.ocultarNotas && !meu) ? ` (${n} ${n === 1 ? "curtida" : "curtidas"})` : ""));
   };
-  quandoVisivel(box, () => infoEstrelas(post.id).then((i) => pintar(i)));
-  const erroEstrelas = (e) => (proprio && e?.code === "permission-denied"
-    ? "Dar estrelas na própria publicação começa a funcionar quando as regras novas forem publicadas."
-    : "Não foi possível salvar: " + erroAmigavel(e));
-  const dar = async (nova, avisar = true) => {
-    linha.classList.add("salvando");
+  const receber = (i) => { on = salvo = ehCurtida(i); n = Math.max(i.n || 0, on ? 1 : 0); lido = true; pintar(); };
+  const gravar = async () => {
+    if (gravando) return on;
+    gravando = true;
     try {
-      pintar(await darEstrelas(post, nova));
-      if (avisar) toast(nova ? `Você deu ${nova} ${nova === 1 ? "estrela" : "estrelas"}` : "Nota removida");
-      aoMudar?.(info);
-      return true;
-    } catch (e) { toast(erroEstrelas(e)); pintar(info); return false; }
-    finally { linha.classList.remove("salvando"); }
+      while (on !== salvo) { const quer = on; const i = await darEstrelas(post, quer ? 5 : 0); salvo = ehCurtida(i); if (quer && !salvo) { on = false; n = Math.max(0, n - 1); pintar(); break; } if (on === salvo) { n = Math.max(i.n || 0, on ? 1 : 0); pintar(); } }
+      return on;
+    } catch (e) { on = salvo; n = Math.max(0, n + (salvo ? 1 : -1)); pintar(); toast("Não foi possível curtir: " + erroAmigavel(e)); return false; }
+    finally { gravando = false; }
   };
-  bots.forEach((b, k) => {
-    // Prévia só com mouse: no toque o "hover" fica preso e confundiria a nota.
-    b.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") pintar(info, k + 1); });
-    b.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") pintar(info); });
-    b.addEventListener("click", (e) => { if (linha._ignorarClique && e.detail) return; dar(info.minha === k + 1 ? 0 : k + 1); });
+  const mudar = async (quer) => {
+    if (!lido) { try { receber(await infoEstrelas(post.id)); } catch {} }
+    if (quer === on) return on;
+    on = quer; n = Math.max(0, n + (quer ? 1 : -1)); pintar();
+    return gravar();
+  };
+  pintar();
+  // Na sua publicação o número vem sempre do servidor (nos outros vale a cópia de até 5 min): é você que quer ver chegar.
+  quandoVisivel(b, () => infoEstrelas(post.id, { recarregar: meu && !post._previa }).then((i) => { if (!gravando && on === salvo) receber(i); }).catch(() => {}));
+  b.addEventListener("click", (e) => {
+    if (meu && e.target.closest?.(".n")) { abrirQuemCurtiu(post); return; }
+    const quer = !on; if (quer) b.pular(); mudar(quer);
   });
-  // Arrastar o dedo pelas estrelas: a nota acompanha o dedo e vale onde soltar (um gesto só para dar 5).
-  const estrelaEm = (x) => { let k = 1; bots.forEach((b, i) => { if (x >= b.getBoundingClientRect().left) k = i + 1; }); return k; };
-  let arrasto = null;
-  linha.addEventListener("pointerdown", (e) => {
-    if (e.button || linha.classList.contains("salvando")) return;
-    arrasto = { x0: e.clientX, k: estrelaEm(e.clientX), moveu: false };
-    try { linha.setPointerCapture(e.pointerId); } catch {}
-    pintar(info, arrasto.k);
-  });
-  linha.addEventListener("pointermove", (e) => {
-    if (!arrasto) return;
-    if (Math.abs(e.clientX - arrasto.x0) > 6) arrasto.moveu = true;
-    const k = estrelaEm(e.clientX);
-    if (k !== arrasto.k) { arrasto.k = k; navigator.vibrate?.(4); }
-    pintar(info, k);
-  });
-  linha.addEventListener("pointerup", () => {
-    if (!arrasto) return;
-    const { k, moveu } = arrasto; arrasto = null;
-    linha._ignorarClique = true; setTimeout(() => { linha._ignorarClique = false; }, 60);
-    dar(!moveu && info.minha === k ? 0 : k);
-  });
-  linha.addEventListener("pointercancel", () => { arrasto = null; pintar(info); });
-  txt.addEventListener("click", () => abrirResumoEstrelas(post, { info, aoDar: (nova) => dar(nova) }));
-  box.recarregar = () => infoEstrelas(post.id, { recarregar: true }).then((i) => pintar(i));
-  // Toque duplo na foto: 5 estrelas de uma vez (nunca tira a nota, como o coração do Instagram).
-  box.darRapido = async () => (info.minha === 5 ? true : (await dar(5, false)) && info.minha === 5);
-  box.darNota = async (n) => (info.minha === n ? true : (await dar(n, false)) && info.minha === n);
-  // Texto e enquete: sem estrelas voando por cima; só as estrelas da barra acendem uma a uma.
-  box.pular = () => { linha.classList.remove("pulo"); void linha.offsetWidth; linha.classList.add("pulo"); navigator.vibrate?.([8, 30, 14]); setTimeout(() => linha.classList.remove("pulo"), 1100); };
-  return box;
+  b.pular = () => { b.classList.remove("pulo"); void b.offsetWidth; b.classList.add("pulo"); navigator.vibrate?.(10); setTimeout(() => b.classList.remove("pulo"), 450); };
+  b.curtir = () => mudar(true); // toque duplo: nunca tira
+  b.recarregar = () => infoEstrelas(post.id, { recarregar: true }).then(receber);
+  return b;
 }
 
-// Resumo das estrelas: média grande, quantas pessoas deram 5, 4, 3, 2 e 1 estrela (barras com %),
-// a sua nota e, na sua publicação, quem deu cada nota (filtro por estrela, 30 por vez).
-export async function abrirResumoEstrelas(post, { info = null, aoDar = null } = {}) {
-  const f = criarFolha("folhaEstrelas", { titulo: "Estrelas da publicação", corpoClasse: "folha-corpo pad" });
-  const corpo = $("c_folhaEstrelas");
-  corpo.replaceChildren(el("div", "lista-vazia", "Carregando..."));
-  abrirFolha("folhaEstrelas");
-  const proprio = post.autorId === eu.uid;
-  let r;
-  try { r = await infoEstrelas(post.id, { recarregar: true }); }
-  catch (e) { corpo.replaceChildren(el("div", "lista-vazia", "Não foi possível carregar: " + erroAmigavel(e))); return; }
-  const total = r.n, minha = r.minha || info?.minha || 0;
-  corpo.replaceChildren();
-  // topo: média e total
-  const topo = el("div", "est-topo");
-  const grande = el("div", "est-grande");
-  grande.append(el("strong", null, total ? r.media.toFixed(1).replace(".", ",") : "–"));
-  const cinco = el("div", "est-cinco"); cinco.setAttribute("aria-hidden", "true");
-  const cheio = el("div", "est-cheio"); cheio.style.width = `${(total ? r.media / 5 : 0) * 100}%`;
-  cinco.append(estrelasEmLinha(0, "fila"), cheio); cheio.appendChild(estrelasEmLinha(5, "fila"));
-  grande.append(cinco, el("small", null, total ? `${total.toLocaleString("pt-BR")} ${total === 1 ? "nota" : "notas"}` : "Ninguém deu estrelas ainda"));
-  // barras 5 → 1
-  const barras = el("div", "est-barras"); barras.setAttribute("role", "list");
-  for (let k = 5; k >= 1; k--) {
-    const q = r.dist[k - 1] || 0, pct = total ? Math.round((q / total) * 100) : 0;
-    const l = el("button", "est-barra" + (proprio ? " clicavel" : "")); l.type = "button"; l.setAttribute("role", "listitem");
-    l.setAttribute("aria-label", `${k} ${k === 1 ? "estrela" : "estrelas"}: ${q.toLocaleString("pt-BR")} (${pct}%)`);
-    if (!proprio) l.disabled = true;
-    const trilho = el("span", "trilho"); const enchido = el("i"); enchido.style.width = `${total ? (q / total) * 100 : 0}%`; trilho.appendChild(enchido);
-    const rk = el("span", "rot", String(k)); rk.appendChild(icone("estrela", "i"));
-    l.append(rk, trilho, el("span", "qt", numero(q)), el("span", "pc", `${pct}%`));
-    if (proprio) l.addEventListener("click", () => listarQuem(k));
-    barras.appendChild(l);
-  }
-  topo.append(grande, barras);
-  corpo.appendChild(topo);
-  // a sua nota (dá para dar ou trocar daqui)
-  const sua = el("div", "est-sua");
-  sua.appendChild(el("span", null, minha ? `Sua nota: ${minha} ${minha === 1 ? "estrela" : "estrelas"}` : "Você ainda não deu estrelas"));
-  if (aoDar) {
-    const mini = el("div", "est-sua-btns");
-    [1, 2, 3, 4, 5].forEach((k) => { const b = el("button", "estrela" + (k <= minha ? " on minha" : "")); b.appendChild(icone("estrela", "i")); b.type = "button"; b.setAttribute("aria-label", `Dar ${k} ${k === 1 ? "estrela" : "estrelas"}`); b.addEventListener("click", async () => { if (await aoDar(minha === k ? 0 : k)) abrirResumoEstrelas(post, { aoDar }); }); mini.appendChild(b); });
-    sua.appendChild(mini);
-  }
-  corpo.appendChild(sua);
-  if (!proprio) return;
-  // Quem deu (só na sua publicação): primeiro quem você segue, depois quem é da sua rede (seguido por quem
-  // você segue ou por seus seguidores), depois os demais. Vai carregando sozinho ao rolar.
-  const titulo = el("h3", "est-quem-tit", "Quem deu estrelas");
-  const chips = el("div", "est-chips"); chips.setAttribute("role", "group"); chips.setAttribute("aria-label", "Filtrar por estrelas");
-  const lista = el("div", "est-quem");
-  const fimLista = el("div", "est-fim"); fimLista.setAttribute("aria-hidden", "true");
-  corpo.append(titulo, chips, lista, fimLista);
-  const opcoes = [[0, "Todas"], [5, "5"], [4, "4"], [3, "3"], [2, "2"], [1, "1"]];
-  const bChips = opcoes.map(([k, rot]) => { const b = el("button", null, rot); if (k) b.appendChild(icone("estrela", "i")); b.type = "button"; b.addEventListener("click", () => listarQuem(k)); chips.appendChild(b); return [k, b]; });
+// Quem curtiu a sua publicação (só o autor abre): primeiro quem você segue, depois quem é da sua rede (seguido por quem
+// você segue ou por seus seguidores), depois os demais. Vai carregando sozinho ao rolar.
+export async function abrirQuemCurtiu(post) {
+  const f = criarFolha("folhaCurtidas", { titulo: "Curtidas", corpoClasse: "folha-corpo pad" });
+  const corpo = $("c_folhaCurtidas");
+  const lista = el("div", "est-quem"), fimLista = el("div", "est-fim", "Carregando..."); fimLista.setAttribute("aria-hidden", "true");
+  corpo.replaceChildren(lista, fimLista);
+  $("t_folhaCurtidas").textContent = "Curtidas";
+  abrirFolha("folhaCurtidas");
+  const titulo = $("t_folhaCurtidas");
+  infoEstrelas(post.id, { recarregar: true }).then((r) => { if (r.n && titulo) titulo.textContent = `${r.n.toLocaleString("pt-BR")} ${r.n === 1 ? "curtida" : "curtidas"}`; }).catch(() => {});
   const rede = await minhaRede();
-  let filtro = 0, fase = 0, mostrados = new Set(), ultimo = null, acabou = false, carregando = false, geracao = 0;
-  const col = fb.collection(fb.db, "curtidas");
-  const base = () => [fb.where("postId", "==", post.id), ...(filtro ? [fb.where("nota", "==", filtro)] : [])];
+  let fase = 0, ultimo = null, acabou = false, carregando = false;
+  const mostrados = new Set();
+  const col = fb.collection(fb.db, "curtidas"), base = [fb.where("postId", "==", post.id)];
   async function porGrupo(uids) {
     const out = [];
     for (let i = 0; i < uids.length && i < 300; i += 30) {
-      const s = await fb.getDocs(fb.query(col, ...base(), fb.where("uid", "in", uids.slice(i, i + 30)))).catch(() => ({ docs: [] }));
+      const s = await fb.getDocs(fb.query(col, ...base, fb.where("uid", "in", uids.slice(i, i + 30)))).catch(() => ({ docs: [] }));
       out.push(...s.docs.map((d) => d.data()));
     }
     return out;
   }
-  async function linhas(notas, por) {
-    const novas = notas.filter((d) => d.uid && !mostrados.has(d.uid) && !escondido(d.uid));
+  async function linhas(curtidas, daRede) {
+    const novas = curtidas.filter((d) => d.uid && Number(d.nota) > 0 && !mostrados.has(d.uid) && !escondido(d.uid));
     novas.forEach((d) => mostrados.add(d.uid));
     const perfis = await Promise.all(novas.map((d) => (d.uid === eu.uid ? Promise.resolve({ nome: "Você", fotoPerfil: dados.fotoPerfil }) : obterPerfil(d.uid).catch(() => ({})))));
     const pontes = await Promise.all(novas.map((d) => (rede.has(d.uid) && !meusSeguindo.has(d.uid) ? obterPerfil(rede.get(d.uid)).then((p) => String(p.nome || "alguém").split(" ")[0]).catch(() => "alguém") : "")));
     novas.forEach((d, i) => {
-      const n = Math.max(0, Math.min(5, Number(d.nota) || 0));
       const quem = d.uid === eu.uid ? "" : meusSeguindo.has(d.uid) ? "Você segue" : pontes[i] ? `Seguido por ${pontes[i]}` : "";
-      const l = linhaPessoa({ uid: d.uid, nome: perfis[i].nome || "Usuário", foto: perfis[i].fotoPerfil, sub: `${n} ${n === 1 ? "estrela" : "estrelas"}${quem ? " · " + quem : ""}`, semSeguir: d.uid === eu.uid });
-      l.querySelector(".txt small")?.prepend(estrelasEmLinha(n));
-      if (por) l.classList.add("da-rede");
+      const nick = perfis[i].nickname ? "@" + perfis[i].nickname : "";
+      const l = linhaPessoa({ uid: d.uid, nome: perfis[i].nome || "Usuário", foto: perfis[i].fotoPerfil, sub: [nick, quem].filter(Boolean).join(" · "), semSeguir: d.uid === eu.uid });
+      if (daRede) l.classList.add("da-rede");
       lista.appendChild(l);
     });
     return novas.length;
   }
   async function carregarMais() {
     if (carregando || acabou) return;
-    carregando = true; const g = geracao;
+    carregando = true;
     try {
       let n = 0;
-      if (fase === 0) { const r = await porGrupo([...meusSeguindo]); if (g !== geracao) return; n += await linhas(r, true); fase = 1; }
-      if (fase === 1 && n < 15) { const r = await porGrupo([...rede.keys()].filter((u) => !meusSeguindo.has(u))); if (g !== geracao) return; n += await linhas(r, true); fase = 2; }
-      if (fase === 2) {
-        while (n < 15 && !acabou) {
-          const s = await fb.getDocs(fb.query(col, ...base(), ...(ultimo ? [fb.startAfter(ultimo)] : []), fb.limit(30)));
-          if (g !== geracao) return;
-          ultimo = s.docs.at(-1) || ultimo;
-          n += await linhas(s.docs.map((d) => d.data()), false);
-          if (s.size < 30) acabou = true;
-        }
+      if (fase === 0) { n += await linhas(await porGrupo([...meusSeguindo]), true); fase = 1; }
+      if (fase === 1 && n < 15) { n += await linhas(await porGrupo([...rede.keys()].filter((u) => !meusSeguindo.has(u))), true); fase = 2; }
+      while (fase === 2 && n < 15 && !acabou) {
+        const s = await fb.getDocs(fb.query(col, ...base, ...(ultimo ? [fb.startAfter(ultimo)] : []), fb.limit(30)));
+        ultimo = s.docs.at(-1) || ultimo;
+        n += await linhas(s.docs.map((d) => d.data()), false);
+        if (s.size < 30) acabou = true;
       }
-      if (!lista.children.length) lista.appendChild(el("div", "lista-vazia", filtro ? `Ninguém deu ${filtro} ${filtro === 1 ? "estrela" : "estrelas"}.` : "Ninguém deu estrelas ainda."));
-      fimLista.textContent = acabou ? "" : "Carregando...";
-    } catch (e) { if (g === geracao) { lista.appendChild(el("div", "lista-vazia", "Não foi possível carregar: " + erroAmigavel(e))); acabou = true; } }
-    finally { if (g === geracao) carregando = false; }
+      if (acabou && !lista.children.length) lista.appendChild(el("div", "lista-vazia", "Ninguém curtiu ainda."));
+    } catch (e) { lista.appendChild(el("div", "lista-vazia", "Não foi possível carregar: " + erroAmigavel(e))); acabou = true; }
+    finally { carregando = false; }
+    fimLista.textContent = acabou ? "" : "Carregando...";
     // Ainda cabe na tela: carrega mais sem esperar rolar.
     if (!acabou && fimLista.getBoundingClientRect().top < innerHeight + 200) carregarMais();
-  }
-  function listarQuem(k) {
-    filtro = k; fase = 0; mostrados = new Set(); ultimo = null; acabou = false; carregando = false; geracao++;
-    bChips.forEach(([v, b]) => b.setAttribute("aria-pressed", String(v === k)));
-    lista.replaceChildren();
-    fimLista.textContent = "Carregando...";
-    carregarMais();
-    if (k) titulo.scrollIntoView({ behavior: "smooth", block: "start" });
   }
   const vigia = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) carregarMais(); }, { rootMargin: "300px" });
   vigia.observe(fimLista);
   f.addEventListener("fechada", () => vigia.disconnect(), { once: true });
-  listarQuem(0);
 }
 // Sua rede (2º grau): quem é seguido por quem você segue ou por seus seguidores → uid de quem liga vocês.
 // Custa caro (até 2 consultas de 150 relações): guardada no aparelho por 6 h (hf-rede-<uid>, só os uids).
@@ -1276,43 +1177,14 @@ export async function minhaRede() {
   return r;
 }
 
-// Toque duplo (foto ou texto): 5 estrelas de uma vez, como o coração do Instagram. As estrelas SURGEM
-// espalhadas e crescem, rapidinho, e a nota vai na hora. Para dar menos, toque ou arraste nas estrelas da barra.
-const LUGARES_ESTRELAS = [
-  { x: 23, y: 21, t: 27, r: -14 },
-  { x: 74, y: 19, t: 18, r: 12 },
-  { x: 55, y: 50, t: 11, r: -6 },
-  { x: 22, y: 63, t: 22, r: 10 },
-  { x: 73, y: 79, t: 12, r: -12 }
-];
-export function contadorEstrelas(alvo, darNota) {
-  if (alvo.querySelector(".contagem")) return Promise.resolve(0);
-  const box = el("div", "contagem rapida"); box.setAttribute("aria-hidden", "true");
-  const ceu = el("div", "cont-ceu");
-  box.appendChild(ceu);
-  alvo.appendChild(box);
-  const jit = () => (Math.random() - 0.5) * 6;
-  LUGARES_ESTRELAS.forEach((L, k) => {
-    const s = el("span", "est-voa acesa");
-    s.style.cssText = `left:${L.x + jit()}%;top:${L.y + jit()}%;--t:${L.t}%;--r:${L.r + jit() * 2}deg;animation-delay:${k * 70}ms`;
-    ceu.appendChild(s);
-  });
-  navigator.vibrate?.([8, 30, 14]);
-  setTimeout(() => { box.classList.add("saindo"); setTimeout(() => box.remove(), 520); }, 1000);
-  return darNota(5).then((ok) => (ok ? 5 : 0)).catch(() => 0);
-}
-// Estrelas pequenas em linha (ícones de verdade), para listas e resumos: ★★★★☆
-export function estrelasEmLinha(n, classe = "est-linha-mini") {
-  const box = el("span", classe); box.setAttribute("aria-label", `${n} de 5 estrelas`);
-  for (let k = 1; k <= 5; k++) box.appendChild(icone("estrela", "i" + (k <= n ? " on" : "")));
-  return box;
-}
-
-// Estrela grande que aparece no meio da foto (toque duplo).
-export function estrelaNaFoto(alvo) {
-  const s = el("span", "estrela-pulo", "★"); s.setAttribute("aria-hidden", "true");
-  alvo.appendChild(s);
-  setTimeout(() => s.remove(), 900);
+// Toque duplo na foto ou no vídeo: um coração grande no meio e a curtida vai na hora (nunca tira).
+export function coracaoNaFoto(alvo, curtir) {
+  if (alvo && !alvo.querySelector(":scope > .coracao-pulo")) {
+    const c = el("span", "coracao-pulo"); c.setAttribute("aria-hidden", "true"); c.appendChild(icone("curtir-c", "i"));
+    alvo.appendChild(c); setTimeout(() => c.remove(), 950);
+  }
+  navigator.vibrate?.(12);
+  return Promise.resolve(curtir()).catch(() => false);
 }
 
 // ---------- várias fotos numa publicação ----------
@@ -1727,7 +1599,7 @@ export async function verRespostasCaixa(item, alvo, aoMudar) {
       acao("chat", "Responder", () => responderNoChat(r.uid, cartaoRespostaCaixa(item.caixa, r, alvo)));
     }
     // Pôr a resposta no seu flash (como no Instagram): pergunta + resposta, sem o nome de quem respondeu.
-    acao("raio", "No flash", () => import("./stories.js?v=222").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
+    acao("raio", "No flash", () => import("./stories.js?v=225").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
     acao("lixo", "Apagar", async () => {
       if (!(await confirmarHF({ titulo: "Apagar esta resposta?", texto: "Ela some da sua caixa de perguntas.", ok: "Apagar", icone: "lixo" }))) return;
       try { await fb.deleteDoc(fb.doc(fb.db, "caixa_respostas", r.id)); todas = todas.filter((x) => x.id !== r.id); pintarNums(); pintarLista(); aoMudar?.(); } catch (e) { toast("Não foi possível apagar: " + erroAmigavel(e)); }
@@ -1837,9 +1709,7 @@ async function verVotosEnquete(item, alvo, contas) {
   } catch (err) { corpo.replaceChildren(el("div", "lista-vazia", "Não foi possível carregar os votos: " + erroAmigavel(err))); }
 }
 
-// Barra da publicação, logo abaixo da foto (organizada em duas faixas):
-//   1) ★★★★★ (a sua nota) à esquerda · média e quantas notas à direita (abre o resumo)
-//   2) quatro ações do mesmo tamanho, ícone com o nome embaixo: Comentar · Enviar · Compartilhar · Salvar
+// Barra da publicação, logo abaixo da foto: ações numa linha só, a curtida (coração) primeiro.
 // ---------- republicar (como o repost do Instagram) ----------
 // republicacoes/{postId}_{uid}: a publicação aparece para quem segue quem republicou, com "Fulano republicou".
 let meusRepublicados = null, lendoRepub = null;
@@ -1898,8 +1768,6 @@ export async function verQuemRepublicou(post) {
 
 export function barraInteracao(post, { aoComentar } = {}) {
   const barra = el("div", "interacoes");
-  const est = seletorEstrelas(post);
-  const resumo = est.querySelector(".estrelas-txt");
   const botao = (nome, rotulo, texto, classe = "acao") => {
     const b = el("button", classe); b.type = "button"; b.setAttribute("aria-label", rotulo);
     const ic = el("span", "ic"); ic.appendChild(icone(nome, "i s"));
@@ -1908,6 +1776,7 @@ export function barraInteracao(post, { aoComentar } = {}) {
     b.contar = (n) => { let c = ic.querySelector(".n"); if (!n) { c?.remove(); return; } if (!c) { c = el("b", "n"); ic.appendChild(c); } c.textContent = numero(n); };
     return b;
   };
+  const bC = botaoCurtir(post, botao);
   const bM = botao("chat", "Comentar", "Comentar", "acao comentar");
   const bE = botao("enviar", "Enviar para alguém", "Enviar", "acao enviar");
   const bS = botao("compartilhar", "Compartilhar", "Compartilhar", "acao compartilhar");
@@ -1931,14 +1800,9 @@ export function barraInteracao(post, { aoComentar } = {}) {
     bG.lastChild.textContent = sv ? "Salvo" : "Salvar";
   };
   pintarSalvo();
-  const topo = el("div", "int-topo");
-  topo.append(est);
-  if (resumo) topo.appendChild(resumo);
-  // Ajustes → "Ocultar o número de estrelas": quem vê só dá a sua nota; o autor continua vendo tudo.
-  if (post.ocultarNotas && !meu) topo.classList.add("sem-notas");
-  // Ordem: comentar, salvar, republicar no meio, compartilhar e enviar por último.
-  const acoes = el("div", "acoes-post"); acoes.append(bM, bG, bR, bS, bE);
-  barra.append(topo, acoes);
+  // Conversar com a publicação à esquerda (curtir, comentar, republicar, enviar); guardar e levar para fora à direita (compartilhar, salvar).
+  const acoes = el("div", "acoes-post"); acoes.append(bC, bM, bR, bE, bS, bG);
+  barra.append(acoes);
   const pintarN = (n) => {
     bM.lastChild.textContent = "Comentar"; bM.contar(n);
     bM.setAttribute("aria-label", n ? `Comentários (${n})` : "Comentar");
@@ -1960,7 +1824,7 @@ export function barraInteracao(post, { aoComentar } = {}) {
     await alternarSalvo(post); pintarSalvo();
   });
   barra.atualizarComentarios = pintarN;
-  barra.estrelas = est;
+  barra.curtir = bC;
   return barra;
 }
 
@@ -2566,7 +2430,7 @@ export const linkPublicacao = (post) => `${location.origin}${location.pathname.r
 // Compartilhar: no seu flash (como no Instagram), pelo Mensagens ou o link (outros apps).
 export async function compartilharPublicacao(post) {
   abrirOpcoes("Compartilhar", [
-    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=222").then((m) => m.compartilharNoFlash(post)); } },
+    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=225").then((m) => m.compartilharNoFlash(post)); } },
     { rotulo: "Enviar pelo Mensagens", icone: "enviar", fn: () => enviarParaAmigos(post) },
     { rotulo: "Compartilhar link", icone: "compartilhar", fn: () => compartilharLink(post) }
   ]);
@@ -2928,7 +2792,7 @@ let pubMarcados = [], pubAgenda = null, pubRascunhoId = null, pubEnquete = null,
 //   texto: texto obrigatório (até 1.000); UMA imagem opcional, "casada" com o texto (estilo 'casada', até 500 letras)
 //   foto: de 1 a 4 fotos, legenda opcional · video: um vídeo de até 5 min (precisa do Storage), também nos Reels
 //   enquete / caixa: a enquete ou a caixa de perguntas, com uma imagem opcional
-// Ajustes de todos: quem pode comentar e ocultar o número de estrelas; enquete: prazo e votação anônima;
+// Ajustes de todos: quem pode comentar e ocultar o número de curtidas; enquete: prazo e votação anônima;
 // caixa: respostas anônimas. diario.tipo não muda depois de publicar.
 export const TIPOS_PUB = {
   texto: { nome: "Texto", fotos: 1, ph: "Escreva o seu texto. Use #hashtags e @nome...", dica: "Até 1.000 letras. Pode ter uma imagem, que fica casada com o texto (aí até 500 letras)." },
@@ -2988,7 +2852,7 @@ function verPrevia() {
   const corpo = abrirLista("Como vai ficar");
   const w = el("div", "pub-previa-post");
   const card = ganchos.cartaoPrevia ? ganchos.cartaoPrevia(p) : null;
-  if (card) { w.appendChild(card); w.appendChild(el("p", "pub-previa-nota", "Prévia: estrelas, comentários e votos funcionam depois de publicar.")); }
+  if (card) { w.appendChild(card); w.appendChild(el("p", "pub-previa-nota", "Prévia: curtidas, comentários e votos funcionam depois de publicar.")); }
   else w.appendChild(el("div", "lista-vazia", "A prévia aparece no Diário."));
   corpo.appendChild(w);
 }
@@ -3153,7 +3017,7 @@ function abrirAjustesPub() {
   });
   qc.appendChild(chips);
   const ve = sec("");
-  ve.appendChild(linhaChave(pubAjustes, "ocultarNotas", { titulo: "Ocultar o número de estrelas", sub: "Quem vê só dá a própria nota. Você continua vendo a média e quem deu." }));
+  ve.appendChild(linhaChave(pubAjustes, "ocultarNotas", { titulo: "Ocultar o número de curtidas", sub: "Só você vê quantas e quem curtiu." }));
   ve.addEventListener("change", () => pintarTipo());
   if (pubTipo === "enquete" && pubEnquete) {
     const se = sec("");
@@ -4003,7 +3867,7 @@ function ligarAvisos({ notificarNovos = true } = {}) {
   ouvir("curtidas", async (snap, novos) => {
     const l = await Promise.all(snap.docs.filter((d) => Number(d.data().nota) > 0).map(async (d) => ({ id: d.id, uid: d.data().uid, postId: d.data().postId, nota: Number(d.data().nota), quando: Math.max(ms(d.data().criadoEm), ms(d.data().atualizadoEm)), ...(await perfilDe(d.data().uid)) })));
     avisos.curtidas = l.filter((x) => ok(x.uid));
-    if (novos && notificarNovos) avisos.curtidas.filter((x) => novos.has(x.id)).forEach((x) => notificar("Novas estrelas", `${x.nome} deu ${x.nota} ${x.nota === 1 ? "estrela" : "estrelas"} na sua publicação`, () => { location.href = "notificacoes.html"; }));
+    if (novos && notificarNovos) avisos.curtidas.filter((x) => novos.has(x.id)).forEach((x) => notificar("Nova curtida", `${x.nome} curtiu a sua publicação`, () => { location.href = "notificacoes.html"; }));
   });
   // Comentários nas minhas publicações
   ouvir("comentarios", async (snap, novos) => {
