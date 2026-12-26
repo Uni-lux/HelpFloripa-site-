@@ -95,13 +95,13 @@ Para cada área: você manda os prints do que incomoda **de uma vez**, eu corrij
 Ordem sugerida (do que o público vê primeiro para o interno):
 1. [ ] Páginas de acesso e institucionais — revisadas pelo Claude em 25/12/2026 (`t-area1.mjs`); falta você olhar
 2. [x] (25/12/2026) Início e as 6 vitrines (Freelances, Delivery, Shopping, Imóveis, Saúde, Automotivo)
-3. [ ] **(PRÓXIMA)** Meus negócios e planos
+3. [ ] Meus negócios e planos (depois da rede social, pedido dele em 26/12/2026)
 4. [ ] Mensagens (conversas, chamadas, notas, figurinhas)
 5. [ ] Perfil e Meu diário (Social)
 6. [ ] Notificações e sino
 7. [ ] Corridas/entregas, presentes, Help e pets
 8. [ ] Comunidade (Mural)
-9. [ ] Diário e Flash
+9. [ ] **(PRÓXIMA: rede social primeiro)** Diário (compacto em 26/12/2026, falta você olhar) e Flash
 10. [ ] Explorar
 11. [ ] Painel da equipe
 

@@ -35,8 +35,8 @@ const acoes = await card.locator(".acoes-post .acao").evaluateAll((bs) => bs.map
 ok(acoes.join(",") === "comentar,salvar,republicar,compartilhar,enviar", "ações: " + acoes.join(" · ") + " (Republicar no meio, Enviar por último)");
 for (const w of [360, 390]) {
   await p.setViewportSize({ width: w, height: 800 }); await p.waitForTimeout(300);
-  const cortes = await card.locator(".acoes-post .rot").evaluateAll((rs) => rs.filter((x) => x.scrollWidth > x.clientWidth + 1).map((x) => x.textContent));
-  ok(!cortes.length, `${w} px: os 5 nomes cabem inteiros ${cortes.join(", ")}`);
+  const ruins = await card.locator(".acoes-post .acao").evaluateAll((bs) => bs.filter((b) => { const r = b.getBoundingClientRect(); return r.width < 44 || r.height < 44 || r.left < 0 || r.right > innerWidth || !b.getAttribute("aria-label"); }).map((b) => b.className));
+  ok(!ruins.length, `${w} px: os 5 ícones cabem, com 44 px e nome para o leitor de tela ${ruins.join(", ")}`);
 }
 await card.locator(".acao.republicar").click(); await p.waitForTimeout(1500);
 const doc = await db.doc(`republicacoes/rp_foto_${U.ana}`).get();

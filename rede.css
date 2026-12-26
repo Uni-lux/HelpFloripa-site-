@@ -4705,3 +4705,68 @@ html.app-cobre body > .topo *, html.app-cobre body > .pagina * { pointer-events:
 .sk-perfil .l + .l { width: 30%; }
 .sk-perfil .g { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; margin-top: 22px; }
 .sk-perfil .g i { aspect-ratio: 4 / 5; border-radius: 4px; }
+
+/* =====================================================
+   Diário compacto (26/12/2026): publicação de ponta a ponta no celular, barra de ações numa linha só (ícone + número;
+   o nome fica para o leitor de tela), menus e comentários enxutos.
+   ===================================================== */
+.interacoes:not(.reel-lado) .int-topo { padding: 8px 14px 0; min-height: 34px; box-sizing: border-box; }
+.interacoes:not(.reel-lado) .estrelas-txt .qtd.vazio { display: none; }
+.interacoes:not(.reel-lado) .acoes-post { display: flex; justify-content: space-between; padding: 0 4px 4px; border-top: 0; }
+.interacoes:not(.reel-lado) .acao { flex-direction: row; gap: 0; min-width: 46px; min-height: 44px; padding: 0 6px; border-radius: 10px; }
+.interacoes:not(.reel-lado) .acao .rot { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.interacoes:not(.reel-lado) .acao .ic { display: inline-flex; align-items: center; gap: 6px; }
+.interacoes:not(.reel-lado) .acao .ic .n { position: static; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.post-card .post-com { padding: 0 14px 10px; }
+@media (max-width: 700px) {
+  #listaFeed > .post-card, .visor-exp .ve-lista > .post-card { margin: 0 -10px 8px; border-width: 1px 0; border-radius: 0; }
+  :root[data-theme="dark"] #listaFeed > .post-card, :root[data-theme="dark"] .visor-exp .ve-lista > .post-card { margin-bottom: 0; border-top: 0; }
+  .visor-exp .ve-lista { padding: 0 10px; }
+  #painelFeed .filtro-feed.compacto { margin: -4px -10px 0; padding: 0 12px 6px; }
+  #painelFeed .filtro-feed.compacto .tipos-feed button[aria-selected="true"]::after { bottom: -7px; }
+  :root:not([data-theme="dark"]) #painelFeed .filtro-feed.compacto { border-bottom: 0; }
+  .post-cab { padding: 10px 6px 10px 14px; }
+  .post-card .post-texto.citacao, .post-card .post-texto.destaque, .post-card .enquete, .post-card .caixa-perg { margin-left: 14px; margin-right: 14px; }
+  #storiesFeed { margin-left: -10px; margin-right: -10px; padding-left: 12px; padding-right: 12px; scroll-padding-left: 12px; }
+  .post-card .post-texto { padding-left: 14px; padding-right: 14px; }
+}
+/* Janelas de baixo: título mais baixo */
+.folha:not(.folha-perfil) .folha-topo:not(.pfd-topo):not(.pp-topo) { padding-top: 6px; padding-bottom: 6px; }
+.opcoes small:empty { display: none; }
+#folhaLista .busca-enviar { display: block; width: calc(100% - 28px); margin: 12px 14px 6px; }
+/* Comentários: um campo só, com os ícones dentro; o enviar aparece quando há o que publicar */
+.novo-comentario { grid-template-columns: minmax(0, 1fr); }
+.novo-comentario > * { min-width: 0; max-width: 100%; box-sizing: border-box; }
+.novo-comentario .linha-form { align-items: flex-end; gap: 8px; }
+.cf-campo { flex: 1; min-width: 0; display: flex; align-items: flex-end; border: 1px solid var(--line); border-radius: 22px; background: var(--input); transition: border-color .15s; }
+.cf-campo:focus-within { border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); }
+.novo-comentario .cf-campo textarea { width: 0; min-width: 0; min-height: 42px; box-sizing: border-box; padding: 10px 4px 10px 14px; border: 0; background: none; outline: none; box-shadow: none; }
+.cf-campo .coment-ferr { flex: none; display: flex; gap: 0; padding: 0 4px 0 0; overflow: visible; }
+.cf-campo .cf-bt, .cf-campo .cf-bt.so-autor { flex: none; display: grid; place-items: center; width: 34px; height: 42px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); }
+.cf-campo .cf-bt .i { width: 21px; height: 21px; color: inherit; }
+.cf-campo .cf-bt.ativo, .cf-campo .cf-bt.ativo .i { color: #e5484d; }
+.cf-campo .cf-bt span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.linha-form.com-algo .cf-campo { flex-wrap: wrap; }
+.linha-form.com-algo .cf-campo textarea { flex: 1 0 100%; padding-right: 14px; }
+.linha-form.com-algo .cf-campo .coment-ferr { padding-left: 6px; margin-top: -6px; }
+.linha-form.com-algo .cf-bt { height: 34px; }
+.novo-comentario .coment-enviar { display: grid; place-items: center; width: 42px; height: 42px; min-height: 0; padding: 0; border-radius: 50%; background: var(--accent); color: #fff; }
+.novo-comentario .linha-form:not(.com-algo) .coment-enviar { display: none; }
+.coment-emojis { padding: 2px 0; justify-content: space-between; }
+.coment-emojis button { flex: 1; min-width: 0; min-height: 36px; padding: 0; }
+.coment-anexo, .coment-gravando { margin-left: 0; }
+/* Nova publicação: sem moldura em volta das ferramentas e ícones na cor do tema */
+.pub-autor .pub-quem { flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; }
+.pub-autor .pub-quem strong { min-width: 0; flex: 0 1 auto; }
+.pub-autor .pub-quem-linha { flex: none; max-width: 58%; }
+.pub-tipos { margin: 12px 0; }
+.pub-campo { margin-top: 0; }
+.pub-campo .pub-texto { min-height: 112px; }
+.pub-add { margin-top: 12px; padding: 0; border: 0; }
+.pub-add-tit { margin-bottom: 6px; }
+.pub-ferr-grade { gap: 2px; }
+.pub-ferr { gap: 2px; padding: 6px 2px 8px; background: none; }
+.pub-ferr .ic { height: 32px; background: none; color: var(--text); }
+.pub-ferr.ativo .ic { background: none; color: var(--accent); }
+.interacoes:not(.reel-lado) .acao:first-child { justify-content: flex-start; padding-left: 9px; }
+.interacoes:not(.reel-lado) .acao:last-child { justify-content: flex-end; padding-right: 10px; }
