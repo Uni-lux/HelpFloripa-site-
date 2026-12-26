@@ -16,7 +16,7 @@ export async function sosPerto(pos, raio = 10) {
     const fs = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js"), eu = window.firebaseAuth?.currentUser?.uid;
     // getDocsFromServer: sem internet dá erro em vez de "ninguém perto".
     const s = await fs.getDocsFromServer(fs.query(fs.collection(window.firebaseDb, "sos"), fs.where("publico", "==", true), fs.where("status", "in", ["aberto", "atendido"]), fs.where("geo4", "in", vizinhos(pos.lat, pos.lng, 4)), fs.limit(50)));
-    const { escondido } = await import("./rede.js?v=252").catch(() => ({}));
+    const { escondido } = await import("./rede.js?v=253").catch(() => ({}));
     return s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((x) => sosVivo(x) && x.uid !== eu && !escondido?.(x.uid) && (distKm(pos, x) ?? 0) <= raio).sort((a, b) => distKm(pos, a) - distKm(pos, b));
   }
 }
