@@ -1070,7 +1070,7 @@ export function seletorEstrelas(post, { aoMudar } = {}) {
       txt.append(el("b", "med", med.toFixed(1).replace(".", ",")), (() => { const m = el("span", "est-m"); m.appendChild(icone("estrela", "i")); return m; })(), el("span", "qtd", `${numero(n)} ${n === 1 ? "nota" : "notas"}`), icone("avancar", "i xs"));
       txt.setAttribute("aria-label", `Média ${med.toFixed(1).replace(".", ",")} de 5, ${n} ${n === 1 ? "nota" : "notas"}${i.minha ? `, a sua: ${i.minha}` : ""}. Ver o resumo das estrelas`);
     } else {
-      txt.append(el("span", "qtd", "Sem notas ainda"));
+      txt.append(el("span", "qtd vazio", "Sem notas ainda"));
       txt.setAttribute("aria-label", "Sem notas ainda. Ver o resumo das estrelas");
     }
   };
@@ -1727,7 +1727,7 @@ export async function verRespostasCaixa(item, alvo, aoMudar) {
       acao("chat", "Responder", () => responderNoChat(r.uid, cartaoRespostaCaixa(item.caixa, r, alvo)));
     }
     // Pôr a resposta no seu flash (como no Instagram): pergunta + resposta, sem o nome de quem respondeu.
-    acao("raio", "No flash", () => import("./stories.js?v=219").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
+    acao("raio", "No flash", () => import("./stories.js?v=220").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
     acao("lixo", "Apagar", async () => {
       if (!(await confirmarHF({ titulo: "Apagar esta resposta?", texto: "Ela some da sua caixa de perguntas.", ok: "Apagar", icone: "lixo" }))) return;
       try { await fb.deleteDoc(fb.doc(fb.db, "caixa_respostas", r.id)); todas = todas.filter((x) => x.id !== r.id); pintarNums(); pintarLista(); aoMudar?.(); } catch (e) { toast("Não foi possível apagar: " + erroAmigavel(e)); }
@@ -2077,26 +2077,29 @@ export function montarComentarios(alvo, post, { aoMudar } = {}) {
   resp.append(respTx, respX);
   const linhaForm = el("div", "linha-form");
   const meuAv = el("div", "avatar"); pintarAvatar(meuAv, dados.fotoPerfil, dados.nome);
-  const tx = el("textarea"); tx.maxLength = 500; tx.rows = 1; tx.placeholder = "Adicione um comentário...";
+  const tx = el("textarea"); tx.maxLength = 500; tx.rows = 1; tx.placeholder = "Comentar...";
   tx.setAttribute("aria-label", "Seu comentário");
-  const env = el("button", "coment-enviar"); env.type = "submit"; env.setAttribute("aria-label", "Publicar comentário"); env.textContent = "Publicar"; env.disabled = true;
-  linhaForm.append(meuAv, tx, env);
+  const env = el("button", "coment-enviar"); env.type = "submit"; env.setAttribute("aria-label", "Publicar comentário"); env.appendChild(icone("enviar", "i s")); env.disabled = true;
+  // Um campo só, como nos apps de conversa: o texto e, dentro dele, os ícones de foto, áudio, figurinha (e enquete do autor).
+  const campoForm = el("div", "cf-campo");
+  linhaForm.append(meuAv, campoForm, env);
   // Anexo do comentário (foto, áudio, figurinha ou enquete do autor) e as ferramentas embaixo do campo.
   const anexoBox = el("div", "coment-anexo"); anexoBox.hidden = true;
   const emojis = el("div", "coment-emojis");
   ["❤️", "🙌", "🔥", "👏", "😍", "😂", "😮", "🙏"].forEach((e) => { const b = el("button", null, e); b.type = "button"; b.setAttribute("aria-label", "Pôr " + e); b.addEventListener("click", () => { const i = tx.selectionStart ?? tx.value.length; tx.setRangeText(e, i, tx.selectionEnd ?? i, "end"); tx.focus(); ajustar(); }); emojis.appendChild(b); });
   const ferr = el("div", "coment-ferr");
-  const bt = (ic, nome, fn, cls = "") => { const b = el("button", "cf-bt " + cls); b.type = "button"; b.append(icone(ic, "i s"), el("span", null, nome)); b.addEventListener("click", fn); ferr.appendChild(b); return b; };
+  const bt = (ic, nome, fn, cls = "") => { const b = el("button", "cf-bt " + cls); b.type = "button"; b.title = nome; b.append(icone(ic, "i s"), el("span", null, nome)); b.addEventListener("click", fn); ferr.appendChild(b); return b; };
   const arqFoto = el("input"); arqFoto.type = "file"; arqFoto.accept = "image/*"; arqFoto.hidden = true;
   bt("imagem", "Foto", () => arqFoto.click());
   const btAudio = bt("mic", "Áudio", () => gravarAudio());
   bt("figurinha", "Figurinha", () => escolherFigurinha());
   if (dono) bt("enquete", "Enquete", () => editarEnquete(), "so-autor");
   const gravando = el("div", "coment-gravando"); gravando.hidden = true;
-  form.append(resp, anexoBox, gravando, linhaForm, emojis, ferr, arqFoto);
+  campoForm.append(tx, ferr);
+  form.append(resp, anexoBox, gravando, emojis, linhaForm, arqFoto);
   alvo.append(config, aviso, lista, form);
   let respondendo = null, anexo = null;
-  const ajustar = () => { tx.style.height = "auto"; tx.style.height = Math.min(140, tx.scrollHeight) + "px"; env.disabled = !tx.value.trim() && !anexo; };
+  const ajustar = () => { tx.style.height = "auto"; tx.style.height = Math.min(140, tx.scrollHeight) + "px"; env.disabled = !tx.value.trim() && !anexo; linhaForm.classList.toggle("com-algo", !env.disabled); };
   // Prévia do anexo antes de publicar (com X para tirar).
   function pintarAnexo() {
     anexoBox.replaceChildren(); anexoBox.hidden = !anexo;
@@ -2212,7 +2215,7 @@ export function montarComentarios(alvo, post, { aoMudar } = {}) {
     setTimeout(() => perg.focus(), 120);
   }
   tx.addEventListener("input", ajustar);
-  const cancelarResposta = () => { respondendo = null; resp.hidden = true; tx.placeholder = "Adicione um comentário..."; };
+  const cancelarResposta = () => { respondendo = null; resp.hidden = true; tx.placeholder = "Comentar..."; };
   respX.addEventListener("click", cancelarResposta);
 
   // Configuração do autor: quem pode comentar.
@@ -2380,7 +2383,7 @@ export function montarComentarios(alvo, post, { aoMudar } = {}) {
     if (paraQuem) topo.appendChild(el("span", "para", `↪ ${paraQuem.nome || "usuário"}`));
     topo.appendChild(el("span", "coment-quando", tempoRelativo(paraData(c.criadoEm)) + (c.editadoEm ? " · editado" : "")));
     if (c.oculto) topo.appendChild(el("span", "etiqueta", meu && !dono ? "Oculto pelo autor" : "Oculto"));
-    obterPerfil(c.autorId).then((p) => { if ((p.desativadaAte?.toMillis?.() ?? 0) > Date.now()) { linha.remove(); return; } if (p.nome) nm.textContent = p.nome; if (p.nome || p.fotoPerfil) pintarAvatar(av, p.fotoPerfil || c.foto, p.nome || c.nome); });
+    obterPerfil(c.autorId).then((p) => { if ((p.desativadaAte?.toMillis?.() ?? 0) > Date.now()) { linha.remove(); return; } if (p.nome) { nm.textContent = nomeCurto(p.nome); nm.title = p.nome; } if (p.nome || p.fotoPerfil) pintarAvatar(av, p.fotoPerfil || c.foto, p.nome || c.nome); });
     const mais = el("button", "icone-btn coment-mais"); mais.type = "button"; mais.setAttribute("aria-label", "Opções do comentário"); mais.appendChild(icone("pontos", "i xs"));
     topo.appendChild(mais);
     const texto = comMencoes(el("p", "coment-texto"), c.texto);
@@ -2563,9 +2566,9 @@ export const linkPublicacao = (post) => `${location.origin}${location.pathname.r
 // Compartilhar: no seu flash (como no Instagram), pelo Mensagens ou o link (outros apps).
 export async function compartilharPublicacao(post) {
   abrirOpcoes("Compartilhar", [
-    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", sub: "Com o crédito e o link para a publicação", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=219").then((m) => m.compartilharNoFlash(post)); } },
-    { rotulo: "Enviar pelo Mensagens", sub: "Para quem você conversa ou segue", icone: "enviar", fn: () => enviarParaAmigos(post) },
-    { rotulo: "Compartilhar link", sub: "WhatsApp, Instagram e outros apps", icone: "compartilhar", fn: () => compartilharLink(post) }
+    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=220").then((m) => m.compartilharNoFlash(post)); } },
+    { rotulo: "Enviar pelo Mensagens", icone: "enviar", fn: () => enviarParaAmigos(post) },
+    { rotulo: "Compartilhar link", icone: "compartilhar", fn: () => compartilharLink(post) }
   ]);
 }
 async function compartilharLink(post) {
@@ -2588,6 +2591,7 @@ export async function enviarParaAmigos(post) {
   const conv = await fb.getDocs(fb.query(fb.collection(fb.db, "conversas"), fb.where("participantes", "array-contains", eu.uid), fb.limit(40))).catch(() => ({ docs: [] }));
   const recentes = conv.docs.map((d) => d.data()).sort((a, b) => ms(b.atualizadoEm) - ms(a.atualizadoEm)).map((c) => (c.participantes || []).find((u) => u !== eu.uid)).filter(Boolean);
   const uids = [...new Set([...recentes, ...meusSeguindo])].filter((u) => u && !escondido(u)).slice(0, 80);
+  await docsPorIds(fb, "perfis_publicos", uids.filter((u) => !perfis.has(u)), 30 * 60000).then((m) => m.forEach((p, u) => { if (p && !perfis.has(u)) perfis.set(u, Promise.resolve(p)); })).catch(() => {});
   const pessoas = await Promise.all(uids.map(async (u) => ({ uid: u, ...(await obterPerfil(u).catch(() => ({}))) })));
   const pintarLista = () => {
     const t = busca.value.trim().toLowerCase();
@@ -2670,7 +2674,7 @@ export function abrirCompositor({ aoPublicar, inicio = "", texto = "", local = n
   if (!$("folhaPublicar")) {
     const f = criarFolha("folhaPublicar", { titulo: "Nova publicação", corpoClasse: "folha-corpo pad", rodape: true });
     $("c_folhaPublicar").innerHTML = `
-      <div class="pub-autor"><div class="avatar" id="pubAvatar"></div><div class="pub-quem"><strong id="pubNome"></strong><div class="pub-quem-linha"><small><svg class="i"><use href="#i-feed"/></svg>Publicando no Diário</small><span class="pub-publico" id="pubPublicoBtn" role="status" aria-live="polite"><svg class="i"><use href="#i-alvo"/></svg><span id="pubPublicoTxt">Público: Todos</span></span></div></div></div>
+      <div class="pub-autor"><div class="avatar" id="pubAvatar"></div><div class="pub-quem"><strong id="pubNome"></strong><div class="pub-quem-linha"><span class="pub-publico" id="pubPublicoBtn" role="status" aria-live="polite"><svg class="i"><use href="#i-alvo"/></svg><span id="pubPublicoTxt">Público: Todos</span></span></div></div></div>
       <div class="pub-tipos" id="pubTipos" role="tablist" aria-label="Tipo de publicação">
         <button type="button" class="pub-tipo" id="pubTipoTexto" data-tipo="texto" role="tab"><svg class="i"><use href="#i-registros"/></svg><span>Texto</span></button>
         <button type="button" class="pub-tipo" id="pubTipoFoto" data-tipo="foto" role="tab"><svg class="i"><use href="#i-imagem"/></svg><span>Foto</span></button>
@@ -2678,7 +2682,7 @@ export function abrirCompositor({ aoPublicar, inicio = "", texto = "", local = n
         <button type="button" class="pub-tipo" id="pubEnqueteBtn" data-tipo="enquete" role="tab"><svg class="i"><use href="#i-enquete"/></svg><span>Enquete</span></button>
         <button type="button" class="pub-tipo" id="pubCaixaBtn" data-tipo="caixa" role="tab"><svg class="i"><use href="#i-caixa"/></svg><span>Perguntas</span></button>
       </div>
-      <p class="pub-tipo-dica" id="pubTipoDica"></p>
+      <p class="pub-tipo-dica" id="pubTipoDica" hidden></p>
       <div class="pub-recuperado" id="pubRecuperado" hidden></div>
       <label class="pub-titulo-campo"><input type="text" id="pubTitulo" maxlength="90" placeholder="Título (opcional)" aria-label="Título da publicação" autocomplete="off" enterkeyhint="next" /><span class="cont" id="pubTituloCont">0/90</span></label>
       <div class="pub-campo">
@@ -2714,7 +2718,6 @@ export function abrirCompositor({ aoPublicar, inicio = "", texto = "", local = n
           <button type="button" class="pub-ferr" id="pubRascunhos" aria-label="Rascunhos" title="Rascunhos"><span class="ic"><svg class="i"><use href="#i-rascunho"/></svg></span><span>Rascunhos</span></button>
         </div>
       </div>
-      <p class="pub-dica"><svg class="i"><use href="#i-ajuda"/></svg><span>Use <b>#hashtags</b> para aparecer nas buscas e <b>@nome</b> para mencionar.</span></p>
       <input type="file" id="pubArquivoFoto" accept="image/*" multiple hidden />
       <input type="file" id="pubArquivoVideo" accept="video/*" hidden />`;
     $("r_folhaPublicar").innerHTML = `

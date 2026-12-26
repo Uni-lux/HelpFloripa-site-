@@ -4671,8 +4671,13 @@ chat da equipe).
   (IndexedDB `hf-capas`, 200; some ao sair da conta) e a grade do perfil não baixa mais o vídeo inteiro (`preload="none"`). (5) Fotos da prévia do duo: anotadas em `hf-duo-fotos-<uid>` e pedidas antes do toque (`adiantarFotosDuo`).
   (6) Perfil de outra pessoa: Seguir e Mensagem aparecem antes das publicações. "O Perfil aparece por um instante nas Configurações" NÃO foi reproduzido; causa provável = o item 1 com a página ainda carregando: perguntar a ele. Teste
   `t-app-navegacao.mjs` (diario | config | duo com STORAGE=1). `t-rede` falha 2 itens também no código de antes.
+- **Rede social primeiro (pedido dele, 26/12/2026; a área 3, Meus negócios e planos, fica para depois).** Ordem, um PR por área: Diário → Explorar → Comunidade → perfil e Meu diário de outra
+  pessoa → Notificações → Flash e Vídeos. **Diário compacto (sem regra, função nem app novo; bloco no fim do rede.css):** publicação de ponta a ponta no celular (cartão com moldura só no computador); 5 ações numa linha
+  só com ícone e número ao lado (nome só para o leitor de tela, `.rot`; não vale para os Vídeos, `.reel-lado`); sem nota = só as estrelas; menus ⋯, Compartilhar e filtro sem explicação; comentário num campo só
+  (`.cf-campo`: foto, áudio, figurinha dentro; o enviar redondo aparece quando há o que publicar); "Enviar para" lê os perfis em lote; Nova publicação sem o selo "Publicando no Diário", sem dica e sem moldura.
+  Teste `t-diario-enxuto.mjs [360|390|pc] [claro]`.
 - **ONDE PARAMOS (25/12/2026, fim do chat; leia primeiro):** etapa 4 do roteiro (revisão por área). Áreas 1 (acesso e institucionais) e 2 (Início e vitrines)
-  prontas e no ar (PRs #389 a #391). **PRÓXIMA: área 3, Meus negócios e planos** (`negocios.html/js/css`, gaveta `planos.js`), no mesmo estilo: compacto, linhas
+  prontas e no ar (PRs #389 a #391). **PRÓXIMA (26/12/2026, pedido dele): a REDE SOCIAL, começando pelo Diário; ver o item "Rede social primeiro". Depois: área 3, Meus negócios e planos** (`negocios.html/js/css`, gaveta `planos.js`), no mesmo estilo: compacto, linhas
   curtas, detalhe dentro da opção, sem explicação longa, com referência nas grandes plataformas. Regras e `functions:apagarConta` publicadas em 25/12: nada esperando publicação.
   **O que já é NATIVO no app (desenhado pelo Android):** abertura com a ponte; ligações de voz e vídeo (tocando, em andamento, minimizada, janelinha) e todas as notificações;
   câmera e galeria; gravação de áudio; receber "Compartilhar" de outros apps; localização ao vivo com a tela apagada; atalhos do ícone; **Mensagens** (lista, aba Chamadas,

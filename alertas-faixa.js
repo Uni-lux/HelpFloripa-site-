@@ -2,7 +2,7 @@
 // Faixa "SOS · Pets · Alertas" no Mural da Comunidade: quantos pedidos de ajuda, pets perdidos e alertas de
 // roubo há perto agora (leva para alertas.html). Lê só quando há posição guardada (GPS do aparelho).
 // =====================================================
-import { sosPerto } from "./sos-perto.js?v=17";
+import { sosPerto } from "./sos-perto.js?v=18";
 import { vizinhos } from "./alertas-base.js?v=3";
 import { posicaoGuardada } from "./perto.js?v=3";
 import { EM_BREVE } from "./em-breve.js?v=4";
