@@ -207,7 +207,7 @@ export async function abrirCartaoDuo(op) {
       if (m.semGaveta()) { m.abrirChat(url); sair(); } else { sair(); m.abrirChat(url); } // trocando de página, o passo do cartão no histórico não pode desfazer a troca
     } catch (e) { msg.disabled = false; const t = e?.name === "ConversaFechada" ? e.message : "Não foi possível abrir a conversa."; op.toast ? op.toast(t) : alert(t); }
   });
-  const pres = btn("", IC.presente, "", () => { location.href = `presentes.html?para=${encodeURIComponent(v.outro)}`; }, "Enviar um presente");
+  const pres = btn("", IC.presente, "", () => { const u = `presentes.html?para=${encodeURIComponent(v.outro)}`; if (window.__hfIrPagina) window.__hfIrPagina(u); else location.href = u; }, "Enviar um presente");
   if (v.outro === eu) { msg.hidden = true; pres.hidden = true; acoes.style.gridTemplateColumns = "1fr"; }
   acoes.append(msg, pres);
 
