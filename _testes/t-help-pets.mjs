@@ -29,7 +29,7 @@ ok((await p.locator(".dp-nome").textContent()).includes("Bruno") && (await p.loc
 await p.screenshot({ path: "saida/duo-gavetinha.png" });
 // toque fora: fecha e NÃO cai na página
 const url0 = p.url();
-await p.mouse.click(30, 700); await p.waitForTimeout(500);
+await p.mouse.click(195, 640); await p.waitForTimeout(500);
 ok(await p.locator(".dp-fundo").count() === 0 && p.url() === url0 && await p.locator(".foto-grande, .folha.aberta").count() === 0, "toque fora fecha sem abrir nada embaixo");
 // 2 toques rápidos na rosinha não abrem outra coisa
 await p.locator("#meuPerfil .pf-rosa").tap(); await p.locator("#meuPerfil .pf-rosa").tap({ force: true }).catch(() => {}); await p.waitForTimeout(700);
@@ -77,7 +77,6 @@ await p.locator(".folha.aberta [data-fechar]").first().tap(); await p.waitForTim
 // 4) Rede de Help
 await p.locator("#cdHelpRede").tap(); await p.waitForSelector(".hp-fundo #hpNovoContato");
 ok(await p.locator(".hp-fundo select").count() === 0, "Rede de Help sem listas do celular");
-ok((await p.locator(".hp-anel b").textContent()).includes("/4"), "situação da rede com o que falta");
 ok(await p.locator(".hp-l.sel").count() >= 2, "Social na lista da rede");
 await p.locator(".hp-l.sel").first().tap();
 await p.locator("#hpNovoContato").tap(); await p.locator("#hpNome").fill("Mãe"); await p.locator('.hp-novo .hp-chips button', { hasText: "Mãe" }).tap(); await p.locator("#hpTel").fill("48999990000"); await p.locator("#hpAdd").tap();

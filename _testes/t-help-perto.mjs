@@ -62,7 +62,7 @@ async function tela() {
   const tem = (id, x = 15000) => p.waitForSelector(`#alPerto [data-sos="${id}"]`, { timeout: x }).then(() => true).catch(() => false);
   await abrir("alertas.html?aba=sos");
   ok(await tem("telaA"), "o pedido perto aparece"); const tx = await p.textContent('#alPerto [data-sos="telaA"]').catch(() => "");
-  ok(/Ana · Hoje, \d\d:\d\d · \d+ m/.test(tx), "nome, hora e distância: " + tx); await p.screenshot({ path: "saida/help-perto.png" });
+  ok(/Ana · \d+ m · Hoje, \d\d:\d\d/.test(tx), "nome, hora e distância: " + tx); await p.screenshot({ path: "saida/help-perto.png" });
   await p.click('#alPerto [data-sos="telaA"]'); ok(await p.waitForSelector("#alVouAjudar", { timeout: 15000 }).then(() => true, () => false), "tocar abre o pedido com Vou ajudar");
   await sos("telaB", { uid: U.bruno, nome: "Bruno", lat: -27.598 }); ok(await tem("telaB", 32000), "pedido novo entra sozinho, sem recarregar"); ok(await p.locator("#alVouAjudar").count() === 1, "e não fecha o pedido aberto");
   await n.ctx.setOffline(true); await p.waitForTimeout(22000); ok(await tem("telaA", 1000) && !/Nenhum pedido de ajuda perto/.test(await p.textContent("#alPerto")), "sem internet: a última lista fica"); await n.ctx.setOffline(false);
@@ -71,7 +71,7 @@ async function tela() {
   await abrir("alertas.html?sos=telaA"); ok(await p.getByText("Você não tem acesso a este pedido.").waitFor({ timeout: 15000 }).then(() => true, () => false), "e pelo link também não abre");
   await db.doc(`bloqueios/${U.ana}_${U.fabi}`).delete();
   await p.route("**/southamerica-east1/help", (r) => r.abort()); await abrir("alertas.html?aba=sos");
-  ok(await p.locator("#alPerto .sem-rede").waitFor({ timeout: 25000 }).then(() => true, () => false), "servidor fora do ar: diz que não carregou (nunca \"nenhum pedido\")");
+  ok(await p.locator("#alFim .sem-rede").waitFor({ timeout: 25000 }).then(() => true, () => false), "servidor fora do ar: diz que não carregou (nunca \"nenhum pedido\")");
   await regras(fonte); await abrir("alertas.html?aba=sos"); ok(await tem("telaA", 25000), "até 06/01/2027, servidor fora do ar: lê direto como antes");
   await p.unroute("**/southamerica-east1/help");
   ok(!erros.length, "sem erro na página " + erros.join(" | ")); await n.browser.close();

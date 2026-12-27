@@ -21,11 +21,11 @@ const tels = await p.locator(".al-tel").evaluateAll((l) => l.map((a) => a.getAtt
 ok(tels.join() === "tel:190,tel:192,tel:193,tel:180,tel:100", "telefones de emergência ligam (links tel:)");
 const caberam = await p.locator(".al-tels").evaluate((e) => e.scrollWidth <= e.clientWidth + 1);
 ok(caberam, "os 5 telefones cabem numa linha");
-ok((await p.locator('.al-abas [data-aba="pets"]').textContent()) === "Perdidos" && await p.locator(".al-seg [data-quem]").count() === 2, "aba Perdidos com Pets | Pessoas");
+ok((await p.locator('#alAbas [data-aba="pets"]').textContent()) === "Perdidos" && await p.locator(".al-seg [data-quem]").count() === 2, "aba Perdidos com Pets | Pessoas");
 await p.locator('[data-acao="pet"]').click(); await p.waitForSelector(".pc #pcNome");
-ok(await p.locator(".pc .pc-rg").count() === 1, "cadastrar pet abre o MESMO formulário do Social (RG do pet)");
+ok(await p.locator(".pc .pc-foto").count() === 1, "cadastrar pet abre o MESMO formulário do Social (RG do pet)");
 const cores = await p.locator(".pc-especies .hf-ic").evaluateAll((l) => [...new Set(l.map((i) => getComputedStyle(i).color))]);
-ok(cores.length <= 2, `ícones das espécies sem cores próprias (${cores.length} cor/cores: texto e a marcada)`);
+ok(cores.length <= 1, `ícones das espécies sem cores próprias (${cores.length} cor/cores)`);
 await p.keyboard.press("Escape"); await p.waitForTimeout(300);
 await p.locator('[data-acao="achei"]').click(); await p.waitForSelector(".pc #pcOnde");
 ok(await p.locator(".pc #pcNome").count() === 0 && (await p.locator(".pc-topo h3").textContent()) === "Encontrei um animal", "Encontrei um animal no mesmo modelo (sem nome, com 'onde encontrou')");

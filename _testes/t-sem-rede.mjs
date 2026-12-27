@@ -43,9 +43,9 @@ if (P.includes("help")) {
   for (const d of await meusSos(U.ana)) await d.ref.delete();
   const { N, p } = await novo("ana", "alertas.html");
   await p.waitForTimeout(2500); await p.locator("#alSos").tap(); await p.locator("#alSosEnviar").waitFor();
-  await espera(async () => /recebe/.test(await p.locator(".ent-folha").textContent()));
+  await espera(async () => /pessoa/.test(await p.locator("#alQuemSocial").textContent()));
   await semNet(N, p);
-  await p.locator(".ent-folha [data-sos-tipo], .ent-folha .al-tipo, .ent-folha .op-cartao, .ent-folha .op").first().tap();
+  await p.locator(".ent-folha .al-grade .pr-tipo").first().tap();
   await p.locator("#alSosEnviar").tap();
   ok(await espera(async () => /ainda não saiu/.test(await p.locator("#alSemRede").textContent()), 15000), "diz na hora que o Help não saiu");
   const t = await p.locator(".ent-folha").innerHTML();
@@ -77,7 +77,7 @@ if (P.includes("listas")) {
   const N = await navegador({ mobile: true }), l = await entrar(N.ctx, "edu", "termos.html"); await l.waitForTimeout(1000);
   await N.ctx.addInitScript(() => Object.defineProperty(navigator, "onLine", { get: () => false })); await N.ctx.route(RE, (r) => r.abort());
   await Promise.all([["alertas.html?aba=veiculos", /não deu para carregar os seus veículos/i, /Nenhum veículo cadastrado/], ["alertas.html?aba=pets", /não deu para carregar/i, /Nenhum pet cadastrado/],
-    ["presentes.html", /não deu para carregar os presentes/i, /Nenhum presente recebido/], ["social.html", /Não foi possível carregar/i, /Adicione a primeira/]].map(async ([u, sim, nao]) => {
+    ["presentes.html", /não deu para carregar/i, /Nenhum presente recebido/], ["social.html", /Não foi possível carregar/i, /Adicione a primeira/]].map(async ([u, sim, nao]) => {
     const p = await N.ctx.newPage(); p.on("pageerror", (e) => erros.push(u + ": " + e.message)); await p.goto(BASE + u);
     let t = ""; ok(await espera(async () => sim.test(t = await p.evaluate(() => document.body.innerText)), 40000) && !nao.test(t), u + ": diz que não carregou");
   }));

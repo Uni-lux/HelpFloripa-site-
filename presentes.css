@@ -1,7 +1,7 @@
 /* Presentes (presentes.html): 27/12/2026, no estilo do app. Listas em linhas, sem cartões, sem cores por tipo e sem explicações; as peças ent-* vêm do entregas.css. */
 .pr-pagina { max-width: 640px; margin: 0 auto; padding-top: 0; }
 #prCorpo { padding: 2px 4px 0; display: flow-root; }
-:root:not([data-theme="dark"]):has(.pg-presentes) { --bg: #fff; }
+:root[data-theme="light"]:has(#barraRede, body):has(.pg-presentes) { --bg: #fff; }
 .pg-presentes .hf-ic, .pr-folha .hf-ic { --c: var(--text) !important; }
 .pg-presentes .hf-ic.fundo { background: var(--panel-2); box-shadow: none; }
 #prAbas { justify-content: center; gap: 34px; }
