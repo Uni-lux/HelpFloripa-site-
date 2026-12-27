@@ -336,7 +336,7 @@
     a.cfg-row { text-decoration: none; padding-top: 8px; padding-bottom: 8px; }
     .cfg-row.vazio { color: var(--muted); font-size: 13px; cursor: default; }
 </style>
-  <link rel="stylesheet" href="salao.css?v=6" />
+  <link rel="stylesheet" href="salao.css?v=7" />
   <script type="module" src="firebase.js"></script>
   <script type="module" src="auth-guard.js"></script>
   <script type="module">
@@ -940,11 +940,13 @@
 
     // ---------- Akai Ito (16/11/2026: uma linha compacta que abre o cartão do duo, duo-cartao.js) ----------
     function abrirDuo(c) {
-      import("./duo-cartao.js?v=15").then(({ abrirCartaoDuo }) => abrirCartaoDuo({
+      import("./duo-cartao.js?v=16").then(({ abrirCartaoDuo }) => abrirCartaoDuo({
         fb, eu: eu.uid, dono: { uid: donoId, nome: dono.nome, fotoPerfil: dono.fotoPerfil },
         vinculo: { ...c, papel: TIPOS[c.tipo]?.[0] || "Duo" }, perfil: c.perfil, podeAbrir: proprio || clicavel, toast,
         retrato: c.retrato ? lerRetrato(c) : null,
-        abrirPerfil: (u) => irPerfil(u)
+        abrirPerfil: (u) => irPerfil(u), editar: proprio ? () => abrirMemoria(c) : null,
+        // foto que entrou ou saiu do álbum também muda a galeria
+        aoMudarAlbum: () => { if (proprio) lerMomentos(fb, eu.uid, donoId, { euSigo: true, meSegue: true }, { limite: MAX_MOMENTOS }).then((l) => { momentos = l; desenharSalao(); }).catch(() => {}); }
       })).catch(() => toast("Não foi possível abrir agora."));
     }
     function desenharDuo() {
@@ -957,7 +959,7 @@
       linha.setAttribute("aria-label", `Abrir o cartão do duo com ${c.perfil.nome || "Usuário"}`);
       const par = el("span", "ak-par2");
       const no = el("span", "ak-no"); no.appendChild(icone("rosa", ""));
-      par.append(novoAvatar(dono.fotoPerfil, dono.nome), no, novoAvatar(c.perfil.fotoPerfil, c.perfil.nome)); // o fio com a rosinha entre os dois
+      par.append(novoAvatar(dono.fotoPerfil, dono.nome), no, novoAvatar(c.perfil.fotoPerfil, c.perfil.nome)); // as duas fotos juntas, com a rosinha no meio
       const tx = el("span", "ak-tx");
       const d = deISO(c.conheceram), desde = c.aceitoEm?.toDate?.();
       const quem = (proprio ? "Você" : primeiroNome(dono.nome)) + " & " + primeiroNome(c.perfil.nome);
@@ -965,10 +967,7 @@
       tx.append(el("b", null, quem), el("small", null, c.frase || !(d || desde) ? `“${fraseDe(c)}”` : `${papel} · desde ${mesAno(d || desde)}`));
       linha.append(par, tx, icone("avancar", "i ak-seta"));
       box.appendChild(linha);
-      if (proprio) {
-        const ed = botao("ak-edit2", null, () => abrirMemoria(c)); ed.id = "akEditar"; ed.setAttribute("aria-label", "Editar a memória de vocês"); ed.title = "Editar"; ed.appendChild(icone("lapis"));
-        box.appendChild(ed);
-      }
+      // Editar a data, a frase e o retrato: dentro do cartão do duo.
     }
 
     // ---------- Memória de vocês: data, frase e retrato (um dos dois edita; aparece nos dois socials) ----------

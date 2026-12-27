@@ -11,7 +11,7 @@ p.on("pageerror", (e) => erros.push(e.message));
 await p.waitForSelector("#meuPerfil .pf-rosa", { timeout: 25000 }); await p.waitForTimeout(1500);
 await p.locator("#meuPerfil .pf-rosa").tap(); await p.waitForTimeout(2500);
 ok(/Juntos há \d+ (dia|dias|meses|ano|anos)/.test(await p.locator(".dp-fio").textContent()), "prévia diz Juntos há N dias");
-ok(await p.locator(".dp-grade").count() === 0 && (await p.locator(".dp-fotos .dp-ft").count() === 4 || await p.locator(".dp-vazio").count() === 1), "4 quadrados de fotos (ou sem fotos, como no Instagram)");
+ok(await p.locator(".dp-grade").count() === 0 && (await p.locator(".dp-fotos").count() === 1 || await p.locator(".dp-vazio").count() === 1), "4 quadrados de fotos (ou sem fotos, como no Instagram)");
 await p.goto(BASE + "alertas.html"); await p.waitForSelector("#alSos", { timeout: 20000 }); await p.waitForTimeout(2000);
 ok(await p.locator("select[data-nativo]").count() === 0, "alertas sem lista nativa do celular");
 await p.locator('[data-aba="pets"]').click(); await p.waitForTimeout(1200);

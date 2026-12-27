@@ -19,12 +19,13 @@ await db.doc(`perfis_publicos/${ids.dani}`).set({ ultimoAcesso: Timestamp.fromMi
 const cores = ["#7a1428", "#0b7cb3", "#c9a45c", "#2f7a4b", "#5b3a8a", "#a0522d"];
 for (const [i, cor] of cores.slice(0, 3).entries())
   await db.doc(`diario/duo_foto_${i}`).set({ autorId: ids.bruno, nome: "Bruno Reparos", texto: "Foto do Bruno", mediaUrl: jpeg(cor), mediaTipo: "imagem", criadoEm: Timestamp.fromMillis(Date.now() - (i + 1) * 3600e3) });
-await db.doc(`momentos/bruno_m1`).set({ uid: ids.bruno, tipo: "foto", titulo: "Lagoa", texto: "", data: "2026-08-10", local: "", categoria: "viagem", foto: jpeg("#1e6091"), fixado: false, ver: "todos", com: [], criadoEm: Timestamp.now(), atualizadoEm: Timestamp.now() });
+await db.doc(`momentos/bruno_m1`).set({ uid: ids.bruno, tipo: "foto", titulo: "Lagoa", texto: "", data: "2026-08-10", local: "", categoria: "viagem", foto: jpeg("#1e6091"), fixado: false, ver: "todos", com: [ids.ana], criadoEm: Timestamp.now(), atualizadoEm: Timestamp.now() });
 // salão da Ana: apaga e põe 6 fotos + 5 lembranças
 for (const d of (await db.collection("momentos").where("uid", "==", ids.ana).get()).docs) await d.ref.delete();
 for (let i = 0; i < 6; i++) await db.doc(`momentos/ana_f${i}`).set({ uid: ids.ana, tipo: "foto", titulo: ["Formatura", "Gramado", "Praia", "Aniversário", "Trilha", "Natal"][i], texto: "", data: `2026-0${i + 1}-1${i}`, local: "", categoria: ["conquista", "viagem", "viagem", "festa", "esporte", "familia"][i], foto: jpeg(cores[i]), fixado: i === 0, ver: i === 5 ? "amigos" : "todos", com: [], criadoEm: Timestamp.fromMillis(Date.now() - i * 1000), atualizadoEm: Timestamp.now() });
 for (let i = 0; i < 5; i++) await db.doc(`momentos/ana_l${i}`).set({ uid: ids.ana, tipo: "lembranca", titulo: "Lembrança " + (i + 1), texto: "", data: `202${i}-03-01`, local: "", categoria: "outro", foto: "", fixado: false, ver: "todos", com: [], criadoEm: Timestamp.now(), atualizadoEm: Timestamp.now() });
 
+await db.doc("momentos/ana_f2").update({ com: [ids.bruno] }); // álbum do casal: uma de cada um
 const erros = [];
 const A = await navegador({ mobile: true });
 const p = await entrar(A.ctx, "ana", "usuarios.html");
@@ -37,17 +38,12 @@ await p.locator(".dp-fio").tap(); // a prévia (17/11/2026) leva ao cartão comp
 await p.waitForSelector(".dc-fundo.aberta", { timeout: 8000 }).catch(() => {});
 const dc = p.locator(".dc-fundo .dc");
 ok(await dc.count() === 1, "rosinha abre o cartão do duo");
-await p.waitForFunction(() => document.querySelectorAll(".dc-ft img").length > 0 && !/–/.test(document.querySelector(".dc-nums b")?.textContent || "–"), null, { timeout: 10000 }).catch(() => {});
+await p.waitForFunction(() => document.querySelectorAll(".dc-ft img").length > 0, null, { timeout: 10000 }).catch(() => {});
 ok(/Ana/.test(await dc.locator(".dc-nomes").textContent()) && /Bruno/.test(await dc.locator(".dc-nomes").textContent()), "os dois nomes com o &");
 ok(/desde/.test(await dc.locator(".dc-desde").textContent()) && /juntos/.test(await dc.locator(".dc-desde").textContent()), "desde quando e há quanto tempo estão juntos (\"N dias juntos\")");
 ok(await dc.locator(".dc-frase").textContent().then((t) => t.length > 10), "frase de vocês");
-ok(/Bruno/.test(await dc.locator(".dc-quem .nm").textContent()) && /Reparos/.test(await dc.locator(".dc-bio").textContent()), "quem é o duo com a bio");
 const nFotos = await dc.locator(".dc-ft img").count();
-ok(nFotos >= 4, "fotos do Salão e do Diário (" + nFotos + ")");
-ok(await dc.locator(".dc-ft .tag").count() === 1, "a do Salão vem primeiro, com a etiqueta");
-const nums = await dc.locator(".dc-nums b").allTextContents();
-ok(nums.every((n) => /^\d+$/.test(n)), "números reais: " + nums.join(" · "));
-ok(await dc.locator(".dc-no").count() === 0, "sem a rosinha no meio das fotos");
+ok(nFotos === 2 && await dc.locator(".dc-quem, .dc-nums, .dc-bio, .dc-fio").count() === 0, "o álbum do casal no lugar da pessoa e das fotos dela (" + nFotos + ")");
 ok(await dc.locator(".dc-acoes .pri").textContent().then((t) => /Ver perfil/.test(t)), "Ver perfil · Mensagem · Presente");
 const caixa = await dc.boundingBox(); const larg = p.viewportSize().width;
 ok(caixa.x >= 0 && caixa.x + caixa.width <= larg + 1, "cartão cabe na tela");
