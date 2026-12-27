@@ -17,7 +17,7 @@ import {
   fotosDoPost, urlSegura, lerResumosEstrelas, escolherLocal as escolherLugar, CORES_FIG, temaFig, comMencoes, uidsMencionados,
   responderNoChat, cartaoRespostaCaixa, comPerfilDeQuemRespondeu, fecharFolha, ajudaPublico, votosDaEnquete
 , proteger, ehProtegido, ligarStorage, publicacaoGuardada, abrirCompositor, abrirCompositorCom
-} from "./rede.js?v=269";
+} from "./rede.js?v=270";
 import { FILTROS, semFiltro, aplicarFiltro, imagemFiltrada, FiltroGL } from "./filtros-foto.js?v=4";
 import { lerPlano, nivelPlano } from "./planos-base.js?v=17";
 import { combinaPublico, leitorDe, temPublico, resumoPublico, publicoParaGravar } from "./publico-alvo.js?v=1";
@@ -29,8 +29,8 @@ import { flashesDoNegocio, avisarFlashNegocio } from "./flash-negocio.js?v=31";
 import { minhaPosicao } from "./perto.js?v=3";
 import { lerFlashTexto, pegarGuardado } from "./flash-direto.js?v=1";
 import { criarPronto, criarNativo, esperaPronta } from "./criar-nativo.js?v=2";
-import { flashPronto, ligarFlashNativo } from "./flash-nativo.js?v=8";
-import { comoChegar } from "./como-chegar.js?v=13";
+import { flashPronto, ligarFlashNativo } from "./flash-nativo.js?v=9";
+import { comoChegar } from "./como-chegar.js?v=14";
 import { ehVideo, naMemoria, duracaoVideo, subirVideo, erroVideo, partesDoVideo, comTrecho, ligarTrecho, trechoDe, MAX_PARTES, PARTE_S, comCapa, quadroDoVideo, capaValida } from "./video-arquivo.js?v=7";
 import { enviarEmSegundoPlano } from "./envio-fundo.js?v=3";
 import { arquivoPerigoso, AVISO_ARQUIVO } from "./anti-trava.js?v=1";
@@ -3358,7 +3358,7 @@ function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTex
         }
         pararCamera();
         modo = "foto"; pintar();
-        if (foto && !sessionStorage.getItem("hf-flash-dica")) { toast("Arraste e use dois dedos para ajustar a foto"); try { sessionStorage.setItem("hf-flash-dica", "1"); } catch {} }
+        if (foto && !nativo && !flashPronto() && !sessionStorage.getItem("hf-flash-dica")) { toast("Arraste e use dois dedos para ajustar a foto"); try { sessionStorage.setItem("hf-flash-dica", "1"); } catch {} }
       } catch (e) { toast("Não foi possível abrir: " + erroAmigavel(e)); }
   }
 
@@ -3384,7 +3384,7 @@ function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTex
   // Foto recém-tirada, sem nada feito nela: o X (e o voltar) devolve para a câmera, como nos stories.
   const soAFoto = () => !!outraFoto && !!(foto || video) && lote.length <= 1 && modo === "foto" && filtro === FILTROS[0] && z === 1 && !ox && !oy && !textos.length && !tracos.length && !legenda.value.trim() && !area.value.trim() && !avisos.size && !listaM.size && !negLista.size && !(video?.corte);
   function perguntarSair() {
-    if (soAFoto()) { fechar(); outraFoto(); return; }
+    if (soAFoto()) { outraFoto(); setTimeout(fechar, 700); return; } // a câmera entra por cima do editor, sem passar pelo Diário
     if (!temConteudo() || !configFlash().perguntarRascunho) { fechar(); return; }
     abrirOpcoes("Sair do flash?", [
       { rotulo: "Salvar como rascunho", sub: "Fica guardado neste aparelho para terminar depois", icone: "rascunho", fn: async () => { if (await salvarRascunho()) fechar(); } },

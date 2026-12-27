@@ -8,26 +8,27 @@
 // =====================================================
 
 import { valorBR } from "./valor-br.js?v=1"; // vírgula ou ponto nos centavos
-import { confirmarHF } from "./confirmar.js?v=30";
+import { confirmarHF } from "./confirmar.js?v=31";
 import { respostaDoPerfil } from "./servidor.js?v=8";
 import { relogioDe } from "./fuso.js?v=1";
 import { garantirConversa } from "./conversa-acesso.js?v=7";
 import { buscarNoServidor } from "./busca.js?v=1";
 import { fotoSegura, conferirEmail, emailPendente, mostrarAvisoEmail, MSG_EMAIL } from "./seguranca.js?v=8";
 import { estrelas, pintarEstrelas, lerResumo, lerResumos, abrirDetalhamento, media, avaliarNegocio } from "./avaliacoes.js?v=34";
-import { abrirQueixa } from "./queixas.js?v=54";
+import { abrirQueixa } from "./queixas.js?v=55";
 import { docComValidade, docsComValidade, docsPorIds, esquecer } from "./leituras.js?v=9";
+import { lerCopia, guardarCopia, textoDaCopia } from "./copia-lista.js?v=1";
 import { anelNegocio, esquecerFlashesNegocio } from "./flash-negocio.js?v=31";
-import { ligarPuxar } from "./puxar-atualizar.js?v=24";
-import { prepararAoTocar, escolherVitrine } from "./deslizar-flash.js?v=25";
-import { ligarTopoQueSome } from "./barra-rede.js?v=32"; // topo e barra de baixo acompanham o dedo, como na rede
+import { ligarPuxar } from "./puxar-atualizar.js?v=25";
+import { prepararAoTocar, escolherVitrine } from "./deslizar-flash.js?v=26";
+import { ligarTopoQueSome } from "./barra-rede.js?v=33"; // topo e barra de baixo acompanham o dedo, como na rede
 import { ligarQuadro } from "./quadro-rede.js?v=6"; // a barra leva direto para a rede (rede.html)
 ligarTopoQueSome(); ligarQuadro();
 // A classe desta página fica à vista nas abas (Saúde e Automotivo começavam fora da tela).
 { const a = document.querySelector(".classes [aria-current=page]"), n = a?.closest(".classes"); if (n) n.scrollLeft = a.offsetLeft - (n.clientWidth - a.offsetWidth) / 2; }
 import { fundoSuave } from "./fotos-suaves.js?v=1"; // fotos dos cartões entram suaves (o brilho fica até a foto chegar)
 import { camposEndereco, textoCidade, cidadesDe, NOME_UF, semAcento, cidadePorCodigo } from "./endereco.js?v=1";
-import { comoChegar } from "./como-chegar.js?v=13";
+import { comoChegar } from "./como-chegar.js?v=14";
 import { posicaoDe, minhaPosicao, comDistancia, textoDistancia, pedirLocalizacao, rotuloPosicao, esquecerPosicao, posicaoGuardada } from "./perto.js?v=3";
 import { lerLocal, salvarLocal, marcarManual, escolherLocal, atualizarPeloGps, aoMudarLocal, escolhaManual } from "./local-escolhido.js?v=3";
 import { lerPlano, nivelPlano, seloPlano, nomePlano, negocioPausado, mostraSelo, classePlano, LIMITES_GRATIS, guardarPlano } from "./planos-base.js?v=17";
@@ -1551,7 +1552,7 @@ export function abrirDetalhe(n, opcoes = {}) {
     // Golpe ou perfil falso não precisa de conversa: vai para a equipe analisar.
     const bD = el("button", "vd-denunciar", "Denunciar golpe ou perfil falso"); bD.type = "button";
     bD.addEventListener("click", async () => {
-      const { abrirDenuncia } = await import("./denuncias.js?v=31");
+      const { abrirDenuncia } = await import("./denuncias.js?v=32");
       abrirDenuncia({ fb: fbx, eu: euX, tipo: "negocio", alvoId: n.donoId, itemId: idNegocio(n), trecho: [n.nome, n.descricao].filter(Boolean).join(" · "), nomeAlvo: n.nome || "", podeBloquear: false });
     });
     conf.append(bA, bR, el("small", null, "Só avalia ou reclama quem conversou com o negócio pelo chat."), bD);
@@ -3176,10 +3177,17 @@ async function carregarLote(primeira = false) {
     if (primeira && filtroServidor().length) r.docs = [...r.docs, ...(await lote("anuncios", "imovel", null, { geral: true }).catch(() => ({ docs: [] }))).docs];
     novos.push(...r.docs.map((d) => ({ id: d.id, ...d.data() })).filter((a) => a.ativo !== false && !oculto(a)));
   }
-  return incorporar(novos);
+  if (primeira && daCopia && semServidor) return 0; // sem internet: fica a lista guardada
+  return incorporar(novos, primeira && daCopia);
 }
 // Junta perfis/anúncios novos à lista (sem repetidos), com donos, notas e distância. Devolve quantos entraram.
-async function incorporar(novos) {
+// troca = estava na tela a cópia do aparelho: a lista do servidor toma o lugar dela só quando nomes, planos e notas já chegaram.
+let daCopia = false;
+async function incorporar(novos, troca = false) {
+  if (troca) {
+    await Promise.all([lerResumos(fb, novos.map((n) => "neg_" + (TIPO === "imoveis" ? `${n.donoId}_imoveis` : idNegocio(n)))).then((r) => { for (const [k, v] of Object.entries(r)) notasNeg.set(k.slice(4), v); }), carregarDonos(novos.map((n) => n.donoId), true)]);
+    principalImoveis.clear(); todos = []; daCopia = false;
+  }
   // Sem repetidos (a busca por local e a geral podem trazer o mesmo perfil).
   const ja = new Set(todos.map((x) => x.id));
   const add = novos.filter((x) => !ja.has(x.id) && (ja.add(x.id), true));
@@ -3245,9 +3253,9 @@ function pintarVerMais(filtrando) {
 
 const DONOS_VALIDADE = 5 * 60000; // nome, foto e "online agora" de quem anuncia: cópia do aparelho por 5 min
 // Plano e perfil público dos donos em lote (de 30 em 30 numa consulta só): com 50 perfis eram 100 leituras soltas.
-async function carregarDonos(ids) {
+async function carregarDonos(ids, deNovo = false) {
   const u = [...new Set(ids)].filter(Boolean);
-  const semPlano = u.filter((id) => !planosDonos.has(id)), semPerfil = u.filter((id) => !donos.has(id));
+  const semPlano = u.filter((id) => deNovo || !planosDonos.has(id)), semPerfil = u.filter((id) => deNovo || !donos.has(id));
   const [pl, pf] = await Promise.all([
     semPlano.length ? docsPorIds(fb, "planos", semPlano, 10 * 60000).catch(() => new Map()) : new Map(),
     semPerfil.length ? docsPorIds(fb, "perfis_publicos", semPerfil, DONOS_VALIDADE).catch(() => new Map()) : new Map()
@@ -3302,6 +3310,21 @@ async function atualizarVitrine() {
   renderizar();
 }
 
+const chaveCopia = () => `vit|${eu.uid}|${TIPO}|${chaveLocal()}`;
+// O que muda o desenho da lista (a hora do último acesso muda sempre: conta só se está online).
+const retratoDaLista = () => textoDaCopia([todos.map(({ _km, _aprox, ...x }) => [x, Math.round(_km ?? -1)]), todos.map((x) => { const { ultimoAcesso, ...d } = donos.get(x.donoId) || {}; return [d, estaOnlineDono(x)]; }), todos.map((x) => planosDonos.get(x.donoId) ?? null), todos.map((x) => notasNeg.get(TIPO === "imoveis" ? `${x.donoId}_imoveis` : idNegocio(x)) ?? null), !!posEu]);
+async function abrirCopia() {
+  if (new URLSearchParams(location.search).size) return ""; // link para um perfil ou busca: espera a lista de verdade
+  const c = await lerCopia(chaveCopia(), (s, n) => new fb.Timestamp(s, n)); if (!Array.isArray(c?.todos) || !c.todos.length || todos.length) return "";
+  todos = c.todos; daCopia = true; posEu = c.pos || null; rotuloEu = c.rotulo || "";
+  for (const [m, l] of [[donos, c.donos], [planosDonos, c.planos], [notasNeg, c.notas], [negociosImoveis, c.neg]]) for (const [k, v] of l || []) m.set(k, v);
+  chipsDinamicos(); renderizar(); return retratoDaLista();
+}
+function guardarLista() {
+  if (!todos.length || semServidor || daCopia) return; const l = todos.slice(0, LOTE), d = new Set(l.map((x) => x.donoId)), so = (m) => [...m].filter(([k, v]) => v !== undefined && d.has(k));
+  const notas = [...notasNeg].filter(([, v]) => v !== undefined);
+  guardarCopia(chaveCopia(), textoDaCopia({ todos: l, donos: so(donos), planos: so(planosDonos), neg: so(negociosImoveis), notas, pos: posEu, rotulo: rotuloEu }));
+}
 async function iniciar() {
   // As outras classes no topo da vitrine: dedo parado em cima = a página começa a carregar por trás.
   prepararAoTocar(escolherVitrine);
@@ -3323,18 +3346,24 @@ async function iniciar() {
     eu = u;
     usarEstat(fb, eu);
     conferirEmail(u);
+    // A lista da última visita aparece na hora (vídeo do dono, 27/12/2026: até 5 s de cartões cinza); a do servidor entra por trás.
+    const antes = await abrirCopia();
     try {
       // Onde a pessoa está: GPS guardado no aparelho ou a cidade do perfil público.
+      const onde = (async () => {
       const perfil = await docComValidade(fb, ["perfis_publicos", u.uid], DONOS_VALIDADE).then((s2) => (s2.exists() ? s2.data() : {})).catch(() => ({}));
       perfilEu = perfil;
       await definirPosicao(await minhaPosicao(perfil).catch(() => null));
-      await carregarLote(true);
+      })();
+      await Promise.all([carregarLote(true), onde.catch(() => {})]);
+      if (posEu) await comDistancia(todos, posEu);
     } catch (e) {
       console.warn("Vitrine indisponível:", e);
-      todos = []; semServidor = true;
+      if (!daCopia) todos = [];
+      semServidor = true;
     }
-    chipsDinamicos();
-    renderizar();
+    if (!todos.length || retratoDaLista() !== antes) { chipsDinamicos(); renderizar(); }
+    guardarLista();
     ligarPuxar({ aoAtualizar: atualizarVitrine });
     // Lê a localização do aparelho: a cidade mudou (e a pessoa não escolheu à mão)? Atualiza o lugar aqui e no início.
     atualizarPeloGps({ pedirLocalizacao, posicaoGuardada }).then((novo) => { if (novo) aplicarLocal(); });

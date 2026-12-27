@@ -132,7 +132,8 @@ async function limparAparelho() {
     uid ? import("./cache-msgs.js?v=6").then((m) => m.apagarTudo(uid)) : null,
     window.caches?.delete("hf-fotos-1"),
     import("./video-arquivo.js?v=7").then((m) => m.apagarCapas()),
-    import("./fotos-guardadas.js?v=1").then((m) => m.apagarFotosPub())
+    import("./fotos-guardadas.js?v=1").then((m) => m.apagarFotosPub()),
+    import("./copia-lista.js?v=1").then((m) => m.apagarCopias())
   ]), 3000);
   if (uid) try { localStorage.removeItem("hf-rascunhos-" + uid); localStorage.removeItem("hf-sup-lista-" + uid); localStorage.removeItem(`hf-notas-${uid}-rascunho`); localStorage.removeItem("hf-barra-av"); localStorage.removeItem("hf-previa-oculta-" + uid); localStorage.removeItem("hf-duo-fotos-" + uid); localStorage.removeItem("hf-pf-extra-" + uid); } catch {}
   // Antes de sair: este aparelho deixa de receber as notificações desta conta.

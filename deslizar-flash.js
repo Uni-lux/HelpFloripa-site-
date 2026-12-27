@@ -224,7 +224,13 @@ export function ligarDeslizarFlash() {
 
   function concluir() {
     const m = mover, a = alvo, l = lado;
-    if (a.flash) { voltarAoLugar(); setTimeout(() => a.ir(), 60); return; }
+    if (a.flash) {
+      // No app a câmera já entra da esquerda: a página fica onde o dedo soltou até ela cobrir (voltava ao Diário e só depois abria).
+      const noApp = (() => { try { return !!(window.top.Capacitor || window.Capacitor)?.isNativePlatform?.(); } catch { return false; } })();
+      if (!noApp) { voltarAoLugar(); setTimeout(() => a.ir(), 60); return; }
+      const pn = painel; painel = null; acender(false); m.classList.add("df-anima"); m.style.transform = `translate3d(${W()}px,0,0)`; if (pn) { pn.classList.add("df-anima"); pn.style.width = "100%"; }
+      a.ir(); setTimeout(() => { limparEstilo(m); pn?.remove(); }, 1100); return;
+    }
     m.classList.add("df-anima"); m.style.transform = `translate3d(${l === "dir" ? W() : -W()}px,0,0)`; m.style.opacity = "0";
     setTimeout(() => {
       acender(false); limparEstilo(m); a.ir();
