@@ -8,16 +8,16 @@
 // ?conversa=ID, ?entregador=UID (chamar uma pessoa específica).
 // =====================================================
 import { copiarTexto } from "./copiar.js?v=1";
-import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem } from "./rede.js?v=274";
+import { $, toast, abrirOpcoes, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem } from "./rede.js?v=275";
 import { confirmarHF } from "./confirmar.js?v=31";
 import { ligar } from "./chamadas.js?v=46";
-import { criarMapa, buscarRota, buscarEndereco, enderecoDoPonto } from "./mapa-vivo.js?v=4";
+import { criarMapa, buscarRota, buscarEndereco, enderecoDoPonto } from "./mapa-vivo.js?v=5";
 import {
   SERVICOS, VEICULOS, MODALIDADES, TAMANHOS, PAGAMENTOS, ATIVAS, NOMES_ETAPA, ELOGIOS, MOTIVOS_CANCELAR, RAIOS, VALOR_MIN, VALOR_MAX,
   modalidadesDe, modalidadesDoVeiculo, textoStatus, passo, pinEm, expirada, faixaValor, valorSugerido, minutosAte, distanciaKm, kmPelaRua,
   geohash, vizinhos, gerarPin, noBrasil, reais, textoKm, textoMin, formatarPlaca
 } from "./corridas-base.js?v=1";
-import { h, ic, icExtra, veicIcone, botao, ms, hora, dataCurta, textoVeiculo, avatar, avisarSom, lerGps, garantirConversa, irPara, abrirTela, semResposta, vazioRede, aproximar, pontoExato, lerEnderecos, comEnderecos, acaoCorrida } from "./entregas-comum.js?v=48";
+import { h, ic, icExtra, veicIcone, botao, ms, hora, textoVeiculo, avatar, avisarSom, lerGps, garantirConversa, irPara, abrirTela, semResposta, vazioRede, aproximar, linha, grupo, trajeto, barraEtapas, itemPedido, PAGA, pontoExato, lerEnderecos, comEnderecos, acaoCorrida } from "./entregas-comum.js?v=49";
 import { EM_BREVE, pararComEmBreve } from "./em-breve.js?v=4";
 if (EM_BREVE.corridas) await pararComEmBreve("Entregas e corridas", "Pedir corrida e enviar entregas pelo Help Floripa chega na próxima atualização.");
 
@@ -173,67 +173,31 @@ function pintar() {
     frag.appendChild(n);
   }
   if (!S.origem || !S.destino) {
-    frag.appendChild(h("p", "ent-sub", S.servico === "corrida"
-      ? "Escolha a partida e o destino. Você vê o carro chegando no mapa, o nome, a foto e a placa de quem vai te levar."
-      : "Escolha onde buscar e onde entregar. Depois da coleta, você acompanha a encomenda no mapa até chegar."));
-    frag.appendChild(blocoQuem());
+    frag.appendChild(grupo(linhaQuem()));
     p.replaceChildren(frag);
     return;
   }
-  if (S.rota) {
-    const sub = h("p", "ent-sub", `${textoKm(S.rota.km)} pela rua${S.rota.real ? "" : " (aproximado)"} · cerca de ${textoMin(S.rota.min)}`);
-    frag.appendChild(sub);
-  }
-  // Veículos
-  frag.appendChild(h("h3", null, S.servico === "corrida" ? "Como você vai" : "Como vai a encomenda"));
-  const ops = h("div", "ent-ops"); ops.setAttribute("role", "radiogroup");
+  if (S.rota) frag.appendChild(h("p", "ent-sub", `${textoKm(S.rota.km)}${S.rota.real ? "" : " (aproximado)"} · cerca de ${textoMin(S.rota.min)}`));
+  const ops = h("div", "ent-ops"); ops.setAttribute("role", "radiogroup"); ops.setAttribute("aria-label", S.servico === "corrida" ? "Como você vai" : "Como vai a encomenda");
   for (const m of modalidadesDe(S.servico)) ops.appendChild(opcaoModalidade(m));
   frag.appendChild(ops);
   if (S.servico === "entrega") {
-    frag.appendChild(h("h3", null, "O que vai"));
-    const c = campo("O que é? (ex.: documentos, bolo, notebook)", "text", S.oque, (v) => { S.oque = v; atualizarBotao(); }, 80);
-    c.querySelector("input").id = "entOque";
-    frag.appendChild(c);
-    const tam = h("div", "ent-chips");
-    for (const [k, t] of Object.entries(TAMANHOS)) {
-      const b = h("button", "ent-chip"); b.type = "button"; b.setAttribute("aria-pressed", String(S.tamanho === k)); b.dataset.tam = k;
-      b.append(h("b", null, t.nome)); b.title = t.desc;
-      b.addEventListener("click", () => {
-        S.tamanho = k;
-        // Tamanho que não cabe no veículo: troca para um que cabe.
-        if (!MODALIDADES[S.mod].tamanhos.includes(k)) { const novo = modalidadesDe("entrega").find((m) => m.tamanhos.includes(k) && (!S.para || m.veiculo === S.para.veiculo)); if (novo) { S.mod = novo.k; S.valorMexido = false; recalcularValor(); } else if (S.para) toast(`${t.nome} não cabe no veículo de ${S.para.nome}.`); }
-        pintar();
-      });
-      tam.appendChild(b);
-    }
-    frag.appendChild(tam);
-    frag.appendChild(h("p", "ent-sub", TAMANHOS[S.tamanho].desc));
-    frag.appendChild(h("h3", null, "Quem recebe"));
-    if (!S.dest) {
-      const d = h("div", "ent-duplo");
-      d.append(campo("Nome", "text", S.contato.nome, (v) => (S.contato.nome = v), 80), campo("Telefone", "tel", S.contato.telefone, (v) => (S.contato.telefone = v), 20));
-      frag.appendChild(d);
-    }
+    const i = h("input", "ent-oque"); i.id = "entOque"; i.type = "text"; i.maxLength = 80; i.value = S.oque; i.placeholder = "O que vai? Ex.: documentos, bolo"; i.setAttribute("aria-label", "O que vai"); i.enterKeyHint = "done";
+    i.addEventListener("input", () => { S.oque = i.value; atualizarBotao(); });
+    i.addEventListener("keydown", (e) => { if (e.key === "Enter") i.blur(); });
+    frag.appendChild(i);
   }
-  frag.appendChild(campo(S.servico === "corrida" ? "Recado para o motorista (opcional)" : "Instruções (apto, portaria, ponto de referência)", "textarea", S.contato.obs, (v) => (S.contato.obs = v), 300));
-  frag.appendChild(blocoQuem());
-  // Oferta
-  frag.appendChild(h("h3", null, "Sua oferta"));
-  frag.appendChild(blocoOferta());
-  frag.appendChild(h("h3", null, "Pagamento"));
-  const pg = h("div", "ent-chips");
-  if (S.presente) pg.appendChild(h("span", "ent-chip", `Presente · pago por ${(S.presente.deNome || "quem deu").split(" ")[0]}`)).setAttribute("aria-pressed", "true");
-  else
-  for (const [k, nome] of Object.entries(S.presente ? {} : PAGAMENTOS)) {
-    const b = h("button", "ent-chip", k === "pix" ? "Pix" : k === "dinheiro" ? "Dinheiro" : "Cartão"); b.type = "button"; b.title = nome; b.setAttribute("aria-pressed", String(S.pagamento === k));
-    b.addEventListener("click", () => { S.pagamento = k; pg.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); });
-    pg.appendChild(b);
-  }
-  frag.appendChild(pg);
-  const nota = h("div", "ent-nota"); nota.append(ic("cadeado"), h("span", null, `O pagamento é feito direto para quem leva, quando ${S.servico === "corrida" ? "a viagem termina" : "a encomenda é entregue"}. O Help Floripa conecta vocês e não cobra nada nesta etapa.`));
-  frag.appendChild(nota);
+  frag.appendChild(grupo(
+    S.servico === "entrega" && linha("Tamanho", TAMANHOS[S.tamanho].nome, escolherTamanho, { id: "btTamanho" }),
+    linha(S.servico === "corrida" ? "Recado para o motorista" : S.dest ? "Instruções" : "Quem recebe", resumoContato(), abrirContato, { id: "btContato" }),
+    linhaQuem(),
+    S.presente ? linha("Pagamento", `Presente · pago por ${(S.presente.deNome || "quem deu").split(" ")[0]}`)
+      : linha("Pagamento", S.pagamento === "pix" ? "Pix direto" : PAGA[S.pagamento], escolherPagamento, { id: "btPagamento" })));
+  const pe = h("div", "ent-pe");
+  pe.appendChild(blocoOferta());
   const btn = botao("", "ent-btn", criarPedido); btn.id = "btPedir";
-  frag.appendChild(btn);
+  pe.appendChild(btn);
+  frag.appendChild(pe);
   p.replaceChildren(frag);
   atualizarBotao();
 }
@@ -247,6 +211,30 @@ function linhaEndereco(qual, letra, rotulo, ponto, vazio) {
   b.append(l, t);
   b.addEventListener("click", () => abrirEndereco(qual));
   return b;
+}
+function resumoContato() {
+  const c = S.contato;
+  if (S.servico === "corrida" || S.dest) return c.obs.trim() ? c.obs.trim() : "Opcional";
+  return c.nome.trim() || c.telefone.trim() || (c.obs.trim() ? "Com instruções" : "Opcional");
+}
+function escolherTamanho() {
+  abrirOpcoes("Tamanho", Object.entries(TAMANHOS).map(([k, t]) => ({ rotulo: t.nome, sub: t.desc, marcado: S.tamanho === k, fn: () => {
+    S.tamanho = k;
+    // Tamanho que não cabe no veículo: troca para um que cabe.
+    if (!MODALIDADES[S.mod].tamanhos.includes(k)) { const novo = modalidadesDe("entrega").find((m) => m.tamanhos.includes(k) && (!S.para || m.veiculo === S.para.veiculo)); if (novo) { S.mod = novo.k; S.valorMexido = false; recalcularValor(); } else if (S.para) toast(`${t.nome} não cabe no veículo de ${S.para.nome}.`); }
+    pintar();
+  } })));
+}
+function escolherPagamento() {
+  abrirOpcoes("Pagamento", Object.entries(PAGAMENTOS).map(([k, nome]) => ({ rotulo: nome, marcado: S.pagamento === k, fn: () => { S.pagamento = k; pintar(); } })),
+    `Você paga direto para quem leva, quando ${S.servico === "corrida" ? "a viagem termina" : "a encomenda é entregue"}. O Help Floripa só conecta vocês.`);
+}
+function abrirContato() {
+  const corrida = S.servico === "corrida", novo = { ...S.contato };
+  const { corpo, fechar } = abrirTela(corrida ? "Recado para o motorista" : S.dest ? "Instruções" : "Quem recebe");
+  if (!corrida && !S.dest) corpo.append(campo("Nome", "text", novo.nome, (v) => (novo.nome = v), 80), campo("Telefone", "tel", novo.telefone, (v) => (novo.telefone = v), 20));
+  corpo.appendChild(campo(corrida ? "Recado" : "Instruções (apto, portaria, ponto de referência)", "textarea", novo.obs, (v) => (novo.obs = v), 300));
+  corpo.appendChild(botao("Salvar", "ent-btn", () => { S.contato = novo; fechar(); pintar(); }));
 }
 function campo(rotulo, tipo, valor, aoMudar, max) {
   const l = h("label", "ent-campo");
@@ -285,14 +273,13 @@ function opcaoModalidade(m) {
   const tx = h("span");
   tx.append(h("b", null, m.nome));
   const pt = pertoDe(m.veiculo);
-  const linha = h("small");
-  if (!doPara) linha.textContent = `${S.para.nome.split(" ")[0]} não usa ${VEICULOS[m.veiculo].nome.toLowerCase()}`;
-  else if (longe) linha.textContent = `Até ${m.maxKm} km`;
-  else if (!cabe) linha.textContent = `Não cabe: ${TAMANHOS[S.tamanho].nome.toLowerCase()}`;
-  else if (S.para) linha.textContent = m.desc;
-  else if (pt.n) { const s = h("span", "perto", `${pt.n} perto`); linha.append(s, document.createTextNode(` · chega em ~${pt.min} min`)); }
-  else linha.textContent = m.desc;
-  tx.appendChild(linha);
+  const sub = h("small");
+  if (!doPara) sub.textContent = `${S.para.nome.split(" ")[0]} não usa ${VEICULOS[m.veiculo].nome.toLowerCase()}`;
+  else if (longe) sub.textContent = `Até ${m.maxKm} km`;
+  else if (!cabe) sub.textContent = `Não cabe: ${TAMANHOS[S.tamanho].nome.toLowerCase()}`;
+  else if (!S.para && pt.n) sub.append(h("span", "perto", `${pt.n} perto`), document.createTextNode(` · chega em ~${pt.min} min`));
+  else if (S.mod === m.k) sub.textContent = m.desc;
+  if (sub.textContent) tx.appendChild(sub);
   const preco = h("span", "preco");
   if (S.rota) { preco.textContent = reais(valorSugerido(m.k, km, minutosDe(m.k))); preco.appendChild(h("small", null, textoMin(minutosDe(m.k)))); }
   b.append(icb, tx, preco);
@@ -307,7 +294,6 @@ function recalcularValor() {
 }
 function blocoOferta() {
   recalcularValor();
-  const caixa = h("div");
   const of = h("div", "ent-oferta");
   const menos = h("button", null, "−"); menos.type = "button"; menos.setAttribute("aria-label", "Diminuir R$ 1");
   const mais = h("button", null, "+"); mais.type = "button"; mais.setAttribute("aria-label", "Aumentar R$ 1");
@@ -322,7 +308,7 @@ function blocoOferta() {
     const f = faixa();
     const baixo = S.valor < f.baixo;
     dica.className = baixo ? "baixo" : "";
-    dica.textContent = baixo ? `Abaixo do sugerido (${reais(f.sugerido)}): pode demorar` : `Sugerido: ${reais(f.sugerido)}`;
+    dica.textContent = baixo ? `Sugerido ${reais(f.sugerido)}: pode demorar` : `Sua oferta · sugerido ${reais(f.sugerido)}`;
     if (S.presente) dica.textContent += ` · presente até ${reais(valorTeto())}`;
     atualizarBotao();
   };
@@ -336,31 +322,11 @@ function blocoOferta() {
   inp.addEventListener("blur", () => { const v = Number(String(inp.value).replace(/[^\d,.]/g, "").replace(/\.(?=\d{3})/g, "").replace(",", ".")); if (Number.isFinite(v) && v > 0) mudar(v); else mostrar(); });
   inp.addEventListener("keydown", (e) => { if (e.key === "Enter") inp.blur(); });
   mostrar();
-  caixa.appendChild(of);
-  const n = h("div", "ent-nota"); n.append(ic("ajuda"), h("span", null, "A sugestão vem da distância e do tempo. Você decide quanto oferece: valores maiores costumam ser aceitos mais rápido."));
-  caixa.appendChild(n);
-  return caixa;
+  return of;
 }
-function blocoQuem() {
-  const box = h("div");
-  box.appendChild(h("h3", null, S.servico === "corrida" ? "Quem leva você" : "Quem leva"));
-  const b = h("button", "ent-quem"); b.type = "button"; b.id = "btQuem";
-  const av = h("span", "avatar");
-  const tx = h("span");
-  if (S.para) {
-    avatar(av, S.para.foto, S.para.nome);
-    tx.append(h("b", null, S.para.nome), h("small", null, `${textoVeiculo(S.para)} · só ${S.para.nome.split(" ")[0]} recebe o pedido`));
-    const x = h("span", "x"); x.appendChild(ic("fechar")); x.title = "Voltar para qualquer pessoa perto";
-    x.addEventListener("click", (e) => { e.stopPropagation(); S.para = null; pintar(); vigiarPerto(true); });
-    b.append(av, tx, x);
-  } else {
-    av.appendChild(ic("lupa"));
-    tx.append(h("b", null, `Qualquer ${SERVICOS[S.servico].quem} perto`), h("small", null, `Mais rápido. Tem um ${SERVICOS[S.servico].quem} de confiança? Toque para chamar ele.`));
-    b.append(av, tx);
-  }
-  b.addEventListener("click", abrirEscolherQuem);
-  box.appendChild(b);
-  return box;
+function linhaQuem() {
+  const nome = S.para?.nome.split(" ")[0];
+  return linha(S.servico === "corrida" ? "Quem leva você" : "Quem leva", S.para ? S.para.nome : "Qualquer um perto", abrirEscolherQuem, { id: "btQuem", sub: S.para ? `Só ${nome} recebe o pedido` : "" });
 }
 function atualizarBotao() {
   const b = $("btPedir"); if (!b) return;
@@ -447,13 +413,13 @@ function abrirEndereco(qual) {
     return b;
   };
   const fixos = h("div");
-  fixos.appendChild(item(ic("bussola"), "Usar minha localização", "Pelo GPS do aparelho", async () => {
+  fixos.appendChild(item(icExtra("mira"), "Usar minha localização", "", async () => {
     const p = await lerGps(); if (!p || !noBrasil(p)) { toast("Não foi possível pegar sua localização. Ative o GPS ou busque o endereço."); return; }
     S.minha = p; M?.marcar("eu", "eu", p);
     const e = await enderecoDoPonto(p);
     escolher({ ...p, nome: e?.nome || "Minha localização", sub: e?.sub || "" });
   }));
-  fixos.appendChild(item(ic("local"), "Escolher no mapa", "Arraste o mapa até o ponto", () => { fechar(); escolherNoMapa(qual); }));
+  fixos.appendChild(item(ic("local"), "Escolher no mapa", "", () => { fechar(); escolherNoMapa(qual); }));
   const rec = locaisRecentes();
   const lista = h("div");
   const mostrarRecentes = () => {
@@ -534,34 +500,30 @@ function textoConvite(nome) {
   return `${nome ? nome.split(" ")[0] + ", q" : "Q"}uero te chamar para ${S.servico === "corrida" ? "corridas" : "entregas"} pelo Help Floripa. Faça seu cadastro de entregador (é rápido) e eu te chamo direto pelo app: ${linkConvite()}`;
 }
 function blocoConvidar(nome) {
-  const box = h("div", "eg-convite");
-  const tx = h("span", null, nome ? `${nome} ainda não é entregador no Help Floripa. Convide para se cadastrar: depois você chama ${nome.split(" ")[0]} direto por aqui.` : "Seu entregador ou motorista ainda não está no Help Floripa? Convide para se cadastrar e chame direto por aqui.");
-  box.appendChild(tx);
-  const acoes = h("div", "ent-acoes");
-  const w = h("a", "ent-acao"); w.href = `https://wa.me/?text=${encodeURIComponent(textoConvite(nome))}`; w.target = "_blank"; w.rel = "noopener"; w.append(ic("whats"), document.createTextNode("WhatsApp"));
-  const c = h("button", "ent-acao"); c.type = "button"; c.append(ic("compartilhar"), document.createTextNode("Enviar convite"));
-  c.addEventListener("click", async () => {
+  const box = h("div");
+  if (nome) box.appendChild(h("p", "ent-sub", `${nome} ainda não é entregador no Help Floripa.`));
+  const w = linha("Convidar pelo WhatsApp", "", () => window.open(`https://wa.me/?text=${encodeURIComponent(textoConvite(nome))}`, "_blank", "noopener"), { icone: "whats" });
+  const c = linha("Enviar convite", "", async () => {
     const t = textoConvite(nome);
     try { if (navigator.share) { await navigator.share({ title: "Help Floripa", text: t }); return; } } catch (e) { if (e?.name === "AbortError") return; }
-    toast(await copiarTexto(t) ? "Convite copiado" : "Não foi possível copiar. Use o botão WhatsApp.");
-  });
-  acoes.append(w, c);
-  const caixa = h("div"); caixa.append(box, acoes);
-  return caixa;
+    toast(await copiarTexto(t) ? "Convite copiado" : "Não foi possível copiar. Use o WhatsApp.");
+  }, { icone: "compartilhar" });
+  box.appendChild(grupo(w, c));
+  return box;
 }
 async function abrirEscolherQuem() {
   const quem = SERVICOS[S.servico].quem;
   const { corpo, campo, fechar } = abrirTela(`Escolher ${quem}`, { busca: true, placeholder: `@ do ${quem} no Help Floripa` });
-  const linha = (icone, titulo, sub, fn, ativo) => {
+  const pessoa = (icone, titulo, sub, fn, ativo) => {
     const b = h("button", "ent-res"); b.type = "button";
     const i = h("span", "ic"); i.appendChild(icone);
     const t = h("span"); t.append(h("b", null, titulo)); if (sub) t.appendChild(h("small", null, sub));
-    b.append(i, t); if (ativo) b.style.background = "var(--soft)";
+    b.append(i, t); if (ativo) b.setAttribute("aria-current", "true");
     b.addEventListener("click", fn);
     return b;
   };
   const res = h("div"), fixos = h("div");
-  fixos.appendChild(linha(ic("lupa"), `Qualquer ${quem} perto`, "O primeiro que aceitar leva (mais rápido)", () => { S.para = null; fechar(); pintar(); vigiarPerto(true); }, !S.para));
+  fixos.appendChild(pessoa(ic("lupa"), `Qualquer ${quem} perto`, "O primeiro que aceitar leva", () => { S.para = null; fechar(); pintar(); vigiarPerto(true); }, !S.para));
   corpo.append(res, fixos);
   // Favoritos e quem já levou para a pessoa.
   const conhecidos = h("div"); corpo.appendChild(conhecidos);
@@ -581,7 +543,7 @@ async function abrirEscolherQuem() {
         if (!r.cadastro) continue;
         const fav = (dados.entregadoresFavoritos || []).includes(uid);
         const av = h("span", "avatar"); av.style.cssText = "width:38px;height:38px;border-radius:50%;overflow:hidden;display:grid;place-items:center"; avatar(av, r.foto, r.nome);
-        const b = linha(av, r.nome, `${fav ? "★ Favorito · " : ""}${textoVeiculo(r.cadastro)}${r.cadastro.status !== "ativo" ? " · pausado" : ""}`, async () => {
+        const b = pessoa(av, r.nome, `${fav ? "Favorito · " : ""}${textoVeiculo(r.cadastro)}${r.cadastro.status !== "ativo" ? " · pausado" : ""}`, async () => {
           if (await escolherEntregadorPorUid(uid)) { fechar(); pintar(); aoMudarRota(true); vigiarPerto(true); }
         }, S.para?.uid === uid);
         b.querySelector(".ic").replaceWith(av);
@@ -605,7 +567,7 @@ async function abrirEscolherQuem() {
         res.replaceChildren();
         if (!r.cadastro) { res.appendChild(blocoConvidar(r.nome)); return; }
         const av = h("span", "avatar"); av.style.cssText = "width:38px;height:38px;border-radius:50%;overflow:hidden;display:grid;place-items:center"; avatar(av, r.foto, r.nome);
-        const b = linha(av, r.nome, `@${nick} · ${textoVeiculo(r.cadastro)}${r.cadastro.status !== "ativo" ? " · pausado agora" : ""}`, async () => {
+        const b = pessoa(av, r.nome, `@${nick} · ${textoVeiculo(r.cadastro)}${r.cadastro.status !== "ativo" ? " · pausado agora" : ""}`, async () => {
           if (await escolherEntregadorPorUid(uid)) { fechar(); pintar(); aoMudarRota(true); vigiarPerto(true); }
         });
         b.querySelector(".ic").replaceWith(av); b.dataset.achado = uid;
@@ -713,13 +675,12 @@ function desenharPedido() {
 
 function resumoPedido(c) {
   const r = h("div", "ent-resumo");
-  const lin = (a, b) => { const d = h("div"); d.append(h("span", null, a), h("b", null, b)); r.appendChild(d); };
-  lin(c.servico === "corrida" ? "Partida" : "Coleta", c.origem?.nome || "");
-  lin(c.servico === "corrida" ? "Destino" : "Entrega", c.destino?.nome || "");
-  if (c.pacote) lin("O que vai", `${c.pacote.oque} (${TAMANHOS[c.pacote.tamanho]?.nome || ""})`);
-  lin("Veículo", MODALIDADES[c.modalidade]?.nome || "");
-  lin("Distância", `${textoKm(c.km || 0)} · ~${textoMin(c.min || 0)}`);
-  lin("Oferta", `${reais(c.valor)} · ${c.pagamento === "pix" ? "Pix" : c.pagamento === "dinheiro" ? "Dinheiro" : c.pagamento === "presente" ? "Presente (paga quem deu)" : "Cartão"}`);
+  r.appendChild(trajeto(c.origem, c.destino));
+  const l = h("div", "lin");
+  l.append(h("span", null, [c.pacote?.oque, c.pacote && TAMANHOS[c.pacote.tamanho]?.nome, MODALIDADES[c.modalidade]?.nome, textoKm(c.km || 0)].filter(Boolean).join(" · ")),
+    h("b", null, `${reais(c.valor)} · ${PAGA[c.pagamento] || "Cartão"}`));
+  r.appendChild(l);
+  if (c.pagamento === "presente") r.appendChild(h("span", null, "É um presente: paga quem deu."));
   return r;
 }
 
@@ -734,18 +695,14 @@ function telaProcurando() {
   const box = h("div", "ent-busca");
   const radar = h("div", "radar"); radar.appendChild(veicIcone(c.veiculo));
   box.append(radar, h("h2", null, c.paraId ? "Chamando seu entregador" : textoStatus(c)));
-  box.appendChild(h("p", null, c.paraId ? "Só a pessoa que você escolheu recebe este pedido." : `Procurando num raio de ${c.raioKm || 5} km · ${seg < 60 ? "agora há pouco" : `há ${Math.floor(seg / 60)} min`}`));
+  box.appendChild(h("p", null, c.paraId ? "Só quem você escolheu recebe este pedido." : `Até ${c.raioKm || 5} km${seg < 60 ? "" : ` · há ${Math.floor(seg / 60)} min`}`));
   const frag = document.createDocumentFragment();
   frag.appendChild(box);
   if (papel === "cliente") {
-    if (seg > 75 && !c.paraId) {
-      const n = h("div", "ent-nota alerta"); n.append(ic("alerta"), h("span", null, "Está demorando? Aumentar a oferta costuma ajudar alguém perto a aceitar."));
-      frag.appendChild(n);
-    }
-    const ac = h("div", "ent-acoes");
+    if (seg > 75 && !c.paraId) box.appendChild(h("p", "dica", "Está demorando? Uma oferta maior costuma ajudar."));
+    const ac = h("div", "ent-mais");
     for (const add of [2, 5]) {
-      const b = h("button", "ent-acao"); b.type = "button"; b.dataset.mais = String(add);
-      b.append(h("b", null, `+ ${reais(add)}`), document.createTextNode(`Oferta: ${reais(c.valor + add)}`));
+      const b = h("button", null, `+ ${reais(add)}`); b.type = "button"; b.dataset.mais = String(add); b.setAttribute("aria-label", `Aumentar a oferta para ${reais(c.valor + add)}`);
       b.addEventListener("click", async () => {
         try { await acaoCorrida("oferta", { id: c.id, valor: Math.min(VALOR_MAX, c.valor + add) }); toast("Oferta aumentada"); }
         catch (e) { toast("Não foi possível: " + e.message); }
@@ -756,7 +713,7 @@ function telaProcurando() {
   }
   if (papel === "destinatario") frag.appendChild(h("p", "ent-sub", `${c.clienteNome || "Alguém"} está enviando algo para você.`));
   frag.appendChild(resumoPedido(c));
-  if (papel === "cliente") frag.appendChild(botao("Cancelar pedido", "ent-btn perigo", () => cancelar()));
+  if (papel === "cliente") frag.appendChild(grupo(linha("Cancelar pedido", "", () => cancelar(), { perigo: true })));
   p.replaceChildren(frag);
 }
 function vigiarPertoProcurando() {
@@ -779,13 +736,13 @@ function telaExpirada() {
   topo("Ninguém aceitou", "", false);
   M?.tirarRadar();
   const box = h("div", "ent-fim");
-  const i = h("div", "ok"); i.style.background = "var(--soft)"; i.style.color = "var(--muted)"; i.appendChild(ic("relogio"));
-  box.append(i, h("h2", null, "Ninguém aceitou a tempo"), h("p", "ent-sub", "Pode ser que não tenha ninguém online perto agora. Tente de novo com uma oferta maior ou chame um entregador que você conhece."));
+  const i = h("div", "ok"); i.classList.add("neutro"); i.appendChild(ic("relogio"));
+  box.append(i, h("h2", null, "Ninguém aceitou a tempo"), h("p", "ent-sub", "Tente de novo com uma oferta maior ou chame alguém que você conhece."));
   const frag = document.createDocumentFragment();
   frag.append(box, resumoPedido(c));
   if (papel === "cliente") {
     frag.appendChild(botao("Pedir de novo", "ent-btn", async () => { await cancelarSilencioso("Ninguém aceitou a tempo"); pedirDeNovo(c, true); }));
-    frag.appendChild(botao("Fechar pedido", "ent-btn sec", async () => { await cancelarSilencioso("Ninguém aceitou a tempo"); novoPedido(); }));
+    frag.appendChild(botao("Fechar pedido", "ent-texto", async () => { await cancelarSilencioso("Ninguém aceitou a tempo"); novoPedido(); }));
   }
   p.replaceChildren(frag);
 }
@@ -802,7 +759,7 @@ function telaAndamento() {
   const corrida = c.servico === "corrida";
   // Marcador de quem leva: depois da coleta, na entrega, mostra a encomenda junto.
   if (c.pos && M) {
-    const rotulo = c.status === "em_rota" && !corrida ? "📦" : "";
+    const rotulo = c.status === "em_rota" && !corrida ? "Encomenda" : "";
     if (M.posicao("leva")) M.mover("leva", c.pos, { rumo: c.pos.rumo });
     else M.marcar("leva", "veiculo", c.pos, { veiculo: c.veiculo, rumo: c.pos.rumo, rotulo });
     const el = document.querySelector(".mv-veic:not(.livre) em");
@@ -817,19 +774,15 @@ function telaAndamento() {
   const forte = h("strong"); forte.id = "entEta"; eta.appendChild(forte);
   frag.appendChild(eta);
   const sub = h("p", "ent-sub"); sub.id = "entEtaSub"; frag.appendChild(sub);
-  // Etapas
-  const ps = h("div", "ent-passos"), nomes = h("div", "ent-passos-nomes");
-  const agora = passo(c.status);
-  NOMES_ETAPA[corrida ? "corrida" : "entrega"].forEach((n, i) => { ps.appendChild(h("i", i < agora ? "feito" : i === agora ? "agora" : "")); nomes.appendChild(i === agora ? h("b", null, n) : h("span", null, n)); });
-  frag.append(ps, nomes);
+  frag.appendChild(barraEtapas(NOMES_ETAPA[corrida ? "corrida" : "entrega"], passo(c.status)));
   // Quem leva
   const mot = h("div", "ent-motorista");
   const av = h("div", "avatar"); avatar(av, fotoEnt, e.nome);
   const tx = h("div");
   tx.append(h("b", null, e.nome || "Entregador"));
-  const nota = notaEnt?.n ? `★ ${(notaEnt.soma / notaEnt.n).toFixed(1).replace(".", ",")} (${notaEnt.n})` : "Novo no Help Floripa";
-  const sm = h("small"); const st = h("span", "ent-estrela", nota); sm.append(st, document.createTextNode(` · ${VEICULOS[e.veiculo]?.nome || ""}`)); tx.appendChild(sm);
-  tx.appendChild(h("small", null, [e.modelo, e.cor].filter(Boolean).join(" · ")));
+  const nota = notaEnt?.n ? `★ ${(notaEnt.soma / notaEnt.n).toFixed(1).replace(".", ",")} (${notaEnt.n})` : "Novo por aqui";
+  const sm = h("small"); sm.append(h("span", notaEnt?.n ? "ent-estrela" : null, nota)); tx.appendChild(sm);
+  tx.appendChild(h("small", null, [e.modelo || VEICULOS[e.veiculo]?.nome, e.cor?.toLowerCase()].filter(Boolean).join(" · ")));
   mot.append(av, tx);
   if (e.placa) mot.appendChild(h("span", "ent-placa", formatarPlaca(e.placa)));
   frag.appendChild(mot);
@@ -838,18 +791,18 @@ function telaAndamento() {
     const pin = h("div", "ent-pin");
     const t = h("div");
     t.append(h("b", null, corrida ? "PIN para embarcar" : "PIN da entrega"),
-      h("small", null, corrida ? `Diga este código a ${(e.nome || "quem leva").split(" ")[0]} quando entrar no carro. Confira a placa antes.`
-        : papel === "destinatario" ? "Passe este código ao entregador quando receber a encomenda." : "Passe este código para quem vai receber: o entregador só finaliza com ele."));
+      h("small", null, corrida ? "Confira a placa e diga ao entrar." : papel === "destinatario" ? "Diga ao entregador quando receber." : "Quem recebe diz ao entregador."));
     const n = h("strong", null, pinPedido); n.id = "entPin";
     pin.append(t, n);
     frag.appendChild(pin);
     if (!corrida && papel === "cliente" && !c.destinatarioId) {
-      const b = botao("Enviar o PIN para quem recebe", "ent-btn sec", async () => {
+      const b = botao("Enviar", "ent-mini", async () => {
         const t2 = `Sua encomenda (${c.pacote?.oque || "pedido"}) está a caminho pelo Help Floripa. Quando o entregador ${e.nome ? "(" + e.nome.split(" ")[0] + ") " : ""}chegar, passe este código: ${pinPedido}`;
         try { if (navigator.share) { await navigator.share({ text: t2 }); return; } } catch { return; }
         navigator.clipboard?.writeText(t2).then(() => toast("Mensagem copiada"), () => toast(t2));
       });
-      frag.appendChild(b);
+      b.setAttribute("aria-label", "Enviar o PIN para quem recebe");
+      pin.appendChild(b);
     }
   }
   if (c.pos && Date.now() - ms(c.pos.em) > 90000) frag.appendChild(h("div", "ent-gps", `Sem sinal do GPS de ${(e.nome || "quem leva").split(" ")[0]} há ${Math.round((Date.now() - ms(c.pos.em)) / 60000)} min (pode estar sem internet).`));
@@ -862,7 +815,7 @@ function telaAndamento() {
   acao("escudo", "Segurança", () => abrirSeguranca(c));
   frag.appendChild(ac);
   frag.appendChild(resumoPedido(c));
-  if (papel === "cliente" && c.status !== "em_rota") frag.appendChild(botao("Cancelar pedido", "ent-btn perigo", () => cancelar()));
+  if (papel === "cliente" && c.status !== "em_rota") frag.appendChild(grupo(linha("Cancelar pedido", "", () => cancelar(), { perigo: true })));
   p.replaceChildren(frag);
   atualizarEta();
 }
@@ -912,64 +865,62 @@ function telaConcluida() {
   const i = h("div", "ok"); i.appendChild(ic("check")); box.appendChild(i);
   box.appendChild(h("h2", null, c.servico === "corrida" ? "Você chegou!" : papel === "destinatario" ? "Encomenda entregue" : "Entregue!"));
   const dur = ms(c.concluidaEm) && ms(c.aceitaEm) ? Math.round((ms(c.concluidaEm) - ms(c.aceitaEm)) / 60000) : 0;
-  box.appendChild(h("p", "ent-sub", `${hora(c.concluidaEm)}${dur ? ` · ${textoMin(dur)} desde o aceite` : ""} · ${reais(c.valor)} (${c.pagamento === "presente" ? "presente" : PAGAMENTOS[c.pagamento] || ""})`));
+  box.appendChild(h("p", "ent-sub", `${hora(c.concluidaEm)}${dur ? ` · levou ${textoMin(dur)}` : ""} · ${reais(c.valor)} · ${PAGA[c.pagamento] || ""}`));
   const frag = document.createDocumentFragment();
   frag.appendChild(box);
   if (papel === "cliente" && !c.avaliacao) frag.appendChild(blocoAvaliar(c));
-  else if (c.avaliacao) frag.appendChild(h("p", "ent-sub", `Sua avaliação: ${"★".repeat(c.avaliacao.nota)}${"☆".repeat(5 - c.avaliacao.nota)}`));
-  if (papel === "cliente" && c.entregadorId) frag.appendChild(botao(`Dar uma gorjeta para ${(e.nome || "quem levou").split(" ")[0]}`, "ent-btn sec", () => irPara(`presentes.html?gorjeta=${encodeURIComponent(c.id)}`)));
+  else if (c.avaliacao) frag.appendChild(h("p", "ent-sub", `Sua avaliação: ${c.avaliacao.nota} de 5 estrelas`));
   if (papel === "pagador") frag.appendChild(h("p", "ent-sub", `Você deu esta ${c.servico} de presente: pague ${reais(c.valor)} direto para ${(e.nome || "quem levou").split(" ")[0]}.`));
   if (papel === "cliente" && c.entregadorId) {
     const fav = (dados.entregadoresFavoritos || []).includes(c.entregadorId);
-    const b = botao(fav ? `${(e.nome || "").split(" ")[0]} está nos seus favoritos` : `Salvar ${(e.nome || "").split(" ")[0] || "entregador"} nos favoritos`, "ent-btn sec", async () => {
-      if (fav) return;
+    const q = (e.nome || "").split(" ")[0] || "entregador";
+    const b = linha(fav ? `${q} está nos seus favoritos` : `Salvar ${q} nos favoritos`, "", fav ? null : async () => {
       try {
         await fb.setDoc(fb.doc(fb.db, "usuarios", eu.uid), { entregadoresFavoritos: fb.arrayUnion(c.entregadorId) }, { merge: true });
         dados.entregadoresFavoritos = [...(dados.entregadoresFavoritos || []), c.entregadorId];
         toast("Salvo: da próxima vez você chama direto");
         telaConcluida();
       } catch (er) { toast("Não foi possível salvar: " + erroAmigavel(er)); }
-    });
-    frag.appendChild(b);
-  }
-  frag.appendChild(resumoPedido(c));
+    }, { icone: "estrela" });
+    frag.append(resumoPedido(c), grupo(linha(`Dar uma gorjeta para ${q}`, "", () => irPara(`presentes.html?gorjeta=${encodeURIComponent(c.id)}`), { icone: "presente" }), b));
+  } else frag.appendChild(resumoPedido(c));
   if (papel === "cliente") {
     frag.appendChild(botao("Pedir de novo", "ent-btn", () => pedirDeNovo(c)));
-    frag.appendChild(botao("Novo pedido", "ent-btn sec", () => novoPedido()));
+    frag.appendChild(botao("Novo pedido", "ent-texto", () => novoPedido()));
   }
   p.replaceChildren(frag);
 }
+let avalia = { id: "" };
 function blocoAvaliar(c) {
-  const box = h("div");
-  box.appendChild(h("h3", null, `Como foi com ${(c.entregador?.nome || "quem levou").split(" ")[0]}?`));
-  let nota = 0; const elogios = new Set();
-  const est = h("div", "ent-estrelas");
+  // A tela se redesenha quando chega o nome ou a foto: o que já foi marcado fica.
+  if (avalia.id !== c.id) avalia = { id: c.id, nota: 0, elogios: new Set(), texto: "" };
+  const a = avalia, box = h("div", "ent-avaliar");
+  box.appendChild(h("b", null, `Como foi com ${(c.entregador?.nome || "quem levou").split(" ")[0]}?`));
+  const est = h("div", "ent-estrelas"), resto = h("div"); resto.hidden = !a.nota;
+  const pintarEst = () => est.querySelectorAll("button").forEach((x, k) => x.classList.toggle("on", k < a.nota));
   for (let i = 1; i <= 5; i++) {
     const b = h("button"); b.type = "button"; b.setAttribute("aria-label", `${i} estrela${i > 1 ? "s" : ""}`); b.dataset.nota = String(i);
     b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg>';
-    b.addEventListener("click", () => { nota = i; est.querySelectorAll("button").forEach((x, k) => x.classList.toggle("on", k < i)); enviar.disabled = false; });
+    b.addEventListener("click", () => { a.nota = i; pintarEst(); resto.hidden = false; });
     est.appendChild(b);
   }
-  box.appendChild(est);
+  pintarEst();
   const chips = h("div", "ent-chips");
   ELOGIOS[c.servico === "corrida" ? "corrida" : "entrega"].forEach((t) => {
-    const b = h("button", "ent-chip", t); b.type = "button"; b.setAttribute("aria-pressed", "false");
-    b.addEventListener("click", () => { if (elogios.has(t)) elogios.delete(t); else elogios.add(t); b.setAttribute("aria-pressed", String(elogios.has(t))); });
+    const b = h("button", "ent-chip", t); b.type = "button"; b.setAttribute("aria-pressed", String(a.elogios.has(t)));
+    b.addEventListener("click", () => { if (a.elogios.has(t)) a.elogios.delete(t); else a.elogios.add(t); b.setAttribute("aria-pressed", String(a.elogios.has(t))); });
     chips.appendChild(b);
   });
-  box.appendChild(chips);
-  let texto = "";
-  box.appendChild(campo("Comentário (opcional)", "textarea", "", (v) => (texto = v), 300));
   const enviar = botao("Enviar avaliação", "ent-btn", async () => {
-    if (!nota) return;
+    if (!a.nota) return;
     enviar.disabled = true; enviar.textContent = "Enviando...";
     try {
-      await acaoCorrida("avaliar", { id: c.id, nota, elogios: [...elogios].slice(0, 5), texto: texto.trim().slice(0, 300) });
+      await acaoCorrida("avaliar", { id: c.id, nota: a.nota, elogios: [...a.elogios].slice(0, 5), texto: a.texto.trim().slice(0, 300) });
       toast("Obrigado pela avaliação!");
     } catch (e) { enviar.disabled = false; enviar.textContent = "Enviar avaliação"; toast("Não foi possível enviar: " + e.message); }
   });
-  enviar.disabled = true;
-  box.appendChild(enviar);
+  resto.append(chips, campo("Comentário (opcional)", "textarea", a.texto, (v) => (a.texto = v), 300), enviar);
+  box.append(est, resto);
   return box;
 }
 function telaCancelada() {
@@ -977,22 +928,22 @@ function telaCancelada() {
   topo("Pedido cancelado", "", false);
   M?.tirarRota(); M?.tirarRadar(); M?.tirar("leva");
   const box = h("div", "ent-fim");
-  const i = h("div", "ok"); i.style.background = "color-mix(in srgb, var(--danger) 14%, transparent)"; i.style.color = "var(--danger)"; i.appendChild(ic("fechar"));
+  const i = h("div", "ok"); i.classList.add("neutro"); i.appendChild(ic("fechar"));
   box.append(i, h("h2", null, "Pedido cancelado"), h("p", "ent-sub", `${c.canceladaPor === "entregador" ? "Cancelado por quem ia levar" : "Cancelado"}${c.motivo ? ": " + c.motivo : ""}.`));
   const frag = document.createDocumentFragment();
   frag.append(box, resumoPedido(c));
-  if (papel === "cliente") frag.append(botao("Pedir de novo", "ent-btn", () => pedirDeNovo(c)), botao("Novo pedido", "ent-btn sec", () => novoPedido()));
+  if (papel === "cliente") frag.append(botao("Pedir de novo", "ent-btn", () => pedirDeNovo(c)), botao("Novo pedido", "ent-texto", () => novoPedido()));
   p.replaceChildren(frag);
 }
 
 function cancelar() {
   const c = atual;
   const { corpo, fechar } = abrirTela("Cancelar pedido");
-  corpo.appendChild(h("p", "ent-sub", c.status === "chegou" ? `${(c.entregador?.nome || "Quem leva").split(" ")[0]} já chegou. Se cancelar agora, avise pelo chat: ele foi até aí.` : "Por que você quer cancelar?"));
+  corpo.appendChild(h("p", "ent-sub", c.status === "chegou" ? `${(c.entregador?.nome || "Quem leva").split(" ")[0]} já chegou. Se cancelar, avise pelo chat.` : "Por que você quer cancelar?"));
   let motivo = "";
-  const chips = h("div", "ent-chips");
+  const chips = h("div", "ent-escolhas");
   MOTIVOS_CANCELAR.forEach((m) => {
-    const b = h("button", "ent-chip", m); b.type = "button"; b.setAttribute("aria-pressed", "false");
+    const b = h("button", "ent-escolha", m); b.type = "button"; b.setAttribute("aria-pressed", "false");
     b.addEventListener("click", () => { motivo = m; chips.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); ok.disabled = false; });
     chips.appendChild(b);
   });
@@ -1005,20 +956,20 @@ function cancelar() {
     } catch (e) { ok.disabled = false; toast("Não foi possível cancelar: " + e.message); }
   });
   ok.disabled = true;
-  corpo.append(ok, botao("Voltar", "ent-btn sec", fechar));
+  corpo.append(ok);
 }
 function abrirSeguranca(c) {
   const { corpo } = abrirTela("Segurança");
   const e = c.entregador || {};
   const txt = `${c.servico === "corrida" ? "Estou numa corrida" : "Tenho uma entrega"} pelo Help Floripa com ${e.nome || "?"}${e.placa ? ` (placa ${formatarPlaca(e.placa)}, ${[e.modelo, e.cor].filter(Boolean).join(" ")})` : ""}, de ${c.origem?.nome || "?"} para ${c.destino?.nome || "?"}.`;
-  corpo.appendChild(h("p", "ent-sub", "Confira sempre o nome, a foto e a placa antes de entrar no carro ou entregar algo."));
-  const item = (icone, titulo, sub, fn) => { const b = h("button", "ent-res"); b.type = "button"; const i = h("span", "ic"); i.appendChild(ic(icone)); const t = h("span"); t.append(h("b", null, titulo), h("small", null, sub)); b.append(i, t); b.addEventListener("click", fn); corpo.appendChild(b); };
-  item("compartilhar", "Compartilhar com alguém", "Manda quem está levando, a placa e o trajeto", async () => {
+  corpo.appendChild(h("p", "ent-sub", "Confira o nome, a foto e a placa antes de entrar ou entregar algo."));
+  const item = (icone, titulo, sub, fn) => { const b = h("button", "ent-res"); b.type = "button"; const i = h("span", "ic"); i.appendChild(ic(icone)); const t = h("span"); t.append(h("b", null, titulo)); if (sub) t.append(h("small", null, sub)); b.append(i, t); b.addEventListener("click", fn); corpo.appendChild(b); };
+  item("compartilhar", "Compartilhar com alguém", "Quem está levando, a placa e o trajeto", async () => {
     try { if (navigator.share) { await navigator.share({ text: txt }); return; } } catch { return; }
     navigator.clipboard?.writeText(txt).then(() => toast("Copiado"), () => toast(txt));
   });
-  item("alerta", "Ligar para a polícia (190)", "Em caso de emergência", () => { location.href = "tel:190"; });
-  item("ajuda", "Central de Segurança", "Dicas, golpes e como denunciar", () => irPara("seguranca.html"));
+  item("alerta", "Ligar para a polícia (190)", "", () => { location.href = "tel:190"; });
+  item("ajuda", "Central de Segurança", "", () => irPara("seguranca.html"));
 }
 async function abrirConversa(uid, corridaId = "") {
   if (!uid) return;
@@ -1074,21 +1025,10 @@ async function abrirHistorico() {
     .filter((c, i, a) => a.findIndex((x) => x.id === c.id) === i)
     .sort((a, b) => ms(b.criadoEm) - ms(a.criadoEm));
   corpo.replaceChildren();
-  corpo.appendChild(botao("Novo pedido", "ent-btn", () => { fechar(); if (vista !== "pedir") novoPedido(); }));
+  if (vista !== "pedir") corpo.appendChild(grupo(linha("Novo pedido", "", () => { fechar(); novoPedido(); }, { icone: "mais" })));
   if (!lista.length && falhou) { corpo.appendChild(vazioRede("Sem conexão: não deu para carregar os seus pedidos.", () => { fechar(); abrirHistorico(); })); return; }
   if (!lista.length) { corpo.appendChild(h("p", "ent-vazio", "Você ainda não fez entregas nem corridas.")); return; }
-  const l = h("div", "ent-lista"); l.style.marginTop = "12px";
-  lista.forEach((c) => {
-    const b = h("button", "ent-item"); b.type = "button";
-    const lin = h("div", "lin");
-    const t = h("span"); t.append(h("b", null, c.servico === "corrida" ? "Corrida" : c.pacote?.oque ? `Entrega: ${c.pacote.oque}` : "Entrega"), h("br"), h("small", null, `${dataCurta(c.criadoEm)}${c.destinatarioId === eu.uid ? " · para você" : ""}`));
-    const cor = c.status === "concluida" ? "verde" : c.status === "cancelada" || expirada(c) ? "vermelho" : "ciano";
-    const v = h("span"); v.style.textAlign = "right"; v.append(h("span", "valor", reais(c.valor)), h("br"), h("span", "ent-etq " + cor, textoStatus(c)));
-    lin.append(t, v);
-    const end = h("div", "end"); end.append(h("i"), h("span", null, c.origem?.nome || ""), h("i", "b"), h("span", null, c.destino?.nome || ""));
-    b.append(lin, end);
-    b.addEventListener("click", () => { fechar(); acompanhar(c.id); });
-    l.appendChild(b);
-  });
+  const l = h("div", "ent-hist");
+  lista.forEach((c) => l.appendChild(itemPedido(c, () => { fechar(); acompanhar(c.id); }, c.destinatarioId === eu.uid ? "para você" : "")));
   corpo.appendChild(l);
 }

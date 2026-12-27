@@ -6,16 +6,16 @@
 // A posição vai para o pedido a cada poucos segundos: é ela que move o carrinho no mapa de quem pediu.
 // Parâmetros: ?convite=NICK (quem convidou), ?pedido=ID (abrir um chamado vindo do Mensagens).
 // =====================================================
-import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede } from "./rede.js?v=274";
+import { $, toast, abrirOpcoes, erroAmigavel, fb, eu, dados, iniciarRede } from "./rede.js?v=275";
 import { confirmarHF } from "./confirmar.js?v=31";
 import { ligar } from "./chamadas.js?v=46";
-import { criarMapa, buscarRota, linkNavegar } from "./mapa-vivo.js?v=4";
+import { criarMapa, buscarRota, linkNavegar } from "./mapa-vivo.js?v=5";
 import {
   SERVICOS, VEICULOS, MODALIDADES, TAMANHOS, ATIVAS, NOMES_ETAPA, CNH,
   textoStatus, passo, expirada, distanciaKm, kmPelaRua, minutosAte, geohash, vizinhos, noBrasil, reais, textoKm, textoMin,
   normalizarPlaca, placaOk, formatarPlaca, cnhServe, fazCorrida, notaPedido
 } from "./corridas-base.js?v=1";
-import { h, ic, icExtra, veicIcone, botao, ms, hora, dataCurta, textoVeiculo, avatar, avisarSom, garantirConversa, irPara, abrirTela, semResposta, vazioRede, lerEnderecos, comEnderecos, acaoCorrida } from "./entregas-comum.js?v=48";
+import { h, ic, icExtra, veicIcone, botao, ms, dataCurta, textoVeiculo, linha, grupo, trajeto, barraEtapas, itemPedido, PAGA, avisarSom, garantirConversa, irPara, abrirTela, semResposta, vazioRede, lerEnderecos, comEnderecos, acaoCorrida } from "./entregas-comum.js?v=49";
 import { EM_BREVE, pararComEmBreve } from "./em-breve.js?v=4";
 if (EM_BREVE.corridas) await pararComEmBreve("Seja entregador", "Pedir corrida e enviar entregas pelo Help Floripa chega na próxima atualização.");
 
@@ -30,7 +30,6 @@ const painel = () => $("painel");
   catch (e) { painel().replaceChildren(h("p", "ent-sub", e.message || "Entre na sua conta.")); return; }
   try { M = await criarMapa($("mapa")); } catch { $("mapa").classList.add("sem-mapa"); }
   $("btVoltar").addEventListener("click", () => { if (history.length > 1 && document.referrer && new URL(document.referrer).origin === location.origin) history.back(); else irPara("index.html"); });
-  $("btHistorico").addEventListener("click", () => irPara("entregas.html"));
   $("btMinhaPos").addEventListener("click", () => { if (pos) M?.irPara(pos, 16); else pedirGps(); });
   const p = painel(); if ("ResizeObserver" in window) new ResizeObserver(() => document.documentElement.style.setProperty("--painel-h", p.offsetHeight + "px")).observe(p);
   await lerCadastro();
@@ -51,24 +50,17 @@ function topo(t, sub = "", on = online) { $("tituloTopo").textContent = t; $("su
 // CADASTRO
 // =====================================================
 async function telaCadastro(editar = false) {
-  topo(editar ? "Seu cadastro" : "Seja entregador", "", false);
-  const p = painel(), frag = document.createDocumentFragment();
+  const tela = editar ? abrirTela("Meu cadastro") : null, p = tela ? tela.corpo : painel(), frag = document.createDocumentFragment();
   if (!editar) {
+    topo("Seja entregador", "", false);
     const convite = String(params.get("convite") || "").replace(/[^a-z0-9._]/gi, "").slice(0, 30);
-    if (convite) { const c = h("div", "eg-convite"); c.append(ic("pessoa"), h("span", null, `@${convite} te convidou para fazer entregas e corridas pelo Help Floripa.`)); frag.appendChild(c); }
-    const hero = h("div", "eg-hero");
-    hero.append(h("h2", null, "Faça entregas e corridas"), h("p", "ent-sub", "Fique online quando quiser, aceite os pedidos perto de você e siga a rota no mapa. Você combina e recebe direto de quem pediu."));
-    const ul = h("ul", "eg-lista-ben");
-    [["relogio", "Seu horário: online e offline com um toque."], ["local", "Pedidos perto de você, com distância e valor antes de aceitar."], ["pessoa", "Clientes que já te conhecem podem te chamar direto pelo seu @."], ["cadeado", "Quem pede e quem leva têm conta verificada; PIN na entrega e no embarque."]]
-      .forEach(([i, t]) => { const li = h("li"); li.append(ic(i), h("span", null, t)); ul.appendChild(li); });
-    hero.appendChild(ul);
-    frag.appendChild(hero);
+    frag.append(h("h2", null, "Faça entregas e corridas"), h("p", "ent-sub", `${convite ? `@${convite} te convidou. ` : ""}Fique online quando quiser, veja o valor e a distância antes de aceitar e receba direto de quem pediu.`));
   }
   // Conta verificada (selo) é obrigatória para levar pessoas e encomendas.
   if (!dados.verificado && !cad) {
-    const n = h("div", "ent-nota alerta"); n.append(ic("alerta"), h("span", null, "Para fazer entregas e corridas, sua conta precisa ser verificada (documento com foto e selfie). A equipe confere e libera."));
-    frag.append(n, botao("Verificar minha conta", "ent-btn", async () => { const m = await import("./verificacao.js?v=231"); m.abrirVerificacao({ aoMudar: () => location.reload() }); }));
-    frag.appendChild(botao("Pedir uma entrega", "ent-btn sec", () => irPara("entregas.html")));
+    const n = h("div", "ent-nota alerta"); n.append(ic("alerta"), h("span", null, "Para levar pessoas e encomendas, sua conta precisa ser verificada (documento com foto e selfie)."));
+    frag.append(n, botao("Verificar minha conta", "ent-btn", async () => { const m = await import("./verificacao.js?v=232"); m.abrirVerificacao({ aoMudar: () => location.reload() }); }));
+    frag.appendChild(botao("Pedir uma entrega", "ent-texto", () => irPara("entregas.html")));
     p.replaceChildren(frag);
     return;
   }
@@ -76,9 +68,9 @@ async function telaCadastro(editar = false) {
   const form = h("div");
   const desenhar = () => {
     form.replaceChildren();
-    form.appendChild(h("h3", null, "O que você quer fazer"));
+    form.appendChild(h("h3", null, "O que você faz"));
     const sv = h("div", "ent-chips");
-    for (const [k, nome] of [["entrega", "Entregas"], ["corrida", "Corridas (passageiros)"]]) {
+    for (const [k, nome] of [["entrega", "Entregas"], ["corrida", "Corridas"]]) {
       const b = h("button", "ent-chip", nome); b.type = "button"; b.dataset.servico = k; b.setAttribute("aria-pressed", String(f.servicos.has(k)));
       b.disabled = k === "corrida" && !fazCorrida(f.veiculo);
       b.addEventListener("click", () => { if (f.servicos.has(k) && f.servicos.size > 1) f.servicos.delete(k); else f.servicos.add(k); desenhar(); });
@@ -86,24 +78,23 @@ async function telaCadastro(editar = false) {
     }
     form.appendChild(sv);
     form.appendChild(h("h3", null, "Seu veículo"));
-    const vs = h("div", "ent-ops");
+    const vs = h("div", "ent-veics"); vs.setAttribute("role", "radiogroup"); vs.setAttribute("aria-label", "Seu veículo");
     for (const [k, v] of Object.entries(VEICULOS)) {
-      const b = h("button", "ent-op"); b.type = "button"; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(f.veiculo === k)); b.dataset.veiculo = k;
-      const icb = h("span", "ic"); icb.appendChild(veicIcone(k));
-      const tx = h("span"); tx.append(h("b", null, v.nome), h("small", null, k === "bike" ? "Só entregas pequenas, sem placa" : k === "utilitario" ? "Fretes e volumes grandes" : fazCorrida(k) ? "Entregas e corridas" : ""));
-      b.append(icb, tx, h("span"));
+      const b = h("button"); b.type = "button"; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(f.veiculo === k)); b.dataset.veiculo = k;
+      b.append(veicIcone(k), h("span", null, k === "bike" ? "Bike" : v.nome));
       b.addEventListener("click", () => { f.veiculo = k; if (!fazCorrida(k)) { f.servicos.delete("corrida"); f.servicos.add("entrega"); } desenhar(); });
       vs.appendChild(b);
     }
     form.appendChild(vs);
+    if (!fazCorrida(f.veiculo)) form.appendChild(h("p", "ent-sub", f.veiculo === "bike" ? "Só entregas pequenas, sem placa." : "Fretes e volumes grandes, sem passageiros."));
     if (f.veiculo !== "bike") {
       const d = h("div", "ent-duplo");
-      d.append(campo("Modelo (ex.: Honda CG 160)", f.modelo, (v) => (f.modelo = v), 40, "egModelo"), campo("Cor", f.cor, (v) => (f.cor = v), 20, "egCor"));
+      d.append(campo("Modelo", f.modelo, (v) => (f.modelo = v), 40, "egModelo"), campo("Cor", f.cor, (v) => (f.cor = v), 20, "egCor"));
       form.appendChild(d);
       const d2 = h("div", "ent-duplo");
       const pl = campo("Placa", f.placa ? formatarPlaca(f.placa) : "", (v) => (f.placa = normalizarPlaca(v)), 8, "egPlaca");
       pl.querySelector("input").style.textTransform = "uppercase"; pl.querySelector("input").autocapitalize = "characters";
-      const cnhL = h("label", "ent-campo"); cnhL.appendChild(h("span", null, "Categoria da CNH"));
+      const cnhL = h("label", "ent-campo"); cnhL.appendChild(h("span", null, "CNH"));
       const sel = h("select"); sel.id = "egCnh";
       sel.appendChild(new Option("Escolha", ""));
       CNH.forEach((c) => sel.appendChild(new Option(c, c, false, f.cnh === c)));
@@ -125,12 +116,11 @@ async function telaCadastro(editar = false) {
       i.addEventListener("change", () => (f.declaracoes[k] = i.checked));
       l.append(i, h("span", null, t)); form.appendChild(l);
     });
-    const salvar = botao(editar ? "Salvar cadastro" : "Ativar meu cadastro", "ent-btn", () => gravarCadastro(f, salvar));
+    const salvar = botao(editar ? "Salvar" : "Ativar meu cadastro", "ent-btn", () => gravarCadastro(f, salvar, tela));
     salvar.id = "egSalvar";
     form.appendChild(salvar);
     if (editar) {
-      form.appendChild(botao("Voltar", "ent-btn sec", () => telaPainel()));
-      form.appendChild(botao("Apagar meu cadastro de entregador", "ent-btn perigo", () => confirmarHF({ titulo: "Apagar o cadastro?", texto: "Você deixa de receber pedidos. Pode se cadastrar de novo quando quiser.", ok: "Apagar", icone: "lixo", aoConfirmar: async () => { await ficarOffline(); await fb.deleteDoc(fb.doc(fb.db, "entregadores", eu.uid)); cad = null; telaCadastro(); } })));
+      form.appendChild(grupo(linha("Apagar meu cadastro de entregador", "", () => confirmarHF({ titulo: "Apagar o cadastro?", texto: "Você deixa de receber pedidos. Pode se cadastrar de novo quando quiser.", ok: "Apagar", icone: "lixo", aoConfirmar: async () => { await ficarOffline(); await fb.deleteDoc(fb.doc(fb.db, "entregadores", eu.uid)); cad = null; tela.fechar(); telaCadastro(); } }), { perigo: true })));
     }
   };
   desenhar();
@@ -143,7 +133,7 @@ function campo(rotulo, valor, aoMudar, max, id) {
   i.addEventListener("input", () => aoMudar(i.value));
   l.appendChild(i); return l;
 }
-async function gravarCadastro(f, botaoSalvar) {
+async function gravarCadastro(f, botaoSalvar, tela = null) {
   const bike = f.veiculo === "bike";
   if (!bike && f.modelo.trim().length < 2) { toast("Diga o modelo do veículo."); return; }
   if (!bike && !placaOk(f.placa)) { toast("Placa inválida. Use o formato ABC1D23 ou ABC1234."); $("egPlaca")?.focus(); return; }
@@ -155,6 +145,7 @@ async function gravarCadastro(f, botaoSalvar) {
     await acaoCorrida("cadastro", { veiculo: f.veiculo, servicos: [...f.servicos], modelo: f.modelo, cor: f.cor, placa: f.placa, cnh: f.cnh, declaracoes: f.declaracoes });
     await lerCadastro();
     toast(cad ? "Cadastro salvo" : "Pronto!");
+    tela?.fechar();
     ouvirTrabalho(); ouvirDiretos(); telaPainel();
   } catch (e) {
     botaoSalvar.disabled = false;
@@ -171,28 +162,26 @@ async function telaPainel() {
   const p = painel(), frag = document.createDocumentFragment();
   if (cad.status === "suspenso") {
     const n = h("div", "ent-nota alerta"); n.append(ic("alerta"), h("span", null, `Seu cadastro de entregador está suspenso pela equipe${cad.suspensoMotivo ? ": " + cad.suspensoMotivo : "."} Fale com o suporte para saber mais.`));
-    frag.append(n, botao("Falar com o suporte", "ent-btn sec", () => irPara("suporte.html")));
+    frag.append(n, botao("Falar com o suporte", "ent-btn", () => irPara("suporte.html")));
     p.replaceChildren(frag); return;
   }
   const box = h("div", "eg-online");
   const tx = h("span");
-  tx.append(h("b", null, online ? "Você está online" : "Você está offline"), h("small", null, online ? "Mantenha esta tela aberta: os pedidos perto aparecem aqui com som." : `${textoVeiculo(cad)} · ${cad.servicos.map((s) => SERVICOS[s].nome.toLowerCase() + "s").join(" e ")}`));
+  tx.append(h("b", null, online ? "Você está online" : "Você está offline"), h("small", null, online ? "Deixe esta tela aberta" : `${textoVeiculo(cad)} · ${cad.servicos.map((s) => SERVICOS[s].nome.toLowerCase() + "s").join(" e ")}`));
   const chave = h("button", "eg-chave"); chave.type = "button"; chave.id = "egOnline"; chave.setAttribute("role", "switch"); chave.setAttribute("aria-checked", String(online)); chave.setAttribute("aria-label", "Ficar online");
   chave.addEventListener("click", () => (online ? ficarOffline() : ficarOnline()));
-  box.append(veicIcone(cad.veiculo), tx, chave);
+  box.append(tx, chave);
   frag.appendChild(box);
   const nums = h("div", "eg-numeros"); nums.id = "egNumeros";
   frag.appendChild(nums);
   pintarGanhos(nums);
   const lista = h("div", "ent-lista"); lista.id = "egPedidos";
-  frag.appendChild(h("h3", null, "Pedidos perto de você"));
   frag.appendChild(lista);
-  const ac = h("div", "ent-acoes");
-  const a = (icone, nome, fn) => { const b = h("button", "ent-acao"); b.type = "button"; b.append(ic(icone), document.createTextNode(nome)); b.addEventListener("click", fn); ac.appendChild(b); };
-  a("compartilhar", "Divulgar meu @", divulgar);
-  a("relogio", "Histórico", abrirHistorico);
-  a("config", "Cadastro", () => telaCadastro(true));
-  frag.appendChild(ac);
+  frag.appendChild(grupo(
+    linha("Histórico", "", abrirHistorico, { icone: "relogio" }),
+    linha("Meu cadastro", VEICULOS[cad.veiculo]?.nome || "", () => telaCadastro(true), { icone: "config" }),
+    linha("Divulgar meu @", "", divulgar, { icone: "compartilhar" }),
+    linha("Pedir uma entrega", "", () => irPara("entregas.html"), { icone: veicIcone("pacote") })));
   p.replaceChildren(frag);
   pintarPedidos();
 }
@@ -207,7 +196,7 @@ async function pintarGanhos(alvo) {
     const deHoje = s.docs.map((d) => d.data()).filter((c) => ms(c.concluidaEm) >= hoje.getTime());
     const nota = n?.exists() && n.data().n ? (n.data().soma / n.data().n).toFixed(1).replace(".", ",") : "—";
     alvo.replaceChildren();
-    [[reais(deHoje.reduce((t, c) => t + (Number(c.valor) || 0), 0)), "Hoje"], [String(deHoje.length), deHoje.length === 1 ? "Pedido hoje" : "Pedidos hoje"], [`★ ${nota}`, `${n?.data()?.n || 0} avaliações`]]
+    [[reais(deHoje.reduce((t, c) => t + (Number(c.valor) || 0), 0)), "Hoje"], [String(deHoje.length), deHoje.length === 1 ? "Pedido hoje" : "Pedidos hoje"], [nota === "—" ? "—" : `★ ${nota}`, n?.data()?.n === 1 ? "1 avaliação" : `${n?.data()?.n || 0} avaliações`]]
       .forEach(([b, sm]) => { const d = h("div"); d.append(h("b", null, b), h("small", null, sm)); alvo.appendChild(d); });
   } catch { alvo.replaceChildren(); }
 }
@@ -336,27 +325,20 @@ function pintarPedidos(chegou = false) {
   if (!lista) return;
   topo(online ? "Online" : "Offline", online ? `${validos.length} ${validos.length === 1 ? "pedido" : "pedidos"} perto` : "", online);
   lista.replaceChildren();
-  if (!online) { validos.forEach((c) => lista.appendChild(cartaoPedido(c))); lista.appendChild(h("p", "ent-vazio", validos.length ? "Para ver também os pedidos de qualquer pessoa perto, fique online." : "Fique online para ver os pedidos perto de você.")); return; }
-  if (!validos.length) { lista.appendChild(h("p", "ent-vazio", "Nenhum pedido perto agora. Fique com esta tela aberta: avisamos com som quando chegar.")); return; }
+  if (!online) { validos.forEach((c) => lista.appendChild(cartaoPedido(c))); lista.appendChild(h("p", "ent-vazio", "Fique online para ver os pedidos perto.")); return; }
+  if (!validos.length) { lista.appendChild(h("p", "ent-vazio", "Nenhum pedido perto agora. Quando chegar, toca um som.")); return; }
   validos.forEach((c) => lista.appendChild(cartaoPedido(c)));
 }
 function cartaoPedido(c) {
   const b = h("div", "ent-item" + (c.paraId === eu.uid ? " direto" : "")); b.dataset.pedido = c.id;
   const ate = pos ? kmPelaRua(pos, c.origem) : 0;
+  const direto = c.paraId === eu.uid;
+  if (direto) b.appendChild(h("span", "ent-etq ciano", `${(c.clienteNome || "Um cliente").split(" ")[0]} chamou você`));
   const lin = h("div", "lin");
-  const t = h("span");
-  t.append(h("b", null, c.servico === "corrida" ? "Corrida" : `Entrega${c.pacote ? " · " + TAMANHOS[c.pacote.tamanho]?.nome : ""}`), h("br"),
-    h("small", null, `${pos ? `${textoKm(ate)} até ${c.servico === "corrida" ? "o passageiro" : "a coleta"} (~${minutosAte(ate, cad.veiculo)} min) · ` : ""}${textoKm(c.km || 0)} de viagem`));
-  const v = h("span"); v.style.textAlign = "right";
-  v.append(h("span", "valor", reais(c.valor)), h("br"), h("small", null, `${reais((c.valor || 0) / Math.max(1, (c.km || 0) + ate))}/km`));
-  lin.append(t, v);
-  b.appendChild(lin);
-  if (c.paraId === eu.uid) { const e = h("span", "ent-etq ciano", `${(c.clienteNome || "Um cliente").split(" ")[0]} chamou você`); b.appendChild(e); }
-  const end = h("div", "end"); end.append(h("i"), h("span", null, [c.origem?.nome, c.origem?.sub].filter(Boolean).join(" · ")), h("i", "b"), h("span", null, [c.destino?.nome, c.destino?.sub].filter(Boolean).join(" · ")));
-  b.appendChild(end);
-  const info = h("small", null, `${c.pagamento === "pix" ? "Pix" : c.pagamento === "dinheiro" ? "Dinheiro" : c.pagamento === "presente" ? "Presente (paga quem deu)" : "Cartão"}${c.pacote ? ` · ${c.pacote.oque}` : ""} · pedido ${dataCurta(c.criadoEm).replace("Hoje, ", "às ")}`);
-  b.appendChild(info);
-  const ac = botao("Aceitar", "ent-btn ok", () => aceitar(c, ac)); ac.style.marginTop = "6px"; ac.dataset.aceitar = c.id;
+  lin.append(h("span", "valor", reais(c.valor)), h("small", null, `${c.pagamento === "presente" ? "Presente (paga quem deu)" : PAGA[c.pagamento] || "Cartão"} · ${reais((c.valor || 0) / Math.max(1, (c.km || 0) + ate))}/km`));
+  b.append(lin, trajeto(c.origem, c.destino, true),
+    h("small", null, [c.servico === "corrida" ? "Corrida" : c.pacote ? `${c.pacote.oque} (${TAMANHOS[c.pacote.tamanho]?.nome.toLowerCase() || ""})` : "Entrega", pos && `${textoKm(ate)} até você chegar (~${minutosAte(ate, cad.veiculo)} min)`, `${textoKm(c.km || 0)} de viagem`].filter(Boolean).join(" · ")));
+  const ac = botao("Aceitar", "ent-btn ok", () => aceitar(c, ac)); ac.dataset.aceitar = c.id;
   b.appendChild(ac);
   b.addEventListener("click", (e) => { if (!e.target.closest("button")) M?.enquadrar([pos, c.origem, c.destino], { baixo: innerWidth >= 900 ? 0 : painel().offsetHeight }); });
   return b;
@@ -461,49 +443,39 @@ function telaTrabalho() {
   cab.append(h("h2", null, c.status === "em_rota" ? (corrida ? "Leve até o destino" : "Leve até a entrega") : c.status === "chegou" ? (corrida ? "Esperando o passageiro" : "Pegue a encomenda") : (corrida ? "Busque o passageiro" : "Vá até a coleta")));
   const eta = h("strong"); eta.id = "egEta"; cab.appendChild(eta);
   frag.appendChild(cab);
-  const ps = h("div", "ent-passos"), nomes = h("div", "ent-passos-nomes"), agora = passo(c.status);
-  NOMES_ETAPA[corrida ? "corrida" : "entrega"].forEach((n, i) => { ps.appendChild(h("i", i < agora ? "feito" : i === agora ? "agora" : "")); nomes.appendChild(i === agora ? h("b", null, n) : h("span", null, n)); });
-  frag.append(ps, nomes);
-  // Para onde ir
-  const end = h("div", "ent-rota"); end.style.marginTop = "12px";
-  const linha = (letra, rot, ponto) => { const b = h("div", "ent-end"); const l = h("span", "letra" + (letra === "b" ? " b" : ""), letra.toUpperCase()); const t = h("span"); t.append(h("small", null, rot), h("b", null, ponto.nome || ""), h("i", null, ponto.sub || "")); b.append(l, t); return b; };
-  end.append(linha("a", corrida ? "Partida" : "Coleta", c.origem), linha("b", corrida ? "Destino" : "Entrega", c.destino));
-  frag.appendChild(end);
-  // Navegar
+  frag.appendChild(barraEtapas(NOMES_ETAPA[corrida ? "corrida" : "entrega"], passo(c.status)));
+  // Para onde ir agora
+  const para = h("p", "ent-alvo-nome"); para.append(h("b", null, alvo.nome || ""), h("small", null, alvo.sub || "")); frag.appendChild(para);
   const nav = h("div", "ent-acoes");
-  const link = (icone, nome, href) => { const a = h("a", "ent-acao"); a.href = href; a.target = "_blank"; a.rel = "noopener"; a.append(ic(icone), document.createTextNode(nome)); nav.appendChild(a); };
-  link("local", "Google Maps", linkNavegar(alvo, "google"));
-  link("bussola", "Waze", linkNavegar(alvo, "waze"));
-  const acao = (icone, nome, fn) => { const b = h("button", "ent-acao"); b.type = "button"; b.append(icone === "telefone" ? icExtra(icone) : ic(icone), document.createTextNode(nome)); b.addEventListener("click", fn); nav.appendChild(b); };
+  const acao = (icone, nome, fn) => { const b = h("button", "ent-acao"); b.type = "button"; b.append(["telefone", "navegar"].includes(icone) ? icExtra(icone) : ic(icone), document.createTextNode(nome)); b.addEventListener("click", fn); nav.appendChild(b); };
+  const abrirEm = (qual) => { const a = h("a"); a.href = linkNavegar(alvo, qual); a.target = "_blank"; a.rel = "noopener"; a.click(); };
+  acao("navegar", "Navegar", () => abrirOpcoes("Abrir a rota", [{ icone: "local", rotulo: "Google Maps", fn: () => abrirEm("google") }, { icone: "local", rotulo: "Waze", fn: () => abrirEm("waze") }]));
   acao("chat", "Mensagem", () => conversar(c.clienteId, c.id));
-  if (c.pagadorId) acao("chat", "Quem paga", () => conversar(c.pagadorId, c.id));
   acao("telefone", "Ligar", () => ligarPara(c.clienteId, c.clienteNome, c.id));
   frag.appendChild(nav);
   // Detalhes
   const r = h("div", "ent-resumo");
-  const lin = (a, b) => { if (!b) return; const d = h("div"); d.append(h("span", null, a), h("b", null, b)); r.appendChild(d); };
-  lin(corrida ? "Passageiro" : "Quem pediu", c.clienteNome || "");
-  if (c.pacote) lin("O que vai", `${c.pacote.oque} (${TAMANHOS[c.pacote.tamanho]?.nome || ""})`);
-  if (contatoJob?.nome) lin("Quem recebe", contatoJob.nome);
-  if (contatoJob?.telefone) lin("Telefone", contatoJob.telefone);
-  lin("Valor", `${reais(c.valor)} · ${c.pagamento === "pix" ? "Pix" : c.pagamento === "dinheiro" ? "Dinheiro" : c.pagamento === "presente" ? "Presente (paga quem deu)" : "Cartão"}`);
-  lin("Viagem", `${textoKm(c.km || 0)} · ~${textoMin(c.min || 0)}`);
+  r.appendChild(trajeto(c.origem, c.destino, true));
+  const l1 = h("div", "lin");
+  l1.append(h("span", null, [c.pacote && `${c.pacote.oque} (${TAMANHOS[c.pacote.tamanho]?.nome.toLowerCase() || ""})`, textoKm(c.km || 0)].filter(Boolean).join(" · ")), h("b", null, `${reais(c.valor)} · ${PAGA[c.pagamento] || "Cartão"}`));
+  r.appendChild(l1);
+  if (c.pagamento === "presente") r.appendChild(h("span", null, "É um presente: paga quem deu."));
+  if (contatoJob?.obs) r.appendChild(h("p", "ent-recado", contatoJob.obs));
   frag.appendChild(r);
-  if (contatoJob?.obs) { const n = h("div", "ent-nota"); n.append(ic("chat"), h("span", null, contatoJob.obs)); frag.appendChild(n); }
-  if (contatoJob?.telefone) { const a = h("a", "ent-btn sec"); a.href = `tel:${contatoJob.telefone.replace(/[^\d+]/g, "")}`; a.textContent = `Ligar para ${contatoJob.nome || "quem recebe"}`; a.style.textDecoration = "none"; frag.appendChild(a); }
-  // Botão da etapa
+  const esperou = Date.now() - ms(c.chegouEm), tel = contatoJob?.telefone ? contatoJob.telefone.replace(/[^\d+]/g, "") : "";
+  frag.appendChild(grupo(
+    linha(corrida ? "Passageiro" : "Quem pediu", c.clienteNome || ""),
+    !corrida && contatoJob?.nome && !tel && linha("Quem recebe", contatoJob.nome),
+    tel && linha(`Ligar para ${contatoJob.nome || "quem recebe"}`, contatoJob.telefone, () => { location.href = "tel:" + tel; }),
+    c.pagadorId && linha("Falar com quem paga", "", () => conversar(c.pagadorId, c.id)),
+    c.status === "chegou" && linha(corrida ? "Passageiro não apareceu" : "Ninguém entregou a encomenda", esperou > 5 * 60000 ? "" : `daqui a ${Math.max(1, Math.ceil(5 - esperou / 60000))} min`, esperou > 5 * 60000 ? () => naoApareceu() : null),
+    c.status !== "em_rota" && linha("Desistir deste pedido", "", desistir, { perigo: true })));
+  // Botão da etapa: sempre à vista
   const prox = c.status === "aceita" ? [corrida ? "Cheguei no embarque" : "Cheguei na coleta", () => avancar("chegou")]
     : c.status === "chegou" ? [corrida ? "Iniciar viagem (PIN)" : "Peguei a encomenda", () => (corrida ? pedirPin("em_rota") : avancar("em_rota"))]
     : [corrida ? "Finalizar viagem" : "Finalizar entrega (PIN)", () => (corrida ? avancar("concluida") : pedirPin("concluida"))];
   const bt = botao(prox[0], "ent-btn ok", prox[1]); bt.id = "egAvancar";
-  frag.appendChild(bt);
-  if (c.status !== "em_rota") frag.appendChild(botao("Desistir deste pedido", "ent-btn perigo", desistir));
-  if (c.status === "chegou") {
-    const esperou = Date.now() - ms(c.chegouEm);
-    const b = botao(esperou > 5 * 60000 ? (corrida ? "Passageiro não apareceu" : "Ninguém entregou a encomenda") : `Esperando há ${Math.max(0, Math.floor(esperou / 60000))} min`, "ent-btn sec", () => naoApareceu());
-    b.disabled = esperou <= 5 * 60000;
-    frag.appendChild(b);
-  }
+  const pe = h("div", "ent-pe"); pe.appendChild(bt); frag.appendChild(pe);
   p.replaceChildren(frag);
   atualizarEtaJob();
 }
@@ -525,7 +497,7 @@ async function avancar(status, pin = "") {
 function pedirPin(status) {
   const corrida = trabalho.servico === "corrida";
   const { corpo, fechar } = abrirTela(corrida ? "PIN do passageiro" : "PIN da entrega");
-  corpo.appendChild(h("p", "ent-sub", corrida ? "Peça ao passageiro o código de 4 números que aparece no app dele. Ele confirma que é a pessoa certa." : "Peça a quem recebe o código de 4 números. Sem ele não dá para finalizar: protege você e quem enviou."));
+  corpo.appendChild(h("p", "ent-sub", corrida ? "Peça ao passageiro o código de 4 números que aparece no app dele." : "Peça o código de 4 números a quem recebe."));
   const l = h("label", "ent-campo"); l.appendChild(h("span", null, "Código"));
   const i = h("input"); i.inputMode = "numeric"; i.maxLength = 4; i.className = "eg-pin-campo"; i.id = "egPin"; i.autocomplete = "one-time-code";
   l.appendChild(i); corpo.appendChild(l);
@@ -580,7 +552,7 @@ function telaFim(c) {
     }
     frag.appendChild(est);
   }
-  if (c.pagadorId) frag.appendChild(botao("Falar com quem paga", "ent-btn sec", () => conversar(c.pagadorId, c.id)));
+  if (c.pagadorId) frag.appendChild(botao("Falar com quem paga", "ent-texto", () => conversar(c.pagadorId, c.id)));
   frag.appendChild(botao(online ? "Voltar aos pedidos" : "Voltar", "ent-btn", () => telaPainel()));
   p.replaceChildren(frag);
 }
@@ -600,7 +572,7 @@ async function divulgar() {
   navigator.clipboard?.writeText(t).then(() => toast("Texto copiado"), () => toast(t));
 }
 async function abrirHistorico() {
-  const { corpo } = abrirTela("Seus pedidos feitos");
+  const { corpo } = abrirTela("Histórico");
   corpo.appendChild(h("p", "ent-vazio", "Carregando..."));
   let docs = [], falhou = false;
   try { const s = await fb.getDocs(fb.query(fb.collection(fb.db, "corridas"), fb.where("entregadorId", "==", eu.uid), fb.orderBy("criadoEm", "desc"), fb.limit(40))); falhou = semResposta(s); docs = s.docs; }
@@ -608,20 +580,10 @@ async function abrirHistorico() {
   const lista = docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => ms(b.criadoEm) - ms(a.criadoEm));
   corpo.replaceChildren();
   if (!lista.length && falhou) { corpo.appendChild(vazioRede("Sem conexão: não deu para carregar os seus pedidos.")); return; }
-  if (!lista.length) { corpo.appendChild(h("p", "ent-vazio", "Você ainda não fez nenhum pedido.")); return; }
+  if (!lista.length) { corpo.appendChild(h("p", "ent-vazio", "Você ainda não levou nenhum pedido.")); return; }
   const total = lista.filter((c) => c.status === "concluida").reduce((t, c) => t + (Number(c.valor) || 0), 0);
   corpo.appendChild(h("p", "ent-sub", `${lista.filter((c) => c.status === "concluida").length} concluídos · ${reais(total)} combinados no total`));
-  const l = h("div", "ent-lista");
-  lista.forEach((c) => {
-    const b = h("div", "ent-item");
-    const lin = h("div", "lin");
-    const t = h("span"); t.append(h("b", null, c.servico === "corrida" ? "Corrida" : "Entrega"), h("br"), h("small", null, dataCurta(c.criadoEm)));
-    const v = h("span"); v.style.textAlign = "right"; v.append(h("span", "valor", reais(c.valor)), h("br"), h("span", "ent-etq " + (c.status === "concluida" ? "verde" : c.status === "cancelada" ? "vermelho" : "ciano"), textoStatus(c)));
-    lin.append(t, v);
-    const end = h("div", "end"); end.append(h("i"), h("span", null, c.origem?.nome || ""), h("i", "b"), h("span", null, c.destino?.nome || ""));
-    b.append(lin, end);
-    if (c.avaliacao) b.appendChild(h("small", null, `Avaliação: ${"★".repeat(c.avaliacao.nota)}${c.avaliacao.elogios?.length ? " · " + c.avaliacao.elogios.join(", ") : ""}`));
-    l.appendChild(b);
-  });
+  const l = h("div", "ent-hist");
+  lista.forEach((c) => l.appendChild(itemPedido(c, null, c.avaliacao ? `★ ${c.avaliacao.nota}` : "")));
   corpo.appendChild(l);
 }

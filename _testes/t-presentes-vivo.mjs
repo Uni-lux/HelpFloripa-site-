@@ -29,7 +29,7 @@ const B = await navegador({ mobile: true }); await simular(B.ctx);
 await B.ctx.grantPermissions(["geolocation"]); await B.ctx.setGeolocation({ latitude: -27.6, longitude: -48.55 });
 const pa = await entrar(A.ctx, "ana", "index.html");
 await pa.waitForSelector(".mob-faixa", { timeout: 15000 });
-ok(EM_BREVE.corridas ? /Enviar presente/.test(await pa.textContent(".mob-faixa")) && !/Pedir corrida/.test(await pa.textContent(".mob-faixa")) : /Pedir corrida/.test(await pa.textContent(".mob-faixa")) && /Enviar presente/.test(await pa.textContent(".mob-faixa")), "Início: atalhos (corrida e entrega só sem o Em breve) e Enviar presente");
+ok(EM_BREVE.corridas ? /Enviar presente/.test(await pa.textContent(".mob-faixa")) && !/Pedir corrida/.test(await pa.textContent(".mob-faixa")) : /Corrida/.test(await pa.textContent(".mob-faixa")) && /Presente/.test(await pa.textContent(".mob-faixa")), "Início: atalhos (corrida e entrega só sem o Em breve) e Enviar presente");
 await pa.goto(BASE + "automotivo.html"); if (EM_BREVE.corridas) await pa.waitForTimeout(2500); else await pa.waitForSelector(".mob", { timeout: 15000 });
 ok(await pa.locator(".mob-op").count() === (EM_BREVE.corridas ? 0 : 3), "Automotivo: bloco Corridas e entregas (escondido enquanto está Em breve)");
 
@@ -114,8 +114,8 @@ const corrida = pc.corridaId ? (await db.doc(`corridas/${pc.corridaId}`).get()).
 ok(pc.status === "usado" && corrida?.pagadorId === U.ana && corrida.pagamento === "presente", "corrida criada com quem paga = Ana, presente usado");
 await pa.goto(BASE + `entregas.html?id=${pc.corridaId}`);
 await pa.waitForSelector(".ent-busca, .ent-resumo", { timeout: 15000 });
-ok(/Presente \(paga quem deu\)/.test(await pa.textContent("#painel")), "Ana acompanha a corrida que deu");
-await pb.click("text=Cancelar pedido"); await pb.click(".ent-folha .ent-chip >> nth=2"); await pb.click(".ent-folha .ent-btn.perigo"); await pb.waitForTimeout(1000);
+ok(/paga quem deu/.test(await pa.textContent("#painel")), "Ana acompanha a corrida que deu");
+await pb.click("text=Cancelar pedido"); await pb.click(".ent-folha .ent-escolha >> nth=2"); await pb.click(".ent-folha .ent-btn.perigo"); await pb.waitForTimeout(1000);
 
 }
 // ---------- quem pode mandar ----------

@@ -6,7 +6,7 @@
 // A partida é a localização do aparelho (só com a permissão) ou um endereço digitado. A posição só vai para o serviço
 // de rotas (mapa-vivo.js) para desenhar o caminho; nada é gravado.
 // =====================================================
-import { criarMapa, buscarPercurso, buscarEndereco, naLinha, metrosEntre, rumoEntre, linkNavegar } from "./mapa-vivo.js?v=4";
+import { criarMapa, buscarPercurso, buscarEndereco, naLinha, metrosEntre, rumoEntre, linkNavegar } from "./mapa-vivo.js?v=5";
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
 const TR = {
   voltar: '<path d="m15 5-7 7 7 7"/>', carro: '<path d="M5 16v2M19 16v2M4 16h16v-4l-2-5H6l-2 5z"/><path d="M4 12h16"/><circle cx="7.5" cy="14" r=".6"/><circle cx="16.5" cy="14" r=".6"/>',
