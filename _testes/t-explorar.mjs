@@ -24,33 +24,26 @@ const p = await entrar(B.ctx, "ana", "feed.html?aba=explorar");
 await p.evaluate(() => { localStorage.removeItem("hf-buscas"); localStorage.removeItem("hf-sug-dispensados"); localStorage.removeItem("hf-explorar-filtro"); });
 await p.reload(); await p.waitForTimeout(4500);
 
-// Em alta: #confeitaria subindo (2 publicações hoje)
-await p.locator("#exploraTags .alta-mais").click().catch(() => {});
-ok(await p.locator("#exploraTags .alta-item", { hasText: "#confeitaria" }).locator(".alta-mov.novo, .alta-mov.sobe").count() === 1, "Em alta: #confeitaria marcada como nova/subindo");
-// Enquetes abertas: só a que ainda não terminou
-const enqs = await p.locator("#exploraEnquetes .exp-enq").allTextContents();
-ok(enqs.length === 1 && enqs[0].includes("Qual o melhor doce?") && /Termina em 5 h/.test(enqs[0]) && enqs[0].includes("Brigadeiro"), "Enquetes abertas: só a que está aberta, com prazo e opções → " + enqs.join(" | ").slice(0, 90));
-ok((await p.locator("#exploraEnquetes .exp-enq").getAttribute("href")) === "feed.html?post=xEnq1", "enquete leva à publicação");
-// Negócios da cidade
-const titNeg = await p.locator("#titNegocios").textContent();
-ok(titNeg === "Negócios em Florianópolis" && /Florianópolis|perto de você/.test(titNeg + await p.locator("#subNegocios").textContent()), "negócios: pela cidade dela → " + titNeg);
-const negs = await p.locator("#exploraNegocios .exp-neg strong").allTextContents();
-ok(negs.length >= 3 && !negs.includes("Edu Pinturas"), "negócios: só os de Florianópolis (sem o de São Paulo) → " + negs.join(", "));
-// Sugestões saíram do Explorar (12/11/2026): ficam só no meio do Diário (t-sugestoes-online).
-ok(await p.locator("#exploraSugestoes, .sug-cartao, .sug-linha").count() === 0, "Explorar sem \"Sugestões para você\" (ficam no Diário)");
-// Destaques: filtros
-const filtros = await p.locator("#filtrosDestaque button").allTextContents();
-ok(filtros.join(",") === "Tudo,Fotos,Textos", "destaques: filtros só dos tipos que existem → " + filtros.join(","));
+const irAba = async (k) => { await p.locator(`#abasExplorar [data-exp=${k}]`).tap(); await p.waitForTimeout(1300); };
+ok((await p.locator("#abasExplorar button").allTextContents()).join(",") === "Para você,Em alta,Negócios,Enquetes,Comunidade", "abas de cima do Explorar");
+ok(await p.locator("#expClasses a").count() === 6 && await p.locator("#exploraGrade .exp-tile").count() >= 6, "Para você: categorias e a grade");
+ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "nada passa da largura da tela");
 await p.screenshot({ path: "saida/explorar-etapa4.png", fullPage: true });
-await p.locator("#filtrosDestaque button", { hasText: "Textos" }).tap(); await p.waitForTimeout(300);
-const textos = await p.locator("#exploraGrade .exp-tile.texto").allTextContents();
-ok(textos.length === 3 && await p.locator("#exploraGrade .exp-tile img").count() === 0 && textos.some((t) => t.includes("eletricista")), "Textos: só cartões de texto (texto e as 2 enquetes) → " + textos.length);
-await p.screenshot({ path: "saida/explorar-textos.png", fullPage: true });
-await p.locator("#filtrosDestaque button", { hasText: "Fotos" }).tap(); await p.waitForTimeout(300);
-ok(await p.locator("#exploraGrade .exp-tile.texto").count() === 0 && await p.locator("#exploraGrade .exp-tile img").count() === 3, "Fotos: só fotos");
+await irAba("alta");
+ok((await p.locator(".alta-item", { hasText: "#confeitaria" }).locator("small").textContent()).startsWith("Novo · 2 publicações"), "Em alta: #confeitaria marcada como nova");
+await irAba("enquetes");
+const enqs = await p.locator("#secEnquetes .post-card").allTextContents();
+ok(enqs.some((t) => t.includes("Qual o melhor doce?") && /Termina em 5 h/.test(t)) && !enqs.some((t) => t.includes("já acabou")), "Enquetes: só as abertas, com o prazo");
+await irAba("negocios");
+ok((await p.locator("#secNegocios h2").textContent()) === "Em Florianópolis", "negócios: pela cidade dela");
+const negs = await p.locator("#secNegocios .exp-neg strong").allTextContents();
+ok(negs.length >= 3 && !negs.includes("Edu Pinturas"), "negócios: só os de Florianópolis (sem o de São Paulo) → " + negs.join(", "));
+ok(await p.locator("#expClasses").isVisible(), "as categorias aparecem também nos Negócios");
+ok(await p.locator(".sug-cartao, .sug-linha").count() === 0, "Explorar sem \"Sugestões para você\" (ficam no Diário)");
+await irAba("voce");
+ok(await p.locator("#exploraGrade .exp-tile.texto").count() >= 1 && await p.locator("#exploraGrade .exp-tile img").count() >= 3, "a grade junta fotos e textos");
 
 // Tocar numa publicação: abre a tela do Explorar (como no Instagram), com a tocada em cima e as parecidas embaixo.
-await p.locator("#filtrosDestaque button", { hasText: "Tudo" }).tap(); await p.waitForTimeout(300);
 await p.locator("#exploraGrade .exp-tile", { hasText: "eletricista" }).tap();
 await p.waitForSelector(".visor-exp .post-card", { timeout: 8000 }); await p.waitForTimeout(800);
 ok(p.url().includes("feed.html") && await p.locator(".visor-exp").isVisible(), "tocar na publicação não sai para o perfil: abre a tela da publicação");
@@ -70,15 +63,18 @@ await p.locator(".visor-exp .ve-topo .icone-btn").tap(); await p.waitForTimeout(
 ok(await p.locator(".visor-exp").count() === 0 && await p.locator("#painelExplorar").isVisible(), "seta de voltar fecha a tela");
 
 // Busca: abas e resultados
+await p.locator("#btnBuscaExp").tap(); await p.waitForTimeout(400);
+ok(await p.evaluate(() => document.activeElement?.id === "buscaPessoas"), "tocar em Pesquisar abre a tela da busca, já no campo");
 await p.locator("#buscaPessoas").fill("faxina"); await p.waitForTimeout(1800);
-ok(await p.locator("#abasBusca").isVisible() && await p.locator("#exploraConteudo").isHidden(), "buscando: abas aparecem e o resto some");
+ok(await p.locator("#abasBusca").isVisible(), "buscando: as abas dos resultados aparecem");
 ok((await p.locator("#listaPessoas .linha-neg").first().textContent()).includes("Fabi Faxina"), "busca \"faxina\" acha o negócio Fabi Faxina");
 ok((await p.locator("#listaPessoas .linha-neg").first().getAttribute("href")) === `servicos.html?negocio=${U.fabi}_servicos&de=explorar`, "negócio leva à vitrine (com a origem para as estatísticas)");
 await p.locator("#buscaPessoas").press("Enter"); await p.waitForTimeout(300);
 await p.locator("#buscaPessoas").fill("bolo"); await p.waitForTimeout(1800);
 ok(await p.locator("#listaPessoas .exp-tile").count() === 1, "busca \"bolo\" acha a publicação pela legenda");
-await p.locator("#abasBusca button", { hasText: "Pessoas" }).tap(); await p.waitForTimeout(200);
-ok((await p.locator("#listaPessoas").textContent()).includes("Nada nesta aba"), "aba Pessoas sem resultado avisa");
+ok(await p.locator("#abasBusca button", { hasText: "Pessoas" }).count() === 0, "sem pessoas achadas, a aba Pessoas não aparece");
+await p.locator("#buscaPessoas").fill("zzqqx"); await p.waitForTimeout(1800);
+ok((await p.locator("#listaPessoas").textContent()).includes("Nada encontrado"), "busca sem resultado avisa");
 await p.locator("#buscaPessoas").fill("#conf"); await p.waitForTimeout(1800);
 ok((await p.locator("#abasBusca button[aria-selected=true]").textContent()).startsWith("Hashtags") && (await p.locator("#listaPessoas .linha-tag").first().textContent()).includes("#confeitaria"), "\"#conf\" abre na aba Hashtags com #confeitaria em primeiro");
 await p.locator("#buscaPessoas").fill("#confeitaria"); await p.waitForTimeout(2200);
@@ -93,6 +89,8 @@ ok(await p.locator("#buscaRecentes").isVisible() && rec[0] === "faxina", "buscas
 await p.screenshot({ path: "saida/explorar-recentes.png" });
 await p.locator("#buscaRecentes .br-tirar").first().tap(); await p.waitForTimeout(300);
 ok(await p.locator("#buscaRecentes .br-usar", { hasText: "faxina" }).count() === 0 && (await p.evaluate(() => localStorage.getItem("hf-buscas"))) === "[]", "X tira a busca da lista (e do aparelho)");
+await p.goBack(); await p.waitForTimeout(400);
+ok(await p.locator("#expBusca").isHidden() && await p.locator("#exploraConteudo").isVisible(), "voltar do celular fecha a busca");
 // Dispensar vale depois de recarregar
 await p.reload(); await p.waitForTimeout(4500);
 ok(await p.locator("#exploraSugestoes :is(.sug-cartao, .sug-linha)", { hasText: "Helena" }).count() === 0, "sugestão dispensada continua fora depois de recarregar");

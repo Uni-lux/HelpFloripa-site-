@@ -133,7 +133,7 @@ await lado("esq"); ok(await q.waitForSelector(".reels", { timeout: 5000 }).then(
 await lado("dir"); ok(await virou("Amigos") && (await q.locator(".flash-criar").count()) === 0, "para a direita volta uma aba, sem abrir o Flash");
 ok((await atual()).includes("Diário") && /feed\.html$/.test(q.url()), "a barra de baixo não mudou");
 await q.waitForTimeout(500); await q.goto("http://127.0.0.1:5057/feed.html?aba=explorar"); await q.waitForTimeout(3000); await lado("esq"); await q.waitForTimeout(700);
-ok(/aba=explorar/.test(q.url()) && (await atual()).includes("Explorar") && await q.evaluate(() => getComputedStyle(document.querySelector("main")).transform === "none"), "Explorar não tem abas em cima: deslizar não faz nada");
+ok(/aba=explorar/.test(q.url()) && (await q.locator("#abasExplorar [aria-selected=true]").textContent()) === "Em alta", "Explorar: deslizar troca as abas de cima (Para você → Em alta)");
 await q.goto("http://127.0.0.1:5057/mensagens.html"); await q.waitForTimeout(3000); await lado("esq"); ok(await virou("Chamadas", ".modos") && /mensagens\.html/.test(q.url()), "Mensagens: Pessoal → Chamadas");
 await q.goto("http://127.0.0.1:5057/usuarios.html"); await q.waitForTimeout(4000); await lado("esq"); ok(await virou("Vídeos", "#abasMeuPerfil") && /usuarios\.html/.test(q.url()), "Perfil: Publicações → Vídeos");
 await q.waitForTimeout(500);

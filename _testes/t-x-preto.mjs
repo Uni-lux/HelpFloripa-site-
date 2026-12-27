@@ -51,7 +51,7 @@ ok(meio, "parou no meio: o topo termina de aparecer ou de sumir");
 // Explorar: busca no topo, sem casinha e sino
 await desce(0); await p.waitForTimeout(400);
 await feed.locator('#barraRede [data-barra="explorar"]').click(); await p.waitForTimeout(1200);
-const ex = await feed.evaluate(() => ({ busca: !!document.querySelector(".topo #buscaPessoas") && getComputedStyle(document.querySelector(".topo .topo-exp-busca")).display !== "none",
+const ex = await feed.evaluate(() => ({ busca: !!document.querySelector(".topo #btnBuscaExp") && getComputedStyle(document.querySelector(".topo .topo-exp-busca")).display !== "none",
   casa: [...document.querySelectorAll('.topo a[href="index.html"], .topo a[href="notificacoes.html"]')].some((a) => getComputedStyle(a).display !== "none") }));
 ok(ex.busca && !ex.casa, "Explorar: lupa no topo, sem a casinha e o sino");
 await p.screenshot({ path: "saida/xp-explorar.png" });

@@ -47,12 +47,14 @@ const g = await pb.evaluate(() => JSON.parse(localStorage.getItem("hf-gosto") ||
 ok((g.a?.[U.fabi]?.v || 0) >= 3, "salvar soma no gosto do autor → " + JSON.stringify(g.a?.[U.fabi]));
 // Explorar: busca no topo, Em alta e Destaques (mosaico)
 await pb.goto(new URL("feed.html?aba=explorar", pb.url()).href); await pb.waitForTimeout(4000);
-ok((await pb.locator("#exploraTags").textContent()).includes("#confeitaria"), "Explorar → Em alta: #confeitaria");
-ok(await pb.locator("#exploraGrade .exp-tile").count() >= 3 && await pb.locator("#exploraGrade .exp-tile.grande").count() === 1, "Explorar → Destaques em mosaico (" + await pb.locator("#exploraGrade .exp-tile").count() + " fotos, a 1ª grande)");
+await pb.locator("#abasExplorar [data-exp=alta]").tap(); await pb.waitForTimeout(800);
+ok((await pb.locator("#secAlta").textContent()).includes("#confeitaria"), "Explorar → Em alta: #confeitaria");
+await pb.locator("#abasExplorar [data-exp=voce]").tap(); await pb.waitForTimeout(400);
+ok(await pb.locator("#exploraGrade .exp-tile").count() >= 3 && await pb.locator("#exploraGrade .exp-tile.grande").count() >= 1, "Explorar → Destaques em mosaico (" + await pb.locator("#exploraGrade .exp-tile").count() + " fotos, a 1ª grande)");
 ok(await pb.locator("#painelExplorar .sug-cartao, #painelExplorar .sug-linha").count() === 0, "Explorar sem sugestões (ficam no Diário)");
 await pb.screenshot({ path: "saida/explorar.png", fullPage: true });
-await pb.locator("#buscaPessoas").fill("edu"); await pb.waitForTimeout(1500);
-ok(await pb.locator("#exploraConteudo").isHidden() && (await pb.locator("#titPessoas").textContent()) === "Resultados", "buscando: esconde o resto e mostra só os resultados");
+await pb.locator("#btnBuscaExp").tap(); await pb.locator("#buscaPessoas").fill("edu"); await pb.waitForTimeout(1500);
+ok(await pb.locator("#expBusca .res-sec").count() >= 1, "buscando: a tela da busca mostra os resultados"); await pb.goBack(); await pb.waitForTimeout(400);
 // Perfil da Ana: anel do Flash em volta da foto; tocar abre o flash.
 await pb.goto(new URL(`usuarios.html?perfil=${U.ana}`, pb.url()).href);
 await pb.waitForSelector("#ppCabecalho .pf-anel.com-flash", { timeout: 20000 }).catch(() => {});

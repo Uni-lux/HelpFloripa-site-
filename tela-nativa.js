@@ -5,28 +5,37 @@
 //   app → página: window.__hfTelaDoApp({ acao: "toque" | "segurar" | "puxar" | "menu" | "resposta" | "aviso", ... }) (telas-nativas.js, na casca).
 // Janela, folha ou visor aberto na página: a tela do app sai da frente e volta quando fecha.
 import { retratar, rgb, n1 } from "./retrato.js?v=7";
-import { camadaAberta, camadaSolta, ladosDeCima, irParaOLado } from "./deslizar-flash.js?v=23";
+import { camadaAberta, camadaSolta, ladosDeCima, irParaOLado } from "./deslizar-flash.js?v=24";
 import { casca } from "./quadro-rede.js?v=6";
 
-/** op: { nome, topo() → elemento fixo de cima (ou lista deles, um embaixo do outro), blocos() → elementos na ordem da página, pronta(), atualizar(),
+/** op: { nome (ou () => nome: duas telas na mesma página, cada uma com o desenho dela), topo() → elemento fixo de cima (ou lista deles, um embaixo do outro), blocos() → elementos na ordem da página, pronta(), atualizar(),
  *  flut() → elementos soltos por cima (o "+", pílulas), avisaTroca: true = quem chama ir() ao trocar de aba é a página, guardado(el) = saiu da página mas pode voltar (aba guardada): o desenho fica,
  *  some: true = o de cima some ao descer e volta ao subir, segue: true = a página acompanha a rolagem } */
 export function ligarTelaNativa(op) {
   const canal = () => { try { const c = casca(); return (c?.telaAppDe ? c.telaAppDe(window) : c?.telaApp) || null; } catch { return null; } };
   if (!canal()) return null;
-  const cobre = () => { try { return !!canal()?.cobre(op.nome); } catch { return false; } };
-  const manda = (o) => { try { canal()?.manda({ tela: op.nome, ...o }); } catch (e) { console.warn("[Tela do app]", e); } };
+  const nome = () => (typeof op.nome === "function" ? op.nome() : op.nome);
+  const cobre = () => { try { return !!canal()?.cobre(nome()); } catch { return false; } };
+  const manda = (o) => { try { canal()?.manda({ tela: nome(), ...o }); } catch (e) { console.warn("[Tela do app]", e); } };
 
   // ---------- desenho ----------
   let ids = new WeakMap(), vez = 0, feitos = new Map(), sujos = new Set(), ordem = "", topo = "", cliqueTopo = [], fundo = "", larg = 0, marcado = 0, soltos = "", cliqueFlut = {}, lados = "", noApp = new Set(), faltaEntrar = false;
   const id = (el) => { let i = ids.get(el); if (!i) ids.set(el, i = "b" + ++vez); return i; };
   const zerar = () => { feitos = new Map(); sujos = new Set(); noApp = new Set(); ordem = topo = fundo = soltos = lados = ""; };
+  // Duas telas na mesma página (Diário e Explorar): o que cada uma já tem no app fica guardado enquanto a outra aparece.
+  let naTela = nome(); const outras = new Map();
+  function trocarTela() {
+    const n = nome(); if (n === naTela) return;
+    outras.set(naTela, { feitos, sujos, ordem, topo, cliqueTopo, fundo, soltos, cliqueFlut, lados, noApp }); zerar(); cliqueTopo = []; cliqueFlut = {}; naTela = n;
+    const g = outras.get(n); outras.delete(n); if (g) ({ feitos, sujos, ordem, topo, cliqueTopo, fundo, soltos, cliqueFlut, lados, noApp } = g);
+  }
   const novo = () => (canal()?.v?.() || 1) >= 4, desenhar = (el) => retratar(el, { rico: true, monte: novo() });
   const mudou = (t = 50) => { if (marcado || !canal()?.ligada()) return; marcado = setTimeout(() => { marcado = 0; try { montar(); } catch (e) { console.warn("[Tela do app]", e); } }, t); };
   function montar(ir = null) {
     if (!canal()?.ligada() || !op.pronta() || !innerWidth) return;
     if (canal().andando()) { mudou(200); return; } // no deslize a casca esconde o topo da página (usa uma cópia): o desenho sairia sem ele
-    if (larg !== innerWidth) { larg = innerWidth; zerar(); }
+    if (larg !== innerWidth) { larg = innerWidth; zerar(); outras.clear(); }
+    trocarTela();
     // O que está longe da vista fica para a próxima vez se este desenho já demorou: a tela muda na hora e o resto entra em seguida.
     const m = {}, b = {}, vivos = new Set(), linhas = [], y0 = scrollY, t0 = performance.now(), longeDe = (ir ?? y0) + innerHeight * 1.4, voltaram = [], fica = new Set(); let resto = false;
     const cor = fundoDaPagina(); if (cor !== fundo) { fundo = cor; m.fundo = cor; m.escuro = document.documentElement.dataset.theme === "dark"; }
@@ -76,14 +85,14 @@ export function ligarTelaNativa(op) {
   const fundoDaPagina = () => { if (document.documentElement.classList.contains("app-vidro") && fundo) return fundo; // janela por cima da tela do app: o fundo está transparente
     for (const e of [document.body, document.documentElement]) { const c = rgb(getComputedStyle(e).backgroundColor); if (c >>> 24) return c; } return 0xff000000 | 0; };
 
-  const sujar = (alvo) => { const e = alvo?.nodeType === 1 ? alvo : alvo?.parentElement; if (!e) return; for (let x = e; x && x !== document.body; x = x.parentElement) { const i = ids.get(x); if (i) { sujos.add(i); break; } } };
+  const sujar = (alvo) => { const e = alvo?.nodeType === 1 ? alvo : alvo?.parentElement; if (!e) return; for (let x = e; x && x !== document.body; x = x.parentElement) { const i = ids.get(x); if (i) { sujos.add(i); for (const g of outras.values()) g.sujos.add(i); break; } } };
   new MutationObserver((ms) => { for (const m of ms) sujar(m.target); canal()?.conferir(); mudou(); }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["class", "hidden", "style", "src", "poster", "aria-selected", "aria-pressed", "open", "disabled"] });
   addEventListener("load", (e) => { if (e.target?.localName === "img") { sujar(e.target); mudou(); } }, true); // a foto que chegou pode mudar o tamanho
   // Chave que mudou (sem atributo novo) e animação que terminou: o desenho certo é o do fim.
   for (const t of ["change", "transitionend"]) addEventListener(t, (e) => { sujar(e.target); mudou(t === "change" ? 260 : 60); }, true);
   addEventListener("resize", () => mudou());
-  document.fonts?.ready.then(() => { zerar(); mudou(); });
-  new MutationObserver(() => { zerar(); mudou(); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  document.fonts?.ready.then(() => { zerar(); outras.clear(); mudou(); });
+  new MutationObserver(() => { zerar(); outras.clear(); mudou(); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
   addEventListener("hf:aba-de-novo", () => { if (cobre()) manda({ topoJa: 1 }); });
 
   // A página rolou sozinha (ex.: tocar em "publicações"): o app acompanha. Rolagem pedida pelo app não volta para ele.
@@ -174,10 +183,10 @@ export function ligarTelaNativa(op) {
     }
   };
   // A casca pergunta: dá para mostrar a tela do app agora?
-  window.__hfTelaModo = () => (op.pronta() && !camadaAberta() ? op.nome : "");
+  window.__hfTelaModo = () => (op.pronta() && !camadaAberta() ? nome() : "");
   // Com uma janela aberta por cima: a tela do app pode continuar parada por baixo dela? (sem trocar uma pela outra)
-  window.__hfTelaCamada = () => (op.pronta() && camadaAberta() && camadaSolta() ? op.nome : "");
-  window.__hfTelaTudo = () => { zerar(); mudou(0); };
+  window.__hfTelaCamada = () => (op.pronta() && camadaAberta() && camadaSolta() ? nome() : "");
+  window.__hfTelaTudo = () => { zerar(); outras.clear(); mudou(0); };
   window.__hfTelaJa = () => { if (marcado) { clearTimeout(marcado); marcado = 0; } montar(); };
   mudou(0);
   return { mudou, cobre, /** outra parte da página (menu → assunto): desenha já e vai para o ponto y sem rolar */ ir(y = 0) { doApp = Date.now() + 400; if (marcado) { clearTimeout(marcado); marcado = 0; } try { montar(y); } catch (e) { console.warn("[Tela do app]", e); } } };

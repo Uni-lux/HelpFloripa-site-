@@ -39,22 +39,35 @@
       document.documentElement.dataset.theme = escuro ? "dark" : "light";
     })();
   </script>
-  <link rel="stylesheet" href="rede.css?v=156" />
+  <link rel="stylesheet" href="rede.css?v=157" />
   <script type="module" src="firebase.js"></script>
   <script type="module" src="auth-guard.js"></script>
-  <script type="module" src="feed.js?v=322"></script>
+  <script type="module" src="feed.js?v=323"></script>
 </head>
 <body>
   <header class="topo">
     <a href="index.html" class="icone-btn" aria-label="Início do Help Floripa" title="Início"><svg class="i"><use href="#i-casa"/></svg></a>
     <button type="button" class="marca-uni" id="marcaTopo" aria-label="Uni · voltar ao topo" title="Uni"><svg viewBox="0 0 76 40" aria-hidden="true"><defs><linearGradient id="uniU" gradientUnits="userSpaceOnUse" x1="3" y1="9" x2="32" y2="38"><stop offset="0" stop-color="#ffd06a"/><stop offset=".5" stop-color="#ff9f1c"/><stop offset="1" stop-color="#ff6a3d"/></linearGradient></defs><path class="mu-u" d="M6 14.5v10.5a11 11 0 0 0 22 0V14.5" fill="none" stroke="url(#uniU)" stroke-width="5" stroke-linecap="round"/><path class="mu-e" d="M17 2.5l1.7 5.3 5.3 1.7-5.3 1.7L17 16.500l-1.700-5.300-5.300-1.700 5.300-1.700z"/><path class="mu-ni" d="M38 36V24.500a7.200 7.200 0 0 1 14.400 0V36M38 17.300V36M63 17.300V36" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle class="mu-ni" cx="63" cy="9.300" r="3" fill="currentColor"/></svg></button>
     <a href="notificacoes.html" class="icone-btn" aria-label="Notificações" title="Notificações"><svg class="i"><use href="#i-sino"/></svg><b class="ponto-badge" id="badgeAvisos" hidden></b></a>
-    <!-- Explorar: a busca fica NO TOPO, no lugar da casinha, da ponte e do sino (12/11/2026, como no Instagram) -->
-    <label class="campo-busca busca-explorar topo-exp-busca"><svg class="i s"><use href="#i-lupa"/></svg><span class="sr">Buscar no Help Floripa</span><input type="search" id="buscaPessoas" placeholder="Pesquisar" autocomplete="off" enterkeyhint="search" /></label>
+    <!-- Explorar: a busca fica NO TOPO, no lugar da casinha, da marca e do sino; tocar abre a tela da busca (27/12/2026). -->
+    <button type="button" class="topo-exp-busca" id="btnBuscaExp"><svg class="i s"><use href="#i-lupa"/></svg><span>Pesquisar</span></button>
   </header>
   <!-- "+" do lado, como no X (12/11/2026): só no Diário e na Comunidade, no mesmo estilo do quadradinho de antes. -->
   <button type="button" class="fab-hf" id="btnComporFeed" aria-label="Criar uma publicação" title="Criar uma publicação"><span class="tc-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span></button>
 
+  <!-- Busca do Explorar: tela por cima, com voltar -->
+  <div class="exp-busca" id="expBusca" role="dialog" aria-modal="true" aria-label="Pesquisar" hidden>
+    <div class="eb-topo">
+      <button type="button" class="icone-btn" data-fechar aria-label="Voltar"><svg class="i"><use href="#i-voltar"/></svg></button>
+      <label class="eb-campo"><span class="sr">Buscar no Help Floripa</span><input type="search" id="buscaPessoas" placeholder="Pessoas, negócios, #hashtags e lugares" autocomplete="off" enterkeyhint="search" /></label>
+      <button type="button" class="icone-btn" id="btnLimparBusca" aria-label="Limpar a busca" hidden><svg class="i s"><use href="#i-fechar"/></svg></button>
+    </div>
+    <div class="abas-dia" id="abasBusca" role="tablist" aria-label="Resultados da busca" hidden></div>
+    <div class="eb-corpo">
+      <div id="buscaRecentes"></div>
+      <div id="listaPessoas" hidden></div>
+    </div>
+  </div>
   <main class="pagina larga">
     <div class="duas-col">
       <div>
@@ -65,47 +78,15 @@
           <div style="text-align:center"><button type="button" class="btn sec" id="maisFeed" hidden>Ver mais publicações</button></div>
         </section>
         <section id="painelExplorar" aria-label="Explorar" hidden>
-          <div class="busca-recentes" id="buscaRecentes" hidden></div>
+          <div class="abas-dia" id="abasExplorar" role="tablist" aria-label="O que explorar"></div>
           <div id="exploraConteudo">
-            <div class="atalhos-classes compactos">
-            <a href="servicos.html" class="atalho-classe servicos" style="background-image:url('servicos-480.webp')"><span class="ic"><svg class="i s"><use href="#i-servicos"/></svg></span><strong>Freelances</strong><small>Profissionais avaliados</small></a>
-            <a href="delivery.html" class="atalho-classe delivery" style="background-image:url('lanchonetes-480.webp')"><span class="ic"><svg class="i s"><use href="#i-delivery"/></svg></span><strong>Delivery</strong><small>Cardápios da vizinhança</small></a>
-            <a href="shopping.html" class="atalho-classe lojinha" style="background-image:url('shopping-480.webp')"><span class="ic"><svg class="i s"><use href="#i-lojinha"/></svg></span><strong>Shopping</strong><small>Lojas da sua cidade</small></a>
-            <a href="imoveis.html" class="atalho-classe imoveis" style="background-image:url('imoveis-480.webp')"><span class="ic"><svg class="i s"><use href="#i-imoveis"/></svg></span><strong>Imóveis</strong><small>Aluguel, venda e temporada</small></a>
-            <a href="saude.html" class="atalho-classe saude" style="background-image:url('saude.svg')"><span class="ic"><svg class="i s"><use href="#i-saude"/></svg></span><strong>Saúde</strong><small>Consultas e atendimentos</small></a>
-            <a href="automotivo.html" class="atalho-classe automotivo" style="background-image:url('automotivo.svg')"><span class="ic"><svg class="i s"><use href="#i-automotivo"/></svg></span><strong>Automotivo</strong><small>Oficinas, peças e guincho</small></a>
-            </div>
-            <section class="exp-sec exp-alta" id="secAlta" hidden>
-              <div class="exp-tit"><h2 class="titulo-sec"><span class="exp-tit-ic fogo" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M12.6 2.2c.4 3-1.2 4.6-2.6 6.1-1.5 1.6-3 3.2-3 6.1A5.9 5.9 0 0 0 12.9 20a5.8 5.8 0 0 0 6-5.9c0-2.6-1.3-4.4-2.4-5.7-.2 1.5-.9 2.6-2 3.2.4-3.6-.6-7.3-1.9-9.4zM12 21.8a2.8 2.8 0 0 1-2.8-2.8c0-1.6 1.3-2.4 2-3.6.4 1 1.2 1.4 1.9 1.4.4.6.7 1.3.7 2.2a2.8 2.8 0 0 1-1.8 2.8z"/></svg></span>Em alta no Help Floripa</h2><small>Top 100 de hashtags e lugares · Brasil, estado ou cidade</small></div>
-              <div class="exp-alta-corpo" id="exploraTags"></div>
-            </section>
-            <section class="exp-sec exp-hall" id="secHall" hidden>
-              <div class="exp-tit"><h2 class="titulo-sec"><span class="exp-tit-ic coroa" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M3 18l1.6-10 4.9 4.2L12 5l2.5 7.2L19.4 8 21 18z"/><rect x="3" y="19" width="18" height="2.4" rx="1.2" fill="currentColor"/></svg></span>Hall da fama</h2><small>Quem recebeu mais curtidas</small></div>
-              <div id="exploraHall"></div>
-            </section>
-            <section class="exp-sec" id="secEnquetes" hidden>
-              <div class="exp-tit"><h2 class="titulo-sec">Enquetes abertas</h2><small>Dê a sua opinião antes de encerrar</small></div>
-              <div class="exp-trilho" id="exploraEnquetes"></div>
-            </section>
-            <section class="exp-sec" id="secDestaques" hidden>
-              <div class="exp-tit"><h2 class="titulo-sec">Destaques para você</h2><small>As publicações mais curtidas e comentadas</small></div>
-              <div class="filtros-grade exp-filtros" id="filtrosDestaque" role="tablist" aria-label="Mostrar nos destaques"></div>
-              <div class="exp-grade" id="exploraGrade"></div>
-              <div style="text-align:center"><button type="button" class="btn sec exp-mais" id="maisDestaques" hidden>Ver mais</button></div>
-            </section>
-            <section class="exp-sec" id="secNegocios" hidden>
-              <div class="exp-tit"><h2 class="titulo-sec" id="titNegocios">Negócios em destaque</h2><small id="subNegocios">Bem avaliados e novidades</small></div>
-              <div class="exp-trilho" id="exploraNegocios"></div>
-            </section>
-            <section class="exp-sec" id="secComunidade" hidden>
-              <div class="exp-tit"><h2 class="titulo-sec" id="titComunidade">Na Comunidade</h2><small>Doações, trocas, achados e perdidos e quartos para dividir · proibido vender</small></div>
-              <div id="filtrosComunidadeExp"></div>
-              <div class="exp-trilho" id="exploraComunidade"></div>
-            </section>
+            <nav class="exp-classes" id="expClasses" aria-label="Serviços e lojas" data-exp="voce negocios"><a href="servicos.html"><span class="ic"><svg class="i"><use href="#i-servicos"/></svg></span><span>Freelances</span></a><a href="delivery.html"><span class="ic"><svg class="i"><use href="#i-delivery"/></svg></span><span>Delivery</span></a><a href="shopping.html"><span class="ic"><svg class="i"><use href="#i-lojinha"/></svg></span><span>Shopping</span></a><a href="imoveis.html"><span class="ic"><svg class="i"><use href="#i-imoveis"/></svg></span><span>Imóveis</span></a><a href="saude.html"><span class="ic"><svg class="i"><use href="#i-saude"/></svg></span><span>Saúde</span></a><a href="automotivo.html"><span class="ic"><svg class="i"><use href="#i-automotivo"/></svg></span><span>Automotivo</span></a></nav>
+            <section id="secDestaques" data-exp="voce" aria-label="Publicações para você"><div class="exp-grade" id="exploraGrade"></div><div class="exp-fim" id="fimGrade"></div></section>
+            <section id="secAlta" data-exp="alta" aria-label="Em alta" hidden></section>
+            <section id="secNegocios" data-exp="negocios" aria-label="Negócios" hidden></section>
+            <section id="secEnquetes" data-exp="enquetes" aria-label="Enquetes abertas" hidden></section>
+            <section id="secComunidade" data-exp="comunidade" aria-label="Comunidade" hidden></section>
           </div>
-          <h2 class="titulo-sec" id="titPessoas" hidden>Resultados</h2>
-          <div class="filtros-grade abas-busca" id="abasBusca" role="tablist" aria-label="Resultados da busca" hidden></div>
-          <div class="cartao" style="padding:6px" id="listaPessoas" hidden></div>
         </section>
       </div>
       <aside class="lateral some-mobile" aria-label="Atalhos">

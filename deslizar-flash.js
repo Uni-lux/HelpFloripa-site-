@@ -16,7 +16,7 @@ import { casca } from "./quadro-rede.js?v=6";
 const CAMADAS = [
   ".folha.aberta", ".story-visor", ".flash-criar", ".visor-exp", ".reels", "div.hfc", ".hf-confirma-fundo",
   ".pa-pagina", ".foto-grande", ".hfe-fundo", ".esc-lista", ".pv-fundo", ".pl-fundo", ".vt-local-fundo",
-  ".vt-modal", ".hf-den", ".hf-aval", ".hfl", ".cr-fundo", ".nt-ed", ".nt-folha-fundo", ".gaveta.aberta", ".chat-gaveta.aberta", ".painel.aberto", "dialog[open]", ".dc-fundo", ".cm-fundo", ".hp-fundo", ".pc-fundo", ".vc-fundo",
+  ".vt-modal", ".hf-den", ".hf-aval", ".hfl", ".cr-fundo", ".nt-ed", ".nt-folha-fundo", ".gaveta.aberta", ".chat-gaveta.aberta", ".painel.aberto", "dialog[open]", ".dc-fundo", ".cm-fundo", ".hp-fundo", ".pc-fundo", ".vc-fundo", ".exp-busca:not([hidden])", ".topico",
 ].join(",");
 // Janela aberta de verdade? As folhas do perfil (usuarios.html) ficam no HTML com aria-modal="true" mesmo FECHADAS:
 // antes qualquer [aria-modal] contava como janela aberta e, por isso, o Perfil não deslizava (04/11/2026).
@@ -144,7 +144,7 @@ function abas() {
 }
 // O dedo para o lado troca as abas DE CIMA da página (26/12/2026, pedido do dono: a barra de baixo já fica perto do dedo; o gesto fica para as de cima, que
 // pedem esticar a mão). A barra de baixo troca só no toque. [fileira de abas, o que anda com o dedo]
-const DE_CIMA = [["#abasDiario", ["#listaFeed"]], ["#abasMeuPerfil", ["#gradePosts", "#gradeSalvos"]], [".modos", ["#listaConversas"]], [".nt-visoes", ["#ntGrade"]]];
+const DE_CIMA = [["#abasDiario", ["#listaFeed"]], ["#abasExplorar", ["#exploraConteudo"]], ["#abasMeuPerfil", ["#gradePosts", "#gradeSalvos"]], [".modos", ["#listaConversas"]], [".nt-visoes", ["#ntGrade"]]];
 const aVista = (x) => !!x && !x.hidden && x.getClientRects().length > 0;
 function deCima() {
   for (const [f, corpos] of DE_CIMA) {
@@ -160,7 +160,7 @@ function destino(lado) {
   const b = c.abas[c.i + (lado === "esq" ? 1 : -1)];
   if (b) return { cima: true, aba: b, nome: (b.getAttribute("aria-label") || b.textContent).trim(), ir: () => b.click() };
   // Na primeira aba do Diário, para a direita: a câmera do Flash.
-  if (lado === "dir" && typeof window.__hfAbrirFlash === "function") return { flash: true, nome: "Novo flash", dica: "Solte para abrir a câmera", ir: () => window.__hfAbrirFlash() };
+  if (lado === "dir" && typeof window.__hfAbrirFlash === "function" && !aVista(document.querySelector("#abasExplorar"))) return { flash: true, nome: "Novo flash", dica: "Solte para abrir a câmera", ir: () => window.__hfAbrirFlash() };
   return { nada: true };
 }
 // Para a tela do app (tela-nativa.js): o que há de cada lado e onde começa o que muda. "aba" = o app anda com a lista; "abre" = abre por cima; "nada" = estica;

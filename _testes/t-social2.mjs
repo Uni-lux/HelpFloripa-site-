@@ -147,7 +147,7 @@ await pb.locator(".story-visor .story-btn[aria-label=Fechar]").tap(); await pb.w
 ok(await pb.locator(".story-circ.novo").count() === 0, "depois de ver os dois, o anel fica cinza");
 // busca por hashtag
 await pb.goto(new URL("feed.html?tag=reforma", pb.url()).href); await pb.waitForSelector(".topico .exp-tile", { timeout: 25000 }).catch(() => {});
-ok((await pb.locator(".topico .tp-tx h1").textContent()) === "#reforma" && await pb.locator(".topico .exp-tile").count() >= 1, "feed.html?tag=reforma abre a página da hashtag no Explorar com a publicação");
+ok((await pb.locator(".topico .tp-tit h1").textContent()) === "#reforma" && await pb.locator(".topico .exp-tile").count() >= 1, "feed.html?tag=reforma abre a página da hashtag no Explorar com a publicação");
 await pb.goBack().catch(() => {});
 // silenciar a Ana
 await pb.goto(new URL("feed.html?aba=registros", pb.url()).href); await pb.waitForSelector(".post-card", { timeout: 30000 }); await pb.waitForTimeout(1500);

@@ -34,50 +34,48 @@ await A.ctx.addInitScript(() => { try { localStorage.setItem("hf-busca-local", J
 const p = await entrar(A.ctx, "ana", "feed.html?aba=explorar");
 if (process.env.CLARO !== "1") await p.emulateMedia({ colorScheme: "dark" });
 const erros = []; p.on("pageerror", (e) => erros.push(e.message));
-await p.waitForSelector("#secAlta:not([hidden]) .alta-item", { timeout: 30000 });
+await p.waitForSelector("#exploraGrade .exp-tile", { timeout: 30000 }); await p.locator("#abasExplorar [data-exp=alta]").tap(); await p.waitForSelector("#secAlta .alta-item");
 await p.waitForTimeout(2500);
-const itens = await p.locator("#exploraTags .alta-item strong").allTextContents();
+const itens = await p.locator("#secAlta .alta-item strong").allTextContents();
 ok(itens[0] === "#trilhaexp" && itens.slice(0, 3).includes("#floripa"), "mais usadas em cima: " + itens.slice(0, 5).join(", "));
 ok(itens.includes("Lagoa da Conceição"), "lugar da publicação entra no Em alta");
-ok(await p.locator("#exploraTags .alta-item.top1").count() === 1 && await p.locator("#exploraTags .alta-item.top3").count() === 1, "top 3 destacados (ouro, prata, bronze)");
+ok((await p.locator("#secAlta .alta-col b").allTextContents()).slice(0, 3).join() === "1,2,3", "posições na lista");
 // flash: a #festivalexp só existe no flash
-await p.locator("#exploraTags .alta-mais").click().catch(() => {});
+await p.locator("#secAlta .exp-mais").click().catch(() => {});
 await p.waitForTimeout(300);
-ok(!(await p.locator("#exploraTags .alta-item strong").allTextContents()).includes("#festivalexp"), "hashtag só das figurinhas do flash NÃO conta no Em alta");
-const lagoaMeta = await p.locator("#exploraTags .alta-item", { hasText: "Lagoa da Conceição" }).locator("small").textContent();
+ok(!(await p.locator("#secAlta .alta-item strong").allTextContents()).includes("#festivalexp"), "hashtag só das figurinhas do flash NÃO conta no Em alta");
+const lagoaMeta = await p.locator("#secAlta .alta-item", { hasText: "Lagoa da Conceição" }).locator("small").textContent();
 ok(/3 publicações/.test(lagoaMeta) && !/flash/.test(lagoaMeta), "lugar conta só as publicações: " + lagoaMeta);
-await p.locator('#exploraTags .alta-tipos button[aria-label="Lugares"]').click(); await p.waitForTimeout(200);
-ok((await p.locator("#exploraTags .alta-item .alta-ic.tag").count()) === 0, "aba Lugares só com lugares");
-await p.locator('#exploraTags .alta-tipos button[aria-label="Tudo"]').click(); await p.waitForTimeout(200);
-// Filtro Brasil / estado / cidade e setas de posição (10/11/2026)
-const esc = await p.locator("#exploraTags .esc-seg button").allTextContents();
-ok(esc[0] === "Brasil" && esc.length >= 2, "filtro compacto Brasil / estado / cidade: " + esc.join(" · "));
-ok((await p.locator("#exploraTags .alta-item .alta-mov").count()) > 0, "cada assunto mostra quanto subiu ou caiu");
-ok(await p.locator("#exploraTags .alta-est .i").first().evaluate((e) => getComputedStyle(e).color) === "rgb(255, 59, 92)", "curtidas com o coração");
-await p.locator("#exploraTags .esc-seg button").nth(1).click(); await p.waitForTimeout(300);
-ok(await p.locator("#exploraTags .esc-seg button").nth(1).getAttribute("aria-selected") === "true", "troca para o estado");
-await p.locator("#exploraTags .esc-seg button").first().click(); await p.waitForTimeout(300);
-await p.locator("#secAlta").scrollIntoViewIfNeeded(); await p.waitForTimeout(300);
+await p.locator('#secAlta .exp-pils [data-tipo=lugar]').click(); await p.waitForTimeout(200);
+ok(!(await p.locator("#secAlta .alta-item strong").allTextContents()).some((t) => t.startsWith("#")), "aba Lugares só com lugares");
+await p.locator('#secAlta .exp-pils [data-tipo=tudo]').click(); await p.waitForTimeout(200);
+// Onde contar: num menu, com a explicação dentro
+await p.locator("#secAlta .exp-escolha").first().click(); await p.waitForTimeout(400);
+const ops = await p.locator("#opcoesCorpo button").allTextContents();
+ok(ops[0]?.startsWith("Brasil") && ops.length === 3, "Brasil / estado / cidade no menu: " + ops.join(" · "));
+await p.locator("#opcoesCorpo button").nth(1).click(); await p.waitForTimeout(600);
+ok((await p.locator("#secAlta .exp-escolha").first().textContent()) === "SC", "troca para o estado");
+await p.locator("#secAlta .exp-escolha").first().click(); await p.waitForTimeout(400); await p.locator("#opcoesCorpo button").first().click(); await p.waitForTimeout(600);
 await p.screenshot({ path: "saida/ea-01-em-alta.png" });
-// Hall da fama
-await p.waitForSelector("#secHall:not([hidden]) .hall-lider", { timeout: 15000 });
-const primeiro = await p.locator(".hall-lider .hl-quem strong").textContent();
-ok(/Bruno/.test(primeiro) && await p.locator(".hall-lider .hl-coroa").count() === 1 && await p.locator(".hall-lider .hl-num").count() === 2, "1º do Hall da fama no cartão do líder, com coroa e números: " + primeiro);
-ok(await p.locator(".hall-linha.p2").count() === 1 && await p.locator(".hall-linha.p3").count() === 1 && await p.locator(".hall-linha .hall-barra i").count() >= 2, "2º e 3º em linhas com barra");
-await p.locator("#secHall").scrollIntoViewIfNeeded(); await p.waitForTimeout(300);
+// Pessoas (o antigo Hall da fama)
+await p.locator('#secAlta .exp-pils [data-tipo=pessoas]').click(); await p.waitForSelector("#secAlta .alta-item.pessoa");
+const curt = (await p.locator("#secAlta .alta-curt").allTextContents()).map(Number);
+ok(curt.length >= 3 && curt.every((x, i) => !i || x <= curt[i - 1]), "pessoas na ordem das curtidas: " + curt.join(", "));
 await p.screenshot({ path: "saida/ea-02-hall.png" });
+await p.locator('#secAlta .exp-pils [data-tipo=tudo]').click(); await p.waitForTimeout(200);
+
 // página da hashtag
-await p.locator("#exploraTags .alta-item", { hasText: "#floripa" }).click();
+await p.locator("#secAlta .alta-item", { hasText: "#floripa" }).click();
 await p.waitForSelector(".topico.tag .exp-tile", { timeout: 15000 }); await p.waitForTimeout(500);
-ok((await p.locator(".topico .tp-tx h1").textContent()) === "#floripa" && /publicaç/.test(await p.locator(".topico .tp-n").textContent()), "página da #hashtag no Explorar");
-ok(/^[123]º em alta/.test(await p.locator(".topico .tp-alta").textContent()), "selo da posição no Em alta: " + await p.locator(".topico .tp-alta").textContent());
+ok((await p.locator(".topico .tp-tit h1").textContent()) === "#floripa" && /publicaç/.test(await p.locator(".topico .tp-n").textContent()), "página da #hashtag no Explorar");
+ok(/· [123]º em alta/.test(await p.locator(".topico .tp-n").textContent()), "posição no Em alta: " + await p.locator(".topico .tp-n").textContent());
 ok(new URL(p.url()).searchParams.get("tag") === "floripa", "link da página: feed.html?tag=floripa");
 ok(await p.locator(".topico .tp-chip").count() >= 1, "hashtags relacionadas");
 await p.screenshot({ path: "saida/ea-03-hashtag.png" });
 await p.goBack(); await p.waitForTimeout(400);
 ok(await p.locator(".topico").count() === 0 && await p.locator("#painelExplorar:not([hidden])").count() === 1, "voltar fecha a página e fica no Explorar");
 // página do lugar (com o flash de agora)
-await p.locator("#exploraTags .alta-item", { hasText: "Lagoa da Conceição" }).click();
+await p.locator("#secAlta .alta-item", { hasText: "Lagoa da Conceição" }).click();
 await p.waitForSelector(".topico.lugar .exp-tile", { timeout: 15000 }); await p.waitForTimeout(800);
 ok(await p.locator(".topico .tp-flash").count() === 1, "lugar mostra quem está nos flashes agora");
 ok(await p.locator(".topico .lg-mapa").count() === 1 && await p.locator(".topico .tp-bt", { hasText: "Como chegar" }).count() === 1, "mapa e Como chegar");
@@ -87,10 +85,11 @@ await p.locator(".topico .tp-voltar, .topico .tp-topo .icone-btn").first().click
 // link antigo do Diário abre no Explorar
 await p.goto("http://127.0.0.1:5057/feed.html?tag=praia");
 await p.waitForSelector(".topico.tag .exp-tile", { timeout: 25000 });
-ok(await p.locator("#painelExplorar:not([hidden])").count() === 1 && (await p.locator(".topico .tp-tx h1").textContent()) === "#praia", "feed.html?tag= abre a página no Explorar (não no Diário)");
+ok(await p.locator("#painelExplorar:not([hidden])").count() === 1 && (await p.locator(".topico .tp-tit h1").textContent()) === "#praia", "feed.html?tag= abre a página no Explorar (não no Diário)");
 // hashtag tocada numa publicação abre a página sem recarregar
-await p.goBack(); await p.waitForTimeout(500);
+await p.goBack(); await p.waitForTimeout(1500);
 // busca de lugares
+await p.locator("#btnBuscaExp").click();
 await p.locator("#buscaPessoas").fill("lagoa"); await p.waitForTimeout(2000);
 ok(await p.locator("#listaPessoas .linha-tag.lugar").count() >= 1, "a busca acha lugares");
 await p.screenshot({ path: "saida/ea-05-busca-lugar.png" });

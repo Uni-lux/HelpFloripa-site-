@@ -53,8 +53,9 @@ await p.locator(".vt-ativo").first().click(); await p.waitForTimeout(300);
 // ---------- Explorar ----------
 await p.goto(BASE + "feed.html?aba=explorar"); await p.waitForTimeout(5000);
 // "Perto de você" e "Publicações perto" saíram do Explorar (12/11/2026): negócios da cidade, com a distância.
-ok((await p.textContent("#titNegocios")) === "Negócios em Florianópolis", "Explorar: negócios da cidade (" + await p.textContent("#titNegocios") + ")");
-ok(await p.locator("#exploraNegocios .dist").count() > 0, "Explorar: distância nos negócios");
+await p.locator("#abasExplorar [data-exp=negocios]").click(); await p.waitForTimeout(1500);
+ok((await p.textContent("#secNegocios h2")) === "Em Florianópolis", "Explorar: negócios da cidade");
+ok(await p.locator("#secNegocios .dist").count() > 0, "Explorar: distância nos negócios");
 ok(await p.locator("#secPostsPerto:not([hidden]) #gradePostsPerto .exp-tile").count() === 0, "Explorar sem \"Publicações perto de você\"");
 await p.locator("#secNegocios").scrollIntoViewIfNeeded(); await p.screenshot({ path: "saida/perto-explorar.png" });
 await p.close();

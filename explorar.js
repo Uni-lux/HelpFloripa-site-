@@ -1,19 +1,17 @@
 // =====================================================
 // Explorar (aba do feed.html)
-// - Busca completa: Tudo | Pessoas | Negócios | Hashtags | Publicações,
-//   com as buscas recentes guardadas no aparelho (hf-buscas).
-// - O que está acontecendo: hashtags em alta (e as que estão subindo),
-//   enquetes abertas para votar e negócios da sua cidade.
-// - Sugestões com o motivo (Seguido por, Segue você, mesma cidade), que dá para dispensar.
-// - Destaques em mosaico com filtros (Tudo, Fotos, Vídeos, Textos) e "Ver mais".
-// Sem campo nem regra nova: lê o que o Diário e as vitrines já leem.
+// - Abas em cima (27/12/2026, no estilo do Diário): Para você (grade de publicações sem fim) | Em alta (hashtags, lugares e
+//   pessoas) | Negócios | Enquetes | Comunidade. Cada aba só lê os dados dela quando é aberta.
+// - Busca numa tela por cima (#expBusca): Tudo | Pessoas | Negócios | Hashtags..., com as buscas recentes do aparelho (hf-buscas).
+// - Página de uma #hashtag ou lugar (abrirTopico) e tela da publicação com as parecidas (abrirVisor).
+// Sem campo nem regra nova: lê o que o Diário e as vitrines já leem. No app do Android esta página é desenhada por ele (feed.js).
 // =====================================================
 import {
   $, el, icone, ms, toast, pintarAvatar, urlSegura, nomeCidade, fb, eu, dados, meusSeguindo, escondido, silenciado, ganchos,
   obterPerfil, linhaPessoa, botaoSeguir, fotosDoPost, lerResumosEstrelas, minhaRede, jaVisto, definirOrigem, origemAtual, pilha,
-  abrirCompositor, protegerSe, criarFolha, abrirFolha
-} from "./rede.js?v=267";
-import { flashesCarregados, mapaDoLugar, abrirFlashPorId } from "./stories.js?v=238";
+  abrirCompositor, protegerSe, criarFolha, abrirFolha, abrirOpcoes, adiantarNumeros
+} from "./rede.js?v=268";
+import { flashesCarregados, mapaDoLugar, abrirFlashPorId } from "./stories.js?v=239";
 import { comoChegar } from "./como-chegar.js?v=12";
 import { afinidade } from "./gosto.js?v=2";
 import { buscarNoServidor } from "./busca.js?v=1";
@@ -22,14 +20,15 @@ import { buscarPessoas, pessoasRecentes, semAcento } from "./pessoas.js?v=11";
 import { docsComValidade, docsPorIds } from "./leituras.js?v=9";
 import { ordenarJusto, dadosNegocio } from "./relevancia.js?v=5";
 import { lerResumos, media } from "./avaliacoes.js?v=34";
-import { CATEGORIAS, CORES_TIPO, NOMES_TIPO, PAGINA_TIPO, nomeCategoria, nomeCat, categoriasDe } from "./vitrine.js?v=162";
-import { fimDaEnquete, faltaTexto } from "./enquetes.js?v=7";
-import { minhaPosicao, comDistancia, textoDistancia, pedirLocalizacao, rotuloPosicao, distanciaKm } from "./perto.js?v=3";
+import { CATEGORIAS, CORES_TIPO, NOMES_TIPO, PAGINA_TIPO, nomeCategoria, nomeCat, categoriasDe } from "./vitrine.js?v=163";
+import { fimDaEnquete } from "./enquetes.js?v=7";
+import { minhaPosicao, comDistancia, textoDistancia, distanciaKm } from "./perto.js?v=3";
 import { semPausados, corDoPlano, lerPlano, classePlano, planosDosDonos, nivelPlano } from "./planos-base.js?v=17";
 import { lerComunidade, cartaoComunidade, filtrosComunidade, comunidadeNoAr } from "./comunidade-cartao.js?v=4";
 import { combinaPublico, leitorDe } from "./publico-alvo.js?v=1";
 import { lerLocal as lugarEscolhido } from "./local-escolhido.js?v=3";
 import { maisNovo, haNovidade } from "./novidades.js?v=1";
+import { segurarTile, abrirPreviaPub } from "./previa-pub.js?v=1";
 
 const DIARIO_VALIDADE = 3 * 60000, DIA = 864e5, HORA = 3600e3;
 // Público da publicação: quem não está no público não vê no Explorar (publico-alvo.js). A posição entra quando chega.
@@ -108,30 +107,40 @@ function guardarBusca(t) {
   if (t.length < 2) return;
   gravarLocal(CHAVE_BUSCAS, [t, ...buscasRecentes().filter((x) => semAcento(x) !== semAcento(t))].slice(0, 10));
 }
+const linhaTx = (forte, sub) => { const t = el("span", "el-tx"); t.append(el("strong", null, forte), el("small", null, sub)); return t; };
+const tituloSec = (t, botao, fn) => { const c = el("div", "eb-tit"); c.appendChild(el("h2", null, t)); if (botao) { const b = el("button", null, botao); b.type = "button"; b.addEventListener("click", fn); c.appendChild(b); } return c; };
+// Busca vazia: as recentes e, embaixo, o que está em alta agora.
 function pintarRecentes() {
-  const box = $("buscaRecentes");
-  const lista = buscasRecentes();
-  const mostrar = document.activeElement === $("buscaPessoas") && !$("buscaPessoas").value.trim() && lista.length;
-  box.hidden = !mostrar;
-  if (!mostrar) { box.replaceChildren(); return; }
-  const cab = el("div", "br-cab");
-  const limpar = el("button", "br-limpar", "Limpar tudo"); limpar.type = "button";
-  limpar.addEventListener("pointerdown", (e) => e.preventDefault());
-  limpar.addEventListener("click", () => { gravarLocal(CHAVE_BUSCAS, []); pintarRecentes(); });
-  cab.append(el("strong", null, "Buscas recentes"), limpar);
-  box.replaceChildren(cab, ...lista.map((t) => {
-    const l = el("div", "br-item");
-    const b = el("button", "br-usar"); b.type = "button";
-    const ic = el("span", "br-ic"); ic.appendChild(t.startsWith("#") ? document.createTextNode("#") : icone("relogio", "i xs"));
-    b.append(ic, el("span", null, t));
-    b.addEventListener("pointerdown", (e) => e.preventDefault());
-    b.addEventListener("click", () => { $("buscaPessoas").value = t; guardarBusca(t); box.hidden = true; buscar(); });
-    const x = el("button", "br-tirar"); x.type = "button"; x.setAttribute("aria-label", `Tirar "${t}" das buscas recentes`); x.appendChild(icone("fechar", "i xs"));
-    x.addEventListener("pointerdown", (e) => e.preventDefault());
-    x.addEventListener("click", () => { gravarLocal(CHAVE_BUSCAS, buscasRecentes().filter((y) => y !== t)); pintarRecentes(); });
-    l.append(b, x);
-    return l;
-  }));
+  const box = $("buscaRecentes"), vazia = !$("buscaPessoas").value.trim();
+  box.hidden = !vazia; $("btnLimparBusca").hidden = vazia;
+  if (!vazia) { box.replaceChildren(); return; }
+  const lista = buscasRecentes(), partes = [];
+  if (lista.length) {
+    partes.push(tituloSec("Recentes", "Limpar", () => { gravarLocal(CHAVE_BUSCAS, []); pintarRecentes(); }));
+    partes.push(...lista.map((t) => {
+      const l = el("div", "br-item");
+      const b = el("button", "br-usar"); b.type = "button";
+      b.append(icone(t.startsWith("#") ? "hashtag" : "relogio", "i s"), el("span", null, t));
+      b.addEventListener("click", () => { $("buscaPessoas").value = t; guardarBusca(t); buscar(); });
+      const x = el("button", "br-tirar"); x.type = "button"; x.setAttribute("aria-label", `Tirar "${t}" das buscas recentes`); x.appendChild(icone("fechar", "i xs"));
+      x.addEventListener("click", () => { gravarLocal(CHAVE_BUSCAS, buscasRecentes().filter((y) => y !== t)); pintarRecentes(); });
+      l.append(b, x);
+      return l;
+    }));
+  }
+  if (assuntos.length) partes.push(tituloSec("Em alta"), ...assuntos.slice(0, 5).map(linhaAssunto));
+  if (!partes.length) partes.push(vazioExp("Busque no Help Floripa", "Pessoas, negócios, #hashtags, lugares e publicações."));
+  box.replaceChildren(...partes);
+}
+// A tela da busca abre por cima do Explorar. "Voltar" do celular e Esc fecham (voltar.js).
+function abrirBusca(termo = "") {
+  const t = $("expBusca"); t.hidden = false; document.body.classList.add("travado");
+  $("buscaPessoas").value = termo; buscar(); $("buscaPessoas").focus();
+}
+function fecharBusca() {
+  const t = $("expBusca"); if (t.hidden) return;
+  $("buscaPessoas").blur(); t.hidden = true; $("buscaPessoas").value = ""; ultimoTermo = ""; $("listaPessoas").replaceChildren();
+  if (!pilha.length && !topico && !visor) document.body.classList.remove("travado");
 }
 
 // ---------- busca ----------
@@ -142,11 +151,8 @@ let achados = { pessoas: [], negocios: [], comunidade: [], tags: [], lugares: []
 async function buscar() {
   const termo = $("buscaPessoas").value.trim();
   pintarRecentes();
-  $("exploraConteudo").hidden = !!termo;
-  $("abasBusca").hidden = !termo;
-  $("titPessoas").hidden = $("listaPessoas").hidden = !termo; // sem busca: só o conteúdo do Explorar ("Ativos recentemente" saiu)
+  $("abasBusca").hidden = $("listaPessoas").hidden = !termo;
   if (!termo) { ultimoTermo = ""; return; }
-  $("titPessoas").textContent = "Resultados";
   if (termo !== ultimoTermo) abaBusca = termo.startsWith("#") ? "tags" : "tudo";
   ultimoTermo = termo;
   const corpo = $("listaPessoas");
@@ -199,11 +205,10 @@ async function buscar() {
   }
 }
 function pintarAbasBusca() {
-  $("abasBusca").replaceChildren(...ABAS_BUSCA.map(([id, nome]) => {
+  $("abasBusca").replaceChildren(...ABAS_BUSCA.filter(([id]) => id === "tudo" || id === abaBusca || achados[id].length).map(([id, nome]) => {
     const b = el("button"); b.type = "button"; b.setAttribute("role", "tab"); b.dataset.aba = id;
     b.setAttribute("aria-selected", String(abaBusca === id));
-    b.append(document.createTextNode(nome));
-    if (id !== "tudo") b.appendChild(el("b", null, String(achados[id].length)));
+    b.appendChild(el("span", null, nome));
     b.addEventListener("click", () => { abaBusca = id; pintarAbasBusca(); pintarResultados(); });
     return b;
   }));
@@ -211,29 +216,23 @@ function pintarAbasBusca() {
 function pintarResultados() {
   const corpo = $("listaPessoas");
   const total = achados.pessoas.length + achados.negocios.length + achados.comunidade.length + achados.tags.length + achados.lugares.length + achados.posts.length;
-  if (!total) { corpo.replaceChildren(el("div", "lista-vazia", "Nada encontrado. Tente o @usuário, uma #hashtag ou outra palavra.")); return; }
+  if (!total) { corpo.replaceChildren(vazioExp("Nada encontrado", "Tente o @usuário, uma #hashtag ou outra palavra.")); return; }
   const secoes = [];
   const tudo = abaBusca === "tudo";
   const secao = (id, titulo, itens, limite) => {
     if (!itens.length || (!tudo && abaBusca !== id)) return;
     const s = el("div", "res-sec");
-    const cab = el("div", "grupo-titulo", titulo);
-    if (tudo && itens.length > limite) {
-      const ver = el("button", "res-ver", "Ver tudo"); ver.type = "button";
-      ver.addEventListener("click", () => { abaBusca = id; pintarAbasBusca(); pintarResultados(); });
-      cab.appendChild(ver);
-    }
-    s.appendChild(cab);
+    if (tudo) s.appendChild(tituloSec(titulo, itens.length > limite ? "Ver tudo" : "", () => { abaBusca = id; pintarAbasBusca(); pintarResultados(); }));
     s.append(...desenhar(id, itens.slice(0, tudo ? limite : 60)));
     secoes.push(s);
   };
-  secao("pessoas", plural(achados.pessoas.length, "pessoa", "pessoas"), achados.pessoas, 4);
-  secao("negocios", plural(achados.negocios.length, "negócio", "negócios"), achados.negocios, 3);
-  secao("comunidade", achados.comunidade.length === 1 ? "1 anúncio na Comunidade" : `${achados.comunidade.length} anúncios na Comunidade`, achados.comunidade, 4);
+  secao("pessoas", "Pessoas", achados.pessoas, 4);
+  secao("negocios", "Negócios", achados.negocios, 3);
+  secao("comunidade", "Comunidade", achados.comunidade, 4);
   secao("tags", "Hashtags", achados.tags, 3);
   secao("lugares", "Lugares", achados.lugares, 3);
-  secao("posts", plural(achados.posts.length, "publicação", "publicações"), achados.posts, 6);
-  corpo.replaceChildren(...(secoes.length ? secoes : [el("div", "lista-vazia", "Nada nesta aba. Veja em Tudo.")]));
+  secao("posts", "Publicações", achados.posts, 6);
+  corpo.replaceChildren(...(secoes.length ? secoes : [vazioExp("Nada nesta aba", "Veja em Tudo.")]));
   if (achados.negocios.length && (tudo || abaBusca === "negocios")) notasDe(achados.negocios.slice(0, 60)).then((nota) => corpo.querySelectorAll("[data-neg]").forEach((x) => pintarNota(x, nota({ id: x.dataset.neg })))).catch(() => {});
 }
 function desenhar(id, itens) {
@@ -242,16 +241,17 @@ function desenhar(id, itens) {
     sub: [p.nickname ? "@" + p.nickname : "", nomeCidade(p.cidade || p.cidadeNome)].filter(Boolean).join(" · ")
   }));
   if (id === "negocios") return itens.map(linhaNegocio);
-  if (id === "comunidade") { const g = el("div", "exp-trilho res-com"); g.append(...itens.map((a) => cartaoComunidade(a, "explorar"))); return [g]; }
+  if (id === "comunidade") { const g = el("div", "exp-duas"); g.append(...itens.map((a) => cartaoComunidade(a, "explorar"))); return [g]; }
   if (id === "tags") return itens.map((x) => {
     const b = el("a", "linha-tag"); b.href = `feed.html?tag=${encodeURIComponent(x.tag)}`;
-    b.append(el("span", "ic-tag", "#"), el("strong", null, "#" + x.tag), el("small", null, x.n ? `${plural(x.n, "publicação", "publicações")}${x.contada ? "" : " recentes"}` : "Ver publicações"));
+    const ic = el("span", "ic-tag"); ic.appendChild(icone("hashtag", "i s"));
+    b.append(ic, linhaTx("#" + x.tag, x.n ? `${plural(x.n, "publicação", "publicações")}${x.contada ? "" : " recentes"}` : "Ver publicações"));
     return b;
   });
   if (id === "lugares") return itens.map((x) => {
     const b = el("a", "linha-tag lugar"); b.href = linkTopico({ local: x });
-    const ic = el("span", "ic-tag"); ic.appendChild(icone("local", "i xs"));
-    b.append(ic, el("strong", null, String(x.nome).split(",")[0]), el("small", null, metaAssunto(x)));
+    const ic = el("span", "ic-tag"); ic.appendChild(icone("local", "i s"));
+    b.append(ic, linhaTx(String(x.nome).split(",")[0], metaAssunto(x)));
     return b;
   });
   const g = el("div", "exp-grade res-grade");
@@ -295,21 +295,62 @@ export async function recarregarExplorar() {
     if (b) negociosP = null;
     if (!a) { feitoEm = 0; postsEm = Date.now(); await abrirExplorar(); return; }
   }
-  postsP = null; negociosP = null; feitoEm = 0;
+  postsP = null; negociosP = null; comunidadeP = null; feitoEm = 0;
   await abrirExplorar();
 }
+const ABAS_EXP = [["voce", "Para você"], ["alta", "Em alta"], ["negocios", "Negócios"], ["enquetes", "Enquetes"], ["comunidade", "Comunidade"]];
+let abaExp = "voce", pronto = false, aoTrocar = () => {};
+const rolagemDe = {}, feitas = new Set();
+/** Para a tela do app (feed.js): já há o que desenhar, os blocos na ordem e quem avisar quando a aba troca. */
+export const explorarPronto = () => pronto;
+export function ligarExplorarNoApp(fn) { aoTrocar = fn; }
+export function blocosDoExplorar() {
+  const l = [], por = (x) => { if (x && !x.hidden && x.getClientRects().length) l.push(x); };
+  por($("expClasses"));
+  for (const sec of document.querySelectorAll("#exploraConteudo > section")) if (!sec.hidden) for (const x of sec.children) { if (x.matches(".exp-grade, .exp-duas, .alta-lista")) for (const y of x.children) por(y); else por(x); }
+  return l;
+}
+function pintarAbasExp() {
+  const w = $("abasExplorar");
+  if (!w.children.length) w.append(...ABAS_EXP.map(([k, nome]) => {
+    const b = el("button"); b.type = "button"; b.dataset.exp = k; b.setAttribute("role", "tab"); b.appendChild(el("span", null, nome));
+    b.addEventListener("click", () => irAbaExp(k));
+    return b;
+  }));
+  let ativa = null;
+  for (const b of w.children) { const on = b.dataset.exp === abaExp; b.setAttribute("aria-selected", String(on)); if (on) ativa = b; }
+  if (ativa && w.scrollWidth > w.clientWidth) w.scrollTo({ left: ativa.offsetLeft - (w.clientWidth - ativa.offsetWidth) / 2, behavior: "smooth" });
+  for (const x of document.querySelectorAll("#exploraConteudo > [data-exp]")) x.hidden = !x.dataset.exp.split(" ").includes(abaExp);
+}
+function irAbaExp(k) {
+  if (k === abaExp) { scrollTo({ top: 0, behavior: "smooth" }); return; }
+  rolagemDe[abaExp] = scrollY; abaExp = k; pintarAbasExp(); encherAba();
+  const y = rolagemDe[k] || 0; scrollTo({ top: y, behavior: "instant" }); window.__hfMostrarTopo?.(); aoTrocar(y);
+}
+const vazioExp = (titulo, texto) => { const v = el("div", "exp-vazio"); v.append(el("strong", null, titulo), el("small", null, texto)); return v; };
+const semDados = (sec) => sec.replaceChildren(vazioExp("Não deu para carregar", "Confira a internet e puxe para atualizar."));
+// Cada aba lê o que é dela na primeira vez que aparece.
+async function encherAba() {
+  const k = abaExp; if (feitas.has(k)) return; feitas.add(k);
+  const sec = { negocios: "secNegocios", enquetes: "secEnquetes", comunidade: "secComunidade", alta: "secAlta" }[k];
+  if (sec && !$(sec).children.length) $(sec).replaceChildren(el("div", "exp-espera"));
+  try {
+    if (k === "negocios") await pintarNegocios(); else if (k === "comunidade") await pintarComunidade();
+    else { const lista = await postsRecentes(); if (k === "enquetes") pintarEnquetes(lista); else pintarAlta(lista); }
+  } catch (e) { feitas.delete(k); console.warn("Explorar:", e); if (sec) semDados($(sec)); }
+}
 export async function abrirExplorar() {
-  buscar();
+  pintarAbasExp();
   if (Date.now() - feitoEm < 3 * 60000) return;
   feitoEm = Date.now();
   const lista = await postsRecentes();
-  pintarAlta(lista);
-  pintarEnquetes(lista);
-  // Com as curtidas lidas, o Em alta conta também o engajamento de cada publicação.
-  lerResumosEstrelas(lista.map((p) => p.id)).then((r) => { resumosPosts = r; postsDestaque = lista; pintarAlta(lista); pintarDestaques(); pintarHall(lista); }).catch(() => {});
-  pintarNegocios().catch((e) => console.warn("Explorar (negócios):", e));
-  pintarComunidade().catch((e) => console.warn("Explorar (comunidade):", e));
-  // 12/11/2026 (pedido dele): "Sugestões para você" e "Perto de você" saíram do Explorar (as sugestões continuam no meio do Diário).
+  assuntos = contarAssuntos(lista);
+  // As curtidas entram na ordem da grade e do Em alta; se demorarem, a grade aparece sem elas.
+  const curtidas = lerResumosEstrelas(lista.map((p) => p.id)).then((r) => { resumosPosts = r; }).catch(() => {});
+  await Promise.race([curtidas, new Promise((ok) => setTimeout(ok, 1200))]);
+  postsDestaque = lista; pintarDestaques(); pronto = true; aoTrocar(null);
+  feitas.clear(); feitas.add("voce"); encherAba();
+  curtidas.then(() => { if (abaExp === "alta") pintarAlta(lista); });
 }
 
 // ---------- Em alta: Top 20 de assuntos do Help Floripa (10/11/2026, revisto no mesmo dia) ----------
@@ -321,7 +362,7 @@ export async function abrirExplorar() {
 // anterior; "Novo" = apareceu nas últimas 24 h e já tem 2 pessoas. Hashtags iguais sem acento e lugares a menos de 800 m
 // viram um assunto só. Nada inventado: só dados do próprio site.
 const ALTA_MAX = 100;
-let assuntos = [], filtroAlta = "tudo", altaVer = 5;
+let assuntos = [], filtroAlta = "tudo", altaVer = 10;
 // Onde contar (Em alta e Hall da fama): Brasil, o estado ou a cidade (lugar escolhido ou a cidade do perfil), pela região
 // gravada na publicação (diario.autorUf / autorIbge). Guardado no aparelho.
 let escopoAlta = (() => { try { return localStorage.getItem("hf-alta-escopo") || "brasil"; } catch { return "brasil"; } })();
@@ -331,22 +372,30 @@ const regiaoNome = () => {
   return { uf: r.uf, ibge: r.cidadeIbge, cidade: cid };
 };
 const doEscopo = (p, esc, r) => (esc === "estado" ? !!r.uf && p.autorUf === r.uf : esc === "cidade" ? !!r.ibge && Number(p.autorIbge) === r.ibge : true);
-function seletorEscopo() {
+const ONDE = () => {
   const r = regiaoNome();
-  const ops = [["brasil", "Brasil"], ...(r.uf ? [["estado", r.uf]] : []), ...(r.ibge ? [["cidade", r.cidade || "Cidade"]] : [])];
+  const ops = [["brasil", "Brasil", "no Brasil"], ...(r.uf ? [["estado", r.uf, "em " + r.uf]] : []), ...(r.ibge ? [["cidade", r.cidade || "Sua cidade", "em " + (r.cidade || "sua cidade")]] : [])];
   if (!ops.some(([k]) => k === escopoAlta)) escopoAlta = "brasil";
-  const w = el("div", "esc-seg"); w.setAttribute("role", "tablist"); w.setAttribute("aria-label", "Onde contar");
-  ops.forEach(([k, nome]) => {
-    const b = el("button", null, nome); b.type = "button"; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(escopoAlta === k));
-    b.title = k === "brasil" ? "Nacional" : k === "estado" ? "Estadual" : "Municipal";
-    b.addEventListener("click", () => {
-      if (escopoAlta === k) return;
-      escopoAlta = k; try { localStorage.setItem("hf-alta-escopo", k); } catch {}
-      altaVer = 5; pintarAlta(listaAlta); pintarHall();
-    });
-    w.appendChild(b);
+  return ops;
+};
+const NOTA_ALTA = "Conta quantas pessoas usaram nos últimos dias, as curtidas e se está crescendo. As setas comparam com 24 horas atrás.";
+const NOTA_HALL = "Pelas curtidas recebidas nas publicações. De cada pessoa contam as 5 mais curtidas.";
+const botaoEscolha = (texto, rotulo, fn) => { const b = el("button", "exp-escolha"); b.type = "button"; b.setAttribute("aria-label", rotulo); b.append(el("span", null, texto), icone("avancar", "i xs")); b.addEventListener("click", fn); return b; };
+function barraAlta(lista) {
+  const ops = ONDE(), pessoas = filtroAlta === "pessoas";
+  const pil = el("div", "exp-pils"); pil.setAttribute("role", "tablist"); pil.setAttribute("aria-label", "O que está em alta");
+  [["tudo", "Tudo"], ["tag", "Hashtags"], ["lugar", "Lugares"], ["pessoas", "Pessoas"]].forEach(([k, nome]) => {
+    const b = el("button", null, nome); b.type = "button"; b.setAttribute("role", "tab"); b.dataset.tipo = k; b.setAttribute("aria-selected", String(filtroAlta === k));
+    b.addEventListener("click", () => { filtroAlta = k; altaVer = 10; pintarAlta(lista); });
+    pil.appendChild(b);
   });
-  return w;
+  const l = el("div", "exp-escolhas");
+  l.appendChild(botaoEscolha(ops.find(([k]) => k === escopoAlta)[1], "Onde contar", () => abrirOpcoes("Em alta em", ops.map(([k, nome]) => ({ rotulo: nome, marcado: k === escopoAlta, fn: () => {
+    escopoAlta = k; try { localStorage.setItem("hf-alta-escopo", k); } catch {}
+    altaVer = 10; pintarAlta(listaAlta);
+  } })), pessoas ? NOTA_HALL : NOTA_ALTA)));
+  if (pessoas) l.appendChild(botaoEscolha(abaHall === "hoje" ? "Hoje" : "Esta semana", "Período", () => abrirOpcoes("Período", ABAS_HALL.map(([k, nome]) => ({ rotulo: nome, marcado: k === abaHall, fn: () => { abaHall = k; pintarAlta(listaAlta); } })), NOTA_HALL)));
+  return [pil, l];
 }
 const chaveLugar = (nome) => semAcento(String(nome || "").split(",")[0]).trim();
 // Figurinhas tocáveis do flash: "h|tag|x|y|w|h" e "l|nome|lat|lng|x|y|w|h" (só para "Nos flashes agora" da página do assunto).
@@ -401,178 +450,82 @@ function contarAssuntos(lista, agora = Date.now()) {
     .sort((a, b) => b.p - a.p || b.pessoas - a.pessoas || b.n - a.n);
 }
 const nomeAssunto = (x) => (x.tipo === "tag" ? "#" + x.nome : String(x.nome).split(",")[0]);
-const metaAssunto = (x) => plural(x.n, "publicação", "publicações") + (x.pessoas > 1 && x.pessoas < x.n ? ` de ${x.pessoas} pessoas` : "");
+const metaAssunto = (x) => plural(x.n, "publicação", "publicações");
 const posicaoEmAlta = (k, local) => {
   const i = assuntos.findIndex((x) => x.k === k || (x.tipo === "tag" && x.k === "t:" + semAcento(String(k).slice(2))) || (local && x.tipo === "lugar" && distanciaKm(x, local) <= 0.8));
   return i >= 0 && i < ALTA_MAX ? i + 1 : 0;
 };
 let listaAlta = [];
-export function atualizarAlta() { if (listaAlta.length) pintarAlta(listaAlta); }
-// Lista: posição com luz (1º, 2º, 3º), quanto subiu ou caiu desde ontem (mesma conta feita só com as publicações de até
-// 24 h atrás), tendência (Subindo / Caindo pelo uso de hoje × ontem), curtidas e "Ver o Top 20 / 100".
+const abrirAssunto = (x) => abrirTopico(x.tipo === "tag" ? { tag: x.nome } : { local: { nome: x.nome, lat: x.lat, lng: x.lng } });
+// Uma linha do Em alta: posição (com o quanto subiu ou caiu), nome, contagem e a melhor foto do assunto.
+function linhaAssunto(x, i, delta) {
+  const b = el("button", "alta-item"); b.type = "button";
+  const col = el("span", "alta-col"); col.appendChild(el("b", null, String(i + 1)));
+  if (typeof delta === "number" && delta) col.appendChild(el("span", "alta-mov " + (delta > 0 ? "sobe" : "cai"), (delta > 0 ? "▲" : "▼") + Math.abs(delta)));
+  const curt = x.notas ? ` · ${numeroCurto(x.notas)} ${x.notas === 1 ? "curtida" : "curtidas"}` : "";
+  b.append(col, linhaTx(nomeAssunto(x), (delta === null && x.novo ? "Novo · " : "") + metaAssunto(x) + curt));
+  if (x.capa) { const f = el("span", "alta-foto"); const im = document.createElement("img"); im.src = x.capa; im.alt = ""; im.decoding = "async"; f.appendChild(im); b.appendChild(f); }
+  else { const f = el("span", "alta-foto"); f.appendChild(icone(x.tipo === "tag" ? "hashtag" : "local", "i s")); b.appendChild(f); }
+  b.setAttribute("aria-label", `${i + 1}º em alta: ${nomeAssunto(x)}, ${metaAssunto(x)}${delta > 0 ? `, subiu ${delta}` : delta < 0 ? `, caiu ${-delta}` : ""}`);
+  b.addEventListener("click", () => abrirAssunto(x));
+  return b;
+}
+// A posição de ontem é a mesma conta feita só com as publicações de até 24 h atrás.
 function pintarAlta(lista) {
   listaAlta = lista;
   assuntos = contarAssuntos(lista);
-  const sec = $("secAlta");
-  sec.hidden = !assuntos.length;
-  if (!assuntos.length) return;
-  const r = regiaoNome(), agora = Date.now();
-  const escopo = seletorEscopo();
+  if (filtroAlta === "pessoas") return pintarHall(lista);
+  const [pil, escolhas] = barraAlta(lista), r = regiaoNome(), agora = Date.now();
   const base = escopoAlta === "brasil" ? lista : lista.filter((p) => doEscopo(p, escopoAlta, r));
   const atuais = escopoAlta === "brasil" ? assuntos : contarAssuntos(base, agora);
-  const ontem = contarAssuntos(base.filter((p) => (ms(p.criadoEm) || agora) <= agora - DIA), agora - DIA);
-  const posOntem = new Map(ontem.slice(0, ALTA_MAX).map((x, i) => [x.k, i + 1]));
-  const temLugar = atuais.some((x) => x.tipo === "lugar"), temTag = atuais.some((x) => x.tipo === "tag");
-  if (filtroAlta !== "tudo" && !(filtroAlta === "tag" ? temTag : temLugar)) filtroAlta = "tudo";
-  const filtrados = atuais.filter((x) => filtroAlta === "tudo" || x.tipo === filtroAlta).slice(0, ALTA_MAX);
-  const tipos = el("div", "alta-tipos"); tipos.setAttribute("role", "tablist"); tipos.setAttribute("aria-label", "Tipo");
-  [["tudo", "Tudo", null], ["tag", "Hashtags", "hashtag"], ["lugar", "Lugares", "local"]].forEach(([k, nome, ic]) => {
-    const b = el("button"); b.type = "button"; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(filtroAlta === k));
-    b.title = nome; b.setAttribute("aria-label", nome);
-    if (ic) b.appendChild(icone(ic, "i xs")); else b.textContent = "Tudo";
-    b.disabled = k !== "tudo" && !(k === "tag" ? temTag : temLugar);
-    b.addEventListener("click", () => { filtroAlta = k; altaVer = 5; pintarAlta(lista); });
-    tipos.appendChild(b);
-  });
-  const barra = el("div", "alta-filtros"); barra.append(escopo, tipos);
-  const ol = el("ol", "alta-lista aberta");
-  filtrados.slice(0, altaVer).forEach((x, i) => {
-    const pos = i + 1, antes = posOntem.get(x.k), delta = antes ? antes - pos : null;
-    const caindo = (delta !== null && delta <= -1) || (x.ontem >= 2 && x.hoje < x.ontem * 0.6);
-    const subindo = (delta !== null && delta >= 1) || x.subindo;
-    const li = el("li");
-    const b = el("button", "alta-item" + (pos <= 3 ? " top" + pos : "") + (subindo && !caindo ? " sobe" : caindo ? " cai" : "")); b.type = "button";
-    const mov = delta === null ? "novo na lista" : delta > 0 ? `subiu ${delta}` : delta < 0 ? `caiu ${-delta}` : "mesma posição";
-    b.setAttribute("aria-label", `${pos}º em alta: ${nomeAssunto(x)}, ${metaAssunto(x)}, ${mov}`);
-    const col = el("span", "alta-col");
-    col.appendChild(el("span", "alta-pos", String(pos)));
-    const m = el("span", "alta-mov " + (delta === null ? "novo" : delta > 0 ? "sobe" : delta < 0 ? "cai" : "igual"),
-      delta === null ? "novo" : delta > 0 ? "▲" + delta : delta < 0 ? "▼" + -delta : "–");
-    col.appendChild(m);
-    const ic = el("span", "alta-ic " + x.tipo);
-    if (x.capa) { ic.classList.add("foto"); ic.style.backgroundImage = `url("${x.capa}")`; const sl = el("span", "alta-ic-selo"); sl.appendChild(icone(x.tipo === "tag" ? "hashtag" : "local", "i xs")); ic.appendChild(sl); }
-    else ic.appendChild(icone(x.tipo === "tag" ? "hashtag" : "local", "i s"));
-    const meta = el("small"); meta.appendChild(document.createTextNode(metaAssunto(x)));
-    if (x.notas) { const e = el("span", "alta-est"); e.append(icone("curtir-c", "i xs"), document.createTextNode(numeroCurto(x.notas))); meta.append(document.createTextNode(" · "), e); }
-    const tx = el("span", "alta-tx"); tx.append(el("strong", null, nomeAssunto(x)), meta);
-    b.append(col, ic, tx);
-    if (caindo) b.appendChild(el("span", "alta-tend cai", "Caindo"));
-    else if (subindo && delta !== null) b.appendChild(el("span", "alta-tend sobe", "Subindo"));
-    b.addEventListener("click", () => abrirTopico(x.tipo === "tag" ? { tag: x.nome } : { local: { nome: x.nome, lat: x.lat, lng: x.lng } }));
-    li.appendChild(b); ol.appendChild(li);
-  });
-  const corpo = [barra];
-  if (!filtrados.length) corpo.push(el("p", "alta-vazio", `Ainda não há hashtags ou lugares em alta ${escopoAlta === "cidade" ? "em " + (r.cidade || "sua cidade") : "em " + r.uf} nos últimos dias.`));
-  else corpo.push(ol);
-  const n = filtrados.length;
-  const prox = altaVer < 20 && n > 5 ? Math.min(20, n) : altaVer < 100 && n > 20 ? Math.min(100, n) : 0;
-  if (prox || altaVer > 5) {
-    const mais = el("button", "alta-mais", prox ? `Ver o Top ${prox}` : "Mostrar menos"); mais.type = "button";
-    mais.addEventListener("click", () => { altaVer = prox || 5; pintarAlta(lista); if (!prox) sec.scrollIntoView({ block: "start", behavior: "smooth" }); });
-    corpo.push(mais);
-  }
-  corpo.push(el("p", "alta-nota", "Pelas hashtags e lugares das publicações dos últimos dias: conta quantas pessoas usam, as curtidas que receberam e se está crescendo. As setas comparam com a posição de 24 horas atrás. Os flashes não entram na contagem."));
-  $("exploraTags").replaceChildren(...corpo);
+  const posOntem = new Map(contarAssuntos(base.filter((p) => (ms(p.criadoEm) || agora) <= agora - DIA), agora - DIA).slice(0, ALTA_MAX).map((x, i) => [x.k, i + 1]));
+  const filtrados = atuais.filter((x) => filtroAlta === "tudo" || x.tipo === filtroAlta).slice(0, ALTA_MAX), n = filtrados.length;
+  const ol = el("div", "alta-lista");
+  ol.append(...filtrados.slice(0, altaVer).map((x, i) => linhaAssunto(x, i, posOntem.has(x.k) ? posOntem.get(x.k) - (atuais.indexOf(x) + 1) : null)));
+  const corpo = [pil, escolhas];
+  if (!n) corpo.push(vazioExp("Nada em alta por enquanto", `Quando mais gente usar a mesma ${filtroAlta === "lugar" ? "marcação de lugar" : "#hashtag"} ${ONDE().find(([k]) => k === escopoAlta)[2]}, aparece aqui.`)); else corpo.push(ol);
+  if (n > altaVer) { const m = el("button", "exp-mais", "Ver mais"); m.type = "button"; m.addEventListener("click", () => { altaVer = Math.min(altaVer + 20, ALTA_MAX); pintarAlta(lista); }); corpo.push(m); }
+  $("secAlta").replaceChildren(...corpo);
 }
 
-// ---------- Hall da fama (10/11/2026, revisto no mesmo dia) ----------
-// Abas: Semana (curtidas dos últimos 7 dias) e Hoje (últimas 24 h). De cada pessoa contam só as 5 publicações mais curtidas
-// (publicar sem parar não compra lugar). 1º com coroa, 2º prata, 3º bronze, do 4º ao 10º em lista com a melhor publicação ao
-// lado, e "Você está em Nº · faltam N curtidas para o Nº". Só quem recebeu curtidas.
-const ABAS_HALL = [["semana", "Semana"], ["hoje", "Hoje"]];
-let abaHall = "semana", listaHall = [];
+// ---------- Pessoas em alta (o antigo Hall da fama) ----------
+// Quem recebeu mais curtidas na semana ou hoje. De cada pessoa contam só as 5 publicações mais curtidas (publicar sem parar não
+// compra lugar). 1º com uma coroa pequena; até o 10º; e "Você está em Nº · faltam N curtidas para o Nº".
+const ABAS_HALL = [["semana", "Esta semana"], ["hoje", "Hoje"]];
+let abaHall = "semana";
 const perfisHall = new Map();
 const perfilHall = (u) => (perfisHall.has(u) ? perfisHall.get(u) : (perfisHall.set(u, obterPerfil(u).catch(() => ({}))), perfisHall.get(u)));
 function rankingHall(lista, aba) {
   const agora = Date.now(), desde = agora - (aba === "hoje" ? DIA : 7 * DIA), por = new Map();
   lista.forEach((p) => {
     if (ms(p.criadoEm) < desde || escondido(p.autorId)) return;
-    const r = resumosPosts.get(p.id);
     const x = por.get(p.autorId) || { uid: p.autorId, nome: p.nome, foto: p.fotoPerfil, itens: [] };
-    x.itens.push({ p, total: r?.total || 0 });
+    x.itens.push(resumosPosts.get(p.id)?.total || 0);
     por.set(p.autorId, x);
   });
-  const lst = [...por.values()].map((x) => {
-    const melhores = x.itens.sort((a, b) => b.total - a.total).slice(0, 5);
-    const total = melhores.reduce((s, i) => s + i.total, 0);
-    const capa = melhores.find((i) => fotosDoPost(i.p)[0]);
-    return { ...x, total, posts: x.itens.length, melhor: melhores[0]?.p, capa: capa ? fotosDoPost(capa.p)[0] : "" };
-  }).filter((x) => x.total > 0);
-  return lst.sort((a, b) => b.total - a.total || a.posts - b.posts);
+  return [...por.values()].map((x) => ({ ...x, posts: x.itens.length, total: x.itens.sort((a, b) => b - a).slice(0, 5).reduce((s, n) => s + n, 0) }))
+    .filter((x) => x.total > 0).sort((a, b) => b.total - a.total || a.posts - b.posts);
 }
-// Visual (10/11/2026, pedido dele "profissional e elegante, como no X"): cartão do líder (coroa discreta, foto, @, números e a
-// melhor publicação), do 2º ao 10º em linhas com barra proporcional ao líder; filtro Brasil/estado/cidade.
-async function pintarHall(lista = listaHall) {
-  listaHall = lista;
-  const sec = $("secHall"); if (!sec) return;
-  const abas = ABAS_HALL.filter(([k]) => rankingHall(lista, k).length);
-  sec.hidden = !abas.length;
-  if (!abas.length) return;
-  if (!abas.some(([k]) => k === abaHall)) abaHall = abas[0][0];
-  const r = regiaoNome();
-  const base = escopoAlta === "brasil" ? lista : lista.filter((p) => doEscopo(p, escopoAlta, r));
-  const ranking = rankingHall(base, abaHall);
-  const top = ranking.slice(0, 10);
+async function pintarHall(lista) {
+  const r = regiaoNome(), barra = barraAlta(lista);
+  const ranking = rankingHall(escopoAlta === "brasil" ? lista : lista.filter((p) => doEscopo(p, escopoAlta, r)), abaHall), top = ranking.slice(0, 10);
   const perfis = new Map(await Promise.all(top.map((x) => perfilHall(x.uid).then((pp) => [x.uid, pp || {}]))));
-  const nomeDe = (x) => perfis.get(x.uid)?.nome || x.nome || "Usuário";
-  const nickDe = (x) => perfis.get(x.uid)?.nickname || "";
-  const valor = (x) => numeroCurto(x.total);
-  const curtidas = (x) => { const e = el("span", "hall-est"); e.append(icone("curtir-c", "i xs"), document.createTextNode(valor(x))); return e; };
-  const COROA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18l1.6-10 4.9 4.2L12 5l2.5 7.2L19.4 8 21 18z" fill="currentColor"/></svg>';
-  const tabs = el("div", "alta-abas hall-abas"); tabs.setAttribute("role", "tablist");
-  abas.forEach(([k, nome]) => {
-    const b = el("button", null, nome); b.type = "button"; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(abaHall === k));
-    b.addEventListener("click", () => { abaHall = k; pintarHall(); });
-    tabs.appendChild(b);
-  });
-  const filtros = el("div", "alta-filtros hall-filtros"); filtros.append(seletorEscopo(), tabs);
-  const corpo = [filtros];
-  if (!top.length) {
-    corpo.push(el("p", "alta-vazio", `Ninguém recebeu curtidas ${escopoAlta === "cidade" ? "em " + (r.cidade || "sua cidade") : "em " + r.uf} neste período.`));
-    $("exploraHall").replaceChildren(...corpo); return;
-  }
-  // Líder
-  const l = top[0], ppl = perfis.get(l.uid) || {};
-  const lider = el("button", "hall-lider"); lider.type = "button";
-  lider.setAttribute("aria-label", `1º lugar: ${nomeDe(l)}, ${valor(l)} curtidas`);
-  const faixa = el("span", "hl-faixa"); const cr = el("span", "hl-coroa"); cr.innerHTML = COROA;
-  faixa.append(cr, el("span", null, abaHall === "hoje" ? "Destaque de hoje" : "Destaque da semana"), el("span", "hl-pos", "1º"));
-  const av = el("div", "avatar hl-av"); pintarAvatar(av, ppl.fotoPerfil || l.foto, nomeDe(l));
-  const quem = el("span", "hl-quem"); quem.append(el("strong", null, nomeDe(l)), el("small", null, nickDe(l) ? "@" + nickDe(l) : plural(l.posts, "publicação", "publicações")));
-  const linha = el("span", "hl-topo"); linha.append(av, quem);
-  if (l.capa) { const t = el("span", "hl-capa"); t.style.backgroundImage = `url("${l.capa}")`; linha.appendChild(t); }
-  const nums = el("span", "hl-nums");
-  const num = (v, n, est) => { const c = el("span", "hl-num"); const b = el("b"); if (est) b.appendChild(icone("curtir-c", "i xs")); b.appendChild(document.createTextNode(v)); c.append(b, el("small", null, n)); return c; };
-  nums.append(num(numeroCurto(l.total), l.total === 1 ? "curtida" : "curtidas", true), num(String(l.posts), l.posts === 1 ? "publicação" : "publicações"));
-  lider.append(faixa, linha, nums);
-  lider.addEventListener("click", () => ganchos.abrirPerfil(l.uid));
-  corpo.push(lider);
-  // 2º ao 10º
-  if (top.length > 1) {
-    const resto = el("ol", "hall-resto"); resto.start = 2;
-    const maior = l.total || 1;
-    top.slice(1).forEach((x, k) => {
-      const pp = perfis.get(x.uid) || {}, pos = k + 2;
-      const li = el("li"); const b = el("button", "hall-linha" + (pos <= 3 ? " p" + pos : "") + (x.uid === eu.uid ? " eu" : "")); b.type = "button";
-      b.setAttribute("aria-label", `${pos}º lugar: ${nomeDe(x)}, ${valor(x)} curtidas`);
-      const a = el("div", "avatar"); pintarAvatar(a, pp.fotoPerfil || x.foto, nomeDe(x));
-      const tx = el("span", "hall-tx");
-      tx.append(el("strong", null, nomeDe(x)), el("small", null, nickDe(x) ? "@" + nickDe(x) : plural(x.posts, "publicação", "publicações")));
-      const barra = el("span", "hall-barra"); const f = el("i"); f.style.width = Math.max(6, Math.round((x.total / maior) * 100)) + "%"; barra.appendChild(f); tx.appendChild(barra);
-      b.append(el("span", "hall-n", String(pos)), a, tx, curtidas(x));
-      b.addEventListener("click", () => ganchos.abrirPerfil(x.uid));
-      li.appendChild(b); resto.appendChild(li);
-    });
-    corpo.push(resto);
-  }
+  if (filtroAlta !== "pessoas") return;
+  const corpo = [...barra], ol = el("div", "alta-lista");
+  ol.append(...top.map((x, i) => {
+    const pp = perfis.get(x.uid), nome = pp.nome || x.nome || "Usuário", b = el("button", "alta-item pessoa" + (x.uid === eu.uid ? " eu" : "")); b.type = "button";
+    const col = el("span", "alta-col"); col.appendChild(el("b", null, String(i + 1)));
+    const av = el("div", "avatar"); pintarAvatar(av, pp.fotoPerfil || x.foto, nome);
+    const n = el("span", "alta-curt"); n.append(icone("curtir-c", "i xs"), document.createTextNode(numeroCurto(x.total)));
+    b.append(col, av, linhaTx(nome, pp.nickname ? "@" + pp.nickname : plural(x.posts, "publicação", "publicações")), n);
+    b.setAttribute("aria-label", `${i + 1}º lugar: ${nome}, ${numeroCurto(x.total)} curtidas`);
+    b.addEventListener("click", () => ganchos.abrirPerfil(x.uid));
+    return b;
+  }));
+  if (!top.length) corpo.push(vazioExp("Ninguém por aqui ainda", `Quem receber curtidas ${ONDE().find(([k]) => k === escopoAlta)[2]} ${abaHall === "hoje" ? "hoje" : "nesta semana"} aparece aqui.`)); else corpo.push(ol);
   const minha = ranking.findIndex((x) => x.uid === eu.uid);
-  if (minha === 0) corpo.push(el("p", "hall-voce lider", "Você está em 1º lugar."));
-  else if (minha > 0) {
-    const falta = ranking[minha - 1].total - ranking[minha].total + 1;
-    corpo.push(el("p", "hall-voce", `Você está em ${minha + 1}º · faltam ${plural(falta, "curtida", "curtidas")} para o ${minha}º.`));
-  }
-  corpo.push(el("p", "alta-nota", `Pelas curtidas recebidas nas publicações ${abaHall === "hoje" ? "das últimas 24 horas" : "dos últimos 7 dias"}. De cada pessoa contam as 5 mais curtidas.`));
-  $("exploraHall").replaceChildren(...corpo);
+  if (minha > 0) corpo.push(el("p", "exp-voce", `Você está em ${minha + 1}º · faltam ${plural(ranking[minha - 1].total - ranking[minha].total + 1, "curtida", "curtidas")} para o ${minha}º`));
+  $("secAlta").replaceChildren(...corpo);
 }
 const numeroCurto = (n) => (n >= 1e4 ? (n / 1e3).toFixed(1).replace(".", ",").replace(",0", "") + " mil" : n.toLocaleString("pt-BR"));
 
@@ -585,7 +538,7 @@ function fecharTopico({ doHistorico = false } = {}) {
   if (!topico) return;
   const t = topico; topico = null;
   t.el.classList.add("saindo"); setTimeout(() => t.el.remove(), 180);
-  if (!pilha.length && !visor && !document.querySelector(".story-visor")) document.body.classList.remove("travado");
+  if (!pilha.length && !visor && !document.querySelector(".story-visor, .exp-busca:not([hidden])")) document.body.classList.remove("travado");
   if (!doHistorico && history.state?.hfTopico) history.back();
   else if (/[?&](tag|local)=/.test(location.search)) history.replaceState({ ...(history.state || {}), hfTopico: false }, "", "feed.html?aba=explorar");
 }
@@ -610,27 +563,18 @@ export async function abrirTopico({ tag = "", local = null } = {}, { daUrl = fal
   const ehLugar = !tag;
   const nome = ehLugar ? String(local.nome).split(",")[0] : "#" + tag;
   const k = ehLugar ? "l:" + chaveLugar(local.nome) : "t:" + tag;
-  const caixa = el("div", "topico" + (ehLugar ? " lugar" : " tag")); caixa.setAttribute("role", "dialog"); caixa.setAttribute("aria-label", nome);
+  const caixa = el("div", "topico" + (ehLugar ? " lugar" : " tag")); caixa.setAttribute("role", "dialog"); caixa.setAttribute("aria-modal", "true"); caixa.setAttribute("aria-label", nome);
   const topo = el("div", "tp-topo");
   const voltar = el("button", "icone-btn"); voltar.type = "button"; voltar.setAttribute("aria-label", "Voltar ao Explorar"); voltar.appendChild(icone("voltar", "i"));
-  const tit = el("div", "tp-tit"); tit.append(el("strong", null, nome), el("small", null, ehLugar ? "Lugar" : "Hashtag"));
+  const tit = el("div", "tp-tit"), nPosts = el("small", "tp-n", "Carregando…"); tit.append(el("h1", null, nome), nPosts);
   const comp = el("button", "icone-btn"); comp.type = "button"; comp.setAttribute("aria-label", "Compartilhar"); comp.appendChild(icone("compartilhar", "i s"));
   topo.append(voltar, tit, comp);
   const rolagem = el("div", "tp-rolagem");
-  // cabeçalho
   const hero = el("section", "tp-hero");
   if (ehLugar) { const mp = mapaDoLugar(local.lat, local.lng); mp.classList.add("tp-mapa"); hero.appendChild(mp); }
-  const cab = el("div", "tp-cab");
-  const ic = el("span", "tp-ic"); ic.appendChild(icone(ehLugar ? "local" : "hashtag", "i"));
-  const tx = el("div", "tp-tx");
-  const nPosts = el("span", "tp-n", "Carregando…");
-  tx.append(el("h1", null, nome), el("small", null, ehLugar ? (String(local.nome).split(",").slice(1).join(",").trim() || "Lugar marcado nas publicações") : "Hashtag do Help Floripa"), nPosts);
-  cab.append(ic, tx);
-  hero.appendChild(cab);
   const pos = posicaoEmAlta(k, ehLugar ? local : null);
-  if (pos) { const sel = el("span", "tp-alta" + (pos <= 3 ? " top" : "")); sel.textContent = `${pos}º em alta no Help Floripa`; hero.appendChild(sel); }
   const acoes = el("div", "tp-acoes");
-  const pub = el("button", "tp-bt pri"); pub.type = "button"; pub.append(icone("criar", "i s"), document.createTextNode(ehLugar ? "Publicar aqui" : "Publicar com " + nome));
+  const pub = el("button", "tp-bt pri"); pub.type = "button"; pub.append(icone("criar", "i s"), document.createTextNode(ehLugar ? "Publicar aqui" : "Publicar"));
   pub.addEventListener("click", () => abrirCompositor({ aoPublicar: ganchos.aoPublicar, ...(ehLugar ? { local } : { texto: `\n\n#${tag}` }) }));
   acoes.appendChild(pub);
   if (ehLugar) { const ir = el("a", "tp-bt"); ir.href = `https://www.google.com/maps/dir/?api=1&destination=${local.lat},${local.lng}`; ir.target = "_blank"; ir.rel = "noopener"; ir.append(icone("bussola", "i s"), document.createTextNode("Como chegar")); comoChegar(ir, { lat: local.lat, lng: local.lng, nome, sub: String(local.nome).split(",").slice(1).join(",").trim(), toast }); acoes.appendChild(ir); }
@@ -640,7 +584,7 @@ export async function abrirTopico({ tag = "", local = null } = {}, { daUrl = fal
   const vivos = flashesDaPagina().filter((f) => { const { tags, lugares } = toquesDoFlash(f); return ehLugar ? lugares.some((l) => chaveLugar(l.nome) === chaveLugar(local.nome) || distanciaKm(local, l) <= 3) : tags.includes(tag); });
   if (vivos.length) {
     const fl = el("section", "tp-sec");
-    fl.appendChild(el("h2", "tp-sec-tit", `Nos flashes agora · ${vivos.length}`));
+    fl.appendChild(el("h2", "tp-sec-tit", "Nos flashes agora"));
     const trilho = el("div", "tp-flashes");
     const porAutor = new Map(); vivos.forEach((f) => { if (!porAutor.has(f.autorId)) porAutor.set(f.autorId, f); });
     porAutor.forEach((f, uid) => {
@@ -657,7 +601,7 @@ export async function abrirTopico({ tag = "", local = null } = {}, { daUrl = fal
   rolagem.appendChild(rel);
   // grade
   const grade = el("section", "tp-sec tp-gradesec");
-  const abas = el("div", "tp-abas"); abas.setAttribute("role", "tablist");
+  const abas = el("div", "abas-dia tp-abas"); abas.setAttribute("role", "tablist");
   const g = el("div", "exp-grade tp-grade"); g.appendChild(el("div", "lista-vazia", "Carregando publicações…"));
   grade.append(abas, g);
   rolagem.appendChild(grade);
@@ -680,7 +624,7 @@ export async function abrirTopico({ tag = "", local = null } = {}, { daUrl = fal
   if (topico !== t) return;
   lista = lista.filter((p) => !escondido(p.autorId) && !postOculto(p));
   const n = total ?? lista.length;
-  nPosts.textContent = [n ? plural(n, "publicação", "publicações") : "Nenhuma publicação ainda", vivos.length ? plural(vivos.length, "flash agora", "flashes agora") : ""].filter(Boolean).join(" · ");
+  nPosts.textContent = [n ? plural(n, "publicação", "publicações") : "Nenhuma publicação ainda", pos ? `${pos}º em alta` : ""].filter(Boolean).join(" · ");
   const r = await lerResumosEstrelas(lista.map((p) => p.id)).catch(() => new Map());
   r.forEach((v, kk) => resumosPosts.set(kk, v));
   if (topico !== t) return;
@@ -702,14 +646,13 @@ export async function abrirTopico({ tag = "", local = null } = {}, { daUrl = fal
   const notaP = (p) => { const rr = resumosPosts.get(p.id) || { total: 0 }; return (1 + 5 * rr.total) / Math.pow(1 + Math.max(0, agora - ms(p.criadoEm)) / DIA, 0.6); };
   let aba = "principais", mostrar = 18;
   const pintar = () => {
-    abas.replaceChildren(...[["principais", "Principais"], ["recentes", "Recentes"]].map(([kk, nm]) => { const b = el("button", null, nm); b.type = "button"; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(aba === kk)); b.addEventListener("click", () => { aba = kk; mostrar = 18; pintar(); }); return b; }));
+    abas.replaceChildren(...[["principais", "Principais"], ["recentes", "Recentes"]].map(([kk, nm]) => { const b = el("button"); b.type = "button"; b.appendChild(el("span", null, nm)); b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(aba === kk)); b.addEventListener("click", () => { aba = kk; mostrar = 18; pintar(); }); return b; }));
     const ord = lista.slice().sort(aba === "recentes" ? (a, b) => ms(b.criadoEm) - ms(a.criadoEm) : (a, b) => notaP(b) - notaP(a));
     if (!ord.length) {
-      const v = el("div", "tp-vazio"); v.append(icone(ehLugar ? "local" : "hashtag", "i"), el("strong", null, ehLugar ? "Ninguém publicou deste lugar ainda" : `Ninguém usou ${nome} ainda`), el("small", null, "Seja a primeira pessoa: toque em Publicar."));
-      g.replaceChildren(v); return;
+      g.replaceChildren(vazioExp(ehLugar ? "Ninguém publicou deste lugar ainda" : `Ninguém usou ${nome} ainda`, "Seja a primeira pessoa: toque em Publicar.")); return;
     }
     g.replaceChildren(...ord.slice(0, mostrar).map((p, i) => tilePost(p, resumosPosts.get(p.id), aba === "principais" && i === 0)));
-    if (ord.length > mostrar) { const m = el("button", "btn sec tp-mais", "Ver mais"); m.type = "button"; m.addEventListener("click", () => { mostrar += 18; pintar(); }); g.appendChild(m); }
+    if (ord.length > mostrar) { const m = el("button", "exp-mais", "Ver mais"); m.type = "button"; m.addEventListener("click", () => { mostrar += 18; pintar(); }); g.appendChild(m); }
   };
   pintar();
 }
@@ -719,39 +662,16 @@ ganchos.abrirTopico = (x) => abrirTopico(x);
 function pintarEnquetes(lista) {
   const agora = Date.now();
   const abertas = lista.filter((p) => p.enquete?.pergunta && p.autorId !== eu.uid && (fimDaEnquete(p.enquete) ? fimDaEnquete(p.enquete) > agora : agora - ms(p.criadoEm) < 7 * DIA))
-    .sort((a, b) => (fimDaEnquete(a.enquete) || 9e15) - (fimDaEnquete(b.enquete) || 9e15)).slice(0, 10);
-  $("secEnquetes").hidden = !abertas.length;
-  $("exploraEnquetes").replaceChildren(...abertas.map((p) => {
-    const a = el("a", "exp-enq"); a.href = linkPost(p);
-    const topo = el("div", "enq-topo");
-    topo.append(icone("enquete", "i xs"), el("span", null, p.enquete.anonima ? "Enquete anônima" : "Enquete"));
-    const fim = fimDaEnquete(p.enquete);
-    if (fim) { const f = el("span", "enq-prazo" + (fim - agora < 3 * HORA ? " acabando" : "")); f.append(icone("relogio", "i xs"), document.createTextNode(faltaTexto(fim).replace(/^termina/, "Termina"))); topo.appendChild(f); }
-    const ops = el("div", "enq-ops");
-    (p.enquete.opcoes || []).slice(0, 4).forEach((o) => ops.appendChild(el("span", null, String(o?.texto ?? o ?? ""))));
-    const quem = el("div", "enq-quem");
-    const av = el("span", "avatar"); pintarAvatar(av, p.fotoPerfil, p.nome);
-    quem.append(av, el("small", null, p.nome || "Usuário"), el("b", "enq-votar", "Votar"));
-    a.append(topo, el("strong", "enq-perg", p.enquete.pergunta), ops, quem);
-    return a;
-  }));
+    .sort((a, b) => (fimDaEnquete(a.enquete) || 9e15) - (fimDaEnquete(b.enquete) || 9e15)).slice(0, 20);
+  if (!abertas.length || !cartaoPost) { $("secEnquetes").replaceChildren(vazioExp("Nenhuma enquete aberta", "As que ainda dá para votar aparecem aqui.")); return; }
+  // O mesmo cartão do Diário: vota ali mesmo.
+  adiantarNumeros(abertas);
+  $("secEnquetes").replaceChildren(...abertas.map((p) => cartaoPost(p)));
 }
 
 // "Perto de você": posição da pessoa (GPS guardado no aparelho ou a cidade do perfil).
 let posEu = null, posPronta = null;
 const posicao = () => (posPronta ||= minhaPosicao(dados).then((p) => { posEu = p; leitorExp = null; return p; }).catch(() => null));
-// Botão "Usar minha localização" dentro do título da seção (some quando já tem GPS).
-function botaoLocal(alvo, aoMudar) {
-  alvo.querySelector(".exp-loc")?.remove();
-  if (posEu?.origem === "gps") return;
-  const b = el("button", "exp-loc"); b.type = "button"; b.append(icone("local", "i xs"), document.createTextNode("Usar minha localização"));
-  b.addEventListener("click", async () => {
-    b.disabled = true; b.lastChild.textContent = "Localizando...";
-    try { posEu = await pedirLocalizacao(); posPronta = Promise.resolve(posEu); leitorExp = null; aoMudar(); }
-    catch (e) { b.disabled = false; b.lastChild.textContent = "Usar minha localização"; toast(e?.message || "Não deu para pegar a sua localização."); }
-  });
-  alvo.appendChild(b);
-}
 // Negócios: os mais perto primeiro (pela distância e pela nota); sem localização, os da sua cidade.
 // Comunidade (doações, trocas, pedidos, quartos, achados e perdidos): os da cidade da pessoa primeiro, com filtro por tipo.
 // Nacional (por-local.js): a cidade do perfil, depois o estado e só então o Brasil; com a distância quando há posição.
@@ -759,15 +679,14 @@ let comunidadeP = null;
 const comunidadeLocal = () => (comunidadeP ||= lerComunidade(fb, docsComValidade, { uf: dados.uf, cidadeIbge: Number(dados.cidadeIbge) || null }).catch(() => ({ lista: [], nivel: "brasil" })));
 const comunidadeRecentes = () => comunidadeLocal().then((r) => r.lista);
 async function pintarComunidade() {
-  const { lista, nivel } = await comunidadeLocal();
-  $("secComunidade").hidden = !lista.length;
-  if (!lista.length) return;
+  const sec = $("secComunidade"), { lista } = await comunidadeLocal();
+  const abrir = el("a", "exp-mais", "Abrir a Comunidade"); abrir.href = "mural.html";
+  if (!lista.length) { sec.replaceChildren(vazioExp("Nada por aqui ainda", "Doações, trocas, pedidos e achados e perdidos aparecem aqui."), abrir); return; }
   const pos = await posicao();
   if (pos) { await comDistancia(lista, pos); lista.forEach((a) => { if (Number.isFinite(a._km)) a._dist = textoDistancia(a._km, a._aprox); }); }
-  $("titComunidade").textContent = nivel === "cidade" ? `Na Comunidade em ${nomeCid(dados.cidade || dados.cidadeNome)}` : nivel === "estado" ? `Na Comunidade no seu estado` : "Na Comunidade";
-  const pintar = (l) => $("exploraComunidade").replaceChildren(...l.slice(0, 16).map((a) => cartaoComunidade(a, "explorar")));
-  $("filtrosComunidadeExp").replaceChildren(filtrosComunidade(lista, pintar));
-  pintar(lista);
+  const g = el("div", "exp-duas"), pintar = (l) => g.replaceChildren(...l.slice(0, 20).map((a) => cartaoComunidade(a, "explorar")));
+  const fil = filtrosComunidade(lista, pintar); fil.classList.add("exp-pils");
+  pintar(lista); sec.replaceChildren(fil, g, abrir);
 }
 async function comunidadeDoServidor(termo) {
   return (await buscarNoServidor(fb, "comunidade", termo).catch(() => [])).filter(comunidadeNoAr);
@@ -779,50 +698,37 @@ async function pintarNegocios() {
   if (pos) await comDistancia(todos, pos);
   const cid = minhaCidade();
   const daCidade = cid ? todos.filter((n) => chaveCidade(n.cidade) === cid) : [];
-  const perto = []; // sem "Perto de você" no Explorar (12/11/2026): cidade da pessoa ou destaques
-  const base = (perto.length >= 3 ? perto : daCidade.length >= 3 ? daCidade : todos).slice(0, 60);
+  const base = (daCidade.length >= 3 ? daCidade : todos).slice(0, 60);
   const nota = await notasDe(base);
   const agora = Date.now();
   const novo = (n) => agora - ms(n.criadoEm || n.atualizadoEm) < 14 * DIA;
-  const peso = (n) => { const r = nota(n); const m = r?.total ? media(r) : 0; return (r?.total ? m * m * (1 + Math.log1p(r.total)) / 5 : 0.8) * (novo(n) ? 1.6 : 1) / (1 + (agora - ms(n.atualizadoEm)) / (30 * DIA)); };
-  // Perto pesa mais: 1 km vale quase o dobro de 10 km.
-  const pesoPerto = (n) => peso(n) / (pos && Number.isFinite(n._km) ? 1 + n._km / 8 : 1);
-  // Mesma regra das vitrines (relevancia.js): no "Perto de você" manda a distância (Pro/Premium contam mais perto, como no
-  // Início); nas outras, a ordem justa (1 espaço pago a cada 5, o 1º de um Premium quando houver) pela nota e novidade.
+  // A mesma ordem justa das vitrines (relevancia.js): 1 espaço pago a cada 5, o 1º de um Premium quando houver.
   const planos = await planosDosDonos(fb, base.map((n) => n.donoId), docsPorIds);
-  const nivelN = (n) => nivelPlano(planos.get(n.donoId));
-  const porPertoJa = pos && perto.length >= 3;
-  const bonusPerto = (n) => [1, 0.9, 0.6, 0.5][nivelN(n)] || 1;
-  const top = (porPertoJa
-    ? base.sort((a, b) => ((a._km ?? 9e9) + 0.5) * bonusPerto(a) - ((b._km ?? 9e9) + 0.5) * bonusPerto(b))
-    : ordenarJusto(base, (n) => dadosNegocio(n, { nota: nota(n), nivel: nivelN(n), fator: novo(n) ? 1.2 : 1 }), { dono: (n) => n.donoId, semente: eu.uid, marcar: 6 })).slice(0, 12);
-  $("secNegocios").hidden = !top.length;
-  if (!top.length) return;
-  const porPerto = perto.length >= 3;
-  const cidade = !porPerto && daCidade.length >= 3 ? nomeCid(dados.cidade || dados.cidadeNome) : "";
-  const onde = porPerto ? await rotuloPosicao(pos) : "";
-  $("titNegocios").textContent = porPerto ? "Perto de você" : cidade ? `Negócios em ${cidade}` : "Negócios em destaque";
-  $("subNegocios").textContent = porPerto ? `Negócios ${pos.origem === "gps" ? "perto de onde você está" : "da sua cidade e arredores"}${onde ? ` · ${onde}` : ""}` : cidade ? "Bem avaliados e novidades perto de você" : "Bem avaliados e novidades no Help Floripa";
-  $("exploraNegocios").replaceChildren(...top.map((n) => {
+  const top = ordenarJusto(base, (n) => dadosNegocio(n, { nota: nota(n), nivel: nivelPlano(planos.get(n.donoId)), fator: novo(n) ? 1.2 : 1 }), { dono: (n) => n.donoId, semente: eu.uid, marcar: 6 }).slice(0, 24);
+  const sec = $("secNegocios");
+  if (!top.length) { sec.replaceChildren(vazioExp("Nenhum negócio por aqui ainda", "Escolha uma das categorias acima para procurar.")); return; }
+  const g = el("div", "exp-duas");
+  g.append(...top.map((n) => {
     const a = el("a", "exp-neg"); a.href = linkNegocio(n);
     if (n.donoId) corDoPlano(fb, a, n.donoId);
     a.style.setProperty("--c", CORES_TIPO[n.tipo] || "var(--accent)");
     const capa = el("div", "capa");
     const f = urlSegura((n.fotos || []).find((x) => urlSegura(x))) || urlSegura(n.foto);
     const img = document.createElement("img"); img.src = f || IMG_TIPO[n.tipo]; img.alt = ""; img.loading = "lazy"; img.decoding = "async";
-    capa.append(img, el("span", "tag", NOME_TIPO(n.tipo)));
+    capa.appendChild(img);
     if (novo(n)) capa.appendChild(el("span", "novo", "Novo"));
     if (pos && Number.isFinite(n._km)) { const d = el("span", "dist"); d.append(icone("local", "i xs"), document.createTextNode(textoDistancia(n._km, n._aprox))); capa.appendChild(d); }
     const tx = el("div", "tx");
-    tx.append(el("strong", null, n.nome), el("small", null, [nomeCategoria(n), n.bairro || nomeCid(n.cidade)].filter(Boolean).join(" · ")));
+    tx.append(el("strong", null, n.nome), el("small", null, [NOME_TIPO(n.tipo), n.bairro || nomeCid(n.cidade)].filter(Boolean).join(" · ")));
     const r = nota(n);
     const nt = el("span", "nota");
     if (r?.total) nt.append(icone("estrela", "i xs"), document.createTextNode(`${media(r).toFixed(1).replace(".", ",")} (${r.total})`));
-    else nt.textContent = "Sem avaliações ainda";
+    else nt.textContent = "Sem avaliações";
     tx.appendChild(nt);
     a.append(capa, tx);
     return a;
   }));
+  sec.replaceChildren(tituloSec(daCidade.length >= 3 ? `Em ${nomeCid(dados.cidade || dados.cidadeNome)}` : "Em destaque"), g);
 }
 
 // ---------- Sugestões para você (Explorar e no meio do Diário, como no Instagram) ----------
@@ -924,94 +830,81 @@ export function abrirSugestoes() {
   }).catch(() => corpo.replaceChildren(el("div", "lista-vazia", "Não deu para carregar agora. Tente de novo.")));
 }
 const dispensar = (uid) => gravarLocal(CHAVE_DISPENSADOS, [uid, ...lerLocal(CHAVE_DISPENSADOS, []).filter((u) => u !== uid)].slice(0, 200));
-async function pintarSugestoes() {
-  const n = await montarSugestoes($("exploraSugestoes"), { max: 16, aoEsvaziar: () => { $("secSugestoes").hidden = true; } });
-  $("secSugestoes").hidden = !n;
-}
-
-// Destaques: mosaico pelo engajamento e pelo seu gosto, com filtros e "Ver mais".
-const FILTROS_DEST = [["tudo", "Tudo"], ["fotos", "Fotos"], ["videos", "Vídeos"], ["textos", "Textos"]];
-// Texto com imagem casada conta como texto (o quadrinho mostra a imagem atrás do texto).
+// Para você: grade de ponta a ponta pelo engajamento e pelo seu gosto. De 9 em 9 uma foto maior, um lado de cada vez. Chegando ao fim entram as
+// mais antigas, 30 por vez, sem mexer no que já está na tela. (Os filtros por tipo saíram: Vídeos e Textos são abas do Diário.)
 const tipoPost = (p) => (p.mediaTipo === "video" && urlSegura(p.mediaUrl) ? "videos" : p.estilo === "casada" ? "textos" : fotosDoPost(p).length ? "fotos" : "textos");
-let filtroDest = lerLocal("hf-explorar-filtro", "tudo"), mostrarDest = 12, resumosPosts = new Map(), postsDestaque = [];
-if (!FILTROS_DEST.some(([id]) => id === filtroDest)) filtroDest = "tudo";
-// Publicações de pessoas da sua região (pela cidade do perfil de quem publicou, até 50 km).
-async function pintarPostsPerto(lista) {
-  const sec = $("secPostsPerto"); if (!sec) return;
-  const pos = await posicao();
-  if (!pos) { sec.hidden = true; return; }
-  const base = lista.filter((p) => p.autorId !== eu.uid && !postOculto(p)).slice(0, 120);
-  const autores = [...new Set(base.map((p) => p.autorId))];
-  const perfis = new Map(await Promise.all(autores.map((u) => obterPerfil(u).then((x) => [u, x || {}]).catch(() => [u, {}]))));
-  const locais = await comDistancia(autores.map((u) => ({ uid: u, cidade: perfis.get(u)?.cidade, uf: perfis.get(u)?.uf, cidadeIbge: perfis.get(u)?.cidadeIbge })), pos);
-  const km = new Map(locais.map((x) => [x.uid, x._km]));
-  // Com local na publicação vale o lugar dela (até 30 km); sem, a cidade de quem publicou (até 50 km).
-  const perto = base.filter((p) => (p.local && Number.isFinite(p.local.lat) ? distanciaKm(pos, p.local) <= 30 : km.get(p.autorId) <= 50)).sort((a, b) => ms(b.criadoEm) - ms(a.criadoEm)).slice(0, 9);
-  sec.hidden = perto.length < 3;
-  if (sec.hidden) return;
-  const onde = await rotuloPosicao(pos);
-  $("subPostsPerto").textContent = `De quem mora ${onde ? `em ${onde} e arredores` : "perto de você"}`;
-  $("gradePostsPerto").replaceChildren(...perto.map((p) => tilePost(p, resumosPosts.get(p.id), false)));
-}
+let resumosPosts = new Map(), postsDestaque = [], fila = [], naGrade = 0, buscandoMais = false, geracaoGrade = 0;
+const notaGrade = (p) => {
+  const agora = Date.now(), r = resumosPosts.get(p.id) || { total: 0 }, horas = Math.max(0, (agora - (ms(p.criadoEm) || agora)) / HORA);
+  return (1 + 1.8 * r.total) * (1 + afinidade(p)) * pesoRegiao(p, regiaoEu()) / Math.pow(horas + 6, 0.8);
+};
+const naGradeVale = (p) => p.autorId !== eu.uid && (tipoPost(p) !== "textos" || String(p.texto || p.enquete?.pergunta || p.caixa?.pergunta || "").trim().length >= 8);
+const emOrdem = (l) => { const n = new Map(l.map((p) => [p.id, notaGrade(p)])); return l.filter(naGradeVale).sort((a, b) => n.get(b.id) - n.get(a.id)); };
 function pintarDestaques() {
-  const agora = Date.now();
-  const nota = (p) => {
-    const r = resumosPosts.get(p.id) || { total: 0 };
-    const horas = Math.max(0, (agora - (ms(p.criadoEm) || agora)) / HORA);
-    return (1 + 1.8 * r.total) * (1 + afinidade(p)) * pesoRegiao(p, regiaoEu()) / Math.pow(horas + 6, 0.8);
-  };
-  const base = postsDestaque.filter((p) => p.autorId !== eu.uid && (tipoPost(p) !== "textos" || String(p.texto || p.enquete?.pergunta || "").trim().length >= 8));
-  const conta = Object.fromEntries(FILTROS_DEST.map(([id]) => [id, id === "tudo" ? base.length : base.filter((p) => tipoPost(p) === id).length]));
-  const lista = base.filter((p) => filtroDest === "tudo" || tipoPost(p) === filtroDest).sort((a, b) => nota(b) - nota(a));
-  $("secDestaques").hidden = base.length < 3;
-  $("filtrosDestaque").replaceChildren(...FILTROS_DEST.filter(([id]) => id === "tudo" || conta[id]).map(([id, nome]) => {
-    const b = el("button", null, nome); b.type = "button"; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(filtroDest === id));
-    b.addEventListener("click", () => { filtroDest = id; mostrarDest = 12; gravarLocal("hf-explorar-filtro", id); pintarDestaques(); });
-    return b;
-  }));
-  $("exploraGrade").replaceChildren(...(lista.length ? lista.slice(0, mostrarDest).map((p, i) => tilePost(p, resumosPosts.get(p.id), i % 12 === 0)) : [el("div", "lista-vazia", "Nada por aqui ainda.")]));
-  $("maisDestaques").hidden = lista.length <= mostrarDest;
+  geracaoGrade++; fila = emOrdem(postsDestaque); naGrade = 0; $("exploraGrade").replaceChildren();
+  maisNaGrade(18);
+  if (!naGrade) $("exploraGrade").replaceChildren(vazioExp("Nada para mostrar ainda", "As publicações de outras pessoas aparecem aqui."));
 }
+function maisNaGrade(quantas) {
+  const novos = [];
+  for (let k = 0; k < quantas && fila.length; k++, naGrade++) {
+    const lugar = naGrade % 9; let grande = lugar === 0 && fila.length >= 3;
+    if (grande) { const f = fila.slice(0, 8).findIndex((p) => tipoPost(p) !== "textos"); if (f > 0) fila.unshift(...fila.splice(f, 1)); else if (f < 0) grande = false; }
+    const p = fila.shift(), t = tilePost(p, resumosPosts.get(p.id), grande);
+    if (grande && naGrade % 18 === 9) t.classList.add("dir");
+    novos.push(t);
+  }
+  $("exploraGrade").append(...novos);
+}
+async function gradeSemFim() {
+  if (buscandoMais || !pronto || abaExp !== "voce" || $("painelExplorar").hidden) return;
+  if (fila.length >= 9 || (acabouAntigas && fila.length)) { maisNaGrade(18); return; }
+  if (acabouAntigas) return;
+  buscandoMais = true; const g = geracaoGrade; $("fimGrade").classList.add("lendo");
+  try {
+    const ja = new Set(postsDestaque.map((p) => p.id)), novas = (await maisAntigas()).filter((p) => !ja.has(p.id));
+    if (g === geracaoGrade) { postsDestaque.push(...novas); fila.push(...emOrdem(novas)); maisNaGrade(18); }
+  } finally { buscandoMais = false; $("fimGrade").classList.remove("lendo"); }
+  if (g === geracaoGrade && !acabouAntigas) { vigiaFim.unobserve($("fimGrade")); vigiaFim.observe($("fimGrade")); } // ainda perto do fim: continua
+}
+const vigiaFim = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) gradeSemFim(); }, { rootMargin: "0px 0px 900px 0px" });
 function tilePost(p, r, grande) {
   const tipo = tipoPost(p);
   const a = el("a", "exp-tile" + (grande ? " grande" : "") + (tipo === "textos" ? " texto" : "")); a.href = linkPost(p);
-  // Toque: abre a publicação na tela do Explorar (como no Instagram), com as parecidas embaixo.
-  a.addEventListener("click", (e) => {
-    if (!cartaoPost || e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault();
-    // Vídeo abre nos Reels (tela cheia, deslizando para os próximos), como no Instagram.
-    if (tipo === "videos") { import("./reels.js?v=185").then((m) => m.abrirReels({ lista: postsDestaque, oculto: postOculto, comecarEm: p.id })).catch(() => abrirVisor(p)); return; }
-    abrirVisor(p);
-  });
+  // Toque: abre a publicação na tela do Explorar, com as parecidas embaixo; vídeo abre na tela cheia dos Vídeos. Segurar: a prévia grande.
+  const abrir = () => { if (tipo === "videos") import("./reels.js?v=186").then((m) => m.abrirReels({ lista: postsDestaque, oculto: postOculto, comecarEm: p.id })).catch(() => abrirVisor(p)); else abrirVisor(p); };
+  a.addEventListener("click", (e) => { if (!cartaoPost || e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); abrir(); });
+  segurarTile(a, () => abrirPreviaPub(p, { autor: null, abrir }));
   a.setAttribute("aria-label", `Publicação de ${p.nome || "alguém"}`);
+  const foto = (src) => { const im = document.createElement("img"); im.src = src; im.alt = ""; im.loading = "lazy"; im.decoding = "async"; return im; };
   if (tipo === "fotos") {
-    const im = document.createElement("img"); im.src = fotosDoPost(p)[0]; im.alt = ""; im.loading = "lazy"; im.decoding = "async";
-    a.appendChild(im);
+    a.appendChild(foto(fotosDoPost(p)[0]));
     if (fotosDoPost(p).length > 1) a.appendChild(icone("fotos", "i xs marca"));
   } else if (tipo === "videos") {
-    const v = document.createElement("video"); v.src = urlSegura(p.mediaUrl); v.muted = true; v.playsInline = true; v.preload = "metadata"; v.setAttribute("aria-hidden", "true");
+    const v = document.createElement("video"); v.src = urlSegura(p.mediaUrl); v.muted = true; v.playsInline = true; v.preload = "none"; v.setAttribute("aria-hidden", "true"); // só a capa (capas-videos.js)
     a.append(v, icone("play", "i xs marca"));
   } else {
-    let h = 0; for (const c of String(p.id)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-    a.dataset.tom = String(h % 5);
-    if (p.estilo === "casada" && urlSegura(p.mediaUrl)) { const im = document.createElement("img"); im.className = "exp-casada"; im.src = urlSegura(p.mediaUrl); im.alt = ""; im.loading = "lazy"; a.classList.add("casada-tile"); a.appendChild(im); }
+    if (p.estilo === "casada" && urlSegura(p.mediaUrl)) { a.classList.add("casada-tile"); a.appendChild(foto(urlSegura(p.mediaUrl))); }
     if (p.enquete?.pergunta) a.appendChild(icone("enquete", "i xs marca"));
-    a.append(el("p", null, String(p.enquete?.pergunta || p.texto || "").slice(0, 160)), el("span", "exp-autor", p.nome || ""));
+    a.append(el("p", null, String(p.enquete?.pergunta || p.caixa?.pergunta || p.texto || "").slice(0, 160)), el("span", "exp-autor", p.nome || ""));
   }
   // Quem protege o conteúdo (protecao.js): marca d'água com o @ de quem vê e fora da impressão.
   if (tipo !== "textos" || a.classList.contains("casada-tile")) protegerSe(p.autorId, a, [a]);
-  if (r?.total) { const nt = el("span", "exp-nota"); nt.append(icone("curtir-c", "i"), document.createTextNode(numeroCurto(r.total))); a.appendChild(nt); }
-  if (grande && tipo !== "textos") a.appendChild(el("span", "exp-quem", p.nome || ""));
+  if (r?.total && tipo !== "textos") { const nt = el("span", "exp-nota"); nt.append(icone("curtir-c", "i"), document.createTextNode(numeroCurto(r.total))); a.appendChild(nt); }
   return a;
 }
 
 // ---------- ligações ----------
+$("btnBuscaExp").addEventListener("click", () => abrirBusca());
+$("btnBuscaExp")._hfGesto = true; // no app: o teclado só abre depois de um toque de verdade na página
 $("buscaPessoas").addEventListener("input", () => { clearTimeout(tempoBusca); pintarRecentes(); tempoBusca = setTimeout(buscar, 300); });
-$("buscaPessoas").addEventListener("focus", pintarRecentes);
-$("buscaPessoas").addEventListener("blur", () => setTimeout(pintarRecentes, 150));
+$("btnLimparBusca").addEventListener("click", () => { $("buscaPessoas").value = ""; buscar(); $("buscaPessoas").focus(); });
+$("expBusca").querySelector("[data-fechar]").addEventListener("click", fecharBusca);
+$("expBusca").addEventListener("keydown", (e) => { if (e.key === "Escape" && !visor && !topico) { e.preventDefault(); e.stopPropagation(); fecharBusca(); } });
+vigiaFim.observe($("fimGrade"));
 $("buscaPessoas").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); guardarBusca($("buscaPessoas").value); clearTimeout(tempoBusca); buscar(); $("buscaPessoas").blur(); } });
 // Abrir um resultado guarda a busca.
 $("listaPessoas").addEventListener("click", (e) => { if ($("buscaPessoas").value.trim() && e.target.closest("a, .linha")) guardarBusca($("buscaPessoas").value); }, true);
-$("maisDestaques").addEventListener("click", () => { mostrarDest += 12; pintarDestaques(); });
 
 // ---------- tela da publicação (como o Explorar do Instagram) ----------
 // A publicação tocada em cima e, rolando, as parecidas: mesmas hashtags, mesmo tipo (foto, vídeo, texto,
@@ -1060,7 +953,7 @@ function fecharVisor({ doHistorico = false } = {}) {
   v.el.querySelectorAll("video").forEach((x) => x.pause());
   v.el.classList.add("saindo");
   setTimeout(() => v.el.remove(), 180);
-  if (!pilha.length && !document.querySelector(".story-visor")) document.body.classList.remove("travado");
+  if (!pilha.length && !document.querySelector(".story-visor, .topico:not(.saindo), .exp-busca:not([hidden])")) document.body.classList.remove("travado");
   definirOrigem(v.origemAntes);
   // Aberta por cima do Flash: o flash continua de onde parou.
   setTimeout(() => v.aoFechar?.(), 0);
@@ -1081,7 +974,7 @@ async function abrirVisor(origem, opc = {}) {
     const sub = el("small", null, origem.nome || "");
     tit.append(el("strong", null, "Publicação"), sub);
     obterPerfil(origem.autorId).then((pp) => { if (pp.nome) sub.textContent = pp.nome + (pp.nickname ? " · @" + pp.nickname : ""); }).catch(() => {});
-  } else tit.append(el("strong", null, "Explorar"), el("small", null, (origem.tags || []).length ? `#${origem.tags[0]} e parecidas` : "Publicações para você"));
+  } else tit.append(el("strong", null, "Explorar"));
   topo.append(voltar, tit);
   const lista = el("div", "ve-lista");
   const fim = el("div", "ve-fim");

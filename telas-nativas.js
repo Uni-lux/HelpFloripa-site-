@@ -3,8 +3,8 @@
 // Mesmo combinado do Mensagens (msgs-nativa.js): a tela do app fica POR CIMA do quadro e acima da barra de baixo, que continua a da página;
 // tocar, deslizar e voltar mostram sempre a mesma. O desenho vem da própria página (tela-nativa.js): um modelo só.
 // O app guarda a última cópia do seu Perfil: ele abre na hora, e a página assume quando termina de carregar.
-import { camadaAberta } from "./deslizar-flash.js?v=23";
-import { nativaLigada } from "./msgs-nativa.js?v=13";
+import { camadaAberta } from "./deslizar-flash.js?v=24";
+import { nativaLigada } from "./msgs-nativa.js?v=14";
 
 // false = o Perfil e as Configurações da página, como antes (vale sem app novo); true = junto com o Mensagens do app.
 const PERFIL_NATIVO = true;
@@ -13,7 +13,7 @@ const PERFIL_NATIVO = true;
 const QUADROS = {
   perfil: { "usuarios.html": "perfil", "configuracoes.html": "config", "social.html": "social" },
   pagina: { "suporte.html": "suporte", "notas.html": "notas", "configuracoes.html": "config", "social.html": "social" }, // 27/12/2026: abertas por cima da aba (rede-app.js abrirPagina); servem para qualquer app com as telas
-  feed: { "feed.html": "diario" }, // 26/12/2026: precisa do app com TelaRetrato versão 2 (rolagem avisada, dois toques, vídeo)
+  feed: { "feed.html": "diario" }, // e "explorar", no mesmo quadro (27/12/2026). 26/12/2026: precisa do app com TelaRetrato versão 2 (rolagem avisada, dois toques, vídeo)
 };
 const VERSAO_APP = { perfil: 1, feed: 2, pagina: 1 };
 const GUARDADAS = /^(perfil|diario)$/; // só destas o app guarda uma cópia (TelasPlugin.preparar)
@@ -57,7 +57,7 @@ export function ligarTelasNativas(op) {
     })());
   }
   // Que tela a página que está carregando vai mostrar (o quadro novo ainda está vazio: pelo endereço pedido).
-  const chegandoEm = () => { try { const q = op.quadro(), l = q.contentWindow.location; return TELAS[arq(l.href === "about:blank" ? new URL(q.getAttribute("src") || "", location.href) : l)] || ""; } catch { return ""; } };
+  const chegandoEm = () => { try { const q = op.quadro(), j = q.contentWindow.location, l = j.href === "about:blank" ? new URL(q.getAttribute("src") || "", location.href) : j; return op.id === "feed" && /^\?aba=explorar$/.test(l.search) ? "explorar" : TELAS[arq(l)] || ""; } catch { return ""; } };
   const lembra = (u) => !!P && pronta && ligada() && daTela(u) && !!tem[TELAS[arq(u)]];
   // Enquanto a página carrega: a tela dela que o app já tem ou, indo do Perfil para as Configurações, a que estava (sem piscar); por até 9 s.
   const modo = () => {
