@@ -12,12 +12,12 @@ import { irPagina } from "./quadro-rede.js?v=6";
 import { gravarNaRede } from "./gravar-rede.js?v=1";
 import {
   $, el, icone, ms, pintarAvatar, toast, erroAmigavel, tempoRelativo, fb, eu, dados, storageFns,
-  meusSeguindo, meusSeguindoPronto, escondido, silenciado, alternarSilenciar, obterPerfil, abrirOpcoes, abrirLista, linhaPessoa, pessoasEmPilha,
+  meusSeguindo, meusSeguindoPronto, escondido, silenciado, alternarSilenciar, bloquear, obterPerfil, abrirOpcoes, abrirLista, linhaPessoa, pessoasEmPilha,
   salvarImagem, mandarMensagem, ganchos, confirmarHF, nomeCidade, blocoEnquete, refUsuario, podeMarcar, registrarEnquete, blocoCaixa,
   fotosDoPost, urlSegura, lerResumosEstrelas, escolherLocal as escolherLugar, CORES_FIG, temaFig, comMencoes, uidsMencionados,
   responderNoChat, cartaoRespostaCaixa, comPerfilDeQuemRespondeu, fecharFolha, ajudaPublico, votosDaEnquete
 , proteger, ehProtegido, ligarStorage, publicacaoGuardada, abrirCompositor, abrirCompositorCom
-} from "./rede.js?v=273";
+} from "./rede.js?v=274";
 import { FILTROS, semFiltro, aplicarFiltro, imagemFiltrada, FiltroGL } from "./filtros-foto.js?v=4";
 import { lerPlano, nivelPlano } from "./planos-base.js?v=17";
 import { combinaPublico, leitorDe, temPublico, resumoPublico, publicoParaGravar } from "./publico-alvo.js?v=1";
@@ -29,9 +29,9 @@ import { flashesDoNegocio, avisarFlashNegocio } from "./flash-negocio.js?v=31";
 import { minhaPosicao } from "./perto.js?v=3";
 import { lerFlashTexto, pegarGuardado } from "./flash-direto.js?v=1";
 import { criarPronto, criarNativo, esperaPronta } from "./criar-nativo.js?v=2";
-import { flashPronto, ligarFlashNativo } from "./flash-nativo.js?v=12";
+import { flashPronto, ligarFlashNativo } from "./flash-nativo.js?v=13";
 import { comoChegar } from "./como-chegar.js?v=14";
-import { ehVideo, naMemoria, duracaoVideo, subirVideo, erroVideo, partesDoVideo, comTrecho, ligarTrecho, trechoDe, MAX_PARTES, PARTE_S, comCapa, quadroDoVideo, capaValida } from "./video-arquivo.js?v=7";
+import { ehVideo, naMemoria, duracaoVideo, subirVideo, erroVideo, partesDoVideo, comTrecho, ligarTrecho, trechoDe, MAX_PARTES, PARTE_S, comCapa, capaDe, quadroDoVideo, capaValida } from "./video-arquivo.js?v=7";
 import { enviarEmSegundoPlano } from "./envio-fundo.js?v=3";
 import { arquivoPerigoso, AVISO_ARQUIVO } from "./anti-trava.js?v=1";
 import { fimEscolhido, MAX_FLASH_MIN, fimDaEnquete, encerrada, faltaTexto, resultadoFinal, lerContasEnquete } from "./enquetes.js?v=7";
@@ -4674,7 +4674,7 @@ function abrirVisor(uidInicial, { so = false, aoFechar = null, comecarEm = null,
         const f = $("folhaLista"); const volta = () => { f?.removeEventListener("fechada", volta); if (document.querySelector(".story-visor")) document.body.classList.add("travado"); pausar(false); }; f?.addEventListener("fechada", volta);
       });
     }
-    // Uma linha só para "1 pessoa mencionada" e "Adicionar ao seu flash" (não empilham por cima da foto).
+    // Uma linha só para "1 pessoa mencionada" e "Repostar" (não empilham por cima da foto).
     const linhaAcoes = () => rodape.querySelector(".story-linha-acoes") || rodape.appendChild(el("div", "story-linha-acoes"));
     // Repost: sem o selo "⚡ Flash de X" no topo (pedido dele, 02/11/2026).
     topo.querySelector(".story-repost")?.remove();
@@ -4815,7 +4815,7 @@ function abrirVisor(uidInicial, { so = false, aoFechar = null, comecarEm = null,
     // Fui mencionado: posso repostar no meu flash.
     if (!meu && Array.isArray(s.mencoes) && s.mencoes.includes(eu.uid) && s.tipo !== "video") {
       const rp = el("button", "story-repostar"); rp.type = "button";
-      rp.append(icone("mais", "i xs"), document.createTextNode("Adicionar ao seu flash"));
+      rp.append(icone("republicar", "i xs"), document.createTextNode("Repostar"));
       rp.addEventListener("click", (e) => { e.stopPropagation(); fechar(); abrirCriador({ repost: s }); });
       linhaAcoes().appendChild(rp);
     }
@@ -4845,14 +4845,14 @@ function abrirVisor(uidInicial, { so = false, aoFechar = null, comecarEm = null,
     if (meu) {
       const v = el("button", "story-vistos"); v.type = "button";
       const rostos = el("span", "rostos");
-      v.append(icone("olho", "i xs"), el("span", null, "Visualizações"), rostos);
+      v.append(icone("olho", "i xs"), el("span", null, "Atividade"), rostos); v.setAttribute("aria-label", "Atividade do flash: quem viu, curtiu e reagiu");
       v.addEventListener("click", (e) => { e.stopPropagation(); pausar(true); verQuemViu(s, () => pausar(false), mapa.get(eu.uid), irPara, { aoApagar: tirarDaLista }); });
       // Destacar (como no Instagram): guarda o flash num destaque do perfil, que fica para sempre.
-      const bd = el("button", "story-destacar"); bd.type = "button"; bd.setAttribute("aria-label", "Destacar no Salão");
-      bd.append(icone("destaque", "i s"), el("span", null, "Destacar"));
+      const bd = el("button", "story-destacar"); bd.type = "button"; bd.setAttribute("aria-label", "Destacar");
+      bd.append(icone("destaque", "i s"));
       bd.addEventListener("click", (e) => { e.stopPropagation(); pausar(true); adicionarAoDestaque(s, () => { if (document.querySelector(".story-visor")) document.body.classList.add("travado"); pausar(false); }); });
       const be = el("button", "story-destacar"); be.type = "button"; be.setAttribute("aria-label", "Enviar este flash para alguém");
-      be.append(icone("enviar", "i s"), el("span", null, "Enviar"));
+      be.append(icone("enviar", "i s"));
       be.addEventListener("click", (e) => { e.stopPropagation(); bEnv.click(); });
       const acoesMeu = el("div", "story-meu-acoes"); acoesMeu.append(bd, be);
       const linhaMeu = el("div", "story-meu-rodape"); linhaMeu.append(v, acoesMeu);
@@ -5026,29 +5026,35 @@ function abrirVisor(uidInicial, { so = false, aoFechar = null, comecarEm = null,
     const s = atual(); if (!s) return;
     pausar(true);
     const meu = s.autorId === eu.uid;
-    abrirOpcoes("Flash", [
-      meu && { rotulo: "Apagar este flash", icone: "lixo", perigo: true, fn: async () => {
-        if (!await confirmarHF({ titulo: "Apagar este flash?", texto: "Ele some para todo mundo.", ok: "Apagar", icone: "lixo" })) return;
-        try { await apagarFlashDoc(s.id); avisarFlashNegocio(s.negocios); const l = mapa.get(s.autorId); l.splice(si, 1); if (!l.length) mapa.delete(s.autorId); toast("Flash apagado"); if (!mapa.get(s.autorId)) fechar(); else { si = Math.min(si, l.length - 1); mostrar(); } }
-        catch (e) { toast("Não foi possível apagar: " + erroAmigavel(e)); }
-      } },
-      meu && destaque && { rotulo: "Tirar deste destaque", sub: destaque.nome, icone: "destaque", perigo: true, fn: async () => {
+    const depois = (fn) => setTimeout(() => { pausar(true); fn(); }, 260), solta = () => { if (document.querySelector(".story-visor")) document.body.classList.add("travado"); pausar(false); };
+    const tirou = () => { const l = mapa.get(s.autorId) || [], k = l.findIndex((x) => x.id === s.id); if (k >= 0) l.splice(k, 1); if (!l.length) { if (!lista) mapa.delete(s.autorId); fechar(); } else { si = Math.min(si, l.length - 1); mostrar(); } };
+    abrirOpcoes(meu ? "Seu flash" : nome.textContent || "Flash", meu ? [
+      ativo(s) && { rotulo: "Atividade", icone: "olho", fn: () => depois(() => verQuemViu(s, () => pausar(false), mapa.get(eu.uid), irPara, { aoApagar: tirarDaLista })) },
+      { rotulo: destaque ? "Pôr em outro destaque" : "Destacar", icone: "destaque", fn: () => depois(() => adicionarAoDestaque(s, solta)) },
+      { rotulo: "Compartilhar link", icone: "compartilhar", fn: () => compartilharLinkFlash(s) },
+      s.tipo !== "video" && { rotulo: "Salvar foto", icone: "imagem", fn: () => salvarFotoFlash(s) },
+      { rotulo: "Novo flash", icone: "camera", fn: () => { fechar(); novoFlash(); } },
+      { rotulo: "Configurações do Flash", icone: "config", fn: () => depois(() => { abrirConfigFlash(); const f = $("folhaLista"), v = () => { f?.removeEventListener("fechada", v); solta(); }; f?.addEventListener("fechada", v); }) },
+      destaque && { rotulo: "Tirar deste destaque", icone: "fechar", perigo: true, fn: async () => {
         if (!await confirmarHF({ titulo: "Tirar do destaque?", texto: `O flash sai de "${destaque.nome}". Ele continua no seu arquivo.`, ok: "Tirar", icone: "lixo" })) return;
-        try {
-          const ficou = await tirarDoDestaque(destaque, s.id);
-          const l = mapa.get(s.autorId); l.splice(si, 1);
-          toast(ficou ? "Tirado do destaque" : "Destaque apagado (estava vazio)");
-          if (!l.length) fechar(); else { si = Math.min(si, l.length - 1); mostrar(); }
-        } catch (e) { toast("Não foi possível: " + erroAmigavel(e)); }
+        try { const ficou = await tirarDoDestaque(destaque, s.id); toast(ficou ? "Tirado do destaque" : "Destaque apagado (estava vazio)"); tirou(); }
+        catch (e) { toast("Não foi possível: " + erroAmigavel(e)); }
       } },
-      meu && { rotulo: destaque ? "Pôr em outro destaque" : "Destacar no Salão", sub: "O destaque fica no seu Salão para sempre", icone: "destaque", fn: () => setTimeout(() => { pausar(true); adicionarAoDestaque(s, () => { if (document.querySelector(".story-visor")) document.body.classList.add("travado"); pausar(false); }); }, 260) },
-      meu && ativo(s) && { rotulo: "Visualizações", sub: "Quem viu, curtiu ou reagiu", icone: "olho", fn: () => setTimeout(() => { pausar(true); verQuemViu(s, () => pausar(false), mapa.get(eu.uid), irPara, { aoApagar: tirarDaLista }); }, 260) },
-      meu && s.tipo !== "video" && { rotulo: "Salvar foto", sub: "Guarda o flash no aparelho", icone: "imagem", fn: () => salvarFotoFlash(s) },
-      { rotulo: "Compartilhar", sub: meu ? "Manda o link do flash (fica 24 h)" : "Manda o link do flash", icone: "compartilhar", fn: () => compartilharLinkFlash(s) },
-      meu && { rotulo: "Configurações do Flash", sub: "Quem vê, respostas, amigos próximos", icone: "config", fn: () => setTimeout(() => { pausar(true); abrirConfigFlash(); const f = $("folhaLista"); const v = () => { f?.removeEventListener("fechada", v); if (document.querySelector(".story-visor")) document.body.classList.add("travado"); pausar(false); }; f?.addEventListener("fechada", v); }, 260) },
-      meu && { rotulo: "Novo flash", icone: "camera", fn: () => { fechar(); novoFlash(); } },
-      !meu && { rotulo: "Ver perfil", icone: "olho", fn: () => irParaPerfil(s.autorId) },
-      !meu && { rotulo: silenciado(s.autorId) ? "Mostrar os flashes de novo" : "Silenciar esta pessoa", sub: "Continua seguindo, mas não vê os flashes e as publicações dela", icone: "restringir", fn: async () => { await alternarSilenciar(s.autorId, nome.textContent); fechar(); carregar(); } }
+      { rotulo: "Apagar", icone: "lixo", perigo: true, fn: async () => {
+        if (!await confirmarHF({ titulo: "Apagar este flash?", texto: "Ele some para todo mundo.", ok: "Apagar", icone: "lixo" })) return;
+        try { await apagarFlashDoc(s.id); avisarFlashNegocio(s.negocios); toast("Flash apagado"); tirou(); }
+        catch (e) { toast("Não foi possível apagar: " + erroAmigavel(e)); }
+      } }
+    ] : [
+      { rotulo: "Ver perfil", icone: "pessoa", fn: () => irParaPerfil(s.autorId) },
+      { rotulo: "Compartilhar link", icone: "compartilhar", fn: () => compartilharLinkFlash(s) },
+      { rotulo: silenciado(s.autorId) ? "Mostrar os flashes de novo" : "Silenciar", icone: "restringir", fn: async () => { await alternarSilenciar(s.autorId, nome.textContent); fechar(); carregar(); } },
+      // A denúncia é da pessoa, com o flash anotado (as regras não têm o tipo "flash"): a equipe abre feed.html?flash=ID.
+      { rotulo: "Denunciar", icone: "alerta", perigo: true, fn: () => depois(async () => {
+        const { abrirDenuncia } = await import("./denuncias.js?v=32"); let vez = 0;
+        await abrirDenuncia({ fb, eu, tipo: "perfil", alvoId: s.autorId, itemId: s.autorId, nomeAlvo: nome.textContent, trecho: `Flash ${s.id} (${new Date(ms(s.criadoEm) || Date.now()).toLocaleString("pt-BR")})${s.texto ? ": " + s.texto : ""}`.slice(0, 290), aoBloquear: async () => { if (await bloquear(s.autorId, nome.textContent)) { fechar(); carregar(); } } });
+        const olho = setInterval(() => { if (document.querySelector(".hf-den-fundo") || ++vez < 3) return; clearInterval(olho); if (!fechado) solta(); }, 300);
+      }) }
     ]);
     const volta = () => { document.body.classList.add("travado"); pausar(false); $("folhaOpcoes")?.removeEventListener("fechada", volta); };
     $("folhaOpcoes")?.addEventListener("fechada", volta);
@@ -5163,11 +5169,15 @@ function abrirVisor(uidInicial, { so = false, aoFechar = null, comecarEm = null,
   caixa.addEventListener("touchcancel", (e) => { if (x0 == null) return; x0 = null; eixo = null; tirarFace(); voltarLugar(true); if (pausouArrasto) { pausouArrasto = false; pausar(false); } }, { passive: true });
   mostrar();
 }
-// Visualizações (só o autor): quem viu, quem curtiu e quem reagiu (o emoji no canto da foto), com filtros.
-// Em cima, a fita dos seus flashes no ar (miniatura + quantas pessoas viram) para trocar de flash sem sair da folha.
-// Em cada pessoa, o "⋯" abre as ações ali mesmo: mandar mensagem, ver o perfil e ocultar os seus flashes dela.
+// Atividade do flash (só o autor), refeita em 27/12/2026: a fita dos seus flashes no ar, UMA linha com quantos viram, quanto falta para sair, Destacar e Apagar,
+// e a lista de quem viu (com a curtida e o emoji na foto). Os números não se repetem. Com enquete ou caixa de perguntas, abas em texto.
+// A capa de um flash nas fitas e grades: a foto ou, no vídeo, a capa dele (sem capa, o triângulo).
+function capaDoFlash(alvo, x) {
+  const v = x.tipo === "video", u = v ? capaDe(x.midia) : x.midia; if (v) alvo.appendChild(icone("play", "i s cp-play"));
+  if (u) { const im = document.createElement("img"); im.alt = ""; im.decoding = "async"; if (!alvo.classList.contains("vv-mini-capa")) im.loading = "lazy"; im.src = u; alvo.prepend(im); }
+}
 async function verQuemViu(sInicial, aoFechar, flashes, aoTrocar, { aoApagar = null, aba: abaInicial = "vistos" } = {}) {
-  const corpo = abrirLista("Visualizações");
+  const corpo = abrirLista("Atividade");
   const f = $("folhaLista");
   // Segurar a miniatura não abre o menu do navegador ("baixar imagem").
   corpo.addEventListener("contextmenu", (e) => { if (e.target.closest("img, .vv-mini")) e.preventDefault(); });
@@ -5182,9 +5192,8 @@ async function verQuemViu(sInicial, aoFechar, flashes, aoTrocar, { aoApagar = nu
     meus.forEach((x, k) => {
       const b = el("button", "vv-mini"); b.type = "button"; b.setAttribute("role", "tab");
       const capa = el("span", "vv-mini-capa");
-      if (x.tipo === "video") capa.appendChild(icone("play", "i s"));
-      else { const im = document.createElement("img"); im.src = x.midia; im.alt = ""; im.loading = "lazy"; im.decoding = "async"; capa.appendChild(im); }
-      const n = el("small", "vv-mini-n"); n.append(icone("olho", "i xs"), el("span", null, "…"));
+      capaDoFlash(capa, x);
+      const n = el("small", "vv-mini-n"); n.append(el("span", null, "…"));
       b.append(capa, n);
       b.setAttribute("aria-label", `Flash ${k + 1} de ${meus.length}, ${tempoRelativo(new Date(ms(x.criadoEm) || Date.now()))}`);
       fb.getCountFromServer(fb.query(fb.collection(fb.db, "stories", x.id, "vistos"))).then((c) => { n.lastChild.textContent = String(c.data().count); }).catch(() => { n.lastChild.textContent = "–"; });
@@ -5195,12 +5204,12 @@ async function verQuemViu(sInicial, aoFechar, flashes, aoTrocar, { aoApagar = nu
     corpo.appendChild(fita);
     requestAnimationFrame(pintarFita);
   }
-  // Barra do flash (como no Instagram): quantos viram + Destacar + Apagar; abas quando tem enquete ou perguntas.
   const barra = el("div", "vv-barra");
-  const nVistos = el("span", "vv-barra-n"); nVistos.append(icone("olho", "i s"), el("strong", null, "…"));
-  const bDest = el("button", "vv-barra-btn"); bDest.type = "button"; bDest.title = "Destacar no Salão"; bDest.setAttribute("aria-label", "Destacar no Salão"); bDest.appendChild(icone("destaque", "i s"));
-  const bLixo = el("button", "vv-barra-btn perigo"); bLixo.type = "button"; bLixo.title = "Apagar este flash"; bLixo.setAttribute("aria-label", "Apagar este flash"); bLixo.appendChild(icone("lixo", "i s"));
-  barra.append(nVistos, el("span", "esp"), bDest, bLixo);
+  const nVistos = el("span", "vv-barra-n"), nQtd = el("strong", null, "…"), nTx = el("span"); nVistos.append(nQtd, nTx);
+  const bDest = el("button", "vv-barra-btn"); bDest.type = "button"; bDest.title = "Destacar"; bDest.setAttribute("aria-label", "Destacar"); bDest.appendChild(icone("destaque", "i s"));
+  const bLixo = el("button", "vv-barra-btn perigo"); bLixo.type = "button"; bLixo.title = "Apagar"; bLixo.setAttribute("aria-label", "Apagar este flash"); bLixo.appendChild(icone("lixo", "i s"));
+  barra.append(nVistos, bDest, bLixo);
+  const pintarVistos = (n) => { nQtd.textContent = n === null ? "–" : String(n); nTx.textContent = ` ${n === 1 ? "visualização" : "visualizações"} · ${restaTexto(s)}`; };
   bDest.addEventListener("click", () => adicionarAoDestaque(s, () => {}));
   bLixo.addEventListener("click", async () => {
     if (!await confirmarHF({ titulo: "Apagar este flash?", texto: "Ele some para todo mundo, também das visualizações.", ok: "Apagar", icone: "lixo" })) return;
@@ -5231,7 +5240,7 @@ async function verQuemViu(sInicial, aoFechar, flashes, aoTrocar, { aoApagar = nu
   }
   async function carregar() {
     pintarAbas();
-    fb.getCountFromServer(fb.query(fb.collection(fb.db, "stories", s.id, "vistos"))).then((c) => { nVistos.lastChild.textContent = String(c.data().count); }).catch(() => { nVistos.lastChild.textContent = "–"; });
+    fb.getCountFromServer(fb.query(fb.collection(fb.db, "stories", s.id, "vistos"))).then((c) => pintarVistos(c.data().count)).catch(() => pintarVistos(null));
     if (aba === "enquete") return carregarEnquete();
     if (aba === "respostas") return carregarRespostas();
     const minha = ++vez;
@@ -5246,16 +5255,11 @@ async function verQuemViu(sInicial, aoFechar, flashes, aoTrocar, { aoApagar = nu
       const pessoas = new Map(v.docs.map((d) => [d.id, { uid: d.id, quando: ms(d.data().criadoEm) }]));
       reac.forEach((x, uid) => { if (!pessoas.has(uid)) pessoas.set(uid, { uid, quando: ms(x.em) }); });
       const lista = [...pessoas.values()].filter((x) => x.uid !== eu.uid && !escondido(x.uid)).map((x) => ({ ...x, curtiu: !!reac.get(x.uid)?.curtiu, emoji: reac.get(x.uid)?.emoji || "" }));
-      const quando = el("p", "vv-quando", `Publicado ${tempoRelativo(new Date(ms(s.criadoEm) || Date.now()))} · ${restaTexto(s)}`);
-      if (!lista.length) { conteudo.replaceChildren(quando, el("div", "lista-vazia", "Ninguém viu ainda. Quem vir aparece aqui, com as curtidas e as reações.")); return; }
+      if (!lista.length) { conteudo.replaceChildren(el("div", "lista-vazia", "Ninguém viu ainda")); return; }
       const nEst = lista.filter((x) => x.curtiu).length, nReac = lista.filter((x) => x.emoji).length;
       const peso = (x) => (x.curtiu ? 2 : 0) + (x.emoji ? 1 : 0);
       lista.sort((a, b) => peso(b) - peso(a) || b.quando - a.quando);
-      // Resumo e filtros: Todos · Curtidas · Reações
-      const resumo = el("div", "vv-resumo");
-      const num = (ic, n, rot) => { const b = el("span", "vv-num"); b.append(icone(ic, "i s"), el("strong", null, String(n)), el("small", null, rot)); return b; };
-      resumo.append(num("olho", lista.length, lista.length === 1 ? "visualização" : "visualizações"), num("curtir", nEst, nEst === 1 ? "curtida" : "curtidas"), num("chat", nReac, nReac === 1 ? "reação" : "reações"));
-      const filtros = el("div", "vv-filtros"); filtros.setAttribute("role", "tablist");
+      const filtros = el("div", "vv-filtros"); filtros.setAttribute("role", "tablist"); filtros.hidden = !nEst && !nReac;
       const box = el("div", "vv-lista");
       let filtro = "todos";
       const FILT = [["todos", "Todos", lista.length], ["estrelas", "Curtidas", nEst], ["reacoes", "Reações", nReac]];
@@ -5290,11 +5294,11 @@ async function verQuemViu(sInicial, aoFechar, flashes, aoTrocar, { aoApagar = nu
           mais.addEventListener("click", () => {
             box.querySelectorAll(".vv-escrever").forEach((z) => z.remove());
             abrirOpcoes(nome, [
-              { rotulo: "Enviar mensagem", sub: `Escreva para ${primeiro} aqui mesmo`, icone: "chat", fn: () => escrever() },
-              { rotulo: "Ver perfil", sub: p.nickname ? "@" + p.nickname : "", icone: "pessoa", fn: () => perfilDoFlash(x.uid) },
+              { rotulo: "Enviar mensagem", icone: "chat", fn: () => escrever() },
+              { rotulo: "Ver perfil", icone: "pessoa", fn: () => perfilDoFlash(x.uid) },
               ocultos.has(x.uid)
-                ? { rotulo: "Mostrar os seus flashes", sub: `${primeiro} volta a ver os próximos flashes`, icone: "olho", fn: () => mudarOculto(false) }
-                : { rotulo: "Ocultar os seus flashes", sub: "A pessoa não vê os próximos e não fica sabendo", icone: "olho-off", perigo: true, fn: () => mudarOculto(true) }
+                ? { rotulo: "Mostrar os seus flashes", icone: "olho", fn: () => mudarOculto(false) }
+                : { rotulo: "Ocultar os seus flashes", icone: "olho-off", perigo: true, fn: () => mudarOculto(true) }
             ]);
             async function mudarOculto(ocultar) {
               const c = configFlash(), set = new Set(c.ocultarDe);
@@ -5320,10 +5324,10 @@ async function verQuemViu(sInicial, aoFechar, flashes, aoTrocar, { aoApagar = nu
           });
           box.appendChild(l);
         });
-        if (!box.children.length) box.appendChild(el("div", "lista-vazia", "Ninguém por aqui ainda."));
+        if (!box.children.length) box.appendChild(el("div", "lista-vazia", "Ninguém ainda"));
       };
       pintarFiltros(); desenhar();
-      conteudo.replaceChildren(quando, resumo, filtros, box, el("small", "vv-nota", "Respostas e reações também chegam no Mensagens. Só você vê esta lista."));
+      conteudo.replaceChildren(filtros, box);
     } catch (e) { if (minha === vez) conteudo.replaceChildren(el("div", "lista-vazia", "Não foi possível carregar: " + erroAmigavel(e))); }
   }
   // Resultado da enquete: cada opção com a barra, a porcentagem e quem votou nela (anônima: só os números).
@@ -5339,10 +5343,10 @@ async function verQuemViu(sInicial, aoFechar, flashes, aoTrocar, { aoApagar = nu
       if (minha !== vez) return;
       const porOp = contas.some((n) => n > 0) ? contas : e.opcoes.map((_, i) => votos.filter((v) => Number(v.opcao) === i).length);
       const total = porOp.reduce((a, n) => a + n, 0), maior = Math.max(...porOp);
-      const topo = el("div", "vv-enq-topo" + temaFig(e.cor));
+      const topo = el("div", "vv-enq-topo");
       const fim = fimDaEnquete(e);
-      topo.append(el("small", null, e.anonima ? "ENQUETE · ANÔNIMA" : "ENQUETE"), el("strong", null, e.pergunta),
-        el("span", null, `${total} ${total === 1 ? "voto" : "votos"}${fim ? " · " + (encerrada(e) ? "encerrada" : faltaTexto(fim)) : ""}`));
+      topo.append(el("strong", null, e.pergunta),
+        el("span", null, `${total} ${total === 1 ? "voto" : "votos"}${fim ? " · " + (encerrada(e) ? "encerrada" : faltaTexto(fim)) : ""}${e.anonima ? " · anônima" : ""}`));
       const lista = el("div", "vv-enq");
       const perfis = new Map();
       await Promise.all([...new Set(votos.map((v) => v.uid))].filter((u) => !escondido(u)).map(async (u) => perfis.set(u, await obterPerfil(u).catch(() => ({})))));
@@ -5363,10 +5367,10 @@ async function verQuemViu(sInicial, aoFechar, flashes, aoTrocar, { aoApagar = nu
         });
         lista.appendChild(bl);
       });
-      conteudo.replaceChildren(topo, lista, el("small", "vv-nota", e.anonima ? "Votação anônima: ninguém vê quem votou, nem você." : "Só você vê quem votou em cada opção."));
+      conteudo.replaceChildren(topo, lista);
     } catch (err) { if (minha === vez) conteudo.replaceChildren(el("div", "lista-vazia", "Não foi possível carregar: " + erroAmigavel(err))); }
   }
-  // Respostas da caixa de perguntas em cartões (como no Instagram): tocar mostra Pôr no flash, Responder e Apagar.
+  // Respostas da caixa de perguntas em linhas: tocar abre Responder, Pôr no flash, Ver perfil e Apagar.
   async function carregarRespostas() {
     const minha = ++vez, c = caixaLimpa(s.caixa), alvo = "f_" + s.id;
     if (!c) { conteudo.replaceChildren(el("div", "lista-vazia", "Esta caixa de perguntas não pôde ser lida.")); return; }
@@ -5375,31 +5379,27 @@ async function verQuemViu(sInicial, aoFechar, flashes, aoTrocar, { aoApagar = nu
       const x = await fb.getDocs(fb.query(fb.collection(fb.db, "caixa_respostas"), fb.where("autorId", "==", eu.uid), fb.where("alvo", "==", alvo), fb.limit(200)));
       if (minha !== vez) return;
       const lista = (await comPerfilDeQuemRespondeu(x.docs.map((d) => ({ id: d.id, ...d.data() })))).filter((r) => !r.uid || !escondido(r.uid)).sort((a, b) => ms(b.criadoEm) - ms(a.criadoEm));
-      const topo = el("div", "vv-enq-topo" + temaFig(c.cor));
-      topo.append(el("small", null, c.anonima ? "PERGUNTAS · ANÔNIMAS" : "CAIXA DE PERGUNTAS"), el("strong", null, c.pergunta), el("span", null, `${lista.length} ${lista.length === 1 ? "resposta" : "respostas"}`));
-      if (!lista.length) { conteudo.replaceChildren(topo, el("div", "lista-vazia", "Ainda sem respostas. Quando alguém responder, aparece aqui.")); return; }
-      const grade = el("div", "vv-resp-grade");
+      const topo = el("div", "vv-enq-topo");
+      topo.append(el("strong", null, c.pergunta), el("span", null, `${lista.length} ${lista.length === 1 ? "resposta" : "respostas"}${c.anonima ? " · anônimas" : ""}`));
+      if (!lista.length) { conteudo.replaceChildren(topo, el("div", "lista-vazia", "Nenhuma resposta ainda")); return; }
+      const linhas = el("div", "vv-resps");
       lista.forEach((r) => {
-        const card = el("button", "vv-resp" + temaFig(c.cor)); card.type = "button";
-        card.append(el("small", "vv-resp-p", c.pergunta), el("p", null, r.texto), el("span", "vv-resp-quem", r.anonima ? "Anônimo" : (r.nome || "Usuário").split(" ")[0] + " · " + tempoRelativo(new Date(ms(r.criadoEm) || Date.now()))));
-        card.addEventListener("click", () => {
-          const aberto = card.nextElementSibling?.classList.contains("vv-resp-acoes");
-          grade.querySelectorAll(".vv-resp-acoes").forEach((z) => z.remove());
-          if (aberto) return;
-          const ac = el("div", "vv-resp-acoes");
-          const acao = (ic, rot, fn, perigo) => { const b = el("button", "vv-acao" + (perigo ? " perigo" : "")); b.type = "button"; b.append(icone(ic, "i s"), el("span", null, rot)); b.addEventListener("click", fn); return b; };
-          ac.append(acao("raio", "Pôr no flash", () => { f?.querySelector("[data-fechar]")?.click(); document.querySelector(".story-visor [aria-label='Fechar']")?.click(); setTimeout(() => compartilharRespostaNoFlash({ pergunta: c.pergunta, texto: r.texto, cor: c.cor || "" }), 300); }));
-          // Responder no chat (como no Instagram): a conversa abre por cima com a pergunta e a resposta prontas.
-          if (!r.anonima && r.uid) ac.append(acao("chat", "Responder", () => responderNoChat(r.uid, cartaoRespostaCaixa(c, r, alvo))), acao("pessoa", "Ver perfil", () => perfilDoFlash(r.uid)));
-          ac.append(acao("lixo", "Apagar", async () => {
+        const l = el("button", "vv-resp"), av = el("span", "avatar"), tx = el("span", "vv-resp-tx"), quem = r.anonima ? "Anônimo" : r.nome || "Usuário"; l.type = "button";
+        if (r.anonima) av.appendChild(icone("mascara", "i s")); else pintarAvatar(av, r.foto, quem);
+        tx.append(el("b", null, r.texto), el("small", null, `${quem} · ${tempoRelativo(new Date(ms(r.criadoEm) || Date.now()))}`)); l.append(av, tx);
+        l.addEventListener("click", () => abrirOpcoes(quem, [
+          // Responder no chat (como no Instagram): a conversa abre com a pergunta e a resposta prontas.
+          !r.anonima && r.uid && { rotulo: "Responder", icone: "chat", fn: () => responderNoChat(r.uid, cartaoRespostaCaixa(c, r, alvo)) },
+          { rotulo: "Pôr no flash", icone: "raio", fn: () => { f?.querySelector("[data-fechar]")?.click(); document.querySelector(".story-visor [aria-label='Fechar']")?.click(); setTimeout(() => compartilharRespostaNoFlash({ pergunta: c.pergunta, texto: r.texto, cor: c.cor || "" }), 300); } },
+          !r.anonima && r.uid && { rotulo: "Ver perfil", icone: "pessoa", fn: () => perfilDoFlash(r.uid) },
+          { rotulo: "Apagar", icone: "lixo", perigo: true, fn: async () => {
             if (!await confirmarHF({ titulo: "Apagar esta resposta?", texto: "Ela some das suas respostas.", ok: "Apagar", icone: "lixo" })) return;
             try { await fb.deleteDoc(fb.doc(fb.db, "caixa_respostas", r.id)); carregar(); } catch (e2) { toast("Não foi possível apagar: " + erroAmigavel(e2)); }
-          }, true));
-          card.after(ac);
-        });
-        grade.appendChild(card);
+          } }
+        ]));
+        linhas.appendChild(l);
       });
-      conteudo.replaceChildren(topo, grade, el("small", "vv-nota", c.anonima ? "Respostas anônimas: você não vê quem respondeu." : "Toque numa resposta para responder no chat, pôr no seu flash, ver o perfil ou apagar."));
+      conteudo.replaceChildren(topo, linhas);
     } catch (err) { if (minha === vez) conteudo.replaceChildren(el("div", "lista-vazia", "Não foi possível carregar: " + erroAmigavel(err))); }
   }
   carregar();
@@ -5533,10 +5533,10 @@ async function abrirDestaque(d) {
 }
 // Adicionar um flash a um destaque (ou criar um novo com ele).
 function adicionarAoDestaque(s, aoFechar) {
-  const corpo = abrirLista("Destacar no Salão");
+  const corpo = abrirLista("Destacar");
   const f = $("folhaLista"); const volta = () => { f?.removeEventListener("fechada", volta); aoFechar?.(); }; f?.addEventListener("fechada", volta);
   const fila = el("div", "dq-fila"); const form = el("div", "dq-form"); form.hidden = true;
-  corpo.append(fila, form, el("p", "dq-nota", "Os destaques ficam no Meu diário, mesmo depois das 24 horas. Toque de novo para tirar."));
+  corpo.append(fila, form);
   fila.appendChild(el("div", "lista-vazia", "Carregando..."));
   const mini = miniaturaFlash(s.tipo === "video" ? "" : s.midia);
   const pintar = async () => {
@@ -5588,13 +5588,12 @@ export function abrirArquivo({ selecionar = false, marcados = [], titulo = "Arqu
     const grade = el("div", "dq-grade");
     const mais = el("button", "btn sec dq-mais", "Ver mais"); mais.type = "button"; mais.hidden = true;
     const ok = el("button", "btn pri dq-ok", botao); ok.type = "button"; ok.hidden = !selecionar; ok.disabled = true;
-    corpo.append(el("p", "dq-nota", selecionar ? "Escolha os flashes. Eles aparecem no destaque na ordem em que foram publicados." : "Só você vê o arquivo. Os flashes saem do Diário depois de 24 horas, mas ficam guardados aqui para você ver de novo ou pôr num destaque."), grade, mais, ok);
+    corpo.append(grade, mais, ok);
     let ultimo = null; const todos = [];
     const pintarOk = () => { ok.disabled = !sel.size; ok.textContent = sel.size ? `${botao} (${sel.size})` : botao; };
     const tile = (x) => {
       const b = el("button", "dq-tile"); b.type = "button";
-      if (x.tipo === "video") b.appendChild(icone("play", "i"));
-      else { const im = document.createElement("img"); im.src = x.midia; im.alt = ""; im.loading = "lazy"; im.decoding = "async"; b.appendChild(im); }
+      capaDoFlash(b, x);
       b.appendChild(el("span", "dq-data", dataCurta(ms(x.criadoEm))));
       if (ativo(x)) b.appendChild(el("span", "dq-ar", "No ar"));
       if (selecionar) {
@@ -5624,7 +5623,7 @@ export function abrirArquivo({ selecionar = false, marcados = [], titulo = "Arqu
       const novos = docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) })).filter((x) => !todos.some((y) => y.id === x.id));
       todos.push(...novos);
       novos.forEach((x) => { if (marcados.includes(x.id)) sel.set(x.id, x); });
-      if (!todos.length) grade.replaceChildren(el("div", "lista-vazia", "Você ainda não publicou flashes."));
+      if (!todos.length) grade.replaceChildren(el("div", "lista-vazia", "Nenhum flash guardado ainda"));
       else { grade.querySelector(".lista-vazia")?.remove(); novos.forEach((x) => grade.appendChild(tile(x))); grade.querySelectorAll(".dq-tile").forEach((t) => t._pintar?.()); }
       mais.hidden = acabou; mais.disabled = false; pintarOk();
     };
@@ -5648,7 +5647,7 @@ export async function novoDestaque() {
   const campo = el("input", "dq-campo"); campo.type = "text"; campo.maxLength = 30; campo.placeholder = "Nome do destaque"; campo.setAttribute("aria-label", "Nome do destaque");
   const salvar = el("button", "btn pri dq-ok", "Salvar destaque"); salvar.type = "button";
   const form = el("div", "dq-form dq-form-col"); form.append(capa, campo);
-  corpo.append(form, el("p", "dq-nota", `${escolhidos.length} ${escolhidos.length === 1 ? "flash" : "flashes"} · fica no seu perfil para sempre`), salvar);
+  corpo.append(form, salvar);
   setTimeout(() => campo.focus(), 60);
   const ir = async () => {
     const nome = campo.value.trim(); if (!nome) { campo.focus(); toast("Dê um nome ao destaque."); return; }
@@ -5683,20 +5682,22 @@ async function editarDestaque(d) {
   const pintarGrade = () => {
     grade.replaceChildren(...lista.map((x) => {
       const b = el("div", "dq-tile" + (x.id === capa ? " capa" : ""));
-      if (x.tipo === "video") b.appendChild(icone("play", "i")); else { const im = document.createElement("img"); im.src = x.midia; im.alt = ""; im.loading = "lazy"; b.appendChild(im); }
-      const bCapa = el("button", "dq-bt-capa", x.id === capa ? "Capa" : "Usar como capa"); bCapa.type = "button";
+      capaDoFlash(b, x);
+      const bCapa = el("button", "dq-bt-capa", x.id === capa ? "Capa" : "Pôr na capa"); bCapa.type = "button";
       bCapa.addEventListener("click", async () => { capa = x.id; capaMini = await miniaturaFlash(x.tipo === "video" ? "" : x.midia); pintarCapa(); pintarGrade(); });
       const bTirar = el("button", "dq-bt-tirar"); bTirar.type = "button"; bTirar.setAttribute("aria-label", "Tirar do destaque"); bTirar.appendChild(icone("fechar", "i xs"));
       bTirar.addEventListener("click", () => { if (lista.length === 1) { toast("Um destaque precisa de pelo menos 1 flash. Para tirar tudo, apague o destaque."); return; } lista = lista.filter((y) => y.id !== x.id); if (capa === x.id) { const c = lista[lista.length - 1]; capa = c.id; miniaturaFlash(c.tipo === "video" ? "" : c.midia).then((m) => { capaMini = m; pintarCapa(); }); } pintarGrade(); });
       b.append(bTirar, bCapa);
       return b;
-    }));
+    }), add);
   };
-  const add = el("button", "btn sec", "Pôr mais flashes"); add.type = "button";
+  const add = el("button", "dq-tile dq-mais-tile"); add.type = "button"; add.append(icone("mais", "i"), el("span", null, "Adicionar"));
   const salvar = el("button", "btn pri dq-ok", "Salvar"); salvar.type = "button";
-  const apagar = el("button", "btn perigo dq-apagar", "Apagar destaque"); apagar.type = "button";
-  corpo.replaceChildren(form, el("p", "dq-sec", "Flashes"), grade, add, salvar, apagar);
+  const apagar = el("button", "dq-apagar", "Apagar destaque"); apagar.type = "button";
+  corpo.replaceChildren(form, grade, salvar, apagar);
   pintarCapa(); pintarGrade();
+  // Destaque sem a miniatura guardada: a capa sai do flash dela.
+  const daCapa = lista.find((x) => x.id === capa); if (!capaMini && daCapa) miniaturaFlash(daCapa.tipo === "video" ? capaDe(daCapa.midia) : daCapa.midia).then((m) => { if (m && !capaMini) { capaMini = m; pintarCapa(); } }).catch(() => {});
   add.addEventListener("click", async () => {
     const dados0 = { nome: campo.value, lista, capa, capaMini };
     const esc = await abrirArquivo({ selecionar: true, marcados: lista.map((x) => x.id), titulo: "Pôr mais flashes", botao: "Pronto" });

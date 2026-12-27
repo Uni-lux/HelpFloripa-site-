@@ -25,8 +25,8 @@ await p.waitForTimeout(1500);
 // ---------- 1) responder a resposta no chat ----------
 await p.locator(".story-cx .cx-ver").click(); await p.waitForTimeout(1500);
 await p.locator("#folhaLista .vv-resp").click(); await p.waitForTimeout(200);
-ok(await p.locator("#folhaLista .vv-acao", { hasText: "Responder" }).count() === 1, "resposta da caixa tem “Responder”");
-await Promise.all([p.waitForURL(/mensagens\.html/, { timeout: 10000 }).catch(() => {}), p.locator("#folhaLista .vv-acao", { hasText: "Responder" }).click()]);
+ok(await p.locator("#opcoesCorpo button", { hasText: "Responder" }).count() === 1, "resposta da caixa tem “Responder”");
+await Promise.all([p.waitForURL(/mensagens\.html/, { timeout: 10000 }).catch(() => {}), p.locator("#opcoesCorpo button", { hasText: "Responder" }).click()]);
 ok(/mensagens\.html\?conversa=/.test(p.url()) && await p.locator(".hfc.on").count() === 0, "Responder abre a página de Mensagens de vez (não a gaveta)");
 const q = p;
 await q.locator("#barraCartao:not([hidden])").waitFor({ timeout: 15000 }).catch(() => {});

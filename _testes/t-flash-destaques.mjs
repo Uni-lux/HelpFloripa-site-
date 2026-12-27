@@ -72,7 +72,7 @@ await p.locator("#dqf a", { hasText: "Viagem" }).scrollIntoViewIfNeeded(); await
 const bv = await p.locator("#dqf a", { hasText: "Viagem" }).boundingBox();
 await p.mouse.move(bv.x + bv.width / 2, bv.y + 20); await p.mouse.down(); await p.waitForTimeout(700); await p.mouse.up();
 await p.waitForSelector(".dq-campo", { timeout: 8000 }); await p.waitForTimeout(600);
-ok(await p.locator(".dq-grade .dq-tile").count() === 3, "segurar o destaque abre a edição com os 3 flashes");
+ok(await p.locator(".dq-grade .dq-tile:not(.dq-mais-tile)").count() === 3, "segurar o destaque abre a edição com os 3 flashes");
 await p.locator(".dq-campo").fill("Viagens 2026"); await p.locator(".dq-ok").tap(); await p.waitForTimeout(1500);
 ok((await db.collection("destaques").where("uid", "==", U.ana).get()).docs[0].data().nome === "Viagens 2026", "editar: nome trocado");
 await A.browser.close();

@@ -4,8 +4,8 @@
 //   página → app: casca().telaApp.manda({ tela, w, fundo, topo, ordem, b }) só com o que mudou; menu, pergunta, aviso, rolar, topo, fim.
 //   app → página: window.__hfTelaDoApp({ acao: "toque" | "segurar" | "puxar" | "menu" | "resposta" | "aviso", ... }) (telas-nativas.js, na casca).
 // Janela, folha ou visor aberto na página: a tela do app sai da frente e volta quando fecha.
-import { retratar, rgb, n1 } from "./retrato.js?v=7";
-import { camadaAberta, camadaSolta, ladosDeCima, irParaOLado } from "./deslizar-flash.js?v=29";
+import { retratar, rgb, n1 } from "./retrato.js?v=8";
+import { camadaAberta, camadaSolta, ladosDeCima, irParaOLado } from "./deslizar-flash.js?v=30";
 import { casca } from "./quadro-rede.js?v=6";
 
 /** op: { nome (ou () => nome: duas telas na mesma página, cada uma com o desenho dela), topo() → elemento fixo de cima (ou lista deles, um embaixo do outro), blocos() → elementos na ordem da página, pronta(), atualizar(),
@@ -86,6 +86,9 @@ export function ligarTelaNativa(op) {
     for (const e of [document.body, document.documentElement]) { const c = rgb(getComputedStyle(e).backgroundColor); if (c >>> 24) return c; } return 0xff000000 | 0; };
 
   const sujar = (alvo) => { const e = alvo?.nodeType === 1 ? alvo : alvo?.parentElement; if (!e) return; for (let x = e; x && x !== document.body; x = x.parentElement) { const i = ids.get(x); if (i) { sujos.add(i); for (const g of outras.values()) g.sujos.add(i); break; } } };
+  // Janela que entra aparecendo aos poucos ainda é invisível quando a página muda: sem conferir de novo no fim da animação, ela ficava atrás da tela do app
+  // até outra coisa mudar (a prévia ao segurar uma publicação levou 4 s: vídeo do dono, 27/12/2026).
+  for (const t of ["animationstart", "animationend", "transitionend"]) document.addEventListener(t, (e) => { if (e.target instanceof Element && e.target.closest("[aria-modal='true'], .folha")) canal()?.conferir(); }, true);
   new MutationObserver((ms) => { for (const m of ms) sujar(m.target); canal()?.conferir(); mudou(); }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["class", "hidden", "style", "src", "poster", "aria-selected", "aria-pressed", "open", "disabled"] });
   addEventListener("load", (e) => { if (e.target?.localName === "img") { sujar(e.target); mudou(); } }, true); // a foto que chegou pode mudar o tamanho
   // Chave que mudou (sem atributo novo) e animação que terminou: o desenho certo é o do fim.

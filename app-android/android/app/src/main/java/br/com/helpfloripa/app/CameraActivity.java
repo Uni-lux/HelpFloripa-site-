@@ -384,10 +384,10 @@ public class CameraActivity extends ComponentActivity {
         // A imagem vai por baixo das barras do Android (e do recorte da câmera da frente); os botões ficam fora delas.
         if (android.os.Build.VERSION.SDK_INT >= 28) { WindowManager.LayoutParams a = getWindow().getAttributes(); a.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES; getWindow().setAttributes(a); }
         if (android.os.Build.VERSION.SDK_INT < 35) { getWindow().setStatusBarColor(0); getWindow().setNavigationBarColor(0); }
-        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(raiz, (v, i) -> { androidx.core.graphics.Insets b = i.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars() | androidx.core.view.WindowInsetsCompat.Type.displayCutout()); recTopo = b.top; recBase = b.bottom; arrumar(); return androidx.core.view.WindowInsetsCompat.CONSUMED; });
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(raiz, (v, i) -> { androidx.core.graphics.Insets b = i.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars() | androidx.core.view.WindowInsetsCompat.Type.displayCutout()); recTopo = b.top; recBase = b.bottom; if (recTopo == 0 && recBase == 0) recuosAgora(); arrumar(); return androidx.core.view.WindowInsetsCompat.CONSUMED; });
         raiz.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> { if (r - l != or - ol || b - t != ob - ot) h.post(this::arrumar); });
         // Tudo já nasce no lugar: os recuos das barras só chegavam depois do 1º desenho e os botões apareciam em cima do relógio e do Android (vídeo do dono, 27/12/2026).
-        recuosAgora(); raiz.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() { @Override public boolean onPreDraw() { raiz.getViewTreeObserver().removeOnPreDrawListener(this); arrumar(); return false; } });
+        recuosAgora(); arrumar(); raiz.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() { @Override public boolean onPreDraw() { raiz.getViewTreeObserver().removeOnPreDrawListener(this); arrumar(); return false; } });
         pintar(); h.postDelayed(escondeDica, 4000);
     }
     private void recuosAgora() {
@@ -405,7 +405,10 @@ public class CameraActivity extends ComponentActivity {
     }
     private boolean inteira() { return emPe || modoVideo; } // vídeo é sempre 9:16
     private void arrumar() {
-        int w = raiz.getWidth(), a = raiz.getHeight(); if (w == 0 || a == 0) return;
+        int w = raiz.getWidth(), a = raiz.getHeight();
+        // Antes do 1º desenho a tela ainda não foi medida: vale o tamanho da janela, para nada aparecer empilhado embaixo (print do dono, 27/12/2026).
+        if (w == 0 || a == 0) { android.graphics.Point t = new android.graphics.Point(); if (android.os.Build.VERSION.SDK_INT >= 30) { android.graphics.Rect r = getWindowManager().getCurrentWindowMetrics().getBounds(); t.set(r.width(), r.height()); } else getWindowManager().getDefaultDisplay().getRealSize(t); w = t.x; a = t.y; }
+        if (w == 0 || a == 0) return;
         int[] m = medidas(w, a, recTopo, recBase, dp(56), dp(52), inteira());
         FrameLayout.LayoutParams p = (FrameLayout.LayoutParams) palco.getLayoutParams(); p.width = m[0]; p.height = m[1]; p.leftMargin = m[2]; p.topMargin = m[3]; p.gravity = Gravity.TOP | Gravity.START; palco.setLayoutParams(p);
         FrameLayout.LayoutParams t = (FrameLayout.LayoutParams) topo.getLayoutParams(); t.setMargins(dp(10), recTopo + dp(6), dp(10), 0); topo.setLayoutParams(t);
