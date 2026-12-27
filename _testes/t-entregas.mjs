@@ -102,7 +102,7 @@ await pb.waitForSelector("#egAvancar", { timeout: 15000 });
 ok(/Cheguei na coleta/.test(await pb.textContent("#egAvancar")), "trabalho: Cheguei na coleta");
 await pb.waitForFunction(() => /Felipe Schmidt/.test(document.querySelector("#painel")?.textContent || ""), null, { timeout: 15000 }).catch(() => {});
 ok(/Felipe Schmidt/.test(await pb.textContent("#painel")), "depois de aceitar, o entregador vê o endereço exato da coleta");
-ok(/Rua Lauro Linhares|Documentos/.test(await pb.textContent("#painel")) && /Apto|recebe|Valor/.test(await pb.textContent("#painel")), "trabalho mostra o destino e os detalhes");
+ok(/Rua Lauro Linhares|Documentos/.test(await pb.textContent("#painel")) && /R\$ \d/.test((await pb.textContent("#painel")).replace(/\u00a0/g, " ")), "trabalho mostra o destino e os detalhes");
 
 // ---------- Ana: acompanha ----------
 await pa.waitForSelector(".ent-placa", { timeout: 15000 });
@@ -183,7 +183,7 @@ await pa.waitForSelector(".ent-busca", { timeout: 15000 });
 ok(/Chamando seu entregador/.test(await pa.textContent("#painel")), "corrida direta: chamando seu entregador");
 await pb.waitForSelector(".ent-item.direto", { timeout: 15000 });
 ok(/chamou você/.test(await pb.textContent(".ent-item.direto")), "Bruno offline recebe o chamado direto: " + (await pb.textContent(".ent-item.direto .ent-etq")));
-await pa.click("text=Cancelar pedido"); await pa.click(".ent-folha .ent-chip >> nth=1"); await pa.click(".ent-folha .ent-btn.perigo"); await pa.waitForTimeout(1500);
+await pa.click("text=Cancelar pedido"); await pa.click(".ent-folha .ent-escolha >> nth=1"); await pa.click(".ent-folha .ent-btn.perigo"); await pa.waitForTimeout(1500);
 ok(/cancelado/i.test(await pa.textContent("#painel")), "Ana cancela a corrida");
 await pb.waitForTimeout(1500);
 ok(await pb.locator(".ent-item.direto").count() === 0, "o chamado sai da lista do Bruno");

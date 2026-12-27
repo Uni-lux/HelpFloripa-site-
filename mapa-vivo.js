@@ -131,7 +131,7 @@ export async function criarMapa(alvo, { centro = { lat: -27.5954, lng: -48.548 }
       const ok = pontos.filter(Boolean).map((p) => [p.lat, p.lng]);
       if (!ok.length) return;
       if (ok.length === 1) { map.setView(ok[0], Math.min(zoomMax, 16), { animate: true }); return; }
-      map.fitBounds(L.latLngBounds(ok), { paddingTopLeft: [40, cima], paddingBottomRight: [40, baixo + 30], maxZoom: zoomMax, animate: true });
+      map.fitBounds(L.latLngBounds(ok), { paddingTopLeft: [document.body.classList.contains("ent") && innerWidth >= 900 ? 460 : 40, cima], paddingBottomRight: [40, baixo + 30], maxZoom: zoomMax, animate: true });
     },
     centro: () => { const c = map.getCenter(); return { lat: c.lat, lng: c.lng }; },
     irPara(pos, zoom) { if (pos) map.setView([pos.lat, pos.lng], zoom || map.getZoom(), { animate: true }); },

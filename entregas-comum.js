@@ -1,8 +1,8 @@
 // =====================================================
 // Entregas e corridas: partes usadas pelas duas telas (quem pede e quem leva).
 // =====================================================
-import { svgIcone } from "./mapa-vivo.js?v=4";
-import { VEICULOS, formatarPlaca } from "./corridas-base.js?v=1";
+import { svgIcone } from "./mapa-vivo.js?v=5";
+import { VEICULOS, formatarPlaca, textoStatus, expirada, reais } from "./corridas-base.js?v=1";
 import { garantirConversa as criarConversa } from "./conversa-acesso.js?v=7";
 import { chamarFuncao } from "./funcoes.js?v=9";
 
@@ -16,6 +16,8 @@ export function ic(nome, cls = "i") {
 // Ícones que o desenho do site ainda não tem.
 const EXTRAS = {
   telefone: '<path d="M6.6 3.5h2.6l1.4 4-2 1.3a12 12 0 006.6 6.6l1.3-2 4 1.4v2.6a2 2 0 01-2.2 2A17 17 0 014.6 5.7a2 2 0 012-2.2z"/>',
+  mira: '<circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="1.6"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/>',
+  navegar: '<path d="M20.5 3.5L3.5 10.6l7.3 2.6 2.6 7.3z"/>',
   escudo: '<path d="M12 3l7 3v5.5c0 4.3-2.9 7.9-7 9.5-4.1-1.6-7-5.2-7-9.5V6z"/><path d="M9 12l2 2 4-4"/>'
 };
 export function icExtra(nome) { const s = document.createElement("span"); s.innerHTML = `<svg class="mv-svg" viewBox="0 0 24 24" aria-hidden="true">${EXTRAS[nome] || ""}</svg>`; return s.firstChild; }
@@ -30,6 +32,30 @@ export function vazioRede(texto, denovo) {
 export function botao(texto, cls = "ent-btn", aoClicar) {
   const b = h("button", cls, texto); b.type = "button";
   if (aoClicar) b.addEventListener("click", aoClicar);
+  return b;
+}
+// Linha de ajuste, como no resto do site: nome curto à esquerda, o que está escolhido à direita. Sem explicação embaixo.
+export function linha(nome, valor, aoTocar, { icone, perigo, id, sub } = {}) {
+  const b = h("button", "ent-linha" + (perigo ? " perigo" : "")); b.type = "button"; if (id) b.id = id;
+  if (icone) b.appendChild(typeof icone === "string" ? ic(icone) : icone);
+  const t = h("span", "nm"); t.appendChild(h("b", null, nome)); if (sub) t.appendChild(h("small", null, sub));
+  b.appendChild(t);
+  if (valor) b.appendChild(h("span", "val", valor));
+  if (aoTocar) { if (!perigo) { const s = h("i", "seta"); s.setAttribute("aria-hidden", "true"); b.appendChild(s); } b.addEventListener("click", aoTocar); } else b.disabled = true;
+  return b;
+}
+export function grupo(...linhas) { const g = h("div", "ent-linhas"); g.append(...linhas.filter(Boolean)); return g; }
+// De onde → para onde, em duas linhas.
+export function trajeto(o, d, comSub = false) {
+  const t = h("div", "ent-traj");
+  for (const [p, c] of [[o, ""], [d, "b"]]) { t.append(h("i", c), h("span", null, [p?.nome, comSub && p?.sub].filter(Boolean).join(" · "))); }
+  return t;
+}
+export const PAGA = { pix: "Pix", dinheiro: "Dinheiro", cartao: "Cartão", presente: "Presente" };
+// Barra das etapas (o nome da etapa já é o título da tela; aqui só o andamento).
+export function barraEtapas(nomes, agora) {
+  const b = h("div", "ent-passos"); b.setAttribute("role", "img"); b.setAttribute("aria-label", `Etapa ${agora + 1} de ${nomes.length}: ${nomes[agora] || ""}`);
+  nomes.forEach((n, i) => b.appendChild(h("i", i < agora ? "feito" : i === agora ? "agora" : "")));
   return b;
 }
 export const ms = (t) => (t?.toMillis ? t.toMillis() : typeof t === "number" ? t : 0);
@@ -148,3 +174,15 @@ export const comEnderecos = (c, r) => (c && r?.origem && r?.destino ? { ...c, or
 // Criar, mudar oferta, aceitar, avançar etapa (PIN), cancelar e avaliar passam pela Cloud Function "corrida"
 // (functions/corridas.js confere tudo). Só a posição ao vivo de quem leva é gravada direto no pedido.
 export const acaoCorrida = (acao, dados = {}) => chamarFuncao("corrida", acao, dados);
+
+// Um pedido no histórico (quem pede e quem leva).
+export function itemPedido(c, aoTocar, extra = "") {
+  const b = h(aoTocar ? "button" : "div", "ent-ped"); if (aoTocar) { b.type = "button"; b.addEventListener("click", aoTocar); }
+  const tx = h("span", "nm");
+  tx.append(h("b", null, c.pacote?.oque || (c.servico === "corrida" ? "Corrida" : "Entrega")),
+    h("small", null, [dataCurta(c.criadoEm), extra].filter(Boolean).join(" · ")),
+    h("small", null, `${(c.origem?.nome || "").replace(/^Região de /, "")} → ${(c.destino?.nome || "").replace(/^Região de /, "")}`));
+  const v = h("span", "vl"); v.append(h("b", null, reais(c.valor)), h("small", c.status === "concluida" || c.status === "cancelada" || expirada(c) ? null : "vivo", textoStatus(c)));
+  b.append(veicIcone(c.veiculo || "pacote"), tx, v);
+  return b;
+}

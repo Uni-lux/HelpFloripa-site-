@@ -14,7 +14,7 @@ const achados = new Map(); // endereço → ponto (enquanto a página está aber
 async function achar({ endereco, geo, perto }) {
   const g = ponto(geo);
   if (achados.has(endereco)) return achados.get(endereco);
-  const { buscarEndereco, metrosEntre } = await import("./mapa-vivo.js?v=4");
+  const { buscarEndereco, metrosEntre } = await import("./mapa-vivo.js?v=5");
   const c = g || ponto(typeof perto === "function" ? await Promise.resolve(perto()).catch(() => null) : perto);
   const l = await Promise.race([buscarEndereco(endereco, c || undefined).catch(() => []), new Promise((ok) => setTimeout(() => ok([]), 8000))]);
   // Rua com o mesmo nome em outra cidade: só vale perto do ponto guardado (3 km) ou da cidade do negócio (60 km).
@@ -41,7 +41,7 @@ export function comoChegar(a, op) {
           return;
         }
       }
-      const { abrirPercurso } = await import("./percurso.js?v=2");
+      const { abrirPercurso } = await import("./percurso.js?v=3");
       document.querySelectorAll(".toast, .vt-toast, .ent-toast").forEach((t) => { if (/^Procurando o endereço/.test(t.textContent)) t.remove(); }); // já achou
       const sub = [op.sub, p.aprox && "ponto aproximado"].filter(Boolean).join(" · ");
       abrirPercurso({ destino: { lat: p.lat, lng: p.lng, nome: String(op.nome || "Destino").slice(0, 200), sub: sub.slice(0, 200) }, soVer: !!op.soVer, toast });
