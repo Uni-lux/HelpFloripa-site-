@@ -36,7 +36,7 @@ const erros = [];
   ok(!/reagiu com 🔥 ao seu comentário/.test(txt), "reação em comentário não vem");
   ok(!/MSG-NOVA|enviou .* mensage/.test(txt), "mensagens não vêm para as notificações");
   ok(!/avaliou seu negócio/.test(txt), "avaliação boa do negócio não vem");
-  ok(!(await p.locator(".nt2-chip", { hasText: "Mensagens" }).count()), "sem o filtro Mensagens");
+  ok(!(await p.locator("#abasAvisos button", { hasText: "Mensagens" }).count()), "sem o filtro Mensagens");
   const badge = await p.evaluate(() => { const b = document.getElementById("badgeMensagens"); return b && !b.hidden ? b.textContent : ""; });
   ok(Number(badge) >= 1, `o número do Mensagens continua (${badge})`);
   await browser.close();
@@ -68,8 +68,8 @@ await db.doc(`usuarios/${U.ana}`).set({ notificacoesVistasEm: ts(agora - 3600e3)
   const info = await p.evaluate(() => [...document.querySelectorAll(".hf-quadro")].map((f) => { try { const w = f.contentWindow; const b = w.document.getElementById("badgeAvisos"); return { id: f.dataset.id, dono: !!w.__hfSinoDono, recebeu: w.__hfSinoRecebido || 0, n: b && !b.hidden ? b.textContent : "0" }; } catch { return { id: f.dataset.id }; } }));
   const donos = info.filter((x) => x.dono).map((x) => x.id);
   ok(donos.length === 1, `só uma aba ouve o sino (${donos.join(", ")})`);
-  const ligadas = info.filter((x) => x.dono || x.recebeu);
-  ok(ligadas.length >= 2 && new Set(ligadas.map((x) => x.n)).size === 1 && ligadas[0].n !== "0", `as outras abas recebem os avisos da dona e mostram o mesmo número (${info.map((x) => `${x.id}:${x.dono ? "dona" : x.recebeu ? "recebe" : "—"}:${x.n ?? "?"}`).join(" · ")})`);
+  const recebem = info.filter((x) => x.recebeu); // a Comunidade e o Perfil não têm mais o sino no topo: conta quem recebeu
+  ok(recebem.length >= 1 && Number(info.find((x) => x.dono)?.n) >= 1, `as outras abas recebem os avisos da dona (${info.map((x) => `${x.id}:${x.dono ? "dona" : x.recebeu ? "recebe" : "—"}:${x.n ?? "?"}`).join(" · ")})`);
   await browser.close();
 }
 for (const c of criados) await db.doc(c).delete().catch(() => {});

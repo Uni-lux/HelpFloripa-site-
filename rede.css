@@ -1853,15 +1853,6 @@ body:has(.story-visor, .flash-criar) .toast { bottom: calc(92px + var(--sab, env
 .er-acoes { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 0 16px 16px; }
 .er-nota { color: var(--muted); font-size: 12.5px; }
 /* Resultado dentro da notificação */
-.nt-enq { display: grid; gap: 4px; margin-top: 6px; max-width: 320px; }
-.nt-enq-p { font-size: 13px; font-weight: 750; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.nt-enq-op { position: relative; display: flex; justify-content: space-between; gap: 8px; padding: 4px 9px; border-radius: 8px; overflow: hidden; background: color-mix(in srgb, var(--text) 6%, transparent); font-size: 12.5px; font-weight: 700; }
-.nt-enq-op i { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--text) 9%, transparent); }
-.nt-enq-op.lider i { background: color-mix(in srgb, var(--accent) 28%, transparent); }
-.nt-enq-op.minha { box-shadow: inset 0 0 0 1.5px var(--accent); }
-.nt-enq-op .o, .nt-enq-op .n { position: relative; }
-.nt-enq-op .o { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.nt-enq-t { font-size: 11.5px; color: var(--muted); }
 
 /* ---------- Enquete anônima e caixa de perguntas ---------- */
 .enq-anon { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px; background: color-mix(in srgb, #8e2de2 14%, transparent); color: #a466ff; font-size: 11px; font-weight: 800; letter-spacing: .02em; white-space: nowrap; }
@@ -2005,9 +1996,6 @@ body:has(.story-visor, .flash-criar) .toast { bottom: calc(92px + var(--sab, env
 .post-cab .quem .local-post svg { flex: none; width: 12px; height: 12px; color: #e5484d; }
 
 /* página de notificações: lista comum com o painel do sino (avisos-lista.js) */
-.nt-pagina { padding: 12px 12px 8px; }
-.nt-pagina .nt2-barra { position: sticky; top: calc(var(--topo, 60px) + var(--sat, env(safe-area-inset-top, 0px))); z-index: 3; margin: -12px -12px 4px; padding: 12px 12px 10px; background: var(--panel); border-bottom: 1px solid var(--line); border-radius: 20px 20px 0 0; }
-.nt-pagina .nt2-acoes .btn { padding: 7px 12px; font-size: 12.5px; border-radius: 10px; }
 
 /* Nova publicação: autor, campo de texto com o contador dentro, grade "Adicionar à publicação" (nunca passa da largura) */
 #folhaPublicar .folha-corpo { overflow-x: hidden; }
@@ -4741,3 +4729,9 @@ html.hf-outro-perfil:has(#folhaPerfil.aberta) main, html.hf-outro-perfil:has(#fo
 #meuPerfil .pf2 .pf-corpo { padding: 0 0 16px; }
 .pf2.sem-destaques .pf-salao { display: none !important; }
 #meuPerfil .pf2.sem-destaques .pf-nome-linha { padding-right: 86px; }
+
+/* Notificações (27/12/2026): linhas de ponta a ponta, abas em texto embaixo do topo (a lista vem do avisos-lista.js) */
+.pg-avisos .abas-dia { justify-content: flex-start; margin-bottom: 0; }
+.pg-avisos .abas-dia button { flex: none; padding: 0 9px; }
+@media (max-width: 700px) { .pg-avisos #listaAvisos { margin: 0 -10px; } }
+@media (min-width: 701px) { .pagina.pg-avisos { max-width: 640px; } }

@@ -11,7 +11,7 @@
   <!-- Só mostra a página depois de confirmar o login (auth-guard.js; sem conta vai para o login) -->
   <style>html.hf-auth-checking { visibility: hidden; }</style>
   <script>document.documentElement.classList.add("hf-auth-checking");</script>
-  <meta name="description" content="Seus avisos no Help Floripa: seguidores, curtidas, comentários, pedidos do social e mensagens." />
+  <meta name="description" content="Seus avisos no Help Floripa: seguidores, curtidas, comentários e pedidos do social." />
   <meta name="theme-color" content="#000000" />
   <link rel="manifest" href="manifest.webmanifest" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -32,21 +32,21 @@
       document.documentElement.dataset.theme = escuro ? "dark" : "light";
     })();
   </script>
-  <link rel="stylesheet" href="rede.css?v=160" />
+  <link rel="stylesheet" href="rede.css?v=161" />
   <script type="module" src="firebase.js"></script>
   <script type="module" src="auth-guard.js"></script>
-  <script type="module" src="notificacoes.js?v=271"></script>
+  <script type="module" src="notificacoes.js?v=272"></script>
 </head>
 <body>
   <header class="topo topo-app">
     <a href="usuarios.html" class="icone-btn" data-voltar aria-label="Voltar" title="Voltar"><svg class="i"><use href="#i-voltar"/></svg></a>
     <h1 class="topo-tit"><span>Notificações</span></h1>
-    <a href="configuracoes.html" class="icone-btn" aria-label="Configurações" title="Configurações"><svg class="i"><use href="#i-config"/></svg></a>
+    <button type="button" class="icone-btn" id="ntMais" aria-label="Mais opções" title="Mais opções"><svg class="i"><use href="#i-pontos"/></svg></button>
   </header>
 
-  <main class="pagina">
-    <p class="sub-pagina">Seguidores, estrelas, comentários, pedidos do social, mensagens, avaliações, reclamações e o seu plano.</p>
-    <div class="cartao nt-pagina" id="listaAvisos"><div class="lista-vazia">Carregando...</div></div>
+  <main class="pagina pg-avisos">
+    <div class="abas-dia" id="abasAvisos" role="tablist" aria-label="Notificações"><button type="button" role="tab" aria-selected="true"><span>Tudo</span></button></div>
+    <div id="listaAvisos"></div>
   </main>
 </body>
 </html>

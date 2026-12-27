@@ -74,7 +74,7 @@ await pa.screenshot({ path: "saida/enq2-votos.png" });
 await pb.goto(pb.url().replace(/feed\.html.*/, "notificacoes.html"));
 await pb.waitForSelector(".nt2-item", { timeout: 30000 }).catch(() => {});
 const nb = await pb.locator(".nt2-item", { hasText: "enquete" }).first().textContent().catch(() => "");
-ok(/a enquete em que você votou terminou/.test(nb) && /Verde/.test(nb), "Bruno: notificação com o resultado → " + nb.replace(/\s+/g, " ").slice(0, 120));
+ok(/terminou a enquete em que você votou/.test(nb) && /Verde/.test(nb), "Bruno: notificação com o resultado → " + nb.replace(/\s+/g, " ").slice(0, 120));
 await pb.screenshot({ path: "saida/enq2-notif-bruno.png" });
 await pb.locator(".nt2-item", { hasText: "enquete" }).first().click();
 await pb.waitForSelector("#listaCorpo .er-folha", { timeout: 6000 }).catch(() => {});
@@ -84,7 +84,7 @@ await pa.goto(pa.url().replace(/feed\.html.*/, "notificacoes.html"));
 await pa.waitForSelector(".nt2-item", { timeout: 30000 }).catch(() => {});
 const na = await pa.locator(".nt2-item", { hasText: "enquete" }).first().textContent().catch(() => "");
 ok(/Sua enquete terminou/.test(na), "Ana: 'Sua enquete terminou' nas notificações → " + na.replace(/\s+/g, " ").slice(0, 100));
-ok(await pa.locator(".nt2-chip", { hasText: "Enquetes" }).count() === 1, "filtro Enquetes e perguntas na lista");
+ok(await pa.locator("#abasAvisos button", { hasText: "Enquetes" }).count() === 1, "filtro Enquetes e perguntas na lista");
 // Sino do painel (outra página)
 await pa.close(); // o painel não carrega com outra aba do mesmo navegador aberta (já era assim): fecha antes
 const pp = await entrar(A.ctx, "ana", "servicos.html");

@@ -41,9 +41,11 @@ export function secoes(linhas, ehNova) {
   return ordem.map((t) => [t, m.get(t)]).filter(([, l]) => l.length);
 }
 
+// Primeiro e último nome (o inteiro fica no perfil).
+export const nomeCurto = (n) => { const p = String(n || "").trim().split(/\s+/).filter(Boolean); return p.length < 3 ? p.join(" ") || "Usuário" : `${p[0]} ${p.at(-1)}`; };
 // "Ana", "Ana e Bruno", "Ana, Bruno e mais 3"
 export function nomesDoGrupo(l) {
-  if (!l.grupo) return l.nome || "Usuário";
+  if (!l.grupo) return l.souAutor || l.oficial || l.tipo === "plano" ? l.nome || "" : nomeCurto(l.nome);
   const n = l.grupo.map((x) => String(x.nome || "Usuário").split(" ")[0]);
   if (n.length === 2) return `${n[0]} e ${n[1]}`;
   return `${n[0]}, ${n[1]} e mais ${n.length - 2}`;

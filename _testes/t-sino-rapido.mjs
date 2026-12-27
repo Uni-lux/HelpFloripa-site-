@@ -11,7 +11,7 @@ for (const [k, quem] of ["bruno", "edu", "fabi"].entries()) await pôr("curtidas
 for (const quem of ["gui", "hele"]) await pôr("relacoes", `${U[quem]}_${U.ana}`, { tipo: "seguir", seguidorId: U[quem], alvoId: U.ana, criadoEm: ts(agora - 10 * 60e3) });
 await pôr("avaliacoes", "sinoRapRec", { tipo: "negocio", autorId: U.edu, autorNome: "Edu", alvoId: U.ana, negocioId: `${U.ana}_servicos`, nota: 1, comentario: "Demorou", criadoEm: ts(agora - 30 * 60e3) });
 const { browser, ctx } = await navegador({ mobile: true });
-const p = await entrar(ctx, "ana", "sobre.html");
+const p = await entrar(ctx, "ana", "servicos.html");
 const cdp = await ctx.newCDPSession(p);
 await cdp.send("Network.enable");
 await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: Number(process.env.LAT || 150), downloadThroughput: 1.6e6 / 8, uploadThroughput: 750e3 / 8 });
@@ -31,7 +31,7 @@ async function medir(rotulo) {
 await p.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("hf-sino-lista-")).forEach((k) => localStorage.removeItem(k)));
 await p.reload();
 const a = await medir("1ª abertura (sem cópia)");
-await p.goto(p.url().replace("sobre.html", "ajuda.html"));
+await p.goto(p.url().replace("servicos.html", "saude.html"));
 const b = await medir("outra página (com cópia)");
 if (!process.env.SEM_LIMITE && b > 1500) { console.log("✘ com a cópia deveria abrir em menos de 1,5 s"); process.exitCode = 1; }
 await browser.close();
