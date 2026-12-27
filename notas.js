@@ -11,8 +11,8 @@
 // =====================================================
 import { ligarQuadro } from "./quadro-rede.js?v=6";
 import { ligarDeslizarFlash } from "./deslizar-flash.js?v=30";
-import { ligarTelaNativa } from "./tela-nativa.js?v=21";
-import { $, toast, fb, eu, iniciarRede } from "./rede.js?v=276";
+import { ligarTelaNativa } from "./tela-nativa.js?v=22";
+import { $, toast, fb, eu, iniciarRede } from "./rede.js?v=277";
 import { confirmarHF } from "./confirmar.js?v=31";
 import { ACEITA_DOCS, cartaoDoc, linkDocOk } from "./documentos.js?v=1";
 import { apagarAnexos, enviarPendentes as subirAnexos, lerPendente, MAX_ANEXOS, novoIdAnexo, prepararAnexo } from "./notas-anexos.js?v=1";

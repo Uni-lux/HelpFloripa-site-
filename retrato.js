@@ -109,6 +109,9 @@ function corDe(v) {
 }
 
 /** O cartão como lista de desenho (px do site = dp do app). ["r" fundo] ["i" imagem] ["s" ícone] ["t" texto] ["c"/"f" recorte] ["b" botão]. */
+/** O próprio elemento ou o de fora que responde a segurar; os selos por cima dele (rosinha, lápis, marcador de salvo) não. */
+export function quemSegura(el) { if (el.closest(".pf-rosa, .pf-editar-foto, .pf-duo-bolha, .sv-marca")) return null; for (let x = el; x && x !== document.body; x = x.parentElement) if (typeof x._hfSegurar === "function") return x; return null; }
+
 export function retratar(raiz, { rico = false, monte = false } = {}) {
   const R = raiz.getBoundingClientRect(); if (!R.width) return null;
   const l = [], clic = [], dup = [], tril = [], mon = [];
@@ -225,8 +228,10 @@ export function retratar(raiz, { rico = false, monte = false } = {}) {
       }
     }
     if (vis && !cont && r.width > .5 && r.height > .5) {
-      const segura = rico && typeof el._hfSegurar === "function";
+      let segura = rico && typeof el._hfSegurar === "function";
       const aperta = segura || el.matches("button, a[href], summary, [role=button], input[type=checkbox]") || (cs.cursor === "pointer" && el !== raiz && getComputedStyle(el.parentElement).cursor !== "pointer");
+      // Botão dentro de algo que se segura (a foto de perfil com flash): no app o de dentro ganha o dedo, então ele também segura (27/12/2026: a foto não abria).
+      if (aperta && rico && !segura) segura = !!quemSegura(el);
       if (aperta && !el.disabled) { l.push(["b", ...X(r), raio(cs, r), clic.length, (el.getAttribute("aria-label") || el.textContent || "").trim().slice(0, 80)]); if (rico && (segura || el.getAttribute("aria-selected") || el.getAttribute("aria-pressed"))) l.at(-1).push(segura ? 1 : 0, el.getAttribute("aria-selected") === "true" || el.getAttribute("aria-pressed") === "true" ? 1 : 0); clic.push(el); }
     }
     // Dois toques rápidos ali (curtir): el._hfDuplo().

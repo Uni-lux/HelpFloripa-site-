@@ -1,5 +1,5 @@
 // Código da página (saiu de dentro do HTML para ficar guardado no aparelho pelo service worker: a página abre mais rápido).
-import { ligarTelaNativa } from "./tela-nativa.js?v=21";
+import { ligarTelaNativa } from "./tela-nativa.js?v=22";
 import { ligarPuxar } from "./puxar-atualizar.js?v=29";
 import {
   $, ms, paraData, LIMITE_DOC, el, icone, iniciais, urlSegura, pintarAvatar, pintarCapa, nomeCidade, numero, tempoRelativo, dataCompleta,
@@ -10,8 +10,8 @@ import {
   barraInteracao, montarComentarios, abrirCompositor, montarBarraRede, pintarBarraRede, ouvirAvisos, editarImagem, conferirEmail,
   fotosDoPost, carrosselFotos, idsSalvos, listaColecoes, gravarColecoes, novaColecao, escolherColecao, alternarSalvo, coracaoNaFoto, abrirQuemCurtiu, silenciado, alternarSilenciar, marcarVista, definirOrigem, lerResumosEstrelas, contarComentarios, blocoEnquete, blocoCaixa, atualizarMinhasPublicacoes, apagarFlashesDaPublicacao
 , protegerSe, proteger, ehProtegido
-} from "./rede.js?v=276";
-import { ligarEditarPerfil, abrirEditar, abrirOpcoesFoto, abrirOpcoesCapa, voltarDepoisDeEditar } from "./editar-perfil.js?v=38";
+} from "./rede.js?v=277";
+import { ligarEditarPerfil, abrirEditar, abrirOpcoesFoto, abrirOpcoesCapa, voltarDepoisDeEditar } from "./editar-perfil.js?v=39";
 import { buscarPessoas } from "./pessoas.js?v=11";
 import { abrirDenuncia } from "./denuncias.js?v=32";
 import { camposEndereco, textoCidade } from "./endereco.js?v=1";
@@ -21,17 +21,17 @@ import { lerLinks, pintarLinks, pintarProfissao, esquecerLinks } from "./links-p
 import { abrirDetalhe as abrirPerfilNegocio, prepararConversa } from "./vitrine.js?v=171";
 import { anelNegocio, esquecerFlashesNegocio } from "./flash-negocio.js?v=31";
 import { semPausados } from "./planos-base.js?v=17";
-import { novaPublicacao, definirAoPublicarDiario, anelNoPerfil, novoFlash, novoFlashComVideo, voltarAoFlash, novoDestaque, abrirArquivo, editarDestaquePorId } from "./stories.js?v=247";
+import { novaPublicacao, definirAoPublicarDiario, anelNoPerfil, novoFlash, novoFlashComVideo, voltarAoFlash, novoDestaque, abrirArquivo, editarDestaquePorId } from "./stories.js?v=248";
 window.__hfFlashComVideo = (arq) => novoFlashComVideo(arq);
-import { abrirVerificacao, explicarSelo } from "./verificacao.js?v=233";
+import { abrirVerificacao, explicarSelo } from "./verificacao.js?v=234";
 import { completarGuardados, apagarComGuardado, motivoTexto } from "./guardar.js?v=1";
 import { partesDoTexto, rodapeHashtags } from "./texto-pub.js?v=3";
 import { casca, irPagina, abrirPorCima } from "./quadro-rede.js?v=6";
-import { abrirComentarios, nomeCurto, adiantarNumeros } from "./rede.js?v=276";
+import { abrirComentarios, nomeCurto, adiantarNumeros } from "./rede.js?v=277";
 import { marcarBarra } from "./barra-rede.js?v=37";
 import { docsPorIds } from "./leituras.js?v=9";
-import { corpoDaPublicacao } from "./corpo-post.js?v=20";
-import { segurarTile, linkPub, compartilharPub, quemPublicou, abrirPreviaPub } from "./previa-pub.js?v=9";
+import { corpoDaPublicacao } from "./corpo-post.js?v=21";
+import { segurarTile, linkPub, compartilharPub, quemPublicou, abrirPreviaPub } from "./previa-pub.js?v=10";
 import { lerModoDuo } from "./duo-modo.js?v=13";
 import { salaoNoPerfil } from "./salao-base.js?v=4";
 import { textoOffline, ehErroOffline } from "./sem-internet.js?v=9";
@@ -266,11 +266,11 @@ async function personalizarPerfil() {
 }
 
 function abrirInsightsPerfil() {
-  import("./insights.js?v=239").then((m) => m.abrirInsights()).catch((e) => toast("Não foi possível abrir as estatísticas: " + erroAmigavel(e)));
+  import("./insights.js?v=240").then((m) => m.abrirInsights()).catch((e) => toast("Não foi possível abrir as estatísticas: " + erroAmigavel(e)));
 }
 
 // ======================================================
-// Foto de perfil ampliada: tocar e SEGURAR na foto (como no Instagram), com as opções do Help Floripa.
+// Foto de perfil ampliada: tocar e SEGURAR na foto, com as opções do Help Floripa.
 // ======================================================
 function segurarFoto(wrap, dadosFoto) {
   if (wrap._segurar) return;
@@ -289,44 +289,53 @@ function segurarFoto(wrap, dadosFoto) {
   // Depois de segurar, o toque não abre o flash (o clique que vem junto é engolido aqui).
   wrap.addEventListener("click", (e) => { if (wrap._segurou) { wrap._segurou = false; e.stopPropagation(); e.preventDefault(); } }, true);
 }
+// Refeita em 27/12/2026 (pedido do dono, "com estilo próprio nosso"): o fundo é a própria foto desfocada, e o QR Code aparece virando a foto.
 function abrirFotoGrande({ uid, p, proprio }) {
   document.querySelector(".foto-grande")?.remove();
   const tela = el("div", "foto-grande"); tela.setAttribute("role", "dialog"); tela.setAttribute("aria-modal", "true"); tela.setAttribute("aria-label", `Foto de ${p.nome || "perfil"}`);
   const fechar = () => { tela.classList.add("saindo"); document.removeEventListener("keydown", tecla, true); setTimeout(() => tela.remove(), 200); };
   const tecla = (e) => { if (e.key === "Escape") { e.stopImmediatePropagation(); fechar(); } };
+  const url = /^[a-z0-9._]{3,30}$/.test(p.nickname || "") ? `${location.origin}/@${p.nickname}` : `${location.origin}${location.pathname.replace(/[^/]*$/, "")}usuarios.html?perfil=${encodeURIComponent(uid)}`;
+
+  const fundo = el("div", "fg-fundo"); const av = el("div", "avatar"); pintarAvatar(av, p.fotoPerfil, p.nome);
+  const src = av.querySelector("img")?.src; if (src) { const f = el("img"); f.alt = ""; f.src = src; f.dataset.semSuave = ""; fundo.appendChild(f); }
   const bX = el("button", "fg-fechar"); bX.type = "button"; bX.setAttribute("aria-label", "Fechar"); bX.appendChild(icone("fechar", "i"));
   bX.addEventListener("click", fechar);
-  const centro = el("div", "fg-centro");
-  const foto = el("div", "fg-foto");
-  const av = el("div", "avatar"); pintarAvatar(av, p.fotoPerfil, p.nome);
-  foto.appendChild(av);
+
+  const centro = el("div", "fg-centro"), foto = el("div", "fg-foto"), carta = el("div", "fg-carta"), frente = el("div", "fg-frente"), verso = el("div", "fg-verso");
+  frente.appendChild(av); verso.setAttribute("aria-hidden", "true"); carta.append(frente, verso); foto.appendChild(carta);
   if (proprio) {
     const lap = el("button", "fg-lapis"); lap.type = "button"; lap.setAttribute("aria-label", "Trocar a foto de perfil"); lap.appendChild(icone("lapis", "i"));
     lap.addEventListener("click", () => { fechar(); abrirOpcoesFoto(true); });
     foto.appendChild(lap);
   }
-  const nome = el("div", "fg-nome"); nome.append(el("strong", null, p.nome || "Usuário"));
-  if (p.nickname) nome.append(el("span", null, "@" + p.nickname));
+  const nome = el("div", "fg-nome"), l1 = el("strong", null, nomeCurto(p.nome || "Usuário"));
+  if (p.verificado) { const v = icone("selo", "i fg-selo"); v.setAttribute("aria-label", "Verificado"); l1.appendChild(v); }
+  nome.append(l1); if (p.nickname) nome.append(el("span", null, "@" + p.nickname));
   centro.append(foto, nome);
-  const url = `${location.origin}${location.pathname.replace(/[^/]*$/, "")}usuarios.html?perfil=${encodeURIComponent(uid)}`;
-  const copiar = async () => { try { await navigator.clipboard.writeText(url); toast("Link do perfil copiado"); } catch { toast("Não foi possível copiar."); } };
-  const temFlash = !!document.querySelector(proprio ? "#meuPerfil .pf-anel.com-flash" : "#ppCabecalho .pf-anel.com-flash");
-  const ops = proprio
-    ? [["mais", "Novo flash", () => { fechar(); novoFlash(() => anelNoPerfil(meuCab.el("avatar"), eu.uid)); }], ["compartilhar", "Compartilhar perfil", () => compartilharPerfil(uid, p.nome)],
-       ["link", "Copiar link", copiar], ["lapis", "Editar perfil", () => { fechar(); abrirEditar(); }]]
-    : [["chat", "Mensagem", () => { fechar(); iniciarConversa(uid); }], ["compartilhar", "Compartilhar perfil", () => compartilharPerfil(uid, p.nome)], ["link", "Copiar link", copiar],
-       temFlash ? ["raio", "Ver flash", () => { fechar(); $("ppCabecalho").querySelector(".pf-anel .avatar")?.click(); }]
-                : ["teia", "Diário", () => { irPagina(`social.html?uid=${encodeURIComponent(uid)}`); }]];
+
   const barra = el("div", "fg-acoes");
-  ops.forEach(([ic, rot, fn]) => {
-    const b = el("button", "fg-acao"); b.type = "button";
-    const c = el("span", "fg-circ"); c.appendChild(icone(ic, "i"));
-    b.append(c, el("span", "fg-rot", rot));
-    b.addEventListener("click", fn);
-    barra.appendChild(b);
-  });
-  if (!proprio) protegerSe(uid, foto, foto);
-  tela.append(bX, centro, barra);
+  const acao = (ic, rot, fn) => {
+    const b = el("button", "ppv-acao fg-acao"); b.type = "button"; b.append(icone(ic, "i s"), el("span", null, rot)); b.addEventListener("click", () => fn(b)); barra.appendChild(b);
+  };
+  let pronto = null;
+  const virar = async (b) => {
+    const qr = !tela.classList.contains("com-qr");
+    if (qr) {
+      try { pronto ||= import("./qr.js?v=1").then((m) => m.qrSvg(url, `QR Code do perfil de ${p.nome || "alguém"}`)); const s = await pronto; if (!s.isConnected) verso.replaceChildren(s); }
+      catch { pronto = null; toast("Não foi possível gerar o QR Code."); return; }
+    }
+    if (!tela.isConnected) return;
+    tela.classList.toggle("com-qr", qr); verso.setAttribute("aria-hidden", String(!qr)); frente.setAttribute("aria-hidden", String(qr));
+    b.querySelector("svg").replaceWith(icone(qr ? "pessoa" : "qr", "i s")); b.lastChild.textContent = qr ? "Ver foto" : "QR Code";
+  };
+  if (!proprio) acao("chat", "Mensagem", () => { fechar(); iniciarConversa(uid); });
+  acao("compartilhar", "Compartilhar", () => compartilharPerfil(uid, p.nome));
+  acao("link", "Copiar link", async () => { try { await navigator.clipboard.writeText(url); toast("Link do perfil copiado"); } catch { toast("Não foi possível copiar."); } });
+  acao("qr", "QR Code", virar);
+  if (proprio) acao("raio", "Novo flash", () => { fechar(); novoFlash(() => anelNoPerfil(meuCab.el("avatar"), eu.uid)); });
+  if (!proprio) protegerSe(uid, foto, frente);
+  tela.append(fundo, bX, centro, barra);
   tela.addEventListener("click", (e) => { if (e.target === tela || e.target === centro) fechar(); });
   document.addEventListener("keydown", tecla, true); // antes da folha de trás: Esc fecha só a prévia
   document.body.appendChild(tela);
@@ -690,7 +699,7 @@ function opcoesPublicacao(post, art, i) {
           editarPublicacao(post, () => { const novo = itemFeed(post, i); art.replaceWith(novo); feedPerfil.obs?.observe(novo); renderizarGrade($("gradePosts"), meusPosts, { proprio: true, autor: dados, uid: eu.uid, barra: $("abasMeuPerfil") }); });
         } },
         { rotulo: "Quem curtiu", icone: "curtir", fn: () => abrirQuemCurtiu(post) },
-        { rotulo: "Estatísticas", icone: "graf", fn: () => import("./estatisticas-post.js?v=242").then((m) => m.abrirEstatisticas(post)) },
+        { rotulo: "Estatísticas", icone: "graf", fn: () => import("./estatisticas-post.js?v=243").then((m) => m.abrirEstatisticas(post)) },
         { rotulo: "Comentários", icone: "chat", fn: () => abrirComentarios(post) },
         { rotulo: "Copiar link", icone: "link", fn: async () => { try { await navigator.clipboard.writeText(linkPub(post.id)); toast("Link da publicação copiado"); } catch { toast("Não foi possível copiar."); } } },
         { rotulo: "Apagar", icone: "lixo", perigo: true, fn: async () => { if (await apagarPublicacao(post)) { art.remove(); lista.splice(lista.indexOf(post), 1); if (!lista.length) fecharFolha("folhaFeed"); } } }
