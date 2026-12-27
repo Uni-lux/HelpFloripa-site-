@@ -8,15 +8,15 @@
 // =====================================================
 import { ligarPuxar } from "./puxar-atualizar.js?v=29";
 import { maisNovo, marcoOu, haNovidade, pilulaNovidades, conferirDeTempos } from "./novidades.js?v=1";
-import { $, el, toast, fb, eu, dados, escondido, iniciarRede, montarBarraRede, pintarBarraRede, ouvirAvisos, abrirFolha, fecharFolha, abrirOpcoes, nomeCurto, ganchos } from "./rede.js?v=274";
+import { $, el, toast, fb, eu, dados, escondido, iniciarRede, montarBarraRede, pintarBarraRede, ouvirAvisos, abrirFolha, fecharFolha, abrirOpcoes, nomeCurto, ganchos } from "./rede.js?v=275";
 import { CAT_COM, comunidadeNoAr, iconeCom } from "./comunidade-cartao.js?v=4";
 import { lerPorLocal } from "./por-local.js?v=2";
 import { docsComValidade, docsPorIds, buscarDeNovo, leitorRapido } from "./leituras.js?v=9";
 import { lerLocal, rotuloLocal, escolherLocal, aoMudarLocal, atualizarPeloGps, salvarLocal, marcarManual } from "./local-escolhido.js?v=3";
 import { buscarNoServidor, semAcento } from "./busca.js?v=1";
 import { minhaPosicao, comDistancia, textoDistancia, pedirLocalizacao, esquecerPosicao, posicaoGuardada } from "./perto.js?v=3";
-import { segurarTile } from "./previa-pub.js?v=7";
-import { ligarTelaNativa } from "./tela-nativa.js?v=20";
+import { segurarTile } from "./previa-pub.js?v=8";
+import { ligarTelaNativa } from "./tela-nativa.js?v=21";
 
 const POR_VEZ = 20;
 // Nome da aba e da opção no "+".

@@ -4,7 +4,7 @@
 //   página → app: casca().telaApp.manda({ tela, w, fundo, topo, ordem, b }) só com o que mudou; menu, pergunta, aviso, rolar, topo, fim.
 //   app → página: window.__hfTelaDoApp({ acao: "toque" | "segurar" | "puxar" | "menu" | "resposta" | "aviso", ... }) (telas-nativas.js, na casca).
 // Janela, folha ou visor aberto na página: a tela do app sai da frente e volta quando fecha.
-import { retratar, rgb, n1 } from "./retrato.js?v=8";
+import { retratar, rgb, n1, quemSegura } from "./retrato.js?v=9";
 import { camadaAberta, camadaSolta, ladosDeCima, irParaOLado } from "./deslizar-flash.js?v=30";
 import { casca } from "./quadro-rede.js?v=6";
 
@@ -106,7 +106,8 @@ export function ligarTelaNativa(op) {
   // A cada toque o app dá também um toque de verdade, sem efeito, no meio desta página (TelasPlugin.gesto: libera a galeria e o som). Ele não pode apertar
   // nada: em 25/12/2026, no Meu diário, "Conexões" abria o perfil de quem estava no meio da lista. Vale também para a janela que o toque acabou de abrir.
   let pediu = -9999;
-  const noMeio = (e) => Math.abs(e.clientX - innerWidth / 2) < 8 && Math.abs(e.clientY - innerHeight / 2) < 8;
+  // Folga de 40 px: o Android puxa o toque para o botão mais perto (chegava a 11 px do meio e abria um negócio por trás do Meu diário: o voltar "não funcionava").
+  const noMeio = (e) => Math.abs(e.clientX - innerWidth / 2) < 40 && Math.abs(e.clientY - innerHeight / 2) < 40;
   addEventListener("click", (e) => {
     if (!e.isTrusted || e.target?.closest?.("#barraRede")) return;
     const raiz = document.documentElement.classList; if ((raiz.contains("app-cobre") && !raiz.contains("app-vidro")) || (performance.now() - pediu < 700 && e.detail && noMeio(e))) { e.preventDefault(); e.stopImmediatePropagation(); }
@@ -156,7 +157,7 @@ export function ligarTelaNativa(op) {
         if (!el || camadaAberta()) return mudou();
         juntoDoApp(o.y);
         if (el._hfGesto && !(await comGesto())) { canal()?.folga(8000); return; } // não chegou o toque: a página aparece para a pessoa tocar nela
-        if (o.acao === "segurar") el._hfSegurar?.(); else apertar(el, o.fx, o.fy);
+        if (o.acao === "segurar") quemSegura(el)?._hfSegurar(); else apertar(el, o.fx, o.fy);
         return mudou();
       }
       // A página anda junto por baixo: contam a vista, o que carrega ao aparecer e a rolagem guardada.
