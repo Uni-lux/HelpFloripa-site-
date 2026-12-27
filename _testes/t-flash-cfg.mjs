@@ -12,17 +12,17 @@ const p = await entrar(B.ctx, "bruno", "configuracoes.html");
 await p.evaluate(() => localStorage.setItem("hf-chat-config", JSON.stringify({ tema: "escuro" }))); await p.reload();
 await p.waitForSelector("[data-ir=publicacoes]", { timeout: 30000 }); await p.waitForTimeout(1200);
 await p.click("[data-ir=publicacoes]"); await p.locator("#cfgFlash").click();
-await p.waitForSelector("#listaCorpo .cfg2-card", { timeout: 10000 }); await p.waitForTimeout(1500);
-const tits = await p.locator("#listaCorpo .cfg2-card h3").allTextContents();
-ok(tits.join("|") === "Seus flashes agora|Quem vê os seus flashes|Onde publicar por padrão|Criar flash|Respostas e reações|Câmera e vídeo|Arquivo e destaques|Menções e negócios", "cartões das configurações → " + tits.join(" / "));
+await p.waitForSelector("#listaCorpo .cfgv-grupo", { timeout: 10000 }); await p.waitForTimeout(1500);
+const tits = await p.locator("#listaCorpo .cfgf h3").allTextContents();
+ok(tits.join("|") === "Quem vê|Publicar em|Criar|Depois de 24 horas", "partes das configurações → " + tits.join(" / "));
 await p.screenshot({ path: "saida/cfg-flash-1.png" });
 // Onde publicar por padrão: Bruno Reparos ligado
-await p.locator("#listaCorpo .cfg2-linha", { hasText: "Bruno Reparos" }).locator(".switch").click(); await p.waitForTimeout(800);
-await p.locator("#listaCorpo .cfg2-linha", { hasText: "Abrir a câmera direto" }).locator(".switch").click(); await p.waitForTimeout(800);
-await p.locator("#listaCorpo .cfg2-op", { hasText: "Só quem você segue" }).click(); await p.waitForTimeout(800);
+await p.locator("#listaCorpo .cfgv-ir", { hasText: "Bruno Reparos" }).locator(".switch").click(); await p.waitForTimeout(800);
+await p.locator("#listaCorpo .cfgv-ir", { hasText: "Abrir a câmera direto" }).locator(".switch").click(); await p.waitForTimeout(800);
+await p.locator(".cfgf .cfgv-ir", { hasText: "Quem pode responder" }).click(); await p.waitForTimeout(400); await p.locator("#opcoesCorpo button", { hasText: "Quem eu sigo" }).click(); await p.waitForTimeout(800);
 const fc = (await db.doc(`usuarios/${U.bruno}`).get()).data().flashConfig;
 ok(fc.ondeNegocios?.includes(`${U.bruno}_servicos`) && fc.cameraDireto === false && fc.respostas === "seguindo", "salvou onde publicar, câmera direto desligada e respostas → " + JSON.stringify(fc));
-await p.locator("#listaCorpo .cfg2-card").nth(3).scrollIntoViewIfNeeded(); await p.screenshot({ path: "saida/cfg-flash-2.png" });
+await p.locator("#listaCorpo .cfgv-grupo").nth(3).scrollIntoViewIfNeeded(); await p.screenshot({ path: "saida/cfg-flash-2.png" });
 // Criador: não abre a câmera sozinho e já vem com Bruno Reparos marcado
 await p.close(); // uma aba por navegador (o Firestore do teste trava com duas)
 const pf = await entrar(B.ctx, "bruno", "usuarios.html");

@@ -2091,31 +2091,7 @@ body:has(.story-visor, .flash-criar) .toast { bottom: calc(92px + var(--sab, env
 .pf2 [data-el="negocios"] .vinculo .avatar.fn-anel { outline: 0; }
 
 /* ---------- Configurações do Flash (cartões por assunto) ---------- */
-.cfg2 { display: grid; gap: 12px; padding: 4px 14px 16px; }
-.cfg2-card { border-radius: 18px; background: var(--panel-2); border: 1px solid var(--line); padding: 14px; display: grid; gap: 10px; }
-.cfg2-cab { display: flex; gap: 12px; align-items: center; }
 /* ícones neutros (sem as cores de antes), na cor do texto */
-.cfg2-ic { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: var(--text); background: var(--panel); border: 1px solid var(--line); }
-.cfg2-ic .i { width: 20px; height: 20px; }
-.cfg2-tx { min-width: 0; }
-.cfg2-tx h3 { margin: 0; font-size: 15.5px; letter-spacing: -.01em; }
-.cfg2-tx p { margin: 2px 0 0; font-size: 12.5px; color: var(--muted); line-height: 1.35; }
-.cfg2-acoes { display: flex; gap: 8px; flex-wrap: wrap; }
-.cfg2-seg { display: grid; gap: 6px; }
-.cfg2-op { display: flex; align-items: center; gap: 12px; padding: 11px 12px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--panel); color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: border-color .15s, background .15s; }
-.cfg2-op .radio { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--muted) 60%, transparent); box-sizing: border-box; }
-.cfg2-op.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, var(--panel)); }
-.cfg2-op.on .radio { border: 6px solid var(--accent); }
-.cfg2-op .tx { display: grid; gap: 1px; min-width: 0; }
-.cfg2-op strong { font-size: 14.5px; }
-.cfg2-op small { font-size: 12px; color: var(--muted); }
-.cfg2-linha { display: flex; align-items: center; gap: 12px; padding: 11px 2px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--text); font: inherit; text-align: left; width: 100%; text-decoration: none; cursor: pointer; }
-div.cfg2-linha { cursor: default; }
-.cfg2-linha .tx { flex: 1; min-width: 0; display: grid; gap: 1px; }
-.cfg2-linha strong { font-size: 14.5px; }
-.cfg2-linha small { font-size: 12px; color: var(--muted); line-height: 1.35; }
-.cfg2-seta { color: var(--muted); flex: none; }
-.cfg2-nota { margin: 2px 4px 0; font-size: 12px; color: var(--muted); text-align: center; }
 
 /* Estatísticas do perfil → seus negócios (atalho para as estatísticas de cada um) */
 .ins-neg { display: flex; align-items: center; gap: 10px; padding: 10px 4px; border-bottom: 1px solid var(--line); color: var(--text); text-decoration: none; }
@@ -3808,7 +3784,6 @@ body.modo-lugar .fab-criar { display: none; }
 .pa-flash-lista { margin: 4px 0 0; padding: 0; list-style: none; display: grid; gap: 5px; width: 100%; }
 .pa-flash-lista li { position: relative; padding-left: 20px; font-size: 13.5px; line-height: 1.35; color: var(--text); }
 .pa-flash-lista li::before { content: ""; position: absolute; left: 3px; top: .45em; width: 8px; height: 4px; border: solid var(--accent); border-width: 0 0 2px 2px; transform: rotate(-45deg); }
-.cfg2-limites { margin: 8px 2px 0; }
 .pa-resumo.pa-resumo-flash { position: static; }
 /* Atalhos dos negócios no perfil: o dono mostra ou esconde (12/11/2026) */
 .neg-visib { display: inline-flex; align-items: center; gap: 6px; margin: 6px 0 0; padding: 6px 10px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--muted); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
@@ -4931,3 +4906,6 @@ body:not(.aba-explorar):not(.modo-lugar):has(#abasDiario) .topo { border-bottom-
 .sug-lista .sug-linha .btn { min-height: 34px; padding: 0 16px; border-radius: 9px; }
 
 @media (max-width: 700px) { #listaFeed > .feed-sug { margin: 0 -10px; } }
+
+/* Configurações do Flash (27/12/2026): as mesmas linhas das Configurações da conta, dentro da folha */
+.cfgf { padding: 2px 2px 14px; } .cfgf h3 { margin: 18px 6px 8px; } .cfgf .cfgv-ir { min-height: 52px; cursor: pointer; } .cfgf .cfgv-ir .val { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

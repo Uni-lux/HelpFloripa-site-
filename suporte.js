@@ -17,11 +17,12 @@
 // Avisos da equipe (avisos/{id}); ?aviso=ID abre um aviso e ?chamado=ID um chamado
 // (links das notificações). Abrir marca como lido (avisos.lidoEm / usuarios.suporteLido).
 // =====================================================
-import { $, el, icone, toast, erroAmigavel, abrirFolha, fecharFolha, abrirOpcoes, linhaPessoa, fb, eu, dados, iniciarRede, montarBarraRede, pintarBarraRede } from "./rede.js?v=266";
+import { $, el, icone, toast, erroAmigavel, abrirFolha, fecharFolha, abrirOpcoes, linhaPessoa, fb, eu, dados, iniciarRede, montarBarraRede, pintarBarraRede } from "./rede.js?v=267";
 import { SUPORTE, seloOficial, fotoSuporte, marcarChamadoLido } from "./avisos-equipe.js?v=3";
 import { buscarPessoas } from "./pessoas.js?v=11";
 import { abrirDenuncia } from "./denuncias.js?v=30";
-import { ligarVoltar } from "./voltar.js?v=27";
+import { ligarTelaNativa } from "./tela-nativa.js?v=13";
+import { ligarVoltar } from "./voltar.js?v=28";
 import { prepararAnexo, blocoAnexo, previaAnexo, aceitos } from "./anexos-suporte.js?v=3";
 import { PRIORIDADES, prioridadeDe, prioridadeChamado, textoPrevisao, MAX_ABERTOS } from "./suporte-fila.js?v=2";
 import { palavrasDe } from "./busca.js?v=1";
@@ -83,11 +84,11 @@ async function carregar() {
 }
 function pintarFalha() {
   $("supCarregando").hidden = true;
-  const v = el("div", "sup-vazio"), b = el("button", "btn pri", "Tentar de novo"); b.type = "button";
+  const v = vazio("Não deu para carregar os seus chamados", navigator.onLine === false ? "Você está sem internet." : "Confira a sua internet."), b = el("button", null, "Tentar de novo"); b.type = "button";
   b.addEventListener("click", () => { if (!eu) { location.reload(); return; } $("supLista").hidden = true; $("supCarregando").hidden = false; carregar(); });
-  v.append(icone("alerta", "i"), el("b", null, "Não deu para carregar os seus chamados"), el("span", null, navigator.onLine === false ? "Você está sem internet." : "Confira a sua internet."), b);
-  $("supLista").replaceChildren(v); $("supLista").hidden = false;
+  v.firstChild.appendChild(b); $("supLista").replaceChildren(v); $("supLista").hidden = false;
 }
+function vazio(titulo, texto) { const g = el("div", "cfgv-grupo"), v = el("div", "sup-vazio"); v.append(el("b", null, titulo), texto); g.appendChild(v); return g; }
 addEventListener("online", () => { if (eu && !chamados.length) carregar(); });
 // ---------- chamados em andamento (no máximo 3; quem confere de verdade é o servidor, função "suporte") ----------
 const contaNoLimite = (c) => c.categoria !== "sos" && !c.abertoPor;
@@ -96,86 +97,54 @@ const contaNoLimite = (c) => c.categoria !== "sos" && !c.abertoPor;
 // (o erro vai sem código: assim o erroAmigavel mostra o texto do servidor, e não "Algo deu errado")
 const acaoSuporte = (acao, dados, timeout = 45000) => chamarFuncao("suporte", acao, dados, timeout).catch((e) => { throw new Error(e?.message || "Não foi possível agora."); });
 const emAndamento = () => chamados.filter((c) => c.status !== "fechado" && contaNoLimite(c)).length;
+let verTodos = false;
+/** Uma linha da lista: figura, título, uma linha de detalhe, quando e a bolinha do que é novo. */
+function linha(cls, figura, titulo, forte, detalhe, quandoTx, nova, aoTocar) {
+  const b = el("button", "cfgv-ir sup-item" + (nova ? " novo" : "") + cls); b.type = "button";
+  const tx = el("span", "txt"), sm = el("small"); if (forte) sm.append(el("em", null, forte), detalhe ? " · " : ""); sm.append(detalhe || ""); tx.append(el("b", null, titulo), sm);
+  b.append(figura, tx, el("span", "quando", quandoTx)); if (nova) { const p = el("span", "sup-ponto"); p.setAttribute("aria-label", "Novo"); b.appendChild(p); }
+  b.addEventListener("click", aoTocar); return b;
+}
+const foto = () => { const a = el("span", "sup-av"); a.appendChild(fotoSuporte()); return a; };
+function mais(texto, fn) { const b = el("button", "sup-mais", texto); b.type = "button"; b.addEventListener("click", fn); return b; }
 function pintarLista() {
-  const lista = $("supLista");
+  const lista = $("supLista"), partes = [];
   $("supCarregando").hidden = true; lista.hidden = false;
-  lista.replaceChildren();
-  if (avisos.length) {
-    lista.appendChild(el("h2", "sup-secao", "Avisos da equipe"));
-    avisos.slice(0, 10).forEach((a) => {
-      const b = el("button", "sup-item sup-aviso" + (a.lidoEm == null ? " novo" : "") + (a.tipo === "grave" ? " grave" : a.tipo === "alerta" ? " alerta" : "")); b.type = "button";
-      const ic = el("span", "sup-av"); ic.appendChild(fotoSuporte());
-      const tx = el("span", "sup-tx");
-      const l1 = el("span", "l1"); l1.append(nomeOficial("span"));
-      if (a.lidoEm == null) l1.appendChild(el("span", "sup-st novo", "Novo"));
-      l1.appendChild(el("small", null, relativo(a.em)));
-      tx.append(l1, el("strong", null, a.titulo || "Aviso"));
-      if (a.texto) tx.appendChild(el("span", "sup-trecho", a.texto));
-      b.append(ic, tx);
-      b.addEventListener("click", () => abrirAviso(a));
-      lista.appendChild(b);
-    });
-  }
-  lista.appendChild(el("h2", "sup-secao", "Seus chamados"));
   const andamento = chamados.filter((c) => c.status !== "fechado"), encerrados = chamados.filter((c) => c.status === "fechado");
+  const doChamado = (c) => {
+    const nova = novaResposta(c), st = situacao(c); let fig = foto();
+    if (!c.abertoPor) { fig = el("span", "ic"); fig.appendChild(icone((CAT[c.categoria] || CAT.outro)[3], "i")); }
+    return linha("", fig, c.assunto, nova ? "Nova resposta" : "", `${nova ? "" : (ST[st] || st) + " · "}${protocolo(c.id)}`, relativo(c.atualizadoEm), nova, () => abrir(c));
+  };
   if (chamados.length) {
-    const abas = el("div", "sup-abas"); abas.setAttribute("role", "tablist");
-    [["andamento", "Em andamento", andamento.length], ["encerrados", "Encerrados", encerrados.length]].forEach(([id, nome, n]) => {
-      const b = el("button"); b.type = "button"; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(aba === id));
-      b.append(document.createTextNode(nome), el("b", null, String(n)));
-      b.addEventListener("click", () => { aba = id; pintarLista(); });
-      abas.appendChild(b);
-    });
-    lista.appendChild(abas);
+    const g = el("div", "cfgv-grupo"); g.append(...andamento.map(doChamado));
+    if (!andamento.length) { const v = el("div", "sup-vazio", "Nenhum chamado em andamento."); g.appendChild(v); }
+    if (encerrados.length) { const aberto = aba === "encerrados"; if (aberto) g.append(...encerrados.map(doChamado)); const m = mais(aberto ? "Esconder os encerrados" : `Encerrados (${encerrados.length})`, () => { aba = aberto ? "andamento" : "encerrados"; pintarLista(); }); m.id = "supEncerrados"; m.setAttribute("aria-expanded", String(aberto)); g.appendChild(m); }
+    partes.push(el("h3", null, "Seus chamados"), g);
   }
-  const mostrar = aba === "andamento" ? andamento : encerrados;
-  if (!mostrar.length) {
-    const v = el("div", "sup-vazio");
-    v.append(icone(chamados.length ? "check" : "chat", "i"), el("b", null, chamados.length ? (aba === "andamento" ? "Nenhum chamado em andamento" : "Nenhum chamado encerrado") : "Você ainda não abriu nenhum chamado"),
-      el("span", null, chamados.length ? "Tudo em dia por aqui." : "Precisa de ajuda? Toque em Novo chamado e conte o que aconteceu."));
-    lista.appendChild(v);
-    return;
+  if (avisos.length) {
+    const g = el("div", "cfgv-grupo"), mostra = verTodos ? avisos : avisos.slice(0, 3);
+    g.append(...mostra.map((a) => linha(" sup-aviso" + (a.tipo === "grave" ? " grave" : a.tipo === "alerta" ? " alerta" : ""), foto(), a.titulo || "Aviso", a.tipo === "grave" ? "Importante" : "", String(a.texto || "").replace(/\s+/g, " ").slice(0, 120), relativo(a.em), a.lidoEm == null, () => abrirAviso(a))));
+    if (avisos.length > 3 && !verTodos) g.appendChild(mais(`Ver todos (${avisos.length})`, () => { verTodos = true; pintarLista(); }));
+    partes.push(el("h3", null, "Avisos da equipe"), g);
   }
-  mostrar.forEach((c) => {
-    const nova = novaResposta(c), st = situacao(c);
-    const b = el("button", "sup-item" + (nova ? " novo" : "")); b.type = "button";
-    const cat = CAT[c.categoria] || CAT.outro;
-    const ic = el("span", "sup-ic"); ic.style.setProperty("--c", c.abertoPor ? "var(--accent)" : cat[4]); ic.appendChild(c.abertoPor ? fotoSuporte() : icone(cat[3], "i"));
-    if (c.abertoPor) ic.classList.add("sup-av");
-    const tx = el("span", "sup-tx");
-    const l1 = el("span", "l1");
-    l1.append(el("span", "sup-st " + (nova ? "novo" : st), nova ? "Nova resposta" : ST[st] || st), el("small", "sup-proto", protocolo(c.id)), el("small", null, relativo(c.atualizadoEm)));
-    tx.append(l1, el("strong", null, c.assunto), el("small", null, c.abertoPor ? "Conversa aberta pelo suporte" : nomeCat(c.categoria)));
-    b.append(ic, tx);
-    b.addEventListener("click", () => abrir(c));
-    lista.appendChild(b);
-  });
+  lista.replaceChildren(...partes);
 }
 
 // ---------- novo chamado ----------
-let catEscolhida = "conta";
+let catEscolhida = "";
 function pintarCats() {
-  $("supCategoria").replaceChildren(...CATS.map(([v, n]) => new Option(n, v)));
-  $("supCategoria").value = catEscolhida;
-  $("supCats").replaceChildren(...CATS.map(([v, nome, sub, ic, cor]) => {
-    const b = el("button", "sup-cat"); b.type = "button"; b.setAttribute("role", "radio"); b.dataset.cat = v;
-    b.setAttribute("aria-checked", String(v === catEscolhida)); b.style.setProperty("--c", cor);
-    const i = el("span", "ic"); i.appendChild(icone(ic, "i"));
-    b.append(i, el("b", null, nome), el("small", null, sub));
-    b.addEventListener("click", () => escolherCat(v));
-    return b;
-  }));
-  const dica = CAT[catEscolhida]?.[5];
-  $("supDica").hidden = !dica;
-  $("supDica").replaceChildren(icone("ajuda", "i s"), el("span", null, dica || ""));
+  $("supCatNome").textContent = catEscolhida ? nomeCat(catEscolhida) : "Escolher";
+  const dica = CAT[catEscolhida]?.[5]; $("supDica").hidden = !dica; $("supDica").textContent = dica || "";
 }
-function escolherCat(v) { catEscolhida = CAT[v] ? v : "outro"; pintarCats(); pintarPrevisao(); }
+const listarCats = () => abrirOpcoes("Assunto", CATS.map(([v, nome, sub]) => ({ rotulo: nome, sub, marcado: v === catEscolhida, fn: () => escolherCat(v) })));
+$("supCatBt").addEventListener("click", listarCats);
+function escolherCat(v) { catEscolhida = CAT[v] ? v : ""; pintarCats(); pintarPrevisao(); }
 // Prioridade e prazo que a pessoa vê antes de enviar.
 function pintarPrevisao() {
   const box = $("supPrevisao"); if (!box) return;
-  const k = prioridadeDe(catEscolhida, nivelEu), P = PRIORIDADES[k];
-  box.hidden = false;
-  box.replaceChildren(el("b", k, `Prioridade ${P.nome.toLowerCase()}`), el("span", null, `a equipe responde em até ${P.horas} h${k === "alta" && nivelEu >= 2 ? " (atendimento prioritário do seu plano)" : ""}`));
+  box.hidden = !catEscolhida; if (!catEscolhida) return;
+  box.textContent = `Resposta em até ${PRIORIDADES[prioridadeDe(catEscolhida, nivelEu)].horas} h.`;
 }
 // ---------- antes de abrir: respostas da Central de Ajuda (ajuda.html) que combinam com o que a pessoa escreve ----------
 let artigosP = null;
@@ -200,11 +169,11 @@ async function pintarSugestoes() {
     return { a, n: minhas.filter((p) => deles.has(p)).length };
   }).filter((x) => x.n >= 2).sort((x, y) => y.n - x.n).slice(0, 3);
   if (!lista.length) { box.hidden = true; return; }
-  const cab = el("h3", null, "Isso pode resolver agora"), sub = el("p", null, "Respostas da Central de Ajuda para o que você escreveu. Se não resolver, é só enviar o chamado.");
-  box.replaceChildren(cab, sub, ...lista.map(({ a }) => {
+  const cab = el("h3", null, "Isso pode resolver agora");
+  box.replaceChildren(cab, ...lista.map(({ a }) => {
     const d = el("details"); const sm = el("summary", null, a.pergunta); const r = el("div", "resp"); r.innerHTML = a.html;
     r.querySelectorAll("a").forEach((ln) => { ln.target = "_blank"; ln.rel = "noopener"; });
-    const ok = el("button", "sup-resolveu", "Resolveu, não preciso do chamado"); ok.type = "button";
+    const ok = el("button", "sup-resolveu", "Resolveu"); ok.type = "button";
     ok.addEventListener("click", () => {
       try { const k = "hf-sup-resolvidos"; localStorage.setItem(k, String(Number(localStorage.getItem(k) || 0) + 1)); } catch {}
       fecharFolha("folhaNovo"); $("supAssunto").value = ""; $("supTexto").value = ""; box.hidden = true;
@@ -229,6 +198,7 @@ $("btnContestar").addEventListener("click", () => novoChamado({ categoria: "cont
 $("supTexto").addEventListener("input", () => { $("supCont").textContent = `${$("supTexto").value.length}/2000`; });
 $("supEnviar").addEventListener("click", async () => {
   const assunto = $("supAssunto").value.trim(), texto = $("supTexto").value.trim(), categoria = catEscolhida;
+  if (!categoria) { toast("Escolha o assunto."); listarCats(); return; }
   if (assunto.length < 3) { toast("Escreva um resumo do assunto."); $("supAssunto").focus(); return; }
   if (texto.length < 10) { toast("Conte um pouco mais (mínimo de 10 caracteres)."); $("supTexto").focus(); return; }
   // Até 3 chamados em andamento por pessoa (a fila nacional fica justa para todo mundo).
@@ -276,6 +246,7 @@ async function criarChamado({ assunto, categoria, texto, anexos = [] }) {
 const ETAPAS = [["recebido", "Recebido"], ["atendimento", "Em atendimento"], ["respondido", "Respondido"], ["fechado", "Encerrado"]];
 function pintarEtapas(c) {
   const st = situacao(c);
+  const sit = $("chSit"); sit.replaceChildren(el("b", null, ST[st] || st));
   const nivel = st === "fechado" ? 3 : st === "respondido" ? 2 : st === "atendimento" || c.atendidoPor ? 1 : 0;
   $("chEtapas").replaceChildren(...ETAPAS.map(([, nome], i) => { const li = el("li", (i <= nivel ? "feito" : "") + (i === nivel ? " atual" : ""), nome); if (i === nivel) li.setAttribute("aria-current", "step"); return li; }));
 }
@@ -300,31 +271,25 @@ async function abrir(c) {
   $("chNota").replaceChildren();
   const box = $("chMsgs"); box.replaceChildren(el("div", "lista-vazia", "Carregando..."));
   abrirFolha("folhaChamado");
-  if (novaResposta(c) || c.ultimaDe === "equipe") { lidos = { ...lidos, [c.id]: { toMillis: () => Date.now() } }; marcarChamadoLido(fb, fb.db, eu.uid, c.id); }
+  if (novaResposta(c) || c.ultimaDe === "equipe") { lidos = { ...lidos, [c.id]: { toMillis: () => Date.now() } }; marcarChamadoLido(fb, fb.db, eu.uid, c.id); pintarLista(); }
   const s = await fb.getDocs(fb.query(fb.collection(fb.db, "suporte", c.id, "mensagens"), fb.orderBy("em", "asc"))).catch(() => null);
   if (atual !== c) return;
   if (!s || (s.empty && s.metadata.fromCache)) {
     const v = el("div", "lista-vazia", "Não deu para carregar a conversa. "), b = el("button", "btn", "Tentar de novo"); b.type = "button";
     b.addEventListener("click", () => abrir(c)); v.appendChild(b); box.replaceChildren(v); return;
   }
-  const nos = [];
+  const nos = []; let daEquipe = false;
   let dia = "";
   s.docs.forEach((d) => {
     const m = d.data({ serverTimestamps: "estimate" });
     const dd = ms(m.em) ? new Date(ms(m.em)).toLocaleDateString("pt-BR", { weekday: "short", day: "numeric", month: "long" }) : "";
-    if (dd && dd !== dia) { dia = dd; nos.push(el("div", "sup-dia", dd)); }
+    if (dd && dd !== dia) { dia = dd; daEquipe = false; nos.push(el("div", "sup-dia", dd)); }
     const ax = blocoAnexo(m.anexo);
-    if (!m.equipe) { const b = el("div", "sup-msg meu", m.texto || ""); if (ax) b.appendChild(ax); b.appendChild(el("small", null, hora(m.em))); nos.push(b); return; }
-    const linha = el("div", "sup-linha-equipe");
-    const av = el("span", "sup-av"); av.appendChild(fotoSuporte());
-    const b = el("div", "sup-msg equipe");
-    b.append(nomeOficial("b"), el("div", null, m.texto || ""));
-    if (ax) b.appendChild(ax);
-    b.appendChild(el("small", null, hora(m.em)));
-    linha.append(av, b);
-    nos.push(linha);
+    if (!m.equipe) { daEquipe = false; const b = el("div", "sup-msg meu", m.texto || ""); if (ax) b.appendChild(ax); b.appendChild(el("small", null, hora(m.em))); nos.push(b); return; }
+    if (!daEquipe) { const n = el("div", "sup-de"); n.appendChild(nomeOficial("span")); nos.push(n); daEquipe = true; }
+    const b = el("div", "sup-msg equipe", m.texto || ""); if (ax) b.appendChild(ax); b.appendChild(el("small", null, hora(m.em))); nos.push(b);
   });
-  if (c.status === "aberto" && c.ultimaDe === "usuario") nos.push(el("div", "sup-sistema", c.responsavel ? "Alguém da equipe já está cuidando do seu chamado." : "Recebemos o seu chamado. Você recebe um aviso quando a equipe responder."));
+  if (c.status === "aberto" && c.ultimaDe === "usuario") nos.push(el("div", "sup-sistema", c.responsavel ? "Alguém da equipe já está cuidando do seu chamado." : "Recebemos. Você recebe um aviso quando a equipe responder."));
   if (c.status === "fechado") nos.push(el("div", "sup-sistema", "Chamado encerrado. Se precisar, é só reabrir."));
   box.replaceChildren(...nos);
   if (c.status === "fechado" && !c.abertoPor) pintarNota(c);
@@ -401,10 +366,10 @@ $("chMais").addEventListener("click", () => {
   if (!atual) return;
   const c = atual;
   abrirOpcoes(`Chamado ${protocolo(c.id)}`, [
-    c.status === "fechado" ? { rotulo: "Reabrir chamado", sub: "Continuar a conversa com a equipe", icone: "chat", fn: () => mudarStatus("aberto") }
-      : { rotulo: "Encerrar chamado", sub: "O seu problema foi resolvido", icone: "check", fn: () => mudarStatus("fechado") },
-    { rotulo: "Copiar protocolo", sub: `${protocolo(c.id)} · para falar deste chamado`, icone: "doc", fn: () => navigator.clipboard?.writeText(protocolo(c.id)).then(() => toast("Protocolo copiado"), () => toast(protocolo(c.id))) },
-    { rotulo: "Reportar este atendimento", sub: "Vai para a moderação e os responsáveis, não para quem atendeu", icone: "alerta", perigo: true, fn: () => abrirReportar(c) }
+    c.status === "fechado" ? { rotulo: "Reabrir chamado", icone: "chat", fn: () => mudarStatus("aberto") }
+      : { rotulo: "Encerrar chamado", icone: "check", fn: () => mudarStatus("fechado") },
+    { rotulo: "Copiar protocolo", icone: "doc", fn: () => navigator.clipboard?.writeText(protocolo(c.id)).then(() => toast("Protocolo copiado"), () => toast(protocolo(c.id))) },
+    { rotulo: "Reportar este atendimento", icone: "alerta", perigo: true, fn: () => abrirReportar(c) }
   ]);
 });
 
@@ -490,6 +455,8 @@ function abrirAviso(a) {
   pintarCats();
   try { await iniciarRede(); } catch (e) { toast(erroAmigavel(e)); pintarFalha(); return; } // antes ficava em "Carregando..." para sempre
   montarBarraRede(""); pintarBarraRede();
+  if (ligarTelaNativa({ nome: "suporte", topo: () => document.querySelector("header.topo"), pronta: () => !$("supLista").hidden, atualizar: carregar, menuDaPagina: (t, ops, nota) => abrirOpcoes(t, ops, nota),
+    blocos: () => [$("supAtalhos"), ...$("supLista").children] })) window.__hfTelaPronta = true;
   lidos = dados.suporteLido || {};
   const q = new URLSearchParams(location.search);
   const cat = q.get("categoria");

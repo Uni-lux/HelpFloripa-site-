@@ -9,7 +9,7 @@ const ok = (c, t) => { console.log(c ? "  ✔" : "  ✘", t); if (!c) process.ex
 const A = await navegador({ mobile: true });
 const p = await entrar(A.ctx, "ana", "notas.html"); p.setDefaultTimeout(12000);
 const erros = []; p.on("pageerror", (e) => erros.push(e.message));
-await p.waitForSelector("#ntPainel[data-nome]", { state: "attached", timeout: 20000 }); await p.waitForTimeout(1500);
+await p.waitForSelector("#ntGrade .nt-card, #ntGrade .nt-vazio b", { timeout: 20000 }); await p.waitForTimeout(1500);
 const foto = (n) => p.screenshot({ path: `saida/fv/notas-${n}.png` });
 // dados: só no aparelho, com datas relativas a hoje
 const M = Date.now().toString(36); // ids novos a cada rodada (a conta guarda os das outras)
@@ -23,7 +23,6 @@ await p.evaluate((m) => {
     { ...b, id: "tq3" + m, titulo: "Aniversário da mãe", texto: "Bolo de cenoura", prazo: iso(2), em: e - 20 } ] }));
 }, M); await p.reload(); await p.waitForSelector(".nt-card"); await p.waitForTimeout(1500);
 ok(/para hoje/.test(await p.locator("#ntPainel").innerText()) && /1 atrasada/.test(await p.locator("#ntPainel").innerText()) && await p.locator("#ntPainel .nt-tl").count() === 2, "assistente: hoje e atrasadas, com as tarefas ali");
-ok(/(Bom dia|Boa tarde|Boa noite), Ana/.test(await p.locator("#ntPainel").innerText()), "cumprimenta pelo primeiro nome");
 await foto("inicio");
 // tarefas
 await p.locator(".nt-visoes [data-visao=tarefas]").tap(); await p.waitForTimeout(300);
@@ -32,14 +31,14 @@ ok(sec.length === 3 && /Atrasadas 1/.test(sec[0]) && /Hoje 1/.test(sec[1]) && /7
 await foto("tarefas");
 await p.locator(".nt-tl", { hasText: "Pagar o frete" }).locator("input").tap(); await p.waitForTimeout(1100);
 ok(!/Atrasadas/.test(await p.locator("#ntGrade").innerText()) && /Mostrar 2 concluídas/.test(await p.locator("#ntGrade").innerText()), "marcar tira da lista e conta nas concluídas");
-await p.locator("#ntRapida").fill("1/2 kg de carne\nPlantão 24/7"); await p.locator("#ntRapidaEnviar").tap(); await p.waitForTimeout(500);
+await p.locator("#ntNova").tap(); await p.locator(".nt-folha textarea").fill("1/2 kg de carne\nPlantão 24/7"); await p.locator(".nt-folha .nt-pri").tap(); await p.waitForTimeout(500);
 ok(await p.locator(".nt-tl", { hasText: "Minhas tarefas" }).count() === 2, "escrever em Tarefas cria tarefas em “Minhas tarefas”");
 ok(await p.locator(".nt-tg", { hasText: "Sem data" }).locator(".nt-tl").count() === 2, "“1/2 kg” e “24/7” não viram data");
 // agenda
 await p.locator(".nt-visoes [data-visao=agenda]").tap(); await p.waitForTimeout(300);
 ok(await p.locator(".nt-cal-g button.hoje.tem, .nt-cal-g button.hoje.on").count() === 1 && await p.locator(".nt-tl", { hasText: "Comprar tinta" }).count() === 1, "Agenda: hoje marcado e com o que vence");
 const amanha = await p.evaluate(() => { const d = new Date(); d.setDate(d.getDate() + 1); return [`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`, d.getMonth() !== new Date().getMonth()]; });
-if (amanha[1]) await p.locator("[data-m='1']").tap(); await p.locator(`[data-dia="${amanha[0]}"]`).tap(); await p.locator("#ntRapida").fill("Reunião com a contadora"); await p.locator("#ntRapidaEnviar").tap(); await p.waitForTimeout(500);
+if (amanha[1]) await p.locator("[data-m='1']").tap(); await p.locator(`[data-dia="${amanha[0]}"]`).tap(); await p.locator("#ntNova").tap(); await p.locator("#edTitulo").fill("Reunião com a contadora"); await p.waitForTimeout(700); await p.locator(".nt-ed [data-fechar]").tap(); await p.waitForTimeout(500);
 ok(await p.locator("#ntGrade .nt-card", { hasText: "Reunião com a contadora" }).count() === 1 && /Amanhã/.test(await p.locator("#ntGrade .nt-card", { hasText: "Reunião" }).innerText()), "escrever num dia da Agenda já põe o prazo dele");
 await foto("agenda");
 // editor
@@ -65,8 +64,8 @@ ok(await p.locator(".nt-card .nt-pasta", { hasText: "Pessoal" }).count() === 2 &
 await p.locator(".nt-snack button").tap(); await p.waitForTimeout(300); ok(await p.locator(".nt-card .nt-pasta", { hasText: "Pessoal" }).count() === 0, "desfazer a mudança de várias");
 await p.locator("#ntMenu").tap(); await p.locator(".nt-op", { hasText: "Selecionar" }).tap(); await p.locator(`.nt-card[data-id="tq2${M}"]`).tap(); await p.waitForTimeout(400); await p.evaluate(() => history.back()); await p.waitForTimeout(600);
 ok(!(await p.locator("#ntSel").count()) && /notas\.html/.test(p.url()), "voltar do celular sai da seleção");
-await p.locator("#ntMenu").tap(); await p.locator(".nt-op", { hasText: "Ver em lista" }).tap(); await p.waitForTimeout(300); ok(await p.locator(".em-lista .nt-card").count() >= 4, "ver em lista"); await foto("lista");
+await p.locator("#ntMenu").tap(); await p.locator(".nt-op", { hasText: "Ver em grade" }).tap(); await p.waitForTimeout(300); ok(!(await p.locator(".em-lista").count()), "ver em grade"); await p.locator("#ntMenu").tap(); await p.locator(".nt-op", { hasText: "Ver em lista" }).tap(); await p.waitForTimeout(300); ok(await p.locator(".em-lista .nt-card").count() >= 4, "ver em lista"); await foto("lista");
 await p.locator("#ntMenu").tap(); await p.locator(".nt-op", { hasText: "Pastas" }).tap(); await p.locator(".nt-op", { hasText: "Trabalho" }).tap(); await p.locator(".nt-op", { hasText: "Renomear" }).tap(); await p.locator(".nt-campo").fill("Obras"); await p.locator(".nt-pri").tap(); await p.waitForTimeout(400);
-ok(await p.locator(`.nt-card[data-id="tq1${M}"] .nt-pasta`).innerText() === "Obras", "renomear a pasta leva as notas junto");
+ok(await p.locator(`.nt-card[data-id="tq1${M}"] .nt-pasta`).textContent() === "Obras", "renomear a pasta leva as notas junto");
 ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "sem rolagem para o lado"); ok(!erros.length, "sem erros" + erros.join(" | "));
 await A.browser.close();

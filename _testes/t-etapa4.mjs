@@ -33,7 +33,7 @@ await p.locator(".nt2-item", { hasText: "respondeu seu chamado" }).first().click
 await p.waitForURL(/suporte\.html\?chamado=/, { timeout: 10000 });
 await p.waitForSelector("#folhaChamado.aberta", { timeout: 15000 });
 await p.waitForTimeout(1500);
-console.log("abriu o chamado:", await txt(p, "#tChamado"), "| equipe aparece como:", await txt(p, ".sup-msg.equipe b"));
+console.log("abriu o chamado:", await txt(p, "#tChamado"), "| equipe aparece como:", await txt(p, ".sup-msg.equipe .sup-de"));
 await p.screenshot({ path: "saida/e4-suporte-chamado.png" });
 const lido = (await db.doc(`usuarios/${U.ana}`).get()).data().suporteLido || {};
 console.log("leitura guardada:", !!lido[aberto.id]);

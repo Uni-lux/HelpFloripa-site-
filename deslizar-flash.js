@@ -144,7 +144,7 @@ function abas() {
 }
 // O dedo para o lado troca as abas DE CIMA da página (26/12/2026, pedido do dono: a barra de baixo já fica perto do dedo; o gesto fica para as de cima, que
 // pedem esticar a mão). A barra de baixo troca só no toque. [fileira de abas, o que anda com o dedo]
-const DE_CIMA = [["#abasDiario", ["#listaFeed"]], ["#abasMeuPerfil", ["#gradePosts", "#gradeSalvos"]], [".modos", ["#listaConversas"]]];
+const DE_CIMA = [["#abasDiario", ["#listaFeed"]], ["#abasMeuPerfil", ["#gradePosts", "#gradeSalvos"]], [".modos", ["#listaConversas"]], [".nt-visoes", ["#ntGrade"]]];
 const aVista = (x) => !!x && !x.hidden && x.getClientRects().length > 0;
 function deCima() {
   for (const [f, corpos] of DE_CIMA) {

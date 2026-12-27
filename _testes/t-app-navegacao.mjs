@@ -24,7 +24,7 @@ const app = ({ uid }) => {
   let ult = "";
   const olhar = () => {
     let s = ""; try {
-      const f = document.querySelector(".hf-quadro.ativo"), w = f.contentWindow, d = w.document, b = d.getElementById("barraRede"), r = b?.getBoundingClientRect();
+      const f = (document.querySelector(".hf-quadro.pagina-cima.por-cima") || document.querySelector(".hf-quadro.ativo")), w = f.contentWindow, d = w.document, b = d.getElementById("barraRede"), r = b?.getBoundingClientRect();
       const ve = (b, w) => !!b && b.getBoundingClientRect().height > 20 && w.getComputedStyle(b).visibility === "visible" && b.getBoundingClientRect().top < innerHeight - 20;
       const copia = [...document.querySelectorAll("body > nav")].some((x) => ve(x, window));
       s = `${N.visivel ? "app:" + N.tela : "pagina:" + w.location.pathname.split("/").pop() + (d.querySelector(".folha.aberta") ? "+folha" : "")}|${ve(b, w) || copia ? "barra" : "SEM"}`; void r;
@@ -61,8 +61,8 @@ const tocar = async (nome) => {
   if (!o) return false; const v = p.viewportSize(); await Promise.all([p.touchscreen.tap(v.width / 2, v.height / 2), n((o) => window.__hfTelasApp(o), o)]); return true;
 };
 const desde = () => n(() => { const N = window.__n; N.linha = N.linha.slice(-1); }), linha = () => n(() => window.__n.linha.map((x) => x.join(" ")));
-const url = () => n(() => document.querySelector(".hf-quadro.ativo").contentWindow.location.href.split("/").pop());
-const pronta = (re) => esperar(() => n((re) => { const w = document.querySelector(".hf-quadro.ativo").contentWindow; return new RegExp(re).test(w.location.href) && w.__hfTelaPronta === true; }, re), 25000);
+const url = () => n(() => (document.querySelector(".hf-quadro.pagina-cima.por-cima") || document.querySelector(".hf-quadro.ativo")).contentWindow.location.href.split("/").pop());
+const pronta = (re) => esperar(() => n((re) => { const w = (document.querySelector(".hf-quadro.pagina-cima.por-cima") || document.querySelector(".hf-quadro.ativo")).contentWindow; return new RegExp(re).test(w.location.href) && w.__hfTelaPronta === true; }, re), 25000);
 const semSumir = async (t) => { const l = await linha(); ok(!l.some((x) => x.includes("SEM")), t + ": a barra fica" + (l.some((x) => x.includes("SEM")) ? "\n      " + l.join("\n      ") : "")); return l; };
 
 await n(() => window.__hfShell.ir("perfil")); ok(await esperar(async () => await tela() === "perfil", 30000), "Perfil na tela do app"); await espera(1200);
@@ -73,23 +73,23 @@ await desde(); ok(await tocar("Meu diário") && await pronta("social") && await 
 await tocar("Conexões"); await espera(500); await tocar("Conexões"); await espera(1500);
 ok(/social\.html\?aba=conexoes/.test(await url()) && await tela() === "social", "Conexões não abre o perfil de ninguém (" + await url() + ")");
 // 2. voltar e Configurações
-if (!/social/.test(await url())) { await n((u) => { document.querySelector(".hf-quadro.ativo").contentWindow.location.href = u; }, "social.html"); await pronta("social"); await espera(1500); }
+if (!/social/.test(await url())) { await n((u) => { (document.querySelector(".hf-quadro.pagina-cima.por-cima") || document.querySelector(".hf-quadro.ativo")).contentWindow.location.href = u; }, "social.html"); await pronta("social"); await espera(1500); }
 await desde(); await tocar("Voltar ao perfil"); await pronta("usuarios"); await espera(1200); await semSumir("Meu diário → Perfil");
 }
 if (parte("config")) {
 await desde(); await tocar("Configurações"); await pronta("configuracoes"); await esperar(async () => await tela() === "config"); await espera(1000); await semSumir("Perfil → Configurações (1ª vez)");
-ok(await n(() => { const d = document.querySelector(".hf-quadro.ativo").contentWindow.document; return d.getElementById("cfgSelo").getBoundingClientRect().width > 10; }), "selo de verificado ao lado do nome");
+ok(await n(() => { const d = (document.querySelector(".hf-quadro.pagina-cima.por-cima") || document.querySelector(".hf-quadro.ativo")).contentWindow.document; return d.getElementById("cfgSelo").getBoundingClientRect().width > 10; }), "selo de verificado ao lado do nome");
 ok(await n(() => { const t = window.__n.telas.config; return t.ordem.flatMap((l) => l[2]).some(([, , i]) => JSON.stringify(t.b[i].l).includes("Editar perfil")); }), "Configurações desenhada");
 // 3. cada botão das Configurações
 const abre = async (nome, volta) => {
   await desde(); if (!(await tocar(nome))) { ok(false, nome + ": não achei"); return; } await espera(1500); const l = await linha();
   const ruim = l.slice(1).filter((x) => /app:perfil|pagina:usuarios/.test(x)); ok(!ruim.length, `${nome}: não passa pelo Perfil` + (ruim.length ? "\n      " + l.join("\n      ") : "")); console.log("      ", l.slice(1).join(" → "), "|", await url()); await volta(); await espera(900);
 };
-const quadro = (sel) => n((sel) => { const w = document.querySelector(".hf-quadro.ativo").contentWindow; if (sel) w.document.querySelector(sel)?.click(); else w.history.back(); }, sel);
+const quadro = (sel) => n((sel) => { const w = (document.querySelector(".hf-quadro.pagina-cima.por-cima") || document.querySelector(".hf-quadro.ativo")).contentWindow; if (sel) w.document.querySelector(sel)?.click(); else w.history.back(); }, sel);
 for (const k of ["Dados da conta", "Senha e e-mail", "Privacidade", "Notificações", "Aparência", "Publicações e Flash"]) await abre(k, () => quadro(".topo [data-voltar]"));
 await abre("Armazenamento e dados", () => quadro(".folha.aberta [data-fechar]"));
 await abre("Editar perfil", () => quadro(".folha.aberta [data-fechar]"));
-for (const k of ["Meu diário", "Help e alertas", "Meus negócios", "Presentes"]) await abre(k, async () => { await n(() => { document.querySelector(".hf-quadro.ativo").contentWindow.location.href = "configuracoes.html"; }); await pronta("configuracoes"); await esperar(async () => await tela() === "config"); });
+for (const k of ["Meu diário", "Help e alertas", "Meus negócios", "Presentes"]) await abre(k, async () => { await n(() => { (document.querySelector(".hf-quadro.pagina-cima.por-cima") || document.querySelector(".hf-quadro.ativo")).contentWindow.location.href = "configuracoes.html"; }); await pronta("configuracoes"); await esperar(async () => await tela() === "config"); });
 }
 if (parte("duo") && process.env.STORAGE === "1") {
 const q = () => p.frames().find((f) => /usuarios\.html/.test(f.url()));

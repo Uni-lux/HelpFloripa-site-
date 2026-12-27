@@ -15,7 +15,7 @@ const B = await navegador({ mobile: true });
 const p = await entrar(B.ctx, "ana", "suporte.html");
 await p.waitForSelector("#btnNovo", { timeout: 20000 }); await p.waitForTimeout(1500);
 await p.locator("#btnNovo").click(); await p.waitForTimeout(400);
-await p.locator("#supCats .sup-cat").first().click();
+await p.locator("#supCatBt").click(); await p.locator("#opcoesCorpo button").first().click(); await p.waitForTimeout(400);
 await p.fill("#supAssunto", "Erro ao salvar o cardápio");
 await p.fill("#supTexto", "Aparece uma mensagem de erro quando salvo. Segue o print.");
 const esc = p.waitForEvent("filechooser"); await p.click("#supAnexar"); await (await esc).setFiles(foto); await p.waitForTimeout(1500);

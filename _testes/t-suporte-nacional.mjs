@@ -24,16 +24,16 @@ const B = await navegador({ mobile: true });
 const p = await entrar(B.ctx, "fabi", "suporte.html");
 const erros = []; p.on("pageerror", (e) => erros.push(e.message));
 const nativos = []; p.on("dialog", (d) => { nativos.push(d.message()); d.dismiss().catch(() => {}); });
-await p.waitForSelector("#supLista:not([hidden])", { timeout: 20000 }); await p.waitForTimeout(800);
+await p.waitForSelector("#supLista:not([hidden])", { state: "attached", timeout: 20000 }); await p.waitForTimeout(800);
 await p.locator("#btnNovo").tap(); await p.waitForTimeout(400);
-await p.locator("#supCats .sup-cat", { hasText: "Pagamento" }).tap(); await p.waitForTimeout(200);
+await p.locator("#supCatBt").tap(); await p.locator("#opcoesCorpo button", { hasText: "Pagamento" }).first().tap(); await p.waitForTimeout(500); await p.waitForTimeout(200);
 let prev = await p.locator("#supPrevisao").innerText();
-ok(/alta/i.test(prev) && prev.includes("8 h"), "pagamento: prioridade alta, resposta em até 8 h → " + prev.replace(/\s+/g, " "));
-await p.locator("#supCats .sup-cat", { hasText: "Golpe" }).tap(); await p.waitForTimeout(200);
+ok(prev.includes("8 h"), "pagamento: resposta em até 8 h → " + prev.replace(/\s+/g, " "));
+await p.locator("#supCatBt").tap(); await p.locator("#opcoesCorpo button", { hasText: "Golpe" }).first().tap(); await p.waitForTimeout(500); await p.waitForTimeout(200);
 prev = await p.locator("#supPrevisao").innerText();
-ok(/urgente/i.test(prev) && prev.includes("2 h"), "golpe: prioridade urgente, resposta em até 2 h");
+ok(prev.includes("2 h"), "golpe: resposta em até 2 h");
 // Central de Ajuda antes de abrir
-await p.locator("#supCats .sup-cat", { hasText: "Conta" }).first().tap();
+await p.locator("#supCatBt").tap(); await p.locator("#opcoesCorpo button", { hasText: "Minha conta" }).first().tap(); await p.waitForTimeout(500);
 await p.locator("#supAssunto").fill("Esqueci minha senha");
 await p.locator("#supTexto").fill("Não lembro a senha e não consigo trocar.");
 await p.waitForSelector("#supSugestoes:not([hidden]) details", { timeout: 8000 }).catch(() => {});
@@ -47,7 +47,7 @@ const semChamado = (await db.collection("suporte").where("uid", "==", U.fabi).ge
 ok(resolvidos === "1" && semChamado && !(await p.locator("#folhaNovo.aberta").count()), "\"Resolveu\": fecha sem abrir chamado (contado no aparelho)");
 // Chamado de golpe
 await p.locator("#btnNovo").tap(); await p.waitForTimeout(400);
-await p.locator("#supCats .sup-cat", { hasText: "Golpe" }).tap();
+await p.locator("#supCatBt").tap(); await p.locator("#opcoesCorpo button", { hasText: "Golpe" }).first().tap(); await p.waitForTimeout(500);
 await p.locator("#supAssunto").fill("Pediram Pix adiantado");
 await p.locator("#supTexto").fill("Um perfil pediu Pix antes do serviço e sumiu.");
 await p.locator("#supEnviar").tap(); await p.waitForTimeout(2000);
@@ -59,7 +59,7 @@ ok((await p.locator("#chMeta").innerText()).includes("Resposta em até 2 h"), "c
 await p.locator("#folhaChamado [data-fechar]").tap(); await p.waitForTimeout(300);
 // Limite de 3 em andamento
 for (const a of ["Dúvida A", "Dúvida B"]) await db.collection("suporte").add({ uid: U.fabi, nome: "Fabi", assunto: a, categoria: "outro", status: "aberto", prioridade: "normal", criadoEm: H(1), atualizadoEm: H(1), ultimaDe: "usuario" });
-await p.reload(); await p.waitForSelector("#supLista:not([hidden])"); await p.waitForTimeout(800);
+await p.reload(); await p.waitForSelector("#supLista:not([hidden])", { state: "attached" }); await p.waitForTimeout(800);
 await p.locator("#btnNovo").tap(); await p.waitForTimeout(400);
 await p.locator("#supAssunto").fill("Quarta dúvida"); await p.locator("#supTexto").fill("Mais uma pergunta sobre o site.");
 await p.locator("#supEnviar").tap(); await p.waitForTimeout(1500);

@@ -24,15 +24,14 @@ if (P("notas")) {
   const p = await entrar(N.ctx, "ana", "mensagens.html"); p.on("pageerror", (e) => erros.push(e.message));
   await p.waitForSelector("#convNotas", { timeout: 20000 });
   // Toca nas Notas e volta antes de elas carregarem: a página termina de carregar fora da tela.
-  await p.click("#convNotas"); await p.click("#btnFecharNotas");
+  await p.click("#convNotas"); await p.evaluate(() => window.__hfFecharNotas());
   const q = p.frameLocator("#quadroMinhasNotas");
   await q.locator(".nt-card").first().waitFor({ state: "attached", timeout: 15000 });
   await p.waitForTimeout(800); await p.click("#convNotas"); await p.waitForTimeout(400);
-  const c = await q.locator("#ntRapida").evaluate((e) => ({ h: e.offsetHeight, fora: e.getBoundingClientRect().bottom - e.parentElement.getBoundingClientRect().bottom, bg: getComputedStyle(document.body).backgroundColor }));
-  ok(c.h >= 44 && c.fora <= 1, `campo "Escreva uma nota" inteiro (${c.h} px)`);
+  const c = await q.locator("body").evaluate((e) => ({ bg: getComputedStyle(e).backgroundColor }));
   ok(c.bg === "rgb(0, 0, 0)", "fundo preto igual ao resto do Mensagens (" + c.bg + ")");
   await p.screenshot({ path: "saida/notas-depois.png" });
-  const cx = q.locator('.nt-card[data-id="lista"] input[data-linha]');
+  await q.locator("#ntMenu").click(); await q.locator(".nt-op", { hasText: "Ver em grade" }).click(); await p.waitForTimeout(300); const cx = q.locator('.nt-card[data-id="lista"] input[data-linha]');
   await cx.nth(1).click(); await p.waitForTimeout(300);
   ok((await lerNotas(p)).find((n) => n.id === "lista")?.texto === "Feira\n[ ] pão\n[x] leite\n[ ] café", "marcar a 2ª tarefa no cartão marca a 2ª (não a de cima)");
   await q.locator('.nt-card[data-id="lista"] label.nt-chk span').nth(2).click(); await p.waitForTimeout(400);
@@ -42,9 +41,9 @@ if (P("notas")) {
   ok((await lerNotas(p)).find((n) => n.id === "velha").em === em0, "abrir e fechar sem mudar não põe a nota no topo");
   await q.locator('.nt-card[data-id="velha"]').click(); await q.locator("#edTexto").fill("Nota velha mudada"); await q.locator(".nt-ed [data-fechar]").first().click();
   ok(await esperar(async () => (await itens.doc("velha").get()).get("texto") === "Nota velha mudada"), "mudou: salva no aparelho e na conta");
-  // Escreve pela caixa e confere que vai para a conta.
-  await q.locator("#ntRapida").fill("Nota pela caixa"); await q.locator("#ntRapidaEnviar").click();
-  ok(await esperar(async () => (await itens.get()).docs.some((d) => d.get("texto") === "Nota pela caixa")), "nota escrita na caixa chega à conta");
+  // Nota nova vai para a conta.
+  await q.locator("#ntNova").click(); await q.locator("#edTexto").fill("Nota pela caixa"); await q.locator(".nt-ed [data-fechar]").first().click();
+  ok(await esperar(async () => (await itens.get()).docs.some((d) => d.get("texto") === "Nota pela caixa")), "nota nova chega à conta");
   await p.waitForTimeout(1200);
   // Apagada em outro aparelho: some daqui e não volta para a conta.
   await itens.doc("velha").delete();
@@ -67,7 +66,7 @@ if (P("suporte")) {
   const abrir = async (n) => { await p.locator(".sup-item", { hasText: n }).first().click(); await p.locator("#chMsgs", { hasText: "Texto de " + n }).waitFor({ timeout: 10000 }); };
   const fechar = async () => { await p.locator("#folhaChamado [data-fechar]").first().click(); await p.waitForTimeout(500); };
   await p.locator(".sup-item", { hasText: "Chamado A" }).first().waitFor({ timeout: 20000 });
-  const logo = await p.locator(".sup-hero-selo img").evaluate((i) => ({ s: i.getAttribute("src"), w: i.naturalWidth }));
+  const logo = await p.locator(".sup-av img").first().evaluate((i) => ({ s: i.getAttribute("src"), w: i.naturalWidth }));
   ok(/icone-/.test(logo.s) && logo.w > 100, "logo nova no Suporte (" + logo.s + ")");
   await p.screenshot({ path: "saida/suporte-depois.png" });
   await abrir("Chamado A"); await p.fill("#chTexto", "resposta do A"); await fechar();
