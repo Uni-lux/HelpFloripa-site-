@@ -3,8 +3,8 @@
 // Mesmo combinado do Mensagens (msgs-nativa.js): a tela do app fica POR CIMA do quadro e acima da barra de baixo, que continua a da página;
 // tocar, deslizar e voltar mostram sempre a mesma. O desenho vem da própria página (tela-nativa.js): um modelo só.
 // O app guarda a última cópia do seu Perfil: ele abre na hora, e a página assume quando termina de carregar.
-import { camadaAberta } from "./deslizar-flash.js?v=27";
-import { nativaLigada } from "./msgs-nativa.js?v=17";
+import { camadaAberta } from "./deslizar-flash.js?v=28";
+import { nativaLigada } from "./msgs-nativa.js?v=18";
 
 // false = o Perfil e as Configurações da página, como antes (vale sem app novo); true = junto com o Mensagens do app.
 const PERFIL_NATIVO = true;
@@ -27,7 +27,9 @@ const cap = () => { try { return window.top.Capacitor?.isNativePlatform?.() ? wi
 export function ligarTelasNativas(op) {
   const TELAS = QUADROS[op.id], PAG = Object.keys(TELAS)[0], NOME = TELAS[PAG], eu = {};
   // Com endereço comprido é outra coisa (o perfil ou o diário de outra pessoa): fica na página. A aba do Meu diário não conta.
-  const daTela = (l) => !!TELAS[arq(l)] && ((op.id === "pagina" && /^(suporte|notas)\.html$/.test(arq(l))) || !l.search || (arq(l) === "social.html" && l.search === "?aba=conexoes") || (op.id === "feed" && /^\?aba=(diario|explorar|registros)$/.test(l.search)));
+  // As de OUTRA pessoa (o perfil e o Meu diário dela) têm nome próprio, e o app não guarda o desenho: seria o da pessoa anterior.
+  const OUTRA = /Outr[ao]$|^outro$/, dela = (l) => (op.id === "perfil" && /^\?perfil=[\w-]+$/.test(l.search)) || (op.id === "pagina" && arq(l) === "social.html" && /^\?uid=[\w-]+$/.test(l.search));
+  const daTela = (l) => !!TELAS[arq(l)] && (dela(l) || (op.id === "pagina" && /^(suporte|notas)\.html$/.test(arq(l))) || !l.search || (arq(l) === "social.html" && l.search === "?aba=conexoes") || (op.id === "feed" && /^\?aba=(diario|explorar|registros)$/.test(l.search)));
   let P = PERFIL_NATIVO ? cap() : null;
   let versao = 1, vidro = false, saindo = 0;
   const tem = {}; // telas que o app já tem para mostrar
@@ -60,12 +62,12 @@ export function ligarTelasNativas(op) {
     })());
   }
   // Que tela a página que está carregando vai mostrar (o quadro novo ainda está vazio: pelo endereço pedido).
-  const chegandoEm = () => { try { const q = op.quadro(), j = q.contentWindow.location, l = j.href === "about:blank" ? new URL(q.getAttribute("src") || "", location.href) : j; return op.id === "feed" && /^\?aba=explorar$/.test(l.search) ? "explorar" : TELAS[arq(l)] || ""; } catch { return ""; } };
-  const lembra = (u) => !!P && pronta && ligada() && daTela(u) && !!tem[TELAS[arq(u)]];
+  const chegandoEm = () => { try { const q = op.quadro(), j = q.contentWindow.location, l = j.href === "about:blank" ? new URL(q.getAttribute("src") || "", location.href) : j; if (dela(l)) return op.id === "perfil" ? "outro" : "socialOutra"; return op.id === "feed" && /^\?aba=explorar$/.test(l.search) ? "explorar" : TELAS[arq(l)] || ""; } catch { return ""; } };
+  const lembra = (u) => !!P && pronta && ligada() && daTela(u) && !dela(u) && !!tem[TELAS[arq(u)]];
   // Enquanto a página carrega: a tela dela que o app já tem ou, indo do Perfil para as Configurações, a que estava (sem piscar); por até 9 s.
   const modo = () => {
     try {
-      if (chegando()) { chegou ||= Date.now(); const t = chegandoEm() || NOME; return tem[t] ? t : tem[visivel] && Date.now() - chegou < 9000 ? visivel : ""; }
+      if (chegando()) { chegou ||= Date.now(); const t = chegandoEm() || NOME; return tem[t] && !OUTRA.test(t) ? t : tem[visivel] && Date.now() - chegou < 9000 ? visivel : ""; }
       chegou = 0; const t = w()?.__hfTelaModo?.() || ""; if (!t || tem[t]) { semDesenho = 0; return t; }
       // Pronta, mas o 1º desenho dela ainda vem a caminho: fica a de antes (aparecia a página por um instante).
       semDesenho ||= Date.now(); if (tem[visivel] && Date.now() - semDesenho < 1500) { setTimeout(conferir, 120); return visivel; }
@@ -159,11 +161,12 @@ export function ligarTelasNativas(op) {
   new MutationObserver(() => conferir()).observe(document.body, { childList: true });
   // A página de cima fechou. O último desenho dela fica no app: na próxima vez aparece na hora, até o novo chegar.
   const fechou = () => { esquecerJanela(); };
-  function esquecerJanela() { largarVidro(); clearInterval(vigia); vigia = 0; pendente = null; chegou = semDesenho = 0; entrando = false; coberto = null; if (visivel) { visivel = ""; const vez = ++troca; if (naFrente === eu) doisQuadros(() => { if (vez === troca && naFrente === eu) { naFrente = null; P?.esconder().catch(() => {}); } }); } } // idem: sumia antes de a aba de baixo aparecer
+  function esquecerJanela() { largarVidro(); for (const k of Object.keys(tem)) if (OUTRA.test(k)) delete tem[k]; clearInterval(vigia); vigia = 0; pendente = null; chegou = semDesenho = 0; entrando = false; coberto = null; if (visivel) { visivel = ""; const vez = ++troca; if (naFrente === eu) doisQuadros(() => { if (vez === troca && naFrente === eu) { naFrente = null; P?.esconder().catch(() => {}); } }); } } // idem: sumia antes de a aba de baixo aparecer
   return { conferir, preparar, fechou, lembra, lado, visivel: () => visivel, doApp, dono: () => naFrente === eu && !!visivel,
     app: P && {
       ligada: () => ligada() && pronta, v: () => versao, /* 4 = o app anda com a lista entre as abas e cuida do baralho */ andando: () => arrastando || !!document.body.classList.contains("girando"), conferir, cobre: (t) => pronta && !vidro && !!visivel && visivel === t,
       manda: (o) => { if (!pronta) return; P.receber({ m: o }).catch(() => {}); if (o.b && !tem[o.tela]) { tem[o.tela] = true; setTimeout(conferir, 0); } },
+      esquecer: (t) => { delete tem[t]; }, // outra pessoa na mesma tela: o desenho que o app tem não vale mais
       folga: (ms) => { folgaAte = Date.now() + ms; conferir(); setTimeout(conferir, ms + 50); }
     } };
 }

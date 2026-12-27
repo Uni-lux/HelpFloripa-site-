@@ -9,7 +9,7 @@
 // - Barra inferior, avisos (notificações) e presença online.
 // =====================================================
 import { gravarNaRede } from "./gravar-rede.js?v=1";
-import { montarBarra, marcarBarra, anotarAvatarBarra } from "./barra-rede.js?v=34";
+import { montarBarra, marcarBarra, anotarAvatarBarra } from "./barra-rede.js?v=35";
 import { pedirLocalizacao, posicaoDe, rotuloPosicao } from "./perto.js?v=3";
 import { comRitmo, comRitmoNovo } from "./ritmo.js?v=8";
 import { garantirConversa, idConversa, decidirSolicitacao, aceitaAoEscrever } from "./conversa-acesso.js?v=7";
@@ -18,7 +18,7 @@ import { guardarFotosPub, lerFotosPub, apagarFotosPub } from "./fotos-guardadas.
 import { conferirEmail, emailPendente, MSG_EMAIL, midiaSegura } from "./seguranca.js?v=8";
 import { ouvirReclamacoes, TEXTO_RECLAMACAO, linkReclamacao } from "./avisos-reclamacoes.js?v=18";
 import { ouvirItensEquipe, TEXTO_EQUIPE, linkEquipe } from "./avisos-equipe.js?v=3";
-import "./painel-avisos.js?v=87";
+import "./painel-avisos.js?v=88";
 import { pintarVideoDaCapa } from "./capa-perfil.js?v=1";
 import { docComValidade, docsComValidade, docsPorIds, esquecer } from "./leituras.js?v=9";
 import { docRapido } from "./rapido.js?v=1";
@@ -26,7 +26,7 @@ import { resumoPublico, temPublico } from "./publico-alvo.js?v=1";
 import { avisoLocal } from "./aviso-local.js?v=1";
 import { contarNovas, marcarEntregue } from "./mensagens-novas.js?v=4";
 import { sincronizarMensagens } from "./sincronia-msgs.js?v=6"; // mensagens baixadas em segundo plano (WhatsApp)
-import { escolherPublico } from "./publico-tela.js?v=7";
+import { escolherPublico } from "./publico-tela.js?v=8";
 import { avisoPlano } from "./planos-base.js?v=17";
 import { lerReacoesFlash } from "./flash-avisos.js?v=4";
 import { fontesDoSino, ouvirFonte } from "./sino-fontes.js?v=2";
@@ -299,6 +299,7 @@ export function abrirFolha(id) {
   if (!pilha.includes(id)) pilha.push(id);
   f.style.zIndex = String(5000 + pilha.length * 2); // de 2 em 2: o visor do flash aberto por cima de uma folha fica no meio (stories.js)
   f.classList.add("aberta");
+  if (f.classList.contains("eh-pagina")) return; // perfil de outra pessoa: é a página, não uma janela
   document.body.classList.add("travado");
   setTimeout(() => f.querySelector("[autofocus], input:not([disabled]), textarea, button")?.focus({ preventScroll: true }), 60);
 }
@@ -314,13 +315,13 @@ export function fecharFolha(id) {
   f.classList.remove("aberta");
   const i = pilha.indexOf(id);
   if (i >= 0) pilha.splice(i, 1);
-  if (!pilha.length) document.body.classList.remove("travado");
+  if (!pilha.some((x) => !$(x)?.classList.contains("eh-pagina"))) document.body.classList.remove("travado");
   f.dispatchEvent(new Event("fechada"));
 }
 export function ligarFolha(f) {
   if (f.dataset.ligada) return;
   f.dataset.ligada = "1";
-  f.addEventListener("click", (e) => { if (e.target === f || e.target.closest("[data-fechar]")) fecharFolha(f.id); });
+  f.addEventListener("click", (e) => { if ((e.target === f && !f.classList.contains("eh-pagina")) || e.target.closest("[data-fechar]")) fecharFolha(f.id); });
 }
 document.querySelectorAll(".folha").forEach(ligarFolha);
 document.addEventListener("keydown", (e) => {
@@ -713,7 +714,8 @@ export async function alternarSeguir(uid) {
   ganchos.aposSeguir();
   return meusSeguindo.has(uid);
 }
-export function botaoSeguir(uid, { meSegue = false, mini = true } = {}) {
+// aoSeguindo: já segue = em vez de deixar de seguir na hora, abre as opções (perfil de outra pessoa).
+export function botaoSeguir(uid, { meSegue = false, mini = true, aoSeguindo = null } = {}) {
   const b = document.createElement("button");
   b.type = "button";
   b.dataset.seguir = uid;
@@ -725,6 +727,7 @@ export function botaoSeguir(uid, { meSegue = false, mini = true } = {}) {
   b.pintar();
   b.addEventListener("click", async (e) => {
     e.stopPropagation();
+    if (aoSeguindo && meusSeguindo.has(uid)) { aoSeguindo(); return; }
     b.disabled = true;
     try { await alternarSeguir(uid); }
     catch (err) { toast("Não foi possível seguir: " + erroAmigavel(err)); }
@@ -787,7 +790,7 @@ export function pessoasEmPilha(uids, opc = {}) {
     if (pref) tx.appendChild(document.createTextNode(pref + " "));
     const mostra = nomes.slice(0, lista.length > 2 ? 1 : 2);
     mostra.forEach((n, i) => { if (i) tx.appendChild(document.createTextNode(" e ")); tx.appendChild(el("b", null, n)); });
-    const resto = lista.length - mostra.length;
+    const resto = Math.max(opc.total || 0, lista.length) - mostra.length;
     if (resto > 0) { tx.appendChild(document.createTextNode(" e ")); tx.appendChild(el("b", null, resto === 1 ? "mais 1 pessoa" : `mais ${resto} pessoas`)); }
   };
   pintarTx(lista.map(() => "..."));
@@ -796,6 +799,7 @@ export function pessoasEmPilha(uids, opc = {}) {
   b.append(rostos, tx);
   b.addEventListener("click", async (e) => {
     e.stopPropagation();
+    if (opc.aoTocar) { opc.aoTocar(); return; }
     opc.aoAbrir?.();
     const corpo = abrirLista(opc.titulo || (lista.length === 1 ? "Pessoa marcada" : `${lista.length} pessoas marcadas`));
     const f = $("folhaLista");
@@ -1656,7 +1660,7 @@ export async function verRespostasCaixa(item, alvo, aoMudar) {
       acao("chat", "Responder", () => responderNoChat(r.uid, cartaoRespostaCaixa(item.caixa, r, alvo)));
     }
     // Pôr a resposta no seu flash (como no Instagram): pergunta + resposta, sem o nome de quem respondeu.
-    acao("raio", "No flash", () => import("./stories.js?v=242").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
+    acao("raio", "No flash", () => import("./stories.js?v=243").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
     acao("lixo", "Apagar", async () => {
       if (!(await confirmarHF({ titulo: "Apagar esta resposta?", texto: "Ela some da sua caixa de perguntas.", ok: "Apagar", icone: "lixo" }))) return;
       try { await fb.deleteDoc(fb.doc(fb.db, "caixa_respostas", r.id)); todas = todas.filter((x) => x.id !== r.id); pintarNums(); pintarLista(); aoMudar?.(); } catch (e) { toast("Não foi possível apagar: " + erroAmigavel(e)); }
@@ -2507,7 +2511,7 @@ export const linkPublicacao = (post) => `${location.origin}${location.pathname.r
 // Compartilhar: no seu flash (como no Instagram), pelo Mensagens ou o link (outros apps).
 export async function compartilharPublicacao(post) {
   abrirOpcoes("Compartilhar", [
-    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=242").then((m) => m.compartilharNoFlash(post)); } },
+    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=243").then((m) => m.compartilharNoFlash(post)); } },
     { rotulo: "Enviar pelo Mensagens", icone: "enviar", fn: () => enviarParaAmigos(post) },
     { rotulo: "Compartilhar link", icone: "compartilhar", fn: () => compartilharLink(post) }
   ]);

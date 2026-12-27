@@ -12,6 +12,7 @@ await A.ctx.addInitScript(() => { try { localStorage.setItem("hf-chat-config", J
 const p = await entrar(A.ctx, "bruno", "usuarios.html");
 p.on("pageerror", (e) => erros.push(e.message));
 await p.waitForSelector("#meuPerfil .pf-nome", { timeout: 25000 }); await p.waitForTimeout(2500);
+await p.waitForSelector("#abasMeuPerfil [data-aba]", { timeout: 15000 });
 const info = await p.evaluate(() => {
   const r = document.querySelector("#meuPerfil"), av = r.querySelector(".pf-avatar-wrap").getBoundingClientRect(), st = r.querySelector(".pf-stats").getBoundingClientRect();
   return { mais: !!r.querySelector(".pf-mais-flash"), nota: !!r.querySelector('[data-stat="nota"]'), insights: !!r.querySelector('[data-stat="insights"]'),
@@ -29,7 +30,7 @@ ok(info.botoes.every((h) => h <= 36), "botões baixos (" + info.botoes.join(", "
 ok(info.sw <= info.vw, "sem passar da largura");
 await p.screenshot({ path: "saida/po-limpo.png" });
 // Editar perfil: pronomes, profissão e as 5 redes
-await p.locator("#meuPerfil .pf-acoes .btn.pri").click(); await p.waitForTimeout(700);
+await p.locator("#meuPerfilEditar").click(); await p.waitForTimeout(700);
 ok(await p.locator("#edLinksLista .ed-rede").count() === 4 && await p.locator("#edLink-email").count() === 1 && await p.locator("#edLinksLista .ed-rede-add").count() === 5 && await p.locator("#edLinkedin .ed-rede").count() === 1,
   "editor: Instagram, WhatsApp, E-mail e TikTok + 5 botões para as outras redes + LinkedIn junto da profissão");
 const larg = await p.evaluate(() => { const c = document.querySelector("#folhaEditar .folha-corpo") || document.querySelector("#folhaEditar"); return [c.scrollWidth, c.clientWidth,
@@ -59,7 +60,7 @@ const d = await p.evaluate(() => ({ links: [...document.querySelectorAll("#meuPe
 const L = Object.fromEntries(d.links.map(([k, h, pr]) => [k, { h, pr }]));
 ok(L.instagram?.h === "https://instagram.com/Help.Floripa" && L.email?.h === "mailto:contato@helpfloripa.com.br", "Instagram e e-mail com os links limpos");
 ok(L.whatsapp?.h === "https://wa.me/5548996849431" && L.whatsapp.pr, "WhatsApp com cadeado (amigos)");
-ok(d.links.length === 5 && d.mais === "+5", "9 redes: 4 ícones + \"+5\" (" + d.links.length + ", " + d.mais + ")");
+ok(d.links.length === 4 && d.mais === "+6", "9 redes com negócios ao lado: 3 ícones + \"+6\" (" + d.links.length + ", " + d.mais + ")");
 ok(d.in === "https://www.linkedin.com/in/bruno-reparos-123", "profissão vira link do LinkedIn (" + d.in + ")");
 ok(d.rot.every(Boolean), "\"publicações\", \"seguidores\" e \"seguindo\" inteiros");
 await p.locator("#meuPerfil .pf-link-n").click(); await p.waitForTimeout(400);
@@ -86,14 +87,14 @@ const v = await q.evaluate(() => ({ links: [...document.querySelectorAll("#ppCab
   topo: document.querySelector("#tPerfilPublico")?.textContent, voltar: document.querySelector(".pp-topo [data-fechar] use")?.getAttribute("href"),
   comp: !!document.querySelector("#ppCompartilhar"), nota: !!document.querySelector('#ppCabecalho [data-stat="nota"]'),
   pron: document.querySelector("#ppCabecalho .pf-pron")?.textContent, abas: [...document.querySelectorAll("#folhaPerfil .abas-perfil [data-aba]")].map((b) => b.dataset.aba).join(",") }));
-ok(v.links === "instagram,kwai,pf-link-n,tiktok,youtube" && !v.verTodas.includes("whatsapp") && !v.verTodas.includes("email") && v.verTodas.length === 7, "visitante vê as redes públicas e não o WhatsApp 'amigos' (" + v.links + " · " + v.verTodas.join(",") + ")");
+ok(/instagram/.test(v.links) && /pf-link-n/.test(v.links) && !/whatsapp/.test(v.links) && v.links.split(",").length === 4 && !v.verTodas.includes("whatsapp") && !v.verTodas.includes("email") && v.verTodas.length === 7, "visitante vê as redes públicas e não o WhatsApp 'amigos' (" + v.links + " · " + v.verTodas.join(",") + ")");
 ok(/^@brunoreparos/.test(v.topo || "") && v.voltar === "#i-voltar" && v.comp, "topo do perfil: voltar · @nome · compartilhar (" + v.topo + ")");
 ok(!v.nota && v.pron === "ele/dele", "visitante: sem estrelas e com os pronomes");
 ok(v.abas === "posts,reels,repub", "visitante: Publicações · Vídeos · Republicados (" + v.abas + ")");
 await q.keyboard.press("Escape"); await q.screenshot({ path: "saida/po-visitante.png" });
 // limpa
 await p.locator('#abasMeuPerfil [data-aba="posts"]').click(); await p.waitForTimeout(300);
-await p.locator("#meuPerfil .pf2 .pf-acoes .btn.pri").click(); await p.waitForTimeout(600);
+await p.locator("#meuPerfilEditar").click(); await p.waitForTimeout(600);
 for (const t of ["instagram", "whatsapp", "email", "tiktok", "x", "youtube", "telegram", "kwai", "facebook", "linkedin"]) await p.fill("#edLink-" + t, "");
 await p.fill("#edBio", ""); await p.fill("#edProfissao", "");
 await p.evaluate(() => { const s = document.querySelector("#edPronomes"); s.value = ""; s.dispatchEvent(new Event("change")); });

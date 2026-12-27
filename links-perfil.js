@@ -92,14 +92,15 @@ export function lerLinks(fb, uid, { proprio = false, dados = null, redes = null 
   if (!uid) return Promise.resolve({});
   if (!cache.has(uid)) {
     cache.set(uid, (async () => {
-      const out = {};
+      const out = {}; let falhou = null;
       const tipos = Array.isArray(redes) ? TIPOS_LINK.filter((t) => redes.includes(t)) : TIPOS_LINK;
       await Promise.all(tipos.map(async (t) => {
         try {
           const s = await fb.getDoc(fb.doc(fb.db, "contatos_perfil", `${uid}_${t}`));
           if (s.exists() && s.data().valor) out[t] = { valor: s.data().valor, ver: s.data().ver || padrao(t) };
-        } catch { /* sem permissão = não pode ver (ou regras antigas) */ }
+        } catch (e) { if (e?.code !== "permission-denied") falhou = e; /* sem permissão = não pode ver (ou regras antigas) */ }
       }));
+      if (falhou && !proprio) { cache.delete(uid); throw falhou; } // a internet falhou: quem chamou fica com as redes que já tinha (antes sumiam)
       if (proprio && dados?.linksPerfil) {
         for (const t of TIPOS_LINK) if (!out[t] && dados.linksPerfil[t]?.valor) out[t] = { ...dados.linksPerfil[t], soAqui: true };
       }
@@ -175,12 +176,12 @@ function linkA(t, l, cls, proprio) {
   return a;
 }
 
-// Desenha os ícones em `alvo` (sem o LinkedIn, que fica na profissão). Até 5 ícones; com mais, "+N" abre a lista.
-export function pintarLinks(alvo, links, { proprio = false, aoEditar = null } = {}) {
+// Desenha os ícones em `alvo` (sem o LinkedIn, que fica na profissão). Até `max` ícones (5; com negócios ao lado, 4); com mais, "+N" abre a lista.
+export function pintarLinks(alvo, links, { proprio = false, aoEditar = null, max = MAX_ICONES } = {}) {
   if (!alvo) return;
   alvo.replaceChildren();
   const tem = FILEIRA.filter((t) => links?.[t]?.valor);
-  const cabem = tem.length > MAX_ICONES ? MAX_ICONES - 1 : tem.length;
+  const cabem = tem.length > max ? max - 1 : tem.length;
   for (const t of tem.slice(0, cabem)) alvo.appendChild(linkA(t, links[t], `pf-link ${t}`, proprio));
   if (tem.length > cabem) {
     const b = document.createElement("button");

@@ -84,7 +84,7 @@ export function escolherPublico(atual, ajuda) {
       if (feito) return; feito = true;
       document.removeEventListener("keydown", esc, true);
       pagina.remove();
-      if (!document.querySelector(".folha.aberta, .visor-exp, .reels")) document.body.classList.remove("travado");
+      if (!document.querySelector(".folha.aberta:not(.eh-pagina), .visor-exp, .reels")) document.body.classList.remove("travado");
       resolver(v);
     };
     voltar.addEventListener("click", () => fechar(undefined));

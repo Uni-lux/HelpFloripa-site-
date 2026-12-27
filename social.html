@@ -336,12 +336,12 @@
     a.cfg-row { text-decoration: none; padding-top: 8px; padding-bottom: 8px; }
     .cfg-row.vazio { color: var(--muted); font-size: 13px; cursor: default; }
 </style>
-  <link rel="stylesheet" href="salao.css?v=5" />
+  <link rel="stylesheet" href="salao.css?v=6" />
   <script type="module" src="firebase.js"></script>
   <script type="module" src="auth-guard.js"></script>
   <script type="module">
     // Barra inferior, menu lateral e contadores (os mesmos das outras páginas da rede).
-    import { iniciarRede, montarBarraRede, pintarBarraRede, ouvirAvisos } from "./rede.js?v=271";
+    import { iniciarRede, montarBarraRede, pintarBarraRede, ouvirAvisos } from "./rede.js?v=272";
     iniciarRede().then(() => { montarBarraRede(""); pintarBarraRede(); ouvirAvisos({ notificarNovos: false }); }).catch(() => {});
   </script>
 </head>
@@ -419,7 +419,7 @@
   </main>
 
   <script type="module">
-    import { ligarTelaNativa } from "./tela-nativa.js?v=17";
+    import { ligarTelaNativa } from "./tela-nativa.js?v=18";
     import { gravarNaRede } from "./gravar-rede.js?v=1";
     import { fotoSegura } from "./seguranca.js?v=8";
     import { proteger } from "./protecao.js?v=5";
@@ -957,12 +957,12 @@
       linha.setAttribute("aria-label", `Abrir o cartão do duo com ${c.perfil.nome || "Usuário"}`);
       const par = el("span", "ak-par2");
       const no = el("span", "ak-no"); no.appendChild(icone("rosa", ""));
-      par.append(novoAvatar(dono.fotoPerfil, dono.nome), novoAvatar(c.perfil.fotoPerfil, c.perfil.nome), no);
+      par.append(novoAvatar(dono.fotoPerfil, dono.nome), no, novoAvatar(c.perfil.fotoPerfil, c.perfil.nome)); // o fio com a rosinha entre os dois
       const tx = el("span", "ak-tx");
-      const rot = el("span", "ak-rot2"); rot.textContent = "Akai Ito" + (c.tipo !== "duo" ? " · " + (TIPOS[c.tipo]?.[0] || "") : "");
       const d = deISO(c.conheceram), desde = c.aceitoEm?.toDate?.();
       const quem = (proprio ? "Você" : primeiroNome(dono.nome)) + " & " + primeiroNome(c.perfil.nome);
-      tx.append(rot, el("b", null, quem), el("small", null, c.frase || !(d || desde) ? `“${fraseDe(c)}”` : `Desde ${mesAno(d || desde)}`));
+      const papel = TIPOS[c.tipo]?.[0] || "Duo";
+      tx.append(el("b", null, quem), el("small", null, c.frase || !(d || desde) ? `“${fraseDe(c)}”` : `${papel} · desde ${mesAno(d || desde)}`));
       linha.append(par, tx, icone("avancar", "i ak-seta"));
       box.appendChild(linha);
       if (proprio) {
@@ -1576,14 +1576,15 @@
       ]);
     }
 
-    // No app do Android (só o seu): o app desenha esta mesma página com a rolagem, os toques e os menus dele (tela-nativa.js).
+    // No app do Android (o seu e o de outra pessoa): o app desenha esta mesma página com a rolagem, os toques e os menus dele (tela-nativa.js).
     function ligarApp() {
-      if (!proprio || telaApp) return;
+      if (telaApp) return;
       telaApp = ligarTelaNativa({
-        nome: "social", topo: () => document.querySelector("header.topo"), pronta: () => !$("conteudo").hidden, menuDaPagina, atualizar: () => location.reload(),
-        blocos: () => [$("hero"), $("abasSocial"), ...(aba === "salao" ? [$("secDqf"), $("duo"), $("secGaleria"), $("slVazio")] : [$("secCuidado"), $("filtros").parentElement])].filter((x) => x && !x.hidden)
+        nome: proprio ? "social" : "socialOutra", topo: () => document.querySelector("header.topo"), pronta: () => !$("conteudo").hidden, menuDaPagina, atualizar: () => location.reload(),
+        blocos: () => [$("hero"), $("abasSocial"), ...(aba === "salao" ? [$("secDqf"), $("duo"), $("secGaleria"), $("slVazio")] : [$("secCuidado"), $("filtros").parentElement, $("notaOculto")])].filter((x) => x && !x.hidden)
       });
       window.__hfTelaPronta = true;
+      if (!proprio) telaApp?.ir(0);
     }
 
     function desenharTudo() {

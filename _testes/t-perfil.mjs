@@ -21,7 +21,7 @@ ok(await pa.locator("#meuPerfil .fio-capa, #meuPerfil .duo-capa").count() === 0 
 const larg = await pa.evaluate(() => ({ doc: document.documentElement.scrollWidth, win: innerWidth }));
 ok(larg.doc <= larg.win, "nada passa da largura da tela → " + JSON.stringify(larg));
 ok(await pa.locator("#meuPerfil [data-el=negocios] .vinculo").count() >= 4, "os negócios numa linha só");
-const caixas = await pa.locator("#meuPerfil [data-el=negocios] .vinculo").evaluateAll((l) => l.map((e) => Math.round(e.getBoundingClientRect().top)));
+const caixas = await pa.locator("#meuPerfil [data-el=negocios] .vinculo").evaluateAll((l) => l.filter((e) => !e.hidden).map((e) => Math.round(e.getBoundingClientRect().top)));
 ok(new Set(caixas).size === 1, "negócios alinhados na mesma linha → " + caixas.join(","));
 await pa.screenshot({ path: "saida/perfil-escuro.png" });
 await pa.screenshot({ path: "saida/perfil-escuro-inteiro.png", fullPage: true });

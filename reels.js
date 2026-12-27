@@ -6,11 +6,11 @@
 //   curtir, comentar, salvar, republicar, compartilhar e enviar (as mesmas do Diário), autor com Seguir e legenda.
 // - Publicação de vídeo precisa do Storage (firebase.js USAR_STORAGE): sem ele não existem vídeos novos.
 // =====================================================
-import { ligarPuxar } from "./puxar-atualizar.js?v=26";
+import { ligarPuxar } from "./puxar-atualizar.js?v=27";
 import {
   el, icone, ms, pintarAvatar, obterPerfil, barraInteracao, botaoSeguir, comMencoes, marcarVista, definirOrigem, origemAtual, pessoasEmPilha,
   coracaoNaFoto, ganchos, eu, fb, toast, urlSegura, escondido, tempoRelativo, paraData, meusSeguindo, storageFns, protegerSe
-} from "./rede.js?v=271";
+} from "./rede.js?v=272";
 
 let aberto = null;
 let somLigado = false;
@@ -54,7 +54,7 @@ export async function abrirReels({ lista = [], oculto = () => false, comecarEm =
     if (!doHistorico && history.state?.hfReels) history.back();
   };
   const aoVoltar = () => { if (!history.state?.hfReels) fechar(true); };
-  const tecla = (e) => { if (e.key === "Escape" && !document.querySelector(".folha.aberta")) fechar(); };
+  const tecla = (e) => { if (e.key === "Escape" && !document.querySelector(".folha.aberta:not(.eh-pagina)")) fechar(); };
   addEventListener("popstate", aoVoltar); document.addEventListener("keydown", tecla);
   voltar.addEventListener("click", () => fechar());
   som.addEventListener("click", () => { somLigado = !somLigado; pintarSom(); trilho.querySelectorAll("video").forEach((v) => { v.muted = !somLigado; }); });
@@ -95,7 +95,7 @@ export async function abrirReels({ lista = [], oculto = () => false, comecarEm =
     trilho.querySelectorAll(".reel").forEach((r) => aberto.io.observe(r));
   }
   const soltarPuxar = ligarPuxar({ area: caixa, rolagem: trilho, conteudo: trilho, indicadorEm: caixa, escuro: true,
-    campos: "input, textarea, button, a, [data-sem-puxar]", ativo: () => !document.querySelector(".folha.aberta"),
+    campos: "input, textarea, button, a, [data-sem-puxar]", ativo: () => !document.querySelector(".folha.aberta:not(.eh-pagina)"),
     topo: () => topo.getBoundingClientRect().bottom, aoAtualizar: () => encher(true) });
   aberto.soltarPuxar = soltarPuxar;
   await encher();

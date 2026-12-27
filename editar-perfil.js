@@ -6,11 +6,11 @@
 import {
   $, urlSegura, pintarAvatar, nomeCidade, toast, erroAmigavel, abrirFolha, fecharFolha, ligarFolha, abrirOpcoes, confirmarHF,
   fb, authFns, eu, refUsuario, dados, perfis, salvarImagem, editarImagem, atualizarMinhasPublicacoes, pintarCapa, ligarStorage
-} from "./rede.js?v=271";
+} from "./rede.js?v=272";
 import { montarCapa, capaComVideo } from "./capa-perfil.js?v=1";
 import { camposEndereco } from "./endereco.js?v=1";
 import { salvarPerfil } from "./funcoes.js?v=9";
-import { lerLinks, gravarLinks, montarEditorLinks, TIPOS_LINK } from "./links-perfil.js?v=4";
+import { lerLinks, gravarLinks, montarEditorLinks, TIPOS_LINK } from "./links-perfil.js?v=5";
 
 const HTML = `
   <div class="folha cheia" id="folhaEditar" role="dialog" aria-modal="true" aria-labelledby="tEditar">

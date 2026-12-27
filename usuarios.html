@@ -10,7 +10,7 @@
   <style>html.hf-volta-flash body::after{content:"";position:fixed;inset:0;z-index:4890;background:#000}</style>
   <!-- Perfil de OUTRA pessoa pelo link (?perfil=, ex.: tocar no nome no topo da conversa): o seu perfil não aparece antes. -->
   <script>if(new URLSearchParams(location.search).get("perfil"))document.documentElement.classList.add("hf-outro-perfil");</script>
-  <style>html.hf-outro-perfil .topo,html.hf-outro-perfil #conteudo{visibility:hidden}html.hf-outro-perfil #folhaPerfil,html.hf-outro-perfil #folhaPerfil .folha-caixa{transition:none!important;animation:none!important}</style>
+  <style>html.hf-outro-perfil header.topo,html.hf-outro-perfil #conteudo{display:none}</style>
   <meta charset="UTF-8" />
   <meta name="robots" content="noindex" /><!-- área de quem tem conta: fora da busca do Google -->
   <!-- Segurança: só carrega recursos de origens conhecidas e não deixa outro site embutir esta página -->
@@ -32,7 +32,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png?v=3" />
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=3" />
   <link rel="stylesheet" href="vitrine.css?v=47" />
-  <link rel="stylesheet" href="rede.css?v=159" />
+  <link rel="stylesheet" href="rede.css?v=160" />
   <title>Meu Perfil | Help Floripa</title>
   <script>
     // Tema compartilhado com a página de mensagens; aplicado antes de desenhar.
@@ -102,13 +102,14 @@
             <div class="pf-prof" data-el="prof" hidden></div>
             <div class="pf-handle" data-el="handle"></div>
             <p class="pf-bio" data-el="bio"></p>
-            <div class="pf-links" data-el="links" hidden></div>
+            <!-- Redes | negócios, na mesma linha (27/12/2026, desenho do dono) -->
+            <div class="pf-contato"><div class="pf-links" data-el="links" hidden></div><div class="pf-negs" data-el="negocios" hidden></div></div>
+            <div class="pf-comuns" data-el="comuns" hidden></div>
           </div>
         </div>
       </div>
       <div class="pf-corpo">
         <div class="pf-acoes" data-el="acoes"></div>
-        <div class="social" data-el="negocios" hidden></div>
         <div data-el="extra"></div>
       </div>
     </div>
@@ -163,20 +164,22 @@
     </div>
   </div>
 
-  <div class="folha larga folha-perfil cheia" id="folhaPerfil" role="dialog" aria-modal="true" aria-labelledby="tPerfilPublico">
+  <!-- Perfil de outra pessoa (27/12/2026): uma página de verdade, no lugar do seu perfil (antes era uma janela por cima). Continua sendo ".folha" para o
+       "voltar" fechar (voltar.js); .eh-pagina = não conta como janela aberta. -->
+  <div class="folha folha-perfil eh-pagina" id="folhaPerfil" role="region" aria-labelledby="tPerfilPublico">
     <div class="folha-caixa">
       <div class="folha-topo pp-topo">
         <button type="button" class="icone-btn" data-fechar aria-label="Voltar"><svg class="i"><use href="#i-voltar"/></svg></button>
         <h2 id="tPerfilPublico" class="pp-nick">Perfil</h2>
         <button type="button" class="icone-btn" id="ppCompartilhar" aria-label="Compartilhar perfil" title="Compartilhar perfil"><svg class="i"><use href="#i-compartilhar"/></svg></button>
       </div>
-      <div class="folha-corpo">
+      <div class="folha-corpo pagina pg-perfil">
         <div id="ppCabecalho"></div>
         <div class="pp-conteudo"><div class="grade" id="ppGrade"></div></div>
       </div>
     </div>
   </div>
 
-  <script type="module" src="usuarios-app.js?v=193"></script>
+  <script type="module" src="usuarios-app.js?v=194"></script>
 </body>
 </html>

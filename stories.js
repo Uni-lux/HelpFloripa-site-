@@ -17,11 +17,11 @@ import {
   fotosDoPost, urlSegura, lerResumosEstrelas, escolherLocal as escolherLugar, CORES_FIG, temaFig, comMencoes, uidsMencionados,
   responderNoChat, cartaoRespostaCaixa, comPerfilDeQuemRespondeu, fecharFolha, ajudaPublico, votosDaEnquete
 , proteger, ehProtegido, ligarStorage, publicacaoGuardada, abrirCompositor, abrirCompositorCom
-} from "./rede.js?v=271";
+} from "./rede.js?v=272";
 import { FILTROS, semFiltro, aplicarFiltro, imagemFiltrada, FiltroGL } from "./filtros-foto.js?v=4";
 import { lerPlano, nivelPlano } from "./planos-base.js?v=17";
 import { combinaPublico, leitorDe, temPublico, resumoPublico, publicoParaGravar } from "./publico-alvo.js?v=1";
-import { escolherPublico } from "./publico-tela.js?v=7";
+import { escolherPublico } from "./publico-tela.js?v=8";
 import { lerLocal } from "./local-escolhido.js?v=3";
 import { comRitmo } from "./ritmo.js?v=8";
 import { lerFlashesVisiveis, privacidadeDoFlash } from "./flash-privado.js?v=1";
@@ -29,7 +29,7 @@ import { flashesDoNegocio, avisarFlashNegocio } from "./flash-negocio.js?v=31";
 import { minhaPosicao } from "./perto.js?v=3";
 import { lerFlashTexto, pegarGuardado } from "./flash-direto.js?v=1";
 import { criarPronto, criarNativo, esperaPronta } from "./criar-nativo.js?v=2";
-import { flashPronto, ligarFlashNativo } from "./flash-nativo.js?v=10";
+import { flashPronto, ligarFlashNativo } from "./flash-nativo.js?v=11";
 import { comoChegar } from "./como-chegar.js?v=14";
 import { ehVideo, naMemoria, duracaoVideo, subirVideo, erroVideo, partesDoVideo, comTrecho, ligarTrecho, trechoDe, MAX_PARTES, PARTE_S, comCapa, quadroDoVideo, capaValida } from "./video-arquivo.js?v=7";
 import { enviarEmSegundoPlano } from "./envio-fundo.js?v=3";
@@ -3395,7 +3395,7 @@ function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTex
   const tecla = (e) => {
     if (e.key !== "Escape" || document.querySelector(".hfe-fundo")) return;
     // uma folha aberta por cima (ex.: "Sair do flash?") fecha primeiro = continuar editando
-    const fo = document.querySelector(".folha.aberta"); if (fo) { fo.querySelector("[data-fechar]")?.click(); return; }
+    const fo = document.querySelector(".folha.aberta:not(.eh-pagina)"); if (fo) { fo.querySelector("[data-fechar]")?.click(); return; }
     if (document.activeElement && fundo.contains(document.activeElement) && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName) && document.activeElement !== area) document.activeElement.blur();
     if (fecharPainel()) return;
     perguntarSair();
@@ -4994,7 +4994,7 @@ function abrirVisor(uidInicial, { so = false, aoFechar = null, comecarEm = null,
   }
   function pausar(sim) {
     if (fechado || sim === pausado) return;
-    if (!sim && (digitando || document.querySelector(".folha.aberta, .hfc.on"))) return;
+    if (!sim && (digitando || document.querySelector(".folha.aberta:not(.eh-pagina), .hfc.on"))) return;
     pausado = sim;
     caixa.classList.toggle("pausado", sim);
     const i = barras.children[si]?.firstChild;
@@ -5055,7 +5055,7 @@ function abrirVisor(uidInicial, { so = false, aoFechar = null, comecarEm = null,
   });
   const tecla = (e) => {
     if (digitando) { if (e.key === "Escape") campo.blur(); return; }
-    if (document.querySelector(".folha.aberta")) return;
+    if (document.querySelector(".folha.aberta:not(.eh-pagina)")) return;
     if (e.key === "Escape") fechar(); else if (e.key === "ArrowRight") proximo(); else if (e.key === "ArrowLeft") anterior(); else if (e.key === " ") { e.preventDefault(); pausar(!pausado); }
   };
   // Antes do Esc das folhas (rede.js): com uma folha aberta, o Esc fecha só a folha.
