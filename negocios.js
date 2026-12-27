@@ -91,8 +91,11 @@ async function pintarPlano() {
     : pago ? [plano.teste ? `Teste grátis do ${nome}` : `Plano ${nome}`, `${plano.teste ? "Termina" : "Vence"} em ${ate}`, textoFalta(dias), dias <= 7 ? "aviso" : ""]
     : pedido ? [`Plano ${nomePlano(pedido.plano)}`, `${reais(pedido.valor)} · aguardando o Pix`, "Ver Pix", "acao"]
     : negAberta ? ["Planos", "Condição especial em análise", "Ver pedido", ""]
-    : ["Planos", teste ? `+${DIAS_TESTE} dias grátis ao assinar` : `A partir de ${reais(PRECO_MIN)} por mês`, plano?.teste ? "Teste terminou" : "Sem plano", ""];
-  planoLinha = { x, fn: () => abrirPlanos({ fb, eu, dados, toast, aoMudar: () => pintarPlano(), negociar: pagarNeg || (!pago && !pedido && negAberta) ? neg.tipo : undefined }) };
+    : [plano?.teste ? "Seu teste terminou" : "Sem plano", teste ? `+${DIAS_TESTE} dias grátis ao assinar` : `A partir de ${reais(PRECO_MIN)} por mês`, "Ver planos", ""];
+  // Cor do cartão (a do plano; sem plano, a do convite), quanto do tempo ainda falta e se é um pedido de ação.
+  const chave = pago ? plano.plano : pagarNeg ? neg.planoConcedido : pedido?.plano;
+  const falta = pago && !emTolerancia(plano) ? Math.max(3, Math.min(100, Math.round((dias / Math.max(dias, (Number(plano.meses) || 1) * 30)) * 100))) : pago ? 0 : null;
+  planoLinha = { x, chave: ["plus", "pro", "premium"].includes(chave) ? chave : "", falta, fn: () => abrirPlanos({ fb, eu, dados, toast, aoMudar: () => pintarPlano(), negociar: pagarNeg || (!pago && !pedido && negAberta) ? neg.tipo : undefined }) };
   pintarConta();
 }
 let planoLinha = null;
@@ -293,6 +296,26 @@ function linha({ ic, avatar, nome, sub = "", val = "", cor = "", ponto = "", id 
   l.append(tx, el("span", "val" + (cor ? " " + cor : ""), val), icone("avancar", "i xs seta"));
   return l;
 }
+// Tipo de perfil para criar: um cartão na cor da classe (as mesmas do Início).
+function cartaoTipo(k) {
+  const b = el("button", `ng-tipo-novo ng-criar ${k}`), ic = el("span", "ic"), tx = el("span", "txt"); b.type = "button";
+  b.setAttribute("aria-label", `${NEGOCIOS[k].rotulo}, ${NEGOCIOS[k].desc}`);
+  ic.appendChild(icone(k, "i")); tx.append(el("b", null, NEGOCIOS[k].rotulo), el("small", null, NEGOCIOS[k].desc));
+  b.append(ic, tx); b.addEventListener("click", () => novoNegocio(k));
+  return b;
+}
+// Cartão do plano, na cor dele: situação, e a barra do tempo que ainda falta.
+function cartaoPlano({ x: [nome, sub, val, cor], chave, falta, fn }) {
+  const b = el("button", "ng-plano" + (chave ? " " + chave : "")); b.type = "button"; b.id = "planoBox"; b.addEventListener("click", fn);
+  b.setAttribute("aria-label", [nome, sub, val].filter(Boolean).join(", "));
+  const ic = el("span", "ic"), tx = el("span", "txt"), topo = el("span", "np-l"); ic.appendChild(icone("estrela", "i"));
+  tx.append(el("b", null, nome), el("small", null, sub)); topo.append(ic, tx);
+  const comTempo = falta !== null && !(cor === "aviso" && falta === 0);
+  if (!comTempo) topo.append(el("span", "acao", val));
+  topo.append(icone("avancar", "i xs seta")); b.append(topo);
+  if (comTempo) { const t = el("span", "tempo"), barra = el("span", "barra"), i = el("i"); i.style.width = falta + "%"; barra.appendChild(i); t.append(barra, el("span", "falta val", val)); b.append(t); }
+  return b;
+}
 const grupo = (...ls) => { const g = el("div", "cfgv-grupo"); g.append(...ls.filter(Boolean)); return g; };
 // No ar, pausado (sem plano, só um aparece) ou fora do ar (equipe, conta desativada ou sem verificação).
 function situacao(n) {
@@ -316,7 +339,7 @@ function pintarPainel() {
   }))] : []));
   // Sem nenhum perfil: os tipos já à vista. Com algum, uma linha só.
   const criar = [];
-  if (!total) criar.push(el("h3", null, "O que você quer anunciar?"), grupo(...livres.map((k) => linha({ ic: k, nome: NEGOCIOS[k].rotulo, sub: NEGOCIOS[k].desc, cls: "ng-criar", fn: () => novoNegocio(k) }))));
+  if (!total) criar.push(el("h3", null, "O que você quer anunciar?"), (() => { const g = el("div", "ng-tipos-novos"); g.append(...livres.map(cartaoTipo)); return g; })());
   else if (livres.length) criar.push(grupo(linha({ ic: "mais", nome: "Criar outro perfil", id: "ngCriar", fn: menuCriar })));
   $("criarNegocios").replaceChildren(...criar);
   pintarConta();
@@ -326,16 +349,15 @@ function pintarPainel() {
 function pintarConta() {
   const box = $("ngConta"), total = meusNegocios.length;
   if (!planoLinha) return;
-  const { x: [nome, sub, val, cor], fn } = planoLinha;
   const pend = Object.values(numeros.reclamacoes).reduce((t, r) => t + r.pendentes, 0), com = (meusComunidade || []).length;
   const soma = numeros.stats ? meusNegocios.reduce((t, n) => { const r = somarPeriodo(numeros.stats, n.id, listaDias(30)); return { v: t.v + r.v, c: t.c + r.contatos }; }, { v: 0, c: 0 }) : null;
   box.replaceChildren(
-    grupo(
-      linha({ ic: "estrela", nome, sub, val, cor, id: "planoBox", fn }),
-      total && linha({ ic: "graf", nome: "Estatísticas", sub: soma && !semPlano() ? `${quantos(soma.c, "contato", "contatos")} em 30 dias` : "", val: semPlano() ? "Com plano" : soma ? quantos(soma.v, "visita", "visitas") : "", id: "atalhoEstat", fn: () => escolherEstatisticas() }),
-      total && linha({ ic: "chat", nome: "Pedidos e conversas", href: "mensagens.html" }),
-      total && linha({ ic: "alerta", nome: "Reclamações", val: pend ? `${pend} para responder` : numeros.leu ? "Nenhuma pendente" : "", cor: pend ? "aviso" : "", href: "reclamacoes.html?aba=recebidas" })
-    ),
+    cartaoPlano(planoLinha),
+    ...(total ? [grupo(
+      linha({ ic: "graf", nome: "Estatísticas", sub: soma && !semPlano() ? `${quantos(soma.c, "contato", "contatos")} em 30 dias` : "", val: semPlano() ? "Com plano" : soma ? quantos(soma.v, "visita", "visitas") : "", id: "atalhoEstat", fn: () => escolherEstatisticas() }),
+      linha({ ic: "chat", nome: "Pedidos e conversas", href: "mensagens.html" }),
+      linha({ ic: "alerta", nome: "Reclamações", val: pend ? `${pend} para responder` : numeros.leu ? "Nenhuma pendente" : "", cor: pend ? "aviso" : "", href: "reclamacoes.html?aba=recebidas" })
+    )] : []),
     grupo(
       linha({ ic: "comunidade", nome: "Anúncios na Comunidade", val: com ? String(com) : "", id: "ngComunidade", href: com ? "comunidade.html?meus=1" : "comunidade.html?novo=doacao" }),
       linha({ ic: "ajuda", nome: "Guia para anunciantes", href: "profissionais.html" })
