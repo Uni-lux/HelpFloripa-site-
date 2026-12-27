@@ -6,11 +6,12 @@
 //   curtir, comentar, salvar, republicar, compartilhar e enviar (as mesmas do Diário), autor com Seguir e legenda.
 // - Publicação de vídeo precisa do Storage (firebase.js USAR_STORAGE): sem ele não existem vídeos novos.
 // =====================================================
-import { ligarPuxar } from "./puxar-atualizar.js?v=28";
+import { ligarPuxar } from "./puxar-atualizar.js?v=29";
 import {
   el, icone, ms, pintarAvatar, obterPerfil, barraInteracao, botaoSeguir, comMencoes, marcarVista, definirOrigem, origemAtual, pessoasEmPilha,
-  coracaoNaFoto, ganchos, eu, fb, toast, urlSegura, escondido, tempoRelativo, paraData, meusSeguindo, storageFns, protegerSe
-} from "./rede.js?v=273";
+  coracaoNaFoto, abrirOpcoes, alternarSilenciar, silenciado, compartilharPublicacao, abrirQuemCurtiu, bloquear, ganchos, eu, fb, toast, urlSegura, escondido, tempoRelativo, paraData, meusSeguindo, storageFns, protegerSe
+} from "./rede.js?v=274";
+import { partesDoTexto } from "./texto-pub.js?v=3";
 
 let aberto = null;
 let somLigado = false;
@@ -30,7 +31,7 @@ export async function abrirReels({ lista = [], oculto = () => false, comecarEm =
   const caixa = el("div", "reels"); caixa.setAttribute("role", "dialog"); caixa.setAttribute("aria-label", "Vídeos");
   const topo = el("div", "reels-topo");
   const voltar = el("button", "reels-btn"); voltar.type = "button"; voltar.setAttribute("aria-label", "Voltar ao Diário"); voltar.appendChild(icone("voltar", "i"));
-  const tit = el("strong", "reels-tit"); tit.append(icone("reels", "i"), document.createTextNode("Vídeos"));
+  const tit = el("strong", "reels-tit"); tit.textContent = "Vídeos";
   const som = el("button", "reels-btn"); som.type = "button";
   const pintarSom = () => { som.replaceChildren(icone(somLigado ? "som" : "mudo", "i")); som.setAttribute("aria-label", somLigado ? "Desligar o som" : "Ligar o som"); };
   pintarSom();
@@ -63,7 +64,7 @@ export async function abrirReels({ lista = [], oculto = () => false, comecarEm =
   // Lê os vídeos (os já lidos + os mais novos do servidor) e monta a lista. Puxar o primeiro vídeo para baixo (como nos
   // Reels do Instagram) lê de novo e mostra os que chegaram.
   async function encher(novos = false) {
-    if (!novos) trilho.appendChild(el("div", "reels-carregando", "Carregando vídeos..."));
+    if (!novos) trilho.appendChild(el("div", "reels-carregando", "Carregando..."));
     const ja = new Map(lista.filter((p) => ehVideo(p) && !oculto(p)).map((p) => [p.id, p]));
     (await videosRecentes(oculto).catch(() => [])).forEach((p) => { if (!ja.has(p.id)) ja.set(p.id, p); });
     if (!aberto) return;
@@ -76,7 +77,7 @@ export async function abrirReels({ lista = [], oculto = () => false, comecarEm =
     trilho.scrollTop = 0;
     if (!videos.length) {
       const v = el("div", "reels-vazio");
-      v.append(icone("reels", "i"), el("strong", null, "Nenhum vídeo por aqui ainda"), el("span", null, "Os vídeos publicados no Diário aparecem aqui, em tela cheia."));
+      v.append(icone("reels", "i"), el("strong", null, "Nenhum vídeo ainda"));
       if (storageFns && aoNovo) { const b = el("button", "btn pri", "Publicar um vídeo"); b.type = "button"; b.addEventListener("click", () => { fechar(); aoNovo(); }); v.appendChild(b); }
       trilho.appendChild(v);
       return;
@@ -120,38 +121,62 @@ function reel(post) {
     ult = agora;
     tSimples = setTimeout(() => { if (v.paused) { v.play().catch(() => {}); r.classList.remove("parado"); } else { v.pause(); r.classList.add("parado"); } }, 300);
   });
-  // Autor e legenda embaixo; as ações numa coluna à direita.
+  // Vídeo deitado aparece inteiro (cortar para encher a tela escondia os lados).
+  v.addEventListener("loadedmetadata", () => r.classList.toggle("deitado", v.videoWidth > v.videoHeight * .8));
+  // Autor (nome, local e hora) e legenda embaixo; as ações numa coluna à direita.
   const info = el("div", "reel-info");
   const quem = el("div", "reel-quem");
   const av = el("button", "avatar"); av.type = "button"; av.setAttribute("aria-label", "Ver perfil");
   pintarAvatar(av, post.fotoPerfil, post.nome);
-  const nome = el("button", "reel-nome", String(post.nome || "Usuário").trim().split(/\s+/).filter((x, i, a) => i === 0 || i === a.length - 1).join(" ")); nome.type = "button"; nome.title = post.nome || "";
+  const curto = (n) => String(n || "Usuário").trim().split(/\s+/).filter((x, i, a) => i === 0 || i === a.length - 1).join(" ");
+  const tx = el("span", "reel-tx"), nome = el("button", "reel-nome", curto(post.nome)); nome.type = "button"; nome.title = post.nome || "";
+  tx.append(nome, el("small", "reel-meta", [post.local?.nome, tempoRelativo(paraData(post.agendadoPara || post.criadoEm))].filter(Boolean).join(" · ")));
   const verPerfil = () => ganchos.abrirPerfil(post.autorId);
   av.addEventListener("click", verPerfil); nome.addEventListener("click", verPerfil);
-  quem.append(av, nome);
+  quem.append(av, tx);
   if (post.autorId !== eu.uid && !meusSeguindo.has(post.autorId)) quem.appendChild(botaoSeguir(post.autorId));
-  obterPerfil(post.autorId).then((pp) => { if (pp.nome) nome.textContent = pp.nome; if (pp.fotoPerfil) pintarAvatar(av, pp.fotoPerfil, pp.nome); }).catch(() => {});
+  obterPerfil(post.autorId).then((pp) => { if (pp.nome) { nome.textContent = curto(pp.nome); nome.title = pp.nome; } if (pp.fotoPerfil) pintarAvatar(av, pp.fotoPerfil, pp.nome); }).catch(() => {});
   info.appendChild(quem);
-  // Legenda em 2 linhas com "mais" (como no Instagram): tocar abre tudo, com as #hashtags e @menções como links.
-  if (post.texto) {
-    const t = comMencoes(el("p", "reel-legenda"), post.texto);
-    const mais = el("button", "reel-mais", "mais"); mais.type = "button"; mais.hidden = true;
-    const alternar = (e) => { if (e?.target?.closest?.("a")) return; const ab = t.classList.toggle("aberta"); r.classList.toggle("lendo", ab); mais.textContent = ab ? "menos" : "mais"; };
-    t.addEventListener("click", alternar); mais.addEventListener("click", (e) => { e.stopPropagation(); alternar(); });
-    requestAnimationFrame(() => { mais.hidden = t.scrollHeight <= t.clientHeight + 2; });
-    info.append(t, mais);
+  // Legenda em 1 linha com "mais" ao lado; aberta mostra tudo, com o título e as #hashtags separadas embaixo.
+  const { corpo, tags } = partesDoTexto(post.texto || "");
+  if (corpo || tags.length || post.titulo) {
+    const lg = el("div", "reel-lg"), t = el("p", "reel-legenda");
+    if (post.titulo) t.append(el("b", null, post.titulo), corpo ? " " : "");
+    if (corpo) t.appendChild(comMencoes(el("span"), corpo));
+    const mais = el("button", "reel-mais", "mais"); mais.type = "button";
+    const linha = el("div", "reel-tags"); tags.forEach((g) => { const a = el("a", null, "#" + g); a.href = `feed.html?tag=${encodeURIComponent(g.toLowerCase())}`; linha.appendChild(a); });
+    const pintar = () => { const ab = lg.classList.contains("aberta"); mais.textContent = ab ? "menos" : "mais"; mais.setAttribute("aria-expanded", String(ab)); mais.hidden = !ab && !tags.length && t.scrollWidth <= t.clientWidth + 2; };
+    const alternar = (e) => { if (e.target.closest("a") || mais.hidden) return; r.classList.toggle("lendo", lg.classList.toggle("aberta")); pintar(); };
+    lg.append(t, ...(tags.length ? [linha] : []), mais); lg.addEventListener("click", alternar);
+    requestAnimationFrame(pintar);
+    info.appendChild(lg);
   }
   // Pessoas marcadas: fotinhas empilhadas (até 3 e +N).
   if (Array.isArray(post.marcados) && post.marcados.length) info.appendChild(pessoasEmPilha(post.marcados, { classe: "reel-marcados escuro", aoAbrir: () => v.pause(), aoFechar: () => { if (!r.classList.contains("parado") && aberto) v.play().catch(() => {}); } }));
-  const meta = el("div", "reel-meta");
-  if (post.local?.nome) { const l = el("span", "reel-local"); l.append(icone("pin", "i xs"), document.createTextNode(post.local.nome)); meta.appendChild(l); }
-  meta.appendChild(el("span", null, tempoRelativo(paraData(post.criadoEm))));
-  info.appendChild(meta);
   // Barra de progresso do vídeo (fina, embaixo).
   const prog = el("div", "reel-prog"); const enche = el("i"); prog.appendChild(enche);
   v.addEventListener("timeupdate", () => { if (v.duration) enche.style.width = (v.currentTime / v.duration) * 100 + "%"; });
   r.appendChild(prog);
   barra.classList.add("reel-lado");
+  // Na coluna ficam curtir, comentar, republicar, enviar e salvar; o resto no "⋯".
+  barra.querySelector(".acao.compartilhar")?.remove();
+  const bMais = el("button", "acao mais"); bMais.type = "button"; bMais.setAttribute("aria-label", "Opções do vídeo");
+  const ic = el("span", "ic"); ic.appendChild(icone("pontos", "i s")); bMais.appendChild(ic);
+  const meu = post.autorId === eu.uid, primeiro = () => nome.textContent.split(" ")[0];
+  // Some da lista (silenciada ou bloqueada): os vídeos dela saem e o próximo aparece.
+  const tirarDela = () => r.parentElement?.querySelectorAll(".reel").forEach((x) => { if (x._post.autorId === post.autorId) { x.querySelector("video")?.pause(); x.remove(); } });
+  bMais.addEventListener("click", () => abrirOpcoes("Vídeo", [
+    { rotulo: "Compartilhar", icone: "compartilhar", fn: () => compartilharPublicacao(post) },
+    { rotulo: "Ver perfil", icone: "pessoa", fn: verPerfil },
+    meu && { rotulo: "Quem curtiu", icone: "curtir", fn: () => abrirQuemCurtiu(post) },
+    meu && { rotulo: "Estatísticas", icone: "graf", fn: () => import("./estatisticas-post.js?v=240").then((m) => m.abrirEstatisticas(post)) },
+    !meu && { rotulo: `Silenciar ${primeiro()}`, icone: "restringir", fn: async () => { await alternarSilenciar(post.autorId, nome.textContent); if (silenciado(post.autorId)) tirarDela(); } },
+    !meu && { rotulo: "Denunciar", icone: "alerta", perigo: true, fn: async () => {
+      const { abrirDenuncia } = await import("./denuncias.js?v=32");
+      abrirDenuncia({ fb, eu, tipo: "publicacao", alvoId: post.autorId, itemId: post.id, trecho: (post.texto || "").slice(0, 290), nomeAlvo: nome.textContent, aoBloquear: async () => { if (await bloquear(post.autorId, nome.textContent)) tirarDela(); } });
+    } }
+  ]));
+  barra.querySelector(".acoes-post").appendChild(bMais);
   r.append(info, barra);
   return r;
 }

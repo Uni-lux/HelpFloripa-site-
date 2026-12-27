@@ -161,7 +161,7 @@ export function retratar(raiz, { rico = false, monte = false } = {}) {
   const postico = (el, qual, r, op) => {
     const cs = getComputedStyle(el, qual); if (cs.content === "none" || cs.content === "normal" || cs.display === "none" || cs.position !== "absolute" || cs.visibility === "hidden") return;
     const o = op * Number(cs.opacity), pai = getComputedStyle(el); if (o < .03 || pai.position === "static") return;
-    let w = parseFloat(cs.width) || 0, h = parseFloat(cs.height) || 0; const x = parseFloat(cs.left), y = parseFloat(cs.top);
+    let w = parseFloat(cs.width) || 0, h = parseFloat(cs.height) || 0; const x = parseFloat(cs.left) + (parseFloat(cs.marginLeft) || 0), y = parseFloat(cs.top) + (parseFloat(cs.marginTop) || 0); // sem a margem, o tracinho da aba saía para a direita do nome (print do dono, 27/12/2026)
     if (cs.boxSizing !== "border-box") { w += ["paddingLeft", "paddingRight", "borderLeftWidth", "borderRightWidth"].reduce((s, k) => s + (parseFloat(cs[k]) || 0), 0); h += ["paddingTop", "paddingBottom", "borderTopWidth", "borderBottomWidth"].reduce((s, k) => s + (parseFloat(cs[k]) || 0), 0); }
     if (!Number.isFinite(x) || !Number.isFinite(y)) return;
     let k = 1, kx = 1, dx = 0, dy = 0; const m = /^matrix\(([^)]+)\)/.exec(cs.transform); if (m) { const q = m[1].split(",").map(Number); if (Math.abs(q[1]) > .01) return; kx = q[0]; k = q[3]; dx = q[4]; dy = q[5]; }

@@ -44,9 +44,10 @@ await p.locator("#folhaLista .vv-aba", { hasText: "Enquete" }).click(); await p.
 ok(await p.locator("#folhaLista .vv-enq-op").count() === 2 && (await p.locator("#folhaLista .vv-enq-op").first().textContent()).includes("Bruno"), "aba Enquete: opções com % e quem votou");
 await p.screenshot({ path: "saida/fa-enquete.png" });
 await p.locator("#folhaLista .vv-aba", { hasText: "Respostas" }).click(); await p.waitForTimeout(1500);
-ok(await p.locator("#folhaLista .vv-resp").count() === 1, "aba Respostas: a resposta em cartão");
+ok(await p.locator("#folhaLista .vv-resp").count() === 1, "aba Respostas: a resposta numa linha");
 await p.locator("#folhaLista .vv-resp").click(); await p.waitForTimeout(200);
-ok(await p.locator("#folhaLista .vv-resp-acoes .vv-acao").count() === 4, "tocar na resposta: Pôr no flash, Responder, Ver perfil, Apagar");
+ok(await p.locator("#folhaOpcoes.aberta #opcoesCorpo button").count() === 4, "tocar na resposta: Pôr no flash, Responder, Ver perfil, Apagar");
+await p.locator("#folhaOpcoes.aberta [data-fechar]").first().click(); await p.waitForTimeout(400);
 await p.screenshot({ path: "saida/fa-respostas.png" });
 await p.locator("#folhaLista [data-fechar]").first().click(); await p.waitForTimeout(600);
 // "respostas · ver" no próprio flash abre a atividade na aba Respostas

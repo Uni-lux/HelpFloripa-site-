@@ -9,7 +9,7 @@
 // - Barra inferior, avisos (notificações) e presença online.
 // =====================================================
 import { gravarNaRede } from "./gravar-rede.js?v=1";
-import { montarBarra, marcarBarra, anotarAvatarBarra } from "./barra-rede.js?v=36";
+import { montarBarra, marcarBarra, anotarAvatarBarra } from "./barra-rede.js?v=37";
 import { pedirLocalizacao, posicaoDe, rotuloPosicao } from "./perto.js?v=3";
 import { comRitmo, comRitmoNovo } from "./ritmo.js?v=8";
 import { garantirConversa, idConversa, decidirSolicitacao, aceitaAoEscrever } from "./conversa-acesso.js?v=7";
@@ -18,7 +18,7 @@ import { guardarFotosPub, lerFotosPub, apagarFotosPub } from "./fotos-guardadas.
 import { conferirEmail, emailPendente, MSG_EMAIL, midiaSegura } from "./seguranca.js?v=8";
 import { ouvirReclamacoes, TEXTO_RECLAMACAO, linkReclamacao } from "./avisos-reclamacoes.js?v=18";
 import { ouvirItensEquipe, TEXTO_EQUIPE, linkEquipe } from "./avisos-equipe.js?v=3";
-import "./painel-avisos.js?v=89";
+import "./painel-avisos.js?v=90";
 import { pintarVideoDaCapa } from "./capa-perfil.js?v=1";
 import { docComValidade, docsComValidade, docsPorIds, esquecer } from "./leituras.js?v=9";
 import { docRapido } from "./rapido.js?v=1";
@@ -1463,16 +1463,17 @@ export function blocoEnquete(item, { tipo = "d", escura = false } = {}) {
     const acertos = total ? Math.round((contas[e.certa] / total) * 100) : 0;
     const resps = `${numero(total)} ${total === 1 ? "resposta" : "respostas"}`;
     if (teste) rodTx.textContent = !pronto ? "Carregando..."
-      : souAutor ? (temContas ? (total ? `${resps} · ${acertos}% acertaram` : "Ninguém respondeu ainda · você vê as respostas chegando") : "Carregando...")
-      : meu === null ? (acabou ? `Resposta certa: ${"ABCD"[e.certa]}` : "Toque na resposta que você acha certa (uma chance)")
+      : souAutor ? (temContas ? (total ? `${resps} · ${acertos}% acertaram` : "Ninguém respondeu ainda") : "Carregando...")
+      : meu === null ? (acabou ? `Resposta certa: ${"ABCD"[e.certa]}` : escura ? "Uma chance só" : "Toque na resposta que você acha certa (uma chance)")
       : meu === e.certa ? `Você acertou!${temContas && total ? ` · ${acertos}% acertaram` : ""}`
       : `Não foi dessa vez · a certa era a ${"ABCD"[e.certa]}${temContas && total ? ` · ${acertos}% acertaram` : ""}`;
     else rodTx.textContent = (!pronto && (souAutor || acabou)) /* quem só vai votar já lê o convite, sem "Carregando" */ || (precisaContas() && !temContas && lendo) ? "Carregando..."
       : acabou ? `Resultado final${temContas ? " · " + votos.slice(0, -3) : ""}`
-      : meu !== null && !mostrar ? `Voto registrado${anon ? " (anônimo)" : ""} · o resultado sai ${fim ? "em " + dataCurta(fim) : "no fim"} e você recebe uma notificação`
-      : souAutor && temContas && !total ? "Nenhum voto ainda · você vê os votos chegando"
-      : souAutor && temContas ? `${votos.slice(0, -3)} · só você vê até acabar`
+      : meu !== null && !mostrar ? escura ? `Voto registrado · resultado ${fim ? "em " + dataCurta(fim) : "no fim"}` : `Voto registrado${anon ? " (anônimo)" : ""} · o resultado sai ${fim ? "em " + dataCurta(fim) : "no fim"} e você recebe uma notificação`
+      : souAutor && temContas && !total ? "Nenhum voto ainda"
+      : souAutor && temContas ? `${votos.slice(0, -3)} · só você vê${escura ? "" : " até acabar"}`
       : meu !== null ? `${votos}seu voto foi registrado${anon ? " (anônimo)" : ""}`
+      : escura ? votos.slice(0, -3) // no Flash a figurinha fala por si
       : anon ? `${votos}voto anônimo: ninguém vê em quem você votou`
       : `${votos}toque para votar (um voto, sem troca)`;
     // Contagem regressiva enquanto estiver na tela
@@ -1660,7 +1661,7 @@ export async function verRespostasCaixa(item, alvo, aoMudar) {
       acao("chat", "Responder", () => responderNoChat(r.uid, cartaoRespostaCaixa(item.caixa, r, alvo)));
     }
     // Pôr a resposta no seu flash (como no Instagram): pergunta + resposta, sem o nome de quem respondeu.
-    acao("raio", "No flash", () => import("./stories.js?v=244").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
+    acao("raio", "No flash", () => import("./stories.js?v=245").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
     acao("lixo", "Apagar", async () => {
       if (!(await confirmarHF({ titulo: "Apagar esta resposta?", texto: "Ela some da sua caixa de perguntas.", ok: "Apagar", icone: "lixo" }))) return;
       try { await fb.deleteDoc(fb.doc(fb.db, "caixa_respostas", r.id)); todas = todas.filter((x) => x.id !== r.id); pintarNums(); pintarLista(); aoMudar?.(); } catch (e) { toast("Não foi possível apagar: " + erroAmigavel(e)); }
@@ -2511,7 +2512,7 @@ export const linkPublicacao = (post) => `${location.origin}${location.pathname.r
 // Compartilhar: no seu flash (como no Instagram), pelo Mensagens ou o link (outros apps).
 export async function compartilharPublicacao(post) {
   abrirOpcoes("Compartilhar", [
-    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=244").then((m) => m.compartilharNoFlash(post)); } },
+    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=245").then((m) => m.compartilharNoFlash(post)); } },
     { rotulo: "Enviar pelo Mensagens", icone: "enviar", fn: () => enviarParaAmigos(post) },
     { rotulo: "Compartilhar link", icone: "compartilhar", fn: () => compartilharLink(post) }
   ]);

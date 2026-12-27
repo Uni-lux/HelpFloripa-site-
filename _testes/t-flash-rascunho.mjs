@@ -61,7 +61,7 @@ await p.goto(p.url().split("?")[0] + `?flash=${f1}`); await p.waitForTimeout(350
 await p.waitForSelector(".story-visor", { timeout: 10000 }).catch(() => {});
 await p.locator(".story-cx .cx-ver").click(); await p.waitForTimeout(1500);
 await p.locator("#folhaLista .vv-resp").click(); await p.waitForTimeout(200);
-await p.locator("#folhaLista .vv-acao", { hasText: "Pôr no flash" }).click(); await p.waitForTimeout(2500);
+await p.locator("#opcoesCorpo button", { hasText: "Pôr no flash" }).click(); await p.waitForTimeout(2500);
 ok(await p.locator(".flash-criar .flash-ft.ft-3").count() === 1, "resposta da caixa entra como figurinha por cima");
 await p.locator(".flash-ferr-btn[aria-label^='Fotos']").tap(); await p.waitForTimeout(300);
 const [fc] = await Promise.all([p.waitForEvent("filechooser"), p.locator(".fig-pilula", { hasText: "Trocar o fundo" }).tap()]);
