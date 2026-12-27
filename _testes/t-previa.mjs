@@ -31,8 +31,8 @@ await p.screenshot({ path: "saida/previa-perfil.png" });
 const geral = await p.locator(".pv-nota-geral").textContent();
 ok(geral.includes("4,5") && geral.includes("4 avaliações"), "média geral das estrelas: " + geral.trim());
 ok((await p.locator(".pv-neg").first().locator(".pv-nota").textContent()).includes("4,5"), "estrelas no negócio");
-ok(await p.locator(".pv-verif").count() === 1, "selo de perfil verificado");
-ok((await p.locator(".pv-chip").first().textContent()) === "@brunoreparos", "@ no chip: " + await p.locator(".pv-chip").first().textContent());
+ok(await p.locator(".pv-perfil h3 svg").count() === 1, "selo de perfil verificado");
+ok((await p.locator(".pv-id").textContent()).startsWith("@brunoreparos"), "@ e cidade numa linha: " + await p.locator(".pv-id").textContent());
 ok(await p.evaluate(() => getComputedStyle(document.querySelector(".pv-fundo")).userSelect) === "none", "segurar não seleciona o texto da gaveta");
 
 // voltar fecha só a prévia
