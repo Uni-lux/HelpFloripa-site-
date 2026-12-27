@@ -28,14 +28,12 @@ p.on("pageerror", (e) => erros.push(e.message));
 await p.waitForSelector("#marcaTopo svg", { timeout: 25000 });
 
 // ---------- Presentes ----------
-await p.goto(BASE + "presentes.html"); await p.waitForSelector(".pr-aba small", { timeout: 20000 }); await p.waitForTimeout(1500);
+await p.goto(BASE + "presentes.html"); await p.waitForSelector("#prCorpo > :not(.ent-vazio), .pr-vazio", { timeout: 20000 }); await p.waitForTimeout(1500);
 ok(await p.locator("header.topo-app .topo-tit").textContent() === "Presentes" && await p.locator("header .marca").count() === 0, "presentes com topo de app (sem a marca antiga)");
-ok(await p.locator(".pr-aba").count() === 2 && !/Carregando/.test(await p.locator(".pr-aba small").first().textContent()), "abas Recebidos/Enviados em cartões com o resumo");
-await p.locator("#prEnviar").click(); await p.waitForSelector(".pr-ocasioes .op-card", { timeout: 10000 });
-ok(await p.locator(".pr-ocasioes .op-card").count() === 7, "ocasião em 7 cartões com ícone e explicação");
-const ordem = await p.locator(".pr-folha .pr-passo h3").allTextContents();
-ok(ordem.slice(0, 3).join("|") === "Para quem|A ocasião|O presente", `ordem: ${ordem.join(" → ")}`);
-ok((await p.locator(".pr-folha .op-sec").allTextContents()).join("|") === "Na hora|De um negócio|Mobilidade", "presentes em grupos: na hora, de um negócio, mobilidade");
+ok(await p.locator("#prAbas button").count() === 2, "abas Recebidos e Enviados em texto");
+await p.locator("#prEnviar").click(); await p.waitForSelector(".pr-ocasioes button", { timeout: 10000 });
+ok(await p.locator(".pr-ocasioes button").count() === 7, "sete ocasiões numa fileira");
+ok((await p.locator(".pr-tipo").allTextContents()).join("|") === "Mimo|Dinheiro|Produto|Vale|Corrida|Entrega", "os seis presentes lado a lado");
 await p.locator('[data-ocasiao="aniversario"]').click(); await p.waitForTimeout(200);
 ok((await p.locator("#prMensagem").inputValue()).startsWith("Feliz aniversário"), "ocasião preenche o recado");
 await p.locator(".ent-folha [data-fechar]").first().click(); await p.waitForTimeout(400);

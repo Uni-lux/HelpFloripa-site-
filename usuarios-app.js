@@ -1390,7 +1390,7 @@ function desenharDuoCapa(cab, uid, dono, vinculos = []) {
     // (duo-cartao.js) com os dois, desde quando, a frase, o álbum do casal e as ações.
     btn.setAttribute("aria-haspopup", "dialog");
     obterPerfil(duo.outro).then((o) => btn.setAttribute("aria-label", `${papel}: ${o.nome || "Usuário"}`));
-    if (proprio && !adiantou) { adiantou = true; setTimeout(() => import("./duo-cartao.js?v=17").then((m) => m.adiantarFotosDuo(fb, eu.uid, uid, duo.outro)).catch(() => {}), 3000); } // depois do resto da página
+    if (proprio && !adiantou) { adiantou = true; setTimeout(() => import("./duo-cartao.js?v=18").then((m) => m.adiantarFotosDuo(fb, eu.uid, uid, duo.outro)).catch(() => {}), 3000); } // depois do resto da página
     // 17/11/2026 (pedido dele, com o desenho): a rosinha abre a GAVETINHA (prévia compacta ao lado da foto); o cartão
     // grande fica no botão de dentro dela. A gavetinha abre na hora (sem esperar o import) e engole o toque de fora.
     let abrindo = false;
@@ -1400,7 +1400,7 @@ function desenharDuoCapa(cab, uid, dono, vinculos = []) {
       abrindo = true;
       btn.classList.add("ativa"); btn.setAttribute("aria-expanded", "true"); navigator.vibrate?.(6);
       try {
-        const [{ abrirPreviaDuo }, perfil] = await Promise.all([import("./duo-cartao.js?v=17"), obterPerfil(duo.outro).catch(() => null)]);
+        const [{ abrirPreviaDuo }, perfil] = await Promise.all([import("./duo-cartao.js?v=18"), obterPerfil(duo.outro).catch(() => null)]);
         const fimCartao = () => { btn.classList.remove("ativa"); btn.setAttribute("aria-expanded", "false"); };
         abrirPreviaDuo({
           fb, eu: eu.uid, dono: { uid, nome: dono.nome, fotoPerfil: dono.fotoPerfil },

@@ -304,6 +304,7 @@ function blocoOferta() {
   of.append(menos, meio, mais);
   const faixa = () => faixaValor(S.mod, S.rota?.km || 0, minutosDe(S.mod));
   const mostrar = () => {
+    if (!S.rota) { inp.value = "…"; dica.textContent = "Calculando o valor"; atualizarBotao(); return; }
     inp.value = reais(S.valor);
     const f = faixa();
     const baixo = S.valor < f.baixo;
@@ -330,7 +331,7 @@ function linhaQuem() {
 }
 function atualizarBotao() {
   const b = $("btPedir"); if (!b) return;
-  const falta = !S.origem ? "Escolha de onde sai" : !S.destino ? "Escolha o destino" : (S.servico === "entrega" && S.oque.trim().length < 2) ? "Diga o que vai" : "";
+  const falta = !S.origem ? "Escolha de onde sai" : !S.destino ? "Escolha o destino" : (S.servico === "entrega" && S.oque.trim().length < 2) ? "Diga o que vai" : !S.rota ? "Calculando..." : ""; // antes da rota o valor ainda era R$ 0,00
   b.disabled = !!falta || enviando;
   b.textContent = enviando ? "Pedindo..." : falta || `${SERVICOS[S.servico].acao} · ${reais(S.valor)}`;
 }
@@ -347,7 +348,7 @@ async function aoMudarRota(soVeiculo = false) {
     return;
   }
   if (soVeiculo && S.rota) return;
-  const g = ++geracaoRota;
+  const g = ++geracaoRota; S.rota = null; atualizarBotao();
   const r = await buscarRota(S.origem, S.destino, veiculoDe(S.mod));
   if (g !== geracaoRota || vista !== "pedir") return;
   S.rota = r;

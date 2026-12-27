@@ -27,11 +27,10 @@ ok(await p.locator(".hf-confirma-fundo").count() === 1, "formulário mexido perg
 await p.locator(".hf-confirma-fundo button", { hasText: "Continuar" }).click(); await p.waitForTimeout(400);
 ok(await p.locator(".pc").count() === 1 && (await p.locator("#pcNome").inputValue()) === "Mimi", "Continuar mantém o que foi escrito");
 await p.keyboard.press("Escape"); await p.waitForTimeout(300); await p.locator(".hf-confirma-fundo button", { hasText: "Sair" }).click().catch(() => {}); await p.waitForTimeout(300);
-await p.goto(BASE + "presentes.html?aba=enviar"); await p.waitForSelector(".pr-passo", { timeout: 20000 }); await p.waitForTimeout(1500);
-ok(await p.locator(".pr-passo-n").count() >= 2, "presente em passos numerados");
+await p.goto(BASE + "presentes.html?aba=enviar"); await p.waitForSelector(".pr-tipos", { timeout: 20000 }); await p.waitForTimeout(1500);
+ok((await p.locator(".pr-folha h3").allTextContents()).join("|") === "Para|Presente|Recado (opcional)", "enviar em três partes, já no mimo");
 await p.locator("#prBusca").fill("brunoreparos"); await p.waitForSelector("[data-achado]", { timeout: 10000 }); await p.locator("[data-achado]").first().click(); await p.waitForTimeout(1200);
-const x = await p.locator(".ent-quem .x").evaluate((b) => { const s = getComputedStyle(b); return { r: s.borderRadius, w: b.getBoundingClientRect().width }; });
-ok(x.r === "50%" && x.w === 36, "botão de trocar a pessoa redondo (sem o quadrado branco)");
+ok(/^Trocar$/.test(await p.locator(".pr-trocar").textContent()), "dá para trocar a pessoa");
 await p.locator('[data-tipo="pix"]').click(); await p.waitForTimeout(400);
 await p.locator(".ent-folha .ent-chip").first().click(); await p.waitForTimeout(300);
 ok(!(await p.locator("#prResumo").isHidden()) && (await p.locator("#prResumo").textContent()).includes("R$"), "resumo antes de enviar");

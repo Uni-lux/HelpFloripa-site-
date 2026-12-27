@@ -12,7 +12,7 @@ const PERFIL_NATIVO = true;
 // Quadro → páginas dele que o app desenha (página → nome da tela; a 1ª é a da aba).
 const QUADROS = {
   perfil: { "usuarios.html": "perfil", "configuracoes.html": "config", "social.html": "social" },
-  pagina: { "suporte.html": "suporte", "notas.html": "notas", "configuracoes.html": "config", "social.html": "social", "notificacoes.html": "avisos", "negocios.html": "negocios" }, // 27/12/2026: abertas por cima da aba (rede-app.js abrirPagina); servem para qualquer app com as telas
+  pagina: { "suporte.html": "suporte", "notas.html": "notas", "configuracoes.html": "config", "social.html": "social", "notificacoes.html": "avisos", "negocios.html": "negocios", "presentes.html": "presentes" }, // 27/12/2026: abertas por cima da aba (rede-app.js abrirPagina); servem para qualquer app com as telas
   mural: { "mural.html": "comunidade" }, // 27/12/2026
   feed: { "feed.html": "diario" }, // e "explorar", no mesmo quadro (27/12/2026). 26/12/2026: precisa do app com TelaRetrato versão 2 (rolagem avisada, dois toques, vídeo)
 };
