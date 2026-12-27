@@ -15,7 +15,7 @@ import { textoAviso, detalheEnquete, guardarCopia, lerCopia, criarMiniaturas } f
 import { docsPorIds } from "./leituras.js?v=9";
 import { ligarPuxar } from "./puxar-atualizar.js?v=29";
 import { pilulaNovidades } from "./novidades.js?v=1";
-import { ligarTelaNativa } from "./tela-nativa.js?v=20";
+import { ligarTelaNativa } from "./tela-nativa.js?v=21";
 
 let vistoAntes = 0, ultimo = null, abriuPedida = false, lista = null, tela = null, temAlgo = false;
 const minis = new Map();

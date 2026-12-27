@@ -7,7 +7,7 @@
 // Abrir: abrirInsightsNegocio(negocio, { aoEditar }) · negocios.html?insights=ID
 // =====================================================
 import { $, el, icone, fb, eu, dados, toast, numero, criarFolha, abrirFolha, urlSegura, pintarAvatar } from "./rede.js?v=274";
-import { lerPlano, ehPago, abrirPlanos } from "./planos.js?v=71";
+import { lerPlano, ehPago, abrirPlanos } from "./planos.js?v=72";
 import { lerStats, listaDias, somarPeriodo, dataDoDia, chaveItem, chaveAnuncio, ORIGENS, ACOES, CONTATOS } from "./estat-negocio.js?v=2";
 import { baixarPlanilhaMulti } from "./planilha.js?v=5";
 
@@ -51,7 +51,7 @@ async function carregar(n) {
 export async function abrirInsightsNegocio(n, opcoes = {}) {
   const f = criarFolha("folhaInsNeg", { titulo: "Estatísticas", classe: "cheia ni-folha", corpoClasse: "folha-corpo ni-corpo" });
   f.dataset.tipo = n.tipo;
-  $("t_folhaInsNeg").textContent = "Estatísticas do negócio";
+  $("t_folhaInsNeg").textContent = "Estatísticas";
   const corpo = $("c_folhaInsNeg");
   corpo.replaceChildren(el("div", "ni-carregando", "Calculando as estatísticas..."));
   abrirFolha("folhaInsNeg");
@@ -63,13 +63,9 @@ export async function abrirInsightsNegocio(n, opcoes = {}) {
   pintar();
 }
 
-function secao(titulo, sub, ic) {
+function secao(titulo) {
   const s = el("section", "ni-secao");
-  const cab = el("div", "ni-secao-cab");
-  if (ic) { const i = el("span", "ni-secao-ic"); i.appendChild(icone(ic, "i s")); cab.appendChild(i); }
-  const tx = el("div"); tx.append(el("h3", null, titulo)); if (sub) tx.appendChild(el("p", null, sub));
-  cab.appendChild(tx);
-  s.appendChild(cab);
+  s.appendChild(el("h3", null, titulo));
   return s;
 }
 function barra(rot, valor, total, { ic = "", extra = "", destaque = false } = {}) {
@@ -97,7 +93,7 @@ function montar(corpo, n, D, dias, trocar, opcoes) {
   const topo = el("div", "ni-topo");
   const quem = el("div", "ni-quem");
   const av = el("div", "avatar"); pintarAvatar(av, n.foto, n.nome);
-  const qt = el("div"); qt.append(el("strong", null, n.nome || ROTULO_TIPO[n.tipo]), el("span", "ni-tipo", ROTULO_TIPO[n.tipo] || ""));
+  const qt = el("div"); qt.append(el("strong", null, n.nome || ROTULO_TIPO[n.tipo]), el("small", null, ROTULO_TIPO[n.tipo] || ""));
   quem.append(av, qt);
   const per = el("div", "ni-periodo"); per.setAttribute("role", "tablist");
   // 90 dias e o Excel vêm em todos os planos pagos (a partir do Plus): sem plano o botão mostra a etiqueta e abre os planos.
@@ -109,7 +105,7 @@ function montar(corpo, n, D, dias, trocar, opcoes) {
     b.addEventListener("click", () => (travado ? verPlanos() : trocar(d)));
     per.appendChild(b);
   });
-  const intervalo = el("small", "ni-intervalo", `${dataCurta(listaDias(dias)[0])} – ${dataCurta(listaDias(dias)[dias - 1])} · comparado com os ${dias} dias anteriores`);
+  const intervalo = el("small", "ni-intervalo", `${dataCurta(listaDias(dias)[0])} – ${dataCurta(listaDias(dias)[dias - 1])} · comparado com os ${dias} dias de antes`);
   topo.append(quem, per, intervalo);
   corpo.appendChild(topo);
   if (D.semRegras) {
@@ -123,23 +119,23 @@ function montar(corpo, n, D, dias, trocar, opcoes) {
   const kpis = el("div", "ni-kpis");
   const kpi = (ic, rot, valor, cmp, dica, principal = false) => {
     const c = el("div", "ni-kpi" + (principal ? " principal" : ""));
-    const r = el("span", "rot"); r.append(icone(ic, "i xs"), document.createTextNode(rot));
+    const r = el("span", "rot", rot);
     c.append(r, el("strong", null, valor));
     if (cmp) c.appendChild(el("small", "cmp " + cmp.cls, cmp.txt));
     if (dica) c.appendChild(el("small", "dica", dica));
     kpis.appendChild(c);
   };
-  kpi("olho", "Visitas ao perfil", numero(atual.v), variacao(atual.v, antes.v), "pessoas por dia, somadas", true);
-  kpi("chat", "Contatos", numero(atual.contatos), variacao(atual.contatos, antes.contatos), "WhatsApp, chat, pedidos e orçamentos");
+  kpi("olho", "Visitas ao perfil", numero(atual.v), variacao(atual.v, antes.v));
+  kpi("chat", "Contatos", numero(atual.contatos), variacao(atual.contatos, antes.contatos));
   const difTaxa = (taxa - taxaAntes) * 100;
-  kpi("graf", "Taxa de contato", atual.v ? pct(taxa) : "—", atual.v && antes.v ? { txt: Math.abs(difTaxa) < 0.5 ? "= período anterior" : `${difTaxa > 0 ? "▲" : "▼"} ${Math.abs(difTaxa).toFixed(1).replace(".", ",")} p.p.`, cls: Math.abs(difTaxa) < 0.5 ? "" : difTaxa > 0 ? "sobe" : "desce" } : null, "de cada 100 visitas");
+  kpi("graf", "Taxa de contato", atual.v ? pct(taxa) : "—", atual.v && antes.v ? { txt: Math.abs(difTaxa) < 0.5 ? "= período anterior" : `${difTaxa > 0 ? "▲" : "▼"} ${Math.abs(difTaxa).toFixed(1).replace(".", ",")} p.p.`, cls: Math.abs(difTaxa) < 0.5 ? "" : difTaxa > 0 ? "sobe" : "desce" } : null);
   const mediaGeral = mediaDe(D.avaliacoes);
   kpi("estrela", "Avaliação", D.avaliacoes.length ? mediaGeral.toFixed(1).replace(".", ",") : "—", avPer.length ? { txt: `+${avPer.length} ${avPer.length === 1 ? "nova" : "novas"} no período`, cls: "sobe" } : null, `${numero(D.avaliacoes.length)} ${D.avaliacoes.length === 1 ? "avaliação" : "avaliações"} no total`);
   corpo.appendChild(kpis);
 
   // ---------- gráfico: visitas e contatos por dia ----------
   {
-    const s = secao("Visitas e contatos", "dia a dia, com o período anterior pontilhado", "graf");
+    const s = secao("Visitas e contatos");
     const leg = el("div", "ni-legenda");
     leg.append(el("span", "v", "Visitas"), el("span", "c", "Contatos"), el("span", "p", "Visitas no período anterior"));
     s.append(leg, graficoDias(atual.serie, antes.serie));
@@ -148,7 +144,7 @@ function montar(corpo, n, D, dias, trocar, opcoes) {
 
   // ---------- funil ----------
   {
-    const s = secao("Funil de conversão", "de quem viu o perfil até quem chamou você", "graf");
+    const s = secao("Funil de conversão");
     const etapas = n.tipo === "imoveis"
       ? [["Visitas ao perfil", atual.v], ["Viram um imóvel", Object.entries(atual.it).filter(([k]) => k.startsWith("an_")).reduce((t, [, q]) => t + q, 0)], ["Contatos", atual.contatos]]
       : [["Visitas ao perfil", atual.v], ["Contatos", atual.contatos], [rotFinal, Number(atual.a[chaveFinal]) || 0]];
@@ -168,7 +164,7 @@ function montar(corpo, n, D, dias, trocar, opcoes) {
 
   // ---------- ações dos clientes ----------
   {
-    const s = secao("O que os clientes fizeram", "cada pessoa conta uma vez por dia em cada ação", "pontos");
+    const s = secao("O que os clientes fizeram");
     const lista = Object.keys(ACOES).map((k) => [k, Number(atual.a[k]) || 0, Number(antes.a[k]) || 0]).filter(([, q, qa]) => q || qa);
     if (!lista.length) s.appendChild(el("p", "ni-vazio", "Ainda sem ações no período. Elas aparecem quando alguém toca no WhatsApp, manda mensagem, pede orçamento, abre a rota, o site ou o Instagram, copia o cupom ou compartilha o perfil."));
     else {
@@ -183,7 +179,7 @@ function montar(corpo, n, D, dias, trocar, opcoes) {
 
   // ---------- de onde vieram ----------
   {
-    const s = secao("Como encontraram você", "onde a pessoa estava quando abriu o perfil", "bussola");
+    const s = secao("Como encontraram você");
     const tot = Object.values(atual.o).reduce((t, q) => t + q, 0);
     if (!tot) s.appendChild(el("p", "ni-vazio", "Ainda sem visitas no período."));
     else Object.entries(atual.o).sort((a, b) => b[1] - a[1]).forEach(([k, q]) => s.appendChild(barra(ORIGENS[k] || k, q, tot, { ic: ICONE_ORIGEM[k] || "mais", extra: pct(q / tot) })));
@@ -193,7 +189,7 @@ function montar(corpo, n, D, dias, trocar, opcoes) {
   // ---------- quando visitam ----------
   const pico = melhorHorario(atual);
   {
-    const s = secao("Quando visitam", "dia da semana × horário (Brasília)", "relogio");
+    const s = secao("Quando visitam");
     if (!atual.v) s.appendChild(el("p", "ni-vazio", "Ainda sem visitas no período."));
     else {
       if (pico) {
@@ -213,7 +209,7 @@ function montar(corpo, n, D, dias, trocar, opcoes) {
     D.anuncios.forEach((a) => { const k = chaveAnuncio(a.id); if (k) nomes.set(k, { nome: a.titulo || "Imóvel", foto: (a.fotos || [])[0], preco: a.preco }); });
     const top = Object.entries(atual.it).sort((a, b) => b[1] - a[1]).slice(0, 8);
     const titulo = { servicos: "Serviços mais procurados", delivery: "Pratos mais vistos", lojinha: "Produtos mais vistos", imoveis: "Imóveis mais vistos", saude: "Atendimentos mais procurados", automotivo: "Serviços mais procurados" }[n.tipo];
-    const s = secao(titulo, n.tipo === "servicos" ? "serviços tocados em \"Pedir\"" : n.tipo === "delivery" ? "pratos colocados no carrinho" : "abertos pelos clientes", "fotos");
+    const s = secao(titulo);
     if (!top.length) s.appendChild(el("p", "ni-vazio", "Ainda sem itens vistos no período."));
     else {
       const max = top[0][1];
@@ -234,7 +230,7 @@ function montar(corpo, n, D, dias, trocar, opcoes) {
 
   // ---------- avaliações e reclamações ----------
   {
-    const s = secao("Avaliações", "o que os clientes acham do seu atendimento", "estrela");
+    const s = secao("Avaliações");
     if (!D.avaliacoes.length) s.appendChild(el("p", "ni-vazio", "Ainda sem avaliações. Depois de cada atendimento, peça uma pelo chat (menu ⋮ › Pedir avaliação)."));
     else {
       const resumo = el("div", "ni-aval");
@@ -278,12 +274,10 @@ function montar(corpo, n, D, dias, trocar, opcoes) {
   {
     const dicas = gerarDicas(n, atual, antes, D, pico, taxa);
     if (dicas.length) {
-      const s = secao("Dicas para crescer", "geradas a partir dos seus números", "trofeu");
+      const s = secao("Dicas para crescer");
       dicas.slice(0, 5).forEach(([ic, titulo, texto, acao]) => {
-        const d = el("div", "ni-dica");
-        const i = el("span", "ic"); i.appendChild(icone(ic, "i s"));
-        const tx = el("div"); tx.append(el("strong", null, titulo), el("p", null, texto));
-        d.append(i, tx);
+        const d = el("details", "ni-dica"), sm = el("summary"), tx = el("div");
+        sm.append(icone(ic, "i s"), el("strong", null, titulo)); tx.appendChild(el("p", null, texto)); d.append(sm, tx);
         if (acao && opcoes.aoEditar) {
           const b = el("button", "btn sec mini", acao); b.type = "button";
           b.addEventListener("click", () => { history.back(); setTimeout(() => opcoes.aoEditar(n), 250); });
@@ -301,7 +295,7 @@ function montar(corpo, n, D, dias, trocar, opcoes) {
   bx.append(icone("doc", "i s"), document.createTextNode("Baixar relatório (Excel)"));
   if (!D.pro) { bx.classList.add("travado"); bx.appendChild(el("span", "ni-pro", "PLUS")); bx.title = "Disponível a partir do plano Plus"; }
   bx.addEventListener("click", () => (D.pro ? baixarRelatorio(n, atual, antes, dias, D, avPer, avAntes) : verPlanos()));
-  rodape.append(bx, el("p", null, "Como contamos: cada pessoa conta uma vez por dia (visita e cada ação). Você não entra nas contas, e o Help Floripa não mostra quem visitou, só quantos. Dias e horários no horário de Brasília."));
+  const como = el("details", "ni-dica"); como.append(el("summary", null, "Como contamos"), el("p", null, "Cada pessoa conta uma vez por dia (visita e cada ação). Você não entra nas contas, e o Help Floripa não mostra quem visitou, só quantos. Dias e horários no horário de Brasília.")); rodape.append(bx, como);
   corpo.appendChild(rodape);
 }
 

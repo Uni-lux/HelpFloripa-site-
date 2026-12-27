@@ -6,7 +6,7 @@
 process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8085";
 import { initializeApp } from "firebase-admin/app"; import { getFirestore, Timestamp } from "firebase-admin/firestore";
 import { readFileSync } from "node:fs";
-import { navegador, entrar, USUARIOS as U, BASE } from "./nav.mjs";
+import { navegador, entrar, USUARIOS as U, BASE, abrirNegocio } from "./nav.mjs";
 const ok = (c, t) => { console.log(c ? "  ✔" : "  ✘", t); if (!c) process.exitCode = 1; };
 initializeApp({ projectId: "demo-hf" }); const db = getFirestore();
 const dia = 864e5;
@@ -28,28 +28,26 @@ const B = await navegador({ mobile: true });
 const b = await entrar(B.ctx, "bruno", "negocios.html?planos=1");
 await b.waitForSelector(".pl-card", { timeout: 20000 });
 const cab = (await b.locator(".pl-tabela .pl-lin.cab span").allTextContents()).join(" | ");
-ok(cab === "Recursos | Grátis | Plus | Pro | Premium", "tabela com a coluna Grátis: " + cab);
+ok(cab === " | Grátis | Plus | Pro | Premium", "tabela com a coluna Grátis: " + cab);
 const linhaItens = (await b.locator(".pl-tabela .pl-lin", { hasText: "Itens" }).first().textContent()).replace(/\s+/g, " ");
 ok(linhaItens.includes("3") && linhaItens.includes("12"), "linha dos itens: grátis 3, planos 12 → " + linhaItens);
 await b.locator(".pl-card[data-plano='plus']").click(); await b.waitForTimeout(300);
-const heroPlus = (await b.textContent(".pl-hero")).replace(/\s+/g, " ");
-ok(heroPlus.includes("Plano Plus") && heroPlus.includes("29,90") && heroPlus.includes("por dia") && heroPlus.includes("Espaços de destaque nas vitrines"), "tocar no Plus: o topo fala do Plus (R$ 29,90, por dia, o que libera)");
+const heroPlus = (await b.innerText(".pl-card.on")).replace(/\s+/g, " ");
+ok(heroPlus.includes("Plus") && heroPlus.includes("29,90") && heroPlus.includes("por mês") && heroPlus.includes("Espaços de destaque nas vitrines"), "tocar no Plus: a linha mostra o que ele libera (R$ 29,90 por mês)");
 await b.screenshot({ path: "saida/gp-plus.png" });
 await b.locator(".pl-card[data-plano='premium']").click(); await b.waitForTimeout(300);
-const heroPrem = (await b.textContent(".pl-hero")).replace(/\s+/g, " ");
-ok(heroPrem.includes("Plano Premium") && heroPrem.includes("59,90") && heroPrem.includes("1º lugar de cada vitrine") && await b.locator(".pl-hero[data-plano='premium']").count() === 1, "tocar no Premium: o topo muda para o Premium (R$ 59,90)");
-await b.locator(".pl-tabela").scrollIntoViewIfNeeded(); await b.screenshot({ path: "saida/gp-tabela.png" });
+const heroPrem = (await b.innerText(".pl-card.on")).replace(/\s+/g, " ");
+ok(heroPrem.includes("Premium") && heroPrem.includes("59,90") && heroPrem.includes("1º lugar de cada vitrine") && await b.locator(".pl-libera:visible").count() === 1, "tocar no Premium: só o que ele libera à vista (R$ 59,90)");
+ok(!(await b.locator(".pl-tabela").isVisible()), "a comparação começa fechada"); await b.locator(".pl-comparar summary").click(); await b.locator(".pl-tabela").scrollIntoViewIfNeeded(); await b.screenshot({ path: "saida/gp-tabela.png" });
 const larg = await b.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
 ok(larg[0] <= larg[1], `tabela de 5 colunas cabe no celular (${larg[0]} ≤ ${larg[1]})`);
 
 // ---------- 2) editor: o que é do Plus ----------
 await b.goto(BASE + "negocios.html"); await b.waitForSelector("#neg-servicos", { timeout: 20000 }); await b.waitForTimeout(1500);
-ok((await b.textContent("#neg-servicos .ng-est")).includes("PLUS"), "estatísticas travadas no grátis (PLUS)");
-ok((await b.$eval("#neg-servicos .capa", (e) => getComputedStyle(e).getPropertyValue("--img"))).includes("Q0FQQURP") && (await b.textContent("#neg-servicos .ng-capa-plus")).includes("Capa visível com plano"), "cartão em Meus negócios mostra a capa escolhida (e avisa que é do plano)");
-await b.locator("#neg-servicos").scrollIntoViewIfNeeded(); await b.screenshot({ path: "saida/gp-cartao-capa.png" });
-await b.locator("#neg-servicos .ng-pri").click(); await b.waitForSelector("#folhaNegocio.aberta", { timeout: 8000 }); await b.waitForTimeout(600);
+await abrirNegocio(b, "servicos"); ok((await b.textContent("#ngEstat")).includes("Com plano"), "estatísticas travadas no grátis"); await b.screenshot({ path: "saida/gp-negocio.png" });
+await b.locator("#ngEditar").click(); await b.waitForSelector("#folhaNegocio.aberta", { timeout: 8000 }); await b.waitForTimeout(600);
 ok(await b.locator("#folhaNegocio .neg-item.so-plano").count() === 3 && await b.locator("#folhaNegocio .neg-foto.so-plano").count() === 2, "itens 4–6 e fotos 2–3 marcados PLUS (guardados, não aparecem)");
-ok(await b.locator("#folhaNegocio .ng-plus-campo").count() === 2, "capa e links com o aviso do plano");
+ok((await b.$eval("#negCapa .ng-capa-foto", (e) => e.style.backgroundImage)).includes("Q0FQQURP") && await b.locator("#folhaNegocio .ng-plus-campo").count() === 2, "capa e links com o aviso do plano");
 await b.locator("#folhaNegocio .neg-item.so-plano").first().scrollIntoViewIfNeeded(); await b.screenshot({ path: "saida/gp-editor.png" });
 await B.browser.close();
 
@@ -70,8 +68,8 @@ ok((await a.textContent(".conteudo")).includes("Conversar pelo chat"), "contato 
 await a.screenshot({ path: "saida/gp-vitrine-gratis.png", fullPage: true });
 
 // ---------- 4) para anunciar: conta verificada ----------
-await a.goto(BASE + "negocios.html"); await a.waitForSelector(".ng-novo", { timeout: 20000 }); await a.waitForTimeout(800);
-await a.locator(".ng-novo.servicos").click();
+await a.goto(BASE + "negocios.html"); await a.waitForSelector("#criarNegocios .ng-criar", { timeout: 20000 }); await a.waitForTimeout(800);
+await a.locator("#criarNegocios .ng-criar >> nth=0").click();
 await a.waitForSelector(".hf-confirma", { timeout: 5000 });
 ok((await a.textContent(".hf-confirma")).includes("Verifique sua conta para anunciar"), "conta não verificada: pede a verificação antes de criar o perfil");
 await a.screenshot({ path: "saida/gp-verificar.png" });

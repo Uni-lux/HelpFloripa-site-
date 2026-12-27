@@ -6,7 +6,7 @@
 // (precisa das regras do repositório: tipo saude, comunidade e programa_banidos)
 process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8085";
 import { initializeApp } from "firebase-admin/app"; import { getFirestore, Timestamp } from "firebase-admin/firestore";
-import { navegador, entrar, garantirImagem, USUARIOS as U, BASE } from "./nav.mjs";
+import { navegador, entrar, garantirImagem, USUARIOS as U, BASE, abrirNegocio } from "./nav.mjs";
 const ok = (c, t) => { console.log(c ? "  ✔" : "  ✘", t); if (!c) process.exitCode = 1; };
 const db = getFirestore(initializeApp({ projectId: "demo-hf" }));
 for (const c of ["comunidade", "programa_banidos"]) for (const d of (await db.collection(c).get()).docs) await d.ref.delete();
@@ -19,7 +19,7 @@ await db.doc(`planos/${U.bruno}`).set({ plano: "plus", meses: 1, ate: Timestamp.
 const BR = await navegador({ mobile: true });
 const b = await entrar(BR.ctx, "bruno", "negocios.html?tipo=saude");
 await b.waitForSelector("#folhaNegocio.aberta #negX_profissao", { timeout: 20000 });
-ok(await b.locator("#folhaNegocio .ng-tipo.saude").count() === 1, "Meus negócios: tipo Saúde no formulário");
+ok((await b.textContent("#tNegocio")) === "Novo perfil · Saúde", "Meus negócios: tipo Saúde no formulário");
 await b.fill("#negNome", "Bruno Lima · Psicólogo");
 await b.selectOption("#negX_profissao", "psicologo"); await b.waitForTimeout(300);
 await b.fill("#negX_registro", "12/34567");
@@ -36,9 +36,8 @@ await b.click("#negSalvar"); await b.waitForTimeout(3500);
 const ns = (await db.doc(`negocios/${U.bruno}_saude`).get()).data();
 ok(ns?.tipo === "saude" && ns.categoria === "psicologo" && ns.saude?.registro === "12/34567" && ns.saude.registroUf === "SC" && ns.saude.especialidades.includes("Adolescentes") && ns.saude.modalidades.length === 2 && ns.saude.valorConsulta === 180 && ns.saude.convenios[0] === "Unimed",
   "perfil de Saúde gravado: " + JSON.stringify({ cat: ns?.categoria, reg: ns?.saude?.registro, esp: ns?.saude?.especialidades, mod: ns?.saude?.modalidades, valor: ns?.saude?.valorConsulta }));
-await b.goto(BASE + "negocios.html"); await b.waitForSelector(".neg-card.saude", { timeout: 20000 }); await b.waitForTimeout(800);
-ok((await b.textContent(".neg-card.saude")).includes("CRP"), "cartão em Meus negócios mostra a profissão e o CRP");
-ok(await b.locator(".ng-slot.saude.feito").count() === 1 && await b.locator(".ng-slot.comunidade").count() === 1, "topo: lugar da Saúde aceso e o da Comunidade");
+await b.goto(BASE + "negocios.html"); await b.waitForSelector("#ngComunidade", { timeout: 20000 }); await abrirNegocio(b, "saude");
+ok((await b.textContent("#ngPag .ng-cab")).includes("CRP"), "página do negócio mostra o CRP");
 await b.screenshot({ path: "saida/sc-meus-negocios.png", fullPage: true });
 
 // ---------- 2) Ana vê na vitrine e pede um agendamento ----------

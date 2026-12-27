@@ -39,10 +39,12 @@ function cspDeTeste(html) {
   return html.replace(/(<meta http-equiv="Content-Security-Policy" content=")([^"]*)"/, (_, a, c) => a + c.replace("connect-src", `connect-src http://127.0.0.1:${FS} http://127.0.0.1:9099 ws://127.0.0.1:${FS}`).replace(/;\s*upgrade-insecure-requests/, "") + '"');
 }
 // camera: true liga uma câmera de mentira (vídeo de teste do Chromium) já com permissão.
-export async function navegador({ mobile = false, headless = true, csp = process.env.CSP !== "0", camera = false, sw = false, rede = false, convite = false } = {}) {
+export async function navegador({ mobile = false, headless = true, csp = process.env.CSP !== "0", camera = false, sw = false, rede = false, convite = false, secoes = false } = {}) {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || ["/opt/pw-browsers/chromium-1243/chrome-linux64/chrome", "/opt/pw-browsers/chromium-1194/chrome-linux/chrome"].find((c) => existsSync(c)), headless, args: ["--no-proxy-server", "--disable-features=LocalNetworkAccessChecks,BlockInsecurePrivateNetworkRequests", ...(camera ? ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] : [])] });
   const ctx = await browser.newContext({ bypassCSP: !csp, serviceWorkers: sw ? "allow" : "block", ...(mobile ? { viewport: { width: 390, height: 780 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : { viewport: { width: 1280, height: 860 } }), locale: "pt-BR", timezoneId: "America/Sao_Paulo" });
   // Cartão "Ativar notificações" (push.js): fica por cima dos botões de baixo; só com { convite: true }.
+  // Formulário de Meus negócios: os assuntos já abertos (os testes preenchem direto); { secoes: true } = como a pessoa vê, em linhas.
+  if (!secoes) await ctx.addInitScript(() => { window.__hfSecoesAbertas = true; });
   if (!convite) await ctx.addInitScript(() => { window.__hfPushConvite = true; });
   // Os testes antigos abrem as páginas sozinhas; a rede numa página só (rede.html) só com { rede: true }.
   if (!rede) await ctx.addInitScript(() => { try { localStorage.setItem("hf-sem-rede", "1"); } catch {} });
@@ -95,4 +97,11 @@ export function garantirImagem(caminho, w = 1200, h = 800) {
   const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2;
   writeFileSync(arq, Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), bloco("IHDR", ihdr), bloco("IDAT", deflateSync(linhas)), bloco("IEND", Buffer.alloc(0))]));
   return arq;
+}
+
+// Meus negócios: abre a página de um negócio (uma linha por negócio desde 27/12/2026).
+export async function abrirNegocio(p, tipo, linha = "") {
+  await p.waitForSelector(`#neg-${tipo}`, { timeout: 20000 });
+  await p.click(`#neg-${tipo}`); await p.waitForSelector("#ngPag:not([hidden]) #ngEditar", { timeout: 8000 });
+  if (linha) await p.click(linha);
 }
