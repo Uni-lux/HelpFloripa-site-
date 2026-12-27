@@ -6,6 +6,7 @@
 // - Página de uma #hashtag ou lugar (abrirTopico) e tela da publicação com as parecidas (abrirVisor).
 // Sem campo nem regra nova: lê o que o Diário e as vitrines já leem. No app do Android esta página é desenhada por ele (feed.js).
 // =====================================================
+import { UFS } from "./endereco.js?v=1";
 import {
   $, el, icone, ms, toast, pintarAvatar, urlSegura, nomeCidade, fb, eu, dados, meusSeguindo, escondido, silenciado, ganchos,
   obterPerfil, linhaPessoa, botaoSeguir, fotosDoPost, lerResumosEstrelas, minhaRede, jaVisto, definirOrigem, origemAtual, pilha,
@@ -384,12 +385,10 @@ const regiaoNome = () => {
 const doEscopo = (p, esc, r) => (esc === "estado" ? !!r.uf && p.autorUf === r.uf : esc === "cidade" ? !!r.ibge && Number(p.autorIbge) === r.ibge : true);
 const ONDE = () => {
   const r = regiaoNome();
-  const ops = [["brasil", "Brasil", "no Brasil"], ...(r.uf ? [["estado", r.uf, "em " + r.uf]] : []), ...(r.ibge ? [["cidade", r.cidade || "Sua cidade", "em " + (r.cidade || "sua cidade")]] : [])];
+  const ops = [["brasil", "Brasil", "no Brasil"], ...(r.uf ? [["estado", UFS.find(([u]) => u === r.uf)?.[1] || r.uf, "em " + r.uf]] : []), ...(r.ibge ? [["cidade", r.cidade || "Sua cidade", "em " + (r.cidade || "sua cidade")]] : [])];
   if (!ops.some(([k]) => k === escopoAlta)) escopoAlta = "brasil";
   return ops;
 };
-const NOTA_ALTA = "Conta quantas pessoas usaram nos últimos dias, as curtidas e se está crescendo. As setas comparam com 24 horas atrás.";
-const NOTA_HALL = "Pelas curtidas recebidas nas publicações. De cada pessoa contam as 5 mais curtidas.";
 const botaoEscolha = (texto, rotulo, fn) => { const b = el("button", "exp-escolha"); b.type = "button"; b.setAttribute("aria-label", rotulo); b.append(el("span", null, texto), icone("avancar", "i xs")); b.addEventListener("click", fn); return b; };
 function barraAlta(lista) {
   const ops = ONDE(), pessoas = filtroAlta === "pessoas";
@@ -399,13 +398,13 @@ function barraAlta(lista) {
     b.addEventListener("click", () => { filtroAlta = k; altaVer = 10; pintarAlta(lista); });
     pil.appendChild(b);
   });
-  const l = el("div", "exp-escolhas");
-  l.appendChild(botaoEscolha(ops.find(([k]) => k === escopoAlta)[1], "Onde contar", () => abrirOpcoes("Em alta em", ops.map(([k, nome]) => ({ rotulo: nome, marcado: k === escopoAlta, fn: () => {
+  // 27/12/2026 (print do dono): o lugar na mesma linha dos tipos e o menu só com as opções, com o nome do estado por extenso.
+  pil.prepend(botaoEscolha(escopoAlta === "estado" ? regiaoNome().uf : ops.find(([k]) => k === escopoAlta)[1], "Onde contar", () => abrirOpcoes("Em alta em", ops.map(([k, nome]) => ({ rotulo: nome, marcado: k === escopoAlta, fn: () => {
     escopoAlta = k; try { localStorage.setItem("hf-alta-escopo", k); } catch {}
     altaVer = 10; pintarAlta(listaAlta);
-  } })), pessoas ? NOTA_HALL : NOTA_ALTA)));
-  if (pessoas) l.appendChild(botaoEscolha(abaHall === "hoje" ? "Hoje" : "Esta semana", "Período", () => abrirOpcoes("Período", ABAS_HALL.map(([k, nome]) => ({ rotulo: nome, marcado: k === abaHall, fn: () => { abaHall = k; pintarAlta(listaAlta); } })), NOTA_HALL)));
-  return [pil, l];
+  } })))));
+  if (pessoas) pil.append(botaoEscolha(abaHall === "hoje" ? "Hoje" : "Esta semana", "Período", () => abrirOpcoes("Período", ABAS_HALL.map(([k, nome]) => ({ rotulo: nome, marcado: k === abaHall, fn: () => { abaHall = k; pintarAlta(listaAlta); } })))));
+  return [pil];
 }
 const chaveLugar = (nome) => semAcento(String(nome || "").split(",")[0]).trim();
 // Figurinhas tocáveis do flash: "h|tag|x|y|w|h" e "l|nome|lat|lng|x|y|w|h" (só para "Nos flashes agora" da página do assunto).
@@ -485,14 +484,14 @@ function pintarAlta(lista) {
   listaAlta = lista;
   assuntos = contarAssuntos(lista);
   if (filtroAlta === "pessoas") return pintarHall(lista);
-  const [pil, escolhas] = barraAlta(lista), r = regiaoNome(), agora = Date.now();
+  const [pil] = barraAlta(lista), r = regiaoNome(), agora = Date.now();
   const base = escopoAlta === "brasil" ? lista : lista.filter((p) => doEscopo(p, escopoAlta, r));
   const atuais = escopoAlta === "brasil" ? assuntos : contarAssuntos(base, agora);
   const posOntem = new Map(contarAssuntos(base.filter((p) => (ms(p.criadoEm) || agora) <= agora - DIA), agora - DIA).slice(0, ALTA_MAX).map((x, i) => [x.k, i + 1]));
   const filtrados = atuais.filter((x) => filtroAlta === "tudo" || x.tipo === filtroAlta).slice(0, ALTA_MAX), n = filtrados.length;
   const ol = el("div", "alta-lista");
   ol.append(...filtrados.slice(0, altaVer).map((x, i) => linhaAssunto(x, i, posOntem.has(x.k) ? posOntem.get(x.k) - (atuais.indexOf(x) + 1) : null)));
-  const corpo = [pil, escolhas];
+  const corpo = [pil];
   if (!n) corpo.push(vazioExp("Nada em alta por enquanto", `Quando mais gente usar a mesma ${filtroAlta === "lugar" ? "marcação de lugar" : "#hashtag"} ${ONDE().find(([k]) => k === escopoAlta)[2]}, aparece aqui.`)); else corpo.push(ol);
   if (n > altaVer) { const m = el("button", "exp-mais", "Ver mais"); m.type = "button"; m.addEventListener("click", () => { altaVer = Math.min(altaVer + 20, ALTA_MAX); pintarAlta(lista); }); corpo.push(m); }
   $("secAlta").replaceChildren(...corpo);

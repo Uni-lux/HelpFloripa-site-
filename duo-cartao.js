@@ -1,11 +1,10 @@
 // =====================================================
-// Cartão do duo (Akai Ito), 16/11/2026, pedido dele: tocar na rosinha do perfil (ou no cartão Akai Ito do Social)
-// abre uma gaveta com a prévia completa do duo: os dois com o fio vermelho, desde quando, a frase de vocês, quem é
-// a pessoa (nome, selo, @, cidade, bio), as fotos dela (Salão + Diário, só o que quem vê pode ver), os números e
-// Ver perfil · Mensagem · Presente. Substitui a gaveta apertada que saía por cima dos números do perfil.
+// Cartão do duo (Akai Ito): os dois, desde quando, a frase e o ÁLBUM DO CASAL. Abre pela linha do duo no Meu diário e pela prévia da rosinha do perfil.
+// 27/12/2026 (prints do dono): saíram o fio entre as fotos e a parte com a pessoa, a bio, os números e as fotos dela. No lugar entra o álbum: as fotos do
+// Meu diário de um dos dois que marcam o outro ("com") e o retrato dos dois. São as mesmas fotos da prévia. Quem vê cada foto continua valendo.
 // Sem dependências do rede.js: quem chama passa o fb e as funções de abrir.
 // =====================================================
-import { lerMomentos, contarMomentos, relacaoCom, fotoOk } from "./salao-base.js?v=4";
+import { lerMomentos, contarSalao, relacaoCom, fotoOk, reduzirFotoSalao, LIMITES_SALAO, deISO as dataISO } from "./salao-base.js?v=4";
 
 const FRASES = [
   "O fio pode esticar e se enrolar, mas nunca se rompe.",
@@ -22,6 +21,7 @@ const fotoSeg = (u) => (typeof u === "string" && /^(data:image\/(jpeg|png|webp);
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
 const svg = (d, cls = "") => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); if (cls) s.setAttribute("class", cls); s.innerHTML = d; return s; };
 const IC = {
+  mais: '<path d="M12 5v14M5 12h14"/>',
   camera: '<path d="M4 8h3l1.6-2.5h6.8L17 8h3v11H4z"/><circle cx="12" cy="13.2" r="3.6"/>',
   fechar: '<path d="M6 6l12 12M18 6L6 18"/>',
   rosa: '<path d="M12 13.2c-2.7 0-4.6-2-4.6-4.5 0-1.6.8-2.9 1.9-3.7.3 1.1 1.3 1.9 2.7 1.9s2.4-.8 2.7-1.9c1.1.8 1.9 2.1 1.9 3.7 0 2.5-1.9 4.5-4.6 4.5z" fill="currentColor" stroke="none"/><path d="M12 13.2V21M12 17.2c-1.4-1.9-3.4-2.2-5-1.6 1 1.9 3.1 2.5 5 1.6zM12 16.2c1.2-1.5 2.9-1.7 4.2-1.2-.8 1.5-2.5 2-4.2 1.2z"/>',
@@ -73,18 +73,9 @@ function css() {
 .dc-rot{position:absolute;left:16px;top:18px;display:inline-flex;align-items:center;gap:6px;padding:5px 11px 5px 8px;border-radius:99px;background:rgba(255,77,109,.14);border:1px solid rgba(255,77,109,.3);color:#ffb3c1;font-size:10.5px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase}
 .dc-rot svg{width:14px;height:14px;color:var(--rosa)}
 .dc-x{position:absolute;right:12px;top:12px;width:36px;height:36px;border:0;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.1);color:#fff;cursor:pointer}
-.dc-par{position:relative;display:flex;justify-content:center;gap:58px}
+.dc-par{position:relative;display:flex;justify-content:center}.dc-par .dc-av+.dc-av{margin-left:-14px}
 .dc-parbox{position:relative;z-index:2;height:42px}
 .dc-parbox .dc-par{top:-46px}
-.dc .dc-fio{width:150px;height:40px;stroke:none}
-.dc .dc-no svg{width:17px;height:17px}
-.dc-fio{position:absolute;left:50%;top:-24px;width:150px;height:40px;margin-left:-75px;overflow:visible}
-.dc-fio path{fill:none;stroke:var(--rosa);stroke-width:2;stroke-linecap:round;filter:drop-shadow(0 0 5px rgba(255,77,109,.8))}
-.dc-fio .b{opacity:.35;stroke-width:1.4}
-.dc-fio .luz{stroke:#fff;stroke-width:2.2;stroke-dasharray:6 160;animation:dcLuz 3.2s linear infinite}
-@keyframes dcLuz{from{stroke-dashoffset:166}to{stroke-dashoffset:0}}
-.dc-no{position:absolute;z-index:1;left:50%;top:-19px;width:30px;height:30px;margin-left:-15px;border-radius:50%;display:grid;place-items:center;background:#fff;color:#e11d48;box-shadow:0 0 0 4px rgba(255,77,109,.25),0 6px 18px rgba(255,77,109,.5)}
-.dc-no svg{width:17px;height:17px}
 .dc-av{position:relative;width:84px;height:84px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:linear-gradient(135deg,#3a1220,#120509);color:#fff;font-weight:800;font-size:26px;line-height:1;box-shadow:0 0 0 3px var(--panel,#0f161b),0 0 0 5px rgba(255,77,109,.55),0 12px 28px rgba(0,0,0,.45)}
 .dc-av img{width:100%;height:100%;object-fit:cover}
 .dc-corpo{padding:14px 18px 0;display:grid;gap:14px;text-align:center}
@@ -95,89 +86,74 @@ function css() {
 .dc-frase{margin:0;padding:0 8px;font-size:14px;font-style:italic;line-height:1.45;color:color-mix(in srgb,var(--text,#fff) 82%,transparent);text-wrap:balance}
 .dc-frase::before{content:"“";color:var(--rosa);font-weight:800;margin-right:2px}
 .dc-frase::after{content:"”";color:var(--rosa);font-weight:800;margin-left:2px}
-.dc-quem{display:flex;align-items:center;gap:12px;padding:12px;border-radius:18px;background:var(--panel-2,#182029);border:1px solid var(--line,rgba(255,255,255,.08));text-align:left}
-.dc-quem .dc-av{width:48px;height:48px;font-size:16px;box-shadow:none}
-.dc-quem .tx{flex:1;min-width:0;display:grid;gap:2px}
-.dc-quem .nm{display:flex;align-items:center;gap:5px;min-width:0;font-weight:800;font-size:15px}
-.dc-quem .nm span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dc-quem .nm svg{width:16px;height:16px;color:#1d9bf0}
-.dc-quem small{font-size:12px;color:var(--muted,#9aa7b4);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dc-papel{flex:none;padding:5px 10px;border-radius:99px;background:rgba(255,77,109,.13);color:var(--rosa);font-size:11.5px;font-weight:800}
-.dc-bio{margin:-4px 2px 0;font-size:13px;line-height:1.45;color:var(--muted,#9aa7b4);text-align:left;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.dc-fotos-cab{display:flex;align-items:center;justify-content:space-between;margin-bottom:-6px;font-size:12px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:var(--muted,#9aa7b4)}
-.dc-fotos-cab a{color:var(--accent,#00adee);text-decoration:none;letter-spacing:0;text-transform:none;font-weight:750}
-.dc-fotos{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;border-radius:16px;overflow:hidden}
-.dc-fotos .dc-ft{grid-column:span 2}
-.dc-fotos.q1 .dc-ft{grid-column:1/-1;aspect-ratio:16/10}
-.dc-fotos.q2 .dc-ft,.dc-fotos.q4 .dc-ft{grid-column:span 3;aspect-ratio:4/3}
-.dc-fotos.q3 .dc-ft:first-child{grid-column:span 4;grid-row:span 2;aspect-ratio:auto}
-.dc-fotos.q5 .dc-ft:nth-child(-n+2){grid-column:span 3;aspect-ratio:4/3}
+.dc-fotos-cab{display:flex;align-items:center;justify-content:space-between;min-height:28px;margin-bottom:-6px;font-size:14px;font-weight:700;color:var(--text,#fff)}
+.dc-fotos-cab[hidden]{display:none}
+.dc-lig{border:0;background:none;padding:6px 0;color:var(--muted,#9aa7b4);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer}
+.dc-album{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;margin:0 -18px}
+.dc-album.vazio{display:block;margin:0}
+.dc-album.enviando{opacity:.5;pointer-events:none}
+.dc-add{display:grid;place-content:center;justify-items:center;gap:4px;color:var(--text,#fff);font:inherit;font-size:12.5px;font-weight:600}
+.dc-ver{background:#000;align-items:stretch;z-index:5300;backdrop-filter:none;-webkit-backdrop-filter:none;transition:opacity .18s}
+.dc-tri{display:flex;width:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.dc-tri::-webkit-scrollbar{display:none}
+.dc-tri figure{flex:0 0 100%;margin:0;scroll-snap-align:center;display:grid;place-items:center;height:100%}
+.dc-tri img{max-width:100%;max-height:100dvh;object-fit:contain}
+.dc-ver .dc-x{top:calc(12px + var(--sat,env(safe-area-inset-top,0px)));background:rgba(0,0,0,.4)}
+.dc-ver svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round}
+.dc-ver-pe{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;padding:8px 18px calc(8px + var(--sab,env(safe-area-inset-bottom,0px)));color:#fff;font-size:13.5px;background:linear-gradient(transparent,rgba(0,0,0,.6))}
+.dc-ver-pe .dc-lig{color:#fff}
+.dc-ver-pe .dc-lig[hidden]{display:none}
 .dc-ft{position:relative;aspect-ratio:1;padding:0;border:0;overflow:hidden;background:var(--panel-2,#182029);cursor:pointer}
 .dc-ft img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .4s ease}
 @media (hover:hover){.dc-ft:hover img{transform:scale(1.05)}}
 .dc-ft.vazio{cursor:default;background:linear-gradient(110deg,var(--panel-2,#182029) 30%,color-mix(in srgb,var(--text,#fff) 7%,var(--panel-2,#182029)) 50%,var(--panel-2,#182029) 70%);background-size:220% 100%;animation:dcBrilho 1.3s linear infinite}
 @keyframes dcBrilho{to{background-position:-220% 0}}
-.dc-ft .tag{position:absolute;left:6px;top:6px;padding:3px 7px;border-radius:99px;background:rgba(0,0,0,.5);color:#fff;font-size:10px;font-weight:800}
-.dc-ft .mais{position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.52);color:#fff;font-weight:800;font-size:18px}
-.dc-sem{padding:18px 12px;border-radius:16px;border:1px dashed var(--line,rgba(255,255,255,.12));font-size:12.5px;color:var(--muted,#9aa7b4)}
-.dc-nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-radius:16px;border:1px solid var(--line,rgba(255,255,255,.08));overflow:hidden}
-.dc-nums div{display:grid;gap:2px;padding:10px 4px}
-.dc-nums div+div{border-left:1px solid var(--line,rgba(255,255,255,.08))}
-.dc-nums b{font-weight:800;font-size:17px;line-height:1.1;font-variant-numeric:tabular-nums}
-.dc-nums span{font-size:11.5px;color:var(--muted,#9aa7b4)}
+.dc-sem{display:grid;justify-items:center;gap:2px;padding:20px 12px;border-radius:14px;background:var(--panel-2,#182029);font-size:14px;color:var(--text,#fff)}
+.dc-sem b{font-weight:600}
 .dc-acoes{display:grid;grid-template-columns:1fr 1fr 46px;gap:8px}
 .dc-acoes button{height:46px;border-radius:14px;border:1px solid var(--line,rgba(255,255,255,.12));background:var(--panel-2,#182029);color:var(--text,#fff);font-family:inherit;font-weight:750;font-size:14px;line-height:1;display:inline-flex;align-items:center;justify-content:center;gap:7px;cursor:pointer}
 .dc-acoes .pri{border:0;background:linear-gradient(135deg,#ff4d6d,#c9184a);color:#fff;box-shadow:0 8px 22px rgba(201,24,74,.35)}
 .dc-acoes button:disabled{opacity:.5;cursor:default}
 .dc-acoes.sem-ver{grid-template-columns:1fr 46px}
-@media (prefers-reduced-motion:reduce){.dc-fio .luz{animation:none}.dc,.dc-fundo{transition:none}}
+@media (prefers-reduced-motion:reduce){.dc,.dc-fundo{transition:none}}
 `;
   document.head.appendChild(s);
 }
 
-// Fotos do duo: as do Salão (momentos com foto que quem vê pode ver) e as do Diário (sem público escolhido, no ar).
-async function lerFotos(fb, eu, uid, relP, fotosDoPost) {
+// Álbum do casal: fotos do Meu diário de um que marcam o outro, só as que quem vê pode ver; a mais nova primeiro.
+async function lerAlbum(fb, eu, a, b) {
   let certo = true;
-  const [mom, diario] = await Promise.all([ // as duas ao mesmo tempo (o Diário não depende de quem segue quem)
-    Promise.resolve(relP).then((rel) => lerMomentos(fb, eu, uid, rel, { limite: 12 })).catch(() => { certo = false; return []; }),
-    fb.getDocs(fb.query(fb.collection(fb.db, "diario"), fb.where("autorId", "==", uid), fb.orderBy("criadoEm", "desc"), fb.limit(12)))
-      .then((s) => { if (s.metadata?.fromCache) certo = false; return s.docs.map((d) => ({ id: d.id, ...d.data() })); }).catch(() => { certo = false; return []; })
-  ]);
-  const agora = Date.now();
-  const doSalao = mom.filter((m) => fotoOk(m.foto)).map((m) => ({ tipo: "salao", id: m.id, foto: fotoOk(m.foto), em: ms(m.criadoEm) }));
-  const doDiario = diario.filter((p) => !p.publico && !p.guardado && !(ms(p.ocultoAte) > agora) && !(ms(p.agendadoPara) > agora))
-    .map((p) => { const f = (fotosDoPost ? fotosDoPost(p) : [p.mediaUrl]).map(fotoSeg).filter(Boolean); return f.length ? { tipo: "diario", id: p.id, foto: f[0], em: ms(p.criadoEm) } : null; })
-    .filter(Boolean);
-  // o Salão primeiro (escolhidas a dedo), depois as publicações mais recentes
-  const lista = [...doSalao, ...doDiario]; lista.certo = certo; return lista;
+  const de = (uid, outro) => relacaoCom(fb, eu, uid).then((rel) => lerMomentos(fb, eu, uid, rel)).then((l) => l.filter((m) => fotoOk(m.foto) && Array.isArray(m.com) && m.com.includes(outro))).catch(() => { certo = false; return []; });
+  const l = (await Promise.all([de(a, b), de(b, a)])).flat().map((m) => ({ tipo: "album", id: m.id, uid: m.uid, foto: fotoOk(m.foto), titulo: m.titulo || "", em: dataISO(m.data)?.getTime() || ms(m.criadoEm), m }));
+  l.sort((x, y) => y.em - x.em); l.certo = certo && navigator.onLine !== false; return l;
 }
 // As fotos da prévia aparecem na hora (25/12/2026, relato do dono: demoravam). As 4 últimas ficam anotadas no aparelho, por conta (só o link), e a lista nova
 // entra por trás; no seu perfil, `adiantarFotosDuo` já busca antes do toque. Lidas há menos de 5 min nesta página: não lê de novo.
 const VALE_FOTOS = 5 * 60000, lidas = new Map();
-const chaveFotos = (eu) => "hf-duo-fotos-" + eu;
+const chaveFotos = (eu) => "hf-duo-album-" + eu;
 function guardadasDuo(eu, uid) {
   try { const x = JSON.parse(localStorage.getItem(chaveFotos(eu)) || "{}")[uid]; return Array.isArray(x?.l) ? { em: x.em || 0, l: x.l.filter((f) => f && fotoSeg(f.foto) && !f.foto.startsWith("data:") && /^[A-Za-z0-9_-]{1,128}$/.test(f.id)).slice(0, 4) } : null; } catch { return null; }
 }
-function fotosDoDuo(fb, eu, uid, fotosDoPost) {
+function fotosDoDuo(fb, eu, dono, uid) {
   const k = eu + "|" + uid, j = lidas.get(k); if (j && Date.now() - j.em < VALE_FOTOS) return j.p;
-  const p = lerFotos(fb, eu, uid, relacaoCom(fb, eu, uid).catch(() => ({ euSigo: false, meSegue: false })), fotosDoPost).then((l) => {
+  const p = lerAlbum(fb, eu, dono, uid).then((l) => {
     if (!l.certo) { lidas.delete(k); return l; }
-    try { const t = Object.entries(JSON.parse(localStorage.getItem(chaveFotos(eu)) || "{}")).filter(([u]) => u !== uid).slice(-9); localStorage.setItem(chaveFotos(eu), JSON.stringify(Object.fromEntries([...t, [uid, { em: Date.now(), l: l.slice(0, 4).filter((f) => !f.foto.startsWith("data:")) }]]))); } catch {}
+    try { const t = Object.entries(JSON.parse(localStorage.getItem(chaveFotos(eu)) || "{}")).filter(([u]) => u !== uid).slice(-9); localStorage.setItem(chaveFotos(eu), JSON.stringify(Object.fromEntries([...t, [uid, { em: Date.now(), l: l.slice(0, 4).filter((f) => !f.foto.startsWith("data:")).map(({ tipo, id, foto }) => ({ tipo, id, foto })) }]]))); } catch {}
     return l;
   });
   lidas.set(k, { em: Date.now(), p }); p.catch(() => lidas.delete(k)); return p;
 }
-export function adiantarFotosDuo(fb, eu, uid, fotosDoPost) {
+export function adiantarFotosDuo(fb, eu, dono, uid) {
   const g = guardadasDuo(eu, uid), baixar = (l) => l.slice(0, 4).forEach((f) => { const i = new Image(); i.src = f.foto; });
   if (g && Date.now() - g.em < 6 * VALE_FOTOS) { baixar(g.l); return; } // recente: só deixa as imagens prontas
-  fotosDoDuo(fb, eu, uid, fotosDoPost).then(baixar).catch(() => {});
+  fotosDoDuo(fb, eu, dono, uid).then(baixar).catch(() => {});
 }
-function contar(fb, q) { return fb.getCountFromServer(q).then((r) => r.data().count).catch(() => null); }
+const esquecerAlbum = (eu, a, b) => { lidas.delete(eu + "|" + a); lidas.delete(eu + "|" + b); };
 
 /**
  * Abre o cartão do duo.
  * op: { fb, eu (uid de quem vê), dono {uid, nome, fotoPerfil}, vinculo {id, outro, tipo, papel, frase, conheceram, aceitoEm},
- *       perfil (perfis_publicos do duo, se já tiver), podeAbrir, abrirPerfil(uid), abrirPost(id), fotosDoPost, aoFechar }
+ *       perfil (perfis_publicos do duo, se já tiver), podeAbrir, abrirPerfil(uid), editar(), aoMudarAlbum(), aoFechar }
  */
 export async function abrirCartaoDuo(op) {
   css();
@@ -195,15 +171,12 @@ export async function abrirCartaoDuo(op) {
   const hero = el("div", "dc-hero");
   const rot = el("span", "dc-rot"); rot.append(svg(IC.rosa), document.createTextNode((v.papel || "Duo") + " · Akai Ito"));
   const x = el("button", "dc-x"); x.type = "button"; x.setAttribute("aria-label", "Fechar"); x.dataset.fechar = ""; x.appendChild(svg(IC.fechar)); x.addEventListener("click", sair);
-  const fio = document.createElementNS("http://www.w3.org/2000/svg", "svg"); fio.setAttribute("class", "dc-fio"); fio.setAttribute("viewBox", "0 0 150 40"); fio.setAttribute("preserveAspectRatio", "none");
-  fio.innerHTML = '<path class="b" d="M0 28 C30 6 55 40 75 22 S120 6 150 28"/><path d="M0 28 C30 40 55 6 75 22 S120 40 150 28"/><path class="luz" d="M0 28 C30 40 55 6 75 22 S120 40 150 28"/>';
-  const no = el("span", "dc-no"); no.appendChild(svg(IC.rosa));
   const par = el("div", "dc-par");
   const avOutro = avatar(op.perfil?.fotoPerfil, op.perfil?.nome || "");
   par.append(avatar(dono.fotoPerfil, dono.nome), avOutro);
   const ret = el("i", "dc-ret");
   hero.append(ret, el("i", "dc-alca"), rot, x);
-  const parBox = el("div", "dc-parbox"); parBox.append(fio, par);
+  const parBox = el("div", "dc-parbox"); parBox.append(par);
   // retrato dos dois (vinculos_retrato) vira o fundo do topo, quando existe
   Promise.resolve(op.retrato).then((u) => { u = fotoSeg(u); if (u) { ret.style.setProperty("--ret", `url("${u}")`); hero.classList.add("com-retrato"); } }).catch(() => {});
 
@@ -217,20 +190,10 @@ export async function abrirCartaoDuo(op) {
   if (d) { const [n, txt] = tempoJuntos(d); const a = el("span"); a.append(document.createTextNode(deISO(v.conheceram) ? "Juntos desde " : "No social desde "), el("b", null, mesAno(d))); const b = el("span"); b.append(el("b", null, n), document.createTextNode(" " + txt + " juntos")); desde.append(a, b); }
   const frase = el("p", "dc-frase", v.frase || FRASES[hash(v.id || "") % FRASES.length]);
 
-  const quem = el("div", "dc-quem");
-  const avQ = avatar(op.perfil?.fotoPerfil, op.perfil?.nome || "");
-  const tx = el("span", "tx"); const nm = el("span", "nm"); const nmTx = el("span", null, op.perfil?.nome || "Carregando…"); nm.appendChild(nmTx);
-  const sub = el("small"); tx.append(nm, sub);
-  quem.append(avQ, tx, el("span", "dc-papel", v.papel || "Duo"));
-  const bio = el("p", "dc-bio"); bio.hidden = true;
-
-  const fotosCab = el("div", "dc-fotos-cab"); fotosCab.append(el("span", null, "Fotos"));
-  const verSalao = el("a", null, "Ver o diário"); verSalao.href = `social.html?uid=${encodeURIComponent(v.outro)}`; verSalao.hidden = true; fotosCab.appendChild(verSalao);
-  const fotos = el("div", "dc-fotos q3"); fotos.append(...Array.from({ length: 3 }, () => el("span", "dc-ft vazio")));
-
-  const nums = el("div", "dc-nums");
-  const num = (rotulo) => { const dv = el("div"); const b = el("b", null, "–"); dv.append(b, el("span", null, rotulo)); nums.appendChild(dv); return b; };
-  const nMom = num("Momentos"), nCon = num("Conexões"), nSeg = num("Seguidores");
+  const casal = eu === dono.uid || eu === v.outro, par2 = [dono.uid, v.outro];
+  const cab = el("div", "dc-fotos-cab"), nFotos = el("span", null, "Álbum"); cab.append(nFotos);
+  if (casal && op.editar) { const b = el("button", "dc-lig", "Editar"); b.type = "button"; b.id = "dcEditar"; b.setAttribute("aria-label", "Editar a data, a frase e o retrato"); b.addEventListener("click", () => { sair(); setTimeout(op.editar, 280); }); cab.appendChild(b); }
+  const album = el("div", "dc-album"); album.append(...Array.from({ length: 3 }, () => el("span", "dc-ft vazio")));
 
   const acoes = el("div", "dc-acoes" + (op.podeAbrir ? "" : " sem-ver"));
   const btn = (cls, ic, txt, fn, rotulo) => { const b = el("button", cls); b.type = "button"; if (ic) b.appendChild(svg(ic)); if (txt) b.append(document.createTextNode(txt)); if (rotulo) b.setAttribute("aria-label", rotulo); b.addEventListener("click", fn); return b; };
@@ -248,7 +211,7 @@ export async function abrirCartaoDuo(op) {
   if (v.outro === eu) { msg.hidden = true; pres.hidden = true; acoes.style.gridTemplateColumns = "1fr"; }
   acoes.append(msg, pres);
 
-  corpo.append(nomes, desde, frase, quem, bio, fotosCab, fotos, nums, acoes);
+  corpo.append(nomes, desde, frase, cab, album, acoes);
   if (!d) desde.remove();
   c.append(hero, parBox, corpo);
   document.body.appendChild(fundo);
@@ -259,40 +222,82 @@ export async function abrirCartaoDuo(op) {
   const perfilP = op.perfil?.nome ? Promise.resolve(op.perfil) : fb.getDoc(fb.doc(fb.db, "perfis_publicos", v.outro)).then((s) => (s.exists() ? s.data() : {})).catch(() => ({}));
   perfilP.then((p) => {
     const nome = p.nome || "Usuário";
-    nmTx.textContent = nome; nmOutro.textContent = primeiro(nome);
-    if (p.verificado) nm.appendChild(Object.assign(svg(IC.selo), { role: "img" }));
-    sub.textContent = [p.nickname ? "@" + p.nickname : "", [p.cidade, p.uf].filter(Boolean).join("/")].filter(Boolean).join(" · ");
-    if (p.bio) { bio.textContent = p.bio; bio.hidden = false; }
-    avQ.replaceWith(avatar(p.fotoPerfil, nome)); avOutro.replaceWith(avatar(p.fotoPerfil, nome));
+    nmOutro.textContent = primeiro(nome);
+    avOutro.replaceWith(avatar(p.fotoPerfil, nome));
     c.setAttribute("aria-label", `${v.papel || "Duo"}: ${nome}`);
   });
-  const rel = await relacaoCom(fb, eu, v.outro).catch(() => ({ euSigo: false, meSegue: false }));
-  const db = fb.db;
-  contarMomentos(fb, eu, v.outro, rel).then((n) => { nMom.textContent = String(n); verSalao.hidden = !n; }).catch(() => {});
-  // Conexões: por de/para (as regras conferem quem vê; fechado = "–").
-  import("./social-vis.js?v=2").then((m) => m.contarVisiveis(db, v.outro)).catch(() => null).then((n) => { nCon.textContent = n == null ? "–" : String(n); });
-  contar(fb, fb.query(fb.collection(db, "relacoes"), fb.where("tipo", "==", "seguir"), fb.where("alvoId", "==", v.outro))).then((n) => { nSeg.textContent = n == null ? "–" : String(n); });
-  const lista = await lerFotos(fb, eu, v.outro, rel, op.fotosDoPost);
-  if (!fundo.isConnected) return;
-  if (!lista.length) { fotos.replaceWith(el("div", "dc-sem", `${primeiro(op.perfil?.nome || nmTx.textContent)} ainda não tem fotos para mostrar.`)); return; }
-  const mostrar = lista.slice(0, 5);
-  fotos.className = "dc-fotos q" + mostrar.length;
-  fotos.replaceChildren(...mostrar.map((f, i) => {
-    const b = el("button", "dc-ft"); b.type = "button";
-    b.setAttribute("aria-label", f.tipo === "salao" ? "Abrir o diário" : "Abrir a publicação");
-    const im = el("img"); im.alt = ""; im.loading = "lazy"; im.decoding = "async"; b.appendChild(im);
-    // Foto que não abre (apagada, link que caiu): sai da grade, em vez do quadro vazio com o ícone quebrado.
-    im.addEventListener("error", () => { b.remove(); const n = fotos.children.length; if (n) fotos.className = "dc-fotos q" + n; else { fotos.remove(); fotosCab.hidden = true; } }); im.src = f.foto;
-    if (f.tipo === "salao" && i === 0) b.appendChild(el("span", "tag", "Diário"));
-    if (i === mostrar.length - 1 && lista.length > mostrar.length) b.appendChild(el("span", "mais", "+" + (lista.length - mostrar.length)));
-    b.addEventListener("click", () => {
-      const ultima = i === mostrar.length - 1 && lista.length > mostrar.length;
-      if (f.tipo === "salao" || (ultima && !verSalao.hidden)) { location.href = verSalao.href; return; }
-      if (ultima && op.podeAbrir) { sair(); op.abrirPerfil?.(v.outro); return; }
-      sair(); op.abrirPost ? op.abrirPost(f.id) : (location.href = `feed.html?post=${encodeURIComponent(f.id)}`);
+  let lista = [];
+  const pintar = () => {
+    nFotos.textContent = lista.length ? `Álbum · ${lista.length}` : "Álbum";
+    const mais = () => {
+      const b = el("button", "dc-ft dc-add"); b.type = "button"; b.id = "dcAdicionar"; b.append(svg(IC.mais), el("span", null, "Adicionar")); b.addEventListener("click", () => escolher()); return b;
+    };
+    if (!lista.length) {
+      const vz = el("div", "dc-sem"); vz.append(el("b", null, casal ? "Ponham a primeira foto de vocês" : "Nenhuma foto ainda"));
+      if (casal) { const b = el("button", "dc-lig", "Adicionar fotos"); b.type = "button"; b.id = "dcAdicionar"; b.addEventListener("click", () => escolher()); vz.appendChild(b); }
+      if (!casal) cab.hidden = true;
+      album.className = "dc-album vazio"; album.replaceChildren(vz); return;
+    }
+    cab.hidden = false; album.className = "dc-album";
+    album.replaceChildren(...(casal ? [mais()] : []), ...lista.map((f, i) => {
+      const b = el("button", "dc-ft"); b.type = "button"; b.setAttribute("aria-label", f.titulo ? `Ver a foto: ${f.titulo}` : `Ver a foto ${i + 1} do álbum`);
+      const im = el("img"); im.alt = ""; if (i > 8) im.loading = "lazy"; im.decoding = "async"; b.appendChild(im);
+      im.addEventListener("error", () => { if (b.isConnected) b.remove(); }); im.src = f.foto;
+      b.addEventListener("click", () => verAlbum({ op, eu, lista, i, tirar }));
+      return b;
+    }));
+  };
+  const carregar = async () => { esquecerAlbum(eu, ...par2); lista = await fotosDoDuo(fb, eu, dono.uid, v.outro); if (fundo.isConnected) pintar(); };
+  // Do celular direto para o álbum: a foto entra no Meu diário de quem pôs, marcada com a outra pessoa.
+  const escolher = () => {
+    const inp = el("input"); inp.type = "file"; inp.accept = "image/*"; inp.multiple = true; inp.dataset.max = "6"; inp.hidden = true; document.body.appendChild(inp);
+    inp.addEventListener("cancel", () => inp.remove());
+    inp.addEventListener("change", async () => {
+      const fs = [...inp.files].slice(0, 6); inp.remove(); if (!fs.length) return;
+      const avisa = (x) => op.toast?.(x), outro = eu === v.outro ? dono.uid : v.outro;
+      if (navigator.onLine === false) { avisa("Sem internet. Tente de novo quando voltar."); return; }
+      album.classList.add("enviando");
+      let foi = 0, erro = "";
+      try {
+        const meus = await lerMomentos(fb, eu, eu, {}), cabem = LIMITES_SALAO.fotos - contarSalao(meus).fotos;
+        if (cabem <= 0) erro = `O seu diário já tem ${LIMITES_SALAO.fotos} fotos. Apague uma para pôr outra.`;
+        for (const f of fs.slice(0, Math.max(0, cabem))) {
+          try {
+            const foto = await reduzirFotoSalao(f);
+            await fb.addDoc(fb.collection(fb.db, "momentos"), { uid: eu, tipo: "foto", titulo: "", texto: "", data: "", local: "", categoria: "amor", foto, fixado: false, ver: "todos", com: [outro], criadoEm: fb.serverTimestamp(), atualizadoEm: fb.serverTimestamp() }); foi++;
+          } catch (e) { erro = e?.message === "grande" || e?.message === "imagem" ? "Uma das fotos não pôde ser lida." : "Não foi possível pôr a foto agora."; }
+        }
+      } catch { erro = "Não foi possível pôr a foto agora."; }
+      album.classList.remove("enviando");
+      if (foi) { await carregar(); op.aoMudarAlbum?.(); }
+      avisa(erro || (foi === 1 ? "Foto no álbum de vocês" : `${foi} fotos no álbum de vocês`));
     });
-    return b;
-  }));
+    inp.click();
+  };
+  // Sai do álbum, mas continua no diário de quem pôs (só quem pôs pode tirar).
+  const tirar = async (f) => {
+    const com = (f.m.com || []).filter((u) => !par2.includes(u));
+    await fb.updateDoc(fb.doc(fb.db, "momentos", f.id), { com, atualizadoEm: fb.serverTimestamp() });
+    lista = lista.filter((x) => x.id !== f.id); esquecerAlbum(eu, ...par2); pintar(); op.aoMudarAlbum?.(); op.toast?.("Saiu do álbum. Continua no seu diário.");
+  };
+  const g = guardadasDuo(eu, v.outro)?.l || []; if (g.length) { lista = g; album.className = "dc-album"; pintar(); }
+  lista = await fotosDoDuo(fb, eu, dono.uid, v.outro).catch(() => []);
+  if (fundo.isConnected) pintar();
+}
+// Foto grande do álbum, uma por vez, passando com o dedo.
+function verAlbum({ op, eu, lista, i, tirar }) {
+  const fundo = el("div", "dc-fundo dc-ver"); fundo.setAttribute("role", "dialog"); fundo.setAttribute("aria-modal", "true"); fundo.setAttribute("aria-label", "Álbum do casal"); fundo.dataset.semDeslizar = "";
+  const trilho = el("div", "dc-tri"), pe = el("div", "dc-ver-pe"), leg = el("span"), x = el("button", "dc-x"); x.type = "button"; x.dataset.fechar = ""; x.setAttribute("aria-label", "Fechar a foto"); x.appendChild(svg(IC.fechar));
+  lista.forEach((f) => { const q = el("figure"), im = el("img"); im.alt = f.titulo || ""; im.decoding = "async"; im.src = f.foto; q.appendChild(im); trilho.appendChild(q); });
+  const bT = el("button", "dc-lig", "Tirar do álbum"); bT.type = "button"; pe.append(leg, bT); let k = i;
+  const pintar = () => { const f = lista[k]; if (!f) return; leg.textContent = [f.titulo, f.em ? new Date(f.em).toLocaleDateString("pt-BR", { day: "numeric", month: "short", year: "numeric" }).replace(/\./g, "") : "", lista.length > 1 ? `${k + 1} de ${lista.length}` : ""].filter(Boolean).join(" · "); bT.hidden = f.uid !== eu; };
+  const sair = () => { fundo.classList.remove("aberta"); document.removeEventListener("keydown", tecla, true); setTimeout(() => fundo.remove(), 200); };
+  const ir = (n) => trilho.scrollTo({ left: n * trilho.clientWidth, behavior: "smooth" });
+  const tecla = (e) => { if (e.key === "Escape") { e.stopImmediatePropagation(); sair(); } else if (e.key === "ArrowRight") ir(k + 1); else if (e.key === "ArrowLeft") ir(k - 1); };
+  document.addEventListener("keydown", tecla, true); x.addEventListener("click", sair);
+  trilho.addEventListener("scroll", () => { const n = Math.round(trilho.scrollLeft / Math.max(1, trilho.clientWidth)); if (n !== k) { k = n; pintar(); } }, { passive: true });
+  bT.addEventListener("click", async () => { bT.disabled = true; try { await tirar(lista[k]); sair(); } catch { bT.disabled = false; op.toast?.("Não foi possível tirar agora."); } });
+  fundo.append(trilho, x, pe); document.body.appendChild(fundo); trilho.scrollLeft = i * trilho.clientWidth; pintar(); requestAnimationFrame(() => fundo.classList.add("aberta"));
 }
 
 // =====================================================
@@ -349,11 +354,12 @@ function cssPrevia() {
 .dp-fotos{display:grid;grid-template-columns:1fr 1fr;gap:4px;border-radius:14px;overflow:hidden}
 .dp-ft{position:relative;display:block;aspect-ratio:1;padding:0;border:0;background:rgba(255,255,255,.06);cursor:pointer;overflow:hidden}
 .dp-ft img{width:100%;height:100%;object-fit:cover;display:block}
-.dp-ft.vaga{cursor:default;background:rgba(255,255,255,.035)}
+.dp-fotos[data-n="1"] .dp-ft,.dp-fotos[data-n="3"] .dp-ft:first-child{grid-column:1/-1;aspect-ratio:16/10}
 .dp-fotos.carregando .dp-ft{animation:dpPisca 1.1s ease-in-out infinite alternate}
 @keyframes dpPisca{to{background:rgba(255,255,255,.12)}}
 .dp-fotos.vazia{display:block;border:1px dashed rgba(255,255,255,.18)}
-.dp-vazio{display:grid;justify-items:center;gap:3px;padding:16px 8px;text-align:center}
+.dp-fotos[hidden]{display:none}
+.dp-vazio{width:100%;border:0;background:none;color:#fff;font:inherit;cursor:pointer;display:grid;justify-items:center;gap:3px;padding:16px 8px;text-align:center}
 .dp-vazio i{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;border:1.5px solid rgba(255,255,255,.75);margin-bottom:4px}
 .dp-vazio i svg{width:20px;height:20px}
 .dp-vazio b{font-size:13px;font-weight:800}
@@ -403,25 +409,15 @@ export function abrirPreviaDuo(op) {
   const d = deISO(v.conheceram) || v.aceitoEm?.toDate?.() || null;
   if (d) { const [n, txt] = tempoJuntos(d); const sp = el("span"); sp.append(document.createTextNode("Juntos há "), el("b", null, n), document.createTextNode(" " + txt)); sp.title = "Desde " + mesAno(d); fio.append(sp); }
   else fio.append(el("span", null, "Ligados pelo fio"));
-  // As 4 casas mostram as fotos da pessoa (17/11/2026, pedido dele): as do Salão primeiro, depois as mais recentes do
-  // Diário. Sem nenhuma, um aviso como no Instagram.
+  // As 4 casas mostram o álbum do casal (27/12/2026, pedido do dono; antes eram as fotos da pessoa).
   const grade = el("div", "dp-fotos carregando");
   for (let i = 0; i < 4; i++) grade.appendChild(el("span", "dp-ft"));
-  const linhaNum = el("div", "dp-nums");
-  const num = (rotulo) => { const b = el("b", null, "–"); const sp = el("span"); sp.append(b, document.createTextNode(" " + rotulo)); linhaNum.appendChild(sp); return b; };
-  const nMom = num("momentos"), nCon = num("conexões"), nSeg = num("seguidores");
-  const pnum = (b, n, um, varios) => { b.textContent = n == null ? "–" : String(n); if (b.nextSibling) b.nextSibling.textContent = " " + (n === 1 ? um : varios); };
-  const acoes = el("div", "dp-acoes" + (op.podeAbrir ? "" : " so-um"));
-  const btn = (cls, ic, txt, fn, rotulo) => { const b = el("button", cls); b.type = "button"; if (ic) b.appendChild(svg(ic)); if (txt) b.append(document.createTextNode(txt)); if (rotulo) { b.setAttribute("aria-label", rotulo); b.title = rotulo; } b.addEventListener("click", fn); return b; };
-  if (op.podeAbrir) acoes.appendChild(btn("pri", null, "Ver perfil", () => sair(() => op.abrirPerfil?.(v.outro))));
-  acoes.appendChild(btn(op.podeAbrir ? "" : "pri", IC.seta, op.podeAbrir ? "" : "Ver o cartão do duo", () => sair(() => abrirCartaoDuo({ ...op, aoFechar: op.aoFecharCartao })), "Abrir o cartão completo do duo"));
   // 17/11/2026 (pedido dele): sem números e sem botões. Tocar na foto (ou no nome) abre o perfil; tocar no
   // "Juntos há" abre o cartão completo do duo.
   const abrirPerfilDuo = () => sair(() => (op.podeAbrir ? op.abrirPerfil?.(v.outro) : abrirCartaoDuo({ ...op, aoFechar: op.aoFecharCartao })));
   [avBox, nome].forEach((alvo) => { alvo.classList.add("dp-toca"); alvo.setAttribute("role", "button"); alvo.tabIndex = 0; alvo.setAttribute("aria-label", op.podeAbrir ? "Abrir o perfil" : "Abrir o cartão do duo"); alvo.addEventListener("click", abrirPerfilDuo); alvo.addEventListener("keydown", (e) => { if (e.key === "Enter") abrirPerfilDuo(); }); });
   fio.classList.add("dp-toca"); fio.setAttribute("role", "button"); fio.tabIndex = 0; fio.setAttribute("aria-label", "Abrir o cartão completo do duo");
   fio.addEventListener("click", () => sair(() => abrirCartaoDuo({ ...op, aoFechar: op.aoFecharCartao })));
-  void linhaNum; void acoes;
   c.append(topo, quem, fio, grade);
 
   // ---- posição: encaixada no cartão do perfil, à direita da foto, saindo da rosinha ----
@@ -452,23 +448,24 @@ export function abrirPreviaDuo(op) {
     const novo = avatar(p.fotoPerfil, nm); av.replaceWith(novo); av = novo;
     c.setAttribute("aria-label", `${v.papel || "Duo"}: ${nm}`);
   });
-  void pnum; void nMom; void nCon; void nSeg;
+  const casal = eu === op.dono?.uid || eu === v.outro;
   const pintarFotos = (lista) => {
     grade.classList.remove("carregando", "vazia");
     const quatro = lista.slice(0, 4);
     if (!quatro.length) {
-      grade.classList.add("vazia");
-      const vz = el("div", "dp-vazio"); const ci = el("i"); ci.appendChild(svg(IC.camera));
-      vz.append(ci, el("b", null, "Nenhuma foto ainda"), el("span", null, "Quando publicar, aparece aqui"));
+      if (!casal) { grade.hidden = true; return; }
+      grade.classList.add("vazia", "dp-toca");
+      const vz = el("button", "dp-vazio"); vz.type = "button"; const ci = el("i"); ci.appendChild(svg(IC.camera)); vz.addEventListener("click", () => sair(() => abrirCartaoDuo({ ...op, aoFechar: op.aoFecharCartao })));
+      vz.append(ci, el("b", null, "Álbum de vocês"), el("span", null, "Toque para pôr a primeira foto"));
       grade.replaceChildren(vz); return;
     }
-    grade.replaceChildren(...[0, 1, 2, 3].map((i) => {
-      const f = quatro[i];
-      if (!f) return el("span", "dp-ft vaga");
-      const b = el("button", "dp-ft"); b.type = "button"; b.setAttribute("aria-label", f.tipo === "diario" ? "Ver a publicação" : "Ver no cartão do duo");
+    grade.hidden = false;
+    grade.dataset.n = quatro.length;
+    grade.replaceChildren(...quatro.map((f) => {
+      const b = el("button", "dp-ft"); b.type = "button"; b.setAttribute("aria-label", "Ver o álbum do casal");
       const im = el("img"); im.alt = ""; im.decoding = "async"; b.appendChild(im);
       im.addEventListener("error", () => im.remove()); im.src = f.foto; // foto que não abre: fica só o quadro, sem o ícone quebrado
-      b.addEventListener("click", () => sair(() => (f.tipo === "diario" && op.abrirPost ? op.abrirPost(f.id) : abrirCartaoDuo({ ...op, aoFechar: op.aoFecharCartao }))));
+      b.addEventListener("click", () => sair(() => abrirCartaoDuo({ ...op, aoFechar: op.aoFecharCartao })));
       return b;
     }));
     // o tamanho mudou: se passar do fim da tela, sobe
@@ -477,6 +474,6 @@ export function abrirPreviaDuo(op) {
   };
   const guardadas = guardadasDuo(eu, v.outro)?.l || [], ids = (l) => l.slice(0, 4).map((f) => f.tipo + f.id + f.foto).join();
   if (guardadas.length) pintarFotos(guardadas);
-  fotosDoDuo(fb, eu, v.outro, op.fotosDoPost).catch(() => []).then((l) => { if (saiu || (guardadas.length && (ids(l) === ids(guardadas) || (!l.length && !l.certo)))) return; pintarFotos(l); });
+  fotosDoDuo(fb, eu, op.dono.uid, v.outro).catch(() => []).then((l) => { if (saiu || (guardadas.length && (ids(l) === ids(guardadas) || (!l.length && !l.certo)))) return; pintarFotos(l); });
   return { fechar: sair };
 }

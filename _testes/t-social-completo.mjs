@@ -62,7 +62,7 @@ await p.goBack(); await p.waitForTimeout(600);
 ok(await p.locator(".folha.aberta").count() === 0, "voltar do celular fecha a gaveta");
 
 // Memória do duo: data, frase e retrato
-await p.locator("#akEditar").click(); await p.waitForTimeout(500);
+await p.locator("#akAbrir").click(); await p.locator("#dcEditar").click(); await p.waitForTimeout(500);
 await p.locator("#memArquivo").setInputFiles("saida/retrato.jpg"); await p.waitForTimeout(1200);
 ok(await p.locator("#memRetrato img").count() === 1, "retrato escolhido aparece na prévia");
 await p.evaluate(() => { const d = document.querySelector("#memData"); d.value = "2023-02-14"; d.dispatchEvent(new Event("input", { bubbles: true })); });
@@ -78,7 +78,7 @@ await p.locator("#akAbrir").click(); ok(await p.waitForSelector(".dc-hero.com-re
 ok((await p.locator(".dc-desde").textContent()).includes("Juntos desde"), "data em que se conheceram + tempo juntos");
 await p.keyboard.press("Escape"); await p.waitForTimeout(400);
 ok((await p.locator("#duo .ak-tx small").textContent()).includes("Lagoa"), "frase de vocês na linha do duo");
-ok((await p.locator("#duo").boundingBox()).height < 90 && await p.locator("#duo button").count() === 2, "duo numa linha só, com o lápis");
+ok((await p.locator("#duo").boundingBox()).height < 90 && await p.locator("#duo button").count() === 1, "duo numa linha só, sem lápis");
 await p.locator("#duo").screenshot({ path: "saida/social-duo.png" });
 
 // Adicionar pessoa sem sair da página
@@ -106,7 +106,7 @@ const q = await entrar(B.ctx, "bruno", `social.html?uid=${ids.ana}`);
 await q.waitForSelector("#duo:not([hidden]) .ak-linha", { timeout: 25000 }); await q.waitForTimeout(2500);
 ok((await q.locator("#duo .ak-tx small").textContent()).includes("Lagoa"), "visitante vê a frase");
 await q.locator("#akAbrir").click(); ok(await q.waitForSelector(".dc-hero.com-retrato", { timeout: 8000 }).then(() => true).catch(() => false), "visitante vê o retrato no cartão do duo"); await q.keyboard.press("Escape"); await q.waitForTimeout(400);
-ok(await q.locator("#akEditar, #btnAdd:not([hidden]), #secCuidado:not([hidden])").count() === 0, "visitante não tem Editar, Configurar nem Cuidado");
+ok(await q.locator("#dcEditar, #btnAdd:not([hidden]), #secCuidado:not([hidden])").count() === 0, "visitante não tem Editar, Configurar nem Cuidado");
 await q.locator("#btnMais").click(); await q.waitForTimeout(300); ok(await q.locator(".folha.aberta .linha", { hasText: "Enviar um presente" }).count() === 1 && await q.locator("#btnConfig").count() === 0, "visitante pode mandar um presente (⋯)"); await q.keyboard.press("Escape");
 await q.screenshot({ path: "saida/social-visitante.png", fullPage: true });
 await B.browser.close();

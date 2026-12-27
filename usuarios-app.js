@@ -1387,10 +1387,10 @@ function desenharDuoCapa(cab, uid, dono, vinculos = []) {
   let caixa;
   if (estilo === "gaveta") {
     // Cartão do duo (16/11/2026, pedido dele): a gaveta apertada por cima dos números virou um cartão inteiro
-    // (duo-cartao.js) com os dois, o fio, desde quando, a frase, quem é, as fotos, os números e as ações.
+    // (duo-cartao.js) com os dois, desde quando, a frase, o álbum do casal e as ações.
     btn.setAttribute("aria-haspopup", "dialog");
     obterPerfil(duo.outro).then((o) => btn.setAttribute("aria-label", `${papel}: ${o.nome || "Usuário"}`));
-    if (proprio && !adiantou) { adiantou = true; setTimeout(() => import("./duo-cartao.js?v=15").then((m) => m.adiantarFotosDuo(fb, eu.uid, duo.outro, fotosDoPost)).catch(() => {}), 3000); } // depois do resto da página
+    if (proprio && !adiantou) { adiantou = true; setTimeout(() => import("./duo-cartao.js?v=16").then((m) => m.adiantarFotosDuo(fb, eu.uid, uid, duo.outro)).catch(() => {}), 3000); } // depois do resto da página
     // 17/11/2026 (pedido dele, com o desenho): a rosinha abre a GAVETINHA (prévia compacta ao lado da foto); o cartão
     // grande fica no botão de dentro dela. A gavetinha abre na hora (sem esperar o import) e engole o toque de fora.
     let abrindo = false;
@@ -1400,14 +1400,14 @@ function desenharDuoCapa(cab, uid, dono, vinculos = []) {
       abrindo = true;
       btn.classList.add("ativa"); btn.setAttribute("aria-expanded", "true"); navigator.vibrate?.(6);
       try {
-        const [{ abrirPreviaDuo }, perfil] = await Promise.all([import("./duo-cartao.js?v=15"), obterPerfil(duo.outro).catch(() => null)]);
+        const [{ abrirPreviaDuo }, perfil] = await Promise.all([import("./duo-cartao.js?v=16"), obterPerfil(duo.outro).catch(() => null)]);
         const fimCartao = () => { btn.classList.remove("ativa"); btn.setAttribute("aria-expanded", "false"); };
         abrirPreviaDuo({
           fb, eu: eu.uid, dono: { uid, nome: dono.nome, fotoPerfil: dono.fotoPerfil },
-          vinculo: { ...duo, papel }, perfil, podeAbrir: podeAbrir || proprio, fotosDoPost, toast,
+          vinculo: { ...duo, papel }, perfil, podeAbrir: podeAbrir || proprio, toast,
           ancora: btn, caixa: cab.raiz.querySelector(".pf2") || cab.raiz,
           retrato: duo.retrato ? fb.getDoc(fb.doc(fb.db, "vinculos_retrato", duo.id)).then((r) => (r.exists() ? r.data().foto : "")).catch(() => "") : null,
-          abrirPerfil: (u) => abrirPerfilPublico(u), abrirPost: (id) => abrirPostPorLink(id),
+          abrirPerfil: (u) => abrirPerfilPublico(u),
           aoFechar: fimCartao, aoFecharCartao: fimCartao
         });
       } catch { btn.classList.remove("ativa"); toast("Não foi possível abrir agora."); }

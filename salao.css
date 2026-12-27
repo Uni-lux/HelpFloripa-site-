@@ -292,18 +292,17 @@ html.app-cobre .galeria.mg-polaroid .g-tile { transform: none; }
 .pet-st { flex: none; padding: 4px 9px; border-radius: 99px; font-size: 11px; font-weight: 700; color: #fff; background: #e5484d; }
 .pet-ed { flex: none; width: 48px; height: 54px; display: grid; place-items: center; border: 0; background: none; color: var(--muted); cursor: pointer; }
 
-/* ---------- Duo no Diário (27/12/2026, print do dono: "mais profissional e elegante"): uma linha neutra, nos dois temas ----------
-   As duas fotos ligadas pelo fio vermelho com a rosinha; o vermelho fica só no fio. Sem o cartão vinho nem o "AKAI ITO" em cima. */
-.akai.compacto { padding: 10px 12px; border-radius: 16px; background: none; border: 1px solid var(--line); box-shadow: none; color: var(--text); }
+/* ---------- Duo no Diário (27/12/2026, prints do dono): uma linha simples, sem caixa, sem fio e sem lápis ----------
+   As duas fotos juntas com a rosinha embaixo. No app o fio virava um retângulo rosa. Editar fica dentro do cartão. */
+.akai.compacto { display: block; margin: 0 16px; padding: 4px 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--text); }
 .akai.compacto::before, .akai.compacto::after { display: none; }
-.akai.compacto .ak-linha { color: var(--text); gap: 14px; }
-.akai.compacto .ak-par2 { position: static; flex: none; display: flex; align-items: center; width: auto; height: auto; }
-.akai.compacto .ak-par2 .avatar { position: static; flex: none; width: 40px; height: 40px; margin: 0; font-size: 13px; border: 0; box-shadow: none; }
-.akai.compacto .ak-no { position: relative; left: auto; right: auto; top: auto; bottom: auto; transform: none; flex: none; width: 34px; height: 20px; margin: 0; border: 0; border-radius: 0; box-shadow: none; display: grid; place-items: center; color: #ff4d6d;
-  background: linear-gradient(#ff4d6d, #ff4d6d) left center / 7px 1.5px no-repeat, linear-gradient(#ff4d6d, #ff4d6d) right center / 7px 1.5px no-repeat; }
-.akai.compacto .ak-no svg { width: 20px; height: 20px; color: #ff4d6d; }
-.akai.compacto .ak-tx { gap: 2px; }
-.akai.compacto .ak-tx b { color: var(--text); font: 700 15px/1.25 var(--font); letter-spacing: -.1px; }
-.akai.compacto .ak-tx small { color: var(--muted); font-size: 13px; font-weight: 500; line-height: 1.3; }
-.akai.compacto .ak-seta { color: var(--muted); }
-.akai.compacto .ak-edit2 { border: 0; background: none; color: var(--muted); }
+.akai.compacto .ak-linha { width: 100%; min-height: 56px; color: var(--text); gap: 14px; }
+.akai.compacto .ak-par2 { position: relative; width: 76px; height: 46px; }
+.akai.compacto .ak-par2 .avatar { top: 0; width: 44px; height: 44px; margin: 0; font-size: 14px; border: 2px solid var(--bg); box-sizing: border-box; box-shadow: none; }
+.akai.compacto .ak-par2 .avatar:first-child { left: 0; } .akai.compacto .ak-par2 .avatar:last-child { left: 32px; right: auto; }
+.akai.compacto .ak-no { z-index: 1; left: 29px; bottom: -1px; width: 18px; height: 18px; margin: 0; background: #fff; color: #e11d48; box-shadow: none; }
+.akai.compacto .ak-no svg { width: 12px; height: 12px; }
+.akai.compacto .ak-tx { gap: 1px; }
+.akai.compacto .ak-tx b { color: var(--text); font: 650 15.5px/1.3 var(--font); letter-spacing: -.1px; }
+.akai.compacto .ak-tx small { color: var(--muted); font-size: 13.5px; font-weight: 450; line-height: 1.35; }
+.akai.compacto .ak-seta { width: 16px; height: 16px; color: var(--muted); }
