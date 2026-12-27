@@ -5,47 +5,48 @@
 // Parâmetros: ?para=UID (enviar para alguém), ?id=PRESENTE (abrir), ?gorjeta=CORRIDA (gorjeta para quem levou),
 // ?negocio=ID (enviar um produto desse negócio), ?aba=enviados.
 // =====================================================
-import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem, montarBarraRede } from "./rede.js?v=275";
+import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem, montarBarraRede, abrirOpcoes } from "./rede.js?v=276";
 import { confirmarHF } from "./confirmar.js?v=31";
 import { tipoChavePix } from "./pix.js?v=3";
 import { valorBR } from "./valor-br.js?v=1"; // "50.00" era lido como 5000
-import { TIPOS_PRESENTE, MIMOS, QUEM_PODE, STATUS_PRESENTE, reaisP, VALOR_MAX_PRESENTE, resumoPresente, emojiPresente, proximoPasso } from "./presentes-base.js?v=2";
-import { h, ic, botao, ms, dataCurta, avatar, garantirConversa, irPara, abrirTela, semResposta, vazioRede } from "./entregas-comum.js?v=48";
-import { iconeEl, iconePresente, iconeMimo, ICONE_MIMO } from "./icones-hf.js?v=4";
-import { cartaoOp, grupoOps, secaoOp } from "./cartoes-op.js?v=2";
+import { TIPOS_PRESENTE, MIMOS, QUEM_PODE, STATUS_PRESENTE, reaisP, VALOR_MAX_PRESENTE, resumoPresente, proximoPasso } from "./presentes-base.js?v=2";
+import { h, botao, ms, dataCurta, avatar, garantirConversa, irPara, abrirTela, semResposta, vazioRede, linha, grupo } from "./entregas-comum.js?v=50";
+import { iconeEl, iconePresente, iconeMimo } from "./icones-hf.js?v=4";
+import { ligarTelaNativa } from "./tela-nativa.js?v=21";
+import { gravarNaRede } from "./gravar-rede.js?v=1";
+import { docsPorIds } from "./leituras.js?v=9";
 import { EM_BREVE } from "./em-breve.js?v=4";
 import { chamarFuncao } from "./funcoes.js?v=9";
 const OCASIOES = {
-  aniversario: ["Aniversário", "Feliz aniversário! Que esse ano seja incrível.", "bolo", "Mais um ano de vida"],
-  namoro: ["Nosso dia", "Mais um dia do nosso fio. Obrigado por estar comigo.", "coracao", "Para o seu duo"],
-  amizade: ["Amizade", "Pela nossa amizade, que já virou família.", "pessoas", "Para quem é família"],
-  obrigado: ["Obrigado", "Obrigado por tudo. Você fez a diferença.", "buque", "Agradecer uma ajuda"],
-  parabens: ["Parabéns", "Parabéns pela conquista! Você merece.", "trofeu", "Uma conquista"],
-  melhoras: ["Melhoras", "Melhoras! Estou torcendo por você.", "cafe", "Para quem não está bem"],
-  porque: ["Só porque sim", "Lembrei de você e quis mandar um carinho.", "presente", "Um carinho sem motivo"]
+  aniversario: ["Aniversário", "Feliz aniversário! Que esse ano seja incrível."],
+  namoro: ["Nosso dia", "Mais um dia do nosso fio. Obrigado por estar comigo."],
+  amizade: ["Amizade", "Pela nossa amizade, que já virou família."],
+  obrigado: ["Obrigado", "Obrigado por tudo. Você fez a diferença."],
+  parabens: ["Parabéns", "Parabéns pela conquista! Você merece."],
+  melhoras: ["Melhoras", "Melhoras! Estou torcendo por você."],
+  porque: ["Só porque sim", "Lembrei de você e quis mandar um carinho."]
 };
-// Tipos de presente em grupos (18/11/2026, pedido dele: "organize melhor"): o que é na hora, o que vem de um negócio e
-// o que é mobilidade. Cada um no cartão do padrão do site (ícone, nome e explicação).
-const GRUPOS_PRESENTE = [["Na hora", ["mimo", "pix"]], ["De um negócio", ["produto", "vale"]], ["Mobilidade", ["corrida", "entrega"]]]
-  .filter(([n]) => !(EM_BREVE.corridas && n === "Mobilidade"));
+const TIPOS = ["mimo", "pix", "produto", "vale", "corrida", "entrega"].filter((k) => !(EM_BREVE.corridas && /^(corrida|entrega)$/.test(k)));
+const NOME_CURTO = { mimo: "Mimo", pix: "Dinheiro", produto: "Produto", vale: "Vale", corrida: "Corrida", entrega: "Entrega" };
+const semAcento = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const NOMES_TIPO_NEG = { servicos: "Freelances", delivery: "Delivery", lojinha: "Shopping", imoveis: "Imóveis", saude: "Saúde", automotivo: "Automotivo" };
 
 const params = new URLSearchParams(location.search);
 let aba = params.get("aba") === "enviados" ? "enviados" : "recebidos";
-let lista = { recebidos: [], enviados: [] };
-let pararR = null, pararE = null;
+let lista = { recebidos: null, enviados: null }; // null = ainda não chegou
+let pararR = null, pararE = null, telaApp = null, quemPode = "", falhou = false;
 const corpo = () => $("prCorpo");
 
 (async () => {
   try { await iniciarRede(); }
   catch (e) { corpo().replaceChildren(h("p", "ent-vazio", e.message || "Entre na sua conta.")); return; }
   try { montarBarraRede(""); } catch {}
-  document.querySelectorAll("[data-ic]").forEach((e) => e.replaceChildren(iconeEl(e.dataset.ic, { tam: 20, fundo: true })));
   $("prEnviar").addEventListener("click", () => abrirEnviar({}));
-  $("prQuem").addEventListener("click", abrirQuemPode);
-  document.querySelectorAll("[data-aba]").forEach((b) => b.addEventListener("click", () => { aba = b.dataset.aba; pintar(); }));
+  document.querySelectorAll("#prAbas [data-aba]").forEach((b) => b.addEventListener("click", () => { if (aba === b.dataset.aba) return; aba = b.dataset.aba; pintar(); telaApp?.ir(0); }));
+  telaApp = ligarTelaNativa({ nome: "presentes", topo: () => [document.querySelector("header.topo"), $("prAbas")], pronta: () => falhou || !!lista[aba], blocos: () => [...corpo().children], atualizar: religar, menuDaPagina: abrirOpcoes });
   ouvir();
-  pintarQuemPode();
+  lerQuemPode(eu.uid).then((q) => { quemPode = q; pintar(); });
+  window.__hfTelaPronta = true;
   if (params.get("aba") === "enviar") abrirEnviar({});
   else if (params.get("gorjeta")) abrirGorjeta(params.get("gorjeta"));
   else if (params.get("para") || params.get("negocio")) abrirEnviar({ para: params.get("para") || "", negocio: params.get("negocio") || "", tipo: params.get("tipo") === "vale" ? "vale" : "" });
@@ -56,91 +57,65 @@ const semRede = {}; // a cópia do aparelho veio vazia e o servidor não respond
 function religar() { pararR?.(); pararE?.(); ouvir(); }
 window.addEventListener("online", () => setTimeout(() => { if (semRede.recebidos || semRede.enviados) religar(); }, 1500));
 function ouvir() {
+  falhou = false;
   const col = fb.collection(fb.db, "presentes");
-  const tratar = (k) => (s) => { semRede[k] = semResposta(s); lista[k] = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => ms(b.criadoEm) - ms(a.criadoEm)); pintar(); };
-  const erro = () => { corpo().replaceChildren(h("p", "ent-vazio", "Os presentes ainda não estão liberados. Tente de novo mais tarde.")); };
-  pararR = fb.onSnapshot(fb.query(col, fb.where("para", "==", eu.uid), fb.limit(80)), tratar("recebidos"), erro);
-  pararE = fb.onSnapshot(fb.query(col, fb.where("de", "==", eu.uid), fb.limit(80)), tratar("enviados"), erro);
+  // includeMetadataChanges: a lista que esvazia avisa quando a resposta é mesmo do servidor (ficava em "não deu para carregar").
+  const espera = {}, tratar = (k) => (s) => {
+    clearTimeout(espera[k]);
+    if (semResposta(s) && !lista[k] && navigator.onLine !== false && !espera[k]) { espera[k] = setTimeout(() => tratar(k)(s), 5000); return; } // vazia e ainda sem o servidor: espera um pouco
+    semRede[k] = semResposta(s); if (lista[k] && !s.docChanges().length && lista[k].length) return; lista[k] = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => ms(b.criadoEm) - ms(a.criadoEm)); pintar(); };
+  const erro = () => { falhou = true; corpo().replaceChildren(vazioRede("Não deu para carregar os presentes.", religar)); telaApp?.mudou(0); };
+  pararR = fb.onSnapshot(fb.query(col, fb.where("para", "==", eu.uid), fb.limit(80)), { includeMetadataChanges: true }, tratar("recebidos"), erro);
+  pararE = fb.onSnapshot(fb.query(col, fb.where("de", "==", eu.uid), fb.limit(80)), { includeMetadataChanges: true }, tratar("enviados"), erro);
 }
 
+const nome1 = (n, reserva = "alguém") => String(n || "").trim().split(/\s+/)[0] || reserva;
 function pintar() {
-  const pend = lista.recebidos.filter((p) => p.status === "pendente").length;
-  const esperando = lista.enviados.filter((p) => p.status === "pendente").length;
-  const qtd = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
-  document.querySelectorAll("[data-aba]").forEach((b) => {
-    b.setAttribute("aria-selected", String(b.dataset.aba === aba));
-    const rec = b.dataset.aba === "recebidos", l = lista[b.dataset.aba];
-    const n = b.querySelector(".pr-n"); if (n) n.textContent = rec && pend ? String(pend) : "";
-    b.querySelector("small").textContent = rec
-      ? (pend ? `${qtd(pend, "esperando", "esperando")} você` : l.length ? qtd(l.length, "presente", "presentes") : semRede.recebidos ? "Sem conexão" : "Nenhum ainda")
-      : (esperando ? `${qtd(esperando, "esperando resposta", "esperando resposta")}` : l.length ? qtd(l.length, "enviado", "enviados") : semRede.enviados ? "Sem conexão" : "Nenhum ainda");
-  });
-  const l = lista[aba];
-  const c = corpo();
-  c.replaceChildren();
-  if (!l.length && semRede[aba]) { c.appendChild(vazioRede("Sem conexão: não deu para carregar os presentes.", religar)); return; }
-  if (!l.length) {
+  const pend = (lista.recebidos || []).filter((p) => p.status === "pendente").length;
+  document.querySelectorAll("#prAbas [data-aba]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.aba === aba)));
+  $("prN").textContent = pend ? String(pend) : "";
+  const l = lista[aba]; if (!l || falhou) return;
+  const c = document.createDocumentFragment();
+  if (!l.length && semRede[aba]) c.appendChild(vazioRede("Não deu para carregar. Confira a internet.", religar));
+  else if (!l.length) {
     const v = h("div", "ent-vazio pr-vazio");
-    v.append(iconeEl("presente", { tam: 30, fundo: true }), h("b", null, aba === "recebidos" ? "Nenhum presente recebido ainda" : "Você ainda não enviou presentes"),
-      h("p", null, aba === "recebidos" ? "Quando alguém mandar um presente, ele aparece aqui para você aceitar ou recusar." : "Escolha a pessoa, a ocasião e o presente. Ela recebe um cartão no Mensagens."));
-    if (aba === "enviados") v.appendChild(botao("Enviar o primeiro", "ent-btn", () => abrirEnviar({})));
+    v.append(iconeEl("presente", { tam: 34 }), h("b", null, aba === "recebidos" ? "Nenhum presente ainda" : "Você ainda não enviou presentes"), botao("Enviar um presente", "ent-mini", () => abrirEnviar({})));
     c.appendChild(v);
-    return;
+  } else {
+    // Primeiro o que ainda espera resposta.
+    const agora = l.filter((p) => p.status === "pendente"), resto = l.filter((p) => p.status !== "pendente");
+    const bloco = (titulo, itens) => { if (itens.length) c.append(h("h3", "pr-sec", titulo), ...itens.map(linhaPresente)); };
+    bloco(aba === "recebidos" ? "Esperando você" : "Esperando resposta", agora);
+    if (agora.length) bloco("Anteriores", resto); else c.append(...resto.map(linhaPresente));
   }
-  // Recebidos: primeiro o que espera resposta; Enviados: primeiro o que a pessoa ainda não respondeu.
-  const agora = l.filter((p) => p.status === "pendente"), resto = l.filter((p) => p.status !== "pendente");
-  const bloco = (titulo, itens) => {
-    if (!itens.length) return;
-    c.appendChild(h("h3", "pr-sec", titulo));
-    const grade = h("div", "ent-lista");
-    itens.forEach((p) => grade.appendChild(linhaPresente(p)));
-    c.appendChild(grade);
-  };
-  bloco(aba === "recebidos" ? "Esperando você" : "Esperando resposta", agora);
-  bloco(agora.length ? "Anteriores" : aba === "recebidos" ? "Recebidos" : "Enviados", resto);
+  if (aba === "recebidos" && quemPode) { const q = linha("Quem pode me enviar", QUEM_CURTO[quemPode] || QUEM_CURTO.seguindo, escolherQuemPode, { id: "prQuem" }); q.classList.add("pr-quem"); c.appendChild(q); }
+  corpo().replaceChildren(c); telaApp?.mudou(0);
 }
 function linhaPresente(p) {
-  const recebi = p.para === eu.uid;
-  const b = h("button", "ent-item pr-item"); b.type = "button"; b.dataset.presente = p.id;
-  const lin = h("div", "lin");
-  const [icn, cor] = iconePresente(p); const e = iconeEl(icn, { cor, tam: 22, fundo: true });
+  const recebi = p.para === eu.uid, st = STATUS_PRESENTE[p.status] || ["", ""], falta = p.status === "pendente" && recebi;
+  const b = h("button", "pr-linha"); b.type = "button"; b.dataset.presente = p.id;
   const t = h("span", "pr-tx");
-  t.append(h("b", null, resumoPresente(p)), h("small", null, `${recebi ? "De " + (p.deNome || "alguém") : "Para " + (p.paraNome || "alguém")} · ${dataCurta(p.criadoEm)}`));
-  const st = STATUS_PRESENTE[p.status] || ["", ""];
-  lin.append(e, t, h("span", "ent-etq " + st[1], st[0]));
-  b.appendChild(lin);
-  if (p.mensagem) b.appendChild(h("small", "pr-msg", `“${p.mensagem}”`));
+  t.append(h("b", null, resumoPresente(p)), h("small", null, `${recebi ? "De" : "Para"} ${nome1(recebi ? p.deNome : p.paraNome)} · ${dataCurta(p.criadoEm)}`));
+  if (p.mensagem) t.appendChild(h("small", "pr-msg", p.mensagem));
+  b.append(iconeEl(iconePresente(p)[0], { tam: 22, fundo: true }), t);
+  if (falta) b.appendChild(h("span", "ent-mini", "Ver")); // só quando falta a pessoa fazer algo
+  else if (p.status !== "pendente") b.appendChild(h("span", "pr-st " + st[1], st[0]));
   b.addEventListener("click", () => abrirPresente(p.id));
   return b;
 }
 
 // ---------- quem pode me mandar presentes ----------
+const QUEM_CURTO = { todos: "Todo mundo", seguindo: "Quem eu sigo", vinculos: "Só minhas conexões", ninguem: "Ninguém" };
 async function lerQuemPode(uid) {
-  try { const d = await fb.getDoc(fb.doc(fb.db, "pref_publicas", uid)); return d.exists() ? d.data().presentes || "seguindo" : "seguindo"; } catch { return "seguindo"; }
+  try { const d = await fb.getDoc(fb.doc(fb.db, "pref_publicas", uid)); return (d.exists() && QUEM_PODE[d.data().presentes] && d.data().presentes) || "seguindo"; } catch { return "seguindo"; }
 }
-async function pintarQuemPode() {
-  const q = await lerQuemPode(eu.uid);
-  $("prQuemTx").textContent = QUEM_PODE[q]?.[0] || QUEM_PODE.seguindo[0];
-}
-async function abrirQuemPode() {
-  const atual = await lerQuemPode(eu.uid);
-  const { corpo: c, fechar } = abrirTela("Quem pode me enviar presentes");
-  c.appendChild(h("p", "ent-sub", "Você sempre pode recusar um presente. Ninguém vê o seu endereço: ele vai só para a loja que entrega."));
-  const ops = h("div", "ent-ops");
-  for (const [k, [nome, desc]] of Object.entries(QUEM_PODE)) {
-    const b = h("button", "ent-op"); b.type = "button"; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(k === atual)); b.dataset.quem = k;
-    const i = iconeEl({ todos: "alvo", seguindo: "pessoas", vinculos: "coracao", ninguem: "escudo" }[k], { cor: { todos: "#00adee", seguindo: "#2fbf71", vinculos: "#e5487f", ninguem: "#8a97a1" }[k], tam: 20, fundo: true });
-    const tx = h("span"); tx.append(h("b", null, nome), h("small", null, desc));
-    b.append(i, tx, h("span"));
-    b.addEventListener("click", async () => {
-      try {
-        await fb.setDoc(fb.doc(fb.db, "pref_publicas", eu.uid), { presentes: k, atualizadoEm: fb.serverTimestamp() }, { merge: true });
-        toast("Salvo"); pintarQuemPode(); fechar();
-      } catch (e) { toast(e?.code === "permission-denied" ? "Esta opção ainda está sendo liberada." : "Não foi possível salvar: " + erroAmigavel(e)); }
-    });
-    ops.appendChild(b);
-  }
-  c.appendChild(ops);
+function escolherQuemPode() {
+  abrirOpcoes("Quem pode me enviar", Object.entries(QUEM_CURTO).map(([k, nome]) => ({ rotulo: k === "seguindo" ? "Quem eu sigo e minhas conexões" : nome, marcado: k === quemPode, fn: async () => {
+    try {
+      await gravarNaRede(() => fb.setDoc(fb.doc(fb.db, "pref_publicas", eu.uid), { presentes: k, atualizadoEm: fb.serverTimestamp() }, { merge: true }), toast);
+      quemPode = k; pintar(); toast("Salvo");
+    } catch (e) { toast(e?.semRede ? e.message : "Não foi possível salvar: " + erroAmigavel(e)); }
+  } })), "Você sempre pode recusar. Quem envia nunca vê o seu endereço.");
 }
 // A pessoa aceita presentes de mim? (a mesma conta das regras; a regra confere de novo)
 async function podeMandarPara(uid) {
@@ -164,238 +139,173 @@ async function perfil(uid) {
 }
 async function abrirEnviar({ para = "", negocio = "", tipo = "", corridaId = "", valor = 0 }) {
   const { corpo: c, fechar, folha } = abrirTela(corridaId ? "Dar uma gorjeta" : "Enviar um presente");
-  folha.classList.add("pr-folha");
-  const S = { para: null, tipo: tipo || (negocio ? "produto" : ""), mimo: "coracao", valor: valor || 0, negocio: null, qtd: {}, mensagem: "", corridaId };
-  const passoPara = h("div"), passoOcasiao = h("div"), passoTipo = h("div"), passoDetalhe = h("div"), passoMsg = h("div");
-  const enviar = botao("Enviar presente", "ent-btn", () => mandar());
-  enviar.id = "prMandar";
-  // Ordem (18/11/2026): para quem → ocasião → o presente → detalhes → recado e resumo.
-  c.append(passoPara, passoOcasiao, passoTipo, passoDetalhe, passoMsg, enviar);
-  const N = corridaId ? { para: 1, detalhe: 2, msg: 3 } : { para: 1, ocasiao: 2, tipo: 3, detalhe: 4, msg: 5 };
-  let pintarResumo = null;
-  const titPasso = (n, t) => { const d = h("div", "pr-passo"); d.append(h("span", "pr-passo-n", String(n)), h("h3", null, t)); return d; };
+  folha.classList.add("pr-folha", "ent");
+  // Já começa no mimo (o mais simples): falta só a pessoa.
+  const S = { para: null, tipo: tipo || (negocio ? "produto" : "mimo"), mimo: "coracao", valor: valor || 0, negocio: null, qtd: {}, mensagem: "", corridaId };
+  const passoPara = h("div"), passoTipo = h("div"), passoDetalhe = h("div"), passoMsg = h("div"), pe = h("div", "ent-pe");
+  const resumo = h("p", "pr-resumo"), enviar = botao("Enviar", "ent-btn", () => mandar());
+  resumo.id = "prResumo"; enviar.id = "prMandar"; pe.append(resumo, enviar);
+  c.append(passoPara, passoTipo, passoDetalhe, passoMsg, pe);
+  let pronto = false;
   const atualizar = () => {
-    let falta = !S.para ? "Escolha para quem" : !S.tipo ? "Escolha o presente" : "";
+    let falta = !S.para ? "Escolha para quem" : S.bloqueio ? "Não dá para enviar" : "";
     if (!falta && ["pix", "corrida", "entrega"].includes(S.tipo) && !(S.valor >= 1)) falta = "Escolha o valor";
     if (!falta && S.tipo === "produto" && !Object.values(S.qtd).some((q) => q > 0)) falta = "Escolha os itens";
     if (!falta && S.tipo === "vale" && !S.negocio) falta = "Escolha o negócio";
     if (!falta && S.tipo === "vale" && !(S.valor >= 1)) falta = "Escolha o valor";
-    if (S.para || S.tipo) folha.marcarMexido?.();
-    pintarResumo?.();
     enviar.disabled = !!falta;
-    enviar.textContent = falta || (corridaId ? `Enviar gorjeta de ${reaisP(S.valor)}` : `Enviar para ${S.para.nome?.split(" ")[0] || "a pessoa"}`);
+    enviar.textContent = falta || (corridaId ? "Enviar gorjeta" : `Enviar para ${nome1(S.para.nome, "a pessoa")}`);
+    const n = Object.values(S.qtd).reduce((s, q) => s + q, 0);
+    resumo.textContent = S.bloqueio || falta ? "" : [corridaId ? "Gorjeta" : S.tipo === "mimo" ? MIMOS[S.mimo]?.[1] : S.tipo === "produto" ? `${n} ${n === 1 ? "item" : "itens"} de ${S.negocio?.nome || "loja"}` : S.tipo === "vale" ? `Vale em ${S.negocio.nome || "negócio"}` : TIPOS_PRESENTE[S.tipo]?.nome,
+      S.valor >= 1 && S.tipo !== "mimo" ? `${S.tipo === "corrida" || S.tipo === "entrega" ? "até " : ""}${reaisP(S.valor)}` : ""].filter(Boolean).join(" · ");
+  };
+  const mexeu = () => { if (pronto) folha.marcarMexido?.(); };
+  const cartaoDe = (foto, nome, sub, trocar, rotulo) => {
+    const b = h("div", "pr-escolhido"), av = h("span", "avatar"); avatar(av, foto, nome);
+    const tx = h("span", "pr-tx"); tx.append(h("b", null, nome), h("small", null, sub)); b.append(av, tx);
+    if (trocar) { const x = botao("Trocar", "pr-trocar", trocar); x.setAttribute("aria-label", rotulo); b.appendChild(x); }
+    return b;
   };
   // 1) Para quem
-  const pintarPara = async () => {
-    passoPara.replaceChildren(titPasso(N.para, "Para quem"));
+  const pintarPara = () => {
+    passoPara.replaceChildren(h("h3", null, "Para"));
     if (S.para) {
-      const b = h("div", "ent-quem");
-      const av = h("span", "avatar"); avatar(av, S.para.fotoPerfil, S.para.nome);
-      const tx = h("span"); tx.append(h("b", null, S.para.nome || "Pessoa"), h("small", null, S.para.nickname ? "@" + S.para.nickname : ""));
-      b.append(av, tx);
-      if (!corridaId) { const x = h("button", "x"); x.type = "button"; x.setAttribute("aria-label", "Trocar"); x.appendChild(ic("fechar")); x.addEventListener("click", () => { S.para = null; pintarPara(); atualizar(); }); b.appendChild(x); }
-      passoPara.appendChild(b);
-      if (S.bloqueio) passoPara.appendChild(h("div", "ent-nota alerta", S.bloqueio));
+      passoPara.appendChild(cartaoDe(S.para.fotoPerfil, S.para.nome || "Pessoa", S.para.nickname ? "@" + S.para.nickname : "", corridaId ? null : () => { S.para = null; S.bloqueio = ""; pintarPara(); atualizar(); }, "Trocar a pessoa"));
+      if (S.bloqueio) passoPara.appendChild(h("p", "pr-aviso", S.bloqueio));
       return;
     }
-    const campo = h("input"); campo.type = "search"; campo.placeholder = "@ da pessoa"; campo.id = "prBusca"; campo.autocomplete = "off";
-    const l = h("label", "ent-campo"); l.append(h("span", null, "Procure pelo @ ou escolha abaixo"), campo);
-    const res = h("div");
-    passoPara.append(l, res);
+    const campo = h("input", "pr-campo"); campo.type = "search"; campo.placeholder = "Nome de quem você segue ou @"; campo.id = "prBusca"; campo.autocomplete = "off"; campo.setAttribute("aria-label", "Para quem"); campo.autocapitalize = "none";
+    const res = h("div", "pr-res"), fila = h("div", "pr-pessoas"); passoPara.append(campo, res, fila);
+    let sigo = [], vez = 0, tm = 0;
+    const achado = (p) => {
+      const b = h("button", "ent-res"); b.type = "button"; b.dataset.achado = p.uid; const i = h("span", "ic"); avatar(i, p.fotoPerfil, p.nome);
+      const tx = h("span"); tx.append(h("b", null, p.nome || "Pessoa"), h("small", null, p.nickname ? "@" + p.nickname : "")); b.append(i, tx); b.addEventListener("click", () => escolherPara(p)); return b;
+    };
     // Pessoas que eu sigo
-    (async () => {
-      try {
-        const s = await fb.getDocs(fb.query(fb.collection(fb.db, "relacoes"), fb.where("seguidorId", "==", eu.uid), fb.limit(24)));
-        const ps = (await Promise.all(s.docs.map((d) => perfil(d.data().alvoId)))).filter(Boolean);
-        if (!ps.length || S.para) return;
-        const t = h("div", "pr-pessoas");
-        ps.forEach((p) => { const b = h("button", "pr-pessoa"); b.type = "button"; const av = h("span", "avatar"); avatar(av, p.fotoPerfil, p.nome); b.append(av, h("small", null, (p.nome || "").split(" ")[0])); b.addEventListener("click", () => escolherPara(p)); t.appendChild(b); });
-        res.appendChild(t);
-      } catch {}
-    })();
-    let tm = 0;
-    campo.addEventListener("input", () => {
-      clearTimeout(tm);
-      const nick = campo.value.trim().replace(/^@/, "").toLowerCase();
-      if (nick.length < 3) return;
-      tm = setTimeout(async () => {
-        try {
-          const n = await fb.getDoc(fb.doc(fb.db, "nicknames", nick));
-          const uid = n.exists() ? n.data().uid : "";
-          const p = uid && uid !== eu.uid ? await perfil(uid) : null;
-          res.querySelector(".pr-achado")?.remove();
-          const linha = h("div", "pr-achado");
-          if (!p) linha.appendChild(h("p", "ent-vazio", uid === eu.uid ? "Esse é você." : `Ninguém com o @${nick}.`));
-          else { const b = h("button", "ent-res"); b.type = "button"; b.dataset.achado = uid; const i = h("span", "ic"); avatar(i, p.fotoPerfil, p.nome); const tx = h("span"); tx.append(h("b", null, p.nome), h("small", null, "@" + nick)); b.append(i, tx); b.addEventListener("click", () => escolherPara(p)); linha.appendChild(b); }
-          res.prepend(linha);
-        } catch {}
-      }, 400);
-    });
+    fb.getDocs(fb.query(fb.collection(fb.db, "relacoes"), fb.where("seguidorId", "==", eu.uid), fb.limit(60))).then(async (s) => {
+      const ids = s.docs.map((d) => d.data().alvoId), m = await docsPorIds(fb, "perfis_publicos", ids, 30 * 60000);
+      sigo = ids.map((uid) => ({ uid, ...(m.get?.(uid) || {}) })).filter((p) => p.nome);
+      if (S.para) return;
+      fila.replaceChildren(...sigo.slice(0, 24).map((p) => { const b = h("button", "pr-pessoa"); b.type = "button"; const av = h("span", "avatar"); avatar(av, p.fotoPerfil, p.nome); b.append(av, h("small", null, nome1(p.nome))); b.addEventListener("click", () => escolherPara(p)); return b; }));
+      if (campo.value) buscar();
+    }).catch(() => {});
+    const buscar = () => {
+      clearTimeout(tm); const eu1 = ++vez, q = campo.value.trim(), nick = q.replace(/^@/, "").toLowerCase(), t = semAcento(nick);
+      fila.hidden = !!q; if (!q) { res.replaceChildren(); return; }
+      const meus = sigo.filter((p) => semAcento(p.nome).includes(t) || String(p.nickname || "").includes(nick)).slice(0, 6);
+      res.replaceChildren(...meus.map(achado));
+      if (!/^[a-z0-9._]{3,20}$/.test(nick)) { if (!meus.length) res.appendChild(h("p", "pr-aviso", "Escreva o @ da pessoa.")); return; }
+      tm = setTimeout(async () => { // o @ de quem você não segue
+        let p = null, uid = "", erro = false;
+        try { const n = await fb.getDoc(fb.doc(fb.db, "nicknames", nick)); uid = n.exists() ? n.data().uid : ""; p = uid && uid !== eu.uid ? await perfil(uid) : null; } catch { erro = true; }
+        if (eu1 !== vez || S.para) return;
+        if (p && !meus.some((x) => x.uid === uid)) res.prepend(achado(p));
+        else if (!p && !meus.length) res.replaceChildren(h("p", "pr-aviso", erro ? "Não deu para procurar. Confira a internet." : uid === eu.uid ? "Esse é você." : `Ninguém com o @${nick}.`));
+      }, 350);
+    };
+    campo.addEventListener("input", buscar);
   };
   const escolherPara = async (p) => {
-    S.para = p; S.bloqueio = "";
-    if (!corridaId) { const r = await podeMandarPara(p.uid); if (!r.ok) S.bloqueio = `${(p.nome || "A pessoa").split(" ")[0]} ${r.motivo}. Você pode mandar uma mensagem em vez disso.`; }
-    pintarPara(); atualizar();
-    if (S.bloqueio) enviar.disabled = true;
+    S.para = p; S.bloqueio = ""; mexeu(); pintarPara(); atualizar();
+    if (corridaId) return;
+    const r = await podeMandarPara(p.uid); if (S.para !== p) return;
+    if (!r.ok) { S.bloqueio = `${nome1(p.nome, "A pessoa")} ${r.motivo}.`; pintarPara(); atualizar(); }
   };
-  // 2) Tipo
+  // 2) O presente
   const pintarTipo = () => {
-    if (corridaId) { passoTipo.replaceChildren(); return; }
-    passoTipo.replaceChildren(titPasso(N.tipo, "O presente"));
-    for (const [nomeGrupo, tipos] of GRUPOS_PRESENTE) {
-      passoTipo.appendChild(secaoOp(nomeGrupo));
-      const cards = tipos.map((k) => {
-        const t = TIPOS_PRESENTE[k];
-        const [icn] = k === "mimo" ? ["presente"] : iconePresente({ tipo: k });
-        return cartaoOp({ nome: t.nome, desc: t.desc, icone: icn, ativo: S.tipo === k, dados: { tipo: k }, tam: 22, aoTocar: () => {
-          if (S.tipo !== k) { S.negocio = null; S.qtd = {}; if (k !== "pix") S.valor = 0; }
-          S.tipo = k; pintarTipo(); pintarDetalhe(); atualizar();
-          requestAnimationFrame(() => passoDetalhe.scrollIntoView({ behavior: "smooth", block: "start" }));
-        } });
-      });
-      const g = grupoOps(cards, { colunas: 2, rotulo: nomeGrupo });
-      g.querySelectorAll(".op-card").forEach((b) => b.setAttribute("role", "radio"));
-      passoTipo.appendChild(g);
+    if (corridaId) return;
+    const g = h("div", "pr-tipos"); g.setAttribute("role", "radiogroup"); g.setAttribute("aria-label", "O presente");
+    for (const k of TIPOS) {
+      const b = h("button", "pr-tipo"); b.type = "button"; b.dataset.tipo = k; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(S.tipo === k));
+      b.append(iconeEl(k === "mimo" ? "coracao" : iconePresente({ tipo: k })[0], { tam: 22 }), h("span", null, NOME_CURTO[k]));
+      b.addEventListener("click", () => { if (S.tipo === k) return; S.negocio = null; S.qtd = {}; S.valor = 0; S.tipo = k; mexeu(); g.querySelectorAll("button").forEach((x) => x.setAttribute("aria-checked", String(x === b))); pintarDetalhe(); atualizar(); });
+      g.appendChild(b);
     }
+    passoTipo.replaceChildren(h("h3", null, "Presente"), g);
   };
   // 3) Detalhe
   const chipsValor = (valores) => {
-    const box = h("div");
-    const chips = h("div", "ent-chips");
+    const chips = h("div", "ent-chips pr-valores");
     const campo = h("input"); campo.inputMode = "decimal"; campo.placeholder = "Outro"; campo.id = "prValor"; campo.className = "pr-valor"; campo.setAttribute("aria-label", "Outro valor em reais");
-    valores.forEach((v) => { const b = h("button", "ent-chip", reaisP(v)); b.type = "button"; b.setAttribute("aria-pressed", String(S.valor === v)); b.addEventListener("click", () => { S.valor = v; campo.value = ""; chips.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); atualizar(); }); chips.appendChild(b); });
-    campo.addEventListener("input", () => { const v = valorBR(campo.value); S.valor = Number.isFinite(v) ? Math.min(VALOR_MAX_PRESENTE, Math.round(v * 100) / 100) : 0; chips.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", "false")); atualizar(); });
-    const lv = h("label", "pr-valor-box"); lv.append(h("span", null, "R$"), campo);
-    chips.appendChild(lv);
-    box.appendChild(chips);
-    return box;
+    const marcar = (b) => chips.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    valores.forEach((v) => { const b = h("button", "ent-chip", `R$\u00a0${v}`); b.type = "button"; b.setAttribute("aria-pressed", String(S.valor === v)); b.addEventListener("click", () => { S.valor = v; campo.value = ""; marcar(b); mexeu(); atualizar(); }); chips.appendChild(b); });
+    if (S.valor && !valores.includes(S.valor)) campo.value = String(S.valor).replace(".", ",");
+    campo.addEventListener("input", () => { const v = valorBR(campo.value); S.valor = Number.isFinite(v) ? Math.min(VALOR_MAX_PRESENTE, Math.round(v * 100) / 100) : 0; marcar(null); atualizar(); });
+    const lv = h("label", "pr-valor-box"); lv.append(h("span", null, "R$"), campo); chips.appendChild(lv);
+    return chips;
   };
-  const pintarDetalhe = async () => {
-    passoDetalhe.replaceChildren();
-    if (!S.tipo) return;
-    passoDetalhe.appendChild(titPasso(N.detalhe, { mimo: "Escolha o mimo", pix: corridaId ? "Valor da gorjeta" : "Quanto", corrida: "Valor máximo da corrida", entrega: "Valor máximo da entrega", produto: "Da loja ou delivery", vale: "Em qual negócio" }[S.tipo] || "Detalhes"));
+  const nota = (t) => h("p", "pr-nota", t);
+  let vezDet = 0;
+  const pintarDetalhe = () => {
+    const vez = ++vezDet; passoDetalhe.replaceChildren();
     if (S.tipo === "mimo") {
       const g = h("div", "pr-mimos");
       for (const [k, [, nome]] of Object.entries(MIMOS)) {
         const b = h("button", "pr-mimo"); b.type = "button"; b.dataset.mimo = k; b.setAttribute("aria-pressed", String(S.mimo === k)); b.setAttribute("aria-label", nome);
-        const [icn, cor] = iconeMimo(k);
-        b.append(iconeEl(icn, { cor, tam: 26, fundo: true, redondo: true }), h("small", null, nome.replace(/^Uma? /, "")));
-        b.addEventListener("click", () => { S.mimo = k; g.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); atualizar(); });
+        b.append(iconeEl(iconeMimo(k)[0], { tam: 26 }), h("small", null, nome.replace(/^Uma? /, "").replace(/^./, (x) => x.toUpperCase())));
+        b.addEventListener("click", () => { S.mimo = k; g.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); mexeu(); atualizar(); });
         g.appendChild(b);
       }
       passoDetalhe.appendChild(g);
-    } else if (S.tipo === "pix") {
-      passoDetalhe.append(chipsValor(corridaId ? [3, 5, 10, 20] : [10, 20, 50, 100]),
-        nota(corridaId ? "Depois que a pessoa aceitar e mandar a chave Pix, você paga pelo app do banco." : "Se a pessoa aceitar, ela manda a chave Pix no chat e você paga pelo app do seu banco. O Help Floripa não toca no dinheiro."));
-    } else if (S.tipo === "corrida" || S.tipo === "entrega") {
-      passoDetalhe.append(chipsValor([20, 30, 50, 100]),
-        nota(`A pessoa pede a ${S.tipo} quando quiser (até esse valor) e você paga direto para quem levar. Você acompanha no mapa.`));
-    } else if (S.tipo === "produto" || S.tipo === "vale") {
-      const vale = S.tipo === "vale";
-      if (S.negocio) return vale ? pintarVale() : pintarItens();
-      const campo = h("input"); campo.type = "search"; campo.placeholder = vale ? "Nome, área ou cidade do negócio" : "Nome da lanchonete ou loja"; campo.id = "prLoja";
-      const l = h("label", "ent-campo"); l.append(h("span", null, vale ? "Salão, oficina, consulta, aula, restaurante, loja..." : "Lanches, roupas, flores, presentes..."), campo);
-      const res = h("div", "ent-lista");
-      passoDetalhe.append(l, res);
-      let todos = [];
-      try {
-        const q = vale ? fb.query(fb.collection(fb.db, "negocios"), fb.limit(200)) : fb.query(fb.collection(fb.db, "negocios"), fb.where("tipo", "in", ["delivery", "lojinha"]), fb.limit(120));
-        const s = await fb.getDocs(q);
-        todos = s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((n) => (vale || (Array.isArray(n.itens) && n.itens.some((i) => Number(i.preco) > 0))) && !(n.ocultoAte && ms(n.ocultoAte) > Date.now()) && n.donoId !== eu.uid);
-        if (negocio && !todos.some((x) => x.id === negocio)) { try { const d = await fb.getDoc(fb.doc(fb.db, "negocios", negocio)); if (d.exists()) todos.unshift({ id: d.id, ...d.data() }); } catch {} }
-      } catch {}
-      const sem = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-      const mostrar = () => {
-        const q = sem(campo.value.trim());
-        res.replaceChildren();
-        const l2 = todos.filter((n) => !q || sem(`${n.nome} ${n.categoria} ${n.cidade} ${n.bairro}`).includes(q)).slice(0, 12);
-        if (!l2.length) { res.appendChild(h("p", "ent-vazio", todos.length ? "Nenhum negócio com esse nome." : vale ? "Nenhum negócio encontrado." : "Nenhuma loja com produtos à venda ainda.")); return; }
-        l2.forEach((n) => {
-          const b = h("button", "ent-res"); b.type = "button"; b.dataset.loja = n.id;
-          const i = h("span", "ic"); avatar(i, n.foto, n.nome);
-          const tx = h("span"); tx.append(h("b", null, n.nome || "Loja"), h("small", null, [NOMES_TIPO_NEG[n.tipo] || "Negócio", n.categoriaPersonalizada || "", n.bairro, n.cidade].filter(Boolean).join(" · ")));
-          b.append(i, tx);
-          b.addEventListener("click", () => { S.negocio = n; S.qtd = {}; pintarDetalhe(); });
-          res.appendChild(b);
-        });
-      };
-      campo.addEventListener("input", mostrar);
-      if (negocio) { const n = todos.find((x) => x.id === negocio); if (n) { S.negocio = n; return pintarDetalhe(); } }
-      mostrar();
-    }
-    atualizar();
+    } else if (S.tipo === "pix") passoDetalhe.append(h("h3", null, corridaId ? "Valor da gorjeta" : "Quanto"), chipsValor(corridaId ? [3, 5, 10, 20] : [10, 20, 50, 100]), nota("Quando a pessoa aceitar, ela manda a chave Pix e você paga pelo seu banco."));
+    else if (S.tipo === "corrida" || S.tipo === "entrega") passoDetalhe.append(h("h3", null, "Valor máximo"), chipsValor([20, 30, 50, 100]), nota(`A pessoa pede a ${S.tipo} quando quiser e você paga direto a quem levar.`));
+    else if (S.negocio) S.tipo === "vale" ? pintarVale() : pintarItens();
+    else pintarBuscaNeg(vez);
   };
-  // Vale-presente: o negócio escolhido + o valor.
-  const pintarVale = () => {
-    const n = S.negocio;
-    const cab = h("div", "ent-quem");
-    const av = h("span", "avatar"); avatar(av, n.foto, n.nome);
-    const tx = h("span"); tx.append(h("b", null, n.nome || "Negócio"), h("small", null, [NOMES_TIPO_NEG[n.tipo] || "Negócio", n.cidade].filter(Boolean).join(" · ")));
-    const x = h("button", "x"); x.type = "button"; x.setAttribute("aria-label", "Trocar de negócio"); x.appendChild(ic("fechar")); x.addEventListener("click", () => { S.negocio = null; pintarDetalhe(); atualizar(); });
-    cab.append(av, tx, x);
-    passoDetalhe.append(cab, h("h3", null, "Valor do vale"), chipsValor([30, 50, 100, 200]),
-      nota(`Se a pessoa aceitar, ela usa o vale falando com ${n.nome || "o negócio"} no Mensagens. Você paga o negócio direto, até esse valor, quando ela usar. O Help Floripa não cobra nem guarda o dinheiro.`));
-    atualizar();
+  const pintarBuscaNeg = async (vez) => {
+    const vale = S.tipo === "vale", campo = h("input", "pr-campo"); campo.type = "search"; campo.placeholder = vale ? "Nome, área ou cidade" : "Nome da loja ou do delivery"; campo.id = "prLoja"; campo.setAttribute("aria-label", vale ? "Procurar negócio" : "Procurar loja");
+    const res = h("div", "pr-res"); passoDetalhe.append(h("h3", null, vale ? "Em qual negócio" : "De qual loja"), campo, res); res.appendChild(h("p", "pr-aviso", "Carregando..."));
+    let todos = [], erro = false;
+    try {
+      const col = fb.collection(fb.db, "negocios"), s = await fb.getDocs(vale ? fb.query(col, fb.limit(200)) : fb.query(col, fb.where("tipo", "in", ["delivery", "lojinha"]), fb.limit(120)));
+      erro = semResposta(s);
+      todos = s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((n) => n.nome && (vale || (Array.isArray(n.itens) && n.itens.some((i) => Number(i.preco) > 0))) && !(n.ocultoAte && ms(n.ocultoAte) > Date.now()) && n.donoId !== eu.uid);
+      if (negocio && !todos.some((x) => x.id === negocio)) { try { const d = await fb.getDoc(fb.doc(fb.db, "negocios", negocio)); if (d.exists() && d.data().nome) todos.unshift({ id: d.id, ...d.data() }); } catch {} }
+    } catch { erro = true; }
+    if (vez !== vezDet) return; // trocou de presente enquanto carregava
+    const mostrar = () => {
+      const q = semAcento(campo.value.trim()), l = todos.filter((n) => !q || semAcento([n.nome, n.categoria, n.categoriaPersonalizada, n.cidade, n.bairro].filter(Boolean).join(" ")).includes(q)).slice(0, 12);
+      if (!l.length) { res.replaceChildren(erro ? vazioRede("Não deu para carregar.", pintarDetalhe) : h("p", "pr-aviso", todos.length ? "Nada com esse nome." : vale ? "Nenhum negócio ainda." : "Nenhuma loja com produtos ainda.")); return; }
+      res.replaceChildren(...l.map((n) => {
+        const b = h("button", "ent-res"); b.type = "button"; b.dataset.loja = n.id; const i = h("span", "ic"); avatar(i, n.foto, n.nome);
+        const tx = h("span"); tx.append(h("b", null, n.nome), h("small", null, [NOMES_TIPO_NEG[n.tipo] || "Negócio", n.cidade].filter(Boolean).join(" · "))); b.append(i, tx);
+        b.addEventListener("click", () => { S.negocio = n; S.qtd = {}; mexeu(); pintarDetalhe(); atualizar(); }); return b;
+      }));
+    };
+    campo.addEventListener("input", mostrar);
+    const n = negocio && todos.find((x) => x.id === negocio);
+    if (n) { S.negocio = n; negocio = ""; pintarDetalhe(); atualizar(); } else mostrar();
   };
+  const cabNeg = () => cartaoDe(S.negocio.foto, S.negocio.nome, [NOMES_TIPO_NEG[S.negocio.tipo] || "Negócio", S.negocio.cidade].filter(Boolean).join(" · "), () => { S.negocio = null; S.qtd = {}; S.valor = 0; pintarDetalhe(); atualizar(); }, "Trocar de negócio");
+  const pintarVale = () => passoDetalhe.append(h("h3", null, "Em qual negócio"), cabNeg(), h("h3", null, "Valor"), chipsValor([30, 50, 100, 200]), nota("A pessoa usa pelo Mensagens e você paga direto ao negócio."));
   const pintarItens = () => {
-    const n = S.negocio;
-    const cab = h("div", "ent-quem");
-    const av = h("span", "avatar"); avatar(av, n.foto, n.nome);
-    const tx = h("span"); tx.append(h("b", null, n.nome || "Loja"), h("small", null, "Toque em + para escolher"));
-    const x = h("button", "x"); x.type = "button"; x.setAttribute("aria-label", "Trocar de loja"); x.appendChild(ic("fechar")); x.addEventListener("click", () => { S.negocio = null; S.qtd = {}; pintarDetalhe(); atualizar(); });
-    cab.append(av, tx, x);
-    passoDetalhe.appendChild(cab);
-    const itens = h("div", "pr-itens");
-    const total = h("p", "pr-total");
-    const somar = () => { const t = n.itens.reduce((s, i, k) => s + (S.qtd[k] || 0) * (Number(i.preco) || 0), 0); total.textContent = t ? `Total: ${reaisP(t)} (+ entrega, se houver)` : ""; S.valor = Math.round(t * 100) / 100; atualizar(); };
+    const n = S.negocio, itens = h("div", "pr-itens"), total = h("p", "pr-total"); total.setAttribute("role", "status");
+    const somar = () => { const t = n.itens.reduce((s, i, k) => s + (S.qtd[k] || 0) * (Number(i.preco) || 0), 0); S.valor = Math.round(t * 100) / 100; total.textContent = t ? `Total ${reaisP(t)} + entrega, se houver` : ""; atualizar(); };
     n.itens.forEach((it, k) => {
       if (!(Number(it.preco) > 0) || it.disponivel === false) return;
-      const lin = h("div", "pr-item-l");
-      const tx2 = h("span"); tx2.append(h("b", null, it.nome || "Item"), h("small", null, reaisP(it.preco)));
-      const ctl = h("div", "pr-qtd");
-      const menos = h("button", null, "−"); menos.type = "button"; menos.setAttribute("aria-label", "Menos");
-      const q = h("strong", null, "0");
-      const mais = h("button", null, "+"); mais.type = "button"; mais.setAttribute("aria-label", `Mais ${it.nome || "item"}`); mais.dataset.item = String(k);
-      const mudar = (d) => { S.qtd[k] = Math.max(0, Math.min(9, (S.qtd[k] || 0) + d)); q.textContent = String(S.qtd[k]); if (Object.values(S.qtd).filter((v) => v > 0).length > 10) { S.qtd[k] -= d; q.textContent = String(S.qtd[k]); toast("Até 10 itens diferentes."); } somar(); };
-      menos.addEventListener("click", () => mudar(-1)); mais.addEventListener("click", () => mudar(1));
-      ctl.append(menos, q, mais);
-      lin.append(tx2, ctl);
-      itens.appendChild(lin);
+      const lin = h("div", "pr-item-l"), tx = h("span", "pr-tx"); tx.append(h("b", null, it.nome || "Item"), h("small", null, reaisP(it.preco)));
+      const ctl = h("div", "pr-qtd"), menos = botao("−", ""), q = h("strong", null, ""), mais = botao("+", ""); menos.setAttribute("aria-label", `Menos ${it.nome || "item"}`); mais.setAttribute("aria-label", `Mais ${it.nome || "item"}`); mais.dataset.item = String(k);
+      const ver = () => { q.textContent = S.qtd[k] ? String(S.qtd[k]) : ""; menos.hidden = q.hidden = !S.qtd[k]; };
+      const mudar = (d) => { const antes = S.qtd[k] || 0; S.qtd[k] = Math.max(0, Math.min(9, antes + d)); if (Object.values(S.qtd).filter((v) => v > 0).length > 10) { S.qtd[k] = antes; toast("Até 10 itens diferentes."); } mexeu(); ver(); somar(); };
+      menos.addEventListener("click", () => mudar(-1)); mais.addEventListener("click", () => mudar(1)); ver();
+      ctl.append(menos, q, mais); lin.append(tx, ctl); itens.appendChild(lin);
     });
-    passoDetalhe.append(itens, total, nota("Se a pessoa aceitar, ela escolhe onde receber (você não vê o endereço) e o pedido vai para a loja. Você combina o pagamento direto com a loja."));
+    passoDetalhe.append(h("h3", null, "De qual loja"), cabNeg(), itens, total, nota("A pessoa escolhe onde receber (você não vê o endereço) e você paga direto à loja."));
     somar();
   };
-  function nota(t) { const n = h("div", "ent-nota"); n.append(ic("ajuda"), h("span", null, t)); return n; }
-  // 4) Mensagem
-  const area = h("textarea"); area.maxLength = 300; area.placeholder = "Escreva um recado (opcional)"; area.id = "prMensagem";
+  // 4) Recado, com frases prontas por ocasião (vão só no texto; a pessoa muda como quiser)
+  const area = h("textarea", "pr-campo"); area.maxLength = 300; area.placeholder = "Escreva um recado"; area.id = "prMensagem"; area.rows = 3; area.setAttribute("aria-label", "Recado");
   area.addEventListener("input", () => (S.mensagem = area.value));
-  const lm = h("label", "ent-campo"); lm.append(h("span", null, "Mensagem"), area);
-  // Ocasião (17/11/2026; em cartões e logo depois de "para quem" desde 18/11): escolhe o motivo e o recado vem sugerido
-  // (a pessoa pode mudar). Vai só no texto, sem campo novo.
-  const sugeridos = Object.values(OCASIOES).map((o) => o[1]);
-  const cardsOc = Object.entries(OCASIOES).map(([k, [nome, recado, icn, desc]]) => cartaoOp({ nome, desc, icone: icn, dados: { ocasiao: k }, aoTocar: () => {
-    if (!area.value.trim() || sugeridos.includes(area.value.trim())) { area.value = recado; S.mensagem = recado; pintarResumo?.(); }
-    folha.marcarMexido?.();
-  } }));
-  const ocs = grupoOps(cardsOc, { colunas: 2, rotulo: "Ocasião" }); ocs.classList.add("pr-ocasioes");
-  const marcarOc = (k) => ocs.querySelectorAll(".op-card").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.ocasiao === k)));
-  if (!corridaId) passoOcasiao.append(titPasso(N.ocasiao, "A ocasião"), ocs);
-  const resumo = h("div", "pr-resumo"); resumo.id = "prResumo";
-  passoMsg.append(titPasso(N.msg, "Recado"), lm, resumo);
-  // Resumo antes de enviar: confere tudo de uma vez.
-  pintarResumo = () => {
-    if (!S.para || !S.tipo) { resumo.hidden = true; return; }
-    resumo.hidden = false;
-    const linhas = [["Para", S.para.nome || "Pessoa"], ["Presente", corridaId ? "Gorjeta por Pix" : TIPOS_PRESENTE[S.tipo]?.nome || ""]];
-    if (S.tipo === "mimo") linhas.push(["Mimo", (MIMOS[S.mimo]?.[1] || "").replace(/^Uma? /, "")]);
-    if (S.negocio) linhas.push([S.tipo === "vale" ? "Negócio" : "Loja", S.negocio.nome || ""]);
-    if (S.valor >= 1) linhas.push([["corrida", "entrega"].includes(S.tipo) ? "Até" : S.tipo === "produto" ? "Total" : "Valor", reaisP(S.valor)]);
-    if (S.mensagem.trim()) linhas.push(["Recado", `“${S.mensagem.trim().slice(0, 60)}${S.mensagem.trim().length > 60 ? "…" : ""}”`]);
-    resumo.replaceChildren(h("b", "pr-resumo-t", "Resumo"), ...linhas.map(([k, v]) => { const d = h("div"); d.append(h("span", null, k), h("b", null, v)); return d; }));
-  };
-  area.addEventListener("input", () => pintarResumo());
+  const sugeridos = Object.values(OCASIOES).map((o) => o[1]), ocs = h("div", "pr-ocasioes"); ocs.setAttribute("role", "group"); ocs.setAttribute("aria-label", "Ocasião"); ocs.dataset.semDeslizar = "";
+  const marcarOc = (k) => ocs.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.ocasiao === k)));
+  for (const [k, [nome, recado]] of Object.entries(OCASIOES)) {
+    const b = h("button", "ent-chip", nome); b.type = "button"; b.dataset.ocasiao = k; b.setAttribute("aria-pressed", "false");
+    b.addEventListener("click", () => { if (area.value.trim() && !sugeridos.includes(area.value.trim())) { toast("Apague o seu recado para usar este."); return; } area.value = S.mensagem = recado; marcarOc(k); mexeu(); });
+    ocs.appendChild(b);
+  }
+  passoMsg.append(h("h3", null, "Recado (opcional)")); if (!corridaId) passoMsg.appendChild(ocs); passoMsg.appendChild(area);
   const oc = params.get("ocasiao");
-  if (OCASIOES[oc] && !corridaId) { area.value = OCASIOES[oc][1]; S.mensagem = area.value; marcarOc(oc); if (!S.tipo) S.tipo = "mimo"; }
+  if (Object.hasOwn(OCASIOES, oc || "") && !corridaId) { area.value = S.mensagem = OCASIOES[oc][1]; marcarOc(oc); }
 
   // Pelo servidor (função "presentes", 09/12/2026): ele confere quem pode mandar, o negócio e o preço de cada item
   // pelo cardápio (aqui vai só qual item e quantos).
@@ -419,8 +329,9 @@ async function abrirEnviar({ para = "", negocio = "", tipo = "", corridaId = "",
     }
   }
 
-  await pintarPara(); pintarTipo(); pintarDetalhe(); atualizar();
+  pintarPara(); pintarTipo(); pintarDetalhe(); atualizar();
   if (para && para !== eu.uid) { const p = await perfil(para); if (p) await escolherPara(p); }
+  pronto = true;
 }
 async function abrirGorjeta(corridaId) {
   if (EM_BREVE.corridas) { toast("Corridas e entregas chegam na próxima atualização."); return; }
@@ -433,54 +344,57 @@ async function abrirGorjeta(corridaId) {
 
 // ---------- ver e responder ----------
 async function abrirPresente(id) {
-  const { corpo: c, fechar } = abrirTela("Presente");
-  let parar = null;
-  const pintarUm = async (p) => {
+  const { corpo: c, fechar, folha } = abrirTela("Presente"); folha.classList.add("pr-folha", "ent"); c.classList.add("pr-ver");
+  let parar = null, ocupado = false;
+  c.appendChild(h("p", "pr-aviso", "Carregando..."));
+  const pintarUm = (p, erro) => {
     c.replaceChildren();
-    if (!p) { c.appendChild(h("p", "ent-vazio", "Presente não encontrado.")); return; }
-    const recebi = p.para === eu.uid;
+    if (!p) { c.appendChild(h("p", "ent-vazio", erro ? "Não deu para abrir. Confira a internet." : "Presente não encontrado.")); return; }
+    const recebi = p.para === eu.uid, outro = nome1(recebi ? p.deNome : p.paraNome, "a pessoa"), st = STATUS_PRESENTE[p.status] || ["", ""];
     const cart = h("div", "pr-cartao");
-    const [icn, cor] = iconePresente(p);
-    cart.append(iconeEl(icn, { cor, tam: 40, fundo: true, redondo: true }), h("small", null, recebi ? `${p.deNome || "Alguém"} enviou para você` : `Você enviou para ${p.paraNome || "a pessoa"}`), h("h2", null, resumoPresente(p)));
-    if (p.mensagem) cart.appendChild(h("p", "pr-cartao-msg", `“${p.mensagem}”`));
-    const st = STATUS_PRESENTE[p.status] || ["", ""];
-    cart.appendChild(h("span", "ent-etq " + st[1], st[0]));
+    cart.append(iconeEl(iconePresente(p)[0], { tam: 40, fundo: true, redondo: true }), h("h2", null, resumoPresente(p)), h("small", null, `${recebi ? "De" : "Para"} ${(recebi ? p.deNome : p.paraNome) || outro} · ${dataCurta(p.criadoEm)}`));
+    if (p.mensagem) cart.appendChild(h("p", "pr-cartao-msg", p.mensagem));
     c.appendChild(cart);
     if (p.tipo === "produto" && p.itens?.length) {
-      const r = h("div", "ent-resumo");
-      p.itens.forEach((i) => { const d = h("div"); d.append(h("span", null, `${i.qtd}× ${i.nome}`), h("b", null, reaisP(i.qtd * i.preco))); r.appendChild(d); });
+      const r = h("div", "pr-itens");
+      p.itens.forEach((i) => { const d = h("div", "pr-item-l"); d.append(h("span", null, `${i.qtd}× ${i.nome}`), h("b", null, reaisP(i.qtd * i.preco))); r.appendChild(d); });
       c.appendChild(r);
     }
-    c.appendChild(h("p", "ent-sub", proximoPasso(p, recebi)));
-    const acoes = h("div");
-    c.appendChild(acoes);
+    const passo = proximoPasso(p, recebi), acabou = /^(recusado|cancelado|concluido)$/.test(p.status);
+    c.appendChild(h("p", "pr-passo" + (acabou ? " " + st[1] : ""), acabou || !passo ? st[0] : passo));
+    if (recebi && p.status === "pendente") c.lastChild.remove(); // os botões já dizem
+    const pe = h("div", "ent-pe"), mais = [];
     // Cada mudança passa pelo servidor (função "presentes"): responder, cancelar, usar e concluir.
     const mudar = async (acao, dadosA, ok) => {
+      if (ocupado) return false; ocupado = true; pe.querySelectorAll("button").forEach((b) => (b.disabled = true));
       try { await chamarFuncao("presentes", acao, { id: p.id, ...dadosA }); if (ok) toast(ok); return true; }
       catch (e) { toast("Não foi possível: " + (e?.message || erroAmigavel(e))); return false; }
+      finally { ocupado = false; pe.querySelectorAll("button").forEach((b) => (b.disabled = false)); }
     };
-    if (recebi && p.status === "pendente") {
-      acoes.append(botao("Aceitar presente", "ent-btn ok", () => mudar("responder", { aceitar: true }, "Presente aceito!")),
-        botao("Recusar", "ent-btn sec", () => confirmarHF({ titulo: "Recusar o presente?", texto: "A pessoa vê que você recusou.", ok: "Recusar", icone: "alerta", aoConfirmar: () => mudar("responder", { aceitar: false }, "Presente recusado") })));
+    const principal = (t, fn) => pe.appendChild(botao(t, "ent-btn", fn)), segundo = (t, fn) => pe.appendChild(botao(t, "ent-btn sec", fn));
+    if (p.status === "pendente") {
+      if (recebi) {
+        principal("Aceitar", () => mudar("responder", { aceitar: true }, "Presente aceito!"));
+        segundo("Recusar", () => confirmarHF({ titulo: "Recusar o presente?", texto: `${outro} vê que você recusou.`, ok: "Recusar", icone: "alerta", aoConfirmar: () => mudar("responder", { aceitar: false }, "Presente recusado") }));
+      } else mais.push(linha("Desistir do presente", "", () => confirmarHF({ titulo: "Desistir do presente?", texto: `${outro} não vai mais poder aceitar.`, ok: "Desistir", icone: "alerta", aoConfirmar: () => mudar("cancelar", {}, "Presente cancelado") }), { perigo: true }));
     }
-    if (!recebi && p.status === "pendente") acoes.appendChild(botao("Desistir do presente", "ent-btn perigo", () => mudar("cancelar", {}, "Presente cancelado")));
     if (p.status === "aceito") {
-      if (recebi && p.tipo === "pix") acoes.appendChild(botao("Mandar minha chave Pix", "ent-btn", () => mandarChavePix(p)));
-      if (recebi && p.tipo === "produto") acoes.appendChild(botao("Escolher onde receber", "ent-btn", () => pedirNaLoja(p, fechar)));
-      if (recebi && p.tipo === "vale") acoes.appendChild(botao("Usar o vale", "ent-btn", () => usarVale(p, mudar)));
-      if (recebi && (p.tipo === "corrida" || p.tipo === "entrega")) acoes.appendChild(botao(p.tipo === "corrida" ? "Pedir a corrida agora" : "Pedir a entrega agora", "ent-btn", () => irPara(`entregas.html?presente=${encodeURIComponent(p.id)}`)));
-      if (p.tipo === "pix") acoes.appendChild(botao(recebi ? "Já recebi" : "Já paguei", "ent-btn sec", () => mudar("concluir", {}, "Pronto!")));
+      if (recebi && p.tipo === "pix") principal("Mandar minha chave Pix", () => mandarChavePix(p));
+      if (recebi && p.tipo === "produto") principal("Escolher onde receber", () => pedirNaLoja(p));
+      if (recebi && p.tipo === "vale") principal("Usar o vale", () => usarVale(p, mudar));
+      if (recebi && (p.tipo === "corrida" || p.tipo === "entrega")) principal(p.tipo === "corrida" ? "Pedir a corrida" : "Pedir a entrega", () => irPara(`entregas.html?presente=${encodeURIComponent(p.id)}`));
+      if (p.tipo === "pix") segundo(recebi ? "Já recebi" : "Já paguei", () => mudar("concluir", {}, "Pronto!"));
     }
     if (p.status === "usado") {
-      if ((p.tipo === "corrida" || p.tipo === "entrega") && p.corridaId) acoes.appendChild(botao("Acompanhar no mapa", "ent-btn", () => irPara(`entregas.html?id=${encodeURIComponent(p.corridaId)}`)));
-      if ((p.tipo === "produto" || p.tipo === "vale") && !recebi) acoes.appendChild(botao(p.tipo === "vale" ? "Falar com o negócio" : "Falar com a loja", "ent-btn", () => abrirConversaCom(p.donoId)));
-      if (p.tipo === "vale" && recebi) acoes.appendChild(botao(`Conversar com ${p.negocioNome || "o negócio"}`, "ent-btn", () => abrirConversaCom(p.donoId)));
-      acoes.appendChild(botao("Marcar como concluído", "ent-btn sec", () => mudar("concluir", {}, "Pronto!")));
+      if ((p.tipo === "corrida" || p.tipo === "entrega") && p.corridaId) principal("Acompanhar no mapa", () => irPara(`entregas.html?id=${encodeURIComponent(p.corridaId)}`));
+      if ((p.tipo === "produto" && !recebi) || p.tipo === "vale") principal(`Falar com ${p.tipo === "vale" ? "o negócio" : "a loja"}`, () => abrirConversaCom(p.donoId));
+      segundo("Marcar como concluído", () => mudar("concluir", {}, "Pronto!"));
     }
-    acoes.appendChild(botao(recebi ? `Conversar com ${(p.deNome || "a pessoa").split(" ")[0]}` : `Conversar com ${(p.paraNome || "a pessoa").split(" ")[0]}`, "ent-btn sec", () => abrirConversaCom(recebi ? p.de : p.para)));
+    c.appendChild(grupo(linha(`Conversar com ${outro}`, "", () => abrirConversaCom(recebi ? p.de : p.para)), ...mais));
+    if (pe.childElementCount) c.appendChild(pe);
   };
-  parar = fb.onSnapshot(fb.doc(fb.db, "presentes", id), (s) => pintarUm(s.exists() ? { id: s.id, ...s.data() } : null), () => pintarUm(null));
-  c.closest(".ent-folha")?.addEventListener("fechada", () => parar?.());
+  parar = fb.onSnapshot(fb.doc(fb.db, "presentes", id), (s) => pintarUm(s.exists() ? { id: s.id, ...s.data() } : null, s.metadata?.fromCache), (e) => pintarUm(null, e?.code !== "permission-denied"));
+  folha.addEventListener("fechada", () => parar?.());
 }
 // Usar o vale: manda o cartão do presente para o negócio no Mensagens (ele vê quem deu e o valor) e marca como usado.
 async function usarVale(p, mudar) {
@@ -502,35 +416,36 @@ async function abrirConversaCom(uid) {
 async function mandarChavePix(p) {
   let salvo = {};
   try { salvo = (await fb.getDoc(fb.doc(fb.db, "usuarios", eu.uid))).data()?.pix || {}; } catch {}
-  const { corpo: c, fechar } = abrirTela("Receber por Pix");
-  c.appendChild(h("p", "ent-sub", `${(p.deNome || "A pessoa").split(" ")[0]} recebe um cartão de Pix no chat com ${reaisP(p.valor)} para pagar pelo app do banco.`));
-  const campo = (rot, v, id) => { const l = h("label", "ent-campo"); const i = h("input"); i.value = v || ""; i.id = id; l.append(h("span", null, rot), i); c.appendChild(l); return i; };
-  const iChave = campo("Chave Pix (celular, e-mail, CPF ou aleatória)", salvo.chave, "prChave");
-  const tipoTx = h("small", null, ""); iChave.after(tipoTx);
-  const pintarTipo = () => { const t = tipoChavePix(iChave.value); tipoTx.textContent = !iChave.value.trim() ? "" : t ? `Tipo da chave: ${t.tipo}` : "Chave inválida: confira os números."; };
+  const { corpo: c, fechar, folha } = abrirTela("Receber por Pix"); folha.classList.add("pr-folha", "ent");
+  c.appendChild(h("p", "pr-nota", `${nome1(p.deNome, "A pessoa")} recebe no chat um cartão de Pix de ${reaisP(p.valor)}.`));
+  const iChave = campoForm(c, "Chave Pix", salvo.chave, "prChave");
+  const tipoTx = h("small", "pr-nota", ""); iChave.after(tipoTx);
+  const pintarTipo = () => { const t = tipoChavePix(iChave.value); tipoTx.textContent = !iChave.value.trim() ? "" : t ? t.tipo : "Chave inválida: confira os números."; };
   iChave.addEventListener("input", pintarTipo); pintarTipo();
-  const iNome = campo("Seu nome como aparece no banco", salvo.nome || dados.nome, "prNomePix");
-  const iCid = campo("Cidade", salvo.cidade || dados.cidade, "prCidPix");
-  c.appendChild(botao("Mandar no chat", "ent-btn", async () => {
+  const iNome = campoForm(c, "Seu nome no banco", salvo.nome || dados.nome, "prNomePix");
+  const iCid = campoForm(c, "Cidade", salvo.cidade || dados.cidade, "prCidPix");
+  const pe = h("div", "ent-pe"), bt = botao("Mandar no chat", "ent-btn", async () => {
     const tk = tipoChavePix(iChave.value);
     if (!tk) { toast("Confira a chave Pix."); iChave.focus(); return; }
+    bt.disabled = true;
     try {
       await mandarMensagem(p.de, { tipoArquivo: "cartao", cartao: { tipo: "pix", chave: tk.chave, tipoChave: tk.tipo, nome: iNome.value.trim().slice(0, 60), cidade: iCid.value.trim().slice(0, 40), valor: Number(p.valor) || null, descricao: "Presente" } }, `Pix: ${reaisP(p.valor)}`);
       fb.setDoc(fb.doc(fb.db, "usuarios", eu.uid), { pix: { chave: tk.chave, nome: iNome.value.trim().slice(0, 60), cidade: iCid.value.trim().slice(0, 40) } }, { merge: true }).catch(() => {});
       toast("Chave enviada no chat"); fechar();
-    } catch (e) { toast("Não foi possível enviar: " + erroAmigavel(e)); }
-  }));
+    } catch (e) { bt.disabled = false; toast("Não foi possível enviar: " + erroAmigavel(e)); }
+  });
+  pe.appendChild(bt); c.appendChild(pe);
 }
+const campoForm = (c, rot, v, id, max = 120) => { const l = h("label", "ent-campo"), i = h("input", "pr-campo"); i.value = v || ""; i.id = id; i.maxLength = max; l.append(h("span", null, rot), i); c.appendChild(l); return i; };
 // Produto: quem recebe escolhe onde receber; o pedido vai como cartão de pedido para a loja (só a loja vê o endereço).
 async function pedirNaLoja(p) {
-  const { corpo: c, fechar } = abrirTela("Onde receber");
-  c.appendChild(h("p", "ent-sub", `O pedido vai para ${p.negocioNome || "a loja"} com o seu endereço. ${(p.deNome || "Quem enviou").split(" ")[0]} não vê o endereço e combina o pagamento direto com a loja.`));
-  const campo = (rot, v, id, max = 120) => { const l = h("label", "ent-campo"); const i = h("input"); i.value = v || ""; i.id = id; i.maxLength = max; l.append(h("span", null, rot), i); c.appendChild(l); return i; };
-  const iRua = campo("Rua e número", [dados.rua, dados.numero].filter(Boolean).join(", "), "prRua");
-  const iBairro = campo("Bairro", dados.bairro, "prBairro", 60);
-  const iCid = campo("Cidade", dados.cidade, "prCidade", 60);
-  const iRef = campo("Complemento / referência", dados.complemento, "prRef", 100);
-  const bt = botao("Enviar pedido para a loja", "ent-btn", async () => {
+  const { corpo: c, fechar, folha } = abrirTela("Onde receber"); folha.classList.add("pr-folha", "ent");
+  c.appendChild(h("p", "pr-nota", `O endereço vai só para ${p.negocioNome || "a loja"}. ${nome1(p.deNome, "Quem enviou")} não vê.`));
+  const iRua = campoForm(c, "Rua e número", [dados.rua, dados.numero].filter(Boolean).join(", "), "prRua");
+  const iBairro = campoForm(c, "Bairro", dados.bairro, "prBairro", 60);
+  const iCid = campoForm(c, "Cidade", dados.cidade, "prCidade", 60);
+  const iRef = campoForm(c, "Complemento", dados.complemento, "prRef", 100);
+  const bt = botao("Enviar para a loja", "ent-btn", async () => {
     if (iRua.value.trim().length < 4) { toast("Escreva a rua e o número."); iRua.focus(); return; }
     bt.disabled = true;
     const endereco = [iRua.value.trim(), iBairro.value.trim(), iCid.value.trim(), iRef.value.trim()].filter(Boolean).join(" · ").slice(0, 200);
@@ -547,5 +462,5 @@ async function pedirNaLoja(p) {
     } catch (e) { bt.disabled = false; toast("Não foi possível enviar: " + erroAmigavel(e)); }
   });
   bt.id = "prPedirLoja";
-  c.appendChild(bt);
+  const pe = h("div", "ent-pe"); pe.appendChild(bt); c.appendChild(pe);
 }

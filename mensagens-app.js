@@ -1,4 +1,5 @@
 // Código da página (saiu de dentro do HTML para ficar guardado no aparelho pelo service worker: a página abre mais rápido).
+import { comReserva } from "./leitura-segura.js?v=1";
 import { ehVideo as ehVideoArq, tipoVideo, subirVideo, erroVideo } from "./video-arquivo.js?v=7";
 import { TIPOS_SOS, STATUS_SOS, sosVivo, ESPECIES as ESPECIES_PET, textoSemelhanca } from "./alertas-base.js?v=3";
 import { gravarNativo, temGravadorNativo } from "./gravador-nativo.js?v=1";
@@ -22,7 +23,7 @@ ligarDeslizarFlash(); // deslizar para o lado na lista de conversas troca de aba
 import { conferirEmail, emailPendente, MSG_EMAIL, midiaSegura, mostrarAvisoEmail } from "./seguranca.js?v=8";
 import { confirmarHF as confirmarNaPagina } from "./confirmar.js?v=31";
 import { relogioDe, ufDe } from "./fuso.js?v=1";
-import { textoChamada, descreverChamada, duracaoTexto, aquecerLigacao, avisarMensagemJa } from "./chamadas.js?v=46";
+import { textoChamada, descreverChamada, duracaoTexto, aquecerLigacao, avisarMensagemJa } from "./chamadas.js?v=47";
 import { arquivadaPara } from "./mensagens-novas.js?v=4";
 import { avaliarNegocio, avaliarCliente, estrelas, whatsAvaliacao, TIPOS_NEGOCIO, lerResumos, media, notaTexto } from "./avaliacoes.js?v=34";
 import { buscarPessoas } from "./pessoas.js?v=11";
@@ -47,7 +48,7 @@ import { abrirQueixa } from "./queixas.js?v=55";
 import { corrigirTexto, carregarLexico } from "./corretor.js?v=15";
 import { iconeEl, iconeSos, iconePresente, iconeMimo } from "./icones-hf.js?v=4";
 import { MIMOS } from "./presentes-base.js?v=2";
-import { garantirConversa, semMensagem, aceitaAoEscrever, solicitacaoParaMim, decidirSolicitacao, MSG_PESSOAL, MSG_NEGOCIOS, LIGACOES, prefMensagens, esquecerPrefMensagens } from "./conversa-acesso.js?v=7";
+import { garantirConversa, semMensagem, aceitaAoEscrever, solicitacaoParaMim, decidirSolicitacao, MSG_PESSOAL, MSG_NEGOCIOS, LIGACOES, prefMensagens, esquecerPrefMensagens } from "./conversa-acesso.js?v=8";
 import { ouvirItensEquipe, linkEquipe, seloOficial, TEXTO_EQUIPE } from "./avisos-equipe.js?v=3";
 import { escolherApagar as escolherApagarNaPagina, editarTextoHF as editarNaPagina, verEdicoesHF, janelaHF, horaCurta, noPrazo, tempoRestante, podeMexer } from "./msg-acoes.js?v=2";
 import { EM_BREVE } from "./em-breve.js?v=4";
@@ -2184,7 +2185,7 @@ async function conversaPorCriar(id) {
   if (ids.length !== 2 || !ids.includes(eu.uid) || !outro || !(await obterPerfil(outro))?.nome) return null;
   let contexto = porCriar.get(id) || null;
   try { const g = JSON.parse(sessionStorage.getItem("hf-cartao-pendente") || "null"); if (g?.conversaId === id && g.contexto) contexto = g.contexto; } catch {}
-  const r = await garantirConversa(fb, eu.uid, outro, { contexto, soAbrir: true });
+  const r = await garantirConversa(fb, eu.uid, outro, { contexto, soAbrir: true, naoExiste: true });
   if (!r.nova) return r.dados;
   porCriar.set(id, contexto);
   return { participantes: ids, ultimaMensagem: "", ...(contexto ? { contexto } : {}) };
@@ -2215,8 +2216,11 @@ async function abrirConversa(id, { historico = true } = {}) {
   if (c) porCriar.delete(id); // já existe (a outra pessoa escreveu primeiro)
   if (!c) {
     try {
-      const s = await fb.getDoc(refConversa(id));
-      const dados = s.exists() ? s.data() : await conversaPorCriar(id);
+      // Internet parada: desiste em 12 s e avisa (o Firebase espera calado). O nome da pessoa já vem junto.
+      const prazo = new Promise((_, nao) => setTimeout(() => nao(new Error("sem-resposta")), 12000));
+      obterPerfil(id.split("_").find((u) => u !== eu.uid));
+      const dados = await Promise.race([fb.getDoc(refConversa(id)).then((s) => (s.exists() ? s.data() : conversaPorCriar(id))), prazo]);
+      if (minhaVez !== vezAbrir) return;
       if (!dados) { toast("Conversa não encontrada."); return; }
       if (!(dados.participantes || []).includes(eu.uid)) { toast("Você não participa desta conversa."); return; }
       const outroId = dados.participantes.find((p) => p !== eu.uid) || eu.uid;
@@ -2225,7 +2229,8 @@ async function abrirConversa(id, { historico = true } = {}) {
       c = { id, dados, outroId, nome: perfil.nome || "Usuário", foto: perfil.fotoPerfil || "", verificado: !!perfil.verificado };
     } catch (erro) {
       console.error(erro);
-      toast(erro?.code === "conversa-fechada" ? erro.message : "Não foi possível abrir esta conversa.");
+      if (minhaVez !== vezAbrir) return;
+      toast(erro?.code === "conversa-fechada" ? erro.message : erro?.message === "sem-resposta" || erro?.code === "unavailable" ? "A internet não respondeu. Tente de novo." : "Não foi possível abrir esta conversa.");
       return;
     }
   }
@@ -3809,7 +3814,7 @@ const maiusc = (t) => String(t).charAt(0).toUpperCase() + String(t).slice(1);
 let vitrineMod = null;
 function carregarVitrine() {
   if (!document.querySelector("link[data-vitrine]")) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "vitrine.css?v=47"; l.dataset.vitrine = ""; document.head.appendChild(l); }
-  return (vitrineMod ||= import("./vitrine.js?v=169"));
+  return (vitrineMod ||= import("./vitrine.js?v=171"));
 }
 function usarCartaoNaConversa(uid, cartao) {
   document.querySelectorAll(".vt-modal").forEach((m) => m.remove());
@@ -4367,7 +4372,7 @@ async function abrirCaminho(c, minha, soVer) {
       if (!p) { abrirOpcoes("Não achamos esse endereço no mapa", [{ rotulo: "Procurar no Google Maps", sub: "Abre fora do Help Floripa", icone: "rota", cor: "#22c55e", acao: () => window.open(linkRota(c), "_blank", "noopener") }]); return; }
       lat = p.lat; lng = p.lng;
     }
-    const { abrirPercurso } = await import("./percurso.js?v=2");
+    const { abrirPercurso } = await import("./percurso.js?v=3");
     const nome = c.tipo === "local" ? (minha ? "Minha localização" : `Localização de ${nomeCurto(ativa?.nome || "") || "quem enviou"}`) : String(c.endereco || "Endereço");
     abrirPercurso({ destino: { lat, lng, nome: nome.slice(0, 200), sub: String((c.tipo === "local" ? c.endereco : c.linha2) || "").slice(0, 200) }, soVer, toast });
   } catch (e) { console.error(e); toast("Não foi possível abrir o mapa agora."); }
@@ -4610,7 +4615,7 @@ function botaoEnviarLocal(conv, cartao, rotulo, fechar) {
 }
 // ---------- Enviar localização (como no WhatsApp): mapa, tempo real, localização atual, lugares e busca ----------
 let mapaVivoMod = null;
-const carregarMapaVivo = () => (mapaVivoMod ||= import("./mapa-vivo.js?v=4").catch((e) => { mapaVivoMod = null; throw e; }));
+const carregarMapaVivo = () => (mapaVivoMod ||= import("./mapa-vivo.js?v=5").catch((e) => { mapaVivoMod = null; throw e; }));
 async function abrirEnviarLocalizacao() {
   if (!ativa) return;
   const conv = ativa.id, nomeConv = String(ativa.nome || "A pessoa").split(" ")[0];
@@ -4821,7 +4826,7 @@ async function abrirVivoNoMapa(id, minha) {
   rota.addEventListener("click", async () => {
     const d = tela._d; if (!d || caminho || rota.disabled) return;
     rota.disabled = true;
-    try { const { abrirPercurso } = await import("./percurso.js?v=2"); if (tela.isConnected) caminho = abrirPercurso({ destino: { lat: d.lat, lng: d.lng, nome: `Até ${nomeCurto(quem)}`, sub: vivoRestante(d) }, toast, aoFechar: () => { caminho = null; } }); }
+    try { const { abrirPercurso } = await import("./percurso.js?v=3"); if (tela.isConnected) caminho = abrirPercurso({ destino: { lat: d.lat, lng: d.lng, nome: `Até ${nomeCurto(quem)}`, sub: vivoRestante(d) }, toast, aoFechar: () => { caminho = null; } }); }
     catch { toast("Não foi possível abrir o mapa agora."); }
     rota.disabled = false;
   });
@@ -5914,13 +5919,13 @@ async function fazerLigacao(modo) {
   if (!ativa?.outroId) return;
   if (bloqueios.meus.has(ativa.outroId) || bloqueios.deles?.has?.(ativa.outroId)) { toast("Não é possível ligar para esta pessoa."); return; }
   const conv = ativa.id;
-  const { ligar } = await import("./chamadas.js?v=46");
+  const { ligar } = await import("./chamadas.js?v=47");
   const r = await ligar({ para: ativa.outroId, nome: ativa.nome, foto: ativa.foto, conv, tipo: modo });
   if (r.status === "erro") { toast(r.erro); return; }
   if (r.status === "cruzada") return; // a pessoa ligou ao mesmo tempo: vale a ligação dela, e o cartão também
   try {
     await publicarCartaoChamada(conv, { modo, resultado: r.status, duracao: r.duracaoSeg || 0 }, r.idNativa);
-    if (r.idNativa) (await import("./chamadas.js?v=46")).nativaCartaoFeito(r.idNativa);
+    if (r.idNativa) (await import("./chamadas.js?v=47")).nativaCartaoFeito(r.idNativa);
   } catch (e) { console.warn("[Chamada] cartão", e); }
 }
 // Um cartão por ligação: o id da mensagem é o da chamada. O app guarda o resultado até a página confirmar que escreveu; se ela
@@ -5939,7 +5944,7 @@ async function publicarCartaoChamada(conv, { modo, resultado, duracao }, idChama
 // Ligação feita pelo app que terminou com outra página aberta: o cartão que faltou entra agora.
 async function cartoesDeLigacoesNativas() {
   if (window.top !== window && !window.__hfShell && !window.parent?.__hfShell) return;
-  const { cartoesPendentesNativa } = await import("./chamadas.js?v=46");
+  const { cartoesPendentesNativa } = await import("./chamadas.js?v=47");
   await cartoesPendentesNativa(eu?.uid, (p) => publicarCartaoChamada(p.conv, { modo: p.modo === "video" ? "video" : "audio", resultado: String(p.status || "encerrada"), duracao: Number(p.duracaoSeg) || 0 }, p.id));
 }
 $("btnLigar").addEventListener("click", () => fazerLigacao("audio"));
@@ -7126,7 +7131,7 @@ window.__hfEstadoNativa = () => {
 // Toques na lista do app que abrem algo daqui.
 window.__hfDaNativa = (o) => {
   if (!eu) return;
-  if (o.acao === "conversa") abrirConversa(o.conversa);
+  if (o.acao === "conversa") return abrirConversa(o.conversa); // a casca espera para tirar o "abrindo"
   else if (o.acao === "ligar") ligarPara(o.conversa, o.modo);
   else if (o.acao === "nova") abrirPainel("painelNova");
   else if (o.acao === "config") abrirPainel("painelConfig");
@@ -7517,7 +7522,7 @@ async function iniciar() {
     import("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js"),
     import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js"),
   ]);
-  fb = { ...firestore, db: window.firebaseDb };
+  fb = { ...comReserva(firestore), db: window.firebaseDb };
   authMod = auth;
   // O Storage chega por fora: a conversa abre sem esperar por ele.
   Promise.resolve(window.firebaseStoragePronto).then(async () => {

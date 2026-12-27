@@ -10,28 +10,28 @@ import {
   barraInteracao, montarComentarios, abrirCompositor, montarBarraRede, pintarBarraRede, ouvirAvisos, editarImagem, conferirEmail,
   fotosDoPost, carrosselFotos, idsSalvos, listaColecoes, gravarColecoes, novaColecao, escolherColecao, alternarSalvo, coracaoNaFoto, abrirQuemCurtiu, silenciado, alternarSilenciar, marcarVista, definirOrigem, lerResumosEstrelas, contarComentarios, blocoEnquete, blocoCaixa, atualizarMinhasPublicacoes, apagarFlashesDaPublicacao
 , protegerSe, proteger, ehProtegido
-} from "./rede.js?v=275";
-import { ligarEditarPerfil, abrirEditar, abrirOpcoesFoto, abrirOpcoesCapa, voltarDepoisDeEditar } from "./editar-perfil.js?v=37";
+} from "./rede.js?v=276";
+import { ligarEditarPerfil, abrirEditar, abrirOpcoesFoto, abrirOpcoesCapa, voltarDepoisDeEditar } from "./editar-perfil.js?v=38";
 import { buscarPessoas } from "./pessoas.js?v=11";
 import { abrirDenuncia } from "./denuncias.js?v=32";
 import { camposEndereco, textoCidade } from "./endereco.js?v=1";
 import { salvarPerfil } from "./funcoes.js?v=9";
 import { avaliarNegocio, avaliarCliente, lerResumo, estrelas, pintarEstrelas } from "./avaliacoes.js?v=34";
 import { lerLinks, pintarLinks, pintarProfissao, esquecerLinks } from "./links-perfil.js?v=5";
-import { abrirDetalhe as abrirPerfilNegocio, prepararConversa } from "./vitrine.js?v=169";
+import { abrirDetalhe as abrirPerfilNegocio, prepararConversa } from "./vitrine.js?v=171";
 import { anelNegocio, esquecerFlashesNegocio } from "./flash-negocio.js?v=31";
 import { semPausados } from "./planos-base.js?v=17";
-import { novaPublicacao, definirAoPublicarDiario, anelNoPerfil, novoFlash, novoFlashComVideo, voltarAoFlash, novoDestaque, abrirArquivo, editarDestaquePorId } from "./stories.js?v=246";
+import { novaPublicacao, definirAoPublicarDiario, anelNoPerfil, novoFlash, novoFlashComVideo, voltarAoFlash, novoDestaque, abrirArquivo, editarDestaquePorId } from "./stories.js?v=247";
 window.__hfFlashComVideo = (arq) => novoFlashComVideo(arq);
-import { abrirVerificacao, explicarSelo } from "./verificacao.js?v=232";
+import { abrirVerificacao, explicarSelo } from "./verificacao.js?v=233";
 import { completarGuardados, apagarComGuardado, motivoTexto } from "./guardar.js?v=1";
 import { partesDoTexto, rodapeHashtags } from "./texto-pub.js?v=3";
 import { casca, irPagina, abrirPorCima } from "./quadro-rede.js?v=6";
-import { abrirComentarios, nomeCurto, adiantarNumeros } from "./rede.js?v=275";
+import { abrirComentarios, nomeCurto, adiantarNumeros } from "./rede.js?v=276";
 import { marcarBarra } from "./barra-rede.js?v=37";
 import { docsPorIds } from "./leituras.js?v=9";
-import { corpoDaPublicacao } from "./corpo-post.js?v=19";
-import { segurarTile, linkPub, compartilharPub, quemPublicou, abrirPreviaPub } from "./previa-pub.js?v=8";
+import { corpoDaPublicacao } from "./corpo-post.js?v=20";
+import { segurarTile, linkPub, compartilharPub, quemPublicou, abrirPreviaPub } from "./previa-pub.js?v=9";
 import { lerModoDuo } from "./duo-modo.js?v=13";
 import { salaoNoPerfil } from "./salao-base.js?v=4";
 import { textoOffline, ehErroOffline } from "./sem-internet.js?v=9";
@@ -266,7 +266,7 @@ async function personalizarPerfil() {
 }
 
 function abrirInsightsPerfil() {
-  import("./insights.js?v=238").then((m) => m.abrirInsights()).catch((e) => toast("Não foi possível abrir as estatísticas: " + erroAmigavel(e)));
+  import("./insights.js?v=239").then((m) => m.abrirInsights()).catch((e) => toast("Não foi possível abrir as estatísticas: " + erroAmigavel(e)));
 }
 
 // ======================================================
@@ -699,7 +699,7 @@ function opcoesPublicacao(post, art, i) {
           editarPublicacao(post, () => { const novo = itemFeed(post, i); art.replaceWith(novo); feedPerfil.obs?.observe(novo); renderizarGrade($("gradePosts"), meusPosts, { proprio: true, autor: dados, uid: eu.uid, barra: $("abasMeuPerfil") }); });
         } },
         { rotulo: "Quem curtiu", icone: "curtir", fn: () => abrirQuemCurtiu(post) },
-        { rotulo: "Estatísticas", icone: "graf", fn: () => import("./estatisticas-post.js?v=241").then((m) => m.abrirEstatisticas(post)) },
+        { rotulo: "Estatísticas", icone: "graf", fn: () => import("./estatisticas-post.js?v=242").then((m) => m.abrirEstatisticas(post)) },
         { rotulo: "Comentários", icone: "chat", fn: () => abrirComentarios(post) },
         { rotulo: "Copiar link", icone: "link", fn: async () => { try { await navigator.clipboard.writeText(linkPub(post.id)); toast("Link da publicação copiado"); } catch { toast("Não foi possível copiar."); } } },
         { rotulo: "Apagar", icone: "lixo", perigo: true, fn: async () => { if (await apagarPublicacao(post)) { art.remove(); lista.splice(lista.indexOf(post), 1); if (!lista.length) fecharFolha("folhaFeed"); } } }
@@ -1399,7 +1399,7 @@ function desenharDuoCapa(cab, uid, dono, vinculos = []) {
     // (duo-cartao.js) com os dois, desde quando, a frase, o álbum do casal e as ações.
     btn.setAttribute("aria-haspopup", "dialog");
     obterPerfil(duo.outro).then((o) => btn.setAttribute("aria-label", `${papel}: ${o.nome || "Usuário"}`));
-    if (proprio && !adiantou) { adiantou = true; setTimeout(() => import("./duo-cartao.js?v=16").then((m) => m.adiantarFotosDuo(fb, eu.uid, uid, duo.outro)).catch(() => {}), 3000); } // depois do resto da página
+    if (proprio && !adiantou) { adiantou = true; setTimeout(() => import("./duo-cartao.js?v=18").then((m) => m.adiantarFotosDuo(fb, eu.uid, uid, duo.outro)).catch(() => {}), 3000); } // depois do resto da página
     // 17/11/2026 (pedido dele, com o desenho): a rosinha abre a GAVETINHA (prévia compacta ao lado da foto); o cartão
     // grande fica no botão de dentro dela. A gavetinha abre na hora (sem esperar o import) e engole o toque de fora.
     let abrindo = false;
@@ -1409,7 +1409,7 @@ function desenharDuoCapa(cab, uid, dono, vinculos = []) {
       abrindo = true;
       btn.classList.add("ativa"); btn.setAttribute("aria-expanded", "true"); navigator.vibrate?.(6);
       try {
-        const [{ abrirPreviaDuo }, perfil] = await Promise.all([import("./duo-cartao.js?v=16"), obterPerfil(duo.outro).catch(() => null)]);
+        const [{ abrirPreviaDuo }, perfil] = await Promise.all([import("./duo-cartao.js?v=18"), obterPerfil(duo.outro).catch(() => null)]);
         const fimCartao = () => { btn.classList.remove("ativa"); btn.setAttribute("aria-expanded", "false"); };
         abrirPreviaDuo({
           fb, eu: eu.uid, dono: { uid, nome: dono.nome, fotoPerfil: dono.fotoPerfil },

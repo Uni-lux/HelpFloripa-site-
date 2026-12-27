@@ -32,11 +32,11 @@
       document.documentElement.dataset.theme = escuro ? "dark" : "light";
     })();
   </script>
-  <link rel="stylesheet" href="rede.css?v=164" />
-  <link rel="stylesheet" href="entregas.css?v=2" />
+  <link rel="stylesheet" href="rede.css?v=163" />
+  <link rel="stylesheet" href="entregas.css?v=3" />
   <script type="module" src="firebase.js"></script>
   <script type="module" src="auth-guard.js"></script>
-  <script type="module" src="entregador.js?v=161"></script>
+  <script type="module" src="entregador.js?v=162"></script>
 </head>
 <body class="ent">
   <div class="ent-app">
@@ -44,9 +44,8 @@
     <header class="ent-topo">
       <button type="button" class="ent-redondo" id="btVoltar" aria-label="Voltar"><svg class="i"><use href="#i-voltar"/></svg></button>
       <div class="ent-titulo"><i class="ponto" id="pontoTopo"></i><span id="tituloTopo">Painel do entregador</span><small id="subTopo"></small></div>
-      <button type="button" class="ent-redondo" id="btHistorico" aria-label="Pedir uma entrega" title="Pedir uma entrega"><svg class="i"><use href="#i-casa"/></svg></button>
     </header>
-    <button type="button" class="ent-redondo ent-minha" id="btMinhaPos" aria-label="Ir para a minha localização" title="Minha localização"><svg class="i"><use href="#i-bussola"/></svg></button>
+    <button type="button" class="ent-redondo ent-minha" id="btMinhaPos" aria-label="Ir para a minha localização" title="Minha localização"><svg class="mv-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="1.6"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></svg></button>
     <div class="ent-alvo" id="alvoMapa" hidden><span class="mv-pino"><b>•</b></span></div>
     <section class="ent-painel" id="painel" aria-live="polite"><p class="ent-sub">Carregando...</p></section>
   </div>

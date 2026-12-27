@@ -29,7 +29,7 @@ const B = await navegador({ mobile: true }); await simular(B.ctx);
 await B.ctx.grantPermissions(["geolocation"]); await B.ctx.setGeolocation({ latitude: -27.6, longitude: -48.55 });
 const pa = await entrar(A.ctx, "ana", "index.html");
 await pa.waitForSelector(".mob-faixa", { timeout: 15000 });
-ok(EM_BREVE.corridas ? /Enviar presente/.test(await pa.textContent(".mob-faixa")) && !/Pedir corrida/.test(await pa.textContent(".mob-faixa")) : /Pedir corrida/.test(await pa.textContent(".mob-faixa")) && /Enviar presente/.test(await pa.textContent(".mob-faixa")), "Início: atalhos (corrida e entrega só sem o Em breve) e Enviar presente");
+ok(EM_BREVE.corridas ? /Enviar presente/.test(await pa.textContent(".mob-faixa")) && !/Pedir corrida/.test(await pa.textContent(".mob-faixa")) : /Corrida/.test(await pa.textContent(".mob-faixa")) && /Presente/.test(await pa.textContent(".mob-faixa")), "Início: atalhos (corrida e entrega só sem o Em breve) e Enviar presente");
 await pa.goto(BASE + "automotivo.html"); if (EM_BREVE.corridas) await pa.waitForTimeout(2500); else await pa.waitForSelector(".mob", { timeout: 15000 });
 ok(await pa.locator(".mob-op").count() === (EM_BREVE.corridas ? 0 : 3), "Automotivo: bloco Corridas e entregas (escondido enquanto está Em breve)");
 
@@ -57,13 +57,13 @@ ok((await db.doc(`presentes/${mimo.id}`).get()).data().status === "aceito", "Bru
 await pa.click("#prEnviar"); await pa.waitForSelector("#prBusca");
 const nick = (await db.doc(`perfis_publicos/${U.bruno}`).get()).data()?.nickname;
 await pa.fill("#prBusca", "@" + nick); await pa.click(`[data-achado="${U.bruno}"]`, { timeout: 8000 });
-await pa.click('[data-tipo="pix"]'); await pa.click(".ent-chip >> text=R$ 20,00");
+await pa.click('[data-tipo="pix"]'); await pa.click(".ent-chip >> text=/20$/");
 await pa.click("#prMandar"); await pa.waitForTimeout(2500);
 const pix = (await db.collection("presentes").where("tipo", "==", "pix").get()).docs[0];
 ok(pix?.data().valor === 20, "dinheiro de R$ 20 enviado");
 await pb.goto(BASE + `presentes.html?id=${pix.id}`);
-await pb.waitForSelector(".ent-folha .ent-btn.ok", { timeout: 15000 });
-await pb.click(".ent-folha .ent-btn.ok"); await pb.waitForTimeout(1200);
+await pb.waitForSelector('.ent-folha .ent-btn:has-text("Aceitar")', { timeout: 15000 });
+await pb.click('.ent-folha .ent-btn:has-text("Aceitar")'); await pb.waitForTimeout(1200);
 await pb.click("text=Mandar minha chave Pix");
 await pb.fill("#prChave", "bruno@teste.com"); await pb.fill("#prNomePix", "Bruno Reparos"); await pb.fill("#prCidPix", "Florianópolis");
 await pb.click("text=Mandar no chat"); await pb.waitForTimeout(2000);
@@ -79,7 +79,7 @@ await pa.click("#prMandar"); await pa.waitForTimeout(2500);
 const prod = (await db.collection("presentes").where("tipo", "==", "produto").get()).docs[0];
 ok(prod?.data().donoId === U.fabi && prod.data().itens.length === 2, "presente de produto da loja da Fabi");
 await pb.goto(BASE + `presentes.html?id=${prod.id}`);
-await pb.waitForSelector(".ent-folha .ent-btn.ok", { timeout: 15000 }); await pb.click(".ent-folha .ent-btn.ok"); await pb.waitForTimeout(1200);
+await pb.waitForSelector('.ent-folha .ent-btn:has-text("Aceitar")', { timeout: 15000 }); await pb.click('.ent-folha .ent-btn:has-text("Aceitar")'); await pb.waitForTimeout(1200);
 await pb.click("text=Escolher onde receber");
 await pb.fill("#prRua", "Rua das Flores, 120"); await pb.fill("#prBairro", "Trindade");
 await pb.click("#prPedirLoja"); await pb.waitForTimeout(2500);
@@ -94,12 +94,12 @@ if (!EM_BREVE.corridas) { // ---------- corrida de presente ----------
 await pa.goto(BASE + `presentes.html?para=${U.bruno}`);
 await pa.waitForSelector('[data-tipo="corrida"]', { timeout: 15000 });
 await pa.waitForFunction(() => /Bruno/.test(document.querySelector(".ent-folha")?.textContent || ""), null, { timeout: 8000 });
-await pa.click('[data-tipo="corrida"]'); await pa.click(".ent-chip >> text=R$ 30,00");
+await pa.click('[data-tipo="corrida"]'); await pa.click(".ent-chip >> text=/30$/");
 await pa.click("#prMandar"); await pa.waitForTimeout(2500);
 const cor = (await db.collection("presentes").where("tipo", "==", "corrida").get()).docs[0];
 await pb.goto(BASE + `presentes.html?id=${cor.id}`);
-await pb.waitForSelector(".ent-folha .ent-btn.ok", { timeout: 15000 }); await pb.click(".ent-folha .ent-btn.ok"); await pb.waitForTimeout(1200);
-await pb.click("text=Pedir a corrida agora");
+await pb.waitForSelector('.ent-folha .ent-btn:has-text("Aceitar")', { timeout: 15000 }); await pb.click('.ent-folha .ent-btn:has-text("Aceitar")'); await pb.waitForTimeout(1200);
+await pb.click("text=Pedir a corrida");
 await pb.waitForSelector("[data-presente]", { timeout: 15000 });
 ok(/Presente de Ana/.test(await pb.textContent("[data-presente]")), "Entregas: aviso do presente");
 await pb.click('[data-end="destino"]'); await pb.fill(".ent-folha input", "Praça XV");
@@ -114,13 +114,13 @@ const corrida = pc.corridaId ? (await db.doc(`corridas/${pc.corridaId}`).get()).
 ok(pc.status === "usado" && corrida?.pagadorId === U.ana && corrida.pagamento === "presente", "corrida criada com quem paga = Ana, presente usado");
 await pa.goto(BASE + `entregas.html?id=${pc.corridaId}`);
 await pa.waitForSelector(".ent-busca, .ent-resumo", { timeout: 15000 });
-ok(/Presente \(paga quem deu\)/.test(await pa.textContent("#painel")), "Ana acompanha a corrida que deu");
-await pb.click("text=Cancelar pedido"); await pb.click(".ent-folha .ent-chip >> nth=2"); await pb.click(".ent-folha .ent-btn.perigo"); await pb.waitForTimeout(1000);
+ok(/paga quem deu/.test(await pa.textContent("#painel")), "Ana acompanha a corrida que deu");
+await pb.click("text=Cancelar pedido"); await pb.click(".ent-folha .ent-escolha >> nth=2"); await pb.click(".ent-folha .ent-btn.perigo"); await pb.waitForTimeout(1000);
 
 }
 // ---------- quem pode mandar ----------
-await pb.goto(BASE + "presentes.html"); await pb.waitForFunction(() => document.querySelector("#prQuemTx")?.textContent !== "...", null, { timeout: 15000 });
-await pb.click("#prQuem"); await pb.click('[data-quem="ninguem"]'); await pb.waitForTimeout(1200);
+await pb.goto(BASE + "presentes.html"); await pb.waitForFunction(() => !!document.querySelector("#prQuem"), null, { timeout: 15000 });
+await pb.click("#prQuem"); await pb.click("#folhaOpcoes button >> text=Ninguém"); await pb.waitForTimeout(1200);
 ok((await db.doc(`pref_publicas/${U.bruno}`).get()).data()?.presentes === "ninguem", "Bruno escolheu não receber presentes");
 await pa.goto(BASE + `presentes.html?para=${U.bruno}`);
 await pa.waitForFunction(() => /não recebe presentes/.test(document.querySelector(".ent-folha")?.textContent || ""), null, { timeout: 10000 }).catch(() => {});

@@ -1,7 +1,7 @@
 // Segurar uma publicação da grade = prévia grande dela, com Abrir, Salvar, Compartilhar e Copiar link (Perfil e Explorar).
 // Saiu do usuarios-app.js em 27/12/2026: um desenho só para as duas telas.
-import { el, icone, pintarAvatar, tempoRelativo, paraData, toast, idsSalvos, alternarSalvo, protegerSe } from "./rede.js?v=275";
-import { corpoDaPublicacao } from "./corpo-post.js?v=19";
+import { el, icone, pintarAvatar, tempoRelativo, paraData, toast, idsSalvos, alternarSalvo, protegerSe } from "./rede.js?v=276";
+import { corpoDaPublicacao } from "./corpo-post.js?v=20";
 
 export function segurarTile(tile, fn) {
   tile._hfSegurar = fn; // tela do app

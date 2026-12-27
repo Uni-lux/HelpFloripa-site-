@@ -8,11 +8,12 @@
 // - Nova publicação (foto ou texto).
 // - Barra inferior, avisos (notificações) e presença online.
 // =====================================================
+import { comReserva } from "./leitura-segura.js?v=1";
 import { gravarNaRede } from "./gravar-rede.js?v=1";
 import { montarBarra, marcarBarra, anotarAvatarBarra } from "./barra-rede.js?v=37";
 import { pedirLocalizacao, posicaoDe, rotuloPosicao } from "./perto.js?v=3";
 import { comRitmo, comRitmoNovo } from "./ritmo.js?v=8";
-import { garantirConversa, idConversa, decidirSolicitacao, aceitaAoEscrever } from "./conversa-acesso.js?v=7";
+import { garantirConversa, idConversa, decidirSolicitacao, aceitaAoEscrever } from "./conversa-acesso.js?v=8";
 import { editarImagem, editarFotos, ligarOrdem, dataUrlParaBlob } from "./editor-imagem.js?v=11";
 import { guardarFotosPub, lerFotosPub, apagarFotosPub } from "./fotos-guardadas.js?v=1";
 import { conferirEmail, emailPendente, MSG_EMAIL, midiaSegura } from "./seguranca.js?v=8";
@@ -497,7 +498,7 @@ export async function iniciarRede({ sincronizar = false } = {}) {
     import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js")
   ]);
   authFns = auth;
-  fb = { ...firestore, db: window.firebaseDb };
+  fb = { ...comReserva(firestore), db: window.firebaseDb };
   // O Storage carrega junto, sem segurar a página: se demorar, ele entra depois (salvarImagem espera por ele).
   const storageVindo = ligarStorage();
   const usuario = await new Promise((ok) => {
@@ -696,11 +697,19 @@ export async function alternarRestricao(uid, nome) {
 
 // ---------- seguir ----------
 export let meusSeguindoPronto = Promise.resolve();
+export let seguindoCerto = false; // já se sabe quem você segue?
+// Seguiu ou deixou de seguir em outra aba da rede (o perfil por cima das Notificações...): os botões daqui acompanham.
+addEventListener("storage", (e) => {
+  if (e.key !== "hf-seguiu" || !e.newValue || !eu) return;
+  try { const x = JSON.parse(e.newValue); if (x.eu !== eu.uid) return; mexeuRede = Date.now(); if (x.on) meusSeguindo.add(x.uid); else meusSeguindo.delete(x.uid); } catch { return; }
+  document.querySelectorAll("[data-seguir]").forEach((b) => b.pintar?.()); window.dispatchEvent(new CustomEvent("hf:seguindo"));
+});
 export function carregarMeusSeguindo() {
   // Quem você segue: cópia do aparelho por 15 min (seguir/deixar de seguir atualiza a cópia na hora).
   // Passou dos 15 min: abre com a cópia (até 3 dias) e a lista do servidor entra por trás.
   const desde = Date.now();
-  const usar = (snap) => { meusSeguindo = new Set(snap.docs.map((d) => d.data().alvoId)); };
+  // Resposta vazia sem internet não quer dizer "não segue ninguém": aí não se sabe (seguindoCerto), e a lista não mostra "Seguir" para quem você já segue.
+  const usar = (snap) => { if (snap.empty && snap.metadata?.fromCache) return; meusSeguindo = new Set(snap.docs.map((d) => d.data().alvoId)); seguindoCerto = true; };
   meusSeguindoPronto = docsComValidade(fb, "seguindo-" + eu.uid, fb.query(fb.collection(fb.db, "relacoes"), fb.where("tipo", "==", "seguir"), fb.where("seguidorId", "==", eu.uid), fb.limit(500)), 15 * 60000,
     { velho: 3 * 864e5, aoAtualizar: (s) => { if (mexeuRede >= desde) return; usar(s); try { window.dispatchEvent(new CustomEvent("hf:seguindo")); } catch {} } })
     .then(usar)
@@ -712,6 +721,7 @@ export async function alternarSeguir(uid) {
   mexeuRede = Date.now();
   if (meusSeguindo.has(uid)) { await fb.deleteDoc(ref); meusSeguindo.delete(uid); }
   else { await fb.setDoc(ref, { tipo: "seguir", seguidorId: eu.uid, alvoId: uid, criadoEm: fb.serverTimestamp() }); meusSeguindo.add(uid); }
+  try { localStorage.setItem("hf-seguiu", JSON.stringify({ eu: eu.uid, uid, on: meusSeguindo.has(uid), em: Date.now() })); } catch {}
   ganchos.aposSeguir();
   return meusSeguindo.has(uid);
 }
@@ -1662,7 +1672,7 @@ export async function verRespostasCaixa(item, alvo, aoMudar) {
       acao("chat", "Responder", () => responderNoChat(r.uid, cartaoRespostaCaixa(item.caixa, r, alvo)));
     }
     // Pôr a resposta no seu flash (como no Instagram): pergunta + resposta, sem o nome de quem respondeu.
-    acao("raio", "No flash", () => import("./stories.js?v=246").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
+    acao("raio", "No flash", () => import("./stories.js?v=247").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
     acao("lixo", "Apagar", async () => {
       if (!(await confirmarHF({ titulo: "Apagar esta resposta?", texto: "Ela some da sua caixa de perguntas.", ok: "Apagar", icone: "lixo" }))) return;
       try { await fb.deleteDoc(fb.doc(fb.db, "caixa_respostas", r.id)); todas = todas.filter((x) => x.id !== r.id); pintarNums(); pintarLista(); aoMudar?.(); } catch (e) { toast("Não foi possível apagar: " + erroAmigavel(e)); }
@@ -2513,7 +2523,7 @@ export const linkPublicacao = (post) => `${location.origin}${location.pathname.r
 // Compartilhar: no seu flash (como no Instagram), pelo Mensagens ou o link (outros apps).
 export async function compartilharPublicacao(post) {
   abrirOpcoes("Compartilhar", [
-    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=246").then((m) => m.compartilharNoFlash(post)); } },
+    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=247").then((m) => m.compartilharNoFlash(post)); } },
     { rotulo: "Enviar pelo Mensagens", icone: "enviar", fn: () => enviarParaAmigos(post) },
     { rotulo: "Compartilhar link", icone: "compartilhar", fn: () => compartilharLink(post) }
   ]);

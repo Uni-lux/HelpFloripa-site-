@@ -5,9 +5,9 @@
 // =====================================================
 import { irPagina, casca } from "./quadro-rede.js?v=6";
 import {
-  $, erroAmigavel, toast, fb, eu, dados, refUsuario, ganchos, iniciarRede, carregarMeusSeguindo, botaoSeguir, montarBarraRede, pintarBarraRede,
+  $, erroAmigavel, toast, fb, eu, dados, refUsuario, ganchos, iniciarRede, carregarMeusSeguindo, seguindoCerto, botaoSeguir, montarBarraRede, pintarBarraRede,
   ouvirAvisos, aoMudarAvisos, atualizarAvisos, avisosVistosEm, marcarAvisosVistos, abrirComentarios, abrirResultadoEnquete, abrirOpcoes
-} from "./rede.js?v=275";
+} from "./rede.js?v=276";
 import { linkReclamacao } from "./avisos-reclamacoes.js?v=18";
 import { linkEquipe } from "./avisos-equipe.js?v=3";
 import { criarLista, esqueletoNt } from "./avisos-lista.js?v=31";
@@ -87,7 +87,7 @@ const guardar = () => { clearTimeout(tCopia); tCopia = setTimeout(() => { if (ul
     abrir: abrirItem, salvarPrefs, responderVinculo, toast,
     miniatura: (i) => pedirMini(i.postId).then((m) => { minis.set(i.postId, m); return m; }),
     perfis: (ids) => docsPorIds(fb, "perfis_publicos", ids, 30 * 60000),
-    botaoSeguir: (uid) => botaoSeguir(uid),
+    botaoSeguir: (uid) => (seguindoCerto ? botaoSeguir(uid) : null), // sem saber ainda: nenhum botão (mostrava "Seguir" para quem você já segue)
     menu: (t, ops) => abrirOpcoes(t, ops.filter(Boolean)),
     irAvisosCelular: () => irPagina("configuracoes.html#notificacoes"),
     marcarTodasVistas: () => { vistoAntes = Date.now(); marcarAvisosVistos(); },
@@ -103,7 +103,8 @@ const guardar = () => { clearTimeout(tCopia); tCopia = setTimeout(() => { if (ul
   window.__hfTelaPronta = true;
   ouvirAvisos({ notificarNovos: false });
   vistoAntes = avisosVistosEm;
-  carregarMeusSeguindo().then(() => { if (temAlgo) lista.redesenhar(); });
+  const refazer = () => { if (temAlgo) { lista.redesenhar(); tela?.mudou(0); } };
+  carregarMeusSeguindo().then(refazer); addEventListener("hf:seguindo", refazer);
   const pedida = new URLSearchParams(location.search).get("enquete");
   // "N novas notificações ↑": o que chega ao vivo enquanto a pessoa está lá embaixo na lista (tocar sobe).
   let conhecidos = null, prazo = 0, venceu = false;

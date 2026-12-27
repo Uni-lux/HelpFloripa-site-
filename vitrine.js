@@ -11,7 +11,7 @@ import { valorBR } from "./valor-br.js?v=1"; // vírgula ou ponto nos centavos
 import { confirmarHF } from "./confirmar.js?v=31";
 import { respostaDoPerfil } from "./servidor.js?v=8";
 import { relogioDe } from "./fuso.js?v=1";
-import { garantirConversa } from "./conversa-acesso.js?v=7";
+import { garantirConversa } from "./conversa-acesso.js?v=8";
 import { buscarNoServidor } from "./busca.js?v=1";
 import { fotoSegura, conferirEmail, emailPendente, mostrarAvisoEmail, MSG_EMAIL } from "./seguranca.js?v=8";
 import { estrelas, pintarEstrelas, lerResumo, lerResumos, abrirDetalhamento, media, avaliarNegocio } from "./avaliacoes.js?v=34";
@@ -22,13 +22,13 @@ import { anelNegocio, esquecerFlashesNegocio } from "./flash-negocio.js?v=31";
 import { ligarPuxar } from "./puxar-atualizar.js?v=29";
 import { prepararAoTocar, escolherVitrine } from "./deslizar-flash.js?v=30";
 import { ligarTopoQueSome } from "./barra-rede.js?v=37"; // topo e barra de baixo acompanham o dedo, como na rede
-import { ligarQuadro } from "./quadro-rede.js?v=6"; // a barra leva direto para a rede (rede.html)
+import { ligarQuadro, casca } from "./quadro-rede.js?v=6"; // a barra leva direto para a rede (rede.html)
 ligarTopoQueSome(); ligarQuadro();
 // A classe desta página fica à vista nas abas (Saúde e Automotivo começavam fora da tela).
 { const a = document.querySelector(".classes [aria-current=page]"), n = a?.closest(".classes"); if (n) n.scrollLeft = a.offsetLeft - (n.clientWidth - a.offsetWidth) / 2; }
 import { fundoSuave } from "./fotos-suaves.js?v=1"; // fotos dos cartões entram suaves (o brilho fica até a foto chegar)
 import { camposEndereco, textoCidade, cidadesDe, NOME_UF, semAcento, cidadePorCodigo } from "./endereco.js?v=1";
-import { comoChegar } from "./como-chegar.js?v=14";
+import { comoChegar } from "./como-chegar.js?v=15";
 import { posicaoDe, minhaPosicao, comDistancia, textoDistancia, pedirLocalizacao, rotuloPosicao, esquecerPosicao, posicaoGuardada } from "./perto.js?v=3";
 import { lerLocal, salvarLocal, marcarManual, escolherLocal, atualizarPeloGps, aoMudarLocal, escolhaManual } from "./local-escolhido.js?v=3";
 import { lerPlano, nivelPlano, seloPlano, nomePlano, negocioPausado, mostraSelo, classePlano, LIMITES_GRATIS, guardarPlano } from "./planos-base.js?v=17";
@@ -231,6 +231,7 @@ function avatar(foto, nome, cls = "vt-avatar") {
   return d;
 }
 function toast(t) {
+  if (window.__hfTelaApp?.cobre()) { window.__hfTelaApp.aviso(t); return; } // tela do app por cima: o aviso daqui ficava escondido
   document.querySelectorAll(".vt-toast").forEach((x) => x.remove());
   const d = el("div", "vt-toast", String(t ?? "").replace(/(R\$|\d)\s+(?=\S)/g, "$1\u00a0"));
   document.body.appendChild(d);
@@ -314,8 +315,15 @@ export async function prepararConversa(fbx, euX, uid, cartao) {
   if (emailPendente(euX)) { mostrarAvisoEmail(euX); toast(MSG_EMAIL); return; }
   const ids = [euX.uid, uid].sort();
   const id = `${ids[0]}_${ids[1]}`;
+  const contexto = cartao ? { tipo: cartao.tipo, titulo: cartao.titulo } : null;
+  // Na rede social: a aba Mensagens abre já e confere lá (solicitação, só quem segue). Antes o botão esperava a internet calado e depois trocava a página
+  // do Perfil pela do Mensagens, escondida atrás da tela do app: com a conexão lenta, tocar não fazia nada (vídeo do dono, 27/12/2026).
+  const S = casca();
+  if (S?.abrirConversa) {
+    if (cartao) { try { sessionStorage.setItem("hf-cartao-pendente", JSON.stringify({ conversaId: id, cartao, contexto })); } catch {} }
+    if (S.abrirConversa(id)) return;
+  }
   try {
-    const contexto = cartao ? { tipo: cartao.tipo, titulo: cartao.titulo } : null;
     // Cria a conversa (vira solicitação se a pessoa escolheu assim; negócio aberto fala direto).
     // Conversa que já existe: o assunto só muda quando o cartão for ENVIADO (mensagens-app.js). Antes, abrir e desistir já
     // mandava a conversa da outra pessoa para a aba Negócios.

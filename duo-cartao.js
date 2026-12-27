@@ -201,13 +201,13 @@ export async function abrirCartaoDuo(op) {
   const msg = btn(op.podeAbrir ? "" : "pri", IC.chat, "Mensagem", async () => {
     msg.disabled = true;
     try {
-      const { garantirConversa } = await import("./conversa-acesso.js?v=7");
+      const { garantirConversa } = await import("./conversa-acesso.js?v=8");
       const { id } = await garantirConversa(fb, eu, v.outro, { soAbrir: true });
       const m = await import("./chat-gaveta.js?v=6"), url = `mensagens.html?conversa=${encodeURIComponent(id)}`;
       if (m.semGaveta()) { m.abrirChat(url); sair(); } else { sair(); m.abrirChat(url); } // trocando de página, o passo do cartão no histórico não pode desfazer a troca
     } catch (e) { msg.disabled = false; const t = e?.name === "ConversaFechada" ? e.message : "Não foi possível abrir a conversa."; op.toast ? op.toast(t) : alert(t); }
   });
-  const pres = btn("", IC.presente, "", () => { location.href = `presentes.html?para=${encodeURIComponent(v.outro)}`; }, "Enviar um presente");
+  const pres = btn("", IC.presente, "", () => { const u = `presentes.html?para=${encodeURIComponent(v.outro)}`; if (window.__hfIrPagina) window.__hfIrPagina(u); else location.href = u; }, "Enviar um presente");
   if (v.outro === eu) { msg.hidden = true; pres.hidden = true; acoes.style.gridTemplateColumns = "1fr"; }
   acoes.append(msg, pres);
 

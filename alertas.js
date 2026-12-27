@@ -7,18 +7,18 @@
 // Perdidos (18/11/2026): a aba "pets" tem Pets | Pessoas (?quem=pessoas); desaparecidos/{id} com boletim e conferência.
 // Parâmetros: ?aba=sos|pets|roubos|veiculos, ?sos=novo|ID, ?pet=ID, ?achado=ID, ?ocorrencia=ID, ?consultar=X, #config.
 // =====================================================
-import { sosPerto } from "./sos-perto.js?v=44";
+import { sosPerto } from "./sos-perto.js?v=45";
 import { gravarNaRede } from "./gravar-rede.js?v=1";
-import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem, montarBarraRede, escondido } from "./rede.js?v=275";
+import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem, montarBarraRede, escondido } from "./rede.js?v=276";
 import { confirmarHF } from "./confirmar.js?v=31";
-import { comoChegar } from "./como-chegar.js?v=14";
+import { comoChegar } from "./como-chegar.js?v=15";
 import { minhaPosicao } from "./perto.js?v=3";
 import {
   TIPOS_SOS, EMERGENCIAS, STATUS_SOS, sosVivo, TIPOS_OCORRENCIA, OBJETOS, normalizarId, identificadorOk, DICAS_OCORRENCIA,
   ESPECIES, CORES_PET, PORTES, PORTES_ESPECIE, nomePorte, STATUS_PET, rgPet, semelhanca, textoSemelhanca, AVISO_AUTOMATICO, MOSTRAR_A_PARTIR,
   distKm, geohash, vizinhos, RAIOS_ALERTA
 } from "./alertas-base.js?v=3";
-import { h, ic, botao, ms, dataCurta, avatar, lerGps, garantirConversa, irPara, abrirTela, avisarSom, semResposta, vazioRede } from "./entregas-comum.js?v=48";
+import { h, ic, botao, ms, dataCurta, avatar, lerGps, garantirConversa, irPara, abrirTela, avisarSom, semResposta, vazioRede } from "./entregas-comum.js?v=50";
 import { iconeEl, iconeSos, iconeEspecie } from "./icones-hf.js?v=4";
 import { cartaoOp, grupoOps } from "./cartoes-op.js?v=2";
 import { abrirCadastroPet } from "./pet-cadastro.js?v=31";
@@ -400,7 +400,7 @@ async function abrirSos(id) {
   const mapaEl = h("div", "al-mapa");
   const info = h("div");
   c.append(mapaEl, info);
-  try { const mv = await import("./mapa-vivo.js?v=4"); mapa = await mv.criarMapa(mapaEl, { zoom: 16 }); } catch { mapaEl.remove(); }
+  try { const mv = await import("./mapa-vivo.js?v=5"); mapa = await mv.criarMapa(mapaEl, { zoom: 16 }); } catch { mapaEl.remove(); }
   const parar = fb.onSnapshot(fb.doc(fb.db, "sos", id), (snap) => {
     if (!snap.exists()) { info.replaceChildren(vazio("Pedido não encontrado.")); return; }
     const s = { id, ...snap.data() };

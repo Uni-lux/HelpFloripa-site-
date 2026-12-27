@@ -1,6 +1,6 @@
 // Áreas de atuação em grupos (busca, principal, limite de 6), promoção com calendário do site, selo nos cartões
 // e o cupom indo junto no pedido de orçamento até o chat. Uso: node t-areas-cupom.mjs  (precisa das regras do main)
-import { navegador, entrar, BASE, USUARIOS as U } from "./nav.mjs";
+import { navegador, entrar, BASE, USUARIOS as U, abrirNegocio } from "./nav.mjs";
 import { initializeApp } from "firebase-admin/app";
 import { getFirestore, Timestamp } from "firebase-admin/firestore";
 process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8085";
@@ -15,8 +15,7 @@ const toastTx = async (p) => (await p.locator(".toast, [class*=toast]").allTextC
 
 // ---------- 1) dono escolhe as áreas e cria a promoção ----------
 let p = await entrar(ctx, "bruno", "negocios.html");
-await p.waitForSelector(".neg-card.servicos .ng-pri", { timeout: 20000 });
-await p.click(".neg-card.servicos .ng-pri"); await p.waitForTimeout(800);
+await abrirNegocio(p, "servicos", "#ngEditar"); await p.waitForTimeout(800);
 ok(await p.locator(".area-grupo").count() === 7, "7 grupos de áreas");
 await p.locator(".areas-escolhidas").scrollIntoViewIfNeeded();
 await p.screenshot({ path: "saida/areas-1.png" });
@@ -52,9 +51,9 @@ await p.click("#negSalvar"); await p.waitForTimeout(2500);
 const s = (await db.doc(`negocios/${NEG}`).get()).data();
 console.log("  salvo:", JSON.stringify({ categorias: s.categorias, categoria: s.categoria, codigo: s.promocao?.codigo }));
 ok(s.categorias.join() === "musica,eletrica" && s.categoria === "musica" && s.promocao?.codigo === "BEMVINDO10", "áreas (principal primeiro) e promoção gravadas");
-await p.waitForSelector(".neg-card.servicos .ng-promo-st", { timeout: 8000 }).catch(() => {});
-ok((await p.locator(".neg-card.servicos .ng-promo-st").textContent().catch(() => "")).includes("Promoção no ar"), "cartão de Meus negócios mostra a promoção no ar");
-await p.locator(".neg-card.servicos").screenshot({ path: "saida/promo-cartao.png" });
+await p.waitForFunction(() => /No ar/.test(document.querySelector("#ngPromo")?.textContent || ""), null, { timeout: 8000 }).catch(() => {});
+ok(/No ar/.test(await p.textContent("#ngPromo")), "página do negócio mostra a promoção no ar");
+await p.locator("#ngPromo").screenshot({ path: "saida/promo-cartao.png" });
 await p.close();
 
 // ---------- 2) cliente: selo, filtro da área, cupom no orçamento ----------

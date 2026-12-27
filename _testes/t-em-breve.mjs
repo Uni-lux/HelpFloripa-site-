@@ -24,7 +24,7 @@ ok(await p.locator(".mob-chip.corrida, .mob-chip.entrega").count() === 2 && awai
 await p.goto(BASE + "automotivo.html", { waitUntil: "domcontentloaded" }); await p.waitForTimeout(2000);
 ok(await p.locator(".mob-op").count() > 0, "Automotivo: com o bloco de corridas");
 await p.goto(BASE + "presentes.html?aba=enviar", { waitUntil: "domcontentloaded" }); await p.waitForTimeout(3500);
-ok((await p.content()).includes(">Mobilidade<"), "Presentes: com o grupo Mobilidade");
+ok(await p.locator('[data-tipo="corrida"]').count() === 1, "Presentes: com corrida e entrega");
 await p.goto(BASE + "mural.html", { waitUntil: "domcontentloaded" }); await p.waitForTimeout(3000);
 ok(await p.locator(".mu-al.roubos").count() === 1, "Comunidade: com o cartão Alertas de roubos");
 // Painel dos admins: Segurança e alertas só com Help e Pets

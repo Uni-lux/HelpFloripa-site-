@@ -153,7 +153,12 @@ export function ligarTelaNativa(op) {
         for (let i = 0; camadaAberta() && i < 9; i++) { mudou(); await new Promise((r) => setTimeout(r, 50)); } // uma janela ainda está sumindo: o toque espera por ela em vez de se perder
         // Toque dado na cópia, antes de a página chegar: os números dos botões podem ser outros. Vale o mesmo nome, se só houver um com ele.
         let el = achar(o); const nomeDe = (x) => (x.getAttribute("aria-label") || x.textContent || "").trim().slice(0, 80);
-        if (o.nome && (!el || nomeDe(el) !== o.nome)) { const l = [...cliqueTopo, ...[...feitos.values()].flatMap((f) => f.clic), ...Object.values(cliqueFlut).flat()].filter((x) => x?.isConnected && nomeDe(x) === o.nome); el = l.length === 1 ? l[0] : null; }
+        const peloNome = (igual) => { const l = [...cliqueTopo, ...[...feitos.values()].flatMap((f) => f.clic), ...Object.values(cliqueFlut).flat()].filter((x) => x?.isConnected && igual(nomeDe(x))); return l.length === 1 ? l[0] : null; };
+        if (o.nome && (!el || nomeDe(el) !== o.nome)) {
+          el = peloNome((x) => x === o.nome);
+          // A lista foi refeita agora mesmo (chegou um número novo) e o desenho dela ainda não saiu: desenha já e procura pelo começo do nome ("Loja, No ar").
+          if (!el) { if (marcado) { clearTimeout(marcado); marcado = 0; } montar(); const curto = (x) => x.split(", ")[0]; el = peloNome((x) => x === o.nome) || peloNome((x) => curto(x) === curto(o.nome)); }
+        }
         if (!el || camadaAberta()) return mudou();
         juntoDoApp(o.y);
         if (el._hfGesto && !(await comGesto())) { canal()?.folga(8000); return; } // não chegou o toque: a página aparece para a pessoa tocar nela
