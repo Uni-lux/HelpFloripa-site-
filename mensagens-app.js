@@ -5,7 +5,7 @@ import { gravarNativo, temGravadorNativo } from "./gravador-nativo.js?v=1";
 import { DURACOES as DURACOES_VIVO, temLocalNativo, ativosDoAparelho, compartilharAoVivo, pararCompartilhar, ouvirLocalVivo, encerrado as vivoEncerrado, semSinalMin as vivoSemSinal, textoRestante as vivoRestante } from "./local-vivo.js?v=12";
 import { resumoPresente, emojiPresente, STATUS_PRESENTE, TIPOS_PRESENTE, proximoPasso } from "./presentes-base.js?v=2";
 import { textoStatus as statusEntrega, passo as passoEntrega, NOMES_ETAPA as ETAPAS_ENTREGA, expirada as entregaExpirada, reais as reaisEnt } from "./corridas-base.js?v=1";
-import "./sem-menu-imagem.js?v=11";
+import "./sem-menu-imagem.js?v=12";
 import "./fotos-suaves.js?v=1";
 import { definirLeitor, proteger, marcar } from "./protecao.js?v=5";
 import { respostaDoPerfil } from "./servidor.js?v=8";
@@ -6406,7 +6406,7 @@ $("btnConfig").addEventListener("click", () => abrirPainel("painelConfig"));
 
 // ---------- Configurações em páginas (22/12/2026): o menu com o resumo de cada parte e uma página para cada assunto ----------
 // Cada página é um passo no histórico (state.cfgPag): o voltar do celular e a seta vão da página para o menu e dele para as conversas.
-const PAGS_CONFIG = { notificacoes: "Notificações e ligações", quem: "Quem pode mandar mensagem", ligar: "Quem pode me ligar", privacidade: "Privacidade", aparencia: "Aparência", conversas: "Escrita e atalhos", atendimento: "Atendimento do negócio", dicas: "Dicas de segurança" };
+const PAGS_CONFIG = { notificacoes: "Notificações e ligações", quem: "Quem pode mandar mensagem", ligar: "Quem pode me ligar", privacidade: "Privacidade", aparencia: "Aparência", conversas: "Escrita e atalhos", respostas: "Respostas rápidas", atendimento: "Atendimento do negócio", dicas: "Dicas de segurança" };
 let pagConfig = "", rolagemConfig = 0;
 function mostrarPagConfig(k) {
   k = PAGS_CONFIG[k] ? k : "";
@@ -6419,6 +6419,7 @@ function mostrarPagConfig(k) {
   document.querySelectorAll("#painelConfig .cfg-pag").forEach((x) => { x.hidden = x.dataset.pag !== k; });
   corpo.scrollTop = voltou ? rolagemConfig : 0;
   if (!k) pintarResumosConfig();
+  if (k === "conversas" || k === "respostas") pintarRespostas();
 }
 function abrirPagConfig(k) {
   if (!PAGS_CONFIG[k] || pagConfig === k) return;
@@ -7310,40 +7311,35 @@ function lerRespostas() {
   try { const r = JSON.parse(localStorage.getItem(CHAVE_RESPOSTAS) || "[]"); return Array.isArray(r) ? r.filter((x) => typeof x === "string") : []; } catch { return []; }
 }
 function gravarRespostas(lista) { try { localStorage.setItem("hf-chat-respostas-" + eu.uid, JSON.stringify(lista.slice(0, 20))); } catch {} }
+let editandoResp = null; // o texto da resposta que está sendo editada (null = nova)
 function pintarRespostas() {
-  const lista = lerRespostas();
-  $("rrResumo").textContent = lista.length ? `${lista.length} ${lista.length === 1 ? "resposta salva" : "respostas salvas"}` : "Ficam no menu ⋮ da conversa";
-  const box = $("rrLista");
-  box.replaceChildren();
-  if (!lista.length) { const v = document.createElement("div"); v.className = "vazio"; v.textContent = "Nenhuma resposta ainda. Escreva abaixo e toque em Adicionar."; box.appendChild(v); return; }
-  lista.forEach((t, i) => {
-    const l = document.createElement("div"); l.className = "item";
-    const tx = document.createElement("span"); tx.className = "tx"; tx.textContent = t;
-    const rm = document.createElement("button"); rm.type = "button"; rm.className = "btn-sec"; rm.textContent = "Remover";
-    rm.addEventListener("click", () => { const nova = lerRespostas(); nova.splice(i, 1); gravarRespostas(nova); pintarRespostas(); });
-    l.append(tx, rm);
-    box.appendChild(l);
-  });
+  const lista = lerRespostas(), box = $("rrLista");
+  $("rrResumo").textContent = lista.length || "";
+  box.replaceChildren(...lista.map((t) => {
+    const l = elm("div", "rr-item" + (t === editandoResp ? " editando" : "")), tx = elm("button", "tx", t), rm = elm("button", "rm");
+    tx.type = rm.type = "button"; tx.setAttribute("aria-label", "Editar: " + t); rm.setAttribute("aria-label", "Remover: " + t); rm.appendChild(usar("lixo"));
+    tx.addEventListener("click", () => { editandoResp = t; $("rrTexto").value = t; pintarRespostas(); $("rrTexto").focus(); });
+    rm.addEventListener("click", () => { gravarRespostas(lerRespostas().filter((x) => x !== t)); if (editandoResp === t) limparResposta(); else pintarRespostas(); toast("Resposta removida"); });
+    l.append(tx, rm); return l;
+  }));
+  pintarCampoResposta();
 }
-$("btnRespostas").addEventListener("click", () => {
-  const abrir = $("rrBox").hidden;
-  $("rrBox").hidden = !abrir;
-  $("btnRespostas").setAttribute("aria-expanded", String(abrir));
-  $("btnRespostas").textContent = abrir ? "Fechar" : "Gerenciar";
-  if (abrir) { pintarRespostas(); $("rrTexto").focus(); }
+function pintarCampoResposta() {
+  const c = $("rrTexto"), n = c.value.length;
+  $("rrConta").textContent = `${n}/300`; $("rrAdd").disabled = !c.value.trim(); $("rrAdd").textContent = editandoResp === null ? "Adicionar" : "Salvar"; $("rrCancelar").hidden = editandoResp === null;
+  c.style.height = "auto"; if (c.scrollHeight) c.style.height = Math.min(260, c.scrollHeight + 2) + "px"; // cresce com o texto
+}
+function limparResposta() { editandoResp = null; $("rrTexto").value = ""; pintarRespostas(); }
+$("rrTexto").addEventListener("input", pintarCampoResposta);
+$("rrCancelar").addEventListener("click", limparResposta);
+$("rrAdd").addEventListener("click", () => {
+  const t = $("rrTexto").value.trim(), lista = lerRespostas(), i = editandoResp === null ? -1 : lista.indexOf(editandoResp);
+  if (!t) return;
+  if (lista.some((x, k) => x === t && k !== i)) { toast("Você já tem essa resposta."); return; }
+  if (i < 0 && lista.length >= 20) { toast("Máximo de 20 respostas rápidas."); return; }
+  if (i < 0) lista.push(t); else lista[i] = t;
+  gravarRespostas(lista); limparResposta(); toast("Resposta rápida salva");
 });
-function adicionarResposta() {
-  const t = $("rrTexto").value.trim();
-  if (!t) { $("rrTexto").focus(); return; }
-  const lista = lerRespostas();
-  if (lista.length >= 20) { toast("Máximo de 20 respostas rápidas."); return; }
-  if (!lista.includes(t)) { lista.push(t); gravarRespostas(lista); }
-  $("rrTexto").value = "";
-  pintarRespostas();
-  toast("Resposta rápida salva");
-}
-$("rrAdd").addEventListener("click", adicionarResposta);
-$("rrTexto").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); adicionarResposta(); } });
 // Na conversa: escolhe uma resposta e ela vai para o campo de texto (a pessoa ainda pode editar).
 function abrirRespostasRapidas() {
   const lista = lerRespostas();
@@ -7354,7 +7350,7 @@ function abrirRespostasRapidas() {
       campo.dispatchEvent(new Event("input", { bubbles: true }));
       campo.focus();
     } })),
-    { rotulo: lista.length ? "Gerenciar respostas" : "Criar respostas rápidas", sub: lista.length ? "" : "Textos prontos, como \"Já estou a caminho\"", icone: "config", acao: () => { abrirPainel("painelConfig"); abrirPagConfig("conversas"); if ($("rrBox").hidden) $("btnRespostas").click(); setTimeout(() => $("rrBox").scrollIntoView({ block: "center" }), 250); } }
+    { rotulo: lista.length ? "Gerenciar respostas" : "Criar respostas rápidas", sub: lista.length ? "" : "Textos prontos, como \"Já estou a caminho\"", icone: "config", acao: () => { abrirPainel("painelConfig"); abrirPagConfig("respostas"); } }
   ]);
 }
 

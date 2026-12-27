@@ -690,8 +690,6 @@ a.cm-ver { text-decoration: none; }
 .cfg-sub .item + .item { border-top: 1px solid var(--line); }
 .cfg-sub .item .tx { flex: 1; min-width: 0; font-size: 13.5px; overflow-wrap: anywhere; }
 .cfg-sub .vazio { padding: 10px 0; color: var(--muted); font-size: 13px; }
-.rr-novo { display: flex; gap: 8px; padding: 8px 0 4px; }
-.rr-novo input { flex: 1; min-width: 0; border: 1px solid var(--line); background: var(--input); color: var(--text); border-radius: 9px; padding: 8px 10px; font: inherit; font-size: 13.5px; }
 .cfg-dicas { margin: 6px 0 10px; padding: 10px 12px; border-radius: 12px; background: var(--panel-2); font-size: 13.5px; }
 .cfg-dicas summary { cursor: pointer; font-weight: 600; }
 .cfg-dicas ul { margin: 10px 0 2px; padding-left: 18px; color: var(--muted); display: grid; gap: 6px; }
@@ -2092,3 +2090,23 @@ html.app-cobre .sidebar > *:not(#barraRede), html.app-cobre .chat { opacity: 0 !
 .pv-neg .pv-l2 { font-size: 13px; color: var(--muted); }
 .pv-neg .promo { font-size: 13px; font-weight: 600; }
 .pv-neg .ir { flex: none; padding: 7px 13px; border-radius: 999px; background: color-mix(in srgb, var(--muted) 15%, transparent); color: var(--text); font-size: 13px; font-weight: 700; }
+
+/* Respostas rápidas numa página delas (26/12/2026, print do dono: "bem pequeno e estreito") */
+.cfg-abre { width: 100%; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.cfg-abre .txt { flex: 1; } .cfg-abre .val { color: var(--muted); font-size: 14px; }
+.cfg-abre::after { content: ""; flex: none; width: 8px; height: 8px; margin: 0 4px 0 2px; border: solid var(--muted); border-width: 2px 2px 0 0; transform: rotate(45deg); }
+.rr-pag:not([hidden]) { display: grid; padding: 18px 18px 28px; }
+.rr-nota { margin: 0 0 14px; color: var(--muted); font-size: 14px; line-height: 1.45; }
+#rrTexto { width: 100%; box-sizing: border-box; min-height: 104px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel-2); color: var(--text); font: inherit; font-size: 16px; line-height: 1.45; resize: none; outline: none; overflow-y: auto; }
+#rrTexto:focus { border-color: var(--muted); }
+#rrTexto::placeholder { color: var(--muted); opacity: 1; }
+.rr-pe { display: flex; justify-content: space-between; align-items: center; min-height: 34px; padding: 0 4px; color: var(--muted); font-size: 12.5px; }
+.rr-pe button { min-height: 34px; padding: 0 6px; border: 0; background: none; color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.rr-add { width: 100%; min-height: 50px; margin-top: 4px; border: 0; border-radius: 16px; background: var(--text); color: var(--bg); font: inherit; font-size: 15.5px; font-weight: 700; cursor: pointer; }
+.rr-add:disabled { background: color-mix(in srgb, var(--muted) 16%, transparent); color: var(--muted); cursor: default; }
+#rrLista { margin-top: 18px; }
+.rr-item { display: flex; align-items: center; gap: 4px; min-height: 56px; }
+.rr-item + .rr-item { border-top: 1px solid var(--line); }
+.rr-item .tx { flex: 1; min-width: 0; padding: 14px 0; border: 0; background: none; color: inherit; font: inherit; font-size: 15.5px; line-height: 1.4; text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; cursor: pointer; }
+.rr-item .rm { flex: none; width: 44px; height: 44px; margin-right: -10px; display: grid; place-items: center; border: 0; background: none; color: var(--muted); cursor: pointer; }
+.rr-item.editando .tx { color: var(--muted); }

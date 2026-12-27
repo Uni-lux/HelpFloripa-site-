@@ -54,7 +54,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="mensagens.css?v=70" />
+  <link rel="stylesheet" href="mensagens.css?v=71" />
   <script type="module" src="firebase.js"></script>
   <script type="module" src="auth-guard.js"></script>
 </head>
@@ -593,17 +593,16 @@
           <div class="txt">Telas do app (em teste)</div>
           <span class="switch"><input type="checkbox" id="cfgNativa" /><span></span></span>
         </label>
-        <div class="cfg-linha">
-          <div class="txt">Respostas rápidas<small id="rrResumo">Ficam no menu ⋮ da conversa</small></div>
-          <button type="button" class="btn-sec" id="btnRespostas" aria-expanded="false" aria-controls="rrBox">Gerenciar</button>
-        </div>
-        <div class="cfg-sub" id="rrBox" hidden>
-          <div id="rrLista"></div>
-          <div class="rr-novo">
-            <input type="text" id="rrTexto" maxlength="300" placeholder="Ex.: Olá! Obrigado pelo contato, já te respondo." aria-label="Nova resposta rápida" />
-            <button type="button" class="btn-sec" id="rrAdd">Adicionar</button>
-          </div>
-        </div>
+        <button type="button" class="cfg-linha cfg-abre" id="btnRespostas" data-cfg-pag="respostas">
+          <span class="txt">Respostas rápidas</span><span class="val" id="rrResumo"></span>
+        </button>
+      </div>
+      <div class="cfg-pag rr-pag" data-pag="respostas" hidden>
+        <p class="rr-nota">Textos prontos para enviar pelo menu ⋮ da conversa.</p>
+        <textarea id="rrTexto" rows="3" maxlength="300" placeholder="Ex.: Olá! Obrigado pelo contato, já te respondo." aria-label="Resposta rápida"></textarea>
+        <div class="rr-pe"><span id="rrConta">0/300</span><button type="button" id="rrCancelar" hidden>Cancelar</button></div>
+        <button type="button" class="rr-add" id="rrAdd" disabled>Adicionar</button>
+        <div id="rrLista"></div>
       </div>
       <div class="cfg-pag" data-pag="atendimento" hidden>
       <div class="cfg-secao" id="secaoAtend" hidden>
@@ -689,6 +688,6 @@
     <button type="button" class="icon-btn vz-lado dir" id="visualizadorDepois" aria-label="Próxima" hidden><svg class="i"><use href="#i-voltar"/></svg></button>
   </div>
 
-  <script type="module" src="mensagens-app.js?v=197"></script>
+  <script type="module" src="mensagens-app.js?v=198"></script>
 </body>
 </html>
