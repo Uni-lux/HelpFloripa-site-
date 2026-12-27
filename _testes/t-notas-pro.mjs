@@ -31,14 +31,14 @@ ok(sec.length === 3 && /Atrasadas 1/.test(sec[0]) && /Hoje 1/.test(sec[1]) && /7
 await foto("tarefas");
 await p.locator(".nt-tl", { hasText: "Pagar o frete" }).locator("input").tap(); await p.waitForTimeout(1100);
 ok(!/Atrasadas/.test(await p.locator("#ntGrade").innerText()) && /Mostrar 2 concluídas/.test(await p.locator("#ntGrade").innerText()), "marcar tira da lista e conta nas concluídas");
-await p.locator("#ntNova").tap(); await p.locator(".nt-folha textarea").fill("1/2 kg de carne\nPlantão 24/7"); await p.locator(".nt-folha .nt-pri").tap(); await p.waitForTimeout(500);
+await p.locator("#ntRapida").fill("1/2 kg de carne\nPlantão 24/7"); await p.locator("#ntRapidaEnviar").tap(); await p.waitForTimeout(500);
 ok(await p.locator(".nt-tl", { hasText: "Minhas tarefas" }).count() === 2, "escrever em Tarefas cria tarefas em “Minhas tarefas”");
 ok(await p.locator(".nt-tg", { hasText: "Sem data" }).locator(".nt-tl").count() === 2, "“1/2 kg” e “24/7” não viram data");
 // agenda
 await p.locator(".nt-visoes [data-visao=agenda]").tap(); await p.waitForTimeout(300);
 ok(await p.locator(".nt-cal-g button.hoje.tem, .nt-cal-g button.hoje.on").count() === 1 && await p.locator(".nt-tl", { hasText: "Comprar tinta" }).count() === 1, "Agenda: hoje marcado e com o que vence");
 const amanha = await p.evaluate(() => { const d = new Date(); d.setDate(d.getDate() + 1); return [`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`, d.getMonth() !== new Date().getMonth()]; });
-if (amanha[1]) await p.locator("[data-m='1']").tap(); await p.locator(`[data-dia="${amanha[0]}"]`).tap(); await p.locator("#ntNova").tap(); await p.locator("#edTitulo").fill("Reunião com a contadora"); await p.waitForTimeout(700); await p.locator(".nt-ed [data-fechar]").tap(); await p.waitForTimeout(500);
+if (amanha[1]) await p.locator("[data-m='1']").tap(); await p.locator(`[data-dia="${amanha[0]}"]`).tap(); await p.locator("#ntNova").tap(); await p.locator(".nt-op", { hasText: "Nota completa" }).tap(); await p.locator("#edTitulo").fill("Reunião com a contadora"); await p.waitForTimeout(700); await p.locator(".nt-ed [data-fechar]").tap(); await p.waitForTimeout(500);
 ok(await p.locator("#ntGrade .nt-card", { hasText: "Reunião com a contadora" }).count() === 1 && /Amanhã/.test(await p.locator("#ntGrade .nt-card", { hasText: "Reunião" }).innerText()), "escrever num dia da Agenda já põe o prazo dele");
 await foto("agenda");
 // editor

@@ -3,8 +3,8 @@
 // Mesmo combinado do Mensagens (msgs-nativa.js): a tela do app fica POR CIMA do quadro e acima da barra de baixo, que continua a da página;
 // tocar, deslizar e voltar mostram sempre a mesma. O desenho vem da própria página (tela-nativa.js): um modelo só.
 // O app guarda a última cópia do seu Perfil: ele abre na hora, e a página assume quando termina de carregar.
-import { camadaAberta } from "./deslizar-flash.js?v=24";
-import { nativaLigada } from "./msgs-nativa.js?v=14";
+import { camadaAberta } from "./deslizar-flash.js?v=25";
+import { nativaLigada } from "./msgs-nativa.js?v=15";
 
 // false = o Perfil e as Configurações da página, como antes (vale sem app novo); true = junto com o Mensagens do app.
 const PERFIL_NATIVO = true;
@@ -44,7 +44,9 @@ export function ligarTelasNativas(op) {
       return j.__hfTelaPronta !== true && !j.document.querySelector("#estadoErro:not([hidden])");
     } catch { return false; }
   };
-  const alturaBarra = () => { try { const r = w()?.document.getElementById("barraRede")?.getBoundingClientRect(); if (r?.height && innerHeight) { const x = r.height / innerHeight; por("hf-msgs-base", String(x)); return x; } } catch {} return Math.min(.3, Number(ler("hf-msgs-base")) || 0); };
+  // Notas e Suporte não têm a barra de baixo (o lugar é de quem escreve): a tela do app vai até o fim.
+  const semBarra = () => /^(notas|suporte)$/.test(chegandoEm());
+  const alturaBarra = () => { if (op.id === "pagina" && semBarra()) return 0; try { const r = w()?.document.getElementById("barraRede")?.getBoundingClientRect(); if (r?.height && innerHeight) { const x = r.height / innerHeight; por("hf-msgs-base", String(x)); return x; } } catch {} return Math.min(.3, Number(ler("hf-msgs-base")) || 0); };
 
   function preparar() {
     if (!ligada() || preparando || pronta || Date.now() - falhouEm < 60000) return preparando;

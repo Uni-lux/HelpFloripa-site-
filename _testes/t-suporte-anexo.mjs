@@ -13,8 +13,8 @@ writeFileSync(pdf, "%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0
 
 const B = await navegador({ mobile: true });
 const p = await entrar(B.ctx, "ana", "suporte.html");
-await p.waitForSelector("#btnNovo", { timeout: 20000 }); await p.waitForTimeout(1500);
-await p.locator("#btnNovo").click(); await p.waitForTimeout(400);
+await p.waitForSelector("#supMais", { timeout: 20000 }); await p.waitForTimeout(1500);
+await p.locator("#supMais").click(); await p.locator("#opcoesCorpo button", { hasText: "Novo chamado" }).click(); await p.waitForTimeout(400);
 await p.locator("#supCatBt").click(); await p.locator("#opcoesCorpo button").first().click(); await p.waitForTimeout(400);
 await p.fill("#supAssunto", "Erro ao salvar o cardápio");
 await p.fill("#supTexto", "Aparece uma mensagem de erro quando salvo. Segue o print.");

@@ -28,9 +28,9 @@ ok(await p.locator("#convNotas").count() === 1, "ligar nas configurações põe 
 const q = await A.ctx.newPage(); q.on("pageerror", (e) => erros.push(e.message));
 await q.setViewportSize({ width: 390, height: 844 });
 await q.goto("http://127.0.0.1:5057/notas.html"); await q.waitForSelector("#ntGrade .nt-card, #ntGrade .nt-vazio b", { timeout: 20000 }); await q.waitForTimeout(800);
-await q.locator("#ntNova").tap(); await q.locator("#edTexto").fill(`Comprar tinta ${marca}\nfalar com o pintor amanhã`); await q.waitForTimeout(700); await q.locator(".nt-ed [data-fechar]").tap(); await q.waitForTimeout(400);
+await q.locator("#ntNova").tap(); await q.locator(".nt-op", { hasText: "Nota completa" }).tap(); await q.locator("#edTexto").fill(`Comprar tinta ${marca}\nfalar com o pintor amanhã`); await q.waitForTimeout(700); await q.locator(".nt-ed [data-fechar]").tap(); await q.waitForTimeout(400);
 ok(await q.locator(".nt-card", { hasText: `Comprar tinta ${marca}` }).count() === 1, "+ cria a nota e ela entra na lista");
-await q.locator("[data-visao=tarefas]").tap(); await q.locator("#ntNova").tap(); await q.locator(".nt-folha textarea").fill(`pão ${marca}`); await q.locator(".nt-folha .nt-pri").tap(); await q.waitForTimeout(500);
+await q.locator("[data-visao=tarefas]").tap(); await q.locator("#ntRapida").fill(`pão ${marca}`); await q.locator("#ntRapidaEnviar").tap(); await q.waitForTimeout(500);
 ok(await q.locator(".nt-tl", { hasText: `pão ${marca}` }).count() === 1, "nas Tarefas, + põe na lista de tarefas");
 ok(await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "sem passar da largura"); await q.screenshot({ path: "saida/nr-notas.png" });
 ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));

@@ -47,13 +47,13 @@
       document.documentElement.dataset.theme = escuro ? "dark" : "light";
     })();
   </script>
-  <link rel="stylesheet" href="rede.css?v=157" />
-  <link rel="stylesheet" href="notas.css?v=8" />
+  <link rel="stylesheet" href="rede.css?v=158" />
+  <link rel="stylesheet" href="notas.css?v=9" />
   <script type="module" src="firebase.js"></script>
   <script type="module" src="auth-guard.js"></script>
-  <script type="module" src="notas.js?v=130"></script>
+  <script type="module" src="notas.js?v=131"></script>
 </head>
-<body class="com-barra">
+<body class="sem-barra">
   <header class="topo topo-app nt-cab" id="ntCab">
     <a href="mensagens.html" class="icone-btn" data-voltar aria-label="Voltar" title="Voltar"><svg class="i"><use href="#i-voltar"/></svg></a>
     <h1 class="topo-tit">Notas</h1>
@@ -76,6 +76,11 @@
     <div class="nt-aviso" id="ntAviso" hidden></div>
     <div class="nt-grade" id="ntGrade"><p class="nt-vazio">Carregando...</p></div>
   </main>
-  <button type="button" class="fab-hf" id="ntNova" aria-label="Nova nota" title="Nova nota"><span class="tc-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span></button>
+  <!-- Escrever rápido, como no Mensagens: digita, envia e a nota está salva. O resto (lista, foto, arquivo, modelos) fica no "+". -->
+  <form class="nt-comp" id="ntComp" autocomplete="off">
+    <button type="button" class="nt-comp-mais" id="ntNova" aria-label="Adicionar"><svg class="nt-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+    <textarea id="ntRapida" rows="1" maxlength="20000" placeholder="Escreva uma nota" aria-label="Escreva uma nota" enterkeyhint="enter"></textarea>
+    <button type="button" class="nt-comp-enviar" id="ntRapidaEnviar" aria-label="Gravar um áudio"><svg class="nt-i mic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.500 6.500 0 0 0 13 0M12 18v3"/></svg><svg class="nt-i env" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+  </form>
 </body>
 </html>

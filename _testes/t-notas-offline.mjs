@@ -18,7 +18,7 @@ ok(await p.evaluate(async () => (await fetch("notas-avatar.webp?v=1")).ok), "ima
 await p.goto("http://127.0.0.1:5057/mensagens.html?notas=1");
 const fr = () => p.frameLocator("#quadroMinhasNotas");
 await fr().locator("#ntNova").waitFor({ timeout: 20000 }); await p.waitForTimeout(800);
-await fr().locator("#ntNova").click(); await fr().locator("#edTexto").fill("Nota feita com internet"); await fr().locator(".nt-ed [data-fechar]").first().click();
+await fr().locator("#ntNova").click(); await fr().locator(".nt-op", { hasText: "Nota completa" }).click(); await fr().locator("#edTexto").fill("Nota feita com internet"); await fr().locator(".nt-ed [data-fechar]").first().click();
 await fr().locator(".nt-card", { hasText: "Nota feita com internet" }).waitFor({ timeout: 8000 });
 await p.waitForTimeout(2500);
 // 3) Sem internet: recarrega e as notas aparecem, criar/fixar funciona
@@ -28,7 +28,7 @@ const temCard = await fr().locator(".nt-card", { hasText: "Nota feita com intern
 const txt = await fr().locator("body").innerText().catch(() => "");
 ok(temCard, "sem internet: as notas abrem do aparelho");
 ok(!/client is offline|Failed to get/i.test(txt), "sem internet: nenhum erro em inglês");
-await fr().locator("#ntNova").click(); await fr().locator("#edTexto").fill("Nota feita sem internet"); await fr().locator(".nt-ed [data-fechar]").first().click();
+await fr().locator("#ntNova").click(); await fr().locator(".nt-op", { hasText: "Nota completa" }).click(); await fr().locator("#edTexto").fill("Nota feita sem internet"); await fr().locator(".nt-ed [data-fechar]").first().click();
 ok(await fr().locator(".nt-card", { hasText: "Nota feita sem internet" }).waitFor({ timeout: 6000 }).then(() => true).catch(() => false), "sem internet: criar nota funciona");
 const pil = await p.evaluate(() => { const el = document.querySelector("#hfSemInternet"); const r = el?.getBoundingClientRect(); return el && { on: el.classList.contains("on"), top: r.top, h: innerHeight }; });
 ok(pil && pil.on && pil.top > pil.h - 160, "ícone de sem internet embaixo, acima da barra (" + JSON.stringify(pil) + ")");

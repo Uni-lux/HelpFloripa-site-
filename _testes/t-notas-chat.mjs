@@ -26,7 +26,7 @@ await q.locator("#ntNova").waitFor({ timeout: 20000 });
 const fr = p.frame({ url: /notas\.html/ });
 ok(await fr.evaluate(() => document.documentElement.classList.contains("embutido")), "notas em modo embutido");
 ok(await q.locator("#ntCab").isVisible() && !(await p.locator("#notasPane > .chat-top").isVisible()) && !(await q.locator("#barraRede").count()), "um topo só (o da página) e sem a barra de baixo");
-await q.locator("#ntNova").click(); await p.waitForTimeout(400);
+await q.locator("#ntNova").click(); await q.locator(".nt-op", { hasText: "Nota completa" }).click(); await p.waitForTimeout(400);
 await q.locator("#edTitulo").fill("Lista do mercado");
 await q.locator("#edTexto").fill("[ ] arroz\n[ ] feijão\n[x] café");
 await p.waitForTimeout(900);
