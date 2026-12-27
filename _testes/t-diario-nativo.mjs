@@ -105,7 +105,7 @@ await tocar("Para você"); await esperar(async () => (await tudo()).map(textos).
 
 // gesto: a página faz o movimento
 await manda({ acao: "arrastoComecou", lado: "esq", y: 0 });
-ok(await n(() => window.__n.transp) && await q().evaluate(() => getComputedStyle(document.querySelector("main")).opacity === "1"), "deslizar: a tela fica transparente e a página se mexe");
+ok(await esperar(() => n(() => window.__n.transp), 2000) && await q().evaluate(() => getComputedStyle(document.querySelector("main")).opacity === "1"), "deslizar: a tela fica transparente e a página se mexe");
 await manda({ acao: "arrasto", p: -0.4 }); ok(await q().evaluate(() => /-1\d\dpx/.test(document.getElementById("listaFeed").style.transform)), "o Diário anda com o dedo");
 await manda({ acao: "arrastoFim", vai: true, v: -1 });
 ok(await esperar(() => q().evaluate(() => document.querySelector("#abasDiario [aria-selected=true]").dataset.dia === "seguindo")) && await n(() => window.__hfShell.atual === "diario") && await vis("diario"), "e troca para Seguindo, na aba de cima");

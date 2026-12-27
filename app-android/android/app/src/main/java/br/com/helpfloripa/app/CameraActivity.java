@@ -362,7 +362,7 @@ public class CameraActivity extends ComponentActivity {
 
         base = new LinearLayout(this); base.setOrientation(LinearLayout.VERTICAL); base.setGravity(Gravity.CENTER_HORIZONTAL); cena.addView(base, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
         dica = TelaMidia.texto(this, "", 13, TelaMidia.TEXTO, true); dica.setPadding(dp(12), dp(5), dp(12), dp(5)); dica.setBackground(TelaMidia.forma(0x59000000, dp(14))); LinearLayout.LayoutParams ld = new LinearLayout.LayoutParams(-2, -2); ld.bottomMargin = dp(8); base.addView(dica, ld);
-        zooms = new LinearLayout(this); zooms.setPadding(dp(3), dp(3), dp(3), dp(3)); zooms.setBackground(TelaMidia.forma(0x59000000, dp(20))); base.addView(zooms, new LinearLayout.LayoutParams(-2, -2));
+        zooms = new LinearLayout(this); zooms.setPadding(dp(3), dp(3), dp(3), dp(3)); zooms.setBackground(TelaMidia.forma(0x59000000, dp(20))); zooms.setMinimumHeight(dp(40)); zooms.setVisibility(View.INVISIBLE); /* guarda o lugar: a dica pulava para cima quando ele chegava */ base.addView(zooms, new LinearLayout.LayoutParams(-2, -2));
         fita = new Fita(this::escolherFiltro); fita.setVisibility(View.GONE); LinearLayout.LayoutParams lf = new LinearLayout.LayoutParams(-1, -2); lf.topMargin = dp(6); base.addView(fita, lf);
         LinearLayout linha = new LinearLayout(this); linha.setGravity(Gravity.CENTER_VERTICAL); linha.setPadding(dp(26), dp(8), dp(26), dp(8));
         bGaleria = redondo(ic(TelaMidia.GALERIA), "Abrir a galeria", v -> { if (gravacao == null) { pararContagem(); sair(PELA_GALERIA); } }); if (!getIntent().getBooleanExtra(GALERIA, false)) bGaleria.setVisibility(View.INVISIBLE); else ultimaFoto();
@@ -386,7 +386,14 @@ public class CameraActivity extends ComponentActivity {
         if (android.os.Build.VERSION.SDK_INT < 35) { getWindow().setStatusBarColor(0); getWindow().setNavigationBarColor(0); }
         androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(raiz, (v, i) -> { androidx.core.graphics.Insets b = i.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars() | androidx.core.view.WindowInsetsCompat.Type.displayCutout()); recTopo = b.top; recBase = b.bottom; arrumar(); return androidx.core.view.WindowInsetsCompat.CONSUMED; });
         raiz.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> { if (r - l != or - ol || b - t != ob - ot) h.post(this::arrumar); });
+        // Tudo já nasce no lugar: os recuos das barras só chegavam depois do 1º desenho e os botões apareciam em cima do relógio e do Android (vídeo do dono, 27/12/2026).
+        recuosAgora(); raiz.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() { @Override public boolean onPreDraw() { raiz.getViewTreeObserver().removeOnPreDrawListener(this); arrumar(); return false; } });
         pintar(); h.postDelayed(escondeDica, 4000);
+    }
+    private void recuosAgora() {
+        if (recTopo > 0 || recBase > 0) return;
+        if (android.os.Build.VERSION.SDK_INT >= 30) { android.graphics.Insets b = getWindowManager().getCurrentWindowMetrics().getWindowInsets().getInsets(android.view.WindowInsets.Type.systemBars() | android.view.WindowInsets.Type.displayCutout()); recTopo = b.top; recBase = b.bottom; return; }
+        for (String[] x : new String[][] { { "status_bar_height", "t" }, { "navigation_bar_height", "b" } }) { int id = getResources().getIdentifier(x[0], "dimen", "android"), v = id == 0 ? 0 : getResources().getDimensionPixelSize(id); if ("t".equals(x[1])) recTopo = v; else recBase = v; }
     }
     private boolean dicaVista = false; private final Runnable escondeDica = () -> { dicaVista = true; pintar(); };
     /** Onde fica a imagem: 9:16 encostada no alto; 3:4 abaixo dos botões. O resto da altura (embaixo) é das abas. */

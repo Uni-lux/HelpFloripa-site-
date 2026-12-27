@@ -10,10 +10,10 @@
 // notas/{uid}/itens/{id} (regra própria: só o dono). Sem a regra publicada, ficam só no aparelho e a página avisa.
 // =====================================================
 import { ligarQuadro } from "./quadro-rede.js?v=6";
-import { ligarDeslizarFlash } from "./deslizar-flash.js?v=25";
-import { ligarTelaNativa } from "./tela-nativa.js?v=15";
-import { $, toast, fb, eu, iniciarRede } from "./rede.js?v=269";
-import { confirmarHF } from "./confirmar.js?v=30";
+import { ligarDeslizarFlash } from "./deslizar-flash.js?v=26";
+import { ligarTelaNativa } from "./tela-nativa.js?v=16";
+import { $, toast, fb, eu, iniciarRede } from "./rede.js?v=270";
+import { confirmarHF } from "./confirmar.js?v=31";
 import { ACEITA_DOCS, cartaoDoc, linkDocOk } from "./documentos.js?v=1";
 import { apagarAnexos, enviarPendentes as subirAnexos, lerPendente, MAX_ANEXOS, novoIdAnexo, prepararAnexo } from "./notas-anexos.js?v=1";
 import { pegarDaUrl, receberNaPagina } from "./recebido.js?v=3";

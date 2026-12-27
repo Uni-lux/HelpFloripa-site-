@@ -12,7 +12,7 @@
 import {
   $, el, icone, fb, eu, numero, toast, erroAmigavel, criarFolha, abrirFolha, infoEstrelas, contarComentarios,
   lerResumosEstrelas, fotosDoPost, ms, paraData, dataCompleta, tempoRelativo
-} from "./rede.js?v=269";
+} from "./rede.js?v=270";
 
 const ORIGENS = [["principais", "Para você"], ["seguindo", "Quem segue você"], ["amigos", "Amigos"], ["perfil", "Seu perfil"], ["link", "Link compartilhado"], ["tag", "Hashtags"], ["salvos", "Salvos"]];
 const contar = (q) => fb.getCountFromServer(q).then((s) => s.data().count).catch(() => null);

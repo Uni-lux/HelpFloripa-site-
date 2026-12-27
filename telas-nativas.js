@@ -3,8 +3,8 @@
 // Mesmo combinado do Mensagens (msgs-nativa.js): a tela do app fica POR CIMA do quadro e acima da barra de baixo, que continua a da página;
 // tocar, deslizar e voltar mostram sempre a mesma. O desenho vem da própria página (tela-nativa.js): um modelo só.
 // O app guarda a última cópia do seu Perfil: ele abre na hora, e a página assume quando termina de carregar.
-import { camadaAberta } from "./deslizar-flash.js?v=25";
-import { nativaLigada } from "./msgs-nativa.js?v=15";
+import { camadaAberta } from "./deslizar-flash.js?v=26";
+import { nativaLigada } from "./msgs-nativa.js?v=16";
 
 // false = o Perfil e as Configurações da página, como antes (vale sem app novo); true = junto com o Mensagens do app.
 const PERFIL_NATIVO = true;
@@ -100,6 +100,9 @@ export function ligarTelasNativas(op) {
   function transparente(sim) {
     try { if (sim) docVidro = w()?.document.documentElement || null; docVidro?.classList.toggle("app-vidro", sim); if (!sim) docVidro = null; } catch { docVidro = null; }
     document.documentElement.classList.toggle("app-vidro", sim);
+    // Numa página aberta por cima da aba (Notas, Suporte...), a aba de baixo aparecia através dela: ao escrever uma nota, atrás vinha a lista do Mensagens
+    // (vídeo do dono, 27/12/2026). Só o quadro da janela se desenha.
+    const meu = sim ? op.quadro() : null; for (const q of document.querySelectorAll(".hf-quadro")) q.classList.toggle("fora-vidro", !!meu && q !== meu);
   }
   function abrirVidro() {
     clearTimeout(saindo); saindo = 0; if (vidro) return;
@@ -131,10 +134,10 @@ export function ligarTelasNativas(op) {
     // O dedo para o lado troca as abas de cima (e, no Diário, abre o Flash) dentro da própria página: a tela do app fica transparente e a página, igual por
     // baixo, faz o gesto dela.
     if (/^arrasto/.test(o.acao)) {
-      if (o.acao === "arrastoComecou") { if (visivel !== NOME || chegando()) return; clearTimeout(solta); arrastando = true; cobrir(false); try { w()?.__hfTelaDoApp?.({ acao: "rolou", y: o.y }); } catch {} vezArrasto = op.comecar(o.lado) === true; if (vezArrasto) P.transparente({ sim: true }).catch(() => {}); else { arrastando = false; cobrir(true); } return; }
+      if (o.acao === "arrastoComecou") { if (visivel !== NOME || chegando()) return; clearTimeout(solta); arrastando = true; cobrir(false); try { w()?.__hfTelaDoApp?.({ acao: "rolou", y: o.y }); } catch {} vezArrasto = op.comecar(o.lado) === true; if (vezArrasto) doisQuadros(() => { if (arrastando) P.transparente({ sim: true }).catch(() => {}); }); /* só depois de a página estar desenhada: aparecia tudo preto */ else { arrastando = false; cobrir(true); } return; }
       if (!vezArrasto) return;
       if (o.acao === "arrasto") op.mover((Number(o.p) || 0) * innerWidth);
-      else if (o.acao === "arrastoFim") { vezArrasto = false; op.terminar(o.vai === true, Number(o.v) || 0); solta = setTimeout(() => { arrastando = false; /* o desenho novo vai antes de a tela voltar */ try { w()?.__hfTelaJa?.(); } catch {} visivel = "?"; conferir(); }, 480); }
+      else if (o.acao === "arrastoFim") { vezArrasto = false; op.terminar(o.vai === true, Number(o.v) || 0); const volta = () => { try { if (w()?.document.querySelector(".df-painel.flash")) { solta = setTimeout(volta, 150); return; } } catch {} /* abrindo a câmera: o Diário não volta no meio */ arrastando = false; /* o desenho novo vai antes de a tela voltar */ try { w()?.__hfTelaJa?.(); } catch {} visivel = "?"; conferir(); }; solta = setTimeout(volta, 480); }
       return;
     }
     if (chegando()) { if (o.acao === "puxar") P.receber({ m: { tela: visivel || NOME, puxou: 1 } }).catch(() => {}); else if (/^(toque|segurar)$/.test(o.acao) && o.nome && visivel === (chegandoEm() || NOME)) pendente = { ...o, em: Date.now() }; vigiar(); return; }
@@ -155,8 +158,8 @@ export function ligarTelasNativas(op) {
   new MutationObserver(() => conferir()).observe(document.body, { childList: true });
   // A página de cima fechou. O último desenho dela fica no app: na próxima vez aparece na hora, até o novo chegar.
   const fechou = () => { esquecerJanela(); };
-  function esquecerJanela() { largarVidro(); clearInterval(vigia); vigia = 0; pendente = null; chegou = semDesenho = 0; entrando = false; coberto = null; if (visivel) { visivel = ""; troca++; if (naFrente === eu) { naFrente = null; P?.esconder().catch(() => {}); } } }
-  return { conferir, preparar, fechou, lembra, lado, visivel: () => visivel, doApp, dono: () => naFrente === eu,
+  function esquecerJanela() { largarVidro(); clearInterval(vigia); vigia = 0; pendente = null; chegou = semDesenho = 0; entrando = false; coberto = null; if (visivel) { visivel = ""; const vez = ++troca; if (naFrente === eu) doisQuadros(() => { if (vez === troca && naFrente === eu) { naFrente = null; P?.esconder().catch(() => {}); } }); } } // idem: sumia antes de a aba de baixo aparecer
+  return { conferir, preparar, fechou, lembra, lado, visivel: () => visivel, doApp, dono: () => naFrente === eu && !!visivel,
     app: P && {
       ligada: () => ligada() && pronta, v: () => versao, /* 4 = o app anda com a lista entre as abas e cuida do baralho */ andando: () => arrastando || !!document.body.classList.contains("girando"), conferir, cobre: (t) => pronta && !vidro && !!visivel && visivel === t,
       manda: (o) => { if (!pronta) return; P.receber({ m: o }).catch(() => {}); if (o.b && !tem[o.tela]) { tem[o.tela] = true; setTimeout(conferir, 0); } },

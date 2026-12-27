@@ -9,11 +9,11 @@
 //   link para outra aba troca de aba. Login e saída mexem na página inteira.
 // API para os quadros: window.__hfShell (quadro-rede.js e deslizar-flash.js usam).
 // =====================================================
-import { guardarSaida } from "./confirmar.js?v=30";
+import { guardarSaida } from "./confirmar.js?v=31";
 import { criarMini } from "./chamada-mini.js?v=4";
 import { ligarSemInternet } from "./sem-internet.js?v=9";
-import { ligarMsgsNativa } from "./msgs-nativa.js?v=15";
-import { ligarTelasNativas } from "./telas-nativas.js?v=15";
+import { ligarMsgsNativa } from "./msgs-nativa.js?v=16";
+import { ligarTelasNativas } from "./telas-nativas.js?v=16";
 import "./app-barras.js?v=1"; // app do Android: barras do celular no tema do site (14/12/2026)
 // App do Android (Play Store): tocar numa notificação abre a página dela. A casca é a janela de cima, então ouve aqui.
 ligarSemInternet(); // a rede (casca de cima) mostra "Sem internet" e "Nova versão" (16/12/2026)
@@ -313,16 +313,33 @@ function abrirPagina(href, w, { aoFechar = null } = {}) {
   f.src = u.href; f.addEventListener("load", () => carregouPagina(eu)); document.body.appendChild(f);
   // O app ainda tem o último desenho dela: aparece já, e a tela de baixo sabe que saiu da frente (senão, voltando logo, ela não reaparecia).
   if (cima?.lembra(u)) { cimas.set("pagina", 1); cima.conferir(); telas?.conferir(); diario?.conferir(); msgs?.conferir(); }
-  else mostrarEspera(true, "Abrindo", 500, COM_BARRA.test(p)); // sem sinal nenhum a pessoa tocava de novo
+  else mostrarEspera(true, "Abrindo", COM_BARRA.test(p) ? 1200 : 500, COM_BARRA.test(p)); // sem sinal nenhum a pessoa tocava de novo
   // Aparece quando já tem o que mostrar (a proteção de login deixa a página invisível até conferir).
   const t0 = Date.now(), olhar = () => {
     if (pagina !== eu || eu.mostrou) return; let ok = Date.now() - t0 > 5000;
-    try { const d = f.contentDocument; ok ||= f.contentWindow.location.href !== "about:blank" && d.readyState !== "loading" && !!d.body?.firstElementChild && f.contentWindow.getComputedStyle(d.documentElement).visibility !== "hidden" && f.contentWindow.getComputedStyle(d.documentElement).display !== "none"; } catch { ok = true; }
+    ok ||= desenhada(f);
     // As que são "do app" aparecem prontas (com o conteúdo e a barra), não a página vazia montando.
     if (ok && Date.now() - t0 < 5000 && DO_APP.test(p)) try { const j = f.contentWindow, d = j.document; ok = cima?.app?.ligada() ? j.__hfTelaPronta === true || !DO_APP.test(nomeArq(j.location)) : j.__hfTelaPronta === true || !!d.getElementById("barraRede"); } catch {}
     if (!ok) { setTimeout(olhar, 40); return; }
-    eu.mostrou = true; mostrarEspera(false); pintarInsets(f.contentWindow); f.classList.add("por-cima"); cimas.set("pagina", 1);
+    eu.mostrou = true; document.body.classList.add("com-pagina"); mostrarEspera(false); pintarInsets(f.contentWindow); f.classList.add("por-cima"); cimas.set("pagina", 1);
     visivel(QUADRO_DE[atual], false); if (perfilCima) visivel("perfil", false); soltarBarra(); msgs?.conferir(); telas?.conferir(); diario?.conferir(); cima?.conferir();
+  };
+  olhar(); return true;
+}
+const desenhada = (f) => { try { const w = f.contentWindow, d = w.document, cs = w.getComputedStyle(d.documentElement); return w.location.href !== "about:blank" && d.readyState !== "loading" && !!d.body?.firstElementChild && cs.visibility !== "hidden" && cs.display !== "none"; } catch { return false; } }; // ainda sem documento: não (dizia que sim e aparecia a tela preta)
+// De uma vitrine para outra (Freelances → Delivery...): a nova carrega por trás e só então toma o lugar. Trocando dentro do mesmo quadro aparecia o Explorar
+// no meio e depois a tela preta (vídeo do dono, 27/12/2026). O voltar sai da vitrine de vez, sem repassar uma por uma.
+const VITRINE = /^(servicos|delivery|shopping|imoveis|saude|automotivo)\.html$/;
+let vindo = null; // o quadro que está carregando por trás
+function trocarPagina(u) {
+  const eu = pagina; if (!eu?.mostrou) return false;
+  vindo?.remove(); const f = vindo = eu.f.cloneNode(false); f.classList.remove("por-cima"); f.src = u.href; document.body.appendChild(f);
+  const t0 = Date.now(), olhar = () => {
+    if (vindo !== f) return; if (pagina !== eu) { vindo = null; f.remove(); return; }
+    if (!desenhada(f) && Date.now() - t0 < 6000) { setTimeout(olhar, 40); return; }
+    // Dois quadros desenhada por trás antes de aparecer.
+    const velha = eu.f; vindo = null; eu.f = f; f.style.zIndex = velha.style.zIndex; f.addEventListener("load", () => carregouPagina(eu)); carregouPagina(eu); velha.style.zIndex = String((Number(velha.style.zIndex) || 15) + 1); f.classList.add("por-cima");
+    requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => velha.remove(), 30)));
   };
   olhar(); return true;
 }
@@ -342,16 +359,20 @@ function carregouPagina(eu) {
 // Página que não conhece a rede (vitrine, Início...): link para uma aba troca de aba em vez de abrir a rede dentro dela mesma.
 function guiar(w) {
   try {
+    if (w.__hfGuiada === w.document) return; w.__hfGuiada = w.document;
     w.document.addEventListener("click", (e) => {
       if (e.defaultPrevented || e.button > 0 || e.metaKey || e.ctrlKey) return; const a = e.target.closest?.("a[href]"); if (!a || a.target === "_blank" || a.hasAttribute("download")) return;
       let u; try { u = new URL(a.href); } catch { return; } if (u.origin !== location.origin) return;
+      if (pagina?.f.contentWindow === w && VITRINE.test(nomeArq(u)) && VITRINE.test(nomeArq(w.location)) && !u.search && nomeArq(u) !== nomeArq(w.location) && trocarPagina(u)) {
+        e.preventDefault(); if (a.matches(".classe-link")) for (const x of w.document.querySelectorAll(".classe-link")) x.toggleAttribute("aria-current", false) || (x === a && x.setAttribute("aria-current", "page")); return; // a aba tocada acende já
+      }
       const k = nomeArq(u) === "rede.html" && !u.searchParams.get("item") && !u.searchParams.get("novo") ? u.searchParams.get("aba") || "diario" : abaDaUrl(u); if (!ABAS.includes(k)) return;
       e.preventDefault(); S.ir(k);
     });
   } catch {}
 }
 function descerPagina() {
-  const p = pagina; if (!p) return; pagina = null; cima?.fechou(); mostrarEspera(false); cimas.delete("pagina"); p.f.classList.remove("por-cima"); try { if (/^(configuracoes|social)\.html$/.test(nomeArq(p.f.contentWindow.location))) quadros.perfil?.contentWindow.__hfRelerPerfil?.(); } catch {} // o que mudou lá aparece no Perfil, que não recarrega mais
+  const p = pagina; if (!p) return; pagina = null; vindo?.remove(); vindo = null; document.body.classList.remove("com-pagina"); cima?.fechou(); mostrarEspera(false); cimas.delete("pagina"); p.f.classList.remove("por-cima"); try { if (/^(configuracoes|social)\.html$/.test(nomeArq(p.f.contentWindow.location))) quadros.perfil?.contentWindow.__hfRelerPerfil?.(); } catch {} // o que mudou lá aparece no Perfil, que não recarrega mais
   visivel(perfilCima ? "perfil" : QUADRO_DE[atual], true); msgs?.conferir(); telas?.conferir(); diario?.conferir(); cima?.conferir(); conferirBarra();
   try { document.title = quadros[QUADRO_DE[atual]].contentDocument.title || "Help Floripa"; } catch {}
   setTimeout(() => p.f.remove(), 1500); try { p.aoFechar?.(); } catch {}

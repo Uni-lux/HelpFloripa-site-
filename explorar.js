@@ -10,9 +10,9 @@ import {
   $, el, icone, ms, toast, pintarAvatar, urlSegura, nomeCidade, fb, eu, dados, meusSeguindo, escondido, silenciado, ganchos,
   obterPerfil, linhaPessoa, botaoSeguir, fotosDoPost, lerResumosEstrelas, minhaRede, jaVisto, definirOrigem, origemAtual, pilha,
   abrirCompositor, protegerSe, criarFolha, abrirFolha, abrirOpcoes, adiantarNumeros
-} from "./rede.js?v=269";
-import { flashesCarregados, mapaDoLugar, abrirFlashPorId } from "./stories.js?v=240";
-import { comoChegar } from "./como-chegar.js?v=13";
+} from "./rede.js?v=270";
+import { flashesCarregados, mapaDoLugar, abrirFlashPorId } from "./stories.js?v=241";
+import { comoChegar } from "./como-chegar.js?v=14";
 import { afinidade } from "./gosto.js?v=2";
 import { buscarNoServidor } from "./busca.js?v=1";
 import { postsDoEstado, pesoRegiao, RECENTES_PAIS } from "./regiao.js?v=10";
@@ -20,7 +20,7 @@ import { buscarPessoas, pessoasRecentes, semAcento } from "./pessoas.js?v=11";
 import { docsComValidade, docsPorIds } from "./leituras.js?v=9";
 import { ordenarJusto, dadosNegocio } from "./relevancia.js?v=5";
 import { lerResumos, media } from "./avaliacoes.js?v=34";
-import { CATEGORIAS, CORES_TIPO, NOMES_TIPO, PAGINA_TIPO, nomeCategoria, nomeCat, categoriasDe } from "./vitrine.js?v=164";
+import { CATEGORIAS, CORES_TIPO, NOMES_TIPO, PAGINA_TIPO, nomeCategoria, nomeCat, categoriasDe } from "./vitrine.js?v=165";
 import { fimDaEnquete } from "./enquetes.js?v=7";
 import { minhaPosicao, comDistancia, textoDistancia, distanciaKm } from "./perto.js?v=3";
 import { semPausados, corDoPlano, lerPlano, classePlano, planosDosDonos, nivelPlano } from "./planos-base.js?v=17";
@@ -28,7 +28,7 @@ import { lerComunidade, cartaoComunidade, filtrosComunidade, comunidadeNoAr } fr
 import { combinaPublico, leitorDe } from "./publico-alvo.js?v=1";
 import { lerLocal as lugarEscolhido } from "./local-escolhido.js?v=3";
 import { maisNovo, haNovidade } from "./novidades.js?v=1";
-import { segurarTile, abrirPreviaPub } from "./previa-pub.js?v=2";
+import { segurarTile, abrirPreviaPub } from "./previa-pub.js?v=3";
 
 const DIARIO_VALIDADE = 3 * 60000, DIA = 864e5, HORA = 3600e3;
 // Público da publicação: quem não está no público não vê no Explorar (publico-alvo.js). A posição entra quando chega.
@@ -329,11 +329,17 @@ function irAbaExp(k) {
 }
 const vazioExp = (titulo, texto) => { const v = el("div", "exp-vazio"); v.append(el("strong", null, titulo), el("small", null, texto)); return v; };
 const semDados = (sec) => sec.replaceChildren(vazioExp("Não deu para carregar", "Confira a internet e puxe para atualizar."));
+// Enquanto lê: o formato do que vem (a rodinha saía quadrada na tela do app; vídeo do dono, 27/12/2026).
+function esqueletoDe(k) {
+  const w = el("div", "exp-esq " + (k === "negocios" || k === "comunidade" ? "cartoes" : "linhas")); w.setAttribute("role", "status"); w.setAttribute("aria-label", "Carregando");
+  for (let i = 0; i < (k === "negocios" || k === "comunidade" ? 4 : 5); i++) { const c = el("div"); c.append(el("i"), el("b"), el("b")); w.appendChild(c); }
+  return w;
+}
 // Cada aba lê o que é dela na primeira vez que aparece.
 async function encherAba() {
   const k = abaExp; if (feitas.has(k)) return; feitas.add(k);
   const sec = { negocios: "secNegocios", enquetes: "secEnquetes", comunidade: "secComunidade", alta: "secAlta" }[k];
-  if (sec && !$(sec).children.length) $(sec).replaceChildren(el("div", "exp-espera"));
+  if (sec && !$(sec).children.length) $(sec).replaceChildren(esqueletoDe(k));
   try {
     if (k === "negocios") await pintarNegocios(); else if (k === "comunidade") await pintarComunidade();
     else { const lista = await postsRecentes(); if (k === "enquetes") pintarEnquetes(lista); else pintarAlta(lista); }
@@ -350,7 +356,11 @@ export async function abrirExplorar() {
   await Promise.race([curtidas, new Promise((ok) => setTimeout(ok, 1200))]);
   postsDestaque = lista; pintarDestaques(); pronto = true; aoTrocar(null);
   feitas.clear(); feitas.add("voce"); encherAba();
-  curtidas.then(() => { if (abaExp === "alta") pintarAlta(lista); });
+  curtidas.then(() => {
+    if (abaExp === "alta") return pintarAlta(lista);
+    // Em alta e Enquetes saem do que já foi lido: ficam prontas antes do toque.
+    const antes = feitoEm; (window.requestIdleCallback || setTimeout)(() => { if (feitoEm !== antes) return; for (const [k, fn] of [["alta", pintarAlta], ["enquetes", pintarEnquetes]]) if (!feitas.has(k)) { feitas.add(k); try { fn(lista); } catch (e) { feitas.delete(k); console.warn("Explorar:", e); } } });
+  });
 }
 
 // ---------- Em alta: Top 20 de assuntos do Help Floripa (10/11/2026, revisto no mesmo dia) ----------
@@ -872,7 +882,7 @@ function tilePost(p, r, grande) {
   const tipo = tipoPost(p);
   const a = el("a", "exp-tile" + (grande ? " grande" : "") + (tipo === "textos" ? " texto" : "")); a.href = linkPost(p);
   // Toque: abre a publicação na tela do Explorar, com as parecidas embaixo; vídeo abre na tela cheia dos Vídeos. Segurar: a prévia grande.
-  const abrir = () => { if (tipo === "videos") import("./reels.js?v=187").then((m) => m.abrirReels({ lista: postsDestaque, oculto: postOculto, comecarEm: p.id })).catch(() => abrirVisor(p)); else abrirVisor(p); };
+  const abrir = () => { if (tipo === "videos") import("./reels.js?v=188").then((m) => m.abrirReels({ lista: postsDestaque, oculto: postOculto, comecarEm: p.id })).catch(() => abrirVisor(p)); else abrirVisor(p); };
   a.addEventListener("click", (e) => { if (!cartaoPost || e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); abrir(); });
   segurarTile(a, () => abrirPreviaPub(p, { autor: null, abrir }));
   a.setAttribute("aria-label", `Publicação de ${p.nome || "alguém"}`);
