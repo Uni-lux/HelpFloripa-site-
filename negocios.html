@@ -34,112 +34,71 @@
   </script>
   <link rel="stylesheet" href="vitrine.css?v=47" />
   <link rel="stylesheet" href="rede.css?v=163" />
-  <link rel="stylesheet" href="negocios.css?v=16" />
+  <link rel="stylesheet" href="negocios.css?v=17" />
   <script type="module" src="firebase.js"></script>
   <script type="module" src="auth-guard.js"></script>
-  <script type="module" src="negocios.js?v=325"></script>
+  <script type="module" src="negocios.js?v=326"></script>
 </head>
 <body>
-  <header class="topo">
-    <a href="index.html" class="icone-btn" aria-label="Início do Help Floripa" title="Início"><svg class="i"><use href="#i-casa"/></svg></a>
-    <span class="topo-espaco" aria-hidden="true"></span>
-    <a href="index.html" class="marca" aria-label="Help Floripa - Início"><strong>HELP <span>FLORIPA</span></strong><small>TUDO EM UM SÓ LUGAR</small></a>
-    <a href="notificacoes.html" class="icone-btn" aria-label="Notificações" title="Notificações"><svg class="i"><use href="#i-sino"/></svg><b class="ponto-badge" id="badgeAvisos" hidden></b></a>
-    <a href="configuracoes.html" class="icone-btn" aria-label="Configurações" title="Configurações"><svg class="i"><use href="#i-config"/></svg></a>
+  <header class="topo topo-app">
+    <a href="usuarios.html" class="icone-btn" data-voltar aria-label="Voltar" title="Voltar"><svg class="i"><use href="#i-voltar"/></svg></a>
+    <h1 class="topo-tit"><span id="ngTitulo">Meus negócios</span></h1>
+    <span aria-hidden="true"></span>
   </header>
 
-  <main class="pagina larga">
-    <section class="ng-hero">
-      <div class="ng-hero-tx">
-        <span class="ng-kicker">Painel do anunciante</span>
-        <h1>Meus negócios</h1>
-        <p id="resumoNegocios">Carregando...</p>
-      </div>
-      <div class="ng-slots" id="slotsNegocios" aria-label="Perfis criados"></div>
-      <div class="ng-resumo" id="resumoEstat" hidden></div>
-      <button type="button" class="ng-plano" id="planoBox" hidden></button>
-    </section>
-
-    <div class="ng-tit" id="titSeus" hidden><h2>Seus perfis</h2><small>Toque em Editar para completar e atualizar</small></div>
-    <div class="neg-grade" id="painelNegocios"><div class="esqueleto-post"></div><div class="esqueleto-post"></div></div>
-
-    <div class="ng-tit" id="titCriar" hidden><h2 id="titCriarTx">Crie mais um perfil</h2><small>Um perfil de cada tipo, todos ligados à sua conta</small></div>
-    <div class="ng-criar" id="criarNegocios"></div>
-
-    <div class="duas-col" style="margin-top:18px">
-      <div class="cartao">
-        <h2>Dicas para vender mais</h2>
-        <ul class="dicas">
-          <li><svg class="i xs"><use href="#i-check"/></svg>Use foto real e boa na capa, no logo e em cada item.</li>
-          <li><svg class="i xs"><use href="#i-check"/></svg>Mantenha preços, horários e estoque sempre atualizados.</li>
-          <li><svg class="i xs"><use href="#i-check"/></svg>Depois de cada atendimento, peça avaliação pelo chat (menu ⋮ › Pedir avaliação).</li>
-          <li><svg class="i xs"><use href="#i-check"/></svg>Responda às reclamações: todo cliente pode ler a sua resposta.</li>
-          <li><svg class="i xs"><use href="#i-check"/></svg>Publique trabalhos e novidades no feed para ganhar seguidores.</li>
-        </ul>
-      </div>
-      <div class="cartao">
-        <h2>Atalhos</h2>
-        <div class="atalhos">
-          <button type="button" class="btn sec" id="atalhoEstat"><svg class="i s"><use href="#i-graf"/></svg>Estatísticas dos negócios</button>
-          <a class="btn sec" href="reclamacoes.html?aba=recebidas"><svg class="i s"><use href="#i-alerta"/></svg>Reclamações recebidas</a>
-          <a class="btn sec" href="mensagens.html"><svg class="i s"><use href="#i-chat"/></svg>Pedidos e conversas</a>
-          <a class="btn sec" href="profissionais.html"><svg class="i s"><use href="#i-ajuda"/></svg>Guia para anunciantes</a>
-        </div>
-      </div>
+  <!-- Uma linha por negócio e uma página para cada um (27/12/2026), no estilo das Configurações: valor à direita, detalhe dentro da opção. -->
+  <main class="pagina cfgv ng">
+    <div id="ngInicio">
+      <div id="ngAvisos"></div>
+      <div id="painelNegocios"><div class="esqueleto-post"></div></div>
+      <div id="criarNegocios"></div>
+      <div id="ngConta" hidden></div>
     </div>
+    <div id="ngPag" hidden></div>
   </main>
 
   <div class="folha cheia" id="folhaNegocio" role="dialog" aria-modal="true" aria-labelledby="tNegocio">
     <div class="folha-caixa">
       <div class="folha-topo"><h2 id="tNegocio">Perfil de negócio</h2><button type="button" class="icone-btn" data-fechar aria-label="Fechar"><svg class="i"><use href="#i-fechar"/></svg></button></div>
-      <div class="folha-corpo pad">
-        <div class="campo" style="margin-top:0">
-          <label>Tipo de perfil</label>
-          <div class="ng-tipos" id="negTipo" role="radiogroup" aria-label="Tipo de perfil"></div>
-          <div class="ajuda"><span id="negTipoAjuda">Você pode ter um perfil de cada tipo.</span></div>
-        </div>
-        <div class="campo">
-          <label>Foto ou logo</label>
-          <div class="neg-foto-ed">
-            <div class="avatar" id="negAvatar"></div>
-            <button type="button" class="btn sec mini" id="negTrocarFoto"><svg class="i xs"><use href="#i-camera"/></svg>Escolher foto</button>
-            <button type="button" class="btn sec mini" id="negRemoverFoto">Remover</button>
+      <!-- Cada assunto é uma linha que abre (o valor de agora fica à direita). -->
+      <div class="folha-corpo ng-form">
+        <details class="ng-sec" data-sec="foto"><summary><b>Foto e capa</b><span class="val"></span></summary><div class="ng-sec-corpo">
+          <div class="campo">
+            <div class="neg-foto-ed">
+              <div class="avatar" id="negAvatar"></div>
+              <button type="button" class="btn sec mini" id="negTrocarFoto"><svg class="i xs"><use href="#i-camera"/></svg>Foto ou logo</button>
+              <button type="button" class="btn sec mini" id="negRemoverFoto">Remover</button>
+            </div>
+            <input type="file" id="negArquivo" accept="image/*" hidden />
           </div>
-          <input type="file" id="negArquivo" accept="image/*" hidden />
-        </div>
-        <div class="campo" id="negCapaCampo">
-          <label>Capa do perfil</label>
-          <div class="ng-capa-ed" id="negCapa">
-            <button type="button" class="ng-capa-vazia" id="negCapaEscolher"><svg class="i"><use href="#i-imagem"/></svg><span>Escolher capa</span><small>Aparece no topo do seu perfil e na vitrine</small></button>
+          <div class="campo" id="negCapaCampo">
+            <div class="ng-capa-ed" id="negCapa">
+              <button type="button" class="ng-capa-vazia" id="negCapaEscolher"><svg class="i"><use href="#i-imagem"/></svg><span>Escolher capa</span></button>
+            </div>
+            <input type="file" id="negArquivoCapa" accept="image/*" hidden />
           </div>
-          <input type="file" id="negArquivoCapa" accept="image/*" hidden />
-        </div>
-        <div class="campo"><label for="negNome">Nome</label><input id="negNome" maxlength="60" placeholder="Ex.: Marido de Aluguel do João" /></div>
-        <div class="campo"><label for="negDesc">Descrição</label><textarea id="negDesc" maxlength="500" placeholder="O que você oferece, horários, região de atendimento..."></textarea><div class="ajuda"><span></span><span id="negDescCont">0/500</span></div></div>
-        <div class="neg-local">
-          <div class="neg-local-tit"><strong>Onde fica</strong><small>Estado e cidade aparecem no perfil e na busca. Rua e número só se você atende num endereço (loja, consultório, ponto de retirada).</small></div>
-          <div id="negLocal"></div>
-        </div>
-        <div class="ng-bloco">
-          <div class="ng-bloco-tit"><span class="ng-bloco-ic"><svg class="i s"><use href="#i-chat"/></svg></span><div><strong>Contato e redes</strong><small>Botões no seu perfil: cada toque entra nas estatísticas</small></div></div>
-          <div class="campo"><label for="negWhats">WhatsApp para contato (opcional)</label><input id="negWhats" type="tel" maxlength="20" placeholder="(48) 90000-0000" /><div class="ajuda"><span>Aparece como botão no perfil do negócio e na vitrine</span></div></div>
-          <div class="grade-campos">
-            <div class="campo"><label for="negInsta">Instagram (opcional)</label><div class="ng-prefixo"><span>@</span><input id="negInsta" maxlength="31" placeholder="seunegocio" autocapitalize="off" autocomplete="off" spellcheck="false" /></div></div>
-            <div class="campo"><label for="negSite">Site (opcional)</label><input id="negSite" type="url" inputmode="url" maxlength="120" placeholder="https://seusite.com.br" autocapitalize="off" spellcheck="false" /></div>
-          </div>
-          <div class="campo"><label for="negCnpj">CNPJ (opcional)</label><input id="negCnpj" inputmode="numeric" maxlength="18" placeholder="00.000.000/0000-00" /><div class="ajuda"><span id="negCnpjAjuda">Aparece no perfil e passa mais confiança. Conferimos se o número é válido.</span></div></div>
-        </div>
-        <div class="ng-bloco" id="negHorario"></div>
-        <div class="ng-bloco" id="negPromo"></div>
+        </div></details>
+        <details class="ng-sec" data-sec="nome"><summary><b>Nome e descrição</b><span class="val"></span></summary><div class="ng-sec-corpo">
+          <div class="campo"><label for="negNome">Nome</label><input id="negNome" maxlength="60" /></div>
+          <div class="campo"><label for="negDesc">Descrição</label><textarea id="negDesc" maxlength="500"></textarea><div class="ajuda"><span></span><span id="negDescCont">0/500</span></div></div>
+        </div></details>
         <div id="negExtras"></div>
+        <details class="ng-sec" data-sec="local"><summary><b>Onde fica</b><span class="val"></span></summary><div class="ng-sec-corpo neg-local">
+          <p class="ng-dica">Rua e número só se você atende num endereço: eles aparecem no perfil.</p>
+          <div id="negLocal"></div>
+        </div></details>
+        <details class="ng-sec" data-sec="contato"><summary><b>Contato e redes</b><span class="val"></span></summary><div class="ng-sec-corpo">
+          <div class="campo"><label for="negWhats">WhatsApp</label><input id="negWhats" type="tel" maxlength="20" placeholder="(48) 90000-0000" /></div>
+          <div class="campo"><label for="negInsta">Instagram</label><div class="ng-prefixo"><span>@</span><input id="negInsta" maxlength="31" placeholder="seunegocio" autocapitalize="off" autocomplete="off" spellcheck="false" /></div></div>
+          <div class="campo"><label for="negSite">Site</label><input id="negSite" type="url" inputmode="url" maxlength="120" placeholder="https://seusite.com.br" autocapitalize="off" spellcheck="false" /></div>
+          <div class="campo"><label for="negCnpj">CNPJ</label><input id="negCnpj" inputmode="numeric" maxlength="18" placeholder="00.000.000/0000-00" /><div class="ajuda"><span id="negCnpjAjuda"></span></div></div>
+        </div></details>
+        <details class="ng-sec" data-sec="horario"><summary><b>Horário</b><span class="val"></span></summary><div class="ng-sec-corpo" id="negHorario"></div></details>
+        <details class="ng-sec" data-sec="promo" id="negPromoSec"><summary><b>Promoção ou cupom</b><span class="val"></span></summary><div class="ng-sec-corpo" id="negPromo"></div></details>
         <input type="file" id="negArquivoExtra" accept="image/*" hidden />
+        <button type="button" class="ng-excluir" id="negExcluir" hidden>Excluir este perfil</button>
       </div>
-      <div class="folha-rodape">
-        <button type="button" class="btn perigo" id="negExcluir" hidden>Excluir</button>
-        <span style="flex:1"></span>
-        <button type="button" class="btn sec" data-fechar>Cancelar</button>
-        <button type="button" class="btn pri" id="negSalvar">Salvar</button>
-      </div>
+      <div class="folha-rodape ng-rod"><button type="button" class="btn pri" id="negSalvar">Salvar</button></div>
     </div>
   </div>
 

@@ -16,6 +16,6 @@ await db.doc(`planos/${U.bruno}`).set({ plano: "plus", meses: 1, ate: Timestamp.
 const B2 = await navegador({ mobile: true });
 const p2 = await entrar(B2.ctx, "bruno", `negocios.html?insights=${U.bruno}_servicos`);
 await p2.waitForTimeout(5000);
-ok(await p2.locator(".pl-card").count() === 0 && (await p2.textContent("body")).includes("Estatísticas do negócio"), "com plano: o link abre as estatísticas");
+ok(await p2.locator(".pl-card").count() === 0 && (await p2.textContent("body")).includes("Visitas ao perfil"), "com plano: o link abre as estatísticas");
 await db.doc(`planos/${U.bruno}`).delete();
 await B.browser.close(); await B2.browser.close();

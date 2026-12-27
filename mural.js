@@ -16,7 +16,7 @@ import { lerLocal, rotuloLocal, escolherLocal, aoMudarLocal, atualizarPeloGps, s
 import { buscarNoServidor, semAcento } from "./busca.js?v=1";
 import { minhaPosicao, comDistancia, textoDistancia, pedirLocalizacao, esquecerPosicao, posicaoGuardada } from "./perto.js?v=3";
 import { segurarTile } from "./previa-pub.js?v=7";
-import { ligarTelaNativa } from "./tela-nativa.js?v=20";
+import { ligarTelaNativa } from "./tela-nativa.js?v=21";
 
 const POR_VEZ = 20;
 // Nome da aba e da opção no "+".

@@ -1,7 +1,7 @@
 // =====================================================
 // Meus negócios (negocios.html)
-// - Painel com os perfis de negócio da pessoa: nota, avaliações,
-//   reclamações aguardando resposta e atalhos.
+// - Uma linha por negócio e uma página para cada um (27/12/2026), no estilo das Configurações;
+//   no app, a tela é desenhada por ele (tela-nativa.js).
 // - Formulário completo de cada tipo (serviços, delivery, lojinha, imóveis)
 //   e os anúncios de imóveis.
 // Links: negocios.html?tipo=servicos (abre o formulário) · ?novo=1
@@ -9,60 +9,31 @@
 import { confirmarHF } from "./confirmar.js?v=31";
 import {
   $, el, icone, pintarAvatar, urlSegura, nomeCidade, toast, erroAmigavel, abrirFolha, fecharFolha,
-  fb, eu, dados, salvarImagem, editarImagem, iniciarRede, montarBarraRede, pintarBarraRede, ouvirAvisos, criarFolha
+  fb, eu, dados, salvarImagem, editarImagem, iniciarRede, montarBarraRede, pintarBarraRede, ouvirAvisos, criarFolha, abrirOpcoes
 } from "./rede.js?v=274";
-import { lerResumos, estrelas, media, notaTexto } from "./avaliacoes.js?v=34";
+import { lerResumos, media, notaTexto, abrirDetalhamento } from "./avaliacoes.js?v=34";
 import { camposEndereco, textoCidade, semAcento } from "./endereco.js?v=1";
 import { lerStats, listaDias, somarPeriodo } from "./estat-negocio.js?v=2";
 import { geocodificar, geoOk } from "./perto.js?v=3";
 import { LIMITES_GRATIS, perfisDoPlano } from "./planos-base.js?v=17";
 import { compartilharPerfil, baixarArte, desenharQr } from "./qr.js?v=1";
-import { abrirPlanos, lerPlano, esquecerPlano, nivelPlano, emTolerancia, pedidoAberto, lerNegociacao, testeDisponivel, seloPlano, nomePlano, diasRestantes, textoFalta, PRECO_MIN, DIAS_TESTE, reais } from "./planos.js?v=71";
+import { abrirPlanos, lerPlano, esquecerPlano, nivelPlano, emTolerancia, pedidoAberto, lerNegociacao, testeDisponivel, seloPlano, nomePlano, diasRestantes, textoFalta, PRECO_MIN, DIAS_TESTE, reais } from "./planos.js?v=72";
 import { termosBusca } from "./busca.js?v=1";
 import { acaoRoubos, acaoNegocios } from "./funcoes.js?v=9";
 import { MARCAS, CORES_VEICULO, placaOk, placaMercosul, formasPlaca, formatarPlaca, hashPlaca, idVenda, pareceVeiculo } from "./veiculos-base.js?v=1";
 import { PROFISSOES_SAUDE, CATEGORIAS_SAUDE, MODALIDADES_SAUDE, PUBLICO_SAUDE, PUBLICO_VET, CONVENIOS, IDIOMAS, UFS, conselhoDe, ehVet, textoRegistro } from "./saude-dados.js?v=1";
 import { completarGuardados, motivoTexto } from "./guardar.js?v=1";
+import { ligarTelaNativa } from "./tela-nativa.js?v=21";
+import { irPagina } from "./quadro-rede.js?v=6";
 import { buscarAnuncios, PAGAMENTOS, UNIDADES_SERV, DIFERENCIAIS_SERV, CONDICAO, SECOES_CARDAPIO, CARACT_IMOVEL, CONDICOES_IMOVEL, PAGINA_TIPO, CATEGORIAS, GRUPOS_SERV, PALAVRAS_SERV, CATEGORIAS_AUTO, PALAVRAS_AUTO, MODOS_AUTO, DIFERENCIAIS_AUTO, prazoPromo } from "./vitrine.js?v=169";
 
-// Cada tipo com a cor da sua classe na página inicial (inicio.css: --c-servicos etc.) e uma chamada própria.
 const NEGOCIOS = {
-  servicos: {
-    rotulo: "Freelances", img: "servicos.webp", pagina: "servicos.html", desc: "Portfólio, preços, horários e pedidos de orçamento.",
-    chamada: "Ofereça seus serviços", frase: "Trabalhe por conta e receba pedidos de orçamento pelo chat.", cta: "Oferecer serviços",
-    pontos: ["Portfólio com fotos", "Preços e orçamentos", "Região e dias de atendimento"],
-    phNome: "Ex.: Marido de Aluguel do João", phDesc: "Que serviços você faz, sua experiência e a região que atende..."
-  },
-  delivery: {
-    rotulo: "Delivery", img: "lanchonetes.webp", pagina: "delivery.html", desc: "Cardápio com fotos, taxa, horário e pedidos prontos.",
-    chamada: "Abra seu delivery", frase: "Cardápio bonito e pedidos chegando direto nas mensagens.", cta: "Abrir delivery",
-    pontos: ["Cardápio com fotos e seções", "Taxa, pedido mínimo e tempo", "Entrega ou retirada"],
-    phNome: "Ex.: Burger da Ilha", phDesc: "Sua especialidade, o que deixa a comida de vocês especial, bairros onde entregam..."
-  },
-  lojinha: {
-    rotulo: "Lojinha", img: "shopping.webp", pagina: "shopping.html", desc: "Produtos com fotos, tamanhos, cores e estoque.",
-    chamada: "Monte sua lojinha", frase: "Venda seus produtos no Shopping do Help Floripa.", cta: "Montar lojinha",
-    pontos: ["Produtos com fotos e promoções", "Tamanhos, cores e estoque", "Entrega ou retirada"],
-    phNome: "Ex.: Ateliê da Maria", phDesc: "O que você vende, marcas, como funciona a entrega e as trocas..."
-  },
-  imoveis: {
-    rotulo: "Imóveis", img: "imoveis.webp", pagina: "imoveis.html", desc: "Anúncios de aluguel, venda e temporada.",
-    chamada: "Anuncie imóveis", frase: "Alugue, venda ou ofereça temporada para quem busca na região.", cta: "Anunciar imóveis",
-    pontos: ["Aluguel, venda ou temporada", "Até 5 fotos por imóvel", "Quantos anúncios quiser"],
-    phNome: "Ex.: João Imóveis", phDesc: "Quem você é, a região onde atua e como prefere ser procurado..."
-  },
-  saude: {
-    rotulo: "Saúde", img: "saude.svg", pagina: "saude.html", desc: "Registro no conselho, convênios, consultas e agendamentos.",
-    chamada: "Atenda pela saúde", frase: "Médicos, enfermagem, psicólogos, veterinários e mais recebendo agendamentos pelo chat.", cta: "Criar perfil de saúde",
-    pontos: ["Registro do conselho à vista", "Convênios, valor e online ou em casa", "Pedidos de agendamento no chat"],
-    phNome: "Ex.: Dra. Ana Souza · Psicóloga", phDesc: "Sua formação, como é o seu atendimento, o que você trata e para quem..."
-  },
-  automotivo: {
-    rotulo: "Automotivo", img: "automotivo.svg", pagina: "automotivo.html", desc: "Oficina, peças, guincho ou lava-jato com serviços e preços.",
-    chamada: "Anuncie no Automotivo", frase: "Oficinas, auto elétrica, pneus, lava-jato, guincho e peças recebendo pedidos de orçamento.", cta: "Criar perfil automotivo",
-    pontos: ["Serviços com preço", "Fotos do espaço e dos trabalhos", "Pedidos de orçamento no chat"],
-    phNome: "Ex.: Oficina do Zé · Mecânica e elétrica", phDesc: "O que vocês fazem, marcas que atendem, garantia, há quanto tempo estão no mercado..."
-  }
+  servicos: { rotulo: "Freelances", desc: "Ofereça seus serviços", phNome: "Ex.: Marido de Aluguel do João", phDesc: "Que serviços você faz, sua experiência e a região que atende..." },
+  delivery: { rotulo: "Delivery", desc: "Cardápio e pedidos", phNome: "Ex.: Burger da Ilha", phDesc: "Sua especialidade, o que deixa a comida de vocês especial, bairros onde entregam..." },
+  lojinha: { rotulo: "Lojinha", desc: "Venda produtos no Shopping", phNome: "Ex.: Ateliê da Maria", phDesc: "O que você vende, marcas, como funciona a entrega e as trocas..." },
+  imoveis: { rotulo: "Imóveis", desc: "Aluguel, venda ou temporada", phNome: "Ex.: João Imóveis", phDesc: "Quem você é, a região onde atua e como prefere ser procurado..." },
+  saude: { rotulo: "Saúde", desc: "Consultas e agendamentos", phNome: "Ex.: Dra. Ana Souza · Psicóloga", phDesc: "Sua formação, como é o seu atendimento, o que você trata e para quem..." },
+  automotivo: { rotulo: "Automotivo", desc: "Oficina, peças, guincho", phNome: "Ex.: Oficina do Zé · Mecânica e elétrica", phDesc: "O que vocês fazem, marcas que atendem, garantia, há quanto tempo estão no mercado..." }
 };
 let meusNegocios = [];
 // Comunidade (doações, trocas, quartos...): não é perfil de negócio, mas aparece aqui com os anúncios da pessoa.
@@ -95,17 +66,15 @@ async function carregarMeusNegocios() {
   return true;
 }
 function pintarFalha() {
-  $("slotsNegocios").replaceChildren(); $("criarNegocios").replaceChildren(); $("titSeus").hidden = $("titCriar").hidden = $("planoBox").hidden = $("resumoEstat").hidden = true;
-  $("resumoNegocios").textContent = "Seus perfis continuam guardados e no ar.";
+  $("ngConta").hidden = true; $("criarNegocios").replaceChildren(); $("ngAvisos").replaceChildren();
   const v = el("div", "lista-vazia ng-falha"), b = el("button", "btn", "Tentar de novo"); b.type = "button";
   b.addEventListener("click", () => location.reload()); addEventListener("online", () => location.reload(), { once: true });
-  v.append(el("strong", null, "Não deu para carregar os seus negócios"), el("p", null, navigator.onLine === false ? "Você está sem internet." : "Confira a internet e tente de novo."), b);
-  $("painelNegocios").replaceChildren(v);
+  v.append(el("strong", null, "Não deu para carregar os seus negócios"), el("p", null, `Seus perfis continuam guardados e no ar. ${navigator.onLine === false ? "Você está sem internet." : "Confira a internet e tente de novo."}`), b);
+  $("painelNegocios").replaceChildren(v); carregou = true;
 }
-// Cartão do plano (primeira assinatura com +30 dias grátis / plano ou teste com os dias que faltam / pedido esperando o Pix /
+// Linha do plano (primeira assinatura com +30 dias grátis / plano ou teste com os dias que faltam / pedido esperando o Pix /
 // pedido de condição especial / sem plano). Link direto: negocios.html?planos=1
 async function pintarPlano() {
-  const box = $("planoBox");
   esquecerPlano(eu.uid);
   const [plano, pedido, neg, teste] = await Promise.all([lerPlano(fb, eu.uid), pedidoAberto(fb, eu.uid), lerNegociacao(fb, eu.uid), testeDisponivel(fb, eu.uid)]);
   const pago = nivelPlano(plano) > 0, nome = nomePlano(plano?.plano), dias = pago ? diasRestantes(plano) : 0;
@@ -115,35 +84,18 @@ async function pintarPlano() {
   const negAberta = neg && (neg.status === "novo" || neg.status === "em_conversa");
   // Condição aprovada com valor: falta pagar para o plano ligar (vem antes de tudo, menos de um Pix já gerado).
   const pagarNeg = !pedido && neg?.status === "aguardando_pagamento" && Number(neg.valorAcordado) > 0;
-  if (pagarNeg) {
-    const ic = el("span", "ng-plano-ic"); ic.appendChild(icone("estrela", "i"));
-    const tx = el("span", "ng-plano-tx");
-    tx.append(el("strong", null, `Condição aprovada: plano ${nomePlano(neg.planoConcedido)}`), el("small", null, `Falta pagar ${reais(neg.valorAcordado)} para ativar · toque para pagar`));
-    const cta = el("span", "ng-plano-cta"); cta.append(document.createTextNode("Pagar"), icone("avancar", "i xs"));
-    box.className = "ng-plano espera";
-    box.replaceChildren(ic, tx, cta);
-    box.hidden = false;
-    box.onclick = () => abrirPlanos({ fb, eu, dados, toast, aoMudar: () => pintarPlano(), negociar: neg.tipo });
-    return;
-  }
-  const ic = el("span", "ng-plano-ic"); ic.appendChild(pago ? seloPlano(plano) : icone("estrela", "i"));
-  const tx = el("span", "ng-plano-tx");
-  const ate = pago ? new Date(plano.ate.toMillis()).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" }) : "";
-  tx.append(
-    el("strong", null, pago && emTolerancia(plano) ? `Plano ${nome} venceu` : pago ? (plano.teste ? `Teste grátis do ${nome}` : `Plano ${nome} ativo`) : pedido ? `Pedido do ${nomePlano(pedido.plano)} aguardando o Pix` : negAberta ? "Pedido de condição especial enviado" : teste ? `Primeira assinatura: +${DIAS_TESTE} dias grátis` : plano?.teste ? "Seu teste grátis terminou" : "Sem plano ativo"),
-    el("small", null, pago && emTolerancia(plano) ? "Renove em até 3 dias para não perder o selo, o destaque e os outros perfis no ar" : pago ? `${plano.teste ? "Termina" : "Vence"} em ${ate}` : pedido ? `${reais(pedido.valor)} · toque para ver o código Pix` : negAberta ? "A equipe está avaliando · toque para ver" : teste ? `${meusNegocios.length > 1 ? "Sem plano, só um perfil fica no ar. " : ""}Assine o Plus, o Pro ou o Premium e ganhe ${DIAS_TESTE} dias a mais, grátis` : `Sem plano, só um perfil de negócio fica no ar. Assine a partir de ${reais(PRECO_MIN)}/mês para ter todos, o selo e o destaque`)
-  );
-  if (pago) {
-    const f = el("span", "ng-plano-falta" + (dias <= 7 ? " perto" : ""), emTolerancia(plano) ? "Venceu" : textoFalta(dias).replace(/^./, (c) => c.toUpperCase()));
-    const barra = el("span", "ng-plano-barra"); const i = el("i"); i.style.width = Math.max(3, Math.min(100, (dias / Math.max(dias, (Number(plano.meses) || 1) * 30)) * 100)) + "%"; barra.appendChild(i);
-    tx.append(f, barra);
-  }
-  const cta = el("span", "ng-plano-cta"); cta.append(document.createTextNode(pago ? (plano.teste ? "Assinar" : "Renovar") : pedido ? "Ver Pix" : negAberta ? "Ver" : "Ver planos"), icone("avancar", "i xs"));
-  box.className = "ng-plano" + (pago ? " pro" + (dias <= 7 ? " perto" : "") : pedido || negAberta ? " espera" : "");
-  box.replaceChildren(ic, tx, cta);
-  box.hidden = false;
-  box.onclick = () => abrirPlanos({ fb, eu, dados, toast, aoMudar: () => pintarPlano(), negociar: !pago && !pedido && negAberta ? neg.tipo : undefined });
+  const ate = pago ? new Date(plano.ate.toMillis()).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" }) : "";
+  // [nome, detalhe, valor à direita, cor]
+  const x = pagarNeg ? [`Condição aprovada: plano ${nomePlano(neg.planoConcedido)}`, `Falta pagar ${reais(neg.valorAcordado)} para ativar`, "Pagar", "acao"]
+    : pago && emTolerancia(plano) ? [`Plano ${nome}`, "Venceu. Renove em até 3 dias para não perder nada", "Renovar", "aviso"]
+    : pago ? [plano.teste ? `Teste grátis do ${nome}` : `Plano ${nome}`, `${plano.teste ? "Termina" : "Vence"} em ${ate}`, textoFalta(dias), dias <= 7 ? "aviso" : ""]
+    : pedido ? [`Plano ${nomePlano(pedido.plano)}`, `${reais(pedido.valor)} · aguardando o Pix`, "Ver Pix", "acao"]
+    : negAberta ? ["Planos", "Condição especial em análise", "Ver pedido", ""]
+    : ["Planos", teste ? `+${DIAS_TESTE} dias grátis ao assinar` : `A partir de ${reais(PRECO_MIN)} por mês`, plano?.teste ? "Teste terminou" : "Sem plano", ""];
+  planoLinha = { x, fn: () => abrirPlanos({ fb, eu, dados, toast, aoMudar: () => pintarPlano(), negociar: pagarNeg || (!pago && !pedido && negAberta) ? neg.tipo : undefined }) };
+  pintarConta();
 }
+let planoLinha = null;
 // ---------- um perfil no ar sem plano ----------
 // Sem plano ativo, só o perfil "principal" aparece para os clientes (os outros ficam pausados, nada é apagado).
 // O dono escolhe qual (usuarios.negocioPrincipal); sem escolha vale o mais antigo. Cada perfil guarda o tipo escolhido
@@ -224,7 +176,7 @@ async function sincronizarExtras() {
 }
 
 // ---------- painel ----------
-let numeros = { resumos: {}, reclamacoes: {}, anuncios: 0, stats: null, novasBoas: {} };
+let numeros = { resumos: {}, reclamacoes: {}, anuncios: 0, stats: null, novasBoas: {}, leu: false };
 // Avaliações boas (3 a 5 estrelas) novas desde a última visita: saíram do sino (02/11/2026) e aparecem aqui, no cartão.
 const chaveAvalVisto = () => "hf-aval-visto-" + eu.uid;
 const avalVisto = () => { try { return Number(localStorage.getItem(chaveAvalVisto()) || 0); } catch { return 0; } };
@@ -247,7 +199,7 @@ async function carregarNumeros() {
     const porNeg = {};
     recl.forEach((r) => { porNeg[r.negocioId] = porNeg[r.negocioId] || { total: 0, pendentes: 0 }; porNeg[r.negocioId].total++; if (!respondidas.has(r.id)) porNeg[r.negocioId].pendentes++; });
     const stats = await lerStats(fb, eu.uid).catch(() => null);
-    numeros = { resumos, reclamacoes: porNeg, anuncios: ans.length, stats, novasBoas };
+    numeros = { resumos, reclamacoes: porNeg, anuncios: ans.length, stats, novasBoas, leu: true };
     if (!visto) try { localStorage.setItem(chaveAvalVisto(), String(Date.now())); } catch {}
   } catch (e) { console.warn("Números dos negócios:", e); }
   pintarPainel();
@@ -325,215 +277,125 @@ function btnIc(classe, ic, texto, tag = "button") {
   if (texto) b.append(document.createTextNode(texto));
   return b;
 }
-// Quem já anunciava sem conta verificada tem até esta data para verificar; depois a equipe tira os perfis do ar.
-const PRAZO_VERIFICACAO = new Date("2026-11-30T23:59:00-03:00");
-function avisoVerificacao() {
-  document.getElementById("ngVerif")?.remove();
-  if (dados.verificado || !meusNegocios.length) return;
-  const d = el("div", "ng-verif"); d.id = "ngVerif";
-  const b = btnIc("btn pri mini", "selo", "Verificar minha conta");
-  b.addEventListener("click", () => import("./verificacao.js?v=231").then((m) => m.abrirVerificacao({ aoMudar: () => pintarPainel() })));
-  d.append(el("strong", null, "Verifique sua conta para continuar anunciando"),
-    el("span", null, `Agora todo anunciante do Help Floripa tem a conta verificada (selo azul). Verifique até ${PRAZO_VERIFICACAO.toLocaleDateString("pt-BR")}: depois disso, perfis de contas não verificadas saem do ar. Nada é apagado.`), b);
-  $("painelNegocios").before(d);
+// ---------- as linhas ----------
+const quantos = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+function linha({ ic, avatar, nome, sub = "", val = "", cor = "", ponto = "", id = "", cls = "", href, fn }) {
+  const l = el(href ? "a" : "button", "cfgv-ir" + (cls ? " " + cls : ""));
+  if (href) l.href = href; else { l.type = "button"; l.addEventListener("click", fn); }
+  l.setAttribute("aria-label", [nome, sub, val].filter(Boolean).join(", "));
+  if (id) l.id = id;
+  if (avatar) { const a = el("span", "avatar"); pintarAvatar(a, avatar.foto, avatar.nome); l.appendChild(a); }
+  else if (ic) { const i = el("span", "ic"); i.appendChild(icone(ic, "i")); l.appendChild(i); }
+  const tx = el("span", "txt"), sm = el("small", ponto ? "ng-st " + ponto : null);
+  if (ponto) sm.appendChild(el("i"));
+  sm.appendChild(document.createTextNode(sub)); if (!sub) sm.textContent = "";
+  tx.append(el("b", null, nome), sm);
+  l.append(tx, el("span", "val" + (cor ? " " + cor : ""), val), icone("avancar", "i xs seta"));
+  return l;
 }
-function pintarPainel() {
-  avisoVerificacao();
-  const grade = $("painelNegocios"), criar = $("criarNegocios"), slots = $("slotsNegocios");
-  grade.replaceChildren(); criar.replaceChildren(); slots.replaceChildren();
-  Object.entries(NEGOCIOS).forEach(([tipo, t]) => {
-    const n = meusNegocios.find((x) => x.tipo === tipo);
-    // Faixa do topo: um lugar por tipo, aceso quando criado.
-    const sl = el(n ? "a" : "button", `ng-slot ${tipo}${n ? " feito" : ""}`);
-    const slIc = el("span", "ic"); slIc.appendChild(icone(tipo, "i xs"));
-    sl.append(slIc, el("span", null, t.rotulo), el("small", "st" + (n && pausadoAqui(n) ? " pausa" : ""), n ? (pausadoAqui(n) ? "Pausado" : "No ar") : "+ Criar"));
-    if (n) { sl.href = "#neg-" + tipo; sl.title = `${t.rotulo}: criado`; }
-    else { sl.type = "button"; sl.title = `Criar ${t.rotulo}`; sl.addEventListener("click", () => novoNegocio(tipo)); }
-    slots.appendChild(sl);
+const grupo = (...ls) => { const g = el("div", "cfgv-grupo"); g.append(...ls.filter(Boolean)); return g; };
+// No ar, pausado (sem plano, só um aparece) ou fora do ar (equipe, conta desativada ou sem verificação).
+function situacao(n) {
+  if ((n.ocultoAte?.toMillis?.() ?? 0) > Date.now()) return { txt: "Fora do ar", cls: "off" };
+  return pausadoAqui(n) ? { txt: "Pausado", cls: "pausa" } : { txt: "No ar", cls: "on" };
+}
+const abrirVerif = () => import("./verificacao.js?v=231").then((m) => m.abrirVerificacao({ aoMudar: () => pintarPainel() })).catch((e) => toast(erroAmigavel(e)));
 
-    if (!n) {
-      // Cartão de criar: foto e cor da classe, chamada e o que o perfil oferece.
-      const c = el("button", `ng-novo ${tipo}`); c.type = "button";
-      c.style.setProperty("--img", `url("${t.img}")`);
-      const ic = el("span", "ng-novo-ic"); ic.appendChild(icone(tipo, "i"));
-      const topo = el("div", "ng-novo-topo"); topo.append(ic, el("span", "ng-novo-tag", t.rotulo));
-      const pts = el("ul", "ng-novo-pts");
-      t.pontos.forEach((p) => { const li = el("li"); li.append(icone("check", "i xs"), document.createTextNode(p)); pts.appendChild(li); });
-      const cta = el("span", "ng-novo-cta"); cta.append(document.createTextNode(t.cta), icone("avancar", "i xs"));
-      c.append(topo, el("strong", null, t.chamada), el("small", null, t.frase), pts, cta);
-      c.addEventListener("click", () => novoNegocio(tipo));
-      criar.appendChild(c);
-      return;
-    }
-    const c = el("article", `neg-card ${tipo}`);
-    c.id = "neg-" + tipo;
-    const capa = el("div", "capa");
-    // A capa escolhida pelo dono (ou a guardada na conta enquanto as regras não estavam no ar); sem capa, a 1ª foto.
-    const capaN = urlSegura(n.capa || extrasPendentes(n.id)?.capa);
-    const f = capaN || urlSegura((n.fotos || [])[0]) || t.img;
-    capa.style.setProperty("--img", `url("${f}")`);
-    if (capaN && semPlano()) { const cp = el("span", "ng-capa-plus"); cp.append(el("b", null, "PLUS"), document.createTextNode("Capa visível com plano")); capa.appendChild(cp); }
-    const tag = el("span", "tag"); tag.append(icone(tipo, "i xs"), document.createTextNode(t.rotulo));
-    capa.appendChild(tag);
-    const oculto = (n.ocultoAte?.toMillis?.() ?? 0) > Date.now(), pausado = !oculto && pausadoAqui(n);
-    const st = el("span", "ng-status" + (oculto ? " off" : pausado ? " pausa" : ""));
-    st.append(el("i"), document.createTextNode(oculto ? "Fora do ar" : pausado ? "Pausado" : "No ar"));
-    capa.appendChild(st);
-    const corpo = el("div", "corpo");
-    const av = el("div", "avatar"); pintarAvatar(av, n.foto, n.nome);
-    const resumo = numeros.resumos["neg_" + n.id];
-    const rec = numeros.reclamacoes[n.id] || { total: 0, pendentes: 0 };
-    const nums = el("div", "nums");
-    const bloco = (valor, rot, alerta) => { const d = el("div", alerta ? "alerta" : null); d.append(el("b", null, valor), el("span", null, rot)); return d; };
-    const qtd = (n.itens || []).length;
-    nums.append(
-      bloco(resumo?.total ? notaTexto(media(resumo)) : "–", "nota"),
-      (() => {
-        const d = bloco(String(resumo?.total || 0), resumo?.total === 1 ? "avaliação" : "avaliações");
-        const nv = numeros.novasBoas?.[n.id] || 0;
-        if (nv) { const b = el("em", "ng-novas", `${nv} ${nv === 1 ? "nova" : "novas"}`); d.appendChild(b); d.classList.add("tem-novas"); }
-        return d;
-      })(),
-      tipo === "imoveis" ? bloco(String(numeros.anuncios), numeros.anuncios === 1 ? "anúncio" : "anúncios")
-        : bloco(String(qtd), { servicos: qtd === 1 ? "serviço" : "serviços", delivery: qtd === 1 ? "item" : "itens", lojinha: qtd === 1 ? "produto" : "produtos", saude: qtd === 1 ? "atendimento" : "atendimentos", automotivo: qtd === 1 ? "serviço" : "serviços" }[tipo])
-    );
-    // Quanto do perfil está preenchido e o que falta.
-    const comp = completude(n);
-    const cp = el("div", "ng-comp" + (comp.pct === 100 ? " ok" : ""));
-    const cpTopo = el("div", "ng-comp-topo");
-    cpTopo.append(el("strong", null, comp.pct === 100 ? "Perfil completo" : `Perfil ${comp.pct}% completo`), el("span", null, comp.pct === 100 ? "" : `${comp.faltam.length} ${comp.faltam.length === 1 ? "item" : "itens"}`));
-    const barra = el("div", "ng-comp-barra"); const enc = el("i"); enc.style.width = comp.pct + "%"; barra.appendChild(enc);
-    cp.append(cpTopo, barra);
-    if (comp.faltam.length) {
-      const falta = el("button", "ng-comp-falta"); falta.type = "button";
-      falta.append(el("span", null, "Falta: " + comp.faltam.slice(0, 3).join(", ") + (comp.faltam.length > 3 ? "…" : "")), icone("avancar", "i xs"));
-      falta.addEventListener("click", () => abrirFormNegocio(n));
-      cp.appendChild(falta);
-    }
-    // Últimos 30 dias (estat-negocio.js): visitas e contatos, com a variação.
-    const est = el("button", "ng-est"); est.type = "button";
-    const at = numeros.stats ? somarPeriodo(numeros.stats, n.id, listaDias(30)) : null;
-    const an = numeros.stats ? somarPeriodo(numeros.stats, n.id, listaDias(30, 1)) : null;
-    const varTxt = (a, b) => (!b ? (a ? "novo" : "") : `${a >= b ? "▲" : "▼"} ${Math.round(Math.abs((a - b) / b) * 100)}%`);
-    const blocoE = (valor, rot, v) => { const d = el("span", "ng-est-n"); d.append(el("b", null, valor), el("small", null, rot)); if (v) d.appendChild(el("i", v.startsWith("▼") ? "desce" : "sobe", v)); return d; };
-    if (semPlano()) {
-      // Perfil grátis: sem números (as visitas já são contadas e aparecem ao assinar).
-      est.classList.add("travado");
-      est.append(el("span", "ng-est-vazio", "Quantas pessoas viram, de onde vieram e os horários de pico. Suas visitas já estão sendo contadas."), el("span", "ng-so-plus", "PLUS"));
-    } else if (at) est.append(blocoE(String(at.v), at.v === 1 ? "visita" : "visitas", varTxt(at.v, an.v)), blocoE(String(at.contatos), at.contatos === 1 ? "contato" : "contatos", varTxt(at.contatos, an.contatos)), blocoE(at.v ? `${Math.round((at.contatos / at.v) * 100)}%` : "–", "taxa de contato"));
-    else est.append(el("span", "ng-est-vazio", "Visitas, contatos, horários de pico e mais"));
-    const estFim = el("span", "ng-est-ver"); estFim.append(icone("graf", "i xs"), document.createTextNode("Estatísticas"), icone("avancar", "i xs"));
-    est.append(estFim);
-    est.title = "Últimos 30 dias";
-    est.addEventListener("click", () => (semPlano() ? verPlanos("plus") : abrirEstatisticas(n)));
-    const acoes = el("div", "acoes");
-    const bE = btnIc("btn mini ng-pri", "lapis", tipo === "imoveis" ? "Editar e anúncios" : "Editar");
-    bE.addEventListener("click", () => abrirFormNegocio(n));
-    const bV = btnIc("btn sec mini", "olho", "Vitrine", "a");
-    bV.href = `${PAGINA_TIPO[tipo]}?negocio=${encodeURIComponent(n.id)}`;
-    const bC = btnIc("btn sec mini ng-so-ic", "compartilhar", "");
-    bC.setAttribute("aria-label", "Link e QR Code do perfil"); bC.title = "Link e QR Code do perfil";
-    bC.addEventListener("click", () => abrirLinkQr(n));
-    acoes.append(bE, bV, bC);
-    if (rec.total) {
-      const bR = btnIc("btn sec mini" + (rec.pendentes ? " ng-alerta" : ""), "alerta", rec.pendentes ? `Responder ${rec.pendentes} ${rec.pendentes === 1 ? "reclamação" : "reclamações"}` : "Reclamações", "a");
-      bR.href = `reclamacoes.html?negocio=${encodeURIComponent(n.id)}`;
-      acoes.appendChild(bR);
-    }
-    const cab = el("div", "ng-cab");
-    const cabTx = el("div");
-    cabTx.append(el("h3", null, n.nome || t.rotulo), el("div", "meta", [[n.bairro, n.cidade].filter(Boolean).join(", "), tipo === "servicos" && (n.categorias || []).length ? (n.categorias || []).map((k) => (k === "outros" ? n.categoriaPersonalizada : CATS_NEGOCIO.servicos[k])).filter(Boolean).slice(0, 2).join(" · ") : tipo === "saude" ? [n.saude?.profissao === "outros" ? n.saude.profissaoOutra : PROFISSOES_SAUDE[n.saude?.profissao]?.nome, textoRegistro(n.saude)].filter(Boolean).join(" · ") : n.categoria === "outros" ? n.categoriaPersonalizada || "" : CATS_NEGOCIO[tipo]?.[n.categoria] || ""].filter(Boolean).join(" · ") || t.desc));
-    if (resumo?.total) cabTx.appendChild(estrelas(resumo));
-    cab.append(av, cabTx);
-    corpo.appendChild(cab);
-    const stPromo = situacaoPromo(n);
-    if (stPromo) corpo.appendChild(stPromo);
-    // Sem plano e com mais de um perfil: este está pausado (escolher deixar este no ar ou assinar).
-    if (pausado) {
-      const av3 = el("div", "neg-aviso pausa");
-      const bts = el("div", "neg-aviso-bts");
-      const bAr = btnIc("btn mini ng-pri", "check", "Deixar este no ar"); bAr.addEventListener("click", () => deixarNoAr(n));
-      const bPl = btnIc("btn sec mini", "estrela", "Ver planos"); bPl.addEventListener("click", verPlanos);
-      bts.append(bAr, bPl);
-      av3.append(el("strong", null, "Pausado: não aparece para os clientes"),
-        el("span", null, foraDoPlano(n) ? "O plano combinado com a equipe libera só alguns perfis, e este não está entre eles. Nada foi apagado: fale com a equipe pelo Suporte, assine um plano ou troque qual fica no ar." : "Sem plano, só um perfil de negócio fica no ar. Nada foi apagado: assine um plano para ter todos no ar ou troque qual fica."), bts);
-      corpo.appendChild(av3);
-    }
-    // Escondido da vitrine: pela equipe (moderação) ou porque a conta está desativada.
-    if (oculto) {
-      const av2 = el("div", "neg-aviso");
-      const ln = el("a", null, "Falar com o suporte"); ln.href = "suporte.html";
-      // Data-marca do painel (Verificações): fora do ar até a conta ser verificada; volta sozinho na aprovação.
-      const semVerif = msN(n.ocultoAte) === new Date("2999-11-30T00:00:00Z").getTime();
-      if (semVerif) { ln.textContent = "Verificar minha conta"; ln.href = "#ngVerif"; }
-      av2.append(el("strong", null, semVerif ? "Fora do ar: verifique sua conta" : n.ocultoPelaEquipe ? "Escondido pela equipe" : "Escondido da vitrine"),
-        el("span", null, semVerif ? "Para anunciar, a conta precisa ser verificada. Assim que a verificação for aprovada, o perfil volta sozinho. " : n.ocultoPelaEquipe ? "Este perfil não aparece para os clientes por violar os Termos de Uso. " : "Este perfil não aparece para os clientes enquanto a conta estiver desativada. "), ln);
-      corpo.appendChild(av2);
-    }
-    const estTit = el("div", "ng-est-tit"); estTit.append(el("span", null, "Últimos 30 dias"));
-    corpo.append(nums, estTit, est, cp, acoes);
-    c.append(capa, corpo);
-    grade.appendChild(c);
-  });
-  cartaoComunidade(grade, criar, slots);
-  const total = meusNegocios.length;
-  const nTipos = Object.keys(NEGOCIOS).length;
-  $("resumoNegocios").textContent = total === nTipos ? `Você tem os ${nTipos} tipos de perfil. Mantenha todos completos e atualizados.`
-    : total ? `${total} de ${nTipos} perfis criados · você pode ter um de cada tipo` : "Crie seu primeiro perfil e apareça para quem procura na sua região.";
-  $("titSeus").hidden = !total;
-  // Resumo dos 30 dias de todos os negócios, no topo.
-  const resumo = $("resumoEstat");
-  resumo.replaceChildren();
-  if (total && numeros.stats && !semPlano()) {
-    const soma = (desl) => meusNegocios.reduce((t, n) => { const r = somarPeriodo(numeros.stats, n.id, listaDias(30, desl)); return { v: t.v + r.v, c: t.c + r.contatos }; }, { v: 0, c: 0 });
-    const a = soma(0), b = soma(1);
-    const item = (valor, rot, antes) => { const d = el("div", "ng-res-item"); d.append(el("b", null, valor.toLocaleString("pt-BR")), el("span", null, rot)); if (antes || valor) d.appendChild(el("small", valor >= antes ? "sobe" : "desce", !antes ? "novo" : `${valor >= antes ? "▲" : "▼"} ${Math.round(Math.abs((valor - antes) / antes) * 100)}%`)); return d; };
-    resumo.append(item(a.v, "visitas em 30 dias", b.v), item(a.c, "contatos", b.c));
-    const ver = el("button", "ng-res-ver"); ver.type = "button"; ver.append(icone("graf", "i xs"), document.createTextNode("Ver estatísticas"));
-    ver.addEventListener("click", () => escolherEstatisticas());
-    resumo.appendChild(ver);
-  }
-  resumo.hidden = !resumo.children.length;
-  $("titCriar").hidden = total >= nTipos;
-  $("titCriarTx").textContent = total ? "Crie mais um perfil" : "Escolha por onde começar";
+let carregou = false, telaApp = null, pagAtual = "", rolagemInicio = 0;
+function pintarPainel() {
+  carregou = true;
+  const total = meusNegocios.length, livres = tiposLivres();
+  // Quem anuncia sem a conta verificada: aviso em cima de tudo.
+  $("ngAvisos").replaceChildren(...(!dados.verificado && total ? [grupo(linha({ ic: "selo", nome: "Verifique sua conta", sub: "Sem isso, seus perfis podem sair do ar", val: "Verificar", cor: "acao", id: "ngVerif", fn: abrirVerif }))] : []));
+  $("painelNegocios").replaceChildren(...(total ? [grupo(...meusNegocios.map((n) => {
+    const st = situacao(n), pend = numeros.reclamacoes[n.id]?.pendentes || 0, novas = numeros.novasBoas?.[n.id] || 0;
+    return linha({
+      avatar: n, nome: n.nome || NEGOCIOS[n.tipo].rotulo, sub: `${st.txt} · ${NEGOCIOS[n.tipo].rotulo}`, ponto: st.cls, id: "neg-" + n.tipo, cls: "ng-neg",
+      val: pend ? quantos(pend, "reclamação", "reclamações") : novas ? quantos(novas, "avaliação nova", "avaliações novas") : "", cor: pend ? "aviso" : "acao", fn: () => irPag(n.tipo)
+    });
+  }))] : []));
+  // Sem nenhum perfil: os tipos já à vista. Com algum, uma linha só.
+  const criar = [];
+  if (!total) criar.push(el("h3", null, "O que você quer anunciar?"), grupo(...livres.map((k) => linha({ ic: k, nome: NEGOCIOS[k].rotulo, sub: NEGOCIOS[k].desc, cls: "ng-criar", fn: () => novoNegocio(k) }))));
+  else if (livres.length) criar.push(grupo(linha({ ic: "mais", nome: "Criar outro perfil", id: "ngCriar", fn: menuCriar })));
+  $("criarNegocios").replaceChildren(...criar);
+  pintarConta();
+  if (pagAtual) { if (meusNegocios.some((n) => n.tipo === pagAtual)) pintarPag(); else sairDaPag(); }
 }
-// Comunidade no painel: lugar no topo, cartão de criar (com o aviso de que é proibido vender) ou o resumo dos anúncios.
-function cartaoComunidade(grade, criar, slots) {
-  const n = (meusComunidade || []).length;
-  const sl = el("a", `ng-slot comunidade${n ? " feito" : ""}`);
-  const slIc = el("span", "ic"); slIc.appendChild(icone("comunidade", "i xs"));
-  sl.append(slIc, el("span", null, "Comunidade"), el("small", "st", n ? `${n} ${n === 1 ? "anúncio" : "anúncios"}` : "+ Anunciar"));
-  sl.href = n ? "comunidade.html?meus=1" : "comunidade.html?novo=doacao"; sl.title = n ? "Comunidade: seus anúncios" : "Anunciar na Comunidade";
-  slots.appendChild(sl);
-  const aviso = () => { const a = el("div", "ng-com-aviso"); a.append(icone("alerta", "i xs"), el("span", null, "Proibido vender ou cobrar. Quem descumpre é banido da Comunidade.")); return a; };
-  if (!n) {
-    const c = el("a", "ng-novo comunidade"); c.href = "comunidade.html?novo=doacao";
-    c.style.setProperty("--img", 'url("comunidade.svg")');
-    const ic = el("span", "ng-novo-ic"); ic.appendChild(icone("comunidade", "i"));
-    const topo = el("div", "ng-novo-topo"); topo.append(ic, el("span", "ng-novo-tag", "Comunidade"));
-    const pts = el("ul", "ng-novo-pts");
-    ["Doações e trocas de graça", "Pedidos de ajuda e achados e perdidos", "Vagas em quarto compartilhado"].forEach((p) => { const li = el("li"); li.append(icone("check", "i xs"), document.createTextNode(p)); pts.appendChild(li); });
-    const cta = el("span", "ng-novo-cta"); cta.append(document.createTextNode("Abrir a Comunidade"), icone("avancar", "i xs"));
-    const av = aviso(); av.classList.add("ng-novo-aviso");
-    c.append(topo, el("strong", null, "Doe, troque e ajude"), el("small", null, "O mural do bairro: o que sobra na sua casa pode ser o que falta na do vizinho."), pts, av, cta);
-    criar.appendChild(c);
-    return;
+// Plano, números e o que vale para todos os negócios.
+function pintarConta() {
+  const box = $("ngConta"), total = meusNegocios.length;
+  if (!planoLinha) return;
+  const { x: [nome, sub, val, cor], fn } = planoLinha;
+  const pend = Object.values(numeros.reclamacoes).reduce((t, r) => t + r.pendentes, 0), com = (meusComunidade || []).length;
+  const soma = numeros.stats ? meusNegocios.reduce((t, n) => { const r = somarPeriodo(numeros.stats, n.id, listaDias(30)); return { v: t.v + r.v, c: t.c + r.contatos }; }, { v: 0, c: 0 }) : null;
+  box.replaceChildren(
+    grupo(
+      linha({ ic: "estrela", nome, sub, val, cor, id: "planoBox", fn }),
+      total && linha({ ic: "graf", nome: "Estatísticas", sub: soma && !semPlano() ? `${quantos(soma.c, "contato", "contatos")} em 30 dias` : "", val: semPlano() ? "Com plano" : soma ? quantos(soma.v, "visita", "visitas") : "", id: "atalhoEstat", fn: () => escolherEstatisticas() }),
+      total && linha({ ic: "chat", nome: "Pedidos e conversas", href: "mensagens.html" }),
+      total && linha({ ic: "alerta", nome: "Reclamações", val: pend ? `${pend} para responder` : numeros.leu ? "Nenhuma pendente" : "", cor: pend ? "aviso" : "", href: "reclamacoes.html?aba=recebidas" })
+    ),
+    grupo(
+      linha({ ic: "comunidade", nome: "Anúncios na Comunidade", val: com ? String(com) : "", id: "ngComunidade", href: com ? "comunidade.html?meus=1" : "comunidade.html?novo=doacao" }),
+      linha({ ic: "ajuda", nome: "Guia para anunciantes", href: "profissionais.html" })
+    )
+  );
+  box.hidden = false;
+}
+
+// ---------- a página de um negócio (um passo no histórico, como nas Configurações) ----------
+function mostrarPag(k) {
+  k = meusNegocios.some((n) => n.tipo === k) ? k : "";
+  if (!pagAtual && k) rolagemInicio = scrollY;
+  const voltou = pagAtual && !k;
+  pagAtual = k;
+  $("ngTitulo").textContent = k ? NEGOCIOS[k].rotulo : "Meus negócios";
+  $("ngInicio").hidden = !!k; $("ngPag").hidden = !k;
+  if (k) pintarPag();
+  scrollTo(0, voltou ? rolagemInicio : 0);
+  telaApp?.ir(voltou ? rolagemInicio : 0);
+}
+function irPag(k) { if (k === pagAtual) return; mostrarPag(k); history.pushState({ ...(history.state || {}), hfCamadas: undefined, ngPag: k }, "", location.pathname + location.search); }
+const sairDaPag = () => { if (history.state?.ngPag) history.back(); mostrarPag(""); };
+addEventListener("popstate", (e) => { if ((e.state?.ngPag || "") !== pagAtual) mostrarPag(e.state?.ngPag || ""); });
+document.querySelector(".topo [data-voltar]").addEventListener("click", (e) => { if (!pagAtual) return; e.preventDefault(); e.stopImmediatePropagation(); if (history.state?.ngPag) history.back(); else mostrarPag(""); });
+
+function pintarPag() {
+  const n = meusNegocios.find((x) => x.tipo === pagAtual), box = $("ngPag"); if (!n) return;
+  const st = situacao(n), comp = completude(n), rec = numeros.reclamacoes[n.id] || { total: 0, pendentes: 0 }, r = numeros.resumos["neg_" + n.id], novas = numeros.novasBoas?.[n.id] || 0;
+  const cab = el("div", "ng-cab"), av = el("div", "avatar"), tx = el("div", "txt"), s = el("small", "ng-st " + st.cls);
+  pintarAvatar(av, n.foto, n.nome); s.append(el("i"), document.createTextNode([st.txt, (n.tipo === "saude" && textoRegistro(n.saude)) || [n.bairro, n.cidade].filter(Boolean).join(", ")].filter(Boolean).join(" · ")));
+  tx.append(el("b", null, n.nome || NEGOCIOS[n.tipo].rotulo), s); cab.append(av, tx);
+  const partes = [cab];
+  // Uma coisa a resolver por vez: fora do ar ou pausado.
+  if (st.cls !== "on") {
+    const semVerif = msN(n.ocultoAte) === new Date("2999-11-30T00:00:00Z").getTime(); // data-marca do painel (Verificações): volta sozinho na aprovação
+    const [texto, rot, fn] = st.cls === "pausa"
+      ? [foraDoPlano(n) ? "Este perfil não está entre os do plano combinado. Nada foi apagado." : "Sem plano, só um perfil fica no ar. Nada foi apagado.", "Deixar este no ar", () => deixarNoAr(n)]
+      : semVerif ? ["Verifique sua conta: na aprovação, o perfil volta sozinho.", "Verificar minha conta", abrirVerif]
+      : [n.ocultoPelaEquipe ? "Escondido pela equipe por violar os Termos de Uso." : "Este perfil não aparece enquanto a conta estiver desativada.", "Falar com o suporte", () => irPagina("suporte.html")];
+    const d = el("div", "ng-resolver"), b = el("button", "btn pri", rot); b.type = "button"; b.addEventListener("click", fn);
+    d.append(el("p", null, texto), b);
+    if (st.cls === "pausa") { const v = el("button", "btn sec", "Ver planos"); v.type = "button"; v.addEventListener("click", verPlanos); d.appendChild(v); }
+    partes.push(d);
   }
-  const c = el("article", "neg-card comunidade");
-  const capa = el("div", "capa"); capa.style.setProperty("--img", 'url("comunidade.svg")');
-  const tag = el("span", "tag"); tag.append(icone("comunidade", "i xs"), document.createTextNode("Comunidade")); capa.appendChild(tag);
-  const corpo = el("div", "corpo");
-  const cab = el("div", "ng-cab"); const tx = el("div");
-  tx.append(el("h3", null, `${n} ${n === 1 ? "anúncio ativo" : "anúncios ativos"}`), el("div", "meta", "Doações, trocas, pedidos, quartos e achados e perdidos"));
-  cab.appendChild(tx);
-  const acoes = el("div", "acoes");
-  const bV = btnIc("btn mini ng-pri", "olho", "Meus anúncios", "a"); bV.href = "comunidade.html?meus=1";
-  const bN = btnIc("btn sec mini", "mais", "Novo anúncio", "a"); bN.href = "comunidade.html?novo=doacao";
-  acoes.append(bV, bN);
-  const av = aviso(); av.classList.add("ng-com-aviso");
-  corpo.append(cab, av, acoes);
-  c.append(capa, corpo);
-  grade.appendChild(c);
+  const at = numeros.stats ? somarPeriodo(numeros.stats, n.id, listaDias(30)) : null, promo = situacaoPromo(n), itens = (n.itens || []).length;
+  const nomeItens = { servicos: "Serviços e preços", delivery: "Cardápio", lojinha: "Produtos", saude: "Consultas e procedimentos", automotivo: "Serviços e preços" }[n.tipo];
+  partes.push(grupo(
+    linha({ ic: "lapis", nome: "Editar perfil", sub: comp.faltam.length ? "Falta: " + comp.faltam.join(", ") : "", val: comp.pct === 100 ? "Completo" : `${comp.pct}%`, id: "ngEditar", fn: () => abrirFormNegocio(n) }),
+    n.tipo === "imoveis" ? linha({ ic: "imoveis", nome: "Meus imóveis", val: numeros.leu ? String(numeros.anuncios) : "", id: "ngItens", fn: () => abrirFormNegocio(n, { secao: "imoveis" }) })
+      : linha({ ic: "registros", nome: nomeItens, val: itens ? String(itens) : "Nenhum", id: "ngItens", fn: () => abrirFormNegocio(n, { secao: "itens" }) }),
+    n.tipo !== "saude" && linha({ ic: "selo", nome: "Promoção", sub: promo.sub, val: promo.val, cor: promo.cls, id: "ngPromo", fn: () => abrirFormNegocio(n, { secao: "promo" }) })
+  ), grupo(
+    linha({ ic: "graf", nome: "Estatísticas", sub: at && !semPlano() ? `${quantos(at.contatos, "contato", "contatos")} em 30 dias` : "", val: semPlano() ? "Com plano" : at ? quantos(at.v, "visita", "visitas") : "", id: "ngEstat", fn: () => (semPlano() ? verPlanos("plus") : abrirEstatisticas(n)) }),
+    linha({ ic: "estrela", nome: "Avaliações", sub: novas ? quantos(novas, "nova", "novas") : "", val: r?.total ? `${notaTexto(media(r))} · ${r.total}` : numeros.leu ? "Nenhuma ainda" : "", id: "ngAval", fn: () => abrirDetalhamento({ fbx: fb, sub: n.nome, geral: r, negocioId: n.id }) }),
+    linha({ ic: "alerta", nome: "Reclamações", val: rec.pendentes ? `${rec.pendentes} para responder` : numeros.leu ? (rec.total ? "Respondidas" : "Nenhuma") : "", cor: rec.pendentes ? "aviso" : "", href: `reclamacoes.html?negocio=${encodeURIComponent(n.id)}` })
+  ), grupo(
+    linha({ ic: "olho", nome: "Ver como o cliente vê", href: `${PAGINA_TIPO[n.tipo]}?negocio=${encodeURIComponent(n.id)}`, id: "ngVitrine" }),
+    linha({ ic: "link", nome: "Link e QR Code", id: "ngLink", fn: () => abrirLinkQr(n) })
+  ));
+  box.replaceChildren(...partes);
 }
 // Anunciar é permitido a partir de 18 anos (a data vem do cadastro).
 function maiorDeIdade() {
@@ -552,7 +414,7 @@ async function abrirEstatisticas(n) {
   await garantirPlano();
   if (semPlano()) { verPlanos("plus"); return; } // estatísticas fazem parte dos planos
   try {
-    const { abrirInsightsNegocio } = await import("./insights-negocio.js?v=245");
+    const { abrirInsightsNegocio } = await import("./insights-negocio.js?v=246");
     abrirInsightsNegocio(n, { aoEditar: (neg) => abrirFormNegocio(meusNegocios.find((x) => x.id === neg.id) || neg) });
   } catch (e) { toast("Não foi possível abrir as estatísticas: " + erroAmigavel(e)); }
 }
@@ -561,22 +423,19 @@ async function escolherEstatisticas() {
   if (semPlano()) { verPlanos("plus"); return; }
   if (!meusNegocios.length) { toast("Crie um perfil de negócio para ver as estatísticas."); return; }
   if (meusNegocios.length === 1) { abrirEstatisticas(meusNegocios[0]); return; }
-  criarFolha("folhaEscolherEst", { titulo: "Estatísticas de qual negócio?", corpoClasse: "folha-corpo pad" });
-  const corpo = $("c_folhaEscolherEst");
-  corpo.replaceChildren();
-  meusNegocios.forEach((n) => {
-    const b = el("button", `ng-escolha ${n.tipo}`); b.type = "button";
-    const av = el("div", "avatar"); pintarAvatar(av, n.foto, n.nome);
-    const r = numeros.stats ? somarPeriodo(numeros.stats, n.id, listaDias(30)) : null;
-    const tx = el("span", "tx"); tx.append(el("strong", null, n.nome || NEGOCIOS[n.tipo].rotulo), el("small", null, NEGOCIOS[n.tipo].rotulo + (r ? ` · ${r.v} visitas em 30 dias` : "")));
-    b.append(av, tx, icone("avancar", "i xs"));
-    b.addEventListener("click", () => { fecharFolha("folhaEscolherEst"); setTimeout(() => abrirEstatisticas(n), 200); });
-    corpo.appendChild(b);
-  });
-  abrirFolha("folhaEscolherEst");
+  abrirOpcoes("Estatísticas de qual negócio?", meusNegocios.map((n) => ({
+    rotulo: n.nome || NEGOCIOS[n.tipo].rotulo, icone: n.tipo, fn: () => abrirEstatisticas(n),
+    sub: numeros.stats ? `${quantos(somarPeriodo(numeros.stats, n.id, listaDias(30)).v, "visita", "visitas")} em 30 dias` : NEGOCIOS[n.tipo].rotulo
+  })));
 }
-$("atalhoEstat").addEventListener("click", () => escolherEstatisticas());
+// "Criar outro perfil": os tipos que a pessoa ainda não tem.
+const tiposLivres = () => Object.keys(NEGOCIOS).filter((k) => !meusNegocios.some((n) => n.tipo === k));
+function menuCriar() {
+  abrirOpcoes("Criar um perfil", tiposLivres().map((k) => ({ rotulo: NEGOCIOS[k].rotulo, sub: NEGOCIOS[k].desc, icone: k, fn: () => novoNegocio(k) })),
+    semPlano() && meusNegocios.length ? "Um perfil de cada tipo. Sem plano, só um fica no ar." : "Um perfil de cada tipo.");
+}
 async function novoNegocio(tipo) {
+  if (!NEGOCIOS[tipo]) { menuCriar(); return; }
   if (!maiorDeIdade()) { toast("Para criar um perfil de negócio é preciso ter 18 anos ou mais."); return; }
   if (!(await exigirVerificacao())) return;
   if (semPlano() && meusNegocios.length) {
@@ -588,8 +447,7 @@ async function novoNegocio(tipo) {
     });
     if (!ok) return;
   }
-  abrirFormNegocio(null);
-  if (tipo && NEGOCIOS[tipo]) escolherTipo(tipo);
+  abrirFormNegocio(null, { tipo });
 }
 
 // =====================================================
@@ -630,17 +488,50 @@ function avisarGuardado(x) {
   toast(`${motivoTexto(x)}: enquanto isso não dá para editar.${x._guardado?.porEquipe ? " Se achar que foi um engano, fale com a gente pelo Suporte." : ""}`);
   return true;
 }
-function abrirFormNegocio(n, { promo = false } = {}) {
+// Cada assunto do formulário é uma linha que abre: `abertas` guarda quais (o formulário se refaz ao trocar a categoria).
+let abertas = new Set(), negVals = 0;
+const secAbrir = (k) => { abertas.add(k); const d = document.querySelector(`#folhaNegocio .ng-sec[data-sec="${k}"]`); if (d) d.open = true; return d; };
+const irSec = (k) => setTimeout(() => secAbrir(k)?.scrollIntoView({ block: "start", behavior: "smooth" }), 60);
+const focar = (id) => { const e = $(id), d = e?.closest(".ng-sec"); if (d) secAbrir(d.dataset.sec); e?.focus(); };
+const erroSec = (msg, sec) => Object.assign(new Error(msg), { sec });
+function secaoDobra(titulo, chave, dica) {
+  const d = document.createElement("details"); d.className = "ng-sec"; d.dataset.sec = chave; d.open = window.__hfSecoesAbertas === true || abertas.has(chave);
+  const sm = document.createElement("summary"); sm.append(el("b", null, titulo), el("span", "val"));
+  const c = el("div", "ng-sec-corpo"); c._sec = d;
+  if (dica) c.appendChild(el("p", "ng-dica", dica));
+  d.append(sm, c);
+  return c;
+}
+$("folhaNegocio").addEventListener("toggle", (e) => { const d = e.target; if (!d.classList?.contains("ng-sec")) return; d.open ? abertas.add(d.dataset.sec) : abertas.delete(d.dataset.sec); }, true);
+// O valor de agora de cada assunto, à direita da linha.
+function pintarVals() {
+  clearTimeout(negVals); negVals = setTimeout(() => {
+    const x = negExtra, itens = (x.itens || []).filter((i) => i.nome).length, dias = negSemana.filter(Boolean).length, local = negLocal?.ler?.() || {};
+    const cat = negTipo === "servicos" ? (x.categorias || []).map((k) => (k === "outros" ? x.categoriaPersonalizada || "Outra" : CATS_NEGOCIO.servicos[k])).filter(Boolean).join(", ")
+      : negTipo === "saude" ? (x.saude?.profissao === "outros" ? x.saude.profissaoOutra : PROFISSOES_SAUDE[x.saude?.profissao]?.nome) : negTipo === "imoveis" ? { proprietario: "Proprietário(a)", corretor: "Corretor(a)", imobiliaria: "Imobiliária" }[x.tipoAnunciante]
+      : x.categoria === "outros" ? x.categoriaPersonalizada : CATS_NEGOCIO[negTipo]?.[x.categoria];
+    const v = {
+      foto: [negFoto && negCapa ? "Foto e capa" : negFoto ? "Foto" : negCapa ? "Capa" : "Sem foto", !negFoto], nome: [$("negNome").value.trim() || "Obrigatório", !$("negNome").value.trim()],
+      local: [[local.bairro, local.cidade].filter(Boolean).join(", ") || "Obrigatório", !local.cidade], contato: [$("negWhats").value.trim() || ($("negInsta").value.trim() ? "@" + nomeInstagram($("negInsta").value) : "Sem WhatsApp"), !$("negWhats").value.trim()],
+      horario: [dias ? `${dias} ${dias === 1 ? "dia" : "dias"} por semana` : "Não informado", !dias], promo: [negPromo?.ativa ? negPromo.titulo || "Ligada" : "Desligada"],
+      detalhes: [cat || "Obrigatório", !cat], fotos: [`${(x.fotos || []).length} de ${CONFIG_EXTRAS[negTipo].fotos?.max}`, !(x.fotos || []).length], itens: [itens ? String(itens) : "Nenhum", !itens],
+      imoveis: [meusAnuncios.length ? String(meusAnuncios.length) : "Nenhum", !meusAnuncios.length]
+    };
+    document.querySelectorAll("#folhaNegocio .ng-sec").forEach((d) => { const [t, falta] = v[d.dataset.sec] || [""], s = d.querySelector("summary .val"); s.textContent = t; s.classList.toggle("falta", !!falta); });
+  }, 30);
+}
+["input", "change", "click"].forEach((ev) => $("folhaNegocio").addEventListener(ev, pintarVals));
+function abrirFormNegocio(n, { secao = "", tipo = "" } = {}) {
   if (avisarGuardado(n)) return;
   if (n) { const p = extrasPendentes(n.id); if (p) n = { ...n, ...Object.fromEntries(Object.entries(p).filter(([k]) => NOVOS_NEG.includes(k) && !n[k])) }; }
   negEditando = n;
   areasBusca = ""; areasAbertos = null;
-  const usados = new Set(meusNegocios.map((x) => x.tipo));
-  negTipo = n ? n.tipo : Object.keys(NEGOCIOS).find((k) => !usados.has(k)) || "servicos";
+  negTipo = n ? n.tipo : tipo || tiposLivres()[0] || "servicos";
   negFoto = n?.foto || "";
-  pintarTipos(n ? [n.tipo] : Object.keys(NEGOCIOS), n ? new Set() : usados);
-  $("negTipoAjuda").textContent = n ? "O tipo não pode ser trocado depois de criado." : semPlano() && meusNegocios.length ? "Você pode ter um perfil de cada tipo. Sem plano, só um fica no ar." : "Você pode ter um perfil de cada tipo.";
-  $("tNegocio").textContent = n ? "Editar perfil de negócio" : "Novo perfil de negócio";
+  $("tNegocio").textContent = n ? n.nome || NEGOCIOS[negTipo].rotulo : `Novo perfil · ${NEGOCIOS[negTipo].rotulo}`;
+  // Perfil novo: abre no que é obrigatório; editar: tudo em linhas, com o valor à direita.
+  abertas = new Set(n ? [] : ["nome", "detalhes"]); if (secao) abertas.add(secao);
+  document.querySelectorAll("#folhaNegocio .ng-sec").forEach((d) => { d.open = window.__hfSecoesAbertas === true || abertas.has(d.dataset.sec); });
   $("negNome").value = n?.nome || "";
   aplicarTipoNoForm();
   $("negDesc").value = n?.descricao || "";
@@ -673,7 +564,8 @@ function abrirFormNegocio(n, { promo = false } = {}) {
   pintarFotoNegocio();
   montarExtras();
   abrirFolha("folhaNegocio");
-  if (promo) setTimeout(() => $("negPromo")?.scrollIntoView({ block: "center", behavior: "smooth" }), 300);
+  pintarVals();
+  if (secao) setTimeout(() => irSec(secao), 260); else document.querySelector("#folhaNegocio .folha-corpo").scrollTop = 0;
 }
 
 // ---------- campos próprios de cada tipo ----------
@@ -695,12 +587,12 @@ const CAT_PROPRIA = {
 };
 const textoCatPropria = (v) => String(v || "").replace(/\s+/g, " ").trim().slice(0, 30);
 const CONFIG_EXTRAS = {
-  servicos: { itens: { titulo: "Serviços e preços", dica: "Cada serviço que você faz, com preço e como cobra. O cliente escolhe na hora de pedir orçamento.", max: 12, foto: false, rotulo: "Nome do serviço" }, fotos: { titulo: "Portfólio: fotos de trabalhos", max: 3, proporcao: 4 / 3 } },
-  delivery: { itens: { titulo: "Cardápio", dica: "Cada prato com foto, preço, seção (Lanches, Bebidas...) e descrição.", max: 12, foto: true, proporcao: 1, rotulo: "Nome do prato" }, fotos: { titulo: "Foto de capa", max: 1, proporcao: 2 } },
-  lojinha: { itens: { titulo: "Produtos", dica: "Toque em \"Detalhes do produto\" para tamanho, cor, marca, estado e ficha técnica.", max: 12, foto: true, proporcao: 3 / 4, rotulo: "Nome do produto" }, fotos: null },
+  servicos: { itens: { titulo: "Serviços e preços", dica: "", max: 12, foto: false, rotulo: "Nome do serviço" }, fotos: { titulo: "Fotos de trabalhos", max: 3, proporcao: 4 / 3 } },
+  delivery: { itens: { titulo: "Cardápio", dica: "", max: 12, foto: true, proporcao: 1, rotulo: "Nome do prato" }, fotos: { titulo: "Foto de capa", max: 1, proporcao: 2 } },
+  lojinha: { itens: { titulo: "Produtos", dica: "", max: 12, foto: true, proporcao: 3 / 4, rotulo: "Nome do produto" }, fotos: null },
   imoveis: { itens: null, fotos: null },
-  automotivo: { itens: { titulo: "Serviços e preços", dica: "Cada serviço ou peça com preço e como cobra. O cliente escolhe na hora de pedir orçamento.", max: 12, foto: false, rotulo: "Ex.: Troca de óleo, Alinhamento" }, fotos: { titulo: "Fotos do espaço e dos trabalhos", max: 3, proporcao: 4 / 3 } },
-  saude: { itens: { titulo: "Consultas e procedimentos", dica: "Cada atendimento com valor (opcional) e duração. O paciente escolhe ao pedir o agendamento.", max: 12, foto: false, rotulo: "Ex.: Consulta, Retorno, Curativo" }, fotos: { titulo: "Fotos do local de atendimento", max: 3, proporcao: 4 / 3 } }
+  automotivo: { itens: { titulo: "Serviços e preços", dica: "", max: 12, foto: false, rotulo: "Ex.: Troca de óleo, Alinhamento" }, fotos: { titulo: "Fotos do espaço e dos trabalhos", max: 3, proporcao: 4 / 3 } },
+  saude: { itens: { titulo: "Consultas e procedimentos", dica: "", max: 12, foto: false, rotulo: "Ex.: Consulta, Retorno, Curativo" }, fotos: { titulo: "Fotos do local de atendimento", max: 3, proporcao: 4 / 3 } }
 };
 let negExtra = {};
 let negMaisAberto = false;
@@ -860,7 +752,7 @@ function montarExtras() {
   box.replaceChildren();
   const t = negTipo;
   const cfg = CONFIG_EXTRAS[t];
-  const info = secao(t === "imoveis" ? "Sobre você como anunciante" : "Detalhes");
+  const info = secaoDobra({ servicos: "Áreas e atendimento", imoveis: "Você como anunciante", saude: "Profissão e atendimento", delivery: "Categoria e entrega" }[t] || "Categoria e atendimento", "detalhes");
   // Campos opcionais ficam recolhidos: o formulário continua simples.
   const mais = document.createElement("details");
   mais.className = "neg-mais";
@@ -883,7 +775,7 @@ function montarExtras() {
         campo("Veículo (opcional)", entrada("veiculo", { placeholder: "Ex.: Fiorino, van 15 lugares, moto", max: 60 })));
       info.appendChild(mot);
     }
-    info.appendChild(campo("A partir de (R$)", entrada("precoDesde", { numero: true, placeholder: "80" }), "O menor preço que você cobra. O horário fica em \"Horário de atendimento\", mais abaixo."));
+    info.appendChild(campo("A partir de (R$)", entrada("precoDesde", { numero: true, placeholder: "80" }), "O menor preço que você cobra."));
     info.appendChild(campo("Como você atende", marcas("atendimento", { domicilio: "Vou até o cliente", local: "No meu local", online: "Online" })));
     mais.appendChild(grade("", campo("Região que atende", entrada("regiao", { placeholder: "Ex.: Ilha toda, Continente", max: 80 })), campo("Anos de experiência", entrada("experiencia", { numero: true, placeholder: "5", max: 3 }))));
     mais.appendChild(campo("Diferenciais", marcas("diferenciais", DIFERENCIAIS_SERV), "Aparecem em destaque no seu perfil."));
@@ -891,7 +783,7 @@ function montarExtras() {
   } else if (t === "automotivo") {
     info.appendChild(campo("Categoria", seletor("categoria", CATS_NEGOCIO.automotivo, () => montarExtras()), "Define em qual filtro do Automotivo você aparece"));
     if (negExtra.categoria === "outros") info.appendChild(campo(CAT_PROPRIA.automotivo[0], entrada("categoriaPersonalizada", { placeholder: CAT_PROPRIA.automotivo[1], max: 30 }), CAT_PROPRIA.automotivo[2]));
-    info.appendChild(campo("A partir de (R$)", entrada("precoDesde", { numero: true, placeholder: "80" }), "O menor preço que você cobra. O horário fica em \"Horário de atendimento\", mais abaixo."));
+    info.appendChild(campo("A partir de (R$)", entrada("precoDesde", { numero: true, placeholder: "80" }), "O menor preço que você cobra."));
     info.appendChild(campo("Como você atende", marcas("atendimento", MODOS_AUTO)));
     mais.appendChild(grade("", campo("Região que atende", entrada("regiao", { placeholder: "Ex.: Grande Florianópolis", max: 80 })), campo("Anos de experiência", entrada("experiencia", { numero: true, placeholder: "10", max: 3 }))));
     mais.appendChild(campo("Diferenciais", marcas("diferenciais", DIFERENCIAIS_AUTO), "Aparecem em destaque no seu perfil."));
@@ -919,11 +811,11 @@ function montarExtras() {
     mais.appendChild(campo("Formas de pagamento", marcas("pagamentos", { pix: "Pix", credito: "Crédito", debito: "Débito", dinheiro: "Dinheiro" })));
   }
   if (mais.children.length > 1) info.appendChild(mais);
-  box.appendChild(info);
+  box.appendChild(info._sec);
 
   if (t === "imoveis") {
     // Vários imóveis: cada um é um anúncio com fotos e dados próprios.
-    const sec = secao("Meus imóveis", "Cada imóvel vira um anúncio na página de Imóveis. Quem abrir seu perfil vê todos.");
+    const sec = secaoDobra("Meus imóveis", "imoveis");
     const lista = document.createElement("div");
     lista.className = "neg-anuncios";
     lista.textContent = "Carregando...";
@@ -933,12 +825,12 @@ function montarExtras() {
     add.addEventListener("click", async () => { if (await exigirVerificacao()) abrirFormAnuncio(null); });
     sec.append(lista, add);
     if (semPlano()) sec.appendChild(notaPlus(`No perfil grátis, aparece ${LIMITES_GRATIS.anuncios} anúncio (o mais antigo). Com o Plus, todos.`));
-    box.appendChild(sec);
+    box.appendChild(sec._sec);
     pintarMeusAnuncios(lista);
   }
 
   if (cfg.fotos) {
-    const sec = secao(cfg.fotos.titulo, `Até ${cfg.fotos.max} ${cfg.fotos.max === 1 ? "foto" : "fotos"}. A primeira é a principal na vitrine.`);
+    const sec = secaoDobra(cfg.fotos.titulo, "fotos", cfg.fotos.max > 1 ? "A primeira é a principal." : "");
     const fotos = document.createElement("div");
     fotos.className = "neg-fotos";
     const pintar = () => {
@@ -966,12 +858,12 @@ function montarExtras() {
     };
     pintar();
     sec.appendChild(fotos);
-    box.appendChild(sec);
+    box.appendChild(sec._sec);
   }
 
   if (cfg.itens) {
     const c = cfg.itens;
-    const sec = secao(c.titulo, c.dica);
+    const sec = secaoDobra(c.titulo, "itens", c.dica);
     const lista = document.createElement("div");
     lista.className = "neg-itens";
     const addBtn = document.createElement("button");
@@ -1035,8 +927,9 @@ function montarExtras() {
     addBtn.addEventListener("click", () => { negExtra.itens.push({ nome: "", preco: null, foto: "" }); pintar(); lista.lastChild?.querySelector("input")?.focus(); });
     pintar();
     sec.append(lista, addBtn);
-    box.appendChild(sec);
+    box.appendChild(sec._sec);
   }
+  pintarVals();
 }
 // ---------- Saúde: profissão, registro no conselho, especialidades, como atende, convênios e valor ----------
 // Tudo fica em negExtra.saude (vai inteiro para negocios.saude); a profissão também vira a `categoria` (filtros).
@@ -1319,7 +1212,7 @@ const FINALIDADES = { aluguel: "Aluguel", venda: "Venda", temporada: "Temporada"
 
 async function pintarMeusAnuncios(lista) {
   try { meusAnuncios = await completarGuardados(fb, "anuncios", await buscarAnuncios(fb, eu.uid)); } catch { meusAnuncios = []; }
-  lista.replaceChildren();
+  lista.replaceChildren(); pintarVals();
   if (!meusAnuncios.length) {
     const p = document.createElement("p");
     p.className = "social-vazio";
@@ -1530,7 +1423,7 @@ function cnpjValido(v) {
 function conferirCnpj() {
   const v = $("negCnpj").value, d = soNumeros(v), aj = $("negCnpjAjuda");
   aj.classList.remove("ok", "erro");
-  if (!d) aj.textContent = "Aparece no perfil e passa mais confiança. Conferimos se o número é válido.";
+  if (!d) aj.textContent = "";
   else if (d.length < 14) aj.textContent = `Faltam ${14 - d.length} números.`;
   else if (cnpjValido(d)) { aj.textContent = "✓ CNPJ válido"; aj.classList.add("ok"); }
   else { aj.textContent = "Este CNPJ não é válido. Confira os números."; aj.classList.add("erro"); }
@@ -1588,10 +1481,6 @@ function semanaInicial(n) {
 function montarHorario() {
   const box = $("negHorario");
   box.replaceChildren();
-  const tit = el("div", "ng-bloco-tit");
-  const tx = el("div"); tx.append(el("strong", null, negTipo === "servicos" || negTipo === "automotivo" ? "Horário de atendimento" : "Horário de funcionamento"), el("small", null, "Seu perfil mostra \"Aberto agora\" e quando abre ou fecha"));
-  const icH = el("span", "ng-bloco-ic"); icH.appendChild(icone("relogio", "i s"));
-  tit.append(icH, tx);
   const atalhos = el("div", "ng-hor-atalhos");
   const atalho = (rot, fn) => { const b = el("button", "ng-chip", rot); b.type = "button"; b.addEventListener("click", () => { fn(); montarHorario(); }); atalhos.appendChild(b); };
   atalho("Seg a sex, 8h às 18h", () => { negSemana = negSemana.map((_, i) => (i >= 1 && i <= 5 ? "08:00-18:00" : "")); });
@@ -1623,45 +1512,34 @@ function montarHorario() {
     l.append(chave, nome, horas);
     lista.appendChild(l);
   });
-  box.append(tit, atalhos, lista);
+  box.append(atalhos, lista);
+  pintarVals();
 }
 
 // ---------- promoção / cupom ----------
 const msPromo = (ate) => ate?.toMillis?.() ?? (ate?.seconds || 0) * 1000;
-// Faixa no cartão de Meus negócios: no ar (com o prazo e o cupom), aguardando a atualização ou encerrada.
+// Situação da promoção (linha "Promoção" da página do negócio).
 function situacaoPromo(n) {
   const pend = extrasPendentes(n.id);
   const pr = pend && "promocao" in pend ? pend.promocao : n.promocao;
-  if (!pr?.titulo) return null;
-  const fim = msPromo(pr.ate), noAr = fim > Date.now(), guardada = noAr && ((pend && "promocao" in pend) || semPlano());
-  const d = el("button", "ng-promo-st " + (!noAr ? "fim" : guardada ? "espera" : "on"));
-  d.type = "button";
-  const tx = el("span", "tx");
-  tx.append(el("strong", null, !noAr ? "Promoção encerrada" : guardada ? "Promoção salva" : "Promoção no ar"),
-    el("small", null, !noAr ? `Terminou em ${new Date(fim).toLocaleDateString("pt-BR")} · toque para criar outra`
-      : semPlano() ? "Aparece para os clientes quando você tiver um plano ativo"
-      : pend && "promocao" in pend ? "Aparece para os clientes assim que a atualização do sistema for publicada"
-      : [pr.titulo, prazoPromo(pr.ate)].join(" · ")));
-  d.append(icone("selo", "i s"), tx);
-  if (noAr && pr.codigo) d.appendChild(el("span", "cupom", pr.codigo));
-  d.addEventListener("click", () => abrirFormNegocio(n, { promo: true }));
-  return d;
+  if (!pr?.titulo) return { val: "Nenhuma" };
+  const fim = msPromo(pr.ate);
+  if (fim <= Date.now()) return { val: "Encerrada", sub: `Terminou em ${new Date(fim).toLocaleDateString("pt-BR")}` };
+  if (semPlano() || (pend && "promocao" in pend)) return { val: "Salva", sub: semPlano() ? "Aparece quando você tiver um plano" : "Aparece assim que o sistema atualizar", cls: "aviso" };
+  return { val: "No ar", sub: [pr.titulo, prazoPromo(pr.ate)].join(" · ") };
 }
 const dataInput = (d) => { const x = d instanceof Date && !isNaN(d) ? d : new Date(Date.now() + 14 * 864e5); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };
 function montarPromo() {
   const box = $("negPromo");
   box.replaceChildren();
-  const tit = el("div", "ng-bloco-tit");
-  const tx = el("div"); tx.append(el("strong", null, "Promoção ou cupom"), el("small", null, negPromo?.terminou && !negPromo.ativa
-    ? `A última terminou em ${new Date(negPromo.terminou).toLocaleDateString("pt-BR")}. Ligue para criar outra.`
-    : semPlano() ? "Faz parte dos planos: sem plano ativo, a promoção fica guardada e não aparece para os clientes"
-    : "Destaque no topo do perfil e selo nos cartões, com prazo para acabar"));
+  const tit = el("div", "ng-bloco-tit"), tx = el("div");
+  tx.append(el("strong", null, "Promoção ativa"), el("small", null, negPromo?.terminou && !negPromo.ativa ? `A última terminou em ${new Date(negPromo.terminou).toLocaleDateString("pt-BR")}`
+    : semPlano() ? "Só aparece para os clientes com um plano" : "Aparece no topo do perfil, com prazo para acabar"));
   const chave = el("label", "ng-chave ng-chave-dir");
   const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = !!negPromo?.ativa; cb.setAttribute("aria-label", "Promoção ativa");
   chave.append(cb, el("i"));
-  const icP = el("span", "ng-bloco-ic"); icP.appendChild(icone("selo", "i s"));
-  tit.append(icP, tx, chave);
-  box.appendChild(tit);
+  tit.append(tx, chave);
+  box.appendChild(tit); pintarVals();
   cb.addEventListener("change", () => {
     if (cb.checked) negPromo = { titulo: "", texto: "", codigo: "", ate: dataInput(null), ...(negPromo || {}), ativa: true, terminou: 0 };
     else if (negPromo) negPromo.ativa = false;
@@ -1711,65 +1589,22 @@ function pintarFotoNegocio() {
   else { av.classList.remove("vazio"); pintarAvatar(av, negFoto, $("negNome").value); }
   $("negRemoverFoto").hidden = !negFoto;
 }
-// Tipos em cartões com a cor de cada classe; os já criados ficam marcados e travados.
-function pintarTipos(tipos, usados) {
-  const box = $("negTipo");
-  box.replaceChildren();
-  box.classList.toggle("um", tipos.length === 1);
-  tipos.forEach((tipo) => {
-    const t = NEGOCIOS[tipo];
-    const b = el("button", `ng-tipo ${tipo}`); b.type = "button"; b.dataset.valor = tipo;
-    b.setAttribute("role", "radio");
-    const ic = el("span", "ic"); ic.appendChild(icone(tipo, "i s"));
-    const tx = el("span", "tx"); tx.append(el("strong", null, t.rotulo), el("small", null, usados.has(tipo) ? "Já criado" : tipos.length === 1 ? t.desc : t.chamada));
-    b.append(ic, tx, el("span", "ok"));
-    b.disabled = usados.has(tipo);
-    box.appendChild(b);
-  });
-  // Comunidade não é perfil de negócio (é de graça e proibido vender): o cartão leva a criar um anúncio lá.
-  if (tipos.length > 1) {
-    const c = el("a", "ng-tipo comunidade"); c.href = "comunidade.html?novo=doacao";
-    const ic = el("span", "ic"); ic.appendChild(icone("comunidade", "i s"));
-    const tx = el("span", "tx"); tx.append(el("strong", null, "Comunidade"), el("small", null, "Doe, troque ou peça ajuda"));
-    c.append(ic, tx);
-    c.title = "Abre a Comunidade para anunciar de graça (doação, troca, pedido, quarto ou achados)";
-    box.appendChild(c);
-  }
-  marcarTipo();
-}
-function marcarTipo() {
-  document.querySelectorAll("#negTipo [data-valor]").forEach((x) => { const on = x.dataset.valor === negTipo; x.classList.toggle("on", on); x.setAttribute("aria-checked", String(on)); });
-}
 function aplicarTipoNoForm() {
   const t = NEGOCIOS[negTipo];
   $("folhaNegocio").dataset.tipo = negTipo;
   // Delivery já tem a "Foto de capa" no cardápio; nos outros, a capa é separada.
   $("negCapaCampo").hidden = negTipo === "delivery";
-  $("negPromo").hidden = negTipo === "saude"; // Saúde não tem promoção nem cupom (como nas plataformas de saúde)
+  $("negPromoSec").hidden = negTipo === "saude"; // Saúde não tem promoção nem cupom (como nas plataformas de saúde)
   document.querySelectorAll(".ng-plus-campo").forEach((x) => x.remove());
   if (semPlano()) {
-    $("negCapaCampo").appendChild(notaPlus("A capa aparece para os clientes com um plano.", "ng-plus-campo"));
-    $("negSite").closest(".campo").appendChild(notaPlus("Instagram e site aparecem no seu perfil com um plano.", "ng-plus-campo"));
+    $("negCapaCampo").appendChild(notaPlus("A capa aparece com um plano.", "ng-plus-campo"));
+    $("negSite").closest(".campo").appendChild(notaPlus("Instagram e site aparecem com um plano.", "ng-plus-campo"));
   }
   if ($("negHorario").children.length) montarHorario();
   $("negNome").placeholder = t.phNome;
   $("negDesc").placeholder = t.phDesc;
-  if (!negEditando) $("tNegocio").textContent = `Novo perfil · ${t.rotulo}`;
   pintarFotoNegocio();
 }
-function escolherTipo(tipo) {
-  if (!NEGOCIOS[tipo] || tipo === negTipo) return;
-  negTipo = tipo;
-  marcarTipo();
-  negExtra = { fotos: [], itens: [] };
-  aplicarTipoNoForm();
-  montarExtras();
-}
-$("negTipo").addEventListener("click", (e) => {
-  const b = e.target.closest("[data-valor]");
-  if (!b || b.disabled) return;
-  escolherTipo(b.dataset.valor);
-});
 $("negNome").addEventListener("input", () => { if (!negFoto) pintarFotoNegocio(); });
 // WhatsApp no formato (48) 99999-9999 enquanto digita.
 $("negWhats").addEventListener("input", () => {
@@ -1792,25 +1627,25 @@ $("negArquivo").addEventListener("change", async () => {
 let negLocal = null, anLocal = null;
 $("negSalvar").addEventListener("click", async () => {
   const nome = $("negNome").value.trim();
-  if (nome.length < 2) { toast("Dê um nome ao seu negócio."); $("negNome").focus(); return; }
+  if (nome.length < 2) { toast("Dê um nome ao seu negócio."); focar("negNome"); return; }
   const erroLocal = negLocal?.validar();
-  if (erroLocal) { toast(erroLocal); return; }
+  if (erroLocal) { toast(erroLocal); irSec("local"); return; }
   // Campos novos: confere antes de gravar (as regras recusam o que estiver fora do padrão).
   const insta = nomeInstagram($("negInsta").value);
-  if (insta && !/^[A-Za-z0-9._]{1,30}$/.test(insta)) { toast("Instagram: use só o nome do perfil (letras, números, ponto e _)."); $("negInsta").focus(); return; }
+  if (insta && !/^[A-Za-z0-9._]{1,30}$/.test(insta)) { toast("Instagram: use só o nome do perfil (letras, números, ponto e _)."); focar("negInsta"); return; }
   const site = siteCompleto($("negSite").value);
-  if (site && (!/^https?:\/\/[^\s]{3,}$/.test(site) || site.length > 120)) { toast("Confira o endereço do site."); $("negSite").focus(); return; }
+  if (site && (!/^https?:\/\/[^\s]{3,}$/.test(site) || site.length > 120)) { toast("Confira o endereço do site."); focar("negSite"); return; }
   const cnpj = soNumeros($("negCnpj").value);
-  if (cnpj && !cnpjValido(cnpj)) { toast("O CNPJ não é válido. Confira os números ou deixe em branco."); $("negCnpj").focus(); return; }
+  if (cnpj && !cnpjValido(cnpj)) { toast("O CNPJ não é válido. Confira os números ou deixe em branco."); focar("negCnpj"); return; }
   for (const [i, f] of negSemana.entries()) {
-    if (f && (!FAIXA.test(f) || f.split("-")[0] === f.split("-")[1])) { toast(`Confira o horário de ${NOMES_DIA[i].toLowerCase()}.`); return; }
+    if (f && (!FAIXA.test(f) || f.split("-")[0] === f.split("-")[1])) { toast(`Confira o horário de ${NOMES_DIA[i].toLowerCase()}.`); irSec("horario"); return; }
   }
   let promocao = null;
   if (negPromo?.ativa) {
     const tt = String(negPromo.titulo || "").trim();
-    if (tt.length < 3) { toast("Dê um título à promoção (ou desligue a promoção)."); $("negPromo_titulo")?.focus(); return; }
+    if (tt.length < 3) { toast("Dê um título à promoção (ou desligue a promoção)."); focar("negPromo_titulo"); return; }
     const codigo = String(negPromo.codigo || "").trim();
-    if (codigo && !/^[A-Z0-9]{3,20}$/.test(codigo)) { toast("O código do cupom precisa ter de 3 a 20 letras ou números."); return; }
+    if (codigo && !/^[A-Z0-9]{3,20}$/.test(codigo)) { toast("O código do cupom precisa ter de 3 a 20 letras ou números."); irSec("promo"); return; }
     const fim = new Date((negPromo.ate || dataInput(null)) + "T23:59:00");
     if (isNaN(fim) || fim.getTime() < Date.now()) { toast("A data final da promoção já passou."); return; }
     if (fim.getTime() > Date.now() + 61 * 864e5) { toast("A promoção pode durar no máximo 60 dias."); return; }
@@ -1826,16 +1661,16 @@ $("negSalvar").addEventListener("click", async () => {
     let capa = negTipo === "delivery" ? "" : negCapa;
     if (capa.startsWith("data:")) capa = await salvarImagem(capa, `negocios/${id}_capa.jpg`);
     const x = negExtra;
-    if (negTipo === "servicos" && !(x.categorias || []).length) { throw new Error("Marque pelo menos uma área de atuação."); }
+    if (negTipo === "servicos" && !(x.categorias || []).length) { throw erroSec("Marque pelo menos uma área de atuação.", "detalhes"); }
     if (negTipo === "saude") {
       const sd = x.saude || {};
-      if (sd.profissao === "outros" && String(sd.profissaoOutra || "").trim().length < 3) { $("negX_profissaoOutra")?.focus(); throw new Error("Escreva qual é a sua profissão."); }
-      if (conselhoDe(sd) && !String(sd.registro || "").trim()) { $("negX_registro")?.focus(); throw new Error(`Informe o número do seu registro no ${conselhoDe(sd)}.`); }
-      if (conselhoDe(sd) && !sd.registroUf) { $("negX_registroUf")?.focus(); throw new Error("Escolha o estado do registro."); }
-      if (!(sd.modalidades || []).length) throw new Error("Marque como você atende (consultório, online ou em casa).");
+      if (sd.profissao === "outros" && String(sd.profissaoOutra || "").trim().length < 3) { focar("negX_profissaoOutra"); throw new Error("Escreva qual é a sua profissão."); }
+      if (conselhoDe(sd) && !String(sd.registro || "").trim()) { focar("negX_registro"); throw new Error(`Informe o número do seu registro no ${conselhoDe(sd)}.`); }
+      if (conselhoDe(sd) && !sd.registroUf) { focar("negX_registroUf"); throw new Error("Escolha o estado do registro."); }
+      if (!(sd.modalidades || []).length) throw erroSec("Marque como você atende (consultório, online ou em casa).", "detalhes");
     }
     const temOutra = negTipo === "servicos" ? x.categorias.includes("outros") : negTipo === "saude" ? false : x.categoria === "outros";
-    if (temOutra && negTipo !== "imoveis" && !textoCatPropria(x.categoriaPersonalizada)) { $("negX_categoriaPersonalizada")?.focus(); throw new Error(`Escreva ${negTipo === "servicos" ? "qual é a sua área" : "a sua categoria"} (campo "${CAT_PROPRIA[negTipo][0]}").`); }
+    if (temOutra && negTipo !== "imoveis" && !textoCatPropria(x.categoriaPersonalizada)) { focar("negX_categoriaPersonalizada"); throw new Error(`Escreva ${negTipo === "servicos" ? "qual é a sua área" : "a sua categoria"} (campo "${CAT_PROPRIA[negTipo][0]}").`); }
     // Horário por dia: também preenche os campos antigos (dias, abre/fecha, resumo), que a vitrine e os filtros usam.
     const semana = negSemana.some(Boolean) ? [...negSemana] : null;
     if (semana) {
@@ -1876,7 +1711,7 @@ $("negSalvar").addEventListener("click", async () => {
       } });
     }
     // Carros e motos à venda: placa obrigatória e conferida (Shopping e Automotivo).
-    const veiculosItens = (negTipo === "lojinha" || negTipo === "automotivo") ? await conferirVeiculosDoNegocio(x.itens, nome) : [];
+    const veiculosItens = (negTipo === "lojinha" || negTipo === "automotivo") ? await conferirVeiculosDoNegocio(x.itens, nome).catch((e) => { throw Object.assign(e, { sec: "itens" }); }) : [];
     const refVei = new Map(veiculosItens.map((v) => [v.it, v.hash]));
     for (const [i, f] of (x.fotos || []).entries()) extras.fotos.push(f.startsWith("data:") ? await salvarImagem(f, `negocios/${id}_f${i}.jpg`) : f);
     for (const [i, it] of (x.itens || []).entries()) {
@@ -1910,7 +1745,7 @@ $("negSalvar").addEventListener("click", async () => {
     if (JSON.stringify(dadosNeg).length > 950000) throw new Error("Fotos demais para um perfil. Remova algumas fotos e tente de novo.");
     // Já existe (criado agora em outro aparelho ou aba): salvar como novo apagaria o que está lá.
     if (!negEditando && (await fb.getDoc(fb.doc(fb.db, "negocios", id))).exists()) {
-      toast(`Você já tem um perfil de ${NEGOCIOS[negTipo].rotulo}. Toque em Editar para mudar.`); fecharFolha("folhaNegocio"); carregarMeusNegocios().then(carregarNumeros); return;
+      toast(`Você já tem um perfil de ${NEGOCIOS[negTipo].rotulo}. Toque nele para mudar.`); fecharFolha("folhaNegocio"); carregarMeusNegocios().then(carregarNumeros); return;
     }
     dadosNeg.principal = principalEscolhido() || negTipo;
     // O servidor confere tudo, põe o dono e as datas (functions/negocios.js). Criar exige a conta verificada.
@@ -1924,7 +1759,7 @@ $("negSalvar").addEventListener("click", async () => {
     marcarTemNegocio(true);
     toast(negEditando ? "Perfil de negócio atualizado" : "Perfil de negócio criado");
     carregarMeusNegocios().then(carregarNumeros);
-  } catch (e) { toast("Não foi possível salvar: " + erroAmigavel(e)); }
+  } catch (e) { toast("Não foi possível salvar: " + erroAmigavel(e)); if (e.sec) irSec(e.sec); }
   finally { btn.disabled = false; btn.textContent = "Salvar"; }
 });
 // Avisa o Mensagens aberto em outra aba da rede: a aba Negócios aparece (ou some) na hora.
@@ -1942,6 +1777,7 @@ $("negExcluir").addEventListener("click", async () => {
     // Carros/motos à venda: o índice da placa sai junto.
     if (negEditando.tipo === "lojinha" || negEditando.tipo === "automotivo") sincronizarVendas(negEditando.id, negEditando.tipo, []).catch(() => {});
     fecharFolha("folhaNegocio");
+    if (pagAtual) sairDaPag();
     toast("Perfil de negócio excluído");
     fb.getDocs(fb.query(fb.collection(fb.db, "negocios"), fb.where("donoId", "==", eu.uid), fb.limit(1))).then((s) => { if (!s.metadata.fromCache) marcarTemNegocio(s.size > 0); }).catch(() => {});
     carregarMeusNegocios().then(carregarNumeros);
@@ -1951,12 +1787,19 @@ $("negExcluir").addEventListener("click", async () => {
 // ---------- início ----------
 (async function iniciar() {
   try { await iniciarRede(); }
-  catch (e) { $("painelNegocios").replaceChildren(el("div", "lista-vazia", e.message || "Não foi possível carregar.")); return; }
+  catch (e) { $("painelNegocios").replaceChildren(el("div", "lista-vazia", e.message || "Não foi possível carregar.")); window.__hfTelaPronta = true; return; }
   montarBarraRede("");
   pintarBarraRede();
   ouvirAvisos({ notificarNovos: false });
+  telaApp = ligarTelaNativa({
+    nome: "negocios", topo: () => document.querySelector("header.topo"), pronta: () => carregou, menuDaPagina: (t, ops, nota) => abrirOpcoes(t, ops, nota),
+    atualizar: async () => { if (await carregarMeusNegocios()) await carregarNumeros(); },
+    blocos: () => (pagAtual ? [$("ngPag")] : [$("ngAvisos"), $("painelNegocios"), $("criarNegocios"), $("ngConta")]).flatMap((x) => [...x.children]).filter((x) => !x.hidden)
+  });
+  window.__hfTelaPronta = true;
   if (!(await carregarMeusNegocios())) return;
   carregarNumeros();
+  if (history.state?.ngPag) mostrarPag(history.state.ngPag);
   const p = new URLSearchParams(location.search);
   const tipo = p.get("tipo");
   if (tipo && NEGOCIOS[tipo]) {

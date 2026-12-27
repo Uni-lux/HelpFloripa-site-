@@ -53,6 +53,7 @@ Capturas de tela, Excel baixados e logs ficam em `saida/` (fora do git).
 | `t-como-chegar.mjs` | "Como chegar" dentro do site nas Vitrines, no Explorar e a CSP das páginas (partes `vitrine`, `achar`, `explorar`, `csp`, juntas). |
 | `t-app-navegacao.mjs` | Navegar no Perfil dentro do app (app de mentira): o toque sem efeito não aperta nada, a barra não some, selo, capas e fotos do duo (partes `diario`, `config`, `duo`; a última com `STORAGE=1` e `saida/nav-video.webm`). |
 | `t-marca-uni.mjs` | Topo da rede: marca Uni no Diário, abas em texto, bolinha do flash do mesmo tamanho |
+| `t-negocios.mjs` | Meus negócios: lista, página do negócio, formulário em assuntos, planos (`pagina`, com `claro` e `360`) e a tela desenhada pelo app (`app`). |
 | `t-publicar.mjs` | Nova publicação: cada tipo e cada ferramenta, até a gravação (`STORAGE=1`, `claro`) |
 | `t-diario-enxuto.mjs` | Diário compacto: ponta a ponta, ações numa linha, comentários num campo só, menus curtos (`360`, `390 claro`, `pc`) |
 | `t-criar-nativo.mjs` | Começo nativo da publicação e do flash com o app de mentira (partes `diario`, `flash`, `perfil`, `site`, juntas; `video` pede `STORAGE=1`). |

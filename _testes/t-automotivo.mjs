@@ -14,7 +14,7 @@ await db.doc(`planos/${U.bruno}`).set({ plano: "plus", meses: 1, ate: Timestamp.
 const BR = await navegador({ mobile: true });
 const b = await entrar(BR.ctx, "bruno", "negocios.html?tipo=automotivo");
 await b.waitForSelector("#folhaNegocio.aberta #negX_categoria", { timeout: 20000 });
-ok(await b.locator("#folhaNegocio .ng-tipo.automotivo").count() === 1, "Meus negócios: tipo Automotivo no formulário");
+ok((await b.textContent("#tNegocio")) === "Novo perfil · Automotivo", "Meus negócios: tipo Automotivo no formulário");
 await b.fill("#negNome", "Oficina do Bruno");
 await b.selectOption("#negX_categoria", "mecanica"); await b.waitForTimeout(300);
 await b.fill("#negX_precoDesde", "90");
@@ -30,8 +30,8 @@ const n = (await db.doc(`negocios/${U.bruno}_automotivo`).get()).data();
 ok(n?.tipo === "automotivo" && n.categoria === "mecanica" && n.precoDesde === 90 && n.atendimento?.includes("leva") && n.itens?.[0]?.nome === "Troca de óleo" && n.itens[0].preco === 120 && n.itens[0].unidade === "fixo",
   "perfil gravado: " + JSON.stringify({ cat: n?.categoria, desde: n?.precoDesde, at: n?.atendimento, it: n?.itens?.[0] }));
 ok((n?.busca || []).includes("oficina") && (n?.busca || []).includes("revisao"), "busca do perfil com as palavras da categoria");
-await b.goto(BASE + "negocios.html"); await b.waitForSelector(".neg-card.automotivo", { timeout: 20000 }); await b.waitForTimeout(800);
-ok(await b.locator(".ng-slot.automotivo.feito").count() === 1 && await b.locator(".ng-slot").count() === 7, "topo do painel: 6 tipos + Comunidade, Automotivo aceso");
+await b.goto(BASE + "negocios.html"); await b.waitForSelector("#neg-automotivo", { timeout: 20000 }); await b.waitForTimeout(800);
+ok(/Oficina do Bruno.*Automotivo/s.test(await b.textContent("#neg-automotivo")), "Meus negócios: linha do Automotivo");
 await b.screenshot({ path: "saida/au-meus-negocios.png", fullPage: true });
 
 // ---------- 2) Ana vê na vitrine e pede orçamento ----------

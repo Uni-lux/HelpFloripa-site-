@@ -16,7 +16,7 @@ const { browser, ctx } = await navegador({ mobile: true });
 // ---------- 1) Meus negócios: Grátis ----------
 const p = await entrar(ctx, "bruno", "negocios.html");
 await p.waitForSelector("#planoBox:not([hidden])", { timeout: 20000 });
-ok((await p.textContent("#planoBox")).includes("Primeira assinatura: +30 dias grátis"), "cartão do plano (primeira assinatura): " + (await p.textContent("#planoBox")).replace(/\s+/g, " "));
+ok((await p.textContent("#planoBox")).includes("+30 dias grátis ao assinar"), "cartão do plano (primeira assinatura): " + (await p.textContent("#planoBox")).replace(/\s+/g, " "));
 await p.screenshot({ path: "saida/pl-meus-negocios.png" });
 
 // Estatísticas no perfil grátis: fazem parte dos planos (tocar abre a gaveta dos planos).
@@ -29,15 +29,15 @@ await p.goto(BASE + "negocios.html"); await p.waitForSelector("#planoBox:not([hi
 
 // ---------- 2) pedido + Pix ----------
 await p.click("#planoBox"); await p.waitForSelector(".pl-per", { timeout: 10000 });
-const precos = await p.locator(".pl-card .pv").allTextContents();
-ok(await p.locator(".pl-card").count() === 3 && precos[0].includes("29,90") && precos[1].includes("39,90") && await p.locator(".pl-lin").count() >= 9 && (await p.textContent(".pl-hero")).includes("Plano Pro") && (await p.textContent(".pl-hero")).includes("39,90"), "gaveta: 3 planos, topo do Pro (marcado) e tabela (" + precos.map((x) => x.replace(/\s+/g, " ")).join(" | ") + ") e tabela");
+const precos = await p.locator(".pl-card .total").allTextContents();
+ok(await p.locator(".pl-card").count() === 3 && precos[0].includes("29,90") && precos[1].includes("39,90") && await p.locator(".pl-lin").count() >= 9 && (await p.innerText(".pl-card.on")).includes("39,90"), "gaveta: 3 planos, topo do Pro (marcado) e tabela (" + precos.map((x) => x.replace(/\s+/g, " ")).join(" | ") + ") e tabela");
 ok(await p.locator(".pl-card.on[data-plano='pro']").count() === 1 && await p.locator(".pl-lin.cab span.sel").textContent() === "Pro", "Pro vem marcado e destacado na tabela");
 await p.locator(".pl-card[data-plano='premium']").click();
 ok(await p.locator(".pl-tabela .pl-lin.cab span").count() === 5 && (await p.locator(".pl-tabela .pl-lin.cab span").nth(1).textContent()) === "Grátis", "tabela com a coluna Grátis (para comparar) e os 3 planos");
-ok((await p.textContent(".pl-hero .pl-bonus")).includes("+30 dias grátis") && await p.locator(".pl-teste").count() === 0 && await p.locator(".pl-per .bonus").count() === 4 && (await p.locator(".pl-btn", { hasText: "Pagar" }).textContent()).includes("59,90") && (await p.locator(".pl-lin.cab span.sel").textContent()) === "Premium", "primeira assinatura: +30 dias grátis à vista (sem teste sem pagar); Premium troca o preço e a coluna: " + (await p.textContent(".pl-hero .pl-bonus")).replace(/\s+/g, " "));
+ok((await p.textContent(".pl-bonus")).includes("+30 dias grátis") && await p.locator(".pl-teste").count() === 0 && (await p.locator(".pl-btn", { hasText: "Pagar" }).textContent()).includes("59,90") && (await p.locator(".pl-lin.cab span.sel").textContent()) === "Premium", "primeira assinatura: +30 dias grátis à vista (sem teste sem pagar); Premium troca o preço e a coluna: " + (await p.textContent(".pl-bonus")).replace(/\s+/g, " "));
 ok(await p.locator(".pl-ajuda .pl-tipo", { hasText: "Baixa renda" }).count() === 1 && await p.locator(".pl-ajuda .pl-tipo", { hasText: "Parceria ou negociação" }).count() === 1 && (await p.textContent(".pl-ajuda")).includes("14,95"), "botões de condição especial e de parceria ou negociação");
 await p.locator(".pl-ajuda .pl-tipo", { hasText: "Parceria ou negociação" }).click(); await p.waitForSelector(".pl-form");
-ok((await p.textContent(".pl-form h3")) === "Parceria ou negociação" && (await p.textContent(".pl-form")).includes("aceita negociar") && await p.locator(".pl-prova").isHidden(), "formulário de negociação (sem pedir comprovante de renda)");
+ok((await p.textContent(".pl-tipo.on b")) === "Parceria ou negociação" && (await p.textContent(".pl-form")).includes("aceita negociar") && await p.locator(".pl-prova").isHidden(), "formulário de negociação (sem pedir comprovante de renda)");
 await p.screenshot({ path: "saida/pl-negociacao.png" });
 await p.locator(".pl-volta").click(); await p.waitForSelector(".pl-card");
 await p.screenshot({ path: "saida/pl-gaveta-3planos.png", fullPage: false });
@@ -46,7 +46,7 @@ await p.locator(".pl-per", { hasText: "3 meses" }).click();
 const per3 = (await p.locator(".pl-per", { hasText: "3 meses" }).textContent()).replace(/\s+/g, " ");
 ok((await p.locator(".pl-btn", { hasText: "Pagar" }).textContent()).includes("107,73") && per3.includes("-10%") && per3.includes("119,70") && per3.includes("35,91 por mês"), "3 meses com 10% de desconto: " + per3);
 ok((await p.textContent(".pl-economia")).includes("11,97"), "mostra a economia: " + await p.textContent(".pl-economia"));
-const descontos = await p.locator(".pl-per .off").allTextContents();
+const descontos = await p.locator(".pl-per em").allTextContents();
 ok(descontos.join(" ") === "-10% -15% -20%", "descontos de 3, 6 e 12 meses: " + descontos.join(" "));
 await p.locator(".pl-per", { hasText: "12 meses" }).click();
 ok((await p.locator(".pl-btn", { hasText: "Pagar" }).textContent()).includes("383,04"), "12 meses do Pro com 20%: " + await p.locator(".pl-btn", { hasText: "Pagar" }).textContent());
@@ -91,15 +91,15 @@ ok((await a.textContent("#principal")).includes("Encerrar o plano agora") && /Fa
 await a.screenshot({ path: "saida/pl-painel-ativos.png" });
 
 // ---------- 4) depois de ativar ----------
-await p.goto(BASE + "negocios.html"); await p.waitForSelector("#planoBox.pro", { timeout: 20000 });
-ok((await p.textContent("#planoBox")).includes("Plano Pro ativo") && (await p.textContent("#planoBox .ng-plano-falta")) === "Faltam 120 dias" && await p.locator("#planoBox .ng-plano-barra i").count() === 1, "Meus negócios: " + (await p.textContent("#planoBox")).replace(/\s+/g, " "));
+await p.goto(BASE + "negocios.html"); await p.waitForFunction(() => /Vence em/.test(document.querySelector("#planoBox")?.textContent || ""), null, { timeout: 20000 });
+ok((await p.textContent("#planoBox")).includes("Plano Pro") && (await p.textContent("#planoBox .val")) === "faltam 120 dias", "Meus negócios: " + (await p.textContent("#planoBox")).replace(/\s+/g, " "));
 await p.click("#planoBox"); await p.waitForSelector(".pl-status", { timeout: 10000 });
-ok((await p.textContent(".pl-status .dias")).replace(/\s+/g, "") === "120dias" && (await p.textContent(".pl-card.on .atual")).includes("faltam 120 dias"), "gaveta: seu plano com os dias que faltam");
+ok((await p.textContent(".pl-status .dias")) === "faltam 120 dias" && (await p.textContent(".pl-card.on em")) === "Seu plano", "gaveta: seu plano com os dias que faltam");
 await p.screenshot({ path: "saida/pl-gaveta-ativo.png" });
 await p.locator(".pl-x").click(); await p.waitForTimeout(400);
 await p.screenshot({ path: "saida/pl-meus-negocios-pro.png" });
 await p.click("#atalhoEstat"); await p.waitForTimeout(400);
-if (await p.locator("#folhaEscolherEst.aberta").count()) await p.locator("#folhaEscolherEst .ng-escolha").first().click();
+if (await p.locator("#folhaOpcoes.aberta").count()) await p.locator("#opcoesCorpo button").first().click();
 await p.waitForSelector(".ni-periodo button", { timeout: 15000 });
 ok(await p.locator(".ni-periodo button.travado").count() === 0 && await p.locator(".ni-baixar.travado").count() === 0, "Pro: 90 dias e Excel liberados");
 const pv = await entrar(ctx, "ana", "servicos.html");
@@ -193,9 +193,9 @@ await MOD.browser.close();
 const EDU = await navegador({ mobile: true });
 const e = await entrar(EDU.ctx, "edu", "negocios.html");
 await e.waitForSelector("#planoBox:not([hidden])", { timeout: 20000 });
-ok((await e.textContent("#planoBox")).includes("Primeira assinatura: +30 dias grátis"), "Edu: convite da primeira assinatura com +30 dias grátis");
+ok((await e.textContent("#planoBox")).includes("+30 dias grátis ao assinar"), "Edu: convite da primeira assinatura com +30 dias grátis");
 await e.click("#planoBox"); await e.waitForSelector(".pl-card", { timeout: 10000 });
-ok((await e.textContent(".pl-hero")).includes("+30 dias grátis") && await e.locator(".pl-teste").count() === 0, "gaveta: +30 dias grátis no topo e nenhum teste sem pagar");
+ok((await e.textContent(".pl-bonus")).includes("+30 dias grátis") && await e.locator(".pl-teste").count() === 0, "gaveta: +30 dias grátis no topo e nenhum teste sem pagar");
 await e.locator(".pl-card[data-plano='plus']").click(); await e.locator(".pl-per[data-m='3']").click();
 ok((await e.textContent(".pl-validade")).replace(/\s+/g, " ").includes("3 meses pagos + 30 dias grátis"), "resumo: " + (await e.textContent(".pl-validade")));
 await e.screenshot({ path: "saida/pl-bonus-oferta.png" });

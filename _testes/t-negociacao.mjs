@@ -19,23 +19,23 @@ await db.doc(`negocios/${DEL}`).set({ ...base, tipo: "delivery", nome: "Lanches 
 const B = await navegador({ mobile: true });
 const p = await entrar(B.ctx, "bruno", "negocios.html?planos=1");
 await p.waitForSelector(".pl-ajuda", { timeout: 20000 });
-ok((await p.textContent(".pl-ajuda")).includes("continua no ar de graça"), "convite lembra que o negócio continua no ar de graça");
+ok((await p.textContent(".pl-ajuda")).includes("50% de desconto"), "linha da baixa renda diz o desconto");
 await p.locator(".pl-ajuda .pl-tipo", { hasText: "Baixa renda" }).click(); await p.waitForSelector(".pl-form");
-const gr = (await p.textContent(".pl-neg-gratis")).replace(/\s+/g, " ");
+const gr = (await p.textContent(".pl-form > p")).replace(/\s+/g, " ");
 ok(gr.includes("de graça") && gr.includes("1 perfil") && gr.includes("3 itens"), "aviso do grátis: " + gr.slice(0, 90));
 const visiveis = await p.locator(".pl-doc:visible").count();
 ok(visiveis === 4 && await p.locator(".pl-doc[data-doc='depois']").count() === 0, `4 documentos mais usados à vista, sem "mando depois" (${visiveis})`);
 const cartoes = (await p.locator(".pl-pn").allTextContents()).map((t) => t.replace(/\s+/g, " "));
-ok(cartoes.length === 3 && cartoes[0].includes("-50%") && cartoes[0].includes("14,95") && cartoes[1].includes("19,95") && cartoes[2].includes("29,95") && cartoes[2].includes("59,90"), "baixa renda: os 3 planos com 50% (Plus 14,95 · Pro 19,95 · Premium 29,95)");
+ok(cartoes.length === 3 && /R\$\s29,90/.test(cartoes[0]) && cartoes[0].includes("14,95") && cartoes[1].includes("19,95") && cartoes[2].includes("29,95") && cartoes[2].includes("59,90"), "baixa renda: os 3 planos com 50% (Plus 14,95 · Pro 19,95 · Premium 29,95)");
 ok(await p.locator(".pl-chip").count() === 0 && await p.locator("#plNegValor").isHidden(), "sem perguntas de perfis, meses ou valor");
-ok(await p.locator(".pl-passo-tit .n").count() === 3, "formulário em 3 passos numerados");
+ok((await p.locator(".pl-passo:visible h4").allTextContents()).join(" | ") === "Plano | Por quanto tempo | Documento que comprova | Sua situação", "formulário em 4 assuntos");
 await p.locator(".pl-prova").scrollIntoViewIfNeeded(); await p.screenshot({ path: "saida/neg-form-docs.png" });
 await p.locator(".pl-mais-docs").click();
 ok(await p.locator(".pl-doc:visible").count() === 9, "\"Ver outros documentos\" mostra os 9");
 await p.locator(".pl-pn[data-p='pro']").click();
 ok(await p.locator(".pl-pn.on[data-p='pro']").count() === 1, "escolher o Pro marca o cartão");
 const pers = (await p.locator(".pl-per-neg .pl-per").allTextContents()).map((t) => t.replace(/\s+/g, " "));
-ok(pers.length === 4 && pers[1].includes("59,85") && pers[1].includes("19,95 por mês") && pers[3].includes("239,40"), "tempo na baixa renda: 1/3/6/12 meses com os 50% (3 meses do Pro = 59,85): " + pers[1]);
+ok(pers.length === 4 && pers[1].includes("59,85") && pers[1].includes("119,70") && pers[3].includes("239,40"), "tempo na baixa renda: 1/3/6/12 meses com os 50% (3 meses do Pro = 59,85): " + pers[1]);
 await p.locator(".pl-per-neg .pl-per[data-m='3']").click();
 await p.locator(".pl-tempo").screenshot({ path: "saida/neg-tempo.png" });
 await p.locator(".pl-doc[data-doc='bolsa']").click();
@@ -66,7 +66,7 @@ ok((await a.textContent(".ad-neg")).includes("Com você"), "selo \"Com você\"")
 // a pessoa vê quem cuida
 await p.reload(); await p.waitForSelector(".pl-ajuda .pl-btn, #planoBox", { timeout: 20000 });
 await p.goto(BASE + "negocios.html?planos=1"); await p.waitForSelector(".pl-ajuda", { timeout: 20000 });
-await p.locator(".pl-ajuda .pl-btn", { hasText: "Ver o meu pedido" }).click(); await p.waitForSelector(".pl-resp-neg", { timeout: 8000 });
+await p.locator(".pl-ajuda .pl-tipo").click(); await p.waitForSelector(".pl-resp-neg", { timeout: 8000 });
 ok((await p.textContent(".pl-resp-neg")).includes("está cuidando do seu pedido"), "a pessoa vê quem da equipe cuida do pedido: " + (await p.textContent(".pl-resp-neg")));
 await p.locator(".pl-neg").screenshot({ path: "saida/neg-situacao.png" });
 
@@ -98,9 +98,8 @@ ok(await c.locator(".vd-capa").count() === 1 && await c.locator(".vd-selo-pro").
 await c.goto(BASE + "delivery.html"); await c.waitForTimeout(4000);
 ok(!(await c.textContent("body")).includes("Lanches do Bruno"), "Delivery do Bruno pausado (fora dos perfis liberados)");
 await C.browser.close();
-await p.goto(BASE + "negocios.html"); await p.waitForSelector("#neg-delivery", { timeout: 20000 }); await p.waitForTimeout(2000);
-ok((await p.textContent("#neg-delivery")).includes("Pausado") && (await p.textContent("#neg-delivery")).includes("plano combinado"), "Meus negócios: Delivery pausado explicando o plano combinado");
-await p.locator("#neg-delivery").screenshot({ path: "saida/neg-pausado.png" });
+await p.evaluate(() => history.replaceState(null, "")); await p.goto(BASE + "negocios.html"); await p.waitForSelector("#neg-delivery", { timeout: 20000 }); await p.waitForTimeout(2000);
+await p.click("#neg-delivery"); ok((await p.textContent("#neg-delivery")).includes("Pausado") && (await p.textContent(".ng-resolver")).includes("plano combinado"), "Meus negócios: Delivery pausado explicando o plano combinado");
 
 // ---------- 4) ajustar o plano ativo ----------
 await a.locator(".ad-chip", { hasText: "Ativos" }).click(); await a.waitForTimeout(500);

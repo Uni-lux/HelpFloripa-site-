@@ -2,7 +2,7 @@
 // 1) bruno preenche os campos novos; 2) ana e dani visitam (link do Explorar e link direto), tocam no WhatsApp,
 // Instagram, cupom, Pedir orçamento e abrem um imóvel; 3) bruno vê os números no cartão, nas estatísticas do
 // negócio (e baixa o Excel) e nas estatísticas do perfil. Uso: node t-insights-neg.mjs  (precisa das regras do main)
-import { navegador, entrar, USUARIOS as U } from "./nav.mjs";
+import { navegador, entrar, USUARIOS as U, abrirNegocio } from "./nav.mjs";
 import { mkdirSync } from "node:fs";
 mkdirSync("saida/excel-neg", { recursive: true });
 const NEG = `${U.bruno}_servicos`;
@@ -16,8 +16,7 @@ const ok = (c, m) => console.log(c ? "  ✔" : "  ✘", m);
 
 // ---------- 1) dono preenche ----------
 let p = await entrar(ctx, "bruno", "negocios.html");
-await p.waitForSelector(".neg-card.servicos .ng-pri", { timeout: 20000 });
-await p.click(".neg-card.servicos .ng-pri"); await p.waitForTimeout(700);
+await abrirNegocio(p, "servicos", "#ngEditar"); await p.waitForTimeout(700);
 await p.fill("#negAreasBusca", "reforma"); await p.locator("#negExtras .marca-op", { hasText: "Reformas" }).click();
 await p.fill("#negWhats", "48999887766");
 await p.fill("#negInsta", "@bruno.reparos");
@@ -74,15 +73,14 @@ await d.close();
 
 // ---------- 3) dono vê os números ----------
 p = await entrar(ctx, "bruno", "negocios.html");
-await p.waitForSelector(".neg-card.servicos .ng-est-n", { timeout: 20000 });
-await p.waitForTimeout(800);
-const nums = await p.locator(".neg-card.servicos .ng-est-n b").allTextContents();
-console.log("  cartão (visitas, contatos, taxa):", nums.join(" · "));
+const nEst = async (t) => { await abrirNegocio(p, t); await p.waitForFunction(() => /\d/.test(document.querySelector("#ngEstat .val")?.textContent || ""), null, { timeout: 15000 }); const x = [await p.textContent("#ngEstat .val"), await p.textContent("#ngEstat small")].map((v) => v.replace(/\D.*/, "")); await p.goBack(); await p.waitForSelector("#ngInicio:not([hidden])"); return x; };
+const nums = await nEst("servicos");
+console.log("  linha (visitas, contatos):", nums.join(" · "));
 ok(nums[0] === "2" && nums[1] === "2", "cartão: 2 visitas e 2 contatos (WhatsApp de cada uma)");
-const numsIm = await p.locator(".neg-card.imoveis .ng-est-n b").allTextContents();
+const numsIm = await nEst("imoveis");
 ok(numsIm[0] === "1", "imóveis: 1 visita (a ana abriu um anúncio)");
 await p.screenshot({ path: "saida/ins-meus-negocios.png" });
-await p.click(".neg-card.servicos .ng-est"); await p.waitForSelector(".ni-kpi", { timeout: 15000 }); await p.waitForTimeout(800);
+await abrirNegocio(p, "servicos", "#ngEstat"); await p.waitForSelector(".ni-kpi", { timeout: 15000 }); await p.waitForTimeout(800);
 const kpis = await p.locator(".ni-kpi strong").allTextContents();
 console.log("  KPIs:", kpis.join(" · "));
 ok(kpis[0] === "2" && kpis[1] === "2" && kpis[2] === "100%", "estatísticas: 2 visitas, 2 contatos, 100%");
