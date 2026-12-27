@@ -1110,7 +1110,7 @@ async function ligarPeloApp(eu, { para, nome, foto, conv, tipo }) {
 const naoRecebe = (nome) => `${nome ? nomeCurto(nome) : "Esta pessoa"} não recebe ligações suas. Mande uma mensagem.`;
 async function recebeLigacao(eu, para, fresco = false) {
   try {
-    const m = await import("./conversa-acesso.js?v=7");
+    const m = await import("./conversa-acesso.js?v=8");
     return await Promise.race([m.aceitaLigacao({ db: db(), doc, getDoc }, eu, para, fresco), new Promise((ok) => setTimeout(() => ok(true), 2000))]);
   } catch { return true; }
 }
