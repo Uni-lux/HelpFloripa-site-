@@ -38,43 +38,35 @@ ok(linhas.some((l) => /Plano Pro vence em 3 dias/.test(l)), "plano perto de venc
 ok(await p.locator(".pa .nt2-mini").count() >= 1, "miniatura da publicação");
 const secs = await p.evaluate(() => [...document.querySelectorAll(".pa .nt2-sec")].map((g) => g.firstChild.textContent));
 ok(secs[0] === "Novas", "seções: " + secs.join(", "));
-const botoes = await p.evaluate(() => [...document.querySelectorAll(".pa .nt2-acoes button")].map((b) => b.textContent));
-ok(botoes.includes("Renovar agora") && botoes.includes("Ver publicação") && botoes.includes("Ver sua resposta"), "botões de ação: " + [...new Set(botoes)].join(", "));
-ok(await p.locator(".pa .nt2-tag").count() >= 4, "etiqueta do tipo em cada linha");
+const botoes = await p.evaluate(() => [...document.querySelectorAll(".pa .nt2-bt")].map((b) => b.textContent));
+ok(botoes.includes("Renovar") && botoes.includes("Responder") && !botoes.some((b) => /^Ver /.test(b)), "botão só onde falta fazer algo: " + [...new Set(botoes)].join(", "));
 await p.screenshot({ path: "saida/sino-painel.png" });
 // reclamação já respondida: sem "Responder publicamente", com "Respondida"; a outra continua pedindo resposta
 const rec1 = await p.locator(".pa .nt2-item", { hasText: "Eduardo Lima" }).textContent();
 const rec2 = await p.locator(".pa .nt2-item", { hasText: "Fabiana Rocha" }).textContent();
-ok(/Respondida/.test(rec1) && /Ver sua resposta/.test(rec1) && !/Responder publicamente/.test(rec1), "reclamação respondida: " + rec1.replace(/\s+/g, " ").slice(0, 120));
-ok(/Responder publicamente/.test(rec2) && !/Respondida/.test(rec2), "reclamação sem resposta continua pedindo resposta");
-// prévia: corte de 3 linhas no texto de dentro (nada pela metade)
-const corte = await p.evaluate(() => { const sp = document.querySelector(".pa .nt2-prev span"); const cs = getComputedStyle(sp); return { clamp: cs.webkitLineClamp, sobra: sp.parentElement.scrollHeight - sp.parentElement.clientHeight }; });
-ok(corte.clamp === "3" && corte.sobra === 0, "prévia corta em 3 linhas sem sobrar pedaço: " + JSON.stringify(corte));
-// Não lidas
-const naoLidasN = await p.textContent(".pa .nt2-seg em");
-ok(Number(naoLidasN) >= 4, "Não lidas: " + naoLidasN);
+ok(/respondida/.test(rec1) && !/Responder/.test(rec1), "reclamação respondida: " + rec1.replace(/\s+/g, " ").slice(0, 120));
+ok(/Responder/.test(rec2) && !/respondida/.test(rec2), "reclamação sem resposta continua pedindo resposta");
+const abas = await p.locator(".pa .nt2-abas button").allTextContents();
+ok(abas[0] === "Tudo" && abas[1] === "Não lidas" && abas.includes("Negócios"), "abas: " + abas.join(" · "));
 // categoria Negócios
-await p.locator(".pa .nt2-chip", { hasText: "Negócios" }).tap(); await p.waitForTimeout(300);
+await p.locator(".pa .nt2-abas button", { hasText: "Negócios" }).tap(); await p.waitForTimeout(300);
 const neg = await p.evaluate(() => [...document.querySelectorAll(".pa .nt2-item .nt2-frase b")].map((b) => b.textContent));
 ok(neg.includes("Eduardo Lima") && neg.includes("Plano Pro"), "filtro Negócios: " + neg.join(", "));
 await p.screenshot({ path: "saida/sino-negocios.png" });
-await p.locator(".pa .nt2-chip", { hasText: "Tudo" }).tap(); await p.waitForTimeout(300);
+await p.locator(".pa .nt2-abas button", { hasText: "Tudo" }).tap(); await p.waitForTimeout(300);
 // menu ⋯: marcar como lida e remover
 const antes = await p.locator(".pa .nt2-item.nova").count();
-await p.locator(".pa .nt2-item", { hasText: "Fabiana Rocha" }).locator(".nt2-mais").tap(); await p.waitForTimeout(200);
-await p.screenshot({ path: "saida/sino-menu.png" });
-const opcoes = await p.evaluate(() => [...document.querySelectorAll(".nt2-menu button")].map((b) => b.textContent));
-ok(opcoes.length === 3 && opcoes[0] === "Marcar como lida", "menu ⋯: " + opcoes.join(" | "));
-await p.locator(".nt2-menu button", { hasText: "Marcar como lida" }).tap(); await p.waitForTimeout(200);
+const segurar = async () => { await p.waitForTimeout(500); await p.locator(".pa .nt2-item", { hasText: "Fabiana Rocha" }).dispatchEvent("contextmenu"); await p.waitForSelector(".nt2-folha .nt2-op"); await p.waitForTimeout(200); };
+await segurar(); const opcoes = await p.locator(".nt2-folha .nt2-op").allTextContents();
+ok(opcoes.length === 3 && opcoes[0] === "Marcar como lida", "segurar: " + opcoes.join(" | "));
+await p.locator(".nt2-op", { hasText: "Marcar como lida" }).tap(); await p.waitForTimeout(200);
 ok(await p.locator(".pa .nt2-item.nova").count() === antes - 1, "marcou como lida");
-await p.locator(".pa .nt2-item", { hasText: "Fabiana Rocha" }).locator(".nt2-mais").tap(); await p.waitForTimeout(200);
-await p.locator(".nt2-menu button", { hasText: "Remover" }).tap(); await p.waitForTimeout(200);
+await segurar(); await p.locator(".nt2-op", { hasText: "Remover" }).tap(); await p.waitForTimeout(200);
 ok(!(await p.locator(".pa .nt2-item", { hasText: "Fabiana Rocha" }).count()), "removida da lista");
 // preferências: desligar Seguidores
-await p.tap('.pa .nt2-ib[aria-label="Preferências de notificação"]'); await p.waitForTimeout(300);
-await p.screenshot({ path: "saida/sino-prefs.png" });
-await p.locator(".nt2-op", { hasText: "Seguidores" }).locator(".nt2-sw").tap();
-await p.tap(".nt2-salvar"); await p.waitForTimeout(1200);
+const abrirPrefs = async (onde) => { await p.waitForTimeout(500); await p.tap(onde); await p.waitForTimeout(400); await p.locator(".nt2-op, #opcoesCorpo button", { hasText: "O que aparece aqui" }).tap(); await p.waitForSelector(".nt2-sw"); await p.waitForTimeout(300); };
+await abrirPrefs('.pa [aria-label="Mais opções"]'); await p.screenshot({ path: "saida/sino-prefs.png" });
+await p.locator('.nt2-sw[aria-label="Seguidores"]').tap(); await p.waitForTimeout(1200);
 ok(!(await p.locator(".pa .nt2-item", { hasText: "começaram a seguir" }).count()), "Seguidores desligado some da lista");
 const pref = (await db.doc(`usuarios/${U.ana}`).get()).data().prefNotif;
 ok(pref && pref.seguidores === false, "preferência gravada: " + JSON.stringify(pref));
@@ -85,9 +77,7 @@ ok(pag.some((l) => /curtiram a sua publicação/.test(l)) && pag.some((l) => /Pl
 ok(!pag.some((l) => /Fabiana Rocha/.test(l)) && !pag.some((l) => /começaram a seguir/.test(l)), "página respeita removida e preferência");
 await p.screenshot({ path: "saida/sino-pagina.png" });
 // religa
-await p.tap('#listaAvisos .nt2-ib[aria-label="Preferências de notificação"]'); await p.waitForTimeout(300);
-await p.locator(".nt2-op", { hasText: "Seguidores" }).locator(".nt2-sw").tap();
-await p.tap(".nt2-salvar"); await p.waitForTimeout(1500);
+await abrirPrefs("#ntMais"); await p.locator('.nt2-sw[aria-label="Seguidores"]').tap(); await p.waitForTimeout(1500);
 ok(await p.locator("#listaAvisos .nt2-frase", { hasText: "começaram a seguir" }).count() === 1, "religou Seguidores");
 ok(!erros.length, "sem erros " + (erros.join(" | ") || ""));
 await browser.close();

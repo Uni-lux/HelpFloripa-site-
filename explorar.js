@@ -10,8 +10,8 @@ import {
   $, el, icone, ms, toast, pintarAvatar, urlSegura, nomeCidade, fb, eu, dados, meusSeguindo, escondido, silenciado, ganchos,
   obterPerfil, linhaPessoa, botaoSeguir, fotosDoPost, lerResumosEstrelas, minhaRede, jaVisto, definirOrigem, origemAtual, pilha,
   abrirCompositor, protegerSe, criarFolha, abrirFolha, abrirOpcoes, adiantarNumeros
-} from "./rede.js?v=272";
-import { flashesCarregados, mapaDoLugar, abrirFlashPorId } from "./stories.js?v=243";
+} from "./rede.js?v=273";
+import { flashesCarregados, mapaDoLugar, abrirFlashPorId } from "./stories.js?v=244";
 import { comoChegar } from "./como-chegar.js?v=14";
 import { afinidade } from "./gosto.js?v=2";
 import { buscarNoServidor } from "./busca.js?v=1";
@@ -20,7 +20,7 @@ import { buscarPessoas, pessoasRecentes, semAcento } from "./pessoas.js?v=11";
 import { docsComValidade, docsPorIds } from "./leituras.js?v=9";
 import { ordenarJusto, dadosNegocio } from "./relevancia.js?v=5";
 import { lerResumos, media } from "./avaliacoes.js?v=34";
-import { CATEGORIAS, CORES_TIPO, NOMES_TIPO, PAGINA_TIPO, nomeCategoria, nomeCat, categoriasDe } from "./vitrine.js?v=167";
+import { CATEGORIAS, CORES_TIPO, NOMES_TIPO, PAGINA_TIPO, nomeCategoria, nomeCat, categoriasDe } from "./vitrine.js?v=168";
 import { fimDaEnquete } from "./enquetes.js?v=7";
 import { minhaPosicao, comDistancia, textoDistancia, distanciaKm } from "./perto.js?v=3";
 import { semPausados, corDoPlano, lerPlano, classePlano, planosDosDonos, nivelPlano } from "./planos-base.js?v=17";
@@ -28,7 +28,7 @@ import { lerComunidade, cartaoComunidade, filtrosComunidade, comunidadeNoAr } fr
 import { combinaPublico, leitorDe } from "./publico-alvo.js?v=1";
 import { lerLocal as lugarEscolhido } from "./local-escolhido.js?v=3";
 import { maisNovo, haNovidade } from "./novidades.js?v=1";
-import { segurarTile, abrirPreviaPub } from "./previa-pub.js?v=5";
+import { segurarTile, abrirPreviaPub } from "./previa-pub.js?v=6";
 
 const DIARIO_VALIDADE = 3 * 60000, DIA = 864e5, HORA = 3600e3;
 // Público da publicação: quem não está no público não vê no Explorar (publico-alvo.js). A posição entra quando chega.
@@ -882,7 +882,7 @@ function tilePost(p, r, grande) {
   const tipo = tipoPost(p);
   const a = el("a", "exp-tile" + (grande ? " grande" : "") + (tipo === "textos" ? " texto" : "")); a.href = linkPost(p);
   // Toque: abre a publicação na tela do Explorar, com as parecidas embaixo; vídeo abre na tela cheia dos Vídeos. Segurar: a prévia grande.
-  const abrir = () => { if (tipo === "videos") import("./reels.js?v=190").then((m) => m.abrirReels({ lista: postsDestaque, oculto: postOculto, comecarEm: p.id })).catch(() => abrirVisor(p)); else abrirVisor(p); };
+  const abrir = () => { if (tipo === "videos") import("./reels.js?v=191").then((m) => m.abrirReels({ lista: postsDestaque, oculto: postOculto, comecarEm: p.id })).catch(() => abrirVisor(p)); else abrirVisor(p); };
   a.addEventListener("click", (e) => { if (!cartaoPost || e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); abrir(); });
   segurarTile(a, () => abrirPreviaPub(p, { autor: null, abrir }));
   a.setAttribute("aria-label", `Publicação de ${p.nome || "alguém"}`);
@@ -1000,7 +1000,7 @@ async function abrirVisor(origem, opc = {}) {
   // Vistas dali: "link" quando veio de um link (as regras aceitam), senão "principais".
   definirOrigem(opc.link ? "link" : "principais");
   voltar.addEventListener("click", () => fecharVisor());
-  lista.appendChild(cartaoPost(origem));
+  lista.appendChild(cartaoPost(origem)); opc.aoAbrir?.();
   if (opc.link) lista.appendChild(el("h2", "ve-mais-tit", "Mais para você"));
 
   const pool = (await postsRecentes()).slice();
@@ -1044,19 +1044,19 @@ async function abrirVisor(origem, opc = {}) {
 
 // Abrir uma publicação pelo id (feed.html?post=ID, "Ver publicação" do Flash, cartão do Mensagens, notificações).
 // sobreFlash/aoFechar: aberta pelo "Ver publicação" do Flash, por cima do visor (voltar retorna ao flash).
-export async function abrirPublicacao(id, { daOrigem = false, sobreFlash = false, aoFechar = null } = {}) {
+export async function abrirPublicacao(id, { daOrigem = false, sobreFlash = false, aoFechar = null, aoAbrir = null, aviso = toast } = {}) {
   if (!cartaoPost || !/^[A-Za-z0-9_-]{1,64}$/.test(String(id || ""))) return false;
   try {
     const s = await fb.getDoc(fb.doc(fb.db, "diario", id));
-    if (!s.exists()) { toast("Essa publicação não existe mais."); aoFechar?.(); return false; }
+    if (!s.exists()) { aviso("Essa publicação foi apagada."); aoFechar?.(); return false; }
     const post = { id: s.id, ...s.data({ serverTimestamps: "estimate" }) };
     const oculta = (post.ocultoAte?.toMillis?.() ?? 0) > Date.now() || (post.agendadoPara?.toMillis?.() ?? 0) > Date.now();
-    if (escondido(post.autorId) || (oculta && post.autorId !== eu.uid)) { toast("Essa publicação não está disponível."); aoFechar?.(); return false; }
-    await abrirVisor(post, { link: true, daOrigem, sobreFlash, aoFechar });
+    if (escondido(post.autorId) || (oculta && post.autorId !== eu.uid)) { aviso("Essa publicação não está disponível."); aoFechar?.(); return false; }
+    await abrirVisor(post, { link: true, daOrigem, sobreFlash, aoFechar, aoAbrir });
     return true;
   } catch (e) {
     // Escondida pela equipe ou agendada: as regras não deixam abrir.
-    if (e?.code === "permission-denied") { toast("Essa publicação não está disponível."); aoFechar?.(); return false; }
-    console.warn(e); toast("Não foi possível abrir a publicação."); return false;
+    if (e?.code === "permission-denied") { aviso("Essa publicação não está disponível."); aoFechar?.(); return false; }
+    console.warn(e); aviso("Não foi possível abrir a publicação."); return false;
   }
 }

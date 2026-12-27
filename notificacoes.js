@@ -1,33 +1,24 @@
 // =====================================================
-// Avisos da rede social (notificacoes.html)
-// Seguidores, curtidas, comentários, respostas, pedidos do social, mensagens, enquetes, avaliações,
-// reclamações, suporte e o plano. Os dados chegam em tempo real por rede.js (ouvirAvisos) e são
-// desenhados pela lista comum com o painel do sino (avisos-lista.js).
+// Notificações (notificacoes.html): curtidas, comentários, seguidores, pedidos do social, enquetes, reclamações, suporte e o plano.
+// Os dados chegam ao vivo pelo rede.js (ouvirAvisos) e são desenhados pela lista comum com o painel do sino (avisos-lista.js).
+// Dentro da rede abre por cima da aba e, no app, é desenhada por ele (tela-nativa.js, tela "avisos").
 // =====================================================
-import { irPagina } from "./quadro-rede.js?v=6";
+import { irPagina, casca } from "./quadro-rede.js?v=6";
 import {
-  $, el, icone, pintarAvatar, urlSegura, tempoRelativo, toast, erroAmigavel,
-  fb, eu, dados, refUsuario, ganchos, iniciarRede, carregarMeusSeguindo, botaoSeguir, montarBarraRede, pintarBarraRede,
-  ouvirAvisos, aoMudarAvisos, atualizarAvisos, avisosVistosEm, marcarAvisosVistos, rotuloVinculo, abrirComentarios, abrirResultadoEnquete, verRespostasCaixa
-} from "./rede.js?v=272";
-import { TEXTO_RECLAMACAO, linkReclamacao } from "./avisos-reclamacoes.js?v=18";
-import { TEXTO_EQUIPE, linkEquipe, seloOficial, fotoSuporte } from "./avisos-equipe.js?v=3";
-import { textoEnqueteFim, resumoResultado } from "./enquetes.js?v=7";
-import { textoPlano } from "./planos-base.js?v=17";
-import { textoMensagens } from "./mensagens-novas.js?v=4";
-import { criarLista } from "./avisos-lista.js?v=30";
+  $, erroAmigavel, toast, fb, eu, dados, refUsuario, ganchos, iniciarRede, carregarMeusSeguindo, botaoSeguir, montarBarraRede, pintarBarraRede,
+  ouvirAvisos, aoMudarAvisos, atualizarAvisos, avisosVistosEm, marcarAvisosVistos, abrirComentarios, abrirResultadoEnquete, abrirOpcoes
+} from "./rede.js?v=273";
+import { linkReclamacao } from "./avisos-reclamacoes.js?v=18";
+import { linkEquipe } from "./avisos-equipe.js?v=3";
+import { criarLista, esqueletoNt } from "./avisos-lista.js?v=31";
+import { textoAviso, detalheEnquete, guardarCopia, lerCopia, criarMiniaturas } from "./avisos-copia.js?v=1";
 import { docsPorIds } from "./leituras.js?v=9";
-import { textoFlash } from "./flash-avisos.js?v=4";
-import { ligarPuxar } from "./puxar-atualizar.js?v=27";
+import { ligarPuxar } from "./puxar-atualizar.js?v=28";
 import { pilulaNovidades } from "./novidades.js?v=1";
+import { ligarTelaNativa } from "./tela-nativa.js?v=19";
 
-let vistoAntes = 0, ultimo = null, abriuPedida = false;
-const postsCache = new Map();
-
-function obterPost(id) {
-  if (!postsCache.has(id)) postsCache.set(id, fb.getDoc(fb.doc(fb.db, "diario", id)).then((s) => (s.exists() ? { id, ...s.data() } : null)).catch(() => null));
-  return postsCache.get(id);
-}
+let vistoAntes = 0, ultimo = null, abriuPedida = false, lista = null, tela = null, temAlgo = false;
+const minis = new Map();
 
 // Duo, namoro e casamento ocupam o mesmo lugar: só um aceito por vez.
 const TIPOS_DUO = ["duo", "namoro", "casamento"];
@@ -45,106 +36,80 @@ async function responderVinculo(v, aceitar) {
 }
 
 // Os ids seguem os do painel do sino (painel-avisos.js), para "lida" e "removida" valerem nos dois.
-// Mensagens, respostas da caixa e reações em comentários saíram (ficam na página de origem; decidido em 02/11/2026).
 function itens(a) {
-  return [
-    ...a.seguidores.map((x) => ({ tipo: "seguidor", ...x, docId: x.id, id: "s_" + x.id, texto: "começou a seguir você" })),
-    ...a.curtidas.map((x) => ({ tipo: "curtida", ...x, docId: x.id, id: "c_" + x.id, texto: "curtiu a sua publicação" })),
-    ...a.comentarios.map((x) => ({ tipo: "comentario", ...x, docId: x.id, id: "m_" + x.id, texto: "comentou na sua publicação", detalhe: x.texto })),
-    ...a.respostas.filter((x) => !a.comentarios.some((c) => c.id === x.id)).map((x) => ({ tipo: "resposta", ...x, docId: x.id, id: "r_" + x.id, texto: "respondeu seu comentário", detalhe: x.texto })),
-    ...(a.marcacoes || []).map((x) => ({ tipo: "marcacao", ...x, docId: x.id, id: "k_" + x.id, texto: "marcou você numa publicação" })),
-    ...(a.republicacoes || []).map((x) => ({ tipo: "republicacao", ...x, docId: x.id, id: "p_" + x.id, texto: "republicou sua publicação" })),
-    ...(a.flash || []).map((x) => ({ ...x, texto: textoFlash(x) })),
-    ...(a.enquetes || []).map((x) => ({ ...x, ...(x.souAutor ? { nome: "Sua enquete" } : {}), texto: x.souAutor ? "terminou. Veja o resultado." : textoEnqueteFim(x).titulo, detalhe: "" })),
-    ...a.vinculos.map((x) => ({ tipo: "social", ...x, texto: x.pendente ? `quer adicionar você como ${rotuloVinculo(x.tipoParaMim).toLowerCase()}` : `aceitou seu pedido: ${rotuloVinculo(x.tipoParaMim)}` })),
-    ...(a.reclamacoes || []).map((x) => ({ ...x, texto: TEXTO_RECLAMACAO[x.tipo](x) })),
-    ...(a.equipe || []).map((x) => ({ ...x, texto: TEXTO_EQUIPE(x), pendente: x.naoLida })),
-    ...(a.planos || []).map((x) => ({ ...x, texto: textoPlano(x) }))
-  ].sort((x, y) => y.quando - x.quando);
+  const de = (tipo, l, p, mais = () => ({})) => (l || []).map((x) => ({ ...x, tipo, docId: x.id, id: p + x.id, ...mais(x) })), texto = (x) => ({ detalhe: x.texto });
+  const l = [
+    ...de("seguidor", a.seguidores, "s_"), ...de("curtida", a.curtidas, "c_"), ...de("comentario", a.comentarios, "m_", texto),
+    ...de("resposta", a.respostas.filter((x) => !a.comentarios.some((c) => c.id === x.id)), "r_", texto),
+    ...de("marcacao", a.marcacoes, "k_"), ...de("republicacao", a.republicacoes, "p_"), ...a.flash,
+    ...a.enquetes.map((x) => ({ ...x, ...(x.souAutor ? { nome: "Sua enquete" } : {}), detalhe: detalheEnquete(x) })),
+    ...a.vinculos.map((x) => ({ ...x, tipo: "social" })), ...a.reclamacoes, ...a.equipe, ...a.planos
+  ];
+  return l.map((x) => ({ ...x, texto: textoAviso(x), ...(minis.get(x.postId) ? { mini: minis.get(x.postId) } : {}) })).sort((x, y) => y.quando - x.quando);
 }
 
-// Resultado da enquete na própria notificação: a pergunta e as 2 mais votadas em barrinhas.
-function miniResultado(i) {
-  const r = resumoResultado(i.opcoes, i.contas);
-  const box = el("span", "nt-enq");
-  box.appendChild(el("span", "nt-enq-p", `“${i.pergunta}”`));
-  const ordem = i.opcoes.map((o, k) => [o, i.contas[k], k]).sort((a, b) => b[1] - a[1]).slice(0, 2);
-  ordem.forEach(([o, n, k]) => {
-    const pct = r.total ? Math.round((n / r.total) * 100) : 0;
-    const l = el("span", "nt-enq-op" + (r.vencedoras.includes(k) && r.total ? " lider" : "") + (i.minha === k ? " minha" : ""));
-    const b = el("i"); b.style.width = `${pct}%`;
-    l.append(b, el("span", "o", o), el("span", "n", `${pct}%`));
-    box.appendChild(l);
-  });
-  box.appendChild(el("span", "nt-enq-t", r.total ? `${r.total} ${r.total === 1 ? "voto" : "votos"}${i.minha != null && !i.souAutor ? ` · você: “${i.opcoes[i.minha]}”` : ""}` : "Sem votos"));
-  return box;
-}
-
-// O que acontece ao tocar numa notificação (ou no botão de ação dela).
+// O que acontece ao tocar numa notificação (ou no botão dela).
 async function abrirItem(i) {
-  if (i.tipo === "enquete") { abrirResultadoEnquete(i); return; }
-    if (i.tipo === "caixa") {
-      const s = await fb.getDoc(fb.doc(fb.db, i.itemTipo === "f" ? "stories" : "diario", i.itemId)).catch(() => null);
-      if (!s?.exists() || !s.data().caixa) { toast(i.itemTipo === "f" ? "Esse flash já saiu do ar. A resposta: " + i.texto : "Essa publicação foi apagada."); return; }
-      verRespostasCaixa({ id: s.id, ...s.data() }, i.alvo);
-      return;
-    }
-    if (i.tipo === "mensagem") { irPagina(`mensagens.html?conversa=${encodeURIComponent(i.id)}`); return; }
-    if (i.oficial) { irPagina(linkEquipe(i)); return; }
-    if (i.tipo.startsWith("reclamacao") || i.tipo === "avaliacao") { irPagina(linkReclamacao(i, eu.uid)); return; }
-    if (i.tipo === "plano") { irPagina("negocios.html?planos=1"); return; }
-    if (i.tipo === "flash") { irPagina(`feed.html?flash=${encodeURIComponent(i.flashId)}`); return; }
-    if (i.tipo === "reacao") {
-      const c = await fb.getDoc(fb.doc(fb.db, "comentarios", i.comentarioId)).catch(() => null);
-      const p = c?.exists() ? await obterPost(c.data().postId) : null;
-      if (!p) { toast("Esse comentário foi apagado."); return; }
-      abrirComentarios(p); return;
-    }
-    if (i.tipo === "comentario" || i.tipo === "curtida" || i.tipo === "resposta" || i.tipo === "marcacao" || i.tipo === "republicacao") {
-      const p = await obterPost(i.postId);
-      if (!p) { toast("Essa publicação foi apagada."); return; }
-      abrirComentarios(p);
-      return;
-    }
-    ganchos.abrirPerfil(i.uid);
+  if (i.tipo === "enquete") return abrirResultadoEnquete(i);
+  if (i.oficial) return irPagina(linkEquipe(i));
+  if (i.tipo.startsWith("reclamacao") || i.tipo === "avaliacao") return irPagina(linkReclamacao(i, eu.uid));
+  if (i.tipo === "plano") return irPagina("negocios.html?planos=1");
+  // Flash e publicação: por cima daqui, no Diário que já está carregado; o voltar traz esta lista como estava.
+  if (i.tipo === "flash") { if (!(await casca()?.abrirFlash?.(i.flashId))) irPagina(`feed.html?flash=${encodeURIComponent(i.flashId)}`); return; }
+  if (i.tipo === "comentario" || i.tipo === "resposta") {
+    let s; try { s = await fb.getDoc(fb.doc(fb.db, "diario", i.postId)); } catch (e) { toast(e?.code === "permission-denied" ? "Essa publicação não está disponível." : "Não deu para abrir. Confira a internet."); return; }
+    if (!s.exists()) { toast("Essa publicação foi apagada."); return; }
+    return abrirComentarios({ id: s.id, ...s.data() });
+  }
+  if (i.postId) { if (!(await casca()?.abrirPublicacao?.(i.postId))) irPagina(`feed.html?post=${encodeURIComponent(i.postId)}`); return; }
+  ganchos.abrirPerfil(i.uid);
 }
 
-let lista = null;
 // Preferências por categoria: usuarios/{uid}.prefNotif (o próprio dono grava; o número do sino respeita).
 async function salvarPrefs(prefs) {
+  if (navigator.onLine === false) throw new Error("sem internet");
   await fb.setDoc(refUsuario, { prefNotif: prefs }, { merge: true });
   dados.prefNotif = prefs;
   try { localStorage.removeItem("hf-sino-" + eu.uid); } catch {}
   window.dispatchEvent(new CustomEvent("hf:prefs-notif", { detail: prefs }));
 }
-const miniatura = (i) => obterPost(i.postId).then((p) => (p ? { foto: p.mediaTipo !== "video" ? urlSegura(p.mediaUrl) : "", texto: p.texto || "" } : null));
+let tCopia = 0;
+const guardar = () => { clearTimeout(tCopia); tCopia = setTimeout(() => { if (ultimo) guardarCopia(eu.uid, { visto: Date.now(), prefs: dados.prefNotif || {}, itens: itens(ultimo) }); }, 900); };
 
 (async function iniciar() {
+  esqueletoNt($("listaAvisos"));
   try { await iniciarRede(); }
-  catch (e) { $("listaAvisos").replaceChildren(el("div", "lista-vazia", e.message || "Não foi possível carregar.")); return; }
+  catch (e) { const d = document.createElement("div"); d.className = "lista-vazia"; d.textContent = e.message || "Não foi possível carregar."; $("listaAvisos").replaceChildren(d); window.__hfTelaPronta = true; return; }
   montarBarraRede("avisos");
   pintarBarraRede();
+  const pedirMini = criarMiniaturas(fb, fb.db, guardar);
+  lista = criarLista({ raiz: $("listaAvisos"), abas: $("abasAvisos"), uid: eu.uid, ganchos: {
+    abrir: abrirItem, salvarPrefs, responderVinculo, toast,
+    miniatura: (i) => pedirMini(i.postId).then((m) => { minis.set(i.postId, m); return m; }),
+    perfis: (ids) => docsPorIds(fb, "perfis_publicos", ids, 30 * 60000),
+    botaoSeguir: (uid) => botaoSeguir(uid),
+    menu: (t, ops) => abrirOpcoes(t, ops.filter(Boolean)),
+    irAvisosCelular: () => irPagina("configuracoes.html#notificacoes"),
+    marcarTodasVistas: () => { vistoAntes = Date.now(); marcarAvisosVistos(); },
+    aoTrocar: () => { if (tela?.cobre()) tela.ir(0); else scrollTo({ top: 0, behavior: "instant" }); }
+  } });
+  $("ntMais").addEventListener("click", () => abrirOpcoes("Notificações", [
+    lista.contarNaoLidas() && { rotulo: "Marcar tudo como lido", icone: "check", fn: lista.lerTudo },
+    { rotulo: "O que aparece aqui", icone: "config", fn: lista.preferencias }]));
+  tela = ligarTelaNativa({ nome: "avisos", topo: () => [document.querySelector("header.topo"), $("abasAvisos")], pronta: () => temAlgo, blocos: () => lista.blocos(), atualizar: () => atualizarAvisos(), menuDaPagina: abrirOpcoes });
+  // A última lista aparece na hora; a ao vivo troca quando todas as fontes responderam (antes, a cada uma que chegava a lista encolhia e crescia).
+  const c = lerCopia(eu.uid);
+  if (c) { c.itens.forEach((i) => { if (i.postId && i.mini) minis.set(i.postId, i.mini); }); lista.pintar(c.itens, { vistoAntes: c.visto, prefs: dados.prefNotif || {} }); temAlgo = true; tela?.mudou(0); }
+  window.__hfTelaPronta = true;
   ouvirAvisos({ notificarNovos: false });
   vistoAntes = avisosVistosEm;
-  lista = criarLista({ raiz: $("listaAvisos"), uid: eu.uid, ganchos: {
-    abrir: abrirItem, miniatura, salvarPrefs,
-    perfis: (ids) => docsPorIds(fb, "perfis_publicos", ids, 30 * 60000),
-    botaoSeguir: (uid) => botaoSeguir(uid, { meSegue: true }),
-    responderVinculo: (i, sim) => responderVinculo(i, sim),
-    extra: (i) => (i.tipo === "enquete" && Array.isArray(i.opcoes) && Array.isArray(i.contas) ? miniResultado(i) : null),
-    marcarTodasVistas: () => marcarAvisosVistos()
-  } });
-  // A última lista que o sino mostrou (painel-avisos.js guarda no aparelho) aparece na hora; a ao vivo troca depois.
-  try {
-    const c = JSON.parse(localStorage.getItem("hf-sino-lista-" + eu.uid) || "null");
-    if (c && Array.isArray(c.itens) && Date.now() - c.em < 7 * 864e5) lista.pintar(c.itens, { vistoAntes, prefs: dados.prefNotif || {} });
-  } catch {}
-  carregarMeusSeguindo().then(() => ultimo && lista.pintar(itens(ultimo)));
+  carregarMeusSeguindo().then(() => { if (temAlgo) lista.redesenhar(); });
   const pedida = new URLSearchParams(location.search).get("enquete");
   // "N novas notificações ↑": o que chega ao vivo enquanto a pessoa está lá embaixo na lista (tocar sobe).
-  let conhecidos = null;
+  let conhecidos = null, prazo = 0, venceu = false;
   const pilula = pilulaNovidades({ sumirNoTopo: true });
-  aoMudarAvisos((a) => {
+  const FONTES = 10, chegou = (a) => {
+    if (a.chegou.length < FONTES && !venceu) { prazo ||= setTimeout(() => { venceu = true; if (ultimo) chegou(ultimo); }, c ? 6000 : 2500); ultimo = a; return; } // uma fonte que não responde não segura as outras
     const lst = itens(a);
     if (conhecidos) {
       const novos = lst.filter((i) => !conhecidos.has(i.id) && i.quando > Date.now() - 36e5);
@@ -155,10 +120,11 @@ const miniatura = (i) => obterPost(i.postId).then((p) => (p ? { foto: p.mediaTip
       }
     }
     conhecidos = new Set(lst.map((i) => i.id));
-    ultimo = a; lista.pintar(lst, { vistoAntes, prefs: dados.prefNotif || {} });
-    const x = pedida && (a.enquetes || []).find((e) => e.alvo === pedida);
+    ultimo = a; temAlgo = true; lista.pintar(lst, { vistoAntes, prefs: dados.prefNotif || {} }); guardar(); tela?.mudou(0);
+    const x = pedida && a.enquetes.find((e) => e.alvo === pedida);
     if (x && !abriuPedida) { abriuPedida = true; abrirResultadoEnquete(x); }
-  });
+  };
+  aoMudarAvisos(chegou);
   // Puxar para atualizar: o que é ao vivo já está aqui; relê só o plano, as enquetes e as contagens do Flash.
   ligarPuxar({ aoAtualizar: async () => { pilula.esconder(); await atualizarAvisos(); } });
   // Abriu a página: os avisos contam como vistos (continuam destacados até sair).

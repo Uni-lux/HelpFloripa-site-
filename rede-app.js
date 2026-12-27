@@ -12,8 +12,8 @@
 import { guardarSaida } from "./confirmar.js?v=31";
 import { criarMini } from "./chamada-mini.js?v=4";
 import { ligarSemInternet } from "./sem-internet.js?v=9";
-import { ligarMsgsNativa } from "./msgs-nativa.js?v=18";
-import { ligarTelasNativas } from "./telas-nativas.js?v=18";
+import { ligarMsgsNativa } from "./msgs-nativa.js?v=19";
+import { ligarTelasNativas } from "./telas-nativas.js?v=19";
 import "./app-barras.js?v=1"; // app do Android: barras do celular no tema do site (14/12/2026)
 // App do Android (Play Store): tocar numa notificação abre a página dela. A casca é a janela de cima, então ouve aqui.
 ligarSemInternet(); // a rede (casca de cima) mostra "Sem internet" e "Nova versão" (16/12/2026)
@@ -235,7 +235,8 @@ function porCima(w, sim) {
   const n = Math.max(0, (cimas.get(id) || 0) + (sim ? 1 : -1));
   if (n) cimas.set(id, n); else cimas.delete(id);
   quadros[id].classList.toggle("por-cima", n > 0);
-  quadros[id].style.zIndex = sim && pagina?.f.style.zIndex ? "30" : ""; // ligação que chega com uma página aberta de dentro do perfil: fica na frente dela
+  quadros[id].style.zIndex = !sim ? "" : pagina?.f.style.zIndex ? "30" : pagina && cimas.size > 2 ? "22" : ""; // o perfil de alguém aberto de uma publicação que já está por cima: na frente dela
+  // ligação que chega com uma página aberta de dentro do perfil: fica na frente dela
   visivel(id, n > 0 || QUADRO_DE[atual] === id);
   msgs?.conferir(); telas?.conferir(); diario?.conferir(); comunidade?.conferir(); cima?.conferir();
 }
@@ -296,7 +297,7 @@ function semPerfil(fn) {
 // O passo no histórico é da casca (hfPagina); o que a pessoa abrir lá dentro volta lá dentro primeiro.
 let pagina = null, vezPagina = 0; // { n, f, aoFechar, mostrou }
 const NAO_SOBE = /^(login|cadastre-se|conta|verificar-email|recuperar-senha|conta-acao|admin|rede|mural|comunidade|offline|404)\.html$/;
-const DO_APP = /^(configuracoes|social|notas|suporte)\.html$/;
+const DO_APP = /^(configuracoes|social|notas|suporte|notificacoes)\.html$/;
 const CONTA = /^(login|cadastre-se|conta|verificar-email)\.html$/;
 // Um anúncio (ou publicar, ou os meus) visto de qualquer página: na aba Comunidade. Antes o quadro de onde a pessoa vinha (o Diário, o Explorar) virava a
 // Comunidade e ela perdia o lugar (27/12/2026).
@@ -425,6 +426,17 @@ async function abrirFlash(id, texto, { repostar = false } = {}) {
     return true;
   } catch (e) { console.warn("[Rede] flash", e); mostrarEspera(false); descer(); return false; }
 }
+// Publicação tocada nas Notificações (27/12/2026): mesmo jeito do flash. Abre no quadro do Diário, que já está carregado, por cima de tudo; o voltar cai nas
+// Notificações como estavam. false = não deu: quem chamou abre o link.
+async function abrirPublicacao(id) {
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(String(id || "")) || cimas.has("feed")) return false;
+  mostrarEspera(true, "Abrindo a publicação");
+  const w = await janelaDoFeed(quadros.feed?.dataset.carregou ? 1500 : 9000); let subiu = false, deu = false;
+  const descer = () => { if (subiu) { subiu = false; porCima(w, false); } };
+  try { if (w?.__hfAbrirPub) { deu = true; await w.__hfAbrirPub(id, { aoAbrir: () => { subiu = true; porCima(w, true); mostrarEspera(false); }, aoFechar: descer, aviso: avisar }); } }
+  catch (e) { console.warn("[Rede] publicação", e); descer(); deu = false; }
+  mostrarEspera(false); return deu;
+}
 // Aviso curto da casca (quando o flash não abre: saiu do ar, sem permissão...).
 function avisar(m) {
   const t = document.createElement("div"); t.className = "hf-aviso-rede"; t.setAttribute("role", "status"); t.textContent = m;
@@ -525,10 +537,13 @@ const nasAbasDeCima = (id, aba) => ({ // o dedo para o lado troca as abas de cim
   mover: (dx) => { try { quadros[id].contentWindow.__hfGestoApp?.mover(dx); } catch {} },
   terminar: (vai, v) => { try { quadros[id].contentWindow.__hfGestoApp?.terminar(vai, v); } catch {} },
 });
+// Alguém tocado numa página de cima (Notificações, Meu diário): o perfil está na frente dela, e é a tela dele que o app mostra. (z 25 = o contrário: a página
+// foi aberta de dentro do perfil.) Antes o app continuava mostrando a página, com o perfil escondido atrás. 27/12/2026.
+const perfilSobrePagina = () => !!perfilCima && !!pagina?.mostrou && pagina.f.style.zIndex !== "25";
 const telas = ligarTelasNativas({
   id: "perfil", quadro: () => quadros.perfil,
   naAba: () => atual === "perfil" || (!!perfilCima && cimas.has("perfil")), // o perfil de alguém por cima de outra aba também
-  livre: () => (!cimas.size || (!!perfilCima && atual !== "perfil" && cimas.size === 1 && cimas.get("perfil") === 1)) && !document.querySelector(".hfm, .hf-flash-espera"),
+  livre: () => (!cimas.size || (!!perfilCima && atual !== "perfil" && cimas.get("perfil") === 1 && (cimas.size === 1 || (cimas.size === 2 && perfilSobrePagina())))) && !document.querySelector(".hfm, .hf-flash-espera"),
   escuro: () => escuroAgora(), ...nasAbasDeCima("perfil", "perfil"),
 });
 // Diário e Explorar no app (26 e 27/12/2026): duas telas dele, no mesmo quadro (a página diz qual).
@@ -549,11 +564,11 @@ const comunidade = ligarTelasNativas({
 const cima = ligarTelasNativas({
   id: "pagina", quadro: () => pagina?.f || null,
   naAba: () => !!pagina,
-  livre: () => [...cimas].every(([k, n]) => k === "pagina" || (k === "perfil" && n === 1 && !!perfilCima)) /* aberta de dentro do perfil de alguém */ && !document.querySelector(".hfm, .hf-flash-espera"),
+  livre: () => [...cimas].every(([k, n]) => k === "pagina" || (k === "perfil" && n === 1 && !!perfilCima && !perfilSobrePagina())) /* aberta de dentro do perfil de alguém */ && !document.querySelector(".hfm, .hf-flash-espera"),
   escuro: () => escuroAgora(), comecar: () => false, mover() {}, terminar() {},
 });
 S.telaApp = telas.app;
-S.telaAppDe = (w) => { try { return w === pagina?.f.contentWindow ? (/\/(suporte|notas|configuracoes|social)\.html$/.test(w.location.pathname) ? cima.app : null) : w === quadros.feed?.contentWindow ? diario.app : w === quadros.mural?.contentWindow ? comunidade.app : telas.app; } catch { return telas.app; } };
+S.telaAppDe = (w) => { try { return w === pagina?.f.contentWindow ? (/\/(suporte|notas|configuracoes|social|notificacoes)\.html$/.test(w.location.pathname) ? cima.app : null) : w === quadros.feed?.contentWindow ? diario.app : w === quadros.mural?.contentWindow ? comunidade.app : telas.app; } catch { return telas.app; } };
 window.__hfTelasApp = (o) => (cima.dono() ? cima : diario.dono() ? diario : comunidade.dono() ? comunidade : telas).doApp(o);
 S.msgApp = msgs.app;
 S.msgMudou = () => msgs.mudou();
@@ -586,7 +601,7 @@ Object.assign(S, {
     return k;
   },
   nomeDe: (k) => NOMES[k] || "",
-  porCima, abrirFlash, abrirPerfil, perfilFechou: descerPerfil, abrirPagina, abrirConversa: (id) => (perfilCima || pagina ? (semPagina(() => semPerfil(() => abrirConversa(id))), true) : abrirConversa(id)),
+  porCima, abrirFlash, abrirPublicacao, abrirPerfil, perfilFechou: descerPerfil, abrirPagina, abrirConversa: (id) => (perfilCima || pagina ? (semPagina(() => semPerfil(() => abrirConversa(id))), true) : abrirConversa(id)),
   // Ligação minimizada: a pílula fica AQUI, na página de cima, por cima de todas as abas (chamadas.js minimizar).
   chamadaMini: (dados) => criarMini(document, dados),
 });

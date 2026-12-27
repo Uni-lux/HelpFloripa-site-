@@ -5,7 +5,7 @@
 //   app → página: window.__hfTelaDoApp({ acao: "toque" | "segurar" | "puxar" | "menu" | "resposta" | "aviso", ... }) (telas-nativas.js, na casca).
 // Janela, folha ou visor aberto na página: a tela do app sai da frente e volta quando fecha.
 import { retratar, rgb, n1 } from "./retrato.js?v=7";
-import { camadaAberta, camadaSolta, ladosDeCima, irParaOLado } from "./deslizar-flash.js?v=28";
+import { camadaAberta, camadaSolta, ladosDeCima, irParaOLado } from "./deslizar-flash.js?v=29";
 import { casca } from "./quadro-rede.js?v=6";
 
 /** op: { nome (ou () => nome: duas telas na mesma página, cada uma com o desenho dela), topo() → elemento fixo de cima (ou lista deles, um embaixo do outro), blocos() → elementos na ordem da página, pronta(), atualizar(),
