@@ -38,81 +38,67 @@
   <link rel="stylesheet" href="rede.css?v=159" />
   <script type="module" src="firebase.js"></script>
   <script type="module" src="auth-guard.js"></script>
-  <link rel="stylesheet" href="comunidade.css?v=5" />
-  <link rel="stylesheet" href="mural.css?v=11" />
-  <script type="module" src="mural.js?v=205"></script>
-  <script type="module" src="alertas-faixa.js?v=48"></script>
+  <link rel="stylesheet" href="comunidade.css?v=6" />
+  <link rel="stylesheet" href="mural.css?v=12" />
+  <script type="module" src="mural.js?v=206"></script>
+  <script type="module" src="alertas-faixa.js?v=49"></script>
 </head>
 <body class="pg-mural">
+  <!-- Comunidade no estilo do Explorar (27/12/2026): a busca abre uma tela por cima; o lugar ao lado; abas por tipo em texto. -->
   <header class="topo topo-com">
-    <!-- Comunidade: busca e lugar no topo (12/11/2026, como no Instagram), sem a casinha e o sino -->
-    <div class="mu-linha">
-      <label class="mu-busca"><svg class="i s"><use href="#i-lupa"/></svg><span class="sr">Buscar na Comunidade</span><input type="search" id="muBusca" placeholder="Pesquisar na Comunidade" autocomplete="off" enterkeyhint="search" /></label>
-      <button type="button" class="mu-local" id="muLocal" aria-haspopup="dialog"><svg class="i xs"><use href="#i-local"/></svg><span>Todo o Brasil</span></button>
-    </div>
+    <button type="button" class="mu-busca" id="btnBuscaCom"><svg class="i s"><use href="#i-lupa"/></svg><span>Pesquisar</span></button>
+    <button type="button" class="mu-local" id="muLocal" aria-haspopup="dialog"><svg class="i xs"><use href="#i-local"/></svg><span>Brasil</span></button>
   </header>
-  <!-- "+" do lado, como no X (12/11/2026): só no Diário e na Comunidade, no mesmo estilo do quadradinho de antes. -->
   <button type="button" class="fab-hf" id="btnPublicarMural" aria-label="Publicar na Comunidade" title="Publicar na Comunidade"><span class="tc-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span></button>
+
+  <div class="exp-busca" id="muBuscaTela" role="dialog" aria-modal="true" aria-label="Pesquisar na Comunidade" hidden>
+    <div class="eb-topo">
+      <button type="button" class="icone-btn" data-fechar aria-label="Voltar"><svg class="i"><use href="#i-voltar"/></svg></button>
+      <label class="eb-campo"><span class="sr">Pesquisar na Comunidade</span><input type="search" id="muBusca" placeholder="Berço, sofá, bairro..." autocomplete="off" enterkeyhint="search" /></label>
+      <button type="button" class="icone-btn" id="muLimpar" aria-label="Limpar a busca" hidden><svg class="i s"><use href="#i-fechar"/></svg></button>
+    </div>
+    <div class="eb-corpo"><div class="mu-lista" id="muAchados" aria-live="polite"></div></div>
+  </div>
 
   <main class="pagina larga">
     <div class="duas-col">
       <div class="mural">
-        <!-- Topo enxuto no jeito do Diário (10/11/2026): busca + lugar numa linha, "Perto de você" em bolinhas (como a
-             fileira do Flash), filtros compactos e a regra numa linha. Publicar fica no "+" do topo. -->
         <h1 class="sr">Comunidade</h1>
-
-        <!-- Help · Pets · Alertas em cartões (18/11/2026, padrão do site: ícone, nome e o que tem perto) -->
-        <nav class="mu-alertas" id="muAlertas" aria-label="Help e alertas perto de você">
-          <a class="mu-al sos" href="alertas.html?aba=sos"><span class="mu-al-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/><path d="M4.5 12.5h3.5l1.5-2.5 2 4 1.5-2h6"/></svg></span><span class="mu-al-tx"><span>Help</span><small>Pedir ajuda</small></span><b>0</b></a>
-          <a class="mu-al pets" href="alertas.html?aba=pets"><span class="mu-al-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="15.5" rx="4" ry="3.5"/><circle cx="6.5" cy="10.5" r="1.8"/><circle cx="17.5" cy="10.5" r="1.8"/><circle cx="9.5" cy="6.5" r="1.8"/><circle cx="14.5" cy="6.5" r="1.8"/></svg></span><span class="mu-al-tx"><span>Pets</span><small>Perdidos</small></span><b>0</b></a>
-          <a class="mu-al roubos" href="alertas.html?aba=roubos"><span class="mu-al-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 17v-5a5 5 0 0 1 10 0v5"/><path d="M5 17h14v3H5zM12 4V2.5M5.6 6.6 4.5 5.5M18.4 6.6l1.1-1.1"/></svg></span><span class="mu-al-tx"><span>Alertas</span><small>Roubos</small></span><b>0</b></a>
+        <div class="abas-dia" id="abasCom" role="tablist" aria-label="O que mostrar"></div>
+        <nav class="mu-alertas" id="muAlertas" aria-label="Help, alertas e seus anúncios">
+          <a class="mu-al sos" href="alertas.html?aba=sos"><span class="ic"><svg class="i" viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/><path d="M4.5 12.5h3.5l1.5-2.5 2 4 1.5-2h6"/></svg><b>0</b></span><span>Help</span></a>
+          <a class="mu-al pets" href="alertas.html?aba=pets"><span class="ic"><svg class="i" viewBox="0 0 24 24"><ellipse cx="12" cy="15.5" rx="4" ry="3.5"/><circle cx="6.5" cy="10.5" r="1.8"/><circle cx="17.5" cy="10.5" r="1.8"/><circle cx="9.5" cy="6.5" r="1.8"/><circle cx="14.5" cy="6.5" r="1.8"/></svg><b>0</b></span><span>Perdidos</span></a>
+          <a class="mu-al roubos" href="alertas.html?aba=roubos"><span class="ic"><svg class="i" viewBox="0 0 24 24"><path d="M7 17v-5a5 5 0 0 1 10 0v5"/><path d="M5 17h14v3H5zM12 4V2.5M5.6 6.6 4.5 5.5M18.4 6.6l1.1-1.1"/></svg><b>0</b></span><span>Roubos</span></a>
+          <button type="button" class="mu-al meus" id="btnMeus"><span class="ic"><svg class="i"><use href="#i-pessoa"/></svg></span><span>Meus</span></button>
         </nav>
         <section class="mu-combina" id="muCombina" hidden aria-labelledby="muCombinaTit">
-          <div class="mu-combina-cab"><h2 id="muCombinaTit">Combina com você</h2><small>Cruzamos o que você publicou com o que tem perto</small></div>
-          <div class="mu-combina-lista" id="muCombinaLista"></div>
+          <h2 id="muCombinaTit">Combina com você</h2>
+          <div class="mu-lista" id="muCombinaLista"></div>
         </section>
-        <section class="mu-bolhas-sec" id="muPertoSec" hidden aria-label="Perto de você">
-          <div class="mu-bolhas" id="muPerto"></div>
-        </section>
-
-        <div class="mu-barra">
-          <div class="mu-filtros" id="muFiltros" role="tablist" aria-label="Mostrar"></div>
-        </div>
-        <p class="mu-aviso"><svg class="i xs"><use href="#i-alerta"/></svg><span>Só doação, troca e ajuda. Proibido vender.</span><button type="button" class="mu-regras-bt" id="muRegras" aria-haspopup="dialog">Regras</button></p>
-        <div id="muLista" class="mu-lista" aria-live="polite"><div class="mu-carregando"><span></span><span></span><span></span></div></div>
-        <div class="mu-fim"><button type="button" class="btn sec" id="muMais" hidden>Ver mais publicações</button></div>
+        <div class="mu-aviso"><button type="button" class="mu-regras-bt" id="muRegras" aria-haspopup="dialog">Proibido vender · Regras</button><button type="button" class="exp-escolha" id="muOrdem" aria-haspopup="dialog"><span>Recentes</span><svg class="i"><use href="#i-avancar"/></svg></button></div>
+        <div id="muLista" class="mu-lista" aria-live="polite"><div class="exp-esq linhas mu-esq" role="status" aria-label="Carregando"><div><i></i><b></b><b></b></div><div><i></i><b></b><b></b></div><div><i></i><b></b><b></b></div><div><i></i><b></b><b></b></div><div><i></i><b></b><b></b></div><div><i></i><b></b><b></b></div></div></div>
+        <button type="button" class="exp-mais" id="muMais" hidden>Ver mais</button>
+        <div class="exp-fim" id="muFim"></div>
       </div>
 
-      <aside class="lateral some-mobile" aria-label="Atalhos da Comunidade">
+      <aside class="lateral some-mobile" aria-label="Como funciona">
         <div class="cartao mu-lado">
           <h2>Como funciona</h2>
           <ol class="mu-passos">
-            <li><b>Publique</b> o que você doa, troca ou precisa.</li>
-            <li><b>Quem tiver interesse</b> chama você no chat.</li>
-            <li><b>Combinem</b> a entrega em um lugar público e seguro.</li>
+            <li>Publique o que doa, troca ou precisa.</li>
+            <li>Quem tiver interesse chama no chat.</li>
+            <li>Combinem a entrega num lugar público.</li>
           </ol>
-        </div>
-        <div class="cartao mu-lado">
-          <h2>Atalhos</h2>
-          <div class="atalhos">
-            <a href="comunidade.html" class="mu-atalho"><svg class="i s"><use href="#i-grade"/></svg><span>Lista completa e busca</span></a>
-            <a href="comunidade.html?meus=1" class="mu-atalho"><svg class="i s"><use href="#i-pessoa-mais"/></svg><span>Meus anúncios</span></a>
-            <a href="diretrizes.html" class="mu-atalho"><svg class="i s"><use href="#i-doc"/></svg><span>Regras da Comunidade</span></a>
-            <a href="seguranca.html" class="mu-atalho"><svg class="i s"><use href="#i-cadeado"/></svg><span>Dicas de segurança</span></a>
-          </div>
         </div>
       </aside>
     </div>
   </main>
 
-  <!-- "+" do topo: escolher o que publicar -->
-  <div class="folha mu-folha" id="folhaPublicar" role="dialog" aria-modal="true" aria-labelledby="tituloPublicar">
+  <!-- Seus anúncios (27/12/2026): antes o atalho levava a uma página que voltava para cá sem mostrar nada -->
+  <div class="folha mu-folha" id="folhaMeus" role="dialog" aria-modal="true" aria-labelledby="tituloMeus">
     <div class="folha-caixa">
-      <div class="folha-topo"><h2 id="tituloPublicar">Publicar na Comunidade</h2><button type="button" class="icone-btn" data-fechar aria-label="Fechar"><svg class="i"><use href="#i-fechar"/></svg></button></div>
-      <div class="folha-corpo">
-        <div class="mu-pub-lista" id="muTipos"></div>
-        <p class="mu-pub-nota">Tudo de graça: quem tiver interesse chama você no chat.</p>
-      </div>
+      <div class="folha-topo"><h2 id="tituloMeus">Meus anúncios</h2><button type="button" class="icone-btn" data-fechar aria-label="Fechar"><svg class="i"><use href="#i-fechar"/></svg></button></div>
+      <div class="folha-corpo"><div class="mu-lista" id="muMeus"></div></div>
     </div>
   </div>
   <!-- Regras da Comunidade numa janela na própria página (18/11/2026, pedido dele: o link levava para outra página) -->

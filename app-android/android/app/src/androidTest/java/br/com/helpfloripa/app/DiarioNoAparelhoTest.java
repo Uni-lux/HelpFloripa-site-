@@ -103,6 +103,14 @@ public class DiarioNoAparelhoTest {
         arrastar(v.getWidth() / 2f, v.getHeight() * .8f, 0, -v.getHeight() * .55f); assertTrue("rolou", rolagem() > 60); foto("explorar-2");
         montar("explorar-alta-modelo.json"); foto("explorar-3"); toque("1º em alta", 60); assertTrue("linha do Em alta " + pediu, pediu.stream().anyMatch(x -> x.startsWith("toque:1º em alta")));
     }
+    /** A Comunidade (t-comunidade-app.mjs app 360, e claro): atalhos redondos, linhas com foto, abas, segurar e o "+". */
+    @Test public void comunidade() throws Exception {
+        montar("comunidade-modelo.json"); foto("comunidade-1"); toque("Pesquisar", 60); toque("Trocas", 60); assertTrue("busca e abas " + pediu, pediu.contains("toque:Pesquisar") && pediu.contains("toque:Trocas"));
+        toque("Meus", 60); toque("Publicar na Comunidade", 60); assertTrue("atalho e + " + pediu, pediu.contains("toque:Meus") && pediu.contains("toque:Publicar na Comunidade"));
+        toque("Violão por", 900); assertTrue("segurar " + pediu, pediu.stream().anyMatch(x -> x.startsWith("segurar:Violão por")));
+        arrastar(v.getWidth() / 2f, v.getHeight() * .8f, 0, -v.getHeight() * .55f); assertTrue("rolou", rolagem() > 60); foto("comunidade-2");
+        montar("comunidade-modelo-claro.json"); foto("comunidade-3");
+    }
     @Test public void claro() throws Exception { montar("feed-modelo-claro.json"); foto("feed-5-claro"); }
     /** Vídeo tocando no lugar dele: files/video.mp4 no lugar da 1ª foto. */
     @Test public void video() throws Exception {

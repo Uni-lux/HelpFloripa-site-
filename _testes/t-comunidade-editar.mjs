@@ -39,7 +39,6 @@ try {
   await abrir(); await p.getByRole("button", { name: /Editar/ }).first().click(); await p.waitForSelector(".cm-form", { timeout: 10000 });
   await campo("Descrição", "textarea").fill("Mudei a descrição logo depois.");
   await p.setInputFiles("#cmArquivo", garantirImagem("saida/ce-2.png", 800, 900)); await p.waitForTimeout(1200);
-  if (!(await p.isChecked("#cmAceite"))) await p.check("#cmAceite");
   await p.locator(".cm-form .cm-btn.pri").click(); await p.waitForTimeout(3500);
   d = (await meus())[0].data();
   ok(d.descricao === "Mudei a descrição logo depois.", "editou logo depois de publicar");
@@ -49,7 +48,7 @@ try {
   ok(conta?.anu === 1 && conta.ultimoItem === (await meus())[0].id, "o anúncio contou 1 no limite do dia");
   if (await p.locator(".cm-form").count()) await p.reload();
   await p.waitForTimeout(800);
-  await abrir(); await p.getByRole("button", { name: "Marcar como reservado" }).click(); await p.waitForTimeout(1500);
+  await abrir(); await p.getByRole("button", { name: "Mais opções" }).click(); await p.getByRole("button", { name: "Marcar como reservado" }).click(); await p.waitForTimeout(1500);
   ok((await meus())[0].data().status === "reservado", "marcou como reservado");
   // Um anúncio de 2 dias atrás: marcar "Disponível de novo" sobe; e o 11º anúncio do dia avisa.
   const velho = new Date(Date.now() - 48 * 3600e3);
@@ -58,7 +57,7 @@ try {
   await p.reload(); await p.waitForSelector("#cmGrade", { timeout: 20000 }); await p.waitForTimeout(2500);
   await p.evaluate(() => { for (const x of document.querySelectorAll("details")) x.open = true; });
   await p.goto(BASE + "comunidade.html?item=" + (await meus())[0].id); await p.waitForTimeout(3000);
-  await p.getByRole("button", { name: "Disponível de novo" }).click(); await p.waitForTimeout(1500);
+  await p.getByRole("button", { name: "Mais opções" }).click(); await p.getByRole("button", { name: "Disponível de novo" }).click(); await p.waitForTimeout(1500);
   d = (await meus())[0].data();
   ok(d.status === "disponivel" && Date.now() - d.atualizadoEm.toMillis() < 60000, "depois de 24 h, voltar a disponível sobe o anúncio");
   await p.goto(BASE + "comunidade.html"); await p.waitForSelector("#cmGrade", { timeout: 20000 }); await p.waitForTimeout(1500);

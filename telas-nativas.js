@@ -3,8 +3,8 @@
 // Mesmo combinado do Mensagens (msgs-nativa.js): a tela do app fica POR CIMA do quadro e acima da barra de baixo, que continua a da página;
 // tocar, deslizar e voltar mostram sempre a mesma. O desenho vem da própria página (tela-nativa.js): um modelo só.
 // O app guarda a última cópia do seu Perfil: ele abre na hora, e a página assume quando termina de carregar.
-import { camadaAberta } from "./deslizar-flash.js?v=26";
-import { nativaLigada } from "./msgs-nativa.js?v=16";
+import { camadaAberta } from "./deslizar-flash.js?v=27";
+import { nativaLigada } from "./msgs-nativa.js?v=17";
 
 // false = o Perfil e as Configurações da página, como antes (vale sem app novo); true = junto com o Mensagens do app.
 const PERFIL_NATIVO = true;
@@ -13,9 +13,10 @@ const PERFIL_NATIVO = true;
 const QUADROS = {
   perfil: { "usuarios.html": "perfil", "configuracoes.html": "config", "social.html": "social" },
   pagina: { "suporte.html": "suporte", "notas.html": "notas", "configuracoes.html": "config", "social.html": "social" }, // 27/12/2026: abertas por cima da aba (rede-app.js abrirPagina); servem para qualquer app com as telas
+  mural: { "mural.html": "comunidade" }, // 27/12/2026
   feed: { "feed.html": "diario" }, // e "explorar", no mesmo quadro (27/12/2026). 26/12/2026: precisa do app com TelaRetrato versão 2 (rolagem avisada, dois toques, vídeo)
 };
-const VERSAO_APP = { perfil: 1, feed: 2, pagina: 1 };
+const VERSAO_APP = { perfil: 1, feed: 2, mural: 2, pagina: 1 };
 const GUARDADAS = /^(perfil|diario)$/; // só destas o app guarda uma cópia (TelasPlugin.preparar)
 const arq = (l) => l.pathname.split("/").pop();
 let naFrente = null; // qual quadro está com a tela do app à vista (o app mostra uma por vez)

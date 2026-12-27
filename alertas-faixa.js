@@ -2,7 +2,7 @@
 // Faixa "SOS · Pets · Alertas" no Mural da Comunidade: quantos pedidos de ajuda, pets perdidos e alertas de
 // roubo há perto agora (leva para alertas.html). Lê só quando há posição guardada (GPS do aparelho).
 // =====================================================
-import { sosPerto } from "./sos-perto.js?v=39";
+import { sosPerto } from "./sos-perto.js?v=40";
 import { vizinhos } from "./alertas-base.js?v=3";
 import { posicaoGuardada } from "./perto.js?v=3";
 import { EM_BREVE } from "./em-breve.js?v=4";
@@ -30,7 +30,7 @@ const ms = (t) => (t?.toMillis ? t.toMillis() : 0);
     const db = window.firebaseDb, perto = vizinhos(pos.lat, pos.lng, 4);
     const contar = (sel, n) => {
       const b = faixa.querySelector(sel + " b"); if (b) { b.textContent = n > 9 ? "9+" : String(n); b.classList.toggle("tem", n > 0); }
-      const s = faixa.querySelector(sel + " small"); if (s && n > 0) s.textContent = `${n > 9 ? "9+" : n} perto`;
+      if (n > 0) b?.closest("a").setAttribute("aria-label", `${b.closest("a").lastElementChild.textContent}, ${n > 9 ? "mais de 9" : n} perto`);
     };
     const [, pets, oc] = await Promise.all([
       null, // o Help vem do servidor, por fora: não segura os outros dois

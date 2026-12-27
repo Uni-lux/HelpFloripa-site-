@@ -1,152 +1,136 @@
 // =====================================================
-// Mural da Comunidade (mural.html, item "Comunidade" da barra de baixo): as publicações das pessoas — doações,
-// trocas, pedidos de ajuda, quartos para dividir e achados e perdidos — no jeito de rede social, perto de você.
+// Comunidade (mural.html, item "Comunidade" da barra de baixo): doações, trocas, pedidos de ajuda, quartos para dividir e
+// achados e perdidos, perto de você. Refeita em 27/12/2026 no estilo do Explorar: abas em texto por tipo, anúncios em linhas,
+// busca numa tela por cima, seus anúncios numa folha; desenhada também pelo app do Android (tela-nativa.js).
 // Os dados são os mesmos da Comunidade (coleção comunidade, comunidade.html): publicar, ver o anúncio inteiro e
 // chamar no chat acontecem lá (comunidade.html?novo=TIPO&volta=mural · ?item=ID). Sem venda e sem cobrança.
 // Leituras: cidade → estado → Brasil (por-local.js, mesmo cache da comunidade.html) e os perfis dos autores em lote.
 // =====================================================
-import { ligarPuxar } from "./puxar-atualizar.js?v=25";
+import { ligarPuxar } from "./puxar-atualizar.js?v=26";
 import { maisNovo, marcoOu, haNovidade, pilulaNovidades, conferirDeTempos } from "./novidades.js?v=1";
-import { $, el, icone, pintarAvatar, toast, fb, eu, dados, escondido, iniciarRede, montarBarraRede, pintarBarraRede, ouvirAvisos, abrirFolha, fecharFolha } from "./rede.js?v=270";
+import { $, el, toast, fb, eu, dados, escondido, iniciarRede, montarBarraRede, pintarBarraRede, ouvirAvisos, abrirFolha, fecharFolha, abrirOpcoes, nomeCurto, ganchos } from "./rede.js?v=271";
 import { CAT_COM, comunidadeNoAr, iconeCom } from "./comunidade-cartao.js?v=4";
 import { lerPorLocal } from "./por-local.js?v=2";
 import { docsComValidade, docsPorIds, buscarDeNovo, leitorRapido } from "./leituras.js?v=9";
 import { lerLocal, rotuloLocal, escolherLocal, aoMudarLocal, atualizarPeloGps, salvarLocal, marcarManual } from "./local-escolhido.js?v=3";
 import { buscarNoServidor, semAcento } from "./busca.js?v=1";
 import { minhaPosicao, comDistancia, textoDistancia, pedirLocalizacao, esquecerPosicao, posicaoGuardada } from "./perto.js?v=3";
-import { cartaoOp, grupoOps } from "./cartoes-op.js?v=2";
+import { segurarTile } from "./previa-pub.js?v=4";
+import { ligarTelaNativa } from "./tela-nativa.js?v=17";
 
-const ROSA = "#e5487f";
-const POR_VEZ = 12;
-// O que cada tipo diz na publicação ("Ana está doando") e o botão de ação (os mesmos da comunidade.html).
+const POR_VEZ = 20;
+// Nome da aba e da opção no "+".
 const TIPOS = {
-  doacao: { verbo: "está doando", acao: "Quero receber", chamada: "Doar", dica: "algo que não usa" },
-  troca: { verbo: "quer trocar", acao: "Quero trocar", chamada: "Trocar", dica: "uma coisa por outra" },
-  pedido: { verbo: "está precisando de", acao: "Posso ajudar", chamada: "Pedir", dica: "ajuda ou um item" },
-  quarto: { verbo: "tem um quarto para dividir", acao: "Tenho interesse", chamada: "Quarto", dica: "dividir a moradia" },
-  achados: { verbo: "perdeu", acao: "Falar com quem postou", chamada: "Achados", dica: "perdeu ou encontrou" }
+  doacao: { aba: "Doações", chamada: "Doar", icone: "presente" },
+  troca: { aba: "Trocas", chamada: "Trocar", icone: "troca" },
+  pedido: { aba: "Pedidos", chamada: "Pedir ajuda", icone: "mao" },
+  quarto: { aba: "Quartos", chamada: "Dividir quarto", icone: "cama" },
+  achados: { aba: "Achados", chamada: "Perdi ou encontrei", icone: "lupa" }
 };
 const ms = (t) => t?.toMillis?.() ?? (t?.seconds ? t.seconds * 1000 : 0);
 const fotoOk = (u) => typeof u === "string" && (/^data:image\/(jpeg|png|webp);base64,/.test(u) || /^https:\/\/firebasestorage\.googleapis\.com\//.test(u));
-const moeda = (v) => Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const moeda = (v) => Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: Number(v) % 1 ? 2 : 0 });
 function haQuanto(t) {
   const m = Math.max(0, Math.floor((Date.now() - ms(t)) / 60000));
   if (m < 1) return "agora"; if (m < 60) return `há ${m} min`;
   const h = Math.floor(m / 60); if (h < 24) return `há ${h} h`;
-  const d = Math.floor(h / 24); return d === 1 ? "ontem" : d < 30 ? `há ${d} dias` : "há mais de um mês";
+  const d = Math.floor(h / 24); return d === 1 ? "ontem" : d < 7 ? `há ${d} dias` : `há ${Math.floor(d / 7)} sem`;
 }
-const verbo = (a) => (a.categoria === "achados" && a.achado?.tipo === "encontrado" ? "encontrou" : TIPOS[a.categoria]?.verbo || "publicou");
-function selo(a) {
-  if (a.categoria === "doacao") return "De graça";
-  if (a.categoria === "quarto") return Number(a.quarto?.rateio) > 0 ? `Divisão ${moeda(a.quarto.rateio)}/mês` : "Dividir contas";
+// O que a linha diz primeiro: o que é, na palavra mais curta.
+function oQue(a) {
+  if (a.categoria === "quarto") return Number(a.quarto?.rateio) > 0 ? `Quarto · ${moeda(a.quarto.rateio)}/mês` : "Quarto";
   if (a.categoria === "achados") return a.achado?.tipo === "encontrado" ? "Encontrado" : "Perdido";
-  if (a.categoria === "pedido") return "Precisa de ajuda";
-  return "Sem dinheiro";
+  return { doacao: "Doação", troca: "Troca", pedido: "Precisa" }[a.categoria] || "";
 }
 
 let todos = [], perfisAut = new Map(), filtro = "", mostrados = POR_VEZ, posEu = null, maisAntigo = null, maisNoServidor = false;
-let termo = "", ordem = "recentes", tBusca = 0;
+let termo = "", ordem = "recentes", tBusca = 0, telaApp = null, pronto = false, lendoMais = false, falhouMais = false, fimVisto = null;
 const link = (k) => `comunidade.html?novo=${k}&volta=mural`;
 
-// ---------- "+" do topo: escolher o que publicar (folha) ----------
-function pintarTipos() {
-  const w = $("muTipos"); w.replaceChildren();
-  Object.entries(CAT_COM).forEach(([k, c]) => {
-    const a = el("a", "mu-pub"); a.href = link(k); a.style.setProperty("--cc", c.cor);
-    const bola = el("span", "mu-pub-ic"); bola.appendChild(iconeCom(k));
-    const tx = el("span", "mu-pub-tx"); tx.append(el("b", null, TIPOS[k].chamada), el("small", null, TIPOS[k].dica));
-    a.append(bola, tx, icone("avancar", "i xs mu-pub-seta"));
-    a.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); fecharFolha("folhaPublicar"); setTimeout(() => abrirNaComunidade(link(k)), 120); });
-    w.appendChild(a);
-  });
+// ---------- "+": o que publicar ----------
+function abrirPublicar() {
+  if (filtro) { abrirNaComunidade(link(filtro)); return; } // na aba de um tipo, já é ele
+  abrirOpcoes("Publicar", Object.entries(TIPOS).map(([k, t]) => ({ rotulo: t.chamada, icone: t.icone, fn: () => abrirNaComunidade(link(k)) })));
 }
-function abrirPublicar() { abrirFolha("folhaPublicar"); }
 function pintarLocal() {
   const l = lerLocal();
   // Só a cidade (sem "/SC") para caber ao lado da busca; o nome inteiro fica no título.
   $("muLocal").querySelector("span").textContent = l.uf ? (l.cidade || rotuloLocal(l)).replace(/\/[A-Z]{2}$/, "") : "Brasil";
-  $("muLocal").title = "Você está em " + rotuloLocal(l);
+  $("muLocal").title = "Você está em " + rotuloLocal(l); $("muLocal").setAttribute("aria-label", "Onde você está: " + rotuloLocal(l));
 }
 
-// ---------- filtros (só os nomes, como no Diário) + "Mais perto" quando há posição ----------
-function pintarFiltros() {
-  const w = $("muFiltros"), base = visiveis(false);
-  w.replaceChildren();
-  [["", "Tudo"], ...Object.keys(CAT_COM).map((k) => [k, CAT_COM[k].plural])].forEach(([k, nome]) => {
-    const b = el("button", "mu-chip"); b.type = "button"; b.setAttribute("role", "tab"); b.dataset.k = k;
-    b.setAttribute("aria-selected", String(k === filtro));
-    if (k && k !== filtro && !base.some((a) => a.categoria === k)) b.classList.add("zero");
-    if (k) b.style.setProperty("--cc", CAT_COM[k].cor);
-    b.textContent = nome;
-    b.addEventListener("click", () => { filtro = k; mostrados = POR_VEZ; pintarFiltros(); pintarPerto(); pintarLista(); });
-    w.appendChild(b);
-  });
-  if (posEu) {
-    const o = el("button", "mu-chip mu-ordem"); o.type = "button"; o.setAttribute("aria-pressed", String(ordem === "perto"));
-    o.append(icone("local", "i xs"), document.createTextNode("Mais perto"));
-    o.addEventListener("click", () => { ordem = ordem === "perto" ? "recentes" : "perto"; mostrados = POR_VEZ; pintarFiltros(); pintarLista(); });
-    w.appendChild(o);
-  } else ordem = "recentes";
+// ---------- abas por tipo (toque ou dedo para o lado) e a ordem ----------
+const rolagemDe = {};
+function pintarAbas() {
+  const w = $("abasCom"), lista = [["", "Tudo"], ...Object.entries(TIPOS).map(([k, t]) => [k, t.aba])];
+  if (w.children.length !== lista.length) w.replaceChildren(...lista.map(([k, nome]) => {
+    const b = el("button"); b.type = "button"; b.setAttribute("role", "tab"); b.dataset.k = k; b.appendChild(el("span", null, nome));
+    b.addEventListener("click", () => irAba(k)); return b;
+  }));
+  for (const b of w.children) b.setAttribute("aria-selected", String(b.dataset.k === filtro));
+}
+function irAba(k) {
+  if (k === filtro) { scrollTo({ top: 0, behavior: "smooth" }); return; }
+  rolagemDe[filtro] = [scrollY, mostrados]; filtro = k; const [y, n] = rolagemDe[k] || [0, POR_VEZ]; mostrados = n; falhouMais = false;
+  pintarAbas(); pintarTopo(); pintarLista();
+  scrollTo({ top: y, behavior: "instant" }); window.__hfMostrarTopo?.(); telaApp?.ir(y);
+}
+function escolherOrdem() {
+  const por = (o) => { ordem = o; mostrados = POR_VEZ; pintarTopo(); pintarLista(); };
+  abrirOpcoes("Ordenar", [
+    { rotulo: "Recentes", marcado: ordem === "recentes", fn: () => por("recentes") },
+    { rotulo: "Mais perto", marcado: ordem === "perto", fn: async () => {
+      if (!posEu) { await pedirLocalizacao().catch(() => null); posEu = await minhaPosicao(dados).catch(() => null); if (posEu) await comDistancia(todos, posEu).catch(() => {}); }
+      if (posEu) por("perto"); else toast("Sem a sua localização não dá para ordenar por distância.");
+    } }
+  ]);
+}
+function pintarTopo() {
+  $("muAlertas").hidden = !!filtro; pintarCombina();
+  $("muOrdem").querySelector("span").textContent = ordem === "perto" ? "Mais perto" : "Recentes";
 }
 
-// ---------- publicações ----------
-// O lugar escolhido primeiro (cidade, depois estado), e dentro de cada um, as mais novas.
+// ---------- anúncios ----------
+// O lugar escolhido primeiro (cidade, depois estado), e dentro de cada um, os mais novos.
 function doLugar(a) { const l = lerLocal(); if (!l.uf) return 0; if (l.cidadeIbge && Number(a.cidadeIbge) === Number(l.cidadeIbge)) return 2; return a.uf === l.uf ? 1 : 0; }
 const kmDe = (a) => (Number.isFinite(a._km) ? a._km : Infinity);
 const textoDe = (a) => (a._txt ||= semAcento([a.titulo, a.descricao, a.bairro, a.cidade, CAT_COM[a.categoria]?.nome].filter(Boolean).join(" ")));
-function visiveis(comFiltro = true, comBusca = true) {
-  const t = comBusca ? semAcento(termo).split(/\s+/).filter(Boolean) : [];
-  return todos.filter((a) => comunidadeNoAr(a) && !escondido(a.donoId) && (!comFiltro || !filtro || a.categoria === filtro) && t.every((x) => textoDe(a).includes(x)))
+function visiveis(tipo = filtro, busca = "") {
+  const t = semAcento(busca).split(/\s+/).filter(Boolean);
+  return todos.filter((a) => comunidadeNoAr(a) && !escondido(a.donoId) && (!tipo || a.categoria === tipo) && t.every((x) => textoDe(a).includes(x)))
     .sort(ordem === "perto" && posEu ? (a, b) => kmDe(a) - kmDe(b) || ms(b.atualizadoEm) - ms(a.atualizadoEm)
       : (a, b) => doLugar(b) - doLugar(a) || ms(b.atualizadoEm || b.criadoEm) - ms(a.atualizadoEm || a.criadoEm));
 }
-function cartao(a) {
-  const c = CAT_COM[a.categoria] || CAT_COM.doacao, t = TIPOS[a.categoria] || TIPOS.doacao;
-  const p = perfisAut.get(a.donoId) || {};
-  const nome = p.nome || "Alguém da comunidade";
-  const art = el("article", "mu-post"); art.style.setProperty("--cc", c.cor); art.dataset.id = a.id; art.dataset.cat = a.categoria;
-  // Cabeçalho: foto, "Ana está doando", onde e quando, etiqueta do tipo.
-  const cab = el("header", "mu-cab");
-  const av = el("a", "avatar"); av.href = `usuarios.html?perfil=${encodeURIComponent(a.donoId)}`; av.setAttribute("aria-label", "Perfil de " + nome);
-  pintarAvatar(av, p.fotoPerfil, nome);
-  const quem = el("div", "mu-quem");
-  const linha = el("p"); const nm = el("a", "mu-nome", nome); nm.href = av.href;
-  linha.append(nm, document.createTextNode(" " + verbo(a)));
-  const onde = [a.bairro, a.cidade].filter(Boolean).join(", ");
-  const dist = Number.isFinite(a._km) && a._km !== Infinity ? textoDistancia(a._km, a._aprox) : "";
-  quem.append(linha, el("small", null, [dist, onde, haQuanto(a.atualizadoEm || a.criadoEm)].filter(Boolean).join(" · ")));
-  const tag = el("span", "mu-tag"); tag.append(iconeCom(a.categoria), document.createTextNode(c.nome));
-  cab.append(av, quem, tag);
-  if (Date.now() - ms(a.criadoEm || a.atualizadoEm) < 24 * 3600e3) art.classList.add("novo");
-  art.appendChild(cab);
-  // Corpo: título, descrição (3 linhas) e a foto.
-  const corpo = el("a", "mu-corpo"); corpo.href = `comunidade.html?item=${encodeURIComponent(a.id)}&de=mural`;
-  corpo.appendChild(el("h2", null, a.titulo || c.nome));
-  if (a.descricao) corpo.appendChild(el("p", "mu-desc", a.descricao));
-  const fotos = (a.fotos || []).filter(fotoOk);
-  if (fotos.length) {
-    const f = el("div", "mu-foto"); const img = new Image(); img.src = fotos[0]; img.alt = a.titulo || ""; img.loading = "lazy"; img.decoding = "async";
-    f.appendChild(img);
-    if (fotos.length > 1) f.appendChild(el("span", "mu-foto-n", `+${fotos.length - 1}`));
-    f.appendChild(el("span", "mu-selo", selo(a)));
-    if (dist) f.appendChild(el("span", "mu-dist", dist));
-    corpo.appendChild(f);
-  } else {
-    const f = el("div", "mu-foto sem"); const ic = el("span", "mu-foto-em"); ic.appendChild(iconeCom(a.categoria)); f.append(ic, el("span", "mu-selo", selo(a)));
-    if (dist) f.appendChild(el("span", "mu-dist", dist));
-    corpo.appendChild(f);
-  }
-  art.appendChild(corpo);
-  // Rodapé: situação, compartilhar e a ação do tipo (abre o anúncio, onde dá para chamar no chat).
-  const rod = el("footer", "mu-rod");
-  const st = el("span", "mu-status" + (a.status === "reservado" ? " reservado" : ""), a.status === "reservado" ? "Reservado" : "Disponível");
-  const comp = el("button", "mu-btn"); comp.type = "button"; comp.setAttribute("aria-label", "Compartilhar"); comp.title = "Compartilhar";
-  comp.appendChild(icone("compartilhar"));
-  comp.addEventListener("click", () => compartilhar(a));
-  const ac = el("a", "mu-acao", a.donoId === eu?.uid ? "Ver meu anúncio" : t.acao); ac.href = corpo.href;
-  rod.append(st, el("span", "mu-esp"), comp, ac);
-  art.appendChild(rod);
-  return art;
+// Onde: a distância quando é de verdade (com o ponto); senão o bairro, e a cidade só se não for a escolhida.
+function onde(a) {
+  if (Number.isFinite(a._km) && !a._aprox) return textoDistancia(a._km);
+  const l = lerLocal(), aqui = l.cidadeIbge && Number(a.cidadeIbge) === Number(l.cidadeIbge);
+  return [a.bairro, aqui && a.bairro ? "" : a.cidade].filter(Boolean).join(", ");
+}
+function fotoDe(a) {
+  const f = el("span", "mu-foto"), fotos = (a.fotos || []).filter(fotoOk);
+  if (fotos.length) { const i = new Image(); i.src = fotos[0]; i.alt = ""; i.loading = "lazy"; i.decoding = "async"; f.appendChild(i); if (fotos.length > 1) f.appendChild(el("i", "mu-foto-n", String(fotos.length))); }
+  else f.appendChild(iconeCom(a.categoria));
+  return f;
+}
+/** Uma linha: foto, título, o que é e onde, quem e quando. nota = texto no lugar de "quem". */
+function linha(a, nota = "") {
+  const c = CAT_COM[a.categoria] || CAT_COM.doacao, meu = a.donoId === eu?.uid, p = perfisAut.get(a.donoId) || {};
+  const l = el("a", "mu-post"); l.href = `comunidade.html?item=${encodeURIComponent(a.id)}&de=mural`; l.dataset.id = a.id; l.dataset.cat = a.categoria;
+  const tx = el("span", "mu-tx");
+  tx.append(el("strong", null, a.titulo || c.nome), el("small", null, [oQue(a), onde(a)].filter(Boolean).join(" · ")),
+    el("small", null, nota || [meu ? "Você" : nomeCurto(p.nome) || "Alguém da comunidade", haQuanto(a.atualizadoEm || a.criadoEm)].join(" · ")));
+  l.append(fotoDe(a), tx); const f0 = (a.fotos || [])[0] || ""; l._ass = [a.id, tx.textContent, f0.length, f0.slice(-60), (a.fotos || []).length].join("|");
+  segurarTile(l, () => opcoesDe(a));
+  return l;
+}
+function opcoesDe(a) {
+  const meu = a.donoId === eu?.uid, nome = nomeCurto(perfisAut.get(a.donoId)?.nome);
+  abrirOpcoes(a.titulo || "Anúncio", [
+    { rotulo: "Compartilhar", icone: "compartilhar", fn: () => compartilhar(a) },
+    !meu && { rotulo: nome ? `Ver perfil de ${nome}` : "Ver perfil", icone: "pessoa", fn: () => ganchos.abrirPerfil(a.donoId) },
+    !meu && { rotulo: "Denunciar", icone: "alerta", perigo: true, fn: async () => { const m = await carregarCom(); m.denunciarAnuncio(a); } }
+  ]);
 }
 async function compartilhar(a) {
   const url = new URL(`comunidade.html?item=${encodeURIComponent(a.id)}`, location.href).href;
@@ -157,39 +141,15 @@ async function compartilhar(a) {
   } catch {}
 }
 let leitura = { erro: false, foraDoAr: 0 };
-function vazio() {
-  const v = el("div", "mu-vazio");
-  const c = filtro ? CAT_COM[filtro] : null, l = lerLocal();
-  if (leitura.erro && !todos.length) {
-    const icE = el("span", "mu-vazio-em"); icE.appendChild(iconeCom("comunidade"));
-    v.append(icE, el("strong", null, "Não deu para carregar a Comunidade agora"), el("p", null, "Confira a internet e tente de novo. Se continuar, fale com a gente pelo Suporte."));
-    const b = el("button", "mu-acao", "Tentar de novo"); b.type = "button";
-    b.addEventListener("click", async () => { b.disabled = true; b.textContent = "Carregando..."; buscarDeNovo(); await carregar().catch(() => {}); pintarTudo(); });
-    const bts = el("div", "mu-vazio-bts"); bts.appendChild(b); v.appendChild(bts); return v;
-  }
-  if (termo) {
-    const icB = el("span", "mu-vazio-em"); icB.appendChild(iconeCom("busca"));
-    v.append(icB, el("strong", null, `Nada com “${termo}” por aqui`), el("p", null, "Tente outra palavra ou publique um pedido: quem tiver pode oferecer."));
-    const b = el("button", "mu-acao", "Limpar a busca"); b.type = "button"; b.addEventListener("click", () => { termo = ""; $("muBusca").value = ""; pintarTudo(); });
-    const p = el("a", "mu-acao sec", "Pedir isso na Comunidade"); p.href = link("pedido");
-    const bts = el("div", "mu-vazio-bts"); bts.append(b, p); v.appendChild(bts); return v;
-  }
-  const icV = el("span", "mu-vazio-em"); icV.appendChild(iconeCom(filtro || "comunidade"));
-  v.append(icV,
-    el("strong", null, c ? `Nenhuma publicação de ${c.plural.toLowerCase()} ${l.uf ? "em " + rotuloLocal(l) : "por aqui"}` : `Ainda não tem publicações ${l.uf ? "em " + rotuloLocal(l) : "por aqui"}`),
-    el("p", null, leitura.foraDoAr && !c
-      ? `${leitura.foraDoAr === 1 ? "O anúncio daqui está reservado, concluído ou passou de 60 dias" : `Os ${leitura.foraDoAr} anúncios daqui estão reservados, concluídos ou passaram de 60 dias`} (depois disso precisam ser renovados). Publique o seu ou renove em Meus anúncios.`
-      : "Seja a primeira pessoa! Quem estiver perto vê a sua publicação e chama você no chat."));
-  // Cartões no padrão do site (18/11/2026): o que publicar e, embaixo, ver em todo o Brasil ou convidar alguém.
-  const ICO_TIPO = { doacao: "presente", pedido: "maoAjuda", troca: "trocar" };
-  const DESC_TIPO = { doacao: "Algo que você não usa mais, de graça", pedido: "Ajuda ou um item que está faltando", troca: "Uma coisa sua por outra" };
-  v.appendChild(grupoOps(["doacao", "pedido", "troca"].map((k) => cartaoOp({ nome: TIPOS[k].chamada, desc: DESC_TIPO[k], icone: ICO_TIPO[k], dados: { novo: k }, aoTocar: () => abrirNaComunidade(link(k)) })), { colunas: 1, unico: false, rotulo: "Publicar" }));
-  const extras = [];
-  if (l.uf) extras.push(cartaoOp({ nome: "Ver em todo o Brasil", desc: "Publicações de outras cidades", icone: "brasil", aoTocar: () => { salvarLocal({}); marcarManual(true); trocarLugar(); } }));
-  extras.push(cartaoOp({ nome: "Convidar alguém", desc: "Quanto mais gente, mais ajuda", icone: "convidar", aoTocar: async () => { const url = new URL("comunidade.html", location.href).href; try { if (navigator.share) await navigator.share({ title: "Comunidade do Help Floripa", text: "Doe, troque e peça ajuda perto de você, de graça:", url }); else { await navigator.clipboard.writeText(url); toast("Link copiado"); } } catch {} } }));
-  const g2 = grupoOps(extras, { colunas: 1, unico: false }); g2.classList.add("mu-vazio-extras");
-  v.appendChild(g2);
-  return v;
+const botao = (texto, fn) => { const b = el("button", "exp-mais", texto); b.type = "button"; b.addEventListener("click", () => fn(b)); return b; };
+function vazio(titulo, texto, ...botoes) { const v = el("div", "exp-vazio mu-vazio"); v.append(el("strong", null, titulo), el("small", null, texto), ...botoes.filter(Boolean)); return v; }
+function vazioDaLista() {
+  const l = lerLocal(), t = filtro && TIPOS[filtro];
+  if (leitura.erro && !todos.length) return vazio("Não deu para carregar", "Confira a internet e tente de novo.", botao("Tentar de novo", async (b) => { b.disabled = true; b.textContent = "Carregando..."; buscarDeNovo(); await carregar().catch(() => {}); pintarTudo(); }));
+  // Não promete "nada" quando só não há anúncio NO AR: vencidos e reservados a pessoa ainda pode renovar.
+  const texto = leitura.foraDoAr && !filtro ? "Os anúncios daqui já foram combinados ou passaram de 60 dias. Os seus você renova em Meus." : "Quem publicar primeiro aparece para todo mundo daqui.";
+  return vazio(t ? `Nada em ${t.aba} por aqui` : "Nada por aqui ainda", texto, botao(t ? t.chamada : "Publicar", abrirPublicar),
+    l.uf && botao("Ver em todo o Brasil", () => { salvarLocal({}); marcarManual(true); trocarLugar(); }));
 }
 
 // ---------- "Combina com você" (18/11/2026): cruza o que a pessoa publicou com o que tem perto ----------
@@ -214,54 +174,79 @@ async function carregarMeus() {
   try { meus = (await fb.getDocs(fb.query(fb.collection(fb.db, "comunidade"), fb.where("donoId", "==", eu.uid), fb.limit(10)))).docs.map((d) => ({ id: d.id, ...d.data() })).filter(comunidadeNoAr); }
   catch { meus = []; }
 }
-const VERBO_MEU = { pedido: "Você pediu", doacao: "Você está doando", troca: "Você quer trocar", achados: "Você publicou" };
+let combinam = new Set(); // já aparecem em "Combina com você": não se repetem na lista
+const MEU = { pedido: "Você pediu", doacao: "Você doa", troca: "Você troca", achados: "Você publicou" };
 function pintarCombina() {
-  const sec = $("muCombina"); if (!sec) return;
-  const pares = [];
-  if (!termo && !filtro && meus.length) {
+  const sec = $("muCombina"), pares = [];
+  if (!filtro && meus.length) {
     const usados = new Set();
     for (const m of meus) {
-      todos.filter((a) => a.donoId !== eu.uid && comunidadeNoAr(a)).map((a) => ({ a, n: pontuar(m, a) })).filter((x) => x.n > 0).sort((x, y) => y.n - x.n).slice(0, 3)
+      todos.filter((a) => a.donoId !== eu.uid && comunidadeNoAr(a) && !escondido(a.donoId)).map((a) => ({ a, n: pontuar(m, a) })).filter((x) => x.n > 0).sort((x, y) => y.n - x.n).slice(0, 3)
         .forEach((x) => { if (!usados.has(x.a.id)) { usados.add(x.a.id); pares.push({ meu: m, ...x }); } });
     }
   }
   pares.sort((x, y) => y.n - x.n);
-  sec.hidden = !pares.length;
-  if (!pares.length) return;
-  $("muCombinaLista").replaceChildren(...pares.slice(0, 6).map(({ meu, a }) => {
-    const c = CAT_COM[a.categoria] || CAT_COM.doacao, p = perfisAut.get(a.donoId) || {};
-    const b = el("a", "mu-combina-item"); b.href = `comunidade.html?item=${encodeURIComponent(a.id)}&de=mural`; b.style.setProperty("--cc", c.cor);
-    const f = el("span", "mu-ci-foto"); const foto = (a.fotos || []).find(fotoOk);
-    if (foto) { const im = new Image(); im.src = foto; im.alt = ""; im.loading = "lazy"; f.appendChild(im); } else f.appendChild(iconeCom(a.categoria));
-    const tx = el("span", "mu-ci-tx");
-    tx.append(el("small", null, `${VERBO_MEU[meu.categoria] || "Você publicou"} “${meu.titulo || ""}”`), el("b", null, a.titulo || c.nome),
-      el("small", null, [`${(p.nome || "Alguém").split(" ")[0]} ${verbo(a)}`, Number.isFinite(a._km) ? textoDistancia(a._km, a._aprox) : (a.bairro || a.cidade || "")].filter(Boolean).join(" · ")));
-    b.append(f, tx, icone("avancar", "i xs"));
-    return b;
-  }));
+  sec.hidden = !pares.length; combinam = new Set(pares.slice(0, 3).map((x) => x.a.id));
+  $("muCombinaLista").replaceChildren(...pares.slice(0, 3).map(({ meu, a }) => linha(a, `${MEU[meu.categoria] || "Você publicou"}: ${meu.titulo || ""}`)));
 }
-// "Perto de você" em bolinhas (como a fileira do Flash no Diário): foto do item com o anel na cor do tipo, o nome e a distância.
-function pintarPerto() {
-  const sec = $("muPertoSec");
-  const perto = posEu && !termo && !filtro ? visiveis(false).filter((a) => Number.isFinite(a._km) && a._km < 300).sort((a, b) => a._km - b._km).slice(0, 12) : [];
-  sec.hidden = perto.length < 2;
-  if (sec.hidden) return;
-  $("muPerto").replaceChildren(...perto.map((a) => {
-    const c = CAT_COM[a.categoria] || CAT_COM.doacao;
-    const m = el("a", "mu-bolha"); m.href = `comunidade.html?item=${encodeURIComponent(a.id)}&de=mural`; m.style.setProperty("--cc", c.cor);
-    m.setAttribute("aria-label", `${a.titulo || c.nome}, ${textoDistancia(a._km, a._aprox)}`);
-    const f = el("span", "mu-bolha-foto"); const foto = (a.fotos || []).find(fotoOk);
-    if (foto) { const im = new Image(); im.src = foto; im.alt = ""; im.loading = "lazy"; f.appendChild(im); } else f.appendChild(iconeCom(a.categoria));
-    m.append(f, el("b", null, a.titulo || c.nome), el("small", null, textoDistancia(a._km, a._aprox)));
-    return m;
-  }));
+// Só troca na tela o que mudou: a linha igual fica (não pisca e o app não recebe tudo de novo).
+function porLinhas(w, novas) {
+  const assina = (x) => (x._ass ||= x.outerHTML), antes = new Map([...w.children].map((x) => [assina(x), x]));
+  const fim = novas.map((n) => antes.get(assina(n)) || n);
+  if (fim.length !== w.children.length || fim.some((x, i) => w.children[i] !== x)) w.replaceChildren(...fim);
 }
 function pintarLista() {
-  const lista = visiveis(), w = $("muLista");
-  w.replaceChildren(...(lista.length ? lista.slice(0, mostrados).map(cartao) : [vazio()]));
-  $("muMais").hidden = !(lista.length > mostrados || (maisNoServidor && !filtro));
+  const todas = visiveis(), lista = todas.length > combinam.size ? todas.filter((a) => !combinam.has(a.id)) : todas;
+  porLinhas($("muLista"), lista.length ? lista.slice(0, mostrados).map((a) => linha(a)) : [vazioDaLista()]);
+  if (fimVisto) { fimVisto.unobserve($("muFim")); fimVisto.observe($("muFim")); } // continua perto do fim: confere de novo
+  // O resto entra sozinho ao chegar perto do fim; o botão fica para quando a leitura falhou ou a aba tem poucos deste tipo.
+  $("muMais").hidden = !(lista.length > mostrados || maisNoServidor) || !(falhouMais || (filtro && lista.length <= mostrados));
 }
-function pintarTudo() { pintarFiltros(); pintarCombina(); pintarPerto(); pintarLista(); document.querySelector(".mu-barra").hidden = !visiveis(false, false).length; }
+function pintarTudo() { pintarAbas(); pintarTopo(); pintarLista(); if (!$("muBuscaTela").hidden) pintarBusca(); }
+
+// ---------- busca: tela por cima ----------
+function abrirBusca() { $("muBuscaTela").hidden = false; document.body.classList.add("travado"); $("muBusca").value = termo = ""; pintarBusca(); $("muBusca").focus(); }
+function fecharBusca() { if ($("muBuscaTela").hidden) return; $("muBusca").blur(); $("muBuscaTela").hidden = true; document.body.classList.remove("travado"); termo = ""; }
+function pintarBusca(procurando = false) {
+  $("muLimpar").hidden = !termo;
+  if (!termo) { $("muAchados").replaceChildren(vazio("O que você procura?", "Um item, um bairro ou uma cidade.")); return; }
+  const l = visiveis("", termo).slice(0, 60);
+  if (l.length) { porLinhas($("muAchados"), l.map((a) => linha(a))); return; }
+  $("muAchados").replaceChildren(procurando ? vazio("Procurando...", "Em todo o Brasil.") : vazio(`Nada com “${termo}”`, "Peça na Comunidade: quem tiver pode oferecer.", botao("Pedir ajuda", () => abrirNaComunidade(link("pedido")))));
+}
+function ligarBusca() {
+  $("btnBuscaCom").addEventListener("click", abrirBusca); $("btnBuscaCom")._hfGesto = true; // no app: o teclado só abre depois de um toque de verdade
+  $("muBuscaTela").querySelector("[data-fechar]").addEventListener("click", fecharBusca);
+  $("muBuscaTela").addEventListener("keydown", (e) => { if (e.key === "Escape" && !document.querySelector(".cm-modal, .folha.aberta")) { e.preventDefault(); e.stopPropagation(); fecharBusca(); } });
+  $("muLimpar").addEventListener("click", () => { $("muBusca").value = termo = ""; pintarBusca(); $("muBusca").focus(); });
+  // Filtra o que já está aqui na hora e, com 3 letras ou mais, procura em todo o Brasil (busca.js).
+  $("muBusca").addEventListener("input", () => {
+    termo = $("muBusca").value.trim(); clearTimeout(tBusca);
+    const longe = semAcento(termo).length >= 3; pintarBusca(longe);
+    if (!longe) return;
+    const pedido = termo;
+    tBusca = setTimeout(async () => {
+      const achados = await buscarNoServidor(fb, "comunidade", pedido).catch(() => []);
+      if (pedido !== termo) return;
+      const ja = new Set(todos.map((a) => a.id)), novos = achados.filter((a) => !ja.has(a.id));
+      await Promise.all([carregarPerfis(novos), posEu ? comDistancia(novos, posEu).catch(() => {}) : null]);
+      todos.push(...novos); if (pedido === termo) pintarBusca();
+    }, 350);
+  });
+}
+
+// ---------- seus anúncios ----------
+async function abrirMeus() {
+  const w = $("muMeus"); if (!w.children.length) w.replaceChildren(vazio("Carregando...", ""));
+  abrirFolha("folhaMeus"); await pintarMeus();
+}
+async function pintarMeus() {
+  const w = $("muMeus");
+  try {
+    const m = await carregarCom(), l = await m.meusAnuncios();
+    porLinhas(w, l.length ? l.map((a) => { const x = linha(a, `${m.situacaoDe(a)} · ${haQuanto(a.atualizadoEm || a.criadoEm)}`); x.classList.toggle("fora", !comunidadeNoAr(a)); return x; }) : [vazio("Você ainda não publicou", "O que você publicar aparece aqui para editar, reservar ou encerrar.", botao("Publicar", () => { fecharFolha("folhaMeus"); setTimeout(abrirPublicar, 260); }))]);
+  } catch { w.replaceChildren(vazio("Não deu para carregar", "Confira a internet e tente de novo.", botao("Tentar de novo", pintarMeus))); }
+}
 
 // ---------- leitura ----------
 async function carregarPerfis(lista) {
@@ -280,12 +265,15 @@ async function carregar(ler = docsComValidade) {
   await Promise.all([carregarPerfis(todos), posEu ? comDistancia(todos, posEu).catch(() => {}) : null]);
 }
 async function verMais() {
-  const lista = visiveis();
-  if (lista.length > mostrados) { mostrados += POR_VEZ; pintarLista(); return; }
-  const b = $("muMais"); b.disabled = true; b.textContent = "Carregando...";
+  if (lendoMais) return;
+  if (visiveis().length > mostrados) { mostrados += POR_VEZ; pintarLista(); return; }
+  if (!maisNoServidor) return;
+  lendoMais = true; falhouMais = false; const bt = $("muMais"); bt.disabled = true; bt.textContent = "Carregando...";
   try {
     const q = fb.query(fb.collection(fb.db, "comunidade"), fb.orderBy("atualizadoEm", "desc"), ...(maisAntigo ? [fb.startAfter(fb.Timestamp.fromMillis(maisAntigo))] : []), fb.limit(60));
     const s = await fb.getDocs(q);
+    // Sem internet o Firebase não dá erro: responde vazio com o que tem no aparelho. Não é o fim da lista.
+    if (s.empty && s.metadata?.fromCache) throw new Error("sem resposta");
     const ja = new Set(todos.map((x) => x.id));
     const novos = s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((a) => !ja.has(a.id));
     await Promise.all([carregarPerfis(novos), posEu ? comDistancia(novos, posEu).catch(() => {}) : null]);
@@ -293,9 +281,9 @@ async function verMais() {
     maisAntigo = s.docs.length ? ms(s.docs[s.docs.length - 1].data().atualizadoEm) || maisAntigo : maisAntigo;
     maisNoServidor = s.docs.length === 60;
     mostrados += POR_VEZ;
-  } catch (e) { console.warn("Mural:", e.code || e.message); toast("Não deu para carregar mais agora."); }
-  b.disabled = false; b.textContent = "Ver mais publicações";
-  pintarTudo();
+  } catch (e) { console.warn("Comunidade:", e.code || e.message); falhouMais = true; toast("Não deu para carregar mais agora."); }
+  lendoMais = false; bt.disabled = false; bt.textContent = falhouMais ? "Tentar de novo" : "Ver mais";
+  pintarLista();
 }
 async function trocarLugar() {
   pintarLocal();
@@ -309,13 +297,17 @@ async function trocarLugar() {
 // em vez de trocar para a página comunidade.html. Os links antigos (comunidade.html?item=ID / ?novo=TIPO) continuam nos
 // cartões para "abrir em nova aba" e compartilhar, mas o toque é tratado aqui.
 let com = null;
-const carregarCom = () => (com ||= import("./comunidade.js?v=137").then(async (m) => {
-  await m.prepararEmbutido({ fb, eu, perfil: dados, aoMudar: () => { buscarDeNovo(); carregar().then(pintarTudo).catch(() => {}); } });
+const carregarCom = () => (com ||= import("./comunidade.js?v=138").then(async (m) => {
+  await m.prepararEmbutido({ fb, eu, perfil: dados, opcoes: abrirOpcoes, avisar: toast, aoMudar: () => {
+    if ($("folhaMeus").classList.contains("aberta")) pintarMeus();
+    buscarDeNovo(); Promise.all([carregar(), carregarMeus()]).then(pintarTudo).catch(() => {});
+  } });
   return m;
 }));
 async function abrirNaComunidade(href) {
   let u; try { u = new URL(href, location.href); } catch { return false; }
   const item = u.searchParams.get("item"), novo = u.searchParams.get("novo");
+  if (u.searchParams.get("meus")) { abrirMeus(); return true; }
   if (!item && !novo) return false;
   try {
     const m = await carregarCom();
@@ -328,23 +320,35 @@ function ligarComunidadeAqui() {
     if (e.defaultPrevented || e.button > 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
     const a = e.target.closest?.("a[href*='comunidade.html']"); if (!a) return;
     const u = new URL(a.href, location.href);
-    if (!/\/comunidade\.html$/.test(u.pathname) || !(u.searchParams.has("item") || u.searchParams.has("novo"))) return;
+    if (!/\/comunidade\.html$/.test(u.pathname) || !["item", "novo", "meus"].some((k) => u.searchParams.has(k))) return;
     e.preventDefault(); abrirNaComunidade(u.href);
   }, true);
-  // Chegou com ?item= / ?novo= (link compartilhado, comunidade.html antiga, rede.html?aba=comunidade&item=): abre aqui.
+  // Chegou com ?item= / ?novo= / ?meus= (link compartilhado, comunidade.html antiga, rede.html?aba=comunidade&item=): abre aqui.
+  // A casca da rede usa a mesma porta quando a aba já está carregada (rede-app.js abrirComunidade).
+  window.__hfComunidade = (q) => { const k = ["item", "novo", "meus"].find((x) => q.get(x)); if (k) abrirNaComunidade(`comunidade.html?${k}=${encodeURIComponent(q.get(k))}`); };
   const q = new URLSearchParams(location.search);
-  if (q.get("item") || q.get("novo")) {
-    abrirNaComunidade(`comunidade.html?${q.get("item") ? "item=" + encodeURIComponent(q.get("item")) : "novo=" + encodeURIComponent(q.get("novo"))}`);
-    history.replaceState(history.state, "", "mural.html");
-  }
+  if (["item", "novo", "meus"].some((k) => q.get(k))) { window.__hfComunidade(q); history.replaceState(history.state, "", "mural.html"); }
   // Prepara as janelas por trás, com a tela parada, para o 1º toque abrir na hora.
   (window.requestIdleCallback || ((f) => setTimeout(f, 1500)))(() => carregarCom().catch(() => {}));
 }
 
+// ---------- Comunidade no app do Android ----------
+function ligarNoApp() {
+  if (location.search) return;
+  telaApp = ligarTelaNativa({
+    nome: "comunidade", some: true, segue: true,
+    topo: () => [document.querySelector("header.topo"), $("abasCom")],
+    blocos: () => [$("muAlertas"), $("muCombina"), document.querySelector(".mu-aviso"), ...$("muLista").children, $("muMais")].filter((x) => x && !x.hidden && x.getClientRects().length),
+    flut: () => [$("btnPublicarMural"), document.querySelector(".hf-novas.on")].filter(Boolean),
+    pronta: () => pronto, atualizar: () => atualizar(), menuDaPagina: (titulo, ops, nota) => abrirOpcoes(titulo, ops, nota)
+  });
+}
+let atualizar = async () => {};
+
 (async function iniciar() {
-  pintarTipos();
+  pintarAbas();
   try { await iniciarRede(); }
-  catch (e) { $("muLista").replaceChildren(el("div", "mu-vazio", e.message || "Não foi possível carregar")); return; }
+  catch (e) { $("muLista").replaceChildren(vazio("Não foi possível carregar", e.message || "")); return; }
   montarBarraRede("comunidade"); pintarBarraRede(); ouvirAvisos();
   pintarLocal();
   $("btnPublicarMural")?.addEventListener("click", abrirPublicar);
@@ -352,27 +356,16 @@ function ligarComunidadeAqui() {
   $("muRegras")?.addEventListener("click", () => abrirFolha("folhaRegras"));
   const fr = $("folhaRegras");
   fr?.addEventListener("click", (e) => { if (e.target === fr || e.target.closest("[data-fechar]")) fecharFolha("folhaRegras"); });
-  const fp = $("folhaPublicar");
-  fp.addEventListener("click", (e) => { if (e.target === fp || e.target.closest("[data-fechar]")) fecharFolha("folhaPublicar"); });
+  const fm = $("folhaMeus");
+  fm.addEventListener("click", (e) => { if (e.target === fm || e.target.closest("[data-fechar]")) fecharFolha("folhaMeus"); });
+  $("btnMeus").addEventListener("click", abrirMeus);
+  $("muOrdem").addEventListener("click", escolherOrdem);
+  ligarBusca();
   ligarComunidadeAqui();
   $("muMais").addEventListener("click", verMais);
-  // Busca: filtra o que já está na tela na hora e, com 3 letras ou mais, procura em todo o Brasil (busca.js).
-  $("muBusca").addEventListener("input", () => {
-    termo = $("muBusca").value.trim(); mostrados = POR_VEZ; pintarTudo();
-    clearTimeout(tBusca);
-    if (semAcento(termo).length < 3) return;
-    const pedido = termo;
-    tBusca = setTimeout(async () => {
-      const achados = await buscarNoServidor(fb, "comunidade", pedido).catch(() => []);
-      if (pedido !== termo) return;
-      const ja = new Set(todos.map((a) => a.id)), novos = achados.filter((a) => !ja.has(a.id));
-      if (!novos.length) return;
-      await Promise.all([carregarPerfis(novos), posEu ? comDistancia(novos, posEu).catch(() => {}) : null]);
-      todos.push(...novos); pintarTudo();
-    }, 450);
-  });
+  fimVisto = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting) && pronto && !falhouMais && (visiveis().length > mostrados || !filtro)) verMais(); }, { rootMargin: "900px" }); fimVisto.observe($("muFim"));
   $("muLocal").addEventListener("click", async () => {
-    const f = await escolherLocal({ perfil: dados, pedirLocalizacao, esquecerPosicao, cores: { accent: ROSA, ink: "#ffffff" } });
+    const f = await escolherLocal({ perfil: dados, pedirLocalizacao, esquecerPosicao });
     if (f !== null) trocarLugar();
   });
   posEu = await minhaPosicao(dados).catch(() => null);
@@ -381,7 +374,7 @@ function ligarComunidadeAqui() {
   const rapido = leitorRapido();
   await carregar(rapido.ler);
   rapido.terminar();
-  pintarTudo();
+  pronto = true; pintarTudo(); window.__hfTelaPronta = true; ligarNoApp();
   carregarMeus().then(pintarTudo);
   rapido.pronto.then(async (usou) => { if (!usou) return; const y = scrollY; await carregar(); pintarTudo(); if (y > 40) scrollTo(0, y); });
   if (new URLSearchParams(location.search).get("publicado")) { toast("Publicado! Quem tiver interesse chama você no chat."); history.replaceState(history.state, "", "mural.html"); }
@@ -391,10 +384,11 @@ function ligarComunidadeAqui() {
   // de 10 min) a lista fica. "Novas publicações ↑" aparece quando chega algo enquanto a pessoa rola (conferido de 2 em 2 min).
   let carregadoEm = Date.now();
   const recarregar = async () => { posEu = await minhaPosicao(dados).catch(() => posEu); await carregar(); carregadoEm = Date.now(); pilula?.esconder(); pintarTudo(); };
-  ligarPuxar({ aoAtualizar: async () => {
+  atualizar = async () => {
     if (Date.now() - carregadoEm < 10 * 60000 && !(await haNovidade(fb, fb.db, "comunidade", [], "atualizadoEm", marcoOu(maisNovo(todos, "atualizadoEm"), carregadoEm - 60000)))) return;
     await recarregar();
-  } });
+  };
+  ligarPuxar({ aoAtualizar: () => atualizar() });
   let pilula = null;
   conferirDeTempos(async () => {
     if (pilula?.ligada) return;
