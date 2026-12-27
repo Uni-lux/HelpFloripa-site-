@@ -283,6 +283,7 @@ public class MainActivity extends BridgeActivity {
             @Override
             public void handleOnBackPressed() {
                 if (sairTelaCheia()) return;
+                if (EsperaFlash.aberta()) { EsperaFlash.tirar(true); return; }
                 if (FlashPlugin.voltar()) return;
                 if (MensagensPlugin.voltar()) return;
                 WebView w = getBridge() != null ? getBridge().getWebView() : null;

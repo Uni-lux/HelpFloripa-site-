@@ -53,6 +53,24 @@ public class FlashNoAparelhoTest {
     private void toque(float[] a) { long t0 = SystemClock.uptimeMillis(); ev(t0, MotionEvent.ACTION_DOWN, a); ev(t0, MotionEvent.ACTION_UP, a); }
     private JSONObject item(JSONObject m, String tp) { JSONArray l = m.optJSONArray("itens"); for (int i = 0; i < l.length(); i++) if (tp.equals(l.optJSONObject(i).optString("tp"))) return l.optJSONObject(i); throw new AssertionError(tp); }
 
+    /** Da câmera para o editor: a foto fica na tela, igual à do editor, e só sai quando ele já está com ela (26/12/2026). */
+    @Test public void espera() throws Exception {
+        t = ins.startActivitySync(new Intent().setClassName(c, "br.com.helpfloripa.app.TelaTeste").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); d = c.getResources().getDisplayMetrics().density;
+        Bitmap b = Bitmap.createBitmap(900, 1600, Bitmap.Config.ARGB_8888); b.eraseColor(0xFF2255AA); android.graphics.Canvas k = new android.graphics.Canvas(b); android.graphics.Paint q = new android.graphics.Paint(); q.setColor(0xFFFFCC33); k.drawCircle(450, 500, 200, q);
+        java.io.ByteArrayOutputStream z = new java.io.ByteArrayOutputStream(); b.compress(Bitmap.CompressFormat.JPEG, 90, z); String u = "data:image/jpeg;base64," + android.util.Base64.encodeToString(z.toByteArray(), android.util.Base64.NO_WRAP);
+        ins.runOnMainSync(() -> { EsperaFlash.guardar(b, true, 1); /* true = prazo de 45 s: o Android virtual passa dos 12 */ EsperaFlash.abrir(t); }); assertTrue(EsperaFlash.aberta()); foto("espera-1"); Bitmap antes = ins.getUiAutomation().takeScreenshot();
+        ins.runOnMainSync(() -> { v = new EditorFlash(t, (o, g) -> foi.add(o), new JSONArray(java.util.Arrays.asList("#ffffff")), new JSONArray(java.util.Arrays.asList("a", "b", "c", "d", "e", "f"))); ((android.view.ViewGroup) t.findViewById(android.R.id.content)).addView(v); });
+        Thread.sleep(900); assertTrue("o editor vazio não tira a foto", EsperaFlash.aberta()); foto("espera-2");
+        JSONObject e = new JSONObject().put("modo", "foto").put("com", "foto").put("pos", new JSONArray(java.util.Arrays.asList(1, 0, 0))).put("filtro", 0).put("pub", new JSONArray(java.util.Arrays.asList("Compartilhar", 1, 0))).put("quem", new JSONArray(java.util.Arrays.asList("Todos", 0, "Quem vê"))).put("hist", new JSONObject());
+        ins.runOnMainSync(() -> { try { v.receber(new JSONObject().put("e", e).put("foto", new JSONObject().put("u", u).put("w", 900).put("h", 1600))); } catch (Exception x) { throw new RuntimeException(x); } });
+        for (int i = 0; i < 80 && EsperaFlash.aberta(); i++) Thread.sleep(100); assertFalse("saiu quando a foto chegou", EsperaFlash.aberta()); Bitmap depois = ins.getUiAutomation().takeScreenshot(); foto("espera-3"); // na hora: não pode haver um instante vazio
+        // Mesma imagem no mesmo lugar: a borda do círculo não anda.
+        if (antes != null && depois != null) { int y = Math.round(antes.getHeight() * .3f); int x1 = borda(antes, y), x2 = borda(depois, y); assertTrue("achou " + x1, x1 > 0); assertTrue(x1 + " → " + x2, Math.abs(x1 - x2) <= 3); }
+        // Sem resposta nenhuma, o voltar tira.
+        ins.runOnMainSync(() -> { EsperaFlash.guardar(null, true, 1); EsperaFlash.abrir(t); }); assertTrue(EsperaFlash.aberta()); ins.runOnMainSync(() -> EsperaFlash.tirar(true)); assertFalse(EsperaFlash.aberta());
+    }
+    private static int borda(Bitmap s, int y) { Bitmap b = s.copy(Bitmap.Config.ARGB_8888, false); for (int x = 0; x < b.getWidth(); x++) { int c = b.getPixel(x, y); if (android.graphics.Color.red(c) > 200 && android.graphics.Color.blue(c) < 120) return x; } return -1; }
+
     @Test public void editor() throws Exception {
         JSONObject m = modelo("flash-modelo.json"); montar(m); foto("flash-1"); assertNotNull(ultimo("medidas"));
         JSONObject x = item(m, "tx"), q = item(m, "in"), h = item(m, "fig");

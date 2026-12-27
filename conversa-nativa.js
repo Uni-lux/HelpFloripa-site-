@@ -5,7 +5,7 @@
 // Cartões (pedido, Pix, mapa, presente, Help...) vão como uma lista de desenho tirada do cartão de verdade (retratar): o app repete na
 // mesma medida e o toque num botão de lá aperta o botão daqui. Cartão novo do site aparece no app sem mudar o app.
 
-import { retratar, rgb, n1, degrade, endereco } from "./retrato.js?v=6"; // o desenho do cartão
+import { retratar, rgb, n1, degrade, endereco } from "./retrato.js?v=7"; // o desenho do cartão
 export { retratar };
 
 /** c: o que a conversa sabe (mensagens-app.js). Devolve { noApp, menu, perguntar, escrever, aviso, rolar, mudou, abriu }. */
@@ -74,6 +74,7 @@ export function ligarConversaNativa(c) {
       if (!q || sujas.has(m.id)) { const r = retratar(bolha); if (r) { q = r; cartoes.set(m.id, q); } }
       if (q) {
         o.k = "cartao"; o.c = { w: q.w, h: q.h, l: q.l };
+        citada(o, m, bolha);
         if (gr) { const R = bolha.getBoundingClientRect(); o.mi = [...bolha.querySelectorAll("[data-mid]")].map((x) => { const r = x.getBoundingClientRect(); return [Math.round(r.top - R.top), Math.round(r.bottom - R.top), x.dataset.mid]; }); } // segurar: qual arquivo
         return o;
       }
@@ -89,11 +90,12 @@ export function ligarConversaNativa(c) {
     }
     texto(o, m, bolha); return o;
   }
+  function citada(o, m, bolha) { const cit = bolha.parentElement?.querySelector(":scope > .citacao"); if (cit) o.r = { id: m.resposta?.id || "", q: cit.querySelector("strong").textContent, t: cit.querySelector("span").textContent.slice(0, 200) }; }
   function texto(o, m, bolha) {
     const t = c.limparTexto(m.texto || "");
     if (t) { o.t = t; const n = o.k === "texto" && !m.resposta ? c.soEmojis(t) : 0; if (n) o.em = n; const l = links(bolha); if (l.length) o.lk = l; }
     if (m.editadaEm) o.ed = 1;
-    const cit = bolha.querySelector(":scope > .citacao"); if (cit) o.r = { id: m.resposta?.id || "", q: cit.querySelector("strong").textContent, t: cit.querySelector("span").textContent.slice(0, 200) };
+    citada(o, m, bolha);
   }
   let marcas = new Map(), progFoi = {};
   function rodape() {

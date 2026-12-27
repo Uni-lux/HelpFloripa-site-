@@ -35,7 +35,7 @@ final class MsgLinha extends LinearLayout {
     }
     private final MsgVisual v; private final Acoes a; private final String k; private JSONObject m = new JSONObject();
     private final TextView dia; private final FrameLayout area; private final LinearLayout bolha; private final TextView reac; private final ImageView seta;
-    private LinearLayout cit; private TextView citQ, citT; private FrameLayout quadro; private ImageView foto; private TextoMeta tm; private MsgAudio audio; private MsgCartao cartao; private Meta metaFoto; private Anel anel; private Album album; private final TextView visto;
+    private LinearLayout cit; private TextView citQ, citT; private final View[] traco = new View[2]; private FrameLayout quadro; private ImageView foto; private TextoMeta tm; private MsgAudio audio; private MsgCartao cartao; private Meta metaFoto; private Anel anel; private Album album; private final TextView visto;
     private final GestureDetector gesto; private final int folga; private float x0, y0; private boolean arrasta, avisou, segurou;
     final int largura;
 
@@ -83,12 +83,21 @@ final class MsgLinha extends LinearLayout {
         int e = limpo ? 0 : midia ? v.px(4) : v.px(12), c = limpo ? 0 : midia ? v.px(4) : v.px(7); bolha.setPadding(e, c, limpo ? 0 : midia ? v.px(4) : v.px(11), c);
         int max = Math.round((largura - v.px(20)) * .84f) - (limpo ? 0 : midia ? v.px(8) : v.px(23));
         setAlpha(1); int i = 0;
-        // citação
+        // Mensagem respondida: em cima do balão, neutra, com "Você respondeu a Bianca" (como no site, .citacao).
         JSONObject r = o.optJSONObject("r");
-        if (r != null && cit == null) { cit = v.coluna(); cit.setPadding(v.px(12), v.px(6), v.px(10), v.px(6)); citQ = v.umaLinha(v.txt(12.5f, 0, true)); citT = v.txt(13.5f, 0, false); citT.setMaxLines(2); citT.setEllipsize(android.text.TextUtils.TruncateAt.END); cit.addView(citQ); LayoutParams lc = new LayoutParams(-2, -2); lc.topMargin = v.px(2); cit.addView(citT, lc); cit.setOnClickListener(x -> { JSONObject q = m.optJSONObject("r"); if (q != null) a.citacao(q.optString("id")); }); bolha.addView(cit, 0, new LayoutParams(-1, -2)); }
+        if (r != null && cit == null) {
+            cit = v.coluna(); cit.setPadding(v.px(2), v.px(4), v.px(2), v.px(3)); citQ = v.umaLinha(v.txt(12, v.sub, true)); citQ.setPadding(v.px(6), 0, v.px(6), 0); cit.addView(citQ, new LayoutParams(-2, -2));
+            LinearLayout f = v.fila(0); citT = v.txt(14, v.escuro ? 0xFFB3BDC4 : 0xFF42505A, false); citT.setMaxLines(2); citT.setEllipsize(android.text.TextUtils.TruncateAt.END); citT.setPadding(v.px(12), v.px(7), v.px(12), v.px(7)); citT.setBackground(v.forma(v.escuro ? 0xFF15181A : 0xFFD9E1E6, 16));
+            for (int q = 0; q < 2; q++) { View b = new View(v.c); b.setBackground(v.forma(v.escuro ? 0x42FFFFFF : 0x330F1B22, 2)); traco[q] = b; } // o traço fica do lado de fora: esquerda (dela) ou direita (meu)
+            f.addView(traco[0], new LayoutParams(v.px(3), -1)); LayoutParams lc = new LayoutParams(-2, -2); lc.setMargins(v.px(8), 0, v.px(8), 0); f.addView(citT, lc); f.addView(traco[1], new LayoutParams(v.px(3), -1));
+            LayoutParams lf = new LayoutParams(-2, -2); lf.topMargin = v.px(4); cit.addView(f, lf); cit.setOnClickListener(x -> { JSONObject q = m.optJSONObject("r"); if (q != null) a.citacao(q.optString("id")); }); addView(cit, indexOfChild(area), new LayoutParams(-2, -2));
+        }
         if (cit != null) {
             cit.setVisibility(r == null ? GONE : VISIBLE);
-            if (r != null) { int ac = eu ? (v.escuro ? 0xFF4FD2FF : 0xFF0087C2) : MsgVisual.AZUL; citQ.setText(r.optString("q")); citT.setText(r.optString("t")); citQ.setTextColor(eu && !v.escuro ? 0xFF0077AD : ac); citT.setTextColor(v.escuro ? 0xFFC9D6DE : 0xFF3D4F5B); citQ.setMaxWidth(max - v.px(22)); citT.setMaxWidth(max - v.px(22)); cit.setMinimumWidth(v.px(120)); cit.setBackground(new Citacao(v, eu ? (v.escuro ? 0xFF0C1F2B : 0xFFFFFFFF) : (v.escuro ? 0xFF121A20 : 0xFFEEF3F6), ac)); ((LayoutParams) cit.getLayoutParams()).bottomMargin = v.px(5); }
+            if (r != null) {
+                int g = eu ? Gravity.END : Gravity.START; citQ.setText(r.optString("q")); citT.setText(r.optString("t")); citQ.setMaxWidth(Math.round(largura * .84f)); citT.setMaxWidth(Math.round(largura * .72f)); cit.setGravity(g); ((LayoutParams) cit.getLayoutParams()).gravity = g; ((LayoutParams) cit.getLayoutParams()).topMargin = ((LayoutParams) area.getLayoutParams()).topMargin; ((LayoutParams) area.getLayoutParams()).topMargin = 0;
+                traco[0].setVisibility(eu ? GONE : VISIBLE); traco[1].setVisibility(eu ? VISIBLE : GONE);
+            }
         }
         // corpo
         switch (k) {
@@ -103,7 +112,7 @@ final class MsgLinha extends LinearLayout {
             if (metaFoto != null) metaFoto.setVisibility(GONE);
             if (tm == null) { tm = new TextoMeta(v); bolha.addView(tm, new LayoutParams(-2, -2)); }
             tm.setVisibility(VISIBLE); boolean fora = emo > 0 || "fig".equals(k);
-            tm.max = max - (midia ? v.px(10) : "audio".equals(k) && eu && !temTexto ? v.px(56) : 0); LayoutParams lt = (LayoutParams) tm.getLayoutParams(); lt.gravity = eu && fora ? Gravity.END : Gravity.NO_GRAVITY; lt.width = "audio".equals(k) || midia || r != null ? -1 : -2; lt.setMargins(midia ? v.px(6) : 0, midia ? v.px(4) : "audio".equals(k) ? -v.px(temTexto ? 0 : 15) : 0, midia ? v.px(4) : "audio".equals(k) && eu && !temTexto ? v.px(56) : 0, midia ? v.px(2) : 0); // no meu áudio a hora fica antes da foto, que está à direita
+            tm.max = max - (midia ? v.px(10) : "audio".equals(k) && eu && !temTexto ? v.px(56) : 0); LayoutParams lt = (LayoutParams) tm.getLayoutParams(); lt.gravity = eu && fora ? Gravity.END : Gravity.NO_GRAVITY; lt.width = "audio".equals(k) || midia ? -1 : -2; lt.setMargins(midia ? v.px(6) : 0, midia ? v.px(4) : "audio".equals(k) ? -v.px(temTexto ? 0 : 15) : 0, midia ? v.px(4) : "audio".equals(k) && eu && !temTexto ? v.px(56) : 0, midia ? v.px(2) : 0); // no meu áudio a hora fica antes da foto, que está à direita
             tm.t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, emo == 1 ? 46 : emo == 2 ? 40 : emo == 3 ? 34 : a.fonte()); tm.t.setTextColor(corT); tm.t.setVisibility(temTexto ? VISIBLE : GONE);
             tm.t.setText(comLinks(o)); if (o.optJSONArray("lk") != null) { tm.t.setMovementMethod(LinkMovementMethod.getInstance()); tm.t.setLinkTextColor(corT); } else { tm.t.setMovementMethod(null); tm.t.setClickable(false); tm.t.setLongClickable(false); tm.t.setFocusable(false); }
             meta = tm.meta; meta.setBackground(fora ? chip(v) : null); int pm = fora ? v.px(8) : 0; meta.setPadding(pm, fora ? v.px(3) : 0, pm, fora ? v.px(3) : 0);
@@ -250,13 +259,6 @@ final class MsgLinha extends LinearLayout {
         return true;
     }
 
-    /** Fundo da citação: cantos redondos com a barra colorida à esquerda. */
-    private static final class Citacao extends Drawable {
-        private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG); private final int cor, barra; private final float dp;
-        Citacao(MsgVisual v, int cor, int barra) { this.cor = cor; this.barra = barra; dp = v.dp; }
-        @Override public void draw(Canvas c) { android.graphics.Path q = new android.graphics.Path(); android.graphics.RectF r = new android.graphics.RectF(getBounds()); q.addRoundRect(r, 10 * dp, 10 * dp, android.graphics.Path.Direction.CW); c.save(); c.clipPath(q); p.setColor(cor); c.drawRect(r, p); p.setColor(barra); c.drawRect(r.left, r.top, r.left + 4 * dp, r.bottom, p); c.restore(); }
-        @Override public void setAlpha(int a) {} @Override public void setColorFilter(android.graphics.ColorFilter f) {} @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
-    }
     /** "editada 14:32 ✓✓" */
     static final class Meta extends LinearLayout {
         private final MsgVisual v; private final TextView ed, h; private final ImageView st;

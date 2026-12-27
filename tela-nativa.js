@@ -4,7 +4,7 @@
 //   página → app: casca().telaApp.manda({ tela, w, fundo, topo, ordem, b }) só com o que mudou; menu, pergunta, aviso, rolar, topo, fim.
 //   app → página: window.__hfTelaDoApp({ acao: "toque" | "segurar" | "puxar" | "menu" | "resposta" | "aviso", ... }) (telas-nativas.js, na casca).
 // Janela, folha ou visor aberto na página: a tela do app sai da frente e volta quando fecha.
-import { retratar, rgb, n1 } from "./retrato.js?v=6";
+import { retratar, rgb, n1 } from "./retrato.js?v=7";
 import { camadaAberta, camadaSolta, ladosDeCima, irParaOLado } from "./deslizar-flash.js?v=22";
 import { casca } from "./quadro-rede.js?v=6";
 
@@ -126,6 +126,8 @@ export function ligarTelaNativa(op) {
     // No mesmo ponto em que o dedo tocou lá (fatia da pizza, foto da grade).
     const r = el.getBoundingClientRect(), noPonto = Number.isFinite(fx) && Number.isFinite(fy), x = r.left + r.width * (noPonto ? fx : .5), y = r.top + r.height * (noPonto ? fy : .5);
     let alvo = el; if (noPonto && el.matches(".md-grade, .md-mosaico")) alvo = [...el.querySelectorAll(".md-cel")].find((c) => { const q = c.getBoundingClientRect(); return x >= q.left && x < q.right && y >= q.top && y < q.bottom; }) || el;
+    // Pedaço do botão que faz outra coisa (o "+" do "Seu flash"): o app só diz qual botão foi, quem decide é o ponto do dedo. data-ponto = folga em px.
+    if (noPonto) alvo = [...el.querySelectorAll("[data-ponto]")].find((c) => { const q = c.getBoundingClientRect(), g = Number(c.dataset.ponto) || 0; return Math.hypot(x - q.left - q.width / 2, y - q.top - q.height / 2) <= q.width / 2 + g; }) || alvo; // em círculo, como a folga dele no CSS
     alvo.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, view: window, clientX: x, clientY: y }));
     window.removeEventListener("click", fim);
   }

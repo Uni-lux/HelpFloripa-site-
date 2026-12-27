@@ -32,8 +32,8 @@ ok((await busca.getAttribute("placeholder")) === "Pesquisar conversa", "de volta
 await p.goto(p.url().replace(/mensagens\.html.*/, `mensagens.html?conversa=${CONV}`));
 await p.waitForSelector("body.chat-aberto"); await p.waitForTimeout(2500);
 const cit = p.locator(".linha-msg.minha .citacao").last(); await cit.scrollIntoViewIfNeeded();
-const fc = await cit.evaluate((e) => getComputedStyle(e).backgroundColor);
-ok(fc === "rgb(12, 31, 43)", `citação com cor própria, opaca (${fc})`);
+const fc = await cit.evaluate((e) => getComputedStyle(e.querySelector("span")).backgroundColor);
+ok(fc === "rgb(21, 24, 26)", `mensagem respondida neutra, em cima do balão (${fc})`);
 await p.screenshot({ path: "saida/ajustes-citacao.png" });
 
 // áudio: o ponto anda liso (muitas posições diferentes em meio segundo)

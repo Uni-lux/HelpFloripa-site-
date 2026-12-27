@@ -28,6 +28,8 @@ if (!window.__hfSemMenuImagem) {
       /* sem o quadro laranja de foco do Android em cima do que foi tocado (print do dono, 14/12/2026: item da barra de baixo) */
       :focus:not(:focus-visible) { outline: none; }
       :is(a, button, summary, label, [role='button'], [role='tab'], [tabindex]):focus-visible { outline: none; }
+      /* nem nos campos: contorno da cor do site em vez do laranja (26/12/2026); :where = qualquer estilo da página ganha deste */
+      :where(input, textarea, select):focus-visible { outline: 2px solid var(--accent, #00adee); outline-offset: 0; }
       html::-webkit-scrollbar, body::-webkit-scrollbar, body *::-webkit-scrollbar { display: none; width: 0; height: 0; }
     }`;
   (document.head || document.documentElement).appendChild(css);

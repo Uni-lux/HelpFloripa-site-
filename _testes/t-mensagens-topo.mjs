@@ -37,7 +37,7 @@ await p.waitForSelector("body.chat-aberto"); await p.waitForTimeout(2500);
 const faixa = p.locator("#faixaAtend");
 if (await faixa.isVisible()) {
   const b = await faixa.boundingBox(); const vw = p.viewportSize().width;
-  ok(b.height <= 34 && b.width < vw - 20, `faixa do atendimento é uma pílula pequena (${Math.round(b.width)}×${Math.round(b.height)})`);
+  const topo = await p.locator(".chat-top:visible").first().boundingBox(); ok(b.height <= 34 && Math.abs(b.width - vw) < 2 && Math.abs(b.y - topo.y - topo.height) < 2, `faixa do atendimento: uma linha encostada no topo (${Math.round(b.width)}×${Math.round(b.height)})`);
   await faixa.tap(); await p.waitForTimeout(600);
   ok(await p.locator(".pv-fundo").count() > 0, "tocar na pílula abre a gaveta com tudo");
   await p.keyboard.press("Escape"); await p.goBack().catch(() => {}); await p.waitForTimeout(400);
@@ -46,8 +46,8 @@ const anel = await p.locator(".chat-top .avatar").first().evaluate((e) => getCom
 ok(anel === "none", `foto do topo sem anel (${anel})`);
 const cit = p.locator(".linha-msg.minha .citacao").last();
 await cit.scrollIntoViewIfNeeded();
-const [fc, fb] = await cit.evaluate((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e.closest(".bolha")).backgroundImage]);
-ok(fc === "rgb(12, 31, 43)", `citação no seu balão com cor própria, opaca (${fc})`);
+const [fc, fora] = await cit.evaluate((e) => [getComputedStyle(e.querySelector("span")).backgroundColor, !e.closest(".bolha")]);
+ok(fora && fc === "rgb(21, 24, 26)", `mensagem respondida em cima do balão, neutra (${fc})`);
 await p.screenshot({ path: "saida/topo-conversa.png" });
 ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
 await A.browser.close();

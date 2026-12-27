@@ -238,7 +238,11 @@ public class GaleriaActivity extends Activity {
     private void entregar(List<Item> itens) {
         if (itens.isEmpty()) return;
         ArrayList<Uri> u = new ArrayList<>(); for (Item i : itens) u.add(i.uri());
-        setResult(RESULT_OK, (criar != null ? Criar.resposta(criar) : new Intent()).putParcelableArrayListExtra(URIS, u)); finish();
+        setResult(RESULT_OK, (criar != null ? Criar.resposta(criar) : new Intent()).putParcelableArrayListExtra(URIS, u));
+        if (!Criar.FLASH.equals(criar)) { finish(); return; }
+        // Flash: direto para o editor, com a primeira foto já na tela (EsperaFlash).
+        final Item um = itens.get(0); final int n = itens.size();
+        leitura.execute(() -> { Bitmap b = EsperaFlash.ler(this, um.uri(), um.video, 1600); runOnUiThread(() -> { if (isFinishing() || isDestroyed()) return; EsperaFlash.guardar(b, um.video, n); finish(); overridePendingTransition(0, 0); }); });
     }
 
     // ---------- grade ----------

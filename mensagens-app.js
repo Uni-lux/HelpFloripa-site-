@@ -5,7 +5,7 @@ import { gravarNativo, temGravadorNativo } from "./gravador-nativo.js?v=1";
 import { DURACOES as DURACOES_VIVO, temLocalNativo, ativosDoAparelho, compartilharAoVivo, pararCompartilhar, ouvirLocalVivo, encerrado as vivoEncerrado, semSinalMin as vivoSemSinal, textoRestante as vivoRestante } from "./local-vivo.js?v=12";
 import { resumoPresente, emojiPresente, STATUS_PRESENTE, TIPOS_PRESENTE, proximoPasso } from "./presentes-base.js?v=2";
 import { textoStatus as statusEntrega, passo as passoEntrega, NOMES_ETAPA as ETAPAS_ENTREGA, expirada as entregaExpirada, reais as reaisEnt } from "./corridas-base.js?v=1";
-import "./sem-menu-imagem.js?v=11";
+import "./sem-menu-imagem.js?v=12";
 import "./fotos-suaves.js?v=1";
 import { definirLeitor, proteger, marcar } from "./protecao.js?v=5";
 import { respostaDoPerfil } from "./servidor.js?v=8";
@@ -15,7 +15,7 @@ import { ligarDeslizarFlash, camadaAberta } from "./deslizar-flash.js?v=22";
 import { ligarPuxar } from "./puxar-atualizar.js?v=21";
 import { ligarQuadro, casca, abrirPorCima } from "./quadro-rede.js?v=6";
 import { nativaLigada, podeTestarNativa, ligarNativa } from "./msgs-nativa.js?v=12";
-import { ligarConversaNativa } from "./conversa-nativa.js?v=10";
+import { ligarConversaNativa } from "./conversa-nativa.js?v=12";
 import { textoDoFlash, guardarParaAbrir } from "./flash-direto.js?v=1";
 ligarQuadro(); // dentro da rede (rede.html): os itens da barra trocam de aba sem recarregar
 ligarDeslizarFlash(); // deslizar para o lado na lista de conversas troca de aba da barra de baixo
@@ -134,6 +134,12 @@ function nomeCurto(nome) {
   let ult = p[p.length - 1];
   if (PARTICULAS.test(ult)) ult = p[p.length - 2];
   return `${p[0]} ${cap(ult)}`;
+}
+const primeiroNome = () => nomeCurto(ativa?.nome || "Contato").split(" ")[0];
+// Quem respondeu a quem (26/12/2026): o mesmo jeito das respostas ao Flash ("Você respondeu ao flash de Ana").
+function frasePessoa(minha, citouAMinha) {
+  if (minha) return citouAMinha ? "Você respondeu à sua mensagem" : `Você respondeu a ${primeiroNome()}`;
+  return citouAMinha ? `${primeiroNome()} respondeu a você` : `${primeiroNome()} respondeu à própria mensagem`;
 }
 // Na gaveta de mensagens de outra página, ir para outra página troca a página inteira (não só a gaveta).
 const embutido = document.documentElement.classList.contains("embutido");
@@ -3065,12 +3071,12 @@ function criarLinhaMensagem(m, data, primeira) {
     const original = mensagens.find((x) => x.id === m.resposta.id);
     const autorCitado = original ? original.remetenteId : m.resposta.remetenteId;
     const quem = document.createElement("strong");
-    quem.textContent = autorCitado === eu.uid ? "Você" : (ativa?.nome || "Contato");
+    quem.textContent = frasePessoa(minha, autorCitado === eu.uid);
     const txt = document.createElement("span");
     txt.textContent = original ? resumoMensagem(original) : (m.resposta.texto || "Mensagem");
     cit.append(quem, txt);
     cit.addEventListener("click", (e) => { e.stopPropagation(); irParaMensagem(m.resposta.id); });
-    bolha.appendChild(cit);
+    linha.appendChild(cit); // em cima do balão, não dentro dele
   }
 
   // Cartão do portfólio (serviço, delivery, loja ou imóvel) que o cliente enviou junto.
@@ -3679,7 +3685,7 @@ function pintarAtendimento() {
   const ausente = ausenteAgora(a), sem = semanaDe(a);
   const respOutro = respostaDoPerfil(perfilOutroAtual);
   if (ausente) add("ausente", ms(a.volta) ? `volta ${dataVoltaTxt(a.volta)}` : "", ms(a.volta) ? "Ausente ·" : "Ausente no momento");
-  else if (sem) { const st = situacaoHorario(sem, a.almoco, relogioDe(ufDe(perfilOutroAtual))); add(st.cls, "", st.txt); }
+  else if (sem) { const st = situacaoHorario(sem, a.almoco, relogioDe(ufDe(perfilOutroAtual))); const [agora, ...resto] = st.txt.split(" · "); add(st.cls, resto.length ? "· " + resto.join(" · ") : "", agora); }
   else if (deNegocio && respOutro) add("aberto", `em ${tempoTxt(respOutro.media)}`, "Costuma responder");
   box.hidden = !box.children.length;
   // A faixa é um resumo de uma linha; tocar abre a gaveta com tudo organizado.
@@ -3774,32 +3780,24 @@ function abrirGavetaAtendimento() {
   const ausente = ausenteAgora(a), sem = semanaDe(a);
   const st = ausente ? { cls: "ausente", txt: "Ausente no momento", sub: ms(a.volta) ? `Volta ${dataVoltaTxt(a.volta)}` : "Sem data de volta" }
     : sem ? { ...situacaoHorario(sem, a.almoco, relogioDe(ufDe(perfilOutroAtual))) } : { cls: "fechado", txt: "Sem horário definido" };
-  const box = elm("div", "pv-status " + st.cls);
-  const pt = elm("span", "pt"); pt.appendChild(usar(st.cls === "aberto" ? "check" : st.cls === "fechado" ? "relogio" : "relogio", "i"));
-  const tx = elm("div", "tx"); tx.append(elm("b", null, st.txt.split(" · ")[0]));
-  const sub = st.sub || st.txt.split(" · ").slice(1).join(" · ");
-  if (sub) tx.appendChild(elm("small", null, maiusc(sub)));
-  box.append(pt, tx);
-  corpo.appendChild(box);
-  if (ausente && a.mensagem) { const av = elm("div", "pv-aviso"); av.append(elm("small", null, "Aviso"), document.createTextNode(String(a.mensagem).slice(0, 200))); corpo.appendChild(av); }
+  // Sem caixas (26/12/2026, print do dono): a situação de agora, a semana em linhas e o resto embaixo, tudo neutro; a cor fica só na bolinha.
+  corpo.classList.add("pv-simples");
+  const box = elm("div", "pv-status " + st.cls), tx = elm("div", "tx");
+  const partes = st.txt.split(" · "), sub = st.sub || partes.slice(1).join(" · ");
+  tx.appendChild(elm("b", null, partes[0])); if (sub) tx.appendChild(elm("small", null, maiusc(sub)));
+  box.append(elm("i", "pt"), tx); corpo.appendChild(box);
+  if (ausente && a.mensagem) corpo.appendChild(elm("p", "pv-recado", String(a.mensagem).slice(0, 200)));
+  const linha = (nome, valor, cls = "") => { const l = elm("div", "pv-dia" + cls); l.append(elm("span", null, nome), elm("span", null, valor)); return l; };
+  const dias = elm("div", "pv-dias");
   if (sem) {
-    const sec = elm("div", "pv-sec"); sec.appendChild(elm("h4", null, "Horário de atendimento"));
-    const dias = elm("div", "pv-dias");
-    const hoje = relogioDe(ufDe(perfilOutroAtual)).getDay();
-    [1, 2, 3, 4, 5, 6, 0].forEach((d) => {
-      const f = sem[d];
-      const l = elm("div", "pv-dia" + (f ? "" : " fech") + (d === hoje ? " hoje" : ""));
-      l.append(elm("span", null, DIAS_LONGOS[d]), elm("span", null, f ? `${horaTxt(f.ini)} às ${horaTxt(f.fim)}` : "Fechado"));
-      dias.appendChild(l);
-    });
-    sec.appendChild(dias);
-    const al = faixa(a.almoco);
-    if (al) { const i = elm("div", "pv-info"); i.append(usar("relogio"), document.createTextNode(`Pausa para almoço das ${horaTxt(al.ini)} às ${horaTxt(al.fim)}`)); sec.appendChild(i); }
-    corpo.appendChild(sec);
+    const hoje = relogioDe(ufDe(perfilOutroAtual)).getDay(), al = faixa(a.almoco);
+    [1, 2, 3, 4, 5, 6, 0].forEach((d) => { const f = sem[d]; dias.appendChild(linha(DIAS_LONGOS[d], f ? `${horaTxt(f.ini)} às ${horaTxt(f.fim)}` : "Fechado", (f ? "" : " fech") + (d === hoje ? " hoje" : ""))); });
+    if (al) dias.appendChild(linha("Pausa para almoço", `${horaTxt(al.ini)} às ${horaTxt(al.fim)}`, " pv-fim"));
   }
   const respPv = respostaDoPerfil(perfilOutroAtual);
-  if (respPv) { const i = elm("div", "pv-info"); i.append(usar("chat"), document.createTextNode(`Costuma responder em ${tempoTxt(respPv.media)}`)); corpo.appendChild(i); }
-  const ver = elm("button", "pv-btn"); ver.type = "button"; ver.append(usar("pessoa"), document.createTextNode("Ver perfil e negócios"));
+  if (respPv) dias.appendChild(linha("Costuma responder em", tempoTxt(respPv.media), " pv-fim"));
+  if (dias.children.length) corpo.appendChild(dias);
+  const ver = elm("button", "pv-btn"); ver.type = "button"; ver.textContent = "Ver perfil e negócios";
   ver.addEventListener("click", () => { fechar(); setTimeout(abrirPreviaPerfil, 260); });
   corpo.appendChild(ver);
 }
@@ -3830,23 +3828,20 @@ async function abrirPreviaPerfil() {
   try { window.getSelection()?.removeAllRanges(); } catch {}
   const { corpo, fechar } = abrirGaveta("Perfil");
   const p = perfilOutroAtual || (await obterPerfil(uid)) || {};
-  const topo = elm("div", "pv-perfil");
+  // Foto ao lado do nome e tudo em linhas, sem etiquetas, caixas nem cores (26/12/2026, print do dono).
+  corpo.classList.add("pv-simples");
+  const topo = elm("div", "pv-perfil"), quem = elm("div", "tx");
   const av = elm("div", "avatar"); pintarAvatar(av, p.fotoPerfil, p.nome || ativa.nome);
-  const h = elm("h3", null, p.nome || ativa.nome || "Usuário");
+  const h = elm("h3"); h.appendChild(elm("span", null, nomeCurto(p.nome || ativa.nome || "Usuário"))); h.title = p.nome || ativa.nome || "";
   if (p.verificado) { const sv = usar("selo"); sv.setAttribute("aria-label", "Perfil verificado"); h.appendChild(sv); }
-  topo.append(av, h);
-  // @ e cidade numa linha só, cada um no seu "chip" (o @ ficava solto e parecia quebrado).
-  const linhaId = elm("div", "pv-id");
-  if (p.nickname) { const a = elm("span", "pv-chip"); a.append(elm("b", null, "@"), document.createTextNode(String(p.nickname).replace(/^@/, ""))); linhaId.appendChild(a); }
-  if (p.cidade) { const c = elm("span", "pv-chip"); c.append(usar("local"), document.createTextNode(String(p.cidade).split("/")[0].trim())); linhaId.appendChild(c); }
-  if (linhaId.children.length) topo.appendChild(linhaId);
-  if (p.verificado) { const v = elm("span", "pv-verif"); v.append(usar("selo"), document.createTextNode("Perfil verificado")); topo.appendChild(v); }
+  quem.appendChild(h);
+  const linhaId = [p.nickname && "@" + String(p.nickname).replace(/^@/, ""), p.cidade && String(p.cidade).split("/")[0].trim()].filter(Boolean).join(" · ");
+  if (linhaId) quem.appendChild(elm("div", "pv-id", linhaId));
   const notaGeral = elm("div", "pv-nota-geral"); notaGeral.hidden = true;
-  topo.appendChild(notaGeral);
+  quem.appendChild(notaGeral); topo.append(av, quem);
   if (p.bio) topo.appendChild(elm("p", null, String(p.bio).slice(0, 220)));
   corpo.appendChild(topo);
-  const verPerfilBtn = elm("button", "pv-btn"); verPerfilBtn.type = "button";
-  verPerfilBtn.append(usar("pessoa"), document.createTextNode("Ver perfil completo"));
+  const verPerfilBtn = elm("button", "pv-btn"); verPerfilBtn.type = "button"; verPerfilBtn.textContent = "Ver perfil completo";
   verPerfilBtn.addEventListener("click", () => { fechar(); verPerfil(); });
   const sec = elm("div", "pv-sec"); sec.appendChild(elm("h4", null, "Negócios"));
   const lista = elm("div", "pv-negs"); lista.appendChild(elm("div", "pv-vazio", "Carregando..."));
@@ -3876,18 +3871,17 @@ async function abrirPreviaPerfil() {
   const IR = { servicos: "Orçamento", delivery: "Pedir", lojinha: "Ver loja", imoveis: "Ver imóveis", saude: "Agendar", automotivo: "Orçamento" };
   negs.forEach((n) => {
     const b = elm("button", "pv-neg"); b.type = "button";
-    b.style.setProperty("--cor", (ASSUNTOS[n.tipo] || ASSUNTOS.servicos).cor);
     const ft = elm("span", "ft");
     if (urlSegura(n.foto)) ft.style.backgroundImage = `url("${urlSegura(n.foto)}")`; else ft.textContent = String(n.nome || "?").trim().charAt(0).toUpperCase();
     const tx = elm("span", "tx");
-    tx.append(elm("small", null, (ASSUNTOS[n.tipo] || ASSUNTOS.servicos).nome), elm("b", null, n.nome || (ASSUNTOS[n.tipo] || {}).nome));
+    const tipoNome = (ASSUNTOS[n.tipo] || ASSUNTOS.servicos).nome, rs = resumos["neg_" + n.id];
     const pr = n.promocao?.titulo && ms(n.promocao.ate) > Date.now() ? n.promocao : null;
-    const info = elm("span", pr ? "promo" : null, pr ? (pr.codigo ? `Cupom ${pr.codigo} · ${pr.titulo}` : pr.titulo) : [n.bairro, String(n.cidade || "").split("/")[0]].filter(Boolean).join(", ") || (n.descricao || "").slice(0, 60));
-    const rs = resumos["neg_" + n.id];
-    const nota = elm("span", "pv-nota");
-    if (rs?.total) nota.append(usar("estrela"), elm("b", null, notaTexto(media(rs))), document.createTextNode(` (${rs.total})`));
-    else nota.append(elm("em", null, "Novo"));
-    tx.append(nota, info);
+    // "Freelances · ★ 4,0 (2) · Centro, Florianópolis"
+    const l2 = elm("span", "pv-l2"); l2.append(tipoNome, " · ");
+    if (rs?.total) { const nota = elm("span", "pv-nota"); nota.append(usar("estrela"), `${notaTexto(media(rs))} (${rs.total})`); l2.append(nota); } else l2.append("Novo");
+    const cid = (x) => String(x || "").split("/")[0].trim(), onde = [n.bairro, cid(n.cidade) !== cid(p.cidade) && cid(n.cidade)].filter(Boolean).join(", "); if (onde) /* a cidade só quando não é a que já está em cima */ l2.append(` · ${onde}`);
+    tx.append(elm("b", null, n.nome || tipoNome), l2);
+    if (pr) tx.appendChild(elm("span", "promo", pr.codigo ? `Cupom ${pr.codigo} · ${pr.titulo}` : pr.titulo));
     b.append(ft, tx, elm("span", "ir", IR[n.tipo] || "Abrir"));
     b.addEventListener("click", async () => {
       b.disabled = true;
@@ -3899,7 +3893,6 @@ async function abrirPreviaPerfil() {
     });
     lista.appendChild(b);
   });
-  corpo.insertBefore(elm("p", "pv-dica", "Peça, compre ou peça orçamento por aqui: tudo volta para esta conversa."), verPerfilBtn);
 }
 // Segurar o nome no topo abre a prévia; tocar continua abrindo o perfil.
 (() => {
@@ -4218,7 +4211,7 @@ function limparApagadasVencidas(conv) {
 function responder(m) {
   respondendo = m;
   if (noApp()) app.focar();
-  $("respostaQuem").textContent = m.remetenteId === eu.uid ? "Você" : (ativa?.nome || "Contato");
+  $("respostaQuem").textContent = m.remetenteId === eu.uid ? "Respondendo à sua mensagem" : `Respondendo a ${primeiroNome()}`;
   $("respostaTexto").textContent = resumoMensagem(m);
   $("barraResposta").hidden = false;
   $("texto").focus();
@@ -6413,7 +6406,7 @@ $("btnConfig").addEventListener("click", () => abrirPainel("painelConfig"));
 
 // ---------- Configurações em páginas (22/12/2026): o menu com o resumo de cada parte e uma página para cada assunto ----------
 // Cada página é um passo no histórico (state.cfgPag): o voltar do celular e a seta vão da página para o menu e dele para as conversas.
-const PAGS_CONFIG = { notificacoes: "Notificações e ligações", quem: "Quem pode mandar mensagem", ligar: "Quem pode me ligar", privacidade: "Privacidade", aparencia: "Aparência", conversas: "Escrita e atalhos", atendimento: "Atendimento do negócio", dicas: "Dicas de segurança" };
+const PAGS_CONFIG = { notificacoes: "Notificações e ligações", quem: "Quem pode mandar mensagem", ligar: "Quem pode me ligar", privacidade: "Privacidade", aparencia: "Aparência", conversas: "Escrita e atalhos", respostas: "Respostas rápidas", atendimento: "Atendimento do negócio", dicas: "Dicas de segurança" };
 let pagConfig = "", rolagemConfig = 0;
 function mostrarPagConfig(k) {
   k = PAGS_CONFIG[k] ? k : "";
@@ -6426,6 +6419,7 @@ function mostrarPagConfig(k) {
   document.querySelectorAll("#painelConfig .cfg-pag").forEach((x) => { x.hidden = x.dataset.pag !== k; });
   corpo.scrollTop = voltou ? rolagemConfig : 0;
   if (!k) pintarResumosConfig();
+  if (k === "conversas" || k === "respostas") pintarRespostas();
 }
 function abrirPagConfig(k) {
   if (!PAGS_CONFIG[k] || pagConfig === k) return;
@@ -7317,40 +7311,35 @@ function lerRespostas() {
   try { const r = JSON.parse(localStorage.getItem(CHAVE_RESPOSTAS) || "[]"); return Array.isArray(r) ? r.filter((x) => typeof x === "string") : []; } catch { return []; }
 }
 function gravarRespostas(lista) { try { localStorage.setItem("hf-chat-respostas-" + eu.uid, JSON.stringify(lista.slice(0, 20))); } catch {} }
+let editandoResp = null; // o texto da resposta que está sendo editada (null = nova)
 function pintarRespostas() {
-  const lista = lerRespostas();
-  $("rrResumo").textContent = lista.length ? `${lista.length} ${lista.length === 1 ? "resposta salva" : "respostas salvas"}` : "Ficam no menu ⋮ da conversa";
-  const box = $("rrLista");
-  box.replaceChildren();
-  if (!lista.length) { const v = document.createElement("div"); v.className = "vazio"; v.textContent = "Nenhuma resposta ainda. Escreva abaixo e toque em Adicionar."; box.appendChild(v); return; }
-  lista.forEach((t, i) => {
-    const l = document.createElement("div"); l.className = "item";
-    const tx = document.createElement("span"); tx.className = "tx"; tx.textContent = t;
-    const rm = document.createElement("button"); rm.type = "button"; rm.className = "btn-sec"; rm.textContent = "Remover";
-    rm.addEventListener("click", () => { const nova = lerRespostas(); nova.splice(i, 1); gravarRespostas(nova); pintarRespostas(); });
-    l.append(tx, rm);
-    box.appendChild(l);
-  });
+  const lista = lerRespostas(), box = $("rrLista");
+  $("rrResumo").textContent = lista.length || "";
+  box.replaceChildren(...lista.map((t) => {
+    const l = elm("div", "rr-item" + (t === editandoResp ? " editando" : "")), tx = elm("button", "tx", t), rm = elm("button", "rm");
+    tx.type = rm.type = "button"; tx.setAttribute("aria-label", "Editar: " + t); rm.setAttribute("aria-label", "Remover: " + t); rm.appendChild(usar("lixo"));
+    tx.addEventListener("click", () => { editandoResp = t; $("rrTexto").value = t; pintarRespostas(); $("rrTexto").focus(); });
+    rm.addEventListener("click", () => { gravarRespostas(lerRespostas().filter((x) => x !== t)); if (editandoResp === t) limparResposta(); else pintarRespostas(); toast("Resposta removida"); });
+    l.append(tx, rm); return l;
+  }));
+  pintarCampoResposta();
 }
-$("btnRespostas").addEventListener("click", () => {
-  const abrir = $("rrBox").hidden;
-  $("rrBox").hidden = !abrir;
-  $("btnRespostas").setAttribute("aria-expanded", String(abrir));
-  $("btnRespostas").textContent = abrir ? "Fechar" : "Gerenciar";
-  if (abrir) { pintarRespostas(); $("rrTexto").focus(); }
+function pintarCampoResposta() {
+  const c = $("rrTexto"), n = c.value.length;
+  $("rrConta").textContent = `${n}/300`; $("rrAdd").disabled = !c.value.trim(); $("rrAdd").textContent = editandoResp === null ? "Adicionar" : "Salvar"; $("rrCancelar").hidden = editandoResp === null;
+  c.style.height = "auto"; if (c.scrollHeight) c.style.height = Math.min(260, c.scrollHeight + 2) + "px"; // cresce com o texto
+}
+function limparResposta() { editandoResp = null; $("rrTexto").value = ""; pintarRespostas(); }
+$("rrTexto").addEventListener("input", pintarCampoResposta);
+$("rrCancelar").addEventListener("click", limparResposta);
+$("rrAdd").addEventListener("click", () => {
+  const t = $("rrTexto").value.trim(), lista = lerRespostas(), i = editandoResp === null ? -1 : lista.indexOf(editandoResp);
+  if (!t) return;
+  if (lista.some((x, k) => x === t && k !== i)) { toast("Você já tem essa resposta."); return; }
+  if (i < 0 && lista.length >= 20) { toast("Máximo de 20 respostas rápidas."); return; }
+  if (i < 0) lista.push(t); else lista[i] = t;
+  gravarRespostas(lista); limparResposta(); toast("Resposta rápida salva");
 });
-function adicionarResposta() {
-  const t = $("rrTexto").value.trim();
-  if (!t) { $("rrTexto").focus(); return; }
-  const lista = lerRespostas();
-  if (lista.length >= 20) { toast("Máximo de 20 respostas rápidas."); return; }
-  if (!lista.includes(t)) { lista.push(t); gravarRespostas(lista); }
-  $("rrTexto").value = "";
-  pintarRespostas();
-  toast("Resposta rápida salva");
-}
-$("rrAdd").addEventListener("click", adicionarResposta);
-$("rrTexto").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); adicionarResposta(); } });
 // Na conversa: escolhe uma resposta e ela vai para o campo de texto (a pessoa ainda pode editar).
 function abrirRespostasRapidas() {
   const lista = lerRespostas();
@@ -7361,7 +7350,7 @@ function abrirRespostasRapidas() {
       campo.dispatchEvent(new Event("input", { bubbles: true }));
       campo.focus();
     } })),
-    { rotulo: lista.length ? "Gerenciar respostas" : "Criar respostas rápidas", sub: lista.length ? "" : "Textos prontos, como \"Já estou a caminho\"", icone: "config", acao: () => { abrirPainel("painelConfig"); abrirPagConfig("conversas"); if ($("rrBox").hidden) $("btnRespostas").click(); setTimeout(() => $("rrBox").scrollIntoView({ block: "center" }), 250); } }
+    { rotulo: lista.length ? "Gerenciar respostas" : "Criar respostas rápidas", sub: lista.length ? "" : "Textos prontos, como \"Já estou a caminho\"", icone: "config", acao: () => { abrirPainel("painelConfig"); abrirPagConfig("respostas"); } }
   ]);
 }
 

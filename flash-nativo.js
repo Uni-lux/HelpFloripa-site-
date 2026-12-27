@@ -4,7 +4,8 @@
 //   página → app: receber({ m }) com o que mudou: e (estado), foto, itens, im (figurinhas desenhadas aqui), ca (enquete, perguntas...: retrato.js), tr (pincel)
 //   app → página: top.__hfFlashDoApp({ acao, ... })
 // Os painéis (figurinhas, menções, quem vê...) abrem na página, transparente, com o editor do app parado atrás ("vidro", como nas telas-nativas.js).
-import { retratar } from "./retrato.js?v=6";
+import { esperaPronta } from "./criar-nativo.js?v=2";
+import { retratar } from "./retrato.js?v=7";
 import { camadasAbertas } from "./deslizar-flash.js?v=22";
 
 const plugin = () => {
@@ -146,7 +147,7 @@ export function ligarFlashNativo(c) {
     vivo = false; clearTimeout(marcado); obs.disconnect(); removeEventListener("click", engolir, true); try { if (window.top.__hfFlashDoApp === doApp) delete window.top.__hfFlashDoApp; } catch {}
     delete window.__hfFlashAviso; for (const d of docs) d.documentElement.classList.remove("flash-app"); for (const x of document.querySelectorAll("[data-fl-cima]")) x.removeAttribute("data-fl-cima");
   };
-  const falhou = (e) => { if (!vivo) return; console.warn("[Flash do app]", e); desistiu = true; soltar(); P.fechar().catch(() => {}); fundo.classList.remove("no-app", "transp", "video-app"); palco.style.left = palco.style.top = palco.style.width = palco.style.height = ""; c.redimensionou(); if (c.modo === "texto") c.area.focus(); };
+  const falhou = (e) => { if (!vivo) return; console.warn("[Flash do app]", e); desistiu = true; esperaPronta(); soltar(); P.fechar().catch(() => {}); fundo.classList.remove("no-app", "transp", "video-app"); palco.style.left = palco.style.top = palco.style.width = palco.style.height = ""; c.redimensionou(); if (c.modo === "texto") c.area.focus(); };
   (async () => {
     try {
       window.top.__hfFlashDoApp = doApp; window.__hfFlashAviso = (t) => { if (!vivo || !aberto || vidro) return false; manda({ aviso: String(t) }); return true; };

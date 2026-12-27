@@ -96,7 +96,7 @@ final class EditorPalco extends FrameLayout {
         else if (texto) {
             if (fundo == null) { fundo = new LinearGradient(0, 0, W * .6f, H, c1, c2, Shader.TileMode.CLAMP); luz = new RadialGradient(W * .25f, H * .12f, W * .9f, 0x2EFFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP); }
             p.setShader(fundo); c.drawRect(0, 0, W, H, p); p.setShader(luz); c.drawRect(0, 0, W, H, p); p.setShader(null);
-        } else { c.drawColor(comFoto ? 0xFF000000 : 0xFF14181B); if (comFoto && foto != null) { float s = Math.max(W / fw, H / fh) * z, bs = s * fw / foto.getWidth(); m.reset(); m.postScale(bs, s * fh / foto.getHeight()); m.postTranslate(W / 2f + ox - fw * s / 2, H / 2f + oy - fh * s / 2); p.setColor(0xFFFFFFFF); c.drawBitmap(foto, m, p); } }
+        } else { c.drawColor(comFoto ? 0xFF000000 : 0xFF14181B); if (comFoto && foto != null) { float s = Math.max(W / fw, H / fh) * z, bs = s * fw / foto.getWidth(); m.reset(); m.postScale(bs, s * fh / foto.getHeight()); m.postTranslate(W / 2f + ox - fw * s / 2, H / 2f + oy - fh * s / 2); p.setColor(0xFFFFFFFF); c.drawBitmap(foto, m, p); if (EsperaFlash.aberta()) EsperaFlash.pronto(false); /* desenhada de verdade: a foto que veio da câmera pode sair da frente */ } }
         if (video) return;
         if (agora != null) { int n = c.saveLayer(0, 0, W, H, null); if (risco != null) c.drawBitmap(risco, 0, 0, p); pintar(c, agora, W, H); c.restoreToCount(n); } else if (risco != null) c.drawBitmap(risco, 0, 0, p);
     }
