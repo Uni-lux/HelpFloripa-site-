@@ -46,8 +46,8 @@ const anel = await p.locator(".chat-top .avatar").first().evaluate((e) => getCom
 ok(anel === "none", `foto do topo sem anel (${anel})`);
 const cit = p.locator(".linha-msg.minha .citacao").last();
 await cit.scrollIntoViewIfNeeded();
-const [fc, fb] = await cit.evaluate((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e.closest(".bolha")).backgroundImage]);
-ok(fc === "rgb(12, 31, 43)", `citação no seu balão com cor própria, opaca (${fc})`);
+const [fc, fora] = await cit.evaluate((e) => [getComputedStyle(e.querySelector("span")).backgroundColor, !e.closest(".bolha")]);
+ok(fora && fc === "rgb(21, 24, 26)", `mensagem respondida em cima do balão, neutra (${fc})`);
 await p.screenshot({ path: "saida/topo-conversa.png" });
 ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
 await A.browser.close();

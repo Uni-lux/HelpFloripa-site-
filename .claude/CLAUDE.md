@@ -4726,6 +4726,10 @@ chat da equipe).
   relida por trás depois de 4 min; cartão igual não é montado duas vezes (`cartaoDe`). Mexeu numa publicação = `mexeuNaPub(id)` (rede.js). **No app quem anda no gesto é a lista dele** (`lados`, `TelaRetrato.sair/vir`, plugin `v: 4`); a página só faz o do Flash. (2) Baralho: a carta segue o dedo, 0,6 s no toque (`pub-modelos.js` e `MsgBaralho.java`, mesmas contas:
   mudar nos dois); em baralho e fileira de fotos o dedo nunca troca de aba. (3) **Página que não é aba (loja, presente, Help, notificações, perfil...) abre POR CIMA** (`S.abrirPagina` no rede-app.js): a de baixo fica como estava. Link comum já faz isso sozinho; no código usar `irPagina(url)`/`abrirPorCima(url)` (quadro-rede.js), **nunca `location.href`**.
   Testes `t-abas-diario` (`medir`), `t-baralho`, `t-voltar-direto`, `DiarioNoAparelhoTest#baralhoDedo` e `#abas`.
+  **Flash como nos stories, "+" do Seu flash e mensagem respondida (26/12/2026, print e vídeo dele; PR depois do #405; sem regra nem função nova; APK novo):** (1) O "+" do "Seu flash" abria o flash já publicado: o app só diz QUAL botão foi tocado. Pedaço de um
+  botão que faz outra coisa = `data-ponto="folga em px"` (tela-nativa.js `apertar` acha pelo ponto do dedo). Conserta também no APK antigo. (2) **Tirou a foto, já cai no editor** (sem "Tirar outra / Avançar", só no Flash); a foto fica na tela desde a câmera até o editor do app estar com ela (`EsperaFlash.java`; antes aparecia o Diário por
+  1,2 s e o editor vazio por 0,5 s). Quem tira: `EditorFlash` ao mostrar a foto, a página (`esperaPronta()` em criar-nativo.js: **caminho novo que não chega ao editor do app precisa chamar**), o voltar ou o prazo. Foto sem nada feito: o X e o voltar devolvem para a câmera (`outraFoto`). A câmera entra pela esquerda. (3) **Mensagem respondida fica EM CIMA do balão, neutra,
+  com "Você respondeu a Bianca"** (`.linha-msg > .citacao`, `frasePessoa`; no app `MsgLinha`), sem azul e só com o primeiro nome: não voltar para dentro do balão. Testes `t-flash-direto.mjs` (mais | volta | citacao) e `FlashNoAparelhoTest#espera`.
   **Pedido que falta:** Explorar.
 - **ONDE PARAMOS (25/12/2026, fim do chat; leia primeiro):** etapa 4 do roteiro (revisão por área). Áreas 1 (acesso e institucionais) e 2 (Início e vitrines)
   prontas e no ar (PRs #389 a #391). **PRÓXIMA (26/12/2026, pedido dele): a REDE SOCIAL. O Diário está pronto (também no app); falta Explorar → Comunidade → perfil e Meu diário de outra pessoa → Notificações → Flash e Vídeos. Depois: área 3, Meus negócios e planos** (`negocios.html/js/css`, gaveta `planos.js`), no mesmo estilo: compacto, linhas
@@ -4739,6 +4743,7 @@ chat da equipe).
   Tela nova no app = `ligarTelaNativa` + `TELAS` (telas-nativas.js): não pede APK novo.
   **Início e vitrines ANTIGOS guardados (pedido dele, pode querer voltar):** `_guardado/inicio-vitrines-antes-25-12-2026/` (fotos, páginas, LEIA-ME e `voltar.py`, testado). Não reverter o PR #391.
   **1. Perguntar logo de cara:**
+  (0000000000) APK do PR depois do #405: da câmera para o editor ficou direto, sem o Diário no meio? O "+" do Seu flash abre a câmera? A resposta em cima do balão agradou?
   (000000000) APK do PR #405: as abas do Diário pararam de engasgar? O baralho no dedo ficou bom? O voltar cai direto na conversa?
   (00000000) Editor do Flash do app (PR depois do #400): arrastar, pinça, texto com o teclado, pincel e publicar ficaram bons no celular? A imagem publicada saiu igual à da tela?
   (0000000) APK do PR #398: o Diário no app ficou bom (rolar, vídeo, dois toques)? O duo ainda pisca? O gesto nas abas de cima agradou? E o gato com a lua ao lado de "Uni" (mandei só a prévia): quer?

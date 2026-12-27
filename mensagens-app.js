@@ -15,7 +15,7 @@ import { ligarDeslizarFlash, camadaAberta } from "./deslizar-flash.js?v=22";
 import { ligarPuxar } from "./puxar-atualizar.js?v=21";
 import { ligarQuadro, casca, abrirPorCima } from "./quadro-rede.js?v=6";
 import { nativaLigada, podeTestarNativa, ligarNativa } from "./msgs-nativa.js?v=12";
-import { ligarConversaNativa } from "./conversa-nativa.js?v=10";
+import { ligarConversaNativa } from "./conversa-nativa.js?v=11";
 import { textoDoFlash, guardarParaAbrir } from "./flash-direto.js?v=1";
 ligarQuadro(); // dentro da rede (rede.html): os itens da barra trocam de aba sem recarregar
 ligarDeslizarFlash(); // deslizar para o lado na lista de conversas troca de aba da barra de baixo
@@ -134,6 +134,12 @@ function nomeCurto(nome) {
   let ult = p[p.length - 1];
   if (PARTICULAS.test(ult)) ult = p[p.length - 2];
   return `${p[0]} ${cap(ult)}`;
+}
+const primeiroNome = () => nomeCurto(ativa?.nome || "Contato").split(" ")[0];
+// Quem respondeu a quem (26/12/2026): o mesmo jeito das respostas ao Flash ("Você respondeu ao flash de Ana").
+function frasePessoa(minha, citouAMinha) {
+  if (minha) return citouAMinha ? "Você respondeu à sua mensagem" : `Você respondeu a ${primeiroNome()}`;
+  return citouAMinha ? `${primeiroNome()} respondeu a você` : `${primeiroNome()} respondeu à própria mensagem`;
 }
 // Na gaveta de mensagens de outra página, ir para outra página troca a página inteira (não só a gaveta).
 const embutido = document.documentElement.classList.contains("embutido");
@@ -3065,12 +3071,12 @@ function criarLinhaMensagem(m, data, primeira) {
     const original = mensagens.find((x) => x.id === m.resposta.id);
     const autorCitado = original ? original.remetenteId : m.resposta.remetenteId;
     const quem = document.createElement("strong");
-    quem.textContent = autorCitado === eu.uid ? "Você" : (ativa?.nome || "Contato");
+    quem.textContent = frasePessoa(minha, autorCitado === eu.uid);
     const txt = document.createElement("span");
     txt.textContent = original ? resumoMensagem(original) : (m.resposta.texto || "Mensagem");
     cit.append(quem, txt);
     cit.addEventListener("click", (e) => { e.stopPropagation(); irParaMensagem(m.resposta.id); });
-    bolha.appendChild(cit);
+    linha.appendChild(cit); // em cima do balão, não dentro dele
   }
 
   // Cartão do portfólio (serviço, delivery, loja ou imóvel) que o cliente enviou junto.
@@ -4218,7 +4224,7 @@ function limparApagadasVencidas(conv) {
 function responder(m) {
   respondendo = m;
   if (noApp()) app.focar();
-  $("respostaQuem").textContent = m.remetenteId === eu.uid ? "Você" : (ativa?.nome || "Contato");
+  $("respostaQuem").textContent = m.remetenteId === eu.uid ? "Respondendo à sua mensagem" : `Respondendo a ${primeiroNome()}`;
   $("respostaTexto").textContent = resumoMensagem(m);
   $("barraResposta").hidden = false;
   $("texto").focus();

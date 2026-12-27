@@ -17,7 +17,7 @@ import {
   fotosDoPost, urlSegura, lerResumosEstrelas, escolherLocal as escolherLugar, CORES_FIG, temaFig, comMencoes, uidsMencionados,
   responderNoChat, cartaoRespostaCaixa, comPerfilDeQuemRespondeu, fecharFolha, ajudaPublico, votosDaEnquete
 , proteger, ehProtegido, ligarStorage, publicacaoGuardada, abrirCompositor, abrirCompositorCom
-} from "./rede.js?v=263";
+} from "./rede.js?v=264";
 import { FILTROS, semFiltro, aplicarFiltro, imagemFiltrada, FiltroGL } from "./filtros-foto.js?v=4";
 import { lerPlano, nivelPlano } from "./planos-base.js?v=17";
 import { combinaPublico, leitorDe, temPublico, resumoPublico, publicoParaGravar } from "./publico-alvo.js?v=1";
@@ -28,8 +28,8 @@ import { lerFlashesVisiveis, privacidadeDoFlash } from "./flash-privado.js?v=1";
 import { flashesDoNegocio, avisarFlashNegocio } from "./flash-negocio.js?v=31";
 import { minhaPosicao } from "./perto.js?v=3";
 import { lerFlashTexto, pegarGuardado } from "./flash-direto.js?v=1";
-import { criarPronto, criarNativo } from "./criar-nativo.js?v=1";
-import { flashPronto, ligarFlashNativo } from "./flash-nativo.js?v=3";
+import { criarPronto, criarNativo, esperaPronta } from "./criar-nativo.js?v=2";
+import { flashPronto, ligarFlashNativo } from "./flash-nativo.js?v=4";
 import { comoChegar } from "./como-chegar.js?v=12";
 import { ehVideo, naMemoria, duracaoVideo, subirVideo, erroVideo, partesDoVideo, comTrecho, ligarTrecho, trechoDe, MAX_PARTES, PARTE_S, comCapa, quadroDoVideo, capaValida } from "./video-arquivo.js?v=7";
 import { enviarEmSegundoPlano } from "./envio-fundo.js?v=3";
@@ -277,7 +277,7 @@ function circulo({ uid, nome, foto, nomeReal, meu = false, lista = [] }) {
   b.setAttribute("aria-label", meu ? (tem ? "Seu flash" : "Criar um flash") : `Flash de ${nome}`);
   const anel = el("span", "anel"); if (tem) anel.style.background = fundoAnel(lista);
   const av = el("span", "avatar"); pintarAvatar(av, foto, nomeReal || nome); anel.appendChild(av);
-  if (meu) { const mais = el("span", "mais"); mais.appendChild(icone("mais", "i xs")); anel.appendChild(mais); }
+  if (meu) { const mais = el("span", "mais"); mais.dataset.ponto = "12"; mais.appendChild(icone("mais", "i xs")); anel.appendChild(mais); }
   if (tem && !visto && !meu) { const r = el("span", "raio"); r.appendChild(icone("raio", "i xs")); anel.appendChild(r); }
   b.append(anel, el("span", "nome", nome));
   // Seu flash: tocar na foto abre os seus flashes; tocar no "+" (ou sem flash nenhum) abre o criador.
@@ -770,7 +770,8 @@ export function novaPublicacao() {
 // Começo nativo (criar-nativo.js): a galeria ou a câmera do app; a pessoa pode trocar lá entre publicação, flash, texto e
 // enquete. Daqui em diante é o mesmo formulário e o mesmo criador de sempre.
 async function criarPeloApp(modo, aoFlash) {
-  const rasc = await Promise.race([lerRascunhos().then((l) => l.length), new Promise((ok) => setTimeout(() => ok(0), 500))]);
+  // Só o número, e sem segurar a câmera (ler os rascunhos inteiros, com as fotos, atrasava a abertura).
+  const rasc = await Promise.race([contarRascunhos(), new Promise((ok) => setTimeout(() => ok(0), 200))]);
   const r = await criarNativo({ modo, camera: modo === "flash" && configFlash().cameraDireto, video: comStorage() || !!window.firebaseStoragePronto, rascunhos: rasc, aviso: toast });
   if (!r) { tirarCapa(); return; }
   const m = r.modo === "site" ? (r.pedido === "flash" ? "flash" : "texto") : r.modo;
@@ -778,9 +779,10 @@ async function criarPeloApp(modo, aoFlash) {
   if (m === "diario") { abrirCompositorCom(r, { aoPublicar: aoPublicarDiario }); return; }
   if (m === "texto" || m === "enquete") { abrirCompositor({ aoPublicar: aoPublicarDiario, inicio: m === "enquete" && !publicacaoGuardada() ? "enquete" : "" }); return; }
   depoisDePublicar = aoFlash;
+  if (r.arquivos.length === 0) esperaPronta();
   if (m === "rascunhos") { abrirRascunhos((x) => abrirCriador({ rascunho: x })); return; }
   if (r.arquivos.some(ehVideo) && !comStorage()) await Promise.race([Promise.resolve(ligarStorage()).catch(() => {}), new Promise((ok) => setTimeout(ok, 8000))]);
-  abrirCriador(m === "flashtexto" ? { emTexto: true } : r.arquivos.length ? { recebidos: r.arquivos } : {});
+  abrirCriador(m === "flashtexto" ? { emTexto: true } : r.arquivos.length ? { recebidos: r.arquivos, outraFoto: () => criarPeloApp("flash", aoFlash) } : {});
 }
 // Vídeo escolhido em outro lugar (ex.: vídeo de mais de 1 minuto no Diário): abre o criador já com ele, em partes.
 export function novoFlashComVideo(arq) { depoisDePublicar = null; abrirCriador({ videoArq: arq }); }
@@ -1140,6 +1142,9 @@ function bdRasc() {
     r.onsuccess = () => ok(r.result); r.onerror = () => erro(r.error);
   });
 }
+async function contarRascunhos() {
+  try { const db = await bdRasc(); try { return await new Promise((ok) => { const q = db.transaction("rascunhos").objectStore("rascunhos").count(); q.onsuccess = () => ok(q.result); q.onerror = () => ok(0); }); } finally { db.close(); } } catch { return 0; }
+}
 async function lerRascunhos() {
   try {
     const db = await bdRasc();
@@ -1180,7 +1185,7 @@ async function abrirRascunhos(aoAbrir, aoMudar = null) {
   pintarL();
 }
 
-function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTexto = "", figuras = [], rascunho = null, videoArq = null, recebidos = null, textoRecebido = "", emTexto = false } = {}) {
+function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTexto = "", figuras = [], rascunho = null, videoArq = null, recebidos = null, textoRecebido = "", emTexto = false, outraFoto = null } = {}) {
   const soltarZoom = travarZoom();
   setTimeout(tirarCapa, 120); // a tela preta do feed.html (?repostar= / ?novoFlash=) sai quando o criador já está por cima
   const fundo = el("div", "flash-criar"); fundo.addEventListener("contextmenu", (e) => { if (!e.target.closest("input, textarea")) e.preventDefault(); }); fundo.setAttribute("role", "dialog"); fundo.setAttribute("aria-modal", "true"); fundo.setAttribute("aria-label", "Novo flash");
@@ -3376,7 +3381,10 @@ function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTex
     if (pn) { pn.remove(); return true; }
     return false;
   }
+  // Foto recém-tirada, sem nada feito nela: o X (e o voltar) devolve para a câmera, como nos stories.
+  const soAFoto = () => !!outraFoto && !!(foto || video) && lote.length <= 1 && modo === "foto" && filtro === FILTROS[0] && z === 1 && !ox && !oy && !textos.length && !tracos.length && !legenda.value.trim() && !area.value.trim() && !avisos.size && !listaM.size && !negLista.size && !(video?.corte);
   function perguntarSair() {
+    if (soAFoto()) { fechar(); outraFoto(); return; }
     if (!temConteudo() || !configFlash().perguntarRascunho) { fechar(); return; }
     abrirOpcoes("Sair do flash?", [
       { rotulo: "Salvar como rascunho", sub: "Fica guardado neste aparelho para terminar depois", icone: "rascunho", fn: async () => { if (await salvarRascunho()) fechar(); } },
@@ -3885,6 +3893,7 @@ function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTex
   // escolher Câmera/Galeria e só depois a câmera).
   if (recebidos?.length) {
     (recebidos.length > 1 ? usarVarias(recebidos, false) : usarArquivo(recebidos[0])).then(() => {
+      if (!nativo || !(foto || video)) esperaPronta(); // o editor é o da página, ou o arquivo não abriu
       const t = textoRecebido.replace(/\s+/g, " ").trim();
       if (t && !legenda.value) { legenda.value = t.slice(0, legenda.maxLength > 0 ? legenda.maxLength : 200); legenda.dispatchEvent(new Event("input")); }
     });

@@ -845,9 +845,6 @@ a.cm-ver { text-decoration: none; }
 /* player de áudio próprio (mesmo visual da bolha, em vez do player branco do navegador) */
 .menu button svg.i { width: 20px; height: 20px; }
 .bolha.midia.so-midia .meta { position: absolute; right: 10px; bottom: 9px; margin: 0; background: rgba(0, 0, 0, .45); color: #fff; padding: 2px 6px; border-radius: 8px; opacity: 1; }
-.citacao { display: block; border: 0; width: 100%; text-align: left; cursor: pointer; margin: 0 0 5px; padding: 6px 9px; border-radius: 7px; background: var(--quote-bg); border-left: 3px solid var(--accent); font-size: calc(var(--msg-size) - 1.5px); color: inherit; }
-.citacao strong { display: block; color: var(--accent); font-size: 12.5px; margin-bottom: 1px; }
-.citacao span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; opacity: .85; }
 .btn-opcoes {
   position: absolute; top: 3px; right: 3px; width: 26px; height: 26px; border-radius: 50%; border: 0; cursor: pointer;
   display: grid; place-items: center; opacity: 0; transition: opacity .15s; color: inherit;
@@ -980,10 +977,6 @@ html { -webkit-tap-highlight-color: transparent; }
 :root[data-theme="dark"] .minha .bolha .meta .check { opacity: .7; }
 :root[data-theme="dark"] .minha .bolha .meta .check.lida { color: #7fe0ff; opacity: 1; }
 :root[data-theme="dark"] .minha .bolha .texto a { color: #fff; }
-/* citação dentro do balão */
-.bolha .citacao { border-radius: 10px; border-left-width: 4px; }
-:root[data-theme="dark"] .minha .bolha .citacao { background: rgba(0, 20, 35, .28); border-left-color: #7fe0ff; }
-:root[data-theme="dark"] .minha .bolha .citacao strong { color: #bff0ff; }
 /* fotos e vídeos acompanham os cantos */
 .bolha.midia { padding: 4px; }
 .bolha img.foto, .bolha video { border-radius: 14px; }
@@ -1148,23 +1141,6 @@ body.selecionando .conv-item.marcada .sel-marca { display: grid; background: #0a
 .faixa-atend::after { right: 13px; width: 6px; height: 6px; margin-top: -3px; border-width: 1.6px; }
 .faixa-atend b { font-weight: 700; }
 .faixa-atend .sep { margin: 0 4px; }
-/* Citação (mensagem respondida) com contraste: caixa mais escura no seu balão e mais clara no da outra pessoa */
-.bolha .citacao { padding: 6px 10px; }
-:root[data-theme="dark"] .minha .bolha .citacao { background: rgba(0, 18, 32, .55); border-left-color: #7fe0ff; }
-:root[data-theme="dark"] .outra .bolha .citacao { background: rgba(255, 255, 255, .07); border-left-color: #00adee; }
-:root[data-theme="dark"] .outra .bolha .citacao strong { color: #3fc4f5; }
-:root[data-theme="light"] .minha .bolha .citacao { background: rgba(0, 90, 130, .1); border-left-color: #0087c2; }
-:root[data-theme="light"] .minha .bolha .citacao strong { color: #0077ad; }
-:root[data-theme="light"] .outra .bolha .citacao { background: rgba(0, 60, 90, .06); }
-
-/* 09/11/2026 (prints do dono): citação (mensagem respondida) com cor PRÓPRIA, opaca, bem diferente do balão;
-   foto da prévia do perfil sem anel azul (parecia flash). */
-:root[data-theme="dark"] .minha .bolha .citacao { background: #0c1f2b; border-left-color: #4fd2ff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06); }
-:root[data-theme="dark"] .minha .bolha .citacao strong { color: #4fd2ff; }
-:root[data-theme="dark"] .minha .bolha .citacao span { color: #c9d6de; opacity: 1; }
-:root[data-theme="dark"] .outra .bolha .citacao { background: #121a20; border-left-color: #00adee; }
-:root[data-theme="light"] .minha .bolha .citacao { background: #ffffff; border-left-color: #0087c2; }
-:root[data-theme="light"] .outra .bolha .citacao { background: #eef3f6; }
 
 /* =====================================================================================================
    09/11/2026: seleção sem mexer a lista. A barra fica POR CIMA do topo (mesmo lugar e altura), as abas continuam
@@ -1280,7 +1256,6 @@ body.selecionando .conv-item.marcada .sel-marca { animation: selMarca .18s ease-
 .bolha.figurinha-msg img.figurinha { width: 150px; height: 150px; object-fit: contain; display: block; cursor: pointer; -webkit-touch-callout: none; filter: drop-shadow(0 2px 6px rgba(0,0,0,.18)); }
 .bolha.figurinha-msg .meta { display: inline-flex; margin-top: 2px; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--panel) 85%, transparent); color: var(--muted) !important; }
 .minha .bolha.figurinha-msg .meta { float: right; }
-.bolha.figurinha-msg .citacao { margin-bottom: 6px; background: var(--panel-2) !important; }
 /* só emojis (até 3): grandes */
 .bolha.so-emoji { background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 2px !important; }
 .bolha.so-emoji::before, .bolha.so-emoji::after { display: none !important; }
@@ -2024,7 +1999,6 @@ html:has(> body.com-barra), body.com-barra { overflow-x: clip; }
 :root[data-theme="light"] .minha .bolha:not(.cartao-msg, .figurinha-msg, .so-emoji, .apagada) .texto a { color: #fff; }
 :root[data-theme="light"] .minha .bolha:is(.figurinha-msg, .so-emoji) { color: var(--text); }
 :root[data-theme="light"] .minha .bolha.apagada { color: var(--muted); }
-:root[data-theme="light"] .minha .bolha .citacao span { color: #3d4f5b; opacity: 1; }
 
 /* ---------- 24/12/2026: leitura no jeito do Instagram, álbum, envio dentro da conversa, áudio novo × ouvido, registro por dia ---------- */
 .linha-msg { flex-wrap: wrap; }
@@ -2107,3 +2081,18 @@ html.app-cobre .sidebar > *:not(#barraRede), html.app-cobre .chat { opacity: 0 !
 .barra-rede [aria-current="page"] { --cheio: currentColor; --miolo: #fff; --grosso: 2.9; }
 :root[data-theme="dark"] .barra-rede [aria-current="page"] { --miolo: #000; }
 .barra-rede .bi, .barra-rede [aria-current="page"] .bi, .barra-rede a > svg.i, .barra-rede [aria-current="page"] > svg.i { stroke-width: 1.8; }
+
+/* ---------- 26/12/2026 (print do dono): a mensagem respondida saiu de dentro do balão. Fica em cima dele, neutra, com "Você respondeu a Bianca",
+   como as respostas ao Flash; vale nos dois temas e o balão azul fica só com o texto da pessoa. O app desenha igual (MsgLinha.java). ---------- */
+.citacao { flex: 0 0 100%; min-width: 0; display: grid; justify-items: start; gap: 4px; margin: 4px 0 3px; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; text-align: left; cursor: pointer; }
+.minha > .citacao { justify-items: end; }
+.citacao strong { max-width: 84%; padding: 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 650; line-height: 1.3; }
+.citacao span { --cit-fundo: #15181a; position: relative; max-width: 74%; margin: 0 10px; padding: 7px 12px; border-radius: 16px; background: var(--cit-fundo); color: #b3bdc4; font-size: calc(var(--msg-size) - 1px); line-height: 1.35; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; box-shadow: inset 0 0 0 1px var(--cit-fundo); overflow: hidden; }
+:root[data-theme="light"] .citacao span { --cit-fundo: #d9e1e6; color: #42505a; }
+.citacao { background: linear-gradient(var(--cit-traco), var(--cit-traco)) no-repeat; --cit-traco: rgba(255, 255, 255, .26); background-size: 3px calc(100% - 20px); background-position: 0 100%; }
+.minha > .citacao { background-position: 100% 100%; }
+:root[data-theme="light"] .citacao { --cit-traco: rgba(15, 27, 34, .2); }
+.citacao:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 10px; }
+#barraResposta { border-left-color: var(--muted); }
+#barraResposta .txt strong { color: var(--text); }

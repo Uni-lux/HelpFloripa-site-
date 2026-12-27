@@ -15,6 +15,8 @@ const plugin = () => {
   } catch { return null; }
 };
 export const criarPronto = () => !!plugin();
+// O app deixa a foto na tela desde a câmera até o editor dele aparecer (EsperaFlash.java); sem editor do app, quem tira é a página.
+export const esperaPronta = () => { try { plugin()?.pronto?.()?.catch?.(() => {}); } catch {} };
 const MODOS = ["diario", "flash", "texto", "enquete", "flashtexto", "rascunhos", "site"];
 let aberto = false;
 export async function criarNativo({ modo = "diario", camera = false, video = true, rascunhos = 0, aviso = () => {} } = {}) {
@@ -31,7 +33,7 @@ export async function criarNativo({ modo = "diario", camera = false, video = tru
     if (!MODOS.includes(r.modo)) return null;
     if (!r.id) return { modo: r.modo, pedido: r.pedido === "flash" ? "flash" : "diario", arquivos: [] };
     const x = await receberNaPagina(r.id, aviso, { abrindo: "Abrindo…", sumiu: "O que você escolheu não está mais aqui. Escolha de novo.", falhou: "Não deu para abrir o que você escolheu. Escolha de novo." });
-    if (!x?.arquivos.length) return null;
+    if (!x?.arquivos.length) { esperaPronta(); return null; }
     if (r.fora) aviso(r.fora === 1 ? "1 arquivo não pôde ser aberto e ficou de fora." : `${r.fora} arquivos não puderam ser abertos e ficaram de fora.`);
     return { modo: r.modo === "flash" ? "flash" : "diario", arquivos: x.arquivos };
   } finally { aberto = false; }

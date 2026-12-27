@@ -50,7 +50,11 @@ public class CriarPlugin extends Plugin {
         if (!getContext().getPackageManager().hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) return false;
         return ir(call, base(call, CameraActivity.class, modo).putExtra(CameraActivity.GALERIA, temGaleria(call)));
     }
-    private boolean ir(PluginCall call, Intent i) { try { startActivityForResult(call, i, "voltou"); return true; } catch (RuntimeException e) { return false; } }
+    private boolean ir(PluginCall call, Intent i) { try {
+        startActivityForResult(call, i, "voltou");
+        if (Criar.FLASH.equals(i.getStringExtra(Criar.MODO))) getActivity().overridePendingTransition(R.anim.flash_entra, R.anim.flash_empurra); // vem da esquerda, para onde o dedo puxou
+        return true;
+    } catch (RuntimeException e) { return false; } }
 
     @ActivityCallback
     private void voltou(PluginCall call, ActivityResult r) {
@@ -63,6 +67,7 @@ public class CriarPlugin extends Plugin {
         if (cod == GaleriaActivity.PELA_CAMERA || cod == CameraActivity.PELA_GALERIA || cod == GaleriaActivity.PELO_SISTEMA) { fim(call, new JSObject().put("modo", "site").put("pedido", modo)); return; }
         ArrayList<Uri> l = cod == Activity.RESULT_OK && d != null ? d.<Uri>getParcelableArrayListExtra(GaleriaActivity.URIS) : null;
         if (l == null || l.isEmpty()) { fim(call, new JSObject().put("cancelado", true)); return; }
+        if (Criar.FLASH.equals(modo)) EsperaFlash.abrir(getActivity()); // a foto continua na tela até o editor aparecer
         notifyListeners("copiando", new JSObject().put("quantos", l.size()));
         final Context c = getContext().getApplicationContext();
         new Thread(() -> {
@@ -75,5 +80,11 @@ public class CriarPlugin extends Plugin {
             fim(call, o);
         }).start();
     }
-    private void fim(PluginCall call, JSObject o) { aberto = false; call.resolve(o); getBridge().releaseCall(call); }
+    /** O editor que vai aparecer é o da página, ou não vai aparecer nenhum. */
+    @PluginMethod public void pronto(PluginCall call) { getActivity().runOnUiThread(() -> EsperaFlash.pronto(false)); call.resolve(); }
+    /** A primeira abertura da câmera é a mais lenta: prepara antes (não liga a câmera). */
+    @Override public void load() {
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> { try { if (getContext().checkSelfPermission(android.Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) androidx.camera.lifecycle.ProcessCameraProvider.getInstance(getContext().getApplicationContext()); } catch (RuntimeException ignored) {} }, 4000);
+    }
+    private void fim(PluginCall call, JSObject o) { aberto = false; if (o.has("erro")) getActivity().runOnUiThread(() -> EsperaFlash.pronto(false)); call.resolve(o); getBridge().releaseCall(call); }
 }

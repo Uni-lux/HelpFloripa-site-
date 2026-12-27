@@ -58,7 +58,7 @@ final class EditorFlash extends FrameLayout implements EditorPalco.Ao {
     private final EditorPalco palco; private final Paint preto = new Paint();
     private final LinearLayout alto, coluna, barra, tira, filtros, sug, vazio; private final HorizontalScrollView rolaTira, rolaFiltros, rolaSug, rolaChips; private final LinearLayout chips;
     private final ImageButton fechar, salvar, desfaz, refaz, lixo; private final TextView selo, rasc, quem, publicar, nomeFiltro, aviso, mFoto, mTexto; private final Campo legenda, area;
-    private JSONObject e = new JSONObject(); private String pecas = "", tiraFoi = "", eraDesf = ""; private boolean solto, parada, movendo; private int hMax, wFoi; private boolean teclado;
+    private JSONObject e = new JSONObject(); private String pecas = "", tiraFoi = "", eraDesf = ""; private boolean solto, parada, movendo, comecou; private int hMax, wFoi; private boolean teclado;
     private int[] r = {0, 0, 1, 1}; private String medidas = "";
 
     EditorFlash(Activity a, Acoes ao, JSONArray cores, JSONArray letras) {
@@ -83,6 +83,7 @@ final class EditorFlash extends FrameLayout implements EditorPalco.Ao {
         sug = linha(LinearLayout.HORIZONTAL); rolaSug = rolo(sug); rolaSug.setBackgroundColor(0xE6101316); rolaSug.setVisibility(GONE); addView(rolaSug, new LayoutParams(-1, px(56)));
         aviso = TelaMidia.texto(a, "", 14, Color.WHITE, false); aviso.setGravity(Gravity.CENTER); aviso.setPadding(px(18), px(11), px(18), px(11)); GradientDrawable f = TelaMidia.forma(0xF0202427, px(20)); f.setStroke(px(1), 0x26FFFFFF); aviso.setBackground(f); aviso.setVisibility(GONE); aviso.setElevation(px(12)); aviso.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE); addView(aviso, new LayoutParams(-2, -2));
         for (View v : new View[]{selo, rasc, legenda, vazio, rolaTira, rolaChips, salvar}) v.setVisibility(GONE);
+        alto.setVisibility(INVISIBLE); barra.setVisibility(INVISIBLE); // vazios até a página mandar o estado (apareciam "Foto · Aa Texto" e desfazer por um instante)
     }
 
     // ---------- peças ----------
@@ -134,8 +135,8 @@ final class EditorFlash extends FrameLayout implements EditorPalco.Ao {
         if ((q = m.optJSONObject("sug")) != null) { sugestoes(q); return; }
         if ((q = m.optJSONObject("usar")) != null) { if (q.optInt("ok") == 1) usarArroba(q.optString("n")); return; }
         if ((q = m.optJSONObject("fp")) != null) { int n = q.optInt("n"); String u = q.optString("u"); FUNDO.execute(() -> { Bitmap b = abrir(u); post(() -> { if (b != null && !solto && n == filtroAgora) palco.foto(b, fw, fh); }); }); return; }
-        if (m.has("e")) { e = m.optJSONObject("e"); estado(); }
-        JSONObject f = m.optJSONObject("foto"); if (f != null) { String u = f.optString("u"); int vez = ++vezFoto; fw = f.optInt("w", 1); fh = f.optInt("h", 1); FUNDO.execute(() -> { Bitmap b = abrir(u); post(() -> { if (solto || vez != vezFoto || b == null) return; foto = b; prontos.clear(); amostras.clear(); filtroNaTela = -1; palco.foto(b, fw, fh); posicao(); filtrar(e.optInt("filtro")); if (rolaFiltros.getVisibility() == VISIBLE) montarFiltros(); }); }); }
+        if (m.has("e")) { e = m.optJSONObject("e"); estado(); if (!comecou) { comecou = true; alto.setVisibility(VISIBLE); barra.setVisibility(VISIBLE); } if ("video".equals(e.optString("com"))) EsperaFlash.pronto(true); }
+        JSONObject f = m.optJSONObject("foto"); if (f != null) { String u = f.optString("u"); int vez = ++vezFoto; fw = f.optInt("w", 1); fh = f.optInt("h", 1); FUNDO.execute(() -> { Bitmap b = abrir(u); post(() -> { if (solto || vez != vezFoto || b == null) return; foto = b; prontos.clear(); amostras.clear(); filtroNaTela = -1; palco.foto(b, fw, fh); posicao(); EsperaFlash.pronto(false); filtrar(e.optInt("filtro")); if (rolaFiltros.getVisibility() == VISIBLE) montarFiltros(); }); }); }
         if (m.has("tr")) { List<EditorPalco.Traco> l = new ArrayList<>(); JSONArray t = m.optJSONArray("tr"); for (int i = 0; t != null && i < t.length(); i++) { JSONObject x = t.optJSONObject(i); EditorPalco.Traco y = new EditorPalco.Traco(); y.modo = x.optString("m"); y.cor = cor(x.optString("c"), Color.WHITE); y.larg = (float) x.optDouble("l", .016); JSONArray p = x.optJSONArray("p"); for (int j = 0; p != null && j + 1 < p.length(); j += 2) y.ponto((float) p.optDouble(j), (float) p.optDouble(j + 1)); l.add(y); } palco.tracos(l); }
         JSONArray it = m.optJSONArray("itens"); JSONObject im = m.optJSONObject("im"), ca = m.optJSONObject("ca"); if (it != null) { ultimos = it; palco.itens(it); }
         if (ca != null) for (java.util.Iterator<String> i = ca.keys(); i.hasNext(); ) { String k = i.next(); int v = versao(k); if (v >= 0) palco.imagem(k, v, ca.optJSONObject(k)); }

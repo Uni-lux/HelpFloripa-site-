@@ -121,7 +121,7 @@ public class CameraActivity extends ComponentActivity {
         if (cod == PEDE_CAMERA) { if (tem(Manifest.permission.CAMERA)) abrir(); else semPermissao(); }
         else if (cod == PEDE_MIC) { if (!tem(Manifest.permission.RECORD_AUDIO)) avisar("Sem o microfone, o vídeo sai sem som."); }
     }
-    private void sair(int cod) { if (criar != null) setResult(cod, Criar.resposta(criar)); else setResult(cod); finish(); }
+    private void sair(int cod) { if (criar != null) setResult(cod, Criar.resposta(criar)); else setResult(cod); finish(); if (cod == RESULT_CANCELED && Criar.FLASH.equals(criar)) overridePendingTransition(R.anim.flash_volta, R.anim.flash_sai); }
     private void trocarModo(String m) {
         if (gravacao != null || tirando) return;
         pararContagem();
@@ -267,6 +267,7 @@ public class CameraActivity extends ComponentActivity {
 
     // ---------- prévia ----------
     private void mostrar(File f, boolean ehVideo) {
+        if (Criar.FLASH.equals(criar)) { direto(f, ehVideo); return; }
         arquivo = f; arquivoVideo = ehVideo; final int n = ++vezPrevia;
         previa = new FrameLayout(this); previa.setBackgroundColor(TelaMidia.FUNDO); previa.setClickable(true);
         FrameLayout quadro = new FrameLayout(this); quadro.setBackground(TelaMidia.forma(TelaMidia.PAINEL, dp(18))); quadro.setClipToOutline(true); previa.addView(quadro, new FrameLayout.LayoutParams((FrameLayout.LayoutParams) palco.getLayoutParams()));
@@ -287,6 +288,16 @@ public class CameraActivity extends ComponentActivity {
         previa.addView(baixo, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM)); raiz.addView(previa, new FrameLayout.LayoutParams(-1, -1)); cena.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         try { provedor.unbindAll(); } catch (Exception ignored) {} // desliga a câmera enquanto a pessoa olha
     }
+    /** Flash: tirou, já vai para o editor (26/12/2026, como nos stories). Os filtros também estão lá, e o X de lá volta para cá. */
+    private void direto(File f, boolean ehVideo) {
+        arquivo = f; arquivoVideo = ehVideo; final int n = ++vezPrevia; final EsperaFlash e = new EsperaFlash(this, null, 1); previa = e;
+        FrameLayout.LayoutParams l = new FrameLayout.LayoutParams(-1, -1); l.topMargin = recTopo; l.bottomMargin = recBase; // o editor fica entre as barras do Android
+        cena.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        fazer(() -> {
+            Bitmap b = ehVideo ? EsperaFlash.ler(this, Uri.fromFile(f), true, 1600) : ler(f, 1600), x = b != null && !ehVideo && filtro != 0 ? Filtro.aplicar(b, Filtro.TODOS[filtro]) : null; final Bitmap pronta = x != null ? x : b;
+            h.post(() -> { if (previa != e || n != vezPrevia || isFinishing()) return; e.foto(pronta); raiz.addView(e, l); EsperaFlash.guardar(pronta, ehVideo, 1); try { provedor.unbindAll(); } catch (Exception ignored) {} terminar(n); });
+        });
+    }
     /** Põe o filtro escolhido na foto de verdade e entrega. */
     private void terminar(int n) {
         if (arquivoVideo || filtro == 0) { entregar(); return; }
@@ -304,7 +315,7 @@ public class CameraActivity extends ComponentActivity {
         try {
             Uri u = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", arquivo);
             ArrayList<Uri> l = new ArrayList<>(); l.add(u); entregue = true;
-            setResult(RESULT_OK, (criar != null ? Criar.resposta(criar) : new Intent()).putParcelableArrayListExtra(GaleriaActivity.URIS, l)); finish();
+            setResult(RESULT_OK, (criar != null ? Criar.resposta(criar) : new Intent()).putParcelableArrayListExtra(GaleriaActivity.URIS, l)); finish(); if (Criar.FLASH.equals(criar)) overridePendingTransition(0, 0);
         } catch (Exception e) { avisar("Não deu para usar agora. Tente de novo."); tirarOutra(); }
     }
     private Bitmap ler(File f, int lado) {
