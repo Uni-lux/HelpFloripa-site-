@@ -69,12 +69,12 @@ if (faz("app")) {
     const tocar = async (nome) => { for (const [b, x] of await partes()) for (const c of x.l) if (c[0] === "b" && c[7].startsWith(nome)) { await n((o) => window.__hfTelasApp(o), { acao: "toque", b, n: c[6], nome: c[7], y: 0 }); return true; } return false; };
     const menu = () => n(() => window.__n.m.findLast((m) => m.menu));
     ok(await esperar(async () => await tela() === "negocios" && /Bruno Reparos/.test(await texto()), 20000), "Meus negócios é desenhado pelo app"); ok(await esperar(async () => q().evaluate(() => document.documentElement.classList.contains("app-cobre"))), "a página fica por baixo");
-    ok(await esperar(async () => /Planos/.test(await texto()) && /Criar outro perfil/.test(await texto())), "plano e criar no desenho");
+    ok(await esperar(async () => /Sem plano/.test(await texto()) && /Criar outro perfil/.test(await texto())), "plano e criar no desenho");
     ok(await tocar("Bruno Reparos") && await esperar(async () => /Editar perfil/.test(await texto()) && /Freelances/.test(await texto()) && !/Bruno Imóveis/.test(await texto())), "tocar abre a página do negócio, ainda no app");
     ok(await tocar("Editar perfil") && await esperar(async () => await tela() === "" && await q().evaluate(() => !!document.querySelector("#folhaNegocio.aberta"))), "o formulário é o da página"); await espera(500); await n(() => history.back()); ok(await esperar(async () => await tela() === "negocios" && /Editar perfil/.test(await texto())), "voltar cai na página do negócio");
     await espera(500); await n(() => history.back()); ok(await esperar(async () => /Bruno Imóveis/.test(await texto())), "voltar de novo cai na lista");
     ok(await tocar("Criar outro perfil") && await esperar(async () => (await menu())?.t === "Criar um perfil" && (await menu()).s[0].l.length === 4), "criar usa o menu do app");
-    ok(await tocar("Planos") && await esperar(async () => await tela() === "" && await q().evaluate(() => !!document.querySelector(".pl-card"))), "planos abrem por cima"); await espera(500); await n(() => history.back()); ok(await esperar(async () => await tela() === "negocios"), "e o voltar devolve a lista");
+    ok(await tocar("Sem plano") && await esperar(async () => await tela() === "" && await q().evaluate(() => !!document.querySelector(".pl-card"))), "planos abrem por cima"); await espera(500); await n(() => history.back()); ok(await esperar(async () => await tela() === "negocios"), "e o voltar devolve a lista");
   } catch (e) { ok(false, e.message.split("\n")[0]); } await browser.close();
 }
 ok(!erros.length, "sem erro na página " + erros.join(" | ")); process.exit(process.exitCode || 0);
