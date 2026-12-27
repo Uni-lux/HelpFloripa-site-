@@ -41,7 +41,7 @@ if (await p.locator(".hf-confirma-fundo").count()) { await p.locator(".hf-confir
 
 // ---------- Veículos ----------
 await p.goto(BASE + "alertas.html?aba=veiculos"); await p.waitForSelector('[data-acao="veiculo"]', { timeout: 20000 });
-ok(await p.locator('.al-abas [data-aba]').count() === 4 && await p.locator("header.topo-app .topo-tit").textContent() === "Help e alertas", "alertas com topo de app e 4 abas (Veículos)");
+ok(await p.locator('#alAbas [data-aba]').count() === 4 && await p.locator("header.topo-app .topo-tit").textContent() === "Help", "alertas com topo de app e 4 abas (Veículos)");
 await p.locator('[data-acao="veiculo"]').click(); await p.waitForSelector("#alVeiPlaca");
 await p.locator("#alVeiPlaca").fill("ABC1234"); await p.waitForTimeout(150);
 ok(/Mercosul: ABC1C34/.test(await p.locator(".al-valida").first().textContent()), "placa antiga mostra a forma Mercosul");
@@ -56,7 +56,7 @@ await db.doc(`veiculos_venda/${idVenda(BRUNO + "_automotivo", "c".repeat(64))}`)
 await p.locator("#alVeiculos [data-veiculo]").first().click(); await p.waitForSelector('[data-acao="roubado"]');
 await p.locator('[data-acao="roubado"]').click(); await p.waitForSelector("#alOcDesc");
 ok(await p.locator('[data-objeto="carro"][aria-pressed="true"]').count() === 1 && (await p.locator("#alOcId").inputValue()) === "ABC1C34", "\"Fui roubado\" abre a ocorrência com o carro e a placa");
-ok(await p.locator('.ent-folha [data-tipo="roubo"][aria-pressed="true"]').count() === 1 && await p.locator(".ent-folha .op-card").count() >= 12, "o que aconteceu e o que foi levado em cartões");
+ok(await p.locator('.ent-folha [data-tipo="roubo"][aria-pressed="true"]').count() === 1 && await p.locator(".ent-folha .al-grade .pr-tipo").count() === 8, "o que aconteceu em pílulas e o que foi levado em ícones");
 await p.locator("#alOcDesc").fill("Levaram o carro estacionado na frente de casa");
 await p.locator("#alOcOk").click(); await p.waitForSelector(".al-anuncios .al-resultado", { timeout: 20000 });
 ok((await p.locator(".al-anuncios .al-resultado").first().textContent()).includes("MESMA placa"), "depois de registrar, acha o anúncio com a MESMA placa");

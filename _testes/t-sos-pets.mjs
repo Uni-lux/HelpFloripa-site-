@@ -28,11 +28,11 @@ const pa = A.p;
 await pa.waitForSelector("#alSos", { timeout: 20000 });
 ok(await pa.locator("#alEmerg .al-tel").count() >= 3, "telefones de emergência à mostra");
 await pa.click("#alSos");
-await pa.waitForSelector('.al-tipo[data-tipo="saude"]');
-await pa.waitForFunction(() => /1 pessoa recebe/.test(document.querySelector(".ent-folha")?.textContent || ""), null, { timeout: 10000 });
+await pa.waitForSelector('.al-grade [data-tipo="saude"]');
+await pa.waitForFunction(() => /1 pessoa/.test(document.querySelector("#alQuemSocial")?.textContent || ""), null, { timeout: 10000 });
 ok(true, "o Social da Ana (Bruno) será avisado");
-await pa.click('.al-tipo[data-tipo="saude"]'); await pa.fill("#alSosTexto", "Tontura na praça");
-await pa.click('[data-perto="agora"]'); // este teste: quem está perto avisado na hora (o SOS em etapas está em t-sos-etapas.mjs)
+await pa.click('.al-grade [data-tipo="saude"]'); await pa.fill("#alSosTexto", "Tontura na praça");
+await pa.click("#alQuemPerto"); await pa.locator("#folhaOpcoes.aberta .op-escolha", { hasText: "Na hora" }).click(); // este teste: quem está perto avisado na hora (o SOS em etapas está em t-sos-etapas.mjs)
 await pa.click("#alSosEnviar"); await pa.waitForTimeout(3000);
 const sos = (await db.collection("sos").get()).docs[0];
 ok(sos && sos.data().status === "aberto" && sos.data().avisados.includes(U.bruno) && sos.data().publico === true, "SOS criado (aberto, Social e área)");
@@ -61,7 +61,7 @@ await pb.goto(BASE + `mensagens.html?conversa=${U.conv}`);
 await pb.waitForSelector(".sos-msg", { timeout: 20000 }); await pb.waitForTimeout(1500);
 ok(/ajudando/.test(await pb.textContent(".sos-msg")), "cartão SOS no chat mostra quem está ajudando");
 await pb.screenshot({ path: "saida/sos-chat.png" });
-await pa.click("text=Já estou bem (resolvido)"); await pa.waitForTimeout(1500);
+await pa.click("text=Já estou bem"); await pa.waitForTimeout(1500);
 ok((await db.doc(`sos/${sos.id}`).get()).data().status === "resolvido", "Ana encerrou: resolvido");
 
 // ---------- RG do pet ----------
@@ -79,7 +79,7 @@ ok(/HF-PET-/.test(await pa.textContent(".al-rg-cab")), "cartão do RG com o núm
 await pa.waitForSelector(".al-rg-qr svg", { timeout: 8000 }).catch(() => {});
 ok(await pa.locator(".al-rg-qr svg").count() === 1, "QR Code do RG");
 await pa.screenshot({ path: "saida/pet-rg.png" });
-await pa.click("text=Pipoca sumiu: avisar que está perdido");
+await pa.click("#alSumiu");
 await pa.fill("#alPerdidoOnde", "Praça XV"); await pa.click("#alPerdidoOk"); await pa.waitForTimeout(3000);
 ok((await db.doc(`pets/${pet.id}`).get()).data().status === "perdido", "Pipoca marcada como perdida");
 
@@ -89,7 +89,7 @@ await pf.click('[data-acao="achei"]'); await pf.waitForSelector("#pcOnde");
 await pf.click('.pc [data-cor="caramelo"]'); await pf.click('#pcPorte [data-v="M"]');
 await pf.fill("#pcSinais", "coleira vermelha"); await pf.fill("#pcOnde", "Perto da Praça XV");
 await pf.click("#pcSalvar"); await pf.waitForTimeout(4000);
-ok(/Muito parecido|Parecido/.test(await pf.textContent(".ent-folha")), "possíveis tutores com a semelhança: " + ((await pf.textContent(".ent-folha")).match(/(Muito parecido|Parecido)[^·]*· \d+%/) || [""])[0]);
+ok(/Pipoca.*\d+%/.test(await pf.textContent(".ent-folha")), "possíveis tutores com a semelhança: " + ((await pf.textContent(".ent-folha")).match(/\d+%/) || [""])[0]);
 const convAF = [U.ana, U.fabi].sort().join("_");
 await pf.waitForTimeout(1500);
 const msgPet = (await db.collection(`conversas/${convAF}/mensagens`).get()).docs.map((d) => d.data()).find((m) => m.cartao?.tipo === "pet");
@@ -112,7 +112,7 @@ ok(/Atenção/.test(await pf.textContent(".al-res .al-resultado")), "consulta do
 await pf.waitForTimeout(2000);
 const pistas = (await db.collection(`ocorrencias/${oc.id}/pistas`).get()).docs.map((d) => d.data());
 ok(pistas.length === 1 && pistas[0].anonimo && !pistas[0].uid, "pista anônima automática para quem registrou");
-await pb.goto(BASE + `alertas.html?ocorrencia=${oc.id}`); await pb.waitForSelector("text=Pistas recebidas", { timeout: 15000 }); await pb.waitForTimeout(1500);
+await pb.goto(BASE + `alertas.html?ocorrencia=${oc.id}`); await pb.waitForSelector("text=Pista anônima", { timeout: 15000 }); await pb.waitForTimeout(1500);
 ok(/Pista anônima/.test(await pb.textContent(".ent-folha")), "Bruno vê a pista anônima");
 
 // ---------- faixa no Mural ----------

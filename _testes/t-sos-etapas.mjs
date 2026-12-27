@@ -29,11 +29,11 @@ const erros = [];
 // 1) Ana (tem o Bruno no Social) pede ajuda: padrão = Social primeiro
 const A = await abrir("ana", -27.595, -48.548, "alertas.html"); const pa = A.p; pa.on("pageerror", (e) => erros.push(e.message));
 await pa.waitForSelector("#alSos", { timeout: 20000 }); await pa.click("#alSos");
-await pa.waitForSelector('.al-tipo[data-tipo="acidente"] .hf-ic');
-ok(await pa.locator(".al-tipo .hf-ic svg").count() === 7, "tipos do SOS com ícones (sem emoji)");
-await pa.waitForFunction(() => /1 pessoa recebe/.test(document.querySelector(".al-etapas")?.textContent || ""), null, { timeout: 10000 });
-ok(await pa.locator('[data-perto="depois"][aria-pressed="true"]').count() === 1, "com Social: padrão = avisar quem está perto só se ninguém do Social aceitar");
-await pa.click('.al-tipo[data-tipo="acidente"]'); await pa.fill("#alSosTexto", "Caí de bicicleta na ciclovia");
+await pa.waitForSelector('.al-grade [data-tipo="acidente"] .hf-ic');
+ok(await pa.locator(".al-grade .hf-ic").count() === 7, "tipos do SOS com ícones (sem emoji)");
+await pa.waitForFunction(() => /1 pessoa/.test(document.querySelector("#alQuemSocial")?.textContent || ""), null, { timeout: 10000 });
+ok(await pa.locator('#alQuemPerto[data-v="depois"]').count() === 1, "com Social: padrão = avisar quem está perto só se ninguém do Social aceitar");
+await pa.click('.al-grade [data-tipo="acidente"]'); await pa.fill("#alSosTexto", "Caí de bicicleta na ciclovia");
 await pa.screenshot({ path: "saida/sos-etapas-pedir.png", fullPage: false });
 await pa.click("#alSosEnviar");
 ok(await esperar(async () => (await db.collection("sos").get()).size === 1), "SOS gravado");
@@ -63,16 +63,16 @@ ok(await esperar(async () => (await pf.locator(`[data-sos="${s.id}"]`).count()) 
 // 4) Edu sem Social: perto + equipe na hora
 const E = await abrir("edu", -27.594, -48.547, "alertas.html"); const pe = E.p; pe.on("pageerror", (e) => erros.push(e.message));
 await pe.waitForSelector("#alSos", { timeout: 20000 }); await pe.click("#alSos");
-await pe.waitForFunction(() => /ninguém no Social/.test(document.querySelector(".al-etapas")?.textContent || ""), null, { timeout: 10000 });
-ok(await pe.locator('[data-perto="depois"]').isHidden() && await pe.locator('[data-perto="agora"][aria-pressed="true"]').count() === 1, "sem Social: quem está perto na hora");
-await pe.click('.al-tipo[data-tipo="perdido"]'); await pe.click("#alSosEnviar");
+await pe.waitForFunction(() => /Ninguém/.test(document.querySelector("#alQuemSocial")?.textContent || ""), null, { timeout: 10000 });
+ok(await pe.locator('#alQuemPerto[data-v="agora"]').count() === 1, "sem Social: quem está perto na hora");
+await pe.click('.al-grade [data-tipo="perdido"]'); await pe.click("#alSosEnviar");
 ok(await esperar(async () => { const x = (await db.collection("sos").where("uid", "==", U.edu).get()).docs[0]?.data(); return x?.publico === true && !!x.suporteId; }), "sem Social: aberto para a área e equipe avisada na hora");
 // 5) Vale-presente num negócio de serviços (Fabi → Ana, Bruno Reparos)
 await db.doc(`pref_publicas/${U.ana}`).set({ presentes: "todos" }, { merge: true });
 const negId = (await db.collection("negocios").where("donoId", "==", U.bruno).where("tipo", "==", "servicos").get()).docs[0].id;
 await pf.goto(BASE + `presentes.html?para=${U.ana}&negocio=${negId}&tipo=vale`); await pf.waitForTimeout(3500);
-ok(await pf.locator('.op-card[data-tipo="vale"][aria-pressed="true"]').count() === 1, "“Dar de presente” num serviço abre o vale-presente");
-ok(await pf.locator(".op-card[data-tipo] .hf-ic svg").count() >= 6, "tipos de presente com ícones");
+ok(await pf.locator('.pr-tipo[data-tipo="vale"][aria-checked="true"]').count() === 1, "“Dar de presente” num serviço abre o vale-presente");
+ok(await pf.locator(".pr-tipo[data-tipo] .hf-ic").count() >= 6, "tipos de presente com ícones");
 await pf.locator(".ent-chips .ent-chip", { hasText: "100" }).click();
 await pf.screenshot({ path: "saida/presente-vale.png" });
 await pf.click("#prMandar");

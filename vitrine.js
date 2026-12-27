@@ -1940,7 +1940,7 @@ async function aplicarLocal() {
   }
   renderizar();
 }
-aoMudarLocal(() => aplicarLocal());
+aoMudarLocal(() => { if (document.getElementById("vtGrade")) aplicarLocal(); }); // carregada em outra página (perfil, conversa) não há lista para refazer
 
 // ---------- Perto de você ----------
 // Posição da pessoa (GPS guardado no aparelho ou o centro da cidade do perfil) e a distância de cada item.

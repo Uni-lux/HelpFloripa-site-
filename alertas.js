@@ -5,11 +5,12 @@
 // aviso automático. Roubos e furtos: ocorrência (anônima se quiser), pistas anônimas e consulta de IMEI/placa/série.
 // Veículos (18/11/2026): carro/moto com a placa guardada só com o dono, roubado → ocorrência + busca de anúncios.
 // Perdidos (18/11/2026): a aba "pets" tem Pets | Pessoas (?quem=pessoas); desaparecidos/{id} com boletim e conferência.
+// 27/12/2026: no estilo do app (e desenhada por ele): abas em texto, listas em linhas, só aparece a seção que tem algo e o botão principal fixo embaixo.
 // Parâmetros: ?aba=sos|pets|roubos|veiculos, ?sos=novo|ID, ?pet=ID, ?achado=ID, ?ocorrencia=ID, ?consultar=X, #config.
 // =====================================================
 import { sosPerto } from "./sos-perto.js?v=45";
 import { gravarNaRede } from "./gravar-rede.js?v=1";
-import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem, montarBarraRede, escondido } from "./rede.js?v=276";
+import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem, montarBarraRede, escondido, abrirOpcoes } from "./rede.js?v=276";
 import { confirmarHF } from "./confirmar.js?v=31";
 import { comoChegar } from "./como-chegar.js?v=15";
 import { minhaPosicao } from "./perto.js?v=3";
@@ -18,12 +19,13 @@ import {
   ESPECIES, CORES_PET, PORTES, PORTES_ESPECIE, nomePorte, STATUS_PET, rgPet, semelhanca, textoSemelhanca, AVISO_AUTOMATICO, MOSTRAR_A_PARTIR,
   distKm, geohash, vizinhos, RAIOS_ALERTA
 } from "./alertas-base.js?v=3";
-import { h, ic, botao, ms, dataCurta, avatar, lerGps, garantirConversa, irPara, abrirTela, avisarSom, semResposta, vazioRede } from "./entregas-comum.js?v=50";
+import { h, ic, icExtra, botao, ms, dataCurta, lerGps, garantirConversa, abrirTela as telaBase, avisarSom, semResposta, vazioRede, linha, grupo } from "./entregas-comum.js?v=50";
 import { iconeEl, iconeSos, iconeEspecie } from "./icones-hf.js?v=4";
-import { cartaoOp, grupoOps } from "./cartoes-op.js?v=2";
-import { abrirCadastroPet } from "./pet-cadastro.js?v=31";
+import { ligarTelaNativa } from "./tela-nativa.js?v=21";
+import { irPagina } from "./quadro-rede.js?v=6";
+import { abrirCadastroPet } from "./pet-cadastro.js?v=32";
 import { TIPOS_VEICULO, STATUS_VEICULO, MARCAS, CORES_VEICULO, normalizarPlaca, placaOk, placaMercosul, placaAntiga, formasPlaca, formatarPlaca, hashPlaca, imeiOk, semelhancaVeiculo, textoSemelhancaVeiculo, PARECIDO_A_PARTIR, nomeVeiculo } from "./veiculos-base.js?v=1";
-import { lerHelp, avisadosDe, textoHelp, textoTudoBem, blocoAvisarFora, numeroLigar, TIPOS_RAPIDO, abrirConfigHelp } from "./help-rede.js?v=28";
+import { lerHelp, avisadosDe, textoHelp, textoTudoBem, blocoAvisarFora, resumoHelp, TIPOS_RAPIDO, abrirConfigHelp } from "./help-rede.js?v=29";
 import { EM_BREVE } from "./em-breve.js?v=4";
 import { acaoRoubos, chamarFuncao } from "./funcoes.js?v=9";
 
@@ -38,7 +40,9 @@ if (EM_BREVE.roubos && (aba === "roubos" || aba === "veiculos")) aba = "sos";
 if (EM_BREVE.roubos) document.querySelectorAll('[data-aba="roubos"], [data-aba="veiculos"]').forEach((b) => b.remove());
 let pos = null, cfg = { raio: 10, sosArea: true, petsArea: true, roubosArea: true };
 const paradas = [];
+let secs = [], telaApp = null;
 const corpo = () => $("alCorpo");
+const abrirTela = (t) => { const r = telaBase(t); r.folha.classList.add("pr-folha", "ent", "al-folha"); return r; };
 const km = (x) => (x == null ? "" : x < 1 ? `${Math.round(x * 1000)} m` : `${x.toFixed(x < 10 ? 1 : 0).replace(".", ",")} km`);
 
 // Os telefones de emergência e o botão SOS respondem na hora (antes de a conta terminar de carregar).
@@ -51,19 +55,26 @@ pintarEmergencias($("alEmerg"));
   b.addEventListener("pointerdown", () => { segurou = false; b.classList.add("segurando"); t = setTimeout(async () => { t = null; segurou = true; b.classList.remove("segurando"); navigator.vibrate?.([30, 40, 30]); await pronto; if (lerHelp(dados).rapido) helpRapido(); else { toast("O Help rápido está desligado na sua Rede de Help."); pedirSos(); } }, 1200); });
   ["pointerup", "pointerleave", "pointercancel"].forEach((k) => b.addEventListener(k, () => { if (t) parar(); }));
   b.addEventListener("contextmenu", (e) => e.preventDefault());
+  b._hfSegurar = async () => { await pronto; if (lerHelp(dados).rapido) helpRapido(); else pedirSos(); }; // no app
   b.addEventListener("click", async () => { if (segurou) { segurou = false; return; } b.classList.add("carregando"); await pronto; b.classList.remove("carregando"); pedirSos(); });
 })();
 $("alConfig").addEventListener("click", async () => { await pronto; abrirConfig(); });
-document.querySelectorAll("[data-aba]").forEach((b) => b.addEventListener("click", async () => { aba = b.dataset.aba; history.replaceState(history.state, "", `alertas.html?aba=${aba}`); document.querySelectorAll("[data-aba]").forEach((x) => x.setAttribute("aria-selected", String(x === b))); await pronto; pintarAba(); }));
+document.querySelectorAll("#alAbas [data-aba]").forEach((b) => b.addEventListener("click", async () => { if (aba === b.dataset.aba) return; aba = b.dataset.aba; history.replaceState(history.state, "", `alertas.html?aba=${aba}`); document.querySelectorAll("#alAbas [data-aba]").forEach((x) => x.setAttribute("aria-selected", String(x === b))); $("alTopo").hidden = aba !== "sos"; await pronto; pintarAba(); }));
+$("alTopo").hidden = aba !== "sos"; document.querySelectorAll("#alAbas [data-aba]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.aba === aba)));
 (async () => {
   try { await iniciarRede(); }
   catch (e) { corpo().replaceChildren(h("p", "ent-vazio", e.message || "Entre na sua conta.")); return; }
   try { montarBarraRede(""); } catch {}
   cfg = { ...cfg, ...(dados.alertas || {}) };
   avisarPronto();
-  // Posição: GPS (se já permitido) ou o centro da cidade do perfil.
-  pos = await lerGps(6000) || await minhaPosicao(dados).catch(() => null);
-  pintarAba();
+  let pintou = false;
+  telaApp = ligarTelaNativa({ nome: "help", topo: () => [document.querySelector("header.topo"), $("alAbas")], pronta: () => pintou, blocos: () => [...($("alTopo").hidden ? [] : $("alTopo").children), ...corpo().children].filter((x) => !x.hidden), atualizar: () => pintarAba(), menuDaPagina: abrirOpcoes });
+  // Posição: a guardada (cidade do perfil ou o último GPS) já desenha; o GPS acerta em seguida.
+  pos = await Promise.race([minhaPosicao(dados).catch(() => null), new Promise((r) => setTimeout(() => r(null), 2500))]);
+  const gps = lerGps(6000);
+  if (!pos) pos = await gps;
+  pintarAba(); pintou = true; window.__hfTelaPronta = true;
+  gps.then((g) => { if (!g) return; const mudou = !pos || distKm(pos, g) > 0.3; pos = g; if (mudou) pintarAba(); });
   if (location.hash === "#config") abrirConfig();
   const sos = params.get("sos");
   if (sos === "novo") pedirSos(); else if (sos === "rapido") helpRapido(); else if (sos === "rede") abrirRede(); else if (sos) abrirSos(sos);
@@ -83,62 +94,124 @@ function pintarEmergencias(alvo) {
 function pararTudo() { while (paradas.length) { try { paradas.pop()(); } catch {} } }
 function pintarAba() {
   pararTudo();
-  document.querySelectorAll("[data-aba]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.aba === aba)));
-  corpo().replaceChildren();
+  document.querySelectorAll("#alAbas [data-aba]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.aba === aba)));
+  $("alTopo").hidden = aba !== "sos"; // o botão HELP e os telefones: só na aba Help
+  corpo().replaceChildren(); secs = [];
   if (aba === "sos") abaSos(); else if (aba === "pets") abaPets(); else if (aba === "veiculos") abaVeiculos(); else abaRoubos();
+  fimDaLista();
+  telaApp?.ir(0);
 }
 const perto = () => (pos ? vizinhos(pos.lat, pos.lng, 4) : null);
 function vazio(t) { return h("p", "ent-vazio", t); }
-// Lista vazia: só diz "nenhum" quando o servidor respondeu.
-const nada = (s, t) => (semResposta(s) ? vazioRede("Sem conexão: não deu para carregar.", pintarAba) : vazio(t));
 window.addEventListener("online", () => setTimeout(() => { if (corpo()?.querySelector(".sem-rede")) pintarAba(); }, 1500));
-// Leitura recusada (as regras novas ainda não foram publicadas): UM aviso no topo da página, e a lista diz só "Indisponível".
-function semLiberacao() {
-  if (!document.getElementById("alLiberando")) {
-    const a = h("div", "al-liberando"); a.id = "alLiberando"; a.setAttribute("role", "status");
-    a.append(iconeEl("alerta", { tam: 18 }), h("div"));
-    a.lastChild.append(h("b", null, "Parte desta área está em atualização"), h("small", null, "Algumas listas aparecem assim que a atualização terminar. O botão HELP e os telefones de emergência funcionam normalmente."));
-    corpo().prepend(a);
-  }
-  return h("p", "ent-vazio al-indisp", "Indisponível no momento.");
+// ---------- listas da aba ----------
+// Cada seção só aparece quando tem algo. Embaixo delas, UMA linha diz o resto: carregando, sem conexão (nunca "nenhum" sem
+// a resposta do servidor), falta a localização ou não há nada.
+const VAZIOS = { sos: "Ninguém pedindo ajuda por perto.", pets: "Nenhum pet perdido por perto.", pessoas: "Nenhum desaparecido por perto.", roubos: "Nenhum alerta por perto.", veiculos: "Nenhum veículo cadastrado." };
+const FALHOU = { veiculos: "Sem conexão: não deu para carregar os seus veículos." };
+function secao(titulo) {
+  const el = h("section", "al-sec"), lista = h("div", "al-lista"); el.hidden = true; el.append(h("h2", "pr-sec", titulo), lista); corpo().appendChild(el);
+  const o = { el, lista, est: "espera" }; secs.push(o); return o;
 }
-function secao(titulo, sub) { const s = h("section", "al-sec"); s.appendChild(h("h3", null, titulo)); if (sub) s.appendChild(h("p", "ent-sub", sub)); corpo().appendChild(s); return s; }
+function por(o, itens, s = null, falhou = false) {
+  if (itens.length) { o.est = "cheia"; o.lista.replaceChildren(...itens); }
+  else if (falhou || (s && semResposta(s))) { if (o.est !== "cheia") o.est = "falha"; }
+  else o.est = "vazia";
+  o.el.hidden = o.est !== "cheia"; fimDaLista();
+}
+function fimDaLista() {
+  let f = $("alFim"); if (!f) { f = h("div"); f.id = "alFim"; } corpo().appendChild(f);
+  const tem = (e) => secs.some((x) => x.est === e), k = aba === "pets" ? quem : aba, m = [];
+  if (tem("falha")) m.push(vazioRede(FALHOU[k] || "Sem conexão: não deu para carregar.", pintarAba));
+  else if (tem("espera")) m.push(h("p", "ent-vazio", "Carregando..."));
+  else if (!tem("cheia") && (pos || k === "veiculos")) m.push(h("p", "ent-vazio al-nada", VAZIOS[k]));
+  if (!pos && aba !== "veiculos") {
+    const v = h("div", "al-semlugar"); v.appendChild(h("p", null, "Ative a localização para ver o que há por perto."));
+    v.appendChild(botao("Usar minha localização", "ent-mini", async () => { pos = await lerGps(9000) || await minhaPosicao(dados).catch(() => null); if (pos) pintarAba(); else toast("Permita a localização nas configurações do celular."); })); m.push(v);
+  }
+  f.replaceChildren(...m);
+}
+// Lista ao vivo. A vazia que ainda é da cópia do aparelho espera o servidor antes de dizer que não carregou.
+function ouvir(q, aoChegar, aoErro) {
+  let t = 0, foi = false;
+  const parar = fb.onSnapshot(q, { includeMetadataChanges: true }, (s) => {
+    clearTimeout(t);
+    if (semResposta(s)) { if (!foi) t = setTimeout(() => aoChegar(s), navigator.onLine === false ? 0 : 5000); return; }
+    if (foi && !s.docChanges().length) return;
+    foi = true; aoChegar(s);
+  }, aoErro);
+  paradas.push(() => { clearTimeout(t); parar(); });
+}
+const itensDe = (s) => s.docs.map((d) => ({ id: d.id, ...d.data() }));
+const porData = (campo) => (a, b) => ms(b[campo]) - ms(a[campo]);
+// Um item da lista: figura (ícone ou foto), nome, detalhe e, à direita, a situação.
+function item(dado, id, { fig, nome, sub = "", msg = "", st = "", cor = "", aoTocar }) {
+  const b = h("button", "pr-linha al-item"); b.type = "button"; b.dataset[dado] = id;
+  const tx = h("span", "pr-tx"); tx.append(h("b", null, nome)); if (sub) tx.appendChild(h("small", null, sub)); if (msg) tx.appendChild(h("small", "pr-msg", msg));
+  b.append(typeof fig === "string" ? iconeEl(fig, { tam: 22, fundo: true }) : fig, tx);
+  if (st) b.appendChild(h("span", "pr-st " + cor, st));
+  b.addEventListener("click", aoTocar);
+  return b;
+}
+const juntar = (...x) => x.filter(Boolean).join(" · ");
+const longe = (a) => (pos && Number.isFinite(a?.lat) ? km(distKm(pos, a)) : "");
+// ---------- peças das folhas ----------
+function pe(c, ...x) { const d = h("div", "ent-pe"); d.append(...x); c.appendChild(d); return d; }
+const tit = (c, t) => c.appendChild(h("h3", null, t));
+// Escolha de uma opção só: com ícone (quadradinhos) ou só texto (pílulas).
+function escolha(itens, { dado, atual = "", icones = false, rotulo = "", aoTocar }) {
+  const g = h("div", icones ? "pr-tipos al-grade" : "ent-chips"); g.setAttribute("role", "group"); if (rotulo) g.setAttribute("aria-label", rotulo);
+  for (const [k, nome, icone] of itens) {
+    const b = h("button", icones ? "pr-tipo" : "ent-chip"); b.type = "button"; b.dataset[dado] = k; b.setAttribute("aria-pressed", String(k === atual));
+    if (icones) b.appendChild(iconeEl(icone, { tam: 24 })); b.appendChild(h("span", null, nome));
+    b.addEventListener("click", () => { g.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); aoTocar(k); });
+    g.appendChild(b);
+  }
+  return g;
+}
+// Linha com chave liga/desliga.
+function chave(nome, ligada, aoMudar, { id = "", sub = "" } = {}) {
+  const l = h("label", "ent-linha al-chave"), i = h("input"); i.type = "checkbox"; i.checked = ligada; if (id) i.id = id; i.setAttribute("role", "switch");
+  const n = h("span", "nm"); n.appendChild(h("b", null, nome)); if (sub) n.appendChild(h("small", null, sub));
+  i.addEventListener("change", () => aoMudar(i.checked)); l.append(n, i, h("i", "al-ch")); return l;
+}
+const valor = (l, t) => { l.querySelector(".val").textContent = t; };
+// Botão redondo com o nome embaixo.
+function redondo(icone, nome, fn) { const b = h(fn ? "button" : "a", "ent-acao"); if (fn) { b.type = "button"; b.addEventListener("click", fn); } b.append(icone === "navegar" ? icExtra(icone) : ic(icone), document.createTextNode(nome)); return b; }
 async function perfil(uid) { try { const p = await fb.getDoc(fb.doc(fb.db, "perfis_publicos", uid)); return p.exists() ? p.data() : {}; } catch { return {}; } }
 
 // =====================================================
 // SOS
 // =====================================================
 function abaSos() {
-  const meus = secao("Seus pedidos de ajuda");
-  const doSocial = secao("Do seu Social", "Quando alguém do seu Social pede ajuda, aparece aqui e no Mensagens.");
-  const area = secao("Perto de você", cfg.sosArea ? `Pedidos de ajuda até ${cfg.raio} km. Se puder ajudar, toque em "Vou ajudar".` : "Você desligou os pedidos da área nas configurações.");
-  const listar = (alvo, q, filtro, vazioTxt) => {
-    const lista = h("div", "ent-lista"); alvo.appendChild(lista);
-    let vistos = new Set(), primeira = true;
-    paradas.push(fb.onSnapshot(q, (s) => {
-      const l = s.docs.map((d) => ({ id: d.id, ...d.data() })).filter(filtro).sort((a, b) => ms(b.criadoEm) - ms(a.criadoEm));
-      if (!primeira && l.some((x) => !vistos.has(x.id) && x.uid !== eu.uid)) avisarSom("novo");
-      vistos = new Set(l.map((x) => x.id)); primeira = false;
+  const rede = linha("Rede de Help", " ", () => abrirRede(() => pintarRede())); rede.id = "alRede"; corpo().appendChild(grupo(rede));
+  let nSocial = 0; const pintarRede = () => valor(rede, resumoHelp(lerHelp(dados), nSocial));
+  socialDaRede().then((l) => { nSocial = l.length; pintarRede(); });
+  const meus = secao("Seu pedido"), doSocial = secao("Do seu Social"), col = fb.collection(fb.db, "sos");
+  const listar = (o, q) => {
+    let vistos = null;
+    ouvir(q, (s) => {
+      const l = itensDe(s).filter((x) => sosVivo(x)).sort(porData("criadoEm"));
+      if (vistos && l.some((x) => !vistos.has(x.id) && x.uid !== eu.uid)) avisarSom("novo");
+      vistos = new Set(l.map((x) => x.id));
       l.filter((x) => x.uid === eu.uid).forEach((x) => { if (precisaEscalar(x)) escalarSos(x, "auto"); else if (x.status === "aberto" && !x.publico && x.escalarMin > 0) setTimeout(() => { if (precisaEscalar(x)) escalarSos(x, "auto"); }, fimSocial(x) - Date.now() + 500); });
-      lista.replaceChildren(...(l.length ? l.map(linhaSos) : [nada(s, vazioTxt)]));
-    }, () => lista.replaceChildren(semLiberacao())));
+      por(o, l.map(linhaSos), s);
+    }, () => por(o, [], null, true));
   };
-  const col = fb.collection(fb.db, "sos");
-  listar(meus, fb.query(col, fb.where("uid", "==", eu.uid), fb.limit(10)), (s) => sosVivo(s), "Nenhum pedido de ajuda aberto.");
-  listar(doSocial, fb.query(col, fb.where("avisados", "array-contains", eu.uid), fb.limit(20)), (s) => sosVivo(s), "Ninguém do seu Social pediu ajuda.");
-  if (cfg.sosArea && perto()) listarPerto(area);
-  else if (!perto()) area.appendChild(vazio("Ative a localização para ver os pedidos de ajuda perto de você."));
+  listar(meus, fb.query(col, fb.where("uid", "==", eu.uid), fb.limit(10)));
+  listar(doSocial, fb.query(col, fb.where("avisados", "array-contains", eu.uid), fb.limit(20)));
+  if (cfg.sosArea && perto()) listarPerto(secao("Perto de você"));
 }
 // "Perto de você" pelo servidor (23/12/2026, função "help" ação "perto"): ele confere bloqueio e suspensão. Relê de 20 em 20 s com
 // a tela à mostra e ao voltar para ela. Falhou de vez em quando = fica a última lista, sem dizer que não há ninguém.
 const PERTO_MS = 20000;
 function listarPerto(area) {
-  const lista = h("div", "ent-lista"); lista.id = "alPerto"; lista.appendChild(vazio("Procurando...")); area.appendChild(lista);
+  area.lista.id = "alPerto";
   let vistos = null, parado = false, lendo = false, rel = 0;
   const pintar = (itens) => {
     if (vistos && itens.some((x) => !vistos.has(x.id))) avisarSom("novo");
-    vistos = new Set(itens.map((x) => x.id));
-    lista.replaceChildren(...(itens.length ? itens.map(linhaSos) : [vazio("Nenhum pedido de ajuda perto agora.")]));
+    vistos = new Set(itens.map((x) => x.id)); if (!itens.length) area.lista.replaceChildren();
+    por(area, itens.map(linhaSos));
   };
   const ler = async () => {
     clearTimeout(rel);
@@ -146,7 +219,7 @@ function listarPerto(area) {
     if (document.hidden) return; // o visibilitychange chama de novo
     lendo = true;
     try { const itens = await sosPerto(pos, cfg.raio); if (!parado) pintar(itens); }
-    catch (e) { if (!parado && !vistos) lista.replaceChildren(e?.motivo ? vazio(e.message) : vazioRede("Sem conexão: não deu para carregar.", pintarAba)); }
+    catch (e) { if (!parado && !vistos) { if (e?.motivo) toast(e.message); por(area, [], null, true); } }
     finally { lendo = false; if (!parado) rel = setTimeout(ler, PERTO_MS); }
   };
   const voltou = () => { if (!document.hidden) ler(); };
@@ -155,86 +228,39 @@ function listarPerto(area) {
   ler();
 }
 function linhaSos(s) {
-  const t = TIPOS_SOS[s.tipo] || TIPOS_SOS.outro;
-  const b = h("button", "ent-item al-item sos-" + s.status); b.type = "button"; b.dataset.sos = s.id;
-  const lin = h("div", "lin");
-  const tx = h("span", "pr-tx");
-  tx.append(h("b", null, t[0]), h("small", null, `${s.uid === eu.uid ? "Você" : s.nome || "Alguém"} · ${dataCurta(s.criadoEm)}${pos ? " · " + km(s.km ?? distKm(pos, s)) : ""}`));
-  const st = STATUS_SOS[s.status] || ["", ""];
-  const [icn, cor] = iconeSos(s.tipo);
-  lin.append(iconeEl(icn, { cor, tam: 20, fundo: true }), tx, h("span", "ent-etq " + st[1], s.status === "atendido" && s.ajudanteNome ? `${s.ajudanteNome.split(" ")[0]} está ajudando` : st[0]));
-  b.appendChild(lin);
-  if (s.texto) b.appendChild(h("small", "pr-msg", s.texto));
-  b.addEventListener("click", () => abrirSos(s.id));
-  return b;
+  const meu = s.uid === eu.uid, t = TIPOS_SOS[s.tipo] || TIPOS_SOS.outro;
+  return item("sos", s.id, { fig: iconeSos(s.tipo)[0], nome: t[0], sub: juntar(meu ? "" : s.nome || "Alguém", meu ? "" : s.km != null ? km(s.km) : longe(s), dataCurta(s.criadoEm)), msg: s.texto,
+    st: s.status === "atendido" ? `${(s.ajudanteNome || "Alguém").split(" ")[0]} está ajudando` : meu ? "Esperando" : "", cor: s.status === "atendido" ? "" : "vermelho", aoTocar: () => abrirSos(s.id) });
 }
+const NOME_SOS = { saude: "Saúde", acidente: "Acidente", seguranca: "Em perigo", violencia: "Violência", perdido: "Perdido", carro: "Carro", outro: "Outra ajuda" };
+const QUANDO_PERTO = { depois: `Em ${ESCALAR_MIN} min, se preciso`, agora: "Na hora", nao: "Não avisar" };
 async function pedirSos() {
   const H = lerHelp(dados);
   const { corpo: c, fechar } = abrirTela("Pedir Help");
-  const aviso = h("div", "al-urgente");
-  aviso.append(h("b", null, "Em perigo ou emergência? Ligue agora:"));
-  const tels = h("div", "al-tels"); pintarEmergencias(tels); aviso.appendChild(tels);
-  aviso.appendChild(h("small", null, "O Help avisa a sua rede e quem está perto, mas não chama a polícia, o SAMU nem os bombeiros."));
-  c.appendChild(aviso);
+  const tels = h("div", "al-tels"); pintarEmergencias(tels);
+  c.append(tels, h("p", "al-nota", "Em perigo, ligue primeiro: o Help avisa pessoas, não chama a polícia nem o SAMU."));
   let tipo = "";
-  c.appendChild(h("h3", null, "O que está acontecendo"));
-  const g = h("div", "al-tipos");
-  for (const [k, [nome]] of Object.entries(TIPOS_SOS)) {
-    const b = h("button", "al-tipo"); b.type = "button"; b.dataset.tipo = k; b.setAttribute("aria-pressed", "false");
-    const [icn, cor] = iconeSos(k);
-    b.append(iconeEl(icn, { cor, tam: 24, fundo: true }), h("small", null, nome));
-    b.addEventListener("click", () => { tipo = k; g.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); atualizar(); });
-    g.appendChild(b);
-  }
-  c.appendChild(g);
-  const area = h("textarea"); area.maxLength = 300; area.id = "alSosTexto"; area.placeholder = "Conte rápido (opcional): onde exatamente, o que precisa";
-  const la = h("label", "ent-campo"); la.append(h("span", null, "Detalhes"), area); c.appendChild(la);
+  tit(c, "O que está acontecendo");
+  c.appendChild(escolha(Object.keys(TIPOS_SOS).map((k) => [k, NOME_SOS[k], iconeSos(k)[0]]), { dado: "tipo", icones: true, rotulo: "O que está acontecendo", aoTocar: (k) => { tipo = k; atualizar(); } }));
+  const area = h("textarea", "pr-campo"); area.maxLength = 300; area.id = "alSosTexto"; area.rows = 2; area.placeholder = "Conte rápido (opcional)"; area.setAttribute("aria-label", "Detalhes"); c.appendChild(area);
   // Quem é avisado, em etapas: Social na hora → quem está perto + equipe de segurança se ninguém do Social aceitar.
-  c.appendChild(h("h3", null, "Quem é avisado"));
-  let avisados = [], perto = H.perto, equipe = H.equipe, escolheu = false, carregouSocial = false;
-  const etapas = h("ol", "al-etapas");
-  const et1 = h("li", "al-et"), et2 = h("li", "al-et"), et3 = h("li", "al-et");
-  et1.append(iconeEl("pessoas", { cor: "#2fbf71", tam: 18, fundo: true }), h("div"));
-  et1.lastChild.append(h("b", null, "1. Seu Social, na hora"), h("small", null, "Carregando..."));
-  et2.append(iconeEl("alvo", { cor: "#ff7a1a", tam: 18, fundo: true }), h("div"));
-  et2.lastChild.append(h("b", null, "2. Pessoas perto de você"), h("small", null, ""));
-  const seg = h("div", "al-seg"); seg.setAttribute("role", "group"); seg.setAttribute("aria-label", "Quando avisar quem está perto");
-  const opPerto = [["depois", `Se ninguém do Social aceitar em ${ESCALAR_MIN} min`], ["agora", "Na hora"], ["nao", "Não avisar"]];
-  opPerto.forEach(([k, nome]) => { const b = h("button", null, nome); b.type = "button"; b.dataset.perto = k; b.addEventListener("click", () => { perto = k; escolheu = true; pintarEtapas(); }); seg.appendChild(b); });
-  et2.lastChild.appendChild(seg);
-  et3.append(iconeEl("equipe", { cor: "#00adee", tam: 18, fundo: true }), h("div"));
-  const le = h("label", "ent-check al-check-eq"); const ce = h("input"); ce.type = "checkbox"; ce.checked = H.equipe; ce.id = "alSosEquipe";
-  ce.addEventListener("change", () => { equipe = ce.checked; pintarEtapas(); });
-  le.append(ce, h("span", null, "Avisar a equipe de segurança do Help Floripa como URGENTE"));
-  et3.lastChild.append(h("b", null, "3. Equipe do Help Floripa"), h("small", null, ""), le);
-  etapas.append(et1, et2, et3); c.appendChild(etapas);
-  const pintarEtapas = () => {
-    const temSocial = avisados.length > 0;
+  tit(c, "Quem é avisado");
+  let avisados = [], perto = H.perto, equipe = H.equipe, escolheu = false, carregouSocial = false, doMeuSocial = [];
+  const daRede = () => abrirRede(() => { Object.assign(H, lerHelp(dados)); avisados = avisadosDe(H, doMeuSocial); pintarQuem(); });
+  const lSocial = linha("Seu Social", " ", daRede, { id: "alQuemSocial" });
+  const lPerto = linha("Quem está perto", " ", () => abrirOpcoes("Avisar quem está perto", (avisados.length ? ["depois", "agora", "nao"] : ["agora", "nao"]).map((k) => ({ rotulo: k === "depois" ? `Se ninguém do Social ajudar em ${ESCALAR_MIN} min` : QUANDO_PERTO[k], marcado: perto === k, fn: () => { perto = k; escolheu = true; pintarQuem(); } })), `Quem está até ${cfg.raio} km vê o tipo de ajuda e onde você está.`), { id: "alQuemPerto" });
+  const lEquipe = chave("Equipe do Help Floripa", equipe, (v) => { equipe = v; }, { id: "alSosEquipe" });
+  const lFora = linha("Fora do app", " ", daRede, { id: "alQuemFora" });
+  const quemG = grupo(lSocial, lPerto, lEquipe, lFora); quemG.id = "alQuem"; c.appendChild(quemG);
+  const pintarQuem = () => {
+    const temSocial = avisados.length > 0, n = H.contatos.length;
     if (!escolheu) perto = temSocial || !carregouSocial ? H.perto : H.perto === "nao" ? "nao" : "agora";
     if (!temSocial && carregouSocial && perto === "depois") perto = "agora";
-    seg.querySelector('[data-perto="depois"]').hidden = carregouSocial && !temSocial;
-    seg.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.perto === perto)));
-    et1.querySelector("small").textContent = !carregouSocial ? "Procurando o seu Social..." : temSocial ? `${avisados.length} ${avisados.length === 1 ? "pessoa recebe" : "pessoas recebem"} o pedido no Mensagens agora.` : "Você ainda não tem ninguém no Social (família, amigos, duo). Por isso avisamos quem está perto e a equipe na hora.";
-    et1.classList.toggle("off", !temSocial);
-    et2.querySelector("small").textContent = perto === "nao" ? "Ninguém da área recebe o pedido." : perto === "agora" ? `Quem está até ${cfg.raio} km vê o tipo de ajuda e onde você está.` : `Se ninguém do Social aceitar em ${ESCALAR_MIN} minutos, quem está até ${cfg.raio} km é avisado sozinho.`;
-    et2.classList.toggle("off", perto === "nao");
-    et3.querySelector("small").textContent = !equipe ? "A equipe não será avisada." : perto === "nao" ? "Recebe o pedido como urgente na hora." : perto === "agora" ? "Recebe o pedido como urgente junto com quem está perto." : `Recebe como urgente se ninguém do Social aceitar em ${ESCALAR_MIN} minutos.`;
-    et3.classList.toggle("off", !equipe);
+    valor(lSocial, !carregouSocial ? "..." : temSocial ? `${avisados.length} ${avisados.length === 1 ? "pessoa" : "pessoas"}` : "Ninguém"); valor(lPerto, QUANDO_PERTO[perto]); lPerto.dataset.v = perto;
+    valor(lFora, n ? `${n} ${n === 1 ? "contato" : "contatos"}` : "Adicionar");
   };
-  pintarEtapas();
-  let doMeuSocial = [];
-  (async () => { doMeuSocial = await socialDaRede(); avisados = avisadosDe(H, doMeuSocial); carregouSocial = true; pintarEtapas(); })();
-  // Fora do app (Rede de Help): contatos que recebem por WhatsApp/SMS depois de enviar.
-  const fora = h("div", "al-fora");
-  const pintarFora = () => {
-    const n = H.contatos.length, lig = numeroLigar(H);
-    fora.replaceChildren(iconeEl("pessoas", { cor: "#8b9aa5", tam: 18, fundo: true }), h("div"));
-    fora.lastChild.append(h("b", null, n ? `${n} ${n === 1 ? "contato" : "contatos"} fora do app` : "Ninguém de fora do app"),
-      h("small", null, n ? `Depois de enviar, 1 toque manda ${[H.whats && "WhatsApp", H.sms && "SMS"].filter(Boolean).join(" e ") || "a mensagem"} com o seu mapa${lig ? ` e liga para ${lig}` : ""}.` : "Mãe, vizinho, colega: adicione até 5 na sua Rede de Help."));
-    const b = h("button", "al-fora-bt", n ? "Rede" : "Adicionar"); b.type = "button"; b.addEventListener("click", () => abrirRede(() => { Object.assign(H, lerHelp(dados)); avisados = avisadosDe(H, doMeuSocial); pintarEtapas(); pintarFora(); }));
-    fora.appendChild(b);
-  };
-  pintarFora(); c.appendChild(fora);
+  pintarQuem();
+  (async () => { doMeuSocial = await socialDaRede(); avisados = avisadosDe(H, doMeuSocial); carregouSocial = true; pintarQuem(); })();
   const enviar = botao("Escolha o que está acontecendo", "ent-btn al-btn-sos", async () => {
     enviar.disabled = true; enviar.textContent = "Pegando sua localização...";
     const p = await lerGps(10000);
@@ -245,12 +271,12 @@ async function pedirSos() {
       fechar(); toast("Help enviado. Fique onde está se for seguro."); abrirSos(id);
     } catch (e) {
       if (e?.code === "sem-rede") { fechar(); helpSemRede({ id: e.sosId, tipo, texto: area.value.trim(), avisados, perto, equipe, p }); return; }
-      enviar.disabled = false; atualizar(); toast(e?.code === "permission-denied" ? "O Help ainda está sendo liberado. Ligue 190/192/193 se for emergência." : "Não foi possível enviar: " + erroAmigavel(e)); }
+      enviar.disabled = false; atualizar(); toast(e?.code === "permission-denied" ? "Não foi possível enviar. Ligue 190, 192 ou 193 se for emergência." : "Não foi possível enviar: " + erroAmigavel(e)); }
   });
   enviar.id = "alSosEnviar";
   const atualizar = () => { enviar.disabled = !tipo; enviar.textContent = tipo ? "Enviar Help agora" : "Escolha o que está acontecendo"; };
   atualizar();
-  c.appendChild(enviar);
+  pe(c, enviar);
 }
 // Envia o Help pelo servidor (função "help", 09/12/2026): ele grava o pedido, confere que os avisados são do Social e
 // abre o chamado urgente da equipe quando for a hora. Depois o site avisa o Social no Mensagens.
@@ -289,10 +315,10 @@ function helpSemRede(pedido) {
   let tentando = false, acabou = false;
   const H = lerHelp(dados);
   const aviso = h("div", "al-resultado vermelho"); aviso.id = "alSemRede"; aviso.setAttribute("role", "alert");
-  aviso.append(iconeEl("alerta", { tam: 22, fundo: true }), h("div"));
-  aviso.lastChild.append(h("b", null, "O Help ainda não saiu"), h("small", null, "Você está sem internet. Ligue ou mande SMS agora: isso funciona sem internet. Com esta tela aberta, o Help sai sozinho quando a conexão voltar."));
+  aviso.append(iconeEl("alerta", { tam: 24 }), h("div"));
+  aviso.lastChild.append(h("b", null, "O Help ainda não saiu"), h("small", null, "Você está sem internet. Ligue ou mande SMS agora: isso funciona. Com esta tela aberta, o Help sai sozinho quando a conexão voltar."));
   const tels = h("div", "al-tels"); pintarEmergencias(tels);
-  const estado = h("p", "ent-sub"); estado.setAttribute("role", "status");
+  const estado = h("p", "al-nota"); estado.setAttribute("role", "status");
   const tentar = async (naMao) => {
     if (tentando || acabou) return; tentando = true; bt.disabled = true; bt.textContent = "Tentando enviar...";
     try {
@@ -314,7 +340,7 @@ function helpSemRede(pedido) {
   const obs = new MutationObserver(() => { if (!folha.isConnected) parar(); }); obs.observe(document.body, { childList: true });
   window.addEventListener("online", voltou);
   const fora = blocoAvisarFora({ ...H, whats: false, sms: true }, textoHelp({ nome: dados.nome, tipo: TIPOS_SOS[pedido.tipo]?.[0], msg: pedido.texto, lat: pedido.p.lat, lng: pedido.p.lng, precisao: Math.round(pedido.p.precisao || 0), ficha: H.ficha }), { titulo: "Avisar agora, sem internet" });
-  c.append(aviso, tels, ...(fora ? [fora] : []), bt, estado);
+  c.append(aviso, tels, ...(fora ? [fora] : []), estado); pe(c, bt);
 }
 // Jeito antigo (só enquanto as regras novas não estão publicadas e o servidor não responde).
 async function enviarHelpDireto({ ref, chegou, tipo, texto, avisados, perto, equipe, p }) {
@@ -398,7 +424,7 @@ async function abrirSos(id) {
   let mapa = null, vigia = null, ultimaPos = 0, relogio = 0, ultimo = null;
   relogio = setInterval(() => { if (!ultimo) return; info.querySelectorAll("[data-falta]").forEach((el) => { el.textContent = faltaTexto(ultimo); }); if (ultimo.uid === eu.uid && precisaEscalar(ultimo)) escalarSos(ultimo, "auto"); }, 1000);
   const mapaEl = h("div", "al-mapa");
-  const info = h("div");
+  const info = h("div", "al-info");
   c.append(mapaEl, info);
   try { const mv = await import("./mapa-vivo.js?v=5"); mapa = await mv.criarMapa(mapaEl, { zoom: 16 }); } catch { mapaEl.remove(); }
   const parar = fb.onSnapshot(fb.doc(fb.db, "sos", id), (snap) => {
@@ -407,25 +433,17 @@ async function abrirSos(id) {
     ultimo = s;
     const dono = s.uid === eu.uid, ajudo = s.ajudanteId === eu.uid, vivo = sosVivo(s);
     if (mapa) { if (mapa.posicao("sos")) mapa.mover("sos", s); else { mapa.marcar("sos", "destino", s); mapa.irPara(s, 16); } if (pos && !dono) mapa.marcar("eu", "eu", pos); }
-    const t = TIPOS_SOS[s.tipo] || TIPOS_SOS.outro, st = STATUS_SOS[s.status] || ["", ""];
-    const box = h("div", "al-sos-cab");
-    const [icn, cor] = iconeSos(s.tipo);
-    box.append(iconeEl(icn, { cor, tam: 26, fundo: true }), h("div"));
-    box.lastChild.append(h("b", null, t[0]), h("small", null, `${dono ? "Você pediu" : (s.nome || "Alguém") + " pediu"} · ${dataCurta(s.criadoEm)}${pos && !dono ? " · " + km(distKm(pos, s)) : ""}${s.precisao ? ` · precisão ${s.precisao} m` : ""}`));
-    const frag = [box];
-    if (s.texto) frag.push(h("p", "al-sos-txt", `“${s.texto}”`));
-    const estado = h("div", "al-estado " + st[1]);
-    estado.textContent = s.status === "atendido" ? `${ajudo ? "Você" : (s.ajudanteNome || "Alguém")} ${ajudo ? "está indo ajudar" : "já está ajudando"}${s.aceitoEm ? " desde " + dataCurta(s.aceitoEm).replace("Hoje, ", "") : ""}` : !vivo && ["aberto", "atendido"].includes(s.status) ? "Pedido expirado (mais de 3 horas)" : st[0];
-    estado.id = "alSosEstado";
-    frag.push(estado);
-    if (dono || podeVerEtapas(s)) frag.push(etapasSos(s, dono));
-    const acoes = h("div", "al-acoes");
+    const t = TIPOS_SOS[s.tipo] || TIPOS_SOS.outro, st = STATUS_SOS[s.status] || ["", ""], nome1 = (n, r) => String(n || r).split(" ")[0];
+    const situ = s.status === "atendido" ? [ajudo ? "Você está indo ajudar" : `${nome1(s.ajudanteNome, "Alguém")} já está ajudando`, "verde"] : !vivo && ["aberto", "atendido"].includes(s.status) ? ["Expirou: já se passaram 3 horas", ""] : st;
+    const cab = cabeca(iconeSos(s.tipo)[0], t[0], juntar(dono ? "" : s.nome || "Alguém", dono ? "" : longe(s), dataCurta(s.criadoEm)), situ); cab.querySelector(".al-situ").id = "alSosEstado";
+    const frag = [cab]; if (s.texto) frag.push(h("p", "al-sos-txt", s.texto));
+    let principal = null;
     if (dono && vivo) {
-      acoes.append(botao("Já estou bem (resolvido)", "ent-btn ok", () => mudar("encerrar", { status: "resolvido" }, "Que bom! Pedido encerrado.")),
-        botao("Cancelar o pedido", "ent-btn sec", () => mudar("encerrar", { status: "cancelado" }, "Pedido cancelado")));
-      if (s.ajudanteId) acoes.appendChild(botao(`Conversar com ${(s.ajudanteNome || "quem ajuda").split(" ")[0]}`, "ent-btn sec", () => conversar(s.ajudanteId, { tipo: "sos", id: s.id })));
+      principal = [botao("Já estou bem", "ent-btn", () => mudar("encerrar", { status: "resolvido" }, "Que bom! Pedido encerrado.")),
+        botao("Cancelar o pedido", "ent-texto", async () => { if (await confirmarHF({ titulo: "Cancelar o Help?", texto: "Quem foi avisado vê que o pedido foi cancelado.", ok: "Cancelar o Help", cancelar: "Voltar", icone: "alerta" })) mudar("encerrar", { status: "cancelado" }, "Pedido cancelado"); })];
+      if (s.ajudanteId) frag.push(grupo(linha(`Conversar com ${nome1(s.ajudanteNome, "quem ajuda")}`, "", () => conversar(s.ajudanteId, { tipo: "sos", id: s.id }))));
       // Rede de Help: contatos de fora do app (1 toque cada), feito uma vez para não perder o "enviado" a cada atualização.
-      if (!foraBox) foraBox = blocoAvisarFora(lerHelp(dados), textoHelp({ nome: dados.nome, tipo: t[0], msg: s.texto, lat: s.lat, lng: s.lng, precisao: s.precisao, id: s.id, ficha: lerHelp(dados).ficha }), { titulo: enviadosAgora.has(s.id) ? "Agora avise quem está fora do app" : "Avisar quem está fora do app" }) || h("span");
+      if (!foraBox) foraBox = blocoAvisarFora(lerHelp(dados), textoHelp({ nome: dados.nome, tipo: t[0], msg: s.texto, lat: s.lat, lng: s.lng, precisao: s.precisao, id: s.id, ficha: lerHelp(dados).ficha }), { titulo: enviadosAgora.has(s.id) ? "Agora avise quem está fora do app" : "Quem está fora do app" }) || h("span");
       frag.push(foraBox);
       // Atualiza a posição de quem pediu enquanto esta tela estiver aberta.
       if (vigia == null && navigator.geolocation) vigia = navigator.geolocation.watchPosition((p) => {
@@ -436,16 +454,15 @@ async function abrirSos(id) {
       if (!bemBox) bemBox = blocoAvisarFora(lerHelp(dados), textoTudoBem(String(dados.nome || "").split(" ")[0]), { ligar: false, titulo: "Avisar que está tudo bem" }) || h("span");
       frag.push(bemBox);
     } else if (!dono && vivo) {
-      if (s.status === "aberto") { const b = botao("Vou ajudar", "ent-btn ok", () => aceitar(s)); b.id = "alVouAjudar"; acoes.appendChild(b); }
-      else if (!ajudo) acoes.appendChild(h("p", "ent-sub", "Já tem alguém indo. Se ainda assim puder ajudar, mande uma mensagem antes de ir."));
-      if (ajudo) acoes.append(botao("Resolvido", "ent-btn ok", () => mudar("encerrar", { status: "resolvido" }, "Obrigado por ajudar!")),
-        botao("Não vou conseguir ir", "ent-btn sec", () => mudar("desistir", {}, "Pedido liberado para outra pessoa")));
-      const rota = h("a", "ent-btn sec"); rota.href = `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}`; rota.target = "_blank"; rota.rel = "noopener"; rota.textContent = "Como chegar"; rota.style.textDecoration = "none";
-      comoChegar(rota, { lat: s.lat, lng: s.lng, nome: `Até ${(s.nome || "a pessoa").split(" ")[0]}`, sub: "Pedido de Help", toast });
-      acoes.append(rota, botao(`Conversar com ${(s.nome || "a pessoa").split(" ")[0]}`, "ent-btn sec", () => conversar(s.uid, { tipo: "sos", id: s.id })));
+      const rota = redondo("navegar", "Como chegar"); rota.href = `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}`; rota.target = "_blank"; rota.rel = "noopener";
+      comoChegar(rota, { lat: s.lat, lng: s.lng, nome: `Até ${nome1(s.nome, "a pessoa")}`, sub: "Pedido de Help", toast });
+      const r = h("div", "al-redondos"); r.append(rota, redondo("chat", "Conversar", () => conversar(s.uid, { tipo: "sos", id: s.id }))); frag.push(r);
+      if (s.status === "aberto") { principal = [botao("Vou ajudar", "ent-btn", () => aceitar(s))]; principal[0].id = "alVouAjudar"; }
+      else if (ajudo) principal = [botao("Resolvido", "ent-btn", () => mudar("encerrar", { status: "resolvido" }, "Obrigado por ajudar!")), botao("Não vou conseguir ir", "ent-texto", () => mudar("desistir", {}, "Pedido liberado para outra pessoa"))];
     }
-    const tels = h("div", "al-tels"); pintarEmergencias(tels);
-    frag.push(acoes, h("h3", null, "Emergência"), tels);
+    if (dono || podeVerEtapas(s)) frag.push(etapasSos(s, dono));
+    const tels = h("div", "al-tels"); pintarEmergencias(tels); frag.push(tels);
+    if (principal) { const d = h("div", "ent-pe"); d.append(...principal); frag.push(d); }
     info.replaceChildren(...frag);
     // Pelo servidor (função "help"): encerrar (resolvido/cancelado) e "não vou conseguir ir".
     async function mudar(acao, dadosA, ok) {
@@ -466,32 +483,20 @@ function faltaTexto(s) {
 }
 function etapasSos(s, dono) {
   const ol = h("ol", "al-etapas vivo");
-  const passo = (icone, cor, titulo, texto, estado, extra) => {
-    const li = h("li", "al-et " + estado);
-    li.append(iconeEl(icone, { cor, tam: 18, fundo: true }), h("div"));
-    li.lastChild.append(h("b", null, titulo)); const sm = h("small", null, texto); li.lastChild.appendChild(sm);
-    if (extra) li.lastChild.appendChild(extra);
-    if (estado === "feito") li.appendChild(iconeEl("check", { cor: "#2fbf71", tam: 16 }));
-    return { li, sm };
+  const passo = (titulo, texto, estado, extra) => {
+    const li = h("li", "al-et " + estado), d = h("div"); d.append(h("b", null, titulo), typeof texto === "string" ? h("small", null, texto) : texto); if (extra) d.appendChild(extra); li.append(h("i"), d); ol.appendChild(li);
   };
-  const nS = (s.avisados || []).length;
-  ol.appendChild(passo("pessoas", "#2fbf71", "Seu Social", nS ? `${nS} ${nS === 1 ? "pessoa avisada" : "pessoas avisadas"} no Mensagens` : "Sem ninguém no Social", nS ? "feito" : "off").li);
-  let p2;
-  if (s.publico) p2 = passo("alvo", "#ff7a1a", "Pessoas perto", s.escaladoEm ? `Avisadas: ninguém do Social aceitou em ${s.escalarMin || ESCALAR_MIN} min` : "Avisadas na hora", "feito");
+  const nS = (s.avisados || []).length, ajudou = s.status === "atendido";
+  passo("Seu Social", nS ? `${nS} ${nS === 1 ? "pessoa avisada" : "pessoas avisadas"}` : "Sem ninguém no Social", nS ? "feito" : "off");
+  if (s.publico) passo("Pessoas perto", s.escaladoEm ? `Avisadas: ninguém do Social aceitou em ${s.escalarMin || ESCALAR_MIN} min` : "Avisadas na hora", "feito");
   else if ((s.escalarMin || 0) > 0 && s.status === "aberto") {
-    const quando = h("span", "al-falta"); quando.dataset.falta = ""; quando.textContent = faltaTexto(s);
+    const quando = h("span", "al-falta", faltaTexto(s)); quando.dataset.falta = "";
     const tx = h("small"); tx.append("Se ninguém do Social aceitar, avisamos ", quando);
-    p2 = passo("alvo", "#ff7a1a", "Pessoas perto", "", "espera");
-    p2.sm.replaceWith(tx);
-    if (dono) p2.li.lastChild.appendChild(botao("Avisar quem está perto agora", "ent-btn sec al-btn-escalar", () => escalarSos(s, "manual")));
-  } else p2 = passo("alvo", "#ff7a1a", "Pessoas perto", s.status === "atendido" ? "Não precisou: alguém do Social aceitou" : "Não avisadas", "off");
-  ol.appendChild(p2.li);
-  const eq = s.suporteId ? passo("equipe", "#00adee", "Equipe do Help Floripa", `Avisada como urgente · chamado #${s.suporteId.slice(0, 6).toUpperCase()}`, "feito")
-    : s.equipe === false ? passo("equipe", "#00adee", "Equipe do Help Floripa", "Você escolheu não avisar", "off")
-    : s.equipe === undefined ? passo("equipe", "#00adee", "Equipe do Help Floripa", "Em emergência, ligue 190, 192 ou 193", "off")
-    : s.publico || (s.escalarMin || 0) === 0 ? passo("equipe", "#00adee", "Equipe do Help Floripa", "Avisando como urgente...", "espera")
-    : passo("equipe", "#00adee", "Equipe do Help Floripa", s.status === "atendido" ? "Não precisou: alguém do Social aceitou" : "Avisada junto com quem está perto", s.status === "atendido" ? "off" : "espera");
-  ol.appendChild(eq.li);
+    passo("Pessoas perto", tx, "espera", dono ? botao("Avisar agora", "ent-mini al-btn-escalar", () => escalarSos(s, "manual")) : null);
+  } else passo("Pessoas perto", ajudou ? "Não precisou" : "Não avisadas", "off");
+  passo("Equipe do Help Floripa", ...(s.suporteId ? [`Avisada como urgente · chamado #${s.suporteId.slice(0, 6).toUpperCase()}`, "feito"]
+    : s.equipe === false ? ["Você escolheu não avisar", "off"] : s.equipe === undefined ? ["Não avisada", "off"]
+    : s.publico || (s.escalarMin || 0) === 0 ? ["Avisando como urgente...", "espera"] : ajudou ? ["Não precisou", "off"] : ["Avisada junto com quem está perto", "espera"]));
   return ol;
 }
 const escalando = new Set();
@@ -544,39 +549,21 @@ async function conversar(uid, servico = null) {
 // =====================================================
 let quem = params.get("quem") === "pessoas" && !EM_BREVE.desaparecidos ? "pessoas" : "pets";
 function abaPets() {
-  const seg = h("div", "al-seg"); seg.setAttribute("role", "tablist");
-  if (!EM_BREVE.desaparecidos) [["pets", "Pets"], ["pessoas", "Pessoas"]].forEach(([k, n]) => {
-    const b = h("button", null, n); b.type = "button"; b.dataset.quem = k; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(quem === k));
-    b.addEventListener("click", () => { quem = k; history.replaceState(history.state, "", `alertas.html?aba=pets${k === "pessoas" ? "&quem=pessoas" : ""}`); pintarAba(); });
-    seg.appendChild(b);
-  });
-  if (seg.childElementCount) corpo().appendChild(seg);
+  if (!EM_BREVE.desaparecidos) {
+    const seg = escolha([["pets", "Pets"], ["pessoas", "Pessoas"]], { dado: "quem", atual: quem, rotulo: "O que está perdido", aoTocar: (k) => { if (quem === k) return; quem = k; history.replaceState(history.state, "", `alertas.html?aba=pets${k === "pessoas" ? "&quem=pessoas" : ""}`); pintarAba(); } });
+    seg.classList.add("al-seg"); corpo().appendChild(seg);
+  }
   if (quem === "pessoas") return abaPessoas();
-  corpo().appendChild(grupoOps([
-    cartaoOp({ nome: "Cadastrar meu pet", desc: "RG com foto e características", icone: "pata", dados: { acao: "pet" }, aoTocar: () => editarPet(null) }),
-    cartaoOp({ nome: "Encontrei um animal", desc: "Avisamos os possíveis tutores", icone: "lupa", dados: { acao: "achei" }, aoTocar: () => achei() })
-  ], { colunas: 2, unico: false, rotulo: "Ações" }));
-  const meus = secao("Seus pets");
-  const lm = h("div", "ent-lista"); meus.appendChild(lm);
-  paradas.push(fb.onSnapshot(fb.query(fb.collection(fb.db, "pets"), fb.where("donoId", "==", eu.uid), fb.limit(20)), (s) => {
-    const l = s.docs.map((d) => ({ id: d.id, ...d.data() }));
-    lm.replaceChildren(...(l.length ? l.map((p) => linhaPet(p, true)) : [nada(s, "Nenhum pet cadastrado.")]));
-  }, () => lm.replaceChildren(semLiberacao())));
-  if (!cfg.petsArea) return;
-  const perdidos = secao("Perdidos perto de você");
-  const encontrados = secao("Encontrados perto de você");
-  if (!perto()) { perdidos.appendChild(vazio("Ative a localização para ver os pets perto.")); encontrados.remove(); return; }
-  const lp = h("div", "ent-lista"), le = h("div", "ent-lista");
-  perdidos.appendChild(lp); encontrados.appendChild(le);
-  paradas.push(fb.onSnapshot(fb.query(fb.collection(fb.db, "pets"), fb.where("visivel", "==", true), fb.where("status", "==", "perdido"), fb.where("geo4", "in", perto()), fb.limit(40)), (s) => {
-    const l = s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((p) => p.donoId !== eu.uid && !escondido(p.donoId));
-    lp.replaceChildren(...(l.length ? l.map((p) => linhaPet(p, false)) : [nada(s, "Nenhum pet perdido perto agora.")]));
-  }, () => lp.replaceChildren(vazio("Indisponível no momento."))));
-  paradas.push(fb.onSnapshot(fb.query(fb.collection(fb.db, "pets_achados"), fb.where("status", "==", "ativo"), fb.where("geo4", "in", perto()), fb.limit(40)), (s) => {
-    const l = s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((a) => !escondido(a.autorId)).sort((a, b) => ms(b.criadoEm) - ms(a.criadoEm));
-    le.replaceChildren(...(l.length ? l.map(linhaAchado) : [nada(s, "Nenhum animal encontrado perto agora.")]));
-  }, () => le.replaceChildren(vazio("Indisponível no momento."))));
+  corpo().appendChild(grupo(acao("Cadastrar meu pet", "pet", "pata", () => editarPet(null)), acao("Encontrei um animal", "achei", "lupa", achei)));
+  const meus = secao("Seus pets"), col = fb.collection(fb.db, "pets"), lig = perto();
+  ouvir(fb.query(col, fb.where("donoId", "==", eu.uid), fb.limit(20)), (s) => por(meus, itensDe(s).map((p) => linhaPet(p, true)), s), () => por(meus, [], null, true));
+  if (!cfg.petsArea || !lig) return;
+  const perdidos = secao("Perdidos por perto"), encontrados = secao("Encontrados por perto");
+  ouvir(fb.query(col, fb.where("visivel", "==", true), fb.where("status", "==", "perdido"), fb.where("geo4", "in", lig), fb.limit(40)), (s) => por(perdidos, itensDe(s).filter((p) => p.donoId !== eu.uid && !escondido(p.donoId)).map((p) => linhaPet(p, false)), s), () => por(perdidos, [], null, true));
+  ouvir(fb.query(fb.collection(fb.db, "pets_achados"), fb.where("status", "==", "ativo"), fb.where("geo4", "in", lig), fb.limit(40)), (s) => por(encontrados, itensDe(s).filter((a) => !escondido(a.autorId)).sort(porData("criadoEm")).map(linhaAchado), s), () => por(encontrados, [], null, true));
 }
+// Ação no alto da aba: ícone, nome e seta.
+function acao(nome, dado, icone, fn) { const l = linha(nome, "", fn, { icone: iconeEl(icone, { tam: 22 }) }); l.dataset.acao = dado; return l; }
 const fotoValida = (u) => /^(data:image\/(jpeg|png|webp);base64,|https:\/\/firebasestorage\.googleapis\.com\/)/.test(String(u || ""));
 function fotoOuEmoji(foto, especie, icone = "") {
   const f = h("span", "al-foto");
@@ -584,26 +571,13 @@ function fotoOuEmoji(foto, especie, icone = "") {
   else { f.classList.add("sem-foto"); f.appendChild(iconeEl(icone || iconeEspecie(especie)[0], { tam: 24 })); }
   return f;
 }
-const descricaoPet = (p) => [ESPECIES[p.especie]?.[0], p.raca, (p.cores || []).join(" e "), nomePorte(p.especie, p.porte)].filter(Boolean).join(" · ");
 function linhaPet(p, meu) {
-  const b = h("button", "ent-item al-item"); b.type = "button"; b.dataset.pet = p.id;
-  const lin = h("div", "lin");
-  const tx = h("span", "pr-tx"); tx.append(h("b", null, p.nome || "Pet"), h("small", null, descricaoPet(p)));
-  const st = STATUS_PET[p.status] || STATUS_PET.casa;
-  lin.append(fotoOuEmoji(p.foto, p.especie), tx, h("span", "ent-etq " + st[1], st[0]));
-  b.appendChild(lin);
-  if (p.status === "perdido") b.appendChild(h("small", null, `Visto por último ${p.perdidoLocal?.nome ? "em " + p.perdidoLocal.nome + " · " : ""}${dataCurta(p.perdidoEm)}${pos && p.perdidoLocal ? " · " + km(distKm(pos, p.perdidoLocal)) : ""}`));
-  b.addEventListener("click", () => (meu ? opcoesMeuPet(p) : abrirRg(p.id)));
-  return b;
+  const st = STATUS_PET[p.status] || STATUS_PET.casa, sumiu = p.status === "perdido";
+  return item("pet", p.id, { fig: fotoOuEmoji(p.foto, p.especie), nome: p.nome || "Pet", sub: juntar(ESPECIES[p.especie]?.[0], p.raca, (p.cores || []).join(" e ")),
+    msg: sumiu ? juntar(p.perdidoLocal?.nome, longe(p.perdidoLocal), dataCurta(p.perdidoEm)) : "", st: meu && sumiu ? st[0] : "", cor: "vermelho", aoTocar: () => (meu ? opcoesMeuPet(p) : abrirRg(p.id)) });
 }
 function linhaAchado(a) {
-  const b = h("button", "ent-item al-item"); b.type = "button"; b.dataset.achado = a.id;
-  const lin = h("div", "lin");
-  const tx = h("span", "pr-tx"); tx.append(h("b", null, `${ESPECIES[a.especie]?.[0] || "Animal"} encontrado`), h("small", null, `${descricaoPet(a)} · ${a.local?.nome || ""} · ${dataCurta(a.quando || a.criadoEm)}${pos ? " · " + km(distKm(pos, a.local)) : ""}`));
-  lin.append(fotoOuEmoji(a.foto, a.especie), tx);
-  b.appendChild(lin);
-  b.addEventListener("click", () => abrirAchado(a.id));
-  return b;
+  return item("achado", a.id, { fig: fotoOuEmoji(a.foto, a.especie), nome: ESPECIES[a.especie]?.[0] || "Animal", sub: juntar(a.raca, (a.cores || []).join(" e "), nomePorte(a.especie, a.porte)), msg: juntar(a.local?.nome, longe(a.local), dataCurta(a.quando || a.criadoEm)), aoTocar: () => abrirAchado(a.id) });
 }
 // Foto reduzida para caber no documento (sem Storage): JPEG até ~250 KB.
 function reduzirFoto(arquivo) {
@@ -630,83 +604,52 @@ function editarPet(p) {
   abrirCadastroPet({ fb, uid: eu.uid, dados, pet: p || null, pos, toast });
 }
 // ---------- Pessoas desaparecidas ----------
-const CONDICOES = { crianca: ["Criança ou adolescente", "pessoa"], idoso: ["Pessoa idosa", "pessoa"], demencia: ["Alzheimer ou confusão", "pessoa"], deficiencia: ["Deficiência ou autismo", "pessoa"], adulto: ["Adulto", "pessoa"], outro: ["Outra situação", "pessoa"] };
+const CONDICOES = { crianca: "Criança ou adolescente", idoso: "Pessoa idosa", demencia: "Alzheimer ou confusão", deficiencia: "Deficiência ou autismo", adulto: "Adulto", outro: "Outra situação" };
 const PARENTESCOS_DESAP = { pais: "Pai ou mãe", filho: "Filho ou filha", conjuge: "Cônjuge", irmao: "Irmão ou irmã", parente: "Outro parente", responsavel: "Responsável legal", amigo: "Amigo ou vizinho" };
 const STATUS_DESAP = { analise: ["Em análise", "amarelo"], ativo: ["Procurando", "vermelho"], encontrado: ["Encontrado", "verde"], removido: ["Encerrado", "cinza"] };
 const idadeTxt = (d) => (Number.isInteger(d.idade) ? `${d.idade} ${d.idade === 1 ? "ano" : "anos"}` : "");
 function abaPessoas() {
-  corpo().appendChild(grupoOps([
-    cartaoOp({ nome: "Desaparecimento", desc: "Registrar com o boletim", icone: "pessoa", dados: { acao: "desaparecido" }, aoTocar: () => registrarPessoa() }),
-    cartaoOp({ nome: "Encontrei alguém perdido", desc: "Criança, idoso ou alguém confuso", icone: "lupa", dados: { acao: "acheiPessoa" }, aoTocar: () => acheiPessoa() })
-  ], { colunas: 2, unico: false, rotulo: "Ações" }));
-  corpo().appendChild(h("p", "ent-sub al-nota", "Não existe prazo de 24 h: registre na polícia na hora (190 ou Delegacia Virtual). A equipe confere o boletim antes de publicar."));
-  const meus = secao("Seus avisos");
-  const lm = h("div", "ent-lista"); meus.appendChild(lm);
-  fb.getDocs(fb.query(fb.collection(fb.db, "desaparecidos"), fb.where("autorId", "==", eu.uid), fb.limit(10)))
-    .then((s) => { const l = s.docs.map((d) => ({ id: d.id, ...d.data() })); lm.replaceChildren(...(l.length ? l.map((d) => linhaPessoa(d, true)) : [nada(s, "Nenhum aviso registrado.")])); })
-    .catch(() => lm.replaceChildren(semLiberacao()));
-  const area = secao("Desaparecidos perto de você");
-  if (!perto()) { area.appendChild(vazio("Ative a localização para ver os avisos perto.")); return; }
-  const la = h("div", "ent-lista"); area.appendChild(la);
-  paradas.push(fb.onSnapshot(fb.query(fb.collection(fb.db, "desaparecidos"), fb.where("status", "==", "ativo"), fb.where("geo4", "in", perto()), fb.limit(40)), (s) => {
-    const l = s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((d) => d.autorId !== eu.uid).sort((a, b) => ms(b.quando) - ms(a.quando));
-    la.replaceChildren(...(l.length ? l.map((d) => linhaPessoa(d, false)) : [nada(s, "Nenhum desaparecido perto agora.")]));
-  }, () => la.replaceChildren(vazio("Indisponível no momento."))));
+  corpo().appendChild(grupo(acao("Registrar desaparecimento", "desaparecido", "pessoa", registrarPessoa), acao("Encontrei alguém perdido", "acheiPessoa", "lupa", acheiPessoa)));
+  const meus = secao("Seus avisos"), col = fb.collection(fb.db, "desaparecidos"), lig = perto();
+  ouvir(fb.query(col, fb.where("autorId", "==", eu.uid), fb.limit(10)), (s) => por(meus, itensDe(s).map((d) => linhaPessoa(d, true)), s), () => por(meus, [], null, true));
+  if (!lig) return;
+  const area = secao("Desaparecidos por perto");
+  ouvir(fb.query(col, fb.where("status", "==", "ativo"), fb.where("geo4", "in", lig), fb.limit(40)), (s) => por(area, itensDe(s).filter((d) => d.autorId !== eu.uid).sort(porData("quando")).map((d) => linhaPessoa(d, false)), s), () => por(area, [], null, true));
 }
 function linhaPessoa(d, meu) {
-  const b = h("button", "ent-item al-item"); b.type = "button"; b.dataset.desaparecido = d.id;
-  const lin = h("div", "lin");
-  const tx = h("span", "pr-tx");
-  tx.append(h("b", null, d.nome || "Pessoa"), h("small", null, [idadeTxt(d), `desde ${dataCurta(d.quando)}`, d.visto, pos && Number.isFinite(d.lat) ? km(distKm(pos, d)) : ""].filter(Boolean).join(" · ")));
   const st = STATUS_DESAP[d.status] || STATUS_DESAP.ativo;
-  lin.append(fotoOuEmoji(d.foto, "", "pessoa"), tx, h("span", "ent-etq " + st[1], meu ? st[0] : (CONDICOES[d.condicao]?.[0] || st[0])));
-  b.appendChild(lin);
-  b.addEventListener("click", () => abrirPessoa(d.id));
-  return b;
+  return item("desaparecido", d.id, { fig: fotoOuEmoji(d.foto, "", "pessoa"), nome: d.nome || "Pessoa", sub: juntar(idadeTxt(d), CONDICOES[d.condicao]), msg: juntar(d.visto, longe(d), dataCurta(d.quando)), st: meu ? st[0] : "", cor: st[1], aoTocar: () => abrirPessoa(d.id) });
 }
 function registrarPessoa() {
   const { corpo: c, fechar, folha } = abrirTela("Registrar desaparecimento");
   const st = { condicao: "", parentesco: "", sexo: "", foto: "" };
-  passoNum(c, 1, "Quem é");
+  c.appendChild(h("p", "al-nota", "Não existe prazo de 24 h: registre na polícia agora. A equipe confere o boletim antes de publicar."));
   const fotoBox = h("div", "al-pfoto");
-  const prev = h("label", "al-pfoto-prev"); const inp = h("input"); inp.type = "file"; inp.accept = "image/*"; inp.id = "alDesFoto";
-  const pintarFoto = () => { prev.replaceChildren(fotoOuEmoji(st.foto, "", "pessoa"), inp); };
+  const prev = h("label", "al-pfoto-prev"); prev.setAttribute("aria-label", "Foto recente da pessoa"); const inp = h("input"); inp.type = "file"; inp.accept = "image/*"; inp.id = "alDesFoto";
+  const pintarFoto = () => { prev.replaceChildren(st.foto ? fotoOuEmoji(st.foto, "", "pessoa") : ic("camera"), inp); };
   inp.addEventListener("change", async () => { const f = inp.files?.[0]; inp.value = ""; if (!f) return; try { st.foto = await reduzirFoto(f); pintarFoto(); folha.marcarMexido?.(); } catch { toast("Não foi possível usar essa foto."); } });
   pintarFoto();
-  const campos = h("div", "al-pfoto-campos");
-  const campo = (rot, id, { max = 80, modo = "text", ph = "" } = {}) => { const l = h("label", "ent-campo"); const i = h("input"); i.id = id; i.maxLength = max; i.inputMode = modo; i.placeholder = ph; l.append(h("span", null, rot), i); campos.appendChild(l); return i; };
-  const nome = campo("Nome completo", "alDesNome", { ph: "Como a pessoa se chama" });
-  const idade = campo("Idade", "alDesIdade", { max: 3, modo: "numeric", ph: "Ex.: 8" });
-  fotoBox.append(prev, campos); c.appendChild(fotoBox);
-  c.appendChild(h("small", "al-pfoto-dica", "Toque no quadrado para pôr uma foto recente (o rosto bem visível)."));
-  c.appendChild(grupoOps(Object.entries(CONDICOES).map(([k, [n]]) => cartaoOp({ nome: n, icone: "pessoa", dados: { condicao: k }, aoTocar: () => { st.condicao = k; folha.marcarMexido?.(); } })), { colunas: 2, rotulo: "Situação" }));
-  passoNum(c, 2, "Como ela é");
-  const desc = h("textarea"); desc.id = "alDesDesc"; desc.maxLength = 500; desc.placeholder = "Altura, cabelo, pele, roupa que usava, mochila...";
-  const ld = h("label", "ent-campo"); ld.append(h("span", null, "Descrição"), desc); c.appendChild(ld);
-  const sin = h("input"); sin.id = "alDesSinais"; sin.maxLength = 300; sin.placeholder = "Cicatriz, tatuagem, óculos, jeito de falar...";
-  const ls = h("label", "ent-campo"); ls.append(h("span", null, "Sinais particulares (opcional)"), sin); c.appendChild(ls);
-  passoNum(c, 3, "Quando e onde foi vista");
-  const dois = (n) => String(n).padStart(2, "0"); const hoje = new Date(), diaTxt = (d) => `${d.getFullYear()}-${dois(d.getMonth() + 1)}-${dois(d.getDate())}`;
-  const dia = h("input"); dia.type = "date"; dia.id = "alDesDia"; dia.value = diaTxt(hoje); dia.max = dia.value; dia.min = diaTxt(new Date(Date.now() - 365 * 864e5));
-  const hora = h("input"); hora.type = "time"; hora.id = "alDesHora"; hora.value = `${dois(hoje.getHours())}:${dois(hoje.getMinutes())}`;
-  const lq = h("div", "ent-duplo"); const l1 = h("label", "ent-campo"); l1.append(h("span", null, "Dia"), dia); const l2 = h("label", "ent-campo"); l2.append(h("span", null, "Hora"), hora); lq.append(l1, l2); c.appendChild(lq);
-  const visto = h("input"); visto.id = "alDesVisto"; visto.maxLength = 120; visto.placeholder = "Rua, bairro ou ponto de referência";
-  const lv = h("label", "ent-campo"); lv.append(h("span", null, "Visto por último em"), visto); c.appendChild(lv);
-  passoNum(c, 4, "Você e o boletim");
-  c.appendChild(grupoOps(Object.entries(PARENTESCOS_DESAP).map(([k, n]) => cartaoOp({ nome: n, icone: "pessoas", dados: { parentesco: k }, aoTocar: () => { st.parentesco = k; folha.marcarMexido?.(); } })), { colunas: 2, rotulo: "Você é" }));
-  const bo = h("input"); bo.id = "alDesBo"; bo.maxLength = 40; bo.placeholder = "Número do boletim de ocorrência";
-  const lb = h("label", "ent-campo"); lb.append(h("span", null, "Boletim de ocorrência (obrigatório)"), bo); c.appendChild(lb);
+  const nome = campo("Nome completo", "alDesNome"), idade = campo("Idade", "alDesIdade", { max: 3, modo: "numeric" });
+  const campos = h("div"); campos.append(nome.el, idade.el); fotoBox.append(prev, campos); c.appendChild(fotoBox);
+  tit(c, "Situação");
+  c.appendChild(escolha(Object.entries(CONDICOES), { dado: "condicao", rotulo: "Situação", aoTocar: (k) => { st.condicao = k; folha.marcarMexido?.(); } }));
+  const desc = campo("Como ela é", "alDesDesc", { max: 500, linhas: 3, ph: "Altura, cabelo, roupa que usava..." }), sin = campo("Sinais (opcional)", "alDesSinais", { max: 300, ph: "Cicatriz, tatuagem, óculos..." });
+  c.append(desc.el, sin.el);
+  const visto = campo("Onde foi vista", "alDesVisto", { max: 120, ph: "Rua, bairro ou referência" }), quando = campoQuando("alDes", 365); c.append(visto.el, quando.el);
+  tit(c, "Você é");
+  c.appendChild(escolha(Object.entries(PARENTESCOS_DESAP), { dado: "parentesco", rotulo: "Você é", aoTocar: (k) => { st.parentesco = k; folha.marcarMexido?.(); } }));
+  const bo = campo("Número do boletim de ocorrência", "alDesBo", { max: 40 }); c.appendChild(bo.el);
   const lc = h("label", "ent-check"); const ck = h("input"); ck.type = "checkbox"; ck.id = "alDesDeclaro";
-  lc.append(ck, h("span", null, "Declaro que sou parente ou responsável e que o desaparecimento foi registrado na polícia. Aviso falso leva a banimento e pode ser crime.")); c.appendChild(lc);
-  const ok = botao("Enviar para a equipe conferir", "ent-btn", async () => {
-    const n = nome.value.trim(), ida = idade.value.trim() === "" ? null : Number(idade.value);
-    if (n.length < 3) { toast("Escreva o nome da pessoa."); nome.focus(); return; }
-    if (ida !== null && !(Number.isInteger(ida) && ida >= 0 && ida <= 120)) { toast("Confira a idade."); idade.focus(); return; }
+  lc.append(ck, h("span", null, "Sou parente ou responsável e o desaparecimento foi registrado na polícia. Aviso falso leva a banimento e pode ser crime.")); c.appendChild(lc);
+  const ok = botao("Enviar para conferência", "ent-btn", async () => {
+    const n = nome.i.value.trim(), ida = idade.i.value.trim() === "" ? null : Number(idade.i.value);
+    if (n.length < 3) { toast("Escreva o nome da pessoa."); nome.i.focus(); return; }
+    if (ida !== null && !(Number.isInteger(ida) && ida >= 0 && ida <= 120)) { toast("Confira a idade."); idade.i.focus(); return; }
     if (!st.condicao) { toast("Escolha a situação da pessoa."); return; }
-    if (desc.value.trim().length < 10) { toast("Descreva a pessoa com pelo menos 10 letras."); desc.focus(); return; }
+    if (desc.i.value.trim().length < 10) { toast("Descreva a pessoa com pelo menos 10 letras."); desc.i.focus(); return; }
     if (!st.parentesco) { toast("Diga quem você é para a pessoa."); return; }
-    const nbo = bo.value.trim().replace(/\s+/g, "");
-    if (!/^[A-Za-z0-9./-]{4,40}$/.test(nbo)) { toast("Informe o número do boletim de ocorrência."); bo.focus(); return; }
+    const nbo = bo.i.value.trim().replace(/\s+/g, "");
+    if (!/^[A-Za-z0-9./-]{4,40}$/.test(nbo)) { toast("Informe o número do boletim de ocorrência."); bo.i.focus(); return; }
     if (!ck.checked) { toast("Marque a declaração para continuar."); return; }
     ok.disabled = true;
     const g = await lerGps(8000) || pos;
@@ -714,127 +657,134 @@ function registrarPessoa() {
     try {
       // O servidor confere tudo, grava o aviso "em análise" e abre o chamado urgente para a equipe conferir o boletim.
       await acaoRoubos("desaparecido", {
-        nome: n, idade: ida, condicao: st.condicao, parentesco: st.parentesco, descricao: desc.value.trim().slice(0, 500),
-        sinais: sin.value.trim().slice(0, 300), visto: visto.value.trim().slice(0, 120), bo: nbo, declaro: true,
-        quando: Math.min(Date.now() - 1000, new Date(`${dia.value}T${hora.value || "12:00"}`).getTime() || Date.now() - 1000),
-        lat: g.lat, lng: g.lng, ...(st.foto ? { foto: st.foto } : {})
+        nome: n, idade: ida, condicao: st.condicao, parentesco: st.parentesco, descricao: desc.i.value.trim().slice(0, 500),
+        sinais: sin.i.value.trim().slice(0, 300), visto: visto.i.value.trim().slice(0, 120), bo: nbo, declaro: true,
+        quando: quando.ler(), lat: g.lat, lng: g.lng, ...(st.foto ? { foto: st.foto } : {})
       });
       fechar(); toast("Enviado. A equipe confere o boletim e publica o aviso.");
       if (aba === "pets") pintarAba();
     } catch (e) { ok.disabled = false; toast(e?.message || "Não foi possível agora."); }
   });
-  ok.id = "alDesOk";
-  c.appendChild(ok);
+  ok.id = "alDesOk"; pe(c, ok);
+}
+// Campo com o nome em cima.
+function campo(nome, id, { max = 80, modo = "text", ph = "", val = "", linhas = 0, lista = "" } = {}) {
+  const el = h("label", "ent-campo"), i = h(linhas ? "textarea" : "input"); i.id = id; i.maxLength = max; i.value = val || ""; i.placeholder = ph; i.autocomplete = "off"; if (linhas) i.rows = linhas; else i.inputMode = modo; if (lista) i.setAttribute("list", lista);
+  el.append(h("span", null, nome), i); return { el, i };
+}
+// Dia e hora (o campos.js abre o calendário e o relógio do site).
+function campoQuando(id, dias) {
+  const dois = (n) => String(n).padStart(2, "0"), hoje = new Date(), dia = (d) => `${d.getFullYear()}-${dois(d.getMonth() + 1)}-${dois(d.getDate())}`;
+  const d = campo("Dia", id + "Dia"), t = campo("Hora", id + "Hora"), el = h("div", "ent-duplo"); d.i.type = "date"; t.i.type = "time"; el.append(d.el, t.el);
+  d.i.value = d.i.max = dia(hoje); d.i.min = dia(new Date(Date.now() - dias * 864e5)); t.i.value = `${dois(hoje.getHours())}:${dois(hoje.getMinutes())}`;
+  return { el, ler: () => Math.min(Date.now() - 1000, new Date(`${d.i.value}T${t.i.value || "12:00"}`).getTime() || Date.now() - 1000) };
 }
 async function abrirPessoa(id) {
   const { corpo: c, fechar } = abrirTela("Desaparecido");
   try {
     const s = await fb.getDoc(fb.doc(fb.db, "desaparecidos", id));
     if (!s.exists()) { c.appendChild(vazio("Aviso não encontrado.")); return; }
-    const d = { id, ...s.data() };
-    const meu = d.autorId === eu.uid;
-    const cart = h("div", "al-pessoa"); cart.append(fotoOuEmoji(d.foto, "", "pessoa"), h("div"));
-    const st = STATUS_DESAP[d.status] || STATUS_DESAP.ativo;
-    cart.lastChild.append(h("b", null, d.nome), h("small", null, [idadeTxt(d), CONDICOES[d.condicao]?.[0]].filter(Boolean).join(" · ")), h("span", "ent-etq " + st[1], st[0]));
-    c.appendChild(cart);
-    const info = h("dl", "al-dl");
-    const lin = (a, b) => { if (b) info.append(h("dt", null, a), h("dd", null, b)); };
-    lin("Visto por último", [d.visto, new Date(ms(d.quando)).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })].filter(Boolean).join(" · "));
-    lin("Como é", d.descricao); lin("Sinais", d.sinais); lin("Região", [d.cidade, d.uf].filter(Boolean).join("/"));
-    c.appendChild(info);
+    const d = { id, ...s.data() }, meu = d.autorId === eu.uid, st = STATUS_DESAP[d.status] || STATUS_DESAP.ativo;
+    c.append(cabeca(fotoOuEmoji(d.foto, "", "pessoa"), d.nome, juntar(idadeTxt(d), CONDICOES[d.condicao]), st),
+      dadosEm([["Visto por último", juntar(d.visto, dataCurta(d.quando))], ["Como é", d.descricao], ["Sinais", d.sinais], ["Região", [d.cidade, d.uf].filter(Boolean).join("/")]]));
     if (meu) {
-      if (d.status === "analise") c.appendChild(h("p", "ent-sub", "A equipe está conferindo o boletim. Assim que publicar, o aviso aparece para quem está perto."));
-      if (["analise", "ativo"].includes(d.status)) c.appendChild(botao(`${d.nome.split(" ")[0]} foi encontrado(a)`, "ent-btn ok", async () => {
+      if (d.status === "analise") c.appendChild(h("p", "al-nota", "A equipe está conferindo o boletim. Depois disso o aviso aparece para quem está perto."));
+      tit(c, "Pistas");
+      const lp = h("div"); c.appendChild(lp);
+      if (["analise", "ativo"].includes(d.status)) pe(c, botao(`${d.nome.split(" ")[0]} foi encontrado(a)`, "ent-btn", async () => {
         try { await acaoRoubos("statusDesap", { id, status: "encontrado" }); toast("Que alívio! Aviso encerrado."); fechar(); pintarAba(); } catch (e) { toast(e?.message || "Não foi possível agora."); }
       }));
-      c.appendChild(h("h3", null, "Pistas recebidas"));
-      const lp = h("div", "ent-lista"); c.appendChild(lp);
-      try {
-        const ps = await fb.getDocs(fb.query(fb.collection(fb.db, "desaparecidos", id, "pistas"), fb.limit(50)));
-        const l = ps.docs.map((x) => x.data()).sort((a, b) => ms(b.criadoEm) - ms(a.criadoEm));
-        lp.replaceChildren(...(l.length ? l.map((p) => { const it = h("div", "ent-item"); it.append(h("b", null, p.anonimo ? "Pista anônima" : p.nome || "Alguém"), h("small", null, dataCurta(p.criadoEm)), h("span", null, p.texto)); if (Number.isFinite(p.lat)) { const a = h("a", "ent-btn sec", "Ver no mapa"); a.href = `https://www.google.com/maps?q=${p.lat},${p.lng}`; a.target = "_blank"; a.rel = "noopener"; comoChegar(a, { lat: p.lat, lng: p.lng, nome: "Onde viram", sub: "ponto aproximado", soVer: true, toast }); it.appendChild(a); } return it; }) : [vazio("Nenhuma pista ainda.")]));
-      } catch { lp.replaceChildren(vazio("Não foi possível ler as pistas.")); }
+      await pintarPistas(lp, "desaparecidos", id);
       return;
     }
     if (d.status === "ativo") {
-      c.appendChild(h("p", "ent-sub", "Viu esta pessoa? Não a aborde à força. Se ela estiver em perigo, ligue 190."));
-      const bt = botao("Vi esta pessoa", "ent-btn", () => pistaPessoa(d)); bt.id = "alDesVi"; c.appendChild(bt);
+      c.appendChild(h("p", "al-nota", "Não aborde a pessoa à força. Se ela estiver em perigo, ligue 190."));
+      const bt = botao("Vi esta pessoa", "ent-btn", () => pistaPessoa(d)); bt.id = "alDesVi"; pe(c, bt);
     }
-  } catch { c.appendChild(vazio("Indisponível no momento.")); }
+  } catch { c.appendChild(vazio("Não deu para carregar.")); }
 }
+// As pistas que chegaram (desaparecido ou ocorrência).
+async function pintarPistas(alvo, colecao, id) {
+  alvo.replaceChildren(vazio("Carregando..."));
+  try {
+    const s = await fb.getDocs(fb.query(fb.collection(fb.db, colecao, id, "pistas"), fb.limit(50)));
+    if (semResposta(s)) { alvo.replaceChildren(vazioRede("Sem conexão: não deu para carregar.", () => pintarPistas(alvo, colecao, id))); return; }
+    const l = s.docs.map((x) => x.data()).sort(porData("criadoEm"));
+    alvo.replaceChildren(...(l.length ? l.map((p) => {
+      const b = h("div", "al-pista"); b.append(h("p", null, p.texto), h("small", null, juntar(p.anonimo ? (/^Alerta automático/.test(p.texto) ? "Alerta automático" : "Pista anônima") : p.nome || "Alguém", dataCurta(p.criadoEm))));
+      if (Number.isFinite(p.lat)) { const a = h("a", "pr-trocar", "Ver no mapa"); a.href = `https://www.google.com/maps?q=${p.lat},${p.lng}`; a.target = "_blank"; a.rel = "noopener"; comoChegar(a, { lat: p.lat, lng: p.lng, nome: "Onde viram", sub: "ponto aproximado", soVer: true, toast }); b.appendChild(a); }
+      if (!p.anonimo && p.uid && colecao === "ocorrencias") b.appendChild(botao("Conversar", "pr-trocar", () => conversar(p.uid)));
+      return b;
+    }) : [h("p", "al-nota", "Nenhuma pista ainda.")]));
+  } catch { alvo.replaceChildren(vazio("Não foi possível ler as pistas.")); }
+}
+// Alto de um item aberto: foto ou ícone, nome, detalhe e a situação.
+function cabeca(fig, nome, sub, st = null) {
+  const b = h("div", "al-cab"), t = h("div"); t.append(h("b", null, nome)); if (sub) t.appendChild(h("small", null, sub)); if (st) t.appendChild(h("span", "al-situ " + st[1], st[0]));
+  b.append(typeof fig === "string" ? iconeEl(fig, { tam: 28, fundo: true }) : fig, t); return b;
+}
+function dadosEm(linhas) { const d = h("dl", "al-dl"); linhas.forEach(([a, b]) => { if (b) d.append(h("dt", null, a), h("dd", null, b)); }); return d; }
 function pistaPessoa(d) {
   const { corpo: c, fechar } = abrirTela(`Vi ${d.nome.split(" ")[0]}`);
-  const t = h("textarea"); t.id = "alDesPista"; t.maxLength = 400; t.placeholder = "Onde, quando e como ela estava";
-  const l = h("label", "ent-campo"); l.append(h("span", null, "O que você viu"), t); c.appendChild(l);
-  const lg = h("label", "ent-check"); const cg = h("input"); cg.type = "checkbox"; cg.checked = true; cg.id = "alDesPistaLocal"; lg.append(cg, h("span", null, "Mandar a minha localização aproximada (cerca de 100 m)")); c.appendChild(lg);
-  const la = h("label", "ent-check"); const ca = h("input"); ca.type = "checkbox"; ca.checked = true; ca.id = "alDesPistaAnonima"; la.append(ca, h("span", null, "Sem o meu nome (anônima). A equipe sabe quem mandou.")); c.appendChild(la);
+  const t = campo("O que você viu", "alDesPista", { max: 400, linhas: 4, ph: "Onde, quando e como ela estava" });
+  let anonimo = true, lugar = true;
+  c.append(t.el, grupo(chave("Mandar onde estou", true, (v) => (lugar = v), { id: "alDesPistaLocal", sub: "Ponto aproximado, cerca de 100 m" }), chave("Sem o meu nome", true, (v) => (anonimo = v), { id: "alDesPistaAnonima", sub: "Só a equipe sabe quem mandou" })));
   const ok = botao("Enviar pista à família", "ent-btn", async () => {
-    if (t.value.trim().length < 3) { toast("Escreva o que você viu."); return; }
+    if (t.i.value.trim().length < 3) { toast("Escreva o que você viu."); return; }
     ok.disabled = true;
-    const g = cg.checked ? await lerGps(8000) || pos : null;
+    const g = lugar ? await lerGps(8000) || pos : null;
     try {
-      await acaoRoubos("pistaDesap", { id: d.id, texto: t.value.trim().slice(0, 400), anonimo: ca.checked, ...(g ? { lat: g.lat, lng: g.lng } : {}) });
+      await acaoRoubos("pistaDesap", { id: d.id, texto: t.i.value.trim().slice(0, 400), anonimo, ...(g ? { lat: g.lat, lng: g.lng } : {}) });
       toast("Pista enviada. Obrigado!"); fechar();
     } catch (e) { ok.disabled = false; toast(e?.message || "Não foi possível agora."); }
   });
-  ok.id = "alDesPistaOk";
-  c.appendChild(ok);
+  ok.id = "alDesPistaOk"; pe(c, ok);
 }
 function acheiPessoa() {
   const { corpo: c } = abrirTela("Encontrei alguém perdido");
   const ul = h("ol", "al-passos");
-  ["Fique com a pessoa num lugar público e seguro. Não leve para casa.", "Ligue 190 (polícia). Se for criança, a polícia aciona o Conselho Tutelar; se ela precisar de atendimento, 192.", "Não publique a foto dela em redes sociais.", "Veja abaixo se ela está nos avisos perto e mande uma pista à família."].forEach((x) => ul.appendChild(h("li", null, x)));
+  ["Fique com a pessoa num lugar público. Não leve para casa.", "Ligue 190. Se ela precisar de atendimento, 192.", "Não publique a foto dela.", "Veja se ela está nos avisos abaixo."].forEach((x) => ul.appendChild(h("li", null, x)));
   c.appendChild(ul);
-  const tel = h("a", "ent-btn al-btn-sos"); tel.href = "tel:190"; tel.textContent = "Ligar 190"; c.appendChild(tel);
-  c.appendChild(h("h3", null, "Desaparecidos perto"));
-  const l = h("div", "ent-lista"); c.appendChild(l);
-  if (!perto()) { l.appendChild(vazio("Ative a localização para ver os avisos perto.")); return; }
+  tit(c, "Desaparecidos por perto");
+  const l = h("div"); c.appendChild(l);
+  const tel = h("a", "ent-btn al-btn-sos", "Ligar 190"); tel.href = "tel:190"; pe(c, tel);
+  if (!perto()) { l.appendChild(h("p", "al-nota", "Ative a localização para ver os avisos por perto.")); return; }
   fb.getDocs(fb.query(fb.collection(fb.db, "desaparecidos"), fb.where("status", "==", "ativo"), fb.where("geo4", "in", perto()), fb.limit(40)))
-    .then((s) => { const lista = s.docs.map((d) => ({ id: d.id, ...d.data() })); l.replaceChildren(...(lista.length ? lista.map((d) => linhaPessoa(d, false)) : [vazio(semResposta(s) ? "Sem conexão: não deu para procurar. Siga os passos acima." : "Nenhum aviso perto. Siga os passos acima.")])); })
-    .catch(() => l.replaceChildren(vazio("Indisponível no momento.")));
+    .then((s) => { const lista = itensDe(s); l.replaceChildren(...(lista.length ? lista.map((d) => linhaPessoa(d, false)) : [h("p", "al-nota", semResposta(s) ? "Sem conexão: não deu para procurar." : "Nenhum aviso por perto.")])); })
+    .catch(() => l.replaceChildren(h("p", "al-nota", "Não deu para procurar agora.")));
 }
 function opcoesMeuPet(p) {
-  const { corpo: c, fechar } = abrirTela(p.nome || "Pet");
+  const { corpo: c, fechar } = abrirTela(p.nome || "Pet"), sumiu = p.status === "perdido";
   c.appendChild(cartaoRg(p));
-  if (p.status === "perdido") {
-    c.append(botao(`${p.nome} voltou para casa`, "ent-btn ok", async () => { try { await fb.updateDoc(fb.doc(fb.db, "pets", p.id), { status: "casa", atualizadoEm: fb.serverTimestamp() }); toast("Que alegria!"); fechar(); } catch (e) { toast("Não foi possível: " + erroAmigavel(e)); } }),
-      botao("Ver animais encontrados parecidos", "ent-btn sec", () => procurarAchados(p, false)));
-  } else c.appendChild(botao(`${p.nome} sumiu: avisar que está perdido`, "ent-btn al-btn-sos", () => marcarPerdido(p, fechar)));
-  c.append(botao("Editar", "ent-btn sec", () => { fechar(); editarPet(p); }),
-    botao("Apagar o cadastro", "ent-btn perigo", () => confirmarHF({ titulo: "Apagar o RG do pet?", ok: "Apagar", icone: "lixo", aoConfirmar: async () => { await fb.deleteDoc(fb.doc(fb.db, "pets", p.id)); fechar(); } })));
+  c.appendChild(grupo(sumiu ? linha("Ver encontrados parecidos", "", () => procurarAchados(p, false)) : linha(`${p.nome} sumiu`, "", () => marcarPerdido(p, fechar), { id: "alSumiu" }), linha("Editar", "", () => { fechar(); editarPet(p); }),
+    linha("Apagar o cadastro", "", () => confirmarHF({ titulo: "Apagar o RG do pet?", ok: "Apagar", icone: "lixo", aoConfirmar: async () => { await fb.deleteDoc(fb.doc(fb.db, "pets", p.id)); fechar(); } }), { perigo: true })));
+  if (sumiu) pe(c, botao(`${p.nome} voltou para casa`, "ent-btn", async () => { try { await fb.updateDoc(fb.doc(fb.db, "pets", p.id), { status: "casa", atualizadoEm: fb.serverTimestamp() }); toast("Que alegria!"); fechar(); } catch (e) { toast("Não foi possível: " + erroAmigavel(e)); } }));
 }
 function cartaoRg(p) {
-  const card = h("div", "al-rg");
-  const cab = h("div", "al-rg-cab"); cab.append(h("b", null, "RG DO PET"), h("small", null, rgPet(p.id)));
-  const meio = h("div", "al-rg-meio");
-  const dadosRg = h("div");
-  const lin = (a, b) => { if (b) { const d = h("div"); d.append(h("small", null, a), h("b", null, b)); dadosRg.appendChild(d); } };
-  lin("Nome", p.nome); lin("Espécie", ESPECIES[p.especie]?.[0]); lin("Raça", p.raca); lin("Cores", (p.cores || []).join(", ")); lin("Porte", nomePorte(p.especie, p.porte)); lin("Sexo", p.sexo === "m" ? "Macho" : p.sexo === "f" ? "Fêmea" : ""); lin("Microchip", p.microchip); lin("Sinais", p.sinais); lin("Tutor", (p.donoNome || "").split(" ")[0]);
-  meio.append(fotoOuEmoji(p.foto, p.especie), dadosRg);
-  const qr = h("div", "al-rg-qr");
+  const card = h("div", "al-rg"), cab = h("div", "al-rg-cab"), meu = p.donoId === eu.uid; cab.append(h("b", null, "RG do pet"), h("small", null, rgPet(p.id)));
+  const meio = h("div", "al-rg-meio"), nm = h("div"); nm.append(h("b", null, p.nome || "Pet"), h("small", null, juntar(ESPECIES[p.especie]?.[0], p.raca)), h("small", null, `Tutor: ${(p.donoNome || "").split(" ")[0]}`)); meio.append(fotoOuEmoji(p.foto, p.especie), nm);
+  card.append(cab, meio, dadosEm([["Sexo", p.sexo === "m" ? "Macho" : p.sexo === "f" ? "Fêmea" : ""], ["Porte", nomePorte(p.especie, p.porte)], ["Cores", (p.cores || []).join(", ")], ["Sinais", p.sinais], ["Microchip", p.microchip]]));
+  if (!meu) return card; // o QR é para a coleira: só no seu
+  const qr = h("div", "al-rg-qr"); card.appendChild(qr);
   import("./qr.js?v=1").then(async (m) => { const svg = await m.qrSvg(`https://helpfloripa.com.br/alertas.html?pet=${p.id}`, "QR do RG do pet"); if (svg) { qr.innerHTML = ""; qr.appendChild(typeof svg === "string" ? Object.assign(document.createElement("div"), { innerHTML: svg }).firstChild : svg); } }).catch(() => {});
-  card.append(cab, meio, qr, h("small", "al-rg-rod", "Achou este pet? Leia o QR ou procure o RG em Help Floripa › Help e alertas › Pets."));
   return card;
 }
 async function marcarPerdido(p, fecharAntes) {
   const { corpo: c, fechar } = abrirTela(`${p.nome} sumiu`);
-  c.appendChild(h("p", "ent-sub", "Quem estiver perto vê o aviso, e quem publicar que encontrou um animal parecido é ligado a você."));
-  const nome = h("input"); nome.placeholder = "Rua, bairro ou ponto de referência"; nome.id = "alPerdidoOnde"; nome.maxLength = 120;
-  const l = h("label", "ent-campo"); l.append(h("span", null, "Onde foi visto por último"), nome); c.appendChild(l);
-  c.appendChild(h("p", "ent-sub", "Usamos a sua localização atual como o ponto aproximado (você pode estar no lugar ou perto dele)."));
-  const ok = botao("Avisar que está perdido", "ent-btn al-btn-sos", async () => {
+  const onde = campo("Onde foi visto por último", "alPerdidoOnde", { max: 120, ph: "Rua, bairro ou referência" });
+  c.append(onde.el, h("p", "al-nota", "Quem está por perto vê o aviso. O ponto no mapa é a sua localização de agora."));
+  const ok = botao("Avisar que está perdido", "ent-btn", async () => {
     ok.disabled = true;
     const g = await lerGps(8000) || pos;
     if (!g) { ok.disabled = false; toast("Ative a localização para marcar onde ele sumiu."); return; }
-    const local = { lat: Math.round(g.lat * 1e4) / 1e4, lng: Math.round(g.lng * 1e4) / 1e4, nome: nome.value.trim().slice(0, 120) };
+    const local = { lat: Math.round(g.lat * 1e4) / 1e4, lng: Math.round(g.lng * 1e4) / 1e4, nome: onde.i.value.trim().slice(0, 120) };
     try {
       await gravarNaRede(() => fb.updateDoc(fb.doc(fb.db, "pets", p.id), { status: "perdido", perdidoEm: fb.serverTimestamp(), perdidoLocal: local, geo4: geohash(g.lat, g.lng, 4), visivel: true, atualizadoEm: fb.serverTimestamp() }), toast);
       fechar(); fecharAntes?.(); toast("Aviso publicado. Procurando animais encontrados parecidos...");
       procurarAchados({ ...p, status: "perdido", perdidoEm: Date.now(), perdidoLocal: local, geo4: geohash(g.lat, g.lng, 4) }, true);
     } catch (e) { ok.disabled = false; toast("Não foi possível: " + erroAmigavel(e)); }
   });
-  ok.id = "alPerdidoOk";
-  c.appendChild(ok);
+  ok.id = "alPerdidoOk"; pe(c, ok);
 }
 // Dono procurando: animais encontrados perto (e com o mesmo microchip), ordenados pela semelhança.
 async function procurarAchados(p, avisar) {
@@ -848,10 +798,9 @@ async function procurarAchados(p, avisar) {
   for (const q of consultas) { try { (await fb.getDocs(q)).docs.forEach((d) => docs.set(d.id, { id: d.id, ...d.data() })); } catch {} }
   const lista = [...docs.values()].filter((a) => a.status === "ativo").map((a) => ({ a, n: semelhanca(p, a) })).filter((x) => x.n >= MOSTRAR_A_PARTIR).sort((x, y) => y.n - x.n);
   c.replaceChildren();
-  if (!lista.length) { c.appendChild(vazio("Ainda nenhum animal encontrado parecido. Quando alguém publicar um, você é avisado no Mensagens.")); return; }
+  if (!lista.length) { c.appendChild(vazio("Nenhum animal parecido ainda. Quando alguém publicar um, avisamos no Mensagens.")); return; }
   for (const { a, n } of lista.slice(0, 20)) {
-    const li = linhaAchado(a);
-    li.querySelector(".lin").appendChild(h("span", "ent-etq " + (n >= AVISO_AUTOMATICO ? "verde" : "amarelo"), `${textoSemelhanca(n)} · ${n}%`));
+    const li = linhaAchado(a); li.appendChild(h("span", "pr-st", `${n}%`)); li.title = textoSemelhanca(n);
     c.appendChild(li);
     if (avisar && n >= AVISO_AUTOMATICO && a.autorId !== eu.uid) avisarPar(a.autorId, { acao: "dono", petId: p.id, achadoId: a.id, nota: n, nome: p.nome }, `Pet: pode ser o pet de ${(dados.nome || "alguém").split(" ")[0]}`);
   }
@@ -890,109 +839,87 @@ async function procurarTutores(a) {
   for (const q of consultas) { try { (await fb.getDocs(q)).docs.forEach((d) => docs.set(d.id, { id: d.id, ...d.data() })); } catch {} }
   const lista = [...docs.values()].filter((p) => p.donoId !== eu.uid).map((p) => ({ p, n: semelhanca(p, a) })).filter((x) => x.n >= MOSTRAR_A_PARTIR).sort((x, y) => y.n - x.n);
   c.replaceChildren();
-  if (!lista.length) { c.appendChild(vazio("Nenhum pet perdido parecido por enquanto. Seu aviso fica publicado: quando o tutor marcar o pet como perdido, ele vê o seu.")); return; }
-  c.appendChild(h("p", "ent-sub", "Avisamos no Mensagens os tutores dos pets mais parecidos. Você também pode avisar os outros."));
+  if (!lista.length) { c.appendChild(vazio("Nenhum pet perdido parecido ainda. Seu aviso fica publicado para o tutor achar.")); return; }
+  c.appendChild(h("p", "al-nota", "Já avisamos os tutores dos mais parecidos, no Mensagens."));
   for (const { p, n } of lista.slice(0, 20)) {
-    const li = linhaPet(p, false);
-    li.querySelector(".lin").appendChild(h("span", "ent-etq " + (n >= AVISO_AUTOMATICO ? "verde" : "amarelo"), `${textoSemelhanca(n)} · ${n}%`));
+    const li = linhaPet(p, false); li.appendChild(h("span", "pr-st", `${n}%`)); li.title = textoSemelhanca(n);
     c.appendChild(li);
     const card = { acao: "achado", petId: p.id, achadoId: a.id, nota: n, nome: p.nome };
     if (n >= AVISO_AUTOMATICO) avisarPar(p.donoId, card, `Pet: encontraram um animal parecido com ${p.nome}`);
-    else c.appendChild(botao(`Avisar o tutor de ${p.nome}`, "ent-btn sec", (e) => { avisarPar(p.donoId, card, `Pet: encontraram um animal parecido com ${p.nome}`); e.currentTarget.disabled = true; toast("Tutor avisado"); }));
+    else c.appendChild(botao(`Avisar o tutor de ${p.nome}`, "ent-mini", (e) => { avisarPar(p.donoId, card, `Pet: encontraram um animal parecido com ${p.nome}`); e.currentTarget.disabled = true; toast("Tutor avisado"); }));
   }
 }
 async function abrirRg(id) {
-  const { corpo: c } = abrirTela("RG do pet");
+  const { corpo: c } = abrirTela("Pet");
   try {
     const d = await fb.getDoc(fb.doc(fb.db, "pets", id));
     if (!d.exists()) { c.appendChild(vazio("Pet não encontrado.")); return; }
-    const p = { id, ...d.data() };
+    const p = { id, ...d.data() }, sumiu = p.status === "perdido";
+    if (sumiu) c.appendChild(h("p", "al-situ vermelho", juntar("Perdido", p.perdidoLocal?.nome, dataCurta(p.perdidoEm))));
     c.appendChild(cartaoRg(p));
-    if (p.status === "perdido") c.appendChild(h("div", "al-estado vermelho", `Perdido desde ${dataCurta(p.perdidoEm)}${p.perdidoLocal?.nome ? " · " + p.perdidoLocal.nome : ""}`));
-    if (p.donoId !== eu.uid) c.appendChild(botao(p.status === "perdido" ? `Vi ${p.nome}! Avisar o tutor` : `Falar com o tutor de ${p.nome}`, "ent-btn", async () => {
+    if (p.donoId !== eu.uid) pe(c, botao(sumiu ? `Vi ${p.nome}! Avisar o tutor` : `Falar com o tutor de ${p.nome}`, "ent-btn", async () => {
       await mandarMensagem(p.donoId, { tipoArquivo: "cartao", cartao: { tipo: "pet", acao: "vi", petId: p.id, nome: p.nome } }, `Pet: vi o seu pet, ${p.nome}`, { servico: { tipo: "pet", id: p.id } }).catch(() => {});
       conversar(p.donoId, { tipo: "pet", id: p.id });
     }));
   } catch { c.appendChild(vazio("Você não tem acesso a este pet.")); }
 }
 async function abrirAchado(id) {
-  const { corpo: c } = abrirTela("Animal encontrado");
+  const { corpo: c, fechar } = abrirTela("Animal encontrado");
   try {
     const d = await fb.getDoc(fb.doc(fb.db, "pets_achados", id));
     if (!d.exists()) { c.appendChild(vazio("Aviso não encontrado.")); return; }
     const a = { id, ...d.data() };
-    const topo = h("div", "al-achado"); topo.append(fotoOuEmoji(a.foto, a.especie), h("div"));
-    topo.lastChild.append(h("b", null, `${ESPECIES[a.especie]?.[0] || "Animal"} encontrado`), h("small", null, `${descricaoPet(a)}${a.sinais ? " · " + a.sinais : ""}`), h("small", null, `${a.local?.nome || "Local aproximado"} · ${dataCurta(a.quando || a.criadoEm)}${a.microchip ? " · microchip " + a.microchip : ""}`));
-    c.appendChild(topo);
-    if (a.status !== "ativo") c.appendChild(h("div", "al-estado verde", "Já voltou para casa"));
+    c.append(cabeca(fotoOuEmoji(a.foto, a.especie), ESPECIES[a.especie]?.[0] || "Animal", juntar(a.raca, (a.cores || []).join(" e "), nomePorte(a.especie, a.porte)), a.status !== "ativo" ? ["Já voltou para casa", "verde"] : null),
+      dadosEm([["Encontrado em", juntar(a.local?.nome, longe(a.local), dataCurta(a.quando || a.criadoEm))], ["Sinais", a.sinais], ["Microchip", a.microchip]]));
     if (a.autorId === eu.uid) {
-      if (a.status === "ativo") c.append(botao("Já devolvi ao tutor", "ent-btn ok", async () => { await fb.updateDoc(fb.doc(fb.db, "pets_achados", id), { status: "devolvido", atualizadoEm: fb.serverTimestamp() }); toast("Obrigado!"); }),
-        botao("Procurar o tutor de novo", "ent-btn sec", () => procurarTutores(a)));
+      if (a.status !== "ativo") return;
+      c.appendChild(grupo(linha("Procurar o tutor de novo", "", () => procurarTutores(a))));
+      pe(c, botao("Já devolvi ao tutor", "ent-btn", async () => { try { await fb.updateDoc(fb.doc(fb.db, "pets_achados", id), { status: "devolvido", atualizadoEm: fb.serverTimestamp() }); toast("Obrigado!"); fechar(); } catch (e) { toast("Não foi possível: " + erroAmigavel(e)); } }));
       return;
     }
     // Meus pets parecidos com este.
     const s = await fb.getDocs(fb.query(fb.collection(fb.db, "pets"), fb.where("donoId", "==", eu.uid), fb.limit(20))).catch(() => null);
     const meus = (s?.docs || []).map((x) => ({ id: x.id, ...x.data() })).map((p) => ({ p, n: semelhanca(p, a) })).sort((x, y) => y.n - x.n);
-    if (meus[0]?.n >= MOSTRAR_A_PARTIR) c.appendChild(h("div", "al-estado verde", `${textoSemelhanca(meus[0].n)} com ${meus[0].p.nome} (${meus[0].n}%)`));
-    c.appendChild(botao("É o meu! Falar com quem encontrou", "ent-btn", async () => {
+    if (meus[0]?.n >= MOSTRAR_A_PARTIR) c.appendChild(h("p", "al-situ verde", `${textoSemelhanca(meus[0].n)} com ${meus[0].p.nome} (${meus[0].n}%)`));
+    pe(c, botao("É o meu! Falar com quem encontrou", "ent-btn", async () => {
       if (meus[0]) await mandarMensagem(a.autorId, { tipoArquivo: "cartao", cartao: { tipo: "pet", acao: "dono", petId: meus[0].p.id, achadoId: a.id, nota: meus[0].n, nome: meus[0].p.nome } }, "Pet: acho que é o meu pet", { servico: { tipo: "achado", id: a.id } }).catch(() => {});
       conversar(a.autorId, { tipo: "achado", id: a.id });
     }));
-  } catch { c.appendChild(vazio("Indisponível agora.")); }
+  } catch { c.appendChild(vazio("Não deu para carregar.")); }
 }
 
 // =====================================================
 // ROUBOS E FURTOS (18/11/2026: cartões no padrão do site, identificação conferida — IMEI pela soma, placa no padrão
 // antigo ou Mercosul —, ocorrência repetida avisada e, para carro/moto, a busca de anúncios com a mesma placa)
 // =====================================================
-const TIPO_OC = { roubo: ["Roubo", "Com ameaça ou violência", "sirene"], furto: ["Furto", "Levaram sem ninguém ver", "cadeado"], golpe: ["Golpe", "Pix, venda falsa, link...", "anzol"], suspeita: ["Atividade suspeita", "Algo estranho na rua", "olho"] };
+const TIPO_OC = { roubo: ["Roubo", "Com ameaça ou violência"], furto: ["Furto", "Levaram sem ninguém ver"], golpe: ["Golpe", "Pix, venda falsa, link"], suspeita: ["Suspeita", "Algo estranho na rua"] };
 const OBJ_IC = { celular: "celular", bike: "bicicleta", carro: "carro", moto: "moto", notebook: "notebook", documento: "documento", pet: "pata", outro: "caixa" };
-const OBJ_DESC = { celular: "Pelo IMEI", bike: "Número do quadro", carro: "Pela placa", moto: "Pela placa", notebook: "Número de série", documento: "RG, CNH, cartões", pet: "Cachorro, gato...", outro: "Outra coisa" };
+const NOME_OBJ = { celular: "Celular", bike: "Bicicleta", carro: "Carro", moto: "Moto", notebook: "Notebook", documento: "Documentos", pet: "Animal", outro: "Outro" };
 const ehVeiculo = (o) => o === "carro" || o === "moto";
 const PAGINA_VENDA = { lojinha: "shopping.html", automotivo: "automotivo.html" };
 const linkVenda = (a) => `${PAGINA_VENDA[a.tipoNegocio] || "shopping.html"}?negocio=${encodeURIComponent(a.negocioId)}&de=alerta`;
-function passoNum(c, n, t, sub) { const d = h("div", "pr-passo"); d.append(h("span", "pr-passo-n", String(n)), h("h3", null, t)); c.appendChild(d); if (sub) c.appendChild(h("p", "ent-sub", sub)); }
 
 function abaRoubos() {
-  corpo().appendChild(grupoOps([
-    cartaoOp({ nome: "Registrar ocorrência", desc: "Roubo, furto ou golpe: avise a vizinhança e receba pistas", icone: "sirene", dados: { acao: "registrar" }, aoTocar: () => registrarOcorrencia() }),
-    cartaoOp({ nome: "Consultar antes de comprar", desc: "Confira o IMEI, a placa ou o número de série de um usado", icone: "lupa", dados: { acao: "consultar" }, aoTocar: () => consultar("") })
-  ], { colunas: 1, unico: false, rotulo: "Ações" }));
-  corpo().appendChild(h("p", "ent-sub al-aviso-bo", "Registre também o boletim de ocorrência na polícia (Delegacia Virtual do seu estado). Aqui é para avisar a vizinhança e ajudar a recuperar."));
-  const minhas = secao("Suas ocorrências");
-  const lm = h("div", "ent-lista"); minhas.appendChild(lm);
+  corpo().appendChild(grupo(acao("Registrar ocorrência", "registrar", "sirene", () => registrarOcorrencia()), acao("Consultar antes de comprar", "consultar", "lupa", () => consultar(""))));
+  const minhas = secao("Suas ocorrências"), col = fb.collection(fb.db, "ocorrencias"), lig = perto();
   (async () => {
-    const ids = new Set(Array.isArray(dados.minhasOcorrencias) ? dados.minhasOcorrencias : []);
-    const l = []; let s0 = { docs: [], metadata: {} };
-    try { (s0 = await fb.getDocs(fb.query(fb.collection(fb.db, "ocorrencias"), fb.where("autorId", "==", eu.uid), fb.limit(20)))).docs.forEach((d) => { ids.delete(d.id); l.push({ id: d.id, ...d.data() }); }); } catch {}
-    for (const id of [...ids].slice(0, 20)) { try { const d = await fb.getDoc(fb.doc(fb.db, "ocorrencias", id)); if (d.exists()) l.push({ id, ...d.data() }); } catch {} }
-    lm.replaceChildren(...(l.length ? l.sort((a, b) => ms(b.criadoEm) - ms(a.criadoEm)).map((o) => linhaOcorrencia(o, true)) : [nada(s0, "Nenhuma ocorrência registrada.")]));
+    const ids = new Set(Array.isArray(dados.minhasOcorrencias) ? dados.minhasOcorrencias : []), l = []; let s0 = null;
+    try { (s0 = await fb.getDocs(fb.query(col, fb.where("autorId", "==", eu.uid), fb.limit(20)))).docs.forEach((d) => { ids.delete(d.id); l.push({ id: d.id, ...d.data() }); }); } catch {}
+    await Promise.all([...ids].slice(0, 20).map(async (id) => { try { const d = await fb.getDoc(fb.doc(fb.db, "ocorrencias", id)); if (d.exists()) l.push({ id, ...d.data() }); } catch {} }));
+    por(minhas, l.sort(porData("criadoEm")).map((o) => linhaOcorrencia(o, true)), s0, !s0);
   })();
-  if (!cfg.roubosArea) return;
-  const area = secao("Alertas perto de você", "Roubos, furtos e golpes dos últimos 30 dias.");
-  if (!perto()) { area.appendChild(vazio("Ative a localização para ver os alertas perto de você.")); return; }
-  const la = h("div", "ent-lista"); area.appendChild(la);
-  paradas.push(fb.onSnapshot(fb.query(fb.collection(fb.db, "ocorrencias"), fb.where("status", "==", "ativo"), fb.where("geo4", "in", perto()), fb.limit(60)), (s) => {
-    const l = s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((o) => Date.now() - ms(o.quando) < 30 * 864e5 && (distKm(pos, o) ?? 0) <= Math.max(cfg.raio, 5)).sort((a, b) => ms(b.quando) - ms(a.quando));
-    // Resumo do que mais acontece por perto (só com dados reais carregados agora).
-    if (l.length >= 3) {
-      const por = {}; l.forEach((o) => { const k = OBJETOS[o.objeto]?.[0] || "Outro"; por[k] = (por[k] || 0) + 1; });
-      const top = Object.entries(por).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, n]) => `${k} (${n})`).join(", ");
-      la.replaceChildren(h("p", "ent-sub al-resumo-area", `${l.length} alertas por perto. O que mais aparece: ${top}.`), ...l.map((o) => linhaOcorrencia(o, false)));
-    } else la.replaceChildren(...(l.length ? l.map((o) => linhaOcorrencia(o, false)) : [nada(s, "Nenhum alerta perto nos últimos 30 dias.")]));
-  }, () => la.replaceChildren(semLiberacao())));
+  if (!cfg.roubosArea || !lig) return;
+  const area = secao("Por perto, nos últimos 30 dias");
+  ouvir(fb.query(col, fb.where("status", "==", "ativo"), fb.where("geo4", "in", lig), fb.limit(60)), (s) => {
+    const minha = new Set(dados.minhasOcorrencias || []);
+    por(area, itensDe(s).filter((o) => o.autorId !== eu.uid && !minha.has(o.id) && Date.now() - ms(o.quando) < 30 * 864e5 && (distKm(pos, o) ?? 0) <= Math.max(cfg.raio, 5)).sort(porData("quando")).map((o) => linhaOcorrencia(o, false)), s);
+  }, () => por(area, [], null, true));
 }
+const nomeOcorrencia = (o) => `${TIPOS_OCORRENCIA[o.tipo] || "Ocorrência"}: ${ehVeiculo(o.objeto) && o.veiculo?.modelo ? [o.veiculo.marca, o.veiculo.modelo].filter(Boolean).join(" ") : (OBJETOS[o.objeto]?.[0] || "objeto").toLowerCase()}`;
+const situOcorrencia = (o) => (o.status === "ativo" ? ["Ativa", "vermelho"] : o.status === "recuperado" ? ["Recuperado", "verde"] : ["Encerrada", ""]);
 function linhaOcorrencia(o, minha) {
-  const b = h("button", "ent-item al-item"); b.type = "button"; b.dataset.ocorrencia = o.id;
-  const lin = h("div", "lin");
-  const tx = h("span", "pr-tx");
-  const oque = ehVeiculo(o.objeto) && o.veiculo?.modelo ? `${OBJETOS[o.objeto][0]} ${[o.veiculo.marca, o.veiculo.modelo].filter(Boolean).join(" ")}` : OBJETOS[o.objeto]?.[0] || "objeto";
-  tx.append(h("b", null, `${TIPOS_OCORRENCIA[o.tipo] || "Ocorrência"}: ${oque}`), h("small", null, `${[o.bairro, o.cidade].filter(Boolean).join(", ") || "Perto"} · ${dataCurta(o.quando)}${pos && Number.isFinite(o.lat) ? " · " + km(distKm(pos, o)) : ""}${o.anonimo ? " · anônima" : ""}`));
-  lin.append(iconeEl(OBJ_IC[o.objeto] || "caixa", { tam: 20, fundo: true }), tx, h("span", "ent-etq " + (o.status === "ativo" ? "vermelho" : "verde"), o.status === "ativo" ? (minha ? "Ativa" : "Alerta") : o.status === "recuperado" ? "Recuperado" : "Encerrada"));
-  b.appendChild(lin);
-  b.appendChild(h("small", "pr-msg", o.descricao));
-  b.addEventListener("click", () => abrirOcorrencia(o.id));
-  return b;
+  const st = situOcorrencia(o);
+  return item("ocorrencia", o.id, { fig: OBJ_IC[o.objeto] || "caixa", nome: nomeOcorrencia(o), sub: juntar(o.bairro || o.cidade, longe(o), dataCurta(o.quando)), msg: o.descricao, st: minha ? st[0] : "", cor: st[1], aoTocar: () => abrirOcorrencia(o.id) });
 }
 // Campo de identificação que se ajusta ao objeto: IMEI conferido pela soma, placa no padrão antigo ou Mercosul.
 function campoIdentificacao(objeto, inicial = "") {
@@ -1019,77 +946,44 @@ function campoIdentificacao(objeto, inicial = "") {
   return { el: l, input: i, valor: () => (ehVeiculo(objeto) ? placaMercosul(i.value) : objeto === "celular" ? i.value.replace(/\D/g, "") : normalizarId(i.value)), ok: validar };
 }
 function camposVeiculo(v = {}) {
-  const box = h("div", "al-vei-campos");
-  const campo = (rot, id, val, { lista = "", max = 40, modo = "text", ph = "" } = {}) => { const l = h("label", "ent-campo"); const i = h("input"); i.id = id; i.value = val || ""; i.maxLength = max; i.inputMode = modo; i.placeholder = ph; if (lista) i.setAttribute("list", lista); l.append(h("span", null, rot), i); box.appendChild(l); return i; };
-  const tipo = v.tipo === "moto" ? "moto" : "carro";
+  const el = h("div", "ent-duplo al-vei-campos"), moto = v.tipo === "moto";
   const dl = (id, itens) => { if (document.getElementById(id)) return; const d = h("datalist"); d.id = id; itens.forEach((x) => { const o = h("option"); o.value = x; d.appendChild(o); }); document.body.appendChild(d); };
   dl("alMarcasCarro", MARCAS.carro); dl("alMarcasMoto", MARCAS.moto); dl("alCoresVei", CORES_VEICULO);
-  const r = {
-    marca: campo("Marca", "alVeiMarca", v.marca, { lista: tipo === "moto" ? "alMarcasMoto" : "alMarcasCarro", max: 30, ph: tipo === "moto" ? "Ex.: Honda" : "Ex.: Fiat" }),
-    modelo: campo("Modelo", "alVeiModelo", v.modelo, { max: 40, ph: tipo === "moto" ? "Ex.: CG 160 Fan" : "Ex.: Uno Way" }),
-    ano: campo("Ano", "alVeiAno", v.ano, { max: 4, modo: "numeric", ph: "2018" }),
-    cor: campo("Cor", "alVeiCor", v.cor, { lista: "alCoresVei", max: 20, ph: "Ex.: Prata" })
-  };
-  box.className = "ent-duplo al-vei-campos";
-  return { el: box, ler: () => ({ marca: r.marca.value.trim().slice(0, 30), modelo: r.modelo.value.trim().slice(0, 40), ano: /^\d{4}$/.test(r.ano.value.trim()) ? r.ano.value.trim() : "", cor: r.cor.value.trim().slice(0, 20) }), tipo: (t) => { r.marca.setAttribute("list", t === "moto" ? "alMarcasMoto" : "alMarcasCarro"); } };
+  const r = { marca: campo("Marca", "alVeiMarca", { val: v.marca, max: 30, lista: moto ? "alMarcasMoto" : "alMarcasCarro" }), modelo: campo("Modelo", "alVeiModelo", { val: v.modelo, max: 40 }), ano: campo("Ano", "alVeiAno", { val: v.ano, max: 4, modo: "numeric" }), cor: campo("Cor", "alVeiCor", { val: v.cor, max: 20, lista: "alCoresVei" }) };
+  el.append(...Object.values(r).map((x) => x.el)); const t = (k) => r[k].i.value.trim();
+  return { el, ler: () => ({ marca: t("marca").slice(0, 30), modelo: t("modelo").slice(0, 40), ano: /^\d{4}$/.test(t("ano")) ? t("ano") : "", cor: t("cor").slice(0, 20) }), tipo: (k) => { r.marca.i.setAttribute("list", k === "moto" ? "alMarcasMoto" : "alMarcasCarro"); } };
 }
 function registrarOcorrencia(pre = {}) {
   const { corpo: c, fechar, folha } = abrirTela("Registrar ocorrência");
   const st = { tipo: pre.tipo || "furto", objeto: pre.objeto || "celular", anonimo: true, veiculoDoc: pre.veiculo || null };
-  passoNum(c, 1, "O que aconteceu");
-  c.appendChild(grupoOps(Object.entries(TIPO_OC).map(([k, [n, d, i]]) => cartaoOp({ nome: n, desc: d, icone: i, ativo: st.tipo === k, dados: { tipo: k }, classe: k === "roubo" ? "perigo" : "", aoTocar: () => { st.tipo = k; folha.marcarMexido?.(); } })), { colunas: 2, rotulo: "O que aconteceu" }));
-  passoNum(c, 2, "O que foi levado");
-  c.appendChild(grupoOps(Object.entries(OBJETOS).map(([k, [n]]) => cartaoOp({ nome: n, desc: OBJ_DESC[k], icone: OBJ_IC[k], ativo: st.objeto === k, dados: { objeto: k }, aoTocar: () => { if (st.objeto !== k) st.veiculoDoc = null; st.objeto = k; pintarId(); folha.marcarMexido?.(); } })), { colunas: 2, rotulo: "O que foi levado" }));
-  passoNum(c, 3, "Identificação", "É o que faz o Help Floripa achar o objeto depois: quem for comprar consulta e, se for carro ou moto, a loja não consegue anunciar.");
+  tit(c, "O que aconteceu");
+  const oque = h("p", "al-nota"), pintarOque = () => { oque.textContent = TIPO_OC[st.tipo][1] + "."; };
+  c.append(escolha(Object.entries(TIPO_OC).map(([k, [n]]) => [k, n]), { dado: "tipo", atual: st.tipo, rotulo: "O que aconteceu", aoTocar: (k) => { st.tipo = k; pintarOque(); folha.marcarMexido?.(); } }), oque); pintarOque();
+  tit(c, "O que foi levado");
+  c.appendChild(escolha(Object.keys(OBJETOS).map((k) => [k, NOME_OBJ[k], OBJ_IC[k]]), { dado: "objeto", icones: true, atual: st.objeto, rotulo: "O que foi levado", aoTocar: (k) => { if (st.objeto !== k) st.veiculoDoc = null; st.objeto = k; pintarId(); folha.marcarMexido?.(); } }));
   const caixaId = h("div", "al-id"); c.appendChild(caixaId);
-  let idAtual = null, veiAtual = null;
+  let idAtual = null, veiAtual = null, vez = 0;
   const pintarId = async () => {
-    caixaId.replaceChildren();
-    const o = st.objeto;
-    if (o === "pet") {
-      const n = h("div", "ent-nota"); n.append(ic("ajuda"), h("span", null, "Se é o seu pet, use a aba Pets: marque como perdido e o Help Floripa cruza com os animais encontrados perto."));
-      caixaId.append(n, botao("Ir para Pets", "ent-btn sec", () => { fechar(); aba = "pets"; pintarAba(); }));
-    }
-    if (o === "documento") { const n = h("div", "ent-nota"); n.append(ic("ajuda"), h("span", null, "Não coloque o número dos documentos. Bloqueie os cartões pelo app do banco e peça a segunda via.")); caixaId.appendChild(n); }
-    if (ehVeiculo(o)) {
-      const meus = (await lerMeusVeiculos().catch(() => [])).filter((v) => v.tipo === o);
-      if (meus.length) {
-        caixaId.appendChild(h("h4", "op-sec", "Seus veículos"));
-        caixaId.appendChild(grupoOps(meus.map((v) => cartaoOp({ nome: nomeVeiculo(v), desc: `${formatarPlaca(v.placa)}${v.cor ? " · " + v.cor : ""}`, icone: v.tipo, ativo: st.veiculoDoc?.id === v.id, dados: { veiculo: v.id }, aoTocar: () => { st.veiculoDoc = v; pintarId(); } })), { colunas: 1 }));
-      }
-    }
-    idAtual = campoIdentificacao(o, st.veiculoDoc ? formatarPlaca(st.veiculoDoc.placa) : "");
-    caixaId.appendChild(idAtual.el);
-    veiAtual = ehVeiculo(o) ? camposVeiculo(st.veiculoDoc || { tipo: o }) : null;
-    if (veiAtual) caixaId.appendChild(veiAtual.el);
+    const o = st.objeto, v = ++vez, partes = [];
+    const meus = ehVeiculo(o) ? (await lerMeusVeiculos().catch(() => [])).filter((x) => x.tipo === o) : [];
+    if (v !== vez) return; // trocou de objeto enquanto lia os veículos
+    if (o === "pet") partes.push(h("p", "al-nota", "Se é o seu pet, marque como perdido: ele é comparado com os animais encontrados por perto."), botao("Ir para Pets", "ent-mini", () => { fechar(); aba = "pets"; quem = "pets"; pintarAba(); }));
+    if (o === "documento") partes.push(h("p", "al-nota", "Não coloque o número dos documentos. Bloqueie os cartões no app do banco."));
+    if (meus.length) partes.push(escolha(meus.map((x) => [x.id, `${nomeVeiculo(x)} · ${formatarPlaca(x.placa)}`]), { dado: "veiculo", atual: st.veiculoDoc?.id || "", rotulo: "Seus veículos", aoTocar: (k) => { st.veiculoDoc = meus.find((x) => x.id === k); pintarId(); } }));
+    idAtual = campoIdentificacao(o, st.veiculoDoc ? formatarPlaca(st.veiculoDoc.placa) : ""); partes.push(idAtual.el);
+    veiAtual = ehVeiculo(o) ? camposVeiculo(st.veiculoDoc || { tipo: o }) : null; if (veiAtual) partes.push(veiAtual.el);
+    caixaId.replaceChildren(...partes);
   };
   pintarId();
-  passoNum(c, 4, "Como foi");
-  const desc = h("textarea"); desc.id = "alOcDesc"; desc.maxLength = 500; desc.placeholder = "Como foi, marca/modelo, cor, características. Não coloque dados pessoais de ninguém.";
-  const ld = h("label", "ent-campo"); ld.append(h("span", null, "Descrição"), desc); c.appendChild(ld);
-  // Quando: dia e hora em campos separados (campos.js abre o calendário e o relógio do site, sem a tela do celular).
-  const dois = (n) => String(n).padStart(2, "0");
-  const hoje = new Date(), diaTxt = (d) => `${d.getFullYear()}-${dois(d.getMonth() + 1)}-${dois(d.getDate())}`;
-  const dia = h("input"); dia.type = "date"; dia.id = "alOcDia"; dia.value = diaTxt(hoje); dia.max = dia.value; dia.min = diaTxt(new Date(Date.now() - 60 * 864e5));
-  const horaI = h("input"); horaI.type = "time"; horaI.id = "alOcHora"; horaI.value = `${dois(hoje.getHours())}:${dois(hoje.getMinutes())}`;
-  const lq = h("div", "ent-duplo");
-  const ld1 = h("label", "ent-campo"); ld1.append(h("span", null, "Dia"), dia);
-  const ld2 = h("label", "ent-campo"); ld2.append(h("span", null, "Hora (aproximada)"), horaI);
-  lq.append(ld1, ld2); c.appendChild(lq);
-  const bairro = h("input"); bairro.id = "alOcBairro"; bairro.maxLength = 60; bairro.value = dados.bairro || "";
-  const lb = h("label", "ent-campo"); lb.append(h("span", null, "Bairro"), bairro); c.appendChild(lb);
-  c.appendChild(h("p", "ent-sub", "O ponto no mapa é aproximado (cerca de 100 m), a partir da sua localização."));
-  passoNum(c, 5, "Quem aparece");
-  const lan = h("label", "ent-check"); const can = h("input"); can.type = "checkbox"; can.checked = true; can.id = "alOcAnonimo";
-  can.addEventListener("change", () => (st.anonimo = can.checked));
-  lan.append(can, h("span", null, "Publicar sem o meu nome (anônima). Só a moderação sabe quem registrou.")); c.appendChild(lan);
-  const ok = botao("Registrar e avisar a vizinhança", "ent-btn", async () => {
-    const d = desc.value.trim();
+  const desc = campo("Como foi", "alOcDesc", { max: 500, linhas: 3, ph: "O que houve, marca, cor... Sem dados pessoais" }), bairro = campo("Bairro", "alOcBairro", { max: 60, val: dados.bairro }), quando = campoQuando("alOc", 60);
+  c.append(desc.el, bairro.el, quando.el, grupo(chave("Sem o meu nome", true, (v) => (st.anonimo = v), { id: "alOcAnonimo", sub: "Só a moderação sabe quem registrou" })), h("p", "al-nota", "O ponto no mapa é aproximado. Registre também o boletim na polícia."));
+  const ok = botao("Registrar ocorrência", "ent-btn", async () => {
+    const d = desc.i.value.trim();
     if (idAtual && !idAtual.ok()) { toast(st.objeto === "celular" ? "Confira o IMEI: 15 números (*#06# no celular)." : "Confira a placa (ABC-1234 ou ABC1D23)."); idAtual.input?.focus(); return; }
     if (!idAtual) return;
     const ident = idAtual.valor();
     if (ehVeiculo(st.objeto) && !ident) { toast("Para carro ou moto, a placa é obrigatória: é por ela que o Help Floripa procura o veículo."); idAtual.input?.focus(); return; }
-    if (d.length < 10) { toast("Descreva com pelo menos 10 letras."); desc.focus(); return; }
+    if (d.length < 10) { toast("Descreva com pelo menos 10 letras."); desc.i.focus(); return; }
     ok.disabled = true;
     // Já existe ocorrência ativa com o mesmo número? (outra pessoa já registrou, ou é repetida)
     if (ident) {
@@ -1104,13 +998,12 @@ function registrarOcorrencia(pre = {}) {
     }
     const g = await lerGps(8000) || pos;
     if (!g) { ok.disabled = false; toast("Ative a localização para marcar a região."); return; }
-    const vei = veiAtual?.ler();
-    const quando = Math.min(Date.now() - 1000, new Date(`${dia.value}T${horaI.value || "12:00"}`).getTime() || Date.now() - 1000);
+    const vei = veiAtual?.ler(), em = quando.ler();
     try {
       // O servidor confere tudo, guarda a autoria (anônima) e marca o veículo cadastrado como roubado.
       const r = await acaoRoubos("ocorrencia", {
-        anonimo: st.anonimo, tipo: st.tipo, objeto: st.objeto, identificador: ident, descricao: d.slice(0, 500), quando,
-        lat: g.lat, lng: g.lng, bairro: bairro.value.trim().slice(0, 60),
+        anonimo: st.anonimo, tipo: st.tipo, objeto: st.objeto, identificador: ident, descricao: d.slice(0, 500), quando: em,
+        lat: g.lat, lng: g.lng, bairro: bairro.i.value.trim().slice(0, 60),
         ...(vei && (vei.marca || vei.modelo || vei.ano || vei.cor) ? { veiculo: vei } : {}),
         ...(st.veiculoDoc && !st.veiculoDoc._guardado ? { veiculoId: st.veiculoDoc.id } : {})
       });
@@ -1118,100 +1011,76 @@ function registrarOcorrencia(pre = {}) {
       meusVeiculosCache = null;
       if (st.veiculoDoc?._guardado) await marcarVeiculo(st.veiculoDoc, { status: "roubado", ocorrenciaId: r.id, roubadoEm: Date.now() }).catch(() => {});
       fechar(); toast("Ocorrência registrada");
-      dicas(st.objeto, ehVeiculo(st.objeto) ? { tipo: st.objeto, placa: ident, ...(vei || {}), uf: dados.uf, cidade: dados.cidade, quando: fb.Timestamp.fromMillis(quando) } : null);
+      dicas(st.objeto, ehVeiculo(st.objeto) ? { tipo: st.objeto, placa: ident, ...(vei || {}), uf: dados.uf, cidade: dados.cidade, quando: fb.Timestamp.fromMillis(em) } : null);
       if (aba === "roubos" || aba === "veiculos") pintarAba();
     } catch (e) { ok.disabled = false; toast(e.message || "Não foi possível agora."); }
   });
-  ok.id = "alOcOk";
-  c.appendChild(ok);
+  ok.id = "alOcOk"; pe(c, ok);
 }
 function dicas(objeto, veiculo = null) {
   const { corpo: c } = abrirTela("O que fazer agora");
-  if (veiculo) {
-    c.appendChild(h("h3", null, "Procurando o seu veículo no Help Floripa"));
-    const r = h("div", "al-busca-vei"); r.appendChild(vazio("Procurando anúncios com essa placa e parecidos..."));
-    c.appendChild(r);
-    procurarAnuncios(veiculo).then((res) => r.replaceChildren(blocoAnuncios(res, veiculo)));
-  }
-  c.appendChild(h("h3", null, "Próximos passos"));
-  const ul = h("ul", "eg-lista-ben");
-  (DICAS_OCORRENCIA[objeto] || DICAS_OCORRENCIA.outro).forEach((t) => { const li = h("li"); li.append(ic("check"), h("span", null, t)); ul.appendChild(li); });
-  c.append(ul, h("p", "ent-sub", "Se alguém tiver uma pista, ela chega para você (sem mostrar quem mandou, se a pessoa quiser). Quando recuperar, marque como recuperado."));
+  const ul = h("ol", "al-passos"); (DICAS_OCORRENCIA[objeto] || DICAS_OCORRENCIA.outro).forEach((t) => ul.appendChild(h("li", null, t)));
+  if (veiculo) { tit(c, "Anúncios no Help Floripa"); const r = h("div"); c.appendChild(r); buscarEm(r, veiculo); tit(c, "Próximos passos"); }
+  c.append(ul, h("p", "al-nota", "As pistas chegam na ocorrência. Quando recuperar, marque lá."));
 }
+// Procura anúncios do veículo e mostra ali mesmo.
+function buscarEm(alvo, v) { alvo.replaceChildren(vazio("Procurando...")); procurarAnuncios(v).then((res) => alvo.replaceChildren(blocoAnuncios(res, v))); }
 async function abrirOcorrencia(id) {
-  const { corpo: c } = abrirTela("Ocorrência");
+  const { corpo: c, fechar } = abrirTela("Ocorrência");
   try {
     const d = await fb.getDoc(fb.doc(fb.db, "ocorrencias", id));
     if (!d.exists()) { c.appendChild(vazio("Ocorrência não encontrada.")); return; }
-    const o = { id, ...d.data() };
-    const minha = o.autorId === eu.uid || (dados.minhasOcorrencias || []).includes(id);
-    c.appendChild(linhaOcorrencia(o, minha));
-    if (o.identificador) c.appendChild(h("p", "ent-sub", `${OBJETOS[o.objeto]?.[1] || "Identificação"}: ${ehVeiculo(o.objeto) ? formatarPlaca(o.identificador) : o.identificador}`));
-    if (o.veiculo) c.appendChild(h("p", "ent-sub", [o.veiculo.marca, o.veiculo.modelo, o.veiculo.ano, o.veiculo.cor].filter(Boolean).join(" · ")));
+    const o = { id, ...d.data() }, minha = o.autorId === eu.uid || (dados.minhasOcorrencias || []).includes(id), v = o.veiculo;
+    c.append(cabeca(OBJ_IC[o.objeto] || "caixa", nomeOcorrencia(o), juntar(o.bairro, o.cidade, longe(o)), situOcorrencia(o)),
+      dadosEm([["Quando", dataCurta(o.quando)], [ehVeiculo(o.objeto) ? "Placa" : o.objeto === "celular" ? "IMEI" : "Número", o.identificador && (ehVeiculo(o.objeto) ? formatarPlaca(o.identificador) : o.identificador)], ["Veículo", v && juntar(v.marca, v.modelo, v.ano, v.cor)], ["Como foi", o.descricao]]));
     if (minha) {
-      if (o.status === "ativo") c.appendChild(botao("Recuperei", "ent-btn ok", async () => {
+      const vei = ehVeiculo(o.objeto) && o.identificador && o.status === "ativo" ? h("div") : null, lp = h("div");
+      if (vei) { tit(c, "Anúncios no Help Floripa"); c.appendChild(vei); }
+      tit(c, "Pistas"); c.appendChild(lp);
+      if (o.status === "ativo") pe(c, botao("Recuperei", "ent-btn", async () => {
         try {
           await acaoRoubos("status", { id, status: "recuperado" }); // o servidor tira o veículo ligado do "roubado"
-          meusVeiculosCache = null;
-          toast("Que bom!");
+          meusVeiculosCache = null; toast("Que bom! Alerta encerrado."); fechar(); if (aba === "roubos" || aba === "veiculos") pintarAba();
         } catch (e) { toast(e.message || "Não foi possível agora."); }
       }));
-      if (ehVeiculo(o.objeto) && o.identificador && o.status === "ativo") {
-        c.appendChild(h("h3", null, "Anúncios no Help Floripa"));
-        const r = h("div"); r.appendChild(vazio("Procurando..."));
-        c.appendChild(r);
-        procurarAnuncios({ tipo: o.objeto, placa: o.identificador, ...(o.veiculo || {}), uf: o.uf, cidade: o.cidade, quando: o.quando }).then((res) => r.replaceChildren(blocoAnuncios(res, o)));
-      }
-      c.appendChild(h("h3", null, "Pistas recebidas"));
-      const lp = h("div", "ent-lista"); c.appendChild(lp);
-      try {
-        const s = await fb.getDocs(fb.query(fb.collection(fb.db, "ocorrencias", id, "pistas"), fb.limit(50)));
-        const l = s.docs.map((x) => x.data()).sort((a, b) => ms(b.criadoEm) - ms(a.criadoEm));
-        lp.replaceChildren(...(l.length ? l.map((p) => { const it = h("div", "ent-item"); it.append(h("b", null, p.anonimo ? (/^Alerta automático/.test(p.texto) ? "Alerta automático" : "Pista anônima") : p.nome || "Alguém"), h("small", null, dataCurta(p.criadoEm)), h("span", null, p.texto)); if (!p.anonimo && p.uid) it.appendChild(botao("Conversar", "ent-btn sec", () => conversar(p.uid))); return it; }) : [vazio("Nenhuma pista ainda.")]));
-      } catch { lp.replaceChildren(vazio("Não foi possível ler as pistas.")); }
+      if (vei) buscarEm(vei, { tipo: o.objeto, placa: o.identificador, ...(v || {}), uf: o.uf, cidade: o.cidade, quando: o.quando });
+      await pintarPistas(lp, "ocorrencias", id);
       return;
     }
-    if (o.status === "ativo") c.appendChild(botao("Eu vi / tenho uma pista", "ent-btn", () => mandarPista(id)));
-  } catch { c.appendChild(vazio("Indisponível agora.")); }
+    if (o.status === "ativo") pe(c, botao("Tenho uma pista", "ent-btn", () => mandarPista(id)));
+  } catch { c.appendChild(vazio("Não deu para carregar.")); }
 }
 function mandarPista(id, textoPronto = "") {
   const { corpo: c, fechar } = abrirTela("Mandar uma pista");
-  const t = h("textarea"); t.id = "alPista"; t.maxLength = 400; t.value = textoPronto; t.placeholder = "O que você viu, onde e quando";
-  const l = h("label", "ent-campo"); l.append(h("span", null, "Pista"), t); c.appendChild(l);
-  const la = h("label", "ent-check"); const ca = h("input"); ca.type = "checkbox"; ca.checked = true; ca.id = "alPistaAnonima";
-  la.append(ca, h("span", null, "Mandar sem o meu nome (anônima)")); c.appendChild(la);
-  c.appendChild(h("p", "ent-sub", "Não se arrisque. Em flagrante, ligue 190."));
+  const t = campo("O que você viu", "alPista", { max: 400, linhas: 4, ph: "Onde e quando", val: textoPronto }); let anonimo = true;
+  c.append(t.el, grupo(chave("Sem o meu nome", true, (v) => (anonimo = v), { id: "alPistaAnonima" })), h("p", "al-nota", "Não se arrisque. Em flagrante, ligue 190."));
   const ok = botao("Enviar pista", "ent-btn", async () => {
-    if (t.value.trim().length < 3) { toast("Escreva a pista."); return; }
+    if (t.i.value.trim().length < 3) { toast("Escreva a pista."); return; }
     ok.disabled = true;
-    try { await gravarPista(id, t.value.trim(), ca.checked); toast("Pista enviada. Obrigado!"); fechar(); }
+    try { await gravarPista(id, t.i.value.trim(), anonimo); toast("Pista enviada. Obrigado!"); fechar(); }
     catch (e) { ok.disabled = false; toast(e.message || "Não foi possível agora."); }
   });
-  ok.id = "alPistaOk";
-  c.appendChild(ok);
+  ok.id = "alPistaOk"; pe(c, ok);
 }
 async function gravarPista(id, texto, anonimo) {
   return acaoRoubos("pista", { id, texto: texto.slice(0, 400), anonimo });
 }
 // Consulta antes de comprar usado: escolhe o que é, o campo se ajusta e confere o número (IMEI pela soma, placa nos
 // dois padrões). Para carro/moto mostra também se está anunciado no Help Floripa.
-const TIPOS_CONSULTA = { celular: ["Celular", "Pelo IMEI", "celular"], veiculo: ["Carro ou moto", "Pela placa", "carro"], bike: ["Bicicleta", "Número do quadro", "bicicleta"], outro: ["Outro", "Número de série", "notebook"] };
+const TIPOS_CONSULTA = { celular: ["Celular", "celular"], veiculo: ["Carro ou moto", "carro"], bike: ["Bicicleta", "bicicleta"], outro: ["Outro", "notebook"] };
 const chaveConsultas = () => `hf-consultas-${eu?.uid || ""}`;
 function lerConsultas() { try { return JSON.parse(localStorage.getItem(chaveConsultas()) || "[]"); } catch { return []; } }
 function guardarConsulta(tipo, numero, achou) { try { const l = lerConsultas().filter((x) => x.n !== numero); l.unshift({ t: tipo, n: numero, a: achou ? 1 : 0, em: Date.now() }); localStorage.setItem(chaveConsultas(), JSON.stringify(l.slice(0, 6))); } catch {} }
 async function consultar(inicial, tipoIni = "") {
-  const { corpo: c } = abrirTela("Consultar antes de comprar");
-  c.appendChild(h("p", "ent-sub", "Vai comprar um usado? Confira se o número tem ocorrência de roubo, furto ou golpe registrada no Help Floripa."));
+  const { corpo: c, folha } = abrirTela("Consultar antes de comprar"); folha.dataset.semPerguntar = "";
   let tipo = tipoIni || (inicial ? (placaOk(inicial) ? "veiculo" : /^\d{15}$/.test(String(inicial).replace(/\D/g, "")) ? "celular" : "outro") : "celular");
-  c.appendChild(grupoOps(Object.entries(TIPOS_CONSULTA).map(([k, [n, d, i]]) => cartaoOp({ nome: n, desc: d, icone: i, ativo: tipo === k, dados: { consulta: k }, aoTocar: () => { tipo = k; pintarCampo(); res.replaceChildren(); } })), { colunas: 2, rotulo: "O que você vai comprar" }));
-  const caixa = h("div"); c.appendChild(caixa);
-  const res = h("div", "al-res");
-  let campo = null;
-  const pintarCampo = (val = "") => { campo = campoIdentificacao(tipo === "veiculo" ? "carro" : tipo === "outro" ? "notebook" : tipo, val); campo.input.id = "alConsulta"; caixa.replaceChildren(campo.el); };
-  pintarCampo(inicial || "");
+  const g = h("div"), caixa = h("div"), res = h("div", "al-res"), rec = h("div", "al-recentes"); res.setAttribute("role", "status");
+  const pintarTipos = () => g.replaceChildren(escolha(Object.entries(TIPOS_CONSULTA).map(([k, [n, i]]) => [k, n, i]), { dado: "consulta", icones: true, atual: tipo, rotulo: "O que você vai comprar", aoTocar: (k) => { tipo = k; pintarCampo(); res.replaceChildren(); } }));
+  let cp = null;
+  const pintarCampo = (val = "") => { cp = campoIdentificacao(tipo === "veiculo" ? "carro" : tipo === "outro" ? "notebook" : tipo, val); cp.input.id = "alConsulta"; cp.input.enterKeyHint = "search"; cp.input.addEventListener("keydown", (e) => { if (e.key === "Enter") bt.click(); }); caixa.replaceChildren(cp.el); };
   const bt = botao("Consultar", "ent-btn", async () => {
-    if (!campo.ok()) { toast(tipo === "celular" ? "Confira o IMEI (15 números)." : tipo === "veiculo" ? "Confira a placa." : "Confira o número."); return; }
-    const x = campo.valor();
+    if (!cp.ok()) { toast(tipo === "celular" ? "Confira o IMEI (15 números)." : tipo === "veiculo" ? "Confira a placa." : "Confira o número."); return; }
+    const x = cp.valor();
     if (x.length < 4) { toast("Digite o número completo."); return; }
     res.replaceChildren(vazio("Consultando..."));
     try {
@@ -1220,14 +1089,11 @@ async function consultar(inicial, tipoIni = "") {
       // Sem o servidor não dá para dizer "nada consta": a pessoa compraria um aparelho roubado achando que conferiu.
       if (semResposta(s)) { res.replaceChildren(vazioRede("Sem conexão: a consulta NÃO foi feita. Não compre antes de conferir.", () => bt.click())); return; }
       const partes = [];
-      if (!s.docs.length) {
-        const ok2 = h("div", "al-resultado verde"); ok2.append(iconeEl("check", { tam: 22, fundo: true }), h("div")); ok2.lastChild.append(h("b", null, "Nenhuma ocorrência com esse número"), h("small", null, tipo === "veiculo" ? `Placa ${formatarPlaca(x)}` : x));
-        partes.push(ok2, h("p", "ent-sub", tipo === "celular" ? "Isso não garante a origem: peça a nota fiscal, confira o IMEI no aparelho (*#06#) e desconfie de preço muito baixo." : tipo === "veiculo" ? "Isso não garante a origem: confira o documento (CRLV) no app Carteira Digital de Trânsito, a placa e o chassi no próprio veículo, e faça a vistoria antes de pagar." : "Isso não garante a origem: peça a nota fiscal e desconfie de preço muito baixo."));
-      } else {
+      if (!s.docs.length) partes.push(resultado("verde", "check", "Nenhuma ocorrência com esse número", tipo === "celular" ? "Peça a nota fiscal e confira o IMEI no aparelho (*#06#)." : tipo === "veiculo" ? "Confira o documento, a placa e o chassi e faça a vistoria antes de pagar." : "Peça a nota fiscal e desconfie de preço muito baixo."));
+      else {
         const o = { id: s.docs[0].id, ...s.docs[0].data() };
-        const al = h("div", "al-resultado vermelho"); al.append(iconeEl("alerta", { tam: 22, fundo: true }), h("div")); al.lastChild.append(h("b", null, `Atenção: consta ${TIPOS_OCORRENCIA[o.tipo]?.toLowerCase() || "ocorrência"}`), h("small", null, `${new Date(ms(o.quando)).toLocaleDateString("pt-BR")}${o.bairro ? " · " + o.bairro : ""}${o.cidade ? ", " + o.cidade : ""}`));
-        partes.push(al, h("p", "ent-sub", "Não compre. Se alguém está vendendo, mande uma pista (pode ser anônima) e, se for seguro, avise a polícia (190)."),
-          botao("Mandar pista anônima", "ent-btn", () => mandarPista(o.id, `Este número foi oferecido à venda${dados.cidade ? " em " + dados.cidade : ""}.`)));
+        partes.push(resultado("vermelho", "alerta", `Atenção: consta ${TIPOS_OCORRENCIA[o.tipo]?.toLowerCase() || "ocorrência"}. Não compre.`, juntar(new Date(ms(o.quando)).toLocaleDateString("pt-BR"), o.bairro, o.cidade)),
+          grupo(linha("Mandar pista anônima", "", () => mandarPista(o.id, `Este número foi oferecido à venda${dados.cidade ? " em " + dados.cidade : ""}.`))));
         // Quem registrou fica sabendo que alguém consultou (pista anônima automática, 1 vez por sessão).
         const k = `hf-consulta-${o.id}`;
         try { if (!sessionStorage.getItem(k)) { sessionStorage.setItem(k, "1"); acaoRoubos("pista", { id: o.id, auto: "consulta" }).catch(() => {}); } } catch {}
@@ -1235,7 +1101,7 @@ async function consultar(inicial, tipoIni = "") {
       if (tipo === "veiculo") {
         try {
           const v = await fb.getDocs(fb.query(fb.collection(fb.db, "veiculos_venda"), fb.where("placaHash", "==", await hashPlaca(x)), fb.limit(5)));
-          v.docs.forEach((d) => { const a = d.data(); const l = h("a", "al-anuncio"); l.href = linkVenda(a); l.append(iconeEl(a.tipo === "moto" ? "moto" : "carro", { tam: 20, fundo: true }), h("span")); l.lastChild.append(h("b", null, "Anunciado no Help Floripa"), h("small", null, [a.item || nomeVeiculo(a), a.cidade].filter(Boolean).join(" · "))); partes.push(l); });
+          v.docs.forEach((d) => { const a = d.data(); partes.push(linhaAnuncio(a, "Anunciado no Help Floripa", juntar(a.item || nomeVeiculo(a), a.cidade))); });
         } catch {}
       }
       res.replaceChildren(...partes);
@@ -1244,18 +1110,17 @@ async function consultar(inicial, tipoIni = "") {
     } catch (e) { res.replaceChildren(vazio("Não foi possível consultar: " + erroAmigavel(e))); }
   });
   bt.id = "alConsultar";
-  c.append(bt, res);
-  const rec = h("div", "al-recentes"); c.appendChild(rec);
+  c.append(g, caixa, res, rec); pe(c, bt);
   const pintarRecentes = () => {
-    const l = lerConsultas();
-    rec.replaceChildren();
-    if (!l.length) return;
-    rec.appendChild(h("h4", "op-sec", "Consultas recentes"));
-    rec.appendChild(grupoOps(l.map((q) => cartaoOp({ nome: q.t === "veiculo" ? formatarPlaca(q.n) : q.n, desc: `${TIPOS_CONSULTA[q.t]?.[0] || "Número"} · ${q.a ? "tinha alerta" : "sem alerta"} · ${new Date(q.em).toLocaleDateString("pt-BR")}`, icone: q.a ? "alerta" : TIPOS_CONSULTA[q.t]?.[2] || "lupa", aoTocar: () => { tipo = q.t; pintarCampo(q.t === "veiculo" ? formatarPlaca(q.n) : q.n); bt.click(); } })), { colunas: 1, unico: false }));
+    const l = lerConsultas(); rec.replaceChildren(); if (!l.length) return;
+    tit(rec, "Consultas recentes");
+    rec.appendChild(grupo(...l.map((q) => linha(q.t === "veiculo" ? formatarPlaca(q.n) : q.n, q.a ? "Tinha alerta" : "Sem alerta", () => { tipo = q.t; pintarTipos(); pintarCampo(q.t === "veiculo" ? formatarPlaca(q.n) : q.n); bt.click(); }))));
   };
-  pintarRecentes();
+  pintarTipos(); pintarCampo(inicial || ""); pintarRecentes();
   if (inicial) bt.click();
 }
+function resultado(cor, icone, nome, sub) { const b = h("div", "al-resultado " + cor), t = h("div"); t.append(h("b", null, nome), h("small", null, sub)); b.append(iconeEl(icone, { tam: 24 }), t); return b; }
+function linhaAnuncio(a, nome, sub, st = "") { const l = h("a", "pr-linha al-anuncio"), t = h("span", "pr-tx"); l.href = linkVenda(a); if (a.id) l.dataset.venda = a.id; t.append(h("b", null, nome), h("small", null, sub)); l.append(iconeEl(a.tipo === "moto" ? "moto" : "carro", { tam: 22, fundo: true }), t); if (st) l.appendChild(h("span", "pr-st", st)); return l; }
 
 // =====================================================
 // VEÍCULOS (18/11/2026): o carro/moto da pessoa com a placa guardada só com ela. Roubado → ocorrência + busca de
@@ -1312,125 +1177,73 @@ async function procurarAnuncios(v) {
 }
 function blocoAnuncios(res, v) {
   const w = h("div", "al-anuncios");
-  if (res.erro) { w.appendChild(h("p", "ent-sub", res.semRede ? "Sem conexão: a busca de anúncios não foi feita. Abra de novo quando a internet voltar." : "A busca de anúncios começa a funcionar assim que a atualização do sistema terminar. A sua ocorrência já está valendo.")); return w; }
+  if (res.erro) { w.appendChild(h("p", "al-nota", res.semRede ? "Sem conexão: a busca de anúncios não foi feita. Abra de novo quando a internet voltar." : "Não deu para procurar anúncios agora. A sua ocorrência já está valendo.")); return w; }
   if (res.iguais.length) {
-    const al = h("div", "al-resultado vermelho"); al.append(iconeEl("alerta", { tam: 22, fundo: true }), h("div"));
-    al.lastChild.append(h("b", null, `${res.iguais.length === 1 ? "Um anúncio" : res.iguais.length + " anúncios"} com a MESMA placa`), h("small", null, "Não vá sozinho ao encontro. Avise a polícia (190) e a equipe do Help Floripa."));
-    w.appendChild(al);
-    res.iguais.forEach((a) => {
-      const l = h("a", "al-anuncio"); l.href = linkVenda(a); l.dataset.venda = a.id;
-      l.append(iconeEl(a.tipo === "moto" ? "moto" : "carro", { tam: 20, fundo: true }), h("span"));
-      l.lastChild.append(h("b", null, a.item || nomeVeiculo(a)), h("small", null, [a.cor, a.cidade, a.uf].filter(Boolean).join(" · ")));
-      w.appendChild(l);
-    });
+    w.appendChild(resultado("vermelho", "alerta", `${res.iguais.length === 1 ? "Um anúncio" : res.iguais.length + " anúncios"} com a MESMA placa`, "Não vá sozinho ao encontro. Avise a polícia (190) e a nossa equipe."));
+    res.iguais.forEach((a) => w.appendChild(linhaAnuncio(a, a.item || nomeVeiculo(a), juntar(a.cor, a.cidade, a.uf))));
     const placa = v?.placa || v?.identificador || "";
-    w.appendChild(botao("Avisar a equipe de segurança", "ent-btn", () => irPara(`suporte.html?categoria=golpe&assunto=${encodeURIComponent("Veículo roubado anunciado no site")}&texto=${encodeURIComponent(`Meu veículo (${[v?.marca, v?.modelo].filter(Boolean).join(" ") || "carro/moto"}${placa ? ", placa " + formatarPlaca(placa) : ""}) foi roubado e aparece anunciado no Help Floripa: ${res.iguais.map((a) => new URL(linkVenda(a), location.href).href).join(" ")}`)}`)));
-  } else {
-    const ok = h("div", "al-resultado verde"); ok.append(iconeEl("escudo", { tam: 22, fundo: true }), h("div"));
-    ok.lastChild.append(h("b", null, "Nenhum anúncio com essa placa"), h("small", null, "Se alguém tentar anunciar, a loja não consegue publicar e você recebe um alerta automático nas pistas."));
-    w.appendChild(ok);
-  }
+    w.appendChild(grupo(linha("Avisar a equipe de segurança", "", () => irPagina(`suporte.html?categoria=golpe&assunto=${encodeURIComponent("Veículo roubado anunciado no site")}&texto=${encodeURIComponent(`Meu veículo (${[v?.marca, v?.modelo].filter(Boolean).join(" ") || "carro/moto"}${placa ? ", placa " + formatarPlaca(placa) : ""}) foi roubado e aparece anunciado no Help Floripa: ${res.iguais.map((a) => new URL(linkVenda(a), location.href).href).join(" ")}`)}`))));
+  } else w.appendChild(h("p", "al-nota", "Nenhum anúncio com essa placa. Se alguém tentar anunciar, você recebe uma pista."));
   if (res.parecidos.length) {
-    w.appendChild(h("h4", "op-sec", "Parecidos à venda (confira)"));
-    res.parecidos.forEach((a) => {
-      const l = h("a", "al-anuncio"); l.href = linkVenda(a);
-      l.append(iconeEl(a.tipo === "moto" ? "moto" : "carro", { tam: 20, fundo: true }), h("span"), h("span", "ent-etq " + (a._nota >= 75 ? "amarelo" : "ciano"), textoSemelhancaVeiculo(a._nota)));
-      l.children[1].append(h("b", null, a.item || nomeVeiculo(a)), h("small", null, [a.ano, a.cor, a.cidade].filter(Boolean).join(" · ")));
-      w.appendChild(l);
-    });
-    w.appendChild(h("p", "ent-sub", "Parecido não quer dizer que é o seu: compare detalhes (adesivos, arranhões, rodas) pelas fotos antes de avisar."));
+    tit(w, "Parecidos à venda");
+    res.parecidos.forEach((a) => w.appendChild(linhaAnuncio(a, a.item || nomeVeiculo(a), juntar(a.ano, a.cor, a.cidade), textoSemelhancaVeiculo(a._nota))));
   }
   return w;
 }
 async function abaVeiculos() {
-  corpo().appendChild(grupoOps([
-    cartaoOp({ nome: "Cadastrar carro ou moto", desc: "A placa fica guardada só com você", icone: "carro", dados: { acao: "veiculo" }, aoTocar: () => editarVeiculo(null) }),
-    cartaoOp({ nome: "Consultar uma placa", desc: "Antes de comprar um usado", icone: "lupa", dados: { acao: "consultarPlaca" }, aoTocar: () => consultar("", "veiculo") })
-  ], { colunas: 1, unico: false, rotulo: "Ações" }));
-  const sec = secao("Seus veículos");
-  const lista = h("div", "ent-lista"); lista.id = "alVeiculos"; sec.appendChild(lista);
-  lista.appendChild(vazio("Carregando..."));
-  const mon = h("div"); mon.id = "alMonitor";
-  const veis = await lerMeusVeiculos(true).catch(() => []);
-  if (aba !== "veiculos") return;
-  lista.replaceChildren(...(veis.length ? veis.map(linhaVeiculo) : [veis.semRede ? vazioRede("Sem conexão: não deu para carregar os seus veículos.", pintarAba) : vazio("Nenhum veículo cadastrado. Cadastre o seu: se ele for roubado, um toque avisa a vizinhança e o Help Floripa procura anúncios com a mesma placa.")]));
-  if (veis.some((v) => v._guardado)) lista.appendChild(h("p", "ent-sub", "Guardado na sua conta. Assim que a atualização do sistema terminar, ele passa a valer na busca automática."));
-  // Monitoramento: cada veículo roubado é procurado de novo sempre que a aba abre.
-  const roubados = veis.filter((v) => v.status === "roubado");
-  if (roubados.length) {
-    corpo().insertBefore(mon, corpo().firstChild?.nextSibling || null);
-    for (const v of roubados) {
-      const res = await procurarAnuncios(v);
-      if (aba !== "veiculos") return;
-      const caixa = h("section", "al-sec al-monitor"); caixa.appendChild(h("h3", null, `Monitorando: ${nomeVeiculo(v)}`));
-      caixa.appendChild(blocoAnuncios(res, v)); mon.appendChild(caixa);
-    }
+  corpo().appendChild(grupo(acao("Cadastrar carro ou moto", "veiculo", "carro", () => editarVeiculo(null)), acao("Consultar uma placa", "consultarPlaca", "lupa", () => consultar("", "veiculo"))));
+  const sec = secao("Seus veículos"); sec.lista.id = "alVeiculos";
+  let falhou = false; const veis = await lerMeusVeiculos(true).catch(() => { falhou = true; return []; });
+  if (aba !== "veiculos" || !sec.el.isConnected) return;
+  por(sec, veis.map(linhaVeiculo), null, falhou || veis.semRede);
+  // Cada veículo roubado é procurado de novo sempre que a aba abre.
+  for (const v of veis.filter((x) => x.status === "roubado")) {
+    const res = await procurarAnuncios(v);
+    if (aba !== "veiculos" || !sec.el.isConnected) return;
+    if (!res.iguais.length && !res.parecidos.length) continue;
+    por(secao(`Procurando: ${nomeVeiculo(v)}`), [blocoAnuncios(res, v)]);
   }
-  const como = secao("Como funciona");
-  const ul = h("ul", "eg-lista-ben");
-  ["Cadastre a placa, a marca, o modelo, o ano e a cor. Ninguém vê a placa: só você e a equipe de segurança.",
-    "Foi roubado? Toque em “Fui roubado ou furtado”: a ocorrência avisa a vizinhança e quem for comprar consegue consultar.",
-    "Para vender carro ou moto no Shopping ou no Automotivo, a placa é obrigatória. Se ela tiver alerta, o anúncio não sai e você recebe um aviso.",
-    "O Help Floripa também mostra anúncios parecidos (mesma marca, modelo, cor e ano por perto) para você conferir."].forEach((t) => { const li = h("li"); li.append(ic("check"), h("span", null, t)); ul.appendChild(li); });
-  como.appendChild(ul);
 }
 function linhaVeiculo(v) {
-  const b = h("button", "ent-item al-item"); b.type = "button"; b.dataset.veiculo = v.id;
-  const lin = h("div", "lin");
-  const tx = h("span", "pr-tx");
-  tx.append(h("b", null, v.apelido || nomeVeiculo(v)), h("small", null, [formatarPlaca(v.placa), v.cor, v.apelido ? nomeVeiculo(v) : ""].filter(Boolean).join(" · ")));
   const st = STATUS_VEICULO[v.status] || STATUS_VEICULO.ok;
-  lin.append(iconeEl(v.tipo === "moto" ? "moto" : "carro", { tam: 20, fundo: true }), tx, h("span", "ent-etq " + st[1], st[0]));
-  b.appendChild(lin);
-  b.addEventListener("click", () => abrirVeiculo(v));
-  return b;
+  return item("veiculo", v.id, { fig: v.tipo === "moto" ? "moto" : "carro", nome: v.apelido || nomeVeiculo(v), sub: juntar(formatarPlaca(v.placa), v.cor, v.apelido ? nomeVeiculo(v) : ""), st: v.status === "roubado" ? "Roubado" : v.status === "recuperado" ? st[0] : "", cor: v.status === "roubado" ? "vermelho" : "", aoTocar: () => abrirVeiculo(v) });
 }
 function abrirVeiculo(v) {
-  const { corpo: c, fechar } = abrirTela(v.apelido || nomeVeiculo(v));
-  const cart = h("div", "al-vei-cartao");
-  const st = STATUS_VEICULO[v.status] || STATUS_VEICULO.ok;
-  cart.append(iconeEl(v.tipo === "moto" ? "moto" : "carro", { tam: 30, fundo: true }), h("div"));
-  cart.lastChild.append(h("b", null, nomeVeiculo(v)), h("span", "al-placa", formatarPlaca(v.placa)), h("small", null, [v.cor, TIPOS_VEICULO[v.tipo]?.[0]].filter(Boolean).join(" · ")), h("span", "ent-etq " + st[1], st[0]));
-  c.appendChild(cart);
-  const acoes = [];
-  if (v.status === "roubado") {
-    acoes.push(cartaoOp({ nome: "Procurar agora", desc: "Anúncios com a mesma placa e parecidos", icone: "lupa", aoTocar: () => { const r = h("div"); r.appendChild(vazio("Procurando...")); c.appendChild(r); procurarAnuncios(v).then((res) => r.replaceChildren(blocoAnuncios(res, v))); r.scrollIntoView({ behavior: "smooth" }); } }));
-    if (v.ocorrenciaId) acoes.push(cartaoOp({ nome: "Ver a ocorrência e as pistas", desc: "O que a vizinhança mandou", icone: "olho", aoTocar: () => abrirOcorrencia(v.ocorrenciaId) }));
-    acoes.push(cartaoOp({ nome: "Recuperei", desc: "Encerra o alerta e a ocorrência", icone: "check", aoTocar: async () => {
+  const { corpo: c, fechar } = abrirTela(v.apelido || nomeVeiculo(v)), roubado = v.status === "roubado", st = STATUS_VEICULO[v.status] || STATUS_VEICULO.ok;
+  c.append(cabeca(v.tipo === "moto" ? "moto" : "carro", nomeVeiculo(v), juntar(v.cor, TIPOS_VEICULO[v.tipo]?.[0]), roubado || v.status === "recuperado" ? st : null), h("div", "al-placa", formatarPlaca(v.placa)));
+  const onde = h("div");
+  c.appendChild(grupo(
+    roubado && linha("Procurar anúncios", "", () => { buscarEm(onde, v); onde.scrollIntoView({ block: "nearest" }); }, { id: "alProcurarVei" }),
+    roubado && v.ocorrenciaId && linha("Ocorrência e pistas", "", () => abrirOcorrencia(v.ocorrenciaId)),
+    linha("Editar", "", () => { fechar(); editarVeiculo(v); }),
+    linha("Remover", "", async () => {
+      if (!(await confirmarHF({ titulo: "Remover este veículo?", texto: "Ele sai da sua lista. Ocorrências já registradas continuam valendo.", ok: "Remover", icone: "lixo" }))) return;
       try {
-        if (v.ocorrenciaId && !v._guardado) await acaoRoubos("status", { id: v.ocorrenciaId, status: "recuperado" });
-        else await marcarVeiculo(v, { status: "recuperado" });
-        meusVeiculosCache = null; toast("Que bom! Alerta encerrado."); fechar(); pintarAba();
-      } catch (e) { toast(e.message || "Não foi possível agora."); }
-    } }));
-  } else {
-    acoes.push(cartaoOp({ nome: "Fui roubado ou furtado", desc: "Registra a ocorrência e procura anúncios com esta placa", icone: "sirene", classe: "perigo", dados: { acao: "roubado" }, aoTocar: () => { fechar(); registrarOcorrencia({ objeto: v.tipo, veiculo: v, tipo: "roubo" }); } }));
-  }
-  acoes.push(cartaoOp({ nome: "Editar", desc: "Placa, marca, modelo, ano e cor", icone: "documento", aoTocar: () => { fechar(); editarVeiculo(v); } }));
-  acoes.push(cartaoOp({ nome: "Remover", desc: "Tira o veículo da sua lista", icone: "caixa", aoTocar: async () => {
-    if (!(await confirmarHF({ titulo: "Remover este veículo?", texto: "Ele sai da sua lista. Ocorrências já registradas continuam valendo.", ok: "Remover", icone: "lixo" }))) return;
+        meusVeiculosCache = null;
+        if (v._guardado) { const novo = { ...(dados.veiculosGuardados || {}) }; delete novo[v.id]; dados.veiculosGuardados = novo; await fb.setDoc(fb.doc(fb.db, "usuarios", eu.uid), { veiculosGuardados: novo }, { merge: true }); }
+        else await fb.deleteDoc(fb.doc(fb.db, "veiculos", v.id));
+        toast("Veículo removido"); fechar(); pintarAba();
+      } catch (e) { toast("Não foi possível: " + erroAmigavel(e)); }
+    }, { perigo: true })), onde);
+  let bt;
+  if (roubado) bt = botao("Recuperei", "ent-btn", async () => {
     try {
-      meusVeiculosCache = null;
-      if (v._guardado) { const novo = { ...(dados.veiculosGuardados || {}) }; delete novo[v.id]; dados.veiculosGuardados = novo; await fb.setDoc(fb.doc(fb.db, "usuarios", eu.uid), { veiculosGuardados: novo }, { merge: true }); }
-      else await fb.deleteDoc(fb.doc(fb.db, "veiculos", v.id));
-      toast("Veículo removido"); fechar(); pintarAba();
-    } catch (e) { toast("Não foi possível: " + erroAmigavel(e)); }
-  } }));
-  c.appendChild(grupoOps(acoes, { colunas: 1, unico: false }));
+      if (v.ocorrenciaId && !v._guardado) await acaoRoubos("status", { id: v.ocorrenciaId, status: "recuperado" });
+      else await marcarVeiculo(v, { status: "recuperado" });
+      meusVeiculosCache = null; toast("Que bom! Alerta encerrado."); fechar(); pintarAba();
+    } catch (e) { toast(e.message || "Não foi possível agora."); }
+  });
+  else { bt = botao("Fui roubado ou furtado", "ent-btn al-btn-sos", () => { fechar(); registrarOcorrencia({ objeto: v.tipo, veiculo: v, tipo: "roubo" }); }); bt.dataset.acao = "roubado"; }
+  pe(c, bt);
 }
 function editarVeiculo(v) {
   const { corpo: c, fechar, folha } = abrirTela(v ? "Editar veículo" : "Cadastrar veículo");
   let tipo = v?.tipo || "carro";
-  passoNum(c, 1, "Tipo");
-  c.appendChild(grupoOps(Object.entries(TIPOS_VEICULO).map(([k, [n]]) => cartaoOp({ nome: n, desc: k === "moto" ? "Motocicleta ou motoneta" : "Carro, picape ou utilitário", icone: k, ativo: tipo === k, dados: { tipoVeiculo: k }, aoTocar: () => { tipo = k; campos.tipo(k); folha.marcarMexido?.(); } })), { colunas: 2, rotulo: "Tipo" }));
-  passoNum(c, 2, "Placa", "Fica guardada só com você e com a equipe de segurança. Ninguém mais vê.");
   const campoPlaca = campoIdentificacao("carro", v ? formatarPlaca(v.placa) : ""); campoPlaca.input.id = "alVeiPlaca";
-  c.appendChild(campoPlaca.el);
-  passoNum(c, 3, "Como ele é", "Ajuda a achar anúncios parecidos se a placa for trocada.");
-  const campos = camposVeiculo(v || { tipo });
-  c.appendChild(campos.el);
-  const lap = h("label", "ent-campo"); const ap = h("input"); ap.id = "alVeiApelido"; ap.maxLength = 30; ap.placeholder = "Ex.: Carro do trabalho"; ap.value = v?.apelido || ""; lap.append(h("span", null, "Apelido (opcional)"), ap); c.appendChild(lap);
-  const ok = botao(v ? "Salvar" : "Cadastrar veículo", "ent-btn", async () => {
+  const campos = camposVeiculo(v || { tipo }), ap = campo("Apelido (opcional)", "alVeiApelido", { max: 30, val: v?.apelido });
+  c.append(escolha(Object.entries(TIPOS_VEICULO).map(([k, [n]]) => [k, n, k]), { dado: "tipoVeiculo", icones: true, atual: tipo, rotulo: "Tipo", aoTocar: (k) => { tipo = k; campos.tipo(k); folha.marcarMexido?.(); } }),
+    campoPlaca.el, campos.el, ap.el, h("p", "al-nota", "Só você e a equipe de segurança veem a placa."));
+  const ok = botao(v ? "Salvar" : "Cadastrar", "ent-btn", async () => {
     if (!placaOk(campoPlaca.input.value)) { toast("Confira a placa (ABC-1234 ou ABC1D23)."); campoPlaca.input.focus(); return; }
     const placa = placaMercosul(campoPlaca.input.value), x = campos.ler();
     if (!x.marca || !x.modelo) { toast("Informe a marca e o modelo."); return; }
@@ -1438,35 +1251,33 @@ function editarVeiculo(v) {
     try {
       meusVeiculosCache = null;
       // O servidor calcula o código da placa e diz se ela tem alerta de outra pessoa.
-      const r = await acaoRoubos("veiculo", { ...(v ? { id: v.id } : {}), tipo, placa, ...x, apelido: ap.value.trim().slice(0, 30) });
+      const r = await acaoRoubos("veiculo", { ...(v ? { id: v.id } : {}), tipo, placa, ...x, apelido: ap.i.value.trim().slice(0, 30) });
       if (v?._guardado) { const novo = { ...(dados.veiculosGuardados || {}) }; delete novo[v.id]; dados.veiculosGuardados = novo; fb.setDoc(fb.doc(fb.db, "usuarios", eu.uid), { veiculosGuardados: novo }, { merge: true }).catch(() => {}); }
       if (r.alerta) await confirmarHF({ titulo: "Esta placa tem alerta de roubo ou furto", texto: "Alguém registrou uma ocorrência ativa com esta placa. Se você comprou este veículo há pouco tempo, procure a polícia com o documento de compra. O cadastro foi salvo.", ok: "Entendi", soOk: true, icone: "alerta", cor: "normal" });
       toast(v ? "Veículo salvo" : "Veículo cadastrado"); fechar(); aba = "veiculos"; pintarAba();
     } catch (e) { ok.disabled = false; toast(e.message || "Não foi possível salvar agora."); }
   });
-  ok.id = "alVeiSalvar";
-  c.appendChild(ok);
+  ok.id = "alVeiSalvar"; pe(c, ok);
 }
 
 // =====================================================
 // CONFIGURAÇÕES
 // =====================================================
 function abrirConfig() {
-  const { corpo: c, fechar } = abrirTela("Configurações de alertas");
-  const rede = botao("Rede de Help: quem recebe e como alertar", "ent-btn sec", () => abrirRede()); rede.id = "alAbrirRede";
-  c.appendChild(rede);
-  c.appendChild(h("h3", null, "Distância"));
-  const rs = h("div", "ent-chips");
-  RAIOS_ALERTA.forEach((r) => { const b = h("button", "ent-chip", `${r} km`); b.type = "button"; b.dataset.raio = String(r); b.setAttribute("aria-pressed", String(cfg.raio === r)); b.addEventListener("click", () => { cfg.raio = r; rs.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); }); rs.appendChild(b); });
-  c.appendChild(rs);
-  c.appendChild(h("h3", null, "O que mostrar perto de você"));
-  const chave = (k, texto) => { const l = h("label", "ent-check"); const i = h("input"); i.type = "checkbox"; i.checked = cfg[k] !== false; i.dataset.cfg = k; i.addEventListener("change", () => (cfg[k] = i.checked)); l.append(i, h("span", null, texto)); c.appendChild(l); };
-  chave("sosArea", "Pedidos de Help de quem está perto");
-  chave("petsArea", "Pets perdidos e encontrados");
-  if (!EM_BREVE.roubos) chave("roubosArea", "Alertas de roubo, furto e golpe");
-  c.appendChild(h("p", "ent-sub", "Pedidos de Help do seu Social chegam sempre (no Mensagens). Quando as notificações no celular estiverem ligadas, chegam também com o app fechado."));
-  c.appendChild(botao("Salvar", "ent-btn", async () => {
-    try { await fb.setDoc(fb.doc(fb.db, "usuarios", eu.uid), { alertas: { ...cfg } }, { merge: true }); dados.alertas = { ...cfg }; toast("Salvo"); fechar(); pintarAba(); }
-    catch (e) { toast("Não foi possível salvar: " + erroAmigavel(e)); }
-  }));
+  const { corpo: c, folha } = abrirTela("Configurações"); folha.dataset.semPerguntar = "";
+  let antes = JSON.stringify(cfg);
+  // Cada escolha vale na hora; se não der para guardar, volta como estava.
+  const guardar = async () => {
+    try { await gravarNaRede(() => fb.setDoc(fb.doc(fb.db, "usuarios", eu.uid), { alertas: { ...cfg } }, { merge: true }), toast); dados.alertas = { ...cfg }; antes = JSON.stringify(cfg); }
+    catch (e) { cfg = JSON.parse(antes); pintar(); toast(e?.semRede ? e.message : "Não foi possível salvar: " + erroAmigavel(e)); }
+  };
+  const pintar = () => {
+    const rede = linha("Rede de Help", " ", () => abrirRede(() => pintar())); rede.id = "alAbrirRede"; socialDaRede().then((l) => valor(rede, resumoHelp(lerHelp(dados), l.length)));
+    const raio = linha("Distância", `${cfg.raio} km`, () => abrirOpcoes("Distância", RAIOS_ALERTA.map((r) => ({ rotulo: `${r} km`, marcado: cfg.raio === r, fn: () => { cfg.raio = r; pintar(); return guardar(); } })), "Vale para tudo o que aparece por perto.")); raio.id = "alRaio";
+    const ch = (k, nome) => { const l = chave(nome, cfg[k] !== false, (v) => { cfg[k] = v; guardar(); }); l.querySelector("input").dataset.cfg = k; return l; };
+    const g = h("div"); g.append(grupo(rede, raio)); tit(g, "Mostrar por perto"); g.appendChild(grupo(ch("sosArea", "Pedidos de ajuda"), ch("petsArea", "Pets perdidos e encontrados"), !EM_BREVE.roubos && ch("roubosArea", "Roubos, furtos e golpes")));
+    c.replaceChildren(g, h("p", "al-nota", "Quem é do seu Social chega sempre, pelo Mensagens."));
+  };
+  pintar();
+  folha.addEventListener("fechada", pintarAba);
 }

@@ -34,35 +34,31 @@
   </script>
   <link rel="stylesheet" href="rede.css?v=163" />
   <link rel="stylesheet" href="entregas.css?v=3" />
-  <link rel="stylesheet" href="presentes.css?v=4" />
-  <link rel="stylesheet" href="alertas.css?v=6" />
+  <link rel="stylesheet" href="presentes.css?v=5" />
+  <link rel="stylesheet" href="alertas.css?v=7" />
   <script type="module" src="firebase.js"></script>
   <script type="module" src="auth-guard.js"></script>
-  <script type="module" src="alertas.js?v=148"></script>
+  <script type="module" src="alertas.js?v=149"></script>
 </head>
-<body class="com-barra">
+<body class="com-barra pg-app pg-presentes pg-help">
   <header class="topo topo-app">
     <a href="social.html" class="icone-btn" data-voltar aria-label="Voltar" title="Voltar"><svg class="i"><use href="#i-voltar"/></svg></a>
-    <h1 class="topo-tit"><span>Help e alertas</span></h1>
-    <button type="button" class="icone-btn" id="alConfig" aria-label="Configurações de alertas" title="Configurações de alertas"><svg class="i"><use href="#i-config"/></svg></button>
+    <h1 class="topo-tit"><span>Help</span></h1>
+    <button type="button" class="icone-btn" id="alConfig" aria-label="Configurações" title="Configurações"><svg class="i"><use href="#i-config"/></svg></button>
   </header>
   <main class="pagina pr-pagina al-pagina">
-    <section class="al-hero">
-      <div>
-        <h2>Segurança perto de você</h2>
-        <p>Peça ajuda, encontre pets e pessoas e avise a vizinhança.</p>
-      </div>
-      <button type="button" class="al-sos-bt" id="alSos" aria-label="Pedir ajuda (Help). Segure para o Help rápido"><b>HELP</b><small>Toque ou segure</small></button>
-      <div class="al-tels" id="alEmerg" aria-label="Telefones de emergência"></div>
-    </section>
-    <div class="ent-abas al-abas" role="tablist">
-      <button type="button" role="tab" data-aba="sos" aria-selected="true">Help</button>
-      <button type="button" role="tab" data-aba="pets" aria-selected="false">Perdidos</button>
-      <button type="button" role="tab" data-aba="roubos" aria-selected="false">Roubos</button>
-      <button type="button" role="tab" data-aba="veiculos" aria-selected="false">Veículos</button>
+    <div class="abas-dia" id="alAbas" role="tablist" aria-label="Help">
+      <button type="button" role="tab" data-aba="sos" aria-selected="true"><span>Help</span></button>
+      <button type="button" role="tab" data-aba="pets" aria-selected="false"><span>Perdidos</span></button>
+      <button type="button" role="tab" data-aba="roubos" aria-selected="false"><span>Roubos</span></button>
+      <button type="button" role="tab" data-aba="veiculos" aria-selected="false"><span>Veículos</span></button>
     </div>
+    <section id="alTopo" aria-label="Pedir ajuda">
+      <div class="al-pedir"><button type="button" class="al-sos-bt" id="alSos" aria-label="Pedir ajuda (Help). Segure para o Help rápido"><b>HELP</b></button><small>Toque para pedir ajuda. Segure para enviar direto.</small></div>
+      <div class="al-tels" id="alEmerg" aria-label="Telefones de emergência"></div>
+      <p class="al-nota">O Help avisa pessoas, não a polícia nem o SAMU.</p>
+    </section>
     <div id="alCorpo"><p class="ent-vazio">Carregando...</p></div>
-    <p class="pr-rodape">O Help não chama a polícia, o SAMU nem os bombeiros: em emergência, ligue 190, 192 ou 193. Ocorrências e pistas podem ser anônimas; só a moderação sabe quem registrou, para evitar abusos. A placa do seu veículo nunca aparece para outras pessoas.</p>
   </main>
 </body>
 </html>
