@@ -1450,14 +1450,6 @@ body:has(.story-visor, .flash-criar) .toast { bottom: calc(92px + var(--sab, env
 .pf2 .pf-acoes > .btn.icone { width: 50px; padding: 0; }
 .pf2 .pf-acoes > .btn.pri, .pf2 .pf-acoes > .btn.seguindo:first-child { box-shadow: 0 8px 22px -12px var(--accent); }
 /* negócios: bolinhas com anel na cor do tipo e o nome do tipo embaixo */
-.pf2 [data-el="negocios"] { margin-top: 18px; }
-.pf2 [data-el="negocios"] .social-titulo { display: none; }
-.pf2 [data-el="negocios"] .vinculos { display: flex; gap: 16px; overflow-x: auto; padding: 4px 2px 6px; scrollbar-width: none; }
-.pf2 [data-el="negocios"] .vinculos::-webkit-scrollbar { display: none; }
-.pf2 [data-el="negocios"] .vinculo { width: 76px; flex: none; }
-.pf2 [data-el="negocios"] .vinculo .avatar { width: 66px; height: 66px; box-shadow: 0 0 0 3px var(--panel), 0 0 0 5.5px var(--cor, var(--accent)); margin: 4px auto 0; }
-.pf2 [data-el="negocios"] .vinculo .nome { display: none; }
-.pf2 [data-el="negocios"] .vinculo .papel { margin-top: 8px; max-width: 76px; color: var(--cor, var(--accent)); font-size: 13px; font-weight: 800; }
 /* números */
 .pf2 .pf-stats { margin-top: 16px; border-radius: 18px; background: color-mix(in srgb, var(--panel-2) 60%, transparent); grid-template-columns: repeat(4, 1fr); }
 .pf2 .pf-stats:has(.pf-stat-mais:not([hidden])) { grid-template-columns: repeat(4, 1fr) 34px; }
@@ -1493,9 +1485,6 @@ body:has(.story-visor, .flash-criar) .toast { bottom: calc(92px + var(--sab, env
 .ti-num .i { width: 16px; height: 16px; }
 .ti-num:first-child .i { color: #f5b301; }
 .lista-textos .vazio-grade { border: 0; }
-.pf2 [data-el="negocios"] .vinculo.novo .nome { display: block; margin-top: 8px; font-size: 13px; font-weight: 800; color: var(--accent); }
-.pf2 [data-el="negocios"] .vinculo.novo .papel { margin-top: 0; color: var(--muted); font-weight: 650; font-size: 11.5px; }
-.pf2 [data-el="negocios"] .vinculo.novo .avatar { box-shadow: none; }
 /* 4 ações (perfil de outra pessoa): o 3º botão fica só com o ícone */
 .pf2 .pf-acoes:has(> :nth-child(4)) { grid-template-columns: 1.15fr 1fr auto auto; }
 .pf2 .pf-acoes:has(> :nth-child(4)) > .btn:nth-child(3) { font-size: 0; width: 50px; padding: 0; gap: 0; }
@@ -1665,15 +1654,6 @@ body:has(.story-visor, .flash-criar) .toast { bottom: calc(92px + var(--sab, env
 .pf2 .pf-acoes > .btn.sec { background: color-mix(in srgb, var(--panel-2) 70%, transparent); border: 1px solid var(--line); }
 .pf2 .pf-acoes > .btn.seguindo { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); border: 1.5px solid color-mix(in srgb, var(--accent) 55%, transparent); box-shadow: none; }
 .pf2 .pf-acoes > .btn.icone { width: 50px; }
-/* negócios: até 5 por linha, sem rolar para o lado */
-.pf2 [data-el="negocios"] { margin-top: 20px; }
-.pf2 [data-el="negocios"] .vinculos { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; overflow: visible; padding: 6px 0 0; }
-.pf2 [data-el="negocios"] .vinculo { width: auto; min-width: 0; }
-.pf2 [data-el="negocios"] .vinculo .avatar { width: clamp(50px, 14.5vw, 64px); height: clamp(50px, 14.5vw, 64px); box-shadow: none; outline: 2.5px solid var(--cor, var(--accent)); outline-offset: 3px; margin: 6px auto 0; }
-.pf2 [data-el="negocios"] .vinculo .papel { margin-top: 10px; max-width: 100%; font-size: 13px; }
-.pf2 [data-el="negocios"] .vinculo.novo .avatar { outline: 0; border: 2px dashed var(--accent); background: transparent; }
-.pf2 [data-el="negocios"] .vinculo.novo .nome { margin-top: 10px; font-size: 13px; }
-.pf2 [data-el="negocios"] .vinculo.novo .papel { margin-top: -3px; font-size: 11.5px; white-space: nowrap; }
 /* números */
 .pf2 .pf-stats { margin-top: 20px; background: transparent; border-radius: 16px; }
 .pf2 .pf-stat { padding: 14px 4px; }
@@ -1681,7 +1661,6 @@ body:has(.story-visor, .flash-criar) .toast { bottom: calc(92px + var(--sab, env
 .pf2 .pf-stat .rot { font-size: 12.5px; }
 .pf2 .pf-painel { background: transparent; }
 @media (max-width: 380px) { .pf2 .pf-anel { width: 92px; height: 92px; } .pf2 .pf-topo { gap: 12px; padding: 0 14px 6px; } .pf2 .pf-corpo { padding: 14px 14px 18px; } .pf2 .pf-stat .rot { font-size: 11px; } }
-.pf2 [data-el="negocios"] .vinculo .papel { font-size: 12.5px; overflow: visible; text-overflow: clip; letter-spacing: -.1px; }
 /* rosinha do duo no canto da foto de perfil (onde ficava no selo da foto do duo); no seu perfil a câmera vai para a esquerda */
 .pf2 .pf-avatar-wrap .pf-rosa { position: absolute; right: 2px; bottom: 4px; z-index: 2; width: 32px; height: 32px; border: 3px solid var(--pf-fundo); box-shadow: 0 2px 10px rgba(0, 0, 0, .4); }
 .pf2 .pf-avatar-wrap .pf-rosa .i { width: 18px; height: 18px; }
@@ -1988,8 +1967,6 @@ body:has(.story-visor, .flash-criar) .toast { bottom: calc(92px + var(--sab, env
 /* Borda colorida só quando tem flash (antes o anel azul aparecia sempre e parecia flash) */
 .pf-anel:not(.com-flash), .pf2 .pf-anel:not(.com-flash) { background: color-mix(in srgb, var(--muted) 28%, transparent); box-shadow: 0 10px 30px rgba(0,0,0,.35); }
 [data-el="negocios"] .vinculo:not(.novo) .avatar:not(.fn-anel) { box-shadow: 0 0 0 3px var(--panel), 0 0 0 4.5px color-mix(in srgb, var(--muted) 35%, transparent); }
-.pf2 [data-el="negocios"] .vinculo:not(.novo) .avatar:not(.fn-anel) { box-shadow: none; outline: 2px solid color-mix(in srgb, var(--muted) 35%, transparent); outline-offset: 3px; }
-.pf2 [data-el="negocios"] .vinculo .avatar.fn-anel { outline: 0; }
 
 /* ---------- Configurações do Flash (cartões por assunto) ---------- */
 /* ícones neutros (sem as cores de antes), na cor do texto */
@@ -3513,23 +3490,11 @@ body.aba-explorar .marca-uni { visibility: hidden; pointer-events: none; }
 .pf2 .pf-acoes > .btn { min-height: 40px; border-radius: 12px; font-size: 14px; font-weight: 750; box-shadow: none !important; }
 .pf2 .pf-acoes > .btn.icone { width: 44px; }
 .pf2 .pf-acoes > .btn .i.xs { width: 16px; height: 16px; }
-/* negócios: pílulas pequenas numa fileira (foto + tipo) */
-.pf2 [data-el="negocios"] { margin-top: 12px; }
-.pf2 [data-el="negocios"] .vinculos { gap: 8px; padding: 2px 0 2px; }
-.pf2 [data-el="negocios"] .vinculo { width: auto; flex: none; display: inline-flex; flex-direction: row; align-items: center; gap: 8px; padding: 4px 12px 4px 4px;
-  border: 1px solid var(--line); border-radius: 999px; background: var(--panel); }
-.pf2 [data-el="negocios"] .vinculo .avatar { width: 30px; height: 30px; margin: 0; font-size: 11px; box-shadow: 0 0 0 2px var(--cor, var(--accent)); }
-.pf2 [data-el="negocios"] .vinculo .papel { margin: 0; max-width: none; font-size: 13px; font-weight: 750; color: var(--text); }
-.pf2 [data-el="negocios"] .vinculo .papel::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; background: var(--cor, var(--accent)); vertical-align: 1px; }
 /* destaques: menores e só quando existem (ou se a pessoa esconder) */
 .pf2 .pf-corpo.sem-destaques .pf-destaques { display: none; }
 .pf2 .pf-destaques { padding-top: 12px; gap: 12px; }
 .pf2 .pf-dq { width: 62px; }
 .pf2 .pf-dq-capa { width: 56px; height: 56px; }
-.pf2 [data-el="negocios"] .vinculos { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; grid-template-columns: none; }
-.pf2 [data-el="negocios"] .vinculo { min-width: max-content; }
-.pf2 [data-el="negocios"] .vinculo .avatar { width: 30px; height: 30px; outline: 0; }
-.pf2 [data-el="negocios"] .vinculo .papel { margin: 0; font-size: 13px; overflow: visible; }
 .pf2 .pf-stat .rot { font-size: 11px; letter-spacing: -.1px; text-overflow: clip; }
 @media (max-width: 380px) { .pf2 .pf-stat .num { font-size: 16px; } .pf2 .pf-stats .pf-stat-mais { flex-basis: 36px; width: 36px; height: 36px; } }
 
@@ -3822,26 +3787,6 @@ html:has(> body.com-barra), body.com-barra { overflow-x: clip; }
 .pf2 .pf-duo-bolha.sem-nome .nm { display: none; }
 /* negócios (14/11, 2ª versão, pedido dele): bolinhas como antes, menores e alinhadas — foto com anel fino na cor da classe,
    nome do negócio e o tipo embaixo */
-.pf2 [data-el="negocios"] { margin-top: 14px; }
-.pf2 [data-el="negocios"] .vinculos { display: flex; gap: 14px; overflow-x: auto; padding: 4px 2px 2px; margin: 0; justify-content: flex-start; scroll-snap-type: x proximity; }
-.pf2 [data-el="negocios"] .vinculo { --cor: var(--accent); flex: 0 0 64px; width: 64px; min-width: 0; display: grid; justify-items: center; gap: 0; padding: 0; border: 0; background: none;
-  text-align: center; scroll-snap-align: start; }
-.pf2 [data-el="negocios"] .vinculo[data-cat="servicos"] { --cor: #00adee; }
-.pf2 [data-el="negocios"] .vinculo[data-cat="delivery"] { --cor: #ff7a1a; }
-.pf2 [data-el="negocios"] .vinculo[data-cat="lojinha"] { --cor: #b066ff; }
-.pf2 [data-el="negocios"] .vinculo[data-cat="imoveis"] { --cor: #2fbf71; }
-.pf2 [data-el="negocios"] .vinculo[data-cat="saude"] { --cor: #0fb5a6; }
-.pf2 [data-el="negocios"] .vinculo[data-cat="automotivo"] { --cor: #f5b301; }
-.pf2 [data-el="negocios"] .vinculo .avatar { width: 54px; height: 54px; margin: 0 0 6px; border: 0; outline: 0 !important; border-radius: 50%; font-size: 15px;
-  box-shadow: 0 0 0 2px var(--pf-fundo, var(--panel)), 0 0 0 3.5px var(--cor) !important; }
-.pf2 [data-el="negocios"] .vinculo .avatar.fn-anel { box-shadow: 0 0 0 2px var(--pf-fundo, var(--panel)), 0 0 0 4px var(--fn-cor, var(--cor)), 0 0 14px color-mix(in srgb, var(--fn-cor, var(--cor)) 50%, transparent) !important; }
-.pf2 [data-el="negocios"] .vinculo .nome { display: block; max-width: 64px; margin: 0; font-size: 11.5px; font-weight: 700; color: var(--text); line-height: 1.25;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pf2 [data-el="negocios"] .vinculo .papel { display: block; max-width: 64px; margin: 1px 0 0; font-size: 10.5px; font-weight: 700; color: var(--cor); line-height: 1.2;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pf2 [data-el="negocios"] .vinculo .papel::before { display: none; }
-@media (hover: hover) { .pf2 [data-el="negocios"] .vinculo:hover .avatar { transform: scale(1.04); } }
-.pf2 [data-el="negocios"] .vinculo:active .avatar { transform: scale(.96); }
 /* lista das publicações do perfil (tocar numa publicação da grade) */
 .folha-feed .folha-caixa { width: min(620px, 100%); }
 .folha-feed .pfd-topo { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; padding: 6px 8px; }
@@ -4745,3 +4690,54 @@ body.aba-explorar .lateral .cartao:has(.atalhos-mini) { display: none; } /* as m
   :root:not([data-theme="dark"]) #abasExplorar { background: var(--bg); }
 }
 @media (hover: hover) and (pointer: fine) { .exp-tile:hover img { opacity: .9; } .exp-neg:hover strong, .alta-item:hover strong, .linha-tag:hover strong { text-decoration: underline; } .topo-exp-busca:hover { color: var(--text) !important; } }
+
+/* ---------- Perfil de outra pessoa: uma página, no lugar do seu perfil (27/12/2026) ----------
+   Antes era uma janela por cima, com rolagem própria (no computador, uma caixa no meio da tela). O conteúdo é o mesmo do seu perfil. */
+#folhaPerfil { display: none; position: static; padding: 0; opacity: 1; pointer-events: auto; background: none; transition: none; }
+#folhaPerfil.aberta, html.hf-outro-perfil #folhaPerfil[data-uid] { display: block; }
+#folhaPerfil .folha-caixa { display: block; width: 100%; max-height: none; height: auto; overflow: visible; border: 0; border-radius: 0; background: none; box-shadow: none; transform: none; transition: none; }
+#folhaPerfil .folha-corpo { flex: none; overflow: visible; overscroll-behavior: auto; padding-bottom: 24px; }
+#folhaPerfil .folha-topo.pp-topo { z-index: 1100; min-height: 0; height: calc(var(--topo) + var(--sat, env(safe-area-inset-top, 0px))); padding: var(--sat, env(safe-area-inset-top, 0px)) 8px 0; box-sizing: border-box; background: rgba(255, 255, 255, .94); }
+:root[data-theme="dark"] #folhaPerfil .folha-topo.pp-topo { background: #000; }
+#folhaPerfil #ppCabecalho, #folhaPerfil .pp-conteudo { padding: 0; }
+#folhaPerfil .pp-conteudo .abas-perfil { margin-top: 6px; }
+html.hf-outro-perfil:has(#folhaPerfil.aberta) main, html.hf-outro-perfil:has(#folhaPerfil[data-uid]) main { display: none; }
+#ppCabecalho .capa-vazia { display: none; } /* o desenho de "pôr uma foto" é só para quem pode pôr */
+.pf2 .pf-handle { align-items: center; }
+.pf2 .pf-comuns { margin-top: 8px; }
+.pf2 .pf-comuns[hidden] { display: none; }
+.pf-comuns .pilha-pessoas { font-size: 12.5px; }
+.pf-comuns .pilha-rostos .avatar, .pf-comuns .pilha-mais { width: 20px; height: 20px; font-size: 8.5px; border-color: var(--pf-fundo, var(--panel)); }
+#ppCabecalho .bloqueado-aviso { margin-top: 0; padding: 14px; font-size: 13.5px; }
+.rel-chips[hidden], .rel-busca[hidden] { display: none; }
+#ppCabecalho .pf2 .pf-capa.sem-foto { height: clamp(92px, 24vw, 130px); } /* sem capa: só o degradê, baixinho */
+
+/* ---------- Redes | negócios na mesma linha (27/12/2026, desenho do dono): negócios pequenos, com o nome em cima ---------- */
+.pf2 .pf-contato { display: flex; align-items: flex-end; gap: 16px; margin-top: 14px; }
+.pf2 .pf-contato:not(:has(> :not([hidden]))) { display: none; }
+.pf2 .pf-contato .pf-links { flex: none; flex-wrap: nowrap; gap: 7px; margin: 0; }
+.pf2 .pf-contato .pf-negs { flex: 1; min-width: 0; margin: 0; }
+.pf2 .pf-contato .pf-negs[hidden] { display: none; }
+.pf2 .pf-contato .pf-links:not([hidden]) + .pf-negs { border-left: 1px solid var(--line); padding-left: 16px; }
+.pf-negs-t { display: block; margin: 0 0 10px; padding: 0; border: 0; background: none; color: var(--muted); font: 600 12.5px/1 var(--font); cursor: pointer; }
+.pf2 .pf-contato .pf-negs .vinculos { display: flex; gap: 9px; margin: 0; padding: 0; overflow: visible; }
+.pf2 .pf-contato .pf-negs .vinculo { flex: none; display: block; width: 34px; min-width: 0; padding: 0; border: 0; background: none; }
+.pf2 .pf-contato .pf-negs .vinculo[hidden], .pf-neg-n[hidden] { display: none; }
+.pf2 .pf-contato .pf-negs .vinculo .avatar { width: 34px; height: 34px; margin: 0; font-size: 11px; border: 0; box-shadow: 0 0 0 1px var(--line) !important; }
+.pf2 .pf-contato .pf-negs .vinculo .avatar.fn-anel { box-shadow: 0 0 0 2px var(--pf-fundo, var(--panel)), 0 0 0 3.5px var(--fn-cor, var(--accent)) !important; animation: none; }
+.pf2 .pf-contato .pf-negs .vinculo .avatar.fn-anel.visto { box-shadow: 0 0 0 2px var(--pf-fundo, var(--panel)), 0 0 0 3.5px color-mix(in srgb, var(--muted) 60%, transparent) !important; }
+.pf2 .pf-contato .pf-negs .vinculo .nome, .pf2 .pf-contato .pf-negs .vinculo .papel { display: none; }
+/* um negócio só: o nome dele cabe ao lado */
+.pf2 .pf-contato .pf-negs.um .vinculo { flex: 0 1 auto; width: auto; display: flex; align-items: center; gap: 9px; }
+.pf2 .pf-contato .pf-negs.um .vinculo .avatar { flex: none; }
+.pf2 .pf-contato .pf-negs.um .vinculo .nome { display: block; min-width: 0; max-width: none; font-size: 13.5px; font-weight: 650; text-align: left; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf-neg-n { flex: none; width: 34px; height: 34px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: none; color: var(--text); font: 700 12px/1 var(--font); cursor: pointer; }
+/* seu perfil: editar · Meu diário · ⋯ em ícones na linha do nome */
+#meuPerfil .pf2 .pf-ident { position: relative; }
+#meuPerfil .pf2 .pf-nome-linha { padding-right: 126px; min-height: 30px; }
+#meuPerfil .pf2 .pf-ident > .pf-acoes { position: absolute; right: 0; top: 13px; width: auto; display: flex; gap: 6px; margin: 0; padding: 0; }
+#meuPerfil .pf2 .pf-ident > .pf-acoes > .btn.icone { flex: none; width: 34px; height: 34px; min-height: 34px; padding: 0; display: grid; place-items: center; border-radius: 10px; }
+#meuPerfil .pf2 .pf-ident > .pf-acoes > .btn.icone .i { width: 17px; height: 17px; }
+#meuPerfil .pf2 .pf-corpo { padding: 0 0 16px; }
+.pf2.sem-destaques .pf-salao { display: none !important; }
+#meuPerfil .pf2.sem-destaques .pf-nome-linha { padding-right: 86px; }

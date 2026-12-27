@@ -5,7 +5,7 @@
 //   app → página: window.__hfTelaDoApp({ acao: "toque" | "segurar" | "puxar" | "menu" | "resposta" | "aviso", ... }) (telas-nativas.js, na casca).
 // Janela, folha ou visor aberto na página: a tela do app sai da frente e volta quando fecha.
 import { retratar, rgb, n1 } from "./retrato.js?v=7";
-import { camadaAberta, camadaSolta, ladosDeCima, irParaOLado } from "./deslizar-flash.js?v=27";
+import { camadaAberta, camadaSolta, ladosDeCima, irParaOLado } from "./deslizar-flash.js?v=28";
 import { casca } from "./quadro-rede.js?v=6";
 
 /** op: { nome (ou () => nome: duas telas na mesma página, cada uma com o desenho dela), topo() → elemento fixo de cima (ou lista deles, um embaixo do outro), blocos() → elementos na ordem da página, pronta(), atualizar(),
@@ -189,5 +189,7 @@ export function ligarTelaNativa(op) {
   window.__hfTelaTudo = () => { zerar(); outras.clear(); mudou(0); };
   window.__hfTelaJa = () => { if (marcado) { clearTimeout(marcado); marcado = 0; } montar(); };
   mudou(0);
-  return { mudou, cobre, /** outra parte da página (menu → assunto): desenha já e vai para o ponto y sem rolar */ ir(y = 0) { doApp = Date.now() + 400; if (marcado) { clearTimeout(marcado); marcado = 0; } try { montar(y); } catch (e) { console.warn("[Tela do app]", e); } } };
+  return { mudou, cobre,
+    /** outra pessoa na mesma tela: esquece o desenho dela, desenha já e começa do alto */
+    recomecar(n) { outras.delete(n); if (naTela === n) { zerar(); cliqueTopo = []; cliqueFlut = {}; } canal()?.esquecer?.(n); this.ir(0); }, /** outra parte da página (menu → assunto): desenha já e vai para o ponto y sem rolar */ ir(y = 0) { doApp = Date.now() + 400; if (marcado) { clearTimeout(marcado); marcado = 0; } try { montar(y); } catch (e) { console.warn("[Tela do app]", e); } } };
 }

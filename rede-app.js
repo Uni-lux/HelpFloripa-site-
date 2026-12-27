@@ -12,8 +12,8 @@
 import { guardarSaida } from "./confirmar.js?v=31";
 import { criarMini } from "./chamada-mini.js?v=4";
 import { ligarSemInternet } from "./sem-internet.js?v=9";
-import { ligarMsgsNativa } from "./msgs-nativa.js?v=17";
-import { ligarTelasNativas } from "./telas-nativas.js?v=17";
+import { ligarMsgsNativa } from "./msgs-nativa.js?v=18";
+import { ligarTelasNativas } from "./telas-nativas.js?v=18";
 import "./app-barras.js?v=1"; // app do Android: barras do celular no tema do site (14/12/2026)
 // App do Android (Play Store): tocar numa notificação abre a página dela. A casca é a janela de cima, então ouve aqui.
 ligarSemInternet(); // a rede (casca de cima) mostra "Sem internet" e "Nova versão" (16/12/2026)
@@ -107,7 +107,7 @@ function segurarBarra(id) {
   if (QUADRO_DE[atual] !== id || cimas.size) return;
   const b = barraDe(quadros[id]); if (!b) return; // sem barra: se já há uma cópia (a página passou direto), ela continua
   const r = b.getBoundingClientRect(), velho = b.ownerDocument;
-  if (!r.height || r.top > innerHeight - 8 || velho.defaultView.getComputedStyle(b).visibility !== "visible" || velho.querySelector(".folha.aberta")) return;
+  if (!r.height || r.top > innerHeight - 8 || velho.defaultView.getComputedStyle(b).visibility !== "visible" || velho.querySelector(".folha.aberta:not(.eh-pagina)")) return;
   const c = copiaDaBarra(b); if (!c) return;
   soltarBarra();
   c.classList.add("barra-fixa"); c.style.pointerEvents = "auto"; c.style.zIndex = "4";
@@ -117,7 +117,7 @@ function segurarBarra(id) {
     let d = null; try { d = quadros[id].contentDocument; } catch {}
     if (!d || QUADRO_DE[atual] !== id || cimas.size || Date.now() - t0 > 12000) return soltarBarra();
     if (d === velho || !d.body) return;
-    if (!COM_BARRA.test(nomeArq(d.location)) || d.querySelector(".folha.aberta") || d.documentElement.classList.contains("embutido")) return soltarBarra();
+    if (!COM_BARRA.test(nomeArq(d.location)) || d.querySelector(".folha.aberta:not(.eh-pagina)") || d.documentElement.classList.contains("embutido")) return soltarBarra();
     const n = d.getElementById("barraRede"); if (!n || !n.getBoundingClientRect().height || d.defaultView.getComputedStyle(n).visibility !== "visible") return;
     viu ||= Date.now(); const av = d.getElementById("barraAvatar"), im = av?.querySelector("img"); // espera a fotinho dela, senão piscava
     if (Date.now() - viu > 1200 || !av || (im ? im.complete : av.textContent.trim())) soltarBarra();
@@ -133,7 +133,7 @@ function faltaBarra() {
   if (!d?.body || f.contentWindow.location.href === "about:blank") return true;
   const n = d.getElementById("barraRede");
   if (n) {
-    if (d.querySelector(".folha.aberta, .story-visor, .flash-criar, .reels")) return false;
+    if (d.querySelector(".folha.aberta:not(.eh-pagina), .story-visor, .flash-criar, .reels")) return false;
     const cs = f.contentWindow.getComputedStyle(n), r = n.getBoundingClientRect(); if (!r.height || cs.position !== "fixed") return d.readyState !== "complete"; // o estilo da página ainda não chegou
     const av = d.getElementById("barraAvatar"), im = av?.querySelector("img"); viuBarra ||= Date.now();
     return Date.now() - viuBarra < 1500 && !!av && !(im ? im.complete : av.textContent.trim()); // espera a fotinho dela, senão piscava
@@ -527,8 +527,8 @@ const nasAbasDeCima = (id, aba) => ({ // o dedo para o lado troca as abas de cim
 });
 const telas = ligarTelasNativas({
   id: "perfil", quadro: () => quadros.perfil,
-  naAba: () => atual === "perfil",
-  livre: () => !cimas.size && !document.querySelector(".hfm, .hf-flash-espera"),
+  naAba: () => atual === "perfil" || (!!perfilCima && cimas.has("perfil")), // o perfil de alguém por cima de outra aba também
+  livre: () => (!cimas.size || (!!perfilCima && atual !== "perfil" && cimas.size === 1 && cimas.get("perfil") === 1)) && !document.querySelector(".hfm, .hf-flash-espera"),
   escuro: () => escuroAgora(), ...nasAbasDeCima("perfil", "perfil"),
 });
 // Diário e Explorar no app (26 e 27/12/2026): duas telas dele, no mesmo quadro (a página diz qual).
@@ -549,7 +549,7 @@ const comunidade = ligarTelasNativas({
 const cima = ligarTelasNativas({
   id: "pagina", quadro: () => pagina?.f || null,
   naAba: () => !!pagina,
-  livre: () => [...cimas.keys()].every((k) => k === "pagina") && !document.querySelector(".hfm, .hf-flash-espera"),
+  livre: () => [...cimas].every(([k, n]) => k === "pagina" || (k === "perfil" && n === 1 && !!perfilCima)) /* aberta de dentro do perfil de alguém */ && !document.querySelector(".hfm, .hf-flash-espera"),
   escuro: () => escuroAgora(), comecar: () => false, mover() {}, terminar() {},
 });
 S.telaApp = telas.app;

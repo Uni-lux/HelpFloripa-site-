@@ -44,7 +44,7 @@ ok(await vis(true, 30000), "tocar em Perfil mostra a tela do app");
 await espera(2500);
 const base = await n(() => window.__n.mostrar.at(-1).base); ok(base > .04 && base < .12, `acima da barra de baixo (${(base * 100).toFixed(1)}%)`);
 const l1 = await tudo(), t1 = l1.map(textos).join(" ¦ ");
-ok(/Ana/.test(t1) && /publicaç/.test(t1) && /seguidores/.test(t1) && /Editar perfil/.test(t1) && /Compartilhar/.test(t1), "nome, números e botões no desenho");
+ok(/Ana/.test(t1) && /publicaç/.test(t1) && /seguidores/.test(t1) && l1.some((r) => r.l.some((x) => x[0] === "b" && x[7].startsWith("Editar perfil"))), "nome, números e botões no desenho");
 { await esperar(() => n(() => window.__n.ordem.some((l) => l[2].length === 3)), 12000); }
 ok((await n(() => window.__n.ordem.some((l) => l[2].length === 3))), "a grade vai de 3 em 3");
 ok(await q().evaluate(() => getComputedStyle(document.querySelector(".pagina")).opacity === "0" && document.getElementById("barraRede").getBoundingClientRect().height > 40 && getComputedStyle(document.getElementById("barraRede")).opacity === "1"), "a página não se desenha por baixo; a barra de baixo continua");
@@ -105,7 +105,7 @@ await q().evaluate(() => window.dispatchEvent(new CustomEvent("hf:aba-de-novo"))
   await p.keyboard.press("Escape"); await q().evaluate(() => document.querySelector(".folha.aberta [data-fechar]")?.click()); ok(await vis(true, 11000), "fechou as opções: a tela do app volta"); }
 // deslizar: as abas de cima do Perfil
 const abaP = () => q().evaluate(() => document.querySelector("#abasMeuPerfil [aria-selected=true]").getAttribute("aria-label"));
-const gesto = async (lado, vai) => { await n(([lado]) => { window.__hfTelasApp({ acao: "arrastoComecou", lado, y: 0 }); window.__hfTelasApp({ acao: "arrasto", p: lado === "esq" ? -.5 : .5 }); }, [lado]); const t = await n(() => window.__n.transp); await n((vai) => window.__hfTelasApp({ acao: "arrastoFim", vai, v: 0 }), vai); await espera(1300); return t; };
+const gesto = async (lado, vai) => { await n(([lado]) => { window.__hfTelasApp({ acao: "arrastoComecou", lado, y: 0 }); window.__hfTelasApp({ acao: "arrasto", p: lado === "esq" ? -.5 : .5 }); }, [lado]); await espera(250); const t = await n(() => window.__n.transp); await n((vai) => window.__hfTelasApp({ acao: "arrastoFim", vai, v: 0 }), vai); await espera(1300); return t; };
 const a0 = await abaP(); ok(await gesto("esq", true) === true && await abaP() !== a0 && await vis(true), `deslizar troca a aba de cima (${a0} → ${await abaP()}) e a tela do app volta`);
 ok(await n(() => window.__hfShell.atual) === "perfil", "sem sair do Perfil"); await gesto("dir", true); ok(await abaP() === a0, "e volta");
 await gesto("esq", false); ok(await abaP() === a0 && await vis(true), "desistir deixa como estava");

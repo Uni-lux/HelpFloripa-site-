@@ -41,11 +41,11 @@ ok(await p.locator("#folhaFeed.aberta").count() === 0, "voltar fecha a lista");
 await p.goto(`http://127.0.0.1:5057/usuarios.html?perfil=${ids.bruno}`); await p.waitForSelector("#ppCabecalho .pf-nome", { timeout: 20000 }); await p.waitForTimeout(3000);
 const v = await p.evaluate(() => {
   const r = document.querySelector("#ppCabecalho .pf-capa").getBoundingClientRect();
-  const neg = [...document.querySelectorAll("#ppCabecalho [data-el=negocios] .vinculo")].map((x) => { const s = getComputedStyle(x.querySelector(".nome")); return { tipo: x.querySelector(".papel").textContent, nome: s.display !== "none" }; });
+  const neg = [...document.querySelectorAll("#ppCabecalho [data-el=negocios] .vinculo")].map((x) => { const s = getComputedStyle(x.querySelector(".nome")); return { tipo: x.dataset.cat, nome: x.getAttribute("aria-label"), tam: x.querySelector(".avatar").getBoundingClientRect().height }; });
   return { capa: r.height, neg, sw: document.documentElement.scrollWidth, vw: innerWidth };
 });
-ok(v.capa >= 140, "capa alta no perfil de quem visita (" + Math.round(v.capa) + " px)");
-ok(v.neg.length >= 1 && v.neg.every((n) => n.nome && n.tipo), "negócios em bolinhas com nome e tipo (" + v.neg.map((n) => n.tipo).join(", ") + ")");
+ok(v.capa >= 85, "capa no perfil de quem visita (sem foto: baixinha, " + Math.round(v.capa) + " px)");
+ok(v.neg.length >= 1 && v.neg.every((n) => n.nome && n.tipo && n.tam <= 36), "negócios pequenos ao lado das redes, com o nome no botão (" + v.neg.map((n) => n.tipo).join(", ") + ")");
 ok(v.sw <= v.vw, "sem passar da largura");
 // Social, Configurações e Notificações: topo de app, sem a marca antiga
 for (const [pg, tit] of [["social.html", "Meu diário"], ["configuracoes.html", "Configurações"], ["notificacoes.html", "Notificações"]]) {
