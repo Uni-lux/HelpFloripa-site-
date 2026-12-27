@@ -18,9 +18,9 @@ import { estrelas, pintarEstrelas, lerResumo, lerResumos, abrirDetalhamento, med
 import { abrirQueixa } from "./queixas.js?v=53";
 import { docComValidade, docsComValidade, docsPorIds, esquecer } from "./leituras.js?v=9";
 import { anelNegocio, esquecerFlashesNegocio } from "./flash-negocio.js?v=31";
-import { ligarPuxar } from "./puxar-atualizar.js?v=22";
-import { prepararAoTocar, escolherVitrine } from "./deslizar-flash.js?v=23";
-import { ligarTopoQueSome } from "./barra-rede.js?v=30"; // topo e barra de baixo acompanham o dedo, como na rede
+import { ligarPuxar } from "./puxar-atualizar.js?v=23";
+import { prepararAoTocar, escolherVitrine } from "./deslizar-flash.js?v=24";
+import { ligarTopoQueSome } from "./barra-rede.js?v=31"; // topo e barra de baixo acompanham o dedo, como na rede
 import { ligarQuadro } from "./quadro-rede.js?v=6"; // a barra leva direto para a rede (rede.html)
 ligarTopoQueSome(); ligarQuadro();
 // A classe desta página fica à vista nas abas (Saúde e Automotivo começavam fora da tela).

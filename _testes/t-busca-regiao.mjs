@@ -37,9 +37,9 @@ for (let i = 0; i < 20 && !(await p.locator("#listaFeed").innerText()).includes(
 const feedTxt = await p.locator("#listaFeed").innerText();
 ok(feedTxt.includes("Notícia boa de Santa Catarina"), "Diário (Principais): quem é de SC vê a publicação de SC, mesmo com 130 mais novas de SP");
 await p.evaluate(() => { scrollTo(0, 0); window.__hfMostrarTopo?.(); }); await p.waitForTimeout(400); await p.locator("#barraRede [data-barra=explorar]").tap(); await p.waitForTimeout(1200);
-await p.fill("#buscaPessoas", "eletric"); await p.waitForTimeout(2500);
+await p.locator("#btnBuscaExp").click(); await p.fill("#buscaPessoas", "eletric"); await p.waitForTimeout(2500);
 ok((await p.locator("#listaPessoas").innerText()).includes("Rita Eletricista"), "Explorar: \"eletric\" acha a eletricista de Recife (fora dos 200 mais recentes)");
-await p.screenshot({ path: "saida/busca-explorar.png" });
+await p.screenshot({ path: "saida/busca-explorar.png" }); await p.goBack(); await p.waitForTimeout(400);
 
 // Publicar no Diário grava a região de quem publica
 await p.evaluate(() => { scrollTo(0, 0); window.__hfMostrarTopo?.(); }); await p.waitForTimeout(400); await p.locator("#barraRede [data-barra=diario]").tap(); await p.waitForTimeout(800);

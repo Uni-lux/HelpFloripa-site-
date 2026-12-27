@@ -8,8 +8,8 @@
 // Abas do topo: Diário (publicações com foto ou vídeo) | Registros (textos, enquetes e caixas de perguntas). O Explorar e a
 // Comunidade ficam na barra de baixo (barra-rede.js); o Explorar abre aqui mesmo, sem recarregar.
 // =====================================================
-import { ligarPuxar } from "./puxar-atualizar.js?v=22";
-import { ligarTelaNativa } from "./tela-nativa.js?v=13";
+import { ligarPuxar } from "./puxar-atualizar.js?v=23";
+import { ligarTelaNativa } from "./tela-nativa.js?v=14";
 import { textoCidade } from "./endereco.js?v=1";
 import {
   $, el, icone, ms, paraData, pintarAvatar, urlSegura, nomeCidade, tempoRelativo, toast, erroAmigavel,
@@ -17,14 +17,14 @@ import {
   barraInteracao, abrirCompositor, abrirCompositorCom, ligarStorage, avisarPublicacaoGuardada, abrirOpcoes, compartilharPerfil, botaoSeguir, montarBarraRede, marcarBarra, pintarBarraRede, ouvirAvisos, lerOrdenado,
   editarPublicacao, bloquear, abrirQuemCurtiu, estaSalvo, alternarSalvo, escolherColecao, lerResumosEstrelas, contarComentarios,
   silenciado, alternarSilenciar, marcarVista, definirOrigem, jaVisto, confirmarHF, editarPublicoDoPost, apagarFlashesDaPublicacao, protegerSe, minhasRecentes, adiantarNumeros, mexeuNaPub, mexidaDepoisDe
-} from "./rede.js?v=267";
+} from "./rede.js?v=268";
 import { afinidade, sincronizarGosto, registrarGosto, PESO } from "./gosto.js?v=2";
 import { comoChegar } from "./como-chegar.js?v=12";
 import { pegarDaUrl, receberNaPagina } from "./recebido.js?v=3";
-import { montarStories, atualizarBarraFlash, abrirFlashPorId, abrirDestaquePorId, abrirFlashesDoNegocio, repostarFlash, voltarAoFlash, novoFlash, novoFlashComVideo, novoFlashComArquivos, novaPublicacao, definirAoPublicarDiario } from "./stories.js?v=238";
+import { montarStories, atualizarBarraFlash, abrirFlashPorId, abrirDestaquePorId, abrirFlashesDoNegocio, repostarFlash, voltarAoFlash, novoFlash, novoFlashComVideo, novoFlashComArquivos, novaPublicacao, definirAoPublicarDiario } from "./stories.js?v=239";
 import { abrirDenuncia } from "./denuncias.js?v=30";
 import { pessoasRecentes } from "./pessoas.js?v=11";
-import { recarregarExplorar, abrirExplorar, definirCartao, abrirPublicacao, abrirTopico, montarSugestoes, abrirSugestoes } from "./explorar.js?v=263";
+import { recarregarExplorar, abrirExplorar, blocosDoExplorar, explorarPronto, ligarExplorarNoApp, definirCartao, abrirPublicacao, abrirTopico, montarSugestoes, abrirSugestoes } from "./explorar.js?v=264";
 import { docsComValidade, docsPorIds, buscarDeNovo } from "./leituras.js?v=9";
 import { lerLocal } from "./local-escolhido.js?v=3";
 import { distanciaKm, minhaPosicao } from "./perto.js?v=3";
@@ -33,7 +33,7 @@ import { postsDoEstado, pesoRegiao, RECENTES_PAIS } from "./regiao.js?v=10";
 import { lerRanking, juntarRanking, fatorTaxa } from "./ranking-diario.js?v=1";
 import { comDescoberta, sorteioFixo, janela } from "./relevancia.js?v=5";
 import { maisNovo, marcoOu, haNovidade, pilulaNovidades, conferirDeTempos } from "./novidades.js?v=1";
-import { corpoDaPublicacao } from "./corpo-post.js?v=11";
+import { corpoDaPublicacao } from "./corpo-post.js?v=12";
 
 const POR_VEZ = 10;
 // Publicação de conta desativada (conta.js): escondida até ocultoAte.
@@ -105,7 +105,7 @@ const tipoDe = (p) => p.tipo || (p.enquete?.pergunta ? "enquete" : p.caixa?.perg
 const doTipo = (p) => tipoFeed === "tudo" || ["texto", "enquete", "caixa"].includes(tipoDe(p));
 const daAba = (p) => p._emDia ? tipoFeed === "tudo" && !tagAtual && !localAtual : !!(tagAtual || localAtual) || doTipo(p);
 // Reels: os vídeos já lidos + os mais novos do servidor, com as mesmas regras do Diário (silenciados, público...).
-const verReels = (comecarEm = null) => import("./reels.js?v=185").then((m) => m.abrirReels({ lista: todosPosts, oculto: postOculto, comecarEm, aoNovo: () => compor("video") }));
+const verReels = (comecarEm = null) => import("./reels.js?v=186").then((m) => m.abrirReels({ lista: todosPosts, oculto: postOculto, comecarEm, aoNovo: () => compor("video") }));
 // Veio do "Compartilhar" de outro app (compartilhar.html): lido uma vez e tirado do endereço.
 const recebidoId = pegarDaUrl();
 definirAoPublicarDiario((post) => ganchos.aoPublicar?.(post));
@@ -184,6 +184,7 @@ function trocarAba(nova, { passo = false } = {}) {
   if (!passo) history.replaceState({ ...(history.state || {}), hfAbaFeed: aba }, "", urlAba(aba) + (tagAtual ? `?tag=${encodeURIComponent(tagAtual)}` : ""));
   if (aba === "explorar") { pilula?.esconder(); abrirExplorar(); }
   else carregarFeed({ forcar: false });
+  telaApp?.ir(scrollY);
 }
 // Símbolo da ponte no topo: tocar sobe para o começo do Diário (como o logo do X).
 document.body.classList.toggle("aba-explorar", abaDaUrl() === "explorar");
@@ -820,7 +821,7 @@ function cartaoPost(post) {
     { rotulo: "Salvar em uma coleção", icone: "fotos", fn: () => escolherColecao(post) },
     { rotulo: "Compartilhar perfil", icone: "compartilhar", fn: () => compartilharPerfil(post.autorId, post.nome) },
     post.autorId === eu.uid && { rotulo: "Quem curtiu", icone: "curtir", fn: () => abrirQuemCurtiu(post) },
-    post.autorId === eu.uid && { rotulo: "Estatísticas", icone: "graf", fn: () => import("./estatisticas-post.js?v=233").then((m) => m.abrirEstatisticas(post)) },
+    post.autorId === eu.uid && { rotulo: "Estatísticas", icone: "graf", fn: () => import("./estatisticas-post.js?v=234").then((m) => m.abrirEstatisticas(post)) },
     post.autorId === eu.uid && { rotulo: "Editar publicação", icone: "lapis", fn: () => editarPublicacao(post, () => { mexeuNaPub(post.id); c.replaceWith(cartaoPost(post)); }) },
     post.autorId === eu.uid && { rotulo: "Público da publicação", sub: temPublico(post) ? resumoPublico(post.publico) : "", icone: "pessoa-mais", fn: () => editarPublicoDoPost(post, () => c.replaceWith(cartaoPost(post))) },
     post.autorId !== eu.uid && { rotulo: silenciado(post.autorId) ? `Mostrar ${nome.textContent} de novo` : `Silenciar ${nome.textContent}`, icone: "restringir",
@@ -889,7 +890,7 @@ async function pintarLateral() {
 }
 
 // ---------- Diário no app do Android (26/12/2026) ----------
-// O app desenha o Diário a partir desta página, que continua montando e gravando tudo. O Explorar, a página de um lugar ou # e tudo
+// O app desenha o Diário e o Explorar (27/12/2026) a partir desta página, que continua montando e gravando tudo. A busca, a página de um lugar ou # e tudo
 // o que abre por cima (Flash, Vídeos, comentários, publicar) continuam sendo a página.
 function blocosDoDiario() {
   const l = [], por = (x) => { if (x && !x.hidden && x.getClientRects().length) l.push(x); };
@@ -902,16 +903,17 @@ function ligarDiarioNoApp() {
   if (location.search && !/^\?aba=/.test(location.search)) return;
   let pronto = false;
   telaApp = ligarTelaNativa({
-    nome: "diario", some: true, segue: true, avisaTroca: true, guardado: (x) => [...prontas.values()].some((g) => g.no?.contains(x)),
-    topo: () => [document.querySelector("header.topo"), $("abasDiario")], // abas embaixo da marca (26/12/2026: embaixo do flash foi testado e o dono mandou voltar)
-    blocos: blocosDoDiario,
+    nome: () => (aba === "explorar" ? "explorar" : "diario"), some: true, segue: true, avisaTroca: true, guardado: (x) => [...prontas.values()].some((g) => g.no?.contains(x)),
+    topo: () => [document.querySelector("header.topo"), $(aba === "explorar" ? "abasExplorar" : "abasDiario")], // abas embaixo da marca (26/12/2026: embaixo do flash foi testado e o dono mandou voltar)
+    blocos: () => (aba === "explorar" ? blocosDoExplorar() : blocosDoDiario()),
     flut: () => [$("btnComporFeed"), document.querySelector(".hf-novas.on"), document.querySelector(".pub-guardada.dentro")].filter(Boolean),
-    pronta: () => pronto && aba === "diario" && !tagAtual && !localAtual,
-    atualizar: () => Promise.all([atualizarDiario(), atualizarBarraFlash()]),
+    pronta: () => (aba === "explorar" ? explorarPronto() : pronto && !tagAtual && !localAtual),
+    atualizar: () => (aba === "explorar" ? recarregarExplorar() : Promise.all([atualizarDiario(), atualizarBarraFlash()])),
     menuDaPagina: (titulo, ops, nota) => abrirOpcoes(titulo, ops, nota),
   });
   // O app entrou por cima: vídeo que já tocava aqui para (quem toca é ele).
   if (telaApp) new MutationObserver(() => { if (telaApp.cobre()) document.querySelectorAll("#listaFeed video").forEach((v) => { if (!v.paused) v.pause(); }); }).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+  ligarExplorarNoApp((y) => { if (y === null) telaApp?.mudou(0); else telaApp?.ir(y); });
   if (telaApp) Promise.race([primeirasPublicacoes, new Promise((ok) => setTimeout(ok, 9000))]).then(() => { pronto = true; window.__hfTelaPronta = true; telaApp.mudou(0); });
 }
 

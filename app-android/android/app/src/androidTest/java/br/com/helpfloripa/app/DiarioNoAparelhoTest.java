@@ -95,6 +95,14 @@ public class DiarioNoAparelhoTest {
         arrastar(v.getWidth() * .5f, v.getHeight() * .45f, 0, v.getHeight() * .45f); assertTrue("puxar " + pediu, pediu.contains("puxar"));
         JSONObject[] k = {null}; ins.runOnMainSync(() -> k[0] = v.copia()); assertTrue("cópia para a próxima vez", k[0].getJSONArray("ordem").length() > 2 && k[0].optInt("some") == 1);
     }
+    /** O Explorar (t-explorar-nativo.mjs 360): grade com quadrinhos lado a lado, segurar, abas, e a lista do Em alta. */
+    @Test public void explorar() throws Exception {
+        montar("explorar-modelo.json"); foto("explorar-1"); toque("Pesquisar", 60); toque("Em alta", 60); assertTrue("busca e abas " + pediu, pediu.contains("toque:Pesquisar") && pediu.contains("toque:Em alta"));
+        toque("Publicação de", 60); assertTrue("tocar no quadrinho " + pediu, pediu.stream().anyMatch(x -> x.startsWith("toque:Publicação de")));
+        toque("Publicação de", 900); assertTrue("segurar " + pediu, pediu.stream().anyMatch(x -> x.startsWith("segurar:Publicação de")));
+        arrastar(v.getWidth() / 2f, v.getHeight() * .8f, 0, -v.getHeight() * .55f); assertTrue("rolou", rolagem() > 60); foto("explorar-2");
+        montar("explorar-alta-modelo.json"); foto("explorar-3"); toque("1º em alta", 60); assertTrue("linha do Em alta " + pediu, pediu.stream().anyMatch(x -> x.startsWith("toque:1º em alta")));
+    }
     @Test public void claro() throws Exception { montar("feed-modelo-claro.json"); foto("feed-5-claro"); }
     /** Vídeo tocando no lugar dele: files/video.mp4 no lugar da 1ª foto. */
     @Test public void video() throws Exception {

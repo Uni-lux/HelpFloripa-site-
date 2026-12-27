@@ -38,7 +38,7 @@ const top2 = await ordemTrilho("trilhoTop");
 ok(top2.map((x) => x.t).join() === top.map((x) => x.t).join(), "recarregar o Início não muda a ordem");
 // Explorar: busca de negócios.
 await p.goto(p.url().replace(/index\.html.*/, "feed.html?aba=explorar"));
-await p.waitForSelector("#buscaPessoas", { timeout: 20000 });
+await p.waitForSelector("#exploraGrade .exp-tile, #exploraGrade .exp-vazio", { timeout: 20000 }); await p.locator("#btnBuscaExp").click();
 await p.fill("#buscaPessoas", "zeta");
 await p.waitForSelector(".linha-neg", { timeout: 20000 }); await p.waitForTimeout(2500);
 await p.locator("#abasBusca button", { hasText: "Negócios" }).click(); await p.waitForTimeout(1500);

@@ -47,8 +47,8 @@ await p.goto("http://127.0.0.1:5057/feed.html?aba=explorar"); await p.waitForTim
 ok(await p.locator("#titPessoas").isHidden() && await p.locator("#listaPessoas").isHidden(), "Explorar sem 'Ativos recentemente'");
 ok(!(await p.locator("#painelExplorar").textContent()).includes("Ativos recentemente"), "texto 'Ativos recentemente' sumiu");
 ok(await p.locator("#painelExplorar .sug-cartao, #painelExplorar .sug-linha").count() === 0, "Explorar sem sugestões (ficam no Diário)");
-await p.locator("#buscaPessoas").fill("ed"); await p.waitForTimeout(1500);
-ok(await p.locator("#titPessoas").isVisible() && await p.locator("#listaPessoas .linha").count() >= 1, "busca mostra os resultados");
+await p.locator("#btnBuscaExp").click(); await p.locator("#buscaPessoas").fill("ed"); await p.waitForTimeout(1500);
+ok(await p.locator("#expBusca").isVisible() && await p.locator("#listaPessoas .linha").count() >= 1, "busca mostra os resultados");
 await p.locator("#buscaPessoas").fill(""); await p.waitForTimeout(500);
 // 3) Mensagens: a lista de conversas só com a bolinha verde; o "Online agora" fica no "+" (Nova conversa)
 await p.goto("http://127.0.0.1:5057/mensagens.html");

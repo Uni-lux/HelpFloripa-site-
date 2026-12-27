@@ -46,13 +46,13 @@ ok(titulos.slice(0, 7).every((t) => !t.includes("São Paulo")) && titulos.length
 await p.locator("#filtrosComunidade button", { hasText: "Achados e perdidos" }).click();
 ok(await p.locator("#trilhoComunidade .cm-mini").count() === 2, "filtro Achados e perdidos: 2");
 await p.goto(BASE + "feed.html"); await p.waitForTimeout(2500);
-await p.locator("#barraRede [data-barra=explorar]").click();
+await p.locator("#barraRede [data-barra=explorar]").click(); await p.locator("#abasExplorar [data-exp=comunidade]").click();
 await p.waitForSelector("#secComunidade:not([hidden]) .cm-mini", { timeout: 30000 }); await p.waitForTimeout(1500);
 await p.locator("#secComunidade").scrollIntoViewIfNeeded(); await p.evaluate(() => window.scrollBy(0, -60)); await p.waitForTimeout(500);
 await p.screenshot({ path: "saida/previa-explorar-comunidade.png" });
-const tExp = await p.locator("#exploraComunidade .cm-mini strong").allTextContents();
-ok((await p.textContent("#titComunidade")).includes("Florianópolis") && tExp.slice(0, 7).every((t) => !t.includes("São Paulo")), "Explorar: Comunidade da cidade da pessoa primeiro");
-await p.fill("#buscaPessoas", "quarto"); await p.waitForTimeout(3500);
+const tExp = await p.locator("#secComunidade .cm-mini strong").allTextContents();
+ok(tExp.length >= 7 && tExp.slice(0, 7).every((t) => !t.includes("São Paulo")), "Explorar: Comunidade da cidade da pessoa primeiro");
+await p.locator("#btnBuscaExp").click(); await p.fill("#buscaPessoas", "quarto"); await p.waitForTimeout(3500);
 await p.screenshot({ path: "saida/previa-explorar-busca.png" });
 ok(await p.locator("#listaPessoas .cm-mini").count() === 1 && (await p.textContent("#abasBusca")).includes("Comunidade"), "busca \"quarto\": aba Comunidade e a vaga encontrada");
 await B.browser.close();
