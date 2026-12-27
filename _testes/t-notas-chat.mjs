@@ -25,8 +25,8 @@ const q = p.frameLocator("#quadroMinhasNotas");
 await q.locator("#ntNova").waitFor({ timeout: 20000 });
 const fr = p.frame({ url: /notas\.html/ });
 ok(await fr.evaluate(() => document.documentElement.classList.contains("embutido")), "notas em modo embutido");
-ok(!(await q.locator(".topo").isVisible()) && !(await q.locator("#barraRede").count()), "sem o topo do site e sem a barra de baixo");
-await q.locator("#ntNova").click(); await q.locator(".nt-op", { hasText: "Nota em branco" }).click(); await p.waitForTimeout(400);
+ok(await q.locator("#ntCab").isVisible() && !(await p.locator("#notasPane > .chat-top").isVisible()) && !(await q.locator("#barraRede").count()), "um topo só (o da página) e sem a barra de baixo");
+await q.locator("#ntNova").click(); await p.waitForTimeout(400);
 await q.locator("#edTitulo").fill("Lista do mercado");
 await q.locator("#edTexto").fill("[ ] arroz\n[ ] feijão\n[x] café");
 await p.waitForTimeout(900);
@@ -41,7 +41,7 @@ ok(linha.includes("Lista do mercado") && +(await p.locator("#convNotas .notas-ta
 await p.screenshot({ path: "saida/notas-chat-previa.png" });
 // pela seta do topo
 await p.locator("#convNotas").click(); await p.waitForTimeout(500);
-await p.locator("#btnFecharNotas").click(); await p.waitForTimeout(500);
+await q.locator("#ntCab [data-voltar]").click(); await p.waitForTimeout(500);
 ok(!(await p.locator("#notasPane").isVisible()), "seta do topo volta para a lista");
 // abrir uma conversa depois esconde as notas
 await p.locator("#convNotas").click(); await p.waitForTimeout(400);
@@ -64,6 +64,6 @@ const msgs = r.frames().find((f) => /mensagens\.html/.test(f.url()));
 await msgs.locator("#convNotas").waitFor({ timeout: 20000 });
 await msgs.locator("#convNotas").click(); await r.waitForTimeout(3000);
 ok(/rede\.html/.test(r.url()), "na rede, abrir as notas não sai da rede");
-ok(!!r.frames().find((f) => /notas\.html/.test(f.url())), "notas carregadas dentro do quadro das Mensagens");
+ok(!!r.frames().find((f) => /notas\.html/.test(f.url())), "notas abertas dentro da rede");
 await r.screenshot({ path: "saida/notas-chat-rede.png" });
 process.exit();

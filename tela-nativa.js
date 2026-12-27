@@ -5,7 +5,7 @@
 //   app → página: window.__hfTelaDoApp({ acao: "toque" | "segurar" | "puxar" | "menu" | "resposta" | "aviso", ... }) (telas-nativas.js, na casca).
 // Janela, folha ou visor aberto na página: a tela do app sai da frente e volta quando fecha.
 import { retratar, rgb, n1 } from "./retrato.js?v=7";
-import { camadaAberta, camadaSolta, ladosDeCima, irParaOLado } from "./deslizar-flash.js?v=22";
+import { camadaAberta, camadaSolta, ladosDeCima, irParaOLado } from "./deslizar-flash.js?v=23";
 import { casca } from "./quadro-rede.js?v=6";
 
 /** op: { nome, topo() → elemento fixo de cima (ou lista deles, um embaixo do outro), blocos() → elementos na ordem da página, pronta(), atualizar(),
@@ -111,7 +111,7 @@ export function ligarTelaNativa(op) {
       manda({ menu: vezMenu, t: titulo, nota, s: [{ t: "", l: l.map((o, n) => ({ n, r: o.rotulo, s: o.sub || "", p: o.perigo ? 1 : 0, ...("marcado" in o ? { m: o.marcado ? 1 : 0 } : { i: o.icone || "" }) })) }], ic: icones(l) });
     },
     perguntar: (o) => new Promise((ok) => { perg?.ok(false); perg = { id: ++vezMenu, ok }; manda({ perg: vezMenu, t: o.titulo, x: o.texto || "", b: o.ok || "OK", n: o.soOk ? "" : o.cancelar || "Cancelar", p: o.cor === "normal" ? 0 : 1 }); }),
-    aviso(t, fn) { avisoFn = fn || null; manda({ aviso: String(t ?? ""), b: fn ? "Abrir" : "" }); }
+    aviso(t, fn, rotulo = "Abrir") { avisoFn = fn || null; manda({ aviso: String(t ?? ""), b: fn ? rotulo : "" }); }
   };
   // Os ícones do menu vêm do próprio HTML (o app não precisa ter o desenho).
   function icones(l) { const r = {}; for (const o of l) { const k = o.icone; if (!k || r[k] || !document.getElementById("i-" + k)) continue; const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("class", "i"); s.innerHTML = `<use href="#i-${k}"/>`; s.style.cssText = "position:fixed;left:0;top:0;width:24px;height:24px;visibility:visible"; const cx = document.createElement("div"); cx.style.cssText = "position:fixed;left:-99px;top:0;width:24px;height:24px"; cx.appendChild(s); document.documentElement.appendChild(cx); const d = retratar(cx, { rico: true }); cx.remove(); const p = d?.l.find((x) => x[0] === "p"); if (p) r[k] = [p[5], p[6], p[7].map((q) => [q[0], q[1] ? 1 : 0, q[2] ? 1 : 0, q[3]])]; } return r; }
@@ -137,8 +137,11 @@ export function ligarTelaNativa(op) {
     pediu = performance.now();
     switch (o.acao) {
       case "toque": case "segurar": {
-        const el = achar(o); if (!el || camadaAberta()) return mudou();
-        if (o.nome && o.nome !== (el.getAttribute("aria-label") || el.textContent || "").trim().slice(0, 80)) return mudou(); // toque guardado antes de a página chegar: só no mesmo botão
+        for (let i = 0; camadaAberta() && i < 9; i++) { mudou(); await new Promise((r) => setTimeout(r, 50)); } // uma janela ainda está sumindo: o toque espera por ela em vez de se perder
+        // Toque dado na cópia, antes de a página chegar: os números dos botões podem ser outros. Vale o mesmo nome, se só houver um com ele.
+        let el = achar(o); const nomeDe = (x) => (x.getAttribute("aria-label") || x.textContent || "").trim().slice(0, 80);
+        if (o.nome && (!el || nomeDe(el) !== o.nome)) { const l = [...cliqueTopo, ...[...feitos.values()].flatMap((f) => f.clic), ...Object.values(cliqueFlut).flat()].filter((x) => x?.isConnected && nomeDe(x) === o.nome); el = l.length === 1 ? l[0] : null; }
+        if (!el || camadaAberta()) return mudou();
         juntoDoApp(o.y);
         if (el._hfGesto && !(await comGesto())) { canal()?.folga(8000); return; } // não chegou o toque: a página aparece para a pessoa tocar nela
         if (o.acao === "segurar") el._hfSegurar?.(); else apertar(el, o.fx, o.fy);

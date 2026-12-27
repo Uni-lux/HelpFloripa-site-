@@ -92,6 +92,12 @@ public class PerfilNoAparelhoTest {
         montar("config-modelo-claro.json"); foto("perfil-5-config-claro");
     }
     /** Meu diário e Conexões: saida/diario-modelo*.json e conexoes-modelo*.json (t-social-nativo.mjs). */
+    /** Notas e Suporte (27/12/2026); modelos de t-notas-suporte-app.mjs [claro]. */
+    @Test public void notasSuporte() throws Exception {
+        montar("notas-modelo.json"); foto("ns-1-notas"); toque("Pesquisar", 60); toque("Tarefas", 60); assertTrue("toques " + pediu, pediu.contains("toque:Pesquisar nas notas") && pediu.stream().anyMatch(x -> x.startsWith("toque:Tarefas")));
+        montar("suporte-modelo.json"); foto("ns-2-suporte"); toque("Novo chamado", 60); assertTrue("toques " + pediu, pediu.contains("toque:Novo chamado"));
+        montar("notas-modelo-claro.json"); foto("ns-3-notas-claro"); montar("suporte-modelo-claro.json"); foto("ns-4-suporte-claro");
+    }
     @Test public void diario() throws Exception {
         montar("diario-modelo.json"); foto("diario-1"); toque("Mais opções", 60); toque("Conexões", 60); assertTrue("toques " + pediu, pediu.contains("toque:Mais opções") && pediu.contains("toque:Conexões"));
         toque("Destaque Viagens", 900); assertTrue("segurar o destaque " + pediu, pediu.contains("segurar:Destaque Viagens"));

@@ -17,7 +17,7 @@ import {
   fotosDoPost, urlSegura, lerResumosEstrelas, escolherLocal as escolherLugar, CORES_FIG, temaFig, comMencoes, uidsMencionados,
   responderNoChat, cartaoRespostaCaixa, comPerfilDeQuemRespondeu, fecharFolha, ajudaPublico, votosDaEnquete
 , proteger, ehProtegido, ligarStorage, publicacaoGuardada, abrirCompositor, abrirCompositorCom
-} from "./rede.js?v=266";
+} from "./rede.js?v=267";
 import { FILTROS, semFiltro, aplicarFiltro, imagemFiltrada, FiltroGL } from "./filtros-foto.js?v=4";
 import { lerPlano, nivelPlano } from "./planos-base.js?v=17";
 import { combinaPublico, leitorDe, temPublico, resumoPublico, publicoParaGravar } from "./publico-alvo.js?v=1";
@@ -29,7 +29,7 @@ import { flashesDoNegocio, avisarFlashNegocio } from "./flash-negocio.js?v=31";
 import { minhaPosicao } from "./perto.js?v=3";
 import { lerFlashTexto, pegarGuardado } from "./flash-direto.js?v=1";
 import { criarPronto, criarNativo, esperaPronta } from "./criar-nativo.js?v=2";
-import { flashPronto, ligarFlashNativo } from "./flash-nativo.js?v=5";
+import { flashPronto, ligarFlashNativo } from "./flash-nativo.js?v=6";
 import { comoChegar } from "./como-chegar.js?v=12";
 import { ehVideo, naMemoria, duracaoVideo, subirVideo, erroVideo, partesDoVideo, comTrecho, ligarTrecho, trechoDe, MAX_PARTES, PARTE_S, comCapa, quadroDoVideo, capaValida } from "./video-arquivo.js?v=7";
 import { enviarEmSegundoPlano } from "./envio-fundo.js?v=3";
@@ -4122,132 +4122,52 @@ async function salvarConfigFlash(c) {
 }
 // Configurações do Flash (cartões por assunto): seus flashes agora, quem vê, onde publicar, respostas,
 // câmera e vídeo, salvar no aparelho e menções. Tudo em usuarios/{uid}.flashConfig (só a própria pessoa).
+// 27/12/2026 (pedido do dono): no padrão das outras configurações — linha com o nome e o valor à direita; a explicação vai dentro de cada opção.
 export function abrirConfigFlash() {
-  const raiz = el("div", "cfg2");
-  abrirLista("Configurações do Flash").appendChild(raiz);
-  const corpo = raiz;
+  const corpo = el("div", "cfgv cfgf"); abrirLista("Configurações do Flash").appendChild(corpo);
   let meusNeg = null, ativos = null, nRasc = null;
-  lerRascunhos().then((l) => { nRasc = l.length; if (corpo.isConnected) pintar(); });
+  lerRascunhos().then((l) => { nRasc = l.length; if (corpo.isConnected) pintar(); }).catch(() => {});
+  const salvar = async (mud) => { await salvarConfigFlash({ ...configFlash(), ...mud }); pintar(); };
+  const fecharLista = () => $("folhaLista")?.querySelector("[data-fechar]")?.click(), depois = (fn) => { fecharLista(); setTimeout(fn, 280); };
   const pintar = () => {
-    const c = configFlash();
-    const salvar = async (mud) => { await salvarConfigFlash({ ...configFlash(), ...mud }); pintar(); };
-    corpo.replaceChildren();
-    const cartao = (ic, cor, titulo, sub) => {
-      const k = el("section", "cfg2-card");
-      const cab = el("div", "cfg2-cab");
-      const t = el("span", "cfg2-ic"); t.appendChild(icone(ic, "i s"));
-      const tx = el("div", "cfg2-tx"); tx.append(el("h3", null, titulo)); if (sub) tx.append(el("p", null, sub));
-      cab.append(t, tx); k.appendChild(cab); corpo.appendChild(k);
-      return k;
-    };
-    const linha = (rot, sub, dir, fn) => {
-      const b = el(fn ? "button" : "div", "cfg2-linha"); if (fn) { b.type = "button"; b.addEventListener("click", fn); }
-      const tx = el("span", "tx"); tx.append(el("strong", null, rot)); if (sub) tx.append(el("small", null, sub));
-      b.append(tx); if (dir) b.append(dir); return b;
-    };
-    const chave = (on, fn) => {
-      const l = el("label", "switch"); const i = el("input"); i.type = "checkbox"; i.checked = on;
-      i.addEventListener("change", () => fn(i.checked)); l.append(i, el("span")); l.addEventListener("click", (e) => e.stopPropagation()); return l;
-    };
-    const opcoes = (k, valores, atual, fn) => {
-      const g = el("div", "cfg2-seg"); g.setAttribute("role", "radiogroup");
-      valores.forEach(([v, rot, sub]) => {
-        const b = el("button", "cfg2-op" + (v === atual ? " on" : "")); b.type = "button"; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(v === atual));
-        b.append(el("span", "radio"), el("span", "tx")); b.lastChild.append(el("strong", null, rot)); if (sub) b.lastChild.append(el("small", null, sub));
-        b.addEventListener("click", () => { if (v !== atual) fn(v); });
-        g.appendChild(b);
-      });
-      k.appendChild(g);
-    };
-    const seta = () => icone("avancar", "i xs cfg2-seta");
-
-    // 1) Seus flashes agora
-    const k0 = cartao("raio", "#ff8a00", "Seus flashes agora", ativos == null ? "Carregando..." : ativos.length ? `${ativos.length} ${ativos.length === 1 ? "flash no ar" : "flashes no ar"} · somem 24 h depois de publicados` : "Nenhum flash no ar agora.");
-    const acoes0 = el("div", "cfg2-acoes");
-    if (ativos?.length) { const v = el("button", "btn sec mini", "Ver e quem viu"); v.type = "button"; v.addEventListener("click", () => { fecharLista(); porAutor.set(eu.uid, ativos); abrirVisor(eu.uid, { so: true }); }); acoes0.appendChild(v); }
-    const nv = el("button", "btn pri mini", "Novo flash"); nv.type = "button"; nv.addEventListener("click", () => { fecharLista(); novoFlash(); }); acoes0.appendChild(nv);
-    k0.appendChild(acoes0);
-
-    // 2) Quem vê
-    const k1 = cartao("olho", "#00adee", "Quem vê os seus flashes", "Cada flash começa para todos que seguem você (ou para o público padrão abaixo). No criador: a estrela verde manda só para os Amigos próximos e o alvo escolhe o público daquele flash.");
-    k1.append(
-      linha("Amigos próximos", c.amigos.length ? `${c.amigos.length} na lista` : "Ninguém na lista ainda", seta(), async () => { const l = await escolherPessoas("Amigos próximos", c.amigos); if (l) await salvarConfigFlash({ ...configFlash(), amigos: l }); abrirConfigFlash(); }),
-      linha("Público padrão", c.alvo ? resumoPublico(c.alvo) : "Todos (sem filtro de lugar, idade ou gênero)", seta(), async () => {
+    const c = configFlash(), partes = [];
+    const grupo = (titulo, ...linhas) => { const g = el("div", "cfgv-grupo"); g.append(...linhas.filter(Boolean)); partes.push(...(titulo ? [el("h3", null, titulo)] : []), g); };
+    const linha = (rot, val, fn, perigo) => { const b = el("button", "cfgv-ir" + (perigo ? " perigo" : "")); b.type = "button"; const tx = el("span", "txt"); tx.appendChild(el("b", null, rot)); b.append(tx); if (val) b.append(el("span", "val", String(val))); const s = icone("avancar", "i s"); s.classList.add("seta"); b.append(s); b.addEventListener("click", fn); return b; };
+    const chave = (rot, on, fn) => { const l = el("label", "cfgv-ir"), tx = el("span", "txt"), sw = el("span", "switch"), i = el("input"); tx.appendChild(el("b", null, rot)); i.type = "checkbox"; i.checked = on; i.addEventListener("change", () => fn(i.checked)); sw.append(i, el("span")); l.append(tx, sw); return l; };
+    const escolha = (rot, k, valores, nota) => linha(rot, valores.find(([v]) => v === c[k])?.[1], () => abrirOpcoes(rot, valores.map(([v, r]) => ({ rotulo: r, marcado: v === c[k], fn: () => salvar({ [k]: v }) })), nota));
+    grupo("", ativos?.length ? linha("Seus flashes no ar", ativos.length, () => { fecharLista(); porAutor.set(eu.uid, ativos); abrirVisor(eu.uid, { so: true }); }) : null, linha("Novo flash", "", () => { fecharLista(); novoFlash(); }));
+    grupo("Quem vê",
+      linha("Amigos próximos", c.amigos.length || "Ninguém", async () => { const l = await escolherPessoas("Amigos próximos", c.amigos); if (l) await salvarConfigFlash({ ...configFlash(), amigos: l }); abrirConfigFlash(); }),
+      linha("Público padrão", c.alvo ? resumoPublico(c.alvo) : "Todos", async () => {
         fecharLista();
         const v = await escolherPublico(c.alvo, { ...ajudaPublico(), sub: "Público padrão dos flashes novos", flash: true });
         if (v !== undefined) { await salvarConfigFlash({ ...configFlash(), alvo: v ? (publicoParaGravar(v) || null) : null }); toast(v ? `Flashes novos vão para: ${resumoPublico(v)}` : "Flashes novos vão para todos"); }
         setTimeout(() => abrirConfigFlash(), 120);
       }),
-      linha("Ocultar flash de", c.ocultarDe.length ? `${c.ocultarDe.length} ${c.ocultarDe.length === 1 ? "pessoa não vê" : "pessoas não veem"} (e não sabem disso)` : "Ninguém oculto", seta(), async () => { const l = await escolherPessoas("Ocultar flash de", c.ocultarDe); if (l) await salvarConfigFlash({ ...configFlash(), ocultarDe: l }); abrirConfigFlash(); })
-    );
-
-    // 3) Onde publicar por padrão (só para quem tem negócio)
+      linha("Ocultar de", c.ocultarDe.length || "Ninguém", async () => { const l = await escolherPessoas("Ocultar flash de", c.ocultarDe); if (l) await salvarConfigFlash({ ...configFlash(), ocultarDe: l }); abrirConfigFlash(); }),
+      escolha("Quem pode responder", "respostas", [["todos", "Todos"], ["seguindo", "Quem eu sigo"], ["ninguem", "Ninguém"]], "Vale para respostas e reações, que chegam no Mensagens."),
+      (() => { const a = linha("Quem pode mencionar você", "", () => depois(() => irPagina("configuracoes.html#publicacoes"))); return a; })());
     if (meusNeg?.length) {
-      const k2 = cartao("loja", "#2fbf71", "Onde publicar por padrão", "Já vem marcado no \"Publicar em\" (dá para mudar em cada flash).");
-      const neg = new Set(c.ondeNegocios.filter((id) => meusNeg.some((n) => n.id === id)));
-      k2.appendChild(linha("Seu perfil", "Diário e o anel do seu perfil", chave(c.ondePerfil, (on) => { if (!on && !neg.size) { toast("Deixe pelo menos um lugar marcado."); pintar(); return; } salvar({ ondePerfil: on }); })));
-      meusNeg.forEach((n) => k2.appendChild(linha(n.nome || "Negócio", "Perfil do negócio", chave(neg.has(n.id), (on) => {
-        if (on) neg.add(n.id); else neg.delete(n.id);
-        if (!neg.size && !c.ondePerfil) { toast("Deixe pelo menos um lugar marcado."); pintar(); return; }
-        salvar({ ondeNegocios: [...neg] });
-      }))));
+      const neg = new Set(c.ondeNegocios.filter((id) => meusNeg.some((n) => n.id === id))), um = () => { toast("Deixe pelo menos um lugar marcado."); pintar(); };
+      grupo("Publicar em", chave("Seu perfil", c.ondePerfil, (on) => (!on && !neg.size ? um() : salvar({ ondePerfil: on }))),
+        ...meusNeg.map((n) => chave(n.nome || "Negócio", neg.has(n.id), (on) => { if (on) neg.add(n.id); else neg.delete(n.id); if (!neg.size && !c.ondePerfil) um(); else salvar({ ondeNegocios: [...neg] }); })));
     }
-
-    // 4) Criar flash: como o criador abre, figurinhas e rascunhos
-    const kc = cartao("lapis", "", "Criar flash", "Figurinhas: Enquete, Teste (quiz com a resposta certa), Perguntas, Contagem, Menção, Negócios, Localização, Hashtag, Emoji, Horário e Data. Desfazer e refazer guardam até 40 passos.");
-    opcoes(kc, [["foto", "Começar em Foto", "Câmera ou galeria"], ["texto", "Começar em Texto", "Fundo colorido para escrever"]], c.modoInicial, (v) => salvar({ modoInicial: v }));
-    kc.append(
-      linha("Perguntar antes de sair", "Ao fechar com algo feito: salvar como rascunho, descartar ou continuar. Desligado, fecha e descarta direto", chave(c.perguntarRascunho, (on) => salvar({ perguntarRascunho: on }))),
-      linha("Rascunhos", nRasc == null ? "Carregando..." : nRasc ? `${nRasc} ${nRasc === 1 ? "rascunho guardado" : "rascunhos guardados"} neste aparelho (até 10)` : "Nenhum rascunho neste aparelho", seta(), () => {
-        fecharLista(); setTimeout(() => abrirRascunhos((rr) => abrirCriador({ rascunho: rr })), 280);
-      })
-    );
-    if (nRasc) {
-      const ap = el("button", "btn sec mini", "Apagar todos os rascunhos"); ap.type = "button";
-      ap.addEventListener("click", async () => {
+    grupo("Criar", escolha("Começar em", "modoInicial", [["foto", "Foto"], ["texto", "Texto"]]), chave("Abrir a câmera direto", c.cameraDireto, (on) => salvar({ cameraDireto: on })), chave("Vídeos com som", c.somVideo, (on) => salvar({ somVideo: on })),
+      chave("Perguntar antes de descartar", c.perguntarRascunho, (on) => salvar({ perguntarRascunho: on })),
+      nRasc ? linha("Rascunhos", nRasc, () => abrirOpcoes("Rascunhos", [{ rotulo: "Ver os rascunhos", icone: "rascunho", fn: () => depois(() => abrirRascunhos((rr) => abrirCriador({ rascunho: rr }))) }, { rotulo: "Apagar todos", icone: "lixo", perigo: true, fn: async () => {
         if (!await confirmarHF({ titulo: "Apagar todos os rascunhos?", texto: `Os ${nRasc} rascunhos deste aparelho somem. Não dá para desfazer.`, ok: "Apagar", icone: "lixo" })) return;
-        for (const x of await lerRascunhos()) await apagarRascunho(x.id).catch(() => {});
-        nRasc = 0; toast("Rascunhos apagados"); pintar();
-      });
-      const w = el("div", "cfg2-acoes"); w.appendChild(ap); kc.appendChild(w);
-    }
-
-    // 5) Respostas e reações
-    const k3 = cartao("chat", "#7c5cff", "Respostas e reações", "Respostas e reações chegam no Mensagens como cartão do flash. Votos da enquete, respostas do teste e da caixa de perguntas ficam na Atividade do flash (toque em Visualizações).");
-    opcoes(k3, [["todos", "Todos que veem"], ["seguindo", "Só quem você segue"], ["ninguem", "Ninguém", "Desliga respostas e reações"]], c.respostas, (v) => salvar({ respostas: v }));
-
-    // 5) Câmera e vídeo
-    const k4 = cartao("camera", "#ff3d7f", "Câmera e vídeo");
-    k4.append(
-      linha("Abrir a câmera direto", "Ao criar um flash, já abre a câmera do app (se você deu permissão)", chave(c.cameraDireto, (on) => salvar({ cameraDireto: on }))),
-      linha("Vídeos com som", "Os vídeos dos flashes começam com o som ligado", chave(c.somVideo, (on) => salvar({ somVideo: on })))
-    );
-
-    // 6) Arquivo, destaques e salvar no aparelho
-    const k5 = cartao("relogio", "", "Arquivo e destaques", "Depois de 24 horas o flash sai do Diário e fica guardado no seu arquivo. Só você vê o arquivo.");
-    k5.append(
-      linha("Guardar no arquivo", "Desligado, os flashes são apagados depois de 24 horas (menos os que estão num destaque)", chave(c.arquivo, (on) => salvar({ arquivo: on }))),
-      linha("Ver o arquivo", "Seus flashes antigos, para ver de novo ou pôr num destaque", seta(), () => { fecharLista(); setTimeout(() => abrirArquivo(), 280); }),
-      linha("Novo destaque", "Junte flashes num destaque do seu perfil (fica para sempre)", seta(), () => { fecharLista(); setTimeout(() => novoDestaque(), 280); }),
-      linha("Salvar no aparelho", "Guarda uma cópia de cada flash de foto ou texto que você publicar", chave(c.salvarAparelho, (on) => salvar({ salvarAparelho: on })))
-    );
-
-    // 7) Menções
-    const k6 = cartao("pessoa-mais", "#00adee", "Menções e negócios", "Até 10 pessoas e 10 negócios por flash, marcados de uma vez. Cada um pode ficar na tela, só na lista (“Mencionados” e “Negócios”) ou oculto: recebe o aviso, mas só você vê, com o olho cortado.");
-    k6.appendChild(el("p", "cfg2-nota cfg2-limites", "Contra spam, cada flash aceita até 5 hashtags, 10 textos, 12 emojis, 1 localização e 30 figurinhas no total. Letras repetidas demais (“kkkkkkkkk”) ficam com 5."));
-    const a = el("a", "cfg2-linha"); a.href = "configuracoes.html#publicacoes";
-    a.append(el("span", "tx"), seta()); a.firstChild.append(el("strong", null, "Quem pode mencionar você"), el("small", null, "Ajuste em Configurações → Diário e Flash"));
-    k6.appendChild(a);
-
-    corpo.appendChild(el("p", "cfg2-nota", "As escolhas valem para os próximos flashes. Os que já estão no ar continuam como foram publicados."));
+        for (const x of await lerRascunhos()) await apagarRascunho(x.id).catch(() => {}); nRasc = 0; toast("Rascunhos apagados"); pintar();
+      } }])) : null);
+    grupo("Depois de 24 horas", chave("Guardar no arquivo", c.arquivo, async (on) => { if (!on && !await confirmarHF({ titulo: "Parar de guardar?", texto: "Os flashes passam a ser apagados depois de 24 horas, menos os que estão num destaque.", ok: "Parar de guardar", icone: "relogio" })) { pintar(); return; } salvar({ arquivo: on }); }),
+      linha("Ver o arquivo", "", () => depois(() => abrirArquivo())), linha("Novo destaque", "", () => depois(() => novoDestaque())), chave("Salvar uma cópia no aparelho", c.salvarAparelho, (on) => salvar({ salvarAparelho: on })));
+    corpo.replaceChildren(...partes);
   };
-  const fecharLista = () => $("folhaLista")?.querySelector("[data-fechar]")?.click();
   pintar();
   // Dados que precisam de leitura: seus flashes no ar e os seus negócios.
   flashesNoArDe(eu.uid).then((docs) => {
     ativos = docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) })).filter(ativo).sort((a, b) => ms(a.criadoEm) - ms(b.criadoEm));
     if (corpo.isConnected) pintar();
-  }).catch(() => { ativos = []; if (corpo.isConnected) pintar(); });
+  }).catch(() => {});
   fb.getDocs(fb.query(fb.collection(fb.db, "negocios"), fb.where("donoId", "==", eu.uid), fb.limit(8))).then((x) => {
     meusNeg = x.docs.map((d) => ({ id: d.id, ...d.data() })).filter((n) => PAGINA_NEGOCIO[n.tipo] && /^[A-Za-z0-9]+_(servicos|delivery|lojinha|imoveis|saude|automotivo)$/.test(n.id));
     if (meusNeg.length && corpo.isConnected) pintar();

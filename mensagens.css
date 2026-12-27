@@ -1710,7 +1710,8 @@ html:has(> body.com-barra), body.com-barra { overflow-x: clip; }
 
 /* Foto de perfil própria das Notas (19/12/2026, pedido dele): bloquinho com tarefas e lápis (notas-avatar.webp,
    gerado por scripts/arte/gerar-notas-avatar.py). */
-.notas-av, :root[data-theme="light"] .notas-av { background: #0a4a63 url("notas-avatar.webp?v=2") center / cover no-repeat; box-shadow: none; }
+.notas-av, :root[data-theme="light"] .notas-av { background: #1f2327 url("notas-avatar.webp?v=3") center / cover no-repeat; box-shadow: none; }
+.notas-pane > .chat-top { display: none; } /* o topo é o da própria página (notas.html) */
 .notas-av .i { display: none; }
 
 /* ===== "Lida" que se vê (20/12/2026, pedido do dono): o azul do ✓✓ sumia no balão azul e no áudio. Agora lida e áudio

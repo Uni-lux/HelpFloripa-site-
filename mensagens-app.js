@@ -11,10 +11,10 @@ import { definirLeitor, proteger, marcar } from "./protecao.js?v=5";
 import { respostaDoPerfil } from "./servidor.js?v=8";
 import { salvarPerfil } from "./funcoes.js?v=9";
 import { docRapido, docsRapido } from "./rapido.js?v=1";
-import { ligarDeslizarFlash, camadaAberta } from "./deslizar-flash.js?v=22";
-import { ligarPuxar } from "./puxar-atualizar.js?v=21";
+import { ligarDeslizarFlash, camadaAberta } from "./deslizar-flash.js?v=23";
+import { ligarPuxar } from "./puxar-atualizar.js?v=22";
 import { ligarQuadro, casca, abrirPorCima } from "./quadro-rede.js?v=6";
-import { nativaLigada, podeTestarNativa, ligarNativa } from "./msgs-nativa.js?v=12";
+import { nativaLigada, podeTestarNativa, ligarNativa } from "./msgs-nativa.js?v=13";
 import { ligarConversaNativa } from "./conversa-nativa.js?v=12";
 import { textoDoFlash, guardarParaAbrir } from "./flash-direto.js?v=1";
 ligarQuadro(); // dentro da rede (rede.html): os itens da barra trocam de aba sem recarregar
@@ -3809,7 +3809,7 @@ const maiusc = (t) => String(t).charAt(0).toUpperCase() + String(t).slice(1);
 let vitrineMod = null;
 function carregarVitrine() {
   if (!document.querySelector("link[data-vitrine]")) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "vitrine.css?v=47"; l.dataset.vitrine = ""; document.head.appendChild(l); }
-  return (vitrineMod ||= import("./vitrine.js?v=161"));
+  return (vitrineMod ||= import("./vitrine.js?v=162"));
 }
 function usarCartaoNaConversa(uid, cartao) {
   document.querySelectorAll(".vt-modal").forEach((m) => m.remove());
@@ -7071,6 +7071,7 @@ function itemNotas() {
 }
 const minhasNotasAbertas = () => !$("notasPane").hidden;
 function abrirMinhasNotas({ historico = true } = {}) {
+  if (historico && porCimaDaqui("notas.html")) return;
   if (ativa) fecharConversa({ historico: false });
   fecharPaineis();
   const q = $("quadroMinhasNotas");
@@ -7091,6 +7092,7 @@ function fecharMinhasNotas({ historico = true } = {}) {
   renderizarLista();
 }
 $("btnFecharNotas").addEventListener("click", () => fecharMinhasNotas());
+window.__hfFecharNotas = () => fecharMinhasNotas(); // a seta de dentro da página das Notas
 // a página das notas grava no aparelho: a prévia da lista acompanha
 addEventListener("storage", (e) => { if (e.key === `hf-notas-${eu?.uid}`) { avisarNativa(); const it = $("convNotas"); if (it) it.replaceWith(itemNotas()); } });
 
@@ -7177,7 +7179,10 @@ $("cfgNativa").addEventListener("change", (e) => {
 // Ajuda e suporte sem sair das mensagens
 // ======================================================
 // link: abre direto um chamado ou aviso (suporte.html?chamado=... / ?aviso=...).
+// No celular, dentro da rede, Suporte e Notas abrem por cima (rede-app.js abrirPagina), desenhados pelo app; no computador, no painel e ao lado da lista.
+const porCimaDaqui = (url) => !embutido && matchMedia("(max-width: 820px)").matches && abrirPorCima(url);
 function abrirSuporte(link = "") {
+  if (porCimaDaqui(typeof link === "string" && link ? link : "suporte.html")) return;
   const q = $("quadroSuporte");
   if (typeof link === "string" && link) q.src = link;
   else if (!q.getAttribute("src")) q.src = "suporte.html";

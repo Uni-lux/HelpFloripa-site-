@@ -18,11 +18,9 @@
   </script>
   <style>
     /* Dentro das Mensagens: sem o topo do site, sem a barra de baixo e sem o título (a conversa já tem) */
-    html.embutido .topo, html.embutido .barra-rede, html.embutido #barraRede, html.embutido .nt-tit h1 { display: none !important; }
+    html.embutido .barra-rede, html.embutido #barraRede { display: none !important; }
     html.embutido body.com-barra { padding-bottom: 0; }
     html.embutido body.com-barra::after { display: none; }
-    .nt-tit h1 { display: flex; align-items: center; gap: 10px; }
-    .nt-av { width: 36px; height: 36px; border-radius: 50%; flex: none; }
   </style>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
   <!-- Só mostra a página depois de confirmar o login (auth-guard.js; sem conta vai para o login) -->
@@ -49,53 +47,35 @@
       document.documentElement.dataset.theme = escuro ? "dark" : "light";
     })();
   </script>
-  <link rel="stylesheet" href="rede.css?v=155" />
-  <link rel="stylesheet" href="notas.css?v=7" />
+  <link rel="stylesheet" href="rede.css?v=156" />
+  <link rel="stylesheet" href="notas.css?v=8" />
   <script type="module" src="firebase.js"></script>
   <script type="module" src="auth-guard.js"></script>
-  <script type="module" src="notas.js?v=128"></script>
+  <script type="module" src="notas.js?v=129"></script>
 </head>
 <body class="com-barra">
-  <header class="topo">
-    <a href="index.html" class="icone-btn" aria-label="Início do Help Floripa" title="Início"><svg class="i"><use href="#i-casa"/></svg></a>
-    <span class="topo-espaco" aria-hidden="true"></span>
-    <a href="index.html" class="marca" aria-label="Help Floripa - Início"><strong>HELP <span>FLORIPA</span></strong><small>TUDO EM UM SÓ LUGAR</small></a>
-    <a href="notificacoes.html" class="icone-btn" aria-label="Notificações" title="Notificações"><svg class="i"><use href="#i-sino"/></svg><b class="ponto-badge" id="badgeAvisos" hidden></b></a>
-    <a href="configuracoes.html" class="icone-btn" aria-label="Configurações" title="Configurações"><svg class="i"><use href="#i-config"/></svg></a>
+  <header class="topo topo-app nt-cab" id="ntCab">
+    <a href="mensagens.html" class="icone-btn" data-voltar aria-label="Voltar" title="Voltar"><svg class="i"><use href="#i-voltar"/></svg></a>
+    <h1 class="topo-tit">Notas</h1>
+    <button type="button" class="icone-btn" id="ntLupa" aria-label="Pesquisar nas notas" title="Pesquisar"><svg class="nt-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.500 4.500"/></svg></button>
+    <button type="button" class="icone-btn" id="ntMenu" aria-label="Mais opções" title="Mais opções"><svg class="nt-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.300"/><circle cx="12" cy="12" r="1.300"/><circle cx="19" cy="12" r="1.300"/></svg></button>
   </header>
-  <main class="pagina nt-pagina" id="ntPagina">
-    <section class="nt-topo">
-      <img class="nt-av" src="notas-avatar.webp?v=2" alt="" width="44" height="44">
-      <div class="nt-tit">
-        <h1>Notas</h1>
-        <p id="ntResumo">Suas anotações, ideias e estratégias. Só você vê.</p>
-      </div>
-    </section>
+  <!-- A busca toma o lugar do topo; fechada, a tela do app volta (tela-nativa.js). -->
+  <div class="nt-procurar" id="ntProcurar" role="search" hidden>
+    <button type="button" class="icone-btn" data-fechar aria-label="Fechar a pesquisa"><svg class="i"><use href="#i-voltar"/></svg></button>
+    <input type="search" id="ntBusca" placeholder="Pesquisar" aria-label="Pesquisar nas notas" autocomplete="off" />
+  </div>
+  <main class="pagina cfgv nt-pagina" id="ntPagina">
     <div class="nt-visoes" role="tablist" aria-label="Ver">
       <button type="button" role="tab" data-visao="notas" aria-selected="true">Notas</button>
       <button type="button" role="tab" data-visao="tarefas" aria-selected="false">Tarefas <b hidden></b></button>
       <button type="button" role="tab" data-visao="agenda" aria-selected="false">Agenda</button>
     </div>
-    <div class="nt-linha">
-      <div class="nt-busca">
-        <svg class="nt-i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
-        <input type="search" id="ntBusca" placeholder="Pesquisar" aria-label="Pesquisar nas notas" autocomplete="off" />
-      </div>
-      <button type="button" class="nt-ib nt-menu" id="ntMenu" aria-label="Organizar as notas: selecionar, ordenar, pastas, arquivo e lixeira" title="Organizar"><svg class="nt-i" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></svg></button>
-    </div>
-    <div class="nt-filtros" id="ntFiltros" role="tablist" aria-label="Pastas e filtros" data-sem-deslizar></div>
+    <div class="nt-filtros" id="ntFiltros" role="tablist" aria-label="Pastas" data-sem-deslizar hidden></div>
     <div class="nt-painel" id="ntPainel" hidden></div>
     <div class="nt-aviso" id="ntAviso" hidden></div>
     <div class="nt-grade" id="ntGrade"><p class="nt-vazio">Carregando...</p></div>
   </main>
-  <!-- Caixa de digitação no jeito de uma conversa (12/11/2026, pedido dele): escreve e envia = nota nova na hora. -->
-  <form class="nt-comp" id="ntComp" autocomplete="off">
-    <button type="button" class="nt-comp-mais" id="ntNova" aria-label="Mais opções: lista de tarefas e modelos" title="Lista de tarefas e modelos"><svg class="nt-i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
-    <div class="nt-comp-campo">
-      <textarea id="ntRapida" rows="1" maxlength="20000" placeholder="Escreva uma nota…" aria-label="Escreva uma nota"></textarea>
-      <button type="button" class="nt-comp-lista" id="ntRapidaLista" aria-label="Começar uma lista de tarefas" title="Lista de tarefas"><svg class="nt-i" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg></button>
-    </div>
-    <button type="submit" class="nt-comp-enviar" id="ntRapidaEnviar" aria-label="Salvar a nota" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12 3 4.8a.6.6 0 0 1 .84-.66l16.3 7.3a.6.6 0 0 1 0 1.1l-16.3 7.3A.6.6 0 0 1 3 19.2L4.5 12zm0 0h7"/></svg></button>
-  </form>
+  <button type="button" class="fab-hf" id="ntNova" aria-label="Nova nota" title="Nova nota"><span class="tc-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span></button>
 </body>
 </html>

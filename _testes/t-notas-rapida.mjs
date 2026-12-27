@@ -24,22 +24,14 @@ ok(await cb.count() === 1 && !(await cb.isChecked()), "configuração 'Atalho pa
 await p.evaluate(() => { const i = document.querySelector('[data-cfg-bool="atalhoNotas"]'); i.checked = true; i.dispatchEvent(new Event("change")); });
 await p.waitForTimeout(600);
 ok(await p.locator("#convNotas").count() === 1, "ligar nas configurações põe as Notas de volta");
-// página das notas: caixa de digitação
+// página das notas: "+" abre a nota em branco e o voltar guarda (27/12/2026: no lugar da caixa de digitação)
 const q = await A.ctx.newPage(); q.on("pageerror", (e) => erros.push(e.message));
 await q.setViewportSize({ width: 390, height: 844 });
-await q.goto("http://127.0.0.1:5057/notas.html"); await q.waitForSelector("#ntRapida", { timeout: 20000 }); await q.waitForTimeout(800);
-ok(await q.locator("#ntRapidaEnviar").isDisabled(), "botão de enviar desligado sem texto");
-await q.locator("#ntRapida").fill(`Comprar tinta ${marca}\nfalar com o pintor amanhã`);
-ok(!(await q.locator("#ntRapidaEnviar").isDisabled()), "com texto o botão liga");
-await q.locator("#ntRapidaEnviar").click(); await q.waitForTimeout(700);
-ok(await q.locator(".nt-card", { hasText: `Comprar tinta ${marca}` }).count() === 1, "enviar cria a nota na lista");
-ok(await q.locator("#ntRapida").inputValue() === "", "a caixa fica vazia depois de salvar");
-await q.locator("#ntRapidaLista").click(); await q.keyboard.type(`pão ${marca}`);
-ok((await q.locator("#ntRapida").inputValue()).startsWith(`[ ] pão ${marca}`), "botão de lista começa uma tarefa");
-await q.locator("#ntRapidaEnviar").click(); await q.waitForTimeout(600);
-ok(await q.locator(".nt-card", { hasText: `pão ${marca}` }).count() === 1, "lista de tarefas salva pela caixa");
-const r = await q.evaluate(() => { const c = document.getElementById("ntComp").getBoundingClientRect(); return { b: c.bottom, h: innerHeight, w: c.width, sw: document.documentElement.scrollWidth, vw: innerWidth }; });
-ok(r.b <= r.h && r.sw <= r.vw, `caixa embaixo e sem passar da largura (${Math.round(r.b)}/${r.h})`);
-await q.screenshot({ path: "saida/nr-notas.png" });
+await q.goto("http://127.0.0.1:5057/notas.html"); await q.waitForSelector("#ntGrade .nt-card, #ntGrade .nt-vazio b", { timeout: 20000 }); await q.waitForTimeout(800);
+await q.locator("#ntNova").tap(); await q.locator("#edTexto").fill(`Comprar tinta ${marca}\nfalar com o pintor amanhã`); await q.waitForTimeout(700); await q.locator(".nt-ed [data-fechar]").tap(); await q.waitForTimeout(400);
+ok(await q.locator(".nt-card", { hasText: `Comprar tinta ${marca}` }).count() === 1, "+ cria a nota e ela entra na lista");
+await q.locator("[data-visao=tarefas]").tap(); await q.locator("#ntNova").tap(); await q.locator(".nt-folha textarea").fill(`pão ${marca}`); await q.locator(".nt-folha .nt-pri").tap(); await q.waitForTimeout(500);
+ok(await q.locator(".nt-tl", { hasText: `pão ${marca}` }).count() === 1, "nas Tarefas, + põe na lista de tarefas");
+ok(await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "sem passar da largura"); await q.screenshot({ path: "saida/nr-notas.png" });
 ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
 await A.browser.close();

@@ -5,7 +5,6 @@
 // - Visor: tocar nas beiradas passa/volta mesmo num flash com publicação; o balão "Ver publicação" só no miolo e só com
 //   toque rápido; deslizar para o lado troca de pessoa (o cartão acompanha o dedo).
 // - Visualizações: fita dos seus flashes, ações da pessoa (Mensagem, Ver perfil, Ocultar flashes).
-// - Configurações do Flash: ícones sem cor.
 // Uso: node t-flash-teclado.mjs (rodar seed.mjs antes)
 process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8085";
 import { initializeApp } from "firebase-admin/app"; import { getFirestore, Timestamp } from "firebase-admin/firestore";
@@ -102,11 +101,7 @@ await p.locator(".flash-figs .fv-perg").focus();
 await comTeclado(".flash-figs", "Caixa de perguntas");
 await p.locator(".flash-figs .fe-pronto").tap(); await p.waitForTimeout(300);
 // configurações: ícones sem cor
-await p.locator(".flash-quemve").tap(); await p.waitForTimeout(250); await p.locator(".fq-cfg").tap(); await p.waitForSelector(".cfg2-ic", { timeout: 5000 });
-const cores = await p.locator(".cfg2-ic").evaluateAll((l) => [...new Set(l.map((e) => getComputedStyle(e).backgroundImage + "|" + getComputedStyle(e).color))]);
-ok(cores.length === 1 && cores[0].startsWith("none"), "Configurações do Flash: ícones sem cor, todos iguais → " + cores[0]);
 await p.screenshot({ path: "saida/ft-config.png" });
-await p.locator("#folhaLista.aberta [data-fechar]").first().click(); await p.waitForTimeout(300);
 // publica e confere o desenho alinhado à esquerda
 await p.locator(".flash-publicar").tap();
 await p.waitForSelector(".flash-criar", { state: "detached", timeout: 15000 }).catch(() => {}); await p.waitForSelector(".hf-envio.ok, .hf-envio.erro", { timeout: 60000 }).catch(() => {});

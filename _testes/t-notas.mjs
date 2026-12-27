@@ -12,10 +12,10 @@ const p = await entrar(N.ctx, "ana", "notas.html");
 const erros = []; p.on("pageerror", (e) => erros.push(e.message));
 await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(2500);
 await p.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith("hf-notas-")) localStorage.removeItem(k); }); await p.reload(); await p.waitForTimeout(2500);
-ok(await p.locator(".nt-vazio .nt-mm").count() >= 3, "sem notas: convite com modelos");
+await p.waitForSelector(".nt-mm", { timeout: 9000 }); ok(await p.locator(".nt-mm").count() === 6, "sem notas: convite com modelos");
 await p.screenshot({ path: "saida/notas-vazio.png" });
 // 1) modelo Estratégia
-await p.locator("#ntNova").click(); await p.locator(".nt-op", { hasText: "Estratégia" }).click(); await p.waitForTimeout(400);
+await p.locator(".nt-mm", { hasText: "Estratégia" }).click(); await p.waitForTimeout(400);
 ok(await p.locator(".nt-ed").isVisible() && (await p.locator("#edTexto").inputValue()).includes("# Objetivo"), "modelo Estratégia preenchido");
 await p.locator("#edTitulo").fill("Estratégia: lançar o delivery");
 await p.locator("#edTexto").fill("# Objetivo\nVender 50 marmitas por semana ate sexta\n\n# Ações\n[ ] fazer cardapio\n[ ] fotos dos pratos\n[x] abrir perfil no Help Floripa");
@@ -41,13 +41,13 @@ ok((await p.locator("#edTexto").inputValue()).endsWith("[ ] divulgar"), "Enter c
 await p.locator("#edPin").click(); await p.waitForTimeout(800);
 await p.locator(".nt-ed [data-fechar]").click(); await p.waitForTimeout(500);
 ok(await p.locator(".nt-card").count() === 1 && await p.locator(".nt-card .nt-pin").count() === 1, "nota salva e fixada");
-ok(await p.locator(".nt-card .nt-prog").isVisible(), "cartão mostra o progresso das tarefas");
+await p.locator("#ntMenu").click(); await p.locator(".nt-op", { hasText: "Ver em grade" }).click(); await p.waitForTimeout(300); ok(await p.locator(".nt-card .nt-prog").isVisible(), "cartão mostra o progresso das tarefas");
 // 2) marcar tarefa no cartão
 const antes = await p.locator(".nt-card .nt-prog > span:last-child").textContent();
 await p.locator(".nt-card .nt-chk input").first().click(); await p.waitForTimeout(400);
 ok(await p.locator(".nt-card .nt-prog > span:last-child").textContent() !== antes, "marcar tarefa direto no cartão");
 // 3) segunda nota, nova pasta
-await p.locator("#ntNova").click(); await p.locator(".nt-op", { hasText: "Nota em branco" }).click(); await p.waitForTimeout(300);
+await p.locator("#ntNova").click(); await p.waitForTimeout(300);
 await p.locator("#edTitulo").fill("Ideias de presente"); await p.locator("#edTexto").fill("• livro\n• perfume #aniversario");
 await p.locator("#edPasta").click(); await p.locator(".nt-op", { hasText: "Ideias" }).click(); await p.waitForTimeout(800);
 await p.locator(".nt-ed [data-fechar]").click(); await p.waitForTimeout(400);
@@ -55,9 +55,9 @@ ok(await p.locator(".nt-secao", { hasText: "Fixadas" }).isVisible() && await p.l
 await p.locator(".nt-chip", { hasText: "Ideias" }).click(); await p.waitForTimeout(200);
 ok(await p.locator(".nt-card").count() === 1, "filtro por pasta");
 await p.locator(".nt-chip", { hasText: "Todas" }).click();
-await p.locator("#ntBusca").fill("perfume"); await p.waitForTimeout(300);
+await p.locator("#ntLupa").click(); await p.locator("#ntBusca").fill("perfume"); await p.waitForTimeout(300);
 ok(await p.locator(".nt-card").count() === 1, "busca no texto");
-await p.locator("#ntBusca").fill(""); await p.waitForTimeout(300);
+await p.locator("#ntProcurar [data-fechar]").click(); await p.waitForTimeout(300);
 await p.screenshot({ path: "saida/notas-lista.png" });
 // 4) na conta
 await p.waitForTimeout(1500);

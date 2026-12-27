@@ -130,7 +130,7 @@ await p.goto(p.url().replace(/feed\.html.*/, "feed.html")); await p.waitForTimeo
 await p.locator(".story-circ").first().locator(".mais").tap();
 await p.waitForSelector(".flash-criar", { timeout: 8000 }); await p.waitForTimeout(600);
 await p.locator(".flash-quemve").tap(); await p.waitForTimeout(250); await p.locator(".fq-cfg").tap(); await p.waitForTimeout(800);
-const linhaPub = p.locator("#folhaLista .cfg2-linha", { hasText: "Público padrão" });
+const linhaPub = p.locator("#folhaLista .cfgv-ir", { hasText: "Público padrão" });
 ok(await linhaPub.count() === 1, "Configurações do Flash: “Público padrão”");
 await linhaPub.tap(); await p.waitForTimeout(800);
 ok(await p.locator(".pa-pagina").count() === 1, "abre a página Público");

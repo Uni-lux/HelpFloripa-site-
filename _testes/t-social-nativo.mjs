@@ -45,7 +45,7 @@ await n(() => window.__hfShell.ir("perfil")); ok(await esperar(async () => await
 // O Firebase de teste só aceita poucas conexões por navegador (HTTP/1.1; o de verdade é HTTP/2): solta as das outras abas.
 await n(() => { for (const f of document.querySelectorAll("iframe")) if (!/usuarios/.test(f.contentWindow.location.href)) f.contentWindow.location.replace("about:blank"); }); await espera(500);
 ok(await tocar("Meu diário") && await esperar(async () => await tela() === "social", 30000), "o ícone abre o Meu diário também na tela do app"); await espera(1800);
-const t1 = await texto();
+await esperar(async () => /Viagens/.test(await texto()) && /Akai Ito/i.test(await texto()), 8000); const t1 = await texto();
 ok(/momentos/.test(t1) && /conexões/.test(t1) && /Akai Ito/i.test(t1) && /Viagens/.test(t1) && /Conexões/.test(t1), "foto, números, abas, destaques e duo no desenho");
 const m1 = await salvar("diario-modelo"); const fotos = Object.values(m1.b).flatMap((r) => r.l).filter((x) => x[0] === "b" && /Foto|Gramado|Trilha|Natal/.test(x[7])).length;
 ok(fotos === 7, `as 7 fotos da galeria (${fotos})`); ok(m1.ordem.length === 5, `5 partes na tela (${m1.ordem.length})`);
@@ -70,6 +70,6 @@ for (const [b, s] of [["Presentes", ".pr-fila"], ["Pets", "#petsNovo"], ["Rede d
 await n(() => window.__hfTelasApp({ acao: "puxar" })); ok(await esperar(() => n(() => window.__n.m.some((m) => m.puxou))), "puxar para atualizar"); await espera(800); ok(await esperar(() => q()?.evaluate(() => window.__hfTelaPronta === true), 25000) && await esperar(async () => await tela() === "social" && /Bruno Reparos/.test(await texto())), "e volta na mesma aba");
 ok(await tocar("Voltar ao perfil") && await esperar(async () => await tela() === "perfil", 25000), "a seta volta ao Perfil"); await esperar(() => perfil()?.evaluate(() => window.__hfTelaPronta === true), 25000);
 // o de outra pessoa continua na página
-await perfil().evaluate((u) => { location.href = "social.html?uid=" + u; }, U.bruno); ok(await vis(false, 25000) && await esperar(() => q()?.evaluate(() => !document.getElementById("conteudo").hidden), 25000), "diário de outra pessoa: na página"); ok(await n(() => !window.__n.visivel), "sem a tela do app por cima");
+await espera(1800); /* a página de cima sai do lugar 1,5 s depois de fechar */ await perfil().evaluate((u) => { location.href = "social.html?uid=" + u; }, U.bruno); ok(await vis(false, 25000) && await esperar(() => q()?.evaluate(() => !document.getElementById("conteudo").hidden), 25000), "diário de outra pessoa: na página"); ok(await n(() => !window.__n.visivel), "sem a tela do app por cima");
 ok(!erros.length, "nenhum erro na página" + (erros.length ? ": " + erros[0] : ""));
 process.exit();
