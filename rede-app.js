@@ -9,11 +9,11 @@
 //   link para outra aba troca de aba. Login e saída mexem na página inteira.
 // API para os quadros: window.__hfShell (quadro-rede.js e deslizar-flash.js usam).
 // =====================================================
-import { guardarSaida } from "./confirmar.js?v=29";
+import { guardarSaida } from "./confirmar.js?v=30";
 import { criarMini } from "./chamada-mini.js?v=4";
 import { ligarSemInternet } from "./sem-internet.js?v=9";
-import { ligarMsgsNativa } from "./msgs-nativa.js?v=14";
-import { ligarTelasNativas } from "./telas-nativas.js?v=14";
+import { ligarMsgsNativa } from "./msgs-nativa.js?v=15";
+import { ligarTelasNativas } from "./telas-nativas.js?v=15";
 import "./app-barras.js?v=1"; // app do Android: barras do celular no tema do site (14/12/2026)
 // App do Android (Play Store): tocar numa notificação abre a página dela. A casca é a janela de cima, então ouve aqui.
 ligarSemInternet(); // a rede (casca de cima) mostra "Sem internet" e "Nova versão" (16/12/2026)
@@ -100,7 +100,7 @@ addEventListener("orientationchange", () => setTimeout(repintarInsets, 300));
 
 // Barra de baixo parada enquanto o quadro troca de página (Perfil → Configurações, Meu diário...; 25/12/2026, prints do dono): ela mora em cada página, e
 // entre uma e outra sumia e voltava. Ao sair fica uma cópia dela aqui, até a da página nova aparecer. Página sem barra: a cópia sai logo.
-const COM_BARRA = /^(feed|mural|mensagens|usuarios|configuracoes|social|alertas|negocios|notas|notificacoes|presentes|suporte|index|servicos|delivery|shopping|imoveis|saude|automotivo)\.html$/;
+const COM_BARRA = /^(feed|mural|mensagens|usuarios|configuracoes|social|alertas|negocios|notificacoes|presentes|index|servicos|delivery|shopping|imoveis|saude|automotivo)\.html$/;
 let barraFixa = null;
 function soltarBarra() { if (!barraFixa) return; clearInterval(barraFixa.t); barraFixa.c.remove(); barraFixa = null; }
 function segurarBarra(id) {
@@ -313,13 +313,13 @@ function abrirPagina(href, w, { aoFechar = null } = {}) {
   f.src = u.href; f.addEventListener("load", () => carregouPagina(eu)); document.body.appendChild(f);
   // O app ainda tem o último desenho dela: aparece já, e a tela de baixo sabe que saiu da frente (senão, voltando logo, ela não reaparecia).
   if (cima?.lembra(u)) { cimas.set("pagina", 1); cima.conferir(); telas?.conferir(); diario?.conferir(); msgs?.conferir(); }
-  else mostrarEspera(true, "Abrindo", 500, true); // sem sinal nenhum a pessoa tocava de novo
+  else mostrarEspera(true, "Abrindo", 500, COM_BARRA.test(p)); // sem sinal nenhum a pessoa tocava de novo
   // Aparece quando já tem o que mostrar (a proteção de login deixa a página invisível até conferir).
   const t0 = Date.now(), olhar = () => {
     if (pagina !== eu || eu.mostrou) return; let ok = Date.now() - t0 > 5000;
     try { const d = f.contentDocument; ok ||= f.contentWindow.location.href !== "about:blank" && d.readyState !== "loading" && !!d.body?.firstElementChild && f.contentWindow.getComputedStyle(d.documentElement).visibility !== "hidden" && f.contentWindow.getComputedStyle(d.documentElement).display !== "none"; } catch { ok = true; }
     // As que são "do app" aparecem prontas (com o conteúdo e a barra), não a página vazia montando.
-    if (ok && Date.now() - t0 < 5000 && DO_APP.test(p)) try { const j = f.contentWindow, d = j.document; ok = cima?.app?.ligada() ? j.__hfTelaPronta === true || !DO_APP.test(nomeArq(j.location)) : !!d.getElementById("barraRede"); } catch {}
+    if (ok && Date.now() - t0 < 5000 && DO_APP.test(p)) try { const j = f.contentWindow, d = j.document; ok = cima?.app?.ligada() ? j.__hfTelaPronta === true || !DO_APP.test(nomeArq(j.location)) : j.__hfTelaPronta === true || !!d.getElementById("barraRede"); } catch {}
     if (!ok) { setTimeout(olhar, 40); return; }
     eu.mostrou = true; mostrarEspera(false); pintarInsets(f.contentWindow); f.classList.add("por-cima"); cimas.set("pagina", 1);
     visivel(QUADRO_DE[atual], false); if (perfilCima) visivel("perfil", false); soltarBarra(); msgs?.conferir(); telas?.conferir(); diario?.conferir(); cima?.conferir();

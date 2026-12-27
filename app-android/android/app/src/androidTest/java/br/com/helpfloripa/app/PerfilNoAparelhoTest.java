@@ -94,8 +94,8 @@ public class PerfilNoAparelhoTest {
     /** Meu diário e Conexões: saida/diario-modelo*.json e conexoes-modelo*.json (t-social-nativo.mjs). */
     /** Notas e Suporte (27/12/2026); modelos de t-notas-suporte-app.mjs [claro]. */
     @Test public void notasSuporte() throws Exception {
-        montar("notas-modelo.json"); foto("ns-1-notas"); toque("Pesquisar", 60); toque("Tarefas", 60); assertTrue("toques " + pediu, pediu.contains("toque:Pesquisar nas notas") && pediu.stream().anyMatch(x -> x.startsWith("toque:Tarefas")));
-        montar("suporte-modelo.json"); foto("ns-2-suporte"); toque("Novo chamado", 60); assertTrue("toques " + pediu, pediu.contains("toque:Novo chamado"));
+        montar("notas-modelo.json"); foto("ns-1-notas"); toque("Pesquisar", 60); toque("Tarefas", 60); toque("Escreva uma nota", 60); toque("Adicionar", 60); assertTrue("toques " + pediu, pediu.contains("toque:Escreva uma nota") && pediu.contains("toque:Adicionar") && pediu.contains("toque:Pesquisar nas notas") && pediu.stream().anyMatch(x -> x.startsWith("toque:Tarefas")));
+        montar("suporte-modelo.json"); foto("ns-2-suporte"); toque("Novo chamado", 60); toque("Avisos", 60); assertTrue("toques " + pediu, pediu.stream().anyMatch(x -> x.startsWith("toque:Novo chamado")) && pediu.contains("toque:Avisos"));
         montar("notas-modelo-claro.json"); foto("ns-3-notas-claro"); montar("suporte-modelo-claro.json"); foto("ns-4-suporte-claro");
     }
     @Test public void diario() throws Exception {

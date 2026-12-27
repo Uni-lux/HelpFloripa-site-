@@ -18,7 +18,7 @@ const p = await entrar(B.ctx, "fabi", "suporte.html");
 const erros = []; p.on("pageerror", (e) => erros.push(e.message));
 await p.waitForSelector("#supLista:not([hidden])", { state: "attached", timeout: 20000 }); await p.waitForTimeout(1500);
 async function novo(n, esperarAviso = false) {
-  await p.locator("#btnNovo").tap(); await p.waitForTimeout(400);
+  await p.locator("#supMais").tap(); await p.locator("#opcoesCorpo button", { hasText: "Novo chamado" }).tap(); await p.waitForTimeout(400);
   await p.locator("#supCatBt").tap(); await p.locator("#opcoesCorpo button").first().tap(); await p.waitForTimeout(500);
   await p.locator("#supAssunto").fill("Chamado de teste " + n);
   await p.locator("#supTexto").fill("Texto do chamado de teste número " + n + ".");

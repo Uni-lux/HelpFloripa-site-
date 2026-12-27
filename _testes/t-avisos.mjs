@@ -45,10 +45,10 @@ await p.goto(BASE + "mensagens.html"); await p.waitForFunction(() => document.ge
 await p.waitForTimeout(1200);
 await p.locator("#btnSuporte").tap(); await p.waitForTimeout(2500);
 const f = p.frameLocator("#quadroSuporte");
-await f.locator("#btnNovo").tap(); await f.locator("#folhaNovo.aberta").waitFor({ timeout: 8000 });
+await f.locator("#supMais").tap(); await f.locator("#opcoesCorpo button", { hasText: "Novo chamado" }).tap(); await f.locator("#folhaNovo.aberta").waitFor({ timeout: 8000 });
 await p.evaluate(() => history.back()); await p.waitForTimeout(700);
 ok(await f.locator("#folhaNovo.aberta").count() === 0 && await p.locator("#painelSuporte.aberto").count() === 1, "suporte nas Mensagens: voltar fecha o Novo chamado e continua no suporte");
-await f.locator("#lnkAjuda").tap(); await p.waitForTimeout(2500);
+await f.locator("#supMais").tap(); await f.locator("#opcoesCorpo button", { hasText: "Central de ajuda" }).tap(); await p.waitForTimeout(2500);
 const urlQuadro = () => p.evaluate(() => document.getElementById("quadroSuporte").contentWindow.location.pathname.split("/").pop());
 ok((await urlQuadro()) === "ajuda.html" && await p.locator("#painelSuporte.aberto").count() === 1 && await f.locator(".volta-suporte").isVisible(), "Central de ajuda abre dentro do suporte (com Voltar ao suporte)");
 await p.screenshot({ path: "saida/ajuda-embutida.png" });
@@ -56,11 +56,11 @@ await p.evaluate(() => history.back()); await p.waitForTimeout(1500);
 ok((await urlQuadro()) === "suporte.html" && await p.locator("#painelSuporte.aberto").count() === 1, "voltar da Central de ajuda volta para o suporte (não para as Mensagens)");
 
 // Reserva: se o "voltar" chega direto nas Mensagens (o celular pula o passo de dentro), fecha só a janela do suporte.
-await f.locator("#btnDenunciar").tap(); await f.locator("#folhaDenunciar.aberta").waitFor({ timeout: 8000 });
+await f.locator("#supMais").tap(); await f.locator("#opcoesCorpo button", { hasText: "Denunciar algu" }).tap(); await f.locator("#folhaDenunciar.aberta").waitFor({ timeout: 8000 });
 await p.evaluate(() => window.dispatchEvent(new PopStateEvent("popstate", { state: {} })));
 await p.waitForTimeout(600);
 ok(await f.locator("#folhaDenunciar.aberta").count() === 0 && await p.locator("#painelSuporte.aberto").count() === 1, "voltar que chega nas Mensagens fecha só o Denunciar (o suporte continua aberto)");
-await f.locator("#btnContestar").tap(); await f.locator("#folhaNovo.aberta").waitFor({ timeout: 8000 });
+await f.locator("#supMais").tap(); await f.locator("#opcoesCorpo button", { hasText: "Contestar" }).tap(); await f.locator("#folhaNovo.aberta").waitFor({ timeout: 8000 });
 await p.evaluate(() => history.back()); await p.waitForTimeout(700);
 ok(await f.locator("#folhaNovo.aberta").count() === 0 && await p.locator("#painelSuporte.aberto").count() === 1, "Contestar decisão: voltar fecha e continua no suporte");
 

@@ -42,7 +42,7 @@ if (P("notas")) {
   await q.locator('.nt-card[data-id="velha"]').click(); await q.locator("#edTexto").fill("Nota velha mudada"); await q.locator(".nt-ed [data-fechar]").first().click();
   ok(await esperar(async () => (await itens.doc("velha").get()).get("texto") === "Nota velha mudada"), "mudou: salva no aparelho e na conta");
   // Nota nova vai para a conta.
-  await q.locator("#ntNova").click(); await q.locator("#edTexto").fill("Nota pela caixa"); await q.locator(".nt-ed [data-fechar]").first().click();
+  await q.locator("#ntNova").click(); await q.locator(".nt-op", { hasText: "Nota completa" }).click(); await q.locator("#edTexto").fill("Nota pela caixa"); await q.locator(".nt-ed [data-fechar]").first().click();
   ok(await esperar(async () => (await itens.get()).docs.some((d) => d.get("texto") === "Nota pela caixa")), "nota nova chega à conta");
   await p.waitForTimeout(1200);
   // Apagada em outro aparelho: some daqui e não volta para a conta.
@@ -81,7 +81,7 @@ if (P("suporte")) {
   await p2.route(/127\.0\.0\.1:8085/, (r) => r.abort()); // banco sem resposta
   // Aparelho sem cópia dos chamados (com a cópia, eles aparecem mesmo sem internet).
   await p2.goto("http://127.0.0.1:5057/robots.txt");
-  await p2.evaluate(async () => { for (const d of await indexedDB.databases()) if (/^firestore/.test(d.name)) await new Promise((r) => { const x = indexedDB.deleteDatabase(d.name); x.onsuccess = x.onerror = x.onblocked = r; }); });
+  await p2.evaluate(async () => { for (const d of await indexedDB.databases()) if (/^firestore/.test(d.name)) await new Promise((r) => { const x = indexedDB.deleteDatabase(d.name); x.onsuccess = x.onerror = x.onblocked = r; }); for (const k of Object.keys(localStorage)) if (k.startsWith("hf-sup-lista-")) localStorage.removeItem(k); });
   await p2.goto("http://127.0.0.1:5057/suporte.html");
   const texto = () => p2.locator("#supLista").innerText();
   await esperar(async () => /Não deu para carregar|nenhum chamado/.test(await texto()), 25000);

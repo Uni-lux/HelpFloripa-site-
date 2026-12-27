@@ -16,7 +16,7 @@ import { casca } from "./quadro-rede.js?v=6";
 const CAMADAS = [
   ".folha.aberta", ".story-visor", ".flash-criar", ".visor-exp", ".reels", "div.hfc", ".hf-confirma-fundo",
   ".pa-pagina", ".foto-grande", ".hfe-fundo", ".esc-lista", ".pv-fundo", ".pl-fundo", ".vt-local-fundo",
-  ".vt-modal", ".hf-den", ".hf-aval", ".hfl", ".cr-fundo", ".nt-ed", ".nt-folha-fundo", ".gaveta.aberta", ".chat-gaveta.aberta", ".painel.aberto", "dialog[open]", ".dc-fundo", ".cm-fundo", ".hp-fundo", ".pc-fundo", ".vc-fundo", ".exp-busca:not([hidden])", ".topico",
+  ".vt-modal", ".hf-den", ".hf-aval", ".hfl", ".cr-fundo", ".nt-ed", ".nt-folha-fundo", ".gaveta.aberta", ".chat-gaveta.aberta", ".painel.aberto", "dialog[open]", ".dc-fundo", ".cm-fundo", ".hp-fundo", ".pc-fundo", ".vc-fundo", ".exp-busca:not([hidden])", ".nt-comp.digitando", ".topico",
 ].join(",");
 // Janela aberta de verdade? As folhas do perfil (usuarios.html) ficam no HTML com aria-modal="true" mesmo FECHADAS:
 // antes qualquer [aria-modal] contava como janela aberta e, por isso, o Perfil não deslizava (04/11/2026).
@@ -144,7 +144,7 @@ function abas() {
 }
 // O dedo para o lado troca as abas DE CIMA da página (26/12/2026, pedido do dono: a barra de baixo já fica perto do dedo; o gesto fica para as de cima, que
 // pedem esticar a mão). A barra de baixo troca só no toque. [fileira de abas, o que anda com o dedo]
-const DE_CIMA = [["#abasDiario", ["#listaFeed"]], ["#abasExplorar", ["#exploraConteudo"]], ["#abasMeuPerfil", ["#gradePosts", "#gradeSalvos"]], [".modos", ["#listaConversas"]], [".nt-visoes", ["#ntGrade"]]];
+const DE_CIMA = [["#abasDiario", ["#listaFeed"]], ["#abasExplorar", ["#exploraConteudo"]], ["#abasMeuPerfil", ["#gradePosts", "#gradeSalvos"]], [".modos", ["#listaConversas"]], [".nt-visoes", ["#ntGrade"]], ["#supAbas", ["#supLista"]]];
 const aVista = (x) => !!x && !x.hidden && x.getClientRects().length > 0;
 function deCima() {
   for (const [f, corpos] of DE_CIMA) {
@@ -251,7 +251,7 @@ export function ligarDeslizarFlash() {
   // O dedo está na tela do app (Diário desenhado pelo Android, telas-nativas.js): o gesto é o mesmo, com as medidas vindas de lá.
   window.__hfGestoApp = {
     comecar(l) {
-      zerar(); if (abas().i < 0 || camadaAberta()) return false;
+      zerar(); if ((abas().i < 0 && !deCima()) || camadaAberta()) return false;
       lado = l === "dir" ? "dir" : "esq"; alvo = destino(lado); if (!alvo || !agarrar()) { zerar(); return false; }
       return true;
     },
@@ -264,7 +264,7 @@ export function ligarDeslizarFlash() {
     const t = e.touches[0];
     if (t.clientX < BORDA || t.clientX > W() - BORDA) return;
     if (!window.firebaseAuth?.currentUser) return;
-    if (abas().i < 0) return;
+    if (abas().i < 0 && !deCima()) return;
     if (camadaAberta() || document.documentElement.classList.contains("hf-volta-flash")) return;
     if (document.body.classList.contains("chat-aberto")) return; // conversa aberta no Mensagens
     const rolam = examinar(e.target);

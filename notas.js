@@ -9,9 +9,11 @@
 // Guardadas NO APARELHO na hora (localStorage hf-notas-<uid>, funciona sem internet) e copiadas para a conta em
 // notas/{uid}/itens/{id} (regra própria: só o dono). Sem a regra publicada, ficam só no aparelho e a página avisa.
 // =====================================================
-import { ligarTelaNativa } from "./tela-nativa.js?v=14";
-import { $, toast, fb, eu, iniciarRede, montarBarraRede } from "./rede.js?v=268";
-import { confirmarHF } from "./confirmar.js?v=29";
+import { ligarQuadro } from "./quadro-rede.js?v=6";
+import { ligarDeslizarFlash } from "./deslizar-flash.js?v=25";
+import { ligarTelaNativa } from "./tela-nativa.js?v=15";
+import { $, toast, fb, eu, iniciarRede } from "./rede.js?v=269";
+import { confirmarHF } from "./confirmar.js?v=30";
 import { ACEITA_DOCS, cartaoDoc, linkDocOk } from "./documentos.js?v=1";
 import { apagarAnexos, enviarPendentes as subirAnexos, lerPendente, MAX_ANEXOS, novoIdAnexo, prepararAnexo } from "./notas-anexos.js?v=1";
 import { pegarDaUrl, receberNaPagina } from "./recebido.js?v=3";
@@ -570,9 +572,10 @@ function cartao(n) {
   const linhasTx = String(n.texto || "").split("\n");
   const pula = n.titulo?.trim() ? 0 : linhasTx.findIndex((l) => l.replace(RE_TAREFA, "").replace(/^#+\s*|^[•\-*]\s+/, "").trim()) + 1; // a linha do título (tituloDe)
   const corpoTx = linhasTx.slice(pula).join("\n");
+  if (!corpoTx.trim() && !resumoAnexos(n)) a.classList.add("so-titulo"); // nota de uma frase: ela inteira, sem a linha de baixo
   a.innerHTML = `${n.fixada ? `<span class="nt-pin" aria-label="Fixada">${ic("pin")}</span>` : ""}
     <h3>${esc(tituloDe(n))}</h3>
-    <p class="nt-1l">${esc(corpoTx.split("\n").map((l) => l.replace(RE_TAREFA, "").replace(/^#+\s*|^[•\-*]\s+/, "").replace(/\*\*/g, "").trim()).filter(Boolean).slice(0, 3).join(" · ") || resumoAnexos(n) || "Sem mais texto")}</p>
+    <p class="nt-1l">${esc(corpoTx.split("\n").map((l) => l.replace(RE_TAREFA, "").replace(/^#+\s*|^[•\-*]\s+/, "").replace(/\*\*/g, "").trim()).filter(Boolean).slice(0, 3).join(" · ") || resumoAnexos(n) || "")}</p>
     <div class="nt-prev">${desenharTexto(corpoTx, 8, pula)}</div>
     ${extras(n)}
     ${tf.total ? `<div class="nt-prog" aria-label="${tf.feitas} de ${tf.total} tarefas feitas"><span class="nt-trilho"><i style="width:${Math.round((tf.feitas / tf.total) * 100)}%"></i></span><span>${tf.feitas}/${tf.total}</span></div>` : ""}
@@ -605,7 +608,7 @@ function pintar() {
   document.querySelectorAll(".nt-visoes [data-visao]").forEach((b) => { b.setAttribute("aria-selected", String(b.dataset.visao === visao)); });
   const nAbertas = todasTarefas().filter((t) => !t.feita).length, bt = document.querySelector('.nt-visoes [data-visao="tarefas"] b'); if (bt) { bt.textContent = nAbertas || ""; bt.hidden = !nAbertas; }
   $("ntPagina").dataset.visao = visao;
-  $("ntNova").setAttribute("aria-label", visao === "tarefas" ? "Nova tarefa" : "Nova nota");
+  const dica = visao === "tarefas" ? "Adicione uma tarefa" : visao === "agenda" ? "Anote para este dia" : "Escreva uma nota"; $("ntRapida").placeholder = dica; $("ntRapida").setAttribute("aria-label", dica);
   pintarFiltros(); pintarPainel(); pintarSelecao();
   if (visao !== "notas") { const g = $("ntGrade"); g.replaceChildren(); if (visao === "tarefas") pintarTarefas(g); else pintarAgenda(g); return; }
   const g = $("ntGrade"), l = filtrados();
@@ -619,7 +622,7 @@ function pintar() {
     else if (filtro === "arquivo") v.innerHTML = `<p><b>Nada arquivado.</b><br>Arquive o que não precisa ver todo dia.</p>`;
     else {
       v.innerHTML = `<p><b>${filtro === "todas" ? "Nenhuma nota ainda" : "Nenhuma nota aqui"}</b><br>Só você vê o que escreve aqui.</p>`;
-      g.append(v); if (filtro !== "todas") return;
+      g.append(v); return;
       const h = document.createElement("h3"), m = document.createElement("div"); h.textContent = "Começar por um modelo"; m.className = "cfgv-grupo";
       MODELOS.forEach(([k, nome]) => { const b = document.createElement("button"); b.type = "button"; b.className = "cfgv-ir nt-mm"; b.innerHTML = `<span class="ic">${ic(IC_MODELO[k])}</span><span class="txt"><b>${esc(nome)}</b></span>${ic("seta", "seta")}`; b.addEventListener("click", () => abrirEditor(null, { modelo: k })); m.appendChild(b); });
       g.append(h, m); return;
@@ -758,11 +761,11 @@ function concluidasNoFim(t) {
 const semConcluidas = (t) => t.split("\n").filter((l) => { const m = l.match(RE_TAREFA); return !m || m[2] === " "; }).join("\n");
 
 // ---------- Editor ----------
-function abrirEditor(nota, { modelo = "", prazo = "", anexo = "" } = {}) {
+function abrirEditor(nota, { modelo = "", prazo = "", anexo = "", lista = false } = {}) {
   const md = MODELOS.find(([k]) => k === modelo);
   const hoje = new Date();
   const preencher = (s) => s.replace("{data}", hoje.toLocaleDateString("pt-BR")).replace("{mes}", MESES[hoje.getMonth()]);
-  const n = nota ? { ...nota } : { id: novoId(), titulo: md ? preencher(md[3]) : "", texto: md ? preencher(md[4]) : "", cor: "", pasta: filtro.startsWith("p:") ? filtro.slice(2) : (md && ["estrategia", "negocio"].includes(md[0]) ? "Estratégias" : ""), fixada: filtro === "fixadas", arquivada: false, lixeira: 0, prazo, criadoEm: agora(), em: agora() };
+  const n = nota ? { ...nota } : { id: novoId(), titulo: md ? preencher(md[3]) : "", texto: md ? preencher(md[4]) : lista ? "[ ] " : "", cor: "", pasta: filtro.startsWith("p:") ? filtro.slice(2) : (md && ["estrategia", "negocio"].includes(md[0]) ? "Estratégias" : ""), fixada: filtro === "fixadas", arquivada: false, lixeira: 0, prazo, criadoEm: agora(), em: agora() };
   let fechada = false, existe = !!nota, verModo = !!(nota && tarefas(nota.texto).total && !nota.lixeira), tSalvar = 0;
   const naLixeira = !!n.lixeira;
   const ed = document.createElement("div"); ed.className = `nt-ed${n.cor ? " cor-" + n.cor : ""}`; ed.dataset.semDeslizar = ""; ed.dataset.semPuxar = "";
@@ -1047,12 +1050,11 @@ function abrirEditor(nota, { modelo = "", prazo = "", anexo = "" } = {}) {
   pintarVer(); pintarAnexos(); pintarComentarios();
   if (anexo) { setTimeout(() => anexar(anexo), 60); return; }
   if (!nota && !md) setTimeout(() => tit.focus(), 80);
-  else if (md) setTimeout(() => { tx.focus(); const p = tx.value.indexOf("[ ] ") >= 0 ? tx.value.indexOf("[ ] ") + 4 : tx.value.length; tx.setSelectionRange(p, p); }, 80);
+  else if (md || lista) setTimeout(() => { tx.focus(); const p = tx.value.indexOf("[ ] ") >= 0 ? tx.value.indexOf("[ ] ") + 4 : tx.value.length; tx.setSelectionRange(p, p); }, 80);
 }
 
-// Na visão Tarefas, o "+" escreve direto na nota "Minhas tarefas" (uma tarefa por linha).
-async function novaTarefa() {
-  const texto = await perguntarTexto("Nova tarefa", "", { max: 1000, linhas: 3, placeholder: "Ex.: pagar a luz 14/11" }); if (!texto) return;
+// Na visão Tarefas, o que se escreve vai direto para a nota "Minhas tarefas" (uma tarefa por linha).
+function novaTarefa(texto) {
   let mt = notas.find((x) => !x.lixeira && !x.arquivada && x.titulo === "Minhas tarefas");
   const novas = texto.split("\n").filter((l) => l.trim()).map((l) => (RE_TAREFA.test(l) ? l : "[ ] " + l.trim())).join("\n");
   if (!mt || (mt.texto.length + novas.length > MAX_TEXTO - 10)) mt = { id: novoId(), titulo: "Minhas tarefas", texto: "", cor: "", pasta: "", fixada: false, arquivada: false, lixeira: 0, prazo: "", criadoEm: agora() };
@@ -1077,7 +1079,6 @@ function avisoDesfazer(texto, desfazer) {
     // Sem internet a conta já é conhecida (login guardado no aparelho): as notas abrem do aparelho do mesmo jeito.
     if (!eu?.uid) { if (!uidPai) $("ntGrade").innerHTML = `<p class="nt-vazio">${esc(navigator.onLine === false ? "Sem internet. Abra as Notas uma vez com internet neste aparelho." : (e.message || "Entre na sua conta."))}</p>`; return; }
   }
-  if (!document.documentElement.classList.contains("embutido")) try { montarBarraRede(""); } catch {}
   if (!uidPai) { mostrar(); ligarPagina(); }
   else if (eu.uid !== uidPai) { notas = []; pastas = [...PASTAS_PADRAO]; apagadas = []; mostrar(); }
   // Sem internet tudo funciona no aparelho; quando a conexão volta, junta com a cópia da conta e envia o que mudou.
@@ -1096,8 +1097,45 @@ async function receberCompartilhado(id) {
   if (!n.texto.trim() && !n.anexos.length) return;
   salvar(n); abrirEditor(n); subirOsAnexos();
 }
+// ---------- Escrever rápido (a barra de baixo) ----------
+// Digita e envia: a nota já está salva e o campo fica pronto para a próxima. Nas Tarefas vira tarefa; na Agenda, vale para o dia escolhido.
+function ligarEscrita() {
+  const f = $("ntComp"), t = $("ntRapida"), env = $("ntRapidaEnviar"), rasc = () => chave() + "-rascunho";
+  const nova = () => ({ id: novoId(), titulo: "", texto: "", cor: "", pasta: filtro.startsWith("p:") ? filtro.slice(2) : "", fixada: false, arquivada: false, lixeira: 0, prazo: visao === "agenda" ? diaSel || hojeIso() : "", criadoEm: agora() });
+  const ajustar = () => {
+    const tem = !!t.value.trim(); f.classList.toggle("tem", tem); env.setAttribute("aria-label", tem ? "Salvar" : "Gravar um áudio");
+    t.style.height = "auto"; t.style.height = Math.min(150, t.scrollHeight) + "px";
+    try { if (t.value) localStorage.setItem(rasc(), t.value); else localStorage.removeItem(rasc()); } catch {}
+  };
+  const enviar = () => {
+    const x = t.value.trim(); if (!x) return;
+    if (visao === "tarefas") novaTarefa(x); else { if (["lixeira", "arquivo", "fixadas"].includes(filtro)) filtro = "todas"; salvar({ ...nova(), texto: x }); }
+    t.value = ""; ajustar(); if (visao !== "agenda") scrollTo({ top: 0 });
+  };
+  // Com a tela desenhada pelo app, o campo de lá é só o desenho: o toque traz este por cima dela, já com o teclado.
+  const parar = () => { if (!f.classList.contains("digitando")) return; f.classList.remove("digitando"); t.blur(); tela?.mudou(); };
+  t.addEventListener("click", () => { if (!window.__hfTelaApp?.cobre()) return; f.classList.add("digitando"); t.focus(); });
+  t._hfGesto = true; env._hfGesto = true;
+  f.addEventListener("focusout", (e) => { if (!f.contains(e.relatedTarget)) setTimeout(() => { if (!f.contains(document.activeElement)) parar(); }, 60); });
+  f.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); if (f.classList.contains("digitando")) parar(); else t.blur(); } });
+  let alto = innerHeight; addEventListener("resize", () => { if (innerHeight - alto > 120) parar(); alto = innerHeight; }); // o teclado fechou
+  document.addEventListener("pointerdown", (e) => { if (!f.contains(e.target)) parar(); });
+  t.addEventListener("input", ajustar);
+  t.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && (e.ctrlKey || e.metaKey || matchMedia("(hover: hover) and (pointer: fine)").matches)) { e.preventDefault(); enviar(); } });
+  env.addEventListener("pointerdown", (e) => { if (f.classList.contains("tem")) e.preventDefault(); }); // o teclado continua aberto
+  env.addEventListener("click", () => { if (t.value.trim()) enviar(); else abrirEditor(null, { anexo: "audio" }); });
+  f.addEventListener("submit", (e) => { e.preventDefault(); enviar(); });
+  $("ntNova").addEventListener("click", async () => {
+    parar(); const prazo = visao === "agenda" ? diaSel || hojeIso() : "";
+    const k = await folha("Adicionar", [["nota", "Nota completa", "nota"], ["lista", "Lista de tarefas", "tarefa"], ["foto", "Foto da galeria", "foto"], ["camera", "Tirar foto", "camera"], ["arquivo", "Arquivo", "clipe"], ["modelo", "Usar um modelo", "modelo"]]);
+    if (k === "modelo") { const m = await folha("Modelos", MODELOS.map(([x, nome]) => [x, nome, IC_MODELO[x]])); if (m) abrirEditor(null, { modelo: m, prazo }); }
+    else if (k === "lista") abrirEditor(null, { lista: true, prazo }); else if (k === "nota") abrirEditor(null, { prazo }); else if (k) abrirEditor(null, { anexo: k, prazo });
+  });
+  try { t.value = localStorage.getItem(rasc()) || ""; } catch {} ajustar();
+}
 function ligarPagina() {
-  $("ntNova").addEventListener("click", () => { if (visao === "tarefas") novaTarefa(); else abrirEditor(null, { prazo: visao === "agenda" ? diaSel || hojeIso() : "" }); });
+  ligarQuadro(); ligarDeslizarFlash();
+  ligarEscrita();
   const cx = $("ntProcurar"), procurar = (sim) => { cx.hidden = !sim; document.body.classList.toggle("nt-procurando", sim); if (sim) { if (visao === "agenda") irVisao("notas"); $("ntBusca").focus(); } else if (busca || $("ntBusca").value) { busca = ""; $("ntBusca").value = ""; pintar(); } tela?.mudou(); };
   $("ntLupa").addEventListener("click", () => procurar(true));
   cx.querySelector("[data-fechar]").addEventListener("click", () => procurar(false));
@@ -1107,18 +1145,17 @@ function ligarPagina() {
   tela = ligarTelaNativa({
     nome: "notas", topo: () => (selecionando && $("ntSel")) || $("ntCab"), pronta: () => cx.hidden && !!$("ntGrade").children.length, atualizar: () => sincronizar(), some: false,
     blocos: () => { const g = $("ntGrade"), l = [...document.querySelectorAll("#ntPagina > :not(#ntGrade)")]; for (const x of g.children) { if (x.matches(".nt-colunas") && visual === "lista") l.push(...x.children); else l.push(x); } return l; },
-    flut: () => [$("ntNova")]
+    flut: () => [$("ntComp")]
   });
-  if (tela) window.__hfTelaPronta = true;
+  window.__hfTelaPronta = true;
   let tBusca = 0;
   $("ntBusca").addEventListener("input", (e) => { clearTimeout(tBusca); tBusca = setTimeout(() => { busca = e.target.value; pintar(); }, 120); });
   document.querySelectorAll(".nt-visoes [data-visao]").forEach((b) => b.addEventListener("click", () => irVisao(b.dataset.visao)));
   $("ntMenu").addEventListener("click", async () => {
     const conta = (f) => { const q = notas.filter(f).length; return q ? String(q) : ""; };
-    const k = await folha("Notas", [["modelo", "Usar um modelo", "modelo"], ["selecionar", "Selecionar várias", "tarefa"], ["visual", visual === "lista" ? "Ver em grade" : "Ver em lista", visual === "lista" ? "grade" : "lista"], ["ordem", "Ordenar", "ordenar", ORDENS.find(([x]) => x === ordem)?.[1]], ["pastas", "Pastas", "pasta"],
+    const k = await folha("Notas", [["selecionar", "Selecionar várias", "tarefa"], ["visual", visual === "lista" ? "Ver em grade" : "Ver em lista", visual === "lista" ? "grade" : "lista"], ["ordem", "Ordenar", "ordenar", ORDENS.find(([x]) => x === ordem)?.[1]], ["pastas", "Pastas", "pasta"],
       ["arquivo", "Arquivo", "arquivo", conta((n) => n.arquivada && !n.lixeira)], ["lixeira", "Lixeira", "lixo", conta((n) => n.lixeira)], ["baixar", "Baixar todas (.txt)", "baixar"]]);
-    if (k === "modelo") { const m = await folha("Modelos", MODELOS.map(([x, nome]) => [x, nome, IC_MODELO[x]])); if (m) abrirEditor(null, { modelo: m }); }
-    else if (k === "selecionar") { visao = "notas"; selecionando = true; pintar(); }
+    if (k === "selecionar") { visao = "notas"; selecionando = true; pintar(); }
     else if (k === "visual") { visual = visual === "lista" ? "grade" : "lista"; visao = "notas"; gravarLocal(); pintar(); }
     else if (k === "ordem") { const o = await folha("Ordenar por", ORDENS.map(([x, nome]) => [x, nome, "ordenar", "", ordem === x ? "on" : ""])); if (o) { ordem = o; visao = "notas"; gravarLocal(); pintar(); } }
     else if (k === "pastas") mexerPastas();

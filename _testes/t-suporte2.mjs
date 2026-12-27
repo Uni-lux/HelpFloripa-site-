@@ -15,9 +15,9 @@ const p = await entrar(B.ctx, "fabi", "suporte.html");
 const nativos = []; p.on("dialog", (d) => { nativos.push(d.message()); d.dismiss().catch(() => {}); });
 const erros = []; p.on("pageerror", (e) => erros.push(e.message));
 await p.waitForSelector("#supLista:not([hidden])", { state: "attached", timeout: 20000 }); await p.waitForTimeout(800);
-ok(await p.locator("#supAtalhos .cfgv-ir").count() === 4, "início: 4 atalhos (Novo chamado, Central de ajuda, Denunciar, Contestar)");
+ok((await p.locator("#supAbas button").allTextContents()).join() === "Em andamento,Encerrados,Avisos", "início: três abas e o resto no +");
 await p.screenshot({ path: "saida/sup-inicio.png" });
-await p.locator("#btnNovo").tap(); await p.waitForTimeout(400);
+await p.locator("#supMais").tap(); await p.locator("#opcoesCorpo button", { hasText: "Novo chamado" }).tap(); await p.waitForTimeout(400);
 await p.locator("#supCatBt").tap(); await p.waitForTimeout(400); ok(await p.locator("#opcoesCorpo button").count() === 8, "novo chamado: 8 assuntos numa lista");
 await p.locator("#opcoesCorpo button", { hasText: "Golpe" }).tap(); await p.waitForTimeout(400);
 ok((await p.locator("#supCatNome").textContent()).includes("Golpe") && (await p.locator("#supDica").textContent()).includes("Não pague nada adiantado"), "escolher Golpe marca o cartão e mostra a dica");
@@ -58,13 +58,13 @@ await p.waitForSelector(".sup-nota .sup-estrelas button", { timeout: 8000 }).cat
 await p.locator(".sup-estrelas button").nth(3).tap();
 await p.locator(".sup-nota textarea").fill("Ajudou bastante.");
 await p.screenshot({ path: "saida/sup-nota.png" });
-await p.locator(".sup-nota .btn.pri").tap(); await p.waitForTimeout(1500);
+await p.locator(".sup-nota .sup-ok").tap(); await p.waitForTimeout(1500);
 const nt = await db.doc(`suporte_notas/${ch.id}`).get();
 ok(nt.exists && nt.data().nota === 4, "nota 4 gravada");
 ok((await p.locator(".sup-nota.feita").textContent()).includes("★★★★☆"), "depois de avaliar: mostra a nota dada");
 await p.locator("#folhaChamado [data-fechar]").tap(); await p.waitForTimeout(400);
 // Denunciar pela busca
-await p.locator("#btnDenunciar").tap(); await p.waitForTimeout(300);
+await p.locator("#supMais").tap(); await p.locator("#opcoesCorpo button", { hasText: "Denunciar algu" }).tap(); await p.waitForTimeout(300);
 await p.locator("#denBusca").fill("bruno"); await p.waitForTimeout(1500);
 await p.locator("#denLista .linha", { hasText: "Bruno" }).first().locator("button", { hasText: "Denunciar" }).tap();
 await p.waitForSelector(".hf-den", { timeout: 6000 }).catch(() => {});

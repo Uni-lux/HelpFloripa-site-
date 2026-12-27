@@ -12,10 +12,10 @@ const p = await entrar(N.ctx, "ana", "notas.html");
 const erros = []; p.on("pageerror", (e) => erros.push(e.message));
 await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(2500);
 await p.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith("hf-notas-")) localStorage.removeItem(k); }); await p.reload(); await p.waitForTimeout(2500);
-await p.waitForSelector(".nt-mm", { timeout: 9000 }); ok(await p.locator(".nt-mm").count() === 6, "sem notas: convite com modelos");
+await p.waitForSelector(".nt-vazio", { timeout: 9000 }); await p.locator("#ntNova").click(); await p.locator(".nt-op", { hasText: "Usar um modelo" }).click(); await p.waitForTimeout(300); ok(await p.locator(".nt-op").count() === 6, "modelos dentro do +");
 await p.screenshot({ path: "saida/notas-vazio.png" });
 // 1) modelo Estratégia
-await p.locator(".nt-mm", { hasText: "Estratégia" }).click(); await p.waitForTimeout(400);
+await p.locator(".nt-op", { hasText: "Estratégia" }).click(); await p.waitForTimeout(400);
 ok(await p.locator(".nt-ed").isVisible() && (await p.locator("#edTexto").inputValue()).includes("# Objetivo"), "modelo Estratégia preenchido");
 await p.locator("#edTitulo").fill("Estratégia: lançar o delivery");
 await p.locator("#edTexto").fill("# Objetivo\nVender 50 marmitas por semana ate sexta\n\n# Ações\n[ ] fazer cardapio\n[ ] fotos dos pratos\n[x] abrir perfil no Help Floripa");
@@ -47,7 +47,7 @@ const antes = await p.locator(".nt-card .nt-prog > span:last-child").textContent
 await p.locator(".nt-card .nt-chk input").first().click(); await p.waitForTimeout(400);
 ok(await p.locator(".nt-card .nt-prog > span:last-child").textContent() !== antes, "marcar tarefa direto no cartão");
 // 3) segunda nota, nova pasta
-await p.locator("#ntNova").click(); await p.waitForTimeout(300);
+await p.locator("#ntNova").click(); await p.locator(".nt-op", { hasText: "Nota completa" }).click(); await p.waitForTimeout(300);
 await p.locator("#edTitulo").fill("Ideias de presente"); await p.locator("#edTexto").fill("• livro\n• perfume #aniversario");
 await p.locator("#edPasta").click(); await p.locator(".nt-op", { hasText: "Ideias" }).click(); await p.waitForTimeout(800);
 await p.locator(".nt-ed [data-fechar]").click(); await p.waitForTimeout(400);

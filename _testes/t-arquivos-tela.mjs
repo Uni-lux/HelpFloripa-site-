@@ -114,7 +114,7 @@ const notas = async () => {
   const n = (await db.collection(`notas/${U.edu}/itens`).get()).docs[0]?.data();
   ok(n?.anexos?.length === 4 && n.anexos.every((a) => a.url && !a.pend) && n.comentarios.length === 2 && n.comentarios[0].ed, "tudo guardado na conta");
   await p.screenshot({ path: "saida/arq-7-lista.png" });
-  await p.locator("#ntBusca").fill("terça"); await p.waitForTimeout(400); ok(await p.locator(".nt-card").count() === 1, "a busca acha pelo comentário"); await p.locator("#ntBusca").fill(""); await p.waitForTimeout(300);
+  await p.locator("#ntLupa").click(); await p.locator("#ntBusca").fill("terça"); await p.waitForTimeout(400); ok(await p.locator(".nt-card").count() === 1, "a busca acha pelo comentário"); await p.goBack(); await p.waitForTimeout(500);
   ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "cabe na largura do celular");
   // duplicar e apagar: o arquivo só sai quando ninguém usa
   await p.locator(".nt-card").first().click(); await p.locator("#edMais").click(); await p.locator(".nt-op", { hasText: "Duplicar" }).click(); await p.waitForTimeout(600);
@@ -124,7 +124,7 @@ const notas = async () => {
   await p.locator(".nt-ed [data-fechar]").first().click(); await p.locator(".nt-card", { hasNotText: "(cópia)" }).first().click(); await tirar(); ok(!(await existe()), "tirar da última nota apaga do servidor");
   semErro(p, "Notas"); void ctx; await browser.close();
   // outro aparelho
-  const o = await abrir("edu", "notas.html"); await o.p.waitForSelector(".nt-extras", { timeout: 20000 }); await o.p.locator(".nt-card", { hasNotText: "(cópia)" }).first().click(); await o.p.waitForSelector(".nt-an-imagem img");
+  const o = await abrir("edu", "notas.html"); await o.p.waitForSelector(".nt-extras", { timeout: 20000, state: "attached" }); await o.p.locator(".nt-card", { hasNotText: "(cópia)" }).first().click(); await o.p.waitForSelector(".nt-an-imagem img");
   ok(await o.p.locator(".nt-com article").count() === 2 && await o.p.waitForFunction(() => document.querySelector(".nt-an-imagem img").naturalWidth > 0, null, { timeout: 10000 }).then(() => true, () => false), "em outro aparelho: comentários e fotos aparecem"); await o.browser.close();
 };
 

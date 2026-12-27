@@ -52,27 +52,28 @@
       document.documentElement.dataset.theme = escuro ? "dark" : "light";
     })();
   </script>
-  <link rel="stylesheet" href="rede.css?v=157" />
+  <link rel="stylesheet" href="rede.css?v=158" />
   <script type="module" src="firebase.js"></script>
   <script type="module" src="auth-guard.js"></script>
-  <script type="module" src="suporte.js?v=270"></script>
+  <script type="module" src="suporte.js?v=271"></script>
 </head>
-<body>
+<body class="sem-barra">
   <header class="topo topo-app">
     <a href="mensagens.html" class="icone-btn" data-voltar aria-label="Voltar" title="Voltar"><svg class="i"><use href="#i-voltar"/></svg></a>
-    <h1 class="topo-tit">Ajuda e suporte</h1>
+    <h1 class="topo-tit">Suporte</h1>
     <span aria-hidden="true"></span>
   </header>
   <main class="pagina cfgv">
-    <div class="cfgv-grupo" id="supAtalhos">
-      <button class="cfgv-ir" type="button" id="btnNovo"><span class="ic"><svg class="i"><use href="#i-chat"/></svg></span><span class="txt"><b>Novo chamado</b></span><svg class="i s seta"><use href="#i-avancar"/></svg></button>
-      <a class="cfgv-ir" href="ajuda.html" target="_top" id="lnkAjuda"><span class="ic"><svg class="i"><use href="#i-ajuda"/></svg></span><span class="txt"><b>Central de ajuda</b></span><svg class="i s seta"><use href="#i-avancar"/></svg></a>
-      <button class="cfgv-ir" type="button" id="btnDenunciar"><span class="ic"><svg class="i"><use href="#i-alerta"/></svg></span><span class="txt"><b>Denunciar alguém</b></span><svg class="i s seta"><use href="#i-avancar"/></svg></button>
-      <button class="cfgv-ir" type="button" id="btnContestar"><span class="ic"><svg class="i"><use href="#i-restringir"/></svg></span><span class="txt"><b>Contestar uma decisão</b></span><svg class="i s seta"><use href="#i-avancar"/></svg></button>
+    <div class="abas-dia sup-abas" id="supAbas" role="tablist" aria-label="Suporte">
+      <button type="button" role="tab" data-aba="andamento" aria-selected="true"><span>Em andamento</span></button>
+      <button type="button" role="tab" data-aba="encerrados" aria-selected="false"><span>Encerrados</span></button>
+      <button type="button" role="tab" data-aba="avisos" aria-selected="false"><span>Avisos</span></button>
     </div>
-    <div class="estado" id="supCarregando"><div class="spinner"></div>Carregando...</div>
+    <div class="estado" id="supCarregando" aria-label="Carregando"><i></i><i></i><i></i><i></i></div>
     <div id="supLista" class="sup-lista" hidden></div>
   </main>
+  <!-- Novo chamado, denunciar, contestar e a Central ficam no "+" -->
+  <button type="button" class="fab-hf" id="supMais" aria-label="Novo chamado e outras opções" title="Novo chamado"><span class="tc-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span></button>
 
   <!-- Novo chamado: escolher o assunto (cartões) e contar o que aconteceu -->
   <div class="folha cheia" id="folhaNovo" role="dialog" aria-modal="true" aria-labelledby="tNovo">
@@ -84,11 +85,11 @@
         <input id="supAssunto" class="sup-txt" maxlength="120" placeholder="Resumo em uma frase" aria-label="Resumo" />
         <textarea id="supTexto" class="sup-txt" maxlength="2000" rows="6" placeholder="Conte o que aconteceu, quando e em qual página" aria-label="Detalhes"></textarea>
         <div class="sup-pe"><span>Nunca envie senhas ou códigos.</span><span id="supCont">0/2000</span></div>
-        <section class="sup-sugestoes" id="supSugestoes" hidden aria-live="polite"></section>
         <div id="supAnexos"></div>
         <button type="button" class="sup-add-anexo" id="supAnexar"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 11.5l-8.3 8.3a5 5 0 01-7.1-7.1l8.6-8.6a3.4 3.4 0 014.8 4.8l-8.6 8.6a1.7 1.7 0 01-2.4-2.4l7.9-7.9"/></svg><span>Anexar foto, vídeo ou PDF</span><small>até 3</small></button>
         <input type="file" id="supArquivo" hidden multiple />
         <p class="sup-previsao" id="supPrevisao" hidden></p>
+        <section class="sup-sugestoes" id="supSugestoes" hidden aria-live="polite"></section>
       </div>
       <div class="folha-rodape"><button type="button" class="sup-ok" id="supEnviar">Enviar</button></div>
     </div>
@@ -115,7 +116,7 @@
         <textarea id="chTexto" maxlength="2000" rows="1" placeholder="Mensagem" aria-label="Responder ao suporte"></textarea>
         <button type="button" class="sup-enviar" id="chEnviar" aria-label="Enviar"><svg class="i"><use href="#i-enviar"/></svg></button>
       </div>
-      <div class="sup-fechado" id="chFechadoBox" hidden><span>Este chamado foi encerrado.</span><button type="button" class="btn sec mini" id="chReabrir">Reabrir</button></div>
+      <div class="sup-fechado" id="chFechadoBox" hidden><span>Chamado encerrado</span><button type="button" class="btn sec mini" id="chReabrir">Reabrir</button></div>
       <button type="button" id="chFechar" hidden></button>
     </div>
   </div>
@@ -166,22 +167,33 @@
     /* 27/12/2026 (pedido do dono): no estilo do app. Linhas curtas, uma cor só, detalhe dentro de cada opção. Também é o que o app desenha (tela-nativa.js). */
     #supLista:not([hidden]) { display: block; }
     #supCarregando { padding: 34px 0; }
-    .sup-item b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .sup-item small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .sup-item small em { font-style: normal; font-weight: 700; color: var(--accent); }
+    .sup-abas { margin: 0 -10px 4px; }
+    #supCarregando { display: grid; gap: 0; padding: 0; } #supCarregando[hidden] { display: none; }
+    #supCarregando i { height: 40px; margin: 14px 4px; border-radius: 10px; background: var(--panel-2); }
+    .sup-item { display: flex; align-items: center; gap: 13px; width: 100%; min-height: 70px; padding: 10px 4px; box-sizing: border-box; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; } .sup-item:active { opacity: .6; }
+    .sup-item + .sup-item { border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
+    .sup-item .ic { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: var(--panel-2); } .sup-item .ic .i { width: 20px; height: 20px; }
+    .sup-item .txt { flex: 1; min-width: 0; display: grid; gap: 3px; }
+    .sup-item b { font-size: 15.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .sup-item.novo b { font-weight: 750; }
+    .sup-item small { color: var(--muted); font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .sup-item small em { font-style: normal; font-weight: 650; color: var(--text); } .sup-item.novo small em { color: var(--accent); }
     .sup-item.grave small em { color: var(--danger); }
-    .sup-item .quando { flex: none; align-self: flex-start; margin-top: 3px; color: var(--muted); font-size: 12.5px; }
-    .sup-ponto { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
-    .sup-mais { width: 100%; min-height: 48px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 14px; font-weight: 650; text-align: left; padding: 0 13px; cursor: pointer; box-shadow: inset 0 1px 0 color-mix(in srgb, var(--line) 55%, transparent); }
-    .sup-vazio { padding: 16px 13px; color: var(--muted); font-size: 14px; line-height: 1.45; }
-    .sup-vazio b { display: block; color: var(--text); font-size: 15px; }
-    .sup-vazio button { display: block; min-height: 44px; margin-top: 6px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-weight: 700; cursor: pointer; }
+    .sup-item .lado { flex: none; align-self: flex-start; display: grid; justify-items: end; gap: 8px; padding-top: 3px; } .sup-item .quando { color: var(--muted); font-size: 12.5px; }
+    .sup-ponto { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
+    .sup-mes { margin: 16px 4px 2px; color: var(--muted); font-size: 13px; font-weight: 600; }
+    .sup-mais { width: 100%; min-height: 48px; border: 0; background: none; color: var(--accent); font: inherit; font-size: 14.5px; font-weight: 650; cursor: pointer; }
+    .sup-vazio { display: grid; justify-items: center; gap: 5px; padding: 64px 24px; color: var(--muted); font-size: 14px; line-height: 1.45; text-align: center; }
+    .sup-vazio b { color: var(--text); font-size: 16.5px; }
+    .sup-vazio button { min-height: 42px; margin-top: 14px; padding: 0 20px; border: 0; border-radius: 12px; background: var(--text); color: var(--bg); font: inherit; font-size: 14.5px; font-weight: 650; cursor: pointer; }
+    .pagina.cfgv { padding-top: 0; padding-bottom: 110px; } body:has(.folha.aberta) .fab-hf { display: none; }
+    .fab-hf { bottom: calc(18px + var(--sab, env(safe-area-inset-bottom, 0px))); }
     /* formulários */
     .folha .folha-corpo.pad { display: grid; gap: 12px; align-content: start; }
     .folha .folha-corpo.pad > [hidden] { display: none; }
     .sup-escolha { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 10px; width: 100%; min-height: 60px; padding: 9px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel-2); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
     .sup-escolha small { color: var(--muted); font-size: 12.5px; } .sup-escolha b { grid-row: 2; font-size: 16px; font-weight: 650; } .sup-escolha .seta { grid-area: 1 / 2 / 3; color: var(--muted); }
     .sup-txt { width: 100%; box-sizing: border-box; padding: 14px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel-2); color: var(--text); font: inherit; font-size: 16px; line-height: 1.45; resize: none; outline: none; }
+    textarea.sup-txt { min-height: 150px; max-height: 45vh; } #folhaNovo .folha-corpo.pad { grid-auto-rows: max-content; } /* com o teclado aberto a linha encolhia e cortava o texto */
     .sup-txt:focus { border-color: var(--muted); } .sup-txt::placeholder { color: var(--muted); opacity: 1; }
     .sup-pe { display: flex; justify-content: space-between; gap: 10px; margin: -6px 4px 0; color: var(--muted); font-size: 12.5px; }
     .sup-dica, .sup-previsao, .sup-nota-tx { margin: 0 4px; color: var(--muted); font-size: 13.5px; line-height: 1.45; } .sup-nota-tx a { color: var(--text); }
@@ -213,6 +225,7 @@
     .sup-de { display: flex; align-items: center; margin: 8px 0 0 4px; color: var(--muted); font-size: 12.5px; font-weight: 650; } .sup-oficial-nome { display: inline-flex; align-items: center; }
     .folha-topo, .sup-topo-tx, .sup-de, .sup-av { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
     .sup-msg .ax-anexo, .sup-msg .ax-doc { margin-top: 6px; }
+    .sup-msg.so-foto { padding: 4px; } .sup-msg.so-foto .ax-anexo { margin: 0; } .sup-msg.so-foto small { padding: 0 8px 3px; }
     .sup-compor-box:empty { display: none; } .sup-compor-box { padding: 8px 12px 0; background: var(--bg); border-top: 1px solid var(--line); } .sup-compor-box .ax-previa { margin: 0; }
     .sup-compor { position: relative; display: flex; gap: 8px; align-items: flex-end; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--bg); }
     .sup-compor textarea { flex: 1; min-height: 46px; max-height: 140px; box-sizing: border-box; resize: none; padding: 11px 50px 11px 16px; border-radius: 23px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); font: inherit; font-size: 16px; line-height: 1.4; outline: none; }
@@ -222,7 +235,7 @@
     .sup-fechado[hidden], .sup-compor[hidden], .sup-add-anexo[hidden] { display: none; }
     .sup-nota { margin: 18px 0 4px; text-align: center; } .sup-nota h3 { margin: 0 0 4px; font-size: 16px; } .sup-nota p { margin: 0 0 10px; color: var(--muted); font-size: 13px; }
     .sup-estrelas { display: flex; justify-content: center; gap: 4px; margin-bottom: 8px; } .sup-estrelas button { width: 46px; height: 46px; border: 0; background: none; padding: 0; cursor: pointer; color: color-mix(in srgb, var(--muted) 45%, transparent); } .sup-estrelas button svg { width: 32px; height: 32px; fill: currentColor; } .sup-estrelas button.on { color: #ffb400; }
-    .sup-nota.feita { color: var(--muted); font-size: 13.5px; } .sup-nota.feita b { color: #ffb400; letter-spacing: 1px; }
+    .sup-nota .sup-txt { min-height: 84px; text-align: left; } .sup-nota .sup-ok { margin-top: 10px; } .sup-nota [hidden] { display: none; } .sup-nota.feita { color: var(--muted); font-size: 13.5px; } .sup-nota.feita b { color: #ffb400; letter-spacing: 1px; }
     .sup-av { width: 36px; height: 36px; flex: none; border-radius: 50%; overflow: hidden; background: #000; display: grid; place-items: center; } .sup-av img { width: 100%; height: 100%; object-fit: cover; }
     .av-cab { display: flex; gap: 10px; align-items: center; } .av-cab div { display: grid; gap: 2px; } .av-cab small { color: var(--muted); font-size: 12.5px; }
     .av-texto { margin: 0; white-space: pre-wrap; line-height: 1.55; font-size: 15.5px; }
