@@ -5,14 +5,14 @@
 // Parâmetros: ?para=UID (enviar para alguém), ?id=PRESENTE (abrir), ?gorjeta=CORRIDA (gorjeta para quem levou),
 // ?negocio=ID (enviar um produto desse negócio), ?aba=enviados.
 // =====================================================
-import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem, montarBarraRede, abrirOpcoes } from "./rede.js?v=276";
+import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem, montarBarraRede, abrirOpcoes } from "./rede.js?v=277";
 import { confirmarHF } from "./confirmar.js?v=31";
 import { tipoChavePix } from "./pix.js?v=3";
 import { valorBR } from "./valor-br.js?v=1"; // "50.00" era lido como 5000
 import { TIPOS_PRESENTE, MIMOS, QUEM_PODE, STATUS_PRESENTE, reaisP, VALOR_MAX_PRESENTE, resumoPresente, proximoPasso } from "./presentes-base.js?v=2";
 import { h, botao, ms, dataCurta, avatar, garantirConversa, irPara, abrirTela, semResposta, vazioRede, linha, grupo } from "./entregas-comum.js?v=50";
 import { iconeEl, iconePresente, iconeMimo } from "./icones-hf.js?v=4";
-import { ligarTelaNativa } from "./tela-nativa.js?v=21";
+import { ligarTelaNativa } from "./tela-nativa.js?v=22";
 import { gravarNaRede } from "./gravar-rede.js?v=1";
 import { docsPorIds } from "./leituras.js?v=9";
 import { EM_BREVE } from "./em-breve.js?v=4";

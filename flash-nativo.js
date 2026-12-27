@@ -5,7 +5,7 @@
 //   app → página: top.__hfFlashDoApp({ acao, ... })
 // Os painéis (figurinhas, menções, quem vê...) abrem na página, transparente, com o editor do app parado atrás ("vidro", como nas telas-nativas.js).
 import { esperaPronta } from "./criar-nativo.js?v=2";
-import { retratar } from "./retrato.js?v=8";
+import { retratar } from "./retrato.js?v=9";
 import { camadasAbertas } from "./deslizar-flash.js?v=30";
 
 const plugin = () => {

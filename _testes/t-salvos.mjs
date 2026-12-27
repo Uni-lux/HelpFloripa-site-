@@ -27,8 +27,8 @@ await pa.evaluate(() => document.querySelectorAll(".flash-criar").forEach((e) =>
 const ab = await pa.locator("#meuPerfil .pf-anel").boundingBox();
 await pa.mouse.move(ab.x + ab.width / 2, ab.y + ab.height / 3); await pa.mouse.down(); await pa.waitForTimeout(650); await pa.mouse.up();
 await pa.waitForSelector(".foto-grande", { timeout: 3000 }).catch(() => {});
-const rots = await pa.locator(".foto-grande .fg-rot").allTextContents();
-ok(rots[0] === "Novo flash" && await pa.locator(".foto-grande .fg-lapis").count() === 1, "foto grande: lápis + Novo flash → " + rots.join(" / "));
+const rots = await pa.locator(".foto-grande .fg-acao").allTextContents();
+ok(rots.includes("Novo flash") && await pa.locator(".foto-grande .fg-lapis").count() === 1, "foto grande: lápis + Novo flash → " + rots.join(" / "));
 await pa.screenshot({ path: "saida/s-foto-grande.png" });
 await pa.locator(".foto-grande .fg-fechar").click(); await pa.waitForTimeout(400);
 // Seguidores: abas, chips, busca
