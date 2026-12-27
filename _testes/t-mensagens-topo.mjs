@@ -37,7 +37,7 @@ await p.waitForSelector("body.chat-aberto"); await p.waitForTimeout(2500);
 const faixa = p.locator("#faixaAtend");
 if (await faixa.isVisible()) {
   const b = await faixa.boundingBox(); const vw = p.viewportSize().width;
-  ok(b.height <= 34 && b.width < vw - 20, `faixa do atendimento é uma pílula pequena (${Math.round(b.width)}×${Math.round(b.height)})`);
+  const topo = await p.locator(".chat-top:visible").first().boundingBox(); ok(b.height <= 34 && Math.abs(b.width - vw) < 2 && Math.abs(b.y - topo.y - topo.height) < 2, `faixa do atendimento: uma linha encostada no topo (${Math.round(b.width)}×${Math.round(b.height)})`);
   await faixa.tap(); await p.waitForTimeout(600);
   ok(await p.locator(".pv-fundo").count() > 0, "tocar na pílula abre a gaveta com tudo");
   await p.keyboard.press("Escape"); await p.goBack().catch(() => {}); await p.waitForTimeout(400);

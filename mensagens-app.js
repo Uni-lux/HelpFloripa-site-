@@ -15,7 +15,7 @@ import { ligarDeslizarFlash, camadaAberta } from "./deslizar-flash.js?v=22";
 import { ligarPuxar } from "./puxar-atualizar.js?v=21";
 import { ligarQuadro, casca, abrirPorCima } from "./quadro-rede.js?v=6";
 import { nativaLigada, podeTestarNativa, ligarNativa } from "./msgs-nativa.js?v=12";
-import { ligarConversaNativa } from "./conversa-nativa.js?v=11";
+import { ligarConversaNativa } from "./conversa-nativa.js?v=12";
 import { textoDoFlash, guardarParaAbrir } from "./flash-direto.js?v=1";
 ligarQuadro(); // dentro da rede (rede.html): os itens da barra trocam de aba sem recarregar
 ligarDeslizarFlash(); // deslizar para o lado na lista de conversas troca de aba da barra de baixo
@@ -3685,7 +3685,7 @@ function pintarAtendimento() {
   const ausente = ausenteAgora(a), sem = semanaDe(a);
   const respOutro = respostaDoPerfil(perfilOutroAtual);
   if (ausente) add("ausente", ms(a.volta) ? `volta ${dataVoltaTxt(a.volta)}` : "", ms(a.volta) ? "Ausente ·" : "Ausente no momento");
-  else if (sem) { const st = situacaoHorario(sem, a.almoco, relogioDe(ufDe(perfilOutroAtual))); add(st.cls, "", st.txt); }
+  else if (sem) { const st = situacaoHorario(sem, a.almoco, relogioDe(ufDe(perfilOutroAtual))); const [agora, ...resto] = st.txt.split(" · "); add(st.cls, resto.length ? "· " + resto.join(" · ") : "", agora); }
   else if (deNegocio && respOutro) add("aberto", `em ${tempoTxt(respOutro.media)}`, "Costuma responder");
   box.hidden = !box.children.length;
   // A faixa é um resumo de uma linha; tocar abre a gaveta com tudo organizado.
@@ -3780,32 +3780,24 @@ function abrirGavetaAtendimento() {
   const ausente = ausenteAgora(a), sem = semanaDe(a);
   const st = ausente ? { cls: "ausente", txt: "Ausente no momento", sub: ms(a.volta) ? `Volta ${dataVoltaTxt(a.volta)}` : "Sem data de volta" }
     : sem ? { ...situacaoHorario(sem, a.almoco, relogioDe(ufDe(perfilOutroAtual))) } : { cls: "fechado", txt: "Sem horário definido" };
-  const box = elm("div", "pv-status " + st.cls);
-  const pt = elm("span", "pt"); pt.appendChild(usar(st.cls === "aberto" ? "check" : st.cls === "fechado" ? "relogio" : "relogio", "i"));
-  const tx = elm("div", "tx"); tx.append(elm("b", null, st.txt.split(" · ")[0]));
-  const sub = st.sub || st.txt.split(" · ").slice(1).join(" · ");
-  if (sub) tx.appendChild(elm("small", null, maiusc(sub)));
-  box.append(pt, tx);
-  corpo.appendChild(box);
-  if (ausente && a.mensagem) { const av = elm("div", "pv-aviso"); av.append(elm("small", null, "Aviso"), document.createTextNode(String(a.mensagem).slice(0, 200))); corpo.appendChild(av); }
+  // Sem caixas (26/12/2026, print do dono): a situação de agora, a semana em linhas e o resto embaixo, tudo neutro; a cor fica só na bolinha.
+  corpo.classList.add("pv-simples");
+  const box = elm("div", "pv-status " + st.cls), tx = elm("div", "tx");
+  const partes = st.txt.split(" · "), sub = st.sub || partes.slice(1).join(" · ");
+  tx.appendChild(elm("b", null, partes[0])); if (sub) tx.appendChild(elm("small", null, maiusc(sub)));
+  box.append(elm("i", "pt"), tx); corpo.appendChild(box);
+  if (ausente && a.mensagem) corpo.appendChild(elm("p", "pv-recado", String(a.mensagem).slice(0, 200)));
+  const linha = (nome, valor, cls = "") => { const l = elm("div", "pv-dia" + cls); l.append(elm("span", null, nome), elm("span", null, valor)); return l; };
+  const dias = elm("div", "pv-dias");
   if (sem) {
-    const sec = elm("div", "pv-sec"); sec.appendChild(elm("h4", null, "Horário de atendimento"));
-    const dias = elm("div", "pv-dias");
-    const hoje = relogioDe(ufDe(perfilOutroAtual)).getDay();
-    [1, 2, 3, 4, 5, 6, 0].forEach((d) => {
-      const f = sem[d];
-      const l = elm("div", "pv-dia" + (f ? "" : " fech") + (d === hoje ? " hoje" : ""));
-      l.append(elm("span", null, DIAS_LONGOS[d]), elm("span", null, f ? `${horaTxt(f.ini)} às ${horaTxt(f.fim)}` : "Fechado"));
-      dias.appendChild(l);
-    });
-    sec.appendChild(dias);
-    const al = faixa(a.almoco);
-    if (al) { const i = elm("div", "pv-info"); i.append(usar("relogio"), document.createTextNode(`Pausa para almoço das ${horaTxt(al.ini)} às ${horaTxt(al.fim)}`)); sec.appendChild(i); }
-    corpo.appendChild(sec);
+    const hoje = relogioDe(ufDe(perfilOutroAtual)).getDay(), al = faixa(a.almoco);
+    [1, 2, 3, 4, 5, 6, 0].forEach((d) => { const f = sem[d]; dias.appendChild(linha(DIAS_LONGOS[d], f ? `${horaTxt(f.ini)} às ${horaTxt(f.fim)}` : "Fechado", (f ? "" : " fech") + (d === hoje ? " hoje" : ""))); });
+    if (al) dias.appendChild(linha("Pausa para almoço", `${horaTxt(al.ini)} às ${horaTxt(al.fim)}`, " pv-fim"));
   }
   const respPv = respostaDoPerfil(perfilOutroAtual);
-  if (respPv) { const i = elm("div", "pv-info"); i.append(usar("chat"), document.createTextNode(`Costuma responder em ${tempoTxt(respPv.media)}`)); corpo.appendChild(i); }
-  const ver = elm("button", "pv-btn"); ver.type = "button"; ver.append(usar("pessoa"), document.createTextNode("Ver perfil e negócios"));
+  if (respPv) dias.appendChild(linha("Costuma responder em", tempoTxt(respPv.media), " pv-fim"));
+  if (dias.children.length) corpo.appendChild(dias);
+  const ver = elm("button", "pv-btn"); ver.type = "button"; ver.textContent = "Ver perfil e negócios";
   ver.addEventListener("click", () => { fechar(); setTimeout(abrirPreviaPerfil, 260); });
   corpo.appendChild(ver);
 }
@@ -3836,23 +3828,20 @@ async function abrirPreviaPerfil() {
   try { window.getSelection()?.removeAllRanges(); } catch {}
   const { corpo, fechar } = abrirGaveta("Perfil");
   const p = perfilOutroAtual || (await obterPerfil(uid)) || {};
-  const topo = elm("div", "pv-perfil");
+  // Foto ao lado do nome e tudo em linhas, sem etiquetas, caixas nem cores (26/12/2026, print do dono).
+  corpo.classList.add("pv-simples");
+  const topo = elm("div", "pv-perfil"), quem = elm("div", "tx");
   const av = elm("div", "avatar"); pintarAvatar(av, p.fotoPerfil, p.nome || ativa.nome);
-  const h = elm("h3", null, p.nome || ativa.nome || "Usuário");
+  const h = elm("h3"); h.appendChild(elm("span", null, nomeCurto(p.nome || ativa.nome || "Usuário"))); h.title = p.nome || ativa.nome || "";
   if (p.verificado) { const sv = usar("selo"); sv.setAttribute("aria-label", "Perfil verificado"); h.appendChild(sv); }
-  topo.append(av, h);
-  // @ e cidade numa linha só, cada um no seu "chip" (o @ ficava solto e parecia quebrado).
-  const linhaId = elm("div", "pv-id");
-  if (p.nickname) { const a = elm("span", "pv-chip"); a.append(elm("b", null, "@"), document.createTextNode(String(p.nickname).replace(/^@/, ""))); linhaId.appendChild(a); }
-  if (p.cidade) { const c = elm("span", "pv-chip"); c.append(usar("local"), document.createTextNode(String(p.cidade).split("/")[0].trim())); linhaId.appendChild(c); }
-  if (linhaId.children.length) topo.appendChild(linhaId);
-  if (p.verificado) { const v = elm("span", "pv-verif"); v.append(usar("selo"), document.createTextNode("Perfil verificado")); topo.appendChild(v); }
+  quem.appendChild(h);
+  const linhaId = [p.nickname && "@" + String(p.nickname).replace(/^@/, ""), p.cidade && String(p.cidade).split("/")[0].trim()].filter(Boolean).join(" · ");
+  if (linhaId) quem.appendChild(elm("div", "pv-id", linhaId));
   const notaGeral = elm("div", "pv-nota-geral"); notaGeral.hidden = true;
-  topo.appendChild(notaGeral);
+  quem.appendChild(notaGeral); topo.append(av, quem);
   if (p.bio) topo.appendChild(elm("p", null, String(p.bio).slice(0, 220)));
   corpo.appendChild(topo);
-  const verPerfilBtn = elm("button", "pv-btn"); verPerfilBtn.type = "button";
-  verPerfilBtn.append(usar("pessoa"), document.createTextNode("Ver perfil completo"));
+  const verPerfilBtn = elm("button", "pv-btn"); verPerfilBtn.type = "button"; verPerfilBtn.textContent = "Ver perfil completo";
   verPerfilBtn.addEventListener("click", () => { fechar(); verPerfil(); });
   const sec = elm("div", "pv-sec"); sec.appendChild(elm("h4", null, "Negócios"));
   const lista = elm("div", "pv-negs"); lista.appendChild(elm("div", "pv-vazio", "Carregando..."));
@@ -3882,18 +3871,17 @@ async function abrirPreviaPerfil() {
   const IR = { servicos: "Orçamento", delivery: "Pedir", lojinha: "Ver loja", imoveis: "Ver imóveis", saude: "Agendar", automotivo: "Orçamento" };
   negs.forEach((n) => {
     const b = elm("button", "pv-neg"); b.type = "button";
-    b.style.setProperty("--cor", (ASSUNTOS[n.tipo] || ASSUNTOS.servicos).cor);
     const ft = elm("span", "ft");
     if (urlSegura(n.foto)) ft.style.backgroundImage = `url("${urlSegura(n.foto)}")`; else ft.textContent = String(n.nome || "?").trim().charAt(0).toUpperCase();
     const tx = elm("span", "tx");
-    tx.append(elm("small", null, (ASSUNTOS[n.tipo] || ASSUNTOS.servicos).nome), elm("b", null, n.nome || (ASSUNTOS[n.tipo] || {}).nome));
+    const tipoNome = (ASSUNTOS[n.tipo] || ASSUNTOS.servicos).nome, rs = resumos["neg_" + n.id];
     const pr = n.promocao?.titulo && ms(n.promocao.ate) > Date.now() ? n.promocao : null;
-    const info = elm("span", pr ? "promo" : null, pr ? (pr.codigo ? `Cupom ${pr.codigo} · ${pr.titulo}` : pr.titulo) : [n.bairro, String(n.cidade || "").split("/")[0]].filter(Boolean).join(", ") || (n.descricao || "").slice(0, 60));
-    const rs = resumos["neg_" + n.id];
-    const nota = elm("span", "pv-nota");
-    if (rs?.total) nota.append(usar("estrela"), elm("b", null, notaTexto(media(rs))), document.createTextNode(` (${rs.total})`));
-    else nota.append(elm("em", null, "Novo"));
-    tx.append(nota, info);
+    // "Freelances · ★ 4,0 (2) · Centro, Florianópolis"
+    const l2 = elm("span", "pv-l2"); l2.append(tipoNome, " · ");
+    if (rs?.total) { const nota = elm("span", "pv-nota"); nota.append(usar("estrela"), `${notaTexto(media(rs))} (${rs.total})`); l2.append(nota); } else l2.append("Novo");
+    const cid = (x) => String(x || "").split("/")[0].trim(), onde = [n.bairro, cid(n.cidade) !== cid(p.cidade) && cid(n.cidade)].filter(Boolean).join(", "); if (onde) /* a cidade só quando não é a que já está em cima */ l2.append(` · ${onde}`);
+    tx.append(elm("b", null, n.nome || tipoNome), l2);
+    if (pr) tx.appendChild(elm("span", "promo", pr.codigo ? `Cupom ${pr.codigo} · ${pr.titulo}` : pr.titulo));
     b.append(ft, tx, elm("span", "ir", IR[n.tipo] || "Abrir"));
     b.addEventListener("click", async () => {
       b.disabled = true;
@@ -3905,7 +3893,6 @@ async function abrirPreviaPerfil() {
     });
     lista.appendChild(b);
   });
-  corpo.insertBefore(elm("p", "pv-dica", "Peça, compre ou peça orçamento por aqui: tudo volta para esta conversa."), verPerfilBtn);
 }
 // Segurar o nome no topo abre a prévia; tocar continua abrindo o perfil.
 (() => {

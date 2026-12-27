@@ -220,7 +220,7 @@ export function retratar(raiz, { rico = false, monte = false } = {}) {
       if (tag === "svg") {
         const cor2 = rgb(cs.color), nome = el.querySelector("use")?.getAttribute("href")?.replace(/^#i-/, "");
         if (nome) l.push(["s", ...X(r), nome, cor2, n1(op)]);
-        else { const vb = el.viewBox?.baseVal, ps = [...el.querySelectorAll("path")].map((p) => { const c = getComputedStyle(p); return [p.getAttribute("d"), c.fill === "none" ? 0 : rgb(c.fill), c.stroke === "none" ? 0 : rgb(c.stroke), parseFloat(c.strokeWidth) || 1.8]; }); if (ps.length && vb?.width) l.push(["p", ...X(r), vb.width, vb.height, ps, n1(op)]); }
+        else { const vb = el.viewBox?.baseVal, ps = [...el.querySelectorAll(FORMAS)].map((p) => { const c = getComputedStyle(p); return [caminho(p), c.fill === "none" ? 0 : rgb(c.fill), c.stroke === "none" ? 0 : rgb(c.stroke), parseFloat(c.strokeWidth) || 1.8]; }); if (ps.length && vb?.width) l.push(["p", ...X(r), vb.width, vb.height, ps, n1(op)]); }
         return;
       }
     }
