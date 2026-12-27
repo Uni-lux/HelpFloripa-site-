@@ -6,7 +6,7 @@
 // Os painéis (figurinhas, menções, quem vê...) abrem na página, transparente, com o editor do app parado atrás ("vidro", como nas telas-nativas.js).
 import { esperaPronta } from "./criar-nativo.js?v=2";
 import { retratar } from "./retrato.js?v=7";
-import { camadasAbertas } from "./deslizar-flash.js?v=26";
+import { camadasAbertas } from "./deslizar-flash.js?v=27";
 
 const plugin = () => {
   try {

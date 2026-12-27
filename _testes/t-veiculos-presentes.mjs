@@ -123,10 +123,10 @@ const base = { status: "disponivel", cidade: "Florianópolis", uf: "SC", cidadeI
 await db.doc("comunidade/cmb-ana").set({ ...base, donoId: ANA, categoria: "pedido", titulo: "Cadeira de rodas", descricao: "Preciso de uma cadeira de rodas para minha avó" });
 await db.doc("comunidade/cmb-bruno").set({ ...base, donoId: BRUNO, categoria: "doacao", titulo: "Cadeira de rodas dobrável", descricao: "Doando cadeira de rodas em bom estado" });
 await p.evaluate(() => { for (const k of Object.keys(sessionStorage)) sessionStorage.removeItem(k); for (const k of Object.keys(localStorage)) if (/^q:|cm|inicio/.test(k)) localStorage.removeItem(k); });
-await p.goto(BASE + "mural.html"); await p.waitForSelector(".mu-al .mu-al-ic", { timeout: 20000 });
-ok(await p.locator(".mu-al").count() === 3 && (await p.locator(".mu-al small").first().textContent()).length > 3, "Help · Pets · Alertas em cartões com ícone e explicação");
-await p.waitForSelector("#muCombina:not([hidden]) .mu-combina-item", { timeout: 20000 }).catch(() => {});
-ok(await p.locator("#muCombina:not([hidden]) .mu-combina-item").count() >= 1 && /Cadeira de rodas/.test(await p.locator(".mu-combina-item").first().textContent()), "\"Combina com você\": o pedido da Ana cruza com a doação do Bruno");
+await p.goto(BASE + "mural.html"); await p.waitForSelector(".mu-al .ic", { timeout: 20000 });
+ok(await p.locator(".mu-al").count() === 4, "Help · Perdidos · Roubos · Meus em ícones");
+await p.waitForSelector("#muCombina:not([hidden]) .mu-post", { timeout: 20000 }).catch(() => {});
+ok(await p.locator("#muCombina:not([hidden]) .mu-post").count() >= 1 && /Cadeira de rodas/.test(await p.locator("#muCombina .mu-post").first().textContent()), "\"Combina com você\": o pedido da Ana cruza com a doação do Bruno");
 
 // ---------- Painel ----------
 // Alguém que burlou o app (sem passar pela conferência) e anunciou o carro roubado: o painel acha pelo cruzamento.

@@ -58,7 +58,7 @@ await p.screenshot({ path: "saida/xp-explorar.png" });
 // Comunidade: busca no topo
 await p.evaluate(() => window.__hfShell.ir("comunidade")); await p.waitForTimeout(1500);
 const mural = quadro(/mural\.html/);
-ok(await mural.evaluate(() => !!document.querySelector("header.topo #muBusca") && !document.querySelector('.topo a[href="index.html"]')), "Comunidade: busca e lugar no topo, sem a casinha e o sino");
+ok(await mural.evaluate(() => !!document.querySelector("header.topo #btnBuscaCom") && !document.querySelector('.topo a[href="index.html"]')), "Comunidade: busca e lugar no topo, sem a casinha e o sino");
 await p.screenshot({ path: "saida/xp-comunidade.png" });
 // perfil
 await p.evaluate(() => window.__hfShell.ir("perfil")); await p.waitForTimeout(1500);

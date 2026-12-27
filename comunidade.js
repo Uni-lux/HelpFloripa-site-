@@ -19,8 +19,8 @@ import { minhaPosicao, comDistancia, textoDistancia, pedirLocalizacao, esquecerP
 import { lerLocal, rotuloLocal, escolherLocal, aoMudarLocal, atualizarPeloGps } from "./local-escolhido.js?v=3";
 import { lerPorLocal } from "./por-local.js?v=2";
 import { completarGuardados, lerComGuardado, motivoTexto } from "./guardar.js?v=1";
-import { montarBarra, pintarAvatarBarra } from "./barra-rede.js?v=33";
-import { prepararConversa } from "./vitrine.js?v=165";
+import { montarBarra, pintarAvatarBarra } from "./barra-rede.js?v=34";
+import { prepararConversa } from "./vitrine.js?v=166";
 
 export const CATEGORIAS_COM = {
   doacao: { nome: "Doação", plural: "Doações", cor: "#e5487f", ic: "presente", acao: "Quero receber", dica: "Dê de graça o que você não usa mais" },
@@ -68,6 +68,7 @@ const ICONES = {
   chat: '<path d="M20.5 11.6c0 4.3-3.8 7.6-8.5 7.6-1.2 0-2.3-.2-3.3-.6L4 20l1.2-3.6c-1.1-1.3-1.7-3-1.7-4.8C3.5 7.4 7.3 4 12 4s8.5 3.4 8.5 7.6z"/>',
   fechar: '<path d="M6 6l12 12M18 6L6 18"/>',
   mais: '<path d="M12 5v14M5 12h14"/>',
+  pontos: '<circle cx="5.5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18.5" cy="12" r="1.3"/>',
   foto: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="M20.5 16l-5-5-8.5 8.5"/>',
   alerta: '<path d="M12 4l9 16H3z"/><path d="M12 10v4.5M12 17.5h.01"/>',
   escudo: '<path d="M12 3l7.5 3v5.5c0 4.5-3.2 8-7.5 9.5-4.3-1.5-7.5-5-7.5-9.5V6z"/>',
@@ -84,7 +85,9 @@ function icone(nome, cls = "ci") {
   s.innerHTML = ICONES[nome] || "";
   return s;
 }
+let fora = {}; // dentro da rede (mural.js): { aoMudar, opcoes, avisar } — o menu e o aviso são os da página (e, no app, os do app)
 function toast(t) {
+  if (fora.avisar) { fora.avisar(String(t ?? "")); return; }
   document.querySelectorAll(".cm-toast").forEach((x) => x.remove());
   const d = el("div", "cm-toast", String(t ?? "").replace(/(R\$|\d)\s+(?=\S)/g, "$1\u00a0")); d.setAttribute("role", "status");
   document.body.appendChild(d); setTimeout(() => d.remove(), 4200);
@@ -169,7 +172,7 @@ function escolherCat(cat) {
 }
 function pintar() {
   const grade = $("cmGrade"), info = $("cmInfo");
-  if (!grade) { aoMudarFora?.(); return; }
+  if (!grade) { fora.aoMudar?.(); return; }
   let lista = todos.filter(passa);
   if (ordem === "perto") lista = [...lista].sort((a, b) => (a._km ?? Infinity) - (b._km ?? Infinity));
   else lista = [...lista].sort(recentes);
@@ -210,96 +213,103 @@ function vazio() {
 }
 
 // ---------- detalhe ----------
-function janela(titulo, cor) {
+// antes = pergunta antes de fechar (formulário começado); devolve false para ficar aberta.
+function janela(titulo, antes = null) {
   const fundo = el("div", "cm-modal"); fundo.setAttribute("role", "dialog"); fundo.setAttribute("aria-modal", "true"); fundo.setAttribute("aria-label", titulo);
-  if (cor) fundo.style.setProperty("--cc", cor);
+  // Por cima da folha aberta (Meus anúncios); o menu ⋯ abre por cima daqui.
+  const zDe = (x) => Number(x.style.zIndex) || 0, folhas = () => [...document.querySelectorAll(".folha.aberta")].map(zDe);
+  const z = Math.max(3960, ...folhas(), ...[...document.querySelectorAll(".cm-modal")].map(zDe)) + 1; fundo.style.zIndex = String(z);
   const cx = el("div", "cm-caixa");
   const x = el("button", "cm-x"); x.type = "button"; x.setAttribute("aria-label", "Fechar"); x.dataset.fechar = ""; x.appendChild(icone("fechar"));
   cx.appendChild(x); fundo.appendChild(cx); document.body.appendChild(fundo);
-  const sair = () => { fundo.remove(); document.removeEventListener("keydown", tecla); };
-  const tecla = (e) => { if (e.key === "Escape") sair(); };
-  document.addEventListener("keydown", tecla);
-  fundo.addEventListener("click", (e) => { if (e.target === fundo) sair(); });
-  x.addEventListener("click", sair);
-  requestAnimationFrame(() => x.focus());
+  const sair = () => { fundo.remove(); document.removeEventListener("keydown", tecla, true); };
+  let perguntando = false;
+  const tentar = async () => { if (perguntando) return; if (antes) { perguntando = true; const ok = await antes(); perguntando = false; if (ok === false) return; } sair(); };
+  // Esc fecha só o que está na frente (menu, pergunta, lista de opções ou outra janela daqui).
+  const tecla = (e) => { if (e.key === "Escape" && !document.querySelector(".hf-confirma-fundo, div.hfc, .esc-lista, .hf-den-fundo") && folhas().every((f) => f < z) && [...document.querySelectorAll(".cm-modal")].pop() === fundo) { e.preventDefault(); e.stopImmediatePropagation(); tentar(); } };
+  document.addEventListener("keydown", tecla, true);
+  fundo.addEventListener("click", (e) => { if (e.target === fundo) tentar(); });
+  x.addEventListener("click", tentar);
+  requestAnimationFrame(() => x.focus({ preventScroll: true }));
   return { cx, sair };
 }
-function fato(rot, val, ic) {
-  if (!val) return null;
-  const d = el("div", "cm-fato");
-  d.append(icone(ic || "check"), el("span", null, rot), el("strong", null, val));
-  return d;
+// Menu ⋯: o da rede (abrirOpcoes) ou, na página antiga, uma janela simples com os mesmos botões.
+function menu(titulo, ops) {
+  const l = ops.filter(Boolean); if (fora.opcoes) { fora.opcoes(titulo, l); return; }
+  const { cx, sair } = janela(titulo), ct = el("div", "cm-conteudo"); ct.appendChild(el("h2", null, titulo));
+  l.forEach((o) => { const b = el("button", "cm-btn", o.rotulo); b.type = "button"; b.addEventListener("click", () => { sair(); o.fn(); }); ct.appendChild(b); });
+  cx.appendChild(ct);
 }
+export async function denunciarAnuncio(a) {
+  if (!eu) { location.href = "login.html"; return; }
+  const { abrirDenuncia } = await import("./denuncias.js?v=32");
+  abrirDenuncia({ fb, eu, tipo: "comunidade", alvoId: a.donoId, itemId: a.id, trecho: [a.titulo, a.descricao].filter(Boolean).join(" · "), nomeAlvo: a.titulo, podeBloquear: false });
+}
+async function compartilharAnuncio(a) {
+  const url = new URL(`comunidade.html?item=${encodeURIComponent(a.id)}`, location.href).href;
+  try { if (navigator.share) await navigator.share({ title: a.titulo, text: `${a.titulo} · Comunidade do Help Floripa`, url }); else { await navigator.clipboard.writeText(url); toast("Link copiado"); } }
+  catch (e) { if (e?.name !== "AbortError") toast("Não foi possível compartilhar agora."); }
+}
+const FEITO = { doacao: "Já doei", troca: "Já troquei", pedido: "Já recebi", quarto: "Vaga preenchida", achados: "Resolvido" };
 async function abrirItem(a) {
   const C = CATEGORIAS_COM[a.categoria] || CATEGORIAS_COM.doacao;
-  const { cx, sair } = janela(a.titulo, C.cor);
-  const proprio = !!eu && a.donoId === eu.uid;
+  const { cx, sair } = janela(a.titulo); cx.classList.add("item");
+  const proprio = !!eu && a.donoId === eu.uid, rolo = el("div", "cm-rolo"); cx.appendChild(rolo);
   const fotos = (a.fotos || []).map(fotoSegura).filter(Boolean);
   if (fotos.length) {
-    const g = el("div", "cm-galeria");
-    fotos.forEach((f, i) => { const im = document.createElement("img"); im.src = f; im.alt = `Foto ${i + 1} de ${fotos.length}`; im.loading = "lazy"; g.appendChild(im); });
-    cx.appendChild(g);
-  } else { const s = el("div", "cm-galeria sem"); s.appendChild(icone(C.ic, "ci g")); cx.appendChild(s); }
+    const cg = el("div", "cm-galeria-cx"), g = el("div", "cm-galeria");
+    fotos.forEach((f, i) => { const im = document.createElement("img"); im.src = f; im.alt = `Foto ${i + 1} de ${fotos.length}`; if (i) im.loading = "lazy"; g.appendChild(im); });
+    cg.appendChild(g);
+    if (fotos.length > 1) { const n = el("span", "cm-conta", `1/${fotos.length}`); g.addEventListener("scroll", () => { n.textContent = `${Math.round(g.scrollLeft / g.clientWidth) + 1}/${fotos.length}`; }, { passive: true }); cg.appendChild(n); }
+    rolo.appendChild(cg);
+  } else rolo.classList.add("sem-foto");
   const ct = el("div", "cm-conteudo");
-  const tag = el("span", "cm-tag in"); tag.append(icone(C.ic), document.createTextNode(a.categoria === "achados" ? (a.achado?.tipo === "perdido" ? "Perdido" : "Encontrado") : C.nome));
-  const tit = el("h2", null, a.titulo);
-  ct.append(tag, tit);
-  const meta = el("p", "cm-meta", [a.bairro, textoCidade(a)].filter(Boolean).join(", ") + ` · ${ha(a.atualizadoEm || a.criadoEm)}` + (a.status === "reservado" ? " · Reservado" : ""));
-  ct.appendChild(meta);
-  const fatos = el("div", "cm-fatos");
+  const tipo = a.categoria === "achados" ? (a.achado?.tipo === "encontrado" ? "Encontrado" : "Perdido") : { doacao: "Doação · de graça", troca: "Troca · sem dinheiro", pedido: "Pedido de ajuda" }[a.categoria] || C.nome;
+  ct.append(el("small", "cm-tipo", tipo), el("h2", null, a.titulo),
+    el("p", "cm-meta", [[a.bairro, textoCidade(a)].filter(Boolean).join(", "), ha(a.atualizadoEm || a.criadoEm), a.status === "reservado" ? "Reservado" : ""].filter(Boolean).join(" · ")));
+  if (a.descricao) ct.appendChild(el("p", "cm-desc", a.descricao));
+  const dados = [], por = (rot, val) => { if (val) dados.push([rot, val]); };
   if (a.categoria === "quarto") {
     const q = a.quarto || {};
-    [fato("Vaga", VAGAS[q.vaga], "cama"), fato("Divisão das despesas", Number(q.rateio) > 0 ? `${moeda(q.rateio)} por mês${q.contasInclusas ? " (com contas)" : ""}` : "A combinar", "relogio"),
-      fato("Mobiliado", q.mobiliado ? "Sim" : "Não", "check"), fato("Vagas", q.vagas ? String(q.vagas) : "", "check"), fato("Para", PARA[q.para] || "", "check"),
-      fato("Disponível em", dataBR(q.disponivelEm), "relogio")].forEach((f) => f && fatos.appendChild(f));
-  } else if (a.categoria === "achados") {
-    const x = a.achado || {};
-    [fato(x.tipo === "perdido" ? "Perdido em" : "Encontrado em", x.local, "pin"), fato("Quando", dataBR(x.data), "relogio")].forEach((f) => f && fatos.appendChild(f));
-  } else {
-    [fato("Tipo", TIPOS_ITEM[a.tipoItem], "presente"), fato("Estado", a.categoria === "pedido" ? "" : ESTADOS[a.estado], "check"), fato("Entrega", ENTREGA[a.entrega], "pin")].forEach((f) => f && fatos.appendChild(f));
+    por("Vaga", (VAGAS[q.vaga] || "") + (Number(q.vagas) > 1 ? ` · ${q.vagas} vagas` : "")); por("Sua parte", Number(q.rateio) > 0 ? `${moeda(q.rateio)}/mês${q.contasInclusas ? ", com contas" : ""}` : "A combinar");
+    por("Mobiliado", q.mobiliado ? "Sim" : "Não"); por("Para", PARA[q.para]); por("Disponível em", dataBR(q.disponivelEm)); por("Regras da casa", q.regras);
+  } else if (a.categoria === "achados") { const x = a.achado || {}; por("Onde", x.local); por("Quando", dataBR(x.data)); }
+  else { por("O que é", TIPOS_ITEM[a.tipoItem]); if (a.categoria !== "pedido") { por("Estado", ESTADOS[a.estado]); por("Entrega", ENTREGA[a.entrega]); } }
+  if (dados.length) { const dl = el("dl", "cm-dados"); dados.forEach(([r, v]) => { const d = el("div"); d.append(el("dt", null, r), el("dd", null, v)); dl.appendChild(d); }); ct.appendChild(dl); }
+  // Quem anunciou: aparece já com o que se sabe; o resto chega sem segurar a janela.
+  if (!proprio) {
+    const quem = el("a", "cm-quem"); quem.href = `usuarios.html?perfil=${encodeURIComponent(a.donoId)}`;
+    const pintarQuem = (dono) => {
+      const qt = el("span", "tx"), nm = el("strong", null, dono.nome || "Pessoa da comunidade");
+      if (dono.verificado) nm.appendChild(icone("verificado", "ci ok"));
+      qt.append(nm, el("small", null, "Ver perfil")); quem.replaceChildren(avatar(dono.fotoPerfil || dono.foto, dono.nome), qt, icone("seta", "ci seta"));
+    };
+    pintarQuem(donos.get(a.donoId) || {});
+    if (!donos.has(a.donoId)) docComValidade(fb, ["perfis_publicos", a.donoId], 30 * 60000).then((s) => { if (s.exists()) { donos.set(a.donoId, s.data()); pintarQuem(s.data()); } }).catch(() => {});
+    ct.appendChild(quem);
+    const seg = el("button", "cm-linha"); seg.type = "button"; seg.append(icone("escudo"), el("span", null, "Combine com segurança"), icone("seta", "ci seta")); seg.addEventListener("click", mostrarRegras);
+    ct.appendChild(seg);
   }
-  if (fatos.children.length) ct.appendChild(fatos);
-  if (a.descricao) ct.appendChild(el("p", "cm-desc", a.descricao));
-  if (a.categoria === "quarto" && a.quarto?.regras) { ct.appendChild(el("h4", null, "Regras da casa")); ct.appendChild(el("p", "cm-desc", a.quarto.regras)); }
-  // Quem anunciou
-  const dono = donos.get(a.donoId) || (await docComValidade(fb, ["perfis_publicos", a.donoId], 30 * 60000).then((s) => (s.exists() ? s.data() : {})).catch(() => ({})));
-  donos.set(a.donoId, dono);
-  const quem = el("a", "cm-quem"); quem.href = `usuarios.html?uid=${encodeURIComponent(a.donoId)}`;
-  const qt = el("span", "tx"); const nm = el("strong", null, dono.nome || "Pessoa da comunidade");
-  if (dono.verificado) nm.appendChild(icone("verificado", "ci ok"));
-  qt.append(nm, el("small", null, [dono.cidade, "Ver perfil"].filter(Boolean).join(" · ")));
-  quem.append(avatar(dono.fotoPerfil || dono.foto, dono.nome), qt);
-  ct.appendChild(quem);
-  // Segurança e a regra da casa
-  const seg = el("div", "cm-seg");
-  seg.append(el("strong", null, "Para trocar com segurança"));
-  const ul = el("ul"); DICAS_SEGURANCA.forEach((t) => ul.appendChild(el("li", null, t))); seg.appendChild(ul);
-  ct.appendChild(seg);
-  const acoes = el("div", "cm-acoes");
+  rolo.appendChild(ct);
+  // Ações presas embaixo: uma principal; o resto no ⋯.
+  const acoes = el("div", "cm-acoes"), ic = (nome, rot, fn) => { const b = el("button", "cm-btn so-ic"); b.type = "button"; b.setAttribute("aria-label", rot); b.title = rot; b.appendChild(icone(nome)); b.addEventListener("click", fn); return b; };
   if (proprio) {
-    const ed = el("button", "cm-btn"); ed.type = "button"; ed.append(icone("lapis"), document.createTextNode("Editar"));
-    ed.addEventListener("click", () => { sair(); abrirForm(a); });
-    const st = el("button", "cm-btn"); st.type = "button";
-    const prox = a.status === "disponivel" ? "reservado" : "disponivel";
-    st.append(icone("relogio"), document.createTextNode(a.status === "disponivel" ? "Marcar como reservado" : "Disponível de novo"));
-    st.addEventListener("click", () => mudarStatus(a, prox, sair));
-    const fim = el("button", "cm-btn pri"); fim.type = "button";
-    fim.append(icone("check"), document.createTextNode({ doacao: "Já doei", troca: "Já troquei", pedido: "Já recebi ajuda", quarto: "Vaga preenchida", achados: "Resolvido" }[a.categoria] || "Concluído"));
-    fim.addEventListener("click", () => mudarStatus(a, "concluido", sair));
-    acoes.append(ed, st, fim);
-    if (vencido(a)) { const rn = el("button", "cm-btn"); rn.type = "button"; rn.append(icone("relogio"), document.createTextNode("Renovar por mais 60 dias")); rn.addEventListener("click", () => mudarStatus(a, a.status, sair)); acoes.appendChild(rn); }
-    const ex = el("button", "cm-btn perigo"); ex.type = "button"; ex.append(icone("lixo"), document.createTextNode("Excluir"));
-    ex.addEventListener("click", async () => {
-      if (!(await confirmarHF({ titulo: "Excluir este anúncio?", texto: "Ele sai da Comunidade e não dá para desfazer.", ok: "Excluir", icone: "lixo" }))) return;
-      try { await fb.deleteDoc(fb.doc(fb.db, "comunidade", a.id)); todos = todos.filter((x) => x.id !== a.id); sair(); pintar(); pintarMeus(); toast("Anúncio excluído"); }
-      catch { toast("Não foi possível excluir agora."); }
-    });
-    acoes.appendChild(ex);
+    const fim = el("button", "cm-btn pri", a.status === "concluido" ? "Publicar de novo" : FEITO[a.categoria] || "Concluído"); fim.type = "button";
+    fim.addEventListener("click", () => mudarStatus(a, a.status === "concluido" ? "disponivel" : "concluido", sair));
+    const ed = el("button", "cm-btn", "Editar"); ed.type = "button"; ed.addEventListener("click", () => { sair(); abrirForm(a); });
+    if (a.guardado || a._guardado || oculto(a)) { fim.hidden = ed.hidden = true; ct.prepend(el("p", "cm-nota", `${motivoTexto(a)}.`)); }
+    acoes.append(ed, fim, ic("pontos", "Mais opções", () => menu(a.titulo, [
+      !vencido(a) && a.status !== "concluido" && !oculto(a) && { rotulo: a.status === "reservado" ? "Disponível de novo" : "Marcar como reservado", icone: "relogio", fn: () => mudarStatus(a, a.status === "reservado" ? "disponivel" : "reservado", sair) },
+      vencido(a) && a.status !== "concluido" && !oculto(a) && { rotulo: "Renovar por mais 60 dias", icone: "relogio", fn: () => mudarStatus(a, a.status, sair) },
+      { rotulo: "Compartilhar", icone: "compartilhar", fn: () => compartilharAnuncio(a) },
+      { rotulo: "Excluir", icone: "lixo", perigo: true, fn: async () => {
+        if (!(await confirmarHF({ titulo: "Excluir este anúncio?", texto: "Ele sai da Comunidade e não dá para desfazer.", ok: "Excluir", icone: "lixo" }))) return;
+        try { await gravarNaRede(() => fb.deleteDoc(fb.doc(fb.db, "comunidade", a.id)), toast); todos = todos.filter((x) => x.id !== a.id); sair(); pintar(); pintarMeus(); toast("Anúncio excluído"); }
+        catch (e) { toast(e?.semRede ? e.message : "Não foi possível excluir agora."); }
+      } }
+    ])));
   } else {
-    const ok = el("button", "cm-btn pri grande"); ok.type = "button";
-    ok.append(icone("chat"), document.createTextNode(C.acao));
-    ok.disabled = a.status === "reservado";
-    if (a.status === "reservado") ok.lastChild.textContent = "Reservado para outra pessoa";
+    const ok = el("button", "cm-btn pri", a.status === "reservado" ? "Reservado para outra pessoa" : C.acao); ok.type = "button"; ok.disabled = a.status === "reservado";
     ok.addEventListener("click", () => {
       if (!eu) { location.href = "login.html"; return; }
       if (emailPendente(eu)) { mostrarAvisoEmail(eu); toast(MSG_EMAIL); return; }
@@ -307,25 +317,9 @@ async function abrirItem(a) {
       sair();
       prepararConversa(fb, eu, a.donoId, { tipo: "comunidade", titulo: a.titulo, sub: [C.nome, a.bairro || textoCidade(a)].filter(Boolean).join(" · "), preco: a.categoria === "quarto" && Number(a.quarto?.rateio) > 0 ? `divisão ${moeda(a.quarto.rateio)}/mês` : a.categoria === "doacao" ? "De graça" : "", foto, link: `comunidade.html?item=${encodeURIComponent(a.id)}` });
     });
-    acoes.appendChild(ok);
-    const den = el("button", "cm-denunciar"); den.type = "button";
-    den.append(icone("alerta"), document.createTextNode("Denunciar venda, golpe ou anúncio proibido"));
-    den.addEventListener("click", async () => {
-      if (!eu) { location.href = "login.html"; return; }
-      const { abrirDenuncia } = await import("./denuncias.js?v=32");
-      abrirDenuncia({ fb, eu, tipo: "comunidade", alvoId: a.donoId, itemId: a.id, trecho: [a.titulo, a.descricao].filter(Boolean).join(" · "), nomeAlvo: a.titulo, podeBloquear: false });
-    });
-    acoes.appendChild(den);
+    acoes.append(ok, ic("compartilhar", "Compartilhar", () => compartilharAnuncio(a)), ic("pontos", "Mais opções", () => menu(a.titulo, [{ rotulo: "Denunciar", icone: "alerta", perigo: true, fn: () => denunciarAnuncio(a) }])));
   }
-  const comp = el("button", "cm-link"); comp.type = "button"; comp.append(icone("compartilhar"), document.createTextNode("Compartilhar"));
-  comp.addEventListener("click", async () => {
-    const url = new URL(`comunidade.html?item=${encodeURIComponent(a.id)}`, location.href).href;
-    try { if (navigator.share) await navigator.share({ title: a.titulo, text: `${C.nome}: ${a.titulo} na Comunidade do Help Floripa`, url }); else { await navigator.clipboard.writeText(url); toast("Link copiado"); } }
-    catch (e) { if (e?.name !== "AbortError") toast("Não foi possível compartilhar agora."); }
-  });
-  acoes.appendChild(comp);
-  ct.appendChild(acoes);
-  cx.appendChild(ct);
+  cx.appendChild(acoes);
 }
 // Grava a mudança do anúncio. Volta ao topo (data nova) no máximo uma vez a cada 24 h; antes disso, muda sem mexer na data.
 // Recusou = tenta do outro jeito (relógio do aparelho errado ou as regras de antes, que pediam a data em toda mudança).
@@ -343,11 +337,11 @@ async function salvarAnuncio(a, campos, sobe = true) {
 }
 async function mudarStatus(a, status, sair) {
   try {
-    await salvarAnuncio(a, { status }, status === "disponivel" || vencido(a));
+    await gravarNaRede(() => salvarAnuncio(a, { status }, status === "disponivel" || vencido(a)), toast);
     a.status = status;
     sair(); pintar(); pintarMeus();
     toast(status === "concluido" ? "Que bom! O anúncio saiu da lista." : status === "reservado" ? "Marcado como reservado" : "Anúncio atualizado");
-  } catch { toast("Não foi possível atualizar agora."); }
+  } catch (e) { toast(e?.semRede ? e.message : "Não foi possível atualizar agora."); }
 }
 
 // ---------- meus anúncios ----------
@@ -392,26 +386,23 @@ function abrirForm(a = null, catInicial = "doacao") {
   const d = a ? JSON.parse(JSON.stringify({ ...a, criadoEm: null, atualizadoEm: null })) : { categoria: catInicial, tipoItem: "", estado: "usado", entrega: "combinar", fotos: [], quarto: { vaga: "compartilhado", para: "todos", contasInclusas: false, mobiliado: true, vagas: 1 }, achado: { tipo: "perdido" } };
   if (!d.quarto) d.quarto = { vaga: "compartilhado", para: "todos", contasInclusas: false, mobiliado: true, vagas: 1 };
   if (!d.achado) d.achado = { tipo: "perdido" };
-  const { cx, sair } = janela(a ? "Editar anúncio" : "Anunciar na Comunidade", CATEGORIAS_COM[d.categoria]?.cor);
+  let mexeu = false;
+  const { cx, sair } = janela(a ? "Editar anúncio" : "Publicar", async () => !mexeu || confirmarHF({ titulo: a ? "Sair sem salvar?" : "Descartar o anúncio?", texto: "O que você escreveu não fica guardado.", ok: a ? "Sair" : "Descartar", icone: "lixo" }));
   cx.classList.add("form");
   const f = el("form", "cm-form"); f.noValidate = true;
+  for (const ev of ["input", "change"]) f.addEventListener(ev, () => { mexeu = true; });
   cx.appendChild(f);
-  const cab = el("div", "cm-form-cab");
-  cab.append(el("h2", null, a ? "Editar anúncio" : "Anunciar na Comunidade"), el("p", null, "Doar, trocar, pedir ajuda, dividir moradia ou devolver o que foi perdido. Sem dinheiro no meio."));
-  f.appendChild(cab);
-  const regra = el("div", "cm-regra");
-  regra.append(icone("alerta"), el("span", null, "É proibido vender ou cobrar nesta área. Anúncio com venda é removido e quem insistir é banido da Comunidade e pode ter a conta suspensa ou banida."));
-  f.appendChild(regra);
+  f.appendChild(el("h2", "cm-form-tit", a ? "Editar anúncio" : "Publicar"));
   // Tipo do anúncio
   const cats = el("div", "cm-cats"); cats.setAttribute("role", "radiogroup"); cats.setAttribute("aria-label", "Tipo do anúncio");
   Object.entries(CATEGORIAS_COM).forEach(([k, C]) => {
-    const b = el("button", "cm-cat"); b.type = "button"; b.dataset.cat = k; b.style.setProperty("--cc", C.cor); b.setAttribute("role", "radio");
+    const b = el("button", "cm-cat"); b.type = "button"; b.dataset.cat = k; b.setAttribute("role", "radio");
     b.disabled = !!a && a.categoria !== k;
-    b.append(icone(C.ic), el("strong", null, C.nome), el("small", null, C.dica));
+    b.textContent = { doacao: "Doar", troca: "Trocar", pedido: "Pedir", quarto: "Quarto", achados: "Achados" }[k];
     b.addEventListener("click", () => { d.categoria = k; pintarCampos(); });
-    cats.appendChild(b);
+    if (!b.disabled) cats.appendChild(b);
   });
-  f.appendChild(cats);
+  if (!a) f.appendChild(cats); // o tipo não muda depois de publicado
   const campos = el("div", "cm-campos");
   f.appendChild(campos);
   const campo = (rot, input, ajuda) => { const c = el("label", "cm-campo"); c.append(el("span", null, rot), input); if (ajuda) c.appendChild(el("small", null, ajuda)); return c; };
@@ -425,10 +416,10 @@ function abrirForm(a = null, catInicial = "doacao") {
     d.fotos.forEach((src, i) => {
       const p = el("div", "cm-foto"); p.style.backgroundImage = `url("${src}")`;
       const x = el("button", "x"); x.type = "button"; x.setAttribute("aria-label", "Tirar a foto"); x.appendChild(icone("fechar"));
-      x.addEventListener("click", () => { d.fotos.splice(i, 1); pintarFotos(); });
+      x.addEventListener("click", () => { d.fotos.splice(i, 1); mexeu = true; pintarFotos(); });
       p.appendChild(x); fotosBox.appendChild(p);
     });
-    if (d.fotos.length < 4) { const add = el("button", "cm-foto add"); add.type = "button"; add.setAttribute("aria-label", "Adicionar foto"); add.append(icone("foto"), el("small", null, "Foto")); add.addEventListener("click", () => { arq.dataset.max = 4 - d.fotos.length; arq.click(); }); fotosBox.appendChild(add); }
+    if (d.fotos.length < 4) { const add = el("button", "cm-foto add"); add.type = "button"; add.setAttribute("aria-label", "Adicionar foto"); add.append(icone("foto"), el("small", null, d.fotos.length ? `${d.fotos.length} de 4` : "Fotos")); add.addEventListener("click", () => { arq.dataset.max = 4 - d.fotos.length; arq.click(); }); fotosBox.appendChild(add); }
   };
   arq.addEventListener("change", async () => {
     const lista = [...(arq.files || [])].slice(0, 4 - d.fotos.length); arq.value = "";
@@ -438,9 +429,9 @@ function abrirForm(a = null, catInicial = "doacao") {
   let local = null;
   function pintarCampos() {
     cats.querySelectorAll(".cm-cat").forEach((b) => { const on = b.dataset.cat === d.categoria; b.classList.toggle("on", on); b.setAttribute("aria-checked", String(on)); });
-    cx.parentNode.style.setProperty("--cc", CATEGORIAS_COM[d.categoria].cor);
     campos.replaceChildren();
     const k = d.categoria;
+    if (k !== "pedido") { campos.appendChild(fotosBox); pintarFotos(); }
     const ph = { doacao: "Ex.: Sofá de 3 lugares", troca: "Ex.: Troco bicicleta aro 26 por patinete", pedido: "Ex.: Preciso de um berço", quarto: "Ex.: Vaga em quarto no Pantanal, perto da UFSC", achados: "Ex.: Carteira marrom perdida no TICEN" }[k];
     campos.appendChild(campo("Título", inp(d.titulo, (v) => { d.titulo = v; }, { max: 80, ph })));
     if (k === "doacao" || k === "troca" || k === "pedido") {
@@ -484,8 +475,7 @@ function abrirForm(a = null, catInicial = "doacao") {
     desc.placeholder = { doacao: "Conte como está, medidas, por que está doando e como combinar a retirada.", troca: "O que você oferece e o que aceita em troca.", pedido: "Conte o que precisa e para quem. Quem puder ajudar te chama no chat.", quarto: "Como é a casa, quem mora, o bairro e o que tem perto.", achados: "Descreva o objeto (cor, marca, detalhes) sem mostrar documentos." }[k];
     desc.addEventListener("input", () => { d.descricao = desc.value; });
     campos.appendChild(campo("Descrição", desc));
-    if (k !== "pedido") { campos.appendChild(el("span", "cm-rot", k === "achados" ? "Fotos (sem documentos)" : "Fotos (até 4)")); campos.appendChild(fotosBox); pintarFotos(); }
-    const loc = el("div", "cm-local"); campos.appendChild(el("span", "cm-rot", "Onde"));
+    const loc = el("div", "cm-lugar"); campos.appendChild(el("span", "cm-rot", "Onde"));
     campos.appendChild(loc);
     local = camposEndereco(loc, { campos: ["uf", "cidade", "bairro"], obrigatorios: ["uf", "cidade"], valor: { uf: d.uf || meuPerfil.uf, cidade: d.cidade || meuPerfil.cidade, cidadeIbge: d.cidadeIbge || meuPerfil.cidadeIbge, bairro: d.bairro || "" } });
   }
@@ -493,13 +483,12 @@ function abrirForm(a = null, catInicial = "doacao") {
   f.appendChild(arq);
   const aceite = el("label", "cm-aceite");
   const ac = document.createElement("input"); ac.type = "checkbox"; ac.id = "cmAceite"; ac.checked = !!a;
-  aceite.append(ac, el("span", null, "Li as regras: não vou vender nem cobrar, e sei que posso ser banido(a) da Comunidade se descumprir."));
-  f.appendChild(aceite);
-  const ver = el("button", "cm-link"); ver.type = "button"; ver.textContent = "Ver as regras da Comunidade";
+  aceite.append(ac, el("span", null, "Não vou vender nem cobrar. Quem descumpre pode ser banido."));
+  const ver = el("button", "cm-link"); ver.type = "button"; ver.textContent = "Regras";
   ver.addEventListener("click", mostrarRegras);
-  f.appendChild(ver);
+  const pe = el("div", "cm-aceite-lin"); pe.append(aceite, ver); if (!a) f.appendChild(pe);
   const env = el("button", "cm-btn pri grande"); env.type = "submit"; env.textContent = a ? "Salvar" : "Publicar";
-  f.appendChild(env);
+  const base = el("div", "cm-acoes"); base.appendChild(env); f.appendChild(base);
   f.addEventListener("submit", async (e) => {
     e.preventDefault();
     const k = d.categoria;
@@ -513,7 +502,7 @@ function abrirForm(a = null, catInicial = "doacao") {
     if (k === "quarto" && d.quarto.disponivelEm && !/^\d{4}-\d{2}-\d{2}$/.test(d.quarto.disponivelEm)) { toast("Confira a data."); return; }
     const erroLocal = local?.validar(); if (erroLocal) { toast(erroLocal); return; }
     if (!ac.checked) { toast("Confirme que leu as regras da Comunidade."); ac.focus(); return; }
-    env.disabled = true; env.textContent = "Publicando...";
+    env.disabled = true; env.textContent = a ? "Salvando..." : "Publicando...";
     try {
       const lo = local.ler();
       let subiu = true;
@@ -557,7 +546,7 @@ function abrirForm(a = null, catInicial = "doacao") {
   });
 }
 function mostrarRegras() {
-  const { cx } = janela("Regras da Comunidade", "#e5487f");
+  const { cx } = janela("Regras da Comunidade");
   const ct = el("div", "cm-conteudo");
   ct.append(el("h2", null, "Regras da Comunidade"), el("p", "cm-sub", "A Comunidade é para ajudar: doar, trocar, pedir e dividir moradia, sem dinheiro no meio."));
   const ol = el("ol", "cm-regras"); REGRAS.forEach((r) => ol.appendChild(el("li", null, r))); ct.appendChild(ol);
@@ -566,7 +555,7 @@ function mostrarRegras() {
   cx.appendChild(ct);
 }
 function avisoBanido() {
-  const { cx } = janela("Banido da Comunidade", "#ef4444");
+  const { cx } = janela("Banido da Comunidade");
   const ct = el("div", "cm-conteudo");
   const ate = ms(banimento.ate);
   ct.append(el("h2", null, "Você não pode anunciar na Comunidade"), el("p", "cm-sub", ate ? `Até ${new Date(ate).toLocaleDateString("pt-BR")}.` : "Banimento sem data de fim."),
@@ -710,9 +699,8 @@ if (document.getElementById("cmGrade")) iniciar();
 // Pedido dele (10/11/2026): a Comunidade faz parte da rede social e não abre outra página. O Mural (mural.js) usa estas
 // funções: o anúncio inteiro e o formulário de publicar abrem como janela por cima do Mural; ao publicar/mudar, avisa
 // o Mural (aoMudar) para recarregar a lista.
-let aoMudarFora = null;
-export async function prepararEmbutido({ fb: f, eu: u, perfil, aoMudar }) {
-  aoMudarFora = aoMudar || null;
+export async function prepararEmbutido({ fb: f, eu: u, perfil, ...pagina }) {
+  fora = pagina;
   if (eu) return;
   fb = f; eu = u; meuPerfil = perfil || {};
   const [pos, ban] = await Promise.all([
@@ -726,7 +714,16 @@ export async function abrirItemPorId(id, conhecido) {
   let a = conhecido ? { ...conhecido } : todos.find((x) => x.id === id);
   if (!a) { try { a = await lerComGuardado(fb, "comunidade", id); if (a) a = { ...a, id }; } catch {} }
   if (!a || !(a.donoId === eu?.uid || (!oculto(a) && a.status !== "concluido"))) { toast("Este anúncio não está mais disponível."); return; }
-  if (!todos.some((x) => x.id === a.id)) todos.push(a);
+  const ja = todos.find((x) => x.id === a.id); if (!ja) todos.push(a); else if (conhecido) Object.assign(ja, a);
   abrirItem(todos.find((x) => x.id === a.id));
 }
 export function novoAnuncio(cat) { abrirForm(null, CATEGORIAS_COM[cat] ? cat : "doacao"); }
+// Os seus anúncios, com os reservados, vencidos, encerrados e escondidos (com o conteúdo, guardar.js).
+export async function meusAnuncios() {
+  const s = await fb.getDocs(fb.query(fb.collection(fb.db, "comunidade"), fb.where("donoId", "==", eu.uid), fb.limit(50)));
+  if (s.empty && s.metadata?.fromCache) throw new Error("sem resposta"); // sem internet vem vazio, sem erro
+  const l = await completarGuardados(fb, "comunidade", s.docs.map((d) => ({ id: d.id, ...d.data() })));
+  todos = [...todos.filter((x) => x.donoId !== eu.uid), ...l];
+  return l.sort((a, b) => (a.status === "concluido") - (b.status === "concluido") || ms(b.atualizadoEm || b.criadoEm) - ms(a.atualizadoEm || a.criadoEm));
+}
+export const situacaoDe = (a) => (a.guardado || a._guardado || oculto(a) ? "Fora do ar" : a.status === "concluido" ? "Encerrado" : vencido(a) ? "Vencido, renove" : STATUS[a.status] || "Disponível");

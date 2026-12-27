@@ -116,9 +116,9 @@ await AN.browser.close();
 // ---------- 4) Bruno: quero receber + denúncia de venda ----------
 const bc = await entrar(BR.ctx, "bruno", `comunidade.html?item=${doa.id}`);
 await bc.waitForSelector(".cm-caixa .cm-acoes", { timeout: 20000 }); await bc.waitForTimeout(600);
-ok((await bc.textContent(".cm-caixa")).includes("Para trocar com segurança"), "detalhe com as dicas de segurança");
+ok((await bc.textContent(".cm-caixa")).includes("Combine com segurança"), "detalhe com as dicas de segurança");
 await bc.screenshot({ path: "saida/sc-comunidade-detalhe.png" });
-await bc.locator(".cm-caixa .cm-denunciar").click(); await bc.waitForSelector(".hf-den", { timeout: 10000 });
+await bc.locator(".cm-acoes [aria-label='Mais opções']").click(); await bc.getByRole("button", { name: "Denunciar" }).click(); await bc.waitForSelector(".hf-den", { timeout: 10000 });
 ok((await bc.locator(".hf-den .op").first().textContent()).includes("vendendo ou cobrando"), "denúncia: primeiro motivo é venda ou cobrança");
 await bc.locator(".hf-den .op").first().click(); await bc.locator(".hf-den .env").click(); await bc.waitForTimeout(2000);
 const den = (await db.doc(`denuncias/comunidade_${doa.id}_${U.bruno}`).get()).data();

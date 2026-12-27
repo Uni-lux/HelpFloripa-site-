@@ -97,7 +97,7 @@ ok(await p.evaluate(() => scrollY < 50 && !document.querySelector(".hf-novas.on"
 await db.doc(`relacoes/${U.fabi}_${U.ana}`).delete();
 
 // ---------- Painel do sino ----------
-await p.goto(p.url().replace(/[a-z-]+\.html.*/, "ajuda.html"));
+await p.goto(p.url().replace(/[a-z-]+\.html.*/, "servicos.html"));
 await p.waitForTimeout(3000);
 const sino = p.locator('.topo a[href="notificacoes.html"]').first();
 await sino.click();

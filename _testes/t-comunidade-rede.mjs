@@ -35,12 +35,12 @@ await p.evaluate(() => window.__hfShell.ir("comunidade")); await p.waitForTimeou
 const mural = quadro(/mural\.html/);
 ok(await mural.evaluate(() => !!document.querySelector("body > #btnPublicarMural.fab-hf")), "Comunidade: + do lado");
 await mural.waitForSelector(".mu-post", { timeout: 20000 });
-await mural.locator(".mu-post", { hasText: "Sofá de dois lugares" }).locator(".mu-corpo").tap(); await p.waitForTimeout(1500);
+await mural.locator(".mu-post", { hasText: "Sofá de dois lugares" }).first().tap(); await p.waitForTimeout(1500);
 ok(/mural\.html/.test(mural.url()) && await mural.evaluate(() => !!document.querySelector(".cm-modal")), "tocar no anúncio abre ele por cima do Mural (sem trocar de página)");
 await p.screenshot({ path: "saida/cr-item.png" });
 await mural.evaluate(() => document.querySelector(".cm-modal .cm-x").click()); await p.waitForTimeout(400);
 await mural.locator("#btnPublicarMural").tap(); await p.waitForTimeout(500);
-await mural.locator("#folhaPublicar .mu-pub", { hasText: "Doar" }).tap(); await p.waitForTimeout(1500);
+await mural.locator("#folhaOpcoes button", { hasText: "Doar" }).tap(); await p.waitForTimeout(1500);
 ok(/mural\.html/.test(mural.url()) && await mural.evaluate(() => !!document.querySelector(".cm-modal .cm-form")), "+ → Doar abre o formulário de publicar ali mesmo");
 await p.screenshot({ path: "saida/cr-form.png" });
 await mural.evaluate(() => document.querySelector(".cm-modal .cm-x").click()); await p.waitForTimeout(300);
