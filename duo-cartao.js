@@ -201,7 +201,7 @@ export async function abrirCartaoDuo(op) {
   const msg = btn(op.podeAbrir ? "" : "pri", IC.chat, "Mensagem", async () => {
     msg.disabled = true;
     try {
-      const { garantirConversa } = await import("./conversa-acesso.js?v=7");
+      const { garantirConversa } = await import("./conversa-acesso.js?v=8");
       const { id } = await garantirConversa(fb, eu, v.outro, { soAbrir: true });
       const m = await import("./chat-gaveta.js?v=6"), url = `mensagens.html?conversa=${encodeURIComponent(id)}`;
       if (m.semGaveta()) { m.abrirChat(url); sair(); } else { sair(); m.abrirChat(url); } // trocando de página, o passo do cartão no histórico não pode desfazer a troca

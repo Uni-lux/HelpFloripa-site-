@@ -269,7 +269,9 @@ function descerPerfil() {
 async function abrirPerfil(uid, w, { aoFechar = null } = {}) {
   if (!/^[\w-]{1,128}$/.test(String(uid || "")) || QUADRO_DE[atual] === "perfil" || perfilCima || w === quadros.perfil?.contentWindow) return false;
   if (!quadros.perfil) quadro("perfil", "perfil");
-  const ate = Date.now() + (quadros.perfil.dataset.carregou ? 1200 : 5000); let j = janelaDoPerfil();
+  // O quadro do Perfil ficou em outra página (uma vitrine aberta de lá...): volta para a dele, em vez de não abrir.
+  const fora = quadros.perfil.dataset.carregou && !emCasa("perfil"); if (fora) try { quadros.perfil.contentWindow.location.replace(PAGINA.perfil); } catch {}
+  const ate = Date.now() + (quadros.perfil.dataset.carregou && !fora ? 1200 : 6000); let j = janelaDoPerfil();
   if (!j) mostrarEspera(true, "Abrindo o perfil");
   while (!j && Date.now() < ate) { await new Promise((ok) => setTimeout(ok, 60)); j = janelaDoPerfil(); }
   mostrarEspera(false);
@@ -449,12 +451,13 @@ function avisar(m) {
 function abrirConversa(id) {
   if (!/^[A-Za-z0-9_-]{1,160}$/.test(String(id || ""))) return false;
   ir("mensagens", { manter: true });
-  if (msgs.ligada() && msgs.chegando()) { window.__hfMsgNativa({ acao: "conversa", conversa: id }); return true; } // a página ainda carrega: o app já mostra a conversa
+  mostrarEspera(true, "Abrindo a conversa", 250);
+  if (msgs.ligada() && msgs.chegando()) { mostrarEspera(false); window.__hfMsgNativa({ acao: "conversa", conversa: id }); return true; } // a página ainda carrega: o app já mostra a conversa
   const t0 = Date.now();
   const passo = () => {
     let w = null; try { const j = noMensagens() && quadros.mensagens.contentWindow; if (j && j.__hfMsgPronta?.()) w = j; } catch {}
-    if (w) { w.__hfDaNativa({ acao: "conversa", conversa: id }); msgs.conferir(); return; }
-    if (atual === "mensagens" && Date.now() - t0 < 25000) setTimeout(passo, 80); // trocou de aba enquanto esperava: desiste
+    if (w) { const fim = () => { mostrarEspera(false); msgs.conferir(); }; Promise.resolve(w.__hfDaNativa({ acao: "conversa", conversa: id })).then(fim, fim); msgs.conferir(); return; }
+    if (atual === "mensagens" && Date.now() - t0 < 25000) setTimeout(passo, 80); else mostrarEspera(false); // trocou de aba enquanto esperava: desiste
   };
   passo(); return true;
 }
@@ -601,7 +604,7 @@ Object.assign(S, {
     return k;
   },
   nomeDe: (k) => NOMES[k] || "",
-  porCima, abrirFlash, abrirPublicacao, abrirPerfil, perfilFechou: descerPerfil, abrirPagina, abrirConversa: (id) => (perfilCima || pagina ? (semPagina(() => semPerfil(() => abrirConversa(id))), true) : abrirConversa(id)),
+  porCima, abrirFlash, abrirPublicacao, abrirPerfil, perfilFechou: descerPerfil, abrirPagina, abrirConversa: (id) => (perfilCima || pagina ? (mostrarEspera(true, "Abrindo a conversa", 60), semPagina(() => semPerfil(() => abrirConversa(id))), true) : abrirConversa(id)),
   // Ligação minimizada: a pílula fica AQUI, na página de cima, por cima de todas as abas (chamadas.js minimizar).
   chamadaMini: (dados) => criarMini(document, dados),
 });

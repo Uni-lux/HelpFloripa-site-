@@ -97,12 +97,12 @@ export class ConversaFechada extends Error {
 // SOS, pet perdido/achado). Vai direto: as regras conferem no documento do serviço que os dois fazem parte dele.
 // soAbrir: a pessoa só abriu o chat. Se a conversa seria uma solicitação, nada é gravado ({ nova: true }): ela nasce junto
 // com a 1ª mensagem (mensagens-app.js criarSeNova). Quem manda na mesma hora (mandarMensagem) não usa.
-export async function garantirConversa(fb, eu, outro, { contexto = null, extra = {}, servico = null, soAbrir = false } = {}) {
+export async function garantirConversa(fb, eu, outro, { contexto = null, extra = {}, servico = null, soAbrir = false, naoExiste = false } = {}) {
   const id = idConversa(eu, outro), ref = fb.doc(fb.db, "conversas", id);
-  let d = null;
+  let d = null; // naoExiste: quem chamou acabou de ler e ela não existe
   // Só "não existe" ou "sem permissão" seguem para criar. Internet ou servidor falhando: avisa, em vez de tratar como nova
   // uma conversa que talvez já exista (e tentar gravar o resumo vazio por cima).
-  try { const s = await fb.getDoc(ref); if (s.exists()) d = s.data(); }
+  if (!naoExiste) try { const s = await fb.getDoc(ref); if (s.exists()) d = s.data(); }
   catch (e) { if (e?.code !== "permission-denied") throw e; }
   if (d) return { id, ref, dados: d, criada: false, pedido: d.pedido?.status === "pendente" && d.pedido.de === eu };
   if (servico?.tipo && servico.id) {

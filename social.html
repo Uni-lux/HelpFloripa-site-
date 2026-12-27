@@ -341,7 +341,7 @@
   <script type="module" src="auth-guard.js"></script>
   <script type="module">
     // Barra inferior, menu lateral e contadores (os mesmos das outras páginas da rede).
-    import { iniciarRede, montarBarraRede, pintarBarraRede, ouvirAvisos } from "./rede.js?v=275";
+    import { iniciarRede, montarBarraRede, pintarBarraRede, ouvirAvisos } from "./rede.js?v=276";
     iniciarRede().then(() => { montarBarraRede(""); pintarBarraRede(); ouvirAvisos({ notificarNovos: false }); }).catch(() => {});
   </script>
 </head>
@@ -419,6 +419,7 @@
   </main>
 
   <script type="module">
+    import { comReserva } from "./leitura-segura.js?v=1"; // leitura que não fica presa entre as abas da rede
     import { ligarTelaNativa } from "./tela-nativa.js?v=21";
     import { gravarNaRede } from "./gravar-rede.js?v=1";
     import { fotoSegura } from "./seguranca.js?v=8";
@@ -873,7 +874,7 @@
     async function abrirConversa(c, b) {
       b.disabled = true;
       try {
-        const { garantirConversa } = await import("./conversa-acesso.js?v=7");
+        const { garantirConversa } = await import("./conversa-acesso.js?v=8");
         const { id } = await garantirConversa(fb, eu.uid, c.outro, { soAbrir: true });
         const m = await import("./chat-gaveta.js?v=6");
         m.abrirChat(`mensagens.html?conversa=${encodeURIComponent(id)}`);
@@ -940,7 +941,7 @@
 
     // ---------- Akai Ito (16/11/2026: uma linha compacta que abre o cartão do duo, duo-cartao.js) ----------
     function abrirDuo(c) {
-      import("./duo-cartao.js?v=16").then(({ abrirCartaoDuo }) => abrirCartaoDuo({
+      import("./duo-cartao.js?v=17").then(({ abrirCartaoDuo }) => abrirCartaoDuo({
         fb, eu: eu.uid, dono: { uid: donoId, nome: dono.nome, fotoPerfil: dono.fotoPerfil },
         vinculo: { ...c, papel: TIPOS[c.tipo]?.[0] || "Duo" }, perfil: c.perfil, podeAbrir: proprio || clicavel, toast,
         retrato: c.retrato ? lerRetrato(c) : null,
@@ -1599,7 +1600,7 @@
         import("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js"),
         import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js")
       ]);
-      fb = { ...firestore, db: window.firebaseDb };
+      fb = { ...comReserva(firestore), db: window.firebaseDb };
       auth.onAuthStateChanged(window.firebaseAuth, async (u) => {
         if (!u) { if (window.__hfIrLogin) window.__hfIrLogin(); else location.href = "login.html"; return; }
         if (eu) return;

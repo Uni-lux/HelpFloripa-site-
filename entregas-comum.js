@@ -3,7 +3,7 @@
 // =====================================================
 import { svgIcone } from "./mapa-vivo.js?v=5";
 import { VEICULOS, formatarPlaca, textoStatus, expirada, reais } from "./corridas-base.js?v=1";
-import { garantirConversa as criarConversa } from "./conversa-acesso.js?v=7";
+import { garantirConversa as criarConversa } from "./conversa-acesso.js?v=8";
 import { chamarFuncao } from "./funcoes.js?v=9";
 
 export function h(tag, cls, texto) { const e = document.createElement(tag); if (cls) e.className = cls; if (texto != null) e.textContent = texto; return e; }
