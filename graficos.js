@@ -17,6 +17,8 @@ const pct = (v) => `${(v * 100).toFixed(v < 0.1 ? 1 : 0).replace(".", ",")}%`;
 // Escala "bonita" para o eixo: 0 até um teto redondo, 4 divisões.
 function escala(max) {
   if (max <= 0) return { teto: 4, passo: 1 };
+  // Contagens pequenas: só números inteiros no eixo (antes "0,5 usuário").
+  if (Number.isInteger(max) && max <= 20) { const passo = Math.ceil(max / 4); return { teto: passo * Math.ceil(max / passo), passo }; }
   const bruto = max / 4, mag = 10 ** Math.floor(Math.log10(bruto));
   const passo = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((p) => p >= bruto) || 10 * mag;
   return { teto: passo * 4, passo };
