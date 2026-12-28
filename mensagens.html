@@ -54,7 +54,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="mensagens.css?v=72" />
+  <link rel="stylesheet" href="mensagens.css?v=73" />
   <script type="module" src="firebase.js"></script>
   <script type="module" src="auth-guard.js"></script>
 </head>
@@ -192,11 +192,12 @@
       <button type="button" class="fab-nova" id="btnNovaConversa" aria-label="Nova conversa" title="Nova conversa"><span class="tc-ic"><svg class="i"><use href="#i-mais-novo"/></svg></span></button>
       <!-- Barra da rede (a mesma do Diário e do Perfil) -->
       <nav class="barra-rede" id="barraRede" aria-label="Rede social">
-        <a href="feed.html"><svg class="i"><use href="#i-feed"/></svg><span>Diário</span></a>
-        <a href="feed.html?aba=explorar"><svg class="i"><use href="#i-bussola"/></svg><span>Explorar</span></a>
-        <a href="mural.html"><svg class="i"><use href="#i-comunidade"/></svg><span>Comunidade</span></a>
-        <a href="mensagens.html" aria-current="page"><svg class="i"><use href="#i-chat"/></svg><span>Mensagens</span></a>
-        <a href="usuarios.html"><span class="mini-av" id="barraAvatar"></span><span>Perfil</span></a>
+        <a href="index.html" data-barra="inicio"><svg class="i"><use href="#i-casa"/></svg><span>Início</span></a>
+        <a href="feed.html" data-barra="diario"><svg class="i"><use href="#i-feed"/></svg><span>Diário</span></a>
+        <a href="feed.html?aba=explorar" data-barra="explorar"><svg class="i"><use href="#i-bussola"/></svg><span>Explorar</span></a>
+        <a href="mural.html" data-barra="comunidade"><svg class="i"><use href="#i-comunidade"/></svg><span>Comunidade</span></a>
+        <a href="mensagens.html" data-barra="mensagens" aria-current="page"><svg class="i"><use href="#i-chat"/></svg><span>Mensagens</span></a>
+        <a href="usuarios.html" data-barra="perfil"><span class="mini-av" id="barraAvatar"></span><span>Perfil</span></a>
       </nav>
 
       <!-- Nova conversa -->
@@ -688,6 +689,6 @@
     <button type="button" class="icon-btn vz-lado dir" id="visualizadorDepois" aria-label="Próxima" hidden><svg class="i"><use href="#i-voltar"/></svg></button>
   </div>
 
-  <script type="module" src="mensagens-app.js?v=211"></script>
+  <script type="module" src="mensagens-app.js?v=212"></script>
 </body>
 </html>

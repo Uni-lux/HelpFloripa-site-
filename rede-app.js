@@ -102,6 +102,8 @@ addEventListener("orientationchange", () => setTimeout(repintarInsets, 300));
 // entre uma e outra sumia e voltava. Ao sair fica uma cópia dela aqui, até a da página nova aparecer. Página sem barra: a cópia sai logo.
 const COM_BARRA = /^(feed|mural|mensagens|usuarios|configuracoes|social|alertas|negocios|notificacoes|presentes|index|servicos|delivery|shopping|imoveis|saude|automotivo)\.html$/;
 let barraFixa = null;
+// O Início não é uma aba: abre por cima do quadro de agora, como a casinha do topo.
+function irInicio() { const w = quadros[QUADRO_DE[atual]]?.contentWindow; let ok = false; try { ok = !!w && S.abrirPagina("index.html", w); } catch {} if (!ok) location.href = "index.html"; }
 function soltarBarra() { if (!barraFixa) return; clearInterval(barraFixa.t); barraFixa.c.remove(); barraFixa = null; }
 function segurarBarra(id) {
   if (QUADRO_DE[atual] !== id || cimas.size) return;
@@ -111,7 +113,7 @@ function segurarBarra(id) {
   const c = copiaDaBarra(b); if (!c) return;
   soltarBarra();
   c.classList.add("barra-fixa"); c.style.pointerEvents = "auto"; c.style.zIndex = "4";
-  c.addEventListener("click", (e) => { e.preventDefault(); const k = e.target.closest("[data-barra]")?.dataset.barra; if (k) ir(k); });
+  c.addEventListener("click", (e) => { e.preventDefault(); const k = e.target.closest("[data-barra]")?.dataset.barra; if (k === "inicio") irInicio(); else if (k) ir(k); });
   const t0 = Date.now(); let viu = 0;
   barraFixa = { id, c, t: setInterval(() => {
     let d = null; try { d = quadros[id].contentDocument; } catch {}
@@ -126,7 +128,7 @@ function segurarBarra(id) {
 
 // Barra da própria casca (rede.html): à vista enquanto a aba de agora ainda não tem a dela.
 const casa = document.getElementById("barraCasca"); let olhando = 0, viuBarra = 0;
-casa?.addEventListener("click", (e) => { e.preventDefault(); const k = e.target.closest("[data-aba]")?.dataset.aba; if (k) ir(k); });
+casa?.addEventListener("click", (e) => { e.preventDefault(); const k = e.target.closest("[data-aba]")?.dataset.aba; if (k === "inicio") irInicio(); else if (k) ir(k); });
 function faltaBarra() {
   const f = quadros[QUADRO_DE[atual]]; if (!f || cimas.size || barraFixa) return false;
   let d = null; try { d = f.contentDocument; } catch {}

@@ -13,7 +13,7 @@
 import { fotoSegura, conferirEmail, emailPendente, MSG_EMAIL } from "./seguranca.js?v=8";
 import { estrelas } from "./avaliacoes.js?v=34";
 import { abrirQueixa, responderQueixa, resolverQueixa, semResposta, MOTIVOS, PRAZO_DIAS } from "./queixas.js?v=56";
-import { NOMES_TIPO, PAGINA_TIPO } from "./vitrine.js?v=173";
+import { NOMES_TIPO, PAGINA_TIPO } from "./vitrine.js?v=174";
 import { docsComValidade, docsPorIds } from "./leituras.js?v=9";
 import { chamarFuncao } from "./funcoes.js?v=9";
 import { lerLocal, noLocal, aoMudarLocal } from "./local-escolhido.js?v=3";
@@ -246,17 +246,13 @@ function numeros(lista) {
   return { total: lista.length, resp, resolv, pend: lista.length - resp, pct: lista.length ? `${Math.round((resp / lista.length) * 100)}%` : "–" };
 }
 function pintarMeuPainel() {
-  const eu_ = dadosPessoa(eu.uid);
   const rec = numeros(recebidasDe(eu.uid)), env = numeros(enviadasDe(eu.uid));
-  $("mpAv").replaceWith(Object.assign(avatar(eu_), { id: "mpAv" }));
-  $("mpNome").textContent = eu_.nome;
   $("mpRec").textContent = rec.total;
   $("mpEnv").textContent = env.total;
-  $("mpResolv").textContent = rec.resolv + env.resolv;
   const ri = $("mpRecInfo");
-  ri.textContent = rec.pend ? `${rec.pend} aguardando sua resposta` : rec.total ? "Todas respondidas" : "Nenhuma recebida";
+  ri.textContent = rec.pend ? `${rec.pend} esperando você` : "";
   ri.className = rec.pend ? "alerta" : "";
-  $("mpEnvInfo").textContent = env.total ? `${env.resp} com resposta` : "Nenhuma enviada";
+  $("mpEnvInfo").textContent = env.resp ? `${env.resp} com resposta` : "";
   $("meuPainel").hidden = !!pessoa;
 }
 function pintarPainelPessoa() {
@@ -287,7 +283,7 @@ function pintarPainelPessoa() {
 function pintarNumeros() {
   const g = numeros(todas.filter(noOnde));
   $("nTotal").textContent = onde === "brasil" && totalSite != null ? Math.max(totalSite, g.total) : !g.total && incertas.has("") ? "–" : g.total;
-  $("nTotalTx").textContent = onde === "brasil" ? "reclamações no Brasil" : `reclamações em ${onde === "estado" ? (localDoSite().uf || "") : rotuloOnde()}`;
+  $("nTotalTx").textContent = onde === "brasil" ? "no Brasil" : `em ${onde === "estado" ? (localDoSite().uf || "") : rotuloOnde()}`;
   $("nNota").hidden = !(onde === "brasil" && totalSite > g.total);
   $("nNota").textContent = `Respondidas, aguardando e resolvidas contam as ${g.total} mais recentes.`;
   $("nResp").textContent = g.pct;
@@ -308,23 +304,17 @@ function cartao(r) {
   c.setAttribute("aria-label", `Reclamação de ${chamar(b)} para ${chamar(a)}, ${ehQueixa(r) ? MOTIVOS[r.motivo] || "reclamação" : `${r.nota} ${r.nota === 1 ? "estrela" : "estrelas"}`}, ${atrasada(r) ? "sem resposta" : ROTULO[st]}`);
   c.style.setProperty("--c", COR[t] || "var(--accent)");
 
-  const topo = el("div", "rc-topo");
-  topo.append(el("span", "tag-classe", nomeClasse(t)), atrasada(r) ? el("span", "status mini atras", "Sem resposta") : el("span", "status mini " + CLASSE_ST[st], ROTULO[st]));
-  const quem = el("div", "rc-pessoa");
-  const tx = el("div", "rc-nome");
-  tx.append(el("strong", null, chamar(a)), el("small", null, a.perfil || nomeClasse(t)));
-  quem.append(avatar(a), tx);
-  const nota = el("div", "rc-nota");
-  if (ehQueixa(r)) nota.append(el("span", "rc-motivo", MOTIVOS[r.motivo] || "Reclamação"), el("small", null, dataCurta(r.criadoEm)));
-  else nota.append(estrelas({ total: 1, soma: r.nota }, { soEstrelas: true }), el("small", null, dataCurta(r.criadoEm)));
+  // Uma linha por reclamação: de quem se reclama e a situação; o motivo (ou a nota) e a data; o relato; quem reclamou.
+  const tx = el("div", "rc-tx"), l1 = el("div", "rc-l1"), l2 = el("div", "rc-l2");
+  l1.append(el("strong", null, chamar(a)), atrasada(r) ? el("span", "status mini atras", "Sem resposta") : el("span", "status mini " + CLASSE_ST[st], ROTULO[st]));
+  if (ehQueixa(r)) l2.append(el("span", null, MOTIVOS[r.motivo] || "Reclamação")); else l2.append(estrelas({ total: 1, soma: r.nota }, { soEstrelas: true }));
+  l2.append(el("span", null, `· ${a.perfil || nomeClasse(t)} · ${dataCurta(r.criadoEm)}`));
   const texto = el("p", "rc-texto" + (r.comentario ? "" : " vazio"), r.comentario || "Nota sem comentário.");
   const rod = el("div", "rc-rodape");
-  const de = el("span", "rc-de");
-  de.append(avatar(b, "av mini"), el("span", null, `de ${eh(b.uid) ? "você" : primeiro(b.nome)}`));
-  rod.appendChild(de);
-  if (s?.texto) rod.appendChild(el("span", "rc-resp", `${eh(a.uid) ? "Você" : primeiro(a.nome)} respondeu`));
+  rod.appendChild(el("span", null, `De ${eh(b.uid) ? "você" : primeiro(b.nome)}${s?.texto ? ` · ${eh(a.uid) ? "você" : primeiro(a.nome)} respondeu` : ""}`));
   if (eh(a.uid) && !s?.texto && st !== "resolvida") rod.appendChild(el("span", "rc-acao", "Responder"));
-  c.append(topo, quem, nota, texto, rod);
+  tx.append(l1, l2, texto, rod);
+  c.append(avatar(a), tx);
   c.addEventListener("click", () => abrirDetalhe(r));
   c.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); abrirDetalhe(r); } });
   return c;
@@ -634,7 +624,6 @@ function pintarOnde() {
 aoMudarLocal(() => { onde = "brasil"; if (eu) pintar(); });
 $("ppAbas").querySelectorAll("[data-lado]").forEach((b) => b.addEventListener("click", () => abrirPessoa(pessoa, b.dataset.lado)));
 $("ppVoltar").addEventListener("click", () => abrirPessoa("", "recebidas"));
-$("mpAbrir").addEventListener("click", () => abrirPessoa(eu.uid, "recebidas"));
 $("btnAbrirReclamacao")?.addEventListener("click", () => { if (eu) escolherNegocio(); });
 document.querySelectorAll("#meuPainel [data-lado]").forEach((b) => b.addEventListener("click", () => abrirPessoa(eu.uid, b.dataset.lado)));
 $("recFechar").addEventListener("click", fecharDetalhe);

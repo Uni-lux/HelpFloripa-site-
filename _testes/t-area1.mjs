@@ -26,7 +26,7 @@ for (const f of ["clientes", "profissionais", "sobre"]) {
 await p.goto(BASE + "login.html"); await p.waitForTimeout(500);
 ok("login: links de baixo sem ponto solto", await p.evaluate(() => [...document.querySelectorAll(".links-acesso a")].every((a) => ["none", "normal"].includes(getComputedStyle(a, "::before").content))));
 await p.goto(BASE + "pasta/oficina-x").catch(() => {}); await p.waitForTimeout(900);
-ok("404 dentro de uma pasta: o seletor do site abre", await p.evaluate(() => performance.getEntriesByType("resource").some((r) => new URL(r.name).pathname === "/escolha.js")));
+ok("404 dentro de uma pasta: a busca do Início, sem escolher a área", await p.evaluate(() => !!document.getElementById("termo") && !document.querySelector("select")));
 for (const [de, para] of [["automotvo", "/automotivo.html"], ["corridas", "/entregas.html"], ["suport", "/suporte.html"], ["zzzzqqqq", ""]]) {
   await p.goto(BASE + de).catch(() => {}); await p.waitForTimeout(400);
   const s = await p.evaluate(() => { const a = document.getElementById("sugestao"); return a.hidden ? "" : new URL(a.href).pathname; });
