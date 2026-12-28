@@ -8,7 +8,7 @@
 // quando a moderação decide. Com as regras antigas, o pedido vai sem a foto em usuarios/{uid}.verificacaoPedido.
 // usuarios.solicitacaoVerificacao continua marcando o pedido (o painel lista por ele).
 // =====================================================
-import { $, el, icone, toast, erroAmigavel, criarFolha, abrirFolha, fecharFolha, fb, eu, dados, confirmarHF } from "./rede.js?v=277";
+import { $, el, icone, toast, erroAmigavel, criarFolha, abrirFolha, fecharFolha, fb, eu, dados, confirmarHF } from "./rede.js?v=278";
 import { chamarFuncao } from "./funcoes.js?v=9";
 
 export const TIPOS_VERIF = [
@@ -381,7 +381,7 @@ export function explicarSelo(nome = "") {
   const s = el("div", "vf-selo"); s.appendChild(seloGrande());
   b.append(s, el("h3", null, nome ? `${nome} é verificado` : "Perfil verificado"),
     el("p", null, "A equipe do Help Floripa confirmou que este perfil pertence a quem ele representa, com documento e informações conferidas."),
-    el("p", null, "O selo não é um endosso do Help Floripa. Combine sempre pelo chat do site e desconfie de pagamentos adiantados."));
+    el("p", null, "O selo não é um endosso do Help Floripa. Combine sempre pelo chat do Help Floripa e desconfie de pagamentos adiantados."));
   if (eu && !dados.verificado) { const a = el("button", "vf-enviar", "Quero verificar o meu perfil"); a.type = "button"; a.style.marginTop = "8px"; a.addEventListener("click", () => { fecharFolha("folhaSelo"); abrirVerificacao(); }); b.appendChild(a); }
   corpo.replaceChildren(b);
   abrirFolha("folhaSelo");

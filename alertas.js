@@ -8,24 +8,24 @@
 // 27/12/2026: no estilo do app (e desenhada por ele): abas em texto, listas em linhas, só aparece a seção que tem algo e o botão principal fixo embaixo.
 // Parâmetros: ?aba=sos|pets|roubos|veiculos, ?sos=novo|ID, ?pet=ID, ?achado=ID, ?ocorrencia=ID, ?consultar=X, #config.
 // =====================================================
-import { sosPerto } from "./sos-perto.js?v=46";
+import { sosPerto } from "./sos-perto.js?v=47";
 import { gravarNaRede } from "./gravar-rede.js?v=1";
-import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem, montarBarraRede, escondido, abrirOpcoes } from "./rede.js?v=277";
-import { confirmarHF } from "./confirmar.js?v=31";
-import { comoChegar } from "./como-chegar.js?v=15";
+import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem, montarBarraRede, escondido, abrirOpcoes } from "./rede.js?v=278";
+import { confirmarHF } from "./confirmar.js?v=32";
+import { comoChegar } from "./como-chegar.js?v=16";
 import { minhaPosicao } from "./perto.js?v=3";
 import {
   TIPOS_SOS, EMERGENCIAS, STATUS_SOS, sosVivo, TIPOS_OCORRENCIA, OBJETOS, normalizarId, identificadorOk, DICAS_OCORRENCIA,
   ESPECIES, CORES_PET, PORTES, PORTES_ESPECIE, nomePorte, STATUS_PET, rgPet, semelhanca, textoSemelhanca, AVISO_AUTOMATICO, MOSTRAR_A_PARTIR,
   distKm, geohash, vizinhos, RAIOS_ALERTA
 } from "./alertas-base.js?v=3";
-import { h, ic, icExtra, botao, ms, dataCurta, lerGps, garantirConversa, abrirTela as telaBase, avisarSom, semResposta, vazioRede, linha, grupo } from "./entregas-comum.js?v=50";
+import { h, ic, icExtra, botao, ms, dataCurta, lerGps, garantirConversa, abrirTela as telaBase, avisarSom, semResposta, vazioRede, linha, grupo } from "./entregas-comum.js?v=51";
 import { iconeEl, iconeSos, iconeEspecie } from "./icones-hf.js?v=4";
 import { ligarTelaNativa } from "./tela-nativa.js?v=22";
 import { irPagina } from "./quadro-rede.js?v=6";
-import { abrirCadastroPet } from "./pet-cadastro.js?v=32";
+import { abrirCadastroPet } from "./pet-cadastro.js?v=33";
 import { TIPOS_VEICULO, STATUS_VEICULO, MARCAS, CORES_VEICULO, normalizarPlaca, placaOk, placaMercosul, placaAntiga, formasPlaca, formatarPlaca, hashPlaca, imeiOk, semelhancaVeiculo, textoSemelhancaVeiculo, PARECIDO_A_PARTIR, nomeVeiculo } from "./veiculos-base.js?v=1";
-import { lerHelp, avisadosDe, textoHelp, textoTudoBem, blocoAvisarFora, resumoHelp, TIPOS_RAPIDO, abrirConfigHelp } from "./help-rede.js?v=29";
+import { lerHelp, avisadosDe, textoHelp, textoTudoBem, blocoAvisarFora, resumoHelp, TIPOS_RAPIDO, abrirConfigHelp } from "./help-rede.js?v=30";
 import { EM_BREVE } from "./em-breve.js?v=4";
 import { acaoRoubos, chamarFuncao } from "./funcoes.js?v=9";
 
@@ -1182,7 +1182,7 @@ function blocoAnuncios(res, v) {
     w.appendChild(resultado("vermelho", "alerta", `${res.iguais.length === 1 ? "Um anúncio" : res.iguais.length + " anúncios"} com a MESMA placa`, "Não vá sozinho ao encontro. Avise a polícia (190) e a nossa equipe."));
     res.iguais.forEach((a) => w.appendChild(linhaAnuncio(a, a.item || nomeVeiculo(a), juntar(a.cor, a.cidade, a.uf))));
     const placa = v?.placa || v?.identificador || "";
-    w.appendChild(grupo(linha("Avisar a equipe de segurança", "", () => irPagina(`suporte.html?categoria=golpe&assunto=${encodeURIComponent("Veículo roubado anunciado no site")}&texto=${encodeURIComponent(`Meu veículo (${[v?.marca, v?.modelo].filter(Boolean).join(" ") || "carro/moto"}${placa ? ", placa " + formatarPlaca(placa) : ""}) foi roubado e aparece anunciado no Help Floripa: ${res.iguais.map((a) => new URL(linkVenda(a), location.href).href).join(" ")}`)}`))));
+    w.appendChild(grupo(linha("Avisar a equipe de segurança", "", () => irPagina(`suporte.html?categoria=golpe&assunto=${encodeURIComponent("Veículo roubado anunciado no Help Floripa")}&texto=${encodeURIComponent(`Meu veículo (${[v?.marca, v?.modelo].filter(Boolean).join(" ") || "carro/moto"}${placa ? ", placa " + formatarPlaca(placa) : ""}) foi roubado e aparece anunciado no Help Floripa: ${res.iguais.map((a) => new URL(linkVenda(a), location.href).href).join(" ")}`)}`))));
   } else w.appendChild(h("p", "al-nota", "Nenhum anúncio com essa placa. Se alguém tentar anunciar, você recebe uma pista."));
   if (res.parecidos.length) {
     tit(w, "Parecidos à venda");

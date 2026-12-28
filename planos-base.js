@@ -21,7 +21,7 @@ export const PLANOS = {
 };
 // O que cada plano libera (aparece no topo da gaveta quando a pessoa toca no plano).
 export const DESTAQUES_PLANO = {
-  plus: ["Todos os seus perfis de negócio no ar", "Até 12 itens e 5 fotos, com capa", "Pedidos, orçamentos e agendamentos pelo site", "Cupons e promoções", "Estatísticas de 90 dias", "Espaços de destaque nas vitrines (1 a cada 5) e +10% na ordem"],
+  plus: ["Todos os seus perfis de negócio no ar", "Até 12 itens e 5 fotos, com capa", "Pedidos, orçamentos e agendamentos pelo Help Floripa", "Cupons e promoções", "Estatísticas de 90 dias", "Espaços de destaque nas vitrines (1 a cada 5) e +10% na ordem"],
   pro: ["Tudo do Plus", "À frente do Plus nos espaços de destaque e +20% na ordem", "Mais perto no Perto de você", "Atendimento prioritário no Suporte"],
   premium: ["Tudo do Pro", "1º lugar de cada vitrine e categoria (revezando entre os Premium) e +30% na ordem", "O maior destaque no Perto de você", "Atendimento prioritário no Suporte"]
 };
@@ -46,7 +46,7 @@ export const BENEFICIOS = [
   ["Fotos do negócio", "1", "5", "5", "5"],
   ["Anúncios de imóvel", "1", "Sem limite", "Sem limite", "Sem limite"],
   ["Conversa pelo chat e WhatsApp", true, true, true, true],
-  ["Pedidos, orçamentos e agendamentos pelo site", false, true, true, true],
+  ["Pedidos, orçamentos e agendamentos pelo Help Floripa", false, true, true, true],
   ["Capa e links (Instagram e site)", false, true, true, true],
   ["Cupons e promoções (menos Saúde)", false, true, true, true],
   ["Flash nos perfis de negócio", false, true, true, true],

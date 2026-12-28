@@ -83,7 +83,7 @@ ${sw && !pronto && sw.total ? `<div class="ad-barra" role="progressbar" aria-val
   ${linha(IC.disco, "Espaço usado", tamanho(e.usado), e.livre ? `${usoPct}% do espaço que o navegador libera (${tamanho(e.livre)})` : "")}
   ${linha(IC.escudo, "Proteção contra limpeza", e.fixo ? "Ligada" : "Automática", e.fixo ? "O celular não apaga as cópias quando fica sem espaço" : "O navegador decide; no app instalado ela liga sozinha")}
 </div>
-<p class="ad-nota">Só desce o que mudou: sem novidade no site, nada é baixado. A conferência acontece no máximo a cada 10 minutos.${sw?.baixados ? ` Na última, desceram ${tamanho(sw.baixados)}.` : ""}</p>
+<p class="ad-nota">Só desce o que mudou: sem novidade no Help Floripa, nada é baixado. A conferência acontece no máximo a cada 10 minutos.${sw?.baixados ? ` Na última, desceram ${tamanho(sw.baixados)}.` : ""}</p>
 <div class="ad-bts">
   <button type="button" class="btn pri ad-conferir" ${online && navigator.serviceWorker?.controller ? "" : "disabled"}>${IC.girar}<span>${online ? "Conferir atualizações agora" : "Sem internet agora"}</span></button>
   <button type="button" class="btn sec ad-apagar">${IC.lixo}<span>Apagar as cópias deste aparelho</span></button>

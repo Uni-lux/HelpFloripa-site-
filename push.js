@@ -361,7 +361,7 @@ function cartaoConvite(ativar, op = {}) {
 <strong></strong><p></p>
 <div class="bt"><button type="button" class="nao">Agora não</button><button type="button" class="sim"></button></div>`;
   el.querySelector("strong").textContent = op.titulo || "Ative as notificações";
-  el.querySelector("p").textContent = op.texto || "Saiba na hora das mensagens, ligações, pedidos e respostas do suporte, mesmo com o site fechado.";
+  el.querySelector("p").textContent = op.texto || "Saiba na hora das mensagens, ligações, pedidos e respostas do suporte, mesmo com o Help Floripa fechado.";
   el.querySelector(".sim").textContent = op.botao || "Ativar";
   document.head.appendChild(css); document.body.appendChild(el);
   requestAnimationFrame(() => el.classList.add("on"));

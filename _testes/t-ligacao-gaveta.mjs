@@ -1,7 +1,7 @@
 // Gavetinha dos controles da ligação (19/12/2026, pedido do dono: "compacta, a pessoa puxa e aparece a gavetinha").
 // Confere: começa fechada só com ícones (nomes só para o leitor de tela) e os botões funcionam assim; puxar para cima
 // abre (nomes, conexão medida de verdade, extras); puxar para baixo fecha; arrasto curto não muda; tocar na alça
-// alterna; Esc fecha; "Minha imagem" esconde/mostra a prévia no vídeo; "Usar o site" minimiza; a escolha vale na próxima.
+// alterna; Esc fecha; "Minha imagem" esconde/mostra a prévia no vídeo; "Usar o app" minimiza; a escolha vale na próxima.
 // Uso: node seed.mjs && node t-ligacao-gaveta.mjs
 process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8085";
 import { initializeApp } from "firebase-admin/app"; import { getFirestore } from "firebase-admin/firestore";
@@ -49,7 +49,7 @@ await puxar(".hfl-alca", -90);
 ok(await aberta(), "puxar a alça para cima abre a gavetinha");
 ok(await nomeVisivel(), "aberta: aparecem os nomes dos botões");
 ok((await ana.locator(".hfl-alca").getAttribute("aria-expanded")) === "true", "alça diz que está aberta");
-ok(await ana.locator(".hfl-extra", { hasText: "Usar o site" }).isVisible() && await ana.locator(".hfl-extra", { hasText: "Minha imagem" }).isVisible(), "aberta: extras Usar o site e Minha imagem");
+ok(await ana.locator(".hfl-extra", { hasText: "Usar o app" }).isVisible() && await ana.locator(".hfl-extra", { hasText: "Minha imagem" }).isVisible(), "aberta: extras Usar o app e Minha imagem");
 ok(await esperar(async () => /Conexão (ótima|boa|fraca) · (direta|pelo servidor)/.test(await ana.textContent(".hfl-conexao")), 8000), "conexão medida de verdade: " + (await ana.textContent(".hfl-conexao")));
 const n = await ana.locator(".hfl-conexao").getAttribute("data-n");
 ok(["1", "2", "3"].includes(n), `barrinhas do sinal acesas (${n})`);
@@ -75,10 +75,10 @@ await ana.locator(".hfl-alca").focus(); await ana.keyboard.press("Enter"); await
 ok(await aberta(), "Enter na alça abre (teclado)");
 await ana.keyboard.press("Enter"); await ana.waitForTimeout(300);
 ok(!(await aberta()), "Enter de novo fecha");
-// Usar o site
+// Usar o app
 await ana.locator(".hfl-alca").click(); await ana.waitForTimeout(300);
-await ana.locator(".hfl-extra", { hasText: "Usar o site" }).click();
-ok(await esperar(async () => (await ana.locator(".hfl.minimizada").count()) === 1, 3000), "Usar o site minimiza a ligação");
+await ana.locator(".hfl-extra", { hasText: "Usar o app" }).click();
+ok(await esperar(async () => (await ana.locator(".hfl.minimizada").count()) === 1, 3000), "Usar o app minimiza a ligação");
 await ana.evaluate(() => document.querySelector(".hfm")?.click());
 await esperar(async () => (await ana.locator(".hfl:not(.minimizada)").count()) === 1, 3000);
 // Abre e encerra: a próxima ligação começa aberta (a escolha fica na aba)

@@ -10,10 +10,10 @@
 import {
   $, el, icone, fb, eu, dados, numero, toast, erroAmigavel, criarFolha, abrirFolha, fotosDoPost, ms, paraData,
   tempoRelativo, obterPerfil, nomeCidade, ganchos
-} from "./rede.js?v=277";
-import { secaoGrafico, secaoHoras } from "./estatisticas-post.js?v=243";
+} from "./rede.js?v=278";
+import { secaoGrafico, secaoHoras } from "./estatisticas-post.js?v=244";
 import { lerStats, listaDias, somarPeriodo } from "./estat-negocio.js?v=2";
-import { lerPlano, nivelPlano } from "./planos-base.js?v=17";
+import { lerPlano, nivelPlano } from "./planos-base.js?v=18";
 
 const DIA = 864e5;
 const PERIODOS = [[7, "7 dias"], [30, "30 dias"], [90, "90 dias"]];

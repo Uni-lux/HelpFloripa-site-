@@ -8,17 +8,17 @@
 // =====================================================
 
 import { valorBR } from "./valor-br.js?v=1"; // vírgula ou ponto nos centavos
-import { confirmarHF } from "./confirmar.js?v=31";
+import { confirmarHF } from "./confirmar.js?v=32";
 import { respostaDoPerfil } from "./servidor.js?v=8";
 import { relogioDe } from "./fuso.js?v=1";
 import { garantirConversa } from "./conversa-acesso.js?v=8";
 import { buscarNoServidor } from "./busca.js?v=1";
 import { fotoSegura, conferirEmail, emailPendente, mostrarAvisoEmail, MSG_EMAIL } from "./seguranca.js?v=8";
 import { estrelas, pintarEstrelas, lerResumo, lerResumos, abrirDetalhamento, media, avaliarNegocio } from "./avaliacoes.js?v=34";
-import { abrirQueixa } from "./queixas.js?v=55";
+import { abrirQueixa } from "./queixas.js?v=56";
 import { docComValidade, docsComValidade, docsPorIds, esquecer } from "./leituras.js?v=9";
 import { lerCopia, guardarCopia, textoDaCopia } from "./copia-lista.js?v=1";
-import { anelNegocio, esquecerFlashesNegocio } from "./flash-negocio.js?v=31";
+import { anelNegocio, esquecerFlashesNegocio } from "./flash-negocio.js?v=32";
 import { ligarPuxar } from "./puxar-atualizar.js?v=29";
 import { prepararAoTocar, escolherVitrine } from "./deslizar-flash.js?v=30";
 import { ligarTopoQueSome } from "./barra-rede.js?v=37"; // topo e barra de baixo acompanham o dedo, como na rede
@@ -28,10 +28,10 @@ ligarTopoQueSome(); ligarQuadro();
 { const a = document.querySelector(".classes [aria-current=page]"), n = a?.closest(".classes"); if (n) n.scrollLeft = a.offsetLeft - (n.clientWidth - a.offsetWidth) / 2; }
 import { fundoSuave } from "./fotos-suaves.js?v=1"; // fotos dos cartões entram suaves (o brilho fica até a foto chegar)
 import { camposEndereco, textoCidade, cidadesDe, NOME_UF, semAcento, cidadePorCodigo } from "./endereco.js?v=1";
-import { comoChegar } from "./como-chegar.js?v=15";
+import { comoChegar } from "./como-chegar.js?v=16";
 import { posicaoDe, minhaPosicao, comDistancia, textoDistancia, pedirLocalizacao, rotuloPosicao, esquecerPosicao, posicaoGuardada } from "./perto.js?v=3";
 import { lerLocal, salvarLocal, marcarManual, escolherLocal, atualizarPeloGps, aoMudarLocal, escolhaManual } from "./local-escolhido.js?v=3";
-import { lerPlano, nivelPlano, seloPlano, nomePlano, negocioPausado, mostraSelo, classePlano, LIMITES_GRATIS, guardarPlano } from "./planos-base.js?v=17";
+import { lerPlano, nivelPlano, seloPlano, nomePlano, negocioPausado, mostraSelo, classePlano, LIMITES_GRATIS, guardarPlano } from "./planos-base.js?v=18";
 import { estaOnline } from "./presenca.js?v=2";
 import { ordenarJusto, relevancia } from "./relevancia.js?v=5";
 import { PROFISSOES_SAUDE, CATEGORIAS_SAUDE, SITE_CONSELHO, MODALIDADES_SAUDE, PUBLICO_SAUDE, PUBLICO_VET, nomeProfissao, conselhoDe, ehVet, textoRegistro, textoValor, AVISO_EMERGENCIA, AVISO_REGISTRO } from "./saude-dados.js?v=1";
@@ -1175,7 +1175,7 @@ export function abrirDetalhe(n, opcoes = {}) {
   if (proprio) {
     const aviso = el("div", "vd-previa");
     aviso.append(el("span", null, "Pré-visualização: é assim que os outros veem seu perfil de negócio."));
-    if (semPedido) aviso.append(el("span", null, ` Perfil grátis: aparecem até ${LIMITES_GRATIS.itens} itens e ${LIMITES_GRATIS.fotos} foto, sem capa, links e pedidos pelo site. Com um plano, tudo volta.`));
+    if (semPedido) aviso.append(el("span", null, ` Perfil grátis: aparecem até ${LIMITES_GRATIS.itens} itens e ${LIMITES_GRATIS.fotos} foto, sem capa, links e pedidos pelo Help Floripa. Com um plano, tudo volta.`));
     ct.appendChild(aviso);
   }
   const cab = el("div", "vd-cab");
@@ -1560,7 +1560,7 @@ export function abrirDetalhe(n, opcoes = {}) {
     // Golpe ou perfil falso não precisa de conversa: vai para a equipe analisar.
     const bD = el("button", "vd-denunciar", "Denunciar golpe ou perfil falso"); bD.type = "button";
     bD.addEventListener("click", async () => {
-      const { abrirDenuncia } = await import("./denuncias.js?v=32");
+      const { abrirDenuncia } = await import("./denuncias.js?v=33");
       abrirDenuncia({ fb: fbx, eu: euX, tipo: "negocio", alvoId: n.donoId, itemId: idNegocio(n), trecho: [n.nome, n.descricao].filter(Boolean).join(" · "), nomeAlvo: n.nome || "", podeBloquear: false });
     });
     conf.append(bA, bR, el("small", null, "Só avalia ou reclama quem conversou com o negócio pelo chat."), bD);

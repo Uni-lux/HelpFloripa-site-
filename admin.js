@@ -3,10 +3,10 @@
 // Só entra quem tem o documento admins/{uid} (criado à mão no console do
 // Firebase). As regras do Firestore conferem isso em cada leitura e ação.
 // =====================================================
-import { C, D, $, h, ms, toast, PAPEIS, vendoAgora, pode, registrar, garantirNegocios, garantirTodasPessoas, carregarPessoas, enxugar } from "./admin-base.js?v=67";
-import * as S from "./admin-secoes.js?v=172";
-import { seguranca } from "./admin-seguranca.js?v=45";
-import { previa, tocarSom } from "./admin-chat.js?v=113";
+import { C, D, $, h, ms, toast, PAPEIS, vendoAgora, pode, registrar, garantirNegocios, garantirTodasPessoas, carregarPessoas, enxugar } from "./admin-base.js?v=68";
+import * as S from "./admin-secoes.js?v=173";
+import { seguranca } from "./admin-seguranca.js?v=46";
+import { previa, tocarSom } from "./admin-chat.js?v=114";
 import { meusCanais, silenciado, canalPorId, convCanal } from "./equipe-canais.js?v=2";
 
 const SECOES = {
@@ -32,7 +32,7 @@ function irPara(sec, termo = "") {
   let filtro = "";
   if (sec.includes(":")) [sec, filtro] = sec.split(":");
   if (!SECOES[sec]) sec = "visao";
-  if (SO_DONO.has(sec) && !pode("dono")) { if (!porHistorico) toast("Só os donos do site veem esta seção."); sec = "visao"; filtro = ""; }
+  if (SO_DONO.has(sec) && !pode("dono")) { if (!porHistorico) toast("Só os donos do Help Floripa veem esta seção."); sec = "visao"; filtro = ""; }
   atual = sec;
   document.querySelectorAll(".ad-nav").forEach((b) => { if (b.dataset.secao === sec) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
   const el = $("principal"); el.replaceChildren();

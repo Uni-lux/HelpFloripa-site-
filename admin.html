@@ -28,10 +28,10 @@
       document.documentElement.dataset.theme = escuro ? "dark" : "light";
     })();
   </script>
-  <link rel="stylesheet" href="admin.css?v=37" />
+  <link rel="stylesheet" href="admin.css?v=38" />
   <script type="module" src="firebase.js"></script>
   <script type="module" src="auth-guard.js"></script>
-  <script type="module" src="admin.js?v=180"></script>
+  <script type="module" src="admin.js?v=181"></script>
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -64,7 +64,7 @@
       <h2 style="margin:0">Acesso restrito</h2>
       <p id="bloqueioTxt" style="margin:0;color:var(--muted)">Esta área é só para a equipe do Help Floripa.</p>
       <div id="bloqueioId" hidden>
-        <p style="margin:0">Se você é o dono do site, cadastre-se como administrador uma única vez:</p>
+        <p style="margin:0">Se você é o dono do Help Floripa, cadastre-se como administrador uma única vez:</p>
         <ol>
           <li>Abra o Firebase → <strong>Firestore Database</strong>.</li>
           <li>Crie a coleção <strong>admins</strong> (se ainda não existir).</li>
@@ -73,7 +73,7 @@
         </ol>
         <code id="meuUid"></code>
       </div>
-      <a class="ad-bt" href="index.html">Voltar ao site</a>
+      <a class="ad-bt" href="index.html">Voltar ao Help Floripa</a>
     </div>
   </div>
 
@@ -88,7 +88,7 @@
       <button type="button" class="ad-online" id="equipeOnline" hidden title="Abrir equipe e chat"></button>
       <span class="ad-atualizado" id="atualizado"></span>
       <button type="button" class="ad-icone" id="btAtualizar" aria-label="Atualizar dados" title="Atualizar dados"><svg class="i s"><use href="#i-atualizar"/></svg></button>
-      <a class="ad-icone ad-casa" href="index.html" aria-label="Voltar ao site" title="Voltar ao site"><svg class="i s"><use href="#i-casa"/></svg></a>
+      <a class="ad-icone ad-casa" href="index.html" aria-label="Voltar ao Help Floripa" title="Voltar ao Help Floripa"><svg class="i s"><use href="#i-casa"/></svg></a>
     </header>
     <div class="ad-corpo">
       <nav class="ad-lateral" id="lateral" aria-label="Seções do painel">
@@ -116,7 +116,7 @@
         <h4>Equipe</h4>
         <button type="button" class="ad-nav" data-secao="tarefas" data-nome="Tarefas"><svg class="i s"><use href="#i-tarefas"/></svg>Tarefas<span class="cont" data-cont="tarefas"></span></button>
         <button type="button" class="ad-nav" data-secao="registro" data-nome="Registro e histórico" data-so-dono hidden><svg class="i s"><use href="#i-lista"/></svg>Registro e histórico</button>
-        <a class="ad-nav ad-sair" href="index.html"><svg class="i s"><use href="#i-casa"/></svg>Voltar ao site</a>
+        <a class="ad-nav ad-sair" href="index.html"><svg class="i s"><use href="#i-casa"/></svg>Voltar ao Help Floripa</a>
       </nav>
       <main class="ad-principal" id="principal" tabindex="-1">
         <div class="ad-vazio">Carregando dados do Help Floripa...</div>

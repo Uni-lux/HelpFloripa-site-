@@ -74,8 +74,8 @@ export function criarLimpeza({ db, auth, FieldValue, pegarBucket = async () => n
     await apagar("stories", col("stories").where("autorId", "==", uid));
     await apagar("stories_restritos", col("stories_restritos").where("autorId", "==", uid));
     await apagar("destaques", col("destaques").where("uid", "==", uid));
-    // Links do perfil (Instagram/WhatsApp).
-    for (const t of ["instagram", "whatsapp"]) await db.doc(`contatos_perfil/${uid}_${t}`).delete().catch(() => {});
+    // Links do perfil (todas as redes).
+    await apagar("contatos_perfil", col("contatos_perfil").where("uid", "==", uid));
     // Notas pessoais (notas.html) e rascunhos do Diário.
     await apagar("notas", db.collection(`notas/${uid}/itens`));
     await apagar("rascunhos", db.collection(`rascunhos/${uid}/itens`));
@@ -145,10 +145,15 @@ export function criarLimpeza({ db, auth, FieldValue, pegarBucket = async () => n
     }
     if (!simular) await Promise.all(anon);
     // perfil, @usuário, dados da conta
-    const u = await col("usuarios").doc(uid).get();
-    const nick = u.exists ? u.data().nickname : "";
+    // Todos os @ que apontam para esta conta. NÃO procurar pelo usuarios/{uid}: ele pode já ter sido apagado direto no
+    // banco, e o @ ficava ocupado para sempre.
+    await apagar("nicknames", col("nicknames").where("uid", "==", uid));
+    // Animais (aparecem nas buscas) e o pedido de verificação (tem a foto do documento).
+    await apagar("pets", col("pets").where("donoId", "==", uid));
+    await apagar("pets_achados", col("pets_achados").where("autorId", "==", uid));
     if (!simular) {
-      if (nick) { const n = await col("nicknames").doc(nick).get(); if (n.exists && n.data().uid === uid) await n.ref.delete(); }
+      await col("verificacoes").doc(uid).delete();
+      await col("pref_publicas").doc(uid).delete();
       await col("perfis_publicos").doc(uid).delete();
       await col("usuarios").doc(uid).delete();
       await col("cotas").doc(uid).delete();

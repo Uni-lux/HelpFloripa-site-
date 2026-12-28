@@ -2,7 +2,7 @@
 // última lista no aparelho (as duas abrem com ela na hora) e as miniaturas das publicações, lidas de uma vez só. 27/12/2026.
 import { TEXTO_RECLAMACAO } from "./avisos-reclamacoes.js?v=18";
 import { TEXTO_EQUIPE } from "./avisos-equipe.js?v=3";
-import { textoPlano } from "./planos-base.js?v=17";
+import { textoPlano } from "./planos-base.js?v=18";
 import { textoFlash } from "./flash-avisos.js?v=4";
 import { resumoResultado } from "./enquetes.js?v=7";
 import { fotoSegura } from "./seguranca.js?v=8";
