@@ -110,7 +110,8 @@ r = await dani("denuncia", { id: "modDen1", status: "resolvida", acaoTomada: "av
 ok(r.ok && (await db.doc("denuncias/modDen1").get()).get("analisadaPor") === U.dani && (await db.doc("denuncias/modDen1").get()).get("acao") === "aviso" && (await logs(U.bruno, "denuncia_resolvida")).length >= 1, "resolver a denúncia (ação tomada e registro)");
 r = await dani("denuncia", { id: "modDen1", status: "descartada" }); ok(!r.ok && /já foi decidida/.test(r.msg), "decidida não muda");
 await db.doc("reportes/modRep1").set({ tipo: "atendimento", chamadoId: "abc123", autorId: U.ana, alvoId: U.dani, motivo: "grosseria", status: "novo", criadoEm: T });
-r = await dani("reporte", { id: "modRep1", status: "em_analise" }); ok(r.ok, "reporte em análise");
+r = await dani("reporte", { id: "modRep1", status: "em_analise" }); ok(!r.ok && /sobre você/.test(r.msg), "ninguém decide o reporte sobre si mesmo");
+await db.doc("reportes/modRep1").update({ alvoId: U.fabi }); r = await dani("reporte", { id: "modRep1", status: "em_analise" }); ok(r.ok, "reporte em análise");
 r = await dani("reporte", { id: "modRep1", status: "novo" }); ok(!r.ok, "não volta para novo");
 r = await dani("reporte", { id: "modRep1", status: "resolvido", nota: "Conversado" }); ok(r.ok && (await db.doc("reportes/modRep1").get()).get("status") === "resolvido", "reporte resolvido");
 

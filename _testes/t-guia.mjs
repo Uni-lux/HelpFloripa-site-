@@ -1,0 +1,25 @@
+// Guia da equipe e o "?" de cada página; e o painel com muito movimento: coleção acima do limite não esconde o que é novo.
+// Roda: FIRESTORE_EMULATOR_HOST=127.0.0.1:8085 node t-guia.mjs [claro]
+import { initializeApp } from "firebase-admin/app"; import { getFirestore, Timestamp as TS } from "firebase-admin/firestore"; import { readFileSync } from "node:fs";
+import { navegador, entrar, USUARIOS as U } from "./nav.mjs"; initializeApp({ projectId: "demo-hf" }); const db = getFirestore();
+let falhas = 0; const ok = (c, t) => { console.log((c ? "  ✔ " : "  ✘ ") + t); if (!c) falhas++; };
+// 1.600 denúncias resolvidas antigas (o painel lê 1.500) e uma nova cujo id vem por último na ordem
+const ids = Array.from({ length: 1600 }, (_, i) => `gdA${String(i).padStart(5, "0")}`); const lote = async (l, fn) => { for (let i = 0; i < l.length; i += 400) { const b = db.batch(); l.slice(i, i + 400).forEach((x) => fn(b, x)); await b.commit(); } };
+await lote(ids, (b, x) => b.set(db.doc("denuncias/" + x), { tipo: "perfil", itemId: U.ana, alvoId: U.ana, autorId: U.bruno, motivo: "spam", status: "resolvida", criadoEm: TS.fromMillis(Date.now() - 400 * 864e5) }));
+await db.doc("denuncias/zzzNOVA").set({ tipo: "perfil", itemId: U.bruno, alvoId: U.bruno, autorId: U.ana, motivo: "golpe", detalhe: "denuncia que chegou agora", status: "nova", criadoEm: TS.fromMillis(Date.now() - 500 * 864e5) }); await db.doc("notas/neg_gdteste").set({ total: 2, soma: 9 });
+try {
+  const A = await navegador({ mobile: true, secoes: true }); await A.ctx.addInitScript((c) => localStorage.setItem("hf-chat-config", JSON.stringify({ tema: c ? "claro" : "escuro" })), process.argv.includes("claro"));
+  const p = await entrar(A.ctx, "admin", "admin.html#denuncias"), erros = []; p.on("pageerror", (e) => erros.push(e.message)); const w = (t) => p.waitForTimeout(t);
+  await p.waitForSelector(".ad-item", { timeout: 40000 }); ok(/denuncia que chegou agora/.test(await p.innerText("#principal")), "com 1.600 denúncias antigas, a que está esperando continua aparecendo");
+  const html = readFileSync("../admin.html", "utf8"), secoes = [...html.matchAll(/data-secao="([a-z]+)"/g)].map((m) => m[1]).filter((s) => s !== "guia"), sem = [];
+  const ruins = []; for (const s of secoes) { await p.evaluate((x) => { location.hash = x; }, s); await w(250); await p.click("#btAjuda"); const t = await p.innerText(".ad-gaveta").catch(() => ""); if (!/Como fazer/.test(t) || !/Quem usa/.test(t)) sem.push(s); if (await p.evaluate(() => document.querySelector(".ad-gaveta-corpo").scrollWidth > document.querySelector(".ad-gaveta-corpo").clientWidth + 1)) ruins.push(s); if (s === "suporte") await p.screenshot({ path: "saida/gu-ajuda.png" }); await p.keyboard.press("Escape"); }
+  ok(!sem.length, `o "?" explica as ${secoes.length} páginas ${sem}`); ok(!ruins.length, "e cabe na largura " + ruins); 
+  await p.evaluate(() => { location.hash = "guia"; }); await p.waitForSelector(".gu-i"); await p.screenshot({ path: "saida/gu-guia.png" }); ok(await p.locator("#btAjuda").isHidden(), "no guia não há \"?\"");
+  await p.click(".gu-i summary:has-text('Caí em um golpe')"); ok(/MED/.test(await p.innerText(".gu-i[open]")), "caso aberto"); await p.screenshot({ path: "saida/gu-caso.png" }); await p.fill(".gu-busca", "senha esqueceu"); ok(await p.locator(".gu-i:not([hidden])").count() >= 1 && await p.locator(".gu-i:not([hidden])").count() < 5, "busca acha a resposta"); await p.fill(".gu-busca", "xyzxyz"); ok(/Nada encontrado/.test(await p.innerText("#principal")), "busca sem resultado");
+  await p.fill(".gu-busca", ""); await p.click(".gu-i[data-k=tarefas] summary"); await p.click(".gu-i[data-k=tarefas] .ad-bt"); await w(300); ok(/tarefas/.test(p.url()), "abre a página explicada");
+  await p.evaluate(() => { location.hash = "visao"; }); await w(400); ok(/4,50★/.test(await p.innerText("#principal")), "nota média dos negócios");
+  await p.evaluate(() => { location.hash = "usuarios"; }); await w(600); await p.click(".ad-filtro-menu >> nth=0").catch(() => {}); await p.click(".ad-op:has-text('Com negócio')"); await p.waitForSelector(".tb-usu tbody tr"); const d = await p.locator(".tb-usu tbody tr").evaluateAll((l) => l.map((x) => x.querySelector("small")?.textContent)); ok(d.length > 0 && new Set(d).size === d.length, `com negócio: cada dono uma vez (${d.length})`);
+  ok(!erros.length, "sem erros " + erros.join(" | ")); await A.browser.close();
+  const M = await navegador({ mobile: true, secoes: true }), q = await entrar(M.ctx, "dani", "admin.html#guia"); await q.waitForSelector(".gu-i", { timeout: 40000 }); const t = await q.innerText("#principal"); ok(!/Planos e receita/.test(t) && !/Registro e histórico/.test(t) && /Moderação \(você\)/.test(t), "quem não é dono não vê as páginas só dos donos"); await M.browser.close();
+} finally { await lote([...ids, "zzzNOVA"], (b, x) => b.delete(db.doc("denuncias/" + x))); await db.doc("notas/neg_gdteste").delete(); }
+console.log(falhas ? `${falhas} falha(s)` : "tudo certo"); process.exit(falhas ? 1 : 0);

@@ -6,6 +6,7 @@
 import { confirmarHF, avisoHF } from "./confirmar.js?v=32";
 import { completarGuardados } from "./guardar.js?v=1";
 import { chamarFuncao } from "./funcoes.js?v=9";
+import { nivelPlano, nomePlano, emTolerancia, diasRestantes, textoFalta, negocioPausado, reais } from "./planos-base.js?v=18";
 // Moderação pelo servidor (função "moderacao"): confere o papel, faz a mudança e grava o registro de ações.
 // Erro com texto do servidor (e.hf): os botões mostram a mensagem.
 export const fnMod = async (acao, dados) => { try { const r = await chamarFuncao("moderacao", acao, dados, 120000); try { C.contadores(); } catch {} return r; } catch (e) { e.hf = true; throw e; } };
@@ -26,6 +27,17 @@ export function juntarPessoa(uid, pub = {}, priv = null) {
   if (priv) Object.assign(p, priv, { uid, ultimoAcesso: pub.ultimoAcesso, desativadaAte: pub.desativadaAte, fotoPerfil: priv.fotoPerfil || pub.fotoPerfil, verificado: priv.verificado ?? pub.verificado });
   return p;
 }
+// Até 30 documentos por id, de uma vez.
+const lerPorIds = (col, l) => { const { fb } = C; return !l.length ? Promise.resolve(new Map()) : fb.getDocs(fb.query(fb.collection(fb.db, col), fb.where(fb.documentId(), "in", l))).then((s) => new Map(s.docs.map((d) => [d.id, d.data()]))).catch(() => new Map()); };
+// Notas dos negócios que estão na tela (o painel não lê todas ao abrir) e, para os gráficos e filtros, todas.
+export async function lerNotas(ids) {
+  if (D.notasProntas) return; const faltam = [...new Set(ids)].map((x) => "neg_" + x).filter((x) => !D.notas.has(x)), l = [];
+  for (let i = 0; i < faltam.length; i += 30) l.push(lerPorIds("notas", faltam.slice(i, i + 30))); (await Promise.all(l)).forEach((m) => m.forEach((v, k) => D.notas.set(k, { id: k, ...v })));
+}
+export async function garantirNotas() {
+  if (D.notasProntas) return; const { fb } = C, s = await fb.getDocs(fb.query(fb.collection(fb.db, "notas"), fb.limit(10000))).catch(() => null);
+  if (s) { D.notas = new Map(s.docs.map((d) => [d.id, { id: d.id, ...d.data() }])); D.notasProntas = true; }
+}
 export async function carregarPessoas(uids) {
   const { fb } = C;
   // Só ids de conta (o registro de ações também guarda textos como "usuarios" ou "suporte:ID",
@@ -33,8 +45,10 @@ export async function carregarPessoas(uids) {
   const faltam = [...new Set(uids)].filter((u) => typeof u === "string" && /^[A-Za-z0-9]{20,40}$/.test(u) && !D.pessoas.has(u));
   const lotes = [];
   for (let i = 0; i < faltam.length; i += 30) lotes.push(faltam.slice(i, i + 30));
-  const ler = (col, l) => fb.getDocs(fb.query(fb.collection(fb.db, col), fb.where(fb.documentId(), "in", l))).then((s) => new Map(s.docs.map((d) => [d.id, d.data()]))).catch(() => new Map());
+  const ler = lerPorIds;
   await Promise.all(lotes.map(async (l) => {
+    // Punições e planos passaram do que o painel lê ao abrir: busca os de quem vai aparecer na tela.
+    for (const [n, m] of [["sancoes", D.sancoes], ["planos", D.planos]]) if (D.parcial?.[n]) ler(n, l.filter((u) => !m.has(u))).then((r) => r.forEach((v, k) => m.set(k, { id: k, ...v })));
     const [pub, priv] = await Promise.all([ler("perfis_publicos", l), pode("moderar") ? ler("usuarios", l) : Promise.resolve(new Map())]);
     l.forEach((u) => {
       if (!pub.has(u) && !priv.has(u)) D.pessoas.set(u, { uid: u, nome: "Usuário removido", removido: true });
@@ -85,8 +99,8 @@ export function garantirNegocios() {
         return [...s.docs, ...esq.docs.filter((d) => !vistos.has(d.id))].map((d) => ({ id: d.id, ...d.data() }));
       });
     // Escondidos de verdade (esqueletos): a equipe lê o conteúdo guardado (guardar.js).
-    carregandoNeg = Promise.all([todos("negocios").then((l) => completarGuardados(fb, "negocios", l)), todos("anuncios").then((l) => completarGuardados(fb, "anuncios", l)), posts.then((l) => completarGuardados(fb, "diario", l))])
-      .then(([n, a, p]) => { D.negocios = n; D.anuncios = a; D.posts = p; D.negociosProntos = true; })
+    carregandoNeg = Promise.all([garantirNotas(), todos("negocios").then((l) => completarGuardados(fb, "negocios", l)), todos("anuncios").then((l) => completarGuardados(fb, "anuncios", l)), posts.then((l) => completarGuardados(fb, "diario", l))])
+      .then(([, n, a, p]) => { D.negocios = n; D.anuncios = a; D.posts = p; D.negociosProntos = true; })
       .finally(() => { carregandoNeg = null; });
   }
   return carregandoNeg;
@@ -131,7 +145,9 @@ export function avatar(p, grande = false) {
 }
 export function pessoaCel(p, sub) {
   const d = h("div", "ad-pessoa");
-  const tx = h("div", "tx"); tx.append(h("strong", null, p?.nome || "Usuário"), h("small", null, sub ?? (p?.nickname ? "@" + p.nickname : p?.uid || "")));
+  const tx = h("div", "tx"), nm = h("strong", null, p?.nome || "Usuário");
+  if (p?.verificado) { const s = h("span", "ad-vselo"); s.title = "Verificado"; s.innerHTML = '<svg class="i" aria-label="Verificado"><use href="#i-selo"/></svg>'; nm.append(s); }
+  tx.append(nm, h("small", null, sub ?? (p?.nickname ? "@" + p.nickname : p?.uid || "")));
   d.append(avatar(p), tx);
   return d;
 }
@@ -210,6 +226,37 @@ export function modal({ titulo, texto = "", campos = [], botao = "Confirmar", pe
     });
     (Object.values(els)[0] || ok).focus();
   });
+}
+
+// ---------- listas em páginas (28/12/2026) ----------
+// Só uma página na tela e, se "ler" existe, só o que foi pedido vem do servidor. ler() → { itens, fim } traz o próximo pedaço.
+// desenhar(itens) põe a página na tela; total() (opcional) = quantos existem ao todo.
+export function paginar({ por = 25, ler = null, itens = [], desenhar, total = () => null }) {
+  const nav = h("nav", "ad-pags"); nav.setAttribute("aria-label", "Páginas");
+  let lista = itens, fim = !ler, pag = 0, vez = 0, lendo = false;
+  const bt = (rot, seta, fn) => { const b = h("button", "ad-pag"); b.type = "button"; b.setAttribute("aria-label", rot); b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${seta}"/></svg>`; b.addEventListener("click", fn); return b; };
+  const antes = bt("Página anterior", "M15 5l-7 7 7 7", () => ir(pag - 1, true)), depois = bt("Próxima página", "M9 5l7 7-7 7", () => ir(pag + 1, true)), tx = h("span");
+  nav.append(antes, tx, depois);
+  function pintar() {
+    const l = lista.slice(pag * por, (pag + 1) * por), t = total() ?? (fim ? lista.length : null), n = (v) => Number(v).toLocaleString("pt-BR");
+    desenhar(l);
+    tx.textContent = l.length ? `${n(pag * por + 1)}–${n(pag * por + l.length)}${t != null ? ` de ${n(Math.max(t, lista.length))}` : ""}` : "";
+    antes.disabled = !pag || lendo; depois.disabled = lendo || (fim && (pag + 1) * por >= lista.length); nav.hidden = !l.length || (!pag && depois.disabled && !lendo);
+  }
+  async function ir(p, subir) {
+    if (p < 0 || lendo) return; const minha = vez;
+    while (!fim && lista.length < (p + 1) * por) {
+      lendo = true; tx.textContent = "Carregando…"; antes.disabled = depois.disabled = true;
+      let r; try { r = await ler(); } catch (e) { console.warn("Lista:", e); if (minha === vez) { lendo = false; fim = true; toast("Não foi possível carregar: " + (e.code || e.message)); } break; }
+      if (minha !== vez) return; lista.push(...r.itens); fim = r.fim; lendo = false;
+    }
+    if (minha !== vez) return;
+    if (p * por < lista.length || !p) pag = p; // página cheia no limite exato: a próxima veio vazia
+    pintar(); if (subir) document.getElementById("principal")?.scrollIntoView({ block: "start" });
+  }
+  // Recomeçar: { ler, itens } novos. tirar(x): saiu da lista (apagado).
+  const recomecar = (o = {}) => { vez++; lendo = false; if ("ler" in o) ler = o.ler; lista = o.itens || []; fim = !ler; pag = 0; if (ler) { desenhar(null); nav.hidden = true; } return ir(0); };
+  return { nav, ir, pintar, recomecar, tirar: (x) => { lista = lista.filter((y) => y !== x); if (pag && pag * por >= lista.length) pag--; pintar(); }, get itens() { return lista; } };
 }
 
 // ---------- peças enxutas (27/12/2026) ----------
@@ -404,6 +451,7 @@ export async function abrirFicha(uid) {
   ]);
   const { negocios, anuncios } = await negociosDe(uid);
   const ligadas = pode("moderar") ? await contasLigadas(uid, p, negocios) : new Map();
+  const plano = D.planos?.get(uid) || await fb.getDoc(fb.doc(fb.db, "planos", uid)).then((d) => (d.exists() ? { uid, ...d.data() } : null)).catch(() => null);
   const sancao = D.sancoes.get(uid);
   const st = estado(p);
   const mediaRec = avRecebidas.length ? avRecebidas.reduce((a, b) => a + (Number(b.nota) || 0), 0) / avRecebidas.length : 0;
@@ -414,6 +462,7 @@ export async function abrirFicha(uid) {
   tx.append(h("h3", null, p.nome || "Usuário"), h("p", null, [p.nickname ? "@" + p.nickname : "", nomeCidade(p.cidade)].filter(Boolean).join(" · ") || uid));
   const selos = h("div", "ad-selos"); selos.append(selo(st.t, st.c));
   if (p.verificado) selos.append(selo("Verificado", "info"));
+  if (nivelPlano(plano)) selos.append(selo(`Plano ${nomePlano(plano.plano)}`, "info"));
   if (p.emailConfirmado === false) selos.append(selo("E-mail não confirmado", "atencao"));
   if (p.solicitacaoVerificacao) selos.append(selo("Pediu verificação", "atencao"));
   if (D.admins.some((a) => a.id === uid)) selos.append(selo("Equipe", "info"));
@@ -444,67 +493,97 @@ export async function abrirFicha(uid) {
   const tel = String(p.telefone || "").replace(/\D/g, ""); if (tel.length >= 10) { const w = h("a", "ad-bt", "WhatsApp"); w.href = `https://wa.me/55${tel}`; w.target = "_blank"; w.rel = "noopener"; ac.appendChild(w); }
   corpo.appendChild(ac); enxugar(ac);
 
-  // números
-  const mini = h("div", "ad-mini");
-  [[seguidores, "seguidores"], [seguindo, "seguindo"], [posts, "publicações"], [comentarios, "comentários"], [conversas, "conversas"], [negocios.length, "negócios"], [anuncios.length, "anúncios"],
-   [avRecebidas.length ? `${mediaRec.toFixed(1).replace(".", ",")}★` : "—", `nota (${avRecebidas.length})`], [avFeitas.length, "avaliações feitas"], [queixasContra.length, "reclamações recebidas"], [queixasFeitas.length, "reclamações feitas"], [denContra.length, "denúncias contra"], [denFeitas, "denúncias feitas"]
-  ].forEach(([v, r]) => { const d = h("div"); d.append(h("b", null, String(v)), h("span", null, r)); mini.appendChild(d); });
-  const bNum = h("div", "ad-bloco"); bNum.append(h("h3", null, "Atividade")); bNum.appendChild(mini); bNum.querySelector("h3").style.marginBottom = "10px"; corpo.appendChild(bNum);
+  await lerNotas(negocios.map((n) => n.id));
+  // ---------- abas (nos testes tudo fica à vista) ----------
+  const abas = h("div", "ad-chips ad-filtros ad-ficha-abas"); abas.setAttribute("role", "tablist"); corpo.appendChild(abas);
+  const pag = {};
+  [["resumo", "Resumo"], ["conta", "Conta"], ["negocios", "Negócios"], ["historico", "Histórico"]].forEach(([k, r], i) => {
+    const sec = pag[k] = h("div", "ad-ficha-pag"); sec.dataset.pag = k; sec.hidden = i > 0;
+    const b = h("button", "ad-chip", r); b.type = "button"; b.setAttribute("role", "tab"); b.setAttribute("aria-pressed", String(!i));
+    b.addEventListener("click", () => { abas.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); Object.values(pag).forEach((x) => { x.hidden = x !== sec; }); });
+    abas.append(b); corpo.append(sec);
+  });
+  // Linha: nome à esquerda, valor à direita. opc: { copiar, cls, ir, sub }
+  const grupo = (onde, titulo) => { const b = h("section", "ad-fg"); if (titulo) b.append(h("h3", null, titulo)); pag[onde].append(b); return b; };
+  const par = (g, k, v, opc = {}) => {
+    if (v == null || v === "") return; const d = h(opc.copiar || opc.ir ? "button" : "div", "ad-fl" + (opc.cls ? " " + opc.cls : "")); if (d.tagName === "BUTTON") d.type = "button";
+    const e = h("span", "k", k); if (opc.sub) e.append(h("small", null, opc.sub)); d.append(e, h("span", "v", String(v)));
+    if (opc.copiar) { d.title = "Copiar"; d.addEventListener("click", () => { navigator.clipboard?.writeText(String(v)); toast("Copiado"); }); } else if (opc.ir) d.addEventListener("click", opc.ir); g.append(d);
+  };
+  const irAba = (k) => () => abas.children[Object.keys(pag).indexOf(k)].click();
+  const pl = (n, um, mais) => `${n} ${n === 1 ? um : mais}`;
+  const pedidosPl = (D.planosPedidos || []).filter((x) => x.uid === uid), pagos = pedidosPl.filter((x) => x.status === "pago");
+  const denAbertas = denContra.filter((d) => ["nova", "em_analise"].includes(d.status)), semResp = queixasContra.filter((q) => q.status === "aberta" && !q.resposta);
 
-  // dados da conta
-  const dl = h("dl", "ad-dados");
-  const par = (k, v, copiar) => { const d = h("div"); d.append(h("dt", null, k)); const dd = h("dd", null, v || "—"); if (copiar && v) { dd.style.cursor = "copy"; dd.title = "Clique para copiar"; dd.addEventListener("click", () => { navigator.clipboard?.writeText(v); toast("Copiado"); }); } d.append(dd); dl.appendChild(d); };
-  const id = idade(p.dataNascimento);
-  par("ID da conta", uid, true); par("E-mail", p.email, true);
-  if (mod) par("Confirmação do e-mail", textoEmail(p) + (p.emailConferidoEm ? ` · conferido em ${dataHora(p.emailConferidoEm)}` : ""));
-  par("Telefone", p.telefone, true);
-  par("Nascimento", p.dataNascimento ? `${new Date(p.dataNascimento + "T00:00:00").toLocaleDateString("pt-BR")}${id != null ? ` (${id} anos)` : ""}` : "");
-  par("Cidade", nomeCidade(p.cidade)); par("Endereço", p.endereco?.rua ? [p.endereco.rua, p.endereco.numero, p.endereco.bairro, nomeCidade(p.endereco.cidade), p.endereco.uf].filter(Boolean).join(", ") : "");
-  par("Cadastro", dataHora(p.criadoEm)); par("Último acesso", p.ultimoAcesso ? `${dataHora(p.ultimoAcesso)} (${relativo(p.ultimoAcesso)})` : (p.privacidade?.mostrarOnline === false ? "Oculto pela pessoa" : "—"));
-  par("Bio", p.bio); par("Privacidade", p.privacidade ? `Online ${p.privacidade.mostrarOnline === false ? "oculto" : "visível"} · Leitura ${p.privacidade.confirmacaoLeitura === false ? "desligada" : "ligada"}` : "Padrão");
-  if (p.desativacao) par("Desativação", `${p.desativacao.modo === "automatica" ? "Volta em " + data(p.desativacao.ate) : "Até reativar"} · motivo: ${p.desativacao.motivo || "—"}${p.desativacao.detalhe ? " — " + p.desativacao.detalhe : ""}`);
-  if (p.exclusao) par("Exclusão", `Pedida em ${data(p.exclusao.pedidaEm)} · ${p.exclusao.motivo || "sem motivo"}`);
-  const bDados = h("div", "ad-bloco"); bDados.append(h("h3", null, "Dados da conta"), h("p", null, "Dados pessoais: use só para atendimento e moderação.")); bDados.appendChild(dl); dl.style.marginTop = "10px"; corpo.appendChild(bDados);
+  // RESUMO: o que pede atenção, o plano e os números principais
+  const at = [];
+  if (sancionado) at.push([st.t, irAba("historico")]);
+  if (denAbertas.length) at.push([pl(denAbertas.length, "denúncia em aberto", "denúncias em aberto"), irAba("historico")]);
+  if (semResp.length) at.push([pl(semResp.length, "reclamação sem resposta", "reclamações sem resposta"), irAba("negocios")]);
+  if (ligadas.size) at.push([pl(ligadas.size, "conta parecida com esta", "contas parecidas com esta"), irAba("conta")]);
+  if (p.emailConfirmado === false) at.push(["E-mail não confirmado", irAba("conta")]);
+  if (p.exclusao) at.push([`Pediu para excluir a conta em ${data(p.exclusao.pedidaEm)}`, irAba("conta")]);
+  if (at.length) { const g = grupo("resumo", "Atenção"); at.forEach(([t, fn]) => par(g, t, "›", { ir: fn, cls: "aten" })); }
+  const gP = grupo("resumo", "Plano"), nv = nivelPlano(plano);
+  if (nv) {
+    par(gP, `Plano ${nomePlano(plano.plano)}`, emTolerancia(plano) ? "venceu" : textoFalta(diasRestantes(plano)), pode("dono") ? { ir: () => { C.irPara("planos"); document.querySelector(".ad-gaveta-fundo")?.click(); } } : {});
+    par(gP, "Vale até", data(plano.ate)); par(gP, "Desde", plano.ativadoEm ? data(plano.ativadoEm) : "");
+    par(gP, "Origem", plano.negociacaoId ? "Condição combinada" : plano.pedidoId ? "Assinatura paga" : "Liberado pela equipe");
+  } else par(gP, "Sem plano", plano ? `venceu em ${data(plano.ate)}` : "nunca assinou");
+  if (pode("dono") && pagos.length) par(gP, "Já pagou", reais(pagos.reduce((x, y) => x + (Number(y.valor) || 0), 0)), { sub: pl(pagos.length, "pagamento", "pagamentos") });
+  const gN = grupo("resumo", "Em números");
+  par(gN, "Último acesso", p.ultimoAcesso ? relativo(p.ultimoAcesso) : p.privacidade?.mostrarOnline === false ? "oculto pela pessoa" : "nunca");
+  par(gN, "Conta criada", p.criadoEm ? `${relativo(p.criadoEm)}`.replace(/^há (\d+) d$/, (_, n) => `há ${pl(n, "dia", "dias")}`) : "");
+  par(gN, "Seguidores", seguidores); par(gN, "Seguindo", seguindo); par(gN, "Publicações", posts); par(gN, "Comentários", comentarios); if (mod) par(gN, "Conversas", conversas);
+  par(gN, "Avaliação recebida", avRecebidas.length ? `${mediaRec.toFixed(1).replace(".", ",")} ★` : "sem avaliações", avRecebidas.length ? { sub: pl(avRecebidas.length, "avaliação", "avaliações") } : {});
+  par(gN, "Avaliações feitas", avFeitas.length || ""); par(gN, "Reclamações feitas", queixasFeitas.length || ""); par(gN, "Denúncias feitas", denFeitas || "");
 
-  // negócios
-  if (negocios.length || anuncios.length) {
-    const b = h("div", "ad-bloco"); b.append(h("h3", null, "Negócios"));
-    const l = h("div", "ad-hist"); l.style.marginTop = "10px";
-    negocios.forEach((n) => { const r = D.notas.get("neg_" + n.id); const d = h("div"); d.textContent = `${TIPOS_NEG[n.tipo] || n.tipo} · ${n.nome || "sem nome"}${r?.total ? ` · ${(r.soma / r.total).toFixed(1).replace(".", ",")}★ (${r.total})` : ""}${ms(n.ocultoAte) > agora() ? " · escondido" : ""}`; l.appendChild(d); });
-    if (anuncios.length) l.appendChild(h("div", null, `${anuncios.length} anúncio(s) de imóvel`));
-    b.appendChild(l); corpo.appendChild(b);
-  }
-  // contas ligadas (mesmo WhatsApp, CNPJ, telefone ou nome do documento): ajuda a achar quem burla o limite do perfil grátis
+  // CONTA: identidade, contato, acesso e segurança
+  const id = idade(p.dataNascimento), gI = grupo("conta", "Identidade"), ver2 = mod ? D.verificacoes?.find((v) => v.id === uid) : null;
+  par(gI, "Nome", p.nome); par(gI, "Usuário", p.nickname ? "@" + p.nickname : "", { copiar: true });
+  par(gI, "Nascimento", p.dataNascimento ? `${new Date(p.dataNascimento + "T00:00:00").toLocaleDateString("pt-BR")}${id != null ? ` (${id} anos)` : ""}` : "");
+  par(gI, "Selo de verificado", p.verificado ? "Sim" : ver2 ? { pendente: "Pedido esperando", em_analise: "Pedido em análise", recusada: "Pedido não aprovado", cancelada: "Pedido cancelado" }[ver2.status] || "Não" : "Não", ver2 ? { ir: () => { document.querySelector(".ad-gaveta-fundo")?.click(); C.irPara("verificacoes"); } } : {});
+  if (mod) par(gI, "Nome no documento", ver2?.nomeLegal);
+  par(gI, "ID da conta", uid, { copiar: true, cls: "longo" });
+  const gC = grupo("conta", "Contato"); par(gC, "E-mail", p.email, { copiar: true, cls: "longo" });
+  if (mod) par(gC, "Confirmação do e-mail", textoEmail(p) + (p.emailConferidoEm ? ` · ${data(p.emailConferidoEm)}` : ""), { cls: "longo" });
+  par(gC, "Telefone", p.telefone, { copiar: true }); par(gC, "Cidade", [nomeCidade(p.cidade), p.uf && !String(p.cidade).includes("/") ? p.uf : ""].filter(Boolean).join("/"));
+  par(gC, "Endereço", p.endereco?.rua ? [p.endereco.rua, p.endereco.numero, p.endereco.bairro, nomeCidade(p.endereco.cidade), p.endereco.uf].filter(Boolean).join(", ") : "", { cls: "longo" });
+  if (!gC.querySelector(".ad-fl")) gC.remove();
+  const gA = grupo("conta", "Acesso"), apar = Array.isArray(p.pushTokens) ? p.pushTokens : [];
+  par(gA, "Cadastro", dataHora(p.criadoEm)); par(gA, "Último acesso", p.ultimoAcesso ? dataHora(p.ultimoAcesso) : "");
+  if (mod) par(gA, "Aparelhos com notificação", apar.length ? [...new Set(apar.map((x) => (x.tipo === "android" || x.nativo ? "App Android" : x.app ? "App instalado" : "Navegador")))].join(", ") : "nenhum");
+  if (mod) par(gA, "Mostra que está online", p.privacidade?.mostrarOnline === false ? "Não" : "Sim"); if (mod) par(gA, "Confirmação de leitura", p.privacidade?.confirmacaoLeitura === false ? "Desligada" : "Ligada");
+  if (p.desativacao) par(gA, "Desativação", `${p.desativacao.modo === "automatica" ? "Volta em " + data(p.desativacao.ate) : "Até reativar"} · ${p.desativacao.motivo || "sem motivo"}${p.desativacao.detalhe ? " · " + p.desativacao.detalhe : ""}`, { cls: "longo" });
+  if (p.exclusao) par(gA, "Exclusão", `Pedida em ${data(p.exclusao.pedidaEm)} · ${p.exclusao.motivo || "sem motivo"}`, { cls: "longo" });
+  if (p.bio) { const g = grupo("conta", "Bio"); g.append(h("p", "ad-fbio", p.bio)); }
+  // Contas ligadas (mesmo WhatsApp, CNPJ, telefone ou nome do documento): ajuda a achar quem burla o limite do perfil grátis.
   if (ligadas.size) {
-    const b = h("div", "ad-bloco ad-ligadas"); b.append(h("h3", null, `Contas ligadas (${ligadas.size})`), h("p", null, "Outras contas com o mesmo WhatsApp, CNPJ, telefone ou nome no documento. Confira antes de punir: pode ser família ou sócio."));
-    const l = h("div", "ad-hist"); l.style.marginTop = "10px";
-    ligadas.forEach((motivos, outro) => {
-      const q = D.pessoas.get(outro) || {};
-      const d = h("button", "ad-ligada"); d.type = "button";
-      d.append(h("b", null, q.nome || outro), h("span", null, [...motivos].join(" · ")));
-      d.addEventListener("click", () => abrirFicha(outro));
-      l.appendChild(d);
-    });
-    b.appendChild(l); corpo.appendChild(b);
+    const g = grupo("conta", `Contas ligadas (${ligadas.size})`); g.classList.add("ad-ligadas"); g.append(h("p", "ad-fnota", "Confira antes de punir: pode ser família ou sócio."));
+    ligadas.forEach((motivos, outro) => { const q = D.pessoas.get(outro) || {}; const d = h("button", "ad-ligada"); d.type = "button"; d.append(h("b", null, q.nome || outro), h("span", null, [...motivos].join(" · "))); d.addEventListener("click", () => abrirFicha(outro)); g.append(d); });
   }
-  // denúncias contra
-  if (denContra.length) {
-    const b = h("div", "ad-bloco"); b.append(h("h3", null, `Denúncias contra (${denContra.length})`));
-    const l = h("div", "ad-hist"); l.style.marginTop = "10px";
-    denContra.sort((a, b2) => ms(b2.criadoEm) - ms(a.criadoEm)).slice(0, 10).forEach((d) => l.appendChild(h("div", null, `${data(d.criadoEm)} · ${MOTIVOS_DEN[d.motivo] || d.motivo} · ${d.tipo} · ${d.status}${d.trecho ? ` — "${d.trecho.slice(0, 90)}"` : ""}`)));
-    b.appendChild(l); corpo.appendChild(b);
-  }
-  // reclamações
+
+  // NEGÓCIOS: perfis, anúncios, reclamações e pagamentos
+  const gB = grupo("negocios", negocios.length ? "Perfis de negócio" : "");
+  if (!negocios.length && !anuncios.length) gB.append(h("p", "ad-fnota", "Esta pessoa não anuncia."));
+  negocios.forEach((n) => {
+    const nt = D.notas.get("neg_" + n.id), sit = ms(n.ocultoAte) > agora() ? "Escondido" : negocioPausado(n, plano) ? "Pausado" : "No ar";
+    par(gB, n.nome || "Sem nome", sit, { sub: [TIPOS_NEG[n.tipo] || n.tipo, nt?.total ? `${(nt.soma / nt.total).toFixed(1).replace(".", ",")} ★ (${nt.total})` : "sem avaliações", Array.isArray(n.itens) && n.itens.length ? pl(n.itens.length, "item", "itens") : ""].filter(Boolean).join(" · "), cls: sit === "No ar" ? "" : "aten" });
+  });
+  if (anuncios.length) par(gB, "Anúncios de imóvel", anuncios.length);
   if (queixasContra.length) {
-    const b = h("div", "ad-bloco"); b.append(h("h3", null, `Reclamações recebidas (${queixasContra.length})`));
-    const l = h("div", "ad-hist"); l.style.marginTop = "10px";
-    queixasContra.slice(0, 10).forEach((q) => l.appendChild(h("div", null, `${data(q.abertaEm)} · ${MOTIVOS_QX[q.motivo] || q.motivo} · ${q.status}${q.resposta ? " · respondida" : ""}`)));
-    b.appendChild(l); corpo.appendChild(b);
+    const g = grupo("negocios", `Reclamações recebidas (${queixasContra.length})`);
+    queixasContra.sort((x, y) => ms(y.abertaEm) - ms(x.abertaEm)).slice(0, 10).forEach((q) => par(g, MOTIVOS_QX[q.motivo] || q.motivo, q.status === "resolvida" ? "Resolvida" : q.resposta ? "Respondida" : "Sem resposta", { sub: data(q.abertaEm), cls: q.status === "aberta" && !q.resposta ? "aten" : "" }));
   }
+  if (pode("dono") && pedidosPl.length) {
+    const g = grupo("negocios", "Pagamentos de planos"), SIT = { pago: "Pago", pendente: "Esperando", recusado: "Recusado", cancelado: "Cancelado" };
+    pedidosPl.sort((x, y) => ms(y.criadoEm) - ms(x.criadoEm)).slice(0, 12).forEach((x) => par(g, `${nomePlano(x.plano)} · ${pl(x.meses || 1, "mês", "meses")}`, reais(x.valor), { sub: `${data(x.criadoEm)} · ${SIT[x.status] || x.status}` }));
+  }
+
   // notas internas da equipe
-  const bN = h("div", "ad-bloco"); bN.append(h("h3", null, "Notas internas da equipe"), h("p", null, "Só a equipe vê. Use para registrar contatos, combinados e suspeitas."));
+  const bN = h("section", "ad-fg"); bN.append(h("h3", null, "Notas da equipe"));
   const lN = h("div", "ad-hist"); lN.style.marginTop = "10px";
-  const fN = h("form", "ad-nota-form"); const tN = document.createElement("textarea"); tN.maxLength = 2000; tN.rows = 2; tN.placeholder = "Ex.: Liguei em 07/10, disse que vai responder o cliente até amanhã."; tN.setAttribute("aria-label", "Nova nota interna");
+  const fN = h("form", "ad-nota-form"); const tN = document.createElement("textarea"); tN.maxLength = 2000; tN.rows = 2; tN.placeholder = "Escreva uma nota (só a equipe vê)"; tN.setAttribute("aria-label", "Nova nota interna");
   const bS = h("button", "ad-bt pri", "Salvar nota"); bS.type = "submit"; fN.append(tN, bS);
   const pintarNotas = async () => {
     const lista = await fb.getDocs(fb.query(fb.collection(fb.db, "notas_internas"), fb.where("alvo", "==", uid), fb.limit(100))).then((s) => s.docs.map((d) => ({ id: d.id, ...d.data() }))).catch(() => []);
@@ -512,17 +591,26 @@ export async function abrirFicha(uid) {
     lN.replaceChildren(...(lista.length ? lista.map((n) => { const d = h("div", "ad-nota"); d.append(h("b", null, `${n.autorNome || nomeEquipe(n.autorId)} · ${dataHora(n.em)}`), h("span", null, n.texto)); if (n.autorId === C.eu.uid || C.papel === "dono") { const x = h("button", "ad-link-perigo", "apagar"); x.type = "button"; x.addEventListener("click", async () => { if (!(await confirmarHF({ titulo: "Apagar esta nota?", texto: "A nota interna some para toda a equipe.", ok: "Apagar", icone: "lixo" }))) return; await fb.deleteDoc(fb.doc(fb.db, "notas_internas", n.id)); pintarNotas(); }); d.appendChild(x); } return d; }) : [h("div", null, "Nenhuma nota ainda.")]));
   };
   fN.addEventListener("submit", async (e) => { e.preventDefault(); const t = tN.value.trim(); if (!t) return; bS.disabled = true; try { await fb.addDoc(fb.collection(fb.db, "notas_internas"), { alvo: uid, texto: t, autorId: C.eu.uid, autorNome: C.nome.slice(0, 80), em: fb.serverTimestamp() }); tN.value = ""; await registrar("nota_interna", uid, t.slice(0, 120)); toast("Nota salva"); pintarNotas(); } catch (err) { toast("Não foi possível: " + (err.code || err.message)); } finally { bS.disabled = false; } });
-  bN.append(fN, lN); corpo.appendChild(bN); pintarNotas();
+  bN.append(fN, lN); pag.resumo.appendChild(bN); pintarNotas();
 
-  // sanções e avisos
-  const hist = [...(sancao?.historico || []).map((x) => ({ quando: Date.parse(x.em), t: `${x.tipo === "removida" ? "Sanção removida" : x.tipo === "banimento" ? "Banida" : "Suspensa"}${x.ate ? " até " + new Date(x.ate).toLocaleDateString("pt-BR") : ""} · ${x.motivo || ""} · por ${x.por || "equipe"}` })),
-    ...avisos.map((a) => ({ quando: ms(a.em), t: `Aviso (${a.tipo}): ${a.titulo}${a.lidoEm ? " · lido" : " · não lido"}` })),
-    ...chamados.map((c) => ({ quando: ms(c.criadoEm), t: `${c.abertoPor ? "Conversa aberta pelo suporte" : "Chamado"}: ${c.assunto} · ${c.status}` }))].sort((a, b2) => b2.quando - a.quando);
-  const bH = h("div", "ad-bloco"); bH.append(h("h3", null, "Histórico com a equipe"));
-  const lH = h("div", "ad-hist"); lH.style.marginTop = "10px";
-  if (!hist.length) lH.appendChild(h("div", null, "Nenhum aviso, sanção ou chamado."));
-  hist.forEach((x) => lH.appendChild(h("div", null, `${x.quando ? new Date(x.quando).toLocaleDateString("pt-BR") : ""} · ${x.t}`)));
-  bH.appendChild(lH); corpo.appendChild(bH);
+  // HISTÓRICO: tudo da equipe com esta conta, do mais novo para o mais antigo
+  const ST_DEN = { nova: "nova", em_analise: "em análise", resolvida: "resolvida", descartada: "descartada" }, ST_CH = { aberto: "esperando", respondido: "respondido", fechado: "encerrado" };
+  const hist = [...(sancao?.historico || []).map((x) => ({ k: "punicao", q: Date.parse(x.em), t: `${x.tipo === "removida" ? "Restrição removida" : x.tipo === "banimento" ? "Conta banida" : "Conta suspensa"}${x.ate ? " até " + new Date(x.ate).toLocaleDateString("pt-BR") : ""}`, s: x.motivo, p: `por ${x.por || "equipe"}` })),
+    ...denContra.map((d) => ({ k: "denuncia", q: ms(d.criadoEm), t: `Denúncia: ${MOTIVOS_DEN[d.motivo] || d.motivo}`, s: d.trecho || d.detalhe, p: ST_DEN[d.status] || d.status })),
+    ...avisos.map((x) => ({ k: "aviso", q: ms(x.em), t: `Aviso: ${x.titulo}`, s: x.texto, p: x.lidoEm ? `lido em ${data(x.lidoEm)}` : "ainda não lido" })),
+    ...chamados.map((c) => ({ k: "chamado", q: ms(c.criadoEm), t: `${c.abertoPor ? "Conversa aberta pela equipe" : "Chamado"}: ${c.assunto}`, p: ST_CH[c.status] || c.status, ir: () => { document.querySelector(".ad-gaveta-fundo")?.click(); C.abrirChamado?.(D.suporte.find((x) => x.id === c.id) || c); } }))].sort((x, y) => y.q - x.q);
+  const gH = grupo("historico"), lH = h("div", "ad-ft"); let tipoH = "", ate = 15;
+  const pintarH = () => {
+    const l = hist.filter((x) => !tipoH || x.k === tipoH);
+    lH.replaceChildren(...(l.length ? l.slice(0, ate).map((x) => {
+      const d = h("article"); d.append(h("time", null, x.q ? new Date(x.q).toLocaleDateString("pt-BR") : ""), h("b", null, x.t)); if (x.s) { const q = h("p", null, x.s); q.addEventListener("click", () => q.classList.toggle("todo")); d.append(q); } d.append(h("small", null, x.p));
+      if (x.ir) { d.classList.add("clicavel"); d.tabIndex = 0; d.addEventListener("click", x.ir); d.addEventListener("keydown", (e) => { if (e.key === "Enter") x.ir(); }); } return d;
+    }) : [h("p", "ad-fnota", "Nada por aqui.")]));
+    if (l.length > ate) { const b = h("button", "ad-bt", "Ver mais"); b.type = "button"; b.addEventListener("click", () => { ate += 20; pintarH(); }); lH.append(b); }
+  };
+  const ops = [["", "Tudo"], ["punicao", "Punições"], ["denuncia", "Denúncias"], ["aviso", "Avisos"], ["chamado", "Chamados"]].filter(([k]) => !k || hist.some((x) => x.k === k));
+  if (ops.length > 2) { const f = h("div", "ad-chips ad-filtros"); ops.forEach(([k, t]) => { const b = h("button", "ad-chip", t); b.type = "button"; b.setAttribute("aria-pressed", String(k === tipoH)); b.addEventListener("click", () => { tipoH = k; ate = 15; f.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); pintarH(); }); f.append(b); }); gH.append(f); }
+  gH.append(lH); pintarH();
 }
 
 // ---------- contas ligadas e punição por má-fé ----------

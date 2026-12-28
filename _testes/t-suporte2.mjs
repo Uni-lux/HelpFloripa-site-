@@ -89,6 +89,7 @@ await pa.locator(".ad-modal").last().locator("textarea").fill("Insistiu em ofend
 await pa.locator(".ad-modal").last().locator("button[type=submit]").click(); await pa.waitForTimeout(1500);
 const ru = await db.doc(`reportes/usuario_${ch.id}_${U.admin}`).get();
 ok(ru.exists && ru.data().alvoId === U.fabi, "equipe reportou a pessoa do chamado");
+await db.doc(`reportes/atendimento_${ch.id}_${U.fabi}`).update({ alvoId: U.dani }); // ninguém decide sobre si mesmo: outra pessoa atendeu
 await pa.goto(BASE + "admin.html"); await pa.waitForSelector(".ad-kpis", { timeout: 30000 }); await pa.waitForTimeout(1500);
 await pa.locator('.ad-nav[data-secao="denuncias"]').click(); await pa.waitForTimeout(800);
 await pa.locator(".ad-bt", { hasText: "Reportes do suporte" }).first().click(); await pa.waitForTimeout(800);
@@ -116,7 +117,7 @@ await pm.waitForSelector(".pub-msg .pc-cab", { timeout: 20000 }); await pm.waitF
 const card = pm.locator(".pub-msg", { has: pm.locator('a[href="feed.html?post=pcFoto"]') });
 ok((await card.locator(".pc-quem strong").textContent()).includes("Ana Souza") && (await card.locator(".pc-selo").textContent()).includes("Diário"), "cartão: autor e selo Diário");
 ok((await card.locator(".pc-n").textContent()) === "1/3" && await card.locator(".pc-pontos i").count() === 3, "carrossel: 1/3 e bolinhas");
-ok((await card.locator(".pc-info").textContent()).includes("4,7") && (await card.locator(".pc-leg b").textContent()).includes("Ana"), "estrelas (4,7 · 3 notas) e legenda com o nome em negrito");
+ok(/3/.test(await card.locator(".pc-info").textContent()) && (await card.locator(".pc-leg b").textContent()).includes("Ana"), "curtidas (3) e legenda com o nome em negrito");
 const bg = await card.evaluate((e) => getComputedStyle(e).backgroundColor);
 const bgMeu = await pm.locator(".minha .bolha:not(.cartao-msg)").first().evaluate((e) => getComputedStyle(e).backgroundColor).catch(() => "");
 ok(bg !== bgMeu, "o cartão não pega a cor do balão (" + bg + ")");

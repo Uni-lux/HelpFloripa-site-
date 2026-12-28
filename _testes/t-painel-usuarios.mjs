@@ -27,7 +27,7 @@ await p.evaluate(() => document.getElementById("hfLocalJanela")?.remove());
 const linhas = async () => p.locator(".ad-tabela tbody tr").count();
 ok(await linhas() === total, `"Todos" mostra todas as ${total} contas (antes faltava quem não tem data de cadastro)`);
 ok(await p.locator(".ad-tabela tbody tr", { hasText: "Sem Data" }).count() === 1, "conta sem data de cadastro aparece");
-ok(new RegExp(`Mostrando ${total} de ${total}`).test(await p.textContent("body")), "o texto bate com o total");
+ok(new RegExp(`1–${total} de ${total}`).test(await p.textContent("body")), "o texto bate com o total");
 await p.locator(".ad-chip", { hasText: "Último acesso" }).first().click(); await p.waitForTimeout(2500);
 ok(await linhas() === total, `"Último acesso" mostra todas (${await linhas()} de ${total}; antes só quem tinha acesso registrado)`);
 await p.locator(".ad-chip", { hasText: "Mais recentes" }).first().click(); await p.waitForTimeout(2500);

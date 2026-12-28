@@ -7,9 +7,9 @@ import { cartaoComunicado } from "./comunicados.js?v=3";
 import { linha, linhaComparada, barras, cartao, destaque, num, baixarCSV } from "./graficos.js?v=8";
 import { baixarPlanilhaMulti } from "./planilha.js?v=5";
 import { buscarPessoas } from "./pessoas.js?v=11";
-import { montarChat, postarNaConversa, idPar } from "./admin-chat.js?v=115";
+import { montarChat, postarNaConversa, idPar } from "./admin-chat.js?v=116";
 import { CANAIS, canalDaFila, STATUS } from "./equipe-canais.js?v=3";
-import { verConteudoDenuncia } from "./admin-denuncia.js?v=68";
+import { verConteudoDenuncia } from "./admin-denuncia.js?v=69";
 import { prepararAnexo, blocoAnexo, previaAnexo, aceitos } from "./anexos-suporte.js?v=3";
 import { FILAS, filaDe, PRIORIDADES as PRIO_SUP, prioridadeChamado, situacaoPrazo, ordemFila } from "./suporte-fila.js?v=2";
 import { resolverCidade, textoCidade, NOME_UF } from "./endereco.js?v=1";
@@ -19,12 +19,20 @@ import {
   TIPOS_NEG, MOTIVOS_DEN, MOTIVOS_QX, registrar, enviarAviso, fluxoAviso, fluxoSancao, tirarSancao, definirSelo, abrirFicha,
   PAPEIS, DESC_PAPEIS, pode, semPermissao, nomeEquipe, vendoAgora, marcarItem, seloResp, confirmarItem, controlesResp, espera,
   PRIORIDADES, editarTarefa, moverTarefa, garantirNegocios, garantirTodasPessoas, carregarPessoas, guardarPessoas, abrirConversaSuporte, banirPrograma, seloEmail,
-  esconderItem, mostrarItem, fnMod, limparContasApagadas, opcoes as abrirMenu, dobra, botaoMais
-} from "./admin-base.js?v=68";
+  esconderItem, mostrarItem, fnMod, limparContasApagadas, paginar, lerNotas, garantirNotas, opcoes as abrirMenu, dobra, botaoMais
+} from "./admin-base.js?v=69";
 import { completarGuardados } from "./guardar.js?v=1";
 import { chamarFuncao } from "./funcoes.js?v=9";
 
 // Sem explicação embaixo do título: o que a tela faz se vê nela (o resto está na Ajuda da equipe).
+// Lista já lida: só uma página de cartões na tela (15). Volta na mesma página quando a lista é redesenhada.
+const paginaDe = new WeakMap();
+function emPaginas(lista, l, item, vazio, por = 15) {
+  const antes = paginaDe.get(lista) || 0, corpo = h("div", "ad-lista");
+  const pg = paginar({ por, itens: l, desenhar: (x) => corpo.replaceChildren(...(x.length ? x.map(item) : [h("div", "ad-vazio", vazio)])), total: () => l.length });
+  lista.replaceChildren(corpo, pg.nav); pg.ir(Math.min(antes, Math.max(0, Math.ceil(l.length / por) - 1)));
+  pg.nav.addEventListener("click", () => paginaDe.set(lista, Math.max(0, Math.round((parseInt(pg.nav.querySelector("span").textContent.replace(/\D.*$/, ""), 10) - 1) / por) || 0)));
+}
 const cab = (titulo, sub, extra) => { const c = h("div", "ad-cab"); const t = h("div"); t.append(h("h1", null, titulo)); if (sub) t.append(h("p", null, sub)); c.appendChild(t); if (extra) c.appendChild(extra); return c; };
 const bloco = (titulo, sub) => { const b = h("section", "ad-bloco"); const t = h("div", "ad-bloco-topo"); const tt = h("div"); tt.append(h("h3", null, titulo)); if (sub) tt.append(h("p", null, sub)); t.appendChild(tt); b.appendChild(t); b.topo = t; return b; };
 // menu: no celular os filtros viram um botão "Todos ▾" (a folha aperta o filtro de verdade).
@@ -164,10 +172,9 @@ export function visao(el) {
   // confiança
   const conf = bloco("Confiança da plataforma");
   const mk = h("div", "ad-kpis"); mk.style.marginBottom = "0";
-  const negNotas = [...D.notas.entries()].filter(([k]) => k.startsWith("neg_")).map(([, v]) => v);
-  const tot = negNotas.reduce((a, b) => a + (b.total || 0), 0), soma = negNotas.reduce((a, b) => a + (b.soma || 0), 0);
+  const tot = D.mediaNeg?.total || 0, soma = D.mediaNeg?.soma || 0;
   mk.append(
-    destaque({ rotulo: "Nota média dos negócios", valor: tot ? soma / tot : 0, formato: (v) => (v ? v.toFixed(2).replace(".", ",") + "★" : "—"), dica: `${num(tot)} avaliações` }),
+    destaque({ rotulo: "Nota média dos negócios", valor: tot ? soma / tot : 0, formato: (v) => (v ? v.toFixed(2).replace(".", ",") + "★" : "—"), dica: D.mediaNeg?.amostra ? "amostra de 1.000 negócios" : `${num(tot)} avaliações` }),
     destaque({ rotulo: "Reclamações abertas", valor: D.queixas.filter((q) => q.status === "aberta").length, alerta: semResp > 0, dica: `${semResp} sem resposta no prazo` }),
     destaque({ rotulo: "Contas suspensas/banidas", valor: [...D.sancoes.values()].filter((s) => s.tipo === "banimento" || ms(s.ate) > agora()).length })
   );
@@ -237,9 +244,9 @@ function minhaFila() {
 }
 
 // ======================================================= USUÁRIOS
-// Paginado: 50 por vez, filtros e busca feitos no servidor (o painel não lê todas as contas).
+// Em páginas de 25 (paginar, admin-base.js), lidas do servidor quando a pessoa avança. Filtros e busca feitos no servidor (o painel não lê todas as contas).
 let filtroUsuarios = "todos", ordemUsuarios = "recentes";
-const POR_PAG_USU = 50;
+const POR_PAG_USU = 25;
 export function usuarios(el, termo = "") {
   if (termo) filtroUsuarios = "todos";
   const { fb } = C;
@@ -259,15 +266,16 @@ export function usuarios(el, termo = "") {
   el.append(cab("Usuários", "", topoAcoes));
   const qtd = (v) => (v != null ? ` (${num(v)})` : "");
   const sancoesAtivas = [...D.sancoes.values()].filter((x) => x.tipo === "banimento" || ms(x.ate) > agora());
-  const filtros = chips([["todos", "Todos" + qtd(cp.total)], ["novos", "Novos (7 dias)" + qtd(cp.novos7)], ["ativos", "Ativos (7 dias)" + qtd(cp.ativos7)], ["inativos", "Sumidos (+30 dias)"], ["negocio", "Com negócio"], ["verificados", "Verificados" + qtd(cp.verificados)], ...(pode("moderar") ? [["semEmail", "E-mail não confirmado"]] : []), ["desativado", "Desativados"], ["exclusao", "Exclusão agendada" + qtd(D.exclusoes.size)], ["sancao", "Suspensos/banidos" + qtd(sancoesAtivas.length)]], filtroUsuarios, (v) => { filtroUsuarios = v; busca.value = ""; recomecar(); }, "Quem mostrar");
-  const ordem = chips([["recentes", "Mais recentes"], ["acesso", "Último acesso"], ["nome", "Nome A–Z"]], ordemUsuarios, (v) => { ordemUsuarios = v; if (filtroUsuarios === "todos" && !busca.value.trim()) recomecar(); else pintar(); }, "Ordenar");
+  const filtros = chips([["todos", "Todos" + qtd(cp.total)], ["novos", "Novos (7 dias)" + qtd(cp.novos7)], ["ativos", "Ativos (7 dias)" + qtd(cp.ativos7)], ["inativos", "Sumidos (+30 dias)"], ["negocio", "Com negócio"], ["plano", `Com plano (${[...D.planos.values()].filter((x) => nivelPlano(x)).length})`], ["verificados", "Verificados" + qtd(cp.verificados)], ...(pode("moderar") ? [["semEmail", "E-mail não confirmado"]] : []), ["desativado", "Desativados"], ["exclusao", "Exclusão agendada" + qtd(D.exclusoes.size)], ["sancao", "Suspensos/banidos" + qtd(sancoesAtivas.length)]], filtroUsuarios, (v) => { filtroUsuarios = v; busca.value = ""; recomecar(); }, "Quem mostrar");
+  const ordem = chips([["recentes", "Mais recentes"], ["acesso", "Último acesso"], ["nome", "Nome A–Z"]], ordemUsuarios, (v) => { ordemUsuarios = v; recomecar(); }, "Ordenar");
+  ordem.hidden = filtroUsuarios !== "todos"; // os outros filtros já vêm na ordem que faz sentido
   const linhaF = h("div", "ad-linha-f"); linhaF.append(filtros, ordem);
   const tab = h("div", "ad-tabela em-linhas tb-usu"); const info = h("p"); info.style.color = "var(--muted)";
-  const mais = h("div", "ad-acoes"); mais.style.justifyContent = "center"; mais.style.marginTop = "12px";
-  el.append(linhaF, info, tab, mais);
+  const pg = paginar({ por: POR_PAG_USU, desenhar, total: () => (busca.value.trim() ? null : { todos: cp.total, novos: cp.novos7, ativos: cp.ativos7, verificados: cp.verificados }[filtroUsuarios] ?? null) });
+  el.append(linhaF, info, tab, pg.nav);
   const pub = fb.collection(fb.db, "perfis_publicos");
   const dias = (n) => fb.Timestamp.fromMillis(Date.now() - n * DIA);
-  let lista = [], cursor = null, acabou = false, pedido = 0, completou = false;
+  let cursor = null, pedido = 0, completou = false, lidos = 0, ultimoDono = "";
   // Filtro que vira consulta no servidor (ou null quando a lista vem de outro lugar).
   function consulta() {
     const depois = cursor ? [fb.startAfter(cursor)] : [], lim = fb.limit(POR_PAG_USU);
@@ -282,7 +290,7 @@ export function usuarios(el, termo = "") {
     }
   }
   async function idsFixos() {
-    if (filtroUsuarios === "negocio") { await garantirNegocios(); return [...new Set(D.negocios.map((n) => n.donoId))]; }
+    if (filtroUsuarios === "plano") return [...D.planos.values()].filter((x) => nivelPlano(x)).sort((a, b) => ms(a.ate) - ms(b.ate)).map((x) => x.uid || x.id);
     if (filtroUsuarios === "exclusao") return [...D.exclusoes.keys()];
     if (filtroUsuarios === "sancao") return sancoesAtivas.map((x) => x.id);
     // Quem entrou e não confirmou o e-mail (usuarios.emailConfirmado == false, anotado pela própria conta ao entrar).
@@ -292,10 +300,15 @@ export function usuarios(el, termo = "") {
   async function pagina() {
     const q = consulta();
     if (!q) {
-      const ids = await idsFixos();
-      const fatia = ids.slice(lista.length, lista.length + POR_PAG_USU);
+      if (filtroUsuarios === "negocio") { // donos, na ordem do id: quem tem vários perfis vem junto e aparece uma vez
+      const donos = []; let fim = false;
+      while (!fim && donos.length < POR_PAG_USU) { const s = await fb.getDocs(fb.query(fb.collection(fb.db, "negocios"), fb.orderBy("donoId"), ...(cursor ? [fb.startAfter(cursor)] : []), fb.limit(60))); cursor = s.docs.at(-1) || cursor; fim = s.size < 60; s.docs.forEach((d) => { const u = d.data().donoId; if (u && u !== ultimoDono) { ultimoDono = u; donos.push(u); } }); }
+      await carregarPessoas(donos); return { itens: donos.map(pessoa), fim };
+    }
+    const ids = await idsFixos();
+      const fatia = ids.slice(lidos, lidos + POR_PAG_USU); lidos += fatia.length;
       await carregarPessoas(fatia);
-      return { itens: fatia.map(pessoa), fim: lista.length + fatia.length >= ids.length };
+      return { itens: fatia.map(pessoa), fim: lidos >= ids.length };
     }
     const snap = await fb.getDocs(q);
     cursor = snap.docs.at(-1) || cursor;
@@ -304,25 +317,18 @@ export function usuarios(el, termo = "") {
     // registrou acesso): no fim da lista, completa com essas contas, para o "Todos" bater com o total.
     if (fim && filtroUsuarios === "todos" && !completou) {
       completou = true;
-      const ja = new Set([...lista, ...itens].map((p) => p.uid));
+      const ja = new Set([...pg.itens, ...itens].map((p) => p.uid));
       const resto = await fb.getDocs(fb.query(pub, fb.limit(2000))).then((x) => x.docs.filter((d) => !ja.has(d.id))).catch(() => []);
       const extras = (await guardarPessoas(resto)).sort((a, b) => String(a.nome || "").localeCompare(String(b.nome || "")));
       return { itens: [...itens, ...extras], fim: true };
     }
     return { itens, fim };
   }
-  async function carregarMais() {
-    const meu = ++pedido;
-    mais.replaceChildren(h("span", null, "Carregando..."));
-    try { const r = await pagina(); if (meu !== pedido) return; lista.push(...r.itens); acabou = r.fim; }
-    catch (e) { if (meu !== pedido) return; console.warn("Usuários:", e); acabou = true; toast("Não foi possível carregar: " + (e.code || e.message)); }
-    pintar();
-  }
-  function recomecar() { lista = []; cursor = null; acabou = false; completou = false; tab.replaceChildren(); carregarMais(); }
+  function recomecar() { pedido++; cursor = null; completou = false; lidos = 0; ultimoDono = ""; ordem.hidden = filtroUsuarios !== "todos"; info.textContent = ""; return pg.recomecar({ ler: pagina }); }
   // Busca no servidor: começo do @ e do nome, qualquer palavra do nome, e-mail, telefone e ID exatos.
   async function buscar(t) {
     const meu = ++pedido;
-    mais.replaceChildren(h("span", null, "Buscando..."));
+    info.textContent = "Buscando...";
     const minus = t.toLowerCase().replace(/^@/, "");
     const titulo = minus.replace(/(^|\s)\S/g, (x) => x.toUpperCase());
     const ler = (q) => fb.getDocs(q).then((sn) => sn.docs).catch(() => []);
@@ -343,36 +349,34 @@ export function usuarios(el, termo = "") {
     await guardarPessoas([...unicos.values()]);
     await carregarPessoas(porConta);
     if (meu !== pedido) return;
-    lista = [...new Set([...unicos.keys(), ...porConta])].map(pessoa);
-    acabou = true;
-    pintar();
-    info.textContent = `${num(lista.length)} resultado(s) para "${t}".`;
+    const l = ordenar([...new Set([...unicos.keys(), ...porConta])].map(pessoa)); ordem.hidden = true;
+    pg.recomecar({ ler: null, itens: l });
+    info.textContent = `${num(l.length)} ${l.length === 1 ? "resultado" : "resultados"} para "${t}"`;
   }
   function ordenar(l) {
     return [...l].sort(ordemUsuarios === "nome" ? (a, b) => String(a.nome || "").localeCompare(String(b.nome || "")) : ordemUsuarios === "acesso" ? (a, b) => ms(b.ultimoAcesso) - ms(a.ultimoAcesso) : (a, b) => ms(b.criadoEm) - ms(a.criadoEm));
   }
-  function pintar() {
-    // "Todos" já vem na ordem escolhida do servidor; os outros filtros são ordenados aqui.
-    const l = filtroUsuarios === "todos" && !busca.value.trim() ? lista : ordenar(lista);
-    const total = { todos: cp.total, novos: cp.novos7, ativos: cp.ativos7, verificados: cp.verificados }[filtroUsuarios];
-    info.textContent = l.length ? `Mostrando ${num(l.length)}${total != null && !busca.value.trim() ? ` de ${num(total)}` : ""} ${l.length === 1 ? "pessoa" : "pessoas"}.` : "";
+  // Uma página na tela (null = carregando).
+  function desenhar(l) {
+    if (!l) { tab.replaceChildren(h("div", "ad-vazio", "Carregando...")); return; }
+    if (!l.length) { tab.replaceChildren(h("div", "ad-vazio", "Ninguém encontrado com esses filtros.")); return; }
     const t = document.createElement("table");
-    const th = h("tr"); ["Pessoa", "E-mail", "Cidade", "Idade", "Cadastro", "Último acesso", "Situação"].forEach((x) => th.appendChild(h("th", null, x)));
+    const th = h("tr"); ["Pessoa", "E-mail", "Cidade", "Plano", "Cadastro", "Último acesso", "Situação"].forEach((x) => th.appendChild(h("th", null, x)));
     const thead = h("thead"); thead.appendChild(th); const tb = h("tbody");
     l.forEach((p) => {
-      const tr = h("tr", "clicavel" + (estado(p).k === "ativo" ? " ok" : "")); tr.tabIndex = 0;
-      const c1 = h("td"); c1.appendChild(pessoaCel(p));
-      const st = estado(p); const c7 = h("td"); c7.appendChild(selo(st.t, st.c)); if (p.verificado) c7.append(" ", selo("Verificado", "info"));
+      const st = estado(p), pl = D.planos.get(p.uid), temPl = nivelPlano(pl), nPl = temPl ? nomePlano(pl.plano) : "", cid = nomeCidade(p.cidade);
+      const tr = h("tr", "clicavel" + (st.k === "ativo" ? " ok" : "")); tr.tabIndex = 0;
+      const c1 = h("td"), cel = pessoaCel(p, [p.nickname ? "@" + p.nickname : "", cid].filter(Boolean).join(" · ") || undefined); c1.appendChild(cel);
+      if (nPl) cel.querySelector("strong").append(h("span", "ad-pl", nPl));
+      const c7 = h("td"); c7.appendChild(selo(st.t, st.c));
       // A célula continua sendo célula de tabela (com display: flex nela as linhas desalinhavam): o bloco vai dentro.
       const cE = h("td"); const bE = h("div", "ad-email-cel"); bE.append(h("span", null, p.email || "—")); const se = seloEmail(p); if (se) bE.append(se); cE.appendChild(bE);
-      tr.append(c1, cE, h("td", null, nomeCidade(p.cidade) || "—"), h("td", null, idade(p.dataNascimento) ?? "—"), h("td", null, data(p.criadoEm)), h("td", null, relativo(p.ultimoAcesso)), c7);
+      tr.append(c1, cE, h("td", null, cid || "—"), h("td", null, nPl || "—"), h("td", null, data(p.criadoEm)), h("td", null, relativo(p.ultimoAcesso)), c7);
       const abrir = () => abrirFicha(p.uid);
       tr.addEventListener("click", abrir); tr.addEventListener("keydown", (e) => { if (e.key === "Enter") abrir(); });
       tb.appendChild(tr);
     });
-    t.append(thead, tb); tab.replaceChildren(l.length ? t : h("div", "ad-vazio", "Ninguém encontrado com esses filtros."));
-    mais.replaceChildren();
-    if (!acabou) mais.appendChild(btn("Carregar mais", "", carregarMais));
+    t.append(thead, tb); tab.replaceChildren(t);
   }
   // Planilha: mesmos filtros, sobre todas as contas.
   function filtrarTodas() {
@@ -383,6 +387,7 @@ export function usuarios(el, termo = "") {
       if (filtroUsuarios === "ativos") return ativoHa(p, 7);
       if (filtroUsuarios === "inativos") return !ativoHa(p, 30) && !!p.ultimoAcesso;
       if (filtroUsuarios === "negocio") return comNegocio.has(p.uid);
+      if (filtroUsuarios === "plano") return !!nivelPlano(D.planos.get(p.uid));
       if (filtroUsuarios === "verificados") return !!p.verificado;
       if (filtroUsuarios === "desativado") return st === "desativado";
       if (filtroUsuarios === "exclusao") return st === "exclusao";
@@ -424,7 +429,7 @@ export function denuncias(el) {
   function pintar() {
     const aberta = (d) => d.status === "nova" || d.status === "em_analise";
     const l = D.denuncias.filter((d) => filtroDen === "todas" || (filtroDen === "minhas" ? d.responsavel === C.eu.uid && aberta(d) : filtroDen === "livres" ? !d.responsavel && aberta(d) : d.status === filtroDen)).sort((a, b) => ms(b.criadoEm) - ms(a.criadoEm));
-    lista.replaceChildren(...(l.length ? l.slice(0, 200).map(item) : [h("div", "ad-vazio", "Nenhuma denúncia aqui.")]));
+    emPaginas(lista, l, item, "Nenhuma denúncia aqui.");
   }
   function item(d) {
     const c = h("article", "ad-item"); c.dataset.item = `denuncia:${d.id}`;
@@ -590,7 +595,7 @@ export function negocios(el) {
   // Uma página do filtro atual. Sem o índice (tipo + atualizadoEm) criado ainda, busca sem ordenar.
   async function pagina() {
     if (filtroNeg === "mal") {
-      // As notas já estão no painel: pega só os negócios com média abaixo de 3.
+      await garantirNotas(); // só os negócios com média abaixo de 3
       const ids = [...D.notas.entries()].filter(([k, r]) => k.startsWith("neg_") && r?.total && r.soma / r.total < 3).map(([k]) => k.slice(4));
       const fatia = ids.slice(lista.length, lista.length + POR_PAGINA);
       const docs = (await Promise.all(fatia.map((id) => fb.getDoc(fb.doc(fb.db, "negocios", id)).catch(() => null)))).filter((s) => s?.exists());
@@ -616,7 +621,7 @@ export function negocios(el) {
     try {
       const r = await pagina();
       if (meu !== pedido) return;
-      await carregarPessoas(r.itens.map((n) => n.donoId)); // nomes dos donos desta página
+      await Promise.all([carregarPessoas(r.itens.map((n) => n.donoId)), lerNotas(r.itens.map((n) => n.id))]); // donos e notas desta página
       if (meu !== pedido) return;
       lista.push(...r.itens); acabou = r.fim;
     } catch (e) {
@@ -644,7 +649,7 @@ export function negocios(el) {
     if (meu !== pedido) return;
     const vistos = new Set();
     lista = grupos.flat().filter((d) => !vistos.has(d.id) && vistos.add(d.id)).map(doc).sort((a, b) => ms(b.atualizadoEm) - ms(a.atualizadoEm));
-    await carregarPessoas(lista.map((n) => n.donoId));
+    await Promise.all([carregarPessoas(lista.map((n) => n.donoId)), lerNotas(lista.map((n) => n.id))]);
     if (meu !== pedido) return;
     acabou = true;
     pintar();
@@ -716,7 +721,7 @@ function reportesSuporte(el) {
   const lista = h("div", "ad-lista"); el.append(fil, lista);
   function pintar() {
     const l = D.reportes.filter((r) => filtroRep === "todos" || r.status === filtroRep).sort((a, b) => ms(b.criadoEm) - ms(a.criadoEm));
-    lista.replaceChildren(...(l.length ? l.map(item) : [h("div", "ad-vazio", "Nenhum reporte aqui.")]));
+    emPaginas(lista, l, item, "Nenhum reporte aqui.");
   }
   const link = (uid, nome) => { const a = h("a", null, nome || pessoa(uid).nome || uid); a.href = "#"; a.addEventListener("click", (e) => { e.preventDefault(); abrirFicha(uid); }); return a; };
   function item(r) {
@@ -820,7 +825,7 @@ export function suporte(el) {
     const l = D.suporte.filter((s) => naFila(s) && (filtroSup === "todos" || (filtroSup === "minhas" ? s.responsavel === C.eu.uid && abertoOu(s) : filtroSup === "livres" ? !s.responsavel && abertoOu(s)
       : filtroSup === "atrasados" ? situacaoPrazo(s, nivelDe(s))?.atrasado : filtroSup === "escalados" ? escMeu(s) : s.status === filtroSup)))
       .sort((a, b) => (filtroSup === "fechado" || filtroSup === "todos" ? ms(b.atualizadoEm) - ms(a.atualizadoEm) : ordemFila(a, b, nivelDe)));
-    lista.replaceChildren(...(l.length ? l.slice(0, 300).map((s) => {
+    emPaginas(lista, l, (s) => {
       const c = h("article", "ad-item clicavel"); c.dataset.item = `suporte:${s.id}`; c.tabIndex = 0;
       const top = h("div", "cab"); const pr = prioridadeChamado(s, nivelDe(s)), pz = situacaoPrazo(s, nivelDe(s));
       top.append(selo(PRIO_SUP[pr].nome, COR_PRIO[pr]), selo(FILAS[filaDe(s.categoria)].nome, "neutro so-pc"), selo(CAT[s.categoria] || s.categoria, s.categoria === "sos" ? "critico" : s.categoria === "contestacao" || s.categoria === "golpe" ? "serio" : "neutro"), selo(s.status === "aberto" ? "Esperando a equipe" : s.status === "respondido" ? "Respondido" : "Fechado", s.status === "aberto" ? "atencao" : s.status === "respondido" ? "info" : "neutro"));
@@ -838,7 +843,7 @@ export function suporte(el) {
       c.addEventListener("click", (e) => { if (!e.target.closest("button,select,a")) abrirChamado(s); });
       c.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target === c) abrirChamado(s); });
       return c;
-    }) : [h("div", "ad-vazio", "Nenhum chamado aqui.")]));
+    }, "Nenhum chamado aqui.");
   }
   // Pega o próximo: busca os que esperam AGORA no servidor e tenta travar um por um (transação: se outra pessoa
   // pegou no mesmo segundo, passa para o seguinte).
@@ -1649,6 +1654,7 @@ export function estatisticas(el) {
   cmp.addEventListener("click", () => { compararEst = !compararEst; el.replaceChildren(); estatisticas(el); });
   topo.append(seletorPeriodo(periodoEst, (v) => { periodoEst = v; el.replaceChildren(); estatisticas(el); }), cmp, btn("Baixar tudo (Excel)", "", () => baixarPlanilhaMulti(`estatisticas-${typeof periodoEst === "object" ? "personalizado" : periodoEst + "d"}`, abas, capa)));
   el.appendChild(cab("Estatísticas", `${rotulo[0].toUpperCase() + rotulo.slice(1)}${compararEst ? " · comparando com o período anterior" : ""}`, topo));
+  if ((D.contPessoas.total || 0) > 5000) el.appendChild(h("p", "ad-fnota", `Gráficos feitos com uma amostra de 5.000 das ${num(D.contPessoas.total)} contas. Os totais exatos estão na Visão geral.`));
   const g = h("div", "ad-grade");
   // Filtro em cascata Estado → Cidade → Bairro (opções e números vêm de todas as contas).
   const ufDe = (p) => localDe(p)?.uf || "";
@@ -2166,22 +2172,24 @@ function todasAcoes(el) {
   [selQuem, selAcao].forEach((e) => e.addEventListener("change", pintar)); let tempo; busca.addEventListener("input", () => { clearTimeout(tempo); tempo = setTimeout(pintar, 200); });
   pintar();
 }
+// Nome de uma ação do registro (admin-membros.js).
+C.nomeAcao = (a) => NOMES_ACAO[a];
+// "Como adicionar alguém à equipe" abre pelo ⓘ do chat (no celular o chat ocupa a tela toda).
+C.infoEquipe = () => {
+  const fundo = h("div", "ad-modal-fundo"), cx = h("div", "ad-modal"); cx.setAttribute("role", "dialog"); cx.setAttribute("aria-modal", "true");
+  cx.append(h("h3", null, "Adicionar alguém à equipe"), h("p", null, "Por segurança, só pelo console do Firebase (ninguém consegue se dar acesso pelo site)."));
+  const ol = h("ol"); ol.style.color = "var(--muted)"; ol.style.margin = "0"; ol.style.paddingLeft = "20px";
+  ["Abra a ficha da pessoa aqui no painel e copie o ID da conta.", "No Firebase → Firestore Database → coleção admins → Adicionar documento.", "Use o ID copiado como ID do documento e crie o campo nome (texto).", "Crie o campo papel (texto) com dono, moderacao, suporte ou comercial. Só quem tem o papel dono tem acesso total; sem esse campo a pessoa não tem nenhum poder extra.", "Para tirar o acesso, apague o documento."].forEach((x) => ol.appendChild(h("li", null, x)));
+  const tp = h("div", "ad-papeis"); Object.entries(PAPEIS).forEach(([k, v]) => { const d = h("div"); d.append(h("b", null, `${v}${k === "dono" ? "" : ` (papel: ${k})`}`), h("span", null, DESC_PAPEIS[k])); tp.appendChild(d); });
+  const ac = h("div", "ad-acoes"); const ok = h("button", "ad-bt pri", "Fechar"); ok.type = "button"; ac.appendChild(ok);
+  cx.append(ol, tp, ac); fundo.appendChild(cx); document.body.appendChild(fundo);
+  const fechar = () => { fundo.remove(); document.removeEventListener("keydown", tecla, true); };
+  const tecla = (e) => { if (e.key === "Escape") { e.stopPropagation(); fechar(); } };
+  document.addEventListener("keydown", tecla, true);
+  ok.addEventListener("click", fechar); fundo.addEventListener("click", (e) => { if (e.target === fundo) fechar(); }); ok.focus();
+};
 export function equipe(el) {
   el.appendChild(cab("Equipe e chat", ""));
-  // "Como adicionar alguém à equipe" abre pelo ⓘ do chat (no celular o chat ocupa a tela toda).
-  C.infoEquipe = () => {
-    const fundo = h("div", "ad-modal-fundo"), cx = h("div", "ad-modal"); cx.setAttribute("role", "dialog"); cx.setAttribute("aria-modal", "true");
-    cx.append(h("h3", null, "Adicionar alguém à equipe"), h("p", null, "Por segurança, só pelo console do Firebase (ninguém consegue se dar acesso pelo site)."));
-    const ol = h("ol"); ol.style.color = "var(--muted)"; ol.style.margin = "0"; ol.style.paddingLeft = "20px";
-    ["Abra a ficha da pessoa aqui no painel e copie o ID da conta.", "No Firebase → Firestore Database → coleção admins → Adicionar documento.", "Use o ID copiado como ID do documento e crie o campo nome (texto).", "Crie o campo papel (texto) com dono, moderacao, suporte ou comercial. Só quem tem o papel dono tem acesso total; sem esse campo a pessoa não tem nenhum poder extra.", "Para tirar o acesso, apague o documento."].forEach((x) => ol.appendChild(h("li", null, x)));
-    const tp = h("div", "ad-papeis"); Object.entries(PAPEIS).forEach(([k, v]) => { const d = h("div"); d.append(h("b", null, `${v}${k === "dono" ? "" : ` (papel: ${k})`}`), h("span", null, DESC_PAPEIS[k])); tp.appendChild(d); });
-    const ac = h("div", "ad-acoes"); const ok = h("button", "ad-bt pri", "Fechar"); ok.type = "button"; ac.appendChild(ok);
-    cx.append(ol, tp, ac); fundo.appendChild(cx); document.body.appendChild(fundo);
-    const fechar = () => { fundo.remove(); document.removeEventListener("keydown", tecla, true); };
-    const tecla = (e) => { if (e.key === "Escape") { e.stopPropagation(); fechar(); } };
-    document.addEventListener("keydown", tecla, true);
-    ok.addEventListener("click", fechar); fundo.addEventListener("click", (e) => { if (e.target === fundo) fechar(); }); ok.focus();
-  };
   // O que está esperando em cada canal (números ao vivo do painel): faixa no alto do canal e na lista.
   C.pendenciasCanal = (id) => {
     const canal = CANAIS.find((c) => c.id === id), l = [], pl = (n, um, mais) => `${num(n)} ${n === 1 ? um : mais}`;
@@ -2240,8 +2248,8 @@ export function publicacoes(el) {
   const denPorPost = new Map(contarPor(D.denuncias.filter((d) => d.tipo === "publicacao"), (d) => d.itemId));
   el.appendChild(cab("Publicações", ""));
   if (!pode("moderar")) el.appendChild(h("div", "ad-aviso-papel", `Seu papel (${PAPEIS[C.papel]}) pode ver, mas quem esconde ou remove é a moderação.`));
-  const busca = document.createElement("input"); busca.type = "search"; busca.className = "ad-sel"; busca.placeholder = "Buscar no texto ou no nome do autor"; busca.setAttribute("aria-label", "Buscar publicações");
-  const fil = chips([["recentes", "Recentes"], ["denunciadas", `Denunciadas (${denPorPost.size})`], ["escondidas", "Escondidas"]], filtroPub, (v) => { filtroPub = v; pintar(); });
+  const busca = document.createElement("input"); busca.type = "search"; busca.className = "ad-sel"; busca.placeholder = "Buscar por autor, @ ou #hashtag"; busca.setAttribute("aria-label", "Buscar publicações");
+  const fil = chips([["recentes", "Recentes"], ["denunciadas", `Denunciadas (${denPorPost.size})`], ["escondidas", "Escondidas"]], filtroPub, (v) => { filtroPub = v; busca.value = ""; recomecar(); });
   const linhaF = h("div", "ad-acoes"); linhaF.style.marginBottom = "12px"; linhaF.append(fil, busca);
   // Recalcular o resumo das estrelas (diario_notas) a partir das notas: corrige publicações de antes do
   // resumo e qualquer diferença. Feito pelo servidor (moderacao → recalcularEstrelas), que grava o registro.
@@ -2259,13 +2267,26 @@ export function publicacoes(el) {
   // Itens escondidos do jeito antigo (só ocultoAte, conteúdo no documento): guarda de verdade (guardar.js).
   if (pode("dono")) manut.append(btn("Guardar o que já está escondido", "mini", (b) => guardarEscondidosAntigos(b)));
   el.appendChild(linhaF);
-  const lista = h("div", "ad-lista"); el.append(lista); if (manut.childElementCount) el.append(dobra("Manutenção", () => manut));
   const escondida = (p) => ms(p.ocultoAte) > agora();
-  function pintar() {
-    const t = busca.value.trim().toLowerCase();
-    const l = D.posts.filter((p) => (filtroPub === "denunciadas" ? denPorPost.has(p.id) : filtroPub === "escondidas" ? escondida(p) : true) && (!t || [p.texto, p.nome, pessoa(p.autorId).nome].some((v) => String(v || "").toLowerCase().includes(t))))
-      .sort((a, b) => filtroPub === "denunciadas" ? (denPorPost.get(b.id) - denPorPost.get(a.id)) || ms(b.criadoEm) - ms(a.criadoEm) : ms(b.criadoEm) - ms(a.criadoEm));
-    lista.replaceChildren(...(l.length ? l.slice(0, 150).map((p) => {
+  // 12 por página, e do servidor só vem a página pedida (antes lia até 3.000 publicações de uma vez).
+  const POR = 12, { fb } = C, col = fb.collection(fb.db, "diario");
+  let cursor = null, lidos = 0, vezP = 0;
+  const abrirDocs = async (docs) => { const l = await completarGuardados(fb, "diario", docs.map((d) => ({ id: d.id, ...d.data() }))); await carregarPessoas(l.map((p) => p.autorId)); return l; };
+  const porConsulta = (...f) => async () => { const s = await fb.getDocs(fb.query(col, ...f, ...(cursor ? [fb.startAfter(cursor)] : []), fb.limit(POR))); cursor = s.docs.at(-1) || cursor; return { itens: await abrirDocs(s.docs), fim: s.size < POR }; };
+  const porIds = (ids) => async () => { const f = ids.slice(lidos, lidos + POR); lidos += f.length; const s = f.length ? await fb.getDocs(fb.query(col, fb.where(fb.documentId(), "in", f))) : { docs: [] }; const l = await abrirDocs(s.docs); return { itens: l.sort((a, b) => f.indexOf(a.id) - f.indexOf(b.id)), fim: lidos >= ids.length }; };
+  const lista = h("div", "ad-lista"), pg = paginar({ por: POR, desenhar: (l) => lista.replaceChildren(...(!l ? [h("div", "ad-vazio", "Carregando...")] : l.length ? l.map(cartao1) : [h("div", "ad-vazio", "Nenhuma publicação aqui.")])), total: () => (busca.value.trim() ? null : filtroPub === "recentes" ? D.contagens.diario ?? null : null) });
+  el.append(lista, pg.nav); if (manut.childElementCount) el.append(dobra("Manutenção", () => manut));
+  async function recomecar() {
+    const minha = ++vezP, t = busca.value.trim(); cursor = null; lidos = 0;
+    if (t.length < 2) return pg.recomecar({ ler: filtroPub === "denunciadas" ? porIds([...denPorPost.keys()]) : filtroPub === "escondidas" ? porConsulta(fb.where("ocultoAte", ">", fb.Timestamp.now()), fb.orderBy("ocultoAte")) : porConsulta(fb.orderBy("criadoEm", "desc")) });
+    if (t.startsWith("#")) return pg.recomecar({ ler: porConsulta(fb.where("tags", "array-contains", t.slice(1).toLowerCase())) });
+    const autores = await buscarPessoas(fb, t.replace(/^@/, ""), { limite: 10 }).catch(() => []); if (minha !== vezP) return;
+    // As mais novas de cada autor encontrado (índice autorId + criadoEm).
+    const l = (await Promise.all(autores.slice(0, 5).map((p) => fb.getDocs(fb.query(col, fb.where("autorId", "==", p.uid || p.id), fb.orderBy("criadoEm", "desc"), fb.limit(24))).then((s) => s.docs).catch(() => [])))).flat();
+    const itens = await abrirDocs(l); if (minha === vezP) pg.recomecar({ ler: null, itens: itens.sort((a, b) => ms(b.criadoEm) - ms(a.criadoEm)) });
+  }
+  const pintar = () => pg.pintar();
+  function cartao1(p) {
       const c = h("article", "ad-item"); const top = h("div", "cab");
       const a = h("a", null, pessoa(p.autorId).nome || p.nome || p.autorId); a.href = "#"; a.addEventListener("click", (e) => { e.preventDefault(); abrirFicha(p.autorId); });
       top.append(a); if (denPorPost.get(p.id)) top.append(selo(`${denPorPost.get(p.id)} denúncia(s)`, "critico")); if (escondida(p)) top.append(selo("Escondida", "neutro")); if (p.editadoEm) top.append(selo("Editada", "neutro"));
@@ -2275,7 +2296,8 @@ export function publicacoes(el) {
       if (p.mediaUrl && /^(data:image|https:\/\/firebasestorage)/.test(p.mediaUrl) && p.mediaTipo !== "video") {
         // Todas as fotos da publicação (várias fotos: midias).
         const fotos = (Array.isArray(p.midias) && p.midias.length > 1 ? p.midias : [p.mediaUrl]).filter((u) => /^(data:image|https:\/\/firebasestorage)/.test(String(u)));
-        fotos.forEach((u, i) => { const im = document.createElement("img"); im.src = u; im.alt = fotos.length > 1 ? `Foto ${i + 1} de ${fotos.length}` : "Imagem da publicação"; im.className = "ad-pub-img"; im.loading = "lazy"; c.appendChild(im); });
+        if (fotos.length > 1) c.appendChild(h("div", "meta", `${fotos.length} fotos`));
+        fotos.slice(0, 4).forEach((u, i) => { const im = document.createElement("img"); im.src = u; im.alt = fotos.length > 1 ? `Foto ${i + 1} de ${fotos.length}` : "Imagem da publicação"; im.className = "ad-pub-img"; im.loading = "lazy"; c.appendChild(im); });
       }
       else if (p.mediaUrl) c.appendChild(h("div", "meta", p.mediaTipo === "video" ? "(vídeo)" : "(mídia)"));
       const ac = h("div", "ad-acoes");
@@ -2289,14 +2311,13 @@ export function publicacoes(el) {
         }), btn("Remover", "mini perigo", async () => {
           if (!(await confirmarHF({ titulo: "Remover esta publicação?", texto: "Ela é apagada de vez. Não dá para desfazer.", ok: "Remover", icone: "lixo" }))) return;
           const { fb } = C; await fb.deleteDoc(fb.doc(fb.db, "diario", p.id)); fb.deleteDoc(fb.doc(fb.db, "guardados", "diario_" + p.id)).catch(() => {});
-          D.posts = D.posts.filter((x) => x !== p); await registrar("remover_conteudo", p.autorId, `publicacao ${p.id}: ${String(p.texto || "").slice(0, 100)}`); toast("Publicação removida"); pintar();
+          pg.tirar(p); await registrar("remover_conteudo", p.autorId, `publicacao ${p.id}: ${String(p.texto || "").slice(0, 100)}`); toast("Publicação removida");
         }), btn("Avisar autor", "mini", () => fluxoAviso(p.autorId)));
       }
       c.appendChild(ac); return c;
-    }) : [h("div", "ad-vazio", "Nenhuma publicação aqui.")]));
   }
-  let tempo; busca.addEventListener("input", () => { clearTimeout(tempo); tempo = setTimeout(pintar, 200); });
-  pintar();
+  let tempo; busca.addEventListener("input", () => { clearTimeout(tempo); tempo = setTimeout(recomecar, 400); });
+  recomecar();
 }
 
 // Atalhos com filtro (ex.: irPara("denuncias:minhas")).
