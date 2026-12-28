@@ -15,12 +15,12 @@ export const D = {
   pessoas: new Map(), negocios: [], anuncios: [], posts: [], denuncias: [], queixas: [], suporte: [], parcerias: [], planosPedidos: [], planosNeg: [], planos: new Map(), reportes: [], notasSuporte: [], verificacoes: [],
   sancoes: new Map(), exclusoes: new Map(), notas: new Map(), comunicados: [], log: [], admins: [], estatisticas: [],
   contagens: {}, carregadoEm: 0,
-  contNeg: {}, negociosProntos: false, // negócios: só os totais ao abrir; a lista inteira só quando uma seção precisa
-  contPessoas: {}, novos30: [], pendVerif: [], pessoasCompletas: false // pessoas: totais + só quem aparece na tela
+  contNeg: {}, // negócios: só os totais ao abrir
+  contPessoas: {}, serie30: [], pendVerif: [] // pessoas: totais + só quem aparece na tela
 };
 // ---------- pessoas ----------
 // O painel não lê todas as contas ao abrir: lê os totais e só as pessoas que aparecem
-// (denúncias, chamados, listas paginadas, buscas). A lista inteira só nas Estatísticas e Relatórios.
+// (denúncias, chamados, listas paginadas, buscas). Gráficos e relatórios: resumo pronto do servidor (admin-resumo.js).
 // Perfil público + dados da conta (e-mail, telefone...) quando o papel pode ver.
 export function juntarPessoa(uid, pub = {}, priv = null) {
   const p = { uid, ...pub };
@@ -29,14 +29,10 @@ export function juntarPessoa(uid, pub = {}, priv = null) {
 }
 // Até 30 documentos por id, de uma vez.
 const lerPorIds = (col, l) => { const { fb } = C; return !l.length ? Promise.resolve(new Map()) : fb.getDocs(fb.query(fb.collection(fb.db, col), fb.where(fb.documentId(), "in", l))).then((s) => new Map(s.docs.map((d) => [d.id, d.data()]))).catch(() => new Map()); };
-// Notas dos negócios que estão na tela (o painel não lê todas ao abrir) e, para os gráficos e filtros, todas.
+// Notas dos negócios que estão na tela (o painel não lê todas ao abrir) 
 export async function lerNotas(ids) {
-  if (D.notasProntas) return; const faltam = [...new Set(ids)].map((x) => "neg_" + x).filter((x) => !D.notas.has(x)), l = [];
+  const faltam = [...new Set(ids)].map((x) => "neg_" + x).filter((x) => !D.notas.has(x)), l = [];
   for (let i = 0; i < faltam.length; i += 30) l.push(lerPorIds("notas", faltam.slice(i, i + 30))); (await Promise.all(l)).forEach((m) => m.forEach((v, k) => D.notas.set(k, { id: k, ...v })));
-}
-export async function garantirNotas() {
-  if (D.notasProntas) return; const { fb } = C, s = await fb.getDocs(fb.query(fb.collection(fb.db, "notas"), fb.limit(10000))).catch(() => null);
-  if (s) { D.notas = new Map(s.docs.map((d) => [d.id, { id: d.id, ...d.data() }])); D.notasProntas = true; }
 }
 export async function carregarPessoas(uids) {
   const { fb } = C;
@@ -69,45 +65,8 @@ export async function guardarPessoas(docsPub) {
   novos.forEach((d) => D.pessoas.set(d.id, juntarPessoa(d.id, d.data(), priv.get(d.id) || null)));
   return docsPub.map((d) => D.pessoas.get(d.id));
 }
-// Todas as contas (Estatísticas, Relatórios e planilha de usuários). Lido uma vez, quando precisa.
-let carregandoTodas = null;
-export function garantirTodasPessoas() {
-  if (D.pessoasCompletas) return Promise.resolve();
-  if (!carregandoTodas) {
-    const { fb } = C;
-    const todos = (n) => fb.getDocs(fb.query(fb.collection(fb.db, n), fb.limit(5000))).then((s) => new Map(s.docs.map((d) => [d.id, d.data()])));
-    carregandoTodas = Promise.all([todos("perfis_publicos"), pode("moderar") ? todos("usuarios") : Promise.resolve(new Map())]).then(([pub, priv]) => {
-      new Set([...pub.keys(), ...priv.keys()]).forEach((u) => D.pessoas.set(u, juntarPessoa(u, pub.get(u) || {}, priv.get(u) || null)));
-      D.pessoasCompletas = true;
-    }).finally(() => { carregandoTodas = null; });
-  }
-  return carregandoTodas;
-}
-// A lista inteira de negócios, anúncios e publicações (para estatísticas, relatórios, moderação do Diário e filtros por dono).
-// Lida uma vez, quando alguém abre uma seção que precisa dela.
-let carregandoNeg = null;
-export function garantirNegocios() {
-  if (D.negociosProntos) return Promise.resolve();
-  if (!carregandoNeg) {
-    const { fb } = C;
-    const todos = (n) => fb.getDocs(fb.query(fb.collection(fb.db, n), fb.limit(3000))).then((s) => s.docs.map((d) => ({ id: d.id, ...d.data() })));
-    const posts = fb.getDocs(fb.query(fb.collection(fb.db, "diario"), fb.orderBy("criadoEm", "desc"), fb.limit(3000))).catch(() => fb.getDocs(fb.query(fb.collection(fb.db, "diario"), fb.limit(3000))))
-      .then(async (s) => {
-        // Escondidas de verdade (esqueletos sem criadoEm) não vêm na consulta ordenada: lê à parte.
-        const esq = await fb.getDocs(fb.query(fb.collection(fb.db, "diario"), fb.where("guardado", "==", true), fb.limit(1000))).catch(() => ({ docs: [] }));
-        const vistos = new Set(s.docs.map((d) => d.id));
-        return [...s.docs, ...esq.docs.filter((d) => !vistos.has(d.id))].map((d) => ({ id: d.id, ...d.data() }));
-      });
-    // Escondidos de verdade (esqueletos): a equipe lê o conteúdo guardado (guardar.js).
-    carregandoNeg = Promise.all([garantirNotas(), todos("negocios").then((l) => completarGuardados(fb, "negocios", l)), todos("anuncios").then((l) => completarGuardados(fb, "anuncios", l)), posts.then((l) => completarGuardados(fb, "diario", l))])
-      .then(([, n, a, p]) => { D.negocios = n; D.anuncios = a; D.posts = p; D.negociosProntos = true; })
-      .finally(() => { carregandoNeg = null; });
-  }
-  return carregandoNeg;
-}
 // Negócios e anúncios de uma pessoa (ficha), sem precisar da lista inteira.
 export async function negociosDe(uid) {
-  if (D.negociosProntos) return { negocios: D.negocios.filter((n) => n.donoId === uid), anuncios: D.anuncios.filter((a) => a.donoId === uid) };
   const { fb } = C;
   const ler = (n) => fb.getDocs(fb.query(fb.collection(fb.db, n), fb.where("donoId", "==", uid), fb.limit(50))).then((s) => completarGuardados(fb, n, s.docs.map((d) => ({ id: d.id, ...d.data() })))).catch(() => []);
   const [negocios, anuncios] = await Promise.all([ler("negocios"), ler("anuncios")]);

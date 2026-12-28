@@ -7,7 +7,7 @@
 // Cores: variáveis --viz-* do admin.css (paleta validada para daltonismo,
 // claro e escuro). Uma escala só por gráfico; nada de dois eixos.
 // =====================================================
-import { baixarPlanilha } from "./planilha.js?v=5";
+import { baixarPlanilha } from "./planilha.js?v=6";
 const NS = "http://www.w3.org/2000/svg";
 const s = (tag, attrs = {}) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
 const h = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
@@ -212,7 +212,7 @@ export function cartao({ titulo, sub = "", cabecalho = [], linhas = [], desenhar
   linhas.forEach((ln) => { const tr = h("tr"); ln.forEach((x) => tr.appendChild(h("td", null, String(x)))); tb.appendChild(tr); });
   table.append(thead, tb); tab.appendChild(table);
   bT.addEventListener("click", () => { const on = tab.hidden; tab.hidden = !on; area.hidden = on; bT.setAttribute("aria-pressed", String(on)); });
-  bC.addEventListener("click", () => baixarCSV(nomeArquivo, cabecalho, linhasOriginais, { tipo: grafico, titulo }));
+  bC.addEventListener("click", async () => { bC.disabled = true; try { await baixarCSV(nomeArquivo, cabecalho, linhasOriginais, { tipo: grafico, titulo }); } catch {} finally { bC.disabled = false; } });
   c.append(topo, area, tab);
   // Tudo zerado: mostra o aviso em vez de barras vazias.
   if (linhas.length && linhas.every((l) => l.slice(1).every((v) => !Number(v)))) linhas = [];
@@ -235,4 +235,7 @@ export function destaque({ rotulo, valor, formato = num, antes = null, dica: tex
 }
 
 // Planilhas saem em Excel (.xlsx): abrem como tabela no celular e no computador.
-export function baixarCSV(nome, cabecalho, linhas, grafico) { baixarPlanilha(nome, cabecalho, linhas, nome, grafico); }
+// O painel da equipe troca quem baixa (admin-documentos.js: marca, código e registro); as estatísticas dos negócios baixam direto.
+let baixador = null;
+export const definirBaixador = (fn) => { baixador = fn; };
+export const baixarCSV = (nome, cabecalho, linhas, grafico, capa) => (baixador ? baixador(nome, cabecalho, linhas, grafico, capa) : baixarPlanilha(nome, cabecalho, linhas, nome, grafico));

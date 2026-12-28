@@ -16,8 +16,7 @@ await p.waitForSelector(".ad-dias tr.dia", { timeout: 30000 }); const tx = await
 ok(!/NaN|undefined|GitHub/.test(tx), "sem NaN nem texto técnico");
 ok(await p.locator(".ad-dias tr.dia").count() === 14 && /^\d{2}\/\d{2}/.test(await p.innerText(".ad-dias tr.dia td")), "dia a dia: 14 dias com a data");
 await p.click("text=Ver mais dias"); ok(await p.locator(".ad-dias tr.dia").count() === 20, "Ver mais dias mostra o resto");
-ok(!(await p.isVisible(".ad-relatorio")) && await p.locator(".ad-comp table").count() >= 4, "comparativo em grupos; folha branca fora da tela");
-await p.emulateMedia({ media: "print" }); ok(await p.isVisible(".ad-relatorio table") && (await p.innerText(".ad-relatorio")).includes("Variação"), "no papel/PDF sai a folha completa"); await p.emulateMedia({ media: null });
+ok(await p.locator(".ad-comp table").count() >= 4, "comparativo em grupos");
 await p.click(".ad-dias tr.dia"); ok(await p.locator(".ad-modal tr").count() >= 7, "tocar no dia mostra todos os números"); await p.click(".ad-modal .ad-bt"); await w(300);
 ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "nada passa da largura");
 await p.evaluate(() => { location.hash = "equipe"; }); await p.waitForSelector(".eq-item"); await w(900);

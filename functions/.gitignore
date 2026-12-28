@@ -14,3 +14,4 @@ anti-trava.js
 .secret.local
 .env.local
 *.log
+resumo-base.js

@@ -37,7 +37,7 @@ function zip(arquivos) {
   const hora = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1);
   const dia = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
   for (const [nome, texto] of arquivos) {
-    const n = enc.encode(nome), dados = enc.encode(texto), crc = crc32(dados);
+    const n = enc.encode(nome), dados = texto instanceof Uint8Array ? texto : enc.encode(texto), crc = crc32(dados);
     const local = new Uint8Array([...u32(0x04034b50), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(hora), ...u16(dia), ...u32(crc), ...u32(dados.length), ...u32(dados.length), ...u16(n.length), ...u16(0)]);
     partes.push(local, n, dados);
     central.push(new Uint8Array([...u32(0x02014b50), ...u16(20), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(hora), ...u16(dia), ...u32(crc), ...u32(dados.length), ...u32(dados.length), ...u16(n.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(pos)]), n);
@@ -55,7 +55,7 @@ const refAba = (nome) => `'${String(nome).replace(/'/g, "''")}'`;
 const LIMITE_CELULA = 32767;
 
 // Paleta do gráfico (mesma família das cores do painel, legível no Excel claro).
-const CORES = ["2E86DE", "E8833A", "27AE60", "E6B800", "7C5CFF", "E0457B", "00ADEE", "EF4444", "16A085", "8E44AD"];
+const CORES = ["0087C2", "111418", "8A97A1", "E6B800", "7C5CFF", "E0457B", "00ADEE", "EF4444", "16A085", "8E44AD"];
 
 // Colunas numéricas viram séries do gráfico; a 1ª coluna são os rótulos (categorias).
 function series(cabecalho, linhas) {
@@ -113,6 +113,12 @@ function drawingXml(linhaInicial) {
   return `${XML_DECL}<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><xdr:oneCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${linhaInicial}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:ext cx="5760000" cy="2880000"/><xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="2" name="Gráfico 1"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:id="rId1"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>`;
 }
 
+// Capa: Help Floripa à esquerda e a Uni-lux, dona da marca, à direita. 12700 = 1 ponto.
+function marcasXml({ marca, unilux }) {
+  const foto = (i, nome, col, recuo, m, alt) => `<xdr:oneCellAnchor><xdr:from><xdr:col>${col}</xdr:col><xdr:colOff>${recuo}</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>50800</xdr:rowOff></xdr:from><xdr:ext cx="${Math.round(alt * m.w / m.h) * 12700}" cy="${alt * 12700}"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="${i + 1}" name="${nome}" descr="${nome}"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip xmlns:r="${NS_R}" r:embed="rId${i}"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>`;
+  return `${XML_DECL}<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">${foto(1, "Help Floripa", 0, 0, marca, 34)}${foto(2, "Uni-lux", 3, 254000, unilux, 28)}</xdr:wsDr>`;
+}
+
 // Números em texto ("12", "3,5") viram número de verdade (somam e entram no gráfico).
 // "0123" (CEP, telefone) continua texto.
 const numerizar = (linhas) => linhas.map((l) => (l || []).map((v) => (typeof v === "string" && /^-?\d{1,9}([.,]\d+)?$/.test(v.trim()) && !/^-?0\d/.test(v.trim()) ? Number(v.trim().replace(",", ".")) : v)));
@@ -127,8 +133,8 @@ const relsXml = (corpo) => `${XML_DECL}<Relationships xmlns="http://schemas.open
 const TEMA = `${XML_DECL}<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="Office"><a:themeElements><a:clrScheme name="Office"><a:dk1><a:sysClr val="windowText" lastClr="000000"/></a:dk1><a:lt1><a:sysClr val="window" lastClr="FFFFFF"/></a:lt1><a:dk2><a:srgbClr val="44546A"/></a:dk2><a:lt2><a:srgbClr val="E7E6E6"/></a:lt2><a:accent1><a:srgbClr val="2E86DE"/></a:accent1><a:accent2><a:srgbClr val="E8833A"/></a:accent2><a:accent3><a:srgbClr val="27AE60"/></a:accent3><a:accent4><a:srgbClr val="E6B800"/></a:accent4><a:accent5><a:srgbClr val="7C5CFF"/></a:accent5><a:accent6><a:srgbClr val="E0457B"/></a:accent6><a:hlink><a:srgbClr val="0563C1"/></a:hlink><a:folHlink><a:srgbClr val="954F72"/></a:folHlink></a:clrScheme><a:fontScheme name="Office"><a:majorFont><a:latin typeface="Calibri Light"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont><a:minorFont><a:latin typeface="Calibri"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont></a:fontScheme><a:fmtScheme name="Office"><a:fillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:fillStyleLst><a:lnStyleLst><a:ln w="6350"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="12700"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="19050"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln></a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>`;
 
 // ---------- estilos do relatório ----------
-// Cores: azul do Help Floripa no cabeçalho, linhas alternadas bem claras e total destacado.
-const AZUL = "FF0B7FAE", ZEBRA = "FFF2F7FA", TOTAL = "FFE3F4FC", BORDA = "FFD5DEE4", ESCURO = "FF0E1A21", CINZA = "FF5D6F7B";
+// Preto e branco, como no painel: cabeçalho escuro, linhas alternadas bem claras e total em cinza. Azul só na marca.
+const AZUL = "FF111418", ZEBRA = "FFF7F8F9", TOTAL = "FFE9ECEE", BORDA = "FFDDE1E4", ESCURO = "FF111418", CINZA = "FF66717A";
 const FONTES = [
   `<font><sz val="11"/><color theme="1"/><name val="Calibri"/><family val="2"/><scheme val="minor"/></font>`, // 0 normal
   `<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/><family val="2"/><scheme val="minor"/></font>`, // 1 cabeçalho
@@ -206,7 +212,7 @@ class Folha {
   }
 }
 
-function folhaXml(folha, { larguras, filtro, temChart, paisagem }) {
+function folhaXml(folha, { larguras, filtro, temChart, paisagem, rodape }) {
   const { rows, maxR, maxC } = folha.xmlCelulas();
   const dim = `A1:${coluna(Math.max(0, maxC))}${maxR}`;
   return `${XML_DECL}<worksheet xmlns="${NS_MAIN}" xmlns:r="${NS_R}">`
@@ -222,7 +228,7 @@ function folhaXml(folha, { larguras, filtro, temChart, paisagem }) {
     + `<printOptions horizontalCentered="1"/>`
     + `<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.7" header="0.3" footer="0.3"/>`
     + `<pageSetup paperSize="9" orientation="${paisagem ? "landscape" : "portrait"}" fitToWidth="1" fitToHeight="0"/>`
-    + `<headerFooter><oddFooter>${xml("&L&8Help Floripa · Painel da equipe&R&8Página &P de &N")}</oddFooter></headerFooter>`
+    + `<headerFooter><oddFooter>${xml(rodape || "&L&8Help Floripa&R&8Página &P de &N")}</oddFooter></headerFooter>`
     + (temChart ? '<drawing r:id="rId1"/>' : "")
     + `</worksheet>`;
 }
@@ -246,12 +252,15 @@ const largura = (v) => String(v ?? "").length;
 const ehNumero = (v) => typeof v === "number" && isFinite(v);
 const dataHoraBR = (d) => d.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
+// Rodapé de cada página impressa: marca, quem emitiu e o código (documentos do painel).
+const rodapeDe = ({ doc }) => (doc ? `&L&8Help Floripa, uma marca da Uni-lux\nEmitido por ${doc.nome.replace(/&/g, "&&")} em ${doc.quando}&R&8${doc.codigo}\nPágina &P de &N` : "");
+
 // Uma aba de dados: título e período no topo, gráfico, tabela formatada e total.
 function montarAba(a, nomeAba, op, temCapa, nomeCapa) {
   const f = new Folha();
   const nCols = Math.max(a.cabecalho.length, ...a.linhas.map((l) => l.length), 1);
   f.cel(1, 0, a.titulo || nomeAba, "titulo"); f.altura(1, 24);
-  const sub = [op.periodo, op.filtro && op.filtro !== "Nenhum" ? `Filtro: ${op.filtro}` : "", a.sub, `Gerado em ${op.geradoEm}`].filter(Boolean).join("  ·  ");
+  const sub = [op.periodo, op.filtro && op.filtro !== "Nenhum" ? `Filtro: ${op.filtro}` : "", a.sub, op.doc ? `Emitido por ${op.doc.nome} em ${op.doc.quando} · ${op.doc.codigo}` : `Gerado em ${op.geradoEm}`].filter(Boolean).join("  ·  ");
   f.cel(2, 0, sub, "sub");
   if (temCapa) { f.cel(3, 0, "‹ Voltar ao resumo", "linkSolto"); f.link(3, 0, nomeCapa, "Voltar ao resumo"); }
   const temDados = a.linhas.length > 0;
@@ -293,20 +302,21 @@ function montarAba(a, nomeAba, op, temCapa, nomeCapa) {
   if (chartX && soma < 84) { const extra = 84 - soma; larguras[0] += Math.round(extra * 0.4); for (let c = 1; c < nCols; c++) larguras[c] += Math.round((extra * 0.6) / Math.max(1, nCols - 1)); }
   const filtro = temDados ? `A${rCab}:${coluna(nCols - 1)}${ultimaLinha}` : null;
   const paisagem = larguras.reduce((s, w) => s + w, 0) > 110;
-  return { xml: folhaXml(f, { larguras, filtro, temChart: !!chartX, paisagem }), chart: chartX, filtro, rCab, linhaGrafico: LINHA_GRAFICO };
+  return { xml: folhaXml(f, { larguras, filtro, temChart: !!chartX, paisagem, rodape: rodapeDe(op) }), chart: chartX, filtro, rCab, linhaGrafico: LINHA_GRAFICO };
 }
 
 // Capa ("Resumo"): nome, período, filtro, data, números principais com variação e índice.
 function montarCapa(op, abas, nomes) {
   const f = new Folha();
-  f.cel(1, 0, "HELP FLORIPA", "marca");
+  if (op.doc) { f.altura(1, 44); f.cel(1, 0, "", "marca"); } else f.cel(1, 0, "HELP FLORIPA", "marca"); // com o documento, a 1ª linha leva as marcas em imagem
   f.cel(2, 0, op.titulo, "capa"); f.altura(2, 34);
   f.cel(3, 0, op.descricao || "Relatório gerado pelo painel da equipe", "sub");
   let r = 5;
   const par = (rot, val) => { f.cel(r, 0, rot, "rotulo"); f.cel(r, 1, val, "valor"); f.unir(r, 1, r, 4); r++; };
   par("Período", op.periodo || "—");
   par("Filtro aplicado", op.filtro || "Nenhum");
-  par("Gerado em", `${op.geradoEm}${op.autor ? " por " + op.autor : ""}`);
+  if (op.doc) { par("Emitido por", `${op.doc.nome} · ${op.doc.papel}`); par("Emitido em", `${op.doc.quando} (horário de Brasília)`); par("Autenticação", op.doc.codigo); par("Conferir em", "Painel › Relatórios › Conferir documento"); }
+  else par("Gerado em", `${op.geradoEm}${op.autor ? " por " + op.autor : ""}`);
   r++;
   const ind = (op.indicadores || []).filter((l) => l && l[0]);
   if (ind.length) {
@@ -334,7 +344,7 @@ function montarCapa(op, abas, nomes) {
     f.cel(r, 4, a.linhas.length, "int" + z);
   });
   const larguras = [38, 16, 18, 14, 12];
-  return folhaXml(f, { larguras, filtro: null, temChart: false, paisagem: false });
+  return folhaXml(f, { larguras, filtro: null, temChart: !!op.doc, paisagem: false, rodape: rodapeDe(op) });
 }
 
 // Várias abas num .xlsx só. Com opcoes.titulo, a primeira aba é a capa "Resumo".
@@ -349,7 +359,7 @@ export function gerarXlsxMulti(abas, opcoes = {}) {
   const nomeCapa = temCapa ? todosNomes[0] : null;
   const nomes = temCapa ? todosNomes.slice(1) : todosNomes;
   const folhas = [];
-  if (temCapa) folhas.push({ nome: nomeCapa, xml: montarCapa(op, abas, nomes), chart: null, filtro: null });
+  if (temCapa) folhas.push({ nome: nomeCapa, xml: montarCapa(op, abas, nomes), chart: null, filtro: null, marcas: op.doc ? op.marcas : null });
   abas.forEach((a, i) => folhas.push({ nome: nomes[i], ...montarAba(a, nomes[i], op, temCapa, nomeCapa) }));
 
   const partes = [], ct = [], wbRels = [], nomesDef = [];
@@ -365,6 +375,15 @@ export function gerarXlsxMulti(abas, opcoes = {}) {
       // Ao imprimir, o cabeçalho da tabela se repete em cada página.
       nomesDef.push(`<definedName name="_xlnm.Print_Titles" localSheetId="${i}">${xml(refAba(fo.nome))}!$${fo.rCab}:$${fo.rCab}</definedName>`);
     }
+    if (fo.marcas) {
+      partes.push(
+        [`xl/worksheets/_rels/sheet${idx}.xml.rels`, relsXml(`<Relationship Id="rId1" Type="${REL}/drawing" Target="../drawings/drawing${idx}.xml"/>`)],
+        [`xl/drawings/drawing${idx}.xml`, marcasXml(fo.marcas)],
+        [`xl/drawings/_rels/drawing${idx}.xml.rels`, relsXml(`<Relationship Id="rId1" Type="${REL}/image" Target="../media/image1.jpeg"/><Relationship Id="rId2" Type="${REL}/image" Target="../media/image2.jpeg"/>`)],
+        ["xl/media/image1.jpeg", fo.marcas.marca.dados], ["xl/media/image2.jpeg", fo.marcas.unilux.dados]
+      );
+      ct.push(`<Override PartName="/xl/drawings/drawing${idx}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>`);
+    }
     if (fo.chart) {
       partes.push(
         [`xl/worksheets/_rels/sheet${idx}.xml.rels`, relsXml(`<Relationship Id="rId1" Type="${REL}/drawing" Target="../drawings/drawing${idx}.xml"/>`)],
@@ -378,7 +397,7 @@ export function gerarXlsxMulti(abas, opcoes = {}) {
   // O Excel exige os nomes definidos em ordem: _FilterDatabase antes de Print_Titles para cada aba.
   const n = folhas.length;
   const agora = new Date().toISOString().replace(/\.\d+Z$/, "Z");
-  const tiposFixos = `<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>`
+  const tiposFixos = `<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${folhas.some((x) => x.marcas) ? '<Default Extension="jpeg" ContentType="image/jpeg"/>' : ""}`
     + `<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>`
     + `<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>`
     + `<Override PartName="/xl/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>`

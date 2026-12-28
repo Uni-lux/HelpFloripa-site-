@@ -2,9 +2,10 @@
 # exatamente uma vez em todos os lugares que o importam. Repete até estabilizar (cascata).
 import re, subprocess, glob, os, functools
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+BASE = os.environ.get("BASE", "HEAD") # juntou o main: BASE=origin/main, para o ?v= passar do que já está no ar
 @functools.lru_cache(None) # o HEAD não muda no meio: sem isto eram milhares de chamadas ao git (mais de 1 minuto)
 def head(f):
-    try: return subprocess.run(["git", "show", f"HEAD:{f}"], capture_output=True, text=True, check=True).stdout
+    try: return subprocess.run(["git", "show", f"{BASE}:{f}"], capture_output=True, text=True, check=True).stdout
     except subprocess.CalledProcessError: return None
 arquivos = glob.glob("*.js") + glob.glob("*.html") + glob.glob("*.css")
 while True:
