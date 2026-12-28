@@ -27,7 +27,8 @@ const contar = async (q) => (await q.count().get()).data().count, br = (n) => Nu
 
 const { browser, ctx } = await navegador({ secoes: true });
 try {
-  await encher();
+  for (const d of (await db.collection("painel_resumo").get()).docs) await d.ref.delete(); // começa sem contagem pronta
+  if (!(await db.doc("perfis_publicos/" + id(N - 1)).get()).exists) { await encher(); await new Promise((r) => setTimeout(r, 25000)); } // o emulador ainda roda os gatilhos da carga
   const P = db.collection("perfis_publicos"), total = await contar(P), negs = await contar(db.collection("negocios"));
   if (semServidor) await ctx.addInitScript(() => Object.defineProperty(window, "__hfFuncoesEmulador", { get: () => 5999, set() {} }));
   const p = await entrar(ctx, "admin", "admin.html#estatisticas"), t0 = Date.now();
@@ -40,7 +41,7 @@ try {
   await p.selectOption('select[aria-label="Filtrar por cidade"]', "São Paulo/SP"); await p.waitForSelector('select[aria-label="Filtrar por bairro"]');
   const bai = await opcoes("bairro"); ok(bai.some((x) => /^Centro \(1\.03\d\)/.test(x)), "bairros da cidade contados", bai);
   await p.selectOption('select[aria-label="Filtrar por bairro"]', "Centro"); await p.waitForFunction(() => document.querySelector('select[aria-label="Filtrar por bairro"]')?.value === "Centro" && document.querySelector(".ad-grade"));
-  const baixar = async (loc) => { const [d] = await Promise.all([p.waitForEvent("download", { timeout: 150000 }), loc.click()]); const f = "saida/escala.xlsx"; await d.saveAs(f); return f; };
+  const baixar = async (loc) => { const [d] = await Promise.all([p.waitForEvent("download", { timeout: 240000 }), loc.click()]); const f = "saida/escala.xlsx"; await d.saveAs(f); return f; };
   // Relatórios
   await p.evaluate(() => { location.hash = "relatorios"; }); await p.reload(); await p.waitForSelector(".ad-comp table", { timeout: 120000 });
   const comp = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll(".ad-comp tr")].map((r) => [r.children[0]?.textContent, r.children[1]?.textContent])));

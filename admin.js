@@ -5,7 +5,7 @@
 // =====================================================
 import { conferirDocumento } from "./admin-documentos.js?v=1";
 import { C, D, $, h, ms, toast, PAPEIS, vendoAgora, pode, registrar, carregarPessoas, enxugar } from "./admin-base.js?v=70";
-import * as S from "./admin-secoes.js?v=176";
+import * as S from "./admin-secoes.js?v=177";
 import { seguranca } from "./admin-seguranca.js?v=49";
 import { previa, tocarSom } from "./admin-chat.js?v=117";
 import { guia, abrirAjuda } from "./admin-guia.js?v=2";

@@ -51,6 +51,8 @@ export async function rodarResumo(db, { forcar = false } = {}) {
 
 const cache = new Map();
 const lembrar = async (k, fn) => { const c = cache.get(k); if (c && c.ate > Date.now()) return c.v; const v = await fn(); if (cache.size > 200) cache.clear(); cache.set(k, { v, ate: Date.now() + 10 * MIN }); return v; };
+// Contou de novo (em qualquer cópia da função): o que estava lembrado da contagem anterior não vale mais.
+const contagem = async (db) => (await db.doc("painel_resumo/_estado").get()).get("em") || Date.now();
 
 export async function acaoResumo(db, HttpsError, auth, dados = {}) {
   if (!auth) erro(HttpsError, "unauthenticated", "Entre na sua conta.");
@@ -71,7 +73,7 @@ export async function acaoResumo(db, HttpsError, auth, dados = {}) {
   }
   if (acao === "cidadesNovas") {
     const { de, ate } = dados; if (![de, ate].every((x) => /^\d{4}-\d{2}-\d{2}$/.test(x))) erro(HttpsError, "invalid-argument", "Período inválido.");
-    return { lista: await lembrar(`cid|${de}|${ate}`, async () => {
+    return { lista: await lembrar(`cid|${de}|${ate}|${await contagem(db)}`, async () => {
       const s = await db.collection("painel_resumo").where(FieldPath.documentId(), ">=", "cid_").where(FieldPath.documentId(), "<", "cid`").get();
       return cidadesNovas(s.docs.map((d) => [decodeURIComponent(d.id), JSON.parse(d.get("json"))]), de, ate);
     }) };

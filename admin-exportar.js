@@ -3,7 +3,7 @@
 // dizendo quanto já leu no próprio botão. Lista muito grande sai em mais de um arquivo (o Excel do celular não abre um só).
 // =====================================================
 import { C, D, ms, data, dataHora, idade, nomeCidade, estado, agora, DIA, toast, pode, juntarPessoa, TIPOS_NEG, MOTIVOS_DEN, MOTIVOS_QX } from "./admin-base.js?v=70";
-import { percorrer } from "./admin-resumo.js?v=1";
+import { percorrer, lerFirme } from "./admin-resumo.js?v=2";
 import { baixarCSV, num } from "./graficos.js?v=9";
 import { nivelPlano, nomePlano } from "./planos-base.js?v=18";
 
@@ -11,13 +11,18 @@ const POR_ARQUIVO = 50000;
 // Documentos por id (de 30 em 30) ou por um campo com esses valores.
 async function porIds(col, ids, campo = "") {
   const { fb } = C, l = [...new Set(ids)].filter(Boolean), r = [];
-  await Promise.all(Array.from({ length: Math.ceil(l.length / 30) }, (_, i) => fb.getDocs(fb.query(fb.collection(fb.db, col), fb.where(campo || fb.documentId(), "in", l.slice(i * 30, i * 30 + 30)))).then((s) => s.docs.forEach((d) => r.push({ ...d.data(), id: d.id })))));
+  await Promise.all(Array.from({ length: Math.ceil(l.length / 30) }, (_, i) => lerFirme(fb.query(fb.collection(fb.db, col), fb.where(campo || fb.documentId(), "in", l.slice(i * 30, i * 30 + 30)))).then((s) => s.docs.forEach((d) => r.push({ ...d.data(), id: d.id })))));
   return r;
+}
+// Quando a página vem em ordem de id, os vizinhos em outra coleção saem numa leitura só (do primeiro ao último id).
+async function daFaixa(col, ids, dono = (x) => x.id) {
+  if (!ids.length) return []; const quer = new Set(ids), r = [], o = [...ids].sort();
+  for await (const l of percorrer(col, { de: o[0], ate: o.at(-1) + "\uf8ff" })) r.push(...l.filter((x) => quer.has(dono(x)))); return r;
 }
 async function* consulta(col, filtros, tam = 500) {
   const { fb } = C; let cursor = null;
   for (;;) {
-    const s = await fb.getDocsFromServer(fb.query(fb.collection(fb.db, col), ...filtros, ...(cursor ? [fb.startAfter(cursor)] : []), fb.limit(tam)));
+    const s = await lerFirme(fb.query(fb.collection(fb.db, col), ...filtros, ...(cursor ? [fb.startAfter(cursor)] : []), fb.limit(tam)));
     yield s.docs.map((d) => ({ ...d.data(), id: d.id })); if (s.size < tam) return; cursor = s.docs.at(-1);
   }
 }
@@ -53,8 +58,8 @@ export function planilhaUsuarios(b, filtro = "todos", rotulo = "") {
   };
   const dePerfis = ["todos", "novos", "ativos", "inativos", "verificados", "desativado"].includes(filtro);
   return montar(b, "usuarios", "Usuários", ["ID", "Nome", "@", "E-mail", "E-mail confirmado", "Telefone", "Cidade", "Idade", "Cadastro", "Último acesso", "Situação", "Verificado", "Plano", "Negócios"], (fontes[filtro] || fontes.todos)(), async (pag) => {
-    const ids = pag.map((p) => p.id), [pub, contas, negs, planos] = await Promise.all([dePerfis ? pag : porIds("perfis_publicos", ids), pode("moderar") ? porIds("usuarios", ids) : [], porIds("negocios", ids, "donoId"), porIds("planos", ids),
-      ...["sancoes", "exclusoes"].filter((n) => D.parcial?.[n]).map((n) => porIds(n, ids).then((l) => l.forEach((x) => D[n].set(x.id, x))))]);
+    const ids = pag.map((p) => p.id), perto = (n) => (filtro === "todos" ? daFaixa(n, ids) : porIds(n, ids)), [pub, contas, negs, planos] = await Promise.all([dePerfis ? pag : porIds("perfis_publicos", ids), pode("moderar") ? perto("usuarios") : [], filtro === "todos" ? daFaixa("negocios", ids, (n) => n.donoId) : porIds("negocios", ids, "donoId"), perto("planos"),
+      ...["sancoes", "exclusoes"].filter((n) => D.parcial?.[n]).map((n) => perto(n).then((l) => l.forEach((x) => D[n].set(x.id, x))))]);
     const mapa = (l) => new Map(l.map((x) => [x.id, x])), P = mapa(pub), U = mapa(contas), PL = mapa(planos), quantos = new Map(); negs.forEach((n) => quantos.set(n.donoId, (quantos.get(n.donoId) || 0) + 1));
     return ids.filter((id) => P.has(id) || U.has(id)).map((id) => juntarPessoa(id, P.get(id) || {}, U.get(id) || null))
       .filter((p) => (filtro === "sancao" ? ["suspenso", "banido"].includes(estado(p).k) : filtro === "plano" ? nivelPlano(PL.get(p.uid)) : true))
@@ -64,7 +69,7 @@ export function planilhaUsuarios(b, filtro = "todos", rotulo = "") {
 
 const nomes = async (uids) => new Map((await porIds("perfis_publicos", uids)).map((p) => [p.id, p.nome || ""]));
 export const planilhaNegocios = (b) => montar(b, "negocios", "Perfis de negócio", ["ID", "Nome", "Tipo", "Dono", "Cidade", "Nota", "Avaliações", "Criado", "Atualizado"], percorrer("negocios"), async (pag) => {
-  const esc = pag.filter((n) => n.guardado === true), [donos, notas, guardados] = await Promise.all([nomes(pag.map((n) => n.donoId)), porIds("notas", pag.map((n) => "neg_" + n.id)), pode("moderar") ? porIds("guardados", esc.map((n) => "negocios_" + n.id)).catch(() => []) : []]);
+  const esc = pag.filter((n) => n.guardado === true), [donos, notas, guardados] = await Promise.all([nomes(pag.map((n) => n.donoId)), daFaixa("notas", pag.map((n) => "neg_" + n.id)), pode("moderar") ? porIds("guardados", esc.map((n) => "negocios_" + n.id)).catch(() => []) : []]);
   const N = new Map(notas.map((x) => [x.id.slice(4), x])), G = new Map(guardados.map((g) => [g.docId, g.dados || {}]));
   return pag.map((n) => ({ ...(G.get(n.id) || {}), ...n })).map((n) => { const r = N.get(n.id); return [n.id, n.nome || "", TIPOS_NEG[n.tipo] || n.tipo, donos.get(n.donoId) || n.donoId, nomeCidade(n.cidade), r?.total ? (r.soma / r.total).toFixed(2) : "", r?.total || 0, data(n.criadoEm), data(n.atualizadoEm)]; });
 });

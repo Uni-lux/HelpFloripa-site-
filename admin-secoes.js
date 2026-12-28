@@ -21,10 +21,10 @@ import {
   PRIORIDADES, editarTarefa, moverTarefa, negociosDe, carregarPessoas, guardarPessoas, abrirConversaSuporte, banirPrograma, seloEmail,
   esconderItem, mostrarItem, fnMod, limparContasApagadas, paginar, lerNotas, opcoes as abrirMenu, dobra, botaoMais
 } from "./admin-base.js?v=70";
-import { percorrer as lerTudo, lerResumo, lerCidadesNovas, atualizarResumo, definirLocal, periodo, serieDe, somaDias } from "./admin-resumo.js?v=1";
+import { percorrer as lerTudo, lerResumo, lerCidadesNovas, atualizarResumo, definirLocal, periodo, serieDe, somaDias } from "./admin-resumo.js?v=2";
 import { TOLERANCIA_DIAS } from "./planos-base.js?v=18";
 import { novaReceita } from "./resumo-base.js?v=1";
-import { planilhaUsuarios, planilhaNegocios, planilhaDenuncias, planilhaReclamacoes } from "./admin-exportar.js?v=1";
+import { planilhaUsuarios, planilhaNegocios, planilhaDenuncias, planilhaReclamacoes } from "./admin-exportar.js?v=2";
 import { completarGuardados } from "./guardar.js?v=1";
 import { chamarFuncao } from "./funcoes.js?v=9";
 

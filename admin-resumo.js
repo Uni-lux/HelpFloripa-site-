@@ -9,12 +9,17 @@ import { montarResumo, cidadesNovas, somaDias, diaBR } from "./resumo-base.js?v=
 import { nivelPlano, PLANOS } from "./planos-base.js?v=18";
 export { somaDias, diaBR };
 
+// Leitura longa: uma queda de conexão no meio não pode perder tudo. Espera e tenta de novo (3 vezes).
+export async function lerFirme(consulta) {
+  for (let i = 0; ; i++) try { return await C.fb.getDocsFromServer(consulta); }
+  catch (e) { if (e.code !== "unavailable" || i === 2) throw e.code === "unavailable" ? Object.assign(new Error("Sem conexão com o servidor. Tente de novo."), { code: e.code, hf: true }) : e; await new Promise((r) => setTimeout(r, 2000 * (i + 1))); }
+}
 // Uma coleção inteira, página por página, em ordem de id. de/ate: só os ids entre os dois.
 export async function* percorrer(col, { tam = 500, de = "", ate = "" } = {}) {
   const { fb } = C; let ultimo = null;
   for (;;) {
     const f = [fb.orderBy(fb.documentId())]; if (ultimo) f.push(fb.startAfter(ultimo)); else if (de) f.push(fb.startAt(de)); if (ate) f.push(fb.endAt(ate));
-    const s = await fb.getDocsFromServer(fb.query(fb.collection(fb.db, col), ...f, fb.limit(tam)));
+    const s = await lerFirme(fb.query(fb.collection(fb.db, col), ...f, fb.limit(tam)));
     yield s.docs.map((d) => ({ ...d.data(), id: d.id }));
     if (s.size < tam) return; ultimo = s.docs.at(-1);
   }
