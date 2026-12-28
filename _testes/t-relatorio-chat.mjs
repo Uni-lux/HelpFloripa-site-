@@ -1,0 +1,41 @@
+// Relatórios (comparativo, dia a dia sem "NaN", folha branca só no papel) e chat da equipe no estilo do Mensagens (emojis,
+// anexar com chamado, microfone, resposta em cima, visto, faixa do canal e "Como usar").
+// Roda (depois do seed): FIRESTORE_EMULATOR_HOST=127.0.0.1:8085 node t-relatorio-chat.mjs [claro]
+import { initializeApp } from "firebase-admin/app"; import { getFirestore, Timestamp as TS } from "firebase-admin/firestore";
+import { navegador, entrar, USUARIOS as U } from "./nav.mjs";
+initializeApp({ projectId: "demo-hf" }); const db = getFirestore(), T = (m) => TS.fromMillis(Date.now() - m * 6e4);
+let falhas = 0; const ok = (c, t) => { console.log((c ? "  ✔ " : "  ✘ ") + t); if (!c) falhas++; };
+const dia = (i) => new Date(Date.now() - i * 864e5).toISOString().slice(0, 10);
+for (let i = 1; i < 21; i++) await db.doc("estatisticas/" + dia(i)).set({ dia: dia(i), usuarios: 10, novos: 1, ativos1: 1 + (i % 3), ativos7: 6, negocios: 4, publicacoes: 9, denunciasNovas: 0, reclamacoesAbertas: 1 });
+const ch = "rcABC123xyz"; await db.doc("suporte/" + ch).set({ uid: U.ana, nome: "Ana", email: "a@t.com", assunto: "Pix sem retorno", categoria: "golpe", prioridade: "urgente", status: "aberto", ultimaMensagem: "x", ultimaDe: "usuario", criadoEm: T(9), atualizadoEm: T(9) });
+const par = [U.admin, U.dani].sort().join("_"), dm = `equipe_dm/${par}`;
+await db.doc(dm + "/mensagens/r1").set({ autorId: U.dani, nome: "Daniel", texto: "Consegue ver a fila?", em: T(3) }); await db.doc(dm).set({ participantes: par.split("_"), ultimaEm: T(3), ultimaTexto: "Consegue ver a fila?", ultimoAutor: U.dani, lidoEm: {} });
+const N = await navegador({ mobile: true, secoes: true, camera: true }); await N.ctx.addInitScript((c) => { localStorage.setItem("hf-chat-config", JSON.stringify({ tema: c ? "claro" : "escuro" })); }, process.argv.includes("claro"));
+const p = await entrar(N.ctx, "admin", "admin.html#relatorios"), erros = []; p.on("pageerror", (e) => erros.push(e.message)); const w = (t) => p.waitForTimeout(t);
+await p.waitForSelector(".ad-dias tr.dia", { timeout: 30000 }); const tx = await p.innerText("#principal");
+ok(!/NaN|undefined|GitHub/.test(tx), "sem NaN nem texto técnico");
+ok(await p.locator(".ad-dias tr.dia").count() === 14 && /^\d{2}\/\d{2}/.test(await p.innerText(".ad-dias tr.dia td")), "dia a dia: 14 dias com a data");
+await p.click("text=Ver mais dias"); ok(await p.locator(".ad-dias tr.dia").count() === 20, "Ver mais dias mostra o resto");
+ok(!(await p.isVisible(".ad-relatorio")) && await p.locator(".ad-comp table").count() >= 4, "comparativo em grupos; folha branca fora da tela");
+await p.emulateMedia({ media: "print" }); ok(await p.isVisible(".ad-relatorio table") && (await p.innerText(".ad-relatorio")).includes("Variação"), "no papel/PDF sai a folha completa"); await p.emulateMedia({ media: null });
+await p.click(".ad-dias tr.dia"); ok(await p.locator(".ad-modal tr").count() >= 7, "tocar no dia mostra todos os números"); await p.click(".ad-modal .ad-bt"); await w(300);
+ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "nada passa da largura");
+await p.evaluate(() => { location.hash = "equipe"; }); await p.waitForSelector(".eq-item"); await w(900);
+await p.click(".eq-modos [data-modo=equipe]"); await w(200); const seg = p.locator(".eq-item:has-text('Segurança')");
+ok(/esperando/.test(await seg.innerText()), "lista: o canal diz quantos esperam"); await seg.click(); await w(800);
+ok(/chamado/.test(await p.innerText(".eq-fila")) && await p.locator(".eq-como li").count() >= 3, "canal vazio explica o que fazer e mostra a fila");
+await p.click("[aria-label='Mais opções']"); await p.click("text=Como usar este canal"); ok(await p.locator(".ad-modal .eq-como").count() === 2, "⋮ → Como usar este canal"); await p.click("text=Entendi"); await w(300);
+await p.click("[aria-label=Anexar]"); await p.click(".eq-menu-item:has-text('Chamado')"); await p.click(".ad-op:has-text('Pix sem retorno')"); await w(500);
+ok((await p.inputValue(".eq-caixa textarea")).trim() === "#RCABC1", "Anexar → Chamado põe o protocolo"); await p.click("[aria-label=Enviar]"); await p.waitForSelector(".eq-chamado:has-text('Pix sem retorno')"); ok(true, "e ele vira cartão");
+await p.click(".eq-fila button"); await w(900); ok(/#suporte/.test(p.url()) && await p.locator(".ad-item:has-text('Pix sem retorno')").count() === 1, "tocar na faixa abre a fila do setor no Suporte");
+await p.evaluate(() => { location.hash = "equipe"; }); await p.waitForSelector(".eq-item"); await w(600); if (await p.isVisible(".eq-voltar")) await p.click(".eq-voltar"); await p.click(".eq-modos [data-modo=individual]"); await p.click(".eq-item:has-text('Daniel')"); await p.waitForSelector(".eq-balao");
+ok(await p.getAttribute(".eq-principal", "aria-label") === "Gravar áudio", "campo vazio: microfone");
+await p.click("[aria-label=Emojis]"); await p.click(".eq-emojis .gr button"); ok((await p.inputValue(".eq-caixa textarea")).length > 0 && await p.getAttribute(".eq-principal", "aria-label") === "Enviar", "emoji entra no campo e o botão vira enviar");
+const b = await p.locator(".eq-balao:has-text('Consegue ver')").first().boundingBox(), c = await N.ctx.newCDPSession(p), tq = (type, x) => c.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y: b.y + 12 }] });
+await tq("touchStart", b.x + 30); for (let i = 1; i < 9; i++) await tq("touchMove", b.x + 30 + i * 14); await tq("touchEnd"); ok(/Consegue ver/.test(await p.innerText(".eq-resp")), "deslizar a mensagem responde");
+await p.click("[aria-label=Enviar]"); await p.waitForSelector(".eq-linha.meu .eq-cit"); ok(/Você respondeu a/.test(await p.innerText(".eq-linha.meu .eq-cit")), "a resposta fica em cima do balão");
+await w(800); ok((await p.innerText(".eq-visto")) === "Enviada", "minha última diz Enviada"); await db.doc(dm).set({ lidoEm: { [U.dani]: TS.fromMillis(Date.now() + 2000) } }, { merge: true }); await w(1200); ok(/Visto/.test(await p.innerText(".eq-visto")), "e muda para Visto quando a pessoa abre");
+await p.click(".eq-principal"); await w(900); ok(await p.isVisible(".eq-gravando"), "microfone grava"); await p.click("[aria-label='Descartar áudio']"); await w(400); ok(!(await p.isVisible(".eq-gravando")) && await p.isVisible(".eq-caixa"), "descartar volta ao campo");
+ok(!erros.length, "sem erros " + erros.join(" | ")); await N.browser.close(); await db.doc("suporte/" + ch).delete(); for (let i = 1; i < 21; i++) await db.doc("estatisticas/" + dia(i)).delete();
+for (const x of (await db.collection("equipe_canais/seguranca/mensagens").get()).docs) await x.ref.delete(); await db.doc("equipe_canais/seguranca").delete();
+console.log(falhas ? `${falhas} falha(s)` : "tudo certo"); process.exit(falhas ? 1 : 0);

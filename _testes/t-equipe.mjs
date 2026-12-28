@@ -8,7 +8,7 @@ const toque = (sel) => (mobile ? p.locator(sel).first().tap() : p.locator(sel).f
 await p.waitForSelector(".eq-chat", { timeout: 30000 });
 await p.waitForTimeout(2500);
 if (mobile) { await p.screenshot({ path: "saida/eq-lista.png" }); await toque(".eq-item"); await p.waitForTimeout(800); }
-console.log("abas:", await p.locator(".eq-modos button").allTextContents(), "| microfone no campo:", await p.locator(".eq-caixa [aria-label='Gravar áudio']").isVisible());
+console.log("abas:", await p.locator(".eq-modos button").allTextContents(), "| microfone no campo:", await p.locator(".eq-compor [aria-label='Gravar áudio']").isVisible());
 console.log("seta (vazio):", await p.getAttribute(".eq-compor .eq-principal", "class"));
 await p.locator(".eq-caixa textarea").fill("Teste do novo chat da equipe");
 await p.dispatchEvent(".eq-caixa textarea", "input");

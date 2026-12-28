@@ -10,11 +10,12 @@
 // Grupo: equipe_chat/{id} · individual: equipe_dm/{uidA_uidB}/mensagens/{id}
 // Canais por setor (nível nacional): equipe_canais/{canal}/mensagens/{id} (conversa "canal-<id>"; equipe-canais.js)
 // =====================================================
-import { C, D, h, ms, toast, avatar, relativo, editarTarefa, nomeEquipe, PAPEIS, modal, registrar } from "./admin-base.js?v=68";
-import { CANAIS, GERAL, canalPorId, convCanal, ehCanal, idCanal, podeEscrever, silenciado, STATUS, protocolosDoTexto } from "./equipe-canais.js?v=2";
-import { PRIORIDADES as PRIO_SUP, prioridadeChamado, situacaoPrazo } from "./suporte-fila.js?v=2";
+import { C, D, h, ms, toast, avatar, relativo, editarTarefa, nomeEquipe, PAPEIS, modal, registrar, opcoes } from "./admin-base.js?v=68";
+import { COMO_USAR, CANAIS, GERAL, canalPorId, convCanal, ehCanal, idCanal, podeEscrever, silenciado, STATUS, protocolosDoTexto, canalDaFila } from "./equipe-canais.js?v=3";
+import { filaDe, PRIORIDADES as PRIO_SUP, prioridadeChamado, situacaoPrazo } from "./suporte-fila.js?v=2";
 import { criarPlayerAudio, pararAudio } from "./audio-ondas.js?v=8";
 import { escolherApagar, editarTextoHF, verEdicoesHF, janelaHF, horaCurta, noPrazo, tempoRestante, podeMexer } from "./msg-acoes.js?v=2";
+import { EMOJI_CATS, listaDa, buscarEmojis, emojisRecentes, usarEmoji, comTom } from "./emojis.js?v=2";
 import { limparTexto, ehTrava, AVISO_TRAVA } from "./anti-trava.js?v=1";
 
 const pessoa = (uid) => D.pessoas.get(uid) || { uid, nome: "" };
@@ -279,7 +280,14 @@ const ICONES = {
   clipe: '<path d="M21 11.5l-8.6 8.6a5.5 5.5 0 01-7.8-7.8l8.6-8.6a3.7 3.7 0 015.2 5.2l-8.6 8.6a1.8 1.8 0 01-2.6-2.6l7.9-7.9"/>',
   arroba: '<circle cx="12" cy="12" r="3.6"/><path d="M15.6 12v1.3a2.6 2.6 0 005.2 0V12a8.8 8.8 0 10-3.5 7"/>',
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21"/>',
-  enviar: '<path d="M12 19.5V5M5.5 11.2L12 4.7l6.5 6.5" stroke-width="2.4"/>',
+  enviar: '<path d="M3.4 20.4l17.45-7.48a1 1 0 000-1.84L3.4 3.6a1 1 0 00-1.39.91L2 9.12c0 .5.37.93.87.99L17 12 2.87 13.88c-.5.07-.87.5-.87 1l.01 4.61c0 .71.73 1.2 1.39.91z" style="fill:currentColor;stroke:none"/>',
+  adicionar: '<path d="M12 5v14M5 12h14"/>',
+  escudo: '<path d="M12 3.5l7 2.5v5.5c0 4.4-2.9 7.6-7 9-4.1-1.4-7-4.6-7-9V6z"/><path d="M9 12l2.2 2.2L15.2 10"/>',
+  cartao: '<rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3 10h18M7 14.5h4"/>',
+  loja: '<path d="M4.5 10v9.5h15V10M3 9l2-4.5h14L21 9a3 3 0 01-6 0 3 3 0 01-6 0 3 3 0 01-6 0z"/><path d="M10 19.5v-5h4v5"/>',
+  chave: '<circle cx="8" cy="15.5" r="4"/><path d="M11 12.7L19.5 4M16 7.5l2.7 2.7"/>',
+  parceria: '<circle cx="8" cy="8.5" r="3"/><circle cx="16" cy="8.5" r="3"/><path d="M2.8 19c.6-3 2.7-4.7 5.2-4.7 1.6 0 3 .7 4 1.8 1-1.1 2.4-1.8 4-1.8 2.5 0 4.6 1.7 5.2 4.7"/>',
+  ajuda: '<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 114 2c-1 .7-1.6 1.2-1.6 2.2M12 16.8h.01"/>',
   lixo: '<path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"/>',
   responder: '<path d="M10 8V4.5L3 11l7 6.5V14c5 0 8.5 1.5 11 5.5-1-5-4-10.5-11-11.5z"/>',
   tarefa: '<rect x="4.5" y="4.5" width="15" height="15" rx="3"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',
@@ -378,7 +386,7 @@ function cartoesChamado(texto) {
 // Bolinha do canal (cor do setor, # ou megafone nos Avisos).
 function avCanal(c) {
   const a = h("div", "ad-av eq-av-canal"); a.style.setProperty("--cor-canal", c.cor);
-  a.appendChild(ic(c.soDonos ? "megafone" : "hash", 21));
+  a.appendChild(ic(c.icone || "hash", 23));
   return a;
 }
 
@@ -423,7 +431,7 @@ export function montarChat(el) {
   // (mesmo desenho da página de Mensagens: título, abas, busca e a lista)
   const lado = h("aside", "eq-lista"); lado.setAttribute("aria-label", "Conversas da equipe");
   const ladoTopo = h("div", "eq-lista-topo");
-  const tit = h("h3"); tit.append(h("span", null, "Equipe Help Floripa"), document.createTextNode("Conversas"));
+  const tit = h("div", "eq-eu-tx"); tit.append(h("h3", null, C.nome || "Você"));
   const bInfo = botaoIcone("info", "Como adicionar alguém à equipe");
   bInfo.addEventListener("click", () => C.infoEquipe?.());
   // Minha foto (com lápis para trocar): a mesma do perfil no site.
@@ -433,21 +441,20 @@ export function montarChat(el) {
   bEu.addEventListener("click", () => trocarMinhaFoto(() => { pintarEu(); pintarLista(); pintarTopo(); nos.clear(); pintarChat(); }));
   ladoTopo.append(bEu, tit, bInfo);
   // Minha situação para a equipe (Disponível / Em pausa / Fora do turno) e "Encerrar meu turno".
-  const linhaStatus = h("div", "eq-status-linha");
   const bStatus = h("button", "eq-status"); bStatus.type = "button"; bStatus.setAttribute("aria-haspopup", "menu");
   const pintarStatus = () => { const st = STATUS[C.meuStatus] || STATUS.disponivel; bStatus.replaceChildren(h("i", "ad-ponto " + st.cls), h("span", null, st.nome), ic("seta", 15)); bStatus.title = "Sua situação para a equipe: " + st.nome; };
   pintarStatus();
   bStatus.addEventListener("click", (e) => { e.stopPropagation(); abrirMenuStatus(bStatus); });
-  linhaStatus.append(h("span", null, "Sua situação"), bStatus);
+  tit.append(bStatus);
   let modoLista = C.modoChatEquipe || (ehDm(conv) ? "individual" : "equipe");
   const modos = h("div", "eq-modos"); modos.setAttribute("role", "tablist"); modos.setAttribute("aria-label", "Tipo de conversa");
-  const botaoModo = (k, icone, rotulo) => { const b = h("button"); b.type = "button"; b.setAttribute("role", "tab"); b.dataset.modo = k; b.append(ic(icone, 17), document.createTextNode(rotulo), h("b", "eq-modo-n")); b.addEventListener("click", () => { modoLista = C.modoChatEquipe = k; pintarLista(); }); return b; };
+  const botaoModo = (k, icone, rotulo) => { const b = h("button"); b.type = "button"; b.setAttribute("role", "tab"); b.dataset.modo = k; b.append(document.createTextNode(rotulo), h("b", "eq-modo-n")); b.addEventListener("click", () => { modoLista = C.modoChatEquipe = k; pintarLista(); }); return b; };
   modos.append(botaoModo("individual", "perfil", "Individual"), botaoModo("equipe", "hash", "Canais"));
-  const pesquisa = h("label", "eq-pesquisa"); const inPesq = h("input"); inPesq.type = "search"; inPesq.placeholder = "Pesquisar conversa"; inPesq.setAttribute("aria-label", "Pesquisar conversa"); inPesq.autocomplete = "off";
+  const pesquisa = h("label", "eq-pesquisa"); const inPesq = h("input"); inPesq.type = "search"; inPesq.placeholder = "Pesquisar"; inPesq.setAttribute("aria-label", "Pesquisar conversa"); inPesq.autocomplete = "off";
   pesquisa.append(ic("lupa", 16), inPesq);
   inPesq.addEventListener("input", () => pintarLista());
   const listaConv = h("div", "eq-lista-itens");
-  lado.append(ladoTopo, linhaStatus, modos, pesquisa, listaConv);
+  lado.append(ladoTopo, pesquisa, modos, listaConv);
   // ---------- conversa aberta ----------
   const painel = h("section", "eq-conversa"); painel.setAttribute("aria-label", "Conversa");
   const topo = h("header", "eq-topo");
@@ -476,6 +483,8 @@ export function montarChat(el) {
   const resBusca = h("span", "eq-busca-res");
   const fBusca = botaoIcone("fechar", "Fechar busca");
   barraBusca.append(ic("lupa", 18), inBusca, resBusca, fBusca);
+  // Canal: o que está esperando naquele setor (C.pendenciasCanal); tocar leva para lá.
+  const fila = h("div", "eq-fila"); fila.hidden = true;
   const chat = h("div", "eq-msgs"); chat.setAttribute("aria-live", "polite");
   // ---------- campo de envio ----------
   const form = h("form", "eq-rodape");
@@ -487,25 +496,24 @@ export function montarChat(el) {
   const barra = h("div", "eq-compor");
   const inArq = h("input"); inArq.type = "file"; inArq.hidden = true;
   inArq.accept = "image/*,application/pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.ppt,.pptx,.zip";
-  const bAnexo = botaoIcone("clipe", "Enviar foto ou arquivo (até 680 KB)");
+  const bEmoji = botaoIcone("sorriso", "Emojis"), bAnexo = botaoIcone("clipe", "Anexar");
+  const painelE = h("div", "eq-emojis"); painelE.hidden = true;
   const caixa = h("div", "eq-caixa");
   const txt = document.createElement("textarea"); txt.maxLength = 2000; txt.rows = 1; txt.placeholder = "Mensagem"; txt.setAttribute("aria-label", "Mensagem");
-  const bMencao = botaoIcone("arroba", "Mencionar alguém da equipe");
-  const bMic = botaoIcone("mic", "Gravar áudio");
   const conta = h("span", "eq-conta"); conta.setAttribute("aria-hidden", "true");
-  caixa.append(bAnexo, txt, conta, bMencao, bMic);
+  caixa.append(bEmoji, txt, conta, bAnexo);
   // Gravando: no lugar do campo (ponto vermelho, tempo e lixeira); a seta do botão redondo envia o áudio.
   const gravando = h("div", "eq-gravando"); gravando.hidden = true;
   const gTempo = h("span", "eq-grav-tempo", "0:00");
   const gCancelar = botaoIcone("lixo", "Descartar áudio", "eq-icone eq-perigo");
-  gravando.append(h("span", "eq-grav-ponto"), gTempo, h("span", "eq-grav-txt", "Toque na seta para enviar · até 2 min"), gCancelar);
-  // Botão redondo com a seta (como em Mensagens): fica claro enquanto não há o que enviar.
+  gravando.append(h("span", "eq-grav-ponto"), gTempo, h("span", "eq-grav-txt", "Até 2 min"), gCancelar);
+  // Botão redondo como em Mensagens: microfone com o campo vazio, avião quando há o que enviar.
   const bPrincipal = h("button", "eq-principal"); bPrincipal.type = "button"; bPrincipal.appendChild(ic("enviar"));
   barra.append(caixa, gravando, bPrincipal, inArq);
-  form.append(sugest, respBarra, barra);
+  form.append(sugest, respBarra, barra, painelE);
   // No lugar do campo: Avisos (só os donos escrevem) ou canal em que a pessoa não entrou.
   const bloqueio = h("div", "eq-bloqueio"); bloqueio.hidden = true;
-  painel.append(topo, barraBusca, chat, form, bloqueio);
+  painel.append(topo, barraBusca, fila, chat, form, bloqueio);
   // Menu de uma mensagem (reações + ações): um só para a conversa toda.
   const menu = h("div", "eq-menu"); menu.hidden = true; menu.setAttribute("role", "menu");
   raiz.append(lado, painel, menu);
@@ -595,11 +603,12 @@ export function montarChat(el) {
         av.appendChild(lp);
       }
       else if (it.canal) av = avCanal(it.canal);
-      else { av = avatar({ ...pessoa(it.uid), nome: it.nome }); av.classList.add("com-ponto"); const pt = h("i", "ad-ponto " + (STATUS[it.st]?.cls || "")); pt.setAttribute("aria-hidden", "true"); pt.title = STATUS[it.st]?.nome || "Fora do painel"; av.appendChild(pt); }
+      else { av = avatar({ ...pessoa(it.uid), nome: it.nome }); av.classList.add("com-ponto"); if (it.st) { const pt = h("i", "ad-ponto " + STATUS[it.st].cls); pt.setAttribute("aria-hidden", "true"); pt.title = STATUS[it.st].nome; av.appendChild(pt); } }
       const tx = h("div", "tx");
       const l1 = h("div", "l1"); const nm = h("strong", null, it.nome); if (it.mudo) { const m = ic("semSom", 14); m.setAttribute("aria-label", "silenciado"); nm.appendChild(m); }
       l1.append(nm, h("small", null, it.quando ? relativoCurto(it.quando) : ""));
-      const l2 = h("div", "l2"); l2.append(h("span", null, it.canal && !it.meu ? `${it.canal.desc} · toque para ver` : it.sub));
+      const esp = it.canal && it.meu ? (C.pendenciasCanal?.(it.canal.id) || []).reduce((a, x) => a + x[0], 0) : 0;
+      const l2 = h("div", "l2"), sub = h("span", null, it.canal && !it.meu ? it.canal.desc : it.sub); if (esp) sub.prepend(h("b", "eq-esp", `${esp} esperando`), " · "); l2.append(sub);
       if (it.nao) l2.append(h("b", "eq-nao" + (it.ponto && !it.mencao ? " ponto" + (it.mudo ? " mudo" : "") : ""), it.mencao ? "@" : it.ponto ? "" : it.grupo ? String(it.nao > 99 ? "99+" : it.nao) : "1"));
       tx.append(l1, l2);
       b.append(av, tx);
@@ -608,12 +617,13 @@ export function montarChat(el) {
     };
     listaConv.replaceChildren(...visiveis.map(desenhar), ...(outros.length ? [h("div", "eq-lista-sec", "Outros canais"), ...outros.map(desenhar)] : []));
   }
-  const relativoCurto = (t) => { const d = Date.now() - ms(t); if (d < 60000) return "agora"; if (d < 3600000) return `${Math.floor(d / 60000)} min`; if (new Date(ms(t)).toDateString() === new Date().toDateString()) return hora(t); return new Date(ms(t)).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }); };
+  const relativoCurto = (t) => { if (new Date(ms(t)).toDateString() === new Date(Date.now() - 864e5).toDateString()) return "Ontem"; const d = Date.now() - ms(t); if (d < 60000) return "agora"; if (d < 3600000) return `${Math.floor(d / 60000)} min`; if (new Date(ms(t)).toDateString() === new Date().toDateString()) return hora(t); return new Date(ms(t)).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }); };
 
   // ---------- cabeçalho compacto ----------
   function pintarTopo() {
+    pintarFila();
     quem.replaceChildren();
-    bVideo.hidden = bLigar.hidden = !ehDm(conv);
+    bVideo.hidden = bLigar.hidden = !ehDm(conv); bBusca.classList.toggle("so-pc", ehDm(conv)); // no celular a busca fica no ⋮
     quem.removeAttribute("title");
     if (ehCanal(conv)) {
       const c = canalPorId(idCanal(conv));
@@ -629,7 +639,7 @@ export function montarChat(el) {
     } else {
       const uid = outroDoPar(conv), a = D.admins.find((x) => x.id === uid) || {};
       const on = C.online(uid), pr = C.presenca.get(uid), st = C.statusDe ? C.statusDe(uid) : (on ? "disponivel" : null);
-      const av = avatar({ ...pessoa(uid), nome: a.nome || nomeDe(uid) }); av.classList.add("com-ponto"); av.appendChild(h("i", "ad-ponto " + (STATUS[st]?.cls || "")));
+      const av = avatar({ ...pessoa(uid), nome: a.nome || nomeDe(uid) }); av.classList.add("com-ponto"); if (st) av.appendChild(h("i", "ad-ponto " + STATUS[st].cls));
       const carga = [D.denuncias.filter((d) => d.responsavel === uid && ["nova", "em_analise"].includes(d.status)).length, D.suporte.filter((x) => x.responsavel === uid && x.status !== "fechado").length, C.tarefas.filter((t) => t.responsavel === uid && t.status !== "feito").length];
       const status = h("small", st === "disponivel" ? "on" : null, `${st ? STATUS[st].nome.toLowerCase() : pr?.em ? "visto " + relativo(pr.em) : "ainda não abriu o painel"} · ${PAPEIS[a.papel] || "Equipe"}`);
       const tx = h("div", "tx"); tx.append(h("strong", null, a.nome || nomeDe(uid)), status);
@@ -657,7 +667,7 @@ export function montarChat(el) {
     if (!meu && ehGrupo(conv)) { const av = avatar({ ...p, nome: m.nome || p.nome }); av.classList.add("eq-av-msg"); if (junto) av.classList.add("oculto"); linha.appendChild(av); }
     const mencionaMe = (m.mencoes || []).includes(C.eu.uid) && !meu;
     const bm = h("div", "eq-balao" + (meu ? " meu" : "") + (mencionaMe ? " mencao-eu" : "") + (m.tipoArquivo ? " tem-" + m.tipoArquivo : "") + (!m.texto && m.tipoArquivo ? " so-anexo" : ""));
-    bm.tabIndex = 0;
+    bm.tabIndex = 0; let cit = null;
     if (!meu && !junto && ehGrupo(conv)) bm.appendChild(h("b", "eq-autor", m.nome || p.nome || "Equipe"));
     if (m.apagada) {
       // "Fulano apagou esta mensagem · 14:32" (+ "Ver mensagem apagada" por 24 horas).
@@ -674,10 +684,10 @@ export function montarChat(el) {
       bm.appendChild(h("span", "eq-hora", `enviada ${hora(m.em)}`));
     } else {
     if (m.resposta && m.resposta.id) {
-      const cit = h("button", "eq-cit"); cit.type = "button";
-      cit.append(h("b", null, m.resposta.autorId === C.eu.uid ? "Você" : (m.resposta.nome || nomeDe(m.resposta.autorId) || "Equipe")), h("span", null, m.resposta.texto || "Anexo"));
+      cit = h("button", "eq-cit"); cit.type = "button";
+      const de = m.resposta.autorId === C.eu.uid ? "você" : primeiro(m.resposta.nome || nomeDe(m.resposta.autorId)) || "alguém";
+      cit.append(h("b", null, `${meu ? "Você" : primeiro(m.nome || p.nome) || "Equipe"} respondeu a ${m.resposta.autorId === m.autorId ? "si" : de}`), h("span", null, m.resposta.texto || "Anexo"));
       cit.addEventListener("click", (e) => { e.stopPropagation(); irParaMensagem(m.resposta.id); });
-      bm.appendChild(cit);
     }
     if (m.tipoArquivo === "imagem") {
       const f = h("button", "eq-foto"); f.type = "button"; f.setAttribute("aria-label", "Abrir foto");
@@ -685,7 +695,7 @@ export function montarChat(el) {
       else f.append(ic("foto"), h("span", null, "Abrir foto"));
       f.addEventListener("click", (e) => { e.stopPropagation(); verFoto(m); }); bm.appendChild(f);
     } else if (m.tipoArquivo === "audio") {
-      bm.appendChild(criarPlayerAudio({ chave: "eq:" + m.anexo, fonte: () => obterAnexo(m.anexo), duracao: m.duracao || 0, aoErro: () => toast("Não foi possível tocar o áudio.") }));
+      bm.appendChild(criarPlayerAudio({ chave: "eq:" + m.anexo, fonte: () => obterAnexo(m.anexo), duracao: m.duracao || 0, foto: avatar({ ...p, nome: m.nome || p.nome }), lado: meu ? "dir" : "esq", aoErro: () => toast("Não foi possível tocar o áudio.") }));
     } else if (m.tipoArquivo === "arquivo") {
       const a = h("button", "eq-arquivo"); a.type = "button"; a.setAttribute("aria-label", `Baixar ${m.nomeArquivo || "arquivo"}`);
       const ext = (String(m.nomeArquivo || "").split(".").pop() || "").slice(0, 4).toUpperCase();
@@ -730,7 +740,8 @@ export function montarChat(el) {
     let timerToque = null;
     bm.addEventListener("touchstart", (e) => { const tq = e.touches[0]; timerToque = setTimeout(() => { navigator.vibrate?.(12); abrirMenu(orig, tq.clientX, tq.clientY, meu); }, 480); }, { passive: true });
     ["touchend", "touchmove", "touchcancel"].forEach((ev) => bm.addEventListener(ev, () => clearTimeout(timerToque), { passive: true }));
-    linha.appendChild(bm);
+    if (cit) { const col = h("div", "eq-col"); col.append(cit, bm); linha.appendChild(col); linha.classList.add("com-cit"); } else linha.appendChild(bm);
+    if (!m.apagada && m.id) ligarResponder(linha, bm, () => definirResposta(m));
     return linha;
   }
   // "Grudado no fim": quem está lendo as últimas mensagens continua no fim mesmo quando uma foto
@@ -747,8 +758,8 @@ export function montarChat(el) {
     if (!lista.length) {
       const v = h("div", "eq-vazio");
       if (t) v.append(h("strong", null, "Nada encontrado"), h("span", null, `Nenhuma mensagem com "${termo.trim()}".`));
-      else if (ehCanal(conv)) v.append(h("strong", null, `Canal ${nomeConv(conv)}`), h("span", null, `${canalPorId(idCanal(conv)).desc}. Toda a equipe pode ler; escreva #PROTOCOLO para mostrar um chamado.`));
-      else v.append(h("strong", null, conv === "equipe" ? "Comece a conversa" : `Conversa com ${nomeDe(outroDoPar(conv))}`), h("span", null, conv === "equipe" ? "O Geral é de toda a equipe. Para assuntos de um setor, use o canal dele." : "Só vocês dois veem esta conversa."));
+      else if (ehCanal(conv)) v.append(comoUsar(canalPorId(idCanal(conv))));
+      else v.append(h("strong", null, conv === "equipe" ? "Comece a conversa" : `Conversa com ${nomeDe(outroDoPar(conv))}`), h("span", null, conv === "equipe" ? "Aqui é de toda a equipe. Assunto de um setor vai no canal dele." : "Só vocês dois veem esta conversa."));
       nos.clear(); chat.replaceChildren(v); return;
     }
     let diaAnt = "", autorAnt = "", msAnt = 0;
@@ -771,6 +782,13 @@ export function montarChat(el) {
       desejados.push(n.el);
       autorAnt = m.autorId; msAnt = ms(m.em);
     });
+    // Conversa individual: embaixo da minha última, se a outra pessoa já viu (como em Mensagens).
+    const ult = lista.at(-1);
+    if (!t && ehDm(conv) && ult?.autorId === C.eu.uid && !ult.apagada && ms(ult.em)) {
+      const leu = ms(dmDe(conv)?.lidoEm?.[outroDoPar(conv)]), viu = leu >= ms(ult.em);
+      let n = nos.get("visto"); if (!n) { n = { el: h("div", "eq-visto") }; nos.set("visto", n); } usados.add("visto");
+      n.el.replaceChildren(...(viu ? [ic("olho", 14)] : []), h("span", null, viu ? `Visto ${relativo(leu)}` : "Enviada")); desejados.push(n.el);
+    }
     let atual = chat.firstChild;
     for (const no of desejados) { if (no === atual) { atual = atual.nextSibling; continue; } chat.insertBefore(no, atual); }
     while (atual) { const prox = atual.nextSibling; atual.remove(); atual = prox; }
@@ -794,6 +812,7 @@ export function montarChat(el) {
       if (C.fotoGrupo) item("lixo", "Tirar foto da equipe", () => trocarFotoGrupo(true));
     }
     if (ehCanal(conv)) {
+      item("ajuda", "Como usar este canal", () => abrirComoUsar(canalPorId(idCanal(conv))));
       const id = idCanal(conv), meu = (C.meusCanais?.() || []).includes(id), mudo = silenciado(id, C.prefCanais);
       if (meu) item(mudo ? "sino" : "semSom", mudo ? "Reativar avisos do canal" : "Silenciar canal", () => silenciarCanal(id, !mudo));
       if (id !== "avisos") item(meu ? "sair" : "entrar", meu ? "Sair do canal" : "Entrar no canal", () => (meu ? sairCanal(id) : entrarCanal(id)));
@@ -875,7 +894,7 @@ export function montarChat(el) {
   function abrir(id, soLista = false) {
     if (conv !== id) { parar(true); pararAudio(); }
     conv = id; txt.value = rascunhos.get(id) || ""; atualizarCampo(); sugest.hidden = true;
-    C.conversaAberta = id; modoLista = C.modoChatEquipe = ehDm(id) ? "individual" : "equipe"; termo = ""; inBusca.value = ""; barraBusca.hidden = true; respondendo = null; pintarResposta(); fecharMenu();
+    C.conversaAberta = id; modoLista = C.modoChatEquipe = ehDm(id) ? "individual" : "equipe"; termo = ""; inBusca.value = ""; barraBusca.hidden = true; respondendo = null; pintarResposta(); fecharMenu(); painelE.hidden = true;
     pararDm?.(); pararDm = null; msgsDm = []; pintarChat.feito = false; nos.clear();
     raiz.classList.toggle("aberta", !soLista);
     marcarVisto();
@@ -897,7 +916,7 @@ export function montarChat(el) {
     C.contadores?.();
     if (matchMedia("(min-width: 761px)").matches) txt.focus({ preventScroll: true });
   }
-  voltar.addEventListener("click", () => { raiz.classList.remove("aberta"); parar(true); pararAudio(); });
+  voltar.addEventListener("click", () => { raiz.classList.remove("aberta"); fecharEmojis(); parar(true); pararAudio(); });
   const fecharBusca = () => { barraBusca.hidden = true; termo = ""; inBusca.value = ""; pintarChat(); };
   bBusca.addEventListener("click", () => { if (barraBusca.hidden) { barraBusca.hidden = false; inBusca.focus(); } else fecharBusca(); });
   fBusca.addEventListener("click", fecharBusca);
@@ -909,10 +928,10 @@ export function montarChat(el) {
   const ajustar = () => { txt.style.height = "auto"; txt.style.height = Math.min(140, txt.scrollHeight) + "px"; };
   function pintarPrincipal() {
     const grav = !!gravador, temTexto = !!txt.value.trim();
-    bPrincipal.classList.toggle("vazio", !temTexto && !grav);
-    const rot = grav ? "Enviar áudio" : "Enviar";
+    const mic = !temTexto && !grav && podeGravar();
+    bPrincipal.classList.toggle("vazio", !temTexto && !grav); if (bPrincipal.dataset.ic !== (mic ? "mic" : "enviar")) { bPrincipal.dataset.ic = mic ? "mic" : "enviar"; bPrincipal.replaceChildren(ic(mic ? "mic" : "enviar")); }
+    const rot = grav ? "Enviar áudio" : mic ? "Gravar áudio" : "Enviar";
     bPrincipal.setAttribute("aria-label", rot); bPrincipal.title = rot;
-    bMic.hidden = !podeGravar();
   }
   const atualizarCampo = () => { if (txt.value.trim()) rascunhos.set(conv, txt.value); else rascunhos.delete(conv); conta.textContent = txt.value.length > 1600 ? `${2000 - txt.value.length}` : ""; ajustar(); pintarPrincipal(); };
   function candidatos(q) {
@@ -933,7 +952,7 @@ export function montarChat(el) {
   }
   txt.addEventListener("input", () => { atualizarCampo(); mostrarSugestoes(); });
   txt.addEventListener("blur", () => setTimeout(() => { sugest.hidden = true; }, 150));
-  bMencao.addEventListener("click", () => { const p0 = txt.selectionStart ?? txt.value.length; const antes = txt.value.slice(0, p0); const sep = antes && !/\s$/.test(antes) ? " " : ""; txt.value = antes + sep + "@" + txt.value.slice(p0); const pos = (antes + sep + "@").length; txt.focus(); txt.setSelectionRange(pos, pos); mostrarSugestoes(); atualizarCampo(); });
+  const mencionar = () => { const p0 = txt.selectionStart ?? txt.value.length; const antes = txt.value.slice(0, p0); const sep = antes && !/\s$/.test(antes) ? " " : ""; txt.value = antes + sep + "@" + txt.value.slice(p0); const pos = (antes + sep + "@").length; txt.focus(); txt.setSelectionRange(pos, pos); mostrarSugestoes(); atualizarCampo(); };
   const mencoesDoTexto = (t) => {
     const r = [];
     for (const m of t.matchAll(/@([^\s@.,!?;:]{1,20})/g)) {
@@ -959,8 +978,13 @@ export function montarChat(el) {
     catch (e) { console.error(e); devolver(daConv, t, resp); toast(semRegrasCanal(e, daConv) ? "Os canais por setor começam a funcionar quando as regras novas forem publicadas. Até lá, use o Geral." : "Não foi possível enviar: " + (e.code || e.message)); }
   }
   form.addEventListener("submit", (e) => { e.preventDefault(); enviar(); });
-  bPrincipal.addEventListener("click", () => { if (gravador) parar(false); else if (txt.value.trim()) enviar(); else txt.focus(); });
-  bMic.addEventListener("click", () => { if (podeGravar()) iniciarGravacao(); else toast("Este navegador não grava áudio."); });
+  // Tocar grava e deixa gravando; segurar grava e soltar envia; arrastar para a esquerda cancela.
+  let segurou = null, engolir = 0;
+  bPrincipal.addEventListener("click", () => { if (Date.now() < engolir) return; if (gravador) parar(false); else if (txt.value.trim()) enviar(); else if (podeGravar()) iniciarGravacao(); else txt.focus(); });
+  bPrincipal.addEventListener("pointerdown", (e) => { if (e.pointerType !== "touch" || gravador || txt.value.trim() || !podeGravar()) return; const t = { x: e.clientX, em: 0 }; segurou = t; t.tempo = setTimeout(() => { t.em = Date.now(); navigator.vibrate?.(12); iniciarGravacao(); }, 280); });
+  bPrincipal.addEventListener("pointermove", (e) => { if (segurou?.em && segurou.x - e.clientX > 100) { segurou = null; engolir = Date.now() + 700; parar(true); toast("Áudio descartado"); } });
+  const soltarMic = (e) => { const t = segurou; if (!t) return; segurou = null; clearTimeout(t.tempo); if (!t.em) return; engolir = Date.now() + 500; if (e.type === "pointercancel") return; if (gravador && Date.now() - inicio > 700) parar(false); };
+  bPrincipal.addEventListener("pointerup", soltarMic); bPrincipal.addEventListener("pointercancel", soltarMic);
   // Tocar no botão não tira o foco do campo (o teclado do celular continua aberto).
   ["pointerdown", "mousedown"].forEach((ev) => bPrincipal.addEventListener(ev, (e) => { if (document.activeElement === txt && txt.value.trim()) e.preventDefault(); }));
   txt.addEventListener("keydown", (e) => {
@@ -974,7 +998,69 @@ export function montarChat(el) {
   });
 
   // ---------- foto / arquivo ----------
-  bAnexo.addEventListener("click", () => inArq.click());
+  const inserir = (v) => { const i = txt.selectionStart ?? txt.value.length, f = txt.selectionEnd ?? i; txt.value = (txt.value.slice(0, i) + v + txt.value.slice(f)).slice(0, 2000); txt.setSelectionRange(i + v.length, i + v.length); atualizarCampo(); };
+  bAnexo.addEventListener("click", (e) => {
+    e.stopPropagation(); if (!menu.hidden) { fecharMenu(); return; }
+    menu.replaceChildren();
+    const item = (icone, rotulo, fn) => { const b = h("button", "eq-menu-item"); b.type = "button"; b.setAttribute("role", "menuitem"); b.append(ic(icone, 20), h("span", null, rotulo)); b.addEventListener("click", () => { fecharMenu(); fn(); }); menu.appendChild(b); };
+    item("foto", "Foto ou arquivo", () => inArq.click());
+    item("chamado", "Chamado", escolherChamado);
+    item("arroba", "Mencionar alguém", mencionar);
+    menu.hidden = false; const r = bAnexo.getBoundingClientRect(), rm = menu.getBoundingClientRect();
+    menu.style.left = Math.max(8, Math.min(r.right - rm.width, innerWidth - rm.width - 8)) + "px"; menu.style.top = Math.max(8, r.top - rm.height - 10) + "px";
+  });
+  // Escolher um chamado: entra como #PROTOCOLO, que vira o cartão do chamado na conversa.
+  function escolherChamado() {
+    const setor = ehCanal(conv) ? canalPorId(idCanal(conv)).fila : null, peso = (s) => (s.responsavel === C.eu.uid ? 2 : 0) + (setor && canalDaFila(filaDe(s.categoria)) === idCanal(conv) ? 1 : 0);
+    const l = (D.suporte || []).filter((s) => s.status !== "fechado").sort((a, b) => peso(b) - peso(a) || ms(b.atualizadoEm) - ms(a.atualizadoEm)).slice(0, 30);
+    if (!l.length) { toast("Nenhum chamado em andamento."); return; }
+    opcoes("Qual chamado?", l.map((s) => [`${protocoloDe(s.id)} · ${s.assunto || "Chamado"}`, () => { const v = txt.value; inserir(`${v && !/\s$/.test(v) ? " " : ""}${protocoloDe(s.id)} `); txt.focus(); }]));
+  }
+  // Emojis: categorias, recentes e busca, os mesmos de Mensagens (emojis.js).
+  let catE = "";
+  function pintarEmojis(q = "") {
+    const rec = emojisRecentes(C.eu.uid) || [], cats = EMOJI_CATS; if (!catE) catE = rec.length ? "rec" : cats[0][0];
+    let campo = painelE.querySelector("input");
+    if (!campo) {
+      campo = h("input"); campo.type = "search"; campo.placeholder = "Pesquisar emoji"; campo.setAttribute("aria-label", "Pesquisar emoji"); campo.addEventListener("input", () => pintarEmojis(campo.value));
+      painelE.append(campo, h("div", "gr"), h("div", "ct"));
+      painelE.querySelector(".gr").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; usarEmoji(C.eu.uid, b.textContent); inserir(b.textContent); });
+    }
+    const l = q.trim() ? buscarEmojis(q) : catE === "rec" ? rec : listaDa(catE);
+    painelE.querySelector(".gr").replaceChildren(...(l.length ? l.slice(0, 400).map((e) => { const b = h("button", null, comTom(e)); b.type = "button"; return b; }) : [h("p", null, "Nenhum emoji com esse nome")]));
+    painelE.querySelector(".ct").replaceChildren(...[...(rec.length ? [["rec", "Recentes", "🕘"]] : []), ...cats].map(([id, nome, icone]) => { const b = h("button", null, icone); b.type = "button"; b.setAttribute("aria-label", nome); b.setAttribute("aria-pressed", String(!q.trim() && id === catE)); b.addEventListener("click", () => { catE = id; campo.value = ""; pintarEmojis(); painelE.querySelector(".gr").scrollTop = 0; }); return b; }));
+  }
+  const fecharEmojis = () => { painelE.hidden = true; bEmoji.setAttribute("aria-expanded", "false"); };
+  bEmoji.addEventListener("click", () => { if (!painelE.hidden) { fecharEmojis(); return; } txt.blur(); pintarEmojis(); painelE.hidden = false; bEmoji.setAttribute("aria-expanded", "true"); if (grudado) chat.scrollTop = chat.scrollHeight; });
+  txt.addEventListener("focus", fecharEmojis);
+  // Deslizar a mensagem para a direita: responder.
+  function ligarResponder(linha, bm, fn) {
+    let t0 = null;
+    linha.addEventListener("touchstart", (e) => { t0 = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY, dx: 0, vai: null } : null; }, { passive: true });
+    linha.addEventListener("touchmove", (e) => {
+      if (!t0) return; const dx = e.touches[0].clientX - t0.x, dy = e.touches[0].clientY - t0.y;
+      if (t0.vai === null && Math.hypot(dx, dy) > 10) t0.vai = dx > 0 && dx > Math.abs(dy) * 1.4; if (!t0.vai) return;
+      t0.dx = Math.min(76, Math.max(0, dx * 0.7)); bm.style.transform = `translateX(${t0.dx}px)`;
+    }, { passive: true });
+    const fim = () => { if (!t0) return; const vai = t0.vai && t0.dx > 48; t0 = null; bm.style.transform = ""; if (vai) { navigator.vibrate?.(10); fn(); } };
+    linha.addEventListener("touchend", fim, { passive: true }); linha.addEventListener("touchcancel", () => { t0 = null; bm.style.transform = ""; }, { passive: true });
+  }
+  // Para que serve o canal e o que a equipe faz nele.
+  function comoUsar(c) {
+    const w = h("div", "eq-como"); w.append(avCanal(c), h("strong", null, c.nome), h("p", null, c.desc));
+    const ol = h("ol"); (c.faz || []).forEach((x) => ol.append(h("li", null, x))); w.append(ol); return w;
+  }
+  function abrirComoUsar(c) {
+    const fundo = h("div", "ad-modal-fundo"), cx = h("div", "ad-modal"); cx.setAttribute("role", "dialog"); cx.setAttribute("aria-modal", "true"); cx.setAttribute("aria-label", "Como usar o canal");
+    const g = h("div", "eq-como"); g.append(h("strong", null, "Em qualquer canal")); const ul = h("ol"); COMO_USAR.forEach((x) => ul.append(h("li", null, x))); g.append(ul);
+    const ac = h("div", "ad-acoes"), ok = h("button", "ad-bt pri", "Entendi"); ok.type = "button"; ac.append(ok); cx.append(comoUsar(c), g, ac); fundo.append(cx); document.body.append(fundo);
+    const fim = () => fundo.remove(); ok.addEventListener("click", fim); fundo.addEventListener("click", (e) => { if (e.target === fundo) fim(); }); fundo.addEventListener("keydown", (e) => { if (e.key === "Escape") fim(); }); ok.focus({ preventScroll: true });
+  }
+  function pintarFila() {
+    const l = ehCanal(conv) ? C.pendenciasCanal?.(idCanal(conv)) || [] : [];
+    fila.hidden = !l.length;
+    fila.replaceChildren(...l.map(([, texto, ir]) => { const b = h("button"); b.type = "button"; b.append(h("span", null, texto), ic("seta", 16)); b.addEventListener("click", () => C.irPara(ir)); return b; }));
+  }
   async function enviarArquivo(arquivo) {
     if (!arquivo) return;
     // Separado AGORA: enquanto a foto é preparada a pessoa pode abrir outra conversa (antes ia para ela).
@@ -1075,7 +1161,7 @@ export function montarChat(el) {
   C.aoMudarEquipe = () => {
     if (!el.isConnected) { C.aoMudarEquipe = null; C.conversaAberta = null; pararDm?.(); return; }
     pintarLista(); pintarTopo(); pintarStatus();
-    if (conv === "equipe") pintarChat();
+    if (conv === "equipe" || (ehDm(conv) && msgsDm.length)) pintarChat();
     marcarVisto();
   };
   atualizarCampo();
