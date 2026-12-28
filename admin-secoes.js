@@ -4,12 +4,12 @@
 import { valorBR } from "./valor-br.js?v=1"; // vírgula ou ponto nos centavos
 import { confirmarHF } from "./confirmar.js?v=32";
 import { cartaoComunicado } from "./comunicados.js?v=3";
-import { linha, linhaComparada, barras, cartao, destaque, num, baixarCSV } from "./graficos.js?v=9";
-import { baixarDocumento, conferirDocumento } from "./admin-documentos.js?v=1";
+import { linha, linhaComparada, barras, cartao, destaque, num, baixarCSV } from "./graficos.js?v=10";
+import { baixarDocumento, conferirDocumento } from "./admin-documentos.js?v=2";
 import { buscarPessoas } from "./pessoas.js?v=11";
-import { montarChat, postarNaConversa, idPar } from "./admin-chat.js?v=117";
+import { montarChat, postarNaConversa, idPar } from "./admin-chat.js?v=118";
 import { CANAIS, canalDaFila, STATUS } from "./equipe-canais.js?v=3";
-import { verConteudoDenuncia } from "./admin-denuncia.js?v=70";
+import { verConteudoDenuncia } from "./admin-denuncia.js?v=71";
 import { prepararAnexo, blocoAnexo, previaAnexo, aceitos } from "./anexos-suporte.js?v=3";
 import { FILAS, filaDe, PRIORIDADES as PRIO_SUP, prioridadeChamado, situacaoPrazo, ordemFila } from "./suporte-fila.js?v=2";
 import { resolverCidade, textoCidade, NOME_UF } from "./endereco.js?v=1";
@@ -24,7 +24,7 @@ import {
 import { percorrer as lerTudo, lerResumo, lerCidadesNovas, atualizarResumo, definirLocal, periodo, serieDe, somaDias } from "./admin-resumo.js?v=2";
 import { TOLERANCIA_DIAS } from "./planos-base.js?v=18";
 import { novaReceita } from "./resumo-base.js?v=1";
-import { planilhaUsuarios, planilhaNegocios, planilhaDenuncias, planilhaReclamacoes } from "./admin-exportar.js?v=2";
+import { planilhaUsuarios, planilhaNegocios, planilhaDenuncias, planilhaReclamacoes } from "./admin-exportar.js?v=3";
 import { completarGuardados } from "./guardar.js?v=1";
 import { chamarFuncao } from "./funcoes.js?v=9";
 
@@ -509,28 +509,43 @@ export function reclamacoes(el) {
 }
 
 // ======================================================= SANÇÕES
+// Texto comprido em duas linhas; se foi cortado, um "ver mais" abre inteiro.
+function textoLongo(txt) {
+  const w = h("div", "ad-longo"), t = h("p", null, txt), b = h("button", null, "ver mais"); b.type = "button"; b.hidden = true;
+  b.addEventListener("click", (e) => { e.stopPropagation(); b.textContent = w.classList.toggle("aberto") ? "ver menos" : "ver mais"; });
+  new ResizeObserver(() => { if (!w.classList.contains("aberto")) b.hidden = t.scrollHeight <= t.clientHeight + 2; }).observe(t);
+  w.append(t, b); return w;
+}
 export function sancoes(el) {
   el.appendChild(cab("Suspensões e banimentos", ""));
   const ativos = [...D.sancoes.entries()].filter(([, s]) => s.tipo === "banimento" || ms(s.ate) > agora());
   const lista = h("div", "ad-lista");
   emPaginas(lista, ativos.map(([uid, s]) => ({ uid, s })), ({ uid, s }) => {
     const c = h("article", "ad-item"); const top = h("div", "cab"); top.append(pessoaCel(pessoa(uid)), selo(s.tipo === "banimento" ? "Banida" : `Suspensa até ${data(s.ate)}`, s.tipo === "banimento" ? "critico" : "serio"));
-    c.append(top, h("div", "meta", `Motivo: ${s.motivo || "—"} · desde ${dataHora(s.em)}`));
+    c.append(top, h("div", "meta", `Desde ${dataHora(s.em)}`), textoLongo(s.motivo || "Sem motivo anotado"));
     const ac = h("div", "ad-acoes"); ac.append(btn("Ver ficha", "", () => abrirFicha(uid))); if (pode("moderar")) ac.append(btn("Remover sanção", "pri", async () => { if (!(await confirmarHF({ titulo: "Remover a restrição?", texto: "A conta volta a usar o Help Floripa normalmente.", ok: "Remover", icone: "escudo", cor: "normal" }))) return; await tirarSancao(uid); toast("Sanção removida"); await C.recarregar(false); C.irPara("sancoes"); }));
     c.appendChild(ac); return c;
   }, "Nenhuma conta suspensa ou banida agora.");
   el.appendChild(lista);
   const hist = [...D.sancoes.entries()].flatMap(([uid, s]) => (s.historico || []).map((x) => ({ uid, ...x }))).sort((a, b) => Date.parse(b.em) - Date.parse(a.em));
   if (hist.length) {
-    const b = bloco("Histórico de sanções", `${hist.length} registros`); b.style.marginTop = "14px";
-    const l = h("div"); emPaginas(l, hist, (x) => h("div", null, `${new Date(x.em).toLocaleDateString("pt-BR")} · ${pessoa(x.uid).nome || x.uid} · ${x.tipo === "removida" ? "removida" : x.tipo}${x.ate ? " até " + new Date(x.ate).toLocaleDateString("pt-BR") : ""} · ${x.motivo || ""} · ${x.por || ""}`), "", 20);
+    const b = bloco("Histórico", hist.length === 1 ? "1 registro" : `${hist.length} registros`); b.style.marginTop = "14px";
+    const l = h("div", "ad-hs-lista"), dia = (t) => new Date(t).toLocaleDateString("pt-BR");
+    // Uma linha por acontecimento: quem, quando, o que foi, por quem; o motivo em duas linhas (tocar abre inteiro).
+    emPaginas(l, hist, (x) => {
+      const p = pessoa(x.uid), it = h("article", "ad-hs"), alto = h("div", "alto"), tirada = x.tipo === "removida";
+      const nome = h(p.removido ? "strong" : "button", "nm", p.nome || x.uid); if (!p.removido) { nome.type = "button"; nome.addEventListener("click", () => abrirFicha(x.uid)); }
+      alto.append(nome, h("time", null, dia(x.em)));
+      const que = tirada ? "Punição retirada" : x.tipo === "banimento" ? "Banida" : `Suspensa${x.ate ? ` até ${dia(x.ate)}` : ""}`, q = h("div", "que"); q.append(h("b", tirada ? "bom" : x.tipo === "banimento" ? "critico" : "", que), x.por ? ` · por ${x.por}` : "");
+      it.append(alto, q); if (x.motivo && !(tirada && /^Sanção removida/.test(x.motivo))) it.append(textoLongo(x.motivo)); return it;
+    }, "", 20);
     b.appendChild(l); el.appendChild(b);
   }
 }
 
 // ======================================================= NEGÓCIOS
 // Paginado: lê 50 por vez do servidor (não carrega todos os negócios ao abrir o painel).
-let filtroNeg = "todos";
+let filtroNeg = "todos", nomesCat = null;
 const POR_PAGINA = 50;
 export function negocios(el) {
   const cn = D.contNeg;
@@ -548,6 +563,9 @@ export function negocios(el) {
   const { fb } = C;
   const neg = fb.collection(fb.db, "negocios");
   const doc = (d) => ({ id: d.id, ...d.data() });
+  // "Hambúrguer", "Limpeza": os nomes das categorias são os da vitrine (chegam depois, sem segurar a lista).
+  const nomeArea = (n) => { const t = n.categoria === "outros" && n.categoriaPersonalizada ? n.categoriaPersonalizada : nomesCat?.[n.tipo]?.[n.categoria] || n.categoria || "", r = String(t); return r && r[0].toUpperCase() + r.slice(1); };
+  if (!nomesCat) import("./vitrine.js?v=175").then((m) => { nomesCat = m.CATEGORIAS; if (tab.isConnected && lista.length) pintar(true); }).catch(() => {});
   // Uma página do filtro atual. Sem o índice (tipo + atualizadoEm) criado ainda, busca sem ordenar.
   async function pagina() {
     if (filtroNeg === "mal") {
@@ -609,7 +627,7 @@ export function negocios(el) {
     if (meu !== pedido) return;
     acabou = true;
     pintar();
-    info.textContent = `${num(lista.length)} resultado(s) para "${t}".`;
+    info.textContent = `${num(lista.length)} ${lista.length === 1 ? "resultado" : "resultados"} para "${t}".`; info.hidden = false;
   }
   let tempoBusca;
   busca.addEventListener("input", () => {
@@ -620,16 +638,16 @@ export function negocios(el) {
       else if (!t) { lista = []; cursor = null; acabou = false; carregarMais(); }
     }, 400);
   });
-  function pintar() {
+  function pintar(soLinhas = false) {
     const total = filtroNeg === "todos" ? cn.total : TIPOS_NEG[filtroNeg] ? cn[filtroNeg] : null;
-    info.textContent = lista.length ? `Mostrando ${num(lista.length)}${total != null ? ` de ${num(total)}` : ""}.` : "";
+    if (!soLinhas) info.textContent = lista.length && !(acabou && total === lista.length) ? `Mostrando ${num(lista.length)}${total != null ? ` de ${num(total)}` : ""}.` : ""; info.hidden = !info.textContent;
     const t = document.createElement("table");
     const th = h("tr"); ["Negócio", "Tipo", "Dono", "Cidade", "Nota", "Reclamações", "Atualizado", ""].forEach((x) => th.appendChild(h("th", null, x)));
     const thead = h("thead"); thead.appendChild(th); const tb = h("tbody");
     lista.forEach((n) => {
       const r = D.notas.get("neg_" + n.id); const esc = ms(n.ocultoAte) > agora();
       const tr = h("tr");
-      const c0 = h("td"); c0.appendChild(pessoaCel({ nome: n.nome, fotoPerfil: n.foto }, n.categoria || "")); if (esc) c0.appendChild(selo("Escondido", "neutro"));
+      const c0 = h("td"); const cel = pessoaCel({ nome: n.nome, fotoPerfil: n.foto }, nomeArea(n)), so = h("span", "so-cel", `${TIPOS_NEG[n.tipo] || n.tipo}${nomeArea(n) ? " · " : ""}`); cel.querySelector("small").prepend(so); c0.appendChild(cel); if (esc) c0.appendChild(selo("Escondido", "neutro"));
       const dono = h("td"); const a = h("a", null, pessoa(n.donoId).nome || n.donoId); a.href = "#"; a.addEventListener("click", (e) => { e.preventDefault(); abrirFicha(n.donoId); }); dono.appendChild(a);
       const ac = h("td"); const w = h("div", "ad-acoes"); w.style.flexWrap = "nowrap";
       const link = h("a", "ad-bt", "Ver"); link.href = `${n.tipo === "imoveis" ? "imoveis.html" : ({ servicos: "servicos.html", delivery: "delivery.html", lojinha: "shopping.html", saude: "saude.html", automotivo: "automotivo.html" }[n.tipo])}?negocio=${encodeURIComponent(n.id)}`; link.target = "_blank";
@@ -1623,22 +1641,24 @@ function comResumo(el, lugares, desenhar) {
 }
 // "Atualizado às 14:05" e, para donos e moderação, contar de novo.
 const atualizadoEm = (r) => { const t = new Date(r.em), hoje = t.toDateString() === new Date().toDateString(); return `números de ${hoje ? "" : t.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) + ", "}${t.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`; };
-const btnAtualizar = (refazer) => (pode("moderar") ? [btn("Atualizar", "", async (b) => { b.textContent = "Contando…"; try { const r = await atualizarResumo((n) => { b.textContent = `Contando… ${num(n)}`; }); toast(r.feito ? "Números atualizados" : r.motivo === "rodando" ? "Já está contando. Volte em alguns minutos." : "Já está atualizado."); } finally { b.textContent = "Atualizar"; } refazer(); })] : []);
+const btnAtualizar = (refazer) => (pode("moderar") ? [btn("Atualizar os números", "", async (b) => { b.textContent = "Contando…"; toast("Contando de novo…"); try { const r = await atualizarResumo((n) => { b.textContent = `Contando… ${num(n)}`; }); toast(r.feito ? "Números atualizados" : r.motivo === "rodando" ? "Já está contando. Volte em alguns minutos." : "Já está atualizado."); } finally { b.textContent = "Atualizar os números"; } refazer(); })] : []);
 export function estatisticas(el) {
   const cid = cidadeEst && "cid_" + cidadeEst, lugar = bairroEst ? `bai_${cidadeEst}|${bairroEst}` : cid || (ufEst ? "uf_" + ufEst : "br");
   const lugares = [...new Set(["br", ufEst && "uf_" + ufEst, cid, lugar].filter(Boolean))];
   comResumo(el, lugares, (...r) => desenharEstatisticas(el, Object.fromEntries(r.map((x, i) => [lugares[i], x.x])), lugar, r[0]));
 }
 // Baixar em PDF ou Excel: o mesmo conteúdo, com a marca, quem baixou e o código (admin-documentos.js).
-const btnBaixar = (nome, montar) => btn("Baixar", "pri", () => abrirMenu("Baixar", [["PDF", "pdf"], ["Excel", "xlsx"]].map(([rot, f]) => [rot, async () => { toast("Preparando o documento…"); try { const { abas, capa } = montar(); await baixarDocumento(f, nome, abas, capa); } catch (e) { console.error(e); toast(e.message || "Não foi possível baixar agora."); } }])));
+const btnBaixar = (nome, montar) => btn("Baixar", "pri", () => abrirMenu("Baixar", [["PDF", "pdf"], ["Excel", "xlsx"]].map(([rot, f]) => [rot, async () => { try { const { abas, capa } = montar(); await baixarDocumento(f, nome, abas, capa); } catch (e) { console.error(e); toast(e.message || "Não foi possível baixar agora."); } }])));
 const porValor = (o) => Object.entries(o || {}).sort((a, b) => b[1] - a[1]);
 function desenharEstatisticas(el, R, lugar, geral) {
   const { br } = R, x = R[lugar], P = periodo(periodoEst), { mensal, rotulo } = P, S = br.s;
   const refazer = () => { el.replaceChildren(); estatisticas(el); };
   const topo = h("div", "ad-cab-acoes");
-  const cmp = h("button", "ad-chip", "Comparar com período anterior"); cmp.type = "button"; cmp.setAttribute("aria-pressed", String(compararEst));
+  const cmp = h("button", "ad-bt", compararEst ? "Parar de comparar" : "Comparar com o período anterior"); cmp.type = "button";
   cmp.addEventListener("click", () => { compararEst = !compararEst; refazer(); });
-  topo.append(seletorPeriodo(periodoEst, (v) => { periodoEst = v; refazer(); }), cmp, ...btnAtualizar(refazer), btnBaixar("estatisticas", () => ({ abas, capa })));
+  // Uma linha: lugar, Baixar e ⋯ (comparar, contar de novo); o período embaixo, em abas.
+  const barra = h("div", "ad-cab-linha"), extras = [cmp, ...btnAtualizar(refazer)];
+  topo.append(barra, seletorPeriodo(periodoEst, (v) => { periodoEst = v; refazer(); }));
   el.appendChild(cab("Estatísticas", `${rotulo[0].toUpperCase() + rotulo.slice(1)}${compararEst ? " · comparando com o período anterior" : ""} · ${atualizadoEm(geral)}`, topo));
   const g = h("div", "ad-grade");
   // Filtro em cascata Estado → Cidade → Bairro.
@@ -1647,7 +1667,7 @@ function desenharEstatisticas(el, R, lugar, geral) {
   const filtros = [filtro("estado", "Todos os estados", ufEst, porValor(br.uf).map(([u, n]) => [u, n, NOME_UF[u] || u]), (v) => { ufEst = v; cidadeEst = bairroEst = ""; })];
   if (ufEst) filtros.push(filtro("cidade", "Todas as cidades", cidadeEst, porValor(R["uf_" + ufEst].cid), (v) => { cidadeEst = v; bairroEst = ""; }));
   if (cidadeEst) filtros.push(filtro("bairro", "Todos os bairros", bairroEst, porValor(R["cid_" + cidadeEst].bai), (v) => { bairroEst = v; }));
-  topo.prepend(...filtros);
+  const lug = h("div", "ad-cab-lugar"); lug.append(...filtros); barra.append(lug, btnBaixar("estatisticas", () => ({ abas, capa })), ...extras, botaoMais(extras));
   // Cada cartão também vira uma aba do "Baixar tudo (Excel)"; a capa "Resumo" traz período, filtro e números principais.
   const abas = [];
   const addCartao = (o) => { abas.push({ nome: o.titulo, titulo: o.titulo, sub: o.sub, cabecalho: o.cabecalho, linhas: o.linhas, grafico: { tipo: o.grafico || "coluna", titulo: o.titulo }, total: o.total }); return cartao(o); };
@@ -1758,7 +1778,7 @@ export function relatorios(el) { comResumo(el, ["br"], (r) => desenharRelatorios
 function desenharRelatorios(el, geral) {
   const br = geral.x, S = br.s, P = periodo(periodoRel), { mensal, rotulo, dias } = P;
   const refazer = () => { el.replaceChildren(); relatorios(el); };
-  const topo = h("div", "ad-cab-acoes"); topo.append(seletorPeriodo(periodoRel, (v) => { periodoRel = v; refazer(); }), ...btnAtualizar(refazer));
+  const topo = h("div", "ad-cab-acoes"); const barra = h("div", "ad-cab-linha"), extras = btnAtualizar(refazer); topo.append(barra, seletorPeriodo(periodoRel, (v) => { periodoRel = v; refazer(); }));
   el.appendChild(cab("Relatórios", `${rotulo[0].toUpperCase() + rotulo.slice(1)} · ${atualizadoEm(geral)}`, topo));
   // Indicadores do período x o período anterior de mesmo tamanho.
   const dois = (m) => [somaDias(m, P.de, P.ate), somaDias(m, P.aDe, P.aAte)], soma2 = (l) => l.reduce((t, [a, b]) => [t[0] + a, t[1] + b], [0, 0]);
@@ -1839,7 +1859,7 @@ function desenharRelatorios(el, geral) {
     if (dd.length) extra.push(aba("Dia a dia", "Um retrato por dia", ["Dia", ...COL_DIA.map(([, r]) => r)], dd.map((d) => [d.id.split("-").reverse().join("/"), ...COL_DIA.map(([k]) => d[k] ?? "")]), "", { total: false }));
     return { abas: [...abas, ...extra], capa: { ...capa, indicadores: linhas } };
   };
-  topo.append(btnBaixar("relatorio", completo)); ac.append(btn("Conferir documento", "", () => conferirDocumento()));
+  barra.append(btnBaixar("relatorio", completo), ...extras, ...(extras.length ? [botaoMais(extras)] : [])); ac.append(btn("Conferir documento", "", () => conferirDocumento()));
   outras.push(btn("Resumo", "", () => baixarCSV("resumo", ["Indicador", "Período", "Período anterior"], linhas, null, { titulo: "Resumo do período", periodo: capa.periodo })),
     btn("Negócios", "", planilhaNegocios), btn("Denúncias", "", planilhaDenuncias), btn("Reclamações", "", planilhaReclamacoes));
   el.insertBefore(comp, g);

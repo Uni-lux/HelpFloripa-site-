@@ -4,7 +4,7 @@
 // =====================================================
 import { C, D, ms, data, dataHora, idade, nomeCidade, estado, agora, DIA, toast, pode, juntarPessoa, TIPOS_NEG, MOTIVOS_DEN, MOTIVOS_QX } from "./admin-base.js?v=70";
 import { percorrer, lerFirme } from "./admin-resumo.js?v=2";
-import { baixarCSV, num } from "./graficos.js?v=9";
+import { baixarCSV, num } from "./graficos.js?v=10";
 import { nivelPlano, nomePlano } from "./planos-base.js?v=18";
 
 const POR_ARQUIVO = 50000;

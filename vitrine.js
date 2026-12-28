@@ -1284,7 +1284,7 @@ export function abrirDetalhe(n, opcoes = {}) {
       const url = /^[a-z0-9._]{3,30}$/.test(nick) && slug ? `${location.origin}/@${nick}/${slug}` : new URL(`${PAGINA_TIPO[tipo]}?negocio=${encodeURIComponent(neg.id)}`, location.href).href;
       b.disabled = true;
       try {
-        const { compartilharPerfil } = await import("./qr.js?v=1");
+        const { compartilharPerfil } = await import("./qr.js?v=2");
         const r = await compartilharPerfil({ nome: n.nome || NOMES_TIPO[tipo], rotulo: NOMES_TIPO[tipo], cor: CORES_TIPO[tipo], url, foto: urlSegura(n.foto), arquivo: `${slug || "perfil"}-help-floripa.png` });
         if (r === "copiado") toast("Link copiado");
         if (r) contar("compartilhar");

@@ -1,5 +1,8 @@
 package br.com.helpfloripa.app;
 
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Context;
@@ -9,6 +12,7 @@ import android.os.Build;
 import android.os.Environment;
 import android.provider.MediaStore;
 import android.util.Base64;
+import androidx.core.app.NotificationCompat;
 import androidx.core.content.FileProvider;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -26,6 +30,9 @@ import org.json.JSONObject;
  * O que o WebView do Android não faz sozinho (14/12/2026). O site (app-nativo.js) usa:
  * - baixar({ nome, mime, dados }) — dados em base64: salva em Downloads (fotos e vídeos na Galeria, pasta Help Floripa).
  *   Antes, "Baixar meus dados", as planilhas, o QR e "Salvar foto" não faziam nada no app.
+ *   Com id, a notificação vai de "Baixando…" a "Download concluído" (tocar abre o arquivo). Devolve onde ficou e o endereço dele.
+ * - andamento({ id, nome, texto }) — a mesma notificação enquanto a página ainda prepara o arquivo; texto vazio tira.
+ * - abrir({ uri, mime }) — abre um arquivo baixado por aqui.
  * - compartilhar({ titulo, texto, arquivos: [{ nome, mime, dados }] }) — abre o "Compartilhar" do Android
  *   (o WebView não tem navigator.share).
  */
@@ -88,11 +95,61 @@ public class HFAppPlugin extends Plugin {
         return true;
     }
 
+    // ---------- notificação do download (28/12/2026, pedido do dono: não dava para saber se tinha baixado) ----------
+    private static final String CANAL_BAIXAR = "hf_downloads";
+    private static final int ID_BAIXAR = 7350;
+    private static final java.util.Map<String, String> BAIXADOS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private NotificationCompat.Builder notif(String nome) {
+        Context c = getContext();
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        if (nm.getNotificationChannel(CANAL_BAIXAR) == null) {
+            NotificationChannel ch = new NotificationChannel(CANAL_BAIXAR, "Downloads", NotificationManager.IMPORTANCE_LOW);
+            ch.setDescription("Arquivos que você baixa no Help Floripa");
+            ch.setShowBadge(false);
+            nm.createNotificationChannel(ch);
+        }
+        return new NotificationCompat.Builder(c, CANAL_BAIXAR).setSmallIcon(R.drawable.ic_stat_hf).setColor(Notificador.CIANO)
+            .setContentTitle(nome).setSilent(true).setOnlyAlertOnce(true);
+    }
+    private void avisar(String id, NotificationCompat.Builder b) {
+        try { getContext().getSystemService(NotificationManager.class).notify("baixa-" + id, ID_BAIXAR, b.build()); } catch (Exception ignored) {}
+    }
+    private void tirar(String id) {
+        try { getContext().getSystemService(NotificationManager.class).cancel("baixa-" + id, ID_BAIXAR); } catch (Exception ignored) {}
+    }
+    /** A página pode sair no meio: a notificação de andamento some sozinha em 3 minutos. */
+    private void andando(String id, String nome, String texto) {
+        avisar(id, notif(nome).setContentText(texto).setProgress(0, 0, true).setCategory(NotificationCompat.CATEGORY_PROGRESS).setTimeoutAfter(180000L));
+    }
+    private static Intent verArquivo(Uri uri, String mime) {
+        return new Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+    }
+
+    @PluginMethod
+    public void andamento(PluginCall call) {
+        String id = call.getString("id", ""), texto = call.getString("texto", "");
+        if (id.isEmpty()) { call.resolve(); return; }
+        if (texto.isEmpty()) tirar(id); else andando(id, limparNome(call.getString("nome", "arquivo")), texto);
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void abrir(PluginCall call) {
+        // Só o que foi baixado por aqui: a página não escolhe outro endereço.
+        String uri = call.getString("uri", ""), mime = BAIXADOS.get(uri);
+        if (mime == null) { call.reject("Arquivo desconhecido"); return; }
+        try { getActivity().startActivity(verArquivo(Uri.parse(uri), mime)); call.resolve(); }
+        catch (Exception e) { call.reject("Nenhum aplicativo abre este arquivo."); }
+    }
+
     @PluginMethod
     public void baixar(PluginCall call) {
+        final String id = call.getString("id", "");
         final String nome = limparNome(call.getString("nome", "arquivo"));
         final String mime = call.getString("mime", "application/octet-stream");
         try {
+            if (!id.isEmpty()) andando(id, nome, "Baixando…");
             byte[] bytes = lerDados(call.getString("dados", ""));
             JSObject r = new JSObject();
             if (Build.VERSION.SDK_INT >= 29) {
@@ -115,6 +172,10 @@ public class HFAppPlugin extends Plugin {
                 v.put(MediaStore.MediaColumns.IS_PENDING, 0);
                 cr.update(uri, v, null, null);
                 r.put("onde", imagem || video ? "galeria" : "downloads");
+                r.put("uri", uri.toString());
+                BAIXADOS.put(uri.toString(), mime);
+                if (!id.isEmpty()) avisar(id, notif(nome).setContentText("Download concluído · " + (imagem || video ? "Galeria" : "Downloads") + " › " + PASTA).setAutoCancel(true)
+                    .setContentIntent(PendingIntent.getActivity(getContext(), id.hashCode(), verArquivo(uri, mime), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE)));
             } else {
                 // Android 8 e 9: sem permissão para a pasta pública; abre o "Compartilhar/Salvar em" do sistema.
                 File f = noCache(nome, bytes);
@@ -124,9 +185,11 @@ public class HFAppPlugin extends Plugin {
                 i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                 getActivity().startActivity(Intent.createChooser(i, "Salvar " + nome));
                 r.put("onde", "compartilhar");
+                if (!id.isEmpty()) tirar(id);
             }
             call.resolve(r);
         } catch (Exception e) {
+            if (!id.isEmpty()) tirar(id);
             call.reject("Não deu para salvar o arquivo.");
         }
     }

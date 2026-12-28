@@ -8,6 +8,7 @@
 // Vale em cada janela (também nos quadros da rede.html), usando o Capacitor da janela de cima.
 // Ligado pelo sem-menu-imagem.js.
 // =====================================================
+import { comecarDownload } from "./baixando.js?v=1";
 const topo = (() => { try { return window.top; } catch { return window; } })();
 const cap = (() => { try { return topo.Capacitor; } catch { return null; } })();
 const app = (() => {
@@ -17,17 +18,6 @@ const app = (() => {
     return ok ? cap.Plugins.HFApp : null;
   } catch { return null; }
 })();
-
-// Avisinho na tela (sem depender do resto do site).
-function aviso(txt) {
-  const d = document.createElement("div");
-  d.textContent = txt;
-  d.setAttribute("role", "status");
-  d.style.cssText = "position:fixed;z-index:9999;left:50%;bottom:96px;transform:translateX(-50%);max-width:min(440px,calc(100vw - 32px));"
-    + "padding:10px 16px;border-radius:14px;background:rgba(20,24,28,.94);color:#fff;font:600 14px/1.35 system-ui,sans-serif;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.35)";
-  document.body.appendChild(d);
-  setTimeout(() => d.remove(), 2600);
-}
 
 const blobs = new Map();
 const paraBase64 = (blob) => new Promise((ok, erro) => {
@@ -53,21 +43,27 @@ async function lerArquivo(href, nome) {
   return { mime: blob.type || mimeDoNome(nome), dados: await paraBase64(blob) };
 }
 
-export async function baixarNoApp(href, nome, reserva) {
+// b: o aviso já aberto por quem preparou o arquivo (baixando.js); sem ele, abre um aqui.
+export async function baixarNoApp(href, nome, reserva, b = null) {
+  b ||= comecarDownload(nome || "arquivo", "Baixando…");
   try {
     const { mime, dados } = await lerArquivo(href, nome);
-    const r = await app.baixar({ nome: nome || "arquivo", mime, dados });
-    if (r?.onde === "galeria") aviso("Salvo na Galeria (pasta Help Floripa)");
-    else if (r?.onde === "downloads") aviso(`“${nome}” salvo em Downloads`);
+    const r = await app.baixar({ id: b.id, nome: nome || "arquivo", mime, dados });
+    if (r?.onde === "compartilhar") { b.sair(); return; } // Android 8 e 9: a pessoa escolhe onde salvar
+    // App de antes de 28/12/2026 não diz onde ficou o arquivo: sem o "Abrir".
+    const abrir = r?.uri && typeof app.abrir === "function" ? () => app.abrir({ uri: r.uri, mime }).catch(() => comecarDownload(nome).erro("Nenhum aplicativo deste celular abre este arquivo.")) : null;
+    b.pronto(r?.onde === "galeria" ? "Galeria" : "Downloads", abrir);
   } catch {
     // Arquivo de outro endereço que a página não consegue ler: abre no navegador do celular, que baixa.
-    if (reserva && /^https?:/i.test(href)) { reserva(); return; }
-    aviso("Não deu para salvar o arquivo.");
+    if (reserva && /^https?:/i.test(href)) { b.sair(); reserva(); return; }
+    b.erro();
   }
 }
 
 if (app && !window.__hfAppNativo) {
   window.__hfAppNativo = true;
+  // Andamento na barra de notificações do Android (texto vazio = tira).
+  window.__hfBaixaApp = { andamento(id, nome, texto) { try { if (typeof app.andamento === "function") app.andamento({ id, nome, texto })?.catch?.(() => {}); } catch {} } };
   // Guarda os blobs criados aqui: o link blob: não pode ser lido de volta por fetch (a CSP das páginas bloqueia).
   const criar = URL.createObjectURL.bind(URL), revogar = URL.revokeObjectURL.bind(URL);
   URL.createObjectURL = (obj) => { const u = criar(obj); if (obj instanceof Blob) blobs.set(u, obj); return u; };
@@ -79,7 +75,7 @@ if (app && !window.__hfAppNativo) {
   // Links criados no código e clicados com a.click() (a maioria): nem sempre estão na página.
   const clicar = HTMLAnchorElement.prototype.click;
   HTMLAnchorElement.prototype.click = function () {
-    if (ehDownload(this)) { const a = this; baixarNoApp(a.href, nomeDe(a), () => { a.removeAttribute("download"); a.target = "_blank"; clicar.call(a); }); return; }
+    if (ehDownload(this)) { const a = this; baixarNoApp(a.href, nomeDe(a), () => { a.removeAttribute("download"); a.target = "_blank"; clicar.call(a); }, a._hfBaixa); return; }
     return clicar.call(this);
   };
   document.addEventListener("click", (e) => {

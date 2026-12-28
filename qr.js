@@ -6,6 +6,7 @@
 // - compartilharPerfil(...): manda a arte JUNTO com o texto e o link (WhatsApp e outros apps recebem a imagem);
 //   onde o aparelho não manda arquivo, manda só o texto com o link; sem compartilhar, copia o link.
 // =====================================================
+import { comecarDownload, salvarArquivo } from "./baixando.js?v=1";
 let gerador = null;
 async function qr(texto) {
   gerador ||= import("./qrcode-gerador.js?v=1").then((m) => m.default);
@@ -100,8 +101,6 @@ export async function compartilharPerfil({ nome = "", rotulo = "", cor, url, fot
 
 // Baixar a arte (para imprimir).
 export async function baixarArte(opcoes, nomeArquivo) {
-  const blob = await artePerfil(opcoes);
-  const l = document.createElement("a"); l.href = URL.createObjectURL(blob); l.download = nomeArquivo;
-  document.body.appendChild(l); l.click(); l.remove();
-  setTimeout(() => URL.revokeObjectURL(l.href), 5000);
+  const aviso = comecarDownload(nomeArquivo);
+  try { salvarArquivo(await artePerfil(opcoes), nomeArquivo, aviso); } catch (e) { aviso.sair(); throw e; }
 }

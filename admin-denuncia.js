@@ -8,7 +8,7 @@
 // =====================================================
 import { C, D, h, toast, dataHora, abrirFicha, TIPOS_NEG } from "./admin-base.js?v=70";
 import { lerComGuardado, CAMPO_DONO } from "./guardar.js?v=1";
-import { cartaoDoc, linkDocOk } from "./documentos.js?v=1";
+import { cartaoDoc, linkDocOk } from "./documentos.js?v=2";
 import { chamarFuncao } from "./funcoes.js?v=9";
 import { confirmarHF } from "./confirmar.js?v=32";
 import { criarPlayerAudio } from "./audio-ondas.js?v=8";

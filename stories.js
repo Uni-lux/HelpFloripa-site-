@@ -17,7 +17,7 @@ import {
   fotosDoPost, urlSegura, lerResumosEstrelas, escolherLocal as escolherLugar, CORES_FIG, temaFig, comMencoes, uidsMencionados,
   responderNoChat, cartaoRespostaCaixa, comPerfilDeQuemRespondeu, fecharFolha, ajudaPublico, votosDaEnquete
 , proteger, ehProtegido, ligarStorage, publicacaoGuardada, abrirCompositor, abrirCompositorCom
-} from "./rede.js?v=279";
+} from "./rede.js?v=280";
 import { FILTROS, semFiltro, aplicarFiltro, imagemFiltrada, FiltroGL } from "./filtros-foto.js?v=4";
 import { lerPlano, nivelPlano } from "./planos-base.js?v=18";
 import { combinaPublico, leitorDe, temPublico, resumoPublico, publicoParaGravar } from "./publico-alvo.js?v=1";
@@ -5722,7 +5722,7 @@ function salvarFotoFlash(s) {
   try {
     const a = document.createElement("a"); a.href = s.midia; a.download = `flash-${new Date(ms(s.criadoEm) || Date.now()).toISOString().slice(0, 16).replace(/[:T]/g, "-")}.jpg`;
     a.target = "_blank"; a.rel = "noopener"; document.body.appendChild(a); a.click(); a.remove();
-    toast("Foto do flash salva");
+    if (!window.__hfAppNativo) toast("Foto do flash salva"); // no app quem avisa é o baixando.js
   } catch { toast("Não foi possível salvar a foto."); }
 }
 // Link do flash (feed.html?flash=ID): compartilha pelo celular ou copia.

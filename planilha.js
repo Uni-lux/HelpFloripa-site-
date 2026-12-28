@@ -11,6 +11,7 @@
 // neste arquivo". Por isso cada parte segue o esquema à risca (validado com o
 // Open XML SDK da Microsoft).
 // =====================================================
+import { salvarArquivo } from "./baixando.js?v=1";
 const enc = new TextEncoder();
 // Texto seguro para XML: escapa & < > " e tira caracteres que o XML não aceita
 // (controles, U+FFFE/U+FFFF e metades soltas de emoji).
@@ -432,9 +433,5 @@ export function baixarPlanilhaMulti(nome, abas, opcoes) {
   baixar(nome, gerarXlsxMulti(abas, opcoes));
 }
 function baixar(nome, blob) {
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = `${String(nome).replace(/[\\/:*?"<>|]+/g, "-")}-${new Date().toISOString().slice(0, 10)}.xlsx`;
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  salvarArquivo(blob, `${String(nome).replace(/[\\/:*?"<>|]+/g, "-")}-${new Date().toISOString().slice(0, 10)}.xlsx`);
 }

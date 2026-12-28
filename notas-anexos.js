@@ -4,7 +4,7 @@
 // nada se perde, sobe quando ela volta. Anexo da nota: { id, tipo: imagem|audio|arquivo, nome, tam, dur?, em, url | pend: true }.
 // Usado pelas Notas e pelo "Guardar nas Notas" das Mensagens.
 // =====================================================
-import { comoDocumento, enviarArquivo, problemaDoc, TIPOS_TEXTO, MAX_DOC } from "./documentos.js?v=1";
+import { comoDocumento, enviarArquivo, problemaDoc, TIPOS_TEXTO, MAX_DOC } from "./documentos.js?v=2";
 
 export const MAX_ANEXOS = 20;
 const ALFA = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
