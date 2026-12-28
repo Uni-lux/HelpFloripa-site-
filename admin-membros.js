@@ -4,7 +4,7 @@
 // Quem vê o quê: dono = tudo; moderação = tudo menos dos donos e o que é sobre ela mesma; suporte e comercial = os próprios
 // números (dos outros, só nome, função e situação). O servidor (função moderacao) também não deixa decidir sobre si mesmo.
 // =====================================================
-import { C, D, h, ms, DIA, agora, data, dataHora, relativo, avatar, toast, modal, opcoes, pode, PAPEIS, DESC_PAPEIS, nomeEquipe, fnMod, abrirFicha, paginar, fluxoAviso, MOTIVOS_DEN } from "./admin-base.js?v=70";
+import { C, D, h, ms, DIA, agora, data, dataHora, relativo, avatar, toast, modal, opcoes, pode, PAPEIS, DESC_PAPEIS, nomeEquipe, fnMod, abrirFicha, paginar, fluxoAviso, MOTIVOS_DEN } from "./admin-base.js?v=71";
 import { STATUS } from "./equipe-canais.js?v=3";
 
 export const MOTIVOS_REP = { demora: "Demora", grosseria: "Grosseria", nao_resolveu: "Não resolveu", errado: "Informação errada", dados: "Uso indevido de dados", ofensa: "Ofensa", ameaca: "Ameaça", golpe: "Golpe", spam: "Spam", outro: "Outro" };

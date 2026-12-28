@@ -3,9 +3,8 @@
 // módulo e a página da Comunidade também (sem carregar o rede.js). Estilo próprio, injetado só quando a página não
 // tem o rede.css (que já traz o mesmo estilo).
 // =====================================================
-import { ligarQuadro, casca } from "./quadro-rede.js?v=6";
-import { ligarDeslizarFlash } from "./deslizar-flash.js?v=30";
-// Início não é uma aba da rede: abre a página por cima, como a casinha do topo (28/12/2026, pedido do dono: 6 ícones).
+import { ligarQuadro, casca } from "./quadro-rede.js?v=7";
+import { ligarDeslizarFlash } from "./deslizar-flash.js?v=31";
 export const ITENS_BARRA = [
   ["inicio", "index.html", "casa", "Início"],
   ["diario", "feed.html", "feed", "Diário"],
@@ -82,8 +81,8 @@ function estilo() {
 const svg = (k) => `<svg class="i bi" viewBox="0 0 24 24" aria-hidden="true">${ICONES[k]}</svg>`;
 
 // Monta a barra (uma vez por página). ativo = "diario" | "explorar" | "comunidade" | "mensagens" | "perfil" | "".
-// Topo e barra de baixo que acompanham o dedo (como Instagram, X e TikTok): ao descer, o topo sobe e a barra desce na
-// mesma medida da rolagem; ao subir, voltam. Quando o dedo para no meio, completam o movimento por requestAnimationFrame
+// Topo que acompanha o dedo: ao descer ele sobe na mesma medida da rolagem; ao subir, volta. A barra de baixo e o "+" ficam SEMPRE parados, igual em
+// todas as abas, no app e no navegador (28/12/2026, print do dono: no Início ela sumia e nas outras não; no Diário do app sobrava uma faixa preta). Quando o dedo para no meio, completam o movimento por requestAnimationFrame
 // (funciona com "remover animações" ligado, que desliga as transições do CSS). --topo-desl leva as faixas presas logo
 // abaixo do topo (abas, filtros da Comunidade) junto.
 export function ligarTopoQueSome() {
@@ -91,16 +90,12 @@ export function ligarTopoQueSome() {
   window.__hfTopoSome = true;
   const raiz = document.documentElement, corpo = document.body;
   let ultimo = Math.max(0, scrollY), desl = 0, H = 0, anim = 0, tFim = 0;
-  const pecas = () => ({ t: document.querySelector("header.topo"), b: document.getElementById("barraRede"), f: document.querySelectorAll(".fab-hf") });
+  const pecas = () => ({ t: document.querySelector("header.topo") });
   const aplicar = (v) => {
     desl = v;
-    const { t, b, f } = pecas();
-    const k = H ? v / H : 0;
+    const { t } = pecas();
     if (t) t.style.transform = v ? `translate3d(0, ${-v}px, 0)` : "";
     raiz.style.setProperty("--topo-desl", v + "px");
-    const bh = b ? b.offsetHeight + 2 : 0;
-    if (b) b.style.transform = k ? `translate3d(0, ${(k * bh).toFixed(1)}px, 0)` : "";
-    f.forEach((x) => { x.style.transform = k ? `translate3d(0, ${(k * bh).toFixed(1)}px, 0)` : ""; });
     corpo.classList.toggle("topo-some", H > 0 && v >= H - 1);
   };
   const animar = (alvo) => {
@@ -115,7 +110,7 @@ export function ligarTopoQueSome() {
     anim = requestAnimationFrame(passo);
   };
   addEventListener("scroll", () => {
-    if (raiz.classList.contains("app-cobre")) { ultimo = Math.max(0, scrollY); return; } // quem rola é a tela do app (tela-nativa.js)
+    if (raiz.classList.contains("app-cobre")) { ultimo = Math.max(0, scrollY); if (desl) { cancelAnimationFrame(anim); clearTimeout(tFim); aplicar(0); } return; } // quem rola é a tela do app (tela-nativa.js)
     H = pecas().t?.offsetHeight || 0;
     const y = Math.max(0, scrollY), d = y - ultimo;
     ultimo = y;

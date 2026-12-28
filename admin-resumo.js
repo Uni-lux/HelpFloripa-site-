@@ -3,7 +3,7 @@
 // pronto de cada lugar. Sem a função publicada, conta neste aparelho com o mesmo código (resumo-base.js), em páginas.
 // Também: percorrer() lê uma coleção inteira em páginas (planilhas), sem teto e sem guardar tudo na memória.
 // =====================================================
-import { C, D } from "./admin-base.js?v=70";
+import { C, D } from "./admin-base.js?v=71";
 import { chamarFuncao } from "./funcoes.js?v=9";
 import { montarResumo, cidadesNovas, somaDias, diaBR } from "./resumo-base.js?v=1";
 import { nivelPlano, PLANOS } from "./planos-base.js?v=18";

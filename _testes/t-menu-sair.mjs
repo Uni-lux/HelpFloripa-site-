@@ -9,7 +9,7 @@ let p = await entrar(ctx, "admin", "index.html");
 await p.waitForTimeout(2500);
 await p.tap("#btnMenu");
 await p.waitForSelector("#gavetaPainel", { timeout: 10000 }).catch(() => {});
-await p.waitForFunction(() => !document.getElementById("gavetaPainelSub")?.textContent.includes("Conferindo"), null, { timeout: 10000 }).catch(() => {});
+await p.waitForFunction(() => !document.getElementById("gavetaPainel") === null, null, { timeout: 10000 }).catch(() => {});
 console.log("admin menu:", await p.evaluate(() => ({ tem: !!document.getElementById("gavetaPainel"), badge: document.getElementById("gavetaPainelBadge")?.textContent, hidden: document.getElementById("gavetaPainelBadge")?.hidden, sub: document.getElementById("gavetaPainelSub")?.textContent, href: document.getElementById("gavetaPainel")?.getAttribute("href") })));
 await p.locator("#gavetaPainel").scrollIntoViewIfNeeded();
 await p.screenshot({ path: "saida/menu-admin.png" });

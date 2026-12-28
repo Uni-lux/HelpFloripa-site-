@@ -11,12 +11,12 @@
 // Não atrapalha: começa a 24 px das bordas (o "voltar" do celular usa as bordas), ignora campos, vídeos e
 // janelas abertas; carrossel só fica com o gesto se ainda pode rolar para aquele lado.
 
-import { casca } from "./quadro-rede.js?v=6";
+import { casca } from "./quadro-rede.js?v=7";
 
 const CAMADAS = [
   ".folha.aberta:not(.eh-pagina)", ".story-visor", ".flash-criar", ".visor-exp", ".reels", "div.hfc", ".hf-confirma-fundo",
   ".pa-pagina", ".foto-grande", ".pp-previa", ".hfe-fundo", ".esc-lista", ".pv-fundo", ".pl-fundo", ".vt-local-fundo",
-  ".vt-modal", ".cm-modal", ".hf-den", ".hf-aval", ".hfl", ".cr-fundo", ".nt-ed", ".nt-folha-fundo", ".gaveta.aberta", ".chat-gaveta.aberta", ".painel.aberto", "dialog[open]", ".dc-fundo", ".cm-fundo", ".hp-fundo", ".pc-fundo", ".vc-fundo", ".exp-busca:not([hidden])", ".nt-comp.digitando", ".topico",
+  ".vt-modal", ".cm-modal", ".hf-den", ".hf-aval", ".hfl", ".cr-fundo", ".nt-ed", ".nt-folha-fundo", "body.gaveta-aberta .gaveta", ".chat-gaveta.aberta", ".painel.aberto", "dialog[open]", ".dc-fundo", ".cm-fundo", ".hp-fundo", ".pc-fundo", ".vc-fundo", ".exp-busca:not([hidden])", ".nt-comp.digitando", ".topico",
 ].join(",");
 // Janela aberta de verdade? As folhas do perfil (usuarios.html) ficam no HTML com aria-modal="true" mesmo FECHADAS:
 // antes qualquer [aria-modal] contava como janela aberta e, por isso, o Perfil não deslizava (04/11/2026).

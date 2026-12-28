@@ -3,19 +3,19 @@
 // Os dados chegam ao vivo pelo rede.js (ouvirAvisos) e são desenhados pela lista comum com o painel do sino (avisos-lista.js).
 // Dentro da rede abre por cima da aba e, no app, é desenhada por ele (tela-nativa.js, tela "avisos").
 // =====================================================
-import { irPagina, casca } from "./quadro-rede.js?v=6";
+import { irPagina, casca } from "./quadro-rede.js?v=7";
 import {
   $, erroAmigavel, toast, fb, eu, dados, refUsuario, ganchos, iniciarRede, carregarMeusSeguindo, seguindoCerto, botaoSeguir, montarBarraRede, pintarBarraRede,
   ouvirAvisos, aoMudarAvisos, atualizarAvisos, avisosVistosEm, marcarAvisosVistos, abrirComentarios, abrirResultadoEnquete, abrirOpcoes
-} from "./rede.js?v=280";
+} from "./rede.js?v=281";
 import { linkReclamacao } from "./avisos-reclamacoes.js?v=18";
 import { linkEquipe } from "./avisos-equipe.js?v=3";
 import { criarLista, esqueletoNt } from "./avisos-lista.js?v=31";
 import { textoAviso, detalheEnquete, guardarCopia, lerCopia, criarMiniaturas } from "./avisos-copia.js?v=2";
 import { docsPorIds } from "./leituras.js?v=9";
-import { ligarPuxar } from "./puxar-atualizar.js?v=29";
+import { ligarPuxar } from "./puxar-atualizar.js?v=30";
 import { pilulaNovidades } from "./novidades.js?v=1";
-import { ligarTelaNativa } from "./tela-nativa.js?v=22";
+import { ligarTelaNativa } from "./tela-nativa.js?v=23";
 
 let vistoAntes = 0, ultimo = null, abriuPedida = false, lista = null, tela = null, temAlgo = false;
 const minis = new Map();

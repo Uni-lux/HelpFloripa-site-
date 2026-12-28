@@ -10,8 +10,8 @@
 import {
   $, el, icone, fb, eu, dados, numero, toast, erroAmigavel, criarFolha, abrirFolha, fotosDoPost, ms, paraData,
   tempoRelativo, obterPerfil, nomeCidade, ganchos
-} from "./rede.js?v=280";
-import { secaoGrafico, secaoHoras } from "./estatisticas-post.js?v=246";
+} from "./rede.js?v=281";
+import { secaoGrafico, secaoHoras } from "./estatisticas-post.js?v=247";
 import { lerStats, listaDias, somarPeriodo } from "./estat-negocio.js?v=2";
 import { lerPlano, nivelPlano } from "./planos-base.js?v=18";
 
@@ -134,7 +134,7 @@ function montar(corpo, D, dias, trocarPeriodo) {
       const n2 = el("span", "nums"); n2.append(el("b", null, numero(pont.get(p.id) || 0)), el("small", null, "pontos"));
       l.append(el("span", "pos", String(i + 1)), th, tx, nums, n2);
       l.title = "Pontos: curtida 1, comentário 2, salvo 2";
-      l.addEventListener("click", () => { location.href = `feed.html?post=${encodeURIComponent(p.id)}`; });
+      l.addEventListener("click", () => { const u = `feed.html?post=${encodeURIComponent(p.id)}`; if (window.__hfIrPagina) window.__hfIrPagina(u); else location.href = u; });
       s.appendChild(l);
     });
     corpo.appendChild(s);

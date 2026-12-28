@@ -50,15 +50,17 @@ body.gaveta-aberta .gaveta { transform: none; visibility: visible; }
 .gaveta-item:focus-visible, .gaveta-perfil:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .gaveta-badge { min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; border-radius: 10px; background: #ff3b5c; color: #fff; font-size: 11px; font-weight: 800; display: grid; place-items: center; }
 .gaveta-item .rot small { display: block; font-size: 12.5px; font-weight: 500; color: var(--muted); }
-.gaveta-item .rot small.pend { color: #ff3b5c; }
 .gaveta-tema { display: flex; margin: 2px 18px 8px; border-radius: 10px; background: var(--panel-2); }
 .gaveta-tema button { flex: 1; min-height: 38px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 10px; background: none; cursor: pointer; font: inherit; font-size: 13px; font-weight: 650; color: var(--muted); }
 .gaveta-tema button[aria-pressed="true"] { background: var(--text); color: #fff; }
 :root[data-theme="dark"] .gaveta-tema button[aria-pressed="true"] { color: #000; }
 .gaveta-rodape { margin-top: auto; border-top: 1px solid var(--line); padding-top: 6px; color: var(--muted); font-size: 12px; }
-.gaveta-rodape .links { display: flex; flex-wrap: wrap; gap: 0 16px; padding: 6px 18px 0; }
-.gaveta-rodape .links a { display: inline-flex; align-items: center; min-height: 32px; }
-.gaveta-rodape > small { display: block; padding: 4px 18px 0; font-size: 11px; }
+.gaveta-rodape .links { display: flex; justify-content: space-between; padding: 0 18px; font-size: 13px; }
+.gaveta-rodape .links a { display: inline-flex; align-items: center; min-height: 44px; }
+.gaveta-fim { display: flex; align-items: center; gap: 14px; padding: 8px 18px 0; } .gaveta-fim small { font-size: 11.5px; line-height: 1.55; white-space: nowrap; }
+.gaveta-unilux { flex: none; } .gaveta-unilux img { display: block; height: 24px; width: auto; }
+.gaveta-unilux .ul-claro { display: none; } :root[data-theme="light"] .gaveta-unilux .ul-claro { display: block; } :root[data-theme="light"] .gaveta-unilux .ul-escuro { display: none; }
+.gaveta.ja, .gaveta.ja + *, .gaveta-fundo.ja { transition: none; }
 .gaveta-sair { width: 100%; color: var(--danger, #e5484d); }
 `;
   document.head.appendChild(st);
@@ -134,10 +136,13 @@ const SECOES_MENU = [
   ]]
 ];
 const perfilMenu = { nome: "", nick: "", foto: "", logado: null };
+// Nome, foto e equipe ficam no aparelho (saem junto com a conta: confirmar.js): o menu já abre completo, sem nada chegando atrasado (28/12/2026).
+const lerJson = (k) => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch { return null; } };
+{ const g = lerJson("hf-menu-perfil"); if (g?.uid) Object.assign(perfilMenu, { nome: g.nome || "", nick: g.nick || "", foto: g.foto || "", guardado: true }); }
 // Sem conta, o menu mostra só as páginas que abrem sem login (o resto levaria ao login de qualquer jeito
 // e não precisa ficar à mostra): ajuda, segurança, contato, institucionais, termos e privacidade.
 const PUBLICAS_MENU = new Set(["ajuda.html", "seguranca.html", "sobre.html"]);
-const ehVisitante = () => perfilMenu.logado !== true && !window.firebaseAuth?.currentUser;
+const ehVisitante = () => perfilMenu.logado !== true && !(perfilMenu.logado === null && perfilMenu.guardado) && !window.firebaseAuth?.currentUser;
 let gaveta = null;
 function temaAtual() { try { return JSON.parse(localStorage.getItem("hf-chat-config") || "{}").tema || "sistema"; } catch { return "sistema"; } }
 function aplicarTema(tema) {
@@ -184,9 +189,6 @@ function montarGaveta() {
       if (href === aqui || (href.startsWith(aqui + "?") && location.search && href.endsWith(location.search))) a.setAttribute("aria-current", "page");
       const i = el("span", "ic"); i.appendChild(iconeMenu(ic));
       a.append(i, el("span", "rot", rot));
-      // Guarda onde o menu estava rolado (abre no mesmo lugar na página seguinte) e,
-      // se o link é da mesma página (ex.: "Perto de você" estando no início), fecha o menu.
-      a.addEventListener("click", () => { guardarRolagem(); fecharGaveta(); });
       sec.appendChild(a);
     });
     g.appendChild(sec);
@@ -201,18 +203,30 @@ function montarGaveta() {
   });
   tsec.appendChild(seg);
   g.appendChild(tsec);
+  // O menu continua aberto por trás da página que ele abre: o voltar cai nele, no mesmo lugar (28/12/2026, pedido do dono). Só fecha se o link é daqui.
+  g.addEventListener("click", (e) => {
+    const a = e.target.closest?.("a[href]"); if (!a || a.target === "_blank") return; guardarRolagem();
+    const u = new URL(a.href, location.href); if ((u.pathname.split("/").pop() || "index.html") === aqui) { fecharGaveta(); return; }
+    try { sessionStorage.setItem(CHAVE_VOLTA, location.pathname + location.search); } catch {}
+  });
   // Rodapé
   const rod = el("div", "gaveta-rodape");
   const links = el("div", "links");
-  [["termos.html", "Termos de Uso"], ["privacidade.html", "Privacidade"], ["contato.html", "Contato"], ["https://www.instagram.com/help_floripa", "Instagram"]].forEach(([h, r]) => {
+  [["termos.html", "Termos"], ["privacidade.html", "Privacidade"], ["contato.html", "Contato"], ["https://www.instagram.com/help_floripa", "Instagram"]].forEach(([h, r]) => {
     const a = el("a", null, r); a.href = h;
     if (h.startsWith("https:")) { a.target = "_blank"; a.rel = "noopener noreferrer"; }
     links.appendChild(a);
   });
   const sair = el("button", "gaveta-item gaveta-sair"); sair.type = "button"; sair.id = "gavetaSair"; { const i = el("span", "ic"); i.appendChild(iconeMenu("sair")); sair.append(i, el("span", "rot", "Sair da conta")); }
   // A mesma janela "Sair da conta?" das configurações e das mensagens.
-  sair.addEventListener("click", () => import("./confirmar.js?v=32").then((m) => m.sairDaConta()));
-  rod.append(sair, links, el("small", null, `© 2025–${new Date().getFullYear()} Help Floripa · CNPJ\u00a061.935.934/0001\u201100`));
+  sair.addEventListener("click", () => import("./confirmar.js?v=33").then((m) => m.sairDaConta()));
+  // Assinatura da dona da marca, igual ao rodapé das páginas.
+  const ul = el("a", "gaveta-unilux"); ul.href = "sobre.html#unilux"; ul.setAttribute("aria-label", "Uni-lux, dona da marca");
+  for (const t of ["claro", "escuro"]) { const im = el("img", "ul-" + t); im.src = `unilux-${t}.webp`; im.width = 76; im.height = 24; im.alt = ""; ul.appendChild(im); }
+  const dir = el("small"); dir.append(`© 2025–${new Date().getFullYear()} Help Floripa`, document.createElement("br"), "CNPJ\u00a061.935.934/0001\u201100");
+  const fim = el("div", "gaveta-fim"); fim.append(ul, dir);
+  const sep = el("div", "gaveta-secao"); sep.append(sair);
+  g.appendChild(sep); rod.append(links, fim);
   g.appendChild(rod);
   document.body.append(fundo, g);
   fundo.addEventListener("click", fecharGaveta);
@@ -222,6 +236,7 @@ function montarGaveta() {
   pintarPerfilMenu();
   aplicarTema(temaAtual());
   atualizarBadgeMenu();
+  desenharEquipe();
 }
 // Páginas que não informam o perfil (ex.: mensagens): o menu busca sozinho.
 async function carregarPerfilSozinho() {
@@ -242,61 +257,54 @@ async function carregarPerfilSozinho() {
 // pendências (denúncias novas e chamados de suporte abertos). Quem é da equipe fica guardado
 // por 10 min nesta aba; as pendências são contadas de novo a cada abertura (no máximo 1x por minuto).
 let secaoEquipe = null, equipeContadaEm = 0;
+const uidMenu = () => window.firebaseAuth?.currentUser?.uid || (perfilMenu.logado === null ? lerJson("hf-menu-perfil")?.uid : "") || "";
+const equipeGuardada = (uid) => (uid ? lerJson("hf-equipe-" + uid) : null);
+// Desenha com o que está guardado, junto com o resto do menu. O painel em si é protegido pelas regras do servidor.
+function desenharEquipe() {
+  if (!gaveta) return;
+  const g = equipeGuardada(uidMenu());
+  if (!g?.eh) { secaoEquipe?.remove(); secaoEquipe = null; return; }
+  if (!secaoEquipe) {
+    const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+    secaoEquipe = el("nav", "gaveta-secao"); secaoEquipe.setAttribute("aria-label", "Equipe");
+    secaoEquipe.appendChild(el("h3", null, "Equipe"));
+    const a = el("a", "gaveta-item"); a.href = "admin.html"; a.id = "gavetaPainel";
+    const i = el("span", "ic"); i.appendChild(iconeMenu("escudo"));
+    const rot = el("span", "rot", "Painel da equipe");
+    const b = el("b", "gaveta-badge"); b.id = "gavetaPainelBadge"; b.hidden = true;
+    a.append(i, rot, b); secaoEquipe.appendChild(a); gaveta.insertBefore(secaoEquipe, $("gavetaAparencia"));
+  }
+  const [den, sup] = g.cont || [], total = (den || 0) + (sup || 0), partes = [];
+  if (den) partes.push(`${den} ${den === 1 ? "denúncia" : "denúncias"}`);
+  if (sup) partes.push(`${sup} ${sup === 1 ? "chamado" : "chamados"}`);
+  const b = $("gavetaPainelBadge"); // só o número: o detalhe está no painel (28/12/2026, print do dono)
+  b.hidden = !total; b.textContent = total > 99 ? "99+" : String(total);
+  $("gavetaPainel").setAttribute("aria-label", `Painel da equipe${partes.length ? ": " + partes.join(", ") : ""}`);
+}
+// Confere no servidor (é da equipe? quantas pendências?) logo que a página abre e a cada abertura do menu, no máximo 1x por minuto.
 async function pintarEquipe() {
   const u = window.firebaseAuth?.currentUser;
-  if (!gaveta) return;
-  if (!u) { secaoEquipe?.remove(); secaoEquipe = null; return; }
+  if (!u) { desenharEquipe(); return; }
   if (Date.now() - equipeContadaEm < 60000) return;
   equipeContadaEm = Date.now();
   try {
-    const fs = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
-    const db = window.firebaseDb;
-    const chave = "hf-equipe-" + u.uid;
-    // (19/12/2026) guardado no aparelho (não só na aba): sem internet a seção da equipe continua no menu, com a última
-    // contagem. Só mostra o atalho: o painel em si é protegido pelas regras do servidor.
-    let eh = null, guardado = null;
-    try { guardado = JSON.parse(localStorage.getItem(chave) || "null"); if (guardado && Date.now() - (guardado.ehEm || 0) < 600000) eh = guardado.eh; } catch {}
+    const fs = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js"), db = window.firebaseDb, chave = "hf-equipe-" + u.uid, g = equipeGuardada(u.uid) || {};
+    let eh = Date.now() - (g.ehEm || 0) < 600000 ? g.eh : null;
     if (eh === null) {
-      try { eh = (await fs.getDoc(fs.doc(db, "admins", u.uid))).exists(); }
-      catch (e) { if (guardado && Date.now() - (guardado.ehEm || 0) < 7 * 864e5) eh = guardado.eh; else throw e; }
-      guardado = { ...(guardado || {}), eh, ehEm: eh === guardado?.eh && navigator.onLine === false ? guardado.ehEm : Date.now() };
-      try { localStorage.setItem(chave, JSON.stringify(guardado)); } catch {}
+      try { eh = (await fs.getDoc(fs.doc(db, "admins", u.uid))).exists(); g.ehEm = Date.now(); }
+      catch (e) { if (Date.now() - (g.ehEm || 0) < 7 * 864e5) eh = g.eh; else throw e; } // sem internet: vale a última conferência
     }
-    if (!eh) { secaoEquipe?.remove(); secaoEquipe = null; try { localStorage.removeItem(chave); } catch {} return; }
-    if (!secaoEquipe) {
-      const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
-      secaoEquipe = el("nav", "gaveta-secao"); secaoEquipe.setAttribute("aria-label", "Equipe");
-      secaoEquipe.appendChild(el("h3", null, "Equipe"));
-      const a = el("a", "gaveta-item"); a.href = "admin.html"; a.id = "gavetaPainel";
-      if ((location.pathname.split("/").pop() || "") === "admin.html") a.setAttribute("aria-current", "page");
-      const i = el("span", "ic"); i.appendChild(iconeMenu("escudo"));
-      const rot = el("span", "rot", "Painel da equipe");
-      const sub = el("small", null, guardado?.texto ? guardado.texto : "Conferindo pendências..."); sub.id = "gavetaPainelSub"; rot.appendChild(sub);
-      const b = el("b", "gaveta-badge"); b.id = "gavetaPainelBadge"; b.hidden = true;
-      a.append(i, rot, b);
-      secaoEquipe.appendChild(a);
-      gaveta.insertBefore(secaoEquipe, $("gavetaAparencia"));
-    }
+    if (!eh) { try { localStorage.removeItem(chave); } catch {} desenharEquipe(); return; }
+    const guardar = (x) => { Object.assign(g, x); try { localStorage.setItem(chave, JSON.stringify(g)); } catch {} desenharEquipe(); };
+    guardar({ eh: true });
+    if (navigator.onLine === false) return;
     const contar = (col, valor) => fs.getCountFromServer(fs.query(fs.collection(db, col), fs.where("status", "==", valor))).then((s) => s.data().count).catch(() => null);
-    let [den, sup] = navigator.onLine === false ? [null, null] : await Promise.all([contar("denuncias", "nova"), contar("suporte", "aberto")]);
-    // Sem internet (ou o servidor não respondeu): a última contagem guardada, com a hora.
-    const semResposta = den === null && sup === null;
-    if (semResposta && guardado?.cont) [den, sup] = guardado.cont;
-    const total = (den || 0) + (sup || 0);
-    const b = $("gavetaPainelBadge"), sub = $("gavetaPainelSub");
-    b.hidden = !total; b.textContent = total > 99 ? "99+" : String(total);
-    const partes = [];
-    if (den) partes.push(`${den} ${den === 1 ? "denúncia nova" : "denúncias novas"}`);
-    if (sup) partes.push(`${sup} ${sup === 1 ? "chamado aberto" : "chamados abertos"}`);
-    sub.textContent = partes.length ? partes.join(" · ") : den === null && sup === null ? "Abrir o painel" : "Nada pendente";
-    if (!semResposta) { try { localStorage.setItem(chave, JSON.stringify({ ...guardado, eh, cont: [den, sup], texto: sub.textContent, em: Date.now() })); } catch {} }
-    else if (guardado?.cont) sub.textContent += navigator.onLine === false ? " · sem internet" : "";
-    sub.classList.toggle("pend", !!total);
-    $("gavetaPainel").setAttribute("aria-label", `Painel da equipe${partes.length ? ": " + partes.join(", ") : ""}`);
+    const [den, sup] = await Promise.all([contar("denuncias", "nova"), contar("suporte", "aberto")]);
+    if (den !== null || sup !== null) guardar({ cont: [den, sup], em: Date.now() });
   } catch (e) { equipeContadaEm = 0; console.warn("[Menu] Equipe:", e?.code || e?.message); }
 }
 // Rolagem do menu: abre onde a pessoa estava (vale entre as páginas, na mesma aba).
-const CHAVE_ROLAGEM = "hf-gaveta-rolagem";
+const CHAVE_ROLAGEM = "hf-gaveta-rolagem", CHAVE_VOLTA = "hf-gaveta-volta";
 function guardarRolagem() { try { if (gaveta) sessionStorage.setItem(CHAVE_ROLAGEM, String(Math.round(gaveta.scrollTop))); } catch {} }
 function restaurarRolagem() {
   let y = null;
@@ -309,12 +317,12 @@ function restaurarRolagem() {
     if (r.top < g.top + 60 || r.bottom > g.bottom - 20) gaveta.scrollTop += r.top - g.top - (g.height - r.height) / 2;
   }
 }
-function abrirGaveta() {
+function abrirGaveta(ja) {
   if (!gaveta) { montarGaveta(); gaveta.addEventListener("scroll", () => { clearTimeout(gaveta._t); gaveta._t = setTimeout(guardarRolagem, 150); }, { passive: true }); }
   carregarPerfilSozinho();
   pintarEquipe();
-  document.body.classList.add("gaveta-aberta");
-  restaurarRolagem();
+  const abrir = () => document.body.classList.add("gaveta-aberta"); if (ja === true) semAnimar(abrir); else abrir();
+  if (ja === true) { try { gaveta.scrollTop = Number(sessionStorage.getItem(CHAVE_ROLAGEM)) || 0; } catch {} } else restaurarRolagem();
   $("btnMenu")?.setAttribute("aria-expanded", "true");
   // preventScroll: o foco no X não pode puxar o menu de volta para o topo.
   setTimeout(() => gaveta.querySelector(".gaveta-x")?.focus({ preventScroll: true }), 50);
@@ -322,8 +330,17 @@ function abrirGaveta() {
 function fecharGaveta() {
   document.body.classList.remove("gaveta-aberta");
   $("btnMenu")?.setAttribute("aria-expanded", "false");
-  $("btnMenu")?.focus();
+  $("btnMenu")?.focus({ preventScroll: true });
 }
+const semAnimar = (fn) => { const l = [gaveta, document.querySelector(".gaveta-fundo")].filter(Boolean); l.forEach((x) => x.classList.add("ja")); fn(); setTimeout(() => l.forEach((x) => x.classList.remove("ja")), 60); };
+// A casca (rede-app.js) fecha o menu do Início ao trocar de aba.
+window.__hfFecharMenu = (ja) => { if (gaveta) (ja ? semAnimar : (f) => f())(fecharGaveta); };
+// Voltou de uma página aberta pelo menu, e esta foi carregada de novo: ele abre onde estava.
+try {
+  addEventListener("pageshow", (e) => { if (e.persisted) try { sessionStorage.removeItem(CHAVE_VOLTA); } catch {} });
+  const v = sessionStorage.getItem(CHAVE_VOLTA);
+  if (v) { sessionStorage.removeItem(CHAVE_VOLTA); if (v === location.pathname + location.search && performance.getEntriesByType("navigation")[0]?.type === "back_forward" && $("btnMenu")) setTimeout(() => { abrirGaveta(true); }, 0); }
+} catch {}
 function pintarPerfilMenu() {
   const av = $("gavetaAvatar");
   if (!av) return;
@@ -354,6 +371,12 @@ function atualizarBadgeMenu() {
   });
 }
 export function definirBadgeMensagens(n) { naoLidas = n; atualizarBadgeMenu(); }
-$("btnMenu")?.addEventListener("click", abrirGaveta);
+$("btnMenu")?.addEventListener("click", () => abrirGaveta());
+// Adianta a conferência da equipe: quando a pessoa abrir o menu, o botão do painel já está lá.
+if ($("btnMenu")) setTimeout(async () => { for (let i = 0; i < 60 && !window.firebaseAuth; i++) await new Promise((r) => setTimeout(r, 100)); try { await window.firebaseAuth?.authStateReady?.(); } catch {} if (window.firebaseAuth?.currentUser) pintarEquipe(); }, 2500);
 // Chamado pelo topo quando o perfil carrega.
-export function definirPerfilMenu(p) { Object.assign(perfilMenu, p); pintarPerfilMenu(); }
+export function definirPerfilMenu(p) {
+  Object.assign(perfilMenu, p); pintarPerfilMenu(); if (gaveta) desenharEquipe();
+  const uid = window.firebaseAuth?.currentUser?.uid;
+  try { if (p.logado && uid) localStorage.setItem("hf-menu-perfil", JSON.stringify({ uid, nome: perfilMenu.nome, nick: perfilMenu.nick, foto: /^https:/.test(perfilMenu.foto || "") ? perfilMenu.foto : "" })); else if (p.logado === false) localStorage.removeItem("hf-menu-perfil"); } catch {}
+}

@@ -3,13 +3,13 @@
 // Só entra quem tem o documento admins/{uid} (criado à mão no console do
 // Firebase). As regras do Firestore conferem isso em cada leitura e ação.
 // =====================================================
-import { conferirDocumento } from "./admin-documentos.js?v=2";
-import { C, D, $, h, ms, toast, PAPEIS, vendoAgora, pode, registrar, carregarPessoas, enxugar } from "./admin-base.js?v=70";
-import * as S from "./admin-secoes.js?v=178";
-import { seguranca } from "./admin-seguranca.js?v=50";
-import { previa, tocarSom } from "./admin-chat.js?v=118";
-import { guia, abrirAjuda } from "./admin-guia.js?v=2";
-import { membros, reclamacoesNovas } from "./admin-membros.js?v=2";
+import { conferirDocumento } from "./admin-documentos.js?v=3";
+import { C, D, $, h, ms, toast, PAPEIS, vendoAgora, pode, registrar, carregarPessoas, enxugar } from "./admin-base.js?v=71";
+import * as S from "./admin-secoes.js?v=179";
+import { seguranca } from "./admin-seguranca.js?v=51";
+import { previa, tocarSom } from "./admin-chat.js?v=119";
+import { guia, abrirAjuda } from "./admin-guia.js?v=3";
+import { membros, reclamacoesNovas } from "./admin-membros.js?v=3";
 import { meusCanais, silenciado, canalPorId, convCanal } from "./equipe-canais.js?v=3";
 
 // Nomes que não cabem na barra de cima do celular.

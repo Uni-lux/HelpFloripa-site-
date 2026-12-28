@@ -27,7 +27,7 @@ async function telas() {
   await p.goto(BASE + "index.html"); await p.waitForTimeout(1500);
   ok(await p.locator("#secTop").isHidden(), "sem nenhuma nota, “Mais bem avaliados” não aparece");
   await p.mouse.wheel(0, 900); await p.waitForTimeout(700);
-  ok(await p.evaluate(() => document.querySelector("#barraRede").getBoundingClientRect().top >= innerHeight - 3), "a barra some ao descer");
+  ok(await p.evaluate(() => document.querySelector("#barraRede").getBoundingClientRect().bottom <= innerHeight + 1), "a barra fica parada ao descer");
   await p.mouse.wheel(0, -300); await p.waitForTimeout(700);
   ok(await p.evaluate(() => Math.round(document.querySelector("#barraRede").getBoundingClientRect().bottom) === innerHeight), "e volta ao subir");
   await p.locator("#comoFunciona summary").click(); ok(await p.locator("#comoFunciona .passo").first().isVisible(), "“Como funciona” abre ali mesmo");
@@ -39,9 +39,9 @@ async function conta() {
   const B = await navegador({ mobile: true, rede: true }), p = await entrar(B.ctx, "ana", "index.html"); await p.waitForTimeout(2500);
   let perguntas = 0;
   await B.ctx.route(/127\.0\.0\.1:9099.*(lookup|token)/, async (r) => { perguntas++; await new Promise((o) => setTimeout(o, 6000)); r.continue().catch(() => {}); });
-  let t = Date.now(); await p.goto(BASE + "index.html"); await p.waitForFunction(() => document.body && getComputedStyle(document.querySelector("main")).visibility === "visible", null, { timeout: 9000 }).catch(() => {});
+  let t = Date.now(); await p.goto(BASE + "index.html"); await p.frameLocator("iframe[data-id=inicio]").locator("main .classes-grade").waitFor({ timeout: 9000 }).catch(() => {});
   ok(Date.now() - t < 3000, `Início aparece sem esperar a resposta sobre a conta (${Date.now() - t} ms, resposta em 6 s)`);
-  t = Date.now(); await p.locator("#barraRede [data-barra=perfil]").click();
+  t = Date.now(); await p.frameLocator("iframe[data-id=inicio]").locator("#barraRede [data-barra=perfil]").click();
   await p.waitForURL(/rede\.html\?aba=perfil/); const q = p.frameLocator("iframe[data-id=perfil]");
   await q.locator("#meuPerfil .pf-topo").first().waitFor({ timeout: 9000 }).catch(() => {});
   ok(Date.now() - t < 4500, `Início → Perfil direto na rede (${Date.now() - t} ms)`);

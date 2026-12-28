@@ -18,7 +18,8 @@ await feed.waitForSelector("#listaFeed > :not(.esqueleto-post)", { timeout: 1500
 ok(await feed.evaluate(() => document.documentElement.classList.contains("na-rede")), "a página sabe que está na rede");
 // as outras abas carregam sozinhas depois
 for (let i = 0; i < 40 && (await p.evaluate(() => document.querySelectorAll(".hf-quadro").length)) < 4; i++) await p.waitForTimeout(500);
-ok(await p.evaluate(() => document.querySelectorAll(".hf-quadro").length) === 4, "Comunidade, Mensagens e Perfil carregaram sozinhos por trás");
+await p.waitForFunction(() => document.querySelectorAll(".hf-quadro").length === 5, null, { timeout: 25000 }).catch(() => {});
+ok(await p.evaluate(() => document.querySelectorAll(".hf-quadro").length) === 5, "Comunidade, Mensagens, Perfil e Início carregaram sozinhos por trás");
 await p.waitForTimeout(3000);
 
 // marca no Diário para saber se recarregou; rola a página
@@ -34,7 +35,7 @@ const msgs = quadro("mensagens\\.html");
 ok(await msgs.evaluate(() => document.documentElement.classList.contains("na-rede") && !document.documentElement.classList.contains("embutido")), "Mensagens na rede não vira a gaveta");
 ok(await msgs.locator("#listaConversas > *").count() > 0, "lista de conversas já pronta");
 // volta ao Diário pela barra do Mensagens
-await msgs.locator("#barraRede a").first().tap();
+await msgs.locator("#barraRede [data-barra=diario]").tap();
 await p.waitForTimeout(500);
 ok(await ativo() === "feed", "Diário de novo");
 ok(await feed.evaluate(() => window.__marca) === 123, "o Diário não recarregou");

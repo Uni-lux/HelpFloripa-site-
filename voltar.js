@@ -12,6 +12,7 @@ const CAMADAS = [
   ".story-visor", ".fn-visor", ".flash-criar", ".hfe-fundo", ".cm-fundo", ".esc-lista", ".vt-modal", ".vt-local-fundo", ".foto-grande", ".pp-previa", ".pv-fundo", ".pl-fundo", ".cm-modal", ".pa-pagina", ".ent-folha" /* entregas e corridas */, ".lv-tela" /* localização no chat */, ".pcr-tela" /* como chegar */, ".cr-fundo" /* corretor de texto */, ".nt-ed", ".nt-folha-fundo" /* notas */, ".plr-fundo" /* redes do perfil */, ".pp-previa" /* prévia ao segurar uma publicação */, ".dc-fundo" /* cartão do duo */, ".hp-fundo" /* rede de Help */, ".pc-fundo" /* cadastro de pet */, ".vc-fundo" /* capa do vídeo */,
   "body.selecionando #barraSelecao" /* seleção de conversas no Mensagens: voltar sai da seleção */,
   ".nt-selbar", ".nt-comp.digitando", ".exp-busca:not([hidden])" /* busca do Explorar */, ".nt-procurar:not([hidden])" /* pesquisa das Notas */, ".composer.gaveta" /* gravando um áudio: pergunta antes de descartar */, "#painelEmoji.aberto", ".pe-menu", ".fg-ed", ".hf-ma-fundo" /* apagar, editar e "ver original" de uma mensagem */,
+  "body.gaveta-aberta .gaveta" /* menu lateral */,
   "#menuMsg.aberto" /* menu ⋮ / segurar mensagem no Mensagens: voltar fecha só o menu */, "#visualizador:not([hidden])" /* foto do chat: voltar fecha só a foto */
 ].map((x) => x + ":not([data-sem-voltar])").join(", ");
 const pilha = [];
@@ -109,5 +110,15 @@ export function ligarVoltar() {
   addEventListener("beforeunload", () => { saindo = true; });
   addEventListener("pagehide", () => { saindo = true; });
   addEventListener("pageshow", () => { saindo = false; window.__hfNavegando = false; });
+  // Página pedida só para abrir uma folha (usuarios.html?acao=destaque vindo do Meu diário): a página de trás nunca aparece, e fechar a folha volta direto.
+  if (document.documentElement.classList.contains("hf-nasce")) {
+    let abriu = false, vazia = 0; const t0 = Date.now(), raiz = document.documentElement.classList;
+    const olho = setInterval(() => {
+      if (pilha.length) { abriu = true; vazia = 0; return; }
+      if (!abriu) { if (Date.now() - t0 > 8000) { clearInterval(olho); raiz.remove("hf-nasce"); } return; }
+      vazia ||= Date.now(); if (Date.now() - vazia < 450) return;
+      clearInterval(olho); if (history.length > 1) history.back(); setTimeout(() => raiz.remove("hf-nasce"), 700);
+    }, 60);
+  }
   conferir();
 }

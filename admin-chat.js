@@ -11,7 +11,7 @@
 // Canais por setor (nível nacional): equipe_canais/{canal}/mensagens/{id} (conversa "canal-<id>"; equipe-canais.js)
 // =====================================================
 import { comecarDownload, salvarArquivo } from "./baixando.js?v=1";
-import { C, D, h, ms, toast, avatar, relativo, editarTarefa, nomeEquipe, PAPEIS, modal, registrar, opcoes } from "./admin-base.js?v=70";
+import { C, D, h, ms, toast, avatar, relativo, editarTarefa, nomeEquipe, PAPEIS, modal, registrar, opcoes } from "./admin-base.js?v=71";
 import { COMO_USAR, CANAIS, GERAL, canalPorId, convCanal, ehCanal, idCanal, podeEscrever, silenciado, STATUS, protocolosDoTexto, canalDaFila } from "./equipe-canais.js?v=3";
 import { filaDe, PRIORIDADES as PRIO_SUP, prioridadeChamado, situacaoPrazo } from "./suporte-fila.js?v=2";
 import { criarPlayerAudio, pararAudio } from "./audio-ondas.js?v=8";
@@ -334,7 +334,7 @@ function escolherImagem() {
 }
 async function editarFoto(titulo, dica) {
   const arquivo = await escolherImagem(); if (!arquivo) return null;
-  const { editarImagem } = await import("./editor-imagem.js?v=12");
+  const { editarImagem } = await import("./editor-imagem.js?v=13");
   return editarImagem(arquivo, { ...OPCOES_FOTO, titulo, dica });
 }
 // Minha foto de perfil (a mesma do site: aparece no perfil, nas mensagens e aqui).

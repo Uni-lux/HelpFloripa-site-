@@ -26,8 +26,8 @@ const rolar = async (ate) => { for (let i = 0; i < 12; i++) { await p.evaluate((
 await rolar(600);
 e = await est();
 ok(e.cBot <= 1, `ao descer, o topo some (${e.cTop}..${e.cBot})`);
-ok(e.bTop >= e.vh - 1, `ao descer, a barra de baixo some (${e.bTop} de ${e.vh})`);
-ok(e.fab !== "none", "o \"+\" desce junto");
+ok(e.bTop < e.vh - 40, `ao descer, a barra de baixo fica parada (${e.bTop} de ${e.vh})`);
+ok(e.fab === "none", "o \"+\" também fica");
 await rolar(450);
 e = await est();
 ok(e.cTop === 0 && Math.abs(e.bTop - barraNormal) <= 1, `ao subir, topo e barra voltam (${e.cTop}, ${e.bTop})`);
