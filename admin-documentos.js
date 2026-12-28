@@ -6,9 +6,10 @@
 // =====================================================
 import { C, h, dataHora, registrar, toast, PAPEIS, pode } from "./admin-base.js?v=70";
 import { chamarFuncao } from "./funcoes.js?v=9";
-import { gerarXlsxMulti } from "./planilha.js?v=6";
+import { gerarXlsxMulti } from "./planilha.js?v=7";
 import { relatorioPdf } from "./relatorio-pdf.js?v=1";
-import { definirBaixador } from "./graficos.js?v=9";
+import { comecarDownload, salvarArquivo } from "./baixando.js?v=1";
+import { definirBaixador } from "./graficos.js?v=10";
 
 const semFuncao = (e) => !e.details?.hf && !["permission-denied", "unauthenticated", "failed-precondition", "resource-exhausted"].includes(e.code);
 const hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
@@ -31,6 +32,10 @@ async function emitir(info) {
 
 // formato "pdf" | "xlsx". abas e capa: como em planilha.js. Devolve o código.
 export async function baixarDocumento(formato, nome, abas, capa) {
+  const aviso = comecarDownload(`${capa.titulo} (${formato === "pdf" ? "PDF" : "Excel"})`);
+  try { return await montarDocumento(formato, nome, abas, capa, aviso); } catch (e) { aviso.sair(); throw e; }
+}
+async function montarDocumento(formato, nome, abas, capa, aviso) {
   const linhas = abas.reduce((t, a) => t + a.linhas.length, 0);
   const [m, r] = await Promise.all([lerMarcas(), emitir({ titulo: capa.titulo, formato, periodo: capa.periodo || "", filtro: capa.filtro || "", linhas })]);
   const doc = { codigo: r.codigo, nome: r.nome, papel: r.papel, quando: new Date(r.em).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) };
@@ -41,8 +46,7 @@ export async function baixarDocumento(formato, nome, abas, capa) {
     blob = relatorioPdf(abas, capa, doc, m, qr);
   } else blob = gerarXlsxMulti(abas, { ...capa, doc, marcas: m });
   if (r.servidor) await chamarFuncao("documentos", "fechar", { codigo: doc.codigo, sha: await digital(blob) }).catch((e) => console.warn("Documento sem a impressão digital:", e.message));
-  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `${String(nome).replace(/[\\/:*?"<>|]+/g, "-")}-${doc.codigo}.${formato}`;
-  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  salvarArquivo(blob, `${String(nome).replace(/[\\/:*?"<>|]+/g, "-")}-${doc.codigo}.${formato}`, aviso);
   return doc.codigo;
 }
 // O "Excel" de cada gráfico e as listas simples do painel.

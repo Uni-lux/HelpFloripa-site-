@@ -11,8 +11,8 @@ import {
   $, el, icone, ms, toast, pintarAvatar, urlSegura, nomeCidade, fb, eu, dados, meusSeguindo, escondido, silenciado, ganchos,
   obterPerfil, linhaPessoa, botaoSeguir, fotosDoPost, lerResumosEstrelas, minhaRede, jaVisto, definirOrigem, origemAtual, pilha,
   abrirCompositor, protegerSe, criarFolha, abrirFolha, abrirOpcoes, adiantarNumeros
-} from "./rede.js?v=279";
-import { flashesCarregados, mapaDoLugar, abrirFlashPorId } from "./stories.js?v=250";
+} from "./rede.js?v=280";
+import { flashesCarregados, mapaDoLugar, abrirFlashPorId } from "./stories.js?v=251";
 import { comoChegar } from "./como-chegar.js?v=16";
 import { afinidade } from "./gosto.js?v=2";
 import { buscarNoServidor } from "./busca.js?v=1";
@@ -22,7 +22,7 @@ import { docsComValidade, docsPorIds } from "./leituras.js?v=9";
 import { capaDaArea, categoriaDaCapa } from "./capa-tipo.js?v=1";
 import { ordenarJusto, dadosNegocio } from "./relevancia.js?v=5";
 import { lerResumos, media } from "./avaliacoes.js?v=34";
-import { CATEGORIAS, CORES_TIPO, NOMES_TIPO, PAGINA_TIPO, nomeCategoria, nomeCat, categoriasDe } from "./vitrine.js?v=174";
+import { CATEGORIAS, CORES_TIPO, NOMES_TIPO, PAGINA_TIPO, nomeCategoria, nomeCat, categoriasDe } from "./vitrine.js?v=175";
 import { fimDaEnquete } from "./enquetes.js?v=7";
 import { minhaPosicao, comDistancia, textoDistancia, distanciaKm } from "./perto.js?v=3";
 import { semPausados, corDoPlano, lerPlano, classePlano, planosDosDonos, nivelPlano } from "./planos-base.js?v=18";
@@ -30,7 +30,7 @@ import { lerComunidade, cartaoComunidade, filtrosComunidade, comunidadeNoAr } fr
 import { combinaPublico, leitorDe } from "./publico-alvo.js?v=1";
 import { lerLocal as lugarEscolhido } from "./local-escolhido.js?v=3";
 import { maisNovo, haNovidade } from "./novidades.js?v=1";
-import { segurarTile, abrirPreviaPub } from "./previa-pub.js?v=12";
+import { segurarTile, abrirPreviaPub } from "./previa-pub.js?v=13";
 
 const DIARIO_VALIDADE = 3 * 60000, DIA = 864e5, HORA = 3600e3;
 // Público da publicação: quem não está no público não vê no Explorar (publico-alvo.js). A posição entra quando chega.
@@ -881,7 +881,7 @@ function tilePost(p, r, grande) {
   const tipo = tipoPost(p);
   const a = el("a", "exp-tile" + (grande ? " grande" : "") + (tipo === "textos" ? " texto" : "")); a.href = linkPost(p);
   // Toque: abre a publicação na tela do Explorar, com as parecidas embaixo; vídeo abre na tela cheia dos Vídeos. Segurar: a prévia grande.
-  const abrir = () => { if (tipo === "videos") import("./reels.js?v=197").then((m) => m.abrirReels({ lista: postsDestaque, oculto: postOculto, comecarEm: p.id })).catch(() => abrirVisor(p)); else abrirVisor(p); };
+  const abrir = () => { if (tipo === "videos") import("./reels.js?v=198").then((m) => m.abrirReels({ lista: postsDestaque, oculto: postOculto, comecarEm: p.id })).catch(() => abrirVisor(p)); else abrirVisor(p); };
   a.addEventListener("click", (e) => { if (!cartaoPost || e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); abrir(); });
   segurarTile(a, () => abrirPreviaPub(p, { autor: null, abrir }));
   a.setAttribute("aria-label", `Publicação de ${p.nome || "alguém"}`);

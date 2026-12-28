@@ -1086,3 +1086,23 @@ html:not(.ad-tudo) .ad-sup-fila-acoes { display: none; } .ad-anexo-linha { displ
 /* Conferir documento (28/12/2026) */
 .ad-doc input[type="text"], .ad-doc input:not([type]) { width: 100%; height: 48px; border-radius: 12px; border: 1px solid var(--line); background: var(--input); color: inherit; padding: 0 14px; font-size: 17px; letter-spacing: .06em; text-transform: uppercase; }
 .ad-doc-res:not(:empty) { margin-top: 14px; } .ad-doc-res > p { font-weight: 700; margin: 0 0 6px; } .ad-modal .ad-doc-res .ad-doc-ok { color: var(--st-bom); } .ad-modal .ad-doc-res .ad-doc-nao { color: var(--st-critico); }
+
+/* ---------- Histórico de punições, lista de negócios e topo das Estatísticas (28/12/2026, prints do dono) ---------- */
+.ad-hs { padding: 13px 0; border-top: 1px solid var(--line); display: grid; gap: 3px; }
+.ad-hs .alto { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.ad-hs .nm { min-width: 0; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 15px; font-weight: 650; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ad-hs button.nm { cursor: pointer; }
+.ad-hs time { flex: none; color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.ad-hs .que { color: var(--muted); font-size: 13px; } .ad-hs .que b { color: #b07800; font-weight: 600; } :root[data-theme="dark"] .ad-hs .que b { color: var(--st-atencao); } .ad-hs .que b.bom, :root[data-theme="dark"] .ad-hs .que b.bom { color: var(--st-bom); } .ad-hs .que b.critico, :root[data-theme="dark"] .ad-hs .que b.critico { color: var(--st-critico); }
+.ad-longo p { margin: 0; color: var(--muted); font-size: 13.5px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; } .ad-longo.aberto p { display: block; }
+.ad-longo button { border: 0; background: none; padding: 6px 12px 6px 0; margin-bottom: -6px; color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.so-cel { display: none; }
+.ad-cab-linha { display: flex; align-items: center; gap: 8px; min-width: 0; } .ad-cab-lugar { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; } .ad-cab-lugar:empty { display: none; }
+@media (max-width: 900px) {
+  html:not(.ad-tudo) .so-cel { display: inline; }
+  html:not(.ad-tudo) .tb-neg td:nth-child(2) { display: none; } html:not(.ad-tudo) .tb-neg td:nth-child(8) { grid-row: auto; }
+  html:not(.ad-tudo) .tb-neg .ad-pessoa small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } html:not(.ad-tudo) .tb-neg .ad-pessoa strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+@media (max-width: 700px) {
+  .ad-cab-acoes > .ad-cab-linha { grid-column: 1 / -1; align-items: flex-start; } .ad-cab-lugar { flex: 1; display: grid; } .ad-cab-linha > .ad-bt, .ad-cab-lugar > .ad-sel { height: 42px; min-height: 42px; }
+  html.ad-tudo .ad-cab-linha { flex-wrap: wrap; }
+}

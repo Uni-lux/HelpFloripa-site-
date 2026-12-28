@@ -3,6 +3,7 @@
 // O arquivo vai para a função "arquivos" do servidor, que examina e só então devolve um link. Aqui: conferir a escolha, enviar
 // com andamento, o cartão do arquivo e baixar. Nada abre dentro do site: o arquivo sempre baixa.
 // =====================================================
+import { comecarDownload, salvarArquivo } from "./baixando.js?v=1";
 const OF = "application/vnd.openxmlformats-officedocument.";
 const DOCS = {
   pdf: ["PDF", "#d93a3f", "application/pdf"], docx: ["Word", "#2b6fd0", OF + "wordprocessingml.document"], xlsx: ["Excel", "#1c8a54", OF + "spreadsheetml.sheet"],
@@ -81,12 +82,15 @@ export function infoDoc(nome, url) {
 // Baixa e salva com o nome certo (no app vai para Downloads, app-nativo.js).
 export async function baixarDoc(url, nome) {
   if (!linkDocOk(url)) throw new Error("Este arquivo não foi conferido pelo Help Floripa e não pode ser aberto.");
+  const aviso = comecarDownload(nome, "Baixando…");
+  try { await trazerDoc(url, nome, aviso); } catch (e) { aviso.sair(); throw e; }
+}
+async function trazerDoc(url, nome, aviso) {
   let r;
   try { r = await fetch(url.split("#")[0]); } catch { throw new Error("Sem conexão. Tente de novo."); }
   if (!r.ok) throw new Error(r.status === 404 || r.status === 403 ? "Este arquivo não está mais disponível." : "Não deu para baixar agora. Tente de novo.");
   const ext = extensao(nome), blob = new Blob([await r.arrayBuffer()], { type: DOCS[ext]?.[2] || "application/octet-stream" });
-  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = DOCS[ext] ? nome : "arquivo.bin";
-  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  salvarArquivo(blob, DOCS[ext] ? nome : "arquivo.bin", aviso);
 }
 
 const CSS = `

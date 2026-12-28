@@ -10,6 +10,7 @@
 // Grupo: equipe_chat/{id} · individual: equipe_dm/{uidA_uidB}/mensagens/{id}
 // Canais por setor (nível nacional): equipe_canais/{canal}/mensagens/{id} (conversa "canal-<id>"; equipe-canais.js)
 // =====================================================
+import { comecarDownload, salvarArquivo } from "./baixando.js?v=1";
 import { C, D, h, ms, toast, avatar, relativo, editarTarefa, nomeEquipe, PAPEIS, modal, registrar, opcoes } from "./admin-base.js?v=70";
 import { COMO_USAR, CANAIS, GERAL, canalPorId, convCanal, ehCanal, idCanal, podeEscrever, silenciado, STATUS, protocolosDoTexto, canalDaFila } from "./equipe-canais.js?v=3";
 import { filaDe, PRIORIDADES as PRIO_SUP, prioridadeChamado, situacaoPrazo } from "./suporte-fila.js?v=2";
@@ -86,11 +87,10 @@ function dataUrlParaBlob(url) {
   return new Blob([u8], { type: tipo });
 }
 async function baixarAnexo(m) {
+  const aviso = comecarDownload(m.nomeArquivo || "arquivo", "Baixando…");
   try {
-    const blob = dataUrlParaBlob(await obterAnexo(m.anexo));
-    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = m.nomeArquivo || "arquivo";
-    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-  } catch (e) { toast("Não foi possível baixar: " + (e.code || e.message)); }
+    salvarArquivo(dataUrlParaBlob(await obterAnexo(m.anexo)), m.nomeArquivo || "arquivo", aviso);
+  } catch (e) { aviso.sair(); toast("Não foi possível baixar: " + (e.code || e.message)); }
 }
 function verFoto(m) {
   const fundo = h("div", "ad-modal-fundo ad-foto-fundo"); fundo.setAttribute("role", "dialog"); fundo.setAttribute("aria-label", "Foto");

@@ -44,6 +44,7 @@ Capturas de tela, Excel baixados e logs ficam em `saida/` (fora do git).
 | `t-chat.mjs`, `t-chat2.mjs` | Chat dos usuários: foco ao enviar, cartão de avaliação (cache, Firebase fora do ar), etiqueta do dia. |
 | `t-audio.mjs` | Player de áudio: ondas, pular, 2x, onda guardada. |
 | `t-escolha-midia.mjs` | Seletor de fotos do app: a página avisa quantas cabem (Diário, Flash) e quando precisa dos arquivos (importar figurinha); navegador e app antigo iguais. |
+| `t-baixando.mjs` | Aviso de download (navegador e app de mentira) e o topo das páginas do painel (`painel`, `app`, `claro`, `360`; `FUNCOES=1`). |
 | `t-exame-arquivo.mjs` | Exame de documentos (sem emulador): o que passa e o que é recusado. Aceita caminhos de arquivos de verdade para conferir. |
 | `t-arquivos-servidor.mjs` | Função `arquivos`: envio, recusas, limites, Notas, bloqueio pela moderação e PDF do suporte (`FUNCOES=1`). |
 | `t-arquivos-tela.mjs` | Arquivos nas conversas e nas Notas pela tela: `chat`, `notas`, `semrede`, `compartilhar`, `painel` e `antigas` (esta sozinha). Use `LC_ALL=C.UTF-8` (nome com acento no download). |

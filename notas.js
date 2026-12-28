@@ -9,13 +9,14 @@
 // Guardadas NO APARELHO na hora (localStorage hf-notas-<uid>, funciona sem internet) e copiadas para a conta em
 // notas/{uid}/itens/{id} (regra própria: só o dono). Sem a regra publicada, ficam só no aparelho e a página avisa.
 // =====================================================
+import { salvarArquivo } from "./baixando.js?v=1";
 import { ligarQuadro } from "./quadro-rede.js?v=6";
 import { ligarDeslizarFlash } from "./deslizar-flash.js?v=30";
 import { ligarTelaNativa } from "./tela-nativa.js?v=22";
-import { $, toast, fb, eu, iniciarRede } from "./rede.js?v=279";
+import { $, toast, fb, eu, iniciarRede } from "./rede.js?v=280";
 import { confirmarHF } from "./confirmar.js?v=32";
-import { ACEITA_DOCS, cartaoDoc, linkDocOk } from "./documentos.js?v=1";
-import { apagarAnexos, enviarPendentes as subirAnexos, lerPendente, MAX_ANEXOS, novoIdAnexo, prepararAnexo } from "./notas-anexos.js?v=1";
+import { ACEITA_DOCS, cartaoDoc, linkDocOk } from "./documentos.js?v=2";
+import { apagarAnexos, enviarPendentes as subirAnexos, lerPendente, MAX_ANEXOS, novoIdAnexo, prepararAnexo } from "./notas-anexos.js?v=2";
 import { pegarDaUrl, receberNaPagina } from "./recebido.js?v=3";
 import { midiaSegura } from "./seguranca.js?v=8";
 import { criarPlayerAudio } from "./audio-ondas.js?v=8";
@@ -723,8 +724,7 @@ function baixarTudo() {
   baixarTexto(l.map((n) => `${tituloDe(n)}\n${[n.pasta, n.prazo ? "prazo " + deIso(n.prazo).toLocaleDateString("pt-BR") : "", n.arquivada ? "arquivada" : ""].filter(Boolean).join(" · ")}\n\n${n.texto || ""}${textoExtras(n)}`.trim()).join("\n\n==============================\n\n"), "Minhas notas " + hojeIso());
 }
 function baixarTexto(texto, nome) {
-  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + texto], { type: "text/plain;charset=utf-8" }));
-  a.download = (nome.replace(/[\\/:*?"<>|]+/g, "").slice(0, 60) || "nota") + ".txt"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  salvarArquivo(new Blob(["\ufeff" + texto], { type: "text/plain;charset=utf-8" }), (nome.replace(/[\\/:*?"<>|]+/g, "").slice(0, 60) || "nota") + ".txt");
 }
 // ---------- Versões anteriores (neste aparelho): como a nota estava antes de cada vez que foi aberta e mudada ----------
 const chaveVer = () => chave() + "-versoes", MAX_VER = 6;

@@ -6,7 +6,7 @@ import { gravarNativo, temGravadorNativo } from "./gravador-nativo.js?v=1";
 import { DURACOES as DURACOES_VIVO, temLocalNativo, ativosDoAparelho, compartilharAoVivo, pararCompartilhar, ouvirLocalVivo, encerrado as vivoEncerrado, semSinalMin as vivoSemSinal, textoRestante as vivoRestante } from "./local-vivo.js?v=12";
 import { resumoPresente, emojiPresente, STATUS_PRESENTE, TIPOS_PRESENTE, proximoPasso } from "./presentes-base.js?v=2";
 import { textoStatus as statusEntrega, passo as passoEntrega, NOMES_ETAPA as ETAPAS_ENTREGA, expirada as entregaExpirada, reais as reaisEnt } from "./corridas-base.js?v=1";
-import "./sem-menu-imagem.js?v=12";
+import "./sem-menu-imagem.js?v=13";
 import "./fotos-suaves.js?v=1";
 import { definirLeitor, proteger, marcar } from "./protecao.js?v=5";
 import { respostaDoPerfil } from "./servidor.js?v=8";
@@ -38,7 +38,7 @@ import { comRitmo, prepararRitmo } from "./ritmo.js?v=8";
 import { criarPlayerAudio, pararAudio } from "./audio-ondas.js?v=8";
 import { avisoLocal } from "./aviso-local.js?v=1";
 import { pegarDaUrl, receberNaPagina, resumoRecebido } from "./recebido.js?v=3";
-import { ACEITA_DOCS, TIPOS_TEXTO, cartaoDoc, comoDocumento, enviarArquivo, linkDocOk, problemaDoc } from "./documentos.js?v=1";
+import { ACEITA_DOCS, TIPOS_TEXTO, cartaoDoc, comoDocumento, enviarArquivo, linkDocOk, problemaDoc } from "./documentos.js?v=2";
 import { lerLista, guardarLista, apagarListas, lerConversa, guardarConversa, juntar, somar, maisRecente, FOLGA_MS, CHEIO_MS } from "./cache-msgs.js?v=6";
 import { sincronizarMensagens } from "./sincronia-msgs.js?v=6"; // mensagens baixadas em segundo plano (WhatsApp)
 import { EMOJI_CATS, buscarEmojis, listaDa, emojisRecentes, usarEmoji, soEmojis, tonsDe, comTom, guardarTom } from "./emojis.js?v=2";
@@ -69,6 +69,7 @@ if (config.fundo === "ponte") config.fundo = CONFIG_PADRAO.fundo;
 
 // Conversa desenhada pelo app do Android (conversa-nativa.js): os mesmos menus, perguntas e avisos, mostrados por ele.
 let app = null;
+window.__hfChatApp = { cobre: () => !!app?.cobre(), aviso: (...a) => app.aviso(...a) }; // aviso de download (baixando.js)
 const noApp = () => !!app?.noApp();
 const confirmarHF = (o) => (noApp() ? app.perguntar(o) : confirmarNaPagina(o));
 const editarTextoHF = (o) => (noApp() ? app.escrever(o) : editarNaPagina(o));
@@ -3570,7 +3571,7 @@ async function guardarNasNotas(m) {
       else { const r = await fetch(url.split("#")[0]).catch(() => null); if (!r?.ok) throw new Error(r ? "Este arquivo não está mais disponível." : "Sem conexão para guardar o arquivo. Tente de novo."); b = await r.blob(); }
       arquivo = new File([b], nome, { type: m.tipoArquivo === "arquivo" ? "" : m.tipoArquivo === "audio" ? (b.type.startsWith("audio/") ? b.type : "audio/webm") : b.type || "image/jpeg" });
     }
-    const { guardarEmNota } = await import("./notas-anexos.js?v=1");
+    const { guardarEmNota } = await import("./notas-anexos.js?v=2");
     await guardarEmNota(eu.uid, { texto: m.texto ? limparTexto(m.texto) : "", arquivo });
     const it = $("convNotas"); if (it) it.replaceWith(itemNotas());
     toast("Guardado nas Notas. Toque para abrir.", () => abrirMinhasNotas());
@@ -3814,7 +3815,7 @@ const maiusc = (t) => String(t).charAt(0).toUpperCase() + String(t).slice(1);
 let vitrineMod = null;
 function carregarVitrine() {
   if (!document.querySelector("link[data-vitrine]")) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "vitrine.css?v=48"; l.dataset.vitrine = ""; document.head.appendChild(l); }
-  return (vitrineMod ||= import("./vitrine.js?v=174"));
+  return (vitrineMod ||= import("./vitrine.js?v=175"));
 }
 function usarCartaoNaConversa(uid, cartao) {
   document.querySelectorAll(".vt-modal").forEach((m) => m.remove());
@@ -4465,7 +4466,7 @@ function cartaoPix(c, minha) {
   const qrBox = elm("div", "px-qr"); qrBox.hidden = true;
   b3.addEventListener("click", async (e) => {
     e.stopPropagation();
-    if (!qrBox.childElementCount) { try { const { qrSvg } = await import("./qr.js?v=1"); qrBox.appendChild(await qrSvg(codigo, "QR Code do Pix")); } catch { toast("Não foi possível mostrar o QR Code."); return; } }
+    if (!qrBox.childElementCount) { try { const { qrSvg } = await import("./qr.js?v=2"); qrBox.appendChild(await qrSvg(codigo, "QR Code do Pix")); } catch { toast("Não foi possível mostrar o QR Code."); return; } }
     qrBox.hidden = !qrBox.hidden;
   });
   acoes.append(b1, b2, b3);

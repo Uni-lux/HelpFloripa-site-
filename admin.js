@@ -3,15 +3,17 @@
 // Só entra quem tem o documento admins/{uid} (criado à mão no console do
 // Firebase). As regras do Firestore conferem isso em cada leitura e ação.
 // =====================================================
-import { conferirDocumento } from "./admin-documentos.js?v=1";
+import { conferirDocumento } from "./admin-documentos.js?v=2";
 import { C, D, $, h, ms, toast, PAPEIS, vendoAgora, pode, registrar, carregarPessoas, enxugar } from "./admin-base.js?v=70";
-import * as S from "./admin-secoes.js?v=177";
-import { seguranca } from "./admin-seguranca.js?v=49";
-import { previa, tocarSom } from "./admin-chat.js?v=117";
+import * as S from "./admin-secoes.js?v=178";
+import { seguranca } from "./admin-seguranca.js?v=50";
+import { previa, tocarSom } from "./admin-chat.js?v=118";
 import { guia, abrirAjuda } from "./admin-guia.js?v=2";
 import { membros, reclamacoesNovas } from "./admin-membros.js?v=2";
 import { meusCanais, silenciado, canalPorId, convCanal } from "./equipe-canais.js?v=3";
 
+// Nomes que não cabem na barra de cima do celular.
+const CURTOS = { sancoes: "Suspensões", negocios: "Negócios" };
 const SECOES = {
   visao: S.visao, estatisticas: S.estatisticas, relatorios: S.relatorios, usuarios: S.usuarios, verificacoes: S.verificacoes,
   suporte: S.suporte, denuncias: S.denuncias, reclamacoes: S.reclamacoes, sancoes: S.sancoes, negocios: S.negocios,
@@ -45,7 +47,7 @@ function irPara(sec, termo = "") {
   // Trocar de seção é um passo no histórico: o "voltar" volta para a seção anterior.
   if (!porHistorico && location.hash.slice(1) && location.hash.slice(1) !== sec) { const st = { ...(history.state || {}) }; delete st.hfBase; delete st.hfGuarda; delete st.hfCamadas; history.pushState(st, "", `admin.html#${sec}`); }
   else history.replaceState(history.state, "", `admin.html#${sec}`);
-  const tt = $("adTitulo"); if (tt) tt.textContent = el.querySelector("h1")?.textContent || document.querySelector(`.ad-nav[data-secao="${sec}"]`)?.dataset.nome || "Painel";
+  const tt = $("adTitulo"); if (tt) tt.textContent = CURTOS[sec] || el.querySelector("h1")?.textContent || document.querySelector(`.ad-nav[data-secao="${sec}"]`)?.dataset.nome || "Painel";
   C.marcarItem?.(null);
   requestAnimationFrame(() => C.pintarVendo?.());
   if (C.marcarPresenca && sec !== ultimaPresenca) { ultimaPresenca = sec; C.marcarPresenca(true); }

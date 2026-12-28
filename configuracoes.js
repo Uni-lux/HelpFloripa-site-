@@ -3,6 +3,7 @@
 // Conta, endereço, aparência, privacidade, notificações,
 // contas bloqueadas e restritas, sair e excluir a conta.
 // =====================================================
+import { comecarDownload, salvarArquivo } from "./baixando.js?v=1";
 import { ligarTelaNativa } from "./tela-nativa.js?v=22";
 import { gravarNaRede } from "./gravar-rede.js?v=1";
 import { avisoHF } from "./confirmar.js?v=32";
@@ -11,9 +12,9 @@ import {
   $, pintarAvatar, toast, erroAmigavel, abrirFolha, fecharFolha, abrirLista, config, salvarConfig, aplicarTema,
   fb, authFns, eu, refUsuario, dados, perfis, meusBloqueios, restritos, obterPerfil, linhaPessoa,
   desbloquear, alternarRestricao, marcarPresenca, iniciarRede, montarBarraRede, pintarBarraRede, ouvirAvisos, salvarPrivacidadeConta, confirmarHF, abrirOpcoes, pilha
-} from "./rede.js?v=279";
+} from "./rede.js?v=280";
 import { MOTIVOS_DESATIVAR, desativarConta, pedirExclusao, reautenticar, provedor } from "./conta.js?v=25";
-import { ligarEditarPerfil, abrirEditar, formatarTel } from "./editar-perfil.js?v=41";
+import { ligarEditarPerfil, abrirEditar, formatarTel } from "./editar-perfil.js?v=42";
 import { camposEndereco, textoCidade } from "./endereco.js?v=1";
 import { salvarPerfil, emailDaConta } from "./funcoes.js?v=9";
 import { senhaForte, primeiroProblema, ligarSenhaForte } from "./senha-forte.js?v=2";
@@ -167,11 +168,11 @@ document.querySelectorAll("#cfgComenta [data-valor]").forEach((b) => b.addEventL
   try { await fb.setDoc(refUsuario, { diarioConfig: { quemComenta: v } }, { merge: true }); toast("Salvo: vale para as próximas publicações"); }
   catch (e) { toast("Não foi possível salvar: " + erroAmigavel(e)); }
 }));
-$("cfgFlash").addEventListener("click", () => import("./stories.js?v=250").then((m) => {
+$("cfgFlash").addEventListener("click", () => import("./stories.js?v=251").then((m) => {
   m.abrirConfigFlash();
   const f = $("folhaLista"); const volta = () => { f?.removeEventListener("fechada", volta); setTimeout(pintarConfig, 60); }; f?.addEventListener("fechada", volta);
 }));
-$("cfgInsights").addEventListener("click", () => import("./insights.js?v=242").then((m) => m.abrirInsights()));
+$("cfgInsights").addEventListener("click", () => import("./insights.js?v=243").then((m) => m.abrirInsights()));
 $("cfgGosto").addEventListener("click", async () => {
   if (!await confirmarHF({ titulo: "Recomeçar o seu Para você?", texto: "O Diário esquece o que aprendeu sobre o seu gosto neste aparelho e volta a mostrar o que está em alta.", ok: "Recomeçar", icone: "alerta", cor: "normal" })) return;
   try { localStorage.removeItem("hf-gosto"); } catch {}
@@ -179,7 +180,7 @@ $("cfgGosto").addEventListener("click", async () => {
 });
 
 // Verificação: tela completa (verificacao.js) com situação, requisitos e o pedido em passos.
-function solicitarVerificacao() { import("./verificacao.js?v=236").then((m) => m.abrirVerificacao({ aoMudar: pintarConfig })); }
+function solicitarVerificacao() { import("./verificacao.js?v=237").then((m) => m.abrirVerificacao({ aoMudar: pintarConfig })); }
 
 async function abrirContas(tipo) {
   const bloqueados = tipo === "bloqueados";
@@ -494,24 +495,16 @@ $("cfgSair").addEventListener("click", () => import("./confirmar.js?v=32").then(
 
 // ---------- baixar meus dados (LGPD) ----------
 // Relatório para ler (HTML, abre em qualquer navegador e salva em PDF) ou arquivo técnico (JSON).
-function baixarArquivo(conteudo, tipo, nome) {
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([conteudo], { type: tipo }));
-  a.download = nome;
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-}
 async function baixarDados(formato) {
   const b = $("cfgBaixarDados"); b.disabled = true;
-  toast("Juntando seus dados... pode levar alguns segundos.");
+  const aviso = comecarDownload("Seus dados do Help Floripa", "Juntando seus dados…");
   try {
     const m = await import("./meus-dados.js?v=10");
     const pacote = await m.juntarDados(fb, eu.uid, obterPerfil);
     const dia = new Date().toISOString().slice(0, 10);
-    if (formato === "json") baixarArquivo(m.jsonDos(pacote.dados), "application/json", `meus-dados-help-floripa-${dia}.json`);
-    else baixarArquivo(m.relatorioHTML(pacote, eu.uid), "text/html;charset=utf-8", `meus-dados-help-floripa-${dia}.html`);
-    toast(formato === "json" ? "Pronto! O arquivo técnico foi baixado." : "Pronto! Abra o arquivo baixado para ver seus dados.");
-  } catch (e) { console.error(e); toast("Não foi possível juntar os dados: " + erroAmigavel(e)); }
+    if (formato === "json") salvarArquivo(new Blob([m.jsonDos(pacote.dados)], { type: "application/json" }), `meus-dados-help-floripa-${dia}.json`, aviso);
+    else salvarArquivo(new Blob([m.relatorioHTML(pacote, eu.uid)], { type: "text/html;charset=utf-8" }), `meus-dados-help-floripa-${dia}.html`, aviso);
+  } catch (e) { aviso.sair(); console.error(e); toast("Não foi possível juntar os dados: " + erroAmigavel(e)); }
   finally { b.disabled = false; }
 }
 $("cfgBaixarDados").addEventListener("click", () => abrirOpcoes("Baixar meus dados", [

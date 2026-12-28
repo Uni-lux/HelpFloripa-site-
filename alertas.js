@@ -8,9 +8,9 @@
 // 27/12/2026: no estilo do app (e desenhada por ele): abas em texto, listas em linhas, só aparece a seção que tem algo e o botão principal fixo embaixo.
 // Parâmetros: ?aba=sos|pets|roubos|veiculos, ?sos=novo|ID, ?pet=ID, ?achado=ID, ?ocorrencia=ID, ?consultar=X, #config.
 // =====================================================
-import { sosPerto } from "./sos-perto.js?v=48";
+import { sosPerto } from "./sos-perto.js?v=49";
 import { gravarNaRede } from "./gravar-rede.js?v=1";
-import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem, montarBarraRede, escondido, abrirOpcoes } from "./rede.js?v=279";
+import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem, montarBarraRede, escondido, abrirOpcoes } from "./rede.js?v=280";
 import { confirmarHF } from "./confirmar.js?v=32";
 import { comoChegar } from "./como-chegar.js?v=16";
 import { minhaPosicao } from "./perto.js?v=3";
@@ -766,7 +766,7 @@ function cartaoRg(p) {
   card.append(cab, meio, dadosEm([["Sexo", p.sexo === "m" ? "Macho" : p.sexo === "f" ? "Fêmea" : ""], ["Porte", nomePorte(p.especie, p.porte)], ["Cores", (p.cores || []).join(", ")], ["Sinais", p.sinais], ["Microchip", p.microchip]]));
   if (!meu) return card; // o QR é para a coleira: só no seu
   const qr = h("div", "al-rg-qr"); card.appendChild(qr);
-  import("./qr.js?v=1").then(async (m) => { const svg = await m.qrSvg(`https://helpfloripa.com.br/alertas.html?pet=${p.id}`, "QR do RG do pet"); if (svg) { qr.innerHTML = ""; qr.appendChild(typeof svg === "string" ? Object.assign(document.createElement("div"), { innerHTML: svg }).firstChild : svg); } }).catch(() => {});
+  import("./qr.js?v=2").then(async (m) => { const svg = await m.qrSvg(`https://helpfloripa.com.br/alertas.html?pet=${p.id}`, "QR do RG do pet"); if (svg) { qr.innerHTML = ""; qr.appendChild(typeof svg === "string" ? Object.assign(document.createElement("div"), { innerHTML: svg }).firstChild : svg); } }).catch(() => {});
   return card;
 }
 async function marcarPerdido(p, fecharAntes) {
