@@ -21,7 +21,7 @@ async function telas() {
       return { larga: document.documentElement.scrollWidth, aba: v(".classes [aria-current=page]"), barra: v("#barraRede"), busca: v(".busca"), itens: document.querySelectorAll("#barraRede a").length, cortes,
         nota: /Exemplo de detalhamento/.test(document.body.innerHTML), vazio: document.querySelector(".vt-vazio strong")?.textContent || "" };
     });
-    ok(r.larga <= 361 && r.itens === 5 && r.barra.b === 740 && !r.cortes.length && !r.nota && (pg === "index" || (r.aba.l >= 0 && r.aba.r <= 360 && r.busca.t < 60)), `${pg}: cabe na tela, barra embaixo${pg === "index" ? "" : ", busca no topo e a aba à vista"} (${JSON.stringify(r)})`);
+    ok(r.larga <= 361 && r.itens === 6 && r.barra.b === 740 && !r.cortes.length && !r.nota && (pg === "index" || (r.aba.l >= 0 && r.aba.r <= 360 && r.busca.t < 60)), `${pg}: cabe na tela, barra embaixo${pg === "index" ? "" : ", busca no topo e a aba à vista"} (${JSON.stringify(r)})`);
     if (pg === "shopping" && r.vazio) ok(/produto|lojinha/i.test(r.vazio), "Shopping sem produto não fala em filtro: " + r.vazio);
   }
   await p.goto(BASE + "index.html"); await p.waitForTimeout(1500);

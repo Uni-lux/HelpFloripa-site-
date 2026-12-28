@@ -19,20 +19,18 @@
 @media (min-width: 760px) { .vt-app .topo-vt .marca { display: flex; padding: 0 14px 0 6px; } .vt-app .topo-vt .busca { max-width: 640px; margin: 0 auto; } }
 
 /* ---------- barra de baixo ---------- */
-.barra-inicio { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1100; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); box-sizing: border-box; padding-bottom: var(--sab, env(safe-area-inset-bottom, 0px));
+.barra-inicio { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1100; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); box-sizing: border-box; padding-bottom: var(--sab, env(safe-area-inset-bottom, 0px));
   border-top: 1px solid var(--line); background: var(--bar-fundo, #fff); will-change: transform; }
 :root[data-theme="dark"] .barra-inicio { --bar-fundo: #000; border-top-color: rgba(255, 255, 255, .14); }
 .barra-inicio a { position: relative; min-width: 0; height: 54px; display: grid; place-items: center; align-content: center; color: var(--muted); text-decoration: none; }
-.barra-inicio a > span:not(.mini-av):not(.b-mais) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.barra-inicio a > span:not(.mini-av) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .barra-inicio .bi { width: 26px; height: 26px; }
 .barra-inicio [aria-current="page"] { color: var(--text); }
 .barra-inicio [aria-current="page"] .bi { stroke-width: 2.5; }
 .barra-inicio [aria-current="page"]::before { content: ""; position: absolute; top: 0; left: 50%; width: 24px; height: 2px; margin-left: -12px; border-radius: 0 0 2px 2px; background: var(--text); }
 .barra-inicio .mini-av { width: 28px; height: 28px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; font-size: 10px; font-weight: 800; color: #fff; background: linear-gradient(135deg, #0a4a63, #00adee); }
 .barra-inicio .mini-av img { width: 100%; height: 100%; object-fit: cover; }
-.barra-inicio .b-mais { width: 42px; height: 30px; border-radius: 10px; display: grid; place-items: center; color: var(--bg); background: var(--text); }
-.barra-inicio .b-mais svg { width: 20px; height: 20px; stroke-width: 2.4; }
-.barra-inicio .ponto-badge { top: 7px; right: calc(50% - 20px); }
+.barra-inicio .ponto-badge { top: 9px; right: calc(50% - 18px); }
 .barra-inicio a:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
 
 /* ---------- vitrines: abas das classes ---------- */
