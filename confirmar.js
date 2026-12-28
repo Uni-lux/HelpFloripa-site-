@@ -135,7 +135,7 @@ async function limparAparelho() {
     import("./fotos-guardadas.js?v=1").then((m) => m.apagarFotosPub()),
     import("./copia-lista.js?v=1").then((m) => m.apagarCopias())
   ]), 3000);
-  if (uid) try { localStorage.removeItem("hf-rascunhos-" + uid); localStorage.removeItem("hf-sup-lista-" + uid); localStorage.removeItem(`hf-notas-${uid}-rascunho`); localStorage.removeItem("hf-barra-av"); localStorage.removeItem("hf-previa-oculta-" + uid); localStorage.removeItem("hf-duo-fotos-" + uid); localStorage.removeItem("hf-pf-extra-" + uid); } catch {}
+  if (uid) try { localStorage.removeItem("hf-rascunhos-" + uid); localStorage.removeItem("hf-sup-lista-" + uid); localStorage.removeItem(`hf-notas-${uid}-rascunho`); localStorage.removeItem("hf-barra-av"); localStorage.removeItem("hf-menu-perfil"); localStorage.removeItem("hf-equipe-" + uid); localStorage.removeItem("hf-previa-oculta-" + uid); localStorage.removeItem("hf-duo-fotos-" + uid); localStorage.removeItem("hf-pf-extra-" + uid); } catch {}
   // Antes de sair: este aparelho deixa de receber as notificações desta conta.
   if (uid) await espera(import("./push.js?v=20").then((m) => m.largarAparelho(uid)), 3000);
   const enviado = await espera(import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js").then((f) => f.waitForPendingWrites(window.firebaseDb)), 2500);
@@ -177,8 +177,8 @@ export function guardarSaida() {
   const armar = () => {
     if (history.state?.hfGuarda) return;
     history.replaceState({ ...(history.state || {}), hfBase: true }, "", location.href);
-    // cfgPag: a página das Configurações em que a pessoa está (sem isso, o voltar de uma janela caía no menu).
-    history.pushState({ hfGuarda: true, ...(history.state?.cfgPag ? { cfgPag: history.state.cfgPag } : {}) }, "", location.href);
+    // cfgPag: a página das Configurações em que a pessoa está (sem isso, o voltar de uma janela caía no menu). hfAba: a aba da rede (sem isso, o 1º voltar não fazia nada).
+    history.pushState({ hfGuarda: true, ...(history.state?.cfgPag ? { cfgPag: history.state.cfgPag } : {}), ...(history.state?.hfAba ? { hfAba: history.state.hfAba } : {}) }, "", location.href);
   };
   // Com uma janela aberta por cima (voltar.js), espera ela fechar para marcar a página.
   // Também espera a tela da publicação (Explorar/link), os Reels e outra aba da rede (hfPasso), que têm o próprio passo no histórico.
@@ -193,7 +193,7 @@ export function guardarSaida() {
       ok: "Sair", cancelar: "Ficar", icone: "porta", semVoltar: true
     });
     aberta = false;
-    if (!sair) { history.pushState({ hfGuarda: true }, "", location.href); return; }
+    if (!sair) { history.pushState({ hfGuarda: true, ...(e.state.hfAba ? { hfAba: e.state.hfAba } : {}) }, "", location.href); return; }
     saindo = true;
     history.back();
     // Sem página anterior (aberto direto): fecha a aba se o navegador deixar; senão o próximo "voltar" sai.

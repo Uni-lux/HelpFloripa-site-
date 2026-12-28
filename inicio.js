@@ -8,25 +8,27 @@
 // - Banner de anúncios: passa sozinho e aceita arrastar com o dedo.
 // =====================================================
 import { fotoSegura } from "./seguranca.js?v=8";
-import { ligarBusca, abrirBusca, dadosDaBusca, POPULARES } from "./busca-inicio.js?v=2";
+import { ligarBusca, abrirBusca, dadosDaBusca, POPULARES } from "./busca-inicio.js?v=3";
 import { porCapa, categoriaDaCapa } from "./capa-tipo.js?v=1";
 import { estrelas, lerResumos, media } from "./avaliacoes.js?v=34";
 import { docComValidade, docsComValidade, docsPorIds, buscarDeNovo } from "./leituras.js?v=9";
-import { ligarPuxar } from "./puxar-atualizar.js?v=29";
-import { prepararAoTocar, escolherVitrine } from "./deslizar-flash.js?v=30";
-import { ligarTopoQueSome } from "./barra-rede.js?v=38"; // topo e barra de baixo acompanham o dedo, como na rede
-import { ligarQuadro } from "./quadro-rede.js?v=6"; // a barra leva direto para a rede (rede.html)
+import { ligarPuxar } from "./puxar-atualizar.js?v=30";
+import { prepararAoTocar, escolherVitrine } from "./deslizar-flash.js?v=31";
+import { ligarTopoQueSome } from "./barra-rede.js?v=39"; // topo e barra de baixo acompanham o dedo, como na rede
+import { ligarQuadro } from "./quadro-rede.js?v=7"; // a barra leva direto para a rede (rede.html)
 ligarTopoQueSome(); ligarQuadro();
 // Dedo parado numa classe ou num cartão: a vitrine começa a carregar por trás (quando o toque termina, ela já está pronta).
 prepararAoTocar(escolherVitrine);
 import { ordenarJusto, relevancia, dadosNegocio } from "./relevancia.js?v=5";
-import { lerPlano, nivelPlano, seloPlano, semPausados, mostraSelo, corDoPlano, planosDosDonos } from "./planos-base.js?v=18";
+import { nivelPlano, seloPlano, semPausados, mostraSelo, classePlano, planosDosDonos } from "./planos-base.js?v=18";
 import { minhaPosicao, comDistancia, textoDistancia, pedirLocalizacao, rotuloPosicao, esquecerPosicao, posicaoGuardada } from "./perto.js?v=3";
 import { lerLocal, salvarLocal, rotuloLocal, noLocal, escolherLocal, atualizarPeloGps, aoMudarLocal } from "./local-escolhido.js?v=3";
-import { CATEGORIAS, FINALIDADE, NOMES_TIPO, PAGINA_TIPO, moeda, nomeCategoria, nomeCat } from "./vitrine.js?v=175";
+import { CATEGORIAS, FINALIDADE, NOMES_TIPO, PAGINA_TIPO, moeda, nomeCategoria, nomeCat } from "./vitrine.js?v=176";
 import { lerComunidade, cartaoComunidade, filtrosComunidade } from "./comunidade-cartao.js?v=4";
 import { lerPorLocal, quandoVisivel } from "./por-local.js?v=2";
 import { NOME_UF } from "./endereco.js?v=1";
+import { lerCopia, guardarCopia, textoDaCopia } from "./copia-lista.js?v=1";
+import { comReserva } from "./leitura-segura.js?v=1";
 
 const $ = (id) => document.getElementById(id);
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
@@ -58,15 +60,14 @@ function pintarLocal() {
 async function trocarLocal() {
   const f = await escolherLocal({ perfil: perfilEu, pedirLocalizacao, esquecerPosicao });
   if (f === null) return;
-  pintarLocal();
-  location.reload(); // destaques, "Perto de você" e números refeitos para o lugar novo
+  mudouLocal();
 }
 $("localBtn")?.addEventListener("click", trocarLocal);
 pintarLocal();
 // Lê a localização do aparelho (sem escolha feita à mão) e, se a cidade mudou, refaz a página com o lugar novo.
 // Mudou em outra aba (vitrine, outra página do início): refaz também, para tudo ficar no mesmo lugar.
-atualizarPeloGps({ pedirLocalizacao, posicaoGuardada }).then((novo) => { if (novo) { pintarLocal(); location.reload(); } });
-aoMudarLocal(() => { pintarLocal(); location.reload(); });
+atualizarPeloGps({ pedirLocalizacao, posicaoGuardada }).then((novo) => { if (novo) mudouLocal(); });
+aoMudarLocal(() => mudouLocal());
 
 // ---------- banner ----------
 // Passa sozinho a cada 5 s. Arrastar com o dedo (ou usar as setas e os pontos)
@@ -132,11 +133,12 @@ function esqueletos(id, n = 4) { const t = $(id); t.replaceChildren(...Array.fro
 // Conta do dono desativada: o conteúdo fica escondido até ocultoAte (conta.js).
 const oculto = (x) => (x?.ocultoAte?.toMillis?.() ?? 0) > Date.now();
 
-// Cor do plano de quem anuncia na borda dos cartões (planos-base.js corDoPlano).
-let fbPlanos = null;
+// Cor do plano de quem anuncia na borda dos cartões. D = o que está na tela (veja "dados").
+let D = null;
+const planoDe = (dono) => D?.pl?.[dono] ?? null, nivelDono = (dono) => nivelPlano(planoDe(dono));
 function cartaoNegocio(n, resumo) {
   const a = el("a", "mini");
-  if (fbPlanos && n.donoId) corDoPlano(fbPlanos, a, n.donoId);
+  if (n.donoId) a.classList.add(classePlano(planoDe(n.donoId)));
   a.href = `${PAGINA_TIPO[n.tipo]}?negocio=${encodeURIComponent(n.id)}&de=inicio`;
   a.style.setProperty("--c", `var(--c-${n.tipo})`);
   const capa = el("div", "capa");
@@ -303,32 +305,44 @@ function localSecoes(fs, db, u) {
   })());
 }
 const tituloNivel = (nivel, rotulo, uf) => (nivel === "cidade" && rotulo ? `em ${rotulo}` : nivel === "estado" && uf ? `em ${NOME_UF[uf] || uf}` : "no Brasil");
-async function secaoSaude(fs, db, u) {
-  const { loc, rotulo } = await localSecoes(fs, db, u);
-  const { lista, nivel } = await lerPorLocal({ ...fs, db }, docsComValidade, { colecao: "negocios", filtros: [["tipo", "saude"]], chave: "saude", loc, limite: 24, minimo: 8, noAr: (n) => n.nome && n.oculto !== true && !oculto(n) });
-  const final = await semPausados({ ...fs, db }, lista);
-  $("t-secSaude").textContent = `Saúde ${tituloNivel(nivel, rotulo, loc.uf)}`;
-  const resumos = await lerResumos({ ...fs, db }, final.slice(0, 24).map((n) => "neg_" + n.id));
-  // Ordem justa (mesma regra das vitrines): 1 espaço pago a cada 5, o 1º de um Premium quando houver.
-  const planos = await planosDosDonos({ ...fs, db }, final.map((n) => n.donoId), docsPorIds);
-  const ordem = ordenarJusto(final.slice(0, 24), (n) => dadosNegocio(n, { nota: resumos["neg_" + n.id], nivel: nivelPlano(planos.get(n.donoId)) }), { dono: (n) => n.donoId, semente: u.uid, marcar: 6 });
-  preencher("trilhoSaude", ordem.slice(0, 20).map((n) => cartaoNegocio(n, resumos["neg_" + n.id])));
+// Saúde e Comunidade em nível nacional (por-local.js): a cidade escolhida em "Você está em" (ou a do perfil), depois o estado e só então o Brasil. Lê
+// quando a seção chega perto da tela; até lá aparece a última lista guardada.
+async function lerSaude(fbx, u) {
+  const { loc, rotulo } = await localSecoes(fbx, fbx.db, u);
+  const { lista, nivel, erro } = await lerPorLocal(fbx, docsComValidade, { colecao: "negocios", filtros: [["tipo", "saude"]], chave: "saude", loc, limite: 24, minimo: 8, noAr: (n) => n.nome && n.oculto !== true && !oculto(n) });
+  if (erro) throw new Error("saúde");
+  const final = (await semPausados(fbx, lista)).slice(0, 24);
+  const [res, pl] = await Promise.all([lerResumos(fbx, final.map((n) => "neg_" + n.id)), planosDosDonos(fbx, final.map((n) => n.donoId), docsPorIds)]);
+  Object.assign(D.res, res); Object.assign(D.pl, Object.fromEntries(pl));
+  D.saude = { lista: final, titulo: `Saúde ${tituloNivel(nivel, rotulo, loc.uf)}` };
 }
-async function secaoComunidade(fs, db, u) {
-  const { loc, rotulo } = await localSecoes(fs, db, u);
-  const { lista, nivel } = await lerComunidade({ ...fs, db }, docsComValidade, loc);
+function pintarSaude() {
+  const s = D?.saude; if (!s) return;
+  $("t-secSaude").textContent = s.titulo;
+  // Ordem justa (mesma regra das vitrines): 1 espaço pago a cada 5, o 1º de um Premium quando houver.
+  const ordem = ordenarJusto(s.lista, (n) => dadosNegocio(n, { nota: D.res["neg_" + n.id], nivel: nivelDono(n.donoId) }), { dono: (n) => n.donoId, semente: D.uid, marcar: 6 });
+  preencher("trilhoSaude", ordem.slice(0, 20).map((n) => cartaoNegocio(n, D.res["neg_" + n.id])));
+}
+async function lerCom(fbx, u) {
+  const { loc, rotulo } = await localSecoes(fbx, fbx.db, u);
+  const { lista, nivel, erro } = await lerComunidade(fbx, docsComValidade, loc);
+  if (erro) throw new Error("comunidade");
   marcos.com = maisNovo(lista);
   // Distância pela posição da pessoa (GPS guardado ou a cidade): só aparece quando sabemos onde ela está.
   const pos = await minhaPosicao({}).catch(() => null);
   if (pos) { await comDistancia(lista, pos); lista.forEach((a) => { if (Number.isFinite(a._km)) a._dist = textoDistancia(a._km, a._aprox); }); }
-  if (loc.uf) $("t-secComunidade").textContent = `Na Comunidade ${tituloNivel(nivel, rotulo, loc.uf)}`;
-  const pintar = (l) => preencher("trilhoComunidade", l.slice(0, 20).map((a) => cartaoComunidade(a, "inicio")));
-  $("filtrosComunidade").replaceChildren(filtrosComunidade(lista, pintar));
-  pintar(lista);
+  D.com = { lista, titulo: loc.uf ? `Na Comunidade ${tituloNivel(nivel, rotulo, loc.uf)}` : "Na Comunidade" };
 }
-async function montarPerto(fs, db, u, negocios, imoveis, nota) {
+function pintarCom() {
+  const c = D?.com; if (!c) return;
+  $("t-secComunidade").textContent = c.titulo;
+  const pintar = (l) => preencher("trilhoComunidade", l.slice(0, 20).map((a) => cartaoComunidade(a, "inicio")));
+  $("filtrosComunidade").replaceChildren(filtrosComunidade(c.lista, pintar));
+  pintar(c.lista);
+}
+async function montarPerto() {
+  const negocios = D.neg, imoveis = D.im, perfil = perfilEu, nota = (n) => D.res["neg_" + n.id];
   const sec = $("secPerto"), sub = $("pertoSub"), bt = $("pertoLoc");
-  const perfil = await docComValidade({ ...fs, db }, ["perfis_publicos", u.uid], 10 * 60000).then((s) => (s.exists() ? s.data() : {})).catch(() => ({}));
   let pos = await minhaPosicao(perfil).catch(() => null);
   const desenhar = async () => {
     bt.hidden = pos?.origem === "gps";
@@ -340,8 +354,7 @@ async function montarPerto(fs, db, u, negocios, imoveis, nota) {
     const itens = await comDistancia([...negocios.filter((n) => n.tipo !== "imoveis"), ...imoveis.map((a) => ({ ...a, tipo: "imoveis", _anuncio: true }))], pos);
     // Planos: o "mais perto no Perto de você" que o Pro e o Premium prometem (e um pouco para o Plus), com o selo.
     const comKm = itens.filter((x) => Number.isFinite(x._km));
-    const fsb = { ...fs, db };
-    await Promise.all([...new Set(comKm.map((x) => x.donoId).filter(Boolean))].map(async (id) => { const pl = await lerPlano(fsb, id).catch(() => null); const nv = nivelPlano(pl); comKm.forEach((x) => { if (x.donoId === id) { x._nivel = nv; x._plano = nv ? pl : null; } }); }));
+    comKm.forEach((x) => { const pl = planoDe(x.donoId), nv = nivelPlano(pl); x._nivel = nv; x._plano = nv ? pl : null; });
     // Plus conta 10% mais perto (o mesmo bônus das vitrines), Pro 40% e Premium 50% (o maior destaque no Perto de você).
     const peso = (x) => (x._nivel >= 3 ? 0.5 : x._nivel === 2 ? 0.6 : x._nivel === 1 ? 0.9 : 1);
     const perto = comKm.sort((a, b) => (a._km + 0.5) * peso(a) - (b._km + 0.5) * peso(b)); // +0,5 km: na mesma cidade (0 km) o plano também conta
@@ -371,104 +384,149 @@ const marcos = { neg: null, im: null, com: null };
 const valorTs = (t) => (t && typeof t.seconds === "number" ? t.seconds * 1e9 + (t.nanoseconds || 0) : 0);
 const maisNovo = (lista) => lista.reduce((m, x) => (valorTs(x.atualizadoEm) > valorTs(m) ? x.atualizadoEm : m), null);
 
-async function carregar(fs, db, u) {
-  let negociosPerto = [], imoveisPerto = [], notaPerto = () => null;
-  // Os totais por categoria ficam guardados por 30 min.
-  let totais = {};
-  try { const t = JSON.parse(localStorage.getItem("hf-totais-inicio") || "null"); if (t && Date.now() - t.em < 1800000) totais = t; } catch {}
-  const contar = async (q, nome) => {
-    if (typeof totais[nome] === "number") return totais[nome];
-    try { const n = (await fs.getCountFromServer(q)).data().count; totais[nome] = n; totais.em = totais.em || Date.now(); try { localStorage.setItem("hf-totais-inicio", JSON.stringify(totais)); } catch {} return n; } catch { return null; }
-  };
-  const neg = fs.collection(db, "negocios");
-  const rotulos = { servicos: ["profissional", "profissionais"], delivery: ["cardápio", "cardápios"], lojinha: ["loja", "lojas"], imoveis: ["imóvel", "imóveis"], saude: ["profissional", "profissionais"], automotivo: ["perfil", "perfis"], comunidade: ["anúncio", "anúncios"] };
-  Promise.all([
-    contar(fs.query(neg, fs.where("tipo", "==", "servicos")), "servicos"),
-    contar(fs.query(neg, fs.where("tipo", "==", "delivery")), "delivery"),
-    contar(fs.query(neg, fs.where("tipo", "==", "lojinha")), "lojinha"),
-    contar(fs.query(fs.collection(db, "anuncios"), fs.where("tipo", "==", "imovel")), "imoveis"),
-    contar(fs.query(neg, fs.where("tipo", "==", "saude")), "saude"),
-    contar(fs.query(neg, fs.where("tipo", "==", "automotivo")), "automotivo"),
-    contar(fs.query(fs.collection(db, "comunidade"), fs.where("status", "==", "disponivel")), "comunidade")
-  ]).then((ns) => ["servicos", "delivery", "lojinha", "imoveis", "saude", "automotivo", "comunidade"].forEach((t, k) => {
-    const alvo = $("conta-" + t);
-    if (alvo && ns[k] != null) alvo.textContent = ns[k] ? `${ns[k]} ${rotulos[t][ns[k] === 1 ? 0 : 1]}` : "Seja o primeiro";
-  }));
-
-  try {
-    // Os 60 atualizados mais recentemente: o bastante para os dois carrosséis (40 + 30).
-    // Antes eram 150 perfis inteiros, com fotos, a cada visita; o resto está nas vitrines.
-    // Vale por 10 min no aparelho: voltar à página inicial não lê tudo de novo.
-    const snap = await docsComValidade({ ...fs, db }, "inicio-negocios", fs.query(neg, fs.orderBy("atualizadoEm", "desc"), fs.limit(60)), 10 * 60000).catch(() => fs.getDocs(fs.query(neg, fs.limit(60))));
-    // Sem plano, só o perfil principal de cada dono aparece (os outros estão pausados).
-    marcos.neg = maisNovo(snap.docs.map((d) => d.data()));
-    const lista = await semPausados({ ...fs, db }, snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((n) => n.nome && n.oculto !== true && !oculto(n) && NOMES_TIPO[n.tipo]));
-    const resumos = await lerResumos({ ...fs, db }, lista.map((n) => "neg_" + n.id));
-    const nota = (n) => resumos["neg_" + n.id];
-    negociosPerto = lista; notaPerto = nota; dadosDaBusca({ negocios: lista });
-    // Planos dos donos (em lote, 10 min no aparelho) para a ordem justa: a mesma regra das vitrines.
-    const planos = await planosDosDonos({ ...fs, db }, lista.map((n) => n.donoId), docsPorIds);
-    const nivelN = (n) => nivelPlano(planos.get(n.donoId));
-    // Peso pela nota: média alta e mais avaliações pesam mais; sem nota ainda entra, com peso pequeno.
-    const tempoNota = (n) => 4500 + 900 * (nota(n)?.total ? media(nota(n)) : 0); // 4,5 s a ~9 s na tela
-    const comNota = lista.filter((n) => nota(n)?.total);
-    // Cidade/estado escolhido em "Você está em": os de lá vêm primeiro (os outros continuam, depois).
-    const loc = lerLocal(), aqui = (n) => noLocal(n, loc);
-    const localPrimeiro = (l) => (loc.uf ? [...l.filter(aqui), ...l.filter((n) => !aqui(n))] : l);
-    // Ordem justa (relevancia.js) dentro de cada parte: primeiro os da cidade escolhida, depois os outros.
-    const dadosN = (n, fator) => dadosNegocio(n, { nota: nota(n), nivel: nivelN(n), mesmaCidade: loc.uf ? aqui(n) : false, fator });
-    const semente = u.uid;
-    const justoLocal = (l, fator) => { const j = (x) => ordenarJusto(x, (n) => dadosN(n, fator?.(n)), { dono: (n) => n.donoId, semente, marcar: 6 }); return loc.uf ? [...j(l.filter(aqui)), ...j(l.filter((n) => !aqui(n)))] : j(l); };
-    const pesoRel = (fator) => (n) => relevancia(dadosN(n, fator?.(n)), { semente });
-    const nomeLocal = loc.uf ? rotuloLocal(loc) : "";
-    if (nomeLocal) {
-      const temTop = comNota.some(aqui), temNovo = lista.some(aqui);
-      $("t-secTop").textContent = temTop ? `Mais bem avaliados em ${nomeLocal}` : "Mais bem avaliados no Brasil";
-      if (!temTop && comNota.length) $("secTop").querySelector(".secao-cab p").textContent = `Ainda sem notas em ${nomeLocal}. Veja os mais bem avaliados de todo o Brasil.`;
-      $("t-secNovos").textContent = temNovo ? `Chegaram agora em ${nomeLocal}` : "Chegaram agora no Brasil";
-    }
-    cidadesEmDestaque(lista);
-    // "Mais bem avaliados" só com nota de verdade: sem nenhuma, a seção não aparece (repetia os "Chegaram agora").
-    $("secTop").hidden = !comNota.length;
-    if (comNota.length) filtroTipos("secTop", localPrimeiro(comNota).slice(0, 40), (l) => revezar("trilhoTop", l, { criar: (n) => cartaoNegocio(n, nota(n)), peso: pesoRel(), tempo: tempoNota, ordem: justoLocal(l), nivel: nivelN }));
-    const agora = Date.now(), DIA = 86400000;
-    const novos = localPrimeiro([...lista].filter((n) => n.tipo !== "imoveis").sort((a, b) => ms(b.atualizadoEm) - ms(a.atualizadoEm))).slice(0, 30);
-    // Mais novos pesam mais (fator da relevância); a nota e o plano também contam, como nas vitrines.
-    const fatorNovo = (n) => { const dias = (agora - ms(n.atualizadoEm || n.criadoEm)) / DIA; return dias < 3 ? 1.6 : dias < 14 ? 1.25 : 1; };
-    filtroTipos("secNovos", novos, (l) => revezar("trilhoNovos", l, { criar: (n) => cartaoNegocio(n, nota(n)), peso: pesoRel(fatorNovo), tempo: tempoNota, ordem: justoLocal(l, fatorNovo), nivel: nivelN }));
-  } catch (e) { console.warn("Vitrine da página inicial indisponível:", e); preencher("trilhoTop", []); preencher("trilhoNovos", []); }
-
-  try {
-    const an = fs.collection(db, "anuncios");
-    const snap = await docsComValidade({ ...fs, db }, "inicio-imoveis", fs.query(an, fs.where("tipo", "==", "imovel"), fs.orderBy("atualizadoEm", "desc"), fs.limit(24)), 10 * 60000)
-      .catch(() => fs.getDocs(fs.query(an, fs.where("tipo", "==", "imovel"), fs.limit(24))));
-    marcos.im = maisNovo(snap.docs.map((d) => d.data()));
-    const locIm = lerLocal();
-    const imsTodos = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((a) => a.ativo !== false && !oculto(a)).sort((a, b) => ms(b.atualizadoEm || b.criadoEm) - ms(a.atualizadoEm || a.criadoEm));
-    const ims = (locIm.uf ? [...imsTodos.filter((a) => noLocal(a, locIm)), ...imsTodos.filter((a) => !noLocal(a, locIm))] : imsTodos).slice(0, 30);
-    if (locIm.uf && imsTodos.some((a) => noLocal(a, locIm))) $("t-secImoveis").textContent = `Imóveis em ${rotuloLocal(locIm)}`;
-    imoveisPerto = ims; dadosDaBusca({ imoveis: ims });
-    const agora = Date.now();
-    // Ordem justa (mesma regra): plano do anunciante, novidade e fotos; os da cidade escolhida primeiro.
-    const planosIm = await planosDosDonos({ ...fs, db }, ims.map((a) => a.donoId), docsPorIds);
-    const nivelIm = (a) => nivelPlano(planosIm.get(a.donoId));
-    const fatorIm = (a) => ((agora - ms(a.atualizadoEm || a.criadoEm)) / 86400000 < 7 ? 1.4 : 1) * ((a.fotos || []).length ? 1.15 : 0.9);
-    const dadosIm = (a) => dadosNegocio(a, { nivel: nivelIm(a), mesmaCidade: locIm.uf ? noLocal(a, locIm) : false, fator: fatorIm(a) });
-    const jIm = (l) => ordenarJusto(l, dadosIm, { dono: (a) => a.donoId, semente: u.uid, marcar: 6 });
-    revezar("trilhoImoveis", ims, {
-      criar: cartaoImovel,
-      peso: (a) => relevancia(dadosIm(a), { semente: u.uid }),
-      tempo: () => 6000,
-      ordem: locIm.uf ? [...jIm(ims.filter((a) => noLocal(a, locIm))), ...jIm(ims.filter((a) => !noLocal(a, locIm)))] : jIm(ims),
-      nivel: nivelIm
-    });
-  } catch { preencher("trilhoImoveis", []); }
-  // Saúde e Comunidade em nível nacional (por-local.js): a cidade escolhida em "Você está em" (ou a do perfil), depois o
-  // estado e só então o Brasil. Só carregam quando a seção chega perto da tela, e com a distância quando dá para saber.
-  quandoVisivel($("secSaude"), () => secaoSaude(fs, db, u).catch((e) => { console.warn("Saúde no início:", e); preencher("trilhoSaude", []); }));
-  quandoVisivel($("secComunidade"), () => secaoComunidade(fs, db, u).catch((e) => { console.warn("Comunidade no início:", e); preencher("trilhoComunidade", []); }));
-  montarPerto(fs, db, u, negociosPerto, imoveisPerto, notaPerto).catch((e) => { console.warn("Perto de você indisponível:", e); preencher("trilhoPerto", []); });
+// Os totais por categoria ficam guardados: aparecem na hora e são contados de novo no máximo a cada 30 min.
+const TIPOS_CONTA = ["servicos", "delivery", "lojinha", "imoveis", "saude", "automotivo", "comunidade"];
+const ROT_CONTA = { servicos: ["profissional", "profissionais"], delivery: ["cardápio", "cardápios"], lojinha: ["loja", "lojas"], imoveis: ["imóvel", "imóveis"], saude: ["profissional", "profissionais"], automotivo: ["perfil", "perfis"], comunidade: ["anúncio", "anúncios"] };
+const lerTotais = () => { try { return JSON.parse(localStorage.getItem("hf-totais-inicio") || "null") || {}; } catch { return {}; } };
+function pintarTotais(t) { TIPOS_CONTA.forEach((k) => { const alvo = $("conta-" + k), n = t[k]; if (alvo && typeof n === "number") alvo.textContent = n ? `${n} ${ROT_CONTA[k][n === 1 ? 0 : 1]}` : "Seja o primeiro"; }); }
+async function contarTotais(fs, db) {
+  const antes = lerTotais(); if (Date.now() - (antes.em || 0) < 1800000 && TIPOS_CONTA.every((k) => typeof antes[k] === "number")) return;
+  const neg = fs.collection(db, "negocios"), qs = { imoveis: fs.query(fs.collection(db, "anuncios"), fs.where("tipo", "==", "imovel")), comunidade: fs.query(fs.collection(db, "comunidade"), fs.where("status", "==", "disponivel")) };
+  const novo = { ...antes }; let certos = 0;
+  await Promise.all(TIPOS_CONTA.map(async (k) => { try { novo[k] = (await fs.getCountFromServer(qs[k] || fs.query(neg, fs.where("tipo", "==", k)))).data().count; certos++; } catch {} }));
+  if (certos === TIPOS_CONTA.length) novo.em = Date.now();
+  try { localStorage.setItem("hf-totais-inicio", JSON.stringify(novo)); } catch {}
+  pintarTotais(novo);
 }
+
+// ---------- dados ----------
+// Como no Diário e no Explorar (28/12/2026, pedido do dono): a página abre com a última lista guardada no aparelho (copia-lista.js) e a do servidor entra
+// por trás; igual = nada é redesenhado. D = { uid, neg, im, res, pl, saude, com, mNeg, mIm, perfil }.
+const COPIA = "inicio"; let textoTela = "", localTela = "", lidoEm = 0;
+const dataCopia = (seconds, nanoseconds) => ({ seconds, nanoseconds, toMillis: () => seconds * 1000 + Math.floor(nanoseconds / 1e6), toDate() { return new Date(this.toMillis()); } });
+const prazo = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error("demorou")), ms))]);
+
+async function lerServidor(fbx, u) {
+  const neg = fbx.collection(fbx.db, "negocios"), an = fbx.collection(fbx.db, "anuncios");
+  // Os 60 atualizados mais recentemente bastam para os carrosséis; o resto está nas vitrines. Vale 10 min no aparelho. Tudo que não depende um do
+  // outro vai junto (antes era uma leitura depois da outra).
+  const [sNeg, sIm, perfil] = await Promise.all([
+    docsComValidade(fbx, "inicio-negocios", fbx.query(neg, fbx.orderBy("atualizadoEm", "desc"), fbx.limit(60)), 10 * 60000).catch(() => fbx.getDocs(fbx.query(neg, fbx.limit(60)))),
+    docsComValidade(fbx, "inicio-imoveis", fbx.query(an, fbx.where("tipo", "==", "imovel"), fbx.orderBy("atualizadoEm", "desc"), fbx.limit(24)), 10 * 60000).catch(() => fbx.getDocs(fbx.query(an, fbx.where("tipo", "==", "imovel"), fbx.limit(24)))),
+    docComValidade(fbx, ["perfis_publicos", u.uid], 10 * 60000).then((s) => (s.exists() ? s.data() : {})).catch(() => null)
+  ]);
+  // Sem internet e sem cópia o Firebase responde "vazio": isso não quer dizer que não há ninguém.
+  if (sNeg.empty && sNeg.metadata?.fromCache) throw new Error("sem resposta");
+  const cru = (s) => s.docs.map((d) => ({ id: d.id, ...d.data() })), todosNeg = cru(sNeg), todosIm = cru(sIm);
+  const im = todosIm.filter((a) => a.ativo !== false && !oculto(a)).sort((a, b) => ms(b.atualizadoEm || b.criadoEm) - ms(a.atualizadoEm || a.criadoEm));
+  const pl = await planosDosDonos(fbx, [...todosNeg, ...im].map((x) => x.donoId), docsPorIds); // enche também o que o semPausados lê
+  // Sem plano, só o perfil principal de cada dono aparece (os outros estão pausados).
+  const lista = await semPausados(fbx, todosNeg.filter((n) => n.nome && n.oculto !== true && !oculto(n) && NOMES_TIPO[n.tipo]));
+  const res = await lerResumos(fbx, lista.map((n) => "neg_" + n.id));
+  return { uid: u.uid, neg: lista, im, res: { ...res }, pl: Object.fromEntries(pl), mNeg: maisNovo(todosNeg), mIm: maisNovo(todosIm), nome: perfil?.nome || u.displayName || "", perfil: perfil ? { uf: perfil.uf || "", cidade: perfil.cidade || "", cidadeIbge: perfil.cidadeIbge || null } : D?.perfil || {} };
+}
+function assumir(d) {
+  D = d; perfilEu = d.perfil || {}; marcos.neg = d.mNeg; marcos.im = d.mIm; saudacao(d.nome); dadosDaBusca({ negocios: d.neg, imoveis: d.im });
+}
+const texto = (d) => { const { saude, com, ...x } = d; return textoDaCopia(x); };
+let guardando = 0;
+const guardar = () => { clearTimeout(guardando); guardando = setTimeout(() => { if (D) guardarCopia(COPIA, textoDaCopia(D)); }, 600); };
+function pintarTudo() {
+  textoTela = texto(D); localTela = JSON.stringify(lerLocal());
+  for (const [nome, fn, trilhos] of [["negócios", pintarNegocios, ["trilhoTop", "trilhoNovos"]], ["imóveis", pintarImoveis, ["trilhoImoveis"]]]) try { fn(); } catch (e) { console.warn("Início:", nome, e); trilhos.forEach((x) => preencher(x, [])); }
+  montarPerto().catch((e) => { console.warn("Perto de você indisponível:", e); preencher("trilhoPerto", []); });
+}
+
+function pintarNegocios() {
+  const lista = D.neg, nota = (n) => D.res["neg_" + n.id], nivelN = (n) => nivelDono(n.donoId);
+  // Peso pela nota: média alta e mais avaliações pesam mais; sem nota ainda entra, com peso pequeno.
+  const tempoNota = (n) => 4500 + 900 * (nota(n)?.total ? media(nota(n)) : 0); // 4,5 s a ~9 s na tela
+  const comNota = lista.filter((n) => nota(n)?.total);
+  // Cidade/estado escolhido em "Você está em": os de lá vêm primeiro (os outros continuam, depois).
+  const loc = lerLocal(), aqui = (n) => noLocal(n, loc);
+  const localPrimeiro = (l) => (loc.uf ? [...l.filter(aqui), ...l.filter((n) => !aqui(n))] : l);
+  // Ordem justa (relevancia.js) dentro de cada parte: primeiro os da cidade escolhida, depois os outros.
+  const dadosN = (n, fator) => dadosNegocio(n, { nota: nota(n), nivel: nivelN(n), mesmaCidade: loc.uf ? aqui(n) : false, fator });
+  const semente = D.uid;
+  const justoLocal = (l, fator) => { const j = (x) => ordenarJusto(x, (n) => dadosN(n, fator?.(n)), { dono: (n) => n.donoId, semente, marcar: 6 }); return loc.uf ? [...j(l.filter(aqui)), ...j(l.filter((n) => !aqui(n)))] : j(l); };
+  const pesoRel = (fator) => (n) => relevancia(dadosN(n, fator?.(n)), { semente });
+  const nomeLocal = loc.uf ? rotuloLocal(loc) : "", temTop = comNota.some(aqui);
+  $("t-secTop").textContent = !nomeLocal ? "Mais bem avaliados" : temTop ? `Mais bem avaliados em ${nomeLocal}` : "Mais bem avaliados no Brasil";
+  $("secTop").querySelector(".secao-cab p").textContent = nomeLocal && !temTop && comNota.length ? `Ainda sem notas em ${nomeLocal}. Veja os mais bem avaliados de todo o Brasil.` : "Pelas notas dos clientes";
+  $("t-secNovos").textContent = !nomeLocal ? "Chegaram agora" : lista.some(aqui) ? `Chegaram agora em ${nomeLocal}` : "Chegaram agora no Brasil";
+  cidadesEmDestaque(lista);
+  // "Mais bem avaliados" só com nota de verdade: sem nenhuma, a seção não aparece (repetia os "Chegaram agora").
+  $("secTop").hidden = !comNota.length;
+  if (comNota.length) filtroTipos("secTop", localPrimeiro(comNota).slice(0, 40), (l) => revezar("trilhoTop", l, { criar: (n) => cartaoNegocio(n, nota(n)), peso: pesoRel(), tempo: tempoNota, ordem: justoLocal(l), nivel: nivelN }));
+  const agora = Date.now(), DIA = 86400000;
+  const novos = localPrimeiro([...lista].filter((n) => n.tipo !== "imoveis").sort((a, b) => ms(b.atualizadoEm) - ms(a.atualizadoEm))).slice(0, 30);
+  // Mais novos pesam mais (fator da relevância); a nota e o plano também contam, como nas vitrines.
+  const fatorNovo = (n) => { const dias = (agora - ms(n.atualizadoEm || n.criadoEm)) / DIA; return dias < 3 ? 1.6 : dias < 14 ? 1.25 : 1; };
+  filtroTipos("secNovos", novos, (l) => revezar("trilhoNovos", l, { criar: (n) => cartaoNegocio(n, nota(n)), peso: pesoRel(fatorNovo), tempo: tempoNota, ordem: justoLocal(l, fatorNovo), nivel: nivelN }));
+}
+function pintarImoveis() {
+  const loc = lerLocal(), aqui = (a) => noLocal(a, loc), ims = (loc.uf ? [...D.im.filter(aqui), ...D.im.filter((a) => !aqui(a))] : D.im).slice(0, 30);
+  $("t-secImoveis").textContent = loc.uf && ims.some(aqui) ? `Imóveis em ${rotuloLocal(loc)}` : "Imóveis em destaque";
+  const agora = Date.now(), nivelIm = (a) => nivelDono(a.donoId);
+  // Ordem justa (mesma regra): plano do anunciante, novidade e fotos; os da cidade escolhida primeiro.
+  const fatorIm = (a) => ((agora - ms(a.atualizadoEm || a.criadoEm)) / 86400000 < 7 ? 1.4 : 1) * ((a.fotos || []).length ? 1.15 : 0.9);
+  const dadosIm = (a) => dadosNegocio(a, { nivel: nivelIm(a), mesmaCidade: loc.uf ? aqui(a) : false, fator: fatorIm(a) });
+  const jIm = (l) => ordenarJusto(l, dadosIm, { dono: (a) => a.donoId, semente: D.uid, marcar: 6 });
+  revezar("trilhoImoveis", ims, { criar: cartaoImovel, peso: (a) => relevancia(dadosIm(a), { semente: D.uid }), tempo: () => 6000, ordem: loc.uf ? [...jIm(ims.filter(aqui)), ...jIm(ims.filter((a) => !aqui(a)))] : jIm(ims), nivel: nivelIm });
+}
+
+let conta = null; // { fbx, u } depois de entrar
+async function carregar() {
+  const { fbx, u } = conta; let d = null;
+  contarTotais(fbx, fbx.db);
+  // Leitura que não volta (as abas dividem a cópia do Firebase, e às vezes a principal nunca responde): religa a conexão e pede de novo. Antes os
+  // retângulos cinzas ficavam na tela para sempre.
+  for (let i = 0; i < 3 && !d; i++) {
+    try { d = await prazo(lerServidor(fbx, u), i ? 15000 : 9000); }
+    catch (e) { console.warn("Início:", e?.message || e); if (i < 2) { if (e?.message === "demorou") try { window.__hfReconectar?.("Início sem resposta"); } catch {} await new Promise((ok) => setTimeout(ok, i ? 5000 : 800)); } }
+  }
+  if (!d) { if (!D) semResposta(); return; }
+  document.getElementById("inicioSemResposta")?.remove();
+  lidoEm = Date.now(); const antes = D?.uid === d.uid ? D : null;
+  assumir({ ...d, saude: antes?.saude, com: antes?.com, res: { ...antes?.res, ...d.res }, pl: { ...antes?.pl, ...d.pl } });
+  if (!antes || texto(D) !== textoTela || localTela !== JSON.stringify(lerLocal())) pintarTudo();
+  guardar(); lerSecoes();
+}
+let vezSecoes = 0;
+function lerSecoes() {
+  const { fbx, u } = conta, vez = ++vezSecoes;
+  const secao = (id, chave, ler, pintar, trilho) => quandoVisivel($(id), async () => {
+    if (vez !== vezSecoes) return; const antes = D[chave] ? textoDaCopia(D[chave]) : "";
+    try { await prazo(ler(fbx, u), 12000); if (vez === vezSecoes && textoDaCopia(D[chave]) !== antes) pintar(); guardar(); }
+    catch (e) { console.warn("Início:", chave, e?.message || e); if (!D[chave]) preencher(trilho, []); }
+  });
+  secao("secSaude", "saude", lerSaude, pintarSaude, "trilhoSaude"); secao("secComunidade", "com", lerCom, pintarCom, "trilhoComunidade");
+}
+// Nada chegou e não há cópia: diz e oferece tentar de novo (em vez de retângulos cinzas sem fim).
+function semResposta() {
+  ["trilhoPerto", "trilhoTop", "trilhoNovos", "trilhoImoveis", "trilhoSaude", "trilhoComunidade"].forEach((x) => preencher(x, []));
+  if ($("inicioSemResposta")) return;
+  const s = el("section", "secao-home"); s.id = "inicioSemResposta"; const p = el("p", null, "Não deu para carregar. Confira a internet."), b = el("button", "hm-tentar", "Tentar de novo"); b.type = "button";
+  b.addEventListener("click", () => { s.remove(); ["trilhoNovos", "trilhoImoveis"].forEach((x) => { esqueletos(x); $(x).closest(".secao-home").hidden = false; }); carregar(); });
+  s.append(p, b); $("secPerto").before(s);
+}
+// Lugar novo (escolhido aqui, no GPS ou em outra página): refaz as listas no lugar, sem recarregar a página.
+function mudouLocal() {
+  pintarLocal(); localSecoesP = null; if (!D) return;
+  D.saude = D.com = undefined; pintarTudo(); if (conta) lerSecoes();
+}
+async function atualizar() {
+  if (!conta || !(await temNovidade(conta.fbx, conta.fbx.db))) { lidoEm = Date.now(); return; }
+  buscarDeNovo(); try { const t = lerTotais(); delete t.em; localStorage.setItem("hf-totais-inicio", JSON.stringify(t)); } catch {}
+  localSecoesP = null; await carregar();
+}
+
+// A cópia primeiro: não espera o Firebase nem a conta.
+pintarTotais(lerTotais());
+const copiaP = lerCopia(COPIA, dataCopia).then((c) => {
+  if (!c?.uid || !Array.isArray(c.neg) || !c.res || !c.pl || D) return;
+  const vale = (n) => !oculto(n); assumir({ ...c, neg: c.neg.filter(vale), im: (c.im || []).filter(vale) }); pintarTudo(); pintarSaude(); pintarCom();
+}).catch((e) => console.warn("Início: cópia:", e));
 
 (async function iniciar() {
   for (let i = 0; i < 100 && (!window.firebaseAuth || !window.firebaseDb); i++) await new Promise((r) => setTimeout(r, 50));
@@ -477,25 +535,21 @@ async function carregar(fs, db, u) {
     import("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js"),
     import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js")
   ]);
-  const db = window.firebaseDb;
-  fbPlanos = { ...fs, db }; dadosDaBusca({ fb: fbPlanos });
-  let feito = false;
+  const db = window.firebaseDb, fbx = { ...comReserva({ ...fs }), db };
+  dadosDaBusca({ fb: fbx });
   auth.onAuthStateChanged(window.firebaseAuth, async (u) => {
-    if (!u || feito) return;
-    feito = true; dadosDaBusca({ uid: u.uid });
-    try { const s = await docComValidade({ ...fs, db }, ["perfis_publicos", u.uid], 10 * 60000); perfilEu = s.exists() ? s.data() : {}; saudacao(perfilEu.nome || u.displayName || ""); } catch { saudacao(u.displayName || ""); }
-    carregar(fs, db, u);
+    if (!u || conta) return;
+    conta = { fbx, u }; dadosDaBusca({ uid: u.uid });
+    await copiaP; if (D && D.uid !== u.uid) D = null; // cópia de outra conta: não vale
+    if (!D) saudacao(u.displayName || "");
+    carregar();
     comunicados(fs, db);
-    // Puxar para atualizar (como no Diário): tudo vem de novo do servidor; os cartões de antes ficam até os novos chegarem.
     // Puxar para atualizar (como no Instagram): primeiro pergunta ao servidor se chegou algo depois do mais recente que já
     // está na tela (1 leitura por lista); só então lê tudo de novo. Sem novidade, a página fica como está.
-    ligarPuxar({ aoAtualizar: async () => {
-      if (!(await temNovidade(fs, db))) return;
-      buscarDeNovo();
-      try { localStorage.removeItem("hf-totais-inicio"); } catch {}
-      localSecoesP = null;
-      await carregar(fs, db, u);
-    } });
+    ligarPuxar({ aoAtualizar: atualizar });
+    // Voltou para a aba (ou para o app) depois de 10 min: confere por trás.
+    const voltou = () => { if (window.__hfGavetaAberta === false || document.hidden || !lidoEm) return; saudacao(D?.nome || ""); if (Date.now() - lidoEm > 10 * 60000) { lidoEm = Date.now(); atualizar().catch(() => {}); } };
+    addEventListener("hf:gaveta", voltou); document.addEventListener("visibilitychange", voltou);
   });
 })();
 
@@ -533,7 +587,7 @@ function cidadesEmDestaque(lista) {
   box.replaceChildren(...top.map((c) => {
     const b = el("button", "cid" + (atual.cidadeIbge && Number(atual.cidadeIbge) === c.cidadeIbge ? " on" : "")); b.type = "button";
     b.append(el("strong", null, `${c.cidade}/${c.uf}`), el("small", null, `${c.n} ${c.n === 1 ? "negócio" : "negócios"}`));
-    b.addEventListener("click", () => { esquecerPosicao(); salvarLocal(c.cidadeIbge ? { uf: c.uf, cidade: c.cidade, cidadeIbge: c.cidadeIbge } : { uf: c.uf }); location.reload(); });
+    b.addEventListener("click", () => { esquecerPosicao(); salvarLocal(c.cidadeIbge ? { uf: c.uf, cidade: c.cidade, cidadeIbge: c.cidadeIbge } : { uf: c.uf }); mudouLocal(); scrollTo({ top: 0 }); });
     return b;
   }), (() => { const b = el("button", "cid outra"); b.type = "button"; b.append(el("strong", null, "Outra cidade"), el("small", null, "Escolher")); b.addEventListener("click", trocarLocal); return b; })());
   sec.hidden = false;

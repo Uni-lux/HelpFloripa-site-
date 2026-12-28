@@ -3,7 +3,7 @@
 // Estado (D), utilitários, janelas, ações de moderação (todas registradas
 // em admin_log) e a ficha completa do usuário.
 // =====================================================
-import { confirmarHF, avisoHF } from "./confirmar.js?v=32";
+import { confirmarHF, avisoHF } from "./confirmar.js?v=33";
 import { completarGuardados } from "./guardar.js?v=1";
 import { chamarFuncao } from "./funcoes.js?v=9";
 import { nivelPlano, nomePlano, emTolerancia, diasRestantes, textoFalta, negocioPausado, reais } from "./planos-base.js?v=18";

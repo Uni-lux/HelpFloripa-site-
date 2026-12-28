@@ -4,7 +4,7 @@
 // - fora da casca (página aberta sozinha): os itens da barra de baixo levam para a rede (rede.html?aba=...).
 // `casca()` devolve a API da casca (window.top.__hfShell) ou null.
 
-const ORDEM = ["diario", "explorar", "comunidade", "mensagens", "perfil"];
+const ORDEM = ["inicio", "diario", "explorar", "comunidade", "mensagens", "perfil"];
 
 export function casca() {
   try {

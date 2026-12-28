@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
+  <!-- Pedida só para abrir uma folha do Flash (Meu diário → Arquivo, Destaque): o perfil não aparece por trás (voltar.js). -->
+  <script>if(/[?&]acao=(destaque|editarDestaque|arquivo)(&|$)/.test(location.search))document.documentElement.classList.add("hf-nasce")</script>
+  <style>html.hf-nasce body > :is(header, main, .pagina, nav) { visibility: hidden !important; }</style>
   <!-- Rede social numa página só: aberta sozinha (sem parâmetros), esta página vai para rede.html, onde as abas trocam
        sem recarregar. Com parâmetros (publicação, perfil de outra pessoa, conversa...) continua aqui. -->
   <script>(function(){try{if(window.top!==window.self||localStorage.getItem("hf-sem-rede")==="1"||location.hash)return;var q=new URLSearchParams(location.search),p=location.pathname.split("/").pop(),aba={"feed.html":q.get("aba")==="explorar"?"explorar":"diario","mural.html":"comunidade","mensagens.html":"mensagens","usuarios.html":"perfil"}[p],ok=!!aba;q.forEach(function(v,k){if(!(p==="feed.html"&&k==="aba"))ok=false});if(ok)location.replace("rede.html?aba="+aba)}catch(e){}})();</script>
@@ -180,6 +183,6 @@
     </div>
   </div>
 
-  <script type="module" src="usuarios-app.js?v=206"></script>
+  <script type="module" src="usuarios-app.js?v=207"></script>
 </body>
 </html>

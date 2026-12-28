@@ -8,7 +8,7 @@
 // - stories/{id}/vistos/{uid}: quem viu (só o autor lista).
 // - Responder e reagir vão como mensagem para a conversa com o autor (Mensagens), sem regra nova.
 // =====================================================
-import { irPagina } from "./quadro-rede.js?v=6";
+import { irPagina } from "./quadro-rede.js?v=7";
 import { gravarNaRede } from "./gravar-rede.js?v=1";
 import {
   $, el, icone, ms, pintarAvatar, toast, erroAmigavel, tempoRelativo, fb, eu, dados, storageFns,
@@ -17,7 +17,7 @@ import {
   fotosDoPost, urlSegura, lerResumosEstrelas, escolherLocal as escolherLugar, CORES_FIG, temaFig, comMencoes, uidsMencionados,
   responderNoChat, cartaoRespostaCaixa, comPerfilDeQuemRespondeu, fecharFolha, ajudaPublico, votosDaEnquete
 , proteger, ehProtegido, ligarStorage, publicacaoGuardada, abrirCompositor, abrirCompositorCom
-} from "./rede.js?v=280";
+} from "./rede.js?v=281";
 import { FILTROS, semFiltro, aplicarFiltro, imagemFiltrada, FiltroGL } from "./filtros-foto.js?v=4";
 import { lerPlano, nivelPlano } from "./planos-base.js?v=18";
 import { combinaPublico, leitorDe, temPublico, resumoPublico, publicoParaGravar } from "./publico-alvo.js?v=1";
@@ -29,8 +29,8 @@ import { flashesDoNegocio, avisarFlashNegocio } from "./flash-negocio.js?v=32";
 import { minhaPosicao } from "./perto.js?v=3";
 import { lerFlashTexto, pegarGuardado } from "./flash-direto.js?v=1";
 import { criarPronto, criarNativo, esperaPronta } from "./criar-nativo.js?v=2";
-import { flashPronto, ligarFlashNativo } from "./flash-nativo.js?v=14";
-import { comoChegar } from "./como-chegar.js?v=16";
+import { flashPronto, ligarFlashNativo } from "./flash-nativo.js?v=15";
+import { comoChegar } from "./como-chegar.js?v=17";
 import { ehVideo, naMemoria, duracaoVideo, subirVideo, erroVideo, partesDoVideo, comTrecho, ligarTrecho, trechoDe, MAX_PARTES, PARTE_S, comCapa, capaDe, quadroDoVideo, capaValida } from "./video-arquivo.js?v=7";
 import { enviarEmSegundoPlano } from "./envio-fundo.js?v=3";
 import { arquivoPerigoso, AVISO_ARQUIVO } from "./anti-trava.js?v=1";
@@ -5051,7 +5051,7 @@ function abrirVisor(uidInicial, { so = false, aoFechar = null, comecarEm = null,
       { rotulo: silenciado(s.autorId) ? "Mostrar os flashes de novo" : "Silenciar", icone: "restringir", fn: async () => { await alternarSilenciar(s.autorId, nome.textContent); fechar(); carregar(); } },
       // A denúncia é da pessoa, com o flash anotado (as regras não têm o tipo "flash"): a equipe abre feed.html?flash=ID.
       { rotulo: "Denunciar", icone: "alerta", perigo: true, fn: () => depois(async () => {
-        const { abrirDenuncia } = await import("./denuncias.js?v=33"); let vez = 0;
+        const { abrirDenuncia } = await import("./denuncias.js?v=34"); let vez = 0;
         await abrirDenuncia({ fb, eu, tipo: "perfil", alvoId: s.autorId, itemId: s.autorId, nomeAlvo: nome.textContent, trecho: `Flash ${s.id} (${new Date(ms(s.criadoEm) || Date.now()).toLocaleString("pt-BR")})${s.texto ? ": " + s.texto : ""}`.slice(0, 290), aoBloquear: async () => { if (await bloquear(s.autorId, nome.textContent)) { fechar(); carregar(); } } });
         const olho = setInterval(() => { if (document.querySelector(".hf-den-fundo") || ++vez < 3) return; clearInterval(olho); if (!fechado) solta(); }, 300);
       }) }

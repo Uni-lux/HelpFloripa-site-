@@ -1,7 +1,7 @@
 // Código da página (saiu de dentro do HTML para ficar guardado no aparelho pelo service worker: a página abre mais rápido).
 import { capaDaArea, categoriaDaCapa } from "./capa-tipo.js?v=1";
-import { ligarTelaNativa } from "./tela-nativa.js?v=22";
-import { ligarPuxar } from "./puxar-atualizar.js?v=29";
+import { ligarTelaNativa } from "./tela-nativa.js?v=23";
+import { ligarPuxar } from "./puxar-atualizar.js?v=30";
 import {
   $, ms, paraData, LIMITE_DOC, el, icone, iniciais, urlSegura, pintarAvatar, pintarCapa, nomeCidade, numero, tempoRelativo, dataCompleta,
   toast, erroAmigavel, notificar, abrirFolha, fecharFolha, pilha, abrirOpcoes, abrirLista, confirmarHF,
@@ -11,28 +11,28 @@ import {
   barraInteracao, montarComentarios, abrirCompositor, montarBarraRede, pintarBarraRede, ouvirAvisos, editarImagem, conferirEmail,
   fotosDoPost, carrosselFotos, idsSalvos, listaColecoes, gravarColecoes, novaColecao, escolherColecao, alternarSalvo, coracaoNaFoto, abrirQuemCurtiu, silenciado, alternarSilenciar, marcarVista, definirOrigem, lerResumosEstrelas, contarComentarios, blocoEnquete, blocoCaixa, atualizarMinhasPublicacoes, apagarFlashesDaPublicacao
 , protegerSe, proteger, ehProtegido
-} from "./rede.js?v=280";
-import { ligarEditarPerfil, abrirEditar, abrirOpcoesFoto, abrirOpcoesCapa, voltarDepoisDeEditar } from "./editar-perfil.js?v=42";
+} from "./rede.js?v=281";
+import { ligarEditarPerfil, abrirEditar, abrirOpcoesFoto, abrirOpcoesCapa, voltarDepoisDeEditar } from "./editar-perfil.js?v=43";
 import { buscarPessoas } from "./pessoas.js?v=11";
-import { abrirDenuncia } from "./denuncias.js?v=33";
+import { abrirDenuncia } from "./denuncias.js?v=34";
 import { camposEndereco, textoCidade } from "./endereco.js?v=1";
 import { salvarPerfil } from "./funcoes.js?v=9";
 import { avaliarNegocio, avaliarCliente, lerResumo, estrelas, pintarEstrelas } from "./avaliacoes.js?v=34";
 import { lerLinks, pintarLinks, pintarProfissao, esquecerLinks } from "./links-perfil.js?v=5";
-import { abrirDetalhe as abrirPerfilNegocio, prepararConversa } from "./vitrine.js?v=175";
+import { abrirDetalhe as abrirPerfilNegocio, prepararConversa } from "./vitrine.js?v=176";
 import { anelNegocio, esquecerFlashesNegocio } from "./flash-negocio.js?v=32";
 import { semPausados } from "./planos-base.js?v=18";
-import { novaPublicacao, definirAoPublicarDiario, anelNoPerfil, novoFlash, novoFlashComVideo, voltarAoFlash, novoDestaque, abrirArquivo, editarDestaquePorId } from "./stories.js?v=251";
+import { novaPublicacao, definirAoPublicarDiario, anelNoPerfil, novoFlash, novoFlashComVideo, voltarAoFlash, novoDestaque, abrirArquivo, editarDestaquePorId } from "./stories.js?v=252";
 window.__hfFlashComVideo = (arq) => novoFlashComVideo(arq);
-import { abrirVerificacao, explicarSelo } from "./verificacao.js?v=237";
+import { abrirVerificacao, explicarSelo } from "./verificacao.js?v=238";
 import { completarGuardados, apagarComGuardado, motivoTexto } from "./guardar.js?v=1";
 import { partesDoTexto, rodapeHashtags } from "./texto-pub.js?v=3";
-import { casca, irPagina, abrirPorCima } from "./quadro-rede.js?v=6";
-import { abrirComentarios, nomeCurto, adiantarNumeros } from "./rede.js?v=280";
-import { marcarBarra } from "./barra-rede.js?v=38";
+import { casca, irPagina, abrirPorCima } from "./quadro-rede.js?v=7";
+import { abrirComentarios, nomeCurto, adiantarNumeros } from "./rede.js?v=281";
+import { marcarBarra } from "./barra-rede.js?v=39";
 import { docsPorIds } from "./leituras.js?v=9";
-import { corpoDaPublicacao } from "./corpo-post.js?v=24";
-import { segurarTile, linkPub, compartilharPub, quemPublicou, abrirPreviaPub } from "./previa-pub.js?v=13";
+import { corpoDaPublicacao } from "./corpo-post.js?v=25";
+import { segurarTile, linkPub, compartilharPub, quemPublicou, abrirPreviaPub } from "./previa-pub.js?v=14";
 import { lerModoDuo } from "./duo-modo.js?v=13";
 import { salaoNoPerfil } from "./salao-base.js?v=4";
 import { textoOffline, ehErroOffline } from "./sem-internet.js?v=9";
@@ -267,7 +267,7 @@ async function personalizarPerfil() {
 }
 
 function abrirInsightsPerfil() {
-  import("./insights.js?v=243").then((m) => m.abrirInsights()).catch((e) => toast("Não foi possível abrir as estatísticas: " + erroAmigavel(e)));
+  import("./insights.js?v=244").then((m) => m.abrirInsights()).catch((e) => toast("Não foi possível abrir as estatísticas: " + erroAmigavel(e)));
 }
 
 // ======================================================
@@ -700,7 +700,7 @@ function opcoesPublicacao(post, art, i) {
           editarPublicacao(post, () => { const novo = itemFeed(post, i); art.replaceWith(novo); feedPerfil.obs?.observe(novo); renderizarGrade($("gradePosts"), meusPosts, { proprio: true, autor: dados, uid: eu.uid, barra: $("abasMeuPerfil") }); });
         } },
         { rotulo: "Quem curtiu", icone: "curtir", fn: () => abrirQuemCurtiu(post) },
-        { rotulo: "Estatísticas", icone: "graf", fn: () => import("./estatisticas-post.js?v=246").then((m) => m.abrirEstatisticas(post)) },
+        { rotulo: "Estatísticas", icone: "graf", fn: () => import("./estatisticas-post.js?v=247").then((m) => m.abrirEstatisticas(post)) },
         { rotulo: "Comentários", icone: "chat", fn: () => abrirComentarios(post) },
         { rotulo: "Copiar link", icone: "link", fn: async () => { try { await navigator.clipboard.writeText(linkPub(post.id)); toast("Link da publicação copiado"); } catch { toast("Não foi possível copiar."); } } },
         { rotulo: "Apagar", icone: "lixo", perigo: true, fn: async () => { if (await apagarPublicacao(post)) { art.remove(); lista.splice(lista.indexOf(post), 1); if (!lista.length) fecharFolha("folhaFeed"); } } }
@@ -1536,7 +1536,7 @@ function renderizarNegocios(box, lista, { proprio, dono }) {
       fb, eu, dono, proprio, origem: "perfil",
       aoMensagem: (uid, cartao) => iniciarConversa(uid, cartao),
       aoPerfil: (uid) => abrirPerfilPublico(uid),
-      aoEditar: proprio ? (neg) => { location.href = `negocios.html?tipo=${encodeURIComponent(neg.tipo)}`; } : null
+      aoEditar: proprio ? (neg) => { irPagina(`negocios.html?tipo=${encodeURIComponent(neg.tipo)}`); } : null
     });
     // Flash do negócio: anel na foto; tocar na foto abre o flash (o nome embaixo abre o perfil do negócio). No flash, o
     // botão "Ver produtos/cardápio/serviços" fecha o flash e abre aqui mesmo o perfil do negócio (vitrine e pedidos).

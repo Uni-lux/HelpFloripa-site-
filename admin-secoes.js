@@ -2,29 +2,29 @@
 // Painel do administrador — seções
 // =====================================================
 import { valorBR } from "./valor-br.js?v=1"; // vírgula ou ponto nos centavos
-import { confirmarHF } from "./confirmar.js?v=32";
+import { confirmarHF } from "./confirmar.js?v=33";
 import { cartaoComunicado } from "./comunicados.js?v=3";
 import { linha, linhaComparada, barras, cartao, destaque, num, baixarCSV } from "./graficos.js?v=10";
-import { baixarDocumento, conferirDocumento } from "./admin-documentos.js?v=2";
+import { baixarDocumento, conferirDocumento } from "./admin-documentos.js?v=3";
 import { buscarPessoas } from "./pessoas.js?v=11";
-import { montarChat, postarNaConversa, idPar } from "./admin-chat.js?v=118";
+import { montarChat, postarNaConversa, idPar } from "./admin-chat.js?v=119";
 import { CANAIS, canalDaFila, STATUS } from "./equipe-canais.js?v=3";
-import { verConteudoDenuncia } from "./admin-denuncia.js?v=71";
+import { verConteudoDenuncia } from "./admin-denuncia.js?v=72";
 import { prepararAnexo, blocoAnexo, previaAnexo, aceitos } from "./anexos-suporte.js?v=3";
 import { FILAS, filaDe, PRIORIDADES as PRIO_SUP, prioridadeChamado, situacaoPrazo, ordemFila } from "./suporte-fila.js?v=2";
 import { resolverCidade, textoCidade, NOME_UF } from "./endereco.js?v=1";
-import { PLANOS, ORDEM_PLANOS, DIAS_BONUS, nivelPlano, nomePlano, diasRestantes, creditoDias, descontoDe, valorPeriodo, nomeDocRenda, TIPOS_NEG as TIPOS_NEG_PL, NOMES_PERFIL, TIPOS_PERFIL, perfisDoPlano, mostraSelo, BAIXA_RENDA, precoBaixaRenda } from "./planos.js?v=73";
+import { PLANOS, ORDEM_PLANOS, DIAS_BONUS, nivelPlano, nomePlano, diasRestantes, creditoDias, descontoDe, valorPeriodo, nomeDocRenda, TIPOS_NEG as TIPOS_NEG_PL, NOMES_PERFIL, TIPOS_PERFIL, perfisDoPlano, mostraSelo, BAIXA_RENDA, precoBaixaRenda } from "./planos.js?v=74";
 import {
   C, D, h, ms, DIA, agora, data, dataHora, relativo, idade, nomeCidade, avatar, pessoaCel, selo, toast, modal, estado, ativoHa,
   TIPOS_NEG, MOTIVOS_DEN, MOTIVOS_QX, registrar, enviarAviso, fluxoAviso, fluxoSancao, tirarSancao, definirSelo, abrirFicha,
   PAPEIS, DESC_PAPEIS, pode, semPermissao, nomeEquipe, vendoAgora, marcarItem, seloResp, confirmarItem, controlesResp, espera,
   PRIORIDADES, editarTarefa, moverTarefa, negociosDe, carregarPessoas, guardarPessoas, abrirConversaSuporte, banirPrograma, seloEmail,
   esconderItem, mostrarItem, fnMod, limparContasApagadas, paginar, lerNotas, opcoes as abrirMenu, dobra, botaoMais
-} from "./admin-base.js?v=70";
-import { percorrer as lerTudo, lerResumo, lerCidadesNovas, atualizarResumo, definirLocal, periodo, serieDe, somaDias } from "./admin-resumo.js?v=2";
+} from "./admin-base.js?v=71";
+import { percorrer as lerTudo, lerResumo, lerCidadesNovas, atualizarResumo, definirLocal, periodo, serieDe, somaDias } from "./admin-resumo.js?v=3";
 import { TOLERANCIA_DIAS } from "./planos-base.js?v=18";
 import { novaReceita } from "./resumo-base.js?v=1";
-import { planilhaUsuarios, planilhaNegocios, planilhaDenuncias, planilhaReclamacoes } from "./admin-exportar.js?v=3";
+import { planilhaUsuarios, planilhaNegocios, planilhaDenuncias, planilhaReclamacoes } from "./admin-exportar.js?v=4";
 import { completarGuardados } from "./guardar.js?v=1";
 import { chamarFuncao } from "./funcoes.js?v=9";
 
@@ -565,7 +565,7 @@ export function negocios(el) {
   const doc = (d) => ({ id: d.id, ...d.data() });
   // "Hambúrguer", "Limpeza": os nomes das categorias são os da vitrine (chegam depois, sem segurar a lista).
   const nomeArea = (n) => { const t = n.categoria === "outros" && n.categoriaPersonalizada ? n.categoriaPersonalizada : nomesCat?.[n.tipo]?.[n.categoria] || n.categoria || "", r = String(t); return r && r[0].toUpperCase() + r.slice(1); };
-  if (!nomesCat) import("./vitrine.js?v=175").then((m) => { nomesCat = m.CATEGORIAS; if (tab.isConnected && lista.length) pintar(true); }).catch(() => {});
+  if (!nomesCat) import("./vitrine.js?v=176").then((m) => { nomesCat = m.CATEGORIAS; if (tab.isConnected && lista.length) pintar(true); }).catch(() => {});
   // Uma página do filtro atual. Sem o índice (tipo + atualizadoEm) criado ainda, busca sem ordenar.
   async function pagina() {
     if (filtroNeg === "mal") {

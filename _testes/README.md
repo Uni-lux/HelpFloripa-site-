@@ -54,6 +54,7 @@ Capturas de tela, Excel baixados e logs ficam em `saida/` (fora do git).
 | `t-como-chegar.mjs` | "Como chegar" dentro do site nas Vitrines, no Explorar e a CSP das páginas (partes `vitrine`, `achar`, `explorar`, `csp`, juntas). |
 | `t-app-navegacao.mjs` | Navegar no Perfil dentro do app (app de mentira): o toque sem efeito não aperta nada, a barra não some, selo, capas e fotos do duo (partes `diario`, `config`, `duo`; a última com `STORAGE=1` e `saida/nav-video.webm`). |
 | `t-inicio-novo.mjs` | Início: busca única, capas sem foto repetida, menu enxuto e a barra de 6 ícones (partes `busca`, `pagina`, `rede`, juntas) |
+| `t-inicio-aba.mjs` | Início como aba da rede (cópia na hora, servidor preso), barra de baixo parada, menu lateral e botões que vão direto ao destino (partes `aba`, `barra`, `menu`, `direto`, `preso`; `claro`) |
 | `t-marca-uni.mjs` | Topo da rede: marca Uni no Diário, abas em texto, bolinha do flash do mesmo tamanho |
 | `t-negocios.mjs` | Meus negócios: lista, página do negócio, formulário em assuntos, planos (`pagina`, com `claro` e `360`) e a tela desenhada pelo app (`app`). |
 | `t-publicar.mjs` | Nova publicação: cada tipo e cada ferramenta, até a gravação (`STORAGE=1`, `claro`) |

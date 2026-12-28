@@ -39,7 +39,7 @@ const desce = async (y) => { await feed.evaluate((y) => scrollTo(0, y), y); awai
 for (const y of [100, 200, 300, 450]) await desce(y);
 await p.waitForTimeout(400);
 ok(await feed.evaluate(() => document.body.classList.contains("topo-some") && document.querySelector("header.topo").getBoundingClientRect().bottom <= 1), "descer: o topo some (com animações desligadas)");
-ok(await feed.evaluate(() => document.getElementById("barraRede").getBoundingClientRect().top >= innerHeight - 1), "descer: a barra de baixo some também (tela cheia)");
+ok(await feed.evaluate(() => document.getElementById("barraRede").getBoundingClientRect().bottom <= innerHeight + 1), "descer: a barra de baixo fica parada");
 await p.screenshot({ path: "saida/xp-rolando.png" });
 for (const y of [400, 340, 280]) await desce(y);
 await p.waitForTimeout(400);

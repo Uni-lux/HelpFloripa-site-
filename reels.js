@@ -6,11 +6,11 @@
 //   curtir, comentar, salvar, republicar, compartilhar e enviar (as mesmas do Diário), autor com Seguir e legenda.
 // - Publicação de vídeo precisa do Storage (firebase.js USAR_STORAGE): sem ele não existem vídeos novos.
 // =====================================================
-import { ligarPuxar } from "./puxar-atualizar.js?v=29";
+import { ligarPuxar } from "./puxar-atualizar.js?v=30";
 import {
   el, icone, ms, pintarAvatar, obterPerfil, barraInteracao, botaoSeguir, comMencoes, marcarVista, definirOrigem, origemAtual, pessoasEmPilha,
   coracaoNaFoto, abrirOpcoes, alternarSilenciar, silenciado, compartilharPublicacao, abrirQuemCurtiu, bloquear, ganchos, eu, fb, toast, urlSegura, escondido, tempoRelativo, paraData, meusSeguindo, storageFns, protegerSe
-} from "./rede.js?v=280";
+} from "./rede.js?v=281";
 import { partesDoTexto } from "./texto-pub.js?v=3";
 
 let aberto = null;
@@ -169,10 +169,10 @@ function reel(post) {
     { rotulo: "Compartilhar", icone: "compartilhar", fn: () => compartilharPublicacao(post) },
     { rotulo: "Ver perfil", icone: "pessoa", fn: verPerfil },
     meu && { rotulo: "Quem curtiu", icone: "curtir", fn: () => abrirQuemCurtiu(post) },
-    meu && { rotulo: "Estatísticas", icone: "graf", fn: () => import("./estatisticas-post.js?v=246").then((m) => m.abrirEstatisticas(post)) },
+    meu && { rotulo: "Estatísticas", icone: "graf", fn: () => import("./estatisticas-post.js?v=247").then((m) => m.abrirEstatisticas(post)) },
     !meu && { rotulo: `Silenciar ${primeiro()}`, icone: "restringir", fn: async () => { await alternarSilenciar(post.autorId, nome.textContent); if (silenciado(post.autorId)) tirarDela(); } },
     !meu && { rotulo: "Denunciar", icone: "alerta", perigo: true, fn: async () => {
-      const { abrirDenuncia } = await import("./denuncias.js?v=33");
+      const { abrirDenuncia } = await import("./denuncias.js?v=34");
       abrirDenuncia({ fb, eu, tipo: "publicacao", alvoId: post.autorId, itemId: post.id, trecho: (post.texto || "").slice(0, 290), nomeAlvo: nome.textContent, aoBloquear: async () => { if (await bloquear(post.autorId, nome.textContent)) tirarDela(); } });
     } }
   ]));

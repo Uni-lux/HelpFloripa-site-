@@ -1,6 +1,7 @@
 // =====================================================
 // Entregas e corridas: partes usadas pelas duas telas (quem pede e quem leva).
 // =====================================================
+import { casca, abrirPorCima } from "./quadro-rede.js?v=7";
 import { svgIcone } from "./mapa-vivo.js?v=5";
 import { VEICULOS, formatarPlaca, textoStatus, expirada, reais } from "./corridas-base.js?v=1";
 import { garantirConversa as criarConversa } from "./conversa-acesso.js?v=8";
@@ -115,7 +116,8 @@ export async function garantirConversa(fb, meu, outro, servico = "", soAbrir = f
   return (await criarConversa(fb, meu, outro, { soAbrir, ...(sv ? { servico: sv } : {}) })).id; // vira solicitação se a pessoa escolheu assim (conversa-acesso.js)
 }
 // Ir a outra página do site saindo da rede (entregas é tela cheia, fora dos quadros).
-export function irPara(url) { try { (window.top || window).location.href = url; } catch { location.href = url; } }
+// Na rede: a conversa vai para a aba Mensagens e as páginas abrem por cima; sem isto a rede inteira recarregava.
+export function irPara(url) { if (abrirPorCima(url)) return; if (casca()) { location.href = url; return; } try { (window.top || window).location.href = url; } catch { location.href = url; } }
 // Folha em tela cheia (busca de endereço, histórico...). Esc e o "voltar" do celular fecham (voltar.js trata [data-fechar]).
 export function abrirTela(titulo, { busca = false, placeholder = "" } = {}) {
   document.querySelector(".ent-folha")?.remove();
@@ -140,7 +142,7 @@ export function abrirTela(titulo, { busca = false, placeholder = "" } = {}) {
     if (mexeu && !f.dataset.semPerguntar) {
       perguntando = true;
       let ok = true;
-      try { const { confirmarHF } = await import("./confirmar.js?v=32"); ok = await confirmarHF({ titulo: "Sair sem salvar?", texto: "O que você escreveu nesta tela não será guardado.", ok: "Sair sem salvar", cancelar: "Continuar", icone: "alerta" }); } catch {}
+      try { const { confirmarHF } = await import("./confirmar.js?v=33"); ok = await confirmarHF({ titulo: "Sair sem salvar?", texto: "O que você escreveu nesta tela não será guardado.", ok: "Sair sem salvar", cancelar: "Continuar", icone: "alerta" }); } catch {}
       perguntando = false;
       if (!ok) return;
     }

@@ -331,3 +331,5 @@ body.ib-aberta { overflow: hidden; }
 @media (max-width: 420px) { #secPerto .secao-cab .perto-loc span { font-size: 12.5px; } }
 @media (min-width: 900px) { .ib-abrir { background: var(--panel); border-color: var(--line); } }
 @media (min-width: 760px) { .vt-app .slide-txt { padding-left: 72px; padding-right: 72px; } }
+#inicioSemResposta { padding: 40px 0; text-align: center; color: var(--muted); } #inicioSemResposta p { margin: 0 0 14px; }
+.hm-tentar { min-height: 44px; padding: 0 22px; border: 0; border-radius: 999px; background: var(--text); color: var(--bg); font: inherit; font-weight: 650; cursor: pointer; }

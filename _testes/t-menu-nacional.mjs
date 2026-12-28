@@ -4,7 +4,7 @@ let ruim = 0; const ok = (c, t) => { console.log(`${c ? "✔" : "✘"} ${t}`); i
 const { browser, ctx } = await navegador({ mobile: true }); const erros = [];
 const p = await entrar(ctx, "ana", "servicos.html"); p.on("pageerror", (e) => erros.push(e.message)); await p.setViewportSize({ width: 360, height: 640 });
 await p.waitForTimeout(1500); await p.tap("#btnMenu"); await p.waitForTimeout(600);
-const secs = await p.evaluate(() => [...document.querySelectorAll(".gaveta-secao")].map((s) => `${s.querySelector("h3").textContent}: ${s.querySelectorAll(".gaveta-item").length}`));
+const secs = await p.evaluate(() => [...document.querySelectorAll(".gaveta-secao")].filter((s) => s.querySelector("h3")).map((s) => `${s.querySelector("h3").textContent}: ${s.querySelectorAll(".gaveta-item").length}`));
 ok(secs.join(" | ") === "Áreas: 8 | Rede social: 2 | Você: 5 | Ajuda: 5 | Aparência: 0", secs.join(" | "));
 ok(await p.evaluate(() => document.querySelector('.gaveta-item[aria-current="page"]')?.innerText.trim()) === "Freelances", "a página atual vem marcada");
 await p.tap('[data-tema="claro"]').catch(() => {}); ok(await p.evaluate(() => document.documentElement.dataset.theme) === "light", "o tema muda na hora");

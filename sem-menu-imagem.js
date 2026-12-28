@@ -56,7 +56,7 @@ if (!window.__hfSemMenuImagem) {
       c.textContent = `html.hf-corte { --hf-corte: 6px; padding-right: var(--hf-corte); }
         html.hf-corte :is(.folha, .story-visor, .flash-criar, .visor-exp, .foto-grande, .pa-pagina, .reels, .md-visor, .topico, .cm-modal,
           .vt-modal, .vt-local-fundo, .hf-confirma-fundo, .hf-den-fundo, .hf-aval-fundo, .hfe-fundo, .esc-lista, .pl-fundo, .pv-fundo,
-          .ad-modal-fundo, .hm-local-pop, .hfl, .hf-volta-flash) { right: var(--hf-corte) !important; }
+          .ad-modal-fundo, .hm-local-pop, .exp-busca, .gaveta-fundo, .hfl, .hf-volta-flash) { right: var(--hf-corte) !important; }
         html.hf-corte body.com-barra::after { right: var(--hf-corte); }
         html.hf-corte .barra-rede { right: var(--hf-corte) !important; margin-left: 0 !important; }
         html.hf-corte .fab-hf { margin-right: var(--hf-corte); }
