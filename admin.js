@@ -3,12 +3,13 @@
 // Só entra quem tem o documento admins/{uid} (criado à mão no console do
 // Firebase). As regras do Firestore conferem isso em cada leitura e ação.
 // =====================================================
-import { C, D, $, h, ms, toast, PAPEIS, vendoAgora, pode, registrar, garantirNegocios, garantirTodasPessoas, carregarPessoas, enxugar } from "./admin-base.js?v=69";
-import * as S from "./admin-secoes.js?v=175";
-import { seguranca } from "./admin-seguranca.js?v=48";
-import { previa, tocarSom } from "./admin-chat.js?v=116";
-import { guia, abrirAjuda } from "./admin-guia.js?v=1";
-import { membros, reclamacoesNovas } from "./admin-membros.js?v=1";
+import { conferirDocumento } from "./admin-documentos.js?v=1";
+import { C, D, $, h, ms, toast, PAPEIS, vendoAgora, pode, registrar, carregarPessoas, enxugar } from "./admin-base.js?v=70";
+import * as S from "./admin-secoes.js?v=177";
+import { seguranca } from "./admin-seguranca.js?v=49";
+import { previa, tocarSom } from "./admin-chat.js?v=117";
+import { guia, abrirAjuda } from "./admin-guia.js?v=2";
+import { membros, reclamacoesNovas } from "./admin-membros.js?v=2";
 import { meusCanais, silenciado, canalPorId, convCanal } from "./equipe-canais.js?v=3";
 
 const SECOES = {
@@ -17,13 +18,11 @@ const SECOES = {
   parcerias: S.parcerias, planos: S.planos, comunicados: S.comunicados, registro: S.registro, equipe: S.equipe,
   tarefas: S.tarefas, publicacoes: S.publicacoes, seguranca, membros, guia
 };
+// QR Code de um documento baixado: admin.html?conferir=HF-XXXX-XXXX (lido já: trocar de seção limpa o endereço).
+const CONFERIR = new URLSearchParams(location.search).get("conferir");
 let atual = "visao", ultimaPresenca = "";
 // Só os donos do site: planos (pagamentos, negociações, receita) e o registro de ações da equipe.
 const SO_DONO = new Set(["planos", "registro"]);
-// Seções que usam a lista inteira de negócios (as outras só precisam dos totais).
-const PRECISAM_NEGOCIOS = new Set(["estatisticas", "relatorios", "verificacoes"]);
-// Seções que usam todas as contas (gráficos de idade, cidade, bairro...).
-const PRECISAM_PESSOAS = new Set(["estatisticas", "relatorios"]);
 
 let porHistorico = false;
 addEventListener("popstate", () => {
@@ -38,14 +37,6 @@ function irPara(sec, termo = "") {
   atual = sec;
   document.querySelectorAll(".ad-nav").forEach((b) => { if (b.dataset.secao === sec) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
   const el = $("principal"); el.replaceChildren();
-  const faltaNeg = PRECISAM_NEGOCIOS.has(sec) && !D.negociosProntos, faltaPessoas = PRECISAM_PESSOAS.has(sec) && !D.pessoasCompletas;
-  if (faltaNeg || faltaPessoas) {
-    el.appendChild(h("div", "ad-vazio", faltaPessoas ? "Carregando todas as contas para os gráficos..." : "Carregando negócios e anúncios..."));
-    Promise.all([garantirNegocios(), faltaPessoas ? garantirTodasPessoas() : null]).then(() => { if (atual === sec) irPara(sec + (filtro ? ":" + filtro : ""), termo); })
-      .catch((e) => { el.replaceChildren(h("div", "ad-vazio", "Não foi possível carregar os negócios: " + (e.code || e.message))); });
-    history.replaceState(history.state, "", `admin.html#${sec}`);
-    return;
-  }
   try {
     if (filtro && sec !== "usuarios") { S.definirFiltro(sec, filtro); SECOES[sec](el, termo); }
     else if (sec === "usuarios" && filtro) { const chip = filtro; SECOES.usuarios(el, termo); el.querySelector(`.ad-chip:nth-child(${["todos", "novos", "ativos", "inativos", "negocio", "plano", "verificados", "desativado", "exclusao", "sancao"].indexOf(chip) + 1})`)?.click(); }
@@ -249,18 +240,17 @@ async function carregar(mostrar = true) {
     contar("diario"), pode("moderar") ? contar("conversas") : Promise.resolve(null), contar("comentarios"), contar("avaliacoes"),
     contarQ(fb.query(col("diario"), fb.where("criadoEm", ">=", seteDias)))
   ]);
-  D.pessoas = new Map(); D.pessoasCompletas = false;
+  D.pessoas = new Map();
   D.contPessoas = contPessoas;
-  // Gráfico "Novos usuários por dia": vem do relatório diário automático (estatisticas/) quando
-  // ele cobre o mês; sem ele, lê só quem entrou nos últimos 30 dias.
-  const diasMes = new Set(Array.from({ length: 30 }, (_, i) => new Date(Date.now() - 3 * 3600e3 - i * 864e5).toISOString().slice(0, 10)));
-  const cobertos = estatisticas.filter((x) => diasMes.has(x.id) && typeof x.novos === "number");
-  D.novos30 = cobertos.length >= 25
-    ? cobertos.flatMap((x) => { const t = new Date(x.id + "T12:00:00-03:00").getTime(); return Array(Math.min(x.novos, 5000)).fill({ toMillis: () => t }); })
-    : await fb.getDocs(fb.query(pub, fb.where("criadoEm", ">=", dias(30)), fb.limit(3000))).then((s) => s.docs.map((d) => d.data().criadoEm)).catch(() => []);
+  // Gráfico "Novos usuários por dia": uma contagem por dia (Brasília), feita no servidor.
+  const hojeBR = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10), ini = Date.parse(hojeBR + "T00:00:00-03:00");
+  D.serie30 = await Promise.all(Array.from({ length: 30 }, (_, i) => {
+    const de = ini - (29 - i) * 864e5, T = (x) => fb.Timestamp.fromMillis(x), dia = new Date(de - 3 * 3600e3).toISOString();
+    return contarQ(fb.query(pub, fb.where("criadoEm", ">=", T(de)), fb.where("criadoEm", "<", T(de + 864e5)))).then((n) => ({ rotulo: `${dia.slice(8, 10)}/${dia.slice(5, 7)}`, valor: n || 0 }));
+  }));
   D.pendVerif = pendVerif.filter((u) => !u.verificado).map((u) => u.id);
   D.contNeg = negocios;
-  D.negociosProntos = false; D.negocios = []; D.anuncios = []; D.posts = [];
+  D.negocios = []; D.anuncios = []; D.posts = [];
   Object.assign(D, { posts, denuncias, queixas, suporte, parcerias, comunicados, log, admins, estatisticas });
   // Suporte nacional: TODOS os chamados esperando a equipe (não só os 500 mexidos por último), para a fila e o "Pegar o próximo".
   const esperando = await todos(fb.query(col("suporte"), fb.where("status", "==", "aberto"), fb.limit(2000)));
@@ -274,9 +264,9 @@ async function carregar(mostrar = true) {
     crescente("suporte_notas", "criadoEm", 2000),
     pode("moderar") ? crescente("verificacoes", "atualizadoEm", 500, ["pendente", "em_analise"]) : Promise.resolve([]),
     // Planos e negociações (só donos): sem as regras novas publicadas a leitura falha e a seção fica vazia.
-    pode("dono") ? crescente("planos_pedidos", "criadoEm", 2000, ["pendente"]) : Promise.resolve([]),
-    pode("dono") ? crescente("planos_negociacoes", "criadoEm", 1000, ["novo", "em_conversa", "aguardando_pagamento"]) : Promise.resolve([]),
-    crescente("planos", "ate", 2000)
+    pode("dono") ? crescente("planos_pedidos", "criadoEm", 500, ["pendente"]) : Promise.resolve([]),
+    pode("dono") ? crescente("planos_negociacoes", "criadoEm", 500, ["novo", "em_conversa", "aguardando_pagamento"]) : Promise.resolve([]),
+    crescente("planos", "ate", 500)
   ]);
   // Reclamação do atendimento sobre um dono, ou sobre quem está olhando, fica com um dono (Membros → Reclamações).
   if (!pode("dono")) D.reportes = D.reportes.filter((r) => r.tipo !== "atendimento" || (r.alvoId !== C.eu.uid && admins.find((a) => a.id === r.alvoId)?.papel !== "dono"));
@@ -285,14 +275,14 @@ async function carregar(mostrar = true) {
   D.pendVerif = [...new Set([...D.pendVerif, ...D.verificacoes.filter((v) => v.status === "pendente" || v.status === "em_analise").map((v) => v.id)])];
   D.sancoes = new Map(sancoes.map((s) => [s.id, s]));
   D.exclusoes = new Map(exclusoes.map((s) => [s.id, s]));
-  D.notas = new Map(); D.notasProntas = false; D.mediaNeg = mediaNeg;
-  // Só as pessoas que aparecem nas listas da equipe (denúncias, chamados, sanções...).
+  D.notas = new Map(); D.mediaNeg = mediaNeg;
+  // Só quem espera a equipe agora; as listas buscam o resto quando a página aparece (emPaginas).
   await carregarPessoas([
-    ...D.pendVerif, ...denuncias.flatMap((d) => [d.alvoId, d.autorId]), ...queixas.flatMap((q) => [q.alvoId, q.autorId]),
-    ...suporte.map((s) => s.uid), ...parcerias.map((p) => p.uid), ...sancoes.map((s) => s.id), ...exclusoes.map((s) => s.id),
-    ...log.flatMap((x) => [x.alvo, x.por]), ...admins.map((a) => a.id), ...D.reportes.flatMap((r) => [r.autorId, r.alvoId]), ...D.verificacoes.map((v) => v.id), ...D.planosPedidos.map((p) => p.uid), ...D.planosNeg.map((n) => n.uid || n.id), ...D.planos.keys()
+    ...D.pendVerif, ...denuncias.filter((d) => ["nova", "em_analise"].includes(d.status)).slice(0, 100).flatMap((d) => [d.alvoId, d.autorId]), ...queixas.filter((q) => q.status === "aberta").slice(0, 100).flatMap((q) => [q.alvoId, q.autorId]),
+    ...D.suporte.filter((s) => s.status === "aberto").slice(0, 200).map((s) => s.uid), ...log.flatMap((x) => [x.alvo, x.por]), ...admins.map((a) => a.id),
+    ...D.reportes.slice(0, 60).flatMap((r) => [r.autorId, r.alvoId]), ...D.verificacoes.filter((v) => ["pendente", "em_analise"].includes(v.status)).map((v) => v.id), ...D.planosPedidos.filter((p) => p.status === "pendente").slice(0, 60).map((p) => p.uid), ...D.planosNeg.slice(0, 60).map((n) => n.uid || n.id)
   ]);
-  D.contagens = { diario: nPosts, diario7: nPosts7, conversas: nConversas, comentarios: nComentarios, avaliacoes: nAvaliacoes };
+  D.contagens = { diario: nPosts, diario7: nPosts7, conversas: nConversas, comentarios: nComentarios, avaliacoes: nAvaliacoes, ...(D.parcial.queixas ? { queixas: await contar("queixas") } : {}), ...(D.parcial.planos ? { planos: await contarQ(fb.query(col("planos"), fb.where("ate", ">", fb.Timestamp.fromMillis(Date.now() - 3 * 864e5)))) } : {}) };
   D.carregadoEm = Date.now();
   $("atualizado").textContent = `Atualizado às ${new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`;
   contadores();
@@ -346,6 +336,7 @@ async function carregar(mostrar = true) {
   let tempo; $("buscaGlobal").addEventListener("input", (e) => { clearTimeout(tempo); const t = e.target.value; tempo = setTimeout(() => { if (t.trim()) irPara("usuarios", t.trim()); }, 300); });
   atual = (location.hash.slice(1) || "visao");
   await carregar(true);
+  if (CONFERIR) conferirDocumento(CONFERIR.slice(0, 16));
   equipeAoVivo();
   marcarEntrada();
 })();

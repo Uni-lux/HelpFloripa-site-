@@ -989,3 +989,21 @@ export const entrar = chamavel("entrar", { region: REGIAO, maxInstances: 10, con
     throw new HttpsError("unavailable", "Não foi possível entrar agora. Tente de novo em instantes.", { hf: true });
   }
 });
+
+// ---------- Resumo do painel: Estatísticas, Relatórios e Receita contados no servidor (28/12/2026) ----------
+// De hora em hora confere se já é hora de contar de novo (quanto maior a plataforma, mais espaçado). resumo-painel.js
+import { acaoResumo, rodarResumo } from "./resumo-painel.js";
+export const montarResumoPainel = onSchedule({ region: REGIAO, schedule: "every 60 minutes", timeZone: "America/Sao_Paulo", memory: "1GiB", timeoutSeconds: 1800, maxInstances: 1 }, async () => {
+  const r = await rodarResumo(db); if (r.feito) logger.info("Resumo do painel", r);
+});
+export const resumoPainel = chamavel("resumoPainel", { region: REGIAO, memory: "1GiB", timeoutSeconds: 540, maxInstances: 3 }, async (req) => {
+  try { return await acaoResumo(db, HttpsError, req.auth, req.data); }
+  catch (e) { if (e instanceof HttpsError) throw e; logger.error("resumoPainel", req.data?.acao, e?.message || e); throw new HttpsError("internal", "Não foi possível contar agora. Tente de novo."); }
+});
+
+// ---------- Documentos baixados pela equipe: código de autenticação e conferência (28/12/2026) ----------
+import { acaoDocumentos } from "./documentos.js";
+export const documentos = chamavel("documentos", { region: REGIAO, maxInstances: 5, concurrency: 40 }, async (req) => {
+  try { return await acaoDocumentos(db, HttpsError, req.auth, req.data); }
+  catch (e) { if (e instanceof HttpsError) throw e; logger.error("documentos", req.data?.acao, e?.message || e); throw new HttpsError("internal", "Não foi possível agora. Tente de novo."); }
+});

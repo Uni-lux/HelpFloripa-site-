@@ -275,15 +275,6 @@ input.ad-sel { flex: 1 1 220px; padding: 0 12px; }
 .ad-bloqueio ol { margin: 0; padding-left: 20px; color: var(--muted); display: grid; gap: 6px; }
 
 /* ---------- relatório para imprimir ---------- */
-.ad-relatorio { display: none; background: #fff; color: #111; padding: 28px; } /* folha branca: só no papel e no PDF */
-.ad-relatorio h2 { margin: 0 0 4px; } .ad-relatorio table { width: 100%; border-collapse: collapse; margin-top: 12px; }
-.ad-relatorio td, .ad-relatorio th { border-bottom: 1px solid #ddd; padding: 7px 8px; text-align: left; font-size: 13px; }
-@media print {
-  body * { visibility: hidden; }
-  .ad-relatorio, .ad-relatorio * { visibility: visible; }
-  .ad-relatorio { display: block; position: absolute; inset: 0; border-radius: 0; }
-}
-
 /* ---------- celular ---------- */
 @media (max-width: 900px) {
   .ad-corpo { grid-template-columns: 1fr; }
@@ -1091,3 +1082,7 @@ html:not(.ad-tudo) .ad-sup-fila-acoes { display: none; } .ad-anexo-linha { displ
 .gu-pag { max-width: 760px; } .gu-g { margin-top: 20px; } .gu-g[hidden], .gu-i[hidden] { display: none; } .gu-g > h2 { margin: 0 0 4px; font-size: 13.5px; font-weight: 600; color: var(--muted); }
 .gu-i { border-bottom: 1px solid var(--line); } .gu-i summary { display: flex; align-items: center; justify-content: space-between; min-height: 50px; font-size: 15.5px; font-weight: 600; cursor: pointer; list-style: none; } .gu-i summary::-webkit-details-marker { display: none; }
 .gu-i summary::after { content: ""; width: 8px; height: 8px; margin: 0 4px; border: solid var(--muted); border-width: 0 1.8px 1.8px 0; transform: rotate(45deg) translate(-2px, -2px); } .gu-i[open] summary::after { transform: rotate(225deg); } .gu-i > .gu { padding: 0 0 18px; }
+
+/* Conferir documento (28/12/2026) */
+.ad-doc input[type="text"], .ad-doc input:not([type]) { width: 100%; height: 48px; border-radius: 12px; border: 1px solid var(--line); background: var(--input); color: inherit; padding: 0 14px; font-size: 17px; letter-spacing: .06em; text-transform: uppercase; }
+.ad-doc-res:not(:empty) { margin-top: 14px; } .ad-doc-res > p { font-weight: 700; margin: 0 0 6px; } .ad-modal .ad-doc-res .ad-doc-ok { color: var(--st-bom); } .ad-modal .ad-doc-res .ad-doc-nao { color: var(--st-critico); }
