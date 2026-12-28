@@ -212,6 +212,47 @@ export function modal({ titulo, texto = "", campos = [], botao = "Confirmar", pe
   });
 }
 
+// ---------- peças enxutas (27/12/2026) ----------
+// Nos testes (nav.mjs) tudo fica à vista; { secoes: true } = como a pessoa vê.
+if (window.__hfSecoesAbertas) document.documentElement.classList.add("ad-tudo");
+const icone = (n) => { const s = h("span", "ad-ic"); s.innerHTML = `<svg class="i s" aria-hidden="true"><use href="#i-${n}"/></svg>`; return s; };
+// Fechar a folha desfaz o passo dela no histórico (voltar.js), e isso chega depois: a ação espera, senão o "voltar"
+// atrasado fecharia o que ela acabou de abrir.
+function depoisDoVoltar(fn) {
+  if (!history.state?.hfCamadas) { fn(); return; }
+  let feito = false; const ir = () => { if (feito) return; feito = true; removeEventListener("popstate", ir); setTimeout(fn, 0); };
+  addEventListener("popstate", ir); setTimeout(ir, 300);
+}
+// Lista de escolhas numa folha embaixo (no computador, no meio). ops: [texto, ação, { marcado, perigo, desligado }]
+export function opcoes(titulo, ops) {
+  const fundo = h("div", "ad-modal-fundo ad-ops-fundo"), cx = h("div", "ad-modal ad-ops"); cx.setAttribute("role", "dialog"); cx.setAttribute("aria-modal", "true"); cx.setAttribute("aria-label", titulo);
+  if (titulo) cx.append(h("h3", null, titulo));
+  const fim = () => fundo.remove();
+  ops.forEach(([t, fn, o = {}]) => { const b = h("button", "ad-op" + (o.perigo ? " perigo" : ""), t); b.type = "button"; b.disabled = !!o.desligado; if (o.marcado != null) b.setAttribute("aria-pressed", String(!!o.marcado)); b.addEventListener("click", () => { fim(); depoisDoVoltar(fn); }); cx.append(b); });
+  fundo.append(cx); fundo.addEventListener("click", (e) => { if (e.target === fundo) fim(); }); fundo.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); fim(); } });
+  document.body.append(fundo); (cx.querySelector(".ad-op[aria-pressed=true]") || cx.querySelector(".ad-op"))?.focus({ preventScroll: true });
+}
+// Muitos botões num item: ficam a ação principal e mais uma; as outras vão para o ⋯ (que aperta o botão de verdade).
+export function enxugar(ac) {
+  if (ac.dataset.enxuto) return; ac.dataset.enxuto = "1";
+  const bs = [...ac.children].filter((b) => b.matches(".ad-bt") && !b.hidden); if (bs.length <= 3) return;
+  const pri = bs.find((b) => b.matches(".pri")) || bs[0], outro = bs.find((b) => b !== pri && !b.matches(".perigo")), resto = bs.filter((b) => b !== pri && b !== outro);
+  ac.append(botaoMais(resto));
+}
+export function botaoMais(resto) {
+  resto.forEach((b) => b.classList.add("no-mais"));
+  const m = h("button", "ad-bt ad-mais-bt"); m.type = "button"; m.setAttribute("aria-label", "Mais ações"); m.append(icone("mais"));
+  m.addEventListener("click", (e) => { e.stopPropagation(); opcoes("", [...resto].sort((a, b) => a.matches(".perigo") - b.matches(".perigo")).map((b) => [b.textContent, () => b.click(), { perigo: b.matches(".perigo"), desligado: b.disabled }])); });
+  return m;
+}
+// Assunto que abre e fecha; o conteúdo só é montado na 1ª vez (gráfico precisa da largura certa).
+export function dobra(titulo, montar, aberta = false) {
+  const d = h("details", "ad-dobra"), s = h("summary", null, titulo); d.append(s); let feito = false;
+  const abrir = () => { if (d.open && !feito) { feito = true; d.append(montar()); } };
+  d.addEventListener("toggle", abrir); if (aberta || window.__hfSecoesAbertas) { d.open = true; abrir(); }
+  return d;
+}
+
 // ---------- ações (todas registradas) ----------
 // ref (opcional): o item da ação ("suporte:ID", "denuncias:ID"...), para o Registro abrir direto o que aconteceu.
 export async function registrar(acao, alvo = "", detalhe = "", ref = "") {
@@ -401,7 +442,7 @@ export async function abrirFicha(uid) {
   // Apagar a conta (só os donos): a mesma limpeza da exclusão automática, pela Cloud Function apagarConta.
   if ((C.papel || "suporte") === "dono" && uid !== C.eu.uid && !D.admins.some((a) => a.id === uid)) bt("Apagar conta", "perigo", () => apagarContaPeloPainel(uid, p));
   const tel = String(p.telefone || "").replace(/\D/g, ""); if (tel.length >= 10) { const w = h("a", "ad-bt", "WhatsApp"); w.href = `https://wa.me/55${tel}`; w.target = "_blank"; w.rel = "noopener"; ac.appendChild(w); }
-  corpo.appendChild(ac);
+  corpo.appendChild(ac); enxugar(ac);
 
   // números
   const mini = h("div", "ad-mini");

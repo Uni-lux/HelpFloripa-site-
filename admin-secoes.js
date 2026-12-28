@@ -7,9 +7,9 @@ import { cartaoComunicado } from "./comunicados.js?v=3";
 import { linha, linhaComparada, barras, cartao, destaque, num, baixarCSV } from "./graficos.js?v=7";
 import { baixarPlanilhaMulti } from "./planilha.js?v=5";
 import { buscarPessoas } from "./pessoas.js?v=11";
-import { montarChat, postarNaConversa, idPar } from "./admin-chat.js?v=112";
+import { montarChat, postarNaConversa, idPar } from "./admin-chat.js?v=113";
 import { CANAIS, canalDaFila, STATUS } from "./equipe-canais.js?v=2";
-import { verConteudoDenuncia } from "./admin-denuncia.js?v=66";
+import { verConteudoDenuncia } from "./admin-denuncia.js?v=67";
 import { prepararAnexo, blocoAnexo, previaAnexo, aceitos } from "./anexos-suporte.js?v=3";
 import { FILAS, filaDe, PRIORIDADES as PRIO_SUP, prioridadeChamado, situacaoPrazo, ordemFila } from "./suporte-fila.js?v=2";
 import { resolverCidade, textoCidade, NOME_UF } from "./endereco.js?v=1";
@@ -19,17 +19,23 @@ import {
   TIPOS_NEG, MOTIVOS_DEN, MOTIVOS_QX, registrar, enviarAviso, fluxoAviso, fluxoSancao, tirarSancao, definirSelo, abrirFicha,
   PAPEIS, DESC_PAPEIS, pode, semPermissao, nomeEquipe, vendoAgora, marcarItem, seloResp, confirmarItem, controlesResp, espera,
   PRIORIDADES, editarTarefa, moverTarefa, garantirNegocios, garantirTodasPessoas, carregarPessoas, guardarPessoas, abrirConversaSuporte, banirPrograma, seloEmail,
-  esconderItem, mostrarItem, fnMod
-} from "./admin-base.js?v=66";
+  esconderItem, mostrarItem, fnMod, opcoes as abrirMenu, dobra, botaoMais
+} from "./admin-base.js?v=67";
 import { completarGuardados } from "./guardar.js?v=1";
 import { chamarFuncao } from "./funcoes.js?v=9";
 
+// Sem explicação embaixo do título: o que a tela faz se vê nela (o resto está na Ajuda da equipe).
 const cab = (titulo, sub, extra) => { const c = h("div", "ad-cab"); const t = h("div"); t.append(h("h1", null, titulo)); if (sub) t.append(h("p", null, sub)); c.appendChild(t); if (extra) c.appendChild(extra); return c; };
 const bloco = (titulo, sub) => { const b = h("section", "ad-bloco"); const t = h("div", "ad-bloco-topo"); const tt = h("div"); tt.append(h("h3", null, titulo)); if (sub) tt.append(h("p", null, sub)); t.appendChild(tt); b.appendChild(t); b.topo = t; return b; };
-function chips(opcoes, atual, aoMudar) {
+// menu: no celular os filtros viram um botão "Todos ▾" (a folha aperta o filtro de verdade).
+function chips(opcoes, atual, aoMudar, menu = "") {
   const w = h("div", "ad-filtros");
   opcoes.forEach(([v, t]) => { const b = h("button", "ad-chip", t); b.type = "button"; b.setAttribute("aria-pressed", String(v === atual)); b.addEventListener("click", () => { w.querySelectorAll(".ad-chip").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); aoMudar(v); }); w.appendChild(b); });
-  return w;
+  if (!menu) return w;
+  const fora = h("div", "ad-filtro-menu"), bt = h("button", "ad-filtro-bt"); bt.type = "button"; bt.setAttribute("aria-label", menu);
+  const pintar = () => { bt.textContent = w.querySelector('.ad-chip[aria-pressed="true"]')?.textContent || opcoes[0][1]; };
+  w.addEventListener("click", pintar); bt.addEventListener("click", () => abrirMenu(menu, [...w.children].map((c) => [c.textContent, () => c.click(), { marcado: c.getAttribute("aria-pressed") === "true" }])));
+  fora.append(w, bt); pintar(); return fora;
 }
 const btn = (t, cls, fn) => { const b = h("button", "ad-bt " + (cls || ""), t); b.type = "button"; b.addEventListener("click", async (e) => { e.stopPropagation(); b.disabled = true; try { await fn(b); } catch (err) { console.error(err); toast(err?.hf ? err.message : "Não foi possível: " + (err.code || err.message)); } finally { b.disabled = false; } }); return b; };
 // Planos: tudo passa pela função "planos" do servidor (confere o papel, grava o registro e o aviso). Erro com texto do servidor.
@@ -131,22 +137,24 @@ export function visao(el) {
     destaque({ rotulo: "Publicações", valor: D.contagens.diario ?? D.posts.length, dica: `${D.contagens.diario7 ?? D.posts.filter((p) => noPeriodo(p.criadoEm, 7)).length} nos últimos 7 dias` })
   );
   const hora = new Date().getHours(); const saud = hora < 12 ? "Bom dia" : hora < 18 ? "Boa tarde" : "Boa noite";
-  el.append(cab("Visão geral", `${saud}, ${C.nome.split(" ")[0] || "equipe"}. Este é o retrato do Help Floripa agora.`), minhaFila(), kp);
+  const at = h("section", "ad-bloco ad-espera-bl");
+  el.append(cab("Visão geral", `${saud}, ${C.nome.split(" ")[0] || "equipe"}`), at, minhaFila(), kp);
 
   const g = h("div", "ad-grade");
   // precisa de atenção
-  const at = bloco("Precisa de atenção", "Toque para ir direto ao que está esperando a equipe.");
+  at.append(h("h3", null, "Esperando a equipe"));
   const lista = h("div", "ad-atencao");
   const semResp = D.queixas.filter((q) => q.status === "aberta" && !q.resposta && ms(q.abertaEm) < agora() - 7 * DIA).length;
-  [[D.denuncias.filter((d) => d.status === "nova").length, "Denúncias novas", "Golpes, perfis falsos e ofensas para analisar", "denuncias"],
-   [D.suporte.filter((s) => s.status === "aberto").length, "Chamados de suporte esperando", "Pessoas aguardando resposta", "suporte"],
-   [D.reportes.filter((r) => r.status === "novo").length, "Reportes do suporte", "Atendimentos reportados por usuários ou pela equipe", "denuncias:reportes"],
-   [D.pendVerif.length, "Pedidos de verificação", "Selo de perfil verificado", "verificacoes"],
-   [semResp, "Reclamações sem resposta há +7 dias", "O negócio não respondeu no prazo", "reclamacoes"],
-   [D.parcerias.filter((p) => p.status === "novo").length, "Propostas de parceria novas", "Sócios, investidores e parceiros", "parcerias"],
-   [D.exclusoes.size, "Exclusões de conta agendadas", "Dentro dos 30 dias para recuperar", "usuarios:exclusao"]
-  ].forEach(([n, t, sub, sec]) => { const b = h("button"); b.type = "button"; const v = h("b", null, num(n)); if (n) v.style.color = "var(--st-critico)"; const s = h("span"); s.append(document.createTextNode(t), h("small", null, sub)); b.append(v, s); b.addEventListener("click", () => C.irPara(sec)); lista.appendChild(b); });
-  at.appendChild(lista); g.appendChild(at);
+  [[D.denuncias.filter((d) => d.status === "nova").length, "Denúncias novas", "denuncias"],
+   [D.suporte.filter((s) => s.status === "aberto").length, "Chamados do suporte", "suporte"],
+   [D.reportes.filter((r) => r.status === "novo").length, "Reportes do suporte", "denuncias:reportes"],
+   [D.pendVerif.length, "Pedidos de verificação", "verificacoes"],
+   [semResp, "Reclamações sem resposta há +7 dias", "reclamacoes"],
+   [D.parcerias.filter((p) => p.status === "novo").length, "Propostas de parceria", "parcerias"],
+   [D.exclusoes.size, "Exclusões de conta agendadas", "usuarios:exclusao"]
+  ].filter(([n]) => n).forEach(([n, t, sec]) => { const b = h("button", "ad-linha"); b.type = "button"; b.append(h("span", null, t), h("b", null, num(n))); b.addEventListener("click", () => C.irPara(sec)); lista.appendChild(b); });
+  if (!lista.childElementCount) lista.append(h("p", "ad-nada", "Tudo em dia."));
+  at.appendChild(lista);
   // crescimento
   const s30 = serieDiaria(D.novos30, 30);
   g.appendChild(cartao({ titulo: "Novos usuários por dia", sub: "Últimos 30 dias", cabecalho: ["Dia", "Novos usuários"], linhas: s30.map((p) => [p.rotulo, p.valor]), desenhar: (a) => linha(a, { pontos: s30 }), nomeArquivo: "novos-usuarios-30d" }));
@@ -154,7 +162,7 @@ export function visao(el) {
   const porTipo = Object.entries(TIPOS_NEG).map(([k, rot], i) => ({ rotulo: rot, valor: D.contNeg[k] ?? 0, cor: `var(--viz-${i + 1})` }));
   g.appendChild(cartao({ titulo: "Perfis de negócio por tipo", sub: `${D.contNeg.total ?? 0} no total`, cabecalho: ["Tipo", "Perfis"], linhas: porTipo.map((x) => [x.rotulo, x.valor]), desenhar: (a) => barras(a, { itens: porTipo }), nomeArquivo: "negocios-por-tipo" }));
   // confiança
-  const conf = bloco("Confiança da plataforma", "Moderação e qualidade do atendimento.");
+  const conf = bloco("Confiança da plataforma");
   const mk = h("div", "ad-kpis"); mk.style.marginBottom = "0";
   const negNotas = [...D.notas.entries()].filter(([k]) => k.startsWith("neg_")).map(([, v]) => v);
   const tot = negNotas.reduce((a, b) => a + (b.total || 0), 0), soma = negNotas.reduce((a, b) => a + (b.soma || 0), 0);
@@ -164,15 +172,15 @@ export function visao(el) {
     destaque({ rotulo: "Contas suspensas/banidas", valor: [...D.sancoes.values()].filter((s) => s.tipo === "banimento" || ms(s.ate) > agora()).length })
   );
   conf.appendChild(mk); g.appendChild(conf);
-  if (pode("moderar")) g.appendChild(blocoAppCheck());
   el.appendChild(g);
+  if (pode("moderar")) el.appendChild(dobra("App Check: aparelhos sem a prova do site", blocoAppCheck));
 }
 
 // App Check: quantos aparelhos de verdade NÃO conseguiram a prova do site (cada um avisa 1 vez por sessão; função
 // appCheckFalha). Serve para decidir quando ligar o "Exigir" sem trancar ninguém do lado de fora.
 const NOMES_FALHA_AC = { "recaptcha-error": "reCAPTCHA bloqueado ou não carregou", "fetch-network-error": "Rede caiu ao pedir a prova", "fetch-status-error": "Google recusou a prova", throttled: "Muitas tentativas seguidas", tempo: "Demorou mais de 20 s", "sem-token": "Prova vazia", "initial-throttle": "Muitas tentativas seguidas", "use-before-activation": "Site antigo no aparelho" };
 function blocoAppCheck() {
-  const b = bloco("App Check: aparelhos sem a prova do site", "Pessoas de verdade que ficariam de fora com o \u201cExigir\u201d ligado. Cada aparelho conta 1 vez por sessão (números aproximados).");
+  const b = h("div");
   const corpo = h("div", "ad-ac"); corpo.append(h("div", "ad-vazio mini", "Carregando..."));
   b.appendChild(corpo);
   chamarFuncao("appCheckFalha", "ver").then(({ dias = [] }) => {
@@ -201,7 +209,7 @@ function blocoAppCheck() {
 
 // Minha fila: o que está com você (tarefas, denúncias, chamados, propostas) e o que ninguém pegou.
 function minhaFila() {
-  const b = bloco("Minha fila", `Seu papel: ${PAPEIS[C.papel]} · ${DESC_PAPEIS[C.papel]}`);
+  const b = bloco("Com você");
   b.classList.add("ad-fila");
   const lista = h("div", "ad-fila-lista");
   const pintar = () => {
@@ -217,8 +225,8 @@ function minhaFila() {
       [D.suporte.filter((x) => x.status === "aberto" && !x.responsavel).length, "chamados sem responsável", "suporte:livres"],
       [C.tarefas.filter((t) => t.status !== "feito" && !t.responsavel).length, "tarefas sem responsável", "tarefas"]].filter((x) => x && x[0]);
     lista.replaceChildren();
-    if (!itens.length) lista.appendChild(h("div", "ad-vazio mini", "Nada com você agora."));
-    itens.slice(0, 8).forEach((x) => { const bt = h("button", "ad-fila-item" + (x.alerta ? " atrasado" : "")); bt.type = "button"; bt.append(h("span", "tipo", x.tipo), h("strong", null, x.t), h("small", null, x.sub)); bt.addEventListener("click", () => C.irPara(x.ir)); lista.appendChild(bt); });
+    if (!itens.length) lista.appendChild(h("div", "ad-vazio mini", "Nada com você agora"));
+    itens.slice(0, 8).forEach((x) => { const bt = h("button", "ad-fila-item" + (x.alerta ? " atrasado" : "")); bt.type = "button"; bt.append(h("strong", null, x.t), h("small", null, [x.tipo, x.sub].filter(Boolean).join(" · "))); bt.addEventListener("click", () => C.irPara(x.ir)); lista.appendChild(bt); });
     if (itens.length > 8) lista.appendChild(h("div", "meta", `+ ${itens.length - 8} itens`));
     if (livres.length) { const l = h("div", "ad-fila-livres"); livres.forEach(([n, t, ir]) => { const a = h("button", "ad-chip", `${n} ${t}`); a.type = "button"; a.addEventListener("click", () => C.irPara(ir)); l.appendChild(a); }); lista.appendChild(l); }
   };
@@ -247,13 +255,13 @@ export function usuarios(el, termo = "") {
     registrar("exportar", "usuarios", `${l.length} linhas`);
   });
   const topoAcoes = h("div", "ad-acoes"); topoAcoes.append(busca, exportar);
-  el.append(cab("Usuários", `${num(cp.total ?? 0)} contas. Toque numa pessoa para ver a ficha completa e agir.`, topoAcoes));
+  el.append(cab("Usuários", "", topoAcoes));
   const qtd = (v) => (v != null ? ` (${num(v)})` : "");
   const sancoesAtivas = [...D.sancoes.values()].filter((x) => x.tipo === "banimento" || ms(x.ate) > agora());
-  const filtros = chips([["todos", "Todos" + qtd(cp.total)], ["novos", "Novos (7 dias)" + qtd(cp.novos7)], ["ativos", "Ativos (7 dias)" + qtd(cp.ativos7)], ["inativos", "Sumidos (+30 dias)"], ["negocio", "Com negócio"], ["verificados", "Verificados" + qtd(cp.verificados)], ...(pode("moderar") ? [["semEmail", "E-mail não confirmado"]] : []), ["desativado", "Desativados"], ["exclusao", "Exclusão agendada" + qtd(D.exclusoes.size)], ["sancao", "Suspensos/banidos" + qtd(sancoesAtivas.length)]], filtroUsuarios, (v) => { filtroUsuarios = v; busca.value = ""; recomecar(); });
-  const ordem = chips([["recentes", "Mais recentes"], ["acesso", "Último acesso"], ["nome", "Nome A–Z"]], ordemUsuarios, (v) => { ordemUsuarios = v; if (filtroUsuarios === "todos" && !busca.value.trim()) recomecar(); else pintar(); });
-  const linhaF = h("div", "ad-acoes"); linhaF.style.justifyContent = "space-between"; linhaF.style.marginBottom = "12px"; linhaF.append(filtros, ordem);
-  const tab = h("div", "ad-tabela"); const info = h("p"); info.style.color = "var(--muted)";
+  const filtros = chips([["todos", "Todos" + qtd(cp.total)], ["novos", "Novos (7 dias)" + qtd(cp.novos7)], ["ativos", "Ativos (7 dias)" + qtd(cp.ativos7)], ["inativos", "Sumidos (+30 dias)"], ["negocio", "Com negócio"], ["verificados", "Verificados" + qtd(cp.verificados)], ...(pode("moderar") ? [["semEmail", "E-mail não confirmado"]] : []), ["desativado", "Desativados"], ["exclusao", "Exclusão agendada" + qtd(D.exclusoes.size)], ["sancao", "Suspensos/banidos" + qtd(sancoesAtivas.length)]], filtroUsuarios, (v) => { filtroUsuarios = v; busca.value = ""; recomecar(); }, "Quem mostrar");
+  const ordem = chips([["recentes", "Mais recentes"], ["acesso", "Último acesso"], ["nome", "Nome A–Z"]], ordemUsuarios, (v) => { ordemUsuarios = v; if (filtroUsuarios === "todos" && !busca.value.trim()) recomecar(); else pintar(); }, "Ordenar");
+  const linhaF = h("div", "ad-linha-f"); linhaF.append(filtros, ordem);
+  const tab = h("div", "ad-tabela em-linhas tb-usu"); const info = h("p"); info.style.color = "var(--muted)";
   const mais = h("div", "ad-acoes"); mais.style.justifyContent = "center"; mais.style.marginTop = "12px";
   el.append(linhaF, info, tab, mais);
   const pub = fb.collection(fb.db, "perfis_publicos");
@@ -351,7 +359,7 @@ export function usuarios(el, termo = "") {
     const th = h("tr"); ["Pessoa", "E-mail", "Cidade", "Idade", "Cadastro", "Último acesso", "Situação"].forEach((x) => th.appendChild(h("th", null, x)));
     const thead = h("thead"); thead.appendChild(th); const tb = h("tbody");
     l.forEach((p) => {
-      const tr = h("tr", "clicavel"); tr.tabIndex = 0;
+      const tr = h("tr", "clicavel" + (estado(p).k === "ativo" ? " ok" : "")); tr.tabIndex = 0;
       const c1 = h("td"); c1.appendChild(pessoaCel(p));
       const st = estado(p); const c7 = h("td"); c7.appendChild(selo(st.t, st.c)); if (p.verificado) c7.append(" ", selo("Verificado", "info"));
       // A célula continua sendo célula de tabela (com display: flex nela as linhas desalinhavam): o bloco vai dentro.
@@ -395,13 +403,12 @@ let filtroDen = "nova";
 export function denuncias(el) {
   if (filtroDen === "reportes") return reportesSuporte(el);
   const porAlvo = contarPor(D.denuncias, (d) => d.alvoId);
-  el.appendChild(cab("Denúncias", "Analise, veja o conteúdo e decida: descartar, avisar, remover, suspender ou banir."));
-  const g = h("div", "ad-grade"); g.style.marginBottom = "14px";
+  el.appendChild(cab("Denúncias", ""));
+  const graficos = () => { const g = h("div", "ad-grade");
   const top = porAlvo.slice(0, 8).map(([uid, n]) => ({ rotulo: pessoa(uid).nome || uid, valor: n }));
   g.appendChild(cartao({ titulo: "Mais denunciados", sub: "Reincidência é sinal de alerta", cabecalho: ["Pessoa", "Denúncias"], linhas: top.map((x) => [x.rotulo, x.valor]), desenhar: (a) => barras(a, { itens: top, horizontal: true, cor: "var(--viz-2)" }), nomeArquivo: "mais-denunciados" }));
   const mot = contarPor(D.denuncias, (d) => MOTIVOS_DEN[d.motivo] || d.motivo).map(([rotulo, valor]) => ({ rotulo, valor }));
-  g.appendChild(cartao({ titulo: "Denúncias por motivo", cabecalho: ["Motivo", "Denúncias"], linhas: mot.map((x) => [x.rotulo, x.valor]), desenhar: (a) => barras(a, { itens: mot, horizontal: true }), nomeArquivo: "denuncias-por-motivo" }));
-  el.appendChild(g);
+  g.appendChild(cartao({ titulo: "Denúncias por motivo", cabecalho: ["Motivo", "Denúncias"], linhas: mot.map((x) => [x.rotulo, x.valor]), desenhar: (a) => barras(a, { itens: mot, horizontal: true }), nomeArquivo: "denuncias-por-motivo" })); return g; };
   if (pode("moderar")) {
     const nRep = D.reportes.filter((r) => r.status === "novo").length;
     const ir = h("button", "ad-bt" + (nRep ? " pri" : ""), `Reportes do suporte${nRep ? ` (${nRep} novos)` : ""}`); ir.type = "button";
@@ -411,8 +418,7 @@ export function denuncias(el) {
   }
   const fil = chips([["nova", `Novas (${D.denuncias.filter((d) => d.status === "nova").length})`], ["em_analise", "Em análise"], ["minhas", "Comigo"], ["livres", "Sem responsável"], ["resolvida", "Resolvidas"], ["descartada", "Descartadas"], ["todas", "Todas"]], filtroDen, (v) => { filtroDen = v; pintar(); });
   if (!pode("moderar")) el.appendChild(h("div", "ad-aviso-papel", `Seu papel (${PAPEIS[C.papel]}) pode ver as denúncias, mas quem age é a moderação.`));
-  fil.style.marginBottom = "12px";
-  const lista = h("div", "ad-lista"); el.append(fil, lista);
+  const lista = h("div", "ad-lista"); el.append(fil, lista, dobra("Gráficos", graficos));
   const contAlvo = new Map(porAlvo);
   function pintar() {
     const aberta = (d) => d.status === "nova" || d.status === "em_analise";
@@ -438,7 +444,7 @@ export function denuncias(el) {
     const ac = h("div", "ad-acoes");
     const item = `denuncia:${d.id}`;
     const nomeItem = `Denúncia: ${MOTIVOS_DEN[d.motivo] || d.motivo} · ${alvo.nome || ""}`;
-    ac.append(btn("Ver conteúdo denunciado", "", () => { marcarItem(item, nomeItem); return verConteudo(d); }));
+    ac.append(btn("Ver conteúdo", "", () => { marcarItem(item, nomeItem); return verConteudo(d); }));
     const mod = pode("moderar");
     if (mod && d.status === "nova") ac.append(btn("Em análise", "", async () => { if (!(await confirmarItem(d, item))) return; marcarItem(item, nomeItem); await atualizar(d, { status: "em_analise", ...(d.responsavel ? {} : { responsavel: C.eu.uid }) }); }));
     if (mod && d.status !== "resolvida" && d.status !== "descartada") {
@@ -489,19 +495,18 @@ export function reclamacoes(el) {
   const resp = q.filter((x) => x.respondidaEm && x.abertaEm);
   const tempoMedio = resp.length ? resp.reduce((a, x) => a + (ms(x.respondidaEm) - ms(x.abertaEm)), 0) / resp.length / DIA : 0;
   const ver = h("a", "ad-bt", "Abrir página de Reclamações"); ver.href = "reclamacoes.html"; ver.target = "_blank";
-  el.appendChild(cab("Reclamações", "Reclamações abertas por clientes contra negócios.", ver));
+  el.appendChild(cab("Reclamações", "", ver));
   const kp = h("div", "ad-kpis");
   kp.append(destaque({ rotulo: "Total", valor: q.length }), destaque({ rotulo: "Abertas", valor: abertas.length }), destaque({ rotulo: "Sem resposta (+7 dias)", valor: semResp.length, alerta: semResp.length > 0 }),
     destaque({ rotulo: "Resolvidas", valor: q.filter((x) => x.status === "resolvida").length }), destaque({ rotulo: "Tempo médio de resposta", valor: tempoMedio, formato: (v) => (v ? `${v.toFixed(1).replace(".", ",")} dias` : "—") }),
     destaque({ rotulo: "Taxa de resposta", valor: q.length ? q.filter((x) => x.resposta).length / q.length : 0, formato: (v) => `${Math.round(v * 100)}%` }));
   el.appendChild(kp);
-  const g = h("div", "ad-grade"); g.style.marginBottom = "14px";
+  const graficos = () => { const g = h("div", "ad-grade");
   const porNeg = contarPor(q, (x) => x.negocioId).slice(0, 8).map(([id, n]) => ({ rotulo: D.negocios.find((x) => x.id === id)?.nome || q.find((x) => x.negocioId === id)?.negocioNome || id, valor: n }));
   g.appendChild(cartao({ titulo: "Negócios com mais reclamações", cabecalho: ["Negócio", "Reclamações"], linhas: porNeg.map((x) => [x.rotulo, x.valor]), desenhar: (a) => barras(a, { itens: porNeg, horizontal: true, cor: "var(--viz-2)" }), nomeArquivo: "negocios-mais-reclamados" }));
   const mot = contarPor(q, (x) => MOTIVOS_QX[x.motivo] || x.motivo).map(([rotulo, valor]) => ({ rotulo, valor }));
-  g.appendChild(cartao({ titulo: "Reclamações por motivo", cabecalho: ["Motivo", "Reclamações"], linhas: mot.map((x) => [x.rotulo, x.valor]), desenhar: (a) => barras(a, { itens: mot, horizontal: true }), nomeArquivo: "reclamacoes-por-motivo" }));
-  el.appendChild(g);
-  const tab = h("div", "ad-tabela"); const t = document.createElement("table");
+  g.appendChild(cartao({ titulo: "Reclamações por motivo", cabecalho: ["Motivo", "Reclamações"], linhas: mot.map((x) => [x.rotulo, x.valor]), desenhar: (a) => barras(a, { itens: mot, horizontal: true }), nomeArquivo: "reclamacoes-por-motivo" })); return g; };
+  const tab = h("div", "ad-tabela em-linhas tb-rec"); const t = document.createElement("table");
   const th = h("tr"); ["Aberta em", "Cliente", "Negócio", "Motivo", "Situação", "Relato", ""].forEach((x) => th.appendChild(h("th", null, x)));
   const thead = h("thead"); thead.appendChild(th); const tb = h("tbody");
   // Cobranças já feitas (de qualquer pessoa da equipe), lidas do registro de ações.
@@ -536,13 +541,13 @@ export function reclamacoes(el) {
     tr.addEventListener("click", (e) => { if (!e.target.closest("button")) abrirFicha(x.alvoId); });
     tb.appendChild(tr);
   });
-  t.append(thead, tb); tab.appendChild(q.length ? t : h("div", "ad-vazio", "Nenhuma reclamação ainda."));
-  el.appendChild(tab);
+  t.append(thead, tb); tab.appendChild(q.length ? t : h("div", "ad-vazio", "Nenhuma reclamação ainda"));
+  el.append(tab, dobra("Gráficos", graficos));
 }
 
 // ======================================================= SANÇÕES
 export function sancoes(el) {
-  el.appendChild(cab("Suspensões e banimentos", "Contas com restrição ativa e o histórico de sanções."));
+  el.appendChild(cab("Suspensões e banimentos", ""));
   const ativos = [...D.sancoes.entries()].filter(([, s]) => s.tipo === "banimento" || ms(s.ate) > agora());
   const lista = h("div", "ad-lista");
   if (!ativos.length) lista.appendChild(h("div", "ad-vazio", "Nenhuma conta suspensa ou banida agora."));
@@ -569,11 +574,10 @@ export function negocios(el) {
   const cn = D.contNeg;
   const busca = h("input"); busca.type = "search"; busca.placeholder = "Buscar por nome do negócio, dono, @ ou ID";
   Object.assign(busca.style, { width: "min(420px,100%)", height: "40px", borderRadius: "12px", border: "1px solid var(--line)", background: "var(--input)", padding: "0 12px" });
-  el.appendChild(cab("Negócios e anúncios", `${num(cn.total ?? 0)} perfis de negócio e ${num(cn.anuncios ?? 0)} anúncios de imóvel.`, busca));
+  el.appendChild(cab("Negócios e anúncios", "", busca));
   const rot = (k, t) => (cn[k] != null ? `${t} (${num(cn[k])})` : t);
-  const fil = chips([["todos", rot("total", "Todos")], ...Object.entries(TIPOS_NEG).map(([k, t]) => [k, rot(k, t)]), ["escondidos", "Escondidos"], ["mal", "Nota abaixo de 3"]], filtroNeg, (v) => { filtroNeg = v; recomecar(); });
-  fil.style.marginBottom = "12px";
-  const tab = h("div", "ad-tabela");
+  const fil = chips([["todos", rot("total", "Todos")], ...Object.entries(TIPOS_NEG).map(([k, t]) => [k, rot(k, t)]), ["escondidos", "Escondidos"], ["mal", "Nota abaixo de 3"]], filtroNeg, (v) => { filtroNeg = v; recomecar(); }, "Quais mostrar");
+  const tab = h("div", "ad-tabela em-linhas tb-neg");
   const info = h("p"); info.style.color = "var(--muted)";
   const mais = h("div", "ad-acoes"); mais.style.justifyContent = "center"; mais.style.marginTop = "12px";
   el.append(fil, info, tab, mais);
@@ -656,7 +660,7 @@ export function negocios(el) {
   });
   function pintar() {
     const total = filtroNeg === "todos" ? cn.total : TIPOS_NEG[filtroNeg] ? cn[filtroNeg] : null;
-    info.textContent = lista.length ? `Mostrando ${num(lista.length)}${total != null ? ` de ${num(total)}` : ""}, dos atualizados mais recentemente.` : "";
+    info.textContent = lista.length ? `Mostrando ${num(lista.length)}${total != null ? ` de ${num(total)}` : ""}.` : "";
     const t = document.createElement("table");
     const th = h("tr"); ["Negócio", "Tipo", "Dono", "Cidade", "Nota", "Reclamações", "Atualizado", ""].forEach((x) => th.appendChild(h("th", null, x)));
     const thead = h("thead"); thead.appendChild(th); const tb = h("tbody");
@@ -694,7 +698,7 @@ let filtroRep = "novo";
 const notaTxt = (v) => (v == null ? "—" : `${v.toFixed(1).replace(".", ",")} ★`);
 function reportesSuporte(el) {
   const volta = h("button", "ad-bt", "← Denúncias"); volta.type = "button"; volta.addEventListener("click", () => { filtroDen = "nova"; C.irPara("denuncias"); });
-  el.appendChild(cab("Reportes do suporte", "Atendimentos reportados por quem abriu o chamado e pessoas reportadas pela equipe. Só a moderação e os donos veem esta lista.", volta));
+  el.appendChild(cab("Reportes do suporte", "", volta));
   if (!pode("moderar")) { el.appendChild(h("div", "ad-aviso-papel", "Só a moderação e os donos veem os reportes do suporte.")); return; }
   const kp = h("div", "ad-kpis");
   const notas = D.notasSuporte.filter((n) => n.nota >= 1);
@@ -765,7 +769,7 @@ function lerCobrancas() {
 let filtroSup = "aberto";
 let filaSup = "todas";
 export function suporte(el) {
-  el.appendChild(cab("Suporte", "Fila nacional de chamados: cada um entra num setor pelo assunto, com prioridade e prazo da primeira resposta. Toque em \"Pegar o próximo\" para receber o mais urgente da fila (ninguém pega o mesmo chamado). Para falar com alguém, abra a ficha da pessoa e toque em \"Abrir conversa de suporte\"."));
+  el.appendChild(cab("Suporte", ""));
   const notaDe = (id) => D.notasSuporte.find((n) => n.id === id);
   const notas = D.notasSuporte.filter((n) => n.nota >= 1);
   const nivelDe = (s) => nivelPlano(D.planos.get(s.uid));
@@ -795,11 +799,10 @@ export function suporte(el) {
   const meuSt = STATUS[C.meuStatus] || STATUS.disponivel;
   const linhaDisp = h("small", "ad-sup-disp");
   linhaDisp.append(h("i", "ad-ponto " + meuSt.cls), document.createTextNode(`Você: ${meuSt.nome} · ${disp.length} ${disp.length === 1 ? "pessoa disponível" : "pessoas disponíveis"} agora`));
-  proximo.append(btProx, h("span", null, "Atrasados primeiro, depois urgente → alta → normal, e quem espera há mais tempo."), linhaDisp);
-  el.appendChild(proximo);
   // Filas (setores) com quantos esperam em cada uma.
-  const filas = chips([["todas", `Todas as filas (${abertos.length})`], ...Object.entries(FILAS).map(([k, f]) => [k, `${f.nome} (${abertos.filter((s) => filaDe(s.categoria) === k).length})`])], filaSup, (v) => { filaSup = v; pintar(); });
-  filas.classList.add("ad-sup-filas"); filas.style.marginBottom = "8px";
+  const filas = chips([["todas", `Todas as filas (${abertos.length})`], ...Object.entries(FILAS).map(([k, f]) => [k, `${f.nome} (${abertos.filter((s) => filaDe(s.categoria) === k).length})`])], filaSup, (v) => { filaSup = v; pintar(); }, "Fila");
+  proximo.append(btProx, filas, linhaDisp);
+  el.appendChild(proximo);
   const fil = chips([["aberto", `Esperando (${abertos.length})`], ["minhas", "Comigo"], ["livres", "Sem responsável"], ["atrasados", `Prazo estourado (${atrasados.length})`], ["escalados", `Escalados para mim (${D.suporte.filter(escMeu).length})`], ["respondido", "Respondidos"], ["fechado", "Fechados"], ["todos", "Todos"]], filtroSup, (v) => { filtroSup = v; pintar(); });
   fil.style.marginBottom = "12px";
   // Ritmo da equipe hoje: quantos cada atendente respondeu e quantos estão com ele.
@@ -807,7 +810,7 @@ export function suporte(el) {
   const ritmo = h("details", "ad-sup-ritmo");
   const linhas = D.admins.map((a) => [a.id, D.suporte.filter((s) => s.atendidoPor === a.id && ms(s.atualizadoEm) >= hoje0).length, D.suporte.filter((s) => s.responsavel === a.id && s.status !== "fechado").length]).sort((x, y) => y[1] - x[1]);
   ritmo.append(h("summary", null, "Atendimento da equipe hoje"), ...linhas.map(([u, r, c]) => { const l = h("div", "ad-sup-ritmo-l"); l.append(avatar({ ...pessoa(u), nome: nomeEquipe(u) }), h("span", null, nomeEquipe(u)), h("b", null, `${r} respondidos`), h("small", null, `${c} com ${nomeEquipe(u).split(" ")[0]}`)); return l; }));
-  const lista = h("div", "ad-lista"); el.append(filas, fil, ritmo, lista);
+  const lista = h("div", "ad-lista"); el.append(fil, lista, ritmo);
   const CAT = { sos: "SOS urgente", conta: "Conta", pagamento: "Pagamento", golpe: "Golpe", denuncia: "Denúncia", contestacao: "Contestação", negocio: "Negócio", sugestao: "Sugestão", outro: "Outro" };
   const COR_PRIO = { urgente: "critico", alta: "atencao", normal: "neutro" };
   function pintar() {
@@ -819,7 +822,7 @@ export function suporte(el) {
     lista.replaceChildren(...(l.length ? l.slice(0, 300).map((s) => {
       const c = h("article", "ad-item clicavel"); c.dataset.item = `suporte:${s.id}`; c.tabIndex = 0;
       const top = h("div", "cab"); const pr = prioridadeChamado(s, nivelDe(s)), pz = situacaoPrazo(s, nivelDe(s));
-      top.append(selo(PRIO_SUP[pr].nome, COR_PRIO[pr]), selo(FILAS[filaDe(s.categoria)].nome, "neutro"), selo(CAT[s.categoria] || s.categoria, s.categoria === "sos" ? "critico" : s.categoria === "contestacao" || s.categoria === "golpe" ? "serio" : "neutro"), selo(s.status === "aberto" ? "Esperando a equipe" : s.status === "respondido" ? "Respondido" : "Fechado", s.status === "aberto" ? "atencao" : s.status === "respondido" ? "info" : "neutro"));
+      top.append(selo(PRIO_SUP[pr].nome, COR_PRIO[pr]), selo(FILAS[filaDe(s.categoria)].nome, "neutro so-pc"), selo(CAT[s.categoria] || s.categoria, s.categoria === "sos" ? "critico" : s.categoria === "contestacao" || s.categoria === "golpe" ? "serio" : "neutro"), selo(s.status === "aberto" ? "Esperando a equipe" : s.status === "respondido" ? "Respondido" : "Fechado", s.status === "aberto" ? "atencao" : s.status === "respondido" ? "info" : "neutro"));
       if (pz) top.append(selo(pz.texto, pz.atrasado ? "critico" : pz.perto ? "atencao" : "neutro"));
       if (s.escalonadoPara) top.append(selo(`Escalado: ${s.escalonadoPara === "donos" ? "donos" : "moderação"}`, "serio"));
       if (proSup(s)) top.append(selo("PRO · prioridade", "info"));
@@ -916,7 +919,7 @@ export function suporte(el) {
     const boxAnexo = h("div", "ad-anexo-previa");
     const inArq = document.createElement("input"); inArq.type = "file"; inArq.hidden = true;
     const pintarAnexo = () => boxAnexo.replaceChildren(...(anexo ? [previaAnexo(anexo, () => { anexo = null; pintarAnexo(); })] : []));
-    const btAnexo = btn("Anexar foto ou PDF", "", () => { inArq.accept = aceitos(); inArq.click(); });
+    const btAnexo = btn("Anexar foto ou PDF", "mini", () => { inArq.accept = aceitos(); inArq.click(); });
     inArq.addEventListener("change", async () => {
       const f = inArq.files?.[0]; inArq.value = ""; if (!f) return;
       try { toast("Preparando o anexo..."); anexo = await prepararAnexo(f, `suporte/equipe_${C.eu.uid}`); pintarAnexo(); }
@@ -1010,7 +1013,12 @@ export function suporte(el) {
     }));
     const carregarNotas = () => fb.getDocs(fb.query(fb.collection(fb.db, "suporte", s.id, "notas"), fb.orderBy("em", "asc"))).then((x) => { pintarNotas(x.docs.map((d) => d.data({ serverTimestamps: "estimate" }))); if (x.size) { notasBox.open = true; notasBox.querySelector("summary").textContent = `Notas internas (${x.size}) · só a equipe vê`; } }).catch(() => pintarNotas([]));
     carregarNotas();
-    cx.append(chat, notasBox, fila, pr, txt, boxAnexo, linhaAnexo, ac); fundo.appendChild(cx); document.body.appendChild(fundo);
+    // À vista: a conversa, a resposta e os dois jeitos de responder. O resto fica no ⋯ (no alto, ao lado do fechar).
+    const [bFicha, bStatus, bRep, bSair, bEnc, bResp] = ac.children, bPronta = linhaAnexo.lastElementChild; bSair.classList.add("no-mais");
+    const x = h("button", "ad-icone ad-ch-x"); x.type = "button"; x.setAttribute("aria-label", "Fechar"); x.innerHTML = '<svg class="i s"><use href="#i-fechar"/></svg>'; x.addEventListener("click", fechar);
+    const alto = h("div", "ad-ch-alto"); alto.append(cx.querySelector("h3"), botaoMais([bFicha, ...fila.children, bPronta, bStatus, bRep]), x); cx.prepend(alto);
+    linhaAnexo.prepend(pr);
+    cx.append(chat, notasBox, fila, txt, boxAnexo, linhaAnexo, ac); fundo.appendChild(cx); document.body.appendChild(fundo);
     fundo.addEventListener("click", (e) => { if (e.target === fundo) fechar(); });
     const msgs = await fb.getDocs(fb.query(fb.collection(fb.db, "suporte", s.id, "mensagens"), fb.orderBy("em", "asc"))).catch(() => ({ docs: [] }));
     chat.replaceChildren(...msgs.docs.map((d) => { const m = d.data(); const b = h("div", "ad-msg" + (m.equipe ? " equipe" : ""), m.texto || ""); const ax = blocoAnexo(m.anexo); if (ax) b.appendChild(ax); b.appendChild(h("small", null, `${m.equipe ? `Suporte Help Floripa (${nomeEquipe(m.autorId)})` : pessoa(s.uid).nome || "Usuário"} · ${dataHora(m.em)}`)); return b; }));
@@ -1038,7 +1046,7 @@ function entradas() {
 }
 export function planos(el) {
   if (!pode("dono")) { el.appendChild(h("div", "ad-vazio", "Só os donos do site veem os planos e a receita.")); return; }
-  el.appendChild(cab("Planos e receita", "Pedidos pagos por Pix (confira no extrato o valor e o código antes de ativar), pedidos de condição especial, parceria ou negociação, e a receita. O plano vence sozinho na data. Só os donos veem esta seção."));
+  el.appendChild(cab("Planos e receita", ""));
   const pedidos = [...D.planosPedidos].sort((a, b) => ms(b.criadoEm) - ms(a.criadoEm));
   const pend = pedidos.filter((p) => p.status === "pendente").sort((a, b) => ms(a.criadoEm) - ms(b.criadoEm));
   const negs = [...D.planosNeg].sort((a, b) => ms(b.criadoEm) - ms(a.criadoEm));
@@ -1383,7 +1391,7 @@ export function planos(el) {
 
 // ======================================================= PARCERIAS
 export function parcerias(el) {
-  el.appendChild(cab("Sócios e parcerias", "Propostas enviadas pelo formulário da página Sócios e parcerias."));
+  el.appendChild(cab("Sócios e parcerias", ""));
   const TIPO = { socio: "Sócio", investidor: "Investidor", parceiro: "Parceiro", anunciante: "Anunciante", imprensa: "Imprensa", outro: "Outro" };
   const COLS = [["novo", "Novas"], ["em_conversa", "Em conversa"], ["proposta", "Proposta enviada"], ["fechado", "Fechadas"], ["recusado", "Recusadas"]];
   const k = h("div", "ad-kanban");
@@ -1488,7 +1496,7 @@ function blocoSemVerificacao(el) {
     const negs = D.negocios.filter(sem), ans = D.anuncios.filter(sem);
     const donos = new Set([...negs, ...ans].map((x) => x.donoId));
     b.replaceChildren(h("h3", null, "Anunciantes sem verificação"),
-      h("p", null, donos.size ? `${donos.size} conta(s) anunciando sem verificação: ${negs.length} perfil(is) de negócio e ${ans.length} anúncio(s). Prazo para verificarem: ${PRAZO_VERIF_NEG.toLocaleDateString("pt-BR")}. Depois do prazo, tire do ar: eles voltam sozinhos quando o pedido de verificação for aprovado.` : "Todos os anunciantes no ar têm a conta verificada."));
+      h("p", null, donos.size ? `${donos.size} conta(s): ${negs.length} perfil(is) de negócio e ${ans.length} anúncio(s). Prazo: ${PRAZO_VERIF_NEG.toLocaleDateString("pt-BR")}. Voltam sozinhos quando a verificação for aprovada.` : "Todos os anunciantes no ar têm a conta verificada."));
     if (!donos.size || !pode("moderar")) return;
     const bt = h("button", "ad-bt perigo", agora() < PRAZO_VERIF_NEG.getTime() ? "Tirar do ar agora (antes do prazo)" : "Tirar do ar os perfis sem verificação"); bt.type = "button";
     bt.addEventListener("click", async () => {
@@ -1505,7 +1513,7 @@ function blocoSemVerificacao(el) {
   }).catch(() => { b.querySelector("p").textContent = "Não foi possível carregar os anunciantes."; });
 }
 export function verificacoes(el) {
-  el.appendChild(cab("Verificações", "Pedidos do selo de verificado. Confira o documento, o nome e o perfil antes de aprovar. A foto do documento é apagada na decisão. Para anunciar, a conta precisa ser verificada."));
+  el.appendChild(cab("Verificações", ""));
   const pedidoDe = (uid) => D.verificacoes.find((v) => v.id === uid) || (pessoa(uid).verificacaoPedido ? { id: uid, ...pessoa(uid).verificacaoPedido } : null);
   const pendentes = D.pendVerif.map((u) => ({ p: pessoa(u), v: pedidoDe(u) })).filter((x) => !x.p.verificado).sort((a, b) => ms(a.v?.criadoEm || a.p.solicitacaoVerificacaoEm) - ms(b.v?.criadoEm || b.p.solicitacaoVerificacaoEm));
   const decididas = (st) => D.verificacoes.filter((v) => v.status === st).sort((a, b) => ms(b.analisadaEm) - ms(a.analisadaEm));
@@ -1514,11 +1522,8 @@ export function verificacoes(el) {
   kp.append(destaque({ rotulo: "Esperando análise", valor: pendentes.length, alerta: pendentes.some((x) => ms(x.v?.criadoEm || x.p.solicitacaoVerificacaoEm) < agora() - 3 * DIA) }),
     destaque({ rotulo: "Aprovadas", valor: aprov.length }), destaque({ rotulo: "Não aprovadas", valor: recus.length }),
     destaque({ rotulo: "Taxa de aprovação", valor: aprov.length + recus.length ? Math.round(100 * aprov.length / (aprov.length + recus.length)) : 0, formato: (v) => (aprov.length + recus.length ? v + "%" : "—") }));
-  el.appendChild(kp);
-  blocoSemVerificacao(el);
   const fil = chips([["pendente", `Esperando (${pendentes.length})`], ["aprovada", `Aprovadas (${aprov.length})`], ["recusada", `Não aprovadas (${recus.length})`]], filtroVerif, (v) => { filtroVerif = v; pintar(); });
-  fil.style.marginBottom = "12px";
-  const lista = h("div", "ad-lista"); el.append(fil, lista);
+  const lista = h("div", "ad-lista"); el.append(fil, lista); blocoSemVerificacao(el); el.append(dobra("Números", () => kp));
   function pintar() {
     if (filtroVerif === "pendente") lista.replaceChildren(...(pendentes.length ? pendentes.map(({ p, v }) => cartaoPedido(p, v)) : [h("div", "ad-vazio", "Nenhum pedido de verificação esperando.")]));
     else { const l = decididas(filtroVerif); lista.replaceChildren(...(l.length ? l.map((v) => cartaoDecidido(v)) : [h("div", "ad-vazio", "Nada por aqui ainda.")])); }
@@ -1642,7 +1647,7 @@ export function estatisticas(el) {
   const cmp = h("button", "ad-chip", "Comparar com período anterior"); cmp.type = "button"; cmp.setAttribute("aria-pressed", String(compararEst));
   cmp.addEventListener("click", () => { compararEst = !compararEst; el.replaceChildren(); estatisticas(el); });
   topo.append(seletorPeriodo(periodoEst, (v) => { periodoEst = v; el.replaceChildren(); estatisticas(el); }), cmp, btn("Baixar tudo (Excel)", "", () => baixarPlanilhaMulti(`estatisticas-${typeof periodoEst === "object" ? "personalizado" : periodoEst + "d"}`, abas, capa)));
-  el.appendChild(cab("Estatísticas", `Quem usa o Help Floripa, de onde, e como a plataforma cresce · ${rotulo}${compararEst ? " (comparando com o período anterior)" : ""}.`, topo));
+  el.appendChild(cab("Estatísticas", `${rotulo[0].toUpperCase() + rotulo.slice(1)}${compararEst ? " · comparando com o período anterior" : ""}`, topo));
   const g = h("div", "ad-grade");
   // Filtro em cascata Estado → Cidade → Bairro (opções e números vêm de todas as contas).
   const ufDe = (p) => localDe(p)?.uf || "";
@@ -1752,7 +1757,7 @@ export function estatisticas(el) {
 // ======================================================= COMUNICADOS
 export function comunicados(el) {
   const novo = pode("moderar") ? btn("Novo comunicado", "pri", () => editar(null)) : null;
-  el.appendChild(cab("Comunicados", "Faixa que aparece no início do site para todos (manutenção, novidades, avisos).", novo));
+  el.appendChild(cab("Comunicados", "", novo));
   const lista = h("div", "ad-lista");
   if (!D.comunicados.length) lista.appendChild(h("div", "ad-vazio", "Nenhum comunicado criado."));
   [...D.comunicados].sort((a, b) => ms(b.em) - ms(a.em)).forEach((c) => {
@@ -1790,7 +1795,7 @@ export function comunicados(el) {
 let periodoRel = 30;
 export function relatorios(el) {
   const { ini, fim, dias, mensal, rotulo } = janela(periodoRel);
-  el.appendChild(cab("Relatórios", `Resumo do período para imprimir, salvar em PDF ou baixar em Excel (com gráfico) · ${rotulo}.`, seletorPeriodo(periodoRel, (v) => { periodoRel = v; el.replaceChildren(); relatorios(el); })));
+  el.appendChild(cab("Relatórios", rotulo[0].toUpperCase() + rotulo.slice(1), seletorPeriodo(periodoRel, (v) => { periodoRel = v; el.replaceChildren(); relatorios(el); })));
   const ps = pessoas();
   const noP = (t, ant) => noPeriodoP(t, periodoRel, ant);
   // Indicadores do período x o período anterior de mesmo tamanho.
@@ -1948,7 +1953,7 @@ function detalheAcao(x) {
 let abaRegistro = "pessoas", diaHistorico = "", quemRegistro = "";
 export function registro(el) {
   if (!pode("dono")) { el.appendChild(h("div", "ad-vazio", "Só os donos do site veem o registro de ações.")); return; }
-  el.appendChild(cab("Registro e histórico", "Tudo o que a equipe faz no painel fica registrado e não pode ser apagado. Em \"Por pessoa\", veja o que cada um fez em cada dia. Só os donos veem esta seção."));
+  el.appendChild(cab("Registro e histórico", ""));
   const fil = chips([["pessoas", "Por pessoa (dia)"], ["todas", "Todas as ações"]], abaRegistro, (v) => { abaRegistro = v; pintar(); });
   fil.style.marginBottom = "12px";
   const corpo = h("div"); el.append(fil, corpo);
@@ -2111,7 +2116,7 @@ function todasAcoes(el) {
   pintar();
 }
 export function equipe(el) {
-  el.appendChild(cab("Equipe e chat", "Converse no Geral, nos canais de cada setor ou com cada pessoa da equipe. Escreva #PROTOCOLO para mostrar um chamado como cartão."));
+  el.appendChild(cab("Equipe e chat", ""));
   // "Como adicionar alguém à equipe" abre pelo ⓘ do chat (no celular o chat ocupa a tela toda).
   C.infoEquipe = () => {
     const fundo = h("div", "ad-modal-fundo"), cx = h("div", "ad-modal"); cx.setAttribute("role", "dialog"); cx.setAttribute("aria-modal", "true");
@@ -2132,7 +2137,7 @@ export function equipe(el) {
 // ======================================================= TAREFAS DA EQUIPE
 let filtroTar = "todas";
 export function tarefas(el) {
-  el.appendChild(cab("Tarefas da equipe", "Quem faz o quê. Cada tarefa anda pelas colunas: A fazer → Fazendo → Feito.", btn("Nova tarefa", "pri", async () => { await editarTarefa(); })));
+  el.appendChild(cab("Tarefas da equipe", "", btn("Nova tarefa", "pri", async () => { await editarTarefa(); })));
   const fil = chips([["todas", "Todas"], ["minhas", "Minhas"], ["livres", "Sem responsável"], ["atrasadas", "Atrasadas"]], filtroTar, (v) => { filtroTar = v; pintar(); });
   fil.style.marginBottom = "12px";
   const k = h("div", "ad-kanban tres"); el.append(fil, k);
@@ -2171,14 +2176,15 @@ export function tarefas(el) {
 let filtroPub = "recentes";
 export function publicacoes(el) {
   const denPorPost = new Map(contarPor(D.denuncias.filter((d) => d.tipo === "publicacao"), (d) => d.itemId));
-  el.appendChild(cab("Publicações", `Moderação do Diário: ${num(D.contagens.diario ?? D.posts.length)} publicações. Esconda ou remova o que viola os Termos.`));
+  el.appendChild(cab("Publicações", ""));
   if (!pode("moderar")) el.appendChild(h("div", "ad-aviso-papel", `Seu papel (${PAPEIS[C.papel]}) pode ver, mas quem esconde ou remove é a moderação.`));
   const busca = document.createElement("input"); busca.type = "search"; busca.className = "ad-sel"; busca.placeholder = "Buscar no texto ou no nome do autor"; busca.setAttribute("aria-label", "Buscar publicações");
   const fil = chips([["recentes", "Recentes"], ["denunciadas", `Denunciadas (${denPorPost.size})`], ["escondidas", "Escondidas"]], filtroPub, (v) => { filtroPub = v; pintar(); });
   const linhaF = h("div", "ad-acoes"); linhaF.style.marginBottom = "12px"; linhaF.append(fil, busca);
   // Recalcular o resumo das estrelas (diario_notas) a partir das notas: corrige publicações de antes do
   // resumo e qualquer diferença. Feito pelo servidor (moderacao → recalcularEstrelas), que grava o registro.
-  if (pode("moderar")) linhaF.append(btn("Recalcular curtidas", "mini", async (b) => {
+  const manut = h("div", "ad-acoes");
+  if (pode("moderar")) manut.append(btn("Recalcular curtidas", "mini", async (b) => {
     if (!(await confirmarHF({ titulo: "Recalcular as curtidas?", texto: "Refaz a contagem das curtidas de todas as publicações e a contagem das enquetes dos comentários. Lê todas as curtidas e votos.", ok: "Recalcular", icone: "recarregar", cor: "normal" }))) return;
     b.textContent = "Recalculando…";
     try {
@@ -2187,11 +2193,11 @@ export function publicacoes(el) {
     } finally { b.textContent = "Recalcular curtidas"; }
   }));
   // Etapa D: fotos antigas (data:image dentro dos documentos) → Storage, pela função migrarFotos (só os donos).
-  if (pode("dono")) linhaF.append(btn("Passar fotos para o Storage", "mini", (b) => migrarFotosStorage(b)));
+  if (pode("dono")) manut.append(btn("Passar fotos para o Storage", "mini", (b) => migrarFotosStorage(b)));
   // Itens escondidos do jeito antigo (só ocultoAte, conteúdo no documento): guarda de verdade (guardar.js).
-  if (pode("dono")) linhaF.append(btn("Guardar o que já está escondido", "mini", (b) => guardarEscondidosAntigos(b)));
+  if (pode("dono")) manut.append(btn("Guardar o que já está escondido", "mini", (b) => guardarEscondidosAntigos(b)));
   el.appendChild(linhaF);
-  const lista = h("div", "ad-lista"); el.appendChild(lista);
+  const lista = h("div", "ad-lista"); el.append(lista); if (manut.childElementCount) el.append(dobra("Manutenção", () => manut));
   const escondida = (p) => ms(p.ocultoAte) > agora();
   function pintar() {
     const t = busca.value.trim().toLowerCase();

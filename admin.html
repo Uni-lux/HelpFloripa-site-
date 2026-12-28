@@ -28,10 +28,10 @@
       document.documentElement.dataset.theme = escuro ? "dark" : "light";
     })();
   </script>
-  <link rel="stylesheet" href="admin.css?v=36" />
+  <link rel="stylesheet" href="admin.css?v=37" />
   <script type="module" src="firebase.js"></script>
   <script type="module" src="auth-guard.js"></script>
-  <script type="module" src="admin.js?v=179"></script>
+  <script type="module" src="admin.js?v=180"></script>
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -54,6 +54,7 @@
     <symbol id="i-atualizar" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4"/></symbol>
     <symbol id="i-casa" viewBox="0 0 24 24"><path d="M4 11l8-6.5 8 6.5M6 9.5V20h12V9.5"/></symbol>
     <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="i-mais" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/></symbol>
     <symbol id="i-fechar" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
     <symbol id="i-estrela" viewBox="0 0 24 24"><path d="M12 3.8l2.5 5.2 5.7.8-4.1 4 1 5.6L12 16.7l-5.1 2.7 1-5.6-4.1-4 5.7-.8z"/></symbol>
   </svg>
@@ -79,6 +80,7 @@
   <div id="app" hidden>
     <header class="ad-topo">
       <button type="button" class="ad-icone ad-menu-bt" id="btMenu" aria-label="Menu"><svg class="i"><use href="#i-menu"/></svg></button>
+      <strong class="ad-titulo" id="adTitulo">Painel</strong>
       <a class="ad-marca" href="admin.html" aria-label="Help Floripa · Painel"><img class="ad-logo" src="logo-app-96.webp?v=3" alt="" width="40" height="40" /><span class="ad-marca-tx"><strong>HELP <span>FLORIPA</span></strong><em>Tudo em um só lugar</em></span><small>Painel</small></a>
       <span class="ad-papel" id="meuPapel" hidden title="Seu papel na equipe"></span>
       <label class="ad-busca"><svg class="i s"><use href="#i-lupa"/></svg><input id="buscaGlobal" type="search" placeholder="Buscar usuário: nome, @, e-mail, telefone ou ID" autocomplete="off" /><button type="button" class="ad-busca-x" id="btBuscaFechar" aria-label="Fechar busca">×</button></label>
@@ -86,34 +88,35 @@
       <button type="button" class="ad-online" id="equipeOnline" hidden title="Abrir equipe e chat"></button>
       <span class="ad-atualizado" id="atualizado"></span>
       <button type="button" class="ad-icone" id="btAtualizar" aria-label="Atualizar dados" title="Atualizar dados"><svg class="i s"><use href="#i-atualizar"/></svg></button>
-      <a class="ad-icone" href="index.html" aria-label="Voltar ao site" title="Voltar ao site"><svg class="i s"><use href="#i-casa"/></svg></a>
+      <a class="ad-icone ad-casa" href="index.html" aria-label="Voltar ao site" title="Voltar ao site"><svg class="i s"><use href="#i-casa"/></svg></a>
     </header>
     <div class="ad-corpo">
       <nav class="ad-lateral" id="lateral" aria-label="Seções do painel">
         <h4>Geral</h4>
-        <button type="button" class="ad-nav" data-secao="visao"><svg class="i s"><use href="#i-painel"/></svg>Visão geral</button>
-        <button type="button" class="ad-nav" data-secao="equipe"><svg class="i s"><use href="#i-chat"/></svg>Equipe e chat<span class="cont" data-cont="equipe"></span></button>
-        <button type="button" class="ad-nav" data-secao="estatisticas"><svg class="i s"><use href="#i-grafico"/></svg>Estatísticas</button>
-        <button type="button" class="ad-nav" data-secao="relatorios"><svg class="i s"><use href="#i-doc"/></svg>Relatórios</button>
+        <button type="button" class="ad-nav" data-secao="visao" data-nome="Visão geral"><svg class="i s"><use href="#i-painel"/></svg>Visão geral</button>
+        <button type="button" class="ad-nav" data-secao="equipe" data-nome="Equipe e chat"><svg class="i s"><use href="#i-chat"/></svg>Equipe e chat<span class="cont" data-cont="equipe"></span></button>
+        <button type="button" class="ad-nav" data-secao="estatisticas" data-nome="Estatísticas"><svg class="i s"><use href="#i-grafico"/></svg>Estatísticas</button>
+        <button type="button" class="ad-nav" data-secao="relatorios" data-nome="Relatórios"><svg class="i s"><use href="#i-doc"/></svg>Relatórios</button>
         <h4>Pessoas</h4>
-        <button type="button" class="ad-nav" data-secao="usuarios"><svg class="i s"><use href="#i-pessoas"/></svg>Usuários<span class="cont neutro" data-cont="usuarios"></span></button>
-        <button type="button" class="ad-nav" data-secao="verificacoes"><svg class="i s"><use href="#i-selo"/></svg>Verificações<span class="cont" data-cont="verificacoes"></span></button>
-        <button type="button" class="ad-nav" data-secao="suporte"><svg class="i s"><use href="#i-chat"/></svg>Suporte<span class="cont" data-cont="suporte"></span></button>
+        <button type="button" class="ad-nav" data-secao="usuarios" data-nome="Usuários"><svg class="i s"><use href="#i-pessoas"/></svg>Usuários<span class="cont neutro" data-cont="usuarios"></span></button>
+        <button type="button" class="ad-nav" data-secao="verificacoes" data-nome="Verificações"><svg class="i s"><use href="#i-selo"/></svg>Verificações<span class="cont" data-cont="verificacoes"></span></button>
+        <button type="button" class="ad-nav" data-secao="suporte" data-nome="Suporte"><svg class="i s"><use href="#i-chat"/></svg>Suporte<span class="cont" data-cont="suporte"></span></button>
         <h4>Moderação</h4>
-        <button type="button" class="ad-nav" data-secao="denuncias"><svg class="i s"><use href="#i-bandeira"/></svg>Denúncias<span class="cont" data-cont="denuncias"></span></button>
-        <button type="button" class="ad-nav" data-secao="publicacoes"><svg class="i s"><use href="#i-post"/></svg>Publicações</button>
-        <button type="button" class="ad-nav" data-secao="reclamacoes"><svg class="i s"><use href="#i-alerta"/></svg>Reclamações<span class="cont" data-cont="reclamacoes"></span></button>
-        <button type="button" class="ad-nav" data-secao="seguranca"><svg class="i s"><use href="#i-escudo"/></svg>Segurança e alertas</button>
-        <button type="button" class="ad-nav" data-secao="sancoes"><svg class="i s"><use href="#i-escudo"/></svg>Suspensões e banimentos<span class="cont neutro" data-cont="sancoes"></span></button>
+        <button type="button" class="ad-nav" data-secao="denuncias" data-nome="Denúncias"><svg class="i s"><use href="#i-bandeira"/></svg>Denúncias<span class="cont" data-cont="denuncias"></span></button>
+        <button type="button" class="ad-nav" data-secao="publicacoes" data-nome="Publicações"><svg class="i s"><use href="#i-post"/></svg>Publicações</button>
+        <button type="button" class="ad-nav" data-secao="reclamacoes" data-nome="Reclamações"><svg class="i s"><use href="#i-alerta"/></svg>Reclamações<span class="cont" data-cont="reclamacoes"></span></button>
+        <button type="button" class="ad-nav" data-secao="seguranca" data-nome="Segurança e alertas"><svg class="i s"><use href="#i-escudo"/></svg>Segurança e alertas</button>
+        <button type="button" class="ad-nav" data-secao="sancoes" data-nome="Suspensões e banimentos"><svg class="i s"><use href="#i-escudo"/></svg>Suspensões e banimentos<span class="cont neutro" data-cont="sancoes"></span></button>
         <h4>Negócios</h4>
-        <button type="button" class="ad-nav" data-secao="negocios"><svg class="i s"><use href="#i-loja"/></svg>Negócios e anúncios</button>
-        <button type="button" class="ad-nav" data-secao="parcerias"><svg class="i s"><use href="#i-aperto"/></svg>Sócios e parcerias<span class="cont" data-cont="parcerias"></span></button>
-        <button type="button" class="ad-nav" data-secao="planos" data-so-dono hidden><svg class="i s"><use href="#i-estrela"/></svg>Planos e receita<span class="cont" data-cont="planos"></span></button>
+        <button type="button" class="ad-nav" data-secao="negocios" data-nome="Negócios e anúncios"><svg class="i s"><use href="#i-loja"/></svg>Negócios e anúncios</button>
+        <button type="button" class="ad-nav" data-secao="parcerias" data-nome="Sócios e parcerias"><svg class="i s"><use href="#i-aperto"/></svg>Sócios e parcerias<span class="cont" data-cont="parcerias"></span></button>
+        <button type="button" class="ad-nav" data-secao="planos" data-nome="Planos e receita" data-so-dono hidden><svg class="i s"><use href="#i-estrela"/></svg>Planos e receita<span class="cont" data-cont="planos"></span></button>
         <h4>Comunicação</h4>
-        <button type="button" class="ad-nav" data-secao="comunicados"><svg class="i s"><use href="#i-megafone"/></svg>Comunicados</button>
+        <button type="button" class="ad-nav" data-secao="comunicados" data-nome="Comunicados"><svg class="i s"><use href="#i-megafone"/></svg>Comunicados</button>
         <h4>Equipe</h4>
-        <button type="button" class="ad-nav" data-secao="tarefas"><svg class="i s"><use href="#i-tarefas"/></svg>Tarefas<span class="cont" data-cont="tarefas"></span></button>
-        <button type="button" class="ad-nav" data-secao="registro" data-so-dono hidden><svg class="i s"><use href="#i-lista"/></svg>Registro e histórico</button>
+        <button type="button" class="ad-nav" data-secao="tarefas" data-nome="Tarefas"><svg class="i s"><use href="#i-tarefas"/></svg>Tarefas<span class="cont" data-cont="tarefas"></span></button>
+        <button type="button" class="ad-nav" data-secao="registro" data-nome="Registro e histórico" data-so-dono hidden><svg class="i s"><use href="#i-lista"/></svg>Registro e histórico</button>
+        <a class="ad-nav ad-sair" href="index.html"><svg class="i s"><use href="#i-casa"/></svg>Voltar ao site</a>
       </nav>
       <main class="ad-principal" id="principal" tabindex="-1">
         <div class="ad-vazio">Carregando dados do Help Floripa...</div>

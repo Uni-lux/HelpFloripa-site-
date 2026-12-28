@@ -9,7 +9,7 @@
 // Ações: ver o anúncio, ficha do vendedor, esconder o negócio, avisar a vítima (pista da equipe), ver quem registrou
 // (autoria) e tirar ocorrência falsa do ar.
 // =====================================================
-import { C, h, ms, data, dataHora, relativo, selo, toast, registrar, abrirFicha, pode, semPermissao, esconderItem, enviarAviso } from "./admin-base.js?v=66";
+import { C, h, ms, data, dataHora, relativo, selo, toast, registrar, abrirFicha, pode, semPermissao, esconderItem, enviarAviso , dobra } from "./admin-base.js?v=67";
 import { destaque, num } from "./graficos.js?v=7";
 import { confirmarHF } from "./confirmar.js?v=31";
 import { TIPOS_OCORRENCIA, OBJETOS, TIPOS_SOS, STATUS_SOS, sosVivo, semelhanca, textoSemelhanca, AVISO_AUTOMATICO, ESPECIES } from "./alertas-base.js?v=3";
@@ -64,13 +64,13 @@ async function cruzar(d) {
 
 export function seguranca(el) {
   const cab = h("div", "ad-cab"); const t = h("div");
-  t.append(h("h1", null, "Segurança e alertas"), h("p", null, ROUBOS ? "Help, ocorrências, veículos à venda e pets, com os cruzamentos feitos sozinhos: mesma placa, veículo parecido, pet perdido × encontrado e ocorrência repetida." : "Help e pets, com o cruzamento pet perdido × encontrado feito sozinho. Roubos, veículos e desaparecidos chegam na próxima atualização."));
+  t.append(h("h1", null, "Segurança e alertas"));
   cab.appendChild(t);
   const bt = btn("Atualizar", "mini", async () => { cache = null; await montar(); }); cab.appendChild(bt);
   el.appendChild(cab);
   if (!pode("moderar")) el.appendChild(h("div", "ad-aviso-papel", "Seu papel pode ver; quem age (esconder, tirar do ar, avisar) é a moderação."));
   const kp = h("div", "ad-kpis"), filtros = h("div"), lista = h("div", "ad-lista");
-  el.append(kp, filtros, lista);
+  el.append(filtros, lista, dobra("Números", () => kp));
   lista.appendChild(h("div", "ad-vazio", ROUBOS ? "Lendo Help, ocorrências, veículos e pets..." : "Lendo Help e pets..."));
   let d = null, cruz = [];
   async function montar() {
@@ -94,7 +94,7 @@ export function seguranca(el) {
       : aba === "ocorrencias" ? d.oc.sort((a, b) => ms(b.quando) - ms(a.quando)).map((o) => itemOc(o)) : aba === "vendas" ? d.vendas.sort((a, b) => ms(b.criadoEm) - ms(a.criadoEm)).map(itemVenda)
       : aba === "desaparecidos" ? d.desap.sort((a, b) => (a.status === "analise" ? 0 : 1) - (b.status === "analise" ? 0 : 1) || ms(b.criadoEm) - ms(a.criadoEm)).map(itemDesap)
       : d.perdidos.sort((a, b) => ms(b.perdidoEm) - ms(a.perdidoEm)).map(itemPet);
-    lista.replaceChildren(...(itens.length ? itens : [h("div", "ad-vazio", { cruzamentos: "Nenhum cruzamento agora. O painel confere de novo sempre que você abre esta seção.", help: "Nenhum pedido de Help aberto.", ocorrencias: "Nenhuma ocorrência ativa.", vendas: "Nenhum carro ou moto à venda.", desaparecidos: "Nenhum aviso de desaparecimento.", pets: "Nenhum pet perdido." }[aba])]));
+    lista.replaceChildren(...(itens.length ? itens : [h("div", "ad-vazio", { cruzamentos: "Nenhum cruzamento agora.", help: "Nenhum pedido de Help aberto.", ocorrencias: "Nenhuma ocorrência ativa.", vendas: "Nenhum carro ou moto à venda.", desaparecidos: "Nenhum aviso de desaparecimento.", pets: "Nenhum pet perdido." }[aba])]));
   }
   // ---------- itens ----------
   function linhaOc(o) {

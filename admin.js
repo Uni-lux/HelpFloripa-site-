@@ -3,10 +3,10 @@
 // Só entra quem tem o documento admins/{uid} (criado à mão no console do
 // Firebase). As regras do Firestore conferem isso em cada leitura e ação.
 // =====================================================
-import { C, D, $, h, ms, toast, PAPEIS, vendoAgora, pode, registrar, garantirNegocios, garantirTodasPessoas, carregarPessoas } from "./admin-base.js?v=66";
-import * as S from "./admin-secoes.js?v=171";
-import { seguranca } from "./admin-seguranca.js?v=44";
-import { previa, tocarSom } from "./admin-chat.js?v=112";
+import { C, D, $, h, ms, toast, PAPEIS, vendoAgora, pode, registrar, garantirNegocios, garantirTodasPessoas, carregarPessoas, enxugar } from "./admin-base.js?v=67";
+import * as S from "./admin-secoes.js?v=172";
+import { seguranca } from "./admin-seguranca.js?v=45";
+import { previa, tocarSom } from "./admin-chat.js?v=113";
 import { meusCanais, silenciado, canalPorId, convCanal } from "./equipe-canais.js?v=2";
 
 const SECOES = {
@@ -52,6 +52,7 @@ function irPara(sec, termo = "") {
   // Trocar de seção é um passo no histórico: o "voltar" volta para a seção anterior.
   if (!porHistorico && location.hash.slice(1) && location.hash.slice(1) !== sec) { const st = { ...(history.state || {}) }; delete st.hfBase; delete st.hfGuarda; delete st.hfCamadas; history.pushState(st, "", `admin.html#${sec}`); }
   else history.replaceState(history.state, "", `admin.html#${sec}`);
+  const tt = $("adTitulo"); if (tt) tt.textContent = el.querySelector("h1")?.textContent || document.querySelector(`.ad-nav[data-secao="${sec}"]`)?.dataset.nome || "Painel";
   C.marcarItem?.(null);
   requestAnimationFrame(() => C.pintarVendo?.());
   if (C.marcarPresenca && sec !== ultimaPresenca) { ultimaPresenca = sec; C.marcarPresenca(true); }
@@ -75,7 +76,7 @@ function contadores() {
   set("tarefas", pend(C.tarefas.filter((t) => t.status !== "feito" && t.responsavel === C.eu?.uid).length));
   // Online = abriu o painel nos últimos minutos e não está "Fora do turno".
   const on = D.admins.filter((a) => a.id !== C.eu?.uid && C.online(a.id) && C.statusDe?.(a.id) !== "fora").length;
-  const e = $("equipeOnline"); if (e) { e.hidden = !on; e.textContent = `${on} da equipe online`; }
+  const e = $("equipeOnline"); if (e) { e.hidden = !on; e.textContent = `${on} online`; }
 }
 
 // Presença no painel (a cada minuto) + chat da equipe, ao vivo.
@@ -308,7 +309,9 @@ async function carregar(mostrar = true) {
   C.contadores = contadores;
   C.recarregar = (mostrar) => carregar(mostrar);
   $("app").hidden = false;
-  document.querySelectorAll(".ad-nav").forEach((b) => b.addEventListener("click", () => irPara(b.dataset.secao)));
+  // Itens com muitos botões: a ação principal à vista e o resto no ⋯.
+  new MutationObserver(() => $("principal").querySelectorAll(".ad-item > .ad-acoes:not([data-enxuto])").forEach(enxugar)).observe($("principal"), { childList: true, subtree: true });
+  document.querySelectorAll(".ad-nav[data-secao]").forEach((b) => b.addEventListener("click", () => irPara(b.dataset.secao)));
   $("equipeOnline").addEventListener("click", () => irPara("equipe"));
   // Menu lateral (celular): abre com fundo escuro, trava a página de trás (a rolagem fica no menu) e
   // fecha ao tocar fora.
