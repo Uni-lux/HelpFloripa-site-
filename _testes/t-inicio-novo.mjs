@@ -67,6 +67,18 @@ async function rede() {
   const f = q(/usuarios\.html/); ok(await f.evaluate(() => { const l = [...document.querySelectorAll("#barraRede a")].map((a) => a.getBoundingClientRect()); return l.every((r) => r.top === l[0].top && r.width >= 55); }), "uma linha só, todos fáceis de tocar");
   await f.tap("#barraRede [data-barra=inicio]"); ok(await ate(async () => !!q(/index\.html/) && await p.evaluate(() => !!document.querySelector(".pagina-cima.por-cima")), 15000), "Início abre por cima, sem recarregar a rede");
   await p.goBack(); const volta = () => p.evaluate(() => `${!!document.querySelector(".pagina-cima.por-cima")} ${window.__hfShell.atual}`); await ate(async () => (await volta()) === "false perfil", 6000); ok((await volta()) === "false perfil", `voltar cai no Perfil (${await volta()})`);
+  // A mesma barra no Início e nas vitrines (28/12/2026): mesmos 6, no mesmo lugar, e cada um leva à aba certa.
+  const lugares = (alvo) => alvo.evaluate(() => [...document.querySelectorAll("#barraRede a")].map((a) => { const b = (a.querySelector(".bi, .mini-av")).getBoundingClientRect(); return `${a.dataset.barra}:${Math.round(b.left)},${Math.round(innerHeight - b.top)},${Math.round(b.width)}`; }).join(" "));
+  const daRede = await lugares(q(/usuarios\.html/));
+  for (const k of ["explorar", "comunidade"]) {
+    await q(/usuarios\.html/).tap("#barraRede [data-barra=inicio]"); await ate(async () => !!q(/index\.html/) && await p.evaluate(() => !!document.querySelector(".pagina-cima.por-cima")), 15000); await p.waitForTimeout(1200);
+    if (k === "explorar") { const l = await lugares(q(/index\.html/)); ok(l === daRede, `Início: ícones no mesmo lugar da rede\n    ${l}\n    ${daRede}`); }
+    await q(/index\.html/).tap(`#barraRede [data-barra=${k}]`); await ate(async () => (await volta()) === `false ${k}`, 8000); ok((await volta()) === `false ${k}`, `Início → ${k} (${await volta()})`);
+    await p.evaluate(() => window.__hfShell.ir("perfil")); await p.waitForTimeout(900);
+  }
+  for (const f2 of [/feed\.html/, /usuarios\.html/]) ok(!(await q(f2).evaluate(() => document.querySelector('header.topo a[href="index.html"]'))), `${f2.source}: sem a casinha no topo`);
+  await p.goto(BASE + "automotivo.html"); await p.waitForTimeout(1500); ok((await nomes(p.mainFrame())) === certo, "vitrine: os mesmos 6");
+  await p.tap("#barraRede [data-barra=explorar]"); await p.waitForURL(/rede\.html\?aba=explorar/, { timeout: 15000 }).catch(() => {}); ok(/aba=explorar/.test(p.url()), "vitrine aberta sozinha → Explorar");
   await browser.close();
 }
 try { await Promise.all([quer("busca") && busca(), quer("pagina") && pagina(), quer("rede") && rede()]); } catch (e) { ok(false, e.stack.slice(0, 500)); }
