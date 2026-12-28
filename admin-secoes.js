@@ -4,12 +4,12 @@
 import { valorBR } from "./valor-br.js?v=1"; // vírgula ou ponto nos centavos
 import { confirmarHF } from "./confirmar.js?v=32";
 import { cartaoComunicado } from "./comunicados.js?v=3";
-import { linha, linhaComparada, barras, cartao, destaque, num, baixarCSV } from "./graficos.js?v=8";
-import { baixarPlanilhaMulti } from "./planilha.js?v=5";
+import { linha, linhaComparada, barras, cartao, destaque, num, baixarCSV } from "./graficos.js?v=9";
+import { baixarDocumento, conferirDocumento } from "./admin-documentos.js?v=1";
 import { buscarPessoas } from "./pessoas.js?v=11";
-import { montarChat, postarNaConversa, idPar } from "./admin-chat.js?v=116";
+import { montarChat, postarNaConversa, idPar } from "./admin-chat.js?v=117";
 import { CANAIS, canalDaFila, STATUS } from "./equipe-canais.js?v=3";
-import { verConteudoDenuncia } from "./admin-denuncia.js?v=69";
+import { verConteudoDenuncia } from "./admin-denuncia.js?v=70";
 import { prepararAnexo, blocoAnexo, previaAnexo, aceitos } from "./anexos-suporte.js?v=3";
 import { FILAS, filaDe, PRIORIDADES as PRIO_SUP, prioridadeChamado, situacaoPrazo, ordemFila } from "./suporte-fila.js?v=2";
 import { resolverCidade, textoCidade, NOME_UF } from "./endereco.js?v=1";
@@ -18,18 +18,26 @@ import {
   C, D, h, ms, DIA, agora, data, dataHora, relativo, idade, nomeCidade, avatar, pessoaCel, selo, toast, modal, estado, ativoHa,
   TIPOS_NEG, MOTIVOS_DEN, MOTIVOS_QX, registrar, enviarAviso, fluxoAviso, fluxoSancao, tirarSancao, definirSelo, abrirFicha,
   PAPEIS, DESC_PAPEIS, pode, semPermissao, nomeEquipe, vendoAgora, marcarItem, seloResp, confirmarItem, controlesResp, espera,
-  PRIORIDADES, editarTarefa, moverTarefa, garantirNegocios, garantirTodasPessoas, carregarPessoas, guardarPessoas, abrirConversaSuporte, banirPrograma, seloEmail,
-  esconderItem, mostrarItem, fnMod, limparContasApagadas, paginar, lerNotas, garantirNotas, opcoes as abrirMenu, dobra, botaoMais
-} from "./admin-base.js?v=69";
+  PRIORIDADES, editarTarefa, moverTarefa, negociosDe, carregarPessoas, guardarPessoas, abrirConversaSuporte, banirPrograma, seloEmail,
+  esconderItem, mostrarItem, fnMod, limparContasApagadas, paginar, lerNotas, opcoes as abrirMenu, dobra, botaoMais
+} from "./admin-base.js?v=70";
+import { percorrer as lerTudo, lerResumo, lerCidadesNovas, atualizarResumo, definirLocal, periodo, serieDe, somaDias } from "./admin-resumo.js?v=1";
+import { TOLERANCIA_DIAS } from "./planos-base.js?v=18";
+import { novaReceita } from "./resumo-base.js?v=1";
+import { planilhaUsuarios, planilhaNegocios, planilhaDenuncias, planilhaReclamacoes } from "./admin-exportar.js?v=1";
 import { completarGuardados } from "./guardar.js?v=1";
 import { chamarFuncao } from "./funcoes.js?v=9";
 
 // Sem explicação embaixo do título: o que a tela faz se vê nela (o resto está na Ajuda da equipe).
 // Lista já lida: só uma página de cartões na tela (15). Volta na mesma página quando a lista é redesenhada.
 const paginaDe = new WeakMap();
+const quemFalta = (l) => [...new Set(l.flatMap((x) => [x.uid, x.alvoId, x.autorId, x.p?.uid]))].filter((u) => typeof u === "string" && /^[A-Za-z0-9]{20,40}$/.test(u) && !D.pessoas.has(u));
 function emPaginas(lista, l, item, vazio, por = 15) {
   const antes = paginaDe.get(lista) || 0, corpo = h("div", "ad-lista");
-  const pg = paginar({ por, itens: l, desenhar: (x) => corpo.replaceChildren(...(x.length ? x.map(item) : [h("div", "ad-vazio", vazio)])), total: () => l.length });
+  // Quem aparece nesta página e ainda não foi lido: busca e desenha de novo com o nome e a foto.
+  let vez = 0; const pintar = (x) => corpo.replaceChildren(...(x.length ? x.map(item) : [h("div", "ad-vazio", vazio)]));
+  const desenhar = (x) => { const minha = ++vez, quem = quemFalta(x); pintar(x); if (quem.length) carregarPessoas(quem).then(() => { if (minha === vez && quem.some((u) => D.pessoas.has(u))) pintar(x); }).catch(() => {}); };
+  const pg = paginar({ por, itens: l, desenhar, total: () => l.length });
   lista.replaceChildren(corpo, pg.nav); pg.ir(Math.min(antes, Math.max(0, Math.ceil(l.length / por) - 1)));
   pg.nav.addEventListener("click", () => paginaDe.set(lista, Math.max(0, Math.round((parseInt(pg.nav.querySelector("span").textContent.replace(/\D.*$/, ""), 10) - 1) / por) || 0)));
 }
@@ -63,51 +71,16 @@ function localDe(p) {
   const r = locaisTexto.get(t);
   return r === undefined ? null : r || { uf: "", cidade: nomeCidade(t), cidadeIbge: null };
 }
-async function prepararLocais(ps) {
-  const faltam = [...new Set(ps.filter((p) => !(p.uf && p.cidadeIbge)).map((p) => String(p.cidade || p.cidadeNome || "").trim()).filter((t) => t && !locaisTexto.has(t)))];
-  await Promise.all(faltam.map(async (t) => locaisTexto.set(t, await resolverCidade(t).catch(() => null) || false)));
-}
-const locaisProntos = (ps) => ps.every((p) => (p.uf && p.cidadeIbge) || !String(p.cidade || p.cidadeNome || "").trim() || locaisTexto.has(String(p.cidade || p.cidadeNome).trim()));
-const rotuloLocal = (l) => (l ? (l.uf ? textoCidade(l) : `${l.cidade} (sem estado)`) : null);
+definirLocal(async (p) => {
+  const t = String(p.cidade || p.cidadeNome || "").trim();
+  if (!(p.uf && p.cidadeIbge) && t && !locaisTexto.has(t)) locaisTexto.set(t, await resolverCidade(t).catch(() => null) || false);
+  return localDe(p);
+});
 const contarPor = (lista, chave) => { const m = new Map(); lista.forEach((x) => { const k = chave(x); if (k == null || k === "") return; m.set(k, (m.get(k) || 0) + 1); }); return [...m.entries()].sort((a, b) => b[1] - a[1]); };
-function serieDiaria(datas, dias) {
-  const fim = new Date(); fim.setHours(0, 0, 0, 0);
-  const ini = fim.getTime() - (dias - 1) * DIA;
-  const cont = new Array(dias).fill(0);
-  datas.forEach((t) => { const v = ms(t); if (v >= ini) { const i = Math.floor((v - ini) / DIA); if (i >= 0 && i < dias) cont[i]++; } });
-  return cont.map((valor, i) => ({ rotulo: new Date(ini + i * DIA).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }), valor }));
-}
-function serieMensal(datas, meses) {
-  const hj = new Date(); const pts = [];
-  for (let k = meses - 1; k >= 0; k--) { const d = new Date(hj.getFullYear(), hj.getMonth() - k, 1); pts.push({ ini: d.getTime(), fim: new Date(d.getFullYear(), d.getMonth() + 1, 1).getTime(), rotulo: d.toLocaleDateString("pt-BR", { month: "short", year: "2-digit" }).replace(". de ", "/").replace(".", ""), valor: 0 }); }
-  datas.forEach((t) => { const v = ms(t); const p = pts.find((x) => v >= x.ini && v < x.fim); if (p) p.valor++; });
-  return pts.map(({ rotulo, valor }) => ({ rotulo, valor }));
-}
 const acumulada = (serie, base) => { let t = base; return serie.map((p) => ({ rotulo: p.rotulo, valor: (t += p.valor) })); };
 const noPeriodo = (t, dias, desloc = 0) => { const v = ms(t); return v > agora() - (dias + desloc) * DIA && v <= agora() - desloc * DIA; };
 
-// ---------- período (7 / 30 / 90 / 365 / personalizado) ----------
-// Um período é um número de dias OU { de, ate } em ms. janela() normaliza os dois.
-function janela(p) {
-  if (p && typeof p === "object") { const ini = p.de, fim = p.ate, dias = Math.max(1, Math.round((fim - ini) / DIA)); return { ini, fim, dias, mensal: dias > 92, rotulo: `${new Date(ini).toLocaleDateString("pt-BR")} a ${new Date(fim).toLocaleDateString("pt-BR")}` }; }
-  const fim = agora(), ini = fim - p * DIA; return { ini, fim, dias: p, mensal: p > 92, rotulo: p >= 365 ? "últimos 12 meses" : `últimos ${p} dias` };
-}
-const dentro = (t, ini, fim) => { const v = ms(t); return v > ini && v <= fim; };
-// No período escolhido (anterior = o período de mesmo tamanho logo antes, para comparar).
-function noPeriodoP(t, p, anterior = false) { const { ini, fim } = janela(p); const dur = fim - ini; return anterior ? dentro(t, ini - dur, ini) : dentro(t, ini, fim); }
-// Série por dia (até ~3 meses) ou por mês (períodos longos), entre ini e fim.
-function serieEntre(datas, ini, fim, mensal) {
-  if (mensal) {
-    const pts = []; let d = new Date(ini); d = new Date(d.getFullYear(), d.getMonth(), 1);
-    while (d.getTime() <= fim) { const prox = new Date(d.getFullYear(), d.getMonth() + 1, 1); pts.push({ ini: d.getTime(), fim: prox.getTime(), rotulo: d.toLocaleDateString("pt-BR", { month: "short", year: "2-digit" }).replace(". de ", "/").replace(".", ""), valor: 0 }); d = prox; }
-    datas.forEach((t) => { const v = ms(t); const p = pts.find((x) => v >= x.ini && v < x.fim); if (p) p.valor++; });
-    return pts.map(({ rotulo, valor }) => ({ rotulo, valor }));
-  }
-  const base = new Date(ini); base.setHours(0, 0, 0, 0);
-  const dias = Math.max(1, Math.round((fim - base.getTime()) / DIA)), cont = new Array(dias).fill(0);
-  datas.forEach((t) => { const v = ms(t); const i = Math.floor((v - base.getTime()) / DIA); if (i >= 0 && i < dias) cont[i]++; });
-  return cont.map((valor, i) => ({ rotulo: new Date(base.getTime() + i * DIA).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }), valor }));
-}
+// ---------- período (7 / 30 / 90 / 365 / personalizado): as contas estão em admin-resumo.js ----------
 // Linha de botões: 7 / 30 / 90 / 12 meses / Personalizado (abre duas datas).
 function seletorPeriodo(atual, aoMudar) {
   const w = h("div", "ad-periodo");
@@ -164,7 +137,7 @@ export function visao(el) {
   if (!lista.childElementCount) lista.append(h("p", "ad-nada", "Tudo em dia."));
   at.appendChild(lista);
   // crescimento
-  const s30 = serieDiaria(D.novos30, 30);
+  const s30 = D.serie30;
   g.appendChild(cartao({ titulo: "Novos usuários por dia", sub: "Últimos 30 dias", cabecalho: ["Dia", "Novos usuários"], linhas: s30.map((p) => [p.rotulo, p.valor]), desenhar: (a) => linha(a, { pontos: s30 }), nomeArquivo: "novos-usuarios-30d" }));
   // negócios por tipo
   const porTipo = Object.entries(TIPOS_NEG).map(([k, rot], i) => ({ rotulo: rot, valor: D.contNeg[k] ?? 0, cor: `var(--viz-${i + 1})` }));
@@ -253,20 +226,15 @@ export function usuarios(el, termo = "") {
   const cp = D.contPessoas;
   const busca = h("input"); busca.type = "search"; busca.placeholder = "Buscar por nome, @, e-mail, telefone ou ID"; busca.value = termo;
   Object.assign(busca.style, { width: "min(420px,100%)", height: "40px", borderRadius: "12px", border: "1px solid var(--line)", background: "var(--input)", padding: "0 12px" });
-  // A planilha usa todas as contas (lidas só ao baixar).
-  const exportar = btn("Baixar Excel", "", async (b) => {
-    b.textContent = "Preparando...";
-    try { await Promise.all([garantirTodasPessoas(), garantirNegocios()]); } finally { b.textContent = "Baixar Excel"; }
-    const l = filtrarTodas();
-    baixarCSV("usuarios", ["ID", "Nome", "@", "E-mail", "E-mail confirmado", "Telefone", "Cidade", "Idade", "Cadastro", "Último acesso", "Situação", "Verificado", "Negócios"], l.map((p) => [p.uid, p.nome || "", p.nickname || "", p.email || "", p.emailConfirmado === true ? "sim" : p.emailConfirmado === false ? "não" : "sem informação", p.telefone || "", nomeCidade(p.cidade), idade(p.dataNascimento) ?? "", data(p.criadoEm), data(p.ultimoAcesso), estado(p).t, p.verificado ? "sim" : "não", D.negocios.filter((n) => n.donoId === p.uid).length]));
-    registrar("exportar", "usuarios", `${l.length} linhas`);
-  });
+  // A planilha lê todas as contas em páginas, só ao baixar, com o filtro da tela.
+  const exportar = btn("Baixar Excel", "", (b) => planilhaUsuarios(b, filtroUsuarios, filtroUsuarios === "todos" ? "todos" : chipAtual()));
+  const chipAtual = () => (filtros.querySelector('.ad-chip[aria-pressed="true"]')?.textContent || "").replace(/ \([\d.]+\)$/, "");
   const topoAcoes = h("div", "ad-acoes"); topoAcoes.classList.add("com-busca"); topoAcoes.append(busca, exportar);
   if (pode("dono")) topoAcoes.append(btn("Contas apagadas", "", (b) => limparContasApagadas(b)));
   el.append(cab("Usuários", "", topoAcoes));
   const qtd = (v) => (v != null ? ` (${num(v)})` : "");
   const sancoesAtivas = [...D.sancoes.values()].filter((x) => x.tipo === "banimento" || ms(x.ate) > agora());
-  const filtros = chips([["todos", "Todos" + qtd(cp.total)], ["novos", "Novos (7 dias)" + qtd(cp.novos7)], ["ativos", "Ativos (7 dias)" + qtd(cp.ativos7)], ["inativos", "Sumidos (+30 dias)"], ["negocio", "Com negócio"], ["plano", `Com plano (${[...D.planos.values()].filter((x) => nivelPlano(x)).length})`], ["verificados", "Verificados" + qtd(cp.verificados)], ...(pode("moderar") ? [["semEmail", "E-mail não confirmado"]] : []), ["desativado", "Desativados"], ["exclusao", "Exclusão agendada" + qtd(D.exclusoes.size)], ["sancao", "Suspensos/banidos" + qtd(sancoesAtivas.length)]], filtroUsuarios, (v) => { filtroUsuarios = v; busca.value = ""; recomecar(); }, "Quem mostrar");
+  const filtros = chips([["todos", "Todos" + qtd(cp.total)], ["novos", "Novos (7 dias)" + qtd(cp.novos7)], ["ativos", "Ativos (7 dias)" + qtd(cp.ativos7)], ["inativos", "Sumidos (+30 dias)"], ["negocio", "Com negócio"], ["plano", `Com plano (${num(D.contagens.planos ?? [...D.planos.values()].filter((x) => nivelPlano(x)).length)})`], ["verificados", "Verificados" + qtd(cp.verificados)], ...(pode("moderar") ? [["semEmail", "E-mail não confirmado"]] : []), ["desativado", "Desativados"], ["exclusao", "Exclusão agendada" + qtd(D.exclusoes.size)], ["sancao", "Suspensos/banidos" + qtd(sancoesAtivas.length)]], filtroUsuarios, (v) => { filtroUsuarios = v; busca.value = ""; recomecar(); }, "Quem mostrar");
   const ordem = chips([["recentes", "Mais recentes"], ["acesso", "Último acesso"], ["nome", "Nome A–Z"]], ordemUsuarios, (v) => { ordemUsuarios = v; recomecar(); }, "Ordenar");
   ordem.hidden = filtroUsuarios !== "todos"; // os outros filtros já vêm na ordem que faz sentido
   const linhaF = h("div", "ad-linha-f"); linhaF.append(filtros, ordem);
@@ -293,8 +261,6 @@ export function usuarios(el, termo = "") {
     if (filtroUsuarios === "plano") return [...D.planos.values()].filter((x) => nivelPlano(x)).sort((a, b) => ms(a.ate) - ms(b.ate)).map((x) => x.uid || x.id);
     if (filtroUsuarios === "exclusao") return [...D.exclusoes.keys()];
     if (filtroUsuarios === "sancao") return sancoesAtivas.map((x) => x.id);
-    // Quem entrou e não confirmou o e-mail (usuarios.emailConfirmado == false, anotado pela própria conta ao entrar).
-    if (filtroUsuarios === "semEmail") return fb.getDocs(fb.query(fb.collection(fb.db, "usuarios"), fb.where("emailConfirmado", "==", false), fb.limit(500))).then((s) => s.docs.map((d) => d.id)).catch(() => []);
     return [];
   }
   async function pagina() {
@@ -304,6 +270,12 @@ export function usuarios(el, termo = "") {
       const donos = []; let fim = false;
       while (!fim && donos.length < POR_PAG_USU) { const s = await fb.getDocs(fb.query(fb.collection(fb.db, "negocios"), fb.orderBy("donoId"), ...(cursor ? [fb.startAfter(cursor)] : []), fb.limit(60))); cursor = s.docs.at(-1) || cursor; fim = s.size < 60; s.docs.forEach((d) => { const u = d.data().donoId; if (u && u !== ultimoDono) { ultimoDono = u; donos.push(u); } }); }
       await carregarPessoas(donos); return { itens: donos.map(pessoa), fim };
+    }
+    // Quem entrou e não confirmou o e-mail (usuarios.emailConfirmado == false) e quem tem plano, quando são muitos.
+    const aos = filtroUsuarios === "semEmail" ? ["usuarios", fb.where("emailConfirmado", "==", false)] : filtroUsuarios === "plano" && D.parcial?.planos ? ["planos", fb.where("ate", ">", dias(TOLERANCIA_DIAS)), fb.orderBy("ate")] : null;
+    if (aos) {
+      const s = await fb.getDocs(fb.query(fb.collection(fb.db, aos[0]), ...aos.slice(1), ...(cursor ? [fb.startAfter(cursor)] : []), fb.limit(POR_PAG_USU))); cursor = s.docs.at(-1) || cursor;
+      const l = s.docs.filter((d) => aos[0] !== "planos" || nivelPlano(d.data())).map((d) => d.id); await carregarPessoas(l); return { itens: l.map(pessoa), fim: s.size < POR_PAG_USU };
     }
     const ids = await idsFixos();
       const fatia = ids.slice(lidos, lidos + POR_PAG_USU); lidos += fatia.length;
@@ -377,24 +349,6 @@ export function usuarios(el, termo = "") {
       tb.appendChild(tr);
     });
     t.append(thead, tb); tab.replaceChildren(t);
-  }
-  // Planilha: mesmos filtros, sobre todas as contas.
-  function filtrarTodas() {
-    const comNegocio = new Set(D.negocios.map((n) => n.donoId));
-    return ordenar(pessoas().filter((p) => {
-      const st = estado(p).k;
-      if (filtroUsuarios === "novos") return noPeriodo(p.criadoEm, 7);
-      if (filtroUsuarios === "ativos") return ativoHa(p, 7);
-      if (filtroUsuarios === "inativos") return !ativoHa(p, 30) && !!p.ultimoAcesso;
-      if (filtroUsuarios === "negocio") return comNegocio.has(p.uid);
-      if (filtroUsuarios === "plano") return !!nivelPlano(D.planos.get(p.uid));
-      if (filtroUsuarios === "verificados") return !!p.verificado;
-      if (filtroUsuarios === "desativado") return st === "desativado";
-      if (filtroUsuarios === "exclusao") return st === "exclusao";
-      if (filtroUsuarios === "sancao") return ["suspenso", "banido"].includes(st);
-      if (filtroUsuarios === "semEmail") return p.emailConfirmado === false;
-      return true;
-    }));
   }
   let tempo; busca.addEventListener("input", () => {
     clearTimeout(tempo);
@@ -503,7 +457,7 @@ export function reclamacoes(el) {
   const ver = h("a", "ad-bt", "Abrir página de Reclamações"); ver.href = "reclamacoes.html"; ver.target = "_blank";
   el.appendChild(cab("Reclamações", "", ver));
   const kp = h("div", "ad-kpis");
-  kp.append(destaque({ rotulo: "Total", valor: q.length }), destaque({ rotulo: "Abertas", valor: abertas.length }), destaque({ rotulo: "Sem resposta (+7 dias)", valor: semResp.length, alerta: semResp.length > 0 }),
+  kp.append(destaque({ rotulo: "Total", valor: D.contagens.queixas ?? q.length, dica: D.parcial?.queixas ? `os outros números são das ${num(q.length)} mais recentes` : "" }), destaque({ rotulo: "Abertas", valor: abertas.length }), destaque({ rotulo: "Sem resposta (+7 dias)", valor: semResp.length, alerta: semResp.length > 0 }),
     destaque({ rotulo: "Resolvidas", valor: q.filter((x) => x.status === "resolvida").length }), destaque({ rotulo: "Tempo médio de resposta", valor: tempoMedio, formato: (v) => (v ? `${v.toFixed(1).replace(".", ",")} dias` : "—") }),
     destaque({ rotulo: "Taxa de resposta", valor: q.length ? q.filter((x) => x.resposta).length / q.length : 0, formato: (v) => `${Math.round(v * 100)}%` }));
   el.appendChild(kp);
@@ -518,7 +472,7 @@ export function reclamacoes(el) {
   // Cobranças já feitas (de qualquer pessoa da equipe), lidas do registro de ações.
   const cobradas = new Map(), pintores = [];
   lerCobrancas().then((m) => { m.forEach((v, k) => cobradas.set(k, v)); pintores.forEach((f) => f()); });
-  [...q].sort((a, b) => ms(b.abertaEm) - ms(a.abertaEm)).slice(0, 300).forEach((x) => {
+  const linhaDe = (x) => {
     const tr = h("tr", "clicavel");
     const atras = x.status === "aberta" && !x.resposta && ms(x.abertaEm) < agora() - 7 * DIA;
     const st = h("td"); st.appendChild(selo(x.status === "resolvida" ? "Resolvida" : atras ? "Sem resposta" : x.resposta ? "Respondida" : "Aguardando", x.status === "resolvida" ? "bom" : atras ? "critico" : x.resposta ? "info" : "atencao"));
@@ -545,10 +499,13 @@ export function reclamacoes(el) {
     }
     tr.append(h("td", null, data(x.abertaEm)), h("td", null, pessoa(x.autorId).nome || x.autorNome || "—"), h("td", null, x.negocioNome || x.negocioId), h("td", null, MOTIVOS_QX[x.motivo] || x.motivo), st, h("td", null, String(x.texto || "").slice(0, 80)), acao);
     tr.addEventListener("click", (e) => { if (!e.target.closest("button")) abrirFicha(x.alvoId); });
-    tb.appendChild(tr);
-  });
+    return tr;
+  };
   t.append(thead, tb); tab.appendChild(q.length ? t : h("div", "ad-vazio", "Nenhuma reclamação ainda"));
-  el.append(tab, dobra("Gráficos", graficos));
+  const pg = paginar({ por: 25, itens: [...q].sort((a, b) => ms(b.abertaEm) - ms(a.abertaEm)), desenhar: (l) => {
+    const pintar = () => tb.replaceChildren(...l.map(linhaDe)), falta = quemFalta(l); pintar(); if (falta.length) carregarPessoas(falta).then(() => pg.itens.includes(l[0]) && tb.isConnected && pintar()).catch(() => {});
+  } });
+  el.append(tab, pg.nav, dobra("Gráficos", graficos)); pg.ir(0);
 }
 
 // ======================================================= SANÇÕES
@@ -556,18 +513,17 @@ export function sancoes(el) {
   el.appendChild(cab("Suspensões e banimentos", ""));
   const ativos = [...D.sancoes.entries()].filter(([, s]) => s.tipo === "banimento" || ms(s.ate) > agora());
   const lista = h("div", "ad-lista");
-  if (!ativos.length) lista.appendChild(h("div", "ad-vazio", "Nenhuma conta suspensa ou banida agora."));
-  ativos.forEach(([uid, s]) => {
+  emPaginas(lista, ativos.map(([uid, s]) => ({ uid, s })), ({ uid, s }) => {
     const c = h("article", "ad-item"); const top = h("div", "cab"); top.append(pessoaCel(pessoa(uid)), selo(s.tipo === "banimento" ? "Banida" : `Suspensa até ${data(s.ate)}`, s.tipo === "banimento" ? "critico" : "serio"));
     c.append(top, h("div", "meta", `Motivo: ${s.motivo || "—"} · desde ${dataHora(s.em)}`));
     const ac = h("div", "ad-acoes"); ac.append(btn("Ver ficha", "", () => abrirFicha(uid))); if (pode("moderar")) ac.append(btn("Remover sanção", "pri", async () => { if (!(await confirmarHF({ titulo: "Remover a restrição?", texto: "A conta volta a usar o Help Floripa normalmente.", ok: "Remover", icone: "escudo", cor: "normal" }))) return; await tirarSancao(uid); toast("Sanção removida"); await C.recarregar(false); C.irPara("sancoes"); }));
-    c.appendChild(ac); lista.appendChild(c);
-  });
+    c.appendChild(ac); return c;
+  }, "Nenhuma conta suspensa ou banida agora.");
   el.appendChild(lista);
   const hist = [...D.sancoes.entries()].flatMap(([uid, s]) => (s.historico || []).map((x) => ({ uid, ...x }))).sort((a, b) => Date.parse(b.em) - Date.parse(a.em));
   if (hist.length) {
     const b = bloco("Histórico de sanções", `${hist.length} registros`); b.style.marginTop = "14px";
-    const l = h("div", "ad-hist"); hist.slice(0, 100).forEach((x) => l.appendChild(h("div", null, `${new Date(x.em).toLocaleDateString("pt-BR")} · ${pessoa(x.uid).nome || x.uid} · ${x.tipo === "removida" ? "removida" : x.tipo}${x.ate ? " até " + new Date(x.ate).toLocaleDateString("pt-BR") : ""} · ${x.motivo || ""} · ${x.por || ""}`)));
+    const l = h("div"); emPaginas(l, hist, (x) => h("div", null, `${new Date(x.em).toLocaleDateString("pt-BR")} · ${pessoa(x.uid).nome || x.uid} · ${x.tipo === "removida" ? "removida" : x.tipo}${x.ate ? " até " + new Date(x.ate).toLocaleDateString("pt-BR") : ""} · ${x.motivo || ""} · ${x.por || ""}`), "", 20);
     b.appendChild(l); el.appendChild(b);
   }
 }
@@ -588,15 +544,15 @@ export function negocios(el) {
   const mais = h("div", "ad-acoes"); mais.style.justifyContent = "center"; mais.style.marginTop = "12px";
   el.append(fil, info, tab, mais);
   const queixasPor = new Map(contarPor(D.queixas, (x) => x.negocioId));
-  let lista = [], cursor = null, acabou = false, pedido = 0;
+  let lista = [], cursor = null, acabou = false, pedido = 0, baixas = null;
   const { fb } = C;
   const neg = fb.collection(fb.db, "negocios");
   const doc = (d) => ({ id: d.id, ...d.data() });
   // Uma página do filtro atual. Sem o índice (tipo + atualizadoEm) criado ainda, busca sem ordenar.
   async function pagina() {
     if (filtroNeg === "mal") {
-      await garantirNotas(); // só os negócios com média abaixo de 3
-      const ids = [...D.notas.entries()].filter(([k, r]) => k.startsWith("neg_") && r?.total && r.soma / r.total < 3).map(([k]) => k.slice(4));
+      if (!baixas) { baixas = []; for await (const l of lerTudo("notas", { de: "neg_", ate: "neg_\uf8ff" })) l.forEach((r) => { if (r.total && r.soma / r.total < 3) baixas.push(r.id.slice(4)); }); }
+      const ids = baixas; // só os negócios com média abaixo de 3
       const fatia = ids.slice(lista.length, lista.length + POR_PAGINA);
       const docs = (await Promise.all(fatia.map((id) => fb.getDoc(fb.doc(fb.db, "negocios", id)).catch(() => null)))).filter((s) => s?.exists());
       return { itens: docs.map(doc), fim: lista.length + fatia.length >= ids.length };
@@ -1040,26 +996,32 @@ const proSup = (s) => (nivelPlano(D.planos.get(s.uid)) >= 2 ? 1 : 0);
 let filtroPlanos = "pendente";
 const reaisPl = (v) => Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const nMeses = (m) => `${m} ${Number(m) === 1 ? "mês" : "meses"}`;
-const mesDe = (t) => { const d = new Date(ms(t) - 3 * 3600e3); return d.toISOString().slice(0, 7); }; // AAAA-MM em Brasília
 const nomeMes = (k) => { const [a, m] = k.split("-").map(Number); return new Date(a, m - 1, 15).toLocaleDateString("pt-BR", { month: "short", year: "2-digit" }).replace(".", ""); };
-// Tudo o que entrou de dinheiro: Pix confirmados + valores combinados nas negociações aprovadas.
-function entradas() {
-  return [
-    ...D.planosPedidos.filter((p) => p.status === "pago").map((p) => ({ em: p.decididoEm, valor: Number(p.valor) || 0, plano: p.plano || "pro", uid: p.uid, origem: p.negociacaoId ? "Negociação" : "Pix" })),
-    // Negociações antigas (aprovadas antes da cobrança pelo site): o valor combinado conta na data da aprovação.
-    ...D.planosNeg.filter((n) => n.status === "aprovado" && Number(n.valorAcordado) > 0 && !n.pedidoId).map((n) => ({ em: n.decididoEm, valor: Number(n.valorAcordado) || 0, plano: n.planoConcedido || n.plano, uid: n.uid || n.id, origem: "Negociação" }))
-  ].filter((e) => ms(e.em));
+// Dinheiro: com tudo lido, soma aqui (na hora em que um pagamento é confirmado); passou do que o painel lê ao abrir, o
+// servidor soma (painel_resumo). Um pagamento por linha: só os últimos, na tela.
+function receitaDaqui() {
+  const r = novaReceita({ nivelPlano, PLANOS });
+  D.planosPedidos.forEach(r.pedido); D.planosNeg.forEach((n) => r.negociacao({ ...n, uid: n.uid || n.id })); D.planos.forEach(r.plano);
+  return r.fim();
 }
+const ultimosPagamentos = () => [
+  ...D.planosPedidos.filter((p) => p.status === "pago").map((p) => ({ em: p.decididoEm, valor: Number(p.valor) || 0, plano: p.plano || "pro", uid: p.uid, origem: p.negociacaoId ? "Negociação" : "" })),
+  ...D.planosNeg.filter((n) => n.status === "aprovado" && Number(n.valorAcordado) > 0 && !n.pedidoId).map((n) => ({ em: n.decididoEm, valor: Number(n.valorAcordado) || 0, plano: n.planoConcedido || n.plano, uid: n.uid || n.id, origem: "Negociação" }))
+].filter((e) => ms(e.em)).sort((a, b) => ms(b.em) - ms(a.em)).slice(0, 30);
 export function planos(el) {
   if (!pode("dono")) { el.appendChild(h("div", "ad-vazio", "Só os donos do Help Floripa veem os planos e a receita.")); return; }
+  // Muitos pedidos: os totais vêm do servidor.
+  if (["planos_pedidos", "planos_negociacoes", "planos"].some((n) => D.parcial?.[n])) comResumo(el, ["br"], (r) => desenharPlanos(el, r.x.rec || receitaDaqui()));
+  else desenharPlanos(el, receitaDaqui());
+}
+function desenharPlanos(el, rec) {
   el.appendChild(cab("Planos e receita", ""));
   const pedidos = [...D.planosPedidos].sort((a, b) => ms(b.criadoEm) - ms(a.criadoEm));
   const pend = pedidos.filter((p) => p.status === "pendente").sort((a, b) => ms(a.criadoEm) - ms(b.criadoEm));
   const negs = [...D.planosNeg].sort((a, b) => ms(b.criadoEm) - ms(a.criadoEm));
   const negAbertas = negs.filter((n) => n.status === "novo" || n.status === "em_conversa" || n.status === "aguardando_pagamento");
   const ativos = [...D.planos.entries()].filter(([, p]) => nivelPlano(p) > 0).map(([uid, p]) => ({ uid, ...p })).sort((a, b) => ms(a.ate) - ms(b.ate));
-  const mes = agora() - 30 * DIA;
-  const recebido = entradas().filter((e) => ms(e.em) >= mes).reduce((t, e) => t + e.valor, 0);
+  const P30 = periodo(30), recebido = somaDias(rec.d, P30.de, P30.ate) / 100, nAtivos = Object.values(rec.ativos).reduce((a, b) => a + b, 0);
   // Dinheiro que caiu e não ligou plano (functions/pagamentos.js, anotarOcorrencia): devolver ou acertar com a pessoa.
   const ocorrencias = pedidos.flatMap((p) => Object.entries(p.ocorrencias || {}).map(([id, o]) => ({ p, id, ...o }))).sort((a, b) => ms(b.em) - ms(a.em));
   const ocAbertas = ocorrencias.filter((o) => o.situacao === "aberta");
@@ -1068,20 +1030,29 @@ export function planos(el) {
   if (ocAbertas.length) kp.append(destaque({ rotulo: "Pagamentos a resolver", valor: ocAbertas.length, alerta: true, dica: reaisPl(ocAbertas.reduce((t, o) => t + (Number(o.valor) || 0), 0)) }));
   kp.append(destaque({ rotulo: "Esperando o Pix", valor: pend.length, alerta: pend.some((p) => ms(p.criadoEm) < agora() - 2 * DIA) }),
     destaque({ rotulo: "Negociações abertas", valor: negAbertas.length, alerta: negAbertas.some((n) => n.status === "novo" && ms(n.criadoEm) < agora() - 3 * DIA) }),
-    destaque({ rotulo: "Planos ativos", valor: ativos.length, dica: ORDEM_PLANOS.map((k) => `${ativos.filter((p) => p.plano === k).length} ${PLANOS[k].nome}`).join(" · ") + ` · ${ativos.filter((p) => p.teste).length} em teste grátis` }),
+    destaque({ rotulo: "Planos ativos", valor: nAtivos, dica: ORDEM_PLANOS.map((k) => `${num(rec.ativos[k] || 0)} ${PLANOS[k].nome}`).join(" · ") + (rec.teste ? ` · ${num(rec.teste)} em teste grátis` : "") }),
     destaque({ rotulo: "Recebido em 30 dias", valor: Math.round(recebido), formato: () => reaisPl(recebido) }),
-    destaque({ rotulo: "Vencem em 7 dias", valor: ativos.filter((p) => ms(p.ate) < agora() + 7 * DIA).length }));
+    destaque({ rotulo: "Vencem em 7 dias", valor: rec.vencem }));
   el.appendChild(kp);
-  const fil = chips([...(ocorrencias.length ? [["resolver", `A resolver (${ocAbertas.length})`]] : []), ["pendente", `Esperando (${pend.length})`], ["negociacoes", `Negociações (${negAbertas.length})`], ["ativos", `Ativos (${ativos.length})`], ["historico", "Histórico"], ["receita", "Receita"]], filtroPlanos, (v) => { filtroPlanos = v; pintar(); });
+  const fil = chips([...(ocorrencias.length ? [["resolver", `A resolver (${ocAbertas.length})`]] : []), ["pendente", `Esperando (${pend.length})`], ["negociacoes", `Negociações (${negAbertas.length})`], ["ativos", `Ativos (${num(nAtivos)})`], ["historico", "Histórico"], ["receita", "Receita"]], filtroPlanos, (v) => { filtroPlanos = v; pintar(); });
   fil.style.marginBottom = "12px";
   const lista = h("div", "ad-lista"); el.append(fil, lista);
   function pintar() {
-    if (filtroPlanos === "pendente") lista.replaceChildren(...(pend.length ? pend.map(cartaoPedido) : [h("div", "ad-vazio", "Nenhum pedido esperando o pagamento.")]));
-    else if (filtroPlanos === "resolver") lista.replaceChildren(...[...ocAbertas, ...ocorrencias.filter((o) => o.situacao !== "aberta")].map(cartaoOcorrencia));
-    else if (filtroPlanos === "negociacoes") lista.replaceChildren(...(negs.length ? [...negAbertas, ...negs.filter((n) => !negAbertas.includes(n))].map(cartaoNeg) : [h("div", "ad-vazio", "Nenhum pedido de condição especial, parceria ou negociação.")]));
-    else if (filtroPlanos === "ativos") lista.replaceChildren(...(ativos.length ? ativos.map(cartaoAtivo) : [h("div", "ad-vazio", "Nenhum negócio com plano pago ativo.")]));
+    const { fb } = C, ped = fb.collection(fb.db, "planos_pedidos");
+    if (filtroPlanos === "pendente") emPaginas(lista, pend, cartaoPedido, "Nenhum pedido esperando o pagamento.");
+    else if (filtroPlanos === "resolver") emPaginas(lista, [...ocAbertas, ...ocorrencias.filter((o) => o.situacao !== "aberta")], cartaoOcorrencia, "Nada para resolver.");
+    else if (filtroPlanos === "negociacoes") emPaginas(lista, [...negAbertas, ...negs.filter((n) => !negAbertas.includes(n))], cartaoNeg, "Nenhum pedido de condição especial, parceria ou negociação.");
     else if (filtroPlanos === "receita") lista.replaceChildren(receita());
-    else { const l = pedidos.filter((p) => p.status !== "pendente"); lista.replaceChildren(...(l.length ? l.map(cartaoPedido) : [h("div", "ad-vazio", "Nada por aqui ainda.")])); }
+    // Muitos: a página vem do servidor quando a pessoa avança.
+    else if (filtroPlanos === "ativos") { if (D.parcial?.planos) doServidor((dep) => fb.query(fb.collection(fb.db, "planos"), fb.where("ate", ">", fb.Timestamp.fromMillis(agora() - TOLERANCIA_DIAS * DIA)), fb.orderBy("ate"), ...dep, fb.limit(30)), (p) => nivelPlano(p), (p) => cartaoAtivo({ uid: p.id, ...p })); else emPaginas(lista, ativos, cartaoAtivo, "Nenhum negócio com plano pago ativo."); }
+    else if (D.parcial?.planos_pedidos) doServidor((dep) => fb.query(ped, fb.orderBy("criadoEm", "desc"), ...dep, fb.limit(30)), (p) => p.status !== "pendente", cartaoPedido);
+    else emPaginas(lista, pedidos.filter((p) => p.status !== "pendente"), cartaoPedido, "Nada por aqui ainda.");
+  }
+  function doServidor(consulta, serve, cartaoDe) {
+    let cursor = null; const corpo = h("div", "ad-lista"), { fb } = C;
+    const pg = paginar({ por: 15, desenhar: (l) => corpo.replaceChildren(...(!l ? [h("div", "ad-vazio", "Carregando…")] : l.length ? l.map(cartaoDe) : [h("div", "ad-vazio", "Nada por aqui ainda.")])),
+      ler: async () => { const s2 = await fb.getDocs(consulta(cursor ? [fb.startAfter(cursor)] : [])); cursor = s2.docs.at(-1) || cursor; const itens = s2.docs.map((d) => ({ id: d.id, ...d.data() })).filter(serve); await carregarPessoas(itens.map((p) => p.uid || p.id)); return { itens, fim: s2.size < 30 }; } });
+    lista.replaceChildren(corpo, pg.nav); pg.ir(0);
   }
   const ST = { pendente: ["Esperando o Pix", "atencao"], pago: ["Pago e ativado", "bom"], recusado: ["Recusado", "serio"], cancelado: ["Cancelado pela pessoa", "neutro"] };
   const MOTIVO_OC = {
@@ -1228,12 +1199,11 @@ export function planos(el) {
     c.append(h("strong", null, n.tipo === "apoio" ? `Baixa renda (${Math.round(BAIXA_RENDA.desconto * 100)}% off) · ${nomePlano(n.plano)} por ${reaisPl(precoBaixaRenda(n.plano))}/mês, em vez de ${reaisPl(PLANOS[n.plano]?.preco)}` : `${TIPOS_NEG_PL[n.tipo] || "Pedido"} · quer o ${nomePlano(n.plano)} (${reaisPl(PLANOS[n.plano]?.preco)}/mês)`),
       h("div", "meta", [n.tipo === "apoio" ? "" : n.valorProposto ? `Propõe ${reaisPl(n.valorProposto)} por mês` : "Sem valor proposto", n.contato ? `Contato: ${n.contato}` : "", dataHora(n.criadoEm)].filter(Boolean).join(" · ")));
     // O que a pessoa precisa: perfis no ar, tempo e os perfis que ela já tem.
-    const tem = D.negocios.filter((x) => x.donoId === uid).map((x) => NOMES_PERFIL[x.tipo] || x.tipo);
     const pede = h("div", "ad-neg-pede");
     if (n.perfisPedidos) pede.appendChild(h("span", null, `Precisa de ${nPerfis(n.perfisPedidos)} no ar`));
     if (n.mesesPedidos) pede.appendChild(h("span", null, `Por ${nMeses(n.mesesPedidos)}`));
-    if (tem.length) pede.appendChild(h("span", null, `Tem: ${tem.join(", ")}`));
-    if (pede.childNodes.length) c.appendChild(pede);
+    c.appendChild(pede); pede.hidden = !pede.childNodes.length;
+    negociosDe(uid).then(({ negocios: l }) => { if (l.length) { pede.appendChild(h("span", null, `Tem: ${l.map((x) => NOMES_PERFIL[x.tipo] || x.tipo).join(", ")}`)); pede.hidden = false; } });
     const q = h("q", "ad-neg-msg", n.mensagem || ""); c.appendChild(q);
     // Prova de baixa renda: qual documento, a declaração e o anexo (apagado quando a decisão é tomada).
     if (n.tipo === "apoio") {
@@ -1277,8 +1247,7 @@ export function planos(el) {
   const isoDe = (t) => new Date(t - 3 * 3600e3).toISOString().slice(0, 10);
   // Campos comuns da aprovação e do ajuste: perfis no ar e selo.
   async function camposPerfisSelo(uid, tiposAtuais, semSelo) {
-    await garantirNegocios().catch(() => {});
-    const tem = new Set(D.negocios.filter((x) => x.donoId === uid).map((x) => x.tipo));
+    const tem = new Set((await negociosDe(uid)).negocios.map((x) => x.tipo));
     return [
       { nome: "tipos", rotulo: "Perfis que ficam no ar", tipo: "multi", valor: tiposAtuais || TIPOS_PERFIL, opcoes: TIPOS_PERFIL.map((t) => [t, `${NOMES_PERFIL[t]}${tem.has(t) ? " ✓" : ""}`]), ajuda: "✓ = a pessoa já tem esse perfil. Todos marcados = todos no ar. O perfil principal dela fica sempre no ar; os desmarcados ficam pausados (nada é apagado)." },
       { nome: "selo", rotulo: "Selo do plano", tipo: "select", valor: semSelo ? "esconder" : "mostrar", opcoes: [["mostrar", "Mostrar o selo (PLUS, PRO, PREMIUM)"], ["esconder", "Esconder o selo (só os benefícios)"]] }
@@ -1360,34 +1329,33 @@ export function planos(el) {
   // ---------- receita (só donos) ----------
   function receita() {
     const w = h("div", "ad-receita");
-    const ent = entradas();
-    const soma = (l) => l.reduce((t, e) => t + e.valor, 0);
-    const mesAtual = mesDe(agora()), d = new Date(agora() - 3 * 3600e3); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - 1);
-    const mesPassado = d.toISOString().slice(0, 7);
-    const esteMes = soma(ent.filter((e) => mesDe(e.em) === mesAtual)), passado = soma(ent.filter((e) => mesDe(e.em) === mesPassado));
-    const ano = soma(ent.filter((e) => ms(e.em) >= agora() - 365 * DIA)), total = soma(ent);
-    // Receita recorrente: o que os planos ativos valem por mês (preço de tabela).
-    const recorrente = ativos.filter((p) => !p.negociacaoId && !p.teste).reduce((t, p) => t + (PLANOS[p.plano]?.preco || 0), 0);
-    const pagantes = new Set(ent.map((e) => e.uid)).size;
+    const meses = [], m0 = new Date(agora() - 3 * 3600e3); m0.setUTCDate(1);
+    for (let i = 11; i >= 0; i--) { const m = new Date(m0); m.setUTCMonth(m.getUTCMonth() - i); meses.push(m.toISOString().slice(0, 7)); }
+    const noMes = (k) => somaDias(rec.d, k + "-01", k + "-31") / 100, P12 = periodo(365);
+    const esteMes = noMes(meses[11]), passado = noMes(meses[10]), ano = somaDias(rec.d, P12.de, P12.ate) / 100, total = somaDias(rec.d, "", "9") / 100, recorrente = rec.recorrente / 100;
     const kp = h("div", "ad-kpis");
     const f = (v) => () => reaisPl(v);
     kp.append(destaque({ rotulo: "Este mês", valor: Math.round(esteMes), formato: f(esteMes), antes: null, dica: `mês passado: ${reaisPl(passado)}` }),
       destaque({ rotulo: "Últimos 12 meses", valor: Math.round(ano), formato: f(ano) }),
-      destaque({ rotulo: "Total recebido", valor: Math.round(total), formato: f(total), dica: `${ent.length} pagamentos · ${pagantes} ${pagantes === 1 ? "conta" : "contas"}` }),
+      destaque({ rotulo: "Total recebido", valor: Math.round(total), formato: f(total), dica: `${num(rec.n)} pagamentos · ${num(rec.pagantes)} ${rec.pagantes === 1 ? "conta" : "contas"}` }),
       destaque({ rotulo: "Receita recorrente (mês)", valor: Math.round(recorrente), formato: f(recorrente), dica: "planos ativos pelo preço de tabela" }),
-      destaque({ rotulo: "Ticket médio", valor: ent.length ? Math.round(total / ent.length) : 0, formato: f(ent.length ? total / ent.length : 0) }));
-    w.appendChild(kp);
-    const meses = []; const m0 = new Date(agora() - 3 * 3600e3); m0.setUTCDate(1);
-    for (let i = 11; i >= 0; i--) { const x = new Date(m0); x.setUTCMonth(x.getUTCMonth() - i); meses.push(x.toISOString().slice(0, 7)); }
-    const porMes = meses.map((k) => ({ rotulo: nomeMes(k), valor: Math.round(soma(ent.filter((e) => mesDe(e.em) === k)) * 100) / 100 }));
+      destaque({ rotulo: "Ticket médio", valor: rec.n ? Math.round(total / rec.n) : 0, formato: f(rec.n ? total / rec.n : 0) }));
+    const baixarRec = btnBaixar("receita", () => { const t = nMesesRec(); return { capa: { titulo: "Receita", descricao: "Pix e cartão confirmados e valores combinados nas negociações", periodo: `últimos 12 meses (${P12.texto})`, filtro: "Todos os planos",
+      indicadores: [["Este mês (R$)", esteMes, passado, 1], ["Últimos 12 meses (R$)", ano, ""], ["Total recebido (R$)", total, ""], ["Receita recorrente por mês (R$)", recorrente, ""], ["Pagamentos", rec.n, ""], ["Contas que já pagaram", rec.pagantes, ""], ["Ticket médio (R$)", rec.n ? Math.round(total / rec.n * 100) / 100 : 0, ""], ["Planos ativos", nAtivos, ""], ["Vencem em 7 dias", rec.vencem, ""]] },
+      abas: [{ nome: "Receita por mês", titulo: "Receita por mês", cabecalho: ["Mês", "Recebido (R$)", "Pagamentos"], linhas: t, grafico: null }, { nome: "Por mês", titulo: "Recebido em cada mês", cabecalho: ["Mês", "Recebido (R$)"], linhas: porMes.map((p) => [p.rotulo, p.valor]), grafico: { tipo: "coluna" } }, { nome: "Receita por plano", titulo: "Receita por plano", sub: "Desde o começo", cabecalho: ["Plano", "Recebido (R$)"], linhas: porPlano.map((p) => [p.rotulo, p.valor]), grafico: { tipo: "barra" } },
+        { nome: "Assinantes por plano", titulo: "Assinantes por plano", sub: "Planos ativos hoje", cabecalho: ["Plano", "Contas"], linhas: ORDEM_PLANOS.map((k) => [PLANOS[k].nome, rec.ativos[k] || 0]), grafico: { tipo: "barra" } }] }; });
+    const nMesesRec = () => meses.map((k, i) => [porMes[i].rotulo, porMes[i].valor, somaDias(rec.nd, k + "-01", k + "-31")]);
+    const acR = h("div", "ad-acoes"); acR.append(baixarRec); w.append(acR, kp);
+    const porMes = meses.map((k) => ({ rotulo: nomeMes(k), valor: noMes(k) }));
     const g = h("div", "ad-grade");
     g.appendChild(cartao({ titulo: "Receita por mês", sub: "Pix confirmados + valores combinados nas negociações", largo: true, cabecalho: ["Mês", "Recebido (R$)"], linhas: porMes.map((p) => [p.rotulo, p.valor]), nomeArquivo: "receita-por-mes", desenhar: (el) => barras(el, { itens: porMes, formato: (v) => reaisPl(v) }) }));
-    const porPlano = ORDEM_PLANOS.map((k) => ({ rotulo: PLANOS[k].nome, valor: Math.round(soma(ent.filter((e) => e.plano === k)) * 100) / 100 }));
+    const porPlano = ORDEM_PLANOS.map((k) => ({ rotulo: PLANOS[k].nome, valor: (rec.plano[k] || 0) / 100 }));
     g.appendChild(cartao({ titulo: "Receita por plano", sub: "Desde o começo", cabecalho: ["Plano", "Recebido (R$)"], linhas: porPlano.map((p) => [p.rotulo, p.valor]), grafico: "barra", nomeArquivo: "receita-por-plano", desenhar: (el) => barras(el, { itens: porPlano, horizontal: true, formato: (v) => reaisPl(v) }) }));
-    const ult = [...ent].sort((a, b) => ms(b.em) - ms(a.em)).slice(0, 30);
+    const ult = ultimosPagamentos();
     const bl = bloco("Últimos pagamentos", `${ult.length} mais recentes`);
     bl.appendChild(ult.length ? h("div", "ad-pags") : h("div", "ad-vazio", "Nenhum pagamento ainda."));
-    ult.forEach((e) => { const l = h("div", "ad-pag"); l.append(h("span", null, `${pessoa(e.uid).nome || "Conta"} · ${nomePlano(e.plano)}${e.origem === "Negociação" ? " · negociado" : ""}`), h("b", null, reaisPl(e.valor)), h("small", null, dataHora(e.em))); bl.lastChild.appendChild(l); });
+    const pagos = () => bl.lastChild.replaceChildren(...ult.map((e) => { const l = h("div", "ad-pag"); l.append(h("span", null, `${pessoa(e.uid).nome || "Conta"} · ${nomePlano(e.plano)}${e.origem === "Negociação" ? " · negociado" : ""}`), h("b", null, reaisPl(e.valor)), h("small", null, dataHora(e.em))); return l; }));
+    if (ult.length) { pagos(); const falta = quemFalta(ult); if (falta.length) carregarPessoas(falta).then(pagos).catch(() => {}); }
     g.appendChild(bl);
     w.appendChild(g);
     return w;
@@ -1493,15 +1461,18 @@ const semAcentoV = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u03
 // Para anunciar a conta precisa ser verificada. Quem já anunciava sem verificar tem até PRAZO_VERIF_NEG; depois a equipe
 // tira esses perfis do ar (guardados com o motivo sem_verif), e eles voltam sozinhos quando o pedido é aprovado (servidor).
 const PRAZO_VERIF_NEG = new Date("2026-11-30T23:59:00-03:00");
-function blocoSemVerificacao(el) {
-  const b = h("div", "ad-bloco"); b.append(h("h3", null, "Anunciantes sem verificação"), h("p", null, "Carregando..."));
-  el.appendChild(b);
-  garantirTodasPessoas().then(() => {
-    const ocultoJa = (x) => ms(x.ocultoAte) > agora();
-    const sem = (x) => !pessoa(x.donoId).verificado && !ocultoJa(x);
-    const negs = D.negocios.filter(sem), ans = D.anuncios.filter(sem);
-    const donos = new Set([...negs, ...ans].map((x) => x.donoId));
-    b.replaceChildren(h("h3", null, "Anunciantes sem verificação"),
+const blocoSemVerificacao = (el) => el.appendChild(dobra("Anunciantes sem verificação", () => {
+  const b = h("div", "ad-sem-verif"), tx = h("p", null, "Conferindo os anúncios no ar…"); b.append(tx);
+  (async () => {
+    // Percorre os anúncios em páginas; guarda só os ids de quem não tem o selo.
+    const negs = [], ans = [], donos = new Set(), selo = new Map(), { fb } = C; let vistos = 0;
+    for (const [col, l] of [["negocios", negs], ["anuncios", ans]]) for await (const pag of lerTudo(col)) {
+      const no = pag.filter((x) => x.guardado !== true && !(ms(x.ocultoAte) > agora())), faltam = [...new Set(no.map((x) => x.donoId))].filter((u) => u && !selo.has(u));
+      await Promise.all(Array.from({ length: Math.ceil(faltam.length / 30) }, (_, i) => fb.getDocs(fb.query(fb.collection(fb.db, "perfis_publicos"), fb.where(fb.documentId(), "in", faltam.slice(i * 30, i * 30 + 30)))).then((r) => r.docs.forEach((d) => selo.set(d.id, d.get("verificado") === true)))));
+      no.filter((x) => !selo.get(x.donoId)).forEach((x) => { l.push({ id: x.id }); donos.add(x.donoId); });
+      vistos += pag.length; tx.textContent = `Conferindo os anúncios no ar… ${num(vistos)}`;
+    }
+    b.replaceChildren(
       h("p", null, donos.size ? `${donos.size} conta(s): ${negs.length} perfil(is) de negócio e ${ans.length} anúncio(s). Prazo: ${PRAZO_VERIF_NEG.toLocaleDateString("pt-BR")}. Voltam sozinhos quando a verificação for aprovada.` : "Todos os anunciantes no ar têm a conta verificada."));
     if (!donos.size || !pode("moderar")) return;
     const bt = h("button", "ad-bt perigo", agora() < PRAZO_VERIF_NEG.getTime() ? "Tirar do ar agora (antes do prazo)" : "Tirar do ar os perfis sem verificação"); bt.type = "button";
@@ -1516,8 +1487,9 @@ function blocoSemVerificacao(el) {
       toast(`${feitos} item(ns) fora do ar`); C.irPara("verificacoes");
     });
     b.appendChild(bt);
-  }).catch(() => { b.querySelector("p").textContent = "Não foi possível carregar os anunciantes."; });
-}
+  })().catch((e) => { console.warn("Sem verificação:", e); tx.textContent = "Não foi possível carregar os anunciantes."; });
+  return b;
+}));
 export function verificacoes(el) {
   el.appendChild(cab("Verificações", ""));
   const pedidoDe = (uid) => D.verificacoes.find((v) => v.id === uid) || (pessoa(uid).verificacaoPedido ? { id: uid, ...pessoa(uid).verificacaoPedido } : null);
@@ -1573,7 +1545,7 @@ export function verificacoes(el) {
     const sanc = D.sancoes.get?.(p.uid); conf.append(linhaConf(!sanc, sanc ? `Já teve ${sanc.tipo === "banimento" ? "banimento" : "suspensão"}` : "Nunca foi suspensa"));
     const outros = v?.nomeLegal ? D.verificacoes.filter((x) => x.id !== p.uid && semAcentoV(x.nomeLegal) === semAcentoV(v.nomeLegal)) : [];
     if (v?.nomeLegal) conf.append(linhaConf(!outros.length, outros.length ? `Mesmo nome no documento em outra(s) conta(s): ${outros.map((x) => pessoa(x.id).nome || x.id).join(", ")} (possível conta duplicada)` : "Nome do documento não aparece em outra conta"));
-    const negs = D.negocios.filter((n) => n.donoId === p.uid); if (negs.length) conf.append(linhaConf(null, `${negs.length} negócio(s): ${negs.map((n) => n.nome).slice(0, 3).join(", ")}`));
+    negociosDe(p.uid).then(({ negocios: negs }) => { if (negs.length) conf.append(linhaConf(null, `${negs.length} negócio(s): ${negs.map((n) => n.nome).slice(0, 3).join(", ")}`)); });
     conf.append(linhaConf(!!p.fotoPerfil, p.fotoPerfil ? "Tem foto de perfil" : "Sem foto de perfil"));
     if (v?.links?.length) { const ls = h("div", "ad-vf-links"); v.links.forEach((l) => { const a = h("a", null, l.replace(/^https?:\/\//, "").slice(0, 60)); a.href = l; a.target = "_blank"; a.rel = "noopener noreferrer"; ls.appendChild(a); }); conf.appendChild(ls); }
     if (v?.motivo) conf.appendChild(h("div", "trecho", v.motivo));
@@ -1641,118 +1613,100 @@ export function verificacoes(el) {
 
 // ======================================================= ESTATÍSTICAS
 let periodoEst = 30, compararEst = false, ufEst = "", cidadeEst = "", bairroEst = "";
+// Mostra o andamento enquanto os números não chegam e desenha quando chegam (se a pessoa ainda está na página).
+function comResumo(el, lugares, desenhar) {
+  const w = h("div", "ad-vazio", "Contando…"); el.appendChild(w); const vez = (el._vezResumo = (el._vezResumo || 0) + 1);
+  const pedir = (forcar) => Promise.all(lugares.map((l) => lerResumo(l, { forcar, andamento: (n) => { w.textContent = `Contando… ${num(n)}`; } })))
+    .then((r) => { if (w.isConnected && el._vezResumo === vez) { w.remove(); desenhar(...r); } })
+    .catch((e) => { console.warn("Resumo:", e); w.replaceChildren(h("p", null, e.message || "Não deu para contar agora."), btn(e.muitas ? "Contar neste aparelho" : "Tentar de novo", "", () => { w.textContent = "Contando…"; return pedir(!!e.muitas); })); });
+  pedir(false);
+}
+// "Atualizado às 14:05" e, para donos e moderação, contar de novo.
+const atualizadoEm = (r) => { const t = new Date(r.em), hoje = t.toDateString() === new Date().toDateString(); return `números de ${hoje ? "" : t.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) + ", "}${t.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`; };
+const btnAtualizar = (refazer) => (pode("moderar") ? [btn("Atualizar", "", async (b) => { b.textContent = "Contando…"; try { const r = await atualizarResumo((n) => { b.textContent = `Contando… ${num(n)}`; }); toast(r.feito ? "Números atualizados" : r.motivo === "rodando" ? "Já está contando. Volte em alguns minutos." : "Já está atualizado."); } finally { b.textContent = "Atualizar"; } refazer(); })] : []);
 export function estatisticas(el) {
-  const ps = pessoas();
-  if (!locaisProntos(ps)) {
-    el.appendChild(h("div", "ad-vazio", "Organizando as cidades das contas…"));
-    prepararLocais(ps).then(() => { if (el.isConnected) { el.replaceChildren(); estatisticas(el); } });
-    return;
-  }
-  const { ini, fim, mensal, rotulo } = janela(periodoEst);
+  const cid = cidadeEst && "cid_" + cidadeEst, lugar = bairroEst ? `bai_${cidadeEst}|${bairroEst}` : cid || (ufEst ? "uf_" + ufEst : "br");
+  const lugares = [...new Set(["br", ufEst && "uf_" + ufEst, cid, lugar].filter(Boolean))];
+  comResumo(el, lugares, (...r) => desenharEstatisticas(el, Object.fromEntries(r.map((x, i) => [lugares[i], x.x])), lugar, r[0]));
+}
+// Baixar em PDF ou Excel: o mesmo conteúdo, com a marca, quem baixou e o código (admin-documentos.js).
+const btnBaixar = (nome, montar) => btn("Baixar", "pri", () => abrirMenu("Baixar", [["PDF", "pdf"], ["Excel", "xlsx"]].map(([rot, f]) => [rot, async () => { toast("Preparando o documento…"); try { const { abas, capa } = montar(); await baixarDocumento(f, nome, abas, capa); } catch (e) { console.error(e); toast(e.message || "Não foi possível baixar agora."); } }])));
+const porValor = (o) => Object.entries(o || {}).sort((a, b) => b[1] - a[1]);
+function desenharEstatisticas(el, R, lugar, geral) {
+  const { br } = R, x = R[lugar], P = periodo(periodoEst), { mensal, rotulo } = P, S = br.s;
+  const refazer = () => { el.replaceChildren(); estatisticas(el); };
   const topo = h("div", "ad-cab-acoes");
   const cmp = h("button", "ad-chip", "Comparar com período anterior"); cmp.type = "button"; cmp.setAttribute("aria-pressed", String(compararEst));
-  cmp.addEventListener("click", () => { compararEst = !compararEst; el.replaceChildren(); estatisticas(el); });
-  topo.append(seletorPeriodo(periodoEst, (v) => { periodoEst = v; el.replaceChildren(); estatisticas(el); }), cmp, btn("Baixar tudo (Excel)", "", () => baixarPlanilhaMulti(`estatisticas-${typeof periodoEst === "object" ? "personalizado" : periodoEst + "d"}`, abas, capa)));
-  el.appendChild(cab("Estatísticas", `${rotulo[0].toUpperCase() + rotulo.slice(1)}${compararEst ? " · comparando com o período anterior" : ""}`, topo));
-  if ((D.contPessoas.total || 0) > 5000) el.appendChild(h("p", "ad-fnota", `Gráficos feitos com uma amostra de 5.000 das ${num(D.contPessoas.total)} contas. Os totais exatos estão na Visão geral.`));
+  cmp.addEventListener("click", () => { compararEst = !compararEst; refazer(); });
+  topo.append(seletorPeriodo(periodoEst, (v) => { periodoEst = v; refazer(); }), cmp, ...btnAtualizar(refazer), btnBaixar("estatisticas", () => ({ abas, capa })));
+  el.appendChild(cab("Estatísticas", `${rotulo[0].toUpperCase() + rotulo.slice(1)}${compararEst ? " · comparando com o período anterior" : ""} · ${atualizadoEm(geral)}`, topo));
   const g = h("div", "ad-grade");
-  // Filtro em cascata Estado → Cidade → Bairro (opções e números vêm de todas as contas).
-  const ufDe = (p) => localDe(p)?.uf || "";
-  const cidDe = (p) => rotuloLocal(localDe(p));
-  const baiDe = (p) => String(p.endereco?.bairro || "").trim() || null;
-  const psUf = ps.filter((p) => !ufEst || ufDe(p) === ufEst);
-  const psCid = psUf.filter((p) => !cidadeEst || cidDe(p) === cidadeEst);
-  const psF = psCid.filter((p) => !bairroEst || baiDe(p) === bairroEst);
+  // Filtro em cascata Estado → Cidade → Bairro.
   const opt = (sel, v, t) => { const o = h("option", null, t); o.value = v; if (v === sel) o.selected = true; return o; };
-  const refazer = () => { el.replaceChildren(); estatisticas(el); };
-  const selUf = h("select", "ad-sel"); selUf.setAttribute("aria-label", "Filtrar por estado");
-  selUf.append(opt(ufEst, "", "Todos os estados"), ...contarPor(ps, (p) => ufDe(p) || null).map(([u, n]) => opt(ufEst, u, `${NOME_UF[u] || u} (${n})`)));
-  selUf.addEventListener("change", () => { ufEst = selUf.value; cidadeEst = ""; bairroEst = ""; refazer(); });
-  const filtros = [selUf];
-  if (ufEst) {
-    const selCidade = h("select", "ad-sel"); selCidade.setAttribute("aria-label", "Filtrar por cidade");
-    selCidade.append(opt(cidadeEst, "", "Todas as cidades"), ...contarPor(psUf, cidDe).map(([c, n]) => opt(cidadeEst, c, `${c} (${n})`)));
-    selCidade.addEventListener("change", () => { cidadeEst = selCidade.value; bairroEst = ""; refazer(); });
-    filtros.push(selCidade);
-  }
-  if (cidadeEst) {
-    const selBairro = h("select", "ad-sel"); selBairro.setAttribute("aria-label", "Filtrar por bairro");
-    selBairro.append(opt(bairroEst, "", "Todos os bairros"), ...contarPor(psCid, baiDe).map(([b, n]) => opt(bairroEst, b, `${b} (${n})`)));
-    selBairro.addEventListener("change", () => { bairroEst = selBairro.value; refazer(); });
-    filtros.push(selBairro);
-  }
-  filtros.reverse().forEach((f) => topo.insertBefore(f, topo.firstChild));
+  const filtro = (nome, todos, atual, itens, aoMudar) => { const sl = h("select", "ad-sel"); sl.setAttribute("aria-label", `Filtrar por ${nome}`); sl.append(opt(atual, "", todos), ...itens.map(([v, n, t]) => opt(atual, v, `${t || v} (${num(n)})`))); sl.addEventListener("change", () => { aoMudar(sl.value); refazer(); }); return sl; };
+  const filtros = [filtro("estado", "Todos os estados", ufEst, porValor(br.uf).map(([u, n]) => [u, n, NOME_UF[u] || u]), (v) => { ufEst = v; cidadeEst = bairroEst = ""; })];
+  if (ufEst) filtros.push(filtro("cidade", "Todas as cidades", cidadeEst, porValor(R["uf_" + ufEst].cid), (v) => { cidadeEst = v; bairroEst = ""; }));
+  if (cidadeEst) filtros.push(filtro("bairro", "Todos os bairros", bairroEst, porValor(R["cid_" + cidadeEst].bai), (v) => { bairroEst = v; }));
+  topo.prepend(...filtros);
   // Cada cartão também vira uma aba do "Baixar tudo (Excel)"; a capa "Resumo" traz período, filtro e números principais.
   const abas = [];
   const addCartao = (o) => { abas.push({ nome: o.titulo, titulo: o.titulo, sub: o.sub, cabecalho: o.cabecalho, linhas: o.linhas, grafico: { tipo: o.grafico || "coluna", titulo: o.titulo }, total: o.total }); return cartao(o); };
-  // Série do período e a mesma do período anterior (para comparar dia a dia / mês a mês).
-  const dur = fim - ini;
-  const entre = (lista, campo, a, b) => lista.filter((x) => dentro(x[campo], a, b)).length;
+  const noP = (m) => somaDias(m, P.de, P.ate), antesP = (m) => somaDias(m, P.aDe, P.aAte), brasil = ufEst ? " · Brasil todo" : "";
+  const negocios = {}; Object.keys(TIPOS_NEG).forEach((t) => Object.entries(S["neg_" + t] || {}).forEach(([d, n]) => { negocios[d] = (negocios[d] || 0) + n; }));
   const capa = {
-    titulo: "Estatísticas do Help Floripa",
+    titulo: "Estatísticas",
     descricao: "Quem usa o Help Floripa, de onde, e como a plataforma cresce",
-    periodo: `${rotulo} (${new Date(ini).toLocaleDateString("pt-BR")} a ${new Date(fim).toLocaleDateString("pt-BR")})`,
+    periodo: `${rotulo} (${P.texto})`,
     filtro: ufEst ? [`Estado: ${NOME_UF[ufEst] || ufEst}`, cidadeEst ? `Cidade: ${cidadeEst}` : "", bairroEst ? `Bairro: ${bairroEst}` : ""].filter(Boolean).join(" · ") : "Nenhum (Brasil todo)",
     autor: C.nome || "",
     indicadores: [
-      ["Usuários (total)", psF.length, ""],
-      ["Novos usuários", entre(psF, "criadoEm", ini, fim), entre(psF, "criadoEm", ini - dur, ini)],
-      ["Ativos no período (último acesso)", entre(psF, "ultimoAcesso", ini, fim), entre(psF, "ultimoAcesso", ini - dur, ini)],
-      ["Novos perfis de negócio", entre(D.negocios, "criadoEm", ini, fim), entre(D.negocios, "criadoEm", ini - dur, ini)],
-      ["Publicações no Diário", entre(D.posts, "criadoEm", ini, fim), entre(D.posts, "criadoEm", ini - dur, ini)]
+      ["Usuários (total)", x.t, ""],
+      ["Novos usuários", noP(x.d), antesP(x.d)],
+      ["Ativos no período (último acesso)", noP(x.a), antesP(x.a)],
+      [`Novos perfis de negócio${brasil}`, noP(negocios), antesP(negocios)],
+      [`Publicações no Diário${brasil}`, noP(S.posts), antesP(S.posts)]
     ]
   };
-  const serieComp = (datas, titulo, cor) => {
-    const atual = serieEntre(datas, ini, fim, mensal);
-    if (!compararEst) return addCartao({ titulo, cabecalho: [mensal ? "Mês" : "Dia", "Novos"], linhas: atual.map((p) => [p.rotulo, p.valor]), desenhar: (a) => linha(a, { pontos: atual, cor }), grafico: "linha" });
-    const ant = serieEntre(datas, ini - dur, ini, mensal);
-    const series = [{ nome: "Período atual", cor, valores: atual.map((p) => p.valor) }, { nome: "Período anterior", cor: "var(--viz-4)", valores: ant.map((p) => p.valor), tracejada: true }];
+  // Série do período e, para comparar, a mesma do período anterior.
+  const serieComp = (m, titulo, cor, sub) => {
+    const atual = serieDe(m, P.de, P.ate, mensal);
+    if (!compararEst) return addCartao({ titulo, sub, cabecalho: [mensal ? "Mês" : "Dia", "Novos"], linhas: atual.map((p) => [p.rotulo, p.valor]), desenhar: (a) => linha(a, { pontos: atual, cor }), grafico: "linha" });
+    const ant = serieDe(m, P.aDe, P.aAte, mensal);
+    const series = [{ nome: "Período atual", cor, valores: atual.map((p) => p.valor) }, { nome: "Período anterior", cor: "var(--viz-4)", valores: atual.map((_, i) => ant[i]?.valor ?? 0), tracejada: true }];
     const linhas = atual.map((p, i) => [p.rotulo, p.valor, ant[i]?.valor ?? 0]);
-    return addCartao({ titulo, cabecalho: [mensal ? "Mês" : "Dia", "Atual", "Anterior"], linhas, desenhar: (a) => linhaComparada(a, { rotulos: atual.map((p) => p.rotulo), series }), grafico: "linha" });
+    return addCartao({ titulo, sub, cabecalho: [mensal ? "Mês" : "Dia", "Atual", "Anterior"], linhas, desenhar: (a) => linhaComparada(a, { rotulos: atual.map((p) => p.rotulo), series }), grafico: "linha" });
   };
-  const datasU = psF.map((p) => p.criadoEm);
-  const serieU = serieEntre(datasU, ini, fim, mensal);
-  const antes = psF.filter((p) => ms(p.criadoEm) && ms(p.criadoEm) < ini).length;
-  const acum = acumulada(serieU, antes);
-  g.appendChild(serieComp(datasU, `Novos usuários por ${mensal ? "mês" : "dia"}`, "var(--viz-1)"));
+  const acum = acumulada(serieDe(x.d, P.de, P.ate, mensal), x.sd + somaDias(x.d, "", P.aAte));
+  g.appendChild(serieComp(x.d, `Novos usuários por ${mensal ? "mês" : "dia"}`, "var(--viz-1)"));
   g.appendChild(addCartao({ titulo: "Total de usuários", sub: "Crescimento acumulado", cabecalho: [mensal ? "Mês" : "Dia", "Total"], linhas: acum.map((p) => [p.rotulo, p.valor]), desenhar: (a) => linha(a, { pontos: acum, cor: "var(--viz-3)" }), nomeArquivo: "total-usuarios", grafico: "linha", total: false }));
   // atividade
-  const faixasAc = [["Hoje", 1], ["2 a 7 dias", 7], ["8 a 30 dias", 30], ["31 a 90 dias", 90], ["Mais de 90 dias", Infinity]];
-  let ant = 0; const ac = faixasAc.map(([rot, d]) => { const v = psF.filter((p) => { const x = ms(p.ultimoAcesso); if (!x) return false; const dias = (agora() - x) / DIA; return dias <= d && dias > ant; }).length; ant = d; return { rotulo: rot, valor: v }; });
-  ac.push({ rotulo: "Sem registro", valor: psF.filter((p) => !ms(p.ultimoAcesso)).length });
-  g.appendChild(addCartao({ titulo: "Último acesso", sub: "Quem voltou ao Help Floripa e quando (\"sem registro\" inclui quem esconde o online)", cabecalho: ["Último acesso", "Pessoas"], linhas: ac.map((x) => [x.rotulo, x.valor]), desenhar: (a) => barras(a, { itens: ac }), nomeArquivo: "ultimo-acesso" }));
+  const atras = (n) => new Date(Date.now() - 3 * 36e5 - n * DIA).toISOString().slice(0, 10);
+  const ac = [["Hoje", 0, 0], ["1 a 7 dias", 7, 1], ["8 a 30 dias", 30, 8], ["31 a 90 dias", 90, 31]].map(([rot, a, b]) => ({ rotulo: rot, valor: somaDias(x.a, atras(a), b ? atras(b) : "9") }));
+  ac.push({ rotulo: "Mais de 90 dias", valor: somaDias(x.a, "", atras(91)) }, { rotulo: "Sem registro", valor: x.sa });
+  g.appendChild(addCartao({ titulo: "Último acesso", sub: "Quem voltou ao Help Floripa e quando (\"sem registro\" inclui quem esconde o online)", cabecalho: ["Último acesso", "Pessoas"], linhas: ac.map((p) => [p.rotulo, p.valor]), desenhar: (a) => barras(a, { itens: ac }), nomeArquivo: "ultimo-acesso" }));
   // idades
-  const ids = psF.map((p) => idade(p.dataNascimento));
-  const fx = [["16–17", 16, 17], ["18–24", 18, 24], ["25–34", 25, 34], ["35–44", 35, 44], ["45–54", 45, 54], ["55–64", 55, 64], ["65+", 65, 200]].map(([rotulo, a, b]) => ({ rotulo, valor: ids.filter((i) => i != null && i >= a && i <= b).length }));
-  const comIdade = ids.filter((i) => i != null).sort((a, b) => a - b);
-  const mediana = comIdade.length ? comIdade[Math.floor(comIdade.length / 2)] : 0;
-  g.appendChild(addCartao({ titulo: "Faixa etária", sub: comIdade.length ? `Idade média ${(comIdade.reduce((a, b) => a + b, 0) / comIdade.length).toFixed(0)} · mediana ${mediana} · ${psF.length - comIdade.length} sem data` : "Sem datas de nascimento", cabecalho: ["Faixa", "Pessoas"], linhas: fx.map((x) => [x.rotulo, x.valor]), desenhar: (a) => barras(a, { itens: fx }), nomeArquivo: "faixa-etaria" }));
-  // regiões
-  const estados = contarPor(psF, (p) => ufDe(p) || null).map(([u, n]) => [`${NOME_UF[u] || u} (${u})`, n]);
-  const semUf = psF.filter((p) => !ufDe(p)).length;
-  const topE = estados.slice(0, 9).map(([rotulo, valor]) => ({ rotulo, valor })); const outrosE = estados.slice(9).reduce((a, [, v]) => a + v, 0); if (outrosE) topE.push({ rotulo: "Outros", valor: outrosE });
-  g.appendChild(addCartao({ titulo: "Estados", sub: semUf ? `${semUf} sem estado informado` : "Todas as contas com estado", cabecalho: ["Estado", "Pessoas"], linhas: estados, desenhar: (a) => barras(a, { itens: topE, horizontal: true, cor: "var(--viz-2)" }), nomeArquivo: "estados", grafico: "barra" }));
-  const cid = contarPor(psF, cidDe);
-  const topC = cid.slice(0, 9).map(([rotulo, valor]) => ({ rotulo, valor })); const outrasC = cid.slice(9).reduce((a, [, v]) => a + v, 0); if (outrasC) topC.push({ rotulo: "Outras", valor: outrasC });
-  g.appendChild(addCartao({ titulo: "Cidades", sub: `${psF.filter((p) => !cidDe(p)).length} sem cidade informada`, cabecalho: ["Cidade", "Pessoas"], linhas: cid.map(([a, b]) => [a, b]), desenhar: (a) => barras(a, { itens: topC, horizontal: true }), nomeArquivo: "cidades", grafico: "barra" }));
-  const bai = contarPor(psF, baiDe);
-  const topB = bai.slice(0, 10).map(([rotulo, valor]) => ({ rotulo, valor }));
-  g.appendChild(addCartao({ titulo: "Bairros", sub: "Só de quem salvou endereço nas configurações", cabecalho: ["Bairro", "Pessoas"], linhas: bai.map(([a, b]) => [a, b]), desenhar: (a) => barras(a, { itens: topB, horizontal: true, cor: "var(--viz-3)" }), nomeArquivo: "bairros", grafico: "barra" }));
+  const ids = Object.entries(x.i).map(([i, n]) => [Number(i), n]).sort((a, b) => a[0] - b[0]), comIdade = ids.reduce((t, [, n]) => t + n, 0);
+  const fx = [["16–17", 16, 17], ["18–24", 18, 24], ["25–34", 25, 34], ["35–44", 35, 44], ["45–54", 45, 54], ["55–64", 55, 64], ["65+", 65, 200]].map(([rot, a, b]) => ({ rotulo: rot, valor: ids.filter(([i]) => i >= a && i <= b).reduce((t, [, n]) => t + n, 0) }));
+  let passou = 0; const mediana = (ids.find(([, n]) => (passou += n) > comIdade / 2) || [0])[0];
+  g.appendChild(addCartao({ titulo: "Faixa etária", sub: comIdade ? `Idade média ${(ids.reduce((t, [i, n]) => t + i * n, 0) / comIdade).toFixed(0)} · mediana ${mediana} · ${num(x.si)} sem data` : "Sem datas de nascimento", cabecalho: ["Faixa", "Pessoas"], linhas: fx.map((p) => [p.rotulo, p.valor]), desenhar: (a) => barras(a, { itens: fx }), nomeArquivo: "faixa-etaria" }));
+  // regiões: o que cabe dentro do lugar escolhido
+  const maiores = (l, n, outros) => { const t = l.slice(0, n).map(([rot, valor]) => ({ rotulo: rot, valor })), r = l.slice(n).reduce((a, [, v]) => a + v, 0); if (r) t.push({ rotulo: outros, valor: r }); return t; };
+  if (!ufEst) { const l = porValor(br.uf).map(([u, n]) => [`${NOME_UF[u] || u} (${u})`, n]), t = maiores(l, 9, "Outros"); g.appendChild(addCartao({ titulo: "Estados", sub: br.semUf ? `${num(br.semUf)} sem estado informado` : "Todas as contas com estado", cabecalho: ["Estado", "Pessoas"], linhas: l, desenhar: (a) => barras(a, { itens: t, horizontal: true, cor: "var(--viz-2)" }), nomeArquivo: "estados", grafico: "barra" })); }
+  if (!cidadeEst) { const l = porValor(x.cid), t = maiores(l, 9, "Outras"); g.appendChild(addCartao({ titulo: "Cidades", sub: ufEst ? NOME_UF[ufEst] || ufEst : `${num(br.semCid)} sem cidade informada`, cabecalho: ["Cidade", "Pessoas"], linhas: l, desenhar: (a) => barras(a, { itens: t, horizontal: true }), nomeArquivo: "cidades", grafico: "barra" })); }
+  if (!bairroEst) { const l = porValor(x.bai), t = maiores(l.slice(0, 10), 10); g.appendChild(addCartao({ titulo: "Bairros", sub: "Só de quem salvou endereço nas configurações", cabecalho: ["Bairro", "Pessoas"], linhas: l, desenhar: (a) => barras(a, { itens: t, horizontal: true, cor: "var(--viz-3)" }), nomeArquivo: "bairros", grafico: "barra" })); }
   // público
-  const donos = new Set(D.negocios.map((n) => n.donoId));
-  const pub = [{ rotulo: "Só clientes", valor: psF.filter((p) => !donos.has(p.uid)).length }, { rotulo: "Têm negócio", valor: psF.filter((p) => donos.has(p.uid)).length, cor: "var(--viz-2)" }];
-  g.appendChild(addCartao({ titulo: "Público", sub: "Clientes x quem anuncia", cabecalho: ["Grupo", "Pessoas"], linhas: pub.map((x) => [x.rotulo, x.valor]), desenhar: (a) => barras(a, { itens: pub }), nomeArquivo: "publico" }));
-  const neg = Object.entries(TIPOS_NEG).map(([k2, rot], i) => ({ rotulo: rot, valor: D.negocios.filter((n) => noPeriodoP(n.criadoEm || n.atualizadoEm, periodoEst)).filter((n) => n.tipo === k2).length, cor: `var(--viz-${i + 1})` }));
-  g.appendChild(addCartao({ titulo: "Novos negócios no período", cabecalho: ["Tipo", "Novos"], linhas: neg.map((x) => [x.rotulo, x.valor]), desenhar: (a) => barras(a, { itens: neg }), nomeArquivo: "novos-negocios" }));
+  const pub = [{ rotulo: "Só clientes", valor: x.t - x.don }, { rotulo: "Têm negócio", valor: x.don, cor: "var(--viz-2)" }];
+  g.appendChild(addCartao({ titulo: "Público", sub: "Clientes x quem anuncia", cabecalho: ["Grupo", "Pessoas"], linhas: pub.map((p) => [p.rotulo, p.valor]), desenhar: (a) => barras(a, { itens: pub }), nomeArquivo: "publico" }));
+  const neg = Object.entries(TIPOS_NEG).map(([k2, rot], i) => ({ rotulo: rot, valor: noP(S["neg_" + k2]), cor: `var(--viz-${i + 1})` }));
+  g.appendChild(addCartao({ titulo: "Novos negócios no período", sub: brasil && "Brasil todo", cabecalho: ["Tipo", "Novos"], linhas: neg.map((p) => [p.rotulo, p.valor]), desenhar: (a) => barras(a, { itens: neg }), nomeArquivo: "novos-negocios" }));
   // conteúdo
-  g.appendChild(serieComp(D.posts.map((pp) => pp.criadoEm), `Publicações no Diário por ${mensal ? "mês" : "dia"}`, "var(--viz-2)"));
+  g.appendChild(serieComp(S.posts, `Publicações no Diário por ${mensal ? "mês" : "dia"}`, "var(--viz-2)", brasil && "Brasil todo"));
   // notas
-  const negNotas = [...D.notas.entries()].filter(([k2]) => k2.startsWith("neg_")).map(([, v]) => v);
-  const est = [5, 4, 3, 2, 1].map((n) => ({ rotulo: `${n}★`, valor: negNotas.reduce((a, b) => a + (b["n" + n] || 0), 0), cor: n >= 4 ? "var(--viz-3)" : n === 3 ? "var(--viz-4)" : "var(--viz-2)" }));
-  g.appendChild(addCartao({ titulo: "Distribuição das notas", sub: "Avaliações de negócios", cabecalho: ["Nota", "Avaliações"], linhas: est.map((x) => [x.rotulo, x.valor]), desenhar: (a) => barras(a, { itens: est }), nomeArquivo: "notas" }));
+  const est = [5, 4, 3, 2, 1].map((n) => ({ rotulo: `${n}★`, valor: br.notas[n - 1], cor: n >= 4 ? "var(--viz-3)" : n === 3 ? "var(--viz-4)" : "var(--viz-2)" }));
+  g.appendChild(addCartao({ titulo: "Distribuição das notas", sub: "Avaliações de negócios" + brasil, cabecalho: ["Nota", "Avaliações"], linhas: est.map((p) => [p.rotulo, p.valor]), desenhar: (a) => barras(a, { itens: est }), nomeArquivo: "notas" }));
   // privacidade
-  const priv = [{ rotulo: "Online visível", valor: psF.filter((p) => p.privacidade?.mostrarOnline !== false).length }, { rotulo: "Online oculto", valor: psF.filter((p) => p.privacidade?.mostrarOnline === false).length, cor: "var(--viz-4)" }];
-  g.appendChild(addCartao({ titulo: "Preferência de privacidade", sub: "Quem mostra quando está online", cabecalho: ["Preferência", "Pessoas"], linhas: priv.map((x) => [x.rotulo, x.valor]), desenhar: (a) => barras(a, { itens: priv }), nomeArquivo: "privacidade" }));
+  const priv = [{ rotulo: "Online visível", valor: x.t - x.oc }, { rotulo: "Online oculto", valor: x.oc, cor: "var(--viz-4)" }];
+  g.appendChild(addCartao({ titulo: "Preferência de privacidade", sub: "Quem mostra quando está online", cabecalho: ["Preferência", "Pessoas"], linhas: priv.map((p) => [p.rotulo, p.valor]), desenhar: (a) => barras(a, { itens: priv }), nomeArquivo: "privacidade" }));
   // histórico automático
   if (D.estatisticas.length) {
     const s = [...D.estatisticas].sort((a, b) => a.id.localeCompare(b.id)).map((x) => ({ rotulo: x.id.slice(5).split("-").reverse().join("/"), valor: x.ativos1 || 0 }));
@@ -1800,31 +1754,27 @@ export function comunicados(el) {
 
 // ======================================================= RELATÓRIOS
 let periodoRel = 30;
-export function relatorios(el) {
-  const { ini, fim, dias, mensal, rotulo } = janela(periodoRel);
-  el.appendChild(cab("Relatórios", rotulo[0].toUpperCase() + rotulo.slice(1), seletorPeriodo(periodoRel, (v) => { periodoRel = v; el.replaceChildren(); relatorios(el); })));
-  const ps = pessoas();
-  const noP = (t, ant) => noPeriodoP(t, periodoRel, ant);
+export function relatorios(el) { comResumo(el, ["br"], (r) => desenharRelatorios(el, r)); }
+function desenharRelatorios(el, geral) {
+  const br = geral.x, S = br.s, P = periodo(periodoRel), { mensal, rotulo, dias } = P;
+  const refazer = () => { el.replaceChildren(); relatorios(el); };
+  const topo = h("div", "ad-cab-acoes"); topo.append(seletorPeriodo(periodoRel, (v) => { periodoRel = v; refazer(); }), ...btnAtualizar(refazer));
+  el.appendChild(cab("Relatórios", `${rotulo[0].toUpperCase() + rotulo.slice(1)} · ${atualizadoEm(geral)}`, topo));
   // Indicadores do período x o período anterior de mesmo tamanho.
+  const dois = (m) => [somaDias(m, P.de, P.ate), somaDias(m, P.aDe, P.aAte)], soma2 = (l) => l.reduce((t, [a, b]) => [t[0] + a, t[1] + b], [0, 0]);
   const linhas = [
-    ["Usuários no fim do período", ps.filter((p) => !(ms(p.criadoEm) > fim)).length, ps.filter((p) => !(ms(p.criadoEm) > ini)).length],
-    ["Novos usuários", ps.filter((p) => noP(p.criadoEm)).length, ps.filter((p) => noP(p.criadoEm, true)).length],
-    ["Ativos no período (último acesso)", ps.filter((p) => dentro(p.ultimoAcesso, ini, fim)).length, ps.filter((p) => dentro(p.ultimoAcesso, ini - (fim - ini), ini)).length],
-    ["Novos perfis de negócio", D.negocios.filter((n) => noP(n.criadoEm)).length, D.negocios.filter((n) => noP(n.criadoEm, true)).length],
-    ["Novos anúncios de imóvel", D.anuncios.filter((a) => noP(a.criadoEm)).length, D.anuncios.filter((a) => noP(a.criadoEm, true)).length],
-    ["Publicações no Diário", D.posts.filter((p) => noP(p.criadoEm)).length, D.posts.filter((p) => noP(p.criadoEm, true)).length],
-    ["Reclamações abertas", D.queixas.filter((q) => noP(q.abertaEm)).length, D.queixas.filter((q) => noP(q.abertaEm, true)).length],
-    ["Reclamações resolvidas", D.queixas.filter((q) => noP(q.resolvidaEm)).length, D.queixas.filter((q) => noP(q.resolvidaEm, true)).length],
-    ["Denúncias recebidas", D.denuncias.filter((x) => noP(x.criadoEm)).length, D.denuncias.filter((x) => noP(x.criadoEm, true)).length],
-    ["Denúncias resolvidas", D.denuncias.filter((x) => x.status === "resolvida" && noP(x.analisadaEm)).length, D.denuncias.filter((x) => x.status === "resolvida" && noP(x.analisadaEm, true)).length],
-    ["Chamados de suporte", D.suporte.filter((s) => noP(s.criadoEm)).length, D.suporte.filter((s) => noP(s.criadoEm, true)).length],
-    ["Propostas de parceria", D.parcerias.filter((p) => noP(p.criadoEm)).length, D.parcerias.filter((p) => noP(p.criadoEm, true)).length],
-    ["Sanções aplicadas", [...D.sancoes.values()].flatMap((s) => s.historico || []).filter((x) => x.tipo !== "removida" && dentro(Date.parse(x.em), ini, fim)).length, [...D.sancoes.values()].flatMap((s) => s.historico || []).filter((x) => x.tipo !== "removida" && dentro(Date.parse(x.em), ini - (fim - ini), ini)).length],
-    ["Chamados encerrados", D.suporte.filter((s) => s.status === "fechado" && noP(s.atualizadoEm)).length, D.suporte.filter((s) => s.status === "fechado" && noP(s.atualizadoEm, true)).length]
+    ["Usuários no fim do período", br.sd + somaDias(br.d, "", P.ate), br.sd + somaDias(br.d, "", P.aAte)],
+    ["Novos usuários", ...dois(br.d)], ["Ativos no período (último acesso)", ...dois(br.a)],
+    ["Novos perfis de negócio", ...soma2(Object.keys(TIPOS_NEG).map((t) => dois(S["neg_" + t])))],
+    ["Novos anúncios de imóvel", ...dois(S.anuncios)], ["Publicações no Diário", ...dois(S.posts)],
+    ["Reclamações abertas", ...dois(S.queixas)], ["Reclamações resolvidas", ...dois(S.queixasRes)],
+    ["Denúncias recebidas", ...dois(S.den)], ["Denúncias resolvidas", ...dois(S.denRes)],
+    ["Chamados de suporte", ...dois(S.sup)], ["Propostas de parceria", ...dois(S.parc)],
+    ["Sanções aplicadas", ...dois(S.sanc)], ["Chamados encerrados", ...dois(S.supFech)]
   ];
   // Tempo médio até a 1ª resposta da equipe, em horas (só entra se houve resposta no período).
-  const respMedia = (ant) => { const l = D.suporte.filter((s) => noP(s.criadoEm, ant) && ms(s.primeiraRespostaEm) > ms(s.criadoEm)).map((s) => (ms(s.primeiraRespostaEm) - ms(s.criadoEm)) / 36e5); return l.length ? Math.round((l.reduce((a, b) => a + b, 0) / l.length) * 10) / 10 : ""; };
-  linhas.push(["1ª resposta média (horas)", respMedia(), respMedia(true)]);
+  const horas = dois(S.respHoras), quantas = dois(S.respN);
+  linhas.push(["1ª resposta média (horas)", ...[0, 1].map((i) => (quantas[i] ? Math.round((horas[i] / quantas[i]) * 10) / 10 : ""))]);
   // Destaques do período (com a seta de comparação).
   const kp = h("div", "ad-kpis");
   const kpi = (rot, i) => { const [, atual, antes] = linhas[i]; kp.appendChild(destaque({ rotulo: rot, valor: atual, antes: typeof antes === "number" ? antes : null })); };
@@ -1835,61 +1785,65 @@ export function relatorios(el) {
   // "Baixar tudo": capa "Resumo" com todos os indicadores (e a variação) + uma aba por gráfico.
   const abas = [];
   const capa = {
-    titulo: "Relatório Help Floripa",
-    descricao: "Resumo do período: crescimento, negócios, moderação e contato",
-    periodo: `${rotulo} (${new Date(ini).toLocaleDateString("pt-BR")} a ${new Date(fim).toLocaleDateString("pt-BR")})`,
-    filtro: "Nenhum (plataforma inteira)",
+    titulo: "Relatório da plataforma",
+    descricao: "Crescimento, negócios, atendimento e moderação no período",
+    periodo: `${rotulo} (${P.texto})`,
+    filtro: "Brasil todo",
     autor: C.nome || "",
     indicadores: linhas
   };
   const addCartao = (o) => { abas.push({ nome: o.titulo, titulo: o.titulo, sub: o.sub, cabecalho: o.cabecalho, linhas: o.linhas, grafico: { tipo: o.grafico || "coluna", titulo: o.titulo }, total: o.total }); return cartao(o); };
-  const serieU = serieEntre(ps.map((p) => p.criadoEm), ini, fim, mensal);
+  const serieU = serieDe(br.d, P.de, P.ate, mensal);
   g.appendChild(addCartao({ titulo: `Novos usuários por ${mensal ? "mês" : "dia"}`, cabecalho: [mensal ? "Mês" : "Dia", "Novos"], linhas: serieU.map((p) => [p.rotulo, p.valor]), desenhar: (a) => linha(a, { pontos: serieU }), nomeArquivo: "novos-usuarios", grafico: "linha" }));
-  const negTipo = Object.entries(TIPOS_NEG).map(([k, rot], i) => ({ rotulo: rot, valor: D.negocios.filter((n) => noP(n.criadoEm)).filter((n) => n.tipo === k).length, cor: `var(--viz-${i + 1})` }));
+  const negTipo = Object.entries(TIPOS_NEG).map(([k, rot], i) => ({ rotulo: rot, valor: somaDias(S["neg_" + k], P.de, P.ate), cor: `var(--viz-${i + 1})` }));
   g.appendChild(addCartao({ titulo: "Novos negócios por tipo", sub: "No período", cabecalho: ["Tipo", "Novos"], linhas: negTipo.map((x) => [x.rotulo, x.valor]), desenhar: (a) => barras(a, { itens: negTipo }), nomeArquivo: "novos-negocios-periodo" }));
   const mov = [["Reclamações", 6, "var(--viz-2)"], ["Denúncias", 8, "var(--viz-4)"], ["Chamados", 10, "var(--viz-1)"], ["Parcerias", 11, "var(--viz-3)"]].map(([rot, i, cor]) => ({ rotulo: rot, valor: linhas[i][1], cor }));
   g.appendChild(addCartao({ titulo: "Moderação e contato no período", cabecalho: ["Área", "No período"], linhas: mov.map((x) => [x.rotulo, x.valor]), desenhar: (a) => barras(a, { itens: mov }), nomeArquivo: "moderacao-periodo" }));
   el.appendChild(g);
-  const deAte = `${new Date(ini).toLocaleDateString("pt-BR")} a ${new Date(fim).toLocaleDateString("pt-BR")}`;
-  const topCid = contarPor(ps.filter((p) => noP(p.criadoEm)), (p) => nomeCidade(p.cidade) || null).slice(0, 5);
-  // Folha branca: só para imprimir ou salvar em PDF. Na tela, o comparativo abaixo.
-  const rel = h("div", "ad-relatorio"); rel.setAttribute("aria-hidden", "true");
-  rel.append(h("h2", null, "Relatório Help Floripa"), h("p", null, `${rotulo[0].toUpperCase() + rotulo.slice(1)} (${deAte}) · gerado em ${new Date().toLocaleString("pt-BR")} por ${C.nome}`));
-  const t = document.createElement("table"); const th = h("tr"); ["Indicador", "Período", "Período anterior", "Variação"].forEach((x) => th.appendChild(h("th", null, x))); t.appendChild(th);
+  const deAte = P.texto;
   // Grupos do comparativo: [índice em linhas, nome curto, "bom" quando sobe (1), quando desce (-1) ou neutro (0)]
   const GRUPOS_REL = [["Pessoas", [[0, "Usuários", 1], [1, "Novos", 1], [2, "Ativos", 1]]], ["Negócios e conteúdo", [[3, "Novos perfis de negócio", 1], [4, "Novos imóveis", 1], [5, "Publicações", 1], [11, "Propostas de parceria", 1]]],
     ["Atendimento", [[10, "Chamados recebidos", 0], [13, "Chamados encerrados", 1], [14, "1ª resposta (média)", -1], [6, "Reclamações abertas", -1], [7, "Reclamações resolvidas", 1]]], ["Moderação", [[8, "Denúncias recebidas", -1], [9, "Denúncias resolvidas", 1], [12, "Punições aplicadas", 0]]]];
   const mostra = (i, v) => (v === "" || v == null ? "—" : i === 14 ? `${num(v)} h` : num(v));
   const variacao = (v, ant) => { if (typeof v !== "number" || typeof ant !== "number") return ["", 0]; const d = v - ant; if (!d) return ["igual", 0]; return [ant ? `${d > 0 ? "+" : "−"}${num(Math.round(Math.abs(d / ant) * 100))}%` : `+${num(d)}`, Math.sign(d)]; };
-  const comp = bloco("Comparativo", `${deAte}, comparado com os ${dias ? num(dias) + " dias" : "dias"} anteriores`); comp.classList.add("ad-comp");
+  const comp = bloco("Comparativo", `${deAte}, comparado com ${dias === 1 ? "o dia anterior" : `os ${num(dias)} dias anteriores`}`); comp.classList.add("ad-comp");
   GRUPOS_REL.forEach(([nome, itens]) => {
     const g2 = document.createElement("table"), cp = document.createElement("caption"); cp.textContent = nome; g2.append(cp);
     const hd = h("tr"); ["", "Agora", "Antes", ""].forEach((x) => hd.appendChild(h("th", null, x))); g2.append(hd);
-    const sep = h("tr"), sepT = h("th", null, nome); sepT.colSpan = 4; sep.append(sepT); t.append(sep);
     itens.forEach(([i, rot, bom]) => {
       const [, v, ant] = linhas[i], [tx, dir] = variacao(v, ant);
       const tr = h("tr"); tr.append(h("td", null, rot), h("td", "v", mostra(i, v)), h("td", "a", mostra(i, ant)), h("td", "d" + (dir && bom ? (dir === bom ? " bom" : " ruim") : ""), tx)); g2.append(tr);
-      const tp = h("tr"); [linhas[i][0], mostra(i, v), mostra(i, ant), tx || "—"].forEach((x) => tp.appendChild(h("td", null, x))); t.append(tp);
     });
     comp.append(g2);
   });
-  rel.appendChild(t);
-  if (topCid.length) {
-    rel.appendChild(h("p", null, `Cidades dos novos usuários: ${topCid.map(([c, n]) => `${c} (${n})`).join(", ")}.`));
+  let cidadesDoc = [];
+  lerCidadesNovas(P.de, P.ate).then((topCid) => {
+    if (!topCid.length) return;
+    cidadesDoc = topCid;
     const g3 = document.createElement("table"), cp = document.createElement("caption"); cp.textContent = "De onde vieram os novos"; g3.append(cp);
     topCid.forEach(([c, n]) => { const tr = h("tr"); tr.append(h("td", null, c), h("td", "v", num(n))); g3.append(tr); }); comp.append(g3);
-  }
+  }).catch((e) => console.warn("Cidades dos novos:", e));
   const ac = h("div", "ad-acoes");
-  const nomeP = typeof periodoRel === "object" ? "personalizado" : periodoRel + "d";
   const outras = [];
-  ac.append(btn("Salvar PDF", "pri", () => { registrar("relatorio_pdf", "", rotulo); window.print(); }),
-    btn("Baixar tudo (Excel)", "pri", () => baixarPlanilhaMulti(`relatorio-${nomeP}`, abas, capa)));
-  outras.push(btn("Resumo", "", () => baixarCSV(`relatorio-${nomeP}`, ["Indicador", "Período", "Período anterior"], linhas, { tipo: "coluna", titulo: `Relatório Help Floripa — ${rotulo}` })),
-    btn("Negócios", "", () => { baixarCSV("negocios", ["ID", "Nome", "Tipo", "Dono", "Cidade", "Nota", "Avaliações", "Criado", "Atualizado"], D.negocios.map((n) => { const r = D.notas.get("neg_" + n.id); return [n.id, n.nome || "", TIPOS_NEG[n.tipo] || n.tipo, pessoa(n.donoId).nome || n.donoId, nomeCidade(n.cidade), r?.total ? (r.soma / r.total).toFixed(2) : "", r?.total || 0, data(n.criadoEm), data(n.atualizadoEm)]; })); registrar("exportar", "negocios"); }),
-    btn("Denúncias", "", () => { baixarCSV("denuncias", ["Data", "Tipo", "Motivo", "Denunciado", "Por", "Situação", "Ação", "Trecho"], D.denuncias.map((x) => [dataHora(x.criadoEm), x.tipo, MOTIVOS_DEN[x.motivo] || x.motivo, pessoa(x.alvoId).nome || x.alvoId, pessoa(x.autorId).nome || x.autorId, x.status, x.acao || "", x.trecho || ""])); registrar("exportar", "denuncias"); }),
-    btn("Reclamações", "", () => { baixarCSV("reclamacoes", ["Aberta", "Cliente", "Negócio", "Motivo", "Situação", "Respondida", "Relato"], D.queixas.map((q) => [data(q.abertaEm), pessoa(q.autorId).nome || "", q.negocioNome || q.negocioId, MOTIVOS_QX[q.motivo] || q.motivo, q.status, q.resposta ? "sim" : "não", q.texto || ""])); registrar("exportar", "reclamacoes"); }));
+  // O documento é mais completo que a tela: traz também de onde são as pessoas, as publicações, a receita (donos) e o dia a dia.
+  capa.destaques = [0, 1, 2, 3].map((i) => linhas[i]);
+  capa.grupos = GRUPOS_REL.map(([nome, itens]) => [nome, itens.map(([i, , bom]) => [...linhas[i], bom])]);
+  const completo = () => {
+    const acum = acumulada(serieU, br.sd + somaDias(br.d, "", P.aAte)), pub = serieDe(S.posts, P.de, P.ate, mensal), un = mensal ? "Mês" : "Dia", extra = [];
+    const aba = (titulo, sub, cabecalho, l, tipo, o = {}) => ({ nome: titulo, titulo, sub, cabecalho, linhas: l, ...(tipo ? { grafico: { tipo, titulo } } : {}), ...o });
+    extra.push(aba("Total de usuários", "Crescimento acumulado", [un, "Total"], acum.map((p) => [p.rotulo, p.valor]), "linha", { total: false }), aba(`Publicações por ${un.toLowerCase()}`, "Diário", [un, "Publicações"], pub.map((p) => [p.rotulo, p.valor]), "linha"),
+      aba("Usuários por estado", "", ["Estado", "Pessoas"], porValor(br.uf).map(([u, n]) => [`${NOME_UF[u] || u} (${u})`, n]), "barra"), aba("Usuários por cidade", "", ["Cidade", "Pessoas"], porValor(br.cid), "barra"));
+    if (cidadesDoc.length) extra.push(aba("De onde vieram os novos", "Cidades com mais contas novas no período", ["Cidade", "Novos"], cidadesDoc, "barra"));
+    if (br.rec) { const m = serieDe(br.rec.d, P.de, P.ate, mensal); extra.push(aba("Receita no período", "Pagamentos confirmados. Visível só para os donos", [un, "Recebido (R$)"], m.map((p) => [p.rotulo, p.valor / 100]), mensal ? "coluna" : "linha")); }
+    const dd = D.estatisticas.filter((x) => x.id >= P.de && x.id <= P.ate).sort((a, b) => a.id.localeCompare(b.id)).slice(-31);
+    if (dd.length) extra.push(aba("Dia a dia", "Um retrato por dia", ["Dia", ...COL_DIA.map(([, r]) => r)], dd.map((d) => [d.id.split("-").reverse().join("/"), ...COL_DIA.map(([k]) => d[k] ?? "")]), "", { total: false }));
+    return { abas: [...abas, ...extra], capa: { ...capa, indicadores: linhas } };
+  };
+  topo.append(btnBaixar("relatorio", completo)); ac.append(btn("Conferir documento", "", () => conferirDocumento()));
+  outras.push(btn("Resumo", "", () => baixarCSV("resumo", ["Indicador", "Período", "Período anterior"], linhas, null, { titulo: "Resumo do período", periodo: capa.periodo })),
+    btn("Negócios", "", planilhaNegocios), btn("Denúncias", "", planilhaDenuncias), btn("Reclamações", "", planilhaReclamacoes));
   el.insertBefore(comp, g);
-  el.append(ac, dobra("Outras planilhas (Excel)", () => { const w = h("div", "ad-acoes"); w.append(...outras); return w; }), rel);
+  el.append(ac, dobra("Outras planilhas (Excel)", () => { const w = h("div", "ad-acoes"); w.append(...outras); return w; }));
   el.appendChild(historicoDiario());
 }
 
@@ -1925,7 +1879,7 @@ function historicoDiario() {
 }
 
 // ======================================================= REGISTRO E EQUIPE
-const NOMES_ACAO = { arquivo_bloqueado: "Bloqueou um arquivo", aviso: "Enviou aviso", suspender: "Suspendeu", banir: "Baniu", remover_sancao: "Removeu sanção", verificar: "Deu selo", liberar_nick: "Liberou um @", tirar_selo: "Tirou/recusou selo", remover_conteudo: "Removeu conteúdo", esconder_negocio: "Escondeu negócio", mostrar_negocio: "Mostrou negócio", esconder_publicacao: "Escondeu publicação", mostrar_publicacao: "Mostrou publicação", exportar: "Exportou dados", relatorio_pdf: "Gerou relatório", parceria: "Atualizou parceria", parceria_apagar: "Apagou parceria", suporte_resposta: "Respondeu chamado", suporte_pegar: "Pegou chamado da fila", suporte_fila: "Transferiu/escalou chamado", suporte_conversa: "Abriu conversa de suporte", suporte_fechado: "Fechou chamado", suporte_aberto: "Reabriu chamado", reporte_novo: "Reportou pessoa do suporte", cobrar_reclamacao: "Cobrou resposta de reclamação", reporte_em_analise: "Pôs reporte em análise", reporte_resolvido: "Resolveu reporte", reporte_descartado: "Descartou reporte", comunicado_novo: "Criou comunicado", comunicado_editar: "Editou comunicado", comunicado_on: "Pôs comunicado no ar", comunicado_off: "Tirou comunicado do ar", comunicado_apagar: "Apagou comunicado", denuncia_resolvida: "Resolveu denúncia", denuncia_descartada: "Descartou denúncia", denuncia_em_analise: "Pôs denúncia em análise", assumiu: "Assumiu", passou: "Passou para outra pessoa", liberou: "Liberou", tarefa_nova: "Criou tarefa", tarefa_editar: "Editou tarefa", tarefa_a_fazer: "Voltou tarefa", tarefa_fazendo: "Começou tarefa", tarefa_feito: "Concluiu tarefa", tarefa_apagar: "Apagou tarefa", nota_interna: "Escreveu nota interna", entrou: "Entrou no painel", banir_programa: "Baniu de um programa", punir_ma_fe: "Puniu má-fé ao anunciar", tirar_negocios_sem_verificacao: "Tirou do ar negócios sem verificação", plano_ativar: "Ativou plano", plano_recusar: "Recusou pedido de plano", plano_encerrar: "Encerrou plano", negociacao_aprovar: "Aprovou negociação de plano", negociacao_recusar: "Não aprovou negociação de plano", negociacao_conversa: "Negociou plano", plano_ajustar: "Ajustou plano", verificacao_aprovar: "Aprovou verificação", verificacao_recusar: "Recusou verificação", apagar_conta: "Apagou conta", migrar_fotos: "Passou fotos para o Storage", recalcular_estrelas: "Recalculou estrelas", pagamento_ocorrencia: "Pagamento para conferir", pagamento_resolvido: "Resolveu pagamento", arquivo_recusado: "Apagou arquivo falso (servidor)" };
+const NOMES_ACAO = { documento: "Baixou documento", arquivo_bloqueado: "Bloqueou um arquivo", aviso: "Enviou aviso", suspender: "Suspendeu", banir: "Baniu", remover_sancao: "Removeu sanção", verificar: "Deu selo", liberar_nick: "Liberou um @", tirar_selo: "Tirou/recusou selo", remover_conteudo: "Removeu conteúdo", esconder_negocio: "Escondeu negócio", mostrar_negocio: "Mostrou negócio", esconder_publicacao: "Escondeu publicação", mostrar_publicacao: "Mostrou publicação", exportar: "Exportou dados", relatorio_pdf: "Gerou relatório", parceria: "Atualizou parceria", parceria_apagar: "Apagou parceria", suporte_resposta: "Respondeu chamado", suporte_pegar: "Pegou chamado da fila", suporte_fila: "Transferiu/escalou chamado", suporte_conversa: "Abriu conversa de suporte", suporte_fechado: "Fechou chamado", suporte_aberto: "Reabriu chamado", reporte_novo: "Reportou pessoa do suporte", cobrar_reclamacao: "Cobrou resposta de reclamação", reporte_em_analise: "Pôs reporte em análise", reporte_resolvido: "Resolveu reporte", reporte_descartado: "Descartou reporte", comunicado_novo: "Criou comunicado", comunicado_editar: "Editou comunicado", comunicado_on: "Pôs comunicado no ar", comunicado_off: "Tirou comunicado do ar", comunicado_apagar: "Apagou comunicado", denuncia_resolvida: "Resolveu denúncia", denuncia_descartada: "Descartou denúncia", denuncia_em_analise: "Pôs denúncia em análise", assumiu: "Assumiu", passou: "Passou para outra pessoa", liberou: "Liberou", tarefa_nova: "Criou tarefa", tarefa_editar: "Editou tarefa", tarefa_a_fazer: "Voltou tarefa", tarefa_fazendo: "Começou tarefa", tarefa_feito: "Concluiu tarefa", tarefa_apagar: "Apagou tarefa", nota_interna: "Escreveu nota interna", entrou: "Entrou no painel", banir_programa: "Baniu de um programa", punir_ma_fe: "Puniu má-fé ao anunciar", tirar_negocios_sem_verificacao: "Tirou do ar negócios sem verificação", plano_ativar: "Ativou plano", plano_recusar: "Recusou pedido de plano", plano_encerrar: "Encerrou plano", negociacao_aprovar: "Aprovou negociação de plano", negociacao_recusar: "Não aprovou negociação de plano", negociacao_conversa: "Negociou plano", plano_ajustar: "Ajustou plano", verificacao_aprovar: "Aprovou verificação", verificacao_recusar: "Recusou verificação", apagar_conta: "Apagou conta", migrar_fotos: "Passou fotos para o Storage", recalcular_estrelas: "Recalculou estrelas", pagamento_ocorrencia: "Pagamento para conferir", pagamento_resolvido: "Resolveu pagamento", arquivo_recusado: "Apagou arquivo falso (servidor)" };
 // Alvo do registro em texto de gente: a pessoa (link para a ficha), ou o item que a equipe assumiu/passou
 // ("suporte:ID" vira "Chamado #ABC123 · assunto", "denuncias:..." vira "Denúncia · motivo · pessoa"), ou a lista exportada.
 const LISTAS_EXPORT = { usuarios: "Lista de usuários", negocios: "Lista de negócios", denuncias: "Lista de denúncias", reclamacoes: "Lista de reclamações" };
@@ -1957,6 +1911,7 @@ function alvoLegivel(x) {
   if (col === "denuncias" || col === "denuncia") { const d = D.denuncias.find((z) => z.id === id); const tipo = (id.split("_")[0] || "").replace(/^\w/, (l) => l.toUpperCase()); return { texto: `Denúncia${tipo ? " de " + tipo.toLowerCase() : ""}${d ? " · " + (MOTIVOS_DEN[d.motivo] || d.motivo) : ""}`, sub: d ? `contra ${pessoa(d.alvoId).nome || "conta"}` : "", ir: "denuncias" }; }
   if (col === "parcerias" || col === "parceria") { const pp = D.parcerias.find((z) => z.id === id); return { texto: `Proposta${pp ? " · " + (pp.empresa || pp.nome) : ""}`, ir: "parcerias" }; }
   if (col === "reportes") return { texto: "Reporte do suporte", ir: "denuncias:reportes" };
+  if (/^HF-[2-9A-Z]{4}-[2-9A-Z]{4}$/.test(a)) return { texto: a };
   if (LISTAS_EXPORT[a]) return { texto: LISTAS_EXPORT[a] };
   if (/^[A-Za-z0-9]{20,40}$/.test(a)) return { texto: "Conta não carregada", sub: "ID " + a.slice(0, 6) + "…", uid: a };
   if (/@/.test(a)) return { texto: a };

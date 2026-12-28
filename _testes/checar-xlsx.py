@@ -16,7 +16,7 @@ nomes = z.namelist()
 if nomes[0] != "[Content_Types].xml": erros.append("[Content_Types].xml não é o primeiro")
 if len(set(nomes)) != len(nomes): erros.append("partes repetidas no zip")
 docs = {}
-for n in nomes:
+for n in (x for x in nomes if not x.endswith(".jpeg")):
     try: docs[n] = etree.fromstring(z.read(n))
     except Exception as e: erros.append(f"XML mal formado {n}: {e}")
 ct = docs["[Content_Types].xml"]

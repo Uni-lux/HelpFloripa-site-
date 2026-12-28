@@ -20,7 +20,8 @@
         "cp presentes-base.js functions/presentes-base.js",
         "cp agendadas.js functions/agendadas.js",
         "cp ritmo.js functions/ritmo.js",
-        "cp anti-trava.js functions/anti-trava.js"
+        "cp anti-trava.js functions/anti-trava.js",
+        "cp resumo-base.js functions/resumo-base.js"
       ]
     }
   ],
