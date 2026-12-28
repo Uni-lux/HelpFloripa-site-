@@ -71,7 +71,7 @@ async function rede() {
   const lugares = (alvo) => alvo.evaluate(() => [...document.querySelectorAll("#barraRede a")].map((a) => { const b = (a.querySelector(".bi, .mini-av")).getBoundingClientRect(); return `${a.dataset.barra}:${Math.round(b.left)},${Math.round(innerHeight - b.top)},${Math.round(b.width)}`; }).join(" "));
   const daRede = await lugares(q(/usuarios\.html/));
   for (const k of ["explorar", "comunidade"]) {
-    await q(/usuarios\.html/).tap("#barraRede [data-barra=inicio]"); await ate(async () => !!q(/index\.html/) && await p.evaluate(() => !!document.querySelector(".pagina-cima.por-cima")), 15000); await p.waitForTimeout(1200);
+    await q(/usuarios\.html/).tap("#barraRede [data-barra=inicio]"); await ate(async () => !!q(/index\.html/) && await p.evaluate(() => !!document.querySelector(".pagina-cima.por-cima")), 15000); await ate(async () => p.frames().filter((x) => /index\.html/.test(x.url())).length === 1, 6000); await p.waitForTimeout(700); // a página fechada pelo voltar só sai do quadro 1,5 s depois
     if (k === "explorar") { const l = await lugares(q(/index\.html/)); ok(l === daRede, `Início: ícones no mesmo lugar da rede\n    ${l}\n    ${daRede}`); }
     await q(/index\.html/).tap(`#barraRede [data-barra=${k}]`); await ate(async () => (await volta()) === `false ${k}`, 8000); ok((await volta()) === `false ${k}`, `Início → ${k} (${await volta()})`);
     await p.evaluate(() => window.__hfShell.ir("perfil")); await p.waitForTimeout(900);
