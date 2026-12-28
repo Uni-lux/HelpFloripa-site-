@@ -8,12 +8,12 @@
 import { buscarReclamacoes, linkReclamacao } from "./avisos-reclamacoes.js?v=18";
 import { buscarItensEquipe, linkEquipe } from "./avisos-equipe.js?v=3";
 import { enquetesEncerradas } from "./enquetes.js?v=7";
-import { avisoPlano } from "./planos-base.js?v=17";
+import { avisoPlano } from "./planos-base.js?v=18";
 import { docsComValidade, docsPorIds, esquecer } from "./leituras.js?v=9";
 import { lerReacoesFlash } from "./flash-avisos.js?v=4";
 import { fontesDoSino, lerFonte } from "./sino-fontes.js?v=2";
 import { criarLista, svg, toastNt, menuNt, esqueletoNt } from "./avisos-lista.js?v=31";
-import { textoAviso, detalheEnquete, guardarCopia, lerCopia, criarMiniaturas } from "./avisos-copia.js?v=1";
+import { textoAviso, detalheEnquete, guardarCopia, lerCopia, criarMiniaturas } from "./avisos-copia.js?v=2";
 import { casca } from "./quadro-rede.js?v=6";
 import { ligarPuxar } from "./puxar-atualizar.js?v=29";
 import { haNovidade } from "./novidades.js?v=1";

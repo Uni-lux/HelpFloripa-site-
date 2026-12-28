@@ -21,9 +21,9 @@ import { textoDoFlash, guardarParaAbrir } from "./flash-direto.js?v=1";
 ligarQuadro(); // dentro da rede (rede.html): os itens da barra trocam de aba sem recarregar
 ligarDeslizarFlash(); // deslizar para o lado na lista de conversas troca de aba da barra de baixo
 import { conferirEmail, emailPendente, MSG_EMAIL, midiaSegura, mostrarAvisoEmail } from "./seguranca.js?v=8";
-import { confirmarHF as confirmarNaPagina } from "./confirmar.js?v=31";
+import { confirmarHF as confirmarNaPagina } from "./confirmar.js?v=32";
 import { relogioDe, ufDe } from "./fuso.js?v=1";
-import { textoChamada, descreverChamada, duracaoTexto, aquecerLigacao, avisarMensagemJa } from "./chamadas.js?v=47";
+import { textoChamada, descreverChamada, duracaoTexto, aquecerLigacao, avisarMensagemJa } from "./chamadas.js?v=48";
 import { arquivadaPara } from "./mensagens-novas.js?v=4";
 import { avaliarNegocio, avaliarCliente, estrelas, whatsAvaliacao, TIPOS_NEGOCIO, lerResumos, media, notaTexto } from "./avaliacoes.js?v=34";
 import { buscarPessoas } from "./pessoas.js?v=11";
@@ -31,7 +31,7 @@ import { docComValidade, docsComValidade, docsPorIds } from "./leituras.js?v=9";
 import { codigoPix, tipoChavePix } from "./pix.js?v=3";
 import { valorBR } from "./valor-br.js?v=1"; // "50,00" e "50.00" são cinquenta reais
 import { copiarTexto } from "./copiar.js?v=1";
-import { semPausados, lerPlano, nivelPlano } from "./planos-base.js?v=17";
+import { semPausados, lerPlano, nivelPlano } from "./planos-base.js?v=18";
 import { acompanharEnvio } from "./envio-fundo.js?v=3";
 import { agrupar, haQuanto, anotarLeitura, vistaEm, juntarTentativas } from "./chat-midia.js?v=1";
 import { comRitmo, prepararRitmo } from "./ritmo.js?v=8";
@@ -43,8 +43,8 @@ import { lerLista, guardarLista, apagarListas, lerConversa, guardarConversa, jun
 import { sincronizarMensagens } from "./sincronia-msgs.js?v=6"; // mensagens baixadas em segundo plano (WhatsApp)
 import { EMOJI_CATS, buscarEmojis, listaDa, emojisRecentes, usarEmoji, soEmojis, tonsDe, comTom, guardarTom } from "./emojis.js?v=2";
 import { NOME_FIG, ehFigurinha, minhasFigurinhas, guardarFigurinha, atualizarFigurinha, apagarFigurinha, usarFigurinha, jaGuardada, pacoteHelp, paraDataUrl, prepararArquivo, criarFigurinha } from "./figurinhas.js?v=2";
-import { editarImagem, dataUrlParaBlob } from "./editor-imagem.js?v=11";
-import { abrirQueixa } from "./queixas.js?v=55";
+import { editarImagem, dataUrlParaBlob } from "./editor-imagem.js?v=12";
+import { abrirQueixa } from "./queixas.js?v=56";
 import { corrigirTexto, carregarLexico } from "./corretor.js?v=15";
 import { iconeEl, iconeSos, iconePresente, iconeMimo } from "./icones-hf.js?v=4";
 import { MIMOS } from "./presentes-base.js?v=2";
@@ -2940,7 +2940,7 @@ function renderizarMensagens(chegouDoOutro) {
   usar("fixo:aviso", noFixo("fixo:aviso", () => {
     const aviso = document.createElement("div");
     aviso.className = "aviso-cripto";
-    aviso.textContent = "Só você e a outra pessoa conseguem abrir esta conversa no site. As mensagens não têm criptografia de ponta a ponta: não compartilhe senhas, códigos ou dados de cartão.";
+    aviso.textContent = "Só você e a outra pessoa conseguem abrir esta conversa no Help Floripa. As mensagens não têm criptografia de ponta a ponta: não compartilhe senhas, códigos ou dados de cartão.";
     return aviso;
   }));
 
@@ -3578,7 +3578,7 @@ async function guardarNasNotas(m) {
 }
 async function denunciarMensagem(m) {
   if (!ativa) return;
-  const { abrirDenuncia } = await import("./denuncias.js?v=32");
+  const { abrirDenuncia } = await import("./denuncias.js?v=33");
   const outro = ativa.outroId;
   // Contexto para a equipe: até 5 mensagens antes e 5 depois (só os ids; o painel lê do servidor).
   const salvas = mensagens.filter((x) => !x.pendente);
@@ -3814,7 +3814,7 @@ const maiusc = (t) => String(t).charAt(0).toUpperCase() + String(t).slice(1);
 let vitrineMod = null;
 function carregarVitrine() {
   if (!document.querySelector("link[data-vitrine]")) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "vitrine.css?v=47"; l.dataset.vitrine = ""; document.head.appendChild(l); }
-  return (vitrineMod ||= import("./vitrine.js?v=172"));
+  return (vitrineMod ||= import("./vitrine.js?v=173"));
 }
 function usarCartaoNaConversa(uid, cartao) {
   document.querySelectorAll(".vt-modal").forEach((m) => m.remove());
@@ -5919,13 +5919,13 @@ async function fazerLigacao(modo) {
   if (!ativa?.outroId) return;
   if (bloqueios.meus.has(ativa.outroId) || bloqueios.deles?.has?.(ativa.outroId)) { toast("Não é possível ligar para esta pessoa."); return; }
   const conv = ativa.id;
-  const { ligar } = await import("./chamadas.js?v=47");
+  const { ligar } = await import("./chamadas.js?v=48");
   const r = await ligar({ para: ativa.outroId, nome: ativa.nome, foto: ativa.foto, conv, tipo: modo });
   if (r.status === "erro") { toast(r.erro); return; }
   if (r.status === "cruzada") return; // a pessoa ligou ao mesmo tempo: vale a ligação dela, e o cartão também
   try {
     await publicarCartaoChamada(conv, { modo, resultado: r.status, duracao: r.duracaoSeg || 0 }, r.idNativa);
-    if (r.idNativa) (await import("./chamadas.js?v=47")).nativaCartaoFeito(r.idNativa);
+    if (r.idNativa) (await import("./chamadas.js?v=48")).nativaCartaoFeito(r.idNativa);
   } catch (e) { console.warn("[Chamada] cartão", e); }
 }
 // Um cartão por ligação: o id da mensagem é o da chamada. O app guarda o resultado até a página confirmar que escreveu; se ela
@@ -5944,7 +5944,7 @@ async function publicarCartaoChamada(conv, { modo, resultado, duracao }, idChama
 // Ligação feita pelo app que terminou com outra página aberta: o cartão que faltou entra agora.
 async function cartoesDeLigacoesNativas() {
   if (window.top !== window && !window.__hfShell && !window.parent?.__hfShell) return;
-  const { cartoesPendentesNativa } = await import("./chamadas.js?v=47");
+  const { cartoesPendentesNativa } = await import("./chamadas.js?v=48");
   await cartoesPendentesNativa(eu?.uid, (p) => publicarCartaoChamada(p.conv, { modo: p.modo === "video" ? "video" : "audio", resultado: String(p.status || "encerrada"), duracao: Number(p.duracaoSeg) || 0 }, p.id));
 }
 $("btnLigar").addEventListener("click", () => fazerLigacao("audio"));
@@ -6583,7 +6583,7 @@ $("inputFundoFoto").addEventListener("change", async () => {
   $("inputFundoFoto").value = "";
   if (!arquivo) return;
   try {
-    const { editarImagem } = await import("./editor-imagem.js?v=11");
+    const { editarImagem } = await import("./editor-imagem.js?v=12");
     // A moldura tem o formato da área da conversa nesta tela.
     const area = document.querySelector(".chat");
     const larg = area.offsetWidth || window.innerWidth;
@@ -6641,7 +6641,7 @@ const TX_PUSH = {
   ligado: ["Ligadas", "Ligadas"],
   desligado: ["Desligadas", "Desligadas"],
   instalar: ["No iPhone, instale na tela de início", ""],
-  indisponivel: ["Só com o site aberto", ""]
+  indisponivel: ["Só com o Help Floripa aberto", ""]
 };
 let dadosPush = {}, vezNotif = 0;
 function pintarStatusNotificacao() {
@@ -6674,7 +6674,7 @@ function pintarStatusNotificacao() {
     $("cfgJanelinha").hidden = !r?.existe;
     $("cfgJanelinhaTx").textContent = r?.permitida === false ? "Desligada · toque para ligar" : "Ligada";
   }).catch(() => {});
-  import("./push.js?v=19").then((m) => { push = m; pintar(); }).catch(() => { falhou = true; pintar(); });
+  import("./push.js?v=20").then((m) => { push = m; pintar(); }).catch(() => { falhou = true; pintar(); });
   setTimeout(() => { if (!conta) { falhou = true; pintar(); } }, 8000);
   docRapido(fb, fb.doc(fb.db, "usuarios", eu.uid), daConta).then(daConta).catch(() => { falhou = true; pintar(); });
 }
@@ -6682,7 +6682,7 @@ $("cfgPush").addEventListener("change", async () => {
   const quer = $("cfgPush").checked;
   $("cfgPush").disabled = true; vezNotif++; // uma conferência no meio não desfaz a escolha
   try {
-    const push = await import("./push.js?v=19");
+    const push = await import("./push.js?v=20");
     const e = quer ? await push.ativarPush(fb, eu.uid, dadosPush) : await push.desativarPush(fb, eu.uid, dadosPush);
     toast(e === "ligado" ? "Notificações ligadas neste aparelho" : e === "bloqueado" ? "O aparelho está bloqueando as notificações." : quer ? "As notificações não foram ligadas." : "Notificações desligadas neste aparelho");
   } catch (x) { console.warn("Notificações:", x?.message || x); toast("Não foi possível mudar agora. Tente de novo."); }
@@ -6720,7 +6720,7 @@ function marcarPresenca() {
 // Sair da conta (fim das configurações), com confirmação
 // ======================================================
 // A mesma janela "Sair da conta?" do menu e das configurações do perfil (confirmar.js).
-$("btnSairConta").addEventListener("click", () => import("./confirmar.js?v=31").then((m) => m.sairDaConta({ antes: () => { try { sessionStorage.removeItem(CHAVE_AVAL); } catch {} } })));
+$("btnSairConta").addEventListener("click", () => import("./confirmar.js?v=32").then((m) => m.sairDaConta({ antes: () => { try { sessionStorage.removeItem(CHAVE_AVAL); } catch {} } })));
 
 // ======================================================
 // Atendimento do negócio (configurações)

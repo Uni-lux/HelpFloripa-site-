@@ -750,7 +750,7 @@ function montarGaveta(ctx, botoes, pintarControles) {
   const sinal = el("span", "hfl-sinal"); sinal.append(el("i"), el("i"), el("i"));
   const txtCon = el("span", null, "Medindo a conexão…"); conexao.append(sinal, txtCon);
   const extra = (icone, rotulo, fn) => { const b = el("button", "hfl-extra"); b.type = "button"; b.innerHTML = svg(icone); b.append(rotulo); b.addEventListener("click", fn); return b; };
-  const usarSite = extra("site", "Usar o site", () => { mudar(false); minimizar(ctx); });
+  const usarSite = extra("site", "Usar o app", () => { mudar(false); minimizar(ctx); });
   const previa = extra("previa", "Minha imagem", () => { ctx.semPrevia = !ctx.semPrevia; pintarControles(); });
   const extras = el("div", "hfl-extras"); extras.append(usarSite, previa);
   dentro.append(el("div", "hfl-gav-sep"), conexao, extras);
@@ -870,7 +870,7 @@ function controles(ctx, encerrar) {
         tela.local.srcObject = midiaRef.m; tela.local.style.transform = frente ? "scaleX(-1)" : "none";
       }
     } catch (e) {
-      tela.situacao.dataset.aviso = e?.message === "sem-video" ? "A outra pessoa está com uma versão antiga do site" : "Não foi possível ligar a câmera";
+      tela.situacao.dataset.aviso = e?.message === "sem-video" ? "A outra pessoa está com uma versão antiga do Help Floripa" : "Não foi possível ligar a câmera";
       setTimeout(() => delete tela.situacao.dataset.aviso, 2600);
     } finally { ocupadoCam = false; pintar(); ctx.enviarEstado(); }
   });

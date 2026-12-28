@@ -3,7 +3,7 @@
 // Estado (D), utilitários, janelas, ações de moderação (todas registradas
 // em admin_log) e a ficha completa do usuário.
 // =====================================================
-import { confirmarHF, avisoHF } from "./confirmar.js?v=31";
+import { confirmarHF, avisoHF } from "./confirmar.js?v=32";
 import { completarGuardados } from "./guardar.js?v=1";
 import { chamarFuncao } from "./funcoes.js?v=9";
 // Moderação pelo servidor (função "moderacao"): confere o papel, faz a mudança e grava o registro de ações.
@@ -318,7 +318,7 @@ export async function darSeloDireto(uid) {
 
 // Fluxos com janela (usados na ficha, nas denúncias e nas verificações)
 export async function fluxoAviso(uid) {
-  const v = await modal({ titulo: "Enviar aviso", texto: "A pessoa vê o aviso na próxima vez que abrir o site.", campos: [
+  const v = await modal({ titulo: "Enviar aviso", texto: "A pessoa vê o aviso na próxima vez que abrir o Help Floripa.", campos: [
     { nome: "tipo", rotulo: "Tipo", tipo: "select", opcoes: [["info", "Informativo"], ["alerta", "Alerta (comportamento)"], ["grave", "Grave (última chance)"]] },
     { nome: "titulo", rotulo: "Título", max: 120, obrigatorio: true, dica: "Ex.: Evite combinar pagamento fora do chat" },
     { nome: "texto", rotulo: "Mensagem", tipo: "textarea", obrigatorio: true }
@@ -362,7 +362,7 @@ export async function abrirConversaSuporte(uid) {
 export async function fluxoSancao(uid, tipoInicial = "suspensao") {
   const banir = tipoInicial === "banimento";
   const v = await modal({ titulo: banir ? "Banir conta" : "Suspender conta",
-    texto: banir ? "A pessoa não consegue publicar, mandar mensagens, avaliar nem anunciar, e tudo dela some do site. Recebe um aviso com o motivo e pode contestar no suporte." : "Durante a suspensão a pessoa não age no site e o conteúdo dela fica escondido. Tudo volta sozinho no fim do prazo.",
+    texto: banir ? "A pessoa não consegue publicar, mandar mensagens, avaliar nem anunciar, e tudo dela some do Help Floripa. Recebe um aviso com o motivo e pode contestar no suporte." : "Durante a suspensão a pessoa não age no Help Floripa e o conteúdo dela fica escondido. Tudo volta sozinho no fim do prazo.",
     campos: [
       ...(banir ? [] : [{ nome: "dias", rotulo: "Duração", tipo: "select", opcoes: [["1", "1 dia"], ["3", "3 dias"], ["7", "7 dias"], ["15", "15 dias"], ["30", "30 dias"], ["90", "90 dias"]], valor: "7" }]),
       { nome: "motivo", rotulo: "Motivo (a pessoa vai ver)", tipo: "textarea", obrigatorio: true, max: 500 }
@@ -437,7 +437,7 @@ export async function abrirFicha(uid) {
   if (mod && p.verificado) bt("Tirar selo", "", async () => { if (!(await confirmarHF({ titulo: "Tirar o selo?", texto: "O perfil deixa de aparecer como verificado.", ok: "Tirar o selo", icone: "olhoOff" }))) return false; await definirSelo(uid, false); toast("Selo retirado"); return true; });
   else if ((C.papel || "suporte") === "dono") bt("Dar selo direto", "", async () => { if (!(await darSeloDireto(uid))) return false; toast("Perfil verificado"); return true; });
   else if (mod && D.pendVerif.includes(uid)) bt("Ver pedido de verificação", "", () => { C.irPara("verificacoes"); return false; });
-  const ver = h("a", "ad-bt", "Ver perfil no site"); ver.href = `usuarios.html?perfil=${encodeURIComponent(uid)}`; ver.target = "_blank"; ac.appendChild(ver);
+  const ver = h("a", "ad-bt", "Ver perfil no Help Floripa"); ver.href = `usuarios.html?perfil=${encodeURIComponent(uid)}`; ver.target = "_blank"; ac.appendChild(ver);
   if (p.email) { const em = h("a", "ad-bt", "E-mail"); em.href = `mailto:${p.email}`; ac.appendChild(em); }
   // Apagar a conta (só os donos): a mesma limpeza da exclusão automática, pela Cloud Function apagarConta.
   if ((C.papel || "suporte") === "dono" && uid !== C.eu.uid && !D.admins.some((a) => a.id === uid)) bt("Apagar conta", "perigo", () => apagarContaPeloPainel(uid, p));
@@ -725,6 +725,44 @@ async function chamarApagarConta(dados) {
   });
   const { m, f } = await fnsConta;
   return (await m.httpsCallable(f, "apagarConta", { timeout: 320000 })(dados)).data;
+}
+// Contas apagadas pela metade (direto no banco ou só o login): o perfil continua aparecendo e o @ fica ocupado.
+// O servidor acha e confere cada uma de novo antes de apagar (functions/sobras.js).
+export async function limparContasApagadas(b) {
+  const rotulo = b.textContent, plural = (n, um, mais) => `${n} ${n === 1 ? um : mais}`;
+  try {
+    b.textContent = "Procurando…";
+    const { contas = [], presos = [] } = await chamarApagarConta({ acao: "sobras" });
+    b.textContent = rotulo;
+    if (!contas.length && !presos.length) { toast("Nada sobrou: todas as contas estão completas."); return false; }
+    const arroba = (l) => l.map((n) => "@" + n).join(" ");
+    const op = (c) => ["c:" + c.uid, [c.nome || c.email || (c.nicks.length ? "" : "Conta sem nome"), arroba(c.nicks)].filter(Boolean).join(" · ")];
+    const sobras = contas.filter((c) => c.tipo === "sobra"), comLogin = contas.filter((c) => c.tipo !== "sobra");
+    const campos = [];
+    if (sobras.length) campos.push({ nome: "sobras", tipo: "multi", rotulo: `Sem login (${sobras.length})`, opcoes: sobras.map(op), valor: sobras.map((c) => "c:" + c.uid) });
+    if (comLogin.length) campos.push({ nome: "comLogin", tipo: "multi", rotulo: `Sem cadastro, mas o login ainda existe (${comLogin.length})`, opcoes: comLogin.map(op), valor: [] });
+    if (presos.length) campos.push({ nome: "presos", tipo: "multi", rotulo: `@ antigo preso (${presos.length}): só o @ é liberado`, opcoes: presos.map((x) => ["n:" + x.nick, `@${x.nick} · ${x.nome || "sem nome"}`]), valor: [] });
+    const r = await modal({ titulo: "Contas apagadas pela metade", texto: "O que estiver marcado some de vez (perfil, publicações, negócios, fotos) e o @ fica livre. Não dá para desfazer.", campos, botao: "Apagar marcadas", perigo: true });
+    if (!r) return false;
+    const marc = [...(r.sobras || []), ...(r.comLogin || []), ...(r.presos || [])];
+    const uids = marc.filter((x) => x.startsWith("c:")).map((x) => x.slice(2)), nicks = marc.filter((x) => x.startsWith("n:")).map((x) => x.slice(2));
+    if (!marc.length) { toast("Nenhuma marcada: nada foi apagado."); return false; }
+    const t = { apagadas: 0, liberados: 0, puladas: 0, falhas: 0 }, pedidos = [];
+    for (let i = 0; i < uids.length; i += 5) pedidos.push({ uids: uids.slice(i, i + 5) });
+    for (let i = 0; i < nicks.length; i += 50) pedidos.push({ nicks: nicks.slice(i, i + 50) });
+    for (const p of pedidos) {
+      b.textContent = `Apagando… ${t.apagadas} de ${uids.length}`;
+      const x = await chamarApagarConta({ acao: "limparSobras", ...p }); for (const k in t) t[k] += x[k] || 0;
+      (p.uids || []).forEach((u) => D.pessoas.delete(u));
+    }
+    toast([`${plural(t.apagadas, "conta apagada", "contas apagadas")}, ${plural(t.liberados, "@ liberado", "@ liberados")}.`, t.falhas ? `${t.falhas} não deram certo: tente de novo.` : "", t.puladas ? `${t.puladas} não eram mais sobras.` : ""].filter(Boolean).join(" "));
+    try { C.recarregar(false); } catch {}
+  } catch (e) {
+    // "Conta inválida" = a função no ar ainda é a de antes, que não conhece esta ação.
+    const velha = ["functions/not-found", "functions/unavailable", "functions/internal"].includes(e?.code) || /Conta inválida/.test(e?.message || "");
+    toast(velha ? "Falta publicar a função apagarConta (ou o servidor não respondeu)." : (e?.message || "Não foi possível agora."));
+  } finally { b.textContent = rotulo; }
+  return false;
 }
 async function apagarContaPeloPainel(uid, p) {
   const nome = p.nome || p.email || uid;

@@ -17,20 +17,20 @@ import {
   fotosDoPost, urlSegura, lerResumosEstrelas, escolherLocal as escolherLugar, CORES_FIG, temaFig, comMencoes, uidsMencionados,
   responderNoChat, cartaoRespostaCaixa, comPerfilDeQuemRespondeu, fecharFolha, ajudaPublico, votosDaEnquete
 , proteger, ehProtegido, ligarStorage, publicacaoGuardada, abrirCompositor, abrirCompositorCom
-} from "./rede.js?v=277";
+} from "./rede.js?v=278";
 import { FILTROS, semFiltro, aplicarFiltro, imagemFiltrada, FiltroGL } from "./filtros-foto.js?v=4";
-import { lerPlano, nivelPlano } from "./planos-base.js?v=17";
+import { lerPlano, nivelPlano } from "./planos-base.js?v=18";
 import { combinaPublico, leitorDe, temPublico, resumoPublico, publicoParaGravar } from "./publico-alvo.js?v=1";
-import { escolherPublico } from "./publico-tela.js?v=8";
+import { escolherPublico } from "./publico-tela.js?v=9";
 import { lerLocal } from "./local-escolhido.js?v=3";
 import { comRitmo } from "./ritmo.js?v=8";
 import { lerFlashesVisiveis, privacidadeDoFlash } from "./flash-privado.js?v=1";
-import { flashesDoNegocio, avisarFlashNegocio } from "./flash-negocio.js?v=31";
+import { flashesDoNegocio, avisarFlashNegocio } from "./flash-negocio.js?v=32";
 import { minhaPosicao } from "./perto.js?v=3";
 import { lerFlashTexto, pegarGuardado } from "./flash-direto.js?v=1";
 import { criarPronto, criarNativo, esperaPronta } from "./criar-nativo.js?v=2";
 import { flashPronto, ligarFlashNativo } from "./flash-nativo.js?v=14";
-import { comoChegar } from "./como-chegar.js?v=15";
+import { comoChegar } from "./como-chegar.js?v=16";
 import { ehVideo, naMemoria, duracaoVideo, subirVideo, erroVideo, partesDoVideo, comTrecho, ligarTrecho, trechoDe, MAX_PARTES, PARTE_S, comCapa, capaDe, quadroDoVideo, capaValida } from "./video-arquivo.js?v=7";
 import { enviarEmSegundoPlano } from "./envio-fundo.js?v=3";
 import { arquivoPerigoso, AVISO_ARQUIVO } from "./anti-trava.js?v=1";
@@ -1498,7 +1498,7 @@ function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTex
   bTempo.addEventListener("click", () => { comTempo = comTempo === 0 ? 3 : comTempo === 3 ? 10 : 0; pintarTempo(); toast(comTempo ? `Temporizador: ${comTempo} segundos` : "Temporizador desligado"); });
   bLanterna.addEventListener("click", async () => {
     try { lanterna = !lanterna; await cam.stream.getVideoTracks()[0].applyConstraints({ advanced: [{ torch: lanterna }] }); bLanterna.classList.toggle("on", lanterna); bLanterna.replaceChildren(icone(lanterna ? "raio" : "raio-off", "i s")); }
-    catch { lanterna = false; toast("Este aparelho não deixa ligar a lanterna pelo site."); }
+    catch { lanterna = false; toast("Este aparelho não deixa ligar a lanterna pelo Help Floripa."); }
   });
   bDisparo.addEventListener("click", () => disparar());
   bFiltros.addEventListener("click", () => { filtrosAbertos = !filtrosAbertos; pintar(); });
@@ -2479,7 +2479,7 @@ function abrirCriador({ repost = null, post = null, imagem = null, selo: seloTex
       if (marcados.length) blocos.push(el("p", "figs-sec", "Marcados"), ...marcados.map(item));
       if (m.length) blocos.push(el("p", "figs-sec", "Seus negócios"), ...m.map(item));
       if (outros.length) blocos.push(el("p", "figs-sec", q ? "Encontrados" : "Outros negócios"), ...outros.map(item));
-      lista.replaceChildren(...(blocos.length ? blocos : [el("p", "figs-dica", q ? "Nenhum negócio com esse nome." : "Ainda não há negócios no site.")]));
+      lista.replaceChildren(...(blocos.length ? blocos : [el("p", "figs-dica", q ? "Nenhum negócio com esse nome." : "Ainda não há negócios no Help Floripa.")]));
     };
     busca.addEventListener("input", pintarL);
     pintarRodape(); pintarL();
@@ -5051,7 +5051,7 @@ function abrirVisor(uidInicial, { so = false, aoFechar = null, comecarEm = null,
       { rotulo: silenciado(s.autorId) ? "Mostrar os flashes de novo" : "Silenciar", icone: "restringir", fn: async () => { await alternarSilenciar(s.autorId, nome.textContent); fechar(); carregar(); } },
       // A denúncia é da pessoa, com o flash anotado (as regras não têm o tipo "flash"): a equipe abre feed.html?flash=ID.
       { rotulo: "Denunciar", icone: "alerta", perigo: true, fn: () => depois(async () => {
-        const { abrirDenuncia } = await import("./denuncias.js?v=32"); let vez = 0;
+        const { abrirDenuncia } = await import("./denuncias.js?v=33"); let vez = 0;
         await abrirDenuncia({ fb, eu, tipo: "perfil", alvoId: s.autorId, itemId: s.autorId, nomeAlvo: nome.textContent, trecho: `Flash ${s.id} (${new Date(ms(s.criadoEm) || Date.now()).toLocaleString("pt-BR")})${s.texto ? ": " + s.texto : ""}`.slice(0, 290), aoBloquear: async () => { if (await bloquear(s.autorId, nome.textContent)) { fechar(); carregar(); } } });
         const olho = setInterval(() => { if (document.querySelector(".hf-den-fundo") || ++vez < 3) return; clearInterval(olho); if (!fechado) solta(); }, 300);
       }) }

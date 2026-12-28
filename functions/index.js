@@ -735,10 +735,21 @@ export const migrarFotos = chamavel("migrarFotos", { region: REGIAO, memory: "1G
 // =====================================================
 import { getAuth } from "firebase-admin/auth";
 import { criarLimpeza } from "./limpeza-conta.mjs";
+import { listarSobras, limparSobras, UID_OK } from "./sobras.js";
 
 export const apagarConta = chamavel("apagarConta", { region: REGIAO, memory: "512MiB", timeoutSeconds: 300, maxInstances: 2 }, async (req) => {
-  if (!req.auth || !(await ehDono(req.auth.uid))) throw new HttpsError("permission-denied", "Só os donos do site apagam contas.");
-  const { uid, motivo = "" } = req.data || {};
+  if (!req.auth || !(await ehDono(req.auth.uid))) throw new HttpsError("permission-denied", "Só os donos do Help Floripa apagam contas.");
+  const { uid, motivo = "", acao = "" } = req.data || {};
+  // Contas apagadas pela metade (functions/sobras.js): listar e limpar.
+  if (acao === "sobras") return listarSobras({ db, auth: getAuth() });
+  if (acao === "limparSobras") {
+    const { uids = [], nicks = [] } = req.data;
+    if (![uids, nicks].every(Array.isArray) || uids.length > 10 || nicks.length > 50 || !uids.every((x) => typeof x === "string" && UID_OK.test(x)) || !nicks.every((x) => typeof x === "string" && /^[A-Za-z0-9._-]{1,60}$/.test(x))) throw new HttpsError("invalid-argument", "Escolha até 10 contas por vez.");
+    const porNome = (await db.doc(`usuarios/${req.auth.uid}`).get()).get("nome") || "";
+    const { limpar } = criarLimpeza({ db, auth: getAuth(), FieldValue, pegarBucket: async () => getStorage().bucket() });
+    const registrar = (a, alvo, detalhe) => db.collection("admin_log").add({ acao: a, alvo, detalhe: detalhe.slice(0, 1000), por: req.auth.uid, porNome, em: FieldValue.serverTimestamp() });
+    return limparSobras({ db, auth: getAuth(), limpar, registrar }, { uids: uids.filter((x) => x !== req.auth.uid), nicks });
+  }
   if (typeof uid !== "string" || !/^[A-Za-z0-9]{20,40}$/.test(uid)) throw new HttpsError("invalid-argument", "Conta inválida.");
   if (uid === req.auth.uid) throw new HttpsError("failed-precondition", "Você não pode apagar a sua própria conta por aqui.");
   if ((await db.doc(`admins/${uid}`).get()).exists) throw new HttpsError("failed-precondition", "Tire a pessoa da equipe antes de apagar a conta.");

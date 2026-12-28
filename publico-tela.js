@@ -141,7 +141,7 @@ export function escolherPublico(atual, ajuda) {
         const itens = modo === "automatico"
           ? ["Quem segue você vê na fileira do Flash", "Quem abre o seu perfil vê no anel da foto"]
           : [x.seguidores === "seguidores" ? "Só quem já segue você" : "Quem segue você e quem abre o seu perfil",
-            x.local === "brasil" ? "Em todo o Brasil" : "Só no lugar escolhido (o lugar do site ou a cidade do perfil)",
+            x.local === "brasil" ? "Em todo o Brasil" : "Só no lugar escolhido (o lugar do Help Floripa ou a cidade do perfil)",
             ...(x.idadeMin || x.idadeMax || x.genero ? ["Idade e gênero: só entra quem informou na conta"] : [])];
         const ul = el("ul", "pa-flash-lista");
         itens.forEach((t) => ul.appendChild(el("li", null, t)));
@@ -165,7 +165,7 @@ export function escolherPublico(atual, ajuda) {
         if (modo === "personalizado" && x.seguidores === "seguidores") notas.push(`Você tem ${num(a.seg)} ${a.seg === 1 ? "seguidor" : "seguidores"}.`);
         if (a.reduz) notas.push("Idade e gênero diminuem esse número: só entra quem informou.");
         if (a.muitas) notas.push("Raio grande: contamos as 300 cidades mais próximas.");
-        notas.push("Estimativa pelas contas com cidade no perfil. Pessoas que escolheram outro lugar no site também podem ver.");
+        notas.push("Estimativa pelas contas com cidade no perfil. Pessoas que escolheram outro lugar no Help Floripa também podem ver.");
         rNota.textContent = notas.join(" ");
       }).catch(() => { if (minha === vezAlcance) rAlc.replaceChildren(el("span", "pa-alc-rot", "Não foi possível calcular o alcance agora.")); });
     }

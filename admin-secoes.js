@@ -2,25 +2,25 @@
 // Painel do administrador — seções
 // =====================================================
 import { valorBR } from "./valor-br.js?v=1"; // vírgula ou ponto nos centavos
-import { confirmarHF } from "./confirmar.js?v=31";
+import { confirmarHF } from "./confirmar.js?v=32";
 import { cartaoComunicado } from "./comunicados.js?v=3";
 import { linha, linhaComparada, barras, cartao, destaque, num, baixarCSV } from "./graficos.js?v=7";
 import { baixarPlanilhaMulti } from "./planilha.js?v=5";
 import { buscarPessoas } from "./pessoas.js?v=11";
-import { montarChat, postarNaConversa, idPar } from "./admin-chat.js?v=113";
+import { montarChat, postarNaConversa, idPar } from "./admin-chat.js?v=114";
 import { CANAIS, canalDaFila, STATUS } from "./equipe-canais.js?v=2";
-import { verConteudoDenuncia } from "./admin-denuncia.js?v=67";
+import { verConteudoDenuncia } from "./admin-denuncia.js?v=68";
 import { prepararAnexo, blocoAnexo, previaAnexo, aceitos } from "./anexos-suporte.js?v=3";
 import { FILAS, filaDe, PRIORIDADES as PRIO_SUP, prioridadeChamado, situacaoPrazo, ordemFila } from "./suporte-fila.js?v=2";
 import { resolverCidade, textoCidade, NOME_UF } from "./endereco.js?v=1";
-import { PLANOS, ORDEM_PLANOS, DIAS_BONUS, nivelPlano, nomePlano, diasRestantes, creditoDias, descontoDe, valorPeriodo, nomeDocRenda, TIPOS_NEG as TIPOS_NEG_PL, NOMES_PERFIL, TIPOS_PERFIL, perfisDoPlano, mostraSelo, BAIXA_RENDA, precoBaixaRenda } from "./planos.js?v=72";
+import { PLANOS, ORDEM_PLANOS, DIAS_BONUS, nivelPlano, nomePlano, diasRestantes, creditoDias, descontoDe, valorPeriodo, nomeDocRenda, TIPOS_NEG as TIPOS_NEG_PL, NOMES_PERFIL, TIPOS_PERFIL, perfisDoPlano, mostraSelo, BAIXA_RENDA, precoBaixaRenda } from "./planos.js?v=73";
 import {
   C, D, h, ms, DIA, agora, data, dataHora, relativo, idade, nomeCidade, avatar, pessoaCel, selo, toast, modal, estado, ativoHa,
   TIPOS_NEG, MOTIVOS_DEN, MOTIVOS_QX, registrar, enviarAviso, fluxoAviso, fluxoSancao, tirarSancao, definirSelo, abrirFicha,
   PAPEIS, DESC_PAPEIS, pode, semPermissao, nomeEquipe, vendoAgora, marcarItem, seloResp, confirmarItem, controlesResp, espera,
   PRIORIDADES, editarTarefa, moverTarefa, garantirNegocios, garantirTodasPessoas, carregarPessoas, guardarPessoas, abrirConversaSuporte, banirPrograma, seloEmail,
-  esconderItem, mostrarItem, fnMod, opcoes as abrirMenu, dobra, botaoMais
-} from "./admin-base.js?v=67";
+  esconderItem, mostrarItem, fnMod, limparContasApagadas, opcoes as abrirMenu, dobra, botaoMais
+} from "./admin-base.js?v=68";
 import { completarGuardados } from "./guardar.js?v=1";
 import { chamarFuncao } from "./funcoes.js?v=9";
 
@@ -130,7 +130,7 @@ export function visao(el) {
     destaque({ rotulo: "Usuários", valor: n(cp.total), dica: `${num(n(cp.verificados))} verificados` }),
     destaque({ rotulo: "Novos (7 dias)", valor: novos7, antes: novos7a }),
     destaque({ rotulo: "Novos (30 dias)", valor: novos30, antes: novos30a }),
-    destaque({ rotulo: "Ativos hoje", valor: n(cp.ativos1), dica: "abriram o site nas últimas 24 h" }),
+    destaque({ rotulo: "Ativos hoje", valor: n(cp.ativos1), dica: "abriram o Help Floripa nas últimas 24 h" }),
     destaque({ rotulo: "Ativos (7 dias)", valor: n(cp.ativos7), dica: `${cp.total ? Math.round((n(cp.ativos7) / cp.total) * 100) : 0}% da base` }),
     destaque({ rotulo: "Ativos (30 dias)", valor: n(cp.ativos30) }),
     destaque({ rotulo: "Negócios", valor: D.contNeg.total ?? 0, dica: `${D.contNeg.anuncios ?? 0} anúncios de imóvel` }),
@@ -173,12 +173,12 @@ export function visao(el) {
   );
   conf.appendChild(mk); g.appendChild(conf);
   el.appendChild(g);
-  if (pode("moderar")) el.appendChild(dobra("App Check: aparelhos sem a prova do site", blocoAppCheck));
+  if (pode("moderar")) el.appendChild(dobra("App Check: aparelhos sem a prova do Help Floripa", blocoAppCheck));
 }
 
 // App Check: quantos aparelhos de verdade NÃO conseguiram a prova do site (cada um avisa 1 vez por sessão; função
 // appCheckFalha). Serve para decidir quando ligar o "Exigir" sem trancar ninguém do lado de fora.
-const NOMES_FALHA_AC = { "recaptcha-error": "reCAPTCHA bloqueado ou não carregou", "fetch-network-error": "Rede caiu ao pedir a prova", "fetch-status-error": "Google recusou a prova", throttled: "Muitas tentativas seguidas", tempo: "Demorou mais de 20 s", "sem-token": "Prova vazia", "initial-throttle": "Muitas tentativas seguidas", "use-before-activation": "Site antigo no aparelho" };
+const NOMES_FALHA_AC = { "recaptcha-error": "reCAPTCHA bloqueado ou não carregou", "fetch-network-error": "Rede caiu ao pedir a prova", "fetch-status-error": "Google recusou a prova", throttled: "Muitas tentativas seguidas", tempo: "Demorou mais de 20 s", "sem-token": "Prova vazia", "initial-throttle": "Muitas tentativas seguidas", "use-before-activation": "Versão antiga no aparelho" };
 function blocoAppCheck() {
   const b = h("div");
   const corpo = h("div", "ad-ac"); corpo.append(h("div", "ad-vazio mini", "Carregando..."));
@@ -254,7 +254,8 @@ export function usuarios(el, termo = "") {
     baixarCSV("usuarios", ["ID", "Nome", "@", "E-mail", "E-mail confirmado", "Telefone", "Cidade", "Idade", "Cadastro", "Último acesso", "Situação", "Verificado", "Negócios"], l.map((p) => [p.uid, p.nome || "", p.nickname || "", p.email || "", p.emailConfirmado === true ? "sim" : p.emailConfirmado === false ? "não" : "sem informação", p.telefone || "", nomeCidade(p.cidade), idade(p.dataNascimento) ?? "", data(p.criadoEm), data(p.ultimoAcesso), estado(p).t, p.verificado ? "sim" : "não", D.negocios.filter((n) => n.donoId === p.uid).length]));
     registrar("exportar", "usuarios", `${l.length} linhas`);
   });
-  const topoAcoes = h("div", "ad-acoes"); topoAcoes.append(busca, exportar);
+  const topoAcoes = h("div", "ad-acoes"); topoAcoes.classList.add("com-busca"); topoAcoes.append(busca, exportar);
+  if (pode("dono")) topoAcoes.append(btn("Contas apagadas", "", (b) => limparContasApagadas(b)));
   el.append(cab("Usuários", "", topoAcoes));
   const qtd = (v) => (v != null ? ` (${num(v)})` : "");
   const sancoesAtivas = [...D.sancoes.values()].filter((x) => x.tipo === "banimento" || ms(x.ate) > agora());
@@ -554,7 +555,7 @@ export function sancoes(el) {
   ativos.forEach(([uid, s]) => {
     const c = h("article", "ad-item"); const top = h("div", "cab"); top.append(pessoaCel(pessoa(uid)), selo(s.tipo === "banimento" ? "Banida" : `Suspensa até ${data(s.ate)}`, s.tipo === "banimento" ? "critico" : "serio"));
     c.append(top, h("div", "meta", `Motivo: ${s.motivo || "—"} · desde ${dataHora(s.em)}`));
-    const ac = h("div", "ad-acoes"); ac.append(btn("Ver ficha", "", () => abrirFicha(uid))); if (pode("moderar")) ac.append(btn("Remover sanção", "pri", async () => { if (!(await confirmarHF({ titulo: "Remover a restrição?", texto: "A conta volta a usar o site normalmente.", ok: "Remover", icone: "escudo", cor: "normal" }))) return; await tirarSancao(uid); toast("Sanção removida"); await C.recarregar(false); C.irPara("sancoes"); }));
+    const ac = h("div", "ad-acoes"); ac.append(btn("Ver ficha", "", () => abrirFicha(uid))); if (pode("moderar")) ac.append(btn("Remover sanção", "pri", async () => { if (!(await confirmarHF({ titulo: "Remover a restrição?", texto: "A conta volta a usar o Help Floripa normalmente.", ok: "Remover", icone: "escudo", cor: "normal" }))) return; await tirarSancao(uid); toast("Sanção removida"); await C.recarregar(false); C.irPara("sancoes"); }));
     c.appendChild(ac); lista.appendChild(c);
   });
   el.appendChild(lista);
@@ -955,7 +956,7 @@ export function suporte(el) {
     };
     const escalar = async () => {
       const v = await modal({ titulo: "Escalar o chamado", texto: "Para casos que você não pode resolver: a moderação (contas, conteúdo, golpes) ou os donos (pagamentos, planos, exceções) veem em \"Escalados para mim\".", campos: [
-        { nome: "para", rotulo: "Para quem", tipo: "select", valor: s.escalonadoPara || "moderacao", opcoes: [["moderacao", "Moderação"], ["donos", "Donos do site"], ["", "Tirar o escalonamento"]] }], botao: "Escalar" });
+        { nome: "para", rotulo: "Para quem", tipo: "select", valor: s.escalonadoPara || "moderacao", opcoes: [["moderacao", "Moderação"], ["donos", "Donos do Help Floripa"], ["", "Tirar o escalonamento"]] }], botao: "Escalar" });
       if (v) mexerFila({ escalonadoPara: v.para }, v.para ? `Escalado para ${v.para === "donos" ? "os donos" : "a moderação"}` : "Escalonamento retirado");
     };
     // Mandar o chamado (como cartão) para um canal ou para alguém da equipe.
@@ -1045,7 +1046,7 @@ function entradas() {
   ].filter((e) => ms(e.em));
 }
 export function planos(el) {
-  if (!pode("dono")) { el.appendChild(h("div", "ad-vazio", "Só os donos do site veem os planos e a receita.")); return; }
+  if (!pode("dono")) { el.appendChild(h("div", "ad-vazio", "Só os donos do Help Floripa veem os planos e a receita.")); return; }
   el.appendChild(cab("Planos e receita", ""));
   const pedidos = [...D.planosPedidos].sort((a, b) => ms(b.criadoEm) - ms(a.criadoEm));
   const pend = pedidos.filter((p) => p.status === "pendente").sort((a, b) => ms(a.criadoEm) - ms(b.criadoEm));
@@ -1450,7 +1451,7 @@ export function parcerias(el) {
     par("Nome", p.nome); par("Empresa", p.empresa); par("E-mail", p.email, p.email ? `mailto:${p.email}` : "");
     par("WhatsApp / telefone", p.telefone, tel.length >= 10 ? `https://wa.me/${tel.length <= 11 ? "55" + tel : tel}` : "");
     par("Cidade", p.cidade); par("Site ou Instagram", site, linkSite); par("Tipo", TIPO[p.tipo] || p.tipo);
-    if (p.uid) par("Conta no site", pessoa(p.uid).nome || p.uid);
+    if (p.uid) par("Conta no Help Floripa", pessoa(p.uid).nome || p.uid);
     par("Responsável", p.responsavel ? (p.responsavelNome || nomeEquipe(p.responsavel)) : "");
     par("Atualizada", p.atualizadoEm ? dataHora(p.atualizadoEm) : "");
     const msg = h("div", "ad-proposta-msg", p.mensagem || "");
@@ -1580,7 +1581,7 @@ export function verificacoes(el) {
       // Pedido antigo (sem formulário nem documento): as regras só deixam o dono aprovar.
       const antigo = !(v && D.verificacoes.includes(v)), soDono = antigo && C.papel !== "dono";
       if (menor) { apr.disabled = true; apr.title = "Menores de 18 anos não podem ser verificados"; }
-      else if (soDono) { apr.disabled = true; apr.title = "Pedido sem documento: só o dono do site pode aprovar"; c.appendChild(h("div", "ad-vf-nota", "Pedido sem documento: só o dono do site pode aprovar. Peça à pessoa que envie o pedido de novo pelo site, com o documento.")); }
+      else if (soDono) { apr.disabled = true; apr.title = "Pedido sem documento: só o dono do Help Floripa pode aprovar"; c.appendChild(h("div", "ad-vf-nota", "Pedido sem documento: só o dono do Help Floripa pode aprovar. Peça à pessoa que envie o pedido de novo pelo Help Floripa, com o documento.")); }
       ac.append(btn("Recusar", "perigo", () => recusar(p, v, menor ? "idade" : "")), apr);
     }
     c.appendChild(ac);
@@ -1713,7 +1714,7 @@ export function estatisticas(el) {
   const faixasAc = [["Hoje", 1], ["2 a 7 dias", 7], ["8 a 30 dias", 30], ["31 a 90 dias", 90], ["Mais de 90 dias", Infinity]];
   let ant = 0; const ac = faixasAc.map(([rot, d]) => { const v = psF.filter((p) => { const x = ms(p.ultimoAcesso); if (!x) return false; const dias = (agora() - x) / DIA; return dias <= d && dias > ant; }).length; ant = d; return { rotulo: rot, valor: v }; });
   ac.push({ rotulo: "Sem registro", valor: psF.filter((p) => !ms(p.ultimoAcesso)).length });
-  g.appendChild(addCartao({ titulo: "Último acesso", sub: "Quem voltou ao site e quando (\"sem registro\" inclui quem esconde o online)", cabecalho: ["Último acesso", "Pessoas"], linhas: ac.map((x) => [x.rotulo, x.valor]), desenhar: (a) => barras(a, { itens: ac }), nomeArquivo: "ultimo-acesso" }));
+  g.appendChild(addCartao({ titulo: "Último acesso", sub: "Quem voltou ao Help Floripa e quando (\"sem registro\" inclui quem esconde o online)", cabecalho: ["Último acesso", "Pessoas"], linhas: ac.map((x) => [x.rotulo, x.valor]), desenhar: (a) => barras(a, { itens: ac }), nomeArquivo: "ultimo-acesso" }));
   // idades
   const ids = psF.map((p) => idade(p.dataNascimento));
   const fx = [["16–17", 16, 17], ["18–24", 18, 24], ["25–34", 25, 34], ["35–44", 35, 44], ["45–54", 45, 54], ["55–64", 55, 64], ["65+", 65, 200]].map(([rotulo, a, b]) => ({ rotulo, valor: ids.filter((i) => i != null && i >= a && i <= b).length }));
@@ -1868,7 +1869,7 @@ export function relatorios(el) {
 }
 
 // ======================================================= REGISTRO E EQUIPE
-const NOMES_ACAO = { arquivo_bloqueado: "Bloqueou um arquivo", aviso: "Enviou aviso", suspender: "Suspendeu", banir: "Baniu", remover_sancao: "Removeu sanção", verificar: "Deu selo", tirar_selo: "Tirou/recusou selo", remover_conteudo: "Removeu conteúdo", esconder_negocio: "Escondeu negócio", mostrar_negocio: "Mostrou negócio", esconder_publicacao: "Escondeu publicação", mostrar_publicacao: "Mostrou publicação", exportar: "Exportou dados", relatorio_pdf: "Gerou relatório", parceria: "Atualizou parceria", parceria_apagar: "Apagou parceria", suporte_resposta: "Respondeu chamado", suporte_pegar: "Pegou chamado da fila", suporte_fila: "Transferiu/escalou chamado", suporte_conversa: "Abriu conversa de suporte", suporte_fechado: "Fechou chamado", suporte_aberto: "Reabriu chamado", reporte_novo: "Reportou pessoa do suporte", cobrar_reclamacao: "Cobrou resposta de reclamação", reporte_em_analise: "Pôs reporte em análise", reporte_resolvido: "Resolveu reporte", reporte_descartado: "Descartou reporte", comunicado_novo: "Criou comunicado", comunicado_editar: "Editou comunicado", comunicado_on: "Pôs comunicado no ar", comunicado_off: "Tirou comunicado do ar", comunicado_apagar: "Apagou comunicado", denuncia_resolvida: "Resolveu denúncia", denuncia_descartada: "Descartou denúncia", denuncia_em_analise: "Pôs denúncia em análise", assumiu: "Assumiu", passou: "Passou para outra pessoa", liberou: "Liberou", tarefa_nova: "Criou tarefa", tarefa_editar: "Editou tarefa", tarefa_a_fazer: "Voltou tarefa", tarefa_fazendo: "Começou tarefa", tarefa_feito: "Concluiu tarefa", tarefa_apagar: "Apagou tarefa", nota_interna: "Escreveu nota interna", entrou: "Entrou no painel", banir_programa: "Baniu de um programa", punir_ma_fe: "Puniu má-fé ao anunciar", tirar_negocios_sem_verificacao: "Tirou do ar negócios sem verificação", plano_ativar: "Ativou plano", plano_recusar: "Recusou pedido de plano", plano_encerrar: "Encerrou plano", negociacao_aprovar: "Aprovou negociação de plano", negociacao_recusar: "Não aprovou negociação de plano", negociacao_conversa: "Negociou plano", plano_ajustar: "Ajustou plano", verificacao_aprovar: "Aprovou verificação", verificacao_recusar: "Recusou verificação", apagar_conta: "Apagou conta", migrar_fotos: "Passou fotos para o Storage", recalcular_estrelas: "Recalculou estrelas", pagamento_ocorrencia: "Pagamento para conferir", pagamento_resolvido: "Resolveu pagamento", arquivo_recusado: "Apagou arquivo falso (servidor)" };
+const NOMES_ACAO = { arquivo_bloqueado: "Bloqueou um arquivo", aviso: "Enviou aviso", suspender: "Suspendeu", banir: "Baniu", remover_sancao: "Removeu sanção", verificar: "Deu selo", liberar_nick: "Liberou um @", tirar_selo: "Tirou/recusou selo", remover_conteudo: "Removeu conteúdo", esconder_negocio: "Escondeu negócio", mostrar_negocio: "Mostrou negócio", esconder_publicacao: "Escondeu publicação", mostrar_publicacao: "Mostrou publicação", exportar: "Exportou dados", relatorio_pdf: "Gerou relatório", parceria: "Atualizou parceria", parceria_apagar: "Apagou parceria", suporte_resposta: "Respondeu chamado", suporte_pegar: "Pegou chamado da fila", suporte_fila: "Transferiu/escalou chamado", suporte_conversa: "Abriu conversa de suporte", suporte_fechado: "Fechou chamado", suporte_aberto: "Reabriu chamado", reporte_novo: "Reportou pessoa do suporte", cobrar_reclamacao: "Cobrou resposta de reclamação", reporte_em_analise: "Pôs reporte em análise", reporte_resolvido: "Resolveu reporte", reporte_descartado: "Descartou reporte", comunicado_novo: "Criou comunicado", comunicado_editar: "Editou comunicado", comunicado_on: "Pôs comunicado no ar", comunicado_off: "Tirou comunicado do ar", comunicado_apagar: "Apagou comunicado", denuncia_resolvida: "Resolveu denúncia", denuncia_descartada: "Descartou denúncia", denuncia_em_analise: "Pôs denúncia em análise", assumiu: "Assumiu", passou: "Passou para outra pessoa", liberou: "Liberou", tarefa_nova: "Criou tarefa", tarefa_editar: "Editou tarefa", tarefa_a_fazer: "Voltou tarefa", tarefa_fazendo: "Começou tarefa", tarefa_feito: "Concluiu tarefa", tarefa_apagar: "Apagou tarefa", nota_interna: "Escreveu nota interna", entrou: "Entrou no painel", banir_programa: "Baniu de um programa", punir_ma_fe: "Puniu má-fé ao anunciar", tirar_negocios_sem_verificacao: "Tirou do ar negócios sem verificação", plano_ativar: "Ativou plano", plano_recusar: "Recusou pedido de plano", plano_encerrar: "Encerrou plano", negociacao_aprovar: "Aprovou negociação de plano", negociacao_recusar: "Não aprovou negociação de plano", negociacao_conversa: "Negociou plano", plano_ajustar: "Ajustou plano", verificacao_aprovar: "Aprovou verificação", verificacao_recusar: "Recusou verificação", apagar_conta: "Apagou conta", migrar_fotos: "Passou fotos para o Storage", recalcular_estrelas: "Recalculou estrelas", pagamento_ocorrencia: "Pagamento para conferir", pagamento_resolvido: "Resolveu pagamento", arquivo_recusado: "Apagou arquivo falso (servidor)" };
 // Alvo do registro em texto de gente: a pessoa (link para a ficha), ou o item que a equipe assumiu/passou
 // ("suporte:ID" vira "Chamado #ABC123 · assunto", "denuncias:..." vira "Denúncia · motivo · pessoa"), ou a lista exportada.
 const LISTAS_EXPORT = { usuarios: "Lista de usuários", negocios: "Lista de negócios", denuncias: "Lista de denúncias", reclamacoes: "Lista de reclamações" };
@@ -1952,7 +1953,7 @@ function detalheAcao(x) {
 // ======================================================= REGISTRO E HISTÓRICO (só donos)
 let abaRegistro = "pessoas", diaHistorico = "", quemRegistro = "";
 export function registro(el) {
-  if (!pode("dono")) { el.appendChild(h("div", "ad-vazio", "Só os donos do site veem o registro de ações.")); return; }
+  if (!pode("dono")) { el.appendChild(h("div", "ad-vazio", "Só os donos do Help Floripa veem o registro de ações.")); return; }
   el.appendChild(cab("Registro e histórico", ""));
   const fil = chips([["pessoas", "Por pessoa (dia)"], ["todas", "Todas as ações"]], abaRegistro, (v) => { abaRegistro = v; pintar(); });
   fil.style.marginBottom = "12px";
@@ -2217,7 +2218,7 @@ export function publicacoes(el) {
       }
       else if (p.mediaUrl) c.appendChild(h("div", "meta", p.mediaTipo === "video" ? "(vídeo)" : "(mídia)"));
       const ac = h("div", "ad-acoes");
-      const ver = h("a", "ad-bt mini", "Abrir no site"); ver.href = `usuarios.html?perfil=${encodeURIComponent(p.autorId)}`; ver.target = "_blank"; ver.textContent = "Ver perfil do autor"; ac.appendChild(ver);
+      const ver = h("a", "ad-bt mini", "Abrir no Help Floripa"); ver.href = `usuarios.html?perfil=${encodeURIComponent(p.autorId)}`; ver.target = "_blank"; ver.textContent = "Ver perfil do autor"; ac.appendChild(ver);
       if (pode("moderar")) {
         ac.append(btn(escondida(p) ? "Mostrar" : "Esconder", "mini", async () => {
           const { fb } = C; const vai = !escondida(p);

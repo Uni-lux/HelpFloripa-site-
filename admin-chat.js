@@ -10,7 +10,7 @@
 // Grupo: equipe_chat/{id} · individual: equipe_dm/{uidA_uidB}/mensagens/{id}
 // Canais por setor (nível nacional): equipe_canais/{canal}/mensagens/{id} (conversa "canal-<id>"; equipe-canais.js)
 // =====================================================
-import { C, D, h, ms, toast, avatar, relativo, editarTarefa, nomeEquipe, PAPEIS, modal, registrar } from "./admin-base.js?v=67";
+import { C, D, h, ms, toast, avatar, relativo, editarTarefa, nomeEquipe, PAPEIS, modal, registrar } from "./admin-base.js?v=68";
 import { CANAIS, GERAL, canalPorId, convCanal, ehCanal, idCanal, podeEscrever, silenciado, STATUS, protocolosDoTexto } from "./equipe-canais.js?v=2";
 import { PRIORIDADES as PRIO_SUP, prioridadeChamado, situacaoPrazo } from "./suporte-fila.js?v=2";
 import { criarPlayerAudio, pararAudio } from "./audio-ondas.js?v=8";
@@ -326,14 +326,14 @@ function escolherImagem() {
 }
 async function editarFoto(titulo, dica) {
   const arquivo = await escolherImagem(); if (!arquivo) return null;
-  const { editarImagem } = await import("./editor-imagem.js?v=11");
+  const { editarImagem } = await import("./editor-imagem.js?v=12");
   return editarImagem(arquivo, { ...OPCOES_FOTO, titulo, dica });
 }
 // Minha foto de perfil (a mesma do site: aparece no perfil, nas mensagens e aqui).
 async function trocarMinhaFoto(aoMudar) {
   const { fb } = C;
   try {
-    const url = await editarFoto("Sua foto de perfil", "É a mesma foto do seu perfil no site. Deixe o rosto dentro do círculo.");
+    const url = await editarFoto("Sua foto de perfil", "É a mesma foto do seu perfil no Help Floripa. Deixe o rosto dentro do círculo.");
     if (!url) return;
     toast("Salvando foto...");
     await Promise.all([
@@ -463,7 +463,7 @@ export function montarChat(el) {
     if (!ehDm(conv)) return;
     const para = conv.split("_").find((u) => u !== C.eu.uid); if (!para) return;
     const daConv = conv;
-    const { ligar, textoChamada } = await import("./chamadas.js?v=47");
+    const { ligar, textoChamada } = await import("./chamadas.js?v=48");
     const r = await ligar({ para, nome: nomeEquipe(para), foto: D.admins.find((a) => a.id === para)?.foto || "", conv: daConv, tipo: modo, equipe: true });
     if (r.status === "cruzada") return; // o colega ligou ao mesmo tempo: vale a ligação dele
     if (r.status === "erro") { toast(r.erro); return; }
