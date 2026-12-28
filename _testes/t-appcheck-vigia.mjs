@@ -82,7 +82,7 @@ async function abrir(teste, pagina = "ajuda.html") {
 {
   const { browser, ctx } = await navegador({ mobile: false });
   const page = await entrar(ctx, "admin", "admin.html");
-  const bloco = page.locator(".ad-bloco", { hasText: "App Check" });
+  const bloco = page.locator(".ad-dobra", { hasText: "App Check" });
   await bloco.waitFor({ timeout: 30000 }).catch(() => {});
   ok(await bloco.count() === 1, "painel: bloco do App Check na Visão geral");
   await page.waitForFunction(() => /Falhas \(7 dias\)/.test(document.querySelector(".ad-ac")?.innerText || ""), null, { timeout: 20000 }).catch(() => {});
