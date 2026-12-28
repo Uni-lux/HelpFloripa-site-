@@ -52,24 +52,6 @@ body[data-classe="inicio"] { --classe: #00adee; --classe-2: #7de3ff; --classe-in
 .atalhos .reclamacoes { --c: #ff7a1a; }
 .atalhos .ponto-badge { position: absolute; top: 4px; right: 6px; }
 
-.busca-geral { --b: var(--c-servicos); }
-.busca-geral[data-classe="delivery"] { --b: var(--c-delivery); }
-.busca-geral[data-classe="lojinha"] { --b: var(--c-lojinha); }
-.busca-geral[data-classe="imoveis"] { --b: var(--c-imoveis); }
-.busca-geral[data-classe="saude"] { --b: var(--c-saude); }
-.busca-geral[data-classe="comunidade"] { --b: var(--c-comunidade); }
-.busca-geral[data-classe="automotivo"] { --b: var(--c-automotivo); }
-.busca-geral .busca { display: flex; align-items: center; width: 100%; box-sizing: border-box; margin: 0; max-width: none; gap: 0; padding: 5px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 18px; transition: border-color .2s, box-shadow .2s; }
-.busca-geral .busca:focus-within { border-color: var(--b); box-shadow: 0 0 0 3px color-mix(in srgb, var(--b) 22%, transparent); }
-.busca-geral select {
-  flex-shrink: 0; width: auto; border: 0; outline: 0; cursor: pointer; font: inherit; font-size: 13.5px; font-weight: 800; color: var(--b);
-  background: color-mix(in srgb, var(--b) 14%, transparent); border-radius: 13px; padding: 10px 10px; margin-right: 10px;
-}
-.busca-geral select option { color: var(--text); background: var(--panel); }
-.busca-geral input { min-width: 0; flex: 1 1 auto; text-overflow: ellipsis; }
-.busca-geral .busca button { background: var(--b); }
-.busca-geral .busca button span { display: none; }
-
 @media (min-width: 900px) {
   .hero-home { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
   .hh-foto { order: 2; }
@@ -84,7 +66,6 @@ body[data-classe="inicio"] { --classe: #00adee; --classe-2: #7de3ff; --classe-in
   /* atalhos: os 4 cabem lado a lado, ícone em cima do nome */
   .atalhos { gap: 6px; }
   .atalhos a { gap: 4px; padding: 9px 1px; font-size: clamp(10.5px, 2.95vw, 11.5px); letter-spacing: -.1px; }
-  .busca-geral select { padding: 10px 6px; margin-right: 8px; font-size: 13px; }
 }
 
 /* ---------- as 6 classes (3 por linha; 2 no celular) ---------- */
@@ -305,3 +286,48 @@ body[data-classe="inicio"] { --classe: #00adee; --classe-2: #7de3ff; --classe-in
 .banner-pontos button { position: relative; }
 .banner-pontos button::after { content: ""; position: absolute; inset: -12px -3px; }
 @media (max-width: 520px) { .selos { gap: 8px; } }
+
+/* =====================================================
+   Busca única do Início (28/12/2026, busca-inicio.js)
+   ===================================================== */
+.ib-abrir { width: 100%; height: 48px; display: flex; align-items: center; gap: 10px; box-sizing: border-box; padding: 0 16px; border: 1px solid transparent; border-radius: 14px; background: var(--panel-2); color: var(--muted); font: inherit; font-size: 15.5px; text-align: left; cursor: pointer; }
+.ib-abrir svg { color: var(--text); }
+.ib { position: fixed; inset: 0; z-index: 1300; display: flex; flex-direction: column; background: var(--bg); color: var(--text); padding-top: var(--sat, env(safe-area-inset-top, 0px)); }
+.ib[hidden] { display: none; }
+body.ib-aberta { overflow: hidden; }
+.ib-topo { flex: none; display: flex; align-items: center; gap: 2px; height: 58px; margin: 0; padding: 0 10px 0 4px; position: relative; border-bottom: 1px solid var(--line); }
+.ib-topo input { flex: 1; min-width: 0; height: 42px; box-sizing: border-box; padding: 0 44px 0 14px; border: 0; border-radius: 12px; outline: none; background: var(--panel-2); color: var(--text); font: inherit; font-size: 16px; -webkit-appearance: none; appearance: none; }
+.ib-topo input::-webkit-search-cancel-button { display: none; }
+.ib-topo input::placeholder { color: var(--muted); }
+.ib-topo input:focus-visible { box-shadow: 0 0 0 1.5px var(--accent); }
+.ib-limpar { position: absolute; right: 10px; width: 42px; height: 42px; display: grid; place-items: center; border: 0; background: none; color: var(--muted); cursor: pointer; }
+.ib-limpar[hidden] { display: none; }
+.ib-corpo { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 16px calc(28px + var(--sab, env(safe-area-inset-bottom, 0px))); }
+.ib-sec + .ib-sec { margin-top: 10px; }
+.ib-cab { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
+.ib-cab h2 { margin: 0; font-size: 16px; font-weight: 750; }
+.ib-cab a, .ib-cab button { display: inline-flex; align-items: center; min-height: 44px; padding: 0 0 0 16px; border: 0; background: none; color: var(--accent); font: inherit; font-size: 14px; font-weight: 650; text-decoration: none; cursor: pointer; }
+.ib-linha { display: flex; align-items: center; gap: 12px; min-height: 68px; color: var(--text); text-decoration: none; }
+.ib-th { position: relative; flex: none; width: 52px; height: 52px; border-radius: 12px; overflow: hidden; display: grid; place-items: center; background: var(--panel-2); color: var(--muted); }
+.ib-th img { width: 100%; height: 100%; object-fit: cover; }
+.ib-th > .ic-com { width: 24px; height: 24px; }
+.ib-th .hf-capa svg { width: 48%; }
+.ib-tx { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.ib-tx strong { font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ib-tx small { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ib-nota { flex: none; font-size: 13px; }
+.ib-usar { width: 100%; min-height: 46px; display: flex; align-items: center; gap: 14px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 15.5px; text-align: left; cursor: pointer; }
+.ib-usar svg { flex: none; color: var(--muted); }
+.ib-usar span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ib-fim { margin: 0; padding: 18px 0; color: var(--muted); font-size: 14px; }
+.ib-vazio { padding: 40px 12px; text-align: center; }
+.ib-vazio strong { font-size: 16px; overflow-wrap: anywhere; }
+.ib-vazio p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+.ib-vazio button { margin-top: 14px; min-height: 42px; padding: 0 18px; border: 0; border-radius: 12px; background: var(--text); color: var(--bg); font: inherit; font-weight: 700; cursor: pointer; }
+@media (min-width: 760px) { .ib-topo > *, .ib-corpo > * { max-width: 680px; } .ib-topo, .ib-corpo { padding-left: max(16px, calc(50% - 340px)); padding-right: max(16px, calc(50% - 340px)); } .ib-limpar { right: max(16px, calc(50% - 340px)); } }
+@media (hover: hover) and (pointer: fine) { .ib-linha:hover strong, .ib-cab a:hover { text-decoration: underline; } .ib-abrir:hover { border-color: var(--line); color: var(--text); } }
+/* "Usar minha localização" na linha do título; o texto do banner não fica embaixo da seta no computador. */
+#secPerto .secao-cab .perto-loc { margin: 0 0 0 auto; flex: none; }
+@media (max-width: 420px) { #secPerto .secao-cab .perto-loc span { font-size: 12.5px; } }
+@media (min-width: 900px) { .ib-abrir { background: var(--panel); border-color: var(--line); } }
+@media (min-width: 760px) { .vt-app .slide-txt { padding-left: 72px; padding-right: 72px; } }

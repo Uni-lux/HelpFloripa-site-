@@ -236,6 +236,7 @@ a.vt-dono strong { color: var(--vt-text); font-weight: 750; text-decoration: und
 .vd-fotos { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; background: #000; scrollbar-width: none; }
 .vd-fotos::-webkit-scrollbar { display: none; }
 .vd-fotos img { flex: 0 0 100%; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; scroll-snap-align: start; }
+.vd-fotos .vd-sem-foto { position: relative; flex: 0 0 100%; aspect-ratio: 16 / 9; } /* anúncio sem foto: a cor da área, nunca uma foto emprestada */
 .vd-fotos-n { font-size: 12px; color: var(--vt-muted); text-align: center; padding: 8px 0 0; }
 .vt-modal .caixa.vd > .vd-fotos ~ .conteudo { padding-top: 16px; }
 .vd-preco { font-size: 28px; font-weight: 900; letter-spacing: -.5px; color: var(--vc); }

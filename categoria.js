@@ -9,7 +9,7 @@ import { fontesDoSino, lerFonte } from "./sino-fontes.js?v=2";
 import { fotoSegura } from "./seguranca.js?v=8";
 import { contarNovas, marcarEntregue } from "./mensagens-novas.js?v=4";
 import { sincronizarMensagens } from "./sincronia-msgs.js?v=6"; // mensagens baixadas em segundo plano (WhatsApp)
-import { definirPerfilMenu, definirBadgeMensagens } from "./menu.js?v=68";
+import { definirPerfilMenu, definirBadgeMensagens } from "./menu.js?v=69";
 import { buscarReclamacoes } from "./avisos-reclamacoes.js?v=18";
 import { avisoPlano } from "./planos-base.js?v=18";
 import { ouvirItensEquipe } from "./avisos-equipe.js?v=3";
@@ -194,3 +194,14 @@ iniciarTopo();
   nav.addEventListener("scroll", bordas, { passive: true });
   addEventListener("resize", bordas);
 })();
+
+// "Nesta página" (Termos, Privacidade, Diretrizes, Como ordenamos): no celular abre e fecha, para o texto vir primeiro.
+{
+  const ind = document.querySelector(".doc-indice"), h = ind?.querySelector("h2");
+  if (h) {
+    const b = document.createElement("button"); b.type = "button"; b.textContent = h.textContent; b.setAttribute("aria-expanded", "false");
+    b.addEventListener("click", () => b.setAttribute("aria-expanded", String(ind.classList.toggle("aberto"))));
+    h.replaceChildren(b); ind.classList.add("fecha");
+    ind.addEventListener("click", (e) => { if (e.target.closest("a")) { ind.classList.remove("aberto"); b.setAttribute("aria-expanded", "false"); } });
+  }
+}

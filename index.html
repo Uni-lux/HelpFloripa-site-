@@ -50,13 +50,13 @@
       document.querySelector('meta[name="theme-color"]').content = escuro ? "#000000" : "#ffffff";
     })();
   </script>
-  <link rel="stylesheet" href="categoria.css?v=27" />
-  <link rel="stylesheet" href="inicio.css?v=22" />
-  <link rel="stylesheet" href="vitrines-app.css?v=2" />
+  <link rel="stylesheet" href="categoria.css?v=28" />
+  <link rel="stylesheet" href="inicio.css?v=23" />
+  <link rel="stylesheet" href="vitrines-app.css?v=3" />
   <script type="module" src="firebase.js"></script>
   <script type="module" src="auth-guard.js"></script>
-  <script type="module" src="categoria.js?v=157"></script>
-  <script type="module" src="inicio.js?v=177"></script>
+  <script type="module" src="categoria.js?v=158"></script>
+  <script type="module" src="inicio.js?v=178"></script>
 </head>
 <body data-classe="inicio" class="vt-app com-barra">
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -92,7 +92,7 @@
 
   <header class="topo">
     <button type="button" class="icone-btn" id="btnMenu" aria-label="Abrir menu" aria-controls="gaveta" aria-expanded="false"><svg class="i" aria-hidden="true"><use href="#i-menu"/></svg></button>
-    <a href="index.html" class="marca" aria-label="Help Floripa - Início" aria-current="page"><strong>HELP <span>FLORIPA</span></strong><small>TUDO EM UM SÓ LUGAR</small></a>
+    <a href="index.html" class="marca" aria-label="Help Floripa - Início" aria-current="page"><span class="mk-ponte" aria-hidden="true"><i class="est"></i><i class="ond"></i></span><strong>HELP <span>FLORIPA</span></strong></a>
     <a href="notificacoes.html" class="icone-btn" aria-label="Notificações" title="Notificações"><svg class="i" aria-hidden="true"><use href="#i-sino"/></svg><b class="ponto-badge" id="badgeAvisos" hidden></b></a>
   </header>
 
@@ -105,23 +105,7 @@
           <p class="ola"><svg class="i s" id="iconeHora" aria-hidden="true"><use href="#i-sol"/></svg><span id="saudacao">Olá</span></p>
           <button type="button" class="local-chip" id="localBtn" aria-haspopup="dialog" title="Mudar o lugar"><svg class="i xs" aria-hidden="true"><use href="#i-pin"/></svg><span class="sr">Você está em</span><b id="localTexto">Todo o Brasil</b><svg class="i xs lc-seta" aria-hidden="true"><use href="#i-seta"/></svg></button>
         </div>
-    <form class="busca-geral" id="buscaGeral" role="search" data-classe="servicos">
-      <div class="busca">
-        <label class="sr" for="classeBusca">Buscar em</label>
-        <select id="classeBusca">
-          <option value="servicos">Freelances</option>
-          <option value="delivery">Delivery</option>
-          <option value="lojinha">Shopping</option>
-          <option value="imoveis">Imóveis</option>
-          <option value="saude">Saúde</option>
-          <option value="automotivo">Automotivo</option>
-          <option value="comunidade">Comunidade</option>
-        </select>
-        <label class="sr" for="campoBusca">O que você procura?</label>
-        <input type="search" id="campoBusca" placeholder="O que você procura?" autocomplete="off" enterkeyhint="search" />
-        <button type="submit" aria-label="Buscar"><svg class="i s" aria-hidden="true"><use href="#i-lupa"/></svg></button>
-      </div>
-    </form>
+    <button type="button" class="ib-abrir" id="buscaAbrir" aria-haspopup="dialog"><svg class="i s" aria-hidden="true"><use href="#i-lupa"/></svg><span>O que você procura?</span></button>
     <div class="buscas-pop" id="buscasPop" aria-label="Buscas populares"></div>
       </div>
     </section>
@@ -172,31 +156,12 @@
       <a class="mob-chip presente" href="presentes.html"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="9" width="17" height="11.5" rx="1.5"/><path d="M2.5 9h19v-1a1 1 0 00-1-1h-17a1 1 0 00-1 1zM12 7v13.5M12 7c-1.5-3-5-3.5-5-1.2C7 7 9.5 7 12 7zM12 7c1.5-3 5-3.5 5-1.2C17 7 14.5 7 12 7z"/></svg>Presente</a>
     </nav>
 
-    <section class="banner" aria-label="Anúncios do Help Floripa" aria-roledescription="carrossel">
-      <div class="banner-trilho" id="bannerTrilho">
-        <a href="negocios.html" class="slide s1" aria-label="Crie seu perfil de serviços ou delivery">
-          <img src="propaganda1.webp" srcset="propaganda1-800.webp 800w, propaganda1.webp 1537w" sizes="(max-width: 800px) 100vw, 1100px" alt="" width="1537" height="1023" loading="lazy" />
-          <span class="slide-txt"><strong>Os melhores <em>profissionais</em> e <em>lanchonetes</em> perto de você</strong><small>Mostre seu trabalho ou seu cardápio para clientes de todo o Brasil.</small><b class="slide-cta">Criar meu perfil<svg class="i xs" aria-hidden="true"><use href="#i-seta"/></svg></b></span>
-        </a>
-        <a href="negocios.html" class="slide s2" aria-label="Abra sua lojinha ou anuncie seu imóvel: 30 dias grátis na primeira assinatura">
-          <img src="propaganda2.webp" srcset="propaganda2-800.webp 800w, propaganda2.webp 1537w" sizes="(max-width: 800px) 100vw, 1100px" alt="" width="1537" height="1023" loading="lazy" />
-          <span class="slide-txt"><strong>Produtos de qualidade e imóveis para <em>vender</em> ou <em>alugar</em></strong><small>Abra sua lojinha ou anuncie seu imóvel. Primeira assinatura com 30 dias grátis.</small><b class="slide-cta">+30 dias grátis<svg class="i xs" aria-hidden="true"><use href="#i-seta"/></svg></b></span>
-        </a>
-        <a href="negocios.html" class="slide s3" aria-label="Cadastre-se agora e crie seu perfil de negócio">
-          <img src="propaganda3.webp" srcset="propaganda3-800.webp 800w, propaganda3.webp 1536w" sizes="(max-width: 800px) 100vw, 1100px" alt="Cadastre-se agora! Lanchonetes, produtos, profissionais e imóveis da sua região." width="1536" height="1024" loading="lazy" />
-        </a>
-      </div>
-      <button type="button" class="seta ant" id="bannerAnt" aria-label="Anúncio anterior"><svg class="i s" aria-hidden="true"><use href="#i-seta"/></svg></button>
-      <button type="button" class="seta prox" id="bannerProx" aria-label="Próximo anúncio"><svg class="i s" aria-hidden="true"><use href="#i-seta"/></svg></button>
-      <div class="banner-pontos" id="bannerPontos"></div>
-    </section>
-
     <section class="secao-home carrossel" id="secPerto" aria-labelledby="t-secPerto">
       <div class="secao-cab">
         <div><h2 id="t-secPerto">Perto de você</h2><p id="pertoSub">Quem atende na sua região</p></div>
+        <button type="button" class="perto-loc" id="pertoLoc" hidden><svg class="i xs" aria-hidden="true"><use href="#i-pin"/></svg><span>Usar localização</span></button>
         <div class="setas"><button type="button" class="ant" aria-label="Anteriores"><svg class="i xs" aria-hidden="true"><use href="#i-seta"/></svg></button><button type="button" class="prox" aria-label="Próximos"><svg class="i xs" aria-hidden="true"><use href="#i-seta"/></svg></button></div>
       </div>
-      <button type="button" class="perto-loc" id="pertoLoc" hidden><svg class="i xs" aria-hidden="true"><use href="#i-pin"/></svg><span>Usar minha localização</span></button>
       <div class="trilho" id="trilhoPerto"></div>
     </section>
 
@@ -214,6 +179,26 @@
         <div class="setas"><button type="button" class="ant" aria-label="Anteriores"><svg class="i xs" aria-hidden="true"><use href="#i-seta"/></svg></button><button type="button" class="prox" aria-label="Próximos"><svg class="i xs" aria-hidden="true"><use href="#i-seta"/></svg></button></div>
       </div>
       <div class="trilho" id="trilhoNovos"></div>
+    </section>
+
+    <!-- Anúncio para quem quer vender: depois das pessoas de verdade (28/12/2026). -->
+    <section class="banner" aria-label="Anúncios do Help Floripa" aria-roledescription="carrossel">
+      <div class="banner-trilho" id="bannerTrilho">
+        <a href="negocios.html" class="slide s1" aria-label="Crie seu perfil de serviços ou delivery">
+          <img src="propaganda1.webp" srcset="propaganda1-800.webp 800w, propaganda1.webp 1537w" sizes="(max-width: 800px) 100vw, 1100px" alt="" width="1537" height="1023" loading="lazy" />
+          <span class="slide-txt"><strong>Os melhores <em>profissionais</em> e <em>lanchonetes</em> perto de você</strong><small>Mostre seu trabalho ou seu cardápio para clientes de todo o Brasil.</small><b class="slide-cta">Criar meu perfil<svg class="i xs" aria-hidden="true"><use href="#i-seta"/></svg></b></span>
+        </a>
+        <a href="negocios.html" class="slide s2" aria-label="Abra sua lojinha ou anuncie seu imóvel: 30 dias grátis na primeira assinatura">
+          <img src="propaganda2.webp" srcset="propaganda2-800.webp 800w, propaganda2.webp 1537w" sizes="(max-width: 800px) 100vw, 1100px" alt="" width="1537" height="1023" loading="lazy" />
+          <span class="slide-txt"><strong>Produtos de qualidade e imóveis para <em>vender</em> ou <em>alugar</em></strong><small>Abra sua lojinha ou anuncie seu imóvel. Primeira assinatura com 30 dias grátis.</small><b class="slide-cta">+30 dias grátis<svg class="i xs" aria-hidden="true"><use href="#i-seta"/></svg></b></span>
+        </a>
+        <a href="negocios.html" class="slide s3" aria-label="Cadastre-se agora e crie seu perfil de negócio">
+          <img src="propaganda3.webp" srcset="propaganda3-800.webp 800w, propaganda3.webp 1536w" sizes="(max-width: 800px) 100vw, 1100px" alt="Cadastre-se agora! Lanchonetes, produtos, profissionais e imóveis da sua região." width="1536" height="1024" loading="lazy" />
+        </a>
+      </div>
+      <button type="button" class="seta ant" id="bannerAnt" aria-label="Anúncio anterior"><svg class="i s" aria-hidden="true"><use href="#i-seta"/></svg></button>
+      <button type="button" class="seta prox" id="bannerProx" aria-label="Próximo anúncio"><svg class="i s" aria-hidden="true"><use href="#i-seta"/></svg></button>
+      <div class="banner-pontos" id="bannerPontos"></div>
     </section>
 
     <section class="secao-home carrossel" id="secSaude" aria-labelledby="t-secSaude">
@@ -282,6 +267,17 @@
     </section>
   </main>
 
+  <!-- Busca única (busca-inicio.js): tela por cima; o "voltar" do celular fecha (voltar.js, .exp-busca) -->
+  <div class="exp-busca ib" id="buscaInicio" role="dialog" aria-modal="true" aria-label="Pesquisar" hidden>
+    <form class="ib-topo" id="ibForm" role="search">
+      <button type="button" class="icone-btn" data-fechar aria-label="Voltar"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <label class="sr" for="ibCampo">O que você procura?</label>
+      <input type="search" id="ibCampo" placeholder="Profissional, prato, loja, imóvel…" autocomplete="off" enterkeyhint="search" maxlength="80" />
+      <button type="button" class="ib-limpar" id="ibLimpar" aria-label="Limpar" hidden><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </form>
+    <div class="ib-corpo" id="ibCorpo" aria-live="polite"></div>
+  </div>
+  <script>try{var st=history.state,nv=performance.getEntriesByType("navigation")[0];if(st&&st.hfCamadas&&nv&&nv.type==="back_forward"&&sessionStorage.getItem("hf-busca-inicio")){var b=document.getElementById("buscaInicio");b.hidden=false;b.classList.add("on")}}catch(e){}</script>
   <footer class="rodape">
     <nav aria-label="Links institucionais">
       <a href="sobre.html">Sobre</a>

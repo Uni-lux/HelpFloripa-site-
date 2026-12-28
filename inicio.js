@@ -1,6 +1,6 @@
 // =====================================================
 // Página inicial do Help Floripa (marketplace)
-// - Busca geral: leva para a classe escolhida (pagina.html?q=termo).
+// - Busca única: procura em todas as áreas de uma vez (busca-inicio.js).
 // - Números de cada classe.
 // - Destaques (mais bem avaliados, chegaram agora, imóveis): os cartões
 //   se revezam sozinhos, com entrada e saída; quem tem nota melhor aparece
@@ -8,13 +8,13 @@
 // - Banner de anúncios: passa sozinho e aceita arrastar com o dedo.
 // =====================================================
 import { fotoSegura } from "./seguranca.js?v=8";
-import { enfeitarSelect } from "./escolha.js?v=5";
+import { ligarBusca, abrirBusca, dadosDaBusca, POPULARES } from "./busca-inicio.js?v=1";
+import { porCapa, categoriaDaCapa } from "./capa-tipo.js?v=1";
 import { estrelas, lerResumos, media } from "./avaliacoes.js?v=34";
 import { docComValidade, docsComValidade, docsPorIds, buscarDeNovo } from "./leituras.js?v=9";
 import { ligarPuxar } from "./puxar-atualizar.js?v=29";
-import { fundoSuave } from "./fotos-suaves.js?v=1";
 import { prepararAoTocar, escolherVitrine } from "./deslizar-flash.js?v=30";
-import { ligarTopoQueSome } from "./barra-rede.js?v=37"; // topo e barra de baixo acompanham o dedo, como na rede
+import { ligarTopoQueSome } from "./barra-rede.js?v=38"; // topo e barra de baixo acompanham o dedo, como na rede
 import { ligarQuadro } from "./quadro-rede.js?v=6"; // a barra leva direto para a rede (rede.html)
 ligarTopoQueSome(); ligarQuadro();
 // Dedo parado numa classe ou num cartão: a vitrine começa a carregar por trás (quando o toque termina, ela já está pronta).
@@ -23,7 +23,7 @@ import { ordenarJusto, relevancia, dadosNegocio } from "./relevancia.js?v=5";
 import { lerPlano, nivelPlano, seloPlano, semPausados, mostraSelo, corDoPlano, planosDosDonos } from "./planos-base.js?v=18";
 import { minhaPosicao, comDistancia, textoDistancia, pedirLocalizacao, rotuloPosicao, esquecerPosicao, posicaoGuardada } from "./perto.js?v=3";
 import { lerLocal, salvarLocal, rotuloLocal, noLocal, escolherLocal, atualizarPeloGps, aoMudarLocal } from "./local-escolhido.js?v=3";
-import { CATEGORIAS, FINALIDADE, NOMES_TIPO, PAGINA_TIPO, moeda, nomeCategoria, nomeCat } from "./vitrine.js?v=173";
+import { CATEGORIAS, FINALIDADE, NOMES_TIPO, PAGINA_TIPO, moeda, nomeCategoria, nomeCat } from "./vitrine.js?v=174";
 import { lerComunidade, cartaoComunidade, filtrosComunidade } from "./comunidade-cartao.js?v=4";
 import { lerPorLocal, quandoVisivel } from "./por-local.js?v=2";
 import { NOME_UF } from "./endereco.js?v=1";
@@ -31,7 +31,6 @@ import { NOME_UF } from "./endereco.js?v=1";
 const $ = (id) => document.getElementById(id);
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
 const ms = (ts) => ts?.toMillis?.() ?? 0;
-const IMG_TIPO = { servicos: "servicos-480.webp", delivery: "lanchonetes-480.webp", lojinha: "shopping-480.webp", imoveis: "imoveis-480.webp", saude: "saude.svg", automotivo: "automotivo.svg" };
 const iniciais = (n) => { const p = String(n || "?").trim().split(/\s+/); return ((p[0]?.[0] || "?") + (p.length > 1 ? p[p.length - 1][0] : "")).toUpperCase(); };
 
 // ---------- saudação ----------
@@ -43,52 +42,10 @@ function saudacao(nome) {
 }
 saudacao("");
 
-// ---------- busca geral ----------
-let classeBusca = "servicos";
-let seletor = null; // seletor bonito no lugar do <select> nativo
-const DICAS = {
-  servicos: "Ex.: diarista, eletricista, manicure",
-  delivery: "Ex.: pizza, hambúrguer, açaí",
-  lojinha: "Ex.: tênis, fone, vestido",
-  imoveis: "Ex.: apartamento com 2 quartos",
-  saude: "Ex.: pediatra, psicóloga, Unimed",
-  automotivo: "Ex.: troca de óleo, alinhamento, guincho",
-  comunidade: "Ex.: berço, sofá, quarto para dividir"
-};
-// Buscas populares embaixo da busca (como nos apps de serviço e de classificados): mudam com a área.
-const POPULARES = {
-  servicos: ["Diarista", "Eletricista", "Encanador", "Manicure", "Pedreiro", "Fotógrafo", "Personal trainer"],
-  delivery: ["Pizza", "Hambúrguer", "Açaí", "Marmita", "Japonesa", "Doces", "Pastel"],
-  lojinha: ["Roupas", "Tênis", "Celular", "Maquiagem", "Móveis", "Artesanato", "Infantil"],
-  imoveis: ["Apartamento", "Casa", "Kitnet", "Temporada", "Sala comercial", "Terreno"],
-  saude: ["Psicólogo", "Nutricionista", "Fisioterapeuta", "Dentista", "Pediatra", "Veterinário"],
-  automotivo: ["Mecânico", "Troca de óleo", "Alinhamento", "Lava-jato", "Guincho", "Auto elétrica"],
-  comunidade: ["Doação", "Móveis", "Roupas", "Quarto", "Brinquedos", "Achados e perdidos"]
-};
-function pintarPopulares(tipo) {
-  const box = $("buscasPop"); if (!box) return;
-  box.replaceChildren(el("span", "rot", "Populares:"), ...POPULARES[tipo].map((t) => {
-    const b = el("button", null, t); b.type = "button";
-    b.addEventListener("click", () => buscar(tipo, t));
-    return b;
-  }));
-}
-function escolherClasse(tipo) {
-  classeBusca = tipo;
-  $("classeBusca").value = tipo;
-  $("buscaGeral").dataset.classe = tipo;
-  $("campoBusca").placeholder = DICAS[tipo];
-  pintarPopulares(tipo);
-  seletor?.atualizar();
-}
-$("classeBusca").addEventListener("change", () => { escolherClasse($("classeBusca").value); $("campoBusca").focus(); });
-function buscar(tipo, termo) {
-  const t = String(termo || "").trim().slice(0, 80);
-  location.href = PAGINA_TIPO[tipo] + (t ? `?q=${encodeURIComponent(t)}` : "");
-}
-$("buscaGeral").addEventListener("submit", (e) => { e.preventDefault(); buscar(classeBusca, $("campoBusca").value); });
-escolherClasse("servicos");
-seletor = enfeitarSelect($("classeBusca"), { titulo: "Onde você quer buscar?" });
+// ---------- busca ----------
+// Um campo só para tudo (busca-inicio.js); embaixo, algumas das mais procuradas de todas as áreas.
+ligarBusca();
+$("buscasPop").replaceChildren(...POPULARES.map((t) => { const b = el("button", null, t); b.type = "button"; b.addEventListener("click", () => abrirBusca(t)); return b; }));
 
 // ---------- "Você está em ..." ----------
 // A cidade escolhida vale para o início, as vitrines e o "Perto de você" (local-escolhido.js).
@@ -161,6 +118,9 @@ aoMudarLocal(() => { pintarLocal(); location.reload(); });
 // ---------- carrosséis ----------
 document.querySelectorAll(".carrossel").forEach((c) => {
   const t = c.querySelector(".trilho");
+  // Poucos cartões cabem todos na tela: as setas não levavam a nada.
+  const setas = c.querySelector(".setas"), ver = () => { if (setas) setas.style.visibility = t.scrollWidth > t.clientWidth + 8 ? "" : "hidden"; };
+  new ResizeObserver(ver).observe(t); new MutationObserver(ver).observe(t, { childList: true });
   c.querySelector(".ant")?.addEventListener("click", () => t.scrollBy({ left: -t.clientWidth * 0.85, behavior: "smooth" }));
   c.querySelector(".prox")?.addEventListener("click", () => t.scrollBy({ left: t.clientWidth * 0.85, behavior: "smooth" }));
 });
@@ -168,8 +128,6 @@ document.querySelectorAll(".carrossel").forEach((c) => {
 function esqueleto() { const d = el("div", "mini esqueleto"); d.setAttribute("aria-hidden", "true"); d.append(el("i", "sk-capa"), el("i", "sk-av"), el("i", "sk-l1"), el("i", "sk-l2")); return d; }
 function esqueletos(id, n = 4) { const t = $(id); t.replaceChildren(...Array.from({ length: n }, esqueleto)); }
 ["trilhoPerto", "trilhoTop", "trilhoNovos", "trilhoImoveis", "trilhoSaude", "trilhoComunidade"].forEach((id) => esqueletos(id));
-
-function fundo(div, url) { if (url) fundoSuave(div, url); } // a foto entra suave (fotos-suaves.js)
 
 // Conta do dono desativada: o conteúdo fica escondido até ocultoAte (conta.js).
 const oculto = (x) => (x?.ocultoAte?.toMillis?.() ?? 0) > Date.now();
@@ -182,7 +140,7 @@ function cartaoNegocio(n, resumo) {
   a.href = `${PAGINA_TIPO[n.tipo]}?negocio=${encodeURIComponent(n.id)}&de=inicio`;
   a.style.setProperty("--c", `var(--c-${n.tipo})`);
   const capa = el("div", "capa");
-  fundo(capa, fotoSegura((n.fotos || []).find(fotoSegura)) || fotoSegura(n.foto) || IMG_TIPO[n.tipo]);
+  porCapa(capa, fotoSegura((n.fotos || []).find(fotoSegura)) || fotoSegura(n.foto), n.tipo, categoriaDaCapa(n)); // sem foto: a cor da área e o ícone da profissão
   capa.appendChild(el("span", "tag", NOMES_TIPO[n.tipo] === "Lojinha" ? "Shopping" : NOMES_TIPO[n.tipo]));
   const av = el("span", "av");
   const f = fotoSegura(n.foto);
@@ -201,7 +159,7 @@ function cartaoImovel(an) {
   a.href = `imoveis.html?anuncio=${encodeURIComponent(an.id)}`;
   a.style.setProperty("--c", "var(--c-imoveis)");
   const capa = el("div", "capa");
-  fundo(capa, fotoSegura((an.fotos || []).find(fotoSegura)) || IMG_TIPO.imoveis);
+  porCapa(capa, fotoSegura((an.fotos || []).find(fotoSegura)), "imoveis", an.categoria);
   capa.appendChild(el("span", "tag", FINALIDADE[an.finalidade] || "Imóvel"));
   const preco = el("span", "preco", moeda(an.preco) || "Consultar");
   if (moeda(an.preco) && an.finalidade === "aluguel") preco.appendChild(el("small", null, "/mês"));
@@ -376,7 +334,9 @@ async function montarPerto(fs, db, u, negocios, imoveis, nota) {
     bt.hidden = pos?.origem === "gps";
     if (!pos) { sub.textContent = "Ative a localização para ver quem atende perto de você."; preencher("trilhoPerto", []); bt.hidden = false; return; }
     const nome = await rotuloPosicao(pos);
-    sub.textContent = pos.origem === "gps" ? `Do mais perto ao mais longe de onde você está${nome ? ` · ${nome}` : ""}` : `${pos.escolhida ? "Pela cidade escolhida" : "Pela cidade do seu perfil"}${nome ? ` · ${nome}` : ""}`;
+    // Sem GPS a conta é pela cidade: o título diz qual (em cima podia estar "Todo o Brasil" e aqui "Perto de você").
+    $("t-secPerto").textContent = pos.origem !== "gps" && nome ? `Perto de ${nome.split("/")[0]}` : "Perto de você";
+    sub.textContent = pos.origem === "gps" ? `Do mais perto ao mais longe de onde você está${nome ? ` · ${nome}` : ""}` : (pos.escolhida ? "A cidade que você escolheu" : "A cidade do seu perfil");
     const itens = await comDistancia([...negocios.filter((n) => n.tipo !== "imoveis"), ...imoveis.map((a) => ({ ...a, tipo: "imoveis", _anuncio: true }))], pos);
     // Planos: o "mais perto no Perto de você" que o Pro e o Premium prometem (e um pouco para o Plus), com o selo.
     const comKm = itens.filter((x) => Number.isFinite(x._km));
@@ -397,7 +357,7 @@ async function montarPerto(fs, db, u, negocios, imoveis, nota) {
     bt.disabled = true; bt.querySelector("span").textContent = "Localizando...";
     try { bt._pos(await pedirLocalizacao()); await bt._desenhar(); }
     catch (e) { sub.textContent = e?.message || "Não deu para pegar a sua localização."; }
-    finally { bt.disabled = false; bt.querySelector("span").textContent = "Usar minha localização"; }
+    finally { bt.disabled = false; bt.querySelector("span").textContent = "Usar localização"; }
   });
   bt._ligado = true;
   await desenhar();
@@ -445,7 +405,7 @@ async function carregar(fs, db, u) {
     const lista = await semPausados({ ...fs, db }, snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((n) => n.nome && n.oculto !== true && !oculto(n) && NOMES_TIPO[n.tipo]));
     const resumos = await lerResumos({ ...fs, db }, lista.map((n) => "neg_" + n.id));
     const nota = (n) => resumos["neg_" + n.id];
-    negociosPerto = lista; notaPerto = nota;
+    negociosPerto = lista; notaPerto = nota; dadosDaBusca({ negocios: lista });
     // Planos dos donos (em lote, 10 min no aparelho) para a ordem justa: a mesma regra das vitrines.
     const planos = await planosDosDonos({ ...fs, db }, lista.map((n) => n.donoId), docsPorIds);
     const nivelN = (n) => nivelPlano(planos.get(n.donoId));
@@ -487,7 +447,7 @@ async function carregar(fs, db, u) {
     const imsTodos = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((a) => a.ativo !== false && !oculto(a)).sort((a, b) => ms(b.atualizadoEm || b.criadoEm) - ms(a.atualizadoEm || a.criadoEm));
     const ims = (locIm.uf ? [...imsTodos.filter((a) => noLocal(a, locIm)), ...imsTodos.filter((a) => !noLocal(a, locIm))] : imsTodos).slice(0, 30);
     if (locIm.uf && imsTodos.some((a) => noLocal(a, locIm))) $("t-secImoveis").textContent = `Imóveis em ${rotuloLocal(locIm)}`;
-    imoveisPerto = ims;
+    imoveisPerto = ims; dadosDaBusca({ imoveis: ims });
     const agora = Date.now();
     // Ordem justa (mesma regra): plano do anunciante, novidade e fotos; os da cidade escolhida primeiro.
     const planosIm = await planosDosDonos({ ...fs, db }, ims.map((a) => a.donoId), docsPorIds);
@@ -518,11 +478,11 @@ async function carregar(fs, db, u) {
     import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js")
   ]);
   const db = window.firebaseDb;
-  fbPlanos = { ...fs, db };
+  fbPlanos = { ...fs, db }; dadosDaBusca({ fb: fbPlanos });
   let feito = false;
   auth.onAuthStateChanged(window.firebaseAuth, async (u) => {
     if (!u || feito) return;
-    feito = true;
+    feito = true; dadosDaBusca({ uid: u.uid });
     try { const s = await docComValidade({ ...fs, db }, ["perfis_publicos", u.uid], 10 * 60000); perfilEu = s.exists() ? s.data() : {}; saudacao(perfilEu.nome || u.displayName || ""); } catch { saudacao(u.displayName || ""); }
     carregar(fs, db, u);
     comunicados(fs, db);

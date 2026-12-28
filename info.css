@@ -480,3 +480,148 @@ html.leitura .hero .lead { font-size: 15px; }
 /* Sem palavra sozinha na última linha. */
 p, li, small { text-wrap: pretty; }
 h1, h2, h3 { text-wrap: balance; }
+
+/* =====================================================================================================
+   Estilo da casa (28/12/2026, pedido do dono: "nenhuma página atrasada e fora do padrão"): as páginas institucionais e
+   Reclamações como as outras telas. O nome da página já está na barra de cima, então a etiqueta repetida saiu; sem degradê,
+   ícones neutros e linhas em vez de caixas. Só os planos continuam em cartão.
+   ===================================================================================================== */
+:root[data-theme]:is(.limpo, .leitura) { --bg: #fff; background: var(--bg); }
+:root[data-theme="dark"]:is(.limpo, .leitura) { --bg: #000; }
+:is(html.limpo, html.leitura) body { background: var(--bg); }
+.limpo .leitura-topo, .leitura .leitura-topo { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.limpo .hero.hero-info, .leitura .hero.hero-info { margin: 0; padding: 0; min-height: 0; border: 0; border-radius: 0; box-shadow: none; background: none; color: var(--text); overflow: visible; }
+.limpo .hero.hero-info::before, .leitura .hero.hero-info::before, .limpo .hero .selo-classe { display: none; }
+.limpo .hero-info .hero-corpo, .leitura .hero-info .hero-corpo { padding: 6px 0 4px; gap: 10px; }
+.limpo .hero h1, .leitura .hero h1 { font-size: clamp(24px, 4vw, 34px); font-weight: 800; letter-spacing: -.5px; line-height: 1.15; }
+.limpo .hero h1 span, .leitura .hero h1 span { color: inherit; }
+.limpo .hero .lead, .leitura .hero .lead { font-size: 15px; line-height: 1.5; color: var(--muted); }
+.limpo .atualizado, .leitura .atualizado { color: var(--muted); }
+.limpo .hero .busca { height: 46px; box-sizing: border-box; margin: 4px 0 0; padding: 0 14px; border: 0; border-radius: 12px; box-shadow: none; background: var(--panel-2); }
+.limpo .btn-hero { min-height: 44px; box-sizing: border-box; padding: 0 18px; border-radius: 12px; font-size: 14.5px; font-weight: 700; }
+.limpo .btn-hero.pri, .limpo .hero .botao:not(.sec) { background: var(--text); color: var(--bg); }
+.limpo .btn-hero.sec, .limpo .hero .botao.sec { background: none; color: var(--text); border: 1px solid var(--line); }
+/* números numa faixa só */
+.limpo .faixa-numeros { display: flex; gap: 0; margin-top: 14px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.limpo .faixa-numeros div { flex: 1; min-width: 0; padding: 12px 6px; border: 0; border-radius: 0; background: none; text-align: center; justify-items: center; align-content: start; }
+.limpo .faixa-numeros div + div { border-left: 1px solid var(--line); }
+.limpo .faixa-numeros b { font-size: 19px; font-weight: 800; letter-spacing: -.3px; color: var(--text); background: none; }
+.limpo .faixa-numeros span { font-size: 11.5px; font-weight: 500; line-height: 1.3; }
+/* cartões, temas, casos e "veja também" viram linhas */
+.limpo :is(.card-info, .topico, .caso, .passo) { position: relative; display: block; min-height: 0; padding: 14px 0 14px 40px; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; }
+.limpo a.topico, .limpo a.caso, .limpo .card-info:has(> a.link) { padding-right: 24px; }
+.limpo :is(.card-info, .topico, .caso, .passo):hover { transform: none; border-color: var(--line); }
+.limpo :is(.card-info, .topico, .caso, .passo) > .ic, .limpo .faq-grupo h2 .ic { width: 24px; height: 24px; border-radius: 0; background: none; color: var(--text); }
+.limpo :is(.card-info, .topico, .caso, .passo) > .ic { position: absolute; left: 0; top: 13px; }
+.limpo :is(.card-info, .topico, .caso, .passo) > .ic svg { width: 22px; height: 22px; stroke-width: 1.8; }
+.limpo :is(.card-info, .topico, .caso, .passo) > strong { display: block; font-size: 15.5px; font-weight: 700; line-height: 1.3; }
+.limpo :is(.card-info, .topico, .caso, .passo) > :is(p, small) { display: block; margin: 2px 0 0; font-size: 13.5px; line-height: 1.45; }
+.limpo .caso em { color: var(--muted); font-weight: 600; }
+.limpo .passo::after { content: none; }
+.limpo a.topico::after, .limpo a.caso::after, .limpo .card-info > a.link::before { content: ""; position: absolute; right: 4px; top: 50%; width: 8px; height: 8px; margin-top: -5px; border-right: 2px solid var(--muted); border-top: 2px solid var(--muted); transform: rotate(45deg); }
+.limpo .card-info > a.link { position: static; min-height: 0; margin: 4px 0 0; font-size: 13.5px; font-weight: 650; color: var(--accent); }
+.limpo .card-info > a.link svg { display: none; }
+.limpo .card-info > a.link::after { content: ""; position: absolute; inset: 0; border-radius: 0; }
+.limpo .card-info p a { position: relative; z-index: 1; }
+.limpo .mais-recursos a, .limpo .populares a { min-height: 50px; box-sizing: border-box; padding: 10px 2px; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; }
+.limpo .populares { padding: 0; border: 0; border-radius: 0; background: none; column-gap: 28px; }
+.limpo .mais-recursos strong { font-size: 15px; font-weight: 700; }
+.limpo .mais-recursos strong svg { color: var(--muted); }
+.limpo :is(.cards-info, .topicos, .casos, .passos, .mais-recursos) { gap: 0 28px; }
+.limpo .topicos > :last-child, .limpo .mais-recursos > :last-child { border-bottom: 1px solid var(--line); }
+@media (max-width: 700px) { .limpo :is(.topicos, .mais-recursos, .casos) { grid-template-columns: minmax(0, 1fr); } }
+.limpo .ct-lista { border: 0 !important; border-radius: 0 !important; background: none !important; }
+.limpo .ct-lista a { padding-left: 0 !important; padding-right: 0 !important; }
+.limpo .ct-lista .ic { width: 24px !important; height: 24px !important; border: 0 !important; border-radius: 0 !important; background: none !important; color: var(--text) !important; }
+.limpo .secao { margin-top: 30px; }
+.limpo .secao-titulo { font-size: 18px; }
+/* perguntas, documentos e textos */
+.limpo .faq { gap: 0; }
+.limpo .faq details { border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; }
+.limpo .faq summary { min-height: 52px; box-sizing: border-box; padding: 12px 4px 12px 0; font-size: 15px; font-weight: 600; }
+.limpo .faq .resp { padding: 0 24px 16px 0; font-size: 14.5px; }
+.limpo .faq-grupo h2 { font-size: 16.5px; gap: 8px; }
+.limpo .bloco, .limpo .form-info { padding: 16px 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; }
+:is(.limpo, .leitura) .clausula { padding: 20px 0 6px; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; }
+:is(.limpo, .leitura) .clausula h2 .n { color: var(--muted); font-weight: 700; }
+:is(.limpo, .leitura) .doc-texto { gap: 14px; }
+:is(.limpo, .leitura) .resumo { padding: 16px; border: 0; border-radius: 14px; background: var(--panel-2); }
+:is(.limpo, .leitura) .doc-indice { padding: 0; border: 0; border-radius: 0; background: none; }
+:is(.limpo, .leitura) .doc-indice h2 { margin: 0; font-size: 15px; letter-spacing: 0; text-transform: none; color: var(--text); }
+@media (max-width: 900px) {
+  /* celular: "Nesta página" abre quando a pessoa quer; antes a lista empurrava o texto para fora da tela */
+  :is(.limpo, .leitura) .doc { gap: 0; margin-top: 12px; }
+  :is(.limpo, .leitura) .doc-indice { margin-bottom: 14px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .doc-indice.fecha h2 button { width: 100%; min-height: 50px; display: flex; align-items: center; justify-content: space-between; padding: 0 6px 0 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 650; cursor: pointer; }
+  .doc-indice.fecha h2 button::after { content: ""; width: 9px; height: 9px; margin-top: -5px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); }
+  .doc-indice.fecha.aberto h2 button::after { transform: rotate(-135deg); margin-top: 4px; }
+  .doc-indice.fecha:not(.aberto) ol { display: none; }
+  .doc-indice.fecha ol { padding-bottom: 10px; }
+  .doc-indice.fecha a { padding: 10px 0; font-size: 14.5px; }
+}
+@media (min-width: 901px) { .doc-indice h2 button { all: unset; } }
+.limpo .emergencia a { padding: 10px 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; }
+.limpo .emergencia { gap: 0 28px; }
+.limpo .aviso-emergencia { border: 0; border-radius: 12px; }
+.limpo .linha-tempo li::after { background: var(--text); box-shadow: 0 0 0 4px var(--bg); }
+.limpo .linha-tempo b { color: var(--muted); }
+.limpo .cta-strip { padding: 20px 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; color: var(--text); box-shadow: none; }
+.limpo .cta-strip::before, .limpo .cta-strip::after { content: none; }
+.limpo .cta-strip h3 { font-size: 17px; }
+.limpo .cta-strip p { color: var(--muted); }
+.limpo .cta-strip a { min-height: 44px; box-sizing: border-box; padding: 0 16px; border-radius: 12px; font-weight: 700; background: var(--text); color: var(--bg); }
+.limpo .cta-strip a.sec { background: none; color: var(--text); border: 1px solid var(--line); }
+
+/* ---------- Reclamações no estilo da casa ---------- */
+.rc-inicio { display: grid; gap: 6px; }
+.rc-inicio[hidden] { display: none; }
+.rc-abrir { min-height: 46px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 12px; background: var(--text); color: var(--bg); font: inherit; font-size: 15px; font-weight: 750; cursor: pointer; }
+.rc-linhas button { width: 100%; min-height: 52px; display: flex; align-items: center; gap: 8px; padding: 0; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--text); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
+.rc-linhas span { flex: 1; font-weight: 600; }
+.rc-linhas small { color: var(--muted); font-size: 13px; }
+.rc-linhas small.alerta { color: #c27c00; font-weight: 700; }
+:root[data-theme="dark"] .rc-linhas small.alerta { color: #ffc25c; }
+.rc-linhas b { font-weight: 700; }
+.rc-linhas svg { color: var(--muted); }
+.limpo .numeros { display: flex; gap: 0; margin-top: 14px; }
+.limpo .numero, .limpo .pp-nums div { flex: 1; min-width: 0; padding: 8px 4px; border: 0; border-radius: 0; background: none; text-align: center; }
+.limpo .numero b, .limpo .pp-nums b, .limpo .numero:is(.ok, .pend, .res) b, .limpo .pp-nums :is(.ok, .res) b { font-size: 19px; font-weight: 800; color: var(--text); }
+.limpo .numero span, .limpo .pp-nums span { font-size: 12px; }
+.limpo .numeros-nota { text-align: center; }
+.limpo .abas-rec, .limpo .pp-abas { display: flex; gap: 0; margin: 10px 0 0; padding: 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; }
+.limpo :is(.abas-rec, .pp-abas) button { flex: 1 0 auto; justify-content: center; position: relative; padding: 13px 5px; border-radius: 0; background: none; color: var(--muted); font-size: 13.5px; font-weight: 650; }
+.limpo :is(.abas-rec, .pp-abas) button[aria-selected="true"] { background: none; color: var(--text); font-weight: 750; }
+.limpo :is(.abas-rec, .pp-abas) button[aria-selected="true"]::after { content: ""; position: absolute; left: 50%; bottom: -1px; width: 28px; height: 3px; margin-left: -14px; border-radius: 3px 3px 0 0; background: var(--text); }
+.limpo :is(.abas-rec, .pp-abas) em { padding: 0; background: none; font-size: 12.5px; }
+.limpo .filtros-rec .busca { height: 42px; box-sizing: border-box; padding: 0 14px; border: 0; border-radius: 12px; background: var(--panel-2); }
+.limpo .filtros .chip { height: 34px; padding: 0 13px; border: 1px solid var(--line); background: none; font-size: 13.5px; font-weight: 600; }
+.limpo .filtros .chip svg { display: none; }
+.limpo .filtros .chip.active { border-color: var(--text); background: var(--text); color: var(--bg); }
+.limpo .lista-rec { display: block; margin-top: 4px; }
+.limpo .rec-card { display: flex; flex-direction: row; gap: 12px; padding: 14px 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; }
+.limpo .rec-card::before { content: none; }
+.limpo .rec-card:hover { transform: none; box-shadow: none; border-color: var(--line); }
+.limpo .rec-card > .av { width: 44px; height: 44px; font-size: 14px; }
+.rc-tx { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.rc-l1 { display: flex; align-items: center; gap: 8px; }
+.rc-l1 strong { flex: 1; min-width: 0; font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rc-l2 { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: 13px; min-width: 0; }
+.rc-l2 > * { white-space: nowrap; } .rc-l2 > :last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.limpo .rc-texto { font-size: 14px; -webkit-line-clamp: 2; }
+.limpo .rc-rodape { padding: 0; border: 0; font-size: 12.5px; }
+.limpo .lista-vazia { padding: 36px 12px; border: 0; }
+.limpo .painel-pessoa { margin: 0; padding: 0; border: 0; border-radius: 0; background: none; gap: 10px; }
+.limpo .painel-pessoa[hidden] { display: none; }
+.limpo .pp-nome small { display: none; }
+.limpo .pp-nome h2 { font-size: 19px; }
+.limpo .pp-nums { display: flex; gap: 0; }
+.limpo .pp-cab { flex-wrap: nowrap; }
+.limpo .pp-cab .av { width: 54px; height: 54px; font-size: 17px; box-shadow: none; }
+.limpo .pp-cab .botao { flex: none; min-height: 38px; padding: 0 12px; font-size: 13.5px; background: none; }
+.limpo .pp-voltar { min-height: 40px; }
+.rc-como { margin-top: 26px; }
+.limpo .botao { min-height: 44px; box-sizing: border-box; border-radius: 12px; font-weight: 700; }
+.limpo .botao:not(.sec) { background: var(--text); color: var(--bg); }
+.limpo .rd-texto, .limpo .rd-lado { border: 0; }
+.limpo .rd-seta { background: none; color: var(--muted); }
+.limpo .rd-info .tag-classe { background: var(--panel-2); color: var(--text); }

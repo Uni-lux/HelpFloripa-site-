@@ -1,11 +1,13 @@
 // =====================================================
-// Barra de baixo da rede (Diário, Explorar, Comunidade, Mensagens, Perfil). Sem dependências: o rede.js usa este
+// Barra de baixo da rede (Início, Diário, Explorar, Comunidade, Mensagens, Perfil). Sem dependências: o rede.js usa este
 // módulo e a página da Comunidade também (sem carregar o rede.js). Estilo próprio, injetado só quando a página não
 // tem o rede.css (que já traz o mesmo estilo).
 // =====================================================
 import { ligarQuadro, casca } from "./quadro-rede.js?v=6";
 import { ligarDeslizarFlash } from "./deslizar-flash.js?v=30";
+// Início não é uma aba da rede: abre a página por cima, como a casinha do topo (28/12/2026, pedido do dono: 6 ícones).
 export const ITENS_BARRA = [
+  ["inicio", "index.html", "casa", "Início"],
   ["diario", "feed.html", "feed", "Diário"],
   ["explorar", "feed.html?aba=explorar", "bussola", "Explorar"],
   ["comunidade", "mural.html", "comunidade", "Comunidade"],
@@ -13,6 +15,7 @@ export const ITENS_BARRA = [
   ["perfil", "usuarios.html", null, "Perfil"]
 ];
 const ICONES = {
+  casa: '<path d="M4 10.5L12 4l8 6.5V19a1.5 1.5 0 01-1.5 1.5H15v-6h-6v6H5.5A1.5 1.5 0 014 19z"/>',
   feed: '<rect x="3.5" y="3.5" width="17" height="17" rx="5" style="fill:var(--cheio,none)"/><g style="stroke:var(--miolo,currentColor)"><path d="M8 8.4h.01" stroke-width="2.6"/><path d="M11.4 8.4H16M8 12.3h8M8 16h5"/></g>',
   bussola: '<g style="stroke-width:var(--grosso)"><circle cx="10.8" cy="10.8" r="7"/><path d="M16 16l4.5 4.5"/></g>',
   comunidade: '<circle cx="9" cy="8" r="3.6" style="fill:var(--cheio,none)"/><path d="M2.8 19.6c.3-3.6 2.7-5.8 6.2-5.8s5.9 2.2 6.2 5.8z" style="fill:var(--cheio,none)"/><path d="M15.6 4.7a3.5 3.5 0 0 1 0 6.6M17.6 14.3c2.2.7 3.5 2.6 3.7 5.3"/>',
@@ -23,7 +26,7 @@ body.com-barra { padding-bottom: calc(92px + var(--sab, env(safe-area-inset-bott
 /* Esmaecido atrás da barra de baixo: o que rola some aos poucos antes de chegar nela (antes um cartão com borda, como o    "Estatísticas do perfil", ficava colado na barra e parecia uma segunda barra). */ body.com-barra::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; z-index: 1099; pointer-events: none;   height: calc(128px + var(--sab, env(safe-area-inset-bottom, 0px))); background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--bg, #070b0e) 85%, transparent) 38%, var(--bg, #070b0e) 58%); } 
 
 .barra-rede { position: fixed; left: 50%; bottom: calc(10px + var(--sab, env(safe-area-inset-bottom, 0px))); transform: translateX(-50%); z-index: 1100;
-  width: min(460px, calc(100% - 20px)); display: grid; grid-template-columns: repeat(5, 1fr); align-items: center; padding: 6px;
+  width: min(460px, calc(100% - 20px)); display: grid; grid-template-columns: repeat(6, 1fr); align-items: center; padding: 6px;
   border-radius: 22px; background: color-mix(in srgb, var(--panel, #0f161b) 97%, transparent); border: 1px solid var(--line, rgba(255,255,255,.1));
   box-shadow: 0 12px 30px rgba(0,0,0,.25); -webkit-backdrop-filter: saturate(1.4) blur(16px); backdrop-filter: saturate(1.4) blur(16px); }
 .barra-rede a { position: relative; display: grid; justify-items: center; gap: 2px; padding: 6px 2px; border-radius: 16px;
@@ -63,8 +66,8 @@ body.com-barra .toast { bottom: calc(72px + var(--sab, env(safe-area-inset-botto
 .barra-rede, :root[data-theme="dark"] .barra-rede { background: rgba(255, 255, 255, .94); -webkit-backdrop-filter: saturate(1.8) blur(18px); backdrop-filter: saturate(1.8) blur(18px); }
 :root[data-theme="dark"] .barra-rede { background: #000; }
 /* Barra igual em todas as abas (13/11/2026, print do dono: no Mensagens ela ficava um pouco menor). Mesma largura (a tela
-   toda, sem recuo dos lados), 5 colunas iguais e nada da página pode empurrar a tela para o lado. */
-.barra-rede { grid-template-columns: repeat(5, minmax(0, 1fr)); padding-left: 0; padding-right: 0; box-sizing: border-box; }
+   toda, sem recuo dos lados), 6 colunas iguais e nada da página pode empurrar a tela para o lado. */
+.barra-rede { grid-template-columns: repeat(6, minmax(0, 1fr)); padding-left: 0; padding-right: 0; box-sizing: border-box; }
 .barra-rede a, .barra-rede button { min-width: 0; }
 html:has(> body.com-barra), body.com-barra { overflow-x: clip; }
 /* Ícones da barra (26/12/2026, pedido do dono): o da aba aberta fica cheio; a lupa engrossa. */
