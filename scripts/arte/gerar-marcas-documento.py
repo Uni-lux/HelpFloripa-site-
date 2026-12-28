@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Marcas dos documentos baixados no painel (PDF e Excel), em fundo branco: Help Floripa (ponte + nome) e Uni-lux, a dona da
-marca (o quadradinho com o U e a estrela). Gera doc-marca.jpg e doc-unilux.jpg (JPEG: entra direto no PDF).
+marca (o quadradinho com o U e a estrela). Gera doc-marca.jpg e doc-unilux.jpg (JPEG: entra direto no PDF)
+e unilux-claro/escuro.webp (assinatura "Uma empresa" nas páginas).
 Rodar da raiz: python3 scripts/arte/gerar-marcas-documento.py (Pillow)."""
 import math, os
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
@@ -20,7 +21,7 @@ def marca():
     d.text((x, y), "FLORIPA", font=f, fill=CIANO, anchor="lm"); x += d.textlength("FLORIPA", font=f)
     im.crop((0, 0, int(x) + 4 * S, im.height)).save(F("doc-marca.jpg"), quality=92, optimize=True)
 
-def unilux():
+def unilux(tinta=(17, 20, 24), nome="doc-unilux.jpg"):
     """A marca da Uni-lux como ela é (print do dono, 28/12/2026): quadradinho escuro com o U em degradê e a estrela branca
     acesa; "Uni" na cor do texto e "-lux" em laranja. Letra Inter ExtraBold (fonts-inter)."""
     k = 2; L = 340 * k; mist = lambda a, b, u: tuple(round(p + (q - p) * u) for p, q in zip(a, b))
@@ -36,19 +37,22 @@ def unilux():
     cx.paste(g, (0, 0), m)
     luz = Image.new("L", (L, L), 0); ImageDraw.Draw(luz).ellipse([(170 - 40) * k, (90 - 40) * k, (170 + 40) * k, (90 + 40) * k], fill=130); luz = luz.filter(ImageFilter.GaussianBlur(20 * k)); cx.paste(Image.new("RGB", (L, L), (255, 246, 220)), (0, 0), luz)
     ImageDraw.Draw(cx).polygon([((170 + (36 if i % 2 == 0 else 11) * math.sin(math.radians(i * 45))) * k, (90 - (36 if i % 2 == 0 else 11) * math.cos(math.radians(i * 45))) * k) for i in range(8)], fill=(255, 248, 226))
-    f = ImageFont.truetype("/usr/share/fonts/opentype/inter/Inter-ExtraBold.otf", 180 * k); im = Image.new("RGB", (1300 * k, L), "white")
+    f = ImageFont.truetype("/usr/share/fonts/opentype/inter/Inter-ExtraBold.otf", 180 * k); im = Image.new("RGBA", (1300 * k, L), (0, 0, 0, 0))
     canto = Image.new("L", (L, L), 0); ImageDraw.Draw(canto).rounded_rectangle([0, 0, L - 1, L - 1], 88 * k, fill=255); im.paste(cx, (0, 0), canto)
     x, base = 430 * k, 236 * k; d = ImageDraw.Draw(im); lar_t = f.getlength("-lux") - 14 * k; x0 = None
     for c in "Uni-lux":
         if c == "-": x0 = x
-        if x0 is None: d.text((x, base), c, font=f, fill=(17, 20, 24), anchor="ls")
+        if x0 is None: d.text((x, base), c, font=f, fill=tinta, anchor="ls")
         else:
             t = Image.new("L", im.size, 0); ImageDraw.Draw(t).text((x, base), c, font=f, fill=255, anchor="ls")
             faixa = Image.new("RGB", im.size, "white"); fd = ImageDraw.Draw(faixa)
             for xx in range(int(x0), int(x0 + lar_t) + 40): fd.line([(xx, 0), (xx, L)], fill=mist((255, 159, 28), (255, 106, 61), min(1, (xx - x0) / lar_t)))
             im.paste(faixa, (0, 0), t)
         x += f.getlength(c) - 3.5 * k
-    im = im.crop((0, 0, int(x) + 10 * k, L)); alt = 240; im.resize((round(im.width * alt / L), alt), Image.LANCZOS).save(F("doc-unilux.jpg"), quality=93, optimize=True)
+    im = im.crop((0, 0, int(x) + 10 * k, L)); alt = 240 if nome.endswith("jpg") else 88; im = im.resize((round(im.width * alt / L), alt), Image.LANCZOS)
+    if nome.endswith("jpg"): fundo = Image.new("RGB", im.size, "white"); fundo.paste(im, (0, 0), im); fundo.save(F(nome), quality=93, optimize=True)
+    else: im.save(F(nome), lossless=True)
 
 marca(); unilux()
-for n in ("doc-marca.jpg", "doc-unilux.jpg"): i = Image.open(F(n)); print(n, i.size, os.path.getsize(F(n)))
+unilux(nome="unilux-claro.webp"); unilux((243, 245, 246), "unilux-escuro.webp")  # nas páginas: tema claro e escuro
+for n in ("doc-marca.jpg", "doc-unilux.jpg", "unilux-claro.webp", "unilux-escuro.webp"): i = Image.open(F(n)); print(n, i.size, os.path.getsize(F(n)))

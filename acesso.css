@@ -507,3 +507,8 @@ h1, h2, h3 { text-wrap: balance; }
 :root[data-theme="dark"] .cad-nasc select { background-color: #0b1116; border-color: #1c2830; }
 :root[data-theme="dark"] .cad-nasc button { background: #0b1116; border-color: #1c2830; }
 .cad-nasc select:focus-visible, .cad-nasc button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* Assinatura da Uni-lux, dona das marcas Help Floripa e Uni (pedido do dono, 28/12/2026): junto do copyright, no fim. */
+.da-unilux { display: inline-block; text-decoration: none; } .da-unilux img { display: block; height: 28px; width: auto; }
+.da-unilux .ul-claro { display: none; } :root[data-theme="light"] .da-unilux .ul-claro { display: block; } :root[data-theme="light"] .da-unilux .ul-escuro { display: none; }
+.acesso-rodape .da-unilux { margin: 20px auto 8px; }
