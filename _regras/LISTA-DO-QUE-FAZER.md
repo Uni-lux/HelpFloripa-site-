@@ -99,11 +99,11 @@ Ordem sugerida (do que o público vê primeiro para o interno):
 4. [ ] Mensagens (conversas, chamadas, notas, figurinhas)
 5. [ ] Perfil e Meu diário (Social)
 6. [ ] Notificações e sino
-7. [ ] Corridas/entregas, presentes, Help e pets
+7. [ ] Corridas/entregas, presentes, Help e pets — refeitos em 27/12/2026; falta você olhar
 8. [ ] Comunidade (Mural)
 9. [ ] **(PRÓXIMA: rede social primeiro)** Diário (compacto em 26/12/2026, falta você olhar) e Flash
 10. [ ] Explorar
-11. [ ] Painel da equipe
+11. [ ] Painel da equipe — refeito em 28/12/2026 (`t-painel-app.mjs`); falta você olhar
 
 ## Etapa 5 — Ligar o que depende de segredo (você cria, eu ligo no site)
 Me avise depois de cada um. Os segredos vão só pelo Cloud Shell, nunca no chat.

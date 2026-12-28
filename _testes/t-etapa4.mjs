@@ -92,7 +92,7 @@ for (let i = 0; i < 6 && !(await p.locator(".ad-item[data-item^='denuncia:']").c
   await p.evaluate((v) => import(v).then((m) => m.C.irPara("denuncias")), VBASE);
   await p.waitForTimeout(2000);
 }
-await p.locator(".ad-item[data-item^='denuncia:']", { hasText: "Mensagem" }).first().locator(".ad-bt", { hasText: "Ver conteúdo denunciado" }).click({ timeout: 8000 })
+await p.locator(".ad-item[data-item^='denuncia:']", { hasText: "Mensagem" }).first().locator(".ad-bt", { hasText: "Ver conteúdo" }).click({ timeout: 8000 })
   .catch(async (e) => { await p.screenshot({ path: "saida/e4-erro.png" }); console.log("itens:", await p.locator(".ad-item").evaluateAll((l) => l.map((x) => x.dataset.item + " " + x.offsetParent?.tagName))); throw e; });
 await p.waitForSelector(".ad-den-corpo .ad-den-linha, .ad-den-corpo .ad-den-vazio", { timeout: 15000 });
 await p.waitForTimeout(1500);

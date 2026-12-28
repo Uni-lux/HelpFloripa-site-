@@ -1,0 +1,31 @@
+// Painel da equipe no estilo do app: node seed.mjs && node t-painel-app.mjs [claro]
+import { initializeApp } from "firebase-admin/app"; import { getFirestore, Timestamp } from "firebase-admin/firestore";
+import { navegador, entrar, BASE, USUARIOS as U } from "./nav.mjs";
+process.env.FIRESTORE_EMULATOR_HOST ||= "127.0.0.1:8085"; initializeApp({ projectId: "demo-hf" }); const db = getFirestore();
+let falhas = 0; const ok = (c, t) => { console.log(c ? "✔" : "✘", t); if (!c) falhas++; };
+const T = (h) => Timestamp.fromMillis(Date.now() - h * 36e5), claro = process.argv.includes("claro");
+await db.doc("denuncias/pa1").set({ tipo: "perfil", itemId: U.bruno, alvoId: U.bruno, autorId: U.ana, motivo: "golpe", detalhe: "Pediu Pix e sumiu", status: "nova", criadoEm: T(3) });
+await db.doc("suporte/paAAA1").set({ uid: U.ana, nome: "Ana Souza", assunto: "Paguei e não recebi", categoria: "golpe", prioridade: "urgente", status: "aberto", ultimaDe: "usuario", criadoEm: T(3), atualizadoEm: T(1) }); await db.doc("suporte/paAAA1/mensagens/inicio").set({ texto: "Preciso de ajuda", autorId: U.ana, equipe: false, em: T(3) });
+const { browser, ctx } = await navegador({ mobile: true, secoes: true }); await ctx.addInitScript((c) => { localStorage.setItem("hf-chat-config", JSON.stringify({ tema: c ? "claro" : "escuro" })); window.__hfFuncoesEmulador = 5001; }, claro);
+const p = await entrar(ctx, "admin"); p.setDefaultTimeout(9000); const erros = []; p.on("pageerror", (e) => erros.push(e.message)); await p.setViewportSize({ width: 360, height: 760 });
+const w = (n) => p.waitForTimeout(n), ir = async (s) => { await p.evaluate((s) => { location.hash = s; }, s); await w(900); }, larg = () => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+await p.goto(BASE + "admin.html"); await p.waitForSelector(".ad-atencao .ad-linha", { timeout: 30000 }); await w(600);
+ok(await p.textContent("#adTitulo") === "Visão geral" && await p.evaluate(() => getComputedStyle(document.body).backgroundColor) === (claro ? "rgb(255, 255, 255)" : "rgb(0, 0, 0)"), "nome da seção na barra de cima e fundo do tema");
+await p.click('.ad-atencao .ad-linha:has-text("Denúncias novas")'); await w(700); ok(await p.textContent("#adTitulo") === "Denúncias", "tocar no que espera leva à seção");
+const it = p.locator('[data-item="denuncia:pa1"]'); ok(await it.locator(".ad-acoes .ad-bt:visible").count() === 3, "denúncia: duas ações e o ⋯");
+await it.locator(".ad-mais-bt").click(); await w(400); ok(/Em análise/.test(await p.textContent(".ad-ops")) && /Descartar/.test(await p.textContent(".ad-ops")), "o ⋯ tem o resto");
+await p.goBack(); await w(500); ok(await p.locator(".ad-ops").count() === 0 && await p.textContent("#adTitulo") === "Denúncias", "voltar fecha só a folha");
+await it.locator(".ad-mais-bt").click(); await w(300); await p.click('.ad-op:has-text("Descartar")'); await w(900); ok(await p.locator('.ad-modal h3:has-text("Descartar denúncia")').isVisible(), "ação do ⋯ abre a janela dela, e ela fica aberta");
+await p.goBack(); await w(500); ok(await p.locator(".ad-modal").count() === 0, "voltar fecha a janela");
+await it.locator(".ad-mais-bt").click(); await w(300); await p.click('.ad-op:has-text("Em análise")'); await w(2500); ok((await db.doc("denuncias/pa1").get()).data().status === "em_analise", "ação do ⋯ grava de verdade");
+await ir("usuarios"); await p.waitForSelector(".tb-usu tbody tr"); await p.click(".ad-filtro-bt >> nth=0"); await w(300); await p.click('.ad-op:has-text("Verificados")'); await w(1500);
+ok(/^Verificados/.test(await p.locator(".ad-filtro-bt").first().textContent()) && await p.locator(".tb-usu tbody tr").count() >= 1, "filtro em botão troca a lista"); ok(await larg(), "usuários cabem na largura");
+await p.locator(".tb-usu tbody tr").first().click(); await p.waitForSelector(".ad-ficha-cab"); await w(500); ok(await p.locator(".ad-gaveta-corpo > .ad-acoes .ad-bt:visible").count() === 3, "ficha: duas ações e o ⋯");
+await p.click(".ad-gaveta .ad-mais-bt"); await w(300); const f = await p.textContent(".ad-ops"); ok(["Suspender", "Banir", "Ver perfil no site"].every((x) => f.includes(x)), "ficha: suspender, banir e ver perfil no ⋯"); await p.goBack(); await w(400); await p.goBack(); await w(500); ok(await p.locator(".ad-gaveta").count() === 0, "voltar fecha a ficha");
+await ir("suporte"); await p.click('.ad-item:has-text("Paguei e não recebi")'); await w(900); const bs = await p.locator(".ad-modal .ad-bt:visible").allTextContents(); ok(bs.includes("Responder") && bs.includes("Responder e encerrar") && !bs.includes("Escalar") && !bs.includes("Fechar chamado"), "chamado: só responder à vista");
+await p.click(".ad-ch-alto .ad-mais-bt"); await w(300); await p.click('.ad-op:has-text("Escalar")'); await w(700); ok(await p.locator('.ad-modal h3:has-text("Escalar o chamado")').isVisible(), "escalar pelo ⋯"); await p.click('.ad-modal:has-text("Escalar o chamado") .ad-bt:has-text("Cancelar")'); await w(400);
+await p.fill('.ad-modal textarea[placeholder^="Escreva"]', "Já estamos vendo."); await p.click('.ad-modal .ad-bt.pri:has-text("Responder")'); await w(2000); ok((await db.doc("suporte/paAAA1").get()).data().status === "respondido", "resposta sai");
+await p.click("#btMenu"); await w(400); ok(await p.locator(".ad-sair").count() === 1 && await p.locator('.ad-nav[data-secao="planos"]').count() === 1, "menu com Voltar ao site"); await p.click('.ad-nav[data-secao="planos"]'); await w(700); ok(await p.textContent("#adTitulo") === "Planos e receita", "menu troca de seção");
+const mal = []; for (const s of ["visao", "equipe", "estatisticas", "relatorios", "verificacoes", "suporte", "denuncias", "publicacoes", "reclamacoes", "seguranca", "sancoes", "negocios", "parcerias", "planos", "comunicados", "tarefas", "registro"]) { await ir(s); if (!(await larg()) || await p.locator("text=Não foi possível montar").count()) mal.push(s); }
+ok(!mal.length, "todas as seções montam e cabem em 360 px " + mal.join(", ")); ok(!erros.length, "sem erro na página " + erros.join(" | "));
+await db.doc("denuncias/pa1").delete(); await db.recursiveDelete(db.doc("suporte/paAAA1")); await browser.close(); console.log(falhas ? `${falhas} falha(s)` : "Tudo certo"); process.exit(falhas ? 1 : 0);
