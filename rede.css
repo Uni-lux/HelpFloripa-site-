@@ -357,7 +357,7 @@ svg.i.xs { width: 14px; height: 14px; }
 .tile.texto:nth-child(3n) { background: linear-gradient(150deg, #173a33, #1fae8a); }
 .tile.texto p { margin: 0; font-size: 13.5px; font-weight: 650; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 7; -webkit-box-orient: vertical; overflow: hidden; }
 .tile .legenda { position: absolute; inset: auto 0 0 0; padding: 22px 10px 8px; font-size: 12px; font-weight: 600; background: linear-gradient(transparent, rgba(0, 0, 0, .7)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
-.vazio-grade { grid-column: 1 / -1; padding: 44px 20px; text-align: center; color: var(--muted); background: var(--panel); border: 1px dashed var(--line); border-radius: 18px; }
+.vazio-grade { grid-column: 1 / -1; padding: 44px 20px; text-align: center; color: var(--muted); }
 .vazio-grade strong { display: block; color: var(--text); font-size: 16px; margin-bottom: 4px; }
 
 /* ---------- explorar ---------- */
@@ -533,7 +533,7 @@ body.com-barra::after { content: ""; position: fixed; left: 0; right: 0; bottom:
 
 .barra-rede {
   position: fixed; left: 50%; bottom: calc(10px + var(--sab, env(safe-area-inset-bottom, 0px))); transform: translateX(-50%); z-index: 1100;
-  width: min(460px, calc(100% - 20px)); display: grid; grid-template-columns: repeat(5, 1fr); align-items: center; padding: 6px;
+  width: min(460px, calc(100% - 20px)); display: grid; grid-template-columns: repeat(6, 1fr); align-items: center; padding: 6px;
   border-radius: 22px; background: color-mix(in srgb, var(--panel) 97%, transparent); border: 1px solid var(--line); box-shadow: var(--shadow);
   /* Quase opaca e com desfoque: antes (90%, sem desfoque) a borda do cartão que passava por trás aparecia e parecia uma
      segunda barra por baixo (Perfil, 04/11/2026). */
@@ -3575,7 +3575,7 @@ body.com-barra .toast { bottom: calc(72px + var(--sab, env(safe-area-inset-botto
 
 /* Barra igual em todas as abas (13/11/2026, print do dono: no Mensagens ela ficava um pouco menor). Mesma largura (a tela
    toda, sem recuo dos lados), 5 colunas iguais e nada da página pode empurrar a tela para o lado. */
-.barra-rede { grid-template-columns: repeat(5, minmax(0, 1fr)); padding-left: 0; padding-right: 0; box-sizing: border-box; }
+.barra-rede { grid-template-columns: repeat(6, minmax(0, 1fr)); padding-left: 0; padding-right: 0; box-sizing: border-box; }
 .barra-rede a, .barra-rede button { min-width: 0; }
 html:has(> body.com-barra), body.com-barra { overflow-x: clip; }
 /* Perfil no escuro: a capa encosta nas bordas usando o recuo de verdade da página (no celular é 10 px; com 16 px a página

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" class="limpo">
 <head>
   <meta charset="UTF-8" />
   <!-- Segurança: só carrega recursos de origens conhecidas e não deixa outro site embutir esta página -->
@@ -31,12 +31,12 @@
       document.querySelector('meta[name="theme-color"]').content = escuro ? "#000000" : "#ffffff";
     })();
   </script>
-  <link rel="stylesheet" href="categoria.css?v=27" />
-  <link rel="stylesheet" href="info.css?v=14" />
+  <link rel="stylesheet" href="categoria.css?v=28" />
+  <link rel="stylesheet" href="info.css?v=15" />
   <script type="module" src="firebase.js"></script>
   <script type="module" src="auth-guard.js"></script>
-  <script type="module" src="categoria.js?v=157"></script>
-  <script type="module" src="reclamacoes.js?v=161"></script>
+  <script type="module" src="categoria.js?v=158"></script>
+  <script type="module" src="reclamacoes.js?v=162"></script>
 </head>
 <body data-classe="alerta">
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -62,37 +62,39 @@
     <symbol id="i-voltar" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
   </svg>
 
+  <header class="leitura-topo" aria-label="Reclamações">
+    <button type="button" class="leitura-x" id="leituraFechar" aria-label="Voltar"><svg class="lx-voltar" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><svg class="lx-fechar" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <strong>Reclamações</strong>
+    <span aria-hidden="true"></span>
+  </header>
+  <script>
+    // Topo limpo das páginas institucionais: só voltar e o título (no modo leitura, aberto pelo cadastro/login, um X).
+    (function () {
+      var b = document.getElementById("leituraFechar"); if (!b) return;
+      var leitura = document.documentElement.classList.contains("leitura");
+      if (leitura) b.setAttribute("aria-label", "Fechar");
+      b.addEventListener("click", function () {
+        if (leitura && window.parent !== window) { try { window.parent.postMessage({ hfDoc: "fechar" }, location.origin); } catch (e) {} return; }
+        if (history.length > 1 && document.referrer.indexOf(location.origin) === 0) history.back();
+        else location.href = leitura ? "login.html" : "index.html";
+      });
+    })();
+  </script>
+
   <header class="topo">
     <button type="button" class="icone-btn" id="btnMenu" aria-label="Abrir menu" aria-controls="gaveta" aria-expanded="false"><svg class="i" aria-hidden="true"><use href="#i-menu"/></svg></button>
     <a href="index.html" class="icone-btn" aria-label="Página inicial" title="Início"><svg class="i" aria-hidden="true"><use href="#i-casa"/></svg></a>
-    <a href="index.html" class="marca" aria-label="Help Floripa - Início"><strong>HELP <span>FLORIPA</span></strong><small>TUDO EM UM SÓ LUGAR</small></a>
+    <a href="index.html" class="marca" aria-label="Help Floripa - Início"><span class="mk-ponte" aria-hidden="true"><i class="est"></i><i class="ond"></i></span><strong>HELP <span>FLORIPA</span></strong></a>
     <a href="notificacoes.html" class="icone-btn" aria-label="Notificações" title="Notificações"><svg class="i" aria-hidden="true"><use href="#i-sino"/></svg><b class="ponto-badge" id="badgeAvisos" hidden></b></a>
     <a href="usuarios.html" class="icone-btn" aria-label="Meu perfil"><span class="topo-avatar" id="topoAvatar"><svg class="i xs" aria-hidden="true"><use href="#i-perfil"/></svg></span></a>
   </header>
 
   <main class="pagina">
-    <section class="hero hero-info sem-foto" aria-labelledby="tituloPagina">
-      <div class="hero-corpo">
-        <span class="selo-classe"><b><svg class="i xs" aria-hidden="true"><use href="#i-alerta"/></svg></b>Reclamações</span>
-        <h1 id="tituloPagina">Transparência que <span>gera confiança</span></h1>
-        <p class="lead">Reclamações abertas por clientes e notas de 1 e 2 estrelas dadas a quem oferece serviços, delivery, produtos ou imóveis. O negócio responde publicamente em até 7 dias e só quem reclamou marca como resolvida.</p>
-
-      </div>
-    </section>
-    <section class="meu-painel" id="meuPainel" aria-label="Seu painel de reclamações" hidden>
-      <div class="mp-cab">
-        <span class="av" id="mpAv"></span>
-        <div class="mp-quem"><small>Seu painel</small><strong id="mpNome">Você</strong></div>
-        <button type="button" class="botao sec mini" id="mpAbrir">Abrir painel<svg class="i xs" aria-hidden="true"><use href="#i-seta"/></svg></button>
-      </div>
-      <div class="mp-nova">
-        <button type="button" class="botao" id="btnAbrirReclamacao"><svg class="i s" aria-hidden="true"><use href="#i-alerta"/></svg>Abrir reclamação</button>
-        <small>Teve um problema com um negócio com quem você conversou pelo chat? Conte o que houve. O negócio tem 7 dias para responder.</small>
-      </div>
-      <div class="mp-tiles">
-        <button type="button" class="mp-tile" data-lado="recebidas"><b id="mpRec">0</b><span>Recebidas por você</span><small id="mpRecInfo">&nbsp;</small></button>
-        <button type="button" class="mp-tile" data-lado="enviadas"><b id="mpEnv">0</b><span>Enviadas por você</span><small id="mpEnvInfo">&nbsp;</small></button>
-        <div class="mp-tile ok"><b id="mpResolv">0</b><span>Resolvidas</span><small>recebidas e enviadas</small></div>
+    <section class="rc-inicio" id="meuPainel" aria-label="Suas reclamações" hidden>
+      <button type="button" class="rc-abrir" id="btnAbrirReclamacao"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Abrir reclamação</button>
+      <div class="rc-linhas">
+        <button type="button" data-lado="recebidas"><span>Recebidas por você</span><small id="mpRecInfo"></small><b id="mpRec">0</b><svg class="i xs" aria-hidden="true"><use href="#i-seta"/></svg></button>
+        <button type="button" data-lado="enviadas"><span>Enviadas por você</span><small id="mpEnvInfo"></small><b id="mpEnv">0</b><svg class="i xs" aria-hidden="true"><use href="#i-seta"/></svg></button>
       </div>
     </section>
 
@@ -116,18 +118,18 @@
     </section>
 
     <div class="numeros" id="visaoGeral" aria-live="polite">
-      <div class="numero"><b id="nTotal">–</b><span id="nTotalTx">reclamações no Brasil</span></div>
-      <div class="numero res"><b id="nResp">–</b><span>foram respondidas</span></div>
-      <div class="numero pend"><b id="nPend">–</b><span>aguardando resposta</span></div>
+      <div class="numero"><b id="nTotal">–</b><span id="nTotalTx">no Brasil</span></div>
+      <div class="numero res"><b id="nResp">–</b><span>respondidas</span></div>
+      <div class="numero pend"><b id="nPend">–</b><span>aguardando</span></div>
       <div class="numero ok"><b id="nResolv">–</b><span>resolvidas</span></div>
     </div>
     <p class="numeros-nota" id="nNota" hidden></p>
 
     <div class="abas-rec" id="abasRec" role="tablist" aria-label="Filtrar por situação">
       <button type="button" role="tab" data-aba="todas" aria-selected="true">Todas <em>0</em></button>
-      <button type="button" role="tab" data-aba="pendente" aria-selected="false"><svg class="i xs" aria-hidden="true"><use href="#i-relogio"/></svg>Aguardando <em>0</em></button>
-      <button type="button" role="tab" data-aba="respondida" aria-selected="false"><svg class="i xs" aria-hidden="true"><use href="#i-chat"/></svg>Respondidas <em>0</em></button>
-      <button type="button" role="tab" data-aba="resolvida" aria-selected="false"><svg class="i xs" aria-hidden="true"><use href="#i-check"/></svg>Resolvidas <em>0</em></button>
+      <button type="button" role="tab" data-aba="pendente" aria-selected="false">Aguardando <em>0</em></button>
+      <button type="button" role="tab" data-aba="respondida" aria-selected="false">Respondidas <em>0</em></button>
+      <button type="button" role="tab" data-aba="resolvida" aria-selected="false">Resolvidas <em>0</em></button>
     </div>
     <div class="filtros-rec">
       <form class="busca" role="search" onsubmit="return false">
@@ -158,26 +160,15 @@
       </div>
     </div>
 
-    <section class="secao" aria-labelledby="scomofunciona">
-      <h2 class="secao-titulo" id="scomofunciona">Como funcionam as reclamações</h2>
-      
-      <ol class="passos">
-        <li class="passo"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-estrela"/></svg></span><strong>Cliente avalia</strong><p>O cliente abre uma reclamação (motivo, relato e foto) ou dá nota 1 ou 2, que também aparece aqui.</p></li>
-        <li class="passo"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-alerta"/></svg></span><strong>Fica público</strong><p>A reclamação aparece aqui, com o nome de quem foi avaliado e o comentário do cliente.</p></li>
-        <li class="passo"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg></span><strong>Resposta pública</strong><p>O negócio explica o que houve e como vai resolver. Sem resposta em 7 dias, a reclamação ganha o selo "Sem resposta".</p></li>
-        <li class="passo"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg></span><strong>Cliente conclui</strong><p>Quando o problema é resolvido, o cliente marca a reclamação como resolvida.</p></li>
-      </ol>
+    <section class="faq rc-como" aria-label="Como funciona">
+      <details><summary>Como funciona</summary><div class="resp"><ul>
+        <li>Aparecem aqui as reclamações abertas por clientes e as notas 1 e 2 dadas a um negócio.</li>
+        <li>Só reclama quem conversou com o negócio pelo chat.</li>
+        <li>O negócio responde em público. Sem resposta em 7 dias, ganha o selo “Sem resposta”.</li>
+        <li>Só quem reclamou marca como resolvida.</li>
+      </ul></div></details>
+      <details><summary>Golpe ou caso grave?</summary><div class="resp"><p>Fale direto com a nossa equipe pelo <a href="contato.html">Suporte</a>. As regras completas estão nos <a href="termos.html">Termos de Uso</a>.</p></div></details>
     </section>
-    <div class="cta-strip">
-      <div>
-        <h3>Reclamação sem resposta ou caso grave?</h3>
-        <p>Golpes, cobranças indevidas ou perfis falsos: fale direto com a nossa equipe.</p>
-      </div>
-      <div class="cta">
-        <a href="contato.html"><svg class="i s" aria-hidden="true"><use href="#i-chat"/></svg>Falar com o Help Floripa</a>
-        <a class="sec" href="termos.html"><svg class="i s" aria-hidden="true"><use href="#i-doc"/></svg>Regras de avaliação</a>
-      </div>
-    </div>
   </main>
 
   <footer class="rodape-home">

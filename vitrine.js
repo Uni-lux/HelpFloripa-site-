@@ -21,7 +21,7 @@ import { lerCopia, guardarCopia, textoDaCopia } from "./copia-lista.js?v=1";
 import { anelNegocio, esquecerFlashesNegocio } from "./flash-negocio.js?v=32";
 import { ligarPuxar } from "./puxar-atualizar.js?v=29";
 import { prepararAoTocar, escolherVitrine } from "./deslizar-flash.js?v=30";
-import { ligarTopoQueSome } from "./barra-rede.js?v=37"; // topo e barra de baixo acompanham o dedo, como na rede
+import { ligarTopoQueSome } from "./barra-rede.js?v=38"; // topo e barra de baixo acompanham o dedo, como na rede
 import { ligarQuadro, casca } from "./quadro-rede.js?v=6"; // a barra leva direto para a rede (rede.html)
 ligarTopoQueSome(); ligarQuadro();
 // A classe desta página fica à vista nas abas (Saúde e Automotivo começavam fora da tela).
@@ -34,6 +34,7 @@ import { lerLocal, salvarLocal, marcarManual, escolherLocal, atualizarPeloGps, a
 import { lerPlano, nivelPlano, seloPlano, nomePlano, negocioPausado, mostraSelo, classePlano, LIMITES_GRATIS, guardarPlano } from "./planos-base.js?v=18";
 import { estaOnline } from "./presenca.js?v=2";
 import { ordenarJusto, relevancia } from "./relevancia.js?v=5";
+import { porCapa, capaDaArea, categoriaDaCapa } from "./capa-tipo.js?v=1";
 import { PROFISSOES_SAUDE, CATEGORIAS_SAUDE, SITE_CONSELHO, MODALIDADES_SAUDE, PUBLICO_SAUDE, PUBLICO_VET, nomeProfissao, conselhoDe, ehVet, textoRegistro, textoValor, AVISO_EMERGENCIA, AVISO_REGISTRO } from "./saude-dados.js?v=1";
 import { usarEstat, registrarVisita, registrarAcao, registrarItem, chaveItem as chaveEstat, chaveAnuncio } from "./estat-negocio.js?v=2";
 // Plano de quem anuncia: todo plano pago tem o selo e os espaços de destaque (1 a cada 5: Premium, depois Pro e Plus).
@@ -154,12 +155,12 @@ export const CARACT_IMOVEL = { piscina: "Piscina", churrasqueira: "Churrasqueira
 export const CONDICOES_IMOVEL = { caucao: "Caução", fiador: "Fiador", seguro: "Seguro-fiança", semFiador: "Sem fiador", financiamento: "Aceita financiamento", fgts: "Aceita FGTS", permuta: "Aceita permuta", pets: "Aceita pets" };
 export const ANUNCIANTE = { proprietario: "Proprietário(a)", corretor: "Corretor(a)", imobiliaria: "Imobiliária" };
 const TEXTOS = {
-  servicos: { titulo: "Profissionais da <span>comunidade</span>", sub: "Autônomos de todo o Brasil.", criar: "Criar meu perfil de freelancer", vazio: "Nenhum profissional por aqui ainda", img: "servicos.webp" },
-  delivery: { titulo: "Cardápios da <span>vizinhança</span>", sub: "Direto com quem faz.", criar: "Cadastrar meu delivery", vazio: "Nenhum delivery cadastrado ainda", img: "lanchonetes.webp" },
-  lojinha: { titulo: "Lojinhas <span>locais</span>", sub: "Produtos de quem vende perto de você.", criar: "Abrir minha lojinha", vazio: "Nenhuma lojinha aberta ainda", img: "shopping.webp" },
-  imoveis: { titulo: "Imóveis <span>anunciados</span>", sub: "Direto com o anunciante.", criar: "Anunciar imóvel", vazio: "Nenhum imóvel anunciado ainda", img: "imoveis.webp" },
-  saude: { titulo: "Profissionais de <span>saúde</span>", sub: "Com o registro do conselho à vista.", criar: "Criar meu perfil de saúde", vazio: "Nenhum profissional de saúde por aqui ainda", img: "saude.svg" },
-  automotivo: { titulo: "Oficinas e serviços <span>automotivos</span>", sub: "Peça o orçamento pelo chat.", criar: "Criar meu perfil no Automotivo", vazio: "Ninguém do Automotivo por aqui ainda", img: "automotivo.svg" }
+  servicos: { titulo: "Profissionais da <span>comunidade</span>", sub: "Autônomos de todo o Brasil.", criar: "Criar meu perfil de freelancer", vazio: "Nenhum profissional por aqui ainda" },
+  delivery: { titulo: "Cardápios da <span>vizinhança</span>", sub: "Direto com quem faz.", criar: "Cadastrar meu delivery", vazio: "Nenhum delivery cadastrado ainda" },
+  lojinha: { titulo: "Lojinhas <span>locais</span>", sub: "Produtos de quem vende perto de você.", criar: "Abrir minha lojinha", vazio: "Nenhuma lojinha aberta ainda" },
+  imoveis: { titulo: "Imóveis <span>anunciados</span>", sub: "Direto com o anunciante.", criar: "Anunciar imóvel", vazio: "Nenhum imóvel anunciado ainda" },
+  saude: { titulo: "Profissionais de <span>saúde</span>", sub: "Com o registro do conselho à vista.", criar: "Criar meu perfil de saúde", vazio: "Nenhum profissional de saúde por aqui ainda" },
+  automotivo: { titulo: "Oficinas e serviços <span>automotivos</span>", sub: "Peça o orçamento pelo chat.", criar: "Criar meu perfil no Automotivo", vazio: "Ninguém do Automotivo por aqui ainda" }
 };
 const MODOS = { domicilio: "Vai até você", local: "No local", online: "Online" };
 const TEXTO_CONTATO = { servicos: "Pedir orçamento", delivery: "Fazer pedido", lojinha: "Falar com a loja", imoveis: "Tenho interesse", saude: "Agendar consulta", automotivo: "Pedir orçamento" };
@@ -1012,7 +1013,7 @@ function cartaoServico(n) {
 function cartaoDelivery(n) {
   const c = el("article", "vt-card vt-delivery");
   const capa = el("div", "capa");
-  fundoSuave(capa, capaDe(n) || TEXTOS.delivery.img);
+  porCapa(capa, capaDe(n), "delivery", n.categoria);
   const aberto = abertoAgora(n);
   if (aberto !== null) capa.appendChild(el("span", "vt-tag " + (aberto ? "ok" : "off"), aberto ? "Aberto agora" : "Fechado"));
   capa.appendChild(avatar(n.foto, n.nome, "vt-avatar logo"));
@@ -1162,7 +1163,7 @@ export function abrirDetalhe(n, opcoes = {}) {
   if (!proprio) registrarVisita(neg, origem);
 
   const capa = el("div", "vd-capa");
-  fundoSuave(capa, capaDe(n) || TEXTOS[tipo].img);
+  porCapa(capa, capaDe(n), tipo, categoriaDaCapa(n));
   const logo = avatar(n.foto, n.nome, "vt-avatar vd-logo");
   capa.appendChild(logo);
   caixa.appendChild(capa);
@@ -1726,7 +1727,7 @@ function miniImovel(a, aoClicar) {
   const b = el("button", "vd-mini-imovel");
   b.type = "button";
   const f = el("div", "ft");
-  fundoSuave(f, urlSegura((a.fotos || [])[0]) || TEXTOS.imoveis.img);
+  porCapa(f, urlSegura((a.fotos || [])[0]), "imoveis", a.categoria);
   f.appendChild(el("span", "vt-tag", FINALIDADE[a.finalidade] || "Imóvel"));
   const tx = el("div", "tx");
   tx.append(el("strong", null, precoImovel(a)), el("span", null, tituloImovel(a)));
@@ -1755,7 +1756,8 @@ export function abrirAnuncio(a, opcoes = {}) {
   const contarIm = (acao) => { if (!proprio) registrarAcao(negIm, acao, origemAn); };
   if (!proprio) { registrarVisita(negIm, origemAn); if (a.id && !a.legado) registrarItem(negIm, chaveAnuncio(a.id), origemAn); }
   const g = el("div", "vd-fotos");
-  (fotos.length ? fotos : [TEXTOS.imoveis.img]).forEach((f, i) => { const im = document.createElement("img"); im.src = f; im.alt = `Foto ${i + 1}`; g.appendChild(im); });
+  if (!fotos.length) { const s = el("div", "vd-sem-foto"); s.appendChild(capaDaArea("imoveis", a.categoria)); g.appendChild(s); }
+  fotos.forEach((f, i) => { const im = document.createElement("img"); im.src = f; im.alt = `Foto ${i + 1}`; g.appendChild(im); });
   caixa.appendChild(g);
   if (fotos.length > 1) caixa.appendChild(el("div", "vd-fotos-n", `${fotos.length} fotos · deslize para ver`));
   const ct = el("div", "conteudo");
@@ -2589,7 +2591,7 @@ function cartaoSaude(n) {
   const sd = n.saude || {};
   const c = comCorPlano(el("article", "vt-del vt-free vt-saude"), n.donoId);
   const f = el("div", "ft");
-  fundoSuave(f, capaDe(n) || TEXTOS.saude.img);
+  porCapa(f, capaDe(n), "saude", categoriaDaCapa(n));
   const mods = (sd.modalidades || []).filter((k) => k === "online" || k === "domicilio");
   if (mods.length) f.appendChild(el("span", "st saude-mod", mods.map((k) => (k === "online" ? "Online" : "Em casa")).join(" · ")));
   seloPromo(f, n);
@@ -2689,7 +2691,7 @@ let ordemImovel = "relevancia";
 function cartaoImovelMini(a) {
   const c = comCorPlano(el("article", "vt-imo"), a.donoId);
   const f = el("div", "ft");
-  fundoSuave(f, urlSegura((a.fotos || []).find(urlSegura)) || TEXTOS.imoveis.img);
+  porCapa(f, urlSegura((a.fotos || []).find(urlSegura)), "imoveis", a.categoria);
   f.appendChild(el("span", "tag", FINALIDADE[a.finalidade] || "Imóvel"));
   const nFotos = (a.fotos || []).filter(urlSegura).length;
   if (nFotos > 1) { const s = el("span", "nf"); s.append(icone("foto", "vi s"), document.createTextNode(String(nFotos))); f.appendChild(s); }
@@ -2803,7 +2805,7 @@ function linhaPro(n) {
 }
 function linhaImovel(a) {
   const f = el("div", "th");
-  fundoSuave(f, urlSegura((a.fotos || []).find(urlSegura)) || TEXTOS.imoveis.img);
+  porCapa(f, urlSegura((a.fotos || []).find(urlSegura)), "imoveis", a.categoria);
   f.appendChild(el("span", "tag", FINALIDADE[a.finalidade] || "Imóvel"));
   const specs = [a.quartos ? `${a.quartos} ${Number(a.quartos) === 1 ? "quarto" : "quartos"}` : "", a.vagas ? `${a.vagas} ${Number(a.vagas) === 1 ? "vaga" : "vagas"}` : "", a.area ? `${a.area} m²` : ""].filter(Boolean).join(" · ");
   const pr = el("span", "pr", moeda(a.preco) || "Consultar");
@@ -2828,7 +2830,7 @@ function tileDelivery(n) {
   if (ab === false) c.classList.add("fechado");
   const f = el("div", "ft");
   const prato = (n.itens || []).find((i) => urlSegura(i?.foto));
-  fundoSuave(f, urlSegura(prato?.foto) || TEXTOS.delivery.img);
+  porCapa(f, urlSegura(prato?.foto), "delivery", n.categoria);
   if (ab !== null) f.appendChild(el("span", "st " + (ab ? "on" : "off"), ab ? "Aberto" : "Fechado"));
   seloPromo(f, n);
   f.appendChild(avatar(n.foto, n.nome, "vt-avatar logo"));

@@ -87,7 +87,8 @@ export function ligarVoltar() {
   ligado = true; window.__hfVoltarLigado = true;
   window.__hfFecharTopo = fecharTopo;
   // Chegou (ou recarregou) com passos que não existem mais: começa do zero.
-  if (nivel()) { try { history.replaceState(estado(0), "", location.href); } catch {} }
+  // (A busca do Início volta aberta quando a pessoa retorna de um perfil: aí o passo dela continua valendo.)
+  if (nivel() && !document.querySelector(CAMADAS)) { try { history.replaceState(estado(0), "", location.href); } catch {} }
   let agendado = false;
   new MutationObserver(() => { if (agendado) return; agendado = true; queueMicrotask(() => { agendado = false; conferir(); }); })
     .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });

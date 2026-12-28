@@ -10,13 +10,9 @@ console.log("título:", await p.title());
 console.log("chip:", await p.textContent("#localBtn"));
 console.log("populares (freelances):", await p.evaluate(() => [...document.querySelectorAll("#buscasPop button")].map((b) => b.textContent).join(", ")));
 await p.screenshot({ path: "saida/ini-1.png" });
-// trocar a área muda as buscas populares; tocar numa leva à vitrine com a busca
-await p.evaluate(() => { const s = document.getElementById("classeBusca"); s.value = "delivery"; s.dispatchEvent(new Event("change")); });
-console.log("populares (delivery):", await p.evaluate(() => [...document.querySelectorAll("#buscasPop button")].map((b) => b.textContent).slice(0, 3).join(", ")));
-await p.tap("#buscasPop button:nth-of-type(1)");
-await p.waitForURL(/delivery\.html\?q=Pizza/, { timeout: 10000 });
-console.log("foi para:", p.url().replace(BASE, ""));
-await p.goto(BASE + "index.html"); await p.waitForTimeout(3000);
+// tocar numa das mais procuradas abre a busca única já com ela (t-inicio-novo.mjs confere o resto)
+await p.locator("#buscasPop button", { hasText: "Pizza" }).tap(); await p.waitForTimeout(800);
+console.log("busca:", await p.inputValue("#ibCampo"), await p.locator("#buscaInicio").isVisible()); await p.locator("#buscaInicio [data-fechar]").tap(); await p.waitForTimeout(400);
 // escolher a cidade
 await p.tap("#localBtn"); await p.waitForTimeout(500);
 await p.screenshot({ path: "saida/ini-local.png" });

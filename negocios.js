@@ -10,7 +10,7 @@ import { confirmarHF } from "./confirmar.js?v=32";
 import {
   $, el, icone, pintarAvatar, urlSegura, nomeCidade, toast, erroAmigavel, abrirFolha, fecharFolha,
   fb, eu, dados, salvarImagem, editarImagem, iniciarRede, montarBarraRede, pintarBarraRede, ouvirAvisos, criarFolha, abrirOpcoes
-} from "./rede.js?v=278";
+} from "./rede.js?v=279";
 import { lerResumos, media, notaTexto, abrirDetalhamento } from "./avaliacoes.js?v=34";
 import { camposEndereco, textoCidade, semAcento } from "./endereco.js?v=1";
 import { lerStats, listaDias, somarPeriodo } from "./estat-negocio.js?v=2";
@@ -25,7 +25,7 @@ import { PROFISSOES_SAUDE, CATEGORIAS_SAUDE, MODALIDADES_SAUDE, PUBLICO_SAUDE, P
 import { completarGuardados, motivoTexto } from "./guardar.js?v=1";
 import { ligarTelaNativa } from "./tela-nativa.js?v=22";
 import { irPagina } from "./quadro-rede.js?v=6";
-import { buscarAnuncios, PAGAMENTOS, UNIDADES_SERV, DIFERENCIAIS_SERV, CONDICAO, SECOES_CARDAPIO, CARACT_IMOVEL, CONDICOES_IMOVEL, PAGINA_TIPO, CATEGORIAS, GRUPOS_SERV, PALAVRAS_SERV, CATEGORIAS_AUTO, PALAVRAS_AUTO, MODOS_AUTO, DIFERENCIAIS_AUTO, prazoPromo } from "./vitrine.js?v=173";
+import { buscarAnuncios, PAGAMENTOS, UNIDADES_SERV, DIFERENCIAIS_SERV, CONDICAO, SECOES_CARDAPIO, CARACT_IMOVEL, CONDICOES_IMOVEL, PAGINA_TIPO, CATEGORIAS, GRUPOS_SERV, PALAVRAS_SERV, CATEGORIAS_AUTO, PALAVRAS_AUTO, MODOS_AUTO, DIFERENCIAIS_AUTO, prazoPromo } from "./vitrine.js?v=174";
 
 const NEGOCIOS = {
   servicos: { rotulo: "Freelances", desc: "Ofereça seus serviços", phNome: "Ex.: Marido de Aluguel do João", phDesc: "Que serviços você faz, sua experiência e a região que atende..." },
@@ -157,7 +157,7 @@ async function exigirVerificacao() {
     texto: "Para criar perfis de negócio e anúncios, a conta precisa ser verificada: a equipe confere seu documento e você ganha o selo azul. Isso protege os clientes contra golpes e perfis falsos.",
     ok: "Verificar agora", icone: "selo", cor: "normal"
   });
-  if (ok) import("./verificacao.js?v=235").then((m) => m.abrirVerificacao({ aoMudar: () => { pintarPainel(); } })).catch((e) => toast(erroAmigavel(e)));
+  if (ok) import("./verificacao.js?v=236").then((m) => m.abrirVerificacao({ aoMudar: () => { pintarPainel(); } })).catch((e) => toast(erroAmigavel(e)));
   return false;
 }
 
@@ -322,7 +322,7 @@ function situacao(n) {
   if ((n.ocultoAte?.toMillis?.() ?? 0) > Date.now()) return { txt: "Fora do ar", cls: "off" };
   return pausadoAqui(n) ? { txt: "Pausado", cls: "pausa" } : { txt: "No ar", cls: "on" };
 }
-const abrirVerif = () => import("./verificacao.js?v=235").then((m) => m.abrirVerificacao({ aoMudar: () => pintarPainel() })).catch((e) => toast(erroAmigavel(e)));
+const abrirVerif = () => import("./verificacao.js?v=236").then((m) => m.abrirVerificacao({ aoMudar: () => pintarPainel() })).catch((e) => toast(erroAmigavel(e)));
 
 let carregou = false, telaApp = null, pagAtual = "", rolagemInicio = 0;
 function pintarPainel() {
@@ -436,7 +436,7 @@ async function abrirEstatisticas(n) {
   await garantirPlano();
   if (semPlano()) { verPlanos("plus"); return; } // estatísticas fazem parte dos planos
   try {
-    const { abrirInsightsNegocio } = await import("./insights-negocio.js?v=251");
+    const { abrirInsightsNegocio } = await import("./insights-negocio.js?v=252");
     abrirInsightsNegocio(n, { aoEditar: (neg) => abrirFormNegocio(meusNegocios.find((x) => x.id === neg.id) || neg) });
   } catch (e) { toast("Não foi possível abrir as estatísticas: " + erroAmigavel(e)); }
 }

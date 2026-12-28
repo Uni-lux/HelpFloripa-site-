@@ -19,7 +19,7 @@ const p = await entrar(ctx, "ana", "feed.html");
 p.on("pageerror", (e) => erros.push(String(e)));
 await p.waitForSelector("#barraRede a", { timeout: 20000 });
 const itens = await p.$$eval("#barraRede a", (as) => as.map((a) => [...a.querySelectorAll(":scope > span")].pop()?.textContent.trim()));
-ok(itens.join("|") === "Diário|Explorar|Comunidade|Mensagens|Perfil", "barra de baixo: " + itens.join(" · "));
+ok(itens.join("|") === "Início|Diário|Explorar|Comunidade|Mensagens|Perfil", "barra de baixo: " + itens.join(" · "));
 ok(await p.locator("#abasFeed").count() === 0, "sem as abas do topo: o Diário é um só");
 const textos = async () => { await p.waitForSelector(".post-card, #listaFeed .feed-vazio", { timeout: 20000 }); await p.waitForTimeout(2500); return p.$$eval(".post-card", (cs) => cs.map((c) => c.textContent)); };
 const d = await textos();
@@ -43,7 +43,7 @@ await p.goto(BASE + "mural.html"); await p.waitForSelector("#barraRede a", { tim
 ok(await p.locator('#barraRede [data-barra=comunidade][aria-current="page"]').count() === 1, "Comunidade: barra de baixo com a Comunidade marcada");
 await p.screenshot({ path: "saida/barra-comunidade.png" });
 await p.goto(BASE + "mensagens.html"); await p.waitForSelector("#barraRede a", { timeout: 20000 });
-ok((await p.$$eval("#barraRede a", (as) => as.length)) === 5, "Mensagens: a mesma barra de 5 itens");
+ok((await p.$$eval("#barraRede a", (as) => as.length)) === 6, "Mensagens: a mesma barra de 6 itens");
 ok(!erros.length, "sem erro nas páginas " + erros.join(" | "));
 await browser.close();
 for (const id of ["br_foto", "br_texto", "br_enquete"]) await db.doc(`diario/${id}`).delete();

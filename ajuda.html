@@ -62,10 +62,10 @@
       document.querySelector('meta[name="theme-color"]').content = escuro ? "#000000" : "#ffffff";
     })();
   </script>
-  <link rel="stylesheet" href="categoria.css?v=27" />
-  <link rel="stylesheet" href="info.css?v=14" />
+  <link rel="stylesheet" href="categoria.css?v=28" />
+  <link rel="stylesheet" href="info.css?v=15" />
   <script type="module" src="firebase.js"></script>
-  <script type="module" src="categoria.js?v=157"></script>
+  <script type="module" src="categoria.js?v=158"></script>
 </head>
 <body data-classe="info">
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -109,7 +109,7 @@
   <header class="topo">
     <button type="button" class="icone-btn" id="btnMenu" aria-label="Abrir menu" aria-controls="gaveta" aria-expanded="false"><svg class="i" aria-hidden="true"><use href="#i-menu"/></svg></button>
     <a href="index.html" class="icone-btn" aria-label="Página inicial" title="Início"><svg class="i" aria-hidden="true"><use href="#i-casa"/></svg></a>
-    <a href="index.html" class="marca" aria-label="Help Floripa - Início"><strong>HELP <span>FLORIPA</span></strong><small>TUDO EM UM SÓ LUGAR</small></a>
+    <a href="index.html" class="marca" aria-label="Help Floripa - Início"><span class="mk-ponte" aria-hidden="true"><i class="est"></i><i class="ond"></i></span><strong>HELP <span>FLORIPA</span></strong></a>
     <a href="notificacoes.html" class="icone-btn" aria-label="Notificações" title="Notificações"><svg class="i" aria-hidden="true"><use href="#i-sino"/></svg><b class="ponto-badge" id="badgeAvisos" hidden></b></a>
     <a href="usuarios.html" class="icone-btn" aria-label="Meu perfil"><span class="topo-avatar" id="topoAvatar"><svg class="i xs" aria-hidden="true"><use href="#i-perfil"/></svg></span></a>
   </header>
@@ -177,7 +177,7 @@
     <section class="faq-grupo" id="contratar" aria-label="Buscar e contratar">
       <h2><span class="ic"><svg class="i s" aria-hidden="true"><use href="#i-lupa"/></svg></span>Buscar e contratar</h2>
       <div class="faq">
-        <details><summary>Como encontro o que preciso?</summary><div class="resp"><p>Use a busca da página inicial escolhendo onde procurar (Freelances, Delivery, Shopping, Imóveis, Saúde, Automotivo ou Comunidade) ou entre direto na classe e filtre pelas categorias.</p></div></details>
+        <details><summary>Como encontro o que preciso?</summary><div class="resp"><p>No Início, toque em <strong>O que você procura?</strong> e escreva o que precisa: a profissão, o prato, o produto ou o bairro. A busca procura em todas as áreas de uma vez e separa o resultado por tipo. Toque em <strong>Ver todos</strong> para abrir a área com os filtros. Se preferir, entre direto em uma área pelo Início ou pelo menu.</p></div></details>
         <details><summary>Como peço um orçamento?</summary><div class="resp"><p>No perfil do profissional, toque em <strong>Pedir orçamento</strong>, descreva o serviço, anexe fotos se quiser e diga se é urgente ou para uma data. O pedido chega no chat do profissional.</p></div></details>
         <details><summary>Como funciona o carrinho do delivery?</summary><div class="resp"><p>Adicione itens do cardápio e ajuste as quantidades. O total com a taxa de entrega é somado sozinho. Depois envie o pedido pelo chat ou pelo WhatsApp do restaurante.</p></div></details>
         <details><summary>Quem define preço, pagamento e entrega?</summary><div class="resp"><p>Tudo é combinado direto entre você e o anunciante. O Help Floripa não recebe pagamentos. Confirme valor total, prazo e forma de pagamento antes de fechar.</p></div></details>

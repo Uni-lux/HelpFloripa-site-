@@ -16,7 +16,7 @@
 .vt-app .topo-vt .busca { flex: 1; min-width: 0; max-width: none; height: 40px; margin: 0; padding: 0 12px; gap: 8px; border-radius: 12px; background: var(--panel-2); border: 1px solid transparent; box-shadow: none; }
 .vt-app .topo-vt .busca:focus-within { border-color: var(--classe); }
 .vt-app .topo-vt .busca input { padding: 0; height: 38px; font-size: 15px; }
-@media (min-width: 760px) { .vt-app .topo-vt .marca { display: grid; padding: 0 14px 0 6px; } .vt-app .topo-vt .busca { max-width: 640px; margin: 0 auto; } }
+@media (min-width: 760px) { .vt-app .topo-vt .marca { display: flex; padding: 0 14px 0 6px; } .vt-app .topo-vt .busca { max-width: 640px; margin: 0 auto; } }
 
 /* ---------- barra de baixo ---------- */
 .barra-inicio { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1100; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); box-sizing: border-box; padding-bottom: var(--sab, env(safe-area-inset-bottom, 0px));
@@ -106,9 +106,6 @@
 .hh-linha { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .vt-app .local-chip { min-width: 0; min-height: 36px; padding: 0; gap: 4px; border: 0; border-radius: 8px; background: none; color: var(--text); font-size: 13px; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .vt-app .local-chip .lc-seta { color: var(--muted); opacity: 1; }
-.vt-app .busca-geral .busca { box-shadow: none; padding: 3px; border-radius: 14px; border-color: transparent; }
-.vt-app .busca-geral .busca button { background: none; color: var(--text); padding: 10px 12px; }
-.vt-app .busca-geral .busca button svg { color: var(--text); }
 @media (max-width: 899px) {
   .vt-app .hero-home { display: block; margin: 0 calc(-1 * var(--borda)); border: 0; border-radius: 0; box-shadow: none; background: none; }
   .vt-app .hh-foto { height: 168px; }
@@ -125,7 +122,6 @@
   .vt-app .hh-texto { padding: 34px; gap: 14px; }
   .vt-app .hh-texto h1 { font-size: 40px; }
   .vt-app .hh-linha { order: -1; justify-content: flex-start; gap: 18px; }
-  .vt-app .busca-geral .busca { background: var(--panel); border-color: var(--line); }
 }
 .vt-app .buscas-pop { margin: 8px 0 0; padding: 2px 0; }
 @media (max-width: 899px) { .vt-app .buscas-pop { margin: 8px calc(-1 * var(--borda)) 0; padding: 2px var(--borda); } }

@@ -1,4 +1,5 @@
 // Código da página (saiu de dentro do HTML para ficar guardado no aparelho pelo service worker: a página abre mais rápido).
+import { capaDaArea, categoriaDaCapa } from "./capa-tipo.js?v=1";
 import { ligarTelaNativa } from "./tela-nativa.js?v=22";
 import { ligarPuxar } from "./puxar-atualizar.js?v=29";
 import {
@@ -10,28 +11,28 @@ import {
   barraInteracao, montarComentarios, abrirCompositor, montarBarraRede, pintarBarraRede, ouvirAvisos, editarImagem, conferirEmail,
   fotosDoPost, carrosselFotos, idsSalvos, listaColecoes, gravarColecoes, novaColecao, escolherColecao, alternarSalvo, coracaoNaFoto, abrirQuemCurtiu, silenciado, alternarSilenciar, marcarVista, definirOrigem, lerResumosEstrelas, contarComentarios, blocoEnquete, blocoCaixa, atualizarMinhasPublicacoes, apagarFlashesDaPublicacao
 , protegerSe, proteger, ehProtegido
-} from "./rede.js?v=278";
-import { ligarEditarPerfil, abrirEditar, abrirOpcoesFoto, abrirOpcoesCapa, voltarDepoisDeEditar } from "./editar-perfil.js?v=40";
+} from "./rede.js?v=279";
+import { ligarEditarPerfil, abrirEditar, abrirOpcoesFoto, abrirOpcoesCapa, voltarDepoisDeEditar } from "./editar-perfil.js?v=41";
 import { buscarPessoas } from "./pessoas.js?v=11";
 import { abrirDenuncia } from "./denuncias.js?v=33";
 import { camposEndereco, textoCidade } from "./endereco.js?v=1";
 import { salvarPerfil } from "./funcoes.js?v=9";
 import { avaliarNegocio, avaliarCliente, lerResumo, estrelas, pintarEstrelas } from "./avaliacoes.js?v=34";
 import { lerLinks, pintarLinks, pintarProfissao, esquecerLinks } from "./links-perfil.js?v=5";
-import { abrirDetalhe as abrirPerfilNegocio, prepararConversa } from "./vitrine.js?v=173";
+import { abrirDetalhe as abrirPerfilNegocio, prepararConversa } from "./vitrine.js?v=174";
 import { anelNegocio, esquecerFlashesNegocio } from "./flash-negocio.js?v=32";
 import { semPausados } from "./planos-base.js?v=18";
-import { novaPublicacao, definirAoPublicarDiario, anelNoPerfil, novoFlash, novoFlashComVideo, voltarAoFlash, novoDestaque, abrirArquivo, editarDestaquePorId } from "./stories.js?v=249";
+import { novaPublicacao, definirAoPublicarDiario, anelNoPerfil, novoFlash, novoFlashComVideo, voltarAoFlash, novoDestaque, abrirArquivo, editarDestaquePorId } from "./stories.js?v=250";
 window.__hfFlashComVideo = (arq) => novoFlashComVideo(arq);
-import { abrirVerificacao, explicarSelo } from "./verificacao.js?v=235";
+import { abrirVerificacao, explicarSelo } from "./verificacao.js?v=236";
 import { completarGuardados, apagarComGuardado, motivoTexto } from "./guardar.js?v=1";
 import { partesDoTexto, rodapeHashtags } from "./texto-pub.js?v=3";
 import { casca, irPagina, abrirPorCima } from "./quadro-rede.js?v=6";
-import { abrirComentarios, nomeCurto, adiantarNumeros } from "./rede.js?v=278";
-import { marcarBarra } from "./barra-rede.js?v=37";
+import { abrirComentarios, nomeCurto, adiantarNumeros } from "./rede.js?v=279";
+import { marcarBarra } from "./barra-rede.js?v=38";
 import { docsPorIds } from "./leituras.js?v=9";
-import { corpoDaPublicacao } from "./corpo-post.js?v=22";
-import { segurarTile, linkPub, compartilharPub, quemPublicou, abrirPreviaPub } from "./previa-pub.js?v=11";
+import { corpoDaPublicacao } from "./corpo-post.js?v=23";
+import { segurarTile, linkPub, compartilharPub, quemPublicou, abrirPreviaPub } from "./previa-pub.js?v=12";
 import { lerModoDuo } from "./duo-modo.js?v=13";
 import { salaoNoPerfil } from "./salao-base.js?v=4";
 import { textoOffline, ehErroOffline } from "./sem-internet.js?v=9";
@@ -266,7 +267,7 @@ async function personalizarPerfil() {
 }
 
 function abrirInsightsPerfil() {
-  import("./insights.js?v=241").then((m) => m.abrirInsights()).catch((e) => toast("Não foi possível abrir as estatísticas: " + erroAmigavel(e)));
+  import("./insights.js?v=242").then((m) => m.abrirInsights()).catch((e) => toast("Não foi possível abrir as estatísticas: " + erroAmigavel(e)));
 }
 
 // ======================================================
@@ -699,7 +700,7 @@ function opcoesPublicacao(post, art, i) {
           editarPublicacao(post, () => { const novo = itemFeed(post, i); art.replaceWith(novo); feedPerfil.obs?.observe(novo); renderizarGrade($("gradePosts"), meusPosts, { proprio: true, autor: dados, uid: eu.uid, barra: $("abasMeuPerfil") }); });
         } },
         { rotulo: "Quem curtiu", icone: "curtir", fn: () => abrirQuemCurtiu(post) },
-        { rotulo: "Estatísticas", icone: "graf", fn: () => import("./estatisticas-post.js?v=244").then((m) => m.abrirEstatisticas(post)) },
+        { rotulo: "Estatísticas", icone: "graf", fn: () => import("./estatisticas-post.js?v=245").then((m) => m.abrirEstatisticas(post)) },
         { rotulo: "Comentários", icone: "chat", fn: () => abrirComentarios(post) },
         { rotulo: "Copiar link", icone: "link", fn: async () => { try { await navigator.clipboard.writeText(linkPub(post.id)); toast("Link da publicação copiado"); } catch { toast("Não foi possível copiar."); } } },
         { rotulo: "Apagar", icone: "lixo", perigo: true, fn: async () => { if (await apagarPublicacao(post)) { art.remove(); lista.splice(lista.indexOf(post), 1); if (!lista.length) fecharFolha("folhaFeed"); } } }
@@ -1472,12 +1473,12 @@ function desenharDuoCapa(cab, uid, dono, vinculos = []) {
 // Perfis de negócio: serviços, delivery, lojinha, imóveis
 // ======================================================
 const NEGOCIOS = {
-  servicos: { rotulo: "Freelances", img: "servicos-480.webp", pagina: "servicos.html" },
-  delivery: { rotulo: "Delivery", img: "lanchonetes-480.webp", pagina: "delivery.html" },
-  lojinha: { rotulo: "Lojinha", img: "shopping-480.webp", pagina: "shopping.html" },
-  imoveis: { rotulo: "Imóveis", img: "imoveis-480.webp", pagina: "imoveis.html" },
-  saude: { rotulo: "Saúde", img: "saude.svg", pagina: "saude.html" },
-  automotivo: { rotulo: "Automotivo", img: "automotivo.svg", pagina: "automotivo.html" }
+  servicos: { rotulo: "Freelances", pagina: "servicos.html" },
+  delivery: { rotulo: "Delivery", pagina: "delivery.html" },
+  lojinha: { rotulo: "Lojinha", pagina: "shopping.html" },
+  imoveis: { rotulo: "Imóveis", pagina: "imoveis.html" },
+  saude: { rotulo: "Saúde", pagina: "saude.html" },
+  automotivo: { rotulo: "Automotivo", pagina: "automotivo.html" }
 };
 let meusNegocios = [];
 
@@ -1522,7 +1523,7 @@ function renderizarNegocios(box, lista, { proprio, dono }) {
     const av = document.createElement("div");
     av.className = "avatar";
     pintarAvatar(av, n.foto, n.nome);
-    if (!urlSegura(n.foto)) { av.style.background = `#0a2a38 url(${t.img}) center / cover`; av.textContent = ""; }
+    if (!urlSegura(n.foto)) { av.style.position = "relative"; av.replaceChildren(capaDaArea(n.tipo, categoriaDaCapa(n))); }
     const nome = document.createElement("span");
     nome.className = "nome";
     nome.textContent = n.nome || t.rotulo;
