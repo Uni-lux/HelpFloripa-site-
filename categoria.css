@@ -372,3 +372,10 @@ html { -webkit-tap-highlight-color: transparent; }
 .topo > .marca strong { font-size: 16px; letter-spacing: 1.8px; margin-right: 0; white-space: nowrap; }
 .topo > .marca strong span { margin-left: 0; }
 @media (max-width: 340px) { .topo > .marca strong { font-size: 14px; letter-spacing: 1.2px; } .marca .mk-ponte { width: 40px; height: 21px; } }
+
+/* Assinatura da Uni-lux, dona das marcas Help Floripa e Uni (pedido do dono, 28/12/2026): junto do copyright, no fim. */
+.da-unilux { display: inline-block; text-decoration: none; } .da-unilux img { display: block; height: 28px; width: auto; }
+.da-unilux .ul-claro { display: none; } :root[data-theme="light"] .da-unilux .ul-claro { display: block; } :root[data-theme="light"] .da-unilux .ul-escuro { display: none; }
+.rodape-home .fim { align-items: center; padding-top: 22px; gap: 14px 24px; } .rodape-home .fim p { margin: 0; line-height: 1.65; text-align: right; }
+.rodape .da-unilux { width: 100%; margin-top: 10px; } .rodape small { line-height: 1.6; }
+@media (max-width: 760px) { .rodape-home .fim { flex-direction: column; align-items: flex-start; } .rodape-home .fim p { text-align: left; } }

@@ -625,3 +625,9 @@ h1, h2, h3 { text-wrap: balance; }
 .limpo .rd-texto, .limpo .rd-lado { border: 0; }
 .limpo .rd-seta { background: none; color: var(--muted); }
 .limpo .rd-info .tag-classe { background: var(--panel-2); color: var(--text); }
+
+/* Sobre › A empresa (Uni-lux) */
+.ul-empresa { padding-top: 6px; } .ul-empresa img { display: block; height: 44px; width: auto; } .ul-empresa .ul-claro { display: none; }
+:root[data-theme="light"] .ul-empresa .ul-claro { display: block; } :root[data-theme="light"] .ul-empresa .ul-escuro { display: none; }
+.ul-empresa p { margin: 16px 0 6px; line-height: 1.6; } .ul-empresa dl { margin: 0; }
+.ul-empresa dl > div { display: grid; grid-template-columns: 120px 1fr; gap: 14px; padding: 13px 0; border-top: 1px solid var(--line); } .ul-empresa dt { font-weight: 700; } .ul-empresa dd { margin: 0; color: var(--muted); line-height: 1.5; }
