@@ -3,23 +3,25 @@
 // Só entra quem tem o documento admins/{uid} (criado à mão no console do
 // Firebase). As regras do Firestore conferem isso em cada leitura e ação.
 // =====================================================
-import { C, D, $, h, ms, toast, PAPEIS, vendoAgora, pode, registrar, garantirNegocios, garantirTodasPessoas, carregarPessoas, enxugar } from "./admin-base.js?v=68";
-import * as S from "./admin-secoes.js?v=174";
-import { seguranca } from "./admin-seguranca.js?v=47";
-import { previa, tocarSom } from "./admin-chat.js?v=115";
+import { C, D, $, h, ms, toast, PAPEIS, vendoAgora, pode, registrar, garantirNegocios, garantirTodasPessoas, carregarPessoas, enxugar } from "./admin-base.js?v=69";
+import * as S from "./admin-secoes.js?v=175";
+import { seguranca } from "./admin-seguranca.js?v=48";
+import { previa, tocarSom } from "./admin-chat.js?v=116";
+import { guia, abrirAjuda } from "./admin-guia.js?v=1";
+import { membros, reclamacoesNovas } from "./admin-membros.js?v=1";
 import { meusCanais, silenciado, canalPorId, convCanal } from "./equipe-canais.js?v=3";
 
 const SECOES = {
   visao: S.visao, estatisticas: S.estatisticas, relatorios: S.relatorios, usuarios: S.usuarios, verificacoes: S.verificacoes,
   suporte: S.suporte, denuncias: S.denuncias, reclamacoes: S.reclamacoes, sancoes: S.sancoes, negocios: S.negocios,
   parcerias: S.parcerias, planos: S.planos, comunicados: S.comunicados, registro: S.registro, equipe: S.equipe,
-  tarefas: S.tarefas, publicacoes: S.publicacoes, seguranca
+  tarefas: S.tarefas, publicacoes: S.publicacoes, seguranca, membros, guia
 };
 let atual = "visao", ultimaPresenca = "";
 // Só os donos do site: planos (pagamentos, negociações, receita) e o registro de ações da equipe.
 const SO_DONO = new Set(["planos", "registro"]);
 // Seções que usam a lista inteira de negócios (as outras só precisam dos totais).
-const PRECISAM_NEGOCIOS = new Set(["estatisticas", "relatorios", "verificacoes", "publicacoes"]);
+const PRECISAM_NEGOCIOS = new Set(["estatisticas", "relatorios", "verificacoes"]);
 // Seções que usam todas as contas (gráficos de idade, cidade, bairro...).
 const PRECISAM_PESSOAS = new Set(["estatisticas", "relatorios"]);
 
@@ -46,7 +48,7 @@ function irPara(sec, termo = "") {
   }
   try {
     if (filtro && sec !== "usuarios") { S.definirFiltro(sec, filtro); SECOES[sec](el, termo); }
-    else if (sec === "usuarios" && filtro) { const chip = filtro; SECOES.usuarios(el, termo); el.querySelector(`.ad-chip:nth-child(${["todos", "novos", "ativos", "inativos", "negocio", "verificados", "desativado", "exclusao", "sancao"].indexOf(chip) + 1})`)?.click(); }
+    else if (sec === "usuarios" && filtro) { const chip = filtro; SECOES.usuarios(el, termo); el.querySelector(`.ad-chip:nth-child(${["todos", "novos", "ativos", "inativos", "negocio", "plano", "verificados", "desativado", "exclusao", "sancao"].indexOf(chip) + 1})`)?.click(); }
     else SECOES[sec](el, termo);
   } catch (e) { console.error(e); el.appendChild(h("div", "ad-vazio", "Não foi possível montar esta seção: " + e.message)); }
   // Trocar de seção é um passo no histórico: o "voltar" volta para a seção anterior.
@@ -56,6 +58,7 @@ function irPara(sec, termo = "") {
   C.marcarItem?.(null);
   requestAnimationFrame(() => C.pintarVendo?.());
   if (C.marcarPresenca && sec !== ultimaPresenca) { ultimaPresenca = sec; C.marcarPresenca(true); }
+  { const aj = $("btAjuda"); if (aj) aj.hidden = sec === "guia"; }
   menuLateral(false);
   el.focus({ preventScroll: true }); window.scrollTo({ top: 0 });
 }
@@ -72,6 +75,7 @@ function contadores() {
   set("parcerias", pend(D.parcerias.filter((p) => (p.status || "novo") === "novo").length));
   set("planos", pend((D.planosPedidos || []).filter((p) => p.status === "pendente").length + (D.planosNeg || []).filter((n) => n.status === "novo").length
     + (D.planosPedidos || []).reduce((t, p) => t + Object.values(p.ocorrencias || {}).filter((o) => o.situacao === "aberta").length, 0)));
+  set("membros", pend(reclamacoesNovas()));
   set("equipe", pend((C.chatNaoLidas || 0) + (C.dmNaoLidas || 0) + (C.canaisNaoLidas || 0)));
   set("tarefas", pend(C.tarefas.filter((t) => t.status !== "feito" && t.responsavel === C.eu?.uid).length));
   // Online = abriu o painel nos últimos minutos e não está "Fora do turno".
@@ -125,7 +129,7 @@ function equipeAoVivo() {
   setInterval(avisar, 30000); // quem parou de mandar sinal sai do "online"
   fb.onSnapshot(fb.collection(fb.db, "equipe_presenca"), (s) => { C.presenca = new Map(s.docs.map((d) => [d.id, d.data()])); avisar(); }, (e) => console.warn("Presença:", e.code || e.message));
   let primeiraT = true;
-  fb.onSnapshot(fb.query(fb.collection(fb.db, "equipe_tarefas"), fb.limit(500)), (s) => {
+  fb.onSnapshot(fb.query(fb.collection(fb.db, "equipe_tarefas"), fb.orderBy("criadoEm", "desc"), fb.limit(500)), (s) => {
     C.tarefas = s.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) }));
     if (!primeiraT) s.docChanges().filter((c) => c.type !== "removed" && c.doc.data().responsavel === C.eu.uid && c.doc.data().status === "a_fazer" && c.doc.data().criadoPor !== C.eu.uid && !c.doc.metadata.hasPendingWrites).slice(-1).forEach((c) => toast(`Nova tarefa para você: ${c.doc.data().titulo}`));
     primeiraT = false; contadores(); if (atual === "tarefas" || atual === "visao") C.aoMudarTarefas?.();
@@ -220,16 +224,28 @@ async function carregar(mostrar = true) {
     return { total, anuncios, ...Object.fromEntries(tipos.map((t, i) => [t, porTipo[i]])) };
   };
   if (mostrar) $("atualizado").textContent = "Atualizando...";
+  // Coleção que passou do limite: as mais novas + TODAS as que ainda esperam alguém (antes vinha um pedaço sem ordem e o
+  // que era novo podia ficar de fora). Abaixo do limite, lê tudo, como sempre.
+  D.parcial = {};
+  const crescente = async (n, campo, lim, abertos = [], campoSt = "status") => {
+    if (((await contar(n)) ?? 0) <= lim) return todos(fb.query(col(n), fb.limit(lim)));
+    D.parcial[n] = true;
+    const [novos, esp] = await Promise.all([todos(fb.query(col(n), fb.orderBy(campo, "desc"), fb.limit(lim))), abertos.length ? todos(fb.query(col(n), fb.where(campoSt, "in", abertos), fb.limit(2000))) : []]);
+    return [...new Map([...novos, ...esp].map((x) => [x.id, x])).values()];
+  };
+  // Nota média dos negócios na Visão geral: até 1.000 negócios (o banco não soma uma faixa de ids sozinho); passou disso, é uma amostra e a tela diz.
+  const mediaNegocios = () => todos(fb.query(col("notas"), fb.where(fb.documentId(), ">=", "neg_"), fb.where(fb.documentId(), "<", "neg`"), fb.limit(1000)))
+    .then((l) => ({ total: l.reduce((a, n) => a + (n.total || 0), 0), soma: l.reduce((a, n) => a + (n.soma || 0), 0), amostra: l.length === 1000 }));
   const seteDias = fb.Timestamp.fromMillis(Date.now() - 7 * 864e5);
-  const [contPessoas, pendVerif, negocios, anuncios, posts, denuncias, queixas, suporte, parcerias, sancoes, exclusoes, notas, comunicados, log, admins, estatisticas, nPosts, nConversas, nComentarios, nAvaliacoes, nPosts7] = await Promise.all([
+  const [contPessoas, pendVerif, negocios, anuncios, posts, denuncias, queixas, suporte, parcerias, sancoes, exclusoes, mediaNeg, comunicados, log, admins, estatisticas, nPosts, nConversas, nComentarios, nAvaliacoes, nPosts7] = await Promise.all([
     // Pessoas: só os totais e os pedidos de verificação (cada pessoa é lida quando aparece na tela).
     contarPessoas(), pode("moderar") ? todos(fb.query(col("usuarios"), fb.where("solicitacaoVerificacao", "==", true), fb.limit(200))) : Promise.resolve([]),
     // Negócios: só os totais (a lista é paginada na seção Negócios e lida inteira só quando uma seção precisa)
     contarNeg(), Promise.resolve(null),
-    Promise.resolve([]) /* publicações: só os totais; a lista vem junto com a dos negócios */, todos(fb.query(col("denuncias"), fb.limit(1500))), todos(fb.query(col("queixas"), fb.limit(1500))),
-    ordenado("suporte", "atualizadoEm", 500), todos(fb.query(col("parcerias"), fb.limit(500))), todos(fb.query(col("sancoes"), fb.limit(1000))),
-    todos(fb.query(col("exclusoes"), fb.limit(1000))), todos(fb.query(col("notas"), fb.limit(5000))), todos(fb.query(col("comunicados"), fb.limit(100))),
-    pode("dono") ? ordenado("admin_log", "em", 300) : Promise.resolve([]), todos(fb.query(col("admins"), fb.limit(50))), ordenado("estatisticas", "dia", 400),
+    Promise.resolve([]) /* publicações: só os totais; a lista vem junto com a dos negócios */, crescente("denuncias", "criadoEm", 1500, ["nova", "em_analise"]), crescente("queixas", "abertaEm", 1500, ["aberta"]),
+    ordenado("suporte", "atualizadoEm", 500), crescente("parcerias", "criadoEm", 500, ["novo", "em_conversa", "proposta"]), crescente("sancoes", "ate", 1000, ["banimento"], "tipo"),
+    crescente("exclusoes", "pedidaEm", 1000), mediaNegocios(), crescente("comunicados", "em", 100),
+    pode("dono") ? ordenado("admin_log", "em", 300) : Promise.resolve([]), todos(fb.query(col("admins"), fb.limit(500))), ordenado("estatisticas", "dia", 400),
     contar("diario"), pode("moderar") ? contar("conversas") : Promise.resolve(null), contar("comentarios"), contar("avaliacoes"),
     contarQ(fb.query(col("diario"), fb.where("criadoEm", ">=", seteDias)))
   ]);
@@ -254,20 +270,22 @@ async function carregar(mostrar = true) {
   // Reportes do suporte (só moderação e donos leem) e notas do atendimento.
   let planosAtivos;
   [D.reportes, D.notasSuporte, D.verificacoes, D.planosPedidos, D.planosNeg, planosAtivos] = await Promise.all([
-    pode("moderar") ? todos(fb.query(col("reportes"), fb.limit(500))) : Promise.resolve([]),
-    todos(fb.query(col("suporte_notas"), fb.limit(2000))),
-    pode("moderar") ? todos(fb.query(col("verificacoes"), fb.limit(500))) : Promise.resolve([]),
+    pode("moderar") ? crescente("reportes", "criadoEm", 500, ["novo", "em_analise"]) : Promise.resolve([]),
+    crescente("suporte_notas", "criadoEm", 2000),
+    pode("moderar") ? crescente("verificacoes", "atualizadoEm", 500, ["pendente", "em_analise"]) : Promise.resolve([]),
     // Planos e negociações (só donos): sem as regras novas publicadas a leitura falha e a seção fica vazia.
-    pode("dono") ? todos(fb.query(col("planos_pedidos"), fb.limit(1000))).catch(() => []) : Promise.resolve([]),
-    pode("dono") ? todos(fb.query(col("planos_negociacoes"), fb.limit(500))).catch(() => []) : Promise.resolve([]),
-    todos(fb.query(col("planos"), fb.limit(1000))).catch(() => [])
+    pode("dono") ? crescente("planos_pedidos", "criadoEm", 2000, ["pendente"]) : Promise.resolve([]),
+    pode("dono") ? crescente("planos_negociacoes", "criadoEm", 1000, ["novo", "em_conversa", "aguardando_pagamento"]) : Promise.resolve([]),
+    crescente("planos", "ate", 2000)
   ]);
+  // Reclamação do atendimento sobre um dono, ou sobre quem está olhando, fica com um dono (Membros → Reclamações).
+  if (!pode("dono")) D.reportes = D.reportes.filter((r) => r.tipo !== "atendimento" || (r.alvoId !== C.eu.uid && admins.find((a) => a.id === r.alvoId)?.papel !== "dono"));
   D.planos = new Map(planosAtivos.map((p) => [p.id, p]));
   // Pedidos de verificação: os do usuarios.solicitacaoVerificacao e os da coleção nova.
   D.pendVerif = [...new Set([...D.pendVerif, ...D.verificacoes.filter((v) => v.status === "pendente" || v.status === "em_analise").map((v) => v.id)])];
   D.sancoes = new Map(sancoes.map((s) => [s.id, s]));
   D.exclusoes = new Map(exclusoes.map((s) => [s.id, s]));
-  D.notas = new Map(notas.map((n) => [n.id, n]));
+  D.notas = new Map(); D.notasProntas = false; D.mediaNeg = mediaNeg;
   // Só as pessoas que aparecem nas listas da equipe (denúncias, chamados, sanções...).
   await carregarPessoas([
     ...D.pendVerif, ...denuncias.flatMap((d) => [d.alvoId, d.autorId]), ...queixas.flatMap((q) => [q.alvoId, q.autorId]),
@@ -316,6 +334,7 @@ async function carregar(mostrar = true) {
   // Menu lateral (celular): abre com fundo escuro, trava a página de trás (a rolagem fica no menu) e
   // fecha ao tocar fora.
   $("btMenu").addEventListener("click", () => menuLateral(!$("lateral").classList.contains("aberta")));
+  $("btAjuda").addEventListener("click", () => abrirAjuda(atual));
   $("btAtualizar").addEventListener("click", async () => { await carregar(true); toast("Dados atualizados"); });
   // Celular: a lupa abre o campo de busca por cima da barra; o × (ou Esc) fecha.
   const topoBusca = document.querySelector(".ad-topo");

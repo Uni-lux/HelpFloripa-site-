@@ -281,6 +281,13 @@ async function maFe(db, eu, d) {
 }
 
 // ---------- denúncias e reportes ----------
+// Sobre alguém da equipe: a própria pessoa não decide, e o que é sobre um dono só outro dono decide.
+async function semConflito(db, eu, alvo) {
+  if (!alvo) return;
+  if (alvo === eu.uid) throw erro("failed-precondition", "Isto é sobre você: outra pessoa da equipe precisa decidir.");
+  if (eu.papel === "dono") return;
+  if ((await db.doc(`admins/${alvo}`).get()).get("papel") === "dono") throw erro("permission-denied", "Isto é sobre um dono: só outro dono decide.");
+}
 async function nomeEquipe(db, uid) {
   const [a, u] = await Promise.all([db.doc(`admins/${uid}`).get(), db.doc(`usuarios/${uid}`).get()]);
   if (!a.exists) throw erro("invalid-argument", "Essa pessoa não é da equipe.");
@@ -294,6 +301,7 @@ async function denuncia(db, eu, d) {
   await db.runTransaction(async (tx) => {
     const x = (await tx.get(ref)).data();
     if (!x) throw erro("not-found", "Denúncia não encontrada.");
+    await semConflito(db, eu, x.alvoId);
     if (x.status === "resolvida" || x.status === "descartada") throw erro("failed-precondition", "Esta denúncia já foi decidida.");
     tx.update(ref, { status: d.status, ...(d.acaoTomada ? { acao: txt(d.acaoTomada, 120) } : {}), ...(d.nota != null ? { nota: txt(d.nota, 1000) } : {}),
       analisadaEm: FieldValue.serverTimestamp(), analisadaPor: eu.uid,
@@ -309,6 +317,7 @@ async function responsavelDenuncia(db, eu, d) {
   await db.runTransaction(async (tx) => {
     const x = (await tx.get(ref)).data();
     if (!x) throw erro("not-found", "Denúncia não encontrada.");
+    if (resp && resp.uid === x.alvoId) throw erro("failed-precondition", "A denúncia é sobre essa pessoa: escolha outra.");
     tx.update(ref, { responsavel: resp?.uid || null, responsavelNome: resp?.nome || null, assumidoEm: FieldValue.serverTimestamp() });
     registrar(tx, db, eu, resp ? (resp.uid === eu.uid ? "assumiu" : "passou") : "liberou", `denuncias:${d.id}`, resp?.nome || "");
   });
@@ -321,6 +330,7 @@ async function reporte(db, eu, d) {
   await db.runTransaction(async (tx) => {
     const r = (await tx.get(ref)).data();
     if (!r) throw erro("not-found", "Reporte não encontrado.");
+    if (r.tipo === "atendimento") await semConflito(db, eu, r.alvoId);
     if (!(PASSOS_REP[r.status] || []).includes(d.status)) throw erro("failed-precondition", "Este reporte já foi decidido.");
     tx.update(ref, { status: d.status, ...(d.nota != null ? { nota: txt(d.nota, 1000) } : {}), analisadaPor: eu.uid, analisadaEm: FieldValue.serverTimestamp() });
     registrar(tx, db, eu, "reporte_" + d.status, r.tipo === "usuario" ? r.alvoId || "" : r.autorId || "", `${String(r.chamadoId || "").slice(-6).toUpperCase()} ${txt(r.motivo, 60)}`);

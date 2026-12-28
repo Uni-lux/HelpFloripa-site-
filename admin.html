@@ -28,13 +28,14 @@
       document.documentElement.dataset.theme = escuro ? "dark" : "light";
     })();
   </script>
-  <link rel="stylesheet" href="admin.css?v=39" />
+  <link rel="stylesheet" href="admin.css?v=40" />
   <script type="module" src="firebase.js"></script>
   <script type="module" src="auth-guard.js"></script>
-  <script type="module" src="admin.js?v=182"></script>
+  <script type="module" src="admin.js?v=183"></script>
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-ajuda" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.3a2.6 2.6 0 1 1 3.7 2.4c-.8.4-1.2.9-1.2 1.8M12 16.6v.1"/></symbol>
     <symbol id="i-painel" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="8" rx="2"/><rect x="13.5" y="3.5" width="7" height="5" rx="2"/><rect x="13.5" y="11.5" width="7" height="9" rx="2"/><rect x="3.5" y="14.5" width="7" height="6" rx="2"/></symbol>
     <symbol id="i-pessoas" viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 7.8M18.5 20a6.5 6.5 0 0 0-2.8-5.3"/></symbol>
     <symbol id="i-alerta" viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 10v4.5M12 17.5h.01"/></symbol>
@@ -87,6 +88,7 @@
       <button type="button" class="ad-icone ad-busca-bt" id="btBuscaCel" aria-label="Buscar usuário" title="Buscar usuário"><svg class="i s"><use href="#i-lupa"/></svg></button>
       <button type="button" class="ad-online" id="equipeOnline" hidden title="Abrir equipe e chat"></button>
       <span class="ad-atualizado" id="atualizado"></span>
+      <button type="button" class="ad-icone" id="btAjuda" aria-label="Como funciona esta página" title="Como funciona esta página"><svg class="i s"><use href="#i-ajuda"/></svg></button>
       <button type="button" class="ad-icone" id="btAtualizar" aria-label="Atualizar dados" title="Atualizar dados"><svg class="i s"><use href="#i-atualizar"/></svg></button>
       <a class="ad-icone ad-casa" href="index.html" aria-label="Voltar ao Help Floripa" title="Voltar ao Help Floripa"><svg class="i s"><use href="#i-casa"/></svg></a>
     </header>
@@ -114,6 +116,8 @@
         <h4>Comunicação</h4>
         <button type="button" class="ad-nav" data-secao="comunicados" data-nome="Comunicados"><svg class="i s"><use href="#i-megafone"/></svg>Comunicados</button>
         <h4>Equipe</h4>
+        <button type="button" class="ad-nav" data-secao="membros" data-nome="Membros"><svg class="i s"><use href="#i-pessoas"/></svg>Membros<span class="cont" data-cont="membros"></span></button>
+        <button type="button" class="ad-nav" data-secao="guia" data-nome="Guia da equipe"><svg class="i s"><use href="#i-ajuda"/></svg>Guia da equipe</button>
         <button type="button" class="ad-nav" data-secao="tarefas" data-nome="Tarefas"><svg class="i s"><use href="#i-tarefas"/></svg>Tarefas<span class="cont" data-cont="tarefas"></span></button>
         <button type="button" class="ad-nav" data-secao="registro" data-nome="Registro e histórico" data-so-dono hidden><svg class="i s"><use href="#i-lista"/></svg>Registro e histórico</button>
         <a class="ad-nav ad-sair" href="index.html"><svg class="i s"><use href="#i-casa"/></svg>Voltar ao Help Floripa</a>
