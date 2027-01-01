@@ -7,8 +7,7 @@ Hoje a maior parte da validação pesada fica nas Cloud Functions, e as regras d
 funções são `perfil`, `negocios`, `pedidos`, `planos`, `moderacao`, `avaliacoes`, `suporte`, `presentes`, `help`,
 `verificacao`, `corrida`, `roubos` e `horaCerta`. Assim o arquivo cabe com folga no limite de 256.000 bytes compilados.
 
-**Falta publicar (23/12/2026):** o item 8 (Diário), regras + 5 funções, 1474 testes (comando no topo do
-`LEIA-ME.md`). Os itens 1 a 7, o 9 e os arquivos do chat estão no ar desde 23/12/2026.
+**Nada falta publicar (01/01/2027).** Os 9 itens da varredura e os arquivos do chat estão no ar.
 
 ## Ainda aberto (varredura de 22/12/2026: um item por vez, um PR por item)
 - [x] 1. Conversa do chat: resumo, hora, assunto, mensagem fixada, edição e reações (**publicado em 22/12/2026**)
@@ -18,7 +17,7 @@ funções são `perfil`, `negocios`, `pedidos`, `planos`, `moderacao`, `avaliaco
 - [x] 5. Comunidade: data sempre a do servidor e fotos só da própria pessoa; 10 anúncios novos por dia e volta ao topo a cada 24 h (**publicado em 23/12/2026**)
 - [x] 6. Caixa de perguntas: quem pode responder, nome do perfil e 50 respostas por dia (**publicado em 23/12/2026**)
 - [x] 7. Item escondido pela equipe: não se recria, não recebe interação e a suspensão vale para a Comunidade (**publicado em 23/12/2026**, segundo o dono)
-- [x] 8. Diário: data, nome e foto da publicação, e arquivos só do Storage do site (feito, **falta publicar**; é o último da varredura)
+- [x] 8. Diário: data, nome e foto da publicação, e arquivos só do Storage do site (**publicado**: regras até 27/12/2026 e funções em 01/01/2027, segundo o dono; é o último da varredura)
 - [x] 9. Lista "perto de você" do Help pelo servidor (PR #367, **publicado em 23/12/2026**)
 
 Os detalhes de cada um não ficam aqui antes de corrigidos: este repositório é público.
