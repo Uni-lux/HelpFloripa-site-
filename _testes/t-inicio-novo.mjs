@@ -70,6 +70,7 @@ async function rede() {
   await p.goBack(); await ate(async () => (await volta()) === "false perfil", 6000); ok((await volta()) === "false perfil", `voltar cai no Perfil (${await volta()})`);
   // A mesma barra no Início e nas vitrines (28/12/2026): mesmos 6, no mesmo lugar, e cada um leva à aba certa.
   const lugares = (alvo) => alvo.evaluate(() => [...document.querySelectorAll("#barraRede a")].map((a) => { const b = (a.querySelector(".bi, .mini-av")).getBoundingClientRect(); return `${a.dataset.barra}:${Math.round(b.left)},${Math.round(innerHeight - b.top)},${Math.round(b.width)}`; }).join(" "));
+  await p.waitForTimeout(700); // o ícone tocado encolhe por um instante
   const daRede = await lugares(q(/usuarios\.html/));
   for (const k of ["explorar", "comunidade"]) {
     await q(/usuarios\.html/).tap("#barraRede [data-barra=inicio]"); await ate(async () => (await volta()) === "false inicio", 15000); await p.waitForTimeout(700);

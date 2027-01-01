@@ -8,13 +8,14 @@
 // - Fechar = X, Esc ou o voltar do celular (voltar.js, .exp-busca). Voltando de um perfil, abre onde estava.
 // =====================================================
 import { fotoSegura } from "./seguranca.js?v=8";
+import { nomeImovel } from "./nome-imovel.js?v=1";
 import { semAcento, palavraChave, palavrasDe, combina as bate } from "./busca.js?v=1";
 import { ordenarJusto, dadosNegocio } from "./relevancia.js?v=5";
 import { nivelPlano, semPausados, planosDosDonos } from "./planos-base.js?v=18";
 import { docsPorIds } from "./leituras.js?v=9";
 import { estrelas, lerResumos } from "./avaliacoes.js?v=35";
 import { noLocal, lerLocal } from "./local-escolhido.js?v=3";
-import { CATEGORIAS, FINALIDADE, NOMES_TIPO, PAGINA_TIPO, PALAVRAS_SERV, PALAVRAS_AUTO, moeda, nomeCategoria, nomeCat } from "./vitrine.js?v=183";
+import { CATEGORIAS, FINALIDADE, NOMES_TIPO, PAGINA_TIPO, PALAVRAS_SERV, PALAVRAS_AUTO, moeda, nomeCategoria, nomeCat } from "./vitrine.js?v=184";
 import { comunidadeNoAr, CAT_COM, iconeCom } from "./comunidade-cartao.js?v=4";
 import { capaDaArea, categoriaDaCapa } from "./capa-tipo.js?v=3";
 
@@ -43,7 +44,7 @@ function textoNegocio(n) {
   const pal = n.tipo === "servicos" ? PALAVRAS_SERV : n.tipo === "automotivo" ? PALAVRAS_AUTO : {};
   return [n.nome, n.categoriaPersonalizada, n.descricao, n.cidade, n.bairro, NOME[n.tipo], ...ks.map((k) => `${CATEGORIAS[n.tipo]?.[k] || ""} ${pal[k] || ""}`), ...(n.saude?.especialidades || []), ...(n.itens || []).map((i) => i?.nome)].filter(Boolean).join(" ");
 }
-const textoImovel = (a) => [a.titulo, a.categoriaPersonalizada, CATEGORIAS.imoveis[a.categoria], FINALIDADE[a.finalidade], "imóvel", a.bairro, a.cidade, a.descricao].filter(Boolean).join(" ");
+const textoImovel = (a) => [nomeImovel(a), a.categoriaPersonalizada, CATEGORIAS.imoveis[a.categoria], FINALIDADE[a.finalidade], "imóvel", a.bairro, a.cidade, a.descricao].filter(Boolean).join(" ");
 
 // "eletricistas" → "eletricista": a 2ª tentativa quando nada bateu.
 const noSingular = (t) => t.split(/\s+/).map((p) => (p.length > 4 && /[aeiou]s$/i.test(p) ? p.slice(0, -1) : p)).join(" ");
@@ -100,7 +101,7 @@ function linha(tipo, x, notas) {
   else if (ehCom) { th.appendChild(iconeCom(x.categoria)); }
   else th.appendChild(capaDaArea(tipo, categoriaDaCapa(x)));
   const onde = [x.bairro, String(x.cidade || "").replace(/\s*[/,-]\s*[A-Za-z]{2}\s*$/, "")].filter(Boolean).join(", ");
-  if (ehIm) tx.append(el("strong", null, x.titulo || nomeCat(x, x.categoria) || "Imóvel"), el("small", null, [FINALIDADE[x.finalidade], moeda(x.preco), onde].filter(Boolean).join(" · ")));
+  if (ehIm) tx.append(el("strong", null, nomeImovel(x)), el("small", null, [FINALIDADE[x.finalidade], moeda(x.preco), onde].filter(Boolean).join(" · ")));
   else if (ehCom) tx.append(el("strong", null, x.titulo || "Anúncio"), el("small", null, [CAT_COM[x.categoria]?.nome, onde].filter(Boolean).join(" · ")));
   else {
     const cat = tipo === "servicos" ? (x.categorias || [x.categoria]).map((k) => CATEGORIAS.servicos[k] && nomeCat(x, k)).filter(Boolean).slice(0, 2).join(", ") : nomeCategoria(x);

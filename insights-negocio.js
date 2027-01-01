@@ -9,6 +9,7 @@
 import { $, el, icone, fb, eu, dados, toast, numero, criarFolha, abrirFolha, urlSegura, pintarAvatar } from "./rede.js?v=284";
 import { lerPlano, ehPago, abrirPlanos } from "./planos.js?v=74";
 import { lerStats, listaDias, somarPeriodo, dataDoDia, chaveItem, chaveAnuncio, ORIGENS, ACOES, CONTATOS } from "./estat-negocio.js?v=2";
+import { nomeImovel } from "./nome-imovel.js?v=1";
 import { baixarPlanilhaMulti } from "./planilha.js?v=7";
 
 const PERIODOS = [[7, "7 dias"], [30, "30 dias"], [90, "90 dias"]];
@@ -206,7 +207,7 @@ function montar(corpo, n, D, dias, trocar, opcoes) {
   {
     const nomes = new Map();
     (n.itens || []).forEach((i) => { const k = chaveItem(i.nome); if (k) nomes.set(k, { nome: i.nome, foto: i.foto, preco: i.preco }); });
-    D.anuncios.forEach((a) => { const k = chaveAnuncio(a.id); if (k) nomes.set(k, { nome: a.titulo || "Imóvel", foto: (a.fotos || [])[0], preco: a.preco }); });
+    D.anuncios.forEach((a) => { const k = chaveAnuncio(a.id); if (k) nomes.set(k, { nome: nomeImovel(a), foto: (a.fotos || [])[0], preco: a.preco }); });
     const top = Object.entries(atual.it).sort((a, b) => b[1] - a[1]).slice(0, 8);
     const titulo = { servicos: "Serviços mais procurados", delivery: "Pratos mais vistos", lojinha: "Produtos mais vistos", imoveis: "Imóveis mais vistos", saude: "Atendimentos mais procurados", automotivo: "Serviços mais procurados" }[n.tipo];
     const s = secao(titulo);
@@ -397,7 +398,7 @@ function baixarRelatorio(n, atual, antes, dias, D, avPer, avAntes) {
   const porDia = atual.serie.map((d) => [dataDoDia(d.dia).toLocaleDateString("pt-BR", { timeZone: "UTC" }), d.v, d.contatos, ...ks.map((k) => Number(d.a[k]) || 0)]);
   const nomes = new Map();
   (n.itens || []).forEach((i) => { const k = chaveItem(i.nome); if (k) nomes.set(k, i.nome); });
-  D.anuncios.forEach((a) => nomes.set(chaveAnuncio(a.id), a.titulo || "Imóvel"));
+  D.anuncios.forEach((a) => nomes.set(chaveAnuncio(a.id), nomeImovel(a)));
   const taxa = (r) => (r.v ? Math.round((r.contatos / r.v) * 1000) / 10 : 0);
   const capa = {
     titulo: `Estatísticas — ${n.nome || ROTULO_TIPO[n.tipo]}`,
