@@ -13,8 +13,8 @@ const t = ligarTelaNativa({
 });
 window.__hfTelaPronta = true;
 if (t) {
-  // Link para um ponto da página (#unilux, #p-..., índice dos Termos): o app vai junto. Sem ponto, começa do alto.
-  const irAoPonto = () => { const d = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1))); if (d) d.scrollIntoView({ behavior: "instant", block: d.localName === "details" ? "center" : "start" }); t.ir(scrollY); };
+  // (endereço estranho, como #%, não trava) Link para um ponto da página (#unilux, #p-..., índice dos Termos): o app vai junto. Sem ponto, começa do alto.
+  const irAoPonto = () => { let id = location.hash.slice(1); try { id = decodeURIComponent(id); } catch {} const d = id && document.getElementById(id); if (d) d.scrollIntoView({ behavior: "instant", block: d.localName === "details" ? "center" : "start" }); t.ir(scrollY); };
   document.addEventListener("click", (e) => { if (e.target.closest?.('a[href^="#"]')) setTimeout(irAoPonto, 60); });
   addEventListener("hashchange", () => setTimeout(irAoPonto, 60));
   irAoPonto(); if (location.hash) addEventListener("load", irAoPonto, { once: true });

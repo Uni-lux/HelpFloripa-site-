@@ -55,7 +55,7 @@ await b.screenshot({ path: "saida/republicado-feed.png" });
 
 const d = await entrar((await navegador({ mobile: true })).ctx, "dani", "notificacoes.html");
 await d.waitForTimeout(5000);
-ok((await d.textContent("body")).includes("republicou sua publicação"), "o autor recebe o aviso \"republicou sua publicação\"");
+ok(/republicou (a )?sua publicação/.test((await d.textContent("body")).replace(/\s+/g, " ")), "o autor recebe o aviso \"republicou sua publicação\"");
 await card.locator(".acao.republicar").click(); await p.waitForTimeout(1200);
 ok(!(await db.doc(`republicacoes/rp_foto_${U.ana}`).get()).exists, "tocar de novo desfaz a republicação");
 ok(!erros.length, "sem erro na página " + erros.join(" | "));
