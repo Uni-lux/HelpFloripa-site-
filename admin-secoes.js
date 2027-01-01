@@ -565,7 +565,7 @@ export function negocios(el) {
   const doc = (d) => ({ id: d.id, ...d.data() });
   // "Hambúrguer", "Limpeza": os nomes das categorias são os da vitrine (chegam depois, sem segurar a lista).
   const nomeArea = (n) => { const t = n.categoria === "outros" && n.categoriaPersonalizada ? n.categoriaPersonalizada : nomesCat?.[n.tipo]?.[n.categoria] || n.categoria || "", r = String(t); return r && r[0].toUpperCase() + r.slice(1); };
-  if (!nomesCat) import("./vitrine.js?v=179").then((m) => { nomesCat = m.CATEGORIAS; if (tab.isConnected && lista.length) pintar(true); }).catch(() => {});
+  if (!nomesCat) import("./vitrine.js?v=180").then((m) => { nomesCat = m.CATEGORIAS; if (tab.isConnected && lista.length) pintar(true); }).catch(() => {});
   // Uma página do filtro atual. Sem o índice (tipo + atualizadoEm) criado ainda, busca sem ordenar.
   async function pagina() {
     if (filtroNeg === "mal") {

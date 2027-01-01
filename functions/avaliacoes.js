@@ -15,6 +15,7 @@
 // =====================================================
 import { HttpsError } from "firebase-functions/v2/https";
 import { FieldPath, FieldValue } from "firebase-admin/firestore";
+import { contarDia } from "./limite-dia.js";
 import { indexarJa } from "./reclamacoes-indice.js"; // busca, filtros e números nacionais (campo rec)
 
 const erro = (codigo, texto) => new HttpsError(codigo, texto);
@@ -236,5 +237,8 @@ export async function acaoAvaliacoes(db, auth, d = {}, op = {}) {
   const fn = ACOES[d?.acao];
   if (!fn) throw erro("invalid-argument", "Ação desconhecida.");
   const eu = await conta(db, auth);
+  // queixa já tem o limite dela (cotas).
+  const conta1 = { avaliar: "avalia", resolverReclamacao: "avalia", resolverQueixa: "avalia", responderReclamacao: "avalResp", responderQueixa: "avalResp" }[d.acao];
+  if (conta1) await contarDia(db, eu, conta1);
   return fn(db, eu, d, op);
 }

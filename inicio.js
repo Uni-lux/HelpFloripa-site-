@@ -8,8 +8,10 @@
 // - Banner de anúncios: passa sozinho e aceita arrastar com o dedo.
 // =====================================================
 import { fotoSegura } from "./seguranca.js?v=8";
-import { ligarBusca, abrirBusca, dadosDaBusca, POPULARES } from "./busca-inicio.js?v=6";
+import { ligarBusca, abrirBusca, dadosDaBusca, POPULARES } from "./busca-inicio.js?v=7";
 import { porCapa, categoriaDaCapa } from "./capa-tipo.js?v=1";
+import { comSigla } from "./siglas.js?v=1";
+import { arrumarNome } from "./nome-padrao.js?v=1";
 import { estrelas, lerResumos, media } from "./avaliacoes.js?v=35";
 import { docComValidade, docsComValidade, docsPorIds, buscarDeNovo } from "./leituras.js?v=9";
 import { ligarTelaNativa } from "./tela-nativa.js?v=24";
@@ -34,7 +36,7 @@ import { ordenarJusto, relevancia, dadosNegocio } from "./relevancia.js?v=5";
 import { nivelPlano, seloPlano, semPausados, mostraSelo, classePlano, planosDosDonos } from "./planos-base.js?v=18";
 import { minhaPosicao, comDistancia, textoDistancia, pedirLocalizacao, rotuloPosicao, esquecerPosicao, posicaoGuardada } from "./perto.js?v=3";
 import { lerLocal, salvarLocal, rotuloLocal, noLocal, escolherLocal, atualizarPeloGps, aoMudarLocal } from "./local-escolhido.js?v=3";
-import { CATEGORIAS, FINALIDADE, NOMES_TIPO, PAGINA_TIPO, moeda, nomeCategoria, nomeCat } from "./vitrine.js?v=179";
+import { CATEGORIAS, FINALIDADE, NOMES_TIPO, PAGINA_TIPO, moeda, nomeCategoria, nomeCat } from "./vitrine.js?v=180";
 import { lerComunidade, cartaoComunidade, filtrosComunidade } from "./comunidade-cartao.js?v=4";
 import { lerPorLocal, quandoVisivel } from "./por-local.js?v=2";
 import { NOME_UF } from "./endereco.js?v=1";
@@ -150,6 +152,14 @@ const oculto = (x) => (x?.ocultoAte?.toMillis?.() ?? 0) > Date.now();
 // Cor do plano de quem anuncia na borda dos cartões. D = o que está na tela (veja "dados").
 let D = null;
 const planoDe = (dono) => D?.pl?.[dono] ?? null, nivelDono = (dono) => nivelPlano(planoDe(dono));
+// Uma linha em pedaços, do mais importante para o menos: o que não cabe sai inteiro (inicio.css, .pcs), como nas vitrines.
+function pedacos(tag, partes, cls = "") {
+  const x = el(tag, "pcs" + (cls ? " " + cls : ""));
+  partes.filter(Boolean).forEach((t, i) => x.appendChild(el("span", null, (i ? "· " : "") + t)));
+  return x;
+}
+// O 1º pedaço da linha vira sigla quando não cabe; o toque mostra inteiro (siglas.js).
+function siglaDe(linha, tx, reserva = null) { const x = linha.firstChild; if (x) comSigla(x, x.textContent, tx, { reserva }); }
 function cartaoNegocio(n, resumo) {
   const a = el("a", "mini");
   if (n.donoId) a.classList.add(classePlano(planoDe(n.donoId)));
@@ -163,10 +173,12 @@ function cartaoNegocio(n, resumo) {
   if (f) { const img = document.createElement("img"); img.src = f; img.alt = ""; img.loading = "lazy"; av.appendChild(img); } else av.textContent = iniciais(n.nome);
   capa.appendChild(av);
   const tx = el("div", "tx");
-  tx.appendChild(el("strong", null, n.nome || "Negócio"));
-  const cat = n.tipo === "servicos" ? (n.categorias || [n.categoria]).map((k) => CATEGORIAS.servicos[k] && nomeCat(n, k)).filter(Boolean).slice(0, 2).join(" · ") : nomeCategoria(n);
-  tx.appendChild(el("small", null, [cat, n.cidade].filter(Boolean).join(" · ")));
-  tx.appendChild(estrelas(resumo, { compacto: true }));
+  const nm = el("strong"); tx.appendChild(nm); comSigla(nm, arrumarNome(n.nome) || "Negócio", tx, { linhas: 2 });
+  const cat = n.tipo === "servicos" ? (n.categorias || [n.categoria]).map((k) => CATEGORIAS.servicos[k] && nomeCat(n, k)).filter(Boolean)[0] : nomeCategoria(n);
+  tx.appendChild(pedacos("small", [cat])); siglaDe(tx.lastChild, tx);
+  const lugar = el("span", "lugar"); // o lugar e, à direita, a nota ou "Novo" (igual às vitrines)
+  lugar.append(pedacos("small", [n.cidade]), estrelas(resumo, { compacto: true }));
+  tx.appendChild(lugar); siglaDe(lugar.firstChild, tx, () => (lugar.querySelector(".novo") ? 46 : 0));
   a.append(capa, tx);
   return a;
 }
@@ -183,9 +195,9 @@ function cartaoImovel(an) {
   capa.appendChild(preco);
   const tx = el("div", "tx");
   tx.appendChild(el("strong", null, an.titulo || `${(CATEGORIAS.imoveis[an.categoria] && nomeCat(an, an.categoria)) || "Imóvel"} para ${(FINALIDADE[an.finalidade] || "negociar").toLowerCase()}`));
-  tx.appendChild(el("small", null, [an.bairro, an.cidade].filter(Boolean).join(", ") || "Local não informado"));
-  const specs = [an.quartos ? `${an.quartos} ${Number(an.quartos) === 1 ? "quarto" : "quartos"}` : "", an.area ? `${Number(an.area) ? Number(an.area).toLocaleString("pt-BR") : an.area} m²` : "", an.vagas ? `${an.vagas} ${Number(an.vagas) === 1 ? "vaga" : "vagas"}` : ""].filter(Boolean).join(" · ");
-  if (specs) tx.appendChild(el("span", "specs", specs));
+  tx.appendChild(pedacos("small", an.bairro || an.cidade ? [an.bairro, an.cidade] : ["Local não informado"])); siglaDe(tx.lastChild, tx);
+  const specs = [an.quartos ? `${an.quartos} ${Number(an.quartos) === 1 ? "quarto" : "quartos"}` : "", an.area ? `${Number(an.area) ? Number(an.area).toLocaleString("pt-BR") : an.area} m²` : "", an.vagas ? `${an.vagas} ${Number(an.vagas) === 1 ? "vaga" : "vagas"}` : ""].filter(Boolean);
+  if (specs.length) tx.appendChild(pedacos("span", specs, "specs"));
   a.append(capa, tx);
   return a;
 }
@@ -327,7 +339,8 @@ setInterval(() => revezamentos.forEach((fn) => fn()), 1600);
 // Negócios e imóveis mais perto: GPS do aparelho (se a pessoa deixou) ou o centro da cidade do perfil.
 function seloDistancia(card, x) {
   if (!Number.isFinite(x._km)) return card;
-  card.querySelector(".tx")?.appendChild(el("span", "dist", textoDistancia(x._km, x._aprox))); // no texto: na foto ficava por cima do selo do plano
+  const cid = card.querySelector(".lugar > .pcs"), dist = textoDistancia(x._km, x._aprox);
+  if (cid) cid.replaceChildren(el("span", null, dist)); else card.querySelector(".tx")?.appendChild(el("span", "dist", dist)); // no texto: na foto ficava por cima do selo do plano
   if (mostraSelo(x._plano)) card.querySelector(".capa")?.appendChild(seloPlano(x._plano, "selo-pro hm-pro"));
   return card;
 }

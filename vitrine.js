@@ -35,6 +35,8 @@ import { lerLocal, salvarLocal, marcarManual, escolherLocal, atualizarPeloGps, a
 import { lerPlano, nivelPlano, seloPlano, nomePlano, negocioPausado, mostraSelo, classePlano, LIMITES_GRATIS, guardarPlano } from "./planos-base.js?v=18";
 import { estaOnline } from "./presenca.js?v=2";
 import { ordenarJusto, relevancia } from "./relevancia.js?v=5";
+import { comSigla } from "./siglas.js?v=1";
+import { arrumarNome } from "./nome-padrao.js?v=1";
 import { porCapa, capaDaArea, categoriaDaCapa } from "./capa-tipo.js?v=1";
 import { PROFISSOES_SAUDE, CATEGORIAS_SAUDE, SITE_CONSELHO, MODALIDADES_SAUDE, PUBLICO_SAUDE, PUBLICO_VET, nomeProfissao, conselhoDe, ehVet, textoRegistro, textoValor, AVISO_EMERGENCIA, AVISO_REGISTRO } from "./saude-dados.js?v=1";
 import { usarEstat, registrarVisita, registrarAcao, registrarItem, chaveItem as chaveEstat, chaveAnuncio } from "./estat-negocio.js?v=2";
@@ -2450,12 +2452,12 @@ const SEM_MOVIMENTO = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // Com as funções do servidor, vale o tempo calculado lá (respostaServ, que o dono não consegue gravar): servidor.js.
 const respostaDe = (n) => respostaDoPerfil(donos.get(n?.donoId));
 const tempoResposta = (min) => (min < 1 ? "menos de 1 min" : min < 60 ? `~${Math.round(min)} min` : min < 1440 ? `~${Math.round(min / 60)} h` : "~1 dia");
-// UM cartão para as seis vitrines, igual ao do Início (dono, 01/01/2027): foto 4:3, no máximo UMA etiqueta à esquerda e o selo do plano à
-// direita, a foto de quem anuncia no canto, nome numa linha só e o preço sempre embaixo. Quem tem plano muda só a cor da borda.
+// UM cartão para as seis vitrines, igual ao do Início (dono, 01/01/2027): foto 4:3, no máximo UMA etiqueta e o selo do plano à
+// direita, a foto de quem anuncia no canto, nome em até 2 linhas e o preço sempre embaixo. Quem tem plano muda só a cor da borda.
 function tagCartao(cls, ic, texto) {
   const t = el("span", "pd-tag " + cls);
   if (ic) t.appendChild(icone(ic, "vi s"));
-  t.appendChild(el("span", null, texto));
+  if (texto.length > 1 && Array.isArray(texto)) { const p = linhaCv("", texto).firstChild; t.appendChild(p); } else t.appendChild(el("span", null, String(texto)));
   return t;
 }
 function cartaoPadrao({ donoId, classes = "", foto, semFoto, tag = null, canto = null, rosto = null, online = false, nome, linhas = [], preco }) {
@@ -2471,32 +2473,50 @@ function cartaoPadrao({ donoId, classes = "", foto, semFoto, tag = null, canto =
     f.appendChild(r);
   }
   const tx = el("div", "tx");
-  tx.appendChild(el("strong", "nm", nome));
+  nome = arrumarNome(nome);
+  const nm = el("strong", "nm", nome); tx.appendChild(nm);
   linhas.filter(Boolean).forEach((x) => tx.appendChild(x));
+  if (rosto) comSigla(nm, nome, tx, { linhas: 2 }); // nome de negócio; título de produto e de imóvel é frase: termina com "…"
+  tx.querySelectorAll(".pd-t > span > span").forEach((x) => { if (x._sigla) comSigla(x, x._sigla, tx, {
+    livre: () => { const l = x.closest(".pd-t"); let n = l.parentElement.querySelector("svg") ? 16 : 0; for (const p of l.children) { if (p.contains(x)) break; n += p.offsetWidth + 12; } return n; },
+    reserva: () => (x.closest(".pd-lugar")?.querySelector(".hf-estrelas.novo") ? 44 : 0) }); });
   const pr = el("span", "pd-preco" + (preco.cls ? " " + preco.cls : ""));
   if (preco.el) pr.appendChild(preco.el);
-  else { if (preco.rot) pr.append(el("small", null, preco.rot), " "); pr.appendChild(el("b", null, preco.valor)); if (preco.fim) pr.appendChild(el("small", null, preco.fim)); }
+  else { pr.appendChild(el("b", null, preco.valor)); if (preco.rot) { pr.classList.add("rot"); pr.appendChild(el("small", null, preco.rot)); } // o valor vem antes: é o que fica se faltar lugar
+    if (preco.fim) pr.appendChild(el("small", null, preco.fim)); }
+  if ((pr.querySelector("b, strong")?.textContent.length || 0) > 10) pr.classList.add("longo");
   tx.appendChild(pr);
   c.append(f, tx);
   return c;
 }
-const linhaCv = (cls, texto, ic = "") => {
-  if (!texto) return null;
+// texto: um pedaço ou uma lista, do mais importante para o menos. O que não cabe na linha sai INTEIRO (vitrine.css, .pd-t): nada cortado no meio.
+// sigla: qual pedaço vira sigla quando não cabe (siglas.js; o toque mostra o nome inteiro).
+const linhaCv = (cls, texto, ic = "", sigla = -1) => {
+  const partes = [texto].flat().filter(Boolean);
+  if (!partes.length) return null;
   const l = el("span", cls);
   if (ic) l.appendChild(icone(ic, "vi s"));
-  l.appendChild(el("span", null, texto));
+  const t = el("span", "pd-t"); partes.forEach((x, i) => { const p = el("span"), nm = el("span", null, x); if (i) p.append("· "); p.appendChild(nm); if (sigla === i || (sigla === "fim" && i === partes.length - 1)) nm._sigla = x; t.appendChild(p); }); l.appendChild(t);
   return l;
 };
 const tagPromo = (n) => { const p = promoAtiva(n); return p ? tagCartao("promo", "cupom", p.codigo ? "Cupom" : "Promoção") : null; };
-const tagRapido = (n) => { const r = respostaDe(n); if (!r || r.media > 60) return null; const t = tagCartao("", "relogio", "Responde rápido"); t.title = `Costuma responder em ${tempoResposta(r.media)}`; return t; };
+const tagRapido = (n) => { const r = respostaDe(n); if (!r || r.media > 60) return null; const t = tagCartao("", "", "Responde rápido"); t.title = `Costuma responder em ${tempoResposta(r.media)}`; return t; };
 // Onde: distância em km (quando há) + cidade; "Na sua cidade" sozinho não repete a cidade.
 function ondeCv(n, local = "") {
   const dist = distDe(n), cidade = local || (textoCidade(n) || "").split("/")[0];
-  const t = /\d/.test(dist) ? [dist, cidade].filter(Boolean).join(" · ") : cidade || dist;
-  return linhaCv("pd-onde", t, "pin");
+  const t = /\d/.test(dist) ? [dist, cidade] : cidade || dist;
+  return linhaCv("pd-onde", t, "pin", "fim");
 }
 const estrelasCv = (n) => estrelasNeg(idNegocio(n), { compacto: true, nome: n.nome, donoId: n.donoId });
 const estaOnlineDono = (n) => estaOnline(donos.get(n.donoId)?.ultimoAcesso);
+
+// Última linha antes do preço (dono, 01/01/2027): o lugar à esquerda e a nota (ou "Novo") à direita. Faltou largura: a nota desce inteira e o "Novo" some.
+function lugarENota(n) {
+  const l = el("span", "pd-lugar"), onde = ondeCv(n);
+  if (onde) l.appendChild(onde);
+  l.appendChild(estrelasCv(n));
+  return l;
+}
 
 // Freelances e Automotivo.
 function cartaoPro(n, destaqueEm = "") {
@@ -2507,7 +2527,7 @@ function cartaoPro(n, destaqueEm = "") {
     tag: ((n.diferenciais || []).includes("urgencia") ? tagCartao("urg", "relogio", auto ? "Emergência" : "Urgência") : null)
       || tagPromo(n) || ((n.atendimento || []).includes("online") ? tagCartao("", "", "Atende online") : null) || tagRapido(n),
     rosto: avatar(n.foto, n.nome, "vt-avatar"), online: estaOnlineDono(n), nome: n.nome || (auto ? "Automotivo" : "Freelancer"),
-    linhas: [estrelasCv(n), linhaCv("pd-area", cats.length > 1 ? `${cats[0]} +${cats.length - 1}` : cats[0] || nomeCategoria(n)), ondeCv(n)],
+    linhas: [linhaCv("pd-area", [cats[0] || nomeCategoria(n), cats[1]], "", 0), lugarENota(n)],
     preco: moeda(n.precoDesde) ? { rot: "desde", valor: moeda(n.precoDesde) } : { valor: "A combinar" }
   });
   return tornarClicavel(c, () => abrirDetalhe(n), `Ver ${n.nome}`);
@@ -2516,14 +2536,14 @@ const cartaoTop = (n, cat) => cartaoPro(n, cat);
 // Saúde: leva também o registro no conselho.
 function cartaoSaude(n) {
   const sd = n.saude || {};
-  const mods = (sd.modalidades || []).filter((k) => k === "online" || k === "domicilio").map((k) => (k === "online" ? "Online" : "Em casa")).join(" · ");
+  const mods = (sd.modalidades || []).filter((k) => k === "online" || k === "domicilio").map((k) => (k === "online" ? "Online" : "Em casa"));
   const reg = textoRegistro(sd);
   const c = cartaoPadrao({
     donoId: n.donoId, classes: "pd-saude", foto: urlSegura(capaDe(n)), semFoto: () => capaDaArea("saude", categoriaDaCapa(n)),
-    tag: tagPromo(n) || (mods ? tagCartao("", "", mods) : null) || tagRapido(n),
+    tag: tagPromo(n) || (mods.length ? tagCartao("", "", mods) : null) || tagRapido(n),
     rosto: avatar(n.foto, n.nome, "vt-avatar"), online: estaOnlineDono(n), nome: n.nome || "Profissional de saúde",
-    linhas: [estrelasCv(n), linhaCv("pd-area", [nomeProfissao(sd), (sd.especialidades || [])[0]].filter(Boolean).join(" · ") || "Saúde"), linhaCv("pd-onde", reg ? reg.split(" · ")[0] : "", "escudo"), ondeCv(n)],
-    preco: { valor: textoValor(sd, moeda) || "Agende pelo chat" }
+    linhas: [linhaCv("pd-area", [nomeProfissao(sd) || "Saúde", (sd.especialidades || [])[0]], "", 0), linhaCv("pd-onde", reg ? reg.split(" · ")[0] : "", "escudo"), lugarENota(n)],
+    preco: moeda(sd.valorConsulta) ? { rot: "consulta", valor: moeda(sd.valorConsulta) } : { valor: (sd.convenios || []).length ? "Convênios" : textoValor(sd, moeda) || "A combinar" }
   });
   return tornarClicavel(c, () => abrirDetalhe(n), `Ver ${n.nome}`);
 }
@@ -2743,7 +2763,7 @@ function tileDelivery(n) {
     semFoto: () => capaDaArea("delivery", n.categoria),
     tag: ab === false ? tagCartao("", "", "Fechado") : tagPromo(n) || (ab ? tagCartao("aberto", "", "Aberto") : tagRapido(n)),
     rosto: avatar(n.foto, n.nome, "vt-avatar"), nome: n.nome || "Delivery",
-    linhas: [estrelasCv(n), linhaCv("pd-area", [nomeCategoria(n), n.tempoMin || n.tempoMax ? `${n.tempoMin || "?"}–${n.tempoMax || "?"} min` : ""].filter(Boolean).join(" · ")), ondeCv(n)],
+    linhas: [linhaCv("pd-area", [nomeCategoria(n), n.tempoMin || n.tempoMax ? `${n.tempoMin || "?"}–${n.tempoMax || "?"} min` : ""], "", 0), lugarENota(n)],
     preco: taxa ? { rot: "Entrega", valor: moeda(n.taxaEntrega) } : { valor: "Entrega grátis", cls: "gratis" }
   });
   return tornarClicavel(c, () => abrirDetalhe(n), `Ver ${n.nome}`);
@@ -2818,12 +2838,12 @@ function bolhaLoja(n) {
 function cartaoProduto(n, i, idx, { mostrarLoja = true } = {}) {
   const est = estoqueDe(i), p = Number(i.preco), a = Number(i.precoAntigo);
   const nt = Array.isArray(i.tamanhos) ? i.tamanhos.length : 0, nc = Array.isArray(i.cores) ? i.cores.length : 0;
-  const opcoes = [nt ? (nt === 1 ? `Tam. ${i.tamanhos[0]}` : `${nt} tamanhos`) : "", nc ? (nc === 1 ? i.cores[0] : `${nc} cores`) : ""].filter(Boolean).join(" · ");
+  const opcoes = [nt ? (nt === 1 ? `Tam. ${i.tamanhos[0]}` : `${nt} tamanhos`) : "", nc ? (nc === 1 ? i.cores[0] : `${nc} cores`) : ""].filter(Boolean);
   const tag = est === 0 ? tagCartao("", "", "Esgotado") : a > p && p > 0 ? tagCartao("promo", "", `-${Math.round((1 - p / a) * 100)}%`) : est === 1 ? tagCartao("", "", "Última unidade")
     : i.condicao && i.condicao !== "novo" && CONDICAO[i.condicao] ? tagCartao("", "", CONDICAO[i.condicao]) : null;
   return cartaoPadrao({
     donoId: n.donoId, classes: "pd-item pd-produto" + (est === 0 ? " esgotado" : ""), foto: urlSegura(i.foto), semFoto: () => capaDaArea("lojinha", i.categoria || n.categoria), tag, nome: i.nome,
-    linhas: [estrelasCv(n), linhaCv("pd-area", mostrarLoja ? n.nome || "Loja" : opcoes, mostrarLoja ? "sacola" : ""), mostrarLoja ? ondeCv(n) : null],
+    linhas: [linhaCv("pd-area", mostrarLoja ? arrumarNome(n.nome) || "Loja" : opcoes, mostrarLoja ? "sacola" : "", mostrarLoja ? 0 : -1), mostrarLoja ? lugarENota(n) : estrelasCv(n)],
     preco: { el: precoComDesconto(i) }
   });
 }

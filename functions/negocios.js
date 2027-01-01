@@ -14,6 +14,8 @@
 // Nunca vêm do site: donoId, tipo, criadoEm, atualizadoEm, ocultoAte, ocultoPelaEquipe e guardado (o servidor põe/mantém).
 // Perfil ou anúncio escondido (guardado: esqueleto) não se edita.
 import { avisarMudanca } from "./reclamacoes-indice.js";
+import { contarDia } from "./limite-dia.js";
+import { arrumarNome, erroNome } from "./nome-padrao.js";
 import { HttpsError } from "firebase-functions/v2/https";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { fotoOk } from "./perfil.js";
@@ -40,6 +42,13 @@ function texto(v, max, nome, { linhas = false } = {}) {
   s = s.trim();
   if (s.length > max) throw erro("invalid-argument", `${nome}: no máximo ${max} letras.`);
   return s;
+}
+// Nome novo (ou mudado) entra no padrão: arrumado e dentro do tamanho. O que já estava gravado igual continua valendo.
+const jaTinha = (velho) => new Set(velho ? [velho.nome, velho.titulo, ...(Array.isArray(velho.itens) ? velho.itens.map((i) => i?.nome) : [])].filter(Boolean) : []);
+function nomeNoPadrao(v, max, rotulo, tipo, x) {
+  const s = texto(v, max, rotulo); if (!s || x?.nomes?.has(s)) return s;
+  const n = arrumarNome(s), e = erroNome(n, tipo); if (e) throw new HttpsError("invalid-argument", `${rotulo}: ${e}`, { hf: true });
+  return n;
 }
 function numero(v, min, max, nome, { inteiro = false } = {}) {
   if (v == null || v === "") return null;
@@ -233,9 +242,9 @@ function veiculoItem(v) {
   if (!/^[0-9a-f]{16}$/.test(ref)) throw erro("invalid-argument", "Placa do veículo não conferida. Salve de novo.");
   return { tipo, marca: texto(v.marca, 30, "Marca"), modelo: texto(v.modelo, 40, "Modelo"), ano, cor: texto(v.cor, 20, "Cor"), ref, conferido: true };
 }
-function item(it, tipo, uid, antigas, i) {
+function item(it, tipo, uid, antigas, i, x) {
   if (!ehObj(it)) throw erro("invalid-argument", `Item ${i + 1} inválido.`);
-  const nome = texto(it.nome, 80, `Nome do item ${i + 1}`);
+  const nome = nomeNoPadrao(it.nome, 80, `Nome do item ${i + 1}`, "item", x);
   if (!nome) throw erro("invalid-argument", `Dê um nome ao item ${i + 1}.`);
   const out = { nome, preco: numero(it.preco, 0, 1e9, `Preço de "${nome}"`), foto: foto(it.foto, uid, "negocios", antigas) };
   const extras = {
@@ -270,7 +279,7 @@ function item(it, tipo, uid, antigas, i) {
 // ---------- o perfil de negócio inteiro ----------
 // Cada campo que o site pode mandar e como ele é conferido (c = valor, t = tipo do perfil, x = contexto).
 const CAMPOS_NEG = {
-  nome: (c) => { const s = texto(c, 80, "Nome"); if (s.length < 2) throw erro("invalid-argument", "Dê um nome ao seu negócio."); return s; },
+  nome: (c, t, x) => { const s = nomeNoPadrao(c, 80, "Nome", "negocio", x); if (s.length < 2) throw erro("invalid-argument", "Dê um nome ao seu negócio."); return s; },
   descricao: (c) => texto(c, 600, "Descrição", { linhas: true }),
   cidade: (c) => texto(c, 60, "Cidade"),
   bairro: (c) => texto(c, 60, "Bairro"),
@@ -282,7 +291,7 @@ const CAMPOS_NEG = {
   foto: (c, t, x) => foto(c, x.uid, "negocios", x.antigas),
   capa: (c, t, x) => (t === "delivery" ? "" : foto(c, x.uid, "negocios", x.antigas)),
   fotos: (c, t, x) => lista(c, 5, "Fotos", (f) => foto(f, x.uid, "negocios", x.antigas)).filter(Boolean),
-  itens: (c, t, x) => lista(c, 12, "Itens", (it, i) => item(it, t, x.uid, x.antigas, i)),
+  itens: (c, t, x) => lista(c, 12, "Itens", (it, i) => item(it, t, x.uid, x.antigas, i, x)),
   categoria: (c) => { if (c && (typeof c !== "string" || !CHAVE.test(c))) throw erro("invalid-argument", "Categoria inválida."); return c || ""; },
   categorias: (c) => chaves(c, 6, "Áreas de atuação"),
   categoriaPersonalizada: (c) => texto(c, 30, "Categoria escrita"),
@@ -340,7 +349,7 @@ const FINALIDADES = ["aluguel", "venda", "temporada"];
 const CATEGORIAS_IMOVEL = ["apartamento", "casa", "kitnet", "terreno", "comercial", "outros"];
 const CAMPOS_AN = {
   ativo: (c) => (c == null ? true : bool(c, "Ativo")),
-  titulo: (c) => texto(c, 100, "Título"),
+  titulo: (c, x) => nomeNoPadrao(c, 100, "Título", "anuncio", x),
   finalidade: (c) => { const v = c || "aluguel"; if (!FINALIDADES.includes(v)) throw erro("invalid-argument", "Finalidade inválida."); return v; },
   categoria: (c) => { const v = c || "outros"; if (!CATEGORIAS_IMOVEL.includes(v)) throw erro("invalid-argument", "Tipo de imóvel inválido."); return v; },
   categoriaPersonalizada: (c) => texto(c, 30, "Tipo do imóvel"),
@@ -425,12 +434,13 @@ async function salvarNegocio(db, auth, d, parcial) {
     const g = await db.doc(`guardados/negocios_${ref.id}`).get();
     if (g.exists && g.get("porEquipe") === true) throw erro("failed-precondition", "Este perfil foi escondido pela equipe do Help Floripa. Se achar que foi um engano, fale com a gente pelo Suporte.");
   }
-  const x = { uid, antigas: fotosAntigas(velho) };
+  const x = { uid, antigas: fotosAntigas(velho), nomes: jaTinha(velho) };
   const campos = limparNegocio(parcial ? d.campos : d.dados, tipo, x, { parcial });
   if (parcial && !Object.keys(campos).length) return { id: ref.id };
   const doc = { ...campos, atualizadoEm: FieldValue.serverTimestamp() };
   if (!velho) Object.assign(doc, { donoId: uid, tipo, criadoEm: FieldValue.serverTimestamp() });
   caber({ ...(velho || {}), ...campos }, "Fotos demais para um perfil. Remova algumas fotos e tente de novo.");
+  await contarDia(db, uid, velho ? "negMuda" : "negNovo");
   await gravarSe(db, ref, doc, !!velho, ESCONDIDO);
   // Reclamações são achadas pelo nome e pela cidade do negócio: mudou, refaz.
   if (velho && ["nome", "uf", "cidade", "cidadeIbge"].some((k) => campos[k] !== undefined && campos[k] !== (velho[k] ?? ""))) await avisarMudanca(db, uid, "n:" + ref.id);
@@ -461,12 +471,13 @@ async function salvarAnuncio(db, auth, d, parcial) {
   if (velho && velho.donoId !== uid) throw erro("permission-denied", "Esse anúncio não é seu.");
   if (parcial && !velho) throw erro("not-found", "Anúncio não encontrado.");
   if (!velho) await podeCriar(db, uid, "imoveis");
-  const x = { uid, antigas: fotosAntigas(velho) };
+  const x = { uid, antigas: fotosAntigas(velho), nomes: jaTinha(velho) };
   const campos = limparAnuncio(parcial ? d.campos : d.dados, x, { parcial });
   if (parcial && !Object.keys(campos).length) return { id: ref.id };
   const doc = { ...campos, atualizadoEm: FieldValue.serverTimestamp() };
   if (!velho) Object.assign(doc, { donoId: uid, tipo: "imovel", criadoEm: FieldValue.serverTimestamp() });
   caber({ ...(velho || {}), ...campos }, "Fotos pesadas demais. Remova uma foto e tente de novo.");
+  await contarDia(db, uid, velho ? "negMuda" : "anuNovo");
   await gravarSe(db, ref, doc, !!velho, "Este anúncio está escondido no momento e não pode ser editado.");
   return { id: ref.id, criado: !velho };
 }

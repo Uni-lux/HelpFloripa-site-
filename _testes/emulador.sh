@@ -17,6 +17,7 @@ if [ "$FUNCOES" = "1" ]; then
   cp ../agendadas.js ../functions/agendadas.js
   cp ../ritmo.js ../functions/ritmo.js
   cp ../anti-trava.js ../functions/anti-trava.js
+  cp ../nome-padrao.js ../functions/nome-padrao.js
   cp ../resumo-base.js ../functions/resumo-base.js
   cp ../busca.js ../functions/busca.js
   cp ../reclamacoes-indice.js ../functions/reclamacoes-indice.js

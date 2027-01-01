@@ -29,7 +29,7 @@ ok(a.url().includes(`usuarios.html?perfil=${U.bruno}`), "/@brunoreparos abre o p
 await a.goto(BASE + "@ninguem_aqui/servicos"); await a.waitForSelector("h1", { timeout: 20000 });
 ok((await a.textContent("h1")).includes("Perfil não encontrado"), "@ que não existe: Perfil não encontrado");
 await a.goto(BASE + "servicos.html"); await a.waitForSelector("#vtGrade .vt-conta", { timeout: 20000 }); await a.waitForTimeout(2000);
-ok(await a.locator("#vtGrade .vt-rapido").count() >= 1, "cartão da vitrine com o selo Responde rápido");
+ok(await a.locator("#vtGrade .pd-tag", { hasText: "Responde rápido" }).count() >= 1, "cartão da vitrine com o selo Responde rápido");
 await a.locator("#vtGrade .vt-rapido").first().scrollIntoViewIfNeeded(); await a.screenshot({ path: "saida/pn-cartao.png" });
 // o tempo gravado pelo aparelho (dava para forjar) não vale mais sozinho
 const { FieldValue } = await import("firebase-admin/firestore");

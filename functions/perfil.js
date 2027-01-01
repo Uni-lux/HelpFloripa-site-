@@ -11,6 +11,7 @@
 // Fotos: data:image (jpeg/png/webp) dentro do limite do documento, a própria pasta do Storage (fotosPerfil/<uid>...,
 // fotosCapa/<uid>...) ou foto do Google (lh3). Foto que não mudou não é conferida de novo (perfis antigos não travam).
 import { avisarMudanca } from "./reclamacoes-indice.js";
+import { contarDia } from "./limite-dia.js";
 import { HttpsError } from "firebase-functions/v2/https";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
 
@@ -183,5 +184,7 @@ export async function acaoPerfil(db, auth, d = {}) {
   if (!auth) throw erro("unauthenticated", "Entre na sua conta.");
   const f = ACOES[d?.acao];
   if (!f) throw erro("invalid-argument", "Ação desconhecida.");
+  // O tempo de resposta (atendimento) é gravado sozinho pelas Mensagens: não conta.
+  if (["nome", "nickname", "fotoPerfil", "fotoCapa", "bio"].some((k) => d[k] !== undefined)) await contarDia(db, auth.uid, "perfilMuda");
   return f(db, auth, d);
 }

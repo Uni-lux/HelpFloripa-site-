@@ -6,6 +6,7 @@
 // Ações: criar, oferta, raio, cancelar, aceitar, desistir, etapa (com PIN: 5 erros = espera 10 min), avaliar,
 // avaliarCliente. Pagamento continua direto entre as pessoas: o site não cobra nem recebe.
 // =====================================================
+import { contarDia } from "./limite-dia.js";
 import { HttpsError } from "firebase-functions/v2/https";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { randomInt } from "node:crypto";
@@ -110,6 +111,7 @@ async function criar(db, auth, d) {
     if (!conv.exists || (pd && pd.status !== "aceito") || await bloqueioEntre(db, uid, doc.destinatarioId))
       throw erro("permission-denied", "A entrega só vai para quem já conversa com você (conversa aceita e sem bloqueio).");
   }
+  await contarDia(db, uid, "corrida"); // criar e cancelar sem parar também conta
   const ref = db.collection("corridas").doc();
   const pin = String(randomInt(0, 10000)).padStart(4, "0");
   const agora = FieldValue.serverTimestamp();
@@ -289,6 +291,7 @@ async function cadastro(db, auth, d) {
   await contaLiberada(db, auth);
   const uid = auth.uid, u = (await db.doc(`usuarios/${uid}`).get()).data() || {};
   if (u.verificado !== true) throw erro("permission-denied", "Para levar entregas e corridas, a conta precisa ser verificada (documento e selfie).");
+  await contarDia(db, uid, "corridaCad");
   const doc = montarCadastro(d, uid, u), ref = db.doc(`entregadores/${uid}`), agora = FieldValue.serverTimestamp();
   await db.runTransaction(async (tx) => {
     const s = await tx.get(ref);
