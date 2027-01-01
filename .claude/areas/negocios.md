@@ -18,7 +18,7 @@ Testes: t-negocios t-negocios-servidor t-planos-servidor t-pagamento-dobro t-ped
 - Início e vitrines antigos guardados em `_guardado/`.
 
 ## Armadilhas
-- Início no computador: tela toda preenchida, sem vazio à direita (print do dono): duas seções com até 3 cartões dividem a linha (`emPares`, `.meia`). Cartão SEMPRE igual em todas as fileiras (foto 4:3, 1/6 da largura, nunca esticar); lugar que sobra vira convite (`.vaga`). Painel: foto inteira com texto branco por cima, sem lado branco.
+- Início no computador: tela toda preenchida, sem vazio à direita (print do dono): duas seções com até 3 cartões dividem a linha (`emPares`, `.meia`). Cartão SEMPRE igual em todas as fileiras (foto 4:3, 1/6 da largura, nunca esticar); lugar que sobra vira convite (`.vaga`). Cartões das 6 classes: todos com foto de verdade (nunca SVG), sem tinta de cor nem brilho, ícone Lucide (`cl-*`) em quadrado branco. Painel: foto inteira com texto branco por cima, sem lado branco.
 - Início no app: máscara, degradê em letra e `::after` sobre texto não saem no desenho. Mudou o visual: `t-inicio-app.mjs` e olhar com `_desenhar-modelo.mjs`.
 - "Mais bem avaliados" do Brasil: `topo` em notas/neg_* (functions/avaliacoes.js; antigos pela `horaCerta`, estado em notas/topo_estado).
 - Início: seção que pode estar vazia nasce `hidden` e sem esqueleto; quem dispara a leitura é a vizinha visível.
