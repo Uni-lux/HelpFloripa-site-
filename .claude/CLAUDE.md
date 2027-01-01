@@ -69,7 +69,7 @@ Eles começam do zero e custam: usar quando o pedido pega 2 ou mais áreas ou ex
 - CSP: cada página tem a sua em `<meta>`; endereço novo de fora precisa entrar nela.
 
 ## Onde estamos (01/01/2027)
-- Revisão por área (etapa 4) pronta. No ar: tudo até o PR #439. Nada esperando publicação, menos uma dúvida: não há registro de que o `storage.rules` de 23/12 (vídeo de até 200 MB no chat) foi publicado.
+- Revisão por área (etapa 4) pronta. No ar: tudo até o PR #440. **Nada esperando publicação.**
 - **Com o dono:** (1) conferir a busca das Reclamações; (2) testar o APK 111
   (https://github.com/Uni-lux/HelpFloripa-site-/actions/runs/52295761340) e mandar os prints de uma vez; (3) responder se posso
   começar a proteção contra embutir nas 39 páginas (**não começar sem o sim**); (4) apagar as reclamações de teste antes de abrir.
