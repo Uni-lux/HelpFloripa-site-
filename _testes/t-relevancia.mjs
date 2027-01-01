@@ -22,9 +22,9 @@ const { browser, ctx } = await navegador({ mobile: true });
 await ctx.addInitScript(() => { try { if (!localStorage.getItem("hf-vt-modo-servicos")) localStorage.setItem("hf-vt-modo-servicos", "2"); } catch {} });
 const p = await entrar(ctx, "ana", "servicos.html");
 const ordem = async () => {
-  await p.waitForSelector("#vtGrade article.vt-cv", { timeout: 20000 });
+  await p.waitForSelector("#vtGrade article.vt-pd", { timeout: 20000 });
   await p.waitForTimeout(1500);
-  return p.$$eval("#vtGrade article.vt-cv", (cs) => cs.map((c) => ({ nome: c.querySelector(".nm")?.textContent.trim(), pago: /\bpl-(plus|pro|premium)\b/.test(c.className) })));
+  return p.$$eval("#vtGrade article.vt-pd", (cs) => cs.map((c) => ({ nome: c.querySelector(".nm")?.textContent.trim(), pago: /\bpl-(plus|pro|premium)\b/.test(c.className) })));
 };
 const a = await ordem();
 const pagos = a.map((x, i) => (x.pago ? i : -1)).filter((i) => i >= 0);
@@ -35,7 +35,7 @@ const aCada5 = (l) => l.every((x, i) => i % 5 !== 0 || x.pago || l.slice(0, i).f
 ok(aCada5(a) && pagos.length === 5, "1 espaço pago a cada 5 enquanto há pagante: pagos em " + pagos.map((i) => i + 1).join(", "));
 // O que os planos prometem: espaços pagos na ordem Premium → Pro → Plus; o 1º cartão é de um Premium.
 const planoDe = (c) => (c.match(/\bpl-(plus|pro|premium)\b/) || [])[1] || "";
-const slots = await p.$$eval("#vtGrade article.vt-cv", (cs) => cs.map((c) => c.className));
+const slots = await p.$$eval("#vtGrade article.vt-pd", (cs) => cs.map((c) => c.className));
 const ordemSlots = [0, 5, 10, 15, 20].map((i) => planoDe(slots[i] || "")).filter(Boolean);
 ok(planoDe(slots[0]) === "premium", "o 1º cartão é de um Premium");
 const NIV = { plus: 1, pro: 2, premium: 3 };
@@ -61,8 +61,8 @@ ok(depois > antes + 3, `quem a pessoa já viu muito desce: ${alvo} da posição 
 const p2 = await entrar((await navegador({ mobile: true })).ctx, "bruno", "sobre.html");
 await p2.evaluate(() => localStorage.setItem("hf-vt-modo-servicos", "2"));
 await p2.goto(BASE + "servicos.html");
-await p2.waitForSelector("#vtGrade article.vt-cv", { timeout: 20000 }); await p2.waitForTimeout(1500);
-const d = await p2.$$eval("#vtGrade article.vt-cv", (cs) => cs.map((c) => ({ nome: c.querySelector(".nm")?.textContent.trim(), pago: /\bpl-(plus|pro|premium)\b/.test(c.className) })));
+await p2.waitForSelector("#vtGrade article.vt-pd", { timeout: 20000 }); await p2.waitForTimeout(1500);
+const d = await p2.$$eval("#vtGrade article.vt-pd", (cs) => cs.map((c) => ({ nome: c.querySelector(".nm")?.textContent.trim(), pago: /\bpl-(plus|pro|premium)\b/.test(c.className) })));
 ok(d.map((x) => x.nome).join() !== a.map((x) => x.nome).join() && d[0].pago && aCada5(d), "outra pessoa: outra mistura, com os mesmos espaços pagos");
 // Por categoria: a fileira da categoria começa por um espaço pago e mistura os sem plano.
 await p.evaluate(() => localStorage.setItem("hf-vt-modo-servicos", "linhas"));
@@ -70,7 +70,7 @@ await p.reload();
 await p.waitForSelector("#vtGrade .linha-cat article", { timeout: 20000 }); await p.waitForTimeout(1200);
 const fila = await p.evaluate(() => [...document.querySelectorAll("#vtGrade .linha-cat")].map((f) => ({ t: f.querySelector(".vt-car-tit")?.textContent || "", l: [...f.querySelectorAll("article")].map((c) => ({ pago: /\bpl-(plus|pro|premium)\b/.test(c.className) })) })).find((f) => /Limpeza/i.test(f.t)));
 ok(fila && fila.l[0].pago && aCada5(fila.l) && max1em4(fila.l), `fileira "${fila?.t}": começa por um pagante, 1 a cada 5, no máximo 1 pagante nos 4 seguintes → ${(fila?.l || []).slice(0, 15).map((x) => x.pago ? "P" : ".").join("")}`);
-const dest = await p.$$eval(".top-cat .vt-cv", (cs) => cs.length);
+const dest = await p.$$eval(".top-cat .vt-pd", (cs) => cs.length);
 ok(dest > 0, `destaques de cada categoria aparecem (${dest})`);
 await p.screenshot({ path: "saida/relevancia.png" });
 await browser.close();

@@ -94,7 +94,7 @@ if (P.includes("vitrine")) {
   }));
   await ps[1].screenshot({ path: "saida/semrede-recl.png" });
   await N.ctx.unroute(RE); await ps[0].evaluate(() => { window.__on = true; window.dispatchEvent(new Event("online")); });
-  ok(await espera(async () => await ps[0].locator(".vt-cv").count() > 0, 40000), "a internet voltou: a vitrine carrega sozinha");
+  ok(await espera(async () => await ps[0].locator(".vt-pd").count() > 0, 40000), "a internet voltou: a vitrine carrega sozinha");
   await N.browser.close();
 }
 if (P.includes("gravar")) {

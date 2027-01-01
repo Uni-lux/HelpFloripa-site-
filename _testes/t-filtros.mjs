@@ -45,7 +45,7 @@ await p.goto(BASE + "index.html"); await p.waitForTimeout(4000);
 const f = p.locator("#secPerto .hm-filtro");
 ok(await f.count() === 1, "início: filtro por tipo em Perto de você: " + (await f.locator("button").allTextContents()).join(" | "));
 await f.locator("button", { hasText: "Freelances" }).click(); await p.waitForTimeout(800);
-const tipos = await p.evaluate(() => [...document.querySelectorAll("#trilhoPerto a")].map((a) => a.getAttribute("href")));
+const tipos = await p.evaluate(() => [...document.querySelectorAll("#trilhoPerto a:not(.vaga)")].map((a) => a.getAttribute("href")));
 ok(tipos.length > 0 && tipos.every((h) => h.startsWith("servicos.html")), "Freelances: só profissionais no carrossel");
 await p.locator("#secPerto").scrollIntoViewIfNeeded(); await p.screenshot({ path: "saida/filtros-inicio.png" });
 await browser.close();

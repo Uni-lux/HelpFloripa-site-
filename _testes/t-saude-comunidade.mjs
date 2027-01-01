@@ -49,8 +49,8 @@ ok((await a.textContent(".vt-pd.pd-saude")).includes("CRP-SC 12/34567") && (awai
 ok(await a.locator(".aviso-saude").count() === 1 && await a.locator(".classe-link.saude[aria-current=page]").count() === 1, "página com aviso de emergência e a classe Saúde marcada");
 await a.screenshot({ path: "saida/sc-vitrine-saude.png" });
 await a.locator(".chip[data-filter=psicologo]").click(); await a.waitForTimeout(400);
-ok(await a.locator("#vtGrade .vt-saude").count() >= 1, "filtro Psicólogos mostra o perfil");
-await a.locator("#vtGrade .vt-saude").first().click(); await a.waitForSelector(".vd-saude", { timeout: 10000 });
+ok(await a.locator("#vtGrade .pd-saude").count() >= 1, "filtro Psicólogos mostra o perfil");
+await a.locator("#vtGrade .pd-saude").first().click(); await a.waitForSelector(".vd-saude", { timeout: 10000 });
 const det = await a.textContent(".vd-saude");
 ok(det.includes("CRP-SC 12/34567") && det.includes("Conferir no CRP") && det.includes("192"), "detalhe: registro, link para conferir e aviso de emergência");
 await a.screenshot({ path: "saida/sc-detalhe-saude.png" });
