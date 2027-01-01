@@ -124,6 +124,7 @@ export function criarLimpeza({ db, auth, FieldValue, pegarBucket = async () => n
     await apagar("veiculos_venda", col("veiculos_venda").where("donoId", "==", uid));
     if (!simular) await col("servidor_ligacoes").doc(uid).delete().catch(() => {}); // limite de ligações sem resposta
     if (!simular) await col("servidor_limites").doc(uid).delete().catch(() => {}); // contadores do dia (função "roubos")
+    if (!simular) for (const c of ["ritmo", "ritmo_rede"]) await col(c).doc(uid).delete().catch(() => {}); // limites do dia (ritmo.js)
     if (!simular) await col("servidor_arquivos").doc(uid).delete().catch(() => {}); // envios de arquivos do dia (conferir-arquivo.js)
     await apagar("documentos", col("documentos").where("uid", "==", uid)); // arquivos das conversas e das Notas (functions/arquivos.js)
     if (!simular) await col("documentos_uso").doc(uid).delete().catch(() => {});

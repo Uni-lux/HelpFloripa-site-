@@ -7,7 +7,7 @@ import { cartaoComunicado } from "./comunicados.js?v=3";
 import { linha, linhaComparada, barras, cartao, destaque, num, baixarCSV } from "./graficos.js?v=10";
 import { baixarDocumento, conferirDocumento } from "./admin-documentos.js?v=3";
 import { buscarPessoas } from "./pessoas.js?v=11";
-import { montarChat, postarNaConversa, idPar } from "./admin-chat.js?v=119";
+import { montarChat, postarNaConversa, idPar } from "./admin-chat.js?v=120";
 import { CANAIS, canalDaFila, STATUS } from "./equipe-canais.js?v=3";
 import { verConteudoDenuncia } from "./admin-denuncia.js?v=72";
 import { prepararAnexo, blocoAnexo, previaAnexo, aceitos } from "./anexos-suporte.js?v=3";
@@ -565,7 +565,7 @@ export function negocios(el) {
   const doc = (d) => ({ id: d.id, ...d.data() });
   // "Hambúrguer", "Limpeza": os nomes das categorias são os da vitrine (chegam depois, sem segurar a lista).
   const nomeArea = (n) => { const t = n.categoria === "outros" && n.categoriaPersonalizada ? n.categoriaPersonalizada : nomesCat?.[n.tipo]?.[n.categoria] || n.categoria || "", r = String(t); return r && r[0].toUpperCase() + r.slice(1); };
-  if (!nomesCat) import("./vitrine.js?v=181").then((m) => { nomesCat = m.CATEGORIAS; if (tab.isConnected && lista.length) pintar(true); }).catch(() => {});
+  if (!nomesCat) import("./vitrine.js?v=182").then((m) => { nomesCat = m.CATEGORIAS; if (tab.isConnected && lista.length) pintar(true); }).catch(() => {});
   // Uma página do filtro atual. Sem o índice (tipo + atualizadoEm) criado ainda, busca sem ordenar.
   async function pagina() {
     if (filtroNeg === "mal") {

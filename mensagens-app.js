@@ -23,7 +23,7 @@ ligarDeslizarFlash(); // deslizar para o lado na lista de conversas troca de aba
 import { conferirEmail, emailPendente, MSG_EMAIL, midiaSegura, mostrarAvisoEmail } from "./seguranca.js?v=8";
 import { confirmarHF as confirmarNaPagina } from "./confirmar.js?v=33";
 import { relogioDe, ufDe } from "./fuso.js?v=1";
-import { textoChamada, descreverChamada, duracaoTexto, aquecerLigacao, avisarMensagemJa } from "./chamadas.js?v=48";
+import { textoChamada, descreverChamada, duracaoTexto, aquecerLigacao, avisarMensagemJa } from "./chamadas.js?v=49";
 import { arquivadaPara } from "./mensagens-novas.js?v=4";
 import { avaliarNegocio, avaliarCliente, estrelas, whatsAvaliacao, TIPOS_NEGOCIO, lerResumos, media, notaTexto } from "./avaliacoes.js?v=35";
 import { buscarPessoas } from "./pessoas.js?v=11";
@@ -34,7 +34,7 @@ import { copiarTexto } from "./copiar.js?v=1";
 import { semPausados, lerPlano, nivelPlano } from "./planos-base.js?v=18";
 import { acompanharEnvio } from "./envio-fundo.js?v=3";
 import { agrupar, haQuanto, anotarLeitura, vistaEm, juntarTentativas } from "./chat-midia.js?v=1";
-import { comRitmo, prepararRitmo } from "./ritmo.js?v=8";
+import { comRitmo, prepararRitmo } from "./ritmo.js?v=9";
 import { criarPlayerAudio, pararAudio } from "./audio-ondas.js?v=8";
 import { avisoLocal } from "./aviso-local.js?v=1";
 import { pegarDaUrl, receberNaPagina, resumoRecebido } from "./recebido.js?v=3";
@@ -3579,7 +3579,7 @@ async function guardarNasNotas(m) {
 }
 async function denunciarMensagem(m) {
   if (!ativa) return;
-  const { abrirDenuncia } = await import("./denuncias.js?v=34");
+  const { abrirDenuncia } = await import("./denuncias.js?v=35");
   const outro = ativa.outroId;
   // Contexto para a equipe: até 5 mensagens antes e 5 depois (só os ids; o painel lê do servidor).
   const salvas = mensagens.filter((x) => !x.pendente);
@@ -3815,7 +3815,7 @@ const maiusc = (t) => String(t).charAt(0).toUpperCase() + String(t).slice(1);
 let vitrineMod = null;
 function carregarVitrine() {
   if (!document.querySelector("link[data-vitrine]")) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "vitrine.css?v=51"; l.dataset.vitrine = ""; document.head.appendChild(l); }
-  return (vitrineMod ||= import("./vitrine.js?v=181"));
+  return (vitrineMod ||= import("./vitrine.js?v=182"));
 }
 function usarCartaoNaConversa(uid, cartao) {
   document.querySelectorAll(".vt-modal").forEach((m) => m.remove());
@@ -5920,13 +5920,13 @@ async function fazerLigacao(modo) {
   if (!ativa?.outroId) return;
   if (bloqueios.meus.has(ativa.outroId) || bloqueios.deles?.has?.(ativa.outroId)) { toast("Não é possível ligar para esta pessoa."); return; }
   const conv = ativa.id;
-  const { ligar } = await import("./chamadas.js?v=48");
+  const { ligar } = await import("./chamadas.js?v=49");
   const r = await ligar({ para: ativa.outroId, nome: ativa.nome, foto: ativa.foto, conv, tipo: modo });
   if (r.status === "erro") { toast(r.erro); return; }
   if (r.status === "cruzada") return; // a pessoa ligou ao mesmo tempo: vale a ligação dela, e o cartão também
   try {
     await publicarCartaoChamada(conv, { modo, resultado: r.status, duracao: r.duracaoSeg || 0 }, r.idNativa);
-    if (r.idNativa) (await import("./chamadas.js?v=48")).nativaCartaoFeito(r.idNativa);
+    if (r.idNativa) (await import("./chamadas.js?v=49")).nativaCartaoFeito(r.idNativa);
   } catch (e) { console.warn("[Chamada] cartão", e); }
 }
 // Um cartão por ligação: o id da mensagem é o da chamada. O app guarda o resultado até a página confirmar que escreveu; se ela
@@ -5945,7 +5945,7 @@ async function publicarCartaoChamada(conv, { modo, resultado, duracao }, idChama
 // Ligação feita pelo app que terminou com outra página aberta: o cartão que faltou entra agora.
 async function cartoesDeLigacoesNativas() {
   if (window.top !== window && !window.__hfShell && !window.parent?.__hfShell) return;
-  const { cartoesPendentesNativa } = await import("./chamadas.js?v=48");
+  const { cartoesPendentesNativa } = await import("./chamadas.js?v=49");
   await cartoesPendentesNativa(eu?.uid, (p) => publicarCartaoChamada(p.conv, { modo: p.modo === "video" ? "video" : "audio", resultado: String(p.status || "encerrada"), duracao: Number(p.duracaoSeg) || 0 }, p.id));
 }
 $("btnLigar").addEventListener("click", () => fazerLigacao("audio"));

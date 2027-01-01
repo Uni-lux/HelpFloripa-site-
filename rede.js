@@ -12,7 +12,7 @@ import { comReserva } from "./leitura-segura.js?v=1";
 import { gravarNaRede } from "./gravar-rede.js?v=1";
 import { montarBarra, marcarBarra, anotarAvatarBarra } from "./barra-rede.js?v=40";
 import { pedirLocalizacao, posicaoDe, rotuloPosicao } from "./perto.js?v=3";
-import { comRitmo, comRitmoNovo } from "./ritmo.js?v=8";
+import { comRitmo, comRitmoNovo, cabeNoDia } from "./ritmo.js?v=9";
 import { garantirConversa, idConversa, decidirSolicitacao, aceitaAoEscrever } from "./conversa-acesso.js?v=8";
 import { editarImagem, editarFotos, ligarOrdem, dataUrlParaBlob } from "./editor-imagem.js?v=13";
 import { guardarFotosPub, lerFotosPub, apagarFotosPub } from "./fotos-guardadas.js?v=1";
@@ -1075,8 +1075,8 @@ export async function darEstrelas(post, nota) {
       // Nota antiga (sem srv): marca antes de tirar, para o servidor descontar do resumo.
       if (!jaSrv) await fb.updateDoc(ref, { srv: true, atualizadoEm: fb.serverTimestamp() });
       await fb.deleteDoc(ref);
-    } else if (antes) await fb.updateDoc(ref, { nota, srv: true, atualizadoEm: fb.serverTimestamp() });
-    else await fb.setDoc(ref, { postId: post.id, uid: eu.uid, postAutorId: post.autorId, nota, srv: true, criadoEm: fb.serverTimestamp(), origem: origemAtual });
+    } else if (antes) await comRitmoNovo(fb, eu.uid, "est", (l) => { l.set(ref, { nota, srv: true, atualizadoEm: fb.serverTimestamp() }, { merge: true }); }, { existe: true }); // limite por dia: ritmo.js
+    else await comRitmoNovo(fb, eu.uid, "est", (l) => { l.set(ref, { postId: post.id, uid: eu.uid, postAutorId: post.autorId, nota, srv: true, criadoEm: fb.serverTimestamp(), origem: origemAtual }); });
   };
   const antigo = async () => {
     const lote = fb.writeBatch(fb.db);
@@ -1367,10 +1367,11 @@ export async function alternarSalvo(post) {
   const ja = estaSalvo(post.id);
   salvos = ja ? listaSalvos().filter((x) => x !== post.id) : [...listaSalvos(), post.id];
   try {
+    if (!ja) await cabeNoDia(fb, eu.uid, "salv");
     await fb.setDoc(refUsuario, { salvos: ja ? fb.arrayRemove(post.id) : fb.arrayUnion(post.id) }, { merge: true });
     // Registro para o autor contar quantos salvaram (ele não vê quem). Sem as regras novas, só não conta.
     const reg = fb.doc(fb.db, "salvamentos", `${post.id}_${eu.uid}`);
-    (ja ? fb.deleteDoc(reg) : fb.setDoc(reg, { postId: post.id, uid: eu.uid, postAutorId: post.autorId, criadoEm: fb.serverTimestamp() })).catch(() => {});
+    (ja ? fb.deleteDoc(reg) : comRitmoNovo(fb, eu.uid, "salv", (l) => { l.set(reg, { postId: post.id, uid: eu.uid, postAutorId: post.autorId, criadoEm: fb.serverTimestamp() }); })).catch(() => {});
     if (!ja) registrarGosto(post, PESO.salvar, eu.uid);
     if (ja) tirarDasColecoes(post.id);
     toast(ja ? "Removida dos salvos" : listaColecoes().length ? "Salva · toque para pôr numa coleção" : "Salva no seu Perfil → Salvos · toque para criar uma coleção", ja ? null : () => escolherColecao(post));
@@ -1672,7 +1673,7 @@ export async function verRespostasCaixa(item, alvo, aoMudar) {
       acao("chat", "Responder", () => responderNoChat(r.uid, cartaoRespostaCaixa(item.caixa, r, alvo)));
     }
     // Pôr a resposta no seu flash (como no Instagram): pergunta + resposta, sem o nome de quem respondeu.
-    acao("raio", "No flash", () => import("./stories.js?v=253").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
+    acao("raio", "No flash", () => import("./stories.js?v=254").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
     acao("lixo", "Apagar", async () => {
       if (!(await confirmarHF({ titulo: "Apagar esta resposta?", texto: "Ela some da sua caixa de perguntas.", ok: "Apagar", icone: "lixo" }))) return;
       try { await fb.deleteDoc(fb.doc(fb.db, "caixa_respostas", r.id)); todas = todas.filter((x) => x.id !== r.id); pintarNums(); pintarLista(); aoMudar?.(); } catch (e) { toast("Não foi possível apagar: " + erroAmigavel(e)); }
@@ -1812,7 +1813,8 @@ export async function alternarRepublicar(post) {
   try {
     if (tinha) { await fb.deleteDoc(ref); meusRepublicados.delete(post.id); toast("Republicação desfeita"); }
     else {
-      await fb.setDoc(ref, { postId: post.id, uid: eu.uid, postAutorId: post.autorId, nome: (await autorAgora()).nome, criadoEm: fb.serverTimestamp() });
+      const nome = (await autorAgora()).nome;
+      await comRitmoNovo(fb, eu.uid, "rep", (l) => { l.set(ref, { postId: post.id, uid: eu.uid, postAutorId: post.autorId, nome, criadoEm: fb.serverTimestamp() }); });
       meusRepublicados.add(post.id);
       registrarGosto(post, PESO.republicar, eu.uid);
       toast("Republicado: aparece para quem segue você");
@@ -2256,8 +2258,8 @@ export function montarComentarios(alvo, post, { aoMudar } = {}) {
       if (nova && await precisaEmail()) return;
       por(nova);
       if (!nova) await fb.deleteDoc(ref);
-      else if (antes) await fb.updateDoc(ref, { reacao: nova });
-      else await fb.setDoc(ref, { comentarioId: c.id, uid: eu.uid, reacao: nova, comentarioAutorId: c.autorId, criadoEm: fb.serverTimestamp() });
+      else if (antes) await comRitmoNovo(fb, eu.uid, "est", (l) => { l.set(ref, { reacao: nova }, { merge: true }); }, { existe: true });
+      else await comRitmoNovo(fb, eu.uid, "est", (l) => { l.set(ref, { comentarioId: c.id, uid: eu.uid, reacao: nova, comentarioAutorId: c.autorId, criadoEm: fb.serverTimestamp() }); });
     } catch (e) { por(antes); toast("Não foi possível reagir: " + erroAmigavel(e)); }
     finally { reagindo.delete(c.id); }
   }
@@ -2523,7 +2525,7 @@ export const linkPublicacao = (post) => `${location.origin}${location.pathname.r
 // Compartilhar: no seu flash (como no Instagram), pelo Mensagens ou o link (outros apps).
 export async function compartilharPublicacao(post) {
   abrirOpcoes("Compartilhar", [
-    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=253").then((m) => m.compartilharNoFlash(post)); } },
+    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=254").then((m) => m.compartilharNoFlash(post)); } },
     { rotulo: "Enviar pelo Mensagens", icone: "enviar", fn: () => enviarParaAmigos(post) },
     { rotulo: "Compartilhar link", icone: "compartilhar", fn: () => compartilharLink(post) }
   ]);
@@ -2796,7 +2798,7 @@ export function comMencoes(alvo, texto, abrirPerfil = null) {
 
 // Denunciar um comentário (denuncias.js, carregado só quando precisa).
 async function abrirDenunciaComentario(c) {
-  const { abrirDenuncia } = await import("./denuncias.js?v=34");
+  const { abrirDenuncia } = await import("./denuncias.js?v=35");
   const p = await obterPerfil(c.autorId);
   abrirDenuncia({ fb, eu, tipo: "comentario", alvoId: c.autorId, itemId: c.id, trecho: c.texto || "", nomeAlvo: p.nome || c.nome || "",
     aoBloquear: () => bloquear(c.autorId, p.nome || c.nome) });
@@ -3840,7 +3842,7 @@ async function publicarDiario(ctx, feito, andar) {
   if (agenda) {
     const guardada = { autorId: eu.uid, nome, fotoPerfil: foto, texto, mediaUrl, mediaTipo, ...(midias ? { midias } : {}), ...extras, ...regiao };
     delete guardada.agendadoPara;
-    const { agendar } = await import("./agendadas.js?v=7");
+    const { agendar } = await import("./agendadas.js?v=8");
     let aRef;
     try { aRef = await agendar(fb, eu.uid, guardada, agenda); }
     catch (e) {

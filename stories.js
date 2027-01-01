@@ -17,13 +17,13 @@ import {
   fotosDoPost, urlSegura, lerResumosEstrelas, escolherLocal as escolherLugar, CORES_FIG, temaFig, comMencoes, uidsMencionados,
   responderNoChat, cartaoRespostaCaixa, comPerfilDeQuemRespondeu, fecharFolha, ajudaPublico, votosDaEnquete
 , proteger, ehProtegido, ligarStorage, publicacaoGuardada, abrirCompositor, abrirCompositorCom
-} from "./rede.js?v=282";
+} from "./rede.js?v=283";
 import { FILTROS, semFiltro, aplicarFiltro, imagemFiltrada, FiltroGL } from "./filtros-foto.js?v=4";
 import { lerPlano, nivelPlano } from "./planos-base.js?v=18";
 import { combinaPublico, leitorDe, temPublico, resumoPublico, publicoParaGravar } from "./publico-alvo.js?v=1";
 import { escolherPublico } from "./publico-tela.js?v=9";
 import { lerLocal } from "./local-escolhido.js?v=3";
-import { comRitmo } from "./ritmo.js?v=8";
+import { comRitmo } from "./ritmo.js?v=9";
 import { lerFlashesVisiveis, privacidadeDoFlash } from "./flash-privado.js?v=1";
 import { flashesDoNegocio, avisarFlashNegocio } from "./flash-negocio.js?v=32";
 import { minhaPosicao } from "./perto.js?v=3";
@@ -5051,7 +5051,7 @@ function abrirVisor(uidInicial, { so = false, aoFechar = null, comecarEm = null,
       { rotulo: silenciado(s.autorId) ? "Mostrar os flashes de novo" : "Silenciar", icone: "restringir", fn: async () => { await alternarSilenciar(s.autorId, nome.textContent); fechar(); carregar(); } },
       // A denúncia é da pessoa, com o flash anotado (as regras não têm o tipo "flash"): a equipe abre feed.html?flash=ID.
       { rotulo: "Denunciar", icone: "alerta", perigo: true, fn: () => depois(async () => {
-        const { abrirDenuncia } = await import("./denuncias.js?v=34"); let vez = 0;
+        const { abrirDenuncia } = await import("./denuncias.js?v=35"); let vez = 0;
         await abrirDenuncia({ fb, eu, tipo: "perfil", alvoId: s.autorId, itemId: s.autorId, nomeAlvo: nome.textContent, trecho: `Flash ${s.id} (${new Date(ms(s.criadoEm) || Date.now()).toLocaleString("pt-BR")})${s.texto ? ": " + s.texto : ""}`.slice(0, 290), aoBloquear: async () => { if (await bloquear(s.autorId, nome.textContent)) { fechar(); carregar(); } } });
         const olho = setInterval(() => { if (document.querySelector(".hf-den-fundo") || ++vez < 3) return; clearInterval(olho); if (!fechado) solta(); }, 300);
       }) }

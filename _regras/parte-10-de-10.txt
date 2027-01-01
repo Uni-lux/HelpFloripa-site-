@@ -1,0 +1,14 @@
+allow create: if A161();
+function A162() {
+let nL = Nq();
+let rL = Rq();
+return b() && r().hasOnly(['status', 'atualizadoEm']) && nL.atualizadoEm == Tq()
+&& ((rL.autorId == Uq() && p() && rL.status != 'removido' && nL.status in ['ativo', 'devolvido', 'removido'])
+|| (k() && nL.status == 'removido'));
+}
+allow update: if A162();
+allow delete: if false;
+}
+}
+}
+// ===== FIM DA PARTE 10 DE 10 =====

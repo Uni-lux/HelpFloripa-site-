@@ -3,13 +3,13 @@
 import { initializeTestEnvironment, assertSucceeds, assertFails } from "@firebase/rules-unit-testing";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { doc, setDoc as setDocSdk, updateDoc, getDoc, getDocs, collection, query, where, writeBatch as loteSdk, Timestamp, serverTimestamp, increment, deleteField, deleteDoc, orderBy, limit, addDoc, documentId, getCountFromServer } from "firebase/firestore";
+import { doc, setDoc as setDocSdk, updateDoc as updateSdk, getDoc, getDocs, collection, query, where, writeBatch as loteSdk, Timestamp, serverTimestamp, increment, deleteField, deleteDoc, orderBy, limit, addDoc, documentId, getCountFromServer } from "firebase/firestore";
 
 const arquivo = process.argv[2] || new URL("../firestore.rules", import.meta.url).pathname;
 // Limite diário (ritmoOk): as regras aceitam o contador antigo (sem ultimoItem) até 06/01/2027. Aqui a data é trocada para os
 // testes não dependerem do dia: o normal roda "antes da data"; HF_ESTRITO=1 roda "depois", com o contador novo em todos os envios.
 const ESTRITO = process.env.HF_ESTRITO === "1";
-const comData = (txt, ano) => { const n = txt.replace(/timestamp\.date\(2027, ?1, ?6\)/g, `timestamp.date(${ano}, 1, 6)`); if (n === txt) throw new Error("não achei a data do ritmoOk nas regras"); return n; };
+const comData = (txt, ano) => { const n = txt.replace(/timestamp\.date\(2027, ?1, ?(6|15)\)/g, `timestamp.date(${ano}, 1, $1)`); if (n === txt) throw new Error("não achei a data do ritmoOk nas regras"); return n; };
 const ITENS = [[/^conversas\/([^/]+)\/mensagens\/([^/]+)$/, "msg"], [/^diario\/([^/]+)$/, "pub"], [/^comentarios\/([^/]+)$/, "com"], [/^parcerias\/([^/]+)$/, "parc"], [/^stories\/([^/]+)$/, "flash"], [/^comunidade\/([^/]+)$/, "anu"], [/^caixa_respostas\/([^/]+)$/, "cx"]];
 function writeBatch(db) {
   const b = loteSdk(db);
@@ -44,12 +44,23 @@ const contaDoDia = (tipo, item) => ({ inicio: serverTimestamp(), msg: 0, pub: 0,
 // HF_ESTRITO: anúncio da Comunidade e resposta de caixa só entram com o contador; aqui ele vai junto, como o site faz.
 async function setDoc(ref, dados, ...op) {
   const uid = ESTRITO && uidDe.get(ref.firestore), m = uid && /^(comunidade|caixa_respostas)\/([^/]+)$/.exec(ref.path);
+  const q = tipoDaRede(ref); if (q) return comContaDaRede(ref, q, (b) => b.set(ref, dados, ...op));
   if (!m) return setDocSdk(ref, dados, ...op);
   await semRegras((db) => deleteDoc(doc(db, "ritmo", uid)));
   const b = loteSdk(ref.firestore);
   b.set(ref, dados, ...op); b.set(doc(ref.firestore, "ritmo", uid), contaDoDia(m[1] === "comunidade" ? "anu" : "cx", m[2]));
   return b.commit();
 }
+// E os da rede (curtidas, salvar, republicar, denúncias) com o contador deles, ritmo_rede.
+const DA_REDE = [[/^curtidas(?:_comentarios)?\/([^/]+)$/, "est"], [/^salvamentos\/([^/]+)$/, "salv"], [/^republicacoes\/([^/]+)$/, "rep"], [/^denuncias\/([^/]+)$/, "den"]];
+const tipoDaRede = (ref) => { const uid = ESTRITO && uidDe.get(ref.firestore); if (uid) for (const [re, tipo] of DA_REDE) { const m = re.exec(ref.path); if (m) return { uid, tipo, item: m[1] }; } return null; };
+async function comContaDaRede(ref, q, por) {
+  await semRegras((db) => deleteDoc(doc(db, "ritmo_rede", q.uid)));
+  const b = loteSdk(ref.firestore); por(b);
+  b.set(doc(ref.firestore, "ritmo_rede", q.uid), { inicio: serverTimestamp(), [q.tipo]: 1, ultimaEm: serverTimestamp(), ultimoTipo: q.tipo, ultimoItem: q.item, itemEm: serverTimestamp() });
+  return b.commit();
+}
+async function updateDoc(ref, ...resto) { const q = tipoDaRede(ref); return q ? comContaDaRede(ref, q, (b) => b.update(ref, ...resto)) : updateSdk(ref, ...resto); }
 async function semRegras(fn) { await env.withSecurityRulesDisabled(async (c) => fn(c.firestore())); }
 
 // ---------- dados base ----------
@@ -2769,6 +2780,58 @@ if (!SEM_DESAP) {
   await t("notas: com anexos e comentários", () => assertSucceeds(setDoc(doc(ctx("arqa"), "notas/arqa/itens/x1"), { ...n, anexos: [{ id: "a", nome: "a.pdf", url: URL_D }], comentarios: [{ id: "c", t: "oi", em: 3 }] })));
   await t("notas: anexos demais é recusado", () => assertFails(setDoc(doc(ctx("arqa"), "notas/arqa/itens/x2"), { ...n, anexos: Array(21).fill({ id: "a" }) })));
   await t("notas: comentários que não são lista é recusado", () => assertFails(setDoc(doc(ctx("arqa"), "notas/arqa/itens/x3"), { ...n, comentarios: "x" })));
+}
+
+// ===================== Limite por dia da rede (01/01/2027): curtidas, salvar, republicar e denúncias em ritmo_rede/{uid} =====================
+{
+  const S = serverTimestamp, ontem = Timestamp.fromMillis(Date.now() - 25 * 3600e3), cedo = Timestamp.fromMillis(Date.now() - 3600e3);
+  await semRegras(async (db) => {
+    for (const u of ["lra", "lrb"]) { await setDocSdk(doc(db, "usuarios", u), { uid: u, nome: u, criadoEm: antigo, verificado: true }); await setDocSdk(doc(db, "perfis_publicos", u), { uid: u, nome: u }); }
+    for (const p of ["lrp1", "lrp2"]) await setDocSdk(doc(db, "diario", p), { autorId: "lrb", texto: "oi", criadoEm: antigo });
+    await setDocSdk(doc(db, "comentarios/lrc"), { postId: "lrp1", autorId: "lrb", texto: "oi", criadoEm: antigo });
+  });
+  const ITEM = {
+    est: (p) => [`curtidas/${p}_lra`, { postId: p, uid: "lra", postAutorId: "lrb", nota: 5, srv: true, criadoEm: S() }],
+    salv: (p) => [`salvamentos/${p}_lra`, { postId: p, uid: "lra", postAutorId: "lrb", criadoEm: S() }],
+    rep: (p) => [`republicacoes/${p}_lra`, { postId: p, uid: "lra", postAutorId: "lrb", nome: "lra", criadoEm: S() }],
+    den: (p) => [`denuncias/publicacao_${p}_lra`, { tipo: "publicacao", itemId: p, alvoId: "lrb", autorId: "lra", motivo: "spam", status: "nova", criadoEm: S() }],
+    rea: () => ["curtidas_comentarios/lrc_lra", { comentarioId: "lrc", uid: "lra", reacao: "👍", comentarioAutorId: "lrb", criadoEm: S() }]
+  };
+  const limpar = (conta) => semRegras(async (db) => {
+    for (const p of ["lrp1", "lrp2"]) for (const k of ["est", "salv", "rep", "den"]) await deleteDoc(doc(db, ITEM[k](p)[0]));
+    await deleteDoc(doc(db, ITEM.rea()[0]));
+    if (conta) await setDocSdk(doc(db, "ritmo_rede/lra"), conta); else await deleteDoc(doc(db, "ritmo_rede/lra"));
+  });
+  const soma = (tipo, item, extra = {}) => ({ [tipo]: increment(1), ultimaEm: S(), ultimoTipo: tipo, ultimoItem: item, itemEm: S(), ...extra });
+  // grava o(s) item(ns) e a soma no mesmo envio, como ritmo.js
+  const envia = async (itens, conta, merge = true) => { const db = ctx("lra"), b = loteSdk(db); for (const [c, d] of itens) b.set(doc(db, c), d); if (conta) b.set(doc(db, "ritmo_rede/lra"), conta, { merge }); return b.commit(); };
+  const id = (c) => c.split("/")[1], MAX = { est: 1000, salv: 300, rep: 100, den: 30 };
+  for (const [k, max] of Object.entries(MAX)) {
+    const it = ITEM[k]("lrp1"), i = id(it[0]);
+    await limpar(); await t(`rede ${k}: a 1ª do dia`, () => assertSucceeds(envia([it], { inicio: S(), ...soma(k, i), [k]: 1 }, false)));
+    await limpar({ inicio: cedo, [k]: max - 1 }); await t(`rede ${k}: a de número ${max} ainda vale`, () => assertSucceeds(envia([it], soma(k, i))));
+    await limpar({ inicio: cedo, [k]: max }); await t(`rede ${k}: a de número ${max + 1} é recusada`, () => assertFails(envia([it], soma(k, i))));
+    await limpar({ inicio: ontem, [k]: max }); await t(`rede ${k}: no dia seguinte começa de novo`, () => assertSucceeds(envia([it], { inicio: S(), ...soma(k, i), [k]: 1 }, false)));
+    await limpar({ inicio: cedo, [k]: 2 }); await t(`rede ${k}: sem a soma ${ESTRITO ? "é recusada" : "(app de antes) vale até a data"}`, () => (ESTRITO ? assertFails : assertSucceeds)(envia([it])));
+    if (ESTRITO) { await limpar({ inicio: cedo, [k]: 2 }); await t(`rede ${k}: duas com uma soma só`, () => assertFails(envia([it, ITEM[k]("lrp2")], soma(k, i)))); }
+  }
+  const e1 = ITEM.est("lrp1"), i1 = id(e1[0]);
+  await limpar({ inicio: cedo, est: 1000 });
+  await t("rede: recomeçar a janela antes de 24 h é recusado", () => assertFails(setDocSdk(doc(ctx("lra"), "ritmo_rede/lra"), { inicio: S(), ...soma("est", i1), est: 1 })));
+  await t("rede: baixar o contador é recusado", () => assertFails(updateSdk(doc(ctx("lra"), "ritmo_rede/lra"), { ...soma("est", i1), est: 1 })));
+  await t("rede: apagar o contador é recusado", () => assertFails(deleteDoc(doc(ctx("lra"), "ritmo_rede/lra"))));
+  await t("rede: somar num tipo e dizer que foi outro é recusado", () => assertFails(updateSdk(doc(ctx("lra"), "ritmo_rede/lra"), soma("salv", i1, { salv: 0, den: increment(1) }))));
+  await t("rede: mexer no contador de outra pessoa é recusado", () => assertFails(setDocSdk(doc(ctx("lrb"), "ritmo_rede/lra"), { inicio: S(), ...soma("est", i1), est: 1 })));
+  await t("rede: ler o contador de outra pessoa é recusado", () => assertFails(getDoc(doc(ctx("lrb"), "ritmo_rede/lra"))));
+  await limpar({ inicio: cedo, est: 5 });
+  await t("rede: reação em comentário conta como curtida", () => assertSucceeds(envia([ITEM.rea()], soma("est", "lrc_lra"))));
+  const nota = (d) => semRegras((db) => setDocSdk(doc(db, e1[0]), { postId: "lrp1", uid: "lra", postAutorId: "lrb", nota: 5, criadoEm: antigo, ...d }));
+  await nota({}); await t("rede: marcar a nota antiga para tirar não precisa da soma", () => assertSucceeds(updateSdk(doc(ctx("lra"), e1[0]), { srv: true, atualizadoEm: S() })));
+  await nota({ srv: true });
+  if (ESTRITO) await t("rede: trocar a nota sem a soma é recusado", () => assertFails(updateSdk(doc(ctx("lra"), e1[0]), { nota: 2, srv: true, atualizadoEm: S() })));
+  await t("rede: trocar a nota com a soma", () => assertSucceeds((() => { const db = ctx("lra"), b = loteSdk(db); b.set(doc(db, e1[0]), { nota: 2, srv: true, atualizadoEm: S() }, { merge: true }); b.set(doc(db, "ritmo_rede/lra"), soma("est", i1), { merge: true }); return b.commit(); })()));
+  await limpar({ inicio: cedo, est: 1000 }); await nota({ srv: true });
+  await t("rede: no limite, tirar a curtida continua podendo", () => assertSucceeds(deleteDoc(doc(ctx("lra"), e1[0]))));
 }
 
 // ---------- resultado ----------

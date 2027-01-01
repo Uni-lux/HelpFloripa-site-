@@ -7,7 +7,7 @@
 // Anúncio: comunidade/{id}. Link direto: comunidade.html?item=ID · ?novo=1 · ?meus=1
 // =====================================================
 import { gravarNaRede } from "./gravar-rede.js?v=1";
-import { comRitmoNovo } from "./ritmo.js?v=8"; // até 10 anúncios novos por dia
+import { comRitmoNovo } from "./ritmo.js?v=9"; // até 10 anúncios novos por dia
 import { valorBR } from "./valor-br.js?v=1"; // vírgula ou ponto nos centavos
 import { confirmarHF } from "./confirmar.js?v=33";
 import { temStorage, subirFoto } from "./armazenamento.js?v=2";
@@ -20,7 +20,7 @@ import { lerLocal, rotuloLocal, escolherLocal, aoMudarLocal, atualizarPeloGps } 
 import { lerPorLocal } from "./por-local.js?v=2";
 import { completarGuardados, lerComGuardado, motivoTexto } from "./guardar.js?v=1";
 import { montarBarra, pintarAvatarBarra } from "./barra-rede.js?v=40";
-import { prepararConversa } from "./vitrine.js?v=181";
+import { prepararConversa } from "./vitrine.js?v=182";
 
 export const CATEGORIAS_COM = {
   doacao: { nome: "Doação", plural: "Doações", cor: "#e5487f", ic: "presente", acao: "Quero receber", dica: "Dê de graça o que você não usa mais" },
@@ -242,7 +242,7 @@ function menu(titulo, ops) {
 }
 export async function denunciarAnuncio(a) {
   if (!eu) { location.href = "login.html"; return; }
-  const { abrirDenuncia } = await import("./denuncias.js?v=34");
+  const { abrirDenuncia } = await import("./denuncias.js?v=35");
   abrirDenuncia({ fb, eu, tipo: "comunidade", alvoId: a.donoId, itemId: a.id, trecho: [a.titulo, a.descricao].filter(Boolean).join(" · "), nomeAlvo: a.titulo, podeBloquear: false });
 }
 async function compartilharAnuncio(a) {
