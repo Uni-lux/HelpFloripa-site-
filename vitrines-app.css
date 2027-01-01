@@ -115,10 +115,17 @@
   .hh-linha { min-height: 40px; }
 }
 @media (min-width: 900px) {
-  .vt-app .hero-home { margin-top: 14px; box-shadow: none; border-radius: 22px; border-color: var(--line); background: var(--panel-2); }
-  .vt-app .hh-foto::after { background: linear-gradient(90deg, var(--panel-2) 0%, transparent 35%); }
-  .vt-app .hh-texto { padding: 34px; gap: 14px; }
-  .vt-app .hh-texto h1 { font-size: 40px; }
+  /* A foto é o painel inteiro e o texto fica por cima, no escuro, nos dois temas: o lado branco ficava vazio (dono, 01/01/2027). */
+  .vt-app .hero-home { position: relative; display: block; height: 380px; margin-top: 14px; overflow: hidden; border: 0; border-radius: 22px; box-shadow: none; background: #020a18; }
+  .vt-app .hh-foto { position: absolute; inset: 0 0 0 22%; background: none; }
+  .vt-app .hh-foto img { width: 100%; height: 100%; min-height: 0; aspect-ratio: auto; object-position: 50% 45%; }
+  .vt-app .hh-foto::after { background: linear-gradient(90deg, #020a18 0%, rgba(2, 10, 24, .82) 22%, rgba(2, 10, 24, .3) 48%, rgba(2, 10, 24, 0) 70%); }
+  .vt-app .hh-texto { position: relative; height: 100%; width: min(640px, 58%); box-sizing: border-box; padding: 34px 0 34px 44px; gap: 16px; color: #fff; }
+  .vt-app .hh-texto .ola { color: rgba(255, 255, 255, .8); } .vt-app .hh-texto .local-chip { color: #fff; } .vt-app .hh-texto .local-chip .lc-seta { color: rgba(255, 255, 255, .7); }
+  .vt-app .hh-texto h1 span { background: none; color: #5fd0ff; }
+  .vt-app .hh-texto .ib-abrir { height: 54px; border-color: transparent; background: #fff; color: #5b6872; } .vt-app .hh-texto .ib-abrir svg { color: #0f1720; } .vt-app .hh-texto .ib-abrir:hover { color: #0f1720; }
+  .vt-app .hh-texto .buscas-pop { flex-wrap: wrap; max-height: 36px; overflow: hidden; } .vt-app .hh-texto .buscas-pop button { border-color: rgba(255, 255, 255, .28); background: rgba(255, 255, 255, .1); color: #fff; }
+  .vt-app .hh-texto h1 { font-size: 44px; }
   .vt-app .hh-linha { order: -1; justify-content: flex-start; gap: 18px; }
 }
 .vt-app .buscas-pop { margin: 8px 0 0; padding: 2px 0; }
@@ -139,21 +146,21 @@
 /* Cartão igual ao das vitrines: caixa arredondada com borda nos dois temas; quem tem plano muda só a cor da borda (planos-base.js). NÃO tirar a caixa:
    sem ela a borda do plano virava um quadrado reto em volta do texto, e no tema claro o cartão sumia (dono, 01/01/2027). */
 .vt-app .mini, .vt-app .trilho .cm-mini { --hf-pl-bg: var(--panel); box-sizing: border-box; border: 1px solid color-mix(in srgb, var(--text) 13%, var(--panel)); border-radius: 16px; background: var(--panel); overflow: hidden; box-shadow: none; }
-.vt-app .mini .capa { aspect-ratio: 1.45; }
+/* UM padrão para todos: foto 4:3 (a do negócio é cortada no meio, sem esticar), nome na mesma altura e a mesma área de texto (dono, 01/01/2027). */
+.vt-app .mini .capa { aspect-ratio: 4 / 3; }
 .vt-app .mini:not(.imovel) .capa::after { background: none; }
 .vt-app .mini .av { left: 10px; bottom: -16px; width: 38px; height: 38px; font-size: 12px; }
 .vt-app .mini .tag { top: 8px; left: 8px; padding: 3px 8px; font-size: 10px; }
 .vt-app .mini .capa .hm-pro { height: 17px; padding: 0 6px; border-radius: 99px; font-size: 8.5px; box-shadow: none; }
-.vt-app .mini .tx { padding: 21px 10px 11px; gap: 2px; align-content: start; }
-.vt-app .mini.imovel .tx { padding-top: 9px; }
+.vt-app .mini .tx, .vt-app .trilho .cm-mini-tx { box-sizing: border-box; min-height: 114px; padding: 21px 10px 11px; gap: 2px; align-content: start; }
+.vaga { display: none; }
 .vt-app .mini .tx > * { min-width: 0; }
 .vt-app .mini .tx .specs { overflow: hidden; font-size: 12px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
 .vt-app .mini .tx .dist { overflow: hidden; color: var(--muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .vt-app .mini .preco { left: 10px; bottom: 8px; font-size: 16px; }
 .vt-app .trilho .cm-mini { width: auto; align-content: start; gap: 0; }
-.vt-app .trilho .cm-mini-capa { aspect-ratio: 1.45; border: 0; border-radius: 0; }
-.vt-app .trilho .cm-mini-tx { padding: 9px 10px 11px; }
-.vt-app .mini.esqueleto { height: 196px; } .vt-app .mini.esqueleto .sk-capa { height: 112px; } .vt-app .mini.esqueleto .sk-av { left: 10px; top: 88px; width: 38px; height: 38px; } .vt-app .mini.esqueleto .sk-l1 { left: 10px; top: 140px; } .vt-app .mini.esqueleto .sk-l2 { left: 10px; top: 162px; }
+.vt-app .trilho .cm-mini-capa { aspect-ratio: 4 / 3; border: 0; border-radius: 0; }
+.vt-app .mini.esqueleto { height: auto; } .vt-app .mini.esqueleto .sk-capa { position: static; display: block; height: auto; aspect-ratio: 4 / 3; margin-bottom: 114px; } .vt-app .mini.esqueleto .sk-av { left: 10px; top: auto; bottom: 98px; width: 38px; height: 38px; } .vt-app .mini.esqueleto .sk-l1 { left: 10px; top: auto; bottom: 74px; } .vt-app .mini.esqueleto .sk-l2 { left: 10px; top: auto; bottom: 54px; }
 .vt-app .hm-filtro { margin: 0 calc(-1 * var(--borda)) 10px; padding: 2px var(--borda); }
 .vt-app .hm-filtro button { height: 32px; padding: 0 12px; background: none; }
 .vt-app .hm-filtro button.on { background: var(--text); }
@@ -181,12 +188,14 @@
 /* ---------- Início no computador (01/01/2027, print do dono com os vazios riscados) ---------- */
 /* A tela toda preenchida: a página usa a largura, os cartões dividem a fileira inteira e duas seções com poucos cartões ficam lado a lado (.meia, inicio.js). */
 @media (min-width: 1000px) {
-  .ini { --borda: 28px; }
-  .ini .pagina { width: min(1800px, 100%); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; grid-auto-flow: row dense; }
+  .ini { --borda: 28px; --vao: 16px; }
+  .ini .topo { padding-inline: max(19px, calc((100% - 1800px) / 2 + 19px)); } /* menu e sino na mesma linha dos cartões */
+  .ini .pagina { width: min(1800px, 100%); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--vao); grid-auto-flow: row dense; }
   .ini .pagina > * { grid-column: 1 / -1; min-width: 0; }
   .ini .mob-faixa { max-width: none; }
-  .ini .hero-home { height: 380px; grid-template-rows: 100%; } .ini .hh-foto img { min-height: 0; object-position: 50% 42%; } .ini .hh-texto { padding: 24px 34px; }
-  .ini .classes-grade { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .ini .hero-home { height: 400px; }
+  .ini .classes-grade { gap: var(--vao); grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .ini .mob-faixa, .ini .anuncie { gap: var(--vao); } .ini .mob-faixa { padding-top: var(--vao); }
   .ini .classe-card { min-height: 168px; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto 1fr auto; }
   .ini .classe-card .ic { grid-row: 1; grid-column: 1; }
   .ini .classe-card .cc-tx { grid-row: 3; grid-column: 1; }
@@ -200,15 +209,17 @@
   .ini .pagina > .secao-home.meia { grid-column: span 1; }
   .ini #secAnuncie.meia { display: grid; grid-template-rows: subgrid; grid-row: span 4; } .ini #secAnuncie.meia .anuncie { grid-row: 2 / -1; grid-template-columns: repeat(3, minmax(0, 1fr)); } .ini #secAnuncie.meia .anuncie a { align-content: center; }
   .ini .rodape { width: min(1800px, 100%); max-width: none; box-sizing: border-box; margin-inline: auto; }
-  .ini .trilho, .ini #trilhoComunidade { margin: 0; padding: 0 0 2px; gap: 14px; grid-auto-columns: minmax(184px, 1fr); }
+  .ini .trilho, .ini #trilhoComunidade { margin: 0; padding: 0 0 2px; gap: var(--vao); grid-auto-columns: calc((100% - 5 * var(--vao)) / 6); }
+  .ini .meia .trilho, .ini .meia #trilhoComunidade { grid-auto-columns: calc((100% - 2 * var(--vao)) / 3); }
   .ini .hm-filtro { margin: 0 0 10px; padding: 2px 0; }
-  .ini .mini .capa, .ini .trilho .cm-mini-capa { aspect-ratio: auto; height: 156px; }
-  .ini .mini.esqueleto { height: 240px; } .ini .mini.esqueleto .sk-capa { height: 156px; } .ini .mini.esqueleto .sk-av { top: 132px; } .ini .mini.esqueleto .sk-l1 { top: 184px; } .ini .mini.esqueleto .sk-l2 { top: 206px; }
+  .ini .trilho .vaga { display: grid; align-content: center; justify-items: center; gap: 4px; padding: 12px; box-sizing: border-box; border: 1.5px dashed color-mix(in srgb, var(--text) 22%, var(--panel)); border-radius: 16px; color: var(--text); text-align: center; text-decoration: none; }
+  .ini .vaga .vg-ic { width: 46px; height: 46px; margin-bottom: 6px; display: grid; place-items: center; border-radius: 50%; background: var(--panel-2); color: var(--classe); }
+  .ini .vaga strong { font-size: 14px; } .ini .vaga small { color: var(--muted); font-size: 12px; } .ini .vaga:hover { border-color: var(--classe); }
   .ini .secao-cab { align-items: center; }
   .ini #secPerto .secao-cab .perto-loc { margin: 0 auto 0 8px; }
   /* Os 3 anúncios lado a lado, no lugar de um de cada vez com a largura toda. */
   .ini .banner { border-radius: 0; background: none; overflow: visible; }
-  .ini .banner-trilho { gap: 14px; overflow: visible; }
+  .ini .banner-trilho { gap: var(--vao); overflow: visible; }
   .ini .banner-trilho .slide { flex: 1 1 0; min-width: 0; border-radius: 16px; overflow: hidden; }
   .ini .banner-trilho img, .ini .banner-trilho .slide.s3 img { width: 100%; height: 100%; aspect-ratio: 1.9; object-fit: cover; }
   .ini .slide-txt strong { font-size: clamp(15px, 1.35vw, 22px); }

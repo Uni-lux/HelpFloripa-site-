@@ -56,7 +56,7 @@ Capturas de tela, Excel baixados e logs ficam em `saida/` (fora do git).
 | `t-inicio-novo.mjs` | Início: busca única, capas sem foto repetida, menu enxuto e a barra de 6 ícones (partes `busca`, `pagina`, `rede`, juntas) |
 | `t-inicio-cartoes.mjs` | Início: cartões com borda nos dois temas, seção vazia sem retângulo cinza e cidade pequena com 65 negócios mais novos no Brasil. Fotos: `_ver-inicio.mjs` |
 | `t-inicio-app.mjs` | Início desenhado pelo app (de mentira): partes, toques, busca/lugar/menu por cima e volta. `_desenhar-modelo.mjs saida/inicio-modelo.json` mostra em imagem o que o app recebe |
-| `t-inicio-melhores.mjs` | "Mais bem avaliados" do Brasil inteiro, escondido fora, e computador (1000 a 1920 px) sem vazio à direita |
+| `t-inicio-melhores.mjs` | "Mais bem avaliados" do Brasil inteiro, escondido fora, e computador (1000 a 1920 px) sem vazio à direita e com todos os cartões do mesmo tamanho |
 | `t-inicio-aba.mjs` | Início como aba da rede (cópia na hora, servidor preso), barra de baixo parada, menu lateral e botões que vão direto ao destino (partes `aba`, `barra`, `menu`, `direto`, `preso`; `claro`) |
 | `t-marca-uni.mjs` | Topo da rede: marca Uni no Diário, abas em texto, bolinha do flash do mesmo tamanho |
 | `t-reclamacoes-app.mjs` | Reclamações: abre com a cópia do aparelho com o servidor lento e a tela do app (de mentira). Rodar seed e dados-reclamacoes antes; partes `rapido`, `app`, `claro`. |

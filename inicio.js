@@ -189,15 +189,32 @@ function cartaoImovel(an) {
   a.append(capa, tx);
   return a;
 }
+// Computador: todo cartão tem a MESMA largura (1/6 da tela) e a mesma foto 4:3. Faltou cartão para fechar a fileira (3 ou 6)? O lugar vira um convite
+// do mesmo tamanho; antes os cartões esticavam e cada fileira ficava de um jeito (dono, 01/01/2027). No celular e no app não aparecem (.vaga).
+const CONVITES = {
+  trilhoSaude: [["Sua clínica aqui", "Anuncie na Saúde", "negocios.html?tipo=saude", "i-saude"], ["Ver todos", "Saúde", "saude.html", "i-seta"]],
+  trilhoImoveis: [["Seu imóvel aqui", "Anuncie direto", "negocios.html?tipo=imoveis", "i-imoveis"], ["Ver todos", "Imóveis", "imoveis.html", "i-seta"]],
+  trilhoComunidade: [["Publicar", "Doação, pet, aviso", "comunidade.html", "i-mais"], ["Ver tudo", "Comunidade", "comunidade.html", "i-seta"]],
+  outros: [["Seu negócio aqui", "Anuncie sem comissão", "negocios.html", "i-mais"], ["Ver mais", "Freelances", "servicos.html", "i-seta"]]
+};
+const MEIA = 3, INTEIRA = 6, tamanho = (t) => t._total ?? t.querySelectorAll(":scope > :not(.vaga)").length;
+function vagas(id, n) {
+  const faltam = ((tamanhoDe(id, n) <= MEIA ? MEIA : INTEIRA) - n);
+  return (CONVITES[id] || CONVITES.outros).slice(0, Math.max(0, faltam)).map(([titulo, sub, href, ic]) => {
+    const a = el("a", "vaga"), b = el("span", "vg-ic"); a.href = href;
+    b.innerHTML = `<svg class="i" aria-hidden="true"><use href="#${ic}"/></svg>`; a.append(b, el("strong", null, titulo), el("small", null, sub)); return a;
+  });
+}
+const tamanhoDe = (id, n) => $(id)._total ?? n;
 function preencher(id, cartoes) {
   const t = $(id);
-  t.replaceChildren(...cartoes);
+  t.replaceChildren(...cartoes, ...(cartoes.length ? vagas(id, cartoes.length) : []));
   t.closest(".secao-home").hidden = !cartoes.length;
   emPares();
 }
 // Computador: duas seções com até 3 cartões dividem a mesma linha (sozinhas, sobrava meia tela vazia: print do dono, 01/01/2027).
 function emPares() {
-  const curta = (s) => s?.matches(".carrossel") && s.querySelector(".trilho").children.length <= 3, l = [...document.querySelectorAll("main.pagina > *")].filter((x) => !x.hidden);
+  const curta = (s) => s?.matches(".carrossel") && tamanho(s.querySelector(".trilho")) <= MEIA, l = [...document.querySelectorAll("main.pagina > *")].filter((x) => !x.hidden);
   const curtas = l.filter(curta); if (curtas.length % 2) curtas.push($("secAnuncie")); // a que sobra fica ao lado de "Anuncie aqui"
   document.querySelectorAll("main.pagina > .secao-home").forEach((s) => s.classList.toggle("meia", curtas.includes(s)));
 }
@@ -289,6 +306,7 @@ function filtroTipos(secId, lista, montar) {
   const sec = $(secId); if (!sec) return;
   sec.querySelector(".hm-filtro")?.remove();
   const tipos = Object.keys(ROT_FILTRO).filter((t) => lista.some((n) => n.tipo === t));
+  sec.querySelector(".trilho")._total = Math.min(lista.length, 8); // filtrar não muda a seção de lugar
   montar(lista);
   if (tipos.length < 2) return;
   const box = el("div", "hm-filtro"); box.setAttribute("role", "tablist"); box.setAttribute("aria-label", "Filtrar por tipo");
