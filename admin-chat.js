@@ -470,7 +470,7 @@ export function montarChat(el) {
     if (!ehDm(conv)) return;
     const para = conv.split("_").find((u) => u !== C.eu.uid); if (!para) return;
     const daConv = conv;
-    const { ligar, textoChamada } = await import("./chamadas.js?v=48");
+    const { ligar, textoChamada } = await import("./chamadas.js?v=49");
     const r = await ligar({ para, nome: nomeEquipe(para), foto: D.admins.find((a) => a.id === para)?.foto || "", conv: daConv, tipo: modo, equipe: true });
     if (r.status === "cruzada") return; // o colega ligou ao mesmo tempo: vale a ligação dele
     if (r.status === "erro") { toast(r.erro); return; }

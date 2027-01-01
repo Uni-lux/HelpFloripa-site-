@@ -1,7 +1,7 @@
 # Área: Regras do Firestore e Storage, Cloud Functions, App Check, limites, custo e escala
 
 Arquivos: firestore.rules storage.rules firestore.indexes.json firebase.json firebase.js funcoes.js servidor.js app-check-vigia.js anti-trava.js nome-padrao.js gravar-rede.js functions/* _regras/* _testes/testes-*.mjs .github/workflows/*
-Testes: t-servidor t-hora-certa t-limite-diario t-limite-expressoes t-contadores-servidor t-arquivos-servidor t-appcheck-limite
+Testes: t-servidor t-hora-certa t-limite-diario t-limite-rede t-limite-expressoes t-contadores-servidor t-arquivos-servidor t-appcheck-limite
 
 ## Onde estamos (01/01/2027)
 - Tudo publicado até 01/01/2027: regras do Firestore e do Storage, índices e funções (segundo o dono). A validação pesada fica nas funções; regras das coleções sensíveis são só de leitura.
@@ -14,6 +14,7 @@ Testes: t-servidor t-hora-certa t-limite-diario t-limite-expressoes t-contadores
 - A rede e a plataforma ficam no mesmo banco, num projeto só.
 
 ## Armadilhas
+- Curtidas (e reações em comentários), salvar, republicar e denúncias: `ritmo_rede/{uid}` nas regras (`redeOk`), 1.000/300/100/30 por dia, por `comRitmoNovo` em ritmo.js. Sem o contador vale até 15/01/2027; depois a regra fecha sozinha.
 - Limites por dia das funções ficam em `functions/limite-dia.js` (`contarDia` nas chamadas, `cabeHoje` nos gatilhos); ação nova que grava deve contar ali.
 - Limite de 1.000 expressões por gravação, e a versão publicada gasta MAIS que a fonte: testar as duas.
 - Mudou regra: `_testes/preparar-publicacao.sh`, depois `node testes-regras.mjs` e `node testes-regras.mjs ../_regras/firestore-publicar.rules` (e com `HF_ESTRITO=1`).

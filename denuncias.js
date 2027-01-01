@@ -5,6 +5,7 @@
 // console do Firebase. As regras conferem que o item é mesmo de quem foi denunciado.
 // =====================================================
 
+import { comRitmoNovo } from "./ritmo.js?v=9"; // até 30 denúncias por dia
 import { gravarNaRede } from "./gravar-rede.js?v=1";
 import { avisoHF } from "./confirmar.js?v=33";
 export const MOTIVOS_DENUNCIA = [
@@ -111,7 +112,7 @@ export async function abrirDenuncia({ fb, eu, tipo, alvoId, itemId, conversaId =
       const dados = { tipo, alvoId, itemId: String(itemId), autorId: eu.uid, motivo, detalhe: txt.value.trim().slice(0, 500), trecho: String(trecho || "").slice(0, 300), status: "nova", criadoEm: fb.serverTimestamp() };
       if (conversaId) dados.conversaId = conversaId;
       const ctx = tipo === "mensagem" ? [...new Set((contexto || []).map(String).filter(Boolean))].slice(0, 12) : [];
-      try { await gravarNaRede(() => fb.setDoc(ref, ctx.length ? { ...dados, contexto: ctx } : dados)); }
+      try { await gravarNaRede(() => comRitmoNovo(fb, eu.uid, "den", (l) => { l.set(ref, ctx.length ? { ...dados, contexto: ctx } : dados); })); }
       catch (e) { if (e?.code !== "permission-denied" || !ctx.length) throw e; await fb.setDoc(ref, dados); }
       if (cb.checked && aoBloquear) await aoBloquear();
       caixa.replaceChildren(topo);
@@ -126,7 +127,7 @@ export async function abrirDenuncia({ fb, eu, tipo, alvoId, itemId, conversaId =
     } catch (e) {
       console.error(e);
       env.disabled = false; env.textContent = "Enviar denúncia";
-      avisoHF({ titulo: "Não foi possível enviar", texto: e?.semRede ? e.message : e?.code === "permission-denied" ? "Confirme seu e-mail e tente de novo." : "Tente de novo daqui a pouco.", icone: "alerta" });
+      avisoHF({ titulo: "Não foi possível enviar", texto: e?.semRede || e?.code === "limite-diario" ? e.message : e?.code === "permission-denied" ? "Confirme seu e-mail e tente de novo." : "Tente de novo daqui a pouco.", icone: "alerta" });
     }
   });
 }

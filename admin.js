@@ -5,9 +5,9 @@
 // =====================================================
 import { conferirDocumento } from "./admin-documentos.js?v=3";
 import { C, D, $, h, ms, toast, PAPEIS, vendoAgora, pode, registrar, carregarPessoas, enxugar } from "./admin-base.js?v=71";
-import * as S from "./admin-secoes.js?v=184";
+import * as S from "./admin-secoes.js?v=185";
 import { seguranca } from "./admin-seguranca.js?v=51";
-import { previa, tocarSom } from "./admin-chat.js?v=119";
+import { previa, tocarSom } from "./admin-chat.js?v=120";
 import { guia, abrirAjuda } from "./admin-guia.js?v=3";
 import { membros, reclamacoesNovas } from "./admin-membros.js?v=3";
 import { meusCanais, silenciado, canalPorId, convCanal } from "./equipe-canais.js?v=3";

@@ -80,7 +80,7 @@ Eles começam do zero e custam: usar quando o pedido pega 2 ou mais áreas ou ex
 - **Depois:** etapa 5 (TURN e Mercado Pago, com os segredos dele) e o que falta para abrir: advogado, preços e
   tarifas, Play Console.
 - Roteiro em ordem: `_regras/LISTA-DO-QUE-FAZER.md`. Ideias e pendências antigas: `.claude/historico/geral.md`. Regras abertas:
-  `_regras/REGRAS-PENDENTES.md` (nenhuma em 01/01/2027).
+  `_regras/REGRAS-PENDENTES.md` (falta publicar o limite de curtidas, salvar, republicar e denúncias).
 
 ## Ao terminar um trabalho
 Anotar sem engordar este arquivo: **(a)** detalhe no fim de `.claude/historico/<área>.md` (um item curto: o que mudou, por quê, teste);

@@ -408,6 +408,11 @@ service cloud.firestore {
     // Versões do site de antes de 22/12/2026 não mandam ultimoItem nem itemEm (= agora, junto com ele): valem até 06/01/2027, para
     // quem está com o app aberto ou guardado há dias. Depois disso a regra fecha sozinha, sem publicar de novo.
     function ritmoAntigoVale() { return request.time < timestamp.date(2027, 1, 6); }
+    // Curtidas, salvar, republicar e denúncias (01/01/2027): contador à parte, ritmo_rede/{uid}, para não disputar com o das mensagens.
+    // O app aberto há dias, sem esse contador, vale até 15/01/2027; depois a regra fecha sozinha.
+    function redeAntigoVale() { return request.time < timestamp.date(2027, 1, 15); }
+    function redeOk(tipo, item) { return redeAntigoVale() || redeContou(getAfter(/databases/$(database)/documents/ritmo_rede/$(request.auth.uid)).data, tipo, item); }
+    function redeContou(r, tipo, item) { return r.ultimaEm == request.time && r.ultimoTipo == tipo && r.ultimoItem == item; }
 
 
 
@@ -1711,7 +1716,8 @@ service cloud.firestore {
                             && request.resource.data.contexto.join('\n').matches('^([A-Za-z0-9]{1,40}(\n[A-Za-z0-9]{1,40}){0,11})?$')))
                     && request.resource.data.status == 'nova'
                     && request.resource.data.criadoEm == request.time
-                    && itemDoAlvo(request.resource.data);
+                    && itemDoAlvo(request.resource.data)
+                    && redeOk('den', id);
 
       allow delete: if false;
     }
@@ -2300,6 +2306,30 @@ service cloud.firestore {
     }
 
 
+    // O mesmo limite por dia para curtidas (est), salvar (salv), republicar (rep) e denúncias (den): ritmo.js.
+    match /ritmo_rede/{uid} {
+      function limiteRede(t) { return t == 'est' ? 1000 : (t == 'salv' ? 300 : (t == 'rep' ? 100 : 30)); }
+      function janelaRede() { return resource == null || resource.data.inicio < request.time - duration.value(1, 'd'); }
+      function somaRede(k, t) {
+        return request.resource.data.get(k, 0) == (janelaRede() ? 0 : resource.data.get(k, 0)) + (k == t ? 1 : 0);
+      }
+      allow get: if logado() && request.auth.uid == uid;
+      allow create, update: if logado()
+                    && request.auth.uid == uid
+                    && request.resource.data.keys().hasOnly(['inicio', 'est', 'salv', 'rep', 'den', 'ultimaEm', 'ultimoTipo', 'ultimoItem', 'itemEm'])
+                    && request.resource.data.ultimoTipo in ['est', 'salv', 'rep', 'den']
+                    && valorTextoAte(request.resource.data.ultimoItem, 400)
+                    && request.resource.data.ultimaEm == request.time
+                    && request.resource.data.get('itemEm', request.time) == request.time
+                    && request.resource.data.inicio == (janelaRede() ? request.time : resource.data.inicio)
+                    && somaRede('est', request.resource.data.ultimoTipo)
+                    && somaRede('salv', request.resource.data.ultimoTipo)
+                    && somaRede('rep', request.resource.data.ultimoTipo)
+                    && somaRede('den', request.resource.data.ultimoTipo)
+                    && request.resource.data.get(request.resource.data.ultimoTipo, 0) <= limiteRede(request.resource.data.ultimoTipo);
+      allow delete: if false;
+    }
+
     // =====================================================
     // PEDIDOS DE EXCLUSÃO DE CONTA: exclusoes/{uid}
     // A pessoa pede a exclusão; durante 30 dias pode recuperar a conta (apaga este
@@ -2345,7 +2375,8 @@ service cloud.firestore {
                     // pode dar estrelas na própria publicação ("se curtir")
                     && notaOk(request.resource.data)
                     && !bloqueioEntre(request.auth.uid, request.resource.data.postAutorId)
-                    && request.resource.data.criadoEm == request.time;
+                    && request.resource.data.criadoEm == request.time
+                    && redeOk('est', id);
 
       allow update: if logado()
                     && emailOk()
@@ -2353,7 +2384,9 @@ service cloud.firestore {
                     && mudou().hasOnly(['nota', 'atualizadoEm', 'srv'])
                     && request.resource.data.get('srv', false) == true
                     && notaOk(request.resource.data)
-                    && request.resource.data.atualizadoEm == request.time;
+                    && request.resource.data.atualizadoEm == request.time
+                    // trocar a nota conta; só marcar uma nota antiga (para poder tirar) não
+                    && ((request.resource.data.nota == resource.data.nota && resource.data.get('srv', false) != true) || redeOk('est', id));
 
       // Tirar a nota: o servidor desconta do resumo (nota de antes, sem srv, ganha a marca antes num update).
       allow delete: if logado() && resource.data.uid == request.auth.uid;
@@ -2369,7 +2402,8 @@ service cloud.firestore {
                     && request.resource.data.uid == request.auth.uid
                     && id == request.resource.data.postId + '_' + request.auth.uid
                     && pubNoAr(request.resource.data.postId, request.resource.data.postAutorId)
-                    && request.resource.data.criadoEm == request.time;
+                    && request.resource.data.criadoEm == request.time
+                    && redeOk('salv', id);
       allow read: if logado() && (resource.data.uid == request.auth.uid || resource.data.postAutorId == request.auth.uid);
       allow delete: if logado() && resource.data.uid == request.auth.uid;
       allow update: if false;
@@ -2388,7 +2422,8 @@ service cloud.firestore {
                     && soDoMeuPerfil(request.resource.data.get('nome', ''), '')
                     && pubNoAr(request.resource.data.postId, request.resource.data.postAutorId)
                     && !bloqueioEntre(request.auth.uid, request.resource.data.postAutorId)
-                    && request.resource.data.criadoEm == request.time;
+                    && request.resource.data.criadoEm == request.time
+                    && redeOk('rep', id);
       allow delete: if logado() && (resource.data.uid == request.auth.uid || podeModerar());
       allow update: if false;
     }
@@ -2960,13 +2995,15 @@ service cloud.firestore {
                     && id == request.resource.data.comentarioId + '_' + request.auth.uid
                     && exists(/databases/$(database)/documents/comentarios/$(request.resource.data.comentarioId))
                     && reacaoOk(request.resource.data)
-                    && request.resource.data.criadoEm == request.time;
+                    && request.resource.data.criadoEm == request.time
+                    && redeOk('est', id);
 
       // Trocar a reação (só o emoji).
       allow update: if logado()
                     && resource.data.uid == request.auth.uid
                     && mudou().hasOnly(['reacao'])
-                    && reacaoOk(request.resource.data);
+                    && reacaoOk(request.resource.data)
+                    && redeOk('est', id);
       allow delete: if logado() && resource.data.uid == request.auth.uid;
     }
 

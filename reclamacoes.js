@@ -13,7 +13,7 @@
 import { fotoSegura, conferirEmail, emailPendente, MSG_EMAIL } from "./seguranca.js?v=8";
 import { lerResumos } from "./avaliacoes.js?v=35";
 import { abrirQueixa, responderQueixa, resolverQueixa, semResposta, MOTIVOS, PRAZO_DIAS } from "./queixas.js?v=58";
-import { NOMES_TIPO, PAGINA_TIPO } from "./vitrine.js?v=181";
+import { NOMES_TIPO, PAGINA_TIPO } from "./vitrine.js?v=182";
 import { docsComValidade, docsPorIds, buscarDeNovo } from "./leituras.js?v=9";
 import { semPausados } from "./planos-base.js?v=18";
 import { chamarFuncao } from "./funcoes.js?v=9";
