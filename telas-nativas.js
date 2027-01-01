@@ -12,7 +12,8 @@ const PERFIL_NATIVO = true;
 // Quadro → páginas dele que o app desenha (página → nome da tela; a 1ª é a da aba).
 const QUADROS = {
   perfil: { "usuarios.html": "perfil", "configuracoes.html": "config", "social.html": "social" },
-  pagina: { "suporte.html": "suporte", "notas.html": "notas", "configuracoes.html": "config", "social.html": "social", "notificacoes.html": "avisos", "negocios.html": "negocios", "presentes.html": "presentes", "alertas.html": "help", "reclamacoes.html": "reclamacoes", "servicos.html": "servicos", "delivery.html": "delivery", "shopping.html": "shopping", "imoveis.html": "imoveis", "saude.html": "saude", "automotivo.html": "automotivo" /* 01/01/2027 */ }, // 27/12/2026: abertas por cima da aba (rede-app.js abrirPagina); servem para qualquer app com as telas
+  pagina: { "suporte.html": "suporte", "notas.html": "notas", "configuracoes.html": "config", "social.html": "social", "notificacoes.html": "avisos", "negocios.html": "negocios", "presentes.html": "presentes", "alertas.html": "help", "reclamacoes.html": "reclamacoes", "servicos.html": "servicos", "delivery.html": "delivery", "shopping.html": "shopping", "imoveis.html": "imoveis", "saude.html": "saude", "automotivo.html": "automotivo", /* 01/01/2027 */
+    "ajuda.html": "ajuda", "seguranca.html": "seguranca", "sobre.html": "sobre", "termos.html": "termos", "privacidade.html": "privacidade", "contato.html": "contato", "diretrizes.html": "diretrizes", "como-ordenamos.html": "como-ordenamos", "clientes.html": "clientes", "profissionais.html": "profissionais", "socios-parcerias.html": "socios-parcerias" }, // 27/12/2026: abertas por cima da aba (rede-app.js abrirPagina); servem para qualquer app com as telas
   mural: { "mural.html": "comunidade" }, // 27/12/2026
   inicio: { "index.html": "inicio" }, // 01/01/2027
   feed: { "feed.html": "diario" }, // e "explorar", no mesmo quadro (27/12/2026). 26/12/2026: precisa do app com TelaRetrato versão 2 (rolagem avisada, dois toques, vídeo)
@@ -30,7 +31,7 @@ export function ligarTelasNativas(op) {
   // Com endereço comprido é outra coisa (o perfil ou o diário de outra pessoa): fica na página. A aba do Meu diário não conta.
   // As de OUTRA pessoa (o perfil e o Meu diário dela) têm nome próprio, e o app não guarda o desenho: seria o da pessoa anterior.
   const OUTRA = /Outr[ao]$|^outro$/, dela = (l) => (op.id === "perfil" && /^\?perfil=[\w-]+$/.test(l.search)) || (op.id === "pagina" && arq(l) === "social.html" && /^\?uid=[\w-]+$/.test(l.search)) || (op.id === "pagina" && arq(l) === "reclamacoes.html" && /[?&](pessoa|negocio|aba)=/.test(l.search));
-  const daTela = (l) => !!TELAS[arq(l)] && (dela(l) || (op.id === "pagina" && /^(suporte|notas|notificacoes|negocios|alertas|reclamacoes|servicos|delivery|shopping|imoveis|saude|automotivo)\.html$/.test(arq(l))) || !l.search || (arq(l) === "social.html" && l.search === "?aba=conexoes") || (op.id === "inicio" && /^\?(origem|q)=/.test(l.search)) || (op.id === "feed" && /^\?aba=(diario|explorar|registros)$/.test(l.search)));
+  const daTela = (l) => !!TELAS[arq(l)] && (dela(l) || (op.id === "pagina" && /^(suporte|notas|notificacoes|negocios|alertas|reclamacoes|servicos|delivery|shopping|imoveis|saude|automotivo|ajuda|seguranca|sobre|termos|privacidade|contato|diretrizes|como-ordenamos|clientes|profissionais|socios-parcerias)\.html$/.test(arq(l))) || !l.search || (arq(l) === "social.html" && l.search === "?aba=conexoes") || (op.id === "inicio" && /^\?(origem|q)=/.test(l.search)) || (op.id === "feed" && /^\?aba=(diario|explorar|registros)$/.test(l.search)));
   let P = PERFIL_NATIVO ? cap() : null;
   let versao = 1, vidro = false, saindo = 0;
   const tem = {}; // telas que o app já tem para mostrar

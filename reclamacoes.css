@@ -242,3 +242,6 @@
 .rq-achou { display: grid; gap: 2px; margin-bottom: 6px; }
 .rq-achou h3, .rq-achou-t { margin: 4px 2px 6px; font-size: 13px; font-weight: 700; color: var(--muted); }
 .rq-achou .rec-escolher-item small + small:empty { display: none; }
+
+/* "Como funciona" espera a lista, para não ser empurrado (01/01/2027) */
+main:has(#listaRec > .rq-sk) .rq-como { visibility: hidden; }

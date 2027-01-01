@@ -250,3 +250,7 @@
 .vt-app .classe-card .ic svg { width: 22px; height: 22px; stroke-width: 2; }
 .vt-app .classe-card .cc-seta, .vt-app .classe-card:hover .cc-seta { width: 20px; height: 20px; background: none; color: rgba(255, 255, 255, .85); }
 .vt-app .classe-card small { text-wrap: balance; }
+
+/* O que fica embaixo da lista só aparece com ela pronta: antes entrava lá em cima e era empurrado (01/01/2027). Se a lista não vier, aparece em 6 s. */
+html:not(.vt-pronta) .vt-app:is([data-classe="servicos"], [data-classe="delivery"], [data-classe="lojinha"], [data-classe="imoveis"], [data-classe="saude"], [data-classe="automotivo"]) :is(.linhas, .rodape) { animation: vt-surge 6s step-end both; }
+@keyframes vt-surge { from { visibility: hidden; } to { visibility: visible; } }

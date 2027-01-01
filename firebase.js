@@ -165,10 +165,10 @@ import("./confirmar.js?v=33").then((m) => m.guardarSaida()).catch((e) => console
 // internet abre o que já foi baixado (14/12/2026).
 if ("serviceWorker" in navigator && (location.protocol === "https:" || /^(127\.0\.0\.1|localhost)$/.test(location.hostname)))
   navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch((e) => console.warn("[App]", e?.message || e));
-import("./sem-menu-imagem.js?v=14").catch(() => {});
+import("./sem-menu-imagem.js?v=15").catch(() => {});
 // Sem internet: pílula "mostrando o que já foi baixado" e as páginas principais guardadas no aparelho (sem-internet.js).
 import("./sem-internet.js?v=9").then((m) => m.ligarSemInternet()).catch(() => {});
-import("./fotos-suaves.js?v=1").catch(() => {}); // fotos entram suaves (brilho até chegar, depois desfocada → nítida)
+import("./fotos-suaves.js?v=2").catch(() => {}); // fotos entram suaves (brilho até chegar, depois desfocada → nítida)
 import("./manutencao.js?v=2").then((m) => m.avisoManutencao()).catch((e) => console.warn("[Manutenção]", e?.message || e));
 
 // Portão da conta: quem entra com a conta desativada ou com a exclusão pedida vai para

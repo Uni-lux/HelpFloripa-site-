@@ -3,7 +3,7 @@
 // Antes, todo profissional sem capa aparecia com a MESMA foto (o aperto de mãos) e a página parecia falsa.
 // Usada no Início, nas vitrines, no Explorar e no Perfil. Um degradê simples: o app também sabe desenhar.
 // =====================================================
-import { fundoSuave } from "./fotos-suaves.js?v=1";
+import { fundoSuave } from "./fotos-suaves.js?v=2";
 
 const CORES = { // [de, para] em 3 tons por área, para dois vizinhos não ficarem iguais
   servicos: [["#0b7fb0", "#06334a"], ["#1466a8", "#0a2547"], ["#0a8f9e", "#063a45"]],

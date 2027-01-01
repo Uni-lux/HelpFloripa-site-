@@ -64,6 +64,8 @@ Capturas de tela, Excel baixados e logs ficam em `saida/` (fora do git).
 | `t-inicio-melhores.mjs` | "Mais bem avaliados" do Brasil inteiro, escondido fora, e computador (1000 a 1920 px) sem vazio à direita e com todos os cartões do mesmo tamanho |
 | `t-inicio-aba.mjs` | Início como aba da rede (cópia na hora, servidor preso), barra de baixo parada, menu lateral e botões que vão direto ao destino (partes `aba`, `barra`, `menu`, `direto`, `preso`; `claro`) |
 | `t-marca-uni.mjs` | Topo da rede: marca Uni no Diário, abas em texto, bolinha do flash do mesmo tamanho |
+| `t-sem-pulo.mjs` | Nenhuma página sai do lugar ao entrar na rede: largura e pulos desde o 1º desenho, em 28 páginas. Aceita nomes de página, para dividir. |
+| `t-info-app.mjs` | As 11 páginas institucionais desenhadas pelo app (de mentira): todo o texto, índice, âncora, busca e voltar. Aceita nomes e `claro`. |
 | `t-reclamacoes-app.mjs` | Reclamações: abre com a cópia do aparelho com o servidor lento e a tela do app (de mentira). Rodar seed e dados-reclamacoes antes; partes `rapido`, `app`, `claro`. |
 | `t-reclamacoes-perfil.mjs` | Reclamações: cartões, perfil da pessoa, voltar do celular e contas que batem (`claro`, `360`; antes, `dados-reclamacoes.mjs`). Fotos: `_ver-reclamacoes.mjs` |
 | `t-reclamacoes-escala.mjs` | Reclamações nacionais: preenchimento das antigas, números somados, fila, conta apagada, foto no Storage, busca e filtros com 1.200 pelo país e volta ao jeito antigo sem os índices (`360`). |

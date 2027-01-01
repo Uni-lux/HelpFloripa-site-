@@ -152,11 +152,11 @@ html.embutido .nav-inst { display: none; }
 
 /* tópicos (central de ajuda e segurança) */
 .topicos { display: grid; gap: 10px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.topico { --c: var(--classe); display: grid; gap: 6px; align-content: start; padding: 16px; border-radius: 18px; background: var(--panel); border: 1px solid var(--line); text-decoration: none; color: inherit; transition: transform .15s, border-color .15s; }
-.topico:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--c) 50%, var(--line)); }
-.topico .ic { width: 40px; height: 40px; border-radius: 13px; display: grid; place-items: center; background: color-mix(in srgb, var(--c) 14%, transparent); color: var(--c); }
-.topico strong { font-size: 14.5px; }
-.topico small { color: var(--muted); font-size: 12.5px; line-height: 1.4; }
+.tema-info { --c: var(--classe); display: grid; gap: 6px; align-content: start; padding: 16px; border-radius: 18px; background: var(--panel); border: 1px solid var(--line); text-decoration: none; color: inherit; transition: transform .15s, border-color .15s; }
+.tema-info:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--c) 50%, var(--line)); }
+.tema-info .ic { width: 40px; height: 40px; border-radius: 13px; display: grid; place-items: center; background: color-mix(in srgb, var(--c) 14%, transparent); color: var(--c); }
+.tema-info strong { font-size: 14.5px; }
+.tema-info small { color: var(--muted); font-size: 12.5px; line-height: 1.4; }
 
 /* artigos mais procurados */
 .populares { display: grid; gap: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 6px; border-radius: 20px; background: var(--panel); border: 1px solid var(--line); }
@@ -222,7 +222,7 @@ html.embutido .nav-inst { display: none; }
 }
 @media (max-width: 600px) {
   .populares, .casos, .emergencia { grid-template-columns: 1fr; }
-  .topico { padding: 14px 12px; }
+  .tema-info { padding: 14px 12px; }
 }
 
 /* Reclamações: nota dos números e "Onde" (Todo o Brasil · estado · cidade) */
@@ -270,9 +270,9 @@ html.leitura .hero .lead { font-size: 15px; }
   .faixa-numeros span { font-size: 12px; line-height: 1.3; }
   .bloco { padding: 15px 16px; border-radius: 16px; }
   .topicos { gap: 8px; }
-  .topico { padding: 11px 12px; gap: 3px; border-radius: 15px; }
-  .topico .ic { width: 32px; height: 32px; border-radius: 10px; }
-  .topico strong { font-size: 14px; line-height: 1.25; }
+  .tema-info { padding: 11px 12px; gap: 3px; border-radius: 15px; }
+  .tema-info .ic { width: 32px; height: 32px; border-radius: 10px; }
+  .tema-info strong { font-size: 14px; line-height: 1.25; }
   .faq summary { padding: 12px 14px; }
   .plano-mini { padding: 16px; border-radius: 18px; gap: 8px; }
   .mais-recursos { gap: 8px; }
@@ -316,17 +316,17 @@ h1, h2, h3 { text-wrap: balance; }
 .limpo .faixa-numeros b { font-size: 19px; font-weight: 800; letter-spacing: -.3px; color: var(--text); background: none; }
 .limpo .faixa-numeros span { font-size: 11.5px; font-weight: 500; line-height: 1.3; }
 /* cartões, temas, casos e "veja também" viram linhas */
-.limpo :is(.card-info, .topico, .caso, .passo) { position: relative; display: block; min-height: 0; padding: 14px 0 14px 40px; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; }
-.limpo a.topico, .limpo a.caso, .limpo .card-info:has(> a.link) { padding-right: 24px; }
-.limpo :is(.card-info, .topico, .caso, .passo):hover { transform: none; border-color: var(--line); }
-.limpo :is(.card-info, .topico, .caso, .passo) > .ic, .limpo .faq-grupo h2 .ic { width: 24px; height: 24px; border-radius: 0; background: none; color: var(--text); }
-.limpo :is(.card-info, .topico, .caso, .passo) > .ic { position: absolute; left: 0; top: 13px; }
-.limpo :is(.card-info, .topico, .caso, .passo) > .ic svg { width: 22px; height: 22px; stroke-width: 1.8; }
-.limpo :is(.card-info, .topico, .caso, .passo) > strong { display: block; font-size: 15.5px; font-weight: 700; line-height: 1.3; }
-.limpo :is(.card-info, .topico, .caso, .passo) > :is(p, small) { display: block; margin: 2px 0 0; font-size: 13.5px; line-height: 1.45; }
+.limpo :is(.card-info, .tema-info, .caso, .passo) { position: relative; display: block; min-height: 0; padding: 14px 0 14px 40px; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; }
+.limpo a.tema-info, .limpo a.caso, .limpo .card-info:has(> a.link) { padding-right: 24px; }
+.limpo :is(.card-info, .tema-info, .caso, .passo):hover { transform: none; border-color: var(--line); }
+.limpo :is(.card-info, .tema-info, .caso, .passo) > .ic, .limpo .faq-grupo h2 .ic { width: 24px; height: 24px; border-radius: 0; background: none; color: var(--text); }
+.limpo :is(.card-info, .tema-info, .caso, .passo) > .ic { position: absolute; left: 0; top: 13px; }
+.limpo :is(.card-info, .tema-info, .caso, .passo) > .ic svg { width: 22px; height: 22px; stroke-width: 1.8; }
+.limpo :is(.card-info, .tema-info, .caso, .passo) > strong { display: block; font-size: 15.5px; font-weight: 700; line-height: 1.3; }
+.limpo :is(.card-info, .tema-info, .caso, .passo) > :is(p, small) { display: block; margin: 2px 0 0; font-size: 13.5px; line-height: 1.45; }
 .limpo .caso em { color: var(--muted); font-weight: 600; }
 .limpo .passo::after { content: none; }
-.limpo a.topico::after, .limpo a.caso::after, .limpo .card-info > a.link::before { content: ""; position: absolute; right: 4px; top: 50%; width: 8px; height: 8px; margin-top: -5px; border-right: 2px solid var(--muted); border-top: 2px solid var(--muted); transform: rotate(45deg); }
+.limpo a.tema-info::after, .limpo a.caso::after, .limpo .card-info > a.link::before { content: ""; position: absolute; right: 4px; top: 50%; width: 8px; height: 8px; margin-top: -5px; border-right: 2px solid var(--muted); border-top: 2px solid var(--muted); transform: rotate(45deg); }
 .limpo .card-info > a.link { position: static; min-height: 0; margin: 4px 0 0; font-size: 13.5px; font-weight: 650; color: var(--accent); }
 .limpo .card-info > a.link svg { display: none; }
 .limpo .card-info > a.link::after { content: ""; position: absolute; inset: 0; border-radius: 0; }
@@ -360,9 +360,9 @@ h1, h2, h3 { text-wrap: balance; }
   /* celular: "Nesta página" abre quando a pessoa quer; antes a lista empurrava o texto para fora da tela */
   :is(.limpo, .leitura) .doc { gap: 0; margin-top: 12px; }
   :is(.limpo, .leitura) .doc-indice { margin-bottom: 14px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-  .doc-indice.fecha h2 button { width: 100%; min-height: 50px; display: flex; align-items: center; justify-content: space-between; padding: 0 6px 0 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 650; cursor: pointer; }
-  .doc-indice.fecha h2 button::after { content: ""; width: 9px; height: 9px; margin-top: -5px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); }
-  .doc-indice.fecha.aberto h2 button::after { transform: rotate(-135deg); margin-top: 4px; }
+  .doc-indice.fecha h2 button { position: relative; width: 100%; min-height: 50px; display: flex; align-items: center; justify-content: space-between; padding: 0 6px 0 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 650; cursor: pointer; }
+  .doc-indice.fecha h2 button::after { content: ""; position: absolute; right: 6px; top: 50%; width: 9px; height: 9px; margin-top: -8px; /* com posição: o app também desenha */ border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); }
+  .doc-indice.fecha.aberto h2 button::after { transform: rotate(-135deg); margin-top: -2px; }
   .doc-indice.fecha:not(.aberto) ol { display: none; }
   .doc-indice.fecha ol { padding-bottom: 10px; }
   .doc-indice.fecha a { padding: 10px 0; font-size: 14.5px; }

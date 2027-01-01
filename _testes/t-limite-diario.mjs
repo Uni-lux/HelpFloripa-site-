@@ -28,8 +28,8 @@ const r = await pg.evaluate(async ({ conv, outro }) => {
   const k = "L" + Date.now().toString(36);
   await tenta("uma", () => comRitmo(fb, eu, "msg", (l) => { msg(l, k + "a", "limite"); l.set(F.doc(fb.db, "conversas", conv), { ultimaMensagem: "limite", ultimaMensagemRemetenteId: eu, atualizadoEm: S() }, { merge: true }); return "enviada"; }));
   await tenta("varias", () => comRitmo(fb, eu, "msg", (l) => { for (let i = 0; i < 20; i++) msg(l, k + "b" + i, "spam"); return "enviada"; }));
-  await tenta("pub", () => comRitmo(fb, eu, "pub", (l) => { l.set(F.doc(fb.db, "diario", k + "p"), { autorId: eu, nome: "Ana", texto: "limite", criadoEm: S() }); return "enviada"; }));
-  await tenta("com", () => comRitmo(fb, eu, "com", (l) => { l.set(F.doc(fb.db, "comentarios", k + "c"), { postId: k + "p", postAutorId: eu, autorId: eu, nome: "Ana", texto: "oi", criadoEm: S() }); return "enviada"; }));
+  await tenta("pub", () => comRitmo(fb, eu, "pub", (l) => { l.set(F.doc(fb.db, "diario", k + "p"), { autorId: eu, nome: "Ana Souza", texto: "limite", criadoEm: S() }); return "enviada"; }));
+  await tenta("com", () => comRitmo(fb, eu, "com", (l) => { l.set(F.doc(fb.db, "comentarios", k + "c"), { postId: k + "p", postAutorId: eu, autorId: eu, nome: "Ana Souza", texto: "oi", criadoEm: S() }); return "enviada"; }));
   return { ...saida, k };
 }, { conv, outro: U.bruno });
 console.log(r);

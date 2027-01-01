@@ -9,11 +9,12 @@
 //   link para outra aba troca de aba. Login e saída mexem na página inteira.
 // API para os quadros: window.__hfShell (quadro-rede.js e deslizar-flash.js usam).
 // =====================================================
+import { aplicarCorte, aoEntrarPagina } from "./corte-quadro.js?v=1";
 import { guardarSaida } from "./confirmar.js?v=33";
 import { criarMini } from "./chamada-mini.js?v=4";
 import { ligarSemInternet } from "./sem-internet.js?v=9";
 import { ligarMsgsNativa } from "./msgs-nativa.js?v=22";
-import { ligarTelasNativas } from "./telas-nativas.js?v=27";
+import { ligarTelasNativas } from "./telas-nativas.js?v=28";
 import "./app-barras.js?v=1"; // app do Android: barras do celular no tema do site (14/12/2026)
 // App do Android (Play Store): tocar numa notificação abre a página dela. A casca é a janela de cima, então ouve aqui.
 ligarSemInternet(); // a rede (casca de cima) mostra "Sem internet" e "Nova versão" (16/12/2026)
@@ -78,7 +79,7 @@ function quadro(id, aba) {
   f.src = PAGINA[id] + (aba === "explorar" ? "?aba=explorar" : "") + (id === "mural" ? paramsComunidade() : "");
   f.addEventListener("load", () => carregou(id));
   quadros[id] = f;
-  document.body.appendChild(f);
+  document.body.appendChild(f); preparar(f);
   return f;
 }
 
@@ -96,6 +97,9 @@ function pintarInsets(w) {
   } catch {}
 }
 window.__hfShell.insets = pintarInsets;
+// Cada página que entra num quadro já começa com a largura e as faixas certas, antes do 1º desenho (corte-quadro.js).
+const toque = matchMedia("(pointer: coarse)");
+function preparar(f) { aoEntrarPagina(f, (w) => { pintarInsets(w); if (toque.matches && f.dataset.id !== "mensagens") aplicarCorte(w.document); }); }
 const repintarInsets = () => Object.values(quadros).forEach((f) => { try { pintarInsets(f.contentWindow); } catch {} });
 addEventListener("resize", repintarInsets);
 addEventListener("orientationchange", () => setTimeout(repintarInsets, 300));
@@ -322,6 +326,7 @@ function abrirComunidade(q) {
 }
 // Páginas que já nascem com algo aberto (o perfil do negócio dentro da vitrine, a hashtag no Explorar, o presente para Fulano...): só aparecem com isso
 // na tela. Antes passavam pela página de trás e só depois iam para o destino (28/12/2026, pedido do dono).
+const INFO = /^(ajuda|seguranca|sobre|termos|privacidade|contato|diretrizes|como-ordenamos|clientes|profissionais|socios-parcerias)\.html$/; // texto puro: fora do app aparecem na hora, sem esperar nada
 const NASCE = { "servicos.html": /[?&]negocio=/, "delivery.html": /[?&]negocio=/, "shopping.html": /[?&]negocio=/, "saude.html": /[?&]negocio=/, "automotivo.html": /[?&]negocio=/, "imoveis.html": /[?&](negocio|anuncio)=/,
   "feed.html": /[?&](post|tag|local|flash|destaque|reels)=/, "presentes.html": /[?&](para|id|negocio|gorjeta)=/, "alertas.html": /[?&]pet=/, "negocios.html": /[?&](tipo|novo|insights|planos)=/, "suporte.html": /[?&](chamado|aviso)=/, "usuarios.html": /[?&]acao=/ };
 const nasceAberta = (u) => !!NASCE[nomeArq(u)]?.test(u.search);
@@ -344,7 +349,7 @@ function abrirPagina(href, w, { aoFechar = null, semAtalho = false } = {}) {
   f.className = "hf-quadro pagina-cima"; f.dataset.id = "pagina"; f.title = "Página"; if (perfilCima) f.style.zIndex = "25";
   f.setAttribute("allow", "camera; microphone; geolocation; clipboard-read; clipboard-write; fullscreen; autoplay; web-share"); f.setAttribute("allowfullscreen", "");
   history.pushState({ ...(history.state || {}), hfPagina: n, hfBase: false, hfGuarda: false }, "", location.href);
-  f.src = u.href; f.addEventListener("load", () => carregouPagina(eu)); document.body.appendChild(f);
+  f.src = u.href; f.addEventListener("load", () => carregouPagina(eu)); document.body.appendChild(f); preparar(f);
   // O app ainda tem o último desenho dela: aparece já, e a tela de baixo sabe que saiu da frente (senão, voltando logo, ela não reaparecia).
   const nasce = nasceAberta(u);
   if (!nasce && cima?.lembra(u)) { cimas.set("pagina", 1); cima.conferir(); telas?.conferir(); diario?.conferir(); comunidade?.conferir(); casaApp?.conferir(); msgs?.conferir(); }
@@ -355,7 +360,7 @@ function abrirPagina(href, w, { aoFechar = null, semAtalho = false } = {}) {
     ok ||= desenhada(f);
     if (ok && nasce && Date.now() - t0 < 4500) ok = jaAbriu(f.contentWindow);
     // As que são "do app" aparecem prontas (com o conteúdo e a barra), não a página vazia montando.
-    if (ok && !nasce && Date.now() - t0 < 5000 && DO_APP.test(p)) try { const j = f.contentWindow, d = j.document; ok = cima?.app?.ligada() ? j.__hfTelaPronta === true || !DO_APP.test(nomeArq(j.location)) : j.__hfTelaPronta === true || !!d.getElementById("barraRede"); } catch {}
+    if (ok && !nasce && Date.now() - t0 < 5000 && (DO_APP.test(p) || (INFO.test(p) && cima?.app?.ligada()))) try { const j = f.contentWindow, d = j.document; ok = cima?.app?.ligada() ? j.__hfTelaPronta === true || !(DO_APP.test(nomeArq(j.location)) || INFO.test(nomeArq(j.location))) : j.__hfTelaPronta === true || !!d.getElementById("barraRede"); } catch {}
     if (!ok) { setTimeout(olhar, 40); return; }
     eu.mostrou = true; document.body.classList.add("com-pagina"); mostrarEspera(false); pintarInsets(f.contentWindow); f.classList.add("por-cima"); cimas.set("pagina", 1);
     visivel(QUADRO_DE[atual], false); if (perfilCima) visivel("perfil", false); soltarBarra(); msgs?.conferir(); telas?.conferir(); diario?.conferir(); comunidade?.conferir(); casaApp?.conferir(); cima?.conferir();
@@ -369,7 +374,7 @@ const VITRINE = /^(servicos|delivery|shopping|imoveis|saude|automotivo)\.html$/;
 let vindo = null; // o quadro que está carregando por trás
 function trocarPagina(u) {
   const eu = pagina; if (!eu?.mostrou) return false;
-  vindo?.remove(); const f = vindo = eu.f.cloneNode(false); f.classList.remove("por-cima"); f.src = u.href; document.body.appendChild(f);
+  vindo?.remove(); const f = vindo = eu.f.cloneNode(false); f.classList.remove("por-cima"); f.src = u.href; document.body.appendChild(f); preparar(f);
   const t0 = Date.now(), olhar = () => {
     if (vindo !== f) return; if (pagina !== eu) { vindo = null; f.remove(); return; }
     if (!desenhada(f) && Date.now() - t0 < 6000) { setTimeout(olhar, 40); return; }
@@ -619,7 +624,7 @@ const cima = ligarTelasNativas({
   escuro: () => escuroAgora(), comecar: () => false, mover() {}, terminar() {},
 });
 S.telaApp = telas.app;
-S.telaAppDe = (w) => { try { return w === pagina?.f.contentWindow ? (/\/(suporte|notas|configuracoes|social|notificacoes|negocios|presentes|alertas|reclamacoes|servicos|delivery|shopping|imoveis|saude|automotivo)\.html$/.test(w.location.pathname) ? cima.app : null) : w === quadros.feed?.contentWindow ? diario.app : w === quadros.mural?.contentWindow ? comunidade.app : w === quadros.inicio?.contentWindow ? casaApp.app : telas.app; } catch { return telas.app; } };
+S.telaAppDe = (w) => { try { return w === pagina?.f.contentWindow ? (/\/(suporte|notas|configuracoes|social|notificacoes|negocios|presentes|alertas|reclamacoes|servicos|delivery|shopping|imoveis|saude|automotivo|ajuda|seguranca|sobre|termos|privacidade|contato|diretrizes|como-ordenamos|clientes|profissionais|socios-parcerias)\.html$/.test(w.location.pathname) ? cima.app : null) : w === quadros.feed?.contentWindow ? diario.app : w === quadros.mural?.contentWindow ? comunidade.app : w === quadros.inicio?.contentWindow ? casaApp.app : telas.app; } catch { return telas.app; } };
 window.__hfTelasApp = (o) => (cima.dono() ? cima : diario.dono() ? diario : comunidade.dono() ? comunidade : casaApp.dono() ? casaApp : telas).doApp(o);
 S.msgApp = msgs.app;
 S.msgMudou = () => msgs.mudou();
