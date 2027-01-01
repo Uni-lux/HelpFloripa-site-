@@ -1,5 +1,5 @@
 // Código da página (saiu de dentro do HTML para ficar guardado no aparelho pelo service worker: a página abre mais rápido).
-import { capaDaArea, categoriaDaCapa } from "./capa-tipo.js?v=1";
+import { capaDaArea, categoriaDaCapa } from "./capa-tipo.js?v=2";
 import { ligarTelaNativa } from "./tela-nativa.js?v=24";
 import { ligarPuxar } from "./puxar-atualizar.js?v=31";
 import {
@@ -19,7 +19,7 @@ import { camposEndereco, textoCidade } from "./endereco.js?v=1";
 import { salvarPerfil } from "./funcoes.js?v=9";
 import { avaliarNegocio, avaliarCliente, lerResumo, estrelas, pintarEstrelas } from "./avaliacoes.js?v=35";
 import { lerLinks, pintarLinks, pintarProfissao, esquecerLinks } from "./links-perfil.js?v=5";
-import { abrirDetalhe as abrirPerfilNegocio, prepararConversa } from "./vitrine.js?v=179";
+import { abrirDetalhe as abrirPerfilNegocio, prepararConversa } from "./vitrine.js?v=181";
 import { anelNegocio, esquecerFlashesNegocio } from "./flash-negocio.js?v=32";
 import { semPausados } from "./planos-base.js?v=18";
 import { novaPublicacao, definirAoPublicarDiario, anelNoPerfil, novoFlash, novoFlashComVideo, voltarAoFlash, novoDestaque, abrirArquivo, editarDestaquePorId } from "./stories.js?v=253";

@@ -32,12 +32,12 @@
       document.documentElement.dataset.theme = escuro ? "dark" : "light";
     })();
   </script>
-  <link rel="stylesheet" href="vitrine.css?v=50" />
+  <link rel="stylesheet" href="vitrine.css?v=51" />
   <link rel="stylesheet" href="rede.css?v=166" />
   <link rel="stylesheet" href="negocios.css?v=18" />
   <script type="module" src="firebase.js"></script>
   <script type="module" src="auth-guard.js"></script>
-  <script type="module" src="negocios.js?v=339"></script>
+  <script type="module" src="negocios.js?v=341"></script>
 </head>
 <body>
   <header class="topo topo-app">
@@ -79,7 +79,7 @@
           </div>
         </div></details>
         <details class="ng-sec" data-sec="nome"><summary><b>Nome e descrição</b><span class="val"></span></summary><div class="ng-sec-corpo">
-          <div class="campo"><label for="negNome">Nome</label><input id="negNome" maxlength="60" /></div>
+          <div class="campo"><label for="negNome">Nome</label><input id="negNome" maxlength="45" /></div>
           <div class="campo"><label for="negDesc">Descrição</label><textarea id="negDesc" maxlength="500"></textarea><div class="ajuda"><span></span><span id="negDescCont">0/500</span></div></div>
         </div></details>
         <div id="negExtras"></div>

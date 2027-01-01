@@ -590,6 +590,8 @@ export const pushReacao = onDocumentUpdated({ ...OPC, document: "conversas/{conv
 export const pushSeguidor = onDocumentCreated({ ...OPC, document: "relacoes/{id}" }, tarefa("pushSeguidor", async (ev) => {
   const r = ev.data?.data();
   if (r?.tipo !== "seguir" || !r.alvoId || r.alvoId === r.seguidorId) return;
+  // Seguir em massa: passou do limite do dia, o servidor desfaz e ninguém é avisado (limite-dia.js).
+  if (!(await cabeHoje(db, r.seguidorId, "seguir"))) { await ev.data.ref.delete(); return; }
   await avisarPush(r.alvoId, "seguidor", { nome: await nomeDe(r.seguidorId), uid: r.seguidorId });
 }));
 export const pushEstrelas = onDocumentCreated({ ...OPC, document: "curtidas/{id}" }, tarefa("pushEstrelas", async (ev) => {
@@ -615,6 +617,7 @@ export const pushMarcacao = onDocumentCreated({ ...OPC, document: "diario/{id}" 
 export const pushSocial = onDocumentCreated({ ...OPC, document: "vinculos/{id}" }, tarefa("pushSocial", async (ev) => {
   const v = ev.data?.data();
   if (!v?.para || v.status === "aceito") return;
+  if (v.de && !(await cabeHoje(db, v.de, "vinculo"))) { await ev.data.ref.delete(); return; }
   await avisarPush(v.para, "social", { nome: await nomeDe(v.de), uid: v.de });
 }));
 export const pushAvisoEquipe = onDocumentCreated({ ...OPC, document: "avisos/{id}" }, tarefa("pushAvisoEquipe", async (ev) => {
@@ -897,6 +900,7 @@ export const perfil = chamavel("perfil", { region: REGIAO, maxInstances: 20, con
 // As regras deixam o dono só ler e apagar o que é dele (e esconder/devolver pela conta).
 // ---------------------------------------------------------------
 import { acaoNegocios } from "./negocios.js";
+import { cabeHoje } from "./limite-dia.js";
 export const negocios = chamavel("negocios", { region: REGIAO, maxInstances: 20, concurrency: 40, memory: "512MiB" }, async (req) => {
   try { return await acaoNegocios(db, req.auth, req.data); }
   catch (e) { if (e instanceof HttpsError) throw e; logger.error("negocios", req.data?.acao, e?.message || e); throw new HttpsError("internal", "Não foi possível agora. Tente de novo."); }

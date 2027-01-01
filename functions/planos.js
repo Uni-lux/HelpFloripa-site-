@@ -21,6 +21,7 @@
 //   recusarNeg        { uid, resposta } (também cancela a cobrança de uma condição esperando o pagamento)
 //   responsavel       { uid, responsavel|null }
 // =====================================================
+import { contarDia } from "./limite-dia.js";
 import { dataPdfPerigoso } from "./exame-arquivo.js";
 import { HttpsError } from "firebase-functions/v2/https";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
@@ -127,6 +128,7 @@ async function pedido(db, auth, d) {
     if (!PLANOS[d.plano] || !MESES_OK.includes(Number(d.meses))) throw erro("invalid-argument", "Escolha o plano e o período.");
     base = { plano: d.plano, meses: Number(d.meses), valor: valorPeriodo(d.plano, Number(d.meses)) };
   }
+  await contarDia(db, uid, "planoPed");
   // Tudo numa transação: dois toques (ou duas abas) ao mesmo tempo não criam dois pedidos iguais.
   return db.runTransaction(async (tx) => {
     const pend = (await tx.get(db.collection("planos_pedidos").where("uid", "==", uid).where("status", "==", "pendente"))).docs;

@@ -64,12 +64,12 @@ await puxar();
 c = await contador("contagem");
 ok(c.leituras <= 3 && !c.contagens, `Início: puxar sem novidade = ${c.leituras} leitura(s), ${c.contagens} contagem(ns)`);
 ok(await p.evaluate(() => !!document.querySelector("#trilhoNovos .mini[data-marca=antes]")), "Início: sem novidade os cartões não são remontados");
-const antes = await p.evaluate(() => document.getElementById("conta-delivery")?.textContent || "");
-await db.doc(`negocios/${U.edu}_delivery`).set({ donoId: U.edu, tipo: "delivery", nome: "Lanche Início " + Date.now(), categoria: "lanches", cidade: "Florianópolis", uf: "SC", cidadeIbge: 4205407, atualizadoEm: Timestamp.now(), criadoEm: Timestamp.now() });
+const novoNome = "Lanche " + String(Date.now()).slice(-6);
+await db.doc(`negocios/${U.edu}_delivery`).set({ donoId: U.edu, tipo: "delivery", nome: novoNome, categoria: "lanches", cidade: "Florianópolis", uf: "SC", cidadeIbge: 4205407, atualizadoEm: Timestamp.now(), criadoEm: Timestamp.now() });
 await puxar();
-await p.waitForFunction((a) => (document.getElementById("conta-delivery")?.textContent || "") !== a, antes, { timeout: 12000 }).catch(() => {});
-const depois = await p.evaluate(() => document.getElementById("conta-delivery")?.textContent || "");
-ok(depois !== antes, `Início: com novidade recarrega (“${antes}” → “${depois}”)`);
+await p.waitForFunction((n) => (document.getElementById("trilhoNovos")?.textContent || "").includes(n), novoNome, { timeout: 12000 }).catch(() => {});
+const apareceu = await p.evaluate((n) => document.getElementById("trilhoNovos").textContent.includes(n), novoNome);
+ok(apareceu, `Início: com novidade recarrega: o negócio novo aparece na fileira`);
 await db.doc(`negocios/${U.edu}_delivery`).delete();
 
 // ---------- preparar a vitrine ao tocar ----------

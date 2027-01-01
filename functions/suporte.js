@@ -11,6 +11,7 @@
 //   status   { id, status: aberto|fechado }   encerrar ou reabrir (reabrir conta no limite)
 // Não exige e-mail confirmado nem conta sem sanção: quem foi suspenso precisa poder contestar.
 // =====================================================
+import { contarDia } from "./limite-dia.js";
 import { dataPdfPerigoso } from "./exame-arquivo.js";
 import { HttpsError } from "firebase-functions/v2/https";
 import { FieldValue } from "firebase-admin/firestore";
@@ -101,6 +102,7 @@ async function mensagem(db, auth, d) {
   if (anexo && !anexoOk(anexo, uid)) throw erro("invalid-argument", "Anexo inválido.");
   if (!texto && !anexo) throw erro("invalid-argument", "Escreva a mensagem.");
   semPerigo(anexo);
+  await contarDia(db, uid, "supMsg");
   await db.runTransaction(async (tx) => {
     const { ref, c } = await meuChamado(tx, db, uid, d.id);
     await podeReabrir(tx, db, uid, d.id, c);

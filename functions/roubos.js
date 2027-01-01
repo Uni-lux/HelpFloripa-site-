@@ -12,6 +12,7 @@
 //   conferirPlacas  antes de anunciar carro/moto: placa com alerta ativo bloqueia e avisa quem registrou
 //   vendas      índice veiculos_venda do negócio (só o hash da placa); confere as placas de novo
 // =====================================================
+import { contarDia } from "./limite-dia.js";
 import { HttpsError } from "firebase-functions/v2/https";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { createHash } from "node:crypto";
@@ -184,6 +185,7 @@ async function alertasDaPlaca(db, placa) {
 async function veiculo(db, auth, d) {
   await contaLiberada(db, auth);
   const uid = auth.uid, v = montarVeiculo(d), agora = FieldValue.serverTimestamp();
+  await contarDia(db, uid, "veiculo");
   let ref;
   if (d.id) {
     if (!idOk(d.id)) throw erro("invalid-argument", "Veículo inválido.");

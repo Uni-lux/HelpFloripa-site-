@@ -43,16 +43,15 @@ async function puxar(dist = 300, x = 195, y = 150) {
 }
 const sk = await p.evaluate(() => document.querySelectorAll(".mini.esqueleto .sk-capa, .mini.esqueleto .sk-av").length);
 ok(sk >= 0, `esqueletos do Início no formato do cartão (${sk} partes ainda na tela)`);
-await p.waitForFunction(() => /\d/.test(document.getElementById("conta-delivery")?.textContent || "") || /primeiro/.test(document.getElementById("conta-delivery")?.textContent || ""), null, { timeout: 30000 }).catch(() => {});
 await p.waitForTimeout(1500);
-const antes = await p.evaluate(() => document.getElementById("conta-delivery")?.textContent || "");
-const nome = "Lanche Novo " + Date.now();
+const novoNome = "Lanche " + String(Date.now()).slice(-6);
+const nome = novoNome;
 await db.doc(`negocios/${U.edu}_delivery`).set({ donoId: U.edu, tipo: "delivery", nome, categoria: "lanches", cidade: "Florianópolis", uf: "SC", cidadeIbge: 4205407, atualizadoEm: Timestamp.now(), criadoEm: Timestamp.now() });
 await p.evaluate(() => scrollTo(0, 0));
 ok((await puxar()) > 0.9, "Início: puxar mostra o círculo inteiro");
-await p.waitForFunction((a) => (document.getElementById("conta-delivery")?.textContent || "") !== a, antes, { timeout: 12000 }).catch(() => {});
-const depois = await p.evaluate(() => document.getElementById("conta-delivery")?.textContent || "");
-ok(depois !== antes, `Início: depois de puxar a contagem vem do servidor (“${antes}” → “${depois}”)`);
+await p.waitForFunction((n) => (document.getElementById("trilhoNovos")?.textContent || "").includes(n), novoNome, { timeout: 12000 }).catch(() => {});
+const apareceu = await p.evaluate((n) => document.getElementById("trilhoNovos").textContent.includes(n), novoNome);
+ok(apareceu, `Início: depois de puxar a contagem vem do servidor: o negócio novo aparece na fileira`);
 await p.waitForTimeout(1500);
 ok(await p.evaluate(() => !document.querySelector("main").style.transform), "Início: a página volta ao lugar");
 ok(await p.evaluate(() => document.querySelectorAll("#trilhoTop .mini:not(.esqueleto), #trilhoNovos .mini:not(.esqueleto)").length > 0), "Início: carrosséis montados de novo");

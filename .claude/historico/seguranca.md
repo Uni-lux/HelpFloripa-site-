@@ -433,3 +433,4 @@
   nem republicar (`pubNoAr`); perfil de negócio fora do ar não abre conversa direta (vira solicitação). Suspensão renovada: o prazo antigo do guardado não vale. A suspensão agora
   esconde também os anúncios da Comunidade; sanção tirada com a conta desativada pela pessoa passa os guardados para o motivo "conta" (ficavam presos). O dono continua podendo
   apagar publicação, anúncio de imóvel e da Comunidade escondidos (decisão antiga).
+- **Limites por dia no servidor (01/01/2027, pedido dele: "limites anti-spam onde der"):** `functions/limite-dia.js`, contador em `servidor_limites/{uid}`: criar e mudar negócios e imóveis, avaliações e respostas, perfil, corridas e cadastro, veículos, mensagens do suporte, pedidos de plano; seguir (200) e vínculo (30) são desfeitos pelos gatilhos `pushSeguidor` e `pushSocial`. Sem regra nova. Teste `t-limites-dia.mjs`.

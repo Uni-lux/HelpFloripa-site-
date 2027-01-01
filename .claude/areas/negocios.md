@@ -1,7 +1,7 @@
 # Área: Início, vitrines, negócios, planos, pagamento, avaliações e reclamações
 
 Arquivos: inicio.js inicio.css index.html busca-inicio.js busca.js vitrine.js vitrine.css vitrines-app.css categoria.js categoria.css capa-tipo.js negocios.js negocios.css negocios.html insights-negocio.js estat-negocio.js planos.js planos-base.js pix.js qr.js valor-br.js relevancia.js por-local.js perto.js local-escolhido.js como-chegar.js copia-lista.js avaliacoes.js queixas.js reclamacoes*.* avisos-reclamacoes.js servicos.html delivery.html shopping.html imoveis.html saude.html automotivo.html saude-dados.js functions/negocios.js functions/planos.js functions/pagamentos.js functions/avaliacoes.js cartoes-op.js fuso.js qrcode-gerador.js
-Testes: t-negocios t-negocios-servidor t-planos-servidor t-pagamento-dobro t-pedido t-aval t-inicio-novo t-inicio-aba t-inicio-cartoes t-inicio-app t-inicio-melhores t-vitrines-padrao t-vitrines-app t-reclamacoes-app t-reclamacoes-escala t-relevancia
+Testes: t-negocios t-negocios-servidor t-planos-servidor t-pagamento-dobro t-pedido t-aval t-inicio-novo t-inicio-aba t-inicio-cartoes t-inicio-app t-inicio-melhores t-vitrines-padrao t-vitrines-app t-cartoes-inteiros t-limites-dia t-reclamacoes-app t-reclamacoes-escala t-relevancia
 
 ## Onde estamos (01/01/2027)
 - Início é a 1ª aba da rede, com busca única; lê o Brasil e também a cidade e o estado da pessoa. É tela do app (`ligarTelaNativa` em inicio.js; ajustes em `.ini-app`, vitrines-app.css). As 6 vitrines também são telas do app (`ligarNoApp` em vitrine.js; ajustes em `.vt-nat`): Freelances, Delivery, Shopping, Imóveis, Saúde e Automotivo.
@@ -19,6 +19,10 @@ Testes: t-negocios t-negocios-servidor t-planos-servidor t-pagamento-dobro t-ped
 
 ## Armadilhas
 - Cartão das 6 vitrines: UM molde só, `cartaoPadrao` (`.vt-pd`) em vitrine.js, igual ao do Início: foto 4:3, uma etiqueta, nome numa linha, preço na última, largura única. Não criar cartão próprio por vitrine.
+- Cartões inteiros (pedido do dono, 01/01/2027): nada cortado no meio. Linha em pedaços (`linhaCv` com lista, `.pd-t`; no Início `pedacos`): o que não cabe sai inteiro. Nome em 2 linhas; nome, lugar e área compridos viram sigla (`siglas.js`) e o toque mostra inteiro. "Novo" ou a nota fica à direita do lugar.
+- Cada profissão ou categoria tem o seu desenho (`ICONE`/`D` em capa-tipo.js, sem repetir dentro da área), antes do nome dela no cartão (`iconeCategoria`) e na capa sem foto.
+- Painel do Início SEM contagem nem "Seja o primeiro" (riscado por ele, 01/01/2027).
+- Nomes no padrão (`nome-padrao.js`, site e servidor): negócio 45 letras, item 50, anúncio 60; sem telefone nem link, sem repetição, sem frase em MAIÚSCULAS. Nome antigo maior vale até a pessoa mudar.
 - Vitrines compactas (pedido do dono, 01/01/2027): categorias em pílulas, sem as bolinhas em abas, sem frase embaixo dos títulos. Fileira nova passa por `ineditos()` (não repete quem já apareceu, mínimo 3) e só existe com 8 ou mais na lista; categoria com 1 ou 2 vai para "Outras categorias".
 - Busca das vitrines no app: a tela nativa sai enquanto o campo está em uso (`escrevendo`). Elemento `.sr` com fundo aparece no desenho do app: esconder em `.vt-nat`.
 - Início no computador: tela toda preenchida, sem vazio à direita (print do dono): duas seções com até 3 cartões dividem a linha (`emPares`, `.meia`). Cartão SEMPRE igual em todas as fileiras (foto 4:3, 1/6 da largura, nunca esticar); lugar que sobra vira convite (`.vaga`). Cartões das 6 classes: todos com foto de verdade (nunca SVG), sem tinta de cor nem brilho, ícone Lucide (`cl-*`) em quadrado branco. Painel: foto inteira com texto branco por cima, sem lado branco.

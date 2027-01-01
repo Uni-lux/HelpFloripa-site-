@@ -867,8 +867,8 @@ a.vt-dono strong { color: var(--vt-text); font-weight: 750; text-decoration: und
 .vt-pd .pd-tag, .vt-pd .pd-nf { position: absolute; top: 8px; z-index: 2; box-sizing: border-box; display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px; border-radius: 99px; font-size: 10.5px; font-weight: 750; line-height: 1; color: #fff; background: rgba(6, 12, 18, .78); white-space: nowrap; }
 .vt-pd .pd-tag { left: 8px; max-width: calc(100% - 16px); } .vt-pd .pd-nf { right: 8px; }
 .vt-pd .selo-pro ~ .pd-rosto, .vt-pd .pd-rosto { position: absolute; left: 10px; bottom: -16px; z-index: 3; }
-.vt-pd .pd-tag:has(~ .selo-pro) { max-width: calc(100% - 82px); }
-.vt-pd .pd-tag span { min-width: 0; overflow: hidden; text-overflow: ellipsis; line-height: 1.3; }
+.vt-pd .pd-tag:has(~ .selo-pro) { top: auto; bottom: 8px; left: auto; right: 8px; padding: 0 7px; max-width: calc(100% - 62px); } .vt-pd .pd-tag:has(~ .selo-pro) svg { display: none; } /* com o selo do plano em cima, a etiqueta desce: lado a lado não cabiam */
+.vt-pd .pd-tag > span:not(.pd-t) { min-width: 0; overflow: hidden; text-overflow: ellipsis; line-height: 1.3; } .vt-pd .pd-tag .pd-t { line-height: 1.35; }
 .vt-pd .pd-tag svg, .vt-pd .pd-nf svg { flex: none; width: 11px; height: 11px; }
 .vt-pd .pd-tag.urg { background: #c62828; } .vt-pd .pd-tag:is(.promo, .aberto) { background: #15803d; }
 .vt-pd .ft > .selo-pro { position: absolute; top: 9px; right: 8px; z-index: 2; margin: 0; height: 18px; padding: 0 7px; display: inline-flex; align-items: center; border-radius: 99px; font-size: 8.5px; box-shadow: none; }
@@ -877,25 +877,36 @@ a.vt-dono strong { color: var(--vt-text); font-weight: 750; text-decoration: und
 .vt-pd .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; padding: 22px 10px 11px; }
 .vt-pd.pd-item .tx { padding-top: 11px; }
 .vt-pd .tx > * { min-width: 0; max-width: 100%; }
-.vt-pd .nm { flex: none; font-size: 14px; font-weight: 750; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.vt-pd .hf-estrelas { flex: none; font-size: 12px; }
+.vt-pd .nm { flex: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; font-size: 14px; font-weight: 750; line-height: 1.25; }
+.vt-pd .hf-estrelas { flex: none; font-size: 12px; line-height: 1.35; }
+.vt-pd .pd-lugar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; }
+.vt-pd .pd-lugar .pd-onde { flex: 0 1 auto; min-width: 0; max-width: 100%; } .vt-pd .pd-lugar .pd-t { flex: 0 1 auto; }
+.vt-pd .pd-lugar .hf-estrelas { margin: 0 0 0 auto; padding: 0; } .vt-pd .pd-lugar .hf-estrelas.novo .e { display: none; }
+.vt-pd .pd-lugar:has(.novo) { height: 1.35em; font-size: 12px; overflow: hidden; }
 .vt-pd .pd-area, .vt-pd .pd-onde, .vt-pd .pd-specs { flex: none; display: flex; align-items: center; gap: 4px; font-size: 12px; line-height: 1.35; color: var(--vt-muted); }
 .vt-pd .pd-area { color: var(--vt-text-2, var(--vt-text)); }
-.vt-pd .pd-specs { gap: 10px; color: var(--vt-text-2, var(--vt-text)); } .vt-pd .pd-specs span { display: inline-flex; align-items: center; gap: 3px; }
-.vt-pd :is(.pd-area, .pd-onde) > span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vt-pd .pd-specs { height: 1.35em; gap: 0 10px; color: var(--vt-text-2, var(--vt-text)); } .vt-pd .pd-specs span { display: inline-flex; white-space: nowrap; align-items: center; gap: 3px; }
+/* Uma linha só: o pedaço que não cabe passa para a linha de baixo, que não aparece (sai inteiro, nunca cortado no meio). Só o 1º, se sozinho não couber, ganha "…". */
+.vt-pd .pd-t, .vt-pd .pd-specs, .vt-pd .pd-preco, .vt-pd .pd-preco .vd-preco-prod { display: flex; flex-wrap: wrap; overflow: hidden; }
+.vt-pd .pd-t { flex: 1; min-width: 0; height: 1.35em; column-gap: 4px; }
+.vt-pd .pd-t > span { min-width: 0; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .vt-pd :is(.pd-area, .pd-onde, .pd-specs) svg { flex: none; width: 12px; height: 12px; }
-.vt-pd .pd-preco { margin-top: auto; padding-top: 4px; font-size: 14px; line-height: 1.3; color: var(--vt-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vt-pd .pd-preco { box-sizing: content-box; flex: none; margin-top: auto; align-items: baseline; column-gap: 4px; height: 1.3em; border-top: 4px solid transparent; font-size: 14px; line-height: 1.3; color: var(--vt-text); white-space: nowrap; }
+.vt-pd .pd-preco:has(> .vd-preco-prod) { display: block; } .vt-pd .pd-preco.rot { flex-direction: row-reverse; justify-content: flex-end; } /* faltou lugar: some o "desde", fica o valor */
+.vt-pd .pd-preco > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .vt-pd .pd-preco b, .vt-pd .pd-preco strong { font-size: 14px; font-weight: 800; }
 .vt-pd .pd-preco small { font-size: 11.5px; font-weight: 500; color: var(--vt-muted); }
 .vt-pd .pd-preco.gratis b { color: var(--vt-ok); }
-.vt-pd .pd-preco .vd-preco-prod { display: flex; flex-direction: row-reverse; justify-content: flex-end; align-items: baseline; gap: 6px; margin: 0; }
+.vt-pd .pd-preco .vd-preco-prod { flex-flow: row wrap; align-items: baseline; gap: 0 6px; height: 1.3em; margin: 0; } .vt-pd .pd-preco .vd-preco-prod strong { order: -1; }
 .vt-pd .pd-preco .vd-preco-prod s { font-size: 11.5px; } .vt-pd .pd-preco .vd-preco-prod .desc { display: none; } /* o desconto já está na etiqueta */
 .vt-pd .vd-vendi { margin: 0 10px 10px; }
 .vitrine .vt-trilho:has(> .vt-pd, > .vt-slot) { gap: 12px; }
 .vitrine .vt-trilho > :is(.vt-pd, .vt-slot) { --w: clamp(150px, 43vw, 200px) !important; flex: 0 0 var(--w); width: var(--w) !important; max-width: none; } /* uma largura só em todas as fileiras */
+/* Telas de 320 px: a etiqueta ao lado da foto de quem anuncia fica um pouco menor. */
+@container (max-width: 145px) { .vt-pd .pd-tag:has(~ .selo-pro) { padding: 0 6px; font-size: 9.5px; letter-spacing: -.01em; } }
 /* 3 por linha no celular */
 @container (max-width: 135px) {
-  .vt-pd .tx { padding-inline: 8px; } .vt-pd .nm, .vt-pd .pd-preco, .vt-pd .pd-preco b, .vt-pd .pd-preco strong { font-size: 12.5px; }
-  .vt-pd .pd-area, .vt-pd .pd-onde, .vt-pd .pd-specs, .vt-pd .hf-estrelas { font-size: 11px; } .vt-pd .pd-specs { gap: 6px; }
-  .vt-pd .pd-tag { left: 6px; padding: 0 6px; font-size: 9.5px; max-width: calc(100% - 12px); } .vt-pd .ft:has(> .selo-pro) .pd-tag { display: none; } .vt-pd .pd-preco .vd-preco-prod s { display: none; }
+  .vt-pd .tx { padding-inline: 8px; } .vt-pd .nm, .vt-pd .pd-preco, .vt-pd .pd-preco b, .vt-pd .pd-preco strong { font-size: 12px; }
+  .vt-pd .pd-area, .vt-pd .pd-onde, .vt-pd .pd-specs, .vt-pd .hf-estrelas, .vt-pd .pd-lugar:has(.novo) { font-size: 11px; } .vt-pd .pd-lugar .hf-estrelas:not(.novo) { margin-left: 0; } .vt-pd .pd-specs { gap: 0 6px; }
+  .vt-pd .pd-tag { left: 6px; padding: 0 6px; font-size: 9.5px; max-width: calc(100% - 12px); } .vt-pd .pd-tag svg { display: none; } .vt-pd .pd-preco.longo :is(b, strong) { font-size: clamp(9.5px, 10.4cqi, 12px); line-height: 18.2px; letter-spacing: -.01em; } .vt-pd .ft:has(> .selo-pro) .pd-tag { display: none; }
 }

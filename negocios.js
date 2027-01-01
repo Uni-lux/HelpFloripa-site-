@@ -6,6 +6,7 @@
 //   e os anúncios de imóveis.
 // Links: negocios.html?tipo=servicos (abre o formulário) · ?novo=1
 // =====================================================
+import { LIMITE_NOME, arrumarNome } from "./nome-padrao.js?v=1";
 import { confirmarHF } from "./confirmar.js?v=33";
 import {
   $, el, icone, pintarAvatar, urlSegura, nomeCidade, toast, erroAmigavel, abrirFolha, fecharFolha,
@@ -25,7 +26,7 @@ import { PROFISSOES_SAUDE, CATEGORIAS_SAUDE, MODALIDADES_SAUDE, PUBLICO_SAUDE, P
 import { completarGuardados, motivoTexto } from "./guardar.js?v=1";
 import { ligarTelaNativa } from "./tela-nativa.js?v=24";
 import { irPagina } from "./quadro-rede.js?v=7";
-import { buscarAnuncios, PAGAMENTOS, UNIDADES_SERV, DIFERENCIAIS_SERV, CONDICAO, SECOES_CARDAPIO, CARACT_IMOVEL, CONDICOES_IMOVEL, PAGINA_TIPO, CATEGORIAS, GRUPOS_SERV, PALAVRAS_SERV, CATEGORIAS_AUTO, PALAVRAS_AUTO, MODOS_AUTO, DIFERENCIAIS_AUTO, prazoPromo } from "./vitrine.js?v=179";
+import { buscarAnuncios, PAGAMENTOS, UNIDADES_SERV, DIFERENCIAIS_SERV, CONDICAO, SECOES_CARDAPIO, CARACT_IMOVEL, CONDICOES_IMOVEL, PAGINA_TIPO, CATEGORIAS, GRUPOS_SERV, PALAVRAS_SERV, CATEGORIAS_AUTO, PALAVRAS_AUTO, MODOS_AUTO, DIFERENCIAIS_AUTO, prazoPromo } from "./vitrine.js?v=181";
 
 const NEGOCIOS = {
   servicos: { rotulo: "Freelances", desc: "Ofereça seus serviços", phNome: "Ex.: Marido de Aluguel do João", phDesc: "Que serviços você faz, sua experiência e a região que atende..." },
@@ -554,7 +555,7 @@ function abrirFormNegocio(n, { secao = "", tipo = "" } = {}) {
   // Perfil novo: abre no que é obrigatório; editar: tudo em linhas, com o valor à direita.
   abertas = new Set(n ? [] : ["nome", "detalhes"]); if (secao) abertas.add(secao);
   document.querySelectorAll("#folhaNegocio .ng-sec").forEach((d) => { d.open = window.__hfSecoesAbertas === true || abertas.has(d.dataset.sec); });
-  $("negNome").value = n?.nome || "";
+  $("negNome").value = n?.nome || ""; $("negNome").onblur = () => { const c = $("negNome"); if (c.value !== (n?.nome || "")) c.value = arrumarNome(c.value); }; // arruma na hora: a pessoa vê como vai ficar
   aplicarTipoNoForm();
   $("negDesc").value = n?.descricao || "";
   $("negDescCont").textContent = `${$("negDesc").value.length}/500`;
@@ -904,7 +905,7 @@ function montarExtras() {
           linha.appendChild(ft);
         }
         const nome = document.createElement("input");
-        nome.placeholder = c.rotulo; nome.maxLength = 60; nome.value = it.nome || "";
+        nome.placeholder = c.rotulo; nome.maxLength = LIMITE_NOME.item; nome.value = it.nome || ""; const antes = nome.value; nome.addEventListener("blur", () => { const a = arrumarNome(nome.value); if (a !== nome.value && nome.value !== antes) { nome.value = a; it.nome = a; } });
         nome.addEventListener("input", () => { it.nome = nome.value.trim(); });
         // Serviços com mais de uma área: cada serviço diz a qual área pertence.
         if (t === "servicos" && (negExtra.categorias || []).length > 1) {
@@ -1358,7 +1359,7 @@ function abrirFormAnuncio(a) {
 
   corpo.append(
     fotosSec,
-    campo("Título do anúncio", ent("titulo", { placeholder: "Ex.: Apartamento 2 quartos perto da UFSC", max: 80 })),
+    campo("Título do anúncio", ent("titulo", { placeholder: "Ex.: Apartamento 2 quartos perto da UFSC", max: LIMITE_NOME.anuncio })),
     grade("", campo("Finalidade", sel("finalidade", FINALIDADES)), campo("Tipo de imóvel", sel("categoria", CATS_NEGOCIO.imoveis, mostrarTipoProprio))),
     tipoProprio,
     grade("", campo("Preço (R$)", ent("preco", { numero: true, placeholder: "2500" }), "Aluguel: por mês · Temporada: por diária"), campo("Condomínio (R$)", ent("condominio", { numero: true }))),

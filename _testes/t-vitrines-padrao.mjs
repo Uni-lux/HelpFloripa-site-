@@ -21,7 +21,7 @@ for (const k in PAG) {
     const c = L.flat(); return { n: c.length, larguras: new Set(c.map((x) => Math.round(v(x).width))).size, w: Math.round(v(c[0]).width), html: !!document.querySelector(".vt-pd b b, .vt-pd .nm b"),
       foto: c.every((x) => { const f = v(x.querySelector(".ft")); return Math.abs(f.width / f.height - 4 / 3) < 0.03; }), altura: L.every((x) => new Set(x.map((y) => Math.round(v(y).height))).size === 1), poucos,
       bolinhas: document.querySelectorAll(".fl-bolhas").length, so: [...document.querySelectorAll(".vt-trilho")].some((t) => t.children.length < 3 && t.querySelector(".vt-pd")),
-      nome: c.every((x) => v(x.querySelector(".nm")).height < 24), preco: c.every((x) => { const a = v(x.querySelector(".pd-preco")); return a.height > 0 && v(x).bottom - a.bottom < 15; }),
+      nome: c.every((x) => v(x.querySelector(".nm")).height < 38), preco: c.every((x) => { const a = v(x.querySelector(".pd-preco")); return a.height > 0 && v(x).bottom - a.bottom < 15; }),
       tag: c.every((x) => x.querySelectorAll(".pd-tag").length <= 1), velho: document.querySelectorAll(".vt-cv, .vt-del, .vt-imo, .vt-prod").length, sobra: document.documentElement.scrollWidth - innerWidth }; });
   if (!r.poucos) larg[r.w] = 1;
   ok(!r.bolinhas && !r.so && r.poucos === (k === "saude"), `${k}: ${r.poucos ? "poucos perfis: direto para a lista" : "sem fileira de um cartão só"}`);

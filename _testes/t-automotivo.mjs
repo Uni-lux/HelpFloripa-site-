@@ -60,7 +60,7 @@ await a.screenshot({ path: "saida/au-orcamento.png" });
 const i = await entrar(AN.ctx, "ana", "index.html");
 await i.waitForSelector(".classe-card.automotivo", { timeout: 20000 }); await i.waitForTimeout(2500);
 ok(await i.locator(".classes-grade .classe-card").count() === 6 && await i.locator(".classes-grade .classe-card.comunidade").count() === 0, "Início: 6 cartões, Automotivo no lugar da Comunidade");
-ok((await i.textContent("#conta-automotivo")).includes("1 perfil"), "Início: contagem do Automotivo: " + (await i.textContent("#conta-automotivo")));
+ok(await i.locator(".classe-card").count() === 6 && await i.locator(".classe-card .conta").count() === 0, "Início: painel com as 6 áreas e sem contagem");
 await i.locator(".classes-grade").screenshot({ path: "saida/au-inicio.png" });
 const DK = await navegador({ mobile: false });
 const d = await entrar(DK.ctx, "ana", "automotivo.html"); await d.waitForSelector(".vt-pd", { timeout: 20000 }); await d.waitForTimeout(1200);

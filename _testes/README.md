@@ -56,6 +56,8 @@ Capturas de tela, Excel baixados e logs ficam em `saida/` (fora do git).
 | `t-inicio-novo.mjs` | Início: busca única, capas sem foto repetida, menu enxuto e a barra de 6 ícones (partes `busca`, `pagina`, `rede`, juntas) |
 | `t-inicio-cartoes.mjs` | Início: cartões com borda nos dois temas, seção vazia sem retângulo cinza e cidade pequena com 65 negócios mais novos no Brasil. Fotos: `_ver-inicio.mjs` |
 | `t-inicio-app.mjs` | Início desenhado pelo app (de mentira): partes, toques, busca/lugar/menu por cima e volta. `_desenhar-modelo.mjs saida/inicio-modelo.json` mostra em imagem o que o app recebe |
+| `t-cartoes-inteiros.mjs` | Cartões das vitrines e do Início com textos difíceis em 320/360/390 px: nada cortado, sigla que abre no toque (`foto` salva as telas) |
+| `t-limites-dia.mjs` | Limites por dia e nomes no padrão, no servidor (FUNCOES=1) |
 | `t-vitrines-app.mjs` | As seis vitrines na tela do app: abrir, categoria, filtros, lugar, perfil, busca e voltar |
 | `t-vitrines-padrao.mjs` | Cartão igual nas seis vitrines (foto 4:3, mesma largura e altura, preço embaixo), selo do plano, desconto e a foto livre do painel |
 | `t-inicio-melhores.mjs` | "Mais bem avaliados" do Brasil inteiro, escondido fora, e computador (1000 a 1920 px) sem vazio à direita e com todos os cartões do mesmo tamanho |

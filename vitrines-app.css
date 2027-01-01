@@ -178,7 +178,6 @@
   .vt-app .banner-trilho img { aspect-ratio: 3.2 / 1; }
 }
 @media (max-width: 640px) { .vt-app .vt-trilho { margin-left: calc(-1 * var(--borda)); margin-right: calc(-1 * var(--borda)); padding-left: var(--borda); padding-right: var(--borda); scroll-padding: 0 var(--borda); } }
-@media (max-width: 400px) { .vt-app .classe-card .conta { right: 8px; padding: 4px 8px; font-size: 10px; } }
 
 /* Ícones da barra (26/12/2026, pedido do dono): o da aba aberta fica cheio; a lupa engrossa. */
 .barra-rede [aria-current="page"] { --cheio: currentColor; --miolo: #fff; --grosso: 2.9; }
@@ -249,6 +248,5 @@
 .vt-app .classe-card::after { display: none; }
 .vt-app .classe-card .ic { width: 38px; height: 38px; border-radius: 12px; background: #fff; color: var(--ci); box-shadow: none; }
 .vt-app .classe-card .ic svg { width: 22px; height: 22px; stroke-width: 2; }
-.vt-app .classe-card .conta { background: rgba(3, 8, 14, .62); font-weight: 700; }
 .vt-app .classe-card .cc-seta, .vt-app .classe-card:hover .cc-seta { width: 20px; height: 20px; background: none; color: rgba(255, 255, 255, .85); }
 .vt-app .classe-card small { text-wrap: balance; }
