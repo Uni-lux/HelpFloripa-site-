@@ -32,11 +32,12 @@
     })();
   </script>
   <link rel="stylesheet" href="categoria.css?v=29" />
-  <link rel="stylesheet" href="info.css?v=16" />
+  <link rel="stylesheet" href="info.css?v=17" />
+  <link rel="stylesheet" href="reclamacoes.css?v=1" />
   <script type="module" src="firebase.js"></script>
   <script type="module" src="auth-guard.js"></script>
   <script type="module" src="categoria.js?v=160"></script>
-  <script type="module" src="reclamacoes.js?v=164"></script>
+  <script type="module" src="reclamacoes.js?v=165"></script>
 </head>
 <body data-classe="alerta">
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -75,6 +76,8 @@
       if (leitura) b.setAttribute("aria-label", "Fechar");
       b.addEventListener("click", function () {
         if (leitura && window.parent !== window) { try { window.parent.postMessage({ hfDoc: "fechar" }, location.origin); } catch (e) {} return; }
+        // No perfil aberto por aqui, voltar cai na lista.
+        if (history.state && history.state.pessoa) { history.back(); return; }
         if (history.length > 1 && document.referrer.indexOf(location.origin) === 0) history.back();
         else location.href = leitura ? "login.html" : "index.html";
       });
@@ -90,56 +93,65 @@
   </header>
 
   <main class="pagina">
-    <section class="rc-inicio" id="meuPainel" aria-label="Suas reclamações" hidden>
-      <button type="button" class="rc-abrir" id="btnAbrirReclamacao"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Abrir reclamação</button>
-      <div class="rc-linhas">
-        <button type="button" data-lado="recebidas"><span>Recebidas por você</span><small id="mpRecInfo"></small><b id="mpRec">0</b><svg class="i xs" aria-hidden="true"><use href="#i-seta"/></svg></button>
-        <button type="button" data-lado="enviadas"><span>Enviadas por você</span><small id="mpEnvInfo"></small><b id="mpEnv">0</b><svg class="i xs" aria-hidden="true"><use href="#i-seta"/></svg></button>
-      </div>
-    </section>
-
-    <section class="painel-pessoa" id="painelPessoa" aria-labelledby="ppNome" hidden>
-      <button type="button" class="pp-voltar" id="ppVoltar"><svg class="i xs" aria-hidden="true"><use href="#i-voltar"/></svg>Todas as reclamações</button>
-      <div class="pp-cab">
-        <span class="av grande" id="ppAv"></span>
-        <div class="pp-nome"><small id="ppSelo">Painel de reclamações</small><h2 id="ppNome">Pessoa</h2><span id="ppSub"></span></div>
-        <a class="botao sec" id="ppPerfil" href="usuarios.html"><svg class="i xs" aria-hidden="true"><use href="#i-perfil"/></svg>Ver perfil</a>
-      </div>
-      <div class="pp-nums">
-        <div><b id="ppRec">0</b><span>recebidas</span></div>
-        <div class="res"><b id="ppResp">–</b><span>respondidas</span></div>
-        <div class="ok"><b id="ppResolv">0</b><span>resolvidas</span></div>
-        <div><b id="ppEnv">0</b><span>enviadas</span></div>
-      </div>
-      <div class="pp-abas" id="ppAbas" role="tablist" aria-label="Lado da reclamação">
-        <button type="button" role="tab" data-lado="recebidas" aria-selected="true"><span>Recebidas</span> <em>0</em></button>
-        <button type="button" role="tab" data-lado="enviadas" aria-selected="false"><span>Enviadas</span> <em>0</em></button>
-      </div>
-    </section>
-
-    <div class="numeros" id="visaoGeral" aria-live="polite">
-      <div class="numero"><b id="nTotal">–</b><span id="nTotalTx">no Brasil</span></div>
-      <div class="numero res"><b id="nResp">–</b><span>respondidas</span></div>
-      <div class="numero pend"><b id="nPend">–</b><span>aguardando</span></div>
-      <div class="numero ok"><b id="nResolv">–</b><span>resolvidas</span></div>
+    <div class="rq-capa" id="capaRec">
+      <h1>Transparência que <span>gera confiança</span></h1>
+      <p>Veja quem responde e quem resolve antes de contratar.</p>
+      <button type="button" class="rq-bt" id="btnAbrirReclamacao"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Abrir reclamação</button>
     </div>
-    <p class="numeros-nota" id="nNota" hidden></p>
 
-    <div class="abas-rec" id="abasRec" role="tablist" aria-label="Filtrar por situação">
+    <section class="rq-painel rq-caixa" id="meuPainel" aria-label="Seu painel de reclamações" hidden>
+      <div class="rq-painel-cab">
+        <span class="av" id="mpAv"></span>
+        <span class="tx"><small>Seu painel</small><strong id="mpNome">Você</strong></span>
+        <button type="button" class="rq-bt leve" id="mpAbrir">Abrir<svg class="i xs" aria-hidden="true"><use href="#i-seta"/></svg></button>
+      </div>
+      <div class="rq-tiles">
+        <button type="button" data-lado="recebidas"><b id="mpRec">0</b><span>Recebidas</span></button>
+        <button type="button" data-lado="enviadas"><b id="mpEnv">0</b><span>Enviadas</span></button>
+        <div class="ok"><b id="mpResolv">0</b><span>Resolvidas</span></div>
+      </div>
+      <button type="button" class="rq-espera" id="mpEspera" data-lado="recebidas" hidden><svg class="i s" aria-hidden="true"><use href="#i-relogio"/></svg><span></span><svg class="i xs" aria-hidden="true"><use href="#i-seta"/></svg></button>
+    </section>
+
+    <section class="rq-perfil" id="painelPessoa" aria-labelledby="ppNome" hidden>
+      <button type="button" class="rq-voltar" id="ppVoltar"><svg class="i xs" aria-hidden="true"><use href="#i-voltar"/></svg>Todas as reclamações</button>
+      <div class="rq-quem rq-caixa">
+        <div class="rq-quem-cab">
+          <span class="av" id="ppAv"></span>
+          <div class="tx"><h2 id="ppNome">Pessoa</h2><span id="ppSub"></span><small id="ppDesde"></small></div>
+        </div>
+        <div class="rq-quem-bts" id="ppBts"></div>
+      </div>
+      <div class="rq-seg" id="ppAbas" role="tablist" aria-label="Lado da reclamação">
+        <button type="button" role="tab" data-lado="recebidas" aria-selected="true">Recebidas <em id="ppRec">0</em></button>
+        <button type="button" role="tab" data-lado="enviadas" aria-selected="false">Enviadas <em id="ppEnv">0</em></button>
+      </div>
+      <div id="ppResumo" class="rq-resumo"></div>
+    </section>
+
+    <section class="rq-geral rq-caixa" id="visaoGeral" aria-live="polite">
+      <div class="rq-nums">
+        <div><b id="nTotal">–</b><span id="nTotalTx">no Brasil</span></div>
+        <div class="res"><b id="nResp">–</b><span>respondidas</span></div>
+        <div class="pend"><b id="nPend">–</b><span>aguardando</span></div>
+        <div class="ok"><b id="nResolv">–</b><span>resolvidas</span></div>
+      </div>
+      <p class="rq-nota" id="nNota" hidden></p>
+    </section>
+
+    <div class="rq-abas" id="abasRec" role="tablist" aria-label="Filtrar por situação">
       <button type="button" role="tab" data-aba="todas" aria-selected="true">Todas <em>0</em></button>
       <button type="button" role="tab" data-aba="pendente" aria-selected="false">Aguardando <em>0</em></button>
       <button type="button" role="tab" data-aba="respondida" aria-selected="false">Respondidas <em>0</em></button>
       <button type="button" role="tab" data-aba="resolvida" aria-selected="false">Resolvidas <em>0</em></button>
     </div>
-    <div class="filtros-rec">
+    <div class="rq-filtros" id="filtrosRec">
       <form class="busca" role="search" onsubmit="return false">
         <svg class="i" aria-hidden="true"><use href="#i-lupa"/></svg>
         <label class="sr" for="searchInput">Buscar reclamações</label>
         <input type="search" id="searchInput" placeholder="Buscar por nome ou palavra" autocomplete="off" />
       </form>
-    </div>
-    <div class="filtros" style="position:static;margin:8px 0 0;padding:0;background:none">
-      <div class="filter-chips onde-rec" id="ondeRec" role="group" aria-label="Onde" hidden></div>
+      <div class="filter-chips" id="ondeRec" role="group" aria-label="Onde" hidden></div>
       <div class="filter-chips" id="filterChips" role="group" aria-label="Filtrar por classe">
         <button type="button" class="chip active" data-filter="todas" aria-pressed="true"><svg class="i s" aria-hidden="true"><use href="#i-todos"/></svg>Todas</button>
         <button type="button" class="chip" data-filter="servicos" aria-pressed="false"><svg class="i s" aria-hidden="true"><use href="#i-servicos"/></svg>Freelances</button>
@@ -151,7 +163,7 @@
       </div>
     </div>
     <div class="lista-rec" id="listaRec" aria-live="polite"><div class="lista-vazia">Carregando reclamações...</div></div>
-    <div style="text-align:center;margin-top:14px"><button type="button" class="botao sec" id="maisRec" hidden>Carregar mais</button></div>
+    <div class="rq-mais"><button type="button" class="rq-bt leve" id="maisRec" hidden>Carregar mais</button></div>
 
     <div class="rec-modal" id="recModal" role="dialog" aria-modal="true" aria-labelledby="recModalTitulo" hidden>
       <div class="rec-caixa">
@@ -160,7 +172,7 @@
       </div>
     </div>
 
-    <section class="faq rc-como" aria-label="Como funciona">
+    <section class="faq rq-como" aria-label="Como funciona">
       <details><summary>Como funciona</summary><div class="resp"><ul>
         <li>Aparecem aqui as reclamações abertas por clientes e as notas 1 e 2 dadas a um negócio.</li>
         <li>Só reclama quem conversou com o negócio pelo chat.</li>

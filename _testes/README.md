@@ -56,6 +56,7 @@ Capturas de tela, Excel baixados e logs ficam em `saida/` (fora do git).
 | `t-inicio-novo.mjs` | Início: busca única, capas sem foto repetida, menu enxuto e a barra de 6 ícones (partes `busca`, `pagina`, `rede`, juntas) |
 | `t-inicio-aba.mjs` | Início como aba da rede (cópia na hora, servidor preso), barra de baixo parada, menu lateral e botões que vão direto ao destino (partes `aba`, `barra`, `menu`, `direto`, `preso`; `claro`) |
 | `t-marca-uni.mjs` | Topo da rede: marca Uni no Diário, abas em texto, bolinha do flash do mesmo tamanho |
+| `t-reclamacoes-perfil.mjs` | Reclamações: cartões, perfil da pessoa, voltar do celular e contas que batem (`claro`, `360`; antes, `dados-reclamacoes.mjs`). Fotos: `_ver-reclamacoes.mjs` |
 | `t-negocios.mjs` | Meus negócios: lista, página do negócio, formulário em assuntos, planos (`pagina`, com `claro` e `360`) e a tela desenhada pelo app (`app`). |
 | `t-publicar.mjs` | Nova publicação: cada tipo e cada ferramenta, até a gravação (`STORAGE=1`, `claro`) |
 | `t-diario-enxuto.mjs` | Diário compacto: ponta a ponta, ações numa linha, comentários num campo só, menus curtos (`360`, `390 claro`, `pc`) |
@@ -88,6 +89,7 @@ Capturas de tela, Excel baixados e logs ficam em `saida/` (fora do git).
 | `t-flash-visor.mjs` | Visor 9:16 sem cortar a foto, responder embaixo no celular comprido, enquete/perguntas no lugar e tamanho do criador, tempo ao lado do nome, ⋯ do seu flash, fita das Visualizações trocando o flash de trás, ferramentas em coluna, Amigos próximos por flash, texto na borda e figurinhas em pílulas. |
 | `t-flash-teclado.mjs` | Flash com o teclado aberto (cartão não encolhe, painéis acima do teclado), Aa com letras/alinhamento, visor fácil de passar (beiradas, balão só no miolo, deslizar acompanha o dedo), Visualizações com a fita dos flashes e as ações de cada pessoa, ícones sem cor nas Configurações do Flash. |
 | `t-salvos.mjs` | "+" do Flash na foto do perfil, Seguidores/Seguindo com abas, busca e filtros (não segue de volta, mútuos), Salvos com coleções e ícone dos atalhos do Explorar. |
+| `t-reclamacoes-perfil.mjs` | Reclamações: cartões, perfil da pessoa, voltar do celular e contas que batem (`claro`, `360`; antes, `dados-reclamacoes.mjs`). Fotos: `_ver-reclamacoes.mjs` |
 | `t-negocios.mjs` | Meus negócios: topo com os 4 tipos, cartões dos perfis (completude, compartilhar), cartões de criar com a cor de cada classe e formulário que muda de cor/textos pelo tipo (`dark` ou `light`). |
 | `t-insights-neg.mjs` | Perfil de negócio com Instagram, site, CNPJ (validado), horário por dia e promoção/cupom; visitas e ações dos clientes (WhatsApp, Instagram, cupom, imóvel visto) contadas em `neg_stats`; cartão, estatísticas do negócio (KPIs, funil, origens, mapa de calor, Excel) e "Seus negócios" nas estatísticas do perfil. Precisa das regras do main. |
 | `t-outra-cat.mjs` | "Outra (escrever)" em Freelances (área), Delivery (categoria) e Imóveis (tipo do anúncio): campo aparece, salvar vazio avisa, o texto vira tag e filtro próprio na página. Com as regras antigas o anúncio salva sem o texto. |
