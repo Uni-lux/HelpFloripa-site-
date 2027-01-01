@@ -11,7 +11,7 @@ Testes: t-negocios t-negocios-servidor t-planos-servidor t-pagamento-dobro t-ped
 ## Decidido pelo dono (não desfazer)
 - Reclamações: amarelo, com cartões; lugar e área numa gaveta. Não voltar à versão cinza nem às fileiras de filtros.
 - Meus negócios: cor só nos tipos para criar e no cartão do plano. Início com cartões COM foto, em caixa arredondada com borda (como nas vitrines), nos dois temas.
-- Ordem: 1 espaço pago a cada 5, no máximo 1 pagante nos 4 seguintes, Premium > Pro > Plus. Não mexer na organização dos cartões das vitrines sem ele pedir.
+- Ordem: 1 espaço pago a cada 5, no máximo 1 pagante nos 4 seguintes, Premium > Pro > Plus. Não mexer na organização dos cartões das vitrines sem ele pedir. "Mais bem avaliados" do Início segue essa mesma ordem justa, sem corte por nota ("Sistema justo", 01/01/2027).
 - Para anunciar, a conta precisa do selo de verificada. Sem plano: 1 perfil no ar, 3 itens, 1 foto, 1 imóvel, só chat e WhatsApp; plano vencido tem 3 dias de tolerância.
 - Primeira assinatura ganha 30 dias além do período pago; baixa renda, 50% em qualquer plano com comprovante. Promoção só com plano e nunca em Saúde.
 - Sem comissão. Foto da ponte só no topo do Início, por enquanto.
