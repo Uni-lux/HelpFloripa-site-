@@ -36,7 +36,7 @@ ok(vistos > 200, `"Carregar mais" busca as próximas no servidor: ${vistos} na t
 // Onde: com Recife escolhido aparecem os chips e o filtro pelo negócio.
 const chips = await b.locator("#ondeRec .chip").allTextContents();
 ok(chips.join("|") === "Todo o Brasil|PE|Recife/PE", "chips de lugar: " + chips.join(" · "));
-await b.locator("#ondeRec .chip", { hasText: "Recife" }).click();
+await b.click("#btnFiltrar"); await b.locator("#ondeRec .chip", { hasText: "Recife" }).click(); await b.click("#filtrosVer");
 await b.waitForTimeout(500);
 const tx = await b.textContent("#nTotalTx"), nRec = Number(await b.textContent("#nTotal"));
 ok(/Recife/.test(tx) && nRec > 0 && nRec < Number(antes), `filtro Recife: ${nRec} ${tx}`);

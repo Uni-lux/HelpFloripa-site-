@@ -366,7 +366,6 @@ function pintarPainelPessoa() {
   $("painelPessoa").hidden = !pessoa;
   $("visaoGeral").hidden = !!pessoa;
   $("filtrosRec").hidden = !!pessoa && doLado().length < 7;
-  $("filterChips").hidden = !!pessoa;
   if (!pessoa) return;
   const p = dadosPessoa(pessoa), rec = recebidasDe(pessoa).length, env = enviadasDe(pessoa).length;
   $("ppAv").replaceWith(Object.assign(avatar(p), { id: "ppAv" }));
@@ -734,10 +733,28 @@ $("maisRec").addEventListener("click", async () => {
   limite += POR_PAGINA; pintar();
 });
 function rotuloOnde() { const f = localDoSite(); return f.cidade ? `${f.cidade}${f.uf ? "/" + f.uf : ""}` : f.uf || ""; }
+// Lugar e área ficam numa gaveta; na página só o botão ao lado da busca e, com filtro ligado, uma etiqueta que limpa.
+function pintarFiltros() {
+  const f = localDoSite(), ativos = pessoa ? [] : [onde === "estado" ? f.uf : onde === "cidade" ? rotuloOnde() : "", classe === "todas" ? "" : nomeClasse(classe)].filter(Boolean);
+  $("btnFiltrar").hidden = !!pessoa;
+  $("btnFiltrar").classList.toggle("ligado", !!ativos.length);
+  $("filtrosQtd").hidden = !ativos.length; $("filtrosQtd").textContent = ativos.length;
+  $("filtrosAtivos").hidden = !ativos.length; $("filtrosAtivos").querySelector("span").textContent = ativos.join(" · ");
+  $("filtrosAtivos").setAttribute("aria-label", `Limpar filtros: ${ativos.join(", ")}`);
+  const n = filtradas().length;
+  $("filtrosVer").textContent = n ? `Ver ${plural(n, "reclamação", "reclamações")}` : "Nenhuma reclamação";
+}
+function fecharFiltros() { const m = $("filtrosModal"); if (m.hidden) return; m.hidden = true; m.classList.remove("aberto"); document.body.style.overflow = ""; $("btnFiltrar").focus({ preventScroll: true }); }
+$("btnFiltrar").addEventListener("click", () => { const m = $("filtrosModal"); m.hidden = false; m.classList.add("aberto"); document.body.style.overflow = "hidden"; $("filtrosFechar").focus(); });
+$("filtrosFechar").addEventListener("click", fecharFiltros);
+$("filtrosVer").addEventListener("click", fecharFiltros);
+$("filtrosModal").addEventListener("click", (e) => { if (e.target === $("filtrosModal")) fecharFiltros(); });
+$("filtrosAtivos").addEventListener("click", () => { onde = "brasil"; $("filterChips").querySelector('[data-filter="todas"]').click(); });
 // Chips "Todo o Brasil · Estado · Cidade" (só aparecem com um lugar escolhido no site).
 function pintarOnde() {
   const box = $("ondeRec"), f = localDoSite();
-  box.hidden = !!pessoa || !f.uf;
+  box.hidden = $("ondeTitulo").hidden = !!pessoa || !f.uf;
+  pintarFiltros();
   if (box.hidden) return;
   const ops = [["brasil", "Todo o Brasil"], ["estado", f.uf]];
   if (f.cidadeIbge || f.cidade) ops.push(["cidade", rotuloOnde()]);
@@ -757,7 +774,7 @@ $("btnAbrirReclamacao")?.addEventListener("click", () => { if (eu) escolherNegoc
 document.querySelectorAll("#meuPainel [data-lado]").forEach((b) => b.addEventListener("click", () => abrirPessoa(eu.uid, b.dataset.lado)));
 $("recFechar").addEventListener("click", fecharDetalhe);
 $("recModal").addEventListener("click", (e) => { if (e.target === $("recModal")) fecharDetalhe(); });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") fecharDetalhe(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") { fecharDetalhe(); fecharFiltros(); } });
 
 // ---------- início ----------
 (async function iniciar() {

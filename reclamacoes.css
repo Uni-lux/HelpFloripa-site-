@@ -53,12 +53,19 @@
 .rq-abas em { font-style: normal; font-size: 16px; font-weight: 800; }
 .rq-seg em { font-style: normal; font-size: 13px; opacity: .8; }
 .rq-abas [aria-selected="true"], .rq-seg [aria-selected="true"] { background: var(--am); color: var(--am-ink); font-weight: 800; }
-.rq-filtros { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 10px; }
-.rq-filtros .busca { max-width: none; height: 46px; box-sizing: border-box; margin: 0; padding: 0 14px; border: 1px solid var(--line); border-radius: 14px; box-shadow: none; background: var(--panel); }
-.rq-filtros .filter-chips { margin: 0; padding: 0; }
-.rq-filtros .chip { height: 38px; padding: 0 13px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font-size: 13.5px; font-weight: 650; }
-.rq-filtros .chip svg { color: var(--am-tx); }
-.rq-filtros .chip.active { border-color: var(--am); background: color-mix(in srgb, var(--am) 18%, var(--panel)); color: var(--am-tx); }
+.rq-filtros { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.rq-filtros .busca { flex: 1 1 170px; min-width: 0; max-width: none; height: 46px; box-sizing: border-box; margin: 0; padding: 0 14px; border: 1px solid var(--line); border-radius: 14px; box-shadow: none; background: var(--panel); }
+.rq-filtrar { position: relative; flex: none; width: 46px; height: 46px; display: grid; place-items: center; padding: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--text); cursor: pointer; }
+.rq-filtrar.ligado { border-color: var(--am); background: color-mix(in srgb, var(--am) 18%, var(--panel)); color: var(--am-tx); }
+.rq-filtrar b { position: absolute; top: -6px; right: -6px; min-width: 19px; height: 19px; display: grid; place-items: center; border-radius: 99px; background: var(--am); color: var(--am-ink); font-size: 12px; font-weight: 800; }
+.rq-ativo { max-width: 100%; min-height: 36px; display: inline-flex; align-items: center; gap: 7px; padding: 0 10px 0 13px; border: 0; border-radius: 99px; background: color-mix(in srgb, var(--am) 18%, transparent); color: var(--am-tx); font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer; }
+.rq-ativo span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rq-opcoes { gap: 10px; }
+.rq-opcoes h4 { margin: 0; font-size: 14.5px; font-weight: 800; }
+.rq-opcoes .filter-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; padding: 0; overflow: visible; }
+.rq-opcoes .chip { height: 42px; padding: 0 13px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font-size: 13.5px; font-weight: 650; }
+.rq-opcoes .chip svg { color: var(--am-tx); }
+.rq-opcoes .chip.active { border-color: var(--am); background: color-mix(in srgb, var(--am) 18%, var(--panel)); color: var(--am-tx); }
 
 /* ---------- cartão ---------- */
 .lista-rec { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 12px; margin-top: 14px; }
