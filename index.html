@@ -53,12 +53,12 @@
     })();
   </script>
   <link rel="stylesheet" href="categoria.css?v=29" />
-  <link rel="stylesheet" href="inicio.css?v=24" />
-  <link rel="stylesheet" href="vitrines-app.css?v=4" />
+  <link rel="stylesheet" href="inicio.css?v=25" />
+  <link rel="stylesheet" href="vitrines-app.css?v=5" />
   <script type="module" src="firebase.js"></script>
   <script type="module" src="auth-guard.js"></script>
   <script type="module" src="categoria.js?v=161"></script>
-  <script type="module" src="inicio.js?v=181"></script>
+  <script type="module" src="inicio.js?v=182"></script>
 </head>
 <body data-classe="inicio" class="vt-app com-barra">
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -167,7 +167,7 @@
       <div class="trilho" id="trilhoPerto"></div>
     </section>
 
-    <section class="secao-home carrossel" id="secTop" aria-labelledby="t-secTop">
+    <section class="secao-home carrossel" id="secTop" aria-labelledby="t-secTop" hidden>
       <div class="secao-cab">
         <div><h2 id="t-secTop">Mais bem avaliados</h2><p>Pelas notas dos clientes</p></div>
         <div class="setas"><button type="button" class="ant" aria-label="Anteriores"><svg class="i xs" aria-hidden="true"><use href="#i-seta"/></svg></button><button type="button" class="prox" aria-label="Próximos"><svg class="i xs" aria-hidden="true"><use href="#i-seta"/></svg></button></div>
@@ -203,7 +203,7 @@
       <div class="banner-pontos" id="bannerPontos"></div>
     </section>
 
-    <section class="secao-home carrossel" id="secSaude" aria-labelledby="t-secSaude">
+    <section class="secao-home carrossel" id="secSaude" aria-labelledby="t-secSaude" hidden>
       <div class="secao-cab">
         <div><h2 id="t-secSaude">Saúde</h2><p>Com registro no conselho. Emergência: 192</p></div>
         <div class="setas"><button type="button" class="ant" aria-label="Anteriores"><svg class="i xs" aria-hidden="true"><use href="#i-seta"/></svg></button><button type="button" class="prox" aria-label="Próximos"><svg class="i xs" aria-hidden="true"><use href="#i-seta"/></svg></button></div>
@@ -216,7 +216,7 @@
       <div class="cidades-chips" id="cidadesChips"></div>
     </section>
 
-    <section class="secao-home carrossel" id="secImoveis" aria-labelledby="t-secImoveis">
+    <section class="secao-home carrossel" id="secImoveis" aria-labelledby="t-secImoveis" hidden>
       <div class="secao-cab">
         <div><h2 id="t-secImoveis">Imóveis em destaque</h2><p>Direto com o anunciante</p></div>
         <div class="setas"><button type="button" class="ant" aria-label="Anteriores"><svg class="i xs" aria-hidden="true"><use href="#i-seta"/></svg></button><button type="button" class="prox" aria-label="Próximos"><svg class="i xs" aria-hidden="true"><use href="#i-seta"/></svg></button></div>
@@ -224,7 +224,7 @@
       <div class="trilho" id="trilhoImoveis"></div>
     </section>
 
-    <section class="secao-home carrossel" id="secComunidade" aria-labelledby="t-secComunidade">
+    <section class="secao-home carrossel" id="secComunidade" aria-labelledby="t-secComunidade" hidden>
       <div class="secao-cab">
         <div><h2 id="t-secComunidade">Na Comunidade</h2><p>De graça, entre vizinhos</p><span class="cm-aviso-venda">Proibido vender ou cobrar</span></div>
         <div class="setas"><button type="button" class="ant" aria-label="Anteriores"><svg class="i xs" aria-hidden="true"><use href="#i-seta"/></svg></button><button type="button" class="prox" aria-label="Próximos"><svg class="i xs" aria-hidden="true"><use href="#i-seta"/></svg></button></div>
@@ -234,7 +234,7 @@
       <a class="cm-ver-tudo" href="comunidade.html">Ver tudo na Comunidade ›</a>
     </section>
 
-    <section class="secao-home" aria-labelledby="tAnuncie">
+    <section class="secao-home" id="secAnuncie" aria-labelledby="tAnuncie">
       <div class="secao-cab"><div><h2 id="tAnuncie">Anuncie aqui</h2><p>Sem comissão. 30 dias grátis na primeira assinatura.</p></div></div>
       <div class="anuncie">
         <a class="servicos" href="negocios.html?tipo=servicos"><svg class="i" aria-hidden="true"><use href="#i-servicos"/></svg><strong>Meu trabalho</strong></a>

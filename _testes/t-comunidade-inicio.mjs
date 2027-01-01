@@ -32,7 +32,7 @@ await p.emulateMedia({ colorScheme: "dark" });
 await p.waitForTimeout(2500);
 const lidosAntes = await p.locator("#trilhoComunidade .cm-mini").count();
 ok(lidosAntes === 0, "Comunidade só carrega quando a seção chega perto da tela (antes de rolar: " + lidosAntes + ")");
-await p.locator("#secComunidade").scrollIntoViewIfNeeded();
+await p.locator("#secAnuncie").scrollIntoViewIfNeeded(); // a seção fica escondida até ter conteúdo; quem avisa é a vizinha
 await p.waitForSelector("#secComunidade:not([hidden]) .cm-mini", { timeout: 30000 });
 await p.waitForTimeout(1500);
 await p.locator("#secSaude").scrollIntoViewIfNeeded(); await p.waitForTimeout(500);
