@@ -1,4 +1,4 @@
-# Help Floripa — roteiro do que fazer (atualizado em 19/12/2026)
+# Help Floripa — roteiro do que fazer (atualizado em 01/01/2027)
 
 Regra para não ficar corrigindo para sempre: **uma etapa por vez, um PR por área, e só passa para a próxima quando a
 anterior estiver marcada como pronta.** Marcar [x] quando o dono confirmar.
@@ -46,11 +46,11 @@ Legenda: **(você)** = só o dono faz · **(eu)** = o Claude faz · **(juntos)**
 - [x] **(juntos)** E-mails próprios conferidos de verdade (19/12/2026): domínio do Resend só ficou **Verificado** em
       19/12 01:26 (antes estava "Não iniciado"); domínio `helpfloripa.com.br` em Domínios autorizados do Firebase; PRs
       #295, #296 e #297 mesclados (e-mail reorganizado, abrir o e-mail no aplicativo, páginas de senha numa tela só).
-- [ ] **(você)** Publicar de novo o e-mail reorganizado do PR #297: `cd ~/hf && git fetch origin && git reset --hard
+- [x] **(você)** Publicar de novo o e-mail reorganizado do PR #297: `cd ~/hf && git fetch origin && git reset --hard
       origin/main` e `FUNCTIONS_DISCOVERY_TIMEOUT=120 npx firebase-tools@latest deploy --only functions:emailConta`.
 - [x] **(você)** Páginas de acesso no computador: decidido manter as DUAS colunas (19/12/2026); as 3 do e-mail voltaram.
 - [ ] **(você responde)** Foto do remetente no Gmail (BIMI) fica para depois?
-- [ ] **(você)** Publicar as regras (9 partes em `_regras/`, 1259 testes): reconexão das ligações (`chamadas.reoferta/reresposta`).
+- [x] **(você)** Publicar as regras (9 partes em `_regras/`, 1259 testes): reconexão das ligações (`chamadas.reoferta/reresposta`).
 - [x] **(você)** Notificações com o app/site fechado (chave mandada e posta no site em 19/12/2026): gerar a chave Web Push (Firebase → Configurações do projeto → Cloud
       Messaging → Configuração da Web → Gerar par de chaves) e mandar a chave PÚBLICA. (O app Android já tem: segredo
       GOOGLE_SERVICES_JSON no GitHub desde 14/12, o APK compilado sai "com notificações".)
@@ -59,6 +59,8 @@ Legenda: **(você)** = só o dono faz · **(eu)** = o Claude faz · **(juntos)**
 - [ ] **(você)** Auditoria de 21/12/2026 (8 partes), depois de mesclar o PR das correções: publicar as funções (planos,
       pagamento, corrida e App Check). Não há regra nova do Firestore.
 - [x] **(eu)** Aba Chamadas: perdidas antigas contando como novas (22/12/2026).
+- [x] **(você)** 12 funções publicadas em 01/01/2027, segundo o dono: apagarConta, moderacao, montarResumoPainel,
+      resumoPainel, documentos, horaCerta, perfil, planos, roubos, suporte, entrar e emailConta.
 
 ## Etapa 2 — Conferir o que está no ar (juntos, com duas contas)
 **Conferida pelo Claude com duas contas no ambiente de teste em 25/12/2026: tudo passou.** Falta só a vida real, no celular.
