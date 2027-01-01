@@ -15,7 +15,7 @@ import { fontesDoSino, lerFonte } from "./sino-fontes.js?v=2";
 import { criarLista, svg, toastNt, menuNt, esqueletoNt } from "./avisos-lista.js?v=31";
 import { textoAviso, detalheEnquete, guardarCopia, lerCopia, criarMiniaturas } from "./avisos-copia.js?v=2";
 import { casca } from "./quadro-rede.js?v=7";
-import { ligarPuxar } from "./puxar-atualizar.js?v=30";
+import { ligarPuxar } from "./puxar-atualizar.js?v=31";
 import { haNovidade } from "./novidades.js?v=1";
 
 const ms = (ts) => ts?.toMillis?.() ?? (typeof ts === "number" ? ts : 0);

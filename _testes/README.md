@@ -56,6 +56,7 @@ Capturas de tela, Excel baixados e logs ficam em `saida/` (fora do git).
 | `t-inicio-novo.mjs` | Início: busca única, capas sem foto repetida, menu enxuto e a barra de 6 ícones (partes `busca`, `pagina`, `rede`, juntas) |
 | `t-inicio-aba.mjs` | Início como aba da rede (cópia na hora, servidor preso), barra de baixo parada, menu lateral e botões que vão direto ao destino (partes `aba`, `barra`, `menu`, `direto`, `preso`; `claro`) |
 | `t-marca-uni.mjs` | Topo da rede: marca Uni no Diário, abas em texto, bolinha do flash do mesmo tamanho |
+| `t-reclamacoes-app.mjs` | Reclamações: abre com a cópia do aparelho com o servidor lento e a tela do app (de mentira). Rodar seed e dados-reclamacoes antes; partes `rapido`, `app`, `claro`. |
 | `t-reclamacoes-perfil.mjs` | Reclamações: cartões, perfil da pessoa, voltar do celular e contas que batem (`claro`, `360`; antes, `dados-reclamacoes.mjs`). Fotos: `_ver-reclamacoes.mjs` |
 | `t-negocios.mjs` | Meus negócios: lista, página do negócio, formulário em assuntos, planos (`pagina`, com `claro` e `360`) e a tela desenhada pelo app (`app`). |
 | `t-publicar.mjs` | Nova publicação: cada tipo e cada ferramenta, até a gravação (`STORAGE=1`, `claro`) |

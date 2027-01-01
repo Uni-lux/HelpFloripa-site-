@@ -5,7 +5,7 @@ const { browser, ctx } = await navegador({ mobile: w < 900 }); await ctx.addInit
 if (ANTES) await ctx.route(/\/(reclamacoes\.html|reclamacoes\.js|info\.css|categoria\.css)(\?.*)?$/, (r) => { const f = new URL(r.request().url()).pathname.slice(1); return r.fulfill({ body: readFileSync(`${ANTES}/${f}`), contentType: f.endsWith("html") ? "text/html" : f.endsWith("js") ? "text/javascript" : "text/css" }); });
 const p = await entrar(ctx, "bruno"); p.setDefaultTimeout(8000); p.on("pageerror", (e) => console.log("ERRO", e.message)); await p.setViewportSize({ width: w, height: 800 }); let n = 0;
 const foto = async (nome, full = true) => { await p.waitForTimeout(700); await p.screenshot({ path: `saida/recl/${String(++n).padStart(2, "0")}-${nome}${s}.png`, fullPage: full }); const v = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); if (v > 0) console.log("passa da largura", nome, v); };
-const vai = async (u) => { await p.goto(BASE + u); await p.waitForSelector("#listaRec .rec-card, #listaRec .lista-vazia strong, .rq-anel"); await p.waitForTimeout(600); };
+const vai = async (u) => { await p.goto(BASE + u); await p.waitForSelector("#listaRec .rec-card, #listaRec .lista-vazia strong, .rq-anel"); await p.waitForTimeout(900); };
 await vai("reclamacoes.html"); await foto("todas");
 await p.locator(".rec-card").first().click(); await foto("detalhe", false);
 await vai(`reclamacoes.html?pessoa=${U.bruno}`); await foto("meu-perfil");

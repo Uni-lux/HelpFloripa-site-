@@ -17,13 +17,13 @@
 // Avisos da equipe (avisos/{id}); ?aviso=ID abre um aviso e ?chamado=ID um chamado
 // (links das notificações). Abrir marca como lido (avisos.lidoEm / usuarios.suporteLido).
 // =====================================================
-import { $, el, icone, toast, erroAmigavel, abrirFolha, fecharFolha, abrirOpcoes, linhaPessoa, fb, eu, dados, iniciarRede } from "./rede.js?v=281";
+import { $, el, icone, toast, erroAmigavel, abrirFolha, fecharFolha, abrirOpcoes, linhaPessoa, fb, eu, dados, iniciarRede } from "./rede.js?v=282";
 import { SUPORTE, seloOficial, fotoSuporte, marcarChamadoLido } from "./avisos-equipe.js?v=3";
 import { buscarPessoas } from "./pessoas.js?v=11";
 import { abrirDenuncia } from "./denuncias.js?v=34";
 import { irPagina, ligarQuadro } from "./quadro-rede.js?v=7";
-import { ligarDeslizarFlash } from "./deslizar-flash.js?v=31";
-import { ligarTelaNativa } from "./tela-nativa.js?v=23";
+import { ligarDeslizarFlash } from "./deslizar-flash.js?v=32";
+import { ligarTelaNativa } from "./tela-nativa.js?v=24";
 import { ligarVoltar } from "./voltar.js?v=34";
 import { prepararAnexo, blocoAnexo, previaAnexo, aceitos } from "./anexos-suporte.js?v=3";
 import { PRIORIDADES, prioridadeDe, prioridadeChamado, textoPrevisao, MAX_ABERTOS } from "./suporte-fila.js?v=2";

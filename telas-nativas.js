@@ -3,8 +3,8 @@
 // Mesmo combinado do Mensagens (msgs-nativa.js): a tela do app fica POR CIMA do quadro e acima da barra de baixo, que continua a da página;
 // tocar, deslizar e voltar mostram sempre a mesma. O desenho vem da própria página (tela-nativa.js): um modelo só.
 // O app guarda a última cópia do seu Perfil: ele abre na hora, e a página assume quando termina de carregar.
-import { camadaAberta } from "./deslizar-flash.js?v=31";
-import { nativaLigada } from "./msgs-nativa.js?v=21";
+import { camadaAberta } from "./deslizar-flash.js?v=32";
+import { nativaLigada } from "./msgs-nativa.js?v=22";
 
 // false = o Perfil e as Configurações da página, como antes (vale sem app novo); true = junto com o Mensagens do app.
 const PERFIL_NATIVO = true;
@@ -12,7 +12,7 @@ const PERFIL_NATIVO = true;
 // Quadro → páginas dele que o app desenha (página → nome da tela; a 1ª é a da aba).
 const QUADROS = {
   perfil: { "usuarios.html": "perfil", "configuracoes.html": "config", "social.html": "social" },
-  pagina: { "suporte.html": "suporte", "notas.html": "notas", "configuracoes.html": "config", "social.html": "social", "notificacoes.html": "avisos", "negocios.html": "negocios", "presentes.html": "presentes", "alertas.html": "help" }, // 27/12/2026: abertas por cima da aba (rede-app.js abrirPagina); servem para qualquer app com as telas
+  pagina: { "suporte.html": "suporte", "notas.html": "notas", "configuracoes.html": "config", "social.html": "social", "notificacoes.html": "avisos", "negocios.html": "negocios", "presentes.html": "presentes", "alertas.html": "help", "reclamacoes.html": "reclamacoes" /* 01/01/2027 */ }, // 27/12/2026: abertas por cima da aba (rede-app.js abrirPagina); servem para qualquer app com as telas
   mural: { "mural.html": "comunidade" }, // 27/12/2026
   feed: { "feed.html": "diario" }, // e "explorar", no mesmo quadro (27/12/2026). 26/12/2026: precisa do app com TelaRetrato versão 2 (rolagem avisada, dois toques, vídeo)
 };
@@ -28,8 +28,8 @@ export function ligarTelasNativas(op) {
   const TELAS = QUADROS[op.id], PAG = Object.keys(TELAS)[0], NOME = TELAS[PAG], eu = {};
   // Com endereço comprido é outra coisa (o perfil ou o diário de outra pessoa): fica na página. A aba do Meu diário não conta.
   // As de OUTRA pessoa (o perfil e o Meu diário dela) têm nome próprio, e o app não guarda o desenho: seria o da pessoa anterior.
-  const OUTRA = /Outr[ao]$|^outro$/, dela = (l) => (op.id === "perfil" && /^\?perfil=[\w-]+$/.test(l.search)) || (op.id === "pagina" && arq(l) === "social.html" && /^\?uid=[\w-]+$/.test(l.search));
-  const daTela = (l) => !!TELAS[arq(l)] && (dela(l) || (op.id === "pagina" && /^(suporte|notas|notificacoes|negocios|alertas)\.html$/.test(arq(l))) || !l.search || (arq(l) === "social.html" && l.search === "?aba=conexoes") || (op.id === "feed" && /^\?aba=(diario|explorar|registros)$/.test(l.search)));
+  const OUTRA = /Outr[ao]$|^outro$/, dela = (l) => (op.id === "perfil" && /^\?perfil=[\w-]+$/.test(l.search)) || (op.id === "pagina" && arq(l) === "social.html" && /^\?uid=[\w-]+$/.test(l.search)) || (op.id === "pagina" && arq(l) === "reclamacoes.html" && /[?&](pessoa|negocio|aba)=/.test(l.search));
+  const daTela = (l) => !!TELAS[arq(l)] && (dela(l) || (op.id === "pagina" && /^(suporte|notas|notificacoes|negocios|alertas|reclamacoes)\.html$/.test(arq(l))) || !l.search || (arq(l) === "social.html" && l.search === "?aba=conexoes") || (op.id === "feed" && /^\?aba=(diario|explorar|registros)$/.test(l.search)));
   let P = PERFIL_NATIVO ? cap() : null;
   let versao = 1, vidro = false, saindo = 0;
   const tem = {}; // telas que o app já tem para mostrar
@@ -48,7 +48,7 @@ export function ligarTelasNativas(op) {
     } catch { return false; }
   };
   // Notas e Suporte não têm a barra de baixo (o lugar é de quem escreve): a tela do app vai até o fim.
-  const semBarra = () => /^(notas|suporte)$/.test(chegandoEm());
+  const semBarra = () => /^(notas|suporte|reclamacoes|reclOutra)$/.test(chegandoEm());
   const alturaBarra = () => { if (op.id === "pagina" && semBarra()) return 0; try { const r = w()?.document.getElementById("barraRede")?.getBoundingClientRect(); if (r?.height && innerHeight) { const x = r.height / innerHeight; por("hf-msgs-base", String(x)); return x; } } catch {} return Math.min(.3, Number(ler("hf-msgs-base")) || 0); };
 
   function preparar() {
@@ -62,7 +62,7 @@ export function ligarTelasNativas(op) {
     })());
   }
   // Que tela a página que está carregando vai mostrar (o quadro novo ainda está vazio: pelo endereço pedido).
-  const chegandoEm = () => { try { const q = op.quadro(), j = q.contentWindow.location, l = j.href === "about:blank" ? new URL(q.getAttribute("src") || "", location.href) : j; if (dela(l)) return op.id === "perfil" ? "outro" : "socialOutra"; return op.id === "feed" && /^\?aba=explorar$/.test(l.search) ? "explorar" : TELAS[arq(l)] || ""; } catch { return ""; } };
+  const chegandoEm = () => { try { const q = op.quadro(), j = q.contentWindow.location, l = j.href === "about:blank" ? new URL(q.getAttribute("src") || "", location.href) : j; if (dela(l)) return op.id === "perfil" ? "outro" : arq(l) === "reclamacoes.html" ? "reclOutra" : "socialOutra"; return op.id === "feed" && /^\?aba=explorar$/.test(l.search) ? "explorar" : TELAS[arq(l)] || ""; } catch { return ""; } };
   const lembra = (u) => !!P && pronta && ligada() && daTela(u) && !dela(u) && !!tem[TELAS[arq(u)]];
   // Enquanto a página carrega: a tela dela que o app já tem ou, indo do Perfil para as Configurações, a que estava (sem piscar); por até 9 s.
   const modo = () => {

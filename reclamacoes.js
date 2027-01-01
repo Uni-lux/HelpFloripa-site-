@@ -11,19 +11,24 @@
 // - Sempre com o nome da pessoa, nunca "o negócio".
 // =====================================================
 import { fotoSegura, conferirEmail, emailPendente, MSG_EMAIL } from "./seguranca.js?v=8";
-import { estrelas, lerResumos } from "./avaliacoes.js?v=34";
+import { lerResumos } from "./avaliacoes.js?v=34";
 import { abrirQueixa, responderQueixa, resolverQueixa, semResposta, MOTIVOS, PRAZO_DIAS } from "./queixas.js?v=57";
-import { NOMES_TIPO, PAGINA_TIPO } from "./vitrine.js?v=176";
-import { docsComValidade, docsPorIds } from "./leituras.js?v=9";
+import { NOMES_TIPO, PAGINA_TIPO } from "./vitrine.js?v=177";
+import { docsComValidade, docsPorIds, buscarDeNovo } from "./leituras.js?v=9";
 import { semPausados } from "./planos-base.js?v=18";
 import { chamarFuncao } from "./funcoes.js?v=9";
 import { lerLocal, noLocal, aoMudarLocal } from "./local-escolhido.js?v=3";
+
+import { lerCopia, guardarCopia, textoDaCopia } from "./copia-lista.js?v=1";
+import { ligarTelaNativa } from "./tela-nativa.js?v=24";
+import { ligarQuadro, casca } from "./quadro-rede.js?v=7";
+import { ligarPuxar } from "./puxar-atualizar.js?v=31";
 
 const $ = (id) => document.getElementById(id);
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
 const ms = (ts) => ts?.toMillis?.() ?? 0;
 const data = (ts) => { const d = ts?.toDate?.(); return d ? d.toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" }) : ""; };
-const dataCurta = (ts) => { const d = ts?.toDate?.(); return d ? d.toLocaleDateString("pt-BR", { day: "2-digit", month: "short" }) : ""; };
+const dataCurta = (ts) => { const d = ts?.toDate?.(); return d ? d.toLocaleDateString("pt-BR", { day: "numeric", month: "short", ...(d.getFullYear() !== new Date().getFullYear() && { year: "numeric" }) }).replace(/\./g, "").replace(/ de /g, " ") : ""; };
 const iniciais = (n) => { const p = String(n || "?").trim().split(/\s+/); return ((p[0]?.[0] || "?") + (p.length > 1 ? p[p.length - 1][0] : "")).toUpperCase(); };
 const primeiro = (n) => String(n || "").trim().split(/\s+/)[0] || "";
 const COR = { servicos: "var(--c-servicos)", delivery: "var(--c-delivery)", lojinha: "var(--c-lojinha)", imoveis: "var(--c-imoveis)", saude: "#0fb5a6", automotivo: "#f5b301" };
@@ -33,7 +38,8 @@ const CLASSE_ST = { pendente: "pend", respondida: "resp", resolvida: "resolv" };
 const POR_PAGINA = 18;
 const url = new URLSearchParams(location.search);
 
-let fb = null, eu = null;
+let fb = null, eu = null, telaApp = null;
+let entrou; const comFirebase = new Promise((ok) => { entrou = ok; }); // a lista guardada aparece antes de o Firebase abrir
 let todas = [];                 // reclamações carregadas
 const respostas = new Map();    // id da avaliação -> resposta
 const negocios = new Map();     // negocioId -> dados
@@ -44,6 +50,7 @@ let negocioSo = "";            // no perfil: só as reclamações deste negócio
 const negociosDe = new Map();   // uid -> { lista, notas } (os negócios no ar da pessoa)
 
 function toast(t) {
+  if (telaApp?.cobre()) { window.__hfTelaApp.aviso(t); return; }
   const d = el("div", "vt-toast", String(t ?? "").replace(/(R\$|\d)\s+(?=\S)/g, "$1\u00a0"));
   Object.assign(d.style, { position: "fixed", left: "50%", bottom: "24px", transform: "translateX(-50%)", zIndex: 9300, padding: "12px 18px", borderRadius: "12px", background: "var(--text)", color: "var(--panel)", fontWeight: 700, maxWidth: "min(calc(100% - 32px), 440px)", width: "max-content", textAlign: "center", lineHeight: 1.35, textWrap: "balance" });
   document.body.appendChild(d);
@@ -92,10 +99,14 @@ function linkVitrine(r) {
 // Nacional: as 100 mais recentes do Brasil (avaliações 1–2 e reclamações abertas), com "Carregar mais" buscando
 // as próximas no servidor, e SEMPRE as suas (e as da pessoa do painel) por consulta própria — antes o seu
 // painel só via o que estivesse entre as 450 carregadas do país inteiro. Cada lista vale 5 min no aparelho.
-const V = 5 * 60000, LIM = 100;
+// 01/01/2027 (relato do dono: "demorando demais"): lia 100 + 100 de uma vez e só desenhava no fim; nota antiga guarda a foto de quem deu
+// dentro dela (até 200 KB cada). Agora abre com a última lista guardada no aparelho; sem ela, as 10 primeiras aparecem assim que chegam.
+const V = 5 * 60000, LIM1 = 10, LIM = 30;
 const carregadas = new Map();   // id -> reclamação (sem repetir)
 const pessoasLidas = new Set(); // uids com as recebidas/enviadas já lidas
 let fimAval = null, fimQx = null, temMais = false, ordenado = true;
+// As duas coleções vêm em páginas separadas: o que é mais antigo que o fim de uma delas espera a próxima página (senão entraria no meio da lista depois).
+const corte = () => Math.max(fimAval ? ms(fimAval.data().criadoEm) : 0, fimQx ? ms(fimQx.data().abertaEm) : 0);
 
 function deQueixa(d) {
   const q = d.data(), id = "q_" + d.id;
@@ -106,18 +117,19 @@ const deAval = (d) => ({ id: d.id, ...d.data() });
 const baixa = (r) => r.tipo === "negocio" && (r.nota === 1 || r.nota === 2);
 
 // Respostas, negócios e perfis só do que ainda não foi lido, em lote (30 por consulta).
-async function completar(novas) {
-  const idsAval = novas.filter((r) => r.origem !== "queixa" && !respostas.has(r.id)).map((r) => r.id);
-  const ids = [...new Set(novas.map((r) => r.negocioId).filter((id) => id && !negocios.has(id)))];
-  const uids = [...new Set([...novas.flatMap((r) => [r.alvoId, r.autorId]), pessoa, eu.uid].filter((u) => u && !pessoas.has(u)))];
+async function completar(novas, tudo = false) {
+  const falta = (mapa, id) => id && (tudo || !mapa.has(id));
+  const idsAval = novas.filter((r) => r.origem !== "queixa" && falta(respostas, r.id)).map((r) => r.id);
+  const ids = [...new Set(novas.map((r) => r.negocioId).filter((id) => falta(negocios, id)))];
+  const uids = [...new Set([...novas.flatMap((r) => [r.alvoId, r.autorId]), pessoa, eu.uid].filter((u) => falta(pessoas, u)))];
   const [resp, negs, perfs] = await Promise.all([
     docsPorIds(fb, "reclamacoes", idsAval, 60000).catch(() => new Map()),
-    docsPorIds(fb, "negocios", ids, 30 * 60000).catch(() => new Map()),
-    docsPorIds(fb, "perfis_publicos", uids, 10 * 60000).catch(() => new Map())
+    docsPorIds(fb, "negocios", ids, 30 * 60000).catch(() => null),
+    docsPorIds(fb, "perfis_publicos", uids, 10 * 60000).catch(() => null)
   ]);
-  resp.forEach((d, id) => { if (d) respostas.set(id, d); });
-  ids.forEach((id) => { const n = negs.get(id); negocios.set(id, n ? { id, ...n } : { id, tipo: id.split("_").pop() }); });
-  uids.forEach((u) => pessoas.set(u, perfs.get(u) || { excluido: true })); // sem perfil público = conta excluída
+  resp.forEach((d, id) => { if (d) respostas.set(id, d); else respostas.delete(id); });
+  if (negs) ids.forEach((id) => { const n = negs.get(id); negocios.set(id, n ? { id, ...n } : { id, tipo: id.split("_").pop() }); });
+  if (perfs) uids.forEach((u) => pessoas.set(u, perfs.get(u) || { excluido: true })); // sem perfil público = conta excluída
 }
 function juntar(lista) {
   const novas = lista.filter((r) => r && !carregadas.has(r.id));
@@ -131,7 +143,7 @@ function juntar(lista) {
 // pessoa consulta antes de contratar).
 const incertas = new Set(); // "" = Brasil; uid = a pessoa
 const semServidor = (s) => s.falhou || (!s.docs.length && !!s.metadata?.fromCache);
-async function paginaBrasil() {
+async function paginaBrasil(lim = LIM) {
   const col = fb.collection(fb.db, "avaliacoes"), qcol = fb.collection(fb.db, "queixas");
   const seguinte = !!(fimAval || fimQx);
   const qAval = [fb.where("tipo", "==", "negocio"), fb.where("nota", "in", [1, 2]), fb.orderBy("criadoEm", "desc")];
@@ -139,10 +151,10 @@ async function paginaBrasil() {
   let av, qx;
   try {
     [av, qx] = await Promise.all([
-      seguinte ? (fimAval ? fb.getDocs(fb.query(col, ...qAval, fb.startAfter(fimAval), fb.limit(LIM))) : { docs: [] })
-        : docsComValidade(fb, "recl-av", fb.query(col, ...qAval, fb.limit(LIM)), V),
-      seguinte ? (fimQx ? fb.getDocs(fb.query(qcol, ...qQx, fb.startAfter(fimQx), fb.limit(LIM))) : { docs: [] })
-        : docsComValidade(fb, "recl-qx", fb.query(qcol, ...qQx, fb.limit(LIM)), V).catch(() => fb.getDocs(fb.query(qcol, fb.limit(LIM)))).catch(() => ({ docs: [] }))
+      seguinte ? (fimAval ? fb.getDocs(fb.query(col, ...qAval, fb.startAfter(fimAval), fb.limit(lim))) : { docs: [] })
+        : docsComValidade(fb, "recl-av" + lim, fb.query(col, ...qAval, fb.limit(lim)), V),
+      seguinte ? (fimQx ? fb.getDocs(fb.query(qcol, ...qQx, fb.startAfter(fimQx), fb.limit(lim))) : { docs: [] })
+        : docsComValidade(fb, "recl-qx" + lim, fb.query(qcol, ...qQx, fb.limit(lim)), V).catch(() => fb.getDocs(fb.query(qcol, fb.limit(lim)))).catch(() => ({ docs: [] }))
     ]);
   } catch (e) {
     // Sem o índice (tipo + nota + criadoEm) ainda criado: as de antes, sem ordem e sem "carregar mais".
@@ -150,16 +162,16 @@ async function paginaBrasil() {
     console.warn("[Reclamações] sem o índice, lendo sem ordem:", e?.code || e);
     ordenado = false;
     const [n1, n2, q] = await Promise.all([
-      docsComValidade(fb, "recl-n1", fb.query(col, fb.where("tipo", "==", "negocio"), fb.where("nota", "==", 1), fb.limit(LIM)), V),
-      docsComValidade(fb, "recl-n2", fb.query(col, fb.where("tipo", "==", "negocio"), fb.where("nota", "==", 2), fb.limit(LIM)), V),
-      docsComValidade(fb, "recl-qx", fb.query(qcol, ...qQx, fb.limit(LIM)), V).catch(() => ({ docs: [] }))
+      docsComValidade(fb, "recl-n1", fb.query(col, fb.where("tipo", "==", "negocio"), fb.where("nota", "==", 1), fb.limit(60)), V),
+      docsComValidade(fb, "recl-n2", fb.query(col, fb.where("tipo", "==", "negocio"), fb.where("nota", "==", 2), fb.limit(60)), V),
+      docsComValidade(fb, "recl-qx", fb.query(qcol, ...qQx, fb.limit(60)), V).catch(() => ({ docs: [] }))
     ]);
     av = { docs: [...n1.docs, ...n2.docs], incerto: semServidor(n1) && semServidor(n2) }; qx = q;
   }
   if (!seguinte) { if (semServidor(av) || av.incerto) incertas.add(""); else incertas.delete(""); }
   if (ordenado) {
-    fimAval = av.docs.length === LIM ? av.docs[av.docs.length - 1] : null;
-    fimQx = qx.docs.length === LIM ? qx.docs[qx.docs.length - 1] : null;
+    fimAval = av.docs.length === lim ? av.docs[av.docs.length - 1] : null;
+    fimQx = qx.docs.length === lim ? qx.docs[qx.docs.length - 1] : null;
     temMais = !!(fimAval || fimQx);
   }
   return [...av.docs.map(deAval), ...qx.docs.map(deQueixa)];
@@ -182,21 +194,72 @@ async function daPessoa(uid) {
   return [...[...ar.docs, ...ae.docs].map(deAval).filter(baixa), ...[...qr.docs, ...qe.docs].map(deQueixa)];
 }
 
+const prazo = (p, t) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error("demorou")), t))]);
+// Leitura que não volta (várias abas abertas dividem a cópia do Firebase e às vezes a principal nunca responde): religa a conexão e pede de novo.
+async function insistir(fn) {
+  for (let i = 0; ; i++) {
+    try { return await prazo(fn(), i ? 14000 : 7000); }
+    catch (e) {
+      console.warn("[Reclamações]", e?.message || e); if (i > 1) throw e;
+      if (e?.message === "demorou") try { window.__hfReconectar?.("Reclamações sem resposta"); } catch {}
+      await new Promise((ok) => setTimeout(ok, i ? 2500 : 500));
+    }
+  }
+}
+// "Brasil" e a pessoa chegam separados, e cada um aparece assim que chega.
+let leuBrasil = false, vezCarga = 0;
+const prontas = new Set(); // pessoas com tudo na tela
 async function carregar() {
-  carregadas.clear(); pessoasLidas.clear(); fimAval = fimQx = null; temMais = false;
-  const [brasil, minhas, dele] = await Promise.all([paginaBrasil(), daPessoa(eu.uid), daPessoa(pessoa), lerNegociosDe(pessoa)]);
-  await completar(juntar([...brasil, ...minhas, ...dele]));
-  contarNoSite();
+  const vez = ++vezCarga, copia = carregadas.size > 0, antes = new Set(carregadas.keys()), vistas = new Set(); let falhou = null;
+  pessoasLidas.clear(); negociosDe.clear(); fimAval = fimQx = null; temMais = false; ordenado = true;
+  const chegou = async (lista) => {
+    await insistir(() => completar(lista, true)); if (vez !== vezCarga) return;
+    lista.forEach((r) => { vistas.add(r.id); carregadas.set(r.id, r); }); juntar([]);
+  };
+  const daVez = async (uid) => { if (!uid) return; const [l] = await insistir(() => { pessoasLidas.delete(uid); return Promise.all([daPessoa(uid), uid === pessoa ? lerNegociosDe(uid) : null]); }); await chegou(l); prontas.add(uid); if (vez === vezCarga && !copia) pintar(); };
+  await Promise.all([
+    insistir(() => { fimAval = fimQx = null; return paginaBrasil(copia ? LIM : LIM1); }).then(chegou).then(() => { leuBrasil = true; if (vez === vezCarga && !copia) pintar(); }),
+    daVez(eu.uid), pessoa !== eu.uid ? daVez(pessoa) : lerNegociosDe(pessoa)
+  ].map((p) => p?.catch?.((e) => { falhou = e; })));
+  if (vez !== vezCarga) return;
+  if (falhou) { if (!leuBrasil) incertas.add(""); leuBrasil = true; if (pessoa && !prontas.has(pessoa)) { prontas.add(pessoa); incertas.add(pessoa); } pintar(); return; } // fica o que já estava na tela
+  antes.forEach((id) => { if (!vistas.has(id)) carregadas.delete(id); }); juntar([]);
+  pintar(); guardar(); contarNoSite(); encher();
 }
 async function carregarMais() {
-  const novas = juntar(await paginaBrasil());
-  await completar(novas);
+  const novas = await insistir(() => paginaBrasil());
+  await completar(novas); juntar(novas);
 }
-const faltaLer = (uid) => !!uid && (!pessoasLidas.has(uid) || !negociosDe.has(uid));
+// Situação ou lugar com pouca coisa entre as que já vieram: busca mais algumas páginas sozinha.
+let enchendo = false;
+async function encher(lista = filtradas, teto = 3) {
+  if (enchendo || pessoa) return; enchendo = true;
+  try { for (let i = 0; i < teto && temMais && !pessoa && lista().length < 8; i++) { await carregarMais(); pintar(); } } catch (e) { console.warn(e); }
+  enchendo = false;
+}
+
+// ---------- a última lista, guardada no aparelho ----------
+const COPIA = "reclamacoes", dataCopia = (seconds, nanoseconds) => ({ seconds, nanoseconds, toMillis: () => seconds * 1000 + Math.floor(nanoseconds / 1e6), toDate() { return new Date(this.toMillis()); } });
+// Só o que a tela usa, e sem as fotos que vêm dentro do texto.
+const escolher = (o, ks) => Object.fromEntries(ks.filter((k) => o?.[k] !== undefined && !(typeof o[k] === "string" && o[k].startsWith("data:") && o[k].length > 60000)).map((k) => [k, o[k]]));
+function guardar() {
+  const l = todas.filter((r, i) => i < 40 || r.alvoId === eu.uid || r.autorId === eu.uid).slice(0, 120), ids = new Set(l.map((r) => r.id)), us = new Set([eu.uid, ...l.flatMap((r) => [r.alvoId, r.autorId])]), ns = new Set(l.map((r) => r.negocioId));
+  const rs = l.map((r) => ({ ...escolher(r, ["id", "qid", "origem", "tipo", "negocioId", "alvoId", "autorId", "autorNome", "nota", "comentario", "motivo", "criadoEm"]), ...(r.dados && { dados: escolher(r.dados, ["status", "abertaEm", "criadoEm", "aberturas", "resposta", "respondidaEm", "resolvidaEm"]) }) }));
+  guardarCopia(COPIA, textoDaCopia({ uid: eu.uid, corte: corte(), negs: negociosDe.get(eu.uid) && { lista: negociosDe.get(eu.uid).lista.map((n) => escolher(n, ["id", "tipo", "nome", "foto"])), notas: { ...negociosDe.get(eu.uid).notas } }, r: rs, s: [...respostas].filter(([id]) => ids.has(id)), n: [...negocios].filter(([id]) => ns.has(id)).map(([id, n]) => [id, escolher(n, ["id", "tipo", "nome", "foto", "cidade", "uf", "cidadeIbge"])]), p: [...pessoas].filter(([id]) => us.has(id)).map(([id, p]) => [id, escolher(p, ["nome", "nickname", "fotoPerfil", "cidade", "uf", "cidadeIbge", "verificado", "criadoEm", "excluido"])]) }));
+}
+let corteCopia = 0;
+async function abrirCopia() {
+  const c = await lerCopia(COPIA, dataCopia); if (!c || eu || carregadas.size) return;
+  eu = { uid: c.uid, daCopia: true }; corteCopia = c.corte || 0;
+  c.s.forEach(([k, v]) => respostas.set(k, v)); c.n.forEach(([k, v]) => negocios.set(k, v)); c.p.forEach(([k, v]) => pessoas.set(k, v)); prontas.add(c.uid); if (c.negs) negociosDe.set(c.uid, c.negs);
+  juntar(c.r); leuBrasil = true; lerEndereco(); pintar(); window.__hfTelaPronta = true;
+}
+const faltaLer = (uid) => !!uid && !eu?.daCopia && (!pessoasLidas.has(uid) || !negociosDe.has(uid));
 async function garantirPessoa(uid) {
-  const [lidas] = await Promise.all([daPessoa(uid), lerNegociosDe(uid)]);
-  const novas = juntar(lidas);
-  if (novas.length || !pessoas.has(uid)) await completar(novas);
+  await comFirebase;
+  const [lidas] = await insistir(() => Promise.all([daPessoa(uid), lerNegociosDe(uid)]));
+  if (lidas.length || !pessoas.has(uid)) await completar(lidas);
+  juntar(lidas); prontas.add(uid);
 }
 
 // Os negócios no ar da pessoa e a nota de cada um (para o perfil dela aqui).
@@ -232,6 +295,7 @@ async function contarNoSite() {
 }
 
 // ---------- recortes ----------
+const limiteBrasil = () => (eu?.daCopia ? corteCopia : corte());
 const recebidasDe = (uid) => todas.filter((r) => r.alvoId === uid);
 const enviadasDe = (uid) => todas.filter((r) => r.autorId === uid);
 // Onde: Todo o Brasil, o estado ou a cidade escolhida no site (mesmo lugar do Início e das vitrines),
@@ -246,20 +310,15 @@ function noOnde(r) {
 }
 const doLado = () => (lado === "enviadas" ? enviadasDe(pessoa) : recebidasDe(pessoa));
 function base() {
-  if (!pessoa) return todas.filter(noOnde);
+  if (!pessoa) { const c = limiteBrasil(); return todas.filter((r) => ms(r.criadoEm) >= c && noOnde(r)); }
   return negocioSo && lado === "recebidas" ? doLado().filter((r) => r.negocioId === negocioSo) : doLado();
 }
 function filtradas() {
-  return base().filter((r) => {
-    if (aba !== "todas" && estado(r) !== aba) return false;
-    if (!pessoa && classe !== "todas" && tipoDe(r) !== classe) return false;
-    if (termo) {
-      const a = alvo(r), b = autor(r);
-      const t = [a.nome, a.perfil, b.nome, r.comentario, respostas.get(r.id)?.texto].join(" ").toLowerCase();
-      if (!t.includes(termo)) return false;
-    }
-    return true;
-  });
+  return base().filter((r) => (aba === "todas" || estado(r) === aba) && (pessoa || classe === "todas" || tipoDe(r) === classe));
+}
+const semAcento = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+function achadas() {
+  return !termo ? [] : base().filter((r) => { const a = alvo(r), b = autor(r); return semAcento([a.nome, a.perfil, b.nome, MOTIVOS[r.motivo], nomeClasse(tipoDe(r)), r.comentario, respostas.get(r.id)?.texto].join(" ")).includes(termo); });
 }
 
 // ---------- painéis ----------
@@ -271,12 +330,9 @@ function numeros(lista) {
   return n;
 }
 function pintarMeuPainel() {
-  const p = dadosPessoa(eu.uid), rec = numeros(recebidasDe(eu.uid)), env = numeros(enviadasDe(eu.uid));
+  const p = dadosPessoa(eu.uid), rec = numeros(recebidasDe(eu.uid)), env = enviadasDe(eu.uid).length;
   $("mpAv").replaceWith(Object.assign(avatar(p), { id: "mpAv" }));
-  $("mpNome").textContent = nomeCurto(p.nome); $("mpNome").title = p.nome;
-  $("mpRec").textContent = rec.total;
-  $("mpEnv").textContent = env.total;
-  $("mpResolv").textContent = rec.resolvida + env.resolvida;
+  $("mpTx").textContent = prontas.has(eu.uid) ? `${plural(rec.total, "recebida", "recebidas")} · ${plural(env, "enviada", "enviadas")}` : "Recebidas e enviadas";
   $("mpEspera").hidden = !rec.pendente;
   $("mpEspera").querySelector("span").textContent = rec.pendente === 1 ? "1 esperando a sua resposta" : `${rec.pendente} esperando a sua resposta`;
   $("meuPainel").hidden = $("capaRec").hidden = !!pessoa;
@@ -307,17 +363,22 @@ function barraSituacao(n) {
   const partes = [["ok", n.resolvida, "resolvida", "resolvidas"], ["res", n.respondida, "respondida", "respondidas"], ["pend", n.pendente - n.atras, "aguardando", "aguardando"], ["atras", n.atras, "sem resposta", "sem resposta"]].filter(([, q]) => q > 0);
   const c = el("div", "rq-sit"), barra = el("div", "rq-barra"), leg = el("div", "rq-leg");
   barra.setAttribute("aria-hidden", "true");
-  partes.forEach(([k, q, um, varios]) => { const i = el("i", k); i.style.flexGrow = q; barra.appendChild(i); leg.appendChild(el("span", k, plural(q, um, varios))); });
+  partes.forEach(([k, q, um, varios]) => { const i = el("i", k); i.style.flexGrow = q; barra.appendChild(i); const sp = el("span", k); sp.append(el("i"), plural(q, um, varios)); leg.appendChild(sp); });
   c.append(barra, leg);
   return c;
+}
+// Círculo em desenho (a tela do app repete igual).
+function desenhoAnel(pct) {
+  const a = Math.min(99.9, pct) / 100 * 2 * Math.PI, x = 50 + 44 * Math.sin(a), y = 50 - 44 * Math.cos(a);
+  return `<svg class="rq-volta" viewBox="0 0 100 100" aria-hidden="true"><circle class="f" cx="50" cy="50" r="44"/>${pct ? `<path class="v" d="M 50 6 A 44 44 0 ${pct > 50 ? 1 : 0} 1 ${x.toFixed(2)} ${y.toFixed(2)}"/>` : ""}</svg>`;
 }
 function resumoRecebidas(p) {
   const lista = recebidasDe(pessoa), n = numeros(lista), [cor, frase] = situacaoDe(n), fora = [];
   if (incertas.has(pessoa) && !n.total) return [];
   // Situação
   const cab = el("div", "rq-rep " + cor), anel = el("div", "rq-anel"), tx = el("div", "tx");
-  anel.style.setProperty("--p", n.total ? n.pct : 100);
-  if (n.total) anel.append(el("b", null, n.pctTx), el("small", null, "respondidas")); else anel.innerHTML = '<svg class="i" aria-hidden="true"><use href="#i-check"/></svg>';
+  anel.innerHTML = desenhoAnel(n.total ? n.pct : 100);
+  if (n.total) anel.append(el("b", null, n.pctTx), el("small", null, "respondidas")); else anel.insertAdjacentHTML("beforeend", '<svg class="i" aria-hidden="true"><use href="#i-check"/></svg>');
   tx.append(el("strong", null, frase));
   if (n.total) {
     const d = el("dl");
@@ -344,10 +405,10 @@ function resumoRecebidas(p) {
       const g = negocios.get(id) || {}, t = g.tipo || id.split("_").pop(), q = qtd(id), nota = info?.notas?.["neg_" + id];
       const b = el("button"); b.type = "button"; b.style.setProperty("--c", COR[t] || "var(--accent)");
       b.setAttribute("aria-pressed", negocioSo === id ? "true" : "false"); b.disabled = !q;
-      const tx2 = el("span", "tx"), l2 = el("small"); l2.append(el("i", "rq-area", nomeClasse(t)), el("span", null, q ? plural(q, "reclamação", "reclamações") : "Sem reclamações"));
+      const tx2 = el("span", "tx"), l2 = el("small"); l2.append(areaDe(t), el("span", null, q ? plural(q, "reclamação", "reclamações") : "Sem reclamações"));
       tx2.append(el("strong", null, g.nome || nomeClasse(t)), l2);
       b.append(avatar({ nome: g.nome || nomeClasse(t), foto: fotoSegura(g.foto) }), tx2);
-      if (nota?.total) { const e = el("span", "rq-media"); e.append(el("b", null, (nota.soma / nota.total).toFixed(1).replace(".", ",")), el("small", null, plural(nota.total, "nota", "notas"))); b.appendChild(e); }
+      if (nota?.total) { const e = el("span", "rq-media"); const mb = el("b"); mb.innerHTML = ESTRELA; mb.append((nota.soma / nota.total).toFixed(1).replace(".", ",")); e.append(mb, el("small", null, plural(nota.total, "nota", "notas"))); b.appendChild(e); }
       b.addEventListener("click", () => { negocioSo = negocioSo === id ? "" : id; limite = POR_PAGINA; pintar(); });
       cx.appendChild(b);
     });
@@ -364,8 +425,7 @@ function resumoEnviadas() {
 }
 function pintarPainelPessoa() {
   $("painelPessoa").hidden = !pessoa;
-  $("visaoGeral").hidden = !!pessoa;
-  $("filtrosRec").hidden = !!pessoa && doLado().length < 7;
+  $("filtrosRec").hidden = !!pessoa;
   if (!pessoa) return;
   const p = dadosPessoa(pessoa), rec = recebidasDe(pessoa).length, env = enviadasDe(pessoa).length;
   $("ppAv").replaceWith(Object.assign(avatar(p), { id: "ppAv" }));
@@ -385,48 +445,46 @@ function pintarPainelPessoa() {
   $("ppResumo").replaceChildren(...(lado === "enviadas" ? resumoEnviadas() : resumoRecebidas(p)));
 }
 function pintarNumeros() {
-  const g = numeros(todas.filter(noOnde));
-  $("nTotal").textContent = onde === "brasil" && totalSite != null ? Math.max(totalSite, g.total) : !g.total && incertas.has("") ? "–" : g.total;
-  $("nTotalTx").textContent = onde === "brasil" ? "no Brasil" : `em ${onde === "estado" ? (localDoSite().uf || "") : rotuloOnde()}`;
-  $("nNota").hidden = !(onde === "brasil" && totalSite > g.total);
-  $("nNota").textContent = `Respondidas, aguardando e resolvidas contam as ${g.total} mais recentes.`;
-  $("nResp").textContent = g.pctTx;
-  $("nPend").textContent = g.pendente;
-  $("nResolv").textContent = g.resolvida;
-  const b = base();
-  const conta = { todas: b.length, pendente: 0, respondida: 0, resolvida: 0 };
-  b.forEach((r) => conta[estado(r)]++);
-  document.querySelectorAll("#abasRec [data-aba]").forEach((bt) => { bt.querySelector("em").textContent = conta[bt.dataset.aba]; });
+  const b = base(), g = numeros(b), tudo = !!pessoa || !temMais, t = $("geralRec");
+  if (!pessoa && leuBrasil && g.total) {
+    const total = onde === "brasil" && totalSite != null ? Math.max(totalSite, g.total) : g.total, lugar = onde === "brasil" ? "no Brasil" : `em ${onde === "estado" ? localDoSite().uf || "" : rotuloOnde()}`;
+    t.textContent = `${plural(total, "reclamação", "reclamações")} ${lugar} · ${g.pctTx} respondidas${total > g.total ? ` entre as ${g.total} mais recentes` : ""}`;
+  } else t.textContent = "Veja quem responde e quem resolve antes de contratar.";
+  const conta = { todas: b.length, pendente: g.pendente, respondida: g.respondida, resolvida: g.resolvida };
+  // O número só aparece quando conta todas de verdade.
+  document.querySelectorAll("#abasRec [data-aba]").forEach((bt) => { bt.querySelector("em").textContent = tudo && leuBrasil && !eu.daCopia && b.length ? conta[bt.dataset.aba] : ""; });
   $("abasRec").hidden = !b.length;
 }
 
-// ---------- cartão compacto ----------
-const situacao = (r, st) => el("span", "rq-st " + (atrasada(r) ? "atras" : CLASSE_ST[st]), atrasada(r) ? "Sem resposta" : ROTULO[st]);
+// ---------- cartão ----------
+const situacao = (r, st) => { const s = el("span", "rq-st " + (atrasada(r) ? "atras" : CLASSE_ST[st])); s.append(el("i"), atrasada(r) ? "Sem resposta" : ROTULO[st]); return s; };
+const areaDe = (t) => { const a = el("span", "rq-area"); a.style.setProperty("--c", COR[t] || "var(--accent)"); a.append(el("i"), nomeClasse(t)); return a; };
+const ESTRELA = '<svg class="rq-estrela" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.2 1.2-6.5L2.5 9.5l6.6-.9z"/></svg>';
+function notaEm(n) { const s = el("span", "rq-estrelas"); s.setAttribute("aria-label", `Nota ${n} de 5`); s.innerHTML = ESTRELA.repeat(5); [...s.children].forEach((x, i) => x.classList.toggle("on", i < n)); return s; }
+const usar = (k) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${document.querySelector(`#filterChips [data-filter="${k}"] svg`)?.innerHTML || ""}</svg>`;
+// De quem é, a situação; o motivo; o relato; quem reclamou e quando; a resposta logo embaixo, como numa conversa.
 function cartao(r) {
-  const a = alvo(r), b = autor(r), t = tipoDe(r), st = estado(r), s = respostas.get(r.id);
+  const a = alvo(r), b = autor(r), t = tipoDe(r), st = estado(r), s = respostas.get(r.id), meu = eh(a.uid);
   const c = el("article", "rec-card");
   c.tabIndex = 0;
   c.setAttribute("role", "button");
   c.setAttribute("aria-label", `Reclamação de ${chamar(b)} para ${chamar(a)}, ${ehQueixa(r) ? MOTIVOS[r.motivo] || "reclamação" : `${r.nota} ${r.nota === 1 ? "estrela" : "estrelas"}`}, ${atrasada(r) ? "sem resposta" : ROTULO[st]}`);
   c.style.setProperty("--c", COR[t] || "var(--accent)");
-
-  // Cartão: a área e a situação; quem recebeu; o motivo (ou a nota) e a data; o relato; a resposta; quem reclamou.
-  const topo = el("div", "rq-topo"), quem = el("div", "rq-alvo"), tx = el("span", "tx"), mot = el("div", "rq-mot");
-  topo.append(el("span", "rq-area", nomeClasse(t)), situacao(r, st));
-  tx.append(Object.assign(el("strong", null, eh(a.uid) ? "Você" : nomeCurto(a.nome)), { title: a.nome }));
-  if (a.perfil) tx.appendChild(el("small", null, a.perfil));
-  quem.append(avatar(a), tx);
-  mot.append(ehQueixa(r) ? el("span", "rq-motivo", MOTIVOS[r.motivo] || "Reclamação") : estrelas({ total: 1, soma: r.nota }, { soEstrelas: true }), el("time", null, dataCurta(r.criadoEm)));
-  c.append(topo, quem, mot, el("p", "rq-relato" + (r.comentario ? "" : " vazio"), r.comentario || "Nota sem comentário."));
-  if (s?.texto) { const q = el("div", "rq-trecho"); q.append(el("b", null, eh(a.uid) ? "Sua resposta" : "Resposta"), el("span", null, s.texto)); c.appendChild(q); }
-  const rod = el("div", "rq-rod"), de = el("span", "de");
-  de.append(avatar(b), el("span", null, `De ${eh(b.uid) ? "você" : nomeCurto(b.nome)}`));
-  rod.append(de, eh(a.uid) && !s?.texto && st !== "resolvida" ? el("span", "rq-acao", "Responder") : el("span", "rq-vermais", "Ver tudo"));
-  c.appendChild(rod);
+  const cab = el("div", "rq-cab"), ft = el("span", "rq-foto"), sel = el("span", "rq-tipo"), tx = el("span", "tx"), tit = el("div", "rq-tit");
+  sel.innerHTML = usar(t); ft.append(avatar(a), sel);
+  tx.append(Object.assign(el("strong", null, nomeCurto(a.nome)), { title: a.nome }), el("small", null, [meu ? "Você" : "", a.perfil || nomeClasse(t)].filter(Boolean).join(" · ")));
+  cab.append(ft, tx, situacao(r, st));
+  if (ehQueixa(r)) tit.append(MOTIVOS[r.motivo] || "Reclamação"); else tit.append(notaEm(r.nota), el("span", null, `Nota ${r.nota}${r.comentario ? "" : ", sem comentário"}`));
+  c.append(cab, tit);
+  if (r.comentario) c.appendChild(el("p", "rq-relato", r.comentario));
+  const por = el("div", "rq-por"); por.append(avatar(b), el("span", null, `${eh(b.uid) ? "Você" : nomeCurto(b.nome)} · ${dataCurta(r.criadoEm)}`)); c.appendChild(por);
+  if (s?.texto) { const q = el("div", "rq-trecho"), qb = el("b", null, meu ? "Você respondeu" : `${primeiro(a.nome)} respondeu`); if (s.criadoEm) qb.appendChild(el("small", null, ` · ${dataCurta(s.criadoEm)}`)); q.append(qb, el("span", null, s.texto)); c.appendChild(q); }
+  else if (meu && st !== "resolvida") c.appendChild(el("span", "rq-acao", "Responder"));
   c.addEventListener("click", () => abrirDetalhe(r));
   c.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); abrirDetalhe(r); } });
   return c;
 }
+function esqueletos(onde_, n = 3) { onde_.replaceChildren(...Array.from({ length: n }, () => { const c = el("div", "rec-card rq-sk"); c.setAttribute("aria-hidden", "true"); c.append(el("i", "a"), el("i", "b"), el("i", "c"), el("i", "d")); return c; })); }
 
 // ---------- detalhe ----------
 let ultimoFoco = null, detalheAberto = null;
@@ -480,7 +538,7 @@ function pintarDetalhe(r) {
 
   const info = el("div", "rd-info");
   if (a.perfil) info.appendChild(el("strong", "rd-perfil", a.perfil));
-  info.append(el("span", "rq-area", nomeClasse(t)), situacao(r, st));
+  info.append(areaDe(t), situacao(r, st));
   corpo.appendChild(info);
 
   // Onde a reclamação está: aberta, respondida, resolvida.
@@ -490,7 +548,7 @@ function pintarDetalhe(r) {
 
   const nota = el("div", "rd-nota");
   if (ehQueixa(r)) nota.append(el("span", "rq-motivo", MOTIVOS[r.motivo] || "Reclamação"));
-  else nota.append(estrelas({ total: 1, soma: r.nota }, { soEstrelas: true }), el("span", null, `Nota ${r.nota} de 5`));
+  else nota.append(notaEm(r.nota), el("span", null, `Nota ${r.nota} de 5`));
   nota.appendChild(el("time", null, data(r.criadoEm)));
   corpo.appendChild(nota);
   corpo.appendChild(el("blockquote", "rd-texto" + (r.comentario ? "" : " vazio"), r.comentario || `${chamar(b)} deu a nota sem escrever comentário.`));
@@ -613,7 +671,7 @@ async function iniciarQueixa(n) {
   if (!n) { toast("Negócio não encontrado."); return; }
   abrirQueixa(fb, eu, n, { autor: { nome: dadosPessoa(eu.uid).nome }, aoAbrir: async () => {
     toast("Reclamação enviada. O negócio tem 7 dias para responder.");
-    respostas.clear(); await carregar(); abrirPessoa(eu.uid, "enviadas");
+    buscarDeNovo(); await carregar(); abrirPessoa(eu.uid, "enviadas");
   } });
 }
 function reabrir(r) { sairDoDetalhe(() => negocioPorId(r.negocioId).then(iniciarQueixa)); }
@@ -661,10 +719,17 @@ async function escolherNegocio(prontos = null) {
 
 // ---------- lista ----------
 function pintar() {
+  if (pessoa && !prontas.has(pessoa)) {
+    for (const k of ["painelPessoa", "meuPainel", "capaRec", "abasRec", "filtrosRec", "maisRec"]) $(k).hidden = true;
+    esqueletos($("listaRec")); telaApp?.mudou(0); return;
+  }
   pintarMeuPainel();
   pintarPainelPessoa();
   pintarNumeros();
+  if (telaApp) setTimeout(() => telaApp.mudou(0), 0);
+  if (!$("buscaModal").hidden) pintarBusca();
   const lista = $("listaRec");
+  if (!pessoa && !leuBrasil) { esqueletos(lista); $("maisRec").hidden = true; pintarOnde(); return; }
   const itens = filtradas();
   lista.replaceChildren();
   if (!itens.length) {
@@ -672,7 +737,7 @@ function pintar() {
     let t = "Nada encontrado", d = "Tente outra situação, classe ou palavra.";
     if (!base().length && incertas.has(pessoa || "")) {
       t = "Não deu para carregar"; d = "Sem conexão agora. Não quer dizer que não há reclamações: confira de novo quando a internet voltar.";
-      const b = el("button", "rq-bt leve"); b.type = "button"; b.textContent = "Tentar de novo"; b.addEventListener("click", () => { b.disabled = true; b.textContent = "Carregando..."; carregar().catch(() => {}).then(pintar); });
+      const b = el("button", "rq-bt leve"); b.type = "button"; b.textContent = "Tentar de novo"; b.addEventListener("click", () => { b.disabled = true; b.textContent = "Carregando..."; incertas.clear(); leuBrasil = false; pintar(); carregar(); });
       v.append(el("strong", null, t), d, document.createElement("br"), b); lista.appendChild(v);
       $("maisRec").hidden = true; pintarOnde();
       return;
@@ -694,9 +759,10 @@ function pintar() {
 }
 
 // ---------- navegação entre painéis ----------
+let yLista = 0;
 async function abrirPessoa(uid, l = "recebidas", empilhar = true) {
-  pessoa = uid || ""; lado = l; limite = POR_PAGINA; negocioSo = ""; aba = "todas"; termo = $("searchInput").value = ""; marcarAba();
-  if (faltaLer(pessoa)) { $("listaRec").replaceChildren(Object.assign(el("div", "lista-vazia"), { textContent: "Carregando reclamações..." })); try { await garantirPessoa(pessoa); } catch (e) { console.warn(e); } }
+  const deOnde = pessoa; pessoa = uid || ""; lado = l; limite = POR_PAGINA; negocioSo = ""; aba = "todas"; if (empilhar && !deOnde) yLista = scrollY; marcarAba();
+  if (faltaLer(pessoa)) { if (!prontas.has(pessoa)) { pintar(); scrollTo({ top: 0 }); } try { await garantirPessoa(pessoa); } catch (e) { console.warn(e); prontas.add(pessoa); incertas.add(pessoa); } }
   if (empilhar) {
     const u = new URL(location.href);
     ["negocio", "aba", "pessoa", "lado"].forEach((k) => u.searchParams.delete(k));
@@ -705,24 +771,37 @@ async function abrirPessoa(uid, l = "recebidas", empilhar = true) {
   }
   pintar();
   scrollTo({ top: 0 });
+  if (pessoa) telaApp?.recomecar("reclOutra"); else telaApp?.ir(0);
 }
 window.addEventListener("popstate", () => {
   const q = new URLSearchParams(location.search);
   const nova = q.get("pessoa") || "", ladoNovo = q.get("lado") === "enviadas" ? "enviadas" : "recebidas";
   if (nova === pessoa && ladoNovo === lado) return; // só fechou uma janela
-  pessoa = nova; lado = ladoNovo; negocioSo = ""; limite = POR_PAGINA;
+  pessoa = nova; lado = ladoNovo; negocioSo = ""; limite = Math.max(limite, POR_PAGINA);
   fecharDetalhe();
-  if (eu) (faltaLer(pessoa) ? garantirPessoa(pessoa).catch(() => {}) : Promise.resolve()).then(pintar);
+  const y = pessoa ? 0 : yLista; // a lista volta onde estava
+  if (eu) (faltaLer(pessoa) ? garantirPessoa(pessoa).catch(() => { prontas.add(pessoa); incertas.add(pessoa); }) : Promise.resolve()).then(() => { pintar(); scrollTo({ top: y }); telaApp?.ir(y); });
 });
 
 // ---------- filtros ----------
 function marcarAba() { document.querySelectorAll("#abasRec [data-aba]").forEach((x) => x.setAttribute("aria-selected", x.dataset.aba === aba ? "true" : "false")); }
 document.querySelectorAll("#abasRec [data-aba]").forEach((b) => b.addEventListener("click", () => {
   aba = b.dataset.aba; limite = POR_PAGINA; marcarAba();
-  pintar();
+  pintar(); encher();
 }));
-$("filterChips").addEventListener("click", (e) => { const c = e.target.closest(".chip"); if (!c) return; classe = c.dataset.filter; limite = POR_PAGINA; setTimeout(pintar, 0); });
-$("searchInput").addEventListener("input", (e) => { termo = e.target.value.trim().toLowerCase(); limite = POR_PAGINA; pintar(); });
+$("filterChips").addEventListener("click", (e) => { const c = e.target.closest(".chip"); if (!c) return; classe = c.dataset.filter; limite = POR_PAGINA; setTimeout(() => { pintar(); encher(); }, 0); });
+// A busca abre numa tela: escreve em cima, o que achou embaixo.
+function pintarBusca() {
+  const l = achadas(), c = $("buscaLista");
+  if (!termo) { c.replaceChildren(); return; }
+  if (!l.length) { c.replaceChildren(el("div", "lista-vazia", enchendo ? "Procurando..." : "Nada encontrado.")); return; }
+  c.replaceChildren(...l.slice(0, 30).map(cartao));
+}
+function fecharBusca() { const m = $("buscaModal"); if (m.hidden) return; m.hidden = true; m.classList.remove("aberto"); document.body.style.overflow = ""; $("btnBuscar").focus({ preventScroll: true }); }
+$("btnBuscar").addEventListener("click", () => { const m = $("buscaModal"); m.hidden = false; m.classList.add("aberto"); document.body.style.overflow = "hidden"; $("searchInput").focus(); pintarBusca(); });
+$("buscaFechar").addEventListener("click", fecharBusca);
+let digitou = 0;
+$("searchInput").addEventListener("input", (e) => { termo = semAcento(e.target.value.trim()); pintarBusca(); clearTimeout(digitou); digitou = setTimeout(() => { if (termo.length > 2 && temMais) encher(achadas, 5).then(pintarBusca); }, 450); });
 $("maisRec").addEventListener("click", async () => {
   const bt = $("maisRec");
   if (filtradas().length <= limite && temMais && !pessoa) {
@@ -762,50 +841,60 @@ function pintarOnde() {
   box.replaceChildren(...ops.map(([k, t]) => {
     const b = el("button", "chip" + (k === onde ? " active" : ""), t); b.type = "button";
     b.setAttribute("aria-pressed", k === onde ? "true" : "false");
-    b.addEventListener("click", () => { onde = k; limite = POR_PAGINA; pintar(); });
+    b.addEventListener("click", () => { onde = k; limite = POR_PAGINA; pintar(); encher(); });
     return b;
   }));
 }
 aoMudarLocal(() => { onde = "brasil"; if (eu) pintar(); });
 $("ppAbas").querySelectorAll("[data-lado]").forEach((b) => b.addEventListener("click", () => { if (b.dataset.lado !== lado) abrirPessoa(pessoa, b.dataset.lado); }));
 $("ppVoltar").addEventListener("click", () => abrirPessoa("", "recebidas"));
-$("mpAbrir").addEventListener("click", () => abrirPessoa(eu.uid, "recebidas"));
-$("btnAbrirReclamacao")?.addEventListener("click", () => { if (eu) escolherNegocio(); });
-document.querySelectorAll("#meuPainel [data-lado]").forEach((b) => b.addEventListener("click", () => abrirPessoa(eu.uid, b.dataset.lado)));
+for (const k of ["mpAbrir", "mpEspera"]) $(k).addEventListener("click", () => { if (eu) abrirPessoa(eu.uid, "recebidas"); });
+$("btnAbrirReclamacao")?.addEventListener("click", () => { if (eu) comFirebase.then(() => escolherNegocio()); });
 $("recFechar").addEventListener("click", fecharDetalhe);
 $("recModal").addEventListener("click", (e) => { if (e.target === $("recModal")) fecharDetalhe(); });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") { fecharDetalhe(); fecharFiltros(); } });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") { if (!$("recModal").hidden) return fecharDetalhe(); fecharBusca(); fecharFiltros(); } });
 
 // ---------- início ----------
+// Endereços antigos: ?aba=recebidas (meu painel) e ?negocio=uid_tipo (painel do dono).
+function lerEndereco() {
+  const u = new URLSearchParams(location.search);
+  if (u.get("pessoa")) { pessoa = u.get("pessoa"); lado = u.get("lado") === "enviadas" ? "enviadas" : "recebidas"; }
+  else if (u.get("aba") === "recebidas") pessoa = eu.uid;
+  else if (u.get("negocio")) { const n = u.get("negocio"); pessoa = n.slice(0, n.lastIndexOf("_")) || ""; negocioSo = n; }
+}
+ligarQuadro();
+if (casca()) document.documentElement.classList.add("rq-na-rede"); // sem o rodapé do site
+$("meuPainel").hidden = $("capaRec").hidden = $("abasRec").hidden = $("filtrosRec").hidden = /[?&](pessoa|negocio|aba)=/.test(location.search);
+esqueletos($("listaRec"));
+const atualizar = async () => { await comFirebase; buscarDeNovo(); await carregar(); };
+telaApp = ligarTelaNativa({
+  nome: () => (pessoa ? "reclOutra" : "reclamacoes"), topo: () => document.querySelector("header.leitura-topo"), pronta: () => !!eu && window.__hfTelaPronta === true, atualizar,
+  blocos: () => [$("capaRec"), ...$("meuPainel").children, ...$("painelPessoa").children, $("abasRec"), $("filtrosRec"), ...$("listaRec").children, $("maisRec"), ...document.querySelector(".rq-como").children].filter((x) => !x.hidden)
+});
+ligarPuxar({ aoAtualizar: atualizar, topo: () => document.querySelector(".leitura-topo").getBoundingClientRect().bottom });
+const copiada = abrirCopia();
 (async function iniciar() {
-  for (let i = 0; i < 100 && (!window.firebaseAuth || !window.firebaseDb); i++) await new Promise((r) => setTimeout(r, 50));
+  for (let i = 0; i < 300 && (!window.firebaseAuth || !window.firebaseDb); i++) await new Promise((r) => setTimeout(r, 30));
   if (!window.firebaseDb) return;
   const [auth, fs] = await Promise.all([
     import("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js"),
-    import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js")
+    import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js"), copiada
   ]);
   fb = { ...fs, db: window.firebaseDb };
   auth.onAuthStateChanged(window.firebaseAuth, async (u) => {
-    if (!u || eu) return;
-    eu = u;
-    // Endereços antigos: ?aba=recebidas (meu painel) e ?negocio=uid_tipo (painel do dono).
-    if (url.get("pessoa")) { pessoa = url.get("pessoa"); lado = url.get("lado") === "enviadas" ? "enviadas" : "recebidas"; }
-    else if (url.get("aba") === "recebidas") pessoa = eu.uid;
-    else if (url.get("negocio")) {
-      const n = url.get("negocio");
-      pessoa = n.slice(0, n.lastIndexOf("_")) || "";
-      negocioSo = n;
-    }
+    if (!u || (eu && !eu.daCopia)) return;
+    // Cópia de outra conta: não serve.
+    if (eu && eu.uid !== u.uid) { for (const m of [carregadas, respostas, negocios, pessoas]) m.clear(); prontas.clear(); negociosDe.clear(); todas = []; leuBrasil = false; pessoa = negocioSo = ""; eu = null; }
+    const tinha = !!eu; eu = u;
+    if (!tinha) lerEndereco();
+    entrou();
     try {
       await carregar();
       // Link de um negócio sem reclamações: mostra o perfil inteiro, não uma lista vazia.
-      if (negocioSo && !recebidasDe(pessoa).some((r) => r.negocioId === negocioSo)) negocioSo = "";
-      pintar();
+      if (negocioSo && !recebidasDe(pessoa).some((r) => r.negocioId === negocioSo)) { negocioSo = ""; pintar(); }
       // reclamacoes.html?abrir=negocioId (vindo do perfil do negócio): abre o formulário direto
       if (url.get("abrir")) negocioPorId(url.get("abrir")).then(iniciarQueixa);
-    } catch (e) {
-      console.error(e);
-      $("listaRec").replaceChildren(Object.assign(el("div", "lista-vazia"), { textContent: "Não foi possível carregar as reclamações agora." }));
-    }
+    } catch (e) { console.error(e); incertas.add(pessoa || ""); leuBrasil = true; pintar(); }
+    window.__hfTelaPronta = true; telaApp?.mudou(0);
   });
 })();
