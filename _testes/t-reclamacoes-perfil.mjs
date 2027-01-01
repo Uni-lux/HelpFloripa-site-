@@ -4,6 +4,7 @@ import { navegador, entrar, BASE, USUARIOS as U } from "./nav.mjs";
 let falhas = 0; const ok = (c, t) => { console.log(c ? "  ✔" : "  ✘", t); if (!c) falhas++; };
 const claro = process.argv.includes("claro"), w = Number(process.argv.find((x) => /^\d+$/.test(x))) || 390, erros = [];
 const { browser, ctx } = await navegador({ mobile: true }); await ctx.addInitScript((c) => localStorage.setItem("hf-chat-config", JSON.stringify({ tema: c ? "claro" : "escuro" })), claro);
+await ctx.addInitScript(() => localStorage.setItem("hf-busca-local", JSON.stringify({ uf: "SC", cidade: "Florianópolis", cidadeIbge: 4205407 })));
 const p = await entrar(ctx, "bruno", "sobre.html"); p.setDefaultTimeout(9000); p.on("pageerror", (e) => erros.push(e.message)); await p.setViewportSize({ width: w, height: 800 });
 const tx = (s) => p.locator(s).innerText(), n = (s) => p.locator(s).count(), cards = "#listaRec .rec-card", naTela = () => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 await p.goto(BASE + "reclamacoes.html"); await p.waitForSelector(cards);
@@ -12,7 +13,14 @@ ok(await tx("#mpRec") === "5" && /^2 /.test(await tx("#mpEspera")), "painel: 5 r
 ok(await p.evaluate(() => [...document.querySelectorAll("#abasRec button")].every((b) => { const r = b.getBoundingClientRect(); return r.right <= innerWidth && b.scrollWidth <= b.clientWidth + 1; })), "as quatro abas cabem na tela");
 ok(await naTela(), "nada passa da largura (lista)");
 await p.click('[data-aba="resolvida"]'); ok(await n(cards) === 2, "aba Resolvidas filtra"); await p.click('[data-aba="todas"]');
-await p.click('#filterChips [data-filter="delivery"]'); await p.waitForTimeout(100); ok(await n(cards) === 2, "filtro Delivery"); await p.click('#filterChips [data-filter="todas"]'); await p.waitForTimeout(100);
+// Lugar e área: uma linha só na página, o resto na gaveta.
+ok(await p.evaluate(() => document.getElementById("filtrosRec").offsetHeight < 60) && await p.isHidden("#filterChips"), "busca e filtro numa linha só");
+await p.click("#btnFiltrar"); await p.waitForTimeout(200); ok(await naTela(), "nada passa da largura (filtros)"); await p.screenshot({ path: `saida/recl-filtros${claro ? "-claro" : ""}.png` });
+await p.click('#filterChips [data-filter="delivery"]'); await p.waitForTimeout(100); ok(/^Ver 2 reclama/.test(await tx("#filtrosVer")), "a gaveta já diz quantas"); await p.goBack(); await p.waitForTimeout(500);
+ok(await p.isHidden("#filtrosModal") && await n(cards) === 2 && /Delivery/.test(await tx("#filtrosAtivos")), "voltar fecha a gaveta e o filtro Delivery continua, com a etiqueta"); await p.screenshot({ path: `saida/recl-filtrado${claro ? "-claro" : ""}.png` });
+await p.click("#filtrosAtivos"); await p.waitForTimeout(150); ok(await n(cards) === 9 && await p.isHidden("#filtrosAtivos"), "tocar na etiqueta limpa");
+await p.click("#btnFiltrar"); await p.locator("#ondeRec .chip", { hasText: "Florian" }).click(); await p.click('#filterChips [data-filter="automotivo"]'); await p.waitForTimeout(100); await p.click("#filtrosVer"); await p.waitForTimeout(500);
+ok(await naTela() && await p.evaluate(() => document.querySelector("#filtrosRec .busca").offsetWidth >= 170) && /Florianópolis\/SC · Automotivo/.test(await tx("#filtrosAtivos")), "filtro comprido não espreme a busca"); await p.click("#filtrosAtivos"); await p.waitForTimeout(150);
 // Aberta: o voltar do celular fecha só ela.
 await p.locator(cards).first().click(); await p.waitForSelector("#recModal:not([hidden])"); ok(await n(".rd-passos .feito") === 1 && /5 dias/.test(await tx(".rd-prazo")), "aberta: passo 1 de 3 e o prazo"); ok(await naTela(), "nada passa da largura (aberta)");
 await p.waitForTimeout(200); await p.goBack(); await p.waitForTimeout(500); ok(await p.isHidden("#recModal") && /reclamacoes\.html$/.test(p.url()), "voltar fecha a reclamação e continua na página");

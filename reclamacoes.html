@@ -33,11 +33,11 @@
   </script>
   <link rel="stylesheet" href="categoria.css?v=29" />
   <link rel="stylesheet" href="info.css?v=17" />
-  <link rel="stylesheet" href="reclamacoes.css?v=1" />
+  <link rel="stylesheet" href="reclamacoes.css?v=2" />
   <script type="module" src="firebase.js"></script>
   <script type="module" src="auth-guard.js"></script>
   <script type="module" src="categoria.js?v=160"></script>
-  <script type="module" src="reclamacoes.js?v=165"></script>
+  <script type="module" src="reclamacoes.js?v=166"></script>
 </head>
 <body data-classe="alerta">
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -151,7 +151,26 @@
         <label class="sr" for="searchInput">Buscar reclamações</label>
         <input type="search" id="searchInput" placeholder="Buscar por nome ou palavra" autocomplete="off" />
       </form>
+      <button type="button" class="rq-filtrar" id="btnFiltrar" aria-haspopup="dialog" aria-label="Filtrar"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="2.6"/><circle cx="8" cy="16" r="2.6"/></svg><b id="filtrosQtd" hidden></b></button>
+      <button type="button" class="rq-ativo" id="filtrosAtivos" hidden><span></span><svg class="i xs" aria-hidden="true"><use href="#i-fechar"/></svg></button>
+    </div>
+    <div class="lista-rec" id="listaRec" aria-live="polite"><div class="lista-vazia">Carregando reclamações...</div></div>
+    <div class="rq-mais"><button type="button" class="rq-bt leve" id="maisRec" hidden>Carregar mais</button></div>
+
+    <div class="rec-modal" id="recModal" role="dialog" aria-modal="true" aria-labelledby="recModalTitulo" hidden>
+      <div class="rec-caixa">
+        <div class="rec-modal-topo"><h3 id="recModalTitulo">Reclamação</h3><button type="button" class="icone-btn" id="recFechar" aria-label="Fechar"><svg class="i" aria-hidden="true"><use href="#i-fechar"/></svg></button></div>
+        <div class="rec-modal-corpo" id="recModalCorpo"></div>
+      </div>
+    </div>
+
+    <div class="rec-modal" id="filtrosModal" role="dialog" aria-modal="true" aria-labelledby="filtrosTitulo" hidden>
+      <div class="rec-caixa">
+        <div class="rec-modal-topo"><h3 id="filtrosTitulo">Filtrar</h3><button type="button" class="icone-btn" id="filtrosFechar" aria-label="Fechar"><svg class="i" aria-hidden="true"><use href="#i-fechar"/></svg></button></div>
+        <div class="rec-modal-corpo rq-opcoes">
+          <h4 id="ondeTitulo">Onde</h4>
       <div class="filter-chips" id="ondeRec" role="group" aria-label="Onde" hidden></div>
+          <h4>Área</h4>
       <div class="filter-chips" id="filterChips" role="group" aria-label="Filtrar por classe">
         <button type="button" class="chip active" data-filter="todas" aria-pressed="true"><svg class="i s" aria-hidden="true"><use href="#i-todos"/></svg>Todas</button>
         <button type="button" class="chip" data-filter="servicos" aria-pressed="false"><svg class="i s" aria-hidden="true"><use href="#i-servicos"/></svg>Freelances</button>
@@ -161,14 +180,8 @@
         <button type="button" class="chip" data-filter="saude" aria-pressed="false"><svg class="i s" aria-hidden="true"><use href="#i-saude"/></svg>Saúde</button>
         <button type="button" class="chip" data-filter="automotivo" aria-pressed="false"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l1.6-4.4A2 2 0 018.5 7.3h7a2 2 0 011.9 1.3L19 13"/><rect x="3.5" y="13" width="17" height="4.5" rx="1.5"/><path d="M6.5 17.5v1.5M17.5 17.5v1.5M7 15.2h1.5M15.5 15.2H17"/></svg>Automotivo</button>
       </div>
-    </div>
-    <div class="lista-rec" id="listaRec" aria-live="polite"><div class="lista-vazia">Carregando reclamações...</div></div>
-    <div class="rq-mais"><button type="button" class="rq-bt leve" id="maisRec" hidden>Carregar mais</button></div>
-
-    <div class="rec-modal" id="recModal" role="dialog" aria-modal="true" aria-labelledby="recModalTitulo" hidden>
-      <div class="rec-caixa">
-        <div class="rec-modal-topo"><h3 id="recModalTitulo">Reclamação</h3><button type="button" class="icone-btn" id="recFechar" aria-label="Fechar"><svg class="i" aria-hidden="true"><use href="#i-fechar"/></svg></button></div>
-        <div class="rec-modal-corpo" id="recModalCorpo"></div>
+          <button type="button" class="rq-bt" id="filtrosVer">Ver reclamações</button>
+        </div>
       </div>
     </div>
 
