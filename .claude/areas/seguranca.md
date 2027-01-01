@@ -4,7 +4,7 @@ Arquivos: firestore.rules storage.rules firestore.indexes.json firebase.json fir
 Testes: t-servidor t-hora-certa t-limite-diario t-limite-expressoes t-contadores-servidor t-arquivos-servidor t-appcheck-limite
 
 ## Onde estamos (01/01/2027)
-- Regras do Firestore, índices e funções publicados até 01/01/2027. `storage.rules` de 23/12/2026 (vídeo de 200 MB no chat): sem registro de publicação, perguntar ao dono. A validação pesada fica nas funções; regras das coleções sensíveis são só de leitura.
+- Tudo publicado até 01/01/2027: regras do Firestore e do Storage, índices e funções (segundo o dono). A validação pesada fica nas funções; regras das coleções sensíveis são só de leitura.
 - Banco em southamerica-east1, Storage em us-east1, plano Blaze. Desligados até os segredos: Mercado Pago e TURN.
 - App Check só anota (`APP_CHECK=anotar`): não exigir ainda.
 - 06/01/2027: o jeito antigo do limite diário fecha sozinho (`ritmoAntigoVale`). Relato de "não publica/não envia" depois disso: ver a versão aberta no aparelho.
