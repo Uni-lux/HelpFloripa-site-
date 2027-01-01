@@ -81,7 +81,7 @@ Antes da publicação só dava erro ou "falta publicar". Agora dá para conferir
 ## Etapa 3 — Decisões (você responde, eu aplico)
 - [ ] Confirmar o que eu escolhi: preços do **Pro R$ 39,90** e **Premium R$ 59,90**; descontos **10/15/20%** em
       3/6/12 meses; "retrato" como nome da foto dos dois no Social.
-- [ ] Foto da ponte sem autorização: ficou só no Início, por enquanto (25/12/2026). Trocar antes de abrir ao público.
+- [x] Foto da ponte sem autorização: trocada no Início por uma da Pexels, de uso livre (01/01/2027).
 - [x] Idade mínima: fica 16 (25/12/2026).
 - [ ] Endereço da empresa no site: a lei do comércio eletrônico (Decreto 7.962/2013) pede CNPJ e endereço. Perguntar ao advogado qual pode aparecer, sem mostrar o da sua casa.
 - [ ] "Social" nos textos do Help, presentes e notificações: trocar por "Meu diário"?

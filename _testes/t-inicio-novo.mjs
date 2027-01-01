@@ -50,7 +50,7 @@ async function pagina() {
   const m = await p.evaluate(() => [...document.querySelectorAll("#gaveta .gaveta-item")].filter((a) => a.offsetWidth).map((a) => [a.innerText.trim(), a.getAttribute("href"), Math.round(a.getBoundingClientRect().height)]));
   ok(m.length === 21 && !m.some((x) => /\n/.test(x[0])) && m.every((x) => x[2] >= 44), `menu com ${m.length} linhas simples`);
   const links = m.map((x) => x[1]).filter(Boolean); for (const l of links) { const s = (await p.request.get(BASE + l)).status(); if (s !== 200) ok(false, `${l}: ${s}`); }
-  await p.goto(BASE + "imoveis.html"); await p.waitForSelector(".vt-imo", { timeout: 20000 }); ok(await p.locator(".vt-imo .hf-capa").count() > 0, "imóvel sem foto usa a capa da área");
+  await p.goto(BASE + "imoveis.html"); await p.waitForSelector(".vt-pd", { timeout: 20000 }); ok(await p.locator(".vt-pd .hf-capa").count() > 0, "imóvel sem foto usa a capa da área");
   for (const u of ["reclamacoes", "ajuda", "contato", "termos", "seguranca", "sobre", "profissionais", "clientes", "socios-parcerias", "diretrizes", "privacidade", "como-ordenamos"]) { await p.goto(BASE + u + ".html"); await p.waitForTimeout(500); const w = await p.evaluate(() => [document.documentElement.scrollWidth, !!document.querySelector(".selo-classe")?.getClientRects().length]); if (w[0] > 360 || w[1]) ok(false, `${u}: ${w}`); }
   ok(true, "Reclamações e as 11 institucionais conferidas em 360 px");
   await p.goto(BASE + "termos.html"); await p.tap(".doc-indice h2 button"); ok(await p.locator(".doc-indice a").first().isVisible(), "Nesta página abre no toque");
