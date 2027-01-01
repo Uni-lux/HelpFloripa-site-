@@ -8,7 +8,7 @@
 // (painéis e conversa do Mensagens, gaveta do chat, tela de publicações do Explorar) ficam de fora.
 // =====================================================
 const CAMADAS = [
-  ".folha.aberta", "div.hfc" /* painel do campos.js (a gaveta do chat, aside.hfc, cuida do próprio passo) */, ".hf-confirma-fundo", ".hf-den-fundo", ".hf-aval-fundo", ".ad-modal-fundo", ".ad-gaveta-fundo",
+  ".folha.aberta", "div.hfc" /* painel do campos.js (a gaveta do chat, aside.hfc, cuida do próprio passo) */, ".hf-confirma-fundo", ".hf-den-fundo", ".hf-aval-fundo", ".rec-modal:not([hidden])" /* reclamação aberta */, ".ad-modal-fundo", ".ad-gaveta-fundo",
   ".story-visor", ".fn-visor", ".flash-criar", ".hfe-fundo", ".cm-fundo", ".esc-lista", ".vt-modal", ".vt-local-fundo", ".foto-grande", ".pp-previa", ".pv-fundo", ".pl-fundo", ".cm-modal", ".pa-pagina", ".ent-folha" /* entregas e corridas */, ".lv-tela" /* localização no chat */, ".pcr-tela" /* como chegar */, ".cr-fundo" /* corretor de texto */, ".nt-ed", ".nt-folha-fundo" /* notas */, ".plr-fundo" /* redes do perfil */, ".pp-previa" /* prévia ao segurar uma publicação */, ".dc-fundo" /* cartão do duo */, ".hp-fundo" /* rede de Help */, ".pc-fundo" /* cadastro de pet */, ".vc-fundo" /* capa do vídeo */,
   "body.selecionando #barraSelecao" /* seleção de conversas no Mensagens: voltar sai da seleção */,
   ".nt-selbar", ".nt-comp.digitando", ".exp-busca:not([hidden])" /* busca do Explorar */, ".nt-procurar:not([hidden])" /* pesquisa das Notas */, ".composer.gaveta" /* gravando um áudio: pergunta antes de descartar */, "#painelEmoji.aberto", ".pe-menu", ".fg-ed", ".hf-ma-fundo" /* apagar, editar e "ver original" de uma mensagem */,

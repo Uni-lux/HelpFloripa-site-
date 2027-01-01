@@ -11,10 +11,11 @@
 // - Sempre com o nome da pessoa, nunca "o negócio".
 // =====================================================
 import { fotoSegura, conferirEmail, emailPendente, MSG_EMAIL } from "./seguranca.js?v=8";
-import { estrelas } from "./avaliacoes.js?v=34";
+import { estrelas, lerResumos } from "./avaliacoes.js?v=34";
 import { abrirQueixa, responderQueixa, resolverQueixa, semResposta, MOTIVOS, PRAZO_DIAS } from "./queixas.js?v=57";
 import { NOMES_TIPO, PAGINA_TIPO } from "./vitrine.js?v=176";
 import { docsComValidade, docsPorIds } from "./leituras.js?v=9";
+import { semPausados } from "./planos-base.js?v=18";
 import { chamarFuncao } from "./funcoes.js?v=9";
 import { lerLocal, noLocal, aoMudarLocal } from "./local-escolhido.js?v=3";
 
@@ -39,6 +40,8 @@ const negocios = new Map();     // negocioId -> dados
 const pessoas = new Map();      // uid -> perfil público
 let aba = "todas", classe = "todas", termo = "", limite = POR_PAGINA;
 let pessoa = "", lado = "recebidas";
+let negocioSo = "";            // no perfil: só as reclamações deste negócio
+const negociosDe = new Map();   // uid -> { lista, notas } (os negócios no ar da pessoa)
 
 function toast(t) {
   const d = el("div", "vt-toast", String(t ?? "").replace(/(R\$|\d)\s+(?=\S)/g, "$1\u00a0"));
@@ -54,7 +57,7 @@ const atrasada = (r) => ehQueixa(r) && semResposta(r.dados);
 // ---------- quem é quem ----------
 function alvo(r) {
   const p = pessoas.get(r.alvoId) || {}, n = negocios.get(r.negocioId) || {};
-  const nome = p.nome || n.nome || "Usuário";
+  const nome = p.nome || n.nome || (p.excluido ? "Ex-usuário" : "Usuário");
   const perfil = n.nome && n.nome.trim().toLowerCase() !== nome.trim().toLowerCase() ? n.nome : "";
   return { uid: r.alvoId, nome, perfil, foto: fotoSegura(p.fotoPerfil) || fotoSegura(n.foto), nick: p.nickname || "", cidade: p.cidade || n.cidade || "" };
 }
@@ -64,7 +67,7 @@ function autor(r) {
 }
 function dadosPessoa(uid) {
   const p = pessoas.get(uid);
-  if (p) return { uid, nome: p.nome || "Usuário", foto: fotoSegura(p.fotoPerfil), nick: p.nickname || "", cidade: p.cidade || "" };
+  if (p) return { uid, excluido: !!p.excluido, verificado: p.verificado === true, desde: p.criadoEm, nome: p.nome || (p.excluido ? "Ex-usuário" : "Usuário"), foto: fotoSegura(p.fotoPerfil), nick: p.nickname || "", cidade: p.cidade || "" };
   const r = todas.find((x) => x.alvoId === uid);
   if (r) return alvo(r);
   const r2 = todas.find((x) => x.autorId === uid);
@@ -181,7 +184,7 @@ async function daPessoa(uid) {
 
 async function carregar() {
   carregadas.clear(); pessoasLidas.clear(); fimAval = fimQx = null; temMais = false;
-  const [brasil, minhas, dele] = await Promise.all([paginaBrasil(), daPessoa(eu.uid), daPessoa(pessoa)]);
+  const [brasil, minhas, dele] = await Promise.all([paginaBrasil(), daPessoa(eu.uid), daPessoa(pessoa), lerNegociosDe(pessoa)]);
   await completar(juntar([...brasil, ...minhas, ...dele]));
   contarNoSite();
 }
@@ -189,9 +192,25 @@ async function carregarMais() {
   const novas = juntar(await paginaBrasil());
   await completar(novas);
 }
+const faltaLer = (uid) => !!uid && (!pessoasLidas.has(uid) || !negociosDe.has(uid));
 async function garantirPessoa(uid) {
-  const novas = juntar(await daPessoa(uid));
+  const [lidas] = await Promise.all([daPessoa(uid), lerNegociosDe(uid)]);
+  const novas = juntar(lidas);
   if (novas.length || !pessoas.has(uid)) await completar(novas);
+}
+
+// Os negócios no ar da pessoa e a nota de cada um (para o perfil dela aqui).
+async function lerNegociosDe(uid) {
+  if (!uid || negociosDe.has(uid)) return;
+  try {
+    const s = await docsComValidade(fb, "recl-neg-" + uid, fb.query(fb.collection(fb.db, "negocios"), fb.where("donoId", "==", uid), fb.limit(12)), V);
+    if (semServidor(s)) return;
+    const agora = Date.now();
+    const lista = await semPausados(fb, s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((n) => n.nome && n.guardado !== true && ms(n.ocultoAte) <= agora));
+    const notas = await lerResumos(fb, lista.map((n) => "neg_" + n.id)).catch(() => ({}));
+    lista.forEach((n) => negocios.set(n.id, n));
+    negociosDe.set(uid, { lista, notas });
+  } catch (e) { console.warn("[Reclamações] negócios da pessoa:", e?.code || e); }
 }
 
 // Total do site contado no servidor (a lista mostra só as mais recentes). Guardado 10 min no aparelho.
@@ -225,11 +244,15 @@ function noOnde(r) {
   const item = n.uf || n.cidade ? n : p;
   return noLocal(item, onde === "estado" ? { uf: f.uf } : f);
 }
-function base() { return pessoa ? (lado === "enviadas" ? enviadasDe(pessoa) : recebidasDe(pessoa)) : todas.filter(noOnde); }
+const doLado = () => (lado === "enviadas" ? enviadasDe(pessoa) : recebidasDe(pessoa));
+function base() {
+  if (!pessoa) return todas.filter(noOnde);
+  return negocioSo && lado === "recebidas" ? doLado().filter((r) => r.negocioId === negocioSo) : doLado();
+}
 function filtradas() {
   return base().filter((r) => {
     if (aba !== "todas" && estado(r) !== aba) return false;
-    if (classe !== "todas" && tipoDe(r) !== classe) return false;
+    if (!pessoa && classe !== "todas" && tipoDe(r) !== classe) return false;
     if (termo) {
       const a = alvo(r), b = autor(r);
       const t = [a.nome, a.perfil, b.nome, r.comentario, respostas.get(r.id)?.texto].join(" ").toLowerCase();
@@ -241,44 +264,126 @@ function filtradas() {
 
 // ---------- painéis ----------
 function numeros(lista) {
-  const resp = lista.filter((r) => respostas.get(r.id)?.texto).length;
-  const resolv = lista.filter((r) => respostas.get(r.id)?.resolvido).length;
-  return { total: lista.length, resp, resolv, pend: lista.length - resp, pct: lista.length ? `${Math.round((resp / lista.length) * 100)}%` : "–" };
+  const n = { total: lista.length, resp: 0, resolvida: 0, respondida: 0, pendente: 0, atras: 0 };
+  lista.forEach((r) => { if (respostas.get(r.id)?.texto) n.resp++; n[estado(r)]++; if (atrasada(r)) n.atras++; });
+  n.pct = n.total ? Math.round((n.resp / n.total) * 100) : 0;
+  n.pctTx = n.total ? `${n.pct}%` : "–";
+  return n;
 }
 function pintarMeuPainel() {
-  const rec = numeros(recebidasDe(eu.uid)), env = numeros(enviadasDe(eu.uid));
+  const p = dadosPessoa(eu.uid), rec = numeros(recebidasDe(eu.uid)), env = numeros(enviadasDe(eu.uid));
+  $("mpAv").replaceWith(Object.assign(avatar(p), { id: "mpAv" }));
+  $("mpNome").textContent = nomeCurto(p.nome); $("mpNome").title = p.nome;
   $("mpRec").textContent = rec.total;
   $("mpEnv").textContent = env.total;
-  const ri = $("mpRecInfo");
-  ri.textContent = rec.pend ? `${rec.pend} esperando você` : "";
-  ri.className = rec.pend ? "alerta" : "";
-  $("mpEnvInfo").textContent = env.resp ? `${env.resp} com resposta` : "";
-  $("meuPainel").hidden = !!pessoa;
+  $("mpResolv").textContent = rec.resolvida + env.resolvida;
+  $("mpEspera").hidden = !rec.pendente;
+  $("mpEspera").querySelector("span").textContent = rec.pendente === 1 ? "1 esperando a sua resposta" : `${rec.pendente} esperando a sua resposta`;
+  $("meuPainel").hidden = $("capaRec").hidden = !!pessoa;
+}
+
+// ---------- perfil da pessoa nas reclamações ----------
+const nomeCurto = (n) => { const p = String(n || "").trim().split(/\s+/); return p.length > 2 ? `${p[0]} ${p[p.length - 1]}` : p.join(" "); };
+const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+const SELO = '<svg class="rq-selo" viewBox="0 0 24 24" role="img" aria-label="Perfil verificado"><path d="M12 1.8l2.6 2 3.3-.2 1 3.1 2.7 1.9-1 3.1 1 3.2-2.7 1.9-1 3.1-3.3-.2-2.6 2-2.6-2-3.3.2-1-3.1-2.7-1.9 1-3.2-1-3.1 2.7-1.9 1-3.1 3.3.2z" fill="currentColor"/><path d="M8 12l2.8 2.8L16.2 9.3" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+// Só o que os números dizem, sem nota inventada.
+function situacaoDe(n) {
+  if (!n.total) return ["ok", "Sem reclamações"];
+  if (n.resp + n.resolvida === 0) return n.atras || n.total > n.pendente ? ["ruim", "Não respondeu"] : ["medio", "Ainda não respondeu"];
+  if (n.pct === 100) return ["ok", "Responde todas"];
+  if (n.pct >= 70) return ["ok", "Responde a maioria"];
+  if (n.pct >= 40) return ["medio", "Responde algumas"];
+  return ["ruim", "Responde poucas"];
+}
+// Tempo do meio entre a reclamação e a resposta (uma resposta muito demorada não distorce o número).
+function tempoResposta(lista) {
+  const t = lista.map((r) => ms(respostas.get(r.id)?.texto && respostas.get(r.id).criadoEm) - ms(r.criadoEm)).filter((x) => x > 0 && x < 400 * 864e5).sort((a, b) => a - b);
+  if (!t.length) return "–";
+  const m = t[Math.floor((t.length - 1) / 2)], h = m / 36e5;
+  return h < 1 ? "menos de 1 h" : h < 24 ? `${Math.round(h)} h` : plural(Math.round(h / 24), "dia", "dias");
+}
+function bloco(titulo, ...filhos) { const s = el("section", "rq-caixa rq-bloco"); if (titulo) s.appendChild(el("h3", null, titulo)); s.append(...filhos.filter(Boolean)); return s; }
+function barraSituacao(n) {
+  const partes = [["ok", n.resolvida, "resolvida", "resolvidas"], ["res", n.respondida, "respondida", "respondidas"], ["pend", n.pendente - n.atras, "aguardando", "aguardando"], ["atras", n.atras, "sem resposta", "sem resposta"]].filter(([, q]) => q > 0);
+  const c = el("div", "rq-sit"), barra = el("div", "rq-barra"), leg = el("div", "rq-leg");
+  barra.setAttribute("aria-hidden", "true");
+  partes.forEach(([k, q, um, varios]) => { const i = el("i", k); i.style.flexGrow = q; barra.appendChild(i); leg.appendChild(el("span", k, plural(q, um, varios))); });
+  c.append(barra, leg);
+  return c;
+}
+function resumoRecebidas(p) {
+  const lista = recebidasDe(pessoa), n = numeros(lista), [cor, frase] = situacaoDe(n), fora = [];
+  if (incertas.has(pessoa) && !n.total) return [];
+  // Situação
+  const cab = el("div", "rq-rep " + cor), anel = el("div", "rq-anel"), tx = el("div", "tx");
+  anel.style.setProperty("--p", n.total ? n.pct : 100);
+  if (n.total) anel.append(el("b", null, n.pctTx), el("small", null, "respondidas")); else anel.innerHTML = '<svg class="i" aria-hidden="true"><use href="#i-check"/></svg>';
+  tx.append(el("strong", null, frase));
+  if (n.total) {
+    const d = el("dl");
+    for (const [k, v] of [["Recebidas", n.total], ["Resolvidas", n.resolvida], ["Tempo de resposta", tempoResposta(lista)]]) { const l = el("div"); l.append(el("dt", null, k), el("dd", null, v)); d.appendChild(l); }
+    tx.appendChild(d);
+  } else tx.appendChild(el("p", null, p.excluido ? "Esta conta foi encerrada." : "Nenhuma reclamação aberta e nenhuma nota 1 ou 2 até agora."));
+  cab.append(anel, tx);
+  fora.push(bloco("", cab, n.total ? barraSituacao(n) : null));
+  // Motivos
+  if (n.total) {
+    const conta = new Map();
+    lista.forEach((r) => { const k = ehQueixa(r) ? MOTIVOS[r.motivo] || "Outro motivo" : "Nota 1 ou 2"; conta.set(k, (conta.get(k) || 0) + 1); });
+    const ord = [...conta].sort((a, b) => b[1] - a[1]), maior = ord[0][1], ul = el("ul", "rq-motivos");
+    ord.slice(0, 4).forEach(([k, q]) => { const li = el("li"), i = el("i"); i.style.width = `${(q / maior) * 100}%`; li.append(el("span", null, k), el("b", null, q), i); ul.appendChild(li); });
+    fora.push(bloco("Do que reclamam", ul));
+  }
+  // Negócios (tocar mostra só as reclamações daquele)
+  const info = negociosDe.get(pessoa), ids = [...new Set([...(info?.lista || []).map((x) => x.id), ...lista.map((r) => r.negocioId)])].filter(Boolean);
+  if (ids.length) {
+    const qtd = (id) => lista.filter((r) => r.negocioId === id).length;
+    ids.sort((a, b) => qtd(b) - qtd(a));
+    const cx = el("div", "rq-negs");
+    ids.forEach((id) => {
+      const g = negocios.get(id) || {}, t = g.tipo || id.split("_").pop(), q = qtd(id), nota = info?.notas?.["neg_" + id];
+      const b = el("button"); b.type = "button"; b.style.setProperty("--c", COR[t] || "var(--accent)");
+      b.setAttribute("aria-pressed", negocioSo === id ? "true" : "false"); b.disabled = !q;
+      const tx2 = el("span", "tx"), l2 = el("small"); l2.append(el("i", "rq-area", nomeClasse(t)), el("span", null, q ? plural(q, "reclamação", "reclamações") : "Sem reclamações"));
+      tx2.append(el("strong", null, g.nome || nomeClasse(t)), l2);
+      b.append(avatar({ nome: g.nome || nomeClasse(t), foto: fotoSegura(g.foto) }), tx2);
+      if (nota?.total) { const e = el("span", "rq-media"); e.append(el("b", null, (nota.soma / nota.total).toFixed(1).replace(".", ",")), el("small", null, plural(nota.total, "nota", "notas"))); b.appendChild(e); }
+      b.addEventListener("click", () => { negocioSo = negocioSo === id ? "" : id; limite = POR_PAGINA; pintar(); });
+      cx.appendChild(b);
+    });
+    fora.push(bloco("Negócios", cx));
+  }
+  return fora;
+}
+function resumoEnviadas() {
+  const n = numeros(enviadasDe(pessoa));
+  if (!n.total) return [];
+  const g = el("div", "rq-nums");
+  for (const [c, v, t] of [["", n.total, "enviadas"], ["res", n.resp, "com resposta"], ["ok", n.resolvida, "resolvidas"]]) { const d = el("div", c); d.append(el("b", null, v), el("span", null, t)); g.appendChild(d); }
+  return [bloco("", g, barraSituacao(n))];
 }
 function pintarPainelPessoa() {
-  const box = $("painelPessoa");
-  box.hidden = !pessoa;
+  $("painelPessoa").hidden = !pessoa;
   $("visaoGeral").hidden = !!pessoa;
+  $("filtrosRec").hidden = !!pessoa && doLado().length < 7;
+  $("filterChips").hidden = !!pessoa;
   if (!pessoa) return;
-  const p = dadosPessoa(pessoa);
-  const rec = numeros(recebidasDe(pessoa)), env = numeros(enviadasDe(pessoa));
-  $("ppAv").replaceWith(Object.assign(avatar(p, "av grande"), { id: "ppAv" }));
-  $("ppSelo").textContent = eh(pessoa) ? "Seu painel de reclamações" : "Painel de reclamações";
-  $("ppNome").textContent = eh(pessoa) ? `${p.nome} (você)` : p.nome;
-  const classes = [...new Set(recebidasDe(pessoa).map(tipoDe))].map(nomeClasse);
-  $("ppSub").textContent = [p.nick ? "@" + p.nick : "", p.cidade, classes.join(", ")].filter(Boolean).join(" · ");
-  $("ppPerfil").href = linkPerfil(pessoa);
-  $("ppRec").textContent = rec.total;
-  $("ppResp").textContent = rec.pct;
-  $("ppResolv").textContent = rec.resolv;
-  $("ppEnv").textContent = env.total;
-  const nm = eh(pessoa) ? "você" : primeiro(p.nome);
-  const [bR, bE] = $("ppAbas").querySelectorAll("[data-lado]");
-  bR.querySelector("span").textContent = eh(pessoa) ? "Recebidas por você" : `Recebidas por ${nm}`;
-  bE.querySelector("span").textContent = eh(pessoa) ? "Enviadas por você" : `Enviadas por ${nm}`;
-  bR.querySelector("em").textContent = rec.total;
-  bE.querySelector("em").textContent = env.total;
+  const p = dadosPessoa(pessoa), rec = recebidasDe(pessoa).length, env = enviadasDe(pessoa).length;
+  $("ppAv").replaceWith(Object.assign(avatar(p), { id: "ppAv" }));
+  const nome = $("ppNome"); nome.replaceChildren(document.createTextNode(p.nome)); if (p.verificado) nome.insertAdjacentHTML("beforeend", SELO);
+  $("ppSub").textContent = [p.nick ? "@" + p.nick : "", p.cidade].filter(Boolean).join(" · ");
+  const d = p.desde?.toDate?.();
+  $("ppDesde").textContent = p.excluido ? "Conta encerrada" : d ? `No Help Floripa desde ${d.toLocaleDateString("pt-BR", { month: "short", year: "numeric" })}` : "";
+  const bts = $("ppBts"); bts.replaceChildren();
+  if (!p.excluido) {
+    const ver = el("a", "rq-bt leve", eh(pessoa) ? "Ver meu perfil" : "Ver perfil"); ver.href = linkPerfil(pessoa); bts.appendChild(ver);
+    const meus = negociosDe.get(pessoa)?.lista || [];
+    if (eh(pessoa) || meus.length) { const q = el("button", "rq-bt", "Abrir reclamação"); q.type = "button"; q.addEventListener("click", () => (eh(pessoa) ? escolherNegocio() : meus.length === 1 ? iniciarQueixa(meus[0]) : escolherNegocio(meus))); bts.appendChild(q); }
+  }
+  $("ppRec").textContent = rec;
+  $("ppEnv").textContent = env;
   $("ppAbas").querySelectorAll("[data-lado]").forEach((b) => b.setAttribute("aria-selected", b.dataset.lado === lado ? "true" : "false"));
+  $("ppResumo").replaceChildren(...(lado === "enviadas" ? resumoEnviadas() : resumoRecebidas(p)));
 }
 function pintarNumeros() {
   const g = numeros(todas.filter(noOnde));
@@ -286,16 +391,18 @@ function pintarNumeros() {
   $("nTotalTx").textContent = onde === "brasil" ? "no Brasil" : `em ${onde === "estado" ? (localDoSite().uf || "") : rotuloOnde()}`;
   $("nNota").hidden = !(onde === "brasil" && totalSite > g.total);
   $("nNota").textContent = `Respondidas, aguardando e resolvidas contam as ${g.total} mais recentes.`;
-  $("nResp").textContent = g.pct;
-  $("nPend").textContent = g.pend;
-  $("nResolv").textContent = g.resolv;
+  $("nResp").textContent = g.pctTx;
+  $("nPend").textContent = g.pendente;
+  $("nResolv").textContent = g.resolvida;
   const b = base();
   const conta = { todas: b.length, pendente: 0, respondida: 0, resolvida: 0 };
   b.forEach((r) => conta[estado(r)]++);
   document.querySelectorAll("#abasRec [data-aba]").forEach((bt) => { bt.querySelector("em").textContent = conta[bt.dataset.aba]; });
+  $("abasRec").hidden = !b.length;
 }
 
 // ---------- cartão compacto ----------
+const situacao = (r, st) => el("span", "rq-st " + (atrasada(r) ? "atras" : CLASSE_ST[st]), atrasada(r) ? "Sem resposta" : ROTULO[st]);
 function cartao(r) {
   const a = alvo(r), b = autor(r), t = tipoDe(r), st = estado(r), s = respostas.get(r.id);
   const c = el("article", "rec-card");
@@ -304,17 +411,19 @@ function cartao(r) {
   c.setAttribute("aria-label", `Reclamação de ${chamar(b)} para ${chamar(a)}, ${ehQueixa(r) ? MOTIVOS[r.motivo] || "reclamação" : `${r.nota} ${r.nota === 1 ? "estrela" : "estrelas"}`}, ${atrasada(r) ? "sem resposta" : ROTULO[st]}`);
   c.style.setProperty("--c", COR[t] || "var(--accent)");
 
-  // Uma linha por reclamação: de quem se reclama e a situação; o motivo (ou a nota) e a data; o relato; quem reclamou.
-  const tx = el("div", "rc-tx"), l1 = el("div", "rc-l1"), l2 = el("div", "rc-l2");
-  l1.append(el("strong", null, chamar(a)), atrasada(r) ? el("span", "status mini atras", "Sem resposta") : el("span", "status mini " + CLASSE_ST[st], ROTULO[st]));
-  if (ehQueixa(r)) l2.append(el("span", null, MOTIVOS[r.motivo] || "Reclamação")); else l2.append(estrelas({ total: 1, soma: r.nota }, { soEstrelas: true }));
-  l2.append(el("span", null, `· ${a.perfil || nomeClasse(t)} · ${dataCurta(r.criadoEm)}`));
-  const texto = el("p", "rc-texto" + (r.comentario ? "" : " vazio"), r.comentario || "Nota sem comentário.");
-  const rod = el("div", "rc-rodape");
-  rod.appendChild(el("span", null, `De ${eh(b.uid) ? "você" : primeiro(b.nome)}${s?.texto ? ` · ${eh(a.uid) ? "você" : primeiro(a.nome)} respondeu` : ""}`));
-  if (eh(a.uid) && !s?.texto && st !== "resolvida") rod.appendChild(el("span", "rc-acao", "Responder"));
-  tx.append(l1, l2, texto, rod);
-  c.append(avatar(a), tx);
+  // Cartão: a área e a situação; quem recebeu; o motivo (ou a nota) e a data; o relato; a resposta; quem reclamou.
+  const topo = el("div", "rq-topo"), quem = el("div", "rq-alvo"), tx = el("span", "tx"), mot = el("div", "rq-mot");
+  topo.append(el("span", "rq-area", nomeClasse(t)), situacao(r, st));
+  tx.append(Object.assign(el("strong", null, eh(a.uid) ? "Você" : nomeCurto(a.nome)), { title: a.nome }));
+  if (a.perfil) tx.appendChild(el("small", null, a.perfil));
+  quem.append(avatar(a), tx);
+  mot.append(ehQueixa(r) ? el("span", "rq-motivo", MOTIVOS[r.motivo] || "Reclamação") : estrelas({ total: 1, soma: r.nota }, { soEstrelas: true }), el("time", null, dataCurta(r.criadoEm)));
+  c.append(topo, quem, mot, el("p", "rq-relato" + (r.comentario ? "" : " vazio"), r.comentario || "Nota sem comentário."));
+  if (s?.texto) { const q = el("div", "rq-trecho"); q.append(el("b", null, eh(a.uid) ? "Sua resposta" : "Resposta"), el("span", null, s.texto)); c.appendChild(q); }
+  const rod = el("div", "rq-rod"), de = el("span", "de");
+  de.append(avatar(b), el("span", null, `De ${eh(b.uid) ? "você" : nomeCurto(b.nome)}`));
+  rod.append(de, eh(a.uid) && !s?.texto && st !== "resolvida" ? el("span", "rq-acao", "Responder") : el("span", "rq-vermais", "Ver tudo"));
+  c.appendChild(rod);
   c.addEventListener("click", () => abrirDetalhe(r));
   c.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); abrirDetalhe(r); } });
   return c;
@@ -339,6 +448,15 @@ function fecharDetalhe() {
   detalheAberto = null;
   ultimoFoco?.focus?.();
 }
+// A reclamação aberta é um passo do "voltar" (voltar.js): abrir outra coisa espera esse passo sair.
+function sairDoDetalhe(fn) {
+  const espera = !!history.state?.hfCamadas;
+  fecharDetalhe();
+  if (!espera) { fn(); return; }
+  let foi = false;
+  const ir = () => { if (foi) return; foi = true; window.removeEventListener("popstate", ir); fn(); };
+  window.addEventListener("popstate", ir); setTimeout(ir, 450);
+}
 function pintarDetalhe(r) {
   const a = alvo(r), b = autor(r), t = tipoDe(r), st = estado(r), s = respostas.get(r.id);
   const corpo = $("recModalCorpo");
@@ -354,7 +472,7 @@ function pintarDetalhe(r) {
     tx.append(el("small", null, rot), el("strong", null, chamar(p)));
     bt.append(avatar(p), tx);
     bt.title = `Abrir o painel de ${chamar(p)}`;
-    bt.addEventListener("click", () => { fecharDetalhe(); abrirPessoa(p.uid, rot === "Reclamou" ? "enviadas" : "recebidas"); });
+    bt.addEventListener("click", () => sairDoDetalhe(() => abrirPessoa(p.uid, rot === "Reclamou" ? "enviadas" : "recebidas")));
     return bt;
   };
   const seta = el("span", "rd-seta"); seta.innerHTML = '<svg class="i xs" aria-hidden="true"><use href="#i-seta"/></svg>';
@@ -362,15 +480,19 @@ function pintarDetalhe(r) {
   corpo.appendChild(par);
 
   const info = el("div", "rd-info");
-  info.append(el("span", "tag-classe", nomeClasse(t)));
-  if (a.perfil) info.appendChild(el("span", "rd-perfil", a.perfil));
-  info.append(atrasada(r) ? el("span", "status atras", "Sem resposta") : el("span", "status " + CLASSE_ST[st], ROTULO[st]));
+  if (a.perfil) info.appendChild(el("strong", "rd-perfil", a.perfil));
+  info.append(el("span", "rq-area", nomeClasse(t)), situacao(r, st));
   corpo.appendChild(info);
 
+  // Onde a reclamação está: aberta, respondida, resolvida.
+  const passos = el("ol", "rd-passos"), feito = [true, !!s?.texto, st === "resolvida"];
+  [[ehQueixa(r) && (r.dados.aberturas || 1) > 1 ? "Reaberta" : "Aberta", r.criadoEm], ["Respondida", s?.texto && s.criadoEm], ["Resolvida", s?.resolvidoEm]].forEach(([n, d], i) => { const li = el("li", feito[i] ? "feito" : ""); li.append(el("i"), el("b", null, n), el("small", null, (feito[i] && dataCurta(d)) || "–")); passos.appendChild(li); });
+  corpo.appendChild(passos);
+
   const nota = el("div", "rd-nota");
-  if (ehQueixa(r)) {
-    nota.append(el("span", "rc-motivo", MOTIVOS[r.motivo] || "Reclamação"), el("span", null, `Aberta em ${data(r.criadoEm)}${(r.dados.aberturas || 1) > 1 ? " · reaberta" : ""}`));
-  } else nota.append(estrelas({ total: 1, soma: r.nota }, { soEstrelas: true }), el("span", null, `${r.nota} de 5 · ${data(r.criadoEm)}`));
+  if (ehQueixa(r)) nota.append(el("span", "rq-motivo", MOTIVOS[r.motivo] || "Reclamação"));
+  else nota.append(estrelas({ total: 1, soma: r.nota }, { soEstrelas: true }), el("span", null, `Nota ${r.nota} de 5`));
+  nota.appendChild(el("time", null, data(r.criadoEm)));
   corpo.appendChild(nota);
   corpo.appendChild(el("blockquote", "rd-texto" + (r.comentario ? "" : " vazio"), r.comentario || `${chamar(b)} deu a nota sem escrever comentário.`));
   if (ehQueixa(r) && r.foto) { const im = document.createElement("img"); im.className = "rd-foto"; im.src = fotoSegura(r.foto); im.alt = "Foto anexada pelo cliente"; im.loading = "lazy"; if (im.src) corpo.appendChild(im); }
@@ -382,12 +504,12 @@ function pintarDetalhe(r) {
   if (s?.texto) {
     const bx = el("div", "resposta");
     const cab = el("div", "resposta-cab");
-    cab.append(avatar(a, "av mini"), el("strong", null, eh(a.uid) ? "Sua resposta" : `Resposta de ${a.nome}`));
+    cab.append(avatar(a), el("strong", null, eh(a.uid) ? "Sua resposta" : `Resposta de ${nomeCurto(a.nome)}`));
     bx.append(cab, el("p", null, s.texto));
     bx.appendChild(el("small", null, [data(s.criadoEm), s.editadoEm ? "editada" : "", s.resolvido ? `marcada como resolvida por ${eh(b.uid) ? "você" : primeiro(b.nome)} em ${data(s.resolvidoEm)}` : ""].filter(Boolean).join(" · ")));
     corpo.appendChild(bx);
   } else {
-    corpo.appendChild(el("p", "rd-aguarda", eh(a.uid) ? "Você ainda não respondeu. Uma resposta educada mostra cuidado para todos os clientes." : `${a.nome} ainda não respondeu.`));
+    corpo.appendChild(el("p", "rd-aguarda", eh(a.uid) ? "Você ainda não respondeu. A resposta aparece para todos." : `${nomeCurto(a.nome)} ainda não respondeu.`));
   }
 
   const acoes = el("div", "rec-acoes");
@@ -409,10 +531,10 @@ function pintarDetalhe(r) {
     bt.addEventListener("click", () => marcarResolvida(r, !s.resolvido, bt));
     acoes.appendChild(bt);
   }
-  const painel = el("button", "botao sec", eh(a.uid) ? "Meu painel" : `Painel de ${primeiro(a.nome)}`); painel.type = "button";
-  painel.addEventListener("click", () => { fecharDetalhe(); abrirPessoa(a.uid, "recebidas"); });
-  const ver = el("a", "botao sec", eh(a.uid) ? "Meu perfil" : `Perfil de ${primeiro(a.nome)}`); ver.href = linkVitrine(r);
-  acoes.append(painel, ver);
+  const painel = el("button", "botao sec", eh(a.uid) ? "Meu painel" : `Reclamações de ${primeiro(a.nome)}`); painel.type = "button";
+  painel.addEventListener("click", () => sairDoDetalhe(() => abrirPessoa(a.uid, "recebidas")));
+  acoes.appendChild(painel);
+  if (!pessoas.get(a.uid)?.excluido) { const ver = el("a", "botao sec", eh(a.uid) ? "Meu perfil" : "Ver o negócio"); ver.href = linkVitrine(r); acoes.appendChild(ver); }
   corpo.appendChild(acoes);
 }
 
@@ -495,23 +617,34 @@ async function iniciarQueixa(n) {
     respostas.clear(); await carregar(); abrirPessoa(eu.uid, "enviadas");
   } });
 }
-function reabrir(r) { fecharDetalhe(); negocioPorId(r.negocioId).then(iniciarQueixa); }
+function reabrir(r) { sairDoDetalhe(() => negocioPorId(r.negocioId).then(iniciarQueixa)); }
 // Lista os negócios de quem a pessoa já conversou no chat (só eles podem receber reclamação dela).
-async function escolherNegocio() {
+async function escolherNegocio(prontos = null) {
   const fundo = el("div", "rec-modal escolher aberto"); fundo.setAttribute("role", "dialog"); fundo.setAttribute("aria-modal", "true");
   const caixa = el("div", "rec-caixa");
   const cab = el("div", "rec-escolher-cab");
   cab.append(el("strong", null, "De qual negócio você quer reclamar?"));
-  const x = el("button", "botao sec mini", "Fechar"); x.type = "button";
+  const x = el("button", "icone-btn"); x.type = "button"; x.setAttribute("aria-label", "Fechar"); x.innerHTML = '<svg class="i" aria-hidden="true"><use href="#i-fechar"/></svg>';
   const fechar = () => { fundo.remove(); document.body.style.overflow = ""; };
   x.addEventListener("click", fechar);
   fundo.addEventListener("click", (e) => { if (e.target === fundo) fechar(); });
+  fundo.addEventListener("keydown", (e) => { if (e.key === "Escape") fechar(); }); // e o "voltar" do celular (voltar.js)
   cab.appendChild(x);
   const lista = el("div", "rec-escolher-lista", "Carregando...");
-  caixa.append(cab, el("p", "ajuda", "Aparecem os negócios com quem você já conversou pelo chat do Help Floripa."), lista);
+  caixa.append(cab, prontos ? "" : el("p", "ajuda", "Só aparecem os negócios com quem você já conversou pelo chat."), lista);
   fundo.appendChild(caixa);
   document.body.appendChild(fundo);
   document.body.style.overflow = "hidden";
+  const mostrar = (negs) => negs.forEach((n) => {
+    const b = el("button", "rec-escolher-item"); b.type = "button";
+    b.style.setProperty("--c", COR[n.tipo] || "var(--accent)");
+    const p = { nome: n.nome, foto: fotoSegura(n.foto) };
+    const tx = el("span", "tx"); tx.append(el("strong", null, n.nome), el("small", null, [nomeClasse(n.tipo), n.cidade].filter(Boolean).join(" · ")));
+    b.append(avatar(p), tx);
+    b.addEventListener("click", () => { fechar(); iniciarQueixa(n); });
+    lista.appendChild(b);
+  });
+  if (prontos) { lista.replaceChildren(); mostrar(prontos); return; }
   try {
     const conv = await fb.getDocs(fb.query(fb.collection(fb.db, "conversas"), fb.where("participantes", "array-contains", eu.uid), fb.limit(60)));
     const outros = [...new Set(conv.docs.filter((d) => d.data().falaram?.[eu.uid]).map((d) => (d.data().participantes || []).find((x) => x !== eu.uid)).filter(Boolean))];
@@ -523,15 +656,7 @@ async function escolherNegocio() {
     lista.replaceChildren();
     if (semServidor(conv)) { lista.append(el("p", "lista-vazia", "Sem conexão: não deu para carregar os negócios com quem você conversou.")); return; }
     if (!negs.length) { lista.append(el("p", "lista-vazia", "Você ainda não conversou com nenhum negócio pelo chat. Abra o perfil do negócio e mande uma mensagem primeiro.")); return; }
-    negs.forEach((n) => {
-      const b = el("button", "rec-escolher-item"); b.type = "button";
-      b.style.setProperty("--c", COR[n.tipo] || "var(--accent)");
-      const p = { nome: n.nome, foto: fotoSegura(n.foto) };
-      const tx = el("span", "tx"); tx.append(el("strong", null, n.nome), el("small", null, [nomeClasse(n.tipo), n.cidade].filter(Boolean).join(" · ")));
-      b.append(avatar(p), tx);
-      b.addEventListener("click", () => { fechar(); iniciarQueixa(n); });
-      lista.appendChild(b);
-    });
+    mostrar(negs);
   } catch (e) { console.error(e); lista.replaceChildren(el("p", "lista-vazia", "Não foi possível carregar seus negócios agora.")); }
 }
 
@@ -548,15 +673,16 @@ function pintar() {
     let t = "Nada encontrado", d = "Tente outra situação, classe ou palavra.";
     if (!base().length && incertas.has(pessoa || "")) {
       t = "Não deu para carregar"; d = "Sem conexão agora. Não quer dizer que não há reclamações: confira de novo quando a internet voltar.";
-      const b = el("button", "botao sec mini"); b.type = "button"; b.textContent = "Tentar de novo"; b.addEventListener("click", () => { b.disabled = true; b.textContent = "Carregando..."; carregar().catch(() => {}).then(pintar); });
+      const b = el("button", "rq-bt leve"); b.type = "button"; b.textContent = "Tentar de novo"; b.addEventListener("click", () => { b.disabled = true; b.textContent = "Carregando..."; carregar().catch(() => {}).then(pintar); });
       v.append(el("strong", null, t), d, document.createElement("br"), b); lista.appendChild(v);
       $("maisRec").hidden = true; pintarOnde();
       return;
     }
+    // No perfil, "Sem reclamações" já está escrito em cima.
+    if (pessoa && lado === "recebidas" && !doLado().length) { $("maisRec").hidden = true; return; }
     if (!base().length) {
       const nm = eh(pessoa) ? "você" : primeiro(dadosPessoa(pessoa).nome);
-      if (!pessoa) { t = "Nenhuma reclamação por aqui"; d = "Ótimo sinal: ninguém reclamou nem deu nota 1 ou 2 até agora."; }
-      else if (lado === "recebidas") { t = eh(pessoa) ? "Você não tem reclamações" : `${nm} não tem reclamações`; d = "Nenhuma reclamação aberta e nenhuma nota 1 ou 2."; }
+      if (!pessoa) { t = "Nenhuma reclamação por aqui"; d = "Ninguém reclamou nem deu nota 1 ou 2 até agora."; }
       else { t = eh(pessoa) ? "Você não enviou reclamações" : `${nm} não enviou reclamações`; d = "Nenhuma reclamação aberta e nenhuma nota 1 ou 2 dada."; }
     }
     v.append(el("strong", null, t), d);
@@ -570,8 +696,8 @@ function pintar() {
 
 // ---------- navegação entre painéis ----------
 async function abrirPessoa(uid, l = "recebidas", empilhar = true) {
-  pessoa = uid || ""; lado = l; limite = POR_PAGINA;
-  if (pessoa && !pessoasLidas.has(pessoa)) { $("listaRec").replaceChildren(Object.assign(el("div", "lista-vazia"), { textContent: "Carregando reclamações..." })); try { await garantirPessoa(pessoa); } catch (e) { console.warn(e); } }
+  pessoa = uid || ""; lado = l; limite = POR_PAGINA; negocioSo = ""; aba = "todas"; termo = $("searchInput").value = ""; marcarAba();
+  if (faltaLer(pessoa)) { $("listaRec").replaceChildren(Object.assign(el("div", "lista-vazia"), { textContent: "Carregando reclamações..." })); try { await garantirPessoa(pessoa); } catch (e) { console.warn(e); } }
   if (empilhar) {
     const u = new URL(location.href);
     ["negocio", "aba", "pessoa", "lado"].forEach((k) => u.searchParams.delete(k));
@@ -579,19 +705,21 @@ async function abrirPessoa(uid, l = "recebidas", empilhar = true) {
     history.pushState({ pessoa, lado }, "", u);
   }
   pintar();
-  (pessoa ? $("painelPessoa") : $("meuPainel")).scrollIntoView({ behavior: "smooth", block: "start" });
+  scrollTo({ top: 0 });
 }
 window.addEventListener("popstate", () => {
   const q = new URLSearchParams(location.search);
-  pessoa = q.get("pessoa") || ""; lado = q.get("lado") === "enviadas" ? "enviadas" : "recebidas";
+  const nova = q.get("pessoa") || "", ladoNovo = q.get("lado") === "enviadas" ? "enviadas" : "recebidas";
+  if (nova === pessoa && ladoNovo === lado) return; // só fechou uma janela
+  pessoa = nova; lado = ladoNovo; negocioSo = ""; limite = POR_PAGINA;
   fecharDetalhe();
-  if (eu) (pessoa && !pessoasLidas.has(pessoa) ? garantirPessoa(pessoa).catch(() => {}) : Promise.resolve()).then(pintar);
+  if (eu) (faltaLer(pessoa) ? garantirPessoa(pessoa).catch(() => {}) : Promise.resolve()).then(pintar);
 });
 
 // ---------- filtros ----------
+function marcarAba() { document.querySelectorAll("#abasRec [data-aba]").forEach((x) => x.setAttribute("aria-selected", x.dataset.aba === aba ? "true" : "false")); }
 document.querySelectorAll("#abasRec [data-aba]").forEach((b) => b.addEventListener("click", () => {
-  aba = b.dataset.aba; limite = POR_PAGINA;
-  document.querySelectorAll("#abasRec [data-aba]").forEach((x) => x.setAttribute("aria-selected", x === b ? "true" : "false"));
+  aba = b.dataset.aba; limite = POR_PAGINA; marcarAba();
   pintar();
 }));
 $("filterChips").addEventListener("click", (e) => { const c = e.target.closest(".chip"); if (!c) return; classe = c.dataset.filter; limite = POR_PAGINA; setTimeout(pintar, 0); });
@@ -622,8 +750,9 @@ function pintarOnde() {
   }));
 }
 aoMudarLocal(() => { onde = "brasil"; if (eu) pintar(); });
-$("ppAbas").querySelectorAll("[data-lado]").forEach((b) => b.addEventListener("click", () => abrirPessoa(pessoa, b.dataset.lado)));
+$("ppAbas").querySelectorAll("[data-lado]").forEach((b) => b.addEventListener("click", () => { if (b.dataset.lado !== lado) abrirPessoa(pessoa, b.dataset.lado); }));
 $("ppVoltar").addEventListener("click", () => abrirPessoa("", "recebidas"));
+$("mpAbrir").addEventListener("click", () => abrirPessoa(eu.uid, "recebidas"));
 $("btnAbrirReclamacao")?.addEventListener("click", () => { if (eu) escolherNegocio(); });
 document.querySelectorAll("#meuPainel [data-lado]").forEach((b) => b.addEventListener("click", () => abrirPessoa(eu.uid, b.dataset.lado)));
 $("recFechar").addEventListener("click", fecharDetalhe);
@@ -648,11 +777,12 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape") fecharDeta
     else if (url.get("negocio")) {
       const n = url.get("negocio");
       pessoa = n.slice(0, n.lastIndexOf("_")) || "";
-      const t = n.split("_").pop();
-      document.querySelector(`#filterChips [data-filter="${CSS.escape(t)}"]`)?.click();
+      negocioSo = n;
     }
     try {
       await carregar();
+      // Link de um negócio sem reclamações: mostra o perfil inteiro, não uma lista vazia.
+      if (negocioSo && !recebidasDe(pessoa).some((r) => r.negocioId === negocioSo)) negocioSo = "";
       pintar();
       // reclamacoes.html?abrir=negocioId (vindo do perfil do negócio): abre o formulário direto
       if (url.get("abrir")) negocioPorId(url.get("abrir")).then(iniciarQueixa);

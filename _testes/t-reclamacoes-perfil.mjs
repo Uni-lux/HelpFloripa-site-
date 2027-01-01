@@ -1,0 +1,35 @@
+// Reclamações: cartões, perfil da pessoa (situação, motivos, negócios), voltar do celular e as contas que batem entre si.
+// Uso: node seed.mjs && node dados-reclamacoes.mjs && node t-reclamacoes-perfil.mjs [claro] [360]
+import { navegador, entrar, BASE, USUARIOS as U } from "./nav.mjs";
+let falhas = 0; const ok = (c, t) => { console.log(c ? "  ✔" : "  ✘", t); if (!c) falhas++; };
+const claro = process.argv.includes("claro"), w = Number(process.argv.find((x) => /^\d+$/.test(x))) || 390, erros = [];
+const { browser, ctx } = await navegador({ mobile: true }); await ctx.addInitScript((c) => localStorage.setItem("hf-chat-config", JSON.stringify({ tema: c ? "claro" : "escuro" })), claro);
+const p = await entrar(ctx, "bruno", "sobre.html"); p.setDefaultTimeout(9000); p.on("pageerror", (e) => erros.push(e.message)); await p.setViewportSize({ width: w, height: 800 });
+const tx = (s) => p.locator(s).innerText(), n = (s) => p.locator(s).count(), cards = "#listaRec .rec-card", naTela = () => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+await p.goto(BASE + "reclamacoes.html"); await p.waitForSelector(cards);
+ok(await n(cards) === 9 && await tx("#nPend") === "4" && await tx('[data-aba="pendente"] em') === "4", "aguardando em cima e na aba dizem o mesmo (4)");
+ok(await tx("#mpRec") === "5" && /^2 /.test(await tx("#mpEspera")), "painel: 5 recebidas, 2 esperando resposta");
+ok(await p.evaluate(() => [...document.querySelectorAll("#abasRec button")].every((b) => { const r = b.getBoundingClientRect(); return r.right <= innerWidth && b.scrollWidth <= b.clientWidth + 1; })), "as quatro abas cabem na tela");
+ok(await naTela(), "nada passa da largura (lista)");
+await p.click('[data-aba="resolvida"]'); ok(await n(cards) === 2, "aba Resolvidas filtra"); await p.click('[data-aba="todas"]');
+await p.click('#filterChips [data-filter="delivery"]'); await p.waitForTimeout(100); ok(await n(cards) === 2, "filtro Delivery"); await p.click('#filterChips [data-filter="todas"]'); await p.waitForTimeout(100);
+// Aberta: o voltar do celular fecha só ela.
+await p.locator(cards).first().click(); await p.waitForSelector("#recModal:not([hidden])"); ok(await n(".rd-passos .feito") === 1 && /5 dias/.test(await tx(".rd-prazo")), "aberta: passo 1 de 3 e o prazo"); ok(await naTela(), "nada passa da largura (aberta)");
+await p.waitForTimeout(200); await p.goBack(); await p.waitForTimeout(500); ok(await p.isHidden("#recModal") && /reclamacoes\.html$/.test(p.url()), "voltar fecha a reclamação e continua na página");
+// Dela para o perfil de quem reclamou, e voltar.
+await p.locator(cards).first().click(); await p.waitForTimeout(200); await p.locator(".rd-lado").first().click(); await p.waitForFunction(() => /Ana/.test(document.getElementById("ppNome").textContent)); await p.waitForTimeout(700);
+ok(p.url().includes(`pessoa=${U.ana}`) && !(await p.isHidden("#painelPessoa")) && await tx("#ppEnv") === "2" && await n(cards) === 2, "abre o perfil da Ana nas enviadas");
+await p.click("#leituraFechar"); await p.waitForTimeout(600); ok(await p.isHidden("#painelPessoa") && await n(cards) === 9, "a seta de cima volta para a lista");
+// Perfil completo.
+await p.click("#mpAbrir"); await p.waitForSelector(".rq-anel"); const r = await tx("#ppResumo");
+ok(/60%/.test(r) && /Responde algumas/.test(r) && /1 sem resposta/.test(r) && /1 dia/.test(r), "situação: 60%, sem resposta e tempo"); ok(await n("#ppNome .rq-selo") === 1, "selo de verificado");
+ok(/Atraso ou prazo não cumprido\s*2/.test(r), "motivos contados"); ok(/4,5/.test(r) && /31 notas/.test(r), "nota do negócio é a dele"); ok(await naTela(), "nada passa da largura (perfil)");
+await p.locator(".rq-negs button", { hasText: "Almeida Auto" }).click(); ok(await n(cards) === 1 && await n('.rq-negs [aria-pressed="true"]') === 1, "tocar no negócio mostra só as dele"); await p.locator(".rq-negs button", { hasText: "Almeida Auto" }).click(); ok(await n(cards) === 5, "tocar de novo mostra todas");
+await p.click('#ppAbas [data-lado="enviadas"]'); await p.waitForTimeout(200); ok(/Você não enviou/.test(await tx("#listaRec")), "enviadas vazias com aviso");
+// Outra pessoa, conta sem nada, conta apagada e link de um negócio.
+await p.goto(BASE + `reclamacoes.html?pessoa=${U.fabi}`); await p.waitForSelector(".rq-anel"); ok(/Responde todas/.test(await tx("#ppResumo")), "Fabi: responde todas"); await p.click("#ppBts button"); await p.waitForSelector(".rec-escolher-item, .hf-aval-fundo"); ok(await n(".rec-escolher-item") === 2, "abrir reclamação: escolhe entre os negócios dela"); await p.waitForTimeout(200); await p.goBack(); await p.waitForTimeout(400); ok(await n(".rec-escolher-item") === 0 && p.url().includes("pessoa="), "voltar fecha a escolha");
+await p.goto(BASE + `reclamacoes.html?pessoa=${U.dani}`); await p.waitForSelector(".rq-anel"); ok(/Sem reclamações/.test(await tx("#ppResumo")) && await n("#listaRec > *") === 0, "sem reclamações: dito uma vez só");
+await p.goto(BASE + "reclamacoes.html?pessoa=conta_apagada_2"); await p.waitForSelector(".rq-anel"); ok(/Ex-usuário/.test(await tx("#ppNome")) && /encerrada/.test(await tx("#ppDesde")) && await n("#ppBts > *") === 0, "conta apagada: Ex-usuário, sem botões");
+await p.goto(BASE + `reclamacoes.html?negocio=${U.bruno}_automotivo`); await p.waitForSelector(".rq-anel"); ok(await n(cards) === 1, "link de um negócio abre só as dele");
+ok(!erros.length, "sem erro na página " + erros.join(" | "));
+await browser.close(); console.log(falhas ? `\n${falhas} falha(s)` : "\nTudo certo."); process.exit(falhas ? 1 : 0);
