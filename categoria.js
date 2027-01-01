@@ -16,8 +16,8 @@ import { ouvirItensEquipe } from "./avisos-equipe.js?v=3";
 import { enquetesEncerradas } from "./enquetes.js?v=7";
 import "./painel-avisos.js?v=93"; // o sino abre o painel de notificações na própria página
 import "./chat-gaveta.js?v=6";
-import "./sem-menu-imagem.js?v=14"; // segurar a foto não abre o menu de baixar/compartilhar
-import "./fotos-suaves.js?v=1"; // fotos entram suaves
+import "./sem-menu-imagem.js?v=15"; // segurar a foto não abre o menu de baixar/compartilhar
+import "./fotos-suaves.js?v=2"; // fotos entram suaves
 import { docComValidade } from "./leituras.js?v=9"; // "Mensagens" abre as conversas por cima da página, sem sair dela
 
 const $ = (id) => document.getElementById(id);
@@ -197,11 +197,9 @@ iniciarTopo();
 
 // "Nesta página" (Termos, Privacidade, Diretrizes, Como ordenamos): no celular abre e fecha, para o texto vir primeiro.
 {
-  const ind = document.querySelector(".doc-indice"), h = ind?.querySelector("h2");
-  if (h) {
-    const b = document.createElement("button"); b.type = "button"; b.textContent = h.textContent; b.setAttribute("aria-expanded", "false");
+  const ind = document.querySelector(".doc-indice"), b = ind?.querySelector("h2 button"); // já vem fechado no HTML (antes fechava depois de aberto, na frente da pessoa)
+  if (b) {
     b.addEventListener("click", () => b.setAttribute("aria-expanded", String(ind.classList.toggle("aberto"))));
-    h.replaceChildren(b); ind.classList.add("fecha");
     ind.addEventListener("click", (e) => { if (e.target.closest("a")) { ind.classList.remove("aberto"); b.setAttribute("aria-expanded", "false"); } });
   }
 }

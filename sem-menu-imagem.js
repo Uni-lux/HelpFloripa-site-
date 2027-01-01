@@ -12,6 +12,7 @@
 import "./app-barras.js?v=1"; // app do Android: cor das barras do celular no tema do site (14/12/2026)
 import "./app-nativo.js?v=4"; // app do Android: baixar arquivos e o "Compartilhar" do Android (14/12/2026)
 import "./zoom-foto.js?v=1"; // zoom nas fotos com dois dedos (26/12/2026)
+import { aplicarCorte } from "./corte-quadro.js?v=1";
 const ALVOS = "img, picture, video, canvas, svg, [style*='background-image'], .avatar, .foto, .midia";
 if (!window.__hfSemMenuImagem) {
   window.__hfSemMenuImagem = true;
@@ -44,25 +45,10 @@ if (!window.__hfSemMenuImagem) {
     const no = sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement;
     if (!emCampo(no) && !emCampo(document.activeElement)) sel.removeAllRanges();
   });
-  // Barrinha de rolagem do Android na rede (10/11/2026): no celular o Chrome desenha a barra da página dentro de cada aba
-  // (iframe) por cima de tudo e ignora o CSS acima. A casca (rede.html) deixa o quadro 6 px mais largo que a tela
-  // (a barra fica fora da tela) e aqui a página devolve esses 6 px: margem à direita e as camadas de tela cheia
-  // terminando 6 px antes. O Mensagens rola dentro de uma caixa (onde o CSS funciona) e fica de fora.
+  // Barrinha de rolagem do Android na rede: o quadro é 6 px mais largo que a tela e a página devolve (corte-quadro.js; a casca aplica antes).
   try {
     const casca = window.parent !== window && window.parent === window.top && !!window.top.__hfShell;
-    if (casca && toque() && window.frameElement?.dataset.id !== "mensagens") {
-      document.documentElement.classList.add("hf-corte");
-      const c = document.createElement("style");
-      c.textContent = `html.hf-corte { --hf-corte: 6px; padding-right: var(--hf-corte); }
-        html.hf-corte :is(.folha, .story-visor, .flash-criar, .visor-exp, .foto-grande, .pa-pagina, .reels, .md-visor, .topico, .cm-modal,
-          .vt-modal, .vt-local-fundo, .hf-confirma-fundo, .hf-den-fundo, .hf-aval-fundo, .hfe-fundo, .esc-lista, .pl-fundo, .pv-fundo,
-          .ad-modal-fundo, .hm-local-pop, .exp-busca, .gaveta-fundo, .hfl, .hf-volta-flash) { right: var(--hf-corte) !important; }
-        html.hf-corte body.com-barra::after { right: var(--hf-corte); }
-        html.hf-corte .barra-rede { right: var(--hf-corte) !important; margin-left: 0 !important; }
-        html.hf-corte .fab-hf { margin-right: var(--hf-corte); }
-        html.hf-corte :is(.toast, .hf-novas, .pa-ind) { translate: calc(var(--hf-corte) / -2) 0; }`;
-      (document.head || document.documentElement).appendChild(c);
-    }
+    if (casca && toque() && window.frameElement?.dataset.id !== "mensagens") aplicarCorte(document);
   } catch {}
   // Segurar um link no celular "arrastava" o endereço: aparecia um quadro cinza com o nome e o link da página (prints do dono,
   // 23/12/2026, barra de baixo).

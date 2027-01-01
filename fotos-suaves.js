@@ -20,7 +20,7 @@ img.hf-suave.hf-pronta { animation: none; background: none; filter: none; opacit
   img.hf-suave.hf-pronta { transition: opacity .2s; opacity: 1; }
   .hf-fundo-suave.hf-pronta { animation: none; }
 }`;
-const FORA = "[data-sem-suave], .logo, [class*='logo'], .topo, .flash-criar, .hfe-fundo, .story-visor, .reels, canvas";
+const FORA = "[data-sem-suave], .logo, [class*='logo'], .ul-claro, .ul-escuro, .topo, .flash-criar, .hfe-fundo, .story-visor, .reels, canvas";
 
 function pronta(img) {
   img.classList.add("hf-pronta");

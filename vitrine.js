@@ -27,7 +27,7 @@ import { ligarTelaNativa } from "./tela-nativa.js?v=24";
 ligarTopoQueSome(); ligarQuadro();
 // A classe desta página fica à vista nas abas (Saúde e Automotivo começavam fora da tela).
 { const a = document.querySelector(".classes [aria-current=page]"), n = a?.closest(".classes"); if (n) n.scrollLeft = a.offsetLeft - (n.clientWidth - a.offsetWidth) / 2; }
-import { fundoSuave } from "./fotos-suaves.js?v=1"; // fotos dos cartões entram suaves (o brilho fica até a foto chegar)
+import { fundoSuave } from "./fotos-suaves.js?v=2"; // fotos dos cartões entram suaves (o brilho fica até a foto chegar)
 import { camposEndereco, textoCidade, cidadesDe, NOME_UF, semAcento, cidadePorCodigo } from "./endereco.js?v=1";
 import { comoChegar } from "./como-chegar.js?v=17";
 import { posicaoDe, minhaPosicao, comDistancia, textoDistancia, pedirLocalizacao, rotuloPosicao, esquecerPosicao, posicaoGuardada } from "./perto.js?v=3";
@@ -37,7 +37,7 @@ import { estaOnline } from "./presenca.js?v=2";
 import { ordenarJusto, relevancia } from "./relevancia.js?v=5";
 import { comSigla } from "./siglas.js?v=1";
 import { arrumarNome } from "./nome-padrao.js?v=1";
-import { porCapa, capaDaArea, categoriaDaCapa, iconeCategoria } from "./capa-tipo.js?v=2";
+import { porCapa, capaDaArea, categoriaDaCapa, iconeCategoria } from "./capa-tipo.js?v=3";
 import { PROFISSOES_SAUDE, CATEGORIAS_SAUDE, SITE_CONSELHO, MODALIDADES_SAUDE, PUBLICO_SAUDE, PUBLICO_VET, nomeProfissao, conselhoDe, ehVet, textoRegistro, textoValor, AVISO_EMERGENCIA, AVISO_REGISTRO } from "./saude-dados.js?v=1";
 import { usarEstat, registrarVisita, registrarAcao, registrarItem, chaveItem as chaveEstat, chaveAnuncio } from "./estat-negocio.js?v=2";
 // Plano de quem anuncia: todo plano pago tem o selo e os espaços de destaque (1 a cada 5: Premium, depois Pro e Plus).
@@ -3324,7 +3324,7 @@ function ligarNoApp() {
 }
 const nomePagina = () => location.pathname.split("/").pop().replace(/\.html$/, "");
 let listaPronta = false;
-function avisarPronta() { if (listaPronta) return; listaPronta = true; window.__hfTelaPronta = true; telaApp?.mudou(0); }
+function avisarPronta() { if (listaPronta) return; listaPronta = true; document.documentElement.classList.add("vt-pronta"); window.__hfTelaPronta = true; telaApp?.mudou(0); }
 
 // Só monta a vitrine nas páginas que informam o tipo (servicos, delivery, shopping, imoveis).
 if (TIPO_PAGINA) iniciar();
