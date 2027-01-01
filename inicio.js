@@ -8,8 +8,8 @@
 // - Banner de anúncios: passa sozinho e aceita arrastar com o dedo.
 // =====================================================
 import { fotoSegura } from "./seguranca.js?v=8";
-import { ligarBusca, abrirBusca, dadosDaBusca, POPULARES } from "./busca-inicio.js?v=7";
-import { porCapa, categoriaDaCapa } from "./capa-tipo.js?v=1";
+import { ligarBusca, abrirBusca, dadosDaBusca, POPULARES } from "./busca-inicio.js?v=8";
+import { porCapa, categoriaDaCapa, iconeCategoria } from "./capa-tipo.js?v=2";
 import { comSigla } from "./siglas.js?v=1";
 import { arrumarNome } from "./nome-padrao.js?v=1";
 import { estrelas, lerResumos, media } from "./avaliacoes.js?v=35";
@@ -36,7 +36,7 @@ import { ordenarJusto, relevancia, dadosNegocio } from "./relevancia.js?v=5";
 import { nivelPlano, seloPlano, semPausados, mostraSelo, classePlano, planosDosDonos } from "./planos-base.js?v=18";
 import { minhaPosicao, comDistancia, textoDistancia, pedirLocalizacao, rotuloPosicao, esquecerPosicao, posicaoGuardada } from "./perto.js?v=3";
 import { lerLocal, salvarLocal, rotuloLocal, noLocal, escolherLocal, atualizarPeloGps, aoMudarLocal } from "./local-escolhido.js?v=3";
-import { CATEGORIAS, FINALIDADE, NOMES_TIPO, PAGINA_TIPO, moeda, nomeCategoria, nomeCat } from "./vitrine.js?v=180";
+import { CATEGORIAS, FINALIDADE, NOMES_TIPO, PAGINA_TIPO, moeda, nomeCategoria, nomeCat } from "./vitrine.js?v=181";
 import { lerComunidade, cartaoComunidade, filtrosComunidade } from "./comunidade-cartao.js?v=4";
 import { lerPorLocal, quandoVisivel } from "./por-local.js?v=2";
 import { NOME_UF } from "./endereco.js?v=1";
@@ -159,7 +159,7 @@ function pedacos(tag, partes, cls = "") {
   return x;
 }
 // O 1º pedaço da linha vira sigla quando não cabe; o toque mostra inteiro (siglas.js).
-function siglaDe(linha, tx, reserva = null) { const x = linha.firstChild; if (x) comSigla(x, x.textContent, tx, { reserva }); }
+function siglaDe(linha, tx, reserva = null, livre = null) { const x = linha.firstChild; if (x) comSigla(x, x.textContent, tx, { reserva, livre }); }
 function cartaoNegocio(n, resumo) {
   const a = el("a", "mini");
   if (n.donoId) a.classList.add(classePlano(planoDe(n.donoId)));
@@ -175,7 +175,8 @@ function cartaoNegocio(n, resumo) {
   const tx = el("div", "tx");
   const nm = el("strong"); tx.appendChild(nm); comSigla(nm, arrumarNome(n.nome) || "Negócio", tx, { linhas: 2 });
   const cat = n.tipo === "servicos" ? (n.categorias || [n.categoria]).map((k) => CATEGORIAS.servicos[k] && nomeCat(n, k)).filter(Boolean)[0] : nomeCategoria(n);
-  tx.appendChild(pedacos("small", [cat])); siglaDe(tx.lastChild, tx);
+  const area = el("span", "area"); area.append(...(cat ? [iconeCategoria(n.tipo, categoriaDaCapa(n))] : []), pedacos("small", [cat])); // o desenho da profissão antes do nome
+  tx.appendChild(area); siglaDe(area.lastChild, tx, null, () => 17);
   const lugar = el("span", "lugar"); // o lugar e, à direita, a nota ou "Novo" (igual às vitrines)
   lugar.append(pedacos("small", [n.cidade]), estrelas(resumo, { compacto: true }));
   tx.appendChild(lugar); siglaDe(lugar.firstChild, tx, () => (lugar.querySelector(".novo") ? 46 : 0));
@@ -435,21 +436,6 @@ const marcos = { neg: null, im: null, com: null };
 const valorTs = (t) => (t && typeof t.seconds === "number" ? t.seconds * 1e9 + (t.nanoseconds || 0) : 0);
 const maisNovo = (lista) => lista.reduce((m, x) => (valorTs(x.atualizadoEm) > valorTs(m) ? x.atualizadoEm : m), null);
 
-// Os totais por categoria ficam guardados: aparecem na hora e são contados de novo no máximo a cada 30 min.
-const TIPOS_CONTA = ["servicos", "delivery", "lojinha", "imoveis", "saude", "automotivo", "comunidade"];
-const ROT_CONTA = { servicos: ["profissional", "profissionais"], delivery: ["cardápio", "cardápios"], lojinha: ["loja", "lojas"], imoveis: ["imóvel", "imóveis"], saude: ["profissional", "profissionais"], automotivo: ["perfil", "perfis"], comunidade: ["anúncio", "anúncios"] };
-const lerTotais = () => { try { return JSON.parse(localStorage.getItem("hf-totais-inicio") || "null") || {}; } catch { return {}; } };
-function pintarTotais(t) { TIPOS_CONTA.forEach((k) => { const alvo = $("conta-" + k), n = t[k]; if (alvo && typeof n === "number") alvo.textContent = n ? `${n} ${ROT_CONTA[k][n === 1 ? 0 : 1]}` : "Seja o primeiro"; }); }
-async function contarTotais(fs, db) {
-  const antes = lerTotais(); if (Date.now() - (antes.em || 0) < 1800000 && TIPOS_CONTA.every((k) => typeof antes[k] === "number")) return;
-  const neg = fs.collection(db, "negocios"), qs = { imoveis: fs.query(fs.collection(db, "anuncios"), fs.where("tipo", "==", "imovel")), comunidade: fs.query(fs.collection(db, "comunidade"), fs.where("status", "==", "disponivel")) };
-  const novo = { ...antes }; let certos = 0;
-  await Promise.all(TIPOS_CONTA.map(async (k) => { try { novo[k] = (await fs.getCountFromServer(qs[k] || fs.query(neg, fs.where("tipo", "==", k)))).data().count; certos++; } catch {} }));
-  if (certos === TIPOS_CONTA.length) novo.em = Date.now();
-  try { localStorage.setItem("hf-totais-inicio", JSON.stringify(novo)); } catch {}
-  pintarTotais(novo);
-}
-
 // ---------- dados ----------
 // Como no Diário e no Explorar (28/12/2026, pedido do dono): a página abre com a última lista guardada no aparelho (copia-lista.js) e a do servidor entra
 // por trás; igual = nada é redesenhado. D = { uid, neg, im, res, pl, saude, com, mNeg, mIm, perfil }.
@@ -563,7 +549,6 @@ function pintarImoveis() {
 let conta = null, vezCarga = 0; // conta = { fbx, u } depois de entrar
 async function carregar() {
   const { fbx, u } = conta, vez = ++vezCarga; let d = null;
-  contarTotais(fbx, fbx.db);
   // Leitura que não volta (as abas dividem a cópia do Firebase, e às vezes a principal nunca responde): religa a conexão e pede de novo. Antes os
   // retângulos cinzas ficavam na tela para sempre.
   for (let i = 0; i < 3 && !d; i++) {
@@ -606,12 +591,11 @@ function mudouLocal() {
 }
 async function atualizar() {
   if (!conta || !(await temNovidade(conta.fbx, conta.fbx.db))) { lidoEm = Date.now(); return; }
-  buscarDeNovo(); try { const t = lerTotais(); delete t.em; localStorage.setItem("hf-totais-inicio", JSON.stringify(t)); } catch {}
+  buscarDeNovo();
   localSecoesP = null; await carregar();
 }
 
 // A cópia primeiro: não espera o Firebase nem a conta.
-pintarTotais(lerTotais());
 const copiaP = lerCopia(COPIA, dataCopia).then((c) => {
   if (!c?.uid || !Array.isArray(c.neg) || !c.res || !c.pl || D) return;
   const vale = (n) => !oculto(n); assumir({ ...c, neg: c.neg.filter(vale), im: (c.im || []).filter(vale) }); pintarTudo(); pintarSaude(); pintarCom();

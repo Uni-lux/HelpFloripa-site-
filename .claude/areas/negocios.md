@@ -20,6 +20,8 @@ Testes: t-negocios t-negocios-servidor t-planos-servidor t-pagamento-dobro t-ped
 ## Armadilhas
 - Cartão das 6 vitrines: UM molde só, `cartaoPadrao` (`.vt-pd`) em vitrine.js, igual ao do Início: foto 4:3, uma etiqueta, nome numa linha, preço na última, largura única. Não criar cartão próprio por vitrine.
 - Cartões inteiros (pedido do dono, 01/01/2027): nada cortado no meio. Linha em pedaços (`linhaCv` com lista, `.pd-t`; no Início `pedacos`): o que não cabe sai inteiro. Nome em 2 linhas; nome, lugar e área compridos viram sigla (`siglas.js`) e o toque mostra inteiro. "Novo" ou a nota fica à direita do lugar.
+- Cada profissão ou categoria tem o seu desenho (`ICONE`/`D` em capa-tipo.js, sem repetir dentro da área), antes do nome dela no cartão (`iconeCategoria`) e na capa sem foto.
+- Painel do Início SEM contagem nem "Seja o primeiro" (riscado por ele, 01/01/2027).
 - Nomes no padrão (`nome-padrao.js`, site e servidor): negócio 45 letras, item 50, anúncio 60; sem telefone nem link, sem repetição, sem frase em MAIÚSCULAS. Nome antigo maior vale até a pessoa mudar.
 - Vitrines compactas (pedido do dono, 01/01/2027): categorias em pílulas, sem as bolinhas em abas, sem frase embaixo dos títulos. Fileira nova passa por `ineditos()` (não repete quem já apareceu, mínimo 3) e só existe com 8 ou mais na lista; categoria com 1 ou 2 vai para "Outras categorias".
 - Busca das vitrines no app: a tela nativa sai enquanto o campo está em uso (`escrevendo`). Elemento `.sr` com fundo aparece no desenho do app: esconder em `.vt-nat`.

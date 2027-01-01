@@ -37,7 +37,7 @@ import { estaOnline } from "./presenca.js?v=2";
 import { ordenarJusto, relevancia } from "./relevancia.js?v=5";
 import { comSigla } from "./siglas.js?v=1";
 import { arrumarNome } from "./nome-padrao.js?v=1";
-import { porCapa, capaDaArea, categoriaDaCapa } from "./capa-tipo.js?v=1";
+import { porCapa, capaDaArea, categoriaDaCapa, iconeCategoria } from "./capa-tipo.js?v=2";
 import { PROFISSOES_SAUDE, CATEGORIAS_SAUDE, SITE_CONSELHO, MODALIDADES_SAUDE, PUBLICO_SAUDE, PUBLICO_VET, nomeProfissao, conselhoDe, ehVet, textoRegistro, textoValor, AVISO_EMERGENCIA, AVISO_REGISTRO } from "./saude-dados.js?v=1";
 import { usarEstat, registrarVisita, registrarAcao, registrarItem, chaveItem as chaveEstat, chaveAnuncio } from "./estat-negocio.js?v=2";
 // Plano de quem anuncia: todo plano pago tem o selo e os espaços de destaque (1 a cada 5: Premium, depois Pro e Plus).
@@ -2495,7 +2495,7 @@ const linhaCv = (cls, texto, ic = "", sigla = -1) => {
   const partes = [texto].flat().filter(Boolean);
   if (!partes.length) return null;
   const l = el("span", cls);
-  if (ic) l.appendChild(icone(ic, "vi s"));
+  if (ic) l.appendChild(typeof ic === "string" ? icone(ic, "vi s") : ic); // nome em ICONES ou o desenho da profissão (iconeCategoria)
   const t = el("span", "pd-t"); partes.forEach((x, i) => { const p = el("span"), nm = el("span", null, x); if (i) p.append("· "); p.appendChild(nm); if (sigla === i || (sigla === "fim" && i === partes.length - 1)) nm._sigla = x; t.appendChild(p); }); l.appendChild(t);
   return l;
 };
@@ -2527,7 +2527,7 @@ function cartaoPro(n, destaqueEm = "") {
     tag: ((n.diferenciais || []).includes("urgencia") ? tagCartao("urg", "relogio", auto ? "Emergência" : "Urgência") : null)
       || tagPromo(n) || ((n.atendimento || []).includes("online") ? tagCartao("", "", "Atende online") : null) || tagRapido(n),
     rosto: avatar(n.foto, n.nome, "vt-avatar"), online: estaOnlineDono(n), nome: n.nome || (auto ? "Automotivo" : "Freelancer"),
-    linhas: [linhaCv("pd-area", [cats[0] || nomeCategoria(n), cats[1]], "", 0), lugarENota(n)],
+    linhas: [linhaCv("pd-area", [cats[0] || nomeCategoria(n), cats[1]], iconeCategoria(n.tipo, destaqueEm || categoriaDaCapa(n)), 0), lugarENota(n)],
     preco: moeda(n.precoDesde) ? { rot: "desde", valor: moeda(n.precoDesde) } : { valor: "A combinar" }
   });
   return tornarClicavel(c, () => abrirDetalhe(n), `Ver ${n.nome}`);
@@ -2542,7 +2542,7 @@ function cartaoSaude(n) {
     donoId: n.donoId, classes: "pd-saude", foto: urlSegura(capaDe(n)), semFoto: () => capaDaArea("saude", categoriaDaCapa(n)),
     tag: tagPromo(n) || (mods.length ? tagCartao("", "", mods) : null) || tagRapido(n),
     rosto: avatar(n.foto, n.nome, "vt-avatar"), online: estaOnlineDono(n), nome: n.nome || "Profissional de saúde",
-    linhas: [linhaCv("pd-area", [nomeProfissao(sd) || "Saúde", (sd.especialidades || [])[0]], "", 0), linhaCv("pd-onde", reg ? reg.split(" · ")[0] : "", "escudo"), lugarENota(n)],
+    linhas: [linhaCv("pd-area", [nomeProfissao(sd) || "Saúde", (sd.especialidades || [])[0]], iconeCategoria("saude", sd.profissao), 0), linhaCv("pd-onde", reg ? reg.split(" · ")[0] : "", "escudo"), lugarENota(n)],
     preco: moeda(sd.valorConsulta) ? { rot: "consulta", valor: moeda(sd.valorConsulta) } : { valor: (sd.convenios || []).length ? "Convênios" : textoValor(sd, moeda) || "A combinar" }
   });
   return tornarClicavel(c, () => abrirDetalhe(n), `Ver ${n.nome}`);
@@ -2636,7 +2636,7 @@ function cartaoImovelMini(a) {
   const c = cartaoPadrao({
     donoId: a.donoId, classes: "pd-item pd-imovel", foto: fotos[0], semFoto: () => capaDaArea("imoveis", a.categoria),
     tag: tagCartao("fin", "", FINALIDADE[a.finalidade] || "Imóvel"), canto: fotos.length > 1 ? linhaCv("pd-nf", String(fotos.length), "foto") : null,
-    nome: tituloImovel(a), linhas: [sp.children.length ? sp : linhaCv("pd-area", nomeCat(a, a.categoria) || "Imóvel"), ondeCv(a, a.bairro || a.cidade)],
+    nome: tituloImovel(a), linhas: [sp.children.length ? sp : linhaCv("pd-area", nomeCat(a, a.categoria) || "Imóvel", iconeCategoria("imoveis", a.categoria)), ondeCv(a, a.bairro || a.cidade)],
     preco: { valor: valor || "Consultar", fim: !valor ? "" : a.finalidade === "aluguel" ? "/mês" : a.finalidade === "temporada" ? "/dia" : "" }
   });
   return tornarClicavel(c, () => abrirAnuncio(a), `Ver ${tituloImovel(a)}`);
@@ -2763,7 +2763,7 @@ function tileDelivery(n) {
     semFoto: () => capaDaArea("delivery", n.categoria),
     tag: ab === false ? tagCartao("", "", "Fechado") : tagPromo(n) || (ab ? tagCartao("aberto", "", "Aberto") : tagRapido(n)),
     rosto: avatar(n.foto, n.nome, "vt-avatar"), nome: n.nome || "Delivery",
-    linhas: [linhaCv("pd-area", [nomeCategoria(n), n.tempoMin || n.tempoMax ? `${n.tempoMin || "?"}–${n.tempoMax || "?"} min` : ""], "", 0), lugarENota(n)],
+    linhas: [linhaCv("pd-area", [nomeCategoria(n), n.tempoMin || n.tempoMax ? `${n.tempoMin || "?"}–${n.tempoMax || "?"} min` : ""], iconeCategoria("delivery", n.categoria), 0), lugarENota(n)],
     preco: taxa ? { rot: "Entrega", valor: moeda(n.taxaEntrega) } : { valor: "Entrega grátis", cls: "gratis" }
   });
   return tornarClicavel(c, () => abrirDetalhe(n), `Ver ${n.nome}`);
@@ -3016,8 +3016,8 @@ function chipsDinamicos() {
   const outros = chips.querySelector('[data-filter="outros"]');
   new Map(novos).forEach((rotulo, f) => {
     if (existentes.has(f)) return;
-    const b = el("button", "chip"); // categoria que veio de quem anuncia: ícone genérico em cima do nome, como as outras
-    b.innerHTML = '<svg class="i s" aria-hidden="true"><use href="#i-outros"/></svg>'; b.append(rotulo);
+    const b = el("button", "chip"); // categoria que veio de quem anuncia: o desenho dela (a escrita pela pessoa fica com o da área)
+    b.append(iconeCategoria(TIPO, f, "i s"), rotulo);
     b.type = "button"; b.dataset.filter = f; b.dataset.dyn = "1";
     b.addEventListener("click", () => chips.querySelectorAll(".chip").forEach((c) => c.classList.toggle("active", c === b)));
     chips.insertBefore(b, outros || null);

@@ -59,18 +59,60 @@ const D = {
   pneu: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.2"/><path d="M12 3.5v5.3M12 15.2v5.3M3.5 12h5.3M15.2 12h5.3"/>',
   guincho: '<path d="M3 16.5V11h7l2 3h4V8l4 5v3.5H3z"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="16.5" cy="17.5" r="1.8"/><path d="M16 8L9 4M9 4v4"/>',
   volante: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2"/><path d="M3.8 10.5l6.3 1M13.9 11.5l6.3-1M12 14v6.5"/>',
+  talheres: '<path d="M7 11v9.5M4.5 3.5V8a2.5 2.5 0 005 0V3.5M7 3.5V11M17 14.5v6M17 14.5V3.5c-2.5 1-3.800 4.5-3.800 9.5v1.5z"/>',
+  tijolos: '<rect x="3.5" y="5" width="17" height="14" rx="1"/><path d="M3.5 9.7h17M3.5 14.3h17M12 5v4.7M7.7 9.7v4.6M16.3 9.7v4.6M12 14.3V19"/>',
+  fenda: '<path d="M13.5 10.5l6-6M4.5 19.5a2.3 2.3 0 010-3.2l5.3-5.3 3.2 3.2-5.3 5.3a2.3 2.3 0 01-3.2 0z"/><path d="M18 4.2l1.8 1.8"/>',
+  torneira: '<path d="M3.5 9h9.5a5 5 0 015 5v1.5h-4.5V14a1 1 0 00-1-1h-9zM9 9V5.5M6 5.5h6"/><path d="M15.8 18.5v2"/>',
+  rolo: '<rect x="4" y="4" width="13" height="5.5" rx="1.5"/><path d="M17 6.7h3v5.3h-8.5v3"/><rect x="10" y="15" width="3" height="5.5" rx="1"/>',
+  maquina: '<rect x="4.5" y="3.5" width="15" height="17" rx="2"/><circle cx="12" cy="13.3" r="4"/><path d="M4.5 7.5h15M7.3 5.5h.01M9.8 5.5h.01M9.8 13.8c1.4-1 2.8.9 4.3-.1"/>',
+  idiomas: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.3 2.4 3.5 5.2 3.5 8.5s-1.2 6.1-3.5 8.5c-2.3-2.4-3.5-5.2-3.5-8.5s1.2-6.1 3.5-8.5z"/>',
+  carretel: '<path d="M6 4h10M6 20h10M7.5 4v3h7V4M7.5 20v-3h7v3M7.5 7v10M14.5 7v10M7.5 10.3l7-1.5M7.5 13l7-1.5M7.5 15.7l7-1.5"/><path d="M14.5 15c4 0 1.5-7 5.5-7"/>',
+  caminhao: '<path d="M2.5 6h11.5v10.5H2.5zM14 9.5h4l3.5 3.7v3.3H14"/><circle cx="7" cy="17.5" r="2"/><circle cx="17.5" cy="17.5" r="2"/>',
+  mamadeira: '<path d="M8 10h8v8.5a2 2 0 01-2 2h-4a2 2 0 01-2-2zM7.5 7.5h9V10h-9zM10 7.5c0-1.2.9-1.5.9-2.7a1.1 1.1 0 012.2 0c0 1.2.9 1.5.9 2.7M8 13.5h2.5M8 16.5h2.5"/>',
+  idoso: '<circle cx="10" cy="5" r="2"/><path d="M8 20.5l1-6-1.5-2 1-4c.4-1.3 2.6-1.3 3.2 0l1.2 2.5 2.6 1M12 20.5l-1-4.5"/><path d="M15.5 20.5v-8a1.5 1.5 0 013 0"/>',
+  megafone: '<path d="M4 10v4h3l8.5 4.5v-13L7 10zM7.5 14l1.3 5.5h2.4L10 15.2M18.5 9.5a3.5 3.5 0 010 5"/>',
+  chef: '<path d="M7 14.5V20h10v-5.5M7 17.3h10"/><path d="M7 14.5a4 4 0 01.3-7.9 4.9 4.9 0 019.4 0 4 4 0 01.3 7.9"/>',
+  sapato: '<path d="M3.5 8.5v8a1 1 0 001 1h15a1 1 0 001-1c0-2-1.2-2.9-3-3.3-2.5-.6-4.5-2-6-4.7-1.5 1.5-4.5 2-8 0zM3.5 14.5h17"/><path d="M12.3 10.5l-1.6 1.2M14.2 12.2l-1.4 1.3"/>',
+  oculos: '<circle cx="7" cy="14" r="3.5"/><circle cx="17" cy="14" r="3.5"/><path d="M10.5 13.5c.9-.8 2.1-.8 3 0M3.5 13.5L5.5 7M20.5 13.5L18.5 7"/>',
+  batom: '<path d="M8 12h8v8.5H8zM9.5 12V7.5l5-3.5v8M8 15h8"/>',
+  abajur: '<path d="M8 4h8l3 8.5H5zM12 12.5V19M8 20h8"/>',
+  paleta: '<path d="M12 3.5a8.5 8.5 0 100 17c1.3 0 1.9-.9 1.7-1.9-.3-1.7.7-2.6 2.3-2.6h1.5a3 3 0 003-3c0-5.2-3.8-9.5-8.5-9.5z"/><path d="M7.5 12h.01M9.5 8h.01M14 7.5h.01M17 10.5h.01"/>',
+  urso: '<circle cx="6.8" cy="6.8" r="2.3"/><circle cx="17.2" cy="6.8" r="2.3"/><circle cx="12" cy="12.5" r="7.3"/><path d="M9.3 11h.01M14.7 11h.01M10.3 15.3c1 1 2.4 1 3.4 0M12 13.5v.8"/>',
+  bola: '<circle cx="12" cy="12" r="8.5"/><path d="M12 8l3.6 2.6-1.4 4.2H9.8l-1.4-4.2zM12 8V3.5M15.6 10.6l4.3-1.4M14.2 14.8l2.7 3.6M9.8 14.8l-2.7 3.6M8.4 10.6L4.1 9.2"/>',
+  chaveiro: '<circle cx="8" cy="8.5" r="4.5"/><path d="M11.2 11.7l8.3 8.3M16 16.5l2-2M18.3 18.8l1.5-1.5M7.5 8h.01"/>',
+  cama: '<path d="M3 19v-8.5M3 16h18M21 19v-4.5a3 3 0 00-3-3h-7V16"/><circle cx="7" cy="12.5" r="1.8"/>',
+  enfermagem: '<path d="M4.5 9.5c4.5-3 10.5-3 15 0L18 15.5H6zM6 15.5v3.5h12v-3.5M12 9v4M10 11h4"/>',
+  seringa: '<path d="M14.5 4.5l5 5M17 7l-2.3 2.3M8 11l5 5M12.8 6.7l4.5 4.5-7.6 7.6-4.5.1.1-4.6zM6 18l-2.5 2.5"/>',
+  fala: '<path d="M12.5 20.5v-3h2a1.8 1.8 0 001.8-1.8V13l1.7-.5-1.7-3A6.3 6.3 0 004 10.8c0 2 .8 3.4 2 4.7v5"/><path d="M19.2 15.5c.9.8.9 2.2 0 3M20.8 13.8"/><path d="M8.5 10.5c.3-1.3 1.3-2 2.6-2"/>',
+  mao: '<path d="M8 12V6.2a1.3 1.3 0 012.6 0V11V4.8a1.3 1.3 0 012.6 0V11V6a1.3 1.3 0 012.6 0v6V8.5a1.3 1.3 0 012.6 0v6c0 3.6-2.4 6-6 6-2.8 0-4.3-1.2-5.6-3.6l-2.3-4.1c-.8-1.5 1-2.5 2-1.3z"/>',
+  capsula: '<rect x="2.8" y="8.3" width="18.4" height="7.4" rx="3.7" transform="rotate(-45 12 12)"/><path d="M9.4 9.4l5.2 5.2"/>',
+  cuidar: '<path d="M12 11.5S7.5 9 7.5 6a2.4 2.4 0 014.5-1.2A2.4 2.4 0 0116.5 6c0 3-4.5 5.5-4.5 5.5z"/><path d="M3.5 14.5h3l3.5 1.3h3a1.3 1.3 0 010 2.7h-3M13.8 16.2l4.6-2.1a1.5 1.5 0 011.4 2.6l-6.8 3.8-6.5-1.8h-3"/>',
+  parabrisa: '<path d="M5.5 6h13l3 11.5h-19z"/><path d="M12 17.5l4.5-7M6.5 17.5L10 12"/>',
+  moto: '<circle cx="5.8" cy="16.5" r="3"/><circle cx="18.2" cy="16.5" r="3"/><path d="M8.8 16.5h5L16 11l-1.7-4H17M5.8 16.5L8.5 11H16l2.2 5.5M6 9.5h4"/>',
+  etiqueta: '<path d="M3.5 4.5v7l9 9 7.5-7.5-9-9h-7z"/><path d="M7.5 8.3h.01M10.5 13l2.7-2.7"/>',
+  spray: '<path d="M7 10h7v10.5H7zM8.5 10V7.5h4V10M9.5 7.5V5h2v2.5M7 14h7"/><path d="M15.5 5h.01M18 3.5h.01M18 6.5h.01M20.5 5h.01"/>',
+  bateria: '<rect x="3.5" y="7.5" width="17" height="11.5" rx="1.5"/><path d="M6.5 7.5V5h3v2.5M14.5 7.5V5h3v2.5M7 13h3M14 13h3M15.5 11.5v3"/>',
+  engrenagem: '<circle cx="12" cy="12" r="3"/><path d="M10.3 3.5h3.4l.5 2.4 1.9 1.1 2.3-.8 1.7 3-1.8 1.6v2.4l1.8 1.6-1.7 3-2.3-.8-1.9 1.1-.5 2.4h-3.4l-.5-2.4L7.9 17l-2.3.8-1.7-3 1.8-1.6v-2.4L3.9 9.2l1.7-3 2.3.8 1.9-1.1z"/>',
+  altofalante: '<rect x="5.5" y="3" width="13" height="18" rx="2"/><circle cx="12" cy="14.5" r="3.7"/><circle cx="12" cy="7" r="1.4"/><path d="M12 14.5h.01"/>',
   documento: '<path d="M7 3.5h7l4 4V20.5H7z"/><path d="M14 3.5v4h4M10 12h5M10 15.5h5"/>'
 };
 const ICONE = {
-  servicos: { "": "maleta", limpeza: "limpeza", reformas: "martelo", eletrica: "raio", hidraulica: "gota", pintura: "pincel", montagem: "chave", marido: "chave", jardim: "folha", climatizacao: "neve", eletro: "chave", beleza: "tesoura", saude: "coracao", fitness: "peso", aulas: "livro", idiomas: "livro", musica: "musica", fotografia: "camera", eventos: "festa", culinaria: "prato", costura: "tesoura", transporte: "carro", mudancas: "guincho", entregas: "caixa", pets: "pata", baba: "pessoas", idosos: "pessoas", tecnologia: "tela", digital: "pincel", consultoria: "grafico" },
-  delivery: { "": "prato", hamburguer: "hamburguer", pizza: "pizza", sushi: "sushi", doces: "doce", bebidas: "copo" },
-  lojinha: { "": "sacola", roupas: "camisa", beleza: "tesoura", eletronicos: "celular", casa: "casa", mercado: "carrinho", artesanato: "pincel", infantil: "pessoas", esportes: "peso" },
-  imoveis: { "": "casa", apartamento: "predio", kitnet: "predio", terreno: "terreno", comercial: "loja" },
-  saude: { "": "cruz", medico: "esteto", psicologo: "mente", veterinario: "pata", dentista: "dente", fisioterapeuta: "corpo", terapeutaOcupacional: "corpo", educadorFisico: "peso", nutricionista: "maca" },
-  automotivo: { "": "carro", mecanica: "chave", eletrica: "raio", funilaria: "pincel", pneus: "pneu", lavagem: "gota", guincho: "guincho", pecas: "caixa", arcondicionado: "neve", som: "musica", autoescola: "volante", despachante: "documento" }
+  servicos: { "": "maleta", limpeza: "limpeza", reformas: "tijolos", eletrica: "raio", hidraulica: "torneira", pintura: "rolo", montagem: "fenda", marido: "martelo", jardim: "folha", climatizacao: "neve", eletro: "maquina", beleza: "tesoura", saude: "coracao", fitness: "peso", aulas: "livro", idiomas: "idiomas", musica: "musica", fotografia: "camera", eventos: "festa", culinaria: "chef", costura: "carretel", transporte: "carro", mudancas: "caminhao", entregas: "caixa", pets: "pata", baba: "mamadeira", idosos: "idoso", tecnologia: "tela", digital: "megafone", consultoria: "grafico" },
+  delivery: { "": "talheres", hamburguer: "hamburguer", pizza: "pizza", sushi: "sushi", doces: "doce", bebidas: "copo" },
+  lojinha: { "": "sacola", roupas: "camisa", beleza: "batom", eletronicos: "celular", casa: "abajur", mercado: "carrinho", artesanato: "paleta", infantil: "urso", esportes: "bola", calcados: "sapato", acessorios: "oculos" },
+  imoveis: { "": "chaveiro", apartamento: "predio", kitnet: "cama", terreno: "terreno", comercial: "loja", casa: "casa" },
+  saude: { "": "cruz", medico: "esteto", psicologo: "mente", veterinario: "pata", dentista: "dente", fisioterapeuta: "corpo", terapeutaOcupacional: "mao", educadorFisico: "peso", nutricionista: "maca", enfermeiro: "enfermagem", tecEnfermagem: "seringa", fonoaudiologo: "fala", farmaceutico: "capsula", cuidador: "cuidar" },
+  automotivo: { "": "carro", mecanica: "chave", eletrica: "bateria", funilaria: "spray", pneus: "pneu", lavagem: "gota", guincho: "guincho", pecas: "engrenagem", arcondicionado: "neve", som: "altofalante", autoescola: "volante", despachante: "documento", vidros: "parabrisa", motos: "moto", revenda: "etiqueta", aluguel: "chaveiro" }
 };
 // Categoria que manda na capa (a 1ª área dos Freelances, a profissão na Saúde).
-export const categoriaDaCapa = (n) => n?.saude?.profissao || (Array.isArray(n?.categorias) && n.categorias[0]) || n?.categoria || "";
+export const categoriaDaCapa = (n) => ((!n?.tipo || n.tipo === "saude") && n?.saude?.profissao) || (Array.isArray(n?.categorias) && n.categorias[0]) || n?.categoria || "";
+
+// O mesmo desenho em linha, pequeno, antes do nome da profissão (cartões e categorias; pedido do dono, 01/01/2027). Cada categoria tem o seu dentro da área.
+export const desenhoDaCategoria = (tipo, categoria = "") => { const mapa = ICONE[tipo] || ICONE.servicos, k = String(categoria || ""); return Object.hasOwn(mapa, k) ? mapa[k] : mapa[""]; };
+export function iconeCategoria(tipo, categoria = "", cls = "vi s") {
+  const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("class", cls); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true");
+  s.innerHTML = D[desenhoDaCategoria(tipo, categoria)]; return s;
+}
 
 let css = false;
 function estilo() {
