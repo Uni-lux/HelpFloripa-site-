@@ -7,6 +7,7 @@
 // Links: negocios.html?tipo=servicos (abre o formulário) · ?novo=1
 // =====================================================
 import { LIMITE_NOME, arrumarNome } from "./nome-padrao.js?v=1";
+import { nomeImovel, nomeMontado } from "./nome-imovel.js?v=1";
 import { confirmarHF } from "./confirmar.js?v=33";
 import {
   $, el, icone, pintarAvatar, urlSegura, nomeCidade, toast, erroAmigavel, abrirFolha, fecharFolha,
@@ -26,7 +27,7 @@ import { PROFISSOES_SAUDE, CATEGORIAS_SAUDE, MODALIDADES_SAUDE, PUBLICO_SAUDE, P
 import { completarGuardados, motivoTexto } from "./guardar.js?v=1";
 import { ligarTelaNativa } from "./tela-nativa.js?v=24";
 import { irPagina } from "./quadro-rede.js?v=7";
-import { buscarAnuncios, PAGAMENTOS, UNIDADES_SERV, DIFERENCIAIS_SERV, CONDICAO, SECOES_CARDAPIO, CARACT_IMOVEL, CONDICOES_IMOVEL, PAGINA_TIPO, CATEGORIAS, GRUPOS_SERV, PALAVRAS_SERV, CATEGORIAS_AUTO, PALAVRAS_AUTO, MODOS_AUTO, DIFERENCIAIS_AUTO, prazoPromo } from "./vitrine.js?v=183";
+import { buscarAnuncios, PAGAMENTOS, UNIDADES_SERV, DIFERENCIAIS_SERV, CONDICAO, SECOES_CARDAPIO, CARACT_IMOVEL, CONDICOES_IMOVEL, PAGINA_TIPO, CATEGORIAS, GRUPOS_SERV, PALAVRAS_SERV, CATEGORIAS_AUTO, PALAVRAS_AUTO, MODOS_AUTO, DIFERENCIAIS_AUTO, prazoPromo } from "./vitrine.js?v=184";
 
 const NEGOCIOS = {
   servicos: { rotulo: "Freelances", desc: "Ofereça seus serviços", phNome: "Ex.: Marido de Aluguel do João", phDesc: "Que serviços você faz, sua experiência e a região que atende..." },
@@ -437,7 +438,7 @@ async function abrirEstatisticas(n) {
   await garantirPlano();
   if (semPlano()) { verPlanos("plus"); return; } // estatísticas fazem parte dos planos
   try {
-    const { abrirInsightsNegocio } = await import("./insights-negocio.js?v=257");
+    const { abrirInsightsNegocio } = await import("./insights-negocio.js?v=258");
     abrirInsightsNegocio(n, { aoEditar: (neg) => abrirFormNegocio(meusNegocios.find((x) => x.id === neg.id) || neg) });
   } catch (e) { toast("Não foi possível abrir as estatísticas: " + erroAmigavel(e)); }
 }
@@ -489,7 +490,7 @@ function buscaDoNegocio(d) {
   const sinonimos = d.tipo === "servicos" ? ks.map((k) => PALAVRAS_SERV[k] || "") : d.tipo === "automotivo" ? ks.map((k) => PALAVRAS_AUTO[k] || "") : [];
   return termosBusca([d.nome, cats, saude, NEGOCIOS[d.tipo]?.rotulo, d.cidade, d.bairro, sinonimos, d.descricao]);
 }
-const buscaDoAnuncio = (a) => termosBusca([a.titulo, a.categoriaPersonalizada || CATS_NEGOCIO.imoveis[a.categoria], FINALIDADES[a.finalidade], "imóvel", a.bairro, a.cidade, a.descricao]);
+const buscaDoAnuncio = (a) => termosBusca([nomeImovel(a), a.categoriaPersonalizada || CATS_NEGOCIO.imoveis[a.categoria], FINALIDADES[a.finalidade], "imóvel", a.bairro, a.cidade, a.descricao]);
 // Perfis e anúncios criados antes da busca nacional ganham as palavras sozinhos quando o dono abre Meus negócios.
 // Sem as regras novas publicadas a gravação é recusada em silêncio e tenta de novo na próxima visita.
 async function completarBusca() {
@@ -1253,7 +1254,7 @@ async function pintarMeusAnuncios(lista) {
     const tx = document.createElement("div");
     tx.className = "tx";
     const t1 = document.createElement("strong");
-    t1.textContent = a.titulo || `${(a.categoria === "outros" && a.categoriaPersonalizada) || CATS_NEGOCIO.imoveis[a.categoria] || "Imóvel"} · ${FINALIDADES[a.finalidade] || ""}`;
+    t1.textContent = nomeImovel(a);
     const t2 = document.createElement("small");
     t2.textContent = [FINALIDADES[a.finalidade], moedaBR(a.preco), a.bairro].filter(Boolean).join(" · ");
     tx.append(t1, t2);
@@ -1274,7 +1275,7 @@ async function pintarMeusAnuncios(lista) {
 }
 async function concluirAnuncio(a, depois) {
   const rotulo = a.finalidade === "venda" ? "vendido" : "alugado";
-  if (!(await confirmarHF({ titulo: `Imóvel ${rotulo}?`, texto: `O anúncio "${a.titulo || "sem título"}" será apagado e sai da vitrine.`, ok: "Apagar anúncio", icone: "check" }))) return;
+  if (!(await confirmarHF({ titulo: `Imóvel ${rotulo}?`, texto: `O anúncio "${nomeImovel(a)}" será apagado e sai da vitrine.`, ok: "Apagar anúncio", icone: "check" }))) return;
   try {
     await fb.deleteDoc(fb.doc(fb.db, "anuncios", a.id));
     toast(`Parabéns! Imóvel marcado como ${rotulo} e removido.`);
@@ -1330,6 +1331,11 @@ function abrirFormAnuncio(a) {
   desc.maxLength = 800; desc.placeholder = "Diferenciais, estado do imóvel, o que está incluso, regras..."; desc.value = anEdit.descricao || "";
   desc.addEventListener("input", () => { anEdit.descricao = desc.value.trim(); });
 
+  // Sem título, o campo vazio já mostra o nome que vai aparecer (nome-imovel.js) e acompanha tipo, quartos, área e finalidade.
+  const tituloCampo = ent("titulo", { max: LIMITE_NOME.anuncio });
+  const mostrarNome = () => { tituloCampo.placeholder = nomeMontado(anEdit); };
+  corpo.oninput = corpo.onchange = mostrarNome;
+
   const fotosSec = secao("Fotos do imóvel", "Até 5 fotos. A primeira é a capa do anúncio.");
   const fotos = document.createElement("div");
   fotos.className = "neg-fotos";
@@ -1359,7 +1365,7 @@ function abrirFormAnuncio(a) {
 
   corpo.append(
     fotosSec,
-    campo("Título do anúncio", ent("titulo", { placeholder: "Ex.: Apartamento 2 quartos perto da UFSC", max: LIMITE_NOME.anuncio })),
+    campo("Título do anúncio", tituloCampo),
     grade("", campo("Finalidade", sel("finalidade", FINALIDADES)), campo("Tipo de imóvel", sel("categoria", CATS_NEGOCIO.imoveis, mostrarTipoProprio))),
     tipoProprio,
     grade("", campo("Preço (R$)", ent("preco", { numero: true, placeholder: "2500" }), "Aluguel: por mês · Temporada: por diária"), campo("Condomínio (R$)", ent("condominio", { numero: true }))),
@@ -1379,7 +1385,7 @@ function abrirFormAnuncio(a) {
     campo("Condições", marcas("condicoes", CONDICOES_IMOVEL, null, anEdit), "Garantias do aluguel, financiamento, pets..."),
     campo("Descrição", desc)
   );
-  mostrarTipoProprio();
+  mostrarTipoProprio(); mostrarNome();
   abrirFolha("folhaAnuncio");
 }
 

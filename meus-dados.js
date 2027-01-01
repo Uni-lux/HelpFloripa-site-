@@ -5,6 +5,7 @@
 //   datas por extenso, fotos e áudios, e as conversas como num chat.
 // - Arquivo técnico (JSON): os mesmos dados, para levar a outro serviço.
 // =====================================================
+import { nomeImovel } from "./nome-imovel.js?v=1";
 const PESSOA = new Set(["autorId", "alvoId", "seguidorId", "uid", "donoId", "remetenteId", "bloqueadorId", "bloqueadoId", "postAutorId", "comentarioAutorId",
   "participantes", "marcados", "silenciados", "abertoPor", "responsavel", "de", "para", "mencoes", "ocultoPara", "lista"]);
 const ESCONDER = new Set(["busca", "_txt", "ocultasMsg", "mensagens", "lidoPor", "digitando", "suporteLido"]);
@@ -135,7 +136,7 @@ export function relatorioHTML({ dados, nomes }, uid) {
     ["conta", "Sua conta", "Os dados que você informou no cadastro e nas configurações.", () => dados.conta ? cartao("Dados da conta", "", tabela(dados.conta)) : ""],
     ["perfil", "Seu perfil público", "O que as outras pessoas veem no seu perfil.", () => dados.perfil ? cartao("Perfil público", "", tabela(dados.perfil)) : ""],
     ["negocios", "Seus negócios", "Perfis de Freelances, Delivery, Shopping, Imóveis e Saúde.", () => dados.negocios.map((n) => cartao(n.nome || "Negócio", VALORES.tipo[n.tipo] || "", tabela(n))).join("")],
-    ["anuncios", "Seus anúncios", "Imóveis anunciados.", () => dados.anuncios.map((a) => cartao(a.titulo || "Anúncio", VALORES.finalidade[a.finalidade] || "", tabela(a))).join("")],
+    ["anuncios", "Seus anúncios", "Imóveis anunciados.", () => dados.anuncios.map((a) => cartao(nomeImovel(a), VALORES.finalidade[a.finalidade] || "", tabela(a))).join("")],
     ["comunidade", "Seus anúncios na Comunidade", "Doações, trocas, pedidos, quartos e achados e perdidos.", () => (dados.comunidade || []).map((a) => cartao(a.titulo || "Anúncio", quando(a), tabela(a))).join("")],
     ["publicacoes", "Suas publicações", "Tudo o que você publicou no Diário.", () => dados.publicacoes.sort((a, b) => (b.criadoEm?.toMillis?.() || 0) - (a.criadoEm?.toMillis?.() || 0)).map((p) => cartao(resumo(p.texto || p.enquete?.pergunta) || "Publicação", quando(p), tabela(p))).join("")],
     ["comentarios", "Seus comentários", "", () => dados.comentarios.map((c) => cartao(resumo(c.texto) || "Comentário", quando(c), tabela(c))).join("")],

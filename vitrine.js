@@ -37,6 +37,7 @@ import { estaOnline } from "./presenca.js?v=2";
 import { ordenarJusto, relevancia } from "./relevancia.js?v=5";
 import { comSigla } from "./siglas.js?v=1";
 import { arrumarNome } from "./nome-padrao.js?v=1";
+import { nomeImovel as tituloImovel } from "./nome-imovel.js?v=1";
 import { porCapa, capaDaArea, categoriaDaCapa, iconeCategoria } from "./capa-tipo.js?v=3";
 import { PROFISSOES_SAUDE, CATEGORIAS_SAUDE, SITE_CONSELHO, MODALIDADES_SAUDE, PUBLICO_SAUDE, PUBLICO_VET, nomeProfissao, conselhoDe, ehVet, textoRegistro, textoValor, AVISO_EMERGENCIA, AVISO_REGISTRO } from "./saude-dados.js?v=1";
 import { usarEstat, registrarVisita, registrarAcao, registrarItem, chaveItem as chaveEstat, chaveAnuncio } from "./estat-negocio.js?v=2";
@@ -290,7 +291,6 @@ export const nomeCat = (n, k) => (k === "outros" && n.categoriaPersonalizada ? n
 const chaveCat = (n, k) => (k === "outros" && n.categoriaPersonalizada ? "c:" + n.categoriaPersonalizada : k);
 export const categoriasDe = (n) => (Array.isArray(n.categorias) && n.categorias.length ? n.categorias : n.categoria ? [n.categoria] : []);
 const precoImovel = (a) => (moeda(a.preco) ? moeda(a.preco) + (a.finalidade === "aluguel" ? "/mês" : a.finalidade === "temporada" ? "/dia" : "") : "Consultar");
-const tituloImovel = (a) => a.titulo || `${(a.categoria && nomeCat(a, a.categoria)) || "Imóvel"} para ${(FINALIDADE[a.finalidade] || "negociar").toLowerCase()}`;
 const fotoPequena = (u) => { const s = urlSegura(u); return s && s.length < 220000 ? s : ""; };
 
 // ---------- conversa com cartão do que o cliente quer ----------
@@ -2289,7 +2289,7 @@ function abrirFiltros() {
 
 function textoBusca(n) {
   const cats = TIPO === "servicos" ? categoriasDe(n) : [n.categoria];
-  return [n.nome, n.titulo, n.descricao, n.cidade, n.uf, NOME_UF[n.uf], n.bairro, n.regiao, n.categoriaPersonalizada, ...cats.map((c) => CATEGORIAS[TIPO]?.[c]), ...(TIPO === "servicos" ? cats.map((c) => PALAVRAS_SERV[c]) : TIPO === "automotivo" ? cats.map((c) => PALAVRAS_AUTO[c]) : []),
+  return [n.nome, n.tipo === "imovel" ? tituloImovel(n) : n.titulo, n.descricao, n.cidade, n.uf, NOME_UF[n.uf], n.bairro, n.regiao, n.categoriaPersonalizada, ...cats.map((c) => CATEGORIAS[TIPO]?.[c]), ...(TIPO === "servicos" ? cats.map((c) => PALAVRAS_SERV[c]) : TIPO === "automotivo" ? cats.map((c) => PALAVRAS_AUTO[c]) : []),
     ...(n.itens || []).map((i) => [i?.nome, i?.descricao, i?.secao, i?.marca].join(" ")), n.veiculo, donos.get(n.donoId)?.nome,
     ...(n.saude ? [nomeProfissao(n.saude), conselhoDe(n.saude), ...(n.saude.especialidades || []), ...(n.saude.convenios || []), n.saude.formacao] : [])].join(" ").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 }

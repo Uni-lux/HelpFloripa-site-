@@ -15,12 +15,12 @@ const contas = new Map(); let semLogin = false;
 try { for (let pg; ;) { const r = await auth.listUsers(1000, pg); r.users.forEach((u) => contas.set(u.uid, u)); if (!(pg = r.pageToken)) break; } } catch (e) { semLogin = true; console.warn("Sem a lista de logins (segue só com os perfis):", e.code || e.message); }
 const ler = async (col, ...campos) => (await db.collection(col).select(...campos).get()).docs.map((d) => ({ id: d.id, ...d.data() }));
 const [perfis, equipe, negocios, anuncios, comunidade, diario] = await Promise.all([ler("perfis_publicos", "nome", "nickname", "apelido"), ler("admins", "papel"),
-  ler("negocios", "donoId", "tipo", "nome"), ler("anuncios", "donoId", "titulo"), ler("comunidade", "donoId", "titulo"), ler("diario", "autorId")]);
+  ler("negocios", "donoId", "tipo", "nome"), ler("anuncios", "donoId", "titulo", "categoria", "finalidade", "bairro"), ler("comunidade", "donoId", "titulo"), ler("diario", "autorId")]);
 const nomes = new Map(perfis.map((p) => [p.id, p])), daEquipe = new Set(equipe.map((a) => a.id));
 const AREA = { servicos: "Freelances", delivery: "Delivery", lojinha: "Shopping", saude: "Saúde", automotivo: "Automotivo" };
 const tem = new Map(), posts = new Map(), soma = (uid, t) => tem.set(uid, [...(tem.get(uid) || []), t]);
 negocios.forEach((n) => soma(n.donoId, `${AREA[n.tipo] || n.tipo}: ${limpo(n.nome)}`));
-anuncios.forEach((a) => soma(a.donoId, `Imóvel: ${limpo(a.titulo) || "sem título"}`));
+anuncios.forEach((a) => soma(a.donoId, `Imóvel: ${limpo(a.titulo) || `sem título (${[a.categoria, a.finalidade, a.bairro].map((x) => limpo(x)).filter(Boolean).join(", ") || "sem dados"})`}`));
 comunidade.forEach((c) => soma(c.donoId, `Comunidade: ${limpo(c.titulo)}`));
 diario.forEach((d) => posts.set(d.autorId, (posts.get(d.autorId) || 0) + 1));
 
