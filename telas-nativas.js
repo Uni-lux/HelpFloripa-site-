@@ -49,8 +49,9 @@ export function ligarTelasNativas(op) {
       return j.__hfTelaPronta !== true && !j.document.querySelector("#estadoErro:not([hidden])");
     } catch { return false; }
   };
-  // Notas e Suporte não têm a barra de baixo (o lugar é de quem escreve): a tela do app vai até o fim.
-  const semBarra = () => /^(notas|suporte|reclamacoes|reclOutra)$/.test(chegandoEm());
+  // Notas, Suporte, Reclamações e as institucionais não têm a barra de baixo: a tela do app vai até o fim. Fora desta lista, o app guardava o lugar de uma
+  // barra que não existe e ficava um vazio preto embaixo (print do dono, 01/01/2027). Página nova sem barra: pôr aqui (t-faixa-baixo.mjs confere).
+  const semBarra = () => /^(notas|suporte|reclamacoes|reclOutra|ajuda|seguranca|sobre|termos|privacidade|contato|diretrizes|como-ordenamos|clientes|profissionais|socios-parcerias)$/.test(chegandoEm());
   const alturaBarra = () => { if (op.id === "pagina" && semBarra()) return 0; try { const r = w()?.document.getElementById("barraRede")?.getBoundingClientRect(); if (r?.height && innerHeight) { const x = r.height / innerHeight; por("hf-msgs-base", String(x)); return x; } } catch {} return Math.min(.3, Number(ler("hf-msgs-base")) || 0); };
 
   function preparar() {

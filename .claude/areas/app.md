@@ -1,7 +1,7 @@
 # Área: App Android, rede numa página só, navegação, menu, offline, sino e notificações
 
 Arquivos: compartilhar.html copiar.js em-breve.js manutencao.js presenca.js pessoas.js rede-app.js rede.html quadro-rede.js barra-rede.js menu.js voltar.js deslizar-flash.js puxar-atualizar.js tela-nativa.js telas-nativas.js retrato.js sw.js sem-internet.js offline.html manifest.webmanifest app-*.js baixando.js compartilhar.js recebido.js push.js notificacoes.* painel-avisos.js avisos-lista.js avisos-agrupar.js avisos-copia.js sino-fontes.js sem-menu-imagem.js confirmar.js campos.js armazenamento.js leitura-segura.js functions/push.js functions/notif-acao.js app-android/*
-Testes: t-sem-pulo t-info-app t-rede t-inicio-aba t-voltar t-voltar-direto t-barra-fixa t-notificacoes t-push t-push-app t-notif-acao t-app-guardado t-sw-rapido t-escolha-midia
+Testes: t-faixa-baixo t-sem-pulo t-info-app t-rede t-inicio-aba t-voltar t-voltar-direto t-barra-fixa t-notificacoes t-push t-push-app t-notif-acao t-app-guardado t-sw-rapido t-escolha-midia
 
 ## Onde estamos (01/01/2027)
 - App em Capacitor (`br.com.helpfloripa.app`), compilado pelo GitHub Actions. Último APK: 111, à espera dos testes do dono.
@@ -15,6 +15,7 @@ Testes: t-sem-pulo t-info-app t-rede t-inicio-aba t-voltar t-voltar-direto t-bar
 
 ## Armadilhas
 - Página na rede não pode sair do lugar ao entrar: a casca aplica a largura certa antes do 1º desenho (`corte-quadro.js`); o que nasce fechado já vem fechado no HTML; o que fica embaixo de lista espera por ela. Conferir com `t-sem-pulo`.
+- Faixa da barra de baixo: a tela do app para antes dela. Página nova SEM barra entra em `semBarra` (telas-nativas.js), senão fica um vazio preto; com barra, `segurarFaixa` (rede-app.js) põe a barra da casca até a página chegar. Conferir com `t-faixa-baixo`.
 - Classe de cartão com nome que está em CAMADAS (`.topico`, `.folha`...) conta como janela aberta e a tela do app nunca entra.
 - Tela nova no app: `ligarTelaNativa` + `QUADROS` (telas-nativas.js) + `DO_APP` e `telaAppDe` (rede-app.js); não pede APK novo. Página nova com barra: pôr em `COM_BARRA`.
 - Link interno: `irPagina(url)` ou `abrirPorCima(url)`. Janela nova: pôr nas DUAS listas CAMADAS (voltar.js e deslizar-flash.js).
