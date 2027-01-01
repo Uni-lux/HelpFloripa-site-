@@ -824,7 +824,7 @@ export const contarVisitaNegocio = onDocumentWritten({ ...OPC_CONTA, document: "
 // Avaliações e reclamações pelo servidor (09/12/2026): avaliar negócio/cliente, responder e resolver reclamações e
 // abrir/reabrir queixas (functions/avaliacoes.js). O servidor confere conta com 3 dias, conversa, bloqueio e cota.
 // =====================================================
-import { acaoAvaliacoes } from "./avaliacoes.js";
+import { acaoAvaliacoes, rodadaTopo } from "./avaliacoes.js";
 import { rodadaReclamacoes } from "./reclamacoes-indice.js";
 // Foto de uma reclamação → Storage (a pasta não abre pelo aplicativo; só o link com token, como as outras).
 const fotoReclamacao = async (id, uid, valor) => (await subir(getStorage().bucket(), `reclamacoes/${uid}/${id}_${Date.now().toString(36)}`, valor))?.link || "";
@@ -920,6 +920,7 @@ export const pedidos = chamavel("pedidos", { region: REGIAO, maxInstances: 20, c
 import { rodadaHoraCerta } from "./hora-certa.js";
 export const horaCerta = onSchedule({ region: REGIAO, schedule: "every 5 minutes", timeZone: "America/Sao_Paulo", memory: "512MiB", timeoutSeconds: 300, maxInstances: 1 }, async () => {
   const r = await rodadaHoraCerta(db);
+  await rodadaTopo(db).then((t) => { if (t.feitos) logger.info("Mais bem avaliados", t); }, (e) => logger.error("Mais bem avaliados", e?.message || e));
   const rec = await rodarReclamacoes(); // índice nacional das Reclamações: fila e antigas
   if (rec.refeitas || rec.antigas || rec.erro) logger.info("Reclamações", rec);
   if (r.publicadas || r.devolvidos || r.acertados || r.erros || r.sosExpirados || r.falha_agendadas || r.falha_guardados || r.falha_help) logger.info("Hora certa", r);
@@ -927,6 +928,7 @@ export const horaCerta = onSchedule({ region: REGIAO, schedule: "every 5 minutes
 // Só no emulador: roda na hora (os testes chamam por HTTP).
 export const horaCertaAgora = onRequest({ region: REGIAO }, async (req, res) => {
   if (!EMULADOR) { res.status(404).send(""); return; }
+  if (req.query.so === "topo") { res.json(await rodadaTopo(db, { lote: Number(req.query.lote) || 300 })); return; }
   if (req.query.so === "reclamacoes") { res.json(await rodarReclamacoes({ tempo: Number(req.query.tempo) || 50000, lote: Number(req.query.lote) || 200 })); return; }
   res.json(await rodadaHoraCerta(db, Number(req.query.agora) || Date.now()));
 });

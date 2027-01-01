@@ -13,7 +13,7 @@ import { guardarSaida } from "./confirmar.js?v=33";
 import { criarMini } from "./chamada-mini.js?v=4";
 import { ligarSemInternet } from "./sem-internet.js?v=9";
 import { ligarMsgsNativa } from "./msgs-nativa.js?v=22";
-import { ligarTelasNativas } from "./telas-nativas.js?v=25";
+import { ligarTelasNativas } from "./telas-nativas.js?v=26";
 import "./app-barras.js?v=1"; // app do Android: barras do celular no tema do site (14/12/2026)
 // App do Android (Play Store): tocar numa notificação abre a página dela. A casca é a janela de cima, então ouve aqui.
 ligarSemInternet(); // a rede (casca de cima) mostra "Sem internet" e "Nova versão" (16/12/2026)
@@ -175,7 +175,7 @@ function carregou(id) {
   visivel(id, QUADRO_DE[atual] === id && !pagina);
   if (id === "perfil" && perfilCima && emCasa("perfil")) descerPerfil(); // voltou de uma página aberta de dentro do perfil por cima
   if (id === "perfil") telas?.conferir();
-  if (id === "feed") diario?.conferir(); if (id === "mural") comunidade?.conferir();
+  if (id === "feed") diario?.conferir(); if (id === "mural") comunidade?.conferir(); casaApp?.conferir();
   if (id === "mensagens") { msgs?.preparar(); msgs?.conferir(); setTimeout(() => msgs?.preparar(), 2500); }
   // As outras abas só começam a carregar depois que a 1ª mostrou conteúdo (o Diário avisa por conteudoPronto) ou 10 s:
   // antes elas baixavam junto e a internet do celular era dividida entre as 4.
@@ -224,7 +224,7 @@ function ir(k, { historico = true, manter = false } = {}) {
   atual = k;
   if (barraFixa && barraFixa.id !== id) soltarBarra();
   conferirBarra();
-  msgs?.conferir(); telas?.conferir(); diario?.conferir(); comunidade?.conferir(); cima?.conferir(); // antes do resto: a tela do app entra junto com a troca
+  msgs?.conferir(); telas?.conferir(); diario?.conferir(); comunidade?.conferir(); casaApp?.conferir(); cima?.conferir(); // antes do resto: a tela do app entra junto com a troca
   try { if (f.dataset.carregou) document.title = f.contentWindow.document.title || "Help Floripa"; } catch {}
   if (historico) marcarHistorico(k);
 }
@@ -243,7 +243,7 @@ function porCima(w, sim) {
   quadros[id].style.zIndex = !sim ? "" : pagina?.f.style.zIndex ? "30" : pagina && cimas.size > 2 ? "22" : ""; // o perfil de alguém aberto de uma publicação que já está por cima: na frente dela
   // ligação que chega com uma página aberta de dentro do perfil: fica na frente dela
   visivel(id, n > 0 || QUADRO_DE[atual] === id);
-  msgs?.conferir(); telas?.conferir(); diario?.conferir(); comunidade?.conferir(); cima?.conferir();
+  msgs?.conferir(); telas?.conferir(); diario?.conferir(); comunidade?.conferir(); casaApp?.conferir(); cima?.conferir();
 }
 
 // ---------- flash aberto de dentro do Mensagens (como o Instagram) ----------
@@ -347,7 +347,7 @@ function abrirPagina(href, w, { aoFechar = null, semAtalho = false } = {}) {
   f.src = u.href; f.addEventListener("load", () => carregouPagina(eu)); document.body.appendChild(f);
   // O app ainda tem o último desenho dela: aparece já, e a tela de baixo sabe que saiu da frente (senão, voltando logo, ela não reaparecia).
   const nasce = nasceAberta(u);
-  if (!nasce && cima?.lembra(u)) { cimas.set("pagina", 1); cima.conferir(); telas?.conferir(); diario?.conferir(); comunidade?.conferir(); msgs?.conferir(); }
+  if (!nasce && cima?.lembra(u)) { cimas.set("pagina", 1); cima.conferir(); telas?.conferir(); diario?.conferir(); comunidade?.conferir(); casaApp?.conferir(); msgs?.conferir(); }
   else mostrarEspera(true, "Abrindo", COM_BARRA.test(p) ? 1200 : 500, COM_BARRA.test(p)); // sem sinal nenhum a pessoa tocava de novo
   // Aparece quando já tem o que mostrar (a proteção de login deixa a página invisível até conferir).
   const t0 = Date.now(), olhar = () => {
@@ -358,7 +358,7 @@ function abrirPagina(href, w, { aoFechar = null, semAtalho = false } = {}) {
     if (ok && !nasce && Date.now() - t0 < 5000 && DO_APP.test(p)) try { const j = f.contentWindow, d = j.document; ok = cima?.app?.ligada() ? j.__hfTelaPronta === true || !DO_APP.test(nomeArq(j.location)) : j.__hfTelaPronta === true || !!d.getElementById("barraRede"); } catch {}
     if (!ok) { setTimeout(olhar, 40); return; }
     eu.mostrou = true; document.body.classList.add("com-pagina"); mostrarEspera(false); pintarInsets(f.contentWindow); f.classList.add("por-cima"); cimas.set("pagina", 1);
-    visivel(QUADRO_DE[atual], false); if (perfilCima) visivel("perfil", false); soltarBarra(); msgs?.conferir(); telas?.conferir(); diario?.conferir(); comunidade?.conferir(); cima?.conferir();
+    visivel(QUADRO_DE[atual], false); if (perfilCima) visivel("perfil", false); soltarBarra(); msgs?.conferir(); telas?.conferir(); diario?.conferir(); comunidade?.conferir(); casaApp?.conferir(); cima?.conferir();
   };
   olhar(); return true;
 }
@@ -409,7 +409,7 @@ function guiar(w) {
 }
 function descerPagina() {
   const p = pagina; if (!p) return; pagina = null; vindo?.remove(); vindo = null; document.body.classList.remove("com-pagina"); cima?.fechou(); if (!trocando) mostrarEspera(false); cimas.delete("pagina"); p.f.classList.remove("por-cima"); try { if (/^(configuracoes|social)\.html$/.test(nomeArq(p.f.contentWindow.location))) quadros.perfil?.contentWindow.__hfRelerPerfil?.(); } catch {} // o que mudou lá aparece no Perfil, que não recarrega mais
-  visivel(perfilCima ? "perfil" : QUADRO_DE[atual], true); msgs?.conferir(); telas?.conferir(); diario?.conferir(); comunidade?.conferir(); cima?.conferir(); conferirBarra();
+  visivel(perfilCima ? "perfil" : QUADRO_DE[atual], true); msgs?.conferir(); telas?.conferir(); diario?.conferir(); comunidade?.conferir(); casaApp?.conferir(); cima?.conferir(); conferirBarra();
   try { document.title = quadros[QUADRO_DE[atual]].contentDocument.title || "Help Floripa"; } catch {}
   setTimeout(() => p.f.remove(), 1500); try { p.aoFechar?.(); } catch {}
 }
@@ -604,6 +604,13 @@ const comunidade = ligarTelasNativas({
   livre: () => !cimas.size && !document.querySelector(".hfm, .hf-flash-espera"),
   escuro: () => escuroAgora(), ...nasAbasDeCima("mural", "comunidade"),
 });
+// Início no app (01/01/2027, pedido do dono): a 1ª aba. Só depende do desenho da página, como a Comunidade.
+const casaApp = ligarTelasNativas({
+  id: "inicio", quadro: () => quadros.inicio,
+  naAba: () => atual === "inicio",
+  livre: () => !cimas.size && !document.querySelector(".hfm, .hf-flash-espera"),
+  escuro: () => escuroAgora(), comecar: () => false, mover() {}, terminar() {},
+});
 // Suporte e Notas no app (27/12/2026, pedido do dono): abrem por cima da aba, no quadro só delas.
 const cima = ligarTelasNativas({
   id: "pagina", quadro: () => pagina?.f || null,
@@ -612,15 +619,15 @@ const cima = ligarTelasNativas({
   escuro: () => escuroAgora(), comecar: () => false, mover() {}, terminar() {},
 });
 S.telaApp = telas.app;
-S.telaAppDe = (w) => { try { return w === pagina?.f.contentWindow ? (/\/(suporte|notas|configuracoes|social|notificacoes|negocios|presentes|alertas|reclamacoes)\.html$/.test(w.location.pathname) ? cima.app : null) : w === quadros.feed?.contentWindow ? diario.app : w === quadros.mural?.contentWindow ? comunidade.app : telas.app; } catch { return telas.app; } };
-window.__hfTelasApp = (o) => (cima.dono() ? cima : diario.dono() ? diario : comunidade.dono() ? comunidade : telas).doApp(o);
+S.telaAppDe = (w) => { try { return w === pagina?.f.contentWindow ? (/\/(suporte|notas|configuracoes|social|notificacoes|negocios|presentes|alertas|reclamacoes)\.html$/.test(w.location.pathname) ? cima.app : null) : w === quadros.feed?.contentWindow ? diario.app : w === quadros.mural?.contentWindow ? comunidade.app : w === quadros.inicio?.contentWindow ? casaApp.app : telas.app; } catch { return telas.app; } };
+window.__hfTelasApp = (o) => (cima.dono() ? cima : diario.dono() ? diario : comunidade.dono() ? comunidade : casaApp.dono() ? casaApp : telas).doApp(o);
 S.msgApp = msgs.app;
 S.msgMudou = () => msgs.mudou();
 S.msgFiltrar = (f) => msgs.filtrar(f);
 S.msgTopo = () => msgs.topo();
 S.msgConferir = () => { msgs.preparar(); msgs.conferir(); };
 
-conteudo.then(() => setTimeout(() => { msgs.preparar(); telas.preparar(); diario.preparar(); comunidade.preparar(); }, 900)); // a tela do Mensagens fica pronta antes do 1º toque na aba
+conteudo.then(() => setTimeout(() => { msgs.preparar(); telas.preparar(); diario.preparar(); comunidade.preparar(); casaApp.preparar(); }, 900)); // a tela do Mensagens fica pronta antes do 1º toque na aba
 
 // No app: deixa o Firebase do celular pronto um pouco depois de a rede abrir (as ligações nativas usam).
 if (window.Capacitor?.isNativePlatform?.()) conteudo.then(() => setTimeout(() => {

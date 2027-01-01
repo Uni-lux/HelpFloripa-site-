@@ -69,7 +69,8 @@ Eles começam do zero e custam: usar quando o pedido pega 2 ou mais áreas ou ex
 - CSP: cada página tem a sua em `<meta>`; endereço novo de fora precisa entrar nela.
 
 ## Onde estamos (01/01/2027)
-- Revisão por área (etapa 4) pronta. No ar: tudo até o PR #442 (cartões do Início). **Nada esperando publicação.**
+- Revisão por área (etapa 4) pronta. No ar: tudo até o PR do Início no app, nacional e com o computador cheio (depois do #442).
+  **Esperando publicação (com ele):** `functions:avaliacoes,functions:horaCerta` (os mais bem avaliados do Brasil no Início).
 - **Com o dono:** (1) conferir a busca das Reclamações; (2) testar o APK 111
   (https://github.com/Uni-lux/HelpFloripa-site-/actions/runs/52295761340) e mandar os prints de uma vez; (3) responder se posso
   começar a proteção contra embutir nas 39 páginas (**não começar sem o sim**); (4) apagar as reclamações de teste antes de abrir.

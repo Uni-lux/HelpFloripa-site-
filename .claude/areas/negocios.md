@@ -1,10 +1,10 @@
 # Área: Início, vitrines, negócios, planos, pagamento, avaliações e reclamações
 
 Arquivos: inicio.js inicio.css index.html busca-inicio.js busca.js vitrine.js vitrine.css vitrines-app.css categoria.js categoria.css capa-tipo.js negocios.js negocios.css negocios.html insights-negocio.js estat-negocio.js planos.js planos-base.js pix.js qr.js valor-br.js relevancia.js por-local.js perto.js local-escolhido.js como-chegar.js copia-lista.js avaliacoes.js queixas.js reclamacoes*.* avisos-reclamacoes.js servicos.html delivery.html shopping.html imoveis.html saude.html automotivo.html saude-dados.js functions/negocios.js functions/planos.js functions/pagamentos.js functions/avaliacoes.js cartoes-op.js fuso.js qrcode-gerador.js
-Testes: t-negocios t-negocios-servidor t-planos-servidor t-pagamento-dobro t-pedido t-aval t-inicio-novo t-inicio-aba t-inicio-cartoes t-reclamacoes-app t-reclamacoes-escala t-relevancia
+Testes: t-negocios t-negocios-servidor t-planos-servidor t-pagamento-dobro t-pedido t-aval t-inicio-novo t-inicio-aba t-inicio-cartoes t-inicio-app t-inicio-melhores t-reclamacoes-app t-reclamacoes-escala t-relevancia
 
 ## Onde estamos (01/01/2027)
-- Início é a 1ª aba da rede, com busca única; lê o Brasil e também a cidade e o estado da pessoa. Ainda é página (não é tela do app). Vitrines: Freelances, Delivery, Shopping, Imóveis, Saúde e Automotivo.
+- Início é a 1ª aba da rede, com busca única; lê o Brasil e também a cidade e o estado da pessoa. É tela do app (`ligarTelaNativa` em inicio.js; ajustes em `.ini-app`, vitrines-app.css). Vitrines: Freelances, Delivery, Shopping, Imóveis, Saúde e Automotivo.
 - Planos Plus 29,90 · Pro 39,90 · Premium 59,90 por Pix conferido à mão. Mercado Pago pronto e desligado (`PAGAMENTO.automatico = false`).
 - Reclamações em nível nacional publicadas em 01/01/2027 (índices e 5 funções); falta o dono conferir a busca.
 
@@ -18,6 +18,9 @@ Testes: t-negocios t-negocios-servidor t-planos-servidor t-pagamento-dobro t-ped
 - Início e vitrines antigos guardados em `_guardado/`.
 
 ## Armadilhas
+- Início no computador: tela toda preenchida, sem vazio à direita (print do dono): duas seções com até 3 cartões dividem a linha (`emPares`, `.meia`).
+- Início no app: máscara, degradê em letra e `::after` sobre texto não saem no desenho. Mudou o visual: `t-inicio-app.mjs` e olhar com `_desenhar-modelo.mjs`.
+- "Mais bem avaliados" do Brasil: `topo` em notas/neg_* (functions/avaliacoes.js; antigos pela `horaCerta`, estado em notas/topo_estado).
 - Início: seção que pode estar vazia nasce `hidden` e sem esqueleto; quem dispara a leitura é a vizinha visível.
 - `vitrine.js?tipo=X&v=N`: o `versoes.py` não aumenta esse número, fazer à mão.
 - Negócios, anúncios, planos, pedidos e avaliações só gravam pelo servidor. Preço vem sempre de `planos-base.js`.

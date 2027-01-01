@@ -14,7 +14,7 @@
 //   resolverQueixa     { id }                 o cliente marca como resolvida
 // =====================================================
 import { HttpsError } from "firebase-functions/v2/https";
-import { FieldValue } from "firebase-admin/firestore";
+import { FieldPath, FieldValue } from "firebase-admin/firestore";
 import { indexarJa } from "./reclamacoes-indice.js"; // busca, filtros e números nacionais (campo rec)
 
 const erro = (codigo, texto) => new HttpsError(codigo, texto);
@@ -70,6 +70,18 @@ async function pedidoConfere(db, pedidoId, cliente, negocioId) {
   return true;
 }
 
+// Média ajustada de um negócio (poucas notas puxam para 3,8): é por ela que o Início acha os mais bem avaliados do Brasil. Só nos neg_*.
+export const topoDe = (r) => Math.round(((Number(r?.soma) || 0) + 3 * 3.8) / ((Number(r?.total) || 0) + 3) * 10000) / 10000;
+// Os resumos de antes disso: preenche em pedaços, uma vez só (horaCerta). Estado em notas/topo_estado.
+export async function rodadaTopo(db, { lote = 300 } = {}) {
+  const ref = db.doc("notas/topo_estado"), e = (await ref.get()).data() || {}; if (e.pronto) return { feitos: 0, pronto: true };
+  const s = await db.collection("notas").orderBy(FieldPath.documentId()).startAfter(e.cursor || "neg_").endBefore("neg_\uf8ff").limit(lote).get();
+  let feitos = 0;
+  await Promise.all(s.docs.map((d) => db.runTransaction(async (tx) => { const r = (await tx.get(d.ref)).data(); if (!r?.total || r.topo === topoDe(r)) return; tx.update(d.ref, { topo: topoDe(r) }); feitos++; })));
+  const pronto = s.size < lote; await ref.set({ pronto, cursor: s.docs.at(-1)?.id || e.cursor || "" });
+  return { feitos, pronto };
+}
+
 // ---------- avaliar (negócio ou cliente) ----------
 async function avaliar(db, eu, d) {
   const nota = Number(d.nota);
@@ -107,7 +119,7 @@ async function avaliar(db, eu, d) {
   let editada = false;
   await db.runTransaction(async (tx) => {
     const [a, r] = await Promise.all([tx.get(refA), tx.get(refN)]);
-    const res = r.exists ? r.data() : null;
+    const res = r.exists ? r.data() : null, topo = (soma, total) => (d.tipo === "negocio" ? { topo: topoDe({ soma, total }) } : {});
     if (a.exists) {
       const antes = a.data();
       if (antes.autorId !== eu) throw erro("already-exists", "Você já avaliou.");
@@ -115,15 +127,15 @@ async function avaliar(db, eu, d) {
       const mud = { nota, comentario, atualizadoEm: FieldValue.serverTimestamp() };
       if (confirmado && !antes.pedidoId) mud.pedidoId = String(d.pedidoId);
       tx.update(refA, mud);
-      if (antes.nota !== nota && res) tx.set(refN, { soma: (res.soma || 0) - antes.nota + nota, [`n${antes.nota}`]: Math.max(0, (res[`n${antes.nota}`] || 0) - 1), [`n${nota}`]: (res[`n${nota}`] || 0) + 1, ultima: id, atualizadoEm: FieldValue.serverTimestamp() }, { merge: true });
+      if (antes.nota !== nota && res) tx.set(refN, { ...topo((res.soma || 0) - antes.nota + nota, res.total), soma: (res.soma || 0) - antes.nota + nota, [`n${antes.nota}`]: Math.max(0, (res[`n${antes.nota}`] || 0) - 1), [`n${nota}`]: (res[`n${nota}`] || 0) + 1, ultima: id, atualizadoEm: FieldValue.serverTimestamp() }, { merge: true });
       return;
     }
     tx.set(refA, {
       tipo: d.tipo, autorId: eu, autorNome, autorFoto, alvoId: alvo, negocioId: n.id, nota, comentario,
       ...(confirmado ? { pedidoId: String(d.pedidoId) } : {}), chaves: [chave], criadoEm: FieldValue.serverTimestamp()
     });
-    if (!res) tx.set(refN, { total: 1, soma: nota, n1: 0, n2: 0, n3: 0, n4: 0, n5: 0, [`n${nota}`]: 1, ultima: id, atualizadoEm: FieldValue.serverTimestamp() });
-    else tx.set(refN, { total: (res.total || 0) + 1, soma: (res.soma || 0) + nota, [`n${nota}`]: (res[`n${nota}`] || 0) + 1, ultima: id, atualizadoEm: FieldValue.serverTimestamp() }, { merge: true });
+    if (!res) tx.set(refN, { ...topo(nota, 1), total: 1, soma: nota, n1: 0, n2: 0, n3: 0, n4: 0, n5: 0, [`n${nota}`]: 1, ultima: id, atualizadoEm: FieldValue.serverTimestamp() });
+    else tx.set(refN, { ...topo((res.soma || 0) + nota, (res.total || 0) + 1), total: (res.total || 0) + 1, soma: (res.soma || 0) + nota, [`n${nota}`]: (res[`n${nota}`] || 0) + 1, ultima: id, atualizadoEm: FieldValue.serverTimestamp() }, { merge: true });
   });
   if (d.tipo === "negocio") await indexarJa(db, "avaliacoes", id); // também quando a nota sobe e deixa de ser reclamação
   return { ok: true, id, nota, editada, chave };
