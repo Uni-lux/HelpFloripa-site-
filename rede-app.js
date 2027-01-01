@@ -14,7 +14,7 @@ import { guardarSaida } from "./confirmar.js?v=33";
 import { criarMini } from "./chamada-mini.js?v=4";
 import { ligarSemInternet } from "./sem-internet.js?v=9";
 import { ligarMsgsNativa } from "./msgs-nativa.js?v=22";
-import { ligarTelasNativas } from "./telas-nativas.js?v=28";
+import { ligarTelasNativas } from "./telas-nativas.js?v=29";
 import "./app-barras.js?v=1"; // app do Android: barras do celular no tema do site (14/12/2026)
 // App do Android (Play Store): tocar numa notificação abre a página dela. A casca é a janela de cima, então ouve aqui.
 ligarSemInternet(); // a rede (casca de cima) mostra "Sem internet" e "Nova versão" (16/12/2026)
@@ -152,6 +152,20 @@ function conferirBarra() {
   if (olhando) return; viuBarra = 0; const t0 = Date.now();
   const olhar = () => { const falta = faltaBarra() && Date.now() - t0 < 15000; casa.hidden = !falta; if (!falta) { clearInterval(olhando); olhando = 0; } return falta; };
   if (olhar()) olhando = setInterval(olhar, 50);
+}
+
+// Página que abre por cima: até ela ter a barra dela, a faixa de baixo mostrava o que está atrás (o rodapé do menu lateral, o campo da conversa), porque a
+// tela do app e a espera param antes dela (print do dono, 01/01/2027). A barra da casca fica no lugar.
+let faixa = 0;
+function soltarFaixa() { if (!faixa) return; clearInterval(faixa); faixa = 0; casa.classList.remove("segura"); }
+function segurarFaixa(eu) {
+  if (!casa || faixa) return; conferirBarra(); casa.classList.add("segura"); const t0 = Date.now(); let viu = 0;
+  faixa = setInterval(() => {
+    if (pagina !== eu || Date.now() - t0 > 12000) return soltarFaixa();
+    if (!eu.mostrou) return;
+    const n = barraDe(eu.f), av = n?.querySelector("#barraAvatar"), im = av?.querySelector("img"); viu ||= Date.now();
+    if (Date.now() - viu > 1500 || (n?.getBoundingClientRect().height && (!av || (im ? im.complete : av.textContent.trim())))) soltarFaixa(); // espera a fotinho dela, senão piscava
+  }, 40);
 }
 
 // "Carregando..." sai assim que a 1ª aba se desenha, sem esperar as fotos dela (a abertura do app espera por isto).
@@ -352,7 +366,7 @@ function abrirPagina(href, w, { aoFechar = null, semAtalho = false } = {}) {
   f.src = u.href; f.addEventListener("load", () => carregouPagina(eu)); document.body.appendChild(f); preparar(f);
   // O app ainda tem o último desenho dela: aparece já, e a tela de baixo sabe que saiu da frente (senão, voltando logo, ela não reaparecia).
   const nasce = nasceAberta(u);
-  if (!nasce && cima?.lembra(u)) { cimas.set("pagina", 1); cima.conferir(); telas?.conferir(); diario?.conferir(); comunidade?.conferir(); casaApp?.conferir(); msgs?.conferir(); }
+  if (!nasce && cima?.lembra(u)) { cimas.set("pagina", 1); if (COM_BARRA.test(p)) segurarFaixa(eu); cima.conferir(); telas?.conferir(); diario?.conferir(); comunidade?.conferir(); casaApp?.conferir(); msgs?.conferir(); }
   else mostrarEspera(true, "Abrindo", COM_BARRA.test(p) ? 1200 : 500, COM_BARRA.test(p)); // sem sinal nenhum a pessoa tocava de novo
   // Aparece quando já tem o que mostrar (a proteção de login deixa a página invisível até conferir).
   const t0 = Date.now(), olhar = () => {
@@ -413,7 +427,7 @@ function guiar(w) {
   } catch {}
 }
 function descerPagina() {
-  const p = pagina; if (!p) return; pagina = null; vindo?.remove(); vindo = null; document.body.classList.remove("com-pagina"); cima?.fechou(); if (!trocando) mostrarEspera(false); cimas.delete("pagina"); p.f.classList.remove("por-cima"); try { if (/^(configuracoes|social)\.html$/.test(nomeArq(p.f.contentWindow.location))) quadros.perfil?.contentWindow.__hfRelerPerfil?.(); } catch {} // o que mudou lá aparece no Perfil, que não recarrega mais
+  const p = pagina; if (!p) return; pagina = null; soltarFaixa(); vindo?.remove(); vindo = null; document.body.classList.remove("com-pagina"); cima?.fechou(); if (!trocando) mostrarEspera(false); cimas.delete("pagina"); p.f.classList.remove("por-cima"); try { if (/^(configuracoes|social)\.html$/.test(nomeArq(p.f.contentWindow.location))) quadros.perfil?.contentWindow.__hfRelerPerfil?.(); } catch {} // o que mudou lá aparece no Perfil, que não recarrega mais
   visivel(perfilCima ? "perfil" : QUADRO_DE[atual], true); msgs?.conferir(); telas?.conferir(); diario?.conferir(); comunidade?.conferir(); casaApp?.conferir(); cima?.conferir(); conferirBarra();
   try { document.title = quadros[QUADRO_DE[atual]].contentDocument.title || "Help Floripa"; } catch {}
   setTimeout(() => p.f.remove(), 1500); try { p.aoFechar?.(); } catch {}
@@ -449,7 +463,7 @@ function mostrarEspera(sim, texto = "Abrindo o flash", depois = 140, comBarra = 
   if (espera?.el) return; clearTimeout(espera?.t);
   const por = () => {
     const e = document.createElement("div"); e.className = "hf-flash-espera"; e.setAttribute("role", "status"); e.setAttribute("aria-label", texto);
-    e.innerHTML = "<span></span>"; if (comBarra) { e.classList.add("com-barra"); try { e.style.bottom = (barraDe(quadros[QUADRO_DE[atual]])?.offsetHeight || 0) + "px"; } catch {} } document.body.appendChild(e); espera ||= {}; espera.el = e;
+    e.innerHTML = "<span></span>"; if (comBarra) { e.classList.add("com-barra"); try { e.style.bottom = (barraDe(quadros[QUADRO_DE[atual]])?.offsetHeight || 0) + "px"; } catch {} if (pagina && !pagina.mostrou) segurarFaixa(pagina); } document.body.appendChild(e); espera ||= {}; espera.el = e;
   };
   if (depois) espera = { t: setTimeout(por, depois) }; else por();
 }
