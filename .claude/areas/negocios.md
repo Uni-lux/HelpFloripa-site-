@@ -1,0 +1,26 @@
+# Área: Início, vitrines, negócios, planos, pagamento, avaliações e reclamações
+
+Arquivos: inicio.js inicio.css index.html busca-inicio.js busca.js vitrine.js vitrine.css vitrines-app.css categoria.js categoria.css capa-tipo.js negocios.js negocios.css negocios.html insights-negocio.js estat-negocio.js planos.js planos-base.js pix.js qr.js valor-br.js relevancia.js por-local.js perto.js local-escolhido.js como-chegar.js copia-lista.js avaliacoes.js queixas.js reclamacoes*.* avisos-reclamacoes.js servicos.html delivery.html shopping.html imoveis.html saude.html automotivo.html saude-dados.js functions/negocios.js functions/planos.js functions/pagamentos.js functions/avaliacoes.js cartoes-op.js fuso.js qrcode-gerador.js
+Testes: t-negocios t-negocios-servidor t-planos-servidor t-pagamento-dobro t-pedido t-aval t-inicio-novo t-inicio-aba t-reclamacoes-app t-reclamacoes-escala t-relevancia
+
+## Onde estamos (01/01/2027)
+- Início é a 1ª aba da rede, com busca única. Vitrines: Freelances, Delivery, Shopping, Imóveis, Saúde e Automotivo.
+- Planos Plus 29,90 · Pro 39,90 · Premium 59,90 por Pix conferido à mão. Mercado Pago pronto e desligado (`PAGAMENTO.automatico = false`).
+- Reclamações em nível nacional publicadas em 01/01/2027 (índices e 5 funções); falta o dono conferir a busca.
+
+## Decidido pelo dono (não desfazer)
+- Reclamações: amarelo, com cartões; lugar e área numa gaveta. Não voltar à versão cinza nem às fileiras de filtros.
+- Meus negócios: cor só nos tipos para criar e no cartão do plano. Início com cartões COM foto.
+- Ordem: 1 espaço pago a cada 5, no máximo 1 pagante nos 4 seguintes, Premium > Pro > Plus. Não mexer na organização dos cartões das vitrines sem ele pedir.
+- Para anunciar, a conta precisa do selo de verificada. Sem plano: 1 perfil no ar, 3 itens, 1 foto, 1 imóvel, só chat e WhatsApp; plano vencido tem 3 dias de tolerância.
+- Primeira assinatura ganha 30 dias além do período pago; baixa renda, 50% em qualquer plano com comprovante. Promoção só com plano e nunca em Saúde.
+- Sem comissão. Foto da ponte só no topo do Início, por enquanto.
+- Início e vitrines antigos guardados em `_guardado/`.
+
+## Armadilhas
+- `vitrine.js?tipo=X&v=N`: o `versoes.py` não aumenta esse número, fazer à mão.
+- Negócios, anúncios, planos, pedidos e avaliações só gravam pelo servidor. Preço vem sempre de `planos-base.js`.
+- Página de cima nova precisa estar em QUADROS, DO_APP e `telaAppDe`.
+- Nunca ler `avaliacoes` em lista grande. Filtro novo: pôr a combinação em `montarRec` e subir `VERSAO`.
+- Campo novo no formulário: pôr num assunto (`.ng-sec`) e no `pintarVals`. Categoria nova: `ICONE` em capa-tipo.js.
+- `t-perto` (fim) já falhava antes.

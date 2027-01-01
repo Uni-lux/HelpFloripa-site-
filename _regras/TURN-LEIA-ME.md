@@ -22,7 +22,7 @@ segue pela conexão direta, como hoje, sem esperar mais de 3,5 s. Limite: 60 ped
 
 ## 2. Guardar os segredos e publicar (Cloud Shell)
 ```bash
-cd HelpFloripa-site- && git pull
+cd ~/hf && git fetch origin && git reset --hard origin/main
 cd functions && npm ci && cd ..
 npx firebase-tools@latest functions:secrets:set CF_TURN_KEY_ID --project helpfloripa-61e0d
 npx firebase-tools@latest functions:secrets:set CF_TURN_TOKEN --project helpfloripa-61e0d
