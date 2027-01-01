@@ -34,8 +34,8 @@
     })();
   </script>
   <link rel="stylesheet" href="categoria.css?v=29" />
-  <link rel="stylesheet" href="vitrine.css?v=49" />
-  <link rel="stylesheet" href="vitrines-app.css?v=9" />
+  <link rel="stylesheet" href="vitrine.css?v=50" />
+  <link rel="stylesheet" href="vitrines-app.css?v=10" />
   <script type="module" src="firebase.js"></script>
   <script type="module" src="auth-guard.js"></script>
   <script type="module" src="categoria.js?v=161"></script>
@@ -114,14 +114,11 @@
 
     <!-- Mobilidade: corridas e entregas com acompanhamento no mapa (entregas.html / entregador.html) -->
     <section class="mob" aria-labelledby="tituloMob">
-      <div class="mob-cab">
-        <h2 id="tituloMob">Corridas e entregas</h2>
-        <p>Acompanhe no mapa e pague direto para quem leva.</p>
-      </div>
+      <h2 class="sr" id="tituloMob">Corridas e entregas</h2>
       <div class="mob-grade">
-        <a class="mob-op corrida" href="entregas.html?modo=corrida"><span class="mob-ic"><svg class="i" aria-hidden="true"><use href="#i-automotivo"/></svg></span><strong>Pedir corrida</strong><small>Carro ou moto</small></a>
-        <a class="mob-op entrega" href="entregas.html?modo=entrega"><span class="mob-ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg></span><strong>Enviar entrega</strong><small>Moto ou carro</small></a>
-        <a class="mob-op motorista" href="entregador.html"><span class="mob-ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2"/><path d="M3.8 10.5l6.3 1M13.9 11.5l6.3-1M12 14v6.5"/></svg></span><strong>Seja motorista</strong><small>Ou entregador</small></a>
+        <a class="mob-op corrida" href="entregas.html?modo=corrida"><span class="mob-ic"><svg class="i" aria-hidden="true"><use href="#i-automotivo"/></svg></span><strong>Corrida</strong></a>
+        <a class="mob-op entrega" href="entregas.html?modo=entrega"><span class="mob-ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg></span><strong>Entrega</strong></a>
+        <a class="mob-op motorista" href="entregador.html"><span class="mob-ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2"/><path d="M3.8 10.5l6.3 1M13.9 11.5l6.3-1M12 14v6.5"/></svg></span><strong>Motorista</strong></a>
       </div>
     </section>
 
@@ -139,7 +136,7 @@
       </div>
     </div>
 
-    <p class="aviso-saude aviso-auto"><svg class="i s" aria-hidden="true"><use href="#i-escudo"/></svg><span><strong>Acidente com feridos?</strong> Ligue 192 (SAMU) ou 193. Na rodovia federal, 191.</span></p>
+    <p class="aviso-saude aviso-auto"><svg class="i s" aria-hidden="true"><use href="#i-escudo"/></svg><span><strong>Acidente com feridos?</strong> 192, 193 ou 191 (rodovia)</span></p>
 
     <!-- A vitrine (vitrine.js) é montada aqui. -->
     <div id="vitrineAqui"></div>

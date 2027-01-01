@@ -14,8 +14,8 @@ import { relogioDe } from "./fuso.js?v=1";
 import { garantirConversa } from "./conversa-acesso.js?v=8";
 import { buscarNoServidor } from "./busca.js?v=1";
 import { fotoSegura, conferirEmail, emailPendente, mostrarAvisoEmail, MSG_EMAIL } from "./seguranca.js?v=8";
-import { estrelas, pintarEstrelas, lerResumo, lerResumos, abrirDetalhamento, media, avaliarNegocio } from "./avaliacoes.js?v=34";
-import { abrirQueixa } from "./queixas.js?v=57";
+import { estrelas, pintarEstrelas, lerResumo, lerResumos, abrirDetalhamento, media, avaliarNegocio } from "./avaliacoes.js?v=35";
+import { abrirQueixa } from "./queixas.js?v=58";
 import { docComValidade, docsComValidade, docsPorIds, esquecer } from "./leituras.js?v=9";
 import { lerCopia, guardarCopia, textoDaCopia } from "./copia-lista.js?v=1";
 import { anelNegocio, esquecerFlashesNegocio } from "./flash-negocio.js?v=32";
@@ -23,6 +23,7 @@ import { ligarPuxar } from "./puxar-atualizar.js?v=31";
 import { prepararAoTocar, escolherVitrine } from "./deslizar-flash.js?v=32";
 import { ligarTopoQueSome } from "./barra-rede.js?v=40"; // topo e barra de baixo acompanham o dedo, como na rede
 import { ligarQuadro, casca } from "./quadro-rede.js?v=7"; // a barra leva direto para a rede (rede.html)
+import { ligarTelaNativa } from "./tela-nativa.js?v=24";
 ligarTopoQueSome(); ligarQuadro();
 // A classe desta página fica à vista nas abas (Saúde e Automotivo começavam fora da tela).
 { const a = document.querySelector(".classes [aria-current=page]"), n = a?.closest(".classes"); if (n) n.scrollLeft = a.offsetLeft - (n.clientWidth - a.offsetWidth) / 2; }
@@ -2294,14 +2295,14 @@ function textoBusca(n) {
 // Carrossel horizontal com título (arrasta com o dedo; setas no computador).
 // Fileira no estilo dos apps de música: título grande, frase embaixo (`sub`), "›" para ver tudo (`mais`) e, quando
 // é uma fileira personalizada, a foto de quem originou ("Parecido com" + nome: `foto` + `pre`).
-function carrossel(titulo, itens, classe = "", { sub = "", mais = null, foto = null, pre = "" } = {}) {
+function carrossel(titulo, itens, classe = "", { sub = "", conta = 0, mais = null, foto = null, pre = "" } = {}) {
   const sec = el("div", "vt-carrossel " + classe);
   const topo = el("div", "vt-car-topo");
   const tit = el("div", "vt-car-tit");
   if (foto) { tit.classList.add("com-foto"); tit.appendChild(foto); }
   const tx = el("div", "vt-car-tx");
   if (pre) tx.appendChild(el("small", "vt-car-pre", pre));
-  tx.appendChild(el("h3", null, titulo));
+  const h = el("h3", null, titulo); if (conta) h.appendChild(el("span", "vt-conta", String(conta))); tx.appendChild(h);
   if (sub) tx.appendChild(el("p", "vt-car-sub", sub));
   tit.appendChild(tx);
   topo.appendChild(tit);
@@ -2337,8 +2338,10 @@ function lembrarVisto(tipo, id) {
   } catch {}
 }
 const vistosDe = (tipo) => { try { return JSON.parse(localStorage.getItem(chaveVistos(tipo)) || "[]"); } catch { return []; } };
-const NOME_LISTA = { servicos: ["profissional", "profissionais"], delivery: ["restaurante", "restaurantes"], lojinha: ["produto", "produtos"], saude: ["profissional", "profissionais"], automotivo: ["perfil", "perfis"], imoveis: ["imóvel", "imóveis"] };
-const quantos = (n) => `${n} ${NOME_LISTA[TIPO]?.[n === 1 ? 0 : 1] || (n === 1 ? "item" : "itens")}`;
+// Cada fileira só traz quem ainda não apareceu nesta página (dono, 01/01/2027: "informações compactadas"). Antes as mesmas 4 pessoas vinham nas bolinhas,
+// em Destaques, Perto de você, Chegaram agora e na lista. Com pouca gente não há fileira: vai direto para a lista.
+const POUCOS = 8; let jaVistos = new Set(), comFileiras = false;
+const ineditos = (l, min = 3, max = 10) => { if (!comFileiras) return []; const r = l.filter((x) => !jaVistos.has(x)).slice(0, max); if (r.length < min) return []; r.forEach((x) => jaVistos.add(x)); return r; };
 const recenteMs = (x) => tsMs(x.criadoEm || x.atualizadoEm);
 // Fileiras que toda vitrine ganha antes das categorias: Vistos por você, Parecido com (o último visto), Em promoção,
 // "Perto de você" é até 100 km: antes entrava quem estava a 2.600 km quando não havia ninguém por perto.
@@ -2349,25 +2352,25 @@ function fileirasDaPagina(lista, { tile, tipoVistos, idDe, catsDe, nomeDe, fotoD
   const out = [];
   const porId = new Map(lista.map((x) => [idDe(x), x]));
   const vistos = vistosDe(tipoVistos).map((id) => porId.get(id)).filter(Boolean);
-  if (vistos.length) out.push(carrossel("Vistos por você", vistos.slice(0, 10).map(tile), "top-cat", { sub: "Para voltar rápido em quem você já olhou." }));
+  if (comFileiras && vistos.length >= 3) out.push(carrossel("Vistos por você", vistos.slice(0, 10).map(tile), "top-cat"));
   const base = vistos[0];
   if (base) {
     const cats = new Set(catsDe(base));
     const parecidos = lista.filter((x) => x !== base && catsDe(x).some((c) => cats.has(c))).slice(0, 40);
-    const parecidosJ = justo(parecidos).slice(0, 10);
-    if (parecidosJ.length >= 2) out.push(carrossel(nomeDe(base), parecidosJ.map(tile), "top-cat", { pre: "Parecido com", foto: fotoDe(base) }));
+    const parecidosJ = ineditos(justo(parecidos));
+    if (parecidosJ.length) out.push(carrossel(nomeDe(base), parecidosJ.map(tile), "top-cat", { pre: "Parecido com", foto: fotoDe(base) }));
   }
   if (promo) {
-    const comPromo = justo(lista.filter((x) => promoAtiva(x)));
-    if (comPromo.length) out.push(carrossel("Em promoção", comPromo.slice(0, 10).map(tile), "top-cat", { sub: "Cupons e ofertas de quem anuncia aqui." }));
+    const comPromo = ineditos(justo(lista.filter((x) => promoAtiva(x))), 2);
+    if (comPromo.length) out.push(carrossel("Em promoção", comPromo.map(tile), "top-cat"));
   }
   if (posEu) {
-    const perto = lista.filter(ehPerto).sort((a, b) => kmDe(a) - kmDe(b)).slice(0, 10);
-    if (perto.length >= 2) out.push(carrossel("Perto de você", perto.map(tile), "top-cat", { sub: posEu.origem === "gps" ? `Os mais perto de ${rotuloEu || "você"}.` : `Pela sua cidade: ${rotuloEu || rotuloLocal()}.`, mais: async () => { await mudarOrdemPagina("perto"); } }));
+    const perto = ineditos(lista.filter(ehPerto).sort((a, b) => kmDe(a) - kmDe(b)));
+    if (perto.length) out.push(carrossel("Perto de você", perto.map(tile), "top-cat", { mais: async () => { await mudarOrdemPagina("perto"); } }));
   }
   const mes = Date.now() - 30 * 864e5;
-  const novos = lista.filter((x) => recenteMs(x) > mes).sort((a, b) => recenteMs(b) - recenteMs(a)).slice(0, 10);
-  if (novos.length >= 2) out.push(carrossel("Chegaram agora", novos.map(tile), "top-cat", { sub: "Novos no Help Floripa nos últimos 30 dias." }));
+  const novos = ineditos(lista.filter((x) => recenteMs(x) > mes).sort((a, b) => recenteMs(b) - recenteMs(a)));
+  if (novos.length) out.push(carrossel("Chegaram agora", novos.map(tile), "top-cat"));
   return out;
 }
 // "›" do Perto de você: ordena a lista toda pelo mais perto e desce até ela.
@@ -2428,63 +2431,17 @@ const ORDENS_SERV = {
   perto: ["Mais perto", (a, b) => kmDe(a) - kmDe(b)]
 };
 let ordemServ = "melhores";
-let pararGiro = null;
-// ---------- Freelances: bolinhas dos profissionais (como as Lojas do Shopping), em abas como o Início ----------
-// Online agora (bolinha verde) · Destaques (plano e nota) · Novos · Perto de você. O anel tem a cor do plano.
-let abaBolhas = "";
+let pararGiro = null, telaApp = null;
 const onlineAgora = (n) => estaOnline(donos.get(n.donoId)?.ultimoAcesso);
-function bolhaPro(n) {
-  const c = el("button", "fl-bolha");
-  c.type = "button";
-  const padrao = { servicos: "Freelancer", delivery: "Delivery", lojinha: "Loja", saude: "Profissional", automotivo: "Automotivo", imoveis: "Anunciante" }[TIPO] || "Perfil";
-  const k = mostraSelo(planosDonos.get(n.donoId)) ? planosDonos.get(n.donoId).plano : "";
-  if (k) c.classList.add("pl-" + k);
-  const anel = el("span", "fl-anel");
-  anel.appendChild(avatar(n.foto, n.nome));
-  if (onlineAgora(n)) { const o = el("i", "fl-bolha-on"); o.title = "Online agora"; anel.appendChild(o); }
-  const r = notaDe(n);
-  const sub = el("small", null, r?.total ? `★ ${media(r).toFixed(1).replace(".", ",")}` : "Novo");
-  c.append(anel, el("span", "fl-bolha-nome", String(n.nome || padrao).split(/\s+/).slice(0, 2).join(" ")), sub);
-  c.setAttribute("aria-label", `${n.nome}${onlineAgora(n) ? ", online agora" : ""}`);
-  c.addEventListener("click", () => abrirDetalhe(n));
-  return c;
-}
-function bolhasProfissionais(lista) {
-  const abas = [
-    ["online", "Online agora", justo(lista.filter(onlineAgora))],
-    ["destaques", "Destaques", justo(lista)],
-    ["novos", "Novos", [...lista].sort(ORDENS_SERV.novos[1])],
-    ["perto", "Perto de você", lista.filter(ehPerto).sort(ORDENS_SERV.perto[1])]
-  ].filter(([, , l]) => l.length);
-  if (!abas.length) return null;
-  if (!abas.some(([k]) => k === abaBolhas)) abaBolhas = abas[0][0];
-  const sec = el("section", "fl-bolhas");
-  const topo = el("div", "fl-bolhas-abas"); topo.setAttribute("role", "tablist");
-  const trilho = el("div", "fl-bolhas-trilho");
-  const pintar = () => {
-    topo.querySelectorAll("button").forEach((b) => { const on = b.dataset.k === abaBolhas; b.classList.toggle("on", on); b.setAttribute("aria-selected", String(on)); });
-    trilho.replaceChildren(...abas.find(([k]) => k === abaBolhas)[2].slice(0, 20).map(bolhaPro));
-    trilho.scrollLeft = 0;
-  };
-  abas.forEach(([k, rot, l]) => {
-    const b = el("button", "fl-aba" + (k === "online" ? " online" : "")); b.type = "button"; b.dataset.k = k; b.setAttribute("role", "tab");
-    if (k === "online") b.appendChild(el("i", "fl-aba-on"));
-    b.append(document.createTextNode(rot));
-    if (k === "online") b.appendChild(el("b", null, String(l.length)));
-    b.addEventListener("click", () => { abaBolhas = k; pintar(); });
-    topo.appendChild(b);
-  });
-  sec.append(topo, trilho);
-  pintar();
-  return sec;
+function secaoOnline(lista, tile) {
+  const l = ineditos(justo(lista.filter(onlineAgora)));
+  return l.length ? carrossel("Online agora", l.map(tile), "top-cat") : null;
 }
 // Destaques das páginas sem um próprio (Delivery, Saúde): ordem justa (relevancia.js), a mesma da lista.
 function secaoDestaques(lista, titulo, tile) {
-  if (lista.length < 3) return null;
-  return carrossel(titulo, justo(lista, 6).slice(0, 10).map(tile), "top-cat");
+  const l = ineditos(justo(lista, 6), 3, 6);
+  return l.length ? carrossel(titulo, l.map(tile), "top-cat") : null;
 }
-// Imóveis: as bolinhas são dos anunciantes (perfil Imóveis de quem tem anúncio na lista).
-const anunciantesDe = (anuncios) => [...new Map(anuncios.map((a) => [a.donoId, negociosImoveis.get(a.donoId)]).filter(([, n]) => n)).values()];
 const SEM_MOVIMENTO = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // Nome do cartão com o selo Pro ao lado (quando a conta tem o plano).
@@ -2592,24 +2549,25 @@ let ordemSaude = "melhores";
 // revezam os mais bem avaliados daquela categoria (peso pela nota; quem ainda não apareceu
 // ganha prioridade). Pausa quando a pessoa mexe no trilho ou ele sai da tela.
 function secaoDestaquesServ(lista) {
+  if (!comFileiras) return null;
   const porCat = Object.keys(CATEGORIAS.servicos).map((cat) => ({
     cat, cands: justo(lista.filter((n) => categoriasDe(n).includes(cat)), 1).slice(0, 6)
   })).filter((x) => x.cands.length);
-  if (!porCat.length) return null;
+  if (porCat.length < 3) return null;
   porCat.sort((a, b) => pontuacao(b.cands[0]) - pontuacao(a.cands[0]));
   const slots = porCat.map(({ cat, cands }) => {
+    jaVistos.add(cands[0]);
     const s = el("div", "vt-slot");
     s.appendChild(cartaoTop(cands[0], cat));
     return { el: s, cands, item: cands[0], criar: (n) => cartaoTop(n, cat), desde: Date.now(), vezes: new Map([[cands[0].id, 1]]) };
   });
   const sec = carrossel("Destaques de cada categoria", slots.map((s) => s.el), "top-cat");
-  sec.querySelector(".vt-car-topo").insertAdjacentElement("afterend", el("p", "vt-car-sub", "Os mais bem avaliados de cada área"));
   girar(sec.querySelector(".vt-trilho"), slots, pesoJusto);
   return sec;
 }
 function girar(trilho, slots, peso = pesoServ) {
   pararGiro?.();
-  if (SEM_MOVIMENTO || !slots.some((s) => s.cands.length > 1)) return;
+  if (SEM_MOVIMENTO || telaApp || !slots.some((s) => s.cands.length > 1)) return;
   let pausaAte = 0, naTela = false;
   const pausar = () => { pausaAte = Date.now() + 6000; };
   ["pointerdown", "touchstart", "wheel", "focusin", "scroll"].forEach((ev) => trilho.addEventListener(ev, pausar, { passive: true }));
@@ -2709,13 +2667,17 @@ function mostrarItens(grade, itens, { tile, linha, grupos, nomeGrupo, filtrando,
     grade.classList.add("vt-linhas");
     const mapa = new Map();
     itens.forEach((x) => [].concat(grupos(x)).filter(Boolean).forEach((g) => { if (!mapa.has(g)) mapa.set(g, []); mapa.get(g).push(x); }));
-    [...mapa].sort((a, b) => b[1].length - a[1].length).forEach(([g, lista]) => {
+    // Categoria com 1 ou 2 não ganha fileira (sobrava a tela vazia ao lado): quem só está nelas vai junto, numa grade de 2.
+    const grandes = [...mapa].filter(([, l]) => l.length > 2).sort((a, b) => (nomeGrupo(a[0]) === "Outros") - (nomeGrupo(b[0]) === "Outros") || b[1].length - a[1].length), nas = new Set(grandes.flatMap(([, l]) => l)), resto = itens.filter((x) => !nas.has(x));
+    if (!grandes.length) { grade.classList.replace("vt-linhas", "vt-cols"); grade.classList.add("c2"); itens.forEach((x) => grade.appendChild(tile(x))); return; }
+    grandes.forEach(([g, lista]) => {
       const chip = document.querySelector(`#filterChips [data-filter="${CSS.escape(g)}"]`);
       const mais = chip && lista.length > 2 ? () => { chip.click(); document.getElementById("vitrine")?.scrollIntoView({ behavior: "smooth", block: "start" }); } : null;
       // Cada fileira de categoria é um "topo" próprio: ordem justa dentro dela (1 espaço pago a cada 5).
       const fila = reordenar ? reordenar(lista, 4) : lista;
-      grade.appendChild(carrossel(nomeGrupo(g), fila.slice(0, 30).map(tile), "linha-cat", { sub: quantos(lista.length), mais }));
+      grade.appendChild(carrossel(nomeGrupo(g), fila.slice(0, 30).map(tile), "linha-cat", { conta: lista.length, mais }));
     });
+    if (resto.length) { const s = el("div", "vt-outras"), g = el("div", "vt-grade vt-cols c2"); s.appendChild(el("h3", "vt-titulo-lista", "Outras categorias")); g.append(...resto.map(tile)); s.appendChild(g); grade.appendChild(s); }
     return;
   }
   grade.classList.add("vt-cols", "c" + modo);
@@ -2800,19 +2762,18 @@ let ordemDelivery = "melhores", ordemProduto = "melhores";
 // Imóveis em destaque: imóveis de quem tem as melhores notas como anunciante (e os mais novos),
 // revezando nos lugares do trilho, como os destaques dos Freelances.
 function secaoDestaquesImoveis(lista) {
-  if (lista.length < 2) return null;
+  if (!comFileiras) return null;
   const agora = Date.now();
   const peso = (a) => pesoJusto(a) * ((agora - tsMs(a.atualizadoEm || a.criadoEm)) / 864e5 < 7 ? 1.5 : 1) * ((a.fotos || []).some(urlSegura) ? 1.3 : 1);
   const pool = justo(lista, 6).slice(0, 24);
   const vezes = new Map();
-  const slots = pool.slice(0, Math.min(6, pool.length)).map((a) => {
+  const slots = ineditos(pool, 3, 6).map((a) => {
     const s = el("div", "vt-slot");
     s.appendChild(cartaoImovelMini(a));
     vezes.set(a.id, 1);
     return { el: s, cands: pool, item: a, criar: cartaoImovelMini, desde: Date.now(), vezes };
   });
   const sec = carrossel("Imóveis em destaque", slots.map((s) => s.el), "top-imo");
-  sec.querySelector(".vt-car-topo").insertAdjacentElement("afterend", el("p", "vt-car-sub", "Bem avaliados e novos"));
   girar(sec.querySelector(".vt-trilho"), slots, peso);
   return sec;
 }
@@ -2880,6 +2841,7 @@ function renderizar() {
   grade.className = "vt-grade tipo-" + TIPO;
   cont.textContent = ""; // a contagem vai junto do título da lista
   const lista = todos.filter((n) => passaCategoria(n, cat) && passaLocal(n) && (!termo || textoBusca(n).includes(termo)) && passaExtras(n));
+  jaVistos = new Set(); comFileiras = !filtrando && lista.length >= POUCOS;
   pintarVerMais(filtrando);
   const vazio = () => {
     const v = el("div", "vt-vazio");
@@ -2899,10 +2861,8 @@ function renderizar() {
   const titulo = (t) => (filtrando ? "Resultados" : t);
 
   if (TIPO === "lojinha") {
-    // Lojas no topo (bolinhas) e os produtos de todas as lojas.
-    const bolhasLojas = !filtrando && bolhasProfissionais(lista);
-    if (bolhasLojas) dest.appendChild(bolhasLojas);
-    else if (lista.length) dest.appendChild(carrossel("Lojas", lista.map(bolhaLoja), "lojas"));
+    // Lojas no topo (também as que ainda não têm produto) e os produtos de todas as lojas.
+    if (!filtrando && lista.length > 1) dest.appendChild(carrossel("Lojas", lista.map(bolhaLoja), "lojas"));
     const produtos = [];
     lista.forEach((n) => (n.itens || []).forEach((i, idx) => {
       if (!i?.nome) return;
@@ -2912,20 +2872,21 @@ function renderizar() {
     }));
     if (!produtos.length) return vazio();
     // Destaques: 1 produto (com foto e em estoque) de cada loja em destaque.
-    if (!filtrando && lista.length >= 2) {
+    comFileiras = !filtrando && produtos.length >= POUCOS;
+    if (comFileiras && lista.length >= 3) {
       const lojas = justo(lista, 6).slice(0, 10);
       const escolhidos = lojas.map((n) => produtos.find((p) => p.n === n && urlSegura(p.i.foto) && estoqueDe(p.i) !== 0) || produtos.find((p) => p.n === n && estoqueDe(p.i) !== 0)).filter(Boolean);
-      if (escolhidos.length >= 2) dest.appendChild(carrossel("Destaques das lojas", escolhidos.map(({ n, i, idx }) => tornarClicavel(cartaoProduto(n, i, idx), () => abrirProduto(n, idx), `Ver ${i.nome}`)), "top-cat"));
+      if (ineditos(escolhidos).length) dest.appendChild(carrossel("Destaques das lojas", escolhidos.map(({ n, i, idx }) => tornarClicavel(cartaoProduto(n, i, idx), () => abrirProduto(n, idx), `Ver ${i.nome}`)), "top-cat"));
     }
     // Em promoção (produtos com preço riscado) e Perto de você (produtos das lojas mais perto), como no início.
     if (!filtrando) {
       const tileP = ({ n, i, idx }) => tornarClicavel(cartaoProduto(n, i, idx), () => abrirProduto(n, idx), `Ver ${i.nome}`);
       const emEstoque = produtos.filter((p) => estoqueDe(p.i) !== 0);
-      const promo = emEstoque.filter((p) => Number(p.i.precoAntigo) > Number(p.i.preco) && Number(p.i.preco) > 0).slice(0, 10);
-      if (promo.length) dest.appendChild(carrossel("Em promoção", promo.map(tileP), "top-cat", { sub: "Produtos com preço baixado pelas lojas." }));
+      const promo = ineditos(emEstoque.filter((p) => Number(p.i.precoAntigo) > Number(p.i.preco) && Number(p.i.preco) > 0), 2);
+      if (promo.length) dest.appendChild(carrossel("Em promoção", promo.map(tileP), "top-cat"));
       if (posEu) {
-        const perto = emEstoque.filter((p) => ehPerto(p.n)).sort((a, b) => kmDe(a.n) - kmDe(b.n)).slice(0, 10);
-        if (perto.length >= 2) dest.appendChild(carrossel("Perto de você", perto.map(tileP), "top-cat", { sub: "Das lojas mais perto de você.", mais: () => mudarOrdemPagina("perto") }));
+        const perto = ineditos(emEstoque.filter((p) => ehPerto(p.n)).sort((a, b) => kmDe(a.n) - kmDe(b.n)));
+        if (perto.length) dest.appendChild(carrossel("Perto de você", perto.map(tileP), "top-cat", { mais: () => mudarOrdemPagina("perto") }));
       }
     }
     // Esgotados sempre no fim (a ordem justa vale entre os que têm estoque).
@@ -2945,10 +2906,9 @@ function renderizar() {
 
   if (TIPO === "servicos") {
     // 1) Destaques de cada categoria (revezando)  2) Todos, no modo escolhido
-    const bolhas = !filtrando && bolhasProfissionais(lista);
-    if (bolhas) dest.appendChild(bolhas);
     const top = !filtrando && secaoDestaquesServ(lista);
     if (top) dest.appendChild(top);
+    { const o = secaoOnline(lista, (n) => cartaoPro(n)); if (o) dest.appendChild(o); }
     if (!filtrando) dest.append(...fileirasDaPagina(lista, { tile: (n) => cartaoPro(n), tipoVistos: "servicos", idDe: idNegocio, catsDe: (n) => categoriasDe(n), nomeDe: (n) => n.nome || "Freelancer", fotoDe: (x) => avatar(x.foto, x.nome, "vt-avatar") }));
     grade.appendChild(barraLista(titulo("Todos os profissionais"), lista.length, ORDENS_SERV, ordemServ, (k) => { ordemServ = k; garantirPosicao(k).then(renderizar); }));
     mostrarItens(grade, ordenarPor(ORDENS_SERV, ordemServ, lista), {
@@ -2956,13 +2916,12 @@ function renderizar() {
     });
   } else if (TIPO === "automotivo") {
     // Como os Freelances (cartão de visita), agrupado pela categoria (uma por perfil).
-    const bolhas = !filtrando && bolhasProfissionais(lista);
-    if (bolhas) dest.appendChild(bolhas);
     const top = !filtrando && secaoDestaques(lista, "Destaques do Automotivo", (n) => cartaoPro(n));
     if (top) dest.appendChild(top);
+    { const o = secaoOnline(lista, (n) => cartaoPro(n)); if (o) dest.appendChild(o); }
     if (!filtrando) dest.append(...fileirasDaPagina(lista, { tile: (n) => cartaoPro(n), tipoVistos: "automotivo", idDe: idNegocio, catsDe: (n) => [n.categoria], nomeDe: (n) => n.nome || "Automotivo", fotoDe: (x) => avatar(x.foto, x.nome, "vt-avatar") }));
-    const socorro = lista.filter((n) => (n.diferenciais || []).includes("urgencia") || n.categoria === "guincho");
-    if (!filtrando && socorro.length >= 2) dest.appendChild(carrossel("Socorro e emergência", justo(socorro).slice(0, 10).map((n) => cartaoPro(n)), "top-cat", { sub: "Guincho e quem atende emergências." }));
+    const socorro = ineditos(justo(lista.filter((n) => (n.diferenciais || []).includes("urgencia") || n.categoria === "guincho")));
+    if (socorro.length) dest.appendChild(carrossel("Socorro e emergência", socorro.map((n) => cartaoPro(n)), "top-cat"));
     grade.appendChild(barraLista(titulo("Todos do Automotivo"), lista.length, ORDENS_SERV, ordemServ, (k) => { ordemServ = k; garantirPosicao(k).then(renderizar); }));
     mostrarItens(grade, ordenarPor(ORDENS_SERV, ordemServ, lista), {
       filtrando, reordenar: ehJusta(ORDENS_SERV, ordemServ) && justo, tile: (n) => cartaoPro(n), linha: linhaPro,
@@ -2970,26 +2929,23 @@ function renderizar() {
     });
   } else if (TIPO === "saude") {
     // Online agora / atendendo agora em cima; depois todos, agrupados pela profissão.
-    const bolhas = !filtrando && bolhasProfissionais(lista);
-    if (bolhas) dest.appendChild(bolhas);
     const top = !filtrando && secaoDestaques(lista, "Profissionais em destaque", cartaoSaude);
     if (top) dest.appendChild(top);
+    { const o = secaoOnline(lista, cartaoSaude); if (o) dest.appendChild(o); }
     if (!filtrando) dest.append(...fileirasDaPagina(lista, { tile: cartaoSaude, tipoVistos: "saude", idDe: idNegocio, catsDe: (n) => [n.saude?.profissao || n.categoria], nomeDe: (n) => n.nome || "Profissional", fotoDe: (x) => avatar(x.foto, x.nome, "vt-avatar"), promo: false }));
-    const online = lista.filter((n) => (n.saude?.modalidades || []).includes("online"));
-    if (!filtrando && online.length >= 2) dest.appendChild(carrossel("Atendem online", justo(online).slice(0, 10).map(cartaoSaude), "online"));
+    const online = ineditos(justo(lista.filter((n) => (n.saude?.modalidades || []).includes("online"))));
+    if (online.length) dest.appendChild(carrossel("Atendem online", online.map(cartaoSaude), "top-cat"));
     grade.appendChild(barraLista(titulo("Todos os profissionais"), lista.length, ORDENS_SAUDE, ordemSaude, (k) => { ordemSaude = k; garantirPosicao(k).then(renderizar); }));
     mostrarItens(grade, ordenarPor(ORDENS_SAUDE, ordemSaude, lista), {
       filtrando, reordenar: ehJusta(ORDENS_SAUDE, ordemSaude) && justo, tile: cartaoSaude, linha: linhaSaude,
       grupos: (n) => chaveCat(n, n.categoria || n.saude?.profissao || "outros"), nomeGrupo: (g) => (g.startsWith("c:") ? g.slice(2) : CATEGORIAS.saude[g] || "Outros")
     });
   } else if (TIPO === "delivery") {
-    const bolhas = !filtrando && bolhasProfissionais(lista);
-    if (bolhas) dest.appendChild(bolhas);
     const top = !filtrando && secaoDestaques(lista, "Destaques do delivery", tileDelivery);
     if (top) dest.appendChild(top);
     if (!filtrando) dest.append(...fileirasDaPagina(lista, { tile: tileDelivery, tipoVistos: "delivery", idDe: idNegocio, catsDe: (n) => [n.categoria], nomeDe: (n) => n.nome || "Delivery", fotoDe: (x) => avatar(x.foto, x.nome, "vt-avatar") }));
-    const abertos = lista.filter((n) => abertoAgora(n) === true);
-    if (!filtrando && abertos.length) dest.appendChild(carrossel("Abertos agora", abertos.slice(0, 10).map((n) => tornarClicavel(cartaoDelivery(n), () => abrirDetalhe(n), `Ver ${n.nome}`)), "abertos"));
+    const abertos = ineditos(justo(lista.filter((n) => abertoAgora(n) === true)));
+    if (abertos.length) dest.appendChild(carrossel("Abertos agora", abertos.map(tileDelivery), "top-cat"));
     // Relevância já conta "fechado agora" (fator do dadosRel); nas outras ordens, os abertos vêm antes no empate.
     const ordem = ehJusta(ORDENS_DELIVERY, ordemDelivery) ? ordenarPor(ORDENS_DELIVERY, ordemDelivery, lista) : [...lista].sort((a, b) => ORDENS_DELIVERY[ordemDelivery][1](a, b) || (abertoAgora(b) === true) - (abertoAgora(a) === true));
     grade.appendChild(barraLista(titulo("Todos os restaurantes"), lista.length, ORDENS_DELIVERY, ordemDelivery, (k) => { ordemDelivery = k; garantirPosicao(k).then(renderizar); }));
@@ -2998,8 +2954,6 @@ function renderizar() {
       grupos: (n) => chaveCat(n, n.categoria || "outros"), nomeGrupo: (g) => (g.startsWith("c:") ? g.slice(2) : CATEGORIAS.delivery[g] || "Outros")
     });
   } else {
-    const bolhas = !filtrando && bolhasProfissionais(anunciantesDe(lista));
-    if (bolhas) dest.appendChild(bolhas);
     const top = !filtrando && secaoDestaquesImoveis(lista);
     if (top) dest.appendChild(top);
     if (!filtrando) dest.append(...fileirasDaPagina(lista, { tile: cartaoImovelMini, tipoVistos: "anuncios", idDe: (a) => a.id, catsDe: (a) => [a.categoria], nomeDe: tituloImovel, fotoDe: (a) => avatar((a.fotos || []).find(urlSegura), tituloImovel(a), "vt-avatar"), promo: false }));
@@ -3260,12 +3214,13 @@ async function iniciar() {
   prepararAoTocar(escolherVitrine);
   montarSecao();
   ligarFiltros();
+  telaApp = ligarNoApp();
   // Busca vinda da página inicial: pagina.html?q=termo
   const termoInicial = new URLSearchParams(location.search).get("q");
   const campo = document.getElementById("searchInput");
   if (termoInicial && campo) campo.value = termoInicial.slice(0, 80);
   for (let i = 0; i < 100 && (!window.firebaseAuth || !window.firebaseDb); i++) await new Promise((r) => setTimeout(r, 50));
-  if (!window.firebaseDb) { todos = []; renderizar(); return; }
+  if (!window.firebaseDb) { todos = []; renderizar(); avisarPronta(); return; }
   const [auth, firestore] = await Promise.all([
     import("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js"),
     import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js")
@@ -3277,7 +3232,7 @@ async function iniciar() {
     usarEstat(fb, eu);
     conferirEmail(u);
     // A lista da última visita aparece na hora (vídeo do dono, 27/12/2026: até 5 s de cartões cinza); a do servidor entra por trás.
-    const antes = await abrirCopia();
+    const antes = await abrirCopia(); if (antes && todos.length) avisarPronta();
     try {
       // Onde a pessoa está: GPS guardado no aparelho ou a cidade do perfil público.
       const onde = (async () => {
@@ -3293,7 +3248,7 @@ async function iniciar() {
       semServidor = true;
     }
     if (!todos.length || retratoDaLista() !== antes) { chipsDinamicos(); renderizar(); }
-    guardarLista();
+    avisarPronta(); guardarLista();
     ligarPuxar({ aoAtualizar: atualizarVitrine });
     // Lê a localização do aparelho: a cidade mudou (e a pessoa não escolheu à mão)? Atualiza o lugar aqui e no início.
     atualizarPeloGps({ pedirLocalizacao, posicaoGuardada }).then((novo) => { if (novo) aplicarLocal(); });
@@ -3325,6 +3280,31 @@ async function iniciar() {
     }
   });
 }
+
+// ---------- As seis vitrines no app do Android (01/01/2027, pedido do dono) ----------
+// O app desenha esta mesma página com as peças dele (tela-nativa.js). Escrever na busca é com a página: a tela do app dá licença enquanto o campo está
+// em uso e volta com os resultados desenhados.
+function ligarNoApp() {
+  const campo = document.getElementById("searchInput"), form = document.getElementById("searchForm"), escrevendo = () => !!campo && document.activeElement === campo;
+  const filhos = (x) => (x.id === "vitrine" ? [...x.children].flatMap(filhos) : x.matches("#vtDestaques, #vtGrade, .linhas") ? [...x.children] : [x]);
+  const t = ligarTelaNativa({
+    nome: nomePagina(), some: true, segue: true, topo: () => document.querySelector("header.topo"), pronta: () => listaPronta && !escrevendo(), atualizar: atualizarVitrine,
+    blocos: () => [...[...document.querySelector("main").children].flatMap(filhos), document.querySelector(".rodape")].filter((x) => x && !x.hidden)
+  });
+  if (!t) return null;
+  document.documentElement.classList.add("vt-nat");
+  document.getElementById("comoFunciona")?.addEventListener("toggle", (e) => e.target.classList.toggle("aberta", e.target.open)); // a classe avisa o desenho
+  if (form && campo) {
+    form.setAttribute("role", "button"); form.setAttribute("aria-label", "Buscar"); form._hfGesto = true; // o teclado só sobe com um toque de verdade na página
+    form.addEventListener("click", () => { if (!escrevendo()) campo.focus(); });
+    form.addEventListener("submit", () => campo.blur());
+    campo.addEventListener("focus", () => t.mudou(0)); campo.addEventListener("blur", () => setTimeout(() => t.mudou(0), 60));
+  }
+  return t;
+}
+const nomePagina = () => location.pathname.split("/").pop().replace(/\.html$/, "");
+let listaPronta = false;
+function avisarPronta() { if (listaPronta) return; listaPronta = true; window.__hfTelaPronta = true; telaApp?.mudou(0); }
 
 // Só monta a vitrine nas páginas que informam o tipo (servicos, delivery, shopping, imoveis).
 if (TIPO_PAGINA) iniciar();

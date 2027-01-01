@@ -5,8 +5,8 @@ Testes: t-rede t-inicio-aba t-voltar t-voltar-direto t-barra-fixa t-notificacoes
 
 ## Onde estamos (01/01/2027)
 - App em Capacitor (`br.com.helpfloripa.app`), compilado pelo GitHub Actions. Último APK: 111, à espera dos testes do dono.
-- Nativo: abertura, ligações, notificações, câmera, galeria, áudio, Mensagens, Diário, Explorar, Comunidade, Perfil, Meu diário, Configurações, Notas, Suporte, Notificações, Meus negócios, Presentes, Help e Reclamações.
-- Ainda página: visor do Flash, Vídeos, login, institucionais, vitrines, corridas e o painel.
+- Nativo: abertura, ligações, notificações, câmera, galeria, áudio, Mensagens, Diário, Explorar, Comunidade, Perfil, Meu diário, Configurações, Notas, Suporte, Notificações, Meus negócios, Presentes, Help, Reclamações, Início e as 6 vitrines.
+- Ainda página: visor do Flash, Vídeos, login, institucionais, corridas e o painel.
 
 ## Decidido pelo dono (não desfazer)
 - Barra de baixo com 6 ícones, fixa: nunca some ao rolar. O gesto para o lado troca as abas de CIMA, nunca a barra.
