@@ -1,0 +1,5 @@
+# Arquivos que a varredura (economia.py varrer) não confere. Um padrão por linha.
+# Cópia guardada do Início e das vitrines antigas: só funciona depois do voltar.py
+_guardado/*
+# Biblioteca de terceiros: cita imagens de botões que o site não usa
+mapa/leaflet.css
