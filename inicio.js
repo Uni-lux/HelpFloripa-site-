@@ -12,11 +12,22 @@ import { ligarBusca, abrirBusca, dadosDaBusca, POPULARES } from "./busca-inicio.
 import { porCapa, categoriaDaCapa } from "./capa-tipo.js?v=1";
 import { estrelas, lerResumos, media } from "./avaliacoes.js?v=34";
 import { docComValidade, docsComValidade, docsPorIds, buscarDeNovo } from "./leituras.js?v=9";
+import { ligarTelaNativa } from "./tela-nativa.js?v=24";
 import { ligarPuxar } from "./puxar-atualizar.js?v=31";
 import { prepararAoTocar, escolherVitrine } from "./deslizar-flash.js?v=32";
 import { ligarTopoQueSome } from "./barra-rede.js?v=40"; // topo e barra de baixo acompanham o dedo, como na rede
 import { ligarQuadro } from "./quadro-rede.js?v=7"; // a barra leva direto para a rede (rede.html)
 ligarTopoQueSome(); ligarQuadro();
+// ---------- Início no app do Android (01/01/2027) ----------
+// O app desenha esta mesma página com as peças dele (tela-nativa.js). Lá não há brilho nem entrada animada: o desenho sairia no meio do movimento.
+let prontoApp = false;
+const telaApp = ligarTelaNativa({
+  nome: "inicio", some: true, segue: true, topo: () => document.querySelector("header.topo"), pronta: () => prontoApp, atualizar: () => atualizar(),
+  blocos: () => [...[...document.querySelector("main.pagina").children].flatMap((x) => (x.matches(".linhas") ? [...x.children] : [x])), document.querySelector(".rodape")].filter((x) => x && !x.hidden)
+});
+if (telaApp) document.documentElement.classList.add("ini-app");
+if (telaApp) document.getElementById("comoFunciona").addEventListener("toggle", (e) => e.target.classList.toggle("aberta", e.target.open)); // a classe avisa o desenho de que abriu ou fechou
+const noAppPronto = () => { prontoApp = true; window.__hfTelaPronta = true; telaApp?.mudou(0); };
 // Dedo parado numa classe ou num cartão: a vitrine começa a carregar por trás (quando o toque termina, ela já está pronta).
 prepararAoTocar(escolherVitrine);
 import { ordenarJusto, relevancia, dadosNegocio } from "./relevancia.js?v=5";
@@ -77,7 +88,8 @@ aoMudarLocal(() => mudouLocal());
   if (!trilho) return;
   const slides = [...trilho.children];
   if (slides.length < 2) return;
-  const suave = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const suave = !telaApp && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  trilho._hfPagina = true; // no app: um anúncio por vez, com o dedo
   let i = 0, timer = null, mexendo = false, retomar = null;
   slides.forEach((_, k) => {
     const b = el("button"); b.type = "button"; b.setAttribute("aria-label", `Ver anúncio ${k + 1}`);
@@ -91,7 +103,7 @@ aoMudarLocal(() => mudouLocal());
     marcar();
   }
   function parar() { clearInterval(timer); timer = null; }
-  function reiniciar() { parar(); if (!document.hidden) timer = setInterval(() => { if (!mexendo) ir(i + 1); }, 5000); }
+  function reiniciar() { parar(); if (!document.hidden && !telaApp) timer = setInterval(() => { if (!mexendo) ir(i + 1); }, 5000); }
   // Dedo na tela: pausa; ao soltar (ou quando o navegador cancela o toque por causa da rolagem), volta a contar.
   const soltar = () => { clearTimeout(retomar); retomar = setTimeout(() => { mexendo = false; reiniciar(); }, 700); };
   trilho.addEventListener("pointerdown", () => { mexendo = true; parar(); });
@@ -181,6 +193,13 @@ function preencher(id, cartoes) {
   const t = $(id);
   t.replaceChildren(...cartoes);
   t.closest(".secao-home").hidden = !cartoes.length;
+  emPares();
+}
+// Computador: duas seções com até 3 cartões dividem a mesma linha (sozinhas, sobrava meia tela vazia: print do dono, 01/01/2027).
+function emPares() {
+  const curta = (s) => s?.matches(".carrossel") && s.querySelector(".trilho").children.length <= 3, l = [...document.querySelectorAll("main.pagina > *")].filter((x) => !x.hidden);
+  const curtas = l.filter(curta); if (curtas.length % 2) curtas.push($("secAnuncie")); // a que sobra fica ao lado de "Anuncie aqui"
+  document.querySelectorAll("main.pagina > .secao-home").forEach((s) => s.classList.toggle("meia", curtas.includes(s)));
 }
 
 // ---------- destaques que se revezam ----------
@@ -375,7 +394,7 @@ async function montarPerto() {
   });
   bt._ligado = true;
   await desenhar();
-  sec.hidden = false;
+  sec.hidden = false; emPares();
   // Veio do menu ("Perto de você"): a seção só aparece depois de carregar, então rola até ela agora.
   if (location.hash === "#secPerto") scrollTo({ top: sec.getBoundingClientRect().top + scrollY - 76 });
 }
@@ -422,21 +441,30 @@ async function lerDoLugar(fbx, u) {
   const [neg, im] = await Promise.all([ler("negocios", fbx.where("tipo", "in", Object.keys(ROT_FILTRO)), "neg", 30), ler("anuncios", fbx.where("tipo", "==", "imovel"), "im", 20)]);
   return { neg, im };
 }
+// Os mais bem avaliados do Brasil inteiro: `topo` é a média ajustada que o servidor guarda em notas/neg_* (functions/avaliacoes.js). Ainda sem ele, fica o
+// que as outras listas trouxeram. Negócio escondido não tem atualizadoEm: não entra.
+async function lerMelhores(fbx) {
+  const s = await docsComValidade(fbx, "inicio-topo", fbx.query(fbx.collection(fbx.db, "notas"), fbx.orderBy("topo", "desc"), fbx.limit(40)), 10 * 60000);
+  const ids = s.docs.map((d) => d.id).filter((x) => x.startsWith("neg_")).map((x) => x.slice(4)); if (!ids.length) return [];
+  const m = await docsPorIds(fbx, "negocios", ids, 10 * 60000);
+  return ids.filter((x) => m.get(x)?.atualizadoEm).map((id) => ({ id, ...m.get(id) }));
+}
 const semRepetir = (l) => [...new Map(l.map((x) => [x.id, x])).values()];
 
 async function lerServidor(fbx, u) {
   const neg = fbx.collection(fbx.db, "negocios"), an = fbx.collection(fbx.db, "anuncios");
   // Os 60 atualizados mais recentemente bastam para os carrosséis; o resto está nas vitrines. Vale 10 min no aparelho. Tudo que não depende um do
   // outro vai junto (antes era uma leitura depois da outra).
-  const [sNeg, sIm, perfil, lugar] = await Promise.all([
+  const [sNeg, sIm, perfil, lugar, melhores] = await Promise.all([
     docsComValidade(fbx, "inicio-negocios", fbx.query(neg, fbx.orderBy("atualizadoEm", "desc"), fbx.limit(60)), 10 * 60000).catch(() => fbx.getDocs(fbx.query(neg, fbx.limit(60)))),
     docsComValidade(fbx, "inicio-imoveis", fbx.query(an, fbx.where("tipo", "==", "imovel"), fbx.orderBy("atualizadoEm", "desc"), fbx.limit(24)), 10 * 60000).catch(() => fbx.getDocs(fbx.query(an, fbx.where("tipo", "==", "imovel"), fbx.limit(24)))),
     docComValidade(fbx, ["perfis_publicos", u.uid], 10 * 60000).then((s) => (s.exists() ? s.data() : {})).catch(() => null),
-    prazo(lerDoLugar(fbx, u), 6000).catch(() => ({ neg: [], im: [] }))
+    prazo(lerDoLugar(fbx, u), 6000).catch(() => ({ neg: [], im: [] })),
+    prazo(lerMelhores(fbx), 6000).catch((e) => { console.warn("Início: melhores:", e?.code || e?.message || e); return []; })
   ]);
   // Sem internet e sem cópia o Firebase responde "vazio": isso não quer dizer que não há ninguém.
   if (sNeg.empty && sNeg.metadata?.fromCache) throw new Error("sem resposta");
-  const cru = (s) => s.docs.map((d) => ({ id: d.id, ...d.data() })), todosNeg = semRepetir([...cru(sNeg), ...lugar.neg]), todosIm = semRepetir([...cru(sIm), ...lugar.im]);
+  const cru = (s) => s.docs.map((d) => ({ id: d.id, ...d.data() })), todosNeg = semRepetir([...cru(sNeg), ...lugar.neg, ...melhores]), todosIm = semRepetir([...cru(sIm), ...lugar.im]);
   const im = todosIm.filter((a) => a.ativo !== false && !oculto(a)).sort((a, b) => ms(b.atualizadoEm || b.criadoEm) - ms(a.atualizadoEm || a.criadoEm));
   const pl = await planosDosDonos(fbx, [...todosNeg, ...im].map((x) => x.donoId), docsPorIds); // enche também o que o semPausados lê
   // Sem plano, só o perfil principal de cada dono aparece (os outros estão pausados).
@@ -453,7 +481,7 @@ const guardar = () => { clearTimeout(guardando); guardando = setTimeout(() => { 
 function pintarTudo() {
   textoTela = texto(D); localTela = JSON.stringify(lerLocal());
   for (const [nome, fn, trilhos] of [["negócios", pintarNegocios, ["trilhoTop", "trilhoNovos"]], ["imóveis", pintarImoveis, ["trilhoImoveis"]]]) try { fn(); } catch (e) { console.warn("Início:", nome, e); trilhos.forEach((x) => preencher(x, [])); }
-  montarPerto().catch((e) => { console.warn("Perto de você indisponível:", e); preencher("trilhoPerto", []); });
+  montarPerto().catch((e) => { console.warn("Perto de você indisponível:", e); preencher("trilhoPerto", []); }).finally(noAppPronto);
 }
 
 // Cidade escolhida primeiro, depois o resto do estado e só então o Brasil.
@@ -466,7 +494,8 @@ function pintarNegocios() {
   const lista = D.neg, nota = (n) => D.res["neg_" + n.id], nivelN = (n) => nivelDono(n.donoId);
   // Peso pela nota: média alta e mais avaliações pesam mais; sem nota ainda entra, com peso pequeno.
   const tempoNota = (n) => 4500 + 900 * (nota(n)?.total ? media(nota(n)) : 0); // 4,5 s a ~9 s na tela
-  const comNota = lista.filter((n) => nota(n)?.total);
+  const ajustada = (n) => (nota(n).soma + 3 * 3.8) / (nota(n).total + 3); // a mesma conta do servidor: uma nota 5 só não passa quem tem vinte
+  const comNota = lista.filter((n) => nota(n)?.total).sort((a, b) => ajustada(b) - ajustada(a));
   // Cidade/estado escolhido em "Você está em": os de lá vêm primeiro (os outros continuam, depois).
   const loc = lerLocal(), aqui = (n) => noLocal(n, loc);
   const partes = (l) => porLugar(l, loc), localPrimeiro = (l) => partes(l).flat();
@@ -537,7 +566,7 @@ function semResposta() {
   if ($("inicioSemResposta")) return;
   const s = el("section", "secao-home"); s.id = "inicioSemResposta"; const p = el("p", null, "Não deu para carregar. Confira a internet."), b = el("button", "hm-tentar", "Tentar de novo"); b.type = "button";
   b.addEventListener("click", () => { s.remove(); ["trilhoNovos"].forEach((x) => { esqueletos(x); $(x).closest(".secao-home").hidden = false; }); carregar(); });
-  s.append(p, b); $("secPerto").before(s);
+  s.append(p, b); $("secPerto").before(s); noAppPronto();
 }
 // Lugar novo (escolhido aqui, no GPS ou em outra página): refaz as listas no lugar, sem recarregar a página.
 function mudouLocal() {
@@ -615,7 +644,7 @@ function cidadesEmDestaque(lista) {
   const atual = lerLocal();
   box.replaceChildren(...top.map((c) => {
     const b = el("button", "cid" + (atual.cidadeIbge && Number(atual.cidadeIbge) === c.cidadeIbge ? " on" : "")); b.type = "button";
-    b.append(el("strong", null, `${c.cidade}/${c.uf}`), el("small", null, `${c.n} ${c.n === 1 ? "negócio" : "negócios"}`));
+    b.append(el("strong", null, `${c.cidade}/${c.uf}`), el("small", null, NOME_UF[c.uf] || c.uf));
     b.addEventListener("click", () => { esquecerPosicao(); salvarLocal(c.cidadeIbge ? { uf: c.uf, cidade: c.cidade, cidadeIbge: c.cidadeIbge } : { uf: c.uf }); mudouLocal(); scrollTo({ top: 0 }); });
     return b;
   }), (() => { const b = el("button", "cid outra"); b.type = "button"; b.append(el("strong", null, "Outra cidade"), el("small", null, "Escolher")); b.addEventListener("click", trocarLocal); return b; })());

@@ -125,6 +125,18 @@ for (const k of [2, 3]) {
 r = await gui("queixa", { negocioId: NEG, motivo: "outro", texto: "Quarta vez no mês, não dá mais para aceitar." });
 ok(!r.ok && /3 reclamações/.test(r.msg), "a 4ª em 30 dias é recusada (cota)");
 
+console.log("Média para os mais bem avaliados do Brasil (Início)");
+const certo = (x) => Math.abs(x.topo - ((x.soma + 11.4) / (x.total + 3))) < .0002; let n0 = await notas();
+ok(certo(n0), `a avaliação já grava a média ajustada (${n0.topo})`);
+ok((await db.doc(`notas/cli_${U.gui}`).get()).get("topo") === undefined, "nota de cliente não entra na lista");
+const rodar = async (q = "") => (await fetch("http://127.0.0.1:5001/demo-hf/southamerica-east1/horaCertaAgora?so=topo" + q)).json();
+await db.doc("notas/topo_estado").delete(); await db.doc("notas/neg_antigoA_servicos").set({ total: 20, soma: 100 }); await db.doc("notas/neg_antigoB_servicos").set({ total: 1, soma: 5 });
+let voltas = 0, fim; do fim = await rodar("&lote=1"); while (!fim.pronto && ++voltas < 60);
+const A = (await db.doc("notas/neg_antigoA_servicos").get()).data(), B = (await db.doc("notas/neg_antigoB_servicos").get()).data();
+ok(fim.pronto && certo(A) && certo(B) && A.topo > B.topo, `os antigos são preenchidos aos poucos; vinte notas 5 ficam acima de uma só (${A.topo} > ${B.topo})`);
+ok((await rodar()).feitos === 0, "depois de pronto não refaz");
+for (const x of ["neg_antigoA_servicos", "neg_antigoB_servicos", "topo_estado"]) await db.doc("notas/" + x).delete();
+
 await limpar();
 console.log(falhas ? `\n${falhas} falha(s)` : "\nTudo certo.");
 process.exit(falhas ? 1 : 0);

@@ -177,3 +177,55 @@
 .barra-rede [aria-current="page"] { --cheio: currentColor; --miolo: #fff; --grosso: 2.9; }
 :root[data-theme="dark"] .barra-rede [aria-current="page"] { --miolo: #000; }
 .barra-rede .bi, .barra-rede [aria-current="page"] .bi, .barra-rede a > svg.i, .barra-rede [aria-current="page"] > svg.i { stroke-width: 1.8; }
+
+/* ---------- Início no computador (01/01/2027, print do dono com os vazios riscados) ---------- */
+/* A tela toda preenchida: a página usa a largura, os cartões dividem a fileira inteira e duas seções com poucos cartões ficam lado a lado (.meia, inicio.js). */
+@media (min-width: 1000px) {
+  .ini { --borda: 28px; }
+  .ini .pagina { width: min(1800px, 100%); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; grid-auto-flow: row dense; }
+  .ini .pagina > * { grid-column: 1 / -1; min-width: 0; }
+  .ini .mob-faixa { max-width: none; }
+  .ini .hero-home { height: 380px; grid-template-rows: 100%; } .ini .hh-foto img { min-height: 0; object-position: 50% 42%; } .ini .hh-texto { padding: 24px 34px; }
+  .ini .classes-grade { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .ini .classe-card { min-height: 168px; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto 1fr auto; }
+  .ini .classe-card .ic { grid-row: 1; grid-column: 1; }
+  .ini .classe-card .cc-tx { grid-row: 3; grid-column: 1; }
+  .ini .classe-card .cc-seta { grid-row: 3; grid-column: 2; }
+  .ini .secao-home.carrossel:not([hidden]) { display: grid; grid-template-rows: subgrid; grid-row: span 4; align-content: start; }
+  .ini .secao-home.carrossel > * { min-width: 0; }
+  .ini .secao-home.carrossel > .secao-cab { grid-row: 1; }
+  .ini .secao-home.carrossel > :is(.hm-filtro, #filtrosComunidade) { grid-row: 2; }
+  .ini .secao-home.carrossel > .trilho { grid-row: 3; }
+  .ini .secao-home.carrossel > .cm-ver-tudo { grid-row: 4; }
+  .ini .pagina > .secao-home.meia { grid-column: span 1; }
+  .ini #secAnuncie.meia { display: grid; grid-template-rows: subgrid; grid-row: span 4; } .ini #secAnuncie.meia .anuncie { grid-row: 2 / -1; grid-template-columns: repeat(3, minmax(0, 1fr)); } .ini #secAnuncie.meia .anuncie a { align-content: center; }
+  .ini .rodape { width: min(1800px, 100%); max-width: none; box-sizing: border-box; margin-inline: auto; }
+  .ini .trilho, .ini #trilhoComunidade { margin: 0; padding: 0 0 2px; gap: 14px; grid-auto-columns: minmax(184px, 1fr); }
+  .ini .hm-filtro { margin: 0 0 10px; padding: 2px 0; }
+  .ini .mini .capa, .ini .trilho .cm-mini-capa { aspect-ratio: auto; height: 156px; }
+  .ini .mini.esqueleto { height: 240px; } .ini .mini.esqueleto .sk-capa { height: 156px; } .ini .mini.esqueleto .sk-av { top: 132px; } .ini .mini.esqueleto .sk-l1 { top: 184px; } .ini .mini.esqueleto .sk-l2 { top: 206px; }
+  .ini .secao-cab { align-items: center; }
+  .ini #secPerto .secao-cab .perto-loc { margin: 0 auto 0 8px; }
+  /* Os 3 anúncios lado a lado, no lugar de um de cada vez com a largura toda. */
+  .ini .banner { border-radius: 0; background: none; overflow: visible; }
+  .ini .banner-trilho { gap: 14px; overflow: visible; }
+  .ini .banner-trilho .slide { flex: 1 1 0; min-width: 0; border-radius: 16px; overflow: hidden; }
+  .ini .banner-trilho img, .ini .banner-trilho .slide.s3 img { width: 100%; height: 100%; aspect-ratio: 1.9; object-fit: cover; }
+  .ini .slide-txt strong { font-size: clamp(15px, 1.35vw, 22px); }
+  .ini .banner .seta, .ini .banner-pontos { display: none; }
+  .ini .linhas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ini .linhas > .lin-det { grid-column: 1 / -1; }
+}
+
+/* ---------- Início desenhado pelo app (.ini-app, inicio.js) ---------- */
+/* O que o desenho do app não sabe fazer: letra em degradê, borda em degradê, brilho que passa e sombra borrada. */
+.ini-app .hh-texto h1 span { background: none; color: #5fd0ff; }
+.ini-app .classe-card, .ini-app .classe-card::after, .ini-app .hh-foto img, .ini-app .trilho .slot > * { animation: none !important; }
+.ini-app .classe-card::after { display: none; }
+.ini-app .mini:is(.hf-pl-plus, .hf-pl-pro, .hf-pl-premium) { border-color: var(--hf-pl) !important; background: var(--panel) !important; }
+.ini-app .cm-ver-tudo { color: var(--accent); text-decoration: none; }
+.ini-app .classe-card::before { border-radius: 17px; }
+.ini-app .marca .mk-ponte { background: url("logo-ponte-app-escuro.webp") center / contain no-repeat; } .ini-app[data-theme="light"] .marca .mk-ponte { background-image: url("logo-ponte-app-claro.webp"); } .ini-app .marca .mk-ponte i { display: none; }
+.ini-app .hm-filtro button[class^="t-"] { position: relative; padding-left: 26px; } .ini-app .hm-filtro button[class^="t-"]::before { position: absolute; left: 12px; top: calc(50% - 4px); }
+.ini-app .mini.imovel .capa::after { display: none; } .ini-app .mini .preco { left: 0; right: 0; bottom: 0; padding: 26px 10px 8px; background: linear-gradient(180deg, rgba(0, 0, 0, 0), rgba(0, 0, 0, .62)); }
+.ini-app .lin-det:not([open]) > :not(summary) { display: none; }
