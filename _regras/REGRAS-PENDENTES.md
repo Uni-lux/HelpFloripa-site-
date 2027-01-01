@@ -7,7 +7,7 @@ Hoje a maior parte da validação pesada fica nas Cloud Functions, e as regras d
 funções são `perfil`, `negocios`, `pedidos`, `planos`, `moderacao`, `avaliacoes`, `suporte`, `presentes`, `help`,
 `verificacao`, `corrida`, `roubos` e `horaCerta`. Assim o arquivo cabe com folga no limite de 256.000 bytes compilados.
 
-**Falta publicar (01/01/2027):** limite por dia de curtidas, salvar, republicar e denúncias (`ritmo_rede`). O resto está no ar. Os 9 itens da varredura e os arquivos do chat estão no ar.
+**Falta publicar (01/01/2027):** limite por dia de curtidas, salvar, republicar e denúncias (`ritmo_rede`). A 1ª tentativa foi recusada ("too complex to compile": 74 funções no nível geral); `descer-funcoes.py` deixou 30, com a mesma lógica. O resto está no ar. Os 9 itens da varredura e os arquivos do chat estão no ar.
 
 ## Ainda aberto (varredura de 22/12/2026: um item por vez, um PR por item)
 - [x] 1. Conversa do chat: resumo, hora, assunto, mensagem fixada, edição e reações (**publicado em 22/12/2026**)
