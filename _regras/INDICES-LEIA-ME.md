@@ -48,6 +48,15 @@ Crie um por vez, com **Escopo da consulta: Coleção**:
 | `corridas` | `entregadorId` Crescente | `criadoEm` Decrescente | — |
 | `corridas` | `status` Crescente | `paraId` Crescente | `geo4` Crescente |
 
+Mais 4 das **Reclamações em nível nacional** (02/01/2027; sem eles a página continua do jeito antigo, sem erro):
+
+| Coleção      | Campo 1                                   | Campo 2               |
+|--------------|-------------------------------------------|-----------------------|
+| `avaliacoes` | `rec.f` Matrizes ("Array contains")       | `rec.em` Decrescente  |
+| `avaliacoes` | `rec.busca` Matrizes ("Array contains")   | `rec.em` Decrescente  |
+| `queixas`    | `rec.f` Matrizes ("Array contains")       | `rec.em` Decrescente  |
+| `queixas`    | `rec.busca` Matrizes ("Array contains")   | `rec.em` Decrescente  |
+
 Mais 5 do **Flash privado** (13/11/2026; sem eles a fileira do Flash não carrega depois de publicar as regras novas):
 
 | Coleção    | Campo 1          | Campo 2                 | Campo 3                     |

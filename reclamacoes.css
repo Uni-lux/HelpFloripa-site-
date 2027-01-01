@@ -238,3 +238,7 @@
 .rq-tela .lista-vazia { border: 0; background: none; }
 /* Dentro do app e da rede: sem o rodapé do site. */
 .rq-na-rede .rodape-home { display: none; }
+/* Busca: os negócios com esse nome em cima, as reclamações embaixo. */
+.rq-achou { display: grid; gap: 2px; margin-bottom: 6px; }
+.rq-achou h3, .rq-achou-t { margin: 4px 2px 6px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.rq-achou .rec-escolher-item small + small:empty { display: none; }

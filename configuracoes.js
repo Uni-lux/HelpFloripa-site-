@@ -499,7 +499,7 @@ async function baixarDados(formato) {
   const b = $("cfgBaixarDados"); b.disabled = true;
   const aviso = comecarDownload("Seus dados do Help Floripa", "Juntando seus dados…");
   try {
-    const m = await import("./meus-dados.js?v=10");
+    const m = await import("./meus-dados.js?v=11");
     const pacote = await m.juntarDados(fb, eu.uid, obterPerfil);
     const dia = new Date().toISOString().slice(0, 10);
     if (formato === "json") salvarArquivo(new Blob([m.jsonDos(pacote.dados)], { type: "application/json" }), `meus-dados-help-floripa-${dia}.json`, aviso);

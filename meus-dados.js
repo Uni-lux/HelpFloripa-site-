@@ -50,7 +50,7 @@ const ehUid = (s) => typeof s === "string" && /^[A-Za-z0-9]{20,36}$/.test(s);
 
 // ---------- juntar ----------
 export async function juntarDados(fb, uid, obterPerfil) {
-  const lista = (col, campo, op = "==") => fb.getDocs(fb.query(fb.collection(fb.db, col), fb.where(campo, op, uid))).then((s) => s.docs.map((d) => ({ id: d.id, ...d.data() }))).catch(() => []);
+  const lista = (col, campo, op = "==") => fb.getDocs(fb.query(fb.collection(fb.db, col), fb.where(campo, op, uid))).then((s) => s.docs.map((d) => { const x = { id: d.id, ...d.data() }; if (col === "avaliacoes" || col === "queixas") delete x.rec; return x; })).catch(() => []); // rec = índice interno da busca
   const um = (col, id) => fb.getDoc(fb.doc(fb.db, col, id)).then((s) => (s.exists() ? s.data() : null)).catch(() => null);
   const [conta, perfil, negocios, anuncios, publicacoes, comentarios, estrelasDadas, seguindo, seguidores, conexoes, bloqueios, avaliacoesFeitas, avaliacoesRecebidas,
     reclamacoesFeitas, reclamacoesRecebidas, chamados, avisos, conversas, enquetesVotadas, respostasCaixa, visitasNegocios, comunidade] = await Promise.all([
