@@ -14,6 +14,7 @@ Testes: t-servidor t-hora-certa t-limite-diario t-limite-rede t-limite-expressoe
 - A rede e a plataforma ficam no mesmo banco, num projeto só.
 
 ## Armadilhas
+- Função nova nas regras: declarar dentro do `match` que usa. Muitas no nível geral e o Firebase recusa ("too complex to compile"); o emulador não avisa, `descer-funcoes.py` cuida e trava em 40.
 - Curtidas (e reações em comentários), salvar, republicar e denúncias: `ritmo_rede/{uid}` nas regras (`redeOk`), 1.000/300/100/30 por dia, por `comRitmoNovo` em ritmo.js. Sem o contador vale até 15/01/2027; depois a regra fecha sozinha.
 - Limites por dia das funções ficam em `functions/limite-dia.js` (`contarDia` nas chamadas, `cabeHoje` nos gatilhos); ação nova que grava deve contar ali.
 - Limite de 1.000 expressões por gravação, e a versão publicada gasta MAIS que a fonte: testar as duas.
