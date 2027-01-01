@@ -25,7 +25,7 @@ import { confirmarHF as confirmarNaPagina } from "./confirmar.js?v=33";
 import { relogioDe, ufDe } from "./fuso.js?v=1";
 import { textoChamada, descreverChamada, duracaoTexto, aquecerLigacao, avisarMensagemJa } from "./chamadas.js?v=48";
 import { arquivadaPara } from "./mensagens-novas.js?v=4";
-import { avaliarNegocio, avaliarCliente, estrelas, whatsAvaliacao, TIPOS_NEGOCIO, lerResumos, media, notaTexto } from "./avaliacoes.js?v=34";
+import { avaliarNegocio, avaliarCliente, estrelas, whatsAvaliacao, TIPOS_NEGOCIO, lerResumos, media, notaTexto } from "./avaliacoes.js?v=35";
 import { buscarPessoas } from "./pessoas.js?v=11";
 import { docComValidade, docsComValidade, docsPorIds } from "./leituras.js?v=9";
 import { codigoPix, tipoChavePix } from "./pix.js?v=3";
@@ -44,7 +44,7 @@ import { sincronizarMensagens } from "./sincronia-msgs.js?v=6"; // mensagens bai
 import { EMOJI_CATS, buscarEmojis, listaDa, emojisRecentes, usarEmoji, soEmojis, tonsDe, comTom, guardarTom } from "./emojis.js?v=2";
 import { NOME_FIG, ehFigurinha, minhasFigurinhas, guardarFigurinha, atualizarFigurinha, apagarFigurinha, usarFigurinha, jaGuardada, pacoteHelp, paraDataUrl, prepararArquivo, criarFigurinha } from "./figurinhas.js?v=2";
 import { editarImagem, dataUrlParaBlob } from "./editor-imagem.js?v=13";
-import { abrirQueixa } from "./queixas.js?v=57";
+import { abrirQueixa } from "./queixas.js?v=58";
 import { corrigirTexto, carregarLexico } from "./corretor.js?v=15";
 import { iconeEl, iconeSos, iconePresente, iconeMimo } from "./icones-hf.js?v=4";
 import { MIMOS } from "./presentes-base.js?v=2";
@@ -3814,8 +3814,8 @@ const maiusc = (t) => String(t).charAt(0).toUpperCase() + String(t).slice(1);
 // volta para esta conversa como cartão, sem sair do chat.
 let vitrineMod = null;
 function carregarVitrine() {
-  if (!document.querySelector("link[data-vitrine]")) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "vitrine.css?v=49"; l.dataset.vitrine = ""; document.head.appendChild(l); }
-  return (vitrineMod ||= import("./vitrine.js?v=178"));
+  if (!document.querySelector("link[data-vitrine]")) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "vitrine.css?v=50"; l.dataset.vitrine = ""; document.head.appendChild(l); }
+  return (vitrineMod ||= import("./vitrine.js?v=179"));
 }
 function usarCartaoNaConversa(uid, cartao) {
   document.querySelectorAll(".vt-modal").forEach((m) => m.remove());

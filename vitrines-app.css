@@ -45,19 +45,16 @@
 .vt-app .filtros .vt-local-btn { flex: 0 1 auto; margin-right: auto; height: 40px; padding: 0; border: 0; background: none; font-size: 14px; font-weight: 750; }
 .vt-app .filtros .vt-local-btn svg:last-child { margin-left: 0; }
 .vt-app .filtros .vt-filtros-btn { height: 34px; padding: 0 12px; font-size: 13px; background: none; }
-.vt-app .filter-chips { gap: 4px; margin: 0 calc(-1 * var(--borda)); padding: 2px 8px 10px; scroll-padding: 0 8px; }
-.vt-app .filter-chips .chip { width: 76px; flex-direction: column; justify-content: flex-start; gap: 6px; padding: 4px 2px; border: 0; border-radius: 14px; background: none; color: var(--muted); font-size: 11.5px; font-weight: 650; letter-spacing: -.1px; line-height: 1.2; text-align: center; white-space: normal; overflow-wrap: break-word; }
-.vt-app .filter-chips .chip svg { width: 54px; height: 54px; padding: 15px; border-radius: 50%; background: var(--panel-2); color: var(--text); border: 1.5px solid transparent; box-sizing: border-box; stroke-width: 1.7; }
-.vt-app .filter-chips .chip.active { color: var(--text); font-weight: 800; }
-.vt-app .filter-chips .chip.active svg { color: var(--classe); border-color: var(--classe); }
+/* Categorias em pílulas de uma linha (eram círculos de 76 px: dono, 01/01/2027, "informações compactadas"). */
+.vt-app .filter-chips { gap: 8px; margin: 0 calc(-1 * var(--borda)); padding: 2px var(--borda) 10px; scroll-padding: 0 var(--borda); }
+.vt-app .filter-chips .chip { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px 0 10px; border: 1px solid var(--line); border-radius: 99px; background: none; color: var(--text); font-size: 13px; font-weight: 650; line-height: 1; white-space: nowrap; }
+.vt-app .filter-chips .chip svg { width: 16px; height: 16px; padding: 0; border: 0; border-radius: 0; background: none; color: var(--classe); stroke-width: 1.9; }
+.vt-app .filter-chips .chip.active { background: var(--text); border-color: var(--text); color: var(--bg); font-weight: 750; } .vt-app .filter-chips .chip.active svg { color: inherit; }
 
 /* ---------- vitrines: conteúdo ---------- */
 .vt-app .vitrine { margin-top: 6px; }
-.vt-app .fl-aba { height: 32px; padding: 0 12px; background: none; font-weight: 700; }
-.vt-app .fl-aba.on { background: var(--text); border-color: var(--text); color: var(--bg); }
-.vt-app .fl-bolhas { margin-bottom: 18px; }
-.vt-app .vt-carrossel { margin-bottom: 20px; }
-.vt-app .vt-carrossel .vt-car-topo { margin-bottom: 10px; align-items: center; }
+.vt-app .vt-carrossel { margin-bottom: 10px; }
+.vt-app .vt-carrossel .vt-car-topo { min-height: 30px; margin-bottom: 6px; align-items: center; }
 .vt-app .vt-carrossel .vt-car-topo h3, .vt-app .vt-titulo-lista { font-size: 17px; font-weight: 800; }
 .vt-app .vt-car-sub { font-size: 12.5px; }
 .vt-app .vt-ordem { background: none; border: 0; padding: 0; gap: 6px; }
@@ -71,14 +68,17 @@
   .vt-app .vt-carrossel.top-cat .vt-slot, .vt-app .vt-carrossel.top-cat .vt-trilho > article, .vt-app .vt-carrossel.top-imo .vt-slot { width: 43vw; }
 }
 .vt-app .vt-vazio { padding: 34px 18px; border: 0; }
-.vt-app .aviso-saude { margin: 0 0 14px; padding: 10px 12px; border-radius: 12px; font-size: 12.5px; }
-.vt-app .mob { margin: 12px 0 2px; padding: 0; border: 0; background: none; }
-.vt-app .mob-cab h2 { font-size: 17px; font-weight: 800; }
-.vt-app .mob-cab p { margin-bottom: 10px; font-size: 12.5px; }
-.vt-app .mob-op { padding: 10px 4px; border-radius: 14px; background: none; }
-.vt-app .mob-ic { width: 36px; height: 36px; border-radius: 50%; background: var(--panel-2); color: var(--text); }
-.vt-app .mob-op strong { font-size: 13px; line-height: 1.2; }
-.vt-app .mob-op small { font-size: 11px; line-height: 1.25; }
+.vt-app .aviso-saude { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; padding: 0; border: 0; border-radius: 0; background: none; color: var(--muted); font-size: 12.5px; line-height: 1.3; }
+.vt-app .aviso-saude svg { flex: none; width: 15px; height: 15px; color: #ef4444; } .vt-app .aviso-saude strong { color: var(--text); }
+.vt-app .mob { margin: 12px 0 4px; padding: 0; border: 0; background: none; }
+.vt-app .mob-grade { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.vt-app .mob-op { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 6px; min-height: 0; height: 42px; padding: 0 6px; border: 1px solid var(--line); border-radius: 99px; background: none; color: var(--text); }
+.vt-app .mob-ic { width: auto; height: auto; background: none; color: var(--classe); } .vt-app .mob-ic svg { width: 17px; height: 17px; }
+.vt-app .mob-op strong { font-size: 13px; font-weight: 700; white-space: nowrap; }
+.vt-app .vitrine ~ .linhas { margin-top: 14px; } .vt-app .vitrine ~ .linhas .lin { min-height: 50px; padding-block: 8px; } .vt-app .vitrine ~ .linhas .lin-tx small { display: none; }
+.vt-outras > .vt-titulo-lista { margin: 0 0 10px; } @media (min-width: 700px) { .vitrine .vt-outras .vt-grade.vt-cols { grid-template-columns: repeat(auto-fill, 200px); } }
+/* No app (o desenho é do Android): sem entrada animada, que sairia no meio do movimento. */
+.vt-nat .vitrine *, .vt-nat .vitrine *::before { animation: none !important; } .vt-nat #searchForm { cursor: pointer; } .vt-nat #searchForm button.sr { display: none; } /* o desenho do app mostrava o botão escondido por cima da busca */
 
 /* ---------- linhas (como nas configurações) ---------- */
 .linhas { margin: 22px calc(-1 * var(--borda)) 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
@@ -177,7 +177,7 @@
   .vt-app .mob-faixa { max-width: 560px; }
   .vt-app .banner-trilho img { aspect-ratio: 3.2 / 1; }
 }
-@media (max-width: 640px) { .vt-app .vt-trilho, .vt-app .fl-bolhas-trilho, .vt-app .fl-bolhas-abas { margin-left: calc(-1 * var(--borda)); margin-right: calc(-1 * var(--borda)); padding-left: var(--borda); padding-right: var(--borda); scroll-padding: 0 var(--borda); } }
+@media (max-width: 640px) { .vt-app .vt-trilho { margin-left: calc(-1 * var(--borda)); margin-right: calc(-1 * var(--borda)); padding-left: var(--borda); padding-right: var(--borda); scroll-padding: 0 var(--borda); } }
 @media (max-width: 400px) { .vt-app .classe-card .conta { right: 8px; padding: 4px 8px; font-size: 10px; } }
 
 /* Ícones da barra (26/12/2026, pedido do dono): o da aba aberta fica cheio; a lupa engrossa. */

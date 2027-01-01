@@ -234,6 +234,7 @@ function css() {
   .hf-estrelas .e { position: relative; display: inline-block; font-size: 1.05em; letter-spacing: 1px; color: rgba(140,160,171,.45); }
   .hf-estrelas .e b { position: absolute; inset: 0 auto 0 0; overflow: hidden; color: #f5b700; font-weight: inherit; }
   .hf-estrelas small { font-weight: 600; color: var(--muted, #8fa0ab); font-size: .92em; }
+  .hf-estrelas.novo .e b { display: none; }
   .hf-estrelas.novo { color: var(--muted, #8fa0ab); font-weight: 700; }
   .hf-estrelas.clicavel { cursor: pointer; border-radius: 8px; padding: 2px 4px; margin: -2px -4px; }
   .hf-estrelas.clicavel:hover { background: rgba(245,183,0,.1); }
