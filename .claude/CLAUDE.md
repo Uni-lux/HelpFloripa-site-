@@ -71,8 +71,10 @@ Eles começam do zero e custam: usar quando o pedido pega 2 ou mais áreas ou ex
 ## Onde estamos (01/01/2027)
 - Revisão por área (etapa 4) pronta. No ar: tudo até o PR do Início no app, nacional e com o computador cheio (depois do #442), os limites por dia da rede (#450)
   e as páginas que não saem do lugar ao abrir, com as institucionais desenhadas pelo app.
-  **Esperando publicação (com ele):** `functions:negocios,functions:avaliacoes,functions:perfil,functions:corrida,functions:roubos,functions:suporte,functions:planos,functions:pushSeguidor,functions:pushSocial,functions:horaCerta,functions:apagarConta`
-  (limites por dia, nomes no padrão e os mais bem avaliados do Brasil no Início).
+  As 11 funções dos limites por dia, dos nomes no padrão e da biblioteca do Firebase 13.5.1 foram **publicadas em 01/01/2027** (print dele).
+  **Falta confirmar com ele:** se as regras (`firestore:rules`, limites da rede) foram aceitas.
+- **Contas que existem hoje (8, da equipe e de teste): o dono precisa delas. NÃO apagar** contas, negócios, imóveis nem publicações sem ele
+  pedir de novo, com as palavras dele (01/01/2027).
 - **Com o dono:** (1) conferir a busca das Reclamações; (2) testar o APK 111
   (https://github.com/Uni-lux/HelpFloripa-site-/actions/runs/52295761340) e mandar os prints de uma vez; (3) responder se posso
   começar a proteção contra embutir nas 39 páginas (**não começar sem o sim**); (4) apagar as reclamações de teste antes de abrir.
