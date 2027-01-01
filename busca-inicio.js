@@ -14,7 +14,7 @@ import { nivelPlano, semPausados, planosDosDonos } from "./planos-base.js?v=18";
 import { docsPorIds } from "./leituras.js?v=9";
 import { estrelas, lerResumos } from "./avaliacoes.js?v=34";
 import { noLocal, lerLocal } from "./local-escolhido.js?v=3";
-import { CATEGORIAS, FINALIDADE, NOMES_TIPO, PAGINA_TIPO, PALAVRAS_SERV, PALAVRAS_AUTO, moeda, nomeCategoria, nomeCat } from "./vitrine.js?v=176";
+import { CATEGORIAS, FINALIDADE, NOMES_TIPO, PAGINA_TIPO, PALAVRAS_SERV, PALAVRAS_AUTO, moeda, nomeCategoria, nomeCat } from "./vitrine.js?v=177";
 import { comunidadeNoAr, CAT_COM, iconeCom } from "./comunidade-cartao.js?v=4";
 import { capaDaArea, categoriaDaCapa } from "./capa-tipo.js?v=1";
 

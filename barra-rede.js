@@ -4,7 +4,7 @@
 // tem o rede.css (que já traz o mesmo estilo).
 // =====================================================
 import { ligarQuadro, casca } from "./quadro-rede.js?v=7";
-import { ligarDeslizarFlash } from "./deslizar-flash.js?v=31";
+import { ligarDeslizarFlash } from "./deslizar-flash.js?v=32";
 export const ITENS_BARRA = [
   ["inicio", "index.html", "casa", "Início"],
   ["diario", "feed.html", "feed", "Diário"],

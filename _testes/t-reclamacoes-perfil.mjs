@@ -8,8 +8,9 @@ await ctx.addInitScript(() => localStorage.setItem("hf-busca-local", JSON.string
 const p = await entrar(ctx, "bruno", "sobre.html"); p.setDefaultTimeout(9000); p.on("pageerror", (e) => erros.push(e.message)); await p.setViewportSize({ width: w, height: 800 });
 const tx = (s) => p.locator(s).innerText(), n = (s) => p.locator(s).count(), cards = "#listaRec .rec-card", naTela = () => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 await p.goto(BASE + "reclamacoes.html"); await p.waitForSelector(cards);
-ok(await n(cards) === 9 && await tx("#nPend") === "4" && await tx('[data-aba="pendente"] em') === "4", "aguardando em cima e na aba dizem o mesmo (4)");
-ok(await tx("#mpRec") === "5" && /^2 /.test(await tx("#mpEspera")), "painel: 5 recebidas, 2 esperando resposta");
+await p.waitForFunction(() => document.querySelector('[data-aba="pendente"] em').textContent === "4");
+ok(await n(cards) === 9 && /^9 reclamações no Brasil · 56% respondidas$/.test(await tx("#geralRec")), "9 reclamações, com o total e o que foi respondido em cima");
+await p.waitForFunction(() => /5 recebidas/.test(document.getElementById("mpTx").textContent)).catch(() => {}); ok(/5 recebidas · 0 enviadas/.test(await tx("#mpTx")) && /^2 /.test(await tx("#mpEspera")), "painel: 5 recebidas, 2 esperando resposta");
 ok(await p.evaluate(() => [...document.querySelectorAll("#abasRec button")].every((b) => { const r = b.getBoundingClientRect(); return r.right <= innerWidth && b.scrollWidth <= b.clientWidth + 1; })), "as quatro abas cabem na tela");
 ok(await naTela(), "nada passa da largura (lista)");
 await p.click('[data-aba="resolvida"]'); ok(await n(cards) === 2, "aba Resolvidas filtra"); await p.click('[data-aba="todas"]');
@@ -20,7 +21,11 @@ await p.click('#filterChips [data-filter="delivery"]'); await p.waitForTimeout(1
 ok(await p.isHidden("#filtrosModal") && await n(cards) === 2 && /Delivery/.test(await tx("#filtrosAtivos")), "voltar fecha a gaveta e o filtro Delivery continua, com a etiqueta"); await p.screenshot({ path: `saida/recl-filtrado${claro ? "-claro" : ""}.png` });
 await p.click("#filtrosAtivos"); await p.waitForTimeout(150); ok(await n(cards) === 9 && await p.isHidden("#filtrosAtivos"), "tocar na etiqueta limpa");
 await p.click("#btnFiltrar"); await p.locator("#ondeRec .chip", { hasText: "Florian" }).click(); await p.click('#filterChips [data-filter="automotivo"]'); await p.waitForTimeout(100); await p.click("#filtrosVer"); await p.waitForTimeout(500);
-ok(await naTela() && await p.evaluate(() => document.querySelector("#filtrosRec .busca").offsetWidth >= 170) && /Florianópolis\/SC · Automotivo/.test(await tx("#filtrosAtivos")), "filtro comprido não espreme a busca"); await p.click("#filtrosAtivos"); await p.waitForTimeout(150);
+ok(await naTela() && await p.evaluate(() => document.querySelector("#btnBuscar").offsetWidth >= 170) && /Florianópolis\/SC · Automotivo/.test(await tx("#filtrosAtivos")), "filtro comprido não espreme a busca"); await p.click("#filtrosAtivos"); await p.waitForTimeout(150);
+// Busca numa tela por cima: sem acento, e a reclamação achada abre dali.
+await p.click("#btnBuscar"); await p.fill("#searchInput", "orcamento"); await p.waitForTimeout(150); ok(await n("#buscaLista .rec-card") === 1 && await naTela(), "busca acha sem acento"); await p.screenshot({ path: `saida/recl-busca${claro ? "-claro" : ""}.png` });
+await p.locator("#buscaLista .rec-card").click(); await p.waitForTimeout(300); ok(!(await p.isHidden("#recModal")), "abre da busca"); await p.goBack(); await p.waitForTimeout(500); ok(await p.isHidden("#recModal") && !(await p.isHidden("#buscaModal")), "voltar cai na busca");
+await p.fill("#searchInput", "zzzz"); await p.waitForTimeout(150); ok(/Nada encontrado/.test(await tx("#buscaLista")), "busca sem resultado"); await p.goBack(); await p.waitForTimeout(500); ok(await p.isHidden("#buscaModal") && await n(cards) === 9, "voltar de novo cai na lista");
 // Aberta: o voltar do celular fecha só ela.
 await p.locator(cards).first().click(); await p.waitForSelector("#recModal:not([hidden])"); ok(await n(".rd-passos .feito") === 1 && /5 dias/.test(await tx(".rd-prazo")), "aberta: passo 1 de 3 e o prazo"); ok(await naTela(), "nada passa da largura (aberta)");
 await p.waitForTimeout(200); await p.goBack(); await p.waitForTimeout(500); ok(await p.isHidden("#recModal") && /reclamacoes\.html$/.test(p.url()), "voltar fecha a reclamação e continua na página");

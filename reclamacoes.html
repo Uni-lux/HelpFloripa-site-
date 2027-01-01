@@ -33,11 +33,11 @@
   </script>
   <link rel="stylesheet" href="categoria.css?v=29" />
   <link rel="stylesheet" href="info.css?v=17" />
-  <link rel="stylesheet" href="reclamacoes.css?v=2" />
+  <link rel="stylesheet" href="reclamacoes.css?v=3" />
   <script type="module" src="firebase.js"></script>
   <script type="module" src="auth-guard.js"></script>
-  <script type="module" src="categoria.js?v=160"></script>
-  <script type="module" src="reclamacoes.js?v=166"></script>
+  <script type="module" src="categoria.js?v=161"></script>
+  <script type="module" src="reclamacoes.js?v=167"></script>
 </head>
 <body data-classe="alerta">
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -95,22 +95,17 @@
   <main class="pagina">
     <div class="rq-capa" id="capaRec">
       <h1>Transparência que <span>gera confiança</span></h1>
-      <p>Veja quem responde e quem resolve antes de contratar.</p>
+      <p id="geralRec">Veja quem responde e quem resolve antes de contratar.</p>
       <button type="button" class="rq-bt" id="btnAbrirReclamacao"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Abrir reclamação</button>
     </div>
 
-    <section class="rq-painel rq-caixa" id="meuPainel" aria-label="Seu painel de reclamações" hidden>
-      <div class="rq-painel-cab">
+    <section class="rq-painel" id="meuPainel" aria-label="Seu painel de reclamações">
+      <button type="button" class="rq-eu" id="mpAbrir">
         <span class="av" id="mpAv"></span>
-        <span class="tx"><small>Seu painel</small><strong id="mpNome">Você</strong></span>
-        <button type="button" class="rq-bt leve" id="mpAbrir">Abrir<svg class="i xs" aria-hidden="true"><use href="#i-seta"/></svg></button>
-      </div>
-      <div class="rq-tiles">
-        <button type="button" data-lado="recebidas"><b id="mpRec">0</b><span>Recebidas</span></button>
-        <button type="button" data-lado="enviadas"><b id="mpEnv">0</b><span>Enviadas</span></button>
-        <div class="ok"><b id="mpResolv">0</b><span>Resolvidas</span></div>
-      </div>
-      <button type="button" class="rq-espera" id="mpEspera" data-lado="recebidas" hidden><svg class="i s" aria-hidden="true"><use href="#i-relogio"/></svg><span></span><svg class="i xs" aria-hidden="true"><use href="#i-seta"/></svg></button>
+        <span class="tx"><strong>Seu painel</strong><small id="mpTx">Recebidas e enviadas</small></span>
+        <svg class="i s" aria-hidden="true"><use href="#i-seta"/></svg>
+      </button>
+      <button type="button" class="rq-espera" id="mpEspera" hidden><svg class="i s" aria-hidden="true"><use href="#i-relogio"/></svg><span></span><svg class="i xs" aria-hidden="true"><use href="#i-seta"/></svg></button>
     </section>
 
     <section class="rq-perfil" id="painelPessoa" aria-labelledby="ppNome" hidden>
@@ -129,32 +124,18 @@
       <div id="ppResumo" class="rq-resumo"></div>
     </section>
 
-    <section class="rq-geral rq-caixa" id="visaoGeral" aria-live="polite">
-      <div class="rq-nums">
-        <div><b id="nTotal">–</b><span id="nTotalTx">no Brasil</span></div>
-        <div class="res"><b id="nResp">–</b><span>respondidas</span></div>
-        <div class="pend"><b id="nPend">–</b><span>aguardando</span></div>
-        <div class="ok"><b id="nResolv">–</b><span>resolvidas</span></div>
-      </div>
-      <p class="rq-nota" id="nNota" hidden></p>
-    </section>
-
     <div class="rq-abas" id="abasRec" role="tablist" aria-label="Filtrar por situação">
-      <button type="button" role="tab" data-aba="todas" aria-selected="true">Todas <em>0</em></button>
-      <button type="button" role="tab" data-aba="pendente" aria-selected="false">Aguardando <em>0</em></button>
-      <button type="button" role="tab" data-aba="respondida" aria-selected="false">Respondidas <em>0</em></button>
-      <button type="button" role="tab" data-aba="resolvida" aria-selected="false">Resolvidas <em>0</em></button>
+      <button type="button" role="tab" data-aba="todas" aria-selected="true">Todas<em></em></button>
+      <button type="button" role="tab" data-aba="pendente" aria-selected="false">Aguardando<em></em></button>
+      <button type="button" role="tab" data-aba="respondida" aria-selected="false">Respondidas<em></em></button>
+      <button type="button" role="tab" data-aba="resolvida" aria-selected="false">Resolvidas<em></em></button>
     </div>
     <div class="rq-filtros" id="filtrosRec">
-      <form class="busca" role="search" onsubmit="return false">
-        <svg class="i" aria-hidden="true"><use href="#i-lupa"/></svg>
-        <label class="sr" for="searchInput">Buscar reclamações</label>
-        <input type="search" id="searchInput" placeholder="Buscar por nome ou palavra" autocomplete="off" />
-      </form>
+      <button type="button" class="rq-buscar" id="btnBuscar" aria-haspopup="dialog"><svg class="i s" aria-hidden="true"><use href="#i-lupa"/></svg><span>Buscar por nome ou palavra</span></button>
       <button type="button" class="rq-filtrar" id="btnFiltrar" aria-haspopup="dialog" aria-label="Filtrar"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="2.6"/><circle cx="8" cy="16" r="2.6"/></svg><b id="filtrosQtd" hidden></b></button>
       <button type="button" class="rq-ativo" id="filtrosAtivos" hidden><span></span><svg class="i xs" aria-hidden="true"><use href="#i-fechar"/></svg></button>
     </div>
-    <div class="lista-rec" id="listaRec" aria-live="polite"><div class="lista-vazia">Carregando reclamações...</div></div>
+    <div class="lista-rec" id="listaRec" aria-live="polite"></div>
     <div class="rq-mais"><button type="button" class="rq-bt leve" id="maisRec" hidden>Carregar mais</button></div>
 
     <div class="rec-modal" id="recModal" role="dialog" aria-modal="true" aria-labelledby="recModalTitulo" hidden>
@@ -182,6 +163,17 @@
       </div>
           <button type="button" class="rq-bt" id="filtrosVer">Ver reclamações</button>
         </div>
+      </div>
+    </div>
+
+    <div class="rec-modal rq-tela" id="buscaModal" role="dialog" aria-modal="true" aria-label="Buscar reclamações" hidden>
+      <div class="rec-caixa">
+        <form class="rq-busca-topo" role="search" onsubmit="return false">
+          <button type="button" class="icone-btn" id="buscaFechar" aria-label="Voltar"><svg class="i" aria-hidden="true"><use href="#i-voltar"/></svg></button>
+          <label class="sr" for="searchInput">Buscar reclamações</label>
+          <input type="search" id="searchInput" placeholder="Nome ou palavra" autocomplete="off" enterkeyhint="search" />
+        </form>
+        <div class="rec-modal-corpo"><div class="lista-rec" id="buscaLista" aria-live="polite"></div></div>
       </div>
     </div>
 
