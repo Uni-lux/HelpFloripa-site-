@@ -50,10 +50,10 @@ await parte("vitrine", false, async (p, n, q) => {
   await n(() => history.back()); ok(await esperar(async () => (await vis()).join() === "feed.html", 4000), "um voltar cai no Explorar: " + (await vis()).join());
 });
 await parte("copia", false, async (p, n, q, ctx) => {
-  await p.goto("http://127.0.0.1:5057/servicos.html"); ok(await esperar(() => n(() => !!document.querySelector("#vtDestaques .vt-cv, #vtGrade .vt-cv")), 20000), "1ª visita: a lista vem do servidor"); await espera(1500);
+  await p.goto("http://127.0.0.1:5057/servicos.html"); ok(await esperar(() => n(() => !!document.querySelector("#vtDestaques .vt-pd, #vtGrade .vt-pd")), 20000), "1ª visita: a lista vem do servidor"); await espera(1500);
   let segura = true; await ctx.route(/127\.0\.0\.1:8085/, async (r) => { while (segura) await espera(100); await r.continue().catch(() => {}); });
-  const t0 = Date.now(); await p.goto("http://127.0.0.1:5057/servicos.html", { waitUntil: "commit" }); const ms = await esperar(() => n(() => !!document.querySelector("#vtDestaques .vt-cv, #vtGrade .vt-cv")), 8000);
-  ok(ms, `2ª visita com o servidor parado: os cartões aparecem (${Date.now() - t0} ms)`); const nomes = () => n(() => [...document.querySelectorAll("#vtDestaques .vt-cv, #vtGrade .vt-cv")].map((x) => x.textContent.replace(/\s+/g, " ").trim()).join("|")); const a = await nomes();
+  const t0 = Date.now(); await p.goto("http://127.0.0.1:5057/servicos.html", { waitUntil: "commit" }); const ms = await esperar(() => n(() => !!document.querySelector("#vtDestaques .vt-pd, #vtGrade .vt-pd")), 8000);
+  ok(ms, `2ª visita com o servidor parado: os cartões aparecem (${Date.now() - t0} ms)`); const nomes = () => n(() => [...document.querySelectorAll("#vtDestaques .vt-pd, #vtGrade .vt-pd")].map((x) => x.textContent.replace(/\s+/g, " ").trim()).join("|")); const a = await nomes();
   segura = false; await espera(3500); ok(a && a === await nomes(), "a resposta do servidor não mexe no que está igual"); ok(await n(() => !document.querySelector(".vt-vazio")), "sem aviso de vazio");
 });
 await parte("gesto", true, async (p, n, q) => {

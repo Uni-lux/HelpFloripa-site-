@@ -76,7 +76,7 @@ Eles começam do zero e custam: usar quando o pedido pega 2 ou mais áreas ou ex
   começar a proteção contra embutir nas 39 páginas (**não começar sem o sim**); (4) apagar as reclamações de teste antes de abrir.
 - **06/01/2027:** o jeito antigo do limite diário fecha sozinho. Relato de "não publica" ou "não envia" depois disso: ver a versão aberta no
   aparelho e a função `horaCerta`.
-- **Depois:** etapa 5 (TURN e Mercado Pago, com os segredos dele) e o que falta para abrir: advogado, foto da ponte no Início, preços e
+- **Depois:** etapa 5 (TURN e Mercado Pago, com os segredos dele) e o que falta para abrir: advogado, preços e
   tarifas, Play Console.
 - Roteiro em ordem: `_regras/LISTA-DO-QUE-FAZER.md`. Ideias e pendências antigas: `.claude/historico/geral.md`. Regras abertas:
   `_regras/REGRAS-PENDENTES.md` (nenhuma em 01/01/2027).

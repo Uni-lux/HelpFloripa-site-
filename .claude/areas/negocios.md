@@ -1,7 +1,7 @@
 # Área: Início, vitrines, negócios, planos, pagamento, avaliações e reclamações
 
 Arquivos: inicio.js inicio.css index.html busca-inicio.js busca.js vitrine.js vitrine.css vitrines-app.css categoria.js categoria.css capa-tipo.js negocios.js negocios.css negocios.html insights-negocio.js estat-negocio.js planos.js planos-base.js pix.js qr.js valor-br.js relevancia.js por-local.js perto.js local-escolhido.js como-chegar.js copia-lista.js avaliacoes.js queixas.js reclamacoes*.* avisos-reclamacoes.js servicos.html delivery.html shopping.html imoveis.html saude.html automotivo.html saude-dados.js functions/negocios.js functions/planos.js functions/pagamentos.js functions/avaliacoes.js cartoes-op.js fuso.js qrcode-gerador.js
-Testes: t-negocios t-negocios-servidor t-planos-servidor t-pagamento-dobro t-pedido t-aval t-inicio-novo t-inicio-aba t-inicio-cartoes t-inicio-app t-inicio-melhores t-reclamacoes-app t-reclamacoes-escala t-relevancia
+Testes: t-negocios t-negocios-servidor t-planos-servidor t-pagamento-dobro t-pedido t-aval t-inicio-novo t-inicio-aba t-inicio-cartoes t-inicio-app t-inicio-melhores t-vitrines-padrao t-reclamacoes-app t-reclamacoes-escala t-relevancia
 
 ## Onde estamos (01/01/2027)
 - Início é a 1ª aba da rede, com busca única; lê o Brasil e também a cidade e o estado da pessoa. É tela do app (`ligarTelaNativa` em inicio.js; ajustes em `.ini-app`, vitrines-app.css). Vitrines: Freelances, Delivery, Shopping, Imóveis, Saúde e Automotivo.
@@ -14,10 +14,11 @@ Testes: t-negocios t-negocios-servidor t-planos-servidor t-pagamento-dobro t-ped
 - Ordem: 1 espaço pago a cada 5, no máximo 1 pagante nos 4 seguintes, Premium > Pro > Plus. Não mexer na organização dos cartões das vitrines sem ele pedir. "Mais bem avaliados" do Início segue essa mesma ordem justa, sem corte por nota ("Sistema justo", 01/01/2027).
 - Para anunciar, a conta precisa do selo de verificada. Sem plano: 1 perfil no ar, 3 itens, 1 foto, 1 imóvel, só chat e WhatsApp; plano vencido tem 3 dias de tolerância.
 - Primeira assinatura ganha 30 dias além do período pago; baixa renda, 50% em qualquer plano com comprovante. Promoção só com plano e nunca em Saúde.
-- Sem comissão. Foto da ponte só no topo do Início, por enquanto.
+- Sem comissão. Painel do Início: `painel-floripa.webp` (Pexels 6676186, uso livre). A antiga `ponte-help` não volta: sem autorização.
 - Início e vitrines antigos guardados em `_guardado/`.
 
 ## Armadilhas
+- Cartão das 6 vitrines: UM molde só, `cartaoPadrao` (`.vt-pd`) em vitrine.js, igual ao do Início: foto 4:3, uma etiqueta, nome numa linha, preço na última, largura única. Não criar cartão próprio por vitrine.
 - Início no computador: tela toda preenchida, sem vazio à direita (print do dono): duas seções com até 3 cartões dividem a linha (`emPares`, `.meia`). Cartão SEMPRE igual em todas as fileiras (foto 4:3, 1/6 da largura, nunca esticar); lugar que sobra vira convite (`.vaga`). Cartões das 6 classes: todos com foto de verdade (nunca SVG), sem tinta de cor nem brilho, ícone Lucide (`cl-*`) em quadrado branco. Painel: foto inteira com texto branco por cima, sem lado branco.
 - Início no app: máscara, degradê em letra e `::after` sobre texto não saem no desenho. Mudou o visual: `t-inicio-app.mjs` e olhar com `_desenhar-modelo.mjs`.
 - "Mais bem avaliados" do Brasil: `topo` em notas/neg_* (functions/avaliacoes.js; antigos pela `horaCerta`, estado em notas/topo_estado).
