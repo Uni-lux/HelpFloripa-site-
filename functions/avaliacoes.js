@@ -15,6 +15,7 @@
 // =====================================================
 import { HttpsError } from "firebase-functions/v2/https";
 import { FieldValue } from "firebase-admin/firestore";
+import { indexarJa } from "./reclamacoes-indice.js"; // busca, filtros e números nacionais (campo rec)
 
 const erro = (codigo, texto) => new HttpsError(codigo, texto);
 const txt = (v, n) => String(v ?? "").replace(/[\u0000-\u0008\u000b-\u001f]/g, " ").trim().slice(0, n);
@@ -101,7 +102,7 @@ async function avaliar(db, eu, d) {
   const pp = await db.doc(`perfis_publicos/${eu}`).get();
   const autorNome = txt(pp.get("nome"), 80);
   const fotoP = String(pp.get("fotoPerfil") || "");
-  const autorFoto = FOTO.test(fotoP) && fotoP.length < 200000 ? fotoP : "";
+  const autorFoto = /^https:/.test(fotoP) && FOTO.test(fotoP) ? fotoP : ""; // só o link: foto inteira aqui pesava em toda lista
   const refA = db.doc(`avaliacoes/${id}`), refN = db.doc(`notas/${chave}`);
   let editada = false;
   await db.runTransaction(async (tx) => {
@@ -124,6 +125,7 @@ async function avaliar(db, eu, d) {
     if (!res) tx.set(refN, { total: 1, soma: nota, n1: 0, n2: 0, n3: 0, n4: 0, n5: 0, [`n${nota}`]: 1, ultima: id, atualizadoEm: FieldValue.serverTimestamp() });
     else tx.set(refN, { total: (res.total || 0) + 1, soma: (res.soma || 0) + nota, [`n${nota}`]: (res[`n${nota}`] || 0) + 1, ultima: id, atualizadoEm: FieldValue.serverTimestamp() }, { merge: true });
   });
+  if (d.tipo === "negocio") await indexarJa(db, "avaliacoes", id); // também quando a nota sobe e deixa de ser reclamação
   return { ok: true, id, nota, editada, chave };
 }
 
@@ -141,6 +143,7 @@ async function responderReclamacao(db, eu, d) {
     if (r.exists) tx.update(ref, { texto, editadoEm: FieldValue.serverTimestamp() });
     else tx.set(ref, { texto, autorId: eu, criadoEm: FieldValue.serverTimestamp() });
   });
+  await indexarJa(db, "avaliacoes", d.avalId);
   return { ok: true };
 }
 async function resolverReclamacao(db, eu, d) {
@@ -149,11 +152,12 @@ async function resolverReclamacao(db, eu, d) {
   if (!a.exists || a.get("autorId") !== eu) throw erro("permission-denied", "Só quem reclamou marca como resolvida.");
   if (!r.exists) throw erro("failed-precondition", "O negócio ainda não respondeu.");
   await r.ref.update({ resolvido: d.resolvido === true, resolvidoEm: FieldValue.serverTimestamp() });
+  await indexarJa(db, "avaliacoes", d.avalId);
   return { ok: true };
 }
 
 // ---------- reclamações abertas pelo cliente (queixas) ----------
-async function queixa(db, eu, d) {
+async function queixa(db, eu, d, { tirarFoto } = {}) {
   if (!MOTIVOS.includes(d.motivo)) throw erro("invalid-argument", "Escolha o motivo.");
   const texto = txt(d.texto, 1000);
   if (texto.length < 20) throw erro("invalid-argument", "Conte o que aconteceu (pelo menos 20 letras).");
@@ -180,6 +184,9 @@ async function queixa(db, eu, d) {
     if (atual) { reaberta = true; tx.update(ref, { ...base, aberturas: (atual.aberturas || 1) + 1 }); }
     else tx.set(ref, { ...base, negocioId: n.id, alvoId: n.donoId, autorId: eu, autorNome, negocioNome: txt(n.nome, 80), tipo: n.tipo, aberturas: 1, criadoEm: FieldValue.serverTimestamp() });
   });
+  // A foto vai para o Storage e a reclamação guarda só o link (dentro dela pesava em toda lista). Não subiu = fica como estava.
+  if (tirarFoto) await tirarFoto(ref, { autorId: eu, foto }).catch((e) => console.warn("queixa: foto", e?.message || e));
+  await indexarJa(db, "queixas", ref.id);
   return { ok: true, id: ref.id, reaberta };
 }
 async function responderQueixa(db, eu, d) {
@@ -194,6 +201,7 @@ async function responderQueixa(db, eu, d) {
     if (q.get("status") !== "aberta") throw erro("failed-precondition", "Esta reclamação já foi resolvida.");
     tx.update(ref, { resposta: texto, respondidaEm: FieldValue.serverTimestamp() });
   });
+  await indexarJa(db, "queixas", d.id);
   return { ok: true };
 }
 async function resolverQueixa(db, eu, d) {
@@ -206,14 +214,15 @@ async function resolverQueixa(db, eu, d) {
     if (q.get("status") !== "aberta") throw erro("failed-precondition", "Esta reclamação já está resolvida.");
     tx.update(ref, { status: "resolvida", resolvidaEm: FieldValue.serverTimestamp() });
   });
+  await indexarJa(db, "queixas", d.id);
   return { ok: true };
 }
 
 // ---------- entrada ----------
 const ACOES = { avaliar, responderReclamacao, resolverReclamacao, queixa, responderQueixa, resolverQueixa };
-export async function acaoAvaliacoes(db, auth, d = {}) {
+export async function acaoAvaliacoes(db, auth, d = {}, op = {}) {
   const fn = ACOES[d?.acao];
   if (!fn) throw erro("invalid-argument", "Ação desconhecida.");
   const eu = await conta(db, auth);
-  return fn(db, eu, d);
+  return fn(db, eu, d, op);
 }

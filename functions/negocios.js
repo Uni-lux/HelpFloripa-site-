@@ -13,6 +13,7 @@
 //
 // Nunca vêm do site: donoId, tipo, criadoEm, atualizadoEm, ocultoAte, ocultoPelaEquipe e guardado (o servidor põe/mantém).
 // Perfil ou anúncio escondido (guardado: esqueleto) não se edita.
+import { avisarMudanca } from "./reclamacoes-indice.js";
 import { HttpsError } from "firebase-functions/v2/https";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { fotoOk } from "./perfil.js";
@@ -431,6 +432,8 @@ async function salvarNegocio(db, auth, d, parcial) {
   if (!velho) Object.assign(doc, { donoId: uid, tipo, criadoEm: FieldValue.serverTimestamp() });
   caber({ ...(velho || {}), ...campos }, "Fotos demais para um perfil. Remova algumas fotos e tente de novo.");
   await gravarSe(db, ref, doc, !!velho, ESCONDIDO);
+  // Reclamações são achadas pelo nome e pela cidade do negócio: mudou, refaz.
+  if (velho && ["nome", "uf", "cidade", "cidadeIbge"].some((k) => campos[k] !== undefined && campos[k] !== (velho[k] ?? ""))) await avisarMudanca(db, uid, "n:" + ref.id);
   return { id: ref.id, criado: !velho };
 }
 

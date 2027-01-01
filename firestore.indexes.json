@@ -497,6 +497,62 @@
           "order": "ASCENDING"
         }
       ]
+    },
+    {
+      "collectionGroup": "avaliacoes",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "rec.f",
+          "arrayConfig": "CONTAINS"
+        },
+        {
+          "fieldPath": "rec.em",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "avaliacoes",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "rec.busca",
+          "arrayConfig": "CONTAINS"
+        },
+        {
+          "fieldPath": "rec.em",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "queixas",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "rec.f",
+          "arrayConfig": "CONTAINS"
+        },
+        {
+          "fieldPath": "rec.em",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "queixas",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "rec.busca",
+          "arrayConfig": "CONTAINS"
+        },
+        {
+          "fieldPath": "rec.em",
+          "order": "DESCENDING"
+        }
+      ]
     }
   ],
   "fieldOverrides": [

@@ -19,6 +19,7 @@ import { semPausados } from "./planos-base.js?v=18";
 import { chamarFuncao } from "./funcoes.js?v=9";
 import { lerLocal, noLocal, aoMudarLocal } from "./local-escolhido.js?v=3";
 
+import { palavraChave, combina } from "./busca.js?v=1";
 import { lerCopia, guardarCopia, textoDaCopia } from "./copia-lista.js?v=1";
 import { ligarTelaNativa } from "./tela-nativa.js?v=24";
 import { ligarQuadro, casca } from "./quadro-rede.js?v=7";
@@ -194,13 +195,115 @@ async function daPessoa(uid) {
   return [...[...ar.docs, ...ae.docs].map(deAval).filter(baixa), ...[...qr.docs, ...qe.docs].map(deQueixa)];
 }
 
+// ---------- nível nacional (02/01/2027, reclamacoes-indice.js) ----------
+// Com o índice do servidor pronto (notas/rec_estado), cada filtro é uma pergunta ao país todo, os números da pessoa vêm
+// somados (notas/rec_{uid}) e as abas contam no servidor. Sem ele (ou sem os índices do banco), vale o jeito de cima.
+let novo = false, semIndice = false;
+const listas = new Map();     // chave do filtro -> { ids, fimA, fimQ, mais, lim }
+const sumarios = new Map();   // uid -> { r, e, atras }
+const contagens = new Map();  // LUGAR|AREA -> { pendente, respondida, resolvida, resp, em }
+const lugarChave = () => { const f = localDoSite(); return onde === "estado" && f.uf ? f.uf : onde === "cidade" && f.cidadeIbge ? "c" + Number(f.cidadeIbge) : "br"; };
+const escopo = () => `${lugarChave()}|${classe === "todas" ? "" : classe}`;
+const sitAba = () => (aba === "todas" ? "" : aba);
+const chaveAtual = () => (!pessoa ? `${escopo()}|${sitAba()}` : lado === "enviadas" ? `e:${pessoa}||${sitAba()}` : `r:${pessoa}|${negocioSo}|${sitAba()}`);
+const consulta = (col, campo, valor, ...mais) => fb.query(fb.collection(fb.db, col), fb.where(campo, "array-contains", valor), fb.orderBy("rec.em", "desc"), ...mais);
+// Próxima página das duas coleções juntas. Devolve as reclamações (ainda sem nomes e respostas).
+async function pagina(L, campo, valor, lim, apelido = "") {
+  const ler = (col, fim, k) => (L.lida && !L[fim] ? { docs: [] } : L.lida ? fb.getDocs(consulta(col, campo, valor, fb.startAfter(L[fim]), fb.limit(lim)))
+    : apelido ? docsComValidade(fb, `recl2-${k}-${lim}-${apelido}`, consulta(col, campo, valor, fb.limit(lim)), V) : fb.getDocs(consulta(col, campo, valor, fb.limit(lim))));
+  const [av, qx] = await Promise.all([ler("avaliacoes", "fimA", "a"), ler("queixas", "fimQ", "q")]);
+  if (!L.lida && semServidor(av) && semServidor(qx)) L.incerta = true;
+  for (const [s, fim] of [[av, "fimA"], [qx, "fimQ"]]) if (!L.lida || L[fim]) L[fim] = s.docs.length === lim ? s.docs[s.docs.length - 1] : null;
+  L.lida = true; L.mais = !!(L.fimA || L.fimQ);
+  const l = [...av.docs.map(deAval), ...qx.docs.map(deQueixa)]; l.forEach((r) => { if (!L.ids.includes(r.id)) L.ids.push(r.id); });
+  return l;
+}
+const novaLista = () => ({ ids: [], fimA: null, fimQ: null, mais: false, lida: false });
+// Uma coleção pode ter chegado mais longe no tempo que a outra: o que passa do fim dela espera a próxima página.
+const visiveis = (L) => { const c = Math.max(L.corte || 0, L.fimA ? ms(L.fimA.data().rec?.em) : 0, L.fimQ ? ms(L.fimQ.data().rec?.em) : 0); return L.ids.map((id) => carregadas.get(id)).filter((r) => r && ms(r.criadoEm) >= c).sort((a, b) => ms(b.criadoEm) - ms(a.criadoEm)); };
+async function aprender(l, tudo) { await insistir(() => completar(l, tudo)); l.forEach((r) => carregadas.set(r.id, r)); juntar([]); }
+async function lerLista(k, lim = LIM1) {
+  let L; const l = await insistir(() => { L = novaLista(); return pagina(L, "rec.f", k, lim, k); });
+  await aprender(l, true); listas.set(k, L); if (L.incerta) incertas.add("l:" + k); else incertas.delete("l:" + k);
+}
+// A lista maior já veio inteira (poucas reclamações): o recorte sai dela na hora, sem ir ao servidor.
+function recortar() {
+  const k = chaveAtual(); if (listas.has(k)) return;
+  for (const m of pessoa ? [k.replace(/\|[^|]*$/, "|"), k.replace(/\|.*$/, "||")] : [`${escopo()}|`, "br||"]) {
+    const M = listas.get(m); if (!M?.lida || M.mais || M.daCopia || incertas.has("l:" + m)) continue;
+    listas.set(k, { ...novaLista(), lida: true, ids: M.ids.filter((id) => { const r = carregadas.get(id); return (r?.rec || r?.dados?.rec)?.f?.includes(k); }) }); return;
+  }
+}
+const pedindo = new Set();
+function pedirLista(k = chaveAtual()) {
+  if (pedindo.has(k) || !fb) return; pedindo.add(k);
+  lerLista(k).catch((e) => { console.warn("[Reclamações]", e?.code || e); if (!faltaIndice(e)) { incertas.add("l:" + k); listas.set(k, { ...novaLista(), lida: true }); } })
+    .then(() => { pedindo.delete(k); if (chaveAtual() === k) pintar(); });
+}
+// Índice do banco ainda não criado: volta ao jeito antigo até a próxima abertura.
+function faltaIndice(e) { if (e?.code !== "failed-precondition" || !novo) return false; novo = false; semIndice = true; carregadas.clear(); listas.clear(); prontas.clear(); leuBrasil = false; carregar(); return true; }
+async function verEstado() {
+  if (semIndice) { novo = false; return; }
+  const antes = novo, m = await docsPorIds(fb, "notas", ["rec_estado"], 10 * 60000).catch(() => null), e = m?.get("rec_estado");
+  novo = m ? e?.pronto === true : antes;
+  if (novo !== antes) { listas.clear(); sumarios.clear(); contagens.clear(); prontas.clear(); carregadas.clear(); todas = []; leuBrasil = false; }
+}
+async function lerSumario(uid) {
+  const m = await docsPorIds(fb, "notas", ["rec_" + uid], V), s = m.get("rec_" + uid) || {};
+  let atras = 0;
+  if (s.r?.pendente) atras = await fb.getCountFromServer(fb.query(fb.collection(fb.db, "queixas"), fb.where("rec.f", "array-contains", `r:${uid}||pendente`), fb.where("rec.em", "<", new Date(Date.now() - PRAZO_DIAS * 864e5)))).then((x) => x.data().count).catch((e) => { if (e?.code === "failed-precondition") throw e; return 0; });
+  sumarios.set(uid, { r: s.r || {}, e: s.e || {}, atras });
+}
+let contando = "";
+async function contar(forcar) {
+  const k = escopo(); if (pessoa || !fb || contando === k) return;
+  if (!contagens.size) try { Object.entries(JSON.parse(localStorage.getItem("hf-recl-cont") || "{}")).forEach(([c, v]) => contagens.set(c, v)); } catch {}
+  const g = contagens.get(k); if (g && !forcar && Date.now() - g.em < 10 * 60000) return;
+  contando = k;
+  try {
+    const c = { em: Date.now() };
+    await Promise.all(["pendente", "respondida", "resolvida", "resp"].map(async (s) => {
+      const [a, q] = await Promise.all(["avaliacoes", "queixas"].map((col) => fb.getCountFromServer(fb.query(fb.collection(fb.db, col), fb.where("rec.f", "array-contains", `${k}|${s}`)))));
+      c[s] = a.data().count + q.data().count;
+    }));
+    contagens.set(k, c);
+    try { localStorage.setItem("hf-recl-cont", JSON.stringify(Object.fromEntries([...contagens].sort((a, b) => b[1].em - a[1].em).slice(0, 20)))); } catch {}
+  } catch (e) { console.warn("[Reclamações] contagem:", e?.code || e); }
+  contando = ""; if (escopo() === k) pintar(); else contar();
+}
+// Os números de uma pessoa, da soma do servidor ou (jeito antigo) da lista.
+const comPct = (n) => { n.pct = n.total ? Math.round((n.resp / n.total) * 100) : 0; n.pctTx = n.total ? `${n.pct}%` : "–"; return n; };
+const daSoma = (s = {}, atras = 0) => comPct({ total: s.n || 0, resp: s.resp || 0, resolvida: s.resolvida || 0, respondida: s.respondida || 0, pendente: s.pendente || 0, atras });
+const recebidasN = (uid) => (novo ? daSoma(sumarios.get(uid)?.r, sumarios.get(uid)?.atras) : numeros(recebidasDe(uid)));
+const enviadasN = (uid) => (novo ? daSoma(sumarios.get(uid)?.e) : numeros(enviadasDe(uid)));
+function meioDaSoma(t = {}) {
+  const l = Object.entries(t).map(([k, q]) => [k, q, (k[0] === "h" ? 1 : 24) * Number(k.slice(1))]).sort((a, b) => a[2] - b[2]), n = l.reduce((s, x) => s + x[1], 0);
+  let falta = Math.floor((n - 1) / 2) + 1, k = ""; for (const x of l) { falta -= x[1]; if (falta <= 0) { k = x[0]; break; } }
+  return !k ? "–" : k === "h0" ? "menos de 1 h" : k[0] === "h" ? `${k.slice(1)} h` : plural(Number(k.slice(1)), "dia", "dias");
+}
+async function carregarNovo(vez) {
+  const copia = carregadas.size > 0; let falhou = null;
+  negociosDe.clear(); pedindo.clear(); contar(copia);
+  const k = chaveAtual(), antigas = [...listas.keys()].filter((x) => x !== k);
+  const umaPessoa = async (uid) => { if (!uid) return; await Promise.all([insistir(() => lerSumario(uid)), insistir(() => completar([], true)), uid === pessoa ? insistir(() => lerNegociosDe(uid)) : null]); incertas.delete(uid); prontas.add(uid); if (vez === vezCarga) pintar(); };
+  await Promise.all([lerLista(k, pessoa ? LIM : copia ? LIM : LIM1).then(() => { leuBrasil = true; if (vez === vezCarga) pintar(); }), umaPessoa(eu.uid), pessoa !== eu.uid ? umaPessoa(pessoa) : null].map((p) => p?.catch?.((e) => { falhou = e; })));
+  if (vez !== vezCarga) return;
+  antigas.forEach((x) => listas.delete(x));
+  if (falhou) {
+    console.warn("[Reclamações]", falhou?.code || falhou); if (faltaIndice(falhou)) return;
+    leuBrasil = true; if (!listas.has(k)) { incertas.add("l:" + k); listas.set(k, { ...novaLista(), lida: true }); } if (pessoa && !prontas.has(pessoa)) { prontas.add(pessoa); incertas.add(pessoa); }
+    pintar(); return;
+  }
+  pintar(); guardar();
+}
+
 const prazo = (p, t) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error("demorou")), t))]);
 // Leitura que não volta (várias abas abertas dividem a cópia do Firebase e às vezes a principal nunca responde): religa a conexão e pede de novo.
 async function insistir(fn) {
   for (let i = 0; ; i++) {
     try { return await prazo(fn(), i ? 14000 : 7000); }
     catch (e) {
-      console.warn("[Reclamações]", e?.message || e); if (i > 1) throw e;
+      console.warn("[Reclamações]", e?.message || e); if (i > 1 || e?.code === "failed-precondition") throw e;
       if (e?.message === "demorou") try { window.__hfReconectar?.("Reclamações sem resposta"); } catch {}
       await new Promise((ok) => setTimeout(ok, i ? 2500 : 500));
     }
@@ -210,7 +313,9 @@ async function insistir(fn) {
 let leuBrasil = false, vezCarga = 0;
 const prontas = new Set(); // pessoas com tudo na tela
 async function carregar() {
-  const vez = ++vezCarga, copia = carregadas.size > 0, antes = new Set(carregadas.keys()), vistas = new Set(); let falhou = null;
+  const vez = ++vezCarga; await insistir(verEstado).catch(() => {}); if (vez !== vezCarga) return;
+  if (novo) return carregarNovo(vez);
+  const copia = carregadas.size > 0, antes = new Set(carregadas.keys()), vistas = new Set(); let falhou = null;
   pessoasLidas.clear(); negociosDe.clear(); fimAval = fimQx = null; temMais = false; ordenado = true;
   const chegou = async (lista) => {
     await insistir(() => completar(lista, true)); if (vez !== vezCarga) return;
@@ -233,7 +338,7 @@ async function carregarMais() {
 // Situação ou lugar com pouca coisa entre as que já vieram: busca mais algumas páginas sozinha.
 let enchendo = false;
 async function encher(lista = filtradas, teto = 3) {
-  if (enchendo || pessoa) return; enchendo = true;
+  if (novo || enchendo || pessoa) return; enchendo = true;
   try { for (let i = 0; i < teto && temMais && !pessoa && lista().length < 8; i++) { await carregarMais(); pintar(); } } catch (e) { console.warn(e); }
   enchendo = false;
 }
@@ -243,20 +348,24 @@ const COPIA = "reclamacoes", dataCopia = (seconds, nanoseconds) => ({ seconds, n
 // Só o que a tela usa, e sem as fotos que vêm dentro do texto.
 const escolher = (o, ks) => Object.fromEntries(ks.filter((k) => o?.[k] !== undefined && !(typeof o[k] === "string" && o[k].startsWith("data:") && o[k].length > 60000)).map((k) => [k, o[k]]));
 function guardar() {
-  const l = todas.filter((r, i) => i < 40 || r.alvoId === eu.uid || r.autorId === eu.uid).slice(0, 120), ids = new Set(l.map((r) => r.id)), us = new Set([eu.uid, ...l.flatMap((r) => [r.alvoId, r.autorId])]), ns = new Set(l.map((r) => r.negocioId));
+  const br = listas.get("br||"); if (novo && !br) return;
+  const l = novo ? visiveis(br).slice(0, 40) : todas.filter((r, i) => i < 40 || r.alvoId === eu.uid || r.autorId === eu.uid).slice(0, 120), ids = new Set(l.map((r) => r.id)), us = new Set([eu.uid, ...l.flatMap((r) => [r.alvoId, r.autorId])]), ns = new Set(l.map((r) => r.negocioId));
   const rs = l.map((r) => ({ ...escolher(r, ["id", "qid", "origem", "tipo", "negocioId", "alvoId", "autorId", "autorNome", "nota", "comentario", "motivo", "criadoEm"]), ...(r.dados && { dados: escolher(r.dados, ["status", "abertaEm", "criadoEm", "aberturas", "resposta", "respondidaEm", "resolvidaEm"]) }) }));
-  guardarCopia(COPIA, textoDaCopia({ uid: eu.uid, corte: corte(), negs: negociosDe.get(eu.uid) && { lista: negociosDe.get(eu.uid).lista.map((n) => escolher(n, ["id", "tipo", "nome", "foto"])), notas: { ...negociosDe.get(eu.uid).notas } }, r: rs, s: [...respostas].filter(([id]) => ids.has(id)), n: [...negocios].filter(([id]) => ns.has(id)).map(([id, n]) => [id, escolher(n, ["id", "tipo", "nome", "foto", "cidade", "uf", "cidadeIbge"])]), p: [...pessoas].filter(([id]) => us.has(id)).map(([id, p]) => [id, escolher(p, ["nome", "nickname", "fotoPerfil", "cidade", "uf", "cidadeIbge", "verificado", "criadoEm", "excluido"])]) }));
+  guardarCopia(COPIA, textoDaCopia({ uid: eu.uid, novo, soma: novo ? sumarios.get(eu.uid) : undefined, corte: novo ? (br.mais ? ms(l.at(-1)?.criadoEm) : 0) : corte(), negs: negociosDe.get(eu.uid) && { lista: negociosDe.get(eu.uid).lista.map((n) => escolher(n, ["id", "tipo", "nome", "foto"])), notas: { ...negociosDe.get(eu.uid).notas } }, r: rs, s: [...respostas].filter(([id]) => ids.has(id)), n: [...negocios].filter(([id]) => ns.has(id)).map(([id, n]) => [id, escolher(n, ["id", "tipo", "nome", "foto", "cidade", "uf", "cidadeIbge"])]), p: [...pessoas].filter(([id]) => us.has(id)).map(([id, p]) => [id, escolher(p, ["nome", "nickname", "fotoPerfil", "cidade", "uf", "cidadeIbge", "verificado", "criadoEm", "excluido"])]) }));
 }
 let corteCopia = 0;
 async function abrirCopia() {
   const c = await lerCopia(COPIA, dataCopia); if (!c || eu || carregadas.size) return;
   eu = { uid: c.uid, daCopia: true }; corteCopia = c.corte || 0;
   c.s.forEach(([k, v]) => respostas.set(k, v)); c.n.forEach(([k, v]) => negocios.set(k, v)); c.p.forEach(([k, v]) => pessoas.set(k, v)); prontas.add(c.uid); if (c.negs) negociosDe.set(c.uid, c.negs);
-  juntar(c.r); leuBrasil = true; lerEndereco(); pintar(); window.__hfTelaPronta = true;
+  juntar(c.r); leuBrasil = true;
+  if (c.novo) { novo = true; listas.set("br||", { ...novaLista(), lida: true, daCopia: true, corte: corteCopia, ids: c.r.map((r) => r.id) }); if (c.soma) sumarios.set(c.uid, c.soma); else prontas.delete(c.uid); }
+  lerEndereco(); pintar(); window.__hfTelaPronta = true;
 }
-const faltaLer = (uid) => !!uid && !eu?.daCopia && (!pessoasLidas.has(uid) || !negociosDe.has(uid));
+const faltaLer = (uid) => !!uid && !eu?.daCopia && (novo ? !sumarios.has(uid) || !negociosDe.has(uid) : !pessoasLidas.has(uid) || !negociosDe.has(uid));
 async function garantirPessoa(uid) {
   await comFirebase;
+  if (novo) { await Promise.all([insistir(() => lerSumario(uid)), insistir(() => lerNegociosDe(uid)), insistir(() => completar([]))]); incertas.delete(uid); prontas.add(uid); return; }
   const [lidas] = await insistir(() => Promise.all([daPessoa(uid), lerNegociosDe(uid)]));
   if (lidas.length || !pessoas.has(uid)) await completar(lidas);
   juntar(lidas); prontas.add(uid);
@@ -314,10 +423,12 @@ function base() {
   return negocioSo && lado === "recebidas" ? doLado().filter((r) => r.negocioId === negocioSo) : doLado();
 }
 function filtradas() {
+  if (novo) { const L = listas.get(chaveAtual()); return L ? visiveis(L).filter((r) => aba === "todas" || estado(r) === aba) : []; }
   return base().filter((r) => (aba === "todas" || estado(r) === aba) && (pessoa || classe === "todas" || tipoDe(r) === classe));
 }
 const semAcento = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 function achadas() {
+  if (novo) return busca?.t === termo ? visiveis(busca.L).filter((r) => combina(termo, textoDe(r))) : [];
   return !termo ? [] : base().filter((r) => { const a = alvo(r), b = autor(r); return semAcento([a.nome, a.perfil, b.nome, MOTIVOS[r.motivo], nomeClasse(tipoDe(r)), r.comentario, respostas.get(r.id)?.texto].join(" ")).includes(termo); });
 }
 
@@ -325,12 +436,10 @@ function achadas() {
 function numeros(lista) {
   const n = { total: lista.length, resp: 0, resolvida: 0, respondida: 0, pendente: 0, atras: 0 };
   lista.forEach((r) => { if (respostas.get(r.id)?.texto) n.resp++; n[estado(r)]++; if (atrasada(r)) n.atras++; });
-  n.pct = n.total ? Math.round((n.resp / n.total) * 100) : 0;
-  n.pctTx = n.total ? `${n.pct}%` : "–";
-  return n;
+  return comPct(n);
 }
 function pintarMeuPainel() {
-  const p = dadosPessoa(eu.uid), rec = numeros(recebidasDe(eu.uid)), env = enviadasDe(eu.uid).length;
+  const p = dadosPessoa(eu.uid), rec = recebidasN(eu.uid), env = enviadasN(eu.uid).total;
   $("mpAv").replaceWith(Object.assign(avatar(p), { id: "mpAv" }));
   $("mpTx").textContent = prontas.has(eu.uid) ? `${plural(rec.total, "recebida", "recebidas")} · ${plural(env, "enviada", "enviadas")}` : "Recebidas e enviadas";
   $("mpEspera").hidden = !rec.pendente;
@@ -373,7 +482,7 @@ function desenhoAnel(pct) {
   return `<svg class="rq-volta" viewBox="0 0 100 100" aria-hidden="true"><circle class="f" cx="50" cy="50" r="44"/>${pct ? `<path class="v" d="M 50 6 A 44 44 0 ${pct > 50 ? 1 : 0} 1 ${x.toFixed(2)} ${y.toFixed(2)}"/>` : ""}</svg>`;
 }
 function resumoRecebidas(p) {
-  const lista = recebidasDe(pessoa), n = numeros(lista), [cor, frase] = situacaoDe(n), fora = [];
+  const soma = novo ? sumarios.get(pessoa)?.r || {} : null, lista = soma ? [] : recebidasDe(pessoa), n = recebidasN(pessoa), [cor, frase] = situacaoDe(n), fora = [];
   if (incertas.has(pessoa) && !n.total) return [];
   // Situação
   const cab = el("div", "rq-rep " + cor), anel = el("div", "rq-anel"), tx = el("div", "tx");
@@ -382,23 +491,23 @@ function resumoRecebidas(p) {
   tx.append(el("strong", null, frase));
   if (n.total) {
     const d = el("dl");
-    for (const [k, v] of [["Recebidas", n.total], ["Resolvidas", n.resolvida], ["Tempo de resposta", tempoResposta(lista)]]) { const l = el("div"); l.append(el("dt", null, k), el("dd", null, v)); d.appendChild(l); }
+    for (const [k, v] of [["Recebidas", n.total], ["Resolvidas", n.resolvida], ["Tempo de resposta", soma ? meioDaSoma(soma.t) : tempoResposta(lista)]]) { const l = el("div"); l.append(el("dt", null, k), el("dd", null, v)); d.appendChild(l); }
     tx.appendChild(d);
   } else tx.appendChild(el("p", null, p.excluido ? "Esta conta foi encerrada." : "Nenhuma reclamação aberta e nenhuma nota 1 ou 2 até agora."));
   cab.append(anel, tx);
   fora.push(bloco("", cab, n.total ? barraSituacao(n) : null));
   // Motivos
   if (n.total) {
-    const conta = new Map();
+    const conta = new Map(Object.entries(soma?.m || {}).map(([k, q]) => [k === "nota" ? "Nota 1 ou 2" : MOTIVOS[k] || "Outro motivo", q]));
     lista.forEach((r) => { const k = ehQueixa(r) ? MOTIVOS[r.motivo] || "Outro motivo" : "Nota 1 ou 2"; conta.set(k, (conta.get(k) || 0) + 1); });
     const ord = [...conta].sort((a, b) => b[1] - a[1]), maior = ord[0][1], ul = el("ul", "rq-motivos");
     ord.slice(0, 4).forEach(([k, q]) => { const li = el("li"), i = el("i"); i.style.width = `${(q / maior) * 100}%`; li.append(el("span", null, k), el("b", null, q), i); ul.appendChild(li); });
     fora.push(bloco("Do que reclamam", ul));
   }
   // Negócios (tocar mostra só as reclamações daquele)
-  const info = negociosDe.get(pessoa), ids = [...new Set([...(info?.lista || []).map((x) => x.id), ...lista.map((r) => r.negocioId)])].filter(Boolean);
+  const info = negociosDe.get(pessoa), ids = [...new Set([...(info?.lista || []).map((x) => x.id), ...(soma ? Object.keys(soma.g || {}) : lista.map((r) => r.negocioId))])].filter(Boolean);
   if (ids.length) {
-    const qtd = (id) => lista.filter((r) => r.negocioId === id).length;
+    const qtd = (id) => (soma ? soma.g?.[id]?.n || 0 : lista.filter((r) => r.negocioId === id).length);
     ids.sort((a, b) => qtd(b) - qtd(a));
     const cx = el("div", "rq-negs");
     ids.forEach((id) => {
@@ -417,7 +526,7 @@ function resumoRecebidas(p) {
   return fora;
 }
 function resumoEnviadas() {
-  const n = numeros(enviadasDe(pessoa));
+  const n = enviadasN(pessoa);
   if (!n.total) return [];
   const g = el("div", "rq-nums");
   for (const [c, v, t] of [["", n.total, "enviadas"], ["res", n.resp, "com resposta"], ["ok", n.resolvida, "resolvidas"]]) { const d = el("div", c); d.append(el("b", null, v), el("span", null, t)); g.appendChild(d); }
@@ -427,7 +536,7 @@ function pintarPainelPessoa() {
   $("painelPessoa").hidden = !pessoa;
   $("filtrosRec").hidden = !!pessoa;
   if (!pessoa) return;
-  const p = dadosPessoa(pessoa), rec = recebidasDe(pessoa).length, env = enviadasDe(pessoa).length;
+  const p = dadosPessoa(pessoa), rec = recebidasN(pessoa).total, env = enviadasN(pessoa).total;
   $("ppAv").replaceWith(Object.assign(avatar(p), { id: "ppAv" }));
   const nome = $("ppNome"); nome.replaceChildren(document.createTextNode(p.nome)); if (p.verificado) nome.insertAdjacentHTML("beforeend", SELO);
   $("ppSub").textContent = [p.nick ? "@" + p.nick : "", p.cidade].filter(Boolean).join(" · ");
@@ -444,7 +553,22 @@ function pintarPainelPessoa() {
   $("ppAbas").querySelectorAll("[data-lado]").forEach((b) => b.setAttribute("aria-selected", b.dataset.lado === lado ? "true" : "false"));
   $("ppResumo").replaceChildren(...(lado === "enviadas" ? resumoEnviadas() : resumoRecebidas(p)));
 }
+function pintarAbas(c) {
+  const conta = c && { todas: c.pendente + c.respondida + c.resolvida, ...c };
+  document.querySelectorAll("#abasRec [data-aba]").forEach((bt) => { bt.querySelector("em").textContent = conta?.todas ? conta[bt.dataset.aba] : ""; });
+  $("abasRec").hidden = conta ? !conta.todas : false;
+}
+// Números do lugar e da área escolhidos, contados no servidor (o país todo, não só o que está na tela).
+function numerosNovos() {
+  if (pessoa) { const s = sumarios.get(pessoa), x = lado === "enviadas" ? s?.e : negocioSo ? s?.r?.g?.[negocioSo] : s?.r; return incertas.has(pessoa) ? null : daSoma(x); }
+  const c = contagens.get(escopo()); return c ? daSoma({ ...c, n: c.pendente + c.respondida + c.resolvida }) : null;
+}
 function pintarNumeros() {
+  if (novo) {
+    const n = numerosNovos(); pintarAbas(n);
+    if (!pessoa) $("geralRec").textContent = n?.total ? `${plural(n.total, "reclamação", "reclamações")} ${onde === "brasil" ? "no Brasil" : `em ${onde === "estado" ? localDoSite().uf : rotuloOnde()}`}${classe === "todas" ? "" : `, em ${nomeClasse(classe)}`} · ${n.pctTx} respondidas` : "Veja quem responde e quem resolve antes de contratar.";
+    return;
+  }
   const b = base(), g = numeros(b), tudo = !!pessoa || !temMais, t = $("geralRec");
   if (!pessoa && leuBrasil && g.total) {
     const total = onde === "brasil" && totalSite != null ? Math.max(totalSite, g.total) : g.total, lugar = onde === "brasil" ? "no Brasil" : `em ${onde === "estado" ? localDoSite().uf || "" : rotuloOnde()}`;
@@ -595,6 +719,8 @@ function pintarDetalhe(r) {
   corpo.appendChild(acoes);
 }
 
+// Situação mudou: a tela na hora; números e filtros, do servidor.
+function mudou() { pintar(); if (novo) { buscarDeNovo(); carregar().catch(() => {}); } }
 async function precisaEmail() {
   if (!emailPendente(eu)) return false;
   if (await conferirEmail(eu)) return false;
@@ -622,14 +748,14 @@ function abrirResposta(corpo, r, s, acoes) {
         await responderQueixa(fb, r.qid, texto);
         respostas.set(r.id, { texto, criadoEm: { toMillis: () => Date.now(), toDate: () => new Date() }, autorId: eu.uid });
         toast(s?.texto ? "Resposta atualizada" : "Resposta publicada");
-        pintar(); pintarDetalhe(r);
+        mudou(); pintarDetalhe(r);
         return;
       }
       // Pelo servidor (função "avaliacoes"): confere que é o negócio avaliado e grava (ou corrige) a resposta.
       await chamarFuncao("avaliacoes", "responderReclamacao", { avalId: r.id, texto });
       respostas.set(r.id, (await fb.getDoc(fb.doc(fb.db, "reclamacoes", r.id))).data());
       toast(s ? "Resposta atualizada" : "Resposta publicada");
-      pintar();
+      mudou();
       pintarDetalhe(r);
     } catch (e) { console.error(e); env.disabled = false; toast(e?.message && !/^\w+\/|^Missing/.test(e.message) ? e.message : "Não foi possível salvar a resposta. Tente de novo."); }
   });
@@ -648,13 +774,13 @@ async function marcarResolvida(r, sim, bt) {
       r.dados.status = "resolvida";
       respostas.set(r.id, { ...(respostas.get(r.id) || { texto: "" }), resolvido: true, resolvidoEm: { toMillis: () => Date.now(), toDate: () => new Date() } });
       toast("Obrigado! Reclamação marcada como resolvida.");
-      pintar(); pintarDetalhe(r);
+      mudou(); pintarDetalhe(r);
       return;
     }
     await chamarFuncao("avaliacoes", "resolverReclamacao", { avalId: r.id, resolvido: sim });
     respostas.set(r.id, (await fb.getDoc(fb.doc(fb.db, "reclamacoes", r.id))).data());
     toast(sim ? "Obrigado! Reclamação marcada como resolvida." : "Reclamação reaberta");
-    pintar();
+    mudou();
     pintarDetalhe(r);
   } catch (e) { console.error(e); bt.disabled = false; toast(e?.message && !/^\w+\/|^Missing/.test(e.message) ? e.message : "Não foi possível atualizar agora."); }
 }
@@ -730,23 +856,30 @@ function pintar() {
   if (!$("buscaModal").hidden) pintarBusca();
   const lista = $("listaRec");
   if (!pessoa && !leuBrasil) { esqueletos(lista); $("maisRec").hidden = true; pintarOnde(); return; }
-  const itens = filtradas();
+  if (novo) recortar();
+  const L = novo ? listas.get(chaveAtual()) : null;
+  if (novo && !pessoa) contar();
+  if (novo && !L) { // filtro que ainda não foi perguntado ao servidor
+    if (pessoa && lado === "recebidas" && !recebidasN(pessoa).total && !incertas.has(pessoa)) { lista.replaceChildren(); $("maisRec").hidden = true; return; }
+    esqueletos(lista); $("maisRec").hidden = true; pintarOnde(); pedirLista(); return;
+  }
+  const itens = filtradas(), vazio = novo ? !numerosNovos()?.total : !base().length, incerta = novo ? incertas.has("l:" + chaveAtual()) || incertas.has(pessoa) : vazio && incertas.has(pessoa || "");
   lista.replaceChildren();
   if (!itens.length) {
     const v = el("div", "lista-vazia");
     let t = "Nada encontrado", d = "Tente outra situação, classe ou palavra.";
-    if (!base().length && incertas.has(pessoa || "")) {
+    if (incerta) {
       t = "Não deu para carregar"; d = "Sem conexão agora. Não quer dizer que não há reclamações: confira de novo quando a internet voltar.";
-      const b = el("button", "rq-bt leve"); b.type = "button"; b.textContent = "Tentar de novo"; b.addEventListener("click", () => { b.disabled = true; b.textContent = "Carregando..."; incertas.clear(); leuBrasil = false; pintar(); carregar(); });
+      const b = el("button", "rq-bt leve"); b.type = "button"; b.textContent = "Tentar de novo"; b.addEventListener("click", () => { b.disabled = true; b.textContent = "Carregando..."; incertas.clear(); listas.clear(); leuBrasil = false; pintar(); carregar(); });
       v.append(el("strong", null, t), d, document.createElement("br"), b); lista.appendChild(v);
       $("maisRec").hidden = true; pintarOnde();
       return;
     }
     // No perfil, "Sem reclamações" já está escrito em cima.
-    if (pessoa && lado === "recebidas" && !doLado().length) { $("maisRec").hidden = true; return; }
-    if (!base().length) {
+    if (pessoa && lado === "recebidas" && (novo ? !recebidasN(pessoa).total : !doLado().length)) { $("maisRec").hidden = true; return; }
+    if (vazio) {
       const nm = eh(pessoa) ? "você" : primeiro(dadosPessoa(pessoa).nome);
-      if (!pessoa) { t = "Nenhuma reclamação por aqui"; d = "Ninguém reclamou nem deu nota 1 ou 2 até agora."; }
+      if (!pessoa) { t = "Nenhuma reclamação por aqui"; d = novo && (onde !== "brasil" || classe !== "todas") ? "Ninguém reclamou nem deu nota 1 ou 2 com esse filtro." : "Ninguém reclamou nem deu nota 1 ou 2 até agora."; }
       else { t = eh(pessoa) ? "Você não enviou reclamações" : `${nm} não enviou reclamações`; d = "Nenhuma reclamação aberta e nenhuma nota 1 ou 2 dada."; }
     }
     v.append(el("strong", null, t), d);
@@ -754,7 +887,7 @@ function pintar() {
   }
   itens.slice(0, limite).forEach((r) => lista.appendChild(cartao(r)));
   // Acabou o que está na tela: o botão busca as próximas no servidor (lista do Brasil).
-  $("maisRec").hidden = itens.length <= limite && !(temMais && !pessoa);
+  $("maisRec").hidden = itens.length <= limite && !(novo ? L.mais : temMais && !pessoa);
   pintarOnde();
 }
 
@@ -791,7 +924,56 @@ document.querySelectorAll("#abasRec [data-aba]").forEach((b) => b.addEventListen
 }));
 $("filterChips").addEventListener("click", (e) => { const c = e.target.closest(".chip"); if (!c) return; classe = c.dataset.filter; limite = POR_PAGINA; setTimeout(() => { pintar(); encher(); }, 0); });
 // A busca abre numa tela: escreve em cima, o que achou embaixo.
+// Nível nacional: pergunta ao servidor pela palavra mais longa e confere as outras aqui; lê mais páginas até achar o
+// suficiente. Em cima, os negócios com esse nome (com ou sem reclamação): é o que se consulta antes de contratar.
+let busca = null;
+const textoDe = (r) => { const a = alvo(r), b = autor(r); return [a.nome, a.perfil, a.nick, a.cidade, b.nome, MOTIVOS[r.motivo], nomeClasse(tipoDe(r)), r.comentario, respostas.get(r.id)?.texto].join(" "); };
+async function procurar(continuar = false) {
+  const t = termo, chave = palavraChave(t);
+  if (!continuar) busca = { t, L: novaLista(), negs: null, lendo: true };
+  const B = busca; B.lendo = true; B.falhou = false; pintarBusca();
+  if (!chave) { B.lendo = false; B.curta = true; pintarBusca(); return; }
+  await comFirebase;
+  const negs = async () => {
+    const s = await fb.getDocs(fb.query(fb.collection(fb.db, "negocios"), fb.where("busca", "array-contains", chave), fb.limit(20)));
+    if (semServidor(s)) { B.falhou = true; return; }
+    const l = s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((n) => n.nome && n.guardado !== true && ms(n.ocultoAte) <= Date.now() && combina(t, [n.nome, n.cidade, nomeClasse(n.tipo), n.categoria].join(" "))).slice(0, 5);
+    const m = await docsPorIds(fb, "notas", l.map((n) => "rec_" + n.donoId), V).catch(() => null);
+    l.forEach((n) => negocios.set(n.id, n)); B.negs = l.map((n) => [n, m ? m.get("rec_" + n.donoId)?.r?.g?.[n.id] || {} : null]);
+  };
+  const recl = async () => {
+    const quer = B.L.ids.length ? achadas().length + 10 : 10;
+    for (let i = 0; i < 5 && (!B.L.lida || B.L.mais) && busca === B; i++) {
+      const l = await insistir(() => pagina(B.L, "rec.busca", chave, LIM)); await aprender(l, false); if (B.L.incerta) B.falhou = true;
+      pintarBusca(); if (achadas().length >= quer) break;
+    }
+  };
+  await Promise.all([continuar ? null : negs(), recl()].map((p) => p?.catch((e) => { console.warn("[Reclamações] busca:", e?.code || e); B.falhou = true; })));
+  B.lendo = false; if (busca === B) pintarBusca();
+}
+function linhaNegocio([n, g]) {
+  const b = el("button", "rec-escolher-item"), tx = el("span", "tx"); b.type = "button"; b.style.setProperty("--c", COR[n.tipo] || "var(--accent)");
+  const q = g?.n ? `${plural(g.n, "reclamação", "reclamações")} · ${Math.round(((g.resp || 0) / g.n) * 100)}% respondidas` : g ? "Sem reclamações" : "";
+  tx.append(el("strong", null, n.nome), el("small", null, [nomeClasse(n.tipo), n.cidade].filter(Boolean).join(" · ")), el("small", null, q));
+  b.append(avatar({ nome: n.nome, foto: fotoSegura(n.foto) }), tx);
+  b.addEventListener("click", () => sairDaBusca(() => abrirPessoa(n.donoId, "recebidas").then(() => { if (g?.n) { negocioSo = n.id; pintar(); } })));
+  return b;
+}
+function sairDaBusca(fn) { const espera = !!history.state?.hfCamadas; fecharBusca(); if (!espera) { fn(); return; } let foi = false; const ir = () => { if (foi) return; foi = true; window.removeEventListener("popstate", ir); fn(); }; window.addEventListener("popstate", ir); setTimeout(ir, 450); }
+function pintarBuscaNova(c) {
+  const B = busca, l = achadas(), fora = [], aviso = (t) => el("div", "lista-vazia", t);
+  if (!B || B.t !== termo) { c.replaceChildren(aviso("Procurando...")); return; }
+  if (B.curta) { c.replaceChildren(aviso("Escreva pelo menos 3 letras.")); return; }
+  if (B.negs?.length) { const g = el("div", "rq-achou"); g.append(el("h3", null, "Negócios"), ...B.negs.map(linhaNegocio)); fora.push(g); if (l.length) fora.push(el("h3", "rq-achou-t", "Reclamações")); }
+  fora.push(...l.map(cartao));
+  if (B.lendo) { if (!l.length) fora.push(aviso("Procurando...")); }
+  else if (B.falhou) { const v = aviso("Não deu para procurar agora. Não quer dizer que não há reclamações."), b = el("button", "rq-bt leve", "Tentar de novo"); b.type = "button"; b.addEventListener("click", () => procurar()); v.append(document.createElement("br"), b); fora.push(v); }
+  else if (B.L.mais) { const b = el("button", "rq-bt leve", l.length ? "Ver mais" : "Continuar procurando"); b.type = "button"; b.addEventListener("click", () => procurar(true)); fora.push(b); }
+  else if (!l.length) fora.push(aviso(B.negs?.length ? "Nenhuma reclamação com essas palavras." : "Nada encontrado."));
+  c.replaceChildren(...fora);
+}
 function pintarBusca() {
+  if (novo) { if (termo) pintarBuscaNova($("buscaLista")); else $("buscaLista").replaceChildren(); return; }
   const l = achadas(), c = $("buscaLista");
   if (!termo) { c.replaceChildren(); return; }
   if (!l.length) { c.replaceChildren(el("div", "lista-vazia", enchendo ? "Procurando..." : "Nada encontrado.")); return; }
@@ -801,12 +983,13 @@ function fecharBusca() { const m = $("buscaModal"); if (m.hidden) return; m.hidd
 $("btnBuscar").addEventListener("click", () => { const m = $("buscaModal"); m.hidden = false; m.classList.add("aberto"); document.body.style.overflow = "hidden"; $("searchInput").focus(); pintarBusca(); });
 $("buscaFechar").addEventListener("click", fecharBusca);
 let digitou = 0;
-$("searchInput").addEventListener("input", (e) => { termo = semAcento(e.target.value.trim()); pintarBusca(); clearTimeout(digitou); digitou = setTimeout(() => { if (termo.length > 2 && temMais) encher(achadas, 5).then(pintarBusca); }, 450); });
+$("searchInput").addEventListener("input", (e) => { termo = semAcento(e.target.value.trim()); pintarBusca(); clearTimeout(digitou); digitou = setTimeout(() => { if (novo) { if (termo) procurar(); return; } if (termo.length > 2 && temMais) encher(achadas, 5).then(pintarBusca); }, 450); });
 $("maisRec").addEventListener("click", async () => {
   const bt = $("maisRec");
-  if (filtradas().length <= limite && temMais && !pessoa) {
+  const L = novo ? listas.get(chaveAtual()) : null;
+  if (filtradas().length <= limite && (novo ? L?.mais : temMais && !pessoa)) {
     bt.disabled = true; bt.textContent = "Carregando...";
-    try { await carregarMais(); } catch (e) { console.warn(e); toast("Não foi possível carregar mais agora."); }
+    try { if (novo) await aprender(await insistir(() => pagina(L, "rec.f", chaveAtual(), LIM)), false); else await carregarMais(); } catch (e) { console.warn(e); toast("Não foi possível carregar mais agora."); }
     bt.disabled = false; bt.textContent = "Carregar mais";
   }
   limite += POR_PAGINA; pintar();
@@ -820,7 +1003,8 @@ function pintarFiltros() {
   $("filtrosQtd").hidden = !ativos.length; $("filtrosQtd").textContent = ativos.length;
   $("filtrosAtivos").hidden = !ativos.length; $("filtrosAtivos").querySelector("span").textContent = ativos.join(" · ");
   $("filtrosAtivos").setAttribute("aria-label", `Limpar filtros: ${ativos.join(", ")}`);
-  const n = filtradas().length;
+  const n = novo ? numerosNovos()?.total ?? -1 : filtradas().length;
+  if (n < 0) { $("filtrosVer").textContent = "Ver reclamações"; return; }
   $("filtrosVer").textContent = n ? `Ver ${plural(n, "reclamação", "reclamações")}` : "Nenhuma reclamação";
 }
 function fecharFiltros() { const m = $("filtrosModal"); if (m.hidden) return; m.hidden = true; m.classList.remove("aberto"); document.body.style.overflow = ""; $("btnFiltrar").focus({ preventScroll: true }); }
@@ -836,7 +1020,7 @@ function pintarOnde() {
   pintarFiltros();
   if (box.hidden) return;
   const ops = [["brasil", "Todo o Brasil"], ["estado", f.uf]];
-  if (f.cidadeIbge || f.cidade) ops.push(["cidade", rotuloOnde()]);
+  if (f.cidadeIbge || (f.cidade && !novo)) ops.push(["cidade", rotuloOnde()]);
   if (!ops.some(([k]) => k === onde)) onde = "brasil";
   box.replaceChildren(...ops.map(([k, t]) => {
     const b = el("button", "chip" + (k === onde ? " active" : ""), t); b.type = "button";
@@ -891,7 +1075,7 @@ const copiada = abrirCopia();
     try {
       await carregar();
       // Link de um negócio sem reclamações: mostra o perfil inteiro, não uma lista vazia.
-      if (negocioSo && !recebidasDe(pessoa).some((r) => r.negocioId === negocioSo)) { negocioSo = ""; pintar(); }
+      if (negocioSo && (novo ? !sumarios.get(pessoa)?.r?.g?.[negocioSo] : !recebidasDe(pessoa).some((r) => r.negocioId === negocioSo))) { negocioSo = ""; pintar(); }
       // reclamacoes.html?abrir=negocioId (vindo do perfil do negócio): abre o formulário direto
       if (url.get("abrir")) negocioPorId(url.get("abrir")).then(iniciarQueixa);
     } catch (e) { console.error(e); incertas.add(pessoa || ""); leuBrasil = true; pintar(); }

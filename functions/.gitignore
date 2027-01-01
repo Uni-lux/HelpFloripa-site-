@@ -15,3 +15,5 @@ anti-trava.js
 .env.local
 *.log
 resumo-base.js
+busca.js
+reclamacoes-indice.js

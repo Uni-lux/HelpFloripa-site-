@@ -10,6 +10,7 @@
 //
 // Fotos: data:image (jpeg/png/webp) dentro do limite do documento, a própria pasta do Storage (fotosPerfil/<uid>...,
 // fotosCapa/<uid>...) ou foto do Google (lh3). Foto que não mudou não é conferida de novo (perfis antigos não travam).
+import { avisarMudanca } from "./reclamacoes-indice.js";
 import { HttpsError } from "firebase-functions/v2/https";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
 
@@ -99,7 +100,8 @@ export function atendimentoOk(a, atual) {
 async function salvar(db, auth, d) {
   const uid = auth.uid;
   const pRef = db.doc(`perfis_publicos/${uid}`);
-  return db.runTransaction(async (tx) => {
+  let trocouNome = false; // Reclamações são achadas pelo nome: mudou, refaz por trás.
+  const r = await db.runTransaction(async (tx) => {
     const p = await tx.get(pRef);
     const atual = p.exists ? p.data() : {};
     const novo = {}, criar = !p.exists;
@@ -151,12 +153,15 @@ async function salvar(db, auth, d) {
     }
     if (!Object.keys(novo).length) return { ok: true, mudou: false };
     if ("nome" in novo || "nickname" in novo || !atual.busca) novo.busca = palavrasBusca(novo.nome ?? atual.nome, nick);
+    trocouNome = !criar && ["nome", "nickname", "uf", "cidadeIbge"].some((k) => k in novo && novo[k] !== atual[k]);
     novo.uid = uid;
     novo.atualizadoEm = FieldValue.serverTimestamp();
     if (!p.exists) novo.criadoEm = FieldValue.serverTimestamp();
     tx.set(pRef, novo, { merge: true });
     return { ok: true, mudou: true, nickname: nick, busca: novo.busca || atual.busca || [] };
   });
+  if (trocouNome) await avisarMudanca(db, uid, "p:" + uid);
+  return r;
 }
 
 async function desativar(db, auth, d) {

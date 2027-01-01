@@ -58,6 +58,7 @@ Capturas de tela, Excel baixados e logs ficam em `saida/` (fora do git).
 | `t-marca-uni.mjs` | Topo da rede: marca Uni no Diário, abas em texto, bolinha do flash do mesmo tamanho |
 | `t-reclamacoes-app.mjs` | Reclamações: abre com a cópia do aparelho com o servidor lento e a tela do app (de mentira). Rodar seed e dados-reclamacoes antes; partes `rapido`, `app`, `claro`. |
 | `t-reclamacoes-perfil.mjs` | Reclamações: cartões, perfil da pessoa, voltar do celular e contas que batem (`claro`, `360`; antes, `dados-reclamacoes.mjs`). Fotos: `_ver-reclamacoes.mjs` |
+| `t-reclamacoes-escala.mjs` | Reclamações nacionais: preenchimento das antigas, números somados, fila, conta apagada, foto no Storage, busca e filtros com 1.200 pelo país e volta ao jeito antigo sem os índices (`360`). |
 | `t-negocios.mjs` | Meus negócios: lista, página do negócio, formulário em assuntos, planos (`pagina`, com `claro` e `360`) e a tela desenhada pelo app (`app`). |
 | `t-publicar.mjs` | Nova publicação: cada tipo e cada ferramenta, até a gravação (`STORAGE=1`, `claro`) |
 | `t-diario-enxuto.mjs` | Diário compacto: ponta a ponta, ações numa linha, comentários num campo só, menus curtos (`360`, `390 claro`, `pc`) |

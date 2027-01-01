@@ -825,8 +825,17 @@ export const contarVisitaNegocio = onDocumentWritten({ ...OPC_CONTA, document: "
 // abrir/reabrir queixas (functions/avaliacoes.js). O servidor confere conta com 3 dias, conversa, bloqueio e cota.
 // =====================================================
 import { acaoAvaliacoes } from "./avaliacoes.js";
+import { rodadaReclamacoes } from "./reclamacoes-indice.js";
+// Foto de uma reclamação → Storage (a pasta não abre pelo aplicativo; só o link com token, como as outras).
+const fotoReclamacao = async (id, uid, valor) => (await subir(getStorage().bucket(), `reclamacoes/${uid}/${id}_${Date.now().toString(36)}`, valor))?.link || "";
+const tirarFotoQueixa = async (ref, d) => {
+  if (!String(d.foto || "").startsWith("data:image/")) return;
+  const link = await fotoReclamacao(ref.id, d.autorId, d.foto);
+  if (link) await db.runTransaction(async (tx) => { if ((await tx.get(ref)).get("foto") === d.foto) tx.update(ref, { foto: link }); });
+};
+const rodarReclamacoes = (op = {}) => rodadaReclamacoes(db, { tirarFoto: tirarFotoQueixa, ...op }).catch((e) => { logger.error("Reclamações: índice", e?.message || e); return { erro: String(e?.message || e) }; });
 export const avaliacoes = chamavel("avaliacoes", { region: REGIAO, maxInstances: 20, concurrency: 40 }, async (req) => {
-  try { return await acaoAvaliacoes(db, req.auth, req.data); }
+  try { return await acaoAvaliacoes(db, req.auth, req.data, { tirarFoto: tirarFotoQueixa }); }
   catch (e) { if (e instanceof HttpsError) throw e; logger.error("avaliacoes", req.data?.acao, e?.message || e); throw new HttpsError("internal", "Não foi possível agora. Tente de novo."); }
 });
 
@@ -911,11 +920,14 @@ export const pedidos = chamavel("pedidos", { region: REGIAO, maxInstances: 20, c
 import { rodadaHoraCerta } from "./hora-certa.js";
 export const horaCerta = onSchedule({ region: REGIAO, schedule: "every 5 minutes", timeZone: "America/Sao_Paulo", memory: "512MiB", timeoutSeconds: 300, maxInstances: 1 }, async () => {
   const r = await rodadaHoraCerta(db);
+  const rec = await rodarReclamacoes(); // índice nacional das Reclamações: fila e antigas
+  if (rec.refeitas || rec.antigas || rec.erro) logger.info("Reclamações", rec);
   if (r.publicadas || r.devolvidos || r.acertados || r.erros || r.sosExpirados || r.falha_agendadas || r.falha_guardados || r.falha_help) logger.info("Hora certa", r);
 });
 // Só no emulador: roda na hora (os testes chamam por HTTP).
 export const horaCertaAgora = onRequest({ region: REGIAO }, async (req, res) => {
   if (!EMULADOR) { res.status(404).send(""); return; }
+  if (req.query.so === "reclamacoes") { res.json(await rodarReclamacoes({ tempo: Number(req.query.tempo) || 50000, lote: Number(req.query.lote) || 200 })); return; }
   res.json(await rodadaHoraCerta(db, Number(req.query.agora) || Date.now()));
 });
 

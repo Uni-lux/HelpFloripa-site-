@@ -144,6 +144,8 @@ export function criarLimpeza({ db, auth, FieldValue, pegarBucket = async () => n
       r["anonimizadas_" + nome] = s.size;
     }
     if (!simular) await Promise.all(anon);
+    // O nome sai também da busca das reclamações (fila do reclamacoes-indice.js, refeita em até 5 min).
+    if (!simular && (await col("notas").doc("rec_" + uid).get()).exists) await col("notas").doc("rec_estado").set({ fila: FieldValue.arrayUnion("p:" + uid) }, { merge: true });
     // perfil, @usuário, dados da conta
     // Todos os @ que apontam para esta conta. NÃO procurar pelo usuarios/{uid}: ele pode já ter sido apagado direto no
     // banco, e o @ ficava ocupado para sempre.
