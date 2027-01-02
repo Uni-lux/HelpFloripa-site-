@@ -231,7 +231,7 @@ export async function buscarRota(a, b, veiculo = "carro") {
     } catch (e) { recusou(u, e); }
   }
   if (!res) {
-    const { distanciaKm } = await import("./corridas-base.js?v=1");
+    const { distanciaKm } = await import("./corridas-base.js?v=2");
     const km = distanciaKm(a, b) * 1.3;
     res = { pontos: [[a.lat, a.lng], [b.lat, b.lng]], km, min: km / 24 * 60, real: false };
   } else {

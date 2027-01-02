@@ -6,16 +6,16 @@
 // A posição vai para o pedido a cada poucos segundos: é ela que move o carrinho no mapa de quem pediu.
 // Parâmetros: ?convite=NICK (quem convidou), ?pedido=ID (abrir um chamado vindo do Mensagens).
 // =====================================================
-import { $, toast, abrirOpcoes, erroAmigavel, fb, eu, dados, iniciarRede } from "./rede.js?v=289";
+import { $, toast, abrirOpcoes, erroAmigavel, fb, eu, dados, iniciarRede } from "./rede.js?v=290";
 import { confirmarHF } from "./confirmar.js?v=33";
 import { ligar } from "./chamadas.js?v=49";
-import { criarMapa, buscarRota, linkNavegar } from "./mapa-vivo.js?v=8";
+import { criarMapa, buscarRota, linkNavegar } from "./mapa-vivo.js?v=9";
 import {
   SERVICOS, VEICULOS, MODALIDADES, TAMANHOS, ATIVAS, NOMES_ETAPA, CNH,
-  textoStatus, passo, expirada, distanciaKm, kmPelaRua, minutosAte, geohash, vizinhos, noBrasil, reais, textoKm, textoMin,
+  textoStatus, passo, expirada, agoraCerta, distanciaKm, kmPelaRua, minutosAte, geohash, vizinhos, noBrasil, reais, textoKm, textoMin,
   normalizarPlaca, placaOk, formatarPlaca, cnhServe, fazCorrida, notaPedido
-} from "./corridas-base.js?v=1";
-import { h, ic, icExtra, veicIcone, botao, ms, dataCurta, textoVeiculo, linha, grupo, trajeto, barraEtapas, itemPedido, PAGA, avisarSom, garantirConversa, irPara, abrirTela, semResposta, vazioRede, lerEnderecos, comEnderecos, acaoCorrida } from "./entregas-comum.js?v=55";
+} from "./corridas-base.js?v=2";
+import { h, ic, icExtra, veicIcone, botao, ms, dataCurta, textoVeiculo, linha, grupo, trajeto, barraEtapas, itemPedido, PAGA, avisarSom, garantirConversa, irPara, abrirTela, semResposta, vazioRede, lerEnderecos, comEnderecos, acaoCorrida, conferirRelogio, semServidor, ouvirSempre } from "./entregas-comum.js?v=56";
 import { vigiarGps } from "./gps.js?v=1";
 import { acompanharNaRota } from "./gps-rota.js?v=1";
 import { ligarCorridaNoApp, pararCorridaNoApp } from "./local-vivo.js?v=13";
@@ -35,7 +35,7 @@ const painel = () => $("painel");
   $("btVoltar").addEventListener("click", () => { if (history.length > 1 && document.referrer && new URL(document.referrer).origin === location.origin && !/\/(login|cadastre-se|conta|verificar-email)\.html/.test(document.referrer)) history.back(); else irPara("index.html"); });
   $("btMinhaPos").addEventListener("click", () => { if (pos) { M?.prender(); M?.irPara(pos, 16); } else pedirGps(); });
   const p = painel(); if ("ResizeObserver" in window) new ResizeObserver(() => document.documentElement.style.setProperty("--painel-h", p.offsetHeight + "px")).observe(p);
-  await lerCadastro();
+  await Promise.all([lerCadastro(), Promise.race([conferirRelogio(), new Promise((r) => setTimeout(r, 2500))])]);
   if (!cad) { telaCadastro(); return; }
   ouvirTrabalho();
   ouvirDiretos();
@@ -62,7 +62,7 @@ async function telaCadastro(editar = false) {
   // Conta verificada (selo) é obrigatória para levar pessoas e encomendas.
   if (!dados.verificado && !cad) {
     const n = h("div", "ent-nota alerta"); n.append(ic("alerta"), h("span", null, "Para levar pessoas e encomendas, sua conta precisa ser verificada (documento com foto e selfie)."));
-    frag.append(n, botao("Verificar minha conta", "ent-btn", async () => { const m = await import("./verificacao.js?v=246"); m.abrirVerificacao({ aoMudar: () => location.reload() }); }));
+    frag.append(n, botao("Verificar minha conta", "ent-btn", async () => { const m = await import("./verificacao.js?v=247"); m.abrirVerificacao({ aoMudar: () => location.reload() }); }));
     frag.appendChild(botao("Pedir uma entrega", "ent-texto", () => irPara("entregas.html")));
     p.replaceChildren(frag);
     return;
@@ -284,13 +284,15 @@ setInterval(() => { if (online) enviarPresenca(true); }, 60000);
 
 // Chamados direto para a pessoa (clientes que já conhecem ela): chegam mesmo offline (o cartão também vai pelo Mensagens).
 let pararDireto = null, avisouErro = false;
+// Refaz a parte da lista que veio desta busca (depois de uma queda, o que saiu no meio tempo não avisa que saiu).
+function trocarFonte(s, fonte) {
+  for (const [k, c] of pedidos) if (c._fonte === fonte) pedidos.delete(k);
+  for (const d of s.docs) pedidos.set(d.id, { id: d.id, ...d.data(), _fonte: fonte });
+}
 function ouvirDiretos() {
   pararDireto?.();
-  pararDireto = fb.onSnapshot(fb.query(fb.collection(fb.db, "corridas"), fb.where("status", "==", "procurando"), fb.where("paraId", "==", eu.uid), fb.limit(20)), (s) => {
-    for (const ch of s.docChanges()) {
-      if (ch.type === "removed") pedidos.delete(ch.doc.id);
-      else pedidos.set(ch.doc.id, { id: ch.doc.id, ...ch.doc.data(), _fonte: "direto" });
-    }
+  pararDireto = ouvirSempre(fb, fb.query(fb.collection(fb.db, "corridas"), fb.where("status", "==", "procurando"), fb.where("paraId", "==", eu.uid), fb.limit(20)), (s) => {
+    trocarFonte(s, "direto");
     pintarPedidos(true);
   }, erroLista);
 }
@@ -306,24 +308,23 @@ function ouvirPedidos() {
   celulaAtual = geohash(pos.lat, pos.lng, 4);
   const col = fb.collection(fb.db, "corridas");
   const aoChegar = (fonte) => (s) => {
-    for (const ch of s.docChanges()) {
-      if (ch.type === "removed") pedidos.delete(ch.doc.id);
-      else pedidos.set(ch.doc.id, { id: ch.doc.id, ...ch.doc.data(), _fonte: fonte });
-    }
+    trocarFonte(s, fonte);
     pintarPedidos(true);
   };
   // Ao trocar de região, os públicos de antes saem (os diretos ficam).
   for (const [k, c] of pedidos) if (c._fonte === "perto") pedidos.delete(k);
-  pararLista.push(fb.onSnapshot(fb.query(col, fb.where("status", "==", "procurando"), fb.where("paraId", "==", ""), fb.where("geo4", "in", vizinhos(pos.lat, pos.lng, 4)), fb.limit(60)), aoChegar("perto"), erroLista));
+  pararLista.push(ouvirSempre(fb, fb.query(col, fb.where("status", "==", "procurando"), fb.where("paraId", "==", ""), fb.where("geo4", "in", vizinhos(pos.lat, pos.lng, 4)), fb.limit(60)), aoChegar("perto"), erroLista));
 }
 function pedidosValidos() {
-  return [...pedidos.values()].filter((c) => c.status === "procurando" && !expirada(c) && c.clienteId !== eu.uid
+  return [...pedidos.values()].filter((c) => c.status === "procurando" && !expirada(c) && c.clienteId !== eu.uid && !desisti.has(c.id)
     && (online || c.paraId === eu.uid)
     && c.veiculo === cad.veiculo && cad.servicos.includes(c.servico)
     && (c.paraId === eu.uid || !pos || distanciaKm(pos, c.origem) <= (c.raioKm || 5)))
     .sort((a, b) => notaPedido(b, pos, eu.uid) - notaPedido(a, pos, eu.uid));
 }
+let aceitando = "", listaVista = ""; const desisti = new Set();
 function pintarPedidos(chegou = false) {
+  if (trabalho) return; // levando alguém: sem som, aviso nem pino de outros pedidos (a tela de espera refaz tudo ao voltar)
   const lista = $("egPedidos");
   const validos = cad?.status === "suspenso" ? [] : pedidosValidos();
   // Som só para pedido novo.
@@ -338,38 +339,59 @@ function pintarPedidos(chegou = false) {
   }
   if (!lista) return;
   topo(online ? "Online" : "Offline", online ? `${validos.length} ${validos.length === 1 ? "pedido" : "pedidos"} perto` : "", online);
+  // O GPS chama isto a cada segundo: só refaz se entrou, saiu ou mudou um pedido, senão o cartão trocava debaixo do dedo.
+  // Andando, troca apenas os textos de distância.
+  const agoraVista = JSON.stringify([online, aceitando, !!pos, validos.map((c) => [c.id, c.valor])]);
+  if (lista.childElementCount && agoraVista === listaVista) {
+    for (const c of validos) { const b = lista.querySelector(`[data-pedido="${c.id}"]`), t = b && textosDoPedido(c); if (!t) continue; [["[data-preco]", t[0]], ["[data-ate]", t[1]]].forEach(([q, x]) => { const e = b.querySelector(q); if (e.textContent !== x) e.textContent = x; }); }
+    return;
+  }
+  listaVista = agoraVista;
   lista.replaceChildren();
   if (!online) { validos.forEach((c) => lista.appendChild(cartaoPedido(c))); lista.appendChild(h("p", "ent-vazio", "Fique online para ver os pedidos perto.")); return; }
   if (!validos.length) { lista.appendChild(h("p", "ent-vazio", "Nenhum pedido perto agora. Quando chegar, toca um som.")); return; }
   validos.forEach((c) => lista.appendChild(cartaoPedido(c)));
 }
+// [pagamento e valor por km, o que é e a que distância]
+function textosDoPedido(c) {
+  const ate = pos ? kmPelaRua(pos, c.origem) : 0;
+  return [`${c.pagamento === "presente" ? "Presente (paga quem deu)" : PAGA[c.pagamento] || "Cartão"} · ${reais((c.valor || 0) / Math.max(1, (c.km || 0) + ate))}/km`,
+    [c.servico === "corrida" ? "Corrida" : c.pacote ? `${c.pacote.oque} (${TAMANHOS[c.pacote.tamanho]?.nome.toLowerCase() || ""})` : "Entrega", pos && `${textoKm(ate)} até você chegar (~${minutosAte(ate, cad.veiculo)} min)`, `${textoKm(c.km || 0)} de viagem`].filter(Boolean).join(" · ")];
+}
 function cartaoPedido(c) {
   const b = h("div", "ent-item" + (c.paraId === eu.uid ? " direto" : "")); b.dataset.pedido = c.id;
-  const ate = pos ? kmPelaRua(pos, c.origem) : 0;
+  const [preco, ate] = textosDoPedido(c), pr = h("small", null, preco), lg = h("small", null, ate); pr.dataset.preco = ""; lg.dataset.ate = "";
   const direto = c.paraId === eu.uid;
   if (direto) b.appendChild(h("span", "ent-etq ciano", `${(c.clienteNome || "Um cliente").split(" ")[0]} chamou você`));
   const lin = h("div", "lin");
-  lin.append(h("span", "valor", reais(c.valor)), h("small", null, `${c.pagamento === "presente" ? "Presente (paga quem deu)" : PAGA[c.pagamento] || "Cartão"} · ${reais((c.valor || 0) / Math.max(1, (c.km || 0) + ate))}/km`));
-  b.append(lin, trajeto(c.origem, c.destino, true),
-    h("small", null, [c.servico === "corrida" ? "Corrida" : c.pacote ? `${c.pacote.oque} (${TAMANHOS[c.pacote.tamanho]?.nome.toLowerCase() || ""})` : "Entrega", pos && `${textoKm(ate)} até você chegar (~${minutosAte(ate, cad.veiculo)} min)`, `${textoKm(c.km || 0)} de viagem`].filter(Boolean).join(" · ")));
-  const ac = botao("Aceitar", "ent-btn ok", () => aceitar(c, ac)); ac.dataset.aceitar = c.id;
+  lin.append(h("span", "valor", reais(c.valor)), pr);
+  b.append(lin, trajeto(c.origem, c.destino, true), lg);
+  const ac = botao(aceitando === c.id ? "Aceitando..." : "Aceitar", "ent-btn ok", () => aceitar(c)); ac.dataset.aceitar = c.id; ac.disabled = !!aceitando;
   b.appendChild(ac);
   b.addEventListener("click", (e) => { if (!e.target.closest("button")) M?.enquadrar([pos, c.origem, c.destino], { baixo: innerWidth >= 900 ? 0 : painel().offsetHeight }); });
   return b;
 }
 // Só um aceita: o servidor (função "corrida") confere numa transação que o pedido ainda está procurando.
-async function aceitar(c, b) {
-  b.disabled = true; b.textContent = "Aceitando...";
-  if (!pos && !(await pedirGps())) { b.disabled = false; b.textContent = "Aceitar"; toast("Para aceitar, permita a localização: quem pediu acompanha você no mapa."); return; }
+async function aceitar(c) {
+  if (aceitando || trabalho) return; // um de cada vez
+  const marcar = (id) => { aceitando = id; pintarPedidos(); };
+  marcar(c.id);
+  // Sem o GPS ligado quem pediu não veria ninguém chegando (ficou offline, o GPS desligou e a posição antiga sobrou).
+  if ((!pos || !vigia) && !(await pedirGps())) { marcar(""); toast("Para aceitar, permita a localização: quem pediu acompanha você no mapa."); return; }
   try {
     await acaoCorrida("aceitar", { id: c.id });
     avisarSom("status");
     toast("Pedido aceito! Siga para " + (c.servico === "corrida" ? "o passageiro" : "a coleta") + ".");
-  } catch (e) {
     pedidos.delete(c.id);
-    pintarPedidos();
-    toast(/aceitou antes/.test(e?.message || "") ? "Outra pessoa aceitou antes." : "Não foi possível aceitar: " + e.message);
+    setTimeout(() => marcar(""), trabalho ? 0 : 4000); // até a tela do pedido abrir, não dá para tocar em outro
+    return;
+  } catch (e) {
+    // Só some da lista o que não dá mais para pegar; sem conexão, o pedido continua ali para tentar de novo.
+    if (!semServidor(e) && /aceitou antes|venceu|outra pessoa|não atende|próprio|não encontrado/i.test(e?.message || "")) pedidos.delete(c.id);
+    if (!trabalho) toast(/aceitou antes/.test(e?.message || "") ? "Outra pessoa aceitou antes." : "Não foi possível aceitar: " + e.message);
+    if (!trabalho && !online) desligarGps();
   }
+  marcar("");
 }
 
 // =====================================================
@@ -378,18 +400,22 @@ async function aceitar(c, b) {
 let contatoJob = null, notaCliente = null;
 function ouvirTrabalho() {
   pararAtivo?.();
-  pararAtivo = fb.onSnapshot(fb.query(fb.collection(fb.db, "corridas"), fb.where("entregadorId", "==", eu.uid), fb.where("status", "in", ATIVAS), fb.limit(3)), async (s) => {
+  pararAtivo = ouvirSempre(fb, fb.query(fb.collection(fb.db, "corridas"), fb.where("entregadorId", "==", eu.uid), fb.where("status", "in", ATIVAS), fb.limit(3)), async (s) => {
     const antes = trabalho;
     const lista = s.docs.map((d) => ({ id: d.id, ...d.data() }));
     // Depois de aceitar, o endereço exato (privado/rota) troca a região aproximada.
-    trabalho = lista[0] ? comEnderecos(lista[0], enderecosJob?.id === lista[0].id ? enderecosJob.r : null) : null;
+    // Mais de um (dois aparelhos na mesma conta): fica no que já está na tela; senão, no mais antigo.
+    const este = lista.find((c) => c.id === antes?.id) || lista.sort((a, b) => ms(a.aceitaEm) - ms(b.aceitaEm))[0];
+    trabalho = este ? comEnderecos(este, enderecosJob?.id === este.id ? enderecosJob.r : null) : null;
+    if (antes && antes.id !== trabalho?.id) document.querySelectorAll(".ent-folha[data-pin]").forEach((f) => f.fechar()); // o PIN era de outro pedido
     if (trabalho && (!antes || antes.id !== trabalho.id)) {
       contatoJob = null; soltarSeguidor(); notaCliente = null;
       const idJob = trabalho.id;
       lerEnderecos(fb, idJob).then((r) => { if (!r) return; enderecosJob = { id: idJob, r }; if (trabalho?.id === idJob) { trabalho = comEnderecos(trabalho, r); telaTrabalho(); } });
       fb.getDoc(fb.doc(fb.db, "corridas", trabalho.id, "privado", "contato")).then((x) => { contatoJob = x.data() || null; if (trabalho) telaTrabalho(); }).catch(() => {});
       M?.nomes().filter((n) => n.startsWith("ped_")).forEach((n) => M.tirar(n));
-      if (!pos) await pedirGps();
+      if (!$("egAvancar")) telaTrabalho(); // antes do GPS: a pergunta da localização não segura a tela
+      if (!pos || !vigia) await pedirGps();
       enviarPresenca(true);
       enviarPosicao(true);
       // No app, o próprio Android continua mandando a posição com a tela apagada ou no Waze. Sem isso, a página manda.
@@ -405,7 +431,7 @@ function ouvirTrabalho() {
       try {
         const fim = await fb.getDoc(fb.doc(fb.db, "corridas", antes.id));
         const f = fim.data();
-        if (f?.status === "cancelada") { avisarSom("status"); toast(`${f.canceladaPor === "cliente" ? "Quem pediu cancelou" : "Pedido cancelado"}${f.motivo ? ": " + f.motivo : ""}.`); }
+        if (f?.status === "cancelada" && f.canceladaPor !== "entregador") { avisarSom("status"); toast(`${f.canceladaPor === "cliente" ? "Quem pediu cancelou" : "Pedido cancelado"}${f.motivo ? ": " + f.motivo : ""}.`); }
         if (f?.status === "concluida") { telaFim({ id: antes.id, ...f }); return; }
       } catch {}
       telaPainel();
@@ -503,7 +529,7 @@ function telaTrabalho() {
   if (c.pagamento === "presente") r.appendChild(h("span", null, "É um presente: paga quem deu."));
   if (contatoJob?.obs) r.appendChild(h("p", "ent-recado", contatoJob.obs));
   frag.appendChild(r);
-  const esperou = Date.now() - ms(c.chegouEm), tel = contatoJob?.telefone ? contatoJob.telefone.replace(/[^\d+]/g, "") : "";
+  const esperou = agoraCerta() - ms(c.chegouEm), tel = contatoJob?.telefone ? contatoJob.telefone.replace(/[^\d+]/g, "") : "";
   frag.appendChild(grupo(
     linha(corrida ? "Passageiro" : "Quem pediu", c.clienteNome || ""),
     !corrida && contatoJob?.nome && !tel && linha("Quem recebe", contatoJob.nome),
@@ -521,6 +547,8 @@ function telaTrabalho() {
   atualizarEtaJob(); pintarSinal();
   enquadrarEu(); setTimeout(enquadrarEu, 700); // só agora o painel tem a altura certa
 }
+// Esperando no local: a contagem dos 5 minutos anda e a opção de cancelar aparece sozinha.
+setInterval(() => { if (trabalho?.status === "chegou" && !document.hidden && agoraCerta() - ms(trabalho.chegouEm) < 7 * 60000) telaTrabalho(); }, 30000);
 async function avancar(status, pin = "") {
   const c = trabalho; if (!c) return;
   const bt = $("egAvancar"); if (bt) bt.disabled = true;
@@ -538,7 +566,8 @@ async function avancar(status, pin = "") {
 }
 function pedirPin(status) {
   const corrida = trabalho.servico === "corrida";
-  const { corpo, fechar } = abrirTela(corrida ? "PIN do passageiro" : "PIN da entrega");
+  const { folha, corpo, fechar } = abrirTela(corrida ? "PIN do passageiro" : "PIN da entrega");
+  folha.dataset.pin = ""; folha.dataset.semPerguntar = "1";
   corpo.appendChild(h("p", "ent-sub", corrida ? "Peça ao passageiro o código de 4 números que aparece no app dele." : "Peça o código de 4 números a quem recebe."));
   const l = h("label", "ent-campo"); l.appendChild(h("span", null, "Código"));
   const i = h("input"); i.inputMode = "numeric"; i.maxLength = 4; i.className = "eg-pin-campo"; i.id = "egPin"; i.autocomplete = "one-time-code";
@@ -559,7 +588,7 @@ function desistir() {
     titulo: "Desistir deste pedido?", texto: "O pedido volta a procurar outra pessoa. Desistir muitas vezes pode tirar você dos próximos pedidos.", ok: "Desistir", icone: "alerta",
     aoConfirmar: async () => {
       const c = trabalho; if (!c) return;
-      try { await acaoCorrida("desistir", { id: c.id }); } catch (e) { toast("Não foi possível: " + e.message); }
+      try { await acaoCorrida("desistir", { id: c.id }); desisti.add(c.id); pedidos.delete(c.id); } catch (e) { toast("Não foi possível: " + e.message); }
     }
   });
 }
@@ -588,7 +617,8 @@ function telaFim(c) {
       b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg>';
       b.addEventListener("click", async () => {
         est.querySelectorAll("button").forEach((x, k) => x.classList.toggle("on", k < n));
-        try { await acaoCorrida("avaliarCliente", { id: c.id, nota: n }); toast("Obrigado!"); } catch (e) { toast("Não foi possível: " + e.message); }
+        est.querySelectorAll("button").forEach((x) => (x.disabled = true));
+        try { await acaoCorrida("avaliarCliente", { id: c.id, nota: n }); toast("Obrigado!"); } catch (e) { est.querySelectorAll("button").forEach((x) => (x.disabled = false)); toast("Não foi possível: " + e.message); }
       });
       est.appendChild(b);
     }

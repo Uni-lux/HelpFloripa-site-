@@ -83,7 +83,13 @@ export const pinEm = (servico) => (servico === "corrida" ? "embarque" : "entrega
 // Pedido sem ninguém aceitar some da lista dos entregadores depois de 40 minutos.
 export const VALIDADE_MIN = 40;
 const tsMs = (t) => (t?.toMillis ? t.toMillis() : typeof t === "number" ? t : t instanceof Date ? t.getTime() : 0);
-export const expirada = (c, agora = Date.now()) => c?.status === "procurando" && tsMs(c.criadoEm) > 0 && agora - tsMs(c.criadoEm) > VALIDADE_MIN * 60000;
+// Quem aceitou desistiu: o prazo recomeça (procurandoEm), senão o pedido voltava a procurar já vencido.
+export const procuraDesde = (c) => Math.max(tsMs(c?.criadoEm), tsMs(c?.procurandoEm));
+// Relógio do aparelho errado: com uma hora a mais, todo pedido parecia vencido. A página acerta o desvio (entregas-comum.js).
+let desvioRelogio = 0;
+export const acertarRelogio = (desvio) => { desvioRelogio = Number.isFinite(desvio) && Math.abs(desvio) > 60000 ? desvio : 0; };
+export const agoraCerta = () => Date.now() + desvioRelogio;
+export const expirada = (c, agora = agoraCerta()) => c?.status === "procurando" && procuraDesde(c) > 0 && agora - procuraDesde(c) > VALIDADE_MIN * 60000;
 
 // Raio de busca: começa perto e aumenta sozinho se ninguém aceitar (quem pede pode aumentar também).
 export const RAIOS = [5, 10, 20, 40];
