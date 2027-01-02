@@ -1,7 +1,7 @@
 # Área: Início, vitrines, negócios, planos, pagamento, avaliações e reclamações
 
 Arquivos: inicio.js inicio.css index.html busca-inicio.js busca.js vitrine.js vitrine.css vitrines-app.css categoria.js categoria.css capa-tipo.js nome-imovel.js negocios.js negocios.css negocios.html insights-negocio.js estat-negocio.js planos.js planos-base.js pix.js qr.js valor-br.js relevancia.js por-local.js perto.js local-escolhido.js como-chegar.js copia-lista.js avaliacoes.js queixas.js reclamacoes*.* avisos-reclamacoes.js servicos.html delivery.html shopping.html imoveis.html saude.html automotivo.html saude-dados.js functions/negocios.js functions/planos.js functions/pagamentos.js functions/avaliacoes.js cartoes-op.js fuso.js qrcode-gerador.js
-Testes: t-negocios t-negocios-servidor t-planos-servidor t-pagamento-dobro t-pedido t-aval t-inicio-novo t-inicio-aba t-inicio-cartoes t-inicio-app t-inicio-melhores t-vitrines-padrao t-vitrines-app t-cartoes-inteiros t-nome-imovel t-limites-dia t-reclamacoes-app t-reclamacoes-escala t-relevancia
+Testes: t-negocios t-negocios-servidor t-planos-servidor t-pagamento-dobro t-pedido t-aval t-inicio-novo t-inicio-aba t-inicio-cartoes t-inicio-app t-inicio-melhores t-vitrines-padrao t-vitrines-app t-cartoes-inteiros t-nome-imovel t-limites-dia t-reclamacoes-app t-reclamacoes-escala t-relevancia t-paginas-rapidas
 
 ## Onde estamos (01/01/2027)
 - Início é a 1ª aba da rede, com busca única; lê o Brasil e também a cidade e o estado da pessoa. É tela do app (`ligarTelaNativa` em inicio.js; ajustes em `.ini-app`, vitrines-app.css). As 6 vitrines também são telas do app (`ligarNoApp` em vitrine.js; ajustes em `.vt-nat`): Freelances, Delivery, Shopping, Imóveis, Saúde e Automotivo.

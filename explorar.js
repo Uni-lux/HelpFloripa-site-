@@ -11,18 +11,18 @@ import {
   $, el, icone, ms, toast, pintarAvatar, urlSegura, nomeCidade, fb, eu, dados, meusSeguindo, escondido, silenciado, ganchos,
   obterPerfil, linhaPessoa, botaoSeguir, fotosDoPost, lerResumosEstrelas, minhaRede, jaVisto, definirOrigem, origemAtual, pilha,
   abrirCompositor, protegerSe, criarFolha, abrirFolha, abrirOpcoes, adiantarNumeros
-} from "./rede.js?v=290";
-import { flashesCarregados, mapaDoLugar, abrirFlashPorId } from "./stories.js?v=261";
+} from "./rede.js?v=291";
+import { flashesCarregados, mapaDoLugar, abrirFlashPorId } from "./stories.js?v=262";
 import { comoChegar } from "./como-chegar.js?v=21";
 import { afinidade } from "./gosto.js?v=2";
 import { buscarNoServidor } from "./busca.js?v=1";
-import { postsDoEstado, pesoRegiao, RECENTES_PAIS } from "./regiao.js?v=10";
-import { buscarPessoas, pessoasRecentes, semAcento } from "./pessoas.js?v=11";
-import { docsComValidade, docsPorIds } from "./leituras.js?v=9";
+import { postsDoEstado, pesoRegiao, RECENTES_PAIS } from "./regiao.js?v=11";
+import { buscarPessoas, pessoasRecentes, semAcento } from "./pessoas.js?v=12";
+import { docsComValidade, docsPorIds, leitorRapido } from "./leituras.js?v=10";
 import { capaDaArea, categoriaDaCapa } from "./capa-tipo.js?v=3";
 import { ordenarJusto, dadosNegocio } from "./relevancia.js?v=5";
-import { lerResumos, media } from "./avaliacoes.js?v=35";
-import { CATEGORIAS, CORES_TIPO, NOMES_TIPO, PAGINA_TIPO, nomeCategoria, nomeCat, categoriasDe } from "./vitrine.js?v=189";
+import { lerResumos, media } from "./avaliacoes.js?v=36";
+import { CATEGORIAS, CORES_TIPO, NOMES_TIPO, PAGINA_TIPO, nomeCategoria, nomeCat, categoriasDe } from "./vitrine.js?v=190";
 import { fimDaEnquete } from "./enquetes.js?v=7";
 import { minhaPosicao, comDistancia, textoDistancia, distanciaKm } from "./perto.js?v=3";
 import { semPausados, corDoPlano, lerPlano, classePlano, planosDosDonos, nivelPlano } from "./planos-base.js?v=18";
@@ -30,7 +30,7 @@ import { lerComunidade, cartaoComunidade, filtrosComunidade, comunidadeNoAr } fr
 import { combinaPublico, leitorDe } from "./publico-alvo.js?v=1";
 import { lerLocal as lugarEscolhido } from "./local-escolhido.js?v=3";
 import { maisNovo, haNovidade } from "./novidades.js?v=1";
-import { segurarTile, abrirPreviaPub } from "./previa-pub.js?v=23";
+import { segurarTile, abrirPreviaPub } from "./previa-pub.js?v=24";
 
 const DIARIO_VALIDADE = 3 * 60000, DIA = 864e5, HORA = 3600e3;
 // Público da publicação: quem não está no público não vê no Explorar (publico-alvo.js). A posição entra quando chega.
@@ -50,12 +50,12 @@ const linkPost = (p) => `feed.html?post=${encodeURIComponent(p.id)}`;
 // ---------- dados (lidos uma vez e guardados) ----------
 // As mesmas publicações recentes dos Principais (mesma consulta e mesma chave no aparelho).
 let postsP = null, postsEm = 0, ultimoDoc = null, acabouAntigas = false;
-function postsRecentes() {
+function postsRecentes(ler = docsComValidade) {
   if (postsP && Date.now() - postsEm < DIARIO_VALIDADE) return postsP;
   postsEm = Date.now();
   const q = fb.query(fb.collection(fb.db, "diario"), fb.orderBy("criadoEm", "desc"), fb.limit(RECENTES_PAIS));
   // Junto com as recentes do país, as recentes do seu estado (regiao.js), sem repetir.
-  return (postsP = Promise.all([docsComValidade(fb, "diario-principais", q, DIARIO_VALIDADE), postsDoEstado(fb, regiaoEu().uf)])
+  return (postsP = Promise.all([ler(fb, "diario-principais", q, DIARIO_VALIDADE), postsDoEstado(fb, regiaoEu().uf, undefined, ler)])
     .then(([s, doEstado]) => { const ja = new Set(s.docs.map((d) => d.id)); return { docs: s.docs, mais: doEstado.filter((p) => !ja.has(p.id)), size: s.size }; })
     .then((s) => (ultimoDoc = s.docs.at(-1) || null, s.size < RECENTES_PAIS && (acabouAntigas = true), [...s.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) })), ...s.mais]).filter((p) => !escondido(p.autorId) && !postOculto(p)))
     .catch((e) => { postsP = null; console.warn("Explorar:", e); return []; }));
@@ -349,8 +349,19 @@ async function encherAba() {
 export async function abrirExplorar() {
   pintarAbasExp();
   if (Date.now() - feitoEm < 3 * 60000) return;
-  feitoEm = Date.now();
-  const lista = await postsRecentes();
+  const vez = feitoEm = Date.now();
+  // Abre com a cópia do aparelho; a lista do servidor entra por trás, só se a pessoa ainda não mexeu na página.
+  const rapido = leitorRapido();
+  const lista = await postsRecentes(rapido.ler);
+  rapido.terminar();
+  rapido.pronto.then(async (usou) => {
+    if (!usou || feitoEm !== vez) return;
+    postsP = null; acabouAntigas = false; const nova = await postsRecentes(), cara = (l) => l.map((p) => p.id).join();
+    if (!nova.length || feitoEm !== vez || cara(nova) === cara(lista) || scrollY > 60 || abaExp !== "voce" || !$("exploraGrade").getClientRects().length) return;
+    await lerResumosEstrelas(nova.map((p) => p.id)).then((r) => { resumosPosts = r; }).catch(() => {});
+    if (feitoEm !== vez || scrollY > 60 || abaExp !== "voce") return;
+    assuntos = contarAssuntos(nova); postsDestaque = nova; pintarDestaques(); feitas.clear(); feitas.add("voce");
+  }).catch(() => {});
   assuntos = contarAssuntos(lista);
   // As curtidas entram na ordem da grade e do Em alta; se demorarem, a grade aparece sem elas.
   const curtidas = lerResumosEstrelas(lista.map((p) => p.id)).then((r) => { resumosPosts = r; }).catch(() => {});
@@ -881,7 +892,7 @@ function tilePost(p, r, grande) {
   const tipo = tipoPost(p);
   const a = el("a", "exp-tile" + (grande ? " grande" : "") + (tipo === "textos" ? " texto" : "")); a.href = linkPost(p);
   // Toque: abre a publicação na tela do Explorar, com as parecidas embaixo; vídeo abre na tela cheia dos Vídeos. Segurar: a prévia grande.
-  const abrir = () => { if (tipo === "videos") import("./reels.js?v=208").then((m) => m.abrirReels({ lista: postsDestaque, oculto: postOculto, comecarEm: p.id })).catch(() => abrirVisor(p)); else abrirVisor(p); };
+  const abrir = () => { if (tipo === "videos") import("./reels.js?v=209").then((m) => m.abrirReels({ lista: postsDestaque, oculto: postOculto, comecarEm: p.id })).catch(() => abrirVisor(p)); else abrirVisor(p); };
   a.addEventListener("click", (e) => { if (!cartaoPost || e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); abrir(); });
   segurarTile(a, () => abrirPreviaPub(p, { autor: null, abrir }));
   a.setAttribute("aria-label", `Publicação de ${p.nome || "alguém"}`);

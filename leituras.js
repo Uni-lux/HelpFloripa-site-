@@ -85,6 +85,11 @@ export async function docsPorIds(fbx, colecao, ids, validade, { velho = 0, aoAtu
   return r;
 }
 
+// A cópia vazia de uma consulta que o SERVIDOR respondeu vazia há pouco (marca n = 0) vale como resposta: sai com
+// metadata.fromCache = false. Antes as vitrines e as Reclamações sem nada diziam "Não deu para carregar" ao reabrir, com a
+// internet boa (02/01/2027). Aparelho sem internet: continua fromCache, e a página não diz "nenhum".
+const confirmada = (s) => (s.size || navigator.onLine === false ? s : Object.create(s, { metadata: { value: { fromCache: false, hasPendingWrites: false } } }));
+
 // Uma consulta. chave: nome curto e único para ela.
 // velho (ms): passou da validade mas a cópia tem menos que isso → devolve a cópia NA HORA e busca o servidor por trás
 // (como os apps grandes: abre com o que já tinha e atualiza depois); aoAtualizar(snap) recebe a versão do servidor.
@@ -101,7 +106,7 @@ export async function docsComValidade(fbx, chave, q, validade, { velho = 0, aoAt
     return s.size >= (m.n || 0) ? s : null; // faltou algo no aparelho: melhor buscar de novo
   };
   if (valido(m, validade) && fbx.getDocsFromCache) {
-    try { const s = await daCopia(); if (s) return s; } catch {}
+    try { const s = await daCopia(); if (s) return m.n === 0 ? confirmada(s) : s; } catch {}
   } else if (velho && valido(m, velho) && fbx.getDocsFromCache) {
     try {
       const s = await daCopia();

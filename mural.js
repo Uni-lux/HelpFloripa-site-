@@ -6,16 +6,16 @@
 // chamar no chat acontecem lá (comunidade.html?novo=TIPO&volta=mural · ?item=ID). Sem venda e sem cobrança.
 // Leituras: cidade → estado → Brasil (por-local.js, mesmo cache da comunidade.html) e os perfis dos autores em lote.
 // =====================================================
-import { ligarPuxar } from "./puxar-atualizar.js?v=31";
+import { ligarPuxar } from "./puxar-atualizar.js?v=32";
 import { maisNovo, marcoOu, haNovidade, pilulaNovidades, conferirDeTempos } from "./novidades.js?v=1";
-import { $, el, toast, fb, eu, dados, escondido, iniciarRede, montarBarraRede, pintarBarraRede, ouvirAvisos, abrirFolha, fecharFolha, abrirOpcoes, nomeCurto, ganchos } from "./rede.js?v=290";
+import { $, el, toast, fb, eu, dados, escondido, iniciarRede, montarBarraRede, pintarBarraRede, ouvirAvisos, abrirFolha, fecharFolha, abrirOpcoes, nomeCurto, ganchos } from "./rede.js?v=291";
 import { CAT_COM, comunidadeNoAr, iconeCom } from "./comunidade-cartao.js?v=4";
 import { lerPorLocal } from "./por-local.js?v=2";
-import { docsComValidade, docsPorIds, buscarDeNovo, leitorRapido } from "./leituras.js?v=9";
+import { docsComValidade, docsPorIds, buscarDeNovo, leitorRapido } from "./leituras.js?v=10";
 import { lerLocal, rotuloLocal, escolherLocal, aoMudarLocal, atualizarPeloGps, salvarLocal, marcarManual } from "./local-escolhido.js?v=3";
 import { buscarNoServidor, semAcento } from "./busca.js?v=1";
 import { minhaPosicao, comDistancia, textoDistancia, pedirLocalizacao, esquecerPosicao, posicaoGuardada } from "./perto.js?v=3";
-import { segurarTile } from "./previa-pub.js?v=23";
+import { segurarTile } from "./previa-pub.js?v=24";
 import { ligarTelaNativa } from "./tela-nativa.js?v=25";
 
 const POR_VEZ = 20;
@@ -297,7 +297,7 @@ async function trocarLugar() {
 // em vez de trocar para a página comunidade.html. Os links antigos (comunidade.html?item=ID / ?novo=TIPO) continuam nos
 // cartões para "abrir em nova aba" e compartilhar, mas o toque é tratado aqui.
 let com = null;
-const carregarCom = () => (com ||= import("./comunidade.js?v=161").then(async (m) => {
+const carregarCom = () => (com ||= import("./comunidade.js?v=162").then(async (m) => {
   await m.prepararEmbutido({ fb, eu, perfil: dados, opcoes: abrirOpcoes, avisar: toast, aoMudar: () => {
     if ($("folhaMeus").classList.contains("aberta")) pintarMeus();
     buscarDeNovo(); Promise.all([carregar(), carregarMeus()]).then(pintarTudo).catch(() => {});

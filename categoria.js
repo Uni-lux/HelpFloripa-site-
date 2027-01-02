@@ -14,11 +14,11 @@ import { buscarReclamacoes } from "./avisos-reclamacoes.js?v=18";
 import { avisoPlano } from "./planos-base.js?v=18";
 import { ouvirItensEquipe } from "./avisos-equipe.js?v=3";
 import { enquetesEncerradas } from "./enquetes.js?v=7";
-import "./painel-avisos.js?v=93"; // o sino abre o painel de notificações na própria página
+import "./painel-avisos.js?v=94"; // o sino abre o painel de notificações na própria página
 import "./chat-gaveta.js?v=6";
 import "./sem-menu-imagem.js?v=15"; // segurar a foto não abre o menu de baixar/compartilhar
 import "./fotos-suaves.js?v=2"; // fotos entram suaves
-import { docComValidade } from "./leituras.js?v=9"; // "Mensagens" abre as conversas por cima da página, sem sair dela
+import { docComValidade } from "./leituras.js?v=10"; // "Mensagens" abre as conversas por cima da página, sem sair dela
 
 const $ = (id) => document.getElementById(id);
 

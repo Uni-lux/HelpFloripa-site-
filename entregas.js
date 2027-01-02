@@ -8,7 +8,7 @@
 // ?conversa=ID, ?entregador=UID (chamar uma pessoa específica).
 // =====================================================
 import { copiarTexto } from "./copiar.js?v=1";
-import { $, toast, abrirOpcoes, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem } from "./rede.js?v=290";
+import { $, toast, abrirOpcoes, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem } from "./rede.js?v=291";
 import { confirmarHF } from "./confirmar.js?v=33";
 import { ligar } from "./chamadas.js?v=49";
 import { criarMapa, buscarRota, buscarEndereco, enderecoDoPonto } from "./mapa-vivo.js?v=9";
@@ -18,6 +18,7 @@ import {
   geohash, vizinhos, gerarPin, noBrasil, reais, textoKm, textoMin, formatarPlaca
 } from "./corridas-base.js?v=2";
 import { h, ic, icExtra, veicIcone, botao, ms, hora, textoVeiculo, avatar, avisarSom, lerGps, garantirConversa, irPara, abrirTela, semResposta, vazioRede, aproximar, linha, grupo, trajeto, barraEtapas, itemPedido, PAGA, pontoExato, lerEnderecos, comEnderecos, acaoCorrida, conferirRelogio, semServidor, ouvirSempre } from "./entregas-comum.js?v=56";
+import { anotarVazia, eraVazia } from "./rapido.js?v=2";
 import { acompanharNaRota } from "./gps-rota.js?v=1";
 import { EM_BREVE, pararComEmBreve } from "./em-breve.js?v=4";
 if (EM_BREVE.corridas) await pararComEmBreve("Entregas e corridas", "Pedir corrida e enviar entregas pelo Help Floripa chega na próxima atualização.");
@@ -38,6 +39,8 @@ const painel = () => $("painel");
 (async () => {
   try { await iniciarRede(); }
   catch (e) { painel().replaceChildren(h("p", "ent-sub", e.message || "Entre na sua conta.")); return; }
+  // O pedido em andamento é procurado enquanto o mapa se monta (antes um esperava o outro).
+  const emAndamento = params.get("id") ? null : fb.getDocs(fb.query(fb.collection(fb.db, "corridas"), fb.where("clienteId", "==", eu.uid), fb.where("status", "in", ["procurando", ...ATIVAS]), fb.limit(3))).catch(() => null);
   try { M = await criarMapa($("mapa")); }
   catch { $("mapa").classList.add("sem-mapa"); }
   ligarTopo();
@@ -52,16 +55,24 @@ const painel = () => $("painel");
   });
   if (params.get("id")) { acompanhar(params.get("id")); return; }
   // Pedido em andamento: abre direto nele (como nos apps de corrida).
-  try {
-    const q = fb.query(fb.collection(fb.db, "corridas"), fb.where("clienteId", "==", eu.uid), fb.where("status", "in", ["procurando", ...ATIVAS]), fb.limit(3));
-    const s = await fb.getDocs(q);
+  // Há pouco não havia nenhum: a tela de pedir já abre e a conferência termina por trás.
+  const kv = "corrida-" + eu.uid;
+  const achar = emAndamento.then(async (s) => {
+    if (!s) return null;
+    if (!s.metadata.fromCache) anotarVazia(kv, !s.docs.length);
+    if (!s.docs.length) return null;
     await Promise.race([relogioCerto, new Promise((r) => setTimeout(r, 2500))]);
     const abertos = s.docs.map((d) => ({ id: d.id, ...d.data() })), vivo = abertos.find((c) => ATIVAS.includes(c.status)) || abertos.find((c) => !expirada(c));
     // Venceram sem ninguém aceitar: encerra, senão contavam no limite de pedidos abertos.
     if (!s.metadata.fromCache) abertos.filter((c) => expirada(c)).forEach((c) => acaoCorrida("cancelar", { id: c.id, motivo: "Ninguém aceitou a tempo" }).catch(() => {}));
-    if (vivo) { toast("Você tem um pedido em andamento"); acompanhar(vivo.id); return; }
-  } catch {}
+    return vivo || null;
+  }).catch(() => null);
+  let cedo = null; // chegou antes de a tela de pedir abrir
+  const ir = (vivo) => { toast("Você tem um pedido em andamento"); acompanhar(vivo.id); };
+  if (navigator.onLine !== false && eraVazia(kv, 10 * 60000)) achar.then((vivo) => { if (vivo && vista === "pedir") ir(vivo); else cedo = vivo; });
+  else { const vivo = await achar; if (vivo) { ir(vivo); return; } }
   await prepararParametros();
+  if (cedo) { ir(cedo); return; }
   mostrarPedir();
 })();
 
@@ -642,6 +653,7 @@ async function pedidoRecente(desde) {
 // =====================================================
 let ultimoStatus = "", timerRaio = 0, timerSinal = 0, papel = "", enderecosPedido = null;
 function acompanhar(id) {
+  anotarVazia("corrida-" + eu.uid, false); // a próxima abertura espera o servidor e vai direto para o pedido
   vista = "acompanhar";
   clearInterval(timerPerto); timerPerto = 0;
   M?.tirarTodosMenos(["eu"]); M?.tirarRota(); M?.tirarRadar();

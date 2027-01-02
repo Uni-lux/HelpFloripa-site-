@@ -17,9 +17,9 @@
 // Avisos da equipe (avisos/{id}); ?aviso=ID abre um aviso e ?chamado=ID um chamado
 // (links das notificações). Abrir marca como lido (avisos.lidoEm / usuarios.suporteLido).
 // =====================================================
-import { $, el, icone, toast, erroAmigavel, abrirFolha, fecharFolha, abrirOpcoes, linhaPessoa, fb, eu, dados, iniciarRede } from "./rede.js?v=290";
+import { $, el, icone, toast, erroAmigavel, abrirFolha, fecharFolha, abrirOpcoes, linhaPessoa, fb, eu, dados, iniciarRede } from "./rede.js?v=291";
 import { SUPORTE, seloOficial, fotoSuporte, marcarChamadoLido } from "./avisos-equipe.js?v=3";
-import { buscarPessoas } from "./pessoas.js?v=11";
+import { buscarPessoas } from "./pessoas.js?v=12";
 import { abrirDenuncia } from "./denuncias.js?v=35";
 import { irPagina, ligarQuadro } from "./quadro-rede.js?v=7";
 import { ligarDeslizarFlash } from "./deslizar-flash.js?v=32";
