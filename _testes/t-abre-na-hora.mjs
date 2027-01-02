@@ -1,81 +1,58 @@
-// Abas da rede abrindo NA HORA com o que o aparelho já tem (19/12/2026, pedido dele: "como no WhatsApp/Instagram").
-// Antes, depois de 10–15 min sem abrir, cada aba esperava a internet (bloqueios, quem você segue, perfis) antes de
-// mostrar qualquer coisa; o Diário no filtro "Seguindo" sempre mostrava o esqueleto; o Mensagens dizia "Nenhuma conversa
-// ainda" antes das conversas chegarem.
-// Uso: node t-abre-na-hora.mjs (rodar seed.mjs antes)
+// Início, Help e Presentes abrindo na hora (02/01/2027), com o banco atrasado de propósito (350 ms).
+// Uso: emulador + node servidor-csp.mjs → seed.mjs → node t-abre-na-hora.mjs [inicio|listas|falhas]
 process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8085";
-import { initializeApp } from "firebase-admin/app"; import { getFirestore, Timestamp } from "firebase-admin/firestore";
-import { navegador, entrar, USUARIOS as U } from "./nav.mjs";
-initializeApp({ projectId: "demo-hf" }); const db = getFirestore();
+import { initializeApp } from "firebase-admin/app";
+import { getFirestore, Timestamp } from "firebase-admin/firestore";
+import { navegador, entrar, USUARIOS as U, BASE } from "./nav.mjs";
+const db = getFirestore(initializeApp({ projectId: "demo-hf" })), parte = process.argv[2] || "";
 const ok = (c, t) => { console.log(c ? "  ✔" : "  ✘", t); if (!c) process.exitCode = 1; };
-const T = (min) => Timestamp.fromMillis(Date.now() - min * 60000);
-for (let k = 0; k < 4; k++) await db.doc(`diario/anh${k}`).set({ autorId: U.bruno, nome: "Bruno", texto: `Publicação do Bruno ${k}`, tipo: "texto", autorUf: "SC", autorIbge: 4205407, criadoEm: T(k * 5 + 1) });
-await db.doc(`relacoes/${U.ana}_${U.bruno}`).set({ tipo: "seguir", seguidorId: U.ana, alvoId: U.bruno, criadoEm: Timestamp.now() });
-const conv = [U.ana, U.bruno].sort().join("_");
-await db.doc(`conversas/${conv}`).set({ participantes: [U.ana, U.bruno].sort(), ultimaMensagem: "Oi, tudo bem?", ultimoRemetente: U.bruno, atualizadoEm: T(2), criadoEm: T(60) }, { merge: true });
-const loc = { cidade: "Florianópolis", uf: "SC", cidadeIbge: 4205407, status: "disponivel" };
-for (let k = 0; k < 3; k++) await db.doc(`comunidade/anh${k}`).set({ ...loc, donoId: U.bruno, categoria: "doacao", bairro: "Centro", titulo: `Doação rápida ${k}`, descricao: "Retirar no fim de semana.", criadoEm: T(k + 1), atualizadoEm: T(k + 1) });
+const w = (ms) => new Promise((r) => setTimeout(r, ms)), vale = (p) => !parte || parte === p;
+let atraso = 350, cair = false;
+async function abrir(quem, op = {}) {
+  const n = await navegador({ mobile: true });
+  await n.ctx.route(/127\.0\.0\.1:(8085|9099|5001)/, async (r) => { await w(atraso); (cair ? r.abort() : r.continue()).catch(() => {}); });
+  if (op.semGps) await n.ctx.addInitScript(() => { navigator.geolocation.getCurrentPosition = () => {}; }); // pergunta aberta, a pessoa não respondeu
+  const p = await entrar(n.ctx, quem, "index.html"); n.erros = []; p.on("pageerror", (e) => n.erros.push(e.message)); await w(800);
+  return { ...n, p };
+}
+const quando = async (p, pag, texto, prazo = 9000) => { await p.goto("about:blank"); await p.goto(BASE + pag); try { await p.waitForFunction((t) => getComputedStyle(document.documentElement).visibility !== "hidden" && document.querySelector("main")?.innerText.includes(t), texto, { timeout: prazo, polling: 30 }); return p.evaluate(() => Math.round(performance.now())); } catch { return 99999; } };
+const main = (p) => p.evaluate(() => document.querySelector("main").innerText.replace(/\s+/g, " "));
 
-const erros = [];
-const A = await navegador({ mobile: true });
-const p = await entrar(A.ctx, "ana", "feed.html");
-p.on("pageerror", (e) => erros.push(e.message));
-// 1ª visita de cada aba (enche a cópia do aparelho), com o Diário no "Seguindo"
-await p.evaluate(() => localStorage.setItem("hf-filtro-diario", "seguindo"));
-await p.goto("http://127.0.0.1:5057/feed.html");
-await p.waitForSelector("#listaFeed .post-card", { timeout: 25000 }); await p.waitForTimeout(1500);
-ok(await p.evaluate(() => !!localStorage.getItem("hf-diario-ultimos-" + window.firebaseAuth.currentUser.uid + "-seguindo")), "lista do “Seguindo” guardada no aparelho");
-await p.goto("http://127.0.0.1:5057/usuarios.html"); await p.waitForSelector("#gradePosts .tile, #gradePosts > *", { timeout: 25000 }).catch(() => {}); await p.waitForTimeout(1500);
-await p.goto("http://127.0.0.1:5057/mensagens.html"); await p.waitForSelector("#listaConversas .conv-item", { timeout: 25000 }); await p.waitForTimeout(1500);
-await p.goto("http://127.0.0.1:5057/mural.html"); await p.waitForSelector(".mu-post", { timeout: 25000 }); await p.waitForTimeout(1500);
-
-// O app ficou fechado 2 horas: todas as validades venceram.
-await p.evaluate(() => {
-  const m = JSON.parse(localStorage.getItem("hf-validade") || "{}");
-  for (const k of Object.keys(m)) { const v = m[k]; if (typeof v === "number") m[k] = v - 2 * 36e5; else v.em -= 2 * 36e5; }
-  localStorage.setItem("hf-validade", JSON.stringify(m));
-});
-// Internet lenta: toda resposta do servidor atrasada 4 s.
-const LENTO = /127\.0\.0\.1:8085\/.*(Listen|Write)\/channel/;
-await A.ctx.route(LENTO, async (r) => { await new Promise((ok) => setTimeout(ok, 4000)); r.continue().catch(() => {}); });
-const medir = async (url, sel, extra) => {
-  const t0 = Date.now();
-  await p.goto("http://127.0.0.1:5057/" + url, { waitUntil: "commit" });
-  if (extra) await extra();
-  return p.waitForSelector(sel, { timeout: 15000 }).then(() => Date.now() - t0).catch(() => null);
-};
-let vazioAntes = false;
-const tDiario = await medir("feed.html", "#listaFeed .post-card");
-ok(tDiario !== null && tDiario < 3500, `Diário no “Seguindo” abre com a cópia (${tDiario} ms, servidor atrasado 4 s)`);
-const tPerfil = await medir("usuarios.html", "#conteudo:not([hidden])");
-ok(tPerfil !== null && tPerfil < 3500, `Perfil abre sem “Carregando o perfil...” (${tPerfil} ms)`);
-const tGrade = await p.waitForSelector("#gradePosts .tile, #gradePosts [data-id]", { timeout: 15000 }).then(() => true).catch(() => false);
-const tMsg = await medir("mensagens.html", "#listaConversas .conv-item[data-outro], #listaConversas .conv-item", async () => {
-  // Enquanto não chega nada: esqueleto, nunca "Nenhuma conversa ainda".
-  const fim = Date.now() + 2500;
-  while (Date.now() < fim) {
-    const t = await p.evaluate(() => document.getElementById("listaConversas")?.textContent || "").catch(() => "");
-    if (/Nenhuma conversa ainda/.test(t)) { vazioAntes = true; break; }
-    if (await p.locator("#listaConversas .conv-item").count().catch(() => 0)) break;
-    await p.waitForTimeout(80);
-  }
-});
-ok(tMsg !== null && tMsg < 3500, `Mensagens abre com as conversas (${tMsg} ms)`);
-ok(!vazioAntes, "Mensagens não mostra “Nenhuma conversa ainda” antes de carregar");
-const tMural = await medir("mural.html", ".mu-post");
-ok(tMural !== null && tMural < 3500, `Comunidade abre com a cópia (${tMural} ms)`);
-await A.ctx.unroute(LENTO);
-await p.waitForTimeout(6000);
-ok(await p.locator(".mu-post").count() >= 3, "a lista do servidor entrou por trás na Comunidade");
-await p.goto("http://127.0.0.1:5057/usuarios.html"); await p.waitForSelector("#conteudo:not([hidden])", { timeout: 15000 });
-console.log("  · grade do perfil com o servidor lento:", tGrade ? "apareceu" : "não apareceu");
-
-// Seguir alguém enquanto a lista velha atualiza por trás não é desfeito pela resposta atrasada
-const marcas = await p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem("hf-validade") || "{}")).filter((k) => /seguindo|bloq/.test(k)).length);
-ok(marcas >= 2, `marcas de quem você segue e dos bloqueios atualizadas (${marcas})`);
-
-for (let k = 0; k < 4; k++) await db.doc(`diario/anh${k}`).delete();
-for (let k = 0; k < 3; k++) await db.doc(`comunidade/anh${k}`).delete();
-await p.evaluate(() => localStorage.setItem("hf-filtro-diario", "principais"));
-ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
-await A.browser.close();
+if (vale("inicio")) {
+  console.log("Início"); const { browser, p, erros } = await abrir("ana");
+  await p.evaluate(async () => { localStorage.removeItem("hf-validade"); await new Promise((r) => { const q = indexedDB.deleteDatabase("hf-copias"); q.onsuccess = q.onerror = q.onblocked = r; }); });
+  const a = await quando(p, "index.html", "Edu Pinturas"); ok(a < 2500, `sem nada guardado: ${a} ms (antes ~2800 nesta mesma condição)`);
+  await w(3000); const notas = await p.evaluate(() => ({ novos: document.querySelectorAll("#trilhoNovos .mini").length, im: document.querySelectorAll("#trilhoImoveis .mini").length, perto: document.querySelectorAll("#trilhoPerto .mini").length, nota: document.querySelectorAll("#trilhoTop .mini").length, planos: [...document.querySelectorAll(".mini")].filter((x) => /hf-pl-/.test(x.className)).length }));
+  console.log("   ", JSON.stringify(notas)); ok(notas.novos > 2 && notas.planos > 2, "listas completas, com a cor do plano");
+  const b = await quando(p, "index.html", "Edu Pinturas"); ok(b < 900, `reabrindo: ${b} ms`);
+  ok(!erros.length, "sem erro na página " + erros.join()); await browser.close();
+}
+if (vale("listas")) {
+  console.log("Listas vazias"); const { browser, p, erros } = await abrir("fabi");
+  for (const c of ["presentes", "sos"]) for (const d of (await db.collection(c).get()).docs) await d.ref.delete();
+  await quando(p, "presentes.html", "Nenhum presente ainda"); await w(300);
+  let t = await quando(p, "presentes.html", "Nenhum presente ainda"); ok(t < 800, `Presentes reabrindo: ${t} ms (antes ~1200)`);
+  ok((await main(p)).includes("Quem pode me enviar"), "e já com \"Quem pode me enviar\"");
+  await db.doc("presentes/novo1").set({ de: U.ana, para: U.fabi, deNome: "Ana", paraNome: "Fabiana", tipo: "mimo", mimo: "coracao", status: "pendente", mensagem: "Chegou agora", criadoEm: Timestamp.now() });
+  t = await quando(p, "presentes.html", "Chegou agora"); ok(t < 5000, `presente que chegou no meio aparece sozinho: ${t} ms`);
+  await db.doc("presentes/novo1").delete();
+  await quando(p, "alertas.html", "Ninguém pedindo ajuda"); await w(500);
+  t = await quando(p, "alertas.html", "Ninguém pedindo ajuda"); ok(t < 900, `Help reabrindo: ${t} ms (antes ~1260)`);
+  await db.doc("sos/novo1").set({ uid: U.ana, nome: "Ana", tipo: "saude", texto: "Tontura forte", avisados: [U.fabi], status: "aberto", publico: false, lat: -27.6, lng: -48.55, criadoEm: Timestamp.now() });
+  t = await quando(p, "alertas.html", "Tontura forte"); ok(t < 5000, `pedido novo entra no lugar da frase: ${t} ms`);
+  ok(!(await main(p)).includes("Ninguém pedindo ajuda"), "e a frase some"); await db.doc("sos/novo1").delete();
+  await p.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith("hf-vazia-help-sos")) localStorage.setItem(k, String(Date.now() - 11 * 60000)); });
+  cair = true; await quando(p, "alertas.html", "Rede de Help"); await w(700); ok(!(await main(p)).includes("Ninguém pedindo ajuda"), "Help: resposta com mais de 10 min não é usada"); cair = false;
+  ok(!erros.length, "sem erro na página " + erros.join()); await browser.close();
+}
+if (vale("falhas")) {
+  console.log("Falhas"); const { browser, ctx, p } = await abrir("gui", { semGps: true });
+  let t = await quando(p, "alertas.html", "Rede de Help"); ok(t < 3500, `sem cidade e GPS sem resposta: a página aparece em ${t} ms (antes até 9 s)`);
+  ok(!(await main(p)).includes("Ative a localização"), "enquanto procura, não pede a localização");
+  await p.waitForFunction(() => document.querySelector("main").innerText.includes("Ative a localização"), null, { timeout: 12000 }).then(() => ok(true, "sem resposta do GPS, oferece ativar"), () => ok(false, "oferece ativar a localização"));
+  await quando(p, "presentes.html", "Nenhum presente ainda"); await w(500);
+  cair = true; t = await quando(p, "presentes.html", "Nenhum presente ainda"); ok(t < 4000, `servidor fora: abre com a última resposta (${t} ms)`);
+  await p.waitForFunction(() => /Não deu para carregar|Sem conexão/.test(document.querySelector("main").innerText), null, { timeout: 15000 }).then(() => ok(true, "e depois diz que não deu para carregar"), () => ok(false, "diz que não deu para carregar"));
+  cair = false; await browser.close();
+}
+console.log(process.exitCode ? "FALHOU" : "TUDO OK"); process.exit();

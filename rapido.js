@@ -30,3 +30,10 @@ export async function docsRapido(fb, consulta, chave, aoAtualizar) {
   }
   return doServidor();
 }
+
+// Lista vazia (02/01/2027): a cópia do Firebase não diz se "vazia" foi resposta do servidor ou falta de cópia, e a página ficava em
+// "Carregando..." toda vez que não havia nada. Aqui fica anotado quando o SERVIDOR respondeu vazio: dentro do prazo a página já
+// abre com a frase de lista vazia e confere por trás (quem chama continua esperando o servidor e troca se houver algo).
+const VAZIA = "hf-vazia-";
+export function anotarVazia(chave, vazia) { try { if (vazia) localStorage.setItem(VAZIA + chave, String(Date.now())); else localStorage.removeItem(VAZIA + chave); } catch {} }
+export function eraVazia(chave, prazo) { try { const t = Number(localStorage.getItem(VAZIA + chave)), d = Date.now() - t; return t > 0 && d >= 0 && d < prazo; } catch { return false; } }
