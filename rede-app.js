@@ -34,7 +34,8 @@ let atual = null;
 const inicial = new URLSearchParams(location.search).get("aba");
 const primeira = ABAS.includes(inicial) ? inicial : "diario";
 const W = () => innerWidth;
-const nomeArq = (u) => u.pathname.split("/").pop() || "index.html";
+const INFO = /^(ajuda|seguranca|sobre|termos|privacidade|contato|diretrizes|como-ordenamos|clientes|profissionais|socios-parcerias)\.html$/; // texto puro: fora do app aparecem na hora, sem esperar nada
+const nomeArq = (u) => { const n = u.pathname.split("/").pop() || "index.html"; return n !== "404" && /^[a-z-]+$/.test(n) && INFO.test(n + ".html") ? n + ".html" : n; }; // as públicas também abrem sem ".html"
 
 // Endereço → aba (ou null quando não é aba: abre no próprio quadro).
 function abaDaUrl(u) {
@@ -342,7 +343,6 @@ function abrirComunidade(q) {
 }
 // Páginas que já nascem com algo aberto (o perfil do negócio dentro da vitrine, a hashtag no Explorar, o presente para Fulano...): só aparecem com isso
 // na tela. Antes passavam pela página de trás e só depois iam para o destino (28/12/2026, pedido do dono).
-const INFO = /^(ajuda|seguranca|sobre|termos|privacidade|contato|diretrizes|como-ordenamos|clientes|profissionais|socios-parcerias)\.html$/; // texto puro: fora do app aparecem na hora, sem esperar nada
 const NASCE = { "servicos.html": /[?&]negocio=/, "delivery.html": /[?&]negocio=/, "shopping.html": /[?&]negocio=/, "saude.html": /[?&]negocio=/, "automotivo.html": /[?&]negocio=/, "imoveis.html": /[?&](negocio|anuncio)=/,
   "feed.html": /[?&](post|tag|local|flash|destaque|reels)=/, "presentes.html": /[?&](para|id|negocio|gorjeta)=/, "alertas.html": /[?&]pet=/, "negocios.html": /[?&](tipo|novo|insights|planos)=/, "suporte.html": /[?&](chamado|aviso)=/, "usuarios.html": /[?&]acao=/ };
 const nasceAberta = (u) => !!NASCE[nomeArq(u)]?.test(u.search);
