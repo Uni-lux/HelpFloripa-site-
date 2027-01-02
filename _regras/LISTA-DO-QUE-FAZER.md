@@ -132,7 +132,8 @@ Me avise depois de cada um. Os segredos vão só pelo Cloud Shell, nunca no chat
 - [ ] **(você)** Search Console: enviar o `sitemap.xml` e pedir nova indexação do `/` e do `login.html`.
 - [ ] **(você)** Perfil da Empresa no Google.
 - [ ] **(você)** E-mails do domínio (imprensa@, privacidade@, juridico@, contato@) → depois eu troco no site.
-- [ ] **(você)** Mapbox: criar a chave pública e me mandar (`MAPBOX-LEIA-ME.md`).
+- [x] **(você)** Mapbox: criar a chave pública (02/01/2027, sem cartão).
+- [ ] **(juntos)** Mapbox antes de abrir: cartão, chave restrita ao Help Floripa e "Atualizar" na antiga, de uma vez (`MAPBOX-LEIA-ME.md`).
 
 ## Manutenção (eu faço quando sobrar tempo, sem mexer no visual)
 - [ ] Conta apagada: tirar também as vistas e reações que a pessoa deixou nos flashes dos outros.

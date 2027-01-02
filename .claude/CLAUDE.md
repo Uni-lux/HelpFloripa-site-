@@ -74,6 +74,7 @@ Eles começam do zero e custam: usar quando o pedido pega 2 ou mais áreas ou ex
   02/01/2027: seta de voltar, tela preta das Reclamações no app, painel e Meus negócios abrindo pela cópia do aparelho.
   As 11 funções dos limites por dia, dos nomes no padrão e da biblioteca do Firebase 13.5.1 foram **publicadas em 01/01/2027** (print dele).
   As regras com os limites da rede também foram **publicadas em 01/01/2027**, segundo ele ("Deploy complete"). Nada espera publicação.
+- Mapa e rotas no **Mapbox** (02/01/2027): código no ar, falta o dono liberar a chave na trava do GitHub. Conta sem cartão. Antes de abrir, ou se ele cadastrar cartão: trocar a chave (`_regras/MAPBOX-LEIA-ME.md`).
 - Proteção contra embutir em todas as páginas (01/01/2027): página nova precisa do bloco `hfSoSozinha`; conferir com `t-sem-embutir`.
 - **Contas que existem hoje (8, da equipe e de teste): o dono precisa delas. NÃO apagar** contas, negócios, imóveis nem publicações sem ele
   pedir de novo, com as palavras dele (01/01/2027).

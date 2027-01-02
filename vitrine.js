@@ -29,7 +29,7 @@ ligarTopoQueSome(); ligarQuadro();
 { const a = document.querySelector(".classes [aria-current=page]"), n = a?.closest(".classes"); if (n) n.scrollLeft = a.offsetLeft - (n.clientWidth - a.offsetWidth) / 2; }
 import { fundoSuave } from "./fotos-suaves.js?v=2"; // fotos dos cartões entram suaves (o brilho fica até a foto chegar)
 import { camposEndereco, textoCidade, cidadesDe, NOME_UF, semAcento, cidadePorCodigo } from "./endereco.js?v=1";
-import { comoChegar } from "./como-chegar.js?v=17";
+import { comoChegar } from "./como-chegar.js?v=18";
 import { posicaoDe, minhaPosicao, comDistancia, textoDistancia, pedirLocalizacao, rotuloPosicao, esquecerPosicao, posicaoGuardada } from "./perto.js?v=3";
 import { lerLocal, salvarLocal, marcarManual, escolherLocal, atualizarPeloGps, aoMudarLocal, escolhaManual } from "./local-escolhido.js?v=3";
 import { lerPlano, nivelPlano, seloPlano, nomePlano, negocioPausado, mostraSelo, classePlano, LIMITES_GRATIS, guardarPlano } from "./planos-base.js?v=18";

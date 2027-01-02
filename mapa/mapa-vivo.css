@@ -3,6 +3,8 @@
 .mv-mapa { font-family: var(--font); }
 .mv-mapa .leaflet-control-attribution { font-size: 10px; background: color-mix(in srgb, var(--panel) 80%, transparent); color: var(--muted); }
 .mv-mapa .leaflet-control-attribution a { color: var(--muted); }
+.mv-mapa .mv-mapbox { display: block; margin: 0 0 5px 8px; line-height: 0; }
+.mv-mapa .mv-mapbox img { width: 76px; height: auto; }
 .mv-icone { background: transparent; border: 0; }
 .mv-svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .mv-pino { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: var(--accent); border: 3px solid #fff; box-shadow: 0 6px 14px rgba(0, 0, 0, .35); }

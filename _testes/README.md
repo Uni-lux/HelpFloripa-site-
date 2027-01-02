@@ -42,6 +42,7 @@ Capturas de tela, Excel baixados e logs ficam em `saida/` (fora do git).
 | `testes-regras.mjs` | `@firebase/rules-unit-testing` no projeto `demo-regras` (não apaga o demo-hf). Acrescente os testes de cada etapa aqui. |
 | `nav.mjs` | Abre o Chromium (celular ou computador) e entra com um usuário: `entrar(ctx, "ana", "pagina.html")`. |
 | `t-chat.mjs`, `t-chat2.mjs` | Chat dos usuários: foco ao enviar, cartão de avaliação (cache, Firebase fora do ar), etiqueta do dia. |
+| `t-mapbox.mjs` | Mapbox de mentira: mapa, rotas, cota acabada, fora do ar, sem internet e app. `VERDADE=1 … fotos` usa o de verdade. |
 | `t-audio.mjs` | Player de áudio: ondas, pular, 2x, onda guardada. |
 | `t-escolha-midia.mjs` | Seletor de fotos do app: a página avisa quantas cabem (Diário, Flash) e quando precisa dos arquivos (importar figurinha); navegador e app antigo iguais. |
 | `t-baixando.mjs` | Aviso de download (navegador e app de mentira) e o topo das páginas do painel (`painel`, `app`, `claro`, `360`; `FUNCOES=1`). |

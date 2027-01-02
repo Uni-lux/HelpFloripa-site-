@@ -1,28 +1,33 @@
-# Entregas e corridas: trocar o mapa para o Mapbox
+# Mapbox: mapa e rotas
 
-Hoje o mapa das Entregas e corridas (`entregas.html` e `entregador.html`) usa serviços grátis e sem chave:
-OpenStreetMap (desenho do mapa), Nominatim (busca de endereço) e OSRM (rota pela rua). Eles servem para testar e
-para o começo, mas **não aceitam muito movimento** (bloqueiam quem usa demais). Com o Mapbox o site ganha mapa no
-tema escuro de verdade, busca de endereço melhor e rotas com trânsito.
+**Falta ligar:** o GitHub barra o envio do token (acha que é segredo) até o dono liberar no aviso dele. Depois, colar em `mapa-config.js`
+(`mapboxToken`) e rodar `versoes.py`. Enquanto está vazio, tudo segue no OpenStreetMap.
 
-## O que fazer (uns 10 minutos)
-1. Crie a conta em **account.mapbox.com** (tem cota grátis por mês; acima dela cobra por uso).
-2. Em **Tokens**, clique em **Create a token**:
-   - Nome: `Help Floripa site`.
-   - Deixe só os escopos **públicos** marcados (os que começam com `styles:`, `fonts:` e `datasets:read` já vêm).
-     **Não marque nenhum escopo secreto.**
-   - Em **URL restrictions**, coloque `https://helpfloripa.com.br` e `https://www.helpfloripa.com.br`
-     (assim ninguém usa o token em outro site).
-3. Copie o token (começa com **`pk.`**) e mande para o Claude, ou cole em `mapa-config.js`, no campo `mapboxToken`.
-   O token `pk.` é público por natureza (aparece no navegador de qualquer jeito); a proteção é a restrição de URL.
-   **Nunca** use um token que começa com `sk.` no site.
-4. Pronto: o mapa, a busca de endereço e as rotas trocam sozinhos (o código já está preparado em `mapa-vivo.js`).
-   Lembre de aumentar o `?v=` de `mapa-config.js` onde ele é importado (o `versoes.py` faz isso).
+O desenho do mapa e as rotas usam o Mapbox (`mapa-config.js`, o único lugar que decide). Se ele recusar, sair do ar
+ou a cota acabar, o mapa volta sozinho para o OpenStreetMap e as rotas para o OSRM, por 30 minutos em cada sessão.
 
-## O que muda na CSP
-As páginas `entregas.html` e `entregador.html` já liberam `api.mapbox.com` (imagens e conexões). Nada a fazer.
+- **Busca de endereço:** continua no Nominatim. A busca grátis do Mapbox proíbe guardar o resultado, e nós guardamos o ponto (negócios,
+  corridas, publicações, mensagens). A que pode guardar custa US$ 5 por mil, sem parte grátis. Rever antes de abrir ao público.
+- **Cartões de mapa do chat no app:** continuam no OpenStreetMap (o APK só aceita as imagens dele: `MsgMidia.enderecoOk`).
+- **Testes e cópias locais:** não usam o Mapbox (só `helpfloripa.com.br`). Para ver de verdade: `VERDADE=1 TOKEN=pk... node t-mapbox.mjs fotos`.
 
-## Custos (para acompanhar no painel do Mapbox)
-- Mapa: cobrado por carregamento do mapa na página (cada vez que alguém abre a tela de entregas).
-- Busca de endereço: cada busca (o site espera a pessoa parar de digitar antes de buscar).
-- Rotas: cada cálculo de rota (o site guarda as rotas repetidas e recalcula a rota ao vivo no máximo 1 vez por minuto).
+## A chave de hoje
+É o **token público padrão** da conta `uni-lux`, **sem cartão**. Sem cartão o Mapbox não cobra: só limita o uso. Esse token não aceita
+restrição de endereço, e o Mapbox só deixa criar um restrito com cartão cadastrado.
+
+## ANTES de abrir ao público, ou no dia em que cadastrar um cartão (nesta ordem, tudo de uma vez)
+O Mapbox **não tem limite de gasto**: com cartão, o que passar da parte grátis é cobrado.
+1. **(você)** Cadastrar o cartão.
+2. **(você)** Tokens → Criar um token: nome `Help Floripa`, só escopos públicos, restrições de URL `https://helpfloripa.com.br` e
+   `https://www.helpfloripa.com.br`. Mandar o `pk.` para o Claude. **Nunca** mandar um `sk.`.
+3. **(Claude)** Trocar em `mapa-config.js`, rodar `versoes.py`, publicar e conferir no navegador e no app.
+4. **(você)** Logo depois, tocar em **Atualizar** no token padrão: o antigo para de funcionar e ninguém gasta por ele.
+5. **(você)** Ligar os avisos de uso por e-mail na conta.
+
+## Custos (página de preços deles, 02/01/2027; conferir no painel)
+| Serviço | Sem cartão/mês | Grátis com cartão/mês | Depois |
+|---|---|---|---|
+| Quadrados do mapa (Static Tiles; cobra por quadrado, não por abertura) | 20 mil | 200 mil | US$ 0,50 por mil |
+| Rotas (Directions) | 10 mil | 100 mil | US$ 2 por mil |
+
+A marca do Mapbox e o crédito no canto do mapa são exigidos por eles: não tirar.
