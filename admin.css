@@ -1106,3 +1106,8 @@ html:not(.ad-tudo) .ad-sup-fila-acoes { display: none; } .ad-anexo-linha { displ
   .ad-cab-acoes > .ad-cab-linha { grid-column: 1 / -1; align-items: flex-start; } .ad-cab-lugar { flex: 1; display: grid; } .ad-cab-linha > .ad-bt, .ad-cab-lugar > .ad-sel { height: 42px; min-height: 42px; }
   html.ad-tudo .ad-cab-linha { flex-wrap: wrap; }
 }
+
+/* 1ª visita: o que ainda vem do servidor (02/01/2027) */
+.ad-esq { display: block; height: 16px; border-radius: 8px; background: var(--line); animation: adEsq 1.2s ease-in-out infinite alternate; }
+.ad-esq-l { display: grid; gap: 22px; padding: 14px 0 20px; } .ad-esq-l .ad-esq:nth-child(even) { width: 62%; } .viz-kpi .ad-esq { width: 44px; margin: 4px 0; }
+@keyframes adEsq { to { opacity: .45; } } @media (prefers-reduced-motion: reduce) { .ad-esq { animation: none; } }

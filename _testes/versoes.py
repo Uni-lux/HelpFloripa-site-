@@ -25,6 +25,16 @@ while True:
             if novo != atual:
                 open(f, "w", encoding="utf-8").write(novo); feito = True; print(f"{f}: {alvo} {sorted(v_antes)} -> +1")
     if not feito: break
+# <link rel="modulepreload">: sempre com a versão que os .js importam (senão o navegador baixa o arquivo duas vezes).
+for f in glob.glob("*.html"):
+    t = open(f, encoding="utf-8").read()
+    if 'rel="modulepreload"' not in t: continue
+    todos_js = "\n".join(open(j, encoding="utf-8").read() for j in glob.glob("*.js"))
+    def certo(m):
+        v = re.search(r'["\']\./' + re.escape(m.group(2)) + r'\?v=(\d+)', todos_js)
+        return f"{m.group(1)}{m.group(2)}?v={v.group(1)}" if v else m.group(0)
+    n = re.sub(r'(rel="modulepreload" href=")([\w.-]+\.js)\?v=\d+', certo, t)
+    if n != t: open(f, "w", encoding="utf-8").write(n); print(f"{f}: modulepreload acertado")
 # sem ?v (importação direta) também é avisado
 for alvo in mudados:
     for f in arquivos:
