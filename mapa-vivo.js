@@ -1,9 +1,9 @@
 // =====================================================
 // Mapa ao vivo (entregas e corridas): mapa que arrasta e dá zoom, marcadores que andam suaves, rota desenhada,
 // busca de endereço e rota pela rua. Usa o Leaflet (mapa/leaflet.js, BSD-2) e o serviço de mapa de mapa-config.js
-// (OpenStreetMap hoje; Mapbox quando houver o token).
+// (Mapbox no desenho e nas rotas, com volta para OpenStreetMap/OSRM; busca de endereço sempre no Nominatim).
 // =====================================================
-import { MAPA, usaMapbox } from "./mapa-config.js?v=1";
+import { MAPA, usaMapbox, pausarMapbox, mapaEscuro as escuro, azulejoMapbox } from "./mapa-config.js?v=2";
 
 let carregando = null;
 export function carregarLeaflet() {
@@ -11,7 +11,7 @@ export function carregarLeaflet() {
   if (carregando) return carregando;
   carregando = new Promise((ok, erro) => {
     if (!document.querySelector('link[data-leaflet]')) {
-      for (const href of ["mapa/leaflet.css?v=1", "mapa/mapa-vivo.css?v=1"]) {
+      for (const href of ["mapa/leaflet.css?v=1", "mapa/mapa-vivo.css?v=2"]) {
         const l = document.createElement("link"); l.rel = "stylesheet"; l.href = href; l.dataset.leaflet = "";
         document.head.appendChild(l);
       }
@@ -51,19 +51,21 @@ function icone(L, tipo, extra = {}) {
   return L.divIcon({ html, className: "mv-icone", iconSize: tam, iconAnchor: ancora });
 }
 
-const escuro = () => document.documentElement.dataset.theme === "dark";
-function camadaDeAzulejos(L) {
-  if (usaMapbox()) {
-    const estilo = escuro() ? MAPA.estiloEscuro : MAPA.estiloClaro;
-    return L.tileLayer(`https://api.mapbox.com/styles/v1/${estilo}/tiles/512/{z}/{x}/{y}@2x?access_token=${encodeURIComponent(MAPA.mapboxToken)}`, {
-      tileSize: 512, zoomOffset: -1, maxZoom: 20,
-      attribution: '© <a href="https://www.mapbox.com/about/maps/" target="_blank" rel="noopener">Mapbox</a> © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'
+const CRED_OSM = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
+function camadaDeAzulejos(L, mapbox) {
+  if (mapbox) {
+    return L.tileLayer(azulejoMapbox("{z}", "{x}", "{y}"), {
+      tileSize: 512, zoomOffset: -1, minZoom: 1, maxZoom: 20,
+      attribution: `© <a href="https://www.mapbox.com/about/maps/" target="_blank" rel="noopener">Mapbox</a> ${CRED_OSM} <a href="https://www.mapbox.com/contribute/" target="_blank" rel="noopener">Melhorar este mapa</a>`
     });
   }
-  return L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    maxZoom: 19, className: "mv-osm",
-    attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'
-  });
+  return L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, className: "mv-osm", attribution: CRED_OSM });
+}
+// A marca do Mapbox no canto é exigida por eles quando o mapa é deles.
+function marcaMapbox(L) {
+  const c = L.control({ position: "bottomleft" });
+  c.onAdd = () => { const a = L.DomUtil.create("a", "mv-mapbox"); a.href = "https://www.mapbox.com/"; a.target = "_blank"; a.rel = "noopener"; a.setAttribute("aria-label", "Mapbox"); const i = document.createElement("img"); i.src = "mapa/mapbox-logo.svg"; i.alt = ""; i.draggable = false; a.appendChild(i); return a; };
+  return c;
 }
 
 // Cria o mapa num elemento. Devolve um objeto com as ações que as telas usam.
@@ -72,9 +74,27 @@ export async function criarMapa(alvo, { centro = { lat: -27.5954, lng: -48.548 }
   alvo.classList.add("mv-mapa");
   const map = L.map(alvo, { zoomControl: false, attributionControl: true, center: [centro.lat, centro.lng], zoom, tap: true });
   map.attributionControl.setPrefix(false);
-  let azulejos = camadaDeAzulejos(L).addTo(map);
+  let azulejos = null, marca = null;
+  const porAzulejos = () => {
+    const mapbox = usaMapbox("mapa");
+    if (azulejos) map.removeLayer(azulejos);
+    if (marca) { marca.remove(); marca = null; }
+    const camada = azulejos = camadaDeAzulejos(L, mapbox);
+    if (mapbox) {
+      marca = marcaMapbox(L).addTo(map);
+      // O Mapbox recusou (cota, chave) ou está fora: 3 quadrados seguidos com erro, com internet, e o mapa volta ao OpenStreetMap.
+      let erros = 0;
+      camada.on("tileload", () => { erros = 0; });
+      camada.on("tileerror", () => {
+        if (azulejos !== camada || navigator.onLine === false || ++erros < 3) return;
+        pausarMapbox("mapa"); setTimeout(() => { if (azulejos === camada && map._loaded) porAzulejos(); }, 0);
+      });
+    }
+    camada.addTo(map);
+  };
+  porAzulejos();
   // Tema trocado: no Mapbox troca o estilo; no OpenStreetMap o CSS escurece os azulejos.
-  const obs = new MutationObserver(() => { if (!usaMapbox()) return; map.removeLayer(azulejos); azulejos = camadaDeAzulejos(L).addTo(map); });
+  const obs = new MutationObserver(() => { if (marca) porAzulejos(); });
   obs.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
   const marcas = new Map();
   let rota = null, rotaFundo = null;
@@ -165,27 +185,27 @@ export function rumoEntre(a, b) {
 // ---------- serviços de mapa (com limite de tempo e guardados por um tempo) ----------
 async function buscarJson(url, ms = 7000) {
   const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), ms);
-  try { const r = await fetch(url, { signal: ctrl.signal }); if (!r.ok) throw new Error("http " + r.status); return await r.json(); }
+  try { const r = await fetch(url, { signal: ctrl.signal }); if (!r.ok) throw Object.assign(new Error("http " + r.status), { status: r.status }); return await r.json(); }
   finally { clearTimeout(t); }
 }
+// Chave recusada ou cota acabada: as próximas rotas vão direto para o serviço grátis. Erro de um pedido só (422, tempo) não desliga.
+const recusou = (url, e) => { if (url.startsWith("https://api.mapbox.com/") && [401, 403, 429].includes(e?.status)) pausarMapbox("rotas"); };
 const cacheRotas = new Map();
 // Rota pela rua: { pontos: [[lat,lng]...], km, min, real } — sem o serviço, linha reta × 1,3 (real: false).
 export async function buscarRota(a, b, veiculo = "carro") {
   const chave = `${a.lat.toFixed(4)},${a.lng.toFixed(4)}>${b.lat.toFixed(4)},${b.lng.toFixed(4)}:${veiculo}`;
   if (cacheRotas.has(chave)) return cacheRotas.get(chave);
-  let res = null;
-  try {
-    if (usaMapbox()) {
-      const perfil = veiculo === "bike" ? "cycling" : "driving-traffic";
-      const j = await buscarJson(`https://api.mapbox.com/directions/v5/mapbox/${perfil}/${a.lng},${a.lat};${b.lng},${b.lat}?geometries=geojson&overview=full&language=pt&access_token=${encodeURIComponent(MAPA.mapboxToken)}`);
-      const r = j?.routes?.[0];
-      if (r) res = { pontos: r.geometry.coordinates.map(([lo, la]) => [la, lo]), km: r.distance / 1000, min: r.duration / 60, real: true };
-    } else {
-      const j = await buscarJson(`https://router.project-osrm.org/route/v1/driving/${a.lng},${a.lat};${b.lng},${b.lat}?overview=full&geometries=geojson`);
-      const r = j?.routes?.[0];
-      if (r) res = { pontos: r.geometry.coordinates.map(([lo, la]) => [la, lo]), km: r.distance / 1000, min: r.duration / 60, real: true };
-    }
-  } catch { res = null; }
+  let res = null, doMapbox = false;
+  const urls = [`https://router.project-osrm.org/route/v1/driving/${a.lng},${a.lat};${b.lng},${b.lat}?overview=full&geometries=geojson`];
+  if (usaMapbox("rotas")) urls.unshift(`https://api.mapbox.com/directions/v5/mapbox/${veiculo === "bike" ? "cycling" : "driving-traffic"}/${a.lng},${a.lat};${b.lng},${b.lat}?geometries=geojson&overview=full&access_token=${encodeURIComponent(MAPA.mapboxToken)}`);
+  for (const u of urls) {
+    try {
+      const r = (await buscarJson(u))?.routes?.[0];
+      if (!r) continue;
+      res = { pontos: r.geometry.coordinates.map(([lo, la]) => [la, lo]), km: r.distance / 1000, min: r.duration / 60, real: true };
+      doMapbox = u.startsWith("https://api.mapbox.com/"); break;
+    } catch (e) { recusou(u, e); }
+  }
   if (!res) {
     const { distanciaKm } = await import("./corridas-base.js?v=1");
     const km = distanciaKm(a, b) * 1.3;
@@ -193,7 +213,7 @@ export async function buscarRota(a, b, veiculo = "carro") {
   } else {
     // Moto e bike andam diferente do carro no trânsito.
     if (veiculo === "moto") res.min *= .85;
-    if (veiculo === "bike" && !usaMapbox()) res.min = res.km / 14 * 60;
+    if (veiculo === "bike" && !doMapbox) res.min = res.km / 14 * 60;
     if (cacheRotas.size > 60) cacheRotas.clear();
     cacheRotas.set(chave, res);
   }
@@ -202,7 +222,7 @@ export async function buscarRota(a, b, veiculo = "carro") {
 
 // ---------- Percurso com o passo a passo (Como chegar do chat, 23/12/2026) ----------
 // { pontos, km, min, real, passos: [{ texto, m, lat, lng, virar }] }. Modos: carro | moto | pe | bike.
-// Carro: OSRM; se ele falhar, e para a pé e bicicleta, o servidor do FOSSGIS (OpenStreetMap). Com o Mapbox, ele.
+// Primeiro o Mapbox; sem ele, carro no OSRM e, se falhar (e para a pé e bicicleta), o servidor do FOSSGIS (OpenStreetMap).
 const RUMO_OSRM = { left: "à esquerda", right: "à direita", "slight left": "levemente à esquerda", "slight right": "levemente à direita", "sharp left": "bem à esquerda", "sharp right": "bem à direita", straight: "em frente", uturn: "retorno" };
 export function textoDoPasso(p) {
   const m = p?.maneuver || {}, rua = String(p?.name || p?.ref || "").slice(0, 80), mod = m.modifier || "", r = RUMO_OSRM[mod] || "em frente";
@@ -224,11 +244,12 @@ export async function buscarPercurso(a, b, modo = "carro") {
   const chave = `${a.lat.toFixed(4)},${a.lng.toFixed(4)}>${b.lat.toFixed(4)},${b.lng.toFixed(4)}:${modo}`;
   if (cachePerc.has(chave)) return cachePerc.get(chave);
   const trecho = `${a.lng},${a.lat};${b.lng},${b.lat}?overview=full&geometries=geojson&steps=true`;
-  const urls = usaMapbox()
-    ? [`https://api.mapbox.com/directions/v5/mapbox/${modo === "pe" ? "walking" : modo === "bike" ? "cycling" : "driving-traffic"}/${trecho}&language=pt&access_token=${encodeURIComponent(MAPA.mapboxToken)}`]
-    : modo === "pe" ? [`https://routing.openstreetmap.de/routed-foot/route/v1/driving/${trecho}`]
+  const gratis = modo === "pe" ? [`https://routing.openstreetmap.de/routed-foot/route/v1/driving/${trecho}`]
     : modo === "bike" ? [`https://routing.openstreetmap.de/routed-bike/route/v1/driving/${trecho}`]
     : [`https://router.project-osrm.org/route/v1/driving/${trecho}`, `https://routing.openstreetmap.de/routed-car/route/v1/driving/${trecho}`];
+  const urls = usaMapbox("rotas")
+    ? [`https://api.mapbox.com/directions/v5/mapbox/${modo === "pe" ? "walking" : modo === "bike" ? "cycling" : "driving-traffic"}/${trecho}&language=pt-BR&access_token=${encodeURIComponent(MAPA.mapboxToken)}`, ...gratis]
+    : gratis;
   for (const u of urls) {
     try {
       const j = await buscarJson(u, 8000), r = j?.routes?.[0], c = r?.geometry?.coordinates;
@@ -241,7 +262,7 @@ export async function buscarPercurso(a, b, modo = "carro") {
       if (cachePerc.size > 40) cachePerc.clear();
       cachePerc.set(chave, res);
       return res;
-    } catch { /* tenta o próximo */ }
+    } catch (e) { recusou(u, e); /* tenta o próximo */ }
   }
   const km = metrosEntre(a, b) / 1000;
   return { pontos: [[a.lat, a.lng], [b.lat, b.lng]], km, min: 0, real: false, passos: [] };
@@ -271,11 +292,6 @@ export async function buscarEndereco(texto, perto) {
   const q = String(texto || "").trim();
   if (q.length < 3) return [];
   try {
-    if (usaMapbox()) {
-      const prox = perto ? `&proximity=${perto.lng},${perto.lat}` : "";
-      const j = await buscarJson(`https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(q)}.json?country=br&language=pt&limit=6&types=address,poi,place,neighborhood,locality${prox}&access_token=${encodeURIComponent(MAPA.mapboxToken)}`);
-      return (j?.features || []).map((f) => ({ nome: f.text + (f.address ? `, ${f.address}` : ""), sub: String(f.place_name || "").replace(/^[^,]+,\s*/, "").replace(/, Brasil$/, ""), lat: f.center[1], lng: f.center[0] }));
-    }
     const vb = perto ? `&viewbox=${perto.lng - .4},${perto.lat + .3},${perto.lng + .4},${perto.lat - .3}` : "";
     const j = await buscarJson(`https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=6&countrycodes=br&accept-language=pt-BR${vb}&q=${encodeURIComponent(q)}`);
     return (j || []).map((r) => {
@@ -288,11 +304,6 @@ export async function buscarEndereco(texto, perto) {
 // Endereço de um ponto (para "minha localização" e "escolher no mapa").
 export async function enderecoDoPonto(p) {
   try {
-    if (usaMapbox()) {
-      const j = await buscarJson(`https://api.mapbox.com/geocoding/v5/mapbox.places/${p.lng},${p.lat}.json?language=pt&types=address,poi&limit=1&access_token=${encodeURIComponent(MAPA.mapboxToken)}`, 6000);
-      const f = j?.features?.[0];
-      return f ? { nome: f.text + (f.address ? `, ${f.address}` : ""), sub: String(f.place_name || "").replace(/^[^,]+,\s*/, "").replace(/, Brasil$/, "") } : null;
-    }
     const j = await buscarJson(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${p.lat}&lon=${p.lng}&zoom=18&addressdetails=1&accept-language=pt-BR`, 6000);
     const a = j?.address || {};
     const rua = [a.road || a.pedestrian || a.footway, a.house_number].filter(Boolean).join(", ");

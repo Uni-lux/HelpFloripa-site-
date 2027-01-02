@@ -9,6 +9,7 @@
 // - Responder e reagir vão como mensagem para a conversa com o autor (Mensagens), sem regra nova.
 // =====================================================
 import { irPagina } from "./quadro-rede.js?v=7";
+import { encherMapaParado } from "./mapa-config.js?v=2";
 import { gravarNaRede } from "./gravar-rede.js?v=1";
 import {
   $, el, icone, ms, pintarAvatar, toast, erroAmigavel, tempoRelativo, fb, eu, dados, storageFns,
@@ -17,7 +18,7 @@ import {
   fotosDoPost, urlSegura, lerResumosEstrelas, escolherLocal as escolherLugar, CORES_FIG, temaFig, comMencoes, uidsMencionados,
   responderNoChat, cartaoRespostaCaixa, comPerfilDeQuemRespondeu, fecharFolha, ajudaPublico, votosDaEnquete
 , proteger, ehProtegido, ligarStorage, publicacaoGuardada, abrirCompositor, abrirCompositorCom
-} from "./rede.js?v=286";
+} from "./rede.js?v=287";
 import { FILTROS, semFiltro, aplicarFiltro, imagemFiltrada, FiltroGL } from "./filtros-foto.js?v=4";
 import { lerPlano, nivelPlano } from "./planos-base.js?v=18";
 import { combinaPublico, leitorDe, temPublico, resumoPublico, publicoParaGravar } from "./publico-alvo.js?v=1";
@@ -30,7 +31,7 @@ import { minhaPosicao } from "./perto.js?v=3";
 import { lerFlashTexto, pegarGuardado } from "./flash-direto.js?v=1";
 import { criarPronto, criarNativo, esperaPronta } from "./criar-nativo.js?v=2";
 import { flashPronto, ligarFlashNativo } from "./flash-nativo.js?v=16";
-import { comoChegar } from "./como-chegar.js?v=17";
+import { comoChegar } from "./como-chegar.js?v=18";
 import { ehVideo, naMemoria, duracaoVideo, subirVideo, erroVideo, partesDoVideo, comTrecho, ligarTrecho, trechoDe, MAX_PARTES, PARTE_S, comCapa, capaDe, quadroDoVideo, capaValida } from "./video-arquivo.js?v=7";
 import { enviarEmSegundoPlano } from "./envio-fundo.js?v=3";
 import { arquivoPerigoso, AVISO_ARQUIVO } from "./anti-trava.js?v=1";
@@ -822,22 +823,10 @@ function publicacaoExiste(id) {
 }
 // Folha do lugar marcado no flash: mapa, "Como chegar" e as publicações feitas por perto.
 export function mapaDoLugar(la, lo, z = 15) {
-  const box = el("div", "lg-mapa");
-  la = Math.max(-85, Math.min(85, Number(la) || 0)); lo = Math.max(-180, Math.min(180, Number(lo) || 0)); // no polo (ou longe demais) a conta não tem fim e a página travava
-  const n = 2 ** z, rad = (la * Math.PI) / 180;
-  const px = ((lo + 180) / 360) * n * 256, py = ((1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2) * n * 256;
-  const meio = el("div", "lg-meio");
-  for (let tx = Math.floor((px - 400) / 256); tx <= Math.floor((px + 400) / 256); tx++) {
-    for (let ty = Math.floor((py - 140) / 256); ty <= Math.floor((py + 140) / 256); ty++) {
-      const img = document.createElement("img"); img.alt = ""; img.loading = "lazy"; img.decoding = "async"; img.draggable = false;
-      img.onerror = () => img.remove();
-      img.src = `https://tile.openstreetmap.org/${z}/${((tx % n) + n) % n}/${ty}.png`;
-      img.style.left = `${tx * 256 - px}px`; img.style.top = `${ty * 256 - py}px`;
-      meio.appendChild(img);
-    }
-  }
+  const box = el("div", "lg-mapa"), meio = el("div", "lg-meio"), cred = el("span", "lg-cred");
   const pino = el("span", "lg-pino"); pino.appendChild(icone("local", "i"));
-  box.append(meio, pino, el("span", "lg-cred", "© OpenStreetMap"));
+  box.append(meio, pino, cred);
+  encherMapaParado(meio, cred, la, lo, z, 400, 140);
   return box;
 }
 const kmEntre = (a, b) => { const R = 6371, r = Math.PI / 180, dLa = (b.lat - a.lat) * r, dLo = (b.lng - a.lng) * r; const h = Math.sin(dLa / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };

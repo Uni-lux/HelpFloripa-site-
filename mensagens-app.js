@@ -1,5 +1,6 @@
 // Código da página (saiu de dentro do HTML para ficar guardado no aparelho pelo service worker: a página abre mais rápido).
 import { comReserva } from "./leitura-segura.js?v=1";
+import { encherMapaParado } from "./mapa-config.js?v=2";
 import { ehVideo as ehVideoArq, tipoVideo, subirVideo, erroVideo } from "./video-arquivo.js?v=7";
 import { TIPOS_SOS, STATUS_SOS, sosVivo, ESPECIES as ESPECIES_PET, textoSemelhanca } from "./alertas-base.js?v=3";
 import { gravarNativo, temGravadorNativo } from "./gravador-nativo.js?v=1";
@@ -3815,7 +3816,7 @@ const maiusc = (t) => String(t).charAt(0).toUpperCase() + String(t).slice(1);
 let vitrineMod = null;
 function carregarVitrine() {
   if (!document.querySelector("link[data-vitrine]")) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "vitrine.css?v=51"; l.dataset.vitrine = ""; document.head.appendChild(l); }
-  return (vitrineMod ||= import("./vitrine.js?v=185"));
+  return (vitrineMod ||= import("./vitrine.js?v=186"));
 }
 function usarCartaoNaConversa(uid, cartao) {
   document.querySelectorAll(".vt-modal").forEach((m) => m.remove());
@@ -4310,25 +4311,13 @@ async function abrirAnexar() {
 }
 // ---------- localização e endereço (cartão com mapa, como no WhatsApp) ----------
 // cartao { tipo: "local", lat, lng, precisao?, endereco? } ou { tipo: "endereco", endereco, linha2?, lat?, lng? }.
-// O mapa é montado com os "azulejos" do OpenStreetMap (sem chave); o nome da rua vem do Nominatim só na hora de enviar.
+// O mapa é montado com os "azulejos" do serviço de mapa (mapa-config.js); o nome da rua vem do Nominatim só na hora de enviar.
 const coordOk = (la, lo) => Number.isFinite(la) && Number.isFinite(lo) && Math.abs(la) <= 90 && Math.abs(lo) <= 180;
 function mapaEstatico(la, lo, z = 16) {
-  const box = elm("div", "lc-mapa");
-  la = Math.max(-85, Math.min(85, Number(la) || 0)); lo = Math.max(-180, Math.min(180, Number(lo) || 0)); // no polo (ou longe demais) a conta não tem fim e a página travava
-  const n = 2 ** z, rad = (la * Math.PI) / 180;
-  const px = ((lo + 180) / 360) * n * 256, py = ((1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2) * n * 256;
-  const meio = elm("div", "lc-meio");
-  for (let tx = Math.floor((px - 360) / 256); tx <= Math.floor((px + 360) / 256); tx++) {
-    for (let ty = Math.floor((py - 160) / 256); ty <= Math.floor((py + 160) / 256); ty++) {
-      const img = document.createElement("img"); img.alt = ""; img.loading = "lazy"; img.decoding = "async"; img.draggable = false;
-      img.onerror = () => img.remove(); // sem internet para o mapa: fica o fundo desenhado
-      img.src = `https://tile.openstreetmap.org/${z}/${((tx % n) + n) % n}/${ty}.png`;
-      img.style.left = `${tx * 256 - px}px`; img.style.top = `${ty * 256 - py}px`;
-      meio.appendChild(img);
-    }
-  }
+  const box = elm("div", "lc-mapa"), meio = elm("div", "lc-meio"), cred = elm("span", "lc-cred");
   const pino = elm("span", "lc-pino"); pino.appendChild(usar("local", "i"));
-  box.append(meio, pino, elm("span", "lc-cred", "© OpenStreetMap"));
+  box.append(meio, pino, cred);
+  encherMapaParado(meio, cred, la, lo, z, 360, 160);
   return box;
 }
 const linkMapa = (c) => (coordOk(c.lat, c.lng) ? `https://www.google.com/maps/search/?api=1&query=${c.lat},${c.lng}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.endereco || "")}`);
@@ -4373,7 +4362,7 @@ async function abrirCaminho(c, minha, soVer) {
       if (!p) { abrirOpcoes("Não achamos esse endereço no mapa", [{ rotulo: "Procurar no Google Maps", sub: "Abre fora do Help Floripa", icone: "rota", cor: "#22c55e", acao: () => window.open(linkRota(c), "_blank", "noopener") }]); return; }
       lat = p.lat; lng = p.lng;
     }
-    const { abrirPercurso } = await import("./percurso.js?v=3");
+    const { abrirPercurso } = await import("./percurso.js?v=4");
     const nome = c.tipo === "local" ? (minha ? "Minha localização" : `Localização de ${nomeCurto(ativa?.nome || "") || "quem enviou"}`) : String(c.endereco || "Endereço");
     abrirPercurso({ destino: { lat, lng, nome: nome.slice(0, 200), sub: String((c.tipo === "local" ? c.endereco : c.linha2) || "").slice(0, 200) }, soVer, toast });
   } catch (e) { console.error(e); toast("Não foi possível abrir o mapa agora."); }
@@ -4616,7 +4605,7 @@ function botaoEnviarLocal(conv, cartao, rotulo, fechar) {
 }
 // ---------- Enviar localização (como no WhatsApp): mapa, tempo real, localização atual, lugares e busca ----------
 let mapaVivoMod = null;
-const carregarMapaVivo = () => (mapaVivoMod ||= import("./mapa-vivo.js?v=5").catch((e) => { mapaVivoMod = null; throw e; }));
+const carregarMapaVivo = () => (mapaVivoMod ||= import("./mapa-vivo.js?v=6").catch((e) => { mapaVivoMod = null; throw e; }));
 async function abrirEnviarLocalizacao() {
   if (!ativa) return;
   const conv = ativa.id, nomeConv = String(ativa.nome || "A pessoa").split(" ")[0];
@@ -4827,7 +4816,7 @@ async function abrirVivoNoMapa(id, minha) {
   rota.addEventListener("click", async () => {
     const d = tela._d; if (!d || caminho || rota.disabled) return;
     rota.disabled = true;
-    try { const { abrirPercurso } = await import("./percurso.js?v=3"); if (tela.isConnected) caminho = abrirPercurso({ destino: { lat: d.lat, lng: d.lng, nome: `Até ${nomeCurto(quem)}`, sub: vivoRestante(d) }, toast, aoFechar: () => { caminho = null; } }); }
+    try { const { abrirPercurso } = await import("./percurso.js?v=4"); if (tela.isConnected) caminho = abrirPercurso({ destino: { lat: d.lat, lng: d.lng, nome: `Até ${nomeCurto(quem)}`, sub: vivoRestante(d) }, toast, aoFechar: () => { caminho = null; } }); }
     catch { toast("Não foi possível abrir o mapa agora."); }
     rota.disabled = false;
   });
