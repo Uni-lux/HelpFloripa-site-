@@ -12,8 +12,8 @@ import { confirmarHF } from "./confirmar.js?v=33";
 import {
   $, el, icone, pintarAvatar, urlSegura, nomeCidade, toast, erroAmigavel, abrirFolha, fecharFolha,
   fb, eu, dados, salvarImagem, editarImagem, iniciarRede, montarBarraRede, pintarBarraRede, ouvirAvisos, criarFolha, abrirOpcoes
-} from "./rede.js?v=290";
-import { lerResumos, media, notaTexto, abrirDetalhamento } from "./avaliacoes.js?v=35";
+} from "./rede.js?v=291";
+import { lerResumos, media, notaTexto, abrirDetalhamento } from "./avaliacoes.js?v=36";
 import { camposEndereco, textoCidade, semAcento } from "./endereco.js?v=1";
 import { lerStats, listaDias, somarPeriodo } from "./estat-negocio.js?v=2";
 import { geocodificar, geoOk } from "./perto.js?v=3";
@@ -27,7 +27,7 @@ import { PROFISSOES_SAUDE, CATEGORIAS_SAUDE, MODALIDADES_SAUDE, PUBLICO_SAUDE, P
 import { completarGuardados, ehEsqueleto, motivoTexto } from "./guardar.js?v=1";
 import { ligarTelaNativa } from "./tela-nativa.js?v=25";
 import { irPagina } from "./quadro-rede.js?v=7";
-import { buscarAnuncios, PAGAMENTOS, UNIDADES_SERV, DIFERENCIAIS_SERV, CONDICAO, SECOES_CARDAPIO, CARACT_IMOVEL, CONDICOES_IMOVEL, PAGINA_TIPO, CATEGORIAS, GRUPOS_SERV, PALAVRAS_SERV, CATEGORIAS_AUTO, PALAVRAS_AUTO, MODOS_AUTO, DIFERENCIAIS_AUTO, prazoPromo } from "./vitrine.js?v=189";
+import { buscarAnuncios, PAGAMENTOS, UNIDADES_SERV, DIFERENCIAIS_SERV, CONDICAO, SECOES_CARDAPIO, CARACT_IMOVEL, CONDICOES_IMOVEL, PAGINA_TIPO, CATEGORIAS, GRUPOS_SERV, PALAVRAS_SERV, CATEGORIAS_AUTO, PALAVRAS_AUTO, MODOS_AUTO, DIFERENCIAIS_AUTO, prazoPromo } from "./vitrine.js?v=190";
 
 const NEGOCIOS = {
   servicos: { rotulo: "Freelances", desc: "Ofereça seus serviços", phNome: "Ex.: Marido de Aluguel do João", phDesc: "Que serviços você faz, sua experiência e a região que atende..." },
@@ -62,7 +62,7 @@ async function abrirCopia() {
   try {
     const s = await fb.getDocsFromCache(fb.query(fb.collection(fb.db, "negocios"), fb.where("donoId", "==", eu.uid), fb.limit(8))), l = s.docs.map((d) => ({ id: d.id, ...d.data() }));
     if (doServidor || !l.length || l.some((n) => ehEsqueleto(n) || !NEGOCIOS[n.tipo])) return;
-    meusNegocios = l.sort((a, b) => Object.keys(NEGOCIOS).indexOf(a.tipo) - Object.keys(NEGOCIOS).indexOf(b.tipo)); pintarPainel();
+    meusNegocios = l.sort((a, b) => Object.keys(NEGOCIOS).indexOf(a.tipo) - Object.keys(NEGOCIOS).indexOf(b.tipo)); await planoGuardado(); numerosGuardados(); if (!doServidor) pintarPainel();
   } catch {}
 }
 async function carregarMeusNegocios() {
@@ -83,11 +83,20 @@ function pintarFalha() {
   v.append(el("strong", null, "Não deu para carregar os seus negócios"), el("p", null, `Seus perfis continuam guardados e no ar. ${navigator.onLine === false ? "Você está sem internet." : "Confira a internet e tente de novo."}`), b);
   $("painelNegocios").replaceChildren(v); carregou = true;
 }
+let planoCedo = null; // pedido junto com a lista ao abrir, não depois dela
+const lerTudoDoPlano = () => { esquecerPlano(eu.uid); return Promise.all([lerPlano(fb, eu.uid), pedidoAberto(fb, eu.uid), lerNegociacao(fb, eu.uid), testeDisponivel(fb, eu.uid)]); };
 // Linha do plano (primeira assinatura com +30 dias grátis / plano ou teste com os dias que faltam / pedido esperando o Pix /
 // pedido de condição especial / sem plano). Link direto: negocios.html?planos=1
+// A linha de hoje mesmo (os dias mudam à meia-noite) já aparece ao abrir; a de agora troca por trás.
+const chavePlano = () => "hf-ng-plano-" + eu.uid, hojeTxt = () => new Date().toDateString();
+async function planoGuardado() {
+  const c = lerCopia(chavePlano(), 864e5); if (planoLinha || c?.dia !== hojeTxt() || !Array.isArray(c.x)) return;
+  const p = c.sem ? null : await fb.getDocFromCache(fb.doc(fb.db, "planos", eu.uid)).then((s) => (s.exists() ? s.data() : undefined)).catch(() => undefined);
+  if (p === undefined || planoLinha || planoEu !== undefined) return;
+  planoEu = p; planoLinha = { x: c.x, chave: c.chave, falta: c.falta, fn: () => abrirPlanos({ fb, eu, dados, toast, aoMudar: () => pintarPlano() }) };
+}
 async function pintarPlano() {
-  esquecerPlano(eu.uid);
-  const [plano, pedido, neg, teste] = await Promise.all([lerPlano(fb, eu.uid), pedidoAberto(fb, eu.uid), lerNegociacao(fb, eu.uid), testeDisponivel(fb, eu.uid)]);
+  const [plano, pedido, neg, teste] = await (planoCedo || lerTudoDoPlano()); planoCedo = null;
   const pago = nivelPlano(plano) > 0, nome = nomePlano(plano?.plano), dias = pago ? diasRestantes(plano) : 0;
   const mudou = planoEu === undefined || !!nivelPlano(planoEu) !== pago || String(perfisDoPlano(planoEu)) !== String(perfisDoPlano(plano));
   planoEu = plano || null;
@@ -107,6 +116,7 @@ async function pintarPlano() {
   const chave = pago ? plano.plano : pagarNeg ? neg.planoConcedido : pedido?.plano;
   const falta = pago && !emTolerancia(plano) ? Math.max(3, Math.min(100, Math.round((dias / Math.max(dias, (Number(plano.meses) || 1) * 30)) * 100))) : pago ? 0 : null;
   planoLinha = { x, chave: ["plus", "pro", "premium"].includes(chave) ? chave : "", falta, fn: () => abrirPlanos({ fb, eu, dados, toast, aoMudar: () => pintarPlano(), negociar: pagarNeg || (!pago && !pedido && negAberta) ? neg.tipo : undefined }) };
+  if (navigator.onLine !== false) guardarCopia(chavePlano(), { dia: hojeTxt(), sem: !plano, x, chave: planoLinha.chave, falta });
   pintarConta();
 }
 let planoLinha = null;
@@ -168,7 +178,7 @@ async function exigirVerificacao() {
     texto: "Para criar perfis de negócio e anúncios, a conta precisa ser verificada: a equipe confere seu documento e você ganha o selo azul. Isso protege os clientes contra golpes e perfis falsos.",
     ok: "Verificar agora", icone: "selo", cor: "normal"
   });
-  if (ok) import("./verificacao.js?v=247").then((m) => m.abrirVerificacao({ aoMudar: () => { pintarPainel(); } })).catch((e) => toast(erroAmigavel(e)));
+  if (ok) import("./verificacao.js?v=248").then((m) => m.abrirVerificacao({ aoMudar: () => { pintarPainel(); } })).catch((e) => toast(erroAmigavel(e)));
   return false;
 }
 
@@ -190,17 +200,24 @@ async function sincronizarExtras() {
 }
 
 // ---------- painel ----------
+// A última leitura fica no aparelho (sem as visitas): "Nenhuma pendente" e as notas já abrem na tela e as de agora entram por trás.
+const chaveNum = () => "hf-ng-numeros-" + eu.uid, lerCopia = (k, prazo) => { try { const x = JSON.parse(localStorage.getItem(k) || "null"); return x && Date.now() - x.em < prazo ? x.v : null; } catch { return null; } }, guardarCopia = (k, v) => { try { localStorage.setItem(k, JSON.stringify({ em: Date.now(), v })); } catch {} };
 let numeros = { resumos: {}, reclamacoes: {}, anuncios: 0, stats: null, novasBoas: {}, leu: false };
 // Avaliações boas (3 a 5 estrelas) novas desde a última visita: saíram do sino (02/11/2026) e aparecem aqui, no cartão.
 const chaveAvalVisto = () => "hf-aval-visto-" + eu.uid;
 const avalVisto = () => { try { return Number(localStorage.getItem(chaveAvalVisto()) || 0); } catch { return 0; } };
 addEventListener("pagehide", () => { try { if (eu) localStorage.setItem(chaveAvalVisto(), String(Date.now())); } catch {} });
+function numerosGuardados() {
+  const c = numeros.leu ? null : lerCopia(chaveNum(), 3 * 864e5); if (!c?.reclamacoes || !c?.resumos) return false;
+  numeros = { ...c, stats: null, novasBoas: {}, leu: true, daCopia: true }; return true;
+}
 async function carregarNumeros() {
+  if (numerosGuardados()) pintarPainel();
+  const pedidoStats = lerStats(fb, eu.uid).catch(() => null);
   try {
-    const [resumos, avs, resp, ans] = await Promise.all([
+    const [resumos, avs, ans] = await Promise.all([
       lerResumos(fb, meusNegocios.map((n) => "neg_" + n.id), { recarregar: true }),
-      fb.getDocs(fb.query(fb.collection(fb.db, "avaliacoes"), fb.where("alvoId", "==", eu.uid), fb.limit(300))).catch(() => ({ docs: [] })),
-      Promise.resolve(null),
+      fb.getDocs(fb.query(fb.collection(fb.db, "avaliacoes"), fb.where("alvoId", "==", eu.uid), fb.limit(300))).then((s) => { if (s.empty && s.metadata?.fromCache) throw new Error("sem resposta do servidor"); return s; }),
       meusNegocios.some((n) => n.tipo === "imoveis") ? buscarAnuncios(fb, eu.uid).then((l) => completarGuardados(fb, "anuncios", l)).catch(() => []) : Promise.resolve([])
     ]);
     const todas = avs.docs.map((d) => ({ id: d.id, ...d.data() }));
@@ -212,10 +229,11 @@ async function carregarNumeros() {
     await Promise.all(recl.map(async (r) => { try { if ((await fb.getDoc(fb.doc(fb.db, "reclamacoes", r.id))).exists()) respondidas.add(r.id); } catch {} }));
     const porNeg = {};
     recl.forEach((r) => { porNeg[r.negocioId] = porNeg[r.negocioId] || { total: 0, pendentes: 0 }; porNeg[r.negocioId].total++; if (!respondidas.has(r.id)) porNeg[r.negocioId].pendentes++; });
-    const stats = await lerStats(fb, eu.uid).catch(() => null);
+    const stats = await pedidoStats;
     numeros = { resumos, reclamacoes: porNeg, anuncios: ans.length, stats, novasBoas, leu: true };
+    guardarCopia(chaveNum(), { resumos, reclamacoes: porNeg, anuncios: ans.length });
     if (!visto) try { localStorage.setItem(chaveAvalVisto(), String(Date.now())); } catch {}
-  } catch (e) { console.warn("Números dos negócios:", e); }
+  } catch (e) { console.warn("Números dos negócios:", e); if (numeros.daCopia) { numeros.leu = false; numeros.reclamacoes = {}; } } // não leu: sem "Nenhuma pendente" 
   pintarPainel();
 }
 // O que falta para o perfil ficar completo (o que mais pesa para o cliente escolher).
@@ -333,7 +351,7 @@ function situacao(n) {
   if ((n.ocultoAte?.toMillis?.() ?? 0) > Date.now()) return { txt: "Fora do ar", cls: "off" };
   return pausadoAqui(n) ? { txt: "Pausado", cls: "pausa" } : { txt: "No ar", cls: "on" };
 }
-const abrirVerif = () => import("./verificacao.js?v=247").then((m) => m.abrirVerificacao({ aoMudar: () => pintarPainel() })).catch((e) => toast(erroAmigavel(e)));
+const abrirVerif = () => import("./verificacao.js?v=248").then((m) => m.abrirVerificacao({ aoMudar: () => pintarPainel() })).catch((e) => toast(erroAmigavel(e)));
 
 let carregou = false, telaApp = null, pagAtual = "", rolagemInicio = 0;
 function pintarPainel() {
@@ -447,7 +465,7 @@ async function abrirEstatisticas(n) {
   await garantirPlano();
   if (semPlano()) { verPlanos("plus"); return; } // estatísticas fazem parte dos planos
   try {
-    const { abrirInsightsNegocio } = await import("./insights-negocio.js?v=264");
+    const { abrirInsightsNegocio } = await import("./insights-negocio.js?v=265");
     abrirInsightsNegocio(n, { aoEditar: (neg) => abrirFormNegocio(meusNegocios.find((x) => x.id === neg.id) || neg) });
   } catch (e) { toast("Não foi possível abrir as estatísticas: " + erroAmigavel(e)); }
 }
@@ -1836,6 +1854,7 @@ $("negExcluir").addEventListener("click", async () => {
   });
   window.__hfTelaPronta = true;
   abrirCopia();
+  planoCedo = lerTudoDoPlano();
   if (!(await carregarMeusNegocios())) return;
   carregarNumeros();
   if (history.state?.ngPag) mostrarPag(history.state.ngPag);

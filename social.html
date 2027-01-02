@@ -342,7 +342,7 @@
   <script type="module" src="auth-guard.js"></script>
   <script type="module">
     // Barra inferior, menu lateral e contadores (os mesmos das outras páginas da rede).
-    import { iniciarRede, montarBarraRede, pintarBarraRede, ouvirAvisos } from "./rede.js?v=290";
+    import { iniciarRede, montarBarraRede, pintarBarraRede, ouvirAvisos } from "./rede.js?v=291";
     iniciarRede().then(() => { montarBarraRede(""); pintarBarraRede(); ouvirAvisos({ notificarNovos: false }); }).catch(() => {});
   </script>
 </head>
@@ -737,7 +737,7 @@
           if (s.empty && s.metadata.fromCache) throw new Error("sem conexão");
           const l = s.docs.map((d) => d.data()).filter((x) => m || momentos.some((y) => y.id === x.momentoId)).sort((a, b) => (b.em?.toMillis?.() || 0) - (a.em?.toMillis?.() || 0)).slice(0, 100);
           if (!l.length) { aviso.textContent = "Ninguém curtiu ainda."; return; }
-          const { docsPorIds } = await import("./leituras.js?v=9"), ps = await docsPorIds(fb, "perfis_publicos", l.map((x) => x.uid), 6e5);
+          const { docsPorIds } = await import("./leituras.js?v=10"), ps = await docsPorIds(fb, "perfis_publicos", l.map((x) => x.uid), 6e5);
           aviso.remove(); const lista = listaCfg(corpo);
           l.forEach((x) => {
             const p = ps.get(x.uid) || {}, foto = momentos.find((y) => y.id === x.momentoId);
@@ -1089,7 +1089,7 @@
             const buscar = async () => {
               const termo = inp.value.trim();
               let achados = [];
-              try { const { buscarPessoas } = await import("./pessoas.js?v=11"); achados = await buscarPessoas(fb, termo, { limite: 15 }); } catch {}
+              try { const { buscarPessoas } = await import("./pessoas.js?v=12"); achados = await buscarPessoas(fb, termo, { limite: 15 }); } catch {}
               if (inp.value.trim() !== termo) return;
               res.replaceChildren();
               const lista = achados.filter((p) => p.uid && p.uid !== eu.uid).slice(0, 10);

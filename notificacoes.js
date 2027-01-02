@@ -7,13 +7,13 @@ import { irPagina, casca } from "./quadro-rede.js?v=7";
 import {
   $, erroAmigavel, toast, fb, eu, dados, refUsuario, ganchos, iniciarRede, carregarMeusSeguindo, seguindoCerto, botaoSeguir, montarBarraRede, pintarBarraRede,
   ouvirAvisos, aoMudarAvisos, atualizarAvisos, avisosVistosEm, marcarAvisosVistos, abrirComentarios, abrirResultadoEnquete, abrirOpcoes
-} from "./rede.js?v=290";
+} from "./rede.js?v=291";
 import { linkReclamacao } from "./avisos-reclamacoes.js?v=18";
 import { linkEquipe } from "./avisos-equipe.js?v=3";
 import { criarLista, esqueletoNt } from "./avisos-lista.js?v=31";
 import { textoAviso, detalheEnquete, guardarCopia, lerCopia, criarMiniaturas } from "./avisos-copia.js?v=2";
-import { docsPorIds } from "./leituras.js?v=9";
-import { ligarPuxar } from "./puxar-atualizar.js?v=31";
+import { docsPorIds } from "./leituras.js?v=10";
+import { ligarPuxar } from "./puxar-atualizar.js?v=32";
 import { pilulaNovidades } from "./novidades.js?v=1";
 import { ligarTelaNativa } from "./tela-nativa.js?v=25";
 

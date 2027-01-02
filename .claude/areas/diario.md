@@ -1,7 +1,7 @@
 # Área: Diário, Explorar, publicações, enquetes, comentários e Vídeos
 
 Arquivos: feed.js feed.html explorar.js reels.js enquetes.js rede.js rede.css pub-modelos.js texto-pub.js corpo-post.js publico-alvo.js publico-tela.js editor-imagem.js filtros-foto.js gosto.js regiao.js ranking-diario.js agendadas.js estatisticas-post.js envio-fundo.js capa-video.js capas-videos.js fotos-guardadas.js fotos-suaves.js novidades.js previa-pub.js zoom-foto.js leituras.js rapido.js ritmo.js video-arquivo.js functions/diario-ranking.js
-Testes: t-diario t-feed t-coment t-pub-igual t-publicar t-abas-diario t-diario-enxuto t-explorar t-caixa
+Testes: t-diario t-feed t-coment t-pub-igual t-publicar t-abas-diario t-diario-enxuto t-explorar t-caixa t-paginas-rapidas
 
 ## Onde estamos (01/01/2027)
 - Pronto no site e desenhado também pelo app. A marca da rede é **Uni**, no topo. Abas: Para você · Seguindo · Amigos · Vídeos · Textos.

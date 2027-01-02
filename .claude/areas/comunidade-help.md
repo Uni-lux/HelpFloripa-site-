@@ -1,7 +1,7 @@
 # Área: Comunidade, Help, pets, roubos, veículos, desaparecidos, corridas e presentes
 
 Arquivos: mural.* comunidade*.* alertas*.* help-rede.js sos-perto.js pet-cadastro.js veiculos-base.js entregas*.* entregador.* corridas-base.js mapa-vivo.js mapa-config.js gps.js gps-rota.js percurso.js presentes*.* icones-hf.js functions/help.js functions/roubos.js functions/corridas.js functions/presentes.js
-Testes: t-comunidade-app t-comunidade-editar t-help-app t-help-servidor t-help-perto t-sos-pets t-roubos-servidor t-perdidos t-corridas-servidor t-entregas t-presentes-app t-abre-na-hora t-mapbox t-gps t-corrida-viva t-pedido-fluxo t-percurso
+Testes: t-comunidade-app t-comunidade-editar t-help-app t-help-servidor t-help-perto t-sos-pets t-roubos-servidor t-perdidos t-corridas-servidor t-entregas t-presentes-app t-abre-na-hora t-mapbox t-gps t-corrida-viva t-pedido-fluxo t-percurso t-paginas-rapidas
 
 ## Onde estamos (01/01/2027)
 - Tudo no estilo do app; Comunidade, Help e Presentes são desenhados pelo app. Entregas e corridas são página nos dois, por causa do mapa.

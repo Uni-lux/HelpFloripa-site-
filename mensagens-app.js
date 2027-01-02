@@ -13,9 +13,9 @@ import "./fotos-suaves.js?v=2";
 import { definirLeitor, proteger, marcar } from "./protecao.js?v=5";
 import { respostaDoPerfil } from "./servidor.js?v=8";
 import { salvarPerfil } from "./funcoes.js?v=9";
-import { docRapido, docsRapido } from "./rapido.js?v=2";
+import { docRapido, docsRapido, anotarVazia, eraVazia } from "./rapido.js?v=2";
 import { ligarDeslizarFlash, camadaAberta } from "./deslizar-flash.js?v=32";
-import { ligarPuxar } from "./puxar-atualizar.js?v=31";
+import { ligarPuxar } from "./puxar-atualizar.js?v=32";
 import { ligarQuadro, casca, abrirPorCima } from "./quadro-rede.js?v=7";
 import { nativaLigada, podeTestarNativa, ligarNativa } from "./msgs-nativa.js?v=22";
 import { ligarConversaNativa } from "./conversa-nativa.js?v=14";
@@ -27,9 +27,9 @@ import { confirmarHF as confirmarNaPagina } from "./confirmar.js?v=33";
 import { relogioDe, ufDe } from "./fuso.js?v=1";
 import { textoChamada, descreverChamada, duracaoTexto, aquecerLigacao, avisarMensagemJa } from "./chamadas.js?v=49";
 import { arquivadaPara } from "./mensagens-novas.js?v=4";
-import { avaliarNegocio, avaliarCliente, estrelas, whatsAvaliacao, TIPOS_NEGOCIO, lerResumos, media, notaTexto } from "./avaliacoes.js?v=35";
-import { buscarPessoas } from "./pessoas.js?v=11";
-import { docComValidade, docsComValidade, docsPorIds } from "./leituras.js?v=9";
+import { avaliarNegocio, avaliarCliente, estrelas, whatsAvaliacao, TIPOS_NEGOCIO, lerResumos, media, notaTexto } from "./avaliacoes.js?v=36";
+import { buscarPessoas } from "./pessoas.js?v=12";
+import { docComValidade, docsComValidade, docsPorIds } from "./leituras.js?v=10";
 import { codigoPix, tipoChavePix } from "./pix.js?v=3";
 import { valorBR } from "./valor-br.js?v=1"; // "50,00" e "50.00" são cinquenta reais
 import { copiarTexto } from "./copiar.js?v=1";
@@ -46,7 +46,7 @@ import { sincronizarMensagens } from "./sincronia-msgs.js?v=6"; // mensagens bai
 import { EMOJI_CATS, buscarEmojis, listaDa, emojisRecentes, usarEmoji, soEmojis, tonsDe, comTom, guardarTom } from "./emojis.js?v=2";
 import { NOME_FIG, ehFigurinha, minhasFigurinhas, guardarFigurinha, atualizarFigurinha, apagarFigurinha, usarFigurinha, jaGuardada, pacoteHelp, paraDataUrl, prepararArquivo, criarFigurinha } from "./figurinhas.js?v=2";
 import { editarImagem, dataUrlParaBlob } from "./editor-imagem.js?v=13";
-import { abrirQueixa } from "./queixas.js?v=58";
+import { abrirQueixa } from "./queixas.js?v=59";
 import { corrigirTexto, carregarLexico } from "./corretor.js?v=15";
 import { iconeEl, iconeSos, iconePresente, iconeMimo } from "./icones-hf.js?v=4";
 import { MIMOS } from "./presentes-base.js?v=2";
@@ -2051,11 +2051,14 @@ function ouvirConversas() {
   let primeiraCarga = true, vez = 0, esperaVazia = 0;
   const guardadas = conversas.length; // quantas a última lista (pintarListaGuardada) já pôs na tela
   const q = fb.query(fb.collection(fb.db, "conversas"), fb.where("participantes", "array-contains", eu.uid), fb.limit(300));
+  // Sem nenhuma conversa há pouco (resposta do servidor): a tela já abre pronta; se houver alguma, ela entra por trás.
+  const kv = "conversas-" + eu.uid;
+  if (!guardadas && navigator.onLine !== false && eraVazia(kv, 3 * 864e5)) { conversasCarregadas = true; renderizarLista(); }
   const chegou = async (snap, forcado = false) => {
     // Ao abrir, a cópia do aparelho chega primeiro e a resposta do servidor logo depois: as mensagens que chegaram com a
     // página fechada viravam um aviso (com som) cada uma. Só avisa o que chega depois da 1ª resposta do servidor.
     const semAviso = primeiraCarga;
-    if (!snap.metadata.fromCache) primeiraCarga = false;
+    if (!snap.metadata.fromCache) { primeiraCarga = false; anotarVazia(kv, !snap.size); }
     clearTimeout(esperaVazia);
     const muda = conversasSemResposta !== semResposta(snap); conversasSemResposta = semResposta(snap);
     // Só mudou o estado da conexão. A 1ª resposta do servidor passa sempre: ela tira da tela o que só existia na lista guardada.
@@ -2063,6 +2066,7 @@ function ouvirConversas() {
     // A cópia do Firebase pode vir vazia (aparelho novo, cópia limpa): não diz "Nenhuma conversa ainda" antes de saber.
     // Espera o servidor; sem resposta em 4 s, mostra o que há.
     if (!vez && !forcado && !snap.size && !guardadas && snap.metadata.fromCache && navigator.onLine !== false) {
+      conversasSemResposta = false; // ainda esperando: nem "nenhuma" nem "não deu para carregar"
       esperaVazia = setTimeout(() => chegou(snap, true), 4000);
       return;
     }
@@ -3817,7 +3821,7 @@ const maiusc = (t) => String(t).charAt(0).toUpperCase() + String(t).slice(1);
 let vitrineMod = null;
 function carregarVitrine() {
   if (!document.querySelector("link[data-vitrine]")) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "vitrine.css?v=51"; l.dataset.vitrine = ""; document.head.appendChild(l); }
-  return (vitrineMod ||= import("./vitrine.js?v=189"));
+  return (vitrineMod ||= import("./vitrine.js?v=190"));
 }
 function usarCartaoNaConversa(uid, cartao) {
   document.querySelectorAll(".vt-modal").forEach((m) => m.remove());
