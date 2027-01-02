@@ -18,7 +18,7 @@ import {
   fotosDoPost, urlSegura, lerResumosEstrelas, escolherLocal as escolherLugar, CORES_FIG, temaFig, comMencoes, uidsMencionados,
   responderNoChat, cartaoRespostaCaixa, comPerfilDeQuemRespondeu, fecharFolha, ajudaPublico, votosDaEnquete
 , proteger, ehProtegido, ligarStorage, publicacaoGuardada, abrirCompositor, abrirCompositorCom
-} from "./rede.js?v=290";
+} from "./rede.js?v=291";
 import { FILTROS, semFiltro, aplicarFiltro, imagemFiltrada, FiltroGL } from "./filtros-foto.js?v=4";
 import { lerPlano, nivelPlano } from "./planos-base.js?v=18";
 import { combinaPublico, leitorDe, temPublico, resumoPublico, publicoParaGravar } from "./publico-alvo.js?v=1";
@@ -31,7 +31,7 @@ import { minhaPosicao } from "./perto.js?v=3";
 import { lerFlashTexto, pegarGuardado } from "./flash-direto.js?v=1";
 import { criarPronto, criarNativo, esperaPronta } from "./criar-nativo.js?v=2";
 import { flashPronto, ligarFlashNativo } from "./flash-nativo.js?v=16";
-import { comoChegar } from "./como-chegar.js?v=20";
+import { comoChegar } from "./como-chegar.js?v=21";
 import { ehVideo, naMemoria, duracaoVideo, subirVideo, erroVideo, partesDoVideo, comTrecho, ligarTrecho, trechoDe, MAX_PARTES, PARTE_S, comCapa, capaDe, quadroDoVideo, capaValida } from "./video-arquivo.js?v=7";
 import { enviarEmSegundoPlano } from "./envio-fundo.js?v=3";
 import { arquivoPerigoso, AVISO_ARQUIVO } from "./anti-trava.js?v=1";

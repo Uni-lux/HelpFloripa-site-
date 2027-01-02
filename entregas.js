@@ -8,16 +8,16 @@
 // ?conversa=ID, ?entregador=UID (chamar uma pessoa específica).
 // =====================================================
 import { copiarTexto } from "./copiar.js?v=1";
-import { $, toast, abrirOpcoes, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem } from "./rede.js?v=290";
+import { $, toast, abrirOpcoes, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem } from "./rede.js?v=291";
 import { confirmarHF } from "./confirmar.js?v=33";
 import { ligar } from "./chamadas.js?v=49";
-import { criarMapa, buscarRota, buscarEndereco, enderecoDoPonto } from "./mapa-vivo.js?v=8";
+import { criarMapa, buscarRota, buscarEndereco, enderecoDoPonto } from "./mapa-vivo.js?v=9";
 import {
   SERVICOS, VEICULOS, MODALIDADES, TAMANHOS, PAGAMENTOS, ATIVAS, NOMES_ETAPA, ELOGIOS, MOTIVOS_CANCELAR, RAIOS, VALOR_MIN, VALOR_MAX,
-  modalidadesDe, modalidadesDoVeiculo, textoStatus, passo, pinEm, expirada, faixaValor, valorSugerido, minutosAte, distanciaKm, kmPelaRua,
+  modalidadesDe, modalidadesDoVeiculo, textoStatus, passo, pinEm, expirada, procuraDesde, agoraCerta, faixaValor, valorSugerido, minutosAte, distanciaKm, kmPelaRua,
   geohash, vizinhos, gerarPin, noBrasil, reais, textoKm, textoMin, formatarPlaca
-} from "./corridas-base.js?v=1";
-import { h, ic, icExtra, veicIcone, botao, ms, hora, textoVeiculo, avatar, avisarSom, lerGps, garantirConversa, irPara, abrirTela, semResposta, vazioRede, aproximar, linha, grupo, trajeto, barraEtapas, itemPedido, PAGA, pontoExato, lerEnderecos, comEnderecos, acaoCorrida } from "./entregas-comum.js?v=55";
+} from "./corridas-base.js?v=2";
+import { h, ic, icExtra, veicIcone, botao, ms, hora, textoVeiculo, avatar, avisarSom, lerGps, garantirConversa, irPara, abrirTela, semResposta, vazioRede, aproximar, linha, grupo, trajeto, barraEtapas, itemPedido, PAGA, pontoExato, lerEnderecos, comEnderecos, acaoCorrida, conferirRelogio, semServidor, ouvirSempre } from "./entregas-comum.js?v=56";
 import { anotarVazia, eraVazia } from "./rapido.js?v=2";
 import { acompanharNaRota } from "./gps-rota.js?v=1";
 import { EM_BREVE, pararComEmBreve } from "./em-breve.js?v=4";
@@ -45,6 +45,7 @@ const painel = () => $("painel");
   catch { $("mapa").classList.add("sem-mapa"); }
   ligarTopo();
   medirPainel();
+  const relogioCerto = conferirRelogio();
   // Onde a pessoa está (para começar a coleta ali e mostrar quem está perto).
   lerGps().then(async (p) => {
     if (!p || !noBrasil(p)) return;
@@ -56,10 +57,16 @@ const painel = () => $("painel");
   // Pedido em andamento: abre direto nele (como nos apps de corrida).
   // Há pouco não havia nenhum: a tela de pedir já abre e a conferência termina por trás.
   const kv = "corrida-" + eu.uid;
-  const achar = emAndamento.then((s) => {
-    if (s && !s.metadata.fromCache) anotarVazia(kv, !s.docs.length);
-    return s?.docs.map((d) => ({ id: d.id, ...d.data() })).find((c) => !expirada(c)) || null;
-  });
+  const achar = emAndamento.then(async (s) => {
+    if (!s) return null;
+    if (!s.metadata.fromCache) anotarVazia(kv, !s.docs.length);
+    if (!s.docs.length) return null;
+    await Promise.race([relogioCerto, new Promise((r) => setTimeout(r, 2500))]);
+    const abertos = s.docs.map((d) => ({ id: d.id, ...d.data() })), vivo = abertos.find((c) => ATIVAS.includes(c.status)) || abertos.find((c) => !expirada(c));
+    // Venceram sem ninguém aceitar: encerra, senão contavam no limite de pedidos abertos.
+    if (!s.metadata.fromCache) abertos.filter((c) => expirada(c)).forEach((c) => acaoCorrida("cancelar", { id: c.id, motivo: "Ninguém aceitou a tempo" }).catch(() => {}));
+    return vivo || null;
+  }).catch(() => null);
   let cedo = null; // chegou antes de a tela de pedir abrir
   const ir = (vivo) => { toast("Você tem um pedido em andamento"); acompanhar(vivo.id); };
   if (navigator.onLine !== false && eraVazia(kv, 10 * 60000)) achar.then((vivo) => { if (vivo && vista === "pedir") ir(vivo); else cedo = vivo; });
@@ -349,12 +356,12 @@ function atualizarBotao() {
 // ---------- rota no mapa ----------
 let geracaoRota = 0;
 async function aoMudarRota(soVeiculo = false) {
-  if (!M) return;
-  M.marcar("origem", "origem", S.origem);
-  M.marcar("destino", "destino", S.destino);
+  // Sem o mapa (não carregou), a conta do caminho e do valor continua: dá para pedir do mesmo jeito.
+  M?.marcar("origem", "origem", S.origem);
+  M?.marcar("destino", "destino", S.destino);
   if (!S.origem || !S.destino) {
-    S.rota = null; M.tirarRota();
-    if (S.origem) M.irPara(S.origem, 15);
+    S.rota = null; geracaoRota++; M?.tirarRota();
+    if (S.origem) M?.irPara(S.origem, 15);
     return;
   }
   if (soVeiculo && S.rota) return;
@@ -362,8 +369,8 @@ async function aoMudarRota(soVeiculo = false) {
   const r = await buscarRota(S.origem, S.destino, veiculoDe(S.mod));
   if (g !== geracaoRota || vista !== "pedir") return;
   S.rota = r;
-  M.desenharRota(r.pontos);
-  M.enquadrar([S.origem, S.destino], { baixo: innerWidth >= 900 ? 0 : painel().offsetHeight });
+  M?.desenharRota(r.pontos);
+  M?.enquadrar([S.origem, S.destino], { baixo: innerWidth >= 900 ? 0 : painel().offsetHeight });
   // Bike tem limite de distância: troca sozinho se passar.
   if (r.km > MODALIDADES[S.mod].maxKm && !S.para) { const outro = modalidadesDe(S.servico).find((m) => r.km <= m.maxKm && (S.servico !== "entrega" || m.tamanhos.includes(S.tamanho))); if (outro) S.mod = outro.k; }
   if (r.km > 400) toast("Distância muito grande para uma entrega ou corrida.");
@@ -382,7 +389,7 @@ function vigiarPerto(agora = false) {
     try {
       const q = fb.query(fb.collection(fb.db, "entregadores_online"), fb.where("geo4", "in", vizinhos(base.lat, base.lng, 4)), fb.limit(80));
       const s = await fb.getDocs(q);
-      const limite = Date.now() - 3 * 60000;
+      const limite = agoraCerta() - 3 * 60000;
       S.perto = s.docs.map((d) => d.data()).filter((x) => x.uid !== eu.uid && !x.ocupado && ms(x.em) > limite && (x.servicos || []).includes(S.servico));
     } catch { S.perto = []; }
     desenharPerto();
@@ -394,7 +401,7 @@ function vigiarPerto(agora = false) {
 function desenharPerto() {
   if (!M) return;
   const nomes = [];
-  S.perto.filter((x) => !S.para || x.uid === S.para.uid).slice(0, 25).forEach((x) => {
+  S.perto.filter((x) => vista !== "pedir" || !S.para || x.uid === S.para.uid).slice(0, 25).forEach((x) => {
     const n = "livre_" + x.uid; nomes.push(n);
     if (M.posicao(n)) M.mover(n, x, { ms: 2500 });
     else M.marcar(n, "veiculo", x, { veiculo: x.veiculo, classe: "livre" });
@@ -598,6 +605,12 @@ async function criarPedido() {
   if (S.servico === "entrega" && S.oque.trim().length < 2) { toast("Diga o que vai na entrega."); $("entOque")?.focus(); return; }
   if (S.para && S.para.uid === eu.uid) { S.para = null; }
   enviando = true; atualizarBotao();
+  // O nome da rua ainda não tinha chegado: quem leva leria "Minha localização" como endereço.
+  for (const k of ["origem", "destino"]) if (S[k].nome === "Minha localização") {
+    const fim = await Promise.race([enderecoDoPonto(S[k]).catch(() => null), new Promise((r) => setTimeout(() => r(null), 5000))]);
+    S[k] = { ...S[k], nome: fim?.nome || "Ponto marcado no mapa", sub: fim?.sub || S[k].sub || "" };
+  }
+  const desde = agoraCerta();
   const km = Math.round((S.rota?.km || kmPelaRua(S.origem, S.destino)) * 10) / 10;
   const min = Math.round(minutosDe(S.mod) || minutosAte(km, m.veiculo));
   // O servidor confere tudo, gera o PIN e grava o pedido (só a região à vista; endereço exato em privado/rota).
@@ -613,9 +626,9 @@ async function criarPedido() {
     });
     ref.id = r.id;
   } catch (e) {
-    enviando = false; atualizarBotao();
-    toast("Não foi possível pedir: " + e.message);
-    return;
+    // Sem resposta: o pedido pode ter entrado. Confere antes de deixar pedir outro igual.
+    if (semServidor(e)) ref.id = await pedidoRecente(desde);
+    if (!ref.id) { enviando = false; atualizarBotao(); toast("Não foi possível pedir: " + e.message); return; }
   }
   enviando = false;
   // Avisos pelo Mensagens: quem recebe acompanha; o entregador escolhido vê o chamado mesmo se estiver fora do painel.
@@ -625,7 +638,14 @@ async function criarPedido() {
   if (S.presente) mandarMensagem(S.presente.de, { tipoArquivo: "cartao", cartao: { ...cartao, papel: "pagador", valor: S.valor } }, `Usou o seu presente: ${S.servico === "corrida" ? "corrida" : "entrega"}`, sv).catch(() => {});
   // Quem foi chamado ainda não aceitou: no cartão só a região (o endereço exato aparece depois de aceitar).
   if (S.para) mandarMensagem(S.para.uid, { tipoArquivo: "cartao", cartao: { ...cartao, de: aproximar(S.origem).nome, para: aproximar(S.destino).nome, papel: "entregador", valor: S.valor } }, S.servico === "corrida" ? "Chamado de corrida para você" : "Chamado de entrega para você", sv).catch(() => {});
+  S.presente = null; // usado: o próximo pedido não pode contar com ele
   acompanhar(ref.id);
+}
+async function pedidoRecente(desde) {
+  try {
+    const s = await fb.getDocs(fb.query(fb.collection(fb.db, "corridas"), fb.where("clienteId", "==", eu.uid), fb.where("status", "in", ["procurando", ...ATIVAS]), fb.limit(10)));
+    return s.docs.find((d) => d.data().modalidade === S.mod && ms(d.data().criadoEm) > desde - 60000)?.id || "";
+  } catch { return ""; }
 }
 
 // =====================================================
@@ -641,7 +661,7 @@ function acompanhar(id) {
   pararPedido?.();
   ultimoStatus = ""; pinPedido = ""; notaEnt = null; fotoEnt = ""; pararSeguir(); atual = null; enderecosPedido = null;
   painel().replaceChildren(h("p", "ent-sub", "Carregando o pedido..."));
-  pararPedido = fb.onSnapshot(fb.doc(fb.db, "corridas", id), (snap) => {
+  pararPedido = ouvirSempre(fb, fb.doc(fb.db, "corridas", id), (snap) => {
     if (!snap.exists()) { painel().replaceChildren(h("p", "ent-vazio", "Pedido não encontrado."), botao("Fazer um pedido", "ent-btn", () => novoPedido())); return; }
     const antes = atual;
     atual = comEnderecos({ id: snap.id, ...snap.data() }, enderecosPedido);
@@ -651,29 +671,35 @@ function acompanhar(id) {
     if (!enderecosPedido && ["cliente", "destinatario", "pagador"].includes(papel)) lerEnderecos(fb, id).then((r) => { if (!r || atual?.id !== id) return; enderecosPedido = r; atual = comEnderecos(atual, r); if (M) M._enquadrado = false; desenharPedido(); });
     if (!pinPedido && (papel === "cliente" || papel === "destinatario")) fb.getDoc(fb.doc(fb.db, "corridas", id, "privado", "pin")).then((p) => { if (!p.data()?.pin || atual?.id !== id || pinPedido) return; pinPedido = p.data().pin; desenharPedido(); }).catch(() => {});
     if (atual.entregadorId && atual.entregadorId !== antes?.entregadorId) lerQuemLeva(atual.entregadorId);
-    if (ultimoStatus && ultimoStatus !== atual.status) { avisarSom("status"); toast(textoStatus(atual)); }
+    if (ultimoStatus && ultimoStatus !== atual.status) {
+      avisarSom("status");
+      // Quem ia levar desistiu: some o carrinho dele e a tela volta a procurar.
+      const desistiu = atual.status === "procurando";
+      if (desistiu) { pararSeguir(); M?.tirar("leva"); notaEnt = null; fotoEnt = ""; if (M) M._enquadrado = false; }
+      toast(desistiu ? `${(antes?.entregador?.nome || "Quem ia levar").split(" ")[0]} não pode mais levar. Procurando outra pessoa.` : textoStatus(atual));
+    }
     ultimoStatus = atual.status;
     // Só a posição mudou: anda o carrinho sem redesenhar a tela (redesenhar a cada 4 s comia os toques).
     const semPos = ({ pos, atualizadoEm, ...r }) => JSON.stringify(r);
     if (antes && ATIVAS.includes(atual.status) && $("entEta") && semPos(antes) === semPos(atual)) { moverLeva(); return; }
     desenharPedido();
-  }, (e) => { painel().replaceChildren(h("p", "ent-vazio", e?.code === "permission-denied" ? "Você não tem acesso a este pedido." : "Sem conexão. Tentando de novo...")); });
+  }, (e) => { if (atual && e?.code !== "permission-denied") return; painel().replaceChildren(h("p", "ent-vazio", e?.code === "permission-denied" ? "Você não tem acesso a este pedido." : "Sem conexão. Tentando de novo...")); });
   clearInterval(timerRaio);
   timerRaio = setInterval(() => { if (atual?.status === "procurando") { crescerRaio(); desenharPedido(); } }, 15000);
-  clearInterval(timerSinal); timerSinal = setInterval(() => { if (ATIVAS.includes(atual?.status)) pintarSinal(); }, 5000);
+  clearInterval(timerSinal); timerSinal = setInterval(() => { if (ATIVAS.includes(atual?.status)) { pintarSinal(); atualizarEta(); } }, 5000);
 }
 async function lerQuemLeva(uid) {
   try {
     const [n, p] = await Promise.all([fb.getDoc(fb.doc(fb.db, "entregadores_notas", uid)).catch(() => null), fb.getDoc(fb.doc(fb.db, "perfis_publicos", uid)).catch(() => null)]);
     notaEnt = n?.exists() ? n.data() : null;
     fotoEnt = p?.exists() ? p.data().fotoPerfil || "" : "";
-    desenharPedido();
+    if (atual?.entregadorId === uid) desenharPedido();
   } catch {}
 }
 // Ninguém aceitou: o raio cresce sozinho (5 → 10 → 20 → 40 km).
 async function crescerRaio() {
   if (papel !== "cliente" || !atual || atual.status !== "procurando" || atual.paraId) return;
-  const seg = (Date.now() - ms(atual.criadoEm)) / 1000;
+  const seg = (agoraCerta() - procuraDesde(atual)) / 1000;
   const alvo = seg > 240 ? 40 : seg > 150 ? 20 : seg > 60 ? 10 : 5;
   if (alvo > (atual.raioKm || 5)) { try { await acaoCorrida("raio", { id: atual.id, raioKm: alvo }); } catch {} }
 }
@@ -706,8 +732,8 @@ function telaProcurando() {
   M?.tirarRota();
   M?.radar(c.origem, c.paraId ? 0.4 : (c.raioKm || 5));
   if (!M?._enquadrado) { M?.enquadrar([c.origem, c.destino], { baixo: innerWidth >= 900 ? 0 : 360 }); if (M) M._enquadrado = true; }
-  if (vista === "acompanhar" && !timerPerto) { S.origem = c.origem; S.servico = c.servico; vigiarPertoProcurando(); }
-  const seg = Math.max(0, Math.floor((Date.now() - ms(c.criadoEm)) / 1000));
+  if (vista === "acompanhar" && !timerPerto) vigiarPertoProcurando();
+  const seg = Math.max(0, Math.floor((agoraCerta() - procuraDesde(c)) / 1000));
   const box = h("div", "ent-busca");
   const radar = h("div", "radar"); radar.appendChild(veicIcone(c.veiculo));
   box.append(radar, h("h2", null, c.paraId ? "Chamando seu entregador" : textoStatus(c)));
@@ -715,17 +741,20 @@ function telaProcurando() {
   const frag = document.createDocumentFragment();
   frag.appendChild(box);
   if (papel === "cliente") {
-    if (seg > 75 && !c.paraId) box.appendChild(h("p", "dica", "Está demorando? Uma oferta maior costuma ajudar."));
+    if (seg > 75 && !c.paraId && !c.presenteId) box.appendChild(h("p", "dica", "Está demorando? Uma oferta maior costuma ajudar."));
     const ac = h("div", "ent-mais");
-    for (const add of [2, 5]) {
+    // No presente o valor não muda (quem paga é outra pessoa); no máximo, não há o que aumentar.
+    for (const add of c.presenteId || c.valor >= VALOR_MAX ? [] : [2, 5]) {
       const b = h("button", null, `+ ${reais(add)}`); b.type = "button"; b.dataset.mais = String(add); b.setAttribute("aria-label", `Aumentar a oferta para ${reais(c.valor + add)}`);
       b.addEventListener("click", async () => {
+        if (ac.dataset.indo) return; ac.dataset.indo = "1";
         try { await acaoCorrida("oferta", { id: c.id, valor: Math.min(VALOR_MAX, c.valor + add) }); toast("Oferta aumentada"); }
         catch (e) { toast("Não foi possível: " + e.message); }
+        delete ac.dataset.indo;
       });
       ac.appendChild(b);
     }
-    frag.appendChild(ac);
+    if (ac.childElementCount) frag.appendChild(ac);
   }
   if (papel === "destinatario") frag.appendChild(h("p", "ent-sub", `${c.clienteNome || "Alguém"} está enviando algo para você.`));
   frag.appendChild(resumoPedido(c));
@@ -738,9 +767,8 @@ function vigiarPertoProcurando() {
     if (atual?.status !== "procurando") { M?.nomes().filter((n) => n.startsWith("livre_")).forEach((n) => M.tirar(n)); return; }
     try {
       const s = await fb.getDocs(fb.query(fb.collection(fb.db, "entregadores_online"), fb.where("geo4", "in", vizinhos(atual.origem.lat, atual.origem.lng, 4)), fb.limit(80)));
-      const limite = Date.now() - 3 * 60000;
+      const limite = agoraCerta() - 3 * 60000;
       S.perto = s.docs.map((d) => d.data()).filter((x) => x.uid !== eu.uid && !x.ocupado && ms(x.em) > limite && x.veiculo === atual.veiculo && (!atual.paraId || x.uid === atual.paraId));
-      S.para = null;
       desenharPerto();
     } catch {}
   };
@@ -753,7 +781,7 @@ function telaExpirada() {
   M?.tirarRadar();
   const box = h("div", "ent-fim");
   const i = h("div", "ok"); i.classList.add("neutro"); i.appendChild(ic("relogio"));
-  box.append(i, h("h2", null, "Ninguém aceitou a tempo"), h("p", "ent-sub", "Tente de novo com uma oferta maior ou chame alguém que você conhece."));
+  box.append(i, h("h2", null, "Ninguém aceitou a tempo"), h("p", "ent-sub", c.presenteId ? "Tente de novo ou chame alguém que você conhece." : "Tente de novo com uma oferta maior ou chame alguém que você conhece."));
   const frag = document.createDocumentFragment();
   frag.append(box, resumoPedido(c));
   if (papel === "cliente") {
@@ -839,7 +867,7 @@ function moverLeva() {
   const rotulo = c.status === "em_rota" && c.servico !== "corrida" ? "Encomenda" : "";
   if (M && (!M.posicao("leva") || M._rotulo !== rotulo)) { const onde = M.posicao("leva") || c.pos; M.tirar("leva"); M.marcar("leva", "veiculo", onde, { veiculo: c.veiculo, rumo: c.pos.rumo || 0, rotulo }); M._rotulo = rotulo; }
   const quando = ms(c.pos.em), nova = `${c.pos.lat},${c.pos.lng},${quando}`;
-  if (nova !== posDe) { recebidaEm = posDe ? Date.now() : Math.min(Date.now(), quando || Date.now()); posDe = nova; }
+  if (nova !== posDe) { recebidaEm = posDe ? Date.now() : Math.min(Date.now(), quando ? quando - (agoraCerta() - Date.now()) : Date.now()); posDe = nova; }
   seguidor ||= acompanharNaRota({ mapa: M, nome: "leva", ritmo: 4500, buscar: (de, para) => buscarRota(de, para, atual?.veiculo), aoMudar: () => atualizarEta(), aoRota: () => enquadrarLeva() });
   seguidor.andar(c.pos, proximoAlvo(c), c.status === "em_rota" ? "entrega" : "coleta");
   enquadrarLeva(); pintarSinal();
@@ -876,7 +904,7 @@ function telaConcluida() {
   const c = atual, p = painel();
   topo(textoStatus(c), "", false);
   pararSeguir(); M?.tirarRota();
-  if (c.pos) { M?.tirar("leva"); M?.marcar("leva", "pacote", c.destino); }
+  if (c.pos) { M?.tirar("leva"); if (c.servico !== "corrida") M?.marcar("leva", "pacote", c.destino); }
   const e = c.entregador || {};
   const box = h("div", "ent-fim");
   const i = h("div", "ok"); i.appendChild(ic("check")); box.appendChild(i);
@@ -1006,12 +1034,20 @@ async function ligarPara(uid, nome, corridaId = "") {
 
 async function pedirDeNovo(c0, aumentar = false) {
   // Pedir de novo com o endereço exato (o documento só guarda a região).
-  const c = c0._exato ? c0 : comEnderecos(c0, await lerEnderecos(fb, c0.id));
+  const [r, ct] = await Promise.all([c0._exato ? null : lerEnderecos(fb, c0.id, 2), fb.getDoc(fb.doc(fb.db, "corridas", c0.id, "privado", "contato")).then((x) => x.data(), () => null)]);
+  const c = r ? comEnderecos(c0, r) : c0;
+  if (!c._exato) { toast("Não deu para ler o endereço agora. Tente de novo."); return; }
+  if (ct) S.contato = { nome: ct.nome || "", telefone: ct.telefone || "", obs: ct.obs || "" };
+  // Era um presente: se ele voltou a valer, usa de novo; se não, paga direto.
+  S.presente = null;
+  if (c.presenteId) try { const p = await fb.getDoc(fb.doc(fb.db, "presentes", c.presenteId)); if (p.data()?.status === "aceito" && p.data().para === eu.uid) S.presente = { id: p.id, ...p.data() }; } catch {}
+  S.dest = null;
+  if (c.destinatarioId) try { const p = await fb.getDoc(fb.doc(fb.db, "perfis_publicos", c.destinatarioId)); if (p.exists()) S.dest = { uid: c.destinatarioId, nome: p.data().nome || "", foto: p.data().fotoPerfil || "" }; } catch {}
   pararPedido?.(); pararPedido = null; clearInterval(timerRaio);
   S.servico = c.servico; S.mod = c.modalidade;
   S.origem = { ...c.origem }; S.destino = { ...c.destino };
-  S.valor = aumentar ? Math.min(VALOR_MAX, Math.round(c.valor * 1.15 * 2) / 2) : c.valor; S.valorMexido = true;
-  S.pagamento = c.pagamento || "pix";
+  S.valor = aumentar ? Math.min(valorTeto(), Math.round(c.valor * 1.15 * 2) / 2) : c.valor; S.valorMexido = true;
+  S.pagamento = S.presente ? "presente" : PAGAMENTOS[c.pagamento] ? c.pagamento : "pix";
   if (c.pacote) { S.tamanho = c.pacote.tamanho; S.oque = c.pacote.oque; }
   S.para = null; S.rota = null; atual = null;
   M?.tirar("leva"); if (M) { M._enquadrado = false; pararSeguir(); }
@@ -1021,7 +1057,8 @@ async function pedirDeNovo(c0, aumentar = false) {
 function novoPedido() {
   pararPedido?.(); pararPedido = null; clearInterval(timerRaio);
   S.destino = null; S.rota = null; S.oque = ""; S.valorMexido = false; S.para = null; atual = null;
-  if (S.minha) S.origem = { lat: S.minha.lat, lng: S.minha.lng, nome: "Minha localização", sub: "" };
+  S.presente = null; S.dest = null; S.contato = { nome: "", telefone: "", obs: "" }; if (S.pagamento === "presente") S.pagamento = "pix"; // nada do pedido anterior vaza para o novo
+  if (S.minha) S.origem = null; // origemPelaMinha põe o lugar de agora, com o nome da rua
   M?.tirar("leva"); if (M) { M._enquadrado = false; pararSeguir(); }
   try { history.replaceState(history.state, "", "entregas.html"); } catch {}
   mostrarPedir();

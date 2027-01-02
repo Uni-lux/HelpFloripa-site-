@@ -79,6 +79,8 @@ console.log("Etapas e PIN");
 r = await bruno("etapa", { id, para: "concluida", pin: pin.pin }); ok(!r.ok, "não pula etapas");
 r = await bruno("etapa", { id, para: "chegou" }); ok(r.ok, "chegou");
 r = await ana("criar", P()); const id2 = r.id;
+r = await bruno("aceitar", { id: id2 }); ok(!r.ok && /em andamento/.test(r.msg), "com um pedido em andamento, não aceita outro: " + r.msg);
+await db.doc(`corridas/${id}`).update({ entregadorId: "outra_pessoa" }); // libera o Bruno (volta para ele mais abaixo)
 await bruno("aceitar", { id: id2 }); await bruno("etapa", { id: id2, para: "chegou" }); await bruno("etapa", { id: id2, para: "em_rota" });
 const pin2 = (await db.doc(`corridas/${id2}/privado/pin`).get()).get("pin");
 const errado = pin2 === "0000" ? "1111" : "0000";
@@ -103,6 +105,7 @@ r = await ana("avaliar", { id: id2, nota: 5 }); ok(!r.ok, "avalia só uma vez");
 r = await bruno("avaliarCliente", { id: id2, nota: 5 }); ok(r.ok, "quem levou avalia quem pediu");
 
 console.log("Cancelar e limite");
+await db.doc(`corridas/${id}`).update({ entregadorId: U.bruno });
 r = await bruno("cancelar", { id, motivo: "Não apareceu" }); ok(!r.ok && /5 minutos/.test(r.msg), "entregador só cancela depois de 5 min esperando");
 await db.doc(`corridas/${id}`).update({ chegouEm: Timestamp.fromMillis(Date.now() - 6 * 60000) });
 r = await bruno("cancelar", { id, motivo: "Não apareceu" }); ok(r.ok && (await db.doc(`corridas/${id}`).get()).get("canceladaPor") === "entregador", "depois de 5 min o entregador cancela");
@@ -129,7 +132,38 @@ r = await ana("criar", P({ modalidade: "corrida_moto", pacote: null, valor: 25, 
 const pr = (await db.doc("presentes/prTesteCorr").get()).data();
 const cp = r.ok ? (await db.doc(`corridas/${r.id}`).get()).data() : {};
 ok(r.ok && pr.status === "usado" && pr.corridaId === r.id && cp.pagadorId === U.bruno && cp.pagamento === "presente", "presente usado junto com o pedido (quem deu paga)");
-if (r.ok) await db.doc(`corridas/${r.id}`).update({ status: "cancelada" });
+const doc = async (x) => (await db.doc(`corridas/${x}`).get()).data(), pres = async () => (await db.doc("presentes/prTesteCorr").get()).data();
+const ha = (min) => Timestamp.fromMillis(Date.now() - min * 60000);
+let z = await ana("cancelar", { id: r.id, motivo: "Mudei de planos" });
+ok(z.ok && (await pres()).status === "aceito" && !(await pres()).corridaId, "cancelou: o presente volta a valer");
+r = await ana("criar", P({ modalidade: "corrida_moto", pacote: null, valor: 25, presenteId: "prTesteCorr" }));
+await db.doc("presentes/prTesteCorr").update({ status: "concluido" }); await ana("cancelar", { id: r.id, motivo: "x" });
+ok((await pres()).status === "concluido", "presente já concluído não volta");
+
+console.log("Vencidos, desistência e disputa");
+await db.doc("presentes/prTesteCorr").set({ de: U.bruno, para: U.ana, tipo: "corrida", valor: 30, status: "aceito", criadoEm: Timestamp.now() });
+const velhos = []; for (let i = 0; i < 3; i++) velhos.push((await ana("criar", P(i ? {} : { modalidade: "corrida_moto", pacote: null, valor: 25, presenteId: "prTesteCorr" }))).id);
+for (const x of velhos) await db.doc(`corridas/${x}`).update({ criadoEm: ha(50) });
+r = await bruno("aceitar", { id: velhos[1] }); ok(!r.ok && /venceu/.test(r.msg), "pedido vencido não é aceito: " + r.msg);
+r = await ana("criar", P()); ok(r.ok, "três vencidos não impedem um pedido novo");
+ok((await Promise.all(velhos.map(doc))).every((x) => x.status === "cancelada" && x.canceladaPor === "prazo"), "e são encerrados");
+ok((await pres()).status === "aceito", "o presente do vencido volta a valer");
+await db.doc(`corridas/${r.id}`).update({ criadoEm: ha(39) }); z = await bruno("aceitar", { id: r.id }); await db.doc(`corridas/${r.id}`).update({ criadoEm: ha(60), pos: { lat: 1 } });
+z = await bruno("desistir", { id: r.id }); let dd = await doc(r.id);
+ok(z.ok && dd.status === "procurando" && !dd.pos && !dd.entregadorId && dd.desistencias === 1, "desistiu: volta a procurar, sem a posição de quem saiu");
+z = await bruno("aceitar", { id: r.id }); ok(z.ok, "e o prazo recomeça (pedido de 1 hora atrás)");
+await ana("cancelar", { id: r.id, motivo: "x" }); ok((await doc(r.id)).status === "cancelada", "quem pediu cancela depois de aceito");
+r = await ana("criar", P({ paraId: U.bruno })); await bruno("aceitar", { id: r.id }); z = await bruno("desistir", { id: r.id }); dd = await doc(r.id);
+ok(z.ok && dd.status === "cancelada" && dd.canceladaPor === "entregador", "chamado direto: desistiu, encerra (não fica chamando quem saiu)");
+await db.doc(`entregadores/${U.edu}`).set({ ...(await db.doc(`entregadores/${U.bruno}`).get()).data(), uid: U.edu, nome: "Edu" });
+const edu = await cliente("edu"); r = await ana("criar", P());
+let dois = await Promise.all([bruno("aceitar", { id: r.id }), edu("aceitar", { id: r.id })]); dd = await doc(r.id);
+ok(dois.filter((x) => x.ok).length === 1 && dd.entregadorId === (dois[0].ok ? U.bruno : U.edu), "dois aceitam juntos: só um leva");
+await ana("cancelar", { id: r.id, motivo: "x" });
+const pa = await ana("criar", P()), pb = await ana("criar", P()); dois = await Promise.all([bruno("aceitar", { id: pa.id }), bruno("aceitar", { id: pb.id })]);
+ok(dois.filter((x) => x.ok).length === 1, "o mesmo motorista aceita dois juntos: só um entra");
+for (const x of [pa, pb]) await ana("cancelar", { id: x.id, motivo: "x" });
+await db.doc(`entregadores/${U.edu}`).delete();
 
 console.log(falhas ? `\n${falhas} falha(s)` : "\ntudo certo");
 process.exit(falhas ? 1 : 0);

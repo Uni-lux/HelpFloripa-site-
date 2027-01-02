@@ -10,7 +10,7 @@ import { contarDia } from "./limite-dia.js";
 import { HttpsError } from "firebase-functions/v2/https";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { randomInt } from "node:crypto";
-import { MODALIDADES, geohash, valorSugerido, pinEm, VALOR_MIN, VALOR_MAX, RAIOS, ELOGIOS, MOTIVOS_CANCELAR, VEICULOS, placaOk, normalizarPlaca, cnhServe, fazCorrida } from "./corridas-base.js";
+import { MODALIDADES, geohash, valorSugerido, pinEm, VALOR_MIN, VALOR_MAX, RAIOS, ELOGIOS, MOTIVOS_CANCELAR, VEICULOS, placaOk, normalizarPlaca, cnhServe, fazCorrida, expirada } from "./corridas-base.js";
 
 export const ATIVAS = ["aceita", "chegou", "em_rota"];
 const PAGAMENTOS = ["pix", "dinheiro", "cartao"];
@@ -118,8 +118,11 @@ async function criar(db, auth, d) {
   await db.runTransaction(async (tx) => {
     // Anti-spam: no máximo 3 pedidos abertos ao mesmo tempo. A conta é feita DENTRO da transação: vários pedidos mandados
     // juntos não passam do limite.
-    const abertos = await tx.get(db.collection("corridas").where("clienteId", "==", uid).where("status", "in", ["procurando", ...ATIVAS]).limit(MAX_ABERTOS + 1));
-    if (abertos.size >= MAX_ABERTOS) throw erro("resource-exhausted", `Você já tem ${MAX_ABERTOS} pedidos abertos. Termine ou cancele um antes.`);
+    // Os que venceram sem ninguém aceitar não contam (a pessoa fechou a tela e eles ficavam presos): são encerrados aqui.
+    const lidos = await tx.get(db.collection("corridas").where("clienteId", "==", uid).where("status", "in", ["procurando", ...ATIVAS]).limit(20));
+    const vencidos = lidos.docs.filter((x) => expirada(x.data())), devolver = [];
+    for (const x of vencidos) devolver.push(await presenteDe(db, tx, x.id, x.data()));
+    if (lidos.size - vencidos.length >= MAX_ABERTOS) throw erro("resource-exhausted", `Você já tem ${MAX_ABERTOS} pedidos abertos. Termine ou cancele um antes.`);
     if (d.presenteId) {
       if (!idOk(d.presenteId)) throw erro("invalid-argument", "Presente inválido.");
       const pr = db.doc(`presentes/${d.presenteId}`), p = (await tx.get(pr)).data();
@@ -128,12 +131,24 @@ async function criar(db, auth, d) {
       doc.presenteId = d.presenteId; doc.pagadorId = p.de;
       tx.update(pr, { status: "usado", corridaId: ref.id, usadoEm: agora, atualizadoEm: agora });
     }
+    vencidos.forEach((x, i) => { tx.update(x.ref, { status: "cancelada", canceladaPor: "prazo", motivo: "Ninguém aceitou a tempo", canceladaEm: agora, atualizadoEm: agora }); if (devolver[i]?.id !== d.presenteId) devolverPresente(tx, devolver[i]); });
     tx.set(ref, { ...doc, criadoEm: agora, atualizadoEm: agora });
     tx.set(ref.collection("privado").doc("pin"), { pin, erros: 0 });
     tx.set(ref.collection("privado").doc("rota"), rota);
     tx.set(ref.collection("privado").doc("contato"), contato);
   });
   return { id: ref.id };
+}
+
+// O pedido feito com um presente não aconteceu: o presente volta a valer (antes ele se perdia no cancelamento).
+// Ler antes de gravar: as transações exigem.
+async function presenteDe(db, tx, id, c) {
+  if (!c.presenteId) return null;
+  const s = await tx.get(db.doc(`presentes/${c.presenteId}`));
+  return s.exists && s.get("status") === "usado" && s.get("corridaId") === id ? s.ref : null;
+}
+function devolverPresente(tx, ref) {
+  if (ref) tx.update(ref, { status: "aceito", corridaId: FieldValue.delete(), usadoEm: FieldValue.delete(), atualizadoEm: FieldValue.serverTimestamp() });
 }
 
 // ---------- mudanças num pedido (sempre por transação) ----------
@@ -170,7 +185,7 @@ async function raio(db, auth, d) {
 }
 async function cancelar(db, auth, d) {
   const motivo = txt(d.motivo, 120);
-  return mudar(db, d.id, (tx, ref, c) => {
+  return mudar(db, d.id, async (tx, ref, c) => {
     const st = c.status;
     let por = "";
     if (c.clienteId === auth.uid && ["procurando", "aceita", "chegou"].includes(st)) por = "cliente";
@@ -179,6 +194,8 @@ async function cancelar(db, auth, d) {
       por = "entregador";
     }
     if (!por) throw erro(st === "em_rota" ? "failed-precondition" : "permission-denied", st === "em_rota" ? "Com a viagem em andamento não dá para cancelar." : "Você não pode cancelar este pedido.");
+    const presente = await presenteDe(db, tx, ref.id, c);
+    devolverPresente(tx, presente);
     tx.update(ref, { status: "cancelada", canceladaPor: por, motivo, canceladaEm: agoraTs(), atualizadoEm: agoraTs() });
     return { ok: true };
   });
@@ -194,7 +211,11 @@ async function aceitar(db, auth, d) {
     if (c.paraId && c.paraId !== uid) throw erro("permission-denied", "Este pedido foi feito para outra pessoa.");
     if (c.clienteId === uid) throw erro("permission-denied", "Você não pode aceitar o seu próprio pedido.");
     if (e.veiculo !== c.veiculo || !(e.servicos || []).includes(c.servico)) throw erro("failed-precondition", "Seu veículo não atende este pedido.");
+    if (expirada(c)) throw erro("failed-precondition", "Este pedido já venceu.");
     if (await bloqueioEntre(db, uid, c.clienteId)) throw erro("permission-denied", "Não é possível aceitar este pedido.");
+    // Um de cada vez: a tela de quem leva mostra um pedido só, e o segundo ficava esquecido com a pessoa esperando.
+    const meus = await tx.get(db.collection("corridas").where("entregadorId", "==", uid).where("status", "in", ATIVAS).limit(1));
+    if (!meus.empty) throw erro("failed-precondition", "Termine o pedido em andamento antes de aceitar outro.");
     tx.update(ref, {
       status: "aceita", entregadorId: uid, aceitaEm: agoraTs(), atualizadoEm: agoraTs(),
       entregador: { nome: txt(u.get("nome") || e.nome, 80), veiculo: e.veiculo, modelo: txt(e.modelo, 40), cor: txt(e.cor, 20), placa: e.placa || "" }
@@ -203,11 +224,18 @@ async function aceitar(db, auth, d) {
   });
 }
 async function desistir(db, auth, d) {
-  return mudar(db, d.id, (tx, ref, c) => {
+  return mudar(db, d.id, async (tx, ref, c) => {
     if (c.entregadorId !== auth.uid || !["aceita", "chegou"].includes(c.status)) throw erro("failed-precondition", "Não dá para desistir agora.");
+    // Chamado feito só para esta pessoa: não há outra para procurar. Encerra e quem pediu escolhe o que fazer.
+    if (c.paraId) {
+      const presente = await presenteDe(db, tx, ref.id, c);
+      devolverPresente(tx, presente);
+      tx.update(ref, { status: "cancelada", canceladaPor: "entregador", motivo: "Quem você chamou não pode atender agora", canceladaEm: agoraTs(), atualizadoEm: agoraTs(), desistencias: (c.desistencias || 0) + 1 });
+      return { ok: true };
+    }
     tx.update(ref, {
       status: "procurando", entregadorId: "", entregador: FieldValue.delete(), aceitaEm: FieldValue.delete(), chegouEm: FieldValue.delete(),
-      pos: FieldValue.delete(), desistencias: (c.desistencias || 0) + 1, atualizadoEm: agoraTs()
+      pos: FieldValue.delete(), procurandoEm: agoraTs(), desistencias: (c.desistencias || 0) + 1, atualizadoEm: agoraTs()
     });
     return { ok: true };
   });

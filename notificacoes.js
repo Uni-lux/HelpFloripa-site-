@@ -7,7 +7,7 @@ import { irPagina, casca } from "./quadro-rede.js?v=7";
 import {
   $, erroAmigavel, toast, fb, eu, dados, refUsuario, ganchos, iniciarRede, carregarMeusSeguindo, seguindoCerto, botaoSeguir, montarBarraRede, pintarBarraRede,
   ouvirAvisos, aoMudarAvisos, atualizarAvisos, avisosVistosEm, marcarAvisosVistos, abrirComentarios, abrirResultadoEnquete, abrirOpcoes
-} from "./rede.js?v=290";
+} from "./rede.js?v=291";
 import { linkReclamacao } from "./avisos-reclamacoes.js?v=18";
 import { linkEquipe } from "./avisos-equipe.js?v=3";
 import { criarLista, esqueletoNt } from "./avisos-lista.js?v=31";

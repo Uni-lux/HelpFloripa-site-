@@ -2,8 +2,8 @@
 // Entregas e corridas: partes usadas pelas duas telas (quem pede e quem leva).
 // =====================================================
 import { casca, abrirPorCima } from "./quadro-rede.js?v=7";
-import { svgIcone } from "./mapa-vivo.js?v=8";
-import { VEICULOS, formatarPlaca, textoStatus, expirada, reais } from "./corridas-base.js?v=1";
+import { svgIcone } from "./mapa-vivo.js?v=9";
+import { VEICULOS, formatarPlaca, textoStatus, expirada, reais, acertarRelogio } from "./corridas-base.js?v=2";
 import { garantirConversa as criarConversa } from "./conversa-acesso.js?v=8";
 import { chamarFuncao } from "./funcoes.js?v=9";
 
@@ -167,14 +167,33 @@ export function aproximar(p) {
   return { lat: r2(p.lat), lng: r2(p.lng), nome: partes[0] ? `Região de ${partes[0]}`.slice(0, 120) : "Região aproximada", sub: partes.slice(1).join(" · ").slice(0, 160) };
 }
 export const pontoExato = (p) => ({ lat: p.lat, lng: p.lng, nome: String(p.nome || "").slice(0, 120), sub: String(p.sub || "").slice(0, 160) });
-export async function lerEnderecos(fb, id) {
-  try { const s = await fb.getDoc(fb.doc(fb.db, "corridas", id, "privado", "rota")); return s.exists() ? s.data() : null; } catch { return null; }
+export async function lerEnderecos(fb, id, tentativas = 4) {
+  for (let i = 1; ; i++) {
+    try { const s = await fb.getDoc(fb.doc(fb.db, "corridas", id, "privado", "rota")); return s.exists() ? s.data() : null; }
+    catch { if (i >= tentativas) return null; await new Promise((ok) => setTimeout(ok, i * 2500)); } // sem conexão bem na hora: quem leva ficava só com a região
+  }
+}
+// onSnapshot que volta sozinho: depois de um erro o Firestore encerra o ouvinte de vez, e o pedido parava de atualizar.
+export function ouvirSempre(fb, alvo, aoMudar, aoErro = () => {}) {
+  let parar = null, t = 0, fim = false, erros = 0;
+  const ligar = () => { parar = fb.onSnapshot(alvo, (s) => { if (!s.metadata.fromCache) erros = 0; aoMudar(s); }, (e) => { if (fim) return; aoErro(e); t = setTimeout(ligar, Math.min(60000, 3000 * 2 ** erros++)); }); };
+  ligar();
+  return () => { fim = true; clearTimeout(t); parar?.(); };
 }
 export const comEnderecos = (c, r) => (c && r?.origem && r?.destino ? { ...c, origem: { ...r.origem }, destino: { ...r.destino }, _exato: true } : c);
 
 // ---------- pedidos pelo servidor (25/11/2026) ----------
 // Criar, mudar oferta, aceitar, avançar etapa (PIN), cancelar e avaliar passam pela Cloud Function "corrida"
 // (functions/corridas.js confere tudo). Só a posição ao vivo de quem leva é gravada direto no pedido.
+// Acerta o relógio pela hora do próprio servidor da página (só entra se o aparelho estiver mais de 1 min errado).
+export async function conferirRelogio() {
+  try {
+    const a = Date.now(), r = await fetch(new URL("app-versoes.json?hora=" + a, location.href), { method: "HEAD", cache: "no-store" });
+    const d = Date.parse(r.headers.get("date") || ""); if (!d) return;
+    acertarRelogio(d + (Number(r.headers.get("age")) || 0) * 1000 - (a + Date.now()) / 2);
+  } catch {}
+}
+export const semServidor = (e) => ["internal", "unavailable", "deadline-exceeded", "unknown"].includes(e?.code) && !e?.details?.hf; // pode ter dado certo lá e só a resposta se perdeu
 export const acaoCorrida = (acao, dados = {}) => chamarFuncao("corrida", acao, dados);
 
 // Um pedido no histórico (quem pede e quem leva).
