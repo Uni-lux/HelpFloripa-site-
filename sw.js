@@ -62,7 +62,10 @@ const fotoDoStorage = (u, r) => (u.hostname === "firebasestorage.googleapis.com"
   && /\/o\//.test(u.pathname) && (r.destination === "image" || r.destination === "");
 const bom = (res) => res && res.ok && (res.type === "basic" || res.type === "cors");
 // Páginas: a cópia é guardada pelo caminho (sem o ?...), uma por página.
-const chavePagina = (u) => u.origin + (u.pathname.endsWith("/") ? u.pathname + "index.html" : u.pathname);
+// As páginas públicas aparecem sem ".html" (/ajuda = ajuda.html): a mesma cópia e o mesmo nome no índice.
+const PUBLICAS = /^\/(ajuda|seguranca|sobre|termos|privacidade|contato|diretrizes|como-ordenamos|clientes|profissionais|socios-parcerias)$/;
+const caminho = (u) => (PUBLICAS.test(u.pathname) ? u.pathname + ".html" : u.pathname);
+const chavePagina = (u) => u.origin + (u.pathname.endsWith("/") ? u.pathname + "index.html" : caminho(u));
 
 async function aparar(c, max) {
   const ks = await c.keys();
@@ -150,7 +153,7 @@ self.addEventListener("fetch", (e) => {
       // chamada. Índice mais velho: abre igual e confere o índice por trás (o que mudou desce para a próxima abertura).
       if (copia) {
         const m = await lerMeta();
-        const nome = u.pathname.replace(/^.*\//, "") || "index.html";
+        const nome = caminho(u).replace(/^.*\//, "") || "index.html";
         const hash = copia.headers.get("x-hf-hash");
         if (hash && m.paginas?.[nome] === hash) {
           if (Date.now() - (m.em || 0) > CONFERIR_MS) e.waitUntil(sincronizarDepois().catch(() => {}));
@@ -432,7 +435,7 @@ async function conferirIndice(agora, economia) {
   // Páginas abertas que mudaram: a tela oferece "Nova versão · Atualizar" (a próxima abertura já vem nova).
   if (mudaram.length) {
     for (const w of await self.clients.matchAll({ type: "window" })) {
-      const nome = new URL(w.url).pathname.replace(/^.*\//, "") || "index.html";
+      const nome = caminho(new URL(w.url)).replace(/^.*\//, "") || "index.html";
       if (mudaram.includes(nome) && w.frameType === "top-level") w.postMessage({ tipo: "hf-nova-versao" });
     }
   }

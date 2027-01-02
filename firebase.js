@@ -212,7 +212,7 @@ onAuthStateChanged(auth, async (u) => {
   // Saiu da conta: a ligação nativa do app sai junto (o celular não recebe mais ligações dessa conta).
   try { if (!u && window.top === window) window.Capacitor?.Plugins?.ChamadaNativa?.sair?.()?.catch?.(() => {}); } catch {}
   if (!u) return;
-  const pagina = location.pathname.split("/").pop() || "index.html";
+  const pagina = (location.pathname.split("/").pop() || "index.html").replace(/^[^.]+$/, "$&.html"); // as páginas públicas aparecem sem ".html"
   if (await barrarSemEmail(u, pagina)) { anotarEmail(u); return; }
   const emailAnotado = anotarEmail(u);
   if (PAGINAS_LIVRES.includes(pagina)) return;

@@ -28,7 +28,7 @@ console.log("Páginas de ler");
 for (const pg of PUBLICAS.filter((p) => !/^(404|link|offline|cadastrar_usuarios)/.test(p))) {
   const p = await N.ctx.newPage();
   await p.goto(BASE + pg); await p.waitForTimeout(600);
-  ok(p.url().endsWith(pg), `${pg} abre`);
+  ok([pg, pg.replace(".html", "")].includes(new URL(p.url()).pathname.slice(1)), `${pg} abre`); // as públicas aparecem sem ".html"
   await p.close();
 }
 
