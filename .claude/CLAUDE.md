@@ -72,7 +72,7 @@ Eles começam do zero e custam: usar quando o pedido pega 2 ou mais áreas ou ex
 - Revisão por área (etapa 4) pronta. No ar: tudo até o PR do Início no app, nacional e com o computador cheio (depois do #442), os limites por dia da rede (#450)
   e as páginas que não saem do lugar ao abrir, com as institucionais desenhadas pelo app.
   As 11 funções dos limites por dia, dos nomes no padrão e da biblioteca do Firebase 13.5.1 foram **publicadas em 01/01/2027** (print dele).
-  **Falta confirmar com ele:** se as regras (`firestore:rules`, limites da rede) foram aceitas.
+  As regras com os limites da rede também foram **publicadas em 01/01/2027**, segundo ele ("Deploy complete"). Nada espera publicação.
 - **Contas que existem hoje (8, da equipe e de teste): o dono precisa delas. NÃO apagar** contas, negócios, imóveis nem publicações sem ele
   pedir de novo, com as palavras dele (01/01/2027).
 - **Com o dono:** (1) conferir a busca das Reclamações; (2) testar o APK 111
@@ -83,7 +83,7 @@ Eles começam do zero e custam: usar quando o pedido pega 2 ou mais áreas ou ex
 - **Depois:** etapa 5 (TURN e Mercado Pago, com os segredos dele) e o que falta para abrir: advogado, preços e
   tarifas, Play Console.
 - Roteiro em ordem: `_regras/LISTA-DO-QUE-FAZER.md`. Ideias e pendências antigas: `.claude/historico/geral.md`. Regras abertas:
-  `_regras/REGRAS-PENDENTES.md` (falta publicar o limite de curtidas, salvar, republicar e denúncias).
+  `_regras/REGRAS-PENDENTES.md` (nenhuma esperando publicação).
 
 ## Ao terminar um trabalho
 Anotar sem engordar este arquivo: **(a)** detalhe no fim de `.claude/historico/<área>.md` (um item curto: o que mudou, por quê, teste);
