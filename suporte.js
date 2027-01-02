@@ -81,18 +81,21 @@ async function carregar() {
   // Sem resposta do servidor (sem internet): a lista vinha vazia e a página dizia "Você ainda não abriu nenhum chamado".
   if (!s || (s.empty && s.metadata.fromCache)) { if (chamados.length || avisos.length) return; pintarFalha(); return; }
   chamados = s.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) })).sort((a, b) => ms(b.atualizadoEm) - ms(a.atualizadoEm));
-  if (sa && !(sa.empty && sa.metadata.fromCache)) avisos = sa.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) })).sort((a, b) => ms(b.em) - ms(a.em));
-  guardarCopia(); pintarLista();
+  const comAvisos = sa && !(sa.empty && sa.metadata.fromCache);
+  if (comAvisos) avisos = sa.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) })).sort((a, b) => ms(b.em) - ms(a.em));
+  guardarCopia(comAvisos && !s.metadata.fromCache && !sa.metadata.fromCache); pintarLista();
 }
 // Cópia da lista neste aparelho (sem as mensagens): a página abre com ela em vez de "Carregando".
 const CH_COPIA = () => `hf-sup-lista-${eu.uid}`, DATAS = ["criadoEm", "atualizadoEm", "primeiraRespostaEm", "em", "lidoEm"];
 const enxuto = (o, campos) => Object.fromEntries(["id", ...campos].filter((k) => o[k] != null).map((k) => [k, DATAS.includes(k) ? ms(o[k]) : o[k]]));
 const comDatas = (o) => { for (const k of DATAS) if (typeof o[k] === "number") { const t = o[k]; o[k] = { toMillis: () => t }; } return o; };
-function guardarCopia() {
-  try { localStorage.setItem(CH_COPIA(), JSON.stringify({ c: chamados.map((c) => enxuto(c, ["uid", "assunto", "categoria", "status", "ultimaDe", "responsavel", "atendidoPor", "abertoPor", "prioridade", "criadoEm", "atualizadoEm", "primeiraRespostaEm"])), a: avisos.map((a) => enxuto({ ...a, texto: String(a.texto || "").slice(0, 2000) }, ["titulo", "texto", "tipo", "em", "lidoEm"])) })); } catch {}
+function guardarCopia(doServidor) {
+  try { localStorage.setItem(CH_COPIA(), JSON.stringify({ em: doServidor ? Date.now() : 0, c: chamados.map((c) => enxuto(c, ["uid", "assunto", "categoria", "status", "ultimaDe", "responsavel", "atendidoPor", "abertoPor", "prioridade", "criadoEm", "atualizadoEm", "primeiraRespostaEm"])), a: avisos.map((a) => enxuto({ ...a, texto: String(a.texto || "").slice(0, 2000) }, ["titulo", "texto", "tipo", "em", "lidoEm"])) })); } catch {}
 }
 function lerCopia() {
-  try { const g = JSON.parse(localStorage.getItem(CH_COPIA()) || "null"); if (!g) return false; chamados = g.c.map(comDatas); avisos = g.a.map(comDatas); return chamados.length + avisos.length > 0; } catch { return false; }
+  try { const g = JSON.parse(localStorage.getItem(CH_COPIA()) || "null"); if (!g) return false; chamados = g.c.map(comDatas); avisos = g.a.map(comDatas);
+    // Sem nada na lista: só vale se foi o servidor que respondeu assim, há até 3 dias, e com internet (antes ficava em "Carregando..." toda vez).
+    return chamados.length + avisos.length > 0 || (navigator.onLine !== false && g.em > 0 && Math.abs(Date.now() - g.em) < 3 * 864e5); } catch { return false; }
 }
 function pintarFalha() {
   $("supCarregando").hidden = true;

@@ -1,7 +1,7 @@
 # Área: Perfil, Meu diário (Social), duo, editar perfil e Configurações da conta
 
 Arquivos: endereco.js usuarios-app.js usuarios.html social.html salao*.* duo-cartao.js social-vis.js links-perfil.js capa-perfil.js editar-perfil.js configuracoes.js configuracoes.html dados-aparelho.js meus-dados.js protecao.js local-conta.js insights.js functions/perfil.js
-Testes: t-perfil-nativo t-outro-perfil t-perfil-servidor t-foto-perfil t-social-nativo t-duo-album t-conta-mensagens t-um-toque
+Testes: t-perfil-nativo t-outro-perfil t-perfil-servidor t-foto-perfil t-social-nativo t-duo-album t-conta-mensagens t-um-toque t-diario-suporte-rapido
 
 ## Onde estamos (01/01/2027)
 - O seu perfil, o dos outros, o Meu diário e as Configurações da conta estão prontos, desenhados também pelo app.

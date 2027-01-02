@@ -421,6 +421,7 @@
 
   <script type="module">
     import { comReserva } from "./leitura-segura.js?v=1"; // leitura que não fica presa entre as abas da rede
+    import { anotarVazia, eraVazia } from "./rapido.js?v=2";
     import { ligarTelaNativa } from "./tela-nativa.js?v=25";
     import { gravarNaRede } from "./gravar-rede.js?v=1";
     import { fotoSegura } from "./seguranca.js?v=8";
@@ -700,6 +701,9 @@
       $("stCurt").textContent = total == null ? "–" : total.toLocaleString("pt-BR"); $("stCurt").nextElementSibling.textContent = total === 1 ? "curtida" : "curtidas";
       $("btCurt").disabled = !proprio;
     }
+    // As do seu diário ficam anotadas no aparelho: ele abre já com o número, e não com "–".
+    const chCurt = () => "hf-diario-curt-" + eu.uid;
+    function curtidasGuardadas() { try { const l = JSON.parse(localStorage.getItem(chCurt()) || "null"); if (!curt && Array.isArray(l)) curt = new Map(l.filter((x) => Array.isArray(x) && Number.isFinite(x[1]))); } catch {} }
     async function lerCurtidas() {
       const fotos = fotosDe(momentos);
       try {
@@ -707,7 +711,8 @@
           Promise.all(fotos.map((m) => fb.getCountFromServer(fb.query(curtCol(), fb.where("momentoId", "==", m.id), ...(proprio ? [fb.where("autorId", "==", eu.uid)] : []))).then((r) => [m.id, r.data().count]))),
           proprio ? null : fb.getDocs(fb.query(curtCol(), fb.where("uid", "==", eu.uid), fb.where("autorId", "==", donoId)))
         ]);
-        curt = new Map(ns); minhasCurt = new Set((meu?.docs || []).map((d) => d.data().momentoId));
+        curt = new Map(ns); if (proprio) try { localStorage.setItem(chCurt(), JSON.stringify(ns)); } catch {}
+        minhasCurt = new Set((meu?.docs || []).map((d) => d.data().momentoId));
       } catch (e) { console.warn("[Curtidas]", e?.code || e); return; }
       desenharSalao();
     }
@@ -1610,7 +1615,15 @@
         proprio = donoId === eu.uid;
         if (!proprio) $("btnVoltar").href = `usuarios.html?perfil=${encodeURIComponent(donoId)}`; if (!proprio) $("btnVoltar").dataset.voltar = ""; /* volta para onde a pessoa estava (rede.js) */
         try {
+          // O de outra pessoa (02/01/2027): tudo é pedido de uma vez (eram 7 leituras em fila, ~5 s com internet lenta). Nada aparece antes de conferir o
+          // bloqueio e quem pode ver; o que a pessoa não pode ver as regras recusam, e a resposta é ignorada.
+          const dela = {};
           if (!proprio) {
+            const cedo = (p) => { p.catch(() => {}); return p; }, lerP = (id) => fb.getDoc(fb.doc(fb.db, "perfis_publicos", id));
+            dela.rel = cedo(relacaoCom(fb, eu.uid, donoId)); dela.perfil = cedo(lerP(donoId)); dela.nomes = new Map();
+            dela.vinc = cedo(import("./social-vis.js?v=2").then((m) => m.vinculosVisiveis(fb.db, donoId)));
+            dela.vinc.then((r) => r.lista.forEach((v) => { const x = (v.participantes || []).find((p) => p !== donoId); if (x) dela.nomes.set(x, cedo(lerP(x))); })).catch(() => {});
+            dela.salao = cedo(dela.rel.then((r) => Promise.all([lerMomentos(fb, eu.uid, donoId, r, { limite: MAX_MOMENTOS }), lerDestaquesFlash(fb, donoId)])));
             const [b1, b2] = await Promise.all([
               fb.getDoc(fb.doc(fb.db, "bloqueios", `${donoId}_${eu.uid}`)).then((s) => s.exists()).catch(() => false),
               fb.getDoc(fb.doc(fb.db, "bloqueios", `${eu.uid}_${donoId}`)).then((s) => s.exists()).catch(() => false)
@@ -1630,7 +1643,7 @@
             salaoP.catch(() => {}); vincP.catch(() => {});
           }
           const [s, c] = await Promise.all([
-            fb.getDoc(fb.doc(fb.db, "perfis_publicos", donoId)),
+            dela.perfil || fb.getDoc(fb.doc(fb.db, "perfis_publicos", donoId)),
             proprio ? fb.getDoc(fb.doc(fb.db, "usuarios", eu.uid)).then((d) => (d.exists() ? d.data() : {})).catch(() => ({})) : null
           ]);
           if (copia && !s.exists()) throw new Error("sem cópia");
@@ -1644,26 +1657,26 @@
           document.title = `${$("titulo").textContent} | Help Floripa`;
           // "Ninguém", "Seguidores" e "Amigos" escondem as conexões de quem não passa (as regras conferem);
           // o Salão segue o "quem vê" de cada momento.
-          if (!proprio) rel = await relacaoCom(fb, eu.uid, donoId);
+          if (!proprio) rel = await dela.rel;
           clicavel = await podeAbrirPerfis();
           socialOculto = !proprio && !clicavel;
-          salaoP ||= lerSalao();
+          salaoP ||= dela.salao || lerSalao();
           // Seu social: tudo (pedidos também). De outra pessoa: só aceitos e públicos, buscando por de/para.
           let brutos = [];
           if (proprio) {
             const snap = await vincP;
             // Sem internet a busca vem vazia da cópia: não dizer que a pessoa não tem conexões.
-            if (snap.empty && snap.metadata.fromCache) throw new Error("sem conexão");
+            if (snap.empty && snap.metadata.fromCache && !(copia && navigator.onLine !== false && eraVazia("vinculos-" + eu.uid, 3 * 864e5))) throw new Error("sem conexão");
+            if (!copia && !snap.metadata.fromCache) anotarVazia("vinculos-" + eu.uid, snap.empty);
             brutos = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
           } else if (!socialOculto) {
-            const { vinculosVisiveis } = await import("./social-vis.js?v=2");
-            const r = await vinculosVisiveis(fb.db, donoId);
+            const r = await dela.vinc;
             if (r.fechado) { socialOculto = true; clicavel = false; } else brutos = r.lista;
           }
           [momentos, dqs] = await salaoP;
           const perfis = await Promise.all(brutos.map((v) => {
             const outro = (v.participantes || []).find((x) => x !== donoId);
-            return fb.getDoc(fb.doc(fb.db, "perfis_publicos", outro)).then((p) => (p.exists() ? p.data() : {})).catch(() => ({}));
+            return (dela.nomes?.get(outro) || fb.getDoc(fb.doc(fb.db, "perfis_publicos", outro))).then((p) => (p.exists() ? p.data() : {})).catch(() => ({}));
           }));
           const locais = (proprio && conta?.socialMemorias) || {};
           conexoes = brutos.map((v, i) => {
@@ -1687,6 +1700,7 @@
           if (proprio) modoDuo = valorDuo(duoDaConta(conta?.duoCapa, dono.duoCapa));
           modeloGal = modeloGaleria((proprio && conta?.salaoModelo) || (await prefP));
           if (socialOculto) { $("secRede").hidden = true; $("notaOculto").hidden = false; }
+          if (copia) curtidasGuardadas();
           desenharTudo();
           irAba(jaDesenhou ? aba : new URLSearchParams(location.search).get("aba") === "conexoes" ? "conexoes" : "salao", false);
           if (!jaDesenhou && proprio && ["#duoModos", "#privacidade", "#config"].includes(location.hash)) abrirConfig(location.hash === "#duoModos" ? "duoModos" : "");

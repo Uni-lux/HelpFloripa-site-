@@ -178,3 +178,4 @@ chat da equipe).
 
 - **Painel abre na hora (02/01/2027, "a página de ADM demora"; sem regra nem função nova):** ficava em "Carregando dados..." até a última de umas 70 consultas, em cinco levas, uma esperando a outra. Agora saem juntas, e a tela abre com a cópia do aparelho (listas do cache do próprio banco, totais na
   `copia-lista.js`, chave "painel", só números; some ao sair da conta; só depois de conferir que a pessoa é da equipe). O dado novo entra por trás, sem trocar a tela de quem está escrevendo ou com janela aberta. Banco com 350 ms de atraso: 6,4 s → 5,0 s na 1ª vez e 1,4 s nas outras. Teste `t-painel-rapido`.
+- **Suporte sem chamados abre na hora (02/01/2027):** a cópia `hf-sup-lista-` guarda `em` (quando o servidor respondeu) e a lista vazia vale por 3 dias; sem resposta, diz que não carregou. 1,3 s → 0,2 s. Teste `t-diario-suporte-rapido suporte`.
