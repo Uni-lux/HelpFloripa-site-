@@ -577,3 +577,4 @@
 - **Imóvel sem título (01/01/2027, pedido do dono):** cada tela inventava um nome. Agora `nome-imovel.js` monta um só com tipo, quartos ou área e finalidade, na vitrine, Início, busca, Meus negócios, estatísticas e Baixar meus dados; no formulário, o campo vazio mostra como vai ficar. Nada é gravado no título. Teste: `t-nome-imovel.mjs`.
 
 - **Meus negócios abre com a lista da última vez (02/01/2027):** `abrirCopia()` lê o cache do banco e pinta; o servidor troca por trás. Vazia ou com perfil escondido: espera o servidor. Teste `t-painel-rapido`.
+- **1ª abertura do Início (02/01/2027):** plano e nota dos negócios são pedidos assim que eles chegam, e cidade e estado vão juntos (só na 1ª vez, para não gastar leitura). Sem nada guardado, banco a 350 ms: 2,8 s → 2,0 s. Reabrindo já era ~0,2 s pela cópia. Teste `t-abre-na-hora inicio`.

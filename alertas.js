@@ -8,9 +8,9 @@
 // 27/12/2026: no estilo do app (e desenhada por ele): abas em texto, listas em linhas, só aparece a seção que tem algo e o botão principal fixo embaixo.
 // Parâmetros: ?aba=sos|pets|roubos|veiculos, ?sos=novo|ID, ?pet=ID, ?achado=ID, ?ocorrencia=ID, ?consultar=X, #config.
 // =====================================================
-import { sosPerto } from "./sos-perto.js?v=54";
+import { sosPerto } from "./sos-perto.js?v=55";
 import { gravarNaRede } from "./gravar-rede.js?v=1";
-import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem, montarBarraRede, escondido, abrirOpcoes } from "./rede.js?v=285";
+import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem, montarBarraRede, escondido, abrirOpcoes } from "./rede.js?v=286";
 import { confirmarHF } from "./confirmar.js?v=33";
 import { comoChegar } from "./como-chegar.js?v=17";
 import { minhaPosicao } from "./perto.js?v=3";
@@ -27,6 +27,7 @@ import { abrirCadastroPet } from "./pet-cadastro.js?v=34";
 import { TIPOS_VEICULO, STATUS_VEICULO, MARCAS, CORES_VEICULO, normalizarPlaca, placaOk, placaMercosul, placaAntiga, formasPlaca, formatarPlaca, hashPlaca, imeiOk, semelhancaVeiculo, textoSemelhancaVeiculo, PARECIDO_A_PARTIR, nomeVeiculo } from "./veiculos-base.js?v=1";
 import { lerHelp, avisadosDe, textoHelp, textoTudoBem, blocoAvisarFora, resumoHelp, TIPOS_RAPIDO, abrirConfigHelp } from "./help-rede.js?v=31";
 import { EM_BREVE } from "./em-breve.js?v=4";
+import { anotarVazia, eraVazia } from "./rapido.js?v=2";
 import { acaoRoubos, chamarFuncao } from "./funcoes.js?v=9";
 
 // SOS em etapas (12/11/2026): 1) o Social na hora; 2) se ninguém do Social aceitar em ESCALAR_MIN minutos (ou na hora,
@@ -38,7 +39,7 @@ let aba = ["sos", "pets", "roubos", "veiculos"].includes(params.get("aba")) ? pa
 // Roubos e Veículos guardados para a próxima atualização (em-breve.js): as abas somem e o link antigo cai no Help.
 if (EM_BREVE.roubos && (aba === "roubos" || aba === "veiculos")) aba = "sos";
 if (EM_BREVE.roubos) document.querySelectorAll('[data-aba="roubos"], [data-aba="veiculos"]').forEach((b) => b.remove());
-let pos = null, cfg = { raio: 10, sosArea: true, petsArea: true, roubosArea: true };
+let pos = null, buscandoPos = true, cfg = { raio: 10, sosArea: true, petsArea: true, roubosArea: true };
 const paradas = [];
 let secs = [], telaApp = null;
 const corpo = () => $("alCorpo");
@@ -70,10 +71,14 @@ $("alTopo").hidden = aba !== "sos"; document.querySelectorAll("#alAbas [data-aba
   let pintou = false;
   telaApp = ligarTelaNativa({ nome: "help", topo: () => [document.querySelector("header.topo"), $("alAbas")], pronta: () => pintou, blocos: () => [...($("alTopo").hidden ? [] : $("alTopo").children), ...corpo().children].filter((x) => !x.hidden), atualizar: () => pintarAba(), menuDaPagina: abrirOpcoes });
   // Posição: a guardada (cidade do perfil ou o último GPS) já desenha; o GPS acerta em seguida.
-  pos = await Promise.race([minhaPosicao(dados).catch(() => null), new Promise((r) => setTimeout(() => r(null), 2500))]);
+  // Nenhuma das duas chegou logo: a aba aparece assim mesmo (o GPS podia segurar a página vazia por até 9 s) e o "por perto" entra depois.
+  const mostrar = () => { pintou = true; pintarAba(); window.__hfTelaPronta = true; };
+  const cedo = setTimeout(mostrar, 300), guardada = minhaPosicao(dados).catch(() => null);
+  pos = await Promise.race([guardada, new Promise((r) => setTimeout(() => r(null), 2500))]);
   const gps = lerGps(6000);
-  if (!pos) pos = await gps;
-  pintarAba(); pintou = true; window.__hfTelaPronta = true;
+  if (!pos) pos = await Promise.race([gps, guardada.then((g) => g || gps)]); // a guardada ainda pode chegar antes do GPS
+  clearTimeout(cedo); buscandoPos = false;
+  if (pos || !pintou) mostrar(); else fimDaLista();
   gps.then((g) => { if (!g) return; const mudou = !pos || distKm(pos, g) > 0.3; pos = g; if (mudou) pintarAba(); });
   if (location.hash === "#config") abrirConfig();
   const sos = params.get("sos");
@@ -123,21 +128,27 @@ function fimDaLista() {
   let f = $("alFim"); if (!f) { f = h("div"); f.id = "alFim"; } corpo().appendChild(f);
   const tem = (e) => secs.some((x) => x.est === e), k = aba === "pets" ? quem : aba, m = [];
   if (tem("falha")) m.push(vazioRede(FALHOU[k] || "Sem conexão: não deu para carregar.", pintarAba));
-  else if (tem("espera")) m.push(h("p", "ent-vazio", "Carregando..."));
+  else if (tem("espera") || (!pos && buscandoPos && !tem("cheia") && aba !== "veiculos")) m.push(h("p", "ent-vazio", "Carregando..."));
   else if (!tem("cheia") && (pos || k === "veiculos")) m.push(h("p", "ent-vazio al-nada", VAZIOS[k]));
-  if (!pos && aba !== "veiculos") {
+  if (!pos && !buscandoPos && aba !== "veiculos") {
     const v = h("div", "al-semlugar"); v.appendChild(h("p", null, "Ative a localização para ver o que há por perto."));
     v.appendChild(botao("Usar minha localização", "ent-mini", async () => { pos = await lerGps(9000) || await minhaPosicao(dados).catch(() => null); if (pos) pintarAba(); else toast("Permita a localização nas configurações do celular."); })); m.push(v);
   }
   f.replaceChildren(...m);
 }
 // Lista ao vivo. A vazia que ainda é da cópia do aparelho espera o servidor antes de dizer que não carregou.
-function ouvir(q, aoChegar, aoErro) {
+// nome + prazo: o servidor respondeu "vazia" há pouco (rapido.js) → já abre assim e confere por trás.
+const HA_POUCO = 10 * 60000, DIA = 864e5, SEM_NADA = { docs: [], empty: true, metadata: { fromCache: false }, docChanges: () => [] };
+const aqui = () => (pos ? geohash(pos.lat, pos.lng, 4) : "");
+function ouvir(q, aoChegar, aoErro, nome, prazo = DIA) {
   let t = 0, foi = false;
+  const k = nome && `help-${nome}-${eu.uid}`;
+  if (k && navigator.onLine !== false && eraVazia(k, prazo)) aoChegar(SEM_NADA);
   const parar = fb.onSnapshot(q, { includeMetadataChanges: true }, (s) => {
     clearTimeout(t);
     if (semResposta(s)) { if (!foi) t = setTimeout(() => aoChegar(s), navigator.onLine === false ? 0 : 5000); return; }
     if (foi && !s.docChanges().length) return;
+    if (k && !s.metadata.fromCache) anotarVazia(k, !s.docs.length);
     foi = true; aoChegar(s);
   }, aoErro);
   paradas.push(() => { clearTimeout(t); parar(); });
@@ -186,9 +197,10 @@ async function perfil(uid) { try { const p = await fb.getDoc(fb.doc(fb.db, "perf
 function abaSos() {
   const rede = linha("Rede de Help", " ", () => abrirRede(() => pintarRede())); rede.id = "alRede"; corpo().appendChild(grupo(rede));
   let nSocial = 0; const pintarRede = () => valor(rede, resumoHelp(lerHelp(dados), nSocial));
+  nSocial = socialGuardado().length; if (localStorage.getItem("hf-help-social-" + eu.uid)) pintarRede(); // o número de antes já aparece
   socialDaRede().then((l) => { nSocial = l.length; pintarRede(); });
   const meus = secao("Seu pedido"), doSocial = secao("Do seu Social"), col = fb.collection(fb.db, "sos");
-  const listar = (o, q) => {
+  const listar = (o, q, nome) => {
     let vistos = null;
     ouvir(q, (s) => {
       const l = itensDe(s).filter((x) => sosVivo(x)).sort(porData("criadoEm"));
@@ -196,10 +208,10 @@ function abaSos() {
       vistos = new Set(l.map((x) => x.id));
       l.filter((x) => x.uid === eu.uid).forEach((x) => { if (precisaEscalar(x)) escalarSos(x, "auto"); else if (x.status === "aberto" && !x.publico && x.escalarMin > 0) setTimeout(() => { if (precisaEscalar(x)) escalarSos(x, "auto"); }, fimSocial(x) - Date.now() + 500); });
       por(o, l.map(linhaSos), s);
-    }, () => por(o, [], null, true));
+    }, () => por(o, [], null, true), nome, HA_POUCO);
   };
-  listar(meus, fb.query(col, fb.where("uid", "==", eu.uid), fb.limit(10)));
-  listar(doSocial, fb.query(col, fb.where("avisados", "array-contains", eu.uid), fb.limit(20)));
+  listar(meus, fb.query(col, fb.where("uid", "==", eu.uid), fb.limit(10)), "sos-meu");
+  listar(doSocial, fb.query(col, fb.where("avisados", "array-contains", eu.uid), fb.limit(20)), "sos-social");
   if (cfg.sosArea && perto()) listarPerto(secao("Perto de você"));
 }
 // "Perto de você" pelo servidor (23/12/2026, função "help" ação "perto"): ele confere bloqueio e suspensão. Relê de 20 em 20 s com
@@ -213,12 +225,14 @@ function listarPerto(area) {
     vistos = new Set(itens.map((x) => x.id)); if (!itens.length) area.lista.replaceChildren();
     por(area, itens.map(linhaSos));
   };
+  const k = `help-sos-perto-${aqui()}-${cfg.raio}-${eu.uid}`;
+  if (navigator.onLine !== false && eraVazia(k, HA_POUCO)) por(area, []); // `vistos` fica nulo: se a leitura falhar, diz que não carregou
   const ler = async () => {
     clearTimeout(rel);
     if (parado || lendo) return;
     if (document.hidden) return; // o visibilitychange chama de novo
     lendo = true;
-    try { const itens = await sosPerto(pos, cfg.raio); if (!parado) pintar(itens); }
+    try { const itens = await sosPerto(pos, cfg.raio); anotarVazia(k, !itens.length); if (!parado) pintar(itens); }
     catch (e) { if (!parado && !vistos) { if (e?.motivo) toast(e.message); por(area, [], null, true); } }
     finally { lendo = false; if (!parado) rel = setTimeout(ler, PERTO_MS); }
   };
@@ -373,8 +387,9 @@ async function socialDaRede() {
     if (!s.metadata.fromCache) { try { localStorage.setItem(chave, JSON.stringify(l)); } catch {} return l; }
     if (l.length) return l;
   } catch {}
-  try { return (JSON.parse(localStorage.getItem(chave) || "[]") || []).filter((u) => typeof u === "string"); } catch { return []; }
+  return socialGuardado();
 }
+function socialGuardado() { try { return (JSON.parse(localStorage.getItem("hf-help-social-" + eu.uid) || "[]") || []).filter((u) => typeof u === "string"); } catch { return []; } }
 const comPrazo = (p, t) => Promise.race([p, new Promise((_, nao) => setTimeout(() => nao(Object.assign(new Error("Sem conexão"), { code: "sem-rede" })), t))]);
 // Rede de Help (help-rede.js) aberta daqui: lê o Social com nome e foto.
 async function abrirRede(aoSalvar) {
@@ -556,11 +571,11 @@ function abaPets() {
   if (quem === "pessoas") return abaPessoas();
   corpo().appendChild(grupo(acao("Cadastrar meu pet", "pet", "pata", () => editarPet(null)), acao("Encontrei um animal", "achei", "lupa", achei)));
   const meus = secao("Seus pets"), col = fb.collection(fb.db, "pets"), lig = perto();
-  ouvir(fb.query(col, fb.where("donoId", "==", eu.uid), fb.limit(20)), (s) => por(meus, itensDe(s).map((p) => linhaPet(p, true)), s), () => por(meus, [], null, true));
+  ouvir(fb.query(col, fb.where("donoId", "==", eu.uid), fb.limit(20)), (s) => por(meus, itensDe(s).map((p) => linhaPet(p, true)), s), () => por(meus, [], null, true), "pets");
   if (!cfg.petsArea || !lig) return;
   const perdidos = secao("Perdidos por perto"), encontrados = secao("Encontrados por perto");
-  ouvir(fb.query(col, fb.where("visivel", "==", true), fb.where("status", "==", "perdido"), fb.where("geo4", "in", lig), fb.limit(40)), (s) => por(perdidos, itensDe(s).filter((p) => p.donoId !== eu.uid && !escondido(p.donoId)).map((p) => linhaPet(p, false)), s), () => por(perdidos, [], null, true));
-  ouvir(fb.query(fb.collection(fb.db, "pets_achados"), fb.where("status", "==", "ativo"), fb.where("geo4", "in", lig), fb.limit(40)), (s) => por(encontrados, itensDe(s).filter((a) => !escondido(a.autorId)).sort(porData("criadoEm")).map(linhaAchado), s), () => por(encontrados, [], null, true));
+  ouvir(fb.query(col, fb.where("visivel", "==", true), fb.where("status", "==", "perdido"), fb.where("geo4", "in", lig), fb.limit(40)), (s) => por(perdidos, itensDe(s).filter((p) => p.donoId !== eu.uid && !escondido(p.donoId)).map((p) => linhaPet(p, false)), s), () => por(perdidos, [], null, true), "perdidos-" + aqui());
+  ouvir(fb.query(fb.collection(fb.db, "pets_achados"), fb.where("status", "==", "ativo"), fb.where("geo4", "in", lig), fb.limit(40)), (s) => por(encontrados, itensDe(s).filter((a) => !escondido(a.autorId)).sort(porData("criadoEm")).map(linhaAchado), s), () => por(encontrados, [], null, true), "encontrados-" + aqui());
 }
 // Ação no alto da aba: ícone, nome e seta.
 function acao(nome, dado, icone, fn) { const l = linha(nome, "", fn, { icone: iconeEl(icone, { tam: 22 }) }); l.dataset.acao = dado; return l; }
@@ -611,10 +626,10 @@ const idadeTxt = (d) => (Number.isInteger(d.idade) ? `${d.idade} ${d.idade === 1
 function abaPessoas() {
   corpo().appendChild(grupo(acao("Registrar desaparecimento", "desaparecido", "pessoa", registrarPessoa), acao("Encontrei alguém perdido", "acheiPessoa", "lupa", acheiPessoa)));
   const meus = secao("Seus avisos"), col = fb.collection(fb.db, "desaparecidos"), lig = perto();
-  ouvir(fb.query(col, fb.where("autorId", "==", eu.uid), fb.limit(10)), (s) => por(meus, itensDe(s).map((d) => linhaPessoa(d, true)), s), () => por(meus, [], null, true));
+  ouvir(fb.query(col, fb.where("autorId", "==", eu.uid), fb.limit(10)), (s) => por(meus, itensDe(s).map((d) => linhaPessoa(d, true)), s), () => por(meus, [], null, true), "pessoas");
   if (!lig) return;
   const area = secao("Desaparecidos por perto");
-  ouvir(fb.query(col, fb.where("status", "==", "ativo"), fb.where("geo4", "in", lig), fb.limit(40)), (s) => por(area, itensDe(s).filter((d) => d.autorId !== eu.uid).sort(porData("quando")).map((d) => linhaPessoa(d, false)), s), () => por(area, [], null, true));
+  ouvir(fb.query(col, fb.where("status", "==", "ativo"), fb.where("geo4", "in", lig), fb.limit(40)), (s) => por(area, itensDe(s).filter((d) => d.autorId !== eu.uid).sort(porData("quando")).map((d) => linhaPessoa(d, false)), s), () => por(area, [], null, true), "pessoas-perto-" + aqui());
 }
 function linhaPessoa(d, meu) {
   const st = STATUS_DESAP[d.status] || STATUS_DESAP.ativo;
