@@ -13,7 +13,7 @@
 import { fotoSegura, conferirEmail, emailPendente, MSG_EMAIL } from "./seguranca.js?v=8";
 import { lerResumos } from "./avaliacoes.js?v=35";
 import { abrirQueixa, responderQueixa, resolverQueixa, semResposta, MOTIVOS, PRAZO_DIAS } from "./queixas.js?v=58";
-import { NOMES_TIPO, PAGINA_TIPO } from "./vitrine.js?v=184";
+import { NOMES_TIPO, PAGINA_TIPO } from "./vitrine.js?v=185";
 import { docsComValidade, docsPorIds, buscarDeNovo } from "./leituras.js?v=9";
 import { semPausados } from "./planos-base.js?v=18";
 import { chamarFuncao } from "./funcoes.js?v=9";
@@ -21,7 +21,7 @@ import { lerLocal, noLocal, aoMudarLocal } from "./local-escolhido.js?v=3";
 
 import { palavraChave, combina } from "./busca.js?v=1";
 import { lerCopia, guardarCopia, textoDaCopia } from "./copia-lista.js?v=1";
-import { ligarTelaNativa } from "./tela-nativa.js?v=24";
+import { ligarTelaNativa } from "./tela-nativa.js?v=25";
 import { ligarQuadro, casca } from "./quadro-rede.js?v=7";
 import { ligarPuxar } from "./puxar-atualizar.js?v=31";
 
@@ -904,7 +904,7 @@ async function abrirPessoa(uid, l = "recebidas", empilhar = true) {
   }
   pintar();
   scrollTo({ top: 0 });
-  if (pessoa) telaApp?.recomecar("reclOutra"); else telaApp?.ir(0);
+  if (pessoa) telaApp?.recomecar("reclamacoesoutra"); else telaApp?.ir(0);
 }
 window.addEventListener("popstate", () => {
   const q = new URLSearchParams(location.search);
@@ -1052,7 +1052,7 @@ $("meuPainel").hidden = $("capaRec").hidden = $("abasRec").hidden = $("filtrosRe
 esqueletos($("listaRec"));
 const atualizar = async () => { await comFirebase; buscarDeNovo(); await carregar(); };
 telaApp = ligarTelaNativa({
-  nome: () => (pessoa ? "reclOutra" : "reclamacoes"), topo: () => document.querySelector("header.leitura-topo"), pronta: () => !!eu && window.__hfTelaPronta === true, atualizar,
+  nome: () => (pessoa ? "reclamacoesoutra" : "reclamacoes"), topo: () => document.querySelector("header.leitura-topo"), pronta: () => !!eu && window.__hfTelaPronta === true, atualizar,
   blocos: () => [$("capaRec"), ...$("meuPainel").children, ...$("painelPessoa").children, $("abasRec"), $("filtrosRec"), ...$("listaRec").children, $("maisRec"), ...document.querySelector(".rq-como").children].filter((x) => !x.hidden)
 });
 ligarPuxar({ aoAtualizar: atualizar, topo: () => document.querySelector(".leitura-topo").getBoundingClientRect().bottom });

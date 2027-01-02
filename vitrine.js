@@ -23,7 +23,7 @@ import { ligarPuxar } from "./puxar-atualizar.js?v=31";
 import { prepararAoTocar, escolherVitrine } from "./deslizar-flash.js?v=32";
 import { ligarTopoQueSome } from "./barra-rede.js?v=40"; // topo e barra de baixo acompanham o dedo, como na rede
 import { ligarQuadro, casca } from "./quadro-rede.js?v=7"; // a barra leva direto para a rede (rede.html)
-import { ligarTelaNativa } from "./tela-nativa.js?v=24";
+import { ligarTelaNativa } from "./tela-nativa.js?v=25";
 ligarTopoQueSome(); ligarQuadro();
 // A classe desta página fica à vista nas abas (Saúde e Automotivo começavam fora da tela).
 { const a = document.querySelector(".classes [aria-current=page]"), n = a?.closest(".classes"); if (n) n.scrollLeft = a.offsetLeft - (n.clientWidth - a.offsetWidth) / 2; }

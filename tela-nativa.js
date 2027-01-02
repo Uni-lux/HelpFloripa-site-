@@ -14,7 +14,8 @@ import { casca } from "./quadro-rede.js?v=7";
 export function ligarTelaNativa(op) {
   const canal = () => { try { const c = casca(); return (c?.telaAppDe ? c.telaAppDe(window) : c?.telaApp) || null; } catch { return null; } };
   if (!canal()) return null;
-  const nome = () => (typeof op.nome === "function" ? op.nome() : op.nome);
+  // O app só aceita nomes de a a z: "reclOutra" e "como-ordenamos" eram jogados fora e a tela pedida não existia (02/01/2027).
+  const nome = () => String(typeof op.nome === "function" ? op.nome() : op.nome).toLowerCase().replace(/[^a-z]/g, "").slice(0, 20);
   const cobre = () => { try { return !!canal()?.cobre(nome()); } catch { return false; } };
   const manda = (o) => { try { canal()?.manda({ tela: nome(), ...o }); } catch (e) { console.warn("[Tela do app]", e); } };
 
@@ -33,6 +34,8 @@ export function ligarTelaNativa(op) {
   const mudou = (t = 50) => { if (marcado || !canal()?.ligada()) return; marcado = setTimeout(() => { marcado = 0; try { montar(); } catch (e) { console.warn("[Tela do app]", e); } }, t); };
   function montar(ir = null) {
     if (!canal()?.ligada() || !op.pronta() || !innerWidth) return;
+    // Página ainda escondida (o login está sendo conferido): o desenho saía vazio e ficava no app só o título, com o resto preto (print do dono, 02/01/2027).
+    if (getComputedStyle(document.documentElement).visibility === "hidden") { mudou(60); return; }
     if (canal().andando()) { mudou(200); return; } // no deslize a casca esconde o topo da página (usa uma cópia): o desenho sairia sem ele
     if (larg !== innerWidth) { larg = innerWidth; zerar(); outras.clear(); }
     trocarTela();

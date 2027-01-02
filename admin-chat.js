@@ -11,7 +11,7 @@
 // Canais por setor (nível nacional): equipe_canais/{canal}/mensagens/{id} (conversa "canal-<id>"; equipe-canais.js)
 // =====================================================
 import { comecarDownload, salvarArquivo } from "./baixando.js?v=1";
-import { C, D, h, ms, toast, avatar, relativo, editarTarefa, nomeEquipe, PAPEIS, modal, registrar, opcoes } from "./admin-base.js?v=71";
+import { C, D, h, ms, toast, avatar, relativo, editarTarefa, nomeEquipe, PAPEIS, modal, registrar, opcoes } from "./admin-base.js?v=72";
 import { COMO_USAR, CANAIS, GERAL, canalPorId, convCanal, ehCanal, idCanal, podeEscrever, silenciado, STATUS, protocolosDoTexto, canalDaFila } from "./equipe-canais.js?v=3";
 import { filaDe, PRIORIDADES as PRIO_SUP, prioridadeChamado, situacaoPrazo } from "./suporte-fila.js?v=2";
 import { criarPlayerAudio, pararAudio } from "./audio-ondas.js?v=8";

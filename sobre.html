@@ -47,7 +47,7 @@
   </script>
   <link rel="stylesheet" href="categoria.css?v=29" />
   <link rel="stylesheet" href="info.css?v=18" />
-  <script type="module" src="info-app.js?v=2"></script>
+  <script type="module" src="info-app.js?v=3"></script>
   <script type="module" src="firebase.js"></script>
   <script type="module" src="categoria.js?v=162"></script>
 </head>
@@ -93,7 +93,8 @@
       if (leitura) b.setAttribute("aria-label", "Fechar");
       b.addEventListener("click", function () {
         if (leitura && window.parent !== window) { try { window.parent.postMessage({ hfDoc: "fechar" }, location.origin); } catch (e) {} return; }
-        if (history.length > 1 && document.referrer.indexOf(location.origin) === 0) history.back();
+        // Veio do login: voltar cairia nele de novo, que devolve para esta mesma página.
+        if (history.length > 1 && document.referrer.indexOf(location.origin) === 0 && (leitura || !/\/(login|cadastre-se|conta|verificar-email)\.html/.test(document.referrer))) history.back();
         else location.href = leitura ? "login.html" : "index.html";
       });
     })();

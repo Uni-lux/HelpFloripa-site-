@@ -13,7 +13,7 @@ const PERFIL_NATIVO = true;
 const QUADROS = {
   perfil: { "usuarios.html": "perfil", "configuracoes.html": "config", "social.html": "social" },
   pagina: { "suporte.html": "suporte", "notas.html": "notas", "configuracoes.html": "config", "social.html": "social", "notificacoes.html": "avisos", "negocios.html": "negocios", "presentes.html": "presentes", "alertas.html": "help", "reclamacoes.html": "reclamacoes", "servicos.html": "servicos", "delivery.html": "delivery", "shopping.html": "shopping", "imoveis.html": "imoveis", "saude.html": "saude", "automotivo.html": "automotivo", /* 01/01/2027 */
-    "ajuda.html": "ajuda", "seguranca.html": "seguranca", "sobre.html": "sobre", "termos.html": "termos", "privacidade.html": "privacidade", "contato.html": "contato", "diretrizes.html": "diretrizes", "como-ordenamos.html": "como-ordenamos", "clientes.html": "clientes", "profissionais.html": "profissionais", "socios-parcerias.html": "socios-parcerias" }, // 27/12/2026: abertas por cima da aba (rede-app.js abrirPagina); servem para qualquer app com as telas
+    "ajuda.html": "ajuda", "seguranca.html": "seguranca", "sobre.html": "sobre", "termos.html": "termos", "privacidade.html": "privacidade", "contato.html": "contato", "diretrizes.html": "diretrizes", "como-ordenamos.html": "comoordenamos", "clientes.html": "clientes", "profissionais.html": "profissionais", "socios-parcerias.html": "sociosparcerias" }, // 27/12/2026: abertas por cima da aba (rede-app.js abrirPagina); servem para qualquer app com as telas
   mural: { "mural.html": "comunidade" }, // 27/12/2026
   inicio: { "index.html": "inicio" }, // 01/01/2027
   feed: { "feed.html": "diario" }, // e "explorar", no mesmo quadro (27/12/2026). 26/12/2026: precisa do app com TelaRetrato versão 2 (rolagem avisada, dois toques, vídeo)
@@ -30,8 +30,8 @@ export function ligarTelasNativas(op) {
   const TELAS = QUADROS[op.id], PAG = Object.keys(TELAS)[0], NOME = TELAS[PAG], eu = {};
   // Com endereço comprido é outra coisa (o perfil ou o diário de outra pessoa): fica na página. A aba do Meu diário não conta.
   // As de OUTRA pessoa (o perfil e o Meu diário dela) têm nome próprio, e o app não guarda o desenho: seria o da pessoa anterior.
-  const OUTRA = /Outr[ao]$|^outro$/, dela = (l) => (op.id === "perfil" && /^\?perfil=[\w-]+$/.test(l.search)) || (op.id === "pagina" && arq(l) === "social.html" && /^\?uid=[\w-]+$/.test(l.search)) || (op.id === "pagina" && arq(l) === "reclamacoes.html" && /[?&](pessoa|negocio|aba)=/.test(l.search));
-  const daTela = (l) => !!TELAS[arq(l)] && (dela(l) || (op.id === "pagina" && /^(suporte|notas|notificacoes|negocios|alertas|reclamacoes|servicos|delivery|shopping|imoveis|saude|automotivo|ajuda|seguranca|sobre|termos|privacidade|contato|diretrizes|como-ordenamos|clientes|profissionais|socios-parcerias)\.html$/.test(arq(l))) || !l.search || (arq(l) === "social.html" && l.search === "?aba=conexoes") || (op.id === "inicio" && /^\?(origem|q)=/.test(l.search)) || (op.id === "feed" && /^\?aba=(diario|explorar|registros)$/.test(l.search)));
+  const OUTRA = /outr[ao]$/, dela = (l) => (op.id === "perfil" && /^\?perfil=[\w-]+$/.test(l.search)) || (op.id === "pagina" && arq(l) === "social.html" && /^\?uid=[\w-]+$/.test(l.search)) || (op.id === "pagina" && arq(l) === "reclamacoes.html" && /[?&](pessoa|negocio|aba)=/.test(l.search));
+  const daTela = (l) => !!TELAS[arq(l)] && (dela(l) || (op.id === "pagina" && /^(suporte|notas|notificacoes|negocios|alertas|reclamacoes|servicos|delivery|shopping|imoveis|saude|automotivo|ajuda|seguranca|sobre|termos|privacidade|contato|diretrizes|comoordenamos|clientes|profissionais|socios-parcerias)\.html$/.test(arq(l))) || !l.search || (arq(l) === "social.html" && l.search === "?aba=conexoes") || (op.id === "inicio" && /^\?(origem|q)=/.test(l.search)) || (op.id === "feed" && /^\?aba=(diario|explorar|registros)$/.test(l.search)));
   let P = PERFIL_NATIVO ? cap() : null;
   let versao = 1, vidro = false, saindo = 0;
   const tem = {}; // telas que o app já tem para mostrar
@@ -51,7 +51,7 @@ export function ligarTelasNativas(op) {
   };
   // Notas, Suporte, Reclamações e as institucionais não têm a barra de baixo: a tela do app vai até o fim. Fora desta lista, o app guardava o lugar de uma
   // barra que não existe e ficava um vazio preto embaixo (print do dono, 01/01/2027). Página nova sem barra: pôr aqui (t-faixa-baixo.mjs confere).
-  const semBarra = () => /^(notas|suporte|reclamacoes|reclOutra|ajuda|seguranca|sobre|termos|privacidade|contato|diretrizes|como-ordenamos|clientes|profissionais|socios-parcerias)$/.test(chegandoEm());
+  const semBarra = () => /^(notas|suporte|reclamacoes|reclamacoesoutra|ajuda|seguranca|sobre|termos|privacidade|contato|diretrizes|comoordenamos|clientes|profissionais|sociosparcerias)$/.test(chegandoEm());
   const alturaBarra = () => { if (op.id === "pagina" && semBarra()) return 0; try { const r = w()?.document.getElementById("barraRede")?.getBoundingClientRect(); if (r?.height && innerHeight) { const x = r.height / innerHeight; por("hf-msgs-base", String(x)); return x; } } catch {} return Math.min(.3, Number(ler("hf-msgs-base")) || 0); };
 
   function preparar() {
@@ -65,7 +65,7 @@ export function ligarTelasNativas(op) {
     })());
   }
   // Que tela a página que está carregando vai mostrar (o quadro novo ainda está vazio: pelo endereço pedido).
-  const chegandoEm = () => { try { const q = op.quadro(), j = q.contentWindow.location, l = j.href === "about:blank" ? new URL(q.getAttribute("src") || "", location.href) : j; if (dela(l)) return op.id === "perfil" ? "outro" : arq(l) === "reclamacoes.html" ? "reclOutra" : "socialOutra"; return op.id === "feed" && /^\?aba=explorar$/.test(l.search) ? "explorar" : TELAS[arq(l)] || ""; } catch { return ""; } };
+  const chegandoEm = () => { try { const q = op.quadro(), j = q.contentWindow.location, l = j.href === "about:blank" ? new URL(q.getAttribute("src") || "", location.href) : j; if (dela(l)) return op.id === "perfil" ? "outro" : arq(l) === "reclamacoes.html" ? "reclamacoesoutra" : "socialoutra"; return op.id === "feed" && /^\?aba=explorar$/.test(l.search) ? "explorar" : TELAS[arq(l)] || ""; } catch { return ""; } };
   const lembra = (u) => !!P && pronta && ligada() && daTela(u) && !dela(u) && !/[?&]q=/.test(u.search) && !!tem[TELAS[arq(u)]];
   // Enquanto a página carrega: a tela dela que o app já tem ou, indo do Perfil para as Configurações, a que estava (sem piscar); por até 9 s.
   const modo = () => {
