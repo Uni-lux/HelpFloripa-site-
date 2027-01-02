@@ -6,7 +6,7 @@
 // A posição vai para o pedido a cada poucos segundos: é ela que move o carrinho no mapa de quem pediu.
 // Parâmetros: ?convite=NICK (quem convidou), ?pedido=ID (abrir um chamado vindo do Mensagens).
 // =====================================================
-import { $, toast, abrirOpcoes, erroAmigavel, fb, eu, dados, iniciarRede } from "./rede.js?v=284";
+import { $, toast, abrirOpcoes, erroAmigavel, fb, eu, dados, iniciarRede } from "./rede.js?v=285";
 import { confirmarHF } from "./confirmar.js?v=33";
 import { ligar } from "./chamadas.js?v=49";
 import { criarMapa, buscarRota, linkNavegar } from "./mapa-vivo.js?v=5";
@@ -29,7 +29,7 @@ const painel = () => $("painel");
   try { await iniciarRede(); }
   catch (e) { painel().replaceChildren(h("p", "ent-sub", e.message || "Entre na sua conta.")); return; }
   try { M = await criarMapa($("mapa")); } catch { $("mapa").classList.add("sem-mapa"); }
-  $("btVoltar").addEventListener("click", () => { if (history.length > 1 && document.referrer && new URL(document.referrer).origin === location.origin) history.back(); else irPara("index.html"); });
+  $("btVoltar").addEventListener("click", () => { if (history.length > 1 && document.referrer && new URL(document.referrer).origin === location.origin && !/\/(login|cadastre-se|conta|verificar-email)\.html/.test(document.referrer)) history.back(); else irPara("index.html"); });
   $("btMinhaPos").addEventListener("click", () => { if (pos) M?.irPara(pos, 16); else pedirGps(); });
   const p = painel(); if ("ResizeObserver" in window) new ResizeObserver(() => document.documentElement.style.setProperty("--painel-h", p.offsetHeight + "px")).observe(p);
   await lerCadastro();
@@ -59,7 +59,7 @@ async function telaCadastro(editar = false) {
   // Conta verificada (selo) é obrigatória para levar pessoas e encomendas.
   if (!dados.verificado && !cad) {
     const n = h("div", "ent-nota alerta"); n.append(ic("alerta"), h("span", null, "Para levar pessoas e encomendas, sua conta precisa ser verificada (documento com foto e selfie)."));
-    frag.append(n, botao("Verificar minha conta", "ent-btn", async () => { const m = await import("./verificacao.js?v=241"); m.abrirVerificacao({ aoMudar: () => location.reload() }); }));
+    frag.append(n, botao("Verificar minha conta", "ent-btn", async () => { const m = await import("./verificacao.js?v=242"); m.abrirVerificacao({ aoMudar: () => location.reload() }); }));
     frag.appendChild(botao("Pedir uma entrega", "ent-texto", () => irPara("entregas.html")));
     p.replaceChildren(frag);
     return;

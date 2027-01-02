@@ -3,7 +3,7 @@
 // e a página "Guia da equipe" (tudo, com busca). Página nova no painel = pôr aqui também (o teste t-guia confere).
 // Mudou um botão ou uma regra do painel? Mude o texto aqui. Trechos só de uma função levam { so: "dono" | "moderar" }.
 // =====================================================
-import { C, h, pode, PAPEIS } from "./admin-base.js?v=71";
+import { C, h, pode, PAPEIS } from "./admin-base.js?v=72";
 import { COMO_USAR } from "./equipe-canais.js?v=3";
 
 const D = "dono", M = "moderar";

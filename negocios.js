@@ -12,7 +12,7 @@ import { confirmarHF } from "./confirmar.js?v=33";
 import {
   $, el, icone, pintarAvatar, urlSegura, nomeCidade, toast, erroAmigavel, abrirFolha, fecharFolha,
   fb, eu, dados, salvarImagem, editarImagem, iniciarRede, montarBarraRede, pintarBarraRede, ouvirAvisos, criarFolha, abrirOpcoes
-} from "./rede.js?v=284";
+} from "./rede.js?v=285";
 import { lerResumos, media, notaTexto, abrirDetalhamento } from "./avaliacoes.js?v=35";
 import { camposEndereco, textoCidade, semAcento } from "./endereco.js?v=1";
 import { lerStats, listaDias, somarPeriodo } from "./estat-negocio.js?v=2";
@@ -24,10 +24,10 @@ import { termosBusca } from "./busca.js?v=1";
 import { acaoRoubos, acaoNegocios } from "./funcoes.js?v=9";
 import { MARCAS, CORES_VEICULO, placaOk, placaMercosul, formasPlaca, formatarPlaca, hashPlaca, idVenda, pareceVeiculo } from "./veiculos-base.js?v=1";
 import { PROFISSOES_SAUDE, CATEGORIAS_SAUDE, MODALIDADES_SAUDE, PUBLICO_SAUDE, PUBLICO_VET, CONVENIOS, IDIOMAS, UFS, conselhoDe, ehVet, textoRegistro } from "./saude-dados.js?v=1";
-import { completarGuardados, motivoTexto } from "./guardar.js?v=1";
-import { ligarTelaNativa } from "./tela-nativa.js?v=24";
+import { completarGuardados, ehEsqueleto, motivoTexto } from "./guardar.js?v=1";
+import { ligarTelaNativa } from "./tela-nativa.js?v=25";
 import { irPagina } from "./quadro-rede.js?v=7";
-import { buscarAnuncios, PAGAMENTOS, UNIDADES_SERV, DIFERENCIAIS_SERV, CONDICAO, SECOES_CARDAPIO, CARACT_IMOVEL, CONDICOES_IMOVEL, PAGINA_TIPO, CATEGORIAS, GRUPOS_SERV, PALAVRAS_SERV, CATEGORIAS_AUTO, PALAVRAS_AUTO, MODOS_AUTO, DIFERENCIAIS_AUTO, prazoPromo } from "./vitrine.js?v=184";
+import { buscarAnuncios, PAGAMENTOS, UNIDADES_SERV, DIFERENCIAIS_SERV, CONDICAO, SECOES_CARDAPIO, CARACT_IMOVEL, CONDICOES_IMOVEL, PAGINA_TIPO, CATEGORIAS, GRUPOS_SERV, PALAVRAS_SERV, CATEGORIAS_AUTO, PALAVRAS_AUTO, MODOS_AUTO, DIFERENCIAIS_AUTO, prazoPromo } from "./vitrine.js?v=185";
 
 const NEGOCIOS = {
   servicos: { rotulo: "Freelances", desc: "Ofereça seus serviços", phNome: "Ex.: Marido de Aluguel do João", phDesc: "Que serviços você faz, sua experiência e a região que atende..." },
@@ -56,9 +56,18 @@ async function buscarNegocios(uid) {
   const lista = await completarGuardados(fb, "negocios", snap.docs.map((d) => ({ id: d.id, ...d.data() })));
   return lista.sort((a, b) => Object.keys(NEGOCIOS).indexOf(a.tipo) - Object.keys(NEGOCIOS).indexOf(b.tipo));
 }
+// A lista da última visita (cópia do próprio banco no aparelho) aparece na hora; a do servidor troca por trás. Vazia ou com perfil escondido: espera o servidor.
+let doServidor = false;
+async function abrirCopia() {
+  try {
+    const s = await fb.getDocsFromCache(fb.query(fb.collection(fb.db, "negocios"), fb.where("donoId", "==", eu.uid), fb.limit(8))), l = s.docs.map((d) => ({ id: d.id, ...d.data() }));
+    if (doServidor || !l.length || l.some((n) => ehEsqueleto(n) || !NEGOCIOS[n.tipo])) return;
+    meusNegocios = l.sort((a, b) => Object.keys(NEGOCIOS).indexOf(a.tipo) - Object.keys(NEGOCIOS).indexOf(b.tipo)); pintarPainel();
+  } catch {}
+}
 async function carregarMeusNegocios() {
   // Não leu: antes a página dizia "Crie seu primeiro perfil" a quem já tem, e criar de novo gravava por cima do perfil antigo.
-  try { meusNegocios = await buscarNegocios(eu.uid); } catch (e) { console.warn("Negócios indisponíveis:", e); if (!meusNegocios.length) { pintarFalha(); return false; } }
+  try { meusNegocios = await buscarNegocios(eu.uid); doServidor = true; } catch (e) { console.warn("Negócios indisponíveis:", e); if (!meusNegocios.length) { pintarFalha(); return false; } }
   pintarPainel();
   sincronizarExtras();
   completarBusca();
@@ -159,7 +168,7 @@ async function exigirVerificacao() {
     texto: "Para criar perfis de negócio e anúncios, a conta precisa ser verificada: a equipe confere seu documento e você ganha o selo azul. Isso protege os clientes contra golpes e perfis falsos.",
     ok: "Verificar agora", icone: "selo", cor: "normal"
   });
-  if (ok) import("./verificacao.js?v=241").then((m) => m.abrirVerificacao({ aoMudar: () => { pintarPainel(); } })).catch((e) => toast(erroAmigavel(e)));
+  if (ok) import("./verificacao.js?v=242").then((m) => m.abrirVerificacao({ aoMudar: () => { pintarPainel(); } })).catch((e) => toast(erroAmigavel(e)));
   return false;
 }
 
@@ -324,7 +333,7 @@ function situacao(n) {
   if ((n.ocultoAte?.toMillis?.() ?? 0) > Date.now()) return { txt: "Fora do ar", cls: "off" };
   return pausadoAqui(n) ? { txt: "Pausado", cls: "pausa" } : { txt: "No ar", cls: "on" };
 }
-const abrirVerif = () => import("./verificacao.js?v=241").then((m) => m.abrirVerificacao({ aoMudar: () => pintarPainel() })).catch((e) => toast(erroAmigavel(e)));
+const abrirVerif = () => import("./verificacao.js?v=242").then((m) => m.abrirVerificacao({ aoMudar: () => pintarPainel() })).catch((e) => toast(erroAmigavel(e)));
 
 let carregou = false, telaApp = null, pagAtual = "", rolagemInicio = 0;
 function pintarPainel() {
@@ -438,7 +447,7 @@ async function abrirEstatisticas(n) {
   await garantirPlano();
   if (semPlano()) { verPlanos("plus"); return; } // estatísticas fazem parte dos planos
   try {
-    const { abrirInsightsNegocio } = await import("./insights-negocio.js?v=258");
+    const { abrirInsightsNegocio } = await import("./insights-negocio.js?v=259");
     abrirInsightsNegocio(n, { aoEditar: (neg) => abrirFormNegocio(meusNegocios.find((x) => x.id === neg.id) || neg) });
   } catch (e) { toast("Não foi possível abrir as estatísticas: " + erroAmigavel(e)); }
 }
@@ -1826,6 +1835,7 @@ $("negExcluir").addEventListener("click", async () => {
     blocos: () => (pagAtual ? [$("ngPag")] : [$("ngAvisos"), $("painelNegocios"), $("criarNegocios"), $("ngConta")]).flatMap((x) => [...x.children]).filter((x) => !x.hidden)
   });
   window.__hfTelaPronta = true;
+  abrirCopia();
   if (!(await carregarMeusNegocios())) return;
   carregarNumeros();
   if (history.state?.ngPag) mostrarPag(history.state.ngPag);

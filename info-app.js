@@ -1,7 +1,7 @@
 // Páginas institucionais no app do Android (01/01/2027, pedido do dono): Ajuda, Segurança, Sobre, Termos, Privacidade, Contato, Diretrizes, Como ordenamos,
 // Para clientes, Para profissionais e Parcerias. O app desenha a própria página com as peças dele (tela-nativa.js). Vem antes do firebase.js na página: o
 // texto não espera por ele. Escrever (busca da Ajuda, formulário de Parcerias) é com a página: a tela do app dá licença enquanto o campo está em uso.
-import { ligarTelaNativa } from "./tela-nativa.js?v=24";
+import { ligarTelaNativa } from "./tela-nativa.js?v=25";
 
 const CAMPO = "input:not([type=checkbox]):not([type=hidden]), textarea, select";
 const escrevendo = () => !!document.activeElement?.matches?.(CAMPO);

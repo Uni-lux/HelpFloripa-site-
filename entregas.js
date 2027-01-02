@@ -8,7 +8,7 @@
 // ?conversa=ID, ?entregador=UID (chamar uma pessoa específica).
 // =====================================================
 import { copiarTexto } from "./copiar.js?v=1";
-import { $, toast, abrirOpcoes, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem } from "./rede.js?v=284";
+import { $, toast, abrirOpcoes, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem } from "./rede.js?v=285";
 import { confirmarHF } from "./confirmar.js?v=33";
 import { ligar } from "./chamadas.js?v=49";
 import { criarMapa, buscarRota, buscarEndereco, enderecoDoPonto } from "./mapa-vivo.js?v=5";
@@ -88,7 +88,7 @@ async function prepararParametros() {
 
 function ligarTopo() {
   $("btVoltar").addEventListener("click", () => {
-    if (history.length > 1 && document.referrer && new URL(document.referrer).origin === location.origin) history.back();
+    if (history.length > 1 && document.referrer && new URL(document.referrer).origin === location.origin && !/\/(login|cadastre-se|conta|verificar-email)\.html/.test(document.referrer)) history.back();
     else irPara("index.html");
   });
   $("btHistorico").addEventListener("click", abrirHistorico);

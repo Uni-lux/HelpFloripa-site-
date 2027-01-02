@@ -59,7 +59,8 @@ if (destino !== "index.html") $("linkCadastro").href = `cadastre-se.html?continu
       try { sessionStorage.removeItem("hf-conta-ok-" + cred.user.uid); } catch {}
       // E-mail ainda não confirmado: só entra depois de confirmar (firebase.js também barra nas outras páginas).
       const semConfirmar = !cred.user.emailVerified && (cred.user.providerData || []).some((x) => x.providerId === "password");
-      location.href = semConfirmar ? `verificar-email.html?continuar=${encodeURIComponent(destino)}` : destino;
+      // Troca o login no histórico: com ele lá, o voltar do navegador caía no login, que devolvia para a mesma página.
+      location.replace(semConfirmar ? `verificar-email.html?continuar=${encodeURIComponent(destino)}` : destino);
     } catch (err) {
       console.error("[Login]", err);
       const texto = err.texto || mensagemErro(err.code);

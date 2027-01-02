@@ -38,7 +38,7 @@
   <script type="module" src="firebase.js"></script>
   <script type="module" src="auth-guard.js"></script>
   <script type="module" src="categoria.js?v=162"></script>
-  <script type="module" src="reclamacoes.js?v=175"></script>
+  <script type="module" src="reclamacoes.js?v=176"></script>
 </head>
 <body data-classe="alerta">
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -79,7 +79,8 @@
         if (leitura && window.parent !== window) { try { window.parent.postMessage({ hfDoc: "fechar" }, location.origin); } catch (e) {} return; }
         // No perfil aberto por aqui, voltar cai na lista.
         if (history.state && history.state.pessoa) { history.back(); return; }
-        if (history.length > 1 && document.referrer.indexOf(location.origin) === 0) history.back();
+        // Veio do login: voltar cairia nele de novo, que devolve para esta mesma página.
+        if (history.length > 1 && document.referrer.indexOf(location.origin) === 0 && (leitura || !/\/(login|cadastre-se|conta|verificar-email)\.html/.test(document.referrer))) history.back();
         else location.href = leitura ? "login.html" : "index.html";
       });
     })();

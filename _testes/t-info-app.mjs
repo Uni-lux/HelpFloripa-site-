@@ -16,9 +16,9 @@ const tocar = async (k, n) => { for (const [b, x] of await partes(k)) for (const
 const abrir = async (u) => p.frame({ url: /feed\.html/ }).evaluate((u) => window.__hfIrPagina(u), u), fechar = async () => { for (let i = 0; i < 4; i++) { await p.evaluate(() => history.back()); if (await ate(() => p.evaluate(() => !document.body.classList.contains("com-pagina")), 1500)) { await w(1600); return; } } }; // quem tocou no índice volta primeiro ao ponto de antes
 const PAG = { ajuda: /Como criar|conta/i, seguranca: /golpe/i, sobre: /Uni-lux/i, termos: /Termos/, privacidade: /dados/i, contato: /chamado|suporte/i, diretrizes: /Diretrizes/, "como-ordenamos": /orden/i, clientes: /client/i, profissionais: /profission/i, "socios-parcerias": /parceri/i };
 const so = process.argv.slice(2).filter((x) => PAG[x]); ok(await ate(async () => (await nome()) !== "", 20000), "app pronto");
-for (const [k, re] of Object.entries(PAG)) {
-  if (so.length && !so.includes(k)) continue;
-  await abrir(k + ".html"); const foi = await ate(async () => (await nome()) === k && re.test(await textos(k)), 9000), t = await textos(k);
+for (const [arqv, re] of Object.entries(PAG)) { const k = arqv.replace(/-/g, ""); // no app o nome da tela é só de a a z
+  if (so.length && !so.includes(arqv)) continue;
+  await abrir(arqv + ".html"); const foi = await ate(async () => (await nome()) === k && re.test(await textos(k)), 9000), t = await textos(k);
   // Todo texto à vista na página tem de estar no desenho (nada some).
   const faltando = async () => (await fr()).evaluate((t) => { const n = (x) => x.replace(/\s+/g, "").toLowerCase(), T = n(t), r = []; const it = document.createTreeWalker(document.querySelector("main"), NodeFilter.SHOW_TEXT); for (let x; (x = it.nextNode());) { const e = x.parentElement, q = e.getBoundingClientRect(); if (!x.data.trim() || /script|style/i.test(e.nodeName) || !e.checkVisibility({ checkVisibilityCSS: true }) || q.width < 2 || q.height < 2) continue; if (!T.includes(n(x.data))) r.push(x.data.trim().slice(0, 50)); } return r; }, await textos(k));
   let falta = ["não abriu: " + await nome()]; if (foi) await ate(async () => !(falta = await faltando()).length, 4000); // o que está longe da vista chega em seguida
@@ -34,5 +34,5 @@ for (const [k, re] of Object.entries(PAG)) {
   if (k === "contato") { await fechar(); await abrir("sobre.html#unilux"); ok(await ate(async () => (await nome()) === "sobre" && await (await fr()).evaluate(() => scrollY > 300)), "sobre.html#unilux abre no ponto certo"); }
   await fechar();
 }
-ok(await ate(async () => (await nome()) !== "socios-parcerias"), "o voltar sai da página"); ok(!erros.length, "sem erro " + [...new Set(erros)].join(" | ").slice(0, 300));
+ok(await ate(async () => (await nome()) !== "sociosparcerias"), "o voltar sai da página"); ok(!erros.length, "sem erro " + [...new Set(erros)].join(" | ").slice(0, 300));
 await browser.close(); process.exit();

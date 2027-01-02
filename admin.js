@@ -3,13 +3,14 @@
 // Só entra quem tem o documento admins/{uid} (criado à mão no console do
 // Firebase). As regras do Firestore conferem isso em cada leitura e ação.
 // =====================================================
-import { conferirDocumento } from "./admin-documentos.js?v=3";
-import { C, D, $, h, ms, toast, PAPEIS, vendoAgora, pode, registrar, carregarPessoas, enxugar } from "./admin-base.js?v=71";
-import * as S from "./admin-secoes.js?v=187";
-import { seguranca } from "./admin-seguranca.js?v=51";
-import { previa, tocarSom } from "./admin-chat.js?v=120";
-import { guia, abrirAjuda } from "./admin-guia.js?v=3";
-import { membros, reclamacoesNovas } from "./admin-membros.js?v=3";
+import { lerCopia, guardarCopia } from "./copia-lista.js?v=1";
+import { conferirDocumento } from "./admin-documentos.js?v=4";
+import { C, D, $, h, ms, toast, PAPEIS, vendoAgora, pode, registrar, carregarPessoas, enxugar } from "./admin-base.js?v=72";
+import * as S from "./admin-secoes.js?v=188";
+import { seguranca } from "./admin-seguranca.js?v=52";
+import { previa, tocarSom } from "./admin-chat.js?v=121";
+import { guia, abrirAjuda } from "./admin-guia.js?v=4";
+import { membros, reclamacoesNovas } from "./admin-membros.js?v=4";
 import { meusCanais, silenciado, canalPorId, convCanal } from "./equipe-canais.js?v=3";
 
 // Nomes que não cabem na barra de cima do celular.
@@ -192,11 +193,27 @@ function equipeAoVivo() {
   }, (e) => console.warn("Conversas individuais:", e.code || e.message));
 }
 
+// ---------- abre com a última cópia (02/01/2027) ----------
+// O painel só aparecia depois da última de umas 70 consultas, em cinco levas, uma esperando a outra. Agora saem todas juntas, e enquanto elas vêm a tela já
+// mostra o que está no aparelho: as listas saem da cópia do próprio banco e os totais (só números) da copia-lista.js. As duas somem ao sair da conta.
+const COPIA = "painel";
+let vezCarga = 0, mexeu = 0, desenhado = "", releu = false;
+addEventListener("click", (e) => { if (e.target.closest?.("button, a, select, input, textarea")) mexeu = Date.now(); }, true);
+const retrato = () => JSON.stringify([D.contPessoas, D.contNeg, D.serie30, D.contagens, D.mediaNeg, D.denuncias, D.queixas, D.suporte, D.parcerias, D.comunicados, D.log, D.admins, D.estatisticas, D.respostasSup, D.reportes, D.notasSuporte, D.verificacoes, D.planosPedidos, D.planosNeg, D.pendVerif, [...D.planos], [...D.sancoes], [...D.exclusoes], [...D.pessoas.values()].map((p) => [p.uid, p.nome, p.verificado])]);
+// Os dados do servidor chegaram com a cópia na tela: troca sem tirar a pessoa do lugar, e só quando ela não está no meio de alguma coisa.
+function trocarCopia(antes) {
+  if (retrato() === antes) return;
+  const ocupada = () => Date.now() - mexeu < 1200 || document.querySelector(".ad-modal-fundo, .ad-gaveta-fundo, .hf-confirma-fundo") || $("principal").contains(document.activeElement?.closest?.("input, textarea, select")) || [...$("principal").querySelectorAll("input[type=search], input[type=text], textarea")].some((c) => c.value.trim()) || $("buscaGlobal").value.trim();
+  const vez = vezCarga, sec = atual;
+  const tentar = () => { if (vez !== vezCarga || atual !== sec) return; if (ocupada()) { setTimeout(tentar, 500); return; } const y = scrollY; irPara(atual); scrollTo({ top: y, behavior: "instant" }); };
+  tentar();
+}
+
 // Carrega tudo o que o painel usa. Em sites maiores, o relatório diário (estatisticas/) evita recalcular.
-async function carregar(mostrar = true) {
-  const { fb } = C;
+async function carregar(mostrar = true, copia = null) {
+  const { fb } = C, vez = ++vezCarga, comeco = Date.now(), ler = copia ? fb.getDocsFromCache : fb.getDocs;
   const col = (n) => fb.collection(fb.db, n);
-  const todos = (q) => fb.getDocs(q).then((s) => s.docs.map((d) => ({ id: d.id, ...d.data() }))).catch((e) => { console.warn("Painel:", e.code || e.message); return []; });
+  const todos = (q) => ler(q).then((s) => s.docs.map((d) => ({ id: d.id, ...d.data() }))).catch((e) => { console.warn("Painel:", e.code || e.message); return []; });
   const ordenado = (n, campo, lim) => todos(fb.query(col(n), fb.orderBy(campo, "desc"), fb.limit(lim))).then((l) => (l.length ? l : todos(fb.query(col(n), fb.limit(lim)))));
   const contar = (n) => fb.getCountFromServer(col(n)).then((s) => s.data().count).catch(() => null);
   const contarQ = (q) => fb.getCountFromServer(q).then((s) => s.data().count).catch(() => null);
@@ -216,13 +233,16 @@ async function carregar(mostrar = true) {
     const [total, anuncios, ...porTipo] = await Promise.all([contar("negocios"), contar("anuncios"), ...tipos.map((t) => contarQ(fb.query(col("negocios"), fb.where("tipo", "==", t))))]);
     return { total, anuncios, ...Object.fromEntries(tipos.map((t, i) => [t, porTipo[i]])) };
   };
-  if (mostrar) $("atualizado").textContent = "Atualizando...";
+  if (mostrar || copia) $("atualizado").textContent = "Atualizando...";
   // Coleção que passou do limite: as mais novas + TODAS as que ainda esperam alguém (antes vinha um pedaço sem ordem e o
   // que era novo podia ficar de fora). Abaixo do limite, lê tudo, como sempre.
-  D.parcial = {};
+  const parcial = copia ? copia.parcial || {} : {}, eraParcial = { ...D.parcial };
   const crescente = async (n, campo, lim, abertos = [], campoSt = "status") => {
+    if (copia) return todos(fb.query(col(n), fb.limit(lim)));
+    // Da última vez cabia inteira: lê direto, sem contar antes (era uma espera a mais em cada uma). Veio cheia: passou do limite.
+    if (!eraParcial[n]) { const l = await todos(fb.query(col(n), fb.limit(lim))); if (l.length < lim) return l; }
     if (((await contar(n)) ?? 0) <= lim) return todos(fb.query(col(n), fb.limit(lim)));
-    D.parcial[n] = true;
+    parcial[n] = true;
     const [novos, esp] = await Promise.all([todos(fb.query(col(n), fb.orderBy(campo, "desc"), fb.limit(lim))), abertos.length ? todos(fb.query(col(n), fb.where(campoSt, "in", abertos), fb.limit(2000))) : []]);
     return [...new Map([...novos, ...esp].map((x) => [x.id, x])).values()];
   };
@@ -230,38 +250,18 @@ async function carregar(mostrar = true) {
   const mediaNegocios = () => todos(fb.query(col("notas"), fb.where(fb.documentId(), ">=", "neg_"), fb.where(fb.documentId(), "<", "neg`"), fb.limit(1000)))
     .then((l) => ({ total: l.reduce((a, n) => a + (n.total || 0), 0), soma: l.reduce((a, n) => a + (n.soma || 0), 0), amostra: l.length === 1000 }));
   const seteDias = fb.Timestamp.fromMillis(Date.now() - 7 * 864e5);
-  const [contPessoas, pendVerif, negocios, anuncios, posts, denuncias, queixas, suporte, parcerias, sancoes, exclusoes, mediaNeg, comunicados, log, admins, estatisticas, nPosts, nConversas, nComentarios, nAvaliacoes, nPosts7] = await Promise.all([
-    // Pessoas: só os totais e os pedidos de verificação (cada pessoa é lida quando aparece na tela).
-    contarPessoas(), pode("moderar") ? todos(fb.query(col("usuarios"), fb.where("solicitacaoVerificacao", "==", true), fb.limit(200))) : Promise.resolve([]),
-    // Negócios: só os totais (a lista é paginada na seção Negócios e lida inteira só quando uma seção precisa)
-    contarNeg(), Promise.resolve(null),
-    Promise.resolve([]) /* publicações: só os totais; a lista vem junto com a dos negócios */, crescente("denuncias", "criadoEm", 1500, ["nova", "em_analise"]), crescente("queixas", "abertaEm", 1500, ["aberta"]),
-    ordenado("suporte", "atualizadoEm", 500), crescente("parcerias", "criadoEm", 500, ["novo", "em_conversa", "proposta"]), crescente("sancoes", "ate", 1000, ["banimento"], "tipo"),
-    crescente("exclusoes", "pedidaEm", 1000), mediaNegocios(), crescente("comunicados", "em", 100),
-    pode("dono") ? ordenado("admin_log", "em", 300) : Promise.resolve([]), todos(fb.query(col("admins"), fb.limit(500))), ordenado("estatisticas", "dia", 400),
-    contar("diario"), pode("moderar") ? contar("conversas") : Promise.resolve(null), contar("comentarios"), contar("avaliacoes"),
-    contarQ(fb.query(col("diario"), fb.where("criadoEm", ">=", seteDias)))
-  ]);
-  D.pessoas = new Map();
-  D.contPessoas = contPessoas;
   // Gráfico "Novos usuários por dia": uma contagem por dia (Brasília), feita no servidor.
   const hojeBR = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10), ini = Date.parse(hojeBR + "T00:00:00-03:00");
-  D.serie30 = await Promise.all(Array.from({ length: 30 }, (_, i) => {
+  const porDia = () => Promise.all(Array.from({ length: 30 }, (_, i) => {
     const de = ini - (29 - i) * 864e5, T = (x) => fb.Timestamp.fromMillis(x), dia = new Date(de - 3 * 3600e3).toISOString();
     return contarQ(fb.query(pub, fb.where("criadoEm", ">=", T(de)), fb.where("criadoEm", "<", T(de + 864e5)))).then((n) => ({ rotulo: `${dia.slice(8, 10)}/${dia.slice(5, 7)}`, valor: n || 0 }));
   }));
-  D.pendVerif = pendVerif.filter((u) => !u.verificado).map((u) => u.id);
-  D.contNeg = negocios;
-  D.negocios = []; D.anuncios = []; D.posts = [];
-  Object.assign(D, { posts, denuncias, queixas, suporte, parcerias, comunicados, log, admins, estatisticas });
-  // Suporte nacional: TODOS os chamados esperando a equipe (não só os 500 mexidos por último), para a fila e o "Pegar o próximo".
-  const esperando = await todos(fb.query(col("suporte"), fb.where("status", "==", "aberto"), fb.limit(2000)));
-  const jaSup = new Set(D.suporte.map((x) => x.id));
-  D.suporte.push(...esperando.filter((x) => !jaSup.has(x.id)));
-  D.respostasSup = await todos(fb.query(col("suporte_respostas"), fb.limit(300)));
-  // Reportes do suporte (só moderação e donos leem) e notas do atendimento.
-  let planosAtivos;
-  [D.reportes, D.notasSuporte, D.verificacoes, D.planosPedidos, D.planosNeg, planosAtivos] = await Promise.all([
+  const num = (fn) => (copia ? Promise.resolve(null) : fn()); // total: na cópia vem pronto
+  const resto = Promise.all([
+    num(porDia),
+    // Suporte nacional: TODOS os chamados esperando a equipe (não só os 500 mexidos por último), para a fila e o "Pegar o próximo".
+    todos(fb.query(col("suporte"), fb.where("status", "==", "aberto"), fb.limit(2000))), todos(fb.query(col("suporte_respostas"), fb.limit(300))),
+    // Reportes do suporte (só moderação e donos leem) e notas do atendimento.
     pode("moderar") ? crescente("reportes", "criadoEm", 500, ["novo", "em_analise"]) : Promise.resolve([]),
     crescente("suporte_notas", "criadoEm", 2000),
     pode("moderar") ? crescente("verificacoes", "atualizadoEm", 500, ["pendente", "em_analise"]) : Promise.resolve([]),
@@ -270,25 +270,45 @@ async function carregar(mostrar = true) {
     pode("dono") ? crescente("planos_negociacoes", "criadoEm", 500, ["novo", "em_conversa", "aguardando_pagamento"]) : Promise.resolve([]),
     crescente("planos", "ate", 500)
   ]);
-  // Reclamação do atendimento sobre um dono, ou sobre quem está olhando, fica com um dono (Membros → Reclamações).
-  if (!pode("dono")) D.reportes = D.reportes.filter((r) => r.tipo !== "atendimento" || (r.alvoId !== C.eu.uid && admins.find((a) => a.id === r.alvoId)?.papel !== "dono"));
-  D.planos = new Map(planosAtivos.map((p) => [p.id, p]));
-  // Pedidos de verificação: os do usuarios.solicitacaoVerificacao e os da coleção nova.
-  D.pendVerif = [...new Set([...D.pendVerif, ...D.verificacoes.filter((v) => v.status === "pendente" || v.status === "em_analise").map((v) => v.id)])];
-  D.sancoes = new Map(sancoes.map((s) => [s.id, s]));
-  D.exclusoes = new Map(exclusoes.map((s) => [s.id, s]));
-  D.notas = new Map(); D.mediaNeg = mediaNeg;
-  // Só quem espera a equipe agora; as listas buscam o resto quando a página aparece (emPaginas).
-  await carregarPessoas([
-    ...D.pendVerif, ...denuncias.filter((d) => ["nova", "em_analise"].includes(d.status)).slice(0, 100).flatMap((d) => [d.alvoId, d.autorId]), ...queixas.filter((q) => q.status === "aberta").slice(0, 100).flatMap((q) => [q.alvoId, q.autorId]),
-    ...D.suporte.filter((s) => s.status === "aberto").slice(0, 200).map((s) => s.uid), ...log.flatMap((x) => [x.alvo, x.por]), ...admins.map((a) => a.id),
-    ...D.reportes.slice(0, 60).flatMap((r) => [r.autorId, r.alvoId]), ...D.verificacoes.filter((v) => ["pendente", "em_analise"].includes(v.status)).map((v) => v.id), ...D.planosPedidos.filter((p) => p.status === "pendente").slice(0, 60).map((p) => p.uid), ...D.planosNeg.slice(0, 60).map((n) => n.uid || n.id)
+  const [contPessoas, pendVerif, negocios, anuncios, posts, denuncias, queixas, suporte, parcerias, sancoes, exclusoes, mediaNeg, comunicados, log, admins, estatisticas, nPosts, nConversas, nComentarios, nAvaliacoes, nPosts7] = await Promise.all([
+    // Pessoas: só os totais e os pedidos de verificação (cada pessoa é lida quando aparece na tela).
+    num(contarPessoas), pode("moderar") ? todos(fb.query(col("usuarios"), fb.where("solicitacaoVerificacao", "==", true), fb.limit(200))) : Promise.resolve([]),
+    // Negócios: só os totais (a lista é paginada na seção Negócios e lida inteira só quando uma seção precisa)
+    num(contarNeg), Promise.resolve(null),
+    Promise.resolve([]) /* publicações: só os totais; a lista vem junto com a dos negócios */, crescente("denuncias", "criadoEm", 1500, ["nova", "em_analise"]), crescente("queixas", "abertaEm", 1500, ["aberta"]),
+    ordenado("suporte", "atualizadoEm", 500), crescente("parcerias", "criadoEm", 500, ["novo", "em_conversa", "proposta"]), crescente("sancoes", "ate", 1000, ["banimento"], "tipo"),
+    crescente("exclusoes", "pedidaEm", 1000), num(mediaNegocios), crescente("comunicados", "em", 100),
+    pode("dono") ? ordenado("admin_log", "em", 300) : Promise.resolve([]), todos(fb.query(col("admins"), fb.limit(500))), ordenado("estatisticas", "dia", 400),
+    num(() => contar("diario")), pode("moderar") ? num(() => contar("conversas")) : Promise.resolve(null), num(() => contar("comentarios")), num(() => contar("avaliacoes")),
+    num(() => contarQ(fb.query(col("diario"), fb.where("criadoEm", ">=", seteDias))))
   ]);
-  D.contagens = { diario: nPosts, diario7: nPosts7, conversas: nConversas, comentarios: nComentarios, avaliacoes: nAvaliacoes, ...(D.parcial.queixas ? { queixas: await contar("queixas") } : {}), ...(D.parcial.planos ? { planos: await contarQ(fb.query(col("planos"), fb.where("ate", ">", fb.Timestamp.fromMillis(Date.now() - 3 * 864e5)))) } : {}) };
-  D.carregadoEm = Date.now();
+  const [serie30, esperando, respostasSup, reportes, notasSuporte, verificacoes, planosPedidos, planosNeg, planosAtivos] = await resto;
+  const jaSup = new Set(suporte.map((x) => x.id)); suporte.push(...esperando.filter((x) => !jaSup.has(x.id)));
+  const N = { posts, denuncias, queixas, suporte, parcerias, comunicados, log, admins, estatisticas, respostasSup, notasSuporte, verificacoes, planosPedidos, planosNeg, parcial, negocios: [], anuncios: [] };
+  // Reclamação do atendimento sobre um dono, ou sobre quem está olhando, fica com um dono (Membros → Reclamações).
+  N.reportes = pode("dono") ? reportes : reportes.filter((r) => r.tipo !== "atendimento" || (r.alvoId !== C.eu.uid && admins.find((a) => a.id === r.alvoId)?.papel !== "dono"));
+  N.planos = new Map(planosAtivos.map((p) => [p.id, p])); N.sancoes = new Map(sancoes.map((s) => [s.id, s])); N.exclusoes = new Map(exclusoes.map((s) => [s.id, s])); N.notas = new Map();
+  // Pedidos de verificação: os do usuarios.solicitacaoVerificacao e os da coleção nova.
+  N.pendVerif = [...new Set([...pendVerif.filter((u) => !u.verificado).map((u) => u.id), ...verificacoes.filter((v) => v.status === "pendente" || v.status === "em_analise").map((v) => v.id)])];
+  const totais = async () => ({
+    contPessoas, contNeg: negocios, serie30, mediaNeg,
+    contagens: { diario: nPosts, diario7: nPosts7, conversas: nConversas, comentarios: nComentarios, avaliacoes: nAvaliacoes, ...(parcial.queixas ? { queixas: await contar("queixas") } : {}), ...(parcial.planos ? { planos: await contarQ(fb.query(col("planos"), fb.where("ate", ">", fb.Timestamp.fromMillis(Date.now() - 3 * 864e5)))) } : {}) }
+  });
+  // Só quem espera a equipe agora; as listas buscam o resto quando a página aparece (emPaginas).
+  const gente = new Map(), [T] = await Promise.all([copia ? copia.totais : totais(), carregarPessoas([
+    ...N.pendVerif, ...denuncias.filter((d) => ["nova", "em_analise"].includes(d.status)).slice(0, 100).flatMap((d) => [d.alvoId, d.autorId]), ...queixas.filter((q) => q.status === "aberta").slice(0, 100).flatMap((q) => [q.alvoId, q.autorId]),
+    ...suporte.filter((s) => s.status === "aberto").slice(0, 200).map((s) => s.uid), ...log.flatMap((x) => [x.alvo, x.por]), ...admins.map((a) => a.id),
+    ...N.reportes.slice(0, 60).flatMap((r) => [r.autorId, r.alvoId]), ...verificacoes.filter((v) => ["pendente", "em_analise"].includes(v.status)).map((v) => v.id), ...planosPedidos.filter((p) => p.status === "pendente").slice(0, 60).map((p) => p.uid), ...planosNeg.slice(0, 60).map((n) => n.uid || n.id)
+  ], gente)]);
+  if (vez !== vezCarga) return; // outra carga começou depois desta: vale a mais nova
+  // Mexeu em alguma coisa enquanto os dados vinham: o que chegou pode ser de antes disso. Lê de novo.
+  if (!copia && !mostrar && desenhado && mexeu > comeco && !releu) { releu = true; const d = desenhado; await new Promise((r) => setTimeout(r, 1500)); return vez === vezCarga && d === desenhado ? carregar(false) : undefined; }
+  Object.assign(D, N, T, { pessoas: gente, carregadoEm: Date.now() });
+  if (!copia) guardarCopia(COPIA, JSON.stringify({ uid: C.eu.uid, papel: C.papel, parcial, totais: T }));
+  if (copia) { contadores(); irPara(atual); desenhado = retrato(); return; }
   $("atualizado").textContent = `Atualizado às ${new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`;
   contadores();
-  if (mostrar) irPara(atual);
+  if (mostrar) { desenhado = ""; irPara(atual); } else if (desenhado) { const d = desenhado; desenhado = ""; trocarCopia(d); }
 }
 
 (async function iniciar() {
@@ -337,9 +357,15 @@ async function carregar(mostrar = true) {
   $("buscaGlobal").addEventListener("blur", () => setTimeout(() => { if (!$("buscaGlobal").value.trim() && document.activeElement !== $("buscaGlobal")) topoBusca.classList.remove("buscando"); }, 150));
   let tempo; $("buscaGlobal").addEventListener("input", (e) => { clearTimeout(tempo); const t = e.target.value; tempo = setTimeout(() => { if (t.trim()) irPara("usuarios", t.trim()); }, 300); });
   atual = (location.hash.slice(1) || "visao");
-  await carregar(true);
+  const c = await lerCopia(COPIA, (x) => x, 7 * 864e5);
+  if (c?.uid === usuario.uid && c.papel === C.papel && c.totais?.contPessoas) {
+    C.daCopia = true;
+    try { await carregar(false, c); } catch (e) { console.warn("Cópia do painel:", e); desenhado = ""; } finally { C.daCopia = false; }
+  }
+  const ja = !!desenhado; if (ja) equipeAoVivo();
+  await carregar(!ja);
   if (CONFERIR) conferirDocumento(CONFERIR.slice(0, 16));
-  equipeAoVivo();
+  if (!ja) equipeAoVivo();
   marcarEntrada();
 })();
 

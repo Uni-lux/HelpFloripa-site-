@@ -28,17 +28,19 @@ export function juntarPessoa(uid, pub = {}, priv = null) {
   return p;
 }
 // Até 30 documentos por id, de uma vez.
-const lerPorIds = (col, l) => { const { fb } = C; return !l.length ? Promise.resolve(new Map()) : fb.getDocs(fb.query(fb.collection(fb.db, col), fb.where(fb.documentId(), "in", l))).then((s) => new Map(s.docs.map((d) => [d.id, d.data()]))).catch(() => new Map()); };
+const lerPorIds = (col, l) => { const { fb } = C; return !l.length ? Promise.resolve(new Map()) : (C.daCopia ? fb.getDocsFromCache : fb.getDocs)(fb.query(fb.collection(fb.db, col), fb.where(fb.documentId(), "in", l))).then((s) => new Map(s.docs.map((d) => [d.id, d.data()]))).catch(() => new Map()); };
 // Notas dos negócios que estão na tela (o painel não lê todas ao abrir) 
 export async function lerNotas(ids) {
   const faltam = [...new Set(ids)].map((x) => "neg_" + x).filter((x) => !D.notas.has(x)), l = [];
   for (let i = 0; i < faltam.length; i += 30) l.push(lerPorIds("notas", faltam.slice(i, i + 30))); (await Promise.all(l)).forEach((m) => m.forEach((v, k) => D.notas.set(k, { id: k, ...v })));
 }
-export async function carregarPessoas(uids) {
+// mapa: para onde vão (o painel monta tudo à parte e só troca quando está completo). C.daCopia: lê só o que está no aparelho.
+export async function carregarPessoas(uids, mapa = D.pessoas) {
+  const daCopia = C.daCopia;
   const { fb } = C;
   // Só ids de conta (o registro de ações também guarda textos como "usuarios" ou "suporte:ID",
   // que viravam contas falsas "Usuário removido" e entravam nas contagens).
-  const faltam = [...new Set(uids)].filter((u) => typeof u === "string" && /^[A-Za-z0-9]{20,40}$/.test(u) && !D.pessoas.has(u));
+  const faltam = [...new Set(uids)].filter((u) => typeof u === "string" && /^[A-Za-z0-9]{20,40}$/.test(u) && !mapa.has(u));
   const lotes = [];
   for (let i = 0; i < faltam.length; i += 30) lotes.push(faltam.slice(i, i + 30));
   const ler = lerPorIds;
@@ -47,8 +49,8 @@ export async function carregarPessoas(uids) {
     for (const [n, m] of [["sancoes", D.sancoes], ["planos", D.planos]]) if (D.parcial?.[n]) ler(n, l.filter((u) => !m.has(u))).then((r) => r.forEach((v, k) => m.set(k, { id: k, ...v })));
     const [pub, priv] = await Promise.all([ler("perfis_publicos", l), pode("moderar") ? ler("usuarios", l) : Promise.resolve(new Map())]);
     l.forEach((u) => {
-      if (!pub.has(u) && !priv.has(u)) D.pessoas.set(u, { uid: u, nome: "Usuário removido", removido: true });
-      else D.pessoas.set(u, juntarPessoa(u, pub.get(u) || {}, priv.get(u) || null));
+      if (!pub.has(u) && !priv.has(u)) mapa.set(u, daCopia ? { uid: u, nome: "Carregando..." } : { uid: u, nome: "Usuário removido", removido: true });
+      else mapa.set(u, juntarPessoa(u, pub.get(u) || {}, priv.get(u) || null));
     });
   }));
 }

@@ -4,7 +4,7 @@
 // (ou o QR Code do PDF) e, escolhendo o arquivo, se ele é o original. Sem a função publicada, o registro fica no registro de
 // ações (admin_log), que só aceita o nome de quem está com a conta aberta.
 // =====================================================
-import { C, h, dataHora, registrar, toast, PAPEIS, pode } from "./admin-base.js?v=71";
+import { C, h, dataHora, registrar, toast, PAPEIS, pode } from "./admin-base.js?v=72";
 import { chamarFuncao } from "./funcoes.js?v=9";
 import { gerarXlsxMulti } from "./planilha.js?v=7";
 import { relatorioPdf } from "./relatorio-pdf.js?v=1";

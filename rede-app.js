@@ -14,7 +14,7 @@ import { guardarSaida } from "./confirmar.js?v=33";
 import { criarMini } from "./chamada-mini.js?v=4";
 import { ligarSemInternet } from "./sem-internet.js?v=9";
 import { ligarMsgsNativa } from "./msgs-nativa.js?v=22";
-import { ligarTelasNativas } from "./telas-nativas.js?v=29";
+import { ligarTelasNativas } from "./telas-nativas.js?v=30";
 import "./app-barras.js?v=1"; // app do Android: barras do celular no tema do site (14/12/2026)
 // App do Android (Play Store): tocar numa notificação abre a página dela. A casca é a janela de cima, então ouve aqui.
 ligarSemInternet(); // a rede (casca de cima) mostra "Sem internet" e "Nova versão" (16/12/2026)
@@ -320,7 +320,9 @@ function semPerfil(fn) {
 // Loja, presente, corrida, Help, notificações, o diário de alguém...: a página abria NO LUGAR da aba, e o "voltar" recarregava a aba inteira (da conversa,
 // passava pela lista do Mensagens antes). Agora ela abre num quadro só dela, por cima; a de baixo fica como estava e o voltar só tira a de cima.
 // O passo no histórico é da casca (hfPagina); o que a pessoa abrir lá dentro volta lá dentro primeiro.
-let pagina = null, vezPagina = 0; // { n, f, aoFechar, mostrou }
+// Cada abertura tem um número que nunca se repete: contando de 1 em 1, a aba recarregada pelo navegador recomeçava do 1, o número batia com o de um passo
+// antigo do histórico e a seta de voltar não fechava a página (print do dono, 02/01/2027).
+let pagina = null, vezPagina = Date.now(); // { n, f, aoFechar, mostrou }
 const NAO_SOBE = /^(login|cadastre-se|conta|verificar-email|recuperar-senha|conta-acao|rede|mural|comunidade|offline|404)\.html$/;
 const DO_APP = /^(configuracoes|social|notas|suporte|notificacoes|negocios|presentes|alertas|reclamacoes|servicos|delivery|shopping|imoveis|saude|automotivo)\.html$/;
 const CONTA = /^(login|cadastre-se|conta|verificar-email)\.html$/;
@@ -737,6 +739,6 @@ function pintarTemaCasca() {
 pintarTemaCasca();
 addEventListener("storage", (e) => { if (e.key === "hf-chat-config") pintarTemaCasca(); });
 matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", pintarTemaCasca);
-history.replaceState({ ...(history.state || {}), hfAba: primeira }, "", `rede.html?aba=${primeira}`);
+history.replaceState({ ...(history.state || {}), hfPagina: undefined /* recarregou com uma página aberta: ela não está mais aqui */, hfAba: primeira }, "", `rede.html?aba=${primeira}`);
 ir(primeira, { historico: false });
 guardarSaida();

@@ -1,5 +1,5 @@
 // Perfil de outra pessoa como página (27/12/2026): no lugar do seu, com a barra de baixo, menu enxuto, "Seguido por", redes | negócios na mesma linha,
-// e desenhado pelo app (telas-nativas.js: tela "outro"), assim como o Meu diário dela ("socialOutra").
+// e desenhado pelo app (telas-nativas.js: tela "outro"), assim como o Meu diário dela ("socialoutra").
 // Uso: ./emulador.sh && node servidor-csp.mjs && node seed.mjs && node dados-perfil.mjs && node dados-diario.mjs && node t-outro-perfil.mjs pagina | app [360] [claro]
 import fs from "fs";
 import { navegador, entrar, USUARIOS as U } from "./nav.mjs";
@@ -89,7 +89,7 @@ if (MODO === "pagina") {
   const t2 = await texto("outro"); ok(!/Olivia|oliviaprado/.test(t2), "sem nada da pessoa anterior"); ok(await n(() => window.__n.m.slice(window.__n.antes).some((m) => m.tela === "outro" && m.ir === 0)), "começa do alto");
   ok(await esperar(async () => /Bruno/.test(await texto("outro"))), "é o perfil do Bruno"); await espera(1500);
   // O Diário dela por cima, também do app.
-  await u().evaluate((x) => window.__hfIrPagina("social.html?uid=" + x), U.bruno); ok(await tela("socialOutra", 25000), "o Diário dela também é do app" + (process.env.V ? JSON.stringify(await n(() => [window.__n.tela, Object.keys(window.__n.t), [...document.querySelectorAll("iframe")].map((f) => f.contentWindow.location.href + " " + f.contentWindow.__hfTelaPronta + " " + f.className)])) : "")); await espera(1200); ok(/Diário de Bruno/.test(await texto("socialOutra")), "com o nome dela");
+  await u().evaluate((x) => window.__hfIrPagina("social.html?uid=" + x), U.bruno); ok(await tela("socialoutra", 25000), "o Diário dela também é do app" + (process.env.V ? JSON.stringify(await n(() => [window.__n.tela, Object.keys(window.__n.t), [...document.querySelectorAll("iframe")].map((f) => f.contentWindow.location.href + " " + f.contentWindow.__hfTelaPronta + " " + f.className)])) : "")); await espera(1200); ok(/Diário de Bruno/.test(await texto("socialoutra")), "com o nome dela");
   await n(() => history.back()); ok(await tela("outro"), "voltar: o perfil dela, como estava"); await espera(800);
   await n(() => window.__hfShell.ir("perfil")); ok(await tela("perfil", 12000), "Perfil na barra: o seu"); await espera(600); ok(/Ana/.test(await texto("perfil")) && !await u().evaluate(() => document.documentElement.classList.contains("hf-outro-perfil")), "e é o seu mesmo");
   // Do seu perfil para outra pessoa e de volta

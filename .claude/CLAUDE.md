@@ -71,6 +71,7 @@ Eles começam do zero e custam: usar quando o pedido pega 2 ou mais áreas ou ex
 ## Onde estamos (01/01/2027)
 - Revisão por área (etapa 4) pronta. No ar: tudo até o PR do Início no app, nacional e com o computador cheio (depois do #442), os limites por dia da rede (#450)
   e as páginas que não saem do lugar ao abrir, com as institucionais desenhadas pelo app.
+  02/01/2027: seta de voltar, tela preta das Reclamações no app, painel e Meus negócios abrindo pela cópia do aparelho.
   As 11 funções dos limites por dia, dos nomes no padrão e da biblioteca do Firebase 13.5.1 foram **publicadas em 01/01/2027** (print dele).
   As regras com os limites da rede também foram **publicadas em 01/01/2027**, segundo ele ("Deploy complete"). Nada espera publicação.
 - Proteção contra embutir em todas as páginas (01/01/2027): página nova precisa do bloco `hfSoSozinha`; conferir com `t-sem-embutir`.

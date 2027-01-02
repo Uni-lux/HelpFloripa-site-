@@ -8,9 +8,9 @@
 // 27/12/2026: no estilo do app (e desenhada por ele): abas em texto, listas em linhas, só aparece a seção que tem algo e o botão principal fixo embaixo.
 // Parâmetros: ?aba=sos|pets|roubos|veiculos, ?sos=novo|ID, ?pet=ID, ?achado=ID, ?ocorrencia=ID, ?consultar=X, #config.
 // =====================================================
-import { sosPerto } from "./sos-perto.js?v=53";
+import { sosPerto } from "./sos-perto.js?v=54";
 import { gravarNaRede } from "./gravar-rede.js?v=1";
-import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem, montarBarraRede, escondido, abrirOpcoes } from "./rede.js?v=284";
+import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem, montarBarraRede, escondido, abrirOpcoes } from "./rede.js?v=285";
 import { confirmarHF } from "./confirmar.js?v=33";
 import { comoChegar } from "./como-chegar.js?v=17";
 import { minhaPosicao } from "./perto.js?v=3";
@@ -21,7 +21,7 @@ import {
 } from "./alertas-base.js?v=3";
 import { h, ic, icExtra, botao, ms, dataCurta, lerGps, garantirConversa, abrirTela as telaBase, avisarSom, semResposta, vazioRede, linha, grupo } from "./entregas-comum.js?v=52";
 import { iconeEl, iconeSos, iconeEspecie } from "./icones-hf.js?v=4";
-import { ligarTelaNativa } from "./tela-nativa.js?v=24";
+import { ligarTelaNativa } from "./tela-nativa.js?v=25";
 import { irPagina } from "./quadro-rede.js?v=7";
 import { abrirCadastroPet } from "./pet-cadastro.js?v=34";
 import { TIPOS_VEICULO, STATUS_VEICULO, MARCAS, CORES_VEICULO, normalizarPlaca, placaOk, placaMercosul, placaAntiga, formasPlaca, formatarPlaca, hashPlaca, imeiOk, semelhancaVeiculo, textoSemelhancaVeiculo, PARECIDO_A_PARTIR, nomeVeiculo } from "./veiculos-base.js?v=1";
