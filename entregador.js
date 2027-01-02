@@ -19,14 +19,14 @@ import {
 import { h, ic, icExtra, veicIcone, botao, ms, dataCurta, textoVeiculo, linha, grupo, trajeto, barraEtapas, itemPedido, PAGA, avisarSom, garantirConversa, irPara, abrirTela, semResposta, vazioRede, lerEnderecos, comEnderecos, acaoCorrida, conferirRelogio, semServidor, ouvirSempre } from "./entregas-comum.js?v=56";
 import { vigiarGps } from "./gps.js?v=1";
 import { acompanharNaRota } from "./gps-rota.js?v=1";
-import { ligarCorridaNoApp, pararCorridaNoApp } from "./local-vivo.js?v=13";
+import { ligarCorridaNoApp, pararCorridaNoApp, ligarEsperaNoApp, pararEsperaNoApp, esperaVista, estadoDaEspera } from "./local-vivo.js?v=14";
 import { EM_BREVE, pararComEmBreve } from "./em-breve.js?v=4";
 if (EM_BREVE.corridas) await pararComEmBreve("Seja entregador", "Pedir corrida e enviar entregas pelo Help Floripa chega na próxima atualização.");
 
 const params = new URLSearchParams(location.search);
 let M = null, cad = null, online = false, pos = null, vigia = null, trava = null;
 let pedidos = new Map(), vistos = new Set(), pararLista = [], pararAtivo = null, trabalho = null, celulaAtual = "", enderecosJob = null;
-let ultimaOnline = 0, ultimaPosOnline = null, ultimaPos = 0, ultimaPosEnviada = null, seguidor = null, enviandoPos = false, faltaEnviar = false, posNoServidor = 0, minhaPos = "", sinalGps = "", noApp = "";
+let ultimaOnline = 0, ultimaPosOnline = null, ultimaPos = 0, ultimaPosEnviada = null, seguidor = null, enviandoPos = false, faltaEnviar = false, posNoServidor = 0, minhaPos = "", sinalGps = "", noApp = "", esperaNoApp = false; // esperaNoApp: o Android mantém o "online" com a tela apagada
 const painel = () => $("painel");
 
 (async () => {
@@ -50,7 +50,8 @@ const painel = () => $("painel");
   ouvirTrabalho();
   ouvirDiretos();
   telaPainel();
-  addEventListener("pagehide", () => { if (online && !trabalho) fb.deleteDoc(fb.doc(fb.db, "entregadores_online", eu.uid)).catch(() => {}); });
+  retomarEspera();
+  addEventListener("pagehide", () => { esperaVista(false); if (online && !trabalho && !esperaNoApp) fb.deleteDoc(fb.doc(fb.db, "entregadores_online", eu.uid)).catch(() => {}); });
 })();
 
 let cadFalhou = false;
@@ -161,6 +162,7 @@ async function gravarCadastro(f, botaoSalvar, tela = null) {
     toast(cad ? "Cadastro salvo" : "Pronto!");
     tela?.fechar();
     ouvirTrabalho(); ouvirDiretos(); telaPainel();
+    if (online) { await ligarEspera(); manterTela(); enviarPresenca(true); } // mudou o veículo ou os serviços
   } catch (e) {
     botaoSalvar.disabled = false;
     toast(e?.message || "Não foi possível salvar agora.");
@@ -181,7 +183,7 @@ async function telaPainel() {
   }
   const box = h("div", "eg-online");
   const tx = h("span");
-  tx.append(h("b", null, online ? "Você está online" : "Você está offline"), h("small", null, online ? "Deixe esta tela aberta" : `${textoVeiculo(cad)} · ${cad.servicos.map((s) => SERVICOS[s].nome.toLowerCase() + "s").join(" e ")}`));
+  tx.append(h("b", null, online ? "Você está online" : "Você está offline"), h("small", null, online ? (esperaNoApp ? "Pode apagar a tela" : "Deixe esta tela aberta") : `${textoVeiculo(cad)} · ${cad.servicos.map((s) => SERVICOS[s].nome.toLowerCase() + "s").join(" e ")}`));
   const chave = h("button", "eg-chave"); chave.type = "button"; chave.id = "egOnline"; chave.setAttribute("role", "switch"); chave.setAttribute("aria-checked", String(online)); chave.setAttribute("aria-label", "Ficar online");
   chave.addEventListener("click", () => (online ? ficarOffline() : ficarOnline()));
   box.append(tx, chave);
@@ -222,14 +224,60 @@ async function ficarOnline() {
   const ok = await pedirGps();
   if (!ok) { toast("Para ficar online, permita a localização do aparelho."); return; }
   online = true;
-  try { trava = await navigator.wakeLock?.request("screen"); } catch {}
+  await ligarEspera(true);
+  if (!online) return;
+  manterTela();
   avisarSom("status");
   await enviarPresenca(true);
   ouvirPedidos();
   telaPainel();
 }
+// No app, passa a espera para o Android. Sem isso (navegador, app antigo), a página segue com a tela acesa.
+async function ligarEspera(avisar = false) {
+  const r = await ligarEsperaNoApp(eu.uid, { veiculo: cad.veiculo, servicos: cad.servicos });
+  if (!online) { if (r) pararEsperaNoApp(); return; } // desligou enquanto o app respondia
+  esperaNoApp = !!r;
+  if (esperaNoApp) esperaVista(!document.hidden);
+  if (avisar && r?.avisos === false) toast("Ative as notificações do Help Floripa no celular para ouvir os pedidos com a tela apagada.");
+}
+// Abriu a página (pelo aviso de um pedido, por exemplo) com o app já online: continua de onde estava.
+async function retomarEspera() {
+  const e = await estadoDaEspera();
+  const pedido = String(params.get("pedido") || "").replace(/[^A-Za-z0-9]/g, "").slice(0, 40);
+  if (!e?.espera || online || cad?.status !== "ativo") return;
+  online = esperaNoApp = true; esperaVista(!document.hidden);
+  telaPainel();
+  if (!(await pedirGps()) || !online) return;
+  ouvirPedidos();
+  if (!pedido) return;
+  for (let i = 0; i < 16; i++) { // a lista chega em instantes
+    const el = document.querySelector(`[data-pedido="${pedido}"]`);
+    if (el) { el.scrollIntoView({ block: "center" }); return; }
+    if (trabalho) return;
+    await new Promise((ok) => setTimeout(ok, 500));
+  }
+  if (!trabalho) toast("Este pedido não está mais disponível.");
+}
+// O app pode ter encerrado por conta própria: botão da notificação, 12 horas ou cadastro recusado. Se só caiu, religa.
+async function conferirEspera() {
+  if (!online || !esperaNoApp || document.hidden) return;
+  const e = await estadoDaEspera();
+  if (!e || e.espera || !online) return;
+  esperaNoApp = false;
+  if (e.fimEspera) { await ficarOffline(); return; }
+  await ligarEspera(); manterTela();
+}
+setInterval(conferirEspera, 20000);
+// Tela acesa: só quando é a página que mantém o "online", ou com um pedido em andamento.
+async function manterTela() {
+  const quer = online && (!esperaNoApp || !!trabalho);
+  if (!quer) { const t = trava; trava = null; try { await t?.release(); } catch {} return; }
+  if ((trava && !trava.released) || document.hidden) return;
+  try { trava = await navigator.wakeLock?.request("screen"); } catch {}
+}
 async function ficarOffline() {
   online = false;
+  if (esperaNoApp) pararEsperaNoApp(); esperaNoApp = false;
   pararLista.forEach((f) => f()); pararLista = []; celulaAtual = "";
   for (const [k, c] of pedidos) if (c._fonte === "perto") pedidos.delete(k);
   try { await trava?.release(); } catch {} trava = null;
@@ -238,7 +286,14 @@ async function ficarOffline() {
   M?.nomes().filter((n) => n.startsWith("ped_")).forEach((n) => M.tirar(n));
   if (!trabalho) telaPainel();
 }
-document.addEventListener("visibilitychange", async () => { if (document.visibilityState === "visible" && online && !trava) { try { trava = await navigator.wakeLock?.request("screen"); } catch {} } });
+document.addEventListener("visibilitychange", async () => {
+  esperaVista(!document.hidden);
+  if (!online) return;
+  if (document.hidden) { if (esperaNoApp) { pararLista.forEach((f) => f()); pararLista = []; celulaAtual = ""; } return; } // o app escuta: não ler tudo em dobro
+  manterTela();
+  await conferirEspera();
+  if (online && !pararLista.length) ouvirPedidos();
+});
 
 // GPS contínuo: posição na tela, presença online e (com pedido) a posição ao vivo no pedido.
 function desligarGps() { vigia?.parar(); vigia = null; sinalGps = ""; }
@@ -275,14 +330,14 @@ function aoMover() {
   if (online) {
     enviarPresenca();
     const cel = geohash(pos.lat, pos.lng, 4);
-    if (cel !== celulaAtual) ouvirPedidos();
+    if (cel !== celulaAtual && !(document.hidden && esperaNoApp)) ouvirPedidos();
     if (!trabalho) pintarPedidos();
   }
   if (trabalho) { enviarPosicao(); desenharTrabalhoNoMapa(); }
 }
 // Presença: a cada 30 s ou 150 m (posição arredondada, ~100 m).
 async function enviarPresenca(forcar = false) {
-  if (!pos || !online) return;
+  if (!pos || !online || esperaNoApp) return; // no app, o Android manda
   const agora = Date.now();
   if (!forcar && agora - ultimaOnline < 30000 && ultimaPosOnline && distanciaKm(ultimaPosOnline, pos) < 0.15) return;
   ultimaOnline = agora; ultimaPosOnline = { ...pos };
@@ -341,7 +396,7 @@ function pintarPedidos(chegou = false) {
   // Som só para pedido novo.
   const novos = validos.filter((c) => !vistos.has(c.id));
   novos.forEach((c) => vistos.add(c.id));
-  if (chegou && novos.length && (online || novos.some((c) => c.paraId === eu.uid))) { avisarSom("novo"); toast(novos.some((c) => c.paraId === eu.uid) ? "Chamado direto para você!" : "Pedido novo perto de você"); }
+  if (chegou && novos.length && !(document.hidden && esperaNoApp) && (online || novos.some((c) => c.paraId === eu.uid))) { avisarSom("novo"); toast(novos.some((c) => c.paraId === eu.uid) ? "Chamado direto para você!" : "Pedido novo perto de você"); }
   // Mapa: pino da coleta de cada pedido.
   if (M) {
     const nomes = validos.slice(0, 20).map((c) => "ped_" + c.id);
@@ -427,6 +482,7 @@ function ouvirTrabalho() {
       M?.nomes().filter((n) => n.startsWith("ped_")).forEach((n) => M.tirar(n));
       if (!$("egAvancar")) telaTrabalho(); // antes do GPS: a pergunta da localização não segura a tela
       if (!pos || !vigia) await pedirGps();
+      manterTela();
       enviarPresenca(true);
       enviarPosicao(true);
       // No app, o próprio Android continua mandando a posição com a tela apagada ou no Waze. Sem isso, a página manda.
@@ -438,6 +494,7 @@ function ouvirTrabalho() {
       soltarSeguidor(); M?.tirarRota(); M?.tirar("origem"); M?.tirar("destino"); M?.prender();
       pararCorridaNoApp(antes.id); noApp = "";
       if (!online) desligarGps();
+      manterTela();
       enviarPresenca(true);
       try {
         const fim = await fb.getDoc(fb.doc(fb.db, "corridas", antes.id));

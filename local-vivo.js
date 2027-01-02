@@ -59,6 +59,19 @@ export async function ligarCorridaNoApp(uid, id) {
   try { return (await Promise.race([pl.corrida({ id, uid, ate: Date.now() + 6 * 3600000 }), new Promise((ok) => setTimeout(ok, 6000))]))?.ok === true; } catch { return false; }
 }
 export function pararCorridaNoApp(id) { try { nativo()?.pararCorrida?.({ id })?.catch?.(() => {}); } catch {} }
+// Online esperando pedido: no app o Android continua com a tela apagada ou o app fechado (presença, escuta e aviso com som).
+// null = navegador ou app antigo (a página faz, com a tela acesa). Acaba sozinho em 12 horas.
+export async function ligarEsperaNoApp(uid, { veiculo, servicos }) {
+  const pl = nativo(); if (!pl) return null;
+  try { const r = await Promise.race([pl.esperar({ uid, veiculo, servicos, ate: Date.now() + 12 * 3600000 }), new Promise((ok) => setTimeout(ok, 6000))]); return r?.ok === true ? r : null; } catch { return null; }
+}
+export function pararEsperaNoApp() { try { nativo()?.pararEspera?.()?.catch?.(() => {}); } catch {} }
+export function esperaVista(sim) { try { nativo()?.vista?.({ sim })?.catch?.(() => {}); } catch {} }
+// { espera, fimEspera } do app, ou null.
+export async function estadoDaEspera() {
+  const pl = nativo(); if (!pl) return null;
+  try { const r = await Promise.race([pl.estado(), new Promise((ok) => setTimeout(ok, 3000))]); return typeof r?.espera === "boolean" ? r : null; } catch { return null; }
+}
 const daPagina = (uid) => ativosDoAparelho(uid).filter((x) => !x.nativo);
 
 const pos = (c) => ({ lat: Math.round(c.latitude * 1e5) / 1e5, lng: Math.round(c.longitude * 1e5) / 1e5, precisao: Math.round(c.accuracy || 0), rumo: Number.isFinite(c.heading) ? Math.round(c.heading) : 0 });
