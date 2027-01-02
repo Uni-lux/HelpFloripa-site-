@@ -8,7 +8,7 @@
 // Antes de cadastrar um cartão no Mapbox: ler _regras/MAPBOX-LEIA-ME.md (trocar por um token restrito ao domínio).
 // =====================================================
 export const MAPA = {
-  mapboxToken: "",
+  mapboxToken: "pk.eyJ1IjoidW5pLWx1eCIsImEiOiJjbXlkcmFrOXUxMGUzMnhwMTVuN2diN3FyIn0.tQjwN8TZwtp1MxLGVJL75Q",
   estiloEscuro: "mapbox/dark-v11",
   estiloClaro: "mapbox/streets-v12"
 };

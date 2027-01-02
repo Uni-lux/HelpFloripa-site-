@@ -1,6 +1,6 @@
 // Código da página (saiu de dentro do HTML para ficar guardado no aparelho pelo service worker: a página abre mais rápido).
 import { comReserva } from "./leitura-segura.js?v=1";
-import { encherMapaParado } from "./mapa-config.js?v=2";
+import { encherMapaParado } from "./mapa-config.js?v=3";
 import { vigiarGps } from "./gps.js?v=1";
 import { ehVideo as ehVideoArq, tipoVideo, subirVideo, erroVideo } from "./video-arquivo.js?v=7";
 import { TIPOS_SOS, STATUS_SOS, sosVivo, ESPECIES as ESPECIES_PET, textoSemelhanca } from "./alertas-base.js?v=3";
@@ -3817,7 +3817,7 @@ const maiusc = (t) => String(t).charAt(0).toUpperCase() + String(t).slice(1);
 let vitrineMod = null;
 function carregarVitrine() {
   if (!document.querySelector("link[data-vitrine]")) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "vitrine.css?v=51"; l.dataset.vitrine = ""; document.head.appendChild(l); }
-  return (vitrineMod ||= import("./vitrine.js?v=187"));
+  return (vitrineMod ||= import("./vitrine.js?v=188"));
 }
 function usarCartaoNaConversa(uid, cartao) {
   document.querySelectorAll(".vt-modal").forEach((m) => m.remove());
@@ -4363,7 +4363,7 @@ async function abrirCaminho(c, minha, soVer) {
       if (!p) { abrirOpcoes("Não achamos esse endereço no mapa", [{ rotulo: "Procurar no Google Maps", sub: "Abre fora do Help Floripa", icone: "rota", cor: "#22c55e", acao: () => window.open(linkRota(c), "_blank", "noopener") }]); return; }
       lat = p.lat; lng = p.lng;
     }
-    const { abrirPercurso } = await import("./percurso.js?v=5");
+    const { abrirPercurso } = await import("./percurso.js?v=6");
     const nome = c.tipo === "local" ? (minha ? "Minha localização" : `Localização de ${nomeCurto(ativa?.nome || "") || "quem enviou"}`) : String(c.endereco || "Endereço");
     abrirPercurso({ destino: { lat, lng, nome: nome.slice(0, 200), sub: String((c.tipo === "local" ? c.endereco : c.linha2) || "").slice(0, 200) }, soVer, toast });
   } catch (e) { console.error(e); toast("Não foi possível abrir o mapa agora."); }
@@ -4606,7 +4606,7 @@ function botaoEnviarLocal(conv, cartao, rotulo, fechar) {
 }
 // ---------- Enviar localização (como no WhatsApp): mapa, tempo real, localização atual, lugares e busca ----------
 let mapaVivoMod = null;
-const carregarMapaVivo = () => (mapaVivoMod ||= import("./mapa-vivo.js?v=7").catch((e) => { mapaVivoMod = null; throw e; }));
+const carregarMapaVivo = () => (mapaVivoMod ||= import("./mapa-vivo.js?v=8").catch((e) => { mapaVivoMod = null; throw e; }));
 async function abrirEnviarLocalizacao() {
   if (!ativa) return;
   const conv = ativa.id, nomeConv = String(ativa.nome || "A pessoa").split(" ")[0];
@@ -4817,7 +4817,7 @@ async function abrirVivoNoMapa(id, minha) {
   rota.addEventListener("click", async () => {
     const d = tela._d; if (!d || caminho || rota.disabled) return;
     rota.disabled = true;
-    try { const { abrirPercurso } = await import("./percurso.js?v=5"); if (tela.isConnected) caminho = abrirPercurso({ destino: { lat: d.lat, lng: d.lng, nome: `Até ${nomeCurto(quem)}`, sub: vivoRestante(d) }, toast, aoFechar: () => { caminho = null; } }); }
+    try { const { abrirPercurso } = await import("./percurso.js?v=6"); if (tela.isConnected) caminho = abrirPercurso({ destino: { lat: d.lat, lng: d.lng, nome: `Até ${nomeCurto(quem)}`, sub: vivoRestante(d) }, toast, aoFechar: () => { caminho = null; } }); }
     catch { toast("Não foi possível abrir o mapa agora."); }
     rota.disabled = false;
   });

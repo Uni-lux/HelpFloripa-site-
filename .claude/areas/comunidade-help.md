@@ -6,7 +6,7 @@ Testes: t-comunidade-app t-comunidade-editar t-help-app t-help-servidor t-help-p
 ## Onde estamos (01/01/2027)
 - Tudo no estilo do app; Comunidade, Help e Presentes são desenhados pelo app. Entregas e corridas são página nos dois, por causa do mapa.
 - Ações pelo servidor: funções `help`, `roubos`, `corrida` e `presentes`.
-- Mapa e rotas prontos para o Mapbox (falta a chave passar na trava do GitHub), com volta automática para OSM/OSRM. Busca de endereço fica no Nominatim. Cartão ou chave nova: `_regras/MAPBOX-LEIA-ME.md`.
+- Mapa e rotas no Mapbox (chave pública ligada em 02/01/2027), com volta automática para OSM/OSRM. Busca de endereço fica no Nominatim. Cartão ou chave nova: `_regras/MAPBOX-LEIA-ME.md`.
 
 - GPS (02/01/2027): toda leitura passa por `gps.js` (`vigiarGps`) e quem anda no mapa por `gps-rota.js`. No app, o Android manda a posição da corrida com a tela apagada (APK novo); falta testar no aparelho.
 
