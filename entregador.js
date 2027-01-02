@@ -6,16 +6,16 @@
 // A posição vai para o pedido a cada poucos segundos: é ela que move o carrinho no mapa de quem pediu.
 // Parâmetros: ?convite=NICK (quem convidou), ?pedido=ID (abrir um chamado vindo do Mensagens).
 // =====================================================
-import { $, toast, abrirOpcoes, erroAmigavel, fb, eu, dados, iniciarRede } from "./rede.js?v=287";
+import { $, toast, abrirOpcoes, erroAmigavel, fb, eu, dados, iniciarRede } from "./rede.js?v=288";
 import { confirmarHF } from "./confirmar.js?v=33";
 import { ligar } from "./chamadas.js?v=49";
-import { criarMapa, buscarRota, linkNavegar } from "./mapa-vivo.js?v=6";
+import { criarMapa, buscarRota, linkNavegar } from "./mapa-vivo.js?v=7";
 import {
   SERVICOS, VEICULOS, MODALIDADES, TAMANHOS, ATIVAS, NOMES_ETAPA, CNH,
   textoStatus, passo, expirada, distanciaKm, kmPelaRua, minutosAte, geohash, vizinhos, noBrasil, reais, textoKm, textoMin,
   normalizarPlaca, placaOk, formatarPlaca, cnhServe, fazCorrida, notaPedido
 } from "./corridas-base.js?v=1";
-import { h, ic, icExtra, veicIcone, botao, ms, dataCurta, textoVeiculo, linha, grupo, trajeto, barraEtapas, itemPedido, PAGA, avisarSom, garantirConversa, irPara, abrirTela, semResposta, vazioRede, lerEnderecos, comEnderecos, acaoCorrida } from "./entregas-comum.js?v=53";
+import { h, ic, icExtra, veicIcone, botao, ms, dataCurta, textoVeiculo, linha, grupo, trajeto, barraEtapas, itemPedido, PAGA, avisarSom, garantirConversa, irPara, abrirTela, semResposta, vazioRede, lerEnderecos, comEnderecos, acaoCorrida } from "./entregas-comum.js?v=54";
 import { vigiarGps } from "./gps.js?v=1";
 import { acompanharNaRota } from "./gps-rota.js?v=1";
 import { ligarCorridaNoApp, pararCorridaNoApp } from "./local-vivo.js?v=13";
@@ -25,7 +25,7 @@ if (EM_BREVE.corridas) await pararComEmBreve("Seja entregador", "Pedir corrida e
 const params = new URLSearchParams(location.search);
 let M = null, cad = null, online = false, pos = null, vigia = null, trava = null;
 let pedidos = new Map(), vistos = new Set(), pararLista = [], pararAtivo = null, trabalho = null, celulaAtual = "", enderecosJob = null;
-let ultimaOnline = 0, ultimaPosOnline = null, ultimaPos = 0, ultimaPosEnviada = null, seguidor = null, enviandoPos = false, faltaEnviar = false, posNoServidor = 0, sinalGps = "", noApp = "";
+let ultimaOnline = 0, ultimaPosOnline = null, ultimaPos = 0, ultimaPosEnviada = null, seguidor = null, enviandoPos = false, faltaEnviar = false, posNoServidor = 0, minhaPos = "", sinalGps = "", noApp = "";
 const painel = () => $("painel");
 
 (async () => {
@@ -62,7 +62,7 @@ async function telaCadastro(editar = false) {
   // Conta verificada (selo) é obrigatória para levar pessoas e encomendas.
   if (!dados.verificado && !cad) {
     const n = h("div", "ent-nota alerta"); n.append(ic("alerta"), h("span", null, "Para levar pessoas e encomendas, sua conta precisa ser verificada (documento com foto e selfie)."));
-    frag.append(n, botao("Verificar minha conta", "ent-btn", async () => { const m = await import("./verificacao.js?v=244"); m.abrirVerificacao({ aoMudar: () => location.reload() }); }));
+    frag.append(n, botao("Verificar minha conta", "ent-btn", async () => { const m = await import("./verificacao.js?v=245"); m.abrirVerificacao({ aoMudar: () => location.reload() }); }));
     frag.appendChild(botao("Pedir uma entrega", "ent-texto", () => irPara("entregas.html")));
     p.replaceChildren(frag);
     return;
@@ -250,7 +250,7 @@ function pedirGps() {
         responder(true); aoMover();
       },
       aoSinal(s) { sinalGps = s; pintarSinal(); },
-      aoErro(e) { if (!pos || e?.code === 1) responder(false); if (e?.code === 1) { desligarGps(); sinalGps = "negado"; pintarSinal(); } }
+      aoErro(e) { if (!pos || e?.code === 1) responder(false); if (e?.code === 1) { if (!trabalho) desligarGps(); sinalGps = "negado"; pintarSinal(); } } // com pedido, continua de ouvido: liberou, volta sozinho
     });
   });
 }
@@ -393,8 +393,8 @@ function ouvirTrabalho() {
       enviarPresenca(true);
       enviarPosicao(true);
       // No app, o próprio Android continua mandando a posição com a tela apagada ou no Waze. Sem isso, a página manda.
-      if (await ligarCorridaNoApp(eu.uid, idJob)) noApp = idJob;
-      if (trabalho?.id !== idJob) { pararCorridaNoApp(idJob); noApp = ""; return; }
+      await passarAoApp();
+      if (trabalho?.id !== idJob) return;
     }
     if (!trabalho && antes) {
       // Terminou (ou quem pediu cancelou).
@@ -412,12 +412,21 @@ function ouvirTrabalho() {
       return;
     }
     // Só a posição (que nós mesmos mandamos) mudou: não redesenha, para não comer o toque nem fechar o PIN.
-    if (trabalho?.pos && ms(trabalho.pos.em) !== ms(antes?.pos?.em)) posNoServidor = Date.now();
+    // Posição que não foi esta página que mandou = o app está mandando (a nossa volta por aqui também e não conta).
+    if (trabalho?.pos && ms(trabalho.pos.em) !== ms(antes?.pos?.em) && `${trabalho.pos.lat},${trabalho.pos.lng}` !== minhaPos) posNoServidor = Date.now();
     const semPos = ({ pos: _, atualizadoEm, ...r }) => JSON.stringify(r);
     if (trabalho && antes?.id === trabalho.id && $("egAvancar") && semPos(antes) === semPos(trabalho)) return;
     if (trabalho) telaTrabalho();
   }, () => {});
 }
+async function passarAoApp() {
+  const id = trabalho?.id; if (!id || !eu) return;
+  const sim = await ligarCorridaNoApp(eu.uid, id);
+  if (trabalho?.id !== id) { pararCorridaNoApp(id); return; } // acabou enquanto o app respondia
+  noApp = sim ? id : "";
+}
+// O Android só deixa começar com o app na tela (e pode ter encerrado o serviço): confere a cada volta.
+document.addEventListener("visibilitychange", () => { if (!document.hidden && trabalho) passarAoApp(); });
 // Posição ao vivo no pedido: a cada ~4 s andando (10 m ou mais) e a cada 20 s parado. Uma gravação por vez: sem internet a
 // do Firebase fica esperando, e quando volta vai logo a posição de agora (não uma fila de lugares antigos).
 async function enviarPosicao(forcar = false) {
@@ -430,6 +439,7 @@ async function enviarPosicao(forcar = false) {
   if (!forcar && (agora - ultimaPos < 4000 || (andou < 10 && agora - ultimaPos < 20000))) return;
   ultimaPos = agora; ultimaPosEnviada = { ...pos }; enviandoPos = true; faltaEnviar = false;
   const p = { lat: Math.round(pos.lat * 1e5) / 1e5, lng: Math.round(pos.lng * 1e5) / 1e5, rumo: Number.isFinite(pos.rumo) ? Math.round(pos.rumo) : 0, vel: Number.isFinite(pos.vel) ? Math.round(pos.vel * 10) / 10 : 0, em: fb.serverTimestamp() };
+  minhaPos = `${p.lat},${p.lng}`;
   try { await fb.updateDoc(fb.doc(fb.db, "corridas", trabalho.id), { pos: p }); } catch {}
   enviandoPos = false;
   if (faltaEnviar && Date.now() - agora > 4000) enviarPosicao(true); // demorou (sem internet): manda a de agora
@@ -505,7 +515,7 @@ function telaTrabalho() {
   const bt = botao(prox[0], "ent-btn ok", prox[1]); bt.id = "egAvancar";
   const pe = h("div", "ent-pe"); pe.appendChild(bt); frag.appendChild(pe);
   p.replaceChildren(frag);
-  atualizarEtaJob();
+  atualizarEtaJob(); pintarSinal();
 }
 async function avancar(status, pin = "") {
   const c = trabalho; if (!c) return;

@@ -8,14 +8,14 @@
 // =====================================================
 import { ligarPuxar } from "./puxar-atualizar.js?v=31";
 import { maisNovo, marcoOu, haNovidade, pilulaNovidades, conferirDeTempos } from "./novidades.js?v=1";
-import { $, el, toast, fb, eu, dados, escondido, iniciarRede, montarBarraRede, pintarBarraRede, ouvirAvisos, abrirFolha, fecharFolha, abrirOpcoes, nomeCurto, ganchos } from "./rede.js?v=287";
+import { $, el, toast, fb, eu, dados, escondido, iniciarRede, montarBarraRede, pintarBarraRede, ouvirAvisos, abrirFolha, fecharFolha, abrirOpcoes, nomeCurto, ganchos } from "./rede.js?v=288";
 import { CAT_COM, comunidadeNoAr, iconeCom } from "./comunidade-cartao.js?v=4";
 import { lerPorLocal } from "./por-local.js?v=2";
 import { docsComValidade, docsPorIds, buscarDeNovo, leitorRapido } from "./leituras.js?v=9";
 import { lerLocal, rotuloLocal, escolherLocal, aoMudarLocal, atualizarPeloGps, salvarLocal, marcarManual } from "./local-escolhido.js?v=3";
 import { buscarNoServidor, semAcento } from "./busca.js?v=1";
 import { minhaPosicao, comDistancia, textoDistancia, pedirLocalizacao, esquecerPosicao, posicaoGuardada } from "./perto.js?v=3";
-import { segurarTile } from "./previa-pub.js?v=20";
+import { segurarTile } from "./previa-pub.js?v=21";
 import { ligarTelaNativa } from "./tela-nativa.js?v=25";
 
 const POR_VEZ = 20;
@@ -297,7 +297,7 @@ async function trocarLugar() {
 // em vez de trocar para a página comunidade.html. Os links antigos (comunidade.html?item=ID / ?novo=TIPO) continuam nos
 // cartões para "abrir em nova aba" e compartilhar, mas o toque é tratado aqui.
 let com = null;
-const carregarCom = () => (com ||= import("./comunidade.js?v=158").then(async (m) => {
+const carregarCom = () => (com ||= import("./comunidade.js?v=159").then(async (m) => {
   await m.prepararEmbutido({ fb, eu, perfil: dados, opcoes: abrirOpcoes, avisar: toast, aoMudar: () => {
     if ($("folhaMeus").classList.contains("aberta")) pintarMeus();
     buscarDeNovo(); Promise.all([carregar(), carregarMeus()]).then(pintarTudo).catch(() => {});

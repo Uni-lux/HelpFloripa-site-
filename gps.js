@@ -41,7 +41,8 @@ export function criarFiltro() {
       if (dt <= 0) return null; // repetida ou fora de ordem
       // A posição da antena ou do Wi-Fi não passa na frente de um GPS bom de agora.
       if (precisao > Math.max(50, ult.precisao * 3) && dt < 15) return null;
-      if (precisao > 1000 && dt < 120) return null;
+      // Num túnel só sobra a antena (centenas de metros de erro): melhor ficar no último lugar e avisar do que passear pelo bairro.
+      if (precisao > Math.max(150, ult.precisao * 2) && dt < 120) return null;
       const d = metrosEntre(ult, n);
       // Salto impossível: só vale se as próximas leituras confirmarem o lugar novo (saiu de um túnel, trocou de antena).
       const vmax = dt <= 6 ? Math.min(VEL_MAX, Math.max(25, Math.max(ult.vel || 0, gpsVel || 0) + 15)) : VEL_MAX;
@@ -83,15 +84,16 @@ export function criarFiltro() {
 // aoMover(pos) a cada leitura boa · aoSinal("bom" | "fraco" | "perdido") quando muda · aoErro(erro) sem permissão ou sem nenhuma leitura.
 export function vigiarGps({ aoMover, aoSinal = () => {}, aoErro = () => {}, silencioMs = 20000 }) {
   const geo = navigator.geolocation, filtro = criarFiltro();
-  let id = null, fim = false, ouviu = Date.now(), sinal = "", negado = false, conferindo = false, permissao = null, pergunta = 0;
+  let id = null, fim = false, ouviu = Date.now(), sinal = "", negado = false, conferindo = false, permissao = null, pergunta = 0, aceitaEm = 0;
   const dizer = (s) => { if (s !== sinal && !fim) { sinal = s; aoSinal(s); } };
   const chegou = (p) => {
     if (fim) return;
     ouviu = Date.now(); negado = false;
     const r = filtro.entrar(p.coords, p.timestamp);
-    if (r) aoMover(r);
+    if (r) { aceitaEm = Date.now(); aoMover(r); }
     else if (filtro.emDuvida()) { clearTimeout(pergunta); pergunta = setTimeout(conferir, 1000); } // salto: pergunta de novo já, para confirmar ou descartar
-    dizer((r || filtro.ultima())?.precisao > 100 || !filtro.ultima() ? "fraco" : "bom");
+    const u = filtro.ultima(); // lê, mas nada presta há um tempo: também é sinal fraco
+    dizer(!u || u.precisao > 100 || Date.now() - aceitaEm > silencioMs ? "fraco" : "bom");
   };
   const falhou = (e) => {
     if (fim) return;

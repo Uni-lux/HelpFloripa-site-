@@ -131,6 +131,8 @@ public class LocalVivoServico extends Service implements LocationListener {
         long dt = (l.getElapsedRealtimeNanos() - ultima.getElapsedRealtimeNanos()) / 1000000L;
         if (dt <= 0) return false;
         if (dt < 20000 && l.getAccuracy() > Math.max(50, ultima.getAccuracy() * (rapido ? 3f : 1.5f))) return false;
+        // Túnel: só a antena responde (centenas de metros de erro). Fica no último lugar em vez de levar o carrinho pelo bairro.
+        if (rapido && dt < 120000 && l.getAccuracy() > Math.max(150, ultima.getAccuracy() * 2)) return false;
         if (salto(ultima, l, dt)) {
             long d2 = suspeita == null ? 0 : (l.getElapsedRealtimeNanos() - suspeita.getElapsedRealtimeNanos()) / 1000000L;
             suspeitas = suspeita != null && !salto(suspeita, l, Math.max(500, d2)) ? suspeitas + 1 : 1;

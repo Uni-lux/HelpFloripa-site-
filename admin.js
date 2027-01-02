@@ -6,7 +6,7 @@
 import { lerCopia, guardarCopia } from "./copia-lista.js?v=1";
 import { conferirDocumento } from "./admin-documentos.js?v=4";
 import { C, D, $, h, ms, toast, PAPEIS, vendoAgora, pode, registrar, carregarPessoas, enxugar } from "./admin-base.js?v=72";
-import * as S from "./admin-secoes.js?v=189";
+import * as S from "./admin-secoes.js?v=190";
 import { seguranca } from "./admin-seguranca.js?v=52";
 import { previa, tocarSom } from "./admin-chat.js?v=121";
 import { guia, abrirAjuda } from "./admin-guia.js?v=4";

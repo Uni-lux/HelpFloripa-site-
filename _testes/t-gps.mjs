@@ -26,6 +26,7 @@ for (const [nome, v, comVel] of [["a pé", 1.3, false], ["bicicleta", 5, false],
   let r = null; for (let s = 25; s < 29; s++) r = ir(s, leitura(5000 + 12 * s, 0, 8, 1, { speed: 12 })) || r; ok(r && metrosEntre(r, ponto(5000 + 12 * 28, 0)) < 40, "lugar novo confirmado por leituras seguidas é aceito"); }
 { // túnel de 40 s a 80 km/h
   const f = criarFiltro(); for (let s = 0; s < 20; s++) f.entrar(leitura(22 * s, 0, 6, 2, { speed: 22 }), T0 + s * 1000, T0 + s * 1000);
+  ok(f.entrar(leitura(900, 400, 500, 2), T0 + 30000, T0 + 30000) === null, "dentro do túnel, a antena (500 m de erro) não leva o carrinho pelo bairro");
   const r = f.entrar(leitura(22 * 60, 0, 10, 2, { speed: 22 }), T0 + 60000, T0 + 60000); ok(r && metrosEntre(r, ponto(1320, 0)) < 20, "saiu do túnel: a 1ª leitura já vale"); }
 ok(giro(350, 10) === 20 && giro(10, 350) === -20, "virar de 350° para 10° são 20°, não uma volta");
 { // rota que vai 1 km e volta pela mesma rua
