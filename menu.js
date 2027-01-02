@@ -281,6 +281,23 @@ function desenharEquipe() {
   b.hidden = !total; b.textContent = total > 99 ? "99+" : String(total);
   $("gavetaPainel").setAttribute("aria-label", `Painel da equipe${partes.length ? ": " + partes.join(", ") : ""}`);
 }
+// Só para a equipe: deixa os arquivos do painel no aparelho antes da 1ª visita (o service worker guarda o que tem ?v=). Uma vez por versão, com calma,
+// três por vez; economia de dados ou 2G: não baixa. Para todo mundo seria peso à toa, por isso o painel fica fora do app-versoes.json.
+let painelPedido = false;
+function guardarPainel() {
+  const rede = navigator.connection;
+  if (painelPedido || !navigator.serviceWorker?.controller || rede?.saveData || /2g/.test(rede?.effectiveType || "")) return;
+  painelPedido = true;
+  setTimeout(async () => {
+    try {
+      const html = await (await fetch("admin.html")).text(), lista = [...html.matchAll(/(?:modulepreload|stylesheet)" href="([\w.-]+\?v=\d+)"/g)].map((m) => m[1]), chave = "hf-painel-arq", marca = lista.join();
+      if (!lista.length || localStorage.getItem(chave) === marca) return;
+      const fila = [...lista]; let falhou = false;
+      await Promise.all([1, 2, 3].map(async () => { while (fila.length) { const r = await fetch(fila.shift(), { priority: "low" }).catch(() => null); if (!r?.ok) falhou = true; else await r.arrayBuffer(); } }));
+      if (!falhou) localStorage.setItem(chave, marca);
+    } catch {}
+  }, 4000);
+}
 // Confere no servidor (é da equipe? quantas pendências?) logo que a página abre e a cada abertura do menu, no máximo 1x por minuto.
 async function pintarEquipe() {
   const u = window.firebaseAuth?.currentUser;
@@ -298,6 +315,7 @@ async function pintarEquipe() {
     const guardar = (x) => { Object.assign(g, x); try { localStorage.setItem(chave, JSON.stringify(g)); } catch {} desenharEquipe(); };
     guardar({ eh: true });
     if (navigator.onLine === false) return;
+    guardarPainel();
     const contar = (col, valor) => fs.getCountFromServer(fs.query(fs.collection(db, col), fs.where("status", "==", valor))).then((s) => s.data().count).catch(() => null);
     const [den, sup] = await Promise.all([contar("denuncias", "nova"), contar("suporte", "aberto")]);
     if (den !== null || sup !== null) guardar({ cont: [den, sup], em: Date.now() });

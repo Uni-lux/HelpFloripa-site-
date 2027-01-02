@@ -102,28 +102,36 @@ function seletorPeriodo(atual, aoMudar) {
 function rotuloData(txt, input) { const l = h("label", "ad-data"); l.append(h("span", null, txt), input); return l; }
 
 // ======================================================= VISÃO GERAL
+// O que ainda não chegou na 1ª visita: linhas cinza no lugar (nunca "0" nem "Tudo em dia" antes da hora).
+export function linhasEspera(n) { const e = h("div", "ad-esq-l"); e.setAttribute("role", "status"); e.setAttribute("aria-label", "Carregando"); for (let i = 0; i < n; i++) e.append(h("i", "ad-esq")); return e; }
+function numero(o, chegou = !C.espera?.totais) {
+  if (chegou && o.valor != null) return destaque(o);
+  const c = destaque({ rotulo: o.rotulo, valor: 0, formato: () => (chegou ? "—" : "") }); // "—": o servidor não respondeu
+  if (!chegou) c.querySelector("strong").append(h("i", "ad-esq")); return c;
+}
 export function visao(el) {
   // Totais contados no servidor (o painel não lê todas as contas ao abrir).
   const cp = D.contPessoas, n = (v) => v ?? 0;
   const novos7 = n(cp.novos7), novos7a = n(cp.novos7a), novos30 = n(cp.novos30), novos30a = n(cp.novos30a);
   const kp = h("div", "ad-kpis");
   kp.append(
-    destaque({ rotulo: "Usuários", valor: n(cp.total), dica: `${num(n(cp.verificados))} verificados` }),
-    destaque({ rotulo: "Novos (7 dias)", valor: novos7, antes: novos7a }),
-    destaque({ rotulo: "Novos (30 dias)", valor: novos30, antes: novos30a }),
-    destaque({ rotulo: "Ativos hoje", valor: n(cp.ativos1), dica: "abriram o Help Floripa nas últimas 24 h" }),
-    destaque({ rotulo: "Ativos (7 dias)", valor: n(cp.ativos7), dica: `${cp.total ? Math.round((n(cp.ativos7) / cp.total) * 100) : 0}% da base` }),
-    destaque({ rotulo: "Ativos (30 dias)", valor: n(cp.ativos30) }),
-    destaque({ rotulo: "Negócios", valor: D.contNeg.total ?? 0, dica: `${D.contNeg.anuncios ?? 0} anúncios de imóvel` }),
-    destaque({ rotulo: "Publicações", valor: D.contagens.diario ?? D.posts.length, dica: `${D.contagens.diario7 ?? D.posts.filter((p) => noPeriodo(p.criadoEm, 7)).length} nos últimos 7 dias` })
+    numero({ rotulo: "Usuários", valor: cp.total, dica: `${num(n(cp.verificados))} verificados` }),
+    numero({ rotulo: "Novos (7 dias)", valor: cp.novos7, antes: novos7a }),
+    numero({ rotulo: "Novos (30 dias)", valor: cp.novos30, antes: novos30a }),
+    numero({ rotulo: "Ativos hoje", valor: cp.ativos1, dica: "abriram o Help Floripa nas últimas 24 h" }),
+    numero({ rotulo: "Ativos (7 dias)", valor: cp.ativos7, dica: `${cp.total ? Math.round((n(cp.ativos7) / cp.total) * 100) : 0}% da base` }),
+    numero({ rotulo: "Ativos (30 dias)", valor: cp.ativos30 }),
+    numero({ rotulo: "Negócios", valor: D.contNeg.total, dica: `${D.contNeg.anuncios ?? 0} anúncios de imóvel` }),
+    numero({ rotulo: "Publicações", valor: D.contagens.diario, dica: `${D.contagens.diario7 ?? 0} nos últimos 7 dias` })
   );
   const hora = new Date().getHours(); const saud = hora < 12 ? "Bom dia" : hora < 18 ? "Boa tarde" : "Boa noite";
   const at = h("section", "ad-bloco ad-espera-bl");
-  el.append(cab("Visão geral", `${saud}, ${C.nome.split(" ")[0] || "equipe"}`), at, minhaFila(), kp);
+  el.append(cab("Visão geral", `${saud}, ${C.nome.split(" ")[0] || "equipe"}`), at, ...(C.espera?.listas ? [] : [minhaFila()]), kp);
 
   const g = h("div", "ad-grade");
   // precisa de atenção
   at.append(h("h3", null, "Esperando a equipe"));
+  if (C.espera?.listas) at.append(linhasEspera(3));
   const lista = h("div", "ad-atencao");
   const semResp = D.queixas.filter((q) => q.status === "aberta" && !q.resposta && ms(q.abertaEm) < agora() - 7 * DIA).length;
   [[D.denuncias.filter((d) => d.status === "nova").length, "Denúncias novas", "denuncias"],
@@ -135,7 +143,8 @@ export function visao(el) {
    [D.exclusoes.size, "Exclusões de conta agendadas", "usuarios:exclusao"]
   ].filter(([n]) => n).forEach(([n, t, sec]) => { const b = h("button", "ad-linha"); b.type = "button"; b.append(h("span", null, t), h("b", null, num(n))); b.addEventListener("click", () => C.irPara(sec)); lista.appendChild(b); });
   if (!lista.childElementCount) lista.append(h("p", "ad-nada", "Tudo em dia."));
-  at.appendChild(lista);
+  if (!C.espera?.listas) at.appendChild(lista);
+  if (C.espera?.totais) { el.append(linhasEspera(4)); return; } // gráficos: só com os números
   // crescimento
   const s30 = D.serie30;
   g.appendChild(cartao({ titulo: "Novos usuários por dia", sub: "Últimos 30 dias", cabecalho: ["Dia", "Novos usuários"], linhas: s30.map((p) => [p.rotulo, p.valor]), desenhar: (a) => linha(a, { pontos: s30 }), nomeArquivo: "novos-usuarios-30d" }));
@@ -147,9 +156,9 @@ export function visao(el) {
   const mk = h("div", "ad-kpis"); mk.style.marginBottom = "0";
   const tot = D.mediaNeg?.total || 0, soma = D.mediaNeg?.soma || 0;
   mk.append(
-    destaque({ rotulo: "Nota média dos negócios", valor: tot ? soma / tot : 0, formato: (v) => (v ? v.toFixed(2).replace(".", ",") + "★" : "—"), dica: D.mediaNeg?.amostra ? "amostra de 1.000 negócios" : `${num(tot)} avaliações` }),
-    destaque({ rotulo: "Reclamações abertas", valor: D.queixas.filter((q) => q.status === "aberta").length, alerta: semResp > 0, dica: `${semResp} sem resposta no prazo` }),
-    destaque({ rotulo: "Contas suspensas/banidas", valor: [...D.sancoes.values()].filter((s) => s.tipo === "banimento" || ms(s.ate) > agora()).length })
+    numero({ rotulo: "Nota média dos negócios", valor: tot ? soma / tot : 0, formato: (v) => (v ? v.toFixed(2).replace(".", ",") + "★" : "—"), dica: D.mediaNeg?.amostra ? "amostra de 1.000 negócios" : `${num(tot)} avaliações` }, !C.espera?.listas),
+    numero({ rotulo: "Reclamações abertas", valor: D.queixas.filter((q) => q.status === "aberta").length, alerta: semResp > 0, dica: `${semResp} sem resposta no prazo` }, !C.espera?.listas),
+    numero({ rotulo: "Contas suspensas/banidas", valor: [...D.sancoes.values()].filter((s) => s.tipo === "banimento" || ms(s.ate) > agora()).length }, !C.espera?.listas)
   );
   conf.appendChild(mk); g.appendChild(conf);
   el.appendChild(g);
