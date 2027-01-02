@@ -17,7 +17,7 @@ for (const f of PUB) {
   const t = s.match(/<title>([^<]*)<\/title>/)?.[1] || "", d = s.match(/<meta name="description" content="([^"]*)"/)?.[1] || "";
   const can = [...s.matchAll(/<link rel="canonical" href="([^"]*)"/g)].map((m) => m[1]);
   const okHead = t && /Help Floripa/.test(t) && d.length >= 90 && d.length <= 190 && can.length === 1 && can[0] === end(f)
-    && /og:image" content="https:\/\/helpfloripa.com.br\/compartilhar.png"/.test(s) && /og:site_name" content="Help Floripa"/.test(s) && !/name="robots" content="noindex/.test(s);
+    && /og:image" content="https:\/\/helpfloripa.com.br\/compartilhar.png(\?v=\d+)?"/.test(s) && /og:site_name" content="Help Floripa"/.test(s) && !/name="robots" content="noindex/.test(s);
   ok(okHead, `${f}: “${t}” · descrição ${d.length} letras · canonical · prévia`);
   titulos.add(t);
 }
