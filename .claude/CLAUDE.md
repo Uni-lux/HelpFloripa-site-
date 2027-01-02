@@ -75,11 +75,12 @@ Eles começam do zero e custam: usar quando o pedido pega 2 ou mais áreas ou ex
   As 11 funções dos limites por dia, dos nomes no padrão e da biblioteca do Firebase 13.5.1 foram **publicadas em 01/01/2027** (print dele).
   As regras com os limites da rede também foram **publicadas em 01/01/2027**, segundo ele ("Deploy complete"). Nada espera publicação.
 - Mapa e rotas no **Mapbox** (02/01/2027): código no ar, falta o dono liberar a chave na trava do GitHub. Conta sem cartão. Antes de abrir, ou se ele cadastrar cartão: trocar a chave (`_regras/MAPBOX-LEIA-ME.md`).
+- GPS das corridas, "Como chegar", localização ao vivo e Help refeito (02/01/2027); com a tela apagada precisa do APK novo.
 - Proteção contra embutir em todas as páginas (01/01/2027): página nova precisa do bloco `hfSoSozinha`; conferir com `t-sem-embutir`.
 - **Contas que existem hoje (8, da equipe e de teste): o dono precisa delas. NÃO apagar** contas, negócios, imóveis nem publicações sem ele
   pedir de novo, com as palavras dele (01/01/2027).
-- **Com o dono:** (1) conferir a busca das Reclamações; (2) testar o APK 111
-  (https://github.com/Uni-lux/HelpFloripa-site-/actions/runs/52295761340) e mandar os prints de uma vez; (3) apagar as reclamações de teste antes de abrir.
+- **Com o dono:** (1) conferir a busca das Reclamações; (2) testar o APK 113, com o GPS das corridas
+  (https://github.com/Uni-lux/HelpFloripa-site-/actions/runs/53235022284) e mandar os prints de uma vez; (3) apagar as reclamações de teste antes de abrir.
 - **06/01/2027:** o jeito antigo do limite diário fecha sozinho. Relato de "não publica" ou "não envia" depois disso: ver a versão aberta no
   aparelho e a função `horaCerta`.
 - **Depois:** etapa 5 (TURN e Mercado Pago, com os segredos dele) e o que falta para abrir: advogado, preços e

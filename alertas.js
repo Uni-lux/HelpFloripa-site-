@@ -8,18 +8,19 @@
 // 27/12/2026: no estilo do app (e desenhada por ele): abas em texto, listas em linhas, só aparece a seção que tem algo e o botão principal fixo embaixo.
 // Parâmetros: ?aba=sos|pets|roubos|veiculos, ?sos=novo|ID, ?pet=ID, ?achado=ID, ?ocorrencia=ID, ?consultar=X, #config.
 // =====================================================
-import { sosPerto } from "./sos-perto.js?v=56";
+import { sosPerto } from "./sos-perto.js?v=57";
+import { vigiarGps, metrosEntre } from "./gps.js?v=1";
 import { gravarNaRede } from "./gravar-rede.js?v=1";
-import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem, montarBarraRede, escondido, abrirOpcoes } from "./rede.js?v=287";
+import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem, montarBarraRede, escondido, abrirOpcoes } from "./rede.js?v=288";
 import { confirmarHF } from "./confirmar.js?v=33";
-import { comoChegar } from "./como-chegar.js?v=18";
+import { comoChegar } from "./como-chegar.js?v=19";
 import { minhaPosicao } from "./perto.js?v=3";
 import {
   TIPOS_SOS, EMERGENCIAS, STATUS_SOS, sosVivo, TIPOS_OCORRENCIA, OBJETOS, normalizarId, identificadorOk, DICAS_OCORRENCIA,
   ESPECIES, CORES_PET, PORTES, PORTES_ESPECIE, nomePorte, STATUS_PET, rgPet, semelhanca, textoSemelhanca, AVISO_AUTOMATICO, MOSTRAR_A_PARTIR,
   distKm, geohash, vizinhos, RAIOS_ALERTA
 } from "./alertas-base.js?v=3";
-import { h, ic, icExtra, botao, ms, dataCurta, lerGps, garantirConversa, abrirTela as telaBase, avisarSom, semResposta, vazioRede, linha, grupo } from "./entregas-comum.js?v=53";
+import { h, ic, icExtra, botao, ms, dataCurta, lerGps, garantirConversa, abrirTela as telaBase, avisarSom, semResposta, vazioRede, linha, grupo } from "./entregas-comum.js?v=54";
 import { iconeEl, iconeSos, iconeEspecie } from "./icones-hf.js?v=4";
 import { ligarTelaNativa } from "./tela-nativa.js?v=25";
 import { irPagina } from "./quadro-rede.js?v=7";
@@ -436,12 +437,12 @@ function helpRapido() {
 async function abrirSos(id) {
   const { corpo: c, fechar, folha } = abrirTela("Help");
   let foraBox = null, bemBox = null;
-  let mapa = null, vigia = null, ultimaPos = 0, relogio = 0, ultimo = null;
+  let mapa = null, vigia = null, ultimaPos = 0, ultimoPonto = null, relogio = 0, ultimo = null;
   relogio = setInterval(() => { if (!ultimo) return; info.querySelectorAll("[data-falta]").forEach((el) => { el.textContent = faltaTexto(ultimo); }); if (ultimo.uid === eu.uid && precisaEscalar(ultimo)) escalarSos(ultimo, "auto"); }, 1000);
   const mapaEl = h("div", "al-mapa");
   const info = h("div", "al-info");
   c.append(mapaEl, info);
-  try { const mv = await import("./mapa-vivo.js?v=6"); mapa = await mv.criarMapa(mapaEl, { zoom: 16 }); } catch { mapaEl.remove(); }
+  try { const mv = await import("./mapa-vivo.js?v=7"); mapa = await mv.criarMapa(mapaEl, { zoom: 16 }); } catch { mapaEl.remove(); }
   const parar = fb.onSnapshot(fb.doc(fb.db, "sos", id), (snap) => {
     if (!snap.exists()) { info.replaceChildren(vazio("Pedido não encontrado.")); return; }
     const s = { id, ...snap.data() };
@@ -461,10 +462,13 @@ async function abrirSos(id) {
       if (!foraBox) foraBox = blocoAvisarFora(lerHelp(dados), textoHelp({ nome: dados.nome, tipo: t[0], msg: s.texto, lat: s.lat, lng: s.lng, precisao: s.precisao, id: s.id, ficha: lerHelp(dados).ficha }), { titulo: enviadosAgora.has(s.id) ? "Agora avise quem está fora do app" : "Quem está fora do app" }) || h("span");
       frag.push(foraBox);
       // Atualiza a posição de quem pediu enquanto esta tela estiver aberta.
-      if (vigia == null && navigator.geolocation) vigia = navigator.geolocation.watchPosition((p) => {
-        if (Date.now() - ultimaPos < 20000) return; ultimaPos = Date.now();
-        fb.updateDoc(fb.doc(fb.db, "sos", id), { lat: Math.round(p.coords.latitude * 1e5) / 1e5, lng: Math.round(p.coords.longitude * 1e5) / 1e5, precisao: Math.round(p.coords.accuracy || 0), geo4: geohash(p.coords.latitude, p.coords.longitude, 4), atualizadoEm: fb.serverTimestamp() }).catch(() => {});
-      }, () => {}, { enableHighAccuracy: true, maximumAge: 10000 });
+      vigia ||= vigiarGps({ aoMover: (p) => {
+        // Andando, a cada 8 s (quem vai ajudar precisa do lugar de agora); parado, a cada 20 s no máximo e só se mudou.
+        const passou = Date.now() - ultimaPos, andou = ultimoPonto ? metrosEntre(ultimoPonto, p) : 999;
+        if (passou < 8000 || (andou < 10 && passou < 60000)) return;
+        ultimaPos = Date.now(); ultimoPonto = p;
+        fb.updateDoc(fb.doc(fb.db, "sos", id), { lat: Math.round(p.lat * 1e5) / 1e5, lng: Math.round(p.lng * 1e5) / 1e5, precisao: Math.round(p.precisao || 0), geo4: geohash(p.lat, p.lng, 4), atualizadoEm: fb.serverTimestamp() }).catch(() => {});
+      } });
     } else if (dono && s.status === "resolvido") {
       if (!bemBox) bemBox = blocoAvisarFora(lerHelp(dados), textoTudoBem(String(dados.nome || "").split(" ")[0]), { ligar: false, titulo: "Avisar que está tudo bem" }) || h("span");
       frag.push(bemBox);
@@ -485,7 +489,7 @@ async function abrirSos(id) {
       catch (e) { toast("Não foi possível: " + (e?.message || erroAmigavel(e))); }
     }
   }, () => info.replaceChildren(vazio("Você não tem acesso a este pedido.")));
-  folha.addEventListener("fechada", () => { parar(); clearInterval(relogio); if (vigia != null) navigator.geolocation.clearWatch(vigia); try { mapa?.destruir(); } catch {} });
+  folha.addEventListener("fechada", () => { parar(); clearInterval(relogio); vigia?.parar(); try { mapa?.destruir(); } catch {} });
 }
 // ---------- Etapas do SOS (Social → perto + equipe) ----------
 const fimSocial = (s) => (ms(s.criadoEm) || Date.now()) + (s.escalarMin || 0) * 60000;

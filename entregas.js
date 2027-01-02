@@ -8,16 +8,17 @@
 // ?conversa=ID, ?entregador=UID (chamar uma pessoa específica).
 // =====================================================
 import { copiarTexto } from "./copiar.js?v=1";
-import { $, toast, abrirOpcoes, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem } from "./rede.js?v=287";
+import { $, toast, abrirOpcoes, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem } from "./rede.js?v=288";
 import { confirmarHF } from "./confirmar.js?v=33";
 import { ligar } from "./chamadas.js?v=49";
-import { criarMapa, buscarRota, buscarEndereco, enderecoDoPonto } from "./mapa-vivo.js?v=6";
+import { criarMapa, buscarRota, buscarEndereco, enderecoDoPonto } from "./mapa-vivo.js?v=7";
 import {
   SERVICOS, VEICULOS, MODALIDADES, TAMANHOS, PAGAMENTOS, ATIVAS, NOMES_ETAPA, ELOGIOS, MOTIVOS_CANCELAR, RAIOS, VALOR_MIN, VALOR_MAX,
   modalidadesDe, modalidadesDoVeiculo, textoStatus, passo, pinEm, expirada, faixaValor, valorSugerido, minutosAte, distanciaKm, kmPelaRua,
   geohash, vizinhos, gerarPin, noBrasil, reais, textoKm, textoMin, formatarPlaca
 } from "./corridas-base.js?v=1";
-import { h, ic, icExtra, veicIcone, botao, ms, hora, textoVeiculo, avatar, avisarSom, lerGps, garantirConversa, irPara, abrirTela, semResposta, vazioRede, aproximar, linha, grupo, trajeto, barraEtapas, itemPedido, PAGA, pontoExato, lerEnderecos, comEnderecos, acaoCorrida } from "./entregas-comum.js?v=53";
+import { h, ic, icExtra, veicIcone, botao, ms, hora, textoVeiculo, avatar, avisarSom, lerGps, garantirConversa, irPara, abrirTela, semResposta, vazioRede, aproximar, linha, grupo, trajeto, barraEtapas, itemPedido, PAGA, pontoExato, lerEnderecos, comEnderecos, acaoCorrida } from "./entregas-comum.js?v=54";
+import { acompanharNaRota } from "./gps-rota.js?v=1";
 import { EM_BREVE, pararComEmBreve } from "./em-breve.js?v=4";
 if (EM_BREVE.corridas) await pararComEmBreve("Entregas e corridas", "Pedir corrida e enviar entregas pelo Help Floripa chega na próxima atualização.");
 
@@ -30,7 +31,7 @@ const S = {
   para: null, dest: null, conversaId: params.get("conversa") || "", presente: null,
   minha: null, perto: []
 };
-let M = null, vista = "", atual = null, pararPedido = null, pinPedido = "", notaEnt = null, fotoEnt = "", rotaViva = null, enviando = false;
+let M = null, vista = "", atual = null, pararPedido = null, pinPedido = "", notaEnt = null, fotoEnt = "", seguidor = null, posDe = "", recebidaEm = 0, seguindo = "", distEnq = 0, enviando = false;
 const painel = () => $("painel");
 
 // ---------- início ----------
@@ -94,6 +95,7 @@ function ligarTopo() {
   $("btHistorico").addEventListener("click", abrirHistorico);
   $("btMinhaPos").addEventListener("click", async () => {
     const p = S.minha || await lerGps();
+    if (vista === "acompanhar" && ATIVAS.includes(atual?.status) && atual.pos) { M?.prender(); seguindo = ""; enquadrarLeva(); return; } // acompanhando: volta para quem leva
     if (!p) { toast("Ative a localização do aparelho para usar o mapa."); return; }
     S.minha = p; M?.marcar("eu", "eu", p); M?.irPara(p, 16);
   });
@@ -621,14 +623,14 @@ async function criarPedido() {
 // =====================================================
 // ACOMPANHAR
 // =====================================================
-let ultimoStatus = "", timerRaio = 0, papel = "", enderecosPedido = null;
+let ultimoStatus = "", timerRaio = 0, timerSinal = 0, papel = "", enderecosPedido = null;
 function acompanhar(id) {
   vista = "acompanhar";
   clearInterval(timerPerto); timerPerto = 0;
   M?.tirarTodosMenos(["eu"]); M?.tirarRota(); M?.tirarRadar();
   try { history.replaceState(history.state, "", `entregas.html?id=${encodeURIComponent(id)}`); } catch {}
   pararPedido?.();
-  ultimoStatus = ""; pinPedido = ""; notaEnt = null; fotoEnt = ""; rotaViva = null; atual = null; enderecosPedido = null;
+  ultimoStatus = ""; pinPedido = ""; notaEnt = null; fotoEnt = ""; pararSeguir(); atual = null; enderecosPedido = null;
   painel().replaceChildren(h("p", "ent-sub", "Carregando o pedido..."));
   pararPedido = fb.onSnapshot(fb.doc(fb.db, "corridas", id), (snap) => {
     if (!snap.exists()) { painel().replaceChildren(h("p", "ent-vazio", "Pedido não encontrado."), botao("Fazer um pedido", "ent-btn", () => novoPedido())); return; }
@@ -638,14 +640,18 @@ function acompanhar(id) {
     if (papel === "entregador") { irPara("entregador.html"); return; }
     // Endereço exato (privado/rota): quem pediu, quem recebe e quem paga.
     if (!enderecosPedido && ["cliente", "destinatario", "pagador"].includes(papel)) lerEnderecos(fb, id).then((r) => { if (!r || atual?.id !== id) return; enderecosPedido = r; atual = comEnderecos(atual, r); if (M) M._enquadrado = false; desenharPedido(); });
-    if (!pinPedido && (papel === "cliente" || papel === "destinatario")) fb.getDoc(fb.doc(fb.db, "corridas", id, "privado", "pin")).then((p) => { pinPedido = p.data()?.pin || ""; desenharPedido(); }).catch(() => {});
+    if (!pinPedido && (papel === "cliente" || papel === "destinatario")) fb.getDoc(fb.doc(fb.db, "corridas", id, "privado", "pin")).then((p) => { if (!p.data()?.pin || atual?.id !== id || pinPedido) return; pinPedido = p.data().pin; desenharPedido(); }).catch(() => {});
     if (atual.entregadorId && atual.entregadorId !== antes?.entregadorId) lerQuemLeva(atual.entregadorId);
     if (ultimoStatus && ultimoStatus !== atual.status) { avisarSom("status"); toast(textoStatus(atual)); }
     ultimoStatus = atual.status;
+    // Só a posição mudou: anda o carrinho sem redesenhar a tela (redesenhar a cada 4 s comia os toques).
+    const semPos = ({ pos, atualizadoEm, ...r }) => JSON.stringify(r);
+    if (antes && ATIVAS.includes(atual.status) && $("entEta") && semPos(antes) === semPos(atual)) { moverLeva(); return; }
     desenharPedido();
   }, (e) => { painel().replaceChildren(h("p", "ent-vazio", e?.code === "permission-denied" ? "Você não tem acesso a este pedido." : "Sem conexão. Tentando de novo...")); });
   clearInterval(timerRaio);
-  timerRaio = setInterval(() => { if (atual?.status === "procurando") { crescerRaio(); desenharPedido(); } else if (ATIVAS.includes(atual?.status)) atualizarEta(); }, 15000);
+  timerRaio = setInterval(() => { if (atual?.status === "procurando") { crescerRaio(); desenharPedido(); } }, 15000);
+  clearInterval(timerSinal); timerSinal = setInterval(() => { if (ATIVAS.includes(atual?.status)) pintarSinal(); }, 5000);
 }
 async function lerQuemLeva(uid) {
   try {
@@ -758,16 +764,7 @@ function telaAndamento() {
   M?.tirarRadar(); M?.nomes().filter((n) => n.startsWith("livre_")).forEach((n) => M.tirar(n));
   const e = c.entregador || {};
   const corrida = c.servico === "corrida";
-  // Marcador de quem leva: depois da coleta, na entrega, mostra a encomenda junto.
-  if (c.pos && M) {
-    const rotulo = c.status === "em_rota" && !corrida ? "Encomenda" : "";
-    if (M.posicao("leva")) M.mover("leva", c.pos, { rumo: c.pos.rumo });
-    else M.marcar("leva", "veiculo", c.pos, { veiculo: c.veiculo, rumo: c.pos.rumo, rotulo });
-    const el = document.querySelector(".mv-veic:not(.livre) em");
-    if (rotulo && !el) { M.tirar("leva"); M.marcar("leva", "veiculo", c.pos, { veiculo: c.veiculo, rumo: c.pos.rumo, rotulo }); }
-    if (!rotulo && el) { M.tirar("leva"); M.marcar("leva", "veiculo", c.pos, { veiculo: c.veiculo, rumo: c.pos.rumo }); }
-  }
-  atualizarRotaViva();
+  moverLeva();
   topo(textoStatus(c), "", true);
   const frag = document.createDocumentFragment();
   const eta = h("div", "ent-eta");
@@ -806,8 +803,7 @@ function telaAndamento() {
       pin.appendChild(b);
     }
   }
-  if (c.pos && Date.now() - ms(c.pos.em) > 90000) frag.appendChild(h("div", "ent-gps", `Sem sinal do GPS de ${(e.nome || "quem leva").split(" ")[0]} há ${Math.round((Date.now() - ms(c.pos.em)) / 60000)} min (pode estar sem internet).`));
-  if (!c.pos) frag.appendChild(h("div", "ent-gps", "Esperando a localização de quem leva..."));
+  const gps = h("div", "ent-gps"); gps.id = "entGps"; gps.hidden = true; frag.appendChild(gps);
   // Ações
   const ac = h("div", "ent-acoes");
   const acao = (icone, nome, fn, cls = "") => { const b = h("button", "ent-acao " + cls); b.type = "button"; b.append(["telefone", "escudo"].includes(icone) ? icExtra(icone) : ic(icone), document.createTextNode(nome)); b.addEventListener("click", fn); ac.appendChild(b); return b; };
@@ -818,48 +814,59 @@ function telaAndamento() {
   frag.appendChild(resumoPedido(c));
   if (papel === "cliente" && c.status !== "em_rota") frag.appendChild(grupo(linha("Cancelar pedido", "", () => cancelar(), { perigo: true })));
   p.replaceChildren(frag);
-  atualizarEta();
+  atualizarEta(); pintarSinal();
+  // Só agora o painel tem a altura certa: o mapa reenquadra para quem leva não ficar atrás dele (e confere depois da animação).
+  enquadrarLeva(); setTimeout(enquadrarLeva, 700);
 }
-// Rota viva: de quem leva até a coleta (antes de coletar) ou até a entrega (depois). Recalcula de minuto em minuto.
-async function atualizarRotaViva(forcar = false) {
-  const c = atual; if (!c || !M) return;
-  const alvo = c.status === "em_rota" ? c.destino : c.origem;
-  const de = c.pos || (c.status === "em_rota" ? c.origem : null);
-  if (!de) { M.desenharRota([[c.origem.lat, c.origem.lng], [c.destino.lat, c.destino.lng]]); return; }
-  const chave = c.status;
-  if (!forcar && rotaViva && rotaViva.chave === chave && Date.now() - rotaViva.em < 60000) return;
-  rotaViva = { chave, em: Date.now(), pend: true, ...(rotaViva || {}) };
-  const r = await buscarRota(de, alvo, c.veiculo);
-  if (atual?.id !== c.id) return;
-  rotaViva = { chave, em: Date.now(), r, de: { ...de }, alvo };
-  M.desenharRota(r.pontos);
-  if (!M._seguindo) { M.enquadrar([de, alvo], { baixo: innerWidth >= 900 ? 0 : painel().offsetHeight }); M._seguindo = chave; }
-  else if (M._seguindo !== chave) { M.enquadrar([de, alvo], { baixo: innerWidth >= 900 ? 0 : painel().offsetHeight }); M._seguindo = chave; }
-  atualizarEta();
+// Quem leva no mapa: o marcador anda pela rota até a coleta (antes de coletar) ou até a entrega (depois).
+function pararSeguir() { seguidor?.parar(); seguidor = null; posDe = ""; recebidaEm = 0; seguindo = ""; distEnq = 0; }
+const proximoAlvo = (c) => (c.status === "em_rota" ? c.destino : c.origem);
+function moverLeva() {
+  const c = atual; if (!c) return;
+  if (!c.pos) {
+    if (M && seguindo !== "esperando") { M.desenharRota([[c.origem.lat, c.origem.lng], [c.destino.lat, c.destino.lng]], { reta: true }); seguindo = "esperando"; }
+    pintarSinal(); return;
+  }
+  const rotulo = c.status === "em_rota" && c.servico !== "corrida" ? "Encomenda" : "";
+  if (M && (!M.posicao("leva") || M._rotulo !== rotulo)) { const onde = M.posicao("leva") || c.pos; M.tirar("leva"); M.marcar("leva", "veiculo", onde, { veiculo: c.veiculo, rumo: c.pos.rumo || 0, rotulo }); M._rotulo = rotulo; }
+  const quando = ms(c.pos.em), nova = `${c.pos.lat},${c.pos.lng},${quando}`;
+  if (nova !== posDe) { recebidaEm = posDe ? Date.now() : Math.min(Date.now(), quando || Date.now()); posDe = nova; }
+  seguidor ||= acompanharNaRota({ mapa: M, nome: "leva", ritmo: 4500, buscar: (de, para) => buscarRota(de, para, atual?.veiculo), aoMudar: () => atualizarEta(), aoRota: () => enquadrarLeva() });
+  seguidor.andar(c.pos, proximoAlvo(c), c.status === "em_rota" ? "entrega" : "coleta");
+  enquadrarLeva(); pintarSinal();
+}
+// A câmera mostra quem leva e o próximo ponto; aproxima conforme chega. Se a pessoa mexeu no mapa, não puxa de volta.
+function enquadrarLeva() {
+  const c = atual; if (!M || !c?.pos || vista !== "acompanhar" || !ATIVAS.includes(c.status)) return;
+  const alvo = proximoAlvo(c), baixo = innerWidth >= 900 ? 0 : painel().offsetHeight, d = distanciaKm(c.pos, alvo), etapa = c.status === "em_rota" ? "entrega" : "coleta";
+  const aqui = M.posicao("leva") || c.pos;
+  if (seguindo === etapa && (M.solto || (M.aVista([aqui, alvo], { baixo }) && d > distEnq * .5))) return;
+  if (seguindo !== etapa) M.prender();
+  seguindo = etapa; distEnq = d; M.enquadrar([aqui, c.pos, alvo], { baixo });
+}
+// Sem posição nova: diz há quanto tempo em vez de fingir que está ao vivo.
+function pintarSinal() {
+  const el = $("entGps"), c = atual; if (!el || !c) return;
+  const seg = c.pos ? Math.round((Date.now() - recebidaEm) / 1000) : 0, nome = (c.entregador?.nome || "quem leva").split(" ")[0];
+  const t = navigator.onLine === false ? "Você está sem internet: a posição pode estar atrasada." : !c.pos ? "Esperando a localização de quem leva..." : seg > 45 ? `Sem sinal do GPS de ${nome} há ${seg < 90 ? `${seg} s` : `${Math.round(seg / 60)} min`}: mostra o último lugar.` : "";
+  if (el.textContent !== t) el.textContent = t; el.hidden = !t;
 }
 function atualizarEta() {
   const c = atual; if (!c || !ATIVAS.includes(c.status)) return;
   const forte = $("entEta"), sub = $("entEtaSub"); if (!forte) return;
-  if (c.status === "chegou") { forte.textContent = "Chegou"; sub.textContent = c.servico === "corrida" ? "Seu motorista está no local de partida." : "O entregador está no local da coleta."; return; }
-  let min = 0;
-  const r = rotaViva?.r;
-  if (r && c.pos && rotaViva.de) {
-    const total = distanciaKm(rotaViva.de, rotaViva.alvo) || 0.001;
-    const falta = distanciaKm(c.pos, rotaViva.alvo);
-    min = r.min * Math.min(1.5, falta / total);
-  } else if (c.pos) min = minutosAte(kmPelaRua(c.pos, c.status === "em_rota" ? c.destino : c.origem), c.veiculo);
-  if (rotaViva?.r && Date.now() - rotaViva.em > 60000) atualizarRotaViva(true);
-  if (!min && !c.pos) { forte.textContent = ""; sub.textContent = ""; return; }
-  const m = Math.max(1, Math.round(min));
-  forte.textContent = `${m} min`;
-  const chegada = new Date(Date.now() + m * 60000).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-  sub.textContent = c.status === "em_rota" ? `${c.servico === "corrida" ? "Chegada ao destino" : "Entrega prevista"} às ${chegada}` : `${c.servico === "corrida" ? "Chega para te buscar" : "Chega na coleta"} às ${chegada}`;
+  const por = (a, b) => { if (forte.textContent !== a) forte.textContent = a; if (sub.textContent !== b) sub.textContent = b; };
+  if (c.status === "chegou") return por("Chegou", c.servico === "corrida" ? "Seu motorista está no local de partida." : "O entregador está no local da coleta.");
+  if (!c.pos) return por("", "");
+  const e = seguidor?.estado(), min = e?.real ? e.min : minutosAte(kmPelaRua(c.pos, proximoAlvo(c)), c.veiculo);
+  if (e?.real && e.falta < 80) return por("Chegando", c.status === "em_rota" ? (c.servico === "corrida" ? "Está no destino." : "Está no local da entrega.") : "Está quase aí.");
+  const m = Math.max(1, Math.round(min)), chegada = new Date(Date.now() + m * 60000).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  por(`${m} min`, c.status === "em_rota" ? `${c.servico === "corrida" ? "Chegada ao destino" : "Entrega prevista"} às ${chegada}` : `${c.servico === "corrida" ? "Chega para te buscar" : "Chega na coleta"} às ${chegada}`);
 }
 
 function telaConcluida() {
   const c = atual, p = painel();
   topo(textoStatus(c), "", false);
-  M?.tirarRota();
+  pararSeguir(); M?.tirarRota();
   if (c.pos) { M?.tirar("leva"); M?.marcar("leva", "pacote", c.destino); }
   const e = c.entregador || {};
   const box = h("div", "ent-fim");
@@ -927,7 +934,7 @@ function blocoAvaliar(c) {
 function telaCancelada() {
   const c = atual, p = painel();
   topo("Pedido cancelado", "", false);
-  M?.tirarRota(); M?.tirarRadar(); M?.tirar("leva");
+  pararSeguir(); M?.tirarRota(); M?.tirarRadar(); M?.tirar("leva");
   const box = h("div", "ent-fim");
   const i = h("div", "ok"); i.classList.add("neutro"); i.appendChild(ic("fechar"));
   box.append(i, h("h2", null, "Pedido cancelado"), h("p", "ent-sub", `${c.canceladaPor === "entregador" ? "Cancelado por quem ia levar" : "Cancelado"}${c.motivo ? ": " + c.motivo : ""}.`));
@@ -998,7 +1005,7 @@ async function pedirDeNovo(c0, aumentar = false) {
   S.pagamento = c.pagamento || "pix";
   if (c.pacote) { S.tamanho = c.pacote.tamanho; S.oque = c.pacote.oque; }
   S.para = null; S.rota = null; atual = null;
-  M?.tirar("leva"); if (M) { M._enquadrado = false; M._seguindo = null; }
+  M?.tirar("leva"); if (M) { M._enquadrado = false; pararSeguir(); }
   try { history.replaceState(history.state, "", "entregas.html"); } catch {}
   mostrarPedir();
 }
@@ -1006,7 +1013,7 @@ function novoPedido() {
   pararPedido?.(); pararPedido = null; clearInterval(timerRaio);
   S.destino = null; S.rota = null; S.oque = ""; S.valorMexido = false; S.para = null; atual = null;
   if (S.minha) S.origem = { lat: S.minha.lat, lng: S.minha.lng, nome: "Minha localização", sub: "" };
-  M?.tirar("leva"); if (M) { M._enquadrado = false; M._seguindo = null; }
+  M?.tirar("leva"); if (M) { M._enquadrado = false; pararSeguir(); }
   try { history.replaceState(history.state, "", "entregas.html"); } catch {}
   mostrarPedir();
 }

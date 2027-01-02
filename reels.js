@@ -10,7 +10,7 @@ import { ligarPuxar } from "./puxar-atualizar.js?v=31";
 import {
   el, icone, ms, pintarAvatar, obterPerfil, barraInteracao, botaoSeguir, comMencoes, marcarVista, definirOrigem, origemAtual, pessoasEmPilha,
   coracaoNaFoto, abrirOpcoes, alternarSilenciar, silenciado, compartilharPublicacao, abrirQuemCurtiu, bloquear, ganchos, eu, fb, toast, urlSegura, escondido, tempoRelativo, paraData, meusSeguindo, storageFns, protegerSe
-} from "./rede.js?v=287";
+} from "./rede.js?v=288";
 import { partesDoTexto } from "./texto-pub.js?v=3";
 
 let aberto = null;
@@ -169,7 +169,7 @@ function reel(post) {
     { rotulo: "Compartilhar", icone: "compartilhar", fn: () => compartilharPublicacao(post) },
     { rotulo: "Ver perfil", icone: "pessoa", fn: verPerfil },
     meu && { rotulo: "Quem curtiu", icone: "curtir", fn: () => abrirQuemCurtiu(post) },
-    meu && { rotulo: "Estatísticas", icone: "graf", fn: () => import("./estatisticas-post.js?v=253").then((m) => m.abrirEstatisticas(post)) },
+    meu && { rotulo: "Estatísticas", icone: "graf", fn: () => import("./estatisticas-post.js?v=254").then((m) => m.abrirEstatisticas(post)) },
     !meu && { rotulo: `Silenciar ${primeiro()}`, icone: "restringir", fn: async () => { await alternarSilenciar(post.autorId, nome.textContent); if (silenciado(post.autorId)) tirarDela(); } },
     !meu && { rotulo: "Denunciar", icone: "alerta", perigo: true, fn: async () => {
       const { abrirDenuncia } = await import("./denuncias.js?v=35");

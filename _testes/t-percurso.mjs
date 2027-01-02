@@ -24,6 +24,8 @@ async function abrir(quem, { gps = true, rotas = "ok", nomin = [{ lat: "-27.5880
   const erros = []; p.on("pageerror", (e) => erros.push(e.message));
   return { browser, ctx, p, est, erros };
 }
+// Como um celular de verdade: uma leitura por segundo no lugar novo (uma só, longe, o filtro do GPS recusa como salto).
+const irAte = async (ctx, la, lo) => { for (let i = 0; i < 4; i++) { await ctx.setGeolocation({ latitude: la + i * 1e-6, longitude: lo, accuracy: 8 }); await new Promise((r) => setTimeout(r, 800)); } };
 const usuario = (u, d) => db.doc(`usuarios/${u}`).set(d, { merge: true });
 const minAtras = (m) => Timestamp.fromMillis(Date.now() - m * 60000);
 
@@ -45,13 +47,13 @@ if (quer("caminho")) {
   ok(/Comece pela Rua Lauro Linhares.*Vire à direita na Rua das Flores.*Você chegou/s.test(await p.locator(".pcr-passos").textContent()), "passo a passo em português");
   await p.locator(".pcr-acoes button", { hasText: "Acompanhar" }).click();
   ok(await espera(p, () => /Vire à direita na Rua das Flores/.test(document.querySelector(".pcr-agora")?.textContent || "") && !document.querySelector(".pcr-agora").hidden), "acompanhar mostra a próxima virada");
-  await ctx.setGeolocation({ latitude: -27.5954 + 0.0154 * .75, longitude: -48.548 + 0.028 * .75 });
+  await irAte(ctx, -27.5954 + 0.0154 * .75, -48.548 + 0.028 * .75);
   ok(await espera(p, () => /Chegando ao destino/.test(document.querySelector(".pcr-agora")?.textContent || "") && document.querySelector(".pcr-resumo b")?.textContent === "3 min"), "andou: a virada passou e o tempo diminuiu");
   await p.screenshot({ path: "saida/percurso-acompanhar.png" });
   const antes = est.pedidos.length; await ctx.setGeolocation({ latitude: -27.61, longitude: -48.50 }); await p.waitForTimeout(1500); await ctx.setGeolocation({ latitude: -27.6101, longitude: -48.50 });
   let refez = false; for (let i = 0; i < 14 && !refez; i++) { await p.waitForTimeout(1500); await ctx.setGeolocation({ latitude: -27.61 - i * 1e-4, longitude: -48.50 }); refez = est.pedidos.length > antes; }
   ok(refez && est.pedidos.length <= antes + 2, "saiu do caminho: refez a rota, sem repetir pedidos");
-  await ctx.setGeolocation({ latitude: -27.58, longitude: -48.52 });
+  await irAte(ctx, -27.58, -48.52);
   ok(await espera(p, () => document.querySelector(".pcr-resumo b")?.textContent === "Você chegou"), "avisa que chegou");
   await p.goBack(); await p.waitForTimeout(700);
   ok(await p.locator(".pcr-tela").count() === 0 && p.url().includes("conversa="), "voltar fecha o mapa e continua na conversa");
