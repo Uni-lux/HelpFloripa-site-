@@ -28,6 +28,8 @@ await db.recursiveDelete(ref);
 await db.doc(`entregadores/${U[MOT]}`).set({ uid: U[MOT], status: "ativo", veiculo: "carro", modelo: "Onix", cor: "Prata", placa: "ABC1D23", servicos: ["corrida", "entrega"], criadoEm: Timestamp.now() });
 await ref.set({ clienteId: U[CLI], clienteNome: "Ana", entregadorId: U[MOT], entregador: { nome: "Bruno", veiculo: "carro", modelo: "Onix", cor: "Prata", placa: "ABC1D23" }, paraId: "", destinatarioId: "", pagadorId: "", servico: "corrida", modalidade: "corrida_carro", veiculo: "carro",
   origem: coleta, destino, status: "aceita", valor: 15, km: 1.7, pagamento: "pix", raioKm: 5, criadoEm: Timestamp.now(), aceitaEm: Timestamp.now(), atualizadoEm: Timestamp.now() });
+// O carrinho e o próximo ponto aparecem de verdade (não atrás do painel nem fora da tela).
+const noQuadro = async (p, quem) => { await dorme(1800); const l = await p.evaluate(() => { const t = document.getElementById("painel").getBoundingClientRect().top; return [...document.querySelectorAll(".mv-veic:not(.livre)")].map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom), Math.round(t), r.top > 0 && r.bottom <= t && r.left >= 0 && r.right <= innerWidth]; }); }); ok(l.length === 1 && l[0][3], `o carrinho aparece inteiro acima do painel (${quem}: ${JSON.stringify(l)})`); };
 const pedidosRota = { [CLI]: [], [MOT]: [] };
 async function abrir(quem, pagina) {
   const n = await navegador({ mobile: true }); await n.ctx.addInitScript(() => { window.__hfFuncoesEmulador = 5001; });
@@ -43,14 +45,14 @@ if (PARTE === "avisos") {
   await ref.update({ pos: { ...pt(100, 0), rumo: 90, vel: 0, em: Timestamp.fromMillis(Date.now() - 180000) } });
   const A = await abrir(CLI, `entregas.html?id=${id}`), aviso = (p, sel, re) => p.waitForFunction(([s, r]) => { const e = document.querySelector(s); return e && !e.hidden && new RegExp(r).test(e.textContent); }, [sel, re], { timeout: 20000 }).then(() => true, () => false);
   ok(await aviso(A.p, "#entGps", "Sem sinal do GPS de Bruno há 3 min"), "posição antiga: diz há quanto tempo, não finge que é de agora");
-  await A.p.screenshot({ path: "saida/corrida-sem-sinal.png" });
+  await noQuadro(A.p, "quem pediu"); await A.p.screenshot({ path: "saida/corrida-sem-sinal.png" });
   await A.ctx.setOffline(true); ok(await aviso(A.p, "#entGps", "Você está sem internet"), "sem internet em quem pediu: avisa"); await A.ctx.setOffline(false);
   // App: o Android manda a posição; quando ele para, a página assume.
   const B = await abrir(MOT, ""), chamou = []; await B.p.exposeFunction("__app", (m, o) => { chamou.push([m, o]); });
   await B.ctx.addInitScript(() => { const L = { corrida: async (o) => { window.__app("corrida", o); return { ok: true }; }, pararCorrida: async (o) => { window.__app("pararCorrida", o); }, estado: async () => ({ ids: [], parados: [] }) };
     window.Capacitor = { isNativePlatform: () => true, getPlatform: () => "android", Plugins: { LocalVivo: L }, isPluginAvailable: (n) => n === "LocalVivo" }; });
   await B.p.goto((await import("./nav.mjs")).BASE + "entregador.html"); await B.p.waitForSelector("#egAvancar", { timeout: 20000 }); await dorme(2500);
-  ok(chamou.some(([m, o]) => m === "corrida" && o.id === id && o.uid === U[MOT] && o.ate > Date.now()), "pedido aceito: passa a posição para o app");
+  ok(chamou.some(([m, o]) => m === "corrida" && o.id === id && o.uid === U[MOT] && o.ate > Date.now()), "pedido aceito: passa a posição para o app"); await noQuadro(B.p, "quem dirige"); await B.p.screenshot({ path: "saida/corrida-motorista.png" });
   let la = 0; const doApp = async () => ref.update({ pos: { ...pt(300 + la++, 0), rumo: 90, vel: 5, em: FieldValue.serverTimestamp() } });
   const anda = (x) => B.ctx.setGeolocation({ latitude: pt(x, 0).lat, longitude: pt(x, 0).lng, accuracy: 8 });
   let intrusa = 0; await doApp(); await dorme(1500); for (let i = 0; i < 8; i++) { await anda(12 * i); await doApp(); await dorme(900); if ((await ref.get()).data().pos.lng < pt(295, 0).lng) intrusa++; }
@@ -94,7 +96,7 @@ ok(metrosEntre((await ref.get()).data().pos, rua.em(480)) < 80, "antena errada e
 // a curva
 await dirigir(492, 780); await dorme(3500);
 const r1 = await A.p.evaluate(() => parseFloat(PX.at(-1)[3])); ok(Math.abs(((r1 % 360) + 540) % 360 - 180) < 25, `virou na esquina: o carrinho aponta para o norte (${r1}°)`);
-await A.p.screenshot({ path: "saida/corrida-viva.png" });
+await noQuadro(A.p, "quem pediu, andando"); await A.p.screenshot({ path: "saida/corrida-viva.png" });
 } else {
 await dirigir(0, 760, 40, 0); // chega rápido ao meio do caminho
 // rua errada

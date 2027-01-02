@@ -458,7 +458,10 @@ function desenharTrabalhoNoMapa() {
   if (M && !M.posicao("eu")) M.marcar("eu", "veiculo", pos, { veiculo: cad?.veiculo || "moto", rumo: pos.rumo || 0 });
   seguidor ||= acompanharNaRota({ mapa: M, nome: "eu", buscar: (de, para) => buscarRota(de, para, trabalho?.veiculo), aoMudar: () => atualizarEtaJob() });
   seguidor.andar(pos, alvo, etapa);
-  if (!M) return;
+  enquadrarEu(etapa, alvo);
+}
+function enquadrarEu(etapa = trabalho?.status === "em_rota" ? "entrega" : "coleta", alvo = trabalho && proximoPonto()) {
+  if (!M || !pos || !alvo) return;
   const baixo = innerWidth >= 900 ? 0 : painel().offsetHeight;
   if (etapaVista !== etapa) { etapaVista = etapa; M.prender(); M.enquadrar([pos, alvo], { baixo }); }
   else if (!M.solto && !M.aVista([pos], { baixo })) M.enquadrar([pos, alvo], { baixo }); // não perde o carro de vista
@@ -516,6 +519,7 @@ function telaTrabalho() {
   const pe = h("div", "ent-pe"); pe.appendChild(bt); frag.appendChild(pe);
   p.replaceChildren(frag);
   atualizarEtaJob(); pintarSinal();
+  enquadrarEu(); setTimeout(enquadrarEu, 700); // só agora o painel tem a altura certa
 }
 async function avancar(status, pin = "") {
   const c = trabalho; if (!c) return;

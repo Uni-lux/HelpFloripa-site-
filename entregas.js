@@ -815,6 +815,8 @@ function telaAndamento() {
   if (papel === "cliente" && c.status !== "em_rota") frag.appendChild(grupo(linha("Cancelar pedido", "", () => cancelar(), { perigo: true })));
   p.replaceChildren(frag);
   atualizarEta(); pintarSinal();
+  // Só agora o painel tem a altura certa: o mapa reenquadra para quem leva não ficar atrás dele (e confere depois da animação).
+  enquadrarLeva(); setTimeout(enquadrarLeva, 700);
 }
 // Quem leva no mapa: o marcador anda pela rota até a coleta (antes de coletar) ou até a entrega (depois).
 function pararSeguir() { seguidor?.parar(); seguidor = null; posDe = ""; recebidaEm = 0; seguindo = ""; distEnq = 0; }
@@ -837,9 +839,10 @@ function moverLeva() {
 function enquadrarLeva() {
   const c = atual; if (!M || !c?.pos || vista !== "acompanhar" || !ATIVAS.includes(c.status)) return;
   const alvo = proximoAlvo(c), baixo = innerWidth >= 900 ? 0 : painel().offsetHeight, d = distanciaKm(c.pos, alvo), etapa = c.status === "em_rota" ? "entrega" : "coleta";
-  if (seguindo === etapa && (M.solto || (M.aVista([c.pos, alvo], { baixo }) && d > distEnq * .5))) return;
+  const aqui = M.posicao("leva") || c.pos;
+  if (seguindo === etapa && (M.solto || (M.aVista([aqui, alvo], { baixo }) && d > distEnq * .5))) return;
   if (seguindo !== etapa) M.prender();
-  seguindo = etapa; distEnq = d; M.enquadrar([c.pos, alvo], { baixo });
+  seguindo = etapa; distEnq = d; M.enquadrar([aqui, c.pos, alvo], { baixo });
 }
 // Sem posição nova: diz há quanto tempo em vez de fingir que está ao vivo.
 function pintarSinal() {

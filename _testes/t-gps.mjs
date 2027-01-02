@@ -16,6 +16,15 @@ for (const [nome, v, comVel] of [["a pé", 1.3, false], ["bicicleta", 5, false],
   for (let s = 0; s < 120; s++) { const r = f.entrar(leitura(v * s, 0, 8, 4, comVel ? { speed: v, heading: 90 } : {}), T0 + s * 1000, T0 + s * 1000); if (!r || s < 15) continue; const e = metrosEntre(r, ponto(v * s, 0)); pior = Math.max(pior, e); soma += e; n++; nr++; if (r.rumo == null || Math.abs(giro(90, r.rumo)) > 45) rumoRuim++; }
   ok(n > 95 && soma / n < 9 && pior < 22 && rumoRuim / nr < .1, `${nome}: erro médio ${(soma / n).toFixed(1)} m, pior ${pior.toFixed(1)} m, rumo certo em ${(100 - rumoRuim / nr * 100).toFixed(0)}%`);
 }
+for (const erro of [-180000, 90000, 4000000]) { // relógio do aparelho errado: a hora do satélite não bate com a dele
+  const f = criarFiltro(); let n = 0, u = null; for (let s = 0; s < 30; s++) { const r = f.entrar(leitura(14 * s, 0, 8, 2, { speed: 14, heading: 90 }), T0 + s * 1000, T0 + s * 1000 + erro); if (r) { n++; u = r; } }
+  ok(n >= 28 && metrosEntre(u, ponto(14 * 29, 0)) < 20 && Math.abs(u.t - (T0 + 29000 + erro)) < 1500, `relógio do aparelho ${erro / 1000} s errado: o GPS funciona igual (${n} de 30)`);
+}
+{ // o relógio é acertado no meio, e leitura guardada
+  const f = criarFiltro(); let depois = 0; for (let s = 0; s < 40; s++) { const r = f.entrar(leitura(14 * s, 0, 8, 2, { speed: 14, heading: 90 }), T0 + s * 1000, T0 + s * 1000 + (s < 20 ? 0 : 300000)); if (r && s >= 20) depois++; }
+  ok(depois >= 16, `relógio acertado no meio da corrida: volta em 3 leituras (${depois} de 20)`);
+  const g = criarFiltro(); ok(g.entrar(leitura(5000, 0, 8, 2), T0 - 90000, T0) === null && g.emDuvida(), "1ª leitura guardada de antes: espera outra");
+  const r = g.entrar(leitura(0, 0, 8, 2), T0 + 1000, T0 + 1000); ok(r && metrosEntre(r, ponto(0, 0)) < 15, "e vale a de agora"); }
 { // leituras ruins no meio de uma viagem
   const f = criarFiltro(), ir = (s, c) => f.entrar(c, T0 + s * 1000, T0 + s * 1000); for (let s = 0; s < 20; s++) ir(s, leitura(12 * s, 0, 6, 2, { speed: 12, heading: 90 }));
   ok(ir(20, leitura(700, 500, 600)) === null, "antena de celular (600 m) não passa na frente do GPS");

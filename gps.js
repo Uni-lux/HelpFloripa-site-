@@ -21,19 +21,28 @@ export const giro = (de, para) => ((para - de + 540) % 360 + 360) % 360 - 180;
 // ---------- filtro ----------
 const VEL_MAX = 60; // m/s (216 km/h): acima disso não é um veículo na rua
 export function criarFiltro() {
-  let ult = null, suspeitas = [], ancora = null, centro = null, foraDoRaio = 0;
+  let ult = null, suspeitas = [], ancora = null, centro = null, foraDoRaio = 0, desvio = null, duvidaHora = false, velhas = 0, ultVelha = -Infinity;
   const aceitar = (n, vel, rumo, extra = {}) => { ult = { lat: n.lat, lng: n.lng, precisao: n.precisao, t: n.t, vel, rumo, variancia: n.precisao ** 2, ...extra }; suspeitas = []; return { ...ult }; };
   return {
     ultima: () => (ult ? { ...ult } : null),
-    emDuvida: () => suspeitas.length > 0, // recusou um salto e espera a confirmação
+    emDuvida: () => duvidaHora || suspeitas.length > 0, // recusou um salto (ou a hora) e espera a confirmação
     zerar() { ult = ancora = centro = null; suspeitas = []; foraDoRaio = 0; },
     // c = coords do navegador; t = hora da leitura. Devolve { lat, lng, precisao, vel, rumo, t, parado } ou null (ignorada).
     entrar(c, t, agora = Date.now()) {
       const lat = Number(c?.latitude), lng = Number(c?.longitude);
       if (c?.latitude == null || !Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180 || (lat === 0 && lng === 0)) return null;
       const acc = Number(c.accuracy), precisao = Math.max(3, Number.isFinite(acc) && acc > 0 ? acc : 50);
-      if (!Number.isFinite(t) || t > agora + 1000 || agora - t > 86400000) t = agora; // aparelho que informa a hora errada
-      if (agora - t > 30000) return null; // leitura guardada de antes
+      // A hora da leitura vem do satélite e a de agora, do relógio do aparelho, que pode estar minutos errado. O desvio entre os
+      // dois é o menor atraso já visto; "velha" é a que passa muito dele. Uma só não decide: a 1ª espera outra confirmar.
+      if (!Number.isFinite(t)) t = agora - (desvio ?? 0);
+      const atraso = agora - t;
+      if (desvio == null ? Math.abs(atraso) > 30000 : atraso - desvio > 30000) {
+        if (desvio == null) { desvio = atraso; duvidaHora = true; return null; }
+        if (t > ultVelha) velhas++; ultVelha = t;
+        if (velhas < 3) return null; // leitura guardada de antes
+        desvio = atraso; // três diferentes com o mesmo atraso: foi o relógio do aparelho que mudou
+      }
+      duvidaHora = false; velhas = 0; ultVelha = -Infinity; desvio = Math.min(desvio ?? atraso, atraso); t += desvio;
       const gpsVel = Number.isFinite(c.speed) && c.speed >= 0 ? c.speed : null, gpsRumo = Number.isFinite(c.heading) && c.heading >= 0 ? c.heading % 360 : null;
       const n = { lat, lng, precisao, t };
       if (!ult) { ancora = centro = n; return aceitar(n, gpsVel || 0, gpsVel > 1.5 ? gpsRumo : null, { parado: !(gpsVel > .8) }); }
@@ -91,7 +100,7 @@ export function vigiarGps({ aoMover, aoSinal = () => {}, aoErro = () => {}, sile
     ouviu = Date.now(); negado = false;
     const r = filtro.entrar(p.coords, p.timestamp);
     if (r) { aceitaEm = Date.now(); aoMover(r); }
-    else if (filtro.emDuvida()) { clearTimeout(pergunta); pergunta = setTimeout(conferir, 1000); } // salto: pergunta de novo já, para confirmar ou descartar
+    else if (filtro.emDuvida()) { clearTimeout(pergunta); pergunta = setTimeout(conferir, 1000); } // pergunta de novo já, para confirmar ou descartar
     const u = filtro.ultima(); // lê, mas nada presta há um tempo: também é sinal fraco
     dizer(!u || u.precisao > 100 || Date.now() - aceitaEm > silencioMs ? "fraco" : "bom");
   };
