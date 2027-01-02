@@ -79,8 +79,8 @@ Eles começam do zero e custam: usar quando o pedido pega 2 ou mais áreas ou ex
 - Proteção contra embutir em todas as páginas (01/01/2027): página nova precisa do bloco `hfSoSozinha`; conferir com `t-sem-embutir`.
 - **Contas que existem hoje (8, da equipe e de teste): o dono precisa delas. NÃO apagar** contas, negócios, imóveis nem publicações sem ele
   pedir de novo, com as palavras dele (01/01/2027).
-- **Com o dono:** (1) conferir a busca das Reclamações; (2) testar o APK 113, com o GPS das corridas
-  (https://github.com/Uni-lux/HelpFloripa-site-/actions/runs/53235022284) e mandar os prints de uma vez; (3) apagar as reclamações de teste antes de abrir.
+- **Com o dono:** (1) conferir a busca das Reclamações; (2) testar o APK 115, com o GPS das corridas e o online de tela apagada
+  (https://github.com/Uni-lux/HelpFloripa-site-/actions/runs/53250347804) e mandar os prints de uma vez; (3) apagar as reclamações de teste antes de abrir.
 - **06/01/2027:** o jeito antigo do limite diário fecha sozinho. Relato de "não publica" ou "não envia" depois disso: ver a versão aberta no
   aparelho e a função `horaCerta`.
 - **Depois:** etapa 5 (TURN e Mercado Pago, com os segredos dele) e o que falta para abrir: advogado, preços e
