@@ -243,7 +243,7 @@ onAuthStateChanged(auth, async (u) => {
   // se este aparelho está compartilhando algo agora).
   try {
     if ((JSON.parse(localStorage.getItem("hf-local-vivo-" + u.uid) || "[]") || []).some((x) => x && x.ate > Date.now()))
-      import("./local-vivo.js?v=12").then(async (m) => m.continuarCompartilhando({ ...(await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js")), db }, u.uid)).catch(() => {});
+      import("./local-vivo.js?v=13").then(async (m) => m.continuarCompartilhando({ ...(await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js")), db }, u.uid)).catch(() => {});
   } catch {}
   const chave = "hf-conta-ok-" + u.uid;
   try { if (sessionStorage.getItem(chave) === "1") return; } catch {}

@@ -1,10 +1,11 @@
 // Código da página (saiu de dentro do HTML para ficar guardado no aparelho pelo service worker: a página abre mais rápido).
 import { comReserva } from "./leitura-segura.js?v=1";
 import { encherMapaParado } from "./mapa-config.js?v=2";
+import { vigiarGps } from "./gps.js?v=1";
 import { ehVideo as ehVideoArq, tipoVideo, subirVideo, erroVideo } from "./video-arquivo.js?v=7";
 import { TIPOS_SOS, STATUS_SOS, sosVivo, ESPECIES as ESPECIES_PET, textoSemelhanca } from "./alertas-base.js?v=3";
 import { gravarNativo, temGravadorNativo } from "./gravador-nativo.js?v=1";
-import { DURACOES as DURACOES_VIVO, temLocalNativo, ativosDoAparelho, compartilharAoVivo, pararCompartilhar, ouvirLocalVivo, encerrado as vivoEncerrado, semSinalMin as vivoSemSinal, textoRestante as vivoRestante } from "./local-vivo.js?v=12";
+import { DURACOES as DURACOES_VIVO, temLocalNativo, ativosDoAparelho, compartilharAoVivo, pararCompartilhar, ouvirLocalVivo, encerrado as vivoEncerrado, semSinalMin as vivoSemSinal, textoRestante as vivoRestante } from "./local-vivo.js?v=13";
 import { resumoPresente, emojiPresente, STATUS_PRESENTE, TIPOS_PRESENTE, proximoPasso } from "./presentes-base.js?v=2";
 import { textoStatus as statusEntrega, passo as passoEntrega, NOMES_ETAPA as ETAPAS_ENTREGA, expirada as entregaExpirada, reais as reaisEnt } from "./corridas-base.js?v=1";
 import "./sem-menu-imagem.js?v=15";
@@ -4624,7 +4625,7 @@ async function abrirEnviarLocalizacao() {
   const lista = elm("div", "lv-lista");
   tela.append(topo, mapaBox, lista);
   document.body.appendChild(tela);
-  const fechar = () => { tela.remove(); try { mapa?.destruir(); } catch {} if (vigia != null) navigator.geolocation?.clearWatch(vigia); };
+  const fechar = () => { tela.remove(); try { mapa?.destruir(); } catch {} vigia?.parar(); };
   voltar.addEventListener("click", fechar);
   tela.addEventListener("keydown", (e) => { if (e.key === "Escape") fechar(); });
   let mapa = null, minha = null, vigia = null;
@@ -4679,15 +4680,15 @@ async function abrirEnviarLocalizacao() {
   try { const mv = await carregarMapaVivo(); mapa = await mv.criarMapa(mapaEl, { zoom: 16 }); } catch { mapaEl.classList.add("lv-sem"); }
   if (!tela.isConnected) { try { mapa?.destruir(); } catch {} return; } // fechou enquanto o mapa vinha: não liga o GPS
   const mostrarMinha = (c) => {
-    minha = { lat: c.latitude, lng: c.longitude, precisao: c.accuracy };
+    minha = { lat: c.lat, lng: c.lng, precisao: c.precisao };
     atual.disabled = false;
-    atualTx.textContent = c.accuracy > 0 ? `Precisão de ${Math.round(c.accuracy)} metros` : "Pelo GPS do aparelho";
+    atualTx.textContent = c.precisao > 0 ? `Precisão de ${Math.round(c.precisao)} metros` : "Pelo GPS do aparelho";
     if (mapa) { if (!mapa.posicao("eu")) { mapa.marcar("eu", "eu", minha); mapa.irPara(minha, 17); } else mapa.mover("eu", minha, { ms: 600 }); }
   };
   const lerGps = () => {
     if (!navigator.geolocation) { atualTx.textContent = "Este aparelho não informa a localização."; return; }
-    if (vigia != null) navigator.geolocation.clearWatch(vigia);
-    vigia = navigator.geolocation.watchPosition((p) => mostrarMinha(p.coords), () => { atualTx.textContent = "Permita a localização no navegador."; }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 5000 });
+    vigia?.parar();
+    vigia = vigiarGps({ aoMover: mostrarMinha, aoErro: (e) => { if (!minha) atualTx.textContent = e?.code === 1 ? "Permita a localização nas configurações do aparelho." : "Não deu para achar você agora. Procurando de novo..."; } });
   };
   lerGps();
   bRec.addEventListener("click", () => { atualTx.textContent = "Procurando..."; lerGps(); });
@@ -4802,7 +4803,7 @@ async function abrirVivoNoMapa(id, minha) {
   }
   tela.append(topo, mapaEl, rodape);
   document.body.appendChild(tela);
-  let mapa = null, parar = null, primeiro = true, caminho = null;
+  let mapa = null, parar = null, primeiro = true, caminho = null, vivoEm = Date.now();
   const texto = (d, certo = tela._certo) => {
     const fim = vivoEncerrado(d);
     sub.textContent = !fim && !certo ? "Último lugar recebido" : vivoRestante(d) + (!fim && d.precisao ? ` · precisão de ${Math.round(d.precisao)} m` : "");
@@ -4830,7 +4831,8 @@ async function abrirVivoNoMapa(id, minha) {
     caminho?.moverDestino(p, vivoRestante(d));
     if (!mapa) return;
     if (primeiro) { mapa.marcar("vivo", "veiculo", p, { veiculo: "pessoa", classe: vivoEncerrado(d) ? "livre" : "" }); mapa.irPara(p, 17); primeiro = false; }
-    else mapa.mover("vivo", p, { ms: 1500 });
+    else { mapa.mover("vivo", p, { ms: Math.max(1000, Math.min(6000, Date.now() - vivoEm)), rumo: Number.isFinite(d.rumo) ? d.rumo : undefined }); if (!mapa.solto && !mapa.aVista([p])) mapa.irPara(p); } // anda até a próxima posição chegar e não some da tela
+    vivoEm = Date.now();
   });
 }
 // SOS no chat: o tipo, a situação ao vivo ("Fulano já está ajudando") e o botão para abrir.

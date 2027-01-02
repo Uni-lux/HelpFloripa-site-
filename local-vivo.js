@@ -5,6 +5,7 @@
 // só UMA janela atualiza (Web Locks), mesmo com várias abas e os quadros da rede.
 // O aparelho guarda quais estão ativos em hf-local-vivo-<uid> [{id, ate}] para continuar ao trocar de página.
 // =====================================================
+import { vigiarGps, metrosEntre } from "./gps.js?v=1";
 export const DURACOES = [[15, "15 minutos"], [60, "1 hora"], [480, "8 horas"]];
 const chave = (uid) => `hf-local-vivo-${uid}`;
 const ms = (t) => (t?.toMillis ? t.toMillis() : typeof t === "number" ? t : 0);
@@ -51,6 +52,13 @@ async function conferirNativo(uid) {
   const rodam = new Set(r?.ids || []), parados = new Set(r?.parados || []);
   guardar(uid, ativosDoAparelho(uid).filter((x) => !parados.has(x.id)).map((x) => (x.nativo && !rodam.has(x.id) ? { id: x.id, ate: x.ate } : x)));
 }
+// Corrida aceita: no app o Android manda a posição de quem leva, também com a tela apagada ou com o Waze na frente.
+// false (navegador ou app antigo, que não tem "corrida") = a página manda, com a tela acesa.
+export async function ligarCorridaNoApp(uid, id) {
+  const pl = nativo(); if (!pl) return false;
+  try { return (await Promise.race([pl.corrida({ id, uid, ate: Date.now() + 6 * 3600000 }), new Promise((ok) => setTimeout(ok, 6000))]))?.ok === true; } catch { return false; }
+}
+export function pararCorridaNoApp(id) { try { nativo()?.pararCorrida?.({ id })?.catch?.(() => {}); } catch {} }
 const daPagina = (uid) => ativosDoAparelho(uid).filter((x) => !x.nativo);
 
 const pos = (c) => ({ lat: Math.round(c.latitude * 1e5) / 1e5, lng: Math.round(c.longitude * 1e5) / 1e5, precisao: Math.round(c.accuracy || 0), rumo: Number.isFinite(c.heading) ? Math.round(c.heading) : 0 });
@@ -97,24 +105,27 @@ export async function continuarCompartilhando(fb, uid) {
   rodando = true;
   const trabalho = () => new Promise((fim) => {
     let ultimo = null, ultimoEm = 0, vigia = null;
+    let gravando = false, falta = null;
     const enviar = async (c, forcar) => {
       const lista = daPagina(uid);
       if (!lista.length) { parar(); return; }
-      const p = pos(c);
-      const andou = ultimo ? Math.hypot((p.lat - ultimo.lat) * 111000, (p.lng - ultimo.lng) * 111000 * Math.cos(p.lat * Math.PI / 180)) : 999;
-      if (!forcar && Date.now() - ultimoEm < 10000 && andou < 15) return;
-      if (!forcar && andou < 15 && Date.now() - ultimoEm < 60000) return;
-      ultimo = p; ultimoEm = Date.now();
-      for (const x of lista) {
+      const andou = ultimo ? metrosEntre(ultimo, c) : 999, passou = Date.now() - ultimoEm;
+      if (!forcar && (passou < 5000 || (andou < 15 && passou < 55000))) return;
+      if (gravando) { falta = c; return; } // sem internet a gravação fica esperando: na volta vai só a posição de agora
+      ultimo = c; ultimoEm = Date.now(); gravando = true; falta = null;
+      const p = { lat: Math.round(c.lat * 1e5) / 1e5, lng: Math.round(c.lng * 1e5) / 1e5, precisao: Math.round(c.precisao || 0), rumo: Number.isFinite(c.rumo) ? Math.round(c.rumo) : 0 };
+      await Promise.all(lista.map(async (x) => {
         try { await fb.updateDoc(fb.doc(fb.db, "locais_vivos", x.id), { ...p, atualizadoEm: fb.serverTimestamp() }); }
         catch (e) { if (e?.code === "permission-denied" || e?.code === "not-found") guardar(uid, ativosDoAparelho(uid).filter((y) => y.id !== x.id)); }
-      }
+      }));
+      gravando = false; if (falta && rodando) enviar(falta, true);
     };
-    vigia = navigator.geolocation.watchPosition((p) => enviar(p.coords, false), () => {}, { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 });
-    const relogio = setInterval(async () => {
+    let sinal = ""; vigia = vigiarGps({ aoMover: (p) => enviar(p, !ultimo), aoSinal: (s) => { sinal = s; } });
+    // Parado no lugar: confirma a posição de minuto em minuto. Sem sinal do GPS não confirma nada (quem vê sabe que parou).
+    const relogio = setInterval(() => {
       if (!daPagina(uid).length) { parar(); return; }
-      const c = await lerGps(8000); if (c) enviar(c, true);
-    }, 60000);
+      const c = vigia.ultima(); if (c && sinal !== "perdido" && Date.now() - ultimoEm > 50000 && Date.now() - c.t < 90000) enviar(c, true);
+    }, 15000);
     // Outra aba do site está à vista e espera a vez: a escondida passa para ela (o navegador segura o GPS da escondida).
     const aoEsconder = async () => {
       if (!document.hidden) return;
@@ -122,9 +133,7 @@ export async function continuarCompartilhando(fb, uid) {
       if (document.hidden && q?.pending?.some((l) => l.name === `hf-local-vivo-${uid}`)) { parar(); setTimeout(() => continuarCompartilhando(fb, uid), 1000); }
     };
     document.addEventListener("visibilitychange", aoEsconder);
-    function parar() { document.removeEventListener("visibilitychange", aoEsconder); if (vigia != null) navigator.geolocation.clearWatch(vigia); clearInterval(relogio); rodando = false; fim(); }
-    // Já manda uma posição ao começar (quem abriu a conversa vê na hora).
-    lerGps(8000).then((c) => c && enviar(c, true));
+    function parar() { document.removeEventListener("visibilitychange", aoEsconder); vigia?.parar(); clearInterval(relogio); rodando = false; fim(); }
   });
   if (navigator.locks?.request) navigator.locks.request(`hf-local-vivo-${uid}`, trabalho).catch(() => { rodando = false; });
   else trabalho();

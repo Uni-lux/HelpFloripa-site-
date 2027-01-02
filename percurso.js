@@ -6,7 +6,7 @@
 // A partida é a localização do aparelho (só com a permissão) ou um endereço digitado. A posição só vai para o serviço
 // de rotas (mapa-vivo.js) para desenhar o caminho; nada é gravado.
 // =====================================================
-import { criarMapa, buscarPercurso, buscarEndereco, naLinha, metrosEntre, rumoEntre, linkNavegar } from "./mapa-vivo.js?v=6";
+import { criarMapa, buscarPercurso, buscarEndereco, metrosEntre, linkNavegar } from "./mapa-vivo.js?v=6";
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
 const TR = {
   voltar: '<path d="m15 5-7 7 7 7"/>', carro: '<path d="M5 16v2M19 16v2M4 16h16v-4l-2-5H6l-2 5z"/><path d="M4 12h16"/><circle cx="7.5" cy="14" r=".6"/><circle cx="16.5" cy="14" r=".6"/>',
@@ -17,6 +17,7 @@ const TR = {
   fim: '<path d="M6 21V4h11l-2.5 4L17 12H6"/>', alvo: '<circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>', seta: '<path d="m6 9 6 6 6-6"/>', ir: '<path d="M4 11 20 4l-7 16-2.5-6.5z"/>', lupa: '<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>'
 };
 const ic = (n, c = "pcr-i") => { const s = el("span", c); s.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${TR[n]}</svg>`; return s; };
+import { vigiarGps, criarTrajeto } from "./gps.js?v=1";
 const MODOS = [["carro", "Carro"], ["moto", "Moto"], ["pe", "A pé"], ["bike", "Bicicleta"]];
 export const textoMetros = (m) => (m < 1000 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${(m / 1000).toFixed(m < 10000 ? 1 : 0).replace(".", ",")} km`);
 export const textoMin = (min) => { const m = Math.max(1, Math.round(min)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, "0")} min` : ""}`; };
@@ -76,7 +77,7 @@ export function abrirPercurso({ destino, soVer = false, toast = () => {}, aoFech
   estilo();
   document.querySelector(".pcr-tela")?._fechar?.();
   let alvo = { ...destino }, eu = null, de = null, modo = "carro", rota = null, mapa = null, vigia = null, vez = 0, pedindo = false;
-  let acompanhando = false, solto = false, foraDesde = 0, ultimaBusca = 0, trava = null, chegou = false, semGps = "", ultimoAlvo = { ...destino };
+  let acompanhando = false, sinal = "", espera = 8000, ultimaBusca = 0, trava = null, chegou = false, semGps = "", ultimoAlvo = { ...destino };
   try { const m = localStorage.getItem("hf-percurso-modo"); if (MODOS.some(([k]) => k === m)) modo = m; } catch {}
 
   const tela = el("div", "pcr-tela"); tela.setAttribute("role", "dialog"); tela.setAttribute("aria-modal", "true"); tela.setAttribute("aria-label", "Como chegar"); tela.dataset.semDeslizar = ""; tela.dataset.semPuxar = ""; tela.tabIndex = -1;
@@ -102,7 +103,16 @@ export function abrirPercurso({ destino, soVer = false, toast = () => {}, aoFech
   passos.hidden = true;
   pe.append(modos, deBt, busca, resumo, nota, acoes, passos, fora);
   const botao = (rot, icone, cls, fn) => { const b = el("button", cls); b.type = "button"; if (icone) b.append(ic(icone)); b.append(document.createTextNode(rot)); b.addEventListener("click", fn); acoes.append(b); return b; };
+  let tela0 = "";
+  const textosDaRota = () => {
+    const min = rota.minAgora ?? rota.min, m = rota.mAgora ?? rota.km * 1000;
+    return [textoMin(min), `${textoMetros(m)} · chega às ${new Date(Date.now() + min * 60000).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`];
+  };
   function pintar(estado) {
+    // A cada leitura do GPS só os números mudam: refazer os botões de segundo em segundo comia o toque.
+    const igual = !estado && rota?.real ? [modo, acompanhando, passos.hidden, !!de, !!eu, acompanhando && sinal, rota.passos.length > 0, alvo.lat, alvo.lng].join("|") : "";
+    if (igual && igual === tela0 && resumo.children.length === 2) { const [a, b] = textosDaRota(); if (resumo.children[0].textContent !== a) resumo.children[0].textContent = a; if (resumo.children[1].textContent !== b) resumo.children[1].textContent = b; return; }
+    tela0 = igual;
     [modos, deBt, resumo].forEach((x) => { x.hidden = estado === "ver"; });
     if (estado === "ver") busca.hidden = true;
     deTx.textContent = de ? de.nome : eu ? "Minha localização" : semGps ? "Escolha de onde você sai" : "Procurando a sua localização…";
@@ -115,9 +125,8 @@ export function abrirPercurso({ destino, soVer = false, toast = () => {}, aoFech
     } else if (estado === "lendo") { resumo.append(el("span", null, eu || de ? "Traçando o caminho…" : "Procurando a sua localização…")); }
     else if (estado === "chegou") { resumo.append(el("b", null, "Você chegou")); botao("Concluir", "fim", "pri", fechar); }
     else if (rota?.real) {
-      const min = rota.minAgora ?? rota.min, m = rota.mAgora ?? rota.km * 1000;
-      const hora = new Date(Date.now() + min * 60000).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-      resumo.append(el("b", null, textoMin(min)), el("span", null, `${textoMetros(m)} · chega às ${hora}`));
+      const [t1, t2] = textosDaRota(); resumo.append(el("b", null, t1), el("span", null, t2));
+      if (acompanhando && sinal !== "bom" && sinal) dizer(sinal === "perdido" ? "Sem sinal do GPS. Procurando de novo…" : "Sinal do GPS fraco: a posição pode ficar imprecisa.");
       if (!de && eu) botao(acompanhando ? "Parar" : "Acompanhar", "ir", acompanhando ? "" : "pri", () => acompanhar(!acompanhando));
       if (rota.passos.length) botao(passos.hidden ? "Passo a passo" : "Fechar a lista", "seta", "", () => { passos.hidden = !passos.hidden; pintar(); if (!passos.hidden) passos.scrollIntoView({ block: "nearest" }); });
     } else if (rota) {
@@ -148,10 +157,14 @@ export function abrirPercurso({ destino, soVer = false, toast = () => {}, aoFech
     if (!rota || mostrarTudo) { rota = null; pintar("lendo"); }
     const r = await buscarPercurso(a, alvo, modo);
     if (n !== vez || !tela.isConnected) return; // trocou de modo ou de partida no meio
-    pedindo = false; foraDesde = 0;
+    pedindo = false;
     // Acompanhando e a internet falhou: continua com o caminho que já tinha.
-    if (!r.real && rota?.real && !mostrarTudo) return;
-    rota = { ...r }; pintarPassos();
+    if (!r.real && rota?.real && !mostrarTudo) { espera = Math.min(60000, espera * 2); return; }
+    espera = 8000; rota = { ...r }; pintarPassos();
+    if (r.real) { // onde fica cada virada, somando os trechos (pela posição, a ida e a volta na mesma rua se confundiam)
+      rota.traj = criarTrajeto(r.pontos); const soma = r.passos.reduce((t, x) => t + x.m, 0) || 1; let a = 0;
+      rota.passos.forEach((x) => { x.s = a / soma * rota.traj.total; a += x.m; });
+    }
     mapa?.desenharRota(r.pontos, { reta: !r.real });
     if (mapa && de) mapa.marcar("de", "origem", de); else mapa?.tirar("de");
     andar();
@@ -162,52 +175,51 @@ export function abrirPercurso({ destino, soVer = false, toast = () => {}, aoFech
     if (chegou) return;
     if (!rota) return;
     if (!rota.real || de || !eu) { pintar(); return; }
-    const l = naLinha(rota.pontos, eu);
-    rota.comp ||= naLinha(rota.pontos, { lat: rota.pontos[0][0], lng: rota.pontos[0][1] }).falta || 1;
-    const k = Math.min(1, l.falta / rota.comp); rota.mAgora = rota.km * 1000 * k; rota.minAgora = rota.min * k;
+    const t = rota.traj, antesS = t.onde()?.s ?? 0, l = t.casar(eu);
+    const k = l.falta / (t.total || 1); rota.mAgora = rota.km * 1000 * k; rota.minAgora = rota.min * k;
     if (acompanhando) {
-      if (metrosEntre(eu, alvo) < Math.max(30, Math.min(60, eu.precisao || 0)) || (l.falta < 25 && l.m < 40)) { chegou = true; acompanhar(false); agora.hidden = true; pintar("chegou"); return; }
-      mapa?.desenharRota([l.ponto, ...rota.pontos.slice(l.i + 1)]);
-      // Próxima virada: a primeira que ainda está à frente na linha.
-      const prox = rota.passos.find((p, i) => i > 0 && naLinhaIndice(p) > l.i) || rota.passos.at(-1);
+      if (metrosEntre(eu, alvo) < Math.max(30, Math.min(60, eu.precisao || 0)) || (l.falta < 25 && l.naRota)) { chegou = true; acompanhar(false); agora.hidden = true; pintar("chegou"); return; }
+      if (l.naRota) mapa?.andarNaRota("eu", t, antesS, l.s, 1000); else mapa?.mover("eu", eu, { ms: 1000 });
+      // Próxima virada: a primeira que ainda está à frente.
+      const prox = rota.passos.find((x, i) => i > 0 && x.s > l.s + 5) || rota.passos.at(-1);
       if (prox) {
-        const ate = Math.max(0, l.falta - faltaDe(prox));
+        const ate = Math.max(0, prox.s - l.s);
         agora.replaceChildren(ic(prox.virar), el("div")); agora.lastChild.append(el("b", null, prox.virar === "fim" ? "Chegando ao destino" : prox.texto), el("small", null, ate < 15 ? "Agora" : `Em ${textoMetros(ate)}`)); agora.hidden = false;
       }
-      // Saiu do caminho por mais de 6 s: refaz a partir de onde está (no máximo a cada 15 s).
-      if (l.m > 45 + Math.min(40, eu.precisao || 0)) { foraDesde ||= Date.now(); if (!pedindo && Date.now() - foraDesde > 6000 && Date.now() - ultimaBusca > 15000) tracar(false); }
-      else foraDesde = 0;
+      // Saiu do caminho de verdade: refaz a partir de onde está.
+      if (l.fora && !pedindo && Date.now() - ultimaBusca > espera) tracar(false);
     }
     pintar();
   }
-  const naLinhaIndice = (p) => (p._i ??= naLinha(rota.pontos, p).i), faltaDe = (p) => (p._f ??= naLinha(rota.pontos, p).falta);
 
   // ----- localização -----
   function ligarGps() {
     semGps = ""; if (de) { de = null; mapa?.tirar("de"); rota = null; }
     if (!navigator.geolocation) { semGps = "Este aparelho não informa a localização. Digite de onde você sai."; pintar("semgps"); return; }
-    if (vigia != null) navigator.geolocation.clearWatch(vigia);
+    vigia?.parar();
     if (!eu) pintar("lendo"); else tracar(true);
-    vigia = navigator.geolocation.watchPosition((p) => {
-      if (!tela.isConnected) return;
-      const novo = { lat: p.coords.latitude, lng: p.coords.longitude, precisao: p.coords.accuracy || 0 };
-      const primeira = !eu, antes = eu; eu = novo; semGps = "";
-      if (mapa) {
-        if (!mapa.posicao("eu")) mapa.marcar("eu", "eu", eu); else mapa.mover("eu", eu, { ms: 900 });
-        if (acompanhando && !solto) mapa.irPara(eu, Math.max(16, mapa.map.getZoom()));
+    vigia = vigiarGps({
+      aoMover(novo) {
+        if (!tela.isConnected) return;
+        const primeira = !eu; eu = novo; semGps = "";
+        if (mapa) {
+          if (!mapa.posicao("eu")) mapa.marcar("eu", "eu", eu); else if (!acompanhando || !rota?.real || de) mapa.mover("eu", eu, { ms: 1000 });
+          if (acompanhando && !mapa.solto) mapa.irPara(eu, Math.max(16, mapa.map.getZoom()));
+        }
+        if (de) return;
+        if (primeira) tracar(true); else andar();
+      },
+      aoSinal(s) { sinal = s; if (tela.isConnected && acompanhando && !chegou) pintar(); },
+      aoErro(e) {
+        if (eu || de || !tela.isConnected) return;
+        semGps = e?.code === 1 ? "Permita a localização para traçar o caminho de onde você está, ou digite de onde você sai." : "Não deu para achar a sua localização agora. Tente de novo ou digite de onde você sai.";
+        pintar("semgps");
       }
-      if (antes && metrosEntre(antes, eu) > 5) eu.rumo = rumoEntre(antes, eu);
-      if (de) return;
-      if (primeira) tracar(true); else andar();
-    }, (e) => {
-      if (eu || de || !tela.isConnected) return;
-      semGps = e?.code === 1 ? "Permita a localização para traçar o caminho de onde você está, ou digite de onde você sai." : "Não deu para achar a sua localização agora. Tente de novo ou digite de onde você sai.";
-      pintar("semgps");
-    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 5000 });
+    });
   }
   function comecar() { soVer = false; pintar("lendo"); ligarGps(); }
   async function acompanhar(sim) {
-    acompanhando = sim; solto = false; if (!sim) { agora.hidden = true; if (rota?.real) mapa?.desenharRota(rota.pontos); }
+    acompanhando = sim; mapa?.prender(); if (!sim) { agora.hidden = true; if (rota?.real) mapa?.desenharRota(rota.pontos); }
     passos.hidden = true;
     centro.setAttribute("aria-label", sim ? "Voltar para onde estou" : "Ver o caminho todo");
     if (sim) { chegou = false; if (eu) mapa?.irPara(eu, 17); try { trava = await navigator.wakeLock?.request("screen"); if (!acompanhando) { trava?.release?.(); trava = null; } } catch {} }
@@ -216,8 +228,7 @@ export function abrirPercurso({ destino, soVer = false, toast = () => {}, aoFech
   }
   const telaDeVolta = async () => { if (!document.hidden && acompanhando) { try { trava = await navigator.wakeLock?.request("screen"); } catch {} } };
   document.addEventListener("visibilitychange", telaDeVolta);
-  centro.addEventListener("click", () => { solto = false; if (acompanhando && eu) mapa?.irPara(eu, 17); else enquadrar(); });
-  mapaEl.addEventListener("pointerdown", () => { solto = true; }); // mexeu no mapa: não puxa de volta sozinho
+  centro.addEventListener("click", () => { mapa?.prender(); if (acompanhando && eu) mapa?.irPara(eu, 17); else enquadrar(); });
 
   // ----- outro ponto de partida -----
   let tm = 0, vezB = 0;
@@ -236,7 +247,7 @@ export function abrirPercurso({ destino, soVer = false, toast = () => {}, aoFech
 
   function fechar() {
     if (!tela.isConnected) return;
-    if (vigia != null) navigator.geolocation.clearWatch(vigia);
+    vigia?.parar();
     try { trava?.release?.(); } catch {}
     document.removeEventListener("visibilitychange", telaDeVolta); clearTimeout(tm);
     acompanhando = false; tela.remove(); try { mapa?.destruir(); } catch {} aoFechar?.();

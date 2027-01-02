@@ -16,13 +16,16 @@ import {
   normalizarPlaca, placaOk, formatarPlaca, cnhServe, fazCorrida, notaPedido
 } from "./corridas-base.js?v=1";
 import { h, ic, icExtra, veicIcone, botao, ms, dataCurta, textoVeiculo, linha, grupo, trajeto, barraEtapas, itemPedido, PAGA, avisarSom, garantirConversa, irPara, abrirTela, semResposta, vazioRede, lerEnderecos, comEnderecos, acaoCorrida } from "./entregas-comum.js?v=53";
+import { vigiarGps } from "./gps.js?v=1";
+import { acompanharNaRota } from "./gps-rota.js?v=1";
+import { ligarCorridaNoApp, pararCorridaNoApp } from "./local-vivo.js?v=13";
 import { EM_BREVE, pararComEmBreve } from "./em-breve.js?v=4";
 if (EM_BREVE.corridas) await pararComEmBreve("Seja entregador", "Pedir corrida e enviar entregas pelo Help Floripa chega na próxima atualização.");
 
 const params = new URLSearchParams(location.search);
 let M = null, cad = null, online = false, pos = null, vigia = null, trava = null;
 let pedidos = new Map(), vistos = new Set(), pararLista = [], pararAtivo = null, trabalho = null, celulaAtual = "", enderecosJob = null;
-let ultimaOnline = 0, ultimaPosOnline = null, ultimaPos = 0, ultimaPosEnviada = null, rotaJob = null, enviandoPos = false;
+let ultimaOnline = 0, ultimaPosOnline = null, ultimaPos = 0, ultimaPosEnviada = null, seguidor = null, enviandoPos = false, faltaEnviar = false, posNoServidor = 0, sinalGps = "", noApp = "";
 const painel = () => $("painel");
 
 (async () => {
@@ -30,7 +33,7 @@ const painel = () => $("painel");
   catch (e) { painel().replaceChildren(h("p", "ent-sub", e.message || "Entre na sua conta.")); return; }
   try { M = await criarMapa($("mapa")); } catch { $("mapa").classList.add("sem-mapa"); }
   $("btVoltar").addEventListener("click", () => { if (history.length > 1 && document.referrer && new URL(document.referrer).origin === location.origin && !/\/(login|cadastre-se|conta|verificar-email)\.html/.test(document.referrer)) history.back(); else irPara("index.html"); });
-  $("btMinhaPos").addEventListener("click", () => { if (pos) M?.irPara(pos, 16); else pedirGps(); });
+  $("btMinhaPos").addEventListener("click", () => { if (pos) { M?.prender(); M?.irPara(pos, 16); } else pedirGps(); });
   const p = painel(); if ("ResizeObserver" in window) new ResizeObserver(() => document.documentElement.style.setProperty("--painel-h", p.offsetHeight + "px")).observe(p);
   await lerCadastro();
   if (!cad) { telaCadastro(); return; }
@@ -219,7 +222,7 @@ async function ficarOffline() {
   pararLista.forEach((f) => f()); pararLista = []; celulaAtual = "";
   for (const [k, c] of pedidos) if (c._fonte === "perto") pedidos.delete(k);
   try { await trava?.release(); } catch {} trava = null;
-  if (!trabalho) { if (vigia != null) { navigator.geolocation.clearWatch(vigia); vigia = null; } }
+  if (!trabalho) desligarGps();
   try { await fb.deleteDoc(fb.doc(fb.db, "entregadores_online", eu.uid)); } catch {}
   M?.nomes().filter((n) => n.startsWith("ped_")).forEach((n) => M.tirar(n));
   if (!trabalho) telaPainel();
@@ -227,24 +230,35 @@ async function ficarOffline() {
 document.addEventListener("visibilitychange", async () => { if (document.visibilityState === "visible" && online && !trava) { try { trava = await navigator.wakeLock?.request("screen"); } catch {} } });
 
 // GPS contínuo: posição na tela, presença online e (com pedido) a posição ao vivo no pedido.
+function desligarGps() { vigia?.parar(); vigia = null; sinalGps = ""; }
+let esperandoGps = [];
 function pedirGps() {
   return new Promise((ok) => {
-    if (!navigator.geolocation) { ok(false); return; }
-    if (vigia != null) { ok(!!pos); if (pos) return; }
-    let respondeu = false;
-    vigia = navigator.geolocation.watchPosition((p) => {
-      const novo = { lat: p.coords.latitude, lng: p.coords.longitude, rumo: Number.isFinite(p.coords.heading) ? p.coords.heading : null, vel: Number.isFinite(p.coords.speed) ? p.coords.speed : null };
-      if (!noBrasil(novo)) return;
-      const primeiro = !pos;
-      pos = novo;
-      if (M) {
-        if (M.posicao("eu")) M.mover("eu", pos, { ms: 900, rumo: pos.rumo ?? undefined }); else M.marcar("eu", "veiculo", pos, { veiculo: cad?.veiculo || "moto", rumo: pos.rumo || 0 });
-        if (primeiro) M.irPara(pos, 15);
-      }
-      if (!respondeu) { respondeu = true; ok(true); }
-      aoMover();
-    }, () => { if (!respondeu) { respondeu = true; ok(false); } }, { enableHighAccuracy: true, maximumAge: 3000, timeout: 20000 });
+    if (vigia && pos) { ok(true); return; }
+    esperandoGps.push(ok);
+    const responder = (sim) => { const l = esperandoGps; esperandoGps = []; l.forEach((f) => f(sim)); };
+    vigia?.parar();
+    vigia = vigiarGps({
+      aoMover(p) {
+        if (!noBrasil(p)) { responder(false); return; }
+        const primeiro = !pos; pos = p;
+        if (M) {
+          if (!M.posicao("eu")) M.marcar("eu", "veiculo", pos, { veiculo: cad?.veiculo || "moto", rumo: pos.rumo || 0 });
+          else if (!trabalho) M.mover("eu", pos, { ms: 1000, rumo: pos.rumo ?? undefined });
+          if (primeiro) M.irPara(pos, 15);
+        }
+        responder(true); aoMover();
+      },
+      aoSinal(s) { sinalGps = s; pintarSinal(); },
+      aoErro(e) { if (!pos || e?.code === 1) responder(false); if (e?.code === 1) { desligarGps(); sinalGps = "negado"; pintarSinal(); } }
+    });
   });
+}
+// Quem dirige precisa saber que o sinal caiu: quem pediu para de ver o carrinho andar.
+function pintarSinal() {
+  const el = $("egGps"); if (!el) return;
+  const t = sinalGps === "negado" ? "A localização está desligada. Permita nas configurações do aparelho." : sinalGps === "perdido" ? "Sem sinal do GPS. Procurando de novo..." : sinalGps === "fraco" ? "Sinal do GPS fraco: a posição pode ficar imprecisa." : "";
+  if (el.textContent !== t) el.textContent = t; el.hidden = !t;
 }
 function aoMover() {
   if (online) {
@@ -253,7 +267,7 @@ function aoMover() {
     if (cel !== celulaAtual) ouvirPedidos();
     if (!trabalho) pintarPedidos();
   }
-  if (trabalho) { enviarPosicao(); desenharTrabalhoNoMapa(); atualizarEtaJob(); }
+  if (trabalho) { enviarPosicao(); desenharTrabalhoNoMapa(); }
 }
 // Presença: a cada 30 s ou 150 m (posição arredondada, ~100 m).
 async function enviarPresenca(forcar = false) {
@@ -370,18 +384,23 @@ function ouvirTrabalho() {
     // Depois de aceitar, o endereço exato (privado/rota) troca a região aproximada.
     trabalho = lista[0] ? comEnderecos(lista[0], enderecosJob?.id === lista[0].id ? enderecosJob.r : null) : null;
     if (trabalho && (!antes || antes.id !== trabalho.id)) {
-      contatoJob = null; rotaJob = null; notaCliente = null;
+      contatoJob = null; soltarSeguidor(); notaCliente = null;
       const idJob = trabalho.id;
-      lerEnderecos(fb, idJob).then((r) => { if (!r) return; enderecosJob = { id: idJob, r }; if (trabalho?.id === idJob) { trabalho = comEnderecos(trabalho, r); rotaJob = null; telaTrabalho(); } });
+      lerEnderecos(fb, idJob).then((r) => { if (!r) return; enderecosJob = { id: idJob, r }; if (trabalho?.id === idJob) { trabalho = comEnderecos(trabalho, r); telaTrabalho(); } });
       fb.getDoc(fb.doc(fb.db, "corridas", trabalho.id, "privado", "contato")).then((x) => { contatoJob = x.data() || null; if (trabalho) telaTrabalho(); }).catch(() => {});
       M?.nomes().filter((n) => n.startsWith("ped_")).forEach((n) => M.tirar(n));
       if (!pos) await pedirGps();
       enviarPresenca(true);
       enviarPosicao(true);
+      // No app, o próprio Android continua mandando a posição com a tela apagada ou no Waze. Sem isso, a página manda.
+      if (await ligarCorridaNoApp(eu.uid, idJob)) noApp = idJob;
+      if (trabalho?.id !== idJob) { pararCorridaNoApp(idJob); noApp = ""; return; }
     }
     if (!trabalho && antes) {
       // Terminou (ou quem pediu cancelou).
-      M?.tirarRota(); M?.tirar("origem"); M?.tirar("destino");
+      soltarSeguidor(); M?.tirarRota(); M?.tirar("origem"); M?.tirar("destino"); M?.prender();
+      pararCorridaNoApp(antes.id); noApp = "";
+      if (!online) desligarGps();
       enviarPresenca(true);
       try {
         const fim = await fb.getDoc(fb.doc(fb.db, "corridas", antes.id));
@@ -392,45 +411,53 @@ function ouvirTrabalho() {
       telaPainel();
       return;
     }
+    // Só a posição (que nós mesmos mandamos) mudou: não redesenha, para não comer o toque nem fechar o PIN.
+    if (trabalho?.pos && ms(trabalho.pos.em) !== ms(antes?.pos?.em)) posNoServidor = Date.now();
+    const semPos = ({ pos: _, atualizadoEm, ...r }) => JSON.stringify(r);
+    if (trabalho && antes?.id === trabalho.id && $("egAvancar") && semPos(antes) === semPos(trabalho)) return;
     if (trabalho) telaTrabalho();
   }, () => {});
 }
-// Posição ao vivo no pedido: a cada ~4 s andando (ou 20 m), no máximo.
+// Posição ao vivo no pedido: a cada ~4 s andando (10 m ou mais) e a cada 20 s parado. Uma gravação por vez: sem internet a
+// do Firebase fica esperando, e quando volta vai logo a posição de agora (não uma fila de lugares antigos).
 async function enviarPosicao(forcar = false) {
-  if (!trabalho || !pos || enviandoPos) return;
+  if (!trabalho || !pos) return;
+  if (noApp === trabalho.id && Date.now() - posNoServidor < 25000) return; // o app está mandando; se ele parar, a página assume
+  if (enviandoPos) { faltaEnviar = true; return; }
   const agora = Date.now();
+  if (agora - pos.t > 60000 || sinalGps === "perdido") return; // posição velha não sai como se fosse de agora
   const andou = ultimaPosEnviada ? distanciaKm(ultimaPosEnviada, pos) * 1000 : 999;
-  if (!forcar && (agora - ultimaPos < 4000 || (andou < 20 && agora - ultimaPos < 20000))) return;
-  ultimaPos = agora; ultimaPosEnviada = { ...pos }; enviandoPos = true;
+  if (!forcar && (agora - ultimaPos < 4000 || (andou < 10 && agora - ultimaPos < 20000))) return;
+  ultimaPos = agora; ultimaPosEnviada = { ...pos }; enviandoPos = true; faltaEnviar = false;
   const p = { lat: Math.round(pos.lat * 1e5) / 1e5, lng: Math.round(pos.lng * 1e5) / 1e5, rumo: Number.isFinite(pos.rumo) ? Math.round(pos.rumo) : 0, vel: Number.isFinite(pos.vel) ? Math.round(pos.vel * 10) / 10 : 0, em: fb.serverTimestamp() };
   try { await fb.updateDoc(fb.doc(fb.db, "corridas", trabalho.id), { pos: p }); } catch {}
   enviandoPos = false;
+  if (faltaEnviar && Date.now() - agora > 4000) enviarPosicao(true); // demorou (sem internet): manda a de agora
 }
-setInterval(() => { if (trabalho) enviarPosicao(true); }, 20000);
+setInterval(() => { if (trabalho) enviarPosicao(); }, 5000);
 
 function proximoPonto() { return trabalho.status === "em_rota" ? trabalho.destino : trabalho.origem; }
-async function desenharTrabalhoNoMapa(forcar = false) {
-  if (!trabalho || !M) return;
-  M.marcar("origem", "origem", trabalho.origem);
-  M.marcar("destino", "destino", trabalho.destino);
-  const alvo = proximoPonto();
-  if (!pos) { M.desenharRota([[trabalho.origem.lat, trabalho.origem.lng], [trabalho.destino.lat, trabalho.destino.lng]]); return; }
-  if (!forcar && rotaJob && rotaJob.status === trabalho.status && Date.now() - rotaJob.em < 60000) return;
-  const primeira = !rotaJob || rotaJob.status !== trabalho.status;
-  rotaJob = { status: trabalho.status, em: Date.now(), r: rotaJob?.r, de: { ...pos } };
-  const r = await buscarRota(pos, alvo, trabalho.veiculo);
+function soltarSeguidor() { seguidor?.parar(); seguidor = null; etapaVista = ""; }
+let etapaVista = "";
+function desenharTrabalhoNoMapa() {
   if (!trabalho) return;
-  rotaJob = { status: trabalho.status, em: Date.now(), r, de: { ...pos } };
-  M.desenharRota(r.pontos);
-  if (primeira) M.enquadrar([pos, alvo], { baixo: innerWidth >= 900 ? 0 : painel().offsetHeight });
-  atualizarEtaJob();
+  M?.marcar("origem", "origem", trabalho.origem);
+  M?.marcar("destino", "destino", trabalho.destino);
+  const alvo = proximoPonto(), etapa = trabalho.status === "em_rota" ? "entrega" : "coleta";
+  if (!pos) { M?.desenharRota([[trabalho.origem.lat, trabalho.origem.lng], [trabalho.destino.lat, trabalho.destino.lng]], { reta: true }); return; }
+  if (M && !M.posicao("eu")) M.marcar("eu", "veiculo", pos, { veiculo: cad?.veiculo || "moto", rumo: pos.rumo || 0 });
+  seguidor ||= acompanharNaRota({ mapa: M, nome: "eu", buscar: (de, para) => buscarRota(de, para, trabalho?.veiculo), aoMudar: () => atualizarEtaJob() });
+  seguidor.andar(pos, alvo, etapa);
+  if (!M) return;
+  const baixo = innerWidth >= 900 ? 0 : painel().offsetHeight;
+  if (etapaVista !== etapa) { etapaVista = etapa; M.prender(); M.enquadrar([pos, alvo], { baixo }); }
+  else if (!M.solto && !M.aVista([pos], { baixo })) M.enquadrar([pos, alvo], { baixo }); // não perde o carro de vista
 }
 function atualizarEtaJob() {
   const el = $("egEta"); if (!el || !trabalho) return;
-  const alvo = proximoPonto();
   if (!pos) { el.textContent = ""; return; }
-  const falta = kmPelaRua(pos, alvo);
-  el.textContent = `${textoKm(falta)} · ~${minutosAte(falta, trabalho.veiculo)} min`;
+  const e = seguidor?.estado(), km = e?.real ? e.falta / 1000 : kmPelaRua(pos, proximoPonto()), min = e?.real ? Math.max(1, Math.round(e.min)) : minutosAte(km, trabalho.veiculo);
+  const t = e?.real && e.falta < 60 ? "Você chegou" : `${textoKm(km)} · ~${min} min`; if (el.textContent !== t) el.textContent = t;
 }
 function telaTrabalho() {
   const c = trabalho; if (!c) return telaPainel();
@@ -443,6 +470,7 @@ function telaTrabalho() {
   cab.append(h("h2", null, c.status === "em_rota" ? (corrida ? "Leve até o destino" : "Leve até a entrega") : c.status === "chegou" ? (corrida ? "Esperando o passageiro" : "Pegue a encomenda") : (corrida ? "Busque o passageiro" : "Vá até a coleta")));
   const eta = h("strong"); eta.id = "egEta"; cab.appendChild(eta);
   frag.appendChild(cab);
+  const gps = h("div", "ent-gps"); gps.id = "egGps"; gps.hidden = true; frag.appendChild(gps);
   frag.appendChild(barraEtapas(NOMES_ETAPA[corrida ? "corrida" : "entrega"], passo(c.status)));
   // Para onde ir agora
   const para = h("p", "ent-alvo-nome"); para.append(h("b", null, alvo.nome || ""), h("small", null, alvo.sub || "")); frag.appendChild(para);
@@ -484,7 +512,7 @@ async function avancar(status, pin = "") {
   const bt = $("egAvancar"); if (bt) bt.disabled = true;
   const campo = status === "chegou" ? "chegouEm" : status === "em_rota" ? "coletadoEm" : "concluidaEm";
   try {
-    if (pos) await enviarPosicao(true);
+    enviarPosicao(true); // sem esperar: sem internet ela não termina e prendia o botão
     await acaoCorrida("etapa", { id: c.id, para: status, pin });
     avisarSom("status");
     return true;

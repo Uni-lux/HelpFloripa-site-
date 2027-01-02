@@ -5,13 +5,16 @@
 // =====================================================
 import { MAPA, usaMapbox, pausarMapbox, mapaEscuro as escuro, azulejoMapbox } from "./mapa-config.js?v=2";
 
+import { metrosEntre, rumoEntre, giro } from "./gps.js?v=1";
+export { metrosEntre, rumoEntre };
+
 let carregando = null;
 export function carregarLeaflet() {
   if (window.L?.map) return Promise.resolve(window.L);
   if (carregando) return carregando;
   carregando = new Promise((ok, erro) => {
     if (!document.querySelector('link[data-leaflet]')) {
-      for (const href of ["mapa/leaflet.css?v=1", "mapa/mapa-vivo.css?v=2"]) {
+      for (const href of ["mapa/leaflet.css?v=1", "mapa/mapa-vivo.css?v=3"]) {
         const l = document.createElement("link"); l.rel = "stylesheet"; l.href = href; l.dataset.leaflet = "";
         document.head.appendChild(l);
       }
@@ -97,7 +100,10 @@ export async function criarMapa(alvo, { centro = { lat: -27.5954, lng: -48.548 }
   const obs = new MutationObserver(() => { if (marca) porAzulejos(); });
   obs.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
   const marcas = new Map();
-  let rota = null, rotaFundo = null;
+  let rota = null, rotaFundo = null, solto = false;
+  map.on("dragstart", () => { solto = true; });
+  alvo.addEventListener("wheel", () => { solto = true; }, { passive: true });
+  alvo.addEventListener("touchstart", (e) => { if (e.touches.length > 1) solto = true; }, { passive: true });
 
   let ro = null;
   const api = {
@@ -118,7 +124,9 @@ export async function criarMapa(alvo, { centro = { lat: -27.5954, lng: -48.548 }
     nomes: () => [...marcas.keys()],
     girar(nome, rumo) {
       const el = marcas.get(nome)?.getElement()?.querySelector(".mv-veic");
-      if (el && Number.isFinite(rumo)) el.style.setProperty("--rumo", `${Math.round(rumo)}deg`);
+      if (!el || !Number.isFinite(rumo)) return;
+      const de = parseFloat(el.style.getPropertyValue("--rumo")) || 0;
+      el.style.setProperty("--rumo", `${Math.round(de + giro(de, rumo))}deg`); // pelo lado mais curto
     },
     // Anda até a posição nova em `ms` (o GPS chega aos saltos; aqui o carrinho desliza).
     mover(nome, pos, { ms = 1800, rumo } = {}) {
@@ -129,14 +137,30 @@ export async function criarMapa(alvo, { centro = { lat: -27.5954, lng: -48.548 }
       else if (de.distanceTo(para) > 3) api.girar(nome, rumoEntre({ lat: de.lat, lng: de.lng }, pos));
       if (m._anim) cancelAnimationFrame(m._anim);
       const t0 = performance.now(), reduzido = matchMedia("(prefers-reduced-motion: reduce)").matches;
-      if (reduzido || de.distanceTo(para) > 3000) { m.setLatLng(para); return; }
+      if (reduzido || document.hidden || !(ms > 0) || de.distanceTo(para) > 3000) { m.setLatLng(para); return; }
       const passo = (t) => {
-        const k = Math.min(1, (t - t0) / ms), e = k < .5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
-        m.setLatLng([de.lat + (para.lat - de.lat) * e, de.lng + (para.lng - de.lng) * e]);
+        const k = Math.min(1, (t - t0) / ms), x = k; // passo igual o tempo todo: as leituras se emendam sem parar e andar
+        m.setLatLng([de.lat + (para.lat - de.lat) * x, de.lng + (para.lng - de.lng) * x]);
         if (k < 1) m._anim = requestAnimationFrame(passo); else m._anim = null;
       };
       m._anim = requestAnimationFrame(passo);
     },
+    // Anda pela rota de `de` a `ate` (metros desde o começo, gps.js), virando com a rua e apagando o pedaço já feito.
+    andarNaRota(nome, traj, de, ate, ms) {
+      const m = marcas.get(nome); if (!m) return;
+      if (m._anim) { cancelAnimationFrame(m._anim); m._anim = null; if (m._traj === traj && Number.isFinite(m._s)) de = m._s; } // ainda vinha andando: continua de onde está
+      m._traj = traj;
+      const por = (s, linha) => { const e = traj.em(s); m._s = s; m.setLatLng([e.lat, e.lng]); if (ate > de + 1 || linha === 2) api.girar(nome, e.rumo); if (linha) api.encurtarRota(traj.restante(s)); };
+      if (!(ms > 0) || document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches) { por(ate, 1); return; }
+      const t0 = performance.now(); let linhaEm = 0;
+      const passo = (t) => {
+        const k = Math.max(0, Math.min(1, (t - t0) / ms)), linha = k === 1 || t - linhaEm > 120; if (linha) linhaEm = t;
+        por(de + (ate - de) * k, linha);
+        m._anim = k < 1 ? requestAnimationFrame(passo) : null;
+      };
+      m._anim = requestAnimationFrame(passo);
+    },
+    encurtarRota(pontos) { if (pontos.length > 1) { rotaFundo?.setLatLngs(pontos); rota?.setLatLngs(pontos); } },
     posicao(nome) { const p = marcas.get(nome)?.getLatLng(); return p ? { lat: p.lat, lng: p.lng } : null; },
     // Linha da rota (com uma borda por baixo, como nos apps de mapa).
     desenharRota(pontos, { cor, reta = false } = {}) {
@@ -152,6 +176,12 @@ export async function criarMapa(alvo, { centro = { lat: -27.5954, lng: -48.548 }
       if (!ok.length) return;
       if (ok.length === 1) { map.setView(ok[0], Math.min(zoomMax, 16), { animate: true }); return; }
       map.fitBounds(L.latLngBounds(ok), { paddingTopLeft: [document.body.classList.contains("ent") && innerWidth >= 900 ? 460 : 40, cima], paddingBottomRight: [40, baixo + 30], maxZoom: zoomMax, animate: true });
+    },
+    // A pessoa mexeu no mapa: as telas param de puxar a câmera até ela tocar em "minha posição".
+    get solto() { return solto; }, prender() { solto = false; },
+    // Os pontos estão à vista (fora do painel de baixo e das beiradas)?
+    aVista(pontos, { baixo = 0 } = {}) {
+      const t = map.getSize(); return pontos.filter(Boolean).every((p) => { const q = map.latLngToContainerPoint([p.lat, p.lng]); return q.x > 30 && q.x < t.x - 30 && q.y > 60 && q.y < t.y - baixo - 20; });
     },
     centro: () => { const c = map.getCenter(); return { lat: c.lat, lng: c.lng }; },
     irPara(pos, zoom) { if (pos) map.setView([pos.lat, pos.lng], zoom || map.getZoom(), { animate: true }); },
@@ -175,12 +205,6 @@ export async function criarMapa(alvo, { centro = { lat: -27.5954, lng: -48.548 }
   return api;
 }
 
-export function rumoEntre(a, b) {
-  const r = Math.PI / 180;
-  const y = Math.sin((b.lng - a.lng) * r) * Math.cos(b.lat * r);
-  const x = Math.cos(a.lat * r) * Math.sin(b.lat * r) - Math.sin(a.lat * r) * Math.cos(b.lat * r) * Math.cos((b.lng - a.lng) * r);
-  return ((Math.atan2(y, x) / r) + 360) % 360;
-}
 
 // ---------- serviços de mapa (com limite de tempo e guardados por um tempo) ----------
 async function buscarJson(url, ms = 7000) {
@@ -266,25 +290,6 @@ export async function buscarPercurso(a, b, modo = "carro") {
   }
   const km = metrosEntre(a, b) / 1000;
   return { pontos: [[a.lat, a.lng], [b.lat, b.lng]], km, min: 0, real: false, passos: [] };
-}
-export function metrosEntre(a, b) {
-  const r = Math.PI / 180, x = Math.sin((b.lat - a.lat) * r / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin((b.lng - a.lng) * r / 2) ** 2;
-  return 12742000 * Math.asin(Math.min(1, Math.sqrt(x)));
-}
-// Onde a pessoa está na linha do percurso: { m (distância até a linha), i (trecho), falta (metros até o fim) }.
-export function naLinha(pontos, p) {
-  const kx = 111320 * Math.cos(p.lat * Math.PI / 180), ky = 110540;
-  let melhor = { m: Infinity, i: 0, t: 0 };
-  const cx = (q) => (q[1] - p.lng) * kx, cy = (q) => (q[0] - p.lat) * ky;
-  for (let i = 0; i < pontos.length - 1; i++) {
-    const ax = cx(pontos[i]), ay = cy(pontos[i]), dx = cx(pontos[i + 1]) - ax, dy = cy(pontos[i + 1]) - ay, l2 = dx * dx + dy * dy;
-    const t = l2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0, m = Math.hypot(ax + t * dx, ay + t * dy);
-    if (m < melhor.m) melhor = { m, i, t, x: ax + t * dx, y: ay + t * dy };
-  }
-  const comp = (i) => Math.hypot(cx(pontos[i + 1]) - cx(pontos[i]), cy(pontos[i + 1]) - cy(pontos[i]));
-  let falta = comp(melhor.i) * (1 - melhor.t);
-  for (let i = melhor.i + 1; i < pontos.length - 1; i++) falta += comp(i);
-  return { m: melhor.m, i: melhor.i, falta, ponto: [p.lat + melhor.y / ky, p.lng + melhor.x / kx] };
 }
 
 // Busca de endereço: [{ nome, sub, lat, lng }]. `perto` dá preferência ao que está perto da pessoa.
