@@ -15,6 +15,7 @@ Testes: t-comunidade-app t-comunidade-editar t-help-app t-help-servidor t-help-p
 - Comunidade: linhas com foto pequena, sem cores por tipo. Proibido vender ou cobrar; 10 anúncios por dia.
 - Help: vermelho só em emergência, perdido e roubado. Ninguém vê o endereço exato antes de aceitar.
 - Desaparecido só vai ao ar depois que a moderação confere o boletim.
+- Motorista online no app fica offline sozinho depois de 12 horas (02/01/2027).
 - Tarifas das corridas são sugestão escolhida pelo Claude: o dono ainda precisa confirmar.
 
 ## Armadilhas
