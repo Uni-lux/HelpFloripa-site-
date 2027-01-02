@@ -453,6 +453,7 @@ async function lerDoLugar(fbx, u) {
   const ler = async (colecao, tipo, chave, limite) => {
     const pedir = (campo, valor) => docsComValidade(fbx, `inicio-${chave}-${valor}`, fbx.query(fbx.collection(fbx.db, colecao), tipo, fbx.where(campo, "==", valor), fbx.orderBy("atualizadoEm", "desc"), fbx.limit(limite)), 10 * 60000)
       .then((s) => s.docs.map((d) => ({ id: d.id, ...d.data() }))).catch((e) => { console.warn("Início: lugar:", chave, e?.code || e); return []; });
+    if (ibge && !D) { const [c, e] = await Promise.all([pedir("cidadeIbge", ibge), pedir("uf", loc.uf)]); return c.length >= 10 ? c : [...c, ...e]; } // 1ª vez: as duas juntas
     const cidade = ibge ? await pedir("cidadeIbge", ibge) : [];
     return cidade.length >= 10 ? cidade : [...cidade, ...(await pedir("uf", loc.uf))];
   };
@@ -473,21 +474,26 @@ async function lerServidor(fbx, u) {
   const neg = fbx.collection(fbx.db, "negocios"), an = fbx.collection(fbx.db, "anuncios");
   // Os 60 atualizados mais recentemente bastam para os carrosséis; o resto está nas vitrines. Vale 10 min no aparelho. Tudo que não depende um do
   // outro vai junto (antes era uma leitura depois da outra).
+  // Plano e nota dos que já chegaram são pedidos na hora, enquanto o resto vem (02/01/2027): no fim só falta ler os poucos que entraram depois. Só na 1ª vez:
+  // com a lista já na tela não há pressa, e ao puxar para atualizar leria os planos duas vezes.
+  const cru = (s) => s.docs.map((d) => ({ id: d.id, ...d.data() })), noAr = (n) => n.nome && n.oculto !== true && !oculto(n) && NOMES_TIPO[n.tipo];
+  const lerNotas = (l) => lerResumos(fbx, l.filter(noAr).map((n) => "neg_" + n.id));
+  const adiantar = (p, negocio) => p.then(async (s) => { if (D) return s; const l = cru(s); await Promise.all([planosDosDonos(fbx, l.map((x) => x.donoId), docsPorIds), negocio && lerNotas(l)]).catch(() => {}); return s; });
   const [sNeg, sIm, perfil, lugar, melhores] = await Promise.all([
-    docsComValidade(fbx, "inicio-negocios", fbx.query(neg, fbx.orderBy("atualizadoEm", "desc"), fbx.limit(60)), 10 * 60000).catch(() => fbx.getDocs(fbx.query(neg, fbx.limit(60)))),
-    docsComValidade(fbx, "inicio-imoveis", fbx.query(an, fbx.where("tipo", "==", "imovel"), fbx.orderBy("atualizadoEm", "desc"), fbx.limit(24)), 10 * 60000).catch(() => fbx.getDocs(fbx.query(an, fbx.where("tipo", "==", "imovel"), fbx.limit(24)))),
+    adiantar(docsComValidade(fbx, "inicio-negocios", fbx.query(neg, fbx.orderBy("atualizadoEm", "desc"), fbx.limit(60)), 10 * 60000).catch(() => fbx.getDocs(fbx.query(neg, fbx.limit(60)))), true),
+    adiantar(docsComValidade(fbx, "inicio-imoveis", fbx.query(an, fbx.where("tipo", "==", "imovel"), fbx.orderBy("atualizadoEm", "desc"), fbx.limit(24)), 10 * 60000).catch(() => fbx.getDocs(fbx.query(an, fbx.where("tipo", "==", "imovel"), fbx.limit(24))))),
     docComValidade(fbx, ["perfis_publicos", u.uid], 10 * 60000).then((s) => (s.exists() ? s.data() : {})).catch(() => null),
     prazo(lerDoLugar(fbx, u), 6000).catch(() => ({ neg: [], im: [] })),
     prazo(lerMelhores(fbx), 6000).catch((e) => { console.warn("Início: melhores:", e?.code || e?.message || e); return []; })
   ]);
   // Sem internet e sem cópia o Firebase responde "vazio": isso não quer dizer que não há ninguém.
   if (sNeg.empty && sNeg.metadata?.fromCache) throw new Error("sem resposta");
-  const cru = (s) => s.docs.map((d) => ({ id: d.id, ...d.data() })), todosNeg = semRepetir([...cru(sNeg), ...lugar.neg, ...melhores]), todosIm = semRepetir([...cru(sIm), ...lugar.im]);
+  const todosNeg = semRepetir([...cru(sNeg), ...lugar.neg, ...melhores]), todosIm = semRepetir([...cru(sIm), ...lugar.im]);
   const im = todosIm.filter((a) => a.ativo !== false && !oculto(a)).sort((a, b) => ms(b.atualizadoEm || b.criadoEm) - ms(a.atualizadoEm || a.criadoEm));
-  const pl = await planosDosDonos(fbx, [...todosNeg, ...im].map((x) => x.donoId), docsPorIds); // enche também o que o semPausados lê
+  const [pl, notas] = await Promise.all([planosDosDonos(fbx, [...todosNeg, ...im].map((x) => x.donoId), docsPorIds), lerNotas(todosNeg)]); // enche também o que o semPausados lê
   // Sem plano, só o perfil principal de cada dono aparece (os outros estão pausados).
-  const lista = await semPausados(fbx, todosNeg.filter((n) => n.nome && n.oculto !== true && !oculto(n) && NOMES_TIPO[n.tipo]));
-  const res = await lerResumos(fbx, lista.map((n) => "neg_" + n.id));
+  const lista = await semPausados(fbx, todosNeg.filter(noAr));
+  const res = Object.fromEntries(lista.map((n) => ["neg_" + n.id, notas["neg_" + n.id]]));
   return { uid: u.uid, neg: lista, im, res: { ...res }, pl: Object.fromEntries(pl), mNeg: maisNovo(todosNeg), mIm: maisNovo(todosIm), nome: perfil?.nome || u.displayName || "", perfil: perfil ? { uf: perfil.uf || "", cidade: perfil.cidade || "", cidadeIbge: perfil.cidadeIbge || null } : D?.perfil || {} };
 }
 function assumir(d) {

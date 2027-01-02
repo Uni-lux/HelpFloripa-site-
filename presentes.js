@@ -5,7 +5,7 @@
 // Parâmetros: ?para=UID (enviar para alguém), ?id=PRESENTE (abrir), ?gorjeta=CORRIDA (gorjeta para quem levou),
 // ?negocio=ID (enviar um produto desse negócio), ?aba=enviados.
 // =====================================================
-import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem, montarBarraRede, abrirOpcoes } from "./rede.js?v=285";
+import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem, montarBarraRede, abrirOpcoes } from "./rede.js?v=286";
 import { confirmarHF } from "./confirmar.js?v=33";
 import { tipoChavePix } from "./pix.js?v=3";
 import { valorBR } from "./valor-br.js?v=1"; // "50.00" era lido como 5000
@@ -16,6 +16,7 @@ import { ligarTelaNativa } from "./tela-nativa.js?v=25";
 import { gravarNaRede } from "./gravar-rede.js?v=1";
 import { docsPorIds } from "./leituras.js?v=9";
 import { EM_BREVE } from "./em-breve.js?v=4";
+import { anotarVazia, eraVazia } from "./rapido.js?v=2";
 import { chamarFuncao } from "./funcoes.js?v=9";
 const OCASIOES = {
   aniversario: ["Aniversário", "Feliz aniversário! Que esse ano seja incrível."],
@@ -45,6 +46,7 @@ const corpo = () => $("prCorpo");
   document.querySelectorAll("#prAbas [data-aba]").forEach((b) => b.addEventListener("click", () => { if (aba === b.dataset.aba) return; aba = b.dataset.aba; pintar(); telaApp?.ir(0); }));
   telaApp = ligarTelaNativa({ nome: "presentes", topo: () => [document.querySelector("header.topo"), $("prAbas")], pronta: () => falhou || !!lista[aba], blocos: () => [...corpo().children], atualizar: religar, menuDaPagina: abrirOpcoes });
   ouvir();
+  fb.getDocFromCache?.(fb.doc(fb.db, "pref_publicas", eu.uid)).then((d) => { if (quemPode) return; const q = d.exists() && d.data().presentes; quemPode = QUEM_PODE[q] ? q : "seguindo"; pintar(); }).catch(() => {});
   lerQuemPode(eu.uid).then((q) => { quemPode = q; pintar(); });
   window.__hfTelaPronta = true;
   if (params.get("aba") === "enviar") abrirEnviar({});
@@ -53,17 +55,22 @@ const corpo = () => $("prCorpo");
   if (params.get("id")) abrirPresente(params.get("id"));
 })();
 
-const semRede = {}; // a cópia do aparelho veio vazia e o servidor não respondeu
+const provisoria = {}, semRede = {}; // a cópia do aparelho veio vazia e o servidor não respondeu
 function religar() { pararR?.(); pararE?.(); ouvir(); }
 window.addEventListener("online", () => setTimeout(() => { if (semRede.recebidos || semRede.enviados) religar(); }, 1500));
 function ouvir() {
   falhou = false;
   const col = fb.collection(fb.db, "presentes");
   // includeMetadataChanges: a lista que esvazia avisa quando a resposta é mesmo do servidor (ficava em "não deu para carregar").
+  // O servidor já tinha respondido "vazia": abre assim e confere por trás (rapido.js). Sem resposta em 5 s, diz que não carregou.
+  const kv = (k) => `presentes-${k}-${eu.uid}`;
+  for (const k of ["recebidos", "enviados"]) if (!lista[k] && navigator.onLine !== false && eraVazia(kv(k), 3 * 864e5)) { lista[k] = []; provisoria[k] = true; }
+  if (lista[aba]) pintar();
   const espera = {}, tratar = (k) => (s) => {
     clearTimeout(espera[k]);
-    if (semResposta(s) && !lista[k] && navigator.onLine !== false && !espera[k]) { espera[k] = setTimeout(() => tratar(k)(s), 5000); return; } // vazia e ainda sem o servidor: espera um pouco
-    semRede[k] = semResposta(s); if (lista[k] && !s.docChanges().length && lista[k].length) return; lista[k] = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => ms(b.criadoEm) - ms(a.criadoEm)); pintar(); };
+    if (!s.metadata.fromCache) anotarVazia(kv(k), !s.docs.length);
+    if (semResposta(s) && (!lista[k] || provisoria[k]) && navigator.onLine !== false && !espera[k]) { espera[k] = setTimeout(() => tratar(k)(s), 5000); return; } // vazia e ainda sem o servidor: espera um pouco
+    provisoria[k] = false; semRede[k] = semResposta(s); if (lista[k] && !s.docChanges().length && lista[k].length) return; lista[k] = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => ms(b.criadoEm) - ms(a.criadoEm)); pintar(); };
   const erro = () => { falhou = true; corpo().replaceChildren(vazioRede("Não deu para carregar os presentes.", religar)); telaApp?.mudou(0); };
   pararR = fb.onSnapshot(fb.query(col, fb.where("para", "==", eu.uid), fb.limit(80)), { includeMetadataChanges: true }, tratar("recebidos"), erro);
   pararE = fb.onSnapshot(fb.query(col, fb.where("de", "==", eu.uid), fb.limit(80)), { includeMetadataChanges: true }, tratar("enviados"), erro);
