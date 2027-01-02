@@ -3,7 +3,7 @@
 // busca de endereço e rota pela rua. Usa o Leaflet (mapa/leaflet.js, BSD-2) e o serviço de mapa de mapa-config.js
 // (Mapbox no desenho e nas rotas, com volta para OpenStreetMap/OSRM; busca de endereço sempre no Nominatim).
 // =====================================================
-import { MAPA, usaMapbox, pausarMapbox, mapaEscuro as escuro, azulejoMapbox } from "./mapa-config.js?v=2";
+import { MAPA, usaMapbox, pausarMapbox, mapaEscuro as escuro, azulejoMapbox } from "./mapa-config.js?v=3";
 
 import { metrosEntre, rumoEntre, giro } from "./gps.js?v=1";
 export { metrosEntre, rumoEntre };

@@ -9,7 +9,7 @@
 // - Responder e reagir vão como mensagem para a conversa com o autor (Mensagens), sem regra nova.
 // =====================================================
 import { irPagina } from "./quadro-rede.js?v=7";
-import { encherMapaParado } from "./mapa-config.js?v=2";
+import { encherMapaParado } from "./mapa-config.js?v=3";
 import { gravarNaRede } from "./gravar-rede.js?v=1";
 import {
   $, el, icone, ms, pintarAvatar, toast, erroAmigavel, tempoRelativo, fb, eu, dados, storageFns,
@@ -18,7 +18,7 @@ import {
   fotosDoPost, urlSegura, lerResumosEstrelas, escolherLocal as escolherLugar, CORES_FIG, temaFig, comMencoes, uidsMencionados,
   responderNoChat, cartaoRespostaCaixa, comPerfilDeQuemRespondeu, fecharFolha, ajudaPublico, votosDaEnquete
 , proteger, ehProtegido, ligarStorage, publicacaoGuardada, abrirCompositor, abrirCompositorCom
-} from "./rede.js?v=288";
+} from "./rede.js?v=289";
 import { FILTROS, semFiltro, aplicarFiltro, imagemFiltrada, FiltroGL } from "./filtros-foto.js?v=4";
 import { lerPlano, nivelPlano } from "./planos-base.js?v=18";
 import { combinaPublico, leitorDe, temPublico, resumoPublico, publicoParaGravar } from "./publico-alvo.js?v=1";
@@ -31,7 +31,7 @@ import { minhaPosicao } from "./perto.js?v=3";
 import { lerFlashTexto, pegarGuardado } from "./flash-direto.js?v=1";
 import { criarPronto, criarNativo, esperaPronta } from "./criar-nativo.js?v=2";
 import { flashPronto, ligarFlashNativo } from "./flash-nativo.js?v=16";
-import { comoChegar } from "./como-chegar.js?v=19";
+import { comoChegar } from "./como-chegar.js?v=20";
 import { ehVideo, naMemoria, duracaoVideo, subirVideo, erroVideo, partesDoVideo, comTrecho, ligarTrecho, trechoDe, MAX_PARTES, PARTE_S, comCapa, capaDe, quadroDoVideo, capaValida } from "./video-arquivo.js?v=7";
 import { enviarEmSegundoPlano } from "./envio-fundo.js?v=3";
 import { arquivoPerigoso, AVISO_ARQUIVO } from "./anti-trava.js?v=1";
