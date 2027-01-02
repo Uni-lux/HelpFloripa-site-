@@ -93,14 +93,18 @@ export function criarFiltro() {
 // aoMover(pos) a cada leitura boa · aoSinal("bom" | "fraco" | "perdido") quando muda · aoErro(erro) sem permissão ou sem nenhuma leitura.
 export function vigiarGps({ aoMover, aoSinal = () => {}, aoErro = () => {}, silencioMs = 20000 }) {
   const geo = navigator.geolocation, filtro = criarFiltro();
-  let id = null, fim = false, ouviu = Date.now(), sinal = "", negado = false, conferindo = false, permissao = null, pergunta = 0, aceitaEm = 0;
+  let id = null, fim = false, ouviu = Date.now(), sinal = "", negado = false, conferindo = false, permissao = null, pergunta = 0, aceitaEm = 0, lidas = 0;
   const dizer = (s) => { if (s !== sinal && !fim) { sinal = s; aoSinal(s); } };
   const chegou = (p) => {
     if (fim) return;
     ouviu = Date.now(); negado = false;
     const r = filtro.entrar(p.coords, p.timestamp);
     if (r) { aceitaEm = Date.now(); aoMover(r); }
-    else if (filtro.emDuvida()) { clearTimeout(pergunta); pergunta = setTimeout(conferir, 1000); } // pergunta de novo já, para confirmar ou descartar
+    else if (filtro.emDuvida()) {
+      clearTimeout(pergunta); pergunta = setTimeout(conferir, 1000);
+      // Sem nenhuma outra resposta (parado, o aparelho pode não mandar mais nada): vale a única que existe.
+      if (!filtro.ultima()) { const n = ++lidas; setTimeout(() => { if (!fim && n === lidas && !filtro.ultima()) chegou(p); }, 3000); }
+    } // pergunta de novo já, para confirmar ou descartar
     const u = filtro.ultima(); // lê, mas nada presta há um tempo: também é sinal fraco
     dizer(!u || u.precisao > 100 || Date.now() - aceitaEm > silencioMs ? "fraco" : "bom");
   };
